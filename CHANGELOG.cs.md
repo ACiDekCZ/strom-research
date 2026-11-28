@@ -7,13 +7,15 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
 
 ## 1.38.0
 
-*Připravuje se: bety do 1.38.0-beta.8. Oddíl bude úplný s vydáním.*
+*Připravuje se: bety do 1.38.0-beta.9. Oddíl bude úplný s vydáním.*
 
 - **Přehlednější menu v terminálu:** každá obrazovka říká, kde je (Strom › Nastavení › Údržba), volby jako
   `[1]  Popisek   stav`, přepínač s tím, jak je teď a na co přepne, zpět vždy poslední jako `[0]` (i cesta stahovače v
   Nastavení → Archivy), výzva říká, co udělá Enter, a příkaz k opsání stojí na vlastním řádku; v terminálu, který to
   umí, jsou klávesy a příkazy zvýrazněné. Kde má pracovat agent, stojí první fronta úkolů s tím, co je v ní na řadě;
-  jen jedna linie výzkumu je o krok dál.
+  jen jedna linie výzkumu je o krok dál. `strom demo` vyzkouší strom na ukázkovém výzkumu smyšlené rodiny (cs, en, de,
+  pl), mimo vlastní stromy a nastavení, otevřený v aplikaci Strom; všechno v něm jde prohlédnout, nic nenabízí agenta;
+  `strom demo --remove` ho smaže.
 - **Materiál roztříděný jednou, nastavení výzkumu slovy:** soubor, kterému poslední třídění navrhlo název, druh,
   datum nebo osoby a který je už má podle návrhu, se počítá za hotový a znovu se netřídí; co člověk o návrhu rozhodl
   v aplikaci Strom (přijato, odmítnuto a proč), zůstane u třídění. Název, druh, datum a poznámka souboru zadané
@@ -34,7 +36,14 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   teď opraví samo, a starší poslání člověk jednou určí – v aplikaci v Co čeká („Přišlo to z rodokmenu?“) nebo příkazem
   `strom sync as-import I…`: nejdřív náhled, výzkum se zálohuje, jen údaje od té doby neupravené a nepotvrzené,
   `--undo` to vrátí. Křestní jméno se závorkami mezi slovy („(Vincent) François (Paul)“) je jméno, jak je zapsané;
-  zápisy člověka v terminálu projdou hned i tam, kde sezení agenta převzal jiný běh.
+  zápisy člověka v terminálu projdou hned i tam, kde sezení agenta převzal jiný běh. Pořadí sňatků osoby seřazené v
+  aplikaci Strom ručně výzkum drží a vrací stejně; vrácené v aplikaci na pořadí podle dat i ve výzkumu.
+- **Telefon, tablet nebo další počítač doma:** se zapnutým propojením (`strom phone on`, nebo Výzkum → Zařízení →
+  Připojit zařízení… v aplikaci Strom) otevře telefon, tablet nebo další počítač ve stejné domácí síti po naskenování
+  QR kódu výzkum v aplikaci Strom z tohoto počítače, vidí ho a upravuje jako u počítače a posílá do něj fotky; souhlasy
+  zůstávají na počítači. Každé zařízení se páruje vlastním klíčem, vše mezi nimi je šifrované a nic neopouští domácí
+  síť; zařízení jde přejmenovat a odpárovat a nastavení `devices.mode off` nechá jen stránku telefonu, zpět ho zapne
+  člověk ve svém terminálu.
 - **Historie domů:** `strom house` vede záznam každého domu, kde rodina žila – jeho čísla v čase, držitele, obyvatele,
   co se s ním dělo, jeho místo na mapě a co se pro něj prošlo; domy přímých předků výzkum zkoumá jen se zapnutým
   nastavením „Historie domů“ a jednotlivý dům jde vyžádat vždy, i z aplikace Strom. Nad místem domu smí aplikace
@@ -47,17 +56,31 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   úkol jen tam (nastavení „Podoba domů“, výchozí zapnuto); dům jde z aplikace Strom probrat s agentem. Údaj převzatý
   ze staršího výzkumu, jehož pramen je na webu (historie obce v PDF), výzkum domu přečte a potvrdí nebo opraví s
   místem v prameni; adresa, která se neotevře, zůstane jednou řádkou v tom, co se prošlo. Materiál výzkumu u každého
-  souboru uvádí domy, ke kterým patří, aby je aplikace Strom ukázala tam, kde je soubor použit.
-- **`strom demo`:** strom vyzkoušený na ukázkovém výzkumu smyšlené rodiny (cs, en, de, pl), mimo vlastní stromy a
-  nastavení, otevřený v aplikaci Strom; všechno v něm jde prohlédnout, nic nenabízí agenta; `strom demo --remove` ho
-  smaže.
-- **Opravy čtení znovu, knih a snímků:** dřívější čtení, které nezachovalo otázku (staršího nástroje), se přečte znovu
+  souboru uvádí domy, ke kterým patří, aby je aplikace Strom ukázala tam, kde je soubor použit. Seznam domů říká,
+  který stojí na mapě a u kterého je známá podoba (pro statistiky aplikace Strom).
+- **Kontrola stromu:** `strom health` zdarma a bez zápisu řekne, na čem výzkum stojí a co dělat dál: vlastní kontrola
+  stromu, o kolik strom za 30 dní narostl, linie, které stojí, žádosti odeslané dávno bez odpovědi, co čeká na
+  rozhodnutí, opravy, fakta k ověření po liniích, konce větví bez hledání, neroztříděný materiál – a kroky v pořadí, každý jako příkaz k napsání, v jazyce výzkumu;
+  aplikace Strom to ukáže u kvality dat. Kontroly agentem (příběhy a poznámky proti faktům, kde hledat dál, místa,
+  prameny, jména v rodině, nedokončené importy a další) se zadávají jako úkol na začátek fronty, v terminálu (`strom
+  health --ai`, `--dry` řekne, co to stojí) nebo z aplikace Strom s odhadem; agent jen čte a navrhuje, nejvýš 30
+  nálezů za běh, každý s důkazem, a `--changed` projde jen to, co se od minulé kontroly změnilo. Přijatý nález se
+  stane úkolem ve frontě, odmítnutý se už neohlásí (`strom audit accept|dismiss|undo`, také v aplikaci Strom).
+  **Ochrana žijících v souboru GEDCOM ke sdílení:** `strom export gedcom --living` zapíše kopii, v níž mají žijící jen
+  iniciály a rok narození (`surname`: jen příjmení, `hidden`: bez jména), jejich místo v rodině zůstane a zemřelí jsou
+  beze změny; žijící je, kdo nemá úmrtí, pohřeb ani kremaci a narodil se před méně než 110 lety, posouzeno i podle
+  sňatků a dětí – stejné pravidlo jako ve výstupech aplikace Strom. Kopie jde do `output/tree-initials.ged` mimo
+  historii, nebo s `--out` kamkoli mimo složku výzkumu; nastavení „Ochrana žijících v souborech GEDCOM ven“
+  (`gedcom.living`) z ní udělá výchozí. `output/tree.ged` zůstává beze změny a export i `strom pack` nově říkají, že
+  obsahují všechny údaje žijících osob. Chráněný soubor to má v hlavičce a `strom sync` ho nikdy nepřevezme
+  (`strom intake` ho uloží jen jako materiál); help `--research` říká, že vynechá sourozence a boční větve.
+- **Opravy čtení znovu, knih a snímků a dodatečné opravy:** dřívější čtení, které nezachovalo otázku (staršího nástroje), se přečte znovu
   celé místo odmítnutí, jeho výsledek se zapíše celý dřív, než pramen řekne hotovo, kolo s většinou míst nepřečtených
   řekne proč a nenabízí nic dalšího k zaplacení, a čtení, které udělala oprava, se znovu nenabízí; kniha dostane počet
   snímků, který udává katalog archivu, kniha stažená celá dostane počet na slovo člověka (`strom fixes`), na snímky
   ukládané znovu se čeká, dokud nepřijde každá nová kopie, a rada ke snímku po částech jmenuje poloviny, ve kterých
   je.
-- **Dodatečné opravy:** dopis nebo e-mail odeslaný dřív jde zapsat jako odeslaný v den, kdy skutečně odešel (`strom
+  Dopis nebo e-mail odeslaný dřív jde zapsat jako odeslaný v den, kdy skutečně odešel (`strom
   task sent T… --date YYYY-MM-DD`, v nabídce Co čeká se den zeptá, Enter = dnes), a špatně zapsaný den jde u odeslané
   žádosti dodatečně opravit (vypíše se den předtím, stejný příkaz s ním opravu vrátí); jak dlouho žádost čeká a 30 dní
   bez odpovědi se počítá od toho dne, podle kalendáře počítače, kolem půlnoci nikdy o den vedle. Den může poslat i

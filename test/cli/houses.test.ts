@@ -14,7 +14,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { World, hasGit } from "../helpers.ts";
 import { Tree } from "../../src/core/tree.ts";
-import { confirmHouse, findHouse, forHouse, houseRows, houseWork } from "../../src/core/houses.ts";
+import { confirmHouse, findHouse, forHouse, houseRows, houseSummary, houseWork } from "../../src/core/houses.ts";
 import type { House, Input, Task } from "../../src/core/model.ts";
 import { SCHEMA_VERSION } from "../../src/core/model.ts";
 import { houseRowKey } from "../../src/core/streets.ts";
@@ -452,4 +452,18 @@ test("the migration to schema 4: an older tree brought up by itself, its houses 
   assert.match(r.out + r.err, /domy rodokmenu se ukládají jako vlastní záznamy/u);
   assert.equal(JSON.parse(fs.readFileSync(file, "utf8")).schema, 4);
   assert.equal(houses(w).length, 1);
+});
+
+test("strom house list --help names the summary of --json: located and look too, each of its counts (145 T9)", async () => {
+  const w = new World();
+  try {
+    const help = (await w.ok(["help", "house", "list"])).out.replace(/\s+/gu, " ");
+    assert.match(help, /summary\.located is true when the research put the house on the map/u);
+    assert.match(help, /summary\.look when its look is known/u);
+    // every field of the summary is named, so a new one needs its words in the help
+    const fields = Object.keys(houseSummary({ key: "lhota|9", place: { key: "lhota", name: "Lhota" }, house: "9", persons: 0, state: "none", materials: [] } as unknown as Parameters<typeof houseSummary>[0]));
+    for (const f of fields) assert.ok(help.includes(f), `${f} in: ${help}`);
+  } finally {
+    w.cleanup();
+  }
 });

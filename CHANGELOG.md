@@ -7,13 +7,15 @@ The changes of each version in short. The full notes and the install lines are o
 
 ## 1.38.0
 
-*In preparation: the betas up to 1.38.0-beta.8. The section is complete with the release.*
+*In preparation: the betas up to 1.38.0-beta.9. The section is complete with the release.*
 
 - **A clearer menu in the terminal:** every screen says where it is (Strom › Settings › Maintenance), its options as
   `[1]  Label   state`, a switch with how it is now and what it switches to, back last as `[0]` (also the way a
   downloader takes in Settings → Archives), the prompt says what Enter does, and a command to type stands on a line of
   its own; on a terminal that can, keys and commands are highlighted. Where an agent is to work, the task queue stands
-  first with what is next in it; one line of the research alone is a step further.
+  first with what is next in it; one line of the research alone is a step further. `strom demo` tries strom on a
+  sample research of a made-up family (cs, en, de, pl), apart from the person's own trees and settings and opened in
+  the Strom app; everything in it can be looked through, nothing offers an agent; `strom demo --remove` deletes it.
 - **Material sorted once, a research's settings in words:** a file whose last sorting proposed a title, kind, date or
   people and which already has them as proposed counts as done and is not sorted again; what the person decided on a
   proposal in the Strom app (taken over, refused, and why) is kept with the sorting. A file's title, kind, date and
@@ -36,7 +38,14 @@ The changes of each version in short. The full notes and the install lines are o
   from a family tree?") or with `strom sync as-import I…` — a preview first, the research backed up, only values
   unchanged and unconfirmed since, `--undo` takes it back. A given name with brackets among its words ("(Vincent)
   François (Paul)") is a name as written; a person's writes in the terminal pass at once where an agent's session was
-  taken over by another run.
+  taken over by another run. The order of a person's marriages set by hand in the Strom app is kept by the research
+  and given back so; set back to the dates in the app, so in the research too.
+- **A phone, a tablet or another computer at home:** with the phone connection on (`strom phone on`, or Research →
+  Devices → Connect a device… in the Strom app), a phone, a tablet or another computer on the same home network opens
+  the research in the Strom app from this computer by a QR code, sees and edits it as at the computer and sends photos
+  into it; consents stay on the computer. Each device is paired with a key of its own, everything between them is
+  encrypted and nothing leaves the home network; devices can be renamed and unpaired, and the setting
+  `devices.mode off` leaves the phone's page alone, on again by the person in their terminal.
 - **The history of the houses:** `strom house` keeps a record of each house the family lived in — its numbers in time,
   holders, residents, what happened to it, its place on the map and what was gone through for it; the research looks
   into the houses of direct ancestors only with the setting "House history" on, and one house can always be asked for,
@@ -50,18 +59,34 @@ The changes of each version in short. The full notes and the install lines are o
   it to read; its look follows as a task of its own only there (the setting "House look", on by default); a house can
   be talked over with the agent from the Strom app. A claim taken over from an older research whose source is on the
   web (a municipality's history as a PDF) is read in the house's research and confirmed or corrected with the place in
-  the source; an address that does not open stays one line of what was gone through. The research's material names
-  the houses each file belongs to, for the Strom app to show them where the file is used.
-- **`strom demo`:** strom tried on a sample research of a made-up family (cs, en, de, pl), apart from the person's own
-  trees and settings and opened in the Strom app; everything in it can be looked through, nothing offers an agent;
-  `strom demo --remove` deletes it.
-- **Reading again, books and images fixed:** an earlier reading that kept no question (an older tool's) is read again
+  the source; an address that does not open stays one line of what was gone through. The research's material names the
+  houses each file belongs to, for the Strom app to show them where the file is used. The list of houses says which
+  stands on the map and whose look is known (for the Strom app's statistics).
+- **The tree check:** `strom health` says, free and with nothing written, what the research stands on and what to do
+  next: strom's own check, what the tree grew by in 30 days, lines standing still, requests sent long ago with no
+  reply, what waits for a decision, fixes, facts to verify by line, branch ends never searched, material not sorted,
+  with the steps in order, each a command to type, in the research's language; the Strom app shows it with its data quality. The agent's checks (stories and notes against
+  the facts, where to search next, places, sources, names in the family, imports left unfinished and more) are asked
+  as a task first in the queue, in the terminal (`strom health --ai`, `--dry` for what it takes) or from the Strom app
+  with an estimate; the agent only reads and proposes, at most 30 findings a run, each with its proof, and `--changed`
+  checks only what changed since the last check. A finding accepted becomes a task of the queue, one dismissed is
+  never reported again (`strom audit accept|dismiss|undo`, also in the Strom app).
+  **The living protected in a GEDCOM file to give away:** `strom export gedcom --living` writes a copy in which the
+  living keep only their initials and year of birth (`surname`: the surname alone, `hidden`: no name), their place in
+  the family stays and the dead are as they were; living is who has no death, burial or cremation and was born less
+  than 110 years ago, judged by their marriages and children too — the same rule as the Strom app's outputs. The copy
+  goes to `output/tree-initials.ged` outside the history, or with `--out` anywhere outside the research folder; the
+  setting "Protection of the living in GEDCOM files going out" (`gedcom.living`) makes it the default.
+  `output/tree.ged` stays as it was, and the export and `strom pack` now say that they carry all details of living
+  people. A protected file says so in its header and is never taken back by `strom sync` (`strom intake` keeps it as
+  material only); the help of `--research` says it leaves out siblings and side branches.
+- **Reading again, books and images fixed, set right afterwards:** an earlier reading that kept no question (an older tool's) is read again
   whole instead of refused, its result is written whole before the source says done, a round with most places not read
   says why and offers nothing more to pay for, and a reading a fix made is not offered again; a book gets the count of
   images the archive's catalogue gives, a book downloaded whole gets its count on the person's word (`strom fixes`),
   images saved once more are waited for until every new copy has come, and the hint on an image in parts names the
   halves it is in.
-- **Set right afterwards:** a letter or e-mail sent earlier is marked sent on the day it really went out (`strom task
+  A letter or e-mail sent earlier is marked sent on the day it really went out (`strom task
   sent T… --date YYYY-MM-DD`, in the menu's What waits the day is asked, Enter today), and a day marked wrong is put
   right later on a request sent (the day before is said, the same command takes it back); how long it waits and the 30
   days without a reply count from that day, by the calendar of the computer, never a day off around midnight. The

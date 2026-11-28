@@ -7,14 +7,17 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
 
 ## 1.38.0
 
-*In Vorbereitung: die Betas bis 1.38.0-beta.8. Der Abschnitt ist mit dem Release vollständig.*
+*In Vorbereitung: die Betas bis 1.38.0-beta.9. Der Abschnitt ist mit dem Release vollständig.*
 
 - **Ein übersichtlicheres Menü im Terminal:** jeder Bildschirm sagt, wo er ist (Strom › Einstellungen › Wartung), die
   Auswahlen als `[1]  Bezeichnung   Stand`, ein Schalter mit seinem jetzigen Stand und wohin er umschaltet, zurück
   immer zuletzt als `[0]` (auch der Weg eines Herunterladers in Einstellungen → Archive), die Eingabezeile sagt, was
   Enter tut, und ein Befehl zum Abschreiben steht in einer eigenen Zeile; in einem Terminal, das es kann, sind Tasten
   und Befehle hervorgehoben. Wo ein Agent arbeiten soll, steht die Aufgabenliste zuerst mit dem, was darin als
-  Nächstes kommt; nur eine Linie der Forschung liegt einen Schritt weiter.
+  Nächstes kommt; nur eine Linie der Forschung liegt einen Schritt weiter. `strom demo` probiert strom an einer
+  Beispielforschung einer erfundenen Familie aus (cs, en, de, pl), getrennt von den eigenen Stammbäumen und
+  Einstellungen und in der Strom-App geöffnet; alles darin lässt sich durchsehen, nichts bietet einen Agenten an;
+  `strom demo --remove` löscht sie.
 - **Material einmal sortiert, Einstellungen der Forschung in Worten:** eine Datei, der die letzte Sortierung einen
   Titel, eine Art, ein Datum oder Personen vorschlug und die sie schon wie vorgeschlagen hat, gilt als erledigt und
   wird nicht neu sortiert; was der Mensch in der Strom-App über einen Vorschlag entschied (übernommen, abgelehnt und
@@ -39,7 +42,15 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   sync as-import I…`: zuerst eine Vorschau, die Forschung gesichert, nur seither unveränderte und unbestätigte
   Angaben, `--undo` nimmt es zurück. Ein Vorname mit Klammern zwischen seinen Wörtern („(Vincent) François (Paul)“)
   ist ein Name, wie geschrieben; Einträge eines Menschen im Terminal gehen sofort durch, auch wo ein anderer Lauf die
-  Sitzung eines Agenten übernahm.
+  Sitzung eines Agenten übernahm. Die von Hand gesetzte Reihenfolge der Ehen einer Person in der Strom-App behält die
+  Forschung und gibt sie so zurück; in der App wieder nach den Daten geordnet, so auch in der Forschung.
+- **Ein Telefon, ein Tablet oder ein weiterer Computer zu Hause:** mit eingeschalteter Verbindung (`strom phone on`
+  oder Forschung → Geräte → Gerät verbinden… in der Strom-App) öffnet ein Telefon, Tablet oder weiterer Computer im
+  selben Heimnetz per QR-Code die Forschung in der Strom-App von diesem Computer, sieht und bearbeitet sie wie am
+  Computer und schickt Fotos hinein; Zustimmungen bleiben am Computer. Jedes Gerät wird mit einem eigenen Schlüssel
+  gekoppelt, alles dazwischen ist verschlüsselt und nichts verlässt das Heimnetz; Geräte lassen sich umbenennen und
+  entkoppeln, und die Einstellung `devices.mode off` lässt nur die Seite des Telefons, wieder eingeschaltet von der
+  Person in ihrem Terminal.
 - **Geschichte der Häuser:** `strom house` führt einen Eintrag zu jedem Haus, in dem die Familie lebte – seine Nummern
   im Lauf der Zeit, Besitzer, Bewohner, was mit ihm geschah, seinen Ort auf der Karte und was dafür durchgesehen
   wurde; die Häuser der direkten Vorfahren erforscht die Forschung nur mit eingeschalteter Einstellung „Geschichte der
@@ -56,18 +67,36 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   Angabe, deren Quelle im Web steht (die Geschichte einer Gemeinde als PDF), liest die Forschung des Hauses und
   bestätigt oder berichtigt sie mit der Stelle in der Quelle; eine Adresse, die sich nicht öffnet, bleibt eine Zeile
   dessen, was durchgegangen wurde. Das Material der Forschung nennt bei jeder Datei die Häuser, zu denen sie gehört,
-  damit die Strom-App sie dort zeigt, wo die Datei verwendet wird.
-- **`strom demo`:** strom an einer Beispielforschung einer erfundenen Familie ausprobiert (cs, en, de, pl), getrennt
-  von den eigenen Stammbäumen und Einstellungen und in der Strom-App geöffnet; alles darin lässt sich durchsehen,
-  nichts bietet einen Agenten an; `strom demo --remove` löscht sie.
-- **Erneutes Lesen, Bücher und Bilder berichtigt:** eine frühere Lesung, die keine Frage behielt (eines älteren
+  damit die Strom-App sie dort zeigt, wo die Datei verwendet wird. Die Liste der Häuser sagt, welches auf der Karte
+  steht und von welchem das Aussehen bekannt ist (für die Statistik der Strom-App).
+- **Die Baumprüfung:** `strom health` sagt kostenlos und ohne etwas zu schreiben, worauf die Forschung steht und was
+  als Nächstes zu tun ist: die eigene Prüfung von strom, um wie viel der Baum in 30 Tagen gewachsen ist, Linien, die
+  stillstehen, längst verschickte Anfragen ohne Antwort, was auf eine Entscheidung wartet, Korrekturen, Fakten zum
+  Überprüfen nach Linien, nie durchsuchte Astenden, nicht sortiertes Material – mit den Schritten der Reihe nach, jeder als Befehl zum Eintippen, in der Sprache der Forschung; die
+  Strom-App zeigt es bei der Datenqualität. Die Prüfungen des Agenten (Geschichten und Notizen gegen die Fakten, wo
+  weiter suchen, Orte, Quellen, Namen in der Familie, unvollendete Importe und mehr) werden als Aufgabe am Anfang der
+  Warteschlange erbeten, im Terminal (`strom health --ai`, `--dry` sagt, was es kostet) oder aus der Strom-App mit
+  einer Schätzung; der Agent liest nur und schlägt vor, höchstens 30 Befunde je Lauf, jeder mit seinem Beleg, und
+  `--changed` prüft nur, was sich seit der letzten Prüfung geändert hat. Ein angenommener Befund wird eine Aufgabe der
+  Warteschlange, ein abgelehnter wird nie wieder gemeldet (`strom audit accept|dismiss|undo`, auch in der Strom-App).
+  **Lebende geschützt in einer GEDCOM-Datei zum Weitergeben:** `strom export gedcom --living` schreibt eine Kopie, in
+  der Lebende nur Initialen und Geburtsjahr behalten (`surname`: nur den Nachnamen, `hidden`: keinen Namen), ihr Platz
+  in der Familie bleibt und die Verstorbenen sind unverändert; lebend ist, wer kein Sterbedatum, kein Begräbnis und
+  keine Einäscherung hat und vor weniger als 110 Jahren geboren wurde, auch nach Ehen und Kindern beurteilt – dieselbe
+  Regel wie bei den Ausgaben der Strom-App. Die Kopie kommt nach `output/tree-initials.ged` außerhalb der Historie
+  oder mit `--out` überallhin außerhalb des Ordners der Forschung; die Einstellung „Schutz der Lebenden in
+  GEDCOM-Dateien nach außen“ (`gedcom.living`) macht sie zur Vorgabe. `output/tree.ged` bleibt, wie sie war, und der
+  Export und `strom pack` sagen jetzt, dass sie alle Angaben zu lebenden Personen enthalten. Eine geschützte Datei
+  sagt es in ihrem Kopf und wird von `strom sync` nie übernommen (`strom intake` legt sie nur als Material ab); die
+  Hilfe zu `--research` sagt, dass Geschwister und Seitenlinien wegfallen.
+- **Erneutes Lesen, Bücher und Bilder berichtigt, auch nachträglich:** eine frühere Lesung, die keine Frage behielt (eines älteren
   Werkzeugs), wird ganz neu gelesen statt abgelehnt, ihr Ergebnis wird ganz geschrieben, bevor die Quelle fertig sagt,
   eine Runde mit meist ungelesenen Stellen sagt warum und bietet nichts weiter zum Bezahlen an, und eine Lesung, die
   eine Korrektur machte, wird nicht wieder angeboten; ein Buch erhält die Zahl der Bilder, die der Katalog des Archivs
   angibt, ein ganz heruntergeladenes Buch seine Zahl auf das Wort des Menschen (`strom fixes`), auf erneut
   gespeicherte Bilder wird gewartet, bis jede neue Kopie da ist, und der Hinweis zu einem Bild in Teilen nennt die
   Hälften, in denen es liegt.
-- **Nachträglich berichtigt:** ein früher verschickter Brief oder eine E-Mail wird an dem Tag als versandt vermerkt,
+  Ein früher verschickter Brief oder eine E-Mail wird an dem Tag als versandt vermerkt,
   an dem sie wirklich hinausging (`strom task sent T… --date YYYY-MM-DD`, im Menü „Was wartet“ wird nach dem Tag
   gefragt, Enter = heute), und ein falsch vermerkter Tag lässt sich bei einer versandten Anfrage nachträglich
   berichtigen (der Tag davor wird genannt, derselbe Befehl mit ihm nimmt es zurück); wie lange sie wartet und die 30
