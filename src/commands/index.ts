@@ -42,6 +42,7 @@ import "./occupation.ts";
 import "./grep.ts";
 import "./show.ts";
 import "./browse.ts";
+import "./diary.ts";
 import "./story.ts";
 import "./output.ts";
 import "./session.ts";

@@ -79,8 +79,9 @@ test("several images with one call: one script for their pages, each image by it
     const task = (await w.ok(["task", "show", "T1", "--json"])).json.task;
     assert.equal(task.state, "waiting");
     assert.equal(task.awaits.images, "9–11");
-    // the text: the pages in their order, the same script on each, one media add after the last
-    const text = (await w.ok(["media", "save", "T1", "--image", "9,10,11", "--at", PAGE(9), "--at", PAGE(10), "--at", PAGE(11)], { env: CLAUDE })).out;
+    // the text (--full: the whole script, as other agents get it — Claude Code's short calls: media-save-short-call.test.ts):
+    // the pages in their order, the same script on each, one media add after the last
+    const text = (await w.ok(["media", "save", "T1", "--image", "9,10,11", "--at", PAGE(9), "--at", PAGE(10), "--at", PAGE(11), "--full"], { env: CLAUDE })).out;
     assert.match(text, new RegExp(`^   9  ${PAGE(9).replace(/[?.]/g, "\\$&")}\\n   10  .*\\n   11  `, "m"));
     assert.match(text, /the same script for every image of the list/);
     assert.match(text, /After the last: strom media add --inbox --waiting — once/);

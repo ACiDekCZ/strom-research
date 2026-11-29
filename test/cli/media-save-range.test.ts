@@ -306,7 +306,8 @@ test("one image at a time (--image n) as before, beside the consent to a range: 
     const before = await w.ok(["media", "save", "T1", "--image", "4", "--at", `${BOOK(RANGE, 11)}?n=4`, "--json"], { env: CLAUDE });
     await w.ok(["allow", "archive", RANGE, "--range"], { tty: true });
     const after = await w.ok(["media", "save", "T1", "--image", "4", "--at", `${BOOK(RANGE, 11)}?n=4`, "--json"], { env: CLAUDE });
-    assert.deepEqual(Object.keys(after.json).sort(), ["file", "image", "recordset", "script", "task", "then", "url", "waits"]);
+    // call: the short call of Claude Code (1129)
+    assert.deepEqual(Object.keys(after.json).sort(), ["call", "file", "image", "recordset", "script", "task", "then", "url", "waits"]);
     const strip = (s: string) => s.replace(/"until":\d+/gu, "");
     assert.deepEqual({ ...after.json, script: strip(after.json.script) }, { ...before.json, script: strip(before.json.script) });
     assert.doesNotMatch(after.json.script, /__stromRange/);

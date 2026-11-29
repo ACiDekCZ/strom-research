@@ -7,8 +7,15 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
 
 ## 1.39.0
 
-*In Vorbereitung: die Betas bis 1.39.0-beta.1. Der Abschnitt ist mit dem Release vollständig.*
+*In Vorbereitung: die Betas bis 1.39.0-beta.2. Der Abschnitt ist mit dem Release vollständig.*
 
+- **Das Tagebuch der Forschung:** `strom diary` zeigt Tag für Tag, das Neueste oben, woran die Forschung gearbeitet
+  hat: für jeden Tag die Sitzungen, erledigte und zurückgestellte Aufgaben, neue Personen und Angaben und die Kosten,
+  gleich darunter in wenigen Sätzen, was an dem Tag gefunden wurde; dann jede Sitzung – die Aufgabe in einfachen
+  Worten, die Linie, das durchsuchte Buch, Archiv und die Bilder, das Ergebnis (gefunden, nichts gefunden, wartet auf
+  Bilder), die ganze Zusammenfassung und der nächste Schritt. `--day`, `--days`, `--line`; eine unterbrochene Sitzung
+  sagt es, eine Sitzung über Mitternacht gehört zum Tag ihres Beginns. Aus dem, was die Forschung schon hat, ohne KI
+  und ohne Schreiben; `--json` und die Brücke (`GET diary`) geben dasselbe der App Strom.
 - **Bilder über den Browser des Agenten im Tempo eines Menschen:** Bei einem Archiv, für das der Weg „über den Browser“
   erlaubt ist (etwa Acta Publica des Mährischen Landesarchivs), speichert der Agent den Bereich der Bilder, den eine
   Aufgabe braucht, selbst, eines nach dem anderen mit `strom media save`, nie das ganze Buch – nicht mehr von Hand.
@@ -19,7 +26,9 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   „5 120 20 180“), eigene für ein Archiv über `strom allow host <host> --pace/--per-hour/--burst`; beides ändert nur
   ein Mensch. Kein Browser verbunden: Die Aufgabe wartet auf den Browser des Agenten und kommt von selbst zurück, sobald
   er eine Seite öffnet; mehrere verbunden und keiner auf diesem Computer: einmal die Frage, welcher, und die Antwort
-  bleibt für diesen Computer gespeichert (`browser.name`).
+  bleibt für diesen Computer gespeichert (`browser.name`). Jedes Bild speichert der Agent zudem schneller und
+  sparsamer: Das ganze Speicherskript von strom schreibt er nicht mehr für jedes Bild neu aus; das Tempo des Archivs
+  bleibt gleich.
 
 ## 1.38.0
 

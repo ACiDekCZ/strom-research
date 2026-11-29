@@ -7,8 +7,14 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
 
 ## 1.39.0
 
-*W przygotowaniu: bety do 1.39.0-beta.1. Sekcja będzie kompletna z wydaniem.*
+*W przygotowaniu: bety do 1.39.0-beta.2. Sekcja będzie kompletna z wydaniem.*
 
+- **Dziennik badania:** `strom diary` pokazuje dzień po dniu, najnowsze na górze, nad czym badanie pracowało: przy
+  każdym dniu sesje, zadania ukończone i odłożone, nowe osoby i dane oraz koszt, zaraz pod tym w kilku zdaniach, co
+  się tego dnia znalazło; potem każda sesja – zadanie prostymi słowami, linia, przeszukana księga, archiwum i skany,
+  wynik (znaleziono, nic nie znaleziono, czeka na skany), całe podsumowanie i następny krok. `--day`, `--days`,
+  `--line`; przerwana sesja to mówi, sesja po północy należy do dnia, w którym się zaczęła. Złożony z tego, co badanie
+  już ma, bez AI i bez zapisu; `--json` i most (`GET diary`) dają to samo aplikacji Strom.
 - **Skany przez przeglądarkę agenta w tempie człowieka:** w archiwum, w którym dozwolona jest droga „przez przeglądarkę“
   (na przykład Acta Publica Morawskiego Archiwum Krajowego), zakres skanów potrzebny zadaniu agent zapisuje sam, jeden
   po drugim przez `strom media save`, nigdy całej księgi – już nie zostaje to do ręcznego zapisania. Tempa strom pilnuje
@@ -19,6 +25,8 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   `strom allow host <host> --pace/--per-hour/--burst`; jedno i drugie zmienia tylko człowiek. Żadna przeglądarka nie
   jest podłączona: zadanie czeka na przeglądarkę agenta i wraca samo, gdy ta otworzy stronę; podłączonych jest kilka,
   a żadna na tym komputerze: jedno pytanie, która, a odpowiedź zostaje zapamiętana dla tego komputera (`browser.name`).
+  Każdy skan agent zapisuje też szybciej i oszczędniej: nie wypisuje już od nowa całego skryptu zapisu strom przy
+  każdym skanie; tempo archiwum pozostaje to samo.
 
 ## 1.38.0
 

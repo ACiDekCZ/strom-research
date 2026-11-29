@@ -7,8 +7,14 @@ The changes of each version in short. The full notes and the install lines are o
 
 ## 1.39.0
 
-*In preparation: the betas up to 1.39.0-beta.1. The section is complete with the release.*
+*In preparation: the betas up to 1.39.0-beta.2. The section is complete with the release.*
 
+- **The research's diary:** `strom diary` says day by day, newest first, what the research worked on: each day its
+  sessions, tasks done and put aside, new people and facts and its cost, and right under it what was found that day in
+  a few sentences; then each session — its task in plain words, its line, the book, archive and images looked through,
+  what came of it (found, nothing found, waiting for images), its whole summary and the next step. `--day`, `--days`,
+  `--line`; an interrupted session says so, a session over midnight belongs to the day it started. Made of what the
+  research already holds, no AI, nothing written; `--json` and the bridge (`GET diary`) give the same to the Strom app.
 - **Images through the agent's browser at a person's pace:** at an archive the person allowed "through the browser"
   (the Moravian Land Archive's Acta Publica, for one) the agent saves the range of images a task needs itself, one after
   another with `strom media save`, never the whole book — no longer left to the person's hand. strom keeps the pace for
@@ -18,7 +24,8 @@ The changes of each version in short. The full notes and the install lines are o
   computer (`browser.pace`, "5 120 20 180"), one archive's own by `strom allow host <host> --pace/--per-hour/--burst`,
   both the person's alone. No browser connected: the task waits for the agent's browser and comes back by itself once it
   opens a page; several connected, none of them on this computer: the person is asked once which, and the answer is
-  kept for this computer (`browser.name`).
+  kept for this computer (`browser.name`). The agent also saves each image faster and more economically: it no longer
+  writes strom's whole saving script out again for every image; the archive's pace stays the same.
 
 ## 1.38.0
 

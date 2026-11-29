@@ -864,6 +864,8 @@ export interface SaveRecord {
   file: string;
   /** When the script was given (ms). */
   at: number;
+  /** Until when its script saves (ms; strom media save gives it): the script the hook expands a short call into ends then too. */
+  until?: number;
   held?: boolean;
   /**
    * Saved once more (strom media save --again): its image was registered already, a new copy of it is waited for — the
@@ -1037,6 +1039,40 @@ export function savePagesScript(o: { pages: SavePage[]; until: number; task?: st
   if (!at) return "strom: this tab shows " + location.href + " — the page of none of images ${numbers} given to save; nothing saved. Open the page of the next one (navigate to its address as given), then this same script again";
   const plan = { until: all.until, n: at.n, file: at.file, url: at.url, origin: at.origin, path: at.path, search: at.search, hash: at.hash, task: all.task };`;
   return compactJs(oneSaveScript(head, c));
+}
+
+/**
+ * The short call of one image's save (strom media save, Claude Code — 1129): what the agent gives the browser's
+ * JavaScript tool for image n of a task on its page, in place of the whole script (some 12,000 characters of capture
+ * code the agent would write out again for every image: ~50 s and ~5,000 tokens of its output each). The tree's hook
+ * before the tool (core/chromehook.ts) sees it and gives the tool, in its place, the script for that image as strom
+ * media save keeps it (saveScript: its page, its file, the check of the tab's address). Nothing of it reaches the archive's
+ * page but that script: no storage, no eval, nothing outside the archive — any archive's CSP is the same to it. Run
+ * without the hook (an older agent, no hook of the tree), it is a comment and a string: it answers what to do instead.
+ */
+export function saveCall(task: string, n: number): string {
+  return `/* strom-save ${task} ${n} */ "strom: nothing ran — the tree's hook gives this call its script; without it, the same strom media save with --full prints the whole script"`;
+}
+
+/** The task and image of a short call (saveCall) — the call as strom gave it, nothing more in it; else undefined. */
+export function parseSaveCall(text: string): { task: string; n: number } | undefined {
+  const m = /^\s*\/\*\s*strom-save\s+(T\d{1,9})\s+(\d{1,6})\s*\*\/\s*(?:"[^"\\]*"\s*;?\s*)?$/u.exec(text);
+  if (!m) return undefined;
+  const n = Number(m[2]);
+  return Number.isInteger(n) && n >= 1 ? { task: m[1]!, n } : undefined;
+}
+
+/**
+ * The script a short call of image n of a task stands for (saveCall): saveScript for its one page, as strom media save
+ * recorded it (browser-saves.json) — the same page, file and end; none recorded (never given, or forgotten): undefined.
+ */
+export function savedCallScript(root: string, call: { task: string; n: number }, o: { /** said for the person ({n}, {url} filled in) */ other?: string } = {}, c: CaptureOptions = {}): string | undefined {
+  const rec = loadSaves(root).find((r) => r.task === call.task && r.n === call.n);
+  if (!rec || typeof rec.url !== "string" || !URL.canParse(rec.url) || typeof rec.file !== "string") return undefined;
+  const until = typeof rec.until === "number" ? rec.until : rec.at + PLAN_TTL_MS;
+  // one image given alone says the person's words of another image shown (as strom media save gave its script)
+  const other = !rec.paged && o.other ? { other: o.other.split("{n}").join(String(rec.n)).split("{url}").join(rec.url) } : {};
+  return saveScript({ url: rec.url, file: rec.file, n: rec.n, until, task: rec.task, ...other }, c);
 }
 
 /**

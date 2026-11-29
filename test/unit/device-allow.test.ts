@@ -23,6 +23,7 @@ const ALLOWED: Case[] = [
   ["GET", "whats-new"],
   // what the research found since the person last looked (its since and lang in the envelope's query, never the path)
   ["GET", "finds"],
+  ["GET", "diary"],
   // the screen Research before the tree (spec 094 K3.13) and a person searched for by the name (D1; q in the query)
   ["GET", "glance"],
   ["GET", "people"],

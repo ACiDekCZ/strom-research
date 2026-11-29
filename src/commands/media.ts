@@ -39,7 +39,7 @@ import { formatOf } from "../image/index.ts";
 import { pdfScans } from "../image/pdf.ts";
 import { readableFile } from "../core/readable.ts";
 import { countUnknownAfterSave, liveBook } from "../core/books.ts";
-import { HELD_AFTER_MS, PLAN_TTL_MS, STOPS_FILE, TAKEN_KEEP_MS, findDownload, loadPlans, loadSaves, loadStops, noteSave, noteStop, parseRangeResult, rangeScript, saveScript, savePagesScript, SAVE_PAGES_MAX, storeSaves, storeStops, waitFileBase, type RangeItem, type RangeStop, type SaveRecord } from "../core/browser.ts";
+import { HELD_AFTER_MS, PLAN_TTL_MS, STOPS_FILE, TAKEN_KEEP_MS, findDownload, loadPlans, loadSaves, loadStops, noteSave, noteStop, parseRangeResult, rangeScript, saveCall, saveScript, savePagesScript, SAVE_PAGES_MAX, storeSaves, storeStops, waitFileBase, type RangeItem, type RangeStop, type SaveRecord } from "../core/browser.ts";
 import { bookOn, browserGate, hostBlocked, netDirOf, otherWay, type WebGate } from "../core/webgate.ts";
 import { allows, browserPace, browserRangeOf } from "../core/terms.ts";
 import { browserStopped, clockUp, reserveSlots } from "../core/net.ts";
@@ -1450,6 +1450,15 @@ function saveRange(ctx: Context, tree: Tree, t: Task, opts: Record<string, unkno
 }
 
 /**
+ * Short calls for --image (1129): Claude Code runs the tree's hook before its browser's JavaScript tool, which gives a
+ * short call (core/browser.ts saveCall) the image's script — the agent never writes ~12,000 characters out again for each
+ * image. Other agents (Codex's browser is code of its own), a person, or --full: the whole script, as before.
+ */
+function shortCalls(ctx: Context, opts: Record<string, unknown>): boolean {
+  return !opts.full && detectAgent(ctx.env) === "claude";
+}
+
+/**
  * strom media save T --image 40,41,45 --at <page>… (1124): several images, each on a page of its own, in one call — the
  * task waits for them all at once (never put to sleep and woken image by image), and one script saves whichever of them
  * the tab shows (core/browser.ts savePagesScript): the agent opens each page with its navigate, one after the other (the
@@ -1517,29 +1526,37 @@ function saveSeveral(ctx: Context, tree: Tree, t: Task, ns: number[], ats: strin
       return next;
     }, { op: "task.wait", summary: `${t.id} wait: images ${runs(ns)} of ${b.id} through the agent's browser, a page each` });
   const items = ns.map((n, i) => ({ n, url: urls[i]!.href, file: waitFileBase(tree.config.id, t.id, n), again: registered.has(n) }));
+  // each page opened at a person's pace (the hook's): time enough for them all
+  const until = Date.now() + PLAN_TTL_MS + ns.length * 2 * 60_000;
   if (!tree.dryRun) {
     fs.mkdirSync(path.join(shared, "inbox", inboxFolderFor(b)), { recursive: true });
     if (already.length) tidyDownloads(tree, ctx.settings.downloads());
     const at = Date.now();
-    for (const [order, i] of items.entries()) noteSave(tree.root, { task: t.id, n: i.n, recordset: b.id, host: urls[0]!.hostname, url: i.url, file: i.file, at, paged: true, order, ...(i.again ? { again: true } : {}) });
+    for (const [order, i] of items.entries()) noteSave(tree.root, { task: t.id, n: i.n, recordset: b.id, host: urls[0]!.hostname, url: i.url, file: i.file, at, until, paged: true, order, ...(i.again ? { again: true } : {}) });
     if (wasHeld) storeSaves(tree.root, loadSaves(tree.root).map(({ held, ...r }) => (r.task === t.id || !held ? r : { ...r, held })));
   }
   const tileWait = ctx.settings.tileWaitMs();
-  // each page opened at a person's pace (the hook's): time enough for them all
-  const until = Date.now() + PLAN_TTL_MS + ns.length * 2 * 60_000;
   const script = savePagesScript({ pages: items, until, task: t.id }, tileWait ? { tileWaitMs: tileWait } : {});
   const then = "strom media add --inbox --waiting";
+  const short = shortCalls(ctx, opts);
   return {
     text: lines(
       ...tree.written.map((o) => o.summary),
       `${t.id} · images ${runs(ns)} of ${b.id} — saved from ${g!.host} through your browser, each on its own page, one after the other${already.length ? ` (${runs(already)} once more: taken at once — beside it when the same scan, sharper; as the image when another, the one there withdrawn and kept)` : ""}:`,
-      ...items.map((i) => `   ${i.n}  ${i.url}`),
-      `For each image in turn: 1. open its page in your tab (navigate to it as given — strom's hook paces it; never click through the viewer). 2. run the script below in that tab with your browser's JavaScript tool — the same script for every image of the list: it knows the image by the tab's address and answers "strom-result <n>:200:<bytes>"${tileWait ? ` (or "strom-wait …": the same script again in the same tab)` : ""}. Then the next image. Nothing between them: no strom command, no look at the page.`,
-      script,
+      ...(short
+        ? [
+            `For each image in turn: 1. navigate your tab to its page as given (strom's hook paces it; never click through the viewer). 2. right after, run its call (the line under it, as it is) with your browser's JavaScript tool in that tab — the tree's hook gives the tool the image's script; it answers "strom-result <n>:200:<bytes>"${tileWait ? ` (or "strom-wait …": the same call again in the same tab)` : ""}. Then the next image. Nothing between them: no strom command, no look at the page; never write a script of your own.`,
+            ...items.flatMap((i) => [`   ${i.n}  ${i.url}`, `      ${saveCall(t.id, i.n)}`]),
+          ]
+        : [
+            ...items.map((i) => `   ${i.n}  ${i.url}`),
+            `For each image in turn: 1. open its page in your tab (navigate to it as given — strom's hook paces it; never click through the viewer). 2. run the script below in that tab with your browser's JavaScript tool — the same script for every image of the list: it knows the image by the tab's address and answers "strom-result <n>:200:<bytes>"${tileWait ? ` (or "strom-wait …": the same script again in the same tab)` : ""}. Then the next image. Nothing between them: no strom command, no look at the page.`,
+            script,
+          ]),
       `After the last: ${then} — once; it takes them all and says which came (never look into the downloads folder yourself). The script answers anything else, or the hook refuses a page: stop there, ${then}, and say at which image and why — never try another way.`,
       `Chrome saves one file of a page by itself; one held back waits until the user allows ${urls[0]!.hostname} to download several files (at the right end of the address bar), in the browser profile your browser tool works in — never change Chrome's settings yourself.`,
     ),
-    data: { task: t.id, recordset: b.id, images: items.map((i) => ({ n: i.n, url: i.url, file: i.file, ...(i.again ? { again: true } : {}) })), waits: images, script, then },
+    data: { task: t.id, recordset: b.id, images: items.map((i) => ({ n: i.n, url: i.url, file: i.file, ...(short ? { call: saveCall(t.id, i.n) } : {}), ...(i.again ? { again: true } : {}) })), waits: images, script, then },
   };
 }
 
@@ -2611,7 +2628,7 @@ register(
     description:
       "For an archive with no connector that only a person's browser goes to, where the person allowed it \"through the\n" +
       "browser\": the task waits for image n of its book (set so here, or already by strom task wait --images), you open\n" +
-      "the archive's page of that one image in a tab of your own (strom's hook paces it) and run the script this prints\n" +
+      "the archive's page of that one image in a tab of your own (strom's hook paces it) and run what this prints\n" +
       "there — it saves what the page shows (the archive's viewer as it shows it, else its largest image) into the\n" +
       "downloads folder as strom-<research>-T…-<n>.jpg. strom media add --inbox --waiting then moves it into the task's folder as\n" +
       "image n, takes it and says whether it came (never read the downloads folder yourself); the task comes back once all\n" +
@@ -2624,12 +2641,14 @@ register(
       "withdrawn and kept (one a source cites stays beside it) — nothing to set aside or answer, no media aside --take.\n" +
       "\n" +
       `--image 40,41,45 (at most ${SAVE_PAGES_MAX}) with an --at each, in their order (or one address with {n} where the number\n` +
-      "goes): one script for them all — open each page in turn and run the same script there (it knows the image by the\n" +
-      "tab's address), nothing between them; one strom media add --inbox --waiting after the last. Give every image the\n" +
+      "goes): open each page in turn and run what this prints for its image there, nothing between them; one strom\n" +
+      "media add --inbox --waiting after the last. Give every image the\n" +
       `task needs in one call — more than ${SAVE_PAGES_MAX}: the next call right after it, before any page — so its wait holds them\n` +
       "all and it never looks done while one is still to come (one saved once more counts once its new copy came). Each image is still a\n" +
       "page of its own, opened by you at a person's pace (strom's hook paces it): no range. Claude Code: more than 3 images —\n" +
-      "this tree's subagent strom-image-saver saves them (its context stays small).\n" +
+      "this tree's subagent strom-image-saver saves them (its context stays small). In Claude Code each image gets a short\n" +
+      "call (/* strom-save T… n */ …) for the browser's JavaScript tool: the tree's hook gives the tool that image's script,\n" +
+      "so it is never written out again per image; answered \"nothing ran\" (no hook): --full prints the whole script.\n" +
       "\n" +
       "--images a-b: a range of the book's images in one script, paged through the archive's own viewer at a person's\n" +
       "pace — only at an archive strom's list lets have it, and only with the person's own consent for this archive\n" +
@@ -2645,6 +2664,7 @@ register(
       { name: "again", type: "boolean", description: "an image registered already, saved once more (a sharper scan: the viewer zoomed in, its full resolution) — taken at once: the same scan, sharper, a copy beside it (the sharpest is the image); another scan of it the image, the one there withdrawn and kept (one a source cites stays beside it)" },
       { name: "images", type: "string", value: "<a-b>", description: "a range of the book's images in one script, through its viewer (--at: the book's page) — only where strom's list lets the archive have it and the person consented for it (strom allow archive <host> --range)" },
       { name: "result", type: "string", value: "<line>", description: "the last answer of the script of a range (strom-result …): what came, and what stopped it, kept" },
+      { name: "full", type: "boolean", description: "the whole script for --image, as other agents get it — in Claude Code only when its short call answered that the tree's hook did not give it its script" },
     ],
     examples: ["strom media save T0007 --image 40 --at https://archive.example.org/viewer/book-17?image=40", "strom media save T0007 --image 40 --recordset B0003 --at https://archive.example.org/viewer/book-17?image=40 --again", "strom media save T0007 --image 40-45 --recordset B0003 --at \"https://archive.example.org/viewer/book-17?image={n}\" --again", "strom media save T0007 --images 40-52 --at https://archive.example.org/viewer/book-17"],
     run(ctx, { args, opts }) {
@@ -2712,29 +2732,32 @@ register(
       const dir = path.join(shared, "inbox", inboxFolderFor(b));
       if (!tree.dryRun) fs.mkdirSync(dir, { recursive: true });
       const file = waitFileBase(tree.config.id, t.id, n);
+      const until = Date.now() + PLAN_TTL_MS;
       if (!tree.dryRun) {
         // saved once more: strom's late copies of the earlier save tidied first — never taken for the new one
         if (again) tidyDownloads(tree, ctx.settings.downloads());
-        noteSave(tree.root, { task: t.id, n, recordset: b.id, host: u.hostname, url: u.href, file, at: Date.now(), ...(again ? { again: true } : {}) });
+        noteSave(tree.root, { task: t.id, n, recordset: b.id, host: u.hostname, url: u.href, file, at: Date.now(), until, ...(again ? { again: true } : {}) });
         // the task's other images held back before: asked of the person once more by this wait, so said anew
         if (wasHeld) storeSaves(tree.root, loadSaves(tree.root).map(({ held, ...r }) => (r.task === t.id || !held ? r : { ...r, held })));
       }
       // browser.tileWait: the viewer's tiles waited for while they come, the script run again while it answers strom-wait
       const tileWait = ctx.settings.tileWaitMs();
-      const script = saveScript({ url: u.href, file, n, task: t.id, until: Date.now() + PLAN_TTL_MS, other: phrase(lang, "browser.save.other", { n: String(n), url: u.href }) }, tileWait ? { tileWaitMs: tileWait } : {});
+      const script = saveScript({ url: u.href, file, n, task: t.id, until, other: phrase(lang, "browser.save.other", { n: String(n), url: u.href }) }, tileWait ? { tileWaitMs: tileWait } : {});
       const then = "strom media add --inbox --waiting";
+      const short = shortCalls(ctx, opts);
       return {
         text: lines(
           ...tree.written.map((o) => o.summary),
           `${t.id} · image ${n} of ${b.id} — saved from ${g.host} through your browser, this one image${again ? ` once more (registered already: step 3 takes the new scan at once — beside it when the same, sharper; as image ${n} when another, the one there withdrawn and kept — nothing to set aside or answer)` : ""}:`,
           `1. Open ${u.href} in a tab of your own (once; a tab of yours on it already: that one). Never another image or page of the book for it.`,
-          `2. Run this script in that tab with your browser's JavaScript tool; it answers "strom-result ${n}:200:<bytes>" (the file ${file}.jpg in the downloads folder):`,
-          script,
-          ...(tileWait ? [`   It answers "strom-wait …" while the viewer's tiles still come (browser.tileWait): run the same script again in the same tab, as often as it says so — it goes on where it is.`] : []),
+          ...(short
+            ? [`2. Run this call, as it is, in that tab with your browser's JavaScript tool — the tree's hook gives the tool the image's script (never write one yourself); it answers "strom-result ${n}:200:<bytes>" (the file ${file}.jpg in the downloads folder):`, saveCall(t.id, n)]
+            : [`2. Run this script in that tab with your browser's JavaScript tool; it answers "strom-result ${n}:200:<bytes>" (the file ${file}.jpg in the downloads folder):`, script]),
+          ...(tileWait ? [`   It answers "strom-wait …" while the viewer's tiles still come (browser.tileWait): run the same ${short ? "call" : "script"} again in the same tab, as often as it says so — it goes on where it is.`] : []),
           `3. ${then} — moves it into the task's folder as image ${n}, takes it and says whether it came and where it is now (or that nothing came yet); never look into the downloads folder yourself. Anything else the script answers: tell the user, never try another way.`,
           `Chrome saves one file of a page by itself; one more from the same page waits until the user allows ${u.hostname} to download several files (once, at the right end of the address bar), in the browser profile your browser tool works in — a permission given in another profile does not count. The script said saved and nothing came: tell the user, never change Chrome's settings yourself.`,
         ),
-        data: { task: t.id, recordset: b.id, image: n, waits: images, url: u.href, file, script, then, ...(again ? { again: true } : {}) },
+        data: { task: t.id, recordset: b.id, image: n, waits: images, url: u.href, file, script, ...(short ? { call: saveCall(t.id, n) } : {}), then, ...(again ? { again: true } : {}) },
       };
     },
   },

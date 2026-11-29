@@ -652,8 +652,8 @@ test("the Strom app's two copies against a stable and a beta strom (the beta a s
         // sort.confirm likewise, spec 102 U8, and sort.confirm.app with run.confirm, spec 123 P2: test/cli/sort-confirm.test.ts;
         // finds and finds.person only where an agent works, spec 094: test/cli/phone-finds.test.ts; house.import and
         // house.request likewise, spec 030, and house.chat with house.story, spec 145: test/cli/houses-bridge.test.ts; health.ai and audit.decide only where an agent
-        // works, spec 091: test/cli/health.test.ts)
-        const gated = new Set(["origin.ids", "citations.main", "citations.remove", "material.sort", "material.decided", "name-status", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sort.confirm", "sort.confirm.app", "run.confirm", "finds", "finds.person", "house.import", "house.request", "house.chat", "house.story", "health.ai", "audit.decide"]);
+        // works, spec 091: test/cli/health.test.ts; diary likewise, spec 142: test/cli/diary.test.ts)
+        const gated = new Set(["origin.ids", "citations.main", "citations.remove", "material.sort", "material.decided", "name-status", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sort.confirm", "sort.confirm.app", "run.confirm", "finds", "finds.person", "house.import", "house.request", "house.chat", "house.story", "health.ai", "audit.decide", "diary"]);
         const noIds = (l: readonly string[]) => l.filter((f) => !gated.has(f));
         // the devices of the home network by devices.mode, on by default (spec 094 K3.11): test/cli/devices-quiet.test.ts
         const device = (f: string) => f.startsWith("device.");

@@ -81,6 +81,7 @@ function readAllowed(what: string, sub: string | undefined, act: string | undefi
     case "recent":
     case "whats-new":
     case "finds":
+    case "diary":
     case "glance":
     case "people":
     case "excerpts":

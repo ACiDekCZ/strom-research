@@ -180,12 +180,18 @@ export interface WebAnswer {
   context?: string;
   /** The event the note answers (before a call: Codex's browser code with no address strom can see, core/codexhook.ts). */
   event?: "PreToolUse" | "PostToolUse" | "PostToolUseFailure";
+  /**
+   * Before a call (Claude Code): the tool's input it runs with instead, whole — a short call of strom's given its script
+   * (core/chromehook.ts, strom media save — 1129). No decision with it: the agent's permissions decide as for any call.
+   */
+  input?: Record<string, unknown>;
 }
 
 /** The hook's answer as the agent reads it on stdout (Claude Code's and Grok's shape alike); none: nothing at all. */
 export function hookOutput(a: WebAnswer): string {
   // after a call: a note the agent reads with its result (Claude Code's and Grok's additionalContext)
   if (a.context) return JSON.stringify({ hookSpecificOutput: { hookEventName: a.event ?? "PostToolUse", additionalContext: a.context } });
+  if (a.input && !a.decision) return JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", updatedInput: a.input } });
   if (!a.decision) return "";
   return JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: a.decision, permissionDecisionReason: a.reason ?? "" } });
 }

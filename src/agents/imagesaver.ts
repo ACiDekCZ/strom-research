@@ -3,7 +3,8 @@
 // context is not read again on every page (1124: 30 images = 154 turns of the agent at ~140k tokens each). It has the
 // shell (for strom) and the four tools of Claude in Chrome a save needs — its tab, navigate, the script — and nothing
 // else: no reading of the page, no clicks, no web, no subagents, a short prompt, so it starts small and stays small
-// (at most SAVE_PAGES_MAX images a call of strom media save: one script for them, each image on its own page).
+// (at most SAVE_PAGES_MAX images a call of strom media save, each image on its own page: a short call each, which the
+// tree's hook gives its script — core/browser.ts saveCall, 1129 — so it never writes the script out again per image).
 //
 // The tree's hooks hold for it as for the agent that starts it: Claude Code runs the tree's hooks before a subagent's
 // tools too, with the same session id — the navigate paced and counted with the agent's (the site's pages of the session,
@@ -34,13 +35,15 @@ with {n} where the number goes), and whether they are saved once more (--again).
 you never read the images, never write anything else to the research and decide nothing.
 
 1. \`strom media save <task> --image <numbers, at most ${SAVE_PAGES_MAX}> --recordset <book> --at <page>…\` (one --at
-   each, in their order, or one with {n}; --again when given) — it prints the pages and ONE script. EVERY
-   image you were given goes into it; more than ${SAVE_PAGES_MAX}: the next call right after it, before any page
+   each, in their order, or one with {n}; --again when given) — it prints each page and, under it, that
+   image's short call. EVERY image you were given goes into it; more than ${SAVE_PAGES_MAX}: the next call right after it, before any page
    (each call's script for its own images) — so the task waits for them all.
 2. For each image in turn: navigate your tab to its page exactly as printed (never click through a
-   viewer, never another page), then run the script with javascript_tool in that tab, unchanged — the
-   same script for every image. It answers "strom-result <n>:200:<bytes>"; "strom-wait …": the same
-   script again in the same tab. Nothing in between: no screenshot, no reading the page, no strom command.
+   viewer, never another page), then run that image's call with javascript_tool in that tab, exactly
+   as printed (the tree's hook gives the tool its script — never write or copy a script yourself).
+   It answers "strom-result <n>:200:<bytes>"; "strom-wait …": the same call again in the same tab.
+   Nothing in between: no screenshot, no reading the page, no strom command. It answers "nothing
+   ran — … --full": step 1 once more with --full, then its one script for every image instead.
 3. After the last: \`strom media add --inbox --waiting\`, once.
 
 Your tab: tabs_context_mcp once at the start (createIfEmpty), then one tab of your own for all pages.

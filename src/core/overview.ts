@@ -24,7 +24,7 @@ export function who(p: Person): Who {
 }
 
 /** Facts that count: not retracted, not disproven. */
-function facts(events: Event[]): Event[] {
+export function facts(events: Event[]): Event[] {
   return events.filter((e) => !e.retracted && e.status !== "disproven" && e.status !== "retracted");
 }
 

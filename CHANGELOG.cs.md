@@ -7,8 +7,14 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
 
 ## 1.39.0
 
-*Připravuje se: bety do 1.39.0-beta.1. Oddíl bude úplný s vydáním.*
+*Připravuje se: bety do 1.39.0-beta.2. Oddíl bude úplný s vydáním.*
 
+- **Deník výzkumu:** `strom diary` ukáže den po dni, nejnovější nahoře, na čem výzkum pracoval: u každého dne sezení,
+  hotové a odložené úkoly, nové osoby a údaje a cenu, hned pod tím několika větami, co se ten den našlo; pak každé
+  sezení – úkol lidskými slovy, linii, prohledanou knihu, archiv a snímky, výsledek (nalezeno, nic nenalezeno, čeká na
+  snímky), celý souhrn a další krok. `--day`, `--days`, `--line`; přerušené sezení to řekne, sezení přes půlnoc patří
+  ke dni, kdy začalo. Skládá se z toho, co výzkum už má, bez AI a bez zápisu; `--json` a most (`GET diary`) dávají
+  totéž aplikaci Strom.
 - **Snímky přes prohlížeč agenta tempem člověka:** u archivu, kde je povolena cesta „přes prohlížeč“ (třeba Acta
   Publica Moravského zemského archivu), ukládá rozsah snímků, který úkol potřebuje, agent sám, jeden po druhém přes
   `strom media save`, nikdy celou knihu – už nezůstává na ručním uložení. Tempo hlídá strom pro každý archiv napříč
@@ -17,7 +23,9 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   práci nebo úkol vrátí na později. Výchozí hodnoty jsou nastavením tohoto počítače (`browser.pace`, „5 120 20 180“),
   vlastní pro jeden archiv přes `strom allow host <host> --pace/--per-hour/--burst`; obojí mění jen člověk. Žádný
   prohlížeč připojený: úkol čeká na prohlížeč agenta a vrátí se sám, jakmile ten otevře stránku; připojených víc a žádný
-  na tomto počítači: jednou se zeptá, který, a odpověď se pro tento počítač zapamatuje (`browser.name`).
+  na tomto počítači: jednou se zeptá, který, a odpověď se pro tento počítač zapamatuje (`browser.name`). Každý snímek
+  navíc agent ukládá rychleji a úsporněji: celý ukládací skript stromu už u každého snímku znovu nevypisuje; tempo
+  archivu zůstává stejné.
 
 ## 1.38.0
 

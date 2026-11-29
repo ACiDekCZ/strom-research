@@ -965,7 +965,7 @@ export class Tree {
  */
 const opsRead = new Map<string, { size: number; mtimeNs: bigint; ops: Op[] }>();
 
-function opsOfFile(file: string): Op[] {
+export function opsOfFile(file: string): Op[] {
   let st: fs.BigIntStats;
   try {
     st = fs.statSync(file, { bigint: true });

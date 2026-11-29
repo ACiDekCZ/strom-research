@@ -16,7 +16,10 @@
 //     .strom/metrics/chrome-tabs.json by the agent's session and the tab). A host strom must leave alone now — its
 //     archive forbids automated access, it refused strom's client, it is left alone after a refusal or its limit —
 //     refused; a script that names the bridge refused; the rest let go, never counted: strom's own browser plan runs its
-//     requests through javascript_tool at times its limiter reserved, counted there once.
+//     requests through javascript_tool at times its limiter reserved, counted there once. A short call of strom media
+//     save (core/browser.ts saveCall, 1129) let go is given to the tool as the image's script (updatedInput, no
+//     decision with it): the agent never writes the ~12,000 characters out again for each image. In a tab the hook
+//     knows nothing of, the same checks go by the page the image was given for (its record), before any script.
 //
 // What the hook cannot see: a click or a typed address that leads to another page or another site (the tab's host is
 // known from navigate alone), and requests a page makes by itself. The rules say it: from page to page of an archive
@@ -51,6 +54,8 @@ import { answerWebEvent, type WebAnswer, type WebEvent } from "./web.ts";
 import { archiveHeldText, takeSiteFor } from "./archiveholds.ts";
 import { browserGate } from "./webgate.ts";
 import { wakeBrowserWaits } from "./browserwait.ts";
+import { loadSaves, parseSaveCall, savedCallScript } from "./browser.ts";
+import { phrase } from "./phrases.ts";
 import type { Env } from "./paths.ts";
 
 /** One call of a tool of Claude in Chrome (or of the desktop app's built-in browser) as Claude Code's hook gives it. */
@@ -72,6 +77,8 @@ export interface ChromeEvent {
   url?: string;
   /** javascript_tool: its script. */
   text?: string;
+  /** javascript_tool: the tool's whole input as the agent gave it (a short call of strom's given back expanded — 1129). */
+  input?: Record<string, unknown>;
   agentSession?: string;
   toolUse?: string;
   cwd?: string;
@@ -115,6 +122,7 @@ export function chromeEvent(text: string): ChromeEvent | undefined {
   if (name === "javascript_tool") {
     const script = typeof input.text === "string" ? input.text : undefined;
     if (script) ev.text = script;
+    ev.input = input;
   }
   const event = (str(j.hook_event_name) ?? "").toLowerCase();
   if (event === "posttooluse") ev.phase = "post";
@@ -382,8 +390,20 @@ export async function answerChromeEvent(ev: ChromeEvent, o: { env: Env; cwd: str
     const why = reachesBridge(ev.text, bridgeMarks(root));
     if (why) return { decision: "deny", reason: bridgeRefusal(why) };
   }
-  const tab = tabOf(root, ev);
-  if (!tab) return {};
+  // a short call of strom media save (1129): given to the tool as the script it stands for, once nothing refuses it
+  const call = ev.name === "javascript_tool" && !ev.codex && ev.text ? parseSaveCall(ev.text) : undefined;
+  const expanded = (): WebAnswer => (call ? expandSaveCall(root, ev, call, o.env) : {});
+  const known = tabOf(root, ev);
+  // a tab the hook knows nothing of (no navigate of its let through): a short call is kept by the page its image was
+  // given for (its record's address) — the same checks of the archive before its script is given, never without them
+  const tab = known ?? (call ? savedCallPage(root, call) : undefined);
+  if (!tab) {
+    if (!call) return {};
+    // its record names no page the checks can go by: refused, the way on said (never a script without the checks)
+    if (loadSaves(root).some((r) => r.task === call.task && r.n === call.n))
+      return { decision: "deny", reason: `strom: this tab is not known to strom — navigate to the page of image ${call.n} first (its address as strom media save gave it), then the same call in that tab.` };
+    return expanded();
+  }
   const tree = Tree.open(root, o.env);
   const settings = new Settings(o.env, {});
   const session = currentSession(tree, o.env);
@@ -400,5 +420,35 @@ export async function answerChromeEvent(ev: ChromeEvent, o: { env: Env; cwd: str
   const shared = settings.shared()?.value;
   const taken = shared ? takeSiteFor(shared, { env: o.env, tree, host: g.host, ...(g.level ? { level: g.level } : {}), ...(g.human ? { human: true } : {}), ...(session ? { session } : {}), ...(ev.agentSession ? { agentSession: ev.agentSession } : {}) }) : undefined;
   if (taken && !taken.ok) return { decision: "deny", reason: archiveHeldText(g.host, taken, root) };
-  return {};
+  return expanded();
+}
+
+/** The page a short call's image was given for (browser-saves.json), as a tab's note: its address and host; else nothing. */
+function savedCallPage(root: string, call: { task: string; n: number }): { url: string; host: string } | undefined {
+  const rec = loadSaves(root).find((r) => r.task === call.task && r.n === call.n);
+  if (typeof rec?.url !== "string") return undefined;
+  try {
+    const u = new URL(rec.url);
+    if (!/^https?:$/.test(u.protocol) || !u.hostname || !webHost(rec.url)) return undefined;
+    return { url: rec.url, host: u.hostname.toLowerCase().replace(/\.$/, "") };
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * A short call of strom media save (core/browser.ts saveCall) as the tool is to run it: the script of that image, as
+ * strom media save recorded it — the tool's input otherwise as the agent gave it (its tab). An image not given to the
+ * browser to save (or forgotten since): refused, with what to run.
+ */
+function expandSaveCall(root: string, ev: ChromeEvent, call: { task: string; n: number }, env: Env): WebAnswer {
+  const tree = Tree.open(root, env);
+  const tileWait = new Settings(env, {}).tileWaitMs();
+  const script = savedCallScript(root, call, { other: phrase(tree.lang, "browser.save.other", { n: "{n}", url: "{url}" }) }, tileWait ? { tileWaitMs: tileWait } : {});
+  if (!script)
+    return {
+      decision: "deny",
+      reason: `strom: image ${call.n} of ${call.task} was not given to your browser to save (or that was long ago) — strom media save ${call.task} --image ${call.n} --at <its page> first, then the call it prints.`,
+    };
+  return { input: { ...(ev.input ?? {}), text: script } };
 }
