@@ -7,7 +7,7 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
 
 ## 1.38.0
 
-*In Vorbereitung: die Betas bis 1.38.0-beta.9. Der Abschnitt ist mit dem Release vollständig.*
+*In Vorbereitung: die Betas bis 1.38.0-beta.10. Der Abschnitt ist mit dem Release vollständig.*
 
 - **Ein übersichtlicheres Menü im Terminal:** jeder Bildschirm sagt, wo er ist (Strom › Einstellungen › Wartung), die
   Auswahlen als `[1]  Bezeichnung   Stand`, ein Schalter mit seinem jetzigen Stand und wohin er umschaltet, zurück
@@ -44,8 +44,8 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   ist ein Name, wie geschrieben; Einträge eines Menschen im Terminal gehen sofort durch, auch wo ein anderer Lauf die
   Sitzung eines Agenten übernahm. Die von Hand gesetzte Reihenfolge der Ehen einer Person in der Strom-App behält die
   Forschung und gibt sie so zurück; in der App wieder nach den Daten geordnet, so auch in der Forschung.
-- **Ein Telefon, ein Tablet oder ein weiterer Computer zu Hause:** mit eingeschalteter Verbindung (`strom phone on`
-  oder Forschung → Geräte → Gerät verbinden… in der Strom-App) öffnet ein Telefon, Tablet oder weiterer Computer im
+- **Ein Telefon, ein Tablet oder ein weiterer Computer zu Hause:** mit eingeschalteter Verbindung (`strom phone on` oder
+  Forschung → Weitere Aktionen → Gerät verbinden… in der Strom-App) öffnet ein Telefon, Tablet oder weiterer Computer im
   selben Heimnetz per QR-Code die Forschung in der Strom-App von diesem Computer, sieht und bearbeitet sie wie am
   Computer und schickt Fotos hinein; Zustimmungen bleiben am Computer. Jedes Gerät wird mit einem eigenen Schlüssel
   gekoppelt, alles dazwischen ist verschlüsselt und nichts verlässt das Heimnetz; Geräte lassen sich umbenennen und

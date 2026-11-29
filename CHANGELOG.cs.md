@@ -7,7 +7,7 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
 
 ## 1.38.0
 
-*Připravuje se: bety do 1.38.0-beta.9. Oddíl bude úplný s vydáním.*
+*Připravuje se: bety do 1.38.0-beta.10. Oddíl bude úplný s vydáním.*
 
 - **Přehlednější menu v terminálu:** každá obrazovka říká, kde je (Strom › Nastavení › Údržba), volby jako
   `[1]  Popisek   stav`, přepínač s tím, jak je teď a na co přepne, zpět vždy poslední jako `[0]` (i cesta stahovače v
@@ -38,7 +38,7 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   `--undo` to vrátí. Křestní jméno se závorkami mezi slovy („(Vincent) François (Paul)“) je jméno, jak je zapsané;
   zápisy člověka v terminálu projdou hned i tam, kde sezení agenta převzal jiný běh. Pořadí sňatků osoby seřazené v
   aplikaci Strom ručně výzkum drží a vrací stejně; vrácené v aplikaci na pořadí podle dat i ve výzkumu.
-- **Telefon, tablet nebo další počítač doma:** se zapnutým propojením (`strom phone on`, nebo Výzkum → Zařízení →
+- **Telefon, tablet nebo další počítač doma:** se zapnutým propojením (`strom phone on`, nebo Výzkum → Další →
   Připojit zařízení… v aplikaci Strom) otevře telefon, tablet nebo další počítač ve stejné domácí síti po naskenování
   QR kódu výzkum v aplikaci Strom z tohoto počítače, vidí ho a upravuje jako u počítače a posílá do něj fotky; souhlasy
   zůstávají na počítači. Každé zařízení se páruje vlastním klíčem, vše mezi nimi je šifrované a nic neopouští domácí

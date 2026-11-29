@@ -10,6 +10,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import vm from "node:vm";
+import { ui } from "../../src/cli/ui.ts";
 import { forPhone } from "../../src/core/phone-watch.ts";
 import { askPhoneOn, claimHome, homeCode, interfaceKind, lanAddresses, pageLang, pairCode, pairedPhones, pairExpires, pairPhone, pairUrl, phoneByKey, phoneConfig, phoneName, phonePage, phoneTest, phoneTestOnCommand, phoneTestPortRefused, privateIPv4, remoteAllowed, revivePhone, servePhone, stopPhone, virtualInterface } from "../../src/core/phone.ts";
 
@@ -220,13 +221,39 @@ test("the phone's name of its browser; the page's language: the phone's, the QR 
     assert.doesNotMatch(page, /\{\{/);
   }
   assert.match(JSON.stringify(phonePage("cs", "n")), /Spárováno/);
-  // the gateway of the devices on: the app pairs by Connect device (3.32), never Connect phone
+  // the gateway of the devices on: the app pairs by Research → Other actions → Connect a device… (3.32), never Connect phone
   assert.match(phonePage("cs", "n"), /Výzkum → Další → Připojit telefon/u);
-  for (const [lang, said] of [["cs", "Připojit zařízení"], ["en", "Connect device"], ["de", "Gerät verbinden"], ["pl", "Połącz urządzenie"], ["fi", "Connect device"]] as const) {
+  for (const [lang, said] of [["cs", "Výzkum → Další → Připojit zařízení"], ["en", "Research → Other actions → Connect a device"], ["de", "Gerät verbinden"], ["pl", "Połącz urządzenie"], ["fi", "Connect a device"]] as const) {
     const page = phonePage(lang, "n", { devices: true });
     assert.ok(page.includes(said), lang);
     assert.ok(!/Připojit telefon|Connect phone|Telefon verbinden|Połącz telefon/u.test(page), lang);
   }
+});
+
+test("the Strom app's item that connects a device, as the app's menu has it: Research → Other actions → Connect a device… in every language", () => {
+  const item: Record<string, string> = {
+    en: "Research → Other actions → Connect a device…",
+    cs: "Výzkum → Další → Připojit zařízení…",
+    de: "Forschung → Weitere Aktionen → Gerät verbinden…",
+    pl: "Badanie → Więcej → Połącz urządzenie…",
+  };
+  for (const [lang, said] of Object.entries(item))
+    for (const key of ["ui.phone.qr.app.devices", "ui.error.phone.off.devices.hint", "ui.error.phone.qr-terminal.devices.hint"] as const) {
+      const text = ui(lang, key);
+      assert.ok(text.includes(said), `${lang} ${key}: ${text}`);
+      assert.doesNotMatch(text, /→ (Devices|Zařízení|Geräte|Urządzenia) →/u, `${lang} ${key}`);
+    }
+});
+
+test("the QR code said while the connection is on names the app's item as the app has it then: Connect a device… (with the connection on: Devices)", () => {
+  // the app (phoneMenuItem, phoneDevices.codeBadHow): Devices with the connection on, Connect a device… without a paired device
+  const item: Record<string, string> = {
+    en: "Research → Other actions → Connect a device… (with the connection on: Devices)",
+    cs: "Výzkum → Další → Připojit zařízení… (při zapnutém propojení Zařízení)",
+    de: "Forschung → Weitere Aktionen → Gerät verbinden… (bei eingeschalteter Verbindung Geräte)",
+    pl: "Badanie → Więcej → Połącz urządzenie… (przy włączonym połączeniu Urządzenia)",
+  };
+  for (const [lang, said] of Object.entries(item)) assert.ok(ui(lang, "ui.phone.qr.app.devices").includes(said), `${lang}: ${ui(lang, "ui.phone.qr.app.devices")}`);
 });
 
 test("who may ask the phone's server: a device of the network it is asked at; the loopback only in a test", () => {

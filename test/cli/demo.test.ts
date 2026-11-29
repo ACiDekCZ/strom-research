@@ -6,11 +6,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { World, hasGit } from "../helpers.ts";
 import { status } from "../../src/core/live.ts";
 import { demoEnv } from "../../src/core/demo.ts";
+import { dropWidgetTrees, writeWidgetIndex } from "../../src/core/widget.ts";
 import { UI } from "../../src/cli/ui.ts";
 import { catalog } from "../../src/core/phrases.ts";
 
@@ -121,13 +123,59 @@ test("strom demo: the sample apart from the person's own trees and settings, mar
   const again = JSON.parse((await w.ok(["demo", "cs", "--json"], { cwd: mine, env })).out);
   assert.equal(again.data?.downloaded ?? again.downloaded, false);
 
+  // the desktop's widget as the bridges wrote it (the sample's ended: running false) — the sample's taken off, the person's own kept
+  const widget = path.join(w.dir, "widget-dir");
+  const mineId = (JSON.parse(fs.readFileSync(path.join(mine, "strom.json"), "utf8")) as { id: string }).id;
+  widgetFiles(widget, [web.id, mineId]);
+
   // --remove: the sample alone gone
-  const removed = await w.ok(["demo", "--remove"], { cwd: mine });
+  const removed = await w.ok(["demo", "--remove"], { cwd: mine, env: { STROM_WIDGET_DIR: widget } });
   assert.match(removed.out, /Ukázkový výzkum je z tohoto počítače smazaný/u);
   assert.match(removed.out, /Správě stromů/u);
   assert.ok(!fs.existsSync(path.join(config, "demo")));
   assert.deepEqual(own(w, trees), before);
-  assert.match((await w.ok(["demo", "--remove"], { cwd: mine })).out, /Ukázkový výzkum na tomto počítači není/u);
+  assert.match((await w.ok(["demo", "--remove"], { cwd: mine })).out, /Ukázkový výzkum na tomto počítači není/u);  // a widget there (macOS, Windows): the sample's tree no longer on it, the person's own as it was
+  if (process.platform === "darwin") {
+    assert.ok(!fs.existsSync(path.join(widget, `${web.id}.json`)), "the sample's file off the widget");
+    assert.ok(fs.existsSync(path.join(widget, `${mineId}.json`)), "the person's own tree stays on the widget");
+    assert.deepEqual(widgetIndex(widget), [mineId]);
+  }
+});
+
+/** The widget's files of trees (as a bridge ended writes them: running false) and its index.json. */
+function widgetFiles(dir: string, keys: string[]): void {
+  fs.mkdirSync(dir, { recursive: true });
+  const at = new Date().toISOString().replace(/\.\d+Z$/u, "Z");
+  for (const key of keys) fs.writeFileSync(path.join(dir, `${key}.json`), `${JSON.stringify({ treeKey: key, treeName: "Lhotákovi", lang: "cs", running: false, lastActiveAt: at, generatedAt: at })}\n`);
+  writeWidgetIndex(dir);
+}
+const widgetIndex = (dir: string) => (JSON.parse(fs.readFileSync(path.join(dir, "index.json"), "utf8")) as { trees: { treeKey: string }[] }).trees.map((t) => t.treeKey);
+
+test("a research deleted whole by strom taken off the desktop's widget wherever a bridge writes it; the others there kept, nothing on Linux", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "strom-widget-drop-"));
+  try {
+    const a = path.join(dir, "a");
+    const b = path.join(dir, "b");
+    const gone = "0b6f1a52-6d3e-4b8a-9a43-2f0d5d1c7e11";
+    const kept = "5c1e7d2a-8f4b-4e3a-9b6c-1d2e3f4a5b6c";
+    widgetFiles(a, [gone, kept]);
+    widgetFiles(b, [gone]);
+    // on Linux no widget: nothing touched
+    dropWidgetTrees([{ STROM_WIDGET_DIR: a }], [gone], "linux");
+    assert.deepEqual(widgetIndex(a).sort(), [gone, kept].sort());
+    // the person's settings and the sample's (each may name a widget of its own), the same one twice: once
+    dropWidgetTrees([{ STROM_WIDGET_DIR: a }, { STROM_WIDGET_DIR: b }, { STROM_WIDGET_DIR: a }], [gone], "darwin");
+    assert.ok(!fs.existsSync(path.join(a, `${gone}.json`)));
+    assert.ok(!fs.existsSync(path.join(b, `${gone}.json`)));
+    assert.deepEqual(widgetIndex(a), [kept]);
+    assert.deepEqual(widgetIndex(b), []);
+    // nothing of it there: no index written where there was none
+    const c = path.join(dir, "c");
+    dropWidgetTrees([{ STROM_WIDGET_DIR: c }], [gone], "win32");
+    assert.ok(!fs.existsSync(c));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("strom demo: a download not as its SHA-256 says, or a language with no sample — nothing set up", opts, async () => {

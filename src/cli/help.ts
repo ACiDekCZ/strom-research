@@ -93,17 +93,24 @@ const DEVICES_SUMMARY: Record<string, string> = {
   phone: "The connection of devices on the local network: a phone, a tablet or another computer runs the Strom app from this computer (on, off, paired devices)",
   "phone qr": "Show a QR code to connect a device (a phone, a tablet or another computer), in the user's terminal (one device, 10 minutes)",
 };
+/**
+ * The Strom app's item that shows the QR code: Connect phone, with the gateway of the devices on Connect a device — and
+ * Devices while the connection is on (the app's phoneMenuItem), as the app says it (phoneDevices.codeBadHow).
+ */
+const CONNECT_PHONE = "Research → Other actions → Connect phone…";
+const CONNECT_DEVICE = "Research → Other actions → Connect a device…";
+const CONNECT_DEVICE_ON = `${CONNECT_DEVICE} (with the connection on: Devices)`;
 const DEVICES_DESCRIPTION: Record<string, string> = {
   phone:
     "Connect a device: the phone's server is also the gateway of the Strom app for a phone, a tablet or another computer\n" +
     "of the same home network — the device opens the research in the app from this computer, sees and edits it as here\n" +
     "(the consents and starting the agent stay on this computer), and sends photos into it. Paired by the QR code\n" +
-    "(strom phone qr, or Research → Devices → Connect a device… in the Strom app), a key of its own, everything between\n" +
+    "(strom phone qr, or Research → Other actions → Connect a device… in the Strom app), a key of its own, everything between\n" +
     "them encrypted, nothing leaves the home network. On by default; strom config set devices.mode off turns the devices\n" +
     "off (anyone may; the phone's page alone then, the devices stay paired), on again only by the user in their terminal.",
   "phone qr":
     "Where the devices are on (the default): the code connects a phone, a tablet or another computer to the Strom app\n" +
-    "from this computer (Research → Devices → Connect a device… in the app shows the same code).",
+    `from this computer; the app shows the same code: ${CONNECT_DEVICE_ON}.`,
 };
 
 /** An archive's own words for an option whose usual ones tell of the research's work ("<command> --<option>"). */
@@ -163,7 +170,10 @@ export function commandHelp(def: CommandDef, archive: boolean, appUrl: ShownAppU
   const summary = archive ? inArchive(def) : devices && name in DEVICES_SUMMARY ? DEVICES_SUMMARY[name] : def.summary;
   if (summary === undefined) return notHere(name, waiting);
   const out: string[] = [usageLine(def), "", summary];
-  const description = archive && name in ARCHIVE_DESCRIPTION ? ARCHIVE_DESCRIPTION[name] : descriptionOf(def, appUrl);
+  const base = archive && name in ARCHIVE_DESCRIPTION ? ARCHIVE_DESCRIPTION[name] : descriptionOf(def, appUrl);
+  // the devices on: the app's item that shows the QR code is Connect a device (Research → Other actions; Devices while the
+  // connection is on), never Connect phone
+  const description = devices ? base?.replaceAll(CONNECT_PHONE, CONNECT_DEVICE_ON) : base;
   if (description && !(archive && notInArchive(description))) out.push("", description);
   const more = devices ? DEVICES_DESCRIPTION[name] : undefined;
   if (more && !(archive && notInArchive(more))) out.push("", more);

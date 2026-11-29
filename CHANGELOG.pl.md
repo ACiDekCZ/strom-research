@@ -7,7 +7,7 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
 
 ## 1.38.0
 
-*W przygotowaniu: bety do 1.38.0-beta.9. Sekcja będzie kompletna z wydaniem.*
+*W przygotowaniu: bety do 1.38.0-beta.10. Sekcja będzie kompletna z wydaniem.*
 
 - **Bardziej przejrzyste menu w terminalu:** każdy ekran mówi, gdzie jest (Strom › Ustawienia › Konserwacja), opcje
   jako `[1]  Etykieta   stan`, przełącznik z tym, jak jest teraz i na co przełącza, powrót zawsze na końcu jako `[0]`
@@ -41,7 +41,7 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   także tam, gdzie sesję agenta przejął inny przebieg. Kolejność małżeństw osoby ustawioną w aplikacji Strom ręcznie
   badanie zachowuje i oddaje tak samo; przywróconą w aplikacji do kolejności według dat – także w badaniu.
 - **Telefon, tablet albo inny komputer w domu:** przy włączonym połączeniu (`strom phone on` albo Badanie →
-  Urządzenia → Połącz urządzenie… w aplikacji Strom) telefon, tablet albo inny komputer w tej samej sieci domowej po
+  Więcej → Połącz urządzenie… w aplikacji Strom) telefon, tablet albo inny komputer w tej samej sieci domowej po
   zeskanowaniu kodu QR otwiera badanie w aplikacji Strom z tego komputera, widzi je i edytuje jak przy komputerze oraz
   wysyła do niego zdjęcia; zgody zostają na komputerze. Każde urządzenie paruje się własnym kluczem, wszystko między
   nimi jest szyfrowane i nic nie opuszcza sieci domowej; urządzenia można przemianować i odparować, a ustawienie

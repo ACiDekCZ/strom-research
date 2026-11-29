@@ -878,7 +878,7 @@ export function appReadsNameStatus(settings: Settings, version?: string, gate: s
  * The Strom app version that runs on another device of the home network from the gateway of this computer (spec 094,
  * devices.mode): it pairs by the code after # of the QR code and seals every request to the research (core/devices.ts,
  * strom-device/1). The app's answer: 3.32.0 (released 2026-11-25) — a copy of this version or newer from the app's site
- * is served; the devices stay off until the person turns devices.mode on.
+ * is served. devices.mode is on by default (strom 1.38.0, spec 094 K3.11); off only where the person turned it off.
  */
 export const APP_DEVICE_MODE: string | undefined = "3.32.0";
 /**

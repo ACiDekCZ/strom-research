@@ -17,6 +17,7 @@ import { phonePage } from "../../src/core/phone.ts";
 import { UI } from "../../src/cli/ui.ts";
 import { PHRASES } from "../../src/core/phrases.ts";
 import { settingDef } from "../../src/core/config.ts";
+import { CHANGELOGS, betaChangelog } from "../../scripts/beta-commit.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "..", "..");
 /** The setting, the features of the gateway, its paths and the words of its dialog (en, cs, de, pl). */
@@ -66,6 +67,15 @@ test("the look sees what it looks for", () => {
   assert.ok(!OFFER.test("Připojit telefon…"));
 });
 
+/** The section of 1.38.0 of a changelog, without the notes of the branch beta ("In preparation: the betas up to …"), every one. */
+function changes138(text: string, file: string): string {
+  const section = text.slice(text.indexOf("## 1.38.0"), text.indexOf("## 1.37.0"));
+  const note = CHANGELOGS.find(([name]) => name === file)?.[1];
+  if (!note) return section;
+  const [before, after] = note("\u0000").split("\u0000").map((s) => s.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"));
+  return section.replace(new RegExp(`^${before}\\d+\\.\\d+\\.\\d+-beta\\.\\d+${after}\\n\\n`, "gmu"), "");
+}
+
 test("the catalogs of texts offer the devices only by the texts of their own keys, each in every language; the changelog of 1.38.0 tells of them in each", () => {
   const catalogs: [string, Record<string, string>][] = [
     ["en ui", UI as Record<string, string>],
@@ -78,10 +88,18 @@ test("the catalogs of texts offer the devices only by the texts of their own key
   }
   for (const f of fs.readdirSync(ROOT).filter((f) => /^CHANGELOG(\.[a-z]{2})?\.md$/.test(f))) {
     const text = fs.readFileSync(path.join(ROOT, f), "utf8");
-    const section = text.slice(text.indexOf("## 1.38.0"), text.indexOf("## 1.37.0"));
+    const section = changes138(text, f);
     assert.match(section, /tablet/iu, f);
     assert.match(section, /devices\.mode off/u, f);
     assert.doesNotMatch(section, /beta/iu, f);
+    // on the branch beta the section opens with the note of the betas so far (scripts/beta-commit.ts): no point of it —
+    // the text of main, of the branch beta (its note already there) and of the next beta's commit (a second note on it)
+    const note = CHANGELOGS.find(([name]) => name === f)?.[1];
+    if (note) {
+      const beta = betaChangelog(text, f, note, "1.38.0-beta.9");
+      assert.equal(changes138(beta, f), section, f);
+      assert.equal(changes138(betaChangelog(beta, f, note, "1.38.0-beta.10"), f), section, f);
+    }
   }
   for (const f of fs.readdirSync(ROOT).filter((f) => /^README(\.[a-z]{2})?\.md$/.test(f))) assert.deepEqual(said(fs.readFileSync(path.join(ROOT, f), "utf8")), [], f);
 });
@@ -102,14 +120,20 @@ test("devices.mode not set (the default, 094 K3.11): on — the help of the phon
       assert.ok(offered(r.out).length > 0, `strom ${args.join(" ")}:\n${r.out}`);
       assert.match(r.out, /a phone, a tablet or another computer/u, args.join(" "));
     }
-    assert.match((await w.ok(["help", "phone"])).out, /Research → Devices → Connect a device…/u);
+    assert.match((await w.ok(["help", "phone"])).out, /Research → Other actions → Connect a device…/u);
+    // the description of strom phone qr names the app's item as the app has it: Connect a device, never Connect phone
+    const qrHelp = (await w.ok(["help", "phone", "qr"])).out;
+    assert.match(qrHelp, /Research → Other actions → Connect a device…/u, qrHelp);
+    // with the connection on the app's item is Devices (its phoneMenuItem): said as the app says it, in both places
+    assert.equal(qrHelp.split("Research → Other actions → Connect a device… (with the connection on: Devices)").length, 3, qrHelp);
+    assert.doesNotMatch(qrHelp, /Connect phone|→ Devices →/u, qrHelp);
     const human = await w.ok(["help", "phone", "--human"], { env: { STROM_LANG: "cs" } });
     assert.match(human.out, /telefon, tablet nebo další počítač/u, human.out);
     const qr = await w.ok(["help", "phone", "qr", "--human"], { env: { STROM_LANG: "cs" } });
     assert.match(qr.out, /QR kód k připojení zařízení – telefonu, tabletu nebo dalšího počítače/u, qr.out);
     // asked by an agent: refused, the way the app names it — Connect a device
     const agent = await w.run(["phone", "qr", "--json"], { env: { CLAUDECODE: "1" } });
-    assert.match(agent.out + agent.err, /Research → Devices → Connect a device…/u);
+    assert.match(agent.out + agent.err, /Research → Other actions → Connect a device…/u);
   } finally {
     w.cleanup();
   }
@@ -136,6 +160,8 @@ test("devices.mode off (the person's, stored as off): help, the catalog of comma
     out.push(["AGENTS.md", fs.readFileSync(path.join(w.cwd, "AGENTS.md"), "utf8")]);
     for (const [label, text] of out) assert.ok(text.trim().length > 20, `${label}: said something`);
     for (const [label, text] of out) assert.deepEqual(offered(text), [], `${label}:\n${text}`);
+    // the app names its item Connect phone then (no gateway of the devices)
+    assert.match(out.find(([l]) => l === "strom help phone qr")![1], /Research → Other actions → Connect phone…/u);
     // the settings: the setting itself, off, from the config
     const where = await w.ok(["config", "where", "--json"]);
     assert.deepEqual(

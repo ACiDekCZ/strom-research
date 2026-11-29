@@ -99,7 +99,7 @@ function qrLines(ctx: Context, s: PhoneState, address?: string): string {
  */
 function qrTerminalOnly(ctx: Context): StromError {
   const devices = devicesOn(ctx.env);
-  const where = devices ? "Research → Devices → Connect a device…" : "Research → Other actions → Connect phone…";
+  const where = devices ? "Research → Other actions → Connect a device…" : "Research → Other actions → Connect phone…";
   return new StromError(`the QR code to pair a ${devices ? "device" : "phone"} is shown in the user's own terminal or in the Strom app, never to an agent`, {
     hint: `the user runs strom phone qr in their terminal, or ${where} in the Strom app`,
     code: "phone.qr-terminal",
@@ -186,8 +186,9 @@ register(
     description:
       "The phone's camera opens the page of the phone's server on this computer and pairs it (the same Wi-Fi). The code\n" +
       "holds 10 minutes, for one phone; shown again meanwhile, the same code. Only in the user's own terminal — never\n" +
-      "with --json or without a terminal: the code is a phone's way into the research (the Strom app shows it too:\n" +
-      "Research → Other actions → Connect phone…). The page is in the research language.",
+      "with --json or without a terminal: the code is a phone's way into the research. The page is in the research\n" +
+      "language. The Strom app shows the code too:\n" +
+      "Research → Other actions → Connect phone…",
     options: [{ name: "address", type: "string", value: "<url>", description: "another address of this computer (strom phone says them), e.g. a cable's beside the Wi-Fi" }],
     examples: ["strom phone qr", "strom phone qr --address http://192.168.0.5:47800"],
     async run(ctx, { opts }) {

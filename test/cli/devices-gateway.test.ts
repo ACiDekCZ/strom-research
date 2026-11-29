@@ -85,7 +85,7 @@ async function site(): Promise<{ origin: string; icon: Buffer; close: () => Prom
   };
 }
 
-/** The phone's page, as it is with the gateway of the devices on (Connect device) or off. */
+/** The phone's page, as it is with the gateway of the devices on (Connect a device) or off. */
 const isPhonePage = (text: string, lang: string, devices = true) => {
   const nonce = /nonce="([^"]+)"/.exec(text)?.[1];
   return !!nonce && text.replaceAll(nonce, "N") === phonePage(lang, "N", { devices });

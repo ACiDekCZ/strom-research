@@ -12,6 +12,7 @@ import { Settings } from "../core/config.ts";
 import { defaultAppUrl } from "../core/stromapp.ts";
 import { stopLive } from "../core/live.ts";
 import { anyoneAtWork } from "../core/workers.ts";
+import { dropWidgetTrees } from "../core/widget.ts";
 import { Tree } from "../core/tree.ts";
 import { syncAgentFiles } from "../agents/files.ts";
 import { ensureShared } from "./setup.ts";
@@ -113,7 +114,10 @@ register({
   },
 });
 
-/** strom demo --remove: the sample's bridge ended, its folder deleted whole (its trees, settings, seal keys) — nothing else. */
+/**
+ * strom demo --remove: the sample's bridge ended, its folder deleted whole (its trees, settings, seal keys) and its tree
+ * taken off the desktop's widget — nothing else.
+ */
 function removeDemo(ctx: Context, lang: string) {
   const p = demoPaths(ctx.env);
   if (!fs.existsSync(p.root)) return { text: ui(lang, "ui.demo.none"), data: { removed: false } };
@@ -122,5 +126,6 @@ function removeDemo(ctx: Context, lang: string) {
   for (const t of trees)
     if (stopLive(t.root, "strom demo --remove") === "alive") throw new StromError("the sample research's bridge did not end — nothing was deleted", { code: "demo.bridge", hint: "strom demo --remove" });
   fs.rmSync(p.root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  dropWidgetTrees([ctx.env, demoEnv(ctx.env)], trees.map((t) => t.config.id));
   return { text: lines(ui(lang, "ui.demo.removed"), ui(lang, "ui.demo.removed.app")), data: { removed: true, trees: trees.map((t) => t.config.name) } };
 }
