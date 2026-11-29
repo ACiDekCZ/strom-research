@@ -40,7 +40,16 @@ Each person has one family line by birth. The app finds it through the "parent i
 - **Controls:** **Tree overview → Family lines**. The detail of a family line shows **Places**, **Name forms** and
   **Members by generation**; generations are numbered in Roman numerals from the founder.
 - **Since:** app 3.19.0
+- **From app 3.33.0:** in a tree with house numbers the detail of a family line has the fact **Houses**: “4 houses ·
+  main Bělokamen čp. 16 (1781–1923)”. It counts the houses where a member of the family line, or a spouse who married
+  into it, has a birth, marriage, census, residence or death (real people only). The main house is the one with the
+  longest span of years of these records, on a tie the one with more people of the family line, then the one with the
+  earlier start. The number of houses opens **Statistics › Houses** over the family line
+  ([A13.6](A13-tree-statistics.md#A13.6)), in saved HTML ([A7.7](A7-book-pages-and-export.md#A7.7)) it is only
+  text; the main house opens the house page ([S10.3](S10-houses.md#S10.3)). A family line without a house has no such
+  fact.
 
+<!-- zdroj: 3.33.0: app:9398ed69 src/rods-overview.ts rodHouses (memberIds + spouses, bez zástupných, LIVED_FACT_KINDS, rozpětí, pak osoby, pak dřívější from), src/ui/tree-overview.ts rodHousesFactHtml (data-tov stats topic houses rod; viewMode text; mainHouse), treeOverviewRodHousesHtml · strings.ts treeOverview.rods.houses, housesValue, mainHouse · spec 145 T9 §6 -->
 <!-- zdroj: app:src/lineage.ts:1 hlavička modulu · :296 fatherOf · :317 surnameLooksMarried · :328 birthSurname · :393 computeLineages (kroky 1–4) · :756 rodGenerations · strings.ts treeOverview.rods.intro -->
 
 <a id="A4.1.1"></a>
@@ -236,7 +245,13 @@ spellings of the name**.
   before an older one from the marriage entry. The last one written need not be the one of the last marriage.
 - **Controls:** another married surname is chosen by hand ([A4.6.2](#A4.6.2)).
 - **Since:** app 3.31.0, research 1.36.0 (before, the last married name written applied)
+- **From app 3.33.0:** for a person with an order of marriages set by hand ([A6.1.7](A6-views.md#A6.1.7)) the last
+  marriage is the last in that order; the dates of the marriages do not decide. It holds for the suggestion of the
+  married surname, when a GEDCOM file is loaded and for the family line (“wife in the Horák line”).
+- **From research 1.38.0:** for a person with an order set by hand the research takes the surname after the last
+  marriage from the last in that order.
 
+<!-- zdroj: 3.33.0: app:35ac39dd src/marriage-order.ts marriagesLatestFirst (ruční pořadí obráceně), src/married-suggestion.ts marriagePartnersLatestFirst, lastMarriageSurnameIndex, src/ged-parser.ts chooseLastMarriageName (po řazení FAMS), src/lineage.ts · research:c738aa1c src/core/married.ts marriagesOf manual (ruční pořadí platí, data nic) · spec 152 -->
 <!-- zdroj: app:bb706ed0 src/married-suggestion.ts marriagePartnersLatestFirst (married|divorced; s datem od nejpozdějšího, pak bez data od posledního v marriagesInOrder), surnameOfSpouse (surnameKey, wifeSurnameOf, feminineForm, masculineFormIn), lastMarriageSurnameIndex (bez shody Infinity, shoda → poslední v pořadí souboru) · src/ged-parser.ts readMarriedSurname (TYPE married, _MARNM), chooseLastMarriageName (nevybrané do nameVariants s křestními), MARRIED_LAST_TAG (se značkou bez přepočtu) · test src/__tests__/married-surname-last-marriage.test.ts · research:5476514e src/core/married.ts marriagesOf (union partners|separated mimo), marriedInOrder, namesInOrder · src/gedcom/export.ts (Strom soubor: jména po sňatku na konci, aktuální poslední; HEAD _STROM_MARRIED_LAST) · spec 010 K4.1, K4.3, K4.4 · dirigent:prace/1120-app-010-posledni-snatek, 1120-vyzkum-010-posledni-snatek -->
 
 <a id="A4.6.2"></a>

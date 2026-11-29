@@ -44,7 +44,7 @@ import path from "node:path";
 import { agentRequest, clock, clockUp, hostAllowed, type AgentSlot, type HostRefusal } from "./net.ts";
 import { LockedError } from "./errors.ts";
 import { noteSitePage, siteFreeAt, sitePagesHere } from "./machine.ts";
-import { metricsDir, PUBLIC_SECOND_LEVEL, recordWebRequest, webDomain, webHost, webHourOf, webRequestsOf, metricsOn, WEB_PER_HOST, WEB_SAID_NO, WEB_SOFT, type AgentWebRecord, type WebRequests } from "./metrics.ts";
+import { metricsDir, PUBLIC_SECOND_LEVEL, recordWebRequest, webDomain, webHost, webHourOf, webRequestsOf, metricsOn, samePage, WEB_IMAGE, WEB_PER_HOST, WEB_SAID_NO, WEB_SOFT, type AgentWebRecord, type WebRequests } from "./metrics.ts";
 import { listConnectors, suggestName } from "./connector.ts";
 import { deadlineOf, finishAsked } from "./clock.ts";
 import type { Session, Task } from "./model.ts";
@@ -55,9 +55,9 @@ import { calibrationKey, viewModel } from "./viewsizes.ts";
 import { ui } from "../cli/ui.ts";
 import { isAgent } from "./which.ts";
 import { browserGate, otherWay, webGate, type WebGate } from "./webgate.ts";
-import { humanPace } from "./terms.ts";
+import { browserPace, humanPace } from "./terms.ts";
 import { archiveHeldText, takeSiteFor } from "./archiveholds.ts";
-import { APP_BROWSER_HOOK_MATCHER, APP_BROWSER_NAVIGATE_MATCHER, CHROME_HOOK_MATCHER, CHROME_NAVIGATE } from "./browser.ts";
+import { APP_BROWSER_HOOK_MATCHER, APP_BROWSER_NAVIGATE_MATCHER, CHROME_HOOK_MATCHER, CHROME_NAVIGATE, loadSaves } from "./browser.ts";
 import { searchText } from "./knownterms.ts";
 import { forHistory } from "./pastevents.ts";
 import type { Env } from "./paths.ts";
@@ -355,7 +355,7 @@ export function wayText(host: string, way: ConnectorWay): string {
       : `Its archive allows its images by hand only — no connector to build for its images: strom task wait ${way.of ?? "T…"} --images B…:<numbers> --on "<the book, its link, which images — impersonal, in the research language>"; its catalogue one page at a time within the limit. ${GO_ON}`;
   // only a person's browser goes there, and the browser does: one page at a time, its images strom's or by hand
   if (way.closed === "browser" && way.browser)
-    return `Only a person's browser goes to this archive: its pages one at a time at a person's pace, never a series of them; its images through strom fetch with its connector by the browser route (the person's permission "through the browser"), else by hand: strom task wait ${way.of ?? "T…"} --images B…:<numbers> --on "<the book, its link, which images — impersonal, in the research language>". ${GO_ON}`;
+    return `Only a person's browser goes to this archive: its pages one at a time at a person's pace, never a series of them for reading; its images through your browser (the person's permission "through the browser"): strom media save, the ones the task needs, a range too, image after image at the pace strom keeps (past its hour: other work, else strom session close --continue — never strom task wait for the person); its connector's by the browser route as strom fetch says. By hand only when your browser cannot reach it: strom task wait ${way.of ?? "T…"} --images B…:<numbers> --on "<the book, its link, which images — impersonal, in the research language>". ${GO_ON}`;
   if (way.closed) return `This site lets strom read no more of it (${way.closed === "refused" ? "it refused strom's client" : way.closed === "forbidden" ? "its terms forbid automated access" : "only a person's browser goes there"}): no connector, no browser. ${otherWay(host, way.url, way.of)}`;
   // a session of history: a page of it read by strom itself, once — the same read strom history add checks the quote on
   if (way.history)
@@ -449,6 +449,24 @@ function paceText(host: string, waitMs: number | undefined, way: ConnectorWay, s
       : `its next free moment is ${Math.ceil(waitMs / 1000)} s away, longer than the web fetch tool waits`;
   const pace = slow ? `past ${slow.soft} pages of ${siteText(host, slow.site)} ${slow.where ?? IN_SESSION}, one request per ${WEB_SOFT_GAP_MS / 1000} s to it` : "a person's pace";
   return `strom: one request at a time to ${host}, ${pace} — ${why}. Fetch its pages one after another, never many at once (this one again in a moment); more pages of this server: ${wayText(host, way)} ${NEVER}`;
+}
+
+/**
+ * The agent's browser at an archive a person's pace holds, whose next free moment is too far (its hour of images used,
+ * or it asked to slow down): the time, and the way on — other work, or the queue for later; never the person's hand
+ * (nothing of theirs is needed: the same images go through the browser then).
+ */
+export function browserLateText(host: string, at: number, now: number): string {
+  return `strom: ${host} — your browser goes there at a person's pace (strom media save; browser.pace: so many seconds apart, so many in a row and then a pause, at most so many an hour from one archive on this computer, every session counted): its next page not before ${clockUp(at, now)}. Never sooner, never another way: work on what needs nothing from it, else back to the queue for later (strom session close --continue --next "<the images still to save, from which>") and on after ${clockUp(at, now)}. Never strom task wait for the person: nothing of theirs is needed, your browser saves the rest then.`;
+}
+
+/** A page strom gave the agent's browser to save an image from (strom media save), its image not taken yet. */
+function plannedSave(root: string, url: string): boolean {
+  try {
+    return loadSaves(root).some((r) => r.taken === undefined && samePage(r.url, url));
+  } catch {
+    return false;
+  }
 }
 
 /** The advice once a session past the soft threshold of a site: slower from now, refused past the hard one — and the way on. */
@@ -555,6 +573,9 @@ async function answerWeb(ev: WebEvent, o: { env: Env; cwd: string; now?: () => n
       return { decision: "deny", reason: archiveHeldText(host, taken, root), record };
     }
   }
+  // an image's page strom gave the agent's browser to save (strom media save), at an archive a person's pace holds: the
+  // archive's hour counts it, the session's thresholds never — the range the task needs goes image after image
+  const image = !ev.phase && ev.browser && gate?.human && ev.url ? plannedSave(root, ev.url) : false;
   const lvl = gate?.level;
   const closed: ConnectorWay["closed"] = lvl ? (lvl.refused ? "refused" : lvl.level === "forbidden" ? "forbidden" : lvl.browserOnly ? "browser" : lvl.level === "manual" ? "manual" : undefined) : undefined;
   const way = () => connectorWay({ host, netHost: ev.netHost ?? host, shared, tree, session, env: o.env, ...(o.now ? { now: o.now() } : {}), ...(closed ? { closed } : {}), ...(ev.browser ? { browser: true } : {}) });
@@ -602,8 +623,13 @@ async function answerWeb(ev: WebEvent, o: { env: Env; cwd: string; now?: () => n
     const mine = had.domains.get(site) ?? 0;
     const before = count(had);
     // the host stopped (it refused, its limit, its cap): refused, whatever the person said
+    // its hour of images through the browser used: the time it takes them again, and the way on (never the person's hand)
+    if (refused?.why === "cap" && ev.browser && gate?.human) return { take: false, value: { decision: "deny", reason: browserLateText(host, refused.until, o.now?.() ?? Date.now()), record: { ...base, decision: "deny", why: refused.why, n: mine } } };
     if (refused) return { take: false, value: { decision: "deny", reason: refusedText(host, refused), record: { ...base, decision: "deny", why: refused.why, n: mine } } };
+    // a person's pace through the browser (its hour used, a slower pace asked): refused, in a conversation too — never let go late
+    if (late && ev.browser && gate?.human) return { take: false, value: { decision: "deny", reason: browserLateText(host, (o.now?.() ?? Date.now()) + (waitMs ?? 0), o.now?.() ?? Date.now()), record: { ...base, decision: "deny", why: "pace", n: mine } } };
     if (late) return beyond("pace", had, waitMs);
+    if (image) return { take: true, value: { record: { ...base, decision: "allow", why: WEB_IMAGE, n: mine } } };
     if (before >= perHost) return beyond("many", had);
     // past the soft threshold: let through at the site's slower pace — the first of them in the session carries the advice (once)
     if (before >= soft) return { take: true, value: { record: { ...base, decision: "allow", why: "soft", ...(!had.advisedSites?.has(site) ? { advice: true } : {}), n: mine + 1 } } };
@@ -616,7 +642,7 @@ async function answerWeb(ev: WebEvent, o: { env: Env; cwd: string; now?: () => n
     if (waitedMs > 0) a.record.paceMs = waitedMs;
     recordWebRequest(tree, o.env, a.record);
     // a page that goes out counts for every session of this computer too (under the site's lock where it was had)
-    if (a.record.decision === "allow") noteSitePage(stateDir, site, session?.id ?? ev.agentSession ?? "agent", o.now?.() ?? Date.now());
+    if (a.record.decision === "allow" && a.record.why !== WEB_IMAGE) noteSitePage(stateDir, site, session?.id ?? ev.agentSession ?? "agent", o.now?.() ?? Date.now());
   };
   // after the call ran: one the person was asked about (the hook's last line of it: ask) went out — counted now, no pause
   // (it is gone already); anything else was counted before it or never goes
@@ -666,13 +692,14 @@ async function answerWeb(ev: WebEvent, o: { env: Env; cwd: string; now?: () => n
       wait: !ev.phase,
       lockWaitMs: WEB_LOCK_WAIT_MS,
       // through a person's browser to an archive that asks it (browserGate): a person's pace, the slower of it and the host's
-      ...(gate?.human ? { human: humanPace(o.env) } : {}),
+      // (the agent's browser: the pace for the images it saves, browser.pace — a random part on top of each pause)
+      ...(gate?.human ? { human: ev.browser ? browserPace(o.env) : humanPace(o.env) } : {}),
       // the site's requests kept together: past the soft threshold one per WEB_SOFT_GAP_MS to all its hosts
       site: {
         key: site,
         gapMs: () => {
           locked = webRequestsOf(root, who);
-          return count(locked) >= soft ? WEB_SOFT_GAP_MS : 0;
+          return !image && count(locked) >= soft ? WEB_SOFT_GAP_MS : 0;
         },
       },
       // the host's state broken: made again from this tree's journal of it

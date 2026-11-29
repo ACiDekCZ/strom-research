@@ -47,7 +47,9 @@ zmian**.
   - Na odpowiedź badania aplikacja czeka najwyżej 2 minuty. Potem pokazuje „Badanie nie odpowiedziało na czas.”;
     zmiany zostają w aplikacji.
   - Po przełączeniu z **Tylko wczytywanie** pierwsze wysłanie idzie zawsze ręcznie przez **Co zostanie wysłane**.
-  - Wysyła się tylko z komputera, na którym działa badanie. Telefon zmian nie wysyła ([S5](S5-phone.md)).
+  - Wysyła się tylko z komputera, na którym działa badanie, a od badania 1.38.0 (aplikacja 3.33.0) także
+    z urządzenia z badaniem w aplikacji Strom ([S5.14](S5-phone.md#S5.14)). Aplikacja otwarta w telefonie ze strony
+    internetowej zmian nie wysyła ([S5.7](S5-phone.md#S5.7)).
 - **Obsługa:** aplikacja: **Badanie → Więcej → Badanie dla tego drzewa… → Wysyłanie zmian**; przycisk **Wyślij**
   (**Wyślij do badania**); **Wyślij teraz**; **Odtąd wysyłanie bez podglądu**
 - **Obowiązuje od:** aplikacja 3.9.0 (badanie 1.12.0); wysyłanie przy opuszczeniu strony od aplikacji 3.16.0
@@ -269,6 +271,41 @@ znanego przekazania, zostawi do wyboru. Zmianę można cofnąć ([S2.7](#S2.7)).
 
 <!-- zdroj: research:bb79ee54 src/core/stromapp.ts APP_SENDS_PART_NOTES "3.29.0", appSendsPartNotes · research:28237d57 APP_DATA_PART_NOTES 21, appDataPartNotes · src/core/sync.ts planSync partNotes, partNoteDiff (add / correct / pick; mine podle role a osoby; given; p.note povinná: odebraná nic; jen sure), cutShort (noteLine, NFD), sentNote (U+FFFD, půlka páru) · research:fb94435f src/core/shorternote.ts SHORTER_ORIGIN sync:note-shorter, shorterAsked (jednou, dropped ne), askShorterNote (waiting, kind other), decideShorterNote (personWrites nebo answers; shorter.changed) · src/commands/sync.ts sync note (person, agentMay s odpovědí) · src/cli/menu-waiting.ts shorterNote (take/keep) · assets/lang/cs.json ui.sync.do.note.shorter, note.shorter.*, ui.wait.a.shorter.* · CHANGELOG.cs.md 1.35.0 „Poznámka účastníka z aplikace Strom“ · app:2c2cec57 strings.ts sync.nw note.shorter, participantNote · dirigent:prace/1116-vyzkum-po-134, 1116-vyzkum-poznamka-kratsi, 1116-vyzkum-app-data-part-notes · research:7a4b3e5c src/commands/sync.ts asksPerson (otázka ≠ změna), ui.sync.title.asks / title.both / done.asks / done.asked, ui.sync.waiting; src/core/sync.ts planSync waiting (shorterWaiting) -->
 
+<a id="S2.3.3"></a>
+### S2.3.3 Kolejność małżeństw z aplikacji
+
+Ręczną kolejność małżeństw osoby ([A6.1.7](A6-views.md#A6.1.7)) badanie przy `strom sync` przejmuje jako słowo
+użytkownika. Zapisuje ją przy osobie jako kolejność jej rodzin z ręcznym oznaczeniem i według niej układa potem
+rodziny osoby w swoich plikach.
+
+- **Skąd:** z pliku GEDCOM aplikacji (wiersze `FAMS` i `_STROM_FAMS_ORDER MANUAL`,
+  [A2.7](A2-loading-a-family-tree.md#A2.7)) i z pliku JSON (kolejność związków i oznaczenie ręcznej kolejności).
+  Kolejność bez oznaczenia (inny program, starsza aplikacja) niczego nie zmienia; drzewo bez zmiany kolejności
+  niczego nie zmienia.
+- **Wiersze `strom sync`:**
+  - „{n}. {who}: małżeństwa w kolejności ustawionej ręcznie – 1. {partner} · 2. {partner}” → „zapisano jako
+    kolejność małżeństw”;
+  - bez kopii, którą badanie dało aplikacji, i z własną ręczną kolejnością badania: „tylko po wybraniu (--only)”;
+  - „{n}. {who}: małżeństwa znów według dat” → „ręczna kolejność zniesiona (w aplikacji według dat)”. Kolejność
+    rodzin zostaje, znika tylko ręczne oznaczenie.
+- **Według dat** wraca do badania tylko wtedy, gdy aplikacja zna oznaczenie (plik JSON z wersją danych 28 lub
+  wyższą albo aplikacja, którą badanie zna jako taką), kopia od badania miała kolejność ręczną, badanie ma ją ręczną,
+  a wysłanie nie jest tylko częścią drzewa. Zapisuje się tylko przy `strom sync` człowieka (terminal lub most
+  aplikacji). Agent jej nie zapisze: „nie zapisano: do kolejności według dat wraca tylko użytkownik”.
+- **Wyniki badania:** plik GEDCOM zapisuje rodziny osoby (`FAMS`) w jej kolejności. `_STROM_FAMS_ORDER MANUAL` jest
+  tylko w pliku dla aplikacji Strom (`output/tree-strom.ged`, `strom export gedcom --for strom`, most), nigdy
+  w pliku dla innych programów (`output/tree.ged`). Nazwisko po ostatnim ślubie u osoby z ręczną kolejnością bierze
+  się z ostatniego w kolejności ([A4.6.1](A4-surnames-and-families.md#A4.6.1)).
+- **Starsze badanie:** badanie bez kolejności małżeństw (most bez funkcji `person.marriageOrder`) kolejności nie
+  zna. Aplikacja wtedy przy wczytaniu wersji badania, przy kolejnym wczytaniu i przy rozstrzygnięciu sprzeczności
+  zostawia osobie dotychczasową kolejność i oznaczenie: osoby paruje według REFN, małżeństwa według REFN partnera,
+  nowe małżeństwa z badania idą za pozostałymi. Z nowszym badaniem decyduje kolejność badania.
+- **Granice:** plik drzewa z aplikacji i drzewo JSON przejęte do badania ręczną kolejność zachowują. Cofnąć można
+  jak inne wysłanie ([S2.7](#S2.7)): krok `person.order` przywraca poprzedni stan.
+- **Obsługa:** aplikacja: **Wyślij** ([S2.2](#S2.2)); terminal: `strom sync`, `strom sync --only <numery>`.
+- **Obowiązuje od:** badanie 1.38.0, aplikacja 3.33.0
+
+<!-- zdroj: research:c738aa1c src/core/sync.ts planSync marriage.order (famsManual, user / pick bez base s vlastním ručním; remove jen knows: strom-json dataVersion ≥ APP_DATA_FAMS_ORDER 28 nebo appKnowsFamsOrder, !partial, b.famsManual, o.famsManual), apply (remove jen person = tree.personWrites, jinak kept; families zůstanou, manual pryč; undo person.order) · src/commands/sync.ts:237 ui.sync.do.order(.dates|.kept), ui.sync.do.pick · assets/lang/cs.json ui.sync.marriage.order, marriage.order.dates, do.order* · src/gedcom/export.ts familiesInOrder, _STROM_FAMS_ORDER jen Strom soubor (appKnowsFamsOrder, liveged.ts unknown true) · src/core/stromapp.ts APP_KNOWS_FAMS_ORDER · research:583fde87, 1d4311d0, d0b1974e (importGedcom fromApp, importStromJson manualOrder; married.ts; live.ts BRIDGE_FEATURES person.marriageOrder) · app:81fd1055 src/research-link.ts keepMarriageOrder (MARRIAGE_ORDER_FEATURE; REFN osob a partnerů; načtení, navazující načtení, rozpor) · spec 152 -->
 <a id="S2.4"></a>
 ## S2.4 Archiwum Strom i badanie bez agenta
 

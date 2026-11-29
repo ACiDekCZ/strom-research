@@ -33,25 +33,28 @@ Części R (badanie), A (aplikacja) i S (aplikacja i badanie razem) są zatwierd
 - [A3 Udokumentowanie w aplikacji](A3-evidence-in-the-app.md): źródła, cytowania, wycinki, załączniki, materiały i gdzie brakuje dowodów
 - [A4 Rody i nazwiska](A4-surnames-and-families.md): ród i założyciel, osoby wżenione, żeńskie formy nazwisk, wyszukiwanie imion
 - [A5 Kontrola drzewa](A5-tree-check.md): czego aplikacja pilnuje w drzewie, z jakimi progami, oraz To nie błąd
-- [A6 Widoki i wybór osób](A6-views.md): Rodzina, Potomkowie, Oś czasu, Wachlarz, Mapa, ród w widoku, Tabela i widok w osobnym oknie
-- [A7 Księga, strony i eksport](A7-book-pages-and-export.md): kto jest żyjący, ochrona żyjących, księga rodu, strony, zapisany HTML
+- [A6 Widoki i wybór osób](A6-views.md): Rodzina, kolejność małżeństw, Potomkowie, Oś czasu, Wachlarz, Mapa, ród w widoku, Tabela i widok w osobnym oknie
+- [A7 Księga, strony i eksport](A7-book-pages-and-export.md): księga rodu, strony, zapisany HTML, podarować rodowód osoby, zakres eksportu Rodowód osoby
 - [A8 Scalanie drzew](A8-merging-trees.md): kreator scalania pliku, drzewa lub wyboru z drzewem, parowanie osób, historia i cofanie scalenia
-- [A9 Obsługa aplikacji](A9-using-the-app.md): gdzie co jest, czytelne nazwy elementów, edycja podczas śledzenia badania, agent w aplikacji, dolny pasek na telefonie i tablecie
+- [A9 Obsługa aplikacji](A9-using-the-app.md): gdzie co jest, czytelne nazwy elementów, edycja podczas śledzenia badania, agent w aplikacji, dolny pasek na telefonie i tablecie, skróty klawiszowe, tryb przeglądania
 - [A10 Jedno wydarzenie wielu osób](A10-shared-events.md): wspólne wydarzenie gospodarstwa (Razem z), Ujednolić, Połącz w jedno wydarzenie, chrzestni i świadkowie w życiu osoby, scalanie i starsze drzewa
 - [A11 Listy osób](A11-lists-of-people.md): lista stała, automatyczna i robocza, reguły, własna reguła z warunków, rodzina osoby, szablony list, Utrzymuj według reguły, Zamroź, ręczna kolejność, Dodaj do listy, zapisanie jako listy, data dodania, odhaczanie gotowych, eksport listy
 - [A12 Portret i zdjęcie pary](A12-portrait-and-couple-photo.md): edytor kadrowania portretu, oryginał z etykietą Portret, Edytuj kadr, Jako portret…, zdjęcie pary i portrety z niego, gdzie je widać, eksport, GEDCOM i wersja danych 24
-- [A13 Statystyki drzewa](A13-tree-statistics.md): okno Statystyki, tematy, zakres i okres urodzenia, od wartości do Tabeli, eksport CSV
+- [A13 Statystyki drzewa](A13-tree-statistics.md): okno Statystyki, tematy, zakres i okres urodzenia, od wartości do Tabeli, eksport CSV, domy
 - [A14 Zarządzanie drzewami i zmiana struktury](A14-trees-and-structure.md): Zarządzanie drzewami, rozpoczęte scalania, Zmień strukturę…, nowe drzewo z wyboru, kopia całego drzewa, podział, połączenie z innym drzewem
 
 ## S Aplikacja i badanie razem
 
 - [S1 Połączenie aplikacji i badania](S1-connecting-app-and-research.md): most badania, rodzaje drzew, śledzenie na żywo, wersje
-- [S2 Zmiany z aplikacji w badaniu](S2-edits-from-the-app.md): kiedy i co się wysyła, co badanie zapisze, a czego nie przyjmie
-- [S3 Co wie badanie](S3-what-the-research-knows.md): sprzeczności, hipotezy, przeszukano i Nad osobą w aplikacji
+- [S2 Zmiany z aplikacji w badaniu](S2-edits-from-the-app.md): kiedy i co się wysyła, co badanie zapisze (także kolejność małżeństw), a czego nie przyjmie
+- [S3 Co wie badanie](S3-what-the-research-knows.md): sprzeczności, hipotezy, przeszukano, domy, grupowanie i Nad osobą w aplikacji
 - [S4 Badanie sterowane z aplikacji](S4-research-from-the-app.md): panel i przegląd badania, kolejka, linie, akcje do terminala
-- [S5 Telefon](S5-phone.md): strona badania w telefonie, parowanie, zdjęcia partiami
-- [S6 Drzewo z innego programu](S6-tree-from-another-program.md): drzewo z MyHeritage, Gramps, FamilySearch i programów dla Windows: co się wczytuje, znaczniki wiarygodności, dane z drzewa jako wskazówki, karta Co dalej, kopie zapasowe, eksport z powrotem, ponowny import, e-mail osoby jako kontakt
+- [S5 Badanie z innego urządzenia](S5-phone.md): telefon, tablet lub kolejny komputer w sieci domowej z badaniem w aplikacji Strom; włączanie, parowanie, co działa z urządzenia, agent, bez połączenia, aktualizacja, prywatność; strona telefonu
+- [S6 Drzewo z innego programu](S6-tree-from-another-program.md): drzewo z MyHeritage, Gramps, FamilySearch i programów dla Windows: co się wczytuje, znaczniki wiarygodności, dane z drzewa jako wskazówki, karta Co dalej, kopie zapasowe, eksport z powrotem, ponowny import, e-mail osoby jako kontakt, dane z drzewa ○○ także w badaniu i pytanie „Czy to pochodzi z drzewa genealogicznego?”
 - [S7 Wiarygodność danych i weryfikacja według oryginałów](S7-reliability-and-verification.md): znaczniki przy danych i na karcie, Zweryfikuj przy danej, przy osobie i w drzewie, weryfikacja w kolejce badania, Potwierdź według skanu, co działa z mostem, a co bez niego
 - [S8 Gdzie są dane](S8-where-the-data-are.md): co jest tylko w przeglądarce, co jest w badaniu i w Archiwum Strom, zdjęcia i załączniki drzewa w badaniu, wskaźnik Tylko w przeglądarce, zdjęcia, których nie udało się wczytać, paczka i usunięcie drzewa
+- [S9 Wypróbuj na przykładzie](S9-trying-the-sample.md): przykład ze strony i z pliku bez instalacji, etykieta Przykład, nowszy przykład, mały przykład bez sieci, przykładowe badanie `strom demo` i jego usunięcie
+- [S10 Domy](S10-houses.md): dom według miejscowości i numeru, numery w czasie, okno Domy i strona domu, mapa i położenie, zamówienie historii domu, ustawienie Historia domów, jak agent bada dom, wygląd domu i zdjęcia w wynikach, własna kwerenda, rozmowa o domu, domy w księdze i na stronach, położenie domu w wynikach, opowieść o domu, polecenia `strom house`
+- [S11 Ochrona osób żyjących](S11-protecting-living-people.md): kto jest żyjący, tryby ochrony, domyślna ochrona z Ustawień, wyniki na zewnątrz i dla siebie, chroniony plik i jego import, `strom export gedcom --living`
 
 Licencja: [CC BY 4.0](../LICENSE). Teksty można udostępniać i przerabiać z podaniem źródła.

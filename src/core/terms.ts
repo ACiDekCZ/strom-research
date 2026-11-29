@@ -40,7 +40,7 @@ import { readJsonIfExists, writeJson } from "./json.ts";
 import { acquireLock } from "./lock.ts";
 import { bare, loopbackGuard, openByTerms, RANGE_MAX, readPack, shippedTerms, strictestEntry, within, type KnownTerms, type WholeBook } from "./knownterms.ts";
 import { webDomain } from "./metrics.ts";
-import { HUMAN_PACE, MIN_INTERVAL_MS, readHostState, REFUSED_FOREVER, robotsAll, robotsNamesAi, type NetVerdict, type Pace, type RefusedKind, type ServicePace } from "./net.ts";
+import { BROWSER_JITTER, BROWSER_PACE, HUMAN_PACE, MIN_INTERVAL_MS, readHostState, REFUSED_FOREVER, robotsAll, robotsNamesAi, type NetVerdict, type Pace, type RefusedKind, type ServicePace } from "./net.ts";
 import { loadUserConfig, Settings } from "./config.ts";
 import { installation, type Installation } from "./self.ts";
 import { settingsTrust } from "./trust.ts";
@@ -1137,6 +1137,46 @@ export function humanPace(env: Env, inst: Installation = installation()): Pace {
   // settings not verified as the person's (core/trust.ts): their pace only where it is slower
   if (!settingsTrust(env, { inst }).verified) return { minIntervalMs: Math.max(own.minIntervalMs, HUMAN_PACE.minIntervalMs), perHour: Math.min(own.perHour, HUMAN_PACE.perHour) };
   return own;
+}
+
+/**
+ * A person's pace for the images the agent's browser saves (an archive only a person's browser goes to, the person's
+ * permission "through the browser"): the person's own default for this computer (browser.pace), else BROWSER_PACE —
+ * with its random part on top of each pause (BROWSER_JITTER) and its pause after a run (Pace.burst). The archive's own pace and hourly cap (its connector's,
+ * strom's list) stay the slowest and the smallest: the limiter takes the slower (core/net.ts hostPace). Settings not
+ * verified as the person's: theirs only where it is slower. STROM_TEST_HUMAN_PACE_MS as for humanPace (the tests).
+ */
+export function browserPace(env: Env, inst: Installation = installation()): Pace {
+  const jitter = (p: Pace): Pace => ({ ...p, jitterMs: Math.round(p.minIntervalMs * BROWSER_JITTER) });
+  const test = Number(env.STROM_TEST_HUMAN_PACE_MS);
+  if (inst.kind === "source" && env.STROM_TEST_HUMAN_PACE_MS && Number.isFinite(test) && test >= 0) return { minIntervalMs: test, perHour: BROWSER_PACE.perHour };
+  const set = loadUserConfig(env).browserPace;
+  const own = set && set !== "auto" ? parseBrowserPace(set) : undefined;
+  if (!own) return jitter(BROWSER_PACE);
+  if (!settingsTrust(env, { inst }).verified)
+    return jitter({
+      minIntervalMs: Math.max(own.minIntervalMs, BROWSER_PACE.minIntervalMs),
+      perHour: Math.min(own.perHour, BROWSER_PACE.perHour),
+      burst: Math.min(own.burst || Infinity, BROWSER_PACE.burst!),
+      burstPauseMs: Math.max(own.burstPauseMs ?? 0, BROWSER_PACE.burstPauseMs!),
+    });
+  return jitter(own);
+}
+
+/**
+ * browser.pace as the person writes it: "<seconds> <per hour>" (in a row and the pause BROWSER_PACE's), or
+ * "<seconds> <per hour> <in a row> <pause seconds>" — in a row 0: no such limit.
+ */
+export function parseBrowserPace(v: string): Pace | undefined {
+  const m = /^\s*(\d+(?:\.\d+)?)\s+(\d+)(?:\s+(\d+)\s+(\d+(?:\.\d+)?))?\s*$/u.exec(v);
+  if (!m) return undefined;
+  const base = parseArchivePace(`${m[1]} ${m[2]}`);
+  if (!base) return undefined;
+  if (m[3] === undefined) return { ...base, burst: BROWSER_PACE.burst!, burstPauseMs: BROWSER_PACE.burstPauseMs! };
+  const burst = Number(m[3]);
+  const pause = Math.round(Number(m[4]) * 1000);
+  if (!burst) return base;
+  return pause >= 1000 ? { ...base, burst, burstPauseMs: pause } : undefined;
 }
 
 /**

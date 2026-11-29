@@ -34,7 +34,7 @@ import { runGit } from "../core/git.ts";
 import { imageSizeOfFile } from "../image/index.ts";
 import { Tree } from "../core/tree.ts";
 import { syncAgentFiles } from "../agents/files.ts";
-import { CAP_WARN, capNear, clearBlock, clock, clockUp, CookieJar, DEFAULT_PACE, hostAllowed, hostPace, hostState, knownHosts, leftAloneFor, leftUntil, MIN_INTERVAL_MS, NetError, paceText, politeRequest, REFUSED_FOREVER, refusedBy, reserveSlots, setOwnPace, testHooks, type Pace, type RefusedKind, type ServicePace, type WaitWhy } from "../core/net.ts";
+import { CAP_WARN, capNear, clearBlock, clock, clockUp, CookieJar, DEFAULT_PACE, hostAllowed, hostPace, hostState, knownHosts, leftAloneFor, leftUntil, MIN_INTERVAL_MS, NetError, paceText, politeRequest, REFUSED_FOREVER, refusedBy, reserveSlots, setOwnPace, testHooks, type OwnPace, type Pace, type RefusedKind, type ServicePace, type WaitWhy } from "../core/net.ts";
 import { match, optionsOf } from "../cli/registry.ts";
 import {
   botCheck,
@@ -1611,15 +1611,16 @@ register(
       { name: "unblock", type: "boolean", description: "lift a refusal (401/403), or a limit the host said is used up, early — only after the archive said it is fine" },
       { name: "pace", type: "string", value: "<seconds|auto>", description: `your own pause between two requests to the host (at least ${MIN_INTERVAL_MS / 1000} s); auto: the service's again` },
       { name: "per-hour", type: "string", value: "<n|none|auto>", description: "your own hourly cap for the host; none: no cap; auto: the service's again (strom sets none by itself)" },
+      { name: "burst", type: "string", value: "\"<n> <seconds>\"|none|auto", description: "the images the agent's browser saves there (an archive only a person's browser goes to): at most n in a row, then a pause of so many seconds; none: no such limit; auto: browser.pace's again (default 20 in a row, then 180 s)" },
     ],
-    examples: ["strom allow host archive.example.org", "strom allow host archive.example.org --pace 1 --per-hour none", "strom allow host archive.example.org --pace auto --per-hour auto", "strom allow host archive.example.org --revoke"],
+    examples: ["strom allow host archive.example.org", "strom allow host archive.example.org --pace 1 --per-hour none", 'strom allow host archive.example.org --pace 8 --per-hour 60 --burst "10 300"', "strom allow host archive.example.org --pace auto --per-hour auto", "strom allow host archive.example.org --revoke"],
     run: async (ctx, { args, opts }) => {
       const host = args[0]!.toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
       const lang = ctx.uiLang();
       // The user's own pace for the host: theirs to set — asked in a window when an agent runs it.
-      if (opts.pace !== undefined || opts["per-hour"] !== undefined) {
+      if (opts.pace !== undefined || opts["per-hour"] !== undefined || opts.burst !== undefined) {
         const was = hostState(netDir(ctx), host).own;
-        const own = { ...(was?.minIntervalMs !== undefined ? { minIntervalMs: was.minIntervalMs } : {}), ...(was?.perHour !== undefined ? { perHour: was.perHour } : {}) } as { minIntervalMs?: number; perHour?: number };
+        const own = { ...(was?.minIntervalMs !== undefined ? { minIntervalMs: was.minIntervalMs } : {}), ...(was?.perHour !== undefined ? { perHour: was.perHour } : {}), ...(was?.burst !== undefined ? { burst: was.burst } : {}), ...(was?.burstPauseMs !== undefined ? { burstPauseMs: was.burstPauseMs } : {}) } as Omit<OwnPace, "at">;
         if (opts.pace !== undefined) {
           const v = String(opts.pace).trim();
           if (v === "auto") delete own.minIntervalMs;
@@ -1633,9 +1634,25 @@ register(
           else if (Number.isInteger(Number(v)) && Number(v) > 0) own.perHour = Number(v);
           else throw new UsageError(`--per-hour must be a number, none or auto — not "${v}"`);
         }
+        if (opts.burst !== undefined) {
+          const v = String(opts.burst).trim();
+          const m = /^(\d+)\s+(\d+(?:\.\d+)?)$/u.exec(v);
+          if (v === "auto") {
+            delete own.burst;
+            delete own.burstPauseMs;
+          } else if (v === "none") {
+            own.burst = 0;
+            delete own.burstPauseMs;
+          } else if (m && Number(m[1]) > 0 && Number(m[2]) >= 1) {
+            own.burst = Number(m[1]);
+            own.burstPauseMs = Math.round(Number(m[2]) * 1000);
+          } else throw new UsageError(`--burst must be "<images in a row> <pause seconds>" (the pause at least 1 s), none or auto — not "${v}"`, { hint: `strom allow host ${host} --burst "20 180"` });
+        }
         const c = listConnectors(ctx.settings.shared()?.value).find((x) => x.manifest.hosts.some((h) => hostAllowed(host, [h])));
         const next = hostPace({ recent: [], own: { ...own, at: "" } }, c?.manifest.policy.pace);
-        const yes = await ctx.requireHumanYes(`Set the pace of ${host}: ${paceText(next)}?`, `strom allow host ${host}${opts.pace !== undefined ? ` --pace ${opts.pace}` : ""}${opts["per-hour"] !== undefined ? ` --per-hour ${opts["per-hour"]}` : ""}`, `pace:${host}`, ui(lang, "ui.consent.host.pace", { host, seconds: secondsIn(lang, next.minIntervalMs), cap: Number.isFinite(next.perHour) ? ui(lang, "ui.pace.cap", { n: next.perHour }) : ui(lang, "ui.pace.nocap") }));
+        // so many in a row: said only where it is set for the host (the agent's browser keeps to it)
+        const run = own.burst !== undefined ? `, ${own.burst && own.burstPauseMs ? ui(lang, "ui.pace.burst", { n: own.burst, seconds: secondsIn(lang, own.burstPauseMs) }) : ui(lang, "ui.pace.noburst")}` : "";
+        const yes = await ctx.requireHumanYes(`Set the pace of ${host}: ${paceText(next)}${own.burst ? `, at most ${own.burst} in a row through the agent's browser, then ${own.burstPauseMs! / 1000} s` : own.burst === 0 ? ", no limit in a row" : ""}?`, `strom allow host ${host}${opts.pace !== undefined ? ` --pace ${opts.pace}` : ""}${opts["per-hour"] !== undefined ? ` --per-hour ${opts["per-hour"]}` : ""}${opts.burst !== undefined ? ` --burst "${opts.burst}"` : ""}`, `pace:${host}`, ui(lang, "ui.consent.host.pace", { host, seconds: secondsIn(lang, next.minIntervalMs), cap: (Number.isFinite(next.perHour) ? ui(lang, "ui.pace.cap", { n: next.perHour }) : ui(lang, "ui.pace.nocap")) + run }));
         if (!yes) return { text: ui(lang, "ui.host.pace.kept", { host }), data: { host, changed: false }, exitCode: 1 };
         const s = setOwnPace(netDir(ctx), host, own);
         const now = paceAt(ctx, host, c);

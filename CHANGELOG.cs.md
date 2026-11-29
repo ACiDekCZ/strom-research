@@ -5,9 +5,23 @@
 Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou na
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases) (anglicky).
 
+## 1.39.0
+
+*Připravuje se: bety do 1.39.0-beta.1. Oddíl bude úplný s vydáním.*
+
+- **Snímky přes prohlížeč agenta tempem člověka:** u archivu, kde je povolena cesta „přes prohlížeč“ (třeba Acta
+  Publica Moravského zemského archivu), ukládá rozsah snímků, který úkol potřebuje, agent sám, jeden po druhém přes
+  `strom media save`, nikdy celou knihu – už nezůstává na ručním uložení. Tempo hlídá strom pro každý archiv napříč
+  sezeními i výzkumy: aspoň 5 s mezi snímky s malým náhodným přídavkem, nejvýš 20 za sebou a pak pauza 3 minuty,
+  nejvýš 120 za hodinu; nikdy rychleji ani víc, než dovolují podmínky archivu. Po hodinovém stropu agent dělá jinou
+  práci nebo úkol vrátí na později. Výchozí hodnoty jsou nastavením tohoto počítače (`browser.pace`, „5 120 20 180“),
+  vlastní pro jeden archiv přes `strom allow host <host> --pace/--per-hour/--burst`; obojí mění jen člověk. Žádný
+  prohlížeč připojený: úkol čeká na prohlížeč agenta a vrátí se sám, jakmile ten otevře stránku; připojených víc a žádný
+  na tomto počítači: jednou se zeptá, který, a odpověď se pro tento počítač zapamatuje (`browser.name`).
+
 ## 1.38.0
 
-*Připravuje se: bety do 1.38.0-beta.10. Oddíl bude úplný s vydáním.*
+*29. 11. 2026 · patří k aplikaci Strom 3.33.0.*
 
 - **Přehlednější menu v terminálu:** každá obrazovka říká, kde je (Strom › Nastavení › Údržba), volby jako
   `[1]  Popisek   stav`, přepínač s tím, jak je teď a na co přepne, zpět vždy poslední jako `[0]` (i cesta stahovače v

@@ -51,8 +51,9 @@ Stammbaum**, Abschnitt **Änderungen senden**.
     rechtzeitig geantwortet**; die Änderungen bleiben in der App.
   - Nach dem Umschalten von **Nur aus der Forschung laden** geht das erste Senden immer von Hand über **Was
     gesendet wird**.
-  - Gesendet wird nur vom Computer, auf dem die Forschung läuft. Das Telefon sendet keine Änderungen
-    ([S5](S5-phone.md)).
+  - Gesendet wird nur vom Computer, auf dem die Forschung läuft, und ab Forschung 1.38.0 (App 3.33.0) auch von
+    einem Gerät mit der Forschung in der Strom-App ([S5.14](S5-phone.md#S5.14)). Die auf dem Telefon aus dem Web
+    geöffnete App sendet keine Änderungen ([S5.7](S5-phone.md#S5.7)).
 - **Bedienung:** App: **Forschung → Weitere Aktionen → Forschung für diesen Stammbaum… → Änderungen senden**;
   Schaltfläche **Senden** (**An Forschung senden**); **Jetzt senden**; **Nächstes Mal ohne Vorschau senden**
 - **Gilt seit:** App 3.9.0 (Forschung 1.12.0); Senden beim Verlassen der Seite seit App 3.16.0
@@ -293,6 +294,46 @@ zurücknehmen ([S2.7](#S2.7)).
 
 <!-- zdroj: research:bb79ee54 src/core/stromapp.ts APP_SENDS_PART_NOTES "3.29.0", appSendsPartNotes · research:28237d57 APP_DATA_PART_NOTES 21, appDataPartNotes · src/core/sync.ts planSync partNotes, partNoteDiff (add / correct / pick; mine podle role a osoby; given; p.note povinná: odebraná nic; jen sure), cutShort (noteLine, NFD), sentNote (U+FFFD, půlka páru) · research:fb94435f src/core/shorternote.ts SHORTER_ORIGIN sync:note-shorter, shorterAsked (jednou, dropped ne), askShorterNote (waiting, kind other), decideShorterNote (personWrites nebo answers; shorter.changed) · src/commands/sync.ts sync note (person, agentMay s odpovědí) · src/cli/menu-waiting.ts shorterNote (take/keep) · assets/lang/cs.json ui.sync.do.note.shorter, note.shorter.*, ui.wait.a.shorter.* · CHANGELOG.cs.md 1.35.0 „Poznámka účastníka z aplikace Strom“ · app:2c2cec57 strings.ts sync.nw note.shorter, participantNote · dirigent:prace/1116-vyzkum-po-134, 1116-vyzkum-poznamka-kratsi, 1116-vyzkum-app-data-part-notes · research:7a4b3e5c src/commands/sync.ts asksPerson (otázka ≠ změna), ui.sync.title.asks / title.both / done.asks / done.asked, ui.sync.waiting; src/core/sync.ts planSync waiting (shorterWaiting) -->
 
+<a id="S2.3.3"></a>
+### S2.3.3 Reihenfolge der Ehen aus der App
+
+Die von Hand gesetzte Reihenfolge der Ehen einer Person ([A6.1.7](A6-views.md#A6.1.7)) übernimmt die Forschung bei
+`strom sync` als Wort des Benutzers. Sie schreibt sie bei der Person als Reihenfolge ihrer Familien mit der Marke
+von Hand und ordnet danach die Familien der Person in ihren Dateien.
+
+- **Woher:** aus der GEDCOM-Datei der App (Zeilen `FAMS` und `_STROM_FAMS_ORDER MANUAL`,
+  [A2.7](A2-loading-a-family-tree.md#A2.7)) und aus einer JSON-Datei (Reihenfolge der Verbindungen und Marke der
+  Reihenfolge von Hand). Eine Reihenfolge ohne Marke (anderes Programm, ältere App) ändert nichts; ein Stammbaum ohne
+  Änderung der Reihenfolge ändert nichts.
+- **Zeilen von `strom sync`:**
+  - „{n}. {who}: Ehen in der von Hand gesetzten Reihenfolge — 1. {Partner} · 2. {Partner}“ → „als Reihenfolge der
+    Ehen geschrieben“;
+  - ohne die Kopie, die die Forschung der App gab, und mit einer eigenen Reihenfolge der Forschung von Hand: „nur
+    nach Auswahl (--only)“;
+  - „{n}. {who}: Ehen wieder nach den Daten geordnet“ → „die Reihenfolge von Hand aufgehoben (in der App nach den
+    Daten)“. Die Reihenfolge der Familien bleibt, nur die Marke von Hand verschwindet.
+- **Nach Daten** kommt nur dann in die Forschung zurück, wenn die App die Marke kennt (JSON-Datei mit Datenversion
+  28 und höher oder eine App, die die Forschung als solche kennt), die Kopie der Forschung die Reihenfolge von Hand
+  hatte, die Forschung sie von Hand hat und das Senden nicht nur ein Teil des Stammbaums ist. Geschrieben wird sie
+  nur bei `strom sync` eines Menschen (Terminal oder Brücke der App). Ein Agent schreibt sie nicht: „nicht
+  geschrieben: zurück zu den Daten stellt nur der Benutzer“.
+- **Ausgaben der Forschung:** eine GEDCOM-Datei schreibt die Familien einer Person (`FAMS`) in ihrer Reihenfolge.
+  `_STROM_FAMS_ORDER MANUAL` steht nur in der Datei für die App Strom (`output/tree-strom.ged`,
+  `strom export gedcom --for strom`, Brücke), nie in der Datei für andere Programme (`output/tree.ged`). Der Name
+  nach der letzten Ehe kommt bei einer Person mit Reihenfolge von Hand aus der letzten in der Reihenfolge
+  ([A4.6.1](A4-surnames-and-families.md#A4.6.1)).
+- **Ältere Forschung:** eine Forschung ohne Reihenfolge der Ehen (Brücke ohne die Funktion `person.marriageOrder`)
+  kennt die Reihenfolge nicht. Die App lässt der Person dann beim Laden einer Version der Forschung, beim
+  anschließenden Laden und bei der Entscheidung eines Widerspruchs die bisherige Reihenfolge und Marke: Personen paart
+  sie nach REFN, Ehen nach der REFN des Partners, neue Ehen aus der Forschung kommen nach den übrigen. Mit einer
+  neueren Forschung entscheidet die Reihenfolge der Forschung.
+- **Grenzen:** eine Stammbaumdatei aus der App und ein JSON-Stammbaum, die in die Forschung übernommen werden,
+  behalten die Reihenfolge von Hand. Rückgängig geht es wie bei einem anderen Senden ([S2.7](#S2.7)): der Schritt
+  `person.order` stellt den vorigen Stand her.
+- **Bedienung:** App: **Senden** ([S2.2](#S2.2)); Terminal: `strom sync`, `strom sync --only <Nummern>`.
+- **Gilt seit:** Forschung 1.38.0, App 3.33.0
+
+<!-- zdroj: research:c738aa1c src/core/sync.ts planSync marriage.order (famsManual, user / pick bez base s vlastním ručním; remove jen knows: strom-json dataVersion ≥ APP_DATA_FAMS_ORDER 28 nebo appKnowsFamsOrder, !partial, b.famsManual, o.famsManual), apply (remove jen person = tree.personWrites, jinak kept; families zůstanou, manual pryč; undo person.order) · src/commands/sync.ts:237 ui.sync.do.order(.dates|.kept), ui.sync.do.pick · assets/lang/cs.json ui.sync.marriage.order, marriage.order.dates, do.order* · src/gedcom/export.ts familiesInOrder, _STROM_FAMS_ORDER jen Strom soubor (appKnowsFamsOrder, liveged.ts unknown true) · src/core/stromapp.ts APP_KNOWS_FAMS_ORDER · research:583fde87, 1d4311d0, d0b1974e (importGedcom fromApp, importStromJson manualOrder; married.ts; live.ts BRIDGE_FEATURES person.marriageOrder) · app:81fd1055 src/research-link.ts keepMarriageOrder (MARRIAGE_ORDER_FEATURE; REFN osob a partnerů; načtení, navazující načtení, rozpor) · spec 152 -->
 <a id="S2.4"></a>
 ## S2.4 Strom-Archiv und Forschung ohne Agent
 

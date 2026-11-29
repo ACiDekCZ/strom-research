@@ -240,6 +240,12 @@ export const WEB_SOFT = 12;
  * raised by the person alone): refused in a run, the person asked once in a conversation (core/web.ts).
  */
 export const WEB_PER_HOST = 30;
+/**
+ * The why of a navigate of the agent's browser to an image's page strom gave it to save (strom media save, not saved
+ * yet): counted in the archive's hour at a person's pace (core/terms.ts browserPace), never against web.perHost or the
+ * soft threshold of the session — the range a task needs goes image after image (Milan, 29 November 2026).
+ */
+export const WEB_IMAGE = "image";
 
 /** One use of an agent's own web tool, as its stream says it. */
 export interface AgentWeb {
@@ -589,6 +595,8 @@ export function webRequestsOf(root: string, who: { session?: string; agentSessio
   }
   for (const r of countedWeb(mine)) {
     if (r.via === "search") search++;
+    // an image's page strom gave the agent's browser to save (strom media save): the archive's hour alone counts it
+    else if (r.why === WEB_IMAGE) continue;
     else if (r.host) {
       hosts.set(r.host, (hosts.get(r.host) ?? 0) + 1);
       const site = r.domain ?? webDomain(r.host);

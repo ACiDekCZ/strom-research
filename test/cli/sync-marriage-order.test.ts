@@ -14,7 +14,8 @@ import { familiesInOrder, marriagesOf, marriedInOrder } from "../../src/core/mar
 import { readGedcom, readStromJson } from "../../src/core/sync.ts";
 import { importStromJson } from "../../src/core/import.ts";
 import { Tree } from "../../src/core/tree.ts";
-import { APP_KNOWS_FAMS_ORDER, APP_KNOWS_FAMS_ORDER_BETA } from "../../src/core/stromapp.ts";
+import { APP_KNOWS_FAMS_ORDER, APP_KNOWS_FAMS_ORDER_BETA, appKnowsFamsOrder } from "../../src/core/stromapp.ts";
+import { Settings } from "../../src/core/config.ts";
 import { validateGedcom } from "../../src/gedcom/validate.ts";
 import type { Family, Name, Person } from "../../src/core/model.ts";
 
@@ -162,7 +163,12 @@ test("JSON: partnerships in the order by hand with marriageOrderManual is the pe
 });
 
 test("GEDCOM of an app of a known version: the mark written from APP_KNOWS_FAMS_ORDER(_BETA) (beta and development copies), its absence the user's \"by the dates\" only there (152)", opts, async () => {
-  assert.equal(APP_KNOWS_FAMS_ORDER, undefined, "production: until the app's 3.33.0 is out");
+  assert.equal(APP_KNOWS_FAMS_ORDER, "3.33.0", "production: set when the app's 3.33.0 was out (strom:je-venku-brany)");
+  const prod = new Settings({ STROM_APP_URL: "https://stromapp.info/run/" }, {});
+  for (const v of ["3.32.0", "3.33.0-beta.8", "nonsense"]) assert.equal(appKnowsFamsOrder(prod, v, false), false, `production ${v}`);
+  for (const v of ["3.33.0", "9.0.0"]) assert.equal(appKnowsFamsOrder(prod, v, false), true, `production ${v}`);
+  assert.equal(appKnowsFamsOrder(prod, undefined, false), false, "an unknown version: as asked");
+  assert.equal(appKnowsFamsOrder(prod, undefined, true), true, "an unknown version: as asked");
   assert.equal(APP_KNOWS_FAMS_ORDER_BETA, "3.33.0-beta.8", "the shared beta of the app is 3.33.0-beta.8");
   const { w, given } = await thrice();
   const beta = { STROM_APP_URL: "https://beta.stromapp.info/run/" };

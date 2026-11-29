@@ -5,9 +5,25 @@
 Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Installationszeilen stehen bei
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases) (auf Englisch).
 
+## 1.39.0
+
+*In Vorbereitung: die Betas bis 1.39.0-beta.1. Der Abschnitt ist mit dem Release vollständig.*
+
+- **Bilder über den Browser des Agenten im Tempo eines Menschen:** Bei einem Archiv, für das der Weg „über den Browser“
+  erlaubt ist (etwa Acta Publica des Mährischen Landesarchivs), speichert der Agent den Bereich der Bilder, den eine
+  Aufgabe braucht, selbst, eines nach dem anderen mit `strom media save`, nie das ganze Buch – nicht mehr von Hand.
+  strom hält das Tempo für jedes Archiv über Sitzungen und Forschungen hinweg ein: mindestens 5 s zwischen Bildern mit
+  einem kleinen zufälligen Zuschlag, höchstens 20 hintereinander und dann 3 Minuten Pause, höchstens 120 pro Stunde; nie
+  schneller oder mehr, als die Bedingungen des Archivs erlauben. Nach der Stundengrenze erledigt der Agent andere Arbeit
+  oder gibt die Aufgabe für später zurück. Die Vorgaben sind eine Einstellung dieses Computers (`browser.pace`,
+  „5 120 20 180“), eigene für ein Archiv über `strom allow host <host> --pace/--per-hour/--burst`; beides ändert nur
+  ein Mensch. Kein Browser verbunden: Die Aufgabe wartet auf den Browser des Agenten und kommt von selbst zurück, sobald
+  er eine Seite öffnet; mehrere verbunden und keiner auf diesem Computer: einmal die Frage, welcher, und die Antwort
+  bleibt für diesen Computer gespeichert (`browser.name`).
+
 ## 1.38.0
 
-*In Vorbereitung: die Betas bis 1.38.0-beta.10. Der Abschnitt ist mit dem Release vollständig.*
+*29.11.2026 · gehört zur Strom-App 3.33.0.*
 
 - **Ein übersichtlicheres Menü im Terminal:** jeder Bildschirm sagt, wo er ist (Strom › Einstellungen › Wartung), die
   Auswahlen als `[1]  Bezeichnung   Stand`, ein Schalter mit seinem jetzigen Stand und wohin er umschaltet, zurück

@@ -268,7 +268,7 @@ test("config unset says what holds now: a default where there is one, else once 
   const w = new World();
   await w.ok(["setup", "--yes"]);
   // the settings with nothing in their place: none but these (each read as "nobody said": the agent's own, noticed, …)
-  const none = ["model.vision", "model.text", "model.cheap", "model.effort", "run.gate", "main.person", "strom.version", "agent.where", "strom.app", "app.browser"];
+  const none = ["model.vision", "model.text", "model.cheap", "model.effort", "run.gate", "browser.name", "main.person", "strom.version", "agent.where", "strom.app", "app.browser"];
   const rows = (await w.ok(["config", "where", "--json"])).json.settings as { key: string; value?: unknown; source: string }[];
   const unset = rows.filter((r) => r.value === undefined).map((r) => r.key);
   assert.deepEqual(unset.filter((k) => !none.includes(k)), [], `a default missing in config where: ${unset.join(", ")}`);

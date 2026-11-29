@@ -24,7 +24,9 @@ is counted.
   - the link **In detail** in **Tree overview**: at the detail of a family line (**First names** with the scope of
     that family line), at **Age at death** (**Age at death**), at **Children per couple by generation** (**Children
     per couple**), at **Births by month** (**Births over time** by month) and at **Most common male names** / **Most
-    common female names** (**First names** of men, of women).
+    common female names** (**First names** of men, of women);
+  - from app 3.33.0 the link **In detail** at the block **Houses** in **Highlights** and the number of houses in the
+    detail of a family line (topic **Houses**, [A13.6](#A13.6)).
 - The chosen topic is counted first, then the counts of the other topics in the list on the left; a topic still being
   counted shows “Calculating…”. A change to the data of the open tree counts the tables again.
 - The table has the columns of the value, **Count** and **Share**. Sorting **By count**, **A–Z**; for age, period and
@@ -53,6 +55,7 @@ the row **Not given**. The share is of the units with a value given.
 | | **Surnames** | people | **Surname** (**Birth** / **Women’s married too**) |
 | Places | **Places of birth**, **Places of death** | people | **Level** (**Town**, **District**, **Country**) |
 | | **Places of marriage** | marriages | **Level** |
+| | **Houses** (from app 3.33.0, only in a tree with house numbers, [A13.6](#A13.6)) | people | **Group** (**By house** / **By town**) |
 | Life | **Occupations**, **Religions** | people | – |
 | | **Age at death**, **Age at first marriage**, **Age at first child** | people, in five-year groups | – |
 | | **Children per couple** | couples | – |
@@ -140,3 +143,38 @@ period and the search.
 - **Since:** app 3.32.0
 
 <!-- zdroj: app:f9722722 src/ui/tree-stats-ui.ts exportTreeStatsCsv, src/tree-stats.ts statsCsv (BOM, středník, Neuvedeno jen bez hledání, Celkem) · src/ui/tree-stats-ui.ts export (popisný řádek desc, hlavička head, none, total, toast) · strings.ts treeStats.export.btn, what, waiting, nothing, head, none, total, desc, search, toast, phone.exportAria -->
+
+<a id="A13.6"></a>
+## A13.6 Houses
+
+The topic **Houses** (group **Places**, “Who lived in which house”) counts how many people of the scope had a
+birth, marriage, census, residence or death in a house of the tree ([S10.1](S10-houses.md#S10.1)). It is only in a
+tree with house numbers.
+
+- **Group:** **By house** (default) or **By town**.
+  - **By house:** a row is a house (“Bělokamen čp. 16”) with the column **Period** (the years of the house's
+    records, “1781–1923”, one year when they start and end in it). A person counts at each house where they have a
+    record; numbers of one house joined by hand count together. The default sorting is **By period**, on a tie by
+    town and number. A long town name is shortened, the house number stays visible at every window width.
+  - **By town:** a row is a town with the number of its houses (“4 houses”); a person counts once at the town, also
+    with records in several houses of the town. The default sorting is **By count**, otherwise **A–Z**.
+- **Not given** are the people of the scope without a record in a house.
+- **Below the table:** “12 houses · 5 with history · 3 towns · 140 people” (by town “3 towns · 12 houses · 140
+  people”) and on a line of their own “Longest one family: Bělokamen čp. 16, 142 years” and “Married into the house:
+  3 of 5 houses with history”. A house with history is a house over the threshold ([S10.1](S10-houses.md#S10.1)).
+- **Row target:** **House ›** opens the house page, **Houses of the town ›** the **Houses** window on that town
+  ([S10.2](S10-houses.md#S10.2)); the house in the line “Longest one family” is a link to the house page. Closing the
+  page or the window returns to Statistics. The rest of the row opens the people in the Table ([A13.4](#A13.4)).
+- **Export CSV** ([A13.5](#A13.5)) has the columns **House**, **Period**, **Count**, **Share %**, by town **Town**,
+  **Houses**, **Count**, **Share %**.
+- **In Tree overview:** **Highlights** start with the block **Houses** with the line “Houses: 12, 5 with history ·
+  longest one family: Bělokamen čp. 16, 142 years”. The number of houses opens the **Houses** window, “with history”
+  the **Houses** window with **With history only** on, a house its page; **In detail** opens the topic **Houses**
+  over the whole tree. The detail of a family line has the fact **Houses** ([A4.1](A4-surnames-and-families.md#A4.1)).
+  A tree without house numbers has no such block.
+- **Limits:** a tree that is not open has no row targets and no links to a house. Stand-in people are not counted.
+- **Controls:** the **Statistics** window → **Houses**, the option **Group**; in a row → to the row target, ← back
+  to the row, ↑ ↓ other rows, Enter opens. The row target is not a stop of the Tab key.
+- **Since:** app 3.33.0
+
+<!-- zdroj: app:597a5e13 src/tree-stats.ts houseRows (group house|town, summary houses/withHistory/towns, order period.from, rank, town: osoba jednou, houses), isValueTopic (houses po domech podle hodnoty), STATS_GROUPS places …houses (bez domů vynechané) · src/ui/tree-stats-ui.ts houseStatsSentencesHtml (ds-sum2, odkaz jen r.active), houseRowTargetHtml (Dům ›, Domy obce ›, tabindex -1), housePeriodText, openTreeStatsHouse (openHouse / showTownHouses s návratem OVERLAY_ID), klávesy → ← ↑ ↓ Enter, CSV head + extra Období / Domy · app:e80dd3bc houseRowLabelHtml (obec zkrácená, číslo vidět; dřív uříznuté při 1440 px) · app:6919edc8 (telefon: odkaz v textu) · app:9398ed69 src/ui/tree-overview.ts overviewHouses, overviewHousesLineHtml (houses, houses-history → onlyHistory, house), openHousesFromOverview (strom napřed otevřít), treeOverviewStatsLink topic houses · src/ui/houses-ui.ts showHousesWindow onlyHistory · strings.ts treeStats.topics.houses, desc.houses, opt.group, byHouse, byTown, note.houses, note.housesTowns, houseKey, empty.houses; houses.integration.statsSummary, statsTownSummary, statsLongest, statsMarriedIn, statsByHouse, statsByTown, statsTownHouses, colPeriod, townHouses, searchHouse; treeOverview.housesTitle, housesCount, housesHistory, housesLongest; houses.onlyHistory · CHANGELOG.cs.md 3.33.0 „Domy v celém stromu“ · dirigent:spec/145 T9 -->

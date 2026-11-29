@@ -33,25 +33,28 @@ Parts R (the research), A (the app) and S (the app and the research together) ar
 - [A3 Evidence in the app](A3-evidence-in-the-app.md): sources, citations, excerpts, attachments, materials and where evidence is missing
 - [A4 Family lines and surnames](A4-surnames-and-families.md): the family line and its founder, people married in, female surname forms, finding names
 - [A5 Tree check](A5-tree-check.md): what the app watches in the tree, with which thresholds, and Not an error
-- [A6 Views and the choice of people](A6-views.md): Family, Descendants, Timeline, Fan, Map, a family line in the view, Table and a view in a separate window
-- [A7 Book, pages and export](A7-book-pages-and-export.md): who is living, privacy of living people, the family book, pages, saved HTML
+- [A6 Views and the choice of people](A6-views.md): Family, the order of marriages, Descendants, Timeline, Fan, Map, a family line in the view, Table and a view in a separate window
+- [A7 Book, pages and export](A7-book-pages-and-export.md): the family book, pages, saved HTML, giving a person's family tree, the export scope Person’s family tree
 - [A8 Merging trees](A8-merging-trees.md): the guide merging a file, a tree or a selection into a tree, matching people, the merge history and undoing a merge
-- [A9 Using the app](A9-using-the-app.md): where things are, readable names of controls, editing while following the research, the agent in the app, the bottom bar on a phone and a tablet
+- [A9 Using the app](A9-using-the-app.md): where things are, readable names of controls, editing while following the research, the agent in the app, the bottom bar on a phone and a tablet, keyboard shortcuts, view mode
 - [A10 One event of several people](A10-shared-events.md): a household's shared event (Shared with), Make all match, Join into one event, godparents and witnesses in a person's life, merging and older trees
 - [A11 Lists of people](A11-lists-of-people.md): fixed, automatic and checklist, rules, custom rule of conditions, family of a person, list templates, Keep by the rule, Freeze, manual order, Add to list, Save as list, the date added, ticking off done, exporting a list
 - [A12 The portrait and the couple's photo](A12-portrait-and-couple-photo.md): the portrait crop editor, the original tagged Portrait, Edit crop, As portrait…, the couple's photo and portraits from it, where they appear, export, GEDCOM and data version 24
-- [A13 Tree statistics](A13-tree-statistics.md): the Statistics window, topics, scope and period of birth, from a value to the Table, CSV export
+- [A13 Tree statistics](A13-tree-statistics.md): the Statistics window, topics, scope and period of birth, from a value to the Table, CSV export, houses
 - [A14 Managing trees and changing the structure](A14-trees-and-structure.md): Manage trees, pending merges, Change structure…, a new tree from a selection, a copy of the whole tree, splitting, joining into another tree
 
 ## S The app and the research together
 
 - [S1 Connecting the app and the research](S1-connecting-app-and-research.md): the research's bridge, kinds of trees, following live, versions
-- [S2 Edits from the app in the research](S2-edits-from-the-app.md): when and what is sent, what the research writes and what it does not accept
-- [S3 What the research knows](S3-what-the-research-knows.md): conflicts, hypotheses, searched records and Above the person in the app
+- [S2 Edits from the app in the research](S2-edits-from-the-app.md): when and what is sent, what the research writes (the order of marriages too) and what it does not accept
+- [S3 What the research knows](S3-what-the-research-knows.md): conflicts, hypotheses, searched records, houses, grouping and Above the person in the app
 - [S4 Research run from the app](S4-research-from-the-app.md): the research panel and overview, the queue, directions, actions in the terminal
-- [S5 Phone](S5-phone.md): the research page on a phone, pairing, photos in batches
-- [S6 A tree from another program](S6-tree-from-another-program.md): a family tree from MyHeritage, Gramps, FamilySearch and Windows programs: what loads, reliability marks, family-tree facts as leads, the What next card, backups, export back, repeated import, a person's e-mail as a contact
+- [S5 Research from another device](S5-phone.md): a phone, a tablet or another computer on the home network with the research in the Strom app; turning on, pairing, what works from a device, the agent, without a connection, updates, privacy; the phone's page
+- [S6 A tree from another program](S6-tree-from-another-program.md): a family tree from MyHeritage, Gramps, FamilySearch and Windows programs: what loads, reliability marks, family-tree facts as leads, the What next card, backups, export back, repeated import, a person's e-mail as a contact, family-tree facts ○○ in the research too and the question “Did this come from a family tree?”
 - [S7 Reliability of facts and verification against the originals](S7-reliability-and-verification.md): marks at facts and on the card, Verify at a fact, at a person and in the tree, verifying in the research's queue, Confirm against the scan, what works with the bridge and without it
 - [S8 Where the data are](S8-where-the-data-are.md): what is only in the browser, what is in the research and in the Strom archive, the tree's photos and attachments in the research, the indicator Only in browser, photos that could not be loaded, the pack and removing a tree
+- [S9 Trying the sample](S9-trying-the-sample.md): the sample from the web and from a file without installing, the tag Sample, a newer sample, the small sample without a network, the sample research `strom demo` and deleting it
+- [S10 Houses](S10-houses.md): a house by its town and number, numbers over time, the Houses window and the house page, map and location, requesting a house's history, the setting House history, how the agent researches a house, the look of a house and its pictures in outputs, own research, a chat about a house, houses in the book and in the pages, the house location in outputs, the story of a house, the commands `strom house`
+- [S11 Protecting living people](S11-protecting-living-people.md): who is living, the protection modes, the default protection from Settings, outputs going out and for oneself, a protected file and its import, `strom export gedcom --living`
 
 License: [CC BY 4.0](../LICENSE). The texts may be shared and adapted with attribution.

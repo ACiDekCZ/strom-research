@@ -42,7 +42,16 @@ Jede Person hat eine Herkunftslinie. Die App findet sie über den „Elternteil 
 - **Bedienung:** **Stammbaum-Überblick → Stammlinien**. Das Detail einer Stammlinie zeigt **Orte**, **Namensformen**
   und **Mitglieder nach Generationen**; die Generationen werden vom Stammvater an römisch nummeriert.
 - **Gilt seit:** App 3.19.0
+- **Ab App 3.33.0:** in einem Stammbaum mit Hausnummern hat das Detail einer Stammlinie die Angabe **Häuser**:
+  „4 Häuser · Stammhaus Bělokamen čp. 16 (1781–1923)“. Gezählt werden die Häuser, in denen ein Mitglied der
+  Stammlinie oder eine eingeheiratete Person Geburt, Heirat, Volkszählung, Wohnort oder Tod hat (nur echte Personen).
+  Das Stammhaus ist das mit der längsten Spanne der Jahre dieser Einträge, bei Gleichstand das mit mehr Personen der
+  Stammlinie, dann das mit dem früheren Beginn. Die Zahl der Häuser öffnet **Statistik › Häuser** über der Stammlinie
+  ([A13.6](A13-tree-statistics.md#A13.6)), im gespeicherten HTML ([A7.7](A7-book-pages-and-export.md#A7.7)) ist sie
+  nur Text; das Stammhaus öffnet die Hausseite ([S10.3](S10-houses.md#S10.3)). Eine Stammlinie ohne Haus hat die
+  Angabe nicht.
 
+<!-- zdroj: 3.33.0: app:9398ed69 src/rods-overview.ts rodHouses (memberIds + spouses, bez zástupných, LIVED_FACT_KINDS, rozpětí, pak osoby, pak dřívější from), src/ui/tree-overview.ts rodHousesFactHtml (data-tov stats topic houses rod; viewMode text; mainHouse), treeOverviewRodHousesHtml · strings.ts treeOverview.rods.houses, housesValue, mainHouse · spec 145 T9 §6 -->
 <!-- zdroj: app:src/lineage.ts:1 hlavička modulu · :296 fatherOf · :317 surnameLooksMarried · :328 birthSurname · :393 computeLineages (kroky 1–4) · :756 rodGenerations · strings.ts treeOverview.rods.intro -->
 
 <a id="A4.1.1"></a>
@@ -252,7 +261,13 @@ Schreibweisen des Namens**.
   nicht der aus der letzten Ehe sein.
 - **Bedienung:** ein anderer Ehename wird von Hand gewählt ([A4.6.2](#A4.6.2)).
 - **Gilt seit:** App 3.31.0, Forschung 1.36.0 (vorher galt der zuletzt geschriebene Name nach der Heirat)
+- **Ab App 3.33.0:** bei einer Person mit Reihenfolge der Ehen von Hand ([A6.1.7](A6-views.md#A6.1.7)) ist die
+  letzte Ehe die letzte in dieser Reihenfolge; die Daten der Ehen entscheiden nicht. Das gilt für den Vorschlag des
+  Ehenamens, beim Laden einer GEDCOM-Datei und für die Stammlinie („Ehefrau in der Stammlinie Horák“).
+- **Ab Forschung 1.38.0:** die Forschung nimmt bei einer Person mit Reihenfolge von Hand den Namen nach der letzten
+  Ehe aus der letzten in dieser Reihenfolge.
 
+<!-- zdroj: 3.33.0: app:35ac39dd src/marriage-order.ts marriagesLatestFirst (ruční pořadí obráceně), src/married-suggestion.ts marriagePartnersLatestFirst, lastMarriageSurnameIndex, src/ged-parser.ts chooseLastMarriageName (po řazení FAMS), src/lineage.ts · research:c738aa1c src/core/married.ts marriagesOf manual (ruční pořadí platí, data nic) · spec 152 -->
 <!-- zdroj: app:bb706ed0 src/married-suggestion.ts marriagePartnersLatestFirst (married|divorced; s datem od nejpozdějšího, pak bez data od posledního v marriagesInOrder), surnameOfSpouse (surnameKey, wifeSurnameOf, feminineForm, masculineFormIn), lastMarriageSurnameIndex (bez shody Infinity, shoda → poslední v pořadí souboru) · src/ged-parser.ts readMarriedSurname (TYPE married, _MARNM), chooseLastMarriageName (nevybrané do nameVariants s křestními), MARRIED_LAST_TAG (se značkou bez přepočtu) · test src/__tests__/married-surname-last-marriage.test.ts · research:5476514e src/core/married.ts marriagesOf (union partners|separated mimo), marriedInOrder, namesInOrder · src/gedcom/export.ts (Strom soubor: jména po sňatku na konci, aktuální poslední; HEAD _STROM_MARRIED_LAST) · spec 010 K4.1, K4.3, K4.4 · dirigent:prace/1120-app-010-posledni-snatek, 1120-vyzkum-010-posledni-snatek -->
 
 <a id="A4.6.2"></a>

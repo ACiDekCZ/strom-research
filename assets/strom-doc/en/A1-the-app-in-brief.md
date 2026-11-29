@@ -71,7 +71,7 @@ work and what the research knows about people, and it sends edits back to the re
 
 - Connection: [S1](S1-connecting-app-and-research.md). Edits from the app: [S2](S2-edits-from-the-app.md).
   What the research knows: [S3](S3-what-the-research-knows.md). The research run from the app:
-  [S4](S4-research-from-the-app.md). Phone: [S5](S5-phone.md).
+  [S4](S4-research-from-the-app.md). Phone and other devices: [S5](S5-phone.md).
 
 <a id="A1.7"></a>
 ## A1.7 How Strom works in the app

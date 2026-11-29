@@ -16,7 +16,7 @@ der Person; was den ganzen Stammbaum betrifft, steht in der Leiste und im Menü 
 | Aufgabe | Wo in der App | Regel |
 |---|---|---|
 | eine Person finden | Feld **Person suchen...** in der Leiste | [A4.8](A4-surnames-and-families.md#A4.8) |
-| Menü der Person | Klick auf die Personenkarte oder Enter auf der Karte; auf einem Touch-Gerät öffnet langes Drücken der Karte ein Blatt von unten mit denselben Aktionen | [A6.1](A6-views.md#A6.1) |
+| Menü der Person | Klick auf die Personenkarte oder Enter auf der Karte; auf einem Touch-Gerät öffnet langes Drücken der Karte ein Blatt von unten mit denselben Aktionen; im Ansichtsmodus das Lesedetail der Person | [A6.1](A6-views.md#A6.1), [A9.9.1](#A9.9.1) |
 | Was die Forschung über die Person weiß | Menü der Person → **Forschung → Was die Forschung weiß** | [S3.2](S3-what-the-research-knows.md#S3.2) |
 | Quellen der Person | Menü der Person → **Quellen** | [A3.6](A3-evidence-in-the-app.md#A3.6) |
 | Quellen des Stammbaums | **Aktionen → Quellen** | [A3.1](A3-evidence-in-the-app.md#A3.1) |
@@ -37,6 +37,7 @@ der Person; was den ganzen Stammbaum betrifft, steht in der Leiste und im Menü 
 | Regeln und Begriffe | **Aktionen → So funktioniert Strom** | [A1.7](A1-the-app-in-brief.md#A1.7) |
 | zurück zur Standardperson des Stammbaums | ⌂ am Anfang von **Fokussiert auf**; die Taste H | [A6.1.6](A6-views.md#A6.1.6), [A9.8](#A9.8) |
 | eine Aktion, die eine Weile dauert | der Zustand auf der Schaltfläche (ein Rad und was gerade geschieht); eine lange Aktion in einer Meldung mit Fortschritt | [A9.7](#A9.7) |
+| der Stammbaum nur zum Lesen, ohne Bearbeiten, Prüfungen und Forschungsaktionen | **Aktionen → Ansichtsmodus**; **Einstellungen › Stammbaumansicht › Ansichtsmodus für diesen Stammbaum**; auf dem Telefon **Mehr → Ansichtsmodus**; zurück **Bearbeiten** in der Leiste | [A9.9](#A9.9) |
 
 - **Grenzen:**
   - die Einträge der Forschung gibt es nur bei einem Stammbaum aus der Forschung; Schaltflächen, die die Forschung
@@ -46,7 +47,7 @@ der Person; was den ganzen Stammbaum betrifft, steht in der Leiste und im Menü 
 - **Bedienung:** wie in der Tabelle.
 - **Gilt seit:** App 3.25.0 (Übersicht; jeder Ort gilt seit der Version in seiner Regel)
 
-<!-- zdroj: app:index.html search input (search.placeholder) · src/renderer.ts card.onclick → UI.showContextMenu, klávesy Enter/Space · src/ui/bottom-sheet.ts (dlouhý stisk, menu.sectionView) · SPEC.md Long-press → bottom sheet · strings.ts search.placeholder, mobileMenu.more, menu.sectionView, map.tilesNotice, map.tilesNoticeOk, research.stop · cesty z pravidel A3.1, A3.6, A6, A6.5.2, A11 (od 3.30.0, index.html #actions-lists-row, bottom-sheet.ts sheet-lists), A12 (od 3.30.0, app:88859da2 person-modal.ts, 9a47896e relationships-panel.ts; tlačítka otočení fotky přesunuta do editoru), S1.4, S2.2, S3.2, S4.1, S4.4, A1.7 · okna: A6.8, S4.1.6 (app:4b1373a7 src/windows/window-controls.ts) · dolní lišta a Celá obrazovka: A9.5 (app:4b1373a7, commit bb5e4d12) · akce, která trvá: A9.7 (app:2d01dffd src/ui/busy.ts) -->
+<!-- zdroj: app:index.html search input (search.placeholder) · src/renderer.ts card.onclick → UI.showContextMenu, klávesy Enter/Space · src/ui/bottom-sheet.ts (dlouhý stisk, menu.sectionView) · SPEC.md Long-press → bottom sheet · strings.ts search.placeholder, mobileMenu.more, menu.sectionView, map.tilesNotice, map.tilesNoticeOk, research.stop · cesty z pravidel A3.1, A3.6, A6, A6.5.2, A11 (od 3.30.0, index.html #actions-lists-row, bottom-sheet.ts sheet-lists), A12 (od 3.30.0, app:88859da2 person-modal.ts, 9a47896e relationships-panel.ts; tlačítka otočení fotky přesunuta do editoru), S1.4, S2.2, S3.2, S4.1, S4.4, A1.7 · okna: A6.8, S4.1.6 (app:4b1373a7 src/windows/window-controls.ts) · dolní lišta a Celá obrazovka: A9.5 (app:4b1373a7, commit bb5e4d12) · akce, která trvá: A9.7 (app:2d01dffd src/ui/busy.ts) · režim prohlížení: A9.9 (app:37a1d381 src/ui/browse-mode-ui.ts, src/ui/person-read-ui.ts) -->
 
 <a id="A9.2"></a>
 ## A9.2 Bedienelemente haben einen lesbaren Namen
@@ -87,8 +88,11 @@ zeigt, warum eine Bearbeitung nicht geht und wie das Verfolgen beendet wird.
     ([S2.2](S2-edits-from-the-app.md#S2.2)).
 - **Bedienung:** App: Menü der Person → **Verfolgung beenden**; Panel der Forschung → **Verfolgung beenden**.
 - **Gilt seit:** App 3.25.0
+- **Ab App 3.33.0:** im Ansichtsmodus läuft das Verfolgen weiter, aber ohne das Panel der Forschung; statt des Menüs
+  der Person steht das Lesedetail ohne **Bearbeiten** und **Verfolgung beenden**. Unter der Zeile **Ansichtsmodus**
+  steht **Der Stammbaum folgt der Forschung.** ([A9.9.1](#A9.9.1)).
 
-<!-- zdroj: app:src/ui/context-menu.ts (edit-following disabled + note, live-stop link), src/ui/bottom-sheet.ts (aria-disabled), src/ui/research-sync-ui.ts researchAskSendModeAfterFollow · strings.ts contextMenu.editFollowing, research.stop, treeSettings.askTitle · commity ffed0d42, cc26c35a, cf0352cd · CHANGELOG.cs.md 3.25.0 „Úpravy během sledování výzkumu“ · dirigent:spec/063-computer-use-usnadnit K1.4 -->
+<!-- zdroj: app:src/ui/context-menu.ts (edit-following disabled + note, live-stop link), src/ui/bottom-sheet.ts (aria-disabled), src/ui/research-sync-ui.ts researchAskSendModeAfterFollow · strings.ts contextMenu.editFollowing, research.stop, treeSettings.askTitle · commity ffed0d42, cc26c35a, cf0352cd · CHANGELOG.cs.md 3.25.0 „Úpravy během sledování výzkumu“ · dirigent:spec/063-computer-use-usnadnit K1.4 · 3.33.0: app:37371241 src/ui/research-ui.ts (isBrowse → live-panel pryč, syncLiveFollow dál), index.html #actions-browse-follow, context-menu.ts větev isBrowse · dirigent:spec/153 K1.3 -->
 
 <a id="A9.4"></a>
 ## A9.4 Der Agent in der App
@@ -135,11 +139,14 @@ Die übrigen Ansichten und Aktionen stehen im Blatt **Mehr**.
     öffnet sich ohne die Leisten des Browsers, hat aber einen eigenen, getrennten Speicher; ein Stammbaum kommt
     durch Export und Import hinein. Die vom Home-Bildschirm gestartete App hat diese Zeile nicht.
   - Lehnt der Browser das Vollbild ab, bleibt das Fenster, wie es ist.
+- **Ab App 3.33.0:** das Blatt **Mehr** hat die Zeile **Ansichtsmodus** unter **Rückgängig** und **Wiederholen**. Im
+  Ansichtsmodus ist **Ansichtsmodus** die erste, ohne **Rückgängig**, **Wiederholen**, **Stammbaum:**, Forschung und
+  Import; die untere Leiste ist ohne **＋** ([A9.9.1](#A9.9.1), [A9.9.2](#A9.9.2)).
 - **Bedienung:** untere Leiste; **Mehr → Ansicht**; **Mehr → Vollbild**.
 - **Gilt seit:** App 3.28.0 (bis 3.27.0 hatte die untere Leiste **Zeitleiste** statt **Tabelle**, und die Tabelle
   stand unter **Mehr → Ansicht**)
 
-<!-- zdroj: app:4b1373a7 index.html #bottom-bar (bb-view-family, bb-view-descendants, bottom-bar-fab edit-only, bb-view-table, bb-view-more) · src/ui/misc.ts:530–533 (active: table na liště; fan, map, timeline → Více) · src/breakpoints.ts isTabletOrMobile (≤ 1024 px), isPhoneBar, MQ_PHONE_LANDSCAPE · src/ui/bottom-sheet.ts blok 5 (Pohled: fan, map, timeline; rodRow jen isPhoneBar, ne timeline/map/table; fullscreenRow jen isTabletOrMobile, na šířku čtvrtá dlaždice) · src/ui/fullscreen.ts fullscreenOffer (fullscreenEnabled → enter/exit; iOS a ne standalone → ios-hint; jinak nic), toggleFullscreen (odmítnutí: okno beze změny) · src/file-copy.ts isIosDevice · src/pwa.ts isStandaloneDisplay · strings.ts mobileMenu.fullscreen, fullscreenExit, fullscreenIos, fullscreenIosText, menu.sectionView, viewModeSwitch.* · commit bb5e4d12 (dřív bb-view-timeline a v Pohledu Tabulka) · dirigent:spec/082-tester-3.28 K1.1, K1.3 · prace/1112-app-tester-328-telefon -->
+<!-- zdroj: app:4b1373a7 index.html #bottom-bar (bb-view-family, bb-view-descendants, bottom-bar-fab edit-only, bb-view-table, bb-view-more) · src/ui/misc.ts:530–533 (active: table na liště; fan, map, timeline → Více) · src/breakpoints.ts isTabletOrMobile (≤ 1024 px), isPhoneBar, MQ_PHONE_LANDSCAPE · src/ui/bottom-sheet.ts blok 5 (Pohled: fan, map, timeline; rodRow jen isPhoneBar, ne timeline/map/table; fullscreenRow jen isTabletOrMobile, na šířku čtvrtá dlaždice) · src/ui/fullscreen.ts fullscreenOffer (fullscreenEnabled → enter/exit; iOS a ne standalone → ios-hint; jinak nic), toggleFullscreen (odmítnutí: okno beze změny) · src/file-copy.ts isIosDevice · src/pwa.ts isStandaloneDisplay · strings.ts mobileMenu.fullscreen, fullscreenExit, fullscreenIos, fullscreenIosText, menu.sectionView, viewModeSwitch.* · commit bb5e4d12 (dřív bb-view-timeline a v Pohledu Tabulka) · dirigent:spec/082-tester-3.28 K1.1, K1.3 · prace/1112-app-tester-328-telefon · 3.33.0: app:539a937f src/ui/bottom-sheet.ts browseSheetRow, showMoreMenuSheet (browse), index.html body.browse-mode .bottom-bar-fab · dirigent:spec/153 K2.2 -->
 
 <a id="A9.6"></a>
 ## A9.6 Minikarte und Stammbaum-Legende lassen sich einklappen
@@ -373,10 +380,144 @@ Die Tasten des Hauptfensters der App am Computer. Auf dem Mac gilt ⌘ statt Str
 - **Grenzen:**
   - bei offenem Dialog gelten nur Esc und die Tasten des Dialogs;
   - ⌘1 / Strg+1 nimmt in einem Browser-Tab meist der Browser (der erste Tab);
+  - ab App 3.33.0 ändern im Ansichtsmodus Strg+Z, Strg+Umschalt+Z, Strg+Y und Entf oder Rücktaste auf einer Karte
+    nichts und zeigen **Im Ansichtsmodus ändert sich der Stammbaum nicht.** mit **Bearbeiten**; Strg+S speichert in
+    der eigenen App weiter in eine Datei ([A9.9](#A9.9));
   - Tabelle, Fenster und Dialoge haben eigene Tasten, bei ihren Regeln (zum Beispiel [A6.7.15](A6-views.md#A6.7.15),
     [A11](A11-lists-of-people.md)).
 - **Bedienung:** die Tastatur; die App hat keine Übersicht der Tasten, der Tooltip von ⌂ nennt seine Taste.
 - **Gilt seit:** App 3.30.0 (die Übersicht; jede Taste gilt seit der Version in ihrer Regel, H und ⌘1 / Strg+1 seit
   3.30.0)
 
-<!-- zdroj: app:401eaca4 src/ui/misc.ts keydown (Esc a dialogStack; dialog otevřený → return; Alt+←/→ goBack/goForward, v Tabulce ne; Ctrl/⌘+F a „/“ toolbarSearchPicker.focusInput; ⌘S / Ctrl+S saveTreeCopy, ne isViewMode/isLocked; defaultFocusKey H a mod1 + defaultFocusKeyHeld; typing → return; Ctrl/⌘+Z, Shift+Z, Y; Delete/Backspace confirmDelete jen family/descendants, ne isReadOnly, ne isPersonLocked; + = − 0 ZoomPan) · app:b6df0770 spec 111 §6, §8 (přehled v aplikaci ne) -->
+<!-- zdroj: app:401eaca4 src/ui/misc.ts keydown (Esc a dialogStack; dialog otevřený → return; Alt+←/→ goBack/goForward, v Tabulce ne; Ctrl/⌘+F a „/“ toolbarSearchPicker.focusInput; ⌘S / Ctrl+S saveTreeCopy, ne isViewMode/isLocked; defaultFocusKey H a mod1 + defaultFocusKeyHeld; typing → return; Ctrl/⌘+Z, Shift+Z, Y; Delete/Backspace confirmDelete jen family/descendants, ne isReadOnly, ne isPersonLocked; + = − 0 ZoomPan) · app:b6df0770 spec 111 §6, §8 (přehled v aplikaci ne) · 3.33.0: app:33079eb9 src/ui/misc.ts Delete/Backspace isBrowse → guardEdit, performUndo, performRedo guardEdit -->
+
+<a id="A9.9"></a>
+## A9.9 Ansichtsmodus
+
+Der **Ansichtsmodus** zeigt den Stammbaum als fertigen Stammbaum zum Lesen: ohne Bearbeiten, Prüfungen und
+Forschungsaktionen. Die Daten des Stammbaums ändern sich dadurch nicht. Der Modus ist kein Schutz der Daten, nur eine
+einfachere Ansicht; Lebende schützt in Ausgaben der Schutz lebender Personen ([S11](S11-protecting-living-people.md)).
+
+- **Grenzen:**
+  - ausgeblendetes Bearbeiten: Person hinzufügen, bearbeiten, löschen und ziehen, **＋** auf den Karten und in der
+    unteren Leiste, **Rückgängig** und **Wiederholen**, Bearbeiten von Häusern, Quellen, Materialien und Listen,
+    Import, Ablegen einer Datei, Zusammenführen und im Stammbaum-Umschalter **Neuer Stammbaum** und **Stammbäume
+    verwalten** (es bleiben nur die Stammbäume zum Wechseln). Das Formular zum Bearbeiten einer Person öffnet sich
+    nicht; das Bearbeiten einer Zeile in der Tabelle öffnet das Lesedetail ([A9.9.1](#A9.9.1));
+  - ausgeblendete Prüfungen und ihre Zeichen: die **Stammbaum-Prüfung** öffnet sich nicht, auch nicht per Taste oder
+    Link ([A5](A5-tree-check.md)); die Karten haben keine Zeichen für den Stand der Angaben, das Schloss, Signale oder
+    den Agenten; der **Stammbaum-Überblick** ist ohne die Abschnitte **Worauf achten** und **Datenqualität**; die
+    Tabelle ohne Spalten der Prüfungen ([A9.9.1](#A9.9.1));
+  - ausgeblendete Forschungsaktionen: Schaltfläche und Menü **Forschung**, das Panel der Forschung und jede
+    Schaltfläche, die etwas an die Forschung sendet. Was der Stammbaum von der Forschung schon hat, bleibt zu sehen;
+    ein Stammbaum, der der Forschung live folgt, folgt ihr weiter ([A9.9.1](#A9.9.1));
+  - leere Karten „?“ (Platzhalterpersonen) werden auf dem Bildschirm nicht gezeichnet. Es bleiben nur die zentrale
+    Person und ein „?“, an dem ein gezeigtes Kind hängt, damit keine Linie ohne Ende bleibt. Ausgaben (Buch, Seiten,
+    Export) haben sie wie bisher;
+  - die Karten haben dieselbe Größe wie beim Bearbeiten, deshalb verschiebt sich das Layout des Stammbaums nicht;
+  - eine Taste oder Aktion, die den Stammbaum ändern würde (Strg+Z, Strg+Umschalt+Z, Strg+Y, Entf und Rücktaste auf
+    einer Person, Ablegen einer Datei), ändert nichts und zeigt die Meldung **Im Ansichtsmodus ändert sich der
+    Stammbaum nicht.** mit der Schaltfläche **Bearbeiten**: beim ersten Mal sofort, dann höchstens einmal in 5 s
+    ([A9.8](#A9.8));
+  - Ausgaben bleiben: **Export…**, **Poster…**, **Familienbuch**, Seiten, Speichern und Drucken der Personenseite und
+    der Hausseite, alles mit dem Schutz lebender Personen wie sonst ([S11](S11-protecting-living-people.md)). Der
+    Druck aus der App ist im Ansichtsmodus ohne Zeichen der Prüfungen und des Agenten;
+  - Ein- und Ausschalten ist keine Änderung des Stammbaums: es wird nicht in den Verlauf von **Rückgängig** und
+    **Wiederholen** geschrieben, und nach **Bearbeiten** lässt sich rückgängig machen, was davor war.
+- **Bedienung:** siehe [A9.9.2](#A9.9.2); eine Datei, die sich von selbst im Modus öffnet: [A9.9.3](#A9.9.3).
+- **Gilt seit:** App 3.33.0
+
+<!-- zdroj: app:37a1d381 src/ui/browse-mode-ui.ts (guardEdit, noticeBrowseBlocked NOTICE_GAP_MS 5000, syncBrowseState body.browse-mode), src/data.ts isBrowse, isReadOnly (isFrozen || isBrowse), beginMutation odmítá, saveData a sledování výzkumu přes isFrozen; index.html body.browse-mode (edit-only, toolbar-buttons, research-menu-wrap, add-btn, rel-link-icon, lock-icon, card-status-mark, card-signal*, card-agent*, card-done, bottom-bar-fab) · 33079eb9 klávesy a upuštění (misc.ts keydown guardEdit, research-ui.ts initFileDrop) · 1781fd61 src/layout/pipeline/placeholders.ts (bez „?“ kromě fokusu a „?“ s vybraným dítětem), renderer.ts (velikost karet beze změny) · ae207f3a tree-health-dialog-ui.ts (guardEdit check), tree-overview.ts BROWSE_HIDDEN focus, quality · 9f7f3641 src/ui/browse-screens-ui.ts (beforeprint view-mode-print) · tree-management.ts updateTreeSwitcher (jen stromy) · strings.ts viewMode.blocked, viewMode.edit, viewMode.browseDesc · CHANGELOG.cs.md 3.33.0 „Darovat rodokmen a Prohlížení“ · dirigent:spec/153 K1.1–K1.5 -->
+
+<a id="A9.9.1"></a>
+### A9.9.1 Was zum Lesen bleibt
+
+An der Stelle des Bearbeitens steht, was sich lesen lässt.
+
+| Ort | Im Ansichtsmodus |
+|---|---|
+| Klick auf eine Karte, Enter oder Leertaste auf einer Karte, langes Drücken; **Personendetails** im Fächer | das **Lesedetail der Person** statt des Menüs der Person: ein Kopf wie auf der Personenseite (Porträt oder Initialen, Name, Angaben), die ersten ein bis zwei ganzen Sätze der Erzählung (höchstens 220 Zeichen) mit **Weiterlesen**, Eltern, Ehemann, Ehefrau oder Partner und Kinder (ein Klick auf einen Namen fokussiert diese Person) und die Schaltfläche **Personenseite**. Darunter **Fokussieren**, **Erzählung**, **Quellen** und **Materialien** mit einer Zahl (nur wenn die Person welche hat), **Verwandtschaft finden…**, **Was die Forschung weiß** (nur wenn die Forschung über die Person etwas führt) und die Zeilen, die nur die Ansicht ändern (Eltern, Geschwister, Kinder und weitere Partner hier, Auswahl). Ohne **Bearbeiten**, **Forschung ›**, Archive, **Zur Personenliste hinzufügen**, **Stammbaum verschenken…**, Zeichen und Prüfung der Person. Am Computer und Tablet ein schwebendes Feld neben der Karte, auf dem Telefon ein Blatt; Esc schließt es |
+| die Personenseite ([A7.6](A7-book-pages-and-export.md#A7.6)) | ohne **Bearbeiten**, Ändern von Porträt und Ausschnitt, ohne Schaltflächen der Forschung, **Wartet auf Bearbeitung · N ›**, das Zeichen eines Unterschieds zur Forschung und **Prüfung der Person ›**. Der Abschnitt **Für Forschende** bleibt als Text. In der eigenen App bleibt **Stammbaum verschenken…** (das Geschenk ist eine neue Datei, der Stammbaum ändert sich nicht). Speichern und Drucken wie sonst |
+| **Quellen** der Person und des Stammbaums, die Ansicht einer Quelle | nur zum Lesen: ohne Bearbeiten, Löschen und Hinzufügen einer Quelle, Zitieren, Suchen der Quelle in der Forschung, Hinzufügen eines Ausschnitts und Materials, ohne Bilder aus der Forschung und Etiketten der Verlässlichkeit; die Zeile einer Quelle öffnet die Ansicht nur zum Lesen. **Quellen** im Menü **Aktionen** in der eigenen App und auch in einem Geschenk und einer HTML-Datei ([A9.9.3](#A9.9.3)), nur wenn der Stammbaum eine Quelle hat |
+| **Erzählung** | zum Lesen: ohne Freigabe eines Entwurfs und Vergleich einer neuen Version |
+| **Was die Forschung weiß** ([S3.2](S3-what-the-research-knows.md#S3.2)) | Widersprüche mit Werten und Quellen, Hypothesen als Text und durchsuchte Quellen; ohne Entscheiden eines Widerspruchs, Überlassen an den Agenten, Angebot von Hypothesen, Warten und Warteschlange |
+| das Menü **Aktionen** (⋯) | in dieser Reihenfolge: **Ansichtsmodus**, **Jahrestage**, **Personenlisten…**, **Materialien**, **Quellen**, **Export…**, **Für die Familie ›** (**Stammbaum verschenken…** nur in der eigenen App, **Familienbuch**, Seiten, **Poster…**, **Diashow (TV-Modus)**), **Stammbaum-Überblick**, **So funktioniert Strom**, **Einstellungen**. Ohne **Stammbaum:** und **Forschung** |
+| die Tabelle ([A6.7](A6-views.md#A6.7)) | ohne Spalten der Gruppen **Prüfungen** und **Verlässlichkeit und Forschung**, Spalten der Vollständigkeit und Zeichen in Zellen; eine gespeicherte Ansicht, die sie hat, zeigt sie nur nicht und nach **Bearbeiten** wieder. Zeilen und Zellen lassen sich nicht bearbeiten, Ansicht und Regel nicht speichern; Spalten, Filter und Sortierung lassen sich nur für den Moment ändern. Ein Klick auf das Bearbeiten einer Zeile öffnet das Lesedetail |
+| der **Stammbaum-Überblick** | der Kopf und die Abschnitte außer **Worauf achten** und **Datenqualität** |
+| Häuser, Materialien, Karte | **Häuser**: ⋯ bei einem Haus bietet nur **Hausseite**, ohne Fragen und Aktionen der Forschung, der Punkt eines Hauses lässt sich nicht verschieben, **Hausseite speichern** bleibt; **Materialien**: ohne Hinzufügen, Ablegen, Sammelaktionen, Sortieren durch den Agenten und Chips der Prüfung; **Karte**: ohne Suchen und Bestätigen von Lagen und ohne **Orte** |
+| **Statistik**, **Jahrestage**, **Personenlisten…**, Buch und Seiten | zum Lesen und Exportieren; das Buch ohne Vergleich der Erzählungen |
+| ein Stammbaum, der der Forschung live folgt ([S1.4](S1-connecting-app-and-research.md#S1.4)) | das Verfolgen läuft weiter, und der Stammbaum wird neu gezeichnet; das Panel der Forschung und die Zeichen des Agenten erscheinen nicht. Im Menü **Aktionen** (auf dem Telefon im Blatt **Mehr**) steht unter **Ansichtsmodus** der gedämpfte Satz **Der Stammbaum folgt der Forschung.** ohne Aktionen |
+| ein leerer Stammbaum | nur **Der Stammbaum ist leer.** und **Bearbeiten**; ohne Hinzufügen einer Person, Import, Beispiel und Forschung |
+| **Einstellungen** | ohne Einstellungen der Forschung (**Forschung auf diesem Computer**, **Forschung verfolgen**, die Optionen des Forschungsrands und der Links der Ansicht in der **Stammbaumansicht**), **Zeitgeschehen im Lebenslauf**, **Experimentelle Funktionen**, **Gespeicherte Importregeln**, **Daten verschlüsseln**, **Änderungsverlauf** und **Duplikat-Vorschläge**. Aussehen, Sprache, Karten und Fächer bleiben |
+
+- **Grenzen:** auf dem Telefon hat in der eigenen App das Blatt **Mehr** im Ansichtsmodus oben die Zeile
+  **Ansichtsmodus**, dann, was den Stammbaum liest (Listen, Materialien, **Für die Familie ›**, **Export…**,
+  **Stammbaum-Überblick**), **Ansicht**, **Statistik** und die Einstellungen; ohne **Rückgängig** und
+  **Wiederholen**, **Stammbaum:**, Forschung und Import ([A9.5](#A9.5)).
+- **Bedienung:** wie in der Tabelle.
+- **Gilt seit:** App 3.33.0
+
+<!-- zdroj: app:a39839fe src/ui/person-read-ui.ts (showPersonReadDetail, personReadHeadHtml, storyLead STORY_LEAD_MAX 220, familyHtml, detailAsSheet MQ_MOBILE/MQ_PHONE_LANDSCAPE), src/ui/context-menu.ts getPersonMenuActions větev isBrowse (focus, story, sources, materials, relationship, research-knows, inPlace, rodRows), showContextMenu → showPersonReadDetail, bottom-sheet.ts showPersonBottomSheet(read), keyboard-access.ts, fan-view.ts · 73ab67d1 src/person-page.ts ctx.browse (bez differs, waiting, health, researchItems), person-page-ui.ts (Darovat ve vlastní aplikaci) · 73ab67d1, dbc7bdbe src/ui/sources.ts, person-sources-ui.ts (bez Najít pramen, štítků spolehlivosti, citační lišty), čtečka vyprávění bez schválení a porovnání · 37371241 src/ui/person-research-ui.ts (bez akcí), research-actions-ui.ts, research-ui.ts (sledování běží, bez live-panel), index.html #actions-browse-follow, viewMode.follows · ae207f3a + e8557654 src/ui/table-view/table-columns.ts checkColumn (checks, rel, *Comp), columnKept, table-ui.ts (bez Úplnosti, Pokrytí, uložení pravidla; úprava řádku → detail) · 9f7f3641 tree-management.ts syncBrowseActionsMenu (Výročí · Seznamy · Materiály · Prameny) · 2a20cbd5 isSourcesMenuOffered (i soubor v režimu, vw-file-row) · 42682773 sources.ts sourcesReadOnly (isReadOnly: bez tužky, koše, Přidat pramen, obrázků z výzkumu, řádku rozdělení), showAddSourceModal/showEditSourceModal canEditSources, index.html body.browse-mode #research-menu-row, #actions-tree-wrap, #actions-export-reminder; houses-ui.ts, materials-window.ts, map-ui.ts, story-compare-ui.ts · index.html #vw-empty viewMode.empty, body.browse-mode #settings-modal (research-edge-settings, view-links-settings, history-*, settings-group-research-live, -follow, settings-experiments, merge-rules-row, encryption-toggle, audit-log-toggle, suggest-duplicates-toggle) · 539a937f + 8d026704 bottom-sheet.ts showMoreMenuSheet (browse, readTree, sheet-stats, sheet-browse-follow) · strings.ts viewMode.readMore, personPage.menu, contextMenu.*, treeOverview sekce focus, quality, table skupiny checks, rel · dirigent:spec/153 K1.1–K1.4 -->
+
+<a id="A9.9.2"></a>
+### A9.9.2 Ein- und ausschalten
+
+In der eigenen App wird der Modus für einen Stammbaum eingeschaltet, und der Stammbaum merkt ihn sich. Ein anderer
+Stammbaum öffnet sich in seinem eigenen Zustand.
+
+- **Einschalten:** im Menü **Aktionen** (⋯) die erste Zeile **Ansichtsmodus** mit der Beschreibung „Stammbaum nur zum
+  Lesen: ohne Bearbeiten, Prüfungen und Forschungsaktionen.“; in **Einstellungen › Stammbaumansicht** die erste Zeile
+  **Ansichtsmodus für diesen Stammbaum** („Gilt für den Stammbaum „…“.“); auf dem Telefon im Blatt **Mehr** die Zeile
+  **Ansichtsmodus** unter **Rückgängig** und **Wiederholen**. Alle drei Stellen zeigen denselben Zustand. Nach dem
+  Einschalten die Meldung **Ansichtsmodus an – Bearbeiten, Prüfungen und Forschungsaktionen sind ausgeblendet.**
+- **Zustand in der Leiste:** ein Etikett mit einem Auge **Ansichtsmodus** und daneben **Bearbeiten**. Ein Klick auf
+  das Etikett öffnet eine Blase mit der Beschreibung und **Bearbeiten**. Auf dem Telefon ist in der Leiste nur das
+  Auge; Tippen öffnet das Blatt **Ansichtsmodus** mit **Bearbeiten**.
+- **Ausschalten:** **Bearbeiten** mit einem Klick, ohne Passwort und ohne Bestätigung; auch die Zeile
+  **Ansichtsmodus** im Menü **Aktionen**, im Blatt **Mehr** oder in den Einstellungen und **Bearbeiten** in der
+  Meldung. Danach die Meldung **Bearbeiten an.**
+- **Grenzen:**
+  - im Beispielstammbaum (Etikett **Beispiel**, [S9](S9-trying-the-sample.md)), der auch das Bearbeiten zeigen soll,
+    wird er nicht angeboten;
+  - umgeschaltet wird nur im Hauptfenster. Eine Ansicht in einem eigenen Fenster ([A6.8](A6-views.md#A6.8))
+    übernimmt den Zustand des Hauptfensters;
+  - im gespeicherten HTML ohne den Schalter ([A7.7](A7-book-pages-and-export.md#A7.7)) wird er nicht angeboten;
+    eine solche Datei ist nur zum Lesen, bis sie im Browser gespeichert wird (Leiste **Datei vorerst nur zum
+    Lesen**).
+- **Bedienung:** App: **Aktionen › Ansichtsmodus**; **Einstellungen › Stammbaumansicht › Ansichtsmodus für diesen
+  Stammbaum**; Telefon: **Mehr › Ansichtsmodus**; Leiste: **Bearbeiten**.
+- **Gilt seit:** App 3.33.0
+
+<!-- zdroj: app:37a1d381 src/tree-manager.ts isViewModeTree, setViewModeTree (TreeMetadata.viewMode, mimo historii Zpět), src/ui/browse-mode-ui.ts browseOffered (ne SettingsManager.isReadOnly, ne ukázka treeSampleKind, soubor jen s isBrowseFromFile), setBrowse, leaveBrowse, showBrowseStateBubble (na telefonu showBrowseStateSheet), syncBrowseSettingRow; index.html #actions-browse-row, #view-mode-tree-row, #vw-mode-group, #vw-edit-btn · 539a937f bottom-sheet.ts browseSheetRow (pod Zpět/Znovu, v režimu první), showBrowseStateSheet · src/windows/satellite.ts, window-registry.ts (stav hlavního okna) · strings.ts viewMode.browse, browseDesc, edit, onToast, offToast, settingLabel, settingHint, settingTree, banner, settings.groupTree · dirigent:spec/153 K2.2–K2.4, rozhodnutí 28. 11. -->
+
+<a id="A9.9.3"></a>
+### A9.9.3 Geschenk und HTML-Datei im Ansichtsmodus
+
+Die App im Geschenk ([A7.9](A7-book-pages-and-export.md#A7.9)) öffnet sich immer im Ansichtsmodus, gespeichertes HTML
+([A7.7](A7-book-pages-and-export.md#A7.7)) nur mit eingeschaltetem Schalter **Im Ansichtsmodus öffnen**.
+
+- **Begrüßung** einer Datei, die einen Stammbaum schickt: **Ergänzen, was ich weiß** (wechselt ins Bearbeiten) und
+  das hervorgehobene **Ansehen** (bleibt im Modus), darunter **Änderungen bleiben nur in diesem Browser.**
+- **Bearbeiten** (in der Leiste, in der Blase und in der Meldung) hat bei einer Datei den Tipp **Änderungen bleiben
+  nur in diesem Browser.** Es speichert den Stammbaum in diesem Browser als neuen Stammbaum ohne Ansichtsmodus und
+  schaltet das Bearbeiten ein (**Bearbeiten an. Änderungen bleiben nur in diesem Browser.**). Ist ein Stammbaum aus
+  derselben Datei schon im Browser, fragt der Dialog **Stammbaum existiert bereits**.
+- Die Blase des Zustands (auf dem Telefon das Blatt) bietet bei einer Datei zusätzlich **In diesem Browser
+  speichern**: der Stammbaum wird gespeichert, und der Ansichtsmodus bleibt ihm, bis die beschenkte Person ihn
+  ausschaltet. Der gespeicherte Stammbaum öffnet sich das nächste Mal in seinem eigenen Zustand. **Zu stromapp.info
+  gehen ↗** öffnet die App im Web.
+- **Grenzen:**
+  - bei einer Datei zeigt die Leiste weder **Nur im Browser** noch eine verknüpfte Datei; das Menü **Aktionen** hat
+    kein **Stammbaum verschenken…**; **Quellen** sind darin zum Lesen, wenn der Stammbaum eine Quelle hat
+    ([A9.9.1](#A9.9.1));
+  - auf dem Telefon hat das Blatt **Mehr** einer Datei **Statistik** als eigene Zeile unter den Kacheln der Ansichten;
+  - ein älteres Geschenk und eine Datei ohne den Schalter öffnen sich wie bisher: nur zum Lesen mit der Leiste
+    **Datei vorerst nur zum Lesen** und mit der Begrüßung **Nur umsehen** / **Ergänzen, was ich weiß**.
+- **Bedienung:** **Export… › App mit den Daten (HTML)**: der Schalter **Im Ansichtsmodus öffnen** (beim ganzen
+  Stammbaum, bei der Ansicht, der Person und bei allen Stammbäumen; nicht beim schnellen Speichern). Standard ist aus,
+  und er wird nicht gespeichert: bei jedem Öffnen des Dialogs ist er aus. **Stammbaum verschenken…** hat keinen
+  Schalter; im Schritt **Vorschau und erstellen** steht bei der App „Die App öffnet sich im Ansichtsmodus; Bearbeiten
+  lässt sich mit „Bearbeiten“ einschalten.“
+- **Gilt seit:** App 3.33.0
+
+<!-- zdroj: app:37a1d381 src/types.ts EmbeddedDataEnvelope.viewMode, src/data.ts handleEmbeddedData browseFromFile, importAllEmbeddedTrees keepBrowse · 539a937f src/export.ts buildFocusAppBlob (viewMode: true vždy), exportApp, exportFocusAsApp, exportAllAsApp viewMode · src/ui/encryption-ui.ts setupExportViewMode (jen html a ne quick, vždy aria-checked false), readExportViewMode · src/ui/import-export.ts · src/ui/gift-tree-ui.ts review.appBrowse (část app) · src/ui/share-ui.ts syncShareWelcomeBrowse · src/ui/app-mode.ts initViewMode (isBrowseFromFile → bez showViewModeBanner), stayWithFile (showExistingExportDialog), importAsNew · src/ui/browse-mode-ui.ts leaveBrowse, saveBrowseFileHere, showBrowseEditHint · index.html body.browse-mode.browse-file (#unsaved-copy-indicator, #file-link-indicator) · 2a20cbd5 tree-management.ts isSourcesMenuOffered + vw-file-row (Prameny i v souboru), bottom-sheet.ts showMoreMenuSheet sheet-stats (viewMode && browse), index.html body.view-mode.browse-file .vw-file-row · strings.ts viewMode.exportSwitch, exportHint, localOnly, offToastLocal, saveHere, goOnline, banner, share.welcomeBrowse, welcomeEdit, welcomeView, giftTree.review.appBrowse, viewMode.existingTitle · dirigent:spec/153 K2.1, K2.3 -->

@@ -781,6 +781,18 @@ Pojmy aplikace a jejího spojení s výzkumem, v abecedním pořadí.
 
 - **Čísla:** [A8.10](cs/A8-merging-trees.md#A8.10), A8.11
 
+<a id="house"></a>
+### Dům
+
+| Jazyk | Termín | Definice |
+|---|---|---|
+| cs | dům · dům s historií · okno Domy · stránka domu | Obec a číslo domu, složené ze zápisů stromu (narození, sňatek, sčítání, bydliště, úmrtí). Dům s historií má aspoň 2 generace nebo zápisy přes 30 let. Okno **Domy** ukazuje domy po obcích, stránka domu jeden dům s časovou osou, držiteli, obyvateli, podobou a mapou. |
+| en | house · house with history · Houses window · house page | A town and a house number, put together from the tree's records (birth, marriage, census, residence, death). A house with history has at least 2 generations or records over 30 years. The **Houses** window shows the houses by town, the house page one house with its timeline, holders, residents, look and map. |
+| de | Haus · Haus mit Geschichte · Fenster Häuser · Hausseite | Ort und Hausnummer, zusammengesetzt aus den Einträgen des Stammbaums (Geburt, Heirat, Volkszählung, Wohnort, Tod). Ein Haus mit Geschichte hat mindestens 2 Generationen oder Einträge über 30 Jahre. Das Fenster **Häuser** zeigt die Häuser nach Orten, die Hausseite ein Haus mit Zeitleiste, Besitzern, Bewohnern, Aussehen und Karte. |
+| pl | dom · dom z historią · okno Domy · strona domu | Miejscowość i numer domu, złożone z zapisów drzewa (urodzenie, ślub, spis, miejsce zamieszkania, zgon). Dom z historią ma co najmniej 2 pokolenia lub zapisy z ponad 30 lat. Okno **Domy** pokazuje domy według miejscowości, strona domu jeden dom z osią czasu, właścicielami, mieszkańcami, wyglądem i mapą. |
+
+- **Čísla:** [S10.1](cs/S10-houses.md#S10.1), S10, S10.1.1, S10.1.2, S10.2, S10.3, S10.11, A13.6, S3.7.2, A11.2.5, A6.7.2, A6.7.6
+
 <a id="person-email"></a>
 ### E-mail osoby
 
@@ -805,6 +817,18 @@ Pojmy aplikace a jejího spojení s výzkumem, v abecedním pořadí.
 
 - **Čísla:** [A12.4](cs/A12-portrait-and-couple-photo.md#A12.4), A12.5, A12.6, A12.7
 
+<a id="house-history"></a>
+### Historie domů
+
+| Jazyk | Termín | Definice |
+|---|---|---|
+| cs | Historie domů (nastavení) · Zjistit historii domu… · Historie domu (úkol) | Úkol výzkumu, který k domu zjistí čísla v čase, polohu, co se s domem dělo, držitele a obyvatele, s pramenem a jistotou. Jeden dům jde vyžádat vždy; se zapnutou Historií domů zakládá výzkum úkoly domů přímých předků sám. Výchozí je vypnutá, zapnout ji smí jen člověk. |
+| en | House history (setting) · Find the house history… · House history (task) | The research task that finds a house's numbers over time, its location, what happened to the house, its holders and residents, with source and certainty. A single house can always be requested; with House history on, the research raises the tasks of the direct ancestors' houses itself. It is off by default; only a person may switch it on. |
+| de | Hausgeschichte (Einstellung) · Hausgeschichte ermitteln… · Hausgeschichte (Aufgabe) | Die Aufgabe der Forschung, die zu einem Haus die Nummern im Lauf der Zeit, die Lage, was mit dem Haus geschah, Besitzer und Bewohner ermittelt, mit Quelle und Sicherheit. Ein einzelnes Haus lässt sich immer anfordern; mit eingeschalteter Hausgeschichte legt die Forschung die Aufgaben der Häuser der direkten Vorfahren selbst an. Standardmäßig ist sie aus; einschalten darf sie nur ein Mensch. |
+| pl | Historia domów (ustawienie) · Ustal historię domu… · Historia domu (zadanie) | Zadanie badania, które ustala dla domu numery w czasie, położenie, co się z domem działo, właścicieli i mieszkańców, ze źródłem i pewnością. Pojedynczy dom można zamówić zawsze; z włączoną Historią domów badanie samo zakłada zadania domów bezpośrednich przodków. Domyślnie jest wyłączona, włączyć ją może tylko człowiek. |
+
+- **Čísla:** [S10.4](cs/S10-houses.md#S10.4), S10.4.1, S10.5, S10.5.1, S10.6
+
 <a id="main-citation"></a>
 ### Hlavní citace
 
@@ -828,6 +852,18 @@ Pojmy aplikace a jejího spojení s výzkumem, v abecedním pořadí.
 | pl | Hipotezy · Hipotezy do rozstrzygnięcia (terminal) | Pytanie, które badanie prowadzi o osobie lub powiązaniu, z wersjami odpowiedzi; jest otwarte, rozstrzygnięte na rzecz jednej wersji albo anulowane. Rozstrzyga je tylko człowiek; agent proponuje rozstrzygnięcie. |
 
 - **Čísla:** [R10.3](cs/R10-people-and-hypotheses.md#R10.3), R10.3.1, R10.3.3, R6.3.4, S3.5, S3.5.1, S3.5.2
+
+<a id="protected-file"></a>
+### Chráněný soubor · chráněná kopie
+
+| Jazyk | Termín | Definice |
+|---|---|---|
+| cs | chráněný soubor · {soubor} (chráněná kopie) | Soubor s ochranou žijících a značkou režimu a počtu žijících (`_STROM_PRIVACY`, `privacy`). Nikdy není zdrojem změn stromu; import z něj založí nový strom „{soubor} (chráněná kopie)“. |
+| en | protected file · {file} (protected copy) | A file with the living protected and the mark of the mode and the number of living people. Never a source of changes to a tree; an import of it creates a new tree “{file} (protected copy)”. |
+| de | geschützte Datei · {Datei} (geschützte Kopie) | Eine Datei mit geschützten Lebenden und der Markierung von Stufe und Zahl der Lebenden. Nie eine Quelle von Änderungen eines Stammbaums; ihr Import legt einen neuen Stammbaum „{Datei} (geschützte Kopie)“ an. |
+| pl | chroniony plik · {plik} (kopia chroniona) | Plik z ochroną osób żyjących i oznaczeniem trybu oraz liczby osób żyjących. Nigdy źródło zmian drzewa; import z niego zakłada nowe drzewo „{plik} (kopia chroniona)”. |
+
+- **Čísla:** [S11.6](cs/S11-protecting-living-people.md#S11.6), S11.7, A2.1.1, A8.6
 
 <a id="pedigree-collapse"></a>
 ### Implex
@@ -864,6 +900,18 @@ Pojmy aplikace a jejího spojení s výzkumem, v abecedním pořadí.
 | pl | Tylko porównaj (app) | Tryb kreatora scalania, który tylko pokazuje, co zrobiłoby scalenie. Nie zapisuje nic do drzewa, kopii zapasowych ani plików; zestawienie można zapisać (**Zapisz zestawienie…**). |
 
 - **Čísla:** [A8.6](cs/A8-merging-trees.md#A8.6), A8.10
+
+<a id="farm-name"></a>
+### Jméno po chalupě
+
+| Jazyk | Termín | Definice |
+|---|---|---|
+| cs | jméno po chalupě | Jméno domu, které dal člověk (nejvýš 80 znaků). Výzkum ho nepřepíše; do GEDCOM jde v záznamu `_HOUSE`. |
+| en | House name | The name of a house given by a person (at most 80 characters). The research does not overwrite it; it goes to GEDCOM in the record `_HOUSE`. |
+| de | Hausname | Der Name eines Hauses, den ein Mensch gegeben hat (höchstens 80 Zeichen). Die Forschung überschreibt ihn nicht; in GEDCOM steht er im Datensatz `_HOUSE`. |
+| pl | nazwa domu | Nazwa domu nadana przez człowieka (najwyżej 80 znaków). Badanie jej nie nadpisuje; do GEDCOM trafia w zapisie `_HOUSE`. |
+
+- **Čísla:** [S10.1.2](cs/S10-houses.md#S10.1.2), S10.11
 
 <a id="to-check"></a>
 ### K ověření
@@ -918,12 +966,12 @@ Pojmy aplikace a jejího spojení s výzkumem, v abecedním pořadí.
 
 | Jazyk | Termín | Definice |
 |---|---|---|
-| cs | Ke sdílení s ostatními | Účel exportu GEDCOM: chrání žijící osoby (výchozí **Iniciály + rok narození**); zemřelým prameny zůstanou. |
-| en | To share with others | A purpose of the GEDCOM export: protects living people (by default Initials + birth year); the deceased keep their sources. |
-| de | Zum Teilen mit anderen | Ein Zweck des GEDCOM-Exports: schützt lebende Personen (standardmäßig Initialen + Geburtsjahr); Verstorbene behalten ihre Quellen. |
-| pl | Do udostępnienia innym | Cel eksportu GEDCOM: chroni osoby żyjące (domyślnie Inicjały + rok urodzenia); zmarłym źródła zostają. |
+| cs | Ke sdílení s ostatními | Účel exportu GEDCOM: chrání žijící osoby (výchozí režim z Nastavení); zemřelým prameny zůstanou. Chráněný soubor nese značku. |
+| en | To share with others | A purpose of the GEDCOM export: protects living people (the default mode from Settings); the deceased keep their sources. A protected file carries the mark. |
+| de | Zum Teilen mit anderen | Ein Zweck des GEDCOM-Exports: schützt lebende Personen (die Standardstufe aus den Einstellungen); Verstorbene behalten ihre Quellen. Eine geschützte Datei trägt die Markierung. |
+| pl | Do udostępnienia innym | Cel eksportu GEDCOM: chroni osoby żyjące (domyślny tryb z Ustawień); zmarłym źródła zostają. Chroniony plik nosi oznaczenie. |
 
-- **Čísla:** [S6.6](cs/S6-tree-from-another-program.md#S6.6), A7.2, A7.2.1
+- **Čísla:** [S6.6](cs/S6-tree-from-another-program.md#S6.6), S11.4, S11.6
 
 <a id="recurring-godparent"></a>
 ### Kmotr, který se opakuje
@@ -978,12 +1026,24 @@ Pojmy aplikace a jejího spojení s výzkumem, v abecedním pořadí.
 
 | Jazyk | Termín | Definice |
 |---|---|---|
-| cs | Validace stromu (dialog) · Kontrola dat (po importu) · Detaily validace (tlačítko) | Kontrola celého stromu v aplikaci: vazby, data, věk, prameny a stopy. Strom nemění; opravu dělá člověk. |
-| en | Tree validation (dialog) · Data check (after import) · Validation details (button) | A check of the whole tree in the app: links, dates, age, sources and leads. It does not change the tree; a person makes the fix. |
-| de | Stammbaum-Prüfung (Dialog) · Datenprüfung (nach dem Import) · Validierungsdetails (Schaltfläche) | Eine Prüfung des ganzen Stammbaums in der App: Verbindungen, Daten, Alter, Quellen und Hinweise. Sie ändert den Stammbaum nicht; die Korrektur macht ein Mensch. |
-| pl | Walidacja drzewa (dialog) · Kontrola danych (po imporcie) · Szczegóły walidacji (przycisk) | Kontrola całego drzewa w aplikacji: powiązania, daty, wiek, źródła i wskazówki. Drzewa nie zmienia; poprawkę robi człowiek. |
+| cs | Kontrola stromu · Zkontrolovat strom… · Chyby v datech | Zpráva o celém stromu, linii nebo osobě: souhrn, co brzdí růst stromu, doporučené kroky a chyby v datech (vazby, data, věk, prameny, stopy a domy), s výzkumem i jeho řádky a AI kontroly. Strom nemění; opravu dělá člověk. |
+| en | Tree check · Check the tree… · Data issues | A report on the whole tree, a direction or a person: a summary, what holds the tree back, suggested steps and the data issues (links, dates, age, sources, leads and houses), with the research also its rows and AI checks. It does not change the tree; a person makes the fix. |
+| de | Stammbaum-Prüfung · Stammbaum prüfen… · Fehler in den Daten | Ein Bericht über den ganzen Stammbaum, eine Richtung oder eine Person: Übersicht, was das Wachstum bremst, empfohlene Schritte und die Fehler in den Daten (Verbindungen, Daten, Alter, Quellen, Hinweise und Häuser), mit der Forschung auch ihre Zeilen und KI-Prüfungen. Sie ändert den Stammbaum nicht; die Korrektur macht ein Mensch. |
+| pl | Kontrola drzewa · Sprawdź drzewo… · Błędy w danych | Raport o całym drzewie, linii lub osobie: podsumowanie, co hamuje rozwój drzewa, zalecane kroki i błędy w danych (powiązania, daty, wiek, źródła, wskazówki i domy), z badaniem także jego wiersze i kontrole AI. Drzewa nie zmienia; poprawkę robi człowiek. |
 
-- **Čísla:** [A5.1](cs/A5-tree-check.md#A5.1), A5.1.1, A5.8
+- **Čísla:** [A5.1](cs/A5-tree-check.md#A5.1), A5.1.1, A5.1.2, A5.1.3, A5.1.4, A5.1.5, A5.8, A5.9, A5.1.6, A5.1.7, A5.1.8, A5.1.9, A5.9.1, A5.10
+
+<a id="ai-checks"></a>
+### AI kontroly · Nálezy AI
+
+| Jazyk | Termín | Definice |
+|---|---|---|
+| cs | AI kontroly · Spustit kontrolu · Nálezy AI · Přijmout · Odmítnout | Volitelná část Kontroly stromu u stromu s běžícím výzkumem: agent výzkumu čte data a navrhuje opravy, nic nemění. Jeden běh zapíše nejvýš 30 nálezů. Přijatý nález se stane úkolem ve frontě výzkumu, odmítnutý se už nehlásí. Rozhoduje člověk, v aplikaci nebo `strom audit`. |
+| en | AI checks · Start check · AI findings · Accept · Dismiss | An optional part of the tree check for a tree with a running research: the research agent reads the data and suggests fixes; it changes nothing. One run writes at most 30 findings. An accepted finding becomes a task in the research queue, a dismissed one is not reported again. A person decides, in the app or with `strom audit`. |
+| de | KI-Prüfungen · Prüfung starten · KI-Befunde · Annehmen · Ablehnen | Ein wählbarer Teil der Stammbaum-Prüfung bei einem Stammbaum mit laufender Forschung: der Agent der Forschung liest die Daten und schlägt Korrekturen vor; er ändert nichts. Ein Lauf schreibt höchstens 30 Befunde. Ein angenommener Befund wird eine Aufgabe in der Warteschlange der Forschung, ein abgelehnter wird nicht mehr gemeldet. Es entscheidet ein Mensch, in der App oder mit `strom audit`. |
+| pl | Kontrole AI · Rozpocznij kontrolę · Ustalenia AI · Akceptuj · Odrzuć | Wybierana część kontroli drzewa przy drzewie z działającym badaniem: agent badania czyta dane i proponuje poprawki; niczego nie zmienia. Jeden przebieg zapisuje najwyżej 30 ustaleń. Zaakceptowane ustalenie staje się zadaniem w kolejce badania, odrzucone nie jest już zgłaszane. Decyduje człowiek, w aplikacji lub przez `strom audit`. |
+
+- **Čísla:** [A5.1.6](cs/A5-tree-check.md#A5.1.6), A5.1.7, A5.1.8, A5.1.9, A5.9.1
 
 <a id="gedcom-conversion"></a>
 ### Konverze GEDCOM
@@ -1008,6 +1068,18 @@ Pojmy aplikace a jejího spojení s výzkumem, v abecedním pořadí.
 | pl | Kopia bez badania · Badanie dla kopii drzewa | Drzewo powstałe z innego drzewa (kopia, starsze drzewo po Otwórz jako kopię, kolejne wczytanie), które nic nie zapisuje do badania drzewa pierwotnego. Własne badanie dostaje tylko przez okno Badanie dla kopii drzewa: założyć nowe albo przejąć badanie. |
 
 - **Čísla:** [S1.10](cs/S1-connecting-app-and-research.md#S1.10), S1.10.1, S1.10.2, A14.3
+
+<a id="town-skeleton"></a>
+### Kostra obce
+
+| Jazyk | Termín | Definice |
+|---|---|---|
+| cs | kostra obce · Kostra obce … pro domy (úkol) | Jednou na obec, před jejími domy: panství, farnost, katastrální území, staré názvy, kde jsou pozemkové knihy a sčítací archy, obrázky obce a pomístní jména. Domy obce na ni čekají. |
+| en | the municipality's skeleton (terminal) · Town skeleton … for houses (task, app) | Once per town, before its houses: the estate, the parish, the cadastral area, old names, where the land registers and census sheets are, pictures of the town and field names. The town's houses wait for it. |
+| de | das Gerüst der Gemeinde (terminal) · Ortsgerüst … für Häuser (Aufgabe, app) | Einmal je Ort, vor seinen Häusern: Herrschaft, Pfarrei, Katastralgemeinde, alte Namen, wo die Grundbücher und Zählbögen liegen, Bilder des Ortes und Flurnamen. Die Häuser des Ortes warten darauf. |
+| pl | szkielet miejscowości · Szkielet miejscowości … dla domów (zadanie) | Raz na miejscowość, przed jej domami: dobra, parafia, obręb katastralny, dawne nazwy, gdzie są księgi gruntowe i arkusze spisowe, obrazy miejscowości i nazwy terenowe. Domy miejscowości na niego czekają. |
+
+- **Čísla:** [S10.5](cs/S10-houses.md#S10.5), S10.4, S10.7
 
 <a id="research-edge"></a>
 ### Kraj výzkumu
@@ -1182,12 +1254,12 @@ Pojmy aplikace a jejího spojení s výzkumem, v abecedním pořadí.
 
 | Jazyk | Termín | Definice |
 |---|---|---|
-| cs | Soukromí žijících osob (export) · Ochrana žijících (kniha rodu) | Volba výstupu, jak ukázat žijící osoby: Plná data, Iniciály + rok narození, Skrýt jména, Ponechat jen příjmení. Struktura stromu zůstává. |
-| en | Privacy of living people (export, family book) | An output option for how to show living people: Full data, Initials + birth year, Hide names, Keep surname only. The structure of the tree stays. |
-| de | Privatsphäre lebender Personen (Export) · Schutz lebender Personen (Familienbuch) | Eine Option der Ausgabe, wie lebende Personen gezeigt werden: Vollständige Daten, Initialen + Geburtsjahr, Namen verbergen, Nur Nachname behalten. Die Struktur des Stammbaums bleibt. |
-| pl | Prywatność osób żyjących (eksport) · Ochrona osób żyjących (księga rodu) | Opcja wyniku, jak pokazać osoby żyjące: Pełne dane, Inicjały + rok urodzenia, Ukryj imiona i nazwiska, Zostaw tylko nazwisko. Struktura drzewa zostaje. |
+| cs | Ochrana žijících osob (blok výstupu) · Nastavení › Data a soukromí › Ochrana žijících ve výstupech | Ochrana, kterou projde každý výstup ven: režim Plná data, Iniciály + rok narození, Jen příjmení nebo Skrýt jména, výchozí z Nastavení. Zemřelí zůstanou celí i s prameny; struktura stromu zůstává. |
+| en | Protecting living people (output block) · Settings › Data and privacy › Protecting living people in outputs | The protection every output going out passes through: the mode Full details, Initials + birth year, Surname only or Hide names, by default from Settings. The deceased stay complete, sources included; the structure of the tree stays. |
+| de | Schutz lebender Personen (Block der Ausgabe) · Einstellungen › Daten und Datenschutz › Schutz lebender Personen in Ausgaben | Der Schutz, durch den jede Ausgabe nach außen geht: die Stufe Alle Angaben, Initialen + Geburtsjahr, Nur Nachname oder Namen ausblenden, standardmäßig aus den Einstellungen. Verstorbene bleiben vollständig, auch mit Quellen; die Struktur des Stammbaums bleibt. |
+| pl | Ochrona osób żyjących (blok wyniku) · Ustawienia › Dane i prywatność › Ochrona osób żyjących w eksportach | Ochrona, przez którą przechodzi każdy wynik na zewnątrz: tryb Pełne dane, Inicjały + rok urodzenia, Tylko nazwisko lub Ukryj imiona i nazwiska, domyślnie z Ustawień. Zmarli zostają w całości, także ze źródłami; struktura drzewa zostaje. |
 
-- **Čísla:** [A7.2](cs/A7-book-pages-and-export.md#A7.2), A7.1, A7.2.1
+- **Čísla:** [S11.2](cs/S11-protecting-living-people.md#S11.2), S11.3, S11.4, S11.7
 
 <a id="checked-against-scan"></a>
 ### Potvrdit podle skenu
@@ -1237,6 +1309,18 @@ Pojmy aplikace a jejího spojení s výzkumem, v abecedním pořadí.
 
 - **Čísla:** [S8.7](cs/S8-where-the-data-are.md#S8.7)
 
+<a id="house-look"></a>
+### Podoba domu
+
+| Jazyk | Termín | Definice |
+|---|---|---|
+| cs | podoba domu · krátká podoba · I podoba domů · Podoba domu (úkol) | Jak dům vypadal: popis s jistotou a pramenem, obrázky s volnou licencí, obrázky obce a pomístní jména. Krátkou podobu zapíše každý úkol domu; úkol podoby následuje, jen když je co dohledat a nastavení I podoba domů je zapnuté. |
+| en | look of the house · short look · Also the look of the houses · Look of the house (task) | What the house looked like: a description with certainty and source, pictures with a free licence, pictures of the town and field names. Every house task writes the short look; the look task follows only when there is something to find and the setting Also the look of the houses is on. |
+| de | Aussehen des Hauses · kurzes Aussehen · Auch das Aussehen der Häuser · Aussehen des Hauses (Aufgabe) | Wie das Haus aussah: eine Beschreibung mit Sicherheit und Quelle, Bilder mit freier Lizenz, Bilder des Ortes und Flurnamen. Das kurze Aussehen schreibt jede Aufgabe eines Hauses; die Aufgabe des Aussehens folgt nur, wenn es etwas nachzuschlagen gibt und die Einstellung Auch das Aussehen der Häuser eingeschaltet ist. |
+| pl | wygląd domu · krótki wygląd · Także wygląd domów · Wygląd domu (zadanie) | Jak dom wyglądał: opis z pewnością i źródłem, obrazy z wolną licencją, obrazy miejscowości i nazwy terenowe. Krótki wygląd zapisuje każde zadanie domu; zadanie wyglądu następuje tylko wtedy, gdy jest co znaleźć, a ustawienie Także wygląd domów jest włączone. |
+
+- **Čísla:** [S10.7](cs/S10-houses.md#S10.7), S10.5.1
+
 <a id="portrait"></a>
 ### Portrét · výřez portrétu
 
@@ -1272,6 +1356,18 @@ Pojmy aplikace a jejího spojení s výzkumem, v abecedním pořadí.
 | pl | Uruchamianie agenta z aplikacji Strom: z potwierdzeniem · bez potwierdzenia (`run.confirm` ask · no) · Start agenta bez potwierdzenia (aplikacja) | Ustawienie tego komputera, dla wszystkich jego badań. **Z potwierdzeniem** (domyślnie) terminal przed pracą agenta, o którą poprosiła aplikacja, pyta **Kontynuować?**; **bez potwierdzenia** uruchamia ją od razu i mówi o tym jedną linią. Pytanie z ceną w pieniądzach, zgody, usuwanie, wysłanie prośby i warunek samodzielnej pracy pytają dalej. Włącza je tylko człowiek: w terminalu albo po potwierdzeniu w aplikacji na komputerze z badaniem. |
 
 - **Čísla:** [S4.5.5](cs/S4-research-from-the-app.md#S4.5.5), S4.4.15, S4.5, R7.1.2, R5.6
+
+<a id="marriage-order"></a>
+### Pořadí sňatků
+
+| Jazyk | Termín | Definice |
+|---|---|---|
+| cs | Pořadí sňatků · Pořadí: seřazeno ručně · Podle dat | Pořadí sňatků osoby na kartách („1. ∞“), ve stromu, v Tabulce, ve výstupech i v GEDCOM. Bez ručního pořadí platí pořadí podle dat. Ruční pořadí patří osobě; zástupná rodina „?“ jde vždy na konec. **Podle dat** vrátí pořadí podle dat. |
+| en | Order of marriages · Order: arranged by hand · By dates | A person's order of marriages on the cards (“1. ∞”), in the tree, in the Table, in outputs and in GEDCOM. Without an order arranged by hand the order by the dates holds. The order by hand belongs to the person; a stand-in family “?” always goes last. **By dates** returns the order by the dates. |
+| de | Reihenfolge der Ehen · Reihenfolge: von Hand geordnet · Nach Daten | Die Reihenfolge der Ehen einer Person auf den Karten („1. ∞“), im Stammbaum, in der Tabelle, in Ausgaben und im GEDCOM. Ohne Reihenfolge von Hand gilt die Reihenfolge nach den Daten. Die Reihenfolge von Hand gehört der Person; eine Platzhalterfamilie „?“ kommt immer ans Ende. **Nach Daten** stellt die Reihenfolge nach den Daten wieder her. |
+| pl | Kolejność małżeństw · Kolejność: ułożona ręcznie · Według dat | Kolejność małżeństw osoby na kartach („1. ∞”), w drzewie, w Tabeli, w wynikach i w GEDCOM. Bez ręcznej kolejności obowiązuje kolejność według dat. Ręczna kolejność należy do osoby; rodzina zastępcza „?” zawsze idzie na koniec. **Według dat** przywraca kolejność według dat. |
+
+- **Čísla:** [A6.1.7](cs/A6-views.md#A6.1.7), A6.4, A6.7.1, A2.7, A4.6.1, S2.3.3
 
 <a id="send-mode"></a>
 ### Posílat úpravy
@@ -1355,7 +1451,7 @@ Pojmy aplikace a jejího spojení s výzkumem, v abecedním pořadí.
 | de | Verbindung mit dem Telefon (terminal) · Telefonverbindung (app) | Ein Dienst der Forschung auf dem Computer, über den gekoppelte Telefone im selben lokalen Netz die Forschung sehen und Fotos hineinsenden. Es gibt ihn einmal für den ganzen Computer; einschalten darf ihn nur ein Mensch. |
 | pl | Połączenie z telefonem | Usługa badania na komputerze, przez którą sparowane telefony w tej samej sieci lokalnej widzą badanie i wysyłają do niego zdjęcia. Jest jedna dla całego komputera; włącza ją tylko człowiek. |
 
-- **Čísla:** [S5.1](cs/S5-phone.md#S5.1), S5.5, S5.6
+- **Čísla:** [S5.1](cs/S5-phone.md#S5.1), S5.5, S5.6, S5.9
 
 <a id="before-merge"></a>
 ### Před sloučením (záloha)
@@ -1417,6 +1513,18 @@ Pojmy aplikace a jejího spojení s výzkumem, v abecedním pořadí.
 
 - **Čísla:** [A2.1.1](cs/A2-loading-a-family-tree.md#A2.1.1)
 
+<a id="came-from-family-tree"></a>
+### Přišlo to z rodokmenu?
+
+| Jazyk | Termín | Definice |
+|---|---|---|
+| cs | Přišlo to z rodokmenu (import, sloučení)? · rodokmen? (terminál) · Ano, z rodokmenu · Ne, zapsáno ručně | Otázka v Čeká na vyřízení k odeslání z aplikace, které přidalo do výzkumu hodně lidí zapsaných jako úpravy člověka. Ano převede jejich nezměněné a nepotvrzené údaje z ✓ na ○○ Z rodokmenu; hodnoty zůstanou. |
+| en | Did this come from a family tree (import, merge)? · family tree? (terminal) · Yes, from a family tree · No, written by hand | A question in Awaiting action about a send from the app that added many people to the research written as a person's edits. Yes turns their unchanged, unconfirmed values from ✓ to ○○ From family tree; the values stay. |
+| de | Stammt das aus einem Stammbaum (Import, Zusammenführung)? · Stammbaum? (terminal) · Ja, aus einem Stammbaum · Nein, von Hand eingetragen | Eine Frage in Wartet auf Bearbeitung zu einer Sendung aus der App, die der Forschung viele Personen als Änderungen eines Menschen hinzugefügt hat. Ja macht ihre unveränderten, unbestätigten Angaben von ✓ zu ○○ Aus dem Stammbaum; die Werte bleiben. |
+| pl | Czy to pochodzi z drzewa genealogicznego (import, scalenie)? · drzewo? (terminal) · Tak, z drzewa genealogicznego · Nie, wpisane ręcznie | Pytanie w Czeka na załatwienie o wysyłkę z aplikacji, która dodała do badania wiele osób zapisanych jako zmiany człowieka. Tak zmienia ich niezmienione, niepotwierdzone dane z ✓ na ○○ Z drzewa; wartości zostają. |
+
+- **Čísla:** [S6.10.1](cs/S6-tree-from-another-program.md#S6.10.1), S6.10, S6.10.2, R6.3.5
+
 <a id="married-surname"></a>
 ### Příjmení po sňatku
 
@@ -1465,6 +1573,42 @@ Pojmy aplikace a jejího spojení s výzkumem, v abecedním pořadí.
 
 - **Čísla:** [S5.1](cs/S5-phone.md#S5.1), S5.2, S5.5, S5.6, S5.7
 
+<a id="connect-device"></a>
+### Připojit zařízení
+
+| Jazyk | Termín | Definice |
+|---|---|---|
+| cs | Připojit zařízení… · Zařízení (zapnuté propojení) | Položka menu **Výzkum → Další** a dialog aplikace na počítači s výzkumem, kde se propojení zapíná a vypíná, ukazuje QR kód pro telefon, tablet nebo další počítač a seznam spárovaných zařízení. |
+| en | Connect a device… · Devices (connection on) | An item of the menu **Research → Other actions** and a dialog of the app on the computer with the research where the connection is turned on and off, with the QR code for a phone, a tablet or another computer and the list of paired devices. |
+| de | Gerät verbinden… · Geräte (Verbindung an) | Ein Eintrag des Menüs **Forschung → Weitere Aktionen** und ein Dialog der App auf dem Computer mit der Forschung, in dem die Verbindung ein- und ausgeschaltet wird, mit dem QR-Code für ein Telefon, ein Tablet oder einen weiteren Computer und der Liste gekoppelter Geräte. |
+| pl | Połącz urządzenie… · Urządzenia (połączenie włączone) | Pozycja menu **Badanie → Więcej** i dialog aplikacji na komputerze z badaniem, w którym włącza się i wyłącza połączenie, z kodem QR dla telefonu, tabletu lub kolejnego komputera i listą sparowanych urządzeń. |
+
+- **Čísla:** [S5.10](cs/S5-phone.md#S5.10), S5.9
+
+<a id="device"></a>
+### Zařízení
+
+| Jazyk | Termín | Definice |
+|---|---|---|
+| cs | zařízení · `devices.mode` (terminál) | Telefon, tablet nebo další počítač ve stejné domácí síti, který otevře výzkum počítače v aplikaci Strom, kterou mu ten počítač pošle. Páruje se QR kódem a má vlastní klíč; souhlasy a nastavení výzkumu zůstávají na počítači. |
+| en | device · `devices.mode` (terminal) | A phone, a tablet or another computer on the same home network that opens the computer's research in the Strom app, which that computer sends to it. It is paired by a QR code and has its own key; consents and the research's settings stay on the computer. |
+| de | Gerät · `devices.mode` (Terminal) | Ein Telefon, ein Tablet oder ein weiterer Computer im selben Heimnetz; das Gerät öffnet die Forschung des Computers in der Strom-App, die ihm dieser Computer schickt. Es wird per QR-Code gekoppelt und hat einen eigenen Schlüssel; Zustimmungen und Einstellungen der Forschung bleiben auf dem Computer. |
+| pl | urządzenie · `devices.mode` (terminal) | Telefon, tablet lub kolejny komputer w tej samej sieci domowej, który otwiera badanie komputera w aplikacji Strom, przesłanej mu przez ten komputer. Paruje się kodem QR i ma własny klucz; zgody i ustawienia badania zostają na komputerze. |
+
+- **Čísla:** [S5.8](cs/S5-phone.md#S5.8), S5.9, S5.11, S5.12, S5.13, S5.14, S5.15, S5.16, S5.17
+
+<a id="view-mode"></a>
+### Prohlížení · Režim prohlížení
+
+| Jazyk | Termín | Definice |
+|---|---|---|
+| cs | Prohlížení · Režim prohlížení pro tento strom | Režim stromu jen ke čtení: bez úprav, kontrol a akcí výzkumu, s čtecím detailem osoby místo nabídky osoby. Data se nemění; ve vlastní aplikaci si ho pamatuje strom, aplikace v dárku a soubor HTML s přepínačem se v něm otevřou. Zpět vede **Upravovat**. |
+| en | View mode · View mode for this tree | A read-only mode of a tree: no editing, checks or research actions, with a reading detail of a person instead of the person menu. The data do not change; in one's own app the tree remembers it, the app in a gift and an HTML file with the switch open in it. **Edit** leads back. |
+| de | Ansichtsmodus · Ansichtsmodus für diesen Stammbaum | Ein Modus des Stammbaums nur zum Lesen: ohne Bearbeiten, Prüfungen und Forschungsaktionen, mit einem Lesedetail der Person statt des Personenmenüs. Die Daten ändern sich nicht; in der eigenen App merkt ihn sich der Stammbaum, die App im Geschenk und eine HTML-Datei mit dem Schalter öffnen sich darin. **Bearbeiten** führt zurück. |
+| pl | Tryb przeglądania · Tryb przeglądania dla tego drzewa | Tryb drzewa tylko do odczytu: bez edycji, kontroli i działań badawczych, ze szczegółem osoby do czytania zamiast menu osoby. Dane się nie zmieniają; we własnej aplikacji pamięta go drzewo, aplikacja w prezencie i plik HTML z przełącznikiem otwierają się w nim. Z powrotem prowadzi **Edytuj**. |
+
+- **Čísla:** [A9.9](cs/A9-using-the-app.md#A9.9), A9.9.1, A9.9.2, A9.9.3, A7.7, A7.9
+
 <a id="family-line"></a>
 ### Rod
 
@@ -1476,6 +1620,19 @@ Pojmy aplikace a jejího spojení s výzkumem, v abecedním pořadí.
 | pl | Ród | Linia męska od najstarszego znanego nosiciela nazwiska, wyznaczona przez założyciela, nie przez nazwisko. Aplikacja liczy ją z danych drzewa. |
 
 - **Čísla:** [A4.1](cs/A4-surnames-and-families.md#A4.1), A4.1.1, A4.2, A4.4, A6.4.1, A6.4.2
+
+<a id="give-a-family-tree"></a>
+### Darovat rodokmen · Rodokmen osoby
+
+| Jazyk | Termín | Definice |
+|---|---|---|
+| cs | Darovat rodokmen… · Rodokmen osoby · obdarovaný | Kus stromu z pohledu jedné osoby (obdarovaného) nebo páru: jeho předci s partnery, sourozenci předků s rodinami do zvolené hloubky, vlastní domácnost a potomci; bez předků partnerů. Darovat rodokmen z něj udělá balíček ZIP s průvodním listem, aplikací, stránkami, knihou, vějířem a GEDCOM; Rodokmen osoby je tentýž výřez jako rozsah exportu a výběr knihy a stránek. Data stromu se nemění. |
+| en | Give a family tree… · Person’s family tree · recipient | A piece of the tree from one person’s (the recipient’s) or a couple’s point of view: their ancestors with partners, the ancestors’ siblings with their families up to the chosen depth, their own household and descendants; without the partners’ ancestors. Give a family tree makes a ZIP package of it with a cover letter, the app, pages, a book, a fan and GEDCOM; Person’s family tree is the same cut as an export scope and a choice for the book and the pages. The tree’s data do not change. |
+| de | Stammbaum verschenken… · Stammbaum einer Person · beschenkte Person | Ein Teil des Stammbaums aus der Sicht einer Person (der beschenkten) oder eines Paares: ihre Vorfahren mit Partnern, die Geschwister der Vorfahren mit ihren Familien bis zur gewählten Tiefe, der eigene Haushalt und die Nachkommen; ohne die Vorfahren der Partner. Stammbaum verschenken macht daraus ein ZIP-Paket mit Begleitbrief, App, Seiten, Buch, Fächer und GEDCOM; Stammbaum einer Person ist derselbe Ausschnitt als Exportumfang und als Auswahl für Buch und Seiten. Die Daten des Stammbaums ändern sich nicht. |
+| pl | Podarować rodowód… · Rodowód osoby · obdarowany | Część drzewa z perspektywy jednej osoby (obdarowanego) lub pary: jej przodkowie z partnerami, rodzeństwo przodków z rodzinami do wybranej głębokości, własni domownicy i potomkowie; bez przodków partnerów. Podarować rodowód robi z niej paczkę ZIP z listem przewodnim, aplikacją, stronami, księgą, wachlarzem i GEDCOM; Rodowód osoby to ten sam wycinek jako zakres eksportu i wybór dla księgi i stron. Dane drzewa się nie zmieniają. |
+
+- **Nepoužívat:** „export stromu osoby“ ani „nový strom“: dar strom nedělí ani nekopíruje (to je Rozdělit, [A14.4](cs/A14-trees-and-structure.md#A14.4)).
+- **Čísla:** [A7.9](cs/A7-book-pages-and-export.md#A7.9), A7.9.1, A7.9.2, A7.9.3, A7.9.4, A7.9.5, A7.9.6, A7.4.1, A7.3
 
 <a id="search-scope"></a>
 ### Rozsah hledání
@@ -1849,6 +2006,18 @@ Pojmy aplikace a jejího spojení s výzkumem, v abecedním pořadí.
 
 - **Čísla:** [A6.1](cs/A6-views.md#A6.1), A1.3, A6.1.1, A6.1.6, A6.6
 
+<a id="sample"></a>
+### Ukázka
+
+| Jazyk | Termín | Definice |
+|---|---|---|
+| cs | Ukázka (štítek) · Vyzkoušet na ukázce (web) · Vyzkoušet ukázku s výzkumem · Vyzkoušet malou ukázku (app) · ukázkový výzkum (`strom demo`) | Vymyšlená rodina k vyzkoušení Stromu bez vlastních dat, v aplikaci jako samostatný strom se štítkem **Ukázka**, v terminálu jako ukázkový výzkum ve vlastní složce. Vlastní stromy a výzkumy se nemění; ukázka se maže jako strom, ukázkový výzkum příkazem `strom demo --remove`. Malá ukázka (rod Bergů) je přímo v aplikaci a otevře se i bez sítě. |
+| en | Sample (tag) · Try the sample (web) · Try the sample with research · Try the small sample (app) · sample research (`strom demo`) | A made-up family for trying Strom without own data: in the app a tree of its own with the tag **Sample**, in the terminal a sample research in a folder of its own. Own trees and researches do not change; the sample is deleted as a tree, the sample research with `strom demo --remove`. The small sample (the Berg family) is in the app itself and opens without a network too. |
+| de | Beispiel (Etikett) · Am Beispiel ausprobieren (web) · Beispiel mit Forschung ausprobieren · Kleines Beispiel ausprobieren (app) · Beispielforschung (`strom demo`) | Eine erfundene Familie, um Strom ohne eigene Daten auszuprobieren: in der App ein eigener Stammbaum mit dem Etikett **Beispiel**, im Terminal eine Beispielforschung in einem eigenen Ordner. Eigene Stammbäume und Forschungen ändern sich nicht; das Beispiel wird wie ein Stammbaum gelöscht, die Beispielforschung mit `strom demo --remove`. Das kleine Beispiel (Familie Berg) ist in der App selbst und öffnet sich auch ohne Netz. |
+| pl | Przykład (etykieta) · Wypróbuj na przykładzie (web) · Wypróbuj przykład z badaniami · Wypróbuj mały przykład (app) · przykładowe badanie (`strom demo`) | Zmyślona rodzina do wypróbowania Stroma bez własnych danych: w aplikacji osobne drzewo z etykietą **Przykład**, w terminalu przykładowe badanie we własnym folderze. Własne drzewa i badania się nie zmieniają; przykład usuwa się jak drzewo, przykładowe badanie poleceniem `strom demo --remove`. Mały przykład (ród Bergów) jest w samej aplikacji i otwiera się także bez sieci. |
+
+- **Čísla:** [S9](cs/S9-trying-the-sample.md#S9), S9.1, S9.1.1, S9.1.2, S9.2, S9.3, S9.4, S9.4.1, S1.3.1
+
 <a id="saved-import-rules"></a>
 ### Uložená pravidla importu
 
@@ -1909,6 +2078,30 @@ Pojmy aplikace a jejího spojení s výzkumem, v abecedním pořadí.
 
 - **Čísla:** [A6.6](cs/A6-views.md#A6.6), A6.6.1, A6.6.2, A6.6.3, A6.6.4, A6.5.7, A6.5.8, A6.7.19
 
+<a id="house-location-in-outputs"></a>
+### Poloha domů ve výstupech
+
+| Jazyk | Termín | Definice |
+|---|---|---|
+| cs | Poloha domů ve výstupech (Nastavení) · Poloha a mapa domů (přepínač výstupu) | Zda výstupy (kniha, stránky, dárek, HTML, uložená stránka domu) ukážou u domu výřez mapy, souřadnice a jistotu. Výchozí z Nastavení; ručně skrytá poloha domu vyhraje vždy. |
+| en | House location in outputs (Settings) · House locations and maps (output switch) | Whether outputs (book, pages, gift, HTML, the saved house page) show a cut of the map, the coordinates and the certainty for a house. By default from Settings; a location hidden by hand always wins. |
+| de | Lage der Häuser in Ausgaben (Einstellungen) · Lage und Karte der Häuser (Schalter der Ausgabe) | Ob Ausgaben (Buch, Seiten, Geschenk, HTML, die gespeicherte Hausseite) bei einem Haus einen Kartenausschnitt, die Koordinaten und die Sicherheit zeigen. Standardmäßig aus den Einstellungen; eine von Hand verborgene Lage gewinnt immer. |
+| pl | Położenie domów w wynikach (Ustawienia) · Położenie i mapa domów (przełącznik wyniku) | Czy wyniki (księga, strony, prezent, HTML, zapisana strona domu) pokażą przy domu wycinek mapy, współrzędne i pewność. Domyślnie z Ustawień; ręcznie ukryte położenie wygrywa zawsze. |
+
+- **Čísla:** [S10.3.4](cs/S10-houses.md#S10.3.4), S10.3.2
+
+<a id="house-story"></a>
+### Vyprávění o domě
+
+| Jazyk | Termín | Definice |
+|---|---|---|
+| cs | vyprávění o domě · Napsat vyprávění o domě · oddíl Vyprávění | Souvislý text agenta o domě pro rodinu: držitelé a rodiny přes generace, co se s domem dělo, čísla v čase, poloha a podoba. Jen z toho, co výzkum o domě zjistil; koncept, dokud ho neschválí člověk. Výstupy dají vyprávění celé, schválené i koncept, bez štítku; kniha a stránky rodu s vypnutým přepínačem Vyprávění o domech se žijícími osobami vynechají vyprávění, ve kterém vystupuje žijící osoba; dar vyprávění o domech nenese. |
+| en | story of the house · Write the story of the house · Story section | The agent's continuous text about a house for the family: holders and families over generations, what happened to the house, numbers over time, location and look. Only from what the research found about the house; a draft until a person approves it. Outputs give the story whole, approved or a draft, without the tag; with the switch Stories of houses with living people off, the book and the family pages leave out a story in which a living person appears; the gift carries no stories of houses. |
+| de | Erzählung über das Haus · Erzählung über das Haus schreiben · Abschnitt Erzählung | Der zusammenhängende Text des Agenten über ein Haus für die Familie: Besitzer und Familien über Generationen, was mit dem Haus geschah, Nummern im Lauf der Zeit, Lage und Aussehen. Nur aus dem, was die Forschung über das Haus herausgefunden hat; ein Entwurf, bis ein Mensch ihn freigibt. Ausgaben geben die Erzählung ganz, freigegeben oder als Entwurf, ohne Etikett; bei ausgeschaltetem Schalter Erzählungen über Häuser mit lebenden Personen lassen Buch und Familienseiten eine Erzählung weg, in der eine lebende Person vorkommt; das Geschenk enthält keine Erzählungen über Häuser. |
+| pl | opowieść o domu · Napisz opowieść o domu · sekcja Opowieść | Ciągły tekst agenta o domu dla rodziny: właściciele i rodziny przez pokolenia, co działo się z domem, numery w czasie, położenie i wygląd. Tylko z tego, co badanie ustaliło o domu; szkic, dopóki człowiek go nie zatwierdzi. Eksporty podają opowieść w całości, zatwierdzoną albo szkic, bez etykiety; przy wyłączonym przełączniku Opowieści o domach z żyjącymi osobami księga i strony rodu pomijają opowieść, w której występuje żyjąca osoba; prezent nie zawiera opowieści o domach. |
+
+- **Čísla:** [S10.14](cs/S10-houses.md#S10.14), S10.14.1, S10.14.2, R6.3.2, A7.4, A7.5
+
 <a id="record-excerpt"></a>
 ### Výřez zápisu
 
@@ -1920,6 +2113,18 @@ Pojmy aplikace a jejího spojení s výzkumem, v abecedním pořadí.
 | pl | Wycinek zapisu (app) | Obraz tylko tego zapisu, nie całej strony. W aplikacji najwyżej dwa przy źródle, JPEG do 1200 px; badanie zapisuje do trzech. |
 
 - **Čísla:** [A3.3](cs/A3-evidence-in-the-app.md#A3.3), [R3.4](cs/R3-verification-and-citation.md#R3.4), R8.6
+
+<a id="output-for-oneself"></a>
+### Výstup pro sebe
+
+| Jazyk | Termín | Definice |
+|---|---|---|
+| cs | výstup pro sebe | Záloha, přenos nebo soubor pro vlastní program (záloha JSON, Zálohy, GEDCOM Zpět do, `output/tree.ged`, `strom pack`): nese plná data i žijících a řekne to větou „Obsahuje všechny údaje žijících osob – pro vlastní zálohu nebo přenos, ne ke sdílení.“ |
+| en | output for oneself | A backup, a transfer or a file for one’s own genealogy program (also `output/tree.ged` and `strom pack` of the research): carries full details, of the living too, and says so: “Contains all details of living people – for an own backup or transfer, not for sharing.” |
+| de | Ausgabe für sich selbst | Eine Sicherung, eine Übertragung oder eine Datei für das eigene Genealogieprogramm (auch `output/tree.ged` und `strom pack` der Forschung): trägt alle Angaben, auch der Lebenden, und sagt es: „Enthält alle Angaben zu lebenden Personen – für die eigene Sicherung oder Übertragung, nicht zum Weitergeben.“ |
+| pl | wynik dla siebie | Kopia zapasowa, przeniesienie lub plik do własnego programu genealogicznego (także `output/tree.ged` i `strom pack` badania): zawiera pełne dane, także osób żyjących, i mówi to jednym zdaniem. |
+
+- **Čísla:** [S11.5](cs/S11-protecting-living-people.md#S11.5)
 
 <a id="research-not-running"></a>
 ### Výzkum neběží
@@ -1991,7 +2196,7 @@ Pojmy aplikace a jejího spojení s výzkumem, v abecedním pořadí.
 | de | Aus dem Stammbaum | Die Zuverlässigkeitsmarke einer Angabe aus dem Stammbaum eines anderen Programms, die niemand geprüft oder geändert hat; sie gilt, solange die Angabe den Wert aus der Datei hat. In einem Forschungsbaum trägt sie auch eine Angabe ohne Sicherheitsgrad aus einem Stammbaum aus der App Strom, den die Forschung übernommen hat und die niemand geändert hat. |
 | pl | Z drzewa | Znacznik wiarygodności danej przejętej z drzewa innego programu, której nikt nie sprawdził ani nie zmienił; obowiązuje, dopóki dana ma wartość z pliku. W drzewie badania ma go też dana bez stopnia pewności z drzewa z aplikacji Strom, które badanie przejęło, jeśli nikt jej nie zmienił. |
 
-- **Čísla:** [S6.2](cs/S6-tree-from-another-program.md#S6.2), S6.3, S7.1, S7.2
+- **Čísla:** [S6.2](cs/S6-tree-from-another-program.md#S6.2), S6.3, S6.10, S7.1, S7.2
 
 <a id="placeholder-person"></a>
 ### Zástupná osoba
@@ -2070,9 +2275,9 @@ Pojmy aplikace a jejího spojení s výzkumem, v abecedním pořadí.
 
 | Jazyk | Termín | Definice |
 |---|---|---|
-| cs | Žijící osoba | Osoba, kterou aplikace pro ochranu žijících považuje za žijící: bez úmrtí a s nejpozdějším možným narozením před méně než 110 lety, nebo bez roku narození. |
-| en | Living person | A person the app treats as living for the privacy of living people: without a death and with the latest possible birth less than 110 years ago, or without a year of birth. |
-| de | Lebende Person | Eine Person, die die App für den Schutz lebender Personen als lebend ansieht: ohne Tod und mit der spätestmöglichen Geburt vor weniger als 110 Jahren oder ohne Geburtsjahr. |
-| pl | Osoba żyjąca | Osoba, którą aplikacja na potrzeby ochrony osób żyjących uważa za żyjącą: bez zgonu i z najpóźniejszym możliwym urodzeniem mniej niż 110 lat temu albo bez roku urodzenia. |
+| cs | Žijící osoba | Osoba, kterou aplikace i výzkum pro ochranu ve výstupech považují za žijící: bez ručního Zemřel/a a bez záznamu úmrtí, pohřbu či kremace, s nejpozdějším možným narozením před méně než 110 lety, nebo bez jakéhokoli vodítka k roku narození. |
+| en | Living person | A person the app and the research treat as living for the protection in outputs: without a manual Deceased and without a record of death, burial or cremation, with the latest possible birth less than 110 years ago, or without any clue to the year of birth. |
+| de | Lebende Person | Eine Person, die App und Forschung für den Schutz in Ausgaben als lebend ansehen: ohne manuelles Verstorben und ohne Eintrag zu Tod, Beerdigung oder Einäscherung, mit der spätestmöglichen Geburt vor weniger als 110 Jahren oder ohne jeden Anhaltspunkt zum Geburtsjahr. |
+| pl | Osoba żyjąca | Osoba, którą aplikacja i badanie na potrzeby ochrony w wynikach uważają za żyjącą: bez ręcznego Nie żyje i bez zapisu o śmierci, pogrzebie lub kremacji, z najpóźniejszym możliwym urodzeniem mniej niż 110 lat temu albo bez żadnej wskazówki co do roku urodzenia. |
 
-- **Čísla:** [A7.1](cs/A7-book-pages-and-export.md#A7.1)
+- **Čísla:** [S11.1](cs/S11-protecting-living-people.md#S11.1)

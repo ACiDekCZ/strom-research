@@ -85,6 +85,11 @@ napojení.
   odkazuje na 3 externí soubory médií: 2 u osob, 1 u svazků …“). Napojený obrázek rodiny se stane fotkou svazku
   ([A12.7](A12-portrait-and-couple-photo.md#A12.7)), jen obrázek a jen u svazku, který fotku ještě nemá. Výsledek
   napojení to spočítá: „Napojeno 3 z 3 odkazovaných souborů: 1 portrét, 1 příloha, 1 fotka svazku.“
+- **Od aplikace 3.33.0:** soubor s ochranou žijících má pod dlaždicemi řádek „Soubor je chráněný ({režim}): údaje
+  N žijících osob v něm chybí.“ Průvodce importu začne volbou **Nový strom** a strom se jmenuje „{soubor}
+  (chráněná kopie)“ ([S11.6](S11-protecting-living-people.md#S11.6)).
+
+<!-- zdroj 3.33.0: app:47500acc src/ui/import-export.ts:977 gedcom-protected, :818 openGedcomGuide protectedImport, :1500 protectedCopyName, :1930 import-tree-protected · src/ui/privacy-block.ts protectedImportLineHtml · strings.ts privacy.importProtected, protectedCopyName -->
 
 <!-- zdroj: app:src/ui/import-export.ts:374 handleGedcomFile, :410 showGedcomResultDialog · app:src/ged-parser.ts:3880 statistiky convertToStrom, :3186 pohlaví · strings.ts gedcom.*, importImages.* · 3.28.0: app:80c2ffb9 strings.ts gedcom.sharedConverted · 3.30.0: app:68c232ad ExternalMediaRef.partnershipId, src/ged-media-attach.ts attachGedcomMediaFile, strings.ts gedcom.externalMediaSplit, mediaAttachedParts -->
 
@@ -140,8 +145,11 @@ drží zvlášť a z řádku se odstraní; bez těchto značek se titul nehádá
   [A4](A4-surnames-and-families.md).
 - **Ovládání:** Žádné; výsledek se upraví v kartě osoby.
 - **Platí od:** aplikace 3.10.0 (tituly), 3.13.0 (příjmení po sňatku), 3.18.0 (`_STROM_PRIMARY`).
+- **Od aplikace 3.33.0:** popis v závorce je jen jméno, které je celé jednou skupinou v závorce („(dítě)“, „[syn]“,
+  „(mrtvě narozený)“). Závorky mezi slovy jsou součást jména: „(Jan) Josef (Karel) /Horák/“ zůstane, jak je zapsané,
+  bez poznámky, a export ho vrátí stejně. Stejně to čte výzkum ([R10.5](R10-people-and-hypotheses.md#R10.5)).
 
-<!-- zdroj: app:src/gedcom-names.ts:197 readGedcomName, :114 splitNameLine, :85 noName, :96 notAName, :260 stripTitles · app:src/ged-parser.ts:1404 readMarriedSurname, :2250 varianty, :2955 prohození TYPE -->
+<!-- zdroj: app:src/gedcom-names.ts:197 readGedcomName, :114 splitNameLine, :85 noName, :96 notAName, :260 stripTitles · app:src/ged-parser.ts:1404 readMarriedSurname, :2250 varianty, :2955 prohození TYPE · 3.33.0: app:810bc323 src/gedcom-names.ts noName /^[(\[{][^()\[\]{}]*[)\]}]$/u (K055) -->
 
 <a id="A2.4"></a>
 ## A2.4 Data a jejich tvary
@@ -333,7 +341,14 @@ Hlavička `1 SOUR STROM` říká, že soubor psal Strom.
   s vlastní `PAGE`, ne jako druhý pramen.
 - **Od aplikace 3.31.0:** pod `_STROM_IMAGE` se vrací i `2 _STROM_DERIVED Y`, značka snímku, který výzkum zjistil
   ze svých evidovaných skenů ([A2.6](#A2.6)).
+- **Od aplikace 3.33.0:** každý export GEDCOM píše rodiny osoby (`FAMS`) v pořadí jejích sňatků
+  ([A6.1.7](A6-views.md#A6.1.7)), zástupné rodiny na konci. Osoba s ručním pořadím a aspoň dvěma sňatky v souboru má
+  pod `INDI` řádek `1 _STROM_FAMS_ORDER MANUAL`; píše se i do **Zpět do {program}**. Při načtení jdou sňatky osoby
+  v pořadí jejích řádků `FAMS` (rodiny, které tam nejsou, za nimi). Značku ručního pořadí aplikace čte jen ze
+  souboru Stromu (aplikace nebo výzkumu); u souboru jiného programu je osoba v pořadí podle dat a pořadí `FAMS`
+  rozhoduje jen mezi sňatky se stejným klíčem data.
 
+<!-- zdroj: 3.33.0: app:35ac39dd src/ged-exporter.ts FAMS v marriageOrder (standIns last, bez podmínky backTo), STROM_FAMS_ORDER_TAG (manual a 2+ sňatky v souboru) · src/ged-parser.ts řazení svazků podle FAMS (bez FAMS za nimi), značka jen stromResearch || stromApp · spec 152 -->
 <!-- zdroj: app:src/ged-exporter.ts:506 STROM_SEX_U_LINE, :508 exportToGedcom, :680 TYPE married · app:src/ged-parser.ts:2174 _STROM_VERIFIED/_STROM_READ, :2324 výzkumné bloky, :2574 _DRAFT, :2654 _STROM_STATUS, :1914 _STROM_PLACE · app:src/research-link.ts:2936 researchHeaderLines · 3.27.0: app:c3278633 src/ged-exporter.ts sourceFields (false pro výzkum bez sources.fields, nikdy u backTo), src/ged-parser.ts placeFields (s _STROM_* platí pole) · 3.28.0: app:80c2ffb9 src/ged-shares.ts (_STROM_SHARE + _ROLE/ROLE, _STROM_ROLE + _STROM_AT + 4 TYPE, LINK_REJECTED_TAG _STROM_NOT_LINK), src/ged-exporter.ts (_STROM_SHARE jen s ≥ 2 kopiemi v souboru), strings.ts exportHelp sharedEvents · 3.29.0: app:e361220d, d32eedf1 src/ged-exporter.ts citationMain, citationFileOrder, pushCitations (markMain, ≥ 2 citace, level ≥ 2), 1 DATA / 2 EVEN · ZADANI_VYZKUM_hlavni-citace.md Implementace aplikace (V8) · 3.31.0: app:2e68d373 src/ged-parser.ts _STROM_DERIVED pod _STROM_IMAGE, src/ged-exporter.ts 2 _STROM_DERIVED Y -->
 
 <a id="A2.8"></a>

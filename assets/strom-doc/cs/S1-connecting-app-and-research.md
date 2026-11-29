@@ -3,7 +3,7 @@
 
 Jak se aplikace Strom spojí s výzkumem na stejném počítači, jaké druhy stromů z toho vzniknou a co se děje, když
 spojení nejde. Popisuje aplikaci Strom 3.21.2 (a výzkum 1.25.2). Změny z novější verze mají u sebe její číslo. Co se
-s úpravami děje po spojení, popisuje [S2](S2-edits-from-the-app.md), telefon [S5](S5-phone.md).
+s úpravami děje po spojení, popisuje [S2](S2-edits-from-the-app.md), telefon a další zařízení [S5](S5-phone.md).
 
 <a id="S1.1"></a>
 ## S1.1 Most výzkumu běží jen na tomto počítači
@@ -120,8 +120,10 @@ Ukázkový strom slouží k vyzkoušení aplikace. S výzkumem se nikdy nepropoj
   označí. Ukázka, která už s výzkumem propojená je, se neoznačí a zůstane propojená.
 - **Ovládání:** aplikace: **Vyzkoušet ukázkový strom**
 - **Platí od:** aplikace 3.29.0
+- **Od aplikace 3.33.0:** volba se jmenuje **Vyzkoušet malou ukázku** (**Nový strom** a odkaz u prázdného stromu) a strom
+  má štítek **Ukázka**. Ukázka s výzkumem z webu nebo ze souboru je jiný strom ([S9](S9-trying-the-sample.md)).
 
-<!-- zdroj: app:bbcc2b17 src/types.ts TreeMetadata.demo · src/demo-sample.ts (starší ukázka podle obsahu; propojená se neoznačí) · src/tree-manager.ts, src/ui/import-export.ts (označení při otevření a importu) · src/ui/research-promo-ui.ts showResearchInfoDialog (demo → demo.noResearch, nic se nenastaví) · src/ui/research-adopt-ui.ts (nikdy ukázka) · src/ui/research-follow-ui.ts researchFollowBeforeSwitch(null) · strings.ts demo.tryDemo, demo.noResearch, research.menuItem · CHANGELOG.cs.md 3.29.0 „Přepnutí stromu“ · prace/1115-app-prepnuti-stromu -->
+<!-- zdroj: app:bbcc2b17 src/types.ts TreeMetadata.demo · src/demo-sample.ts (starší ukázka podle obsahu; propojená se neoznačí) · src/tree-manager.ts, src/ui/import-export.ts (označení při otevření a importu) · src/ui/research-promo-ui.ts showResearchInfoDialog (demo → demo.noResearch, nic se nenastaví) · src/ui/research-adopt-ui.ts (nikdy ukázka) · src/ui/research-follow-ui.ts researchFollowBeforeSwitch(null) · strings.ts demo.tryDemo, demo.noResearch, research.menuItem · 3.33.0: index.html demo.tryDemoSmall, src/tree-row.ts treeSampleKind (demo) · CHANGELOG.cs.md 3.29.0 „Přepnutí stromu“ · prace/1115-app-prepnuti-stromu -->
 
 <a id="S1.4"></a>
 ## S1.4 Sledování živě
@@ -144,8 +146,10 @@ Při sledování živě přicházejí změny z výzkumu do aplikace samy. Sledov
   - když se výzkum od posledního načtení nezměnil a strom v aplikaci je stále přesně ten načtený, aplikace ho znovu
     nestahuje ani nenačítá;
   - během sledování výzkum změnu ohlásí, až je její strom připravený.
+- **Od aplikace 3.33.0:** strom v režimu prohlížení se sleduje dál a překresluje se; panel výzkumu se neukáže
+  ([A9.9.1](A9-using-the-app.md#A9.9.1)).
 
-<!-- zdroj: app:src/ui/research-ui.ts startLiveFollow :2376 (opts.auto), researchReconnectOnly · strings.ts live.followLive, live.followingTree, live.followStarted, live.followMoved, live.liveEndedArchive, live.liveEndedNoAgent · CHANGELOG.cs.md 3.13.1 · spec 011 · app:669c08f0 src/research-tree-file.ts (ged.stale → tree.ged?stale=1, treeFileState preparing; ged.etag → If-None-Match jen u stromu přesně z toho souboru, 304 = strom zůstává), src/ui/research-ui.ts livePreparing, strings.ts research.newerPreparing · research:94d75934 src/core/liveged.ts (strom pro aplikaci jednou pro stav a variantu, na disku i po restartu mostu), src/core/live.ts (change až s hotovým stromem; ETag u tree.ged) · CHANGELOG.cs.md 1.30.0 -->
+<!-- zdroj: app:src/ui/research-ui.ts startLiveFollow :2376 (opts.auto), researchReconnectOnly · strings.ts live.followLive, live.followingTree, live.followStarted, live.followMoved, live.liveEndedArchive, live.liveEndedNoAgent · CHANGELOG.cs.md 3.13.1 · spec 011 · app:669c08f0 src/research-tree-file.ts (ged.stale → tree.ged?stale=1, treeFileState preparing; ged.etag → If-None-Match jen u stromu přesně z toho souboru, 304 = strom zůstává), src/ui/research-ui.ts livePreparing, strings.ts research.newerPreparing · research:94d75934 src/core/liveged.ts (strom pro aplikaci jednou pro stav a variantu, na disku i po restartu mostu), src/core/live.ts (change až s hotovým stromem; ETag u tree.ged) · CHANGELOG.cs.md 1.30.0 · režim prohlížení: app:37371241 src/ui/research-ui.ts (isBrowse → live-panel pryč, syncLiveFollow dál), live-follow-ui.ts liveFollowButton, src/data.ts (ukládání zdroje přes isFrozen) -->
 
 <a id="S1.4.1"></a>
 ### S1.4.1 Strom hned, fotky přibývají

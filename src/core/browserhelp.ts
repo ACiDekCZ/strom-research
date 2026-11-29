@@ -12,7 +12,7 @@ import type { RecordSet, Repository, Source } from "./model.ts";
 import type { Tree } from "./tree.ts";
 import { allows, archiveLevel, type ArchiveLevel } from "./terms.ts";
 import { knownDisallow } from "./knownterms.ts";
-import { claudeInChrome, CLAUDE_IN_CHROME_URL } from "./browser.ts";
+import { claudeInChrome, CLAUDE_IN_CHROME_URL, SAVE_PAGES_MAX } from "./browser.ts";
 import { codexHookState } from "./codexhook.ts";
 import { whereToTalk } from "./apps.ts";
 import { Settings } from "./config.ts";
@@ -140,7 +140,7 @@ export function agentBrowserAdvice(env: Env, agent: string | undefined, a: Brows
   if (!a.permitted)
     return `your browser goes there only with the person's permission "through the browser" (strom allow archive ${a.host} --way browser — the person's, never yours); until then the person saves the images by hand${wait}.`;
   const yours = agent === "claude" ? "Claude in Chrome" : `its address written out in your code, tab.goto("<the page>") — strom's hook sees only an address it can read`;
-  return `through your browser (${yours}), one image at a time at a person's pace: strom media save ${task} --image <n> --at <the archive's page of that image> gives the script that saves it in your tab, then ${SAVED_TAKEN}; several: --image 40,41,45 with an --at each (or one with {n}), one script for them all, each page opened in turn${agent === "claude" ? ` — more than ${IMAGE_SAVER_FROM}: this tree's subagent ${IMAGE_SAVER} saves them` : ""}; else the person saves them by hand${wait}.`;
+  return `through your browser (${yours}), the images the task needs — a range of them too — image after image at a person's pace strom keeps (its hook paces each page; past the archive's hour: other work, else strom session close --continue and on later — never the person's hand for it): strom media save ${task} --image <n> --at <the archive's page of that image> gives the script that saves it in your tab, then ${SAVED_TAKEN}; several: --image 40-49 (or 40,41,45) with one --at with {n} (or one each), at most ${SAVE_PAGES_MAX} a call, the next call after it, one script for them all, each page opened in turn${agent === "claude" ? ` — more than ${IMAGE_SAVER_FROM}: this tree's subagent ${IMAGE_SAVER} saves them` : ""}; never the whole book. By hand only when your browser cannot reach it (none connected, the archive stopped it)${wait}.`;
 }
 
 /**

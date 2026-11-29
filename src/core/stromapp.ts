@@ -1214,11 +1214,11 @@ export function noticeStromApp(settings: Settings, env: Env, opts: { look?: bool
 /**
  * The first Strom app that shows the story of a house (spec 145 T4; the app's ZADANI_VYZKUM_145-domy.md, "T4 vyprávění o
  * domě"): a story of a house waiting for the person in the bridge's waiting (kind story with house: its key, no person) —
- * an older app takes a story's item for a person's. Undefined until that app is out (strom:je-venku-brany); the house's
+ * an older app takes a story's item for a person's. 3.33.0, set when that app was out (strom:je-venku-brany); the house's
  * story in GET /houses/<ref>, POST /houses/story and feature house.story are there for every app (an older one ignores
  * them). Beta and development copies from APP_SHOWS_HOUSE_STORY_BETA (the app's 3.33.0-beta.5 shows it; undefined: today's).
  */
-export const APP_SHOWS_HOUSE_STORY: string | undefined = undefined;
+export const APP_SHOWS_HOUSE_STORY: string | undefined = "3.33.0";
 export const APP_SHOWS_HOUSE_STORY_BETA: string | undefined = "3.33.0-beta.5";
 
 /**
@@ -1227,10 +1227,10 @@ export const APP_SHOWS_HOUSE_STORY_BETA: string | undefined = "3.33.0-beta.5";
  * APP_DATA_FAMS_ORDER) and writes FAMS in the person's order. The FAMS in the person's order go to every app (an older
  * one keeps its own order); the mark too, to an app of unknown version (an older one skips the line: it has no order
  * by hand to lose). A file without the mark is the user's "by the dates" only of an app from it — an older one
- * never says it. Undefined until that app is out (strom:je-venku-brany); beta and development copies from
+ * never says it. 3.33.0, set when that app was out (strom:je-venku-brany); beta and development copies from
  * APP_KNOWS_FAMS_ORDER_BETA.
  */
-export const APP_KNOWS_FAMS_ORDER: string | undefined = undefined;
+export const APP_KNOWS_FAMS_ORDER: string | undefined = "3.33.0";
 export const APP_KNOWS_FAMS_ORDER_BETA: string | undefined = "3.33.0-beta.8";
 /** The app's JSON data version with marriageOrderManual (spec 152: its STROM_DATA_VERSION 28). */
 export const APP_DATA_FAMS_ORDER = 28;

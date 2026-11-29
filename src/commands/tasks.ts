@@ -6,7 +6,7 @@
 
 import { detectAgent } from "../core/which.ts";
 import { agentBrowserAdvice, bookBrowserArchive } from "../core/browserhelp.ts";
-import { Settings } from "../core/config.ts";
+import { loadUserConfig, saveUserConfig, Settings } from "../core/config.ts";
 import { finishRegionOf, forHistory, refuseInHistorySession } from "../core/pastevents.ts";
 import { opsLogs } from "../core/opslog.ts";
 import fs from "node:fs";
@@ -22,6 +22,7 @@ import { directionOf, ofResearch, scopes } from "../core/directions.ts";
 import { branchModeOf, lineOf, notTaken, placer, readOffline } from "../core/offline.ts";
 import { resolvePerson } from "../core/people.ts";
 import { foldText } from "../core/text.ts";
+import { browserNames, browserWaitSaid, chosenBrowser, waitsForBrowser } from "../core/browserwait.ts";
 import { now, typeOfId, type Tree } from "../core/tree.ts";
 import { quietMinutes } from "../core/inboxsettle.ts";
 import { laterWords } from "../core/inboxwords.ts";
@@ -492,6 +493,8 @@ function stateChange(tree: Tree, ref: string, state: Task["state"], fields: Part
     } else if (reason) next.parkedReason = reason;
     // the archive's decision it waited for goes with any change but the one that says it
     if (!fields.awaitsPermission) delete next.awaitsPermission;
+    // the agent's browser it waited for goes with any change but the one that says it
+    if (!fields.awaitsBrowser) delete next.awaitsBrowser;
     if (state !== "waiting") {
       delete next.waitingOn;
       delete next.awaits;
@@ -1339,6 +1342,15 @@ register(
           code: "task.check-person",
         });
       if (answer && [...answer].length > ANSWER_MAX) throw new UsageError(`the answer is ${[...answer].length} characters (at most ${ANSWER_MAX})`, { code: "task.answer-long", params: { max: String(ANSWER_MAX) } });
+      // the person's choice of the agent's browser: one of those the task asked about, kept for this computer
+      const asked = seen.state === "waiting" ? seen.awaitsBrowser?.names : undefined;
+      const browser = answer && asked?.length ? chosenBrowser(asked, answer) : undefined;
+      if (answer && asked?.length && !browser)
+        throw new UsageError(`the answer names none of the browsers ${id} asks about (${browserNames(asked)}) — nothing written`, {
+          hint: `strom task wake ${id} --answer "${asked[0]}"`,
+          code: "task.browser-name",
+          params: { task: id, names: browserNames(asked) },
+        });
       // the person's answer is theirs alone: their terminal, else a window that shows it to them (none: exit 4) — or
       // the Strom app's, whose bridge runs this as the person's (never with an agent's marks)
       let via: PersonAnswer["via"];
@@ -1386,9 +1398,15 @@ register(
         // images" for a task that does not know which): ahead in the queue as their images bring one, once
         const w = before.state === "waiting" && (fromApp || !isAgent(ctx.env)) ? inboxWaitOf(tree, before) : undefined;
         const ahead = !!w && handedImages(tree, before, w.recordset).length > 0 && goesAhead(tree)(before);
-        return stateChange(tree, id, "open", { ...(said ? { answers: [...(before.answers ?? []), said] } : {}), ...(ahead ? { queueAt: { do: "next" as const, at: now() } } : {}) }, why?.trim(), "wake");
+        const back = stateChange(tree, id, "open", { ...(said ? { answers: [...(before.answers ?? []), said] } : {}), ...(ahead ? { queueAt: { do: "next" as const, at: now() } } : {}) }, why?.trim(), "wake");
+        if (browser && before.awaitsBrowser?.names?.length) {
+          // kept for this computer: the briefs name it for select_browser — and the other tasks that waited for it come back
+          saveUserConfig(ctx.env, { ...loadUserConfig(ctx.env), browserName: browser });
+          for (const o of tree.list<Task>("task")) if (o.id !== id && waitsForBrowser(o, true)) stateChange(tree, o.id, "open", {}, `the person chose the browser ${browser}`, "wake");
+        }
+        return back;
       });
-      return { text: written(tree), data: { task: t } };
+      return { text: lines(written(tree), browser ? `the agent's browser on this computer: ${browser} (browser.name) — select_browser it when several are connected` : undefined), data: { task: t, ...(browser ? { browser } : {}) } };
     },
   },
   {
@@ -1419,6 +1437,11 @@ register(
       "archive), family (a question to the family), web (a site the user looks at), other; --to whom (as the user names\n" +
       "them), --request the request's text saved in the tree's notes/ first, --url the site. The menu groups what waits by\n" +
       "them. Once the user says the request went out: strom task sent <task> (the task still waits for the reply).\n" +
+      "--browser: the agent's browser (Claude in Chrome) for an archive only a person's browser goes to — none connected\n" +
+      "(none: the task comes back by itself once the agent's browser opens a page in this research, or the person returns\n" +
+      "it from What waits), or several connected and none of this computer (their names as list_connected_browsers gives\n" +
+      "them, \"A|B\": the person answers which in What waits or the Strom app, kept for this computer as browser.name — the\n" +
+      "briefs then name it for select_browser — and every task here that waited for it comes back). Never picked by you.\n" +
       "Set waiting again, it waits for that alone: what was said of an earlier wait, and that it was sent, go.",
     args: [{ name: "task", description: "task ID", required: true }],
     options: [
@@ -1426,6 +1449,7 @@ register(
       { name: "on", type: "string", value: "<for the user: impersonal, research language>", description: "what it waits for, for the user: which book, its link, which images" },
       { name: "images", type: "string", value: "<B…:n-m>", multiple: true, description: "the images of one book the user saves by hand, numbered as the portal's viewer counts them (B0001:40-69, B0001:9,12); again, more of the same book — another book's images: a task of its own (one book per task)" },
       { name: "check", type: "string", value: "<URL>", description: "a site for the user to check (one strom may not read): only after another way was tried and the blocked way recorded (strom search add)" },
+      { name: "browser", type: "string", value: "none|\"<name>|<name>\"", description: "the agent's browser: none connected (back by itself once it opens a page here), or the browsers connected, none of this computer, by their names — the person chooses one (kept for this computer); strom writes --on itself" },
       // --images and --check say the kind themselves: --kind is for a wait of neither
       ...WAIT_OPTIONS.map((o) => (o.name === "kind" ? { ...o, description: `${o.description} — not with --images or --check: they say the kind themselves` } : o)),
     ],
@@ -1434,11 +1458,24 @@ register(
       'strom task wait T0002 --on "reply of the registry office of Lhota to the request of 21 Sep" --kind letter --to "the registry office of Lhota" --request notes/request-lhota.md',
       'strom task wait T0002 --images B0001:40-45 --on "images 40-45 of the baptisms of Týnec 1784-1820 (https://archive.example.org/book/5359)"',
       'strom task wait T0002 --check https://archive.example.org/book/5359 --on "whether the baptisms of 1784-1820 are there, with their images"',
+      "strom task wait T0002 --browser none",
+      'strom task wait T0002 --browser "Chrome (office)|Chrome (laptop)"',
     ],
     run(ctx, { args, opts }) {
       const tree = ctx.tree();
-      if (!opts.on) throw new UsageError("--on is required", { hint: 'e.g. --on "reply of the archive to the request of 21 Sep"' });
-      const on = impersonal(tree, "--on", String(opts.on));
+      // the agent's browser: none connected, or the names of those connected — strom says what it waits for itself
+      let awaitsBrowser: Task["awaitsBrowser"];
+      if (opts.browser !== undefined) {
+        if (opts.images !== undefined || opts.check !== undefined) throw new UsageError("--browser waits for the agent's browser alone — not with --images or --check", { hint: `strom task wait ${args[0]} --browser none` });
+        const v = String(opts.browser).normalize("NFC").trim();
+        const names = foldText(v) === "none" ? [] : [...new Set(v.split("|").map((x) => x.trim()).filter(Boolean))];
+        if (foldText(v) !== "none" && names.length < 2)
+          throw new UsageError(`--browser: none (no browser connected), or the names of the browsers connected, "<name>|<name>" — not "${v}"`, { hint: `one browser connected: select_browser and go on; none: strom task wait ${args[0]} --browser none` });
+        if (names.some((n) => [...n].length > 200)) throw new UsageError("--browser: a name of at most 200 characters");
+        awaitsBrowser = { ...(names.length ? { names } : {}), since: now() };
+      }
+      if (!opts.on && !awaitsBrowser) throw new UsageError("--on is required", { hint: 'e.g. --on "reply of the archive to the request of 21 Sep"' });
+      const on = awaitsBrowser ? browserWaitSaid(tree.lang, awaitsBrowser.names) : impersonal(tree, "--on", String(opts.on));
       let awaits: Task["awaits"];
       let awaitsCheck: Task["awaitsCheck"];
       let b: RecordSet | undefined;
@@ -1486,10 +1523,22 @@ register(
         delete would.awaits;
         delete would.awaitsCheck;
         delete would.awaitsPermission;
+        delete would.awaitsBrowser;
         delete would.wait;
         refuseWait(tree, { ...would, ...(wait ? { wait } : {}), ...(awaits ? { awaits } : {}), ...(awaitsCheck ? { awaitsCheck } : {}), ...decision });
       }
-      const t = stateChange(tree, args[0]!, "waiting", { waitingOn: on, ...(wait ? { wait } : {}), ...(awaits ? { awaits } : {}), ...(awaitsCheck ? { awaitsCheck } : {}), ...decision, ...where }, undefined, "wait");
+      const t = stateChange(tree, args[0]!, "waiting", { waitingOn: on, ...(awaitsBrowser ? { awaitsBrowser, wait: { ...wait, kind: "other" as const } } : wait ? { wait } : {}), ...(awaits ? { awaits } : {}), ...(awaitsCheck ? { awaitsCheck } : {}), ...decision, ...where }, undefined, "wait");
+      if (awaitsBrowser)
+        return {
+          text: lines(
+            written(tree),
+            `waits  ${on}`,
+            awaitsBrowser.names
+              ? `the person answers which browser (strom's menu, What waits; the Strom app): kept for this computer, the task back with every other that waited for it — meanwhile other work, else close the session`
+              : `comes back by itself once your browser opens a page in this research (or the person returns it from What waits) — meanwhile other work, else close the session; nothing of the person's is needed`,
+          ),
+          data: { task: t },
+        };
       // images the agent's browser was to save for it (strom media save) and never did: the agent's own wait replaces them —
       // the person's now, said in the agent's words, never hidden as the agent's work going on (R4)
       if (awaits && !tree.dryRun) {

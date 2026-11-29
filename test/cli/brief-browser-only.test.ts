@@ -122,7 +122,7 @@ test("an archive only a person's browser goes to: the brief advises no strom fet
       assert.match(b, new RegExp(`strom media save T000${n} --image <n> --at <the archive's page of that image>`), `${a.host}\n${brief}`);
       assert.match(brief, /strom media add --inbox --waiting — it takes the file and says what came; never read the downloads folder yourself/, `${a.host}\n${brief}`);
       const line = archiveOf(b, a.host);
-      assert.match(line, /the person's permission: through the browser · images sparingly through your browser: an index by halving/, `${a.host}\n${brief}`);
+      assert.match(line, /the person's permission: through the browser · images through your browser: the ones the task needs, a range of them too .* at a person's pace .* never strom task wait for the person .* never the whole book/, `${a.host}\n${brief}`);
       assert.doesNotMatch(line, /fetch/i, `${a.host}: no fetch on a browser-only archive's line\n${line}`);
     }
 

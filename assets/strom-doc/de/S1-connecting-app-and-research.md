@@ -4,7 +4,7 @@
 Wie sich die Strom-App mit der Forschung auf demselben Computer verbindet, welche Arten von Stammbäumen dabei
 entstehen und was geschieht, wenn die Verbindung nicht geht. Beschrieben werden die Strom-App 3.21.2 (und die
 Forschung 1.25.2). Änderungen aus einer neueren Version tragen deren Nummer. Was nach der Verbindung mit Änderungen
-geschieht, beschreibt [S2](S2-edits-from-the-app.md), das Telefon [S5](S5-phone.md).
+geschieht, beschreibt [S2](S2-edits-from-the-app.md), das Telefon und andere Geräte [S5](S5-phone.md).
 
 <a id="S1.1"></a>
 ## S1.1 Die Brücke der Forschung läuft nur auf diesem Computer
@@ -133,8 +133,11 @@ wird an eine Forschung gesendet.
   markiert und bleibt verbunden.
 - **Bedienung:** App: **Beispiel-Stammbaum ausprobieren**
 - **Gilt seit:** App 3.29.0
+- **Ab App 3.33.0:** die Wahl heißt **Kleines Beispiel ausprobieren** (**Neuer Stammbaum** und der Link bei einem
+  leeren Stammbaum), und der Stammbaum hat das Etikett **Beispiel**. Das Beispiel mit Forschung aus dem Web oder aus
+  einer Datei ist ein anderer Stammbaum ([S9](S9-trying-the-sample.md)).
 
-<!-- zdroj: app:bbcc2b17 src/types.ts TreeMetadata.demo · src/demo-sample.ts (starší ukázka podle obsahu; propojená se neoznačí) · src/tree-manager.ts, src/ui/import-export.ts (označení při otevření a importu) · src/ui/research-promo-ui.ts showResearchInfoDialog (demo → demo.noResearch, nic se nenastaví) · src/ui/research-adopt-ui.ts (nikdy ukázka) · src/ui/research-follow-ui.ts researchFollowBeforeSwitch(null) · strings.ts demo.tryDemo, demo.noResearch, research.menuItem · CHANGELOG.cs.md 3.29.0 „Přepnutí stromu“ · prace/1115-app-prepnuti-stromu -->
+<!-- zdroj: app:bbcc2b17 src/types.ts TreeMetadata.demo · src/demo-sample.ts (starší ukázka podle obsahu; propojená se neoznačí) · src/tree-manager.ts, src/ui/import-export.ts (označení při otevření a importu) · src/ui/research-promo-ui.ts showResearchInfoDialog (demo → demo.noResearch, nic se nenastaví) · src/ui/research-adopt-ui.ts (nikdy ukázka) · src/ui/research-follow-ui.ts researchFollowBeforeSwitch(null) · strings.ts demo.tryDemo, demo.noResearch, research.menuItem · 3.33.0: index.html demo.tryDemoSmall, src/tree-row.ts treeSampleKind (demo) · CHANGELOG.cs.md 3.29.0 „Přepnutí stromu“ · prace/1115-app-prepnuti-stromu -->
 
 <a id="S1.4"></a>
 ## S1.4 Live verfolgen
@@ -160,8 +163,10 @@ währenddessen schreibgeschützt, damit sich eine Änderung in der App nicht mit
   - hat sich die Forschung seit dem letzten Laden nicht geändert und ist der Stammbaum in der App noch genau der
     geladene, lädt die App ihn weder erneut herunter noch erneut ein;
   - beim Verfolgen meldet die Forschung eine Änderung, sobald ihr Stammbaum fertig ist.
+- **Ab App 3.33.0:** ein Stammbaum im Ansichtsmodus wird weiter verfolgt und neu gezeichnet; das Panel der Forschung
+  erscheint nicht ([A9.9.1](A9-using-the-app.md#A9.9.1)).
 
-<!-- zdroj: app:src/ui/research-ui.ts startLiveFollow :2376 (opts.auto), researchReconnectOnly · strings.ts live.followLive, live.followingTree, live.followStarted, live.followMoved, live.liveEndedArchive, live.liveEndedNoAgent · CHANGELOG.cs.md 3.13.1 · spec 011 · app:669c08f0 src/research-tree-file.ts (ged.stale → tree.ged?stale=1, treeFileState preparing; ged.etag → If-None-Match jen u stromu přesně z toho souboru, 304 = strom zůstává), src/ui/research-ui.ts livePreparing, strings.ts research.newerPreparing · research:94d75934 src/core/liveged.ts (strom pro aplikaci jednou pro stav a variantu, na disku i po restartu mostu), src/core/live.ts (change až s hotovým stromem; ETag u tree.ged) · CHANGELOG.cs.md 1.30.0 -->
+<!-- zdroj: app:src/ui/research-ui.ts startLiveFollow :2376 (opts.auto), researchReconnectOnly · strings.ts live.followLive, live.followingTree, live.followStarted, live.followMoved, live.liveEndedArchive, live.liveEndedNoAgent · CHANGELOG.cs.md 3.13.1 · spec 011 · app:669c08f0 src/research-tree-file.ts (ged.stale → tree.ged?stale=1, treeFileState preparing; ged.etag → If-None-Match jen u stromu přesně z toho souboru, 304 = strom zůstává), src/ui/research-ui.ts livePreparing, strings.ts research.newerPreparing · research:94d75934 src/core/liveged.ts (strom pro aplikaci jednou pro stav a variantu, na disku i po restartu mostu), src/core/live.ts (change až s hotovým stromem; ETag u tree.ged) · CHANGELOG.cs.md 1.30.0 · režim prohlížení: app:37371241 src/ui/research-ui.ts (isBrowse → live-panel pryč, syncLiveFollow dál), live-follow-ui.ts liveFollowButton, src/data.ts (ukládání zdroje přes isFrozen) -->
 
 <a id="S1.4.1"></a>
 ### S1.4.1 Der Stammbaum sofort, die Fotos folgen

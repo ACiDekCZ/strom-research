@@ -2,7 +2,8 @@
 # A7 Buch, Seiten und Export
 
 Was die Strom-App aus dem Stammbaum nach außen gibt (Familienbuch, Seiten, Dateien für die Familie und für andere
-Programme) und wie sie dabei lebende Personen schützt. Beschrieben wird die App 3.21.2.
+Programme). Den Schutz lebender Personen in allen Ausgaben beschreibt [S11](S11-protecting-living-people.md).
+Beschrieben wird die App 3.21.2; Änderungen aus einer neueren Version tragen deren Nummer.
 
 | Ausgabe | Was es ist |
 |---|---|
@@ -10,9 +11,10 @@ Programme) und wie sie dabei lebende Personen schützt. Beschrieben wird die App
 | **Familienseiten**, **Seiten des Stammbaums** | ein verknüpfter Satz von Seiten der Stammlinien, Familien und Personen ([A7.5](#A7.5)) |
 | **Personenseite** | das ganze Leben einer Person, zum Ansehen, Drucken und Speichern als HTML ([A7.6](#A7.6)) |
 | **App mit den Daten (HTML)** | eine eigenständige Datei mit der App und dem Stammbaum ([A7.7](#A7.7)) |
-| **An Verwandte senden** | eine Datei per E-Mail zum Öffnen, Ergänzen und Zurücksenden |
-| **Poster** | die aktuelle Ansicht als SVG, PNG oder mehrseitiges PDF |
-| **Datensicherung (JSON)**, **GEDCOM**, **Personentabelle (CSV)** | Daten zum Wiederherstellen und für andere Programme ([A2](A2-loading-a-family-tree.md)); eigene Spalten, Filter und Sortierung: Export aus der Ansicht Tabelle ([A6.7.9](A6-views.md#A6.7.9)) |
+| **An Verwandte senden** | eine Datei per E-Mail zum Öffnen, Ergänzen und Zurücksenden ([S11.4](S11-protecting-living-people.md#S11.4)) |
+| **Poster** | die aktuelle Ansicht als SVG, PNG oder mehrseitiges PDF ([S11.4](S11-protecting-living-people.md#S11.4)) |
+| **Stammbaum verschenken** | ein ZIP-Paket mit dem Stammbaum einer Person oder eines Paares: Begleitbrief, App, Seiten, Buch, Fächer, GEDCOM ([A7.9](#A7.9)) |
+| **Datensicherung (JSON)**, **GEDCOM**, **Personentabelle (CSV)** | Daten zum Wiederherstellen und für andere Programme ([A2](A2-loading-a-family-tree.md)); die Sicherung ist eine Ausgabe für sich selbst ([S11.5](S11-protecting-living-people.md#S11.5)); eigene Spalten, Filter und Sortierung: Export aus der Ansicht Tabelle ([A6.7.9](A6-views.md#A6.7.9)) |
 
 - Die Sicherung und die App mit den Daten lassen sich mit einem Passwort verschlüsseln (**Mit Passwort
   verschlüsseln**); GEDCOM nicht. Die Verschlüsselung funktioniert nur unter einer sicheren Adresse: über https, auf
@@ -24,81 +26,26 @@ Programme) und wie sie dabei lebende Personen schützt. Beschrieben wird die App
 <a id="A7.1"></a>
 ## A7.1 Wer eine lebende Person ist
 
-Der Schutz lebender Personen ([A7.2](#A7.2)) betrifft nur Personen, die die App für lebend hält.
+Gilt nicht mehr ab App 3.33.0, ersetzt durch [S11.1](S11-protecting-living-people.md#S11.1): eine Regel für alle
+Ausgaben von App und Forschung.
 
-1. Eine als verstorben markierte Person (**Verstorben**) ist verstorben; eine Person, die in den Daten ausdrücklich
-   „lebt“ hat, ist lebend.
-2. Eine Person mit Sterbedatum ist verstorben.
-3. Sonst ist sie lebend, wenn seit ihrem spätestmöglichen Geburtsjahr weniger als 110 Jahre vergangen sind.
-4. Eine Person ohne Geburtsjahr und ohne anderen Anhaltspunkt ist lebend (sichere Wahl).
-
-- Das spätestmögliche Geburtsjahr stammt aus den eigenen Daten und Ereignissen der Person, aus der Hochzeit
-  (mindestens 14 Jahre davor) und aus den Kindern (ein Elternteil ist mindestens 12 Jahre älter als das Kind, über
-  weitere Generationen).
-- **Grenzen:** das Zeichen † bei einer Person im Stammbaum folgt einer anderen Regel (vermutlich verstorben nach 120
-  Jahren) und steuert den Schutz nicht. Der Tod eines Nachkommen markiert einen Vorfahren nicht von selbst als
-  verstorben.
-- **Bedienung:** das Kästchen **Verstorben** in der Bearbeitung der Person; beim Hinzufügen eines Verwandten wird es
-  von selbst angehakt, wenn Sterbedatum oder Sterbeort ausgefüllt werden.
-- **Gilt seit:** App 1.2.0; selbsttätiges Anhaken von Verstorben App 3.21.2
-
-<!-- zdroj: app:src/privacy.ts:215 ASSUMED_MAX_AGE, :217 MIN_PARENT_AGE, :219 MIN_MARRIAGE_AGE, :229 isLivingPerson, inferBirthUpperBounds · presumedDeceasedSet · strings.ts person.deceased · CHANGELOG.cs.md 3.21.2 -->
+<!-- zdroj: app:61f9b492 src/privacy.ts isLivingPerson · dirigent:spec/151 K1.1 -->
 
 <a id="A7.2"></a>
 ## A7.2 Schutz lebender Personen
 
-Vor einer Ausgabe aus dem Stammbaum wird gewählt, wie lebende Personen gezeigt werden. Im Export heißt die Auswahl
-**Privatsphäre lebender Personen**, im Familienbuch **Schutz lebender Personen**.
+Gilt nicht mehr ab App 3.33.0, ersetzt durch [S11.2](S11-protecting-living-people.md#S11.2) (Schutzstufen) und
+[S11.4](S11-protecting-living-people.md#S11.4) (Ausgaben nach außen).
 
-| Auswahl | Name einer lebenden Person |
-|---|---|
-| **Vollständige Daten** | unverändert, nichts wird verborgen |
-| **Initialen + Geburtsjahr** | Initialen von Vor- und Nachname, das Geburtsjahr bleibt; Ehename nur als Initiale |
-| **Namen verbergen** | „Lebende Person“, ohne Nachnamen |
-| **Nur Nachname behalten** | „Lebende Person“ und Nachname |
-
-- Jede Auswahl außer Vollständige Daten nimmt lebenden Personen alle Daten und Orte, Notizen, Erzählungen, Foto,
-  Ereignisse, Zitationen, Anhänge, Namensvarianten, Titel, Ehenamen, offene Frage, REFN und Angaben der Forschung.
-  Bei Initialen bleibt das Geburtsjahr.
-- Angaben des Paares (Daten, Ort, Notiz, Zeugen, Erzählung, Ereignisse) verschwinden, wenn mindestens einer der
-  Partner lebt. Initialen behalten das Anfangsjahr der Partnerschaft.
-- **Grenzen:** die Struktur bleibt immer: Personen, Beziehungen und Geschlecht. Verstorbene Personen ändern sich
-  nicht.
-- **Quellen:** im Export (App mit den Daten, JSON, GEDCOM) lässt jede Auswahl außer Vollständige Daten den Katalog
-  der Quellen, die Zitationen und die Anhänge **bei allen Personen, auch verstorbenen** weg (die App schreibt das bei
-  der Auswahl dazu). Familienbuch, Seiten und Personenseite nehmen Quellen nur lebenden Personen; eine Quelle, die
-  nur bei lebenden Personen zitiert ist, fällt weg.
-- **Gilt seit:** App 1.2.0; Quellen Verstorbener im Buch und auf den Seiten App 3.18.0
-- **Ab App 3.30.0:** eine lebende Person verliert mit dem Foto auch das Original des Porträts; eine Partnerschaft mit
-  einem lebenden Partner verliert das Paarfoto ([A12.7](A12-portrait-and-couple-photo.md#A12.7)).
-- **Ab App 3.26.0:** der GEDCOM-Export behält Quellen und Zitate Verstorbener bei jeder Auswahl; er lässt nur die
-  Zitate lebender Personen weg und sagt es („Bei N lebenden Personen entfallen K Zitate. Verstorbene behalten ihre
-  Quellen.“, Auswahl **Quellen behalten**). Der Export App mit den Daten und JSON ändert sich nicht. Der GEDCOM-Export
-  fragt zuerst, **Wofür die Datei ist**: **Zurück zu {program}** (vollständige Daten, Quellen und Programm-IDs) oder
-  **Zum Teilen mit anderen** ([S6.6](S6-tree-from-another-program.md#S6.6)).
-
-<!-- zdroj: app:src/privacy.ts applyPrivacy (keepDeceasedSources) · strings.ts privacy.label, privacy.modeFull, privacy.modeInitials, privacy.modeAnonymous, privacy.modeMinimal, privacy.livingPerson, privacy.dropsSources · book.dlg.privacy · CHANGELOG.cs.md 3.18.0 -->
+<!-- zdroj: app:61f9b492, fe52bfb2 src/privacy.ts PRIVACY_ORDER, applyOutputPrivacy · dirigent:spec/151 K1.2, K1.4 -->
 
 <a id="A7.2.1"></a>
 ### A7.2.1 Standardschutz je nach Ausgabe
 
-| Ausgabe | Standardauswahl |
-|---|---|
-| App mit den Daten (HTML) | Initialen + Geburtsjahr |
-| GEDCOM | Initialen + Geburtsjahr |
-| An Verwandte senden | Initialen + Geburtsjahr |
-| Familienbuch | Initialen + Geburtsjahr |
-| Personenseite | Vollständige Daten, wenn auf der Seite keine lebende Person ist; sonst die zuletzt gewählte, sonst Initialen |
-| Personentabelle (CSV), Alle Stammbäume exportieren | Vollständige Daten |
+Gilt nicht mehr ab App 3.33.0, ersetzt durch [S11.3](S11-protecting-living-people.md#S11.3): eine Standardstufe aus
+den Einstellungen für alle Ausgaben nach außen.
 
-- **Grenzen:** Familienseiten und Seiten des Stammbaums machen für eine geschützte Person keine eigene Seite und
-  keinen Link; im Register steht sie unter dem geschützten Namen. Enthält die Auswahl lebende Personen und ist der
-  Schutz ausgeschaltet, weist der Dialog darauf hin, dass die Datei ihre Namen, Daten und Orte trägt.
-- **Gilt seit:** App 1.2.0; Personenseite App 3.18.0; Familienbuch App 3.19.0
-- **Ab App 3.26.0:** GEDCOM hat mit der Auswahl **Zum Teilen mit anderen** (Standard) Initialen + Geburtsjahr, mit der
-  Auswahl **Zurück zu {program}** Vollständige Daten ([S6.6](S6-tree-from-another-program.md#S6.6)).
-
-<!-- zdroj: app:src/ui/import-export.ts (výchozí privacy podle formátu) · src/book-options.ts:55 · src/person-page.ts:94, :104 personPageExportPrivacy · src/family-pages.ts:309 · src/ui/share-ui.ts · strings.ts familyPages.privacyWarn -->
+<!-- zdroj: app:61f9b492 src/settings.ts getOutputPrivacy · dirigent:spec/151 K1.3 -->
 
 <a id="A7.3"></a>
 ## A7.3 Inhalt der Datei
@@ -113,15 +60,25 @@ Beim Export wird neben dem Schutz der **Inhalt** gewählt: was in die Datei gesp
 
 - **Grenzen:** die Struktur des Stammbaums und die Namen bleiben immer. Die Werkstatt der Forschung (Warteschlange,
   Aufgaben, Entwürfe von Erzählungen) kommt nie in den Export. Die Auswahl des Schutzes kann Quellen und Anhänge auch
-  beim Vollständigen Archiv weglassen ([A7.2](#A7.2)).
+  beim Vollständigen Archiv weglassen ([S11.2](S11-protecting-living-people.md#S11.2)).
 - **Ab App 3.30.0:** die Wahl **Was exportieren** hat neben **Ganzer Stammbaum** und **Nur aktuelle Ansicht** auch
   **Personenliste**: Datensicherung (JSON) und GEDCOM nur mit den Personen der Liste ([A11.9](A11-lists-of-people.md#A11.9)).
+- **Ab App 3.33.0:** **Was exportieren** hat auch **Stammbaum einer Person…** ([A7.9.6](#A7.9.6)). **Nur aktuelle
+  Ansicht** und Stammbaum einer Person gehen in allen Exportformaten: **An Verwandte senden**, **App mit den Daten
+  (HTML)**, **Datensicherung (JSON)**, **Poster**, **Familienbuch**, **Verknüpfte Seiten**, **GEDCOM** und
+  **Personentabelle (CSV)**; vorher nur Datensicherung (JSON) und Poster. Die Ausgabe der Ansicht öffnet sich bei der
+  fokussierten Person. Nur **Mit Datei verbinden…** bleibt beim ganzen Stammbaum.
 - **Ab App 3.30.0:** zu **Fotos** gehören auch die Originale der Porträts und die Paarfotos. Ohne Fotos verschwinden
   auch sie, auch wenn die Anhänge exportiert werden; ohne Anhänge bleiben die Porträts ohne Verknüpfung mit dem
   Original ([A12.7](A12-portrait-and-couple-photo.md#A12.7)).
+- **Ab App 3.33.0:** der Schutz lässt nur Quellen weg, die allein lebende Personen zitieren, und die Anhänge Lebender
+  und ihrer Verbindungen; Quellen, Zitate und Anhänge Verstorbener bleiben in allen Formaten
+  ([S11.2](S11-protecting-living-people.md#S11.2)). Der Block **Schutz lebender Personen** beginnt mit der
+  Standardstufe aus den Einstellungen, die Datensicherung (JSON) mit Alle Angaben
+  ([S11.3](S11-protecting-living-people.md#S11.3), [S11.5](S11-protecting-living-people.md#S11.5)).
 - **Gilt seit:** App 2.4.0
 
-<!-- zdroj: app:src/privacy.ts CONTENT_PRESETS, stripResearchWork · strings.ts privacy.contentLabel, privacy.presetComplete, privacy.presetSmall, privacy.presetSkeleton, privacy.dropsSourcesContent · 3.30.0: app:33fa6cd4 src/ui/import-export.ts scope 'list', strings.ts exportMenu.scopeLabel, scopeWhole, scopeView, scopeList -->
+<!-- zdroj: app:src/privacy.ts CONTENT_PRESETS, stripResearchWork · strings.ts privacy.contentLabel, privacy.presetComplete, privacy.presetSmall, privacy.presetSkeleton, privacy.dropsSourcesContent · 3.30.0: app:33fa6cd4 src/ui/import-export.ts scope 'list', strings.ts exportMenu.scopeLabel, scopeWhole, scopeView, scopeList · 3.33.0: app:index.html data-view-ok, data-person-ok (všechny volby kromě Propojit se souborem), src/ui/import-export.ts exportScoped (pohled: defaultPersonId = fokus), commit 6408f8f9, strings.ts exportMenu.scopePerson, familyPages.exportPages · 3.33.0: app:fe52bfb2 src/privacy.ts applyOutputPrivacy (keepDeceasedSources), src/ui/encryption-ui.ts exportPresetPrivacy -->
 
 <a id="A7.4"></a>
 ## A7.4 Familienbuch
@@ -139,8 +96,8 @@ Quellen.
   einen Ausschnitt. Weitere Familien gibt es nur im Buch des ganzen Stammbaums.
 - **Voreinstellung:** **Für die Familie** (alle Teile, normale Detailstufe, ohne Notizen und Angaben für Forschende)
   · **Für Forschende** (volle Detailstufe, Notizen, Angaben für Forschende: Stand der Belege und Widersprüche,
-  [R3.8](R3-verification-and-citation.md#R3.8)) · **Eigene**. Standard ist Ganzer Stammbaum, Für die Familie,
-  Initialen + Geburtsjahr und die Sprache der App.
+  [R3.8](R3-verification-and-citation.md#R3.8)) · **Eigene**. Standard ist Ganzer Stammbaum, Für die Familie, der
+  Schutz aus den Einstellungen ([S11.3](S11-protecting-living-people.md#S11.3)) und die Sprache der App.
 - Der **Titel** entsteht aus der Auswahl (Name des Stammbaums, Stammlinie X, Vorfahren: Name, Nachkommen: Name) und
   lässt sich überschreiben.
 - Die **Sprache des Buchs** ändert Überschriften und Beschriftungen; Angaben aus dem Stammbaum werden nicht übersetzt.
@@ -150,8 +107,21 @@ Quellen.
 - **Ab App 3.30.0:** der Teil **Ausschnitte und Fotos** setzt in das Kapitel der Familie auch das Paarfoto, über die
   Ereignisse des Paares; ein Stammbaum, dessen einzige Bilder Paarfotos sind, bietet diesen Teil an
   ([A12.6](A12-portrait-and-couple-photo.md#A12.6)).
+- **Ab App 3.33.0:** die Auswahl **Haus** (ein Buch über ein Haus), der Teil **Häuser** und das **Häuserverzeichnis**
+  ([S10.10](S10-houses.md#S10.10)); im Teil **Häuser** die Erzählung über das Haus (auch ein Entwurf, ohne Etikett),
+  die Bilder des Hauses und des Ortes und mit dem Schalter **Lage und Karte der Häuser** ein Kartenausschnitt
+  ([S10.14.2](S10-houses.md#S10.14.2), [S10.7.1](S10-houses.md#S10.7.1), [S10.3.4](S10-houses.md#S10.3.4)). In
+  **Teile des Buchs** hat der Teil **Häuser** den Schalter **Erzählungen über Häuser mit lebenden Personen**
+  (standardmäßig an); aus, lässt er eine Erzählung weg, in der eine lebende Person vorkommt. Angeboten nur, wenn das
+  Buch eine solche Erzählung hat.
+- **Ab App 3.33.0:** der Schutz lebender Personen ist der Block **Schutz lebender Personen**
+  ([S11.2](S11-protecting-living-people.md#S11.2)). Ein Stammbaum ohne gemerkte Wahl beginnt mit der Standardstufe aus
+  den Einstellungen, sonst „zuletzt für diesen Stammbaum“; das Buch teilt die Wahl mit den verknüpften Seiten
+  ([S11.3](S11-protecting-living-people.md#S11.3)). Die Lebenden werden im ganzen Stammbaum gezählt; der Umschlag
+  eines geschützten Buchs sagt „Angaben lebender Personen sind gekürzt.“ Der Schalter **Lage und Karte der Häuser**
+  ist aus den Einstellungen vorausgefüllt ([S10.3.4](S10-houses.md#S10.3.4)).
 
-<!-- zdroj: app:src/book-options.ts (části, předvolby, výchozí :55) · strings.ts book.dlg.kind, book.dlg.parts, book.dlg.preset, book.dlg.lang, book.parts, book.unavailable · CHANGELOG.cs.md 3.19.0, 3.21.0 -->
+<!-- zdroj: app:src/book-options.ts (části, předvolby, výchozí :55) · strings.ts book.dlg.kind, book.dlg.parts, book.dlg.preset, book.dlg.lang, book.parts, book.unavailable · CHANGELOG.cs.md 3.19.0, 3.21.0 · 3.33.0 vyprávění o domě: app:28099151 src/book.ts houseStoryForOutput, src/book-houses.ts (bez štítku), src/book-options.ts housesStoryWithLiving, bookHouseStoriesLiving, src/ui/book-ui.ts book-house-stories, strings.ts book.dlg.houseStoriesLiving, houseStoriesLivingHint · ochrana: app:355a550d src/ui/book-ui.ts:1262 (strom.book.{treeId}, jinak Nastavení), strings.ts book.coverProtected · přepínač: app:51223455 src/ui/book-ui.ts:485, :1264 houseMaps, strings.ts outputHouseLocation.housesSwitch -->
 
 <a id="A7.4.1"></a>
 ### A7.4.1 Auswahl der Personen für Buch und Seiten
@@ -167,8 +137,12 @@ Quellen.
 - **Grenzen:** die Linie der Vorfahren und Nachkommen tragen leibliche und Adoptiveltern. Stiefelternteil und
   Pflegeelternteil tragen die Linie nicht. Vater ist der männliche Elternteil, der leibliche vor dem Adoptivvater.
 - **Gilt seit:** App 3.19.0; Ausgewählte Personen App 3.21.0
+- **Ab App 3.33.0:** die Auswahl **Stammbaum einer Person** (Vorfahren und ihre Familien) in Buch und Seiten: die
+  Personen des Geschenkausschnitts der gewählten Person mit der Wahl **Familien der Vorfahren bis**
+  ([A7.9.1](#A7.9.1)); die Familienkapitel laufen nach Generationen von den ältesten Vorfahren. Der Titel des Buchs
+  ist „Stammbaum von Name“. In der Familie eines Kapitels kann auch ein Kind außerhalb des Ausschnitts genannt sein.
 
-<!-- zdroj: app:src/lineage.ts selection, :279 isDescentLink · strings.ts book.dlg.kind, book.dlg.kindHint -->
+<!-- zdroj: app:src/lineage.ts selection, :279 isDescentLink · strings.ts book.dlg.kind, book.dlg.kindHint · 3.33.0: app:src/book-model.ts kind 'gift' (giftCutIds, giftLevels: generace od nejstarších), src/book-options.ts titleGift, src/ui/book-ui.ts giftDepth, commity 6408f8f9, 040aaaaf · dirigent:prace/1126-app-093-darovat-rodokmen (B5: kniha jmenuje i dítě mimo výřez) -->
 
 <a id="A7.5"></a>
 ## A7.5 Familienseiten und Seiten des Stammbaums
@@ -179,10 +153,26 @@ Registern der Personen, Familien, Nachnamen und Orte.
 - **Familienseiten:** eine oder mehrere Stammlinien ([A4](A4-surnames-and-families.md)).
 - **Seiten des Stammbaums:** **Seiten für den ganzen Stammbaum** (alle Stammlinien und Weitere Familien),
   **Ausgewählte Personen**, Vorfahren einer Person mit gewählter Zahl der Generationen.
-- Schutz lebender Personen und Quellen nach [A7.2](#A7.2); Standard Initialen + Geburtsjahr.
+- Schutz lebender Personen und Quellen nach [S11.2](S11-protecting-living-people.md#S11.2); Standard aus den
+  Einstellungen ([S11.3](S11-protecting-living-people.md#S11.3)).
+- Eine geschützte lebende Person hat keine eigene Seite und keinen Link; im Register steht sie unter dem geschützten
+  Namen.
 - **Gilt seit:** Familienseiten App 3.20.0; Seiten des Stammbaums App 3.21.0
+- **Ab App 3.33.0:** die Option **Häuser**: Häuser mit Geschichte, das Häuserverzeichnis und eine Seite für jedes Haus
+  ([S10.10](S10-houses.md#S10.10)), beim Haus auch die Erzählung (auch ein Entwurf, ohne Etikett), die Bilder des
+  Hauses und des Ortes und ein Kartenausschnitt mit der Lage ([S10.14.2](S10-houses.md#S10.14.2),
+  [S10.7.1](S10-houses.md#S10.7.1), [S10.3.4](S10-houses.md#S10.3.4)). Bei der Option **Häuser** steht der Schalter
+  **Erzählungen über Häuser mit lebenden Personen** (standardmäßig an); aus, lässt er eine Erzählung weg, in der eine
+  lebende Person vorkommt. Angeboten nur, wenn die Hausseiten eine solche Erzählung haben. Ein Entwurf der Erzählung
+  einer Person oder eines Paares steht in den Seiten ohne die Marke **Entwurf** ([A7.8](#A7.8)).
+- **Ab App 3.33.0:** der Schutz lebender Personen wie im Buch ([A7.4](#A7.4)): der Block **Schutz lebender
+  Personen**, die Wahl gemeinsam mit dem Buch, sonst der Standard aus den Einstellungen; mit Alle Angaben warnt der
+  Dialog, dass die Seiten Angaben Lebender tragen werden. Das Fenster **Familienseiten** in der App hat die Wahl in der
+  Leiste **Schutz: {Stufe} ▾**; Fenster und Druck folgen ihr, und sie wird nicht zurückgeschrieben
+  ([S11.4](S11-protecting-living-people.md#S11.4)). Der Schalter **Lage und Karte der Häuser** ist aus den
+  Einstellungen vorausgefüllt ([S10.3.4](S10-houses.md#S10.3.4)).
 
-<!-- zdroj: app:src/family-pages.ts · strings.ts familyPages.menuItem, familyPages.treePages, familyPages.treePagesAction, familyPages.indexTitle · spec 026 · CHANGELOG.cs.md 3.20.0, 3.21.0 -->
+<!-- zdroj: app:src/family-pages.ts · strings.ts familyPages.menuItem, familyPages.treePages, familyPages.treePagesAction, familyPages.indexTitle · spec 026 · CHANGELOG.cs.md 3.20.0, 3.21.0 · 3.33.0 vyprávění: app:28099151 src/family-pages.ts houseStoriesLiving, src/family-pages-html.ts setStoryHouses, coupleChapterHtml bez draftTag, src/house-page.ts storyLiving, src/ui/book-ui.ts syncPages book-house-stories, src/book-memory.ts PagesChoices.houseStoriesLiving · chráněná osoba bez stránky: src/family-pages.ts isProtectedPerson · 3.33.0 ochrana: app:355a550d src/ui/book-ui.ts, src/ui/family-pages-ui.ts windowPagesPrivacyPreset, setWindowPagesMode, strings.ts familyPages.privacyWarn, privacy.compactPrefix · 0ad8f5e9 windowPrintFooterCss · přepínač: app:51223455 -->
 
 <a id="A7.5.1"></a>
 ### A7.5.1 Geschichte auf der Zeitleiste der Stammlinie
@@ -217,8 +207,8 @@ Erzählung, Lebensorte auf der Karte, den Lebenslauf mit Geschichte, Ausschnitte
 den Abschnitt **Für Forschende**.
 
 - **Als HTML speichern** erzeugt eine einzige eigenständige Datei, die sich offline in jedem Browser öffnet. Die
-  Gruppen des Inhalts und der Schutz lebender Personen lassen sich wählen ([A7.2.1](#A7.2.1)); die Auswahl wird
-  gespeichert.
+  Gruppen des Inhalts und der Schutz lebender Personen lassen sich wählen
+  ([S11.3](S11-protecting-living-people.md#S11.3)); die Auswahl wird gespeichert.
 - **Ab App 3.28.0:** im Fenster der App führt **◎ Weg der Vorfahren auf der Karte ›** zum Weg der Vorfahren der
   Person in der Migration im Zeitverlauf ([A6.5.4](A6-views.md#A6.5.4)). Die gespeicherte Seite hat ihn nicht.
   Er steht im Abschnitt **Lebensorte**; eine Person mit höchstens einem eigenen Ort, die Vorfahren auf der Karte hat,
@@ -228,10 +218,22 @@ den Abschnitt **Für Forschende**.
   Foto**, die gespeicherte Seite den Link **Ganzes Foto**, wenn die Datei dieses Foto enthält. ⋯ **Weitere Aktionen**
   bietet **Porträtausschnitt bearbeiten** ([A12.3](A12-portrait-and-couple-photo.md#A12.3),
   [A12.6](A12-portrait-and-couple-photo.md#A12.6)).
+- **Ab App 3.33.0:** eine noch nicht freigegebene Erzählung der Forschung trägt die Marke **Entwurf** nur in der
+  Personenseite im Fenster der App. Die gespeicherte Seite gibt sie genauso wie eine freigegebene Erzählung, ohne
+  Marke; ebenso die Erzählung eines Paares und ihren Link ([A7.8](#A7.8)).
+- **Ab App 3.33.0:** das Fenster der Personenseite hat in der Leiste vor **Drucken** die Wahl **Schutz: {Stufe} ▾**
+  (auf dem Telefon der erste Eintrag von **⋯**), nur wenn auf der Seite Lebende sind. Sie beginnt mit der Wahl aus
+  dem Speichern der Personenseite, sonst mit dem Standard aus den Einstellungen; Fenster und Druck folgen ihr. Der
+  Druck einer geschützten Seite hat in der Fußzeile „geschützt: {Stufe}“. **Als HTML speichern** hat den Block
+  **Schutz lebender Personen** nach dem Dateinamen und die Zeile „Betrifft nur lebende Personen: …“; ohne Lebende
+  beginnt es mit Alle Angaben ([S11.4](S11-protecting-living-people.md#S11.4)).
+- **Ab App 3.33.0:** im Ansichtsmodus öffnet sich die Seite mit der Schaltfläche **Personenseite** im Lesedetail der
+  Person und ist ohne Bearbeiten, Aktionen der Forschung und Prüfung der Person; Speichern und Drucken bleiben
+  ([A9.9.1](A9-using-the-app.md#A9.9.1)).
 - **Bedienung:** Angebot der Personenkarte, **Personenseite**; auch aus dem Fächer.
 - **Gilt seit:** App 3.18.0
 
-<!-- zdroj: app:src/person-page.ts · strings.ts personPage.save, fan.personPage · CHANGELOG.cs.md 3.18.0 · 3.28.0: app:src/person-page-map.ts pp-map-path (jen mode app), src/ui/person-page-ui.ts personPageMapPath, commit 34e82d43 · mapPathRowHtml (bez oddílu Místa života), commit caea192a -->
+<!-- zdroj: app:src/person-page.ts · strings.ts personPage.save, fan.personPage · CHANGELOG.cs.md 3.18.0 · 3.28.0: app:src/person-page-map.ts pp-map-path (jen mode app), src/ui/person-page-ui.ts personPageMapPath, commit 34e82d43 · mapPathRowHtml (bez oddílu Místa života), commit caea192a · 3.33.0: app:28099151 src/person-page.ts storyDraftTagged (c.app a links app), draftTag, coupleChapterHtml draftTag, coupleChapterLinkTip · app:43794e42 src/__tests__/couple-story-chapter.test.ts · app:d3e9cdfd e2e/person-page.spec.ts · ochrana: app:355a550d src/ui/person-page-ui.ts:718 (getPersonPageExport, jinak Nastavení), pv-compact, src/person-page.ts personPageExportPrivacy, strings.ts privacy.windowLine, personPage.privacyWho · 0ad8f5e9 windowPrintFooterCss · režim prohlížení: app:73ab67d1 src/person-page.ts ctx.browse, src/ui/person-read-ui.ts (Stránka osoby) -->
 
 <a id="A7.7"></a>
 ## A7.7 Gespeichertes HTML (eigenständige Datei)
@@ -242,10 +244,20 @@ Installation öffnet. **Als App exportieren** in **Alle Stammbäume exportieren*
 - Eine solche Datei hat einen eigenen Speicher im Browser. Mit der App auf stromapp.info wird sie **nicht
   synchronisiert**; Änderungen bewahrt **Datei speichern** (lädt eine Kopie herunter), und in die Web-App kommen sie
   per Import (**Aus HTML-Datei**).
-- **Grenzen:** die Datei schützt in der Grundeinstellung lebende Personen (Initialen, [A7.2.1](#A7.2.1)).
+- **Grenzen:** die Datei schützt in der Grundeinstellung lebende Personen (Initialen,
+  [S11.3](S11-protecting-living-people.md#S11.3)).
 - **Gilt seit:** App 1.0.0
+- **Ab App 3.33.0:** die Standardstufe kommt aus den Einstellungen, auch bei **Als App exportieren** für alle
+  Stammbäume (vorher Alle Angaben). Eine geschützte Datei trägt die Markierung
+  ([S11.6](S11-protecting-living-people.md#S11.6)). Ein Stammbaum mit einem Haus mit Lage hat den Schalter **Lage und
+  Karte der Häuser**, aus den Einstellungen vorausgefüllt ([S10.3.4](S10-houses.md#S10.3.4)).
+- **Ab App 3.33.0:** der Schalter **Im Ansichtsmodus öffnen** („Die Datei öffnet sich ohne Bearbeiten und Prüfungen;
+  Bearbeiten lässt sich mit „Bearbeiten“ einschalten.“), beim Stammbaum, bei der Ansicht, der Person und allen
+  Stammbäumen. Standard ist aus, und er wird nicht gespeichert. An: die Datei öffnet sich im Ansichtsmodus
+  ([A9.9.3](A9-using-the-app.md#A9.9.3)); aus: wie bisher, nur zum Lesen mit der Leiste **Datei vorerst nur zum
+  Lesen**.
 
-<!-- zdroj: app:strings.ts importExport.app, importExport.appDesc, importExport.exportAllApp, importExport.fromHtml, embeddedMode.* · src/ui/import-export.ts -->
+<!-- zdroj: app:strings.ts importExport.app, importExport.appDesc, importExport.exportAllApp, importExport.fromHtml, embeddedMode.* · src/ui/import-export.ts · 3.33.0: app:11d35186 src/ui/encryption-ui.ts exportPresetPrivacy (html: Nastavení), src/export.ts exportAllAsApp · 47500acc privacy · 51223455 src/ui/encryption-ui.ts setupExportHouseLocation, index.html export-house-location · 539a937f src/ui/encryption-ui.ts setupExportViewMode, readExportViewMode, src/export.ts exportApp, exportFocusAsApp, exportAllAsApp viewMode, strings.ts viewMode.exportSwitch, exportHint, banner -->
 
 <a id="A7.8"></a>
 ## A7.8 Erzählungen
@@ -275,5 +287,223 @@ geschrieben. Sie ist keine Quelle: Die Fakten belegen Quellen, die Erzählung gi
   - in einer GEDCOM-Datei steht die Erzählung im eigenen Tag `_STORY`, nicht in einer Notiz.
 - **Bedienung:** Menü der Personenkarte → **Erzählung**; Person bearbeiten → Abschnitt **Erzählung**.
 - **Gilt seit:** App 2.8.0; Erzählungen von Paaren und die Personenseite 3.18.0; im Familienbuch 3.19.0
+- **Ab App 3.33.0:** die Marke **Entwurf** gibt es nur in der App. Die gespeicherte Personenseite ([A7.6](#A7.6)) und
+  die Familienseiten ([A7.5](#A7.5)) geben einen Entwurf genauso wie eine freigegebene Erzählung, ohne Marke. Das Buch
+  kennzeichnet einen Entwurf nicht; **In der Forschung freigeben** steht nur im Fenster des Buchs, nicht in der
+  gespeicherten Datei. Zur Erzählung über ein Haus siehe [S10.14.2](S10-houses.md#S10.14.2).
 
-<!-- zdroj: app:src/story-text.ts:1 storyProseHtml (odstavce, ##, -, **, *) · src/ui/person-modal.ts:662 fillStoryFields · index.html pm-story-section · src/book-blocks.ts:594 storyBlock · src/book.ts proseHtml · src/person-page.ts · src/ged-exporter.ts:449 pushStory _STORY · strings.ts story.* · commit 52000825 (aplikace 2.8.0) · CHANGELOG.cs.md 3.18.0, 3.22.0 -->
+<!-- zdroj: app:src/story-text.ts:1 storyProseHtml (odstavce, ##, -, **, *) · src/ui/person-modal.ts:662 fillStoryFields · index.html pm-story-section · src/book-blocks.ts:594 storyBlock · src/book.ts proseHtml · src/person-page.ts · src/ged-exporter.ts:449 pushStory _STORY · strings.ts story.* · commit 52000825 (aplikace 2.8.0) · CHANGELOG.cs.md 3.18.0, 3.22.0 · 3.33.0: app:28099151 src/person-page.ts storyDraftTagged, draftTag, coupleChapterHtml draftTag · src/book-blocks.ts storyBlock (bez štítku, approve z extras), src/book.ts extras („on the screen only, never in a saved file“) -->
+
+<a id="A7.9"></a>
+## A7.9 Stammbaum verschenken
+
+**Stammbaum verschenken…** bereitet für eine Person (die beschenkte Person) oder ein Paar eine ZIP-Datei mit ihrem
+Teil des Stammbaums vor: die Vorfahren, die Familien um sie und den eigenen Haushalt, nicht den ganzen Stammbaum des
+Eigentümers. Der Assistent hat sechs Schritte: **Für wen**, **Wer dazugehört** ([A7.9.1](#A7.9.1)), **Lebende
+Personen** ([A7.9.2](#A7.9.2)), **Inhalt des Pakets** ([A7.9.3](#A7.9.3)), **Begleitbrief** ([A7.9.4](#A7.9.4)) und
+**Vorschau und erstellen**.
+
+- Die Startperson des Ausschnitts ist die beschenkte Person; die App im Paket öffnet sich bei ihr, im Ansichtsmodus
+  ([A9.9.3](A9-using-the-app.md#A9.9.3)). Die Daten des Stammbaums ändern sich nicht; der Ausschnitt ist nur der
+  Umfang der Ausgabe, kein neuer Stammbaum.
+- **Für wen:** **Eine Person**, **Ein Paar** (ein Paket für zwei; die zweite Person wird als Partner aus dem
+  Stammbaum vorgeschlagen) oder **Personenliste oder Auswahl** ([A7.9.5](#A7.9.5)). Die Aktion wird nur bei einer
+  Person angeboten, die im Stammbaum mindestens Eltern, einen Partner oder ein Kind hat.
+- **Direkt zur Vorschau ›** springt zu Schritt 6 mit den Standardeinstellungen oder den Einstellungen vom letzten
+  Mal; jeder Schritt lässt sich auch danach ändern.
+- Das Paket entsteht ganz im Browser; nichts wird gesendet. Am Computer wird die ZIP-Datei nach dem Erstellen sofort
+  heruntergeladen; auf dem Telefon nicht von selbst, dort gibt es **Teilen…** und **In „Dateien“ sichern**. Lässt der
+  Browser das Herunterladen nicht zu, geht **Erneut herunterladen** ohne neues Erstellen, solange das Fenster offen
+  ist.
+- Vor dem Erstellen wird geprüft, ob der Speicher des Browsers reicht ([A9.7.1](A9-using-the-app.md#A9.7.1)). Geht
+  der Speicher aus, entsteht nichts und der Assistent bietet **Ohne Fotos versuchen** oder **Ohne App** an.
+- Die Einstellungen (Ausschnitt, lebende Personen, Inhalt, Brief) werden bei der Person oder dem Paar auf diesem
+  Gerät gespeichert, nicht in den Daten des Stammbaums und nicht im Export. Das nächste Paket für sie beginnt damit
+  (**Einstellungen vom letzten Mal**; **Mit Standard neu beginnen**) und sagt, wie viele Personen seitdem zum
+  Ausschnitt dazugekommen oder weggefallen sind. Das Menü der Person zeigt bei der Aktion das Datum des letzten
+  Pakets.
+- **Bedienung:** das Menü der Personenkarte (rechte Maustaste, auf dem Telefon langes Drücken) und ⋯ auf der
+  Personenseite: **Stammbaum verschenken…**; **Aktionen › Für die Familie › Stammbaum verschenken…**; im Fenster
+  **In Familien aufteilen** bei **Sicht einer Person** „Nur für eine Person, ohne den Baum zu teilen: **Stammbaum
+  verschenken…**“ ([A14.4](A14-trees-and-structure.md#A14.4)); das Menü einer Personenliste und einer Auswahl:
+  **Jeder Person einen Stammbaum schenken…**; Export, Umfang **Stammbaum einer Person…**, Link **Ganzes
+  Geschenkpaket…** ([A7.9.6](#A7.9.6)). Im gespeicherten HTML und im Geschenk wird die Aktion nicht angeboten. Im
+  Ansichtsmodus der eigenen App bleibt sie in **Aktionen › Für die Familie**, in ⋯ auf der Personenseite und auf dem
+  Telefon in **Mehr**, nicht im Lesedetail der Person ([A9.9.1](A9-using-the-app.md#A9.9.1)).
+- Ein Stammbaum mit einem Haus mit Lage hat im Schritt **Inhalt des Pakets** den Schalter **Lage und Karte der
+  Häuser**, aus den Einstellungen vorausgefüllt ([S10.3.4](S10-houses.md#S10.3.4)).
+- **Gilt seit:** App 3.33.0
+
+<!-- zdroj: app:src/ui/gift-tree-ui.ts (canGiftTree, giftMenuMeta, giftDownload jen na počítači, Sdílet/Uložit do Souborů na telefonu, confirmMemoryForOutput, GiftOutOfMemory → Zkusit bez fotek / Bez aplikace) · src/gift-guide.ts giftHasFamily, giftGuideStart, giftSuggestedPartner · src/gift-memory.ts (localStorage strom.gift.{treeId}, nikdy v datech) · src/gift-tree.ts giftCutData (defaultPersonId = obdarovaný) · src/ui/context-menu.ts gift-tree, src/ui/person-page-ui.ts, index.html Pro rodinu, src/ui/split-families-ui.ts splitfam-gift, src/ui/selection-picker-ui.ts, src/ui/person-list-hooks.ts · strings.ts giftTree.menu, title, stepNames, fast, menuList, splitLead, guide.mode, guide.lastH, restart, guide.cutChanged, make.share, make.saveFiles, make.downloadAgain, make.withoutApp, make.tryWithoutPhotos, review.local · dirigent:spec/093 K1.1, K2.4, K5.1, K5.4, K5.5 · dirigent:prace/1126-app-093-darovat-rodokmen (rozhodnutí B3) · přepínač: app:51223455, 6ec8204e src/ui/gift-tree-ui.ts:752, :1362 (outputHouseLocation.housesSwitch, dataSwitchHint) · režim prohlížení: app:539a937f src/export.ts buildFocusAppBlob viewMode: true, index.html body.view-mode #actions-gift-row, src/ui/person-page-ui.ts isBrowseOwn, bottom-sheet.ts sheet-gift !viewMode, context-menu.ts větev isBrowse bez gift -->
+
+<a id="A7.9.1"></a>
+### A7.9.1 Wer dazugehört (der Ausschnitt)
+
+Der Ausschnitt ist ein Teil des Stammbaums aus der Sicht der beschenkten Person.
+
+| Immer im Ausschnitt | Nicht im Ausschnitt |
+|---|---|
+| die beschenkte Person, ihre Partner und alle ihre Nachkommen mit Partnern | die Vorfahren der Partner (der Partner der beschenkten Person und der Partner der Vorfahren) |
+| ihre Geschwister mit allen Nachkommen und deren Partnern | Personen, die mit der beschenkten Person nur über Partner verbunden sind |
+| alle vorhandenen direkten Vorfahren und ihre Partner | Personen ohne Verbindung zur beschenkten Person (getrennte Teile des Stammbaums) |
+| die Geschwister jedes Vorfahren mit Partnern (ohne Familie, wenn die Tiefe sie nicht nimmt) | Platzhalterpersonen |
+| die Stiefkinder der beschenkten Person (Kinder ihrer Partner) mit ihren Familien | |
+
+- **Familien der Vorfahren bis** (Tiefe): **Niemand** · **Cousins** (Geschwister der Eltern mit ihren Familien) ·
+  **Cousins 2. Grades** (auch Geschwister der Großeltern mit ihren Familien) · **Alle** (alle Blutsverwandten der
+  Vorfahren). Standard ist Cousins 2. Grades. Die Familie eines Geschwisters eines Vorfahren sind alle seine
+  Nachkommen und die Partner aller von ihnen.
+- **Familien der Geschwister der Vorfahren:** die Familie jedes Geschwisters eines Vorfahren lässt sich einzeln
+  anhaken oder abhaken, auch über die Tiefe hinaus; ein abgehaktes Geschwister bleibt allein mit Partnern im
+  Ausschnitt. Dasselbe in der Vorschau aus dem Menü der Karte (**Familie entfernen…**, **Familie hinzufügen…**). Bei
+  einem Halbgeschwister eines Vorfahren nennt die Zeile seinen anderen Elternteil.
+- Die Linie der Vorfahren und Nachkommen läuft über leibliche und Adoptiveltern, nicht über Stief- und Pflegeeltern
+  ([A7.4.1](#A7.4.1)).
+- Ein Paar: der Ausschnitt ist die Vereinigung der Ausschnitte beider.
+- **Grenzen:** eine Person ohne Vorfahren im Stammbaum hat einen Ausschnitt nur aus sich, Partnern und Nachkommen;
+  der Assistent sagt es und die Tiefe wird nicht verwendet. Einen Ausschnitt ab 600 Personen meldet der Assistent
+  mit einer Schätzung der Paketgröße.
+- **Bedienung:** der Schritt **Wer dazugehört**: die Vorschau mit der Zahl der Personen und Generationen,
+  **Familien der Vorfahren bis**, **Familien der Geschwister der Vorfahren**.
+- **Gilt seit:** App 3.33.0
+
+<!-- zdroj: app:src/gift-tree.ts recipientCut (familySet up all, down all, width cousins, cousins = hloubka, spouses 'spouses', siblingFamilies = výjimky), stepchildrenOf (D5), giftCutIds (pár = sjednocení), giftBranchCandidates (half, otherParentId), GIFT_DEFAULT_DEPTH = 2 · src/lineage.ts familySet (sourozenci linie vždy, potomci předků do degree + 1, partneři krve), addDescendants, descentParents · src/__tests__/gift-tree.test.ts (hloubky, předci partnerů, ostrov) · strings.ts giftTree.cut.depthH, depth, depthDesc, branchesH, branchesNote, menuRemove, menuAdd, noAncestors, outLine, otherParent, largeLead · src/ui/gift-tree-ui.ts (≥ 600 osob) · dirigent:spec/093 K1.2, K1.3, K1.4 -->
+
+<a id="A7.9.2"></a>
+### A7.9.2 Lebende Personen im Geschenk
+
+Der Schutz lebender Personen ([S11.1](S11-protecting-living-people.md#S11.1),
+[S11.2](S11-protecting-living-people.md#S11.2)) wird einmal über den Ausschnitt angewandt, und alle Teile des Pakets
+(App, Seiten, Buch, Fächer, GEDCOM und Begleitbrief) bekommen dieselben geschützten Daten. Was in einem Teil verborgen
+ist, steht in keinem anderen.
+
+- **Der Haushalt der beschenkten Person ist immer vollständig:** die beschenkte Person, ihre Partner außer
+  geschiedenen und getrennten, und ihre Kinder. Bei einem Paar beide und die Kinder jedes von ihnen. Stiefkinder
+  gehen nur als Ausnahme vollständig hinein.
+- **Ausnahmen:** eine in der Liste **Lebende im Stammbaum** angehakte Person ist vollständig (angehakt =
+  vollständig).
+- **Übrige Lebende:** die Schutzstufen mit denselben Namen und in derselben Reihenfolge wie überall
+  ([S11.2](S11-protecting-living-people.md#S11.2)). Sie beginnen mit dem Standard aus **Einstellungen › Daten und
+  Datenschutz › Schutz lebender Personen in Ausgaben** ([S11.3](S11-protecting-living-people.md#S11.3)) mit „Standard
+  aus den Einstellungen“ und einem Link in die Einstellungen. Eine gemerkte Wahl für diese Beschenkten hat „zuletzt
+  für diesen Stammbaum“; beim ersten Mal steht das nicht da.
+- **Bei vollständig gezeigten Lebenden** lässt sich jede Art abschalten:
+
+| Art | Standard | Was das Abschalten entfernt |
+|---|---|---|
+| **Geburtsdaten** | ja | das Datum von Geburt und Taufe; das Jahr bleibt |
+| **Adressen und Wohnorte** | ja | die Adressen von Geburt, Tod und Ereignissen, die Adresse des Paares, Wohnsitz- und Volkszählungsereignisse |
+| **Kontakte (E-Mail, Telefon)** | nein | die E-Mails der Person ([S6.9](S6-tree-from-another-program.md#S6.9)), Notizzeilen mit einer E-Mail, eigene Zeilen eines anderen Programms (darin Telefonnummern) |
+| **Fotos** | ja | Porträt und Anhänge der Person |
+| **Notizen und Geschichten** | nein | Notizen, Erzählungen, die offene Frage |
+| **Konfession** | ja | die Angabe der Konfession ([R3.11](R3-verification-and-citation.md#R3.11)) und Riten: Taufe, Firmung, Erstkommunion, Bar und Bat Mizwa, Weihe |
+| **Quellen mit persönlichen Angaben** | ja | die Zitate der Person und ihrer Ereignisse |
+
+- **Bei Verstorbenen:** **Todesursachen**, **Notizen und Geschichten**, **Quellen und ihre Scans**; standardmäßig
+  alles behalten. Die Quellen der Verstorbenen bleiben auch beim Schutz lebender Personen.
+- Standardmäßig trägt der Haushalt der beschenkten Person also Adressen, aber keine E-Mails, Telefonnummern und
+  Notizen; die übrigen Lebenden nach den Einstellungen (ohne Änderung in den Einstellungen Initialen und Geburtsjahr). Kürzt der Schutz bei Lebenden etwas, sagt es der
+  Begleitbrief in der Fußzeile.
+- Ohne Fotos (Schritt 4) verschwinden Fotos, Anhänge und Quellenausschnitte bei allen Personen. Die
+  Forschungswerkstatt kommt nie ins Geschenk ([A7.3](#A7.3)).
+- **Bedienung:** der Schritt **Lebende Personen**: **Lebende im Stammbaum**, **Übrige Lebende**, **Bei vollständig
+  gezeigten Lebenden**, **Bei Verstorbenen**.
+- **Gilt seit:** App 3.33.0
+
+<!-- zdroj: app:src/gift-tree.ts defaultGiftPrivacy (others initials; sensitive contacts:false, notes:false, ostatní true; dead vše true), giftHouseholdIds (bez rozvedených a odloučených; pár jen oba; děti každého), giftProtectedData (jednou před výstupy, keepDeceasedSources, stripResearchWork, stripMedia bez fotek), giftShortensLiving · src/privacy.ts LivingSensitive (komentář druhů), maskSensitive, maskSensitiveCouple, maskEvent, keepsEvent RELIGION_EVENTS, RESIDENCE_EVENTS, BIRTH_DATE_EVENTS, maskDeceased · strings.ts giftTree.guide.livingH, checkedFull, othersH, sensitiveH, sensitive, deadH, dead, giftTree.cover.shortened · test/vysledek-1126-app-093.md (Soukromí K6.2, K6.4) · dirigent:spec/093 K6.1–K6.4 · 3.33.0 názvy a pořadí: app:bda4fd2c src/ui/gift-tree-ui.ts (PRIVACY_ORDER, privacyModeLabel, originTree) · dirigent:spec/151 Okrajové případy (dárek jen názvy a pořadí) · app:fbbe874d src/ui/gift-tree-ui.ts othersDefault SettingsManager.getOutputPrivacy(), privacyOriginHtml (memory → tree, Nastavení → settings) -->
+
+<a id="A7.9.3"></a>
+### A7.9.3 Inhalt des Pakets
+
+Die ZIP-Datei `Stammbaum – <Name> – <Jahr>.zip` enthält den Ordner `Stammbaum – <Name>`:
+
+| Datei | Was es ist |
+|---|---|
+| `Hier beginnen.html` | der Begleitbrief mit Wegweiser ([A7.9.4](#A7.9.4)); immer dabei |
+| `Stammbaum (App).html` | die Strom-App mit dem Ausschnitt in einer Datei ([A7.7](#A7.7)); öffnet sich offline bei der beschenkten Person im Ansichtsmodus mit Begrüßung und Nachricht. **Bearbeiten** schaltet das Bearbeiten ein; Änderungen bleiben nur in diesem Browser ([A9.9.3](A9-using-the-app.md#A9.9.3)) |
+| `Familienseiten/` | die Seiten des Ausschnitts ([A7.5](#A7.5)) |
+| `Familienbuch.html` | das Buch des Ausschnitts zum Drucken ([A7.4](#A7.4)); PDF über den Druck im Browser |
+| `Ahnenfächer.svg`, `.png` | die direkten Vorfahren der beschenkten Person in einem Bild, 3 bis 10 Generationen; bei einem Paar ein Fächer für jeden. Jeder Vorfahre hat einen Namen, in den äußeren Ringen in kleiner Schrift zum Lesen beim Vergrößern ([A6.4.3](A6-views.md#A6.4.3)) |
+| `Für andere Programme/Stammbaum.ged` | der Ausschnitt im GEDCOM-Format |
+
+- Jeder Teil außer dem Begleitbrief lässt sich abschalten; standardmäßig sind alle an, mit Fotos. Der Assistent
+  zeigt eine Schätzung der komprimierten Größe, auch ohne Fotos und ohne App.
+- Das Buch hat die Bucheinstellungen ([A7.4](#A7.4), **Bucheinstellungen…**), der Fächer sein Aussehen (**Aussehen des
+  Fächers…**).
+- Die Dateinamen sind in der Sprache des Begleitbriefs; der Name der ZIP-Datei lässt sich in Schritt 6 ändern.
+- **Grenzen:** auf dem Mac entpackt der Finder die ZIP-Datei richtig; das Werkzeug `unzip` im Terminal kann Namen
+  mit diakritischen Zeichen nicht.
+- **Bedienung:** der Schritt **Inhalt des Pakets**: **Teile des Pakets**, **Fotos** (**Mit Fotos** / **Ohne
+  Fotos**), **Inhalt der ZIP-Datei**.
+- **Gilt seit:** App 3.33.0
+
+<!-- zdroj: app:src/gift-package.ts giftFileNames (složka, Začít zde, aplikace, stránky, kniha, vějíř na osobu u páru, Pro jiné programy/Rodokmen.ged), buildGiftPackage, estimateGiftSize · src/gift-tree.ts defaultGiftParts · src/filenames.ts unicodeFileName · strings.ts giftTree.files, giftTree.pkg.part, partsH, photosH, bookSettings, fanLook, zipH, zipNote, review.fileName · test/vysledek-1126-app-093.md (ZIP rozbalený ditto, macOS unzip) · dirigent:spec/093 K5.2, K5.3 · režim prohlížení: app:539a937f src/export.ts buildFocusAppBlob viewMode: true, src/ui/gift-tree-ui.ts review.appBrowse, dirigent:spec/153 K2.1 -->
+
+<a id="A7.9.4"></a>
+### A7.9.4 Begleitbrief (Hier beginnen)
+
+`Hier beginnen.html` ist die erste Seite des Pakets: die Nachricht, Zahlen aus dem Stammbaum und der Wegweiser.
+
+- **Nachricht:** eine Vorlage nach Sprache und Motiv, frei änderbar (**Vorlage erneut einfügen**). Der Platzhalter
+  der Anrede in der Nachricht (cs `[oslovení]`, en `[name]`, de `[Name]`, pl `[imię]`) wird durch die **Anrede**
+  ersetzt; Standard ist der Vorname, bei einem Paar beide. Dazu **Unterschrift** (erscheint im Brief und beim Öffnen
+  der App) und **Datum** (standardmäßig heute).
+- **Sprache des Briefs:** Tschechisch, Englisch, Deutsch, Polnisch; standardmäßig die Sprache der App. **Motiv:**
+  **Ohne Motiv** (Standard) oder **Weihnachten**.
+- **Der Stammbaum in Zahlen** sind Zahlen aus dem Ausschnitt, nicht aus dem ganzen Stammbaum: Zahl der Personen und
+  Generationen, ältester Vorfahr, Stammlinien, Orte und Weg der Familie, ältester Eintrag, Personen nach
+  Generationen.
+- **Inhalt des Pakets:** Wegweiser zu den Teilen mit Links; wer sie öffnet, ohne die ZIP-Datei zu entpacken,
+  bekommt eine Anleitung zum Entpacken.
+- Der Brief lässt sich auf A4 drucken.
+- **Bedienung:** der Schritt **Begleitbrief** mit Vorschau der Startseite; in Schritt 6 **Im Fenster öffnen**.
+- **Gilt seit:** App 3.33.0
+
+<!-- zdroj: app:src/gift-cover.ts buildGiftCover, giftFacts, giftLetterTemplate, giftDefaultSalutation, giftMessage (všechny čtyři tokeny) · strings.ts giftTree.salutationToken, template.none, template.xmas, cover.*, letter.langH, langName, motif, salutationH, messageH, reinsert, dateH, numbersH, guide.signature · dirigent:prace/1126-app-093-darovat-rodokmen (rozhodnutí A3, B3b tisk A4) · dirigent:spec/093 K7.1–K7.4 -->
+
+<a id="A7.9.5"></a>
+### A7.9.5 In Serie für eine Personenliste oder Auswahl
+
+Aus einer Personenliste ([A11](A11-lists-of-people.md)) oder Auswahl entsteht für jede Person ein eigenes Paket.
+
+- Die Tabelle **Beschenkte** zeigt jede mit Anrede, Zahl der Personen und der Lebenden. **Ehe- und Lebenspartner als
+  ein Paket** verbindet Paare. Eine Person, die im Stammbaum weder Eltern noch Partner noch Kind hat, bekommt kein
+  Paket.
+- Die Schritte 2–5 stellen alle zugleich ein; **Bearbeiten…** gibt einer Person eigene Einstellungen, **Zurück zu
+  gemeinsam** hebt sie auf. `[Name]` in der Nachricht wird durch die Anrede jeder beschenkten Person ersetzt.
+- Das Ergebnis ist eine ZIP-Datei `Stammbäume <Jahr>.zip` mit einer fertigen ZIP-Datei für jede Person oder jedes
+  Paar, oder einzelne ZIP-Dateien in einem gewählten Ordner (**In Ordner speichern…**). Die Pakete entstehen Person
+  für Person, damit der Speicher reicht; **Alle abbrechen** löscht auch das schon Erstellte. Ein Paket, das sich nicht
+  erstellen lässt, erscheint als Warnzeile; die übrigen entstehen.
+- Die Einstellungen werden bei jeder Person gespeichert.
+- **Grenzen:** Pakete in Serie entstehen nur am Computer; auf dem Telefon geht ein Paket für eine Person oder ein
+  Paar.
+- **Bedienung:** das Menü einer Personenliste und einer Auswahl: **Jeder Person einen Stammbaum schenken…**; im
+  Assistenten der Schritt **Für wen**, **Personenliste oder Auswahl**.
+- **Gilt seit:** App 3.33.0
+
+<!-- zdroj: app:src/gift-batch.ts · src/gift-package.ts buildGiftBatch, giftBatchFileName · src/ui/gift-tree-ui.ts (mode list jen mimo telefon, showDirectoryPicker, Zrušit vše maže zapsané) · src/ui/selection-picker-ui.ts (ne na telefonní liště), src/ui/person-list-hooks.ts · strings.ts giftTree.batch.*, guide.mode.list, guide.listPhoneWhy, guide.listPhoneNote, menuList · dirigent:prace/1126-app-093-darovat-rodokmen (B4: zrušení u složky smaže zapsané ZIPy) · dirigent:spec/093 K8.1–K8.3 -->
+
+<a id="A7.9.6"></a>
+### A7.9.6 Exportumfang Stammbaum einer Person
+
+Im Export hat **Was exportieren** die Wahl **Stammbaum einer Person…**: der Ausschnitt einer Person
+([A7.9.1](#A7.9.1)) in jedem Format, ohne Assistent.
+
+- Die Person ist die gerade fokussierte; eine andere lässt sich wählen. Die Tiefe **Familien der Vorfahren bis**
+  kommt aus dem letzten Geschenk dieser Person, sonst Cousins 2. Grades; die manuellen Ausnahmen bei Geschwistern der
+  Vorfahren verwendet der Export nicht.
+- Formate: **An Verwandte senden**, **App mit den Daten (HTML)**, **Datensicherung (JSON)**, **Poster**,
+  **Familienbuch**, **Verknüpfte Seiten**, **GEDCOM**, **Personentabelle (CSV)**. Die Ausgabe öffnet sich bei der
+  gewählten Person und zählt Beziehungen und Generationen von ihr aus.
+- Buch und Seiten bekommen die Auswahl **Stammbaum einer Person** ([A7.4.1](#A7.4.1)). Das Poster stellt die Ansicht
+  auf die gewählte Person und macht ein Poster der Ansicht.
+- Der Schutz lebender Personen ist die Wahl des Exports ([S11.3](S11-protecting-living-people.md#S11.3)) und gilt für
+  alle Lebenden, auch für den Haushalt der gewählten Person. Die Wahlen des Geschenks ([A7.9.2](#A7.9.2)) hat nur
+  **Ganzes Geschenkpaket…**, das den Assistenten mit derselben Person und Tiefe öffnet.
+- **Grenzen:** nur für den geöffneten Stammbaum.
+- **Bedienung:** Export › **Was exportieren** › **Stammbaum einer Person…**: **Stammbaum einer Person** (Wahl der
+  Person), **Familien der Vorfahren bis**, **Ganzes Geschenkpaket…**
+- **Gilt seit:** App 3.33.0
+
+<!-- zdroj: app:src/ui/import-export.ts showExportDialog (fokus), setExportPerson (hloubka z paměti daru), exportPersonCutIds (branches {}), renderExportScope (scope person jen aktivní strom), exportScoped, shareFromExportDialog, posterFromExportDialog, bookFromExportDialog (selection gift), exportPersonTreeJSON, exportTargetTreeApp (scopedExportData, defaultPersonId), openGiftFromExport · index.html data-person-ok · src/subtree.ts scopedExportData · strings.ts exportMenu.scopePerson, personPick, personFrom, personFull, *PersonDesc, familyPages.exportPages · dirigent:spec/093 K2.1–K2.4 -->

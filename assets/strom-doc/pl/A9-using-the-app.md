@@ -16,7 +16,7 @@ osoby; to, co dotyczy całego drzewa, jest na pasku narzędzi i w menu **Akcje**
 | Zadanie | Gdzie w aplikacji | Zasada |
 |---|---|---|
 | znaleźć osobę | pole **Szukaj osoby...** na pasku narzędzi | [A4.8](A4-surnames-and-families.md#A4.8) |
-| menu osoby | kliknięcie karty osoby albo Enter na karcie; na urządzeniu dotykowym długie naciśnięcie karty otwiera panel wysuwany od dołu z tymi samymi akcjami | [A6.1](A6-views.md#A6.1) |
+| menu osoby | kliknięcie karty osoby albo Enter na karcie; na urządzeniu dotykowym długie naciśnięcie karty otwiera panel wysuwany od dołu z tymi samymi akcjami; w trybie przeglądania szczegół osoby do czytania | [A6.1](A6-views.md#A6.1), [A9.9.1](#A9.9.1) |
 | Co wie badanie o osobie | menu osoby → **Badanie → Co wie badanie** | [S3.2](S3-what-the-research-knows.md#S3.2) |
 | źródła osoby | menu osoby → **Źródła** | [A3.6](A3-evidence-in-the-app.md#A3.6) |
 | źródła drzewa | **Akcje → Źródła** | [A3.1](A3-evidence-in-the-app.md#A3.1) |
@@ -37,6 +37,7 @@ osoby; to, co dotyczy całego drzewa, jest na pasku narzędzi i w menu **Akcje**
 | zasady i pojęcia | **Akcje → Jak działa Strom** | [A1.7](A1-the-app-in-brief.md#A1.7) |
 | powrót do osoby domyślnej drzewa | ⌂ na początku **W centrum**; klawisz H | [A6.1.6](A6-views.md#A6.1.6), [A9.8](#A9.8) |
 | działanie, które chwilę trwa | stan na przycisku (kółko i to, co się dzieje); długie działanie w powiadomieniu z postępem | [A9.7](#A9.7) |
+| drzewo tylko do odczytu, bez edycji, kontroli i działań badania | **Akcje → Tryb przeglądania**; **Ustawienia › Wyświetlanie drzewa › Tryb przeglądania dla tego drzewa**; na telefonie **Więcej → Tryb przeglądania**; z powrotem **Edytuj** na pasku narzędzi | [A9.9](#A9.9) |
 
 - **Granice:**
   - pozycje badania są tylko przy drzewie z badania; przyciski, które otwierają badanie, tylko na komputerze, na
@@ -45,7 +46,7 @@ osoby; to, co dotyczy całego drzewa, jest na pasku narzędzi i w menu **Akcje**
 - **Obsługa:** jak w tabeli.
 - **Obowiązuje od:** aplikacja 3.25.0 (podsumowanie; każde miejsce obowiązuje od wersji w swojej zasadzie)
 
-<!-- zdroj: app:index.html search input (search.placeholder) · src/renderer.ts card.onclick → UI.showContextMenu, klávesy Enter/Space · src/ui/bottom-sheet.ts (dlouhý stisk, menu.sectionView) · SPEC.md Long-press → bottom sheet · strings.ts search.placeholder, mobileMenu.more, menu.sectionView, map.tilesNotice, map.tilesNoticeOk, research.stop · cesty z pravidel A3.1, A3.6, A6, A6.5.2, A11 (od 3.30.0, index.html #actions-lists-row, bottom-sheet.ts sheet-lists), A12 (od 3.30.0, app:88859da2 person-modal.ts, 9a47896e relationships-panel.ts; tlačítka otočení fotky přesunuta do editoru), S1.4, S2.2, S3.2, S4.1, S4.4, A1.7 · okna: A6.8, S4.1.6 (app:4b1373a7 src/windows/window-controls.ts) · dolní lišta a Celá obrazovka: A9.5 (app:4b1373a7, commit bb5e4d12) · akce, která trvá: A9.7 (app:2d01dffd src/ui/busy.ts) -->
+<!-- zdroj: app:index.html search input (search.placeholder) · src/renderer.ts card.onclick → UI.showContextMenu, klávesy Enter/Space · src/ui/bottom-sheet.ts (dlouhý stisk, menu.sectionView) · SPEC.md Long-press → bottom sheet · strings.ts search.placeholder, mobileMenu.more, menu.sectionView, map.tilesNotice, map.tilesNoticeOk, research.stop · cesty z pravidel A3.1, A3.6, A6, A6.5.2, A11 (od 3.30.0, index.html #actions-lists-row, bottom-sheet.ts sheet-lists), A12 (od 3.30.0, app:88859da2 person-modal.ts, 9a47896e relationships-panel.ts; tlačítka otočení fotky přesunuta do editoru), S1.4, S2.2, S3.2, S4.1, S4.4, A1.7 · okna: A6.8, S4.1.6 (app:4b1373a7 src/windows/window-controls.ts) · dolní lišta a Celá obrazovka: A9.5 (app:4b1373a7, commit bb5e4d12) · akce, která trvá: A9.7 (app:2d01dffd src/ui/busy.ts) · režim prohlížení: A9.9 (app:37a1d381 src/ui/browse-mode-ui.ts, src/ui/person-read-ui.ts) -->
 
 <a id="A9.2"></a>
 ## A9.2 Elementy mają czytelną nazwę
@@ -81,8 +82,11 @@ dlaczego edycja nie jest możliwa i jak zakończyć śledzenie.
     jeszcze nie pytała, a badanie działa i przyjmuje zmiany ([S2.2](S2-edits-from-the-app.md#S2.2)).
 - **Obsługa:** aplikacja: menu osoby → **Zakończ śledzenie**; panel badania → **Zakończ śledzenie**.
 - **Obowiązuje od:** aplikacja 3.25.0
+- **Od aplikacji 3.33.0:** w trybie przeglądania śledzenie trwa dalej, ale bez panelu badania; zamiast menu osoby
+  jest szczegół do czytania bez **Edytuj** i **Zakończ śledzenie**. Pod wierszem **Tryb przeglądania** stoi
+  **Drzewo śledzi badania.** ([A9.9.1](#A9.9.1)).
 
-<!-- zdroj: app:src/ui/context-menu.ts (edit-following disabled + note, live-stop link), src/ui/bottom-sheet.ts (aria-disabled), src/ui/research-sync-ui.ts researchAskSendModeAfterFollow · strings.ts contextMenu.editFollowing, research.stop, treeSettings.askTitle · commity ffed0d42, cc26c35a, cf0352cd · CHANGELOG.cs.md 3.25.0 „Úpravy během sledování výzkumu“ · dirigent:spec/063-computer-use-usnadnit K1.4 -->
+<!-- zdroj: app:src/ui/context-menu.ts (edit-following disabled + note, live-stop link), src/ui/bottom-sheet.ts (aria-disabled), src/ui/research-sync-ui.ts researchAskSendModeAfterFollow · strings.ts contextMenu.editFollowing, research.stop, treeSettings.askTitle · commity ffed0d42, cc26c35a, cf0352cd · CHANGELOG.cs.md 3.25.0 „Úpravy během sledování výzkumu“ · dirigent:spec/063-computer-use-usnadnit K1.4 · 3.33.0: app:37371241 src/ui/research-ui.ts (isBrowse → live-panel pryč, syncLiveFollow dál), index.html #actions-browse-follow, context-menu.ts větev isBrowse · dirigent:spec/153 K1.3 -->
 
 <a id="A9.4"></a>
 ## A9.4 Agent w aplikacji
@@ -129,11 +133,14 @@ i akcje są w arkuszu **Więcej**.
     początkowego**) otwiera się bez pasków przeglądarki, ale ma własną, oddzielną pamięć; drzewo trafia do niej przez
     eksport i import. Aplikacja uruchomiona z ekranu początkowego tego wiersza nie ma.
   - Gdy przeglądarka pełny ekran odrzuci, okno zostaje bez zmian.
+- **Od aplikacji 3.33.0:** arkusz **Więcej** ma wiersz **Tryb przeglądania** pod **Cofnij** i **Ponów**. W trybie
+  przeglądania **Tryb przeglądania** jest pierwszy, bez **Cofnij**, **Ponów**, **Drzewo:**, badania i importu;
+  dolny pasek jest bez **＋** ([A9.9.1](#A9.9.1), [A9.9.2](#A9.9.2)).
 - **Obsługa:** dolny pasek; **Więcej → Widok**; **Więcej → Pełny ekran**.
 - **Obowiązuje od:** aplikacja 3.28.0 (do 3.27.0 dolny pasek miał **Oś czasu** zamiast **Tabeli**, a Tabela była
   w **Więcej → Widok**)
 
-<!-- zdroj: app:4b1373a7 index.html #bottom-bar (bb-view-family, bb-view-descendants, bottom-bar-fab edit-only, bb-view-table, bb-view-more) · src/ui/misc.ts:530–533 (active: table na liště; fan, map, timeline → Více) · src/breakpoints.ts isTabletOrMobile (≤ 1024 px), isPhoneBar, MQ_PHONE_LANDSCAPE · src/ui/bottom-sheet.ts blok 5 (Pohled: fan, map, timeline; rodRow jen isPhoneBar, ne timeline/map/table; fullscreenRow jen isTabletOrMobile, na šířku čtvrtá dlaždice) · src/ui/fullscreen.ts fullscreenOffer (fullscreenEnabled → enter/exit; iOS a ne standalone → ios-hint; jinak nic), toggleFullscreen (odmítnutí: okno beze změny) · src/file-copy.ts isIosDevice · src/pwa.ts isStandaloneDisplay · strings.ts mobileMenu.fullscreen, fullscreenExit, fullscreenIos, fullscreenIosText, menu.sectionView, viewModeSwitch.* · commit bb5e4d12 (dřív bb-view-timeline a v Pohledu Tabulka) · dirigent:spec/082-tester-3.28 K1.1, K1.3 · prace/1112-app-tester-328-telefon -->
+<!-- zdroj: app:4b1373a7 index.html #bottom-bar (bb-view-family, bb-view-descendants, bottom-bar-fab edit-only, bb-view-table, bb-view-more) · src/ui/misc.ts:530–533 (active: table na liště; fan, map, timeline → Více) · src/breakpoints.ts isTabletOrMobile (≤ 1024 px), isPhoneBar, MQ_PHONE_LANDSCAPE · src/ui/bottom-sheet.ts blok 5 (Pohled: fan, map, timeline; rodRow jen isPhoneBar, ne timeline/map/table; fullscreenRow jen isTabletOrMobile, na šířku čtvrtá dlaždice) · src/ui/fullscreen.ts fullscreenOffer (fullscreenEnabled → enter/exit; iOS a ne standalone → ios-hint; jinak nic), toggleFullscreen (odmítnutí: okno beze změny) · src/file-copy.ts isIosDevice · src/pwa.ts isStandaloneDisplay · strings.ts mobileMenu.fullscreen, fullscreenExit, fullscreenIos, fullscreenIosText, menu.sectionView, viewModeSwitch.* · commit bb5e4d12 (dřív bb-view-timeline a v Pohledu Tabulka) · dirigent:spec/082-tester-3.28 K1.1, K1.3 · prace/1112-app-tester-328-telefon · 3.33.0: app:539a937f src/ui/bottom-sheet.ts browseSheetRow, showMoreMenuSheet (browse), index.html body.browse-mode .bottom-bar-fab · dirigent:spec/153 K2.2 -->
 
 <a id="A9.6"></a>
 ## A9.6 Minimapę i legendę drzewa można zwinąć
@@ -345,10 +352,138 @@ Klawisze okna głównego aplikacji na komputerze. Na Macu obowiązuje ⌘ zamias
 - **Granice:**
   - przy otwartym oknie dialogowym obowiązują tylko Esc i klawisze tego okna;
   - ⌘1 / Ctrl+1 w karcie przeglądarki zwykle bierze przeglądarka (pierwsza karta);
+  - od aplikacji 3.33.0 w trybie przeglądania Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y oraz Delete lub Backspace na karcie
+    niczego nie zmieniają i pokazują **W trybie przeglądania drzewo się nie zmienia.** z **Edytuj**; Ctrl+S we
+    własnej aplikacji dalej zapisuje do pliku ([A9.9](#A9.9));
   - Tabela, okna i okna dialogowe mają też własne klawisze, przy swoich regułach (na przykład
     [A6.7.15](A6-views.md#A6.7.15), [A11](A11-lists-of-people.md)).
 - **Obsługa:** klawiatura; aplikacja nie ma przeglądu klawiszy, dymek ⌂ podaje jego klawisz.
 - **Obowiązuje od:** aplikacja 3.30.0 (przegląd; każdy skrót obowiązuje od wersji w swojej regule, H i ⌘1 / Ctrl+1 od
   3.30.0)
 
-<!-- zdroj: app:401eaca4 src/ui/misc.ts keydown (Esc a dialogStack; dialog otevřený → return; Alt+←/→ goBack/goForward, v Tabulce ne; Ctrl/⌘+F a „/“ toolbarSearchPicker.focusInput; ⌘S / Ctrl+S saveTreeCopy, ne isViewMode/isLocked; defaultFocusKey H a mod1 + defaultFocusKeyHeld; typing → return; Ctrl/⌘+Z, Shift+Z, Y; Delete/Backspace confirmDelete jen family/descendants, ne isReadOnly, ne isPersonLocked; + = − 0 ZoomPan) · app:b6df0770 spec 111 §6, §8 (přehled v aplikaci ne) -->
+<!-- zdroj: app:401eaca4 src/ui/misc.ts keydown (Esc a dialogStack; dialog otevřený → return; Alt+←/→ goBack/goForward, v Tabulce ne; Ctrl/⌘+F a „/“ toolbarSearchPicker.focusInput; ⌘S / Ctrl+S saveTreeCopy, ne isViewMode/isLocked; defaultFocusKey H a mod1 + defaultFocusKeyHeld; typing → return; Ctrl/⌘+Z, Shift+Z, Y; Delete/Backspace confirmDelete jen family/descendants, ne isReadOnly, ne isPersonLocked; + = − 0 ZoomPan) · app:b6df0770 spec 111 §6, §8 (přehled v aplikaci ne) · 3.33.0: app:33079eb9 src/ui/misc.ts Delete/Backspace isBrowse → guardEdit, performUndo, performRedo guardEdit -->
+
+<a id="A9.9"></a>
+## A9.9 Tryb przeglądania
+
+**Tryb przeglądania** pokazuje drzewo jako gotowy rodowód do czytania: bez edycji, kontroli i działań badania. Dane
+drzewa się przez to nie zmieniają. Tryb nie jest ochroną danych, tylko prostszym widokiem; osoby żyjące chroni
+w wynikach ochrona osób żyjących ([S11](S11-protecting-living-people.md)).
+
+- **Granice:**
+  - ukryta edycja: dodanie, edycja, usunięcie i przeciągnięcie osoby, **＋** na kartach i na dolnym pasku, **Cofnij**
+    i **Ponów**, edycja domów, źródeł, materiałów i list, import, upuszczenie pliku, scalanie, a w przełączniku drzew
+    **Nowe drzewo** i **Zarządzanie drzewami** (zostają tylko drzewa do przełączenia). Formularz edycji osoby się nie
+    otwiera; edycja wiersza w Tabeli otwiera szczegół osoby do czytania ([A9.9.1](#A9.9.1));
+  - ukryte kontrole i ich oznaczenia: **Kontrola drzewa** nie otwiera się ani klawiszem, ani odnośnikiem
+    ([A5](A5-tree-check.md)); karty nie mają oznaczeń stanu danych, blokady, sygnałów ani agenta; **Przegląd drzewa**
+    nie ma sekcji **Na czym się skupić** i **Jakość danych**; Tabela nie ma kolumn kontroli ([A9.9.1](#A9.9.1));
+  - ukryte działania badania: przycisk i menu **Badanie**, panel badania i każdy przycisk, który coś do badania
+    wysyła. To, co drzewo ma już od badania, zostaje widoczne; drzewo, które śledzi badanie na żywo, śledzi je dalej
+    ([A9.9.1](#A9.9.1));
+  - puste karty „?” (osoby zastępcze) nie rysują się na ekranie. Zostaje tylko osoba w centrum i „?”, od którego
+    zwisa pokazane dziecko, aby żadna linia nie została bez końca. Wyniki (księga, strony, eksport) mają je jak
+    dotąd;
+  - karty mają tę samą wielkość co przy edycji, więc układ drzewa się nie przesuwa;
+  - klawisz lub działanie, które zmieniałoby drzewo (Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y, Delete i Backspace na osobie,
+    upuszczenie pliku), niczego nie zmienia i pokazuje powiadomienie **W trybie przeglądania drzewo się nie
+    zmienia.** z przyciskiem **Edytuj**: za pierwszym razem od razu, potem najwyżej raz na 5 s ([A9.8](#A9.8));
+  - wyniki zostają: **Eksport…**, **Plakat…**, **Księga rodu**, strony, zapis i druk strony osoby i strony domu,
+    wszystko z ochroną osób żyjących jak gdzie indziej ([S11](S11-protecting-living-people.md)). Druk z aplikacji
+    jest w trybie przeglądania bez oznaczeń kontroli i agenta;
+  - włączenie ani wyłączenie nie jest edycją drzewa: nie zapisuje się w historii **Cofnij** i **Ponów**, a po
+    **Edytuj** można przywrócić to, co było wcześniej.
+- **Obsługa:** zob. [A9.9.2](#A9.9.2); plik, który sam otwiera się w tym trybie: [A9.9.3](#A9.9.3).
+- **Obowiązuje od:** aplikacja 3.33.0
+
+<!-- zdroj: app:37a1d381 src/ui/browse-mode-ui.ts (guardEdit, noticeBrowseBlocked NOTICE_GAP_MS 5000, syncBrowseState body.browse-mode), src/data.ts isBrowse, isReadOnly (isFrozen || isBrowse), beginMutation odmítá, saveData a sledování výzkumu přes isFrozen; index.html body.browse-mode (edit-only, toolbar-buttons, research-menu-wrap, add-btn, rel-link-icon, lock-icon, card-status-mark, card-signal*, card-agent*, card-done, bottom-bar-fab) · 33079eb9 klávesy a upuštění (misc.ts keydown guardEdit, research-ui.ts initFileDrop) · 1781fd61 src/layout/pipeline/placeholders.ts (bez „?“ kromě fokusu a „?“ s vybraným dítětem), renderer.ts (velikost karet beze změny) · ae207f3a tree-health-dialog-ui.ts (guardEdit check), tree-overview.ts BROWSE_HIDDEN focus, quality · 9f7f3641 src/ui/browse-screens-ui.ts (beforeprint view-mode-print) · tree-management.ts updateTreeSwitcher (jen stromy) · strings.ts viewMode.blocked, viewMode.edit, viewMode.browseDesc · CHANGELOG.cs.md 3.33.0 „Darovat rodokmen a Prohlížení“ · dirigent:spec/153 K1.1–K1.5 -->
+
+<a id="A9.9.1"></a>
+### A9.9.1 Co zostaje do czytania
+
+W miejscu edycji są rzeczy do czytania.
+
+| Miejsce | W trybie przeglądania |
+|---|---|
+| kliknięcie karty, Enter lub spacja na karcie, długie naciśnięcie; **Szczegóły osoby** w Wachlarzu | **szczegół osoby do czytania** zamiast menu osoby: nagłówek jak na stronie osoby (portret lub inicjały, imię, dane), pierwsze jedno lub dwa całe zdania opowieści (najwyżej 220 znaków) z **Czytaj dalej**, rodzice, mąż, żona lub partner i dzieci (kliknięcie imienia ustawia tę osobę w centrum) oraz przycisk **Strona osoby**. Pod nimi **Ustaw w centrum**, **Opowieść**, **Źródła** i **Materiały** z liczbą (tylko gdy osoba jakieś ma), **Ustal pokrewieństwo…**, **Co wie badanie** (tylko gdy badanie coś o osobie prowadzi) i wiersze, które zmieniają tylko widok (rodzice, rodzeństwo, dzieci i inni partnerzy tutaj, wybór). Bez **Edytuj**, **Badanie ›**, archiwów, **Dodaj do listy**, **Podarować rodowód…**, oznaczeń i kontroli osoby. Na komputerze i tablecie pływający panel obok karty, na telefonie arkusz; Esc go zamyka |
+| strona osoby ([A7.6](A7-book-pages-and-export.md#A7.6)) | bez **Edytuj**, zmiany portretu i kadru, bez przycisków badania, **Czeka na załatwienie · N ›**, oznaczenia różnicy względem badania i **Kontrola osoby ›**. Sekcja **Dla badaczy** zostaje jako tekst. We własnej aplikacji zostaje **Podarować rodowód…** (prezent to nowy plik, drzewo się nie zmienia). Zapis i druk jak gdzie indziej |
+| **Źródła** osoby i drzewa, podgląd źródła | tylko do odczytu: bez edycji, usunięcia i dodania źródła, cytowania, szukania źródła w badaniu, dodania wycinka i materiału, bez obrazów z badania i etykiet wiarygodności; wiersz źródła otwiera podgląd tylko do odczytu. **Źródła** w menu **Akcje** we własnej aplikacji i także w prezencie i pliku HTML ([A9.9.3](#A9.9.3)), tylko gdy drzewo ma jakieś źródło |
+| **Opowieść** | do czytania: bez zatwierdzenia szkicu i porównania nowej wersji |
+| **Co wie badanie** ([S3.2](S3-what-the-research-knows.md#S3.2)) | sprzeczności z wartościami i źródłami, hipotezy jako tekst i przeszukane źródła; bez rozstrzygnięcia sprzeczności, przekazania agentowi, menu hipotez, oczekiwania i kolejki |
+| menu **Akcje** (⋯) | w tej kolejności: **Tryb przeglądania**, **Rocznice**, **Listy osób…**, **Materiały**, **Źródła**, **Eksport…**, **Dla rodziny ›** (**Podarować rodowód…** tylko we własnej aplikacji, **Księga rodu**, strony, **Plakat…**, **Przelot przez drzewo (TV)**), **Przegląd drzewa**, **Jak działa Strom**, **Ustawienia**. Bez **Drzewo:** i **Badanie** |
+| Tabela ([A6.7](A6-views.md#A6.7)) | bez kolumn grup **Kontrole** i **Wiarygodność i badanie**, kolumn kompletności i oznaczeń w komórkach; zapisany widok, który je ma, tylko ich nie pokazuje, a po **Edytuj** pokazuje je znowu. Wierszy ani komórek nie można edytować, widoku ani reguły zapisać; kolumny, filtry i sortowanie można zmieniać tylko na tę chwilę. Kliknięcie edycji wiersza otwiera szczegół do czytania |
+| **Przegląd drzewa** | nagłówek i sekcje poza **Na czym się skupić** i **Jakość danych** |
+| Domy, Materiały, Mapa | **Domy**: ⋯ przy domu oferuje tylko **Strona domu**, bez pytań i działań badania, punktu domu nie można przesunąć, **Zapisz stronę domu** zostaje; **Materiały**: bez dodawania, upuszczania, działań zbiorczych, porządkowania przez agenta i chipów kontroli; **Mapa**: bez wyszukiwania i potwierdzania położeń i bez okna **Miejsca** |
+| **Statystyki**, **Rocznice**, **Listy osób…**, księga i strony | do czytania i eksportu; księga bez porównania opowieści |
+| drzewo, które śledzi badanie na żywo ([S1.4](S1-connecting-app-and-research.md#S1.4)) | śledzenie trwa dalej, a drzewo rysuje się na nowo; panel badania i oznaczenia agenta się nie pokazują. W menu **Akcje** (na telefonie w arkuszu **Więcej**) pod **Tryb przeglądania** stoi przygaszone zdanie **Drzewo śledzi badania.** bez działań |
+| puste drzewo | tylko **Drzewo jest puste.** i **Edytuj**; bez dodania osoby, importu, przykładu i badania |
+| **Ustawienia** | bez ustawień badania (**Badania na tym komputerze**, **Śledzenie badania**, opcje krawędzi badania i odnośników widoku w sekcji **Wyświetlanie drzewa**), **Historia na osi czasu życia**, **Funkcje eksperymentalne**, **Zapisane reguły importu**, **Szyfruj dane**, **Historia zmian** i **Podpowiedzi duplikatów**. Wygląd, język, karty i wachlarz zostają |
+
+- **Granice:** na telefonie we własnej aplikacji arkusz **Więcej** ma w trybie przeglądania na górze wiersz **Tryb
+  przeglądania**, potem to, co służy do czytania drzewa (listy, materiały, **Dla rodziny ›**, **Eksport…**,
+  **Przegląd drzewa**), **Widok**, **Statystyki** i ustawienia; bez **Cofnij** i **Ponów**, **Drzewo:**, badania
+  i importu ([A9.5](#A9.5)).
+- **Obsługa:** jak w tabeli.
+- **Obowiązuje od:** aplikacja 3.33.0
+
+<!-- zdroj: app:a39839fe src/ui/person-read-ui.ts (showPersonReadDetail, personReadHeadHtml, storyLead STORY_LEAD_MAX 220, familyHtml, detailAsSheet MQ_MOBILE/MQ_PHONE_LANDSCAPE), src/ui/context-menu.ts getPersonMenuActions větev isBrowse (focus, story, sources, materials, relationship, research-knows, inPlace, rodRows), showContextMenu → showPersonReadDetail, bottom-sheet.ts showPersonBottomSheet(read), keyboard-access.ts, fan-view.ts · 73ab67d1 src/person-page.ts ctx.browse (bez differs, waiting, health, researchItems), person-page-ui.ts (Darovat ve vlastní aplikaci) · 73ab67d1, dbc7bdbe src/ui/sources.ts, person-sources-ui.ts (bez Najít pramen, štítků spolehlivosti, citační lišty), čtečka vyprávění bez schválení a porovnání · 37371241 src/ui/person-research-ui.ts (bez akcí), research-actions-ui.ts, research-ui.ts (sledování běží, bez live-panel), index.html #actions-browse-follow, viewMode.follows · ae207f3a + e8557654 src/ui/table-view/table-columns.ts checkColumn (checks, rel, *Comp), columnKept, table-ui.ts (bez Úplnosti, Pokrytí, uložení pravidla; úprava řádku → detail) · 9f7f3641 tree-management.ts syncBrowseActionsMenu (Výročí · Seznamy · Materiály · Prameny) · 2a20cbd5 isSourcesMenuOffered (i soubor v režimu, vw-file-row) · 42682773 sources.ts sourcesReadOnly (isReadOnly: bez tužky, koše, Přidat pramen, obrázků z výzkumu, řádku rozdělení), showAddSourceModal/showEditSourceModal canEditSources, index.html body.browse-mode #research-menu-row, #actions-tree-wrap, #actions-export-reminder; houses-ui.ts, materials-window.ts, map-ui.ts, story-compare-ui.ts · index.html #vw-empty viewMode.empty, body.browse-mode #settings-modal (research-edge-settings, view-links-settings, history-*, settings-group-research-live, -follow, settings-experiments, merge-rules-row, encryption-toggle, audit-log-toggle, suggest-duplicates-toggle) · 539a937f + 8d026704 bottom-sheet.ts showMoreMenuSheet (browse, readTree, sheet-stats, sheet-browse-follow) · strings.ts viewMode.readMore, personPage.menu, contextMenu.*, treeOverview sekce focus, quality, table skupiny checks, rel · dirigent:spec/153 K1.1–K1.4 -->
+
+<a id="A9.9.2"></a>
+### A9.9.2 Włączanie i wyłączanie
+
+We własnej aplikacji tryb włącza się dla jednego drzewa, a drzewo go zapamiętuje. Inne drzewo otwiera się w swoim
+stanie.
+
+- **Włączenie:** w menu **Akcje** (⋯) pierwszy wiersz **Tryb przeglądania** z opisem „Drzewo tylko do odczytu: bez
+  edycji, kontroli i działań badawczych.”; w **Ustawienia › Wyświetlanie drzewa** pierwszy wiersz **Tryb
+  przeglądania dla tego drzewa** („Dotyczy drzewa „…”.”); na telefonie w arkuszu **Więcej** wiersz **Tryb
+  przeglądania** pod **Cofnij** i **Ponów**. Wszystkie trzy miejsca pokazują ten sam stan. Po włączeniu
+  powiadomienie **Tryb przeglądania włączony – edycja, kontrole i działania badawcze są ukryte.**
+- **Stan na pasku narzędzi:** etykieta z okiem **Tryb przeglądania**, a obok niej **Edytuj**. Kliknięcie etykiety
+  otwiera dymek z opisem i **Edytuj**. Na telefonie na pasku jest tylko oko; dotknięcie otwiera arkusz **Tryb
+  przeglądania** z **Edytuj**.
+- **Wyłączenie:** **Edytuj** jednym kliknięciem, bez hasła i bez potwierdzenia; także wiersz **Tryb przeglądania**
+  w menu **Akcje**, w arkuszu **Więcej** lub w Ustawieniach i **Edytuj** w powiadomieniu. Potem powiadomienie
+  **Edycja włączona.**
+- **Granice:**
+  - nie jest oferowany w drzewie przykładu (etykieta **Przykład**, [S9](S9-trying-the-sample.md)), które ma pokazać
+    także edycję;
+  - przełącza się tylko w oknie głównym. Widok w osobnym oknie ([A6.8](A6-views.md#A6.8)) przejmuje stan okna
+    głównego;
+  - w zapisanym HTML bez przełącznika ([A7.7](A7-book-pages-and-export.md#A7.7)) nie jest oferowany; taki plik jest
+    tylko do odczytu, dopóki nie zostanie zapisany w przeglądarce (pasek **Plik na razie tylko do odczytu**).
+- **Obsługa:** aplikacja: **Akcje › Tryb przeglądania**; **Ustawienia › Wyświetlanie drzewa › Tryb przeglądania dla
+  tego drzewa**; telefon: **Więcej › Tryb przeglądania**; pasek narzędzi: **Edytuj**.
+- **Obowiązuje od:** aplikacja 3.33.0
+
+<!-- zdroj: app:37a1d381 src/tree-manager.ts isViewModeTree, setViewModeTree (TreeMetadata.viewMode, mimo historii Zpět), src/ui/browse-mode-ui.ts browseOffered (ne SettingsManager.isReadOnly, ne ukázka treeSampleKind, soubor jen s isBrowseFromFile), setBrowse, leaveBrowse, showBrowseStateBubble (na telefonu showBrowseStateSheet), syncBrowseSettingRow; index.html #actions-browse-row, #view-mode-tree-row, #vw-mode-group, #vw-edit-btn · 539a937f bottom-sheet.ts browseSheetRow (pod Zpět/Znovu, v režimu první), showBrowseStateSheet · src/windows/satellite.ts, window-registry.ts (stav hlavního okna) · strings.ts viewMode.browse, browseDesc, edit, onToast, offToast, settingLabel, settingHint, settingTree, banner, settings.groupTree · dirigent:spec/153 K2.2–K2.4, rozhodnutí 28. 11. -->
+
+<a id="A9.9.3"></a>
+### A9.9.3 Prezent i plik HTML w trybie przeglądania
+
+Aplikacja w prezencie ([A7.9](A7-book-pages-and-export.md#A7.9)) otwiera się w trybie przeglądania zawsze, zapisany
+HTML ([A7.7](A7-book-pages-and-export.md#A7.7)) tylko z włączonym przełącznikiem **Otwórz w trybie przeglądania**.
+
+- **Powitanie** pliku, który przesyła rodowód: **Uzupełnię, co wiem** (przechodzi do edycji) i główne **Przeglądaj**
+  (zostaje w trybie), pod nimi **Zmiany zostaną tylko w tej przeglądarce.**
+- **Edytuj** (na pasku narzędzi, w dymku i w powiadomieniu) ma przy pliku podpowiedź **Zmiany zostaną tylko w tej
+  przeglądarce.** Zapisuje drzewo w tej przeglądarce jako nowe drzewo bez trybu przeglądania i włącza edycję
+  (**Edycja włączona. Zmiany zostaną tylko w tej przeglądarce.**). Gdy drzewo z tego samego pliku jest już
+  w przeglądarce, pyta okno **Drzewo już istnieje**.
+- Dymek stanu (na telefonie arkusz) oferuje przy pliku dodatkowo **Zapisz w tej przeglądarce**: drzewo się zapisuje,
+  a tryb przeglądania mu zostaje, dopóki obdarowany go nie wyłączy. Zapisane drzewo otworzy się następnym razem
+  w swoim stanie. **Przejdź na stromapp.info ↗** otwiera aplikację w internecie.
+- **Granice:**
+  - przy pliku pasek narzędzi nie pokazuje **Tylko w przeglądarce** ani powiązanego pliku; menu **Akcje** nie ma
+    **Podarować rodowód…**; **Źródła** są w nim do odczytu, gdy drzewo ma jakieś źródło ([A9.9.1](#A9.9.1));
+  - na telefonie arkusz **Więcej** pliku ma **Statystyki** jako osobny wiersz pod kafelkami widoków;
+  - starszy prezent i plik bez przełącznika otwierają się jak dotąd: tylko do odczytu z paskiem **Plik na razie
+    tylko do odczytu** i z powitaniem **Tylko podgląd** / **Uzupełnię, co wiem**.
+- **Obsługa:** **Eksport… › Aplikacja z danymi (HTML)**: przełącznik **Otwórz w trybie przeglądania** (przy całym
+  drzewie, widoku, osobie i przy wszystkich drzewach; nie przy szybkim zapisie). Domyślnie jest wyłączony i nie jest
+  zapamiętywany: przy każdym otwarciu okna jest wyłączony. **Podarować rodowód…** przełącznika nie ma; w kroku
+  **Podgląd i utworzenie** stoi przy aplikacji „Aplikacja otworzy się w trybie przeglądania; edycję można włączyć
+  przyciskiem Edytuj.”
+- **Obowiązuje od:** aplikacja 3.33.0
+
+<!-- zdroj: app:37a1d381 src/types.ts EmbeddedDataEnvelope.viewMode, src/data.ts handleEmbeddedData browseFromFile, importAllEmbeddedTrees keepBrowse · 539a937f src/export.ts buildFocusAppBlob (viewMode: true vždy), exportApp, exportFocusAsApp, exportAllAsApp viewMode · src/ui/encryption-ui.ts setupExportViewMode (jen html a ne quick, vždy aria-checked false), readExportViewMode · src/ui/import-export.ts · src/ui/gift-tree-ui.ts review.appBrowse (část app) · src/ui/share-ui.ts syncShareWelcomeBrowse · src/ui/app-mode.ts initViewMode (isBrowseFromFile → bez showViewModeBanner), stayWithFile (showExistingExportDialog), importAsNew · src/ui/browse-mode-ui.ts leaveBrowse, saveBrowseFileHere, showBrowseEditHint · index.html body.browse-mode.browse-file (#unsaved-copy-indicator, #file-link-indicator) · 2a20cbd5 tree-management.ts isSourcesMenuOffered + vw-file-row (Prameny i v souboru), bottom-sheet.ts showMoreMenuSheet sheet-stats (viewMode && browse), index.html body.view-mode.browse-file .vw-file-row · strings.ts viewMode.exportSwitch, exportHint, localOnly, offToastLocal, saveHere, goOnline, banner, share.welcomeBrowse, welcomeEdit, welcomeView, giftTree.review.appBrowse, viewMode.existingTitle · dirigent:spec/153 K2.1, K2.3 -->

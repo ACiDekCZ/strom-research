@@ -41,8 +41,8 @@ import { readableFile } from "../core/readable.ts";
 import { countUnknownAfterSave, liveBook } from "../core/books.ts";
 import { HELD_AFTER_MS, PLAN_TTL_MS, STOPS_FILE, TAKEN_KEEP_MS, findDownload, loadPlans, loadSaves, loadStops, noteSave, noteStop, parseRangeResult, rangeScript, saveScript, savePagesScript, SAVE_PAGES_MAX, storeSaves, storeStops, waitFileBase, type RangeItem, type RangeStop, type SaveRecord } from "../core/browser.ts";
 import { bookOn, browserGate, hostBlocked, netDirOf, otherWay, type WebGate } from "../core/webgate.ts";
-import { allows, browserRangeOf } from "../core/terms.ts";
-import { browserStopped, clockUp, HUMAN_PACE, reserveSlots } from "../core/net.ts";
+import { allows, browserPace, browserRangeOf } from "../core/terms.ts";
+import { browserStopped, clockUp, reserveSlots } from "../core/net.ts";
 import { phrase } from "../core/phrases.ts";
 import { browserKept, withoutBrowserReason } from "../core/browserhelp.ts";
 import { goesAhead } from "../core/queue.ts";
@@ -1393,14 +1393,17 @@ function saveRange(ctx: Context, tree: Tree, t: Task, opts: Record<string, unkno
     });
   if (!needed.length)
     throw new UsageError(`nothing to save of ${b.id}: ${already.length ? `images ${runs(already)} registered already` : ""}${already.length && notWaited.length ? ", " : ""}${notWaited.length ? `${t.id} waits for none of images ${runs(notWaited)}` : ""}`, { hint: `strom task show ${t.id}` });
-  // at times the limiter reserves: never faster than a person's pace (10 s, 120 an hour) nor the host's own
+  // at times the limiter reserves: never faster than a person's pace through the browser (browser.pace: 5 s and a
+  // random part on top, 120 an hour) nor the host's own
   const shared = sharedDir(ctx);
   const netDir = netDirOf(shared, tree)!;
   const take = needed.slice(0, max);
-  const times = tree.dryRun ? take.map((_, i) => Date.now() + (i + 1) * HUMAN_PACE.minIntervalMs) : reserveSlots(netDir, g.host, { ...HUMAN_PACE, source: "a person's pace (strom media save --images)" }, take.length, { human: HUMAN_PACE, leadMs: HUMAN_PACE.minIntervalMs });
+  const pace = browserPace(ctx.env);
+  const times = tree.dryRun ? take.map((_, i) => Date.now() + (i + 1) * pace.minIntervalMs) : reserveSlots(netDir, g.host, { minIntervalMs: pace.minIntervalMs, perHour: pace.perHour, source: "a person's pace (strom media save --images)" }, take.length, { human: pace, leadMs: pace.minIntervalMs });
   const items: RangeItem[] = times.map((at, i) => ({ n: take[i]!, file: waitFileBase(tree.config.id, t.id, take[i]!), at }));
   const rest = needed.slice(items.length);
-  const gap = times.length > 1 ? times[1]! - times[0]! : HUMAN_PACE.minIntervalMs;
+  // the shortest pause between two of them (each its own: the script keeps to their times)
+  const gap = times.length > 1 ? Math.min(...times.slice(1).map((x, i) => x - times[i]!)) : pace.minIntervalMs;
   // the task waits for them all — the rest over the cap too, which the same command gives once these came (with those it
   // waited for already): the files the browser saves bring it back
   const want = [...new Set([...waited, ...needed])].sort((x, y) => x - y);

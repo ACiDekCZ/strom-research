@@ -133,7 +133,7 @@ na zadania.
     (źródło), dokument, zdjęcie, niezwiązany, i do kogo należy. Dokładnie czyta tylko to, co dotyczy ludzi badania;
   - o żyjącej osobie do badania 1.36.0 nic się nie zapisywało, plik tylko się klasyfikowało. Od 1.37.0 materiał
     osoby żyjącej klasyfikuje się i zapisuje jak u każdego innego; ochrona osób żyjących należy do eksportu
-    ([A7.2](A7-book-pages-and-export.md#A7.2));
+    ([S11.4](S11-protecting-living-people.md#S11.4));
   - skanów jednej księgi (wiele numerowanych skanów) nie czyta się plik po pliku: zapisuje się je jako księgę i czyta
     się z niej wpisy jak z każdej księgi ([R8](R8-reading-scans.md));
   - zadanie zamyka się, gdy każdy jego plik jest sklasyfikowany; kolejna część partii to osobne zadanie.
@@ -289,8 +289,19 @@ badania nic się nie zapisuje.
     także aplikacja Strom
     ([S4.4.13](S4-research-from-the-app.md#S4.4.13));
   - z `--for-tree` obowiązuje dla tego badania, inaczej dla tego komputera. Granice porządkowania się nie zmieniają.
+- **Od badania 1.38.0 (przejęta propozycja):** plik porządkuje się raz.
+  - **Pilnuje kod:** plik, który ma wszystko, co mu zaproponowało ostatnie zakończone porządkowanie (tytuł, rodzaj
+    i data zgodne z propozycją, wszystkie zaproponowane osoby), jest załatwiony (`left` z powodem `accepted`)
+    i następnym razem się nie wyśle, nawet gdy propozycja nie miała żadnej osoby. Propozycja tylko ze związkiem,
+    wydarzeniem, źródłem lub rewersem nigdy sama nie liczy się jako przejęta; propozycja „nie dotyczy rodziny” jest
+    przejęta, gdy plik jest ukryty;
+  - liczy się to przy odczycie z zapisów porządkowań; nic się nie zapisuje i dotyczy to także plików przyjętych
+    wcześniej. Przyjęcia ze zmianą (inny tytuł) badanie samo nie rozpozna; mówi to aplikacja;
+  - co człowiek zdecydował o propozycji w aplikacji Strom (przyjęto, odrzucono, cofnięto), badanie zapisze przy
+    zapisie porządkowania (`decided`), do badania nic. Taki plik jest załatwiony (`accepted`, `refused`), dopóki
+    późniejsze porządkowanie czegoś do niego nie zaproponuje ([A3.5.19](A3-evidence-in-the-app.md#A3.5.19)).
 
-<!-- zdroj: research:acb5d1ce src/core/sort.ts SORT_MOST_FILES=50, SORT_TEXT_MAX=2000, SORT_QUEUE_MAX=3, SORT_PDF_PAGES=10, SORT_FILES_PER_READING=10, typy vazeb person/family/event/source · research:0cc2cfca src/core/sort.ts SORT_LINK_TYPES back, portrait · research:d667304d (souhlas člověka, exit 4) · research:2978645b, 19e525e5, 5b76fb43 (podpis mostu APP_SORT_FROM, platí jednou) · src/commands/material.ts · help material sort · research:ae866bb7 src/core/sort.ts SORT_TEXT_FILE_MAX=20_000, SORT_TEXT_TYPES, isTextFile, textOfFile (UTF-8 / UTF-16 BOM, jinak windows-1252; cut), řádek „read as text (only its first … characters: the file is … KB)“, unproposedOf (nothing-said, nothing-new, dropped, left-out, reader-failed + outcome; said) · src/commands/material.ts filesDone (+ group.length po čtenáři), show „N of M files done“, „no proposal: why (outcome)“ · research:f36b3941 (ve vydání 1.35.0) src/core/sort.ts pokyn čtenáři „unrelated: yes“ (jen soubor zjevně mimo rodinu, nikdy jen nezařazený), YES, keptProposals (unrelated: jen why a sure, ostatní dropped „unrelated“) · src/commands/material.ts show „· unrelated (not of the family)“ · src/core/live.ts GET /material/sort/<id> unrelated?: true („the person hides it, never strom“) · CHANGELOG.md 1.35.0 · 1.37.0: research:5520e0ac src/core/config.ts sort.confirm (ask | no, --for-tree), requireHumanYes, assets/lang/cs.json ui.consent.sort.confirm, src/commands/material.ts (no: třídí hned, confirm no v --json; STROM_NONINTERACTIVE se ptá), src/core/live.ts /status sort, POST /settings/sort (403 sort.raise) · CHANGELOG.cs.md 1.37.0 · dirigent:spec/102 U8 -->
+<!-- zdroj: research:acb5d1ce src/core/sort.ts SORT_MOST_FILES=50, SORT_TEXT_MAX=2000, SORT_QUEUE_MAX=3, SORT_PDF_PAGES=10, SORT_FILES_PER_READING=10, typy vazeb person/family/event/source · research:0cc2cfca src/core/sort.ts SORT_LINK_TYPES back, portrait · research:d667304d (souhlas člověka, exit 4) · research:2978645b, 19e525e5, 5b76fb43 (podpis mostu APP_SORT_FROM, platí jednou) · src/commands/material.ts · help material sort · research:ae866bb7 src/core/sort.ts SORT_TEXT_FILE_MAX=20_000, SORT_TEXT_TYPES, isTextFile, textOfFile (UTF-8 / UTF-16 BOM, jinak windows-1252; cut), řádek „read as text (only its first … characters: the file is … KB)“, unproposedOf (nothing-said, nothing-new, dropped, left-out, reader-failed + outcome; said) · src/commands/material.ts filesDone (+ group.length po čtenáři), show „N of M files done“, „no proposal: why (outcome)“ · research:f36b3941 (ve vydání 1.35.0) src/core/sort.ts pokyn čtenáři „unrelated: yes“ (jen soubor zjevně mimo rodinu, nikdy jen nezařazený), YES, keptProposals (unrelated: jen why a sure, ostatní dropped „unrelated“) · src/commands/material.ts show „· unrelated (not of the family)“ · src/core/live.ts GET /material/sort/<id> unrelated?: true („the person hides it, never strom“) · CHANGELOG.md 1.35.0 · 1.37.0: research:5520e0ac src/core/config.ts sort.confirm (ask | no, --for-tree), requireHumanYes, assets/lang/cs.json ui.consent.sort.confirm, src/commands/material.ts (no: třídí hned, confirm no v --json; STROM_NONINTERACTIVE se ptá), src/core/live.ts /status sort, POST /settings/sort (403 sort.raise) · CHANGELOG.cs.md 1.37.0 · dirigent:spec/102 U8 · 1.38.0: research:c673ac14 src/core/material.ts LEFT_WHY (accepted, refused), leftBySorts (decided, unproposed, takenOver; pozdější návrh sundá), takenOver (title, kind, date, osoby; bez osoby taky; unrelated → skipped; jen svazek, událost, pramen, rub ne) · src/core/sort.ts decided · test/cli/material-accepted.test.ts · CHANGELOG.cs.md 1.38.0 (deba1692) · dirigent:spec/147 K1, K2 -->
 
 <a id="R11.5.4"></a>
 ### R11.5.4 Materiał przez most
@@ -307,6 +318,7 @@ w terminalu, z tymi samymi granicami.
 | `POST /material/edit` | tytuł, rodzaj i data, 1–500 plików | `strom input edit` |
 | `POST /material/sort` | porządkowanie 1–50 plików; postęp `GET /material/sort/<id>`, anulowanie `…/cancel` | `strom material sort` |
 | `POST /material/sort` (51–1 500) | przebieg partiami ([R11.5.5](#R11.5.5)); postęp `GET /material/sort/<run-…>`, anulowanie `…/<run-…>/cancel` | |
+| `POST /material/sort/<id>/decided` | co człowiek zdecydował o propozycjach zakończonego porządkowania lub przebiegu: `accepted`, `refused`, `open` (cofnięcie); tylko z aplikacji Strom | |
 | `POST /material/delete` | usunąć trwale 1–500 plików: najpierw `dryRun` (wykaz i potwierdzenie), potem z potwierdzeniem | `strom input delete` |
 
 - Badanie ogłasza, co umie, w `/status.features`: `media.app`, `material.links`, `material.edit`, `material.uses`
@@ -314,12 +326,20 @@ w terminalu, z tymi samymi granicami.
 - **Od badania 1.35.0:** też `material.sourceOf`, `material.left`, `material.sameAs`, `material.sortRun`
   i `material.delete`. Usuwanie odrzuci zmieniony wykaz (`material.delete-changed` z nowym wykazem), brakujące lub
   stare potwierdzenie (`material.body`) i zapis, który nie przyszedł z aplikacji.
+- **Od badania 1.38.0:** też `material.accepted` i `material.decided` (tylko tam, gdzie jest agent). `GET /material`
+  zwraca wtedy przy załatwionym pliku `left` także z powodem `accepted` lub `refused`, a `GET /material/sort/<id>`
+  także decyzje (`decided`). Decyzję badanie odrzuci przy nieznanym porządkowaniu (`sort.none`), porządkowaniu, które
+  jeszcze się nie skończyło (`sort.state`), pliku spoza porządkowania lub innym stanie (`material.body`) i zapisie,
+  który nie przyszedł z aplikacji (`app.only`). Także `material.houses`: `GET /material` i `GET /material/<I…>/uses`
+  podają przy pliku, który jest materiałem domu, `houses` z listą domów (`id` A… i `key`, te same co w wierszu domu
+  w `GET /houses`). Domu wycofanego i zapisu miejscowości na liście nie ma; plik bez domu pola `houses` nie ma. Według
+  tego aplikacja pokazuje dom w **Gdzie użyto** ([A3.5.3](A3-evidence-in-the-app.md#A3.5.3)).
 - **Pilnuje kod:** zmiana jest cała albo żadna; zajęte badanie odpowie, że nic nie zmieniło. Porządkowanie odrzuci
   bez agenta, z wyczerpanym limitem czytania, z pełną kolejką i gdy agent teraz nie może pracować.
 - **Obsługa:** aplikacja: okno **Materiały**, z działającym mostem ([S1.1](S1-connecting-app-and-research.md#S1.1)).
 - **Obowiązuje od:** badanie 1.35.0
 
-<!-- zdroj: research:0cc2cfca src/core/live.ts (GET /material uses.of, left {at, sort, why, said}, sameAs; POST /material/sort run 51–1500, GET/POST /material/sort/<run-…>[/cancel]; POST /material/delete dryRun → impacts + confirm, chyby material.delete-changed, material.body, material.file, material.readonly, material.busy, app.only; BRIDGE_FEATURES material.sourceOf, left, sameAs, sortRun, delete) · research:src/core/live.ts:134-160 (GET /material, /material/<I…>/uses, POST /material/assign|hide|edit|sort, chyby material.body|date|file|readonly|busy) · src/core/live-sort.ts (sort.none, sort.limit, sort.queue, sort.not-ready) · research:a7df632d, 87376d11, 7754968e -->
+<!-- zdroj: research:0cc2cfca src/core/live.ts (GET /material uses.of, left {at, sort, why, said}, sameAs; POST /material/sort run 51–1500, GET/POST /material/sort/<run-…>[/cancel]; POST /material/delete dryRun → impacts + confirm, chyby material.delete-changed, material.body, material.file, material.readonly, material.busy, app.only; BRIDGE_FEATURES material.sourceOf, left, sameAs, sortRun, delete) · research:src/core/live.ts:134-160 (GET /material, /material/<I…>/uses, POST /material/assign|hide|edit|sort, chyby material.body|date|file|readonly|busy) · src/core/live-sort.ts (sort.none, sort.limit, sort.queue, sort.not-ready) · research:a7df632d, 87376d11, 7754968e · 1.38.0: research:c673ac14 src/core/live-sort.ts decided (403 app.only, 404 sort.none, 400 material.body, 409 sort.state), src/core/live.ts BRIDGE_FEATURES material.accepted, material.decided, AGENT_FEATURES material.decided, doc GET /material left why accepted|refused · dirigent:spec/147 K2 · research:c29010f7 src/core/houses.ts houseRefs (keyOfHouse, bez retracted a h.town), src/core/material.ts Input.houses, src/core/live.ts BRIDGE_FEATURES material.houses, test/cli/houses-bridge.test.ts · CHANGELOG.cs.md 1.38.0 -->
 
 <a id="R11.5.5"></a>
 ### R11.5.5 Przebieg porządkowania z aplikacji

@@ -142,8 +142,12 @@ decide**, see [R3.4.1](R3-verification-and-citation.md#R3.4.1)). Decisions come 
 - **Since:** research 1.14.0
 - **From research 1.26.0:** only a person decides; the research refuses the agent `strom story approve|discard`
   ([R6.6](#R6.6)).
+- **From research 1.38.0:** the same for a new version of the story of a house: “A new version of the story of the
+  house <house> — the approved one stays until a decision”, in the app 3.33.0 “The story of house <number> waits for
+  approval” with a link to the house page ([S10.14](S10-houses.md#S10.14)). The first draft of the story of a house is
+  not in the list; it is approved on the house page.
 
-<!-- zdroj: research:src/core/stories.ts:169 storiesToApprove · src/core/waiting.ts:369-390 · src/cli/menu-waiting.ts:686 decideStory · src/commands/story.ts:102-134 · app:src/ui/story-compare-ui.ts -->
+<!-- zdroj: research:src/core/stories.ts:169 storiesToApprove · src/core/waiting.ts:369-390 · src/cli/menu-waiting.ts:686 decideStory · src/commands/story.ts:102-134 · app:src/ui/story-compare-ui.ts · 1.38.0: research:100aee43 src/core/waiting.ts (story s house, skupina stories, jen nová verze; APP_SHOWS_HOUSE_STORY), assets/lang/cs.json ui.waiting.story.house · app:3473602e strings.ts houses.storyWaiting -->
 
 <a id="R6.3.3"></a>
 ### R6.3.3 Branches off the lines
@@ -186,6 +190,21 @@ decide**, see [R3.4.1](R3-verification-and-citation.md#R3.4.1)). Decisions come 
 
 <!-- zdroj: research:src/core/waiting.ts (kind hypothesis, section decide, DECIDE_RANK 0, open: priority -1 a hypothesesOpen jen při person, leftOpen, TERMINAL_ONLY hypotheses, actsAsArchive) · src/cli/menu-waiting.ts decideHypothesis (proposed / open / decided) · src/cli/menu-research.ts:532 · assets/lang/cs.json wait.group.hypotheses, ui.wait.hypothesis.proposed/accept/other/keep/decide/keepOpen/change/byAgent · CHANGELOG.cs.md 1.29.0 · src/cli/wizard.ts 5c (doporučení) · app:src/ui/person-research-ui.ts HYPOTHESES_OFFER_MIN -->
 
+<a id="R6.3.5"></a>
+### R6.3.5 Did this come from a family tree?
+
+- A send from the Strom app that added many people written as a person's edits waits in the group **The Strom app**
+  with the question whether it came from a family tree (an import, a merge). The choice: **Yes, from a family tree**
+  (the facts go from ✓ to ○○, their values stay), **No, written by hand** (nothing changes, the question
+  does not come again). When it asks and what exactly changes is in
+  [S6.10.1](S6-tree-from-another-program.md#S6.10.1).
+- **Limits:** only a person answers ([R6.6](#R6.6)); a research that serves as an archive asks too.
+- **Controls:** app: **Awaiting action**; terminal: **What waits** → the item, `strom sync as-import I… --apply |
+  --own`.
+- **Since:** research 1.38.0
+
+<!-- zdroj: research:dec54543 src/core/waiting.ts (kind import, group app, section decide), src/cli/menu-waiting.ts (sync as-import --apply|--own) · assets/lang/cs.json ui.waiting.import, ui.wait.kind.import · app:strings.ts live.importAsk -->
+
 <a id="R6.4"></a>
 ## R6.4 Groups and order
 
@@ -213,8 +232,15 @@ message.
   ([R6.8](#R6.8)).
 - **From research 1.37.0:** at an item with tasks behind it, it also sends how much dealing with it helps
   ([R6.4.1](#R6.4.1)).
+- **From research 1.38.0:** **What waits** in the terminal has the shape of the other screens of the menu
+  ([R1.10](R1-research-in-brief.md#R1.10)): at the top **Strom › What waits** and counts (“to do 3 · waiting for a
+  reply 1”), under them the line **Kind:** with the keys of the sections and counts (`[o] archives and offices 2
+  [f] family 1`), the groups as choices with the count in a column, **[?]  waiting for a reply N** (or **[?]  to do
+  N**) and **[b]  books with the most tasks N** on lines of their own and **[0]  Back** last; with a filter
+  **[0]  Without the filter**. A group shows the way to itself (**Strom › What waits › Matriční úřad …**, a long name
+  cut short with “…”) also after every action. The content and the order have not changed.
 
-<!-- zdroj: research:src/core/waiting.ts:73 SECTION_RANK, :75 DECIDE_RANK, :468 together, :478-492 ordered · src/core/waitkind.ts:238 waitGroupOf · assets/lang/cs.json:2313-2320 wait.group.* (:2359) · src/cli/menu-waiting.ts:205-232 · app:strings.ts:11958 waitingFilterLabel -->
+<!-- zdroj: research:src/core/waiting.ts:73 SECTION_RANK, :75 DECIDE_RANK, :468 together, :478-492 ordered · src/core/waitkind.ts:238 waitGroupOf · assets/lang/cs.json:2313-2320 wait.group.* (:2359) · src/cli/menu-waiting.ts:205-232 · app:strings.ts:11958 waitingFilterLabel · 1.38.0: research:0a1e3780, ccb2942f, 99d46a56 src/cli/menu-waiting.ts, src/cli/screen.ts listLines, crumbLine · cs.json ui.wait.kinds, ui.wait.f.sent, ui.wait.f.todo, ui.wait.f.back, ui.wait.f.unfilter, ui.wait.c.books, ui.wait.prompt · test/fixtures/screens/waiting-cs-80.txt · dirigent:spec/144 K5 -->
 
 <a id="R6.4.1"></a>
 ### R6.4.1 What helps most
@@ -264,8 +290,12 @@ the computer.
 - **From research 1.37.0 (app 3.32.0):** the app itself returns to the agent a task waiting for images the agent
   manages by itself (**Retry with the agent**, also for a whole archive's group; [R6.7.3](#R6.7.3),
   [S4.4.14](S4-research-from-the-app.md#S4.4.14)).
+- **From research 1.38.0 (app 3.33.0):** **Sent** asks for the day it went out, and the day of a sent item can be
+  put right: in the app **Change the day it was sent**, in the terminal **Put right the day it was sent**
+  ([R6.7](#R6.7)). In the app the list can be narrowed to one direction or one person
+  ([S4.4](S4-research-from-the-app.md#S4.4)).
 
-<!-- zdroj: research:src/core/live.ts:60-80 (POST /waiting, /group, PUT /media X-Strom-Task, POST /places/answer, /conflict 403), :2761 · src/core/waiting.ts:78-88 actionsOf · app:src/ui/research-overview-ui.ts · strings.ts:9972, :10078, :11953 -->
+<!-- zdroj: research:src/core/live.ts:60-80 (POST /waiting, /group, PUT /media X-Strom-Task, POST /places/answer, /conflict 403), :2761 · src/core/waiting.ts:78-88 actionsOf · app:src/ui/research-overview-ui.ts · strings.ts:9972, :10078, :11953 · 1.38.0: research:fdfc1f26 src/core/live.ts POST /waiting {"do":"sent","at"}, /group (waiting.sentDay), src/cli/menu-waiting.ts ui.wait.a.redate · 1bc0d87c src/core/waiting.ts personsOf (waiting.persons) · app:6112d1eb src/research-waiting-write.ts waitingWrites (sentDay) · e4360924 src/research-waiting.ts WaitingScope, scopedWaiting -->
 
 <a id="R6.6"></a>
 ## R6.6 What only a person may do
@@ -297,8 +327,11 @@ asks the person in a system window, or refuses the command.
 - **From research 1.37.0:** only a person also returns a waiting task to the agent (`strom task wake --retry`,
   [R6.7.3](#R6.7.3)): in the menu **What waits** or in the Strom app through the bridge. The research refuses the
   command to an agent and to a strom inside an agent's session.
+- **From research 1.38.0:** only a person also answers whether a send from the app came from a family tree
+  (`strom sync as-import`, [S6.10.2](S6-tree-from-another-program.md#S6.10.2)) and requests the story of a house
+  (`strom house story`, [S10.14.1](S10-houses.md#S10.14.1)).
 
-<!-- zdroj: research:src/commands/tasks.ts:897-970 (requireHuman :941, task.check-person :932) · src/commands/archives.ts:586-645 · src/commands/calibrate.ts:320 · src/commands/placeid.ts:343 person · assets/method/waiting.md, narrate.md:26-31 · src/cli/menu-waiting.ts:45 ANSWER_MAX · 1.26.0: userOnly u story approve/discard, offline answer, conflict leave, sync undo/discard (commity 4683a22d, 1189532f, 942c56f9), fixes.ts edit-decisions/woken-waits (person at the terminal) · 1.28.0: analysis.ts hypothesis decide (person), batch.ts def.person (commit 9b12256a) · 1.29.0: setup.ts syncDecisions hypotheses.decide (requireHuman), config.ts hypothesesDecide výchozí agent; strom help source reading („The person's alone … an agent never decides it“), strom help source proposal („Only the person decides it“) · 1.35.0: research:fb94435f src/commands/sync.ts sync note (person, agentMay s odpovědí), src/core/shorternote.ts decideShorterNote (shorter.person) -->
+<!-- zdroj: research:src/commands/tasks.ts:897-970 (requireHuman :941, task.check-person :932) · src/commands/archives.ts:586-645 · src/commands/calibrate.ts:320 · src/commands/placeid.ts:343 person · assets/method/waiting.md, narrate.md:26-31 · src/cli/menu-waiting.ts:45 ANSWER_MAX · 1.26.0: userOnly u story approve/discard, offline answer, conflict leave, sync undo/discard (commity 4683a22d, 1189532f, 942c56f9), fixes.ts edit-decisions/woken-waits (person at the terminal) · 1.28.0: analysis.ts hypothesis decide (person), batch.ts def.person (commit 9b12256a) · 1.29.0: setup.ts syncDecisions hypotheses.decide (requireHuman), config.ts hypothesesDecide výchozí agent; strom help source reading („The person's alone … an agent never decides it“), strom help source proposal („Only the person decides it“) · 1.35.0: research:fb94435f src/commands/sync.ts sync note (person, agentMay s odpovědí), src/core/shorternote.ts decideShorterNote (shorter.person) · 1.38.0: research:src/cli/help.ts HUMAN_COMMANDS „sync as-import“, src/commands/sync.ts sync as-import person („never an agent“), src/commands/house.ts house story person, src/cli/main.ts:310 requireHuman -->
 
 <a id="R6.7"></a>
 ## R6.7 Sent, the answer and the return to the queue
@@ -310,8 +343,39 @@ the task to the queue, and the agent deals with it in its next work.
   without an answer the terminal says **no reply for over 30 days**.
 - **Controls:** app: **Sent**, **Back to To do** · terminal: **Sent**, `strom task sent T…`, back `--undo`.
 - **Since:** research 1.14.0
+- **From research 1.38.0:** the day the request went out:
+  - `strom task sent T… --date 2026-11-24` records the day given. The day must be in the calendar and must not be
+    still to come; a day before the task began to wait is accepted. The research refuses `--date` together with
+    `--undo`;
+  - on a task sent already, `--date` puts the day right and the task still waits. The output says the day before and
+    the command back, e.g. “T0003 sent on 2026-11-24 (was 2026-11-28) — back: strom task sent T0003 --date
+    2026-11-28”. The same day again changes nothing;
+  - a day given is the same day on every clock. A sending recorded without a day given counts as the day by this
+    computer's calendar;
+  - how long a task waits is counted in days of this computer's calendar, not in 24 hours. **no reply for over 30
+    days** appears on the 31st day after the day it was sent;
+  - menu **What waits**: after **Sent** and the confirmation it asks “The day it went out (Enter: today; e.g. 24. 11.
+    2026 or 2026-11-24)”. It takes a day with dots (without a year it is this year) and the form 2026-11-24; 0 goes
+    back and records nothing. A day that is not in the calendar or is still to come the menu says, and asks again.
+    **Sent for the whole group** asks once and gives all items of the group the same day;
+  - a sent item has the menu choice **Put right the day it was sent** (“The day it really went out …”; Enter or 0
+    goes back);
+  - a link from the app to the terminal does not ask for the day and records today, as before.
+- **From app 3.33.0 with research 1.38.0:** **Sent** in the app opens a small box **Day it went out** under the
+  button, with today's day. A day in the future is not possible (“That day is still to come.”). **Record** (or
+  Enter) records; **Cancel**, Escape or a click outside the box closes it. For a group the box says how many items
+  the day is for (“One day for 3 items”). The notice says the day the research recorded (“Recorded as sent on
+  11/24”, with **Undo**):
+  - a sent item has, after **Back to To do**, the action **Change the day it was sent**: the same box with the day so
+    far. The notice “Day sent changed to 11/24” has **Undo**, which records the day before again;
+  - a day of this year is written without the year, a day of another year whole;
+  - a day the research does not take: “Not recorded: the research does not take that day (no such day in the
+    calendar, or it is still to come).”;
+  - on a phone the same;
+  - with a research that does not take the day, **Sent** records today as before and **Change the day it was sent**
+    is not there.
 
-<!-- zdroj: research:src/commands/tasks.ts:1053-1118 task sent (task.not-waiting, task.not-sendable) · src/core/waitkind.ts:23 SENDABLE · src/cli/menu-waiting.ts:49 NO_REPLY_DAYS, :126 -->
+<!-- zdroj: research:src/commands/tasks.ts:1053-1118 task sent (task.not-waiting, task.not-sendable) · src/core/waitkind.ts:23 SENDABLE · src/cli/menu-waiting.ts:49 NO_REPLY_DAYS, :126 · 1.38.0: research:fdfc1f26 src/core/waitkind.ts sentOn (poledne UTC), sentDay, localDay, daysFrom, givenSentDay · src/commands/tasks.ts task sent --date (--undo s --date odmítnuto; op task.sent.date, „(was …) — back: strom task sent T… --date …“, „already — nothing changed“) · src/cli/menu-links.ts typedDay, askSentDay (Enter dnes, 0 zpět, ui.wait.day.bad), waitingDo (odkaz bez dotazu) · src/cli/menu-waiting.ts sentWords (days > NO_REPLY_DAYS), skupina (ui.wait.group.sent.on.done), ui.wait.a.redate, ui.wait.redate.day, ui.wait.redate.done · assets/lang/cs.json ui.wait.sent.day, ui.wait.sent.on.done · 79b5e917 test/cli menu Co čeká na pevných hodinách · strom help task sent · app:6112d1eb, 0c9d69b8 src/research-waiting-write.ts waitingWrites (waiting.sent + waiting.sentDay), src/ui/waiting-sent-day.ts (dnešek, max dnes, Enter, Escape, klik mimo), src/ui/research-waiting-write-ui.ts askWaitingSentDay, markWaitingSent (sentToast, undo), changeWaitingSentDay (sentDayChangedToast, undo s předchozím dnem), markWaitingGroupSent (groupSentToast), waitingDayShown · src/ui/phone-research-ui.ts · strings.ts live.waitingWrite.sentDayTitle, sentDayGroup, sentDaySave, sentDayCancel, sentDayFuture, changeSentDay, sentDayChangedToast, sentToast, groupSentToast, badDate -->
 
 <a id="R6.7.1"></a>
 ### R6.7.1 An answer as a file or in words

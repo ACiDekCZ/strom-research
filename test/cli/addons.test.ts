@@ -335,7 +335,7 @@ test("the browser in a run: only for a session whose task may need it — never 
   assert.match(browser, /forbids automated access: never through the browser, never a way round/);
   assert.match(browser, /no AskUserQuestion, no switch_browser\. Several browsers connected, none selected: list_connected_browsers, then select_browser — onThisComputer, else isLocal\.\n/);
   // never "the first" of other computers' browsers in a run: somebody may be working there — the person is asked
-  assert.match(browser, /- Neither: those browsers are another computer's, somebody may be working there — no browser: strom task wait T0004 --on "<the question, in the research language: no browser of this computer is connected>", then close the session\./);
+  assert.match(browser, /- Neither: those browsers are another computer's, somebody may be working there — never one of your own choice: strom task wait T0004 --browser "<name>\|<name>" \(as listed; the person chooses once, kept for this computer\), then close the session\. No browser connected: strom task wait T0004 --browser none \(back by itself once one is\), then close the session/);
   assert.doesNotMatch(browser, /else the first/);
   assert.match(browser, /an archive the task needs without a connector — build one \(strom connector new\); anything else — strom task wait T0004 --on "<the question>"/);
   assert.ok(!briefs.get("T0002")!.includes("archive.example.org"), "a book served directly: nothing of the browser");

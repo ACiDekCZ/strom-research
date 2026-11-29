@@ -41,7 +41,7 @@ export const MIGRATIONS: Migration[] = [
     run() {},
   },
   {
-    // 1.39: a house of the tree is a record of its own (data/houses/A…, spec 030), and the material may name the houses
+    // 1.38: a house of the tree is a record of its own (data/houses/A…, spec 030), and the material may name the houses
     // it is of (houses) — an older strom would take data/houses for files changed outside it and a task of a house for
     // one of no subject it knows. Nothing is rewritten: the records written before mean what they meant.
     to: 4,

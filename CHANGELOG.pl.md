@@ -5,9 +5,24 @@
 Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia instalacji są na
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases) (po angielsku).
 
+## 1.39.0
+
+*W przygotowaniu: bety do 1.39.0-beta.1. Sekcja będzie kompletna z wydaniem.*
+
+- **Skany przez przeglądarkę agenta w tempie człowieka:** w archiwum, w którym dozwolona jest droga „przez przeglądarkę“
+  (na przykład Acta Publica Morawskiego Archiwum Krajowego), zakres skanów potrzebny zadaniu agent zapisuje sam, jeden
+  po drugim przez `strom media save`, nigdy całej księgi – już nie zostaje to do ręcznego zapisania. Tempa strom pilnuje
+  dla każdego archiwum we wszystkich sesjach i badaniach: co najmniej 5 s między skanami z małym losowym dodatkiem,
+  najwyżej 20 pod rząd, potem 3 minuty przerwy, najwyżej 120 na godzinę; nigdy szybciej ani więcej, niż pozwalają
+  warunki archiwum. Po limicie godzinowym agent zajmuje się inną pracą albo odkłada zadanie na później. Wartości
+  domyślne są ustawieniem tego komputera (`browser.pace`, „5 120 20 180“), własne dla jednego archiwum przez
+  `strom allow host <host> --pace/--per-hour/--burst`; jedno i drugie zmienia tylko człowiek. Żadna przeglądarka nie
+  jest podłączona: zadanie czeka na przeglądarkę agenta i wraca samo, gdy ta otworzy stronę; podłączonych jest kilka,
+  a żadna na tym komputerze: jedno pytanie, która, a odpowiedź zostaje zapamiętana dla tego komputera (`browser.name`).
+
 ## 1.38.0
 
-*W przygotowaniu: bety do 1.38.0-beta.10. Sekcja będzie kompletna z wydaniem.*
+*29.11.2026 · współpracuje z aplikacją Strom 3.33.0.*
 
 - **Bardziej przejrzyste menu w terminalu:** każdy ekran mówi, gdzie jest (Strom › Ustawienia › Konserwacja), opcje
   jako `[1]  Etykieta   stan`, przełącznik z tym, jak jest teraz i na co przełącza, powrót zawsze na końcu jako `[0]`

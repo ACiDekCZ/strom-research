@@ -381,7 +381,7 @@ test("net web --check without --browser where the person allowed it \"through th
     assert.equal(ready.allow, false, "the web fetch stays refused");
     assert.doesNotMatch(ready.reason, /--way browser/);
     assert.match(ready.reason, /The person allowed it "through the browser": not your web fetch, but your browser — its pages one at a time at a person's pace \(strom net web --check https:\/\/www\.mza\.cz\/actapublica\/ --browser says what opens\)/);
-    assert.match(ready.reason, /its images through your browser \(Claude in Chrome\), one image at a time at a person's pace: strom media save T… --image <n>/);
+    assert.match(ready.reason, /its images through your browser \(Claude in Chrome\), the images the task needs — a range of them too — image after image at a person's pace strom keeps .*never the person's hand for it\): strom media save T… --image <n>/);
     // ...which says so
     assert.equal((await check(w, SITE)).allow, true);
     // the web fetch hook of Claude Code: the same way on

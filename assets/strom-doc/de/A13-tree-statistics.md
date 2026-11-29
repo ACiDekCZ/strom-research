@@ -25,7 +25,9 @@ wie gezählt wird.
   - der Link **Im Detail** im **Stammbaum-Überblick**: beim Detail einer Stammlinie (**Vornamen** mit dem Umfang
     dieser Stammlinie), bei **Sterbealter** (**Sterbealter**), bei **Kinder pro Paar nach Generation** (**Kinder pro
     Paar**), bei **Geburten nach Monat** (**Geburten im Lauf der Zeit** nach Monaten) und bei **Häufigste männliche
-    Vornamen** / **Häufigste weibliche Vornamen** (**Vornamen** der Männer, der Frauen).
+    Vornamen** / **Häufigste weibliche Vornamen** (**Vornamen** der Männer, der Frauen);
+  - ab App 3.33.0 der Link **Im Detail** beim Block **Häuser** in **Bemerkenswertes** und die Zahl der Häuser im
+    Detail einer Stammlinie (Thema **Häuser**, [A13.6](#A13.6)).
 - Zuerst wird das gewählte Thema gezählt, dann die Zahlen der anderen Themen in der Liste links; ein Thema, das noch
   gezählt wird, zeigt „Wird berechnet…“. Eine Änderung der Daten des geöffneten Stammbaums zählt die Tabellen neu.
 - Die Tabelle hat die Spalten des Werts, **Anzahl** und **Anteil**. Sortierung **Nach Anzahl**, **A–Z**; bei Alter,
@@ -56,6 +58,7 @@ der Zeile **Nicht angegeben**. Der Anteil bezieht sich auf die Einheiten mit ang
 | | **Nachnamen** | Personen | **Nachname** (**Geburtsname** / **Bei Frauen auch Ehename**) |
 | Orte | **Geburtsorte**, **Sterbeorte** | Personen | **Ebene** (**Ort**, **Bezirk**, **Land**) |
 | | **Heiratsorte** | Ehen | **Ebene** |
+| | **Häuser** (ab App 3.33.0, nur in einem Stammbaum mit Hausnummern, [A13.6](#A13.6)) | Personen | **Gruppieren** (**Nach Haus** / **Nach Ort**) |
 | Leben | **Berufe**, **Religionen** | Personen | – |
 | | **Sterbealter**, **Alter bei der ersten Heirat**, **Alter beim ersten Kind** | Personen, in Fünfjahresgruppen | – |
 | | **Kinder pro Paar** | Paare | – |
@@ -145,3 +148,42 @@ Optionen, Umfang, Zeitraum und Suche.
 - **Gilt seit:** App 3.32.0
 
 <!-- zdroj: app:f9722722 src/ui/tree-stats-ui.ts exportTreeStatsCsv, src/tree-stats.ts statsCsv (BOM, středník, Neuvedeno jen bez hledání, Celkem) · src/ui/tree-stats-ui.ts export (popisný řádek desc, hlavička head, none, total, toast) · strings.ts treeStats.export.btn, what, waiting, nothing, head, none, total, desc, search, toast, phone.exportAria -->
+
+<a id="A13.6"></a>
+## A13.6 Häuser
+
+Das Thema **Häuser** (Gruppe **Orte**, „Wer in welchem Haus lebte“) zählt, wie viele Personen des Umfangs in einem
+Haus des Stammbaums ([S10.1](S10-houses.md#S10.1)) Geburt, Heirat, Volkszählung, Wohnort oder Tod hatten. Es gibt
+es nur in einem Stammbaum mit Hausnummern.
+
+- **Gruppieren:** **Nach Haus** (Standard) oder **Nach Ort**.
+  - **Nach Haus:** eine Zeile ist ein Haus („Bělokamen čp. 16“) mit der Spalte **Zeitraum** (die Jahre der Einträge
+    des Hauses, „1781–1923“, ein Jahr, wenn sie in ihm beginnen und enden). Eine Person zählt bei jedem Haus, in dem
+    sie eine Angabe hat; von Hand verbundene Nummern eines Hauses zählen zusammen. Standardsortierung **Nach
+    Zeitraum**, bei Gleichstand nach Ort und Nummer. Ein langer Ortsname wird gekürzt, die Hausnummer bleibt bei jeder
+    Fensterbreite sichtbar.
+  - **Nach Ort:** eine Zeile ist ein Ort mit der Zahl seiner Häuser („4 Häuser“); eine Person zählt beim Ort einmal,
+    auch mit Angaben in mehreren Häusern des Orts. Standardsortierung **Nach Anzahl**, sonst **A–Z**.
+- **Nicht angegeben** sind die Personen des Umfangs ohne Angabe in einem Haus.
+- **Unter der Tabelle:** „12 Häuser · 5 mit Geschichte · 3 Orte · 140 Personen“ (nach Ort „3 Orte · 12 Häuser ·
+  140 Personen“) und in einer eigenen Zeile „Am längsten eine Familie: Bělokamen čp. 16, 142 Jahre“ und
+  „Eingeheiratet: 3 von 5 Häusern mit Geschichte“. Ein Haus mit Geschichte ist ein Haus über der Schwelle
+  ([S10.1](S10-houses.md#S10.1)).
+- **Ziel der Zeile:** **Haus ›** öffnet die Hausseite, **Häuser des Ortes ›** das Fenster **Häuser** bei diesem Ort
+  ([S10.2](S10-houses.md#S10.2)); das Haus in der Zeile „Am längsten eine Familie“ ist ein Link zur Hausseite. Das
+  Schließen der Seite oder des Fensters kehrt zur Statistik zurück. Der Rest der Zeile öffnet die Personen in der
+  Tabelle ([A13.4](#A13.4)).
+- **CSV exportieren** ([A13.5](#A13.5)) hat die Spalten **Haus**, **Zeitraum**, **Anzahl**, **Anteil %**, nach Ort
+  **Ort**, **Häuser**, **Anzahl**, **Anteil %**.
+- **Im Stammbaum-Überblick:** **Bemerkenswertes** beginnt mit dem Block **Häuser** mit der Zeile „Häuser: 12, davon
+  5 mit Geschichte · am längsten eine Familie: Bělokamen čp. 16, 142 Jahre“. Die Zahl der Häuser öffnet das Fenster
+  **Häuser**, „mit Geschichte“ das Fenster **Häuser** mit eingeschaltetem **Nur mit Geschichte**, ein Haus seine
+  Seite; **Im Detail** öffnet das Thema **Häuser** über dem ganzen Stammbaum. Das Detail einer Stammlinie hat die
+  Angabe **Häuser** ([A4.1](A4-surnames-and-families.md#A4.1)). Ein Stammbaum ohne Hausnummern hat den Block nicht.
+- **Grenzen:** ein Stammbaum, der nicht geöffnet ist, hat keine Ziele der Zeilen und keine Links zum Haus.
+  Platzhalterpersonen werden nicht gezählt.
+- **Bedienung:** Fenster **Statistik** → **Häuser**, Option **Gruppieren**; in der Zeile → zum Ziel der Zeile,
+  ← zurück zur Zeile, ↑ ↓ weitere Zeilen, Enter öffnet. Das Ziel der Zeile ist kein Halt der Tab-Taste.
+- **Gilt seit:** App 3.33.0
+
+<!-- zdroj: app:597a5e13 src/tree-stats.ts houseRows (group house|town, summary houses/withHistory/towns, order period.from, rank, town: osoba jednou, houses), isValueTopic (houses po domech podle hodnoty), STATS_GROUPS places …houses (bez domů vynechané) · src/ui/tree-stats-ui.ts houseStatsSentencesHtml (ds-sum2, odkaz jen r.active), houseRowTargetHtml (Dům ›, Domy obce ›, tabindex -1), housePeriodText, openTreeStatsHouse (openHouse / showTownHouses s návratem OVERLAY_ID), klávesy → ← ↑ ↓ Enter, CSV head + extra Období / Domy · app:e80dd3bc houseRowLabelHtml (obec zkrácená, číslo vidět; dřív uříznuté při 1440 px) · app:6919edc8 (telefon: odkaz v textu) · app:9398ed69 src/ui/tree-overview.ts overviewHouses, overviewHousesLineHtml (houses, houses-history → onlyHistory, house), openHousesFromOverview (strom napřed otevřít), treeOverviewStatsLink topic houses · src/ui/houses-ui.ts showHousesWindow onlyHistory · strings.ts treeStats.topics.houses, desc.houses, opt.group, byHouse, byTown, note.houses, note.housesTowns, houseKey, empty.houses; houses.integration.statsSummary, statsTownSummary, statsLongest, statsMarriedIn, statsByHouse, statsByTown, statsTownHouses, colPeriod, townHouses, searchHouse; treeOverview.housesTitle, housesCount, housesHistory, housesLongest; houses.onlyHistory · CHANGELOG.cs.md 3.33.0 „Domy v celém stromu“ · dirigent:spec/145 T9 -->

@@ -1,9 +1,11 @@
 <a id="S5"></a>
-# S5 Telefon
+# S5 Výzkum z jiného zařízení
 
-Jak se telefon spojí s výzkumem na počítači, co na něm jde vidět a dělat a kdy spojení nejde. Popisuje aplikaci
+Jak se telefon, tablet nebo další počítač v domácí síti spojí s výzkumem na počítači, co na něm jde vidět a dělat a kdy spojení nejde. Popisuje aplikaci
 Strom 3.21.2 a výzkum 1.25.2; změny z novější verze mají u sebe její číslo.
-Telefon neotevírá aplikaci Strom: otevře stránku **Výzkum Strom**, kterou posílá výzkum z počítače v domácí síti.
+Od výzkumu 1.38.0 a aplikace 3.33.0 otevře zařízení výzkum v aplikaci Strom, kterou mu pošle počítač s výzkumem
+([S5.8](#S5.8)–[S5.17](#S5.17)). Pravidla S5.1–S5.7 popisují propojení a stránku telefonu **Výzkum Strom**; ta
+zůstává pro telefony spárované dřív a pro počítač s vypnutými zařízeními ([S5.9](#S5.9)).
 
 <a id="S5.1"></a>
 ## S5.1 Propojení s telefonem patří počítači a zapíná ho jen člověk
@@ -24,6 +26,8 @@ připojí.
   Když je propojení zapnuté, má tlačítko **Výzkum** tečku a položka v menu se jmenuje **Telefon** se štítkem
   **zapnuto · 2** (počet spárovaných telefonů).
 - **Platí od:** výzkum 1.18.0, aplikace 3.14.0
+- **Od výzkumu 1.38.0 (aplikace 3.33.0):** propojení slouží i zařízením s aplikací Strom ([S5.9](#S5.9)); okno se ptá
+  „Zapnout propojení se zařízeními?“ a položka v aplikaci je **Výzkum → Další → Připojit zařízení…**.
 
 <!-- zdroj: research:src/core/phone.ts askPhoneOn, phoneOff, phoneState · src/core/dialog.ts WAIT_SECONDS · src/commands/phone.ts · src/cli/menu-settings.ts:79 · app:src/ui/phone-ui.ts:150 phoneAvailable, :731, :918 phoneMenuItem · src/ui/research-actions-ui.ts:365, :460 · strings.ts phone.menuConnect, phone.menuOn, phone.statusKeep -->
 
@@ -44,6 +48,8 @@ a pro jeden telefon. Spárovaný telefon si pak výzkum pamatuje a stránka se o
   Na stránce **Ikona na ploše** přidá ikonu, která stránku otevře bez párování; přidat ji jde do 10 minut od
   spárování.
 - **Platí od:** výzkum 1.18.0, aplikace 3.14.0
+- **Od výzkumu 1.38.0 (aplikace 3.33.0):** nový kód je vždy kód pro aplikaci Strom ([S5.10](#S5.10)); telefon spárovaný
+  dřív se jím spáruje s aplikací. Dokud se nespáruje znovu, otevírá dál stránku **Výzkum Strom**.
 
 <!-- zdroj: research:src/core/phone.ts PAIR_MS, PHONE_KEY_DAYS, HOME_MS, pairCode, pairPhone, pageLang, phoneName · src/commands/phone.ts qr · app:src/ui/phone-ui.ts · strings.ts phone.qrValid, phone.qrOther, phone.paired, phone.qrExpiredHint -->
 
@@ -66,6 +72,8 @@ Pořadí částí: **Teď** (zda a od kdy se pracuje), **Nálezy**, **Posledníc
 - **Ovládání:** telefon: přepínač **Stromy výzkumu na tomto počítači** (všechny stromy s výzkumem na tomto počítači,
   archiv se značkou **archiv**); stránka se sama obnovuje každých 10 s, dokud je vidět.
 - **Platí od:** výzkum 1.18.0; Archiv Stromu 1.20.0; stránka v polštině 1.25.0
+- **Od výzkumu 1.38.0:** stránku dostanou telefony spárované dřív a s `devices.mode off` všechny telefony
+  ([S5.9](#S5.9)); telefon spárovaný s aplikací Strom má místo ní obrazovku **Výzkum** ([S5.11](#S5.11)).
 
 <!-- zdroj: research:src/core/phone-send.ts state, log LOG_PHONE, waiting WAITING_SHOWN · src/core/phone-finds.ts FINDS_BACK_DAYS · src/core/phone-watch.ts · assets/phone/phone.js (v1.25.2) · assets/lang/cs.json ui.phone.page.* -->
 
@@ -165,5 +173,269 @@ a jeho další akce jdou jen na počítači, kde výzkum běží; na telefon pat
 - **Od aplikace 3.22.0:** linie ([R2](R2-lines-and-queue.md)) ukáže aplikace v telefonu jen ke čtení s větou
   „Linie jde měnit
   ve Stromu na počítači, kde běží výzkum.“; klepnutí ukáže linii ve stromu.
+- **Od aplikace 3.33.0 (výzkum 1.38.0):** to platí pro aplikaci otevřenou z webu. Aplikace Strom, kterou telefonu
+  nebo tabletu pošle počítač s výzkumem, výzkum toho počítače otevře ([S5.8](#S5.8)).
 
 <!-- zdroj: app:src/ui/tree-actions.ts:257 treeResearchRow · src/ui/research-promo-ui.ts:272 showResearchInfoDialog · src/ui/research-ui.ts:1514 onPhone · src/ui/phone-ui.ts:150 phoneAvailable · strings.ts:9864 research.phoneHasResearch, :9423 connect.reasonPhoneLive · HEAD src/ui/research-directions-ui.ts dirPhoneOnly (fa73007) -->
+
+<a id="S5.8"></a>
+## S5.8 Telefon, tablet nebo další počítač otevře výzkum v aplikaci Strom
+
+Zařízení ve stejné domácí síti jako počítač s výzkumem (telefon, tablet nebo další počítač) otevře výzkum toho
+počítače v aplikaci Strom, kterou mu počítač pošle. Se stromem a výzkumem se na něm pracuje jako na počítači, kromě
+souhlasů, nastavení výzkumu a několika dalších akcí ([S5.12](#S5.12)). Výzkum sám dál běží jen na počítači.
+
+- **Hranice:**
+  - zařízení nic neinstaluje: adresa z QR kódu ([S5.10](#S5.10)) otevře aplikaci Strom, kterou posílá výzkum
+    ([S5.16](#S5.16)); bez běžícího výzkumu a bez zapnutého propojení ([S5.9](#S5.9)) zařízení nic nevidí;
+  - druh zařízení v seznamu se odvodí z prohlížeče: iPad a tablet s Androidem jsou **tablet**, iPhone a telefon
+    s Androidem **telefon**, ostatní (i počítač s Windows a dotykovou obrazovkou) **počítač**;
+  - podobu aplikace určuje šířka okna, ne dotyk: okno široké nejvýš 640 px (nebo nízké okno na šířku, nejvýš
+    1024 × 500 px) má podobu telefonu s obrazovkou **Výzkum** ([S5.11](#S5.11)); širší okno otevře rovnou strom;
+  - víc stromů s výzkumem na počítači nabídne výběr **Stromy výzkumu**; zvolený strom si zařízení pamatuje;
+  - nový strom, import, smazání stromu, propojený soubor a zálohy prohlížeče na zařízení nejsou, protože strom patří
+    výzkumu na počítači; export do souboru jde.
+- **Ovládání:** zařízení: přepínač stromů nahoře (druhý řádek se stavem spojení, např. **připojuje se k počítači …**);
+  **Spojení…** (na telefonu list, jinde dialog): počítač, **připojeno · šifrováno · domácí síť**, od kdy a poslední
+  synchronizace, **Toto zařízení** s **Přejmenovat**, **Ikona na ploše**, **Odpojit toto zařízení**.
+- **Platí od:** výzkum 1.38.0, aplikace 3.33.0
+
+<!-- zdroj: research:1.38.0 src/core/devices.ts kindOf · src/core/device-gateway.ts GET / a /pair · app:3.33.0 src/device/device-mode.ts · src/device/device-store.ts deviceKindOf, proposeDevice · src/breakpoints.ts MOBILE_MAX, MQ_PHONE_BAR · src/ui/device-mode-ui.ts phoneViewport, deviceSwitcherLine · src/ui/device-conn-ui.ts · src/ui/device-start-ui.ts · strings.ts device.treesTitle, device.treesNote, device.notHere, device.connState, device.connSince · CHANGELOG 3.33.0, 1.38.0 · dirigent:spec/094 K3.12 -->
+
+<a id="S5.9"></a>
+## S5.9 Zařízení zapíná jen člověk, vypnout je smí kdokoli
+
+Zařízení fungují, jen když je zapnuté propojení ([S5.1](#S5.1)) i nastavení výzkumu `devices.mode`. Propojení
+zapíná člověk v okně na počítači nebo ve svém terminálu; `devices.mode` je zapnuté samo. Obojí jde kdykoli vypnout
+a spárovaná zařízení zůstanou spárovaná.
+
+- **Hranice:**
+  - okno na počítači „Zapnout propojení se zařízeními?“ říká, co zařízení smějí: „… uvidí ho a upraví jako tady
+    a bude do něj posílat fotky; souhlasy zůstávají na tomto počítači. Vše mezi nimi je šifrované, jiná zařízení
+    v síti nic neuvidí.“; bez odpovědi do 5 minut nebo po **Zrušit** zůstane propojení vypnuté a další minutu se
+    okno znovu neukáže;
+  - s vypnutým propojením spárovaná zařízení nic nevidí a hlásí nedostupný počítač ([S5.15](#S5.15)); po zapnutí se
+    zase připojí;
+  - `devices.mode off` nechá jen stránku telefonu ([S5.3](#S5.3)): počítač aplikaci pro zařízení nestahuje, nový
+    kód pro zařízení ani okno zařízení nenabízí a spárovaná zařízení nic nevidí, ale zůstanou spárovaná; vypnout
+    smí kdokoli, i agent;
+  - znovu zapnout `devices.mode` (`on` i `unset`) jde jen v terminálu člověka; agent, skript, `--yes` ani `--json`
+    to nezapnou a výzkum je odmítne jako věc souhlasu (kód 4); nastavení nemá proměnnou prostředí ani hodnotu
+    u stromu a nečitelná konfigurace znamená vypnuto.
+- **Ovládání:** aplikace: **Výzkum → Další → Připojit zařízení…** → **Zapnout propojení** → na počítači okno →
+  **Zapnout**; **Vypnout propojení** ve stejném dialogu („Po vypnutí zůstanou zařízení spárovaná a po zapnutí se zase
+  připojí.“) · terminál: `strom phone on` (Enter znamená ne), `strom phone off`, `strom phone` (stav, např.
+  „propojení se zařízeními: zapnuto, v místní síti na …“ a „spárovaná zařízení: 2 (strom phone list)“);
+  `strom config set devices.mode off`, zpět `strom config set devices.mode on`; menu **Nastavení → Zařízení**
+  (stav **zapnuto, spárovaná zařízení: 2**; **Vypnout propojení se zařízeními**, **Připojit zařízení – telefon,
+  tablet nebo další počítač (QR kód)**).
+- **Platí od:** výzkum 1.38.0, aplikace 3.33.0
+
+<!-- zdroj: research:1.38.0 src/core/devices.ts devicesOn · src/core/config.ts devices.mode · src/commands/setup.ts devicesDecision (NeedsConsentError, EXIT.needsConsent 4) · src/core/phone.ts askPhoneOn, phoneWindowText, DECLINED_MS · src/core/dialog.ts WAIT_SECONDS · src/commands/phone.ts sayState · src/cli/menu-settings.ts phoneStep · src/core/live.ts withDevices · assets/lang/cs.json ui.phone.window.devices*, ui.phone.*.devices, ui.settings.phone.devices* · app:3.33.0 src/ui/phone-ui.ts POST phone/on, phone/off · strings.ts phone.enable, phone.disable, phoneDevices.statusKeep, phoneDevices.offBody · CHANGELOG 1.38.0 -->
+
+<a id="S5.10"></a>
+## S5.10 Připojit zařízení: QR kód, jméno, seznam a odpárování
+
+Zařízení se připojí načtením QR kódu z dialogu **Připojit zařízení** nebo z terminálu. Kód platí 10 minut a pro
+jedno zařízení. Každé zařízení má v seznamu vlastní řádek a vlastní klíč; přejmenovat a odpárovat jde každé zvlášť.
+
+- **Hranice:**
+  - v jednu chvíli platí jen jeden kód: dialog i terminál ukazují tentýž a nový nahradí nepoužitý; použitý nebo
+    prošlý kód zařízení odmítne („Tento kód už neplatí.“, „Kód platí 10 minut, jednou a jen ve stejné domácí
+    síti.“ a cesta „Na počítači s výzkumem: Výzkum → Další → Připojit zařízení… (při zapnutém propojení Zařízení)
+    → nový kód.“) a v dialogu je **Nový kód**;
+  - nový kód je vždy kód pro aplikaci Strom; telefon spárovaný dřív se stránkou telefonu se jím spáruje s aplikací;
+  - tajemství kódu se z adresy na zařízení hned odstraní a na počítač se neposílá; spárování nemá dobu platnosti
+    (stránka telefonu 400 dní, [S5.2](#S5.2));
+  - počítač s více sítěmi ukáže kód pro jednu z nich a nabídne **Jiná síť: …**;
+  - když se zařízení do minuty neozve, dialog nabídne **Zařízení se zatím neozvalo. Zkontrolovat:** („stejná domácí
+    síť, ne hostovská síť a ne mobilní data“);
+  - jméno navrhne zařízení podle prohlížeče a systému (např. „iPhone · Safari“, „Počítač · Edge“), nejvýš 60 znaků;
+  - **připojeno teď** znamená, že se zařízení ozvalo během poslední minuty a půl;
+  - **Odpárovat** vezme zařízení klíč hned; vrátit to jde 15 s (**Zpět**), pak je potřeba zařízení spárovat znovu; fotky
+    a úpravy čekající v zařízení zůstanou ([S5.15](#S5.15));
+  - **Ikona na ploše** dostane od zařízení vlastní kód (platí 24 h) a v seznamu je jako samostatný řádek u svého
+    zařízení;
+  - ikona na ploše, která ještě spárovaná není, ukáže „Ikona na ploše ještě není spárovaná.“ a „Naskenovat QR kód
+    na počítači s výzkumem: Výzkum → Další → Připojit zařízení… (při zapnutém propojení Zařízení).“;
+  - položku nabízí jen aplikace na počítači s výzkumem, s myší a ne v Safari (jako u telefonu, [S5.5](#S5.5));
+    v terminálu `strom phone remove` odebere jen telefon spárovaný se stránkou telefonu.
+- **Ovládání:** aplikace na počítači: **Výzkum → Další → Připojit zařízení…** (se zapnutým propojením se položka
+  jmenuje **Zařízení** se štítkem **zapnuto · 2 připojena**, s vypnutým a spárovanými zařízeními **vypnuto**, při
+  chybě **problém se spojením** přímo v menu **Výzkum**) → QR kód s „Kód platí ještě …, pro jedno zařízení.“
+  a **Kopírovat adresu** → **Spárováno: …**, **Připojit další zařízení**; seznam **Spárovaná zařízení · 2** s druhem,
+  **připojeno teď** nebo **naposledy …**, **Přejmenovat** (Enter uloží, Esc vrátí), **Odpárovat** / **Zpět**; nové
+  zařízení ohlásí „Připojeno nové zařízení: …“ s odkazem **Zařízení…** · zařízení: iPhone a iPad aplikace Fotoaparát,
+  Android Fotoaparát nebo Google Lens, počítač adresu opíše do prohlížeče; **Spojení… → Přejmenovat**, **Odpojit toto
+  zařízení** · terminál: `strom phone qr` (jen v terminálu člověka; `--address` pro jinou síť), `strom phone list`
+  (telefony i zařízení s druhem).
+- **Platí od:** výzkum 1.38.0, aplikace 3.33.0
+
+<!-- zdroj 1129: app:00f4286a strings.ts phoneDevices.intro (agent ze zařízení v terminálu na počítači, souhlasy tady; spec 094 K3.15), device.codeBad, codeBadNote, codeBadHow, homeUnpaired, homeUnpairedHow, moved (Výzkum → Další → Připojit zařízení… / Zařízení) · src/ui/device-offline-ui.ts deviceDownKindOf otherAddress → moved · CHANGELOG.cs.md 3.33.0 -->
+
+<!-- zdroj: research:1.38.0 src/core/devices.ts PAIR_MS, devicePairCode, devicePairShown, USED_MS, NAME_MAX, DEVICE_CONNECTED_MS, HOME_MS · src/core/live.ts POST phone/pair, PUT/DELETE phone/devices/<id>, PHONE_RESTORE_MS · src/commands/phone.ts qr, list, remove · assets/lang/cs.json ui.phone.qr.devices · app:3.33.0 src/ui/research-actions-ui.ts (phone v r.more, přesun při chybě) · src/ui/phone-ui.ts phoneMenuItem, phoneAvailable, loadDeviceQr, PHONE_SILENT_MS, UNDO_MS · src/device/device-mode.ts codePairs · src/device/device-store.ts proposeDevice · strings.ts phoneDevices.*, device.codeBad, device.newToast · CHANGELOG 3.33.0, 1.38.0 -->
+
+<a id="S5.11"></a>
+## S5.11 Na telefonu je nejdřív obrazovka Výzkum
+
+Telefon (úzké okno, [S5.8](#S5.8)) otevře nejdřív obrazovku **Výzkum**: kdo a od kdy pracuje, co čeká na člověka,
+nálezy a linie. Strom se do telefonu stáhne, až se otevře.
+
+- **Hranice:**
+  - oddíly v tomto pořadí: **Teď** (běhy, „pracuje od …“, za 24 h osoby · prameny · uložení), **Čeká · 3**,
+    **Nálezy** (za posledních 24 h, **Zobrazit starší nálezy** nejvýš 31 dní zpět), **Linie · v pořadí práce**;
+    na šířku jsou Teď a Čeká vlevo, Nálezy a Linie vpravo;
+  - **Čeká** ukáže nejvýš 5 položek, zbytek je v **Přehledu výzkumu** na počítači; zodpovězená položka zůstane
+    vidět 10 minut; na úlohu, větev a hypotézu jde odpovědět i z telefonu, hodnota konfliktu se volí na počítači
+    („Rozhoduje se na počítači …“);
+  - linii jde posunout, ukončit a znovu spustit; nová linie se zakládá na počítači;
+  - obrazovka se obnovuje sama podle změn ve výzkumu a neukazuje model agenta, cesty k souborům ani útratu;
+  - strom (Rodina, Tabulka, **Ukázat ve stromu**) se stáhne, až se otevře („… · stáhne se po otevření“); **Zpět**
+    vrací na obrazovku Výzkum;
+  - osoba k fotkám se hledá ve výzkumu na počítači (nejvýš 8 osob) a strom se kvůli tomu nestahuje.
+- **Ovládání:** telefon: spodní lišta **Výzkum | Rodina | (+) | Tabulka | Více** (**Potomci** pod **Více**);
+  **Průběh a fronta**; linie **Přesunout výš**, **Přesunout níž**, **Na začátek**, **Ukončit linii**,
+  **Pokračovat**; (+) **Vyfotit**, **Z galerie**, **Soubor** → **Osoba k fotkám**.
+- **Platí od:** výzkum 1.38.0, aplikace 3.33.0
+
+<!-- zdroj: research:1.38.0 src/core/glance.ts (GLANCE_WAITING) · app:3.33.0 src/ui/phone-research-ui.ts PHONE_WAITING_MAX, WAITING_ANSWERED_KEEP_MS, FINDS_OLDER_DAYS, PEOPLE_SEARCH_MAX, phoneComputerOnlyNote · src/device/device-research-data.ts watchDeviceResearch · strings.ts deviceResearch.* · dirigent:spec/094 K3.13 -->
+
+<a id="S5.12"></a>
+## S5.12 Co jde ze zařízení a co jen na počítači
+
+Na zařízení jde číst vše, co výzkum v aplikaci ukazuje, a dělat úpravy člověka. Souhlasy, nastavení výzkumu
+a zakládání nové práce zůstávají na počítači. Agenta jde spustit i ze zařízení; pracuje v terminálu na počítači
+([S5.13](#S5.13)). Co zařízení nesmí, výzkum odmítne a aplikace akci skryje („Jen na
+počítači s výzkumem.“).
+
+- **Hranice:**
+  - ze zařízení jde: **Poslat do výzkumu**, materiál (přiřadit, skrýt, upravit, smazat, roztřídit), čtení záznamů
+    a pramenů, odpovědi v **Co čeká**, potvrzení faktů, ponechání a rozhodnutí konfliktu, rozhodnutí hypotézy,
+    pořadí a stav linií, fronta, zastavení běhu, ověření; u nastavení běhů jen snížení a dotaz před tříděním jen
+    zapnout;
+  - jen na počítači: souhlasy (pečeť, povolení archivů a další, [R14](R14-seal-and-integrity.md)), nastavení
+    výzkumu („Souhlasy a nastavení výzkumu jsou na počítači …“), nová linie, příběhy, knihy, nový strom, import
+    a správa stromů, propojení se zařízeními samo;
+  - konflikt rozhodnutý na zařízení bez odůvodnění má odůvodnění „rozhodnuto na zařízení …“ (v jazyce výzkumu);
+    co už je rozhodnuté jinde, výzkum odmítne.
+- **Ovládání:** zařízení: akce výzkumu jako na počítači; odmítnutá akce ukáže „Jen na počítači s výzkumem.“
+- **Platí od:** výzkum 1.38.0, aplikace 3.33.0
+
+<!-- zdroj: research:1.38.0 src/core/device-allow.ts (allowlist, 403 device.computer-only) · src/core/device-gateway.ts conflict.decide, hypothesis.decide · src/core/phrases.ts device.decided · app:3.33.0 src/research-link.ts DEVICE_ALLOWS · src/ui/device-mode-ui.ts · strings.ts device.onlyComputer, device.onlyComputerAll, device.notHere · dirigent:spec/094 K3.5 -->
+
+<a id="S5.13"></a>
+## S5.13 Agent spuštěný ze zařízení běží v terminálu na počítači
+
+Ze zařízení jde spustit agenta: práci na frontě nebo linii, rozhovor, kroky míst, hledání v historii, rozhovor
+u úkolu, agenta u konfliktu a placenou opravu, která čte znovu. Agent ale vždy běží v terminálu na počítači;
+zařízení ho jen spustí a ukazuje, že běží. Úvod dialogu **Připojit zařízení** ([S5.10](#S5.10)): „Na zařízení jde vše
+jako tady; agent spuštěný odtamtud pracuje v terminálu na tomto počítači a souhlasy zůstávají tady.“
+
+- **Hranice:**
+  - zařízení před startem ukáže otázku, kterou by položil terminál; jeho souhlas platí jednou, 10 minut, pro ten
+    odkaz a to zařízení („Potvrzení už neplatí: zeptat se znovu.“);
+  - odhad ceny v penězích a jiné souhlasy se potvrzují u počítače („Čeká na počítači …: terminál žádá
+    potvrzení.“);
+  - terminál na počítači napíše „▶ Spuštěno ze zařízení … (výzkum …): …“; když do 30 s nepřijde známka běhu,
+    zařízení hlásí, že se nespustil;
+  - odmítnutí: počítač bez možnosti otevřít terminál („Na počítači … nejde otevřít terminál. Nic se
+    nespustilo.“), totéž otevřené před chvílí, výzkum zapsaný novější verzí výzkumu; jiné odkazy agenta
+    „Jen na počítači.“;
+  - jen u stromu s výzkumem, ne u Archivu Stromu.
+- **Ovládání:** zařízení: **Spustit na počítači …** / **Otevřít na počítači …**, **Zpět**; zastavit jde v **Teď**
+  (⋯ → **Zastavit běh**, **Nechat běžet**) nebo Ctrl-C v terminálu.
+- **Platí od:** výzkum 1.38.0, aplikace 3.33.0
+
+<!-- zdroj 1129: app:00f4286a strings.ts phoneDevices.intro (agent ze zařízení v terminálu na počítači, souhlasy tady; spec 094 K3.15), device.codeBad, codeBadNote, codeBadHow, homeUnpaired, homeUnpairedHow, moved (Výzkum → Další → Připojit zařízení… / Zařízení) · src/ui/device-offline-ui.ts deviceDownKindOf otherAddress → moved · CHANGELOG.cs.md 3.33.0 -->
+
+<!-- zdroj: research:1.38.0 src/commands/links.ts deviceLink, deviceMay · src/core/deviceagent.ts YES_MS, markAsking · src/core/device-gateway.ts agent.start (jen at.research) · assets/lang/cs.json ui.link.device.* · app:3.33.0 src/device/device-agent.ts DEVICE_AGENT_PROOF_MS · src/ui/device-agent-ui.ts · strings.ts deviceAgent.*, deviceResearch.stopText, live.stopRun · dirigent:spec/094 K3.15 -->
+
+<a id="S5.14"></a>
+## S5.14 Úpravy z více zařízení: kdo co poslal, rozpory a vracení
+
+Každé poslání ze zařízení nese jméno toho zařízení. Výzkum ho určí sám podle klíče zařízení, ne podle toho, co
+poslání tvrdí. Rozpor dvou poslání a vrácení poslání se řídí stejně jako u prohlížečů
+([S2.2.1](S2-edits-from-the-app.md#S2.2.1), [R5.6.1](R5-conflicts.md#R5.6.1)).
+
+- **Hranice:**
+  - zařízení nikdy neposílá jako jiné; zápisy agenta jméno zařízení nenesou;
+  - rozpor dvou poslání jmenuje obě zařízení („ze zařízení …“, **Ponechat z …**, jméno zkrácené na část před
+    „ · “); poslání bez jména je „dřívějšího poslání“ / „pozdějšího poslání“;
+  - vrácení jednoho poslání ponechá část údaje, kterou od té doby změnilo jiné zařízení nebo výzkum, a řekne to;
+  - na obrazovce **Výzkum** telefonu se hodnota konfliktu volí na počítači ([S5.11](#S5.11)).
+- **Ovládání:** aplikace: v rozporu **Ponechat z …** u každé strany · terminál: `strom input list` ukáže, odkud
+  poslání přišlo.
+- **Platí od:** výzkum 1.38.0, aplikace 3.33.0; jméno poslání a vracení výzkum 1.37.0, aplikace 3.32.0
+
+<!-- zdroj: research:1.38.0 src/core/live.ts deviceOf (X-Strom-Device jen od brány) · src/core/devicevia.ts · src/core/sync.ts withSendClient · src/core/conflicts.ts sentDevices · assets/lang/cs.json ui.conflict.device.earlier, .later · app:3.33.0 src/conflict-devices.ts shortDeviceName · strings.ts device.fromDevice, device.keepFrom · CHANGELOG 1.37.0 Víc zařízení nad jedním výzkumem · dirigent:spec/094 P2 -->
+
+<a id="S5.15"></a>
+## S5.15 Když zařízení není v domácí síti nebo počítač neodpovídá
+
+Zařízení bez spojení ukáže poslední známou podobu stromu a výzkumu jen ke čtení. Fotky a úpravy čekají v zařízení
+a odešlou se, až bude počítač dostupný; bez potvrzení se nic nezahodí.
+
+- **Hranice:**
+  - mimo domácí síť počítače se výzkum neotevře („Výzkum je dostupný jen v domácí síti počítače …“); totéž po
+    vypnutí propojení;
+  - počítač, který 8 s neodpovídá, je nedostupný; spojení se zkouší obnovit samo (nejdřív po 2 s, pak déle,
+    nejvýš po minutě) a hned po návratu zařízení do sítě;
+  - řádka „Počítač … není dostupný. Zobrazený stav je poslední známý (…).“; strom je jen ke čtení, akce výzkumu
+    jsou šedé a **Přidat materiály…** jde dál (fotky do fronty);
+  - **Čeká v zařízení**: fotky se odešlou samy, úpravy samy nebo tlačítkem **Poslat do výzkumu**; po návratu
+    „Znovu připojeno – odesílá se …“;
+  - **Zahodit…** smaže fotky a úpravy z fronty až po potvrzení a vrátit to nejde;
+  - velký soubor jde po šifrovaných blocích po 1 MiB a po přerušení pokračuje; nedokončený soubor drží počítač
+    24 h, pak se posílá od začátku; ZIP smí mít necelé 4 GB; z jednoho zařízení jde naráz jeden soubor;
+  - hodiny zařízení se od počítače smějí lišit nejvýš o 2 minuty;
+  - odpárované zařízení („Toto zařízení už není spárované s počítačem …“) smaže klíč, poslední podobu stromu a stav
+    výzkumu; fotky a úpravy ve frontě zůstanou a odešlou se po novém spárování; strom s neodeslanými úpravami
+    zůstane jen ke čtení, dokud se úpravy neuloží nebo nezahodí;
+  - po změně adresy počítače je zařízení spárované na staré adrese odpárované („adresa počítače se změnila –
+    spárovat znovu“) a potřebuje nový QR kód. Zařízení, které počítač zastihne na jiné adrese, napíše „Počítač … je teď na jiné adrese.
+    Na počítači: Výzkum → Další → Zařízení → nový QR kód.“
+- **Ovládání:** zařízení: **Zkusit znovu**; **Čeká na odeslání: … ›** → **Čeká v zařízení** → **Zahodit…**;
+  **Uložit fotky do zařízení**.
+- **Platí od:** výzkum 1.38.0, aplikace 3.33.0
+
+<!-- zdroj: research:1.38.0 src/core/device-uploads.ts, src/core/tidy.ts DEVICE_UPLOAD_KEEP_MS · src/core/device-gateway.ts ZIP_MAX, device.busy, CLOCK_MS · src/core/phone.ts (jen stejná podsíť) · src/core/devices.ts stale · app:3.33.0 src/device/device-connection.ts (GATEWAY_TIMEOUT_MS, backoff, device.disabled → unreachable, 401 → forgetPairing) · src/device/media-blocks.ts MEDIA_BLOCK · src/ui/device-offline-ui.ts refreshDeviceOffline, askDiscardDeviceWaiting, deviceForgetHeldTree · src/device/device-store.ts forgetPairing · strings.ts device.down, device.homeOnly, device.pending*, device.discardText, device.back, device.unpaired, phoneDevices.rowStale -->
+
+<a id="S5.16"></a>
+## S5.16 Aplikace na zařízení je kopie z počítače s výzkumem
+
+Aplikaci Strom pro zařízení stahuje počítač s výzkumem a posílá ji zařízením v domácí síti. Kopii obnoví nejvýš
+jednou za 24 h a hned, když aplikace na počítači ohlásí novější verzi. Otevřená stránka na zařízení se sama
+nepřenačte: novou verzi ukáže až po obnovení stránky nebo novém otevření.
+
+- **Hranice:**
+  - kopie je z webu, ze kterého běží aplikace na počítači (stromapp.info); po chybě se zkouší znovu za hodinu;
+    dokud web dává starší verzi, než hlásí aplikace na počítači, nejvýš jednou za 5 minut;
+  - počítač drží 2 verze; s `devices.mode off` nestahuje nic;
+  - dokud kopii nemá, zařízení ukáže „Počítač připravuje aplikaci“ a samo to zkusí znovu za 3 s; když stažení
+    selže, „Počítač teď aplikaci stáhnout nemůže – je připojený k internetu?“ a další pokus za 15 s
+    (**Zkusit znovu**);
+  - adresa v domácí síti není https: aplikace na zařízení nemá výzvu k nové verzi a bez domácí sítě se neotevře;
+    ikona na ploše funguje jako záložka.
+- **Ovládání:** zařízení: obnovit stránku v prohlížeči, nebo ji zavřít a znovu otevřít.
+- **Platí od:** výzkum 1.38.0, aplikace 3.33.0
+
+<!-- zdroj: research:1.38.0 src/core/deviceapp.ts DEVICE_APP_EVERY_MS, DEVICE_APP_RETRY_MS, DEVICE_APP_BEHIND_MS, noteDeviceAppSource, serveApp (no-cache, ETag) · src/core/stromapp.ts APP_DEVICE_MODE · src/core/tidy.ts (2 verze) · src/core/device-gateway.ts PREPARING · app:3.33.0 src/pwa.ts appModeFor (embedded bez service workeru) · src/device/gateway-client.ts X-Strom-App-Version · strings.ts device.homeNote -->
+
+<a id="S5.17"></a>
+## S5.17 Vše zůstává v domácí síti a je šifrované
+
+Zařízení a počítač spolu mluví jen v domácí síti, přes soukromou adresu počítače na Wi-Fi nebo kabelu; nic nejde přes
+internet. Každé zařízení má vlastní klíč a vše mezi ním a počítačem je šifrované.
+
+- **Hranice:**
+  - jen soukromé adresy IPv4 (10.x.x.x, 172.16–31.x.x, 192.168.x.x) a jen zařízení ze stejné podsítě; nikdy VPN,
+    virtuální stroj, kontejner, mobilní data ani IPv6; počítač sám sobě neodpovídá;
+  - klíč vznikne z tajemství v QR kódu; tajemství ani klíč po síti nejdou a klíč drží počítač v souboru, který čte
+    jen uživatel; šifrování ChaCha20-Poly1305;
+  - bez klíče zařízení nedostane žádná data výzkumu, jen jméno počítače, port a verzi aplikace;
+  - zařízení nedostane cesty ke složkám počítače ani odkazy, které otevírají terminál;
+  - internet potřebuje jen počítač, ke stažení aplikace pro zařízení ([S5.16](#S5.16)).
+- **Ovládání:** zařízení: **Spojení…** ukáže **připojeno · šifrováno · domácí síť**.
+- **Platí od:** výzkum 1.38.0, aplikace 3.33.0
+
+<!-- zdroj: research:1.38.0 src/core/phone.ts privateIPv4, virtualInterface, remoteAllowed · src/core/devices.ts (HKDF-SHA256, HMAC, ChaCha20-Poly1305, devices.json 0600) · src/core/device-gateway.ts statusForDevice, GET /device/hello, 401 device.unpaired · app:3.33.0 src/device/device-crypto.ts · strings.ts device.connState · CHANGELOG 3.33.0, 1.38.0 -->

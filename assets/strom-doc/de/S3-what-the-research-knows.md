@@ -388,3 +388,83 @@ und diakritische Zeichen.
 - **Gilt seit:** App 3.28.0
 
 <!-- zdroj: app:cd0030b0 src/knows-search.ts knowsSearchSource (jméno, P…, údaj a hodnoty rozporu, název hypotézy, H…), knowsSearchDoc (pn, hn), knowsSearchIndex · src/ui/research-overview-ui.ts appendOverviewKnows (fieldVisible na řádky, knowsKindChoice + chipCount, appendSearchOutcome s knowsKindCon/Hyp, hypoSearch, hypothesisKnowsAccept, searchHitTag h a p, treeVerifyBlock beze změny) · src/ui/hypothesis-waiting-ui.ts hypothesisAcceptHeadEl, hypothesisAcceptFootEl · src/section-search-match.ts, src/section-search-filter.ts, src/ui/section-search-view.ts (jako S4.4.2) · strings.ts live.knowsSearchPlaceholder, knowsSearchAria, sectionSearchFound, sectionSearchNoneKind, sectionSearchAllKinds, bulkSelectFound, bulkSelectedHidden, bulkDeselectHidden, knowsKindAll/Con/Hyp · e2e/overview-knows-search.spec.ts · CHANGELOG.cs.md 3.28.0 (e540e4b5) · spec 083 K2.1, K2.2 -->
+
+<a id="S3.7.2"></a>
+### S3.7.2 Häuser in Was die Forschung weiß
+
+In einem Stammbaum mit Hausnummern endet der Abschnitt **Was die Forschung weiß** in der **Forschungsübersicht** mit
+dem Band **Häuser**. Es hat eine Zeile für jedes Haus des Stammbaums, über das die Forschung etwas weiß
+([S10](S10-houses.md)): „Bělokamen čp. 16 · 4 Besitzer · 7 Bewohner · Aussehen bekannt“.
+
+- **Zeile:** ein Teil mit null fehlt; „Aussehen bekannt“ nur von einer Forschung, die das Aussehen eines Hauses
+  meldet. Ein Haus, über das die Forschung nichts weiß (kein Eintrag und kein Aussehen), hat keine Zeile; ein Haus der
+  Forschung, zu dem zwei Häuser des Stammbaums führen, steht nur einmal da. Die Zeilen folgen der Reihenfolge der
+  Häuser des Stammbaums (Ort, Nummer).
+- **Ein Klick** auf eine Zeile öffnet die Hausseite ([S10.3](S10-houses.md#S10.3)). **Was nicht bekannt ist: 3 ›**
+  daneben öffnet die Hausseite beim Abschnitt, was über das Haus nicht bekannt ist.
+- **Das Band** ist immer das letzte, wie auch immer der Abschnitt gruppiert ist ([S3.7.3](#S3.7.3)). Die Zusammenfassung des Abschnitts
+  zählt auch die Häuser („3 Widersprüche · 1 Hypothese · 2 Häuser“). Die Etiketten ([S3.7](#S3.7)) haben auch
+  **Häuser**, wenn der Abschnitt neben den Häusern mindestens eine andere Art hat; **Alle** zeigt die Häuser am Ende.
+  Bei **Häuser** wird die gesammelte Annahme von Hypothesen nicht angeboten.
+- **Suche** ([S3.7.1](#S3.7.1)) findet ein Haus nach Ort und Nummer, nach einer älteren Nummer (des Stammbaums, von
+  Hand verbunden und der Forschung) und nach dem Namen des Hauses.
+- **Fenster der Übersicht:** Band, Zusammenfassung und Suche sind auch in der **Forschungsübersicht** im eigenen
+  Fenster gleich ([S4.1.6](S4-research-from-the-app.md#S4.1.6)). Ein Klick auf ein Haus öffnet dort seine Seite im
+  Hauptfenster; ein neues Laden der Häuser der Forschung erreicht auch das Fenster.
+- **Grenzen:** ein Stammbaum ohne Hausnummern und eine Forschung ohne Häuser (Brücke ohne die Funktion `house`) haben
+  das Band nicht.
+- **Bedienung:** App: **Forschungsübersicht → Was die Forschung weiß → Häuser**.
+- **Gilt seit:** App 3.33.0 („Aussehen bekannt“ mit Forschung 1.38.0)
+
+<!-- zdroj: app:dd498b1f src/knows-houses.ts houseKnowsSomething (look nebo počet > 0), knowsHouseRows (řádek GET /houses s id, jednou, pořadí domů stromu; words starší čísla a jméno), knowsHouseParts (0 vynechána) · src/knows-kind.ts KNOWS_ROW_KINDS con/hyp/house, knowsKindChoice (štítky od 2 druhů) · src/knows-search.ts house · src/ui/research-overview-ui.ts appendOverviewKnows (KNOWS_HOUSES_BAND poslední, knowsSum s domy, accept null u house), unknown → stránka domu · strings.ts live.knowsHouses, knowsHousesBandAria, knowsHouseHolders, knowsHouseResidents, knowsHouseLook, knowsHouseUnknown, knowsSum · app:a82334f1 src/windows/overview-window.ts extras.houses, src/ui/overview-window-view.ts, src/ui/house-state-ui.ts (open-house, unknown; nové načtení oznámí oknu) · app:385cce37 src/house-bridge.ts summary.located, summary.look (house.located, house.lookKnown; starší výzkum = neznámo) · research:3bfe7c4f src/core/houses.ts, src/core/live.ts (summary.located, summary.look; /status house.located, house.lookKnown) · spec 145 T9 §7 -->
+
+<a id="S3.7.3"></a>
+### S3.7.3 Was die Forschung weiß gruppieren
+
+Die Widersprüche und Hypothesen im Abschnitt **Was die Forschung weiß** in der **Forschungsübersicht** lassen sich in
+Bänder gruppieren: nach den Richtungen der Forschung oder danach, ob die Person der Zeile im Stammbaum ist. Die
+Schaltfläche **Gruppieren:** mit der gewählten Wahl („Gruppieren: Keine ▾“) steht in der Leiste nach den Etiketten
+der Art ([S3.7](#S3.7)); wenn sie daneben keinen Platz hat, bricht sie darunter um.
+
+- **Wahlen:** **Keine** (Standard: eine Liste wie bisher), **Nach Richtung** und **Im Baum und außerhalb**.
+  Eine Gruppierung auf einmal. Mit einer anderen Wahl als **Keine** ist die Schaltfläche hervorgehoben. Auf dem
+  Telefon öffnen sich die Wahlen als Blatt **Gruppieren**.
+- **Wann die Wahl da ist:** in einem aufgeklappten Abschnitt mit mindestens 2 Zeilen von Widersprüchen und
+  Hypothesen (Häuser zählen nicht). **Nach Richtung** nur bei einer Forschung mit Richtungen. Ein gespeichertes
+  **Nach Richtung** in einem Stammbaum ohne Richtungen zeigt sich als **Keine**; die gespeicherte Wahl bleibt.
+- **Nach Richtung:**
+  - ein Band für jede Richtung der Forschung in der Reihenfolge der Richtungen der Forschung, mit dem Namen der
+    Richtung (ohne Namen „Richtung ohne Namen“); eine beendete Richtung hat ein Band mit „· beendet“;
+  - eine Zeile gehört zur Richtung ihrer Person genauso wie in der Spalte **Forschungslinie** der Tabelle: eine Person
+    in der Richtung, der Partner einer Person aus der Richtung, ein zur Richtung hinzugefügter Seitenzweig
+    ([A6.7.14](A6-views.md#A6.7.14)). Die Zeile einer Person in mehreren Richtungen steht in jeder davon;
+  - Zeilen ohne Richtung (nicht zu einer Richtung hinzugefügte Seitenzweige, Personen außerhalb des Stammbaums und
+    die übrigen) stehen im Band **Ohne Richtung** am Ende;
+  - die Zeile einer Person außerhalb des Stammbaums hat das Etikett „außerhalb des Baums“, das erste nach den
+    bernsteinfarbenen Etiketten eines Suchtreffers.
+- **Im Baum und außerhalb:** das Band **Im Baum** und darunter **Außerhalb des Baums**. Zu **Außerhalb des Baums**
+  gehört die Zeile einer Person, die die Forschung als Familie außerhalb des Stammbaums führt
+  ([R10.4](R10-people-and-hypotheses.md#R10.4)); das Etikett „außerhalb des Baums“ steht dort nicht, das Band sagt
+  es. Ein Klick auf eine Zeile öffnet den Dialog der Person wie ohne Gruppierung.
+- **Band:**
+  - der Name und rechts die Zahl der Zeilen; ein langer Name bricht um und wird mit **mehr** gekürzt wie ein Band in
+    **Wartet auf Bearbeitung** ([S4.4](S4-research-from-the-app.md#S4.4));
+  - ein leeres Band gibt es nicht; gibt es nur eines (etwa nur **Im Baum**), bleibt es;
+  - innerhalb eines Bands bleibt die Reihenfolge des Abschnitts: Widersprüche, dann Hypothesen.
+- **Einklappen:** ein Klick auf ein Band klappt es ein oder auf. Beim Öffnen der Übersicht sind alle Bänder
+  aufgeklappt, auf dem Telefon nur das erste. Einklappen von Hand gilt bis zum Schließen der Übersicht. Bei einer
+  Suche sind die Bänder aufgeklappt; Einklappen während einer Suche gilt nur für diese Suche.
+- **Mit den Etiketten und der Suche:** die Bänder bestehen nur aus den Zeilen, die die Etiketten der Art und die Suche
+  zeigen ([S3.7.1](#S3.7.1)), und die Zahlen in den Bändern sind ihre Zahlen. Der Kopf der gesammelten Annahme von
+  Vorschlägen ([S3.5.2](#S3.5.2)) steht einmal über dem ersten Band. Das Band **Häuser** ([S3.7.2](#S3.7.2)) wird
+  nicht gruppiert und ist immer das letzte.
+- **Merken:** die Wahl gilt für den Stammbaum und die App merkt sie sich in diesem Browser, auch nach dem Schließen
+  der Übersicht; jeder Stammbaum hat seine eigene, mit dem Löschen des Stammbaums wird sie vergessen. Im Fenster der
+  Übersicht ([S4.1.6](S4-research-from-the-app.md#S4.1.6)) und in einem zweiten Tab der App
+  ([A6.8.3](A6-views.md#A6.8.3)) wird die Wahl nicht gespeichert: sie gilt nur dort, bis das Hauptfenster die
+  Einstellungen ändert, dann gilt die beim Stammbaum gespeicherte Wahl. Eine Wahl im Hauptfenster zeigt sich im
+  Fenster der Übersicht sofort.
+- **Bedienung:** App: **Forschungsübersicht → Was die Forschung weiß → Gruppieren:**.
+- **Gilt seit:** App 3.32.0
+
+<!-- zdroj: app:bd4c02d2, 8513e1b4, d1b22789 (en/de názvy direction/Richtung) src/knows-group.ts knowsGroupOptions (line jen s liniemi), knowsGroupShown (méně než 2 řádky nebo line bez linií = none, uložené se nepřepíše), knowsGroups (linie v pořadí lines, řádek v každé linii osoby, noLine poslední; tree: in, out podle research.island; prázdné vynechány), isKnowsGroup · src/ui/research-overview-ui.ts appendOverviewKnows (offerGroups = rozbaleno a rows ≥ 2, lineModel researchLinesOf, personLineIds, firstOnly = sheet a isMobile, sectionPartOpen, accept.head jednou, štítek knowsIsland jen u groupBy line, pás Domy po skupinách), knowsGroupButton (is-set, openWaitingChoice, sheet na telefonu, SettingsManager.setKnowsGroupForTree), knowsGroupsOpen.clear při zavření · src/section-search-filter.ts sectionPartOpen, toggleSectionPart · src/ui/table-view/table-research.ts personLineIds (line, partner, branch → line) · src/ui/waiting-order-ui.ts groupTitleMoreEl · src/settings.ts getKnowsGroupForTree, setKnowsGroupForTree (readOnly → localKnowsGroups), watchOtherWindows (localKnowsGroups = null), forgetLifelineDefaults (knowsGroupByTree) · src/main.ts setReadOnly (satellite, second-tab) · strings.ts live.knowsGroup, knowsGroupBtn, knowsGroupNone, knowsGroupLine, knowsGroupTree, knowsGroupNoLine, knowsGroupLineUnnamed, knowsGroupIn, knowsGroupOut, knowsIsland, knowsLineEnded, knowsGroupBandAria · strings-pl/part6.ts · e2e/research-knows-group.spec.ts · CHANGELOG.cs.md 3.32.0 · dirigent:spec/140 K1.1–K1.6, K2.1, K2.2, D1–D5, D6 · prace/1124-app-140-u4 -->

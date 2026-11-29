@@ -356,3 +356,78 @@ słowo, bez względu na wielkość liter i znaki diakrytyczne.
 - **Obowiązuje od:** aplikacja 3.28.0
 
 <!-- zdroj: app:cd0030b0 src/knows-search.ts knowsSearchSource (jméno, P…, údaj a hodnoty rozporu, název hypotézy, H…), knowsSearchDoc (pn, hn), knowsSearchIndex · src/ui/research-overview-ui.ts appendOverviewKnows (fieldVisible na řádky, knowsKindChoice + chipCount, appendSearchOutcome s knowsKindCon/Hyp, hypoSearch, hypothesisKnowsAccept, searchHitTag h a p, treeVerifyBlock beze změny) · src/ui/hypothesis-waiting-ui.ts hypothesisAcceptHeadEl, hypothesisAcceptFootEl · src/section-search-match.ts, src/section-search-filter.ts, src/ui/section-search-view.ts (jako S4.4.2) · strings.ts live.knowsSearchPlaceholder, knowsSearchAria, sectionSearchFound, sectionSearchNoneKind, sectionSearchAllKinds, bulkSelectFound, bulkSelectedHidden, bulkDeselectHidden, knowsKindAll/Con/Hyp · e2e/overview-knows-search.spec.ts · CHANGELOG.cs.md 3.28.0 (e540e4b5) · spec 083 K2.1, K2.2 -->
+
+<a id="S3.7.2"></a>
+### S3.7.2 Domy w Co wie badanie
+
+W drzewie z numerami domów sekcja **Co wie badanie** w **Przeglądzie badania** kończy się pasem **Domy**. Ma wiersz
+dla każdego domu drzewa, o którym badanie coś wie ([S10](S10-houses.md)): „Bělokamen čp. 16 · 4 właścicieli ·
+7 mieszkańców · wygląd znany”.
+
+- **Wiersz:** część z zerem jest pominięta; „wygląd znany” tylko od badania, które zgłasza wygląd domu. Dom, o którym
+  badanie nic nie wie (żaden zapis ani wygląd), wiersza nie ma; dom badania, do którego prowadzą dwa domy drzewa, jest
+  tylko raz. Wiersze idą w kolejności domów drzewa (miejscowość, numer).
+- **Kliknięcie** wiersza otwiera stronę domu ([S10.3](S10-houses.md#S10.3)). **Czego nie wiemy: 3 ›** obok otwiera
+  stronę domu na sekcji o tym, czego o domu się nie wie.
+- **Pas** jest zawsze ostatni, jakkolwiek sekcja jest pogrupowana ([S3.7.3](#S3.7.3)). Podsumowanie sekcji liczy też domy
+  („3 sprzeczności · 1 hipoteza · 2 domy”). Etykiety ([S3.7](#S3.7)) mają też **Domy**, gdy w sekcji jest obok domów
+  co najmniej jeden inny rodzaj; **Wszystko** pokazuje domy na końcu. Przy **Domy** zbiorcze przyjęcie hipotez nie
+  jest oferowane.
+- **Wyszukiwanie** ([S3.7.1](#S3.7.1)) znajduje dom według miejscowości i numeru, starszego numeru (drzewa,
+  połączonego ręcznie i badania) i nazwy domu.
+- **Okno Przeglądu:** pas, podsumowanie i wyszukiwanie są takie same także w **Przeglądzie badania** w osobnym oknie
+  ([S4.1.6](S4-research-from-the-app.md#S4.1.6)). Kliknięcie domu otwiera tam jego stronę w oknie głównym; nowe
+  wczytanie domów badania dociera też do okna.
+- **Granice:** drzewo bez numerów domów i badanie bez domów (most bez funkcji `house`) pasa nie mają.
+- **Obsługa:** aplikacja: **Przegląd badania → Co wie badanie → Domy**.
+- **Obowiązuje od:** aplikacja 3.33.0 („wygląd znany” z badaniem 1.38.0)
+
+<!-- zdroj: app:dd498b1f src/knows-houses.ts houseKnowsSomething (look nebo počet > 0), knowsHouseRows (řádek GET /houses s id, jednou, pořadí domů stromu; words starší čísla a jméno), knowsHouseParts (0 vynechána) · src/knows-kind.ts KNOWS_ROW_KINDS con/hyp/house, knowsKindChoice (štítky od 2 druhů) · src/knows-search.ts house · src/ui/research-overview-ui.ts appendOverviewKnows (KNOWS_HOUSES_BAND poslední, knowsSum s domy, accept null u house), unknown → stránka domu · strings.ts live.knowsHouses, knowsHousesBandAria, knowsHouseHolders, knowsHouseResidents, knowsHouseLook, knowsHouseUnknown, knowsSum · app:a82334f1 src/windows/overview-window.ts extras.houses, src/ui/overview-window-view.ts, src/ui/house-state-ui.ts (open-house, unknown; nové načtení oznámí oknu) · app:385cce37 src/house-bridge.ts summary.located, summary.look (house.located, house.lookKnown; starší výzkum = neznámo) · research:3bfe7c4f src/core/houses.ts, src/core/live.ts (summary.located, summary.look; /status house.located, house.lookKnown) · spec 145 T9 §7 -->
+
+<a id="S3.7.3"></a>
+### S3.7.3 Grupowanie Co wie badanie
+
+Sprzeczności i hipotezy w sekcji **Co wie badanie** w **Przeglądzie badania** można pogrupować w pasy: według linii
+badania albo według tego, czy osoba wiersza jest w drzewie. Przycisk **Grupuj:** z dokonanym wyborem („Grupuj: Brak
+▾”) stoi na listwie za etykietami rodzaju ([S3.7](#S3.7)); gdy obok nich się nie mieści, zawija się pod nie.
+
+- **Wybory:** **Brak** (domyślnie: jedna lista jak dotąd), **Według linii badań** i **W drzewie i poza nim**. Jedno
+  grupowanie naraz. Z wyborem innym niż **Brak** przycisk jest wyróżniony. Na telefonie wybory otwierają się jako
+  arkusz **Grupuj**.
+- **Kiedy wybór jest:** w rozwiniętej sekcji z co najmniej 2 wierszami sprzeczności i hipotez (domy się nie liczą).
+  **Według linii badań** tylko przy badaniu z liniami. Zapisane **Według linii badań** w drzewie bez linii pokazuje
+  się jako **Brak**; zapisany wybór zostaje.
+- **Według linii badań:**
+  - pas dla każdej linii badania w kolejności linii badania, z nazwą linii (bez nazwy „Linia bez nazwy”);
+    zakończona linia ma pas z „· zakończona”;
+  - wiersz należy do linii swojej osoby tak samo jak w kolumnie **Linia badania** tabeli: osoba w linii, partner
+    osoby z linii, boczna gałąź dodana do linii ([A6.7.14](A6-views.md#A6.7.14)). Wiersz osoby w kilku liniach jest
+    w każdej z nich;
+  - wiersze bez linii (boczne gałęzie niedodane do linii, osoby poza drzewem i pozostali) są w pasie **Bez linii**
+    na końcu;
+  - wiersz osoby poza drzewem ma etykietę „poza drzewem”, pierwszą za bursztynowymi etykietami zgodności
+    wyszukiwania.
+- **W drzewie i poza nim:** pas **W drzewie** i pod nim **Poza drzewem**. Do **Poza drzewem** należy wiersz osoby,
+  którą badanie prowadzi jako rodzinę poza drzewem ([R10.4](R10-people-and-hypotheses.md#R10.4)); etykiety „poza
+  drzewem” tu nie ma, mówi to pas. Kliknięcie wiersza otwiera dialog osoby jak bez grupowania.
+- **Pas:**
+  - nazwa i po prawej liczba wierszy; długa nazwa się zawija i skraca z **więcej** jak pas w **Czeka na
+    załatwienie** ([S4.4](S4-research-from-the-app.md#S4.4));
+  - pustego pasa nie ma; gdy jest tylko jeden (na przykład tylko **W drzewie**), zostaje;
+  - wewnątrz pasa zostaje kolejność sekcji: sprzeczności, potem hipotezy.
+- **Zwijanie:** kliknięcie pasa go zwija lub rozwija. Po otwarciu Przeglądu wszystkie pasy są rozwinięte, na
+  telefonie tylko pierwszy. Zwinięcie ręczne obowiązuje do zamknięcia Przeglądu. Przy wyszukiwaniu pasy są
+  rozwinięte; zwinięcie przy wyszukiwaniu obowiązuje tylko dla tego wyszukiwania.
+- **Z etykietami i wyszukiwaniem:** pasy składają się tylko z wierszy, które pokazują etykiety rodzaju
+  i wyszukiwanie ([S3.7.1](#S3.7.1)), a liczby w pasach są ich liczbami. Nagłówek zbiorczego przyjęcia propozycji
+  ([S3.5.2](#S3.5.2)) stoi raz nad pierwszym pasem. Pas **Domy** ([S3.7.2](#S3.7.2)) nie jest grupowany i jest
+  zawsze ostatni.
+- **Zapamiętanie:** wybór obowiązuje dla drzewa, a aplikacja pamięta go w tej przeglądarce, także po zamknięciu
+  Przeglądu; każde drzewo ma swój, z usunięciem drzewa zostaje zapomniany. W oknie Przeglądu
+  ([S4.1.6](S4-research-from-the-app.md#S4.1.6)) i w drugiej karcie aplikacji ([A6.8.3](A6-views.md#A6.8.3)) wybór
+  się nie zapisuje: obowiązuje tylko tam, dopóki okno główne nie zmieni ustawień, potem obowiązuje wybór zapisany przy
+  drzewie. Wybór w oknie głównym pokazuje się w oknie Przeglądu od razu.
+- **Obsługa:** aplikacja: **Przegląd badania → Co wie badanie → Grupuj:**.
+- **Obowiązuje od:** aplikacja 3.32.0
+
+<!-- zdroj: app:bd4c02d2, 8513e1b4 src/knows-group.ts knowsGroupOptions (line jen s liniemi), knowsGroupShown (méně než 2 řádky nebo line bez linií = none, uložené se nepřepíše), knowsGroups (linie v pořadí lines, řádek v každé linii osoby, noLine poslední; tree: in, out podle research.island; prázdné vynechány), isKnowsGroup · src/ui/research-overview-ui.ts appendOverviewKnows (offerGroups = rozbaleno a rows ≥ 2, lineModel researchLinesOf, personLineIds, firstOnly = sheet a isMobile, sectionPartOpen, accept.head jednou, štítek knowsIsland jen u groupBy line, pás Domy po skupinách), knowsGroupButton (is-set, openWaitingChoice, sheet na telefonu, SettingsManager.setKnowsGroupForTree), knowsGroupsOpen.clear při zavření · src/section-search-filter.ts sectionPartOpen, toggleSectionPart · src/ui/table-view/table-research.ts personLineIds (line, partner, branch → line) · src/ui/waiting-order-ui.ts groupTitleMoreEl · src/settings.ts getKnowsGroupForTree, setKnowsGroupForTree (readOnly → localKnowsGroups), watchOtherWindows (localKnowsGroups = null), forgetLifelineDefaults (knowsGroupByTree) · src/main.ts setReadOnly (satellite, second-tab) · strings.ts live.knowsGroup, knowsGroupBtn, knowsGroupNone, knowsGroupLine, knowsGroupTree, knowsGroupNoLine, knowsGroupLineUnnamed, knowsGroupIn, knowsGroupOut, knowsIsland, knowsLineEnded, knowsGroupBandAria · strings-pl/part6.ts · e2e/research-knows-group.spec.ts · CHANGELOG.cs.md 3.32.0 · dirigent:spec/140 K1.1–K1.6, K2.1, K2.2, D1–D5, D6 · prace/1124-app-140-u4 -->

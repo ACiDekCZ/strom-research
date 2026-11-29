@@ -174,6 +174,11 @@ export function retryOf(tree: Tree, t: Task, c: RetryCache = {}, at?: { group?: 
     const images = missingImages(tree, c, t);
     view = { why: s, ...(a?.host ?? host ? { host: (a?.host ?? host)! } : {}), ...(images !== undefined ? { images } : {}), says: stateSays(s, a?.title ?? a?.host ?? host ?? "") };
   }
+  if (!view && t.awaitsBrowser) {
+    // the agent's browser was not connected: the person returns it once it is (a choice of one waits for their answer)
+    if (t.awaitsBrowser.names?.length) return undefined;
+    view = { why: browser().state, says: phrase(lang, "retry.browser") };
+  }
   if (!view) return undefined;
   const again = t.retried ? { at: t.retried.at } : undefined;
   const says = again ? `${view.says}; ${phrase(lang, view.why === "held" ? "retry.again.held" : "retry.again", { time: when(again.at, lang, now) })}` : view.says;

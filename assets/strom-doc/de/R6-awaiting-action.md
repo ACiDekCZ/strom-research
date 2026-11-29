@@ -148,8 +148,12 @@ zu entscheiden**, siehe [R3.4.1](R3-verification-and-citation.md#R3.4.1)). Entsc
 - **Gilt seit:** Forschung 1.14.0
 - **Ab Forschung 1.26.0:** es entscheidet nur der Mensch; dem Agenten lehnt die Forschung `strom story
   approve|discard` ab ([R6.6](#R6.6)).
+- **Ab Forschung 1.38.0:** genauso auch eine neue Fassung der Erzählung über das Haus: „Eine neue Fassung der
+  Erzählung über das Haus <Haus> – die freigegebene bleibt bis zur Entscheidung“, in der App 3.33.0 „Die Erzählung über
+  Haus <Nummer> wartet auf Freigabe“ mit einem Link auf die Hausseite ([S10.14](S10-houses.md#S10.14)). Der erste
+  Entwurf der Erzählung über das Haus steht nicht in der Liste; er wird auf der Hausseite freigegeben.
 
-<!-- zdroj: research:src/core/stories.ts:169 storiesToApprove · src/core/waiting.ts:369-390 · src/cli/menu-waiting.ts:686 decideStory · src/commands/story.ts:102-134 · app:src/ui/story-compare-ui.ts -->
+<!-- zdroj: research:src/core/stories.ts:169 storiesToApprove · src/core/waiting.ts:369-390 · src/cli/menu-waiting.ts:686 decideStory · src/commands/story.ts:102-134 · app:src/ui/story-compare-ui.ts · 1.38.0: research:100aee43 src/core/waiting.ts (story s house, skupina stories, jen nová verze; APP_SHOWS_HOUSE_STORY), assets/lang/cs.json ui.waiting.story.house · app:3473602e strings.ts houses.storyWaiting -->
 
 <a id="R6.3.3"></a>
 ### R6.3.3 Zweige außerhalb der Linien
@@ -193,6 +197,21 @@ zu entscheiden**, siehe [R3.4.1](R3-verification-and-citation.md#R3.4.1)). Entsc
 
 <!-- zdroj: research:src/core/waiting.ts (kind hypothesis, section decide, DECIDE_RANK 0, open: priority -1 a hypothesesOpen jen při person, leftOpen, TERMINAL_ONLY hypotheses, actsAsArchive) · src/cli/menu-waiting.ts decideHypothesis (proposed / open / decided) · src/cli/menu-research.ts:532 · assets/lang/cs.json wait.group.hypotheses, ui.wait.hypothesis.proposed/accept/other/keep/decide/keepOpen/change/byAgent · CHANGELOG.cs.md 1.29.0 · src/cli/wizard.ts 5c (doporučení) · app:src/ui/person-research-ui.ts HYPOTHESES_OFFER_MIN -->
 
+<a id="R6.3.5"></a>
+### R6.3.5 Stammt das aus einem Stammbaum?
+
+- Eine Sendung aus der Strom-App, die viele Personen als Änderungen eines Menschen hinzugefügt hat, wartet in der
+  Gruppe **Die Strom-App** mit der Frage, ob sie aus einem Stammbaum stammt (Import, Zusammenführung). Wahl: **Ja, aus
+  einem Stammbaum** (die Angaben wechseln von ✓ zu ○○, die Werte bleiben), **Nein, von Hand eingetragen** (nichts
+  ändert sich, die Frage kommt nicht wieder). Wann sie gestellt wird und was sich genau ändert, steht in
+  [S6.10.1](S6-tree-from-another-program.md#S6.10.1).
+- **Grenzen:** es antwortet nur der Mensch ([R6.6](#R6.6)); es fragt auch eine Forschung, die als Archiv dient.
+- **Bedienung:** App: **Wartet auf Bearbeitung**; Terminal: **Was wartet** → Eintrag, `strom sync as-import I… --apply |
+  --own`.
+- **Gilt seit:** Forschung 1.38.0
+
+<!-- zdroj: research:dec54543 src/core/waiting.ts (kind import, group app, section decide), src/cli/menu-waiting.ts (sync as-import --apply|--own) · assets/lang/cs.json ui.waiting.import, ui.wait.kind.import · app:strings.ts live.importAsk -->
+
 <a id="R6.4"></a>
 ## R6.4 Gruppen und Reihenfolge
 
@@ -220,8 +239,15 @@ Nachricht erledigen lassen.
   mit den meisten Aufgaben ([R6.8](#R6.8)).
 - **Ab Forschung 1.37.0:** bei einem Eintrag, hinter dem Aufgaben stehen, sendet sie auch, wie viel seine Erledigung
   hilft ([R6.4.1](#R6.4.1)).
+- **Ab Forschung 1.38.0:** **Was wartet** im Terminal hat die Form der übrigen Bildschirme des Menüs
+  ([R1.10](R1-research-in-brief.md#R1.10)): oben **Strom › Was wartet** und Anzahlen („zu erledigen 3 · wartet auf
+  Antwort 1“), darunter die Zeile **Art:** mit den Tasten der Abschnitte und Anzahlen (`[m] Archive und Ämter 2
+  [f] Familie 1`), die Gruppen als Auswahlen mit der Anzahl in einer Spalte, **[?]  wartet auf Antwort N** (oder
+  **[?]  zu erledigen N**) und **[k]  Bücher mit den meisten Aufgaben N** in eigenen Zeilen und **[0]  Zurück**
+  zuletzt; mit Filter **[0]  Filter aufheben**. Eine Gruppe zeigt den Weg zu sich (**Strom › Was wartet › Matriční
+  úřad …**, ein langer Name mit „…“ gekürzt) auch nach jeder Aktion. Inhalt und Reihenfolge sind unverändert.
 
-<!-- zdroj: research:src/core/waiting.ts:73 SECTION_RANK, :75 DECIDE_RANK, :468 together, :478-492 ordered · src/core/waitkind.ts:238 waitGroupOf · assets/lang/cs.json:2313-2320 wait.group.* (:2359) · src/cli/menu-waiting.ts:205-232 · app:strings.ts:11958 waitingFilterLabel -->
+<!-- zdroj: research:src/core/waiting.ts:73 SECTION_RANK, :75 DECIDE_RANK, :468 together, :478-492 ordered · src/core/waitkind.ts:238 waitGroupOf · assets/lang/cs.json:2313-2320 wait.group.* (:2359) · src/cli/menu-waiting.ts:205-232 · app:strings.ts:11958 waitingFilterLabel · 1.38.0: research:0a1e3780, ccb2942f, 99d46a56 src/cli/menu-waiting.ts, src/cli/screen.ts listLines, crumbLine · cs.json ui.wait.kinds, ui.wait.f.sent, ui.wait.f.todo, ui.wait.f.back, ui.wait.f.unfilter, ui.wait.c.books, ui.wait.prompt · test/fixtures/screens/waiting-cs-80.txt · dirigent:spec/144 K5 -->
 
 <a id="R6.4.1"></a>
 ### R6.4.1 Was am meisten hilft
@@ -274,8 +300,12 @@ brauchen, öffnen das Terminal der Forschung auf dem Computer.
 - **Ab Forschung 1.37.0 (App 3.32.0):** die App gibt selbst eine Aufgabe an den Agenten zurück, die auf Aufnahmen
   wartet, die der Agent selbst schafft (**Erneut über den Agenten versuchen**, auch für die ganze Gruppe eines
   Archivs; [R6.7.3](#R6.7.3), [S4.4.14](S4-research-from-the-app.md#S4.4.14)).
+- **Ab Forschung 1.38.0 (App 3.33.0):** **Gesendet** fragt nach dem Tag des Versands, und der Tag eines gesendeten
+  Eintrags lässt sich berichtigen: in der App **Versanddatum ändern**, im Terminal **Versanddatum berichtigen**
+  ([R6.7](#R6.7)). In der App lässt sich die Liste auf eine Richtung oder eine Person eingrenzen
+  ([S4.4](S4-research-from-the-app.md#S4.4)).
 
-<!-- zdroj: research:src/core/live.ts:60-80 (POST /waiting, /group, PUT /media X-Strom-Task, POST /places/answer, /conflict 403), :2761 · src/core/waiting.ts:78-88 actionsOf · app:src/ui/research-overview-ui.ts · strings.ts:9972, :10078, :11953 -->
+<!-- zdroj: research:src/core/live.ts:60-80 (POST /waiting, /group, PUT /media X-Strom-Task, POST /places/answer, /conflict 403), :2761 · src/core/waiting.ts:78-88 actionsOf · app:src/ui/research-overview-ui.ts · strings.ts:9972, :10078, :11953 · 1.38.0: research:fdfc1f26 src/core/live.ts POST /waiting {"do":"sent","at"}, /group (waiting.sentDay), src/cli/menu-waiting.ts ui.wait.a.redate · 1bc0d87c src/core/waiting.ts personsOf (waiting.persons) · app:6112d1eb src/research-waiting-write.ts waitingWrites (sentDay) · e4360924 src/research-waiting.ts WaitingScope, scopedWaiting -->
 
 <a id="R6.6"></a>
 ## R6.6 Was nur der Mensch darf
@@ -310,8 +340,11 @@ startet, fragt die Forschung den Menschen in einem Systemfenster, oder sie lehnt
 - **Ab Forschung 1.37.0:** nur der Mensch gibt auch eine wartende Aufgabe an den Agenten zurück (`strom task wake
   --retry`, [R6.7.3](#R6.7.3)): im Menü **Was wartet** oder in der Strom-App über die Brücke. Einem Agenten und einem
   strom in der Sitzung eines Agenten verweigert die Forschung den Befehl.
+- **Ab Forschung 1.38.0:** nur der Mensch antwortet auch, ob eine Sendung aus der App aus einem Stammbaum stammt
+  (`strom sync as-import`, [S6.10.2](S6-tree-from-another-program.md#S6.10.2)), und fordert die Erzählung über das Haus
+  an (`strom house story`, [S10.14.1](S10-houses.md#S10.14.1)).
 
-<!-- zdroj: research:src/commands/tasks.ts:897-970 (requireHuman :941, task.check-person :932) · src/commands/archives.ts:586-645 · src/commands/calibrate.ts:320 · src/commands/placeid.ts:343 person · assets/method/waiting.md, narrate.md:26-31 · src/cli/menu-waiting.ts:45 ANSWER_MAX · 1.26.0: userOnly u story approve/discard, offline answer, conflict leave, sync undo/discard (commity 4683a22d, 1189532f, 942c56f9), fixes.ts edit-decisions/woken-waits (person at the terminal) · 1.28.0: analysis.ts hypothesis decide (person), batch.ts def.person (commit 9b12256a) · 1.29.0: setup.ts syncDecisions hypotheses.decide (requireHuman), config.ts hypothesesDecide výchozí agent; strom help source reading („The person's alone … an agent never decides it“), strom help source proposal („Only the person decides it“) · 1.35.0: research:fb94435f src/commands/sync.ts sync note (person, agentMay s odpovědí), src/core/shorternote.ts decideShorterNote (shorter.person) -->
+<!-- zdroj: research:src/commands/tasks.ts:897-970 (requireHuman :941, task.check-person :932) · src/commands/archives.ts:586-645 · src/commands/calibrate.ts:320 · src/commands/placeid.ts:343 person · assets/method/waiting.md, narrate.md:26-31 · src/cli/menu-waiting.ts:45 ANSWER_MAX · 1.26.0: userOnly u story approve/discard, offline answer, conflict leave, sync undo/discard (commity 4683a22d, 1189532f, 942c56f9), fixes.ts edit-decisions/woken-waits (person at the terminal) · 1.28.0: analysis.ts hypothesis decide (person), batch.ts def.person (commit 9b12256a) · 1.29.0: setup.ts syncDecisions hypotheses.decide (requireHuman), config.ts hypothesesDecide výchozí agent; strom help source reading („The person's alone … an agent never decides it“), strom help source proposal („Only the person decides it“) · 1.35.0: research:fb94435f src/commands/sync.ts sync note (person, agentMay s odpovědí), src/core/shorternote.ts decideShorterNote (shorter.person) · 1.38.0: research:src/cli/help.ts HUMAN_COMMANDS „sync as-import“, src/commands/sync.ts sync as-import person („never an agent“), src/commands/house.ts house story person, src/cli/main.ts:310 requireHuman -->
 
 <a id="R6.7"></a>
 ## R6.7 Gesendet, Antwort und Rückkehr in die Warteschlange
@@ -324,8 +357,41 @@ Eine Antwort bringt die Aufgabe in die Warteschlange zurück, und der Agent vera
 - **Bedienung:** App: **Gesendet**, **Zurück zu „Zu erledigen“** · Terminal: **Gesendet**, `strom task sent T…`,
   zurück mit `--undo`.
 - **Gilt seit:** Forschung 1.14.0
+- **Ab Forschung 1.38.0:** der Tag, an dem die Anfrage hinausging:
+  - `strom task sent T… --date 2026-11-24` vermerkt den angegebenen Tag. Der Tag muss im Kalender stehen und darf
+    nicht erst kommen; ein Tag vor dem Beginn des Wartens geht durch. `--date` zusammen mit `--undo` lehnt die
+    Forschung ab;
+  - bei einer schon gesendeten Aufgabe berichtigt `--date` den Tag, und die Aufgabe wartet weiter. Die Ausgabe nennt
+    den Tag davor und den Befehl zurück, z. B. „T0003 sent on 2026-11-24 (was 2026-11-28) — back: strom task sent
+    T0003 --date 2026-11-28“. Derselbe Tag noch einmal ändert nichts;
+  - ein angegebener Tag ist auf jeder Uhr derselbe. Ein Versand, der ohne angegebenen Tag vermerkt wurde, gilt als
+    der Tag nach dem Kalender dieses Computers;
+  - wie lange eine Aufgabe wartet, wird nach Tagen des Kalenders dieses Computers gezählt, nicht nach 24 Stunden.
+    **seit über 30 Tagen keine Antwort** kommt am 31. Tag nach dem Tag des Versands hinzu;
+  - Menü **Was wartet**: nach **Gesendet** und der Bestätigung fragt es „Tag des Versands (Enter = heute; z. B.
+    24. 11. 2026 oder 2026-11-24)“. Es nimmt einen Tag mit Punkten (ohne Jahr das laufende Jahr) und die Form
+    2026-11-24; 0 geht zurück und vermerkt nichts. Einen Tag, den es im Kalender nicht gibt oder der erst kommt,
+    nennt das Menü und fragt erneut. **Für die ganze Gruppe gesendet** fragt einmal und gibt allen Einträgen der
+    Gruppe denselben Tag;
+  - ein gesendeter Eintrag hat im Menü die Wahl **Versanddatum berichtigen** („Tatsächlicher Tag des Versands …“;
+    Enter oder 0 geht zurück);
+  - ein Link aus der App ins Terminal fragt nicht nach dem Tag und vermerkt wie bisher heute.
+- **Ab App 3.33.0 mit Forschung 1.38.0:** **Gesendet** öffnet in der App unter der Schaltfläche ein kleines Feld
+  **Tag des Versands** mit dem heutigen Tag. Ein Tag in der Zukunft geht nicht („Dieser Tag kommt erst noch.“).
+  **Vermerken** (oder Enter) vermerkt; **Abbrechen**, Escape oder ein Klick außerhalb schließen das Feld. Bei einer
+  Gruppe sagt das Feld, für wie viele Einträge der Tag gilt („Ein Tag für 3 Einträge“). Der Hinweis nennt den Tag,
+  den die Forschung vermerkt hat („Als gesendet vermerkt am 24.11.“, mit **Rückgängig**):
+  - ein gesendeter Eintrag hat nach **Zurück zu „Zu erledigen“** die Aktion **Versanddatum ändern**: dasselbe Feld
+    mit dem bisherigen Tag. Der Hinweis „Versanddatum geändert auf 24.11.“ hat **Rückgängig**, das den Tag davor
+    wieder vermerkt;
+  - ein Tag des laufenden Jahres steht ohne Jahr, ein Tag eines anderen Jahres ganz;
+  - ein Tag, den die Forschung nicht annimmt: „Nicht vermerkt: Diesen Tag nimmt die Forschung nicht an (kein Tag im
+    Kalender, oder er kommt erst noch).“;
+  - auf dem Telefon ebenso;
+  - mit einer Forschung, die den Tag nicht annimmt, vermerkt **Gesendet** wie bisher heute, und **Versanddatum
+    ändern** gibt es nicht.
 
-<!-- zdroj: research:src/commands/tasks.ts:1053-1118 task sent (task.not-waiting, task.not-sendable) · src/core/waitkind.ts:23 SENDABLE · src/cli/menu-waiting.ts:49 NO_REPLY_DAYS, :126 -->
+<!-- zdroj: research:src/commands/tasks.ts:1053-1118 task sent (task.not-waiting, task.not-sendable) · src/core/waitkind.ts:23 SENDABLE · src/cli/menu-waiting.ts:49 NO_REPLY_DAYS, :126 · 1.38.0: research:fdfc1f26 src/core/waitkind.ts sentOn (poledne UTC), sentDay, localDay, daysFrom, givenSentDay · src/commands/tasks.ts task sent --date (--undo s --date odmítnuto; op task.sent.date, „(was …) — back: strom task sent T… --date …“, „already — nothing changed“) · src/cli/menu-links.ts typedDay, askSentDay (Enter dnes, 0 zpět, ui.wait.day.bad), waitingDo (odkaz bez dotazu) · src/cli/menu-waiting.ts sentWords (days > NO_REPLY_DAYS), skupina (ui.wait.group.sent.on.done), ui.wait.a.redate, ui.wait.redate.day, ui.wait.redate.done · assets/lang/cs.json ui.wait.sent.day, ui.wait.sent.on.done · 79b5e917 test/cli menu Co čeká na pevných hodinách · strom help task sent · app:6112d1eb, 0c9d69b8 src/research-waiting-write.ts waitingWrites (waiting.sent + waiting.sentDay), src/ui/waiting-sent-day.ts (dnešek, max dnes, Enter, Escape, klik mimo), src/ui/research-waiting-write-ui.ts askWaitingSentDay, markWaitingSent (sentToast, undo), changeWaitingSentDay (sentDayChangedToast, undo s předchozím dnem), markWaitingGroupSent (groupSentToast), waitingDayShown · src/ui/phone-research-ui.ts · strings.ts live.waitingWrite.sentDayTitle, sentDayGroup, sentDaySave, sentDayCancel, sentDayFuture, changeSentDay, sentDayChangedToast, sentToast, groupSentToast, badDate -->
 
 <a id="R6.7.1"></a>
 ### R6.7.1 Antwort als Datei oder in Worten

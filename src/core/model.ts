@@ -910,6 +910,13 @@ export interface Task extends BaseRecord {
    */
   awaitsPermission?: { hosts: string[]; since: string; title?: string };
   /**
+   * The agent's browser it waits for (strom task wait --browser): none connected — no names; back by itself once the
+   * agent's browser opens a page in this research (core/browserwait.ts), or the person returns it — or several
+   * connected, none of this computer: the person's choice of one of `names`, their answer kept for this computer
+   * (browser.name) and every task here that waited for it back. Optional: an older strom keeps it and ignores it.
+   */
+  awaitsBrowser?: { names?: string[]; since: string };
+  /**
    * What it waits for, as the agent says it (strom task wait --kind/--to/--request/--url): a letter (by post or e-mail),
    * the family, a site, other; whom (an office, an archive, the family); the request's text saved in the tree's notes/;
    * the site; the book the person is to search (--book), when it is not the one its where names (core/books.ts

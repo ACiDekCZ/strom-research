@@ -69,7 +69,7 @@ pracę i to, co badanie wie o osobach, a zmiany wysyła z powrotem do badania ([
 
 - Połączenie: [S1](S1-connecting-app-and-research.md). Zmiany z aplikacji: [S2](S2-edits-from-the-app.md).
   Co wie badanie: [S3](S3-what-the-research-knows.md). Badanie sterowane z aplikacji:
-  [S4](S4-research-from-the-app.md). Telefon: [S5](S5-phone.md).
+  [S4](S4-research-from-the-app.md). Telefon i inne urządzenia: [S5](S5-phone.md).
 
 <a id="A1.7"></a>
 ## A1.7 Jak działa Strom w aplikacji

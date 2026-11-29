@@ -68,7 +68,7 @@ a to, co výzkum o osobách ví, a úpravy posílá zpět do výzkumu ([R1.6](R1
 
 - Propojení: [S1](S1-connecting-app-and-research.md). Úpravy z aplikace: [S2](S2-edits-from-the-app.md).
   Co ví výzkum: [S3](S3-what-the-research-knows.md). Výzkum řízený z aplikace:
-  [S4](S4-research-from-the-app.md). Telefon: [S5](S5-phone.md).
+  [S4](S4-research-from-the-app.md). Telefon a další zařízení: [S5](S5-phone.md).
 
 <a id="A1.7"></a>
 ## A1.7 Jak Strom funguje v aplikaci

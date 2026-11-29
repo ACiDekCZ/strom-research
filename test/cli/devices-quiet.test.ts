@@ -28,6 +28,8 @@ const OFFER = /device\.(gateway|rename|events|phonePage)|\/device\/|(?<!\p{L})(p
 const DEVICE_KEYS = new Set([
   "ui.help.devices.phone",
   "ui.help.devices.phone.qr",
+  "ui.help.devices.phone.on",
+  "ui.help.devices.phone.off",
   "ui.phone.qr.devices",
   "ui.phone.qr.app.devices",
   "ui.error.phone.off.devices.hint",

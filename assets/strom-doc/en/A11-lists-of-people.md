@@ -186,6 +186,10 @@ and **From the tree and the Table**, in the order of the table.
 | **Age at death** | the age at death as the Table's column | up to 5 years; 0–130 |
 | **Living / deceased** | living or deceased people as the Table's chip | living |
 | **Place and surroundings** | birth, death, marriage or residence in the place and its surroundings ([A11.2.7](#A11.2.7)) | all four events, **place only** |
+| **Lived in the house** | a birth, marriage, census, residence or death in one house of the tree ([S10](S10-houses.md)) | the house is chosen; **in the years** optional |
+| **Has a house** | the same in any house of the tree | no setting |
+| **Lived in a house with history** | the same in a house over the threshold (2 generations or 30 years) | **in the years** optional |
+| **Married into a house** | who came into the house by marriage | **any house** or one house; **in the years** optional |
 | **Sex** | women, men, or sex unknown | women |
 | **Occupation** | people with any of the chosen occupations | the occupations are chosen (several too) |
 | **Has a fact** | people who have the fact (**has**) or do not have it (**has not**) | has not: citation or source |
@@ -213,8 +217,18 @@ and **From the tree and the Table**, in the order of the table.
   condition shows “the change time is recorded from version 3.32 – older edits do not count”.
 - **Saved Table filter:** the condition holds a copy of the filter (“a copy of the filter: {view}”); a later change
   of the Table's view does not change it.
-- **Since:** app 3.32.0
+- **House conditions** (from app 3.33.0) are in the group **Places** right after **Place and surroundings**, only
+  in a tree with house numbers. The records of a house are a birth, marriage, census, residence and death; numbers of
+  one house joined by hand are one house. **in the years** at a house takes the records of those years, at **Married
+  into a house** the year of the wedding (a wedding without a year then does not meet the condition). The choice of
+  the house at **Married into a house** has **any house** at the top and at each house the number of people who
+  married into it; it can be searched. The preview below the condition: “Preview: 12 people · in houses over the
+  threshold (2 generations or 30 years)”. The rule in words: “has a house”, “lived in a house with history in the
+  years 1850–1900”, “married into the house Bělokamen čp. 16”; after **except** “people with a house”. A house that
+  is no longer in the tree is **missing** ([A11.2.11](#A11.2.11)).
+- **Since:** app 3.32.0; house conditions app 3.33.0
 
+<!-- zdroj: 3.33.0: app:8808026a src/person-list-rules.ts hasHouseIds (history, years přes livedAtHouse), marriedIntoHouseIds (rok sňatku v letech, bez roku ven), ruleMarriedHouseChoices, condMissing marriedIntoHouse, say.hasHouse / hasHouseNot / livedInHistoryHouse / marriedIntoHouse · src/ui/person-list-rule-house.ts registerRuleCondEditor livedInHouse (group c order 1), hasHouse 2, livedInHistoryHouse 3, marriedIntoHouse 4 (available: ruleHouseChoices), ruleAnyHouse, rulePreview* · src/person-lists-data.ts (parametry v datech seznamu) · src/types.ts RuleParamsMap · strings.ts lists.rules.cond.*, catalog.head.*, say.*; houses.integration.ruleLivedIn, ruleYears, ruleAnyHouse, rulePreviewAny, rulePreviewHistory, rulePreviewMarried · spec 145 T9 §4, spec 030 §15 -->
 <!-- zdroj: app:src/types.ts RuleCondName (21 podmínek) · src/person-list-rules.ts (spanInside celé rozpětí, ABOUT_YEARS 2, LIFE_YEARS_WITHOUT_DEATH 90, livedSpan, born birthOrBaptism, died deathOrBurial, married startDate svazku, count children / uCount / srcCount, has: čipy a buňky Tabulky, conflict nerozhodnutý, openTask, text fold bez diakritiky, added/changed hours 24 / days / since, gender unknown) · src/ui/person-list-rule-editors.ts ruleCatalog (skupina, pořadí, available) · src/ui/person-list-rule-cond-editors.ts (výchozí: deathAge to 5, has nemá source, count děti aspoň 5, rod první rod, line první linie, tableFilter první pohled; HAS_GROUPS, výzkum jen ve stromu z výzkumu; CHANGED_FROM 3.32) · src/person-lists-data.ts stampChangedAt · strings.ts lists.rules.cond.*, catalog.head.*, has.*, livedHint, textHint, changedFrom, filterCopy, countWhat, cmp · app:ffc7ff32, 6f3847ec, 4bc39c94 · spec 136 K1.1 -->
 
 <a id="A11.2.6"></a>
@@ -547,7 +561,7 @@ Table ([A6.7.2](A6-views.md#A6.7.2)) and grouping in the Table ([A6.7.20](A6-vie
   be changed (**Edit rule…**); the name then follows the period until the list is renamed. Once deleted it does not
   come back. Empty, it says “Nothing yet – the date added is recorded from version 3.30.”
 - **Limits:** GEDCOM does not carry the date. An export with living people protected leaves it out for living people
-  ([A7.2](A7-book-pages-and-export.md#A7.2)).
+  ([S11.2](S11-protecting-living-people.md#S11.2)).
 - **Since:** app 3.30.0
 
 <!-- zdroj: app:src/data.ts:2636 createPerson (addedAt, ne zástupná), :2847 zástupná osoba při první úpravě, :5435 mergePersons earlierAddedAt · src/ged-parser.ts:6594 stampAddedAt(origin.at) · src/merge/executor.ts:573 (mergedAt), :1962 · src/person-lists-data.ts builtinAdded30, personListsOf (i nový strom a import, personListsDropped), keepPersonListData, stampResearchTree (research.added nebo now) · src/person-lists.ts listDisplayName (jméno podle období do přejmenování) · src/ui/person-lists-ui.ts:41 ADDED_SINCE '3.30', :534 lists.earlier · src/ui/table-view/table-group.ts:238 · src/privacy.ts:373 (stripDetails žijících: delete addedAt) · strings.ts lists.builtin.added30, addedNone, earlier · ZADANI_DEV §8, Q3 · app:714a8ab2 · sloupec Přidáno app:0971647c (table.earlier) -->
@@ -576,16 +590,19 @@ A fixed list can be used as a checklist: each person has a box and the people do
 
 A list can be exported in two ways: as a part of the tree (GEDCOM, JSON backup) or as a table (CSV).
 
-- **Export dialog → What to export → List of people:** the option **List** offers the lists of the open tree that
-  have people. **GEDCOM export** then holds the people of the list and the families between them, the **JSON backup**
-  the tree's data narrowed to the people of the list. Protecting the living and the file's content apply as for the
-  whole tree ([A7.2](A7-book-pages-and-export.md#A7.2), [A7.3](A7-book-pages-and-export.md#A7.3)). The other formats
-  are unavailable: “This format exports the whole tree”. The choice is remembered; a list that is gone returns the
-  choice to **Whole tree**.
+- **Export dialog → What to export → List of people:** the option **List** offers the lists of the open tree that have
+  people. **GEDCOM export** then holds the people of the list and the families between them, the **JSON backup** the
+  tree's data narrowed to the people of the list. Protecting the living and the file's content apply as for the whole
+  tree ([S11.2](S11-protecting-living-people.md#S11.2), [A7.3](A7-book-pages-and-export.md#A7.3)). The other formats are
+  unavailable: “This format exports the whole tree”. The choice is remembered; a list that is gone returns the choice to
+  **Whole tree**.
 - **⋯ of a list → Export ›:**
   - **GEDCOM…** opens the Export dialog on this list;
   - **CSV (list order)** downloads at once the table of the list's people in its order: the columns as the Table ›
     People has them, before them **#** (and **Done** for a checklist). File `{tree}_{list}_{YYYY-MM-DD}.csv`.
+    **From app 3.33.0** it does not download at once: it opens the panel **List CSV** with the block **Protecting
+    living people** (default from Settings) and **Download CSV**; living people are as in the Table's export
+    ([A6.7.9](A6-views.md#A6.7.9)).
 - **Lists in the export:** a JSON backup of the whole tree carries the lists whole. An export of a part of the tree
   (a list, **Current view only**) keeps in fixed lists only the people of that part and leaves out a list with nobody
   left. Automatic lists stay whole; their rule works with what the part has.
@@ -594,7 +611,7 @@ A list can be exported in two ways: as a part of the tree (GEDCOM, JSON backup) 
   opens them in the Table.
 - **Since:** app 3.30.0
 
-<!-- zdroj: app:src/ui/import-export.ts exportableLists (jen s osobami, podle jména), scope 'list' (neplatný seznam → tree), exportScopeList, exportPersonListJSON (exportFocusedJSON), GEDCOM podstrom (:389), option.disabled scopeWholeOnly · src/subtree.ts:153 subsetForSubtree · src/person-lists-data.ts subsetForSubtree (pevný zúžit, prázdný ven, automatický celý) · src/ui/table-view/table-ui.ts:3215 exportPersonListCsv (leadColumnsOf: # a Hotovo, shownColumns persons, tableCsvFileName) · src/ui/person-list-hooks.ts exportRows (jen seznam s osobami) · strings.ts exportMenu.scopeLabel, scopeList, listPick, backupListDesc, gedcomListDesc, scopeWholeOnly, scopeView, lists.menu.export, export.ged, export.csv · app:33fa6cd4 · dirigent:MILAN.md 35 (4) jména seznamů v exportu zůstávají -->
+<!-- zdroj: app:src/ui/import-export.ts exportableLists (jen s osobami, podle jména), scope 'list' (neplatný seznam → tree), exportScopeList, exportPersonListJSON (exportFocusedJSON), GEDCOM podstrom (:389), option.disabled scopeWholeOnly · src/subtree.ts:153 subsetForSubtree · src/person-lists-data.ts subsetForSubtree (pevný zúžit, prázdný ven, automatický celý) · src/ui/table-view/table-ui.ts:3215 exportPersonListCsv (leadColumnsOf: # a Hotovo, shownColumns persons, tableCsvFileName) · src/ui/person-list-hooks.ts exportRows (jen seznam s osobami) · strings.ts exportMenu.scopeLabel, scopeList, listPick, backupListDesc, gedcomListDesc, scopeWholeOnly, scopeView, lists.menu.export, export.ged, export.csv · app:33fa6cd4 · dirigent:MILAN.md 35 (4) jména seznamů v exportu zůstávají · 3.33.0: app:bda4fd2c src/ui/table-view/table-ui.ts exportPersonListCsv (panel, Nastavení), strings.ts table.exportListTitle -->
 
 <a id="A11.10"></a>
 ## A11.10 Lists in the data of the tree

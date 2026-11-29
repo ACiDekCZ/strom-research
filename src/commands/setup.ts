@@ -51,8 +51,8 @@ import { backupBefore, backupSaid, lastBackupLine } from "../cli/backups.ts";
 import { BACKUP_SAID_DAYS, lastBackup, type BackupRecord } from "../core/backup.ts";
 import { planMove, planUseExisting, researchHome, sameFolder, useExistingHome, type UsePlan } from "../core/relocate.ts";
 import { knownTreesIn } from "../core/tree.ts";
-import { parseArchivePace } from "../core/terms.ts";
-import { HUMAN_PACE } from "../core/net.ts";
+import { parseArchivePace, parseBrowserPace } from "../core/terms.ts";
+import { BROWSER_PACE, HUMAN_PACE } from "../core/net.ts";
 import { appOpensLinks, appUrlSetting, researchUrl, stromAppUrl, stromAppState } from "../core/stromapp.ts";
 import { isInstalled } from "../agents/global.ts";
 import { offerLinks, shortcutName } from "../cli/wizard.ts";
@@ -1250,6 +1250,7 @@ const FALLBACKS: Record<string, (s: Context["settings"], tree: TreeConfig | unde
   mode: () => "research",
   updates: () => "check",
   "archive.pace": () => "auto",
+  "browser.pace": () => "auto",
   "read.app": () => "auto",
   "live.idleMinutes": () => DEFAULT_LIVE_IDLE_MINUTES,
   "task.hold": (s) => s.holdMinutes("task.hold"),
@@ -1989,6 +1990,28 @@ async function setUserSetting(ctx: Context, key: string, value: string | number 
       value === undefined ? "strom config unset archive.pace" : `strom config set archive.pace "${value}"`,
       "archive.pace",
       ui(ctx.uiLang(), "ui.consent.archive.pace", { seconds: secondsIn(ctx.uiLang(), pace.minIntervalMs), n: pace.perHour }),
+    );
+  }
+  // A person's pace for the images the agent's browser saves: theirs alone, faster or slower — never the agent's.
+  if (key === "browser.pace" && value !== (s.config.browserPace ?? undefined)) {
+    const p = typeof value === "string" && value !== "auto" ? parseBrowserPace(value) : undefined;
+    const pace = p ?? BROWSER_PACE;
+    const lang = ctx.uiLang();
+    const run = pace.burst && pace.burstPauseMs ? ui(lang, "ui.pace.burst", { n: pace.burst, seconds: secondsIn(lang, pace.burstPauseMs) }) : ui(lang, "ui.pace.noburst");
+    ctx.requireHuman(
+      `Set the pace for the images the agent's browser saves: at least ${pace.minIntervalMs / 1000} s apart, at most ${pace.perHour} an hour from one archive, ${pace.burst ? `at most ${pace.burst} in a row, then ${pace.burstPauseMs! / 1000} s` : "no limit in a row"}?`,
+      value === undefined ? "strom config unset browser.pace" : `strom config set browser.pace "${value}"`,
+      "browser.pace",
+      ui(lang, "ui.consent.browser.pace", { seconds: secondsIn(lang, pace.minIntervalMs), n: pace.perHour, run }),
+    );
+  }
+  // Which browser the agent drives where several are connected: another computer's may be somebody's at work — the person's alone.
+  if (key === "browser.name" && value !== (s.config.browserName ?? undefined)) {
+    ctx.requireHuman(
+      value === undefined ? "Forget the browser the agent uses (it asks again)?" : `Let the agent use the browser "${value}" when several are connected?`,
+      value === undefined ? "strom config unset browser.name" : `strom config set browser.name "${value}"`,
+      "browser.name",
+      ui(ctx.uiLang(), value === undefined ? "ui.consent.browser.name.unset" : "ui.consent.browser.name", { name: String(value ?? "") }),
     );
   }
   // Which Claude Code folder — whose login, which subscription pays — is the person's alone, never an agent's.

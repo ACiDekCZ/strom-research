@@ -75,7 +75,7 @@ zurück an die Forschung ([R1.6](R1-research-in-brief.md#R1.6)).
 
 - Verbindung: [S1](S1-connecting-app-and-research.md). Änderungen aus der App: [S2](S2-edits-from-the-app.md).
   Was die Forschung weiß: [S3](S3-what-the-research-knows.md). Forschung aus der App gesteuert:
-  [S4](S4-research-from-the-app.md). Telefon: [S5](S5-phone.md).
+  [S4](S4-research-from-the-app.md). Telefon und andere Geräte: [S5](S5-phone.md).
 
 <a id="A1.7"></a>
 ## A1.7 So funktioniert Strom in der App

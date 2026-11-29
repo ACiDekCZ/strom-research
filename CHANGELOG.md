@@ -5,9 +5,24 @@ English · [Čeština](CHANGELOG.cs.md) · [Deutsch](CHANGELOG.de.md) · [Polski
 The changes of each version in short. The full notes and the install lines are on
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases).
 
+## 1.39.0
+
+*In preparation: the betas up to 1.39.0-beta.1. The section is complete with the release.*
+
+- **Images through the agent's browser at a person's pace:** at an archive the person allowed "through the browser"
+  (the Moravian Land Archive's Acta Publica, for one) the agent saves the range of images a task needs itself, one after
+  another with `strom media save`, never the whole book — no longer left to the person's hand. strom keeps the pace for
+  each archive across sessions and researches: at least 5 s between images with a small random part on top, at most 20
+  in a row and then a pause of 3 minutes, at most 120 an hour; never faster or more than the archive's own terms allow.
+  Past the hour's cap the agent does other work or returns the task for later. The defaults are a setting of this
+  computer (`browser.pace`, "5 120 20 180"), one archive's own by `strom allow host <host> --pace/--per-hour/--burst`,
+  both the person's alone. No browser connected: the task waits for the agent's browser and comes back by itself once it
+  opens a page; several connected, none of them on this computer: the person is asked once which, and the answer is
+  kept for this computer (`browser.name`).
+
 ## 1.38.0
 
-*In preparation: the betas up to 1.38.0-beta.10. The section is complete with the release.*
+*2026-11-29 · goes with the Strom app 3.33.0.*
 
 - **A clearer menu in the terminal:** every screen says where it is (Strom › Settings › Maintenance), its options as
   `[1]  Label   state`, a switch with how it is now and what it switches to, back last as `[0]` (also the way a

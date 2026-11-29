@@ -50,6 +50,7 @@ import { findTreeUpwards, Tree } from "./tree.ts";
 import { answerWebEvent, type WebAnswer, type WebEvent } from "./web.ts";
 import { archiveHeldText, takeSiteFor } from "./archiveholds.ts";
 import { browserGate } from "./webgate.ts";
+import { wakeBrowserWaits } from "./browserwait.ts";
 import type { Env } from "./paths.ts";
 
 /** One call of a tool of Claude in Chrome (or of the desktop app's built-in browser) as Claude Code's hook gives it. */
@@ -357,6 +358,14 @@ export async function answerChromeEvent(ev: ChromeEvent, o: { env: Env; cwd: str
       ...(ev.error ? { error: ev.error } : {}),
     };
     const answer = await answerWebEvent(web, { env: o.env, cwd: o.cwd, ...(o.now ? { now: o.now } : {}), ...(o.sleep ? { sleep: o.sleep } : {}) });
+    // a page the agent's browser opened (Claude in Chrome): its tasks that waited for the browser to be connected come back
+    if (ev.phase === "post" && !ev.app && !ev.codex) {
+      try {
+        wakeBrowserWaits(root, o.env, currentSession(Tree.open(root, o.env), o.env)?.id ?? "agent");
+      } catch {
+        // nothing woken now: the next page, or the person's return
+      }
+    }
     // the tab's host from now: a navigate let go (or asked — the person's yes takes it there); back/forward keep it
     if (!ev.phase && answer.decision !== "deny" && !/^(back|forward)$/i.test(given)) {
       try {
