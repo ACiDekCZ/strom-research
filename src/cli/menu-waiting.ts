@@ -23,11 +23,12 @@ import type { Context } from "./context.ts";
 import { agentReady, claudeHere, guarded, outOfAnswers, pause, translator, type Run } from "./menu-parts.ts";
 import { decideSent, startDirection } from "./menu-research.ts";
 import { decideArchive, decideFloor, decideMilder, decideTakeover } from "./menu-archives.ts";
-import { askWhy, changeWarning, decisionOnTree, pickClaim, waitingDo } from "./menu-links.ts";
+import { askSentDay, askWhy, changeWarning, decisionOnTree, pickClaim, waitingDo } from "./menu-links.ts";
 import { runs, truncate } from "./format.ts";
+import { crumbLine, keyed, line, listLines, saidLines, shown, type ListRow, type Span } from "./screen.ts";
 import { ui, type UIKey } from "./ui.ts";
 import { Tree } from "../core/tree.ts";
-import type { Conflict, Family, Hypothesis, HypothesisVariant, Media, Person, RecordSet, Research, Source, Task } from "../core/model.ts";
+import type { Conflict, Family, House, Hypothesis, HypothesisVariant, Media, Person, Place as PlaceRecord, RecordSet, Research, Source, Task } from "../core/model.ts";
 import { transcriptMark, userReading } from "../core/readers.ts";
 import { phrase, type PhraseKey } from "../core/phrases.ts";
 import { agentDecided } from "../core/hypolinks.ts";
@@ -46,11 +47,12 @@ import { listConnectors } from "../core/connector.ts";
 import { bookBrowserArchive, personBrowserNote } from "../core/browserhelp.ts";
 import { PROFILES } from "../agents/profiles.ts";
 import { placeQuestions } from "../core/placesview.ts";
-import { inApp, requestFile, requestTexts, waitingFor, waitingSplit, type Waiting, type WaitSection } from "../core/waiting.ts";
+import { importWaiting, inApp, requestFile, requestTexts, waitingFor, waitingSplit, type Waiting, type WaitSection } from "../core/waiting.ts";
+import { sendInput, sendPlan } from "../core/sendimport.ts";
 import { keepWaiting, keptWaiting, waitingStamp, type WaitCount } from "../core/waitkept.ts";
 import { viewModel } from "../core/viewsizes.ts";
 import { offeredBooks, type BookRow } from "../core/books.ts";
-import { SENDABLE, type WaitKind, type WaitPhase } from "../core/waitkind.ts";
+import { daysFrom, localDay, SENDABLE, sentDay, sentOn, type WaitKind, type WaitPhase } from "../core/waitkind.ts";
 
 /** A person for the person reading: "Jan Novák (*1905) [P0001]". */
 const label = (p: Person) => `${displayName(p)}${lifespan(p) ? ` (${lifespan(p)})` : ""} [${p.id}]`;
@@ -64,7 +66,7 @@ const NO_REPLY_DAYS = 30;
 /** The sections, in the order of the app's chips. */
 const SECTIONS: readonly WaitSection[] = ["decide", "images", "letter", "family", "web", "other"];
 /** The kinds a word is said for (anything else: "other"). */
-const KINDS = ["images", "letter", "family", "web", "check", "permission", "takeover", "milder", "story", "send", "tune", "aside", "conflict", "hypothesis", "place", "branch", "proven", "transcript", "other"] as const;
+const KINDS = ["images", "letter", "family", "web", "check", "permission", "takeover", "milder", "story", "send", "tune", "aside", "conflict", "hypothesis", "place", "branch", "proven", "transcript", "import", "other"] as const;
 
 type T = ReturnType<typeof translator>;
 
@@ -132,20 +134,19 @@ function kindWord(t: T, kind: string): string {
   return t(`ui.wait.kind.${(KINDS as readonly string[]).includes(kind) ? kind : "other"}` as UIKey);
 }
 
-/** How long ago, in days: "today", "1 day ago", "8 days ago". */
-function ago(t: T, iso: string, now = Date.now()): string {
-  const days = daysSince(iso, now);
+/** How long ago, in days of the calendar: "today", "1 day ago", "8 days ago". */
+function ago(t: T, days: number): string {
   return days === 0 ? t("ui.wait.ago.today") : days === 1 ? t("ui.wait.ago.one") : t("ui.wait.ago", { n: days });
 }
 
-function daysSince(iso: string, now = Date.now()): number {
-  const at = Date.parse(iso);
-  return Number.isNaN(at) ? 0 : Math.max(0, Math.floor((now - at) / 86_400_000));
-}
-
-/** Sent when, how long ago, and the mark of a request with no reply for long. */
-function sentWords(t: T, lang: string, iso: string): string {
-  return `${t("ui.wait.sentline", { day: humanDay(iso, lang), ago: ago(t, iso) })}${daysSince(iso) > NO_REPLY_DAYS ? ` · ${t("ui.wait.noreply", { days: NO_REPLY_DAYS })}` : ""}`;
+/**
+ * Sent when, how long ago, and the mark of a request with no reply for long — by the day it went out (a day given to
+ * strom task sent --date, or the day of the moment it was marked) and today on this computer's calendar (spec 149 K1.4).
+ */
+export function sentWords(t: T, lang: string, iso: string, now = Date.now()): string {
+  const day = sentDay(iso);
+  const days = Math.max(0, daysFrom(day, localDay(now)));
+  return `${t("ui.wait.sentline", { day: humanDay(sentOn(day), lang), ago: ago(t, days) })}${days > NO_REPLY_DAYS ? ` · ${t("ui.wait.noreply", { days: NO_REPLY_DAYS })}` : ""}`;
 }
 
 /** What a thing is, short: a task's words as written, its records named (a person's ID after their name only bracketed); a hypothesis's question its people named. */
@@ -234,48 +235,58 @@ export async function waitingForYou(ctx: Context, run: Run, lang: string, root: 
     const present = SECTIONS.filter((s) => counts.get(s));
     const sectionName = (s: WaitSection) => t(`ui.wait.sec.${s}` as UIKey);
 
-    // the heading: how many to do and how many wait for a reply (the app's numbers), the sections with their letters
-    const head =
-      phase === "todo"
-        ? [t("ui.menu.waitlist"), t("ui.wait.todo.n", { n: todo.length }), ...(sent.length ? [t("ui.wait.sent.n", { n: sent.length })] : [])]
-        : [t("ui.wait.sent.title"), String(sent.length), ...(todo.length ? [t("ui.wait.todo.n", { n: todo.length })] : [])];
-    if (filter) head.push(t("ui.wait.filter", { section: sectionName(filter) }));
-    const screen = ["", head.join(" · ")];
-    if (present.length) screen.push(`  ${present.map((s) => `${keys.section[s]} ${sectionName(s)} ${counts.get(s)}`).join(" · ")}`);
-    if (!here.length) screen.push(` ${t("ui.wait.none.todo")}`);
-    const shown = places.slice(from, to);
-    const names = shown.map((p) => `${truncate(p.name, 34)} · ${p.items.length}`);
-    const width = Math.max(0, ...names.map((n) => [...n].length));
-    for (const [k, p] of shown.entries()) {
-      const name = names[k]!;
-      if (split && (k === 0 || shown[k - 1]!.only !== p.only)) {
+    // the way here (the filter its last part), how many to do and how many wait for a reply (the app's numbers), the
+    // kinds with their keys; the places in their parts with their counts in one column; the keys of the page under them
+    const style = ctx.style;
+    const way = [...(ctx.crumbs.length ? ctx.crumbs : ["Strom", t("ui.menu.waitlist")]), ...(phase === "sent" ? [t("ui.wait.sent.title")] : []), ...(filter ? [sectionName(filter)] : [])];
+    const counts2 = phase === "todo" ? [t("ui.wait.todo.n", { n: todo.length }), ...(sent.length ? [t("ui.wait.sent.n", { n: sent.length })] : [])] : [t("ui.wait.sent.n", { n: sent.length }), ...(todo.length ? [t("ui.wait.todo.n", { n: todo.length })] : [])];
+    const screen = ["", crumbLine(way, style), line([{ text: `  ${counts2.join(" · ")}`, role: "text" }], style, 2)];
+    if (present.length) {
+      const label = `  ${t("ui.wait.kinds")}  `;
+      const spans: Span[] = [{ text: label, role: "text" }];
+      for (const [i, sec] of present.entries()) spans.push(...(i ? [{ text: "  ", role: "text" as const }] : []), { text: `[${keys.section[sec]}]`, role: "key" }, { text: ` ${sectionName(sec)} `, role: "text" }, { text: String(counts.get(sec)), role: "value" });
+      screen.push(line(spans, style, shown(label)));
+    }
+    if (!here.length) screen.push(`  ${t("ui.wait.none.todo")}`);
+    screen.push("");
+    const shownPlaces = places.slice(from, to);
+    const parts: { heading?: { text: string; aside?: string; count: string }; rows: ListRow[] }[] = [];
+    for (const [k, p] of shownPlaces.entries()) {
+      if (!parts.length || (split && shownPlaces[k - 1]!.only !== p.only)) {
         const n = places.filter((x) => x.only === p.only).reduce((a, x) => a + x.items.length, 0);
-        screen.push(`  ${t(p.only ? "ui.wait.only.head" : "ui.wait.app.head", { n })}`);
+        parts.push({ ...(split ? { heading: { text: t(p.only ? "ui.wait.only.part" : "ui.wait.app.part"), ...(p.only ? { aside: t("ui.wait.only.aside") } : {}), count: String(n) } } : {}), rows: [] });
       }
-      screen.push(`${String(from + k + 1).padStart(2)}  ${name}${" ".repeat(width - [...name].length)}   ${placeDetail(t, lang, tree, p, phase)}`);
+      parts[parts.length - 1]!.rows.push({ key: String(from + k + 1), name: p.name, count: String(p.items.length), detail: placeDetail(t, lang, tree, p, phase) });
     }
-    // what can be typed here, only what does something now
-    const controls: string[] = [];
+    screen.push(...listLines(parts, style));
+    // what can be typed here, only what does something now: the pages in one line, the rest in another
+    const nav: string[] = [];
     if (places.length > PAGE) {
-      controls.push(view === undefined ? t("ui.wait.c.page", { page: page + 1, pages }) : t("ui.wait.c.shown", { from: from + 1, to, n: places.length }));
+      nav.push(view === undefined ? t("ui.wait.c.page", { page: page + 1, pages }) : t("ui.wait.c.shown", { from: from + 1, to, n: places.length }));
+      nav.push(t("ui.wait.c.next", { key: `[${keys.next}]` }), t("ui.wait.c.prev", { key: `[${keys.prev}]` }), t("ui.wait.c.all", { key: `[${keys.all}]` }));
     }
-    if (places.length) controls.push(t("ui.wait.c.number"));
-    if (places.length > PAGE) controls.push(t("ui.wait.c.next", { key: keys.next }), t("ui.wait.c.prev", { key: keys.prev }), "10-20", t("ui.wait.c.all", { key: keys.all }));
-    if (present.length > 1 || filter) controls.push(t("ui.wait.c.filter", { keys: present.map((s) => keys.section[s]).join("/") }));
+    const more: string[] = [];
     // the books most tasks need: an offer to download them by hand, never counted in what waits
     const books = booksHere(ctx, tree);
-    if (books.length) controls.push(t("ui.wait.c.books", { key: keys.books, n: books.length }));
-    if (phase === "todo" && sent.length) controls.push(t("ui.wait.c.sent"));
-    if (phase === "sent" && todo.length) controls.push(t("ui.wait.c.todo"));
-    controls.push(t(filter ? "ui.wait.c.unfilter" : "ui.wait.c.back"));
-    const controlLine = ` ${controls.join(" · ")}`;
-    screen.push(controlLine);
+    if (books.length) more.push(t("ui.wait.c.books", { key: `[${keys.books}]`, n: books.length }));
+    if (phase === "todo" && sent.length) more.push(t("ui.wait.f.sent", { n: sent.length }));
+    if (phase === "sent" && todo.length) more.push(t("ui.wait.f.todo", { n: todo.length }));
+    // [0] on its own line, last, as on every screen (spec 144 K1), the prompt saying what Enter does
+    const back = t(filter ? "ui.wait.f.unfilter" : "ui.wait.f.back");
+    const footer = [
+      ...(nav.length ? [line([...keyed(`  ${nav.join("  ")}`), { text: `  ${t("ui.wait.f.range", { range: "10-20" })}`, role: "dim" }], style, 2)] : []),
+      // each on its own line, as an option: `[?]  waiting for a reply 1`
+      ...more.map((m) => line(keyed(`  ${m}`), style, 7)),
+    ];
+    const backLine = line(keyed(`  ${back}`), style, 2);
+    screen.push("", ...footer, ...(footer.length ? [""] : []), backLine, "");
     out(screen.join("\n"));
+    const prompt = t(places.length ? "ui.wait.prompt" : "ui.wait.prompt.none", { label: back.replace(/^\[0\]\s+/u, "") });
 
     // the answer: Enter goes back; anything unknown shows what can be typed again, nothing happens
     for (;;) {
       if (outOfAnswers(ctx)) return;
-      const a = (await ctx.ask(t("ui.choose"))).trim().toLocaleLowerCase(lang);
+      const a = (await ctx.ask(prompt)).trim().toLocaleLowerCase(lang);
       if (a === "") {
         if (phase === "sent") {
           phase = "todo";
@@ -307,7 +318,7 @@ export async function waitingForYou(ctx: Context, run: Run, lang: string, root: 
         break;
       }
       if (a === keys.books && books.length) {
-        await guarded(ctx, lang, () => showBooks(ctx, lang, root, books));
+        await inWaiting(ctx, way, () => guarded(ctx, lang, () => showBooks(ctx, lang, root, books)));
         break;
       }
       if (a === keys.all && places.length > PAGE) {
@@ -332,11 +343,23 @@ export async function waitingForYou(ctx: Context, run: Run, lang: string, root: 
       if (/^\d+$/u.test(a) && Number(a) >= 1 && Number(a) <= places.length) {
         const p = places[Number(a) - 1]!;
         // a place of one: that thing at once
-        await guarded(ctx, lang, async () => (p.items.length === 1 ? thing(ctx, run, lang, root, p.items[0]!) : place(ctx, run, lang, root, p.key, phase, filter, split ? p.only : undefined)));
+        // a thing alone at its place: the way to it with the place's name too
+        await inWaiting(ctx, way, () => guarded(ctx, lang, async () => (p.items.length === 1 ? ctx.within(p.name, () => thing(ctx, run, lang, root, p.items[0]!), p.name) : place(ctx, run, lang, root, p.key, phase, filter, split ? p.only : undefined))));
         break;
       }
-      out(controlLine);
+      out([...footer, backLine].join("\n"));
     }
+  }
+}
+
+/** What the overview opens, on its way (What waits, its filter): the menu's way, or What waits' own outside it. */
+async function inWaiting<R>(ctx: Context, way: string[], act: () => Promise<R>): Promise<R> {
+  const before = ctx.crumbs;
+  ctx.crumbs = [...way];
+  try {
+    return await act();
+  } finally {
+    ctx.crumbs = before;
   }
 }
 
@@ -358,7 +381,9 @@ export async function showBooks(ctx: Context, lang: string, root: string, rows?:
   if (!books.length) return false;
   const t = translator(lang);
   const shared = ctx.settings.shared()?.value;
-  const screen = ["", `${t("ui.books.title")} · ${books.length}`, ` ${t("ui.books.why")}`];
+  const style = ctx.style;
+  const way = [...(ctx.crumbs.length ? ctx.crumbs : ["Strom", t("ui.menu.waitlist")]), t("ui.books.title")];
+  const screen = ["", crumbLine(way, style), line([{ text: `  ${t("ui.books.n", { n: books.length })} · ${t("ui.books.why")}`, role: "text" }], style, 2), ""];
   for (const [i, r] of books.slice(0, BOOKS_SHOWN).entries()) {
     const counts = [t("ui.books.tasks", { n: r.tasks }), ...(r.waiting ? [t("ui.books.waiting", { n: r.waiting })] : [])];
     const dir = shared ? ctx.display(path.join(shared, "inbox", r.folder)) : `inbox/${r.folder}`;
@@ -370,7 +395,7 @@ export async function showBooks(ctx: Context, lang: string, root: string, rows?:
       `    ${t("ui.books.folder", { dir: `${dir}${path.sep}` })}`,
     );
   }
-  if (books.length > BOOKS_SHOWN) screen.push(` ${t("ui.books.more", { n: books.length - BOOKS_SHOWN })}`);
+  if (books.length > BOOKS_SHOWN) screen.push(...saidLines(`  ${t("ui.books.more", { n: books.length - BOOKS_SHOWN })}`, style));
   ctx.io.stdout(screen.join("\n") + "\n");
   await pause(ctx, lang);
   return true;
@@ -409,9 +434,12 @@ async function place(ctx: Context, run: Run, lang: string, root: string, key: st
         out(t("ui.wait.group.sent.list", { place: name }));
         for (const x of sendable) out(`  • ${x.id} ${truncate(humanTask(tree, x.what, lang, { asWritten: true }), 70)}`);
         if (!(await ctx.confirm(t("ui.wait.group.sent.sure"), false))) return;
+        // one day for all of them (spec 149 K1.5–K1.6): Enter today
+        const day = await askSentDay(ctx, lang, "ui.wait.sent.day");
+        if (day === null) return;
         const ids = sendable.map((x) => x.id);
-        if ((await run(["task", "sent", ...ids], true)) !== 0) return;
-        out(t("ui.wait.group.sent.done", { ids: ids.join(", ") }));
+        if ((await run(["task", "sent", ...ids, ...(day ? [`--date=${day}`] : [])], true)) !== 0) return;
+        out(day ? t("ui.wait.group.sent.on.done", { day: humanDay(sentOn(day), lang), ids: ids.join(", ") }) : t("ui.wait.group.sent.done", { ids: ids.join(", ") }));
       });
     }
     if (tasks.length && canChat(ctx, tree)) {
@@ -430,10 +458,10 @@ async function place(ctx: Context, run: Run, lang: string, root: string, key: st
         out(t("ui.wait.group.retry.done", { ids: ids.join(", ") }));
       });
     }
-    ctx.io.stdout("\n");
-    const i = await ctx.choose(`${name} · ${t(phase === "todo" ? "ui.wait.todo.n" : "ui.wait.sent.n", { n: items.length })}`, choices, choices.length, { back: t("ui.browse.back") });
+    // the place's screen: the way to it with its name, how many there, its things (drawn again after each act)
+    const i = await ctx.within(name, () => ctx.choose("", choices, choices.length, { back: t("ui.browse.back"), summary: [t(phase === "todo" ? "ui.wait.todo.n" : "ui.wait.sent.n", { n: items.length })], screen: true }), name);
     if (i === undefined) return;
-    await guarded(ctx, lang, async () => void (await acts[i]!()));
+    await ctx.within(name, () => guarded(ctx, lang, async () => void (await acts[i]!())), name);
   }
 }
 
@@ -473,7 +501,9 @@ async function thing(ctx: Context, run: Run, lang: string, root: string, w: Wait
     const sent = it.phase === "sent";
     const inbox = it.inbox as InboxState | undefined;
     const url = typeof it.url === "string" ? it.url : undefined;
-    const lines = ["", ` ${x.id} · ${kindWord(t, kind)} · ${t("ui.wait.prio", { n: x.priority })}`, ` ${humanTask(tree, x.what, lang, { asWritten: true })}`];
+    // the way here on top, each time the screen is drawn (after an act too)
+    const way = ctx.wayHead(true);
+    const lines = ["", ...(way.length ? [...way, ""] : []), ` ${x.id} · ${kindWord(t, kind)} · ${t("ui.wait.prio", { n: x.priority })}`, ` ${humanTask(tree, x.what, lang, { asWritten: true })}`];
     if (x.waitingOn) lines.push(`    ${t("ui.wait.d.on", { on: x.waitingOn })}`);
     if (typeof it.to === "string" && it.to !== it.group.name) lines.push(`    ${t("ui.wait.d.to", { to: it.to })}`);
     lines.push(`    ${t("ui.wait.d.place", { place: it.group.name })}`);
@@ -483,7 +513,8 @@ async function thing(ctx: Context, run: Run, lang: string, root: string, w: Wait
     // the agent could manage it now (spec 089): why it waits now, and when it may be returned again if not now
     const retry = it.retry as RetryView | undefined;
     if (retry) lines.push("", `    ${t("ui.wait.d.retry", { says: retry.says })}`, ...(!retry.can && retry.until ? [`    ${t("ui.wait.retry.until", { max: RETRY_MAX, when: humanWhen(retry.until, lang) })}`] : []));
-    out(lines.join("\n"));
+    // wrapped under their text on a terminal, a command a sentence ends with on a line of its own
+    out(lines.flatMap((l) => (l.includes("\x1b") ? [l] : saidLines(l, ctx.style))).join("\n"));
 
     // what makes sense for its kind: true leaves (it waits no more here), else it is shown again
     const choices: { label: string; act: () => Promise<boolean> }[] = [];
@@ -553,6 +584,19 @@ async function thing(ctx: Context, run: Run, lang: string, root: string, w: Wait
       answer();
     }
     if (canChat(ctx, tree)) choices.push({ label: t("ui.wait.a.chat"), act: () => waitingDo(ctx, run, lang, root, x.id, "chat", "", true) });
+    // the day a request sent really went out, put right (spec 149 K1.5; after the items a person knows, so their
+    // numbers stay): the task still waits
+    if (sent)
+      choices.push({
+        label: t("ui.wait.a.redate"),
+        act: async () => {
+          const day = await askSentDay(ctx, lang, "ui.wait.redate.day", false);
+          if (!day) return false;
+          if ((await run(["task", "sent", x.id, `--date=${day}`], true)) !== 0) return false;
+          out(t("ui.wait.redate.done", { day: humanDay(sentOn(day), lang) }));
+          return false;
+        },
+      });
     // returned to the agent (spec 089): shown only sometimes, so last
     if (retry?.can)
       choices.push({
@@ -571,11 +615,15 @@ async function thing(ctx: Context, run: Run, lang: string, root: string, w: Wait
 
 /** A decision: its own screen — an archive's question, a story's new version, the app's send, the reading of scans, a site to check. */
 async function decide(ctx: Context, run: Run, lang: string, root: string, w: Waiting): Promise<void> {
+  // the way here above what the decision says (its question under it, the way not said again)
+  const way = ctx.wayHead();
+  if (way.length) ctx.io.stdout(`\n${way.join("\n")}\n`);
   if (w.conflict) return decideConflictHere(ctx, run, lang, root, w.conflict.id);
   if (w.hypothesis) return void (await decideHypothesis(ctx, run, lang, root, w.hypothesis.id));
   if (w.place) return decidePlace(ctx, run, lang, root, w.place.place.id);
   if (w.branch) return decideBranch(ctx, run, lang, root, w.branch.id);
   if (w.proven) return decideProven(ctx, run, lang, root);
+  if (w.importSend) return decideImport(ctx, run, lang, root, w.item.id);
   if (w.send) return void (await decideSent(ctx, run, lang, root, w.send));
   if (w.tune) return decideTune(ctx, run, lang, w.tune);
   if (w.aside) return decideAside(ctx, run, lang, root, w.aside);
@@ -761,11 +809,45 @@ async function decideProven(ctx: Context, run: Run, lang: string, root: string):
       `    ${t("ui.wait.proven.why")}`,
       ...facts.slice(0, 5).map((f) => `    • ${f.event} · ${eventName(f.kind, lang)}${f.date ? ` ${f.date}` : ""} · ${truncate(owner(f.owner), 60)}`),
       ...(facts.length > 5 ? [`    ${t("ui.wait.proven.more", { n: facts.length - 5 })}`] : []),
-    ].join("\n"),
+    ]
+      .flatMap((l) => saidLines(l, ctx.style))
+      .join("\n"),
   );
   const i = await ctx.choose("", [{ label: t("ui.wait.proven.keep") }, { label: t("ui.wait.proven.lower") }], 2, { back: t("ui.browse.back") });
   if (i === undefined) return;
   await run(["fixes", "review", "proven-originals", i === 0 ? "keep" : "lower"], true);
+}
+
+/**
+ * A send of the Strom app that added many people as the person's own (1127): did they come of a family tree? Its day,
+ * how many, three names, what a family tree's mark means and what changes (strom sync as-import's preview, from the
+ * history) — yes: strom sync as-import I… --apply (the research backed up first), no: --own (never asked again). Nothing
+ * spent; 0 leaves it waiting.
+ */
+async function decideImport(ctx: Context, run: Run, lang: string, root: string, id: string): Promise<void> {
+  const t = translator(lang);
+  const out = (line = "") => ctx.io.stdout(line + "\n");
+  const tree = Tree.open(root, ctx.env);
+  const x = importWaiting(tree, id)?.importSend;
+  // meanwhile answered (in the app, another terminal): said, nothing asked
+  if (!x) return void out(t("ui.wait.import.gone"));
+  const plan = sendPlan(tree, sendInput(tree, x.input));
+  out(
+    [
+      "",
+      ` ${id} · ${kindWord(t, "import")} · ${t("ui.wait.since", { day: humanDay(x.at, lang) })}`,
+      ` ${t("ui.waiting.import", { day: humanDay(x.at, lang), n: x.persons })}`,
+      `    ${t("ui.wait.import.samples", { names: x.samples.map((p) => `${p.name} [${p.id}]`).join(", ") })}`,
+      `    ${t("ui.wait.import.why")}`,
+      `    ${t("ui.wait.import.change", { n: plan.change.values, stay: plan.stay.values })}`,
+      `    ${t("ui.wait.import.cmd", { input: x.input })}`,
+    ]
+      .flatMap((l) => saidLines(l, ctx.style))
+      .join("\n"),
+  );
+  const i = await ctx.choose("", [{ label: t("ui.wait.import.yes") }, { label: t("ui.wait.import.no") }], 2, { back: t("ui.browse.back") });
+  if (i === undefined) return;
+  await run(["sync", "as-import", x.input, i === 0 ? "--apply" : "--own"]);
 }
 
 /**
@@ -1079,8 +1161,10 @@ export async function decideTranscript(ctx: Context, run: Run, lang: string, roo
 
 /** Whose story it is, for the person: "Jan Novák (*1905) [P0001]", a couple by both. */
 function storyOf(tree: Tree, id: string): string {
-  const r = tree.get<Person | Family>(id);
+  const r = tree.get<Person | Family | House>(id);
   if (r?.type === "person") return label(r);
+  // a house's (spec 145 T4): its municipality and number
+  if (r?.type === "house") return `${tree.get<PlaceRecord>(r.place)?.names[0]?.name ?? r.place} ${r.house}${r.name ? ` (${r.name})` : ""} [${r.id}]`;
   if (r?.type === "family")
     return r.partners
       .map((p) => tree.get<Person>(p))
@@ -1097,7 +1181,7 @@ function storyOf(tree: Tree, id: string): string {
 export async function decideStory(ctx: Context, run: Run, lang: string, root: string, id: string, who: string, how?: "final" | "keep"): Promise<boolean> {
   const t = translator(lang);
   const out = (line: string) => ctx.io.stdout(line + "\n");
-  const draft = Tree.open(root, ctx.env).get<Person | Family>(id)?.story?.draft;
+  const draft = Tree.open(root, ctx.env).get<Person | Family | House>(id)?.story?.draft;
   if (!draft) {
     out(t("ui.waiting.gone"));
     return false;

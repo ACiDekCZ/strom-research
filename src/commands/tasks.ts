@@ -48,7 +48,7 @@ import { webDomain } from "../core/metrics.ts";
 import { permissionWait } from "../core/archivewait.ts";
 import type { Repository } from "../core/model.ts";
 import { WAIT_KINDS } from "../core/model.ts";
-import { SENDABLE, waitKindOf, waitState } from "../core/waitkind.ts";
+import { givenSentDay, SENDABLE, sentDay, sentOn, waitKindOf, waitState } from "../core/waitkind.ts";
 import { requestNote, requestPath, savedByAgentNow, waitingFor, waitOnNow } from "../core/waiting.ts";
 import type { Gain } from "../core/waitgain.ts";
 import { addressesPerson } from "../core/impersonal.ts";
@@ -58,6 +58,8 @@ import { takeWaiting } from "./media.ts";
 import { BOOKS_MIN_TASKS, bookOfTask, bookRows, booksOfTask, liveBook, minTasksOf, needsBooks, sameBookLine, tasksOfBook, type BookRow } from "../core/books.ts";
 import { parseTaskKind, TASK_KINDS, taskKind } from "../core/taskkind.ts";
 import { CENSUS_PREFIX, censusHeld, censusProposal } from "../core/census.ts";
+import { houseHidden } from "../core/houses.ts";
+import { houseDoneLacks, houseTaskDone } from "../core/houseauto.ts";
 import { closeCoverage, coverageLine } from "../core/coverage.ts";
 import { loadSaves, storeSaves } from "../core/browser.ts";
 import { RETRY_KEPT, RETRY_MAX, retryOf, type RetryCache } from "../core/retry.ts";
@@ -136,7 +138,7 @@ export function waitingLines(tree: Tree, where: { shared?: string; display?: (p:
   const agents = all.length ? savedByAgentNow(tree, all) : new Set<string>();
   const w = all.filter((t) => t.state === "waiting" && !agents.has(t.id));
   // the new versions of stories the user approved: they decide (the lock)
-  const stories = storiesToApprove(tree).map((s) => s.id);
+  const stories = storiesToApprove(tree, { houses: true }).map((s) => s.id);
   const storyLine = stories.length ? `  ${ui(tree.lang, "ui.wait.stories", { ids: stories.join(" ") })}` : undefined;
   // trees the Strom app sent on its own: the user writes or throws them away (the menu), never the agent
   const sent = receivedPending(tree.root);
@@ -420,6 +422,15 @@ export function longResult(tree: Tree, text: string): { result: string; more: No
  * and what the agent should hear of it (no search recorded, link tasks to point at the books found, entries unclipped).
  */
 export function finishTask(tree: Tree, ref: string, text: string, produced: string[]): { task: Task; said: string[] } {
+  // a house's research or a municipality's skeleton an agent closes: only once its list of sources was gone through
+  // (spec 145 T5) — before anything is written
+  const before = isAgent(tree.env) ? tree.get<Task>(normId(ref, "task")) : undefined;
+  const lacks = before && before.state !== "done" ? houseDoneLacks(tree, before) : [];
+  if (lacks.length)
+    throw new UsageError(`${before!.id} is not done yet — the house's list of sources is not gone through:\n${lacks.map((l) => `  - ${l}`).join("\n")}`, {
+      code: "house.checklist",
+      hint: `the brief's "Sources to go through" (strom brief ${before!.id}); then close it again`,
+    });
   const { result, more } = longResult(tree, text);
   const t = stateChange(tree, ref, "done", { result, produced: produced.map((x) => normId(x)) }, undefined, "done", more);
   // a region's task of history done: its shared catalog finished too (the queue of every tree sees it so)
@@ -708,7 +719,7 @@ function checkWaitLine(tree: Tree, t: Task, shared: string | undefined): string 
 function waitSaid(tree: Tree, t: Task): string | undefined {
   const w = waitState(tree, t);
   if (!w) return undefined;
-  return `${w.waitKind} · ${w.group.name} (${w.group.key}) · ${w.phase === "sent" ? `sent ${w.sentAt!.slice(0, 10)}` : SENDABLE.includes(w.waitKind) ? "not sent yet" : "with the user"}`;
+  return `${w.waitKind} · ${w.group.name} (${w.group.key}) · ${w.phase === "sent" ? `sent ${w.sentDay}` : SENDABLE.includes(w.waitKind) ? "not sent yet" : "with the user"}`;
 }
 
 /**
@@ -965,6 +976,11 @@ register(
       const censusNow = ctx.settings.census(tree.config);
       const censusHeldNow = censusNow ? [] : tree.list<Task>("task").filter((t) => censusHeld(t, false) && (!opts.level || t.level === opts.level) && (!research || t.research === research));
       if (!opts.state && !opts["off-tree"] && !book && kind === "census") all = [...all, ...censusHeldNow.filter((t) => !all.includes(t))];
+      // the history of the houses off (spec 030 part 2): its tasks raised by themselves held the same way
+      const housesNow = ctx.settings.houses(tree.config);
+      const houseHide = houseHidden(tree, housesNow);
+      const houseHeldNow = housesNow ? [] : tree.list<Task>("task").filter((t) => houseHide(t) && (!opts.level || t.level === opts.level) && (!research || t.research === research));
+      if (!opts.state && !opts["off-tree"] && !book && kind === "house") all = [...all, ...houseHeldNow.filter((t) => !all.includes(t))];
       if (kind) all = all.filter((t) => taskKind(t) === kind);
       // the gain of each waiting task: its own item's, else (a task only one of an archive question's tasks) the question's
       const gains = new Map<string, Gain>();
@@ -977,9 +993,10 @@ register(
         all = [...all].sort((a, b) => (gains.get(b.id)?.score ?? 0) - (gains.get(a.id)?.score ?? 0));
       }
       const censusMark = (t: Task) => !censusNow && censusHeld(t, false);
+      const houseMark = (t: Task) => !housesNow && houseHeldNow.includes(t);
       const row = (t: Task) => {
         const r = taskLine(t);
-        const shown = censusMark(t) ? [...r.slice(0, -1), `${r[r.length - 1]} · held: census off`] : r;
+        const shown = censusMark(t) ? [...r.slice(0, -1), `${r[r.length - 1]} · held: census off`] : houseMark(t) ? [...r.slice(0, -1), `${r[r.length - 1]} · held: houses off`] : r;
         if (!byGain) return shown;
         const g = gains.get(t.id);
         return [...shown, g ? `+${g.score}${g.says ? ` ${g.says}` : ""}` : ""];
@@ -1007,6 +1024,9 @@ register(
           !opts.state && !opts["off-tree"] && !opts.about && !book && kind !== "census" && censusHeldNow.length
             ? `${censusHeldNow.length} census task${censusHeldNow.length === 1 ? "" : "s"} held: census records are off for this research — back by themselves once the person turns them on (strom task list --kind census)`
             : undefined,
+          !opts.state && !opts["off-tree"] && !opts.about && !book && kind !== "house" && houseHeldNow.length
+            ? `${houseHeldNow.length} task${houseHeldNow.length === 1 ? "" : "s"} of the houses held: the history of the houses is off for this research — back by themselves once the person turns it on (strom task list --kind house)`
+            : undefined,
           !opts.state && !opts["off-tree"] && !opts.about ? decisionLines(tree, (t) => (!opts.level || t.level === opts.level) && (!research || t.research === research)) : undefined,
           !opts.state && !opts["off-tree"] && !opts.about && !research ? neverLine(tree, ctx.settings.offLine(tree.config)) : undefined,
           !opts.state && !opts["off-tree"] && !opts.about ? asleepLines(tree, (t) => (!opts.level || t.level === opts.level) && (!research || t.research === research)) : undefined,
@@ -1018,10 +1038,11 @@ register(
             ...(why.has(t.id) ? { why: why.get(t.id) } : {}),
             ...(ranks.get(t.id) ? rankData(ranks.get(t.id)!) : {}),
             ...waitState(tree, t),
-            ...(censusMark(t) ? { held: "census off" } : {}),
+            ...(censusMark(t) ? { held: "census off" } : houseMark(t) ? { held: "houses off" } : {}),
             ...(gains.has(t.id) ? { gain: gains.get(t.id) } : {}),
           })),
           ...(censusHeldNow.length ? { censusHeld: censusHeldNow.length } : {}),
+          ...(houseHeldNow.length ? { housesHeld: houseHeldNow.length } : {}),
         },
       };
     },
@@ -1067,6 +1088,7 @@ register(
           `  ${[r.archive?.name, r.years, r.access].filter(Boolean).join(" · ")}`,
           `  ${r.tasks} task${r.tasks > 1 ? "s" : ""}${states.length ? ` (${states.join(", ")})` : ""} · ${images}${r.need ? ` · needed, not on disk ${r.need}` : ""}`,
           `  folder ${dir ? ctx.display(dir) : `inbox/${r.folder}`}`,
+          r.countUnknown ? `  count not known (images 1–${r.countUnknown.from1to} on disk) — offered until it is: strom recordset edit ${r.id} --images <n> (from the archive's page / strom fetch <connector> <book> --list --recordset ${r.id}); never the highest number saved` : undefined,
           r.url ? `  ${r.url}` : undefined,
           `  strom task list --book ${r.id}`,
         ];
@@ -1231,9 +1253,12 @@ register(
       const tree = ctx.tree();
       if (!opts.result) throw new UsageError("--result is required", { hint: "say what was found — or where it was searched without success" });
       const { task, said } = finishTask(tree, args[0]!, String(opts.result), csvOpt(opts.produced));
+      // a municipality's skeleton done: its record keeps the day (spec 030 part 2); a house's look follows its research
+      // where its look check found more (spec 145 T1)
+      const look = houseTaskDone(tree, task, ctx.settings);
       // the years its people's estimated dates ask for, not all searched (spec 131): said once a session and book, never refused
       const coverage = closeCoverage(tree, task.id, currentSession(tree, ctx.env, ctx.refs)?.id, ctx.settings.ageMargin(tree.config));
-      return { text: lines(written(tree), ...said, ...coverage.map(coverageLine)), data: { task, ...(coverage.length ? { coverage } : {}) } };
+      return { text: lines(written(tree), ...said, ...(look ? [`${look}: the look of the house follows its research (its look check)`] : []), ...coverage.map(coverageLine)), data: { task, ...(look ? { look } : {}), ...(coverage.length ? { coverage } : {}) } };
     },
   },
   {
@@ -1627,16 +1652,28 @@ register(
       "Only when the user said it was sent: the menu then shows the task as sent, waiting for the reply, apart from what\n" +
       "is still to be sent. Not an answer and not a wake — the task waits until the reply comes (strom task wake).\n" +
       "For a task that waits for a letter, the family or other (strom task wait --kind); --undo takes it back. Several\n" +
-      "tasks (one e-mail for a place): each checked first, all written at once.",
+      "tasks (one e-mail for a place): each checked first, all written at once. --date: the day it really went out (sent\n" +
+      "earlier by e-mail or post; not in the future, before the task began to wait is fine) — how long it waits and the\n" +
+      "30 days without a reply count from it; on a task marked sent already it puts the day right (the task still waits;\n" +
+      "the day before is said, and the same command with it takes it back).",
     args: [{ name: "tasks", description: "task IDs", variadic: true }],
-    options: [{ name: "undo", type: "boolean", description: "it was not sent after all" }],
-    examples: ["strom task sent T0003", "strom task sent T0003 --undo"],
+    options: [
+      { name: "date", type: "string", value: "<YYYY-MM-DD>", description: "the day it went out (default: today)" },
+      { name: "undo", type: "boolean", description: "it was not sent after all" },
+    ],
+    examples: ["strom task sent T0003", "strom task sent T0003 --date 2026-01-15", "strom task sent T0003 --undo"],
     run(ctx, { args, opts }) {
       const tree = ctx.tree();
       if (!args.length) throw new UsageError("give the task (T…)", { hint: "strom task list --state waiting" });
       const ids = [...new Set(args.map((a) => normId(a, "task")))];
       const undo = !!opts.undo;
-      const r = tree.withTreeLock((): { task: Task; same: boolean }[] => {
+      const dated = opts.date !== undefined && opts.date !== true ? String(opts.date) : undefined;
+      if (opts.date === true) throw new UsageError("--date takes the day the request went out (YYYY-MM-DD)", { hint: `strom task sent ${ids[0]} --date YYYY-MM-DD`, code: "task.bad-date", params: { date: "" } });
+      if (undo && dated !== undefined) throw new UsageError("--undo takes back that it was sent — no day with it", { hint: `strom task sent ${ids[0]} --undo` });
+      const given = dated === undefined ? undefined : givenSentDay(dated);
+      if (given && "why" in given) throw new UsageError(`--date: ${given.why}`, { hint: `strom task sent ${ids[0]} --date YYYY-MM-DD (today or a day before)`, code: "task.bad-date", params: { date: dated!.trim().slice(0, 40) } });
+      const day = given && "day" in given ? given.day : undefined;
+      const r = tree.withTreeLock((): { task: Task; same: boolean; was?: string }[] => {
         const all = ids.map((id) => {
           const before = requireRecord<Task>(tree, id, "task");
           if (before.state !== "waiting")
@@ -1655,6 +1692,17 @@ register(
           return before;
         });
         return all.map((before) => {
+          // the day of a request sent already put right (spec 149 K1.2): the task still waits; the same day, nothing
+          if (!undo && before.sent && day !== undefined) {
+            const was = sentDay(before.sent.at);
+            if (was === day) return { task: before, same: true };
+            const after = update<Task>(tree, before.id, "task", (x) => ({ ...x, sent: { at: sentOn(day), by: tree.actor } }), {
+              op: "task.sent.date",
+              summary: `${before.id} request sent on ${day} (was ${was})`,
+              reason: opts.reason as string | undefined,
+            });
+            return { task: after, same: false, was };
+          }
           // said again: nothing to change, said so (no error: the same word twice)
           if (undo ? !before.sent : before.sent) return { task: before, same: true };
           const after = update<Task>(
@@ -1663,9 +1711,9 @@ register(
             "task",
             (x) => {
               const { sent: _s, ...rest } = x;
-              return undo ? rest : { ...rest, sent: { at: now(), by: tree.actor } };
+              return undo ? rest : { ...rest, sent: { at: day !== undefined ? sentOn(day) : now(), by: tree.actor } };
             },
-            { op: undo ? "task.unsent" : "task.sent", summary: `${before.id} ${undo ? "not sent after all" : "request sent"}`, reason: opts.reason as string | undefined },
+            { op: undo ? "task.unsent" : "task.sent", summary: `${before.id} ${undo ? "not sent after all" : day !== undefined ? `request sent on ${day}` : "request sent"}`, reason: opts.reason as string | undefined },
           );
           return { task: after, same: false };
         });
@@ -1673,13 +1721,20 @@ register(
       const marked = r.filter((x) => !x.same).map((x) => x.task.id);
       const same = r
         .filter((x) => x.same)
-        .map((x) => (undo ? `${x.task.id} was not marked sent — nothing changed` : `${x.task.id} was marked sent on ${x.task.sent!.at.slice(0, 10)} already — nothing changed`));
-      const text = lines(marked.length ? written(tree) : undefined, ...same, undo ? undefined : `${ids.join(", ")} still wait${ids.length === 1 ? "s" : ""} for the reply — when it comes: strom task wake ${ids.length === 1 ? ids[0] : "<task>"} (the user's answer: --answer)`);
+        .map((x) =>
+          undo
+            ? `${x.task.id} was not marked sent — nothing changed`
+            : `${x.task.id} was marked sent on ${sentDay(x.task.sent!.at)} already — nothing changed${day === undefined ? ` (another day: strom task sent ${x.task.id} --date YYYY-MM-DD)` : ""}`,
+        );
+      // a day put right: the one before, and the command that puts it back
+      const redated = r.filter((x) => x.was !== undefined).map((x) => `${x.task.id} sent on ${day} (was ${x.was}) — back: strom task sent ${x.task.id} --date ${x.was}`);
+      const text = lines(marked.length ? written(tree) : undefined, ...redated, ...same, undo ? undefined : `${ids.join(", ")} still wait${ids.length === 1 ? "s" : ""} for the reply — when it comes: strom task wake ${ids.length === 1 ? ids[0] : "<task>"} (the user's answer: --answer)`);
+      const was = (x: { was?: string }) => (x.was !== undefined ? { was: x.was } : {});
       if (r.length === 1) {
         const t = r[0]!.task;
-        return { text, data: { task: t, changed: !r[0]!.same, marked, ...waitState(tree, t) } };
+        return { text, data: { task: t, changed: !r[0]!.same, marked, ...was(r[0]!), ...waitState(tree, t) } };
       }
-      return { text, data: { tasks: r.map((x) => ({ id: x.task.id, changed: !x.same, ...waitState(tree, x.task) })), marked } };
+      return { text, data: { tasks: r.map((x) => ({ id: x.task.id, changed: !x.same, ...was(x), ...waitState(tree, x.task) })), marked } };
     },
   },
   {

@@ -131,8 +131,11 @@ z aplikace, čtení snímků a návrh znění přepisu (skupina **K rozhodnutí 
   **Které vyprávění má mít rodinná kniha?**, `strom story approve|discard`.
 - **Platí od:** výzkum 1.14.0
 - **Od výzkumu 1.26.0:** rozhoduje jen člověk; agentovi výzkum `strom story approve|discard` odmítne ([R6.6](#R6.6)).
+- **Od výzkumu 1.38.0:** stejně i nová verze vyprávění o domě: „Nová verze vyprávění o domě <dům> – schválené zůstává
+  až do rozhodnutí“, v aplikaci 3.33.0 „Vyprávění o domě <číslo> čeká na schválení“ s odkazem na stránku domu
+  ([S10.14](S10-houses.md#S10.14)). První koncept vyprávění o domě v seznamu není; schvaluje se na stránce domu.
 
-<!-- zdroj: research:src/core/stories.ts:169 storiesToApprove · src/core/waiting.ts:369-390 · src/cli/menu-waiting.ts:686 decideStory · src/commands/story.ts:102-134 · app:src/ui/story-compare-ui.ts -->
+<!-- zdroj: research:src/core/stories.ts:169 storiesToApprove · src/core/waiting.ts:369-390 · src/cli/menu-waiting.ts:686 decideStory · src/commands/story.ts:102-134 · app:src/ui/story-compare-ui.ts · 1.38.0: research:100aee43 src/core/waiting.ts (story s house, skupina stories, jen nová verze; APP_SHOWS_HOUSE_STORY), assets/lang/cs.json ui.waiting.story.house · app:3473602e strings.ts houses.storyWaiting -->
 
 <a id="R6.3.3"></a>
 ### R6.3.3 Větve mimo linie
@@ -170,6 +173,20 @@ z aplikace, čtení snímků a návrh znění přepisu (skupina **K rozhodnutí 
 
 <!-- zdroj: research:src/core/waiting.ts (kind hypothesis, section decide, DECIDE_RANK 0, open: priority -1 a hypothesesOpen jen při person, leftOpen, TERMINAL_ONLY hypotheses, actsAsArchive) · src/cli/menu-waiting.ts decideHypothesis (proposed / open / decided) · src/cli/menu-research.ts:532 · assets/lang/cs.json wait.group.hypotheses, ui.wait.hypothesis.proposed/accept/other/keep/decide/keepOpen/change/byAgent · CHANGELOG.cs.md 1.29.0 · src/cli/wizard.ts 5c (doporučení) · app:src/ui/person-research-ui.ts HYPOTHESES_OFFER_MIN -->
 
+<a id="R6.3.5"></a>
+### R6.3.5 Přišlo to z rodokmenu?
+
+- Odeslání z aplikace Strom, které přidalo hodně lidí zapsaných jako úpravy člověka, čeká ve skupině **Aplikace
+  Strom** s otázkou, zda přišlo z rodokmenu (import, sloučení). Volba: **Ano, z rodokmenu** (údaje přejdou z ✓ na ○○,
+  hodnoty zůstanou), **Ne, zapsáno ručně** (nic se nemění, otázka už nepřijde). Kdy se ptá a co přesně se změní, je
+  v [S6.10.1](S6-tree-from-another-program.md#S6.10.1).
+- **Hranice:** odpovídá jen člověk ([R6.6](#R6.6)); ptá se i výzkum, který slouží jako archiv.
+- **Ovládání:** aplikace: **Čeká na vyřízení**; terminál: **Co čeká** → položka, `strom sync as-import I… --apply |
+  --own`.
+- **Platí od:** výzkum 1.38.0
+
+<!-- zdroj: research:dec54543 src/core/waiting.ts (kind import, group app, section decide), src/cli/menu-waiting.ts (sync as-import --apply|--own) · assets/lang/cs.json ui.waiting.import, ui.wait.kind.import · app:strings.ts live.importAsk -->
+
 <a id="R6.4"></a>
 ## R6.4 Skupiny a pořadí
 
@@ -194,8 +211,14 @@ skupiny drží pohromadě na místě své první položky, aby šly vyřídit je
 - **Od výzkumu 1.35.0:** výzkum u položky posílá i její knihu. Aplikace 3.30.0 umí položky seskupit podle knihy
   ([S4.4.4](S4-research-from-the-app.md#S4.4.4)); v **Co čeká** je přehled knih s nejvíc úkoly ([R6.8](#R6.8)).
 - **Od výzkumu 1.37.0:** u položky, za kterou stojí úkoly, posílá i to, kolik její vyřízení pomůže ([R6.4.1](#R6.4.1)).
+- **Od výzkumu 1.38.0:** **Co čeká** v terminálu má tvar ostatních obrazovek menu ([R1.10](R1-research-in-brief.md#R1.10)):
+  nahoře **Strom › Co čeká** a počty („k vyřízení 3 · čeká na odpověď 1“), pod nimi řádek **Druh:** s klávesami
+  oddílů a počty (`[a] archivy a úřady 2  [o] rodina 1`), skupiny jako volby s počtem ve sloupci, **[?]  čeká na
+  odpověď N** (nebo **[?]  k vyřízení N**) a **[k]  knihy s nejvíc úkoly N** na vlastních řádcích a **[0]  Zpět**
+  poslední; s filtrem **[0]  Zrušit filtr**. Skupina ukáže cestu k sobě (**Strom › Co čeká › Matriční úřad …**,
+  dlouhý název zkrácený „…“) i po každé akci. Obsah a pořadí se nezměnily.
 
-<!-- zdroj: research:src/core/waiting.ts:73 SECTION_RANK, :75 DECIDE_RANK, :468 together, :478-492 ordered · src/core/waitkind.ts:238 waitGroupOf · assets/lang/cs.json:2313-2320 wait.group.* (:2359) · src/cli/menu-waiting.ts:205-232 · app:strings.ts:11958 waitingFilterLabel -->
+<!-- zdroj: research:src/core/waiting.ts:73 SECTION_RANK, :75 DECIDE_RANK, :468 together, :478-492 ordered · src/core/waitkind.ts:238 waitGroupOf · assets/lang/cs.json:2313-2320 wait.group.* (:2359) · src/cli/menu-waiting.ts:205-232 · app:strings.ts:11958 waitingFilterLabel · 1.38.0: research:0a1e3780, ccb2942f, 99d46a56 src/cli/menu-waiting.ts, src/cli/screen.ts listLines, crumbLine · cs.json ui.wait.kinds, ui.wait.f.sent, ui.wait.f.todo, ui.wait.f.back, ui.wait.f.unfilter, ui.wait.c.books, ui.wait.prompt · test/fixtures/screens/waiting-cs-80.txt · dirigent:spec/144 K5 -->
 
 <a id="R6.4.1"></a>
 ### R6.4.1 Co nejvíc pomůže
@@ -239,8 +262,11 @@ souhlasy bere jen terminál; tlačítka, která je potřebují, otevřou termin�
 - **Od výzkumu 1.37.0 (aplikace 3.32.0):** aplikace sama vrátí agentovi úkol čekající na snímky, které agent
   zvládne sám (**Zkusit znovu přes agenta**, i za celou skupinu archivu; [R6.7.3](#R6.7.3),
   [S4.4.14](S4-research-from-the-app.md#S4.4.14)).
+- **Od výzkumu 1.38.0 (aplikace 3.33.0):** **Odesláno** se zeptá na den odeslání a u odeslané položky jde den
+  opravit: v aplikaci **Změnit datum odeslání**, v terminálu **Opravit datum odeslání** ([R6.7](#R6.7)). V aplikaci
+  jde seznam zúžit na jednu linii nebo jednu osobu ([S4.4](S4-research-from-the-app.md#S4.4)).
 
-<!-- zdroj: research:src/core/live.ts:60-80 (POST /waiting, /group, PUT /media X-Strom-Task, POST /places/answer, /conflict 403), :2761 · src/core/waiting.ts:78-88 actionsOf · app:src/ui/research-overview-ui.ts · strings.ts:9972, :10078, :11953 -->
+<!-- zdroj: research:src/core/live.ts:60-80 (POST /waiting, /group, PUT /media X-Strom-Task, POST /places/answer, /conflict 403), :2761 · src/core/waiting.ts:78-88 actionsOf · app:src/ui/research-overview-ui.ts · strings.ts:9972, :10078, :11953 · 1.38.0: research:fdfc1f26 src/core/live.ts POST /waiting {"do":"sent","at"}, /group (waiting.sentDay), src/cli/menu-waiting.ts ui.wait.a.redate · 1bc0d87c src/core/waiting.ts personsOf (waiting.persons) · app:6112d1eb src/research-waiting-write.ts waitingWrites (sentDay) · e4360924 src/research-waiting.ts WaitingScope, scopedWaiting -->
 
 <a id="R6.6"></a>
 ## R6.6 Co smí jen člověk
@@ -270,8 +296,11 @@ v systémovém okně, nebo příkaz odmítne.
 - **Od výzkumu 1.37.0:** jen člověk také vrací čekající úkol agentovi (`strom task wake --retry`,
   [R6.7.3](#R6.7.3)): v menu **Co čeká** nebo v aplikaci Strom přes most. Agentovi i stromu uvnitř sezení agenta
   výzkum příkaz odmítne.
+- **Od výzkumu 1.38.0:** jen člověk také odpoví, zda odeslání z aplikace přišlo z rodokmenu (`strom sync as-import`,
+  [S6.10.2](S6-tree-from-another-program.md#S6.10.2)), a vyžádá vyprávění o domě (`strom house story`,
+  [S10.14.1](S10-houses.md#S10.14.1)).
 
-<!-- zdroj: research:src/commands/tasks.ts:897-970 (requireHuman :941, task.check-person :932) · src/commands/archives.ts:586-645 · src/commands/calibrate.ts:320 · src/commands/placeid.ts:343 person · assets/method/waiting.md, narrate.md:26-31 · src/cli/menu-waiting.ts:45 ANSWER_MAX · 1.26.0: userOnly u story approve/discard, offline answer, conflict leave, sync undo/discard (commity 4683a22d, 1189532f, 942c56f9), fixes.ts edit-decisions/woken-waits (person at the terminal) · 1.28.0: analysis.ts hypothesis decide (person), batch.ts def.person (commit 9b12256a) · 1.29.0: setup.ts syncDecisions hypotheses.decide (requireHuman), config.ts hypothesesDecide výchozí agent; strom help source reading („The person's alone … an agent never decides it“), strom help source proposal („Only the person decides it“) · 1.35.0: research:fb94435f src/commands/sync.ts sync note (person, agentMay s odpovědí), src/core/shorternote.ts decideShorterNote (shorter.person) -->
+<!-- zdroj: research:src/commands/tasks.ts:897-970 (requireHuman :941, task.check-person :932) · src/commands/archives.ts:586-645 · src/commands/calibrate.ts:320 · src/commands/placeid.ts:343 person · assets/method/waiting.md, narrate.md:26-31 · src/cli/menu-waiting.ts:45 ANSWER_MAX · 1.26.0: userOnly u story approve/discard, offline answer, conflict leave, sync undo/discard (commity 4683a22d, 1189532f, 942c56f9), fixes.ts edit-decisions/woken-waits (person at the terminal) · 1.28.0: analysis.ts hypothesis decide (person), batch.ts def.person (commit 9b12256a) · 1.29.0: setup.ts syncDecisions hypotheses.decide (requireHuman), config.ts hypothesesDecide výchozí agent; strom help source reading („The person's alone … an agent never decides it“), strom help source proposal („Only the person decides it“) · 1.35.0: research:fb94435f src/commands/sync.ts sync note (person, agentMay s odpovědí), src/core/shorternote.ts decideShorterNote (shorter.person) · 1.38.0: research:src/cli/help.ts HUMAN_COMMANDS „sync as-import“, src/commands/sync.ts sync as-import person („never an agent“), src/commands/house.ts house story person, src/cli/main.ts:310 requireHuman -->
 
 <a id="R6.7"></a>
 ## R6.7 Odesláno, odpověď a návrat do fronty
@@ -284,8 +313,35 @@ fronty a agent ji zpracuje při další práci.
 - **Ovládání:** aplikace: **Odesláno**, **Vrátit mezi k vyřízení** · terminál: **Odesláno**, `strom task sent T…`,
   zpět `--undo`.
 - **Platí od:** výzkum 1.14.0
+- **Od výzkumu 1.38.0:** den, kdy žádost odešla:
+  - `strom task sent T… --date 2026-11-24` zapíše zadaný den. Den musí být v kalendáři a nesmí teprve přijít; den
+    před začátkem čekání projde. `--date` spolu s `--undo` výzkum odmítne;
+  - u úkolu už odeslaného `--date` den opraví a úkol čeká dál. Výpis řekne den předtím a příkaz zpět, např.
+    „T0003 sent on 2026-11-24 (was 2026-11-28) — back: strom task sent T0003 --date 2026-11-28“. Tentýž den znovu
+    nic nezmění;
+  - zadaný den je na každých hodinách týž. Odeslání zapsané bez zadaného dne platí za den podle kalendáře tohoto
+    počítače;
+  - jak dlouho úkol čeká, se počítá po dnech kalendáře tohoto počítače, ne po 24 hodinách. **bez odpovědi přes 30
+    dní** přibude 31. den po dni odeslání;
+  - menu **Co čeká**: po **Odesláno** a potvrzení se zeptá „Den odeslání (Enter = dnes; např. 24. 11. 2026 nebo
+    2026-11-24)“. Bere den s tečkami (bez roku je to letošní rok) i tvar 2026-11-24; 0 vrátí zpět a nic nezapíše.
+    Den, který v kalendáři není nebo teprve přijde, menu řekne a zeptá se znovu. **Odesláno za celou skupinu** se
+    ptá jednou a dá všem položkám skupiny týž den;
+  - odeslaná položka má v menu volbu **Opravit datum odeslání** („Skutečný den odeslání …“; Enter nebo 0 vrátí
+    zpět);
+  - odkaz z aplikace do terminálu se na den neptá a zapíše dnešek jako dřív.
+- **Od aplikace 3.33.0 s výzkumem 1.38.0:** **Odesláno** v aplikaci otevře pod tlačítkem okénko **Den odeslání**
+  s dnešním dnem. Den v budoucnu nejde („Ten den teprve přijde.“). **Zapsat** (nebo Enter) zapíše; **Zrušit**,
+  Escape nebo klik mimo okénko ho zavřou. U skupiny okénko řekne, kolika položkám den platí („Jeden den pro
+  3 položky“). Bublina řekne den, který zapsal výzkum („Zapsáno jako odeslané 24. 11.“, s **Vrátit**):
+  - odeslaná položka má za **Vrátit mezi k vyřízení** akci **Změnit datum odeslání**: totéž okénko s dosavadním
+    dnem. Bublina „Datum odeslání změněno na 24. 11.“ má **Vrátit**, který zapíše zpět den předtím;
+  - den letošního roku se píše bez roku, den jiného roku celý;
+  - den, který výzkum nevezme: „Nezapsáno: takový den výzkum nebere (v kalendáři není, nebo teprve přijde).“;
+  - na telefonu stejně;
+  - s výzkumem, který den nebere, zapíše **Odesláno** dnešek jako dřív a **Změnit datum odeslání** není.
 
-<!-- zdroj: research:src/commands/tasks.ts:1053-1118 task sent (task.not-waiting, task.not-sendable) · src/core/waitkind.ts:23 SENDABLE · src/cli/menu-waiting.ts:49 NO_REPLY_DAYS, :126 -->
+<!-- zdroj: research:src/commands/tasks.ts:1053-1118 task sent (task.not-waiting, task.not-sendable) · src/core/waitkind.ts:23 SENDABLE · src/cli/menu-waiting.ts:49 NO_REPLY_DAYS, :126 · 1.38.0: research:fdfc1f26 src/core/waitkind.ts sentOn (poledne UTC), sentDay, localDay, daysFrom, givenSentDay · src/commands/tasks.ts task sent --date (--undo s --date odmítnuto; op task.sent.date, „(was …) — back: strom task sent T… --date …“, „already — nothing changed“) · src/cli/menu-links.ts typedDay, askSentDay (Enter dnes, 0 zpět, ui.wait.day.bad), waitingDo (odkaz bez dotazu) · src/cli/menu-waiting.ts sentWords (days > NO_REPLY_DAYS), skupina (ui.wait.group.sent.on.done), ui.wait.a.redate, ui.wait.redate.day, ui.wait.redate.done · assets/lang/cs.json ui.wait.sent.day, ui.wait.sent.on.done · 79b5e917 test/cli menu Co čeká na pevných hodinách · strom help task sent · app:6112d1eb, 0c9d69b8 src/research-waiting-write.ts waitingWrites (waiting.sent + waiting.sentDay), src/ui/waiting-sent-day.ts (dnešek, max dnes, Enter, Escape, klik mimo), src/ui/research-waiting-write-ui.ts askWaitingSentDay, markWaitingSent (sentToast, undo), changeWaitingSentDay (sentDayChangedToast, undo s předchozím dnem), markWaitingGroupSent (groupSentToast), waitingDayShown · src/ui/phone-research-ui.ts · strings.ts live.waitingWrite.sentDayTitle, sentDayGroup, sentDaySave, sentDayCancel, sentDayFuture, changeSentDay, sentDayChangedToast, sentToast, groupSentToast, badDate -->
 
 <a id="R6.7.1"></a>
 ### R6.7.1 Odpověď souborem nebo slovy

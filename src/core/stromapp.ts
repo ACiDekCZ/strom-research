@@ -878,7 +878,7 @@ export function appReadsNameStatus(settings: Settings, version?: string, gate: s
  * The Strom app version that runs on another device of the home network from the gateway of this computer (spec 094,
  * devices.mode): it pairs by the code after # of the QR code and seals every request to the research (core/devices.ts,
  * strom-device/1). The app's answer: 3.32.0 (released 2026-11-25) — a copy of this version or newer from the app's site
- * is served; the devices stay off until the person turns devices.mode on.
+ * is served. devices.mode is on by default (strom 1.38.0, spec 094 K3.11); off only where the person turned it off.
  */
 export const APP_DEVICE_MODE: string | undefined = "3.32.0";
 /**
@@ -1209,4 +1209,48 @@ export function noticeStromApp(settings: Settings, env: Env, opts: { look?: bool
     settings.save();
   }
   return app;
+}
+
+/**
+ * The first Strom app that shows the story of a house (spec 145 T4; the app's ZADANI_VYZKUM_145-domy.md, "T4 vyprávění o
+ * domě"): a story of a house waiting for the person in the bridge's waiting (kind story with house: its key, no person) —
+ * an older app takes a story's item for a person's. 3.33.0, set when that app was out (strom:je-venku-brany); the house's
+ * story in GET /houses/<ref>, POST /houses/story and feature house.story are there for every app (an older one ignores
+ * them). Beta and development copies from APP_SHOWS_HOUSE_STORY_BETA (the app's 3.33.0-beta.5 shows it; undefined: today's).
+ */
+export const APP_SHOWS_HOUSE_STORY: string | undefined = "3.33.0";
+export const APP_SHOWS_HOUSE_STORY_BETA: string | undefined = "3.33.0-beta.5";
+
+/**
+ * The first Strom app that keeps a person's order of marriages by hand (spec 152; the app's ZADANI_DEV_poradi-manzelstvi.md
+ * §0, §5): it reads and writes `1 _STROM_FAMS_ORDER MANUAL` under INDI (its JSON's marriageOrderManual, data version
+ * APP_DATA_FAMS_ORDER) and writes FAMS in the person's order. The FAMS in the person's order go to every app (an older
+ * one keeps its own order); the mark too, to an app of unknown version (an older one skips the line: it has no order
+ * by hand to lose). A file without the mark is the user's "by the dates" only of an app from it — an older one
+ * never says it. 3.33.0, set when that app was out (strom:je-venku-brany); beta and development copies from
+ * APP_KNOWS_FAMS_ORDER_BETA.
+ */
+export const APP_KNOWS_FAMS_ORDER: string | undefined = "3.33.0";
+export const APP_KNOWS_FAMS_ORDER_BETA: string | undefined = "3.33.0-beta.8";
+/** The app's JSON data version with marriageOrderManual (spec 152: its STROM_DATA_VERSION 28). */
+export const APP_DATA_FAMS_ORDER = 28;
+
+/**
+ * Does the Strom app of this version keep a person's order of marriages by hand (spec 152)? `unknown`: what an app of no
+ * version, or one not of the app's, is taken for (writing the mark: yes, nothing lost; reading its absence: no).
+ */
+export function appKnowsFamsOrder(settings: Settings, version: string | undefined, unknown: boolean, gate: string | undefined = APP_KNOWS_FAMS_ORDER, beta: string | undefined = APP_KNOWS_FAMS_ORDER_BETA): boolean {
+  const v = version?.trim();
+  if (!v || !isAppVersion(v)) return unknown;
+  if (anotherCopy(settings)) return !beta || compareVersions(v, beta) >= 0;
+  return !!gate && compareVersions(v, gate) >= 0;
+}
+
+/** Does the Strom app of this version show a house's story waiting for the person (the bridge's waiting, kind story with house)? */
+export function appShowsHouseStory(settings: Settings, version?: string, gate: string | undefined = APP_SHOWS_HOUSE_STORY, beta: string | undefined = APP_SHOWS_HOUSE_STORY_BETA): boolean {
+  const v = version?.trim();
+  if (anotherCopy(settings)) return !beta || !v || !isAppVersion(v) || compareVersions(v, beta) >= 0;
+  if (!gate) return false;
+  if (!v) return false;
+  return isAppVersion(v) && compareVersions(v, gate) >= 0;
 }

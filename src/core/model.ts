@@ -18,6 +18,7 @@ export const RECORD_TYPES = {
   input: { prefix: "I", dir: "inputs" },
   session: { prefix: "N", dir: "sessions" },
   media: { prefix: "M", dir: "images" },
+  house: { prefix: "A", dir: "houses" },
 } as const;
 
 export type RecordType = keyof typeof RECORD_TYPES;
@@ -360,6 +361,11 @@ export interface Story {
   note?: string;
   /** What it left out on purpose of the version before it, and why (strom story set --drop). */
   dropped?: { ref: string; why: string }[];
+  /**
+   * A house's story (spec 145 T4): every fact the house had when it was written (its items, the facts of its people),
+   * cited or not — written again only once the house brings more than these. Optional (no SCHEMA_VERSION raised).
+   */
+  seen?: string[];
   at: string;
   by: string;
   /**
@@ -378,6 +384,7 @@ export interface StoryDraft {
   history?: string[];
   note?: string;
   dropped?: { ref: string; why: string }[];
+  seen?: string[];
   at: string;
   by: string;
 }
@@ -403,6 +410,18 @@ export interface Person extends BaseRecord {
    * them. No evidence, no citation, no origin; empty never written.
    */
   contact?: PersonContact;
+  /**
+   * The order of the person's marriages (spec 152) as the Strom app keeps it: the families they are a partner of (F…),
+   * the first marriage first; one not named after them in the research's order. `manual`: the user set the order by
+   * hand (the app's marriageOrderManual, its file's `1 _STROM_FAMS_ORDER MANUAL`) — it holds over the dates.
+   */
+  marriageOrder?: MarriageOrder;
+}
+
+/** A person's marriages in order (spec 152): families by ID, each once; `manual` the user's order by hand. */
+export interface MarriageOrder {
+  families: string[];
+  manual?: true;
 }
 
 /** A person's contact: e-mail addresses, each once. */
@@ -873,8 +892,12 @@ export interface Task extends BaseRecord {
   /** What it was when the archive put it aside, when it was not open: waiting for the user — waiting again after. */
   heldFrom?: "waiting";
   waitingOn?: string;
-  /** The images it waits for, which the user saves by hand: of this record set, into this folder of the shared inbox. */
-  awaits?: { recordset: string; images: string; folder: string; since?: string };
+  /**
+   * The images it waits for, which the user saves by hand: of this record set, into this folder of the shared inbox.
+   * `again`: those of them saved once more (strom media save --again; as `images`, "23–25") — registered already, what
+   * it waits for is their new copy; each leaves the list as its new copy is taken. Optional: an older strom ignores it.
+   */
+  awaits?: { recordset: string; images: string; folder: string; since?: string; again?: string };
   /**
    * The person's check of a site it waits for (strom task wait --check): the address, and what to check there — a
    * site that keeps automated tools off, the source still necessary. Only the person answers it.
@@ -941,6 +964,16 @@ export interface Task extends BaseRecord {
    * done or set back. Optional: an older strom keeps it and ignores it.
    */
   queueAt?: { do: "next" | "last"; at: string };
+  /**
+   * The other houses (A…) a task of a house works on with its own (spec 030 part 2): neighbouring houses of the same
+   * family in the same municipality, at most two more. Optional: an older strom keeps it and ignores it.
+   */
+  houses?: string[];
+  /**
+   * When the person asked for it (ISO; strom house request, the Strom app's link): such a task is never held while its
+   * kind of work is switched off. Optional: an older strom keeps it and ignores it.
+   */
+  asked?: string;
   /**
    * The person returned it to the agent from What waits (strom task wake --retry: the menu, the Strom app) — images its
    * archive's browser held back, or that the agent's browser reaches now: the last time (at), by whom, given in the app,
@@ -1295,6 +1328,256 @@ export interface Input extends BaseRecord {
   list?: InputList;
   /** Its places in the tree of the Strom app: a record is in the tree while one of them is not retracted. */
   links?: MediaLink[];
+  /** The houses it is material of (A…, spec 030): a research of a house taken in, a photo of it (strom house import). */
+  houses?: string[];
+  /** Who told a memory of a house (spec 030 §2.7), kept only when they agreed to be named. */
+  witness?: string;
+  /** A research of a house the person made themselves, taken in by strom house import (its text kept as it came). */
+  ownResearch?: true;
+  notes: Note[];
+}
+
+// ── a house (spec 030): what the research found of one house of the tree ────────────────────────────────────────
+
+/** How sure a claim of a house is: high, medium, a guess (spec 030 K6.5); a number before a renumbering is probable. */
+export const HOUSE_CERTAINTIES = ["high", "medium", "guess"] as const;
+export type HouseCertainty = (typeof HOUSE_CERTAINTIES)[number];
+export const HOUSE_NUMBER_CERTAINTIES = ["high", "medium", "guess", "probable"] as const;
+/** Who wrote an item of a house: the research, a research of the person's own taken in (import), the person. */
+export const HOUSE_ORIGINS = ["research", "import", "user"] as const;
+export type HouseOrigin = (typeof HOUSE_ORIGINS)[number];
+/** What happened to a house (the timeline's kinds). */
+export const HOUSE_EVENT_KINDS = ["built", "rebuilt", "fire", "flood", "transfer", "renumber", "demolished", "auction", "other"] as const;
+/** How a holder came to the house. */
+export const HOUSE_HOLDER_HOWS = ["purchase", "inheritance", "marriage", "auction", "allotment", "other"] as const;
+/** What a resident was in the house. */
+export const HOUSE_RESIDENT_ROLES = ["farmer", "retired", "lodger", "servant", "tenant", "other"] as const;
+/** How the house was put on the map: by its number today, a cadastral map, an old map, a description. */
+export const HOUSE_LOCATION_HOWS = ["today-number", "cadastre", "old-map", "description", "other"] as const;
+/** The kinds of maps of a house: the cadastre, a military survey, an orthophoto (today's, the 1950s'), other. */
+export const HOUSE_MAP_KINDS = ["cadastre", "military", "ortho", "ortho-1950", "other"] as const;
+
+/** Where a claim of a house comes from: a source of the research (with its page), or an address. */
+export interface HouseSource {
+  source?: string;
+  page?: string;
+  url?: string;
+}
+
+/** What every item of a house has: its own short ID within the house ("e3"), who wrote it. */
+export interface HouseItem {
+  id: string;
+  origin: HouseOrigin;
+  at?: string;
+}
+
+/** A number the house had, and when (spec 030 K1.1a): before a renumbering the person confirmed, at most probable. */
+export interface HouseNumber extends HouseItem {
+  number: string;
+  from?: string;
+  to?: string;
+  certainty: (typeof HOUSE_NUMBER_CERTAINTIES)[number];
+  sources?: HouseSource[];
+  /** A renumbering the research proposes (the same family under two numbers): the person confirms it. */
+  proposed?: true;
+  text?: string;
+  /** The day the person confirmed the renumbering. */
+  confirmed?: string;
+  /** The day the person said it is not the same house: never sent. */
+  notSame?: string;
+}
+
+export interface HouseLocation {
+  lat: number;
+  lon: number;
+  how: (typeof HOUSE_LOCATION_HOWS)[number];
+  certainty: HouseCertainty;
+  sources?: HouseSource[];
+  origin: HouseOrigin;
+  /** The day the person confirmed the point (or put it there). */
+  confirmed?: string;
+}
+
+export interface HouseEvent extends HouseItem {
+  date?: string;
+  kind: (typeof HOUSE_EVENT_KINDS)[number];
+  text: string;
+  certainty: HouseCertainty;
+  sources?: HouseSource[];
+  /** The material it was read from (I…). */
+  material?: string;
+}
+
+export interface HouseHolder extends HouseItem {
+  name: string;
+  /** The person of the tree, where it is one (P…): people off the tree are only named (K2.5). */
+  person?: string;
+  from?: string;
+  to?: string;
+  how: (typeof HOUSE_HOLDER_HOWS)[number];
+  certainty: HouseCertainty;
+  sources?: HouseSource[];
+}
+
+export interface HouseResident extends HouseItem {
+  name: string;
+  person?: string;
+  role: (typeof HOUSE_RESIDENT_ROLES)[number];
+  from?: string;
+  to?: string;
+  certainty?: HouseCertainty;
+  sources?: HouseSource[];
+}
+
+export interface HouseLook {
+  text: string;
+  certainty: HouseCertainty;
+  images?: { url?: string; license?: string; credit?: string; file?: string }[];
+  origin: HouseOrigin;
+}
+
+export interface HouseMap extends HouseItem {
+  kind: (typeof HOUSE_MAP_KINDS)[number];
+  url?: string;
+  /** Only a link to open by hand (a site that refuses automated reading). */
+  manual?: true;
+  sheet?: string;
+  label?: string;
+  /** A map layer strom ships (assets/maplayers.json, its id) the Strom app draws over the house's place. */
+  layer?: string;
+}
+
+/** What was gone through for the house, found or not (K2.6): a later task never goes through it again. */
+export interface HousePassed extends HouseItem {
+  what: string;
+  source?: string;
+  url?: string;
+  found?: boolean;
+  /**
+   * The one line that names what of the brief's list of sources was gone through (spec 145 T5, "gone through: …"): the
+   * items that said something are findings of their own, the rest only named here. Optional (no SCHEMA_VERSION raised).
+   */
+  checklist?: true;
+}
+
+/** A link to go through by hand (the research of the person's own said so): never taken for gone through. */
+export interface HouseManual extends HouseItem {
+  what: string;
+  url?: string;
+  why?: string;
+}
+
+/** What is not known of the house: an open question, a disputed reading (a question to the person: T…). */
+export interface HouseUnknown extends HouseItem {
+  text: string;
+  question?: string;
+  /** What it is of: the house's look (spec 145 T1: "no more of it automatically — …"). Optional. */
+  about?: "look";
+}
+
+/**
+ * What the look check at the end of a house's research says (spec 145 T1): whether a task of the house's look comes
+ * after it, and why — material at the house or its municipality nobody has read (material), a picture of the
+ * municipality that seems to show the house (picture), a source in hand that describes the building more (source) —
+ * or none: no more automatically. Optional (no SCHEMA_VERSION raised).
+ */
+export const HOUSE_LOOK_NEXT = ["material", "picture", "source", "none"] as const;
+export interface HouseLookCheck {
+  next: (typeof HOUSE_LOOK_NEXT)[number];
+  text: string;
+  /** The task whose check it is (T…). */
+  task?: string;
+  at: string;
+  origin: HouseOrigin;
+}
+
+/** A picture of a municipality under a free licence (its skeleton, spec 145 T1): its address, licence, what it shows. */
+export interface HousePicture extends HouseItem {
+  url: string;
+  license: string;
+  credit?: string;
+  /** What it shows (the green, a street, a house number where it can be read). */
+  shows: string;
+}
+
+/** A field name of a municipality (its skeleton, spec 145 T5): a mill, a farm, a solitude, with its point. */
+export interface HouseFieldName extends HouseItem {
+  name: string;
+  /** What it names (a mill, a farm, a solitude, a field). */
+  kind?: string;
+  lat?: number;
+  lon?: number;
+  /** The house it lies at (its number), where its point says so. */
+  house?: string;
+  url?: string;
+  source?: string;
+}
+
+/** What is only in an archive's reading room: the archive, the fonds, the call number. */
+export interface HouseArchiveOnly extends HouseItem {
+  archive: string;
+  fond?: string;
+  signature?: string;
+  what?: string;
+  url?: string;
+}
+
+/** Who named the house: the person, a research taken in, the research. */
+export const HOUSE_NAME_BYS = ["user", "import", "research"] as const;
+
+/**
+ * A house of the tree, as the research found it (spec 030, strom house): its municipality (a place record) and its
+ * number as written; its key over the bridge is computed (core/houses.ts), never kept — a place renamed changes it.
+ */
+export interface House extends BaseRecord {
+  type: "house";
+  /** The municipality (L…). */
+  place: string;
+  /** The number as written (NFC): "16", "Dlouhá 12", "13/2"; "" in a municipality's record (town). */
+  house: string;
+  /** Its name after the family (the person's, a research taken in, the research's). */
+  name?: string;
+  nameBy?: (typeof HOUSE_NAME_BYS)[number];
+  numbers: HouseNumber[];
+  location?: HouseLocation;
+  timeline: HouseEvent[];
+  holders: HouseHolder[];
+  residents: HouseResident[];
+  look?: HouseLook;
+  /** The look check of the house's last research (spec 145 T1). */
+  lookCheck?: HouseLookCheck;
+  maps: HouseMap[];
+  passed: HousePassed[];
+  manual: HouseManual[];
+  unknown: HouseUnknown[];
+  archiveOnly: HouseArchiveOnly[];
+  /** Items of the timeline that are sensitive (a confiscation, an expulsion of the 20th century): shared outputs hide them. */
+  sensitive?: string[];
+  /** Made by the person (strom house add, an import with --house): listed although nobody of the tree lived there. */
+  byUser?: true;
+  /**
+   * Other records (A…) of the same house, as the person joined them in the Strom app (its `_HOUSE` with `1 _SAME`, read
+   * by strom sync): the person's word, never the research's guess.
+   */
+  same?: string[];
+  /**
+   * A record of a municipality, not of a house (spec 030 part 2): the skeleton its houses are researched in — what was
+   * gone through, what is only by hand or in a reading room, its maps — with no number. Never listed as a house.
+   */
+  town?: true;
+  /** A municipality's short summary: its lordship, estate, parish, cadastral area, where its land registers are. */
+  text?: string;
+  /** A municipality's pictures under a free licence (spec 145 T1). Optional. */
+  pictures?: HousePicture[];
+  /** A municipality's field names: mills, farms, solitudes with their points (spec 145 T5). Optional. */
+  fieldNames?: HouseFieldName[];
+  /** The day the municipality's skeleton was done (its task closed done): no task of it is raised again. */
+  done?: string;
+  /**
+   * The story of the house (spec 145 T4), as a person's: its facts are the house's items (n…, e…, h…, r…) and the facts
+   * of the tree's people in it (E…). Optional (no SCHEMA_VERSION raised).
+   */
+  story?: Story;
   notes: Note[];
 }
 
@@ -1362,6 +1645,8 @@ export interface Media extends BaseRecord {
   accessed?: string;
   /** The list of people the app sent the scan of a source to (X-Strom-Source with X-Strom-List-Ref, spec 137). */
   list?: InputList;
+  /** Its number set right after it was registered (strom media renumber, spec 148): from what, to what, when and why. */
+  renumbered?: { at: string; from: number; to: number; reason: string }[];
   notes: Note[];
 }
 
@@ -1435,7 +1720,7 @@ export interface Session extends BaseRecord {
 
 export type AnyRecord =
   | Person | Family | Research | Source | Repository | RecordSet | Place
-  | Search | Task | Conflict | Hypothesis | Lesson | Input | Session | Media;
+  | Search | Task | Conflict | Hypothesis | Lesson | Input | Session | Media | House;
 
 /** Tree-level configuration stored in <tree>/strom.json. */
 export interface TreeConfig {
@@ -1445,6 +1730,11 @@ export interface TreeConfig {
    * their history and the sources — no agent works on it, its tasks wait put aside. None: a research with an agent.
    */
   mode?: "archive";
+  /**
+   * The sample research (strom demo): a made-up family put in place apart from the person's own trees, to look
+   * through — an agent may work on it, but nothing offers or recommends one (spec 143).
+   */
+  demo?: true;
   /** Random id; names the seal key of this tree. */
   id: string;
   name: string;
@@ -1462,6 +1752,8 @@ export interface TreeConfig {
   briefBudget?: number;
   /** Which GEDCOM files to write: both (default), standard, strom. */
   gedcomFor?: string;
+  /** The protection of the living in a GEDCOM file going out (spec 151): full (default), initials, surname, hidden. */
+  gedcomLiving?: string;
   /** The Strom app version the Strom GEDCOM is for. */
   stromVersion?: string;
   /** Time limit of one `strom run` session in minutes. */
@@ -1483,6 +1775,8 @@ export interface TreeConfig {
   queueSuggestPersons?: number;
   /** The tasks a book needs to be offered to download by hand (books.minTasks; spec 105). */
   booksMinTasks?: number;
+  /** The people one send of the Strom app adds from which What waits asks whether they came of a family tree (sync.importAsk; 1127). */
+  syncImportAsk?: number;
   /** Years either side of a date estimated from an age a search has to cover (search.ageMargin; spec 131). */
   searchAgeMargin?: number;
   /** After a session in a book on disk, the next task of that book first: no (default) or yes (queue.sameBook). */
@@ -1501,6 +1795,8 @@ export interface TreeConfig {
   historyKinds?: string;
   /** Census records as a source for this tree alone, both ways ("on" | "off"; unset: the user's config, else off — spec 106). */
   census?: string;
+  /** The history of the tree's houses looked for by itself (spec 030 part 2): on, off (default). */
+  houses?: string;
   /** The main person of the tree: first in the GEDCOM files, where the Strom app opens. */
   mainPerson?: string;
   /** The entries cut out of their scans for the Strom app: quality, whose, limit in MB. */
@@ -1521,7 +1817,7 @@ export type ExcerptScope = (typeof EXCERPT_SCOPES)[number];
 /** Default limit of all of them in one file, MB. */
 export const EXCERPTS_MAX_MB = 200;
 
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 export const NOTE_MAX = 500;
 

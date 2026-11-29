@@ -5,6 +5,109 @@
 Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Installationszeilen stehen bei
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases) (auf Englisch).
 
+## 1.38.0
+
+*29.11.2026 · gehört zur Strom-App 3.33.0.*
+
+- **Ein übersichtlicheres Menü im Terminal:** jeder Bildschirm sagt, wo er ist (Strom › Einstellungen › Wartung), die
+  Auswahlen als `[1]  Bezeichnung   Stand`, ein Schalter mit seinem jetzigen Stand und wohin er umschaltet, zurück
+  immer zuletzt als `[0]` (auch der Weg eines Herunterladers in Einstellungen → Archive), die Eingabezeile sagt, was
+  Enter tut, und ein Befehl zum Abschreiben steht in einer eigenen Zeile; in einem Terminal, das es kann, sind Tasten
+  und Befehle hervorgehoben. Wo ein Agent arbeiten soll, steht die Aufgabenliste zuerst mit dem, was darin als
+  Nächstes kommt; nur eine Linie der Forschung liegt einen Schritt weiter. `strom demo` probiert strom an einer
+  Beispielforschung einer erfundenen Familie aus (cs, en, de, pl), getrennt von den eigenen Stammbäumen und
+  Einstellungen und in der Strom-App geöffnet; alles darin lässt sich durchsehen, nichts bietet einen Agenten an;
+  `strom demo --remove` löscht sie.
+- **Material einmal sortiert, Einstellungen der Forschung in Worten:** eine Datei, der die letzte Sortierung einen
+  Titel, eine Art, ein Datum oder Personen vorschlug und die sie schon wie vorgeschlagen hat, gilt als erledigt und
+  wird nicht neu sortiert; was der Mensch in der Strom-App über einen Vorschlag entschied (übernommen, abgelehnt und
+  warum), bleibt bei der Sortierung. Titel, Art, Datum und Notiz einer Datei, im Material angegeben, bleiben, auch
+  wenn die Strom-App daraus ein Porträt oder einen Anhang ohne sie macht und den Stammbaum zweimal sendet (sie galten
+  als in der App entfernt). Eine in der App oder im Menü geänderte Einstellung erscheint in den letzten Änderungen mit Namen und Wert in der Sprache der Forschung („In der Forschung ausgeschaltet:
+  Rückfrage vor dem Sortieren des Materials“), nicht mehr als Schlüssel (`sort.confirm`).
+- **Der Agent findet sich mit weniger Versuchen zurecht:** `strom place find <Name>` und `strom place <Name>` führen
+  zu `strom place list <Name>`; `strom source list --note <Text>` listet mit einem Aufruf die Quellen, deren Notiz
+  etwas sagt (etwa dass ein Register die Adresse gab); `strom media view` erklärt, wie ein nur in Teilen registriertes
+  Bild und ein Ausschnitt davon anzusehen sind; bei der eBadatelna (SOA Praha) hält sich der Agent an die Grenzen des
+  Archivs, die für Menschen und automatisierte Systeme gleich gelten (höchstens 2 Bilder pro Sekunde, ein ZIP auf
+  einmal, 10 ZIPs in 24 Stunden), und schlägt nie einen Weg an ihnen vorbei vor. Die Prüfung, die strom vor jedem
+  Shell-Befehl eines Agenten macht, wartet bis zu 60 Sekunden statt 10 (auf einem langsamen Windows-Computer wurde sie
+  nicht rechtzeitig fertig, während neben einem Gespräch ein Agent allein arbeitete), übernimmt nie den ersten Start
+  einer neuen Version, und eine, die lange dauerte, wird für `strom error` vermerkt; eine Forschung erhält das neue
+  Limit beim ersten Start dieser Version.
+- **Aus einem Stammbaum, nicht von Hand eines Menschen:** Personen eines in der Strom-App importierten oder
+  zusammengeführten Stammbaums, die eine ältere App ohne Importmarke schickte, galten als Eintrag eines Menschen (✓
+  von einem Menschen bestätigt); eine Sendung, die sie markiert, berichtigt sie jetzt von selbst, und eine ältere
+  Sendung bestimmt der Mensch einmal – in der App unter Was wartet („Kam es aus einem Stammbaum?“) oder mit `strom
+  sync as-import I…`: zuerst eine Vorschau, die Forschung gesichert, nur seither unveränderte und unbestätigte
+  Angaben, `--undo` nimmt es zurück. Ein Vorname mit Klammern zwischen seinen Wörtern („(Vincent) François (Paul)“)
+  ist ein Name, wie geschrieben; Einträge eines Menschen im Terminal gehen sofort durch, auch wo ein anderer Lauf die
+  Sitzung eines Agenten übernahm. Die von Hand gesetzte Reihenfolge der Ehen einer Person in der Strom-App behält die
+  Forschung und gibt sie so zurück; in der App wieder nach den Daten geordnet, so auch in der Forschung.
+- **Ein Telefon, ein Tablet oder ein weiterer Computer zu Hause:** mit eingeschalteter Verbindung (`strom phone on` oder
+  Forschung → Weitere Aktionen → Gerät verbinden… in der Strom-App) öffnet ein Telefon, Tablet oder weiterer Computer im
+  selben Heimnetz per QR-Code die Forschung in der Strom-App von diesem Computer, sieht und bearbeitet sie wie am
+  Computer und schickt Fotos hinein; Zustimmungen bleiben am Computer. Jedes Gerät wird mit einem eigenen Schlüssel
+  gekoppelt, alles dazwischen ist verschlüsselt und nichts verlässt das Heimnetz; Geräte lassen sich umbenennen und
+  entkoppeln, und die Einstellung `devices.mode off` lässt nur die Seite des Telefons, wieder eingeschaltet von der
+  Person in ihrem Terminal.
+- **Geschichte der Häuser:** `strom house` führt einen Eintrag zu jedem Haus, in dem die Familie lebte – seine Nummern
+  im Lauf der Zeit, Besitzer, Bewohner, was mit ihm geschah, seinen Ort auf der Karte und was dafür durchgesehen
+  wurde; die Häuser der direkten Vorfahren erforscht die Forschung nur mit eingeschalteter Einstellung „Geschichte der
+  Häuser“, ein einzelnes Haus lässt sich immer anfordern, auch aus der Strom-App. Über dem Ort eines Hauses darf die
+  App die Luftbilder der 1950er-Jahre zeigen (Tschechien). Ein erforschtes Haus, das genug erzählt (zwei Generationen
+  des Stammbaums oder drei Besitzer und Bewohner mit Quellen), bekommt bei eingeschalteten Erzählungen seine
+  Erzählung, jede Angabe mit Quelle, Unsicheres als unsicher gesagt; ein Entwurf bis zur Freigabe, danach nie
+  umgeschrieben; `strom house story` und die App fordern sie jederzeit an. Die Forschung eines Hauses geht eine Liste
+  der Quellen seines Landes durch (in Tschechien das Adressregister, die Flurnamen, die Gewässer, die Orthofotos, die
+  Topographien) und schreibt ins Haus nur, was etwas sagte; eine Gemeinde behält ihre Bilder (nur unter freier Lizenz,
+  mit dem, was sie zeigen) und ihre Flurnamen, jedes Haus ein kurzes Aussehen und eine Prüfung, ob es mehr darüber zu
+  lesen gibt; sein Aussehen folgt als eigene Aufgabe nur dort (Einstellung „Aussehen der Häuser“, standardmäßig an);
+  ein Haus lässt sich aus der Strom-App mit dem Agenten besprechen. Eine aus einer älteren Forschung übernommene
+  Angabe, deren Quelle im Web steht (die Geschichte einer Gemeinde als PDF), liest die Forschung des Hauses und
+  bestätigt oder berichtigt sie mit der Stelle in der Quelle; eine Adresse, die sich nicht öffnet, bleibt eine Zeile
+  dessen, was durchgegangen wurde. Das Material der Forschung nennt bei jeder Datei die Häuser, zu denen sie gehört,
+  damit die Strom-App sie dort zeigt, wo die Datei verwendet wird. Die Liste der Häuser sagt, welches auf der Karte
+  steht und von welchem das Aussehen bekannt ist (für die Statistik der Strom-App).
+- **Die Baumprüfung:** `strom health` sagt kostenlos und ohne etwas zu schreiben, worauf die Forschung steht und was
+  als Nächstes zu tun ist: die eigene Prüfung von strom, um wie viel der Baum in 30 Tagen gewachsen ist, Linien, die
+  stillstehen, längst verschickte Anfragen ohne Antwort, was auf eine Entscheidung wartet, Korrekturen, Fakten zum
+  Überprüfen nach Linien, nie durchsuchte Astenden, nicht sortiertes Material – mit den Schritten der Reihe nach, jeder als Befehl zum Eintippen, in der Sprache der Forschung; die
+  Strom-App zeigt es bei der Datenqualität. Die Prüfungen des Agenten (Geschichten und Notizen gegen die Fakten, wo
+  weiter suchen, Orte, Quellen, Namen in der Familie, unvollendete Importe und mehr) werden als Aufgabe am Anfang der
+  Warteschlange erbeten, im Terminal (`strom health --ai`, `--dry` sagt, was es kostet) oder aus der Strom-App mit
+  einer Schätzung; der Agent liest nur und schlägt vor, höchstens 30 Befunde je Lauf, jeder mit seinem Beleg, und
+  `--changed` prüft nur, was sich seit der letzten Prüfung geändert hat. Ein angenommener Befund wird eine Aufgabe der
+  Warteschlange, ein abgelehnter wird nie wieder gemeldet (`strom audit accept|dismiss|undo`, auch in der Strom-App).
+  **Lebende geschützt in einer GEDCOM-Datei zum Weitergeben:** `strom export gedcom --living` schreibt eine Kopie, in
+  der Lebende nur Initialen und Geburtsjahr behalten (`surname`: nur den Nachnamen, `hidden`: keinen Namen), ihr Platz
+  in der Familie bleibt und die Verstorbenen sind unverändert; lebend ist, wer kein Sterbedatum, kein Begräbnis und
+  keine Einäscherung hat und vor weniger als 110 Jahren geboren wurde, auch nach Ehen und Kindern beurteilt – dieselbe
+  Regel wie bei den Ausgaben der Strom-App. Die Kopie kommt nach `output/tree-initials.ged` außerhalb der Historie
+  oder mit `--out` überallhin außerhalb des Ordners der Forschung; die Einstellung „Schutz der Lebenden in
+  GEDCOM-Dateien nach außen“ (`gedcom.living`) macht sie zur Vorgabe. `output/tree.ged` bleibt, wie sie war, und der
+  Export und `strom pack` sagen jetzt, dass sie alle Angaben zu lebenden Personen enthalten. Eine geschützte Datei
+  sagt es in ihrem Kopf und wird von `strom sync` nie übernommen (`strom intake` legt sie nur als Material ab); die
+  Hilfe zu `--research` sagt, dass Geschwister und Seitenlinien wegfallen.
+- **Erneutes Lesen, Bücher und Bilder berichtigt, auch nachträglich:** eine frühere Lesung, die keine Frage behielt (eines älteren
+  Werkzeugs), wird ganz neu gelesen statt abgelehnt, ihr Ergebnis wird ganz geschrieben, bevor die Quelle fertig sagt,
+  eine Runde mit meist ungelesenen Stellen sagt warum und bietet nichts weiter zum Bezahlen an, und eine Lesung, die
+  eine Korrektur machte, wird nicht wieder angeboten; ein Buch erhält die Zahl der Bilder, die der Katalog des Archivs
+  angibt, ein ganz heruntergeladenes Buch seine Zahl auf das Wort des Menschen (`strom fixes`), auf erneut
+  gespeicherte Bilder wird gewartet, bis jede neue Kopie da ist, und der Hinweis zu einem Bild in Teilen nennt die
+  Hälften, in denen es liegt.
+  Ein früher verschickter Brief oder eine E-Mail wird an dem Tag als versandt vermerkt,
+  an dem sie wirklich hinausging (`strom task sent T… --date YYYY-MM-DD`, im Menü „Was wartet“ wird nach dem Tag
+  gefragt, Enter = heute), und ein falsch vermerkter Tag lässt sich bei einer versandten Anfrage nachträglich
+  berichtigen (der Tag davor wird genannt, derselbe Befehl mit ihm nimmt es zurück); wie lange sie wartet und die 30
+  Tage ohne Antwort zählen ab diesem Tag, nach dem Kalender des Rechners, um Mitternacht nie einen Tag daneben. Auch
+  die Strom-App kann den Tag senden, für eine Anfrage oder einen ganzen Ort. `strom media renumber M…=n --reason`
+  ändert nur die Nummer eines registrierten Bildes (Datei, Zitate und Ausschnitte bleiben; zwei vertauschte mit einem
+  Befehl; ein anderer Scan auf der neuen Nummer wird abgelehnt, Teile und Kopien auf der alten genannt, die Geschichte
+  der Nummern in `strom media show`, derselbe Befehl umgekehrt nimmt es zurück); ein irrtümlich einer Quelle
+  zugeordnetes Bild kommt samt Ausschnitten von ihr ab (`strom source edit S… --media-remove M… --reason`), und `strom
+  media retract` eines zitierten Bildes verweist auf beides.
+
 ## 1.37.0
 
 *25.11.2026 · gehört zur Strom-App 3.32.0.*

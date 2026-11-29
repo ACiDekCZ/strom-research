@@ -26,8 +26,9 @@ import { resize } from "../../src/image/image.ts";
 import { makePdf } from "../image-samples.ts";
 const opts = { skip: !hasGit };
 
-/** Commands whose examples change the environment or start an agent (checked for syntax below, not run). */
-const NOT_RUN = new Set(["setup", "init", "run", "read", "document read", "document again", "seal adopt", "unpack", "trees remove", "trees forget", "connector add", "connector remove", "connector discard", "connector probe", "allow connector", "allow host", "allow archive", "login", "uninstall", "update", "gate test", "hook on", "hook test", "phone remove", "history back", "place answer", "place undo", "media save", "repair undo"]); // uninstall, update, unpack, trees remove, trees forget: the user's yes, the network; gate test, hook on/test: a program of the user's (their own tests); phone remove: a phone paired; history back: a change of the research's own history (its hash known only there) and the person's yes (test/cli/history-back.test.ts); media save: the person's permission "through the browser" and the agent's own browser (test/cli/media-save.test.ts); repair undo: the copies of a repair done (their stamp known only there) and the person's terminal (test/cli/repair-lost.test.ts)
+/** Commands whose examples change the environment or start an agent (checked for syntax below, not run); the tree check's
+ * own (health stop, audit …) need its task at work or a finding of the agent: run in test/cli/health.test.ts. */
+const NOT_RUN = new Set(["setup", "init", "run", "read", "document read", "document again", "seal adopt", "unpack", "trees remove", "trees forget", "connector add", "connector remove", "connector discard", "connector probe", "allow connector", "allow host", "allow archive", "login", "uninstall", "update", "demo", "gate test", "hook on", "hook test", "phone remove", "history back", "place answer", "place undo", "media save", "repair undo", "house confirm", "house import", "health stop", "audit add", "audit checked", "audit summary", "audit order", "audit accept", "audit dismiss", "audit undo"]); // uninstall, update, demo, unpack, trees remove, trees forget: the user's yes, the network; gate test, hook on/test: a program of the user's (their own tests); phone remove: a phone paired; history back: a change of the research's own history (its hash known only there) and the person's yes (test/cli/history-back.test.ts); media save: the person's permission "through the browser" and the agent's own browser (test/cli/media-save.test.ts); repair undo: the copies of a repair done (their stamp known only there) and the person's terminal (test/cli/repair-lost.test.ts); house confirm: the person's own judgment at their terminal, house import: a folder of the person's (test/cli/houses.test.ts)
 
 async function seeded(): Promise<World> {
   const w = new World();
@@ -57,6 +58,11 @@ async function seeded(): Promise<World> {
   await w.ok(["source", "add", "Křest", "--kind", "baptism", "--form", "original", "--information", "primary"]);
   await w.ok(["source", "add", "Sňatek", "--kind", "marriage"]);
   await w.ok(["intake", "--text", "Děda Jan byl mlynář"]);
+  await w.ok(["house", "add", "L0001", "12"]); // A0001: house show|add …
+  // e1 of A0001, the research's own, taken over on S0002 unread (house add event --replaces e1)
+  await w.ok(["house", "add", "event", "A0001", "--kind", "fire", "--date", "1905-11", "--text", "převzato ze staršího výzkumu", "--certainty", "guess", "--source", "S0002"], { env: { CLAUDECODE: "1" } });
+  await w.ok(["event", "add", "P0003", "RESI", "--date", "1897", "--place", "Lhota", "--house", "16"]); // the house "lhota|16" of the facts
+  await w.ok(["event", "add", "P0002", "RESI", "--date", "1899", "--place", "Týnec nad Labem", "--house", "16"]); // the house "L0001 16" of the facts (house add L0001 16: its record)
   // family trees coming back from the Strom app (strom sync): its GEDCOM, its JSON, one taken in already (I0002, to undo)
   await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", path.join(w.cwd, "family.ged")]);
   fs.mkdirSync(path.join(w.env.HOME!, "Downloads"), { recursive: true });
@@ -87,6 +93,12 @@ async function seeded(): Promise<World> {
   const three = decodeImage(fs.readFileSync(path.join(scans, "s0003.jpg")));
   fs.writeFileSync(smaller, encodeImage(resize(three, Math.round(three.width / 2), Math.round(three.height / 2)), "jpeg", 70));
   assert.equal((await w.ok(["media", "add", smaller, "--recordset", "B0001", "--image", "3", "--json"])).json.added[0].id, "M0004", "the copy of the example of media cites");
+  // image 60 registered only in its two halves (M0005, M0006): the examples of media view of an image in parts
+  for (const [side, id] of [["left", "M0005"], ["right", "M0006"]] as const) {
+    const half = path.join(w.dir, `60-${side}.jpg`);
+    fs.writeFileSync(half, encodeImage(resize(three, side === "left" ? 300 : 320, 420), "jpeg", 70));
+    assert.equal((await w.ok(["media", "add", half, "--recordset", "B0001", "--image", "60", "--half", side, "--json"])).json.added[0].id, id);
+  }
   await w.ok(["recordset", "calibrate", "B0001", "--point", "1=110", "--point", "3=114"]);
   // another scan saved as image 3 of B0001, set aside beside it (strom media aside)
   const book = path.join(w.home, "shared", "inbox", inboxFolderFor(Tree.open(w.cwd, w.env).get<RecordSet>("B0001")!));
@@ -201,6 +213,7 @@ async function seeded(): Promise<World> {
   assert.deepEqual(asked, ["T0008"], "the sync note example's ID");
   // Jan's birth cited from the original of his baptism on the image M0003 (strom verify facts|bulk|done)
   const baptism = (await w.ok(["source", "add", "Křest Jana", "--kind", "baptism", "--information", "primary", "--media", "M0003", "--json"])).json.source.id;
+  assert.equal(baptism, "S0006", "the source of the example of source edit --media-remove");
   await w.ok(["cite", "E0001", baptism]);
   // his name read from the same original (strom verify done P0001.N --proven --image M0003)
   await w.ok(["cite", "P0001", baptism]);
@@ -229,6 +242,8 @@ async function seeded(): Promise<World> {
   assert.deepEqual([copy, decided], ["S0007", "X0001"], "the IDs of the examples of source restore, conflict keep");
   // the family tree imported (I0004) and the source made of it: the example of input delete --retract-sources
   assert.equal(Tree.open(w.cwd, w.env).get<Input>("I0004")?.source, "S0004", "the source of the family tree imported");
+  // the tree check's built-in part kept as a report (C0001): the examples of health show, audit list --run
+  assert.equal((await w.ok(["health", "--save", "--json"])).json.id, "C0001");
   return w;
 }
 

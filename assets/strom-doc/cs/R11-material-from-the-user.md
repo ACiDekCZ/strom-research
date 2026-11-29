@@ -126,7 +126,7 @@ Složku, ZIP nebo krabici dokumentů poslanou z aplikace výzkum přijme jako je
   - agent si nejdřív levně prohlédne všechny soubory úkolu (náhledy v mřížce) a každý hned zařadí: záznam
     (pramen), dokument, fotka, nesouvisející, a čí je. Do hloubky čte jen to, co patří lidem výzkumu;
   - o žijící osobě se do výzkumu 1.36.0 nic nezapsalo, soubor se jen zařadil. Od 1.37.0 se materiál žijícího zařadí
-    a zapíše jako u kohokoli jiného; ochrana žijících patří k exportu ([A7.2](A7-book-pages-and-export.md#A7.2));
+    a zapíše jako u kohokoli jiného; ochrana žijících patří k exportu ([S11.4](S11-protecting-living-people.md#S11.4));
   - skeny jedné knihy (mnoho číslovaných snímků) se nečtou soubor po souboru: zapíšou se jako kniha a čtou se
     z ní zápisy jako z každé knihy ([R8](R8-reading-scans.md));
   - úkol se zavře, až je každý jeho soubor zařazený; další část dávky je vlastní úkol.
@@ -277,8 +277,18 @@ druh a vazby na osoby, svazky, jejich události a prameny stromu, s důvodem a j
     v jejím dialogu; záznam mostu to řekne jednou řádkou. Zpět na `ask` nebo zrušit může kdokoli, i aplikace Strom
     ([S4.4.13](S4-research-from-the-app.md#S4.4.13));
   - s `--for-tree` platí pro tento výzkum, jinak pro tento počítač. Limity třídění se nemění.
+- **Od výzkumu 1.38.0 (převzatý návrh):** soubor se třídí jednou.
+  - **Hlídá kód:** soubor, který má všechno, co mu navrhlo poslední hotové třídění (titulek, druh i datum shodné
+    s návrhem, všechny navržené osoby), je vyřízený (`left` s důvodem `accepted`) a příště se nepošle, i když návrh
+    žádnou osobu neměl. Návrh jen se svazkem, událostí, pramenem nebo rubem se sám za převzatý nepovažuje; návrh
+    „netýká se rodiny“ je převzatý, když je soubor skrytý;
+  - počítá se při čtení ze záznamů třídění, nic se nezapisuje a platí i pro soubory přijaté dřív. Přijetí se změnou
+    (jiný titulek) se samo nepozná; řekne ho aplikace;
+  - co člověk o návrhu rozhodl v aplikaci Strom (přijato, odmítnuto, vráceno), si výzkum uloží k záznamu třídění
+    (`decided`), do výzkumu nic. Takový soubor je vyřízený (`accepted`, `refused`), dokud pozdější třídění k němu
+    něco nenavrhne ([A3.5.19](A3-evidence-in-the-app.md#A3.5.19)).
 
-<!-- zdroj: research:acb5d1ce src/core/sort.ts SORT_MOST_FILES=50, SORT_TEXT_MAX=2000, SORT_QUEUE_MAX=3, SORT_PDF_PAGES=10, SORT_FILES_PER_READING=10, typy vazeb person/family/event/source · research:0cc2cfca src/core/sort.ts SORT_LINK_TYPES back, portrait · research:d667304d (souhlas člověka, exit 4) · research:2978645b, 19e525e5, 5b76fb43 (podpis mostu APP_SORT_FROM, platí jednou) · src/commands/material.ts · help material sort · research:ae866bb7 src/core/sort.ts SORT_TEXT_FILE_MAX=20_000, SORT_TEXT_TYPES, isTextFile, textOfFile (UTF-8 / UTF-16 BOM, jinak windows-1252; cut), řádek „read as text (only its first … characters: the file is … KB)“, unproposedOf (nothing-said, nothing-new, dropped, left-out, reader-failed + outcome; said) · src/commands/material.ts filesDone (+ group.length po čtenáři), show „N of M files done“, „no proposal: why (outcome)“ · research:f36b3941 (ve vydání 1.35.0) src/core/sort.ts pokyn čtenáři „unrelated: yes“ (jen soubor zjevně mimo rodinu, nikdy jen nezařazený), YES, keptProposals (unrelated: jen why a sure, ostatní dropped „unrelated“) · src/commands/material.ts show „· unrelated (not of the family)“ · src/core/live.ts GET /material/sort/<id> unrelated?: true („the person hides it, never strom“) · CHANGELOG.md 1.35.0 · 1.37.0: research:5520e0ac src/core/config.ts sort.confirm (ask | no, --for-tree), requireHumanYes, assets/lang/cs.json ui.consent.sort.confirm, src/commands/material.ts (no: třídí hned, confirm no v --json; STROM_NONINTERACTIVE se ptá), src/core/live.ts /status sort, POST /settings/sort (403 sort.raise) · CHANGELOG.cs.md 1.37.0 · dirigent:spec/102 U8 -->
+<!-- zdroj: research:acb5d1ce src/core/sort.ts SORT_MOST_FILES=50, SORT_TEXT_MAX=2000, SORT_QUEUE_MAX=3, SORT_PDF_PAGES=10, SORT_FILES_PER_READING=10, typy vazeb person/family/event/source · research:0cc2cfca src/core/sort.ts SORT_LINK_TYPES back, portrait · research:d667304d (souhlas člověka, exit 4) · research:2978645b, 19e525e5, 5b76fb43 (podpis mostu APP_SORT_FROM, platí jednou) · src/commands/material.ts · help material sort · research:ae866bb7 src/core/sort.ts SORT_TEXT_FILE_MAX=20_000, SORT_TEXT_TYPES, isTextFile, textOfFile (UTF-8 / UTF-16 BOM, jinak windows-1252; cut), řádek „read as text (only its first … characters: the file is … KB)“, unproposedOf (nothing-said, nothing-new, dropped, left-out, reader-failed + outcome; said) · src/commands/material.ts filesDone (+ group.length po čtenáři), show „N of M files done“, „no proposal: why (outcome)“ · research:f36b3941 (ve vydání 1.35.0) src/core/sort.ts pokyn čtenáři „unrelated: yes“ (jen soubor zjevně mimo rodinu, nikdy jen nezařazený), YES, keptProposals (unrelated: jen why a sure, ostatní dropped „unrelated“) · src/commands/material.ts show „· unrelated (not of the family)“ · src/core/live.ts GET /material/sort/<id> unrelated?: true („the person hides it, never strom“) · CHANGELOG.md 1.35.0 · 1.37.0: research:5520e0ac src/core/config.ts sort.confirm (ask | no, --for-tree), requireHumanYes, assets/lang/cs.json ui.consent.sort.confirm, src/commands/material.ts (no: třídí hned, confirm no v --json; STROM_NONINTERACTIVE se ptá), src/core/live.ts /status sort, POST /settings/sort (403 sort.raise) · CHANGELOG.cs.md 1.37.0 · dirigent:spec/102 U8 · 1.38.0: research:c673ac14 src/core/material.ts LEFT_WHY (accepted, refused), leftBySorts (decided, unproposed, takenOver; pozdější návrh sundá), takenOver (title, kind, date, osoby; bez osoby taky; unrelated → skipped; jen svazek, událost, pramen, rub ne) · src/core/sort.ts decided · test/cli/material-accepted.test.ts · CHANGELOG.cs.md 1.38.0 (deba1692) · dirigent:spec/147 K1, K2 -->
 
 <a id="R11.5.4"></a>
 ### R11.5.4 Materiál přes most
@@ -295,6 +305,7 @@ v terminálu, se stejnými mezemi.
 | `POST /material/edit` | titulek, druh a datum, 1–500 souborů | `strom input edit` |
 | `POST /material/sort` | třídění 1–50 souborů; průběh `GET /material/sort/<id>`, zrušení `…/cancel` | `strom material sort` |
 | `POST /material/sort` (51–1 500) | běh po dávkách ([R11.5.5](#R11.5.5)); průběh `GET /material/sort/<run-…>`, zrušení `…/<run-…>/cancel` | |
+| `POST /material/sort/<id>/decided` | co člověk rozhodl o návrzích hotového třídění nebo běhu: `accepted`, `refused`, `open` (vzít zpět); jen z aplikace Strom | |
 | `POST /material/delete` | smazat natrvalo 1–500 souborů: nejdřív `dryRun` (výčet a potvrzení), pak s potvrzením | `strom input delete` |
 
 - Výzkum ohlásí, co umí, v `/status.features`: `media.app`, `material.links`, `material.edit`, `material.uses`
@@ -302,12 +313,20 @@ v terminálu, se stejnými mezemi.
 - **Od výzkumu 1.35.0:** i `material.sourceOf`, `material.left`, `material.sameAs`, `material.sortRun`
   a `material.delete`. Mazání odmítne změněný výčet (`material.delete-changed` s novým výčtem), chybějící
   nebo staré potvrzení (`material.body`) a zápis, který nepřišel z aplikace.
+- **Od výzkumu 1.38.0:** i `material.accepted` a `material.decided` (jen kde je agent). `GET /material` pak u
+  vyřízeného souboru vrací `left` i s důvodem `accepted` nebo `refused`, `GET /material/sort/<id>` i rozhodnutí
+  (`decided`). Rozhodnutí odmítne neznámé třídění (`sort.none`), třídění, které ještě neskončilo (`sort.state`),
+  soubor, který do třídění nepatří, nebo jiný stav (`material.body`) a zápis, který nepřišel z aplikace (`app.only`).
+  Také `material.houses`: `GET /material` i `GET /material/<I…>/uses` dají u souboru, který je materiálem domu,
+  `houses` se seznamem domů (`id` A… a `key`, stejné jako řádek domu v `GET /houses`). Dům vzatý zpět a záznam
+  obce v seznamu nejsou; soubor bez domu pole `houses` nemá. Aplikace podle toho ukáže dům v **Kde je použit**
+  ([A3.5.3](A3-evidence-in-the-app.md#A3.5.3)).
 - **Hlídá kód:** úprava je celá, nebo žádná; zaneprázdněný výzkum odpoví, že nic nezměnil. Třídění odmítne bez
   agenta, s vyčerpaným limitem čtení, s plnou frontou a když agent teď pracovat nemůže.
 - **Ovládání:** aplikace: okno **Materiály**, s běžícím mostem ([S1.1](S1-connecting-app-and-research.md#S1.1)).
 - **Platí od:** výzkum 1.35.0
 
-<!-- zdroj: research:0cc2cfca src/core/live.ts (GET /material uses.of, left {at, sort, why, said}, sameAs; POST /material/sort run 51–1500, GET/POST /material/sort/<run-…>[/cancel]; POST /material/delete dryRun → impacts + confirm, chyby material.delete-changed, material.body, material.file, material.readonly, material.busy, app.only; BRIDGE_FEATURES material.sourceOf, left, sameAs, sortRun, delete) · research:src/core/live.ts:134-160 (GET /material, /material/<I…>/uses, POST /material/assign|hide|edit|sort, chyby material.body|date|file|readonly|busy) · src/core/live-sort.ts (sort.none, sort.limit, sort.queue, sort.not-ready) · research:a7df632d, 87376d11, 7754968e -->
+<!-- zdroj: research:0cc2cfca src/core/live.ts (GET /material uses.of, left {at, sort, why, said}, sameAs; POST /material/sort run 51–1500, GET/POST /material/sort/<run-…>[/cancel]; POST /material/delete dryRun → impacts + confirm, chyby material.delete-changed, material.body, material.file, material.readonly, material.busy, app.only; BRIDGE_FEATURES material.sourceOf, left, sameAs, sortRun, delete) · research:src/core/live.ts:134-160 (GET /material, /material/<I…>/uses, POST /material/assign|hide|edit|sort, chyby material.body|date|file|readonly|busy) · src/core/live-sort.ts (sort.none, sort.limit, sort.queue, sort.not-ready) · research:a7df632d, 87376d11, 7754968e · 1.38.0: research:c673ac14 src/core/live-sort.ts decided (403 app.only, 404 sort.none, 400 material.body, 409 sort.state), src/core/live.ts BRIDGE_FEATURES material.accepted, material.decided, AGENT_FEATURES material.decided, doc GET /material left why accepted|refused · dirigent:spec/147 K2 · research:c29010f7 src/core/houses.ts houseRefs (keyOfHouse, bez retracted a h.town), src/core/material.ts Input.houses, src/core/live.ts BRIDGE_FEATURES material.houses, test/cli/houses-bridge.test.ts · CHANGELOG.cs.md 1.38.0 -->
 
 <a id="R11.5.5"></a>
 ### R11.5.5 Běh třídění z aplikace

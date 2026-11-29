@@ -38,8 +38,11 @@ The Family view shows the central person within their family, not the whole tree
   generation down.
 - **Controls:** a click on a person's card; the options **Ancestors** and **Descendants** in the view bar.
 - **Since:** app 1.0.0
+- **From app 3.33.0:** in view mode a click on a card opens the reading detail of the person instead of the person
+  menu, and empty "?" cards are not drawn, except the central person and a "?" from which a shown child hangs
+  ([A9.9](A9-using-the-app.md#A9.9), [A9.9.1](A9-using-the-app.md#A9.9.1)).
 
-<!-- zdroj: app:src/layout/pipeline/1-select-subgraph.ts selectSubgraph · src/layout/pipeline/index.ts:962 includeSpouseAncestors: false · src/renderer.ts:719 computeTreeLayout, setFocus (maxGenerations) · src/focus-depth.ts maxAncestorDepth, maxDescendantDepth · strings.ts focus.ancestorsLabel, focus.descendantsLabel -->
+<!-- zdroj: app:src/layout/pipeline/1-select-subgraph.ts selectSubgraph · src/layout/pipeline/index.ts:962 includeSpouseAncestors: false · src/renderer.ts:719 computeTreeLayout, setFocus (maxGenerations) · src/focus-depth.ts maxAncestorDepth, maxDescendantDepth · strings.ts focus.ancestorsLabel, focus.descendantsLabel · 3.33.0: app:1781fd61 src/layout/pipeline/placeholders.ts standInPartner(browse), dropLeafPlaceholders, a39839fe src/ui/context-menu.ts → person-read-ui.ts showPersonReadDetail -->
 
 <a id="A6.1.1"></a>
 ### A6.1.1 Default person and view
@@ -76,6 +79,7 @@ The option **Spacing** sets the gaps between cards and between generations in th
 - **Marriage order:** in Dense, instead of the pill “1. ∞ 1866” there is only a short “∞ 1” at the edge of the card,
   that is the order of this marriage. The whole order is shown by a bubble (with the mouse, the keyboard and a tap). A
   pill that has no room at the card is not drawn.
+  From app 3.33.0 the order of marriages set by hand holds too ([A6.1.7](#A6.1.7)).
 - **Export:** the poster export has its own option **Spacing** (after the paper format and the orientation). When it
   differs from the screen, the image, the poster and the PDF in sheets are laid out again with the chosen spacing,
   with the same choice of people and the same cards; the screen does not change. Under each option is the number of
@@ -270,6 +274,54 @@ centre is. It does the same as **Focus** at a card: a new step of the history an
 
 <!-- zdroj: app:e52adde6 src/default-person.ts defaultTarget (specific, first, opened, fallbackFirst; prázdný strom null), startupPerson · src/ui/default-focus.ts FALLBACK_TO_FIRST = true, rememberOpenedFocus, isAtDefault (Vějíř: liveFollowPinned ?? focus), isDefaultFocusContext (hlavní okno, HOME_VIEWS family/descendants/fan), focusDefaultPerson (unpinFanCenter, TreeRenderer.focusFromTab → showFocusToast) · app:b6df0770 §3 telefon (panel osoby), §6 defaultFocusKey (H/h bez Ctrl/⌘/Alt mimo pole; ⌘1 / Ctrl+1 podle code Digit1 i z pole), src/ui/misc.ts defaultFocusKeyHeld, §7 Potomci (#descendants-badge), Vějíř (pilulka vlevo nahoře, pin), §9 pauza sledování · strings.ts focus.focusedOn, focusHome, focusHomeFirst, focusHomeOpened, focusHomeAt, focusToast, focusToastBack · CHANGELOG.cs.md 3.30.0 „Zpět na výchozí osobu“ · dirigent:spec/111 K1.1–K1.6 · app:docs/ZADANI_DEV_vychozi-osoba.md §1–§9 · ⌘1 / Ctrl+1 v kartě prohlížeče neměřeno (spec 111 Otevřené) -->
 
+<a id="A6.1.7"></a>
+### A6.1.7 Order of marriages
+
+A person's marriages can be ordered by hand when their dates are missing or the order is known from a source
+(“married for the second time”). The order set by hand belongs to the person: the partner can have the same marriage
+in another place of their own order. Without an order set by hand the order by the dates holds ([A6.4](#A6.4),
+**From app 3.27.0**).
+
+- **Where it holds:** one order everywhere: the marriage numbers on the cards (“1. ∞ 1866”, in Dense “∞ 1”,
+  [A6.1.2](#A6.1.2)), the partners next to the person in the tree and on the poster, the card's bubble, the Table
+  ([A6.7.1](#A6.7.1)), the fan of the shape **Two-way** ([A6.4](#A6.4)), the person page and the story, the family
+  pages, the book, the gift and the export of a part of the tree, the GEDCOM file
+  ([A2.7](A2-loading-a-family-tree.md#A2.7)) and the suggestion of the married surname
+  ([A4.6.1](A4-surnames-and-families.md#A4.6.1)). Up to app 3.32.0 the book and the family pages ordered marriages
+  only by the year of the wedding.
+- **A stand-in family “?”** always goes last, without a number and without arrows; it does not count in the order.
+- **A new marriage** of a person with an order set by hand comes at the end; the editor says “Added at the end of the
+  order set by hand.”.
+- **By dates** returns the order by the dates. The order set by hand stays only to decide between marriages with the
+  same date key.
+- **Order against the dates:** an order set by hand in which an earlier marriage stands after a later one gets a quiet
+  note “The order does not match the wedding dates.” and a dot at both marriages. The date is taken as in the order by
+  the dates: the wedding, otherwise the earlier of the end of the union and the birth of the first child. A marriage
+  without these dates clashes with nothing. Dates typed in the editor count too, before they are saved. The person
+  page says “Marriages arranged by hand · The order does not match the wedding dates.” and **Check the tree…** lists
+  such an order as a warning ([A5](A5-tree-check.md)).
+- **Merging people:** the kept person keeps their order; the marriages of the removed person come after them and its
+  order set by hand is not taken over. When a person is left with at most one marriage (a removed union, a merge, a
+  fix), the mark of the order set by hand disappears.
+- **Limits:**
+  - ↑ ↓ and **Order of marriages…** are only at a person with two or more marriages, only when neither the tree nor
+    the person is locked and the tree is not read-only;
+  - **Order of marriages…** is only in the app's window, never in a saved page or in print; the same holds for the
+    quiet note of the person page;
+  - an older app does not know the order set by hand: it shows the marriages by the dates.
+- **Controls:**
+  - **Manage relationships** → **Relationships: {name}**, section **Partners**: the marriages with numbers (“1.”,
+    “2.” …), ↑ ↓ at each, the state **Order: by dates** / **Order: arranged by hand** and **By dates**. **Save**
+    writes the order with the other edits in one step, **Cancel** throws it away;
+  - the person page, section **Family** → **Order of marriages…**: the dialog **Order of marriages: {name}** with rows
+    (number, ⚭ year or ?, partner with years of life), ↑ ↓, the state, **By dates**, the note and **Cancel** /
+    **Save**; Esc and × cancel. On a phone it is a sheet from the bottom with rows of 44 px;
+  - each change of the order is one step of **Undo** (“Order of marriages: {name}”) and a row in the change history.
+- **Data:** the mark of the order set by hand is in the person's data (data version 28); a JSON backup carries it.
+- **Research:** the order goes to the research with the sync ([S2.3.3](S2-edits-from-the-app.md#S2.3.3)).
+- **Since:** app 3.33.0, research 1.38.0
+
+<!-- zdroj: app:35ac39dd src/marriage-order.ts marriageOrder (manual: pořadí partnerships, jinak compareMarriages; standIns omit|last), marriagesInOrder, marriageOrderIndex, inMarriageOrder, marriagesLatestFirst, marriageOrderClash (jen ruční, klíč A > klíč B, bez data nikdy), marriageClashDetail, tidyMarriageOrderMark · src/data.ts setMarriageOrder, clearMarriageOrder (Zpět undo.marriageOrder, auditLog.updatedPerson 'Pořadí sňatků'; false jen ke čtení / zamčená osoba; Podle dat ponechá partnerships) · merge: ponechaná osoba drží pořadí, odebrané za ní, manual nepřebírá · extractSubtree (dárek, export části) · src/ui/relationships-panel.ts, src/ui/marriage-order-ui.ts (unionOrdinal, ↑ ↓ jen bez zámku a jen ke čtení, stateAuto/stateManual, byDates, clash s neuloženými daty, added, position) · src/person-page.ts personPage.marriageOrderLink (links==='app', editovatelná osoba, 2+ svazky), dialog dialogTitle (telefon list 44 px, 560 px), clashPage jen v okně · src/book-blocks.ts, src/family-pages-html.ts marriageOrder (do 3.32.0 podle roku), src/fan-chart.ts familiesOf · src/types.ts Person.marriageOrderManual, migrateData v28 · strings.ts marriageOrder.*, undo.marriageOrder · CHANGELOG.cs.md 3.33.0 „Pořadí sňatků“ · dirigent:spec/152 -->
 <a id="A6.2"></a>
 ## A6.2 The Descendants view
 
@@ -429,6 +481,8 @@ The Fan shows the central person's ancestors in circular segments, generation by
   been: the earlier of the end of the union (a divorce) and the birth of the union's first child. A marriage “before
   1982” comes before a marriage in 1982. A union without these dates comes after the others. The partners next to a
   person and the marriage-order marks (“1. ∞”) on the cards follow the same order.
+- **From app 3.33.0:** a person with an order of marriages set by hand has the partners and the marriage numbers in
+  that order, in the fan of the shape **Two-way** too ([A6.1.7](#A6.1.7)).
 
 <!-- zdroj: app:src/fan-chart.ts FAN_MIN_GENERATIONS, FAN_MAX_GENERATIONS, FAN_DEFAULT_GENERATIONS, parentSlots, repeatOf · strings.ts fan.shapeHalf, fan.shapeFull, fan.shapeTwo, fan.colorGender, fan.colorLine, fan.colorRod, fan.legendRepeats, fan.originPerson, fan.showFirst, fanChart.kekuleHint · settings fanKekule (výchozí false) · spec 029 · CHANGELOG.cs.md 3.20.0 · 3.30.0: app:cecd72a4 src/fan-colors.ts LINE_HUE [258, 232, 352, 5], PARENT_LINE_HUE, DESCENDANT_LINE_HUE 82, parentLineColor, descLineColor (dřív 50/95/215/320, rodiče 70/250, potomci 150) · 3.27.0: app:ad1ca16c src/marriage-order.ts marriageKey (BOUND 0.5, qualifier „<“; bez sňatku min(endDate, narození dětí)), marriageDates, compareMarriages, marriagesInOrder (partneři vedle osoby, značka „1. ∞“) · src/fan-chart.ts familiesOf · CHANGELOG.cs.md 3.27.0 · dirigent:prace/1109-app-tester-vlna1 (T50, T13) -->
 
@@ -560,6 +614,30 @@ appearance** with the same options as the panel **Appearance** ([A6.4.2](#A6.4.2
 - **From app 3.32.0:** with **Portraits** switched on, the poster and the print of the fan (also Ctrl+P from the view
   on an A4 landscape sheet) draw a portrait where it has a diameter of at least 7 mm on paper; otherwise the same holds
   as on the screen ([A6.4.2](#A6.4.2)).
+- **From app 3.33.0:**
+  - with **Hide others** switched on (only with the selection **Ancestors: {person}**, [A6.6.2](#A6.6.2)) the poster
+    draws the sectors of the people outside the selection as empty outlines in their places. The title, the subtitle
+    and the legend (grandparents, family lines and their counts) name and count only the people drawn. Without
+    **Hide others** the poster is as before;
+  - the dialog **Export as poster** (every view, not only the fan) has the block **Protecting living people**. It
+    starts with the default mode from Settings and keeps the last choice while the page is open
+    ([S11.3](S11-protecting-living-people.md#S11.3)). Cards, footer, the mark † and the status marks come from the
+    protected data; the fan's preview is redrawn after a change of mode
+    ([S11.4](S11-protecting-living-people.md#S11.4)). Before, the poster named living people in full;
+  - **the SVG file** (**Export poster** → **SVG**) and the ancestor fan in the gift ([A7.9.3](A7-book-pages-and-export.md#A7.9.3))
+    name every ancestor, also in a sector where the name does not fit at the smallest print size (6 pt): in smaller
+    type, down to one poster point (0.26 mm), read by zooming in. The given name with the initial of the surname comes
+    first, only then a shortened surname or the initials. The same holds for a partner's narrow band in the shape
+    **Two-way**. Before, the outer rings of a ten-generation half circle stayed without names;
+  - **Print / PDF**, **PNG** and **Preview** give only the names that fit at 6 pt. The fan in the gift also has a PNG
+    file drawn from that SVG file;
+  - the names along the arc in the first three rings are read by older SVG viewers too (SVG 1.1).
+
+<!-- zdroj 3.33.0 SVG: app:a02dcb8a src/fan-chart.ts FAN_SVG_TEXT_FLOOR_PX 1, FanSvgOptions.textFloor (partner row lo), buildFanPosterSvg xlink:href · src/fan-labels.ts fanPrintSizes (min 6 pt), fitBelowMin (BELOW_MIN_STEP 0.9, level ≤ 6 = křestní a iniciála příjmení) · src/ui/export-image-ui.ts buildPosterOutput(look, file) jen u SVG · src/gift-package.ts giftFanPoster textFloor, PNG z téhož SVG (env.png(svg)) · src/__tests__/gift-package.test.ts (10 prstenců, 2046 výsečí se jménem) · CHANGELOG.cs.md 3.33.0 Opravy · dirigent:prace/1129-app-vejir-svg-jmena -->
+
+<!-- zdroj 3.33.0 ochrana: app:bda4fd2c src/ui/export-image-ui.ts posterPrivacyMode, renderPosterPrivacyBlock (origin settings), posterData applyLivingPrivacy keepDeceasedSources, posterFooterMeta, markIds (jen zemřelí podle pravidla), updatePosterSheets schedulePreview · index.html poster-privacy-section -->
+
+<!-- zdroj 3.33.0: app:d27235e5 src/fan-chart.ts keptFanModel, keptRodAssignment, renderFanPoster keepOnly · src/ui/export-image-ui.ts buildCurrentPoster (TreeRenderer.getFanKeepOnly) · src/renderer.ts getFanKeepOnly · e2e/selection-fan.spec.ts · tisk Ctrl+P z pohledu neověřen -->
 
 <!-- zdroj 3.32.0: app:a938802d, bcdcab9e, f229be62 src/fan-chart.ts FAN_PORTRAIT_MIN_MM 7, renderFanPoster portraitMinPx = 7 mm / mmPerPx (0,26), fanPrintPortraitMinPx (A4 na šířku 277 × 0,85·190 mm, ne pod 32 px) · src/ui/fan-view.ts printing → fanPrintPortraitMinPx · dirigent:spec/118 K2.8 -->
 
@@ -984,12 +1062,12 @@ and **Descendants** ([A6.1](#A6.1)). The selection **Ancestors: {person}** thus 
   keyboard; the selection's sectors and the centre stay where they were.
 - **Limits:** with any other selection the Fan does not have the choice (the selection is only highlighted); **Hide
   others** switched on in Family changes nothing there and stays on. Outputs (image, print, export) draw the whole
-  view.
+  view; from app 3.33.0 except the fan poster ([A6.4.3](#A6.4.3)).
 - **Controls:** app: the selection's label → **Hide others** (a checkbox); on a phone the label is one row and **Hide
   others** is only a checkbox without text.
 - **Since:** app 3.31.0
 
-<!-- zdroj: app:src/layout/pipeline/person-filter.ts (filtr při sběru osob: jen osoby celého pohledu a jejich generace a pořadí, ústřední vždy; restrictSelection: čáry jen mezi nakreslenými, rodina s jedním rodičem pod ním; nespojené osoby ve vlastních skupinách vedle sebe v pořadí celého pohledu) · src/layout/pipeline/index.ts drawnOrder · src/renderer.ts setPersonFilter (Rodina a Potomci; záložky a bulk-family jen osoby výběru tabInView; karta nejblíž středu zůstane, jinak ústřední; přiblížení beze změny; výstupy kreslí celý pohled) · src/ui/evidence-ui.ts (rod: faint partneři do filtru; ve vějíři jen předci: setPersonFilter fan = ref.kind ancestors, syncEvidencePillHide evidence-pill--no-hide) · src/fan-chart.ts buildFanSvg keepOnly (offSector: prázdný čárkovaný obrys, bez +, pointer-events none, aria-hidden; střed vždy) · src/ui/fan-view.ts svgExtras keepOnly (jen obrazovka; výstup fan-chart.ts:1249 bez keepOnly), klávesnice přeskočí · app:493f330c · src/ui/view-selection-ui.ts setHideOthers (pamatuje s výběrem, bez výběru vypnuto) · strings.ts selection.hideOthers, hideOthersTitle · app:39e84ca0, e5da4a61 · ZADANI_DEV_vyber-osob §8 · dirigent:prace/1121-app-098-vyber-p1 (telefon: štítek v jednom řádku, Skrýt ostatní čtvereček 44 px), test/vysledek-1121-app-098-vyber-p1.md -->
+<!-- zdroj: app:src/layout/pipeline/person-filter.ts (filtr při sběru osob: jen osoby celého pohledu a jejich generace a pořadí, ústřední vždy; restrictSelection: čáry jen mezi nakreslenými, rodina s jedním rodičem pod ním; nespojené osoby ve vlastních skupinách vedle sebe v pořadí celého pohledu) · src/layout/pipeline/index.ts drawnOrder · src/renderer.ts setPersonFilter (Rodina a Potomci; záložky a bulk-family jen osoby výběru tabInView; karta nejblíž středu zůstane, jinak ústřední; přiblížení beze změny; výstupy kreslí celý pohled) · src/ui/evidence-ui.ts (rod: faint partneři do filtru; ve vějíři jen předci: setPersonFilter fan = ref.kind ancestors, syncEvidencePillHide evidence-pill--no-hide) · src/fan-chart.ts buildFanSvg keepOnly (offSector: prázdný čárkovaný obrys, bez +, pointer-events none, aria-hidden; střed vždy) · src/ui/fan-view.ts svgExtras keepOnly (jen obrazovka; výstup fan-chart.ts:1249 bez keepOnly), klávesnice přeskočí · app:493f330c · src/ui/view-selection-ui.ts setHideOthers (pamatuje s výběrem, bez výběru vypnuto) · strings.ts selection.hideOthers, hideOthersTitle · app:39e84ca0, e5da4a61 · ZADANI_DEV_vyber-osob §8 · dirigent:prace/1121-app-098-vyber-p1 (telefon: štítek v jednom řádku, Skrýt ostatní čtvereček 44 px), test/vysledek-1121-app-098-vyber-p1.md · 3.33.0: app:d27235e5 src/ui/export-image-ui.ts buildCurrentPoster getFanKeepOnly (plakát vějíře) -->
 
 <a id="A6.6.3"></a>
 ### A6.6.3 The central person outside the selection
@@ -1053,7 +1131,7 @@ the depth **Ancestors** and **Descendants**. The Table view is based on a table 
   their descendants. Partners who came into the family by marriage are not among them.
 - **Generation** 1 is the oldest generation of the tree; a partner has the generation of their partner.
 - **Living** (a column, the value “living”) is counted as for the privacy of living people
-  ([A7.1](A7-book-pages-and-export.md#A7.1)).
+  ([S11.1](S11-protecting-living-people.md#S11.1)).
 - Above the table are the count (“42 of 120 people”) and the sort (“Sort: …”). The field **Search person...** in the
   bar selects the person's row in the table and scrolls to it; the central person does not change.
 - **The central person between views:** after a switch to the Table the central person's row is the active row and
@@ -1066,9 +1144,9 @@ the depth **Ancestors** and **Descendants**. The Table view is based on a table 
     **Family line** ([A6.7.6](#A6.7.6)), from app 3.31.0 also the window's selection as the scope
     ([A6.7.19](#A6.7.19));
   - the research's columns, chips and views are only in a tree from the research ([A6.7.14](#A6.7.14));
-  - a read-only tree (a followed tree, a tree saved by a newer version of the app, a locked tree) the table only
-    shows: “Read only: edits and “Not an error” are not available here.” Browsing, filter, sort and CSV and XLSX
-    export work; a view cannot be saved, renamed or deleted;
+  - a read-only tree (a followed tree, a tree saved by a newer version of the app, a locked tree, from app 3.33.0
+    also a tree in view mode) the table only shows: “Read only: edits and “Not an error” are not available here.”
+    Browsing, filter, sort and CSV and XLSX export work; a view cannot be saved, renamed or deleted;
   - the arrows **↩ ↪** in the bottom left corner (the previous and the next central person) and Alt+← / Alt+→ are not
     in the Table: the table neither shows the central person nor changes it while working;
   - **from app 3.30.0** Alt+← / Alt+→ in the table go back and forward through the jumps over people's names
@@ -1076,12 +1154,15 @@ the depth **Ancestors** and **Descendants**. The Table view is based on a table 
 - **From app 3.30.0:** **Scope ▾** narrows the table to a list of people ([A6.7.19](#A6.7.19)) and the Table's **⋯**
   (at every width; on a computer hidden until the table has rows) offers **Group by ›** ([A6.7.20](#A6.7.20)) and
   **Save as list of people…** ([A11.6](A11-lists-of-people.md#A11.6)).
+- **From app 3.33.0:** in view mode the table also has no columns of checks, reliability and the research, no
+  completeness columns, marks in cells, coverage row ([A6.7.4](#A6.7.4)) or saving of a rule; editing a row opens
+  the reading detail of the person ([A9.9.1](A9-using-the-app.md#A9.9.1)).
 - **Controls:** **Table** in the view bar (after **Map**); on a phone, a tablet and in a window up to 1024 px **Table**
   on the bottom bar ([A9.5](A9-using-the-app.md#A9.5); up to app 3.27.0 **More → View → Table**).
   The view is remembered like the others ([A6.1.1](#A6.1.1)).
 - **Since:** app 3.27.0
 
-<!-- zdroj: app:src/ui/table-view/table-model.ts ROW_TYPES, buildTableModel (isPlaceholder ven, svazek aspoň s jedním skutečným partnerem), bloodOf (předci hlavní osoby a všichni jejich potomci), makeContext (homeId, isLivingPerson) · table-columns.ts unionPartners (pokrevní partner jako Partner 1), gen (assignGenerations + 1), kin (findRelationship, kinSelf) · src/ui/table-view/table-ui.ts tableReadOnly (isReadOnly: viewMode, isLocked, isNewerData) · src/data.ts:655 isReadOnly · src/ui/bottom-sheet.ts:443 (do 3.27.0 Více → Pohled: Vějíř, Mapa, Tabulka; od 3.28.0 app:4b1373a7 index.html bb-view-table, commit bb5e4d12) · table-bar.ts countText, sortText · perf-budget test 5 000 osob · strings.ts viewModeSwitch.table, table.rows, rowType, rowTypeNote, countOf, sortedBy, readOnly, readOnlyShort · commity c34c47ff, 1b72e6d8 · spec 073 U2 · Události a Prameny (spec 073 U3 P2, K5.1–K5.4): commity 8de751c2, 63ed9def, 1a3a49f1, 3cf69ffa, strings.ts table.rows.events, rows.sources, perf-budget 5 000 osob (Události) a 2 000 pramenů · poděkování: Milan 10. 11. (dirigent:prace/1110-doc-tabulka, bod 4) · CHANGELOG.cs.md 3.27.0 · dirigent:prace/1110-app-tabulka-p1 · Žijící: strings.ts table.col.living, table.living (commit 7e648e24) · ústřední osoba mezi pohledy: commit 75de3a9b (T54 F1) · ↩ ↪ a Alt+šipky v Tabulce skryté: commity 79764eba, b1cbe546 (T54 G14) -->
+<!-- zdroj: app:src/ui/table-view/table-model.ts ROW_TYPES, buildTableModel (isPlaceholder ven, svazek aspoň s jedním skutečným partnerem), bloodOf (předci hlavní osoby a všichni jejich potomci), makeContext (homeId, isLivingPerson) · table-columns.ts unionPartners (pokrevní partner jako Partner 1), gen (assignGenerations + 1), kin (findRelationship, kinSelf) · src/ui/table-view/table-ui.ts tableReadOnly (isReadOnly: viewMode, isLocked, isNewerData) · src/data.ts:655 isReadOnly · src/ui/bottom-sheet.ts:443 (do 3.27.0 Více → Pohled: Vějíř, Mapa, Tabulka; od 3.28.0 app:4b1373a7 index.html bb-view-table, commit bb5e4d12) · table-bar.ts countText, sortText · perf-budget test 5 000 osob · strings.ts viewModeSwitch.table, table.rows, rowType, rowTypeNote, countOf, sortedBy, readOnly, readOnlyShort · commity c34c47ff, 1b72e6d8 · spec 073 U2 · Události a Prameny (spec 073 U3 P2, K5.1–K5.4): commity 8de751c2, 63ed9def, 1a3a49f1, 3cf69ffa, strings.ts table.rows.events, rows.sources, perf-budget 5 000 osob (Události) a 2 000 pramenů · poděkování: Milan 10. 11. (dirigent:prace/1110-doc-tabulka, bod 4) · CHANGELOG.cs.md 3.27.0 · dirigent:prace/1110-app-tabulka-p1 · Žijící: strings.ts table.col.living, table.living (commit 7e648e24) · ústřední osoba mezi pohledy: commit 75de3a9b (T54 F1) · ↩ ↪ a Alt+šipky v Tabulce skryté: commity 79764eba, b1cbe546 (T54 G14) · režim prohlížení: app:ae207f3a, e8557654 src/ui/table-view/table-columns.ts checkColumn, columnKept, table-ui.ts setChecksOffer(!isBrowse), coverage, conflictAt, issueAt, tableRuleList, tableRowAction edit → detail -->
 
 <a id="A6.7.1"></a>
 ### A6.7.1 Unions in the People table
@@ -1094,6 +1175,7 @@ empty.
   on the card. A union without a wedding date is placed by the latest the wedding can have been (the earlier of a
   divorce and the birth of the first child); a union without these dates comes after the others. On a tie, the order
   of the person's unions in the data decides. An empty stand-in family (“?”) goes last in the order of entry.
+  - **From app 3.33.0:** for a person with an order of marriages set by hand the unions go in that order ([A6.1.7](#A6.1.7)).
 - **Collapsed:** the person's row shows the first union and the number of the others. The default is expanded; the
   built-in view **Gaps** has the unions collapsed.
 - **A filter in a union column** is judged for each union separately. The person stays when at least one union
@@ -1165,7 +1247,13 @@ The columns are in groups. Which are visible and in what order is part of the vi
     **Columns** the arrow ↑ or ↓.
 - **From app 3.28.0:** pinned columns in any order. Up to 3.27.0 **Full name** was always first and could not be
   moved, pinned columns moved only within their group, and a move that could not be made was greyed out.
+- **From app 3.33.0:** in a tree with house numbers the unions have the column **Marriage house** in the group
+  **Marriage**: the house of the place and the address of the wedding, read as the house of an event
+  ([S10.11](S10-houses.md#S10.11)), with a link to the house page. It sorts by town and number. “Computed from: the
+  place and the address of the wedding and the houses joined by hand”. A tree without houses does not offer the
+  column.
 
+<!-- zdroj: 3.33.0: app:e1d7dc37 src/ui/table-view/table-columns.ts wHouse (group wed, computed, needsHouses, houseCell), isColumnOffered houseOffer / setHouseOffer, table-houses.ts (any, řazení rank obec a číslo) · app:c7af1b3f strings.ts table.computedWhat.wHouse · strings.ts table.col.wHouse · spec 145 T9 §5 -->
 <!-- zdroj: app:4b1373a7 src/ui/table-view/table-state.ts normalizeColumns (zamčený sloupec ukotvený, kdekoli v ukotvené části), columnRun (ukotvená část: [0, pinned − 1]; mimo ni skupina), canMoveColumn, moveColumnBy · table-headmenu.ts headMenuItems (moveLeft/moveRight jen canMove; Skrýt ne u zamčeného; Uvolnit ne u zamčeného) · table-colpanel.ts (šipka jen pro možný posun) · commit 19dbb595 (dřív columnRun locked = 1, disabled/aria-disabled) · dirigent:spec/082-tester-3.28 K2.1 -->
 <!-- zdroj: app:src/ui/table-view/table-columns.ts PERSON_GROUPS, UNION_GROUPS, katalog sloupců (surname marriedSurname || lastName, birthSurname lastName, researchId /^P\d{1,7}$/, eventValues nejnovější první, sortKey jména), pinnedWidth 156 na telefonu · table-state.ts MIN_COLUMN_WIDTH, BAND_WIDTH, lockedColumn · table-checks.ts bandSeverity · table-colpanel.ts panelGroups · table-headmenu.ts headMenuItems · strings.ts table.group.*, col.*, columns, columnsCount, searchColumn, all, pinnedLabel, resetColumns, done, coverageRow, sortAsc, sortDesc, sortAdd, sortAddHint, filterColumn, pin, unpin, moveLeft, moveRight, hide, collapseGroup, expandGroup, computedFrom · commity 89602f35, 49b96d92, e4a35406 · refn (skupina person, textCell p.refn; commit 7e648e24, T54 F3), question, crossTree (crossTreeCell), personStatus (personStatusCell, cardStatus, CARD_STATUS_CLASSES), strings.ts table.col.refn, question, crossTree, personStatus · „Celé jméno“ (id `name`) a sloupec firstName, záhlaví „Ref. číslo“ bez „(REFN)“: commity 79764eba, 8fdf52ca (T54 G10, G3) · 3.30.0: app:45f7ca2a table-columns.ts:732 uPhoto (group uextra, skrytý) · app:0971647c table-columns.ts addedCell (dateCell, sortKey + zlomek dne, bez údaje emptyCell s textem earlier), sloupec added (group person, nenabízí se ve výchozím stavu), strings.ts table.col.added, table.earlier · e2e/person-list-table.spec.ts, src/__tests__/table-view-added.test.ts · app:cecd72a4 table-columns.ts lineage (group person, skrytý, getFocusPersonId, řazení paternal → both → maternal → descendant, prázdné poslední, filtr hodnot), table-grid.ts lineageHtml (znak ve zvoleném tvaru), strings.ts branchColors.tableColumn, tableBoth, tableDescendant, tableSlotBoth · app:675e1c5e strings.ts table.col.rLine „Linie výzkumu“ (do 3.29.0 „Linie“), src/__tests__/table-column-labels-unique.test.ts -->
 
@@ -1272,6 +1360,9 @@ The filter chooses the rows, the search narrows them further, the sort sets the 
   finish”). What does not fit is in **More (n)**.
   - **From app 3.31.0:** after **No birth date** there is the chip **No place**: people without a place of birth,
     marriage, death or another event, that is without a place the map would show ([A6.5.8](#A6.5.8)).
+  - **From app 3.33.0:** in a tree with house numbers the chips **In a house with history** (a birth, marriage,
+    census, residence or death in a house over the threshold, [S10.1](S10-houses.md#S10.1)) and **No house** (no such
+    record in any house) come after **No place**. They exclude each other.
 - **A filter in a column** (**Filter…** in the header) by the kind of column:
   - values from a list (sex, union status, level of a finding, family line …);
   - a range **from**–**to** (for a date **Year**, for an age, count and percentage a number);
@@ -1307,6 +1398,7 @@ The filter chooses the rows, the search narrows them further, the sort sets the 
     An older app applies all the exclusions and from “A or B” only the first value;
   - many chips are shortened with “…”, **Clear filters** stays in the row.
 
+<!-- zdroj: 3.33.0: app:e1d7dc37 src/ui/table-view/table-filter.ts CHIP_ORDER (…noPlace, histHouse, noHouse…), HOUSE_CHIPS (jen houses().any()), setChip (histHouse × noHouse), personPassesChip (lived().history, !lived().any), table-houses.ts lived (livedAtHouse, overThreshold) · strings.ts table.chip.histHouse, noHouse · spec 145 T9 §5 -->
 <!-- zdroj: app:src/ui/table-view/table-filter.ts CHIP_ORDER, setChip (Žijící × Zemřelí), personPassesChip (finding: chyba nebo k ověření; unusual; unconfirmed jen researchTree, relN/relB/relD), CHECK_CHIPS, rodChoices, generationSpan, filterKindOf, cellPasses, foldText · table-filterbar.ts SEARCH_DELAY_MS, columnFilterForm, chipChoiceForm · table-state.ts řazení (vzestupně → sestupně → vypnuto; Shift přidá, otočí, odebere; prázdné na konci; Intl.Collator numeric) · strings.ts table.chip.*, chipRod, chipGen, moreN, filters, clearFilters, search, matches, noMatch, checksWait, matchContains, matchStarts, rangeFrom, rangeTo, rangeYears, onlyEmpty, onlyFilled · commity dd1d74bc, e64b8b06, fc746037 · je / není: strings.ts table.matchEquals, matchNotEquals (commit 05d9a9ab, T54 F4) · 3.30.0: app:ec39d469 table-filter.ts isExclusionItem, addWithoutFilter, addOnlyFilter (or, picked), removeColumnItemAt, mainItemIndex, setColumnFilter(at), equalValues · strings.ts joinOr (od 4 hodnot „A, B +2“), table.filterOr · app:8891a860 table-filter.ts columnEqualValues, equalChoices, equalsOf, equalValueLabel, namesakes, table.nameBorn (nar.), table-filterbar.ts (.tv-ff-values, 48 px na telefonu) · CHANGELOG.cs.md 3.30.0 „Filtry Tabulky“ · spec 103 K1.1–K1.5 · dirigent:test/vysledek-1116-app-103-tabulka.md, vysledek-1116-app-103-odkazy-083-razeni.md -->
 
 <a id="A6.7.7"></a>
@@ -1423,6 +1515,14 @@ workbook).
 - **Limits:** the export from the tree menu (**Person table (CSV)**, [A7](A7-book-pages-and-export.md)) is a different
   file with fixed columns.
 - **Since:** app 3.27.0
+- **From app 3.33.0:** the panel **Export ▾** has the block **Protecting living people** with the default mode from
+  Settings ([S11.3](S11-protecting-living-people.md#S11.3)). Under protection the row of a living person stays with
+  the name by the mode, the year of birth only under Initials and the columns **#** and **Done**; the other columns
+  are empty (“Living people: name as protected, other columns empty.”). Unions and events come from the protected
+  data. A protected XLSX has no colours or comments of findings. Without living people nothing changes
+  ([S11.4](S11-protecting-living-people.md#S11.4)).
+
+<!-- zdroj 3.33.0: app:bda4fd2c, fbc447a0 src/ui/table-view/table-privacy.ts protectTableExport (LIVING_KEPT, checks null, blank), src/ui/table-view/table-ui.ts showTableExport (Nastavení, origin settings), table-viewbar.ts exportForm · strings.ts table.exportPrivacyWhat -->
 
 <!-- zdroj: app:src/ui/table-view/table-export.ts tableCsvField (neutralizace vzorců), buildExportTable, buildTableCsv (BOM, ;, CRLF, pokračovací řádky, sloupec Svazek), fileNamePart, tableCsvFileName (csv | xlsx) · table-xlsx.ts buildTableXlsx (řádky 1–3, merges, outline sloupců za ukotvenou částí, pokračovací řádky outline 1, freeze, errorFill/warningFill + findingsComment jen chyba a k ověření, href), xlsxNumber (COUNT_COLUMNS, věk ^\d+$, procento) · src/xlsx.ts (ignoredErrors numberStoredAsText, styl @ pro text) · table-viewbar.ts exportForm (Formát, Řádky: Zobrazené / Všechny bez filtru jen s filtrem nebo hledáním) · table-ui.ts tableExportNow (unfiltered: všechny řádky typu v řazení, stale ven) · strings.ts table.export, exportFormat, exportRows, exportCsv, exportXlsx, exportAll, exportShown, exportFilterNote, exportUnfiltered.*, exportWhat.*, exportWhatAll.*, exportFile, exportDownload, exportDownloadXlsx, csvUnionCol, csvUnionOf, exportedToast · commity 2368683b, 5a67797b, 4308633b, e0ce4ec2, ebc1542f, e5b97725 · dirigent:prace/1110-app-tabulka-p2, 1110-app-tabulka-opravy -->
 

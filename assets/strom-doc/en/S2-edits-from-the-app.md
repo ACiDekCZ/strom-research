@@ -48,7 +48,9 @@ Each tree from the research has its own way of sending. It is chosen in the wind
     the edits stay in the app.
   - After switching from **Only load from the research**, the first send is always manual through **What will be
     sent**.
-  - Edits are sent only from the computer on which the research runs. A phone does not send edits ([S5](S5-phone.md)).
+  - Edits are sent only from the computer on which the research runs, and from research 1.38.0 (app 3.33.0) also
+    from a device with the research in the Strom app ([S5.14](S5-phone.md#S5.14)). The app opened on a phone from the
+    web does not send edits ([S5.7](S5-phone.md#S5.7)).
 - **Controls:** app: **Research → Other actions → Research for this tree… → Sending changes**; the button **Send**
   (**Send to research**); **Send now**; **Send without preview next time**
 - **Since:** app 3.9.0 (research 1.12.0); sending on leaving the page from app 3.16.0
@@ -275,6 +277,45 @@ leaves to a choice. The edit can be undone ([S2.7](#S2.7)).
 
 <!-- zdroj: research:bb79ee54 src/core/stromapp.ts APP_SENDS_PART_NOTES "3.29.0", appSendsPartNotes · research:28237d57 APP_DATA_PART_NOTES 21, appDataPartNotes · src/core/sync.ts planSync partNotes, partNoteDiff (add / correct / pick; mine podle role a osoby; given; p.note povinná: odebraná nic; jen sure), cutShort (noteLine, NFD), sentNote (U+FFFD, půlka páru) · research:fb94435f src/core/shorternote.ts SHORTER_ORIGIN sync:note-shorter, shorterAsked (jednou, dropped ne), askShorterNote (waiting, kind other), decideShorterNote (personWrites nebo answers; shorter.changed) · src/commands/sync.ts sync note (person, agentMay s odpovědí) · src/cli/menu-waiting.ts shorterNote (take/keep) · assets/lang/cs.json ui.sync.do.note.shorter, note.shorter.*, ui.wait.a.shorter.* · CHANGELOG.cs.md 1.35.0 „Poznámka účastníka z aplikace Strom“ · app:2c2cec57 strings.ts sync.nw note.shorter, participantNote · dirigent:prace/1116-vyzkum-po-134, 1116-vyzkum-poznamka-kratsi, 1116-vyzkum-app-data-part-notes · research:7a4b3e5c src/commands/sync.ts asksPerson (otázka ≠ změna), ui.sync.title.asks / title.both / done.asks / done.asked, ui.sync.waiting; src/core/sync.ts planSync waiting (shorterWaiting) -->
 
+<a id="S2.3.3"></a>
+### S2.3.3 The order of marriages from the app
+
+The research takes a person's order of marriages set by hand ([A6.1.7](A6-views.md#A6.1.7)) at `strom sync` as the
+user's word. It writes it at the person as the order of the person's families with the mark set by hand and then
+orders the person's families in its files by it.
+
+- **From where:** from the app's GEDCOM file (the lines `FAMS` and `_STROM_FAMS_ORDER MANUAL`,
+  [A2.7](A2-loading-a-family-tree.md#A2.7)) and from a JSON file (the order of the unions and the mark of the order
+  set by hand). An order without the mark (another program, an older app) changes nothing; a tree without a change of
+  the order changes nothing.
+- **Lines of `strom sync`:**
+  - “{n}. {who}: marriages in the order set by hand — 1. {partner} · 2. {partner}” → “written as the order of the
+    marriages”;
+  - without the copy the research gave the app and with the research's own order set by hand: “only when picked
+    (--only)”;
+  - “{n}. {who}: marriages in order by the dates again” → “the order by hand taken off (by the dates in the app)”.
+    The order of the families stays, only the mark set by hand goes.
+- **By dates** returns to the research only when the app knows the mark (a JSON file with data version 28 or
+  higher, or an app the research knows as such), the copy from the research had the order set by hand, the research
+  has it set by hand and the send is not only a part of the tree. It is written only at a person's `strom sync`
+  (terminal or the app's bridge). An agent does not write it: “not written: only the user sets the marriages back to
+  the dates”.
+- **Outputs of the research:** a GEDCOM file writes a person's families (`FAMS`) in the person's order.
+  `_STROM_FAMS_ORDER MANUAL` is only in the file for the Strom app (`output/tree-strom.ged`,
+  `strom export gedcom --for strom`, the bridge), never in the file for other programs (`output/tree.ged`). For a
+  person with an order set by hand the surname after the last marriage is taken from the last in the order
+  ([A4.6.1](A4-surnames-and-families.md#A4.6.1)).
+- **An older research:** a research without the order of marriages (a bridge without the feature
+  `person.marriageOrder`) does not know the order. The app then keeps the person's current order and mark when
+  loading a research version, at a follow-up load and when deciding a conflict: it pairs people by REFN, marriages by
+  the partner's REFN, new marriages from the research go after the others. With a newer research the research's
+  order decides.
+- **Limits:** a family tree file from the app and a JSON tree taken into the research keep the order set by hand. It
+  can be undone like another send ([S2.7](#S2.7)): the step `person.order` returns the previous state.
+- **Controls:** app: **Send** ([S2.2](#S2.2)); terminal: `strom sync`, `strom sync --only <numbers>`.
+- **Since:** research 1.38.0, app 3.33.0
+
+<!-- zdroj: research:c738aa1c src/core/sync.ts planSync marriage.order (famsManual, user / pick bez base s vlastním ručním; remove jen knows: strom-json dataVersion ≥ APP_DATA_FAMS_ORDER 28 nebo appKnowsFamsOrder, !partial, b.famsManual, o.famsManual), apply (remove jen person = tree.personWrites, jinak kept; families zůstanou, manual pryč; undo person.order) · src/commands/sync.ts:237 ui.sync.do.order(.dates|.kept), ui.sync.do.pick · assets/lang/cs.json ui.sync.marriage.order, marriage.order.dates, do.order* · src/gedcom/export.ts familiesInOrder, _STROM_FAMS_ORDER jen Strom soubor (appKnowsFamsOrder, liveged.ts unknown true) · src/core/stromapp.ts APP_KNOWS_FAMS_ORDER · research:583fde87, 1d4311d0, d0b1974e (importGedcom fromApp, importStromJson manualOrder; married.ts; live.ts BRIDGE_FEATURES person.marriageOrder) · app:81fd1055 src/research-link.ts keepMarriageOrder (MARRIAGE_ORDER_FEATURE; REFN osob a partnerů; načtení, navazující načtení, rozpor) · spec 152 -->
 <a id="S2.4"></a>
 ## S2.4 A Strom archive and a research without an agent
 

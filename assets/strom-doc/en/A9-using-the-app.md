@@ -16,7 +16,7 @@ person menu; what concerns the whole tree is in the bar and in the **Actions** m
 | Task | Where in the app | Rule |
 |---|---|---|
 | find a person | the field **Search person...** in the bar | [A4.8](A4-surnames-and-families.md#A4.8) |
-| the person menu | a click on a person's card, or Enter on the card; on a touch device a long press on the card opens a bottom sheet with the same actions | [A6.1](A6-views.md#A6.1) |
+| the person menu | a click on a person's card, or Enter on the card; on a touch device a long press on the card opens a bottom sheet with the same actions; in view mode the reading detail of the person | [A6.1](A6-views.md#A6.1), [A9.9.1](#A9.9.1) |
 | what the research knows about a person | person menu → **Research → What the research knows** | [S3.2](S3-what-the-research-knows.md#S3.2) |
 | a person's sources | person menu → **Sources** | [A3.6](A3-evidence-in-the-app.md#A3.6) |
 | the tree's sources | **Actions → Sources** | [A3.1](A3-evidence-in-the-app.md#A3.1) |
@@ -37,6 +37,7 @@ person menu; what concerns the whole tree is in the bar and in the **Actions** m
 | rules and terms | **Actions → How Strom works** | [A1.7](A1-the-app-in-brief.md#A1.7) |
 | back to the tree's default person | ⌂ at the start of **Focused on**; the key H | [A6.1.6](A6-views.md#A6.1.6), [A9.8](#A9.8) |
 | an action that takes a while | the state on the button (a wheel and what is happening); a long action in a notice with progress | [A9.7](#A9.7) |
+| the tree read-only, without editing, checks and research actions | **Actions → View mode**; **Settings › Tree view › View mode for this tree**; on a phone **More → View mode**; back **Edit** in the bar | [A9.9](#A9.9) |
 
 - **Limits:**
   - the research's items are only at a tree from the research; the buttons that open the research only on the
@@ -45,7 +46,7 @@ person menu; what concerns the whole tree is in the bar and in the **Actions** m
 - **Controls:** as in the table.
 - **Since:** app 3.25.0 (summary; each place applies since the version in its rule)
 
-<!-- zdroj: app:index.html search input (search.placeholder) · src/renderer.ts card.onclick → UI.showContextMenu, klávesy Enter/Space · src/ui/bottom-sheet.ts (dlouhý stisk, menu.sectionView) · SPEC.md Long-press → bottom sheet · strings.ts search.placeholder, mobileMenu.more, menu.sectionView, map.tilesNotice, map.tilesNoticeOk, research.stop · cesty z pravidel A3.1, A3.6, A6, A6.5.2, A11 (od 3.30.0, index.html #actions-lists-row, bottom-sheet.ts sheet-lists), A12 (od 3.30.0, app:88859da2 person-modal.ts, 9a47896e relationships-panel.ts; tlačítka otočení fotky přesunuta do editoru), S1.4, S2.2, S3.2, S4.1, S4.4, A1.7 · okna: A6.8, S4.1.6 (app:4b1373a7 src/windows/window-controls.ts) · dolní lišta a Celá obrazovka: A9.5 (app:4b1373a7, commit bb5e4d12) · akce, která trvá: A9.7 (app:2d01dffd src/ui/busy.ts) -->
+<!-- zdroj: app:index.html search input (search.placeholder) · src/renderer.ts card.onclick → UI.showContextMenu, klávesy Enter/Space · src/ui/bottom-sheet.ts (dlouhý stisk, menu.sectionView) · SPEC.md Long-press → bottom sheet · strings.ts search.placeholder, mobileMenu.more, menu.sectionView, map.tilesNotice, map.tilesNoticeOk, research.stop · cesty z pravidel A3.1, A3.6, A6, A6.5.2, A11 (od 3.30.0, index.html #actions-lists-row, bottom-sheet.ts sheet-lists), A12 (od 3.30.0, app:88859da2 person-modal.ts, 9a47896e relationships-panel.ts; tlačítka otočení fotky přesunuta do editoru), S1.4, S2.2, S3.2, S4.1, S4.4, A1.7 · okna: A6.8, S4.1.6 (app:4b1373a7 src/windows/window-controls.ts) · dolní lišta a Celá obrazovka: A9.5 (app:4b1373a7, commit bb5e4d12) · akce, která trvá: A9.7 (app:2d01dffd src/ui/busy.ts) · režim prohlížení: A9.9 (app:37a1d381 src/ui/browse-mode-ui.ts, src/ui/person-read-ui.ts) -->
 
 <a id="A9.2"></a>
 ## A9.2 Controls have a readable name
@@ -81,8 +82,11 @@ edit does not go and how to stop following.
     asked at the tree yet and the research runs and takes edits ([S2.2](S2-edits-from-the-app.md#S2.2)).
 - **Controls:** app: person menu → **End following**; the research panel → **End following**.
 - **Since:** app 3.25.0
+- **From app 3.33.0:** in view mode following goes on, but without the research panel; instead of the person menu
+  there is the reading detail without **Edit** and **End following**. Under the row **View mode** stands **The tree
+  follows the research.** ([A9.9.1](#A9.9.1)).
 
-<!-- zdroj: app:src/ui/context-menu.ts (edit-following disabled + note, live-stop link), src/ui/bottom-sheet.ts (aria-disabled), src/ui/research-sync-ui.ts researchAskSendModeAfterFollow · strings.ts contextMenu.editFollowing, research.stop, treeSettings.askTitle · commity ffed0d42, cc26c35a, cf0352cd · CHANGELOG.cs.md 3.25.0 „Úpravy během sledování výzkumu“ · dirigent:spec/063-computer-use-usnadnit K1.4 -->
+<!-- zdroj: app:src/ui/context-menu.ts (edit-following disabled + note, live-stop link), src/ui/bottom-sheet.ts (aria-disabled), src/ui/research-sync-ui.ts researchAskSendModeAfterFollow · strings.ts contextMenu.editFollowing, research.stop, treeSettings.askTitle · commity ffed0d42, cc26c35a, cf0352cd · CHANGELOG.cs.md 3.25.0 „Úpravy během sledování výzkumu“ · dirigent:spec/063-computer-use-usnadnit K1.4 · 3.33.0: app:37371241 src/ui/research-ui.ts (isBrowse → live-panel pryč, syncLiveFollow dál), index.html #actions-browse-follow, context-menu.ts větev isBrowse · dirigent:spec/153 K1.3 -->
 
 <a id="A9.4"></a>
 ## A9.4 The agent in the app
@@ -129,11 +133,14 @@ views and actions are in the **More** sheet.
     without the browser's bars, but has its own separate storage; a tree gets there by export and import. The app
     started from the Home Screen has no such row.
   - When the browser refuses full screen, the window stays as it is.
+- **From app 3.33.0:** the **More** sheet has the row **View mode** under **Undo** and **Redo**. In view mode **View
+  mode** is first, without **Undo**, **Redo**, **Tree:**, the research and import; the bottom bar has no **＋**
+  ([A9.9.1](#A9.9.1), [A9.9.2](#A9.9.2)).
 - **Controls:** the bottom bar; **More → View**; **More → Full screen**.
 - **Since:** app 3.28.0 (up to 3.27.0 the bottom bar had **Timeline** instead of **Table**, and the Table was in
   **More → View**)
 
-<!-- zdroj: app:4b1373a7 index.html #bottom-bar (bb-view-family, bb-view-descendants, bottom-bar-fab edit-only, bb-view-table, bb-view-more) · src/ui/misc.ts:530–533 (active: table na liště; fan, map, timeline → Více) · src/breakpoints.ts isTabletOrMobile (≤ 1024 px), isPhoneBar, MQ_PHONE_LANDSCAPE · src/ui/bottom-sheet.ts blok 5 (Pohled: fan, map, timeline; rodRow jen isPhoneBar, ne timeline/map/table; fullscreenRow jen isTabletOrMobile, na šířku čtvrtá dlaždice) · src/ui/fullscreen.ts fullscreenOffer (fullscreenEnabled → enter/exit; iOS a ne standalone → ios-hint; jinak nic), toggleFullscreen (odmítnutí: okno beze změny) · src/file-copy.ts isIosDevice · src/pwa.ts isStandaloneDisplay · strings.ts mobileMenu.fullscreen, fullscreenExit, fullscreenIos, fullscreenIosText, menu.sectionView, viewModeSwitch.* · commit bb5e4d12 (dřív bb-view-timeline a v Pohledu Tabulka) · dirigent:spec/082-tester-3.28 K1.1, K1.3 · prace/1112-app-tester-328-telefon -->
+<!-- zdroj: app:4b1373a7 index.html #bottom-bar (bb-view-family, bb-view-descendants, bottom-bar-fab edit-only, bb-view-table, bb-view-more) · src/ui/misc.ts:530–533 (active: table na liště; fan, map, timeline → Více) · src/breakpoints.ts isTabletOrMobile (≤ 1024 px), isPhoneBar, MQ_PHONE_LANDSCAPE · src/ui/bottom-sheet.ts blok 5 (Pohled: fan, map, timeline; rodRow jen isPhoneBar, ne timeline/map/table; fullscreenRow jen isTabletOrMobile, na šířku čtvrtá dlaždice) · src/ui/fullscreen.ts fullscreenOffer (fullscreenEnabled → enter/exit; iOS a ne standalone → ios-hint; jinak nic), toggleFullscreen (odmítnutí: okno beze změny) · src/file-copy.ts isIosDevice · src/pwa.ts isStandaloneDisplay · strings.ts mobileMenu.fullscreen, fullscreenExit, fullscreenIos, fullscreenIosText, menu.sectionView, viewModeSwitch.* · commit bb5e4d12 (dřív bb-view-timeline a v Pohledu Tabulka) · dirigent:spec/082-tester-3.28 K1.1, K1.3 · prace/1112-app-tester-328-telefon · 3.33.0: app:539a937f src/ui/bottom-sheet.ts browseSheetRow, showMoreMenuSheet (browse), index.html body.browse-mode .bottom-bar-fab · dirigent:spec/153 K2.2 -->
 
 <a id="A9.6"></a>
 ## A9.6 The minimap and the tree legend fold away
@@ -345,9 +352,135 @@ The keys of the app's main window on a computer. On a Mac ⌘ holds instead of C
 - **Limits:**
   - with a dialog open only Esc and the dialog's keys hold;
   - in a browser tab ⌘1 / Ctrl+1 is usually taken by the browser (the first tab);
+  - from app 3.33.0 in view mode Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y and Delete or Backspace on a card change nothing and
+    show **The tree does not change in view mode.** with **Edit**; Ctrl+S in one's own app still saves to a file
+    ([A9.9](#A9.9));
   - the Table, the windows and the dialogs have keys of their own, at their rules (for example
     [A6.7.15](A6-views.md#A6.7.15), [A11](A11-lists-of-people.md)).
 - **Controls:** the keyboard; the app has no overview of the keys, the tooltip of ⌂ names its key.
 - **Since:** app 3.30.0 (the overview; each key holds since the version in its rule, H and ⌘1 / Ctrl+1 since 3.30.0)
 
-<!-- zdroj: app:401eaca4 src/ui/misc.ts keydown (Esc a dialogStack; dialog otevřený → return; Alt+←/→ goBack/goForward, v Tabulce ne; Ctrl/⌘+F a „/“ toolbarSearchPicker.focusInput; ⌘S / Ctrl+S saveTreeCopy, ne isViewMode/isLocked; defaultFocusKey H a mod1 + defaultFocusKeyHeld; typing → return; Ctrl/⌘+Z, Shift+Z, Y; Delete/Backspace confirmDelete jen family/descendants, ne isReadOnly, ne isPersonLocked; + = − 0 ZoomPan) · app:b6df0770 spec 111 §6, §8 (přehled v aplikaci ne) -->
+<!-- zdroj: app:401eaca4 src/ui/misc.ts keydown (Esc a dialogStack; dialog otevřený → return; Alt+←/→ goBack/goForward, v Tabulce ne; Ctrl/⌘+F a „/“ toolbarSearchPicker.focusInput; ⌘S / Ctrl+S saveTreeCopy, ne isViewMode/isLocked; defaultFocusKey H a mod1 + defaultFocusKeyHeld; typing → return; Ctrl/⌘+Z, Shift+Z, Y; Delete/Backspace confirmDelete jen family/descendants, ne isReadOnly, ne isPersonLocked; + = − 0 ZoomPan) · app:b6df0770 spec 111 §6, §8 (přehled v aplikaci ne) · 3.33.0: app:33079eb9 src/ui/misc.ts Delete/Backspace isBrowse → guardEdit, performUndo, performRedo guardEdit -->
+
+<a id="A9.9"></a>
+## A9.9 View mode
+
+**View mode** shows the tree as a finished family tree to read: without editing, checks and research actions. The
+tree's data do not change by it. The mode is not data protection, only a simpler view; the living are protected in
+outputs by protecting living people ([S11](S11-protecting-living-people.md)).
+
+- **Limits:**
+  - hidden editing: adding, editing, deleting and dragging a person, **＋** on the cards and on the bottom bar, **Undo**
+    and **Redo**, editing houses, sources, materials and lists, import, dropping a file, merging and in the tree
+    switcher **New tree** and **Manage trees** (only the trees to switch to stay). The form for editing a person does
+    not open; editing a row in the Table opens the reading detail ([A9.9.1](#A9.9.1));
+  - hidden checks and their marks: the **Tree check** does not open, not by a key or a link either
+    ([A5](A5-tree-check.md)); the cards have no marks of the state of facts, of the lock, of signals or of the agent;
+    the **Tree overview** has no sections **Where to focus** and **Data quality**; the Table has no columns of checks
+    ([A9.9.1](#A9.9.1));
+  - hidden research actions: the button and the menu **Research**, the research panel and every button that sends
+    something to the research. What the tree already has from the research stays visible; a tree that follows the
+    research live goes on following it ([A9.9.1](#A9.9.1));
+  - empty "?" cards (placeholder persons) are not drawn on the screen. Only the central person stays, and a "?" from
+    which a shown child hangs, so that no line is left without an end. Outputs (book, pages, export) have them as
+    before;
+  - the cards have the same size as in editing, so the layout of the tree does not move;
+  - a key or an action that would change the tree (Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y, Delete and Backspace on a person,
+    dropping a file) changes nothing and shows the notice **The tree does not change in view mode.** with the button
+    **Edit**: the first time at once, then at most once in 5 s ([A9.8](#A9.8));
+  - outputs stay: **Export…**, **Poster…**, **Family book**, pages, saving and printing the person page and the house
+    page, all with protecting living people as elsewhere ([S11](S11-protecting-living-people.md)). Printing from the
+    app in view mode has no marks of checks and of the agent;
+  - turning it on or off is not an edit of the tree: it is not written into the history of **Undo** and **Redo**, and
+    after **Edit** what came before can be undone.
+- **Controls:** see [A9.9.2](#A9.9.2); a file that opens in the mode by itself: [A9.9.3](#A9.9.3).
+- **Since:** app 3.33.0
+
+<!-- zdroj: app:37a1d381 src/ui/browse-mode-ui.ts (guardEdit, noticeBrowseBlocked NOTICE_GAP_MS 5000, syncBrowseState body.browse-mode), src/data.ts isBrowse, isReadOnly (isFrozen || isBrowse), beginMutation odmítá, saveData a sledování výzkumu přes isFrozen; index.html body.browse-mode (edit-only, toolbar-buttons, research-menu-wrap, add-btn, rel-link-icon, lock-icon, card-status-mark, card-signal*, card-agent*, card-done, bottom-bar-fab) · 33079eb9 klávesy a upuštění (misc.ts keydown guardEdit, research-ui.ts initFileDrop) · 1781fd61 src/layout/pipeline/placeholders.ts (bez „?“ kromě fokusu a „?“ s vybraným dítětem), renderer.ts (velikost karet beze změny) · ae207f3a tree-health-dialog-ui.ts (guardEdit check), tree-overview.ts BROWSE_HIDDEN focus, quality · 9f7f3641 src/ui/browse-screens-ui.ts (beforeprint view-mode-print) · tree-management.ts updateTreeSwitcher (jen stromy) · strings.ts viewMode.blocked, viewMode.edit, viewMode.browseDesc · CHANGELOG.cs.md 3.33.0 „Darovat rodokmen a Prohlížení“ · dirigent:spec/153 K1.1–K1.5 -->
+
+<a id="A9.9.1"></a>
+### A9.9.1 What stays to read
+
+In place of editing there are things to read.
+
+| Place | In view mode |
+|---|---|
+| a click on a card, Enter or space on a card, a long press; **Person details** in the Fan | the **reading detail of the person** instead of the person menu: a header as on the person page (portrait or initials, name, facts), the first one or two whole sentences of the story (220 characters at most) with **Read more**, the parents, the husband, wife or partner and the children (a click on a name focuses that person) and the button **Person page**. Under them **Focus**, **Story**, **Sources** and **Materials** with a count (only when the person has some), **Find relationship…**, **What the research knows** (only when the research keeps something about the person) and the rows that change only the view (parents, siblings, children and further partners here, selection). Without **Edit**, **Research ›**, archives, **Add to list**, **Give a family tree…**, marks and the person check. On a computer and a tablet a floating panel next to the card, on a phone a sheet; Esc closes it |
+| the person page ([A7.6](A7-book-pages-and-export.md#A7.6)) | without **Edit**, changing the portrait and the crop, without the research's buttons, **Awaiting action · N ›**, the mark of a difference from the research and **Person check ›**. The section **For researchers** stays as text. In one's own app **Give a family tree…** stays (a gift is a new file, the tree does not change). Saving and printing as elsewhere |
+| **Sources** of a person and of the tree, the source viewer | read-only: without editing, deleting and adding a source, citing, finding the source in the research, adding a clip and material, without images from the research and reliability labels; a source's row opens the viewer read-only. **Sources** in the **Actions** menu in one's own app and in a gift and an HTML file too ([A9.9.3](#A9.9.3)), only when the tree has some source |
+| **Story** | to read: without approving a draft and comparing a new version |
+| **What the research knows** ([S3.2](S3-what-the-research-knows.md#S3.2)) | conflicts with their values and sources, hypotheses as text and the sources searched; without deciding a conflict, leaving it to the agent, the offer of hypotheses, waiting and the queue |
+| the **Actions** menu (⋯) | in this order: **View mode**, **Anniversaries**, **Lists of people…**, **Materials**, **Sources**, **Export…**, **For the family ›** (**Give a family tree…** only in one's own app, **Family book**, pages, **Poster…**, **Slideshow (TV)**), **Tree overview**, **How Strom works**, **Settings**. Without **Tree:** and **Research** |
+| the Table ([A6.7](A6-views.md#A6.7)) | without the columns of the groups **Checks** and **Reliability and research**, the completeness columns and the marks in cells; a saved view that has them only does not show them, and after **Edit** shows them again. Rows and cells cannot be edited, a view or a rule cannot be saved; columns, filters and sorting can be changed only for the moment. A click on editing a row opens the reading detail |
+| the **Tree overview** | the header and the sections except **Where to focus** and **Data quality** |
+| Houses, Materials, Map | **Houses**: ⋯ at a house offers only **House page**, without the research's questions and actions, the point of a house cannot be moved, **Save house page** stays; **Materials**: without adding, dropping, batch actions, sorting by the agent and the check chips; **Map**: without finding and confirming locations and without **Places** |
+| **Statistics**, **Anniversaries**, **Lists of people…**, the book and pages | to read and export; the book without comparing stories |
+| a tree that follows the research live ([S1.4](S1-connecting-app-and-research.md#S1.4)) | following goes on and the tree is redrawn; the research panel and the agent's marks do not show. In the **Actions** menu (on a phone in the **More** sheet) under **View mode** stands the muted sentence **The tree follows the research.** without actions |
+| an empty tree | only **The tree is empty.** and **Edit**; without adding a person, import, the sample and the research |
+| **Settings** | without the research's settings (**Research on this computer**, **Following research**, the options of the research's edge and of the view's links in **Tree view**), **History in the life timeline**, **Experimental features**, **Saved import rules**, **Encrypt data**, **Change history** and **Duplicate suggestions**. Appearance, language, cards and the fan stay |
+
+- **Limits:** on a phone in one's own app the **More** sheet in view mode has at the top the row **View mode**, then
+  what reads the tree (lists, materials, **For the family ›**, **Export…**, **Tree overview**), **View**,
+  **Statistics** and the settings; without **Undo** and **Redo**, **Tree:**, the research and import ([A9.5](#A9.5)).
+- **Controls:** as in the table.
+- **Since:** app 3.33.0
+
+<!-- zdroj: app:a39839fe src/ui/person-read-ui.ts (showPersonReadDetail, personReadHeadHtml, storyLead STORY_LEAD_MAX 220, familyHtml, detailAsSheet MQ_MOBILE/MQ_PHONE_LANDSCAPE), src/ui/context-menu.ts getPersonMenuActions větev isBrowse (focus, story, sources, materials, relationship, research-knows, inPlace, rodRows), showContextMenu → showPersonReadDetail, bottom-sheet.ts showPersonBottomSheet(read), keyboard-access.ts, fan-view.ts · 73ab67d1 src/person-page.ts ctx.browse (bez differs, waiting, health, researchItems), person-page-ui.ts (Darovat ve vlastní aplikaci) · 73ab67d1, dbc7bdbe src/ui/sources.ts, person-sources-ui.ts (bez Najít pramen, štítků spolehlivosti, citační lišty), čtečka vyprávění bez schválení a porovnání · 37371241 src/ui/person-research-ui.ts (bez akcí), research-actions-ui.ts, research-ui.ts (sledování běží, bez live-panel), index.html #actions-browse-follow, viewMode.follows · ae207f3a + e8557654 src/ui/table-view/table-columns.ts checkColumn (checks, rel, *Comp), columnKept, table-ui.ts (bez Úplnosti, Pokrytí, uložení pravidla; úprava řádku → detail) · 9f7f3641 tree-management.ts syncBrowseActionsMenu (Výročí · Seznamy · Materiály · Prameny) · 2a20cbd5 isSourcesMenuOffered (i soubor v režimu, vw-file-row) · 42682773 sources.ts sourcesReadOnly (isReadOnly: bez tužky, koše, Přidat pramen, obrázků z výzkumu, řádku rozdělení), showAddSourceModal/showEditSourceModal canEditSources, index.html body.browse-mode #research-menu-row, #actions-tree-wrap, #actions-export-reminder; houses-ui.ts, materials-window.ts, map-ui.ts, story-compare-ui.ts · index.html #vw-empty viewMode.empty, body.browse-mode #settings-modal (research-edge-settings, view-links-settings, history-*, settings-group-research-live, -follow, settings-experiments, merge-rules-row, encryption-toggle, audit-log-toggle, suggest-duplicates-toggle) · 539a937f + 8d026704 bottom-sheet.ts showMoreMenuSheet (browse, readTree, sheet-stats, sheet-browse-follow) · strings.ts viewMode.readMore, personPage.menu, contextMenu.*, treeOverview sekce focus, quality, table skupiny checks, rel · dirigent:spec/153 K1.1–K1.4 -->
+
+<a id="A9.9.2"></a>
+### A9.9.2 Turning it on and off
+
+In one's own app the mode is turned on for one tree, and the tree remembers it. Another tree opens in its own state.
+
+- **Turning on:** in the **Actions** menu (⋯) the first row **View mode** with the description “The tree read-only: no
+  editing, checks or research actions.”; in **Settings › Tree view** the first row **View mode for this tree**
+  (“Applies to the tree “…”.”); on a phone in the **More** sheet the row **View mode** under **Undo** and **Redo**.
+  All three places show the same state. After turning it on, the notice **View mode on – editing, checks and research
+  actions are hidden.**
+- **State in the bar:** a tag with an eye **View mode** and next to it **Edit**. A click on the tag opens a bubble
+  with the description and **Edit**. On a phone the bar has only the eye; a tap opens the sheet **View mode** with
+  **Edit**.
+- **Turning off:** **Edit** with one click, without a password and without a confirmation; also the row **View mode**
+  in the **Actions** menu, in the **More** sheet or in Settings, and **Edit** in the notice. Then the notice
+  **Editing on.**
+- **Limits:**
+  - it is not offered in the sample tree (the tag **Sample**, [S9](S9-trying-the-sample.md)), which is meant to show
+    editing too;
+  - it is switched only in the main window. A view in a separate window ([A6.8](A6-views.md#A6.8)) takes over the
+    state of the main window;
+  - it is not offered in saved HTML without the switch ([A7.7](A7-book-pages-and-export.md#A7.7)); such a file is
+    read-only until it is saved into the browser (the bar **File read-only for now**).
+- **Controls:** app: **Actions › View mode**; **Settings › Tree view › View mode for this tree**; phone: **More › View
+  mode**; bar: **Edit**.
+- **Since:** app 3.33.0
+
+<!-- zdroj: app:37a1d381 src/tree-manager.ts isViewModeTree, setViewModeTree (TreeMetadata.viewMode, mimo historii Zpět), src/ui/browse-mode-ui.ts browseOffered (ne SettingsManager.isReadOnly, ne ukázka treeSampleKind, soubor jen s isBrowseFromFile), setBrowse, leaveBrowse, showBrowseStateBubble (na telefonu showBrowseStateSheet), syncBrowseSettingRow; index.html #actions-browse-row, #view-mode-tree-row, #vw-mode-group, #vw-edit-btn · 539a937f bottom-sheet.ts browseSheetRow (pod Zpět/Znovu, v režimu první), showBrowseStateSheet · src/windows/satellite.ts, window-registry.ts (stav hlavního okna) · strings.ts viewMode.browse, browseDesc, edit, onToast, offToast, settingLabel, settingHint, settingTree, banner, settings.groupTree · dirigent:spec/153 K2.2–K2.4, rozhodnutí 28. 11. -->
+
+<a id="A9.9.3"></a>
+### A9.9.3 A gift and an HTML file in view mode
+
+The app in a gift ([A7.9](A7-book-pages-and-export.md#A7.9)) always opens in view mode, saved HTML
+([A7.7](A7-book-pages-and-export.md#A7.7)) only with the switch **Open in view mode** on.
+
+- **Welcome** of a file that sends a family tree: **Add what I know** (goes to editing) and the main **Browse** (stays
+  in the mode), under them **Changes stay in this browser only.**
+- **Edit** (in the bar, in the bubble and in the notice) has at a file the tip **Changes stay in this browser only.**
+  It saves the tree into this browser as a new tree without view mode and turns editing on (**Editing on. Changes
+  stay in this browser only.**). When a tree from the same file already is in the browser, the dialog **Tree already
+  exists** asks.
+- The state bubble (on a phone the sheet) offers at a file also **Save in this browser**: the tree is saved and view
+  mode stays with it until the recipient turns it off. The saved tree opens next time in its own state. **Go to
+  stromapp.info ↗** opens the app on the web.
+- **Limits:**
+  - at a file the bar shows neither **Only in browser** nor a linked file; the **Actions** menu has no **Give
+    a family tree…**; **Sources** are in it to read when the tree has some source ([A9.9.1](#A9.9.1));
+  - on a phone the **More** sheet of a file has **Statistics** as a row of its own under the view tiles;
+  - an older gift and a file without the switch open as before: read-only with the bar **File read-only for now** and
+    with the welcome **Just look around** / **Add what I know**.
+- **Controls:** **Export… › App with data (HTML)**: the switch **Open in view mode** (for the whole tree, the view,
+  the person and for all trees; not at a quick save). The default is off and it is not remembered: each time the
+  dialog opens it is off. **Give a family tree…** has no switch; in the step **Preview and create** the app has “The
+  app opens in view mode; editing can be turned on with Edit.”
+- **Since:** app 3.33.0
+
+<!-- zdroj: app:37a1d381 src/types.ts EmbeddedDataEnvelope.viewMode, src/data.ts handleEmbeddedData browseFromFile, importAllEmbeddedTrees keepBrowse · 539a937f src/export.ts buildFocusAppBlob (viewMode: true vždy), exportApp, exportFocusAsApp, exportAllAsApp viewMode · src/ui/encryption-ui.ts setupExportViewMode (jen html a ne quick, vždy aria-checked false), readExportViewMode · src/ui/import-export.ts · src/ui/gift-tree-ui.ts review.appBrowse (část app) · src/ui/share-ui.ts syncShareWelcomeBrowse · src/ui/app-mode.ts initViewMode (isBrowseFromFile → bez showViewModeBanner), stayWithFile (showExistingExportDialog), importAsNew · src/ui/browse-mode-ui.ts leaveBrowse, saveBrowseFileHere, showBrowseEditHint · index.html body.browse-mode.browse-file (#unsaved-copy-indicator, #file-link-indicator) · 2a20cbd5 tree-management.ts isSourcesMenuOffered + vw-file-row (Prameny i v souboru), bottom-sheet.ts showMoreMenuSheet sheet-stats (viewMode && browse), index.html body.view-mode.browse-file .vw-file-row · strings.ts viewMode.exportSwitch, exportHint, localOnly, offToastLocal, saveHere, goOnline, banner, share.welcomeBrowse, welcomeEdit, welcomeView, giftTree.review.appBrowse, viewMode.existingTitle · dirigent:spec/153 K2.1, K2.3 -->

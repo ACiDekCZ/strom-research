@@ -9,6 +9,7 @@ import path from "node:path";
 import { register, type Typed } from "../cli/registry.ts";
 import type { Context } from "../cli/context.ts";
 import { counted, lines, moreLine, paginate, runs, runsArg, shellArg, table, truncate } from "../cli/format.ts";
+import { textBeyondWait } from "../core/againwaitfix.ts";
 import { notFound, UsageError } from "../core/errors.ts";
 import type { Clip, Input, Media, RecordSet, Region, Repository, Source, Task } from "../core/model.ts";
 import { makeNote, makeNotes } from "../core/actions.ts";
@@ -33,10 +34,11 @@ import { workingCopyOf } from "../core/material.ts";
 import { makeThumb, THUMB_SIZES } from "../core/thumbs.ts";
 import { batchPath } from "../core/batches.ts";
 import { fileBy, handFiles, taskForFile, taskPeople } from "../core/taskfiles.ts";
-import { askedNow, bookFolders, bookTimes, folderFiles, handedImages, inboxState, inboxWaitOf, inboxWaits, numberBookFiles, numberFiles, numbersForTask, registeredImages, type Numbered, SETTLE_MS, unsettled, webWaitBook, DOWNLOADING, folderBusy, STALLED_MS, asideFiles, type AsideFile, type InboxWait } from "../core/inboxwait.ts";
+import { againPending, awaitedMissing, askedNow, bookFolders, bookTimes, folderFiles, handedImages, inboxState, inboxWaitOf, inboxWaits, numberBookFiles, numberFiles, numbersForTask, registeredImages, type Numbered, SETTLE_MS, unsettled, webWaitBook, DOWNLOADING, folderBusy, STALLED_MS, asideFiles, type AsideFile, type InboxWait } from "../core/inboxwait.ts";
 import { formatOf } from "../image/index.ts";
 import { pdfScans } from "../image/pdf.ts";
 import { readableFile } from "../core/readable.ts";
+import { countUnknownAfterSave, liveBook } from "../core/books.ts";
 import { HELD_AFTER_MS, PLAN_TTL_MS, STOPS_FILE, TAKEN_KEEP_MS, findDownload, loadPlans, loadSaves, loadStops, noteSave, noteStop, parseRangeResult, rangeScript, saveScript, savePagesScript, SAVE_PAGES_MAX, storeSaves, storeStops, waitFileBase, type RangeItem, type RangeStop, type SaveRecord } from "../core/browser.ts";
 import { bookOn, browserGate, hostBlocked, netDirOf, otherWay, type WebGate } from "../core/webgate.ts";
 import { allows, browserRangeOf } from "../core/terms.ts";
@@ -46,6 +48,7 @@ import { browserKept, withoutBrowserReason } from "../core/browserhelp.ts";
 import { goesAhead } from "../core/queue.ts";
 import { localDayOf } from "../core/readers.ts";
 import { scanLikeness } from "../core/samescan.ts";
+import { sourceImage } from "../core/sourcefields.ts";
 import { backAfterQuiet, quietMinutes, settled, settlesAt } from "../core/inboxsettle.ts";
 import { entriesOf, entriesText, fileName, sheetNamed } from "../core/scannames.ts";
 import { partOf } from "../core/findpart.ts";
@@ -190,7 +193,7 @@ export function wakeWaiting(tree: Tree, recordset: string, count: number, o: { e
     for (const t of tree.list<Task>("task").filter((t) => t.state === "waiting" && t.id !== o.except && wakes(t, recordset))) {
       const want = t.awaits ? (parseImageList(t.awaits.images) ?? []) : [];
       // a part of the images asked for: it waits on for the rest (one saved once more: for its new copy)
-      if (want.some((n) => !have.has(n) || pending.has(`${t.id}:${n}`))) continue;
+      if (awaitedMissing(tree, t, want, { have, pending }).length) continue;
       // what it asked for, for the session that takes it up
       const note = `${counted(count, "image")} of ${recordset} registered${t.awaits ? ` (it waited for images ${t.awaits.images})` : ""}`;
       // the person's own images of a task that waited for them: ahead in the queue, once (a letter, the family: never)
@@ -206,14 +209,6 @@ export function wakeWaiting(tree: Tree, recordset: string, count: number, o: { e
     }
   }
   return woken;
-}
-
-/**
- * The images saved once more (strom media save --again) whose new copy was not taken yet, as "T0007:40": registered,
- * yet what their task waits for.
- */
-function againPending(tree: Tree): Set<string> {
-  return new Set(loadSaves(tree.root).filter((r) => r.again && r.taken === undefined).map((r) => `${r.task}:${r.n}`));
 }
 
 /** What strom took of a folder of the shared inbox a task waits on. */
@@ -310,13 +305,15 @@ function takeWaitingNow(tree: Tree, shared: string, o: { now?: number; folder?: 
     const asked = ws.some((x) => x.want?.length) ? [...new Set(ws.flatMap((x) => x.want ?? []))].sort((a, b) => a - b) : undefined;
     const before = registeredImages(tree, w.recordset);
     const numbered = numberFiles(files, asked, before, w.recordset, bookTimes(tree, w.recordset), { quiet: settled(tree, dir, files, ws, o.now) });
+    // of what they asked for, what is missing: not registered, or saved once more and its new copy not here (awaitedMissing)
+    const lacking = () => (asked ?? []).filter((n) => !before.has(n) || ws.some((x) => awaitedMissing(tree, x.task, [n], { have: before }).length));
     if ("problem" in numbered) {
-      out.push({ ...base, added: [], woken: [], missing: (asked ?? []).filter((n) => !before.has(n)), problem: numbered.problem });
+      out.push({ ...base, added: [], woken: [], missing: lacking(), problem: numbered.problem });
       continue;
     }
     // named not by the images' numbers (entries, as many otherwise): in the folder's order once it settled (K1.3)
     if ("later" in numbered) {
-      out.push({ ...base, added: [], woken: [], missing: (asked ?? []).filter((n) => !before.has(n)), later: settlesAt(tree, dir, files, ws) ?? 0 });
+      out.push({ ...base, added: [], woken: [], missing: lacking(), later: settlesAt(tree, dir, files, ws) ?? 0 });
       continue;
     }
     // what lies there unnumbered (000.jpg) stays, never holding back the rest (K1.1)
@@ -334,7 +331,7 @@ function takeWaitingNow(tree: Tree, shared: string, o: { now?: number; folder?: 
       added: r.added.map((m) => m.image).filter((n): n is number => n !== undefined),
       ...(numbered.by === "order" ? { byOrder: true } : {}),
       woken: r.woken,
-      missing: (asked ?? []).filter((n) => !after.has(n) || ws.some((x) => pending.has(`${x.task}:${n}`))),
+      missing: (asked ?? []).filter((n) => !after.has(n) || ws.some((x) => awaitedMissing(tree, x.task, [n], { have: after, pending }).length)),
       ...(r.copies.length ? { copies: r.copies } : {}),
       ...(r.aside.length ? { aside: r.aside.map((a) => asideLine(w, a, tree)) } : {}),
       ...(r.replaced.length ? { replaced: r.replaced } : {}),
@@ -656,7 +653,21 @@ export function asideLine(t: { recordset: string }, a: SetAside, tree?: Tree): s
   return `the file for image ${a.image} of ${t.recordset} is the same scan as ${a.same} (${as}), registered already — not taken, set aside as ${a.file}: one of the two numbers is wrong (the image of ${a.same} renumbered, or the file named by its own number)`;
 }
 
-/** The saves once more (strom media save --again) of these images of a book: taken now. How many. */
+/**
+ * A task's awaits.again once it waits for `want` of `recordset`: what it had (of that book, among `want`) with `more`
+ * saved once more now — "23–25" as `images` writes them; none: undefined.
+ */
+function againOf(t: Task, recordset: string, want: readonly number[], more: readonly number[]): string | undefined {
+  const had = t.awaits?.recordset === recordset && t.awaits.again ? (parseImageList(t.awaits.again) ?? []) : [];
+  const all = [...new Set([...had, ...more])].filter((n) => want.includes(n)).sort((x, y) => x - y);
+  return all.length ? runs(all) : undefined;
+}
+
+/**
+ * The saves once more (strom media save --again) of these images of a book: taken now — and out of the waits of the
+ * tasks waiting for them (awaits.again): their new copy came, or the same scan again (nothing sharper to have). How
+ * many saves.
+ */
 function settleAgain(tree: Tree, recordset: string, numbers: number[]): number {
   if (tree.dryRun) return 0;
   const saves = loadSaves(tree.root);
@@ -669,7 +680,25 @@ function settleAgain(tree: Tree, recordset: string, numbers: number[]): number {
     return { ...was, taken: now };
   });
   if (n) storeSaves(tree.root, next);
+  clearAgain(tree, recordset, numbers);
   return n;
+}
+
+/** These images of a book out of awaits.again of the tasks waiting for them: their new copy is here. */
+function clearAgain(tree: Tree, recordset: string, numbers: readonly number[]): void {
+  if (tree.dryRun || !numbers.length) return;
+  for (const t of tree.list<Task>("task")) {
+    if (t.state !== "waiting" || !t.awaits?.again || liveBook(tree, t.awaits.recordset)?.id !== (liveBook(tree, recordset)?.id ?? recordset)) continue;
+    const had = parseImageList(t.awaits.again) ?? [];
+    const came = had.filter((n) => numbers.includes(n));
+    if (!came.length) continue;
+    update<Task>(tree, t.id, "task", (x) => {
+      if (!x.awaits) return x;
+      const rest = (parseImageList(x.awaits.again ?? "") ?? []).filter((n) => !numbers.includes(n));
+      const { again: _a, ...awaits } = x.awaits;
+      return { ...x, awaits: rest.length ? { ...awaits, again: runs(rest) } : awaits };
+    }, { op: "task.wait", summary: `${t.id} wait: the new copy of image${came.length > 1 ? "s" : ""} ${runs(came)} of ${recordset} came` });
+  }
 }
 
 /**
@@ -992,7 +1021,7 @@ function takeNumbered(tree: Tree, shared: string, t: Task, w0: InboxWait, dir: s
   const after = tree.get<Task>(t.id)!;
   const reg = registeredImages(tree, w.recordset);
   const want = w.want ?? [];
-  const missing = want.filter((n) => !reg.has(n));
+  const missing = awaitedMissing(tree, after, want, { have: reg });
   const have = want.length ? want.length - missing.length : handedImages(tree, after, w.recordset).length + folderFiles(dir).length;
   return {
     task: t.id,
@@ -1020,7 +1049,7 @@ function stillWaiting(tree: Tree, recordset: string | undefined): string[] {
     .list<Task>("task")
     .filter((t) => t.state === "waiting" && t.awaits?.recordset === recordset)
     .map((t) => {
-      const missing = (parseImageList(t.awaits!.images) ?? []).filter((n) => !have.has(n) || pending.has(`${t.id}:${n}`));
+      const missing = awaitedMissing(tree, t, parseImageList(t.awaits!.images) ?? [], { have, pending });
       return `${t.id} still waits for images ${runs(missing)} of ${recordset} (it asked for ${t.awaits!.images}) — it comes back once they are there`;
     });
 }
@@ -1060,7 +1089,8 @@ export function heldSaves(tree: Tree, shared: string, downloads: string, now = D
     // a tab of the agent's shows it (the hook let it go there), or an image after it in the list came already
     if (r.paged) {
       const shown = pageShownSince(tree.root, r.url, r.at);
-      const later = saves.some((o) => o.paged && o.task === r.task && o.recordset === r.recordset && o.at === r.at && (o.order ?? 0) > (r.order ?? 0) && (o.taken !== undefined || registeredImages(tree, o.recordset).has(o.n) || !!findDownload(downloads, o.file).file));
+      // (one saved once more came when its new copy did: the old one registered is no sign its page was opened)
+      const later = saves.some((o) => o.paged && o.task === r.task && o.recordset === r.recordset && o.at === r.at && (o.order ?? 0) > (r.order ?? 0) && (o.taken !== undefined || (!o.again && registeredImages(tree, o.recordset).has(o.n)) || !!findDownload(downloads, o.file).file));
       if (!later && (shown === undefined || now - shown < HELD_AFTER_MS)) continue;
     }
     // its page refused by the hook and nothing of its site let through since: the script never ran — nothing held back
@@ -1154,12 +1184,23 @@ export function saveBookOf(tree: Tree, t: Task, w: InboxWait | undefined, at: st
 /** What the agent is told of an image its browser held back. */
 function heldLine(ctx: Context, h: SaveRecord, downloads: string): string {
   const since = new Date(h.at).toTimeString().slice(0, 8);
+  const tree = ctx.tree();
+  const t = tree.get<Task>(h.task);
+  const waits = t?.awaits?.images;
+  // what its wait holds is said as its wait; only images its text names beyond it are to be added (N1, 1126)
+  const text = t ? textBeyondWait(tree, t) : undefined;
+  const save = (them: string) => `strom media save ${h.task} --image ${them} --recordset ${h.recordset} --at <their pages> [--again]`;
+  const rest = !text
+    ? `${waits ? `It waits for images ${waits}; any` : "Any"} image it needs beyond those: add them now — ${save("<them>")} — and run no script of them until the person allowed the downloads; go on with other work.`
+    : text.beyond.length
+      ? `Its wait holds images ${waits}; its text names images ${runs(text.beyond)} too, not in its wait yet: add them now — ${save(runsArg(text.beyond))} — and run no script of them until the person allowed the downloads; go on with other work.`
+      : `Its wait (images ${waits}) holds every image its text names: nothing more to save for it now; go on with other work.`;
   return (
     `⚠ image ${h.n} of ${h.recordset} (${h.task}): nothing came into ${ctx.display(downloads)} since strom media save gave its script (${since}). ` +
     `The script answered "strom-result ${h.n}:200:…": the browser held the file back — Chrome saves one file of a site by itself and the next only once the person allows ${h.host} to download several files ` +
     `in the browser profile your browser tool works in — each profile of a browser (and each browser) has its own permission, one given in another does not count ` +
     `(once: the icon at the right end of the address bar, or the site's settings → Automatic downloads). Tell the user exactly that; it is the person's permission — never change the browser's settings yourself, never save the image another way. ` +
-    `${h.task} waits for it meanwhile and what waits says it to the person; go on with other work. Once allowed: strom media save ${h.task} --image ${h.n} --at ${h.url}, its script in that tab again, then strom media add --inbox --waiting. ` +
+    `${h.task} waits for it meanwhile and what waits says it to the person. ${rest} Once allowed: strom media save ${h.task} --image ${h.n} --at ${h.url}, its script in that tab again, then strom media add --inbox --waiting. ` +
     `The script answered anything else: tell the user what it said. The browser saves elsewhere: strom config set browser.downloads <folder>.`
   );
 }
@@ -1366,10 +1407,12 @@ function saveRange(ctx: Context, tree: Tree, t: Task, opts: Record<string, unkno
   const images = runs(want);
   const lang = tree.lang;
   const wasHeld = loadSaves(tree.root).some((r) => r.task === t.id && r.held);
-  const was = t.state === "waiting" && t.awaits?.images === images && !wasHeld;
+  const againNow = againOf(t, b.id, want, []);
+  const was = t.state === "waiting" && t.awaits?.images === images && t.awaits.again === againNow && !wasHeld;
   if (!was && !tree.dryRun)
     update<Task>(tree, t.id, "task", (x) => {
-      const next: Task = { ...x, state: "waiting", waitingOn: phrase(lang, "browser.wait", { images, book: `${b.id} ${b.title}`, url: u.href }), awaits: { recordset: b.id, images, folder: inboxFolderFor(b) }, ...(x.where.includes(b.id) ? {} : { where: [...x.where, b.id] }) };
+      const again = againOf(x, b.id, want, []);
+      const next: Task = { ...x, state: "waiting", waitingOn: phrase(lang, "browser.wait", { images, book: `${b.id} ${b.title}`, url: u.href }), awaits: { recordset: b.id, images, folder: inboxFolderFor(b), ...(again ? { again } : {}) }, ...(x.where.includes(b.id) ? {} : { where: [...x.where, b.id] }) };
       for (const k of ["awaitsCheck", "awaitsPermission", "wait", "sent", "parkedUntil", "parkedReason"] as const) delete next[k];
       return next;
     }, { op: "task.wait", summary: `${t.id} wait: images ${runs(items.map((i) => i.n))} of ${b.id} through the agent's browser` });
@@ -1460,10 +1503,13 @@ function saveSeveral(ctx: Context, tree: Tree, t: Task, ns: number[], ats: strin
   const images = runs(want);
   const lang = tree.lang;
   const wasHeld = loadSaves(tree.root).some((r) => r.task === t.id && r.held);
-  const was = t.state === "waiting" && t.awaits?.images === images && !wasHeld;
+  // the images saved once more: what the task waits for is their new copy (awaits.again), never the one registered
+  const againNow = againOf(t, b.id, want, already);
+  const was = t.state === "waiting" && t.awaits?.images === images && t.awaits.again === againNow && !wasHeld;
   if (!was && !tree.dryRun)
     update<Task>(tree, t.id, "task", (x) => {
-      const next: Task = { ...x, state: "waiting", waitingOn: phrase(lang, "browser.wait", { images, book: `${b.id} ${b.title}`, url: urls[0]!.href }), awaits: { recordset: b.id, images, folder: inboxFolderFor(b) }, ...(x.where.includes(b.id) ? {} : { where: [...x.where, b.id] }) };
+      const again = againOf(x, b.id, want, already);
+      const next: Task = { ...x, state: "waiting", waitingOn: phrase(lang, "browser.wait", { images, book: `${b.id} ${b.title}`, url: urls[0]!.href }), awaits: { recordset: b.id, images, folder: inboxFolderFor(b), ...(again ? { again } : {}) }, ...(x.where.includes(b.id) ? {} : { where: [...x.where, b.id] }) };
       for (const k of ["awaitsCheck", "awaitsPermission", "wait", "sent", "parkedUntil", "parkedReason"] as const) delete next[k];
       return next;
     }, { op: "task.wait", summary: `${t.id} wait: images ${runs(ns)} of ${b.id} through the agent's browser, a page each` });
@@ -1510,7 +1556,7 @@ function saveRangeResult(ctx: Context, tree: Tree, t: Task, line: string) {
   const stop = got.find((g) => g.status !== 200);
   if (!stop)
     return {
-      text: lines(`${t.id} · images ${runs(saved.map((g) => g.n))} saved by your browser — strom media add --inbox --waiting takes them`),
+      text: lines(`${t.id} · images ${runs(saved.map((g) => g.n))} saved by your browser — strom media add --inbox --waiting takes them`, countUnknownAfterSave(tree, rec.recordset)),
       data: { task: t.id, saved: saved.map((g) => g.n), then: "strom media add --inbox --waiting" },
     };
   const host = rec.host;
@@ -1859,7 +1905,8 @@ function imageGroups(args: string[], seq: Typed[] | undefined): ImageGroup[] | u
   const bare = groups.find((g) => !g.parts.length);
   if (bare)
     throw new UsageError(`${groupLabel(bare)} has no --${kind} of its own: each --${kind} is of the image named before it`, {
-      hint: `${form} (the same parts of every image: all of them after the last image)`,
+      // a whole view of one image and a part of another (a live run's try, 2026-11-25): two calls, --whole is of all
+      hint: `${form} (the same parts of every image: all of them after the last image) — the image whole: a call of its own, strom media view ${groupLabel(bare)}`,
       code: "view.crop-missing",
     });
   return groups;
@@ -2152,6 +2199,112 @@ function citesOffer(tree: Tree, copies: Media[], image: Media): string[] {
   });
 }
 
+/** One image's number as strom media renumber sets it right (spec 148): the record, its number before, its number now. */
+interface Renumber {
+  media: Media;
+  from: number;
+  to: number;
+}
+
+/**
+ * The images and their numbers strom media renumber is given ("M0012=10", "B0001:9=10" — the image of that number
+ * now), each once, each of a record set, none withdrawn.
+ */
+function renumbersOf(tree: Tree, args: string[]): Renumber[] {
+  if (!args.length) throw new UsageError("name the images and their numbers: M…=n", { hint: 'strom media renumber M0001=10 --reason "…"' });
+  const all = tree.list<Media>("media");
+  const out: Renumber[] = [];
+  for (const arg of args) {
+    const m = /^\s*([^=\s]+)\s*=\s*(\d+)\s*$/u.exec(arg);
+    if (!m) throw new UsageError(`"${arg}" is no image and its number: M…=n`, { hint: 'strom media renumber M0001=10 M0002=9 --reason "…"', code: "media.renumber.arg" });
+    const at = /^([Bb]\d+):(\d+)$/u.exec(m[1]!);
+    let media: Media | undefined;
+    if (at) {
+      const b = requireRecord<RecordSet>(tree, at[1]!, "recordset").id;
+      media = imageOfRef(all, b, Number(at[2]));
+      if (!media) throw notRegistered(tree, b, Number(at[2]));
+    } else media = requireRecord<Media>(tree, m[1]!, "media");
+    if (out.some((r) => r.media.id === media.id)) throw new UsageError(`${media.id} is named twice`, { hint: "each image once, with its one number" });
+    if (media.retracted) throw new UsageError(`${media.id} is retracted: no view, part or excerpt uses it, its number counts nowhere`, { hint: `strom media show ${media.id}` });
+    if (!media.recordset || media.image === undefined) throw new UsageError(`${media.id} is of no record set: it has no number to set right`, { hint: `strom media show ${media.id}` });
+    out.push({ media, from: media.image, to: Number(m[2]) });
+  }
+  return out;
+}
+
+/** What a renumbering leaves at an image's old number: the parts and other copies of it not named (spec 148 K1.5). */
+interface RenumberLeft {
+  id: string;
+  image: number;
+  recordset: string;
+  /** A part of the image (where it is on the whole image), else another copy of the whole image. */
+  part?: Region;
+  /** The image it was with, renumbered; the whole image at its number after it (none: only parts there). */
+  was: string;
+  with?: string;
+}
+
+/**
+ * The image of each record set at each number after a renumbering: two different scans at one number are refused
+ * (spec 148 K1.4) — another image there or named to it too, unless strom tells the files the same scan (a copy).
+ */
+function renumberClash(shared: string, all: Media[], set: Renumber[]): UsageError | undefined {
+  const after = (x: Media) => set.find((r) => r.media.id === x.id)?.to ?? x.image;
+  const checked = new Set<string>();
+  for (const r of set) {
+    if (r.media.part || r.to === r.from) continue;
+    const there = all.filter((x) => x.id !== r.media.id && !x.retracted && !x.part && x.recordset === r.media.recordset && after(x) === r.to);
+    for (const o of there) {
+      const pair = [r.media.id, o.id].sort().join("-");
+      if (checked.has(pair)) continue;
+      checked.add(pair);
+      const a = path.join(shared, r.media.file);
+      const b = path.join(shared, o.file);
+      const here = fs.existsSync(a) && fs.existsSync(b);
+      if (here && scanLikeness(a, b) === "same") continue;
+      const named = set.some((x) => x.media.id === o.id);
+      return new UsageError(
+        `image ${r.to} of ${r.media.recordset} would be two scans: ${r.media.id} and ${o.id} (${named ? `named to ${r.to} too` : `image ${r.to} now`}) — ${here ? "strom tells them apart: not the same scan" : "not compared: a file is not here"}`,
+        {
+          hint: `${named ? "" : `${o.id} is wrongly numbered too: name it in the same command (strom media renumber ${r.media.id}=${r.to} ${o.id}=<its number> --reason "…"); `}it is another book's image: strom media retract ${o.id} --reason "…"; compare them: strom media view ${r.media.id} ${o.id}`,
+          code: "media.renumber.other-scan",
+          params: { image: String(r.to), recordset: r.media.recordset!, media: r.media.id, other: o.id },
+        },
+      );
+    }
+  }
+  return undefined;
+}
+
+/** The parts and copies of each renumbered image's old number not named: they stay there (said, never moved unasked). */
+function renumberLeft(all: Media[], set: Renumber[]): RenumberLeft[] {
+  const after = (x: Media) => set.find((r) => r.media.id === x.id)?.to ?? x.image;
+  const out: RenumberLeft[] = [];
+  for (const r of set) {
+    if (r.media.part || r.to === r.from) continue;
+    const b = r.media.recordset!;
+    const whole = findImage(
+      all.filter((x) => !x.part).map((x) => ({ ...x, image: after(x) })),
+      b,
+      r.from,
+    );
+    for (const x of all) {
+      if (x.id === r.media.id || x.retracted || x.recordset !== b || x.image !== r.from || set.some((s) => s.media.id === x.id)) continue;
+      if (out.some((l) => l.id === x.id)) continue;
+      out.push({ id: x.id, image: r.from, recordset: b, ...(x.part ? { part: x.part } : {}), was: r.media.id, ...(whole && whole.id !== x.id ? { with: whole.id } : {}) });
+    }
+  }
+  return out;
+}
+
+/** A part or copy a renumbering leaves at its number, said with what to do if it goes with the image. */
+function renumberLeftLine(l: RenumberLeft, set: Renumber[]): string {
+  const to = set.find((r) => r.media.id === l.was)!.to;
+  if (l.part)
+    return `part ${l.id} (${regionText(l.part)}) of image ${l.image} stays image ${l.image}${l.with ? ` — a part of ${l.with} now, not of ${l.was}` : " — with no whole image there now"}: cut from ${l.was}'s scan? name it too: ${l.id}=${to}`;
+  return `${l.id}, another copy of image ${l.image}, stays image ${l.image}: the same scan as ${l.was}? name it too: ${l.id}=${to}`;
+}
+
 register(
   {
     path: ["media", "add"],
@@ -2205,10 +2358,7 @@ register(
         const waits = inboxWaits(tree).filter((x) => x.by === "images");
         const saves = loadSaves(tree.root);
         const pending = againPending(tree);
-        const missingOf = (x: InboxWait) => {
-          const have = registeredImages(tree, x.recordset);
-          return (x.want ?? []).filter((n) => !have.has(n) || pending.has(`${x.task}:${n}`));
-        };
+        const missingOf = (x: InboxWait) => awaitedMissing(tree, x.task, x.want ?? [], { have: registeredImages(tree, x.recordset), pending });
         const own = waits.find((x) => x.task === mine);
         const ownLines: string[] = [];
         // still being written after the wait: said, never as "nothing came"
@@ -2233,10 +2383,13 @@ register(
               .join(", ")}`
           : undefined;
         const nothing = !taken.length && !held.length && !ownLines.length && !side && !writing.length;
+        // a book whose images came whole and whose count is not known: how its count is written (never the highest number)
+        const counts = [...new Set(taken.filter((x) => x.added.length).map((x) => x.recordset))].map((b) => countUnknownAfterSave(tree, b));
         return {
           text: lines(
             nothing ? (waits.length ? "nothing came: no file in the downloads folder or the folders of the waiting tasks" : "no task waits for images saved into the inbox") : undefined,
             ...takenLines(taken),
+            ...counts,
             ...writingLines,
             ...ownLines,
             ...heldMine.map((h) => heldLine(ctx, h, downloads)),
@@ -2440,6 +2593,7 @@ register(
         ...added.filter((m) => m.entries).slice(0, 10).map((m) => `  ${m.id} image ${m.image ?? "—"}: entries ${entriesText(m.entries!)} by its name`),
         leftLying.length ? `left lying (no image's number in the name): ${leftLying.slice(0, 10).join(", ")}${leftLying.length > 10 ? " …" : ""} — --image <n> for one of them, once its content says which` : undefined,
         ...stillWaiting(tree, recordset),
+        recordset && added.length ? countUnknownAfterSave(tree, recordset) : undefined,
         added[0] ? `\nlook at one: strom media view ${recordset && added[0].image !== undefined ? `${recordset}:${added[0].image}` : added[0].id} --grid` : undefined,
       );
       return { text, data: { added: added.map((m) => ({ id: m.id, image: m.image })), again, woken, clashes, copies, ...(sheets.length ? { sheets } : {}) } };
@@ -2468,7 +2622,9 @@ register(
       "\n" +
       `--image 40,41,45 (at most ${SAVE_PAGES_MAX}) with an --at each, in their order (or one address with {n} where the number\n` +
       "goes): one script for them all — open each page in turn and run the same script there (it knows the image by the\n" +
-      "tab's address), nothing between them; one strom media add --inbox --waiting after the last. Each image is still a\n" +
+      "tab's address), nothing between them; one strom media add --inbox --waiting after the last. Give every image the\n" +
+      `task needs in one call — more than ${SAVE_PAGES_MAX}: the next call right after it, before any page — so its wait holds them\n` +
+      "all and it never looks done while one is still to come (one saved once more counts once its new copy came). Each image is still a\n" +
       "page of its own, opened by you at a person's pace (strom's hook paces it): no range. Claude Code: more than 3 images —\n" +
       "this tree's subagent strom-image-saver saves them (its context stays small).\n" +
       "\n" +
@@ -2540,10 +2696,13 @@ register(
       const lang = tree.lang;
       // said held back before (its wait asks the person to allow the downloads): the wait as it is again, the script given anew
       const wasHeld = loadSaves(tree.root).some((r) => r.task === t.id && r.held);
-      const was = t.state === "waiting" && t.awaits?.images === images && !wasHeld;
+      // saved once more: what the task waits for is its new copy (awaits.again), never the one registered
+      const againNow = againOf(t, b.id, want, again ? [n] : []);
+      const was = t.state === "waiting" && t.awaits?.images === images && t.awaits.again === againNow && !wasHeld;
       if (!was && !tree.dryRun)
         update<Task>(tree, t.id, "task", (x) => {
-          const next: Task = { ...x, state: "waiting", waitingOn: phrase(lang, "browser.wait", { images, book: `${b.id} ${b.title}`, url: u.href }), awaits: { recordset: b.id, images, folder: inboxFolderFor(b) }, ...(x.where.includes(b.id) ? {} : { where: [...x.where, b.id] }) };
+          const more = againOf(x, b.id, want, again ? [n] : []);
+          const next: Task = { ...x, state: "waiting", waitingOn: phrase(lang, "browser.wait", { images, book: `${b.id} ${b.title}`, url: u.href }), awaits: { recordset: b.id, images, folder: inboxFolderFor(b), ...(more ? { again: more } : {}) }, ...(x.where.includes(b.id) ? {} : { where: [...x.where, b.id] }) };
           for (const k of ["awaitsCheck", "awaitsPermission", "wait", "sent", "parkedUntil", "parkedReason"] as const) delete next[k];
           return next;
         }, { op: "task.wait", summary: `${t.id} wait: image ${n} of ${b.id} through the agent's browser` });
@@ -2648,6 +2807,7 @@ register(
           `${m.id} ${m.part ? `part ${regionText(partShown(sharedDir(ctx), all, m)!)} of ` : ""}${b ? `image ${m.image ?? "?"} of ${b.id} ${b.title}` : "image"}${pageLabel(tree, m) ? ` · page ${pageLabel(tree, m)}` : ""}`,
           `${m.width ? `${m.width}×${m.height} px · ` : ""}${Math.round(m.size / 1024)} kB · ${mediaMime(m, ctx.settings.shared()?.value)}${m.from ? ` · from ${m.from}` : ""}${m.url ? ` · ${m.url}` : ""}`,
           m.retracted ? `RETRACTED ${localDayOf(m.retracted.at)}: ${m.retracted.reason} — no view, part or excerpt uses it` : undefined,
+          m.renumbered?.length ? `renumbered: ${m.renumbered.map((r) => `${r.from} → ${r.to} (${localDayOf(r.at)}: ${truncate(r.reason, 80)})`).join(" · ")}` : undefined,
           parts.length ? `parts of it, sharper (a view of the image uses them by itself): ${parts.map((p) => `${p.id} ${regionText(partShown(sharedDir(ctx), all, p)!)}${p.width ? ` ${p.width}×${p.height}` : ""}`).join(" · ")}` : undefined,
           copies.length
             ? `other copies of the image: ${copies.map((c) => `${c.id}${c.width ? ` ${c.width}×${c.height}` : ""}`).join(" · ")} — the image is ${screened.length ? `${image!.id} (${screened.join(", ")}: a screenshot of another frame, not a sharper scan)` : `the sharpest (${image!.id})`}; a view of any copy uses it`
@@ -2663,14 +2823,16 @@ register(
   },
   {
     path: ["media", "retract"],
-    summary: "Withdraw an image registered wrongly — another book's, a wrong number, a part put in the wrong place (kept, marked retracted)",
+    summary: "Withdraw an image registered wrongly — another book's, a part put in the wrong place (kept, marked retracted; a wrong number: strom media renumber)",
     group: "sources",
     tree: true,
     writes: true,
     description:
       "The image stays in the research with the reason, but no view, sharper part or excerpt uses it any more, and its\n" +
-      "file can be registered again where it belongs. An image a source still cites is not withdrawn: move the\n" +
-      "source to the right image first (strom source edit S… --clip …, --clip-remove).",
+      "file can be registered again where it belongs. An image a source still cites is not withdrawn: a wrong number\n" +
+      "is set right with strom media renumber M…=n (its ID and citations stay); an image put to a wrong source is\n" +
+      "taken off it with strom source edit S… --media-remove M… --reason \"…\" (its clips on it too); another copy of\n" +
+      "the same image is cited instead with strom media cites M… --move-to M….",
     args: [{ name: "image", description: "M0012", required: true }],
     examples: ['strom media retract M0001 --reason "a part of another book\'s image 340, not of this one"'],
     run(ctx, { args, opts }) {
@@ -2684,7 +2846,10 @@ register(
         const all = tree.list<Media>("media");
         const image = otherCopies(all, m).length && m.recordset !== undefined && m.image !== undefined ? findImage(all, m.recordset, m.image) : undefined;
         throw new UsageError(`${m.id} is cited by ${citing.map((s) => s.id).join(", ")}`, {
-          hint: image && image.id !== m.id ? `move them to ${image.id}, the image, first: strom media cites ${m.id} --move-to ${image.id}` : `move them to the right image first: strom source show ${citing[0]!.id}`,
+          hint:
+            image && image.id !== m.id
+              ? `move them to ${image.id}, the image, first: strom media cites ${m.id} --move-to ${image.id}`
+              : `a wrong number: strom media renumber ${m.id}=<n> --reason "…" (its ID and citations stay) · put to a wrong source: strom source edit ${citing[0]!.id} --media-remove ${m.id} --reason "…", then retract it`,
         });
       }
       const out = update<Media>(tree, m.id, "media", (x) => ({ ...x, retracted: { at: now(), reason: String(opts.reason) } }), { op: "media.retract", summary: `${m.id} retracted: ${truncate(String(opts.reason), 80)}` });
@@ -2771,6 +2936,114 @@ register(
           left ? `${from.id} stays cited by the clips to mark again; once they are, strom media retract ${from.id} can withdraw it` : `${from.id} stays as it is, cited by nothing now (strom media retract ${from.id} --reason "…" withdraws it, kept)`,
         ),
         data: { media: from.id, to: to.id, moved: moves.map((mv) => ({ source: mv.source.id, carried: mv.carried, left: mv.left })) },
+      };
+    },
+  },
+  {
+    path: ["media", "renumber"],
+    summary: "Set right the number of registered images — the ID, the file, the sources' citations and clips stay",
+    group: "sources",
+    tree: true,
+    writes: true,
+    description:
+      "Each image named with its right number (M…=n): only its number changes (with --url and --page of one image,\n" +
+      "those too); its ID, its file and every source's citation and clip of it stay as they are. The whole set is\n" +
+      "written at once and checked as it ends up: two numbers swapped (M0001=10 M0002=9) is one command. Refused\n" +
+      "when another scan would be at the new number (an image there, or named to it too, that strom does not tell the\n" +
+      "same scan). A part of the image (fetched sharper) goes along only when named; the parts and copies left at the\n" +
+      "old number are said. Kept in the image's history (strom media show); undone by the same command the other way\n" +
+      "round. The image numbers of the sources that take them from their images follow (the Strom app gets them with\n" +
+      "the next sync); a source with its own image numbers keeps them. --reason is required; --dry-run says it all\n" +
+      "first.",
+    args: [{ name: "images", description: "M0012=10 (or B0001:9=10: the image of that number now), one or more", variadic: true }],
+    options: [
+      { name: "url", type: "string", value: "<url>", description: "with one image: where it is now (the archive's page of it)" },
+      // multiple: a folio is no listing's page number (--page of the listings takes a number)
+      { name: "page", type: "string", multiple: true, value: "<folio>", description: "with one image: the page or folio on it" },
+    ],
+    examples: [
+      'strom media renumber M0001=10 --reason "the number as the archive\'s viewer shows it"',
+      'strom media renumber M0001=10 M0002=9 --reason "the two scans were saved under each other\'s numbers" --dry-run',
+      'strom media renumber B0001:2=4 --page 7v --url https://archive.example.org/register/17/4 --reason "two images skipped when saved"',
+    ],
+    run(ctx, { args, opts }) {
+      const tree = ctx.tree();
+      const reason = typeof opts.reason === "string" ? opts.reason.trim() : "";
+      if (!reason) throw new UsageError("--reason is required", { hint: 'say why: --reason "the number as the archive\'s viewer shows it"', code: "reason.missing" });
+      const pages = listOpt(opts.page);
+      if (pages.length > 1) throw new UsageError("--page takes one page or folio", { hint: "with one image: --page 7v" });
+      const page = pages[0];
+      const url = typeof opts.url === "string" ? opts.url.trim() || undefined : undefined;
+      const set = renumbersOf(tree, args);
+      if ((url !== undefined || page !== undefined) && set.length > 1) throw new UsageError("--url and --page go with one image", { hint: "renumber the others in a command of their own, or without them" });
+      const moving = set.filter((r) => r.to !== r.from);
+      if (!moving.length && url === undefined && page === undefined)
+        throw new UsageError(set.length === 1 ? `${set[0]!.media.id} is image ${set[0]!.to} already` : "each image has that number already", { hint: `strom media show ${set[0]!.media.id}` });
+      const shared = sharedDir(ctx);
+      const all = tree.list<Media>("media");
+      const clash = renumberClash(shared, all, set);
+      if (clash) throw clash;
+      const left = renumberLeft(all, set);
+      // the sources that cite them, and their image numbers before and after (sourcefields.ts: their own, else their images')
+      const byId = new Map(all.map((m) => [m.id, m]));
+      const renamed = new Map(set.map((r) => [r.media.id, r.to]));
+      const citing = [...new Map(set.flatMap((r) => citingSources(tree, r.media.id)).map((s) => [s.id, s])).values()];
+      const imageBefore = (id: string) => byId.get(id);
+      const imageAfter = (id: string) => {
+        const m = byId.get(id);
+        return m && renamed.has(id) ? { ...m, image: renamed.get(id)! } : m;
+      };
+      const sources = citing.map((s) => ({ source: s, before: sourceImage(s, imageBefore), after: sourceImage(s, imageAfter) }));
+      const at = now();
+      const records = set.map((r) => ({
+        ...r.media,
+        image: r.to,
+        ...(url !== undefined ? { url } : {}),
+        ...(page !== undefined ? { page } : {}),
+        ...(r.to !== r.from ? { renumbered: [...(r.media.renumbered ?? []), { at, from: r.from, to: r.to, reason }] } : {}),
+        updated: at,
+      }));
+      const said = set.map((r) => `${r.media.id} ${r.media.part ? "part of " : ""}image ${r.from}${r.to !== r.from ? ` → ${r.to}` : ""} in ${r.media.recordset}`);
+      const extra = [...(url !== undefined ? [`url ${url}`] : []), ...(page !== undefined ? [`page ${page}`] : [])];
+      tree.withTreeLock(() =>
+        tree.putMany(records, [], {
+          op: "media.renumber",
+          targets: [...set.map((r) => r.media.id), ...citing.map((s) => s.id), ...new Set(set.map((r) => r.media.recordset!))],
+          summary: `${said.join(", ")}${extra.length ? ` · ${extra.join(" · ")}` : ""}`,
+          reason,
+        }),
+      );
+      // what else stands by the numbers: the connector's number of a fetched image, a calibration point of an old number
+      const fetched = set.filter((r) => r.media.fetched && r.to !== r.from);
+      const calibration = [...new Set(moving.filter((r) => !r.media.part).map((r) => r.media.recordset!))].flatMap((b) => {
+        const book = tree.get<RecordSet>(b);
+        return (book?.calibration ?? []).flatMap((c) => {
+          const r = moving.find((x) => !x.media.part && x.media.recordset === b && x.from === c.image);
+          return r ? [{ recordset: b, image: c.image, page: c.page, media: r.media.id, to: r.to }] : [];
+        });
+      });
+      const derived = sources.filter((x) => x.after?.derived && x.before?.value !== x.after.value);
+      const own = sources.filter((x) => x.before && !x.before.derived);
+      return {
+        text: lines(
+          ...said,
+          ...fetched.map((r) => `${r.media.id} was fetched by the connector ${r.media.fetched!.connector} (book ${r.media.fetched!.book}) as image ${r.from}: its number was the connector's — a fetch of image ${r.to} again takes the archive's image ${r.to}; check it: strom media view ${r.media.id}`),
+          ...left.map((l) => renumberLeftLine(l, set)),
+          ...derived.map((x) => `${x.source.id} ${truncate(x.source.title, 60)}: image ${x.before?.value ?? "none"} → ${x.after!.value} (from its images; the Strom app gets it with the next sync)`),
+          ...own.map((x) => `${x.source.id} ${truncate(x.source.title, 60)} keeps its own image number ${x.before!.value}: wrong too? strom source edit ${x.source.id} --image <n> --reason "…"`),
+          ...calibration.map((c) => `${c.recordset}'s calibration has image ${c.image} = page ${c.page} (kept: the portal's image ${c.image}) — read off ${c.media}? then it is ${c.to}=${c.page}: strom recordset calibrate ${c.recordset} --point ${c.to}=${c.page}`),
+          citing.length ? `cited by ${citing.map((s) => s.id).join(", ")}: their citations and clips stay on the same images` : undefined,
+          moving.length ? `undo: strom media renumber ${moving.map((r) => `${r.media.id}=${r.from}`).join(" ")} --reason "…"` : undefined,
+        ),
+        data: {
+          renumbered: set.map((r) => ({ media: r.media.id, recordset: r.media.recordset, from: r.from, to: r.to })),
+          ...(url !== undefined ? { url } : {}),
+          ...(page !== undefined ? { page } : {}),
+          sources: sources.map((x) => ({ id: x.source.id, image: x.after?.value, ...(x.before?.value !== x.after?.value ? { before: x.before?.value } : {}), own: x.before ? !x.before.derived : false })),
+          left: left.map((l) => ({ id: l.id, recordset: l.recordset, image: l.image, ...(l.part ? { part: l.part } : {}), was: l.was, ...(l.with ? { with: l.with } : {}) })),
+          fetched: fetched.map((r) => r.media.id),
+          calibration,
+        },
       };
     },
   },
@@ -2872,7 +3145,10 @@ register(
       "--crop repeated; --split 2x3 = a grid of overlapping parts), each view with its image, page and --clip. A --crop,\n" +
       "--half, --split or --grid typed after an image among others is of that image alone (B0001:2 --crop … B0001:7\n" +
       "--half right; B0001 --image 2 --crop … B0001 --image 7 --crop …; B0001 2 --crop … 7 --crop …); parts after the\n" +
-      "last image are of every image. At most\n" +
+      "last image are of every image; an image whole beside parts of another: two calls (--whole is of every image).\n" +
+      "An image registered only in parts (its two halves, M0005 and M0006, of B0001:60): the parts whole by their IDs\n" +
+      "(strom media view M0005 M0006); a --half or a --crop of B0001:60 is of the whole image, in its fractions, shown from\n" +
+      "the part that covers it (B0001:60 alone names no view: which part?). At most\n" +
       `${VIEW_MAX_IMAGES} images and ${VIEW_MAX_VIEWS} views in one call: every view stays in the context that opens it.`,
     args: [{ name: "image", description: "M0012, B0001:57 (record set:image), a range B0001:57-60, B0001 with --page, an input I0002, or a page of an input document I0002:3 (a PDF; HEIC and PDF are converted for reading, the original kept); several = several images", required: true, variadic: true }],
     options: [
@@ -2900,6 +3176,8 @@ register(
       "strom media view B0001:2 --crop 0.05,0.10,0.45,0.30 B0001:3 --crop 0.50,0.60,0.45,0.20",
       "strom media view B0001 --page 112 113 --split 2x2",
       "strom media view I0005:2 --half top",
+      "strom media view M0005 M0006",
+      "strom media view B0001:60 --crop 0.55,0.30,0.40,0.20",
     ],
     run(ctx, { args, opts, seq }) {
       // the whole image is what a view is without a part of it (strom read --whole: each image in one view)

@@ -541,9 +541,11 @@ export function endPhoneLater(env: Env, pid: number, ms = 4000): void {
 export function phoneWindowText(env: Env, lang: string): DialogText {
   // the first address, in one sentence (the designer's text, spec 012 §2): only the text and two buttons, No the default
   const ip = lanAddresses(env)[0]?.ip;
+  // the gateway of the devices on (the default): what a device paired sees and does — the research in the app, edited
+  const d = devicesModeOn(env) ? ".devices" : "";
   return {
-    title: ui(lang, "ui.phone.window.title"),
-    question: ip ? ui(lang, "ui.phone.window", { ip }) : ui(lang, "ui.phone.window.noip"),
+    title: ui(lang, `ui.phone.window${d}.title` as UIKey),
+    question: ip ? ui(lang, `ui.phone.window${d}` as UIKey, { ip }) : ui(lang, `ui.phone.window${d}.noip` as UIKey),
     yes: ui(lang, "ui.phone.window.yes"),
     no: ui(lang, "ui.phone.window.no"),
   };
@@ -938,22 +940,22 @@ export function pageLang(env: Env, opts: { phone?: PairedPhone; asked?: string |
   return ok(opts.phone?.lang) ?? ok(opts.asked) ?? ok(set.value) ?? ok(browser) ?? "en";
 }
 
-/** devices.mode on (core/devices.ts devicesOn, read here without it: devices.ts reads this module). A config that cannot be read: off. */
+/** devices.mode not off (core/devices.ts devicesOn, read here without it: devices.ts reads this module). A config that cannot be read: off. */
 function devicesModeOn(env: Env): boolean {
   try {
-    return loadUserConfig(env).devicesMode === "on";
+    return loadUserConfig(env).devicesMode !== "off";
   } catch {
     return false;
   }
 }
 
 /**
- * The item of the Strom app that shows the QR code, as the phone's page names it: Connect phone, and with the gateway of
- * the devices on (the app 3.32 on) Connect device. Here and not in the catalogs: they say nothing of the gateway while
+ * The item of the Strom app that shows the QR code (Research → Other actions), as the phone's page names it: Connect phone,
+ * and with the gateway of the devices on (the app 3.32 on) Connect a device. Here and not in the catalogs: they say nothing of the gateway while
  * it is off (test devices-quiet). A language not here: as in English.
  */
 const CONNECT_ITEM: Record<string, readonly [phone: string, device: string]> = {
-  en: ["Connect phone", "Connect device"],
+  en: ["Connect phone", "Connect a device"],
   cs: ["Připojit telefon", "Připojit zařízení"],
   de: ["Telefon verbinden", "Gerät verbinden"],
   pl: ["Połącz telefon", "Połącz urządzenie"],
@@ -961,7 +963,7 @@ const CONNECT_ITEM: Record<string, readonly [phone: string, device: string]> = {
 
 /**
  * The phone's page (assets/phone/index.html) in a language, its script and style allowed by the nonce alone. `devices`:
- * the gateway of the devices is on (devices.mode) — the app shows the QR code by Connect device, never Connect phone.
+ * the gateway of the devices is on (devices.mode) — the app shows the QR code by Connect a device, never Connect phone.
  */
 export function phonePage(lang: string, nonce: string, opts: { devices?: boolean } = {}): string {
   const texts: Record<string, string> = Object.fromEntries((Object.keys(UI) as UIKey[]).filter((k) => k.startsWith("ui.phone.page.")).map((k) => [k.slice("ui.phone.page.".length), ui(lang, k)]));

@@ -58,6 +58,8 @@ export interface UserConfig {
   agentAsked?: string;
   /** Which GEDCOM files to write: both (default), standard, strom. */
   gedcomFor?: string;
+  /** The protection of the living in a GEDCOM file going out (spec 151): full (default), initials, surname, hidden. */
+  gedcomLiving?: string;
   /** The Strom app version the Strom GEDCOM is for. */
   stromVersion?: string;
   /** Stories of the ancestors: yes (the default) or no. */
@@ -100,6 +102,8 @@ export interface UserConfig {
   queueSuggestPersons?: number;
   /** The books most tasks need (spec 105): how many tasks a book needs to be offered to download (books.minTasks). */
   booksMinTasks?: number;
+  /** The people one send of the Strom app adds from which What waits asks whether they came of a family tree (sync.importAsk; 0 never). */
+  syncImportAsk?: number;
   /** Years either side of a date estimated from an age a search has to cover (search.ageMargin; spec 131). */
   searchAgeMargin?: number;
   /** After a session in a book on disk, the next task of that book (queue.sameBook): no (default) or yes. */
@@ -133,6 +137,8 @@ export interface UserConfig {
   historyKinds?: string;
   /** Census records as a source of the research (core/census.ts): on, off (default). */
   census?: string;
+  /** The history of the tree's houses looked for by itself (spec 030 part 2, core/houseauto.ts): on, off (default). */
+  houses?: string;
   /**
    * When the person was asked about the history of the places (the setup, the settings, or once at the menu after an
    * update to a strom that has it — never again there, whatever the answer).
@@ -195,7 +201,7 @@ export interface UserConfig {
   liveIdleMinutes?: number;
   /** browser.tileWait: seconds a viewer's tiles are waited for while they still come (unset: 30 s, as before). */
   browserTileWait?: number;
-  /** devices.mode: on — the phone's server is also the gateway of other devices (core/devices.ts); unset: off. */
+  /** devices.mode: off — the phone's server is the phone's page alone; on or unset (the default): also the gateway of other devices (core/devices.ts). */
   devicesMode?: string;
 }
 
@@ -308,6 +314,8 @@ export const BOOKS_MIN_TASKS = 5;
 export const BOOKS_MIN_TASKS_MAX = 999;
 /** Years either side of a date estimated from an age that a search has to cover (search.ageMargin; spec 131). */
 export const AGE_MARGIN = 5;
+/** What waits asks whether a send of the Strom app came of a family tree once it added so many people (sync.importAsk; 1127). */
+export const IMPORT_ASK = 20;
 /** search.ageMargin at most (a whole number of years). */
 export const AGE_MARGIN_MAX = 30;
 
@@ -350,7 +358,7 @@ export const SETTINGS: SettingDef[] = [
   // Read from the config file only, changed by the user alone: the gate decides what working alone spends.
   { key: "run.gate", env: "", tree: false, kind: "plugin", description: "a condition on the agent working alone: the gate (plugins/gates/<name>) strom asks before each session of strom run — go on, wait or stop; its name, then what it is given (strom gate list; e.g. claude-usage 10: the Claude subscription's daily ration, 10 points in hand; claude-usage 10 --cap 95: and never past 95 % of the week, before every session of every run, no “start anyway”) — only you set it. Runs side by side on this computer ask it one at a time (the next once the session the gate let go has begun), and a plan limit one run meets holds every run of that agent here until it resets" },
   // Read from the config file only, changed by the user alone: a standing yes to the agent's subscription or credit.
-  { key: "run.confirm", env: "", tree: false, kind: "choice", choices: ["ask", "no"], description: "the question before the agent starts from a link of the Strom app (a conversation, a task, the work on the queue, a conflict left to the agent, the identification of places): ask (default — said and asked in the terminal) or no (started at once, one line says so; what says a price in money, a consent, a deletion, a request sent and the gate run.gate still ask; an agent's own command is never let through) — every research on this computer; only you set it, in your terminal or the Strom app on this computer" },
+  { key: "run.confirm", env: "", tree: false, kind: "choice", choices: ["ask", "no"], description: "the question before the agent starts from a link of the Strom app (a conversation, a task, the work on the queue, a conflict left to the agent, the identification of places, the history of a house): ask (default — said and asked in the terminal) or no (started at once, one line says so; what says a price in money — save the history of a house asked for, its estimate one line —, a consent, a deletion, a request sent and the gate run.gate still ask; an agent's own command is never let through) — every research on this computer; only you set it, in your terminal or the Strom app on this computer" },
   // Read from the config file only, changed by the user alone: how fast strom may take images of an archive whose
   // terms restrict automation, once the user allowed it slowly (core/terms.ts).
   { key: "archive.pace", env: "", tree: false, kind: "pace", description: "a person's pace for the images of an archive whose terms restrict automated access, once you allowed it slowly: seconds between two images, then requests to the archive an hour, its catalogue counted too (default \"10 120\"; auto: the default) — the service's own pace stays the slowest; one archive's own: strom allow host <host> --pace/--per-hour — only you set it" },
@@ -365,10 +373,12 @@ export const SETTINGS: SettingDef[] = [
   { key: "books.minTasks", env: "", tree: true, kind: "number", description: `how many tasks a book needs to be offered to download by hand (strom task books, the Strom app's "Speed up by downloading"): default ${BOOKS_MIN_TASKS}, a whole number from 1 to ${BOOKS_MIN_TASKS_MAX}` },
   { key: "queue.suggestPersons", env: "", tree: true, kind: "number", description: `the people of a branch off the lines from which a line is proposed for it (default ${SUGGEST_PERSONS}; again only at twice as many after an answer)` },
   { key: "gedcom.for", env: "STROM_GEDCOM_FOR", tree: true, kind: "choice", choices: ["both", "standard", "strom"], description: "GEDCOM files written: both (default), standard (any program), strom (the Strom app)" },
+  { key: "gedcom.living", env: "STROM_GEDCOM_LIVING", tree: true, kind: "choice", choices: ["full", "initials", "surname", "hidden"], description: "the living in a GEDCOM file going out (strom export gedcom --out, --living without a mode): full (default: all their details), initials (initials and the year of birth), surname (the surname alone), hidden (no name) — not full: strom export gedcom writes a protected output/tree-<mode>.ged beside the full files too (never in the history)" },
   { key: "stories", env: "STROM_STORIES", tree: true, kind: "choice", choices: ["yes", "no"], description: "stories of the ancestors for the family, written from the facts: yes (default — strom proposes one once a person's life is told by records), no — the user is told when the research starts and may say no" },
   { key: "stories.sources", env: "STROM_STORIES_SOURCES", tree: true, kind: "choice", choices: ["yes", "no"], description: "before a story is written, a search beyond the registers — newspapers, directories, military, land and court records, graves, the history of the place — so the story can tell more, every word still on a record: yes (default, while stories are on), no (the story from what the research found)" },
   { key: "stories.history", env: "STROM_STORIES_HISTORY", tree: true, kind: "choice", choices: ["yes", "no"], description: "the history of the places (experiments.history) in the stories: the events of their time at the ancestors' places, each with its source, told as the background of the life — never as what the person did: yes (default, while the history is on), no (the stories without it); an approved story is never rewritten for it" },
   { key: "sync.edits", env: "STROM_SYNC_EDITS", tree: true, kind: "choice", choices: ["conflict", "user"], description: "your edits in the Strom app (or another program's file) to a fact a record proves, taken by strom sync: conflict (default — the research keeps the record's, a conflict for you to decide) or user (your edit wins, the record's fact is withdrawn with the reason)" },
+  { key: "sync.importAsk", env: "", tree: true, kind: "number", description: `the people one send of the Strom app adds with no mark of an import (an older app's) from which What waits asks whether they came of a family tree taken over — an import or a merge in the app — and not of your own edits (strom sync as-import): default ${IMPORT_ASK}, a whole number, 0 never` },
   // Read from the config files only (the user's or the tree's) — no variable: turning it off is the user's decision.
   { key: "sync.review", env: "", tree: true, kind: "choice", choices: ["off", "on"], description: "what the Strom app sends: off (default — written at once: additions, the leads corrected, a record's fact changed a conflict for you to decide; strom sync undo takes a send back) or on (each send waits for your word: the menu's What waits for you) — an archive writes always" },
   // Read from the config files only (the user's or the tree's) — no variable: what a reading again asks of the person is theirs.
@@ -385,7 +395,7 @@ export const SETTINGS: SettingDef[] = [
   // Read from the user's config file only — no variable, no flag, no tree: turned on by the person alone in their own
   // terminal (an agent is refused without a window, commands/setup.ts devicesDecision); off is anyone's and is stored as
   // nothing. Hidden while it is tried: nothing says it but strom config where once it is on.
-  { key: "devices.mode", env: "", tree: false, kind: "choice", choices: ["off", "on"], hidden: true, description: "the phone's server is also the gateway of the Strom app on other devices of the home network: off (default) — the phone's page alone; on — the app for the devices, paired with a key of their own, everything between them encrypted. Turned on by the person alone in their own terminal; off keeps the devices paired" },
+  { key: "devices.mode", env: "", tree: false, kind: "choice", choices: ["on", "off"], description: "the phone's server is also the gateway of the Strom app on other devices of the home network (a phone, a tablet, another computer): on (default) — the app for the devices, paired with a key of their own, everything between them encrypted; off — the phone's page alone. Turned off by anyone, on again by the person alone in their own terminal; off keeps the devices paired" },
   { key: "browser.downloads", env: "STROM_BROWSER_DOWNLOADS", tree: false, kind: "path", description: "the folder your browser saves downloads into (default: the system's Downloads folder) — strom takes a connector's images over from there" },
   // Read from the config file only — no variable, no flag, no tree: nothing an agent can set.
   { key: "agent.permissions", env: "", tree: false, kind: "choice", choices: PERMISSION_LEVELS, description: "what the agent may do without asking you: ask (what the tree allows; anything else it asks), auto (default: what the tree allows; anything else the agent's own review decides, asking only when risky), full (everything but what the tree denies) — only you raise it" },
@@ -413,6 +423,8 @@ export const SETTINGS: SettingDef[] = [
   { key: "intake.auto", env: "", tree: true, kind: "choice", choices: ["off", "on"], description: "files sent to the research — a batch of the Strom app or a phone once whole, a single file of the app, material the person adds (strom intake): off (default — nothing of an agent starts by itself: the files wait in the material unsorted until the person asks: the app's Sort by agent…, strom input batch done --sort, strom intake --sort) or on (tasks for the agent: a batch's sorting tasks of about 25 files each, taken up first; an intake task for a file; a task to read the scan of a source). Turned on by the person alone" },
   { key: "sort.confirm", env: "", tree: true, kind: "choice", choices: ["ask", "no"], description: "the question before files of the material are sorted by readers of the research (strom material sort, the person's ask): ask (default — the person's yes to the paid readings before every sort) or no (sorted at once on the person's own ask, no question about the readings; never by itself, a run nobody watches still asks) — for this tree with --for-tree, else every research on this computer; only you set it, in your terminal or the Strom app on this computer" },
   { key: "census", env: "", tree: true, kind: "choice", choices: ["off", "on"], description: "census records as a source of the research: a household in one year shows who lived with whom and where each came from — tasks of kind census and the method's page for them (most archives only show their census sheets: they come by hand, as a screenshot, a task waiting for its images; nothing promises them fetched): on or off (unset: off) — only you turn it on (the menu's settings, the Strom app, strom config set census on in a terminal), for every research on this computer or with --for-tree for one (a tree's own value wins both ways); the agent may propose it once (strom census propose); off is anyone's" },
+  { key: "houses", env: "", tree: true, kind: "choice", choices: ["off", "on"], description: "the history of the tree's houses looked for by itself: a municipality's skeleton (its lordship, parish, land registers, maps) once, then the houses where the direct ancestors lived long enough over a hundred years ago, a few at a time after the family research (one house the person asks for comes on top whatever this is: strom house request): on or off (unset: off) — only you turn it on (the menu's settings, the Strom app, strom config set houses on in a terminal), for every research on this computer or with --for-tree for one (a tree's own value wins both ways); off is anyone's — the houses' tasks raised by themselves are set aside, back once on" },
+  { key: "houses.look", env: "", tree: true, kind: "choice", choices: ["on", "off"], description: "with the history of the houses, also their look: a task of a house's look after its research, only where its look check says there is more to find (material nobody read, a picture of the municipality that seems to show it, a source that describes the building more) or material is given to a researched house: on (default) or off (the look stays as the house's research wrote it)" },
   { key: "mode", env: "", tree: false, kind: "choice", choices: ["research", "archive"], description: "what a new research on this computer is: research (default — an agent works on it; while none is here it waits for one, kept as an archive) or archive (the data come from the Strom app, no agent — the person's choice: the setup wizard asks it with an agent here, the menu's settings) — a research's own: strom mode" },
   { key: "updates", env: "STROM_UPDATES", tree: false, kind: "choice", choices: ["check", "off"], description: "look for new versions of strom: check (default — at most once a day, one small file from the project's releases; strom says so, strom update installs it) or off" },
   { key: "strom.app", env: "", tree: false, kind: "choice", choices: ["yes", "no"], description: "you use the Strom app: yes (strom says which file to import into it), no (strom never mentions it) — unset: strom notices it itself" },
@@ -442,6 +454,7 @@ const FIELDS: Record<string, string> = {
   "read.parallel": "readParallel",
   "web.perHost": "webPerHost",
   "gedcom.for": "gedcomFor",
+  "gedcom.living": "gedcomLiving",
   "strom.version": "stromVersion",
   "queue.strategy": "queueStrategy",
   "queue.offLine": "queueOffLine",
@@ -451,6 +464,7 @@ const FIELDS: Record<string, string> = {
   "queue.suggestPersons": "queueSuggestPersons",
   "queue.sameBook": "queueSameBook",
   "books.minTasks": "booksMinTasks",
+  "sync.importAsk": "syncImportAsk",
   "search.ageMargin": "searchAgeMargin",
   "connectors.consent": "connectorsConsent",
   "browser.downloads": "browserDownloads",
@@ -634,6 +648,11 @@ export function checkValue(def: SettingDef, raw: string, resolvePath: (p: string
       // years either side of an estimated date: its range said for 0 and a word too, as for 31
       if (def.key === "search.ageMargin" && (!Number.isInteger(n) || n < 1 || n > AGE_MARGIN_MAX))
         throw new UsageError(`${def.key} is a whole number of years from 1 to ${AGE_MARGIN_MAX}`, { hint: `years either side of a date estimated from an age — strom config set search.ageMargin ${AGE_MARGIN} --for-tree` });
+      // the people of a send asked about: a whole number, 0 never
+      if (def.key === "sync.importAsk") {
+        if (!v || !Number.isInteger(n) || n < 0) throw new UsageError(`${def.key} is a whole number, 0 or more`, { hint: `the people a send of the Strom app adds before What waits asks whether they came of a family tree; 0: never — strom config set sync.importAsk ${IMPORT_ASK} --for-tree` });
+        return n;
+      }
       if (!Number.isFinite(n) || n <= 0) throw new UsageError(`${def.key} must be a positive number`);
       if (def.key === "queue.offLineShare" && (!Number.isInteger(n) || n < 2)) throw new UsageError(`${def.key} is a whole number from 2`, { hint: `one task off the lines in so many sessions — strom config set queue.offLineShare ${OFF_LINE_SHARE}` });
       if ((def.key === "queue.suggestTasks" || def.key === "queue.suggestPersons") && !Number.isInteger(n)) throw new UsageError(`${def.key} is a whole number from 1`);
@@ -672,6 +691,11 @@ export function historySwitches(user: UserConfig | undefined, tree: TreeConfig |
 /** Census records as a source (spec 106) as the stores hold them: the tree's own value both ways, else the user's. Unset: off. */
 export function censusSwitch(user: UserConfig | undefined, tree: TreeConfig | undefined): boolean {
   return (readStored(tree, "census", "") ?? readStored(user, "census", "")) === "on";
+}
+
+/** The history of the houses by itself (spec 030 part 2) as the stores hold it: the tree's own value both ways, else the user's. Unset: off. */
+export function housesSwitch(user: UserConfig | undefined, tree: TreeConfig | undefined): boolean {
+  return (readStored(tree, "houses", "") ?? readStored(user, "houses", "")) === "on";
 }
 
 /** Write (or with undefined, remove) a setting in a store. */
@@ -922,6 +946,12 @@ export class Settings {
     return v === "both" ? ["standard", "strom"] : [v as "standard" | "strom"];
   }
 
+  /** The protection of the living in a GEDCOM file going out (spec 151): full unless set. */
+  gedcomLiving(tree?: TreeConfig): "full" | "initials" | "surname" | "hidden" {
+    const v = String(this.resolve("gedcom.living", tree)?.value ?? "full").toLowerCase();
+    return v === "initials" || v === "surname" || v === "hidden" ? v : "full";
+  }
+
   /** Does a connector need the user's consent before it runs? (Off unless they turned it on.) */
   connectorsConsent(): boolean {
     return this.resolve("connectors.consent")?.value === "on";
@@ -976,6 +1006,14 @@ export class Settings {
    */
   census(tree?: TreeConfig): boolean {
     return censusSwitch(this.config, tree);
+  }
+
+  /**
+   * The history of the tree's houses looked for by itself (spec 030 part 2): the tree's strom.json both ways, else the
+   * user's own config — never a variable or a flag. Unset: off.
+   */
+  houses(tree?: TreeConfig): boolean {
+    return housesSwitch(this.config, tree);
   }
 
   /**
@@ -1088,6 +1126,11 @@ export class Settings {
   }
 
   /** Before a story, the sources beyond the registers (core/stories.ts): on unless the user said no. */
+  /** The look of the houses (spec 145 T1): a task of a house's look after its research where its check says so. Unset: on. */
+  housesLook(tree?: TreeConfig): boolean {
+    return this.resolve("houses.look", tree)?.value !== "off";
+  }
+
   storySources(tree?: TreeConfig): boolean {
     return this.resolve("stories.sources", tree)?.value !== "no";
   }
@@ -1118,6 +1161,15 @@ export class Settings {
    */
   hypothesesDecide(tree?: TreeConfig): "person" | "agent" {
     return this.resolve("hypotheses.decide", tree)?.value === "person" ? "person" : "agent";
+  }
+
+  /**
+   * The people one send of the Strom app adds from which What waits asks whether they came of a family tree (sync.importAsk,
+   * 1127): a whole number, 0 never; default IMPORT_ASK.
+   */
+  importAsk(tree?: TreeConfig): number {
+    const n = Number(this.resolve("sync.importAsk", tree)?.value ?? IMPORT_ASK);
+    return Number.isInteger(n) && n >= 0 ? n : IMPORT_ASK;
   }
 
   syncEdits(tree?: TreeConfig): "conflict" | "user" {

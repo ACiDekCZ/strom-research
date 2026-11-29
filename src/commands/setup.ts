@@ -10,7 +10,7 @@ import { spawnSync } from "node:child_process";
 import { APP_URL_INVALID_SETTING, register } from "../cli/registry.ts";
 import type { Context } from "../cli/context.ts";
 import { lines, secondsIn, shellArg, table } from "../cli/format.ts";
-import { appWebPages, checkValue, configFile, DEFAULT_BUDGET, DEFAULT_HISTORY_PACE, DEFAULT_LIVE_IDLE_MINUTES, DEFAULT_READ_PARALLEL, DEFAULT_RUN_MINUTES, DEFAULT_RUN_PARALLEL, HISTORY_PACES, historySwitches, OTHER_ENV, readStored, SETTINGS, settingDef, settingDescription, writeStored, type SettingDef } from "../core/config.ts";
+import { appWebPages, checkValue, configFile, DEFAULT_BUDGET, IMPORT_ASK, DEFAULT_HISTORY_PACE, DEFAULT_LIVE_IDLE_MINUTES, DEFAULT_READ_PARALLEL, DEFAULT_RUN_MINUTES, DEFAULT_RUN_PARALLEL, HISTORY_PACES, historySwitches, OTHER_ENV, readStored, SETTINGS, settingDef, settingDescription, writeStored, type SettingDef } from "../core/config.ts";
 import { syncAgentFiles } from "../agents/files.ts";
 import type { Input, Media, Task, TreeConfig } from "../core/model.ts";
 import type { UserConfig } from "../core/config.ts";
@@ -73,6 +73,7 @@ import { loadAliases } from "../core/modelkey.ts";
 import { ownModel } from "../agents/models.ts";
 import { EXIT, NeedsConsentError, NeedsInputError, StromError, UsageError, type Need } from "../core/errors.ts";
 import { censusProposal } from "../core/census.ts";
+import { raiseHouseTasks } from "../core/houseauto.ts";
 import { update } from "../core/records.ts";
 import { phrase } from "../core/phrases.ts";
 import { worsenings, type Worsening } from "../core/tunereset.ts";
@@ -1230,9 +1231,11 @@ const FALLBACKS: Record<string, (s: Context["settings"], tree: TreeConfig | unde
   "search.ageMargin": (s, tree) => String(s.ageMargin(tree)),
   "queue.suggestPersons": (s, tree) => String(s.suggestLines(tree).persons),
   "gedcom.for": () => "both",
+  "gedcom.living": () => "full",
   stories: () => "yes",
   "stories.sources": () => "yes",
   "stories.history": () => "yes",
+  "houses.look": () => "on",
   "sync.edits": () => "conflict",
   "sync.review": () => "off",
   "read.sourceTask": () => "ask",
@@ -1303,6 +1306,7 @@ function effective(ctx: Context, def: SettingDef, recordset?: string): { value: 
   }
   if (def.key === "brief.budget") return { value: DEFAULT_BUDGET, source: "default" };
   if (def.key === "run.minutes") return { value: DEFAULT_RUN_MINUTES, source: "default" };
+  if (def.key === "sync.importAsk") return { value: IMPORT_ASK, source: "default" };
   if (def.key === "web.perHost") return { value: WEB_PER_HOST, source: "default" };
   if (def.key === "read.parallel") return { value: DEFAULT_READ_PARALLEL, source: "default" };
   if (def.key === "run.parallel") return { value: DEFAULT_RUN_PARALLEL, source: "default" };
@@ -1310,6 +1314,7 @@ function effective(ctx: Context, def: SettingDef, recordset?: string): { value: 
   if (def.key === "agent.addons") return { value: "off", source: "default" };
   if (def.key === "experiments.history") return { value: "off", source: "default" };
   if (def.key === "census") return { value: "off", source: "default" };
+  if (def.key === "houses") return { value: "off", source: "default" };
   if (def.key === "intake.auto") return { value: "off", source: "default" };
   if (def.key === "experiments.historyPace") return { value: ctx.settings.historyPace(tree), source: "default" };
   if (def.key === "experiments.historyPlaces") return { value: "off", source: "default" };
@@ -1317,6 +1322,7 @@ function effective(ctx: Context, def: SettingDef, recordset?: string): { value: 
   // unset: as experiments.history at the same layer (an older strom's one switch kept both)
   if (def.key === "experiments.placeHistory") return { value: ctx.settings.historyPlace(tree) ? "on" : "off", source: "default" };
   if (def.key === "tune.transcripts") return { value: "on", source: "default" };
+  if (def.key === "devices.mode") return { value: "on", source: "default" };
   if (def.key === "tune.auto") return { value: "on", source: "default" };
   if (def.key === "browser.downloads") return { value: downloadsDir(ctx.env), source: "detected" };
   if (def.key === "agent.permissions") return { value: ctx.settings.agentPermissions(), source: ctx.settings.config.agentPermissions ? "config" : "default" };
@@ -1377,19 +1383,20 @@ function addonsDecision(ctx: Context, key: string, value: string | number | unde
 }
 
 /**
- * The gateway of other devices (devices.mode on: the phone's server gives the Strom app to the devices of the home
- * network): turned on by the person alone, in their own terminal. Anywhere else — an agent, a command with nobody at a
- * terminal — refused without a window: no dialog says it is there, and nothing is written; off is anyone's.
+ * The gateway of other devices (devices.mode: the phone's server gives the Strom app to the devices of the home network,
+ * on by default): turned off by anyone; on again — set on, or unset back to the default — only where it was off, by
+ * the person alone in their own terminal. Anywhere else — an agent, a command with nobody at a terminal — refused
+ * without a window (no dialog says it is there), nothing written. Where it is not off, on changes nothing: anyone's.
  */
 function devicesDecision(ctx: Context, key: string, value: string | number | undefined): void {
-  if (key !== "devices.mode" || value !== "on") return;
+  if (key !== "devices.mode" || value === "off") return;
+  if (readStored(ctx.settings.config, key, "") !== "off") return;
   if (ctx.interactive && !isAgent(ctx.env)) return;
-  if (readStored(ctx.settings.config, key, "") === "on") return;
   throw new NeedsConsentError([
     {
       key,
       kind: "consent",
-      question: `${key} on is the person's own choice, typed in their own terminal — never an agent's (an agent cannot answer this)`,
+      question: `${key} on again is the person's own choice, typed in their own terminal — never an agent's (an agent cannot answer this)`,
       set: `strom config set ${key} on`,
     },
   ]);
@@ -1674,6 +1681,26 @@ function censusDecision(ctx: Context, key: string, value: string | number | unde
 }
 
 /**
+ * The history of the tree's houses by itself (spec 030 part 2): turned on by the person alone — in their terminal, the
+ * menu, a window of the system the agent can neither see nor click, or the Strom app (the bridge writes in the app's
+ * environment: the person's decision there, no window); an agent never turns it on (it spends the plan). Off is
+ * anyone's.
+ */
+function housesDecision(ctx: Context, key: string, value: string | number | undefined, scope: "tree" | "user"): void {
+  if (key !== "houses") return;
+  const { now, next } = layerChange(ctx, key, value, scope);
+  if (next !== "on" || now === "on") return;
+  if (ctx.env.STROM_FOR_APP === "1" && !isAgent(ctx.env)) return;
+  const forTree = scope === "tree" ? " --for-tree" : "";
+  ctx.requireHuman(
+    scope === "tree" ? "Look for the history of the tree's houses by itself in this research?" : "Look for the history of the tree's houses by itself in every research on this computer?",
+    `strom config set houses on${forTree}`,
+    "houses",
+    ui(ctx.uiLang(), scope === "tree" ? "ui.consent.houses.tree" : "ui.consent.houses"),
+  );
+}
+
+/**
  * The batches from the Strom app sorted by the agent by themselves (spec 130): turned on by the person alone — in their
  * terminal, the menu, a window of the system the agent can neither see nor click, or the Strom app (the bridge writes in
  * the app's environment: the person's decision there, no window); an agent never turns it on (it spends the plan and
@@ -1737,6 +1764,7 @@ function closeCensusProposal(tree: Tree): string[] {
 export function setTreeSetting(ctx: Context, key: string, value: string | number | undefined): Tree {
   syncDecisions(ctx, key, value, "tree");
   censusDecision(ctx, key, value, "tree");
+  housesDecision(ctx, key, value, "tree");
   intakeDecision(ctx, key, value, "tree");
   addonsDecision(ctx, key, value, "tree");
   experimentsDecision(ctx, key, value, "tree");
@@ -1756,7 +1784,9 @@ export function setTreeSetting(ctx: Context, key: string, value: string | number
   const files = syncAgentFiles(tree);
   // census records on here: the proposal to turn them on is done, in the same commit
   const closed = key === "census" && ctx.settings.census(tree.config) ? closeCensusProposal(tree) : [];
-  tree.withTreeLock(() => tree.commit(`Setting ${key}${value === undefined ? " removed" : `: ${value}`}`, [...new Set(["strom.json", ...tree.opsFilesTouched(), ...files, ...closed])]));
+  // the houses on here: the first of their tasks raised now, in the same commit (the queue shows them at once)
+  const raised = key === "houses" && ctx.settings.houses(tree.config) && raiseHouseTasks(tree, ctx.settings).length ? tree.touchedFiles() : [];
+  tree.withTreeLock(() => tree.commit(`Setting ${key}${value === undefined ? " removed" : `: ${value}`}`, [...new Set(["strom.json", ...tree.opsFilesTouched(), ...files, ...closed, ...raised])]));
   tree.settle();
   return tree;
 }
@@ -1872,13 +1902,13 @@ function isFolder(p: string): boolean {
 /** false: the person said no in their terminal to what needs their own yes there (requireHumanYes) — nothing changed. */
 async function setUserSetting(ctx: Context, key: string, value: string | number | undefined): Promise<boolean> {
   const s = ctx.settings;
+  // devices.mode off stored as off (the person's: kept, never taken for the default, which is on)
   devicesDecision(ctx, key, value);
-  // devices.mode off is the default: stored as nothing (nothing of it said in strom config where while it is off)
-  if (key === "devices.mode" && value === "off") value = undefined;
   syncDecisions(ctx, key, value, "user");
   addonsDecision(ctx, key, value, "user");
   experimentsDecision(ctx, key, value, "user");
   censusDecision(ctx, key, value, "user");
+  housesDecision(ctx, key, value, "user");
   intakeDecision(ctx, key, value, "user");
   if (!(await sortDecision(ctx, key, value, "user"))) return false;
   const pace = await askPace(ctx, key, value);

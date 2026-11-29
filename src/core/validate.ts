@@ -18,6 +18,7 @@ import {
   type Person,
   type Story,
   type Research,
+  type House,
 } from "./model.ts";
 import { normalizeDate } from "./gdate.ts";
 import { isGedcomAge } from "./age.ts";
@@ -33,6 +34,8 @@ const ID_RE: Record<string, RegExp> = Object.fromEntries(
   Object.entries(RECORD_TYPES).map(([t, v]) => [t, new RegExp(`^${v.prefix}\\d{4,}$`)]),
 );
 const EVENT_ID = /^E\d{4,}$/;
+/** A fact of a house's story: a fact of the tree or an item of the house (n1, e2, h3, r4). */
+const HOUSE_STORY_FACT = /^(E\d{4,}|[nehr]\d+)$/;
 const ISO = /^\d{4}-\d{2}-\d{2}T/;
 
 function isObj(v: unknown): v is Record<string, unknown> {
@@ -173,18 +176,18 @@ function checkBase(r: Record<string, unknown>, type: string, out: Problem[]): vo
   checkRetractedNotes(r.retractedNotes, "retractedNotes", out);
 }
 
-function checkStory(st: unknown, out: Problem[]): void {
+function checkStory(st: unknown, out: Problem[], fact: RegExp = EVENT_ID): void {
   if (st === undefined) return;
   if (!isObj(st)) return void out.push({ path: "story", message: "must be an object" });
   const s = st as Partial<Story>;
   if (!str(s.text)) out.push({ path: "story.text", message: "is required" });
   if (s.status !== "draft" && s.status !== "final") out.push({ path: "story.status", message: "must be draft or final" });
-  if (!Array.isArray(s.facts) || s.facts.some((f) => !EVENT_ID.test(String(f)))) out.push({ path: "story.facts", message: "must be a list of event IDs" });
+  if (!Array.isArray(s.facts) || s.facts.some((f) => !fact.test(String(f)))) out.push({ path: "story.facts", message: fact === EVENT_ID ? "must be a list of event IDs" : "must be a list of event IDs and items of the house" });
   if (s.draft === undefined) return;
   if (!isObj(s.draft)) return void out.push({ path: "story.draft", message: "must be an object" });
   if (s.status !== "final") out.push({ path: "story.draft", message: "only beside an approved story" });
   if (!str(s.draft.text)) out.push({ path: "story.draft.text", message: "is required" });
-  if (!Array.isArray(s.draft.facts) || s.draft.facts.some((f) => !EVENT_ID.test(String(f)))) out.push({ path: "story.draft.facts", message: "must be a list of event IDs" });
+  if (!Array.isArray(s.draft.facts) || s.draft.facts.some((f) => !fact.test(String(f)))) out.push({ path: "story.draft.facts", message: fact === EVENT_ID ? "must be a list of event IDs" : "must be a list of event IDs and items of the house" });
 }
 
 /** A string kept as read: NFC, no control character, at most `max` characters. */
@@ -277,6 +280,19 @@ function checkPerson(p: Partial<Person>, out: Problem[]): void {
   checkNotes(p.notes, "notes", out);
   checkOriginalIds(p.originalIds, out);
   checkContact(p.contact, out);
+  checkMarriageOrder(p.marriageOrder, out);
+}
+
+/** A person's marriages in order (spec 152): family IDs, each once, never empty; manual only true. */
+function checkMarriageOrder(o: Person["marriageOrder"], out: Problem[]): void {
+  if (o === undefined) return;
+  if (!isObj(o)) return void out.push({ path: "marriageOrder", message: "must be an object" });
+  if (!Array.isArray(o.families) || !o.families.length) return void out.push({ path: "marriageOrder.families", message: "must be a non-empty array of family IDs (left out instead)" });
+  o.families.forEach((f, i) => {
+    if (typeof f !== "string" || !/^F\d+$/u.test(f)) out.push({ path: `marriageOrder.families[${i}]`, message: "must be a family ID (F…)" });
+  });
+  if (new Set(o.families).size !== o.families.length) out.push({ path: "marriageOrder.families", message: "each family once" });
+  if (o.manual !== undefined && o.manual !== true) out.push({ path: "marriageOrder.manual", message: "must be true or left out" });
 }
 
 /** A person's contact (spec 134 U11): e-mail addresses (strings, something@something), never an empty list or object. */
@@ -357,9 +373,39 @@ export function validateRecord(value: unknown): Problem[] {
     const spec = SCHEMAS[rec.type];
     if (spec) checkFields(value, spec, ALL_PREFIXES, "", out, []);
     if (rec.type === "hypothesis") checkVariantLinks(rec, out);
+    if (rec.type === "house") checkHouse(rec, out);
     checkNotes((value as { notes?: unknown }).notes, "notes", out);
   }
   return out;
+}
+
+/** A house's items: each ID once in the house, the flags of their own kind, what is sensitive one of its timeline. */
+function checkHouse(h: Partial<House>, out: Problem[]): void {
+  const seen = new Set<string>();
+  const lists = ["numbers", "timeline", "holders", "residents", "maps", "passed", "manual", "unknown", "archiveOnly", "pictures", "fieldNames"] as const;
+  for (const key of lists) {
+    const list = h[key];
+    if (!Array.isArray(list)) continue;
+    list.forEach((item, i) => {
+      const id = (item as { id?: unknown })?.id;
+      if (typeof id !== "string") return;
+      if (seen.has(id)) out.push({ path: `${key}[${i}].id`, message: `"${id}" is in the house twice` });
+      seen.add(id);
+      if ("proposed" in (item as object) && (item as { proposed?: unknown }).proposed !== true) out.push({ path: `${key}[${i}].proposed`, message: "must be true or left out" });
+      if ("manual" in (item as object) && (item as { manual?: unknown }).manual !== true) out.push({ path: `${key}[${i}].manual`, message: "must be true or left out" });
+      if ("found" in (item as object) && typeof (item as { found?: unknown }).found !== "boolean") out.push({ path: `${key}[${i}].found`, message: "must be true or false" });
+    });
+  }
+  if (h.byUser !== undefined && h.byUser !== true) out.push({ path: "byUser", message: "must be true or left out" });
+  // the story of a house (spec 145 T4): a person's, its facts the house's items (n…, e…, h…, r…) and the tree's E…
+  checkStory(h.story, out, HOUSE_STORY_FACT);
+  if (h.town !== undefined && h.town !== true) out.push({ path: "town", message: "must be true or left out" });
+  if (h.town && typeof h.house === "string" && h.house.trim()) out.push({ path: "house", message: "a municipality's record has no number" });
+  if (!h.town && (typeof h.house !== "string" || !h.house.trim())) out.push({ path: "house", message: "is required" });
+  const events = new Set((Array.isArray(h.timeline) ? h.timeline : []).map((e) => e?.id));
+  (Array.isArray(h.sensitive) ? h.sensitive : []).forEach((id, i) => {
+    if (!events.has(id)) out.push({ path: `sensitive[${i}]`, message: `"${String(id)}" is no item of the house's timeline` });
+  });
 }
 
 /**

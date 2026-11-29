@@ -19,8 +19,10 @@ import { DEFAULT_RUN_MINUTES, DEFAULT_RUN_PARALLEL, readStored } from "../core/c
 import { lineRunFilter, runRefusal } from "../core/linerun.ts";
 import { runsAtWork } from "../core/workers.ts";
 import { choosePace } from "../commands/setup.ts";
-import type { AppClient, Conflict, Family, Hypothesis, HypothesisVariant, HypothesisWrote, Person, Research, Session, Source, Task, VariantLink } from "../core/model.ts";
+import type { AppClient, Conflict, Family, House, Hypothesis, HypothesisVariant, HypothesisWrote, Person, Research, Session, Source, Task, VariantLink } from "../core/model.ts";
 import { DevicePreview } from "../core/deviceagent.ts";
+import { findHouse, forHouse, houseRows, housesOfTask, houseWork, townOfTask, type HouseRow } from "../core/houses.ts";
+import { houseAskEstimate } from "../core/houseauto.ts";
 import { costPartial, monthSpend, sessionCost } from "../core/session.ts";
 import { adoptAskedSince, adoptFailedSince, adoptedAt, adoptionNeverCame, awaitAdoption, nothingSince, removedByItsDecision, SYNC_INBOX, keptLines, clientLabel, undoSync, withoutImages, type SyncInput, type UndoKept } from "../core/sync.ts";
 import { moveToTrash } from "../core/trash.ts";
@@ -62,7 +64,7 @@ import { decideArchive, decideFloor } from "./menu-archives.ts";
 import { floorQuestion } from "../core/floor.ts";
 import { bareArchive } from "../commands/archives.ts";
 import { inboxOf, requestFile, sameGroup } from "../core/waiting.ts";
-import { SENDABLE, waitGroupOf, waitKindOf } from "../core/waitkind.ts";
+import { givenSentDay, localDay, SENDABLE, sentDay, sentOn, waitGroupOf, waitKindOf } from "../core/waitkind.ts";
 import { openForUser } from "../core/open.ts";
 import { agentDecided, changeKeeps, leftToAgent, linkKey, pickableInApp, recordedOfDecision, reopenBlock, whyNotWritten } from "../core/hypolinks.ts";
 import { branchJoined } from "../core/kin.ts";
@@ -265,7 +267,7 @@ export async function waitingDo(ctx: Context, run: Run, lang: string, root: stri
   }
   // sent: a fact the person gives, never a consent — the task still waits for the reply
   if (!SENDABLE.includes(waitKindOf(task))) return stop(ctx, t("ui.link.sent.cannot", { task: task.id }));
-  if (task.sent) return stop(ctx, t("ui.link.sent.already", { task: task.id, day: humanDay(task.sent.at, lang) }));
+  if (task.sent) return stop(ctx, t("ui.link.sent.already", { task: task.id, day: humanDay(sentOn(sentDay(task.sent.at)), lang) }));
   const group = waitGroupOf(tree, task, lang);
   const to = task.wait?.to?.trim() || (group.kind === "office" || group.kind === "family" ? group.name : undefined);
   if (menu) {
@@ -274,9 +276,43 @@ export async function waitingDo(ctx: Context, run: Run, lang: string, root: stri
     if (task.waitingOn) out(ctx, ` ${t("ui.waiting.do", { what: task.waitingOn })}`);
     if (!(await asks(ctx, lang, root, t("ui.link.what.task.sent", { what: shown, to: to ? ` (${to})` : "" }), undefined, false))) return false;
   }
-  if ((await run(["task", "sent", task.id], true)) !== 0) return false;
-  out(ctx, t("ui.link.task.sent.done"));
+  // the day it went out (spec 149 K1.5): asked in the menu, Enter today; a link of the app marks it today as before
+  const day = menu ? await askSentDay(ctx, lang, "ui.wait.sent.day") : undefined;
+  if (day === null) return false;
+  if ((await run(["task", "sent", task.id, ...(day ? [`--date=${day}`] : [])], true)) !== 0) return false;
+  out(ctx, day ? t("ui.wait.sent.on.done", { day: humanDay(sentOn(day), lang) }) : t("ui.link.task.sent.done"));
   return true;
+}
+
+/**
+ * A day the person types (spec 149 K1.5): 2026-11-24, or day first with dots — "24. 11. 2026", "24.11." (this year);
+ * not in the future. Undefined: no day of the calendar.
+ */
+export function typedDay(text: string, ms: number = Date.now()): string | undefined {
+  const s = text.normalize("NFC").trim();
+  const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/u.exec(s);
+  const dots = /^(\d{1,2})\s*\.\s*(\d{1,2})\s*\.?\s*(\d{4})?\s*$/u.exec(s);
+  const [y, m, d] = iso ? [iso[1]!, iso[2]!, iso[3]!] : dots ? [dots[3] ?? localDay(ms).slice(0, 4), dots[2]!, dots[1]!] : [];
+  if (!y) return undefined;
+  const r = givenSentDay(`${y}-${m!.padStart(2, "0")}-${d!.padStart(2, "0")}`, ms);
+  return "day" in r ? r.day : undefined;
+}
+
+/**
+ * The day a request went out, asked: Enter — today (undefined) where `today`, else back (null); 0 back (null); a day not
+ * understood or in the future said so and asked again.
+ */
+export async function askSentDay(ctx: Context, lang: string, prompt: UIKey, today = true): Promise<string | undefined | null> {
+  const t = translator(lang);
+  for (;;) {
+    if (outOfAnswers(ctx)) return null;
+    const a = (await ctx.ask(t(prompt))).trim();
+    if (a === "0") return null;
+    if (!a) return today ? undefined : null;
+    const day = typedDay(a);
+    if (day) return day === localDay() && today ? undefined : day;
+    out(ctx, t("ui.wait.day.bad", { text: truncate(a, 40) }));
+  }
 }
 
 /**
@@ -386,6 +422,98 @@ export async function historyAlignDo(ctx: Context, run: Run, lang: string, root:
   const t = translator(lang);
   out(ctx, t("ui.link.asks", { what: t("ui.link.what.history.align"), name: Tree.open(root, ctx.env).config.name }));
   return (await run(["history", "align", ...(prune ? ["--prune-shared"] : [])])) === 0;
+}
+
+/**
+ * A research of a house of the person's own taken in, asked from the Strom app (strom-research://house?do=import): the
+ * file or the folder asked here (dragged in), then strom house import — the house of a file asked here when it is not
+ * clear. Enter or 0 at the path: nothing taken in.
+ */
+export async function houseImportDo(ctx: Context, run: Run, lang: string, root: string): Promise<boolean> {
+  const t = translator(lang);
+  out(ctx, t("ui.link.asks", { what: t("ui.link.what.house.import"), name: Tree.open(root, ctx.env).config.name }));
+  const paths = await askPaths(ctx, lang, root);
+  if (!paths?.length) return false;
+  return (await run(["house", "import", ...paths])) === 0;
+}
+
+/**
+ * A conversation with the agent about a house (spec 145 T2, the Strom app's house page: link house&do=chat): the house
+ * of the research (its record or the tree's facts) or refused; the agent's cost said and asked first, then strom chat
+ * --house loads the house, its municipality's skeleton, the house method and its list of sources.
+ */
+export async function houseChat(ctx: Context, run: Run, lang: string, root: string, ref: string, agent: string): Promise<boolean> {
+  const t = translator(lang);
+  const tree = Tree.open(root, ctx.env);
+  let row: HouseRow | undefined;
+  try {
+    row = findHouse(tree, ref);
+  } catch {
+    row = undefined;
+  }
+  if (!row || (!row.id && !row.tree?.persons.size)) return stop(ctx, t("ui.link.house.none", { house: ref }));
+  const house = `${row.place.name} ${row.house}`;
+  if (!(await asksToStart(ctx, lang, root, t("ui.link.what.chat.house", { agent, house }), t("ui.link.cost")))) return false;
+  return (await run(["chat", "--house", row.id ?? row.key])) === 0;
+}
+
+/**
+ * The history of a house of the family tree asked for from the Strom app (strom-research://house?…&do=search, with at
+ * most two neighbouring houses of the same family): the house only looked up among the tree's — none of them, nobody of
+ * the tree in it, its municipality no place yet: one sentence, nothing done. The estimate said and asked here, its task
+ * on top of the queue (strom house request: its municipality's skeleton before it when it has none), then started now if
+ * wanted — the skeleton first. The person's run.confirm no: the estimate one line (its price too), queued and started at
+ * once (spec 030 K6.3a).
+ */
+export async function houseSearch(ctx: Context, run: Run, lang: string, root: string, ref: string, withRefs: string[] = []): Promise<boolean> {
+  const t = translator(lang);
+  const tree = Tree.open(root, ctx.env);
+  const rows = houseRows(tree, { on: true });
+  const lookup = (r: string): HouseRow | undefined => {
+    try {
+      return findHouse(tree, r, rows);
+    } catch {
+      return undefined;
+    }
+  };
+  const row = lookup(ref);
+  if (!row?.tree?.persons.size) return stop(ctx, t("ui.link.house.none", { house: ref }));
+  const more = withRefs.map(lookup);
+  if (more.some((m) => !m?.tree?.persons.size || m.place.id !== row.place.id)) return stop(ctx, t("ui.link.house.with"));
+  const house = [row, ...more.filter((m): m is HouseRow => !!m && m.key !== row.key)].map((r) => `${r.place.name} ${r.house}`).join(", ");
+  if (!row.place.id) return stop(ctx, t("ui.link.house.town", { house }));
+  // its session is strom run's: the agent's CLI not here said before the estimate and the question
+  if (!(await agentCliHere(ctx, run, lang, tree))) return false;
+  const est = houseAskEstimate(tree, row.place.id, 1 + more.length);
+  // a price in money stays the terminal's question; the yes of a device that opened it (no price): queued and started
+  // now, both questions answered (spec 094 K3.15)
+  const priced = est.usd !== undefined;
+  // the person's run.confirm no in their terminal (spec 123): neither question, the estimate one line — its price too,
+  // the person's word for a house asked for (spec 030 K6.3a, an exception to spec 123's decision 2)
+  const unasked = !ctx.deviceYes && startsUnasked(ctx);
+  if (ctx.devicePreview && unasked) throw new DevicePreview({ kind: "started" });
+  if (ctx.devicePreview && priced) throw new DevicePreview({ kind: "computer", why: "price" });
+  const yes = !!ctx.deviceYes && !priced;
+  const what = t("ui.link.what.house.search", { house });
+  const minutes = t("ui.house.minutes", { minutes: est.minutes });
+  const usd = priced ? t("ui.house.usd", { usd: humanCost(est.usd!, lang) }) : undefined;
+  const said = what.trim().replace(/[.:]$/u, "");
+  if (yes) out(ctx, deviceYesLine(ctx.deviceYes!, lang, said, tree.config.name));
+  else if (unasked) {
+    out(ctx, [minutes, usd].filter(Boolean).join(" "));
+    out(ctx, t("ui.link.noconfirm", { what: said, name: tree.config.name }));
+  } else if (!(await asks(ctx, lang, root, what, lines(minutes, usd), false))) return false;
+  const ids = [row, ...more].map((r) => r!.id ?? r!.key);
+  if ((await run(["house", "request", ids[0]!, ...ids.slice(1).flatMap((x) => ["--with", x]), "--yes"], true)) !== 0) return false;
+  // its tasks now: the municipality's skeleton (when alive) before the house
+  const after = Tree.open(root, ctx.env);
+  const id = findHouse(after, row.key).id;
+  const live = after.list<Task>("task").filter((x) => forHouse(x) && !x.retracted && ["open", "doing", "parked", "waiting"].includes(x.state));
+  const town = live.find((x) => houseWork(x) === "town" && townOfTask(x) === row.place.id);
+  const task = live.find((x) => houseWork(x) === "house" && !!id && housesOfTask(x).includes(id));
+  out(ctx, t("ui.link.house.done", { house }));
+  if (!task || (!yes && !unasked && !(await ctx.confirm(t("ui.link.house.now"), false)))) return true;
+  return (await run(["run", "--task", [...(town ? [town.id] : []), task.id].join(",")])) === 0;
 }
 
 /** The places of this tree that follow its regions' switch written first as they hold (core/pastevents.ts placesPinned). */
@@ -1095,7 +1223,7 @@ export async function pickClaim(ctx: Context, run: Run, lang: string, tree: Tree
  * A story the person read and approves: no longer a draft, locked. Beside an approved one, its new version: read and
  * approved in its place, or not wanted (keep: the approved one stays) — as the menu's "What waits for you".
  */
-export async function approveStory(ctx: Context, run: Run, lang: string, root: string, person: Person | Family, who: string, how: "final" | "keep" = "final"): Promise<boolean> {
+export async function approveStory(ctx: Context, run: Run, lang: string, root: string, person: Person | Family | House, who: string, how: "final" | "keep" = "final"): Promise<boolean> {
   const t = translator(lang);
   const st = person.story;
   if (!st) return stop(ctx, t("ui.link.story.none", { person: who }));
@@ -1107,7 +1235,7 @@ export async function approveStory(ctx: Context, run: Run, lang: string, root: s
   if (st.status === "final") return stop(ctx, t("ui.link.story.final", { person: who }));
   out(ctx, lines(st.title ? `„${st.title}“` : undefined, "", st.text.replace(/\*\*/g, ""), ""));
   // a couple's story said as the couple's, never as a person's
-  const what = person.type === "family" ? t("ui.link.what.story.couple", { couple: who }) : t("ui.link.what.story", { person: who });
+  const what = person.type === "family" ? t("ui.link.what.story.couple", { couple: who }) : person.type === "house" ? t("ui.link.what.story.house", { house: who }) : t("ui.link.what.story", { person: who });
   if (!(await asks(ctx, lang, root, what))) return false;
   if ((await run(["story", "approve", person.id], true)) !== 0) return false;
   out(ctx, t("ui.link.story.done"));
@@ -1359,12 +1487,14 @@ export async function newFromApp(ctx: Context, runIn: RunIn, token: string, open
     ctx.settings.reload();
   }
 
-  // the app hands its tree over to the bridge of this research (a tree moving: the app there takes its file first)
+  // the app hands its tree over to the bridge of this research (a tree moving: the app there takes its file first) —
+  // the wait starts before the mark and the bridge: the app may ask the bridge the moment it is up, before strom here
+  // knows it is (an ask then was taken for none, and the word of the browser's permission said all the same)
+  const since = Date.now();
   awaitAdoption(root, token, move?.file, !made);
   const info = startLive(root, ctx.env, { current: true });
   if (!info) throw new StromError("the bridge did not start", { hint: "strom live serve shows why" });
   const url = adoptAppUrl(info.url, ctx.settings);
-  const since = Date.now();
   const waitMs = Number(ctx.env.STROM_ADOPT_WAIT_MS ?? 30 * 60_000);
   const minutes = Math.max(1, Math.round(waitMs / 60_000));
   // a browser installed just now asks its own questions at its first start (signing in, the default browser): the

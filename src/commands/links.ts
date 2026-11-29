@@ -10,7 +10,7 @@ import { Context } from "../cli/context.ts";
 import { lines } from "../cli/format.ts";
 import { ui, type UIKey } from "../cli/ui.ts";
 import { readJsonIfExists } from "../core/json.ts";
-import type { AppClient, Conflict, Person, Research, Source, Task, TreeConfig } from "../core/model.ts";
+import type { AppClient, Conflict, House, Person, Place, Research, Source, Task, TreeConfig } from "../core/model.ts";
 import { Tree } from "../core/tree.ts";
 import { LinkError, linkHandlerState, linkScheme, linkStateText, linkText, parseLink, registerLinks, titleLinkWindow, unregisterLinks, type Link, type TakenLink } from "../core/links.ts";
 import { noteHandoff } from "../core/handoffs.ts";
@@ -168,6 +168,8 @@ function refusedHere(ctx: Context, root: string, link: TreeLink): { key: UIKey; 
     link.action === "history" ||
     link.action === "places" ||
     link.action === "work" ||
+    // a research of a house taken over by the agent (spec 030): nobody researches in an archive
+    link.action === "house" ||
     (link.action === "conflict" && link.do === "agent") ||
     // the agent deciding the hypotheses: nobody researches in an archive (back to the person: anywhere)
     (link.action === "hypotheses" && "decide" in link && link.decide === "agent") ||
@@ -372,6 +374,23 @@ async function inTerminal(ctx: Context, link: TreeLink, at?: string) {
       const { backDo } = await import("../cli/menu-links.ts");
       return end((await backDo(ctx, run, treeLang, root, link.change)) === 0);
     }
+    case "house": {
+      // the history of a house asked for: the estimate and the person's question here, its task on top, started now if wanted (run.confirm no: neither asked, spec 030 K6.3a)
+      if (link.do === "search") {
+        const { houseSearch } = await import("../cli/menu-links.ts");
+        return end(await houseSearch(ctx, run, treeLang, root, link.house, link.with ? link.with.split(",") : []));
+      }
+      // a conversation about the house (spec 145 T2): the agent costs, said and asked first; then strom chat --house
+      if (link.do === "chat") {
+        const { houseChat } = await import("../cli/menu-links.ts");
+        const done = await houseChat(ctx, run, treeLang, root, link.house, agent);
+        // the conversation is the agent's (a terminal of its own, or its desktop app): nothing to wait for here
+        return done ? { text: "", data: { done, action: link.action, tree: root } } : end(done);
+      }
+      // a research of a house of the person's own: its path asked here, then strom house import (its questions here too)
+      const { houseImportDo } = await import("../cli/menu-links.ts");
+      return end(await houseImportDo(ctx, run, treeLang, root));
+    }
   }
   const named = "person" in link ? link.person : undefined;
   const person = named ? personOf(root, ctx, named) : undefined;
@@ -396,6 +415,12 @@ async function inTerminal(ctx: Context, link: TreeLink, at?: string) {
     }
     case "story": {
       const { approveStory, coupleStory } = await import("../cli/menu-links.ts");
+      // the story of a house (spec 145 T4): said by its municipality and number
+      if ("house" in link) {
+        const h = tree.get<House>(link.house);
+        if (!h || h.type !== "house" || h.retracted || h.town) return said("ui.link.nohouse", { house: link.house });
+        return end(await approveStory(ctx, run, treeLang, root, h, `${tree.get<Place>(h.place)?.names[0]?.name ?? h.place} ${h.house}`, link.do));
+      }
       if (!link.partner) return end(await approveStory(ctx, run, treeLang, root, person!, who(person!), link.do));
       const partner = personOf(root, ctx, link.partner);
       if (!partner) return said("ui.link.noperson", { person: link.partner });
@@ -772,7 +797,7 @@ register(
       "  the agent only on the user's yes in the terminal, back to the user at once.\n" +
       "strom-research://hypotheses?tree=<id>&do=accept&ids=H0007,H0009 — the agent's proposals taken (at most 50): listed, then\n" +
       "  the user's yes in the terminal.\n" +
-      "strom-research://story?tree=<id>&person=P0012[&partner=P0013]&do=final|keep — the story approved (strom story approve), of a couple with partner=.\n" +
+      "strom-research://story?tree=<id>&person=P0012[&partner=P0013]&do=final|keep — the story approved (strom story approve), of a couple with partner=; a house's with house=A0003 in place of person=.\n" +
       "strom-research://sync-undo?tree=<id>&intake=I0042 — a sending from the app taken back (strom sync undo).\n" +
       "strom-research://sync?tree=<id>&do=show[&intake=R…] — a tree the app sent that waits: shown, then written or thrown away.\n" +
       "strom-research://direction?tree=<id>&id=G0002&do=pause|done|resume — a direction paused, ended (the reason asked) or\n" +
@@ -784,6 +809,12 @@ register(
       "  archive) ends at once. Asked in the terminal first.\n" +
       "strom-research://archive?tree=<id>&host=www.example.org — the question about an archive's images (slowly, through the\n" +
       "browser, by hand), answered in the terminal as in the menu's What waits; the answer is never in the link.\n" +
+      "strom-research://house?tree=<id>&house=A0001|<town|number>&do=search[&with=A0002,…] — the history of a house of the\n" +
+      "  family tree (at most 2 neighbouring ones with it): the estimate and the person's yes in the terminal, its task on top\n" +
+      "  of the queue (strom house request), then started now if wanted; a house the tree has not: refused.\n" +
+      "strom-research://house?tree=<id>&house=A0001|<town|number>&do=chat — a conversation with the agent about the house\n" +
+      "  (strom chat --house): the house, its municipality's skeleton, the house method and its list of sources loaded; it\n" +
+      "  writes only what it finds, a follow-up task only when asked. Asked in the terminal first; none in an archive.\n" +
       "strom-research://places?tree=<id>&do=run[&place=L0012] — the places of the facts identified by the agent: the queue\n" +
       "  (or the one place, queued when it is not) with its sessions and estimate, the task on top of the queue on the\n" +
       "  person's yes in the terminal, then started now if wanted — a queue of more sessions: how many, each with its\n" +
@@ -810,7 +841,8 @@ register(
       "opening one of them in the app (strom app) is offered first; with no terminal the result lists them (trees).\n" +
       "What writes tasks or starts the agent is said and asked in the terminal first; with run.confirm no (the person's,\n" +
       "this computer's) what only starts the agent on the subscription or AI credit starts at once, one line says so — a\n" +
-      "price in money, a consent, a deletion, a request sent, the gate and an agent's own command still ask. Any page can open such a link:\n" +
+      "price in money (save the history of a house asked for, its estimate one line), a consent, a deletion, a request sent, the gate\n" +
+      "and an agent's own command still ask. Any page can open such a link:\n" +
       "each part is checked (only IDs and fixed values, never text but new's suggested name), an unknown research, person, task or excerpt is\n" +
       "only said. No link: the menu.\n" +
       "&handoff=<uuid> (any link of a research): the app's id of it — written when the link was taken (the terminal it\n" +

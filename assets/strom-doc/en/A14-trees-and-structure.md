@@ -65,8 +65,11 @@ the register of trees; the tree's data are not read for them.
 - **Controls:** **Actions › Tree › Manage trees…**; the tree switcher → **Manage trees…**; on a phone the sheet of
   trees → **Manage trees ›**.
 - **Since:** app 3.32.0
+- **From app 3.33.0:** in view mode Manage trees is not offered: the **Actions** menu has no **Tree:**
+  and the tree switcher shows only the trees to switch to, without **New tree** and **Manage trees**
+  ([A9.9](A9-using-the-app.md#A9.9)).
 
-<!-- zdroj: app:3110125c src/ui/tree-management.ts renderTreeManagerList (stats z indexu, badges, canStructure, pendingRow, mergeFacts subPending 134 S-P2, pendingOrphans, targetGone, searchable ≥ 6) · fbd97361 src/tree-row.ts treeOriginLine (research → copy → fromTree → importedFrom → none) · src/ui/tree-actions.ts treeActionGroups (overview, research, settings, structure, manage, delete, trees; manageTrees jen mimo správu) · 7b967fd8 strings.ts treeManager.imagesShared, imagesSharedTip (134 S-P1) · bcb2a0fa (kopie s vypnutým přepínačem, ◎ Sleduje se živě, zápis stojí) · strings.ts structure.research, followed, writeStopped, fromTree, fromGedcom, fromFile, mergeHistory, pendingRow, savedAt, pendingOrphans, targetGone, treeManager.* · app:73ee4625 src/tree-drop.ts, src/ui/tree-management.ts (puštění na řádek) · strings.ts mergeWizard.dropOnTree -->
+<!-- zdroj: app:3110125c src/ui/tree-management.ts renderTreeManagerList (stats z indexu, badges, canStructure, pendingRow, mergeFacts subPending 134 S-P2, pendingOrphans, targetGone, searchable ≥ 6) · fbd97361 src/tree-row.ts treeOriginLine (research → copy → fromTree → importedFrom → none) · src/ui/tree-actions.ts treeActionGroups (overview, research, settings, structure, manage, delete, trees; manageTrees jen mimo správu) · 7b967fd8 strings.ts treeManager.imagesShared, imagesSharedTip (134 S-P1) · bcb2a0fa (kopie s vypnutým přepínačem, ◎ Sleduje se živě, zápis stojí) · strings.ts structure.research, followed, writeStopped, fromTree, fromGedcom, fromFile, mergeHistory, pendingRow, savedAt, pendingOrphans, targetGone, treeManager.* · app:73ee4625 src/tree-drop.ts, src/ui/tree-management.ts (puštění na řádek) · strings.ts mergeWizard.dropOnTree · režim prohlížení: app:9f7f3641 src/ui/tree-management.ts updateTreeSwitcher (isBrowse: jen stromy), index.html body.browse-mode #actions-tree-wrap -->
 
 <a id="A14.2"></a>
 ## A14.2 Change structure…
@@ -182,8 +185,13 @@ deleted in Manage trees.
   with several families **Separate disconnected parts…** ([S6.4](S6-tree-from-another-program.md#S6.4)); Tree
   overview, **Quick actions** ([A5](A5-tree-check.md)). From both windows a way leads back to Change structure.
 - **Since:** app 3.32.0 (in the window Change structure); the split itself is older
+- **From app 3.33.0:** at **One person's view** there is the link “Only for one person, without splitting the tree:
+  **Give a family tree…**” (only for the open tree). The gift does not split the tree and its cut has its own rule
+  ([A7.9.1](A7-book-pages-and-export.md#A7.9.1)): unlike One person's view it also takes the ancestors' other partners
+  and the partners of all the ancestors' siblings; it takes stepchildren only for the recipient and no partners of
+  partners.
 
-<!-- zdroj: app:src/ui/split-families-ui.ts (kopie, originál nedotčen), src/split-families.ts · src/ui/split-ui.ts (nespojené části, components.ts) · src/ui/structure-ui.ts structureRunOption families (aktivní: showSplitFamiliesDialog, jinak showSplitFamiliesPickerDialog), parts showSplitDialog · 3e3b6c35 (cesta zpět do Změnit strukturu, oddělená část pojmenuje svůj strom, části spočítané jednou) · strings.ts splitFamilies.*, split.* -->
+<!-- zdroj: app:src/ui/split-families-ui.ts (kopie, originál nedotčen), src/split-families.ts · src/ui/split-ui.ts (nespojené části, components.ts) · src/ui/structure-ui.ts structureRunOption families (aktivní: showSplitFamiliesDialog, jinak showSplitFamiliesPickerDialog), parts showSplitDialog · 3.33.0: app:src/ui/split-families-ui.ts splitFamiliesGiftOffered, #splitfam-gift, strings.ts giftTree.splitLead · rozdíl řezů: app:src/__tests__/gift-tree.test.ts (srovnání s decomposeIntoFamilies perspective), dirigent:prace/1126-app-093-darovat-rodokmen (A1 shoda s Z pohledu osoby) · 3e3b6c35 (cesta zpět do Změnit strukturu, oddělená část pojmenuje svůj strom, části spočítané jednou) · strings.ts splitFamilies.*, split.* · 3e3b6c35 (cesta zpět do Změnit strukturu, oddělená část pojmenuje svůj strom, části spočítané jednou) · strings.ts splitFamilies.*, split.* -->
 
 <a id="A14.5"></a>
 ## A14.5 Join

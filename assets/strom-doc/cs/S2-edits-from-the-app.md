@@ -44,7 +44,9 @@ Každý strom z výzkumu má svůj způsob posílání. Volí se v okně **Výzk
   - Na odpověď výzkumu čeká aplikace nejvýš 2 minuty. Pak ukáže **Výzkum včas neodpověděl**; úpravy zůstanou
     v aplikaci.
   - Po přepnutí z **Jen načítat** jde první poslání vždy ručně přes **Co se pošle**.
-  - Posílá se jen z počítače, na kterém výzkum běží. Telefon úpravy neposílá ([S5](S5-phone.md)).
+  - Posílá se jen z počítače, na kterém výzkum běží, a od výzkumu 1.38.0 (aplikace 3.33.0) i ze zařízení
+    s výzkumem v aplikaci Strom ([S5.14](S5-phone.md#S5.14)). Aplikace otevřená v telefonu z webu úpravy neposílá
+    ([S5.7](S5-phone.md#S5.7)).
 - **Ovládání:** aplikace: **Výzkum → Další → Výzkum u tohoto stromu… → Posílat úpravy**; tlačítko **Poslat**
   (**Poslat do výzkumu**); **Poslat teď**; **Příště posílat bez náhledu**
 - **Platí od:** aplikace 3.9.0 (výzkum 1.12.0); posílání při opuštění stránky od aplikace 3.16.0
@@ -248,6 +250,39 @@ jde vrátit ([S2.7](#S2.7)).
 - **Platí od:** výzkum 1.35.0 (aplikace 3.29.0, data 21); řádek v **Co se zapsalo** od aplikace 3.30.0
 
 <!-- zdroj: research:bb79ee54 src/core/stromapp.ts APP_SENDS_PART_NOTES "3.29.0", appSendsPartNotes · research:28237d57 APP_DATA_PART_NOTES 21, appDataPartNotes · src/core/sync.ts planSync partNotes, partNoteDiff (add / correct / pick; mine podle role a osoby; given; p.note povinná: odebraná nic; jen sure), cutShort (noteLine, NFD), sentNote (U+FFFD, půlka páru) · research:fb94435f src/core/shorternote.ts SHORTER_ORIGIN sync:note-shorter, shorterAsked (jednou, dropped ne), askShorterNote (waiting, kind other), decideShorterNote (personWrites nebo answers; shorter.changed) · src/commands/sync.ts sync note (person, agentMay s odpovědí) · src/cli/menu-waiting.ts shorterNote (take/keep) · assets/lang/cs.json ui.sync.do.note.shorter, note.shorter.*, ui.wait.a.shorter.* · CHANGELOG.cs.md 1.35.0 „Poznámka účastníka z aplikace Strom“ · app:2c2cec57 strings.ts sync.nw note.shorter, participantNote · dirigent:prace/1116-vyzkum-po-134, 1116-vyzkum-poznamka-kratsi, 1116-vyzkum-app-data-part-notes · research:7a4b3e5c src/commands/sync.ts asksPerson (otázka ≠ změna), ui.sync.title.asks / title.both / done.asks / done.asked, ui.sync.waiting; src/core/sync.ts planSync waiting (shorterWaiting) -->
+
+<a id="S2.3.3"></a>
+### S2.3.3 Pořadí sňatků z aplikace
+
+Ruční pořadí sňatků osoby ([A6.1.7](A6-views.md#A6.1.7)) výzkum při `strom sync` převezme jako slovo uživatele.
+Zapíše ho k osobě jako pořadí jejích rodin s ruční značkou a podle něj pak řadí rodiny osoby ve svých souborech.
+
+- **Odkud:** ze souboru GEDCOM aplikace (řádky `FAMS` a `_STROM_FAMS_ORDER MANUAL`,
+  [A2.7](A2-loading-a-family-tree.md#A2.7)) a ze souboru JSON (pořadí svazků a značka ručního pořadí). Pořadí bez
+  značky (jiný program, starší aplikace) nic neupraví; strom bez úpravy pořadí nic nezmění.
+- **Řádky `strom sync`:**
+  - „{n}. {kdo}: sňatky v pořadí zadaném ručně — 1. {partner} · 2. {partner}“ → „zapsáno jako pořadí sňatků“;
+  - bez kopie, kterou výzkum aplikaci dal, a s vlastním ručním pořadím výzkumu: „jen po výběru (--only)“;
+  - „{n}. {kdo}: sňatky znovu v pořadí podle dat“ → „ruční pořadí zrušeno (v aplikaci podle dat)“. Pořadí rodin
+    zůstane, zmizí jen ruční značka.
+- **Podle dat** se do výzkumu vrátí jen tehdy, když aplikace značku zná (soubor JSON s verzí dat 28 a vyšší, nebo
+  aplikace, kterou výzkum zná jako takovou), kopie od výzkumu měla pořadí ruční, výzkum ho má ruční a poslání není
+  jen část stromu. Zapíše se jen při `strom sync` člověka (terminál nebo most aplikace). Agent ho nezapíše:
+  „nezapsáno: zpět na pořadí podle dat vrací jen uživatel“.
+- **Výstupy výzkumu:** soubor GEDCOM píše rodiny osoby (`FAMS`) v jejím pořadí. `_STROM_FAMS_ORDER MANUAL` je jen
+  v souboru pro aplikaci Strom (`output/tree-strom.ged`, `strom export gedcom --for strom`, most), nikdy
+  v souboru pro jiné programy (`output/tree.ged`). Příjmení po posledním sňatku se u osoby s ručním pořadím bere
+  z posledního v pořadí ([A4.6.1](A4-surnames-and-families.md#A4.6.1)).
+- **Starší výzkum:** výzkum bez pořadí sňatků (most bez funkce `person.marriageOrder`) pořadí nezná. Aplikace pak
+  při načtení verze výzkumu, při navazujícím načtení i při rozhodnutí rozporu nechá osobě dosavadní pořadí a značku:
+  osoby páruje podle REFN, sňatky podle REFN partnera, nové sňatky z výzkumu jdou za ostatní. S novějším výzkumem
+  rozhoduje pořadí výzkumu.
+- **Hranice:** soubor rodokmenu z aplikace a strom JSON převzaté do výzkumu ruční pořadí drží. Vrátit jde jako jiné
+  poslání ([S2.7](#S2.7)): krok `person.order` vrátí předchozí stav.
+- **Ovládání:** aplikace: **Poslat** ([S2.2](#S2.2)); terminál: `strom sync`, `strom sync --only <čísla>`.
+- **Platí od:** výzkum 1.38.0, aplikace 3.33.0
+
+<!-- zdroj: research:c738aa1c src/core/sync.ts planSync marriage.order (famsManual, user / pick bez base s vlastním ručním; remove jen knows: strom-json dataVersion ≥ APP_DATA_FAMS_ORDER 28 nebo appKnowsFamsOrder, !partial, b.famsManual, o.famsManual), apply (remove jen person = tree.personWrites, jinak kept; families zůstanou, manual pryč; undo person.order) · src/commands/sync.ts:237 ui.sync.do.order(.dates|.kept), ui.sync.do.pick · assets/lang/cs.json ui.sync.marriage.order, marriage.order.dates, do.order* · src/gedcom/export.ts familiesInOrder, _STROM_FAMS_ORDER jen Strom soubor (appKnowsFamsOrder, liveged.ts unknown true) · src/core/stromapp.ts APP_KNOWS_FAMS_ORDER · research:583fde87, 1d4311d0, d0b1974e (importGedcom fromApp, importStromJson manualOrder; married.ts; live.ts BRIDGE_FEATURES person.marriageOrder) · app:81fd1055 src/research-link.ts keepMarriageOrder (MARRIAGE_ORDER_FEATURE; REFN osob a partnerů; načtení, navazující načtení, rozpor) · spec 152 -->
 
 <a id="S2.4"></a>
 ## S2.4 Archiv Stromu a výzkum bez agenta

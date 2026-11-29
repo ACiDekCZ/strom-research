@@ -498,6 +498,15 @@ export function dropWidgetTree(dir: string, key: string, last?: WidgetTree): voi
   writeWidgetIndex(dir);
 }
 
+/**
+ * The trees of `keys` taken off the desktop's widget wherever a bridge of `envs` writes it (a research deleted whole by
+ * strom, e.g. the sample by strom demo --remove: its bridge ended writes running: false, the file would stay).
+ */
+export function dropWidgetTrees(envs: Env[], keys: string[], platform: NodeJS.Platform = process.platform): void {
+  const dirs = new Set(envs.map((e) => widgetDir(e, platform)).filter((d): d is string => !!d));
+  for (const dir of dirs) for (const key of keys) if (fs.existsSync(treeFile(dir, key))) dropWidgetTree(dir, key);
+}
+
 export interface WidgetWriter {
   /** Looked at (every WIDGET_CHECK_MS; `force`: now), written when it says something new or WIDGET_HEARTBEAT_MS went by. */
   tick(force?: boolean): void;

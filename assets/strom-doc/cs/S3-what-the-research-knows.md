@@ -338,3 +338,74 @@ a diakritiku.
 - **Platí od:** aplikace 3.28.0
 
 <!-- zdroj: app:cd0030b0 src/knows-search.ts knowsSearchSource (jméno, P…, údaj a hodnoty rozporu, název hypotézy, H…), knowsSearchDoc (pn, hn), knowsSearchIndex · src/ui/research-overview-ui.ts appendOverviewKnows (fieldVisible na řádky, knowsKindChoice + chipCount, appendSearchOutcome s knowsKindCon/Hyp, hypoSearch, hypothesisKnowsAccept, searchHitTag h a p, treeVerifyBlock beze změny) · src/ui/hypothesis-waiting-ui.ts hypothesisAcceptHeadEl, hypothesisAcceptFootEl · src/section-search-match.ts, src/section-search-filter.ts, src/ui/section-search-view.ts (jako S4.4.2) · strings.ts live.knowsSearchPlaceholder, knowsSearchAria, sectionSearchFound, sectionSearchNoneKind, sectionSearchAllKinds, bulkSelectFound, bulkSelectedHidden, bulkDeselectHidden, knowsKindAll/Con/Hyp · e2e/overview-knows-search.spec.ts · CHANGELOG.cs.md 3.28.0 (e540e4b5) · spec 083 K2.1, K2.2 -->
+
+<a id="S3.7.2"></a>
+### S3.7.2 Domy v Co ví výzkum
+
+Ve stromu s čísly domů končí oddíl **Co ví výzkum** v **Přehledu výzkumu** pruhem **Domy**. Má řádek pro každý dům
+stromu, o kterém výzkum něco ví ([S10](S10-houses.md)): „Bělokamen čp. 16 · 4 držitelé · 7 obyvatel · podoba
+známá“.
+
+- **Řádek:** část s nulou chybí; „podoba známá“ jen od výzkumu, který podobu domu hlásí. Dům, o kterém výzkum nic
+  neví (žádný zápis ani podoba), řádek nemá; dům výzkumu, ke kterému vedou dva domy stromu, je jen jednou. Řádky jdou
+  v pořadí domů stromu (obec, číslo).
+- **Klik** na řádek otevře stránku domu ([S10.3](S10-houses.md#S10.3)). **Co nevíme: 3 ›** vedle otevře stránku domu
+  na oddílu, co se o domě neví.
+- **Pruh** je vždy poslední, ať je oddíl seskupený jakkoli ([S3.7.3](#S3.7.3)). Souhrn oddílu počítá i domy („3 rozpory · 1 hypotéza ·
+  2 domy“). Štítky ([S3.7](#S3.7)) mají i **Domy**, když je v oddílu aspoň druh vedle domů; **Vše** ukáže domy
+  na konci. S **Domy** se hromadné přijetí hypotéz nenabízí.
+- **Hledání** ([S3.7.1](#S3.7.1)) najde dům podle obce a čísla, staršího čísla (stromu, spojeného ručně i výzkumu)
+  a jména domu.
+- **Okno Přehledu:** pruh, souhrn i hledání jsou stejné i v **Přehledu výzkumu** v samostatném okně ([S4.1.6](S4-research-from-the-app.md#S4.1.6)). Klik na dům
+  tam otevře jeho stránku v hlavním okně; nové načtení domů výzkumu se okna týká také.
+- **Hranice:** strom bez čísel domů a výzkum bez domů (most bez funkce `house`) pruh nemají.
+- **Ovládání:** aplikace: **Přehled výzkumu → Co ví výzkum → Domy**.
+- **Platí od:** aplikace 3.33.0 („podoba známá“ s výzkumem 1.38.0)
+
+<!-- zdroj: app:dd498b1f src/knows-houses.ts houseKnowsSomething (look nebo počet > 0), knowsHouseRows (řádek GET /houses s id, jednou, pořadí domů stromu; words starší čísla a jméno), knowsHouseParts (0 vynechána) · src/knows-kind.ts KNOWS_ROW_KINDS con/hyp/house, knowsKindChoice (štítky od 2 druhů) · src/knows-search.ts house · src/ui/research-overview-ui.ts appendOverviewKnows (KNOWS_HOUSES_BAND poslední, knowsSum s domy, accept null u house), unknown → stránka domu · strings.ts live.knowsHouses, knowsHousesBandAria, knowsHouseHolders, knowsHouseResidents, knowsHouseLook, knowsHouseUnknown, knowsSum · app:a82334f1 src/windows/overview-window.ts extras.houses, src/ui/overview-window-view.ts, src/ui/house-state-ui.ts (open-house, unknown; nové načtení oznámí oknu) · app:385cce37 src/house-bridge.ts summary.located, summary.look (house.located, house.lookKnown; starší výzkum = neznámo) · research:3bfe7c4f src/core/houses.ts, src/core/live.ts (summary.located, summary.look; /status house.located, house.lookKnown) · spec 145 T9 §7 -->
+
+<a id="S3.7.3"></a>
+### S3.7.3 Seskupit Co ví výzkum
+
+Rozpory a hypotézy v oddílu **Co ví výzkum** v **Přehledu výzkumu** jdou seskupit do pásů: podle linií výzkumu,
+nebo podle toho, jestli je osoba řádku ve stromu. Tlačítko **Seskupit:** se zvolenou volbou („Seskupit: Nic ▾“)
+stojí v liště za štítky druhu ([S3.7](#S3.7)); když se vedle nich nevejde, zalomí se pod ně.
+
+- **Volby:** **Nic** (výchozí: jeden seznam jako dosud), **Podle linií** a **Ve stromu a mimo strom**. Jedno
+  seskupení najednou. Se zvolenou jinou volbou než **Nic** je tlačítko zvýrazněné. Na telefonu se volby otevřou
+  jako list **Seskupit**.
+- **Kdy volba je:** v rozbaleném oddílu s aspoň 2 řádky rozporů a hypotéz (domy se nepočítají). **Podle linií**
+  jen u výzkumu s liniemi. Uložené **Podle linií** u stromu, kde linie nejsou, se ukáže jako **Nic**; uložená volba
+  zůstane.
+- **Podle linií:**
+  - pás za každou linii výzkumu v pořadí linií výzkumu, s názvem linie (bez názvu „Linie bez názvu“); ukončená
+    linie má pás s „· ukončená“;
+  - řádek patří do linie své osoby stejně jako ve sloupci **Linie výzkumu** Tabulky: osoba v linii, partner osoby
+    z linie, vedlejší větev přidaná k linii ([A6.7.14](A6-views.md#A6.7.14)). Řádek osoby ve více liniích je
+    v každé z nich;
+  - řádky bez linie (vedlejší větve nepřidané k linii, osoby mimo strom a ostatní) jsou v pásu **Bez linie**
+    na konci;
+  - řádek osoby mimo strom má štítek „mimo strom“, první za jantarovými štítky shody hledání.
+- **Ve stromu a mimo strom:** pás **Ve stromu** a pod ním **Mimo strom**. Do **Mimo strom** patří řádek osoby,
+  kterou výzkum vede jako rodinu mimo strom ([R10.4](R10-people-and-hypotheses.md#R10.4)); štítek „mimo strom“
+  tu není, říká to pás. Klik na řádek otevře dialog osoby jako bez seskupení.
+- **Pás:**
+  - název a vpravo počet řádků; dlouhý název se zalomí a zkrátí s **víc** jako pás v **Čeká na vyřízení**
+    ([S4.4](S4-research-from-the-app.md#S4.4));
+  - prázdný pás není; je-li jen jeden (třeba jen **Ve stromu**), zůstane;
+  - uvnitř pásu zůstává pořadí oddílu: rozpory, pak hypotézy.
+- **Sbalení:** klik na pás ho sbalí nebo rozbalí. Po otevření Přehledu jsou rozbalené všechny pásy, na telefonu
+  jen první. Sbalení rukou platí do zavření Přehledu. Při hledání jsou pásy rozbalené; sbalení při hledání platí jen
+  pro to hledání.
+- **Se štítky a hledáním:** pásy se skládají jen z řádků, které ukazují štítky druhu a hledání
+  ([S3.7.1](#S3.7.1)), a počty v pásech jsou jejich počty. Hlavička hromadného přijetí návrhů
+  ([S3.5.2](#S3.5.2)) stojí jednou nad prvním pásem. Pás **Domy** ([S3.7.2](#S3.7.2)) se neseskupuje a je vždy
+  poslední.
+- **Pamatování:** volba platí pro strom a aplikace si ji pamatuje v tomto prohlížeči i po zavření Přehledu; každý
+  strom má svou, se smazáním stromu se zapomene. V okně Přehledu ([S4.1.6](S4-research-from-the-app.md#S4.1.6))
+  a v druhé kartě aplikace ([A6.8.3](A6-views.md#A6.8.3)) se volba nezapíše: platí jen tam, dokud hlavní okno
+  nezmění nastavení, pak platí volba uložená u stromu. Volba z hlavního okna se v okně Přehledu ukáže hned.
+- **Ovládání:** aplikace: **Přehled výzkumu → Co ví výzkum → Seskupit:**.
+- **Platí od:** aplikace 3.32.0
+
+<!-- zdroj: app:bd4c02d2, 8513e1b4 src/knows-group.ts knowsGroupOptions (line jen s liniemi), knowsGroupShown (méně než 2 řádky nebo line bez linií = none, uložené se nepřepíše), knowsGroups (linie v pořadí lines, řádek v každé linii osoby, noLine poslední; tree: in, out podle research.island; prázdné vynechány), isKnowsGroup · src/ui/research-overview-ui.ts appendOverviewKnows (offerGroups = rozbaleno a rows ≥ 2, lineModel researchLinesOf, personLineIds, firstOnly = sheet a isMobile, sectionPartOpen, accept.head jednou, štítek knowsIsland jen u groupBy line, pás Domy po skupinách), knowsGroupButton (is-set, openWaitingChoice, sheet na telefonu, SettingsManager.setKnowsGroupForTree), knowsGroupsOpen.clear při zavření · src/section-search-filter.ts sectionPartOpen, toggleSectionPart · src/ui/table-view/table-research.ts personLineIds (line, partner, branch → line) · src/ui/waiting-order-ui.ts groupTitleMoreEl · src/settings.ts getKnowsGroupForTree, setKnowsGroupForTree (readOnly → localKnowsGroups), watchOtherWindows (localKnowsGroups = null), forgetLifelineDefaults (knowsGroupByTree) · src/main.ts setReadOnly (satellite, second-tab) · strings.ts live.knowsGroup, knowsGroupBtn, knowsGroupNone, knowsGroupLine, knowsGroupTree, knowsGroupNoLine, knowsGroupLineUnnamed, knowsGroupIn, knowsGroupOut, knowsIsland, knowsLineEnded, knowsGroupBandAria · strings-pl/part6.ts · e2e/research-knows-group.spec.ts · CHANGELOG.cs.md 3.32.0 · dirigent:spec/140 K1.1–K1.6, K2.1, K2.2, D1–D5, D6 · prace/1124-app-140-u4 -->

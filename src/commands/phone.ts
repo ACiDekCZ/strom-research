@@ -7,27 +7,36 @@ import { lines, table } from "../cli/format.ts";
 import { ui } from "../cli/ui.ts";
 import { StromError } from "../core/errors.ts";
 import { configDir } from "../core/paths.ts";
-import { devicePairShown, devicePairUrl, devicesOn } from "../core/devices.ts";
+import { devicePairShown, devicePairUrl, devicesList, devicesOn } from "../core/devices.ts";
 import { pairCode, pairedPhones, pairUrl, phoneConfig, phoneLogFile, phoneProbeNow, phoneState, phoneTest, phoneTestOnCommand, phoneTestPortRefused, phoneWindowText, removePhone, servePhone, stopPhone, turnPhoneOn, type PhoneState } from "../core/phone.ts";
 import { qrTerminal } from "../core/qr.ts";
 
-/** What the state says to a person, in their language. */
-function stateLines(lang: string, s: PhoneState): string {
+/** The state's lines that name what connects: the devices (a phone, a tablet or another computer) where their gateway is on, else the phone. */
+type Said = "on" | "starting" | "waiting" | "error" | "confirm" | "declined" | "off" | "phones" | "nophones" | "notturned" | "turnedoff" | "qr.off";
+
+/** A line of the state, in the person's language: of the devices where their gateway is on (devices.mode), else of the phone. */
+function sayState(ctx: Context, lang: string, key: Said, values: Record<string, string | number> = {}): string {
+  return ui(lang, devicesOn(ctx.env) ? (`ui.phone.${key}.devices` as const) : (`ui.phone.${key}` as const), values);
+}
+
+/** What the state says to a person, in their language (the gateway of the devices on: the devices paired, as the settings count them). */
+function stateLines(ctx: Context, lang: string, s: PhoneState): string {
   const said =
     s.state === "on"
       ? s.addresses.length
-        ? ui(lang, "ui.phone.on", { urls: s.addresses.map((a) => a.url).join(", ") })
-        : ui(lang, "ui.phone.starting")
+        ? sayState(ctx, lang, "on", { urls: s.addresses.map((a) => a.url).join(", ") })
+        : sayState(ctx, lang, "starting")
       : s.state === "error"
         ? s.error?.waiting
-          ? ui(lang, "ui.phone.waiting")
-          : ui(lang, "ui.phone.error", { why: ui(lang, `ui.phone.why.${s.error?.code ?? "bind-failed"}`) })
+          ? sayState(ctx, lang, "waiting")
+          : sayState(ctx, lang, "error", { why: ui(lang, `ui.phone.why.${s.error?.code ?? "bind-failed"}`) })
         : s.state === "confirm"
-          ? ui(lang, "ui.phone.confirm")
+          ? sayState(ctx, lang, "confirm")
           : s.state === "declined"
-            ? ui(lang, "ui.phone.declined")
-            : ui(lang, "ui.phone.off");
-  return lines(said, s.phones.length ? ui(lang, "ui.phone.phones", { n: String(s.phones.length) }) : ui(lang, "ui.phone.nophones"));
+            ? sayState(ctx, lang, "declined")
+            : sayState(ctx, lang, "off");
+  const paired = s.phones.length + (devicesOn(ctx.env) ? devicesList(ctx.env).filter((d) => !d.of).length : 0);
+  return lines(said, paired ? sayState(ctx, lang, "phones", { n: String(paired) }) : sayState(ctx, lang, "nophones"));
 }
 
 /** What the window of strom phone on says: the question, then what a phone will see. */
@@ -78,10 +87,24 @@ function qrLines(ctx: Context, s: PhoneState, address?: string): string {
   return lines(
     qrTerminal(shown),
     "",
-    ui(lang, "ui.phone.qr", { time }),
+    ui(lang, devicesOn(ctx.env) ? "ui.phone.qr.devices" : "ui.phone.qr", { time }),
     ui(lang, "ui.phone.qr.url", { url }),
     ...s.addresses.filter((a) => a.url !== url).map((a) => ui(lang, "ui.phone.qr.more", { url: a.url })),
   );
+}
+
+/**
+ * The QR code asked for where nobody reads it (an agent, --json, no terminal): refused, the way the app shows it named
+ * — Connect a device where the gateway of the devices is on (a phone, a tablet, another computer), else Connect phone.
+ */
+function qrTerminalOnly(ctx: Context): StromError {
+  const devices = devicesOn(ctx.env);
+  const where = devices ? "Research → Other actions → Connect a device…" : "Research → Other actions → Connect phone…";
+  return new StromError(`the QR code to pair a ${devices ? "device" : "phone"} is shown in the user's own terminal or in the Strom app, never to an agent`, {
+    hint: `the user runs strom phone qr in their terminal, or ${where} in the Strom app`,
+    code: "phone.qr-terminal",
+    ...(devices ? { hintCode: "phone.qr-terminal.devices" } : {}),
+  });
 }
 
 /** A test of the network (STROM_PHONE_TEST=lan, isolated): said first, never mistaken for the phone connection of this computer. */
@@ -101,7 +124,7 @@ const showsQr = (ctx: Context) => ctx.io.tty && !ctx.json;
 async function status(ctx: Context) {
   const s = phoneState(ctx.env);
   const probe = await phoneProbeNow(ctx.env);
-  return { text: lines(...testLines(ctx), stateLines(ctx.uiLang(), s)), data: { ...s, ...probe } };
+  return { text: lines(...testLines(ctx), stateLines(ctx, ctx.uiLang(), s)), data: { ...s, ...probe } };
 }
 
 register(
@@ -138,20 +161,22 @@ register(
         // opened round its markers turns nothing on by itself
         const w = phoneWindowText(ctx.env, lang);
         const how = await ctx.requireHumanYes(
-          "Turn on the connection with a phone on the local network (a phone paired by its QR code sees an overview of the research and sends photos into it)?",
+          devicesOn(ctx.env)
+            ? "Turn on the connection of devices on the local network (a phone, a tablet or another computer paired by its QR code opens the research in the Strom app, sees and edits it and sends photos into it; consents stay on this computer)?"
+            : "Turn on the connection with a phone on the local network (a phone paired by its QR code sees an overview of the research and sends photos into it)?",
           // a test of the network: no answer of a test — the person's own terminal, in the test's environment
           phoneTestOnCommand(ctx.env) ?? "strom phone on",
           "phone",
           windowSays(ctx, lang),
           { terminal: w.question, ask: w.title },
         );
-        if (!how) return { text: ui(lang, "ui.phone.notturned"), data: phoneState(ctx.env) };
+        if (!how) return { text: sayState(ctx, lang, "notturned"), data: phoneState(ctx.env) };
         turnPhoneOn(ctx.env, how === "terminal" ? "strom phone on, yes in the user's terminal" : "strom phone on, yes in a window");
       } else turnPhoneOn(ctx.env, "on already");
       // the QR code to pair a phone right away, in the person's terminal; to an agent only where it is
       const s = showsQr(ctx) ? await withAddresses(ctx) : phoneState(ctx.env);
-      const qr = s.state !== "on" ? "" : showsQr(ctx) && s.addresses.length ? qrLines(ctx, s) : ui(lang, "ui.phone.qr.app");
-      return { text: lines(...testLines(ctx), stateLines(lang, s), ...(qr ? ["", qr] : [])), data: phoneState(ctx.env) };
+      const qr = s.state !== "on" ? "" : showsQr(ctx) && s.addresses.length ? qrLines(ctx, s) : ui(lang, devicesOn(ctx.env) ? "ui.phone.qr.app.devices" : "ui.phone.qr.app");
+      return { text: lines(...testLines(ctx), stateLines(ctx, lang, s), ...(qr ? ["", qr] : [])), data: phoneState(ctx.env) };
     },
   },
   {
@@ -161,15 +186,16 @@ register(
     description:
       "The phone's camera opens the page of the phone's server on this computer and pairs it (the same Wi-Fi). The code\n" +
       "holds 10 minutes, for one phone; shown again meanwhile, the same code. Only in the user's own terminal — never\n" +
-      "with --json or without a terminal: the code is a phone's way into the research (the Strom app shows it too:\n" +
-      "Research → Other actions → Connect phone…). The page is in the research language.",
+      "with --json or without a terminal: the code is a phone's way into the research. The page is in the research\n" +
+      "language. The Strom app shows the code too:\n" +
+      "Research → Other actions → Connect phone…",
     options: [{ name: "address", type: "string", value: "<url>", description: "another address of this computer (strom phone says them), e.g. a cable's beside the Wi-Fi" }],
     examples: ["strom phone qr", "strom phone qr --address http://192.168.0.5:47800"],
     async run(ctx, { opts }) {
       const lang = ctx.uiLang();
-      if (!showsQr(ctx)) throw new StromError("the QR code to pair a phone is shown in the user's own terminal or in the Strom app, never to an agent", { hint: "the user runs strom phone qr in their terminal, or Research → Other actions → Connect phone… in the Strom app", code: "phone.qr-terminal" });
+      if (!showsQr(ctx)) throw qrTerminalOnly(ctx);
       const s = await withAddresses(ctx);
-      if (s.state !== "on" || !s.addresses.length) return { text: s.state === "on" || s.state === "error" ? stateLines(lang, s) : ui(lang, "ui.phone.qr.off"), data: { state: s.state } };
+      if (s.state !== "on" || !s.addresses.length) return { text: s.state === "on" || s.state === "error" ? stateLines(ctx, lang, s) : sayState(ctx, lang, "qr.off"), data: { state: s.state } };
       return { text: qrLines(ctx, s, typeof opts.address === "string" ? opts.address : undefined), data: { state: s.state } };
     },
   },
@@ -180,7 +206,7 @@ register(
     run(ctx) {
       const how = stopPhone(ctx.env, "strom phone off");
       const s = phoneState(ctx.env);
-      return { text: lines(ui(ctx.uiLang(), "ui.phone.turnedoff"), stateLines(ctx.uiLang(), s)), data: { ...s, how } };
+      return { text: lines(sayState(ctx, ctx.uiLang(), "turnedoff"), stateLines(ctx, ctx.uiLang(), s)), data: { ...s, how } };
     },
   },
   {
@@ -190,9 +216,16 @@ register(
     run(ctx) {
       const s = phoneState(ctx.env);
       const lang = ctx.uiLang();
+      const seen = (at: string | null | undefined) => at?.slice(0, 16).replace("T", " ") ?? "";
+      // the devices paired by the Strom app (an icon of a home screen goes with its device: one row), where their gateway is on
+      const devices = devicesOn(ctx.env) ? devicesList(ctx.env).filter((d) => !d.of) : undefined;
+      const rows = [
+        ...s.phones.map((p) => [p.id, p.name, ...(devices ? [ui(lang, "ui.phone.kind.phone")] : []), p.pairedAt.slice(0, 10), seen(p.lastSeenAt), p.address, p.stale ? ui(lang, "ui.phone.stale") : ""]),
+        ...(devices ?? []).map((d) => [d.id, d.name, ui(lang, `ui.phone.kind.${d.kind}`), d.pairedAt.slice(0, 10), seen(d.lastSeenAt), d.address, ""]),
+      ];
       return {
-        text: s.phones.length ? table(s.phones.map((p) => [p.id, p.name, p.pairedAt.slice(0, 10), p.lastSeenAt?.slice(0, 16).replace("T", " ") ?? "", p.address, p.stale ? ui(lang, "ui.phone.stale") : ""])) : ui(lang, "ui.phone.nophones"),
-        data: { phones: s.phones },
+        text: rows.length ? table(rows) : sayState(ctx, lang, "nophones"),
+        data: { phones: s.phones, ...(devices ? { devices } : {}) },
       };
     },
   },
@@ -215,7 +248,7 @@ register(
     group: "setup",
     async run(ctx) {
       refuseTestPort(ctx);
-      if (!phoneConfig(ctx.env).on) throw new StromError("the phone connection is off", { hint: `the user turns it on: ${phoneTestOnCommand(ctx.env) ?? "strom phone on"}`, code: "phone.off" });
+      if (!phoneConfig(ctx.env).on) throw new StromError("the phone connection is off", { hint: `the user turns it on: ${phoneTestOnCommand(ctx.env) ?? "strom phone on"}`, code: "phone.off", ...(devicesOn(ctx.env) ? { hintCode: "phone.off.devices" } : {}) });
       for (const l of testLines(ctx)) ctx.io.stderr(`${l}\n`);
       const why = await servePhone(ctx.env);
       // a server that ended is gone as a process, whatever still holds it

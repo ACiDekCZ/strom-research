@@ -39,7 +39,15 @@ Każda osoba ma jeden ród z urodzenia. Aplikacja znajduje go według „rodzica
 - **Obsługa:** **Przegląd drzewa → Rody**. Szczegóły rodu pokazują **Miejscowości**, **Formy nazwiska**
   i **Członkowie według pokoleń**; pokolenia numeruje się rzymsko od założyciela.
 - **Obowiązuje od:** aplikacja 3.19.0
+- **Od aplikacji 3.33.0:** w drzewie z numerami domów szczegóły rodu mają daną **Domy**: „4 domy · główny
+  Bělokamen čp. 16 (1781–1923)”. Liczą się domy, w których członek rodu albo osoba, która weszła do rodu przez
+  małżeństwo, ma urodzenie, ślub, spis, zamieszkanie lub zgon (tylko prawdziwe osoby). Dom główny to ten
+  z najdłuższą rozpiętością lat tych zapisów, przy remisie ten z większą liczbą osób rodu, potem ten z wcześniejszym
+  początkiem. Liczba domów otwiera **Statystyki › Domy** nad rodem ([A13.6](A13-tree-statistics.md#A13.6)), w zapisanym
+  HTML ([A7.7](A7-book-pages-and-export.md#A7.7)) jest tylko tekstem; dom główny otwiera stronę domu
+  ([S10.3](S10-houses.md#S10.3)). Ród bez domu tej danej nie ma.
 
+<!-- zdroj: 3.33.0: app:9398ed69 src/rods-overview.ts rodHouses (memberIds + spouses, bez zástupných, LIVED_FACT_KINDS, rozpětí, pak osoby, pak dřívější from), src/ui/tree-overview.ts rodHousesFactHtml (data-tov stats topic houses rod; viewMode text; mainHouse), treeOverviewRodHousesHtml · strings.ts treeOverview.rods.houses, housesValue, mainHouse · spec 145 T9 §6 -->
 <!-- zdroj: app:src/lineage.ts:1 hlavička modulu · :296 fatherOf · :317 surnameLooksMarried · :328 birthSurname · :393 computeLineages (kroky 1–4) · :756 rodGenerations · strings.ts treeOverview.rods.intro -->
 
 <a id="A4.1.1"></a>
@@ -231,7 +239,13 @@ formy imienia i nazwiska**.
   z aktu zgonu przed starszym z aktu ślubu. Ostatnie zapisane nie musi więc być tym z ostatniego małżeństwa.
 - **Obsługa:** inne nazwisko po ślubie wybiera się ręcznie ([A4.6.2](#A4.6.2)).
 - **Obowiązuje od:** aplikacja 3.31.0, badanie 1.36.0 (wcześniej obowiązywało ostatnie zapisane nazwisko po ślubie)
+- **Od aplikacji 3.33.0:** u osoby z ręczną kolejnością małżeństw ([A6.1.7](A6-views.md#A6.1.7)) ostatnim
+  małżeństwem jest ostatnie w tej kolejności; daty ślubów nie decydują. Dotyczy to propozycji nazwiska po ślubie,
+  wczytania pliku GEDCOM i rodu („żona w rodzie Horák”).
+- **Od badania 1.38.0:** badanie u osoby z ręczną kolejnością bierze nazwisko po ostatnim ślubie z ostatniego w tej
+  kolejności.
 
+<!-- zdroj: 3.33.0: app:35ac39dd src/marriage-order.ts marriagesLatestFirst (ruční pořadí obráceně), src/married-suggestion.ts marriagePartnersLatestFirst, lastMarriageSurnameIndex, src/ged-parser.ts chooseLastMarriageName (po řazení FAMS), src/lineage.ts · research:c738aa1c src/core/married.ts marriagesOf manual (ruční pořadí platí, data nic) · spec 152 -->
 <!-- zdroj: app:bb706ed0 src/married-suggestion.ts marriagePartnersLatestFirst (married|divorced; s datem od nejpozdějšího, pak bez data od posledního v marriagesInOrder), surnameOfSpouse (surnameKey, wifeSurnameOf, feminineForm, masculineFormIn), lastMarriageSurnameIndex (bez shody Infinity, shoda → poslední v pořadí souboru) · src/ged-parser.ts readMarriedSurname (TYPE married, _MARNM), chooseLastMarriageName (nevybrané do nameVariants s křestními), MARRIED_LAST_TAG (se značkou bez přepočtu) · test src/__tests__/married-surname-last-marriage.test.ts · research:5476514e src/core/married.ts marriagesOf (union partners|separated mimo), marriedInOrder, namesInOrder · src/gedcom/export.ts (Strom soubor: jména po sňatku na konci, aktuální poslední; HEAD _STROM_MARRIED_LAST) · spec 010 K4.1, K4.3, K4.4 · dirigent:prace/1120-app-010-posledni-snatek, 1120-vyzkum-010-posledni-snatek -->
 
 <a id="A4.6.2"></a>

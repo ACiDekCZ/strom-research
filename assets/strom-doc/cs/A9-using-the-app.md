@@ -15,7 +15,7 @@ co se týká celého stromu, je v liště a v menu **Akce**.
 | Úkol | Kde v aplikaci | Pravidlo |
 |---|---|---|
 | najít osobu | pole **Hledat osobu...** v liště | [A4.8](A4-surnames-and-families.md#A4.8) |
-| nabídka osoby | klik na kartu osoby, nebo Enter na kartě; na dotykovém zařízení dlouhý stisk karty otevře spodní panel se stejnými akcemi | [A6.1](A6-views.md#A6.1) |
+| nabídka osoby | klik na kartu osoby, nebo Enter na kartě; na dotykovém zařízení dlouhý stisk karty otevře spodní panel se stejnými akcemi; v režimu prohlížení čtecí detail osoby | [A6.1](A6-views.md#A6.1), [A9.9.1](#A9.9.1) |
 | Co ví výzkum o osobě | nabídka osoby → **Výzkum → Co ví výzkum** | [S3.2](S3-what-the-research-knows.md#S3.2) |
 | prameny osoby | nabídka osoby → **Prameny** | [A3.6](A3-evidence-in-the-app.md#A3.6) |
 | prameny stromu | **Akce → Prameny** | [A3.1](A3-evidence-in-the-app.md#A3.1) |
@@ -36,6 +36,7 @@ co se týká celého stromu, je v liště a v menu **Akce**.
 | pravidla a pojmy | **Akce → Jak Strom funguje** | [A1.7](A1-the-app-in-brief.md#A1.7) |
 | zpět na výchozí osobu stromu | ⌂ na začátku **Zaměřeno na**; klávesa H | [A6.1.6](A6-views.md#A6.1.6), [A9.8](#A9.8) |
 | akce, která chvíli trvá | stav na tlačítku (kolečko a co se děje); dlouhá akce v oznámení s průběhem | [A9.7](#A9.7) |
+| strom jen ke čtení, bez úprav, kontrol a akcí výzkumu | **Akce → Prohlížení**; **Nastavení › Zobrazení stromu › Režim prohlížení pro tento strom**; na telefonu **Více → Prohlížení**; zpět **Upravovat** v liště | [A9.9](#A9.9) |
 
 - **Hranice:**
   - položky výzkumu jsou jen u stromu z výzkumu; tlačítka, která výzkum otevírají, jen na počítači, kde výzkum
@@ -44,7 +45,7 @@ co se týká celého stromu, je v liště a v menu **Akce**.
 - **Ovládání:** jak v tabulce.
 - **Platí od:** aplikace 3.25.0 (souhrn; každé místo platí od verze ve svém pravidle)
 
-<!-- zdroj: app:index.html search input (search.placeholder) · src/renderer.ts card.onclick → UI.showContextMenu, klávesy Enter/Space · src/ui/bottom-sheet.ts (dlouhý stisk, menu.sectionView) · SPEC.md Long-press → bottom sheet · strings.ts search.placeholder, mobileMenu.more, menu.sectionView, map.tilesNotice, map.tilesNoticeOk, research.stop · cesty z pravidel A3.1, A3.6, A6, A6.5.2, A11 (od 3.30.0, index.html #actions-lists-row, bottom-sheet.ts sheet-lists), A12 (od 3.30.0, app:88859da2 person-modal.ts, 9a47896e relationships-panel.ts; tlačítka otočení fotky přesunuta do editoru), S1.4, S2.2, S3.2, S4.1, S4.4, A1.7 · okna: A6.8, S4.1.6 (app:4b1373a7 src/windows/window-controls.ts) · dolní lišta a Celá obrazovka: A9.5 (app:4b1373a7, commit bb5e4d12) · akce, která trvá: A9.7 (app:2d01dffd src/ui/busy.ts) -->
+<!-- zdroj: app:index.html search input (search.placeholder) · src/renderer.ts card.onclick → UI.showContextMenu, klávesy Enter/Space · src/ui/bottom-sheet.ts (dlouhý stisk, menu.sectionView) · SPEC.md Long-press → bottom sheet · strings.ts search.placeholder, mobileMenu.more, menu.sectionView, map.tilesNotice, map.tilesNoticeOk, research.stop · cesty z pravidel A3.1, A3.6, A6, A6.5.2, A11 (od 3.30.0, index.html #actions-lists-row, bottom-sheet.ts sheet-lists), A12 (od 3.30.0, app:88859da2 person-modal.ts, 9a47896e relationships-panel.ts; tlačítka otočení fotky přesunuta do editoru), S1.4, S2.2, S3.2, S4.1, S4.4, A1.7 · okna: A6.8, S4.1.6 (app:4b1373a7 src/windows/window-controls.ts) · dolní lišta a Celá obrazovka: A9.5 (app:4b1373a7, commit bb5e4d12) · akce, která trvá: A9.7 (app:2d01dffd src/ui/busy.ts) · režim prohlížení: A9.9 (app:37a1d381 src/ui/browse-mode-ui.ts, src/ui/person-read-ui.ts) -->
 
 <a id="A9.2"></a>
 ## A9.2 Prvky mají čitelný název
@@ -80,8 +81,11 @@ proč úprava nejde a jak sledování ukončit.
     neptala a výzkum běží a úpravy přijímá ([S2.2](S2-edits-from-the-app.md#S2.2)).
 - **Ovládání:** aplikace: nabídka osoby → **Ukončit sledování**; panel výzkumu → **Ukončit sledování**.
 - **Platí od:** aplikace 3.25.0
+- **Od aplikace 3.33.0:** v režimu prohlížení sledování běží dál, ale bez panelu výzkumu; místo nabídky osoby je
+  čtecí detail bez **Upravit** a **Ukončit sledování**. Pod řádkem **Prohlížení** stojí **Strom sleduje výzkum.**
+  ([A9.9.1](#A9.9.1)).
 
-<!-- zdroj: app:src/ui/context-menu.ts (edit-following disabled + note, live-stop link), src/ui/bottom-sheet.ts (aria-disabled), src/ui/research-sync-ui.ts researchAskSendModeAfterFollow · strings.ts contextMenu.editFollowing, research.stop, treeSettings.askTitle · commity ffed0d42, cc26c35a, cf0352cd · CHANGELOG.cs.md 3.25.0 „Úpravy během sledování výzkumu“ · dirigent:spec/063-computer-use-usnadnit K1.4 -->
+<!-- zdroj: app:src/ui/context-menu.ts (edit-following disabled + note, live-stop link), src/ui/bottom-sheet.ts (aria-disabled), src/ui/research-sync-ui.ts researchAskSendModeAfterFollow · strings.ts contextMenu.editFollowing, research.stop, treeSettings.askTitle · commity ffed0d42, cc26c35a, cf0352cd · CHANGELOG.cs.md 3.25.0 „Úpravy během sledování výzkumu“ · dirigent:spec/063-computer-use-usnadnit K1.4 · 3.33.0: app:37371241 src/ui/research-ui.ts (isBrowse → live-panel pryč, syncLiveFollow dál), index.html #actions-browse-follow, context-menu.ts větev isBrowse · dirigent:spec/153 K1.3 -->
 
 <a id="A9.4"></a>
 ## A9.4 Agent v aplikaci
@@ -126,11 +130,14 @@ jsou v listu **Více**.
     prohlížeče, ale má vlastní oddělené úložiště; strom se do něj dostane exportem a importem. Aplikace spuštěná
     z plochy řádek nemá.
   - Když prohlížeč celou obrazovku odmítne, okno zůstane, jak je.
+- **Od aplikace 3.33.0:** list **Více** má řádek **Prohlížení** pod **Vrátit** a **Znovu**. V režimu prohlížení je
+  **Prohlížení** první, bez **Vrátit**, **Znovu**, **Strom:**, výzkumu a importu; dolní lišta je bez **＋**
+  ([A9.9.1](#A9.9.1), [A9.9.2](#A9.9.2)).
 - **Ovládání:** dolní lišta; **Více → Pohled**; **Více → Celá obrazovka**.
 - **Platí od:** aplikace 3.28.0 (do 3.27.0 měla dolní lišta místo **Tabulky** **Časovou osu** a Tabulka byla
   ve **Více → Pohled**)
 
-<!-- zdroj: app:4b1373a7 index.html #bottom-bar (bb-view-family, bb-view-descendants, bottom-bar-fab edit-only, bb-view-table, bb-view-more) · src/ui/misc.ts:530–533 (active: table na liště; fan, map, timeline → Více) · src/breakpoints.ts isTabletOrMobile (≤ 1024 px), isPhoneBar, MQ_PHONE_LANDSCAPE · src/ui/bottom-sheet.ts blok 5 (Pohled: fan, map, timeline; rodRow jen isPhoneBar, ne timeline/map/table; fullscreenRow jen isTabletOrMobile, na šířku čtvrtá dlaždice) · src/ui/fullscreen.ts fullscreenOffer (fullscreenEnabled → enter/exit; iOS a ne standalone → ios-hint; jinak nic), toggleFullscreen (odmítnutí: okno beze změny) · src/file-copy.ts isIosDevice · src/pwa.ts isStandaloneDisplay · strings.ts mobileMenu.fullscreen, fullscreenExit, fullscreenIos, fullscreenIosText, menu.sectionView, viewModeSwitch.* · commit bb5e4d12 (dřív bb-view-timeline a v Pohledu Tabulka) · dirigent:spec/082-tester-3.28 K1.1, K1.3 · prace/1112-app-tester-328-telefon -->
+<!-- zdroj: app:4b1373a7 index.html #bottom-bar (bb-view-family, bb-view-descendants, bottom-bar-fab edit-only, bb-view-table, bb-view-more) · src/ui/misc.ts:530–533 (active: table na liště; fan, map, timeline → Více) · src/breakpoints.ts isTabletOrMobile (≤ 1024 px), isPhoneBar, MQ_PHONE_LANDSCAPE · src/ui/bottom-sheet.ts blok 5 (Pohled: fan, map, timeline; rodRow jen isPhoneBar, ne timeline/map/table; fullscreenRow jen isTabletOrMobile, na šířku čtvrtá dlaždice) · src/ui/fullscreen.ts fullscreenOffer (fullscreenEnabled → enter/exit; iOS a ne standalone → ios-hint; jinak nic), toggleFullscreen (odmítnutí: okno beze změny) · src/file-copy.ts isIosDevice · src/pwa.ts isStandaloneDisplay · strings.ts mobileMenu.fullscreen, fullscreenExit, fullscreenIos, fullscreenIosText, menu.sectionView, viewModeSwitch.* · commit bb5e4d12 (dřív bb-view-timeline a v Pohledu Tabulka) · dirigent:spec/082-tester-3.28 K1.1, K1.3 · prace/1112-app-tester-328-telefon · 3.33.0: app:539a937f src/ui/bottom-sheet.ts browseSheetRow, showMoreMenuSheet (browse), index.html body.browse-mode .bottom-bar-fab · dirigent:spec/153 K2.2 -->
 
 <a id="A9.6"></a>
 ## A9.6 Minimapa a legenda stromu jdou sbalit
@@ -326,9 +333,129 @@ Klávesy hlavního okna aplikace na počítači. Na Macu platí ⌘ místo Ctrl.
 - **Hranice:**
   - s otevřeným dialogem platí jen Esc a klávesy dialogu;
   - ⌘1 / Ctrl+1 bere v kartě prohlížeče obvykle prohlížeč (první karta);
+  - od aplikace 3.33.0 v režimu prohlížení Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y a Delete či Backspace na kartě nic
+    nezmění a ukážou **V režimu prohlížení se strom nemění.** s **Upravovat**; Ctrl+S ve vlastní aplikaci uloží
+    do souboru dál ([A9.9](#A9.9));
   - Tabulka, okna a dialogy mají ještě vlastní klávesy, u svých pravidel (například [A6.7.15](A6-views.md#A6.7.15),
     [A11](A11-lists-of-people.md)).
 - **Ovládání:** klávesnice; aplikace přehled kláves nemá, zkratku ⌂ uvádí jeho bublina.
 - **Platí od:** aplikace 3.30.0 (přehled; každá zkratka platí od verze ve svém pravidle, H a ⌘1 / Ctrl+1 od 3.30.0)
 
-<!-- zdroj: app:401eaca4 src/ui/misc.ts keydown (Esc a dialogStack; dialog otevřený → return; Alt+←/→ goBack/goForward, v Tabulce ne; Ctrl/⌘+F a „/“ toolbarSearchPicker.focusInput; ⌘S / Ctrl+S saveTreeCopy, ne isViewMode/isLocked; defaultFocusKey H a mod1 + defaultFocusKeyHeld; typing → return; Ctrl/⌘+Z, Shift+Z, Y; Delete/Backspace confirmDelete jen family/descendants, ne isReadOnly, ne isPersonLocked; + = − 0 ZoomPan) · app:b6df0770 spec 111 §6, §8 (přehled v aplikaci ne) -->
+<!-- zdroj: app:401eaca4 src/ui/misc.ts keydown (Esc a dialogStack; dialog otevřený → return; Alt+←/→ goBack/goForward, v Tabulce ne; Ctrl/⌘+F a „/“ toolbarSearchPicker.focusInput; ⌘S / Ctrl+S saveTreeCopy, ne isViewMode/isLocked; defaultFocusKey H a mod1 + defaultFocusKeyHeld; typing → return; Ctrl/⌘+Z, Shift+Z, Y; Delete/Backspace confirmDelete jen family/descendants, ne isReadOnly, ne isPersonLocked; + = − 0 ZoomPan) · app:b6df0770 spec 111 §6, §8 (přehled v aplikaci ne) · 3.33.0: app:33079eb9 src/ui/misc.ts Delete/Backspace isBrowse → guardEdit, performUndo, performRedo guardEdit -->
+
+<a id="A9.9"></a>
+## A9.9 Režim prohlížení
+
+Režim **Prohlížení** ukazuje strom jako hotový rodokmen ke čtení: bez úprav, kontrol a akcí výzkumu. Data stromu se
+tím nemění. Režim není ochrana dat, jen jednodušší pohled; žijící chrání ve výstupech ochrana žijících
+([S11](S11-protecting-living-people.md)).
+
+- **Hranice:**
+  - skryté úpravy: přidat, upravit, smazat a přetáhnout osobu, **＋** na kartách a na dolní liště, **Vrátit**
+    a **Znovu**, úpravy domů, pramenů, materiálů a seznamů, import, upuštění souboru, sloučení a v přepínači stromů
+    **Nový strom** a **Správa stromů** (zůstávají jen stromy k přepnutí). Formulář úpravy osoby se neotevře;
+    úprava řádku v Tabulce otevře čtecí detail ([A9.9.1](#A9.9.1));
+  - skryté kontroly a jejich značky: **Kontrola stromu** se neotevře ani klávesou nebo odkazem
+    ([A5](A5-tree-check.md)); karty nemají značky stavu údajů, zámku, signálů ani agenta; **Přehled stromu** je bez
+    oddílů **Na co se zaměřit** a **Kvalita dat**; Tabulka bez sloupců kontrol ([A9.9.1](#A9.9.1));
+  - skryté akce výzkumu: tlačítko a nabídka **Výzkum**, panel výzkumu a každé tlačítko, které něco do výzkumu
+    posílá. Co strom od výzkumu už má, zůstává vidět; strom, který výzkum sleduje živě, ho sleduje dál
+    ([A9.9.1](#A9.9.1));
+  - prázdné karty „?“ (zástupné osoby) se na obrazovce nekreslí. Zůstává jen ústřední osoba a „?“, ze kterého visí
+    zobrazené dítě, aby žádná čára nezůstala bez konce. Výstupy (kniha, stránky, export) je mají jako dřív;
+  - karty mají stejnou velikost jako v úpravách, takže se rozložení stromu nepohne;
+  - klávesa nebo akce, která by strom měnila (Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y, Delete a Backspace na osobě, upuštění
+    souboru), nic nezmění a ukáže oznámení **V režimu prohlížení se strom nemění.** s tlačítkem **Upravovat**:
+    poprvé hned, pak nejvýš jednou za 5 s ([A9.8](#A9.8));
+  - výstupy zůstávají: **Export…**, **Plakát…**, **Kniha rodu**, stránky, uložení a tisk stránky osoby
+    a stránky domu, vše s ochranou žijících jako jinde ([S11](S11-protecting-living-people.md)). Tisk z aplikace je
+    v režimu prohlížení bez značek kontrol a agenta;
+  - zapnutí ani vypnutí není úprava stromu: nezapíše se do historie **Vrátit** a **Znovu** a po **Upravovat** jde
+    vrátit, co bylo předtím.
+- **Ovládání:** viz [A9.9.2](#A9.9.2); soubor, který se v režimu otevře sám: [A9.9.3](#A9.9.3).
+- **Platí od:** aplikace 3.33.0
+
+<!-- zdroj: app:37a1d381 src/ui/browse-mode-ui.ts (guardEdit, noticeBrowseBlocked NOTICE_GAP_MS 5000, syncBrowseState body.browse-mode), src/data.ts isBrowse, isReadOnly (isFrozen || isBrowse), beginMutation odmítá, saveData a sledování výzkumu přes isFrozen; index.html body.browse-mode (edit-only, toolbar-buttons, research-menu-wrap, add-btn, rel-link-icon, lock-icon, card-status-mark, card-signal*, card-agent*, card-done, bottom-bar-fab) · 33079eb9 klávesy a upuštění (misc.ts keydown guardEdit, research-ui.ts initFileDrop) · 1781fd61 src/layout/pipeline/placeholders.ts (bez „?“ kromě fokusu a „?“ s vybraným dítětem), renderer.ts (velikost karet beze změny) · ae207f3a tree-health-dialog-ui.ts (guardEdit check), tree-overview.ts BROWSE_HIDDEN focus, quality · 9f7f3641 src/ui/browse-screens-ui.ts (beforeprint view-mode-print) · tree-management.ts updateTreeSwitcher (jen stromy) · strings.ts viewMode.blocked, viewMode.edit, viewMode.browseDesc · CHANGELOG.cs.md 3.33.0 „Darovat rodokmen a Prohlížení“ · dirigent:spec/153 K1.1–K1.5 -->
+
+<a id="A9.9.1"></a>
+### A9.9.1 Co zůstává ke čtení
+
+Na místě úprav jsou věci ke čtení.
+
+| Místo | V režimu prohlížení |
+|---|---|
+| klik na kartu, Enter nebo mezerník na kartě, dlouhý stisk; **Detail osoby** ve Vějíři | **čtecí detail osoby** místo nabídky osoby: záhlaví jako na stránce osoby (portrét nebo iniciály, jméno, údaje), první jedna až dvě celé věty vyprávění (nejvýš 220 znaků) s **Číst dál**, rodiče, manžel, manželka nebo partner a děti (klik na jméno zaměří tu osobu) a tlačítko **Stránka osoby**. Pod nimi **Zaměřit**, **Vyprávění**, **Prameny** a **Materiály** s počtem (jen když osoba nějaké má), **Zjistit vztah…**, **Co ví výzkum** (jen když o osobě výzkum něco vede) a řádky, které mění jen pohled (rodiče, sourozenci, děti a další partneři tady, výběr). Bez **Upravit**, **Výzkum ›**, archivů, **Přidat do seznamu**, **Darovat rodokmen…**, značek a kontroly osoby. Na počítači a tabletu plovoucí panel vedle karty, na telefonu list; Esc ho zavře |
+| stránka osoby ([A7.6](A7-book-pages-and-export.md#A7.6)) | bez **Upravit**, změny portrétu a výřezu, bez tlačítek výzkumu, **Čeká na vyřízení · N ›**, značky rozdílu proti výzkumu a **Kontrola osoby ›**. Oddíl **Pro badatele** zůstává jako text. Ve vlastní aplikaci zůstává **Darovat rodokmen…** (dárek je nový soubor, strom se nemění). Uložení a tisk jako jinde |
+| **Prameny** osoby a stromu, prohlížeč pramene | jen ke čtení: bez úpravy, smazání a přidání pramene, citování, hledání pramene ve výzkumu, přidání výřezu a materiálu, bez obrázků z výzkumu a štítků spolehlivosti; řádek pramene otevře prohlížeč jen ke čtení. **Prameny** v nabídce **Akce** ve vlastní aplikaci i v dárku a souboru HTML ([A9.9.3](#A9.9.3)), jen když strom nějaký pramen má |
+| **Vyprávění** | ke čtení: bez schválení konceptu a porovnání nové verze |
+| **Co ví výzkum** ([S3.2](S3-what-the-research-knows.md#S3.2)) | rozpory s hodnotami a prameny, hypotézy jako text a prohledané prameny; bez rozhodnutí rozporu, přenechání agentovi, nabídky hypotéz, čekání a fronty |
+| nabídka **Akce** (⋯) | v tomto pořadí: **Prohlížení**, **Výročí**, **Seznamy osob…**, **Materiály**, **Prameny**, **Export…**, **Pro rodinu ›** (**Darovat rodokmen…** jen ve vlastní aplikaci, **Kniha rodu**, stránky, **Plakát…**, **Průlet stromem (TV)**), **Přehled stromu**, **Jak Strom funguje**, **Nastavení**. Bez **Strom:** a **Výzkum** |
+| Tabulka ([A6.7](A6-views.md#A6.7)) | bez sloupců skupin **Kontroly** a **Spolehlivost a výzkum**, sloupců úplnosti a značek v buňkách; uložený pohled, který je má, je jen nezobrazí a po **Upravovat** je ukáže zase. Řádky ani buňky nejdou upravit, pohled ani pravidlo uložit; sloupce, filtry a řazení jdou měnit jen pro tuto chvíli. Klik na úpravu řádku otevře čtecí detail |
+| **Přehled stromu** | hlavička a oddíly kromě **Na co se zaměřit** a **Kvalita dat** |
+| Domy, Materiály, Mapa | **Domy**: ⋯ u domu nabídne jen **Stránka domu**, bez otázek a akcí výzkumu, bod domu nejde posunout, **Uložit stránku domu** zůstává; **Materiály**: bez přidání, upuštění, hromadných akcí, třídění agentem a čipů kontroly; **Mapa**: bez hledání a potvrzování poloh a bez **Míst** |
+| **Statistiky**, **Výročí**, **Seznamy osob…**, kniha a stránky | ke čtení a export; kniha bez porovnání vyprávění |
+| strom, který výzkum sleduje živě ([S1.4](S1-connecting-app-and-research.md#S1.4)) | sledování běží dál a strom se překresluje; panel výzkumu a značky agenta se nezobrazí. V nabídce **Akce** (na telefonu v listu **Více**) je pod **Prohlížení** tlumená věta **Strom sleduje výzkum.** bez akcí |
+| prázdný strom | jen **Strom je prázdný.** a **Upravovat**; bez přidání osoby, importu, ukázky a výzkumu |
+| **Nastavení** | bez nastavení výzkumu (**Výzkum na tomto počítači**, **Sledování výzkumu**, volby okraje výzkumu a odkazů pohledu ve **Zobrazení stromu**), **Dějiny v časové ose života**, **Experimentální funkce**, **Uložená pravidla importu**, **Šifrovat data**, **Historie změn** a **Našeptávání duplicit**. Vzhled, jazyk, karty a vějíř zůstávají |
+
+- **Hranice:** na telefonu ve vlastní aplikaci má list **Více** v režimu prohlížení nahoře řádek **Prohlížení**,
+  pak to, co strom čte (seznamy, materiály, **Pro rodinu ›**, **Export…**, **Přehled stromu**), **Pohled**,
+  **Statistiky** a nastavení; bez **Vrátit** a **Znovu**, **Strom:**, výzkumu a importu ([A9.5](#A9.5)).
+- **Ovládání:** jak v tabulce.
+- **Platí od:** aplikace 3.33.0
+
+<!-- zdroj: app:a39839fe src/ui/person-read-ui.ts (showPersonReadDetail, personReadHeadHtml, storyLead STORY_LEAD_MAX 220, familyHtml, detailAsSheet MQ_MOBILE/MQ_PHONE_LANDSCAPE), src/ui/context-menu.ts getPersonMenuActions větev isBrowse (focus, story, sources, materials, relationship, research-knows, inPlace, rodRows), showContextMenu → showPersonReadDetail, bottom-sheet.ts showPersonBottomSheet(read), keyboard-access.ts, fan-view.ts · 73ab67d1 src/person-page.ts ctx.browse (bez differs, waiting, health, researchItems), person-page-ui.ts (Darovat ve vlastní aplikaci) · 73ab67d1, dbc7bdbe src/ui/sources.ts, person-sources-ui.ts (bez Najít pramen, štítků spolehlivosti, citační lišty), čtečka vyprávění bez schválení a porovnání · 37371241 src/ui/person-research-ui.ts (bez akcí), research-actions-ui.ts, research-ui.ts (sledování běží, bez live-panel), index.html #actions-browse-follow, viewMode.follows · ae207f3a + e8557654 src/ui/table-view/table-columns.ts checkColumn (checks, rel, *Comp), columnKept, table-ui.ts (bez Úplnosti, Pokrytí, uložení pravidla; úprava řádku → detail) · 9f7f3641 tree-management.ts syncBrowseActionsMenu (Výročí · Seznamy · Materiály · Prameny) · 2a20cbd5 isSourcesMenuOffered (i soubor v režimu, vw-file-row) · 42682773 sources.ts sourcesReadOnly (isReadOnly: bez tužky, koše, Přidat pramen, obrázků z výzkumu, řádku rozdělení), showAddSourceModal/showEditSourceModal canEditSources, index.html body.browse-mode #research-menu-row, #actions-tree-wrap, #actions-export-reminder; houses-ui.ts, materials-window.ts, map-ui.ts, story-compare-ui.ts · index.html #vw-empty viewMode.empty, body.browse-mode #settings-modal (research-edge-settings, view-links-settings, history-*, settings-group-research-live, -follow, settings-experiments, merge-rules-row, encryption-toggle, audit-log-toggle, suggest-duplicates-toggle) · 539a937f + 8d026704 bottom-sheet.ts showMoreMenuSheet (browse, readTree, sheet-stats, sheet-browse-follow) · strings.ts viewMode.readMore, personPage.menu, contextMenu.*, treeOverview sekce focus, quality, table skupiny checks, rel · dirigent:spec/153 K1.1–K1.4 -->
+
+<a id="A9.9.2"></a>
+### A9.9.2 Zapnout a vypnout
+
+Ve vlastní aplikaci se režim zapíná pro jeden strom a strom si ho pamatuje. Jiný strom se otevře ve svém stavu.
+
+- **Zapnout:** v nabídce **Akce** (⋯) první řádek **Prohlížení** s popisem „Strom jen ke čtení: bez úprav, kontrol
+  a akcí výzkumu.“; v **Nastavení › Zobrazení stromu** první řádek **Režim prohlížení pro tento strom** („Platí pro
+  strom „…“.“); na telefonu v listu **Více** řádek **Prohlížení** pod **Vrátit** a **Znovu**. Všechna tři místa
+  ukazují týž stav. Po zapnutí oznámení **Prohlížení zapnuto – úpravy, kontroly a akce výzkumu jsou skryté.**
+- **Stav v liště:** štítek s okem **Prohlížení** a vedle něj **Upravovat**. Klik na štítek otevře bublinu s popisem
+  a **Upravovat**. Na telefonu je v liště jen oko; klepnutí otevře list **Prohlížení** s **Upravovat**.
+- **Vypnout:** **Upravovat** jedním klikem, bez hesla a bez potvrzení; také řádek **Prohlížení** v nabídce **Akce**,
+  v listu **Více** nebo v Nastavení a **Upravovat** v oznámení. Pak oznámení **Úpravy zapnuty.**
+- **Hranice:**
+  - nenabízí se v ukázkovém stromu (štítek **Ukázka**, [S9](S9-trying-the-sample.md)), který má ukázat i úpravy;
+  - přepíná se jen v hlavním okně. Pohled v samostatném okně ([A6.8](A6-views.md#A6.8)) převezme stav hlavního
+    okna;
+  - v uloženém HTML bez přepínače ([A7.7](A7-book-pages-and-export.md#A7.7)) se nenabízí; takový soubor je jen ke
+    čtení, dokud se neuloží do prohlížeče (lišta **Soubor zatím jen ke čtení**).
+- **Ovládání:** aplikace: **Akce › Prohlížení**; **Nastavení › Zobrazení stromu › Režim prohlížení pro tento
+  strom**; telefon: **Více › Prohlížení**; lišta: **Upravovat**.
+- **Platí od:** aplikace 3.33.0
+
+<!-- zdroj: app:37a1d381 src/tree-manager.ts isViewModeTree, setViewModeTree (TreeMetadata.viewMode, mimo historii Zpět), src/ui/browse-mode-ui.ts browseOffered (ne SettingsManager.isReadOnly, ne ukázka treeSampleKind, soubor jen s isBrowseFromFile), setBrowse, leaveBrowse, showBrowseStateBubble (na telefonu showBrowseStateSheet), syncBrowseSettingRow; index.html #actions-browse-row, #view-mode-tree-row, #vw-mode-group, #vw-edit-btn · 539a937f bottom-sheet.ts browseSheetRow (pod Zpět/Znovu, v režimu první), showBrowseStateSheet · src/windows/satellite.ts, window-registry.ts (stav hlavního okna) · strings.ts viewMode.browse, browseDesc, edit, onToast, offToast, settingLabel, settingHint, settingTree, banner, settings.groupTree · dirigent:spec/153 K2.2–K2.4, rozhodnutí 28. 11. -->
+
+<a id="A9.9.3"></a>
+### A9.9.3 Dárek a soubor HTML v režimu prohlížení
+
+Aplikace v dárku ([A7.9](A7-book-pages-and-export.md#A7.9)) se otevře v režimu prohlížení vždy, uložené HTML
+([A7.7](A7-book-pages-and-export.md#A7.7)) jen se zapnutým přepínačem **Otevřít v režimu prohlížení**.
+
+- **Uvítání** souboru, který rodokmen posílá: **Doplnit, co vím** (přejde do úprav) a hlavní **Prohlížet**
+  (zůstane v režimu), pod nimi **Změny zůstanou jen v tomto prohlížeči.**
+- **Upravovat** (v liště, v bublině i v oznámení) má u souboru tip **Změny zůstanou jen v tomto prohlížeči.**
+  Uloží strom do tohoto prohlížeče jako nový strom bez režimu prohlížení a zapne úpravy (**Úpravy zapnuty. Změny
+  zůstanou jen v tomto prohlížeči.**). Když strom z téhož souboru už v prohlížeči je, zeptá se dialog **Strom již
+  existuje**.
+- Bublina stavu (na telefonu list) nabízí u souboru navíc **Uložit do tohoto prohlížeče**: strom se uloží
+  a režim prohlížení mu zůstane, dokud ho obdarovaný nevypne. Uložený strom se příště otevře ve svém stavu.
+  **Přejít na stromapp.info ↗** otevře aplikaci na webu.
+- **Hranice:**
+  - u souboru se v liště neukazuje **Jen v prohlížeči** ani propojený soubor; nabídka **Akce** nemá **Darovat
+    rodokmen…**; **Prameny** v ní jsou ke čtení, když strom nějaký pramen má ([A9.9.1](#A9.9.1));
+  - na telefonu má list **Více** u souboru **Statistiky** jako vlastní řádek pod dlaždicemi pohledů;
+  - starší dárek a soubor bez přepínače se otevřou jako dřív: jen ke čtení s lištou **Soubor zatím jen ke čtení**
+    a s uvítáním **Jen se podívat** / **Doplnit, co vím**.
+- **Ovládání:** **Export… › Aplikace i s daty (HTML)**: přepínač **Otevřít v režimu prohlížení** (u celého stromu,
+  pohledu, osoby i u všech stromů; ne u rychlého uložení). Výchozí je vypnuto a nepamatuje se: při každém otevření
+  dialogu je vypnutý. **Darovat rodokmen…** přepínač nemá; v kroku **Náhled a vytvořit** stojí u aplikace „Aplikace
+  se otevře v režimu prohlížení; úpravy jdou zapnout tlačítkem Upravovat.“
+- **Platí od:** aplikace 3.33.0
+
+<!-- zdroj: app:37a1d381 src/types.ts EmbeddedDataEnvelope.viewMode, src/data.ts handleEmbeddedData browseFromFile, importAllEmbeddedTrees keepBrowse · 539a937f src/export.ts buildFocusAppBlob (viewMode: true vždy), exportApp, exportFocusAsApp, exportAllAsApp viewMode · src/ui/encryption-ui.ts setupExportViewMode (jen html a ne quick, vždy aria-checked false), readExportViewMode · src/ui/import-export.ts · src/ui/gift-tree-ui.ts review.appBrowse (část app) · src/ui/share-ui.ts syncShareWelcomeBrowse · src/ui/app-mode.ts initViewMode (isBrowseFromFile → bez showViewModeBanner), stayWithFile (showExistingExportDialog), importAsNew · src/ui/browse-mode-ui.ts leaveBrowse, saveBrowseFileHere, showBrowseEditHint · index.html body.browse-mode.browse-file (#unsaved-copy-indicator, #file-link-indicator) · 2a20cbd5 tree-management.ts isSourcesMenuOffered + vw-file-row (Prameny i v souboru), bottom-sheet.ts showMoreMenuSheet sheet-stats (viewMode && browse), index.html body.view-mode.browse-file .vw-file-row · strings.ts viewMode.exportSwitch, exportHint, localOnly, offToastLocal, saveHere, goOnline, banner, share.welcomeBrowse, welcomeEdit, welcomeView, giftTree.review.appBrowse, viewMode.existingTitle · dirigent:spec/153 K2.1, K2.3 -->

@@ -23,7 +23,9 @@ Okno **Statistiky: <strom>** má vlevo témata ve skupinách a vpravo tabulku vy
   - odkaz **Podrobně** v **Přehled stromu**: u detailu rodu (**Křestní jména** s rozsahem toho rodu), u **Věk při
     úmrtí** (**Věk dožití**), u **Děti na pár podle generací** (**Počet dětí na pár**), u **Narození podle měsíců**
     (**Narození v čase** po měsících) a u **Nejčastější mužská jména** / **Nejčastější ženská jména** (**Křestní
-    jména** mužů, žen).
+    jména** mužů, žen);
+  - od aplikace 3.33.0 odkaz **Podrobně** u bloku **Domy** v **Zajímavostech** a počet domů v detailu rodu (téma
+    **Domy**, [A13.6](#A13.6)).
 - Nejdřív se spočítá vybrané téma, pak počty ostatních témat v seznamu vlevo; téma, které se ještě počítá, ukáže
   „Počítá se…“. Změna dat otevřeného stromu spočítá tabulky znovu.
 - Tabulka má sloupce hodnoty, **Počet** a **Podíl**. Řazení **Podle počtu**, **Abecedně**; u věku, období a
@@ -52,6 +54,7 @@ Každé téma vypíše všechny hodnoty, které někdo v rozsahu má, ne jen nej
 | | **Příjmení** | osoby | **Příjmení** (**Rodné** / **U žen i po sňatku**) |
 | Místa | **Místa narození**, **Místa úmrtí** | osoby | **Úroveň** (**Obec**, **Okres**, **Země**) |
 | | **Místa sňatku** | sňatky | **Úroveň** |
+| | **Domy** (od aplikace 3.33.0, jen ve stromu s čísly domů, [A13.6](#A13.6)) | osoby | **Seskupit** (**Po domech** / **Po obcích**) |
 | Život | **Povolání**, **Vyznání** | osoby | – |
 | | **Věk dožití**, **Věk při prvním sňatku**, **Věk při prvním dítěti** | osoby, po pětiletých skupinách | – |
 | | **Počet dětí na pár** | páry | – |
@@ -133,3 +136,36 @@ Klik na řádek tabulky („Ukázat 14 osob v Tabulce“) otevře Tabulku ([A6.7
 - **Platí od:** aplikace 3.32.0
 
 <!-- zdroj: app:f9722722 src/ui/tree-stats-ui.ts exportTreeStatsCsv, src/tree-stats.ts statsCsv (BOM, středník, Neuvedeno jen bez hledání, Celkem) · src/ui/tree-stats-ui.ts export (popisný řádek desc, hlavička head, none, total, toast) · strings.ts treeStats.export.btn, what, waiting, nothing, head, none, total, desc, search, toast, phone.exportAria -->
+
+<a id="A13.6"></a>
+## A13.6 Domy
+
+Téma **Domy** (skupina **Místa**, „Kdo žil ve kterém domě“) spočítá, kolik osob rozsahu mělo v domě stromu
+([S10.1](S10-houses.md#S10.1)) narození, sňatek, sčítání, bydliště nebo úmrtí. Je jen ve stromu s čísly domů.
+
+- **Seskupit:** **Po domech** (výchozí) nebo **Po obcích**.
+  - **Po domech:** řádek je dům („Bělokamen čp. 16“) se sloupcem **Období** (roky zápisů domu, „1781–1923“, jeden
+    rok, když začíná i končí v něm). Osoba se počítá u každého domu, kde má údaj; čísla jednoho domu spojená ručně se
+    počítají spolu. Výchozí řazení **Podle období**, při shodě podle obce a čísla. Dlouhé jméno obce se zkrátí, číslo
+    domu zůstane vidět při každé šířce okna.
+  - **Po obcích:** řádek je obec s počtem jejích domů („4 domy“); osoba se u obce počítá jednou, i s údaji ve více
+    domech obce. Výchozí řazení **Podle počtu**, jinak **Abecedně**.
+- **Neuvedeno** jsou osoby rozsahu bez údaje v domě.
+- **Pod tabulkou:** „12 domů · 5 s historií · 3 obce · 140 osob“ (po obcích „3 obce · 12 domů · 140 osob“) a na
+  vlastním řádku „Nejdéle jedna rodina: Bělokamen čp. 16, 142 let“ a „Přiženění nebo přivdání: 3 z 5 domů
+  s historií“. Dům s historií je dům nad prahem ([S10.1](S10-houses.md#S10.1)).
+- **Cíl řádku:** **Dům ›** otevře stránku domu, **Domy obce ›** okno **Domy** na té obci ([S10.2](S10-houses.md#S10.2));
+  dům v řádku „Nejdéle jedna rodina“ je odkaz na stránku domu. Zavření stránky nebo okna vrátí Statistiky. Zbytek
+  řádku otevře osoby v Tabulce ([A13.4](#A13.4)).
+- **Export CSV** ([A13.5](#A13.5)) má sloupce **Dům**, **Období**, **Počet**, **Podíl %**, po obcích **Obec**,
+  **Domy**, **Počet**, **Podíl %**.
+- **V Přehledu stromu:** **Zajímavosti** začínají blokem **Domy** s řádkem „Domy: 12, s historií 5 · nejdéle jedna
+  rodina: Bělokamen čp. 16, 142 let“. Počet domů otevře okno **Domy**, „s historií“ okno **Domy** se zapnutým
+  **Jen s historií**, dům jeho stránku; **Podrobně** otevře téma **Domy** nad celým stromem. Detail rodu má údaj
+  **Domy** ([A4.1](A4-surnames-and-families.md#A4.1)). Strom bez čísel domů blok nemá.
+- **Hranice:** strom, který není otevřený, cíle řádků ani odkazy na dům nemá. Zástupné osoby se nepočítají.
+- **Ovládání:** okno **Statistiky** → **Domy**, volba **Seskupit**; v řádku → na cíl řádku, ← zpět na řádek,
+  ↑ ↓ další řádky, Enter otevře. Cíl řádku není zastávkou klávesy Tab.
+- **Platí od:** aplikace 3.33.0
+
+<!-- zdroj: app:597a5e13 src/tree-stats.ts houseRows (group house|town, summary houses/withHistory/towns, order period.from, rank, town: osoba jednou, houses), isValueTopic (houses po domech podle hodnoty), STATS_GROUPS places …houses (bez domů vynechané) · src/ui/tree-stats-ui.ts houseStatsSentencesHtml (ds-sum2, odkaz jen r.active), houseRowTargetHtml (Dům ›, Domy obce ›, tabindex -1), housePeriodText, openTreeStatsHouse (openHouse / showTownHouses s návratem OVERLAY_ID), klávesy → ← ↑ ↓ Enter, CSV head + extra Období / Domy · app:e80dd3bc houseRowLabelHtml (obec zkrácená, číslo vidět; dřív uříznuté při 1440 px) · app:6919edc8 (telefon: odkaz v textu) · app:9398ed69 src/ui/tree-overview.ts overviewHouses, overviewHousesLineHtml (houses, houses-history → onlyHistory, house), openHousesFromOverview (strom napřed otevřít), treeOverviewStatsLink topic houses · src/ui/houses-ui.ts showHousesWindow onlyHistory · strings.ts treeStats.topics.houses, desc.houses, opt.group, byHouse, byTown, note.houses, note.housesTowns, houseKey, empty.houses; houses.integration.statsSummary, statsTownSummary, statsLongest, statsMarriedIn, statsByHouse, statsByTown, statsTownHouses, colPeriod, townHouses, searchHouse; treeOverview.housesTitle, housesCount, housesHistory, housesLongest; houses.onlyHistory · CHANGELOG.cs.md 3.33.0 „Domy v celém stromu“ · dirigent:spec/145 T9 -->
