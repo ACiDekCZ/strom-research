@@ -7,7 +7,7 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
 
 ## 1.39.0
 
-*Připravuje se: bety do 1.39.0-beta.7. Oddíl bude úplný s vydáním.*
+*Připravuje se: bety do 1.39.0-beta.8. Oddíl bude úplný s vydáním.*
 
 - **Deník výzkumu:** `strom diary` ukáže den po dni, nejnovější nahoře, na čem výzkum pracoval: u každého dne sezení,
   hotové a odložené úkoly, nové osoby a údaje a cenu, hned pod tím několika větami, co se ten den našlo; pak každé
@@ -26,7 +26,9 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   prohlížeč připojený: úkol čeká na prohlížeč agenta a vrátí se sám, jakmile ten otevře stránku; připojených víc a žádný
   na tomto počítači: jednou se zeptá, který, a odpověď se pro tento počítač zapamatuje (`browser.name`). Každý snímek
   navíc agent ukládá rychleji a úsporněji: celý ukládací skript stromu už u každého snímku znovu nevypisuje; tempo
-  archivu zůstává stejné.
+  archivu zůstává stejné. Takovým prohlížečem je i prohlížeč Codexu v terminálu, jakmile je v Codexu potvrzený hook
+  stromu, stejně jako prohlížeč agenta v Chrome; v samostatném běhu bez osobních doplňků agenta Codex prohlížeč nemá a snímky
+  uloží člověk.
 - **Víc v deníku a hledání v něm:** každý údaj říká, kde se našel (záznam, jeho kniha a archiv, folio a snímek), údaj
   rodiny jmenuje oba partnery, údaje sloučené osoby jsou u té, do které se sloučila, čekající úkol říká, na co čeká
   (snímky které knihy, dopis, rodina), a každé sezení vypíše prameny a vyprávění, které přidalo. `strom diary --from <den>`
@@ -62,7 +64,9 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   `strom media save --image 1-4` s jednou adresou bez `{n}` řekne přesné tvary (jedno `--at` pro každý snímek, nebo
   `{n}` tam, kde je v adrese číslo snímku); `--recordset` jen když se strom ptá, která kniha. V dávkách jdou i rozsahy s mezerou (`--image 1-5,62-66`), s jedním `--at`
   pro každý snímek nebo s jednou adresou s číslem, jak ho píše archiv (`{n*10:5}` pět číslic krát 10, `{n-1}` o jedno méně).
-- **`strom update` za běhu:** řekne, ve kterém výzkumu běh pokračuje na předchozí verzi, dokud se nespustí znovu; ta
+- **Instalace a `strom update` za běhu:** na Macu bez gitu se průvodce na git podívá před první otázkou a počká na
+  okno Applu, které ho instaluje; jakmile git je, pokračuje sám, bez gitu skončí s cestou dál. Po průvodci instalátor
+  řekne, že příkaz strom funguje v novém okně, a jak se spouští v tomto. `strom update` za běhu řekne, ve kterém výzkumu běh pokračuje na předchozí verzi, dokud se nespustí znovu; ta
   verze zůstane nainstalovaná, dokud běh neskončí.
 - **Poslání stromu z aplikace Strom:** narození nebo bydliště bez data, místa a zdroje, které aplikace neposílá, se už
   nehlásí jako „už v něm není“; absolvování, které aplikace vede jako vzdělání, se už nevrací jako nové vzdělání

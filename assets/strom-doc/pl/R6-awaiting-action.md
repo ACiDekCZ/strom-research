@@ -102,6 +102,40 @@ i skany**, **Tylko do przeglądania** lub **Nie działa**, z opcjonalną notatk�
 
 <!-- zdroj: research:src/commands/tasks.ts:439-470 checkUrl (task.check-search) · src/core/model.ts:510 CHECK_ANSWERS · src/core/waiting.ts:51-65 SECTION · src/cli/menu-waiting.ts:637 checkSite -->
 
+<a id="R6.2.3"></a>
+### R6.2.3 Czeka na przeglądarkę agenta
+
+Zadanie potrzebuje przeglądarki agenta do archiwum dostępnego tylko przez przeglądarkę człowieka
+([R9.5](R9-archives.md#R9.5)), ale żadna przeglądarka nie jest połączona albo połączonych jest kilka i żadna nie jest
+na tym komputerze. Zadanie czeka wtedy na przeglądarkę, nie na ręcznie zapisane skany.
+
+- **Pilnuje kod:**
+  - `strom task wait T… --browser none` (żadna połączona): tekst oczekiwania pisze sam strom, „przeglądarka agenta –
+    teraz żadna nie jest połączona; zadanie wróci samo, gdy przeglądarka otworzy stronę w tym badaniu”. Zadanie wraca
+    do kolejki samo po pierwszej stronie, którą przeglądarka agenta (Claude in Chrome) otworzy w tym badaniu, w
+    dowolnej sesji; albo człowiek zwróci je z Co czeka (**Zwrócić agentowi**, [R6.7.3](#R6.7.3)). Od człowieka nic
+    nie jest potrzebne;
+  - `strom task wait T… --browser "A|B"` (kilka połączonych, żadna na tym komputerze): zadanie czeka na odpowiedź
+    człowieka, „Której przeglądarki ma używać agent: A / B? (żadna z nich nie jest na tym komputerze; odpowiedź
+    zostanie zapamiętana dla tego komputera)”. Nazwy są te, które podaje lista połączonych przeglądarek, co najmniej
+    dwie, każda najwyżej 200 znaków;
+  - odpowiedź musi wskazać jedną z oferowanych przeglądarek: tę samą nazwę bez względu na wielkość liter i znaki
+    diakrytyczne albo jednoznaczną część nazwy. Inaczej zostaje odrzucona i nic się nie zapisuje. Wybór zapisuje się
+    jako ustawienie tego komputera `browser.name` i przywraca do kolejki także inne zadania badania, które czekały na
+    wybór. Brief agenta wybiera potem tę przeglądarkę, gdy jest połączona;
+  - `--browser` nie idzie razem z `--images` ani `--check` i nie potrzebuje `--on`. Rodzaj oczekiwania to **inne**.
+    Nowe oczekiwanie zadania usuwa oczekiwanie na przeglądarkę.
+- **Tylko metodyka:** przeglądarki innego komputera agent nigdy sam nie wybiera; ktoś może przy nim pracować. W sesji
+  automatycznej: kilka połączonych, wybiera `browser.name`, inaczej przeglądarkę na tym komputerze, inaczej lokalną;
+  żadna z nich, czeka z `--browser "A|B"`; żadna połączona, czeka z `--browser none`; potem sesja się kończy. W
+  czacie agent pyta człowieka.
+- **Obsługa:** terminal: `strom task wait T… --browser none|"<nazwa>|<nazwa>"`, odpowiedź w **Co czeka** albo
+  `strom task wake T… --answer "<nazwa>"`; `strom config set browser.name "<nazwa>"` i `strom config unset
+  browser.name` (agent zapyta znowu), oba tylko człowiek. Aplikacja: odpowiedź przy pozycji w Czeka na załatwienie.
+- **Obowiązuje od:** badanie 1.39.0
+
+<!-- zdroj: research:e8050986 src/commands/tasks.ts task wait --browser (awaitsBrowser, none|"A|B", ≥ 2 názvy, ≤ 200 znaků, ne s --images/--check, wait.kind other, browserWaitSaid), task wake --answer (chosenBrowser, task.browser-name, saveUserConfig browserName, ostatní waitsForBrowser(true) zpět), stateChange (awaitsBrowser smazáno) · src/core/browserwait.ts waitsForBrowser, chosenBrowser (foldText, jednoznačná část), wakeBrowserWaits · src/core/chromehook.ts answerChromeEvent (post, ne app ani codex → wakeBrowserWaits) · src/core/retry.ts retryOf (awaitsBrowser bez názvů → retry.browser; s názvy ne) · src/core/config.ts browser.name (kind text) · src/commands/setup.ts requireHuman browser.name · src/brief/brief.ts browserRules (chosen, --browser) · assets/lang/cs.json browser.none, browser.which, retry.browser · test/cli/browser-wait.test.ts -->
+
 <a id="R6.3"></a>
 ## R6.3 Decyzje
 
@@ -425,14 +459,17 @@ odpowiedź człowieka, a zadanie trafia od razu na początek kolejki.
     przeglądarkę;
   - strona w przeglądarce archiwum, której `strom media save` nie zna (dziś ARON Morawskiego Archiwum Krajowego,
     `www.mza.cz/aron/…`), tylko ze zgodą **przez przeglądarkę**: agent tylko odczytuje skany z ekranu, żaden się nie
-    zapisuje.
+    zapisuje;
+  - od badania 1.39.0 zadanie, które czeka na przeglądarkę agenta, bo żadna nie była połączona (`--browser none`,
+    [R6.2.3](#R6.2.3)); powód „przeglądarka agenta – po połączeniu praca idzie dalej”. Zadanie, które czeka na wybór
+    przeglądarki, przywraca tylko odpowiedź człowieka.
 - **Nigdy:** list, zapytanie do rodziny, sprawdzenie strony, zgoda archiwum, wysłane zapytanie, propozycja
   transkrypcji, archiwum tylko ręcznie, skany księgi, do której przeglądarka agenta nie ma dostępu, i nic w badaniu,
   które służy jako archiwum.
 - **Dlaczego czeka teraz:** przy takim zadaniu badanie podaje powód obecnego czekania, nie tekst zapisany wcześniej:
   wstrzymane pobieranie (ze stroną archiwum), zatrzymane zapisywanie, przeglądarka agenta sięga teraz do archiwum,
-  rozszerzenie Claude in Chrome nie jest podłączone w żadnej przeglądarce albo agent badania jest inny niż Claude
-  Code z rozszerzeniem Claude in Chrome. Zadanie już raz zwrócone, które znów czeka, kończy się „ponowiono 18:40,
+  rozszerzenie Claude in Chrome nie jest podłączone w żadnej przeglądarce albo strom nie pilnuje przeglądarki agenta
+  badania (inny agent niż Claude Code, Codex bez potwierdzonego hooka stroma; [R9.4.3](R9-archives.md#R9.4.3)). Zadanie już raz zwrócone, które znów czeka, kończy się „ponowiono 18:40,
   znów wstrzymane” (albo „znów czeka”); czas starszy niż dzisiejszy jest z dniem. Badanie podaje też liczbę skanów,
   których zadaniu brakuje, gdy ją zna.
 - **Co robi zwrot:**

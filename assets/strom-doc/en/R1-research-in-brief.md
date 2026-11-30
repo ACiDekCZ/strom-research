@@ -44,6 +44,7 @@ work and the condition set by a person allows it (for example the pace of the we
   [R7.8](R7-when-the-agent-works.md#R7.8).
 - In detail: [R7](R7-when-the-agent-works.md).
 - Where the agent is talked to (the terminal, the Claude or ChatGPT app) and what strom watches where: [R12](R12-where-the-agent-works.md).
+- What the sessions found day by day and what stays open: `strom diary` ([R1.11](#R1.11)).
 
 <!-- zdroj: research:src/commands/run.ts · assets/method/core.md „The time is strom's to say“ -->
 
@@ -262,3 +263,52 @@ clear what is a choice, what is text and what is a command to copy. The shape ca
 - **Since:** research 1.38.0
 
 <!-- zdroj: research:0a1e3780, a9b88a54, ccb2942f, 99d46a56 src/cli/screen.ts (Role, SGR key 1, crumb 2, crumbLast 1, heading 1, dim 2, command 36, ok 32, err 31; MAX_WIDTH 100, MIN_WIDTH 60, widthOf; oldConsole, asciiMarks ✓→+ ✗→x; terminalStyle: tty, NO_COLOR, FORCE_COLOR 0/false, TERM dumb, agent; commandLine „$ “; optionLines LABEL_MAX 40; crumbLine CRUMB_MAX 32) · src/cli/context.ts choose (ui.choose.enter, details → [?] ui.details) · cs.json ui.choose.enter, ui.details · test/fixtures/screens/menu-cs-80.txt, waiting-cs-80.txt · CHANGELOG.cs.md 1.38.0 „Přehlednější menu v terminálu“ · dirigent:spec/144 K1–K4, K7 -->
+
+<a id="R1.11"></a>
+## R1.11 The research diary: `strom diary`
+
+`strom diary` shows day by day, the newest on top, what the research worked on: where it looked, what it found and
+what stays open. It is made only of what the research already has written down (the sessions, their searches and the
+log of changes): no AI, it writes nothing and costs nothing.
+
+- **Day:**
+  - the first line: the date, the number of sessions, tasks done and put aside, new people and new facts; when the
+    sessions gave their cost, the day's cost too ("+" when some session did not give it);
+  - below it two to four sentences: whom the work was about (for a session without a task, the person of its line;
+    when nobody, "Sessions without a task about one person: n."), what was found (the new people and the first three
+    new facts) or "Nothing new was found.", what was searched in vain and what stays open (the next step of the last
+    session of each line whose task is not done, at most two, and how many sessions wait for scans). A sentence names
+    at most three names, the rest as a count ("and n more").
+- **Session:** under the day each one on its own, by line and then by time:
+  - the time of its start and end, the line (for a session without a line, for example in an older research, "no
+    line"), the session's cost when it gave one;
+  - the task in plain words, not just its number, and how it ended: **done**, **put aside**, **waiting**, **goes on
+    next time**, **dropped**, **in progress**;
+  - each search: the question, the book with its archive, the images and how it ended (**found**, **nothing found**,
+    **partly found**, **inconclusive**);
+  - new people with their years and new facts with date, place and level of certainty; at most five facts, the rest
+    as a count;
+  - the result: **found** (a new person, a new fact, or a search with a find, also a partial one), **waits for a
+    scan** (the task waits for scans), **not found** (only searches without a find); none for a session without
+    searches and without a find;
+  - the session's summary whole, not shortened; a session that ended without a summary has "Interrupted, nothing
+    written.", a running one "Still going on.";
+  - the next step.
+- **Limits:**
+  - a day is a day on this computer's clock. A session over midnight belongs to the day it started; its records from
+    the following days count for at most 2 days;
+  - only the records of the days asked for are read, so a research of thousands of sessions answers for one day as
+    fast as a small one;
+  - days without a session are left out. When none of the days has a session, it says so ("No session on ….") and
+    shows the last day with work together with the command that lists it (`strom diary --day 2026-11-18`);
+  - a Strom archive ([R7.8](R7-when-the-agent-works.md#R7.8)) keeps no diary: the command says that the data come
+    from the Strom app;
+  - the texts are in the research's language (`--lang` another); `--json` gives the same with the records' numbers
+    for a program and the Strom app.
+- **Controls:** terminal: `strom diary` (today); `--day <YYYY-MM-DD|today|yesterday>` the last day shown (default
+  today); `--days <n>` how many days back from it (default 1, at most 366); `--line <G…>` only the sessions of one
+  line; `--json`. The command is in the help for a person (`strom help --human`), not in the research's menu. App:
+  the section **Diary** in the **Research overview** ([S4.1.9](S4-research-from-the-app.md#S4.1.9)).
+- **Since:** research 1.39.0
+
+<!-- zdroj: research:6d54d6b5, 90cd53ea src/commands/diary.ts (MAX_DAYS 366, FACTS 5, --day today|yesterday|YYYY-MM-DD, --days, --line resolveResearch, actsAsArchive → ui.diary.archive, ui.diary.none.day/none.days, ui.diary.last; cost „+“ costPartial) · src/core/diary.ts (localDay, session.start ve dni = jeho den, AFTER_MS 2 dny, OpsReader jen složky dnů, lineOf: vlastní linie nebo linie úkolu, OUTCOME_OPS, result found|waiting-images|not-found|none, interrupted, about: úkol nebo focus linie, daySummary NAMES 3, vain cut 80, next cut 140 nejvýš 2, images; lastWorkDay; diaryAsked DIARY_DAYS_MAX 31) · src/cli/help.ts HUMAN_COMMANDS diary · cs.json ui.diary.*, ui.help.cmd.diary · CHANGELOG.cs.md 1.39.0 „Deník výzkumu“ · dirigent:spec/142 K1.1–K1.5 -->

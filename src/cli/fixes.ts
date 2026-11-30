@@ -37,7 +37,8 @@ async function yes(ctx: Context, question: string, key: string): Promise<boolean
 /** Git: strom's own on Windows, Apple's tools on macOS, the package manager's on Linux. True when git works after it. */
 export async function fixGit(ctx: Context, out: (line: string) => void): Promise<boolean> {
   const lang = ctx.uiLang();
-  const way = gitWay();
+  // (a test of another system's way: STROM_TEST_GIT_WAY)
+  const way = (["download", "window", "command"] as const).find((w) => w === ctx.env.STROM_TEST_GIT_WAY) ?? gitWay();
   if (way === "command") {
     out(ui(lang, "ui.setup.git.manual", { command: linuxGitCommand() }));
     return false;
@@ -50,16 +51,34 @@ export async function fixGit(ctx: Context, out: (line: string) => void): Promise
     return ok;
   }
   // macOS: Apple's window installs the command line tools; it takes a few minutes.
-  runInstaller({ command: "xcode-select", args: ["--install"] }, ctx.env);
   if (!personHere(ctx)) {
+    runInstaller({ command: "xcode-select", args: ["--install"] }, ctx.env);
     out(ui(lang, "ui.fix.git.inwindow"));
     return false;
   }
-  await ctx.ask(ui(lang, "ui.setup.git.wait"));
-  resetCache();
-  const v = gitVersion(ctx.env);
-  if (v) out(ui(lang, "ui.setup.git.ok", { version: v }));
-  return Boolean(v);
+  // The person here: waited for until git is here (looked at every few seconds, nothing to press), the window opened
+  // again or the wait ended on their word — never on with no git as if it were here (K060: Enter pressed before Apple
+  // ended, a window that never opened — the wizard went on and failed only at the tree's name).
+  const ready = () => {
+    resetCache();
+    return Boolean(gitVersion(ctx.env));
+  };
+  for (;;) {
+    // (xcode-select --install ends at once, its window open; an error — no window: the tools offered nowhere, or there)
+    const opened = runInstaller({ command: "xcode-select", args: ["--install"] }, ctx.env);
+    out(ui(lang, opened ? "ui.fix.git.waiting" : "ui.fix.git.nowindow"));
+    let again = false;
+    while (!again) {
+      const a = await ctx.waitFor(ui(lang, "ui.fix.git.waitprompt"), ready);
+      if (a === undefined) {
+        out(ui(lang, "ui.setup.git.ok", { version: gitVersion(ctx.env) ?? "" }));
+        return true;
+      }
+      if (a === "0") return false;
+      if (a === "1") again = true;
+      else out(ui(lang, "ui.fix.git.notyet"));
+    }
+  }
 }
 
 /**

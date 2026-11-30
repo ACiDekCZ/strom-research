@@ -221,8 +221,8 @@ Značení linií označí karty ve stromu podle toho, do které linie osoba pat�
 ### A6.1.6 Zpět na výchozí osobu: ⌂
 
 Tlačítko ⌂ na začátku **Zaměřeno na** zaměří výchozí osobu stromu ([A6.1.1](#A6.1.1)), ať je střed kdekoli. Udělá
-totéž co **Zaměřit** u karty: nový krok historie a oznámení „Zaměřeno na {jméno} · ↩ Zpět“; **↩ Zpět**, šipka ↩
-vlevo dole nebo Alt+← vrátí předchozí střed.
+totéž co **Zaměřit** u karty: nový krok historie a oznámení „Zaměřeno na {jméno}“ s tlačítkem **Zpět** se šipkou zpět;
+**Zpět**, tlačítko se šipkou zpět vlevo dole nebo Alt+← vrátí předchozí střed.
 
 | Nastavení stromu (**Výchozí osoba a pohled**) | Koho ⌂ zaměří |
 |---|---|
@@ -248,6 +248,8 @@ vlevo dole nebo Alt+← vrátí předchozí střed.
   nedělá.
 - **Ovládání:** ⌂ u **Zaměřeno na** (Potomci: v odznaku, Vějíř: vlevo nahoře); klávesa H.
 - **Platí od:** aplikace 3.30.0
+
+<!-- zdroj šipky: app:b6aa60d5 index.html #focus-back-btn, #focus-forward-btn (SVG src/icons.ts back / forward místo znaků ↩ ↪), src/focus-toast.ts showFocusToast (iconSvg back + focusToastBack), strings.ts focus.focusToastBack Zpět / Back / Zurück / Wróć (bez ↩), focus.back, focus.forward · src/__tests__/no-emoji-glyphs.test.ts · dirigent:prace/1129-app-drobnosti-po-prod -->
 
 <!-- zdroj: app:e52adde6 src/default-person.ts defaultTarget (specific, first, opened, fallbackFirst; prázdný strom null), startupPerson · src/ui/default-focus.ts FALLBACK_TO_FIRST = true, rememberOpenedFocus, isAtDefault (Vějíř: liveFollowPinned ?? focus), isDefaultFocusContext (hlavní okno, HOME_VIEWS family/descendants/fan), focusDefaultPerson (unpinFanCenter, TreeRenderer.focusFromTab → showFocusToast) · app:b6df0770 §3 telefon (panel osoby), §6 defaultFocusKey (H/h bez Ctrl/⌘/Alt mimo pole; ⌘1 / Ctrl+1 podle code Digit1 i z pole), src/ui/misc.ts defaultFocusKeyHeld, §7 Potomci (#descendants-badge), Vějíř (pilulka vlevo nahoře, pin), §9 pauza sledování · strings.ts focus.focusedOn, focusHome, focusHomeFirst, focusHomeOpened, focusHomeAt, focusToast, focusToastBack · CHANGELOG.cs.md 3.30.0 „Zpět na výchozí osobu“ · dirigent:spec/111 K1.1–K1.6 · app:docs/ZADANI_DEV_vychozi-osoba.md §1–§9 · ⌘1 / Ctrl+1 v kartě prohlížeče neměřeno (spec 111 Otevřené) -->
 
@@ -892,7 +894,7 @@ Do dat stromu se výběr neukládá; seznamy osob ([A11](A11-lists-of-people.md)
     shodě na dříve narozenou). Když s ní výběr spojený není, jde ústřední osoba na zakladatele rodu nebo na osobu,
     jejíž předci nebo potomci to jsou; u linie a seznamu na nejdříve narozenou osobu výběru;
   - Potomci přesunou ústřední osobu vždy na zakladatele rodu, osobu předků nebo potomků, jinak na nejdříve narozenou;
-  - oznámení „Zaměření: {osoba}, výběr {jméno}“ má **↩ Zpět**.
+  - oznámení „Zaměření: {osoba}, výběr {jméno}“ má tlačítko **Zpět** se šipkou zpět.
   - Na Časové ose, na Mapě a v Tabulce se ústřední osoba nepřesouvá.
 - **Ovládání:** aplikace: **Výběr ▾** v liště Rodiny, Potomků a Vějíře; v nabídce osoby **Vybrat ›**; štítek výběru;
   na telefonu **Více → Výběr** ([A6.6.1](#A6.6.1)).
@@ -1033,7 +1035,7 @@ Pohled Tabulka vychází z tabulky od Ondřeje Chrpy.
   - strom jen ke čtení (sledovaný strom, strom uložený novější verzí aplikace, zamčený strom, od aplikace 3.33.0
     i strom v režimu prohlížení) tabulka jen ukazuje: „Jen ke čtení: úpravy a „Není chyba“ tu nejsou.“ Prohlížení, filtr, řazení a export CSV a XLSX
     fungují; pohled uložit, přejmenovat ani smazat nejde;
-  - šipky **↩ ↪** vlevo dole (předchozí a další ústřední osoba) a Alt+← / Alt+→ v Tabulce nejsou: tabulka ústřední
+  - tlačítka se šipkou zpět a vpřed vlevo dole (předchozí a další ústřední osoba) a Alt+← / Alt+→ v Tabulce nejsou: tabulka ústřední
     osobu neukazuje ani během práce nemění;
   - **od aplikace 3.30.0** vedou Alt+← / Alt+→ v tabulce zpět a vpřed po skocích přes jména osob
     ([A6.7.16](#A6.7.16)); ústřední osobu ani tak nemění.
@@ -2028,8 +2030,8 @@ dalšího okna.
   posledním výběru a jen na poslední vybranou osobu. Projití řádků šipkami tak změní střed jednou.
 - **Oznámení a návrat:** dole uprostřed stromu hlavního okna stojí „Střed vybrán v dalším okně“ s tlačítkem **↶
   {jméno}** (střed před prvním výběrem) a ×. Série výběrů z jednoho okna je v historii hlavního okna jeden krok: jeden
-  krok zpět (↩ vlevo dole, Alt+←) nebo ↶ vrátí střed, který byl před ní. Série končí vlastním krokem v hlavním okně
-  (Zaměřit, Přejít na, ↩, ↪, jiný pohled), zavřením oznámení, přepnutím volby na **jen vyznačit** a zavřením dalšího
+  krok zpět (tlačítko se šipkou zpět vlevo dole, Alt+←) nebo ↶ vrátí střed, který byl před ní. Série končí vlastním krokem v hlavním okně
+  (Zaměřit, Přejít na, šipka zpět nebo vpřed, jiný pohled), zavřením oznámení, přepnutím volby na **jen vyznačit** a zavřením dalšího
   okna. Přepnutí volby střed nevrací.
 - **Osoba, kterou hlavní okno nekreslí** (při **jen vyznačit**): pohled Rodina, Potomci nebo Vějíř hlavního okna řekne
   „{jméno} v tomto pohledu není.“ s **Přejít na** (osoba se stane středem) a ×.

@@ -96,6 +96,37 @@ vidět**, **Jen prohlížet** nebo **Nejde to**, s nepovinnou poznámkou.
 
 <!-- zdroj: research:src/commands/tasks.ts:439-470 checkUrl (task.check-search) · src/core/model.ts:510 CHECK_ANSWERS · src/core/waiting.ts:51-65 SECTION · src/cli/menu-waiting.ts:637 checkSite -->
 
+<a id="R6.2.3"></a>
+### R6.2.3 Čeká na prohlížeč agenta
+
+Úkol potřebuje prohlížeč agenta k archivu jen přes prohlížeč člověka ([R9.5](R9-archives.md#R9.5)), ale žádný
+prohlížeč není připojený, nebo je jich připojeno víc a žádný není na tomto počítači. Úkol pak čeká na prohlížeč, ne
+na ruční uložení snímků.
+
+- **Hlídá kód:**
+  - `strom task wait T… --browser none` (žádný připojený): text čekání napíše strom sám, „prohlížeč agenta – teď žádný
+    připojený; úkol se vrátí sám, jakmile prohlížeč v tomto výzkumu otevře stránku“. Úkol se vrátí do fronty sám po
+    první stránce, kterou prohlížeč agenta (Claude in Chrome) v tomto výzkumu otevře, v kterémkoli sezení; nebo ho
+    vrátí člověk z Co čeká (**Vrátit agentovi**, [R6.7.3](#R6.7.3)). Od člověka nic potřeba není;
+  - `strom task wait T… --browser "A|B"` (víc připojených, žádný na tomto počítači): úkol čeká na odpověď člověka,
+    „Který prohlížeč má agent používat: A / B? (žádný z nich není na tomto počítači; odpověď se pro tento počítač
+    zapamatuje)“. Názvy jsou ty, které uvádí seznam připojených prohlížečů, nejméně dva, každý nejvýš 200 znaků;
+  - odpověď musí jmenovat jeden z nabízených prohlížečů: stejný název bez ohledu na velikost písmen a diakritiku,
+    nebo jednoznačnou část názvu. Jinak se odmítne a nic se nezapíše. Volba se uloží jako nastavení tohoto počítače
+    `browser.name` a vrátí do fronty i ostatní úkoly výzkumu, které na volbu čekaly. Brief agenta pak tento prohlížeč
+    vybere, když je připojený;
+  - `--browser` nejde spolu s `--images` ani `--check` a nepotřebuje `--on`. Druh čekání je **jiné**. Nové čekání
+    úkolu čekání na prohlížeč smaže.
+- **Jen metodika:** prohlížeč jiného počítače agent sám nevybere, může u něj někdo pracovat. V automatickém sezení:
+  víc připojených, vybere `browser.name`, jinak prohlížeč na tomto počítači, jinak místní; žádný z nich, čeká
+  `--browser "A|B"`; žádný připojený, čeká `--browser none`; pak sezení skončí. V chatu se agent zeptá člověka.
+- **Ovládání:** terminál: `strom task wait T… --browser none|"<název>|<název>"`, odpověď v **Co čeká** nebo
+  `strom task wake T… --answer "<název>"`; `strom config set browser.name "<název>"` a `strom config unset
+  browser.name` (agent se zeptá znovu), obojí jen člověk. Aplikace: odpověď u položky v Čeká na vyřízení.
+- **Platí od:** výzkum 1.39.0
+
+<!-- zdroj: research:e8050986 src/commands/tasks.ts task wait --browser (awaitsBrowser, none|"A|B", ≥ 2 názvy, ≤ 200 znaků, ne s --images/--check, wait.kind other, browserWaitSaid), task wake --answer (chosenBrowser, task.browser-name, saveUserConfig browserName, ostatní waitsForBrowser(true) zpět), stateChange (awaitsBrowser smazáno) · src/core/browserwait.ts waitsForBrowser, chosenBrowser (foldText, jednoznačná část), wakeBrowserWaits · src/core/chromehook.ts answerChromeEvent (post, ne app ani codex → wakeBrowserWaits) · src/core/retry.ts retryOf (awaitsBrowser bez názvů → retry.browser; s názvy ne) · src/core/config.ts browser.name (kind text) · src/commands/setup.ts requireHuman browser.name · src/brief/brief.ts browserRules (chosen, --browser) · assets/lang/cs.json browser.none, browser.which, retry.browser · test/cli/browser-wait.test.ts -->
+
 <a id="R6.3"></a>
 ## R6.3 Rozhodnutí
 
@@ -392,12 +423,16 @@ fronty a agent ji zpracuje při další práci.
   - snímky k uložení ručně z knihy, kam prohlížeč agenta smí: archiv jen přes prohlížeč se svolením **přes
     prohlížeč** ([R9.2](R9-archives.md#R9.2)), nebo konektor, jehož snímky jdou přes prohlížeč;
   - stránka v prohlížeči archivu, který `strom media save` neumí (dnes ARON Moravského zemského archivu,
-    `www.mza.cz/aron/…`), jen se svolením **přes prohlížeč**: agent snímky jen přečte z obrazovky, žádný se neuloží.
+    `www.mza.cz/aron/…`), jen se svolením **přes prohlížeč**: agent snímky jen přečte z obrazovky, žádný se neuloží;
+  - od výzkumu 1.39.0 úkol, který čeká na prohlížeč agenta, protože žádný nebyl připojený (`--browser none`,
+    [R6.2.3](#R6.2.3)); důvod „prohlížeč agenta – po připojení se pokračuje“. Úkol, který čeká na volbu prohlížeče,
+    vrátí jen odpověď člověka.
 - **Nikdy:** dopis, dotaz na rodinu, ověření webu, svolení archivu, odeslaný dotaz, návrh přepisu, archiv jen ručně,
   snímky knihy, kam prohlížeč agenta nesmí, a nic ve výzkumu, který slouží jako archiv.
 - **Proč čeká teď:** u takového úkolu výzkum říká důvod současného čekání, ne text zapsaný dřív: zadržené stahování
   (s webem archivu), zastavené ukládání, prohlížeč agenta teď k archivu dosáhne, rozšíření Claude in Chrome není
-  připojené v žádném prohlížeči, nebo agent výzkumu je jiný než Claude Code s rozšířením Claude in Chrome. Úkol už
+  připojené v žádném prohlížeči, nebo prohlížeč agenta výzkumu strom nehlídá (jiný agent než Claude Code, Codex bez
+  potvrzeného hooku stromu; [R9.4.3](R9-archives.md#R9.4.3)). Úkol už
   jednou vrácený, který čeká znovu, má na konci „zkoušeno znovu 18:40, zase zadrženo“ (nebo „zase čeká“); starší
   čas než dnešní je s dnem. Výzkum řekne i počet snímků, které úkolu chybí, když ho zná.
 - **Co vrácení udělá:**

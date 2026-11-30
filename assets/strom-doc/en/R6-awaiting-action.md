@@ -104,6 +104,39 @@ and its images can be seen**, **Only to be viewed there** or **It does not work*
 
 <!-- zdroj: research:src/commands/tasks.ts:439-470 checkUrl (task.check-search) · src/core/model.ts:510 CHECK_ANSWERS · src/core/waiting.ts:51-65 SECTION · src/cli/menu-waiting.ts:637 checkSite -->
 
+<a id="R6.2.3"></a>
+### R6.2.3 Waiting for the agent's browser
+
+A task needs the agent's browser for an archive only through a person's browser ([R9.5](R9-archives.md#R9.5)), but
+no browser is connected, or several are connected and none is on this computer. The task then waits for the browser,
+not for images saved by hand.
+
+- **Enforced by the code:**
+  - `strom task wait T… --browser none` (none connected): strom writes the text of the wait itself, "the agent's
+    browser — none connected now; the task comes back by itself once it opens a page in this research". The task
+    returns to the queue by itself after the first page the agent's browser (Claude in Chrome) opens in this research,
+    in any session; or a person returns it from What waits (**Return to the agent**, [R6.7.3](#R6.7.3)). Nothing is
+    needed from a person;
+  - `strom task wait T… --browser "A|B"` (several connected, none on this computer): the task waits for a person's
+    answer, "Which browser is the agent to use: A / B? (none of them is on this computer; the answer is kept for this
+    computer)". The names are those the list of connected browsers gives, at least two, each at most 200 characters;
+  - the answer must name one of the browsers offered: the same name regardless of case and diacritics, or an
+    unambiguous part of the name. Otherwise it is refused and nothing is written. The choice is kept as the setting of
+    this computer `browser.name` and returns to the queue the other tasks of the research that waited for the choice
+    too. The agent's brief then picks this browser when it is connected;
+  - `--browser` does not go with `--images` or `--check` and needs no `--on`. The kind of waiting is **other**. A new
+    wait of the task removes the wait for the browser.
+- **Method only:** the agent never picks a browser of another computer itself; somebody may be working there. In an
+  automatic session: several connected, it picks `browser.name`, else the browser on this computer, else a local one;
+  none of them, it waits with `--browser "A|B"`; none connected, it waits with `--browser none`; then the session ends.
+  In a chat the agent asks the person.
+- **Controls:** terminal: `strom task wait T… --browser none|"<name>|<name>"`, the answer in **What waits** or
+  `strom task wake T… --answer "<name>"`; `strom config set browser.name "<name>"` and `strom config unset
+  browser.name` (the agent asks again), both a person's only. App: the answer at the item in Awaiting action.
+- **Since:** research 1.39.0
+
+<!-- zdroj: research:e8050986 src/commands/tasks.ts task wait --browser (awaitsBrowser, none|"A|B", ≥ 2 názvy, ≤ 200 znaků, ne s --images/--check, wait.kind other, browserWaitSaid), task wake --answer (chosenBrowser, task.browser-name, saveUserConfig browserName, ostatní waitsForBrowser(true) zpět), stateChange (awaitsBrowser smazáno) · src/core/browserwait.ts waitsForBrowser, chosenBrowser (foldText, jednoznačná část), wakeBrowserWaits · src/core/chromehook.ts answerChromeEvent (post, ne app ani codex → wakeBrowserWaits) · src/core/retry.ts retryOf (awaitsBrowser bez názvů → retry.browser; s názvy ne) · src/core/config.ts browser.name (kind text) · src/commands/setup.ts requireHuman browser.name · src/brief/brief.ts browserRules (chosen, --browser) · assets/lang/cs.json browser.none, browser.which, retry.browser · test/cli/browser-wait.test.ts -->
+
 <a id="R6.3"></a>
 ## R6.3 Decisions
 
@@ -433,14 +466,17 @@ written as the person's answer, and the task goes first in the queue.
     through the browser;
   - a page in an archive viewer `strom media save` does not know (today ARON of the Moravian Land Archive,
     `www.mza.cz/aron/…`), only with the permission **through the browser**: the agent only reads the images from the
-    screen, none is saved.
+    screen, none is saved;
+  - from research 1.39.0 a task that waits for the agent's browser because none was connected (`--browser none`,
+    [R6.2.3](#R6.2.3)); the reason "the agent's browser — it goes on once connected". A task that waits for the
+    choice of a browser returns only by a person's answer.
 - **Never:** a letter, a request to the family, a check of a site, an archive's permission, a request sent, a
   proposal of a transcript, an archive by hand only, images of a book the agent's browser may not go to, and nothing
   in a research that serves as an archive.
 - **Why it waits now:** for such a task the research says the reason of the current wait, not a text written
   earlier: downloads held back (with the archive's website), saving stopped, the agent's browser reaches the archive
-  now, the Claude in Chrome extension is connected in no browser, or the research's agent is other than Claude Code
-  with the Claude in Chrome extension. A task returned before that waits again ends with "tried again 18:40, held
+  now, the Claude in Chrome extension is connected in no browser, or strom does not watch the browser of the research's
+  agent (an agent other than Claude Code, Codex without strom's hook confirmed; [R9.4.3](R9-archives.md#R9.4.3)). A task returned before that waits again ends with "tried again 18:40, held
   back again" (or "waits again"); a time older than today comes with its day. The research also says the number of
   images the task still misses, when it knows it.
 - **What returning does:**

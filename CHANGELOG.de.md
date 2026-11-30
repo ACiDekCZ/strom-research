@@ -7,7 +7,7 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
 
 ## 1.39.0
 
-*In Vorbereitung: die Betas bis 1.39.0-beta.7. Der Abschnitt ist mit dem Release vollständig.*
+*In Vorbereitung: die Betas bis 1.39.0-beta.8. Der Abschnitt ist mit dem Release vollständig.*
 
 - **Das Tagebuch der Forschung:** `strom diary` zeigt Tag für Tag, das Neueste oben, woran die Forschung gearbeitet
   hat: für jeden Tag die Sitzungen, erledigte und zurückgestellte Aufgaben, neue Personen und Angaben und die Kosten,
@@ -29,7 +29,9 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   er eine Seite öffnet; mehrere verbunden und keiner auf diesem Computer: einmal die Frage, welcher, und die Antwort
   bleibt für diesen Computer gespeichert (`browser.name`). Jedes Bild speichert der Agent zudem schneller und
   sparsamer: Das ganze Speicherskript von strom schreibt er nicht mehr für jedes Bild neu aus; das Tempo des Archivs
-  bleibt gleich.
+  bleibt gleich. Ein solcher Browser ist auch der Browser von Codex im Terminal, sobald der Hook von strom in Codex
+  bestätigt ist, wie der Browser des Agenten in Chrome; in einem Lauf allein ohne die persönlichen Erweiterungen des Agenten hat Codex
+  keinen Browser und die Bilder speichert ein Mensch.
 - **Mehr im Tagebuch und eine Suche darin:** jede Angabe sagt, wo sie gefunden wurde (der Eintrag, sein Buch und
   Archiv, Folio und Bild), eine Angabe einer Familie nennt beide Partner, die Angaben einer zusammengeführten Person
   stehen bei der, in die sie zusammengeführt wurde, eine wartende Aufgabe sagt, worauf sie wartet (die Bilder welches
@@ -73,7 +75,10 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   `strom media save --image 1-4` mit einer Adresse ohne `{n}` nennt die genauen Formen (ein `--at` für jedes Bild,
   oder `{n}` dort, wo die Nummer des Bildes steht); `--recordset` nur, wenn strom nach dem Buch fragt. Auch Bereiche mit einer Lücke (`--image 1-5,62-66`) gehen in Stapeln, mit
   einem `--at` je Bild oder einer Adresse mit der Nummer, wie das Archiv sie schreibt (`{n*10:5}` fünf Ziffern mal 10, `{n-1}` eins weniger).
-- **`strom update` während eines Laufs:** sagt, in welcher Forschung der Lauf mit der vorigen Version weitergeht, bis er
+- **Installation und `strom update` während eines Laufs:** Auf einem Mac ohne git prüft die Einrichtung git vor ihrer
+  ersten Frage und wartet auf das Fenster von Apple, das es installiert; sobald git da ist, geht sie von selbst weiter,
+  ohne git endet sie mit dem Weg weiter. Nach der Einrichtung sagt das Installationsprogramm, dass der Befehl strom in
+  einem neuen Fenster funktioniert und wie er in diesem startet. `strom update` während eines Laufs sagt, in welcher Forschung der Lauf mit der vorigen Version weitergeht, bis er
   neu startet; diese Version bleibt installiert, bis der Lauf endet.
 - **Senden des Stammbaums aus der Strom-App:** eine Geburt oder ein Wohnort ohne Datum, Ort und Quelle, die die App
   nicht sendet, gelten nicht mehr als „nicht mehr darin“; ein Abschluss, den die App als Ausbildung führt, kommt nicht

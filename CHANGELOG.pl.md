@@ -7,7 +7,7 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
 
 ## 1.39.0
 
-*W przygotowaniu: bety do 1.39.0-beta.7. Sekcja będzie kompletna z wydaniem.*
+*W przygotowaniu: bety do 1.39.0-beta.8. Sekcja będzie kompletna z wydaniem.*
 
 - **Dziennik badania:** `strom diary` pokazuje dzień po dniu, najnowsze na górze, nad czym badanie pracowało: przy
   każdym dniu sesje, zadania ukończone i odłożone, nowe osoby i dane oraz koszt, zaraz pod tym w kilku zdaniach, co
@@ -27,7 +27,9 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   jest podłączona: zadanie czeka na przeglądarkę agenta i wraca samo, gdy ta otworzy stronę; podłączonych jest kilka,
   a żadna na tym komputerze: jedno pytanie, która, a odpowiedź zostaje zapamiętana dla tego komputera (`browser.name`).
   Każdy skan agent zapisuje też szybciej i oszczędniej: nie wypisuje już od nowa całego skryptu zapisu strom przy
-  każdym skanie; tempo archiwum pozostaje to samo.
+  każdym skanie; tempo archiwum pozostaje to samo. Taką przeglądarką jest też przeglądarka Codexa w terminalu, gdy hook
+  strom jest w Codexie potwierdzony, tak jak przeglądarka agenta w Chrome; w przebiegu samodzielnym bez osobistych dodatków agenta
+  Codex nie ma przeglądarki i skany zapisuje człowiek.
 - **Więcej w dzienniku i wyszukiwanie w nim:** każda dana mówi, gdzie ją znaleziono (zapis, jego księga i archiwum,
   folio i skan), dana rodziny wymienia oboje partnerów, dane scalonej osoby są przy tej, z którą ją scalono, czekające
   zadanie mówi, na co czeka (skany której księgi, list, rodzina), a każda sesja wymienia źródła i opowieści, które
@@ -67,7 +69,10 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   `strom media save --image 1-4` z jednym adresem bez `{n}` podaje dokładne formy (jedno `--at` dla każdego skanu albo
   `{n}` tam, gdzie w adresie jest numer skanu); `--recordset` tylko wtedy, gdy strom pyta, która księga. W partiach idą też zakresy z przerwą (`--image 1-5,62-66`), z jednym
   `--at` dla każdego skanu albo jednym adresem z numerem zapisanym tak jak w archiwum (`{n*10:5}` pięć cyfr razy 10, `{n-1}` o jeden mniej).
-- **`strom update` w trakcie przebiegu:** mówi, w którym badaniu przebieg trwa na poprzedniej wersji, dopóki nie
+- **Instalacja i `strom update` w trakcie przebiegu:** na Macu bez gita konfiguracja początkowa sprawdza gita przed
+  pierwszym pytaniem i czeka na okno Apple, które go instaluje; gdy git już jest, idzie dalej sama, bez gita kończy
+  się ze wskazaniem dalszej drogi. Po konfiguracji instalator mówi, że polecenie strom działa w nowym oknie, i jak
+  uruchamia się w tym. `strom update` w trakcie przebiegu mówi, w którym badaniu przebieg trwa na poprzedniej wersji, dopóki nie
   uruchomi się na nowo; ta wersja zostaje zainstalowana do końca przebiegu.
 - **Wysłanie drzewa z aplikacji Strom:** urodzenie lub miejsce zamieszkania bez daty, miejsca i źródła, których
   aplikacja nie wysyła, nie są już zgłaszane jako „już tego w nim nie ma”; ukończenie szkoły, które aplikacja prowadzi

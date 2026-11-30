@@ -698,6 +698,27 @@ test("the installer starts strom on the terminal's own device, never /dev/tty (m
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
+test("the installer: strom ended (its setup stopped: no git, K060) in a terminal whose PATH has no strom yet — said last that a new window has the command and how it starts in this one, by its whole path; strom's exit code kept", unix, (t) => {
+  const PTY = "import os, pty, sys\npid, fd = pty.fork()\nif pid == 0:\n    os.execvp(sys.argv[1], sys.argv[1:])\nout = b''\nwhile True:\n    try:\n        b = os.read(fd, 65536)\n    except OSError:\n        break\n    if not b:\n        break\n    out += b\nsys.stdout.write(out.decode('utf-8', 'replace'))\nsys.exit(os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]))\n";
+  if (spawnSync("python3", ["-c", "import pty"]).status !== 0) return t.skip("no python3 here to make a terminal");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "strom-installer-"));
+  const home = path.join(dir, "home");
+  fs.mkdirSync(home);
+  const script = path.join(import.meta.dirname, "..", "..", "install", "install.sh");
+  // strom as installed: its setup stops (exit 1)
+  const rel = release(dir, '#!/bin/sh\ncase "$1" in --version) echo v24.99.0 ;; *) echo "STROM SETUP STOPPED"; exit 1 ;; esac\n');
+  const env = { ...rel, HOME: home, PATH: "/usr/bin:/bin:/usr/sbin:/sbin", SHELL: "/bin/zsh", LANG: "cs_CZ.UTF-8", STROM_CONFIG_DIR: path.join(dir, "cfg") };
+  const r = spawnSync("python3", ["-c", PTY, "sh", script], { env, encoding: "utf8", timeout: 60_000 });
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  const after = r.stdout.slice(r.stdout.indexOf("STROM SETUP STOPPED"));
+  const bin = path.join(home, ".local", "bin");
+  assert.match(after, process.platform === "darwin" ? /Příkaz strom funguje v novém okně Terminálu \(⌘N\)\./u : /Otevřít nový terminál/u, r.stdout);
+  assert.ok(after.includes(`V tomto terminálu se zatím spouští takto: ${bin}/strom`), r.stdout);
+  // the line for new windows written, as before
+  assert.match(fs.readFileSync(path.join(home, ".zshrc"), "utf8"), /# strom research/);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
 test("strom uninstall finds the stroms of its installation still running — a bridge (stopped) and another window (closed first); never itself or another installation's", () => {
   const win = "C:\\Users\\Pavla\\AppData\\Local\\Programs\\Strom";
   const listed = JSON.stringify([

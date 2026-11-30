@@ -185,8 +185,11 @@ test("Codex's browser once the person confirmed strom's hooks of the tree in Cod
     w.agentsHere("codex");
     await w.ok(["config", "set", "agent", "codex"]);
     const b = (await w.ok(["brief", "T1"])).out;
-    assert.match(b, /your browser: through your browser \(its address written out in your code, tab\.goto/);
+    assert.match(b, /your browser: through your browser \(your `js` tool — [^;]+; its address written out in your code, tab\.goto/);
     assert.doesNotMatch(b, /Claude in Chrome|strom agents use claude/);
+    // 1130 V4b: Codex in strom run kept its browser off — "Work ONLY through strom" and the ChatGPT app's browser, unwatched
+    assert.match(b.replace(/\s+/gu, " "), /your `js` tool — Codex's browser in the terminal, strom's hook before each page \(the ChatGPT app's browser is another, unwatched\)/u);
+    assert.match(b.replace(/\s+/gu, " "), /running it in your tab with your `js` tool is work through strom, never around it/u);
     const d = ((await w.run(["doctor", "--json"], { env: { STROM_LANG: "en" } })).json.checks as { name: string; status: string; detail: string }[]).filter((c) => c.name === "browser");
     assert.ok(d.some((c) => c.status === "ok" && /the agent saves the images itself through the browser/.test(c.detail)), JSON.stringify(d));
     assert.equal((status(tree, w.env) as { browser: { state: string } }).browser.state, "ready");
@@ -401,6 +404,55 @@ test("nothing of the desktop apps' browser or computer use is switched off in a 
     fs.writeFileSync(conf, OLD_CODEX + text);
     await w.ok(["agents", "sync"]);
     assert.equal(fs.readFileSync(conf, "utf8"), text);
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("1130 V4b: a strom run of Codex without the person's add-ons has no browser (strom switched node_repl off) — though strom's hooks are confirmed, the brief and its strom calls say the person saves the images; with the add-ons (the person's word) through its browser", { skip: !hasGit || process.platform === "win32" }, async () => {
+  const w = new World();
+  // as the agent's shell names the folder (its links followed: /var is /private/var on a Mac), the hook file's path with it
+  const tree = fs.realpathSync.native(await mzaTree(w));
+  w.cwd = tree;
+  try {
+    const home = path.join(w.dir, "codex-home");
+    fs.mkdirSync(home, { recursive: true });
+    w.env.CODEX_HOME = home;
+    fs.mkdirSync(path.join(tree, ".codex"), { recursive: true });
+    fs.writeFileSync(path.join(tree, CODEX_HOOKS), JSON.stringify(codexHooks(tree), null, 2) + "\n");
+    const key = `${path.join(tree, CODEX_HOOKS)}:pre_tool_use:0:0`;
+    fs.writeFileSync(path.join(home, "config.toml"), `[projects.${JSON.stringify(tree)}]\ntrust_level = "trusted"\n\n[hooks.state.${JSON.stringify(key)}]\ntrusted_hash = "${codexHookHash(tree)}"\n`);
+    grantWay(w.env, ["www.mza.cz"], "browser", { by: "terminal" });
+    // a stand-in Codex: the brief it was given and what strom's net web --check says inside its run, written down
+    const seen = path.join(w.dir, "seen");
+    const events = [
+      { type: "thread.started", thread_id: "t" },
+      { type: "item.completed", item: { type: "agent_message", text: "x" } },
+      { type: "turn.completed", usage: { input_tokens: 10, cached_input_tokens: 0, output_tokens: 1 } },
+    ];
+    fs.writeFileSync(
+      path.join(w.dir, "agents", "codex"),
+      `#!/bin/sh\ncat > "${seen}.brief"\nstrom net web --check ${BOOK} --browser --json > "${seen}.check" 2>/dev/null\ncat <<'EOT'\n${events.map((e) => JSON.stringify(e)).join("\n")}\nEOT\n`,
+      { mode: 0o755 },
+    );
+    await w.ok(["config", "set", "agent", "codex"]);
+    const run = async () => {
+      for (const f of [".brief", ".check"]) fs.rmSync(seen + f, { force: true });
+      const r = await w.run(["run", "--agent", "codex", "--task", "T1", "--minutes", "5"]);
+      assert.ok(fs.existsSync(`${seen}.brief`), r.out + r.err);
+      return { brief: fs.readFileSync(`${seen}.brief`, "utf8"), check: JSON.parse(fs.readFileSync(`${seen}.check`, "utf8")) as Check };
+    };
+    // without the add-ons (the default): no browser — strom never tells it to save through one
+    const clean = await run();
+    assert.doesNotMatch(clean.brief, /your browser: through your browser/, clean.brief);
+    assert.doesNotMatch(clean.brief, /strom media save T0001 --image/);
+    assert.match(clean.check.reason, /strom does not keep your browser or computer use/);
+    // the person turns them on for the tree: node_repl with it, its browser kept by the confirmed hooks
+    await w.ok(["config", "set", "agent.addons", "on", "--for-tree"], { tty: true });
+    const full = await run();
+    assert.match(full.brief, /your browser: through your browser/, full.brief);
+    assert.match(full.brief, /strom media save T0001 --image/);
+    assert.equal(full.check.allow, true, JSON.stringify(full.check));
   } finally {
     w.cleanup();
   }

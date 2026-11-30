@@ -157,15 +157,19 @@ stromu nevolá ([R12.5.1](#R12.5.1)).
   - ovládání počítače Codexu (kód, který ovládá jiné aplikace) hook nechá být: strom ho nehlídá ani nezapisuje
     ([R12.10](#R12.10));
   - hledání na webu Codexu žádný hook nevidí;
-  - kontrola archivu (`strom net web --check --browser`) a `strom doctor` počítají s prohlížečem agenta jen
-    u Claude Code: s Codexem čeká úkol u archivu jen přes prohlížeč na snímky od člověka
-    ([R9.4.3](R9-archives.md#R9.4.3));
+  - kontrola archivu (`strom net web --check --browser`), `strom doctor`, `strom media save` a aplikace Strom počítají
+    s prohlížečem Codexu jen v terminálu a s potvrzeným hookem stromu. Bez potvrzeného hooku, v aplikaci ChatGPT
+    a v samostatném běhu bez osobních doplňků agenta (`agent.addons off`, výchozí) strom prohlížeč Codexu nehlídá:
+    úkol u archivu jen přes prohlížeč čeká na snímky od člověka ([R9.4.3](R9-archives.md#R9.4.3));
   - bez Codexu v terminálu (jen aplikace ChatGPT) strom samostatnou práci, čtení skenů čtenáři ani práci
     z aplikace Strom nespustí; skončí stejným kódem `agent.cli-missing` jako u Claude ([R12.4](#R12.4)).
-- **Jen metodika:** agent prohlížeč Codexu z vlastní vůle nepoužije: do archivu, kam smí jen prohlížeč člověka, s ním
-  nejde a snímky uloží člověk ([R9.4.2](R9-archives.md#R9.4.2), [R9.6](R9-archives.md#R9.6)). Když ho použije, píše
-  adresu každé stránky přímo do volání (`tab.goto("https://…")`), po jedné stránce, a řadu stránek archivu
-  neproklikává.
+- **Jen metodika:** prohlížeč Codexu v terminálu (nástroj `js`) s potvrzeným hookem stromu je cesta stromu do
+  archivu, kam smí jen prohlížeč člověka, stejně jako Claude in Chrome: se svolením **přes prohlížeč** uloží agent
+  snímky, které úkol potřebuje, sám přes `strom media save` ([R9.5](R9-archives.md#R9.5)). Skript, který příkaz
+  vypíše, spustí v kartě nástrojem `js`; to je práce přes strom, ne jeho obcházení. Adresu každé stránky píše přímo
+  do volání (`tab.goto("https://…")`), po jedné stránce, a řadu stránek archivu neproklikává. Snímky uloží člověk,
+  jen když prohlížeč k archivu nedosáhne, nebo když ho strom nehlídá (hook nepotvrzený, aplikace ChatGPT, samostatný
+  běh bez osobních doplňků; [R9.6](R9-archives.md#R9.6)).
 - **Proč:** prohlížeč Codexu se ovládá kódem, ne adresou stránky. strom posoudí jen adresu, kterou v kódu vidí; kód
   bez adresy proto neodmítá, jen ho zapíše.
 - **Ovládání:** Codex v terminálu ve složce výzkumu: **Review hooks** (`/hooks`) → hook **strom** → **Trust**.
@@ -174,12 +178,17 @@ stromu nevolá ([R12.5.1](#R12.5.1)).
   `strom agents sync` (zapíše chybějící
   soubor hooku), `strom net web` (počet nehlídaných volání), `strom config set agent.addons on|off`.
 - **Platí od:** výzkum 1.27.0 (vypnutí prohlížeče a ovládání počítače v samostatném běhu); `agent.addons` od 1.14.0;
-  hook před prohlížečem Codexu a chybějící Codex v terminálu od 1.29.0
+  hook před prohlížečem Codexu, chybějící Codex v terminálu a prohlížeč Codexu s potvrzeným hookem jako cesta stromu
+  k archivu jen přes prohlížeč (stav prohlížeče, rada agentovi, `strom media save`) od 1.29.0
 - **Od výzkumu 1.30.0:** hook hlídá i prohlížeč, který Codex otevře přes `createBrowserTab`; adresa v tom volání se
   posoudí stejně. Hook se tím změnil, takže ho Codex přeskakuje, dokud ho člověk znovu nepotvrdí (**Trust**).
   `strom setup` a `strom chat` u aplikace ChatGPT o hookách Codexu nemluví.
+- **Od výzkumu 1.39.0:** samostatný běh bez osobních doplňků agenta (prohlížeč Codexu vypnutý) strom za běh
+  s prohlížečem nepočítá ani s potvrzeným hookem: úkol čeká na snímky od člověka. Pokyny stromu pro všechny
+  výzkumy i brief Codexu jmenují jeho nástroj `js` jako cestu stromu do archivu jen přes prohlížeč; prohlížeč aplikace
+  ChatGPT jako jiný, nehlídaný.
 
-<!-- zdroj: research:src/agents/files.ts codexRules (allow strom; forbidden login, seal, connector add/remove, git; „read once the folder is trusted“), CODEX_HOOKS v AGENT_FILES · src/core/codexhook.ts (CODEX_BROWSER_TOOL mcp__node_repl__js, CODEX_HOOK_MATCHER, answerCodexEvent: codeUrls → answerChromeEvent navigate, >1 archiv deny, ask → deny, reachesBridge, loopback, page tool = poslední puštěný host, UNWATCHED + UNWATCHED_HINT jednou za sezení, computerUseOnly sky.* → nic; codexHookState trusted|modified|untrusted|disabled|off|folder|missing jen z config.toml) · src/commands/web.ts (unwatched v strom net web) · src/runners/codex.ts CODEX_CLEAN, codexBrowserOff · src/core/browserhelp.ts GUARDED_BROWSER_AGENTS = claude · src/core/agentcli.ts cliMissing · src/core/apps.ts codex (Codex.app, ChatGPT.app) · assets/lang/cs.json ui.doc.codexhooks.*, ui.doc.codexhooks.missing (bez varování od commitu 9bd14e84), ui.doc.desktop.codex · CHANGELOG.cs.md 1.27.0, 1.29.0 · dirigent:prace/1106-vyzkum-062-codex/karta.md Výsledek · research:v1.30.0 src/core/codexhook.ts CODEX_HOOK_MATCHER ^mcp__[a-z0-9_]+_repl__js$, createBrowserTab; src/core/browserhelp.ts KEPT_WHEN_CONFIRMED, codexInChatgptApp -->
+<!-- zdroj: research:src/core/browserhelp.ts browserKept (KEPT_WHEN_CONFIRMED codex, codexHookState trusted, od v1.29.0 53dba68d; codexInChatgptApp od v1.30.0; STROM_ADDONS off od bfe05b33), browserState, agentBrowserAdvice (Codex: nástroj js, skript media save v kartě = práce přes strom, e3a84892) · src/agents/global.ts bod 8 (e3a84892) · src/agents/files.ts AGENTS.md bod 10 · src/commands/archives.ts net web --check (browserAdviceFor, browserKept) · src/commands/media.ts saveGate browserKept · src/commands/setup.ts doctor browserState · src/commands/session.ts STROM_ADDONS · research:src/agents/files.ts codexRules (allow strom; forbidden login, seal, connector add/remove, git; „read once the folder is trusted“), CODEX_HOOKS v AGENT_FILES · src/core/codexhook.ts (CODEX_BROWSER_TOOL mcp__node_repl__js, CODEX_HOOK_MATCHER, answerCodexEvent: codeUrls → answerChromeEvent navigate, >1 archiv deny, ask → deny, reachesBridge, loopback, page tool = poslední puštěný host, UNWATCHED + UNWATCHED_HINT jednou za sezení, computerUseOnly sky.* → nic; codexHookState trusted|modified|untrusted|disabled|off|folder|missing jen z config.toml) · src/commands/web.ts (unwatched v strom net web) · src/runners/codex.ts CODEX_CLEAN, codexBrowserOff · src/core/browserhelp.ts GUARDED_BROWSER_AGENTS = claude, codex (codex jen s potvrzeným hookem) · src/core/agentcli.ts cliMissing · src/core/apps.ts codex (Codex.app, ChatGPT.app) · assets/lang/cs.json ui.doc.codexhooks.*, ui.doc.codexhooks.missing (bez varování od commitu 9bd14e84), ui.doc.desktop.codex · CHANGELOG.cs.md 1.27.0, 1.29.0 · dirigent:prace/1106-vyzkum-062-codex/karta.md Výsledek · research:v1.30.0 src/core/codexhook.ts CODEX_HOOK_MATCHER ^mcp__[a-z0-9_]+_repl__js$, createBrowserTab; src/core/browserhelp.ts KEPT_WHEN_CONFIRMED, codexInChatgptApp -->
 
 <a id="R12.5.1"></a>
 ### R12.5.1 Prohlížeč aplikace ChatGPT

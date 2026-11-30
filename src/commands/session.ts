@@ -1127,7 +1127,9 @@ register(
     const budget = ctx.settings.number("brief.budget", treeCfg, DEFAULT_BUDGET);
     // Each run has a name of its own (as a conversation does): several work side by side, never on one task.
     const worker = `run-${process.pid}-${Date.now().toString(36)}`;
-    const runEnv: Env = { ...ctx.env, STROM_WORKER: worker };
+    // Working alone without the person's add-ons (agent.addons off): said to what the agent runs of strom too — Codex
+    // then goes without its browser (runners/codex.ts switches node_repl off), whatever its hooks (core/browserhelp.ts)
+    const runEnv: Env = { ...ctx.env, STROM_WORKER: worker, ...(!opts.interactive && !ctx.settings.agentAddons(treeCfg) ? { STROM_ADDONS: "off" } : {}) };
     // Present in the tree for the others at work (conversations with agents): strom shows who works.
     // the line of a run of one line (spec 126): held while the run lives — a second run of it is refused, as a run past
     // run.parallel (the person's: default 3) and a run of a line beside a run of a strom that knows no lines

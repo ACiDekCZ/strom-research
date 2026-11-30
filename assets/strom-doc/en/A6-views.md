@@ -242,8 +242,9 @@ edge of the card.
 ### A6.1.6 Back to the default person: ⌂
 
 The button ⌂ at the start of **Focused on** focuses the tree's default person ([A6.1.1](#A6.1.1)), wherever the
-centre is. It does the same as **Focus** at a card: a new step of the history and the notice "Focused on {name} ·
-↩ Back"; **↩ Back**, the arrow ↩ at the bottom left or Alt+← returns the previous centre.
+centre is. It does the same as **Focus** at a card: a new step of the history and the notice "Focused on {name}"
+with the button **Back** with a back arrow; **Back**, the button with the back arrow at the bottom left or Alt+←
+returns the previous centre.
 
 | Tree setting (**Default person and view**) | Whom ⌂ focuses |
 |---|---|
@@ -271,6 +272,8 @@ centre is. It does the same as **Focus** at a card: a new step of the history an
   and H does nothing there.
 - **Controls:** ⌂ at **Focused on** (Descendants: in the badge, Fan: top left); the key H.
 - **Since:** app 3.30.0
+
+<!-- zdroj šipky: app:b6aa60d5 index.html #focus-back-btn, #focus-forward-btn (SVG src/icons.ts back / forward místo znaků ↩ ↪), src/focus-toast.ts showFocusToast (iconSvg back + focusToastBack), strings.ts focus.focusToastBack Zpět / Back / Zurück / Wróć (bez ↩), focus.back, focus.forward · src/__tests__/no-emoji-glyphs.test.ts · dirigent:prace/1129-app-drobnosti-po-prod -->
 
 <!-- zdroj: app:e52adde6 src/default-person.ts defaultTarget (specific, first, opened, fallbackFirst; prázdný strom null), startupPerson · src/ui/default-focus.ts FALLBACK_TO_FIRST = true, rememberOpenedFocus, isAtDefault (Vějíř: liveFollowPinned ?? focus), isDefaultFocusContext (hlavní okno, HOME_VIEWS family/descendants/fan), focusDefaultPerson (unpinFanCenter, TreeRenderer.focusFromTab → showFocusToast) · app:b6df0770 §3 telefon (panel osoby), §6 defaultFocusKey (H/h bez Ctrl/⌘/Alt mimo pole; ⌘1 / Ctrl+1 podle code Digit1 i z pole), src/ui/misc.ts defaultFocusKeyHeld, §7 Potomci (#descendants-badge), Vějíř (pilulka vlevo nahoře, pin), §9 pauza sledování · strings.ts focus.focusedOn, focusHome, focusHomeFirst, focusHomeOpened, focusHomeAt, focusToast, focusToastBack · CHANGELOG.cs.md 3.30.0 „Zpět na výchozí osobu“ · dirigent:spec/111 K1.1–K1.6 · app:docs/ZADANI_DEV_vychozi-osoba.md §1–§9 · ⌘1 / Ctrl+1 v kartě prohlížeče neměřeno (spec 111 Otevřené) -->
 
@@ -991,7 +994,7 @@ the Fan highlight it, the Map can show it alone ([A6.5.7](#A6.5.7)) and the Tabl
     for a line and a list to the earliest-born person of the selection;
   - Descendants always moves the central person to the founder of the family line, the person of the ancestors or
     descendants, otherwise to the earliest-born;
-  - the notice "Focus: {person}, selection {name}" has **↩ Back**.
+  - the notice "Focus: {person}, selection {name}" has the button **Back** with a back arrow.
   - On the Timeline, on the Map and in the Table the central person does not move.
 - **Controls:** app: **Selection ▾** in the bar of Family, Descendants and the Fan; in the person's menu **Select ›**;
   the selection's label; on a phone **More → Selection** ([A6.6.1](#A6.6.1)).
@@ -1147,7 +1150,7 @@ the depth **Ancestors** and **Descendants**. The Table view is based on a table 
   - a read-only tree (a followed tree, a tree saved by a newer version of the app, a locked tree, from app 3.33.0
     also a tree in view mode) the table only shows: “Read only: edits and “Not an error” are not available here.”
     Browsing, filter, sort and CSV and XLSX export work; a view cannot be saved, renamed or deleted;
-  - the arrows **↩ ↪** in the bottom left corner (the previous and the next central person) and Alt+← / Alt+→ are not
+  - the buttons with the back and forward arrows in the bottom left corner (the previous and the next central person) and Alt+← / Alt+→ are not
     in the Table: the table neither shows the central person nor changes it while working;
   - **from app 3.30.0** Alt+← / Alt+→ in the table go back and forward through the jumps over people's names
     ([A6.7.16](#A6.7.16)); even so they do not change the central person.
@@ -2223,8 +2226,8 @@ heading of the other window.
   with the arrow keys thus changes the centre once.
 - **Notice and return:** at the bottom middle of the main window's tree stands "Centre chosen in another window" with
   the button **↶ {name}** (the centre before the first choice) and ×. A run of choices from one window is one step of
-  the main window's history: one step back (↩ at the bottom left, Alt+←) or ↶ returns the centre from before it. The run
-  ends with a step of the main window's own (Focus, Go to, ↩, ↪, another view), with the notice closed, with the choice
+  the main window's history: one step back (the button with the back arrow at the bottom left, Alt+←) or ↶ returns the centre from before it. The run
+  ends with a step of the main window's own (Focus, Go to, the back or forward arrow, another view), with the notice closed, with the choice
   switched to **mark only** and with the other window closed. Switching the choice does not return the centre.
 - **A person the main window does not draw** (with **mark only**): the view Family, Descendants or Fan of the main
   window says "{name} is not in this view." with **Go to** (the person becomes the centre) and ×.

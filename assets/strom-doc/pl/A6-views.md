@@ -235,8 +235,9 @@ karty.
 ### A6.1.6 Powrót do osoby domyślnej: ⌂
 
 Przycisk ⌂ na początku **W centrum** ustawia w centrum osobę domyślną drzewa ([A6.1.1](#A6.1.1)), gdziekolwiek jest
-centrum. Robi to samo co Ustaw w centrum przy karcie: nowy krok historii i powiadomienie „W centrum: {imię} · ↩ Wróć”;
-**↩ Wróć**, strzałka ↩ w lewym dolnym rogu albo Alt+← przywraca poprzednie centrum.
+centrum. Robi to samo co Ustaw w centrum przy karcie: nowy krok historii i powiadomienie „W centrum: {imię}”
+z przyciskiem **Wróć** ze strzałką wstecz; **Wróć**, przycisk ze strzałką wstecz w lewym dolnym rogu albo Alt+←
+przywraca poprzednie centrum.
 
 | Ustawienie drzewa (**Domyślna osoba i widok**) | Kogo ⌂ ustawi w centrum |
 |---|---|
@@ -264,6 +265,8 @@ centrum. Robi to samo co Ustaw w centrum przy karcie: nowy krok historii i powia
   nie robi.
 - **Obsługa:** ⌂ przy **W centrum** (Potomkowie: w plakietce, Wachlarz: w lewym górnym rogu); klawisz H.
 - **Obowiązuje od:** aplikacja 3.30.0
+
+<!-- zdroj šipky: app:b6aa60d5 index.html #focus-back-btn, #focus-forward-btn (SVG src/icons.ts back / forward místo znaků ↩ ↪), src/focus-toast.ts showFocusToast (iconSvg back + focusToastBack), strings.ts focus.focusToastBack Zpět / Back / Zurück / Wróć (bez ↩), focus.back, focus.forward · src/__tests__/no-emoji-glyphs.test.ts · dirigent:prace/1129-app-drobnosti-po-prod -->
 
 <!-- zdroj: app:e52adde6 src/default-person.ts defaultTarget (specific, first, opened, fallbackFirst; prázdný strom null), startupPerson · src/ui/default-focus.ts FALLBACK_TO_FIRST = true, rememberOpenedFocus, isAtDefault (Vějíř: liveFollowPinned ?? focus), isDefaultFocusContext (hlavní okno, HOME_VIEWS family/descendants/fan), focusDefaultPerson (unpinFanCenter, TreeRenderer.focusFromTab → showFocusToast) · app:b6df0770 §3 telefon (panel osoby), §6 defaultFocusKey (H/h bez Ctrl/⌘/Alt mimo pole; ⌘1 / Ctrl+1 podle code Digit1 i z pole), src/ui/misc.ts defaultFocusKeyHeld, §7 Potomci (#descendants-badge), Vějíř (pilulka vlevo nahoře, pin), §9 pauza sledování · strings.ts focus.focusedOn, focusHome, focusHomeFirst, focusHomeOpened, focusHomeAt, focusToast, focusToastBack · CHANGELOG.cs.md 3.30.0 „Zpět na výchozí osobu“ · dirigent:spec/111 K1.1–K1.6 · app:docs/ZADANI_DEV_vychozi-osoba.md §1–§9 · ⌘1 / Ctrl+1 v kartě prohlížeče neměřeno (spec 111 Otevřené) -->
 
@@ -957,7 +960,7 @@ bez zmian.
     wyboru;
   - Potomkowie przesuwają osobę w centrum zawsze na założyciela rodu, osobę przodków lub potomków, w przeciwnym razie
     na najwcześniej urodzoną;
-  - powiadomienie „Fokus: {osoba}, wybór {nazwa}” ma **↩ Wróć**.
+  - powiadomienie „Fokus: {osoba}, wybór {nazwa}” ma przycisk **Wróć** ze strzałką wstecz.
   - Na Osi czasu, na Mapie i w Tabeli osoba w centrum się nie przesuwa.
 - **Obsługa:** aplikacja: **Wybór ▾** na pasku Rodziny, Potomków i Wachlarza; w menu osoby **Wybierz ›**; etykieta
   wyboru; na telefonie **Więcej → Wybór** ([A6.6.1](#A6.6.1)).
@@ -1105,7 +1108,7 @@ Widok Tabela opiera się na tabeli Ondřeja Chrpy.
     aplikacji 3.33.0 także drzewo w trybie przeglądania) tabela tylko pokazuje: „Tylko do odczytu: edycji i „To nie
     błąd” tu nie ma.” Przeglądanie, filtr, sortowanie i eksport CSV i XLSX działają; widoku nie można zapisać,
     przemianować ani usunąć;
-  - strzałek **↩ ↪** w lewym dolnym rogu (poprzednia i następna osoba centralna) ani Alt+← / Alt+→ w Tabeli nie ma:
+  - przycisków ze strzałkami wstecz i dalej w lewym dolnym rogu (poprzednia i następna osoba centralna) ani Alt+← / Alt+→ w Tabeli nie ma:
     tabela nie pokazuje osoby centralnej i nie zmienia jej podczas pracy;
   - **od aplikacji 3.30.0** Alt+← / Alt+→ w tabeli prowadzą wstecz i naprzód po skokach przez imiona osób
     ([A6.7.16](#A6.7.16)); osoby centralnej i tak nie zmieniają.
@@ -2162,8 +2165,8 @@ w nagłówku kolejnego okna.
   więc centrum raz.
 - **Powiadomienie i powrót:** na dole pośrodku drzewa okna głównego jest „Środek wybrany w innym oknie” z przyciskiem
   **↶ {imię}** (centrum sprzed pierwszego wyboru) i ×. Seria wyborów z jednego okna to w historii okna głównego jeden
-  krok: jeden krok wstecz (↩ w lewym dolnym rogu, Alt+←) albo ↶ przywraca centrum sprzed niej. Seria kończy się
-  własnym krokiem w oknie głównym (Ustaw w centrum, Przejdź do, ↩, ↪, inny widok), zamknięciem powiadomienia,
+  krok: jeden krok wstecz (przycisk ze strzałką wstecz w lewym dolnym rogu, Alt+←) albo ↶ przywraca centrum sprzed niej. Seria kończy się
+  własnym krokiem w oknie głównym (Ustaw w centrum, Przejdź do, strzałka wstecz lub dalej, inny widok), zamknięciem powiadomienia,
   przełączeniem wyboru na **tylko zaznaczaj** i zamknięciem kolejnego okna. Przełączenie wyboru centrum nie
   przywraca.
 - **Osoba, której okno główne nie rysuje** (przy **tylko zaznaczaj**): widok Rodzina, Potomkowie albo Wachlarz okna

@@ -2839,7 +2839,7 @@ register(
       "where the number goes, as the archive writes it: {n} as it is, {n:5} in 5 digits with zeros in front, {n*10} times 10,\n" +
       "{n-1} one less, {n*10+10:5} all in this order (…-B01234-00620.jp2 for image 62: {n*10:5}) — an address that carries no\n" +
       "number of the image (a file's own id): one --at each. Run what this prints, nothing between; one strom media add\n" +
-      "--inbox --waiting after the last. Give every image the task needs in one call — in Claude Code up to ${BATCH_MAX}, in\n" +
+      `--inbox --waiting after the last. Give every image the task needs in one call — in Claude Code up to ${BATCH_MAX}, in\n` +
       `batches strom paces (a trial image first; strom decides batches or one at a time); other agents ${SAVE_PAGES_MAX} a call, the next\n` +
       "right after it, before any page — so its wait holds them all and it never looks done while one is still to come (one\n" +
       "saved once more counts once its new copy came). Each page is opened at a person's pace (strom paces it). Claude Code: more than 3 images —\n" +

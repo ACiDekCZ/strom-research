@@ -254,8 +254,8 @@ ist **Bogen** am linken Rand der Karte.
 
 Die Schaltfläche ⌂ am Anfang von **Fokussiert auf** fokussiert die Standardperson des Stammbaums ([A6.1.1](#A6.1.1)),
 wo auch immer die Mitte ist. Sie tut dasselbe wie Fokussieren an einer Karte: ein neuer Schritt des Verlaufs und die
-Meldung „Fokus auf {Name} · ↩ Zurück“; **↩ Zurück**, der Pfeil ↩ unten links oder Alt+← bringt die vorige Mitte
-zurück.
+Meldung „Fokus auf {Name}“ mit der Schaltfläche **Zurück** mit einem Zurück-Pfeil; **Zurück**, die Schaltfläche mit
+dem Zurück-Pfeil unten links oder Alt+← bringt die vorige Mitte zurück.
 
 | Stammbaum-Einstellung (**Standardperson und -ansicht**) | Wen ⌂ fokussiert |
 |---|---|
@@ -283,6 +283,8 @@ zurück.
   kein ⌂, und H tut dort nichts.
 - **Bedienung:** ⌂ bei **Fokussiert auf** (Nachkommen: in der Plakette, Fächer: oben links); die Taste H.
 - **Gilt seit:** App 3.30.0
+
+<!-- zdroj šipky: app:b6aa60d5 index.html #focus-back-btn, #focus-forward-btn (SVG src/icons.ts back / forward místo znaků ↩ ↪), src/focus-toast.ts showFocusToast (iconSvg back + focusToastBack), strings.ts focus.focusToastBack Zpět / Back / Zurück / Wróć (bez ↩), focus.back, focus.forward · src/__tests__/no-emoji-glyphs.test.ts · dirigent:prace/1129-app-drobnosti-po-prod -->
 
 <!-- zdroj: app:e52adde6 src/default-person.ts defaultTarget (specific, first, opened, fallbackFirst; prázdný strom null), startupPerson · src/ui/default-focus.ts FALLBACK_TO_FIRST = true, rememberOpenedFocus, isAtDefault (Vějíř: liveFollowPinned ?? focus), isDefaultFocusContext (hlavní okno, HOME_VIEWS family/descendants/fan), focusDefaultPerson (unpinFanCenter, TreeRenderer.focusFromTab → showFocusToast) · app:b6df0770 §3 telefon (panel osoby), §6 defaultFocusKey (H/h bez Ctrl/⌘/Alt mimo pole; ⌘1 / Ctrl+1 podle code Digit1 i z pole), src/ui/misc.ts defaultFocusKeyHeld, §7 Potomci (#descendants-badge), Vějíř (pilulka vlevo nahoře, pin), §9 pauza sledování · strings.ts focus.focusedOn, focusHome, focusHomeFirst, focusHomeOpened, focusHomeAt, focusToast, focusToastBack · CHANGELOG.cs.md 3.30.0 „Zpět na výchozí osobu“ · dirigent:spec/111 K1.1–K1.6 · app:docs/ZADANI_DEV_vychozi-osoba.md §1–§9 · ⌘1 / Ctrl+1 v kartě prohlížeče neměřeno (spec 111 Otevřené) -->
 
@@ -1052,7 +1054,7 @@ gespeichert; die Personenlisten ([A11](A11-lists-of-people.md)) bleiben, wie sie
     Nachkommen es sind; bei Linie und Liste auf die am frühesten geborene Person der Auswahl;
   - Nachkommen verschiebt die zentrale Person immer auf den Stammvater der Stammlinie, die Person der Vorfahren oder
     Nachkommen, sonst auf die am frühesten geborene;
-  - die Meldung „Fokus: {Person}, Auswahl {Name}“ hat **↩ Zurück**.
+  - die Meldung „Fokus: {Person}, Auswahl {Name}“ hat die Schaltfläche **Zurück** mit einem Zurück-Pfeil.
   - Auf der Zeitleiste, auf der Karte und in der Tabelle wird die zentrale Person nicht verschoben.
 - **Bedienung:** App: **Auswahl ▾** in der Leiste von Familie, Nachkommen und Fächer; im Menü der Person **Auswählen
   ›**; Etikett der Auswahl; auf dem Telefon **Mehr → Auswahl** ([A6.6.1](#A6.6.1)).
@@ -1214,7 +1216,7 @@ Tabelle von Ondřej Chrpa.
     Stammbaum, gesperrter Stammbaum, ab App 3.33.0 auch ein Stammbaum im Ansichtsmodus) zeigt die Tabelle nur an:
     „Nur lesen: Bearbeiten und „Kein Fehler“ gibt es hier nicht.“ Ansehen, Filter, Sortierung und CSV- und
     XLSX-Export funktionieren; eine Ansicht lässt sich weder speichern noch umbenennen noch löschen;
-  - die Pfeile **↩ ↪** unten links (die vorige und die nächste zentrale Person) und Alt+← / Alt+→ gibt es in der
+  - die Schaltflächen mit dem Zurück- und dem Vorwärts-Pfeil unten links (die vorige und die nächste zentrale Person) und Alt+← / Alt+→ gibt es in der
     Tabelle nicht: die Tabelle zeigt die zentrale Person nicht und ändert sie bei der Arbeit nicht;
   - **ab App 3.30.0** führen Alt+← / Alt+→ in der Tabelle zurück und vor durch die Sprünge über Namen von Personen
     ([A6.7.16](#A6.7.16)); die zentrale Person ändern sie auch so nicht.
@@ -2370,8 +2372,8 @@ markiert oder wird zu seiner Mitte. Das bestimmt die Gruppe **Hauptfenster** im 
   Zeilen mit den Pfeiltasten ändert die Mitte so einmal.
 - **Meldung und Rückkehr:** unten in der Mitte des Stammbaums im Hauptfenster steht „Mitte in anderem Fenster gewählt“
   mit der Schaltfläche **↶ {Name}** (die Mitte vor der ersten Wahl) und ×. Eine Reihe von Wahlen aus einem Fenster ist
-  im Verlauf des Hauptfensters ein Schritt: ein Schritt zurück (↩ unten links, Alt+←) oder ↶ bringt die Mitte von
-  davor zurück. Die Reihe endet mit einem eigenen Schritt im Hauptfenster (Fokussieren, Gehe zu, ↩, ↪, eine andere
+  im Verlauf des Hauptfensters ein Schritt: ein Schritt zurück (die Schaltfläche mit dem Zurück-Pfeil unten links, Alt+←) oder ↶ bringt die Mitte von
+  davor zurück. Die Reihe endet mit einem eigenen Schritt im Hauptfenster (Fokussieren, Gehe zu, Zurück- oder Vorwärts-Pfeil, eine andere
   Ansicht), mit dem Schließen der Meldung, mit dem Umstellen der Wahl auf **nur markieren** und mit dem Schließen des
   weiteren Fensters. Das Umstellen der Wahl bringt die Mitte nicht zurück.
 - **Eine Person, die das Hauptfenster nicht zeichnet** (bei **nur markieren**): die Ansicht Familie, Nachkommen oder

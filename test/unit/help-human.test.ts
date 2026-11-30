@@ -26,3 +26,12 @@ test("the Polish help speaks in the infinitive, never to the person in the imper
   const said = Object.keys(pl).filter((k) => k.startsWith("ui.help.") && imperative.test(pl[k]!));
   assert.deepEqual(said, []);
 });
+
+test("1130 V4b: no help text carries a placeholder left unfilled (${…} in a plain string: strom help media save said \"up to ${BATCH_MAX}\")", () => {
+  const left: string[] = [];
+  for (const c of commands()) {
+    const texts = [c.summary, c.description ?? "", ...(c.examples ?? []), ...(c.options ?? []).map((o) => `${o.description ?? ""}`)];
+    for (const t of texts) if (/\$\{[^}]*\}/u.test(t)) left.push(`${c.path.join(" ")}: ${/\$\{[^}]*\}/u.exec(t)![0]}`);
+  }
+  assert.deepEqual(left, []);
+});

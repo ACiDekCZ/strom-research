@@ -7,7 +7,7 @@ The changes of each version in short. The full notes and the install lines are o
 
 ## 1.39.0
 
-*In preparation: the betas up to 1.39.0-beta.7. The section is complete with the release.*
+*In preparation: the betas up to 1.39.0-beta.8. The section is complete with the release.*
 
 - **The research's diary:** `strom diary` says day by day, newest first, what the research worked on: each day its
   sessions, tasks done and put aside, new people and facts and its cost, and right under it what was found that day in
@@ -26,7 +26,9 @@ The changes of each version in short. The full notes and the install lines are o
   both the person's alone. No browser connected: the task waits for the agent's browser and comes back by itself once it
   opens a page; several connected, none of them on this computer: the person is asked once which, and the answer is
   kept for this computer (`browser.name`). The agent also saves each image faster and more economically: it no longer
-  writes strom's whole saving script out again for every image; the archive's pace stays the same.
+  writes strom's whole saving script out again for every image; the archive's pace stays the same. Codex's browser in
+  the terminal, once strom's hook is confirmed in Codex, is such a browser too, like the agent's browser in Chrome; in a run alone
+  without the agent's personal add-ons Codex has no browser and a person saves the images.
 - **More in the diary, and a search in it:** each fact says where it was found (the record, its book and archive,
   folio and image), a family's fact names both partners, a merged person's facts are on the one they were merged into,
   a waiting task says what it waits for (the images of which book, a letter, the family), and each session lists the
@@ -63,7 +65,10 @@ The changes of each version in short. The full notes and the install lines are o
   `strom media save --image 1-4` with one address without `{n}` says the exact forms (one `--at` for each image, or
   `{n}` where the image's number is); `--recordset` only when strom asks which book. Ranges with a gap (`--image 1-5,62-66`) go in batches too, with one `--at` for
   each image or one address with the number as the archive writes it (`{n*10:5}` five digits times 10, `{n-1}` one less).
-- **`strom update` while a run goes on:** says in which research the run goes on with the version before until it
+- **Installing, and `strom update` while a run goes on:** on a Mac without git the setup looks at git before its first
+  question and waits for Apple's window that installs it, going on by itself once git is there; without git it stops
+  with the way on. After the setup the installer says that the strom command works in a new window, and how it starts
+  in this one. `strom update` while a run goes on says in which research the run goes on with the version before until it
   starts again; that version stays installed until the run ends.
 - **Sending the tree from the Strom app:** a birth or a residence with no date, place or source, which the app does
   not send, is no longer said to be "no longer in it"; a graduation the app keeps as education no longer comes back

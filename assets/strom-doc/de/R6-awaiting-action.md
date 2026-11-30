@@ -110,6 +110,42 @@ freiwilligen Notiz.
 
 <!-- zdroj: research:src/commands/tasks.ts:439-470 checkUrl (task.check-search) · src/core/model.ts:510 CHECK_ANSWERS · src/core/waiting.ts:51-65 SECTION · src/cli/menu-waiting.ts:637 checkSite -->
 
+<a id="R6.2.3"></a>
+### R6.2.3 Warten auf den Browser des Agenten
+
+Eine Aufgabe braucht den Browser des Agenten für ein Archiv nur über den Browser eines Menschen
+([R9.5](R9-archives.md#R9.5)), aber kein Browser ist verbunden, oder es sind mehrere verbunden und keiner ist auf
+diesem Computer. Die Aufgabe wartet dann auf den Browser, nicht auf von Hand gespeicherte Bilder.
+
+- **Prüft der Code:**
+  - `strom task wait T… --browser none` (keiner verbunden): den Text des Wartens schreibt strom selbst, „der Browser
+    des Agenten – gerade keiner verbunden; die Aufgabe kommt von selbst zurück, sobald er in dieser Forschung eine
+    Seite öffnet“. Die Aufgabe kehrt von selbst in die Warteschlange zurück nach der ersten Seite, die der Browser des
+    Agenten (Claude in Chrome) in dieser Forschung öffnet, in jeder Sitzung; oder der Mensch gibt sie aus Was wartet
+    zurück (**An den Agenten zurückgeben**, [R6.7.3](#R6.7.3)). Vom Menschen wird nichts gebraucht;
+  - `strom task wait T… --browser "A|B"` (mehrere verbunden, keiner auf diesem Computer): die Aufgabe wartet auf die
+    Antwort des Menschen, „Welchen Browser soll der Agent verwenden: A / B? (keiner davon ist auf diesem Computer; die
+    Antwort bleibt für diesen Computer gespeichert)“. Die Namen sind die aus der Liste der verbundenen Browser,
+    mindestens zwei, jeder höchstens 200 Zeichen;
+  - die Antwort muss einen der angebotenen Browser nennen: denselben Namen ohne Rücksicht auf Groß- und
+    Kleinschreibung und diakritische Zeichen oder einen eindeutigen Teil des Namens. Sonst wird sie abgelehnt und
+    nichts geschrieben. Die Wahl wird als Einstellung dieses Computers `browser.name` gespeichert und bringt auch die
+    anderen Aufgaben der Forschung, die auf die Wahl warteten, in die Warteschlange zurück. Der Brief des Agenten
+    wählt dann diesen Browser, wenn er verbunden ist;
+  - `--browser` geht nicht zusammen mit `--images` oder `--check` und braucht kein `--on`. Die Art des Wartens ist
+    **Sonstiges**. Ein neues Warten der Aufgabe löscht das Warten auf den Browser.
+- **Nur Methodik:** einen Browser eines anderen Computers wählt der Agent nie selbst; dort kann jemand arbeiten. In
+  einer automatischen Sitzung: mehrere verbunden, er wählt `browser.name`, sonst den Browser auf diesem Computer, sonst
+  einen lokalen; keiner davon, er wartet mit `--browser "A|B"`; keiner verbunden, er wartet mit `--browser none`;
+  dann endet die Sitzung. Im Chat fragt der Agent den Menschen.
+- **Bedienung:** Terminal: `strom task wait T… --browser none|"<Name>|<Name>"`, die Antwort in **Was wartet** oder
+  `strom task wake T… --answer "<Name>"`; `strom config set browser.name "<Name>"` und `strom config unset
+  browser.name` (der Agent fragt erneut), beides nur der Mensch. App: die Antwort beim Eintrag in Wartet auf
+  Bearbeitung.
+- **Gilt seit:** Forschung 1.39.0
+
+<!-- zdroj: research:e8050986 src/commands/tasks.ts task wait --browser (awaitsBrowser, none|"A|B", ≥ 2 názvy, ≤ 200 znaků, ne s --images/--check, wait.kind other, browserWaitSaid), task wake --answer (chosenBrowser, task.browser-name, saveUserConfig browserName, ostatní waitsForBrowser(true) zpět), stateChange (awaitsBrowser smazáno) · src/core/browserwait.ts waitsForBrowser, chosenBrowser (foldText, jednoznačná část), wakeBrowserWaits · src/core/chromehook.ts answerChromeEvent (post, ne app ani codex → wakeBrowserWaits) · src/core/retry.ts retryOf (awaitsBrowser bez názvů → retry.browser; s názvy ne) · src/core/config.ts browser.name (kind text) · src/commands/setup.ts requireHuman browser.name · src/brief/brief.ts browserRules (chosen, --browser) · assets/lang/cs.json browser.none, browser.which, retry.browser · test/cli/browser-wait.test.ts -->
+
 <a id="R6.3"></a>
 ## R6.3 Entscheidungen
 
@@ -452,14 +488,18 @@ als Antwort des Menschen geschrieben, und die Aufgabe kommt sofort an die Reihe.
     Aufnahmen über den Browser kommen;
   - eine Seite in einem Archiv-Viewer, den `strom media save` nicht kennt (heute ARON des Mährischen Landesarchivs,
     `www.mza.cz/aron/…`), nur mit der Erlaubnis **über den Browser**: der Agent liest die Aufnahmen nur vom
-    Bildschirm, keine wird gespeichert.
+    Bildschirm, keine wird gespeichert;
+  - ab Forschung 1.39.0 eine Aufgabe, die auf den Browser des Agenten wartet, weil keiner verbunden war (`--browser
+    none`, [R6.2.3](#R6.2.3)); der Grund „der Browser des Agenten – nach dem Verbinden geht es weiter“. Eine Aufgabe,
+    die auf die Wahl eines Browsers wartet, bringt nur die Antwort des Menschen zurück.
 - **Nie:** ein Brief, eine Anfrage an die Familie, eine Prüfung einer Website, die Erlaubnis eines Archivs, eine
   gesendete Anfrage, ein Vorschlag einer Transkription, ein Archiv nur von Hand, Aufnahmen eines Buchs, zu dem der
   Browser des Agenten nicht darf, und nichts in einer Forschung, die als Archiv dient.
 - **Warum es jetzt wartet:** bei einer solchen Aufgabe sagt die Forschung den Grund des jetzigen Wartens, nicht einen
   früher geschriebenen Text: zurückgehaltene Downloads (mit der Website des Archivs), angehaltenes Speichern, der
   Browser des Agenten erreicht das Archiv jetzt, die Erweiterung Claude in Chrome ist in keinem Browser verbunden,
-  oder der Agent der Forschung ist ein anderer als Claude Code mit der Erweiterung Claude in Chrome. Eine schon
+  oder strom überwacht den Browser des Agenten der Forschung nicht (ein anderer Agent als Claude Code, Codex ohne
+  bestätigten Hook von strom; [R9.4.3](R9-archives.md#R9.4.3)). Eine schon
   zurückgegebene Aufgabe, die wieder wartet, endet mit „erneut versucht 18:40, wieder zurückgehalten“ (oder „wartet
   wieder“); eine Zeit vor heute steht mit ihrem Tag. Die Forschung sagt auch die Zahl der Aufnahmen, die der Aufgabe
   noch fehlen, wenn sie sie kennt.

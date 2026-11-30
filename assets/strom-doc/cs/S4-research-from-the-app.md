@@ -71,6 +71,8 @@ Research** a z něj větší **Přehled výzkumu**. Oba jen čtou. Co ukazují, 
   s jedním během, v řádku linie, v bloku běhu i u linií. Bez proužku průběhu; číslo roste se snímky. Takový úkol
   není v **Čeká na vyřízení** ani v počtech ([R6.2.1](R6-awaiting-action.md#R6.2.1)). Se starším výzkumem jsou
   řádky jako dřív.
+- **Od aplikace 3.34.0 s výzkumem 1.39.0:** za **Průběhem** je oddíl **Deník**: co výzkum dělal den po dni
+  ([S4.1.9](#S4.1.9)). Výchozí je rozbalený; se starším výzkumem, bez mostu a u výzkumu bez agenta není.
 
 <!-- zdroj: 1.38.0: research:1.38.0 src/core/changelog.ts, src/core/phrases.ts · cs.json log.setting.on, log.setting.off, log.setting.to, log.setting.default, log.setting.name.* · CHANGELOG.cs.md 1.38.0 „Materiál roztříděný jednou, nastavení výzkumu slovy“ -->
 <!-- zdroj: app:v3.21.2 src/ui/research-ui.ts:223 PANEL_CHANGES, (3.28.0: app 8da3f11e MINI_OPEN_KEY strom-research-mini-open, miniPanelFolded, rememberMiniPanelFolded, ne na telefonu; otevřený Přehled panel nerozbalí), :227 AUTO_FOLD, :3326 appendQueueSection(…, 3), renderLivePanel, renderIdleResearchPanel · src/ui/research-overview-ui.ts:5 (≥1280), :51 FOLDED_BY_DEFAULT, :53 GROUP_MS, :59 MAX_STEPS, :74, :309-311 · strings.ts live.overviewTitle, research.panelLabel, research.stop, research.atWork, research.queue · 3.27.0 Teď: app 4e4f6d8c src/research-link.ts WORKING_HELPS_FEATURE (working.helps), sanitizeWorking (helps jen s linií, branch) · src/ui/research-offline-ui.ts workingWhyText (helps → qWhyHelps + qWhyHow / qWhyHowBranch; větev mimo linie → qWhyOutBranch, ve skupině qWhyHowBranch) · src/ui/research-overview-ui.ts (Teď: důvod místo názvu linie) · strings.ts live.qWhyHelps, qWhyHow.*, qWhyHowBranch, qWhyOutBranch · spec 036 K1.8 · malý panel: app 2c018779 src/ui/research-ui.ts, research-directions-ui.ts (pod nadpisem linie jen jak) · 3.27.0 spec 057: app f05fff8e src/ui/research-actions-ui.ts overviewRows (research-item-overview první; stop při sledování, jinak followLive, ne bez agenta), src/ui/tree-actions.ts researchOverview · 8d564b35 src/ui/tree-overview.ts treeOverviewResearchLinkHtml (live.researchLink v záhlaví focus) · 28bbebeb src/ui/live-section-prefs.ts TOP_DEFAULTS (month.price false), research-overview-ui.ts appendOverviewSummary, strings.ts live.spendSessions, spendAmount · 87a6ea88 live.dirWorkedOn · strings.ts live.openOverview · 3.31.0: app 7be40d24 src/ui/landscape-panel-fold.ts (MQ_PHONE_LANDSCAPE, jen rozbalený panel, images nebo toast message, nerozbalí se sám, nepamatuje se) · SPEC.md 1120-app-108-diry · spec 116 · 3.31.0 spec 127: app:f89b5166, 040e42e6 src/research-holds.ts workingHoldText, waitsText, src/ui/research-ui.ts pausedText (statePaused · waitsArchive), workingHoldEl, src/ui/research-overview-ui.ts:921, src/research-link.ts features task.holds, archive.holds · strings.ts live.holdLast, holdFreeBy, waitsArchive · research cs.json who.agent · 3.32.0: app:7a10c93f (working[].saving jen s working.saving: kniha, dvě celá čísla, saved ≤ of) strings.ts live.workingSaving · research:81de7cdb src/core/live.ts working[].saving, feature working.saving -->
@@ -137,7 +139,12 @@ i Přehled.
     oddílu přímo v okně **Upravit panel** se neoznamuje, skrytí z menu oddílu ano („Sekce je skrytá“, **Vrátit**);
   - volby platí na tomto zařízení pro všechny stromy, pro panel i Přehled výzkumu, se sledováním i bez něj.
     Dřívější uložené volby zůstanou.
+- **Od aplikace 3.34.0:** **Sekce a pořadí** má sedmý řádek **Deník výzkumu** ([S4.1.9](#S4.1.9)). Je jen
+  v Přehledu: v okně z panelu a v **Nastavení → Sledování výzkumu** má „jen v Přehledu“ jako **Linie** a **Co ví
+  výzkum**. Ve výchozím pořadí stojí za **Poslední změny** (**Průběh**); uložené pořadí bez něj ho dostane hned za
+  **Průběh**. Výchozí stav je rozbalený. Kde se Deník nenabízí, nepočítá se do „Všechny sekce jsou skryté.“
 
+<!-- zdroj: 3.34.0: app:1bbfeb5c src/ui/live-section-prefs.ts PREF_KEYS, DEFAULT_ORDER (diary za changes), completeOrder · src/ui/live-section-edit.ts sectionTitle diary → live.diary.editTitle, sectionAlias onlyInOverview · src/ui/research-overview-ui.ts FOLDED_BY_DEFAULT (queue, knows), offeredKeys · strings.ts live.diary.editTitle, live.onlyInOverview -->
 <!-- zdroj: app:src/ui/live-section-prefs.ts SECTION_PREFS_KEY, PREF_KEYS, OVERVIEW_KEYS, OLD_PANEL_KEY · src/ui/live-section-edit.ts · src/ui/live-section-edit-ui.ts · src/ui/research-ui.ts:282 waitingHeadInfo, :312 waitingChip, :3180 toggle, :3215 resetLiveSections, :3225 hideLiveSection · src/ui/research-overview-ui.ts:376 shownOnce · strings.ts live.editPanel(Menu), sectionExpanded/Collapsed/Hidden/Default, resetDefaults, autoFoldedNote, allHidden, waitingShort, importantHint, shownOnce, settings groupResearchFollow · commity c4b1dcc, a56232a · spec 044 K1–K5 · 3.27.0: app 28bbebeb src/ui/live-section-prefs.ts DEFAULT_ORDER, TOP_KEYS, TOP_DEFAULTS (záznam v2: pořadí, nahoře; v1 se čte beze změny) · 0b090a80 src/ui/live-section-edit-ui.ts (Sekce a pořadí / Nahoře, ⠿ ne v listu, Alt+↑↓, Escape tažení, Hotovo) · src/ui/research-ui.ts resetLiveSections (RESTORED_TOAST_MS 8000, live.undo), hideLiveSection (hiddenToast, undo.undo) · strings.ts live.groupSections, groupTop, alwaysShown, topDay, partPersons, partSources, topMonth, partSessions, partPrice, priceHelp, monthPhoneNote, topFollowIn, followInHelp, moveUp, moveDown, movedSr, allFollowSettings, settingsNote, restoredToast, hiddenToast, done · spec 057 K1.1–K1.7, K2.1 -->
 
 <a id="S4.1.3"></a>
@@ -316,9 +323,12 @@ výzkumu mu posílá hlavní okno a co se v okně udělá, provede hlavní okno.
   - telefon, tablet, ukončené sledování a panel bez sledování jsou beze změny.
 - **Ovládání:** aplikace: ⧉ v hlavičce Přehledu (mezi ⋯ a ⤡); ⧉ **Otevřít v novém okně** vedle přepínače pohledů →
   **Přehled výzkumu**.
+- **Od aplikace 3.34.0:** **Deník** ([S4.1.9](#S4.1.9)) je i v okně Přehledu. Okno převezme z hlavního okna
+  ukázaný den, vybranou linii, rozbalená sezení a **Ukázat další**, takže ukáže tentýž den bez nového načtení.
+  Další dny čte hlavní okno ze svého mostu a pošle je oknu. Klik na osobu ji ukáže ve stromu v hlavním okně.
 - **Platí od:** aplikace 3.28.0; 3.30.0: malý panel vedle okna jen s **Pracuje se**
 
-<!-- zdroj: app:4b1373a7 src/windows/overview-window.ts (research-state bez adresy a tokenu mostu, OVERVIEW_ACTION_IDS, OVERVIEW_ACTIONS_TO_MAIN, 6g) · src/windows/overview-main.ts · src/ui/research-overview-ui.ts OVERVIEW_WINDOW_COLS_MIN 1100, WINDOW_LEFT (working, waiting, directions), overviewMode 'window', overviewWindowButton (jen canOpenWindows, ne sheet), canOpenResearchOverview · index.html html.window-overview (bez ⤡, ×, ⧉, Follow in) · src/windows/window-controls.ts renderMenu (overview: focusOverviewWindow / openInNewWindow) · strings.ts win.overviewHead, overviewOffNote, noResearch, noResearchNote, overviewInWindow, mainClosed · CHANGELOG.cs.md 3.28.0 · spec 079 P3 (K3), ZADANI_DEV §6 · prace/1113-app-okna-prehled (8a7575f0..4387a662) · app:3c2fde77 src/ui/overview-window-view.ts readQueuePage přes akci queue-list do hlavního okna (okno most nevolá) · app:3f9a5ca4 overview-window-view.ts treeVerifyNow (extras.verify), verifyStop → verify-stop, showVerifyBulkDialog → verify-bulk; evidenceHighlightNow (extras.highlight), endEvidenceHighlight → highlight-end, startPersonHighlight quiet · src/ui/research-ui.ts lightsGroup, markOverviewLit (is-lit, aria-current; nic při zavřeném hlavním okně) · research-overview-ui.ts lightsGroup direction (show-in-tree v Teď), changed (showChanged) · research-directions-ui.ts lightsGroup direction (dirShow), direction-found (dirFoundPersons) · strings.ts verify.section, bulkRow, stop, live.showInTree, dirShow, showChanged · spec 079 K3 · prace/1113-app-dorovnani-052-okna (2876d570..27f0bafb) · app:7f307c74 src/overview-columns.ts OVERVIEW_WINDOW_COLS_2 1100, OVERVIEW_WINDOW_COLS_3 1600, OVERVIEW_COLS_HYSTERESIS 24, OVERVIEW_SMALL_COLUMN 0.2, OVERVIEW_COLUMN_MAX 660, partitionContiguous, planOverviewColumns · src/ui/overview-columns-ui.ts (souhrn a pruhy nad sloupci, každý sloupec se posouvá sám, nové rozdělení jen při změně sloupců, sbalení, skrytí, přesunu, Načíst další; lepkavá hlava: pole nebo > 8 řádků; fokus, výběr v poli a oddíl na očích při změně šířky) · e2e/windows-overview-columns.spec.ts · CHANGELOG.cs.md 3.28.0 (e540e4b5) · spec 083 U3 · prace/1113-app-hledani-v-prehledu · 3.30.0: app:965e83f8 src/ui/live-panel-working-only.ts livePanelWorkingOnly (okno Přehledu, isDesktop > 1024 px, ne ukončené), livePanelDrawnSections (jen working), livePanelNothingAtWork · src/ui/research-ui.ts (třída working-only, bez štítků waiting a nových změn, bez samoskládání; overviewWindowOpenChanged, placeLivePanel při přechodu 1024 px; openResearchOverview → focusOverviewWindow) · strings.ts live.nothingAtWork · e2e/windows-overview-panel.spec.ts · CHANGELOG.cs.md 3.30.0 „Panel výzkumu vedle okna Přehledu“ · spec 079 U9 (rozhodnutí 27, 16. 11.) · dirigent:test/vysledek-1116-app-079-panel.md -->
+<!-- zdroj: app:4b1373a7 src/windows/overview-window.ts (research-state bez adresy a tokenu mostu, OVERVIEW_ACTION_IDS, OVERVIEW_ACTIONS_TO_MAIN, 6g) · src/windows/overview-main.ts · src/ui/research-overview-ui.ts OVERVIEW_WINDOW_COLS_MIN 1100, WINDOW_LEFT (working, waiting, directions), overviewMode 'window', overviewWindowButton (jen canOpenWindows, ne sheet), canOpenResearchOverview · index.html html.window-overview (bez ⤡, ×, ⧉, Follow in) · src/windows/window-controls.ts renderMenu (overview: focusOverviewWindow / openInNewWindow) · strings.ts win.overviewHead, overviewOffNote, noResearch, noResearchNote, overviewInWindow, mainClosed · CHANGELOG.cs.md 3.28.0 · spec 079 P3 (K3), ZADANI_DEV §6 · prace/1113-app-okna-prehled (8a7575f0..4387a662) · app:3c2fde77 src/ui/overview-window-view.ts readQueuePage přes akci queue-list do hlavního okna (okno most nevolá) · app:3f9a5ca4 overview-window-view.ts treeVerifyNow (extras.verify), verifyStop → verify-stop, showVerifyBulkDialog → verify-bulk; evidenceHighlightNow (extras.highlight), endEvidenceHighlight → highlight-end, startPersonHighlight quiet · src/ui/research-ui.ts lightsGroup, markOverviewLit (is-lit, aria-current; nic při zavřeném hlavním okně) · research-overview-ui.ts lightsGroup direction (show-in-tree v Teď), changed (showChanged) · research-directions-ui.ts lightsGroup direction (dirShow), direction-found (dirFoundPersons) · strings.ts verify.section, bulkRow, stop, live.showInTree, dirShow, showChanged · spec 079 K3 · prace/1113-app-dorovnani-052-okna (2876d570..27f0bafb) · app:7f307c74 src/overview-columns.ts OVERVIEW_WINDOW_COLS_2 1100, OVERVIEW_WINDOW_COLS_3 1600, OVERVIEW_COLS_HYSTERESIS 24, OVERVIEW_SMALL_COLUMN 0.2, OVERVIEW_COLUMN_MAX 660, partitionContiguous, planOverviewColumns · src/ui/overview-columns-ui.ts (souhrn a pruhy nad sloupci, každý sloupec se posouvá sám, nové rozdělení jen při změně sloupců, sbalení, skrytí, přesunu, Načíst další; lepkavá hlava: pole nebo > 8 řádků; fokus, výběr v poli a oddíl na očích při změně šířky) · e2e/windows-overview-columns.spec.ts · CHANGELOG.cs.md 3.28.0 (e540e4b5) · spec 083 U3 · prace/1113-app-hledani-v-prehledu · 3.30.0: app:965e83f8 src/ui/live-panel-working-only.ts livePanelWorkingOnly (okno Přehledu, isDesktop > 1024 px, ne ukončené), livePanelDrawnSections (jen working), livePanelNothingAtWork · src/ui/research-ui.ts (třída working-only, bez štítků waiting a nových změn, bez samoskládání; overviewWindowOpenChanged, placeLivePanel při přechodu 1024 px; openResearchOverview → focusOverviewWindow) · strings.ts live.nothingAtWork · e2e/windows-overview-panel.spec.ts · CHANGELOG.cs.md 3.30.0 „Panel výzkumu vedle okna Přehledu“ · spec 079 U9 (rozhodnutí 27, 16. 11.) · dirigent:test/vysledek-1116-app-079-panel.md · 3.34.0: app:db4f595a src/ui/research-ui.ts overviewWindowOpenChanged → diaryHandover, diaryViewHandover (extras.diary), src/ui/overview-window-view.ts applyDiaryHandover, applyDiaryViewHandover, setDiaryRemote diary-read · e2e/research-diary.spec.ts „⧉ takes the day…“ -->
 
 <a id="S4.1.7"></a>
 ### S4.1.7 Sledovat agenta v dalších oknech
@@ -434,6 +444,59 @@ výzkumu** jeden blok na každý běh: běh celé fronty i běh každé linie zv
 - **Platí od:** aplikace 3.31.0 (výzkum 1.36.0)
 
 <!-- zdroj: 3.32.0: app:f09e9722 src/research-runs-text.ts runsWaitingText (stateAgentsWaitingAny, když některý běh nečeká na limit) · app:4de0835a src/research-runs.ts (run.lines, RUN_ENDED_MS 60 s, orderRuns obecný první a linie v pořadí, runCount, noteEndedRuns jen v paměti) · src/ui/research-overview-ui.ts vykreslení bloku (runStateWorking/Starting/Limit/Archive/Waiting/WaitingUntil/Browser/Download/Finishing/Ended, runBrowserNote, runSkips, runFinishesThen, runEndedText jen limit|error, runAfterStop), overviewRunActions (Ukázat ve stromu; Sledovat tento běh jen ≥ 2 běhy a sledování, ne telefon; Zastavit s run.stop u working|waiting, ne telefon; Dokončit a skončit finish?run= u working a čekání na prohlížeč nebo stahování) · src/ui/live-follow-ui.ts pilulka followRunPill, followRunMenu, followOff · strings.ts live.nowAgents, stateAgents, stateAgentsWaiting, runWhole, run*, followRun* · app:docs/ZADANI_DEV_beh-po-liniich.md §3, §4, §7, Kolo 2 C2 · dirigent:spec/126 K2.1, K2.2, K2.5, prace/1121-app-126-linie, 1122-app-126-kolo2 · research: /status runs[], runsEnded[] (POST runs/stop) -->
+
+<a id="S4.1.9"></a>
+### S4.1.9 Deník výzkumu
+
+V **Přehledu výzkumu** je za **Průběhem** oddíl **Deník**: co výzkum dělal den po dni, totéž co `strom diary`
+v terminálu ([R1.11](R1-research-in-brief.md#R1.11)). Data posílá most výzkumu; oddíl jen čte, bez AI a bez
+terminálu.
+
+- **Kdy je:** výzkum ho nabízí (výzkum 1.39.0) a odpovídá přes most, se sledováním i bez něj ([S4.1.5](#S4.1.5)).
+  Není bez mostu (Přehled jen ze stromu), se starším výzkumem, v Archivu Stromu ani u výzkumu, který čeká na agenta
+  ([R7.8](R7-when-the-agent-works.md#R7.8), [R7.8.1](R7-when-the-agent-works.md#R7.8.1)), ani v ukázce
+  ([S9](S9-trying-the-sample.md)). Řádek Přehledu bez mostu („…: po zapnutí výzkumu.“) jmenuje **Deník výzkumu**
+  jen u výzkumu, který ho při posledním spojení na tomto zařízení nabízel.
+- **Den:**
+  - nahoře ‹ den ›: „Dnes“, „Včera“, jinak den v týdnu a datum (s rokem, když není letošní). Dnešek je dnešek
+    výzkumu, jak ho řekne most;
+  - ‹ (**Předchozí den s prací**) a › (**Další den s prací**) přeskočí dny bez práce; ‹ je zašedlé, když starší
+    den s prací není, › na dnešku nic nedělá. Mimo dnešek je vedle tlačítko **Dnes**;
+  - den bez práce: „V tento den se na výzkumu nepracovalo.“ a **Poslední den s prací: … ›**; výzkum bez jediného
+    dne s prací: „Deník zatím nemá žádný den.“;
+  - sbalený oddíl má v nadpisu den, počet sezení a nových osob, den bez práce „Dnes · bez práce“.
+- **Den s prací:** počty (sezení, hotové a odložené úkoly, nové osoby, nové údaje; nulové vynechá), věty dne
+  ([R1.11](R1-research-in-brief.md#R1.11)) a pod nimi sezení. Při sledování se ukázaný dnešek po každé změně ve
+  výzkumu za 0,8 s načte znovu; jiný ukázaný den zůstane, jak je.
+- **Sezení:**
+  - řádek: úkol (bez úkolu první věta souhrnu, jinak „Sezení bez úkolu“), výsledek a jak úkol dopadl
+    („nalezeno · pokračuje“, „přerušeno, bez zápisu“, „bez úkolu“) a čas („09:00–09:40“, běžící „od 13:05 ·
+    probíhá“);
+  - klik sezení rozbalí: souhrn, **Kde se hledalo** (otázka, jak dopadla, kniha · archiv · snímky · roky · způsob;
+    nejvýš 5 hledání, pak „a ještě N hledání“), **Nové osoby**, **Nové údaje** (co, čí, kdy, kde a jak je jisté)
+    a **Další krok:**;
+  - samo se rozbalí běžící sezení a ve dni s nejvýš 3 sezeními první dokončené sezení s nálezem;
+  - den ukáže prvních 10 sezení; **Ukázat další N sezení** ukáže všechna.
+- **Linie:** sezení více linií stojí pod nadpisy linií s počtem sezení, **Bez linie** poslední. Čipy **Vše**
+  a jednotlivých linií (**Deník podle linie**) zúží den na jednu linii a ‹ › pak přecházejí po dnech s prací té
+  linie. Linie, která z výzkumu zmizela: „Linie už ve výzkumu není.“ a zase všechny linie. Den jediné linie má
+  jméno linie v řádku sezení.
+- **Osoby:** osoba ze stromu je odkaz, klik ji ukáže ve stromu jako jinde v Přehledu; osoba, která ve stromu ještě
+  není, má „zatím není ve stromu“.
+- **Úkol:** **Otevřít úkol ve výzkumu** v rozbaleném sezení otevře úkol v terminálu výzkumu; má značku terminálu
+  ([S4.5.1](#S4.5.1)).
+- **Cena:** cena dne a sezení jen se zapnutou částí **Tento měsíc** › **cena** v **Upravit panel**
+  ([S4.1.2](#S4.1.2)); „≥“, když některé sezení cenu neuvedlo („Některé sezení cenu neuvedlo“).
+- **Telefon:** v listu Přehledu je **Deník** bez ceny a bez **Otevřít úkol ve výzkumu**.
+- **Když se nenačte:** „Deník se nenačetl.“ nebo „Výzkum je zaneprázdněný, deník se nenačetl.“ s **Zkusit znovu**
+  (stejný den a linie). Během načítání zůstane dosavadní den ztlumený, po chvíli s „Načítá se deník…“.
+- **Hranice:** ukázaný den, linie a rozbalená sezení platí, dokud je Přehled otevřený; nové otevření začne
+  dneškem. Most dá najednou nejvýš 31 dní.
+- **Ovládání:** aplikace: **Přehled výzkumu → Deník**; oddíl jde rozbalit, sbalit, skrýt a posunout v **Upravit
+  panel** (řádek **Deník výzkumu**, [S4.1.2](#S4.1.2)). Terminál: `strom diary`.
+- **Platí od:** aplikace 3.34.0, výzkum 1.39.0
+
+<!-- zdroj: app:1bbfeb5c, db4f595a src/research-diary.ts (DIARY_FEATURE diary, diaryOffered: features, ne ended, ne lostSince, ne agentless, ne inShowcase; diaryDayLabel; DiaryNav diaryPrevStep/diaryNextStep po DIARY_DAYS_MAX 31; diaryHasPrev; noteDiaryLive DIARY_REFRESH_MS 800; DIARY_KNOWN_KEY noteDiaryKnown/diaryKnown) · src/ui/research-diary-ui.ts (DIARY_SESSIONS_SHOWN 10, DIARY_SEARCHES_SHOWN 5, LOADING_SHOWN_MS 150, lineGroups „Bez linie“ poslední, sessionWhat, sessionState, sessionSpan, searchWhere, diaryCountsText, diaryHeadSummary, openByDefault, cena topPrefs month.price a ne sheet, Otevřít úkol researchLinkMark('task') ne sheet, diaryWho notInTree) · src/ui/research-overview-ui.ts (diary jen !fromTree a diaryOffered; resetDiary při otevření a zavření) · src/research-overview-source.ts afterTurnOnKeys known.diary · src/research-link.ts RESEARCH_LINK_MARKS task terminal · strings.ts live.diary.* · research:6d54d6b5 src/core/live.ts GET diary, AGENT_FEATURES diary, forDemo · e2e/research-diary.spec.ts · CHANGELOG.cs.md 3.34.0 „Deník výzkumu“ · dirigent:spec/142 K2.1–K2.3 -->
 
 <a id="S4.2"></a>
 ## S4.2 Fronta v aplikaci
