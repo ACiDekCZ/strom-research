@@ -131,7 +131,7 @@ test("several images: at most ten a call, the pages one each (or {n}), one site,
     // the agent unsure whether --recordset was what it lacked): the exact forms, and when --recordset is asked for
     const one = await w.run(["media", "save", "T1", "--image", "1-4", "--at", "https://genbaza.pl/skan/4711?img=4711-00020.jp2"], { env: CLAUDE });
     assert.equal(one.code, 2);
-    assert.match(one.out + one.err, /--at: one address for 4 images \(1–4\) without \{n\} — \{n\} stands where the image's number is in the address; an address that does not carry the number as it is .*one --at each, in their order/u);
+    assert.match(one.out + one.err, /--at: one address for 4 images \(1–4\) without \{n\} — \{n\} stands where the image's number is in the address \(as the archive writes it: \{n:5\} five digits with zeros in front, \{n\*10\} times 10, \{n-1\} one less, \{n\*10:5\} both\); an address that does not carry the number .*one --at each, in their order/u);
     assert.match(one.out + one.err, /strom media save T0001 --image 1-4 --at <the page of 1> --at <the page of 2> --at <the page of 3> …/u);
     assert.match(one.out + one.err, /--recordset only when strom asks which book/u);
     await refused(["--image", "9,10", "--at", PAGE(9), "--at", "https://matriky.podhradi.example/kniha/1?n=10"], /one archive a call/);

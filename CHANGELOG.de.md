@@ -7,7 +7,7 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
 
 ## 1.39.0
 
-*In Vorbereitung: die Betas bis 1.39.0-beta.6. Der Abschnitt ist mit dem Release vollständig.*
+*In Vorbereitung: die Betas bis 1.39.0-beta.7. Der Abschnitt ist mit dem Release vollständig.*
 
 - **Das Tagebuch der Forschung:** `strom diary` zeigt Tag für Tag, das Neueste oben, woran die Forschung gearbeitet
   hat: für jeden Tag die Sitzungen, erledigte und zurückgestellte Aufgaben, neue Personen und Angaben und die Kosten,
@@ -71,7 +71,8 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   Stapels zudem viel kürzer. Ein mittendrin abgebrochenes Speichern (ein von Hand gestoppter Lauf) übernimmt die nächste
   Sitzung des Agenten von selbst.
   `strom media save --image 1-4` mit einer Adresse ohne `{n}` nennt die genauen Formen (ein `--at` für jedes Bild,
-  oder `{n}` dort, wo die Nummer des Bildes steht); `--recordset` nur, wenn strom nach dem Buch fragt.
+  oder `{n}` dort, wo die Nummer des Bildes steht); `--recordset` nur, wenn strom nach dem Buch fragt. Auch Bereiche mit einer Lücke (`--image 1-5,62-66`) gehen in Stapeln, mit
+  einem `--at` je Bild oder einer Adresse mit der Nummer, wie das Archiv sie schreibt (`{n*10:5}` fünf Ziffern mal 10, `{n-1}` eins weniger).
 - **`strom update` während eines Laufs:** sagt, in welcher Forschung der Lauf mit der vorigen Version weitergeht, bis er
   neu startet; diese Version bleibt installiert, bis der Lauf endet.
 - **Senden des Stammbaums aus der Strom-App:** eine Geburt oder ein Wohnort ohne Datum, Ort und Quelle, die die App

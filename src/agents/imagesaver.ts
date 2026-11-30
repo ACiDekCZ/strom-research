@@ -3,8 +3,9 @@
 // context is not read again on every page (1124: 30 images = 154 turns of the agent at ~140k tokens each). It has the
 // shell (for strom) and the four tools of Claude in Chrome a save needs — its tab, navigate, the script — and nothing
 // else: no reading of the page, no clicks, no web, no subagents, a short prompt, so it starts small and stays small
-// (at most SAVE_PAGES_MAX images a call of strom media save, each image on its own page: a short call each, which the
-// tree's hook gives its script — core/browser.ts saveCall, 1129 — so it never writes the script out again per image).
+// (all the images of a book in one call of strom media save — ranges with a gap too, each page given or one address with
+// a mark, 1130 —, in batches strom paces, or one at a time: a short call each, which the tree's hook gives its script —
+// core/browser.ts saveCall, 1129 — so it never writes the script out again per image).
 //
 // The tree's hooks hold for it as for the agent that starts it: Claude Code runs the tree's hooks before a subagent's
 // tools too, with the same session id — the navigate paced and counted with the agent's (the site's pages of the session,
@@ -15,7 +16,7 @@
 // before a page, or their subagents cannot be narrowed to these tools (as the scan reader, agents/scanreader.ts).
 
 import { Settings } from "../core/config.ts";
-import { CHROME_TOOL_PREFIX, SAVE_PAGES_MAX } from "../core/browser.ts";
+import { CHROME_TOOL_PREFIX } from "../core/browser.ts";
 import { BATCH_MAX } from "../core/browserbatch.ts";
 import type { Tree } from "../core/tree.ts";
 import { IMAGE_SAVER_FROM } from "./profiles.ts";
@@ -25,20 +26,20 @@ export const IMAGE_SAVER = "strom-image-saver";
 export { IMAGE_SAVER_FROM };
 
 export const IMAGE_SAVER_DESCRIPTION =
-  `Saves the images of an archive only a person's browser goes to through the browser, for this family research: give it the task (T…), the book (B…), the image numbers and each image's page (or one address with {n}), and --again when they are saved once more. It runs strom media save, opens each page and runs strom's script there, then strom media add --inbox --waiting, and returns which came and where it stopped. Use it for more than ${IMAGE_SAVER_FROM} images; it never reads them.`;
+  `Saves the images of an archive only a person's browser goes to through the browser, for this family research: give it the task (T…), the book (B…), the image numbers and each image's page (or one address with a mark where the number goes), and --again when they are saved once more. It runs strom media save, opens each page and runs strom's script there, then strom media add --inbox --waiting, and returns which came and where it stopped. Use it for more than ${IMAGE_SAVER_FROM} images; it never reads them.`;
 
 /** The tools of Claude in Chrome it has: its tab, the page's address, the script. */
 export const IMAGE_SAVER_CHROME = ["tabs_context_mcp", "tabs_create_mcp", "navigate", "javascript_tool"].map((t) => `${CHROME_TOOL_PREFIX}${t}`);
 
 export const IMAGE_SAVER_PROMPT = `You save images of an archive's book through your browser for a family research kept with strom.
 You are given a task (T…), its book (B…), the image numbers, the page of each image (or one address
-with {n} where the number goes), and whether they are saved once more (--again). You save and report;
+with a mark where the number goes), and whether they are saved once more (--again). You save and report;
 you never read the images, never write anything else to the research and decide nothing.
 
 1. \`strom media save <task> --image <numbers> --recordset <book> --at <page>…\` (one --at each, in their
-   order, or one with {n}; --again when given). EVERY image you were given goes into it (a range in a row:
-   up to ${BATCH_MAX} as a-b; else at most ${SAVE_PAGES_MAX}, the next call right after it, before any page) — so the
-   task waits for them all. strom decides how they go, never you: in batches, or one at a time.
+   order, or one address with a mark where the number goes: {n} as it is, {n*10:5} times 10 in 5 digits
+   with zeros in front, {n-1} one less; --again when given). EVERY image you were given goes into ONE call
+   (up to ${BATCH_MAX}: ranges as a-b, with a gap too, 1-5,62-66) — so the task waits for them all. strom decides how they go, never you: in batches, or one at a time.
 2. Batches (it prints the first image's page and one call, "strom-batch"): navigate your tab to that
    page once, then run that call with javascript_tool in that tab, exactly as printed, again and again
    as strom says beside each answer, until it answers "strom-batch done" or strom says it is over (the

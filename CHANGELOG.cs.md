@@ -7,7 +7,7 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
 
 ## 1.39.0
 
-*Připravuje se: bety do 1.39.0-beta.6. Oddíl bude úplný s vydáním.*
+*Připravuje se: bety do 1.39.0-beta.7. Oddíl bude úplný s vydáním.*
 
 - **Deník výzkumu:** `strom diary` ukáže den po dni, nejnovější nahoře, na čem výzkum pracoval: u každého dne sezení,
   hotové a odložené úkoly, nové osoby a údaje a cenu, hned pod tím několika větami, co se ten den našlo; pak každé
@@ -60,7 +60,8 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   v `strom run` a v rozhovoru spuštěném ze stromu; v těch dvou jsou volání dávky navíc mnohem kratší. Ukládání přerušené
   uprostřed (běh zastavený ručně) převezme příští sezení agenta samo.
   `strom media save --image 1-4` s jednou adresou bez `{n}` řekne přesné tvary (jedno `--at` pro každý snímek, nebo
-  `{n}` tam, kde je v adrese číslo snímku); `--recordset` jen když se strom ptá, která kniha.
+  `{n}` tam, kde je v adrese číslo snímku); `--recordset` jen když se strom ptá, která kniha. V dávkách jdou i rozsahy s mezerou (`--image 1-5,62-66`), s jedním `--at`
+  pro každý snímek nebo s jednou adresou s číslem, jak ho píše archiv (`{n*10:5}` pět číslic krát 10, `{n-1}` o jedno méně).
 - **`strom update` za běhu:** řekne, ve kterém výzkumu běh pokračuje na předchozí verzi, dokud se nespustí znovu; ta
   verze zůstane nainstalovaná, dokud běh neskončí.
 - **Poslání stromu z aplikace Strom:** narození nebo bydliště bez data, místa a zdroje, které aplikace neposílá, se už

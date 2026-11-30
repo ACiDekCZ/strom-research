@@ -13,7 +13,7 @@ import { textBeyondWait } from "../core/againwaitfix.ts";
 import { notFound, UsageError } from "../core/errors.ts";
 import type { Clip, Input, Media, RecordSet, Region, Repository, Source, Task } from "../core/model.ts";
 import { makeNote, makeNotes } from "../core/actions.ts";
-import { clipText, collectFiles, numberInName, coveringPart, inboxFolderFor, fileSha256, findImage, framedApart, imageNumbers, imageOfRef, imageRange, IMAGE_FILE_EXT, inboxFolders, inputPath, isWhole, mediaMime, mimeOfFile, onlyParts, otherCopies, parseImageList, regionText, screenshotNamed, sharperCover, storeExtOf, storeShared, wholeSizeOf, type SharperCover } from "../core/media.ts";
+import { clipText, collectFiles, numberInName, coveringPart, inboxFolderFor, fileSha256, findImage, framedApart, imageNumbers, imageOfRef, imageRange, IMAGE_FILE_EXT, imagesAsGiven, inboxFolders, inputPath, isWhole, mediaMime, mimeOfFile, onlyParts, otherCopies, parseImageList, regionText, screenshotNamed, sharperCover, storeExtOf, storeShared, wholeSizeOf, type SharperCover } from "../core/media.ts";
 import { create, listOpt, normId, requireRecord, update } from "../core/records.ts";
 import { exifOrientation, imageSizeOfFile } from "../image/index.ts";
 import { fileToShown, shownToFile, turnsAcross } from "../image/image.ts";
@@ -43,6 +43,7 @@ import { HELD_AFTER_MS, PLAN_TTL_MS, STOPS_FILE, TAKEN_KEEP_MS, findDownload, gi
 import { bookOn, browserGate, hostBlocked, netDirOf, otherWay, type WebGate } from "../core/webgate.ts";
 import { allows, browserPace, browserRangeOf } from "../core/terms.ts";
 import { BATCH_MAX, BATCH_MIN, batchCall, batchCallAnswer, batchChoice, loadBatch, putBatch, type BatchState } from "../core/browserbatch.ts";
+import { atArgs, hasMark, markError, markOf, pageOf as pageAt } from "../core/imageat.ts";
 import { browserStopped, clockUp, reserveSlots } from "../core/net.ts";
 import { phrase } from "../core/phrases.ts";
 import { browserKept, withoutBrowserReason } from "../core/browserhelp.ts";
@@ -1210,16 +1211,11 @@ function heldLines(ctx: Context, held: SaveRecord[], downloads: string, untried:
   return [...groups.values()].map((hs) => heldLine(ctx, hs.sort((a, b) => a.n - b.n), downloads, untried.filter((r) => r.task === hs[0]!.task && r.recordset === hs[0]!.recordset)));
 }
 
-/** The pages of several images as one --at: one address with {n} where they differ by the number alone, else each. */
+/** The pages of several images as one --at: one address with a mark where they are one ({n}, {n*10:5} …), else each. */
 function atOfPages(hs: SaveRecord[]): string {
   if (hs.length === 1) return hs[0]!.url;
-  const first = hs[0]!;
-  const num = String(first.n);
-  for (let i = first.url.indexOf(num); i >= 0; i = first.url.indexOf(num, i + 1)) {
-    const tpl = `${first.url.slice(0, i)}{n}${first.url.slice(i + num.length)}`;
-    if (hs.every((h) => tpl.replace("{n}", String(h.n)) === h.url)) return `"${tpl}"`;
-  }
-  return hs.map((h) => h.url).join(" --at ");
+  const tpl = markOf(hs);
+  return tpl ? `"${tpl}"` : hs.map((h) => h.url).join(" --at ");
 }
 
 /** What the agent is told of images of one task and book its browser held back. */
@@ -1529,27 +1525,33 @@ function autoMode(ctx: Context, tree: Tree): boolean {
  */
 function saveSeveral(ctx: Context, tree: Tree, t: Task, ns: number[], ats: string[], opts: Record<string, unknown>) {
   const list = runsArg(ns);
-  // a range in a row for Claude Code's short calls may go in batches strom paces (spec 155 K6.2): up to BATCH_MAX a call
-  const inRow = ns.length >= BATCH_MIN && ns.every((n, i) => i === 0 || n === ns[i - 1]! + 1);
+  // images whose pages are all known — a range, ranges with gaps between them (1-5,62-66), each page given or one address
+  // with a mark — may go in batches strom paces in Claude Code (spec 155 K6.2): up to BATCH_MAX a call (1130: the pages of
+  // 1-5,62-66 given one each went one at a time, ~54 s an image, for the gap alone)
+  const known = ns.length >= BATCH_MIN;
   const short = shortCalls(ctx, tree, opts);
   const tileWait = ctx.settings.tileWaitMs();
   const session = currentSession(tree, ctx.env);
   // batches in auto mode too: each call's script from strom media save --next-batch (the hook changes no call there); and
   // with --full (1130: a range in a row given whole, one page and one ~16,000-character script per image, ~54 s each) —
   // the batch's script from --next-batch is the whole script there
-  const mayBatch = detectAgent(ctx.env) === "claude" && inRow && !tileWait && !!session;
+  const mayBatch = detectAgent(ctx.env) === "claude" && known && !tileWait && !!session;
   if (ns.length > (mayBatch ? BATCH_MAX : SAVE_PAGES_MAX))
     throw new UsageError(`at most ${mayBatch ? BATCH_MAX : SAVE_PAGES_MAX} images a call: ${ns.length} given`, { hint: `strom media save ${t.id} --image ${runsArg(ns.slice(0, SAVE_PAGES_MAX))} --at <their pages>; the rest by the same command after` });
-  const pages = ats.length === 1 && ats[0]!.includes("{n}") ? ns.map((n) => ats[0]!.split("{n}").join(String(n))) : ats;
+  const wrongMark = ats.map(markError).find(Boolean);
+  if (wrongMark) throw new UsageError(`--at: ${wrongMark}`, { hint: `strom media save ${t.id} --image ${list} --at "https://…{n}…" — or one --at each, in their order` });
+  const marked = ats.length === 1 && hasMark(ats[0]!);
+  const pages = marked ? ns.map((n) => pageAt(ats[0]!, n) ?? "") : ats;
+  if (marked && pages.some((p) => !p)) throw new UsageError(`--at: "${ats[0]}" gives image ${ns[pages.indexOf("")]} a number below 0`, { hint: `strom media save ${t.id} --image ${list} --at <the page of each image>` });
   if (pages.length !== ns.length) {
     const each = `${ns.slice(0, 3).map((n) => `--at <the page of ${n}>`).join(" ")}${ns.length > 3 ? " …" : ""}`;
-    const noMark = ats.length === 1 && !ats[0]!.includes("{n}");
+    const noMark = ats.length === 1 && !marked;
     throw new UsageError(
       noMark
-        ? `--at: one address for ${ns.length} images (${runs(ns)}) without {n} — {n} stands where the image's number is in the address; an address that does not carry the number as it is (a file name, a padded index): one --at each, in their order`
+        ? `--at: one address for ${ns.length} images (${runs(ns)}) without {n} — {n} stands where the image's number is in the address (as the archive writes it: {n:5} five digits with zeros in front, {n*10} times 10, {n-1} one less, {n*10:5} both); an address that does not carry the number (a file's own name, an id): one --at each, in their order`
         : `--at: the page of each image (${ns.length}), one --at each in their order, or one address with {n} where the number goes — ${ats.length} given`,
       {
-        hint: `strom media save ${t.id} --image ${list} ${each}  — or, when the address carries the number as it is: --at "https://…?image={n}". --recordset only when strom asks which book`,
+        hint: `strom media save ${t.id} --image ${list} ${each}  — or, when the address carries the number: --at "https://…?image={n}" (or {n*10:5}, {n-1} … as the archive writes it). --recordset only when strom asks which book`,
       },
     );
   }
@@ -1637,7 +1639,7 @@ function saveSeveral(ctx: Context, tree: Tree, t: Task, ns: number[], ats: strin
   }
   const script = savePagesScript({ pages: items, until, task: t.id }, tileWait ? { tileWaitMs: tileWait } : {});
   const then = "strom media add --inbox --waiting";
-  const restAt = ats.length === 1 && ats[0]!.includes("{n}") ? `--at "${ats[0]}"` : rest.map((n) => `--at ${allUrls[allNs.indexOf(n)]!.href}`).join(" ");
+  const restAt = marked ? `--at "${ats[0]}"` : atArgs(rest.map((n) => ({ n, url: allUrls[allNs.indexOf(n)]!.href })));
   const restLine = rest.length
     ? `the rest, images ${runs(rest)}: the same command once these came${choice.trial ? ` (${choice.trial === 1 ? "the first one at a time: saving is tried on it" : "one at a time for a while after a problem"}; then strom gives them in batches)` : ` (at most ${SAVE_PAGES_MAX} a call one at a time)`} — strom media save ${t.id} --image ${runsArg(rest)} --recordset ${b.id} ${restAt}`
     : undefined;
@@ -2833,12 +2835,14 @@ register(
       "sharper, goes beside it as a copy (the sharpest is the image); another scan of it is the image, the one there\n" +
       "withdrawn and kept (one a source cites stays beside it) — nothing to set aside or answer, no media aside --take.\n" +
       "\n" +
-      `--image 40,41,45 (at most ${SAVE_PAGES_MAX}) with an --at each, in their order (or one address with {n} where the number\n` +
-      "goes): open each page in turn and run what this prints for its image there, nothing between them; one strom\n" +
-      "media add --inbox --waiting after the last. Give every image the\n" +
-      `task needs in one call — more than ${SAVE_PAGES_MAX}: the next call right after it, before any page — so its wait holds them\n` +
-      "all and it never looks done while one is still to come (one saved once more counts once its new copy came). Each image is still a\n" +
-      "page of its own, opened by you at a person's pace (strom's hook paces it): no range. Claude Code: more than 3 images —\n" +
+      "--image 40,41,45, 40-80 or 1-5,62-66 (ranges with a gap) with an --at each, in their order, or one address with a mark\n" +
+      "where the number goes, as the archive writes it: {n} as it is, {n:5} in 5 digits with zeros in front, {n*10} times 10,\n" +
+      "{n-1} one less, {n*10+10:5} all in this order (…-B01234-00620.jp2 for image 62: {n*10:5}) — an address that carries no\n" +
+      "number of the image (a file's own id): one --at each. Run what this prints, nothing between; one strom media add\n" +
+      "--inbox --waiting after the last. Give every image the task needs in one call — in Claude Code up to ${BATCH_MAX}, in\n" +
+      `batches strom paces (a trial image first; strom decides batches or one at a time); other agents ${SAVE_PAGES_MAX} a call, the next\n` +
+      "right after it, before any page — so its wait holds them all and it never looks done while one is still to come (one\n" +
+      "saved once more counts once its new copy came). Each page is opened at a person's pace (strom paces it). Claude Code: more than 3 images —\n" +
       "this tree's subagent strom-image-saver saves them (its context stays small). In Claude Code each image gets a short\n" +
       "call (/* strom-save T… n */ …) for the browser's JavaScript tool: the tree's hook gives the tool that image's script,\n" +
       "so it is never written out again per image; answered \"nothing ran\" (no hook): --full prints the whole script.\n" +
@@ -2854,8 +2858,8 @@ register(
       "for them, no other range of that archive is given.",
     args: [{ name: "task", description: "the task the image is for (T…)", required: true }],
     options: [
-      { name: "image", type: "string", value: "<n>", description: `the image number, as the archive's viewer counts it; several (40,41,45-47, at most ${SAVE_PAGES_MAX}): one script for them all, each image still on a page of its own` },
-      { name: "at", type: "string", multiple: true, value: "<url>", description: "the archive's page of that one image (as its viewer's address names it); several images: one --at each, in their order, or one address with {n} where the number goes" },
+      { name: "image", type: "string", value: "<n>", description: `the image number, as the archive's viewer counts it; several (40,41,45-47 or 1-5,62-66 — in Claude Code up to ${BATCH_MAX}, else ${SAVE_PAGES_MAX}): all the task needs in one call, each image on a page of its own` },
+      { name: "at", type: "string", multiple: true, value: "<url>", description: "the archive's page of that one image (as its viewer's address names it); several images: one --at each, in their order, or one address with a mark where the number goes — {n} as it is, {n:5} 5 digits with zeros in front, {n*10} times 10, {n-1} one less, {n*10+10:5} all of them" },
       { name: "recordset", type: "string", value: "<B…>", description: "the book — only when strom asks which (else the one the task waits for, or the one of its books on the archive of --at)" },
       { name: "again", type: "boolean", description: "an image registered already, saved once more (a sharper scan: the viewer zoomed in, its full resolution) — taken at once: the same scan, sharper, a copy beside it (the sharpest is the image); another scan of it the image, the one there withdrawn and kept (one a source cites stays beside it)" },
       { name: "images", type: "string", value: "<a-b>", description: "a range of the book's images in one script, through its viewer (--at: the book's page) — only where strom's list lets the archive have it and the person consented for it (strom allow archive <host> --range)" },
@@ -2875,11 +2879,26 @@ register(
       }
       // several images, each on a page of its own (1124): one call, one script for them all
       const several = parseImageList(String(opts.image ?? "").trim());
-      const ats = listOpt(opts.at);
+      let ats = listOpt(opts.at);
+      if (several && several.length > 1 && ats.length > 1) {
+        // one --at each goes with the images in the order they were given (62-66,1-5; 3,2), never with them sorted (1130)
+        const given = imagesAsGiven(String(opts.image ?? "").trim()) ?? [];
+        const twice = given.find((n, i) => given.indexOf(n) !== i);
+        if (twice !== undefined)
+          throw new UsageError(`--image: image ${twice} given twice, and one --at each goes with the images in their order`, { hint: `strom media save ${t.id} --image ${runsArg(several)} --at <the page of each, in that order>` });
+        if (given.length === ats.length) {
+          const pageOfImage = new Map(given.map((n, i) => [n, ats[i]!]));
+          ats = several.map((n) => pageOfImage.get(n)!);
+        }
+      }
       if (several && several.length > 1) return saveSeveral(ctx, tree, t, several, ats, opts);
       if (ats.length > 1) throw new UsageError(`one --at for one image: ${ats.length} given`, { hint: `strom media save ${t.id} --image <n> --at <the archive's page of it>` });
-      opts = { ...opts, ...(ats.length ? { at: ats[0] } : {}) };
       const n = Number(String(opts.image ?? "").trim());
+      // one image with an address with a mark (as for several): its page
+      const one = ats.length && Number.isInteger(n) && n >= 1 && hasMark(ats[0]!) ? pageAt(ats[0]!, n) : ats[0];
+      const oneWrong = ats.length ? markError(ats[0]!) : undefined;
+      if (oneWrong) throw new UsageError(`--at: ${oneWrong}`, { hint: `strom media save ${t.id} --image ${n} --at <the archive's page of it>` });
+      opts = { ...opts, ...(one ? { at: one } : {}) };
       if (!Number.isInteger(n) || n < 1)
         throw new UsageError(`--image <n>: the image's number, as the archive's viewer counts it (several: --image 40,41,45 — at most ${SAVE_PAGES_MAX} a call)`, { hint: `strom media save ${t.id} --image <n> --at <the archive's page of it>` });
       const w = inboxWaitOf(tree, t);

@@ -169,11 +169,11 @@ model (the user's choice for handwriting), and a call naming another is refused.
 
 More than ${IMAGE_SAVER_FROM} images to save through your browser (\`strom media save\`): this tree's
 subagent type \`strom-image-saver\`, without \`model\` — give it the task, the book,
-EVERY number the task needs at once, each image's page (or one address with {n}) and
+EVERY number the task needs at once, each image's page (or one address with a mark: {n}, {n*10:5} …) and
 --again when saved once more; it saves them a page at a time and says which came.
 Straight away: it runs \`strom media save\` itself — never that command yourself first.
 Never the pages yourself. Saving them yourself: every image in one \`strom media save\`
-(a range in a row as a-b; strom decides batches or one at a time and says the rest).
+(ranges as a-b, with a gap too: 1-5,62-66; strom decides batches or one at a time and says the rest).
 
 ${delegationRules(n)}
 - Send independent batches in ONE message so they run in parallel.

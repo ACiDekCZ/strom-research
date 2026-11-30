@@ -7,7 +7,7 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
 
 ## 1.39.0
 
-*W przygotowaniu: bety do 1.39.0-beta.6. Sekcja będzie kompletna z wydaniem.*
+*W przygotowaniu: bety do 1.39.0-beta.7. Sekcja będzie kompletna z wydaniem.*
 
 - **Dziennik badania:** `strom diary` pokazuje dzień po dniu, najnowsze na górze, nad czym badanie pracowało: przy
   każdym dniu sesje, zadania ukończone i odłożone, nowe osoby i dane oraz koszt, zaraz pod tym w kilku zdaniach, co
@@ -65,7 +65,8 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   w `strom run` i w rozmowie uruchomionej przez strom; w tych dwóch wywołania partii są przy tym znacznie krótsze. Zapis
   przerwany w połowie (przebieg zatrzymany ręcznie) przejmuje sama następna sesja agenta.
   `strom media save --image 1-4` z jednym adresem bez `{n}` podaje dokładne formy (jedno `--at` dla każdego skanu albo
-  `{n}` tam, gdzie w adresie jest numer skanu); `--recordset` tylko wtedy, gdy strom pyta, która księga.
+  `{n}` tam, gdzie w adresie jest numer skanu); `--recordset` tylko wtedy, gdy strom pyta, która księga. W partiach idą też zakresy z przerwą (`--image 1-5,62-66`), z jednym
+  `--at` dla każdego skanu albo jednym adresem z numerem zapisanym tak jak w archiwum (`{n*10:5}` pięć cyfr razy 10, `{n-1}` o jeden mniej).
 - **`strom update` w trakcie przebiegu:** mówi, w którym badaniu przebieg trwa na poprzedniej wersji, dopóki nie
   uruchomi się na nowo; ta wersja zostaje zainstalowana do końca przebiegu.
 - **Wysłanie drzewa z aplikacji Strom:** urodzenie lub miejsce zamieszkania bez daty, miejsca i źródła, których

@@ -1549,7 +1549,7 @@ export function buildBrief(
   const saveFor = (b: RecordSet) => {
     const repo = b.repository ? tree.get<Repository>(b.repository) : undefined;
     const a = bookBrowserArchive(tree, [b.url, repo?.url].find((x) => !!x && URL.canParse(x)), opts.shared);
-    return a?.permitted && browserState(tree.env, tuneAgent, tree.root).state === "ready" ? `strom media save ${task?.id ?? "T…"} --image <n> --at <the archive's page of that image> (several: all the task needs in one call, --image 70-119 --at "<the page with {n} where the number goes>" — strom decides batches or one at a time)` : undefined;
+    return a?.permitted && browserState(tree.env, tuneAgent, tree.root).state === "ready" ? `strom media save ${task?.id ?? "T…"} --image <n> --at <the archive's page of that image> (several: all the task needs in one call, ranges with a gap too — --image 70-119 or 1-5,62-66 --at "<the page with a mark where the number goes: {n} as it is, {n*10:5} times 10 in 5 digits, {n-1} one less>", or one --at each in their order — strom decides batches or one at a time)` : undefined;
   };
   const finders = new Map(sets.map((b) => [b.id, routes.get(b.id) ? undefined : bookFinder(tree, b, installed, opts.shared, saveFor(b))]));
   const aside = opts.shared && sets.length ? asideFiles(tree, opts.shared) : [];

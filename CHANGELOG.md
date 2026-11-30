@@ -7,7 +7,7 @@ The changes of each version in short. The full notes and the install lines are o
 
 ## 1.39.0
 
-*In preparation: the betas up to 1.39.0-beta.6. The section is complete with the release.*
+*In preparation: the betas up to 1.39.0-beta.7. The section is complete with the release.*
 
 - **The research's diary:** `strom diary` says day by day, newest first, what the research worked on: each day its
   sessions, tasks done and put aside, new people and facts and its cost, and right under it what was found that day in
@@ -61,7 +61,8 @@ The changes of each version in short. The full notes and the install lines are o
   permissions nor in `strom run` and a conversation started from strom; in these two a batch's calls are much shorter
   too. A saving stopped mid-way (a run stopped by hand) is taken up by the agent's next session by itself.
   `strom media save --image 1-4` with one address without `{n}` says the exact forms (one `--at` for each image, or
-  `{n}` where the image's number is); `--recordset` only when strom asks which book.
+  `{n}` where the image's number is); `--recordset` only when strom asks which book. Ranges with a gap (`--image 1-5,62-66`) go in batches too, with one `--at` for
+  each image or one address with the number as the archive writes it (`{n*10:5}` five digits times 10, `{n-1}` one less).
 - **`strom update` while a run goes on:** says in which research the run goes on with the version before until it
   starts again; that version stays installed until the run ends.
 - **Sending the tree from the Strom app:** a birth or a residence with no date, place or source, which the app does

@@ -327,7 +327,7 @@ test("K6.3: a batch grows 5 → 10 → the pace's in a row (20) and stays there;
   assert.equal(nextBatchSize({ size: 0, okRun: 0 }, {}), 5);
 });
 
-test("K6.2: strom alone decides batch or one at a time — one at a time for another agent, --full, a range not in a row or short, a slowly drawn tab, a host whose pages do not open in a frame, no session; a trial of one first in a session, of three after a problem or a slowing down", () => {
+test("K6.2: strom alone decides batch or one at a time — one at a time for another agent, --full, fewer than five images (ranges with a gap batch as a range: 1130), a slowly drawn tab, a host whose pages do not open in a frame, no session; a trial of one first in a session, of three after a problem or a slowing down", () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "strom-batch-"));
   const net = path.join(root, "net");
   try {
@@ -337,8 +337,9 @@ test("K6.2: strom alone decides batch or one at a time — one at a time for ano
     const base = { host: "archive.example", recordset: "B1", ns, session, claude: true, netDir: net, now: START };
     assert.deepEqual(batchChoice(root, { ...base, claude: false }), { batch: false, why: "tool" }, "Codex: one at a time, no error");
     assert.deepEqual(batchChoice(root, { ...base, full: true }), { batch: false, why: "tool" });
-    assert.deepEqual(batchChoice(root, { ...base, ns: [40, 41, 43, 44, 45] }), { batch: false, why: "not in a row" });
-    assert.deepEqual(batchChoice(root, { ...base, ns: [40, 41, 42, 43] }), { batch: false, why: "not in a row" }, `shorter than ${BATCH_MIN}`);
+    // a gap between them changes nothing (1130): each image's page is known — the trial first, as for a range
+    assert.deepEqual(batchChoice(root, { ...base, ns: [40, 41, 43, 44, 45] }), { batch: false, trial: 1, why: "first" }, "ranges with a gap: no \"not in a row\" any more");
+    assert.deepEqual(batchChoice(root, { ...base, ns: [40, 41, 42, 43] }), { batch: false, why: "few" }, `shorter than ${BATCH_MIN}`);
     assert.deepEqual(batchChoice(root, { ...base, tileWait: true }), { batch: false, why: "tileWait" });
     const { session: _s, ...noSession } = base;
     assert.deepEqual(batchChoice(root, noSession), { batch: false, why: "no session" });
