@@ -23,6 +23,9 @@ const ALLOWED: Case[] = [
   ["GET", "whats-new"],
   // what the research found since the person last looked (its since and lang in the envelope's query, never the path)
   ["GET", "finds"],
+  ["GET", "diary"],
+  // the whole research searched (spec 142 D3; q in the query)
+  ["GET", "diary/search"],
   // the screen Research before the tree (spec 094 K3.13) and a person searched for by the name (D1; q in the query)
   ["GET", "glance"],
   ["GET", "people"],
@@ -126,6 +129,8 @@ const ALLOWED: Case[] = [
 const DENIED: [...Case, string][] = [
   // the agent's work in a terminal (device/agent, the gateway's own), and what the bridge never takes so
   ["GET", "material/sort", undefined, "material.sort"],
+  ["GET", "diary/other", undefined, "diary"],
+  ["GET", "diary/search/x", undefined, "diary"],
   ["POST", "material/sort/M3", {}, "material.sort"],
   ["POST", "material/sort/M3/again", {}, "material.sort"],
   ["POST", "verify/other", {}, "verify"],

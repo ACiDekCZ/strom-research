@@ -146,7 +146,7 @@ test("an image held back by the browser: its wait said as its wait — only imag
     await w.ok(["media", "add", "--inbox", "lhota-n", "--recordset", "B1"]);
     const records = path.join(root, ".strom", "browser-saves.json");
     const aged = () => fs.writeFileSync(records, JSON.stringify((readJsonFile(records) as unknown as { at: number }[]).map((r) => ({ ...r, at: r.at - 60_000 }))));
-    const heldOf = (out: string, n: number) => out.split("\n").find((l) => l.startsWith(`⚠ image ${n} of B0001`)) ?? "";
+    const heldOf = (out: string, n: number | string) => out.split("\n").find((l) => l.startsWith(`⚠ ${typeof n === "number" ? "image" : "images"} ${n} of B0001`)) ?? "";
 
     // its wait holds 23 alone: only 24–25, named by its text, are to be added
     await w.ok(["media", "save", "T1", "--image", "23", "--at", PAGE(23), "--again"], { env: CLAUDE });
@@ -160,7 +160,9 @@ test("an image held back by the browser: its wait said as its wait — only imag
     await w.ok(["media", "save", "T1", "--image", "25", "--at", PAGE(25), "--again"], { env: CLAUDE });
     assert.equal(((await w.ok(["task", "show", "T1", "--json"])).json.task as Task).awaits?.images, "23–25");
     aged();
-    held = heldOf((await w.ok(["media", "add", "--inbox", "--waiting"], { env: NOW })).out, 23);
+    // the three held back said in one line, one command for them all once allowed
+    held = heldOf((await w.ok(["media", "add", "--inbox", "--waiting"], { env: NOW })).out, "23–25");
+    assert.match(held, /Once allowed: strom media save T0001 --image 23-25 --at "https:\/\/genbaza\.pl\/skan\/4711\?n=\{n\}", what it prints in that tab/, held);
     assert.match(held, /Its wait \(images 23–25\) holds every image its text names: nothing more to save for it now/, held);
     assert.doesNotMatch(held, /add them now/);
   } finally {

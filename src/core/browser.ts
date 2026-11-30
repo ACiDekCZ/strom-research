@@ -45,6 +45,8 @@ export const CHROME_ALLOW = [
 /** The tools of Claude in Chrome, by the names Claude Code gives them. */
 export const CHROME_TOOL_PREFIX = "mcp__claude-in-chrome__";
 export const CHROME_NAVIGATE = `${CHROME_TOOL_PREFIX}navigate`;
+/** Claude in Chrome's JavaScript tool: strom's hook after it too (what a save script of strom's answered, 1130). */
+export const CHROME_JAVASCRIPT = `${CHROME_TOOL_PREFIX}javascript_tool`;
 /** The tools that act on the page a tab shows (no address of their own): kept off a host strom must leave alone (core/chromehook.ts). */
 export const CHROME_PAGE_TOOLS = ["computer", "find", "read_page", "get_page_text", "form_input", "javascript_tool", "read_network_requests", "read_console_messages"] as const;
 /** Claude Code's matcher of strom's hook before the browser's navigate and its page tools (agents/files.ts). */
@@ -315,7 +317,7 @@ export function planScript(plan: BrowserPlan): string {
   const data = { origin: plan.origin, open: plan.open, until: plan.until, gap: plan.gap, items: plan.items.map((i) => ({ n: i.n, src: i.src, file: i.file, at: i.at, ...ref(i.url) })) };
   return `await (async () => {
   const plan = ${JSON.stringify(data)};
-  if (location.origin !== plan.origin) return "strom: this tab is on " + location.origin + " — open " + plan.open + " first";
+  if (location.origin !== plan.origin) return "strom: this tab is on " + location.origin + " — open the page strom gave first";
   if (Date.now() > plan.until) return "strom: this plan is over — run strom fetch again for a new one";
   const ext = { "image/jpeg": ".jpg", "image/png": ".png", "image/tiff": ".tif", "image/webp": ".webp", "image/gif": ".gif", "image/jp2": ".jp2" };
   const out = [];
@@ -495,7 +497,7 @@ export function pageScript(plan: BrowserPlan): string {
   const data = { origin: plan.origin, open: plan.open, until: plan.until, gap: plan.gap, pages };
   return `await (async () => {
   const plan = ${JSON.stringify(data)};
-  if (location.origin !== plan.origin) return "strom: this tab is on " + location.origin + " — open " + plan.open + " first";
+  if (location.origin !== plan.origin) return "strom: this tab is on " + location.origin + " — open the page strom gave first";
   if (Date.now() > plan.until) return "strom: this plan is over — run the strom command again for a new one";
   const out = [];
   let last = 0;
@@ -537,7 +539,7 @@ export function pageScript(plan: BrowserPlan): string {
  * whole or in part, at most as sharp as the image, waited for until every tile is there; what the browser drew of it
  * cut out and saved as a JPEG under a name. No request of its own: the tiles are the ones the viewer asks for.
  */
-function captureJs(o: CaptureOptions = {}): string {
+export function captureJs(o: CaptureOptions = {}): string {
   const slow = o.tileWaitMs !== undefined;
   return `const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   // a tab the browser does not draw (another tab in front, its window covered or minimized — the page may still be
@@ -824,7 +826,7 @@ export function viewerScript(plan: BrowserPlan, o: CaptureOptions = {}): string 
   const data = { origin: plan.origin, path: open.pathname, open: plan.open, until: plan.until, gap: plan.gap, items: plan.items.map((i) => ({ n: i.n, file: i.file, at: i.at, ...(i.region ? { region: i.region } : {}) })) };
   return `await (async () => {
   const plan = ${JSON.stringify(data)};${slow ? RESUME_HEAD : ""}
-  if (location.origin !== plan.origin || location.pathname !== plan.path) return "strom: this tab is not on the book's page — open " + plan.open + " (once; then page through it, never reload it)";
+  if (location.origin !== plan.origin || location.pathname !== plan.path) return "strom: this tab is not on the book's page — open it as strom media save gave it (once; then page through it, never reload it)";
   if (Date.now() > plan.until) return "strom: this plan is over — run strom fetch again for a new one";${slow ? RESUME_TAKE : ""}
   ${captureJs(o)}${slow ? RESUME_RUN : ""}
   const v = findViewer();
@@ -864,6 +866,8 @@ export interface SaveRecord {
   file: string;
   /** When the script was given (ms). */
   at: number;
+  /** Until when its script saves (ms; strom media save gives it): the script the hook expands a short call into ends then too. */
+  until?: number;
   held?: boolean;
   /**
    * Saved once more (strom media save --again): its image was registered already, a new copy of it is waited for — the
@@ -881,8 +885,27 @@ export interface SaveRecord {
    * an image after it in the list (order) came.
    */
   paged?: boolean;
-  /** Its place in the list it was given with (paged). */
+  /** Its place in the list it was given with (paged, batch). */
   order?: number;
+  /**
+   * One of a batch strom paces (spec 155 K6.1, core/browserbatch.ts): saved from a frame of the archive's page in the
+   * agent's tab at its reserved slot, never a page of the agent's navigate — waited for (and said held back by the
+   * browser) only once its script answered it saved it.
+   */
+  batch?: boolean;
+  /**
+   * What its script answered in the agent's tab, as the tree's hook saw it after the browser's JavaScript tool ran
+   * (Claude Code, 1130): saved — "strom-result n:200:…"; anything else (another image shown, an answer the browser tool
+   * held back, "[BLOCKED …]") — nothing saved: the agent's to do once more, never held back by the browser for the person
+   * to allow. Gone when the image is given again (noteSave).
+   */
+  answer?: { at: number; saved: boolean; said?: string };
+  /**
+   * Given by a strom whose tree's hook keeps its script's answer (`answer`, 1130; noteSave marks every record so). One
+   * without it and without an answer was given by an older strom (up to 1.39.0-beta.2): its `held` was said with no
+   * answer to tell held back from saved nothing — read as saved nothing (savedNothing), never as the person's to allow.
+   */
+  answers?: boolean;
   /**
    * When its image was found registered (ms): kept a while after, so a copy the browser saves late (a script run
    * again, "… (1).jpg") is known as strom's own and tidied from the downloads folder (strom media add --inbox --waiting).
@@ -966,9 +989,84 @@ export function noteStop(root: string, stop: RangeStop): void {
   storeStops(root, [...all.filter((r) => r.task !== stop.task || r.host !== stop.host), stop]);
 }
 
+/** The mark of strom's save script for image n of a task (a short call, or the script the hook gave for it): its first line. */
+const SAVE_MARK = /\/\*\s*strom-save\s+(T\d{1,9})\s+(\d{1,6})\s*\*\//u;
+
+/** The script the tree's hook gives a short call (saveCall) for, marked with it: its answer is known as that image's after. */
+export function markedSaveScript(call: { task: string; n: number }, script: string): string {
+  // on the script's own first line: a tool that runs it as `return <script>` must not end at a line break (ASI)
+  return `/* strom-save ${call.task} ${call.n} */ ${script}`;
+}
+
+/** An answer of a script as said to the agent again: one line, short, no address in it (a browser tool holds those back). */
+export function answerSaid(answer: string): string {
+  const line = answer.replace(/https?:\/\/\S+/gu, "…").replace(/\s+/gu, " ").trim();
+  return line.length > 200 ? `${line.slice(0, 199)}…` : line;
+}
+
+/**
+ * The answer of a strom save script in the agent's tab, after the browser's JavaScript tool ran (the tree's hook,
+ * 1130): kept on the record of its image — the image its mark names (a short call), else the one its answer names
+ * ("strom-result n:…"), else the one whose page the tab was last let go to. A script of the agent's own, or no record
+ * of it: nothing kept. Returns the record kept.
+ */
+export function noteSaveAnswer(root: string, o: { script: string | undefined; answer: string; tabUrl?: string; at: number; same?: (a: string, b: string) => boolean }): SaveRecord | undefined {
+  const script = o.script ?? "";
+  const mark = SAVE_MARK.exec(script);
+  const result = /strom-result\s+(\d{1,6}):(\w+)(?::(\d+))?/u.exec(o.answer);
+  // strom's script: its mark, or its own words (its plan, its answer)
+  if (!mark && !/strom-result/u.test(script)) return undefined;
+  const task = mark?.[1] ?? /"task":"(T\d{1,9})"/u.exec(script)?.[1];
+  const saves = loadSaves(root);
+  const open = saves.filter((r) => r.taken === undefined && (!task || r.task === task));
+  const latest = (rs: SaveRecord[]) => rs.sort((x, y) => y.at - x.at)[0];
+  const rec = mark
+    ? open.find((r) => r.n === Number(mark[2]))
+    : result
+      ? latest(open.filter((r) => r.n === Number(result[1])))
+      : o.tabUrl && o.same
+        ? latest(open.filter((r) => o.same!(r.url, o.tabUrl!)))
+        : undefined;
+  if (!rec) return undefined;
+  const saved = !!result && Number(result[1]) === rec.n && result[2] === "200";
+  const kept: SaveRecord = { ...rec, answer: { at: o.at, saved, ...(saved ? {} : { said: answerSaid(o.answer) || "(no answer)" }) } };
+  storeSaves(root, saves.map((r) => (r === rec ? kept : r)));
+  return kept;
+}
+
 /** The script for image n of a task was given now: the one record of it (an earlier one of the same image replaced). */
 export function noteSave(root: string, rec: SaveRecord): void {
-  storeSaves(root, [...loadSaves(root).filter((r) => r.task !== rec.task || r.n !== rec.n), rec]);
+  storeSaves(root, [...loadSaves(root).filter((r) => r.task !== rec.task || r.n !== rec.n), { ...rec, answers: true }]);
+}
+
+/** A record given by an older strom (no `answers` mark) and with no answer kept: what its script did is not known. */
+export function givenBeforeAnswers(r: SaveRecord): boolean {
+  return r.answers !== true && r.answer === undefined;
+}
+
+/**
+ * A save whose script saved nothing — the agent's to save once more, never the person's: its script answered so (the
+ * tree's hook), or an older strom said it held back by the browser with no answer to go by (1130: a script whose answer
+ * the browser tool held back was said held, the person asked to allow downloads that would never come). Decided as the
+ * record is read, the file left as it is.
+ */
+export function savedNothing(r: SaveRecord, saves?: readonly SaveRecord[]): boolean {
+  return (r.answer !== undefined && !r.answer.saved) || (r.held === true && givenBeforeAnswers(r)) || (!!saves && neverRan(r, saves));
+}
+
+/**
+ * One of several images given one script (paged) with no answer of its own, while another given with it answered: the
+ * tree's hook keeps the answers there, so its script never ran — the agent went past it, its call was refused, the
+ * session ended (1130: a run stopped by hand, image 401 of 400–408 said held back by the browser because 402 came,
+ * the person asked to allow downloads that never were held). The agent's to save, never the person's to allow.
+ */
+export function neverRan(r: SaveRecord, saves: readonly SaveRecord[]): boolean {
+  return !!r.paged && r.answers === true && r.answer === undefined && saves.some((o) => o !== r && o.paged && o.task === r.task && o.recordset === r.recordset && o.at === r.at && o.answer !== undefined);
+}
+
+/** A save held back by the browser, the person's to allow its site's downloads: said so, and not one that saved nothing (savedNothing). */
+export function heldBack(r: SaveRecord, saves?: readonly SaveRecord[]): boolean {
+  return r.held === true && !savedNothing(r, saves);
 }
 
 /**
@@ -1034,9 +1132,43 @@ export function savePagesScript(o: { pages: SavePage[]; until: number; task?: st
   const keys = (q) => [...new URLSearchParams(q)].map((kv) => kv.join("=")).sort().join("&");
   const bare = (h) => (h === "#" ? "" : h);
   const at = all.pages.find((p) => location.origin === p.origin && location.pathname === p.path && keys(location.search || "") === keys(p.search) && bare(location.hash || "") === bare(p.hash));
-  if (!at) return "strom: this tab shows " + location.href + " — the page of none of images ${numbers} given to save; nothing saved. Open the page of the next one (navigate to its address as given), then this same script again";
+  if (!at) return "strom: this tab shows another page than any of images ${numbers} given to save (the viewer was paged, or the archive showed another image) — nothing saved. Navigate to the page of the image due once more, exactly as strom media save gave it, then this same script again; so again: stop and tell the user which image";
   const plan = { until: all.until, n: at.n, file: at.file, url: at.url, origin: at.origin, path: at.path, search: at.search, hash: at.hash, task: all.task };`;
   return compactJs(oneSaveScript(head, c));
+}
+
+/**
+ * The short call of one image's save (strom media save, Claude Code — 1129): what the agent gives the browser's
+ * JavaScript tool for image n of a task on its page, in place of the whole script (some 12,000 characters of capture
+ * code the agent would write out again for every image: ~50 s and ~5,000 tokens of its output each). The tree's hook
+ * before the tool (core/chromehook.ts) sees it and gives the tool, in its place, the script for that image as strom
+ * media save keeps it (saveScript: its page, its file, the check of the tab's address). Nothing of it reaches the archive's
+ * page but that script: no storage, no eval, nothing outside the archive — any archive's CSP is the same to it. Run
+ * without the hook (an older agent, no hook of the tree), it is a comment and a string: it answers what to do instead.
+ */
+export function saveCall(task: string, n: number): string {
+  return `/* strom-save ${task} ${n} */ "strom: nothing ran — the tree's hook gives this call its script; without it, the same strom media save with --full prints the whole script (a range in a row goes in batches then: each batch's script from strom media save ${task} --next-batch)"`;
+}
+
+/** The task and image of a short call (saveCall) — the call as strom gave it, nothing more in it; else undefined. */
+export function parseSaveCall(text: string): { task: string; n: number } | undefined {
+  const m = /^\s*\/\*\s*strom-save\s+(T\d{1,9})\s+(\d{1,6})\s*\*\/\s*(?:"[^"\\]*"\s*;?\s*)?$/u.exec(text);
+  if (!m) return undefined;
+  const n = Number(m[2]);
+  return Number.isInteger(n) && n >= 1 ? { task: m[1]!, n } : undefined;
+}
+
+/**
+ * The script a short call of image n of a task stands for (saveCall): saveScript for its one page, as strom media save
+ * recorded it (browser-saves.json) — the same page, file and end; none recorded (never given, or forgotten): undefined.
+ */
+export function savedCallScript(root: string, call: { task: string; n: number }, o: { /** said for the person ({n}, {url} filled in) */ other?: string } = {}, c: CaptureOptions = {}): string | undefined {
+  const rec = loadSaves(root).find((r) => r.task === call.task && r.n === call.n);
+  if (!rec || typeof rec.url !== "string" || !URL.canParse(rec.url) || typeof rec.file !== "string") return undefined;
+  const until = typeof rec.until === "number" ? rec.until : rec.at + PLAN_TTL_MS;
+  // one image given alone says the person's words of another image shown (as strom media save gave its script)
+  const other = !rec.paged && o.other ? { other: o.other.split("{n}").join(String(rec.n)).split("{url}").join(rec.url) } : {};
+  return saveScript({ url: rec.url, file: rec.file, n: rec.n, until, task: rec.task, ...other }, c);
 }
 
 /**
@@ -1057,12 +1189,12 @@ function oneSaveScript(head: string, c: CaptureOptions): string {
   const slow = c.tileWaitMs !== undefined;
   return `await (async () => {
   ${head}${slow ? RESUME_HEAD : ""}
-  if (location.origin !== plan.origin || location.pathname !== plan.path) return "strom: this tab is not on " + plan.url + " — that page was allowed, no other";
+  if (location.origin !== plan.origin || location.pathname !== plan.path) return "strom: this tab is not on the page of image " + plan.n + " — that page was allowed, no other; navigate to it as strom media save gave it, then the same call again";
   // the page of image n, as the viewer keeps it in the address: the same parameters and anchor, or another image shown
   const params = (q) => [...new URLSearchParams(q)].map((kv) => kv.join("=")).sort().join("&");
   const anchor = (h) => (h === "#" ? "" : h);
   if (params(location.search || "") !== params(plan.search) || anchor(location.hash || "") !== anchor(plan.hash))
-    return "strom: this tab shows " + location.href + ", not " + plan.url + " — another image than " + plan.n + " (the viewer was paged); nothing saved. Page the viewer back to image " + plan.n + " or open " + plan.url + " (once), then run the script again; else tell the user" + (plan.other ? ": " + plan.other : "");
+    return "strom: this tab shows another image than " + plan.n + " (the viewer was paged, or the archive showed another image) — nothing saved. Navigate to the page of image " + plan.n + " once more, exactly as strom media save gave it, then the same call again; so again: tell the user" + (plan.other ? ": " + plan.other : "");
   if (Date.now() > plan.until) return "strom: this script is over — run strom media save again";${slow ? RESUME_TAKE : ""}
   ${captureJs(c)}${slow ? RESUME_RUN : ""}
   const v = findViewer();
@@ -1078,7 +1210,7 @@ function oneSaveScript(head: string, c: CaptureOptions): string {
   if (!best || Math.max(best.naturalWidth, best.naturalHeight) < 400) {
     // an OpenSeadragon viewer is there, held where strom does not look: what the person does instead, said to the agent
     if (osdBoxes().length)
-      return "strom: an OpenSeadragon viewer is on this page, but strom cannot reach it (not on the page's window, not held where strom looks) — nothing saved. " + (plan.task ? plan.task + " waits for image " + plan.n + " already" : "The task waits for image " + plan.n + " already") + ": tell the user, in one sentence in the research language, which image of which book is needed and its link (" + plan.url + "); the person saves it in their own browser — the viewer's own download button if it has one, else a screenshot of the image — into the task's folder of the inbox (" + (plan.task ? "strom task show " + plan.task : "strom task show") + " names it). Never fetch the image's file yourself, never another image of the book; go on with other work — strom media add --inbox --waiting takes it once it is there";
+      return "strom: an OpenSeadragon viewer is on this page, but strom cannot reach it (not on the page's window, not held where strom looks) — nothing saved. " + (plan.task ? plan.task + " waits for image " + plan.n + " already" : "The task waits for image " + plan.n + " already") + ": tell the user, in one sentence in the research language, which image of which book is needed and its link (" + (plan.task ? "strom task show " + plan.task + " gives it" : "as strom media save gave it") + "); the person saves it in their own browser — the viewer's own download button if it has one, else a screenshot of the image — into the task's folder of the inbox (" + (plan.task ? "strom task show " + plan.task : "strom task show") + " names it). Never fetch the image's file yourself, never another image of the book; go on with other work — strom media add --inbox --waiting takes it once it is there";
     return "strom: no image of a page shown here (a viewer strom does not know, or it is still loading) — the person saves it by hand";
   }
   let blob;
@@ -1154,7 +1286,7 @@ export function rangeScript(o: { url: string; task: string; until: number; gap: 
   const data = { origin: u.origin, path: u.pathname, url: o.url, task: o.task, until: o.until, gap: o.gap, items: o.items.map((i) => ({ n: i.n, file: i.file, at: i.at })) };
   return `await (async () => {
   const plan = ${JSON.stringify(data)};
-  if (location.origin !== plan.origin || location.pathname !== plan.path) return "strom: this tab is not on the book's page — open " + plan.url + " (once; the script pages through its viewer itself, never reload it)";
+  if (location.origin !== plan.origin || location.pathname !== plan.path) return "strom: this tab is not on the book's page — open it as strom media save gave it (once; the script pages through its viewer itself, never reload it)";
   const key = JSON.stringify(plan);
   // the run kept in the tab: a call answers within ${WAIT_CALL_MS / 1000} s, the next goes on where it is
   const answer = async (live) => {

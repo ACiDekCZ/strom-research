@@ -279,7 +279,7 @@ export const HUMAN_COMMANDS = [
   "chat", "run", "session finish", "research new", "research pause", "research resume", "research done", "research edit", "research order", "research move", "research gather", "review", "verify bulk", "verify stop",
   "intake", "sync", "sync undo", "sync discard", "sync note", "sync as-import", "conflict list", "conflict resolve", "conflict leave", "conflict keep", "event main", "event revert", "person revert", "hypothesis decide", "task list", "task wake", "task sent", "task order", "story approve", "story discard",
   "offline list", "offline show", "offline set", "offline answer",
-  "stats", "recent", "plan", "history", "history back", "person card", "person list", "pedigree", "find", "query", "doc",
+  "stats", "recent", "diary", "plan", "history", "history back", "person card", "person list", "pedigree", "find", "query", "doc",
   "app", "app install", "live", "live start", "live stop", "phone", "phone on", "phone qr", "phone off", "export gedcom", "pack", "unpack", "seal adopt", "seal accept", "repair undo", "backup", "tidy", "check",
   "fixes", "fixes show", "fixes run", "fixes decline", "fixes reopen", "fixes undo", "fixes review", "house confirm", "media calibrate", "media renumber",
   "surname accept", "surname reject", "surname group", "surname ungroup", "surname unreject", "occupation add", "occupation list", "occupation remove", "quality dismiss", "quality undo", "health", "health list", "health show", "health stop", "audit accept", "audit dismiss", "audit undo", "place answer", "place undo", "source split", "source retract", "source restore",

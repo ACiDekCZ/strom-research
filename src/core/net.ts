@@ -33,6 +33,14 @@ export interface Pace {
   minIntervalMs: number;
   /** Requests to one host in any hour. */
   perHour: number;
+  /** A person's pace through the agent's browser: each pause longer by a random part of this, as a person's are (BROWSER_PACE). */
+  jitterMs?: number;
+  /**
+   * At most so many requests in a row, then a pause of burstPauseMs (a person's pace through the agent's browser): a
+   * run is the requests each less than burstPauseMs after the one before — a pause that long starts a new one.
+   */
+  burst?: number;
+  burstPauseMs?: number;
 }
 
 /** strom's own pace for a host whose service says nothing: a pause, no hourly cap. */
@@ -43,6 +51,18 @@ export const DEFAULT_PACE: Pace = { minIntervalMs: 2000, perHour: Infinity };
  * (the window and the menu say it), never made faster by strom. The person's own pace for the host comes first.
  */
 export const HUMAN_PACE: Pace = { minIntervalMs: 10_000, perHour: 120 };
+/**
+ * A person's pace for the images the agent's browser saves at an archive only a person's browser goes to, with the
+ * person's permission "through the browser" (Milan, 29 November 2026): the range a task needs, image after image, at
+ * least 5 s apart with a small random part on top (BROWSER_JITTER of the pause), at most 20 in a row and then a pause of
+ * 3 minutes, at most 120 an hour to the archive —
+ * counted on this computer across every session and research (the limiter's shared folder). The person's own default:
+ * browser.pace (core/terms.ts browserPace); the archive's and its connector's own pace stay the slowest, its hourly cap
+ * the smallest (hostPace).
+ */
+export const BROWSER_PACE: Pace = { minIntervalMs: 5_000, perHour: 120, burst: 20, burstPauseMs: 180_000 };
+/** The random part on top of each pause of the agent's browser, as a share of the pause (0.4: 5 s → 5–7 s). */
+export const BROWSER_JITTER = 0.4;
 /** The shortest pause there is — a service's, or the user's for a host. */
 export const MIN_INTERVAL_MS = 250;
 
@@ -286,6 +306,9 @@ export interface HostState {
 export interface OwnPace {
   minIntervalMs?: number;
   perHour?: number;
+  /** At a person's pace through the browser: so many in a row (0: no such limit), then a pause of burstPauseMs. */
+  burst?: number;
+  burstPauseMs?: number;
   at: string;
 }
 
@@ -538,7 +561,12 @@ function basePace(s: HostState, asked?: ServicePace, human?: Pace): Pace {
   if (netTrust.ownPace || !s.own) return p;
   // the person's own only where it is slower than what holds without it
   const without = paceWithOwn({ ...s, own: undefined }, asked, human);
-  return { minIntervalMs: Math.max(p.minIntervalMs, without.minIntervalMs), perHour: Math.min(p.perHour, without.perHour) };
+  const slower: Pace = { ...p, minIntervalMs: Math.max(p.minIntervalMs, without.minIntervalMs), perHour: Math.min(p.perHour, without.perHour) };
+  if (without.burst) {
+    slower.burst = Math.min(p.burst || Infinity, without.burst);
+    slower.burstPauseMs = Math.max(p.burstPauseMs ?? 0, without.burstPauseMs ?? 0);
+  }
+  return slower;
 }
 
 function paceWithOwn(s: HostState, asked?: ServicePace, human?: Pace): Pace {
@@ -548,7 +576,10 @@ function paceWithOwn(s: HostState, asked?: ServicePace, human?: Pace): Pace {
     const minIntervalMs = Math.max(MIN_INTERVAL_MS, s.own?.minIntervalMs ?? human.minIntervalMs, service);
     const own = s.own?.perHour !== undefined ? s.own.perHour || Infinity : human.perHour;
     const perHour = Math.min(own, asked?.perHour && asked.perHour > 0 ? asked.perHour : Infinity);
-    return { minIntervalMs, perHour };
+    // so many in a row, then a pause: the person's own for the host (0: none) in place of their default
+    const burst = s.own?.burst !== undefined ? s.own.burst : human.burst;
+    const burstPauseMs = s.own?.burstPauseMs ?? human.burstPauseMs;
+    return { minIntervalMs, perHour, ...(human.jitterMs ? { jitterMs: human.jitterMs } : {}), ...(burst && burstPauseMs ? { burst, burstPauseMs } : {}) };
   }
   const minIntervalMs = Math.max(MIN_INTERVAL_MS, s.own?.minIntervalMs ?? service);
   // the user's own cap (0: none), else the service's, else none
@@ -562,8 +593,28 @@ export function paceText(pace: Pace): string {
 }
 
 /** The pause before the next request to a host: its pace, longer while it answers slowly or asked us to slow down. */
-function gapOf(s: HostState, pace: Pace): number {
-  return Math.max(pace.minIntervalMs, s.latencyMs ?? 0) * (s.slowdown ?? 1);
+function gapOf(s: HostState, pace: Pace, random: () => number = Math.random): number {
+  return Math.max(pace.minIntervalMs, s.latencyMs ?? 0) * (s.slowdown ?? 1) + (pace.jitterMs ? Math.round(random() * pace.jitterMs) : 0);
+}
+
+/**
+ * When the next request may go after a run of them (Pace.burst): the run at the end of `times` (each less than
+ * burstPauseMs after the one before) as long as the burst, the pause after its last — else 0.
+ */
+export function burstFree(times: number[], pace: Pace): number {
+  if (!pace.burst || !pace.burstPauseMs || times.length < pace.burst) return 0;
+  const t = [...times].sort((a, b) => a - b);
+  let run = 1;
+  for (let i = t.length - 1; i > 0 && run < pace.burst; i--) {
+    if (t[i]! - t[i - 1]! >= pace.burstPauseMs) break;
+    run++;
+  }
+  return run >= pace.burst ? t.at(-1)! + pace.burstPauseMs : 0;
+}
+
+/** The next request's time by the pace: the pause after the last one, a run's pause after a whole run. */
+function nextAt(s: HostState, pace: Pace, times: number[] = s.recent, last = s.last ?? 0): number {
+  return Math.max(last + gapOf(s, pace), burstFree(times, pace));
 }
 
 /** When a host's own limit is used up by its RateLimit headers (RateLimit: remaining=0, reset=…, or X-RateLimit-*). */
@@ -584,7 +635,7 @@ export function setOwnPace(dir: string, host: string, own: Omit<OwnPace, "at"> |
   const release = acquireLock(`${file}.lock`, { owner: "strom net", waitMs: 60_000, staleMs: 10 * 60_000 });
   try {
     const s = hostState(dir, host);
-    if (own && (own.minIntervalMs !== undefined || own.perHour !== undefined)) s.own = { ...own, at: new Date().toISOString() };
+    if (own && (own.minIntervalMs !== undefined || own.perHour !== undefined || own.burst !== undefined || own.burstPauseMs !== undefined)) s.own = { ...own, at: new Date().toISOString() };
     else delete s.own;
     writeJson(file, s);
     return s;
@@ -1212,7 +1263,7 @@ export async function politeRequest(url: string, opts: NetOptions, redirects = 0
         paused(opts, { host, ms: s.waitUntil - now(), why: "limit" });
         await sleep(s.waitUntil - now());
       }
-      const gap = (s.last ?? 0) + gapOf(s, pace) - now();
+      const gap = nextAt(s, pace) - now();
       // a pause longer than the caller waits (a site's long Crawl-delay): said when to come back, never sooner
       if (gap > MAX_WAIT_MS && now() + gap > waitBy)
         throw new NetError("cap", host, `${host}'s pace (${paceText(pace)}${robotsDelayMs(s.robots) >= pace.minIntervalMs ? ", its robots.txt's Crawl-delay" : ""}) — the next request at ${clockUp(now() + gap)}`, `go on with other work; run it again at ${clockUp(now() + gap)} — not sooner`, undefined, now() + gap);
@@ -1386,16 +1437,81 @@ export function reserveSlots(stateDir: string, host: string, asked: ServicePace 
     s.recent = s.recent.filter((x) => x > t - 3600_000);
     const free = Math.min(count, pace.perHour - s.recent.length);
     if (free <= 0) throw capError(host, "cap", capFree(s.recent, pace.perHour), pace.perHour);
-    const gap = gapOf(s, pace);
-    const first = Math.max(t + (opts.leadMs ?? 0), (s.last ?? 0) + gap, s.waitUntil ?? 0);
+    const first = Math.max(t + (opts.leadMs ?? 0), nextAt(s, pace), s.waitUntil ?? 0);
     // never further ahead than SLOTS_AHEAD_MS: fewer than asked, the rest next time
     if (first > t + SLOTS_AHEAD_MS)
       throw new NetError("cap", host, `${host}: strom has planned its requests for the next hour already; try again at ${clockUp(first - SLOTS_AHEAD_MS)}`, `go on with other work; run it again at ${clockUp(first - SLOTS_AHEAD_MS)}`, undefined, first - SLOTS_AHEAD_MS);
-    const times = Array.from({ length: Math.min(free, Math.floor((t + SLOTS_AHEAD_MS - first) / gap) + 1) }, (_, i) => first + i * gap);
+    // each pause its own (a person's pace through the browser: a random part on top of each), never past SLOTS_AHEAD_MS
+    const times = [first];
+    while (times.length < free) {
+      const next = nextAt(s, pace, [...s.recent, ...times], times.at(-1)!);
+      if (next > t + SLOTS_AHEAD_MS) break;
+      times.push(next);
+    }
     s.last = times.at(-1)!;
     s.recent.push(...times);
     writeJson(file, s);
     return times;
+  } finally {
+    release();
+  }
+}
+
+/**
+ * Slots reserveSlots gave that the browser will not use (a batch of images stopped or cut short, spec 155 K6.1): given
+ * back to the shared state, so other sessions and strom's own requests have them. Only times still ahead, only those
+ * reserved (a time of another's reservation is never one of them: each is the exact one given); the last request's time
+ * goes back to the latest one left. How many were given back.
+ */
+export function releaseSlots(stateDir: string, host: string, times: number[], opts: { now?: () => number } = {}): number {
+  const now = opts.now ?? Date.now;
+  const file = stateFile(stateDir, host);
+  if (!times.length || !fs.existsSync(file)) return 0;
+  const release = acquireLock(`${file}.lock`, { owner: "strom net", waitMs: 10 * 60_000, staleMs: 10 * 60_000 });
+  try {
+    const t = now();
+    const s = hostState(stateDir, host, t);
+    const back = new Set(times.filter((x) => x > t));
+    if (!back.size) return 0;
+    const before = s.recent.length;
+    s.recent = s.recent.filter((x) => !back.has(x));
+    const freed = before - s.recent.length;
+    if (!freed) return 0;
+    if (s.last !== undefined && back.has(s.last)) s.last = Math.max(0, ...s.recent);
+    writeJson(file, s);
+    return freed;
+  } finally {
+    release();
+  }
+}
+
+/**
+ * Slots reserveSlots gave that the browser used later than reserved (a batch's script run late: auto mode's script
+ * from a command before its call, a call that waited): each one's time in the shared state moved to when its request
+ * really went (`at`, never earlier than its slot), the last request's time with it — the next reservation keeps the
+ * pace, a pause after so many in a row too, from the archive's real requests, never from slots already passed (spec 155:
+ * never faster than the pace). Only times reserved (each the exact one given); how many were moved.
+ */
+export function slotsUsedAt(stateDir: string, host: string, used: { slot: number; at: number }[], opts: { now?: () => number } = {}): number {
+  const now = opts.now ?? Date.now;
+  const file = stateFile(stateDir, host);
+  const late = used.filter((u) => u.at > u.slot);
+  if (!late.length || !fs.existsSync(file)) return 0;
+  const release = acquireLock(`${file}.lock`, { owner: "strom net", waitMs: 10 * 60_000, staleMs: 10 * 60_000 });
+  try {
+    const s = hostState(stateDir, host, now());
+    let moved = 0;
+    for (const u of late) {
+      const i = s.recent.indexOf(u.slot);
+      if (i < 0) continue;
+      s.recent[i] = u.at;
+      s.last = Math.max(s.last ?? 0, u.at);
+      moved++;
+    }
+    if (!moved) return 0;
+    s.recent.sort((a, b) => a - b);
+    writeJson(file, s);
+    return moved;
   } finally {
     release();
   }
@@ -1570,7 +1686,7 @@ export async function agentRequest<T>(
             : undefined;
     // the request's slot: the host's last one (strom's own, another agent's, one reserved and not yet gone) + its pause
     const siteGap = site && wait ? o.site!.gapMs() : 0;
-    const slot = wait ? Math.max(t, (s.last ?? 0) + gapOf(s, pace), siteGap > 0 ? (site!.last ?? 0) + siteGap : 0) : t;
+    const slot = wait ? Math.max(t, nextAt(s, pace), siteGap > 0 ? (site!.last ?? 0) + siteGap : 0) : t;
     const late = wait && slot - begun > o.maxWaitMs;
     const decided = o.inside({ refused, waitMs: Math.round(slot - t), late });
     value = decided.value;

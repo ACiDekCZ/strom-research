@@ -5,6 +5,77 @@ English · [Čeština](CHANGELOG.cs.md) · [Deutsch](CHANGELOG.de.md) · [Polski
 The changes of each version in short. The full notes and the install lines are on
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases).
 
+## 1.39.0
+
+*2026-12-01 · goes with the Strom app 3.34.0.*
+
+- **The research's diary:** `strom diary` says day by day, newest first, what the research worked on: each day its
+  sessions, tasks done and put aside, new people and facts and its cost, and right under it what was found that day in
+  a few sentences; then each session — its task in plain words, its line, the book, archive and images looked through,
+  what came of it (found, nothing found, waiting for images), its whole summary and the next step. `--day`, `--days`,
+  `--line`; an interrupted session says so, a session over midnight belongs to the day it started. Made of what the
+  research already holds, no AI, nothing written; `--json` and the bridge (`GET diary`) give the same to the Strom app.
+  The look through the family tree in the menu has the diary too.
+- **Images through the agent's browser at a person's pace:** at an archive the person allowed "through the browser"
+  (the Moravian Land Archive's Acta Publica, for one) the agent saves the range of images a task needs itself, one after
+  another with `strom media save`, never the whole book — no longer left to the person's hand. strom keeps the pace for
+  each archive across sessions and researches: at least 5 s between images with a small random part on top, at most 20
+  in a row and then a pause of 3 minutes, at most 120 an hour; never faster or more than the archive's own terms allow.
+  Past the hour's cap the agent does other work or returns the task for later. The defaults are a setting of this
+  computer (`browser.pace`, "5 120 20 180"), one archive's own by `strom allow host <host> --pace/--per-hour/--burst`,
+  both the person's alone. No browser connected: the task waits for the agent's browser and comes back by itself once it
+  opens a page; several connected, none of them on this computer: the person is asked once which, and the answer is
+  kept for this computer (`browser.name`). The agent also saves each image faster and more economically: it no longer
+  writes strom's whole saving script out again for every image; the archive's pace stays the same. Codex's browser in
+  the terminal is such a browser too, like the agent's browser in Chrome, once strom's hook is confirmed in Codex and
+  Codex's browser plugin has its skill in the terminal (the agent's manual for starting the browser); without the skill
+  (a plugin installed by the ChatGPT app has none there) and in a run alone without the agent's personal add-ons Codex
+  has no browser, a person saves the images and `strom doctor` says so.
+- **More in the diary, and a search in it:** in `strom diary --json`, the bridge and the Strom app each fact says where
+  it was found (the record, its book and archive, folio and image), a family's fact names both partners, a merged person's facts are on the one they were merged into,
+  a waiting task says what it waits for (the images of which book, a letter, the family), and each session lists the
+  sources and stories it added. `strom diary --from <day>` gives a period (the bridge up to 92 days at once), `--brief`
+  only the counts, people, facts and searches; `strom diary --search <text>` searches the whole research — names,
+  places, archives, books, the words of a fact or a task — and says the day and the session of the 50 newest matches.
+  The bridge gives the same to the Strom app (`GET diary/search`), and the history of changes of a period
+  (`GET log?since=&until=`), saying when the period holds more than it gives.
+- **An image whose saving gave nothing:** when the script saving an image through the agent's browser answers that
+  nothing was saved (the tab showed another image, or the browser held its answer back), the agent saves that image once
+  more — the task no longer waits for downloads to be allowed; a session ending returns the task to the queue with the
+  images left. A save given again leaves out the images registered already and says so. An image the version before
+  said held back by the browser without knowing what its script answered is taken the same way: the agent's to save once
+  more, no longer the person's to allow.
+- **Back to the agent, more of What waits:** a site to look at or check and any other wait at an archive the agent's
+  browser may go to — also written before — goes back to it from What waits once its browser reaches it (a viewer
+  only read from the screen said so), one or the archive's whole group; an agent no longer leaves such images or
+  pages to a person before its own browser went there, and decides a sharper copy set aside itself.
+- **Images in batches strom paces:** through the agent's browser, a range of images in a row
+  (`strom media save --image 2-80`) is saved in batches: the agent opens the first image's page once and repeats one
+  short call, and strom loads each further image's page inside the archive's own tab at the time it reserved for it —
+  the archive's pace stays as it was (at least 5 s between images, a pause after 20, at most 120 an hour), shared with
+  every other session and research of the computer, and time not used is given back. The first image of a book goes
+  alone to try that saving works there, then batches of 5, 10 and 20; after any problem one image at a time until three
+  came in a row. The archive's refusal, its request to slow down, its check whether a person is there or a login stops
+  everything at once. Chrome saves one file of a page by itself: the files of a batch it held back are said right after
+  the first batch, with the permission the person gives once for the archive (several downloads). An archive whose
+  pages do not open inside its own tab, other agents and short ranges go one image at a time as before. A page that goes to
+  another site meanwhile (an expired login, a check elsewhere) ends the batch: one image at a time until three came,
+  the archive never taken as one whose pages do not open inside its tab. Several images held back are said in one line, with one command for all of them once allowed.
+  The agent's calls that save images are no longer refused, neither in its automatic mode and its mode of full
+  permissions nor in `strom run` and a conversation started from strom; in these two a batch's calls are much shorter
+  too. A saving stopped mid-way (a run stopped by hand) is taken up by the agent's next session by itself.
+  `strom media save --image 1-4` with one address without `{n}` says the exact forms (one `--at` for each image, or
+  `{n}` where the image's number is); `--recordset` only when strom asks which book. Ranges with a gap (`--image 1-5,62-66`) go in batches too, with one `--at` for
+  each image or one address with the number as the archive writes it (`{n*10:5}` five digits times 10, `{n-1}` one less).
+- **Installing, and `strom update` while a run goes on:** on a Mac without git the setup looks at git before its first
+  question and waits for Apple's window that installs it, going on by itself once git is there; without git it stops
+  with the way on. After the setup the installer says that the strom command works in a new window, and how it starts
+  in this one. `strom update` while a run goes on says in which research the run goes on with the version before until it
+  starts again; that version stays installed until the run ends.
+- **Sending the tree from the Strom app:** a birth or a residence with no date, place or source, which the app does
+  not send, is no longer said to be "no longer in it"; a graduation the app keeps as education no longer comes back
+  as a new education, nor a couple's residence kept in the app's note as an edit made in the app.
+
 ## 1.38.0
 
 *2026-11-29 · goes with the Strom app 3.33.0.*

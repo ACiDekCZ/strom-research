@@ -313,6 +313,33 @@ function mentions(text: string): string[] {
   return out.filter((c) => !/^strom (is|keeps|detects)\b/.test(c));
 }
 
+/** The words of a shell line outside quotes that zsh takes as a pattern (?, *, [): "no matches found", nothing runs. */
+function globWords(line: string): string[] {
+  const out: string[] = [];
+  let word = "";
+  let quote = "";
+  let glob = false;
+  for (const ch of `${line} `) {
+    if (quote) {
+      if (ch === quote) quote = "";
+    } else if (ch === "'" || ch === '"') quote = ch;
+    else if (ch === " ") {
+      if (glob) out.push(word);
+      word = "";
+      glob = false;
+      continue;
+    } else if ("?*[".includes(ch)) glob = true;
+    word += ch;
+  }
+  return out;
+}
+
+test("1130 V4b2: no example has a word zsh takes as a pattern (an address with ? quoted)", () => {
+  assert.deepEqual(globWords(`strom media save T0007 --image 40 --at https://a.example/v?image=40`), ["https://a.example/v?image=40"]);
+  const bad = commands().flatMap((d) => (d.examples ?? []).filter((e) => globWords(e).length).map((e) => `${e} → ${globWords(e).join(" ")}`));
+  assert.deepEqual(bad, []);
+});
+
 test("the examples that are not run name real commands and options", () => {
   for (const def of commands().filter((d) => NOT_RUN.has(d.path.join(" "))))
     for (const example of def.examples ?? []) assert.equal(problemsOf(example), undefined, example);

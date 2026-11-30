@@ -25,6 +25,7 @@ nenapsáno) · `neplatí od <verze>`.
 | R1.9.1 | R1-research-in-brief.md | výzkum 1.32.0 | platí | Vyprávění: `strom query --story` | Stories: `strom query --story` | Erzählungen: `strom query --story` | Opowieści: `strom query --story` |
 | R1.9.2 | R1-research-in-brief.md | výzkum 1.32.0 | platí | Vlastní tvary povolání: `strom occupation` | The research's own forms of occupations: `strom occupation` | Eigene Formen von Berufen: `strom occupation` | Własne formy zawodów: `strom occupation` |
 | R1.10 | R1-research-in-brief.md | výzkum 1.38.0 | platí | Menu výzkumu v terminálu | The research's menu in the terminal | Das Menü der Forschung im Terminal | Menu badania w terminalu |
+| R1.11 | R1-research-in-brief.md | výzkum 1.39.0 | platí | Deník výzkumu: `strom diary` | The research diary: `strom diary` | Forschungstagebuch: `strom diary` | Dziennik badań: `strom diary` |
 | R2 | R2-lines-and-queue.md | výzkum 1.0.0 | platí | Linie a fronta | Lines and the queue | Linien und Warteschlange | Linie i kolejka |
 | R2.1 | R2-lines-and-queue.md | výzkum 1.0.0 | platí | Linie určuje, co výzkum zkoumá | A line sets what the research investigates | Die Linie bestimmt, was die Forschung untersucht | Linia wyznacza, co badanie bada |
 | R2.1.1 | R2-lines-and-queue.md | výzkum 1.0.0 | platí | Druhy linií a meze | Kinds of lines and their limits | Arten von Linien und Grenzen | Rodzaje linii i ograniczenia |
@@ -96,6 +97,7 @@ nenapsáno) · `neplatí od <verze>`.
 | R6.2 | R6-awaiting-action.md | výzkum 1.0.0 | platí | Úkol čeká na člověka | A task waits for a person | Eine Aufgabe wartet auf den Menschen | Zadanie czeka na człowieka |
 | R6.2.1 | R6-awaiting-action.md | výzkum 1.0.0 | platí | Snímky uložené ručně | Images saved by hand | Von Hand gespeicherte Bilder | Skany zapisane ręcznie |
 | R6.2.2 | R6-awaiting-action.md | výzkum 1.14.0 | platí | Ověřit web | A site to check | Seite prüfen | Witryna do sprawdzenia |
+| R6.2.3 | R6-awaiting-action.md | výzkum 1.39.0 | platí | Čeká na prohlížeč agenta | Waiting for the agent's browser | Warten auf den Browser des Agenten | Czeka na przeglądarkę agenta |
 | R6.3 | R6-awaiting-action.md | výzkum 1.14.0 | platí | Rozhodnutí | Decisions | Entscheidungen | Decyzje |
 | R6.3.1 | R6-awaiting-action.md | výzkum 1.14.0 | platí | Svolení archivu | An archive's permission | Erlaubnis eines Archivs | Zgoda archiwum |
 | R6.3.2 | R6-awaiting-action.md | výzkum 1.14.0 | platí | Vyprávění ke schválení | A story to approve | Erzählung zur Freigabe | Opowieść do zatwierdzenia |
@@ -180,6 +182,8 @@ nenapsáno) · `neplatí od <verze>`.
 | R9.5 | R9-archives.md | výzkum 1.27.0 | koncept | Snímek přes prohlížeč agenta | An image through the agent's browser | Ein Bild über den Browser des Agenten | Skan przez przeglądarkę agenta |
 | R9.5.1 | R9-archives.md | výzkum 1.33.0 | koncept | Ostřejší kopie snímku | A sharper copy of an image | Eine schärfere Kopie eines Bildes | Ostrzejsza kopia skanu |
 | R9.5.2 | R9-archives.md | výzkum 1.32.0 | koncept | Prohlížeč, který kreslí kartu pomalu | A browser that draws the tab slowly | Ein Browser, der den Tab langsam zeichnet | Przeglądarka, która rysuje kartę powoli |
+| R9.5.3 | R9-archives.md | výzkum 1.39.0 | platí | Tempo prohlížeče agenta | The pace of the agent's browser | Das Tempo des Browsers des Agenten | Tempo przeglądarki agenta |
+| R9.5.4 | R9-archives.md | výzkum 1.39.0 | platí | Dávky snímků | Batches of images | Stapel von Bildern | Partie skanów |
 | R9.6 | R9-archives.md | výzkum 1.0.0 | koncept | Čekání na snímky a návrat úkolu | Waiting for images and the task's return | Warten auf Bilder und Rückkehr der Aufgabe | Oczekiwanie na skany i powrót zadania |
 | R9.7 | R9-archives.md | výzkum 1.14.0 | koncept | Automatické sezení a chat | An automatic session and a chat | Automatische Sitzung und Chat | Sesja automatyczna i czat |
 | R9.8 | R9-archives.md | výzkum 1.27.0 | koncept | Co se stane s úkolem: tabulka | What happens to a task: a table | Was mit einer Aufgabe geschieht: eine Tabelle | Co dzieje się z zadaniem: tabela |
@@ -576,6 +580,9 @@ nenapsáno) · `neplatí od <verze>`.
 | S4.1.6 | S4-research-from-the-app.md | aplikace 3.28.0 | platí | Přehled výzkumu v samostatném okně | The Research overview in a separate window | Forschungsübersicht in einem eigenen Fenster | Przegląd badania w osobnym oknie |
 | S4.1.7 | S4-research-from-the-app.md | aplikace 3.30.0 | platí | Sledovat agenta v dalších oknech | Following the agent in other windows | Dem Agenten in weiteren Fenstern folgen | Śledzenie agenta w innych oknach |
 | S4.1.8 | S4-research-from-the-app.md | aplikace 3.31.0, výzkum 1.36.0 | platí | Teď s více běhy | Now with several runs | Jetzt mit mehreren Läufen | Teraz z kilkoma przebiegami |
+| S4.1.9 | S4-research-from-the-app.md | aplikace 3.34.0, výzkum 1.39.0 | platí | Deník výzkumu | Research diary | Forschungstagebuch | Dziennik badań |
+| S4.1.10 | S4-research-from-the-app.md | aplikace 3.34.0, výzkum 1.39.0 | platí | Deník: období a filtry | Diary: period and filters | Tagebuch: Zeitraum und Filter | Dziennik: okres i filtry |
+| S4.1.11 | S4-research-from-the-app.md | aplikace 3.34.0, výzkum 1.39.0 | platí | Deník: hledání a výchozí pohled | Diary: search and default view | Tagebuch: Suche und Standardansicht | Dziennik: wyszukiwanie i widok domyślny |
 | S4.2 | S4-research-from-the-app.md | aplikace 3.5.0 | platí | Fronta v aplikaci | The queue in the app | Warteschlange in der App | Kolejka w aplikacji |
 | S4.2.1 | S4-research-from-the-app.md | aplikace 3.28.0 | platí | Hledání ve frontě | Searching the queue | Suche in der Warteschlange | Wyszukiwanie w kolejce |
 | S4.2.2 | S4-research-from-the-app.md | aplikace 3.28.0 | platí | Udělat jako další a Vrátit | Do next and Undo | Als Nächstes erledigen und Rückgängig | Zrób jako następne i Cofnij |

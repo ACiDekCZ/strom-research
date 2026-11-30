@@ -91,6 +91,9 @@ function readAllowed(what: string, sub: string | undefined, act: string | undefi
     case "quality":
     case "surnames":
       return n === 1;
+    case "diary":
+      // the diary, the search in it (spec 142 D3)
+      return n === 1 || (n === 2 && sub === "search");
     case "image":
     case "excerpt":
       return n === 2;

@@ -64,12 +64,12 @@ function extension(w: World, on = true): void {
 
 const records = (w: World) => path.join(w.cwd, ".strom", "browser-saves.json");
 
-/** The agent's browser held image n of a task's book back (its record of strom media save, held). */
+/** The agent's browser held image n of a task's book back (its record of strom media save — of this strom: answers —, held). */
 function held(w: World, task: string, recordset: string, n: number, more: Record<string, unknown> = {}): void {
   const f = records(w);
   const was = fs.existsSync(f) ? (readJsonFile(f) as unknown as Record<string, unknown>[]) : [];
   fs.mkdirSync(path.dirname(f), { recursive: true });
-  fs.writeFileSync(f, JSON.stringify([...was, { task, n, recordset, host: LHOTA.host, url: LHOTA.page(11, n), file: `held-${task}-${n}`, at: Date.now(), held: true, ...more }]));
+  fs.writeFileSync(f, JSON.stringify([...was, { task, n, recordset, host: LHOTA.host, url: LHOTA.page(11, n), file: `held-${task}-${n}`, at: Date.now(), held: true, answers: true, ...more }]));
 }
 
 /**

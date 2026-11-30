@@ -240,6 +240,12 @@ export const WEB_SOFT = 12;
  * raised by the person alone): refused in a run, the person asked once in a conversation (core/web.ts).
  */
 export const WEB_PER_HOST = 30;
+/**
+ * The why of a navigate of the agent's browser to an image's page strom gave it to save (strom media save, not saved
+ * yet): counted in the archive's hour at a person's pace (core/terms.ts browserPace), never against web.perHost or the
+ * soft threshold of the session — the range a task needs goes image after image (Milan, 29 November 2026).
+ */
+export const WEB_IMAGE = "image";
 
 /** One use of an agent's own web tool, as its stream says it. */
 export interface AgentWeb {
@@ -472,6 +478,25 @@ export function siteRefusedSince(root: string, site: string, since: number): boo
   return refused;
 }
 
+/**
+ * Whether the agent's web tools (its browser's navigate, its web fetch) asked for a page of a site (webDomain) since
+ * `since` (ms), let through or refused — the tree's hook's lines of fetch.jsonl (its end): the agent went there.
+ */
+export function siteAskedSince(root: string, site: string, since: number): boolean {
+  const text = journalTail(root);
+  if (text === undefined) return false;
+  for (const line of text.split("\n")) {
+    if (!line.includes('"via":"web"') || !line.includes('"from":"hook"')) continue;
+    try {
+      const r = JSON.parse(line) as AgentWebRecord & { at?: string };
+      if (r.host && (r.domain ?? webDomain(r.host)) === site && Date.parse(r.at ?? "") >= since) return true;
+    } catch {
+      // a line cut or broken: read past
+    }
+  }
+  return false;
+}
+
 /** Two addresses of one page as a viewer keeps it: the same site, path, parameters (in any order) and anchor. */
 export function samePage(a: string, b: string): boolean {
   let x: URL, y: URL;
@@ -589,6 +614,8 @@ export function webRequestsOf(root: string, who: { session?: string; agentSessio
   }
   for (const r of countedWeb(mine)) {
     if (r.via === "search") search++;
+    // an image's page strom gave the agent's browser to save (strom media save): the archive's hour alone counts it
+    else if (r.why === WEB_IMAGE) continue;
     else if (r.host) {
       hosts.set(r.host, (hosts.get(r.host) ?? 0) + 1);
       const site = r.domain ?? webDomain(r.host);

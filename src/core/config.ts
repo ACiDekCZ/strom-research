@@ -70,6 +70,10 @@ export interface UserConfig {
   runConfirm?: string;
   /** A person's pace for the images of restricted archives: "<seconds> <requests an hour>" (core/terms.ts humanPace). */
   archivePace?: string;
+  /** A person's pace for the images the agent's browser saves: "<seconds> <requests an hour>" (core/terms.ts browserPace). */
+  browserPace?: string;
+  /** The browser the agent's Claude in Chrome uses on this computer, as its list of connected browsers names it (browser.name). */
+  browserName?: string;
   /** Readings of documents the Strom app may ask: "<an hour> <a day>" (core/live-read.ts appReadLimits). */
   readApp?: string;
   /** Hooks told of what is saved into a research (plugins/hooks/<name>), turned on by the user. */
@@ -295,7 +299,7 @@ export interface SettingDef {
   env: string;
   /** Can a tree carry its own value (strom.json)? */
   tree: boolean;
-  kind: "path" | "lang" | "agent" | "model" | "number" | "choice" | "version" | "person" | "url" | "plugin" | "views" | "tuned" | "pace" | "limits" | "kinds" | "duration";
+  kind: "path" | "lang" | "agent" | "model" | "number" | "choice" | "version" | "person" | "url" | "plugin" | "views" | "tuned" | "pace" | "limits" | "kinds" | "duration" | "text";
   /** The values a "choice" allows. */
   choices?: readonly string[];
   description: string;
@@ -362,6 +366,12 @@ export const SETTINGS: SettingDef[] = [
   // Read from the config file only, changed by the user alone: how fast strom may take images of an archive whose
   // terms restrict automation, once the user allowed it slowly (core/terms.ts).
   { key: "archive.pace", env: "", tree: false, kind: "pace", description: "a person's pace for the images of an archive whose terms restrict automated access, once you allowed it slowly: seconds between two images, then requests to the archive an hour, its catalogue counted too (default \"10 120\"; auto: the default) — the service's own pace stays the slowest; one archive's own: strom allow host <host> --pace/--per-hour — only you set it" },
+  // Read from the config file only, changed by the user alone: how fast the agent's browser saves the images of an
+  // archive only a person's browser goes to, once the user allowed it "through the browser" (core/terms.ts browserPace).
+  { key: "browser.pace", env: "", tree: false, kind: "pace", description: "a person's pace for the images the agent's browser saves at an archive only a person's browser goes to, once you allowed it \"through the browser\": seconds between two images (a small random part on top of each), then images from the archive an hour, every session and research on this computer counted together, then images in a row and the pause after them in seconds (default \"5 120 20 180\": at most 20 in a row, then 3 minutes; in a row 0: no such limit; auto: the default) — one archive's own: strom allow host <host> --pace/--per-hour/--burst — — never faster than the archive's own pace, never more an hour than its own cap; past the hour the agent works on other things and goes on later — only you set it" },
+  // Read from the config file only, changed by the user alone (their answer in What waits sets it too): which browser
+  // the agent drives when several are connected and none is this computer's — another's may be somebody's at work.
+  { key: "browser.name", env: "", tree: false, kind: "text", description: "the browser the agent uses through Claude in Chrome when several are connected and none is on this computer, as its list of connected browsers names it (default: none — the agent asks, or a task waits for the answer in What waits, which sets it) — only you set it" },
   { key: "read.app", env: "", tree: false, kind: "limits", description: "readings of documents the Strom app may ask (its \"Read a document\"; each reader costs as one of strom read): at most so many an hour, then so many a day (default \"20 60\"; auto: the default) — one at a time, three more queued; never in an archive — only you raise it" },
   { key: "queue.strategy", env: "STROM_QUEUE_STRATEGY", tree: true, kind: "choice", choices: STRATEGIES, description: "order of the task queue: balanced (default — nearest ancestors first, spread over the lines, nothing taken forever), depth (stay on one line), priority (strict priority)" },
   { key: "queue.offLine", env: "STROM_QUEUE_OFFLINE", tree: true, kind: "choice", choices: OFF_LINE_CHOICES, description: "work off the lines of a research with several (a task of no line about people none of its lines reaches — a side branch — that helps no line: no hypothesis or conflict of a line, not joining people to the tree, no --helps): occasional (default — now and then one, the nearest to a line first: one in queue.offLineShare; at once when the lines have nothing to do), last (taken only once the lines have nothing to do), normal (by priority, as the lines' work), never (not taken; a session at work goes on). A branch's own choice wins: strom offline set" },
@@ -491,6 +501,8 @@ const FIELDS: Record<string, string> = {
   "run.gate": "runGate",
   "run.confirm": "runConfirm",
   "archive.pace": "archivePace",
+  "browser.pace": "browserPace",
+  "browser.name": "browserName",
   "read.app": "readApp",
   "tune.transcripts": "tuneTranscripts",
   "tune.auto": "tuneAuto",
@@ -595,6 +607,13 @@ export function checkValue(def: SettingDef, raw: string, resolvePath: (p: string
     case "pace": {
       // seconds between two images, then requests to the archive an hour (its catalogue counted too): "10 120" — or auto, the default
       if (v.toLowerCase() === "auto") return "auto";
+      // the agent's browser: so many in a row and the pause after them may follow ("5 120 20 180"; in a row 0: none)
+      if (def.key === "browser.pace") {
+        const b = /^(\d+(?:\.\d+)?)\s+(\d+)(?:\s+(\d+)\s+(\d+(?:\.\d+)?))?$/u.exec(v);
+        if (!b || Number(b[1]) < 0.25 || !(Number(b[2]) >= 1) || (b[3] !== undefined && Number(b[3]) > 0 && Number(b[4]) < 1))
+          throw new UsageError(`invalid ${def.key} "${raw}"`, { hint: 'seconds between two images (at least 0.25), images from one archive an hour, then — if given — images in a row and the pause after them in seconds (at least 1): "5 120 20 180" (in a row 0: no such limit) — or auto' });
+        return [b[1], b[2], b[3], b[4]].filter((x) => x !== undefined).map(Number).join(" ");
+      }
       const m = /^(\d+(?:\.\d+)?)\s+(\d+)$/u.exec(v);
       if (!m || Number(m[1]) < 0.25 || !(Number(m[2]) >= 1)) throw new UsageError(`invalid ${def.key} "${raw}"`, { hint: 'seconds between two images (at least 0.25), then requests to the archive an hour, its catalogue counted too: "10 120" — or auto' });
       return `${Number(m[1])} ${Number(m[2])}`;
@@ -610,6 +629,9 @@ export function checkValue(def: SettingDef, raw: string, resolvePath: (p: string
       // its name, then what it is given: "claude-usage 10"
       if (!/^[a-z0-9][a-z0-9-]*(\s+\S+)*$/.test(v)) throw new UsageError(`invalid ${def.key} "${raw}"`, { hint: 'a plugin\'s name (lowercase letters, digits and dashes), then what it is given, e.g. "claude-usage 10"' });
       return v.split(/\s+/).join(" ");
+    case "text":
+      if (!v || [...v].length > 200) throw new UsageError(`invalid ${def.key} "${raw}"`, { hint: "a name, at most 200 characters" });
+      return v.normalize("NFC");
     case "person":
       if (!/^[Pp]\d{4,}$/.test(v)) throw new UsageError(`invalid ${def.key} "${raw}"`, { hint: "a person's ID, e.g. P0009 (strom find <name>)" });
       return v.toUpperCase();

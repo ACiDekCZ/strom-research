@@ -76,12 +76,15 @@ mentions strom, a family tree or the Strom app.
    browser goes one page at a time at a person's pace, to each address
    directly, never clicking through a series of pages. An archive only a
    person's browser goes to: strom's way is Claude in Chrome (strom's hook
-   before each page) — another agent's browser or computer use strom does not watch:
+   before each page), or Codex's browser in the terminal (its \`js\` tool)
+   once the person confirmed strom's hooks in Codex — another browser or
+   computer use (the ChatGPT app's among them) strom does not watch:
    never of your own accord, only on the person's explicit request (said
    once: strom does not watch it; the archive's terms); the person saves
    its images by hand (\`strom task wait … --images\`), or, allowed
-   "through the browser", Claude in Chrome one at a time (\`strom media
-   save\`).
+   "through the browser", a browser strom watches (\`strom media save\`
+   says whether yours is one; running what it prints in your tab is work
+   through strom).
 9. The Strom app (${appSite(app)}) is strom's companion: a free family
    tree app, no account, the data stay on the user's computer. The research's
    result (\`output/tree-strom.ged\`) opens in it. When the user wants to see

@@ -49,6 +49,7 @@ das Tempo des wöchentlichen Limits des Abonnements).
   [R7.8](R7-when-the-agent-works.md#R7.8).
 - Ausführlich: [R7](R7-when-the-agent-works.md).
 - Wo mit dem Agenten gesprochen wird (Terminal, App Claude oder ChatGPT) und was strom wo überwacht: [R12](R12-where-the-agent-works.md).
+- Was die Sitzungen Tag für Tag gefunden haben und was offen bleibt: `strom diary` ([R1.11](#R1.11)).
 
 <!-- zdroj: research:src/commands/run.ts · assets/method/core.md „The time is strom's to say“ -->
 
@@ -279,3 +280,84 @@ ist, was eine Auswahl ist, was Text und was ein Befehl zum Abschreiben. Die Bede
 - **Gilt seit:** Forschung 1.38.0
 
 <!-- zdroj: research:0a1e3780, a9b88a54, ccb2942f, 99d46a56 src/cli/screen.ts (Role, SGR key 1, crumb 2, crumbLast 1, heading 1, dim 2, command 36, ok 32, err 31; MAX_WIDTH 100, MIN_WIDTH 60, widthOf; oldConsole, asciiMarks ✓→+ ✗→x; terminalStyle: tty, NO_COLOR, FORCE_COLOR 0/false, TERM dumb, agent; commandLine „$ “; optionLines LABEL_MAX 40; crumbLine CRUMB_MAX 32) · src/cli/context.ts choose (ui.choose.enter, details → [?] ui.details) · cs.json ui.choose.enter, ui.details · test/fixtures/screens/menu-cs-80.txt, waiting-cs-80.txt · CHANGELOG.cs.md 1.38.0 „Přehlednější menu v terminálu“ · dirigent:spec/144 K1–K4, K7 -->
+
+<a id="R1.11"></a>
+## R1.11 Forschungstagebuch: `strom diary`
+
+`strom diary` zeigt Tag für Tag, den neuesten oben, woran die Forschung gearbeitet hat: wo gesucht wurde, was
+gefunden wurde und was offen bleibt. Es besteht nur aus dem, was die Forschung schon aufgezeichnet hat (die Sitzungen,
+ihre Suchen und das Protokoll der Änderungen): ohne KI, es schreibt nichts und kostet nichts.
+
+- **Tag:**
+  - die erste Zeile: das Datum, die Zahl der Sitzungen, erledigte und zurückgestellte Aufgaben, neue Personen und neue
+    Angaben; wenn die Sitzungen ihre Kosten angegeben haben, auch die Kosten des Tages („+“, wenn eine Sitzung sie
+    nicht angegeben hat);
+  - darunter zwei bis vier Sätze: wen die Arbeit betraf (bei einer Sitzung ohne Aufgabe die Person ihrer Linie; wenn
+    niemanden, „Sitzungen ohne Aufgabe zu einer bestimmten Person: n.“), was gefunden wurde (die neuen Personen und
+    die ersten drei neuen Angaben) oder „Nichts Neues gefunden.“, was vergeblich gesucht wurde und was offen bleibt
+    (der nächste Schritt der letzten Sitzung jeder Linie, deren Aufgabe nicht erledigt ist, höchstens zwei, und wie
+    viele Sitzungen auf Scans warten). Ein Satz nennt höchstens drei Namen, den Rest als Zahl („und weitere (n)“).
+- **Sitzung:** unter dem Tag jede für sich, nach Linie und dann nach Zeit:
+  - die Zeit von Beginn und Ende, die Linie (bei einer Sitzung ohne Linie, etwa in einer älteren Forschung, „ohne
+    Linie“), die Kosten der Sitzung, wenn sie sie angegeben hat;
+  - die Aufgabe in Worten, nicht nur ihre Nummer, und wie sie ausging: **erledigt**, **zurückgestellt**, **wartet**,
+    **geht nächstes Mal weiter**, **verworfen**, **läuft**;
+  - jede Suche: die Frage, das Buch mit seinem Archiv, die Bilder und wie sie ausging (**gefunden**, **nichts
+    gefunden**, **teilweise gefunden**, **unentschieden**);
+  - neue Personen mit ihren Jahren und neue Angaben mit Datum, Ort und Grad der Sicherheit; höchstens fünf Angaben,
+    den Rest als Zahl;
+  - das Ergebnis: **gefunden** (eine neue Person, eine neue Angabe oder eine Suche mit Fund, auch teilweise),
+    **wartet auf ein Bild** (die Aufgabe wartet auf Scans), **nicht gefunden** (nur Suchen ohne Fund); keines bei
+    einer Sitzung ohne Suchen und ohne Fund;
+  - die Zusammenfassung der Sitzung ganz, nicht gekürzt; eine Sitzung, die ohne Zusammenfassung endete, hat
+    „Unterbrochen, ohne Eintrag.“, eine laufende „Läuft noch.“;
+  - der nächste Schritt.
+- **Nur in `--json` und für die App** (die Ausgabe im Terminal hat sie nicht):
+  - bei einer neuen Angabe, wo sie gefunden wurde: Quelle, Buch, Archiv, Folio und Bild. Die Angabe einer Familie
+    nennt beide Partner. Die Angabe einer Person, die später mit einer anderen zusammengeführt wurde, steht bei der
+    Person, in die sie zusammengeführt wurde;
+  - bei einer Aufgabe, die noch wartet, worauf sie wartet: Bilder (das Buch und welche Bilder), Antwort auf einen
+    Brief (an wen), Antwort aus der Familie, Website, Prüfung, Erlaubnis, Browser des Agenten oder anderes;
+  - die Quellen und Geschichten, die die Sitzung hinzugefügt hat (bei einer Geschichte Titel, Entwurf oder fertig
+    und über wen), und ihre Zahlen beim Tag.
+- **Zeitraum:** `--from <YYYY-MM-DD>` ist der erste Tag eines Zeitraums, der mit dem Tag `--day` endet; statt
+  `--days`, nicht beides zugleich. Ein Zeitraum hat höchstens 366 Tage. `--brief` gibt nur die Zahlen der Tage,
+  Personen, Angaben und Suchen, ohne die Sätze des Tages, Zusammenfassungen, nächste Schritte und Funde der Suchen:
+  für einen langen Zeitraum.
+- **Suche in der ganzen Forschung:** `strom diary --search <text>` sucht unabhängig von Tag und Linie:
+  - sie findet nur Personen, Angaben, Suchen und Aufgaben, die eine Sitzung des Agenten hinzugefügt oder bearbeitet
+    hat; Importe und Änderungen von Hand nicht;
+  - eine Person nach dem Namen; eine Angabe nach Art, Datum, Wert, Ort, Hausnummer, Beschreibung, Ursache, zitierter
+    Quelle, Buch und Archiv (der Name der Person nur zusammen mit einem Wort der Angabe; ein Name allein findet die
+    Person); eine Suche nach Frage, Buch, Orten und Nachnamen; eine Aufgabe nach Text und Büchern;
+  - jedes Wort muss passen, unabhängig von Groß- und Kleinschreibung und diakritischen Zeichen. Der Text hat 1–200
+    Zeichen und mindestens einen Buchstaben oder eine Ziffer;
+  - die Zeile eines Treffers: Tag · Art (**Person**, **Angabe**, **gesucht**, **Aufgabe**): Text, bei einer Person
+    ihre Nummer. Die neuesten oben, höchstens 50 („Nur die neuesten 50: weitere Wörter grenzen die Suche ein.“);
+    nichts: „In den Sitzungen der Forschung nichts gefunden.“
+- **Brücke für die App:** das Tagebuch eines Tages oder von höchstens 31 Tagen zurück, ein Zeitraum von–bis von
+  höchstens 92 Tagen auf einmal und die knappe Form wie `--brief`; die Suche in der ganzen Forschung wie `--search`.
+  Das Protokoll der Änderungen für den gewählten Zeitraum (die Ansicht **Änderungen**,
+  [S4.1.9](S4-research-from-the-app.md#S4.1.9)) gibt höchstens die 500 neuesten Änderungen und sagt, wenn der
+  Zeitraum mehr hat. Eine Forschung ohne Agent bietet weder das Tagebuch noch die Suche an.
+- **Grenzen:**
+  - ein Tag ist ein Tag nach der Uhr dieses Computers. Eine Sitzung über Mitternacht gehört zu dem Tag, an dem sie
+    begann; ihre Einträge der folgenden Tage zählen höchstens 2 Tage lang;
+  - gelesen werden nur die Aufzeichnungen der gefragten Tage, daher antwortet eine Forschung mit Tausenden Sitzungen
+    für einen Tag so schnell wie eine kleine;
+  - Tage ohne Sitzung lässt die Ausgabe weg. Hat keiner der Tage eine Sitzung, sagt sie es („Am … keine Sitzung.“)
+    und zeigt den letzten Tag mit Arbeit samt dem Befehl, der ihn ausgibt (`strom diary --day 2026-11-18`);
+  - ein Strom-Archiv ([R7.8](R7-when-the-agent-works.md#R7.8)) führt kein Tagebuch: der Befehl sagt, dass die Daten
+    aus der Strom-App kommen;
+  - die Texte sind in der Sprache der Forschung (`--lang` eine andere); `--json` gibt dasselbe mit den Nummern der
+    Einträge für ein Programm und die Strom-App.
+- **Bedienung:** Terminal: `strom diary` (heute); `--day <YYYY-MM-DD|today|yesterday>` der letzte gezeigte Tag
+  (Standard heute); `--days <n>` wie viele Tage von ihm zurück (Standard 1, höchstens 366); `--line <G…>` nur die
+  Sitzungen einer Linie; `--from <YYYY-MM-DD>`; `--brief`; `--search <text>`; `--json`. Der Befehl steht in der
+  Hilfe für Menschen (`strom help --human`). Im Menü der Forschung ist er der letzte Punkt von „Den Stammbaum
+  ansehen: …“: „Das Forschungstagebuch (woran gearbeitet wurde, Tag für Tag)“ zeigt heute wie `strom diary`; in
+  einem Strom-Archiv steht er dort nicht. App: der Abschnitt **Tagebuch** in der **Forschungsübersicht**
+  ([S4.1.9](S4-research-from-the-app.md#S4.1.9)).
+- **Gilt seit:** Forschung 1.39.0
+
+<!-- zdroj: research:6d54d6b5, 90cd53ea src/commands/diary.ts (MAX_DAYS 366, FACTS 5, --day today|yesterday|YYYY-MM-DD, --days, --line resolveResearch, actsAsArchive → ui.diary.archive, ui.diary.none.day/none.days, ui.diary.last; cost „+“ costPartial) · src/core/diary.ts (localDay, session.start ve dni = jeho den, AFTER_MS 2 dny, OpsReader jen složky dnů, lineOf: vlastní linie nebo linie úkolu, OUTCOME_OPS, result found|waiting-images|not-found|none, interrupted, about: úkol nebo focus linie, daySummary NAMES 3, vain cut 80, next cut 140 nejvýš 2, images; lastWorkDay; diaryAsked DIARY_DAYS_MAX 31) · src/cli/help.ts HUMAN_COMMANDS diary · cs.json ui.diary.*, ui.help.cmd.diary · CHANGELOG.cs.md 1.39.0 „Deník výzkumu“ · dirigent:spec/142 K1.1–K1.5 · research:04be7cd0, 163bab5b, 9a619ca4 src/core/diary.ts (DiaryWhere source, book, archive, folio, image; DiaryFact partners; liveOwner sloučení; task.awaits kind images|letter|family|web|check|permission|other|browser, book, pages, to; sources, stories title status about; briefDay; daysBetween; diaryAsked DIARY_DAYS_MAX 31, DIARY_RANGE_MAX 92 ?from ?to ?brief) · src/commands/diary.ts (--from s --days ne, MAX_DAYS 366; --brief; --search DIARY_SEARCH_LONGEST 200; entryText bez where, awaits, sources, stories) · src/core/diarysearch.ts (DIARY_SEARCH_MAX 50, searchWords foldText, jen sezení agenta, hits newest first) · src/core/live.ts GET diary/search, logPeriodAsked ?since ?until LOG_MAX 500 cut, BRIDGE_FEATURES diary.range, diary.search, log.since, AGENT_FEATURES diary, diary.range, diary.search · cs.json ui.diary.search.* · research:43899c4a src/cli/menu.ts browse (ui.browse.diary, ne v archivu) · cs.json ui.menu.browse, ui.browse.diary · CHANGELOG.cs.md 1.39.0 „Víc v deníku a hledání v něm“ -->

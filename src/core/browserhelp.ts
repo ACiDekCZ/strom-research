@@ -12,8 +12,10 @@ import type { RecordSet, Repository, Source } from "./model.ts";
 import type { Tree } from "./tree.ts";
 import { allows, archiveLevel, type ArchiveLevel } from "./terms.ts";
 import { knownDisallow } from "./knownterms.ts";
-import { claudeInChrome, CLAUDE_IN_CHROME_URL } from "./browser.ts";
-import { codexHookState } from "./codexhook.ts";
+import { toolRobotsVerdict } from "./net.ts";
+import { claudeInChrome, CLAUDE_IN_CHROME_URL, SAVE_PAGES_MAX } from "./browser.ts";
+import { codexBrowserSkill, codexHookState } from "./codexhook.ts";
+import { BATCH_MAX } from "./browserbatch.ts";
 import { whereToTalk } from "./apps.ts";
 import { Settings } from "./config.ts";
 import { IMAGE_SAVER } from "../agents/imagesaver.ts";
@@ -23,7 +25,8 @@ import { IMAGE_SAVER_FROM } from "../agents/profiles.ts";
  * The agents whose browser strom keeps — its hook runs before each page and each tool on a page (count, pace, an
  * archive only a person's browser goes to, the bridge): Claude Code's Claude in Chrome; Codex's browser in the terminal
  * (its REPLs' js) only in a tree whose hooks the person confirmed in Codex (codexHookState "trusted", strom doc R12.5)
- * — else Codex does not run them —, never the ChatGPT app's (codexInChatgptApp). Any other agent's browser, and every agent's computer use, goes unseen: strom does not
+ * — else Codex does not run them — and with its browser plugin's skill (codexBrowserSkill "skill" — else Codex has no
+ * browser there), never the ChatGPT app's (codexInChatgptApp). Any other agent's browser, and every agent's computer use, goes unseen: strom does not
  * recommend it — never of the agent's own accord to such an archive; only the person's explicit request makes it the
  * person's choice (ON_REQUEST). Nothing of it is switched off.
  */
@@ -54,8 +57,12 @@ export function browserKept(agent: string | undefined, root?: string, env?: Env)
   if (!KEPT_WHEN_CONFIRMED.includes(agent)) return true;
   if (!root || !env) return false;
   if (agent === "codex" && codexInChatgptApp(env)) return false;
+  // a strom run without the person's add-ons: Codex goes without node_repl, its browser (runners/codex.ts CODEX_CLEAN)
+  if (agent === "codex" && env.STROM_ADDONS === "off") return false;
   try {
-    return codexHookState(root, env) === "trusted";
+    // its hooks confirmed, and its browser plugin with the skill that tells it how to start the browser (none: Codex
+    // tries its js tool and gets no browser — the person saves the images, as without one)
+    return codexHookState(root, env) === "trusted" && codexBrowserSkill(env) === "skill";
   } catch {
     return false;
   }
@@ -119,7 +126,11 @@ export function bookBrowserArchive(tree: Tree, url: string | undefined, shared: 
   try {
     const a = archiveLevel(tree.env, { url, tree, readOnly: true, ...(net ? { net } : {}) });
     if (!a.browserOnly || a.refused || !allows({ ...a, permission: "browser" }, "images", "browser").ok) return undefined;
-    if (knownDisallow(new URL(url).hostname.toLowerCase()).includes("/")) return undefined;
+    // a path strom's list keeps every automated tool off (the census of an archive whose registers it lets the
+    // browser to): the agent's browser never goes there either (core/webgate.ts)
+    const u = new URL(url);
+    const known = knownDisallow(u.hostname.toLowerCase());
+    if (known.length && !toolRobotsVerdict({ at: 0, status: 200, groups: [{ agents: ["*"], allow: [], disallow: known }] }, `${u.pathname}${u.search}`, []).allowed) return undefined;
     return { host: a.host, ...(a.title ? { title: a.title } : {}), permitted: a.permission === "browser" };
   } catch {
     return undefined;
@@ -139,8 +150,10 @@ export function agentBrowserAdvice(env: Env, agent: string | undefined, a: Brows
     return `the Claude in Chrome extension is in no browser here — the person saves the images by hand${wait}. Tell the user once: with the extension (${s.url})${a.permitted ? "" : ' and the permission "through the browser"'} the agent would save them itself.`;
   if (!a.permitted)
     return `your browser goes there only with the person's permission "through the browser" (strom allow archive ${a.host} --way browser — the person's, never yours); until then the person saves the images by hand${wait}.`;
-  const yours = agent === "claude" ? "Claude in Chrome" : `its address written out in your code, tab.goto("<the page>") — strom's hook sees only an address it can read`;
-  return `through your browser (${yours}), one image at a time at a person's pace: strom media save ${task} --image <n> --at <the archive's page of that image> gives the script that saves it in your tab, then ${SAVED_TAKEN}; several: --image 40,41,45 with an --at each (or one with {n}), one script for them all, each page opened in turn${agent === "claude" ? ` — more than ${IMAGE_SAVER_FROM}: this tree's subagent ${IMAGE_SAVER} saves them` : ""}; else the person saves them by hand${wait}.`;
+  // Codex: its js tool named, and that running strom's script there is work through strom — in a strom run (1130 V4b) Codex
+  // took "Work ONLY through strom" and the ChatGPT app's unwatched browser for a ban on its own and saved nothing
+  const yours = agent === "claude" ? "Claude in Chrome" : `your \`js\` tool — Codex's browser in the terminal, strom's hook before each page (the ChatGPT app's browser is another, unwatched); its address written out in your code, tab.goto("<the page>") — strom's hook sees only an address it can read`;
+  return `through your browser (${yours}), the images the task needs — a range of them too — image after image at a person's pace strom keeps (its hook paces each page; past the archive's hour: other work, else strom session close --continue and on later — never the person's hand for it): strom media save ${task} --image <n> --at <the archive's page of that image> gives what saves it in your tab${agent === "claude" ? " (a short call the tree's hook gives its script, or the whole script where the hook may not — run what it prints; never a script of your own, nor clicks or a script to find the images' pages)" : " (its script — running it in your tab with your `js` tool is work through strom, never around it)"}, then ${SAVED_TAKEN}; several: --image 40-49 (or 40,41,45, ranges with a gap 1-5,62-66) with one --at with a mark where the number goes ({n} as it is, {n*10:5} times 10 in 5 digits, {n-1} one less) or one --at each, ${agent === "claude" ? `all the task needs in one call (at most ${BATCH_MAX}; strom decides batches or one at a time)` : `at most ${SAVE_PAGES_MAX} a call, the next call after it, each page opened in turn`}${agent === "claude" ? ` — more than ${IMAGE_SAVER_FROM}: this tree's subagent ${IMAGE_SAVER} saves them, straight away (it runs strom media save itself — never that command first yourself)` : ""}; never the whole book. By hand only when your browser cannot reach it (none connected, the archive stopped it)${wait}.`;
 }
 
 /**

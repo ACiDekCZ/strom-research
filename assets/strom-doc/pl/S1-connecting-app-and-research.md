@@ -287,7 +287,13 @@ tylko to, co badanie przyjmie. Badanie z kolei według wersji aplikacji wybiera,
 - **Obowiązuje od:** aplikacja 3.9.0 (badanie 1.12.0); drzewo tylko do odczytu od aplikacji 3.19.0
 - **Od aplikacji 3.22.0:** linie z aplikacji i panel bez połączenia włączają się tylko z badaniem 1.26.0
   ([S4](S4-research-from-the-app.md)).
+- **Od badania 1.39.0:** `strom update` w chwili, gdy w badaniu trwa praca na poprzedniej wersji (samodzielna praca
+  `strom run` lub rozmowa uruchomiona przez strom), mówi przy każdym takim badaniu jednym zdaniem, co tam trwa i na
+  której wersji to trwa, dopóki nie zostanie uruchomione ponownie. Ta wersja zostaje zainstalowana, dopóki praca się
+  nie skończy; następna aktualizacja po jej końcu ją usuwa. Rozmowa, której strom nie uruchomił, działa już na nowej
+  wersji i nie jest wymieniana.
 
+<!-- zdroj: research:5161f853 src/commands/setup.ts (update: work [{tree, versions, sessions, runs, conversations}] v --json, jen práce na jiné verzi než nainstalované) · assets/lang/cs.json (věta po aktualizaci) · test/cli/channel-switch.test.ts (složka běhu zůstává, po konci běhu ji další update odebere) · CHANGELOG.md 1.39.0 „Installing, and strom update while a run goes on“ -->
 <!-- zdroj: app:src/ui/research-update-ui.ts · strings.ts researchUpdate.line, researchUpdate.titlesLine, research.updateAvailable, research.updateBusyHint, storage.newerReadOnly · research:src/core/live.ts (v1.25.2) status locked :1516, :2810, appVersionOf :1492 · CHANGELOG.cs.md 3.19.0 -->
 
 <a id="S1.7"></a>

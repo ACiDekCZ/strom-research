@@ -48,12 +48,21 @@ function format(lang: string, date: Date, parts: "day" | "month" | "monthafter" 
         : parts === "daymonth"
         ? { day, month }
         : { day, month, year: "numeric" };
-  try {
-    return new Intl.DateTimeFormat(en ? "en-GB" : lang, { ...opts, timeZone: "UTC" }).format(date);
-  } catch {
-    return new Intl.DateTimeFormat("en-GB", { ...opts, timeZone: "UTC" }).format(date);
+  const key = `${lang}\u0001${parts}`;
+  let f = formatters.get(key);
+  if (!f) {
+    try {
+      f = new Intl.DateTimeFormat(en ? "en-GB" : lang, { ...opts, timeZone: "UTC" });
+    } catch {
+      f = new Intl.DateTimeFormat("en-GB", { ...opts, timeZone: "UTC" });
+    }
+    formatters.set(key, f);
   }
+  return f.format(date);
 }
+
+/** One formatter for each language and form: making one costs far more than formatting a date (the diary's search formats thousands). */
+const formatters = new Map<string, Intl.DateTimeFormat>();
 
 /** One date without a qualifier: "31 AUG 1830", "AUG 1830", "1830" — `after` a word ("before", "between"). */
 function simple(s: string, lang: string, after = true, plCase: PlCase = "nom"): string {

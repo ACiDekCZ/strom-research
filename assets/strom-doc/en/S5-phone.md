@@ -315,7 +315,7 @@ for a person, the finds and the lines. The tree is downloaded to the phone when 
   - the person for the photos is searched in the research on the computer (at most 8 people) and the tree is not
     downloaded for it.
 - **Controls:** phone: the bottom bar **Research | Family | (+) | Table | More** (**Descendants** under **More**);
-  **Progress and queue**; lines **Move up**, **Move down**, **To the top**, **End the line**, **Resume**; (+) **Take
+  **Diary and queue** (up to app 3.33.0 **Progress and queue**); lines **Move up**, **Move down**, **To the top**, **End the line**, **Resume**; (+) **Take
   photo**, **From gallery**, **File** → **Person for the photos**.
 - **Since:** research 1.38.0, app 3.33.0
 

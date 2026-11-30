@@ -5,6 +5,83 @@
 Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia instalacji są na
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases) (po angielsku).
 
+## 1.39.0
+
+*1.12.2026 · współpracuje z aplikacją Strom 3.34.0.*
+
+- **Dziennik badania:** `strom diary` pokazuje dzień po dniu, najnowsze na górze, nad czym badanie pracowało: przy
+  każdym dniu sesje, zadania ukończone i odłożone, nowe osoby i dane oraz koszt, zaraz pod tym w kilku zdaniach, co
+  się tego dnia znalazło; potem każda sesja – zadanie prostymi słowami, linia, przeszukana księga, archiwum i skany,
+  wynik (znaleziono, nic nie znaleziono, czeka na skany), całe podsumowanie i następny krok. `--day`, `--days`,
+  `--line`; przerwana sesja to mówi, sesja po północy należy do dnia, w którym się zaczęła. Złożony z tego, co badanie
+  już ma, bez AI i bez zapisu; `--json` i most (`GET diary`) dają to samo aplikacji Strom.
+  Dziennik oferuje też przeglądanie drzewa w menu.
+- **Skany przez przeglądarkę agenta w tempie człowieka:** w archiwum, w którym dozwolona jest droga „przez przeglądarkę“
+  (na przykład Acta Publica Morawskiego Archiwum Krajowego), zakres skanów potrzebny zadaniu agent zapisuje sam, jeden
+  po drugim przez `strom media save`, nigdy całej księgi – już nie zostaje to do ręcznego zapisania. Tempa strom pilnuje
+  dla każdego archiwum we wszystkich sesjach i badaniach: co najmniej 5 s między skanami z małym losowym dodatkiem,
+  najwyżej 20 pod rząd, potem 3 minuty przerwy, najwyżej 120 na godzinę; nigdy szybciej ani więcej, niż pozwalają
+  warunki archiwum. Po limicie godzinowym agent zajmuje się inną pracą albo odkłada zadanie na później. Wartości
+  domyślne są ustawieniem tego komputera (`browser.pace`, „5 120 20 180“), własne dla jednego archiwum przez
+  `strom allow host <host> --pace/--per-hour/--burst`; jedno i drugie zmienia tylko człowiek. Żadna przeglądarka nie
+  jest podłączona: zadanie czeka na przeglądarkę agenta i wraca samo, gdy ta otworzy stronę; podłączonych jest kilka,
+  a żadna na tym komputerze: jedno pytanie, która, a odpowiedź zostaje zapamiętana dla tego komputera (`browser.name`).
+  Każdy skan agent zapisuje też szybciej i oszczędniej: nie wypisuje już od nowa całego skryptu zapisu strom przy
+  każdym skanie; tempo archiwum pozostaje to samo. Taką przeglądarką jest też przeglądarka Codexa w terminalu, tak jak
+  przeglądarka agenta w Chrome, gdy hook strom jest w Codexie potwierdzony, a dodatek przeglądarki Codexa ma w terminalu
+  swój skill (instrukcję dla agenta, jak uruchomić przeglądarkę); bez skillu (dodatek zainstalowany przez aplikację
+  ChatGPT go tam nie ma) i w przebiegu samodzielnym bez osobistych dodatków agenta Codex nie ma przeglądarki, skany
+  zapisuje człowiek, a `strom doctor` o tym mówi.
+- **Więcej w dzienniku i wyszukiwanie w nim:** w `strom diary --json`, w moście i w aplikacji Strom każda dana mówi,
+  gdzie ją znaleziono (zapis, jego księga i archiwum,
+  folio i skan), dana rodziny wymienia oboje partnerów, dane scalonej osoby są przy tej, z którą ją scalono, czekające
+  zadanie mówi, na co czeka (skany której księgi, list, rodzina), a każda sesja wymienia źródła i opowieści, które
+  dodała. `strom diary --from <dzień>` daje okres (most do 92 dni naraz), `--brief` tylko liczby, osoby, dane
+  i wyszukiwania; `strom diary --search <tekst>` przeszukuje całe badanie – imiona, miejsca, archiwa, księgi, słowa
+  danej lub zadania – i przy 50 najnowszych trafieniach podaje dzień i sesję. Most daje to samo aplikacji Strom
+  (`GET diary/search`), a także historię zmian z okresu (`GET log?since=&until=`), z informacją, gdy okres zawiera więcej,
+  niż podał.
+- **Skan, z którego zapisu nic nie wyszło:** gdy skrypt zapisujący skan przez przeglądarkę agenta odpowie, że nic nie
+  zapisano (karta pokazywała inny skan albo przeglądarka wstrzymała odpowiedź), agent zapisuje ten skan jeszcze raz –
+  zadanie nie czeka już na zezwolenie na pobieranie; koniec sesji zwraca zadanie do kolejki z pozostałymi skanami.
+  Ponownie zlecony zapis pomija skany już zarejestrowane i to mówi. Tak samo traktowany jest skan, o którym poprzednia
+  wersja powiedziała, że przeglądarka go wstrzymała, nie wiedząc, co odpowiedział skrypt: agent zapisuje go jeszcze raz,
+  na zezwolenie na pobieranie się nie czeka.
+- **Z powrotem do agenta, więcej z „Co czeka”:** strona do obejrzenia lub sprawdzenia i każde inne oczekiwanie
+  w archiwum, do którego może przeglądarka agenta – także zapisane wcześniej – wraca z „Co czeka” do agenta, gdy jego
+  przeglądarka tam sięga (przeglądarka archiwum tylko do odczytu z ekranu z tą uwagą), pojedynczo lub cała grupa
+  archiwum; agent nie zostawia już takich skanów ani stron człowiekowi, zanim nie spróbuje tam własnej przeglądarki,
+  a o odłożonej ostrzejszej kopii decyduje sam.
+- **Skany w partiach, którymi steruje strom:** w przeglądarce agenta szereg kolejnych skanów
+  (`strom media save --image 2-80`) zapisuje się w partiach: agent raz otwiera stronę pierwszego skanu i powtarza jedno
+  krótkie wywołanie, a strom wczytuje stronę każdego następnego skanu wewnątrz karty archiwum w czasie, który mu
+  zarezerwował – tempo archiwum pozostaje takie samo (co najmniej 5 s między skanami, przerwa po 20, najwyżej 120 na
+  godzinę), wspólne ze wszystkimi innymi sesjami i badaniami komputera, a niewykorzystany czas jest zwracany. Pierwszy
+  skan księgi idzie sam na próbę, czy zapis tam działa, potem partie po 5, 10 i 20; po jakimkolwiek problemie po jednym
+  skanie, aż trzy przyjdą po kolei. Odmowa archiwum, jego prośba o zwolnienie, sprawdzenie, czy przy komputerze jest
+  człowiek, albo logowanie zatrzymuje wszystko od razu. Chrome sam zapisuje z jednej strony jeden plik: pliki partii,
+  które wstrzymał, są podane zaraz po pierwszej partii wraz ze zgodą, którą człowiek daje archiwum raz (pobieranie wielu
+  plików). Archiwum, którego strony nie otwierają się wewnątrz jego karty, inni agenci i krótkie szeregi idą jak dotąd
+  po jednym skanie. Strona, która w międzyczasie przejdzie na
+  inną witrynę (wygasłe logowanie, sprawdzenie gdzie indziej), kończy partię: po jednym skanie, aż przyjdą trzy, a
+  archiwum nigdy nie jest brane za takie, którego strony nie otwierają się wewnątrz karty. Kilka wstrzymanych skanów jest podanych w jednym wierszu, z jednym poleceniem dla wszystkich po
+  zezwoleniu.
+  Wywołania agenta zapisujące skany nie są już odrzucane ani w jego trybie automatycznym i w trybie pełnych uprawnień, ani
+  w `strom run` i w rozmowie uruchomionej przez strom; w tych dwóch wywołania partii są przy tym znacznie krótsze. Zapis
+  przerwany w połowie (przebieg zatrzymany ręcznie) przejmuje sama następna sesja agenta.
+  `strom media save --image 1-4` z jednym adresem bez `{n}` podaje dokładne formy (jedno `--at` dla każdego skanu albo
+  `{n}` tam, gdzie w adresie jest numer skanu); `--recordset` tylko wtedy, gdy strom pyta, która księga. W partiach idą też zakresy z przerwą (`--image 1-5,62-66`), z jednym
+  `--at` dla każdego skanu albo jednym adresem z numerem zapisanym tak jak w archiwum (`{n*10:5}` pięć cyfr razy 10, `{n-1}` o jeden mniej).
+- **Instalacja i `strom update` w trakcie przebiegu:** na Macu bez gita konfiguracja początkowa sprawdza gita przed
+  pierwszym pytaniem i czeka na okno Apple, które go instaluje; gdy git już jest, idzie dalej sama, bez gita kończy
+  się ze wskazaniem dalszej drogi. Po konfiguracji instalator mówi, że polecenie strom działa w nowym oknie, i jak
+  uruchamia się w tym. `strom update` w trakcie przebiegu mówi, w którym badaniu przebieg trwa na poprzedniej wersji, dopóki nie
+  uruchomi się na nowo; ta wersja zostaje zainstalowana do końca przebiegu.
+- **Wysłanie drzewa z aplikacji Strom:** urodzenie lub miejsce zamieszkania bez daty, miejsca i źródła, których
+  aplikacja nie wysyła, nie są już zgłaszane jako „już tego w nim nie ma”; ukończenie szkoły, które aplikacja prowadzi
+  jako wykształcenie, nie wraca już jako nowe wykształcenie, a miejsce zamieszkania pary w notatce aplikacji jako zmiana
+  w aplikacji.
+
 ## 1.38.0
 
 *29.11.2026 · współpracuje z aplikacją Strom 3.33.0.*

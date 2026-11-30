@@ -265,6 +265,52 @@ export class Context {
     return answer === "" ? (suggested ?? "") : answer;
   }
 
+  /**
+   * A question that also ends by itself once `ready()` says so (looked at every `everyMs`): something the person waits
+   * for in another window (Apple's installer of git) goes on without a key pressed. undefined: ready (at once too);
+   * else the answer typed ("" for Enter). A test's answers used up: "0" — nobody waits on (never a loop).
+   */
+  async waitFor(prompt: string, ready: () => boolean, everyMs = 3000): Promise<string | undefined> {
+    if (this.devicePreview) throw new DevicePreview({ kind: "computer", why: "question" });
+    if (ready()) return undefined;
+    if (this.io.answers) {
+      this.io.stdout(`${prompt} \n`);
+      const a = this.io.answers.shift();
+      if (a === "\u0003") throw new Cancelled();
+      if (ready()) return undefined;
+      return a === undefined ? "0" : a.trim();
+    }
+    const rl = readline.createInterface({ input: this.io.stdin ?? process.stdin, output: process.stdout });
+    let settled = false;
+    return await new Promise<string | undefined>((resolve, reject) => {
+      const done = (fn: () => void) => {
+        if (settled) return;
+        settled = true;
+        clearInterval(timer);
+        fn();
+        rl.close();
+      };
+      const timer = setInterval(() => {
+        if (!ready()) return;
+        process.stdout.write("\n");
+        done(() => resolve(undefined));
+      }, everyMs);
+      rl.question(`${prompt} `).then(
+        (a) => done(() => resolve(a.trim())),
+        (err: unknown) =>
+          done(() => {
+            // Ctrl-C at the question: the person's, as ask() says it
+            if ((err as { code?: string }).code === "ABORT_ERR") {
+              process.stdout.write("\n");
+              reject(new Cancelled());
+            } else reject(err);
+          }),
+      );
+      // the input ended before an answer (stdin closed): nobody to ask — a moment later, so Ctrl-C stays the person's
+      rl.once("close", () => setImmediate(() => done(() => reject(new InputEnded()))));
+    });
+  }
+
   /** A question whose answer is not shown as it is typed (a password): kept as typed, spaces too. */
   async askSecret(question: string): Promise<string> {
     if (this.devicePreview) throw new DevicePreview({ kind: "computer", why: "question" });

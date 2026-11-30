@@ -439,7 +439,15 @@ nothing by itself; it can be deleted in the research". A Strom archive mirrors t
   people by itself; when it knows the research's entry the merge brought, it gives a step in the research's terminal
   `strom sync undo I…` with **Copy**, otherwise it points here. Until then the research brings the people back with
   its next version and the app offers them for removal ([A8.13](A8-merging-trees.md#A8.13)).
+- **From research 1.39.0:** a missing fact is reported („… no longer in it — …“) only where the app could have sent it:
+  - a birth and a person's residence with no date, place, value, cause, age, house, participants or source (a note
+    at most with the fact's status) the app does not send; their missing is no longer reported. A death of nothing
+    and any other empty fact the app sends, so their missing still means a deletion in the app;
+  - a graduation (GEDCOM `GRAD`), which the app keeps as **Education**, counts neither as a new education nor as a
+    deleted graduation;
+  - the value of a couple's residence, which the app keeps in the note, does not count as a note edited in the app.
 
+<!-- zdroj: research:a164e67c, ca288746 src/core/sync.ts bareFact (BARE_DROPPED BIRT, RESI; ne rodina; STATUS_WORDS lead/possible), planned fact.gone !bareFact, kindOf GRAD → EDUC, snapshotOfTree coupleResi · assets/lang/cs.json ui.sync.fact.gone · test/cli/sync-bare-facts.test.ts · CHANGELOG.md 1.39.0 „Sending the tree from the Strom app“ -->
 <!-- zdroj: research:src/core/sync.ts (v1.25.2) :1-19 „What the app no longer has is only reported“, gone :2355 · app:src/ui/research-removed-ui.ts :1-14 · strings.ts sync.notWrittenReport, conflict.person.* · CHANGELOG.cs.md 3.16.0 · 3.32.0: app:debf50cc src/ui/merge-history-ui.ts (resSent, resUndoStep / resUndoHelp), undoResearchStep (jen záznam I\d+), src/help/topics.ts:38 HELP_LINKS.mergeUndoResearch = 'S2.6' · strings.ts mergeWizard.resSent, resUndoStep, resUndoHelp, resUndoHelpLink, resComesBack, copy · research:src/commands/sync.ts:627 sync undo · spec 134 K9.3 -->
 
 <a id="S2.6.1"></a>

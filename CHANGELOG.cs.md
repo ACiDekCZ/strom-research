@@ -5,6 +5,74 @@
 Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou na
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases) (anglicky).
 
+## 1.39.0
+
+*1. 12. 2026 · patří k aplikaci Strom 3.34.0.*
+
+- **Deník výzkumu:** `strom diary` ukáže den po dni, nejnovější nahoře, na čem výzkum pracoval: u každého dne sezení,
+  hotové a odložené úkoly, nové osoby a údaje a cenu, hned pod tím několika větami, co se ten den našlo; pak každé
+  sezení – úkol lidskými slovy, linii, prohledanou knihu, archiv a snímky, výsledek (nalezeno, nic nenalezeno, čeká na
+  snímky), celý souhrn a další krok. `--day`, `--days`, `--line`; přerušené sezení to řekne, sezení přes půlnoc patří
+  ke dni, kdy začalo. Skládá se z toho, co výzkum už má, bez AI a bez zápisu; `--json` a most (`GET diary`) dávají
+  totéž aplikaci Strom.
+  Deník nabízí i prohlížení rodokmenu v menu.
+- **Snímky přes prohlížeč agenta tempem člověka:** u archivu, kde je povolena cesta „přes prohlížeč“ (třeba Acta
+  Publica Moravského zemského archivu), ukládá rozsah snímků, který úkol potřebuje, agent sám, jeden po druhém přes
+  `strom media save`, nikdy celou knihu – už nezůstává na ručním uložení. Tempo hlídá strom pro každý archiv napříč
+  sezeními i výzkumy: aspoň 5 s mezi snímky s malým náhodným přídavkem, nejvýš 20 za sebou a pak pauza 3 minuty,
+  nejvýš 120 za hodinu; nikdy rychleji ani víc, než dovolují podmínky archivu. Po hodinovém stropu agent dělá jinou
+  práci nebo úkol vrátí na později. Výchozí hodnoty jsou nastavením tohoto počítače (`browser.pace`, „5 120 20 180“),
+  vlastní pro jeden archiv přes `strom allow host <host> --pace/--per-hour/--burst`; obojí mění jen člověk. Žádný
+  prohlížeč připojený: úkol čeká na prohlížeč agenta a vrátí se sám, jakmile ten otevře stránku; připojených víc a žádný
+  na tomto počítači: jednou se zeptá, který, a odpověď se pro tento počítač zapamatuje (`browser.name`). Každý snímek
+  navíc agent ukládá rychleji a úsporněji: celý ukládací skript stromu už u každého snímku znovu nevypisuje; tempo
+  archivu zůstává stejné. Takovým prohlížečem je i prohlížeč Codexu v terminálu, stejně jako prohlížeč agenta v Chrome,
+  jakmile je v Codexu potvrzený hook stromu a doplněk prohlížeče Codexu má v terminálu svůj skill (návod pro agenta, jak
+  prohlížeč spustit); bez skillu (doplněk nainstalovaný aplikací ChatGPT ho tam nemá) a v samostatném běhu bez osobních
+  doplňků agenta Codex prohlížeč nemá, snímky uloží člověk a `strom doctor` to řekne.
+- **Víc v deníku a hledání v něm:** v `strom diary --json`, v mostu a v aplikaci Strom každý údaj říká, kde se našel
+  (záznam, jeho kniha a archiv, folio a snímek), údaj rodiny jmenuje oba partnery, údaje sloučené osoby jsou u té, do které se sloučila, čekající úkol říká, na co čeká
+  (snímky které knihy, dopis, rodina), a každé sezení vypíše prameny a vyprávění, které přidalo. `strom diary --from <den>`
+  dá období (most nejvýš 92 dní najednou), `--brief` jen počty, osoby, údaje a hledání; `strom diary --search <text>`
+  hledá v celém výzkumu – jména, místa, archivy, knihy, slova údaje nebo úkolu – a u 50 nejnovějších shod řekne den
+  a sezení. Most dává totéž aplikaci Strom (`GET diary/search`) a také historii změn za období (`GET log?since=&until=`),
+  s údajem, když období obsahuje víc, než vrátil.
+- **Snímek, z jehož uložení nic nebylo:** když skript, který ukládá snímek přes prohlížeč agenta, odpoví, že se nic
+  neuložilo (karta ukazovala jiný snímek nebo prohlížeč odpověď zadržel), agent ten snímek uloží znovu – úkol už nečeká
+  na povolení stahování; konec sezení vrátí úkol do fronty se snímky, které zbývají. Znovu zadané ukládání vynechá
+  snímky, které už jsou zaevidované, a řekne to. Stejně se bere snímek, o kterém předchozí verze řekla, že ho prohlížeč
+  zadržel, aniž věděla, co odpověděl skript: znovu ho uloží agent, na povolení stahování se nečeká.
+- **Zpět agentovi i víc z „Co čeká“:** web k prohlédnutí či ověření a jakékoli jiné čekání u archivu, kam smí
+  prohlížeč agenta – i dřív zapsané – se z „Co čeká“ vrátí agentovi, jakmile tam jeho prohlížeč dosáhne (prohlížeč
+  archivu jen ke čtení z obrazovky s tou poznámkou), jednotlivě i za celou skupinu archivu; agent už takové snímky či
+  stránky nenechá na člověku dřív, než tam zkusí svůj prohlížeč, a o odložené ostřejší kopii rozhodne sám.
+- **Snímky v dávkách, které strom řídí:** v prohlížeči agenta se řada snímků za sebou
+  (`strom media save --image 2-80`) ukládá v dávkách: agent jednou otevře stránku prvního snímku a opakuje jedno krátké
+  volání a strom načte stránku každého dalšího snímku uvnitř karty archivu v čase, který mu zamluvil – tempo archivu
+  zůstává stejné (aspoň 5 s mezi snímky, pauza po 20, nejvýš 120 za hodinu), společné se všemi ostatními sezeními
+  a výzkumy počítače, a nevyužitý čas se vrací. První snímek knihy jde sám na zkoušku, že ukládání tam funguje, pak
+  dávky po 5, 10 a 20; po jakémkoli problému po jednom snímku, dokud tři nepřijdou za sebou. Odmítnutí archivu, jeho
+  žádost o zpomalení, kontrola, zda je u počítače člověk, nebo přihlášení zastaví všechno hned. Chrome sám uloží
+  z jedné stránky jeden soubor: soubory dávky, které zadržel, se řeknou hned po první dávce i se svolením, které člověk
+  dá archivu jednou (stahování více souborů). Archiv, jehož stránky se uvnitř jeho karty neotevřou, ostatní agenti
+  a krátké řady jdou po jednom snímku jako dosud. Stránka, která mezitím
+  odejde na jiný web (vypršelé přihlášení, kontrola jinde), dávku ukončí: po jednom snímku, dokud nepřijdou tři, a archiv
+  se nikdy nebere jako ten, jehož stránky se uvnitř karty neotevřou. Více zadržených snímků se řekne jedním řádkem, s jedním příkazem pro
+  všechny po povolení.
+  Volání agenta, která ukládají snímky, už nejsou odmítnuta ani v jeho automatickém režimu a v režimu plných oprávnění, ani
+  v `strom run` a v rozhovoru spuštěném ze stromu; v těch dvou jsou volání dávky navíc mnohem kratší. Ukládání přerušené
+  uprostřed (běh zastavený ručně) převezme příští sezení agenta samo.
+  `strom media save --image 1-4` s jednou adresou bez `{n}` řekne přesné tvary (jedno `--at` pro každý snímek, nebo
+  `{n}` tam, kde je v adrese číslo snímku); `--recordset` jen když se strom ptá, která kniha. V dávkách jdou i rozsahy s mezerou (`--image 1-5,62-66`), s jedním `--at`
+  pro každý snímek nebo s jednou adresou s číslem, jak ho píše archiv (`{n*10:5}` pět číslic krát 10, `{n-1}` o jedno méně).
+- **Instalace a `strom update` za běhu:** na Macu bez gitu se průvodce na git podívá před první otázkou a počká na
+  okno Applu, které ho instaluje; jakmile git je, pokračuje sám, bez gitu skončí s cestou dál. Po průvodci instalátor
+  řekne, že příkaz strom funguje v novém okně, a jak se spouští v tomto. `strom update` za běhu řekne, ve kterém výzkumu běh pokračuje na předchozí verzi, dokud se nespustí znovu; ta
+  verze zůstane nainstalovaná, dokud běh neskončí.
+- **Poslání stromu z aplikace Strom:** narození nebo bydliště bez data, místa a zdroje, které aplikace neposílá, se už
+  nehlásí jako „už v něm není“; absolvování, které aplikace vede jako vzdělání, se už nevrací jako nové vzdělání
+  a bydliště páru vedené v poznámce aplikace jako úprava v aplikaci.
+
 ## 1.38.0
 
 *29. 11. 2026 · patří k aplikaci Strom 3.33.0.*

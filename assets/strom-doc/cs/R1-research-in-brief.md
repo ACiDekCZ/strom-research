@@ -43,6 +43,7 @@ podmínka, kterou nastavil člověk (například tempo týdenního limitu předp
 - Výzkum může být i jen **Archiv Stromu**, na kterém agent nepracuje: [R7.8](R7-when-the-agent-works.md#R7.8).
 - Podrobně: [R7](R7-when-the-agent-works.md).
 - Kde se s agentem mluví (terminál, aplikace Claude nebo ChatGPT) a co strom kde hlídá: [R12](R12-where-the-agent-works.md).
+- Co sezení den po dni našla a co zůstává otevřené: `strom diary` ([R1.11](#R1.11)).
 
 <!-- zdroj: research:src/commands/run.ts · assets/method/core.md „The time is strom's to say“ -->
 
@@ -244,3 +245,75 @@ co je text a co je příkaz k opsání. Smysl nese tvar, ne barva.
 - **Platí od:** výzkum 1.38.0
 
 <!-- zdroj: research:0a1e3780, a9b88a54, ccb2942f, 99d46a56 src/cli/screen.ts (Role, SGR key 1, crumb 2, crumbLast 1, heading 1, dim 2, command 36, ok 32, err 31; MAX_WIDTH 100, MIN_WIDTH 60, widthOf; oldConsole, asciiMarks ✓→+ ✗→x; terminalStyle: tty, NO_COLOR, FORCE_COLOR 0/false, TERM dumb, agent; commandLine „$ “; optionLines LABEL_MAX 40; crumbLine CRUMB_MAX 32) · src/cli/context.ts choose (ui.choose.enter, details → [?] ui.details) · cs.json ui.choose.enter, ui.details · test/fixtures/screens/menu-cs-80.txt, waiting-cs-80.txt · CHANGELOG.cs.md 1.38.0 „Přehlednější menu v terminálu“ · dirigent:spec/144 K1–K4, K7 -->
+
+<a id="R1.11"></a>
+## R1.11 Deník výzkumu: `strom diary`
+
+`strom diary` ukáže den po dni, nejnovější nahoře, na čem výzkum pracoval: kde se hledalo, co se našlo a co zůstává
+otevřené. Skládá se jen z toho, co výzkum už má zapsané (sezení, jejich hledání a záznam změn): bez AI, nic
+nezapisuje a nic nestojí.
+
+- **Den:**
+  - první řádek: datum, počet sezení, hotové a odložené úkoly, nové osoby a nové údaje; když sezení uvedla cenu, i
+    cena dne („+“, když ji některé sezení neuvedlo);
+  - pod ním dvě až čtyři věty: koho se práce týkala (u sezení bez úkolu osoba jeho linie; když nikdo, „Sezení bez
+    úkolu o konkrétní osobě: n.“), co se našlo (nové osoby a první tři nové údaje) nebo „Nic nového se nenašlo.“,
+    co se marně hledalo a co zůstává otevřené (další krok posledního sezení každé linie, jejíž úkol není hotový,
+    nejvýš dva, a kolik sezení čeká na snímky). Jmen je ve větě nejvýš tři, zbytek počtem („a další (n)“).
+- **Sezení:** pod dnem každé zvlášť, podle linie a pak podle času:
+  - čas začátku a konce, linie (u sezení bez linie, třeba ve starším výzkumu, „bez linie“), cena sezení, když ji
+    uvedlo;
+  - úkol lidskými slovy, ne jen jeho číslo, a jak dopadl: **hotovo**, **odloženo**, **čeká**, **pokračuje příště**,
+    **zrušeno**, **probíhá**;
+  - každé hledání: otázka, kniha s archivem, snímky a jak dopadlo (**nalezeno**, **nic nenalezeno**, **nalezeno
+    zčásti**, **nerozhodnuto**);
+  - nové osoby se svými roky a nové údaje s datem, místem a stupněm jistoty; údajů nejvýš pět, zbytek počtem;
+  - výsledek: **nalezeno** (nová osoba, nový údaj nebo hledání s nálezem i částečným), **čeká na snímek** (úkol
+    čeká na snímky), **nenalezeno** (jen hledání bez nálezu); u sezení bez hledání a bez nálezu žádný;
+  - souhrn sezení celý, ne zkrácený; sezení, které skončilo bez souhrnu, má „Přerušeno, bez zápisu.“, běžící
+    „Stále probíhá.“;
+  - další krok.
+- **Jen v `--json` a pro aplikaci** (výpis v terminálu je nemá):
+  - u nového údaje, kde se našel: pramen, kniha, archiv, folio a snímek. Údaj rodiny jmenuje oba partnery. Údaj
+    osoby, která se potom sloučila s jinou, stojí u té, do níž se sloučila;
+  - u úkolu, který ještě čeká, na co čeká: snímky (kniha a které snímky), odpověď na dopis (komu), odpověď
+    z rodiny, web, kontrola, povolení, prohlížeč agenta nebo jiné;
+  - prameny a příběhy, které sezení přidalo (u příběhu název, rozepsaný nebo hotový a o kom), a jejich počty
+    u dne.
+- **Období:** `--from <YYYY-MM-DD>` je první den období, které končí dnem `--day`; místo `--days`, obojí najednou
+  nejde. Období má nejvýš 366 dní. `--brief` dá jen počty dnů, osoby, údaje a hledání, bez vět dne, souhrnů,
+  dalších kroků a nálezů hledání: pro dlouhé období.
+- **Hledání v celém výzkumu:** `strom diary --search <text>` hledá bez ohledu na den a linii:
+  - najde jen osoby, údaje, hledání a úkoly, které sezení agenta přidalo nebo na nich pracovalo; import a ruční
+    úpravy ne;
+  - osobu podle jména; údaj podle druhu, data, hodnoty, místa, čísla domu, popisu, příčiny, citovaného pramene,
+    knihy a archivu (jméno osoby jen spolu se slovem údaje, samotné jméno najde osobu); hledání podle otázky,
+    knihy, míst a příjmení; úkol podle textu a knih;
+  - musí sedět každé slovo, bez ohledu na velká písmena a diakritiku. Text má 1–200 znaků a aspoň jedno písmeno
+    nebo číslici;
+  - řádek shody: den · druh (**osoba**, **údaj**, **hledalo se**, **úkol**): text, u osoby její číslo. Nejnovější
+    nahoře, nejvýš 50 („Jen nejnovějších 50: další slova hledání zúží.“); nic: „V sezeních výzkumu nic
+    nenalezeno.“
+- **Most pro aplikaci:** deník dne nebo nejvýš 31 dní zpět, období od–do nejvýš 92 dní najednou a stručný tvar
+  jako `--brief`; hledání v celém výzkumu jako `--search`. Záznam změn za zvolené období (pohled **Změny**,
+  [S4.1.9](S4-research-from-the-app.md#S4.1.9)) dá nejvýš 500 nejnovějších změn a řekne, když jich období má víc.
+  Výzkum bez agenta deník ani hledání nenabízí.
+- **Hranice:**
+  - den je den podle hodin tohoto počítače. Sezení přes půlnoc patří ke dni, kdy začalo; jeho zápisy z dalších dnů
+    se počítají nejvýš 2 dny;
+  - čtou se jen záznamy dnů, na které se příkaz ptá, takže výzkum s tisíci sezení odpoví na jeden den stejně rychle
+    jako malý;
+  - dny bez sezení výpis vynechá. Když nemá sezení žádný ze dnů, řekne to („Dne … žádné sezení.“) a ukáže poslední
+    den s prací i s příkazem, který ho vypíše (`strom diary --day 2026-11-18`);
+  - Archiv Stromu ([R7.8](R7-when-the-agent-works.md#R7.8)) deník nevede: příkaz řekne, že data přicházejí z
+    aplikace Strom;
+  - texty jsou v jazyce výzkumu (`--lang` jiný); `--json` dává totéž s čísly záznamů pro program a aplikaci Strom.
+- **Ovládání:** terminál: `strom diary` (dnešek); `--day <YYYY-MM-DD|today|yesterday>` poslední ukázaný den
+  (výchozí dnes); `--days <n>` kolik dní zpět od něj (výchozí 1, nejvýš 366); `--line <G…>` jen sezení jedné linie;
+  `--from <YYYY-MM-DD>`; `--brief`; `--search <text>`; `--json`. Příkaz je v nápovědě pro člověka
+  (`strom help --human`). V menu výzkumu je poslední položkou „Prohlížet rodokmen: …“: „Deník výzkumu (na čem se
+  pracovalo, den po dni)“ ukáže dnešek jako `strom diary`; v Archivu Stromu tam není. Aplikace: oddíl **Deník**
+  v **Přehledu výzkumu** ([S4.1.9](S4-research-from-the-app.md#S4.1.9)).
+- **Platí od:** výzkum 1.39.0
+
+<!-- zdroj: research:6d54d6b5, 90cd53ea src/commands/diary.ts (MAX_DAYS 366, FACTS 5, --day today|yesterday|YYYY-MM-DD, --days, --line resolveResearch, actsAsArchive → ui.diary.archive, ui.diary.none.day/none.days, ui.diary.last; cost „+“ costPartial) · src/core/diary.ts (localDay, session.start ve dni = jeho den, AFTER_MS 2 dny, OpsReader jen složky dnů, lineOf: vlastní linie nebo linie úkolu, OUTCOME_OPS, result found|waiting-images|not-found|none, interrupted, about: úkol nebo focus linie, daySummary NAMES 3, vain cut 80, next cut 140 nejvýš 2, images; lastWorkDay; diaryAsked DIARY_DAYS_MAX 31) · src/cli/help.ts HUMAN_COMMANDS diary · cs.json ui.diary.*, ui.help.cmd.diary · CHANGELOG.cs.md 1.39.0 „Deník výzkumu“ · dirigent:spec/142 K1.1–K1.5 · research:04be7cd0, 163bab5b, 9a619ca4 src/core/diary.ts (DiaryWhere source, book, archive, folio, image; DiaryFact partners; liveOwner sloučení; task.awaits kind images|letter|family|web|check|permission|other|browser, book, pages, to; sources, stories title status about; briefDay; daysBetween; diaryAsked DIARY_DAYS_MAX 31, DIARY_RANGE_MAX 92 ?from ?to ?brief) · src/commands/diary.ts (--from s --days ne, MAX_DAYS 366; --brief; --search DIARY_SEARCH_LONGEST 200; entryText bez where, awaits, sources, stories) · src/core/diarysearch.ts (DIARY_SEARCH_MAX 50, searchWords foldText, jen sezení agenta, hits newest first) · src/core/live.ts GET diary/search, logPeriodAsked ?since ?until LOG_MAX 500 cut, BRIDGE_FEATURES diary.range, diary.search, log.since, AGENT_FEATURES diary, diary.range, diary.search · cs.json ui.diary.search.* · research:43899c4a src/cli/menu.ts browse (ui.browse.diary, ne v archivu) · cs.json ui.menu.browse, ui.browse.diary · CHANGELOG.cs.md 1.39.0 „Víc v deníku a hledání v něm“ -->

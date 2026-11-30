@@ -452,7 +452,7 @@ test("an OpenSeadragon viewer on the page that strom cannot reach: said so, with
     const r = await tab({ draws: () => true, held: "none", url });
     assert.equal(
       r.line,
-      `strom: an OpenSeadragon viewer is on this page, but strom cannot reach it (not on the page's window, not held where strom looks) — nothing saved. T0007 waits for image 7 already: tell the user, in one sentence in the research language, which image of which book is needed and its link (${url}); the person saves it in their own browser — the viewer's own download button if it has one, else a screenshot of the image — into the task's folder of the inbox (strom task show T0007 names it). Never fetch the image's file yourself, never another image of the book; go on with other work — strom media add --inbox --waiting takes it once it is there`,
+      `strom: an OpenSeadragon viewer is on this page, but strom cannot reach it (not on the page's window, not held where strom looks) — nothing saved. T0007 waits for image 7 already: tell the user, in one sentence in the research language, which image of which book is needed and its link (strom task show T0007 gives it); the person saves it in their own browser — the viewer's own download button if it has one, else a screenshot of the image — into the task's folder of the inbox (strom task show T0007 names it). Never fetch the image's file yourself, never another image of the book; go on with other work — strom media add --inbox --waiting takes it once it is there`,
     );
     assert.deepEqual(r.saved, []);
     assert.deepEqual(r.used, []);

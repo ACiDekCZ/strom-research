@@ -26,7 +26,7 @@ import { appMarkFromInstall, linkFiles, linkHandlerState, linkOwner, linksTakeab
 import { configDir, desktopDir, isolated, noLinks } from "../core/paths.ts";
 import { chooseHistory, ensureShared, historySuggested, markHistoryAsked, setTreeSetting } from "../commands/setup.ts";
 import { moveHome, planMove, planUseExisting, repointSettings, researchHome, sameFolder, useExistingHome, type UsePlan } from "../core/relocate.ts";
-import type { StromError } from "../core/errors.ts";
+import { StromError } from "../core/errors.ts";
 import type { TreeConfig } from "../core/model.ts";
 import { adoptSeal, foundTrees, offerAdopt } from "./seal.ts";
 import { knownTreesIn, Tree } from "../core/tree.ts";
@@ -74,6 +74,17 @@ async function wizardSteps(ctx: Context, opts: { research?: boolean }): Promise<
   out(ui(lang, first ? "ui.setup.welcome" : "ui.setup.again"));
   out();
 
+  // 0. Git, before the first question (strom doctor --fix does the same): no research without it, so the wizard goes
+  // no further until it is here — never on to the agent and the tree's name to fail there (K060). Nothing saved yet:
+  // strom starts the wizard again.
+  const git = gitVersion(ctx.env);
+  if (git) out(ui(lang, "ui.setup.git.ok", { version: git }));
+  else {
+    out(ui(lang, "ui.setup.git.missing"));
+    if (!(await fixGit(ctx, out))) throw new StromError("the setup stops here: a research needs git", { code: "setup.git", hint: "strom   (the setup again, once git is installed)" });
+    out();
+  }
+
   // 1. Language — everything after is in it.
   for (;;) {
     const a = (await ctx.ask(ui(lang, "ui.setup.lang"), lang)).toLowerCase();
@@ -120,14 +131,6 @@ async function wizardSteps(ctx: Context, opts: { research?: boolean }): Promise<
   fs.mkdirSync(home, { recursive: true });
   fs.mkdirSync(s.trees()!.value, { recursive: true });
   ensureShared(s.shared()!.value);
-
-  // 3. Git (strom doctor --fix does the same).
-  const git = gitVersion(ctx.env);
-  if (git) out(ui(lang, "ui.setup.git.ok", { version: git }));
-  else {
-    out(ui(lang, "ui.setup.git.missing"));
-    await fixGit(ctx, out);
-  }
 
   // 4. The AI agent — its CLI or its desktop app — and where the person talks with it. Installed from the Strom app
   // (STROM_FROM_APP) with an agent here: the research with it suggested, an archive the other choice (Milan's

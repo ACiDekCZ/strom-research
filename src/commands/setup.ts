@@ -25,7 +25,7 @@ import { detectAgent, isAgent, withoutAgentMarks } from "../core/which.ts";
 import { agentName, sandboxHere, writeProblems } from "../core/writable.ts";
 import { agentInAncestry } from "../core/trust.ts";
 import { agentsHere, DESKTOP_APPS, inDesktopApp, whereToTalk } from "../core/apps.ts";
-import { codexHookState } from "../core/codexhook.ts";
+import { codexBrowserSkill, codexHookState } from "../core/codexhook.ts";
 import { codexInChatgptApp } from "../core/browserhelp.ts";
 import { setupWizard } from "../cli/wizard.ts";
 import { holdsPath, insideProgram, installation, lastingLauncher, replacedHolding, shimNeedsCodePage, stromLauncher } from "../core/self.ts";
@@ -51,8 +51,8 @@ import { backupBefore, backupSaid, lastBackupLine } from "../cli/backups.ts";
 import { BACKUP_SAID_DAYS, lastBackup, type BackupRecord } from "../core/backup.ts";
 import { planMove, planUseExisting, researchHome, sameFolder, useExistingHome, type UsePlan } from "../core/relocate.ts";
 import { knownTreesIn } from "../core/tree.ts";
-import { parseArchivePace } from "../core/terms.ts";
-import { HUMAN_PACE } from "../core/net.ts";
+import { parseArchivePace, parseBrowserPace } from "../core/terms.ts";
+import { BROWSER_PACE, HUMAN_PACE } from "../core/net.ts";
 import { appOpensLinks, appUrlSetting, researchUrl, stromAppUrl, stromAppState } from "../core/stromapp.ts";
 import { isInstalled } from "../agents/global.ts";
 import { offerLinks, shortcutName } from "../cli/wizard.ts";
@@ -280,7 +280,7 @@ const FIX = "strom doctor --fix";
 
 /** Everything strom needs and has on this computer, in the user's language. */
 /** The checks of the agents: what they are, know, may do, where the person talks with them, their model and browser. */
-const AGENT_CHECKS = new Set(["agent", "cli", "login", "knows", "where", "level", "model", "views", "codex", "chatgptapp", "codexhooks", "desktop", "browser", "remote", "fence", "tuneworse", "web", "shim", "floor"]);
+const AGENT_CHECKS = new Set(["agent", "cli", "login", "knows", "where", "level", "model", "views", "codex", "chatgptapp", "codexhooks", "codexbrowser", "desktop", "browser", "remote", "fence", "tuneworse", "web", "shim", "floor"]);
 
 /** What doctor says of an isolated installation: its folder — a second one with a command of its own: the command and its links too. */
 function secondLine(ctx: Context, t: (key: UIKey, values?: Record<string, string | number>) => string): string {
@@ -570,6 +570,9 @@ function diagnoseInto(
   // Claude's app without Claude Code in the terminal: its conversation has Claude in Chrome, a run of strom's
   // (strom run) does not — said beside the extension found
   const appOnly = chosen === "claude" && appWithoutCli("claude", ctx.env) ? t("ui.doc.browser.apponly", { app: DESKTOP_APPS.claude!.name, cli: PROFILES.claude!.name }) : "";
+  // Codex: strom run without the person's add-ons (agent.addons off, the default) starts Codex without its browser
+  // (runners/codex.ts CODEX_CLEAN) — said beside the browser ready, as for Claude's app
+  const codexAlone = chosen === "codex" && !ctx.settings.agentAddons(tree) ? t("ui.doc.browser.codexaddons") : "";
   const shared = ctx.settings.shared()?.value;
   const viaBrowser = shared ? timed("doctor.browser", () => browserConnectors(ctx.env, shared)) : [];
   if (viaBrowser.length) {
@@ -589,7 +592,7 @@ function diagnoseInto(
     if (s.state === "agent-without-browser") add("browser", "warn", t("ui.doc.browser.archives.agent", { names, agent: PROFILES[chosen]?.name ?? chosen }), found.includes("claude") ? "strom agents use claude" : undefined);
     else if (s.state === "no-extension") add("browser", "warn", t("ui.doc.browser.archives.noext", { names }), CLAUDE_IN_CHROME_URL);
     else if (only.some((a) => !a.permitted)) add("browser", "warn", t("ui.doc.browser.archives.permission", { names: only.filter((a) => !a.permitted).map((a) => a.title ?? a.host).join(", ") }));
-    else add("browser", "ok", t("ui.doc.browser.archives.ok", { names }) + appOnly);
+    else add("browser", "ok", t("ui.doc.browser.archives.ok", { names }) + appOnly + codexAlone);
   }
   // A level strom keeps stricter than strom's list of the archive's terms (its floor: a downloader or a research's record
   // read it so once) shuts the agent's browser there and keeps its images by hand — said, with what holds it and who
@@ -632,6 +635,13 @@ function diagnoseInto(
     add("codexhooks", fine ? "ok" : "warn", t(`ui.doc.codexhooks.${state}` as UIKey), fine && state !== "missing" ? undefined : fix);
     checks.at(-1)!.code = `codex.hooks.${state}`;
     if (chatgptApp) checks.at(-1)!.label = t("ui.doc.codexhooks.terminal");
+    // its hooks confirmed, yet Codex in the terminal drives its browser only with its browser plugin's skill (installed
+    // by the ChatGPT app, the plugin may come without one): said, the images then saved by the person (strom doc R12.5)
+    const skill = state === "trusted" && !chatgptApp ? codexBrowserSkill(ctx.env) : "skill";
+    if (skill !== "skill") {
+      add("codexbrowser", skill === "no-skill" ? "warn" : "ok", t(skill === "no-skill" ? "ui.doc.codexbrowser.noskill" : "ui.doc.codexbrowser.off"), skill === "no-skill" ? "strom doc R12.5" : undefined);
+      checks.at(-1)!.code = `codex.browser.${skill}`;
+    }
   }
 
   // For a person: the shortcut on the desktop, the Strom app.
@@ -1007,6 +1017,9 @@ register({
       const r = spawnSync(command, [...args, "live", "start", "--current", "--json"], { cwd: k.root, env: { ...(ctx.env as NodeJS.ProcessEnv), STROM_TREE: k.root }, stdio: "ignore", windowsHide: true, timeout: 60_000 });
       if (r.status === 0) bridges++;
     }
+    // work under way that goes on with the version it started with, one sentence a research (found 2026-11-29: a run
+    // went on with the version before and nothing said so)
+    const goesOn = stillOn(ctx, done.version);
     return {
       text: lines(
         newer ? t("ui.update.done", { version: done.version, previous: VERSION }) : undefined,
@@ -1014,9 +1027,18 @@ register({
         newer ? t("ui.update.whatsnew", { url: whatsNewUrl(done.version, channel, lang) }) : undefined,
         done.node ? t("ui.update.node.done", done.node) : undefined,
         bridges ? t("ui.update.bridges", { n: bridges }) : undefined,
-        stillWorking(ctx).length ? t("ui.update.busy.went", { previous: VERSION, version: done.version }) : undefined,
+        ...goesOn.map((w) => t("ui.update.busy.stays", { name: w.name, work: busyWords(lang, w.busy), version: w.versions.join(", ") })),
       ),
-      data: { previous: VERSION, version: done.version, updated: true, ...(done.node ? { node: done.node } : {}), bridges, ...extra, ...(backup ? { backup: { path: backup.path, bytes: backup.bytes } } : {}) },
+      data: {
+        previous: VERSION,
+        version: done.version,
+        updated: true,
+        ...(done.node ? { node: done.node } : {}),
+        bridges,
+        ...(goesOn.length ? { work: goesOn.map((w) => ({ tree: w.name, versions: w.versions, ...w.busy })) } : {}),
+        ...extra,
+        ...(backup ? { backup: { path: backup.path, bytes: backup.bytes } } : {}),
+      },
     };
   },
 });
@@ -1037,10 +1059,18 @@ function workUnderWay(ctx: Context): { name: string; root: string; busy: Busy }[
   return out;
 }
 
-/** workUnderWay, never an error (said after the update). */
-function stillWorking(ctx: Context): { name: string }[] {
+/**
+ * After the update to `version`: the researches whose work under way goes on with another version until it is started
+ * again (a run's or a conversation's strom pinned its version: core/self.ts putShim), each with the versions its
+ * workers say (a worker of a strom before 1.25 says none: the one that ran until now). What works with the new one
+ * already, or only through the research's shim (a conversation strom did not start), is not said. Never an error.
+ */
+function stillOn(ctx: Context, version: string): { name: string; busy: Busy; versions: string[] }[] {
   try {
-    return workUnderWay(ctx);
+    return workUnderWay(ctx).flatMap((w) => {
+      const versions = [...new Set(otherVersionsAtWork(w.root, version).map((v) => v || VERSION))].filter((v) => v !== version);
+      return versions.length ? [{ name: w.name, busy: w.busy, versions }] : [];
+    });
   } catch {
     return [];
   }
@@ -1250,6 +1280,7 @@ const FALLBACKS: Record<string, (s: Context["settings"], tree: TreeConfig | unde
   mode: () => "research",
   updates: () => "check",
   "archive.pace": () => "auto",
+  "browser.pace": () => "auto",
   "read.app": () => "auto",
   "live.idleMinutes": () => DEFAULT_LIVE_IDLE_MINUTES,
   "task.hold": (s) => s.holdMinutes("task.hold"),
@@ -1989,6 +2020,28 @@ async function setUserSetting(ctx: Context, key: string, value: string | number 
       value === undefined ? "strom config unset archive.pace" : `strom config set archive.pace "${value}"`,
       "archive.pace",
       ui(ctx.uiLang(), "ui.consent.archive.pace", { seconds: secondsIn(ctx.uiLang(), pace.minIntervalMs), n: pace.perHour }),
+    );
+  }
+  // A person's pace for the images the agent's browser saves: theirs alone, faster or slower — never the agent's.
+  if (key === "browser.pace" && value !== (s.config.browserPace ?? undefined)) {
+    const p = typeof value === "string" && value !== "auto" ? parseBrowserPace(value) : undefined;
+    const pace = p ?? BROWSER_PACE;
+    const lang = ctx.uiLang();
+    const run = pace.burst && pace.burstPauseMs ? ui(lang, "ui.pace.burst", { n: pace.burst, seconds: secondsIn(lang, pace.burstPauseMs) }) : ui(lang, "ui.pace.noburst");
+    ctx.requireHuman(
+      `Set the pace for the images the agent's browser saves: at least ${pace.minIntervalMs / 1000} s apart, at most ${pace.perHour} an hour from one archive, ${pace.burst ? `at most ${pace.burst} in a row, then ${pace.burstPauseMs! / 1000} s` : "no limit in a row"}?`,
+      value === undefined ? "strom config unset browser.pace" : `strom config set browser.pace "${value}"`,
+      "browser.pace",
+      ui(lang, "ui.consent.browser.pace", { seconds: secondsIn(lang, pace.minIntervalMs), n: pace.perHour, run }),
+    );
+  }
+  // Which browser the agent drives where several are connected: another computer's may be somebody's at work — the person's alone.
+  if (key === "browser.name" && value !== (s.config.browserName ?? undefined)) {
+    ctx.requireHuman(
+      value === undefined ? "Forget the browser the agent uses (it asks again)?" : `Let the agent use the browser "${value}" when several are connected?`,
+      value === undefined ? "strom config unset browser.name" : `strom config set browser.name "${value}"`,
+      "browser.name",
+      ui(ctx.uiLang(), value === undefined ? "ui.consent.browser.name.unset" : "ui.consent.browser.name", { name: String(value ?? "") }),
     );
   }
   // Which Claude Code folder — whose login, which subscription pays — is the person's alone, never an agent's.

@@ -162,7 +162,8 @@ test("a range saved: the images the task needs at the limiter's slots (a person'
     assert.deepEqual(r.json.images.map((i: { n: number }) => i.n), [3, 4, 5, 6, 7]);
     assert.deepEqual(r.json.images.map((i: { file: string }) => i.file), [3, 4, 5, 6, 7].map((n) => named(w, "T0001", n)));
     const at = r.json.images.map((i: { at: string }) => Date.parse(i.at));
-    for (let i = 1; i < at.length; i++) assert.ok(at[i] - at[i - 1] >= 10_000, `${at[i] - at[i - 1]} ms apart`);
+    // the agent's browser at a person's pace (browser.pace, default 5 s apart, a random part on top of each pause): never sooner
+    for (let i = 1; i < at.length; i++) assert.ok(at[i] - at[i - 1] >= 5_000 && at[i] - at[i - 1] <= 7_000, `${at[i] - at[i - 1]} ms apart`);
     assert.equal(r.json.rest, "8-9");
     assert.equal(r.json.then, "strom media add --inbox --waiting");
     assert.match(r.json.script, /window\.__stromResume/);
@@ -177,7 +178,7 @@ test("a range saved: the images the task needs at the limiter's slots (a person'
     assert.equal(waiting.awaits.images, "3–9");
     // given again right after: the limiter's slots after those of the first
     const again = await w.ok(["media", "save", "T1", "--images", "3-7", "--at", BOOK(RANGE, 11), "--json"], { env: CLAUDE });
-    assert.ok(Date.parse(again.json.images[0].at) >= at.at(-1) + 10_000, "after the first range's slots");
+    assert.ok(Date.parse(again.json.images[0].at) >= at.at(-1) + 5_000, "after the first range's slots");
 
     // the five files come: taken — the task waits for the rest, the same command gives it
     for (const n of [3, 4, 5, 6, 7]) settled(path.join(downloads, `${named(w, "T0001", n)}.jpg`), n);
@@ -305,7 +306,8 @@ test("one image at a time (--image n) as before, beside the consent to a range: 
     const before = await w.ok(["media", "save", "T1", "--image", "4", "--at", `${BOOK(RANGE, 11)}?n=4`, "--json"], { env: CLAUDE });
     await w.ok(["allow", "archive", RANGE, "--range"], { tty: true });
     const after = await w.ok(["media", "save", "T1", "--image", "4", "--at", `${BOOK(RANGE, 11)}?n=4`, "--json"], { env: CLAUDE });
-    assert.deepEqual(Object.keys(after.json).sort(), ["file", "image", "recordset", "script", "task", "then", "url", "waits"]);
+    // call: the short call of Claude Code (1129)
+    assert.deepEqual(Object.keys(after.json).sort(), ["call", "file", "image", "recordset", "script", "task", "then", "url", "waits"]);
     const strip = (s: string) => s.replace(/"until":\d+/gu, "");
     assert.deepEqual({ ...after.json, script: strip(after.json.script) }, { ...before.json, script: strip(before.json.script) });
     assert.doesNotMatch(after.json.script, /__stromRange/);

@@ -20,7 +20,7 @@ dauerhaft.
 - [R6 Wartet auf Bearbeitung](R6-awaiting-action.md): was die Forschung vom Menschen braucht und wo es erledigt wird
 - [R7 Wann und wie lange der Agent arbeitet](R7-when-the-agent-works.md): Sitzungen, Zeitlimit, Bedingung des Laufs, Limit des Abonnements
 - [R8 Einträge in Scans finden und lesen](R8-reading-scans.md): Buch, Bilder über einen Downloader, Leser, eigenes Lesen, Erfassen eines Fundes und Sicherheit
-- [R9 Archive: was der Agent darf und was der Mensch tut](R9-archives.md): Arten von Archiven, Erlaubnis, Browser des Agenten, Warten auf Bilder, was der Mensch tut
+- [R9 Archive: was der Agent darf und was der Mensch tut](R9-archives.md): Arten von Archiven, Erlaubnis, Browser des Agenten, Stapel von Bildern, Warten auf Bilder, was der Mensch tut
 - [R10 Personen: Identifizierung, Namen und Hypothesen](R10-people-and-hypotheses.md): Namensvettern, Zusammenführen zweier Einträge, Hypothesen, eine Familie außerhalb des Stammbaums, Namen einer Person
 - [R11 Unterlagen vom Benutzer](R11-material-from-the-user.md): Dateien und Texte vom Benutzer, Urkunde und Hinweis, ein übernommener Stammbaum, ein Stapel aus der App
 - [R12 Wo der Agent arbeitet und was strom überwacht](R12-where-the-agent-works.md): Terminal, die Apps Claude, ChatGPT (Codex) und OpenCode, Antigravity und Grok Build, selbstständiger Lauf: was strom wo überwacht und was der Mensch tut
@@ -49,7 +49,7 @@ dauerhaft.
 - [S1 Verbindung von App und Forschung](S1-connecting-app-and-research.md): Brücke der Forschung, Arten von Stammbäumen, Live verfolgen, Versionen
 - [S2 Änderungen aus der App in der Forschung](S2-edits-from-the-app.md): wann und was gesendet wird, was die Forschung schreibt (auch die Reihenfolge der Ehen) und was sie nicht übernimmt
 - [S3 Was die Forschung weiß](S3-what-the-research-knows.md): Widersprüche, Hypothesen, Durchsucht, Häuser, Gruppierung und Über der Person in der App
-- [S4 Forschung aus der App gesteuert](S4-research-from-the-app.md): Panel und Forschungsübersicht, Warteschlange, Linien, Aktionen ins Terminal
+- [S4 Forschung aus der App gesteuert](S4-research-from-the-app.md): Panel und Forschungsübersicht, Forschungstagebuch, Warteschlange, Linien, Aktionen ins Terminal
 - [S5 Forschung von einem anderen Gerät](S5-phone.md): ein Telefon, ein Tablet oder ein weiterer Computer im Heimnetz mit der Forschung in der Strom-App; Einschalten, Koppeln, was vom Gerät aus geht, der Agent, ohne Verbindung, Aktualisierung, Datenschutz; die Seite des Telefons
 - [S6 Stammbaum aus einem anderen Programm](S6-tree-from-another-program.md): ein Stammbaum aus MyHeritage, Gramps, FamilySearch und Windows-Programmen: was geladen wird, Zuverlässigkeitsmarken, Angaben aus dem Stammbaum als Hinweise, die Karte Wie weiter, Sicherungen, Export zurück, wiederholter Import, die E-Mail einer Person als Kontakt, Angaben aus dem Stammbaum auch in der Forschung ○○ und die Frage „Stammt das aus einem Stammbaum?“
 - [S7 Zuverlässigkeit von Angaben und Prüfung an den Originalen](S7-reliability-and-verification.md): Marken an Angaben und auf dem Kärtchen, Prüfen an einer Angabe, bei einer Person und im Baum, Prüfung in der Warteschlange der Forschung, Anhand des Scans bestätigen, was mit der Brücke geht und was ohne sie

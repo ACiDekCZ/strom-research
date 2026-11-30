@@ -338,7 +338,7 @@ was auf den Menschen wartet, Funde und Linien. Der Stammbaum wird erst auf das T
   - die Person zu den Fotos wird in der Forschung am Computer gesucht (höchstens 8 Personen), und der Stammbaum wird
     dafür nicht geladen.
 - **Bedienung:** Telefon: untere Leiste **Forschung | Familie | (+) | Tabelle | Mehr** (**Nachkommen** unter
-  **Mehr**); **Verlauf und Warteschlange**; Linie **Nach oben**, **Nach unten**, **An den Anfang**, **Linie
+  **Mehr**); **Tagebuch und Warteschlange** (bis App 3.33.0 **Verlauf und Warteschlange**); Linie **Nach oben**, **Nach unten**, **An den Anfang**, **Linie
   beenden**, **Fortsetzen**; (+) **Foto aufnehmen**, **Aus der Galerie**, **Datei** → **Person zu den Fotos**.
 - **Gilt seit:** Forschung 1.38.0, App 3.33.0
 

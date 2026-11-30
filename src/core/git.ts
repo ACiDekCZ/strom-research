@@ -175,7 +175,7 @@ function git(cwd: string, args: string[], input?: string): string {
 
 export function gitInstallHint(platform: NodeJS.Platform = process.platform): string {
   if (platform === "linux") return "git from the system's package manager, e.g. sudo apt install git  /  sudo dnf install git";
-  return "strom doctor --fix installs it";
+  return "strom doctor --fix   (installs git)";
 }
 
 export function gitMissingError(platform: NodeJS.Platform = process.platform): StromError {

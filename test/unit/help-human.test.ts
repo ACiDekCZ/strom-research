@@ -26,3 +26,21 @@ test("the Polish help speaks in the infinitive, never to the person in the imper
   const said = Object.keys(pl).filter((k) => k.startsWith("ui.help.") && imperative.test(pl[k]!));
   assert.deepEqual(said, []);
 });
+
+test("1130 V4b: no help text carries a placeholder left unfilled (${…} in a plain string: strom help media save said \"up to ${BATCH_MAX}\")", () => {
+  const left: string[] = [];
+  for (const c of commands()) {
+    const texts = [c.summary, c.description ?? "", ...(c.examples ?? []), ...(c.options ?? []).map((o) => `${o.description ?? ""}`)];
+    for (const t of texts) if (/\$\{[^}]*\}/u.test(t)) left.push(`${c.path.join(" ")}: ${/\$\{[^}]*\}/u.exec(t)![0]}`);
+  }
+  assert.deepEqual(left, []);
+});
+
+test("1130: strom help media save says the batches of 1.39.0 — the task's images in batches at the archive's pace in Claude Code, never a whole book; no longer \"one image at a time, never a book\"", () => {
+  const save = commands().find((c) => c.path.join(" ") === "media save")!;
+  const text = `${save.summary}\n${save.description ?? ""}`.replace(/\s+/gu, " ");
+  assert.doesNotMatch(text, /one image at a time, never a book/iu);
+  assert.doesNotMatch(save.summary, /^Save one image/u);
+  assert.match(text, /never a whole book/u);
+  assert.match(text, /in batches loaded in the archive's tab at the archive's pace/u);
+});

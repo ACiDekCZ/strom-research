@@ -5,6 +5,88 @@
 Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Installationszeilen stehen bei
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases) (auf Englisch).
 
+## 1.39.0
+
+*1.12.2026 · gehört zur Strom-App 3.34.0.*
+
+- **Das Tagebuch der Forschung:** `strom diary` zeigt Tag für Tag, das Neueste oben, woran die Forschung gearbeitet
+  hat: für jeden Tag die Sitzungen, erledigte und zurückgestellte Aufgaben, neue Personen und Angaben und die Kosten,
+  gleich darunter in wenigen Sätzen, was an dem Tag gefunden wurde; dann jede Sitzung – die Aufgabe in einfachen
+  Worten, die Linie, das durchsuchte Buch, Archiv und die Bilder, das Ergebnis (gefunden, nichts gefunden, wartet auf
+  Bilder), die ganze Zusammenfassung und der nächste Schritt. `--day`, `--days`, `--line`; eine unterbrochene Sitzung
+  sagt es, eine Sitzung über Mitternacht gehört zum Tag ihres Beginns. Aus dem, was die Forschung schon hat, ohne KI
+  und ohne Schreiben; `--json` und die Brücke (`GET diary`) geben dasselbe der App Strom.
+  Auch das Durchsehen des Stammbaums im Menü bietet das Tagebuch.
+- **Bilder über den Browser des Agenten im Tempo eines Menschen:** Bei einem Archiv, für das der Weg „über den Browser“
+  erlaubt ist (etwa Acta Publica des Mährischen Landesarchivs), speichert der Agent den Bereich der Bilder, den eine
+  Aufgabe braucht, selbst, eines nach dem anderen mit `strom media save`, nie das ganze Buch – nicht mehr von Hand.
+  strom hält das Tempo für jedes Archiv über Sitzungen und Forschungen hinweg ein: mindestens 5 s zwischen Bildern mit
+  einem kleinen zufälligen Zuschlag, höchstens 20 hintereinander und dann 3 Minuten Pause, höchstens 120 pro Stunde; nie
+  schneller oder mehr, als die Bedingungen des Archivs erlauben. Nach der Stundengrenze erledigt der Agent andere Arbeit
+  oder gibt die Aufgabe für später zurück. Die Vorgaben sind eine Einstellung dieses Computers (`browser.pace`,
+  „5 120 20 180“), eigene für ein Archiv über `strom allow host <host> --pace/--per-hour/--burst`; beides ändert nur
+  ein Mensch. Kein Browser verbunden: Die Aufgabe wartet auf den Browser des Agenten und kommt von selbst zurück, sobald
+  er eine Seite öffnet; mehrere verbunden und keiner auf diesem Computer: einmal die Frage, welcher, und die Antwort
+  bleibt für diesen Computer gespeichert (`browser.name`). Jedes Bild speichert der Agent zudem schneller und
+  sparsamer: Das ganze Speicherskript von strom schreibt er nicht mehr für jedes Bild neu aus; das Tempo des Archivs
+  bleibt gleich. Ein solcher Browser ist auch der Browser von Codex im Terminal, wie der Browser des Agenten in
+  Chrome, sobald der Hook von strom in Codex bestätigt ist und die Browser-Erweiterung von Codex im Terminal ihren Skill
+  hat (die Anleitung für den Agenten, wie er den Browser startet); ohne Skill (eine von der ChatGPT-App installierte
+  Erweiterung hat dort keinen) und in einem Lauf allein ohne die persönlichen Erweiterungen des Agenten hat Codex keinen
+  Browser, die Bilder speichert ein Mensch und `strom doctor` sagt es.
+- **Mehr im Tagebuch und eine Suche darin:** in `strom diary --json`, in der Brücke und in der App Strom sagt jede
+  Angabe, wo sie gefunden wurde (der Eintrag, sein Buch und
+  Archiv, Folio und Bild), eine Angabe einer Familie nennt beide Partner, die Angaben einer zusammengeführten Person
+  stehen bei der, in die sie zusammengeführt wurde, eine wartende Aufgabe sagt, worauf sie wartet (die Bilder welches
+  Buches, ein Brief, die Familie), und jede Sitzung nennt die Quellen und Geschichten, die sie hinzugefügt hat.
+  `strom diary --from <Tag>` gibt einen Zeitraum (die Brücke bis zu 92 Tage auf einmal), `--brief` nur die Zahlen,
+  Personen, Angaben und Suchen; `strom diary --search <Text>` durchsucht die ganze Forschung – Namen, Orte, Archive,
+  Bücher, die Worte einer Angabe oder Aufgabe – und nennt bei den 50 neuesten Treffern den Tag und die Sitzung. Die
+  Brücke gibt dasselbe der App Strom (`GET diary/search`) und auch die Geschichte der Änderungen eines Zeitraums
+  (`GET log?since=&until=`), mit dem Hinweis, wenn der Zeitraum mehr enthält, als sie gibt.
+- **Ein Bild, dessen Speichern nichts ergab:** antwortet das Skript, das ein Bild über den Browser des Agenten speichert,
+  dass nichts gespeichert wurde (der Tab zeigte ein anderes Bild, oder der Browser hielt die Antwort zurück), speichert
+  der Agent dieses Bild noch einmal – die Aufgabe wartet nicht mehr darauf, dass Downloads erlaubt werden; das Ende einer
+  Sitzung gibt die Aufgabe mit den übrigen Bildern in die Warteschlange zurück. Ein erneut aufgerufenes Speichern lässt
+  bereits erfasste Bilder aus und sagt es. Ebenso gilt ein Bild, von dem die Vorversion sagte, der Browser habe es
+  zurückgehalten, ohne zu wissen, was das Skript antwortete: Der Agent speichert es noch einmal, auf erlaubte Downloads
+  wird nicht gewartet.
+- **Zurück an den Agenten, mehr aus „Was wartet“:** eine Website zum Ansehen oder Prüfen und jedes andere Warten bei
+  einem Archiv, zu dem der Browser des Agenten darf – auch früher geschrieben –, geht aus „Was wartet“ an den Agenten
+  zurück, sobald sein Browser dorthin reicht (ein Betrachter nur zum Lesen vom Bildschirm mit diesem Hinweis), einzeln
+  oder die ganze Gruppe des Archivs; ein Agent überlässt solche Bilder oder Seiten keinem Menschen mehr, bevor sein
+  eigener Browser dort war, und entscheidet über eine zurückgelegte schärfere Kopie selbst.
+- **Bilder in Stapeln, die strom taktet:** Im Browser des Agenten wird eine Reihe aufeinanderfolgender
+  Bilder (`strom media save --image 2-80`) in Stapeln gespeichert: Der Agent öffnet die Seite des ersten Bildes einmal
+  und wiederholt einen kurzen Aufruf, und strom lädt die Seite jedes weiteren Bildes im Tab des Archivs zu der Zeit, die
+  es dafür reserviert hat – das Tempo des Archivs bleibt, wie es war (mindestens 5 s zwischen Bildern, eine Pause nach
+  20, höchstens 120 pro Stunde), gemeinsam mit allen anderen Sitzungen und Forschungen des Rechners, und nicht genutzte
+  Zeit wird zurückgegeben. Das erste Bild eines Buches geht allein, um zu prüfen, dass das Speichern dort funktioniert,
+  dann Stapel von 5, 10 und 20; nach jedem Problem ein Bild nach dem anderen, bis drei hintereinander kamen. Die
+  Ablehnung des Archivs, sein Wunsch nach langsamerem Tempo, seine Prüfung, ob ein Mensch da ist, oder eine Anmeldung
+  stoppt sofort alles. Chrome speichert von einer Seite eine Datei von selbst: Die Dateien eines Stapels, die es
+  zurückhielt, werden gleich nach dem ersten Stapel genannt, mit der Erlaubnis, die die Person dem Archiv einmal gibt
+  (mehrere Downloads). Ein Archiv, dessen Seiten sich nicht im eigenen Tab öffnen, andere Agenten und kurze Reihen gehen
+  wie bisher Bild für Bild. Eine Seite, die zwischendurch auf eine
+  andere Website geht (eine abgelaufene Anmeldung, eine Prüfung anderswo), beendet den Stapel: Bild für Bild, bis drei
+  kamen, und das Archiv gilt nie als eines, dessen Seiten sich nicht im eigenen Tab öffnen. Mehrere zurückgehaltene Bilder werden in einer Zeile genannt, mit einem Befehl für alle nach
+  der Erlaubnis.
+  Die Aufrufe des Agenten, die Bilder speichern, werden nicht mehr abgelehnt, weder in seinem automatischen Modus und im
+  Modus voller Berechtigungen noch in `strom run` und einem aus strom gestarteten Gespräch; in diesen beiden sind die Aufrufe eines
+  Stapels zudem viel kürzer. Ein mittendrin abgebrochenes Speichern (ein von Hand gestoppter Lauf) übernimmt die nächste
+  Sitzung des Agenten von selbst.
+  `strom media save --image 1-4` mit einer Adresse ohne `{n}` nennt die genauen Formen (ein `--at` für jedes Bild,
+  oder `{n}` dort, wo die Nummer des Bildes steht); `--recordset` nur, wenn strom nach dem Buch fragt. Auch Bereiche mit einer Lücke (`--image 1-5,62-66`) gehen in Stapeln, mit
+  einem `--at` je Bild oder einer Adresse mit der Nummer, wie das Archiv sie schreibt (`{n*10:5}` fünf Ziffern mal 10, `{n-1}` eins weniger).
+- **Installation und `strom update` während eines Laufs:** Auf einem Mac ohne git prüft die Einrichtung git vor ihrer
+  ersten Frage und wartet auf das Fenster von Apple, das es installiert; sobald git da ist, geht sie von selbst weiter,
+  ohne git endet sie mit dem Weg weiter. Nach der Einrichtung sagt das Installationsprogramm, dass der Befehl strom in
+  einem neuen Fenster funktioniert und wie er in diesem startet. `strom update` während eines Laufs sagt, in welcher Forschung der Lauf mit der vorigen Version weitergeht, bis er
+  neu startet; diese Version bleibt installiert, bis der Lauf endet.
+- **Senden des Stammbaums aus der Strom-App:** eine Geburt oder ein Wohnort ohne Datum, Ort und Quelle, die die App
+  nicht sendet, gelten nicht mehr als „nicht mehr darin“; ein Abschluss, den die App als Ausbildung führt, kommt nicht
+  mehr als neue Ausbildung zurück, ein Wohnort eines Paares in der Notiz der App nicht mehr als Änderung in der App.
+
 ## 1.38.0
 
 *29.11.2026 · gehört zur Strom-App 3.33.0.*

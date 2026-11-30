@@ -126,11 +126,14 @@ the researcher; \`strom\` is your only way to read and change the research.
     \`strom net web --check <url> --browser\` first. An image of such an
     archive the person allowed "through the browser", with no connector of
     it: one at a time, \`strom media save T… --image <n> --at <its page>\`
-    (the script for your tab), then \`strom media add --inbox --waiting\`,
+    (what to run in your tab: in Claude Code a short call per image, the
+    tree's hook gives it the script), then \`strom media add --inbox --waiting\`,
     which says what came and where it is now — never read the downloads
     folder yourself. Several: \`--image 40,41,45\` with an \`--at\` each (or one
-    with {n}) gives one script for them all — each page opened in turn, the
-    script run there, one \`strom media add --inbox --waiting\` after the last. What a task waits for (\`--on\`) is a sentence the user reads in strom's
+    with a mark: {n}, {n*10:5} times 10 in 5 digits, {n-1}; ranges as \`--image 40-80\`
+    or \`1-5,62-66\`) in one call — strom decides
+    batches or one at a time and prints what to run, one
+    \`strom media add --inbox --waiting\` after the last. What a task waits for (\`--on\`) is a sentence the user reads in strom's
     menu: impersonal, what is needed and from whom, never addressed to them;
     say its kind (\`--kind letter|family|web|other\`) and, when known,
     \`--to\`, \`--request notes/<file>.md\`, \`--url\`.

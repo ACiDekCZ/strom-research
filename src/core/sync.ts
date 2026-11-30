@@ -409,7 +409,8 @@ const fold = (s: string | undefined) => (s ? foldText(s).replace(/\s+/g, " ").tr
 /** Lower case, accents kept: "Dvořak" is not "Dvořák" — a corrected accent is an edit. */
 const exact = (s: string | undefined) => (s ? s.normalize("NFC").toLocaleLowerCase().replace(/\s+/g, " ").trim() : "");
 /** Christening and baptism are one fact here, as in the import. */
-const kindOf = (k: string) => (k === "CHR" ? "BAPM" : k);
+/** A kind for a comparison: a christening is a baptism; a graduation the Strom app keeps as education (it reads GRAD so, 1130). */
+const kindOf = (k: string) => (k === "CHR" ? "BAPM" : k === "GRAD" ? "EDUC" : k);
 /** A fact for a comparison. An event's label only where nothing else tells it apart: it is in the language of whoever wrote it. */
 export const factKey = (f: SFact) => [kindOf(f.kind), f.date ?? "", exact(f.place), exact(f.value), f.date || f.place ? "" : fold(f.label)].join("|");
 /** A name for a comparison: "? /Novák/", "Jan //" and "Jan /?/" are the names the research has. */
@@ -717,6 +718,26 @@ const DETAILS = ["cause", "age", "house"] as const;
 
 /** A couple's residence as an event of that name (the export's label in any language). */
 const COUPLE_RESIDENCE = new Set(["en", "cs", "de", "pl", "sk"].map((l) => fold(labels(l)("RESI"))));
+
+/** The words the export puts in a fact's note for its status alone (a lead, a possible fact), in any language. */
+const STATUS_WORDS = new Set(["en", "cs", "de", "pl", "sk"].flatMap((l) => (["lead", "possible"] as const).map((k) => fold(labels(l)(k)))));
+
+/**
+ * A fact the research gave the Strom app with nothing in it the app keeps (1130): no date, place, value or label, no
+ * cause, age or house, nobody named, no source given (a sync's own the app is never given), a note of its status alone —
+ * a person's residence, a birth known only to have been. The app leaves such a fact out of what it sends (found: a
+ * residence of an imported tree, "no longer in it" on every send), so its missing is no word of the user's. Only those
+ * two (checked against the app 3.34: its exporter writes no birth of nothing, its parser takes a person's residence of
+ * nothing for a contact alone); a death of nothing it sends as DEAT Y, any other fact of nothing as its own event, so
+ * theirs missing is the user's deletion.
+ */
+const BARE_DROPPED = new Set(["BIRT", "RESI"]);
+function bareFact(f: SFact, family: boolean): boolean {
+  if (family || !BARE_DROPPED.has(f.kind)) return false;
+  if (f.date || f.place || f.value || f.label || f.cause || f.age || f.house || f.parts?.length || f.cites?.length) return false;
+  if (f.ages && Object.keys(f.ages).length) return false;
+  return (f.note ?? "").split("\n").every((line) => !line.trim() || STATUS_WORDS.has(fold(line)));
+}
 
 /** What a fact says besides, one entry each: cause, age, house, and "ages:<key>" for a partner's age. */
 function detailsOf(f: { cause?: string | undefined; age?: string | undefined; house?: string | undefined; ages?: Record<string, string> | undefined }): Record<string, string> {
@@ -1772,7 +1793,9 @@ function withoutNow(n: Name): Name {
 
 /** Our records as the app is given them: the export for it, read like any file — with the facts' IDs. */
 export function snapshotOfTree(tree: Tree): Snapshot {
-  return readGedcom(exportGedcom(tree, { for: "strom", ids: true, titles: true, sourceFields: true, mainCitations: true, marriageOrder: true }).text);
+  // a couple's residence as RESI, its value in its note — as the Strom app is given it (an older app's event of that name
+  // reads as RESI either way; without it the value was lost here and came back as the user's note, 1130)
+  return readGedcom(exportGedcom(tree, { for: "strom", ids: true, titles: true, sourceFields: true, mainCitations: true, marriageOrder: true, coupleResi: true }).text);
 }
 
 /** The folders of data/ the export for the app reads (inputs: which sources are a sync's, never given to the app). */
@@ -4005,7 +4028,7 @@ function planned(
     }
     if (was && !partial)
       for (const b of was)
-        if (!incKeys.has(factKey(b)) && !used.has(factKey(b)) && (owner.family ? carriedFam : carried).has(kindOf(b.kind)) && ourKeys.has(factKey(b)) && !keptOnce(owner, b, inc))
+        if (!incKeys.has(factKey(b)) && !used.has(factKey(b)) && (owner.family ? carriedFam : carried).has(kindOf(b.kind)) && ourKeys.has(factKey(b)) && !keptOnce(owner, b, inc) && !bareFact(b, !!owner.family))
           push({ kind: "fact.gone", ...gone(had("facts", seenFact(owner.family ? famKey(owner.partners ?? []) : (owner.person ?? ""), b)) || (!!b.id && again.has(b.id))), ...owner, was: b });
   };
 

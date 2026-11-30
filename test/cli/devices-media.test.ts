@@ -128,11 +128,13 @@ test("a large file of a device in sealed blocks: taken whole, gone on with after
   const standIn = { busy: 1, got: [] as { url: string; headers: http.IncomingHttpHeaders; body: Buffer }[], early: [] as [number, Record<string, unknown>][], answeredEarly: 0 };
   const fake = http.createServer((req, res) => {
     // answered before it took the file (as the bridge refuses one, or has it already): at once, the rest read and
-    // thrown away
+    // thrown away. The connection kept open after the answer: closed under a body still coming, the gateway's next
+    // write may meet a reset (EPIPE) before it reads the answer — 502 bridge.down in place of the answer, the file kept
+    // for From = N (CI under load, about 1 in 25 locally); this test is of the answer passed on, not of that race
     const early = standIn.early.shift();
     if (early) {
       standIn.answeredEarly++;
-      res.writeHead(early[0], { "Content-Type": "application/json; charset=utf-8", ...(early[0] === 503 ? { "Retry-After": "30" } : {}) }).end(JSON.stringify(early[1]));
+      res.writeHead(early[0], { "Content-Type": "application/json; charset=utf-8", Connection: "keep-alive", ...(early[0] === 503 ? { "Retry-After": "30" } : {}) }).end(JSON.stringify(early[1]));
       return void req.resume();
     }
     const parts: Buffer[] = [];

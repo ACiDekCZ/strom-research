@@ -116,7 +116,8 @@ conclusion so the next researcher can follow it.
   half the name falls in; never batches from one end), only the images of the
   name's letter fetched; a page number from the index turned into an image
   number by one or two images, never a batch of ten; an entry: its image ±1
-  (it may run over a page). An archive that allows automation: batches as
+  (it may run over a page). Through your browser: the range the task needs is
+  yours, at strom's pace — never the person's hand. An archive that allows automation: batches as
   usual (about ±5 around the target, an index in batches) — fewer turns.
   `strom read` may follow a fetch at work: sooner, never more images.
   Images you will read later in the session: `--background` fetches them

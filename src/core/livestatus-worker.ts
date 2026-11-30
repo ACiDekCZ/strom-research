@@ -17,7 +17,8 @@ parentPort!.on("message", (job: StatusJob | LogJob) => {
   let done: StatusDone;
   try {
     if ("log" in job) {
-      const made = JSON.stringify({ entries: histories.log(Tree.open(root, env), job.log) });
+      const tree = Tree.open(root, env);
+      const made = JSON.stringify(job.period ? histories.period(tree, job.log, job.period) : { entries: histories.log(tree, job.log) });
       parentPort!.postMessage({ id: job.id, ok: true, made } satisfies StatusDone);
       return;
     }

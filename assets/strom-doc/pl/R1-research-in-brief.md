@@ -44,6 +44,7 @@ na to warunek ustawiony przez człowieka (na przykład tempo tygodniowego limitu
 - Badanie może być też tylko **Archiwum Strom**, nad którym agent nie pracuje: [R7.8](R7-when-the-agent-works.md#R7.8).
 - Szczegółowo: [R7](R7-when-the-agent-works.md).
 - Gdzie rozmawia się z agentem (terminal, aplikacja Claude albo ChatGPT) i czego strom gdzie pilnuje: [R12](R12-where-the-agent-works.md).
+- Co sesje znalazły dzień po dniu i co pozostaje otwarte: `strom diary` ([R1.11](#R1.11)).
 
 <!-- zdroj: research:src/commands/run.ts · assets/method/core.md „The time is strom's to say“ -->
 
@@ -259,3 +260,78 @@ wyborem, co tekstem, a co poleceniem do przepisania. Znaczenie niesie kształt, 
 - **Obowiązuje od:** badanie 1.38.0
 
 <!-- zdroj: research:0a1e3780, a9b88a54, ccb2942f, 99d46a56 src/cli/screen.ts (Role, SGR key 1, crumb 2, crumbLast 1, heading 1, dim 2, command 36, ok 32, err 31; MAX_WIDTH 100, MIN_WIDTH 60, widthOf; oldConsole, asciiMarks ✓→+ ✗→x; terminalStyle: tty, NO_COLOR, FORCE_COLOR 0/false, TERM dumb, agent; commandLine „$ “; optionLines LABEL_MAX 40; crumbLine CRUMB_MAX 32) · src/cli/context.ts choose (ui.choose.enter, details → [?] ui.details) · cs.json ui.choose.enter, ui.details · test/fixtures/screens/menu-cs-80.txt, waiting-cs-80.txt · CHANGELOG.cs.md 1.38.0 „Přehlednější menu v terminálu“ · dirigent:spec/144 K1–K4, K7 -->
+
+<a id="R1.11"></a>
+## R1.11 Dziennik badań: `strom diary`
+
+`strom diary` pokazuje dzień po dniu, najnowszy na górze, nad czym badanie pracowało: gdzie szukano, co znaleziono
+i co pozostaje otwarte. Składa się tylko z tego, co badanie już ma zapisane (sesje, ich wyszukiwania i zapis zmian):
+bez AI, niczego nie zapisuje i nic nie kosztuje.
+
+- **Dzień:**
+  - pierwszy wiersz: data, liczba sesji, zadania wykonane i odłożone, nowe osoby i nowe dane; gdy sesje podały koszt,
+    także koszt dnia („+”, gdy któraś sesja go nie podała);
+  - pod nim dwa do czterech zdań: kogo dotyczyła praca (przy sesji bez zadania osoba jej linii; gdy nikogo, „Sesje
+    bez zadania o konkretnej osobie: n.”), co znaleziono (nowe osoby i pierwsze trzy nowe dane) albo „Nic nowego nie
+    znaleziono.”, czego szukano na próżno i co pozostaje otwarte (następny krok ostatniej sesji każdej linii, której
+    zadanie nie jest wykonane, najwyżej dwa, oraz ile sesji czeka na skany). Zdanie podaje najwyżej trzy imiona,
+    resztę liczbą („i inni (n)”).
+- **Sesja:** pod dniem każda osobno, według linii, a potem według czasu:
+  - czas początku i końca, linia (przy sesji bez linii, na przykład w starszym badaniu, „bez linii”), koszt sesji,
+    gdy go podała;
+  - zadanie ludzkimi słowami, nie tylko jego numer, i jak się skończyło: **wykonane**, **odłożone**, **czeka**,
+    **ciąg dalszy następnym razem**, **porzucone**, **w toku**;
+  - każde wyszukiwanie: pytanie, księga z archiwum, skany i jak się skończyło (**znaleziono**, **nic nie
+    znaleziono**, **znaleziono częściowo**, **nierozstrzygnięte**);
+  - nowe osoby z latami i nowe dane z datą, miejscem i stopniem pewności; danych najwyżej pięć, reszta liczbą;
+  - wynik: **znaleziono** (nowa osoba, nowa dana albo wyszukiwanie ze znaleziskiem, także częściowym), **czeka na
+    skan** (zadanie czeka na skany), **nie znaleziono** (tylko wyszukiwania bez znaleziska); żaden przy sesji bez
+    wyszukiwań i bez znaleziska;
+  - podsumowanie sesji całe, nie skrócone; sesja, która skończyła się bez podsumowania, ma „Przerwano, bez
+    zapisu.”, trwająca „Wciąż trwa.”;
+  - następny krok.
+- **Tylko w `--json` i dla aplikacji** (wydruk w terminalu ich nie ma):
+  - przy nowej danej, gdzie ją znaleziono: źródło, księga, archiwum, folio i skan. Dana rodziny wymienia oboje
+    partnerów. Dana osoby, która potem została scalona z inną, stoi przy osobie, z którą ją scalono;
+  - przy zadaniu, które jeszcze czeka, na co czeka: skany (księga i które skany), odpowiedź na list (do kogo),
+    odpowiedź od rodziny, strona internetowa, sprawdzenie, pozwolenie, przeglądarka agenta albo coś innego;
+  - źródła i opowieści, które sesja dodała (przy opowieści tytuł, szkic albo gotowa i o kim), oraz ich liczby przy
+    dniu.
+- **Okres:** `--from <YYYY-MM-DD>` to pierwszy dzień okresu, który kończy się dniem `--day`; zamiast `--days`, nie
+  oba naraz. Okres ma najwyżej 366 dni. `--brief` daje tylko liczby dni, osoby, dane i wyszukiwania, bez zdań dnia,
+  podsumowań, następnych kroków i znalezisk wyszukiwań: dla długiego okresu.
+- **Wyszukiwanie w całym badaniu:** `strom diary --search <text>` szuka niezależnie od dnia i linii:
+  - znajduje tylko osoby, dane, wyszukiwania i zadania, które sesja agenta dodała albo nad którymi pracowała; importu
+    i zmian ręcznych nie;
+  - osobę po imieniu i nazwisku; daną po rodzaju, dacie, wartości, miejscu, numerze domu, opisie, przyczynie,
+    cytowanym źródle, księdze i archiwum (nazwisko osoby tylko razem ze słowem danej; samo nazwisko znajdzie osobę);
+    wyszukiwanie po pytaniu, księdze, miejscach i nazwiskach; zadanie po tekście i księgach;
+  - musi pasować każde słowo, bez względu na wielkość liter i znaki diakrytyczne. Tekst ma 1–200 znaków i co najmniej
+    jedną literę lub cyfrę;
+  - wiersz trafienia: dzień · rodzaj (**osoba**, **dana**, **szukano**, **zadanie**): tekst, przy osobie jej numer.
+    Najnowsze na górze, najwyżej 50 („Tylko 50 najnowszych: kolejne słowa zawężą wyszukiwanie.”); nic: „W sesjach
+    badań nic nie znaleziono.”
+- **Most dla aplikacji:** dziennik dnia albo najwyżej 31 dni wstecz, okres od–do najwyżej 92 dni naraz i krótka
+  postać jak `--brief`; wyszukiwanie w całym badaniu jak `--search`. Zapis zmian za wybrany okres (widok **Zmiany**,
+  [S4.1.9](S4-research-from-the-app.md#S4.1.9)) daje najwyżej 500 najnowszych zmian i mówi, gdy okres ma ich więcej.
+  Badanie bez agenta nie oferuje ani dziennika, ani wyszukiwania.
+- **Granice:**
+  - dzień to dzień według zegara tego komputera. Sesja przez północ należy do dnia, w którym się zaczęła; jej zapisy
+    z kolejnych dni liczą się najwyżej przez 2 dni;
+  - czytane są tylko zapisy dni, o które pyta polecenie, więc badanie z tysiącami sesji odpowiada o jeden dzień tak
+    samo szybko jak małe;
+  - dni bez sesji wydruk pomija. Gdy żaden z dni nie ma sesji, mówi to („Dnia … brak sesji.”) i pokazuje ostatni
+    dzień pracy razem z poleceniem, które go wypisze (`strom diary --day 2026-11-18`);
+  - Archiwum Strom ([R7.8](R7-when-the-agent-works.md#R7.8)) dziennika nie prowadzi: polecenie mówi, że dane
+    pochodzą z aplikacji Strom;
+  - teksty są w języku badania (`--lang` inny); `--json` daje to samo z numerami zapisów dla programu i aplikacji
+    Strom.
+- **Obsługa:** terminal: `strom diary` (dzisiaj); `--day <YYYY-MM-DD|today|yesterday>` ostatni pokazany dzień
+  (domyślnie dzisiaj); `--days <n>` ile dni wstecz od niego (domyślnie 1, najwyżej 366); `--line <G…>` tylko sesje
+  jednej linii; `--from <YYYY-MM-DD>`; `--brief`; `--search <text>`; `--json`. Polecenie jest w pomocy dla
+  człowieka (`strom help --human`). W menu badania jest ostatnią pozycją „Przeglądaj drzewo: …”: „Dziennik badań
+  (nad czym pracowano, dzień po dniu)” pokazuje dzisiaj jak `strom diary`; w Archiwum Strom jej tam nie ma.
+  Aplikacja: sekcja **Dziennik** w **Przeglądzie badania** ([S4.1.9](S4-research-from-the-app.md#S4.1.9)).
+- **Obowiązuje od:** badanie 1.39.0
+
+<!-- zdroj: research:6d54d6b5, 90cd53ea src/commands/diary.ts (MAX_DAYS 366, FACTS 5, --day today|yesterday|YYYY-MM-DD, --days, --line resolveResearch, actsAsArchive → ui.diary.archive, ui.diary.none.day/none.days, ui.diary.last; cost „+“ costPartial) · src/core/diary.ts (localDay, session.start ve dni = jeho den, AFTER_MS 2 dny, OpsReader jen složky dnů, lineOf: vlastní linie nebo linie úkolu, OUTCOME_OPS, result found|waiting-images|not-found|none, interrupted, about: úkol nebo focus linie, daySummary NAMES 3, vain cut 80, next cut 140 nejvýš 2, images; lastWorkDay; diaryAsked DIARY_DAYS_MAX 31) · src/cli/help.ts HUMAN_COMMANDS diary · cs.json ui.diary.*, ui.help.cmd.diary · CHANGELOG.cs.md 1.39.0 „Deník výzkumu“ · dirigent:spec/142 K1.1–K1.5 · research:04be7cd0, 163bab5b, 9a619ca4 src/core/diary.ts (DiaryWhere source, book, archive, folio, image; DiaryFact partners; liveOwner sloučení; task.awaits kind images|letter|family|web|check|permission|other|browser, book, pages, to; sources, stories title status about; briefDay; daysBetween; diaryAsked DIARY_DAYS_MAX 31, DIARY_RANGE_MAX 92 ?from ?to ?brief) · src/commands/diary.ts (--from s --days ne, MAX_DAYS 366; --brief; --search DIARY_SEARCH_LONGEST 200; entryText bez where, awaits, sources, stories) · src/core/diarysearch.ts (DIARY_SEARCH_MAX 50, searchWords foldText, jen sezení agenta, hits newest first) · src/core/live.ts GET diary/search, logPeriodAsked ?since ?until LOG_MAX 500 cut, BRIDGE_FEATURES diary.range, diary.search, log.since, AGENT_FEATURES diary, diary.range, diary.search · cs.json ui.diary.search.* · research:43899c4a src/cli/menu.ts browse (ui.browse.diary, ne v archivu) · cs.json ui.menu.browse, ui.browse.diary · CHANGELOG.cs.md 1.39.0 „Víc v deníku a hledání v něm“ -->

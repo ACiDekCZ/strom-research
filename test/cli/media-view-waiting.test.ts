@@ -69,7 +69,7 @@ test("media view of an image a task waits for through the agent's browser: who w
       assert.doesNotMatch(said, new RegExp(`image ${n} of ${book} is not registered(?! yet)`), said);
       assert.match(said, new RegExp(String.raw`image ${n} of ${book} is not registered yet: ${task} waits for it through your browser \(strom media save gave its script at \d\d:\d\d:\d\d\)`), said);
       assert.ok(said.includes(`once the browser saved it: strom media add --inbox --waiting takes it`), said);
-      assert.ok(said.includes(`the script not run yet, or over: strom media save ${task} --image ${n} --recordset ${book} --at ${at}, its script in that tab, then strom media add --inbox --waiting`), said);
+      assert.ok(said.includes(`the script not run yet, or over: strom media save ${task} --image ${n} --recordset ${book} --at "${at}", its script in that tab, then strom media add --inbox --waiting`), said);
       // the same in --json: the message and its next step
       const j = await w.run(["media", "view", `${book}:${n}`, "--json"]);
       assert.match(String(j.json.message), new RegExp(`${task} waits for it through your browser`));

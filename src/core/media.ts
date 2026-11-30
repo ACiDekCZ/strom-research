@@ -284,6 +284,23 @@ export function parseImageList(s: string, max = 2000): number[] | undefined {
 }
 
 /**
+ * The image numbers of a list as they were given (ranges put out, nothing sorted, a number given twice kept twice): what
+ * a list of --at, one each, goes with in its order (1130: --image 62-66,1-5 with ten pages). Undefined as parseImageList.
+ */
+export function imagesAsGiven(s: string, max = 2000): number[] | undefined {
+  const out: number[] = [];
+  for (const p of s.split(",").map((x) => x.trim())) {
+    const m = RANGE.exec(p);
+    if (!m) return undefined;
+    const a = Number(m[1]);
+    const z = Number(m[2] ?? m[1]);
+    if (a < 1 || z < a || z - a >= max) return undefined;
+    for (let n = a; n <= z && out.length <= max; n++) out.push(n);
+  }
+  return out.length && out.length <= max ? out : undefined;
+}
+
+/**
  * Image numbers of the files of one download: the group of digits that changes
  * from file to file (an archive's file names also carry a call number or a
  * fonds code that stays the same).

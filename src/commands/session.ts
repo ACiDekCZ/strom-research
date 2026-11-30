@@ -43,7 +43,7 @@ import { storyProposals } from "../core/stories.ts";
 import { OFF_MAP_HOW, offMapLine, placesOffMap } from "../core/places.ts";
 import { create, csvOpt, normId, requireRecord, update } from "../core/records.ts";
 import { finishTask, nextAwake, offTreeLine, taskQueue, waitingLines, wakesBy } from "./tasks.ts";
-import { takenLines, takeWaiting, type TakenFolder } from "./media.ts";
+import { heldSaves, takenLines, takeWaiting, type TakenFolder } from "./media.ts";
 import { clockUp } from "../core/net.ts";
 import { fullWebSites, webFullInputs, webFullOfTask, type WebFull } from "../core/webfull.ts";
 import { resolveResearch } from "./research.ts";
@@ -80,6 +80,7 @@ import { agentBrowser, sessionBrowser, treeBrowserConnectors } from "../core/con
 import { browserNote } from "./connectors.ts";
 import { reviewProposals } from "../core/review.ts";
 import { refuseInArchive, settleWaiting } from "../core/state.ts";
+import { resumeStoppedSaves } from "../core/retry.ts";
 import { isArchive } from "../core/mode.ts";
 import { afterDeathProposals, settleAfterDeath } from "../core/afterdeath.ts";
 import { usageOpt, webOpt } from "../core/metrics.ts";
@@ -248,6 +249,8 @@ register(
       refuseInArchive(tree, "strom session start", detectAgent(ctx.env) ?? ctx.settings.agent(tree.config).value);
       // an agent at work: what was put aside while the research waited for it back in the queue first
       settleWaiting(tree, true);
+      // a task whose images the agent's browser was saving when its session ended: back in the queue, saved anew (1130)
+      resumeStopped(ctx, tree);
       const research = researchOf(tree, opts.research);
       // images the person saved for waiting tasks while no bridge ran: taken first, a task they complete back in the queue
       const taken = takeSaved(tree, ctx.settings.shared()?.value);
@@ -1059,6 +1062,8 @@ register(
     refuseInArchive(ctx.tree(), "strom run", ctx.settings.agent(ctx.tree().config).value);
     // the agent starts: what was put aside while the research waited for it back in the queue before a task is chosen
     if (!ctx.dryRun) settleWaiting(ctx.tree(), true);
+    // a task whose images the agent's browser was saving when its session ended (a run stopped by hand): back in the queue
+    if (!ctx.dryRun) resumeStopped(ctx, ctx.tree());
     // the agent's CLI not here (its desktop app alone): said before anything is asked (core/agentcli.ts)
     requireAgentCli(ctx.settings.agent(ctx.tree().config).value, ctx.env, "strom run");
     ctx.confirmElsewhere(
@@ -1122,7 +1127,9 @@ register(
     const budget = ctx.settings.number("brief.budget", treeCfg, DEFAULT_BUDGET);
     // Each run has a name of its own (as a conversation does): several work side by side, never on one task.
     const worker = `run-${process.pid}-${Date.now().toString(36)}`;
-    const runEnv: Env = { ...ctx.env, STROM_WORKER: worker };
+    // Working alone without the person's add-ons (agent.addons off): said to what the agent runs of strom too — Codex
+    // then goes without its browser (runners/codex.ts switches node_repl off), whatever its hooks (core/browserhelp.ts)
+    const runEnv: Env = { ...ctx.env, STROM_WORKER: worker, ...(!opts.interactive && !ctx.settings.agentAddons(treeCfg) ? { STROM_ADDONS: "off" } : {}) };
     // Present in the tree for the others at work (conversations with agents): strom shows who works.
     // the line of a run of one line (spec 126): held while the run lives — a second run of it is refused, as a run past
     // run.parallel (the person's: default 3) and a run of a line beside a run of a strom that knows no lines
@@ -2218,4 +2225,22 @@ function freshContext(ctx: Context, tree: Tree, s: Session): string {
     `  Suggest it to the user in a sentence: ${how ? `typing ${how}` : "a new conversation"}, then \`strom\` goes on. A long queue: suggest letting the agent`,
     "  work on its own (strom's menu) — every task in a fresh session. If they would rather go on here, go on.",
   );
+}
+
+/**
+ * The tasks whose images the agent's browser was saving when its session ended, back in the queue for the agent
+ * starting now (core/retry.ts resumeStoppedSaves). What the browser held back is looked at first, as strom media add
+ * --inbox --waiting does: such a task waits for the person to allow the downloads, never given to the archive again.
+ * No shared folder or downloads folder known: nothing to tell held from stopped — nothing returned.
+ */
+function resumeStopped(ctx: Context, tree: Tree): void {
+  const shared = ctx.settings.shared()?.value;
+  const downloads = ctx.settings.downloads();
+  if (!shared || !downloads) return;
+  try {
+    heldSaves(tree, shared, downloads);
+  } catch {
+    return;
+  }
+  resumeStoppedSaves(tree);
 }

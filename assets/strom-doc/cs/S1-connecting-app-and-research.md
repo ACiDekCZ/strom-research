@@ -267,7 +267,12 @@ co výzkum přijme. Výzkum zase podle verze aplikace volí, co jí pošle.
 - **Platí od:** aplikace 3.9.0 (výzkum 1.12.0); strom jen ke čtení od aplikace 3.19.0
 - **Od aplikace 3.22.0:** linie z aplikace a panel bez spojení se zapnou jen s výzkumem 1.26.0
   ([S4](S4-research-from-the-app.md)).
+- **Od výzkumu 1.39.0:** `strom update` ve chvíli, kdy ve výzkumu běží práce na předchozí verzi (samostatná práce
+  `strom run` nebo rozhovor, který spustil strom), řekne u každého takového výzkumu jednou větou, co tam běží
+  a na které verzi pokračuje, dokud se znovu nespustí. Ta verze zůstane nainstalovaná, dokud práce neskončí; další
+  aktualizace po jejím konci ji odebere. Rozhovor, který strom nespustil, běží už na nové verzi a neříká se.
 
+<!-- zdroj: research:5161f853 src/commands/setup.ts (update: work [{tree, versions, sessions, runs, conversations}] v --json, jen práce na jiné verzi než nainstalované) · assets/lang/cs.json (věta po aktualizaci) · test/cli/channel-switch.test.ts (složka běhu zůstává, po konci běhu ji další update odebere) · CHANGELOG.md 1.39.0 „Installing, and strom update while a run goes on“ -->
 <!-- zdroj: app:src/ui/research-update-ui.ts · strings.ts researchUpdate.line, researchUpdate.titlesLine, research.updateAvailable, research.updateBusyHint, storage.newerReadOnly · research:src/core/live.ts (v1.25.2) status locked :1516, :2810, appVersionOf :1492 · CHANGELOG.cs.md 3.19.0 -->
 
 <a id="S1.7"></a>
