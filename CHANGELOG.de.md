@@ -7,7 +7,7 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
 
 ## 1.39.0
 
-*In Vorbereitung: die Betas bis 1.39.0-beta.8. Der Abschnitt ist mit dem Release vollständig.*
+*In Vorbereitung: die Betas bis 1.39.0-beta.9. Der Abschnitt ist mit dem Release vollständig.*
 
 - **Das Tagebuch der Forschung:** `strom diary` zeigt Tag für Tag, das Neueste oben, woran die Forschung gearbeitet
   hat: für jeden Tag die Sitzungen, erledigte und zurückgestellte Aufgaben, neue Personen und Angaben und die Kosten,
@@ -29,9 +29,11 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   er eine Seite öffnet; mehrere verbunden und keiner auf diesem Computer: einmal die Frage, welcher, und die Antwort
   bleibt für diesen Computer gespeichert (`browser.name`). Jedes Bild speichert der Agent zudem schneller und
   sparsamer: Das ganze Speicherskript von strom schreibt er nicht mehr für jedes Bild neu aus; das Tempo des Archivs
-  bleibt gleich. Ein solcher Browser ist auch der Browser von Codex im Terminal, sobald der Hook von strom in Codex
-  bestätigt ist, wie der Browser des Agenten in Chrome; in einem Lauf allein ohne die persönlichen Erweiterungen des Agenten hat Codex
-  keinen Browser und die Bilder speichert ein Mensch.
+  bleibt gleich. Ein solcher Browser ist auch der Browser von Codex im Terminal, wie der Browser des Agenten in
+  Chrome, sobald der Hook von strom in Codex bestätigt ist und die Browser-Erweiterung von Codex im Terminal ihren Skill
+  hat (die Anleitung für den Agenten, wie er den Browser startet); ohne Skill (eine von der ChatGPT-App installierte
+  Erweiterung hat dort keinen) und in einem Lauf allein ohne die persönlichen Erweiterungen des Agenten hat Codex keinen
+  Browser, die Bilder speichert ein Mensch und `strom doctor` sagt es.
 - **Mehr im Tagebuch und eine Suche darin:** jede Angabe sagt, wo sie gefunden wurde (der Eintrag, sein Buch und
   Archiv, Folio und Bild), eine Angabe einer Familie nennt beide Partner, die Angaben einer zusammengeführten Person
   stehen bei der, in die sie zusammengeführt wurde, eine wartende Aufgabe sagt, worauf sie wartet (die Bilder welches

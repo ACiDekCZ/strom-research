@@ -28,7 +28,8 @@ Der Ablauf in Kürze:
 > mit der Erweiterung **Claude in Chrome**, im eingebauten Browser der App Claude
 > ([R12.2](R12-where-the-agent-works.md#R12.2)) und im Browser von Codex im Terminal nach den Adressen in seinem
 > Code, wenn der Mensch den Hook von strom bestätigt hat ([R12.5](R12-where-the-agent-works.md#R12.5)). Claude in
-> Chrome und der Browser von Codex im Terminal mit bestätigtem Hook von strom sind der Weg von strom in ein Archiv,
+> Chrome und der Browser von Codex im Terminal mit bestätigtem Hook von strom und dem Skill seines Browser-Plugins
+> sind der Weg von strom in ein Archiv,
 > das nur der Browser eines Menschen betreten darf ([R9.5](#R9.5)); in einem selbstständigen Lauf von Codex nur mit
 > persönlichen Erweiterungen des Agenten (`agent.addons on`). Der Browser
 > der App ChatGPT (Codex) läuft über die Cloud von ChatGPT, und strom überwacht ihn nicht
@@ -275,7 +276,11 @@ Menschen. Genauso überwacht es den eingebauten Browser der App Claude
   Mensch den Hook von strom bestätigt ([R12.5](R12-where-the-agent-works.md#R12.5)). Mit bestätigtem Hook gehört er
   nicht zu den nicht empfohlenen: er ist der Weg von strom wie Claude in Chrome ([R9.5](#R9.5)). Ohne bestätigten Hook
   und in einem selbstständigen Lauf ohne persönliche Erweiterungen des Agenten (`agent.addons off`, Standard)
-  überwacht strom ihn nicht, und die Bilder speichert der Mensch.
+  überwacht strom ihn nicht, und die Bilder speichert der Mensch. Ab Forschung 1.39.0 ist er der Weg von strom nur,
+  wenn sein Browser-Plugin (`chrome@…`, gegebenenfalls `browser@…`) in Codex eingeschaltet ist und im Terminal seinen
+  Skill hat (die Anleitung für den Agenten, wie er den Browser startet). Ohne Skill (heute ein von der App ChatGPT
+  installiertes Plugin) oder mit ausgeschaltetem Plugin hat Codex keinen Browser: strom rechnet mit ihm wie mit einem
+  Agenten ohne überwachten Browser, und die Bilder speichert der Mensch ([R12.5](R12-where-the-agent-works.md#R12.5)).
 - **Nur Methodik:** der Agent nutzt sie nicht von sich aus: in ein Archiv, das nur der Browser eines Menschen betreten
   darf, geht er damit nicht, und die Bilder speichert der Mensch ([R9.6](#R9.6)). Bittet ein Mensch ausdrücklich
   darum, ist es die Wahl des Menschen: der Agent sagt in einem Satz, ob strom diesen Weg überwacht, und was die
@@ -290,7 +295,7 @@ Menschen. Genauso überwacht es den eingebauten Browser der App Claude
 - **Gilt seit:** Forschung 1.27.0; 1.29.0: eingebauter Browser der App Claude und Browser von Codex überwacht;
   1.30.0: den Browser der App ChatGPT überwacht strom nicht; 1.39.0: selbstständiger Lauf von Codex ohne persönliche
   Erweiterungen ohne Browser, die Anweisungen von strom für alle Forschungen nennen den Browser von Codex im Terminal
-  mit bestätigtem Hook als Weg von strom
+  mit bestätigtem Hook als Weg von strom, und zwar nur mit dem Skill des Browser-Plugins von Codex
 
 <!-- zdroj: research:src/core/browserhelp.ts ON_REQUEST, browserKept · src/core/browser.ts CODEX_BROWSER_SERVERS, Claude_Browser matcher · src/brief/brief.ts · src/commands/guide.ts · src/commands/setup.ts:527 desktop · assets/lang/cs.json ui.doc.desktop.unwatched · CHANGELOG.cs.md 1.27.0, 1.29.0 · research:v1.30.0 (33ac2e38) src/core/browserhelp.ts codexInChatgptApp, browserKept; assets/lang/de.json ui.doc.desktop.codex; CHANGELOG.de.md 1.30.0 · dirigent:test/vysledek-062-u4-codex.md · 1.29.0 (53dba68d; dev 6968ab72): agent řekne, zda strom cestu hlídá -->
 
@@ -302,15 +307,24 @@ arbeitet:
 
 | Zustand | Was die Zeile sagt |
 |---|---|
-| ein Agent, dessen Browser strom nicht überwacht (ein anderer als Claude Code; Codex ohne bestätigten Hook von strom oder in der App ChatGPT) | nur über den Browser eines Menschen; mit Claude Code und der Erweiterung würde der Agent die Bilder selbst speichern, mit diesem Agenten werden sie von Hand gespeichert (Rat `strom agents use claude`) |
+| ein Agent, dessen Browser strom nicht überwacht (ein anderer als Claude Code; Codex ohne bestätigten Hook von strom, ohne den Skill seines Browser-Plugins oder in der App ChatGPT) | nur über den Browser eines Menschen; mit Claude Code und der Erweiterung würde der Agent die Bilder selbst speichern, mit diesem Agenten werden sie von Hand gespeichert (Rat `strom agents use claude`) |
 | die Erweiterung fehlt | nur über den Browser eines Menschen; mit der Erweiterung Claude in Chrome würde der Agent die Bilder selbst speichern, bis dahin von Hand (mit einem Link zur Erweiterung) |
 | die Erlaubnis fehlt | mit der Erlaubnis „über den Browser“ für das Archiv speichert der Agent die Bilder selbst |
 | alles bereit | der Agent speichert die Bilder selbst über den Browser |
 
-- Codex im Terminal mit bestätigtem Hook von strom bekommt die Zeilen **die Erlaubnis fehlt** und **alles bereit** wie
-  Claude Code mit der Erweiterung. Die Zeile gilt für ein Gespräch; ein selbstständiger Lauf ohne persönliche
-  Erweiterungen des Agenten (`agent.addons off`, Standard) schaltet den Browser von Codex ab, und die Bilder eines
-  solchen Archivs speichert dann der Mensch ([R12.5](R12-where-the-agent-works.md#R12.5)).
+- Codex im Terminal mit bestätigtem Hook von strom und dem Skill seines Browser-Plugins bekommt die Zeilen **die
+  Erlaubnis fehlt** und **alles bereit** wie Claude Code mit der Erweiterung. Die Zeile gilt für ein Gespräch; ein
+  selbstständiger Lauf ohne persönliche Erweiterungen des Agenten (`agent.addons off`, Standard) schaltet den Browser
+  von Codex ab, und die Bilder eines solchen Archivs speichert dann der Mensch
+  ([R12.5](R12-where-the-agent-works.md#R12.5)). Ab Forschung 1.39.0 sagt es die Zeile **alles bereit** bei Codex mit
+  ausgeschalteten persönlichen Erweiterungen in einem Zusatz: im Gespräch mit Codex im Terminal ja; selbstständiges
+  Arbeiten (`strom run`) ohne die eigenen Erweiterungen des Agenten (`agent.addons`) nein – die Bilder werden dann von
+  Hand gespeichert.
+- Ab Forschung 1.39.0 hat Codex im Terminal mit bestätigtem Hook von strom (nicht bei gewählter App ChatGPT) auch die
+  Zeile **Browser von Codex (Terminal)**, wenn er keinen Browser hat: eine Warnung, wenn das Chrome-Plugin von Codex
+  im Terminal keinen Skill hat (Behebung `strom doc R12.5`), und keine Warnung, wenn in Codex kein Browser-Plugin
+  eingeschaltet ist. In beiden Fällen werden die Bilder eines Archivs nur über den Browser eines Menschen von Hand
+  gespeichert.
 - Denselben Rat geben einmal der Auftrag des Agenten und Was wartet ([R9.6](#R9.6)).
 - Die App zeigt die Zeile **Browser** unter der Zeile **Agent** in den Dialogen **Forschung für diesen Stammbaum** und
   **Die Forschung ist bereit**: **Claude in Chrome verbunden.**, mit Archiven, die nur im Browser zugänglich sind,
@@ -319,12 +333,13 @@ arbeitet:
   – Bilder aus Archiven, die nur im Browser zugänglich sind, speichert ein Mensch.** oder bei einem anderen Agenten
   **den Browser dieses Agenten überwacht Strom nicht**. Bei einem Eintrag, der auf Bilder eines solchen Archivs
   wartet, steht derselbe Rat als Hinweis. Eine Forschung, die als Archiv dient, hat die Zeile nicht. Bei Codex im
-  Terminal mit bestätigtem Hook von strom zeigt die App dieselben Texte wie bei einem bereiten Browser, auch mit dem
+  Terminal mit bestätigtem Hook von strom und dem Skill seines Browser-Plugins zeigt die App dieselben Texte wie bei einem bereiten Browser, auch mit dem
   Namen Claude in Chrome.
 - **Bedienung:** Terminal: `strom doctor`. App: Dialog **Forschung für diesen Stammbaum**, Wartet auf Bearbeitung.
-- **Gilt seit:** Forschung 1.27.0; Codex mit bestätigtem Hook von strom seit 1.29.0
+- **Gilt seit:** Forschung 1.27.0; Codex mit bestätigtem Hook von strom seit 1.29.0; nur mit dem Skill seines
+  Browser-Plugins, die Zeile **Browser von Codex (Terminal)** und der Zusatz zum selbstständigen Arbeiten seit 1.39.0
 
-<!-- zdroj: research:src/commands/setup.ts:490-516 · src/core/browserhelp.ts browserState, agentBrowserAdvice, personBrowserNote · assets/lang/cs.json ui.doc.browser.archives.* · app:src/research-browser.ts:75-98 browserRow, :170-201 browserNote · src/ui/research-browser-ui.ts:96-144 · src/strings.ts research.browser -->
+<!-- zdroj: research:8e0271ca src/commands/setup.ts codexbrowser (ui.doc.codexbrowser.noskill warn, .off ok), codexAlone ui.doc.browser.codexaddons (chosen codex, agentAddons off), src/core/browserhelp.ts browserKept codexBrowserSkill · research:src/commands/setup.ts:490-516 · src/core/browserhelp.ts browserState, agentBrowserAdvice, personBrowserNote · assets/lang/cs.json ui.doc.browser.archives.* · app:src/research-browser.ts:75-98 browserRow, :170-201 browserNote · src/ui/research-browser-ui.ts:96-144 · src/strings.ts research.browser -->
 
 <a id="R9.5"></a>
 ## R9.5 Ein Bild über den Browser des Agenten
@@ -335,7 +350,8 @@ Archivs zeigt.
 
 - **Prüft der Code:**
   - nur ein Agent, dessen Browser strom überwacht (Claude Code mit der Erweiterung Claude in Chrome; ab Forschung
-    1.29.0 Codex im Terminal mit bestätigtem Hook von strom, [R12.5](R12-where-the-agent-works.md#R12.5)), und mit der
+    1.29.0 Codex im Terminal mit bestätigtem Hook von strom, ab 1.39.0 nur mit dem Skill seines Browser-Plugins,
+    [R12.5](R12-where-the-agent-works.md#R12.5)), und mit der
     Erlaubnis **über den Browser**; sonst lehnt der
     Befehl ab und sagt, was noch fehlt;
   - die Adresse des Bildes durchläuft die Prüfung des Browsers des Agenten ([R9.4](#R9.4));
@@ -698,10 +714,10 @@ laufendem Chrome gemeint.
 | eingeschränkt oder unbekannt | keine | beliebig | Katalog und Seiten; keine Bilder; der Downloader stellt die Frage des Archivs | wartet auf die Erlaubnis ([R6.3.1](R6-awaiting-action.md#R6.3.1)) |
 | eingeschränkt oder unbekannt | langsam | beliebig | Bilder über den Downloader im Tempo eines Menschen | Bilder in der Forschung |
 | eingeschränkt oder unbekannt | über den Browser | Claude + Chrome | Downloader auf dem Weg über den Browser | Bilder in der Forschung |
-| nur über den Browser | über den Browser | Claude + Chrome, oder Codex im Terminal mit bestätigtem Hook von strom | `strom media save`, Bild für Bild, auch der Bereich, den die Aufgabe braucht, im Tempo von [R9.5.3](#R9.5.3) | Bilder in der Forschung, die Aufgabe kehrt zurück |
+| nur über den Browser | über den Browser | Claude + Chrome, oder Codex im Terminal mit bestätigtem Hook von strom und dem Skill seines Browser-Plugins | `strom media save`, Bild für Bild, auch der Bereich, den die Aufgabe braucht, im Tempo von [R9.5.3](#R9.5.3) | Bilder in der Forschung, die Aufgabe kehrt zurück |
 | nur über den Browser | über den Browser | Claude Code, kein Browser verbunden | `task wait --browser none` | wartet auf den Browser des Agenten, kehrt von selbst zurück ([R6.2.3](R6-awaiting-action.md#R6.2.3)) |
 | nur über den Browser | über den Browser | Claude Code, mehrere Browser, keiner auf diesem Computer | `task wait --browser "A\|B"` | wartet darauf, dass der Mensch den Browser wählt ([R6.2.3](R6-awaiting-action.md#R6.2.3)) |
-| nur über den Browser | keine | Claude + Chrome, oder Codex im Terminal mit bestätigtem Hook von strom | nichts im Archiv; `task wait --images` | wartet auf Bilder; Was wartet bietet die Erlaubnis an |
+| nur über den Browser | keine | Claude + Chrome, oder Codex im Terminal mit bestätigtem Hook von strom und dem Skill seines Browser-Plugins | nichts im Archiv; `task wait --images` | wartet auf Bilder; Was wartet bietet die Erlaubnis an |
 | nur über den Browser | beliebig | ein Agent, dessen Browser strom nicht überwacht, oder ohne Erweiterung | nichts im Archiv; `task wait --images` | wartet auf Bilder, der Mensch speichert sie |
 | nur über den Browser | nur von Hand | beliebig | nichts; `task wait --images` | wartet auf Bilder, der Mensch speichert sie |
 | nur von Hand, verbotener Pfad `/`, Bildserver ganz geschlossen | keine Erlaubnis öffnet es | beliebig | nichts; `task wait --images` | wartet auf Bilder, der Mensch speichert sie |
@@ -721,7 +737,7 @@ laufendem Chrome gemeint.
 3. Sonst setzt der Agent `strom task wait T… --images B…:40-45`. Die Aufgabe ist im Zustand **wartet**, in Was
    wartet unter dem Namen des Archivs, mit einem Ordner in `inbox/`.
 4. Mit der Erlaubnis **über den Browser** und mit Claude + Chrome (oder mit Codex im Terminal mit bestätigtem Hook von
-   strom, [R12.5](R12-where-the-agent-works.md#R12.5)) speichert der Agent die Bilder selbst
+   strom und dem Skill seines Browser-Plugins, [R12.5](R12-where-the-agent-works.md#R12.5)) speichert der Agent die Bilder selbst
    ([R9.5](#R9.5)) und übernimmt sie. Ab Forschung 1.37.0 wartet die Aufgabe inzwischen nicht auf den Menschen und
    steht nicht in Was wartet; an den Menschen geht nur ein vom Browser zurückgehaltenes Bild oder ein durch das Ende
    der Sitzung angehaltenes Speichern.
@@ -752,7 +768,7 @@ Schritte bei einer Aufgabe, die auf Bilder eines Archivs wartet, wohin der Agent
    Statuszeile **Wartet: N**. Der Eintrag nennt das Buch, die Nummern der Bilder und was dafür fehlt.
 2. **Den Weg entscheiden:**
    - mit Claude Code und der Erweiterung Claude in Chrome oder mit Codex im Terminal mit bestätigtem Hook von strom
-     ([R12.5](R12-where-the-agent-works.md#R12.5)) lässt sich dem Archiv die Erlaubnis **über den Browser**
+     und dem Skill seines Browser-Plugins ([R12.5](R12-where-the-agent-works.md#R12.5)) lässt sich dem Archiv die Erlaubnis **über den Browser**
      geben (App: der Link **Erlaubnis…** im Hinweis beim Eintrag, Terminal `strom allow archive <Website> --way
      browser`). Die Aufgabe kehrt zurück, und der Agent speichert die Bilder selbst ([R9.5](#R9.5));
    - sonst, oder bei einem Archiv nur von Hand, die Bilder von Hand speichern (die nächsten Schritte).

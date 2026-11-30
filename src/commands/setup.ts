@@ -25,7 +25,7 @@ import { detectAgent, isAgent, withoutAgentMarks } from "../core/which.ts";
 import { agentName, sandboxHere, writeProblems } from "../core/writable.ts";
 import { agentInAncestry } from "../core/trust.ts";
 import { agentsHere, DESKTOP_APPS, inDesktopApp, whereToTalk } from "../core/apps.ts";
-import { codexHookState } from "../core/codexhook.ts";
+import { codexBrowserSkill, codexHookState } from "../core/codexhook.ts";
 import { codexInChatgptApp } from "../core/browserhelp.ts";
 import { setupWizard } from "../cli/wizard.ts";
 import { holdsPath, insideProgram, installation, lastingLauncher, replacedHolding, shimNeedsCodePage, stromLauncher } from "../core/self.ts";
@@ -280,7 +280,7 @@ const FIX = "strom doctor --fix";
 
 /** Everything strom needs and has on this computer, in the user's language. */
 /** The checks of the agents: what they are, know, may do, where the person talks with them, their model and browser. */
-const AGENT_CHECKS = new Set(["agent", "cli", "login", "knows", "where", "level", "model", "views", "codex", "chatgptapp", "codexhooks", "desktop", "browser", "remote", "fence", "tuneworse", "web", "shim", "floor"]);
+const AGENT_CHECKS = new Set(["agent", "cli", "login", "knows", "where", "level", "model", "views", "codex", "chatgptapp", "codexhooks", "codexbrowser", "desktop", "browser", "remote", "fence", "tuneworse", "web", "shim", "floor"]);
 
 /** What doctor says of an isolated installation: its folder — a second one with a command of its own: the command and its links too. */
 function secondLine(ctx: Context, t: (key: UIKey, values?: Record<string, string | number>) => string): string {
@@ -570,6 +570,9 @@ function diagnoseInto(
   // Claude's app without Claude Code in the terminal: its conversation has Claude in Chrome, a run of strom's
   // (strom run) does not — said beside the extension found
   const appOnly = chosen === "claude" && appWithoutCli("claude", ctx.env) ? t("ui.doc.browser.apponly", { app: DESKTOP_APPS.claude!.name, cli: PROFILES.claude!.name }) : "";
+  // Codex: strom run without the person's add-ons (agent.addons off, the default) starts Codex without its browser
+  // (runners/codex.ts CODEX_CLEAN) — said beside the browser ready, as for Claude's app
+  const codexAlone = chosen === "codex" && !ctx.settings.agentAddons(tree) ? t("ui.doc.browser.codexaddons") : "";
   const shared = ctx.settings.shared()?.value;
   const viaBrowser = shared ? timed("doctor.browser", () => browserConnectors(ctx.env, shared)) : [];
   if (viaBrowser.length) {
@@ -589,7 +592,7 @@ function diagnoseInto(
     if (s.state === "agent-without-browser") add("browser", "warn", t("ui.doc.browser.archives.agent", { names, agent: PROFILES[chosen]?.name ?? chosen }), found.includes("claude") ? "strom agents use claude" : undefined);
     else if (s.state === "no-extension") add("browser", "warn", t("ui.doc.browser.archives.noext", { names }), CLAUDE_IN_CHROME_URL);
     else if (only.some((a) => !a.permitted)) add("browser", "warn", t("ui.doc.browser.archives.permission", { names: only.filter((a) => !a.permitted).map((a) => a.title ?? a.host).join(", ") }));
-    else add("browser", "ok", t("ui.doc.browser.archives.ok", { names }) + appOnly);
+    else add("browser", "ok", t("ui.doc.browser.archives.ok", { names }) + appOnly + codexAlone);
   }
   // A level strom keeps stricter than strom's list of the archive's terms (its floor: a downloader or a research's record
   // read it so once) shuts the agent's browser there and keeps its images by hand — said, with what holds it and who
@@ -632,6 +635,13 @@ function diagnoseInto(
     add("codexhooks", fine ? "ok" : "warn", t(`ui.doc.codexhooks.${state}` as UIKey), fine && state !== "missing" ? undefined : fix);
     checks.at(-1)!.code = `codex.hooks.${state}`;
     if (chatgptApp) checks.at(-1)!.label = t("ui.doc.codexhooks.terminal");
+    // its hooks confirmed, yet Codex in the terminal drives its browser only with its browser plugin's skill (installed
+    // by the ChatGPT app, the plugin may come without one): said, the images then saved by the person (strom doc R12.5)
+    const skill = state === "trusted" && !chatgptApp ? codexBrowserSkill(ctx.env) : "skill";
+    if (skill !== "skill") {
+      add("codexbrowser", skill === "no-skill" ? "warn" : "ok", t(skill === "no-skill" ? "ui.doc.codexbrowser.noskill" : "ui.doc.codexbrowser.off"), skill === "no-skill" ? "strom doc R12.5" : undefined);
+      checks.at(-1)!.code = `codex.browser.${skill}`;
+    }
   }
 
   // For a person: the shortcut on the desktop, the Strom app.

@@ -46,3 +46,8 @@ test("the mark found on given pages: MZA's times 10 with zeros (the gap no matte
   assert.equal(atArgs([{ n: 2, url: MZA("00020") }, { n: 62, url: MZA("00620") }]), `--at "${MZA("{n*10:5}")}"`);
   assert.equal(atArgs([{ n: 2, url: "https://a.example/f/x1" }, { n: 3, url: "https://a.example/f/q7" }]), "--at https://a.example/f/x1 --at https://a.example/f/q7");
 });
+
+test("1130 V4b2: an address strom prints for the agent's shell is quoted when it has ? or & (zsh: no matches found)", () => {
+  assert.equal(atArgs([{ n: 2, url: "https://a.example/v?id=x1&p=a" }, { n: 3, url: "https://a.example/v?id=q7&p=b" }]), `--at "https://a.example/v?id=x1&p=a" --at "https://a.example/v?id=q7&p=b"`);
+  assert.equal(atArgs([{ n: 40, url: "https://a.example/v?image=40" }]), `--at "https://a.example/v?image=40"`);
+});

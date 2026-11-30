@@ -26,7 +26,7 @@ The procedure in brief:
 > the **Claude in Chrome** extension, in the Claude app's built-in browser
 > ([R12.2](R12-where-the-agent-works.md#R12.2)) and in the browser of Codex in the terminal by the addresses in its
 > code, when a person has confirmed strom's hook ([R12.5](R12-where-the-agent-works.md#R12.5)). Claude in Chrome and
-> the browser of Codex in the terminal with strom's hook confirmed are strom's way into an archive only a person's
+> the browser of Codex in the terminal with strom's hook confirmed and its browser plugin's skill are strom's way into an archive only a person's
 > browser may enter ([R9.5](#R9.5)); in a run alone of Codex only with the agent's personal add-ons
 > (`agent.addons on`). The ChatGPT app's
 > (Codex) browser runs through ChatGPT's cloud and strom does not watch it
@@ -262,7 +262,11 @@ Claude app's built-in browser it watches the same way ([R12.2](R12-where-the-age
   confirms strom's hook ([R12.5](R12-where-the-agent-works.md#R12.5)). With the hook confirmed it is not among the
   ones not recommended: it is strom's way like Claude in Chrome ([R9.5](#R9.5)). Without a confirmed hook and in a
   run alone without the agent's personal add-ons (`agent.addons off`, the default) strom does not watch it and a
-  person saves the images.
+  person saves the images. From research 1.39.0 it is strom's way only when its browser plugin (`chrome@…`, or
+  `browser@…`) is turned on in Codex and has its skill in the terminal (the manual telling the agent how to start the
+  browser). Without the skill (today a plugin installed by the ChatGPT app) or with the plugin off Codex has no
+  browser: strom counts it as an agent without a watched browser and a person saves the images
+  ([R12.5](R12-where-the-agent-works.md#R12.5)).
 - **Method only:** the agent does not use them of its own accord: it does not take them into an archive only a
   person's browser may enter, and a person saves the images ([R9.6](#R9.6)). When a person explicitly asks for them,
   it is the person's choice: the agent says in one sentence whether strom watches that way and what the archive's
@@ -274,7 +278,8 @@ Claude app's built-in browser it watches the same way ([R12.2](R12-where-the-age
 - **Controls:** terminal: `strom doctor`, the row **desktop apps' browser**.
 - **Since:** research 1.27.0; 1.29.0: the Claude app's built-in browser and Codex's browser watched; 1.30.0: the
   ChatGPT app's browser strom does not watch; 1.39.0: a run alone of Codex without personal add-ons without a browser,
-  strom's instructions for all researches name Codex's browser in the terminal with a confirmed hook as strom's way
+  strom's instructions for all researches name Codex's browser in the terminal with a confirmed hook as strom's way,
+  and that only with the skill of Codex's browser plugin
 
 <!-- zdroj: research:src/core/browserhelp.ts ON_REQUEST, browserKept · src/core/browser.ts CODEX_BROWSER_SERVERS, Claude_Browser matcher · src/brief/brief.ts · src/commands/guide.ts · src/commands/setup.ts:527 desktop · assets/lang/cs.json ui.doc.desktop.unwatched · CHANGELOG.cs.md 1.27.0, 1.29.0 · research:v1.30.0 (33ac2e38) src/core/browserhelp.ts codexInChatgptApp, browserKept; src/cli/ui.ts ui.doc.desktop.codex; CHANGELOG.md 1.30.0 · dirigent:test/vysledek-062-u4-codex.md · 1.29.0 (53dba68d; dev 6968ab72): agent řekne, zda strom cestu hlídá -->
 
@@ -286,15 +291,22 @@ works with:
 
 | State | What the row says |
 |---|---|
-| an agent whose browser strom does not watch (other than Claude Code; Codex without strom's hook confirmed or in the ChatGPT app) | only through a person's browser; with Claude Code and the extension the agent would save the images itself, with this agent they are saved by hand (advice `strom agents use claude`) |
+| an agent whose browser strom does not watch (other than Claude Code; Codex without strom's hook confirmed, without its browser plugin's skill or in the ChatGPT app) | only through a person's browser; with Claude Code and the extension the agent would save the images itself, with this agent they are saved by hand (advice `strom agents use claude`) |
 | the extension is missing | only through a person's browser; with the Claude in Chrome extension the agent would save the images itself, until then by hand (with a link to the extension) |
 | permission is missing | with the permission "through the browser" for the archive the agent saves the images itself |
 | all ready | the agent saves the images itself through the browser |
 
-- Codex in the terminal with strom's hook confirmed gets the rows **permission is missing** and **all ready** like
-  Claude Code with the extension. The row applies to a conversation; a run alone without the agent's personal add-ons
-  (`agent.addons off`, the default) switches Codex's browser off and a person then saves the images of such an archive
-  ([R12.5](R12-where-the-agent-works.md#R12.5)).
+- Codex in the terminal with strom's hook confirmed and its browser plugin's skill gets the rows **permission is
+  missing** and **all ready** like Claude Code with the extension. The row applies to a conversation; a run alone
+  without the agent's personal add-ons (`agent.addons off`, the default) switches Codex's browser off and a person
+  then saves the images of such an archive ([R12.5](R12-where-the-agent-works.md#R12.5)). From research 1.39.0 the
+  row **all ready** says so for Codex with personal add-ons off in an addendum: in a conversation with Codex in the
+  terminal yes; working alone (`strom run`) without the agent's own add-ons (`agent.addons`) no – the images are then
+  saved by hand.
+- From research 1.39.0 Codex in the terminal with strom's hook confirmed (not with the ChatGPT app chosen) also has
+  the row **Codex's browser (terminal)** when it has no browser: a warning when Codex's Chrome plugin has no skill in
+  the terminal (fix `strom doc R12.5`), and no warning when no browser plugin is turned on in Codex. Either way the
+  images of an archive only a person's browser goes to are saved by hand.
 - The agent's brief and What waits give the same advice once ([R9.6](#R9.6)).
 - The app shows the row **Browser** under the row **Agent** in the dialogs **Research for this tree** and **The
   research is ready**: **Claude in Chrome connected.**, with browser-only archives **… the agent also downloads from
@@ -302,12 +314,13 @@ works with:
   the link **Permission…**), **The Claude in Chrome extension is missing – images from browser-only archives are
   saved by hand.**, or for another agent **strom does not watch this agent's browser**. At an item that waits for
   images of such an archive, the same advice stands as a note. A research that serves as an archive has no such row.
-  For Codex in the terminal with strom's hook confirmed the app shows the same texts as for a ready browser, with the
+  For Codex in the terminal with strom's hook confirmed and its browser plugin's skill the app shows the same texts as for a ready browser, with the
   name Claude in Chrome too.
 - **Controls:** terminal: `strom doctor`. App: the dialog **Research for this tree**, Awaiting action.
-- **Since:** research 1.27.0; Codex with strom's hook confirmed since 1.29.0
+- **Since:** research 1.27.0; Codex with strom's hook confirmed since 1.29.0; only with its browser plugin's skill,
+  the row **Codex's browser (terminal)** and the addendum on working alone since 1.39.0
 
-<!-- zdroj: research:src/commands/setup.ts:490-516 · src/core/browserhelp.ts browserState, agentBrowserAdvice, personBrowserNote · assets/lang/cs.json ui.doc.browser.archives.* · app:src/research-browser.ts:75-98 browserRow, :170-201 browserNote · src/ui/research-browser-ui.ts:96-144 · src/strings.ts research.browser -->
+<!-- zdroj: research:8e0271ca src/commands/setup.ts codexbrowser (ui.doc.codexbrowser.noskill warn, .off ok), codexAlone ui.doc.browser.codexaddons (chosen codex, agentAddons off), src/core/browserhelp.ts browserKept codexBrowserSkill · research:src/commands/setup.ts:490-516 · src/core/browserhelp.ts browserState, agentBrowserAdvice, personBrowserNote · assets/lang/cs.json ui.doc.browser.archives.* · app:src/research-browser.ts:75-98 browserRow, :170-201 browserNote · src/ui/research-browser-ui.ts:96-144 · src/strings.ts research.browser -->
 
 <a id="R9.5"></a>
 ## R9.5 An image through the agent's browser
@@ -317,7 +330,8 @@ images itself, image by image: it opens the image in Chrome and saves what the a
 
 - **Enforced by the code:**
   - only an agent whose browser strom watches (Claude Code with the Claude in Chrome extension; from research 1.29.0
-    Codex in the terminal with strom's hook confirmed, [R12.5](R12-where-the-agent-works.md#R12.5)), and with the
+    Codex in the terminal with strom's hook confirmed, from 1.39.0 only with its browser plugin's skill,
+    [R12.5](R12-where-the-agent-works.md#R12.5)), and with the
     permission **through the browser**; otherwise the command refuses and says what is left to do;
   - the image's address passes the check of the agent's browser ([R9.4](#R9.4));
   - only an image that the tab shows at its own address is saved. A viewer moved to another image is refused and
@@ -651,10 +665,10 @@ the table says "Claude + Chrome", it means Claude Code with the Claude in Chrome
 | restricted or unknown | none | any | catalogue and pages; no images; the downloader asks the archive's question | waits for permission ([R6.3.1](R6-awaiting-action.md#R6.3.1)) |
 | restricted or unknown | slowly | any | images through the downloader at a person's pace | images in the research |
 | restricted or unknown | through the browser | Claude + Chrome | the downloader on its way through the browser | images in the research |
-| only through the browser | through the browser | Claude + Chrome, or Codex in the terminal with strom's hook confirmed | `strom media save`, image by image, also the range the task needs, at the pace of [R9.5.3](#R9.5.3) | images in the research, the task returns |
+| only through the browser | through the browser | Claude + Chrome, or Codex in the terminal with strom's hook confirmed and its browser plugin's skill | `strom media save`, image by image, also the range the task needs, at the pace of [R9.5.3](#R9.5.3) | images in the research, the task returns |
 | only through the browser | through the browser | Claude Code, no browser connected | `task wait --browser none` | waits for the agent's browser, returns by itself ([R6.2.3](R6-awaiting-action.md#R6.2.3)) |
 | only through the browser | through the browser | Claude Code, several browsers, none on this computer | `task wait --browser "A\|B"` | waits for a person to choose the browser ([R6.2.3](R6-awaiting-action.md#R6.2.3)) |
-| only through the browser | none | Claude + Chrome, or Codex in the terminal with strom's hook confirmed | nothing in the archive; `task wait --images` | waits for images; What waits offers permission |
+| only through the browser | none | Claude + Chrome, or Codex in the terminal with strom's hook confirmed and its browser plugin's skill | nothing in the archive; `task wait --images` | waits for images; What waits offers permission |
 | only through the browser | any | an agent whose browser strom does not watch, or without the extension | nothing in the archive; `task wait --images` | waits for images, a person saves them |
 | only through the browser | by hand only | any | nothing; `task wait --images` | waits for images, a person saves them |
 | by hand only, forbidden path `/`, image server closed whole | permission does not open it | any | nothing; `task wait --images` | waits for images, a person saves them |
@@ -674,7 +688,7 @@ the table says "Claude + Chrome", it means Claude Code with the Claude in Chrome
 3. Otherwise the agent sets `strom task wait T… --images B…:40-45`. The task is in the state **waiting**, in What
    waits under the archive's name, with a folder in the inbox.
 4. With the permission **through the browser** and with Claude + Chrome (or with Codex in the terminal with strom's
-   hook confirmed, [R12.5](R12-where-the-agent-works.md#R12.5)), the agent saves the images itself
+   hook confirmed and its browser plugin's skill, [R12.5](R12-where-the-agent-works.md#R12.5)), the agent saves the images itself
    ([R9.5](#R9.5)) and takes them in. From research 1.37.0 the task meanwhile does not wait for a person and is not
    in What waits; only an image held back by the browser or saving stopped by the end of the session passes to a
    person.
@@ -704,7 +718,7 @@ The steps for a task that waits for images of an archive where the agent may not
    **Waiting: N**. The item names the book, the numbers of the images and what is missing for it.
 2. **Decide the way:**
    - with Claude Code and the Claude in Chrome extension, or with Codex in the terminal with strom's hook confirmed
-     ([R12.5](R12-where-the-agent-works.md#R12.5)), the archive can be given the permission **through the
+     and its browser plugin's skill ([R12.5](R12-where-the-agent-works.md#R12.5)), the archive can be given the permission **through the
      browser** (app: the link **Permission…** in the note at the item; terminal `strom allow archive <site> --way
      browser`). The task returns and the agent saves the images itself ([R9.5](#R9.5));
    - otherwise, or for an archive by hand only, save the images by hand (the next steps).

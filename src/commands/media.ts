@@ -1213,9 +1213,9 @@ function heldLines(ctx: Context, held: SaveRecord[], downloads: string, untried:
 
 /** The pages of several images as one --at: one address with a mark where they are one ({n}, {n*10:5} …), else each. */
 function atOfPages(hs: SaveRecord[]): string {
-  if (hs.length === 1) return hs[0]!.url;
+  if (hs.length === 1) return shellArg(hs[0]!.url);
   const tpl = markOf(hs);
-  return tpl ? `"${tpl}"` : hs.map((h) => h.url).join(" --at ");
+  return tpl ? `"${tpl}"` : hs.map((h) => shellArg(h.url)).join(" --at ");
 }
 
 /** What the agent is told of images of one task and book its browser held back. */
@@ -1298,7 +1298,7 @@ export function notYetRegistered(tree: Tree, recordset: string, n: number): { me
   const save = t ? loadSaves(tree.root).find((r) => r.task === t.id && r.recordset === recordset && r.n === n && r.taken === undefined) : undefined;
   if (t && save) {
     const since = new Date(save.at).toTimeString().slice(0, 8);
-    const again = `strom media save ${t.id} --image ${n} --recordset ${recordset} --at ${save.url}`;
+    const again = `strom media save ${t.id} --image ${n} --recordset ${recordset} --at ${shellArg(save.url)}`;
     return {
       message: `image ${n} of ${recordset} is not registered yet: ${t.id} waits for it through your browser (strom media save gave its script at ${since})${heldBack(save, loadSaves(tree.root)) ? ` — the browser held its file back: the person allows ${save.host} to download several files, in the browser profile your browser tool works in` : ""}`,
       hint: `once the browser saved it: ${then} takes it and says whether it came (never look into the downloads folder yourself); the script not run yet, or over: ${again}, its script in that tab, then ${then}`,
@@ -1485,7 +1485,7 @@ function saveRange(ctx: Context, tree: Tree, t: Task, opts: Record<string, unkno
       `Chrome saves one file of a page by itself; the others wait until the user allows ${u.hostname} to download several files (once, at the right end of the address bar), in the browser profile your browser tool works in — never change Chrome's settings yourself.`,
       already.length ? `left out, registered already: images ${runs(already)}` : undefined,
       notWaited.length ? `left out, ${t.id} does not wait for them: images ${runs(notWaited)}` : undefined,
-      rest.length ? `the rest, images ${runs(rest)}: the same command again once these came (at most ${max} a call${items.length < take.length ? ", and the limiter's hour is planned" : ""}) — strom media save ${t.id} --images ${runsArg(rest)} --recordset ${b.id} --at ${u.href}` : undefined,
+      rest.length ? `the rest, images ${runs(rest)}: the same command again once these came (at most ${max} a call${items.length < take.length ? ", and the limiter's hour is planned" : ""}) — strom media save ${t.id} --images ${runsArg(rest)} --recordset ${b.id} --at ${shellArg(u.href)}` : undefined,
     ),
     data: { task: t.id, recordset: b.id, images: items.map((i) => ({ n: i.n, file: i.file, at: new Date(i.at).toISOString() })), waits: images, url: u.href, script, then, ...(rest.length ? { rest: runsArg(rest) } : {}), ...(already.length ? { registered: already } : {}), ...(notWaited.length ? { notWaited } : {}) },
   };
@@ -2867,7 +2867,7 @@ register(
       { name: "full", type: "boolean", description: "the whole script for --image, as other agents get it — in Claude Code only when its short call answered that the tree's hook did not give it its script (or the hook refused it); a range in a row goes in batches still, each script from --next-batch" },
       { name: "next-batch", type: "boolean", description: "the script of a batch's next call, printed (where the tree's hook may not give the call its batch: Claude Code's auto and dontAsk modes, --full): run it as it is in the tab, then what strom says beside its answer" },
     ],
-    examples: ["strom media save T0007 --image 40 --at https://archive.example.org/viewer/book-17?image=40", "strom media save T0007 --image 40 --recordset B0003 --at https://archive.example.org/viewer/book-17?image=40 --again", "strom media save T0007 --image 40-45 --recordset B0003 --at \"https://archive.example.org/viewer/book-17?image={n}\" --again", "strom media save T0007 --images 40-52 --at https://archive.example.org/viewer/book-17"],
+    examples: ["strom media save T0007 --image 40 --at \"https://archive.example.org/viewer/book-17?image=40\"", "strom media save T0007 --image 40 --recordset B0003 --at \"https://archive.example.org/viewer/book-17?image=40\" --again", "strom media save T0007 --image 40-45 --recordset B0003 --at \"https://archive.example.org/viewer/book-17?image={n}\" --again", "strom media save T0007 --images 40-52 --at https://archive.example.org/viewer/book-17"],
     run(ctx, { args, opts }) {
       const tree = ctx.tree();
       const t = requireRecord<Task>(tree, normId(args[0]!), "task");
@@ -2919,7 +2919,7 @@ register(
       const again = registeredImages(tree, b.id).has(n);
       if (again && !opts.again)
         throw new UsageError(`image ${n} of ${b.id} is registered already`, {
-          hint: `strom media view ${b.id}:${n} shows it; a sharper scan of it (the viewer zoomed in, its full resolution): strom media save ${t.id} --image ${n} --recordset ${b.id} --at ${String(opts.at ?? "").trim() || "<the archive's page of it>"} --again — taken at once, the one there kept`,
+          hint: `strom media view ${b.id}:${n} shows it; a sharper scan of it (the viewer zoomed in, its full resolution): strom media save ${t.id} --image ${n} --recordset ${b.id} --at ${String(opts.at ?? "").trim() ? shellArg(String(opts.at).trim()) : "<the archive's page of it>"} --again — taken at once, the one there kept`,
         });
       let u: URL;
       try {

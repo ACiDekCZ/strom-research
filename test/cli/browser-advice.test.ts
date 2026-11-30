@@ -12,11 +12,11 @@ import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { World, fakeConnector, hasGit, pluginDir, readJsonFile } from "../helpers.ts";
+import { World, codexChromePlugin, fakeConnector, hasGit, pluginDir, readJsonFile } from "../helpers.ts";
 import { testHooks } from "../../src/core/net.ts";
 import { grantWay } from "../../src/core/terms.ts";
 import { browserKept, browserState, codexInChatgptApp } from "../../src/core/browserhelp.ts";
-import { CODEX_HOOKS, codexHookHash, codexHooks } from "../../src/core/codexhook.ts";
+import { CODEX_HOOKS, codexBrowserSkill, codexHookHash, codexHooks } from "../../src/core/codexhook.ts";
 import { CLAUDE_IN_CHROME_URL } from "../../src/core/browser.ts";
 import { BRIDGE_FEATURES, status } from "../../src/core/live.ts";
 import { codexArgs, codexBrowserOff, codexResumeArgs, CODEX_CLEAN, CODEX_NO_NOTIFY } from "../../src/runners/codex.ts";
@@ -165,7 +165,9 @@ test("Codex's browser once the person confirmed strom's hooks of the tree in Cod
     fs.writeFileSync(path.join(tree, CODEX_HOOKS), JSON.stringify(codexHooks(tree), null, 2) + "\n");
     const project = `[projects.${JSON.stringify(tree)}]\ntrust_level = "trusted"\n`;
     const key = `${path.join(tree, CODEX_HOOKS)}:pre_tool_use:0:0`;
-    const config = (text: string) => fs.writeFileSync(path.join(home, "config.toml"), text);
+    // Codex's Chrome plugin with its skill (1130: without one no browser)
+    const chrome = codexChromePlugin(home);
+    const config = (text: string) => fs.writeFileSync(path.join(home, "config.toml"), text + chrome);
     grantWay(w.env, ["www.mza.cz"], "browser", { by: "terminal" });
     // the folder trusted, the hooks not confirmed yet: Codex does not run them — as before
     config(project);
@@ -202,6 +204,83 @@ test("Codex's browser once the person confirmed strom's hooks of the tree in Cod
   }
 });
 
+test("1130: Codex in the terminal, its hooks confirmed, gets its browser only with its Chrome plugin's skill — without one (or the plugin off) strom keeps no browser of it: net web --check, the brief, /status and strom doctor in four languages; strom run without add-ons said beside the browser ready", opts, async () => {
+  const w = new World();
+  const tree = await mzaTree(w);
+  try {
+    const home = path.join(w.dir, "codex-home");
+    fs.mkdirSync(home, { recursive: true });
+    w.env.CODEX_HOME = home;
+    fs.writeFileSync(path.join(w.dir, "agents", "codex"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+    fs.mkdirSync(path.join(tree, ".codex"), { recursive: true });
+    fs.writeFileSync(path.join(tree, CODEX_HOOKS), JSON.stringify(codexHooks(tree), null, 2) + "\n");
+    const key = `${path.join(tree, CODEX_HOOKS)}:pre_tool_use:0:0`;
+    const hooks = `[projects.${JSON.stringify(tree)}]\ntrust_level = "trusted"\n\n[hooks.state.${JSON.stringify(key)}]\ntrusted_hash = "${codexHookHash(tree)}"\n`;
+    const config = (text: string) => fs.writeFileSync(path.join(home, "config.toml"), hooks + text);
+    grantWay(w.env, ["www.mza.cz"], "browser", { by: "terminal" });
+    await w.ok(["config", "set", "agent", "codex"]);
+    type Row = { name: string; status: string; detail: string; fix?: string; code?: string };
+    const doctor = async (lang: string) => (await w.run(["doctor", "--json"], { env: { STROM_LANG: lang } })).json.checks as Row[];
+    // the plugin on, its skills/ empty — as the ChatGPT app left it in the terminal (Codex 0.167.0, found 30 November)
+    const plugin = codexChromePlugin(home, false);
+    config(plugin);
+    assert.equal(codexBrowserSkill(w.env), "no-skill");
+    assert.equal(browserKept("codex", tree, w.env), false, "no skill: Codex has no browser there");
+    assert.equal(browserState(w.env, "codex", tree).state, "agent-without-browser");
+    assert.equal((status(tree, w.env) as { browser: { state: string } }).browser.state, "agent-without-browser");
+    assert.match((await check(w, BOOK, codex)).reason, /strom does not keep your browser or computer use/);
+    const b = (await w.ok(["brief", "T1"])).out;
+    assert.doesNotMatch(b, /your browser: through your browser/);
+    assert.doesNotMatch(b, /strom media save T1 --image/);
+    for (const [lang, said] of [
+      ["en", /^Codex's Chrome plugin has no skill in the terminal \(its manual for the agent: in the ChatGPT app yes, in the terminal no\) – Codex gets no browser there/],
+      ["cs", /^plugin Chrome v Codexu nemá v terminálu svůj skill \(návod pro agenta: v aplikaci ChatGPT ano, v terminálu ne\) – Codex tam prohlížeč nemá/],
+      ["de", /^das Chrome-Plugin von Codex hat im Terminal keinen Skill/],
+      ["pl", /^wtyczka Chrome w Codexie nie ma w terminalu swojego skilla/],
+    ] as const) {
+      const all = await doctor(lang);
+      const row = all.filter((c) => c.name === "codexbrowser");
+      assert.ok(row.length === 1 && row[0]!.status === "warn" && row[0]!.code === "codex.browser.no-skill" && said.test(row[0]!.detail) && row[0]!.fix === "strom doc R12.5", `${lang}: ${JSON.stringify(row)}`);
+      assert.doesNotMatch(row[0]!.detail, /(?<![\p{L}])(?:you|your|vy|váš|vaše|ty|Sie|du|wy|ty)(?![\p{L}])/iu, `${lang}: impersonal`);
+      assert.ok(!all.some((c) => c.name === "browser" && c.status === "ok"), `${lang}: never "the agent saves the images itself": ${JSON.stringify(all.filter((c) => c.name === "browser"))}`);
+    }
+    // the plugin turned off in Codex: no browser either, said without a warning (the person's choice)
+    config('\n[plugins."chrome@openai-bundled"]\nenabled = false\n');
+    codexChromePlugin(home);
+    assert.equal(codexBrowserSkill(w.env), "off");
+    assert.equal(browserKept("codex", tree, w.env), false);
+    const off = (await doctor("en")).filter((c) => c.name === "codexbrowser");
+    assert.ok(off.length === 1 && off[0]!.status === "ok" && off[0]!.code === "codex.browser.off", JSON.stringify(off));
+    // a name from config.toml never leads out of the plugins' cache
+    config('\n[plugins."..@openai-bundled"]\nenabled = true\n\n[plugins."chrome@../../.."]\nenabled = true\n');
+    assert.equal(codexBrowserSkill(w.env), "no-skill");
+    // its skill there (chrome@…, or the in-app browser@…): kept as before, no such row
+    config(plugin);
+    assert.equal(codexBrowserSkill(w.env), "skill");
+    assert.equal(browserKept("codex", tree, w.env), true);
+    assert.deepEqual(browserState(w.env, "codex", tree), { state: "ready" });
+    fs.rmSync(path.join(home, "plugins"), { recursive: true });
+    const skills = path.join(home, "plugins", "cache", "openai-bundled", "browser", "26.1120.50957", "skills", "browser");
+    fs.mkdirSync(skills, { recursive: true });
+    fs.writeFileSync(path.join(skills, "SKILL.md"), "---\nname: browser\n---\n");
+    config('\n[plugins."browser@openai-bundled"]\nenabled = true\n');
+    assert.equal(browserKept("codex", tree, w.env), true, "browser@openai-bundled with its skill");
+    // research 2 (1130-doc-codex-prohlizec): strom run without the agent's add-ons (agent.addons off, the default) starts
+    // Codex without its browser — said beside the browser ready, like Claude's app; with the add-ons on, not
+    for (const [lang, alone] of [["en", / · in a conversation with Codex in the terminal: yes; working alone \(strom run\) without the agent's own add-ons \(agent\.addons\): no/], ["cs", / · v rozhovoru s Codexem v terminálu ano; samostatná práce \(strom run\) bez osobních doplňků agenta \(agent\.addons\) ne/], ["de", /selbstständiges Arbeiten \(strom run\) ohne die eigenen Erweiterungen/], ["pl", /praca samodzielna \(strom run\) bez własnych dodatków agenta/]] as const) {
+      const all = await doctor(lang);
+      assert.ok(!all.some((c) => c.name === "codexbrowser"), lang);
+      const ok = all.filter((c) => c.name === "browser" && c.status === "ok");
+      assert.ok(ok.length === 1 && alone.test(ok[0]!.detail), `${lang}: ${JSON.stringify(ok)}`);
+    }
+    await w.ok(["config", "set", "agent.addons", "on", "--for-tree"], { tty: true });
+    const on = (await doctor("en")).filter((c) => c.name === "browser" && c.status === "ok");
+    assert.ok(on.length === 1 && !/agent\.addons/.test(on[0]!.detail), JSON.stringify(on));
+  } finally {
+    w.cleanup();
+  }
+});
+
 test("the ChatGPT app chosen: its browser runs through ChatGPT's cloud and calls no hook of the tree — never kept, though strom's hooks are confirmed; told to the agent (brief) and the person (strom doctor, setup) in four languages; Codex in the terminal and a Codex strom starts kept as before", { skip: !hasGit || process.platform === "win32" }, async () => {
   const w = new World();
   const tree = await mzaTree(w);
@@ -216,7 +295,7 @@ test("the ChatGPT app chosen: its browser runs through ChatGPT's cloud and calls
     fs.mkdirSync(path.join(tree, ".codex"), { recursive: true });
     fs.writeFileSync(path.join(tree, CODEX_HOOKS), JSON.stringify(codexHooks(tree), null, 2) + "\n");
     const key = `${path.join(tree, CODEX_HOOKS)}:pre_tool_use:0:0`;
-    fs.writeFileSync(path.join(home, "config.toml"), `[projects.${JSON.stringify(tree)}]\ntrust_level = "trusted"\n\n[hooks.state.${JSON.stringify(key)}]\ntrusted_hash = "${codexHookHash(tree)}"\n`);
+    fs.writeFileSync(path.join(home, "config.toml"), `[projects.${JSON.stringify(tree)}]\ntrust_level = "trusted"\n\n[hooks.state.${JSON.stringify(key)}]\ntrusted_hash = "${codexHookHash(tree)}"\n${codexChromePlugin(home)}`);
     grantWay(w.env, ["www.mza.cz"], "browser", { by: "terminal" });
     await w.ok(["config", "set", "agent", "codex"]);
     // no app here: Codex in the terminal, kept
@@ -255,7 +334,7 @@ test("the ChatGPT app chosen: its browser runs through ChatGPT's cloud and calls
     // the hooks not confirmed (never, or changed since): the way to confirm them is Codex's in the terminal alone — the
     // ChatGPT app's browser never calls the hook, so its dialog is never named (spec 062 K6.3)
     const hookState = (trusted?: string) =>
-      fs.writeFileSync(path.join(home, "config.toml"), `[projects.${JSON.stringify(tree)}]\ntrust_level = "trusted"\n${trusted === undefined ? "" : `\n[hooks.state.${JSON.stringify(key)}]\ntrusted_hash = "${trusted}"\n`}`);
+      fs.writeFileSync(path.join(home, "config.toml"), `[projects.${JSON.stringify(tree)}]\ntrust_level = "trusted"\n${trusted === undefined ? "" : `\n[hooks.state.${JSON.stringify(key)}]\ntrusted_hash = "${trusted}"\n`}${codexChromePlugin(home)}`);
     const hookRow = async (lang: string) => ((await w.run(["doctor", "--json"], { env: { STROM_LANG: lang } })).json.checks as { name: string; label: string; status: string; fix?: string; code?: string }[]).filter((c) => c.name === "codexhooks");
     const appHooks = /Settings › Hooks|Nastavení › Hooks|Einstellungen › Hooks|Ustawienia › Hooks|ChatGPT/;
     for (const [state, trusted] of [["untrusted", undefined], ["modified", "0000000000000000"]] as const) {
@@ -421,7 +500,7 @@ test("1130 V4b: a strom run of Codex without the person's add-ons has no browser
     fs.mkdirSync(path.join(tree, ".codex"), { recursive: true });
     fs.writeFileSync(path.join(tree, CODEX_HOOKS), JSON.stringify(codexHooks(tree), null, 2) + "\n");
     const key = `${path.join(tree, CODEX_HOOKS)}:pre_tool_use:0:0`;
-    fs.writeFileSync(path.join(home, "config.toml"), `[projects.${JSON.stringify(tree)}]\ntrust_level = "trusted"\n\n[hooks.state.${JSON.stringify(key)}]\ntrusted_hash = "${codexHookHash(tree)}"\n`);
+    fs.writeFileSync(path.join(home, "config.toml"), `[projects.${JSON.stringify(tree)}]\ntrust_level = "trusted"\n\n[hooks.state.${JSON.stringify(key)}]\ntrusted_hash = "${codexHookHash(tree)}"\n${codexChromePlugin(home)}`);
     grantWay(w.env, ["www.mza.cz"], "browser", { by: "terminal" });
     // a stand-in Codex: the brief it was given and what strom's net web --check says inside its run, written down
     const seen = path.join(w.dir, "seen");

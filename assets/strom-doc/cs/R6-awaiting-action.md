@@ -432,7 +432,7 @@ fronty a agent ji zpracuje při další práci.
 - **Proč čeká teď:** u takového úkolu výzkum říká důvod současného čekání, ne text zapsaný dřív: zadržené stahování
   (s webem archivu), zastavené ukládání, prohlížeč agenta teď k archivu dosáhne, rozšíření Claude in Chrome není
   připojené v žádném prohlížeči, nebo prohlížeč agenta výzkumu strom nehlídá (jiný agent než Claude Code, Codex bez
-  potvrzeného hooku stromu; [R9.4.3](R9-archives.md#R9.4.3)). Úkol už
+  potvrzeného hooku stromu nebo bez skillu pluginu prohlížeče; [R9.4.3](R9-archives.md#R9.4.3)). Úkol už
   jednou vrácený, který čeká znovu, má na konci „zkoušeno znovu 18:40, zase zadrženo“ (nebo „zase čeká“); starší
   čas než dnešní je s dnem. Výzkum řekne i počet snímků, které úkolu chybí, když ho zná.
 - **Co vrácení udělá:**

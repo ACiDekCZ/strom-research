@@ -265,7 +265,7 @@ test("the second image held back by the browser: said to the agent and in the ta
     assert.doesNotMatch(held.out, /no task waits for images/);
     assert.match(held.out, /⚠ image 10 of B0001 \(T0001\): nothing came into .*Stažené soubory since strom media save gave its script/);
     assert.match(held.out, /the next only once the person allows genbaza\.pl to download several files .*never change the browser's settings yourself/);
-    assert.match(held.out, /Once allowed: strom media save T0001 --image 10 --at https:\/\/genbaza\.pl\/skan\/4711\?n=10/);
+    assert.match(held.out, /Once allowed: strom media save T0001 --image 10 --at "https:\/\/genbaza\.pl\/skan\/4711\?n=10"/);
     // the person reads it in the task's wait, impersonal, in the research language
     const t = (await w.ok(["task", "show", "T1", "--json"])).json.task;
     assert.equal(t.state, "waiting");

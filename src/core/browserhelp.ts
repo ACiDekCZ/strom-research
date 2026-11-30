@@ -14,7 +14,7 @@ import { allows, archiveLevel, type ArchiveLevel } from "./terms.ts";
 import { knownDisallow } from "./knownterms.ts";
 import { toolRobotsVerdict } from "./net.ts";
 import { claudeInChrome, CLAUDE_IN_CHROME_URL, SAVE_PAGES_MAX } from "./browser.ts";
-import { codexHookState } from "./codexhook.ts";
+import { codexBrowserSkill, codexHookState } from "./codexhook.ts";
 import { BATCH_MAX } from "./browserbatch.ts";
 import { whereToTalk } from "./apps.ts";
 import { Settings } from "./config.ts";
@@ -25,7 +25,8 @@ import { IMAGE_SAVER_FROM } from "../agents/profiles.ts";
  * The agents whose browser strom keeps — its hook runs before each page and each tool on a page (count, pace, an
  * archive only a person's browser goes to, the bridge): Claude Code's Claude in Chrome; Codex's browser in the terminal
  * (its REPLs' js) only in a tree whose hooks the person confirmed in Codex (codexHookState "trusted", strom doc R12.5)
- * — else Codex does not run them —, never the ChatGPT app's (codexInChatgptApp). Any other agent's browser, and every agent's computer use, goes unseen: strom does not
+ * — else Codex does not run them — and with its browser plugin's skill (codexBrowserSkill "skill" — else Codex has no
+ * browser there), never the ChatGPT app's (codexInChatgptApp). Any other agent's browser, and every agent's computer use, goes unseen: strom does not
  * recommend it — never of the agent's own accord to such an archive; only the person's explicit request makes it the
  * person's choice (ON_REQUEST). Nothing of it is switched off.
  */
@@ -59,7 +60,9 @@ export function browserKept(agent: string | undefined, root?: string, env?: Env)
   // a strom run without the person's add-ons: Codex goes without node_repl, its browser (runners/codex.ts CODEX_CLEAN)
   if (agent === "codex" && env.STROM_ADDONS === "off") return false;
   try {
-    return codexHookState(root, env) === "trusted";
+    // its hooks confirmed, and its browser plugin with the skill that tells it how to start the browser (none: Codex
+    // tries its js tool and gets no browser — the person saves the images, as without one)
+    return codexHookState(root, env) === "trusted" && codexBrowserSkill(env) === "skill";
   } catch {
     return false;
   }

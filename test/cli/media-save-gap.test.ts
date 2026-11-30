@@ -8,7 +8,7 @@ import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { World, hasGit } from "../helpers.ts";
+import { World, codexChromePlugin, hasGit } from "../helpers.ts";
 import { saveCall } from "../../src/core/browser.ts";
 import { batchCall, type BatchState } from "../../src/core/browserbatch.ts";
 import { testHooks } from "../../src/core/net.ts";
@@ -204,7 +204,7 @@ test("1130: Codex (strom's hook confirmed in it): ranges with a gap and a mark o
     const codexHome = path.join(w.dir, "codex-home");
     fs.mkdirSync(codexHome, { recursive: true });
     const key = `${path.join(w.cwd, CODEX_HOOKS)}:pre_tool_use:0:0`;
-    fs.writeFileSync(path.join(codexHome, "config.toml"), `[projects.${JSON.stringify(w.cwd)}]\ntrust_level = "trusted"\n\n[hooks.state.${JSON.stringify(key)}]\ntrusted_hash = "${codexHookHash(w.cwd)}"\n`);
+    fs.writeFileSync(path.join(codexHome, "config.toml"), `[projects.${JSON.stringify(w.cwd)}]\ntrust_level = "trusted"\n\n[hooks.state.${JSON.stringify(key)}]\ntrusted_hash = "${codexHookHash(w.cwd)}"\n${codexChromePlugin(codexHome)}`);
     const env = { CODEX_SANDBOX: "seatbelt", CODEX_HOME: codexHome };
     const r = await w.ok(["media", "save", "T1", "--image", "1-5,62-66", "--at", MARKED, "--json"], { env });
     assert.equal(r.json.batch, undefined, "Codex: no batch");

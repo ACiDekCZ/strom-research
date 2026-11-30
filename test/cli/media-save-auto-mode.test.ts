@@ -104,7 +104,7 @@ test("auto, don't-ask and full (bypassPermissions) modes, any mode not known to 
       const r = await hook(w, mode, "javascript_tool", js(saveCall("T0001", 10)), `j-${mode}`);
       assert.equal(r.updatedInput, undefined, `never an input changed in ${mode} mode`);
       assert.equal(r.permissionDecision, "deny");
-      assert.match(r.permissionDecisionReason ?? "", new RegExp(`${said} mode .* strom media save T0001 --image 10 --recordset B0001 --at https://genbaza\\.pl/skan/4711\\?n=10 --full`, "u"));
+      assert.match(r.permissionDecisionReason ?? "", new RegExp(`${said} mode .* strom media save T0001 --image 10 --recordset B0001 --at \"https://genbaza\\.pl/skan/4711\\?n=10\" --full`, "u"));
       assert.match(r.permissionDecisionReason ?? "", /a range of images in a row in batches \(each batch's script from strom media save T0001 --next-batch\).* never one image at a time/u);
     }
     // strom media save knows the mode now: the whole script at once, no short call

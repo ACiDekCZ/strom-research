@@ -68,7 +68,7 @@ import { batchAfter, batchCallAnswer, batchMarkOf, batchPage, batchRefused, batc
 import { browserPace } from "./terms.ts";
 import { netDirOf } from "./webgate.ts";
 import { registeredImages } from "./inboxwait.ts";
-import { runs, runsArg } from "../cli/format.ts";
+import { runs, runsArg, shellArg } from "../cli/format.ts";
 import type { Env } from "./paths.ts";
 
 /** One call of a tool of Claude in Chrome (or of the desktop app's built-in browser) as Claude Code's hook gives it. */
@@ -696,7 +696,7 @@ function noChangeHere(mode: string | undefined): string {
  */
 function autoSaveWay(root: string, call: { task: string; n: number }, mode: string | undefined): WebAnswer {
   const rec = loadSaves(root).find((r) => r.task === call.task && r.n === call.n);
-  const cmd = rec && typeof rec.url === "string" ? `strom media save ${call.task} --image ${call.n} --recordset ${rec.recordset} --at ${rec.url} --full` : `strom media save ${call.task} --image ${call.n} --at <its page> --full`;
+  const cmd = rec && typeof rec.url === "string" ? `strom media save ${call.task} --image ${call.n} --recordset ${rec.recordset} --at ${shellArg(rec.url)} --full` : `strom media save ${call.task} --image ${call.n} --at <its page> --full`;
   return {
     decision: "deny",
     reason: `strom: ${noChangeHere(mode)} — nothing ran. This image's whole script: ${cmd} prints it; run that script, as it is, in this tab with the JavaScript tool. From now on strom media save gives the whole script at once here, and a range of images in a row in batches (each batch's script from strom media save ${call.task} --next-batch) — the rest of a range: strom media save with all of them at once, never one image at a time.`,

@@ -375,6 +375,21 @@ done();
 }
 
 /** Where a connector of this name lives: the plugins folder of the shared library. */
+/**
+ * Codex's Chrome plugin in a stand-in CODEX_HOME, with its skill in the plugins' cache (core/codexhook.ts
+ * codexBrowserSkill): returns the lines of config.toml that turn it on — appended to a test's config. skill false: the
+ * plugin as the ChatGPT app left it in the terminal, an empty skills/ (1130).
+ */
+export function codexChromePlugin(home: string, skill = true): string {
+  const skills = path.join(home, "plugins", "cache", "openai-bundled", "chrome", "26.1120.50957", "skills");
+  fs.mkdirSync(skills, { recursive: true });
+  if (skill) {
+    fs.mkdirSync(path.join(skills, "control-chrome"), { recursive: true });
+    fs.writeFileSync(path.join(skills, "control-chrome", "SKILL.md"), "---\nname: control-chrome\n---\n");
+  }
+  return '\n[plugins."chrome@openai-bundled"]\nenabled = true\n';
+}
+
 export function pluginDir(w: World, name: string): string {
   return path.join(w.home, "shared", "plugins", "connectors", name);
 }

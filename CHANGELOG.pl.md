@@ -7,7 +7,7 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
 
 ## 1.39.0
 
-*W przygotowaniu: bety do 1.39.0-beta.8. Sekcja będzie kompletna z wydaniem.*
+*W przygotowaniu: bety do 1.39.0-beta.9. Sekcja będzie kompletna z wydaniem.*
 
 - **Dziennik badania:** `strom diary` pokazuje dzień po dniu, najnowsze na górze, nad czym badanie pracowało: przy
   każdym dniu sesje, zadania ukończone i odłożone, nowe osoby i dane oraz koszt, zaraz pod tym w kilku zdaniach, co
@@ -27,9 +27,11 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   jest podłączona: zadanie czeka na przeglądarkę agenta i wraca samo, gdy ta otworzy stronę; podłączonych jest kilka,
   a żadna na tym komputerze: jedno pytanie, która, a odpowiedź zostaje zapamiętana dla tego komputera (`browser.name`).
   Każdy skan agent zapisuje też szybciej i oszczędniej: nie wypisuje już od nowa całego skryptu zapisu strom przy
-  każdym skanie; tempo archiwum pozostaje to samo. Taką przeglądarką jest też przeglądarka Codexa w terminalu, gdy hook
-  strom jest w Codexie potwierdzony, tak jak przeglądarka agenta w Chrome; w przebiegu samodzielnym bez osobistych dodatków agenta
-  Codex nie ma przeglądarki i skany zapisuje człowiek.
+  każdym skanie; tempo archiwum pozostaje to samo. Taką przeglądarką jest też przeglądarka Codexa w terminalu, tak jak
+  przeglądarka agenta w Chrome, gdy hook strom jest w Codexie potwierdzony, a dodatek przeglądarki Codexa ma w terminalu
+  swój skill (instrukcję dla agenta, jak uruchomić przeglądarkę); bez skillu (dodatek zainstalowany przez aplikację
+  ChatGPT go tam nie ma) i w przebiegu samodzielnym bez osobistych dodatków agenta Codex nie ma przeglądarki, skany
+  zapisuje człowiek, a `strom doctor` o tym mówi.
 - **Więcej w dzienniku i wyszukiwanie w nim:** każda dana mówi, gdzie ją znaleziono (zapis, jego księga i archiwum,
   folio i skan), dana rodziny wymienia oboje partnerów, dane scalonej osoby są przy tej, z którą ją scalono, czekające
   zadanie mówi, na co czeka (skany której księgi, list, rodzina), a każda sesja wymienia źródła i opowieści, które

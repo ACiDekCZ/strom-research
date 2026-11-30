@@ -7,7 +7,7 @@ The changes of each version in short. The full notes and the install lines are o
 
 ## 1.39.0
 
-*In preparation: the betas up to 1.39.0-beta.8. The section is complete with the release.*
+*In preparation: the betas up to 1.39.0-beta.9. The section is complete with the release.*
 
 - **The research's diary:** `strom diary` says day by day, newest first, what the research worked on: each day its
   sessions, tasks done and put aside, new people and facts and its cost, and right under it what was found that day in
@@ -27,8 +27,10 @@ The changes of each version in short. The full notes and the install lines are o
   opens a page; several connected, none of them on this computer: the person is asked once which, and the answer is
   kept for this computer (`browser.name`). The agent also saves each image faster and more economically: it no longer
   writes strom's whole saving script out again for every image; the archive's pace stays the same. Codex's browser in
-  the terminal, once strom's hook is confirmed in Codex, is such a browser too, like the agent's browser in Chrome; in a run alone
-  without the agent's personal add-ons Codex has no browser and a person saves the images.
+  the terminal is such a browser too, like the agent's browser in Chrome, once strom's hook is confirmed in Codex and
+  Codex's browser plugin has its skill in the terminal (the agent's manual for starting the browser); without the skill
+  (a plugin installed by the ChatGPT app has none there) and in a run alone without the agent's personal add-ons Codex
+  has no browser, a person saves the images and `strom doctor` says so.
 - **More in the diary, and a search in it:** each fact says where it was found (the record, its book and archive,
   folio and image), a family's fact names both partners, a merged person's facts are on the one they were merged into,
   a waiting task says what it waits for (the images of which book, a letter, the family), and each session lists the

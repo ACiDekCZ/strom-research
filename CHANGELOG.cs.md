@@ -7,7 +7,7 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
 
 ## 1.39.0
 
-*Připravuje se: bety do 1.39.0-beta.8. Oddíl bude úplný s vydáním.*
+*Připravuje se: bety do 1.39.0-beta.9. Oddíl bude úplný s vydáním.*
 
 - **Deník výzkumu:** `strom diary` ukáže den po dni, nejnovější nahoře, na čem výzkum pracoval: u každého dne sezení,
   hotové a odložené úkoly, nové osoby a údaje a cenu, hned pod tím několika větami, co se ten den našlo; pak každé
@@ -26,9 +26,10 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   prohlížeč připojený: úkol čeká na prohlížeč agenta a vrátí se sám, jakmile ten otevře stránku; připojených víc a žádný
   na tomto počítači: jednou se zeptá, který, a odpověď se pro tento počítač zapamatuje (`browser.name`). Každý snímek
   navíc agent ukládá rychleji a úsporněji: celý ukládací skript stromu už u každého snímku znovu nevypisuje; tempo
-  archivu zůstává stejné. Takovým prohlížečem je i prohlížeč Codexu v terminálu, jakmile je v Codexu potvrzený hook
-  stromu, stejně jako prohlížeč agenta v Chrome; v samostatném běhu bez osobních doplňků agenta Codex prohlížeč nemá a snímky
-  uloží člověk.
+  archivu zůstává stejné. Takovým prohlížečem je i prohlížeč Codexu v terminálu, stejně jako prohlížeč agenta v Chrome,
+  jakmile je v Codexu potvrzený hook stromu a doplněk prohlížeče Codexu má v terminálu svůj skill (návod pro agenta, jak
+  prohlížeč spustit); bez skillu (doplněk nainstalovaný aplikací ChatGPT ho tam nemá) a v samostatném běhu bez osobních
+  doplňků agenta Codex prohlížeč nemá, snímky uloží člověk a `strom doctor` to řekne.
 - **Víc v deníku a hledání v něm:** každý údaj říká, kde se našel (záznam, jeho kniha a archiv, folio a snímek), údaj
   rodiny jmenuje oba partnery, údaje sloučené osoby jsou u té, do které se sloučila, čekající úkol říká, na co čeká
   (snímky které knihy, dopis, rodina), a každé sezení vypíše prameny a vyprávění, které přidalo. `strom diary --from <den>`

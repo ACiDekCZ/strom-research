@@ -317,20 +317,61 @@ function tomlKey(raw: string): string[] | undefined {
   return re.lastIndex >= raw.trimEnd().length ? parts : undefined;
 }
 
-/** What strom reads of Codex's config.toml for its hook: [features], [projects."…"], [hooks.state."…"]. */
-function readCodexToml(env: Env): { features: Map<string, string>; projects: Map<string, string>; hooks: Map<string, { trusted?: string; enabled?: string }> } {
+/** Codex's plugins that drive its browser in the terminal (its Chrome extension, its in-app browser), as Codex names them. */
+const CODEX_BROWSER_PLUGINS: readonly string[] = ["chrome", "browser"];
+
+/**
+ * Whether Codex in the terminal can drive its browser (read only, Codex never started): a browser plugin of its own
+ * (chrome@…, browser@…) turned on in its config.toml, with its skill — the manual that tells Codex how to start the
+ * browser from its js tool — in its plugins' cache (<CODEX_HOME>/plugins/cache/<marketplace>/<plugin>/<version>/skills/
+ * <skill>/SKILL.md). Installed by the ChatGPT app, those plugins came to the terminal with no skill (found live 30
+ * November 2026, Codex 0.167.0: an empty skills/ — Codex tried js, never got a browser, the task waited for nothing):
+ * without one strom takes Codex as an agent without a browser (core/browserhelp.ts browserKept).
+ *   skill — a browser plugin on, with its skill; no-skill — on, none has its skill; off — none turned on.
+ */
+export type CodexBrowserSkill = "skill" | "no-skill" | "off";
+
+export function codexBrowserSkill(env: Env): CodexBrowserSkill {
+  const on = [...readCodexToml(env).plugins].filter(([id, enabled]) => enabled === "true" && CODEX_BROWSER_PLUGINS.includes(id.split("@")[0]!));
+  if (!on.length) return "off";
+  const cache = path.join(path.dirname(codexConfigFile(env)), "plugins", "cache");
+  const dirs = (dir: string): string[] => {
+    try {
+      return fs.readdirSync(dir);
+    } catch {
+      return [];
+    }
+  };
+  for (const [id] of on) {
+    const at = id.indexOf("@");
+    const name = id.slice(0, at);
+    const market = id.slice(at + 1);
+    // names from a file: never a way out of the cache
+    if (at < 1 || !market || [name, market].some((n) => n === "." || n === ".." || /[\/]/u.test(n))) continue;
+    for (const version of dirs(path.join(cache, market, name))) {
+      const skills = path.join(cache, market, name, version, "skills");
+      if (dirs(skills).some((skill) => fs.existsSync(path.join(skills, skill, "SKILL.md")))) return "skill";
+    }
+  }
+  return "no-skill";
+}
+
+/** What strom reads of Codex's config.toml: [features], [projects."…"], [hooks.state."…"], [plugins."…"] enabled. */
+function readCodexToml(env: Env): { features: Map<string, string>; projects: Map<string, string>; hooks: Map<string, { trusted?: string; enabled?: string }>; plugins: Map<string, string> } {
   const features = new Map<string, string>();
   const projects = new Map<string, string>();
   const hooks = new Map<string, { trusted?: string; enabled?: string }>();
+  const plugins = new Map<string, string>();
   let text = "";
   try {
     text = fs.readFileSync(codexConfigFile(env), "utf8");
   } catch {
-    return { features, projects, hooks };
+    return { features, projects, hooks, plugins };
   }
   const put = (keyPath: string[], value: string) => {
     const [a, b, c, d] = keyPath;
     if (a === "features" && b && keyPath.length === 2) features.set(b, value);
+    else if (a === "plugins" && b && c === "enabled" && keyPath.length === 3) plugins.set(b, value);
     else if (a === "projects" && b && c === "trust_level" && keyPath.length === 3) projects.set(b, value);
     else if (a === "hooks" && b === "state" && c && (d === "trusted_hash" || d === "enabled") && keyPath.length === 4) {
       const s = hooks.get(c) ?? {};
@@ -362,5 +403,5 @@ function readCodexToml(env: Env): { features: Map<string, string>; projects: Map
     const v = tomlScalar(value);
     if (v !== undefined) put([...table, ...key], v);
   }
-  return { features, projects, hooks };
+  return { features, projects, hooks, plugins };
 }

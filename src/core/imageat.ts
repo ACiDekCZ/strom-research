@@ -3,6 +3,8 @@
 // with zeros in front, one less (MZA's …-00400.jp2 for image 40: {n*10:5}; a viewer counting from 0: {n-1}). Each image's
 // page is the address with its number put in; strom never guesses a page: a list of --at, one each, is as good.
 
+import { shellArg } from "../cli/format.ts";
+
 /** A mark: {n}, {n*M}, {n+K}, {n-K}, {n:W} (W digits, zeros in front) and their mix in this order: {n*10+10:5}. */
 const MARK = /\{n(?:\*(\d{1,6}))?(?:([+-])(\d{1,9}))?(?::(\d{1,2}))?\}/gu;
 /** Anything that starts like a mark ({n, {N) — one that is not one is said, never taken as text. */
@@ -77,5 +79,5 @@ export function markOf(pages: { n: number; url: string }[]): string | undefined 
 /** --at for these pages: one address with a mark where they are one, else each in their order. */
 export function atArgs(pages: { n: number; url: string }[]): string {
   const tpl = pages.length > 1 ? markOf(pages) : undefined;
-  return tpl ? `--at "${tpl}"` : pages.map((p) => `--at ${p.url}`).join(" ");
+  return tpl ? `--at "${tpl}"` : pages.map((p) => `--at ${shellArg(p.url)}`).join(" ");
 }
