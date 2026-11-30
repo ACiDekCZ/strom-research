@@ -7,7 +7,7 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
 
 ## 1.39.0
 
-*In Vorbereitung: die Betas bis 1.39.0-beta.5. Der Abschnitt ist mit dem Release vollständig.*
+*In Vorbereitung: die Betas bis 1.39.0-beta.6. Der Abschnitt ist mit dem Release vollständig.*
 
 - **Das Tagebuch der Forschung:** `strom diary` zeigt Tag für Tag, das Neueste oben, woran die Forschung gearbeitet
   hat: für jeden Tag die Sitzungen, erledigte und zurückgestellte Aufgaben, neue Personen und Angaben und die Kosten,
@@ -51,9 +51,6 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   zurück, sobald sein Browser dorthin reicht (ein Betrachter nur zum Lesen vom Bildschirm mit diesem Hinweis), einzeln
   oder die ganze Gruppe des Archivs; ein Agent überlässt solche Bilder oder Seiten keinem Menschen mehr, bevor sein
   eigener Browser dort war, und entscheidet über eine zurückgelegte schärfere Kopie selbst.
-- **Mehrere Bilder mit einer Adresse:** `strom media save --image 1-4` mit einer Adresse ohne `{n}` nennt die genauen
-  Formen (ein `--at` für jedes Bild, oder `{n}` dort, wo die Nummer des Bildes steht); `--recordset` nur, wenn strom
-  nach dem Buch fragt.
 - **Bilder in Stapeln, die strom taktet:** Im Browser des Agenten wird eine Reihe aufeinanderfolgender
   Bilder (`strom media save --image 2-80`) in Stapeln gespeichert: Der Agent öffnet die Seite des ersten Bildes einmal
   und wiederholt einen kurzen Aufruf, und strom lädt die Seite jedes weiteren Bildes im Tab des Archivs zu der Zeit, die
@@ -73,8 +70,13 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   Modus voller Berechtigungen noch in `strom run` und einem aus strom gestarteten Gespräch; in diesen beiden sind die Aufrufe eines
   Stapels zudem viel kürzer. Ein mittendrin abgebrochenes Speichern (ein von Hand gestoppter Lauf) übernimmt die nächste
   Sitzung des Agenten von selbst.
+  `strom media save --image 1-4` mit einer Adresse ohne `{n}` nennt die genauen Formen (ein `--at` für jedes Bild,
+  oder `{n}` dort, wo die Nummer des Bildes steht); `--recordset` nur, wenn strom nach dem Buch fragt.
 - **`strom update` während eines Laufs:** sagt, in welcher Forschung der Lauf mit der vorigen Version weitergeht, bis er
   neu startet; diese Version bleibt installiert, bis der Lauf endet.
+- **Senden des Stammbaums aus der Strom-App:** eine Geburt oder ein Wohnort ohne Datum, Ort und Quelle, die die App
+  nicht sendet, gelten nicht mehr als „nicht mehr darin“; ein Abschluss, den die App als Ausbildung führt, kommt nicht
+  mehr als neue Ausbildung zurück, ein Wohnort eines Paares in der Notiz der App nicht mehr als Änderung in der App.
 
 ## 1.38.0
 

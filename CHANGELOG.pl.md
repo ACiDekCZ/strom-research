@@ -7,7 +7,7 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
 
 ## 1.39.0
 
-*W przygotowaniu: bety do 1.39.0-beta.5. Sekcja będzie kompletna z wydaniem.*
+*W przygotowaniu: bety do 1.39.0-beta.6. Sekcja będzie kompletna z wydaniem.*
 
 - **Dziennik badania:** `strom diary` pokazuje dzień po dniu, najnowsze na górze, nad czym badanie pracowało: przy
   każdym dniu sesje, zadania ukończone i odłożone, nowe osoby i dane oraz koszt, zaraz pod tym w kilku zdaniach, co
@@ -47,9 +47,6 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   przeglądarka tam sięga (przeglądarka archiwum tylko do odczytu z ekranu z tą uwagą), pojedynczo lub cała grupa
   archiwum; agent nie zostawia już takich skanów ani stron człowiekowi, zanim nie spróbuje tam własnej przeglądarki,
   a o odłożonej ostrzejszej kopii decyduje sam.
-- **Kilka skanów z jednym adresem:** `strom media save --image 1-4` z jednym adresem bez `{n}` podaje dokładne formy
-  (jedno `--at` dla każdego skanu albo `{n}` tam, gdzie w adresie jest numer skanu); `--recordset` tylko wtedy, gdy strom
-  pyta, która księga.
 - **Skany w partiach, którymi steruje strom:** w przeglądarce agenta szereg kolejnych skanów
   (`strom media save --image 2-80`) zapisuje się w partiach: agent raz otwiera stronę pierwszego skanu i powtarza jedno
   krótkie wywołanie, a strom wczytuje stronę każdego następnego skanu wewnątrz karty archiwum w czasie, który mu
@@ -67,8 +64,14 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   Wywołania agenta zapisujące skany nie są już odrzucane ani w jego trybie automatycznym i w trybie pełnych uprawnień, ani
   w `strom run` i w rozmowie uruchomionej przez strom; w tych dwóch wywołania partii są przy tym znacznie krótsze. Zapis
   przerwany w połowie (przebieg zatrzymany ręcznie) przejmuje sama następna sesja agenta.
+  `strom media save --image 1-4` z jednym adresem bez `{n}` podaje dokładne formy (jedno `--at` dla każdego skanu albo
+  `{n}` tam, gdzie w adresie jest numer skanu); `--recordset` tylko wtedy, gdy strom pyta, która księga.
 - **`strom update` w trakcie przebiegu:** mówi, w którym badaniu przebieg trwa na poprzedniej wersji, dopóki nie
   uruchomi się na nowo; ta wersja zostaje zainstalowana do końca przebiegu.
+- **Wysłanie drzewa z aplikacji Strom:** urodzenie lub miejsce zamieszkania bez daty, miejsca i źródła, których
+  aplikacja nie wysyła, nie są już zgłaszane jako „już tego w nim nie ma”; ukończenie szkoły, które aplikacja prowadzi
+  jako wykształcenie, nie wraca już jako nowe wykształcenie, a miejsce zamieszkania pary w notatce aplikacji jako zmiana
+  w aplikacji.
 
 ## 1.38.0
 

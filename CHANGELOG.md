@@ -7,7 +7,7 @@ The changes of each version in short. The full notes and the install lines are o
 
 ## 1.39.0
 
-*In preparation: the betas up to 1.39.0-beta.5. The section is complete with the release.*
+*In preparation: the betas up to 1.39.0-beta.6. The section is complete with the release.*
 
 - **The research's diary:** `strom diary` says day by day, newest first, what the research worked on: each day its
   sessions, tasks done and put aside, new people and facts and its cost, and right under it what was found that day in
@@ -45,8 +45,6 @@ The changes of each version in short. The full notes and the install lines are o
   browser may go to — also written before — goes back to it from What waits once its browser reaches it (a viewer
   only read from the screen said so), one or the archive's whole group; an agent no longer leaves such images or
   pages to a person before its own browser went there, and decides a sharper copy set aside itself.
-- **Several images with one address:** `strom media save --image 1-4` with one address without `{n}` says the exact
-  forms (one `--at` for each image, or `{n}` where the image's number is); `--recordset` only when strom asks which book.
 - **Images in batches strom paces:** through the agent's browser, a range of images in a row
   (`strom media save --image 2-80`) is saved in batches: the agent opens the first image's page once and repeats one
   short call, and strom loads each further image's page inside the archive's own tab at the time it reserved for it —
@@ -62,8 +60,13 @@ The changes of each version in short. The full notes and the install lines are o
   The agent's calls that save images are no longer refused, neither in its automatic mode and its mode of full
   permissions nor in `strom run` and a conversation started from strom; in these two a batch's calls are much shorter
   too. A saving stopped mid-way (a run stopped by hand) is taken up by the agent's next session by itself.
+  `strom media save --image 1-4` with one address without `{n}` says the exact forms (one `--at` for each image, or
+  `{n}` where the image's number is); `--recordset` only when strom asks which book.
 - **`strom update` while a run goes on:** says in which research the run goes on with the version before until it
   starts again; that version stays installed until the run ends.
+- **Sending the tree from the Strom app:** a birth or a residence with no date, place or source, which the app does
+  not send, is no longer said to be "no longer in it"; a graduation the app keeps as education no longer comes back
+  as a new education, nor a couple's residence kept in the app's note as an edit made in the app.
 
 ## 1.38.0
 

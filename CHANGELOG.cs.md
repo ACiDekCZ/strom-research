@@ -7,7 +7,7 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
 
 ## 1.39.0
 
-*Připravuje se: bety do 1.39.0-beta.5. Oddíl bude úplný s vydáním.*
+*Připravuje se: bety do 1.39.0-beta.6. Oddíl bude úplný s vydáním.*
 
 - **Deník výzkumu:** `strom diary` ukáže den po dni, nejnovější nahoře, na čem výzkum pracoval: u každého dne sezení,
   hotové a odložené úkoly, nové osoby a údaje a cenu, hned pod tím několika větami, co se ten den našlo; pak každé
@@ -43,8 +43,6 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   prohlížeč agenta – i dřív zapsané – se z „Co čeká“ vrátí agentovi, jakmile tam jeho prohlížeč dosáhne (prohlížeč
   archivu jen ke čtení z obrazovky s tou poznámkou), jednotlivě i za celou skupinu archivu; agent už takové snímky či
   stránky nenechá na člověku dřív, než tam zkusí svůj prohlížeč, a o odložené ostřejší kopii rozhodne sám.
-- **Více snímků s jednou adresou:** `strom media save --image 1-4` s jednou adresou bez `{n}` řekne přesné tvary (jedno
-  `--at` pro každý snímek, nebo `{n}` tam, kde je v adrese číslo snímku); `--recordset` jen když se strom ptá, která kniha.
 - **Snímky v dávkách, které strom řídí:** v prohlížeči agenta se řada snímků za sebou
   (`strom media save --image 2-80`) ukládá v dávkách: agent jednou otevře stránku prvního snímku a opakuje jedno krátké
   volání a strom načte stránku každého dalšího snímku uvnitř karty archivu v čase, který mu zamluvil – tempo archivu
@@ -61,8 +59,13 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   Volání agenta, která ukládají snímky, už nejsou odmítnuta ani v jeho automatickém režimu a v režimu plných oprávnění, ani
   v `strom run` a v rozhovoru spuštěném ze stromu; v těch dvou jsou volání dávky navíc mnohem kratší. Ukládání přerušené
   uprostřed (běh zastavený ručně) převezme příští sezení agenta samo.
+  `strom media save --image 1-4` s jednou adresou bez `{n}` řekne přesné tvary (jedno `--at` pro každý snímek, nebo
+  `{n}` tam, kde je v adrese číslo snímku); `--recordset` jen když se strom ptá, která kniha.
 - **`strom update` za běhu:** řekne, ve kterém výzkumu běh pokračuje na předchozí verzi, dokud se nespustí znovu; ta
   verze zůstane nainstalovaná, dokud běh neskončí.
+- **Poslání stromu z aplikace Strom:** narození nebo bydliště bez data, místa a zdroje, které aplikace neposílá, se už
+  nehlásí jako „už v něm není“; absolvování, které aplikace vede jako vzdělání, se už nevrací jako nové vzdělání
+  a bydliště páru vedené v poznámce aplikace jako úprava v aplikaci.
 
 ## 1.38.0
 
