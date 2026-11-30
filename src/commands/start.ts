@@ -18,6 +18,7 @@ import { personUrl, treeUrl, withTree } from "../core/widget.ts";
 import type { Person } from "../core/model.ts";
 import { PROFILES } from "../agents/profiles.ts";
 import { conversationArgs, conversationEnv } from "../agents/launch.ts";
+import { modeEnv } from "../runners/claude.ts";
 import { globalTargets, installGlobal, isInstalled, uninstallGlobal } from "../agents/global.ts";
 import { syncAgentFiles } from "../agents/files.ts";
 import { AGENTS, findAgent, isAgent, withoutAgentMarks } from "../core/which.ts";
@@ -289,7 +290,8 @@ register({
       ...(agent === "claude" ? { chrome: agentBrowser(tree, shared).on, remote: ctx.settings.agentRemote() } : {}),
     };
     const args = conversationArgs(agent, base);
-    const agentEnv = conversationEnv(agent, ctx.env);
+    // Claude Code's permission mode for strom's own commands in it (STROM_AGENT_MODE, runners/claude.ts modeEnv)
+    const agentEnv = { ...conversationEnv(agent, ctx.env), ...(agent === "claude" ? modeEnv(args) : {}) };
     if (opts.print) {
       const vars = Object.entries(agentEnv).map(([k, v]) => `${k}=${shellQuote(v)}`);
       // Claude Code's default folder said outright: the conversation goes without it, as every `claude` of strom (forClaude)

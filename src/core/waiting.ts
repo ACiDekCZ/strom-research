@@ -457,7 +457,8 @@ export function ownWaitNow(tree: Tree, t: Task): { on: string; agent: boolean; a
   if (own.held.length || !heldTasks(tree).has(t.id)) return { on: ownSaveSaid(tree, own), agent: false, again: [] };
   const b = tree.get<RecordSet>(own.recordset);
   const first = own.saves.find((r) => r.n === own.missing[0]) ?? own.saves[0]!;
-  const again = [...new Set(own.saves.filter(savedNothing).map((r) => r.n))].sort((x, y) => x - y);
+  const every = loadSaves(tree.root);
+  const again = [...new Set(own.saves.filter((r) => savedNothing(r, every)).map((r) => r.n))].sort((x, y) => x - y);
   return { on: phrase(tree.lang, "browser.wait", { images: runs(own.missing), book: b ? `${b.id} ${b.title}` : own.recordset, url: first.url }), agent: true, again };
 }
 

@@ -214,7 +214,7 @@ test("a short call strom cannot stand for is never expanded: another task, more 
 test("a short call run without the hook says what to do; --full and other agents get the whole script as before", opts, async () => {
   const { w, downloads } = await research();
   try {
-    assert.match(await tab(saveCall("T0001", 9), PAGE(9), downloads), /^strom: nothing ran — .* --full prints the whole script$/u);
+    assert.match(await tab(saveCall("T0001", 9), PAGE(9), downloads), /^strom: nothing ran — .* --full prints the whole script \(a range in a row goes in batches then: each batch's script from strom media save T0001 --next-batch\)$/u);
     assert.deepEqual(fs.readdirSync(downloads), []);
     // not Claude Code (here none: strom run by hand; Codex's browser is code of its own, its hook gives nothing back)
     const r = await w.ok(["media", "save", "T1", "--image", "9-10", "--at", PAGE("{n}")]);

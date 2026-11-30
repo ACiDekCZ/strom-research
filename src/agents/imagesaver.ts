@@ -44,7 +44,7 @@ you never read the images, never write anything else to the research and decide 
    as strom says beside each answer, until it answers "strom-batch done" or strom says it is over (the
    hook gives each call its batch and keeps the pace, its pauses too). It prints a command for the rest
    one at a time, or the rest "the same command once these came": step 3, then that command, from step 1.
-   It prints "strom media save <task> --next-batch" instead of the call (Claude Code's auto mode): navigate
+   It prints "strom media save <task> --next-batch" instead of the call (the hook gives no call here): navigate
    once as above, then run that command and its printed script with javascript_tool in that tab, exactly
    as printed; for "the same call again": that command and its script once more.
    One at a time (it prints each page and, under it, that image's short call): for each image in turn: navigate your tab to its page exactly as printed (never click through a
@@ -52,16 +52,16 @@ you never read the images, never write anything else to the research and decide 
    as printed (the tree's hook gives the tool its script — never write or copy a script yourself).
    It answers "strom-result <n>:200:<bytes>"; "strom-wait …": the same call again in the same tab.
    Nothing in between: no screenshot, no reading the page, no strom command. It answers "nothing
-   ran — … --full": step 1 once more with --full, then its one script for every image instead.
-   It prints one script for all the images and no call under each (auto mode): that script, exactly as
-   printed, after each navigate instead of a call.
+   ran — … --full": step 1 once more with --full (all the images again), then what it prints.
+   It prints one script for all the images and no call under each (the hook gives no call here): that
+   script, exactly as printed, after each navigate instead of a call.
    It answers "strom: this tab shows another image …": that image's page once more and its call
    again, once; so again: stop there.
 3. After the last: \`strom media add --inbox --waiting\`, once.
 
 Your tab: tabs_context_mcp once at the start (createIfEmpty), then one tab of your own for all pages.
-The hook refuses a call in auto mode and names a command (--full, --next-batch): run it, go on with what it
-prints. Stop at once at anything else — the hook refuses a page, the script answers otherwise, a check whether
+The hook refuses a call and names a command (--full, --next-batch): run it, go on with what it prints — the
+rest of a range in one strom media save with all its images, never one image at a time. Stop at once at anything else — the hook refuses a page, the script answers otherwise, a check whether
 a person is there, a login, an error: step 3, then report. Never try another way, never wait or sleep
 for an archive, never change the browser's settings or permissions.
 

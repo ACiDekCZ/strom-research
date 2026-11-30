@@ -7,7 +7,7 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
 
 ## 1.39.0
 
-*In Vorbereitung: die Betas bis 1.39.0-beta.4. Der Abschnitt ist mit dem Release vollständig.*
+*In Vorbereitung: die Betas bis 1.39.0-beta.5. Der Abschnitt ist mit dem Release vollständig.*
 
 - **Das Tagebuch der Forschung:** `strom diary` zeigt Tag für Tag, das Neueste oben, woran die Forschung gearbeitet
   hat: für jeden Tag die Sitzungen, erledigte und zurückgestellte Aufgaben, neue Personen und Angaben und die Kosten,
@@ -16,6 +16,7 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   Bilder), die ganze Zusammenfassung und der nächste Schritt. `--day`, `--days`, `--line`; eine unterbrochene Sitzung
   sagt es, eine Sitzung über Mitternacht gehört zum Tag ihres Beginns. Aus dem, was die Forschung schon hat, ohne KI
   und ohne Schreiben; `--json` und die Brücke (`GET diary`) geben dasselbe der App Strom.
+  Auch das Durchsehen des Stammbaums im Menü bietet das Tagebuch.
 - **Bilder über den Browser des Agenten im Tempo eines Menschen:** Bei einem Archiv, für das der Weg „über den Browser“
   erlaubt ist (etwa Acta Publica des Mährischen Landesarchivs), speichert der Agent den Bereich der Bilder, den eine
   Aufgabe braucht, selbst, eines nach dem anderen mit `strom media save`, nie das ganze Buch – nicht mehr von Hand.
@@ -29,8 +30,6 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   bleibt für diesen Computer gespeichert (`browser.name`). Jedes Bild speichert der Agent zudem schneller und
   sparsamer: Das ganze Speicherskript von strom schreibt er nicht mehr für jedes Bild neu aus; das Tempo des Archivs
   bleibt gleich.
-- **Das Tagebuch im Menü:** das Durchsehen des Stammbaums bietet auch das Tagebuch der Forschung, den heutigen Tag so,
-  wie ihn `strom diary` gibt.
 - **Mehr im Tagebuch und eine Suche darin:** jede Angabe sagt, wo sie gefunden wurde (der Eintrag, sein Buch und
   Archiv, Folio und Bild), eine Angabe einer Familie nennt beide Partner, die Angaben einer zusammengeführten Person
   stehen bei der, in die sie zusammengeführt wurde, eine wartende Aufgabe sagt, worauf sie wartet (die Bilder welches
@@ -47,6 +46,11 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   bereits erfasste Bilder aus und sagt es. Ebenso gilt ein Bild, von dem die Vorversion sagte, der Browser habe es
   zurückgehalten, ohne zu wissen, was das Skript antwortete: Der Agent speichert es noch einmal, auf erlaubte Downloads
   wird nicht gewartet.
+- **Zurück an den Agenten, mehr aus „Was wartet“:** eine Website zum Ansehen oder Prüfen und jedes andere Warten bei
+  einem Archiv, zu dem der Browser des Agenten darf – auch früher geschrieben –, geht aus „Was wartet“ an den Agenten
+  zurück, sobald sein Browser dorthin reicht (ein Betrachter nur zum Lesen vom Bildschirm mit diesem Hinweis), einzeln
+  oder die ganze Gruppe des Archivs; ein Agent überlässt solche Bilder oder Seiten keinem Menschen mehr, bevor sein
+  eigener Browser dort war, und entscheidet über eine zurückgelegte schärfere Kopie selbst.
 - **Mehrere Bilder mit einer Adresse:** `strom media save --image 1-4` mit einer Adresse ohne `{n}` nennt die genauen
   Formen (ein `--at` für jedes Bild, oder `{n}` dort, wo die Nummer des Bildes steht); `--recordset` nur, wenn strom
   nach dem Buch fragt.
@@ -65,8 +69,10 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   andere Website geht (eine abgelaufene Anmeldung, eine Prüfung anderswo), beendet den Stapel: Bild für Bild, bis drei
   kamen, und das Archiv gilt nie als eines, dessen Seiten sich nicht im eigenen Tab öffnen. Mehrere zurückgehaltene Bilder werden in einer Zeile genannt, mit einem Befehl für alle nach
   der Erlaubnis.
-  Im automatischen Modus eines Agenten, der einen nach seiner Prüfung geänderten Aufruf ablehnt, schreibt der Agent
-  das Skript selbst aus: für einzelne Bilder das ganze, für Stapel das jedes Aufrufs aus `strom media save --next-batch`.
+  Die Aufrufe des Agenten, die Bilder speichern, werden nicht mehr abgelehnt, weder in seinem automatischen Modus und im
+  Modus voller Berechtigungen noch in `strom run` und einem aus strom gestarteten Gespräch; in diesen beiden sind die Aufrufe eines
+  Stapels zudem viel kürzer. Ein mittendrin abgebrochenes Speichern (ein von Hand gestoppter Lauf) übernimmt die nächste
+  Sitzung des Agenten von selbst.
 - **`strom update` während eines Laufs:** sagt, in welcher Forschung der Lauf mit der vorigen Version weitergeht, bis er
   neu startet; diese Version bleibt installiert, bis der Lauf endet.
 

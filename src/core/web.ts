@@ -804,6 +804,9 @@ export function claudeWebHooks(root: string, platform: NodeJS.Platform = process
     PostToolUse: [{ matcher: "WebFetch", hooks }, { matcher: CHROME_NAVIGATE, hooks }, { matcher: CHROME_JAVASCRIPT, hooks }, { matcher: APP_BROWSER_NAVIGATE_MATCHER, hooks }],
     // after any tool of Claude in Chrome failed: a navigate counted, and a word on its tab (a tab outside the group, no answer in time)
     PostToolUseFailure: [{ matcher: "WebFetch", hooks }, { matcher: CHROME_HOOK_MATCHER, hooks }, { matcher: APP_BROWSER_NAVIGATE_MATCHER, hooks }],
+    // its JavaScript tool refused by Claude Code (the auto mode's review): a call the hook changed — none changed in that
+    // session any more; a save script — saved nothing, the agent's to do once more (1130)
+    PermissionDenied: [{ matcher: CHROME_JAVASCRIPT, hooks }],
   };
 }
 

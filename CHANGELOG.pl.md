@@ -7,7 +7,7 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
 
 ## 1.39.0
 
-*W przygotowaniu: bety do 1.39.0-beta.4. Sekcja będzie kompletna z wydaniem.*
+*W przygotowaniu: bety do 1.39.0-beta.5. Sekcja będzie kompletna z wydaniem.*
 
 - **Dziennik badania:** `strom diary` pokazuje dzień po dniu, najnowsze na górze, nad czym badanie pracowało: przy
   każdym dniu sesje, zadania ukończone i odłożone, nowe osoby i dane oraz koszt, zaraz pod tym w kilku zdaniach, co
@@ -15,6 +15,7 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   wynik (znaleziono, nic nie znaleziono, czeka na skany), całe podsumowanie i następny krok. `--day`, `--days`,
   `--line`; przerwana sesja to mówi, sesja po północy należy do dnia, w którym się zaczęła. Złożony z tego, co badanie
   już ma, bez AI i bez zapisu; `--json` i most (`GET diary`) dają to samo aplikacji Strom.
+  Dziennik oferuje też przeglądanie drzewa w menu.
 - **Skany przez przeglądarkę agenta w tempie człowieka:** w archiwum, w którym dozwolona jest droga „przez przeglądarkę“
   (na przykład Acta Publica Morawskiego Archiwum Krajowego), zakres skanów potrzebny zadaniu agent zapisuje sam, jeden
   po drugim przez `strom media save`, nigdy całej księgi – już nie zostaje to do ręcznego zapisania. Tempa strom pilnuje
@@ -27,7 +28,6 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   a żadna na tym komputerze: jedno pytanie, która, a odpowiedź zostaje zapamiętana dla tego komputera (`browser.name`).
   Każdy skan agent zapisuje też szybciej i oszczędniej: nie wypisuje już od nowa całego skryptu zapisu strom przy
   każdym skanie; tempo archiwum pozostaje to samo.
-- **Dziennik w menu:** przeglądanie drzewa oferuje też dziennik badania, dzisiejszy dzień tak, jak podaje go `strom diary`.
 - **Więcej w dzienniku i wyszukiwanie w nim:** każda dana mówi, gdzie ją znaleziono (zapis, jego księga i archiwum,
   folio i skan), dana rodziny wymienia oboje partnerów, dane scalonej osoby są przy tej, z którą ją scalono, czekające
   zadanie mówi, na co czeka (skany której księgi, list, rodzina), a każda sesja wymienia źródła i opowieści, które
@@ -42,6 +42,11 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   Ponownie zlecony zapis pomija skany już zarejestrowane i to mówi. Tak samo traktowany jest skan, o którym poprzednia
   wersja powiedziała, że przeglądarka go wstrzymała, nie wiedząc, co odpowiedział skrypt: agent zapisuje go jeszcze raz,
   na zezwolenie na pobieranie się nie czeka.
+- **Z powrotem do agenta, więcej z „Co czeka”:** strona do obejrzenia lub sprawdzenia i każde inne oczekiwanie
+  w archiwum, do którego może przeglądarka agenta – także zapisane wcześniej – wraca z „Co czeka” do agenta, gdy jego
+  przeglądarka tam sięga (przeglądarka archiwum tylko do odczytu z ekranu z tą uwagą), pojedynczo lub cała grupa
+  archiwum; agent nie zostawia już takich skanów ani stron człowiekowi, zanim nie spróbuje tam własnej przeglądarki,
+  a o odłożonej ostrzejszej kopii decyduje sam.
 - **Kilka skanów z jednym adresem:** `strom media save --image 1-4` z jednym adresem bez `{n}` podaje dokładne formy
   (jedno `--at` dla każdego skanu albo `{n}` tam, gdzie w adresie jest numer skanu); `--recordset` tylko wtedy, gdy strom
   pyta, która księga.
@@ -59,8 +64,9 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   inną witrynę (wygasłe logowanie, sprawdzenie gdzie indziej), kończy partię: po jednym skanie, aż przyjdą trzy, a
   archiwum nigdy nie jest brane za takie, którego strony nie otwierają się wewnątrz karty. Kilka wstrzymanych skanów jest podanych w jednym wierszu, z jednym poleceniem dla wszystkich po
   zezwoleniu.
-  W trybie automatycznym agenta, który odrzuca wywołanie zmienione po jego sprawdzeniu, agent sam wypisuje skrypt:
-  dla pojedynczych skanów cały, dla partii skrypt każdego wywołania z `strom media save --next-batch`.
+  Wywołania agenta zapisujące skany nie są już odrzucane ani w jego trybie automatycznym i w trybie pełnych uprawnień, ani
+  w `strom run` i w rozmowie uruchomionej przez strom; w tych dwóch wywołania partii są przy tym znacznie krótsze. Zapis
+  przerwany w połowie (przebieg zatrzymany ręcznie) przejmuje sama następna sesja agenta.
 - **`strom update` w trakcie przebiegu:** mówi, w którym badaniu przebieg trwa na poprzedniej wersji, dopóki nie
   uruchomi się na nowo; ta wersja zostaje zainstalowana do końca przebiegu.
 

@@ -1050,13 +1050,23 @@ export function givenBeforeAnswers(r: SaveRecord): boolean {
  * the browser tool held back was said held, the person asked to allow downloads that would never come). Decided as the
  * record is read, the file left as it is.
  */
-export function savedNothing(r: SaveRecord): boolean {
-  return (r.answer !== undefined && !r.answer.saved) || (r.held === true && givenBeforeAnswers(r));
+export function savedNothing(r: SaveRecord, saves?: readonly SaveRecord[]): boolean {
+  return (r.answer !== undefined && !r.answer.saved) || (r.held === true && givenBeforeAnswers(r)) || (!!saves && neverRan(r, saves));
+}
+
+/**
+ * One of several images given one script (paged) with no answer of its own, while another given with it answered: the
+ * tree's hook keeps the answers there, so its script never ran — the agent went past it, its call was refused, the
+ * session ended (1130: a run stopped by hand, image 401 of 400–408 said held back by the browser because 402 came,
+ * the person asked to allow downloads that never were held). The agent's to save, never the person's to allow.
+ */
+export function neverRan(r: SaveRecord, saves: readonly SaveRecord[]): boolean {
+  return !!r.paged && r.answers === true && r.answer === undefined && saves.some((o) => o !== r && o.paged && o.task === r.task && o.recordset === r.recordset && o.at === r.at && o.answer !== undefined);
 }
 
 /** A save held back by the browser, the person's to allow its site's downloads: said so, and not one that saved nothing (savedNothing). */
-export function heldBack(r: SaveRecord): boolean {
-  return r.held === true && !savedNothing(r);
+export function heldBack(r: SaveRecord, saves?: readonly SaveRecord[]): boolean {
+  return r.held === true && !savedNothing(r, saves);
 }
 
 /**
@@ -1137,7 +1147,7 @@ export function savePagesScript(o: { pages: SavePage[]; until: number; task?: st
  * without the hook (an older agent, no hook of the tree), it is a comment and a string: it answers what to do instead.
  */
 export function saveCall(task: string, n: number): string {
-  return `/* strom-save ${task} ${n} */ "strom: nothing ran — the tree's hook gives this call its script; without it, the same strom media save with --full prints the whole script"`;
+  return `/* strom-save ${task} ${n} */ "strom: nothing ran — the tree's hook gives this call its script; without it, the same strom media save with --full prints the whole script (a range in a row goes in batches then: each batch's script from strom media save ${task} --next-batch)"`;
 }
 
 /** The task and image of a short call (saveCall) — the call as strom gave it, nothing more in it; else undefined. */

@@ -12,6 +12,7 @@ import type { RecordSet, Repository, Source } from "./model.ts";
 import type { Tree } from "./tree.ts";
 import { allows, archiveLevel, type ArchiveLevel } from "./terms.ts";
 import { knownDisallow } from "./knownterms.ts";
+import { toolRobotsVerdict } from "./net.ts";
 import { claudeInChrome, CLAUDE_IN_CHROME_URL, SAVE_PAGES_MAX } from "./browser.ts";
 import { codexHookState } from "./codexhook.ts";
 import { whereToTalk } from "./apps.ts";
@@ -119,7 +120,11 @@ export function bookBrowserArchive(tree: Tree, url: string | undefined, shared: 
   try {
     const a = archiveLevel(tree.env, { url, tree, readOnly: true, ...(net ? { net } : {}) });
     if (!a.browserOnly || a.refused || !allows({ ...a, permission: "browser" }, "images", "browser").ok) return undefined;
-    if (knownDisallow(new URL(url).hostname.toLowerCase()).includes("/")) return undefined;
+    // a path strom's list keeps every automated tool off (the census of an archive whose registers it lets the
+    // browser to): the agent's browser never goes there either (core/webgate.ts)
+    const u = new URL(url);
+    const known = knownDisallow(u.hostname.toLowerCase());
+    if (known.length && !toolRobotsVerdict({ at: 0, status: 200, groups: [{ agents: ["*"], allow: [], disallow: known }] }, `${u.pathname}${u.search}`, []).allowed) return undefined;
     return { host: a.host, ...(a.title ? { title: a.title } : {}), permitted: a.permission === "browser" };
   } catch {
     return undefined;
@@ -140,7 +145,7 @@ export function agentBrowserAdvice(env: Env, agent: string | undefined, a: Brows
   if (!a.permitted)
     return `your browser goes there only with the person's permission "through the browser" (strom allow archive ${a.host} --way browser — the person's, never yours); until then the person saves the images by hand${wait}.`;
   const yours = agent === "claude" ? "Claude in Chrome" : `its address written out in your code, tab.goto("<the page>") — strom's hook sees only an address it can read`;
-  return `through your browser (${yours}), the images the task needs — a range of them too — image after image at a person's pace strom keeps (its hook paces each page; past the archive's hour: other work, else strom session close --continue and on later — never the person's hand for it): strom media save ${task} --image <n> --at <the archive's page of that image> gives what saves it in your tab${agent === "claude" ? " (a short call; the tree's hook gives it the script — never write one yourself)" : " (its script)"}, then ${SAVED_TAKEN}; several: --image 40-49 (or 40,41,45) with one --at with {n} (or one each), at most ${SAVE_PAGES_MAX} a call, the next call after it, each page opened in turn${agent === "claude" ? ` — more than ${IMAGE_SAVER_FROM}: this tree's subagent ${IMAGE_SAVER} saves them, straight away (it runs strom media save itself — never that command first yourself)` : ""}; never the whole book. By hand only when your browser cannot reach it (none connected, the archive stopped it)${wait}.`;
+  return `through your browser (${yours}), the images the task needs — a range of them too — image after image at a person's pace strom keeps (its hook paces each page; past the archive's hour: other work, else strom session close --continue and on later — never the person's hand for it): strom media save ${task} --image <n> --at <the archive's page of that image> gives what saves it in your tab${agent === "claude" ? " (a short call the tree's hook gives its script, or the whole script where the hook may not — run what it prints; never a script of your own, nor clicks or a script to find the images' pages)" : " (its script)"}, then ${SAVED_TAKEN}; several: --image 40-49 (or 40,41,45) with one --at with {n} (or one each), at most ${SAVE_PAGES_MAX} a call, the next call after it, each page opened in turn${agent === "claude" ? ` — more than ${IMAGE_SAVER_FROM}: this tree's subagent ${IMAGE_SAVER} saves them, straight away (it runs strom media save itself — never that command first yourself)` : ""}; never the whole book. By hand only when your browser cannot reach it (none connected, the archive stopped it)${wait}.`;
 }
 
 /**

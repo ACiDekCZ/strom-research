@@ -72,6 +72,8 @@ export interface BatchPlan {
   /** Calls given it (the first starts it, the rest attach to it). */
   given: number;
   until: number;
+  /** When its script began in the tab as strom saw it (batchStarting): the slots moved to when its pages will go. */
+  started?: number;
 }
 
 export type BatchOver = "done" | "held" | "stop" | "frame" | "failed" | "cap" | "blocked" | "tool";
@@ -98,6 +100,11 @@ export interface BatchState {
   failed?: number;
   /** Plans lost (the tab reloaded or left meanwhile): the second, the host's pages are taken as not opening in a frame. */
   lost?: number;
+  /**
+   * The tab keeps the batch's code (window.__stromKit, a plan's whole script ran there and answered): the next plan's
+   * script strom media save --next-batch prints is the plan alone (batchScript `light`) — gone with a reload or a navigate.
+   */
+  kit?: boolean;
   plan?: BatchPlan;
   /** Over: when, why, what next — `told`: said to the agent already (beside an answer, or in a refusal). */
   over?: { at: number; why: BatchOver; said: string; told?: boolean };
@@ -190,7 +197,8 @@ export interface BatchChoice {
 
 /**
  * Batch or one at a time (K6.2) — strom's alone. One at a time, as ever, with no trial: an agent other than Claude
- * Code or --full (its hook cannot give a call its batch — K6.5), a range not in a row or shorter than BATCH_MIN, browser.tileWait
+ * Code or --full given here (strom media save batches a range in a row with --full too, its scripts from --next-batch —
+ * 1130), a range not in a row or shorter than BATCH_MIN, browser.tileWait
  * (a tab drawn slowly), a host whose pages did not open in a frame, a browser of the agent's that gives no answer to
  * strom, no session. A trial first, one at a time: the book's first image in this session (no save of it went
  * through since the session began), the host's problem or its slowing down not yet followed by BATCH_RECOVER in a row.
@@ -231,7 +239,7 @@ const BATCH_MARK = /^\s*\/\*\s*strom-batch\s+(T\d{1,9})\s*\*\//u;
 
 /** The short call of a task's batch: the same every time, the hook gives each its part. Run without the hook, it says so. */
 export function batchCall(task: string): string {
-  return `/* strom-batch ${task} */ "strom: nothing ran — the tree's hook gives this call its batch; without it, strom media save with --full prints the whole script for one image at a time"`;
+  return `/* strom-batch ${task} */ "strom: nothing ran — the tree's hook gives this call its batch; without it, strom media save ${task} --next-batch prints the batch's script: run that as it is in this tab, and so for each call"`;
 }
 
 /** The task of a batch's short call, the call as strom gave it and nothing more; else undefined. */
@@ -293,11 +301,8 @@ export function stopOf(r: BatchResult): number | "check" | "login" | undefined {
  * `resume`: a later call of the same plan — the plan not at work in the tab (reloaded, left) is lost, never begun again.
  * It stops at the first image that does not come, at the agent's absence for BATCH_IDLE_MS, at strom's word (cancel).
  */
-export function batchScript(o: { task: string; key: string; origin: string; until: number; gap: number; resume: boolean; items: { n: number; url: string; file: string; at: number; here?: boolean; pause?: number }[] }): string {
-  const items = o.items.map((i) => {
-    const u = new URL(i.url);
-    return { n: i.n, url: i.url, file: i.file, at: i.at, path: u.pathname, search: u.search, hash: u.hash, ...(i.here ? { here: true } : {}), ...(i.pause ? { pause: i.pause } : {}) };
-  });
+export function batchScript(o: { task: string; key: string; origin: string; until: number; gap: number; resume: boolean; light?: boolean; items: { n: number; url: string; file: string; at: number; here?: boolean; pause?: number }[] }): string {
+  const items = o.items.map((i) => ({ n: i.n, url: i.url, file: i.file, at: i.at, ...(i.here ? { here: true } : {}), ...(i.pause ? { pause: i.pause } : {}) }));
   const plan = { key: o.key, origin: o.origin, until: o.until, gap: o.gap, resume: o.resume, items };
   // each image's answer, a saved one with its age in seconds as it is said (strom knows when its file was due); a call
   // waits for the plan at work in the tab up to WAIT_CALL_MS and says where it is
@@ -323,10 +328,16 @@ export function batchScript(o: { task: string; key: string; origin: string; unti
   ${answering}
   return "strom-batch lost — this batch is no longer at work in this tab (the tab was reloaded or left): the same call again";
 })()`)}`;
-  return `/* strom-batch ${o.task} */ ${compactJs(`await (async () => {
-  const plan = ${JSON.stringify(plan)};
-  if (location.origin !== plan.origin) return "strom: this tab is not on " + plan.origin + " — navigate it to the page of image " + plan.items[0].n + " as strom media save gave it, then the same call again";
-  ${answering}
+  // the batch's code (each plan the same, the tab keeps it: window.__stromKit) — a plan's whole script leaves it there.
+  // The tab's page could change it as it can change anything its scripts run on: no more than it could do to a whole
+  // script; what its answer says is checked by the hook after it as any answer
+  const body = `${answering}
+  for (const it of plan.items) {
+    const u = new URL(it.url);
+    it.path = u.pathname;
+    it.search = u.search;
+    it.hash = u.hash;
+  }
   if (Date.now() > plan.until) return "strom-batch lost — this batch's time is over: the same call again";
   // another script of strom at work in this tab: it stops first, the viewer as it was
   for (const other of [was, window.__stromRange, window.__stromCapture]) {
@@ -509,8 +520,34 @@ export function batchScript(o: { task: string; key: string; origin: string; unti
       if (box) box.remove();
     }
   })().then((r) => ((live.result = r), (live.done = true)), (e) => ((live.error = e), (live.done = true)));
-  return answer(live);
+  return answer(live);`;
+  const v = kitVersion(body);
+  const head = `const plan = ${JSON.stringify(plan)};
+  if (location.origin !== plan.origin) return "strom: this tab is not on " + plan.origin + " — navigate it to the page of image " + plan.items[0].n + " as strom media save gave it, then the same call again";`;
+  // the next plan where the tab keeps the code (Claude Code's auto and dontAsk modes, where the agent writes each call's
+  // script out itself): the plan alone, run by the code the plan before left in the tab — none there, said so
+  if (o.light)
+    return `/* strom-batch ${o.task} */ ${compactJs(`await (async () => {
+  ${head}
+  const k = window.__stromKit;
+  if (!k || k.v !== "${v}") return "${KIT_GONE}";
+  return k.run(plan);
 })()`)}`;
+  return `/* strom-batch ${o.task} */ ${compactJs(`await (async () => {
+  ${head}
+  window.__stromKit = { v: "${v}", run: async (plan) => {
+  ${body}
+  } };
+  return window.__stromKit.run(plan);
+})()`)}`;
+}
+
+/** The answer of a plan alone where the tab keeps no code of strom's (reloaded, left): the whole script next. */
+export const KIT_GONE = "strom-batch nokit — this tab keeps no batch code of strom's (reloaded or left)";
+
+/** The version of the batch's code the tab keeps: a plan alone runs only on the code of this strom. */
+function kitVersion(body: string): string {
+  return crypto.createHash("sha256").update(body).digest("hex").slice(0, 12);
 }
 
 /**
@@ -556,6 +593,11 @@ export interface BatchHookContext {
   now: number;
   /** The desktop app's built-in browser: strom sees no call's answer there — no batches. */
   app?: boolean;
+  /**
+   * The script the agent writes out itself (strom media save --next-batch: the hook changes no call there): a new plan
+   * is the plan alone where the tab keeps the batch's code (BatchState kit).
+   */
+  light?: boolean;
 }
 
 /**
@@ -621,23 +663,60 @@ export function batchCallAnswer(call: { task: string }, c: BatchHookContext): { 
   // each image's record from its slot: what strom media add --inbox --waiting looks for, held back only once answered
   for (const [order, i] of take.entries()) noteSave(c.root, { task: st.task, n: i.n, recordset: st.recordset, host: st.host, url: i.url, file: i.file, at: plan.items[order]!.at, until: plan.until, batch: true, order, ...(i.again ? { again: true } : {}) });
   keep({ ...st, plan, size: take.length, failed: st.failed });
-  return give(planScript(st, plan, false));
+  return give(planScript(st, plan, false, !!c.light && !!st.kit));
 }
 
-function planScript(st: BatchState, plan: BatchPlan, resume: boolean): string {
+/** Each image's pause after the one before it, as a plan's script keeps it (undefined: the plan's gap), and that gap. */
+function planPauses(plan: BatchPlan): { pause: (x: number) => number | undefined; gap: number } {
   // each reserved slot's pause after the one before it (the pace's, a pause after so many in a row): a slot passed while
   // the script waited for its call is no reason to go faster. Never the time from the page the tab shows (`here`, its
   // slot the plan's moment, its request the navigate before it): that one is no pause of the pace
   const pause = (x: number): number | undefined => (x > 0 && !plan.items[x - 1]!.here ? Math.max(1, plan.items[x]!.at - plan.items[x - 1]!.at) : undefined);
   const pauses = plan.items.map((_, x) => pause(x)).filter((p): p is number => p !== undefined);
+  // the floor where an image has no pause of its own (the first reserved slot): the plan's shortest
+  return { pause, gap: pauses.length ? Math.min(...pauses) : 1 };
+}
+
+/**
+ * A plan's script begins in the tab later than strom reserved its slots (Claude Code's auto and dontAsk modes: strom
+ * media save --next-batch printed it, the agent's turn came between): it keeps each pause, so every page goes later
+ * than its slot — the limiter's slots moved now to when they will go, as the script keeps its times (the first at once
+ * or at its slot, each next its pause after the one before), never earlier. Else what the plan's answers would have
+ * moved only after them is unknown meanwhile: a browser gone mid-batch, its script still at work in the tab, and the
+ * next request of another session reserved too close to its pages (1130). Once a plan; the hook before its call.
+ */
+export function batchStarting(root: string, netDir: string, task: string, now: number): void {
+  const st = loadBatch(root, task);
+  const plan = st?.plan;
+  if (!st || !plan || plan.started !== undefined || plan.seen.length) return;
+  const { pause, gap } = planPauses(plan);
+  let last = 0;
+  let t = now;
+  const used: { slot: number; at: number }[] = [];
+  for (const [x, i] of plan.items.entries()) {
+    if (i.here) {
+      last = t;
+      continue;
+    }
+    t = Math.max(t, i.at, last + (pause(x) ?? gap));
+    last = t;
+    used.push({ slot: i.at, at: t });
+  }
+  slotsUsedAt(netDir, st.host, used, { now: () => now });
+  const moved = new Map(used.map((u) => [u.slot, u.at]));
+  putBatch(root, { ...st, plan: { ...plan, started: now, items: plan.items.map((i) => (i.here ? i : { ...i, at: moved.get(i.at) ?? i.at })) } });
+}
+
+function planScript(st: BatchState, plan: BatchPlan, resume: boolean, light = false): string {
+  const { pause, gap } = planPauses(plan);
   return batchScript({
     task: st.task,
     key: plan.key,
     origin: st.origin,
     until: plan.until,
-    // the floor where an image has no pause of its own (the first reserved slot): the plan's shortest
-    gap: pauses.length ? Math.min(...pauses) : 1,
+    gap,
     resume,
+    light,
     items: plan.items.map((p, x) => {
       const i = st.items.find((y) => y.n === p.n)!;
       const after = pause(x);
@@ -687,7 +766,10 @@ export function batchAfter(task: string, answer: string, c: Pick<BatchHookContex
   const a = parseBatchAnswer(answer);
   const saves = loadSaves(c.root);
   const fresh = a.results.filter((r) => plan.items.some((i) => i.n === r.n) && !plan.seen.includes(r.n));
-  let next: BatchState = { ...st, plan: { ...plan, seen: [...plan.seen, ...fresh.map((r) => r.n)] }, last: c.now };
+  // the tab keeps the batch's code once a plan answered there; a reload, a navigate elsewhere: gone
+  const gone = a.kind === "lost" || answer.includes(KIT_GONE) || /^\s*["']?strom: this tab is not on /u.test(answer);
+  let next: BatchState = { ...st, plan: { ...plan, seen: [...plan.seen, ...fresh.map((r) => r.n)] }, last: c.now, ...(a.kind && !gone ? { kit: true } : {}) };
+  if (gone) delete next.kit;
   if (fresh.length) {
     storeSaves(
       c.root,
@@ -739,7 +821,8 @@ export function batchAfter(task: string, answer: string, c: Pick<BatchHookContex
   if (st.over && (a.kind === "over" || a.kind === "done")) return done(st.over.why, st.over.said);
   // the script never began (the tab elsewhere), or the plan is no longer at work in the tab: planned anew next call
   if (!a.kind || a.kind === "lost" || a.kind === "done") {
-    const never = /^\s*["']?strom: this tab is not on /u.test(answer);
+    const nokit = answer.includes(KIT_GONE);
+    const never = nokit || /^\s*["']?strom: this tab is not on /u.test(answer);
     if (!never && a.kind !== "lost") {
       if (a.kind === "done") {
         putBatch(c.root, next);
@@ -757,6 +840,7 @@ export function batchAfter(task: string, answer: string, c: Pick<BatchHookContex
       return done("frame", `the batch was lost twice in this tab — ${st.host} one image at a time from now: ${restCommand(next, left(), c.runsArg)}`);
     }
     putBatch(c.root, { ...next, plan: undefined, lost });
+    if (nokit) return `strom: nothing ran — ${same}: strom gives the batch's whole script this time`;
     return a.kind === "lost" ? `strom: ${same} — strom plans the batch anew` : undefined;
   }
   // over: what stopped it, if anything — a page that went to another site first: its login or its check, never a

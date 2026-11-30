@@ -209,7 +209,11 @@ test("strom chat: the agent set up as the user chose — Claude Code, Codex, Ant
   const name = claude.args[claude.args.indexOf("--name") + 1];
   assert.match(name, /^Strom · Novákovi · \d{1,2}\. \d{1,2}\.$/, "a name in Claude Code's list of sessions");
   assert.deepEqual(claude.args.slice(1, 3), ["--permission-mode", "auto"]);
+  // its mode for strom's own commands in it (1130): in auto mode strom media save gives whole scripts from the first
+  // image — never a short call the hook would have to change, refused first
+  assert.equal(claude.env?.STROM_AGENT_MODE, "auto");
   const codex = await print("codex");
+  assert.equal(codex.env?.STROM_AGENT_MODE, undefined, "Claude Code's alone");
   assert.ok(codex.args.includes("--approve-for-me"));
   assert.ok(codex.args.includes("sandbox_workspace_write.network_access=true"), "strom fetches: the network stays on");
   assert.equal(codex.args.at(-1), claude.args[0], "the same first message");

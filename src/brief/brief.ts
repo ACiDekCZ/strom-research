@@ -13,7 +13,7 @@ import type { Citation, Conflict, Family, Hypothesis, HypothesisVariant, Input, 
 import fs from "node:fs";
 import path from "node:path";
 import { inboxFolders, inputPath } from "../core/media.ts";
-import { inboxState, inboxWaits } from "../core/inboxwait.ts";
+import { asideFiles, inboxState, inboxWaits, type AsideFile } from "../core/inboxwait.ts";
 import { browserOnlyArchive, browserOnlyShut } from "../core/byhand.ts";
 import { bookBrowserArchive, browserAdviceFor, browserState } from "../core/browserhelp.ts";
 import { displayName, familiesAsChild, familiesAsPartner, formatName, label, lifespan, likelyDuplicates, parentsOf, primaryName, sameFamilyName, surnameForms } from "../core/people.ts";
@@ -804,6 +804,17 @@ function bookRoute(tree: Tree, b: RecordSet, ready: Ready): BookRoute | undefine
   return { connector: c.name, ...(found.size === 1 ? { book: [...found][0]! } : {}), part, browser };
 }
 
+/**
+ * Files of a book set aside as another scan than an image registered (spec 089 K1.9): the agent's to decide — no cited
+ * value changes (--take keeps an image a source cites beside the new one); the person's only when it cannot tell.
+ */
+function asideBookLine(b: RecordSet, aside: AsideFile[]): string {
+  const of = aside.filter((a) => a.kind === "other" && a.recordset === b.id);
+  if (!of.length) return "";
+  const shown = of.slice(0, 5).map((a) => `${a.file} (${a.media})`);
+  return `    set aside, another scan than the image registered: ${shown.join(", ")}${of.length > shown.length ? `, ${of.length - shown.length} more` : ""} — yours to decide, never a wait for the user: strom media view <file> <its M id>; the same entry, sharper: strom media aside <file> --take (a cited image stays beside it); another image: --image <n>; worse: --discard`;
+}
+
 /** How many images of a record set are registered, how to look at them, and how the others come. */
 function imagesLines(tree: Tree, b: RecordSet, route: BookRoute | undefined, shape: boolean, finder?: Finder, noSharper = false, waiting?: string, handOnly = false, saveAgain?: string): string[] {
   // each image once: its parts and other copies are the same image
@@ -1541,6 +1552,7 @@ export function buildBrief(
     return a?.permitted && browserState(tree.env, tuneAgent, tree.root).state === "ready" ? `strom media save ${task?.id ?? "T…"} --image <n> --at <the archive's page of that image> (several: all the task needs in one call, --image 70-119 --at "<the page with {n} where the number goes>" — strom decides batches or one at a time)` : undefined;
   };
   const finders = new Map(sets.map((b) => [b.id, routes.get(b.id) ? undefined : bookFinder(tree, b, installed, opts.shared, saveFor(b))]));
+  const aside = opts.shared && sets.length ? asideFiles(tree, opts.shared) : [];
   // a weak scan of such an archive: the image saved once more through that browser (strom media save --again)
   const saveAgainFor = (b: RecordSet) => (saveFor(b) ? `strom media save ${task?.id ?? "T…"} --image <n> --recordset ${b.id} --at <the archive's page of that image> --again` : undefined);
   const shapeFor = sets.find((b) => routes.get(b.id))?.id;
@@ -1570,6 +1582,7 @@ export function buildBrief(
             b.layout ? `    layout: ${b.layout}` : "",
             calibrationLine(b) ? `    ${calibrationLine(b)}` : "",
             ...imagesLines(tree, b, routes.get(b.id), b.id === shapeFor, finders.get(b.id), !!(tuning && bookTuned(tuning.state, tuning.key, b.id, tuning.since).noSharper), waitsFor(b), hand, saveAgainFor(b)),
+            asideBookLine(b, aside),
             ...tunedBookLines(tuning, b, routes.get(b.id), opts.shared),
           ].filter(Boolean).join("\n");
         }),

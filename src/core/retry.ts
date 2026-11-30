@@ -1,24 +1,32 @@
 // Return a waiting task to the agent from What waits (spec 089): images of an archive only the browser goes to, where
 // the agent could manage alone once something changed — its browser held the downloads back, the agent's session ended
 // mid-way, the person saved nothing by hand yet but the agent's browser reaches the archive, or a viewer strom media save
-// does not know (the agent reads it from the screen only). Never a letter, the family, a check of a site, an archive's
+// does not know (the agent reads it from the screen only). Never a letter, the family, an archive's
 // permission, a request sent, nor a proposal of a transcript; never in an archive. The person's alone (strom task wake
 // --retry: the menu's What waits, the Strom app through the bridge) — at most RETRY_MAX returns a day, so a cause that
 // lasts never loops; what the task waits on now said beside it (K3.1), with its images (K2.1).
+// Since 30 November 2026 (K1.6–K1.9) also a site the person was to look at or check, or another wait, at an archive the
+// agent's browser may go to (the person's "through the browser", a path strom's list does not keep tools off): what a
+// person would do there the agent's browser does — save or read its images, find a volume and its link — so a reason
+// of then (a bot check of a downloader, a browser not connected) is one the agent manages now; another wait only by its
+// own address there, or with files of its book set aside the agent now decides itself. Read when shown: waits written
+// before count the same, nothing migrated.
 
 import type { Task, RecordSet } from "./model.ts";
 import type { Tree } from "./tree.ts";
 import { Settings } from "./config.ts";
 import { actsAsArchive } from "./state.ts";
-import { taskUrlOf, waitKindOf, waitPhaseOf, type WaitGroup } from "./waitkind.ts";
+import { firstUrlIn, taskUrlOf, waitKindOf, waitPhaseOf, type WaitGroup } from "./waitkind.ts";
 import { agentSaveWait } from "./ownsave.ts";
-import { loadSaves, type SaveRecord } from "./browser.ts";
+import { loadSaves, storeSaves, type SaveRecord } from "./browser.ts";
+import { isArchive } from "./mode.ts";
+import { writableUnasked } from "./integrity.ts";
 import { heldTasks, type HeldByView } from "./holdsview.ts";
 import { bookBrowserArchive, browserState, type BrowserState } from "./browserhelp.ts";
 import { browserConnectors } from "./connector.ts";
 import { knownScreenOnly, type KnownTerms } from "./knownterms.ts";
 import { knownTerms } from "./terms.ts";
-import { awaitedMissing, inboxState } from "./inboxwait.ts";
+import { asideFiles, awaitedMissing, inboxState, type AsideFile } from "./inboxwait.ts";
 import { parseImageList } from "./media.ts";
 import { phrase } from "./phrases.ts";
 import { PROFILES } from "../agents/profiles.ts";
@@ -33,9 +41,11 @@ export const RETRY_KEPT = 5;
 /**
  * Why it waits now, as the agent could go on: held (the browser held the downloads back), stopped (the agent's session
  * ended while its browser saved), screen (a viewer media save does not know, its browser ready), or the state of the
- * agent's browser for images saved by hand (ready, no-extension, agent-without-browser).
+ * agent's browser for images saved by hand (ready, no-extension, agent-without-browser); web (a site to look at or
+ * check at an archive the agent's browser reaches now: it looks there itself), aside (files of its book set aside: the
+ * agent decides them itself, K1.9).
  */
-export type RetryWhy = "held" | "stopped" | "screen" | BrowserState;
+export type RetryWhy = "held" | "stopped" | "screen" | "web" | "aside" | BrowserState;
 
 export interface RetryView {
   why: RetryWhy;
@@ -65,6 +75,8 @@ export interface RetryCache {
   /** The hosts of the connectors whose images come through the browser. */
   hosts?: string[];
   state?: ReturnType<typeof browserState>;
+  /** The files of the inbox set aside (K1.9). */
+  aside?: AsideFile[];
 }
 
 const site = (h: string) =>
@@ -79,6 +91,61 @@ function viaConnector(tree: Tree, c: RetryCache, url: string | undefined): boole
   c.hosts ??= browserConnectors(tree.env, c.shared).flatMap((x) => x.manifest.hosts.map(site));
   const host = site(new URL(url).hostname);
   return c.hosts.some((h) => host === h || host.endsWith(`.${h}`));
+}
+
+/**
+ * The tasks whose images the agent's browser was saving when its session ended mid-way (stopped: none held back by the
+ * browser, no open session holds them — a run stopped by hand, a time limit): back in the queue for the agent starting
+ * now (strom session start, strom run), the images not saved given anew — the agent's own work, nothing the person
+ * decides or allows (1130: such a task waited for the person until returned from What waits). Counted as a return
+ * (Task.retried, RETRY_MAX a day), so a cause that lasts never loops; then What waits, as before. Committed.
+ */
+export function resumeStoppedSaves(tree: Tree, now = Date.now()): string[] {
+  if (isArchive(tree) || tree.dryRun || !tree.key) return [];
+  const waiting = tree.list<Task>("task").filter((t) => t.state === "waiting" && t.awaits && !t.proposal);
+  if (!waiting.length) return [];
+  const saves = loadSaves(tree.root);
+  if (!saves.length) return [];
+  let holders: Map<string, HeldByView> | undefined;
+  const stopped = waiting.filter((t) => {
+    const own = agentSaveWait(tree, t, saves);
+    return !!own && !own.held.length && !(holders ??= heldTasks(tree)).has(t.id) && retryLimit(t, now).can;
+  });
+  if (!stopped.length) return [];
+  const back: string[] = [];
+  tree.atomically(() => {
+    if (!writableUnasked(tree)) return;
+    const at = new Date(now).toISOString();
+    for (const id of stopped.map((t) => t.id)) {
+      const t = tree.get<Task>(id);
+      if (t?.state !== "waiting") continue;
+      const { waitingOn: _w, awaits: _a, awaitsCheck: _c, wait: _x, sent: _s, parkedFor: _p, ...rest } = t;
+      const note = { text: phrase(tree.lang, "retry.note.resumed"), at, by: tree.actor };
+      const retried: NonNullable<Task["retried"]> = { at, by: tree.actor, times: [...(t.retried?.times ?? []), at].slice(-RETRY_KEPT) };
+      tree.put({ ...rest, state: "open", queueAt: { do: "next", at }, retried, notes: [...t.notes, note], updated: at } as Task, {
+        op: "task.wake",
+        targets: [id],
+        summary: `${id} back in the queue: saving its images through the agent's browser goes on (its session ended mid-way)`,
+        reason: "the agent's session ended while its browser was saving",
+      });
+      back.push(id);
+    }
+    if (!back.length) return;
+    // what the agent's browser was to save for them and never did: the next session saves it anew
+    storeSaves(tree.root, loadSaves(tree.root).filter((r) => !back.includes(r.task) || r.taken !== undefined));
+    tree.commit(`Tasks back: saving through the agent's browser goes on (${back.join(", ")})`);
+  });
+  return back;
+}
+
+/** The book a task works in: its images', the one its wait names, the one its --where names. */
+function bookOf(t: Task): string | undefined {
+  return t.awaits?.recordset ?? t.wait?.book ?? t.where.find((w) => /^B\d{4,}$/u.test(w));
+}
+
+/** The address a wait itself gives (its check's, its --url, one its words name) — never its book's nor its archive's. */
+function ownUrlOf(t: Task): string | undefined {
+  return webUrlOf(t.awaitsCheck?.url) ?? webUrlOf(t.wait?.url) ?? webUrlOf(firstUrlIn(t.waitingOn ?? ""));
 }
 
 /** The returns of a task within the window, the oldest first. */
@@ -116,10 +183,10 @@ function missingImages(tree: Tree, c: RetryCache, t: Task): number | undefined {
  * work the agent could manage alone (see the file's head). `group` and `url` as What waits has them, else found here.
  */
 export function retryOf(tree: Tree, t: Task, c: RetryCache = {}, at?: { group?: WaitGroup; url?: string | undefined }): RetryView | undefined {
-  if (t.state !== "waiting" || t.proposal || t.awaitsCheck || (t.awaitsPermission && !t.awaits)) return undefined;
+  if (t.state !== "waiting" || t.proposal || (t.awaitsPermission && !t.awaits)) return undefined;
   if (waitPhaseOf(t) !== "todo") return undefined;
   const kind = waitKindOf(t);
-  if (kind === "letter" || kind === "family" || kind === "check" || kind === "permission") return undefined;
+  if (kind === "letter" || kind === "family" || kind === "permission") return undefined;
   if (actsAsArchive(tree)) return undefined;
   const now = c.now ?? Date.now();
   const lang = tree.lang;
@@ -148,7 +215,15 @@ export function retryOf(tree: Tree, t: Task, c: RetryCache = {}, at?: { group?: 
       if (!view.host) delete view.host;
     }
   }
-  const url = at && "url" in at ? at.url : taskUrlOf(tree, t, at?.group);
+  // another wait (kind other): only by the address it gives itself — its book's archive says nothing of what it waits on
+  const other = kind === "other" && !t.awaits && !t.awaitsBrowser;
+  const url = other ? ownUrlOf(t) : at && "url" in at ? at.url : taskUrlOf(tree, t, at?.group);
+  if (!view && other) {
+    // files of its book set aside as another scan than the image of their number: the agent decides them itself (K1.9)
+    const book = bookOf(t);
+    const files = book ? (c.aside ??= asideFiles(tree, c.shared)).filter((a) => a.kind === "other" && a.recordset === book) : [];
+    if (files.length) view = { why: "aside", says: phrase(lang, "retry.aside", { book: book!, n: String(files.length) }) };
+  }
   if (!view && url && knownScreenOnly(url, (c.terms ??= knownTerms(tree.env)))) {
     // a viewer strom media save does not know: its images only read from the screen
     const a = bookBrowserArchive(tree, url, c.shared);
@@ -173,6 +248,14 @@ export function retryOf(tree: Tree, t: Task, c: RetryCache = {}, at?: { group?: 
     const s = browser().state;
     const images = missingImages(tree, c, t);
     view = { why: s, ...(a?.host ?? host ? { host: (a?.host ?? host)! } : {}), ...(images !== undefined ? { images } : {}), says: stateSays(s, a?.title ?? a?.host ?? host ?? "") };
+  }
+  if (!view && !t.awaits && (kind === "web" || kind === "check" || other)) {
+    // a site to look at or check, at an archive the agent's browser may go to: what a person would do there, it does (K1.6)
+    const a = bookBrowserArchive(tree, url, c.shared);
+    if (!a?.permitted) return undefined;
+    const s = browser().state;
+    const archive = a.title ?? a.host;
+    view = { why: s === "ready" ? "web" : s, host: a.host, says: s === "ready" ? phrase(lang, "retry.web", { archive }) : stateSays(s, archive) };
   }
   if (!view && t.awaitsBrowser) {
     // the agent's browser was not connected: the person returns it once it is (a choice of one waits for their answer)

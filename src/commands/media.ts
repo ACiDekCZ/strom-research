@@ -39,7 +39,7 @@ import { formatOf } from "../image/index.ts";
 import { pdfScans } from "../image/pdf.ts";
 import { readableFile } from "../core/readable.ts";
 import { countUnknownAfterSave, liveBook } from "../core/books.ts";
-import { HELD_AFTER_MS, PLAN_TTL_MS, STOPS_FILE, TAKEN_KEEP_MS, findDownload, givenBeforeAnswers, heldBack, loadPlans, loadSaves, loadStops, noteSave, noteStop, parseRangeResult, rangeScript, saveCall, savedNothing, saveScript, savePagesScript, SAVE_PAGES_MAX, storeSaves, storeStops, waitFileBase, type RangeItem, type RangeStop, type SaveRecord } from "../core/browser.ts";
+import { HELD_AFTER_MS, PLAN_TTL_MS, STOPS_FILE, TAKEN_KEEP_MS, findDownload, givenBeforeAnswers, heldBack, loadPlans, neverRan, loadSaves, loadStops, noteSave, noteStop, parseRangeResult, rangeScript, saveCall, savedNothing, saveScript, savePagesScript, SAVE_PAGES_MAX, storeSaves, storeStops, waitFileBase, type RangeItem, type RangeStop, type SaveRecord } from "../core/browser.ts";
 import { bookOn, browserGate, hostBlocked, netDirOf, otherWay, type WebGate } from "../core/webgate.ts";
 import { allows, browserPace, browserRangeOf } from "../core/terms.ts";
 import { BATCH_MAX, BATCH_MIN, batchCall, batchCallAnswer, batchChoice, loadBatch, putBatch, type BatchState } from "../core/browserbatch.ts";
@@ -57,7 +57,7 @@ import { moveToTrash } from "../core/trash.ts";
 import { recordsBySha } from "../core/shaindex.ts";
 import { jobsOf, takeBatchFile, takeQueued } from "../core/mediaqueue.ts";
 import { saveNeverOpened } from "../core/ownsave.ts";
-import { agentModeOf, hookMayNotChange, lastTabOn, pageShownSince } from "../core/chromehook.ts";
+import { lastTabOn, pageShownSince, wholeScripts } from "../core/chromehook.ts";
 
 const IMAGE_EXT = IMAGE_FILE_EXT;
 
@@ -648,10 +648,18 @@ export interface SetAside {
 /** What a file set aside says (live.log, strom media add --inbox): which image it was taken for, which one it is. */
 export function asideLine(t: { recordset: string }, a: SetAside, tree?: Tree): string {
   if (a.kind === "other")
-    return `the file for image ${a.image} of ${t.recordset} is ${a.unsure ? "not surely the same scan as" : "another scan than"} ${a.same}, image ${a.image} registered already — not taken as a sharper copy of it, set aside as ${a.file}: which one is image ${a.image} is the user's to say (strom media aside)`;
+    return `the file for image ${a.image} of ${t.recordset} is ${a.unsure ? "not surely the same scan as" : "another scan than"} ${a.same}, image ${a.image} registered already — not taken as a sharper copy of it, set aside as ${a.file}: ${asideOtherWay(a.file, a.same, a.image)}`;
   const m = tree?.get<Media>(a.same);
   const as = m ? `${m.recordset ?? "no record set"}${m.image !== undefined ? `:${m.image}` : ""}` : a.same;
   return `the file for image ${a.image} of ${t.recordset} is the same scan as ${a.same} (${as}), registered already — not taken, set aside as ${a.file}: one of the two numbers is wrong (the image of ${a.same} renumbered, or the file named by its own number)`;
+}
+
+/**
+ * Another scan set aside (spec 089 K1.9): the agent's to decide, no cited value changes by it — --take keeps an image a
+ * source cites beside the new one; the person's only when it cannot tell, never a wait for them.
+ */
+function asideOtherWay(file: string, media: string, image: number | undefined): string {
+  return `compare it with ${media}: strom media view ${file} ${media} — the same entry and sharper: strom media aside ${file} --take (it is image ${image ?? "<n>"}; one a source cites stays beside it); another image of the book: --image <n>; a worse copy: --discard. Yours to decide — the user's only when you cannot tell (never a strom task wait for it)`;
 }
 
 /**
@@ -1097,6 +1105,8 @@ export function heldSaves(tree: Tree, shared: string, downloads: string, now = D
     // one of several images given one script: its page not opened yet (or just now) — nothing held back (1124). Opened:
     // a tab of the agent's shows it (the hook let it go there), or an image after it in the list came already
     if (r.paged) {
+      // its script never ran (no answer of its own, another of its list answered): the agent's to save, nothing held back
+      if (neverRan(r, saves)) continue;
       const shown = pageShownSince(tree.root, r.url, r.at);
       // (one saved once more came when its new copy did: the old one registered is no sign its page was opened)
       const later = saves.some((o) => o.paged && o.task === r.task && o.recordset === r.recordset && o.at === r.at && (o.order ?? 0) > (r.order ?? 0) && (o.taken !== undefined || (!o.again && registeredImages(tree, o.recordset).has(o.n)) || !!findDownload(downloads, o.file).file));
@@ -1294,7 +1304,7 @@ export function notYetRegistered(tree: Tree, recordset: string, n: number): { me
     const since = new Date(save.at).toTimeString().slice(0, 8);
     const again = `strom media save ${t.id} --image ${n} --recordset ${recordset} --at ${save.url}`;
     return {
-      message: `image ${n} of ${recordset} is not registered yet: ${t.id} waits for it through your browser (strom media save gave its script at ${since})${heldBack(save) ? ` — the browser held its file back: the person allows ${save.host} to download several files, in the browser profile your browser tool works in` : ""}`,
+      message: `image ${n} of ${recordset} is not registered yet: ${t.id} waits for it through your browser (strom media save gave its script at ${since})${heldBack(save, loadSaves(tree.root)) ? ` — the browser held its file back: the person allows ${save.host} to download several files, in the browser profile your browser tool works in` : ""}`,
       hint: `once the browser saved it: ${then} takes it and says whether it came (never look into the downloads folder yourself); the script not run yet, or over: ${again}, its script in that tab, then ${then}`,
     };
   }
@@ -1492,7 +1502,7 @@ function saveRange(ctx: Context, tree: Tree, t: Task, opts: Record<string, unkno
  * Code's auto mode, as the tree's hook last saw it: the whole script too — a call a hook changed is refused there.
  */
 function shortCalls(ctx: Context, tree: Tree, opts: Record<string, unknown>): boolean {
-  return strommedCalls(ctx, opts) && !autoMode(tree);
+  return strommedCalls(ctx, opts) && !autoMode(ctx, tree);
 }
 
 /** Claude Code without --full: its calls the tree's hook knows (short calls, or batches strom gives and paces). */
@@ -1500,9 +1510,12 @@ function strommedCalls(ctx: Context, opts: Record<string, unknown>): boolean {
   return !opts.full && detectAgent(ctx.env) === "claude";
 }
 
-/** Claude Code's auto mode, as the tree's hook last saw it (core/chromehook.ts agentModeOf): no call changed by the hook. */
-function autoMode(tree: Tree): boolean {
-  return hookMayNotChange(agentModeOf(tree.root));
+/**
+ * Where the tree's hook may not change a call (core/chromehook.ts wholeScripts): Claude Code's auto or dontAsk mode — as
+ * strom run started it, else as the hook last saw it — or a call the hook changed refused in the agent's session.
+ */
+function autoMode(ctx: Context, tree: Tree): boolean {
+  return wholeScripts(tree.root, ctx.env);
 }
 
 /**
@@ -1521,8 +1534,10 @@ function saveSeveral(ctx: Context, tree: Tree, t: Task, ns: number[], ats: strin
   const short = shortCalls(ctx, tree, opts);
   const tileWait = ctx.settings.tileWaitMs();
   const session = currentSession(tree, ctx.env);
-  // batches in auto mode too: each call's script from strom media save --next-batch (the hook changes no call there)
-  const mayBatch = strommedCalls(ctx, opts) && inRow && !tileWait && !!session;
+  // batches in auto mode too: each call's script from strom media save --next-batch (the hook changes no call there); and
+  // with --full (1130: a range in a row given whole, one page and one ~16,000-character script per image, ~54 s each) —
+  // the batch's script from --next-batch is the whole script there
+  const mayBatch = detectAgent(ctx.env) === "claude" && inRow && !tileWait && !!session;
   if (ns.length > (mayBatch ? BATCH_MAX : SAVE_PAGES_MAX))
     throw new UsageError(`at most ${mayBatch ? BATCH_MAX : SAVE_PAGES_MAX} images a call: ${ns.length} given`, { hint: `strom media save ${t.id} --image ${runsArg(ns.slice(0, SAVE_PAGES_MAX))} --at <their pages>; the rest by the same command after` });
   const pages = ats.length === 1 && ats[0]!.includes("{n}") ? ns.map((n) => ats[0]!.split("{n}").join(String(n))) : ats;
@@ -1612,7 +1627,7 @@ function saveSeveral(ctx: Context, tree: Tree, t: Task, ns: number[], ats: strin
   const items = ns.map((n, i) => ({ n, url: urls[i]!.href, file: waitFileBase(tree.config.id, t.id, n), again: registered.has(n) }));
   // each page opened at a person's pace (the hook's): time enough for them all
   const until = Date.now() + PLAN_TTL_MS + ns.length * 2 * 60_000;
-  if (choice.batch) return saveBatch(ctx, tree, t, b, g!, { items, ats, until, images, already, leftOut, wasHeld });
+  if (choice.batch) return saveBatch(ctx, tree, t, b, g!, { items, ats, until, images, already, leftOut, wasHeld, whole: !!opts.full });
   if (!tree.dryRun) {
     fs.mkdirSync(path.join(shared, "inbox", inboxFolderFor(b)), { recursive: true });
     if (already.length) tidyDownloads(tree, ctx.settings.downloads());
@@ -1654,15 +1669,15 @@ function saveSeveral(ctx: Context, tree: Tree, t: Task, ns: number[], ats: strin
  * page once and repeats one short call; the tree's hook gives each call its batch — its size (K6.3), its slots reserved
  * in the shared limiter (K6.1), each image's page loaded in a frame of the tab at its slot — and keeps each answer.
  */
-function saveBatch(ctx: Context, tree: Tree, t: Task, b: RecordSet, g: WebGate, o: { items: { n: number; url: string; file: string; again: boolean }[]; ats: string[]; until: number; images: string; already: number[]; leftOut: number[]; wasHeld: boolean }) {
+function saveBatch(ctx: Context, tree: Tree, t: Task, b: RecordSet, g: WebGate, o: { items: { n: number; url: string; file: string; again: boolean }[]; ats: string[]; until: number; images: string; already: number[]; leftOut: number[]; wasHeld: boolean; whole?: boolean }) {
   const { items } = o;
   const first = new URL(items[0]!.url);
   const now = Date.now();
   const until = now + PLAN_TTL_MS + items.length * 2 * 60_000;
   const call = batchCall(t.id);
   const then = "strom media add --inbox --waiting";
-  // Claude Code's auto mode: the hook changes no call there — each call's script from strom, written out by the agent
-  const auto = autoMode(tree);
+  // where the hook changes no call (auto, dontAsk), or --full: each call's script from strom, written out by the agent
+  const auto = autoMode(ctx, tree) || !!o.whole;
   const next = `strom media save ${t.id} --next-batch`;
   if (!tree.dryRun) {
     fs.mkdirSync(path.join(sharedDir(ctx), "inbox", inboxFolderFor(b)), { recursive: true });
@@ -1680,7 +1695,7 @@ function saveBatch(ctx: Context, tree: Tree, t: Task, b: RecordSet, g: WebGate, 
       `1. navigate your tab to the page of image ${items[0]!.n}, once: ${items[0]!.url} (strom's hook paces it; never click through the viewer).`,
       ...(auto
         ? [
-            `2. right after: ${next} — it prints the script of the next batch; run that script, as it is, in that tab with your browser's JavaScript tool (Claude Code's auto mode: strom's hook may not give a call its script, so strom prints it).`,
+            `2. right after: ${next} — it prints the script of the next batch; run that script, as it is, in that tab with your browser's JavaScript tool (strom's hook gives no call its script here, so strom prints it).`,
             `   The script opens each image's page inside the tab at the time strom set and saves it. It answers "strom-batch working …" or "strom-batch over …" and strom says beside it what next — mostly "the same call again": that is ${next} once more and the script it prints, in the same tab; so until strom says the batch is over or it answers "strom-batch done …". Nothing else between the calls: no other strom command, no navigate, no look at the page; never write a script of your own, never change its numbers.`,
           ]
         : [
@@ -1702,7 +1717,8 @@ function saveBatch(ctx: Context, tree: Tree, t: Task, b: RecordSet, g: WebGate, 
  * call — printed for Claude Code's auto mode, where a call a hook changed is refused (its review came before the hook):
  * the agent runs it as it is, and the hook before the tool checks it as any call, changing nothing. The plan at work in
  * the tab given again (the call attaches to it, a short script), else the next plan — its size, its slots reserved in the
- * shared limiter now — or what is over said.
+ * shared limiter now — or what is over said. Where the tab keeps the batch's code (a plan's whole script answered there),
+ * a new plan is the plan alone (~2,000 characters for ten images, not ~18,000): the agent writes far less out.
  */
 function nextBatchScript(ctx: Context, tree: Tree, t: Task) {
   const st = loadBatch(tree.root, t.id);
@@ -1711,7 +1727,7 @@ function nextBatchScript(ctx: Context, tree: Tree, t: Task) {
   if (!netDir) throw new UsageError("no shared folder: a batch needs the shared limiter", { hint: `strom media save ${t.id} --image <n> --at <its page>` });
   // the tab on the archive the hook last let go (after the batch was given): its page needs no slot of the limiter
   const tab = lastTabOn(tree.root, st.host);
-  const got = batchCallAnswer({ task: t.id }, { root: tree.root, netDir, pace: browserPace(ctx.env), downloads: ctx.settings.downloads(), registered: (rs) => registeredImages(tree, rs), runs, runsArg, now: Date.now(), input: {}, ...(tab && tab.at >= st.given ? { tabUrl: tab.url } : {}) });
+  const got = batchCallAnswer({ task: t.id }, { root: tree.root, netDir, pace: browserPace(ctx.env), downloads: ctx.settings.downloads(), registered: (rs) => registeredImages(tree, rs), runs, runsArg, now: Date.now(), input: {}, light: true, ...(tab && tab.at >= st.given ? { tabUrl: tab.url } : {}) });
   const script = typeof got.input?.text === "string" ? got.input.text : undefined;
   if (!script) {
     const said = (got.reason ?? "strom: this batch is over").replace(/^strom:\s*/u, "");
@@ -1811,6 +1827,12 @@ function resolveTarget(tree: Tree, shared: string, ref: string, opts: Record<str
     const page = paged ? Number(paged[2]) : undefined;
     if (page !== undefined && page < 1) throw new UsageError(`no page ${page}`, { hint: `${i.id}:1 is its first page` });
     return { key: i.id, file, ...(page !== undefined ? { page } : {}) };
+  }
+  // a file of the inbox set aside (strom media aside lists them), to compare with the image of its number (K1.9)
+  if (!/^[Mm]\d+$/u.test(ref.trim())) {
+    const want = ref.trim().normalize("NFC");
+    const a = asideFiles(tree, shared).find((x) => x.file.normalize("NFC") === want || `${x.folder}/${x.file}`.normalize("NFC") === want);
+    if (a) return { key: a.file, file: a.path };
   }
   const m = requireRecord<Media>(tree, id, "media");
   return { key: m.id, file: path.join(shared, m.file), media: m };
@@ -2548,7 +2570,7 @@ register(
         const writingLines = writing.map((d) => `image ${d.n} (${d.task}): its download is still being written in the downloads folder (${d.name}) — this command again in a few seconds takes it`);
         const missingNow = own ? missingOf(own).filter((n) => !writing.some((d) => d.task === own.task && d.n === n)) : [];
         // its script answered that it saved nothing (another image shown, an answer the browser tool held back): the agent's to do once more
-        const unsaved = own ? saves.filter((r) => r.task === own.task && r.taken === undefined && savedNothing(r) && missingNow.includes(r.n)) : [];
+        const unsaved = own ? saves.filter((r) => r.task === own.task && r.taken === undefined && savedNothing(r, saves) && missingNow.includes(r.n)) : [];
         if (own && missingNow.length) {
           const missing = missingNow;
           // a batch's image its script never came to (the batch over before it) was not given: nothing on its way
@@ -2561,7 +2583,7 @@ register(
           );
           for (const r of unsaved)
             ownLines.push(
-              `⚠ image ${r.n} (${own.task}): ${r.answer ? `its script saved nothing — it answered "${r.answer.said ?? ""}"` : "nothing of it came, and what its script answered is not known (given by the strom before)"}. Navigate to its page once more, exactly as strom media save gave it, then its call again${unsaved.length > 1 ? " (each of them in turn)" : ""}, then this command; answered so again: stop and tell the user which image — the task waits for it.`,
+              `⚠ image ${r.n} (${own.task}): ${r.answer ? `its script saved nothing — it answered "${r.answer.said ?? ""}"` : neverRan(r, saves) ? "its script never ran (no answer of it, while another of its list answered)" : "nothing of it came, and what its script answered is not known (given by the strom before)"}. Navigate to its page once more, exactly as strom media save gave it, then its call again${unsaved.length > 1 ? " (each of them in turn)" : ""}, then this command; answered so again: stop and tell the user which image — the task waits for it.`,
             );
         }
         const heldMine = held.filter((h) => !mine || h.task === mine);
@@ -2820,8 +2842,9 @@ register(
       "this tree's subagent strom-image-saver saves them (its context stays small). In Claude Code each image gets a short\n" +
       "call (/* strom-save T… n */ …) for the browser's JavaScript tool: the tree's hook gives the tool that image's script,\n" +
       "so it is never written out again per image; answered \"nothing ran\" (no hook): --full prints the whole script.\n" +
-      "In Claude Code's auto mode (a call a hook changed is refused there) the whole script comes at once, and a batch's\n" +
-      "each call from --next-batch: it prints the script of the next call, run as it is in the same tab.\n" +
+      "In Claude Code's auto and dontAsk modes (strom run's; a call a hook changed is refused there), and once such a call\n" +
+      "was refused in a session, the whole script comes at once, and a batch's each call from --next-batch: it prints the\n" +
+      "script of the next call, run as it is in the same tab. --full with a range in a row: in batches too (--next-batch).\n" +
       "\n" +
       "--images a-b: a range of the book's images in one script, paged through the archive's own viewer at a person's\n" +
       "pace — only at an archive strom's list lets have it, and only with the person's own consent for this archive\n" +
@@ -2837,8 +2860,8 @@ register(
       { name: "again", type: "boolean", description: "an image registered already, saved once more (a sharper scan: the viewer zoomed in, its full resolution) — taken at once: the same scan, sharper, a copy beside it (the sharpest is the image); another scan of it the image, the one there withdrawn and kept (one a source cites stays beside it)" },
       { name: "images", type: "string", value: "<a-b>", description: "a range of the book's images in one script, through its viewer (--at: the book's page) — only where strom's list lets the archive have it and the person consented for it (strom allow archive <host> --range)" },
       { name: "result", type: "string", value: "<line>", description: "the last answer of the script of a range (strom-result …): what came, and what stopped it, kept" },
-      { name: "full", type: "boolean", description: "the whole script for --image, as other agents get it — in Claude Code only when its short call answered that the tree's hook did not give it its script (or, in its auto mode, refused it)" },
-      { name: "next-batch", type: "boolean", description: "the script of a batch's next call, printed (Claude Code's auto mode, where the tree's hook may not give the call its batch): run it as it is in the tab, then what strom says beside its answer" },
+      { name: "full", type: "boolean", description: "the whole script for --image, as other agents get it — in Claude Code only when its short call answered that the tree's hook did not give it its script (or the hook refused it); a range in a row goes in batches still, each script from --next-batch" },
+      { name: "next-batch", type: "boolean", description: "the script of a batch's next call, printed (where the tree's hook may not give the call its batch: Claude Code's auto and dontAsk modes, --full): run it as it is in the tab, then what strom says beside its answer" },
     ],
     examples: ["strom media save T0007 --image 40 --at https://archive.example.org/viewer/book-17?image=40", "strom media save T0007 --image 40 --recordset B0003 --at https://archive.example.org/viewer/book-17?image=40 --again", "strom media save T0007 --image 40-45 --recordset B0003 --at \"https://archive.example.org/viewer/book-17?image={n}\" --again", "strom media save T0007 --images 40-52 --at https://archive.example.org/viewer/book-17"],
     run(ctx, { args, opts }) {
@@ -3260,8 +3283,11 @@ register(
       "under its number already (never taken as a sharper copy of it, unasked). Without a file: the list. With one,\n" +
       "the answer: --discard (the image registered stays; the file into the system's trash), --take (another scan: it\n" +
       "is the image of its number — the one there withdrawn and kept, one a source cites stays beside it), --image <n>\n" +
-      "(another scan: it is image n, a number not taken yet).",
-    args: [{ name: "file", description: "the file's name as listed (or <folder>/<file>)" }],
+      "(another scan: it is image n, a number not taken yet).\n\n" +
+      "Another scan is the agent's to decide (no cited value changes: --take keeps an image a source cites beside the\n" +
+      "new one): strom media view <file> <the image's M id> shows both; the person's only when it cannot tell — never a\n" +
+      "strom task wait for it.",
+    args: [{ name: "file", description: "the file's name as listed (or <folder>/<file>); strom media view <file> shows it" }],
     options: [
       { name: "discard", type: "boolean", description: "the image registered stays; the file goes into the system's trash" },
       { name: "take", type: "boolean", description: "another scan: it is the image of its number (the one there withdrawn, kept)" },
@@ -3275,7 +3301,7 @@ register(
       const said = (a: AsideFile) =>
         a.kind === "same"
           ? `${a.folder}/${a.file}: saved as image ${a.image ?? "?"} of ${a.recordset}, the same file as ${a.media} — one of the two numbers is wrong`
-          : `${a.folder}/${a.file}: saved as image ${a.image ?? "?"} of ${a.recordset}, another scan than ${a.media} registered as that image — which one is it?`;
+          : `${a.folder}/${a.file}: saved as image ${a.image ?? "?"} of ${a.recordset}, another scan than ${a.media} registered as that image — ${asideOtherWay(a.file, a.media, a.image)}`;
       const json = (a: AsideFile) => ({ folder: a.folder, file: a.file, name: a.name, recordset: a.recordset, image: a.image, kind: a.kind, media: a.media, at: a.at });
       const answers = [opts.discard, opts.take, opts.image !== undefined].filter(Boolean).length;
       if (!args[0]) {

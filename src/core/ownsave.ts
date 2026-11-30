@@ -29,7 +29,7 @@ export function unsavedOwnWait(tree: Tree, t: Task, o: { shared: string | undefi
   const mine = saves.filter((r) => missing.includes(r.n));
   // an image it waits for that no save of the agent's browser is for (the person's hand): the wait is theirs
   if (!missing.length || missing.some((n) => !mine.some((r) => r.n === n))) return undefined;
-  if (mine.some(heldBack)) return undefined;
+  if (mine.some((r) => heldBack(r, all))) return undefined;
   if (o.downloads && mine.some((r) => { const d = findDownload(o.downloads!, r.file); return !!d.file || !!d.unfinished; })) return undefined;
   const dir = o.shared && t.awaits.folder ? path.join(o.shared, "inbox", t.awaits.folder) : undefined;
   if (dir && fs.existsSync(dir) && folderFiles(dir).length > 0) return undefined;
@@ -63,7 +63,7 @@ export function agentSaveWait(tree: Tree, t: Task, all?: SaveRecord[]): AgentSav
   const missing = awaitedMissing(tree, t, parseImageList(t.awaits.images) ?? [], { have: registeredImages(tree, b), pending: againPending(tree, every) });
   if (!missing.length || missing.some((n) => !saves.some((r) => r.n === n))) return undefined;
   const mine = saves.filter((r) => missing.includes(r.n));
-  return { recordset: b, missing: [...new Set(missing)].sort((x, y) => x - y), saves: mine, held: mine.filter(heldBack) };
+  return { recordset: b, missing: [...new Set(missing)].sort((x, y) => x - y), saves: mine, held: mine.filter((r) => heldBack(r, every)) };
 }
 
 /** Between two images the agent saves one by one its task is back at work a while: still saving (minutes). */

@@ -7,7 +7,7 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
 
 ## 1.39.0
 
-*Připravuje se: bety do 1.39.0-beta.4. Oddíl bude úplný s vydáním.*
+*Připravuje se: bety do 1.39.0-beta.5. Oddíl bude úplný s vydáním.*
 
 - **Deník výzkumu:** `strom diary` ukáže den po dni, nejnovější nahoře, na čem výzkum pracoval: u každého dne sezení,
   hotové a odložené úkoly, nové osoby a údaje a cenu, hned pod tím několika větami, co se ten den našlo; pak každé
@@ -15,6 +15,7 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   snímky), celý souhrn a další krok. `--day`, `--days`, `--line`; přerušené sezení to řekne, sezení přes půlnoc patří
   ke dni, kdy začalo. Skládá se z toho, co výzkum už má, bez AI a bez zápisu; `--json` a most (`GET diary`) dávají
   totéž aplikaci Strom.
+  Deník nabízí i prohlížení rodokmenu v menu.
 - **Snímky přes prohlížeč agenta tempem člověka:** u archivu, kde je povolena cesta „přes prohlížeč“ (třeba Acta
   Publica Moravského zemského archivu), ukládá rozsah snímků, který úkol potřebuje, agent sám, jeden po druhém přes
   `strom media save`, nikdy celou knihu – už nezůstává na ručním uložení. Tempo hlídá strom pro každý archiv napříč
@@ -26,7 +27,6 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   na tomto počítači: jednou se zeptá, který, a odpověď se pro tento počítač zapamatuje (`browser.name`). Každý snímek
   navíc agent ukládá rychleji a úsporněji: celý ukládací skript stromu už u každého snímku znovu nevypisuje; tempo
   archivu zůstává stejné.
-- **Deník v menu:** prohlížení rodokmenu nabízí i deník výzkumu, dnešní den tak, jak ho dává `strom diary`.
 - **Víc v deníku a hledání v něm:** každý údaj říká, kde se našel (záznam, jeho kniha a archiv, folio a snímek), údaj
   rodiny jmenuje oba partnery, údaje sloučené osoby jsou u té, do které se sloučila, čekající úkol říká, na co čeká
   (snímky které knihy, dopis, rodina), a každé sezení vypíše prameny a vyprávění, které přidalo. `strom diary --from <den>`
@@ -39,6 +39,10 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   na povolení stahování; konec sezení vrátí úkol do fronty se snímky, které zbývají. Znovu zadané ukládání vynechá
   snímky, které už jsou zaevidované, a řekne to. Stejně se bere snímek, o kterém předchozí verze řekla, že ho prohlížeč
   zadržel, aniž věděla, co odpověděl skript: znovu ho uloží agent, na povolení stahování se nečeká.
+- **Zpět agentovi i víc z „Co čeká“:** web k prohlédnutí či ověření a jakékoli jiné čekání u archivu, kam smí
+  prohlížeč agenta – i dřív zapsané – se z „Co čeká“ vrátí agentovi, jakmile tam jeho prohlížeč dosáhne (prohlížeč
+  archivu jen ke čtení z obrazovky s tou poznámkou), jednotlivě i za celou skupinu archivu; agent už takové snímky či
+  stránky nenechá na člověku dřív, než tam zkusí svůj prohlížeč, a o odložené ostřejší kopii rozhodne sám.
 - **Více snímků s jednou adresou:** `strom media save --image 1-4` s jednou adresou bez `{n}` řekne přesné tvary (jedno
   `--at` pro každý snímek, nebo `{n}` tam, kde je v adrese číslo snímku); `--recordset` jen když se strom ptá, která kniha.
 - **Snímky v dávkách, které strom řídí:** v prohlížeči agenta se řada snímků za sebou
@@ -54,8 +58,9 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   odejde na jiný web (vypršelé přihlášení, kontrola jinde), dávku ukončí: po jednom snímku, dokud nepřijdou tři, a archiv
   se nikdy nebere jako ten, jehož stránky se uvnitř karty neotevřou. Více zadržených snímků se řekne jedním řádkem, s jedním příkazem pro
   všechny po povolení.
-  V automatickém režimu agenta, který odmítne volání změněné po jeho kontrole, vypíše agent skript sám: u
-  jednotlivých snímků celý, u dávky skript každého volání ze `strom media save --next-batch`.
+  Volání agenta, která ukládají snímky, už nejsou odmítnuta ani v jeho automatickém režimu a v režimu plných oprávnění, ani
+  v `strom run` a v rozhovoru spuštěném ze stromu; v těch dvou jsou volání dávky navíc mnohem kratší. Ukládání přerušené
+  uprostřed (běh zastavený ručně) převezme příští sezení agenta samo.
 - **`strom update` za běhu:** řekne, ve kterém výzkumu běh pokračuje na předchozí verzi, dokud se nespustí znovu; ta
   verze zůstane nainstalovaná, dokud běh neskončí.
 

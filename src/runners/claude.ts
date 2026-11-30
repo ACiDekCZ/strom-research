@@ -16,6 +16,7 @@
 // (strom run, a reader) it starts without the user's add-ons unless agent.addons
 // is on: --strict-mcp-config, --tools <what strom uses>, no auto-memory.
 
+import { AGENT_MODE_ENV } from "../core/chromehook.ts";
 import { randomUUID } from "node:crypto";
 import { appendLog, commandLine, deniedCall, feedStdin, looksLikeLimit, looksLikeModelRejected, mergeLimits, refusedByStrom, OWN_GROUP, usageNumber, spawnAgent, stopTree, tellUsage, type AgentLimit, type RunOptions, type RunResult, type Runner, type UsageSample } from "./runner.ts";
 import { effortArgs } from "../agents/effort.ts";
@@ -219,11 +220,24 @@ function callLabel(name: string | undefined, input: Record<string, unknown> | un
   return deniedCall(name ?? "tool", String(what));
 }
 
+/**
+ * The permission mode a run starts Claude Code in, for strom's own commands in it (STROM_AGENT_MODE): strom media save
+ * gives whole scripts from the first image where the tree's hook may not change a call (dontAsk, auto — 1130), before
+ * the hook has seen any call of the browser — a run's, and a conversation's strom starts in the terminal (auto: its
+ * first save script whole, never a short call refused first). A mode the person switches to in a conversation: whole
+ * scripts stay (they run in every mode); a conversation started otherwise is told by the hook.
+ */
+export function modeEnv(args: string[]): Record<string, string> {
+  const i = args.indexOf("--permission-mode");
+  const mode = i >= 0 ? args[i + 1] : undefined;
+  return mode ? { [AGENT_MODE_ENV]: mode } : {};
+}
+
 function attempt(opts: RunOptions, args: string[], input: string, timeoutMs: number | undefined, sid?: string): Promise<Attempt> {
   return new Promise((resolve) => {
     const child = spawnAgent("claude", args, {
       cwd: opts.cwd,
-      env: opts.interactive ? opts.env : headlessEnv(opts.env, opts.timeoutMs, opts),
+      env: opts.interactive ? { ...opts.env, ...modeEnv(args) } : { ...headlessEnv(opts.env, opts.timeoutMs, opts), ...modeEnv(args) },
       stdio: opts.interactive ? "inherit" : ["pipe", "pipe", "pipe"],
       windowsHide: !opts.interactive,
       detached: !opts.interactive && OWN_GROUP,

@@ -5,7 +5,10 @@
 // is a wish; strom refuses it.
 
 import { detectAgent } from "../core/which.ts";
-import { agentBrowserAdvice, bookBrowserArchive } from "../core/browserhelp.ts";
+import { agentBrowserAdvice, bookBrowserArchive, browserState } from "../core/browserhelp.ts";
+import { lastTabOn } from "../core/chromehook.ts";
+import { knownScreenOnly } from "../core/knownterms.ts";
+import { knownTerms } from "../core/terms.ts";
 import { loadUserConfig, saveUserConfig, Settings } from "../core/config.ts";
 import { finishRegionOf, forHistory, refuseInHistorySession } from "../core/pastevents.ts";
 import { opsLogs } from "../core/opslog.ts";
@@ -45,11 +48,11 @@ import { conflictsToDecide } from "../core/conflicts.ts";
 import { assertNotHeld, claimTask, othersAtWork, tookOverLine } from "../core/session.ts";
 import { isAgent } from "../core/which.ts";
 import { currentSession } from "../core/session.ts";
-import { webDomain } from "../core/metrics.ts";
+import { siteAskedSince, webDomain } from "../core/metrics.ts";
 import { permissionWait } from "../core/archivewait.ts";
 import type { Repository } from "../core/model.ts";
 import { WAIT_KINDS } from "../core/model.ts";
-import { givenSentDay, SENDABLE, sentDay, sentOn, waitKindOf, waitState } from "../core/waitkind.ts";
+import { firstUrlIn, givenSentDay, SENDABLE, sentDay, sentOn, waitKindOf, waitState } from "../core/waitkind.ts";
 import { ownWaitNow, requestNote, requestPath, savedByAgentNow, waitingFor, waitOnNow } from "../core/waiting.ts";
 import type { Gain } from "../core/waitgain.ts";
 import { addressesPerson } from "../core/impersonal.ts";
@@ -550,7 +553,7 @@ function retryWake(ctx: Context, args: string[], opts: Record<string, unknown>):
         throw new UsageError(`${t.id} changed since (${t.updated}, not ${expect}) — nothing written`, { hint: `strom task show ${t.id}`, code: "task.changed", params: { task: t.id, at: t.updated } });
       const r = retryOf(tree, t, cache);
       if (!r)
-        throw new UsageError(`${t.id} waits for what the agent cannot manage alone (a letter, the family, a check of a site, an archive's permission, a request sent, images only the person saves) — not returned to the agent`, {
+        throw new UsageError(`${t.id} waits for what the agent cannot manage alone (a letter, the family, an archive's permission, a request sent, a site or images its browser may not go to) — not returned to the agent`, {
           hint: `strom task show ${t.id}`,
           code: "task.retry-not",
           params: { task: t.id },
@@ -571,6 +574,47 @@ function retryWake(ctx: Context, args: string[], opts: Record<string, unknown>):
       if (rest.length < saves.length) storeSaves(tree.root, rest);
     }
     return { text: written(tree), data: { tasks: done, at, ...(done.length === 1 ? { task: done[0] } : {}) } };
+  });
+}
+
+/**
+ * strom task wait by an agent (spec 089 K1.8): images or pages of an archive its own browser may go to (the person's
+ * "through the browser") and is ready for — never a wait for the person before its browser went there in this session:
+ * refused, nothing written, the way through its browser said. Once it went there and could not (a check of the
+ * person's at the archive, a login, the archive stopped it), the wait is written; its browser not ready, too — with its
+ * address or book, What waits offers it back once it is (K1.6). A letter, the family, another wait with no address of
+ * such an archive: never refused here. A sentence after the wait (agentBrowserAdvice) did not keep agents from it: the
+ * queue of 30 November 2026 had seven such waits at one archive.
+ */
+function refuseOwnBrowserWait(ctx: Context, tree: Tree, id: string, w: { on: string; wait?: Task["wait"]; awaits?: Task["awaits"]; awaitsCheck?: Task["awaitsCheck"]; book?: RecordSet }): void {
+  if (!isAgent(ctx.env)) return;
+  const kind = w.awaits ? "images" : w.awaitsCheck ? "check" : (w.wait?.kind ?? "other");
+  if (kind === "letter" || kind === "family") return;
+  const bookUrl = (ref: string | undefined) => (ref ? tree.get<RecordSet>(liveBook(tree, ref)?.id ?? ref)?.url : undefined);
+  const url = w.awaitsCheck?.url ?? w.wait?.url ?? (w.awaits ? w.book?.url : undefined) ?? firstUrlIn(w.on) ?? bookUrl(w.wait?.book);
+  if (!url || !URL.canParse(url)) return;
+  const a = bookBrowserArchive(tree, url, ctx.settings.shared()?.value);
+  if (!a?.permitted) return;
+  const agent = detectAgent(ctx.env) ?? ctx.settings.agent(tree.config).value;
+  if (browserState(ctx.env, agent, tree.root).state !== "ready") return;
+  const session = currentSession(tree, ctx.env, ctx.refs);
+  if (!session) return;
+  const since = Date.parse(session.started);
+  // its browser went there in this session: the hook's record of a request (let through or refused), a tab's last page
+  const host = new URL(url).hostname.toLowerCase();
+  const bare = host.replace(/^www\./u, "");
+  if (siteAskedSince(tree.root, webDomain(host), since) || [host, bare, `www.${bare}`].some((h) => (lastTabOn(tree.root, h)?.at ?? -Infinity) >= since)) return;
+  const archive = a.title ?? a.host;
+  const screen = knownScreenOnly(url, knownTerms(ctx.env));
+  const how = screen
+    ? `read it from the screen in your own tab (its viewer strom media save does not know: no image is saved) — ${url}`
+    : w.awaits
+      ? `strom media save ${id} --image <n> --at <the archive's page of that image> (several: --image 40-49 with one --at with {n})`
+      : `open ${url} in your own tab — what a person would do there is yours: save or read its images (strom media save ${id} --image <n> --at <its page>), find the volume and its link, see what is online`;
+  throw new UsageError(`${id} not set waiting: your browser goes to ${archive} (the person allowed it "through the browser") and is ready, and has opened no page there in this session — go there yourself: ${how}`, {
+    hint: `a wait for the person only once your browser could not there (a check the archive asks of a person, a login, the archive stopped it) — then strom task wait ${id} … again, saying what stopped it`,
+    code: "task.wait-own-browser",
+    params: { task: id, host: a.host },
   });
 }
 
@@ -1303,9 +1347,12 @@ register(
       "--retry: the person returns waiting tasks to the agent from What waits (strom's menu, the Strom app: POST\n" +
       "/waiting/<T…> or /group/<key> {\"do\":\"retry\"}) — images of an archive only a browser reaches, once the cause is\n" +
       "gone (the browser held the downloads back, the agent's session ended, the agent's browser reaches the archive now,\n" +
-      "a viewer only read from the screen). No answer is written; each goes first in the queue, once (several in the\n" +
+      "a viewer only read from the screen); a site to look at or check, or another wait by its own address, at an archive\n" +
+      "the agent's browser may go to (it looks there itself); files of its book set aside (the agent decides them). No\n" +
+      "answer is written (a check returned: no answer of the person's); each goes first in the queue, once (several in the\n" +
       "queue's order), its earlier sessions not counted against it. A running strom run takes it, else it waits in the\n" +
-      "queue. Never a letter, the family, a check of a site, an archive's permission, a request sent. At most 3 returns of\n" +
+      "queue. Never a letter, the family, an archive's permission, a request sent, a site its browser may not go to (a\n" +
+      "login, an archive not allowed through the browser, a path strom's list keeps tools off). At most 3 returns of\n" +
       "a task a day (task.retry-limit); all the tasks or none. The person's alone: an agent never runs it.",
     args: [{ name: "task", description: "task ID (with --retry: several)", required: true, variadic: true }],
     options: [
@@ -1529,6 +1576,7 @@ register(
         delete would.awaitsBrowser;
         delete would.wait;
         refuseWait(tree, { ...would, ...(wait ? { wait } : {}), ...(awaits ? { awaits } : {}), ...(awaitsCheck ? { awaitsCheck } : {}), ...decision });
+        if (!awaitsBrowser) refuseOwnBrowserWait(ctx, tree, id, { on, ...(wait ? { wait } : {}), ...(awaits ? { awaits } : {}), ...(awaitsCheck ? { awaitsCheck } : {}), ...(b ? { book: b } : {}) });
       }
       const t = stateChange(tree, args[0]!, "waiting", { waitingOn: on, ...(awaitsBrowser ? { awaitsBrowser, wait: { ...wait, kind: "other" as const } } : wait ? { wait } : {}), ...(awaits ? { awaits } : {}), ...(awaitsCheck ? { awaitsCheck } : {}), ...decision, ...where }, undefined, "wait");
       if (awaitsBrowser)

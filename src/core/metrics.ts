@@ -478,6 +478,25 @@ export function siteRefusedSince(root: string, site: string, since: number): boo
   return refused;
 }
 
+/**
+ * Whether the agent's web tools (its browser's navigate, its web fetch) asked for a page of a site (webDomain) since
+ * `since` (ms), let through or refused — the tree's hook's lines of fetch.jsonl (its end): the agent went there.
+ */
+export function siteAskedSince(root: string, site: string, since: number): boolean {
+  const text = journalTail(root);
+  if (text === undefined) return false;
+  for (const line of text.split("\n")) {
+    if (!line.includes('"via":"web"') || !line.includes('"from":"hook"')) continue;
+    try {
+      const r = JSON.parse(line) as AgentWebRecord & { at?: string };
+      if (r.host && (r.domain ?? webDomain(r.host)) === site && Date.parse(r.at ?? "") >= since) return true;
+    } catch {
+      // a line cut or broken: read past
+    }
+  }
+  return false;
+}
+
 /** Two addresses of one page as a viewer keeps it: the same site, path, parameters (in any order) and anchor. */
 export function samePage(a: string, b: string): boolean {
   let x: URL, y: URL;

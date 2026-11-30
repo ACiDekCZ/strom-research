@@ -20,10 +20,14 @@
 //     save (core/browser.ts saveCall, 1129) let go is given to the tool as the image's script (updatedInput, no
 //     decision with it): the agent never writes the ~12,000 characters out again for each image. In a tab the hook
 //     knows nothing of, the same checks go by the page the image was given for (its record), before any script.
-//     Claude Code's auto mode (the hook's permission_mode "auto"): its review of a call comes before the hook, and a
-//     call whose input a hook changed is refused as not reviewed — so there the hook never changes a call: a short call
-//     is refused with the way on (the whole script in the call, strom media save --full; a batch's script from strom
-//     media save --next-batch), and the mode is kept (agentModeOf) so that strom media save gives those at once.
+//     Claude Code's auto and dontAsk modes (the hook's permission_mode; dontAsk is strom run's): its review of a call of
+//     the browser comes before the hook, and a call whose input a hook changed is refused as not reviewed — so there the
+//     hook never changes a call: a short call is refused with the way on (the whole script in the call, strom media save
+//     --full; a batch's script from strom media save --next-batch), and the mode is kept (agentModeOf; strom run gives
+//     it in STROM_AGENT_MODE too) so that strom media save gives those at once. Whatever a mode is named: once Claude
+//     Code refused a call the hook changed (its PermissionDenied hook, the call's id kept as it was changed), the hook
+//     changes no call in that agent session any more, and a save script refused counts as saved nothing (the agent's
+//     to do once more, never held back by the browser for the person).
 //
 // What the hook cannot see: a click or a typed address that leads to another page or another site (the tab's host is
 // known from navigate alone), and requests a page makes by itself. The rules say it: from page to page of an archive
@@ -60,7 +64,7 @@ import { browserGate } from "./webgate.ts";
 import { wakeBrowserWaits } from "./browserwait.ts";
 import { loadSaves, markedSaveScript, noteSaveAnswer, parseSaveCall, savedCallScript } from "./browser.ts";
 import { phrase } from "./phrases.ts";
-import { batchAfter, batchCallAnswer, batchMarkOf, batchPage, batchRefused, parseBatchCall, type BatchHookContext } from "./browserbatch.ts";
+import { batchAfter, batchCallAnswer, batchMarkOf, batchPage, batchRefused, batchStarting, parseBatchCall, type BatchHookContext } from "./browserbatch.ts";
 import { browserPace } from "./terms.ts";
 import { netDirOf } from "./webgate.ts";
 import { registeredImages } from "./inboxwait.ts";
@@ -95,7 +99,8 @@ export interface ChromeEvent {
   agentSession?: string;
   toolUse?: string;
   cwd?: string;
-  phase?: "post" | "failed";
+  /** After the call (post), after it failed (failed), or Claude Code refused it (denied: its PermissionDenied hook). */
+  phase?: "post" | "failed" | "denied";
   error?: string;
 }
 
@@ -144,6 +149,10 @@ export function chromeEvent(text: string): ChromeEvent | undefined {
     ev.phase = "failed";
     const error = str(j.error);
     if (error) ev.error = error;
+  } else if (event === "permissiondenied") {
+    ev.phase = "denied";
+    const reason = str(j.reason);
+    if (reason) ev.error = reason;
   }
   const sid = str(j.session_id);
   if (sid) ev.agentSession = sid;
@@ -264,12 +273,12 @@ const MODE_KEEP_MS = 6 * 3600_000;
  * Keep Claude Code's permission mode the hook saw on a call of the browser (only when it changed, or every ten minutes):
  * strom media save gives the whole script at once where the hook may not give it (auto).
  */
-export function noteAgentMode(root: string, mode: string, now: number): void {
+export function noteAgentMode(root: string, mode: string, now: number, session?: string): void {
   if (!fs.existsSync(path.join(root, ".strom"))) return;
   const file = path.join(metricsDir(root), AGENT_MODE);
-  const was = readJsonIfExists<{ mode?: unknown; at?: unknown }>(file);
-  if (was?.mode === mode && typeof was.at === "number" && now - was.at < 10 * 60_000 && was.at <= now) return;
-  writeJson(file, { mode, at: now });
+  const was = readJsonIfExists<{ mode?: unknown; at?: unknown; session?: unknown }>(file);
+  if (was?.mode === mode && (was.session ?? undefined) === session && typeof was.at === "number" && now - was.at < 10 * 60_000 && was.at <= now) return;
+  writeJson(file, { mode, at: now, ...(session ? { session } : {}) });
 }
 
 /** The permission mode of Claude Code the hook last saw in this tree, within MODE_KEEP_MS; else undefined. */
@@ -282,9 +291,119 @@ export function agentModeOf(root: string, now = Date.now()): string | undefined 
   }
 }
 
-/** Claude Code's auto mode: a call whose input a hook changed is refused there (its review came before the hook). */
+/**
+ * The permission modes of Claude Code where a call of Claude in Chrome whose input a hook changed is refused: its review
+ * (the auto mode's classifier) comes before the hook, and a changed call is "not reviewed". auto; dontAsk, the mode of
+ * strom run (runners/claude.ts) — its browser's calls go through the same classifier (found 30 November 2026, Claude
+ * Code 2.1.332: "a hook changed this call's input after auto mode reviewed it" for every short call of a run); and
+ * bypassPermissions as well (the same day, strom run and an interactive conversation at the level full: a subagent's
+ * call of the browser refused so, the agent told to go on with other tasks). Any other name a newer Claude Code gives
+ * a mode too: only default, acceptEdits and plan are known to run a changed call; an event with no mode at all, as
+ * before.
+ */
 export function hookMayNotChange(mode: string | undefined): boolean {
-  return mode === "auto";
+  return !!mode && !HOOK_MAY_CHANGE.has(mode);
+}
+
+/** The permission modes of Claude Code known to run a call whose input strom's hook changed. */
+const HOOK_MAY_CHANGE: ReadonlySet<string> = new Set(["default", "acceptEdits", "plan"]);
+
+/** The environment variable strom run gives its agent: the permission mode it started Claude Code in (runners/claude.ts). */
+export const AGENT_MODE_ENV = "STROM_AGENT_MODE";
+
+export const HOOK_CHANGES = "hook-changes.json";
+/** The calls the hook changed, kept a while: a refusal of one of them is known by its id (PermissionDenied). */
+const CHANGES_KEPT = 50;
+
+interface HookChanges {
+  /** The calls the hook gave a script (their tool_use_id), latest last. */
+  changed?: { use: string; session?: string; at: number }[];
+  /** The agent sessions in which Claude Code refused a call the hook changed: when (ms). */
+  refused?: Record<string, number>;
+  /** The permission modes Claude Code refused a changed call in, in this tree: when (ms) — the next sessions too. */
+  refusedIn?: Record<string, number>;
+}
+
+/**
+ * How long a mode Claude Code refused a changed call in is remembered for the tree's next sessions: a version of Claude
+ * Code that reviews each call in it (found 30 November 2026, 2.1.332: bypassPermissions too, a subagent's call of the
+ * browser) refuses the first short call of every session otherwise — a refusal each, the way on after it.
+ */
+const REFUSED_MODE_KEEP_MS = 14 * 24 * 3600_000;
+
+function readChanges(root: string): HookChanges {
+  try {
+    return readJsonIfExists<HookChanges>(path.join(metricsDir(root), HOOK_CHANGES)) ?? {};
+  } catch {
+    return {};
+  }
+}
+
+/** A call the hook changed (its id): kept, so a refusal of it after is known as one. */
+export function noteHookChange(root: string, use: string | undefined, session: string | undefined, now: number): void {
+  if (!use || !fs.existsSync(path.join(root, ".strom"))) return;
+  const c = readChanges(root);
+  const changed = [...(c.changed ?? []).filter((x) => now - x.at < MODE_KEEP_MS), { use, ...(session ? { session } : {}), at: now }].slice(-CHANGES_KEPT);
+  writeJson(path.join(metricsDir(root), HOOK_CHANGES), { ...c, changed });
+}
+
+/**
+ * Claude Code refused a call (its PermissionDenied hook): one the hook changed — from now on the hook changes no call
+ * in that agent session, whatever its mode is named (and strom media save gives whole scripts). True when it was one.
+ */
+export function noteHookChangeRefused(root: string, use: string | undefined, session: string | undefined, now: number, mode?: string): boolean {
+  if (!use || !fs.existsSync(path.join(root, ".strom"))) return false;
+  const c = readChanges(root);
+  const was = (c.changed ?? []).find((x) => x.use === use);
+  if (!was) return false;
+  const key = session ?? was.session ?? "";
+  const refused = Object.fromEntries(Object.entries(c.refused ?? {}).filter(([, at]) => now - at < MODE_KEEP_MS));
+  refused[key] = now;
+  // the mode it was refused in (the event's, else the one the hook saw last): the tree's next sessions in it as well
+  const m = mode ?? agentModeOf(root, now);
+  const refusedIn = Object.fromEntries(Object.entries(c.refusedIn ?? {}).filter(([, at]) => now - at < REFUSED_MODE_KEEP_MS));
+  if (m) refusedIn[m] = now;
+  writeJson(path.join(metricsDir(root), HOOK_CHANGES), { ...c, refused, ...(Object.keys(refusedIn).length ? { refusedIn } : {}) });
+  return true;
+}
+
+/** Whether the hook changed this call (its tool_use_id): a batch's script the agent ran as strom printed it was not. */
+export function hookChanged(root: string, use: string | undefined): boolean {
+  return !!use && (readChanges(root).changed ?? []).some((x) => x.use === use);
+}
+
+/**
+ * Whether Claude Code refused a call the hook changed in this agent session (within MODE_KEEP_MS), or in this tree in
+ * the mode given (within REFUSED_MODE_KEEP_MS): no call changed, whole scripts from strom media save.
+ */
+export function hookChangeRefused(root: string, session: string | undefined, now = Date.now(), mode?: string): boolean {
+  const c = readChanges(root);
+  const at = c.refused?.[session ?? ""];
+  if (typeof at === "number" && now - at < MODE_KEEP_MS && at <= now + 60_000) return true;
+  const inMode = mode ? c.refusedIn?.[mode] : undefined;
+  return typeof inMode === "number" && now - inMode < REFUSED_MODE_KEEP_MS && inMode <= now + 60_000;
+}
+
+/**
+ * Whether strom media save gives whole scripts (no short call the hook would change): the mode strom run started
+ * Claude Code in (its environment), else the one the hook last saw — auto or dontAsk; or a call the hook changed was
+ * refused in the agent session the hook last saw.
+ */
+export function wholeScripts(root: string, env: Env, now = Date.now()): boolean {
+  const given = env[AGENT_MODE_ENV];
+  if (typeof given === "string" && given.trim()) return hookMayNotChange(given.trim()) || hookChangeRefused(root, lastAgentSession(root, now), now, given.trim());
+  const seen = agentModeOf(root, now);
+  return hookMayNotChange(seen) || hookChangeRefused(root, lastAgentSession(root, now), now, seen);
+}
+
+/** The agent session of the last call of the browser the hook saw (agent-mode.json), within MODE_KEEP_MS. */
+function lastAgentSession(root: string, now: number): string | undefined {
+  try {
+    const v = readJsonIfExists<{ session?: unknown; at?: unknown }>(path.join(metricsDir(root), AGENT_MODE));
+    return typeof v?.session === "string" && typeof v.at === "number" && now - v.at < MODE_KEEP_MS ? v.session : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** Keep the tab's address (written whole, atomically; old tabs forgotten). */
@@ -368,9 +487,21 @@ export async function answerChromeEvent(ev: ChromeEvent, o: { env: Env; cwd: str
   const root = findTreeUpwards(ev.cwd && path.isAbsolute(ev.cwd) ? ev.cwd : o.cwd);
   if (!root) return {};
   const now = o.now ?? Date.now;
+  // Claude Code refused a call (its PermissionDenied hook): one the hook changed — no call changed in that agent session
+  // from now on (whatever its mode is named); a save script of strom's refused — saved nothing, the agent's to do once more
+  if (ev.phase === "denied") {
+    if (ev.name !== "javascript_tool" || ev.app || ev.codex) return {};
+    try {
+      noteHookChangeRefused(root, ev.toolUse, ev.agentSession, now(), ev.mode);
+      if (!batchMarkOf(ev.text)) noteSaveAnswer(root, { script: ev.text, answer: `refused by Claude Code's permission check${ev.error ? ` (${ev.error})` : ""}`, at: now() });
+    } catch {
+      // not kept: the next short call is changed and refused again, its deny says the way on
+    }
+    return {};
+  }
   if (ev.mode && !ev.codex && !ev.phase) {
     try {
-      noteAgentMode(root, ev.mode, now());
+      noteAgentMode(root, ev.mode, now(), ev.agentSession);
     } catch {
       // not kept: strom media save gives short calls, and the hook says the way on in auto mode
     }
@@ -452,7 +583,7 @@ export async function answerChromeEvent(ev: ChromeEvent, o: { env: Env; cwd: str
     const task = batchMarkOf(ev.text);
     if (task) {
       try {
-        const context = batchAfter(task, ev.answer, { ...batchContext(root, ev, o.env, now()), ...(hookMayNotChange(ev.mode) ? { auto: true } : {}) });
+        const context = batchAfter(task, ev.answer, { ...batchContext(root, ev, o.env, now()), ...(hookMayNotChange(ev.mode) || hookChangeRefused(root, ev.agentSession, now(), ev.mode) || !hookChanged(root, ev.toolUse) ? { auto: true } : {}) });
         return context ? { context, event: "PostToolUse" } : {};
       } catch {
         return {};
@@ -476,10 +607,28 @@ export async function answerChromeEvent(ev: ChromeEvent, o: { env: Env; cwd: str
   const batch = ev.name === "javascript_tool" && !ev.codex && ev.text && !call ? parseBatchCall(ev.text) : undefined;
   // a batch's whole script as strom media save --next-batch printed it (Claude Code's auto mode): let go as it is, checked
   const script = ev.name === "javascript_tool" && !ev.codex && !call && !batch ? batchMarkOf(ev.text) : undefined;
-  // Claude Code's auto mode: never a call changed (its review came before this hook) — a short call refused, the way on said
-  const auto = hookMayNotChange(ev.mode);
+  // Claude Code's auto and dontAsk modes, or a changed call refused in this agent session already: never a call changed
+  // (its review came before this hook) — a short call refused, the way on said
+  const auto = hookMayNotChange(ev.mode) || hookChangeRefused(root, ev.agentSession, now(), ev.mode);
+  const changed = (a: WebAnswer): WebAnswer => {
+    if (a.input && !a.decision)
+      try {
+        noteHookChange(root, ev.toolUse, ev.agentSession, now());
+      } catch {
+        // not kept: a refusal of it is not known as one
+      }
+    return a;
+  };
   const expanded = (): WebAnswer =>
-    auto && call ? autoSaveWay(root, call) : auto && batch ? autoBatchWay(batch.task) : call ? expandSaveCall(root, ev, call, o.env) : batch ? batchCallAnswer(batch, { ...batchContext(root, ev, o.env, now()), input: ev.input ?? {}, ...(ev.app ? { app: true } : {}) }) : {};
+    auto && call
+      ? autoSaveWay(root, call, ev.mode)
+      : auto && batch
+        ? autoBatchWay(batch.task, ev.mode)
+        : call
+          ? changed(expandSaveCall(root, ev, call, o.env))
+          : batch
+            ? changed(batchCallAnswer(batch, { ...batchContext(root, ev, o.env, now()), input: ev.input ?? {}, ...(ev.app ? { app: true } : {}) }))
+            : {};
   const refuse = (reason: string): WebAnswer => {
     const task = batch?.task ?? script;
     if (!task) return { decision: "deny", reason };
@@ -512,6 +661,14 @@ export async function answerChromeEvent(ev: ChromeEvent, o: { env: Env; cwd: str
   const shared = settings.shared()?.value;
   const taken = shared ? takeSiteFor(shared, { env: o.env, tree, host: g.host, ...(g.level ? { level: g.level } : {}), ...(g.human ? { human: true } : {}), ...(session ? { session } : {}), ...(ev.agentSession ? { agentSession: ev.agentSession } : {}) }) : undefined;
   if (taken && !taken.ok) return refuse(archiveHeldText(g.host, taken, root));
+  // a plan's script as strom media save --next-batch printed it, let go: it begins now — its slots moved to when its
+  // pages will go (it keeps each pause, later than the command reserved them)
+  if (script)
+    try {
+      batchStarting(root, batchContext(root, ev, o.env, now()).netDir, script, now());
+    } catch {
+      // not moved: the plan's answers move them, as before
+    }
   return expanded();
 }
 
@@ -525,24 +682,32 @@ function batchContext(root: string, ev: ChromeEvent, env: Env, now: number): Omi
   return { root, netDir, pace: browserPace(env), downloads: settings.downloads(), registered: (rs) => registeredImages(tree, rs), runs, runsArg, now, ...(tabUrl ? { tabUrl } : {}) };
 }
 
+/** How the refusal names where the hook may not change a call: the mode, or what Claude Code did in this session. */
+function noChangeHere(mode: string | undefined): string {
+  return hookMayNotChange(mode)
+    ? `in Claude Code's ${mode === "dontAsk" ? "don't-ask" : mode} mode strom's hook may not give a call its script (the mode's review came before it)`
+    : `Claude Code refused a call strom's hook gave its script in this session${mode ? ` (or in its ${mode} mode in this research lately)` : ""}, so the hook gives none any more`;
+}
+
 /**
- * A short call of strom media save in Claude Code's auto mode: refused (the hook may not give it its script there),
- * with the whole script's way — the same command with --full, the script in the call itself.
+ * A short call of strom media save where the hook may not change a call (auto, dontAsk, a changed call refused in this
+ * session): refused, with the whole script's way — the same command with --full, the script in the call itself; from
+ * then on strom media save gives the whole script at once, a range in a row in batches through --next-batch.
  */
-function autoSaveWay(root: string, call: { task: string; n: number }): WebAnswer {
+function autoSaveWay(root: string, call: { task: string; n: number }, mode: string | undefined): WebAnswer {
   const rec = loadSaves(root).find((r) => r.task === call.task && r.n === call.n);
   const cmd = rec && typeof rec.url === "string" ? `strom media save ${call.task} --image ${call.n} --recordset ${rec.recordset} --at ${rec.url} --full` : `strom media save ${call.task} --image ${call.n} --at <its page> --full`;
   return {
     decision: "deny",
-    reason: `strom: in Claude Code's auto mode strom's hook may not give a call its script (the mode's review came before it) — nothing ran. The whole script then: ${cmd} prints it; run that script, as it is, in this tab with the JavaScript tool (from now on strom media save gives the whole script at once here).`,
+    reason: `strom: ${noChangeHere(mode)} — nothing ran. This image's whole script: ${cmd} prints it; run that script, as it is, in this tab with the JavaScript tool. From now on strom media save gives the whole script at once here, and a range of images in a row in batches (each batch's script from strom media save ${call.task} --next-batch) — the rest of a range: strom media save with all of them at once, never one image at a time.`,
   };
 }
 
-/** A batch's short call in Claude Code's auto mode: refused, each call's script from strom media save --next-batch. */
-function autoBatchWay(task: string): WebAnswer {
+/** A batch's short call where the hook may not change a call: refused, each call's script from strom media save --next-batch. */
+function autoBatchWay(task: string, mode: string | undefined): WebAnswer {
   return {
     decision: "deny",
-    reason: `strom: in Claude Code's auto mode strom's hook may not give a call its batch (the mode's review came before it) — nothing ran. Each call's script from strom then: strom media save ${task} --next-batch prints it; run that script, as it is, in this tab with the JavaScript tool, and so again after each answer (for "the same call again": strom media save ${task} --next-batch and its script) until strom says the batch is over.`,
+    reason: `strom: ${noChangeHere(mode)} — nothing ran. Each call's script from strom then: strom media save ${task} --next-batch prints it; run that script, as it is, in this tab with the JavaScript tool, and so again after each answer (for "the same call again": strom media save ${task} --next-batch and its script) until strom says the batch is over.`,
   };
 }
 

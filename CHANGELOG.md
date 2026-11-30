@@ -7,7 +7,7 @@ The changes of each version in short. The full notes and the install lines are o
 
 ## 1.39.0
 
-*In preparation: the betas up to 1.39.0-beta.4. The section is complete with the release.*
+*In preparation: the betas up to 1.39.0-beta.5. The section is complete with the release.*
 
 - **The research's diary:** `strom diary` says day by day, newest first, what the research worked on: each day its
   sessions, tasks done and put aside, new people and facts and its cost, and right under it what was found that day in
@@ -15,6 +15,7 @@ The changes of each version in short. The full notes and the install lines are o
   what came of it (found, nothing found, waiting for images), its whole summary and the next step. `--day`, `--days`,
   `--line`; an interrupted session says so, a session over midnight belongs to the day it started. Made of what the
   research already holds, no AI, nothing written; `--json` and the bridge (`GET diary`) give the same to the Strom app.
+  The look through the family tree in the menu has the diary too.
 - **Images through the agent's browser at a person's pace:** at an archive the person allowed "through the browser"
   (the Moravian Land Archive's Acta Publica, for one) the agent saves the range of images a task needs itself, one after
   another with `strom media save`, never the whole book — no longer left to the person's hand. strom keeps the pace for
@@ -26,8 +27,6 @@ The changes of each version in short. The full notes and the install lines are o
   opens a page; several connected, none of them on this computer: the person is asked once which, and the answer is
   kept for this computer (`browser.name`). The agent also saves each image faster and more economically: it no longer
   writes strom's whole saving script out again for every image; the archive's pace stays the same.
-- **The diary in the menu:** the look through the family tree has the research's diary too, today's as `strom diary`
-  gives it.
 - **More in the diary, and a search in it:** each fact says where it was found (the record, its book and archive,
   folio and image), a family's fact names both partners, a merged person's facts are on the one they were merged into,
   a waiting task says what it waits for (the images of which book, a letter, the family), and each session lists the
@@ -42,6 +41,10 @@ The changes of each version in short. The full notes and the install lines are o
   images left. A save given again leaves out the images registered already and says so. An image the version before
   said held back by the browser without knowing what its script answered is taken the same way: the agent's to save once
   more, no longer the person's to allow.
+- **Back to the agent, more of What waits:** a site to look at or check and any other wait at an archive the agent's
+  browser may go to — also written before — goes back to it from What waits once its browser reaches it (a viewer
+  only read from the screen said so), one or the archive's whole group; an agent no longer leaves such images or
+  pages to a person before its own browser went there, and decides a sharper copy set aside itself.
 - **Several images with one address:** `strom media save --image 1-4` with one address without `{n}` says the exact
   forms (one `--at` for each image, or `{n}` where the image's number is); `--recordset` only when strom asks which book.
 - **Images in batches strom paces:** through the agent's browser, a range of images in a row
@@ -56,8 +59,9 @@ The changes of each version in short. The full notes and the install lines are o
   pages do not open inside its own tab, other agents and short ranges go one image at a time as before. A page that goes to
   another site meanwhile (an expired login, a check elsewhere) ends the batch: one image at a time until three came,
   the archive never taken as one whose pages do not open inside its tab. Several images held back are said in one line, with one command for all of them once allowed.
-  In an agent's automatic mode, which refuses a call changed after its review, the agent writes the script out itself:
-  the whole one for single images, each batch call's from `strom media save --next-batch`.
+  The agent's calls that save images are no longer refused, neither in its automatic mode and its mode of full
+  permissions nor in `strom run` and a conversation started from strom; in these two a batch's calls are much shorter
+  too. A saving stopped mid-way (a run stopped by hand) is taken up by the agent's next session by itself.
 - **`strom update` while a run goes on:** says in which research the run goes on with the version before until it
   starts again; that version stays installed until the run ends.
 
