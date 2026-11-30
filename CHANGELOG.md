@@ -7,7 +7,7 @@ The changes of each version in short. The full notes and the install lines are o
 
 ## 1.39.0
 
-*In preparation: the betas up to 1.39.0-beta.3. The section is complete with the release.*
+*In preparation: the betas up to 1.39.0-beta.4. The section is complete with the release.*
 
 - **The research's diary:** `strom diary` says day by day, newest first, what the research worked on: each day its
   sessions, tasks done and put aside, new people and facts and its cost, and right under it what was found that day in
@@ -56,6 +56,8 @@ The changes of each version in short. The full notes and the install lines are o
   pages do not open inside its own tab, other agents and short ranges go one image at a time as before. A page that goes to
   another site meanwhile (an expired login, a check elsewhere) ends the batch: one image at a time until three came,
   the archive never taken as one whose pages do not open inside its tab. Several images held back are said in one line, with one command for all of them once allowed.
+  In an agent's automatic mode, which refuses a call changed after its review, the agent writes the script out itself:
+  the whole one for single images, each batch call's from `strom media save --next-batch`.
 - **`strom update` while a run goes on:** says in which research the run goes on with the version before until it
   starts again; that version stays installed until the run ends.
 

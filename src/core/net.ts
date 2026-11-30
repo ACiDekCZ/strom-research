@@ -1485,6 +1485,38 @@ export function releaseSlots(stateDir: string, host: string, times: number[], op
   }
 }
 
+/**
+ * Slots reserveSlots gave that the browser used later than reserved (a batch's script run late: auto mode's script
+ * from a command before its call, a call that waited): each one's time in the shared state moved to when its request
+ * really went (`at`, never earlier than its slot), the last request's time with it — the next reservation keeps the
+ * pace, a pause after so many in a row too, from the archive's real requests, never from slots already passed (spec 155:
+ * never faster than the pace). Only times reserved (each the exact one given); how many were moved.
+ */
+export function slotsUsedAt(stateDir: string, host: string, used: { slot: number; at: number }[], opts: { now?: () => number } = {}): number {
+  const now = opts.now ?? Date.now;
+  const file = stateFile(stateDir, host);
+  const late = used.filter((u) => u.at > u.slot);
+  if (!late.length || !fs.existsSync(file)) return 0;
+  const release = acquireLock(`${file}.lock`, { owner: "strom net", waitMs: 10 * 60_000, staleMs: 10 * 60_000 });
+  try {
+    const s = hostState(stateDir, host, now());
+    let moved = 0;
+    for (const u of late) {
+      const i = s.recent.indexOf(u.slot);
+      if (i < 0) continue;
+      s.recent[i] = u.at;
+      s.last = Math.max(s.last ?? 0, u.at);
+      moved++;
+    }
+    if (!moved) return 0;
+    s.recent.sort((a, b) => a - b);
+    writeJson(file, s);
+    return moved;
+  } finally {
+    release();
+  }
+}
+
 /** What another program got from a host (the browser): a refusal leaves it alone as if strom had got it. */
 export function refusedBy(stateDir: string, host: string, status: number, now: () => number = Date.now): string | undefined {
   const ms = status === 401 || status === 403 ? REFUSED_MS : status === 429 ? COOL_OFF_MS : undefined;

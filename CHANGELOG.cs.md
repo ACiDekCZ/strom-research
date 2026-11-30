@@ -7,7 +7,7 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
 
 ## 1.39.0
 
-*Připravuje se: bety do 1.39.0-beta.3. Oddíl bude úplný s vydáním.*
+*Připravuje se: bety do 1.39.0-beta.4. Oddíl bude úplný s vydáním.*
 
 - **Deník výzkumu:** `strom diary` ukáže den po dni, nejnovější nahoře, na čem výzkum pracoval: u každého dne sezení,
   hotové a odložené úkoly, nové osoby a údaje a cenu, hned pod tím několika větami, co se ten den našlo; pak každé
@@ -54,6 +54,8 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   odejde na jiný web (vypršelé přihlášení, kontrola jinde), dávku ukončí: po jednom snímku, dokud nepřijdou tři, a archiv
   se nikdy nebere jako ten, jehož stránky se uvnitř karty neotevřou. Více zadržených snímků se řekne jedním řádkem, s jedním příkazem pro
   všechny po povolení.
+  V automatickém režimu agenta, který odmítne volání změněné po jeho kontrole, vypíše agent skript sám: u
+  jednotlivých snímků celý, u dávky skript každého volání ze `strom media save --next-batch`.
 - **`strom update` za běhu:** řekne, ve kterém výzkumu běh pokračuje na předchozí verzi, dokud se nespustí znovu; ta
   verze zůstane nainstalovaná, dokud běh neskončí.
 

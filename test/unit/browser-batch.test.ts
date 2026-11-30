@@ -11,7 +11,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { WAIT_CALL_MS } from "../../src/core/browser.ts";
-import { BATCH_MIN, BATCH_RECOVER, batchCall, batchChoice, batchMarkOf, batchScript, nextBatchSize, noteFramesRefused, noteHostAnswer, parseBatchAnswer, parseBatchCall, stopOf } from "../../src/core/browserbatch.ts";
+import { BATCH_MIN, BATCH_RECOVER, batchAfter, batchCall, batchCallAnswer, batchChoice, batchMarkOf, batchScript, loadBatch, nextBatchSize, noteFramesRefused, noteHostAnswer, parseBatchAnswer, parseBatchCall, putBatch, stopOf } from "../../src/core/browserbatch.ts";
 import { BROWSER_PACE, releaseSlots, reserveSlots } from "../../src/core/net.ts";
 
 const ORIGIN = "https://archive.example";
@@ -47,7 +47,7 @@ interface Tab {
  * The plan's script run in a tab on `on` (default image `first`'s page) — the first call, then the same call (resume) while it
  * answers "strom-batch working …". `says`: what the archive's page of an image does.
  */
-async function tab(items: { n: number; at: number; here?: boolean }[], o: { on?: string; says?: Record<number, PageSays>; calls?: number; resumeOnly?: boolean } = {}): Promise<Tab> {
+async function tab(items: { n: number; at: number; here?: boolean; pause?: number }[], o: { on?: string; says?: Record<number, PageSays>; calls?: number; resumeOnly?: boolean; gap?: number } = {}): Promise<Tab> {
   let clock = START;
   let timers: { at: number; f: () => void }[] = [];
   let kicked = false;
@@ -200,7 +200,7 @@ async function tab(items: { n: number; at: number; here?: boolean }[], o: { on?:
   };
   const call = (text: string) =>
     new AsyncFunction("location", "document", "URL", "setTimeout", "window", "Date", `return ${text}`)({ origin: u.origin, pathname: u.pathname, search: u.search, hash: u.hash, href }, top.document, URLs, setTimeout, top.window, FakeDate) as Promise<string>;
-  const plan = { task: "T0007", key: "k1", origin: ORIGIN, until: START + 3_600_000, gap: 5_000, items: items.map((i) => ({ ...i, url: PAGE(i.n), file: FILE(i.n) })) };
+  const plan = { task: "T0007", key: "k1", origin: ORIGIN, until: START + 3_600_000, gap: o.gap ?? 5_000, items: items.map((i) => ({ ...i, url: PAGE(i.n), file: FILE(i.n) })) };
   const lines: string[] = [];
   for (let i = 0; i < (o.calls ?? 60); i++) {
     lines.push(String(await call(batchScript({ ...plan, resume: !!o.resumeOnly || i > 0 }))));
@@ -227,6 +227,17 @@ test("a batch of five: the tab's own image at once, each other image's page in a
   const got = parseBatchAnswer(last);
   assert.equal(got.kind, "over");
   assert.deepEqual(got.results.map((x) => [x.n, x.status]), [[40, 200], [41, 200], [42, 200], [43, 200], [44, 200]]);
+});
+
+test("a plan's script run late (auto mode: its plan given by a command before the call): its slots passed, each image's page still its own pause after the one before — a pause after so many in a row too — never the floor alone", async () => {
+  // slots from a minute before the call: 41–43 6 s apart, a pause of 3 minutes after 43 (twenty in a row), 44 6 s after
+  const at = [0, 6_000, 12_000, 192_000, 198_000].map((x) => START - 60_000 + x);
+  const items = [40, 41, 42, 43, 44].map((n, i) => ({ n, at: at[i]!, ...(i === 0 ? { here: true } : {}), ...(i > 1 ? { pause: at[i]! - at[i - 1]! } : {}) }));
+  const r = await tab(items, { gap: 6_000 });
+  assert.match(r.lines.at(-1)!, /^strom-batch over 40:200/u, r.lines.at(-1));
+  const t = r.loads.map((l) => l.at);
+  assert.equal(t.length, 4);
+  assert.ok(t[1]! - t[0]! >= 6_000 && t[2]! - t[1]! >= 180_000 && t[3]! - t[2]! >= 6_000, `the pace kept though late: ${t.join(", ")}`);
 });
 
 test("the archive refuses an image's page (HTTP 429): the batch stops there — those before it saved, no page after it asked", async () => {
@@ -391,5 +402,47 @@ test("K6.1: a batch's slots reserved at once at a person's pace through the brow
     assert.equal(releaseSlots(dir, "archive.example", a.slice(0, 5), { now: () => a[4]! + 4 }), 0);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a script run late (auto mode: its plan from a command before the call): the next plan's pause after so many in a row counts from the archive's real requests — at the boundary of two plans and in the middle of one — never from slots already passed", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "strom-batch-late-"));
+  try {
+    const downloads = path.join(root, "downloads");
+    fs.mkdirSync(downloads);
+    fs.mkdirSync(path.join(root, ".strom"));
+    const items = Array.from({ length: 12 }, (_, i) => ({ n: i + 1, url: PAGE(i + 1), file: FILE(i + 1) }));
+    // each image's file came (never taken for held back by the browser)
+    for (const i of items) fs.writeFileSync(path.join(downloads, `${i.file}.jpg`), "jpg");
+    const base = Math.floor(Date.now() / 1000) * 1000;
+    const run = (task: string, pace: { burst: number }, o: { troubled?: boolean; late: number }) => {
+      const c = (now: number) => ({ root, netDir: path.join(root, "net", task), pace: { minIntervalMs: 5_000, perHour: 120, burstPauseMs: 180_000, ...pace }, downloads, registered: () => new Set<number>(), runs: (n: number[]) => n.join(","), runsArg: (n: number[]) => n.join(","), now, input: {} });
+      putBatch(root, { task, recordset: "B0001", host: "archive.example", origin: ORIGIN, items, at: [`${ORIGIN}/scan/9001?img={n}`], given: base, until: base + 3_600_000, size: 0, okRun: o.troubled ? BATCH_RECOVER - 1 : 0, ...(o.troubled ? { troubled: true } : {}), last: base });
+      // the first plan: its slots reserved now, its script run `late` ms after them — each page then, its image saved a second later
+      assert.ok(batchCallAnswer({ task }, c(base)).input);
+      const first = loadBatch(root, task)!.plan!.items;
+      const loads = first.map((i) => i.at + o.late);
+      const answered = loads.at(-1)! + 2_000;
+      const said = batchAfter(task, `strom-batch over ${first.map((i, x) => `${i.n}:200:41234:${Math.round((answered - loads[x]! - 1_000) / 1000)}`).join(" ")}`, c(answered));
+      assert.match(String(said), /saved in this batch, \d+ left/u, said);
+      // the agent's next strom media save --next-batch, 10 s after the script's answer
+      assert.ok(batchCallAnswer({ task }, c(answered + 10_000)).input);
+      return { loads, next: loadBatch(root, task)!.plan!.items.map((i) => i.at) };
+    };
+    // at the boundary: three in a row (the plan's three, 40 s late as measured in a run), the next plan's first only
+    // after the pause — 180 s from the third's real request, never 140 s
+    const boundary = run("T0001", { burst: 3 }, { late: 40_000 });
+    assert.equal(boundary.loads.length, 3);
+    assert.ok(boundary.next[0]! - boundary.loads.at(-1)! >= 180_000, `${(boundary.next[0]! - boundary.loads.at(-1)!) / 1000} s after the third in a row`);
+    // in the middle: one image (after a problem), its script 200 s late; the next plan of four — the fourth in a row
+    // (that one and three of the next) is its third, its pause before the plan's fourth, never a fifth in a row
+    const middle = run("T0002", { burst: 4 }, { troubled: true, late: 200_000 });
+    assert.equal(middle.loads.length, 1);
+    assert.equal(middle.next.length, 4);
+    for (let i = 1; i < 3; i++) assert.ok(middle.next[i]! - middle.next[i - 1]! >= 5_000);
+    assert.ok(middle.next[0]! - middle.loads[0]! >= 5_000);
+    assert.ok(middle.next[3]! - middle.next[2]! >= 180_000, `${(middle.next[3]! - middle.next[2]!) / 1000} s before the fifth in a row`);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
   }
 });

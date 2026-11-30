@@ -7,7 +7,7 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
 
 ## 1.39.0
 
-*In Vorbereitung: die Betas bis 1.39.0-beta.3. Der Abschnitt ist mit dem Release vollständig.*
+*In Vorbereitung: die Betas bis 1.39.0-beta.4. Der Abschnitt ist mit dem Release vollständig.*
 
 - **Das Tagebuch der Forschung:** `strom diary` zeigt Tag für Tag, das Neueste oben, woran die Forschung gearbeitet
   hat: für jeden Tag die Sitzungen, erledigte und zurückgestellte Aufgaben, neue Personen und Angaben und die Kosten,
@@ -65,6 +65,8 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   andere Website geht (eine abgelaufene Anmeldung, eine Prüfung anderswo), beendet den Stapel: Bild für Bild, bis drei
   kamen, und das Archiv gilt nie als eines, dessen Seiten sich nicht im eigenen Tab öffnen. Mehrere zurückgehaltene Bilder werden in einer Zeile genannt, mit einem Befehl für alle nach
   der Erlaubnis.
+  Im automatischen Modus eines Agenten, der einen nach seiner Prüfung geänderten Aufruf ablehnt, schreibt der Agent
+  das Skript selbst aus: für einzelne Bilder das ganze, für Stapel das jedes Aufrufs aus `strom media save --next-batch`.
 - **`strom update` während eines Laufs:** sagt, in welcher Forschung der Lauf mit der vorigen Version weitergeht, bis er
   neu startet; diese Version bleibt installiert, bis der Lauf endet.
 

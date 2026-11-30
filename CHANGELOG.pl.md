@@ -7,7 +7,7 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
 
 ## 1.39.0
 
-*W przygotowaniu: bety do 1.39.0-beta.3. Sekcja będzie kompletna z wydaniem.*
+*W przygotowaniu: bety do 1.39.0-beta.4. Sekcja będzie kompletna z wydaniem.*
 
 - **Dziennik badania:** `strom diary` pokazuje dzień po dniu, najnowsze na górze, nad czym badanie pracowało: przy
   każdym dniu sesje, zadania ukończone i odłożone, nowe osoby i dane oraz koszt, zaraz pod tym w kilku zdaniach, co
@@ -59,6 +59,8 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   inną witrynę (wygasłe logowanie, sprawdzenie gdzie indziej), kończy partię: po jednym skanie, aż przyjdą trzy, a
   archiwum nigdy nie jest brane za takie, którego strony nie otwierają się wewnątrz karty. Kilka wstrzymanych skanów jest podanych w jednym wierszu, z jednym poleceniem dla wszystkich po
   zezwoleniu.
+  W trybie automatycznym agenta, który odrzuca wywołanie zmienione po jego sprawdzeniu, agent sam wypisuje skrypt:
+  dla pojedynczych skanów cały, dla partii skrypt każdego wywołania z `strom media save --next-batch`.
 - **`strom update` w trakcie przebiegu:** mówi, w którym badaniu przebieg trwa na poprzedniej wersji, dopóki nie
   uruchomi się na nowo; ta wersja zostaje zainstalowana do końca przebiegu.
 

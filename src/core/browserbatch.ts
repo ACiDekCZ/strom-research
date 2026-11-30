@@ -11,7 +11,8 @@
 //     the first problem; never more than the hour has left (the limiter's cap);
 //   - the times are strom's (K6.1): the slots of a batch reserved at once in the shared limiter (<shared>/net, every
 //     session and research of this computer keeps to them), at a person's pace through the browser and its pause after
-//     so many in a row; the script waits for each, never earlier; what it did not use is given back (releaseSlots);
+//     so many in a row; the script waits for each, never earlier; what it did not use is given back (releaseSlots),
+//     what it used late moved to when its page really went (slotsUsedAt: the next plan's pause counts from that);
 //   - the script (batchScript) opens each image's page in a frame of the archive's own tab — the browser loads it as a
 //     navigate would, the person's session, the page's own scripts and its check whether a person is there —, saves what
 //     the page's viewer drew with the same code as one image, and runs in the tab's keeping: each call answers within
@@ -28,7 +29,7 @@ import crypto from "node:crypto";
 import { readJsonIfExists, writeJson } from "./json.ts";
 import { acquireLock } from "./lock.ts";
 import { answerSaid, captureJs, compactJs, findDownload, HELD_AFTER_MS, loadSaves, noteSave, storeSaves, VIEWER_WHOLE_PX, WAIT_CALL_MS, type SaveRecord } from "./browser.ts";
-import { browserStopped, clockUp, hostState, NetError, releaseSlots, reserveSlots, type Pace } from "./net.ts";
+import { browserStopped, clockUp, hostState, NetError, releaseSlots, reserveSlots, slotsUsedAt, type Pace } from "./net.ts";
 import { samePage } from "./metrics.ts";
 import type { Session } from "./model.ts";
 
@@ -292,17 +293,15 @@ export function stopOf(r: BatchResult): number | "check" | "login" | undefined {
  * `resume`: a later call of the same plan — the plan not at work in the tab (reloaded, left) is lost, never begun again.
  * It stops at the first image that does not come, at the agent's absence for BATCH_IDLE_MS, at strom's word (cancel).
  */
-export function batchScript(o: { task: string; key: string; origin: string; until: number; gap: number; resume: boolean; items: { n: number; url: string; file: string; at: number; here?: boolean }[] }): string {
+export function batchScript(o: { task: string; key: string; origin: string; until: number; gap: number; resume: boolean; items: { n: number; url: string; file: string; at: number; here?: boolean; pause?: number }[] }): string {
   const items = o.items.map((i) => {
     const u = new URL(i.url);
-    return { n: i.n, url: i.url, file: i.file, at: i.at, path: u.pathname, search: u.search, hash: u.hash, ...(i.here ? { here: true } : {}) };
+    return { n: i.n, url: i.url, file: i.file, at: i.at, path: u.pathname, search: u.search, hash: u.hash, ...(i.here ? { here: true } : {}), ...(i.pause ? { pause: i.pause } : {}) };
   });
   const plan = { key: o.key, origin: o.origin, until: o.until, gap: o.gap, resume: o.resume, items };
-  return `/* strom-batch ${o.task} */ ${compactJs(`await (async () => {
-  const plan = ${JSON.stringify(plan)};
-  if (location.origin !== plan.origin) return "strom: this tab is not on " + plan.origin + " — navigate it to the page of image " + plan.items[0].n + " as strom media save gave it, then the same call again";
-  // each image's answer, a saved one with its age in seconds as it is said (strom knows when its file was due)
-  const said = (l) => l.out.map((t) => (l.when && l.when[t] ? t + ":" + Math.round((Date.now() - l.when[t]) / 1000) : t)).join(" ");
+  // each image's answer, a saved one with its age in seconds as it is said (strom knows when its file was due); a call
+  // waits for the plan at work in the tab up to WAIT_CALL_MS and says where it is
+  const answering = `const said = (l) => l.out.map((t) => (l.when && l.when[t] ? t + ":" + Math.round((Date.now() - l.when[t]) / 1000) : t)).join(" ");
   const answer = async (live) => {
     live.seen = Date.now();
     const t0 = Date.now();
@@ -314,8 +313,20 @@ export function batchScript(o: { task: string; key: string; origin: string; unti
     return "strom-batch over " + said(live) + (live.result ? " — " + live.result : "");
   };
   const was = window.__stromBatch;
-  if (was && was.key === plan.key) return answer(was);
-  if (plan.resume) return "strom-batch lost — this batch is no longer at work in this tab (the tab was reloaded or left): the same call again";
+  if (was && was.key === plan.key) return answer(was);`;
+  // a later call of the same plan: it only attaches to the plan at work in the tab — no capture code (in Claude Code's
+  // auto mode the agent writes each call's script out itself)
+  if (o.resume)
+    return `/* strom-batch ${o.task} */ ${compactJs(`await (async () => {
+  const plan = ${JSON.stringify({ key: o.key, origin: o.origin, items: items.map((i) => ({ n: i.n })) })};
+  if (location.origin !== plan.origin) return "strom: this tab is not on " + plan.origin + " — navigate it to the page of image " + plan.items[0].n + " as strom media save gave it, then the same call again";
+  ${answering}
+  return "strom-batch lost — this batch is no longer at work in this tab (the tab was reloaded or left): the same call again";
+})()`)}`;
+  return `/* strom-batch ${o.task} */ ${compactJs(`await (async () => {
+  const plan = ${JSON.stringify(plan)};
+  if (location.origin !== plan.origin) return "strom: this tab is not on " + plan.origin + " — navigate it to the page of image " + plan.items[0].n + " as strom media save gave it, then the same call again";
+  ${answering}
   if (Date.now() > plan.until) return "strom-batch lost — this batch's time is over: the same call again";
   // another script of strom at work in this tab: it stops first, the viewer as it was
   for (const other of [was, window.__stromRange, window.__stromCapture]) {
@@ -387,9 +398,11 @@ export function batchScript(o: { task: string; key: string; origin: string; unti
         cur = it.n;
         const here = !!it.here && on(location, it);
         if (!here) {
-          // its slot, strom's: never earlier, and never closer to the one before than the pace
+          // its slot, strom's: never earlier, and never closer to the one before than the plan's pause between them (the
+          // pace's, a pause after so many in a row too) — a script run late (auto mode: its plan given by a command
+          // before the call) keeps each pause, only later
           for (;;) {
-            const due = Math.max(it.at, last + plan.gap);
+            const due = Math.max(it.at, last + (it.pause || plan.gap));
             live.next = hhmm(due);
             if (due <= Date.now()) break;
             await top.sleep(Math.min(due - Date.now(), 1000));
@@ -612,18 +625,23 @@ export function batchCallAnswer(call: { task: string }, c: BatchHookContext): { 
 }
 
 function planScript(st: BatchState, plan: BatchPlan, resume: boolean): string {
-  const gap = plan.items.length > 1 ? Math.max(1, Math.min(...plan.items.slice(1).map((x, i) => x.at - plan.items[i]!.at))) : 1;
+  // each reserved slot's pause after the one before it (the pace's, a pause after so many in a row): a slot passed while
+  // the script waited for its call is no reason to go faster. Never the time from the page the tab shows (`here`, its
+  // slot the plan's moment, its request the navigate before it): that one is no pause of the pace
+  const pause = (x: number): number | undefined => (x > 0 && !plan.items[x - 1]!.here ? Math.max(1, plan.items[x]!.at - plan.items[x - 1]!.at) : undefined);
+  const pauses = plan.items.map((_, x) => pause(x)).filter((p): p is number => p !== undefined);
   return batchScript({
     task: st.task,
     key: plan.key,
     origin: st.origin,
     until: plan.until,
-    // the script's floor between two images: the shortest pause of the plan (its slots are the pace's; a slot passed while it waited is no reason to go faster)
-    gap: Math.min(gap, 5_000),
+    // the floor where an image has no pause of its own (the first reserved slot): the plan's shortest
+    gap: pauses.length ? Math.min(...pauses) : 1,
     resume,
-    items: plan.items.map((p) => {
-      const i = st.items.find((x) => x.n === p.n)!;
-      return { n: p.n, url: i.url, file: i.file, at: p.at, ...(p.here ? { here: true } : {}) };
+    items: plan.items.map((p, x) => {
+      const i = st.items.find((y) => y.n === p.n)!;
+      const after = pause(x);
+      return { n: p.n, url: i.url, file: i.file, at: p.at, ...(p.here ? { here: true } : {}), ...(after ? { pause: after } : {}) };
     }),
   });
 }
@@ -655,9 +673,10 @@ export function batchPage(root: string, call: { task: string }): { url: string; 
  * login, a check elsewhere) ends the batch for one at a time now (the host's problem, never its frames), an image that
  * failed is given once more, alone. What the agent does next, said beside the tool's answer (none: the script's own answer says it).
  */
-export function batchAfter(task: string, answer: string, c: Pick<BatchHookContext, "root" | "netDir" | "registered" | "runs" | "runsArg" | "now" | "downloads">): string | undefined {
+export function batchAfter(task: string, answer: string, c: Pick<BatchHookContext, "root" | "netDir" | "registered" | "runs" | "runsArg" | "now" | "downloads"> & { /** Claude Code's auto mode: each call's script from strom media save --next-batch */ auto?: boolean }): string | undefined {
   const st = loadBatch(c.root, task);
   if (!st) return undefined;
+  const same = c.auto ? `strom media save ${task} --next-batch, then the script it prints, in this tab` : "the same call again in this tab";
   // over with no plan at work: strom's word said once beside the answer
   if (!st.plan) {
     if (!st.over || st.over.told) return undefined;
@@ -680,6 +699,19 @@ export function batchAfter(task: string, answer: string, c: Pick<BatchHookContex
         return { ...r, answer: { at: c.now - (got.age ?? 0) * 1000, saved, ...(saved ? {} : { said: answerSaid(answer) || "(no answer)" }) } };
       }),
     );
+    // the limiter's slots of what it answered moved to when each page really went (a script run late: auto mode's from
+    // a command before its call): the next plan's pause — after so many in a row too — counts from them, never from a
+    // slot already passed. Its save's time said in whole seconds (a page goes before its image is saved): the latest it
+    // can be, never earlier than it was; no time said, the answer's own
+    slotsUsedAt(
+      c.netDir,
+      st.host,
+      fresh.flatMap((r) => {
+        const item = plan.items.find((i) => i.n === r.n)!;
+        return item.here ? [] : [{ slot: item.at, at: r.age !== undefined ? Math.min(c.now, c.now - r.age * 1000 + 500) : c.now }];
+      }),
+      { now: () => c.now },
+    );
     for (const r of fresh) {
       noteHostAnswer(c.root, st.host, r.status === 200, c.now);
       next = r.status === 200 ? { ...next, okRun: next.okRun + 1, ...(next.failed === r.n ? { failed: undefined } : {}) } : { ...next, okRun: 0, troubled: true };
@@ -694,7 +726,8 @@ export function batchAfter(task: string, answer: string, c: Pick<BatchHookContex
   };
   if (a.kind === "working") {
     putBatch(c.root, next);
-    return undefined;
+    // the script's own answer says "the same call again": in auto mode that is strom's command and its script
+    return c.auto ? `strom: still at work — ${same} (it goes on with the batch at work)` : undefined;
   }
   // what stopped it at the archive, first of all (K6.4): a refusal, slow down, busy, its check, a login stop everything
   const stop = fresh.map((r) => ({ r, what: stopOf(r) })).find((x) => x.what !== undefined);
@@ -715,7 +748,7 @@ export function batchAfter(task: string, answer: string, c: Pick<BatchHookContex
       // an answer strom cannot read (held back by the browser tool, an error): the plan may still be at work — the next call attaches
       putBatch(c.root, { ...next, okRun: 0, troubled: true });
       noteHostAnswer(c.root, st.host, false, c.now);
-      return "strom: that answer is not one strom can read — the same call again in this tab (strom gives one image at a time for a while)";
+      return `strom: that answer is not one strom can read — ${same} (strom gives one image at a time for a while)`;
     }
     giveBack();
     const lost = (st.lost ?? 0) + (a.kind === "lost" ? 1 : 0);
@@ -724,7 +757,7 @@ export function batchAfter(task: string, answer: string, c: Pick<BatchHookContex
       return done("frame", `the batch was lost twice in this tab — ${st.host} one image at a time from now: ${restCommand(next, left(), c.runsArg)}`);
     }
     putBatch(c.root, { ...next, plan: undefined, lost });
-    return a.kind === "lost" ? "strom: the same call again in this tab — strom plans the batch anew" : undefined;
+    return a.kind === "lost" ? `strom: ${same} — strom plans the batch anew` : undefined;
   }
   // over: what stopped it, if anything — a page that went to another site first: its login or its check, never a
   // frame the archive refuses (the host stays as it was; one at a time for now, each page by navigate shows what it asks)
@@ -740,7 +773,7 @@ export function batchAfter(task: string, answer: string, c: Pick<BatchHookContex
     if (st.failed === failed.n) return done("failed", `image ${failed.n} did not save twice (${a.why ?? "no reason given"}) — strom media add --inbox --waiting takes what came; then tell the user which image and why`);
     giveBack();
     putBatch(c.root, { ...next, plan: undefined, failed: failed.n });
-    return `strom: image ${failed.n} did not save (${a.why ?? "no reason given"}) — the same call again in this tab: strom gives it once more, alone`;
+    return `strom: image ${failed.n} did not save (${a.why ?? "no reason given"}) — ${same}: strom gives it once more, alone`;
   }
   // what it said it saved that never came (the person's permission for several files): over, never the next batch
   const held = heldBack(st, loadSaves(c.root), c.registered(st.recordset), c);
@@ -753,8 +786,8 @@ export function batchAfter(task: string, answer: string, c: Pick<BatchHookContex
   if (!rest.length) return done("done", `all ${st.items.length} images saved — now strom media add --inbox --waiting (once)`);
   putBatch(c.root, { ...next, plan: undefined });
   // stopped by the agent's absence (or a plan cut short): the next call plans anew
-  if (a.why && /^(stopped|idle):/u.test(a.why)) return "strom: the same call again in this tab — strom plans the batch anew";
-  return `strom: ${next.plan!.seen.length} saved in this batch, ${rest.length} left — the same call again in this tab: strom gives the next batch and keeps the pace (its pauses too)`;
+  if (a.why && /^(stopped|idle):/u.test(a.why)) return `strom: ${same} — strom plans the batch anew`;
+  return `strom: ${next.plan!.seen.length} saved in this batch, ${rest.length} left — ${same}: strom gives the next batch and keeps the pace (its pauses too)`;
 }
 
 /**

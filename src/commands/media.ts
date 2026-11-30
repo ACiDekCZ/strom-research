@@ -42,7 +42,7 @@ import { countUnknownAfterSave, liveBook } from "../core/books.ts";
 import { HELD_AFTER_MS, PLAN_TTL_MS, STOPS_FILE, TAKEN_KEEP_MS, findDownload, givenBeforeAnswers, heldBack, loadPlans, loadSaves, loadStops, noteSave, noteStop, parseRangeResult, rangeScript, saveCall, savedNothing, saveScript, savePagesScript, SAVE_PAGES_MAX, storeSaves, storeStops, waitFileBase, type RangeItem, type RangeStop, type SaveRecord } from "../core/browser.ts";
 import { bookOn, browserGate, hostBlocked, netDirOf, otherWay, type WebGate } from "../core/webgate.ts";
 import { allows, browserPace, browserRangeOf } from "../core/terms.ts";
-import { BATCH_MAX, BATCH_MIN, batchCall, batchChoice, putBatch, type BatchState } from "../core/browserbatch.ts";
+import { BATCH_MAX, BATCH_MIN, batchCall, batchCallAnswer, batchChoice, loadBatch, putBatch, type BatchState } from "../core/browserbatch.ts";
 import { browserStopped, clockUp, reserveSlots } from "../core/net.ts";
 import { phrase } from "../core/phrases.ts";
 import { browserKept, withoutBrowserReason } from "../core/browserhelp.ts";
@@ -57,7 +57,7 @@ import { moveToTrash } from "../core/trash.ts";
 import { recordsBySha } from "../core/shaindex.ts";
 import { jobsOf, takeBatchFile, takeQueued } from "../core/mediaqueue.ts";
 import { saveNeverOpened } from "../core/ownsave.ts";
-import { pageShownSince } from "../core/chromehook.ts";
+import { agentModeOf, hookMayNotChange, lastTabOn, pageShownSince } from "../core/chromehook.ts";
 
 const IMAGE_EXT = IMAGE_FILE_EXT;
 
@@ -1488,10 +1488,21 @@ function saveRange(ctx: Context, tree: Tree, t: Task, opts: Record<string, unkno
 /**
  * Short calls for --image (1129): Claude Code runs the tree's hook before its browser's JavaScript tool, which gives a
  * short call (core/browser.ts saveCall) the image's script — the agent never writes ~12,000 characters out again for each
- * image. Other agents (Codex's browser is code of its own), a person, or --full: the whole script, as before.
+ * image. Other agents (Codex's browser is code of its own), a person, or --full: the whole script, as before. Claude
+ * Code's auto mode, as the tree's hook last saw it: the whole script too — a call a hook changed is refused there.
  */
-function shortCalls(ctx: Context, opts: Record<string, unknown>): boolean {
+function shortCalls(ctx: Context, tree: Tree, opts: Record<string, unknown>): boolean {
+  return strommedCalls(ctx, opts) && !autoMode(tree);
+}
+
+/** Claude Code without --full: its calls the tree's hook knows (short calls, or batches strom gives and paces). */
+function strommedCalls(ctx: Context, opts: Record<string, unknown>): boolean {
   return !opts.full && detectAgent(ctx.env) === "claude";
+}
+
+/** Claude Code's auto mode, as the tree's hook last saw it (core/chromehook.ts agentModeOf): no call changed by the hook. */
+function autoMode(tree: Tree): boolean {
+  return hookMayNotChange(agentModeOf(tree.root));
 }
 
 /**
@@ -1507,10 +1518,11 @@ function saveSeveral(ctx: Context, tree: Tree, t: Task, ns: number[], ats: strin
   const list = runsArg(ns);
   // a range in a row for Claude Code's short calls may go in batches strom paces (spec 155 K6.2): up to BATCH_MAX a call
   const inRow = ns.length >= BATCH_MIN && ns.every((n, i) => i === 0 || n === ns[i - 1]! + 1);
-  const short = shortCalls(ctx, opts);
+  const short = shortCalls(ctx, tree, opts);
   const tileWait = ctx.settings.tileWaitMs();
   const session = currentSession(tree, ctx.env);
-  const mayBatch = short && inRow && !tileWait && !!session;
+  // batches in auto mode too: each call's script from strom media save --next-batch (the hook changes no call there)
+  const mayBatch = strommedCalls(ctx, opts) && inRow && !tileWait && !!session;
   if (ns.length > (mayBatch ? BATCH_MAX : SAVE_PAGES_MAX))
     throw new UsageError(`at most ${mayBatch ? BATCH_MAX : SAVE_PAGES_MAX} images a call: ${ns.length} given`, { hint: `strom media save ${t.id} --image ${runsArg(ns.slice(0, SAVE_PAGES_MAX))} --at <their pages>; the rest by the same command after` });
   const pages = ats.length === 1 && ats[0]!.includes("{n}") ? ns.map((n) => ats[0]!.split("{n}").join(String(n))) : ats;
@@ -1649,6 +1661,9 @@ function saveBatch(ctx: Context, tree: Tree, t: Task, b: RecordSet, g: WebGate, 
   const until = now + PLAN_TTL_MS + items.length * 2 * 60_000;
   const call = batchCall(t.id);
   const then = "strom media add --inbox --waiting";
+  // Claude Code's auto mode: the hook changes no call there — each call's script from strom, written out by the agent
+  const auto = autoMode(tree);
+  const next = `strom media save ${t.id} --next-batch`;
   if (!tree.dryRun) {
     fs.mkdirSync(path.join(sharedDir(ctx), "inbox", inboxFolderFor(b)), { recursive: true });
     if (o.already.length) tidyDownloads(tree, ctx.settings.downloads());
@@ -1663,15 +1678,48 @@ function saveBatch(ctx: Context, tree: Tree, t: Task, b: RecordSet, g: WebGate, 
       ...tree.written.map((x) => x.summary),
       `${t.id} · images ${runs(items.map((i) => i.n))} of ${b.id} — saved from ${g.host} through your browser in batches strom gives and paces (a person's pace, its pauses after so many in a row too)${o.already.length ? ` (${runs(o.already)} once more: taken at once — beside it when the same scan, sharper; as the image when another, the one there withdrawn and kept)` : ""}:`,
       `1. navigate your tab to the page of image ${items[0]!.n}, once: ${items[0]!.url} (strom's hook paces it; never click through the viewer).`,
-      `2. right after, in that tab, run this call with your browser's JavaScript tool, as it is:`,
-      `      ${call}`,
-      `   The tree's hook gives each call its batch: the script opens each image's page inside the tab at the time strom set and saves it. It answers "strom-batch working …" or "strom-batch over …" and strom says beside it what next — mostly the same call again; repeat the same call until it answers "strom-batch done …". Nothing between the calls: no strom command, no navigate, no look at the page; never write a script of your own, never change its numbers.`,
+      ...(auto
+        ? [
+            `2. right after: ${next} — it prints the script of the next batch; run that script, as it is, in that tab with your browser's JavaScript tool (Claude Code's auto mode: strom's hook may not give a call its script, so strom prints it).`,
+            `   The script opens each image's page inside the tab at the time strom set and saves it. It answers "strom-batch working …" or "strom-batch over …" and strom says beside it what next — mostly "the same call again": that is ${next} once more and the script it prints, in the same tab; so until strom says the batch is over or it answers "strom-batch done …". Nothing else between the calls: no other strom command, no navigate, no look at the page; never write a script of your own, never change its numbers.`,
+          ]
+        : [
+            `2. right after, in that tab, run this call with your browser's JavaScript tool, as it is:`,
+            `      ${call}`,
+            `   The tree's hook gives each call its batch: the script opens each image's page inside the tab at the time strom set and saves it. It answers "strom-batch working …" or "strom-batch over …" and strom says beside it what next — mostly the same call again; repeat the same call until it answers "strom-batch done …". Nothing between the calls: no strom command, no navigate, no look at the page; never write a script of your own, never change its numbers.`,
+          ]),
       `3. then ${then} — once; it takes them all and says which came (never look into the downloads folder yourself).`,
       o.leftOut.length ? `left out, registered already: images ${runs(o.leftOut)} (a sharper scan of them: --again)` : undefined,
       `It stops at the first image the archive does not give — its check whether a person is there, a login, a refusal, slow down: never pass it, never try another way; ${then}, then tell the user at which image and why.`,
       `Chrome saves one file of a page by itself; the others wait until the user allows ${first.hostname} to download several files (once, at the right end of the address bar), in the browser profile your browser tool works in — never change Chrome's settings yourself.`,
     ),
-    data: { task: t.id, recordset: b.id, images: items.map((i) => ({ n: i.n, url: i.url, file: i.file, ...(i.again ? { again: true } : {}) })), waits: o.images, batch: { call, first: items[0]!.url }, then, ...(o.leftOut.length ? { registered: o.leftOut } : {}) },
+    data: { task: t.id, recordset: b.id, images: items.map((i) => ({ n: i.n, url: i.url, file: i.file, ...(i.again ? { again: true } : {}) })), waits: o.images, batch: { ...(auto ? { next } : { call }), first: items[0]!.url }, then, ...(o.leftOut.length ? { registered: o.leftOut } : {}) },
+  };
+}
+
+/**
+ * strom media save T --next-batch: the script of a batch's next call (spec 155), as the tree's hook would give the short
+ * call — printed for Claude Code's auto mode, where a call a hook changed is refused (its review came before the hook):
+ * the agent runs it as it is, and the hook before the tool checks it as any call, changing nothing. The plan at work in
+ * the tab given again (the call attaches to it, a short script), else the next plan — its size, its slots reserved in the
+ * shared limiter now — or what is over said.
+ */
+function nextBatchScript(ctx: Context, tree: Tree, t: Task) {
+  const st = loadBatch(tree.root, t.id);
+  if (!st) throw new UsageError(`no batch of ${t.id} was given to your browser (or that was long ago)`, { hint: `strom media save ${t.id} --image <a-b> --at <their pages>` });
+  const netDir = netDirOf(sharedDir(ctx), tree);
+  if (!netDir) throw new UsageError("no shared folder: a batch needs the shared limiter", { hint: `strom media save ${t.id} --image <n> --at <its page>` });
+  // the tab on the archive the hook last let go (after the batch was given): its page needs no slot of the limiter
+  const tab = lastTabOn(tree.root, st.host);
+  const got = batchCallAnswer({ task: t.id }, { root: tree.root, netDir, pace: browserPace(ctx.env), downloads: ctx.settings.downloads(), registered: (rs) => registeredImages(tree, rs), runs, runsArg, now: Date.now(), input: {}, ...(tab && tab.at >= st.given ? { tabUrl: tab.url } : {}) });
+  const script = typeof got.input?.text === "string" ? got.input.text : undefined;
+  if (!script) {
+    const said = (got.reason ?? "strom: this batch is over").replace(/^strom:\s*/u, "");
+    return { text: said, data: { task: t.id, over: said } };
+  }
+  return {
+    text: lines(`${t.id} · the batch's next call: run this script, as it is, in your tab on ${st.host} with your browser's JavaScript tool — then what strom says beside its answer (mostly: this command again, then its script):`, script),
+    data: { task: t.id, script },
   };
 }
 
@@ -2772,6 +2820,8 @@ register(
       "this tree's subagent strom-image-saver saves them (its context stays small). In Claude Code each image gets a short\n" +
       "call (/* strom-save T… n */ …) for the browser's JavaScript tool: the tree's hook gives the tool that image's script,\n" +
       "so it is never written out again per image; answered \"nothing ran\" (no hook): --full prints the whole script.\n" +
+      "In Claude Code's auto mode (a call a hook changed is refused there) the whole script comes at once, and a batch's\n" +
+      "each call from --next-batch: it prints the script of the next call, run as it is in the same tab.\n" +
       "\n" +
       "--images a-b: a range of the book's images in one script, paged through the archive's own viewer at a person's\n" +
       "pace — only at an archive strom's list lets have it, and only with the person's own consent for this archive\n" +
@@ -2787,13 +2837,15 @@ register(
       { name: "again", type: "boolean", description: "an image registered already, saved once more (a sharper scan: the viewer zoomed in, its full resolution) — taken at once: the same scan, sharper, a copy beside it (the sharpest is the image); another scan of it the image, the one there withdrawn and kept (one a source cites stays beside it)" },
       { name: "images", type: "string", value: "<a-b>", description: "a range of the book's images in one script, through its viewer (--at: the book's page) — only where strom's list lets the archive have it and the person consented for it (strom allow archive <host> --range)" },
       { name: "result", type: "string", value: "<line>", description: "the last answer of the script of a range (strom-result …): what came, and what stopped it, kept" },
-      { name: "full", type: "boolean", description: "the whole script for --image, as other agents get it — in Claude Code only when its short call answered that the tree's hook did not give it its script" },
+      { name: "full", type: "boolean", description: "the whole script for --image, as other agents get it — in Claude Code only when its short call answered that the tree's hook did not give it its script (or, in its auto mode, refused it)" },
+      { name: "next-batch", type: "boolean", description: "the script of a batch's next call, printed (Claude Code's auto mode, where the tree's hook may not give the call its batch): run it as it is in the tab, then what strom says beside its answer" },
     ],
     examples: ["strom media save T0007 --image 40 --at https://archive.example.org/viewer/book-17?image=40", "strom media save T0007 --image 40 --recordset B0003 --at https://archive.example.org/viewer/book-17?image=40 --again", "strom media save T0007 --image 40-45 --recordset B0003 --at \"https://archive.example.org/viewer/book-17?image={n}\" --again", "strom media save T0007 --images 40-52 --at https://archive.example.org/viewer/book-17"],
     run(ctx, { args, opts }) {
       const tree = ctx.tree();
       const t = requireRecord<Task>(tree, normId(args[0]!), "task");
       if (opts.result !== undefined) return saveRangeResult(ctx, tree, t, String(opts.result));
+      if (opts["next-batch"]) return nextBatchScript(ctx, tree, t);
       if (opts.images !== undefined) {
         if (opts.image !== undefined || opts.again) throw new UsageError("--images or --image: a range, or one image (--again: one image only)", { hint: `strom media save ${t.id} --images <a-b> --at <the book's page>` });
         return saveRange(ctx, tree, t, opts);
@@ -2867,7 +2919,7 @@ register(
       const tileWait = ctx.settings.tileWaitMs();
       const script = saveScript({ url: u.href, file, n, task: t.id, until, other: phrase(lang, "browser.save.other", { n: String(n), url: u.href }) }, tileWait ? { tileWaitMs: tileWait } : {});
       const then = "strom media add --inbox --waiting";
-      const short = shortCalls(ctx, opts);
+      const short = shortCalls(ctx, tree, opts);
       return {
         text: lines(
           ...tree.written.map((o) => o.summary),

@@ -20,6 +20,10 @@
 //     save (core/browser.ts saveCall, 1129) let go is given to the tool as the image's script (updatedInput, no
 //     decision with it): the agent never writes the ~12,000 characters out again for each image. In a tab the hook
 //     knows nothing of, the same checks go by the page the image was given for (its record), before any script.
+//     Claude Code's auto mode (the hook's permission_mode "auto"): its review of a call comes before the hook, and a
+//     call whose input a hook changed is refused as not reviewed — so there the hook never changes a call: a short call
+//     is refused with the way on (the whole script in the call, strom media save --full; a batch's script from strom
+//     media save --next-batch), and the mode is kept (agentModeOf) so that strom media save gives those at once.
 //
 // What the hook cannot see: a click or a typed address that leads to another page or another site (the tab's host is
 // known from navigate alone), and requests a page makes by itself. The rules say it: from page to page of an archive
@@ -86,6 +90,8 @@ export interface ChromeEvent {
   input?: Record<string, unknown>;
   /** javascript_tool, after it ran: what it answered (strom's save script: kept on its image's record, 1130). */
   answer?: string;
+  /** Claude Code's permission mode of the call (its hook's permission_mode: default, auto, dontAsk, bypassPermissions …). */
+  mode?: string;
   agentSession?: string;
   toolUse?: string;
   cwd?: string;
@@ -141,6 +147,8 @@ export function chromeEvent(text: string): ChromeEvent | undefined {
   }
   const sid = str(j.session_id);
   if (sid) ev.agentSession = sid;
+  const mode = str(j.permission_mode);
+  if (mode) ev.mode = mode;
   const use = str(j.tool_use_id);
   if (use) ev.toolUse = use;
   const cwd = str(j.cwd);
@@ -241,6 +249,44 @@ export function pageShownSince(root: string, url: string, since: number): number
   return at;
 }
 
+/** The tab the hook last let go to a page of this host (any session's, the latest): a batch's first page shown there. */
+export function lastTabOn(root: string, host: string): TabNote | undefined {
+  let last: TabNote | undefined;
+  for (const n of Object.values(readTabs(root))) if (typeof n?.url === "string" && n.host === host && typeof n.at === "number" && (!last || n.at > last.at)) last = n;
+  return last;
+}
+
+export const AGENT_MODE = "agent-mode.json";
+/** The permission mode the hook saw counts this long (a conversation's hours); older, the next call of the browser says it. */
+const MODE_KEEP_MS = 6 * 3600_000;
+
+/**
+ * Keep Claude Code's permission mode the hook saw on a call of the browser (only when it changed, or every ten minutes):
+ * strom media save gives the whole script at once where the hook may not give it (auto).
+ */
+export function noteAgentMode(root: string, mode: string, now: number): void {
+  if (!fs.existsSync(path.join(root, ".strom"))) return;
+  const file = path.join(metricsDir(root), AGENT_MODE);
+  const was = readJsonIfExists<{ mode?: unknown; at?: unknown }>(file);
+  if (was?.mode === mode && typeof was.at === "number" && now - was.at < 10 * 60_000 && was.at <= now) return;
+  writeJson(file, { mode, at: now });
+}
+
+/** The permission mode of Claude Code the hook last saw in this tree, within MODE_KEEP_MS; else undefined. */
+export function agentModeOf(root: string, now = Date.now()): string | undefined {
+  try {
+    const v = readJsonIfExists<{ mode?: unknown; at?: unknown }>(path.join(metricsDir(root), AGENT_MODE));
+    return typeof v?.mode === "string" && typeof v.at === "number" && now - v.at < MODE_KEEP_MS ? v.mode : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Claude Code's auto mode: a call whose input a hook changed is refused there (its review came before the hook). */
+export function hookMayNotChange(mode: string | undefined): boolean {
+  return mode === "auto";
+}
+
 /** Keep the tab's address (written whole, atomically; old tabs forgotten). */
 function keepTab(root: string, ev: ChromeEvent, url: string, host: string, now: number): void {
   keepTabs(root, ev, [{ url, host }], now);
@@ -322,6 +368,13 @@ export async function answerChromeEvent(ev: ChromeEvent, o: { env: Env; cwd: str
   const root = findTreeUpwards(ev.cwd && path.isAbsolute(ev.cwd) ? ev.cwd : o.cwd);
   if (!root) return {};
   const now = o.now ?? Date.now;
+  if (ev.mode && !ev.codex && !ev.phase) {
+    try {
+      noteAgentMode(root, ev.mode, now());
+    } catch {
+      // not kept: strom media save gives short calls, and the hook says the way on in auto mode
+    }
+  }
   // after a call of Claude in Chrome failed: a tab outside the session's group, a browser that did not answer in time
   const advice = ev.phase === "failed" && !ev.app && !ev.codex ? failedTabAdvice(ev.error) : undefined;
   const withAdvice = (a: WebAnswer): WebAnswer => (advice ? { ...a, context: [a.context, advice].filter(Boolean).join("\n"), event: "PostToolUseFailure" } : a);
@@ -399,7 +452,7 @@ export async function answerChromeEvent(ev: ChromeEvent, o: { env: Env; cwd: str
     const task = batchMarkOf(ev.text);
     if (task) {
       try {
-        const context = batchAfter(task, ev.answer, batchContext(root, ev, o.env, now()));
+        const context = batchAfter(task, ev.answer, { ...batchContext(root, ev, o.env, now()), ...(hookMayNotChange(ev.mode) ? { auto: true } : {}) });
         return context ? { context, event: "PostToolUse" } : {};
       } catch {
         return {};
@@ -421,12 +474,23 @@ export async function answerChromeEvent(ev: ChromeEvent, o: { env: Env; cwd: str
   const call = ev.name === "javascript_tool" && !ev.codex && ev.text ? parseSaveCall(ev.text) : undefined;
   // a batch's call (spec 155): given its batch by strom, once nothing refuses it
   const batch = ev.name === "javascript_tool" && !ev.codex && ev.text && !call ? parseBatchCall(ev.text) : undefined;
-  const expanded = (): WebAnswer => (call ? expandSaveCall(root, ev, call, o.env) : batch ? batchCallAnswer(batch, { ...batchContext(root, ev, o.env, now()), input: ev.input ?? {}, ...(ev.app ? { app: true } : {}) }) : {});
-  const refuse = (reason: string): WebAnswer => (batch ? (batchRefused(batch, { root, input: ev.input ?? {}, now: now() }, reason) ?? { decision: "deny", reason }) : { decision: "deny", reason });
+  // a batch's whole script as strom media save --next-batch printed it (Claude Code's auto mode): let go as it is, checked
+  const script = ev.name === "javascript_tool" && !ev.codex && !call && !batch ? batchMarkOf(ev.text) : undefined;
+  // Claude Code's auto mode: never a call changed (its review came before this hook) — a short call refused, the way on said
+  const auto = hookMayNotChange(ev.mode);
+  const expanded = (): WebAnswer =>
+    auto && call ? autoSaveWay(root, call) : auto && batch ? autoBatchWay(batch.task) : call ? expandSaveCall(root, ev, call, o.env) : batch ? batchCallAnswer(batch, { ...batchContext(root, ev, o.env, now()), input: ev.input ?? {}, ...(ev.app ? { app: true } : {}) }) : {};
+  const refuse = (reason: string): WebAnswer => {
+    const task = batch?.task ?? script;
+    if (!task) return { decision: "deny", reason };
+    const stop = batchRefused({ task }, { root, input: ev.input ?? {}, now: now() }, reason);
+    // the plan at work in the tab stopped by strom's script in its place — never in auto mode (the call is not changed there)
+    return stop && batch && !auto ? stop : { decision: "deny", reason };
+  };
   const known = tabOf(root, ev);
   // a tab the hook knows nothing of (no navigate of its let through): a short call is kept by the page its image was
   // given for (its record's address) — the same checks of the archive before its script is given, never without them
-  const tab = known ?? (call ? savedCallPage(root, call) : batch ? batchPage(root, batch) : undefined);
+  const tab = known ?? (call ? savedCallPage(root, call) : batch ? batchPage(root, batch) : script ? batchPage(root, { task: script }) : undefined);
   if (!tab) {
     if (batch) return expanded();
     if (!call) return {};
@@ -459,6 +523,27 @@ function batchContext(root: string, ev: ChromeEvent, env: Env, now: number): Omi
   if (!netDir) throw new Error("no shared folder: no limiter for a batch");
   const tabUrl = tabOf(root, ev)?.url;
   return { root, netDir, pace: browserPace(env), downloads: settings.downloads(), registered: (rs) => registeredImages(tree, rs), runs, runsArg, now, ...(tabUrl ? { tabUrl } : {}) };
+}
+
+/**
+ * A short call of strom media save in Claude Code's auto mode: refused (the hook may not give it its script there),
+ * with the whole script's way — the same command with --full, the script in the call itself.
+ */
+function autoSaveWay(root: string, call: { task: string; n: number }): WebAnswer {
+  const rec = loadSaves(root).find((r) => r.task === call.task && r.n === call.n);
+  const cmd = rec && typeof rec.url === "string" ? `strom media save ${call.task} --image ${call.n} --recordset ${rec.recordset} --at ${rec.url} --full` : `strom media save ${call.task} --image ${call.n} --at <its page> --full`;
+  return {
+    decision: "deny",
+    reason: `strom: in Claude Code's auto mode strom's hook may not give a call its script (the mode's review came before it) — nothing ran. The whole script then: ${cmd} prints it; run that script, as it is, in this tab with the JavaScript tool (from now on strom media save gives the whole script at once here).`,
+  };
+}
+
+/** A batch's short call in Claude Code's auto mode: refused, each call's script from strom media save --next-batch. */
+function autoBatchWay(task: string): WebAnswer {
+  return {
+    decision: "deny",
+    reason: `strom: in Claude Code's auto mode strom's hook may not give a call its batch (the mode's review came before it) — nothing ran. Each call's script from strom then: strom media save ${task} --next-batch prints it; run that script, as it is, in this tab with the JavaScript tool, and so again after each answer (for "the same call again": strom media save ${task} --next-batch and its script) until strom says the batch is over.`,
+  };
 }
 
 /** The page a short call's image was given for (browser-saves.json), as a tab's note: its address and host; else nothing. */
