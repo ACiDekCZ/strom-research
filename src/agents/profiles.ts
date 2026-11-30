@@ -10,7 +10,6 @@
 // inside its session. Agents without model-selectable subagents read scans
 // themselves in small batches (a reader started by strom is planned).
 
-import { SAVE_PAGES_MAX } from "../core/browser.ts";
 
 /** More images than this to save through the agent's browser: the image saver saves them (agents/imagesaver.ts, 1124). */
 export const IMAGE_SAVER_FROM = 3;
@@ -172,8 +171,9 @@ More than ${IMAGE_SAVER_FROM} images to save through your browser (\`strom media
 subagent type \`strom-image-saver\`, without \`model\` — give it the task, the book,
 EVERY number the task needs at once, each image's page (or one address with {n}) and
 --again when saved once more; it saves them a page at a time and says which came.
+Straight away: it runs \`strom media save\` itself — never that command yourself first.
 Never the pages yourself. Saving them yourself: every image in one \`strom media save\`
-(more than ${SAVE_PAGES_MAX}: the next call right after, before any page).
+(a range in a row as a-b; strom decides batches or one at a time and says the rest).
 
 ${delegationRules(n)}
 - Send independent batches in ONE message so they run in parallel.

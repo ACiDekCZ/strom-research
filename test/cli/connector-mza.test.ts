@@ -256,7 +256,7 @@ test("ACTA PUBLICA: the catalogue through the person's browser, each image saved
 
     // another page of the site in the tab: refused, nothing saved
     const elsewhere = await tab(again.script, "https://www.mza.cz/actapublica/matrika/detail/9002", downloads, { pages: 3, shown: [], sizes: [], cuts: [] });
-    assert.match(elsewhere.line, /^strom: this tab is not on the book's page — open https:\/\/www\.mza\.cz\/actapublica\/matrika\/detail\/9001/);
+    assert.match(elsewhere.line, /^strom: this tab is not on the book's page — open it as strom media save gave it/);
     // the check whether a person is there not passed: the viewer shows nothing — said, the person's to pass
     const blank = await tab(again.script, p.plan.open, downloads, { pages: 3, blank: true, shown: [], sizes: [], cuts: [] });
     assert.match(blank.line, /^strom-result 1:failed — image 1: .*a check whether a person is there is the user's to pass/);

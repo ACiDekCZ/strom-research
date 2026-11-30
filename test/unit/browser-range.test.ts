@@ -200,7 +200,7 @@ test("the archive's check whether a person is there at an image: stopped there, 
 
 test("a tab on another page than the book's: nothing done", async () => {
   const r = await tab(plan(3, 4), { url: "https://archive.example/book/9002" });
-  assert.match(r.lines.at(-1)!, /^strom: this tab is not on the book's page — open https:\/\/archive\.example\/book\/9001/u);
+  assert.match(r.lines.at(-1)!, /^strom: this tab is not on the book's page — open it as strom media save gave it/u);
   assert.deepEqual(r.saved, []);
 });
 

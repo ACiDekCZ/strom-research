@@ -165,7 +165,10 @@
 //                          names — only when one does; head: the change, as strom history back and the link back take
 //                          it; a return in time: kind "return", to: the change it went back to, toAt: when that was —
 //                          feature history.back); run: the run (strom run, its worker run-…) whose session it was
-//                          (feature run.lines; never in an archive) — a run's start and end are no entries here
+//                          (feature run.lines; never in an archive) — a run's start and end are no entries here.
+//                          ?since=ISO&until=ISO (either, both ends in it; feature log.since): the commits of that period
+//                          alone, at most 500, {entries, since?, until?, cut?} — cut: more of the period are older
+//                          (asked again with ?until= the oldest's at, the same commit again at its edge); 400 log.since
 //   GET <token>/whats-new  what is new in this strom (?lang=cs|en|de, else en): {version, lang, url, points} — the
 //                          running version's section of the changelog shipped with it; asking keeps no bridge running
 //   GET <token>/recent     what the research added in the last hours (?hours=1…168, 24 when not given): the people and
@@ -174,7 +177,12 @@
 //                          ?lang= (else the research language) — the same as strom diary --json: {days: [{day, sessions,
 //                          tasksDone, tasksParked, persons, facts, costUsd?, summary: [sentences], about, entries}], from,
 //                          to, line?, last?}; 400 diary.day | diary.days, 404 diary.line; feature diary. An archive or a
-//                          research waiting for its agent: {days: [], from, to}
+//                          research waiting for its agent: {days: [], from, to}. ?from=YYYY-MM-DD&to= (to: ?day=, else
+//                          today) a period of at most 92 days, ?brief=1 without sentences, summaries, next steps and
+//                          findings (feature diary.range; 400 diary.range)
+//   GET <token>/diary/search  the whole research searched (?q=, ?lang=; feature diary.search): {q, matches: [{day, entry,
+//                          at, kind: person|fact|search|task, id, text, who?, partners?}], more?} — at most 50, the
+//                          newest first, the same as strom diary --search --json; 400 diary.q. An archive: no matches
 //   GET <token>/finds      what the research found of the family since a moment (?since=ISO, else the last 24 hours, at
 //                          most 31 days back; ?lang=, else the research language): {since, groups: [{key, kind, title?,
 //                          name?, span?, place?, at, lines: [{kind, text, at, fact?, span?, decided?}]}], cut?, earlier?}
@@ -995,7 +1003,7 @@ import { excerptLevel, excerptSizes, INPUT_MARK, LEVELS, turned } from "./excerp
 import { endWork, excerptAnswer, excerptOnThread, fixesOnThread, gedOnThread, gedSizeKnown, gedVariant, storedGed, storeGed, tidyStoredGeds, widgetOnThread, type GedImages, type GedMade } from "./liveged.ts";
 import { IMAGE_MIME, IMAGE_SHA, imageFile, readImage } from "./liveimages.ts";
 import { markServedWithMedia, treeMediaFile } from "./treemedia.ts";
-import { isStatusPart, splitStatus, StatusKeeper, STATUS_PARTS, type StatusPart } from "./livestatus.ts";
+import { isStatusPart, splitStatus, StatusKeeper, STATUS_PARTS, type LogPeriod, type StatusPart } from "./livestatus.ts";
 import { withSendClient, adoptedAt, notWrittenList, adoptedEmpty, adoptionWait, noteAdoptAsked, markSentAgain, undoneSend, undoneSince, failReceived, inboxTrees, markAdopted, noteAdoptFailed, noteNothingSent, pendingAdoption, receiveAdopted, receivedAll, receivedPending, receiveTree, recentSends, refuseReceived, stampAppVersion, syncConflicts, SYNC_INBOX, SYNC_MAX_BYTES, namesOf, type Change, type MediaWritten, type PlanTimes, type ReceiveTimes, type Skipped } from "./sync.ts";
 import { isArchive, isDemo, modeOf, settleArchive } from "./mode.ts";
 import { actsAsArchive, kindOf, settleWaiting, stateOf } from "./state.ts";
@@ -1059,6 +1067,7 @@ import { gitProgram, runGit } from "./git.ts";
 import { RECENT_HOURS, recentChanges, recentNow, type Recent } from "./recent.ts";
 import { findsForApp, treeFinds } from "./phone-finds.ts";
 import { diaryAsked } from "./diary.ts";
+import { diarySearchAsked } from "./diarysearch.ts";
 import { glanceLocked, glanceOf, withAsking, withRuns, type Glance } from "./glance.ts";
 import { askingNow } from "./deviceagent.ts";
 import { forPhone } from "./phone-watch.ts";
@@ -2058,6 +2067,27 @@ function subjects(root: string, from: string, to: string): string[] {
 /** At most so many commits /log gives (the app takes no more). */
 const LOG_MAX = 500;
 
+/** A moment of ?since= / ?until= as git takes it: an ISO time with its zone (2026-11-23T10:00:00Z), as UTC. */
+function isoMoment(text: string | null): string | undefined | null {
+  if (text === null) return undefined;
+  // a "+01:00" not encoded in the address reads as " 01:00"
+  text = text.replace(/ (?=\d{2}:\d{2}$)/u, "+");
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/u.test(text.trim())) return null;
+  const at = Date.parse(text.trim());
+  return Number.isNaN(at) ? null : new Date(at).toISOString().replace(/\.\d{3}Z$/u, "Z");
+}
+
+/** What /log is asked for: the last LOG_MAX commits, or a period (?since=ISO&until=ISO, feature log.since). */
+export function logPeriodAsked(q: URLSearchParams): { period?: LogPeriod } | { error: string; code: "log.since" } {
+  const since = isoMoment(q.get("since"));
+  const until = isoMoment(q.get("until"));
+  const bad = { error: "?since=ISO time with its zone (2026-11-23T10:00:00Z), &until= the same, not before it", code: "log.since" as const };
+  if (since === null || until === null) return bad;
+  if (since === undefined && until === undefined) return {};
+  if (since !== undefined && until !== undefined && until < since) return bad;
+  return { period: { ...(since ? { since } : {}), ...(until ? { until } : {}) } };
+}
+
 /**
  * What the research saved, newest first: each commit, when, what, and the task
  * it was saved for — the session whose operation log (data/ops/N….jsonl) or
@@ -2152,13 +2182,13 @@ const MEDIA_REF_UNKNOWN = "sync.media-ref-unknown";
 /** How many hashes POST /media/known takes at once. */
 export const MEDIA_KNOWN_MAX = 5000;
 
-export const BRIDGE_FEATURES = ["sync.again", "sync.undoneSince", "sync.takenBack", "sync.conflictEdit", "sync.since", "sync.ids", "family.noCouple", "family.alone", "adopt.transfer", "adopt.empty", "material.list", "person.titles", "media.codes", "hypothesis.links", "status.recent", "spend.readers", "hypothesis.intree", "archive.permission", "task.check", "waiting.groups", "waiting.sent", "waiting.note", "batch.kept", "live.end", "whats.new", "terminal.choice", "person.marriedSurname", "phone", "read.now", "read.sync", "excerpt.get", "log.sources", "material.assign", "material.thumb", "seal.foreign", "tree.state", "disk.full", "tree.notDownloaded", "sync.removed", "tree.kind", "experiments", "experiments.off", "experiments.link", "experiments.split", "history.events", "history.hide", "experiments.pace", "history.first", "history.regions", "history.hide.all", "history.skip", "history.map", "history.delete", "history.delete.restore", "stories.history", "history.place", "surnames.suggest", "surnames.read", "lineage.read", "duplicates.judge", "quality.dismiss", "quality.read", "person.primary", "fixes.list", "fixes.towns", "history.back", "places.identify", "places.answer", "places.undo", "tasks.offLine", "status.busy", "history.kinds", "history.align", "places.nameKinds", "directions.edit", "directions.order", "directions.found", "directions.people", "directions.places", "offLine.branches", "queue.own", "story.sources", "queue.page", "status.parts", "waiting.answer", "browser.state", "working.place", "working.family", "working.helps", "hypotheses.decide", "sources.confirm", "read.sourceTask", "read.sourceTask.unsure", "read.choose", "read.choices.now", "read.source", "read.sourceEntry", "read.blindText", "read.kinds", "read.variantKind", "read.readerState", "live.idle", "live.stop", "live.start", "sources.proposal", "sources.proposal.undo", "origin", "origin.ids", "origin.import", "verify", "verify.bulk", "facts.confirm", "verify.stop", "ged.stale", "facts.confirm.value", "ged.etag", "ged.imagesByHash", "hypothesis.decide.link", "hypotheses.accept.link", "sources.fields", "sources.split", "queue.search", "queue.next", "work.link", "run.tasks", "queue.kind", "work.tasks", "verify.tryFirst", "event.share", "citations.order", "sync.notWritten.codes", "citations.main", "citations.remove", "books", "media.app", "material.links", "material.edit", "material.uses", "material.sort", "tasks.audit", "handoffs", "material.sourceOf", "material.left", "material.sameAs", "material.accepted", "material.decided", "material.sortRun", "material.delete", "inbox.aside", "source.retract", "material.trees", "census", "house", "house.material", "house.confirm", "house.import", "house.auto", "house.request", "house.chat", "house.look", "house.story", "house.located", "house.lookKnown", "name-status", "task.holds", "archive.holds", "media.queued", "media.known", "intake.auto", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sync.mediaRef", "person.contact", "person.marriageOrder", "media.list", "media.list.source", "waiting.gain", "sort.confirm", "working.saving", "waiting.retry", "sort.confirm.app", "run.confirm", "finds", "finds.person", "glance", "people.search", "waiting.import", "waiting.sentDay", "waiting.persons", "material.houses", "health", "health.ai", "audit.decide", "diary"] as const;
+export const BRIDGE_FEATURES = ["sync.again", "sync.undoneSince", "sync.takenBack", "sync.conflictEdit", "sync.since", "sync.ids", "family.noCouple", "family.alone", "adopt.transfer", "adopt.empty", "material.list", "person.titles", "media.codes", "hypothesis.links", "status.recent", "spend.readers", "hypothesis.intree", "archive.permission", "task.check", "waiting.groups", "waiting.sent", "waiting.note", "batch.kept", "live.end", "whats.new", "terminal.choice", "person.marriedSurname", "phone", "read.now", "read.sync", "excerpt.get", "log.sources", "material.assign", "material.thumb", "seal.foreign", "tree.state", "disk.full", "tree.notDownloaded", "sync.removed", "tree.kind", "experiments", "experiments.off", "experiments.link", "experiments.split", "history.events", "history.hide", "experiments.pace", "history.first", "history.regions", "history.hide.all", "history.skip", "history.map", "history.delete", "history.delete.restore", "stories.history", "history.place", "surnames.suggest", "surnames.read", "lineage.read", "duplicates.judge", "quality.dismiss", "quality.read", "person.primary", "fixes.list", "fixes.towns", "history.back", "places.identify", "places.answer", "places.undo", "tasks.offLine", "status.busy", "history.kinds", "history.align", "places.nameKinds", "directions.edit", "directions.order", "directions.found", "directions.people", "directions.places", "offLine.branches", "queue.own", "story.sources", "queue.page", "status.parts", "waiting.answer", "browser.state", "working.place", "working.family", "working.helps", "hypotheses.decide", "sources.confirm", "read.sourceTask", "read.sourceTask.unsure", "read.choose", "read.choices.now", "read.source", "read.sourceEntry", "read.blindText", "read.kinds", "read.variantKind", "read.readerState", "live.idle", "live.stop", "live.start", "sources.proposal", "sources.proposal.undo", "origin", "origin.ids", "origin.import", "verify", "verify.bulk", "facts.confirm", "verify.stop", "ged.stale", "facts.confirm.value", "ged.etag", "ged.imagesByHash", "hypothesis.decide.link", "hypotheses.accept.link", "sources.fields", "sources.split", "queue.search", "queue.next", "work.link", "run.tasks", "queue.kind", "work.tasks", "verify.tryFirst", "event.share", "citations.order", "sync.notWritten.codes", "citations.main", "citations.remove", "books", "media.app", "material.links", "material.edit", "material.uses", "material.sort", "tasks.audit", "handoffs", "material.sourceOf", "material.left", "material.sameAs", "material.accepted", "material.decided", "material.sortRun", "material.delete", "inbox.aside", "source.retract", "material.trees", "census", "house", "house.material", "house.confirm", "house.import", "house.auto", "house.request", "house.chat", "house.look", "house.story", "house.located", "house.lookKnown", "name-status", "task.holds", "archive.holds", "media.queued", "media.known", "intake.auto", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sync.mediaRef", "person.contact", "person.marriageOrder", "media.list", "media.list.source", "waiting.gain", "sort.confirm", "working.saving", "waiting.retry", "sort.confirm.app", "run.confirm", "finds", "finds.person", "glance", "people.search", "waiting.import", "waiting.sentDay", "waiting.persons", "material.houses", "health", "health.ai", "audit.decide", "diary", "diary.range", "diary.search", "log.since"] as const;
 
 /**
  * What only a research with its agent here does (accepts.read: none in an archive, nor where it waits for its agent);
  * finds: what an agent found, which an archive never says (GET finds answers none there).
  */
-const AGENT_FEATURES: ReadonlySet<string> = new Set(["material.sort", "material.decided", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sort.confirm", "sort.confirm.app", "run.confirm", "finds", "finds.person", "house.import", "house.request", "house.chat", "house.story", "health.ai", "audit.decide", "diary"]);
+const AGENT_FEATURES: ReadonlySet<string> = new Set(["material.sort", "material.decided", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sort.confirm", "sort.confirm.app", "run.confirm", "finds", "finds.person", "house.import", "house.request", "house.chat", "house.story", "health.ai", "audit.decide", "diary", "diary.range", "diary.search"]);
 const withoutAgent = (features: readonly string[]): readonly string[] => features.filter((f) => !AGENT_FEATURES.has(f));
 /**
  * The sample research (strom demo, spec 143 K2.2): looked through as a research, but nothing that starts or offers an
@@ -2430,6 +2460,15 @@ export class HistoryCache {
       return this.keep(rawCommits(this.root, [`-n${LOG_MAX}`, h]));
     }
     return this.keep(order.map((x, i) => (i < k ? fresh[i]! : this.known.get(x)!)));
+  }
+
+  /**
+   * The commits of a period up to `h` (/log?since=&until=, feature log.since; D4 of spec 142), newest first: at most
+   * LOG_MAX, cut when the period holds more (the app asks again with ?until= its oldest's at; both ends in it).
+   */
+  period(tree: Tree, h: string, p: LogPeriod): { entries: HistoryEntry[]; since?: string; until?: string; cut?: true } {
+    const raws = h ? rawCommits(this.root, [`-n${LOG_MAX + 1}`, ...(p.since ? [`--since=${p.since}`] : []), ...(p.until ? [`--until=${p.until}`] : []), h]) : [];
+    return { entries: rendered(tree, raws.slice(0, LOG_MAX)), ...p, ...(raws.length > LOG_MAX ? { cut: true as const } : {}) };
   }
 
   /** The commits after `from` up to `to` (a change the app hears), newest first; kept for the next /log. */
@@ -3860,7 +3899,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     stateNow: () => [now().slice(0, 10), stamp(path.join(root, TREE_FILE)), stamp(configFile(env)), stamp(path.join(root, ...OFFLINE_FILE.split("/"))), historyRevs.get(root)?.rev ?? "", JSON.stringify(agentsHere(env)), diskVersion(env)?.version ?? ""].join("|"),
     known: () => historyRevKnown(root),
     inline: (version, key) => splitStatus(status(root, env, version, reads.seen), key),
-    logHere: (h) => JSON.stringify({ entries: histories.log(Tree.open(root, env), h) }),
+    logHere: (h, p) => JSON.stringify(p ? histories.period(Tree.open(root, env), h, p) : { entries: histories.log(Tree.open(root, env), h) }),
     note: (text) => noteLive(root, text),
   });
   // the app's version of the last /status asked: made for it again before it asks, when a commit comes
@@ -4990,6 +5029,12 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         const tree = Tree.open(root, env);
         const got = diaryAsked(tree, new URLSearchParams((req.url ?? "").split("?")[1] ?? ""), actsAsArchive(tree));
         res.writeHead(got.code, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(JSON.stringify(got.body));
+      } else if (what === "diary" && sub === "search" && !act) {
+        // the whole research searched (spec 142 D3, feature diary.search; core/diarysearch.ts): the same as strom diary
+        // --search --json, read only; the logs' index kept for the bridge's life (a file read again only once it changed)
+        const tree = Tree.open(root, env);
+        const got = diarySearchAsked(tree, new URLSearchParams((req.url ?? "").split("?")[1] ?? ""), actsAsArchive(tree));
+        res.writeHead(got.code, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(JSON.stringify(got.body));
       } else if (what === "glance" && !sub) {
         // the screen Research of the app on a device before it has the tree (spec 094 K3.13, feature glance; core/glance.ts):
         // made of what /status made for the state now, kept for it; the runs read at each ask, as /status reads them
@@ -5036,7 +5081,11 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         const answer = (text: string) => {
           if (!req.destroyed) res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(text);
         };
-        if (log?.head === h) answer(log.text);
+        const asked = logPeriodAsked(new URLSearchParams((req.url ?? "").split("?")[1] ?? ""));
+        if ("error" in asked) res.writeHead(400, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(JSON.stringify(asked));
+        // a period (feature log.since): worked out for each ask, on the thread
+        else if (asked.period) keeper.log(h, asked.period).then(answer, (e) => failed(req, res, e));
+        else if (log?.head === h) answer(log.text);
         else logs.ask(h).then(answer, (e) => failed(req, res, e));
       } else if (what === "tree.ged" || what === "images.ged") {
         // the images by reference (?images=ref, feature ged.imagesByHash), else in the file as always

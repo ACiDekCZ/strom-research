@@ -7,7 +7,7 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
 
 ## 1.39.0
 
-*Připravuje se: bety do 1.39.0-beta.2. Oddíl bude úplný s vydáním.*
+*Připravuje se: bety do 1.39.0-beta.3. Oddíl bude úplný s vydáním.*
 
 - **Deník výzkumu:** `strom diary` ukáže den po dni, nejnovější nahoře, na čem výzkum pracoval: u každého dne sezení,
   hotové a odložené úkoly, nové osoby a údaje a cenu, hned pod tím několika větami, co se ten den našlo; pak každé
@@ -26,6 +26,36 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   na tomto počítači: jednou se zeptá, který, a odpověď se pro tento počítač zapamatuje (`browser.name`). Každý snímek
   navíc agent ukládá rychleji a úsporněji: celý ukládací skript stromu už u každého snímku znovu nevypisuje; tempo
   archivu zůstává stejné.
+- **Deník v menu:** prohlížení rodokmenu nabízí i deník výzkumu, dnešní den tak, jak ho dává `strom diary`.
+- **Víc v deníku a hledání v něm:** každý údaj říká, kde se našel (záznam, jeho kniha a archiv, folio a snímek), údaj
+  rodiny jmenuje oba partnery, údaje sloučené osoby jsou u té, do které se sloučila, čekající úkol říká, na co čeká
+  (snímky které knihy, dopis, rodina), a každé sezení vypíše prameny a vyprávění, které přidalo. `strom diary --from <den>`
+  dá období (most nejvýš 92 dní najednou), `--brief` jen počty, osoby, údaje a hledání; `strom diary --search <text>`
+  hledá v celém výzkumu – jména, místa, archivy, knihy, slova údaje nebo úkolu – a u 50 nejnovějších shod řekne den
+  a sezení. Most dává totéž aplikaci Strom (`GET diary/search`) a také historii změn za období (`GET log?since=&until=`),
+  s údajem, když období obsahuje víc, než vrátil.
+- **Snímek, z jehož uložení nic nebylo:** když skript, který ukládá snímek přes prohlížeč agenta, odpoví, že se nic
+  neuložilo (karta ukazovala jiný snímek nebo prohlížeč odpověď zadržel), agent ten snímek uloží znovu – úkol už nečeká
+  na povolení stahování; konec sezení vrátí úkol do fronty se snímky, které zbývají. Znovu zadané ukládání vynechá
+  snímky, které už jsou zaevidované, a řekne to. Stejně se bere snímek, o kterém předchozí verze řekla, že ho prohlížeč
+  zadržel, aniž věděla, co odpověděl skript: znovu ho uloží agent, na povolení stahování se nečeká.
+- **Více snímků s jednou adresou:** `strom media save --image 1-4` s jednou adresou bez `{n}` řekne přesné tvary (jedno
+  `--at` pro každý snímek, nebo `{n}` tam, kde je v adrese číslo snímku); `--recordset` jen když se strom ptá, která kniha.
+- **Snímky v dávkách, které strom řídí:** v prohlížeči agenta se řada snímků za sebou
+  (`strom media save --image 2-80`) ukládá v dávkách: agent jednou otevře stránku prvního snímku a opakuje jedno krátké
+  volání a strom načte stránku každého dalšího snímku uvnitř karty archivu v čase, který mu zamluvil – tempo archivu
+  zůstává stejné (aspoň 5 s mezi snímky, pauza po 20, nejvýš 120 za hodinu), společné se všemi ostatními sezeními
+  a výzkumy počítače, a nevyužitý čas se vrací. První snímek knihy jde sám na zkoušku, že ukládání tam funguje, pak
+  dávky po 5, 10 a 20; po jakémkoli problému po jednom snímku, dokud tři nepřijdou za sebou. Odmítnutí archivu, jeho
+  žádost o zpomalení, kontrola, zda je u počítače člověk, nebo přihlášení zastaví všechno hned. Chrome sám uloží
+  z jedné stránky jeden soubor: soubory dávky, které zadržel, se řeknou hned po první dávce i se svolením, které člověk
+  dá archivu jednou (stahování více souborů). Archiv, jehož stránky se uvnitř jeho karty neotevřou, ostatní agenti
+  a krátké řady jdou po jednom snímku jako dosud. Stránka, která mezitím
+  odejde na jiný web (vypršelé přihlášení, kontrola jinde), dávku ukončí: po jednom snímku, dokud nepřijdou tři, a archiv
+  se nikdy nebere jako ten, jehož stránky se uvnitř karty neotevřou. Více zadržených snímků se řekne jedním řádkem, s jedním příkazem pro
+  všechny po povolení.
+- **`strom update` za běhu:** řekne, ve kterém výzkumu běh pokračuje na předchozí verzi, dokud se nespustí znovu; ta
+  verze zůstane nainstalovaná, dokud běh neskončí.
 
 ## 1.38.0
 

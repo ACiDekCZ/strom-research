@@ -7,7 +7,7 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
 
 ## 1.39.0
 
-*W przygotowaniu: bety do 1.39.0-beta.2. Sekcja będzie kompletna z wydaniem.*
+*W przygotowaniu: bety do 1.39.0-beta.3. Sekcja będzie kompletna z wydaniem.*
 
 - **Dziennik badania:** `strom diary` pokazuje dzień po dniu, najnowsze na górze, nad czym badanie pracowało: przy
   każdym dniu sesje, zadania ukończone i odłożone, nowe osoby i dane oraz koszt, zaraz pod tym w kilku zdaniach, co
@@ -27,6 +27,40 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   a żadna na tym komputerze: jedno pytanie, która, a odpowiedź zostaje zapamiętana dla tego komputera (`browser.name`).
   Każdy skan agent zapisuje też szybciej i oszczędniej: nie wypisuje już od nowa całego skryptu zapisu strom przy
   każdym skanie; tempo archiwum pozostaje to samo.
+- **Dziennik w menu:** przeglądanie drzewa oferuje też dziennik badania, dzisiejszy dzień tak, jak podaje go `strom diary`.
+- **Więcej w dzienniku i wyszukiwanie w nim:** każda dana mówi, gdzie ją znaleziono (zapis, jego księga i archiwum,
+  folio i skan), dana rodziny wymienia oboje partnerów, dane scalonej osoby są przy tej, z którą ją scalono, czekające
+  zadanie mówi, na co czeka (skany której księgi, list, rodzina), a każda sesja wymienia źródła i opowieści, które
+  dodała. `strom diary --from <dzień>` daje okres (most do 92 dni naraz), `--brief` tylko liczby, osoby, dane
+  i wyszukiwania; `strom diary --search <tekst>` przeszukuje całe badanie – imiona, miejsca, archiwa, księgi, słowa
+  danej lub zadania – i przy 50 najnowszych trafieniach podaje dzień i sesję. Most daje to samo aplikacji Strom
+  (`GET diary/search`), a także historię zmian z okresu (`GET log?since=&until=`), z informacją, gdy okres zawiera więcej,
+  niż podał.
+- **Skan, z którego zapisu nic nie wyszło:** gdy skrypt zapisujący skan przez przeglądarkę agenta odpowie, że nic nie
+  zapisano (karta pokazywała inny skan albo przeglądarka wstrzymała odpowiedź), agent zapisuje ten skan jeszcze raz –
+  zadanie nie czeka już na zezwolenie na pobieranie; koniec sesji zwraca zadanie do kolejki z pozostałymi skanami.
+  Ponownie zlecony zapis pomija skany już zarejestrowane i to mówi. Tak samo traktowany jest skan, o którym poprzednia
+  wersja powiedziała, że przeglądarka go wstrzymała, nie wiedząc, co odpowiedział skrypt: agent zapisuje go jeszcze raz,
+  na zezwolenie na pobieranie się nie czeka.
+- **Kilka skanów z jednym adresem:** `strom media save --image 1-4` z jednym adresem bez `{n}` podaje dokładne formy
+  (jedno `--at` dla każdego skanu albo `{n}` tam, gdzie w adresie jest numer skanu); `--recordset` tylko wtedy, gdy strom
+  pyta, która księga.
+- **Skany w partiach, którymi steruje strom:** w przeglądarce agenta szereg kolejnych skanów
+  (`strom media save --image 2-80`) zapisuje się w partiach: agent raz otwiera stronę pierwszego skanu i powtarza jedno
+  krótkie wywołanie, a strom wczytuje stronę każdego następnego skanu wewnątrz karty archiwum w czasie, który mu
+  zarezerwował – tempo archiwum pozostaje takie samo (co najmniej 5 s między skanami, przerwa po 20, najwyżej 120 na
+  godzinę), wspólne ze wszystkimi innymi sesjami i badaniami komputera, a niewykorzystany czas jest zwracany. Pierwszy
+  skan księgi idzie sam na próbę, czy zapis tam działa, potem partie po 5, 10 i 20; po jakimkolwiek problemie po jednym
+  skanie, aż trzy przyjdą po kolei. Odmowa archiwum, jego prośba o zwolnienie, sprawdzenie, czy przy komputerze jest
+  człowiek, albo logowanie zatrzymuje wszystko od razu. Chrome sam zapisuje z jednej strony jeden plik: pliki partii,
+  które wstrzymał, są podane zaraz po pierwszej partii wraz ze zgodą, którą człowiek daje archiwum raz (pobieranie wielu
+  plików). Archiwum, którego strony nie otwierają się wewnątrz jego karty, inni agenci i krótkie szeregi idą jak dotąd
+  po jednym skanie. Strona, która w międzyczasie przejdzie na
+  inną witrynę (wygasłe logowanie, sprawdzenie gdzie indziej), kończy partię: po jednym skanie, aż przyjdą trzy, a
+  archiwum nigdy nie jest brane za takie, którego strony nie otwierają się wewnątrz karty. Kilka wstrzymanych skanów jest podanych w jednym wierszu, z jednym poleceniem dla wszystkich po
+  zezwoleniu.
+- **`strom update` w trakcie przebiegu:** mówi, w którym badaniu przebieg trwa na poprzedniej wersji, dopóki nie
+  uruchomi się na nowo; ta wersja zostaje zainstalowana do końca przebiegu.
 
 ## 1.38.0
 

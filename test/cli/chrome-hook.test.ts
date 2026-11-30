@@ -11,7 +11,7 @@ import path from "node:path";
 import { World, hasGit, readJsonFile } from "../helpers.ts";
 import { testHooks } from "../../src/core/net.ts";
 import { claudeWebHooks } from "../../src/core/web.ts";
-import { CHROME_HOOK_MATCHER, CHROME_NAVIGATE } from "../../src/core/browser.ts";
+import { CHROME_HOOK_MATCHER, CHROME_JAVASCRIPT, CHROME_NAVIGATE } from "../../src/core/browser.ts";
 import { CHROME_TABS, chromeEvent, failedTabAdvice, navigateUrl } from "../../src/core/chromehook.ts";
 import { BROWSER_TABS, browserRules } from "../../src/brief/brief.ts";
 import { grantWay } from "../../src/core/terms.ts";
@@ -84,6 +84,10 @@ test("the tree's Claude Code settings run strom's hook before Claude in Chrome's
   const after = s.hooks.PostToolUse!.find((x) => x.matcher === CHROME_NAVIGATE);
   assert.ok(after, "PostToolUse: after a navigate");
   assert.deepEqual(after!.hooks, web.hooks);
+  // after the browser's JavaScript tool ran: its answer kept on the save's record (one held back, nothing saved — 1130)
+  const ran = s.hooks.PostToolUse!.find((x) => x.matcher === CHROME_JAVASCRIPT);
+  assert.ok(ran, "PostToolUse: after a script ran");
+  assert.deepEqual(ran!.hooks, web.hooks);
   const failed = s.hooks.PostToolUseFailure!.find((x) => x.matcher === CHROME_HOOK_MATCHER);
   assert.ok(failed, "PostToolUseFailure: after any of its tools failed (a word on the tab)");
   assert.deepEqual(failed!.hooks, web.hooks);

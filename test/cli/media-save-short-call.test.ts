@@ -130,7 +130,7 @@ test("the hook gives a short call its image's script: it saves that image on its
     assert.ok(script.length > 2000 && script.includes(PAGE(10)) && !script.includes(PAGE(11)), "the script of image 10 alone");
     assert.match(await tab(script, PAGE(10), downloads), /^strom-result 10:200:\d+$/u);
     // the same call on another image's page: nothing saved
-    assert.match(await tab(script, PAGE(11), downloads), /^strom: this tab shows .* another image than 10 .*nothing saved/u);
+    assert.match(await tab(script, PAGE(11), downloads), /^strom: this tab shows another image than 10 .*nothing saved/u);
     // a tab the hook knows nothing of: kept by its image's page (the same checks of the archive), then expanded
     const nine = await hook(w, "javascript_tool", { action: "javascript_exec", text: saveCall("T0001", 9), tabId: 8 }, "u3");
     assert.match(await tab(String(nine.updatedInput?.text), PAGE(9), downloads, "s0002.jpg"), /^strom-result 9:200:\d+$/u);
@@ -226,6 +226,140 @@ test("a short call run without the hook says what to do; --full and other agents
     // a call with more in it than strom gave is not a call of strom's
     assert.equal(parseSaveCall(`${saveCall("T0001", 9)}; fetch("https://elsewhere.example/")`), undefined);
     assert.equal(parseSaveCall("/* strom-save T0001 0 */"), undefined);
+  } finally {
+    w.cleanup();
+  }
+});
+
+/** The tree's hook after the browser's JavaScript tool ran (PostToolUse): the script as it ran, its answer. */
+async function hookAfter(w: World, input: Record<string, unknown>, answer: string, use: string): Promise<void> {
+  const stdin = JSON.stringify({ session_id: "agent-1", cwd: w.cwd, hook_event_name: "PostToolUse", tool_name: "mcp__claude-in-chrome__javascript_tool", tool_input: input, tool_response: [{ type: "text", text: `${answer}\n\nTab Context:\n- Executed on tabId: ${input.tabId}` }], tool_use_id: use });
+  const r = await w.run(["net", "web", "--hook"], { stdin, env: CLAUDE });
+  assert.equal(r.code, 0, r.err);
+}
+
+test("an image whose script answered it saved nothing (the browser tool held its answer back, another image shown) is never said held back by the browser: the agent saves it once more, and the task goes back to the queue at the session's end (1130)", opts, async () => {
+  const { w, downloads } = await research();
+  try {
+    await w.ok(["session", "start", "T1"]);
+    await w.ok(["media", "save", "T1", "--image", "9-10", "--at", PAGE("{n}")], { env: CLAUDE });
+    // image 9: its page, its call, saved — the answer kept on its record
+    await hook(w, "navigate", { url: PAGE(9), tabId: 7 }, "a1");
+    const nine = await hook(w, "javascript_tool", { action: "javascript_exec", text: saveCall("T0001", 9), tabId: 7 }, "a2");
+    const ran9 = String(nine.updatedInput?.text);
+    assert.match(ran9, /^\/\* strom-save T0001 9 \*\/ await /u, "the script marked with its image, on its own first line");
+    const said9 = await tab(ran9, PAGE(9), downloads);
+    await hookAfter(w, { action: "javascript_exec", text: ran9, tabId: 7 }, said9, "a2");
+    // image 10: its page let go, but the tool's answer held back ("[BLOCKED …]") and no file came
+    await hook(w, "navigate", { url: PAGE(10), tabId: 7 }, "a3");
+    const ten = await hook(w, "javascript_tool", { action: "javascript_exec", text: saveCall("T0001", 10), tabId: 7 }, "a4");
+    await hookAfter(w, { action: "javascript_exec", text: String(ten.updatedInput?.text), tabId: 7 }, "[BLOCKED: Cookie/query string data]", "a4");
+    const file = path.join(w.cwd, ".strom", "browser-saves.json");
+    const recs = () => JSON.parse(fs.readFileSync(file, "utf8")) as { n: number; at: number; held?: boolean; answer?: { saved: boolean; said?: string } }[];
+    assert.deepEqual(recs().map((r) => [r.n, r.answer?.saved]), [[9, true], [10, false]]);
+    assert.equal(recs().find((r) => r.n === 10)!.answer!.said, "[BLOCKED: Cookie/query string data] Tab Context: - Executed on tabId: 7");
+    // a minute on: long past the time a file has to come after its page was shown (its record and the tab's note)
+    fs.writeFileSync(file, JSON.stringify(recs().map((r) => ({ ...r, at: r.at - 60_000 }))));
+    const tabs = path.join(w.cwd, ".strom", "metrics", "chrome-tabs.json");
+    const notes = JSON.parse(fs.readFileSync(tabs, "utf8")) as Record<string, { at: number }>;
+    fs.writeFileSync(tabs, JSON.stringify(Object.fromEntries(Object.entries(notes).map(([k, v]) => [k, { ...v, at: v.at - 59_000 }]))));
+    const r = await w.ok(["media", "add", "--inbox", "--waiting", "--json"]);
+    assert.deepEqual(r.json.held, [], "nothing held back by the browser");
+    assert.deepEqual(r.json.unsaved.map((x: { image: number }) => x.image), [10]);
+    const text = await w.ok(["media", "add", "--inbox", "--waiting"]);
+    assert.match(text.out, /⚠ image 10 \(T0001\): its script saved nothing — it answered "\[BLOCKED: Cookie\/query string data\][^"]*"\. Navigate to its page once more/u);
+    assert.doesNotMatch(text.out, /download several files/u);
+    assert.equal(recs().find((x) => x.n === 10)!.held, undefined);
+    const t = (await w.ok(["task", "show", "T1", "--json"])).json.task;
+    assert.equal(t.state, "waiting");
+    assert.doesNotMatch(String(t.waitingOn ?? ""), /zadržel|povolit/u, "the person is not asked to allow downloads");
+    // the session's end: the agent's own work left — back to the queue with the image to save, never the person's wait
+    await w.ok(["session", "close", "--summary", "snímek 9", "--next", "snímek 10 B0001"]);
+    const back = (await w.ok(["task", "show", "T1", "--json"])).json.task;
+    assert.equal(back.state, "open");
+    assert.match(back.notes.at(-1).text, /image 10 of B0001 still to be saved through the browser/u);
+  } finally {
+    w.cleanup();
+  }
+});
+
+/** Its records and the tab's notes a minute older: long past the time a file has to come after its page was shown. */
+function aMinuteOn(w: World): void {
+  const file = path.join(w.cwd, ".strom", "browser-saves.json");
+  fs.writeFileSync(file, JSON.stringify((JSON.parse(fs.readFileSync(file, "utf8")) as { at: number }[]).map((r) => ({ ...r, at: r.at - 60_000 }))));
+  const tabs = path.join(w.cwd, ".strom", "metrics", "chrome-tabs.json");
+  const notes = JSON.parse(fs.readFileSync(tabs, "utf8")) as Record<string, { at: number }>;
+  fs.writeFileSync(tabs, JSON.stringify(Object.fromEntries(Object.entries(notes).map(([k, v]) => [k, { ...v, at: v.at - 59_000 }]))));
+}
+
+test("an image an older strom said held back by the browser, with no answer of its script kept, is the agent's to save once more: said so, and the task back in the queue at the session's end (1130)", opts, async () => {
+  const { w, downloads } = await research();
+  try {
+    await w.ok(["session", "start", "T1"]);
+    await w.ok(["media", "save", "T1", "--image", "9-10", "--at", PAGE("{n}")], { env: CLAUDE });
+    await hook(w, "navigate", { url: PAGE(9), tabId: 7 }, "a1");
+    const nine = await hook(w, "javascript_tool", { action: "javascript_exec", text: saveCall("T0001", 9), tabId: 7 }, "a2");
+    await tab(String(nine.updatedInput?.text), PAGE(9), downloads);
+    await hook(w, "navigate", { url: PAGE(10), tabId: 7 }, "a3");
+    await hook(w, "javascript_tool", { action: "javascript_exec", text: saveCall("T0001", 10), tabId: 7 }, "a4");
+    // the records as strom up to 1.39.0-beta.2 left them: no answer kept (no hook after the tool), image 10 said held back
+    const file = path.join(w.cwd, ".strom", "browser-saves.json");
+    type Rec = { n: number; held?: boolean; answers?: boolean; answer?: unknown };
+    const recs = () => JSON.parse(fs.readFileSync(file, "utf8")) as Rec[];
+    fs.writeFileSync(file, JSON.stringify(recs().map(({ answers: _a, answer: _b, ...r }) => (r.n === 10 ? { ...r, held: true } : r))));
+    aMinuteOn(w);
+    const was = JSON.stringify(recs());
+    const r = await w.ok(["media", "add", "--inbox", "--waiting", "--json"]);
+    assert.deepEqual(r.json.held, [], "nothing held back by the browser");
+    assert.deepEqual(r.json.unsaved.map((x: { image: number; answered: string }) => [x.image, x.answered]), [[10, ""]]);
+    const text = await w.ok(["media", "add", "--inbox", "--waiting"]);
+    assert.match(text.out, /⚠ image 10 \(T0001\): nothing of it came, and what its script answered is not known \(given by the strom before\)\. Navigate to its page once more/u);
+    assert.doesNotMatch(text.out, /download several files/u);
+    // decided as read: its record as the older strom left it (image 9 taken meanwhile)
+    assert.deepEqual(recs().find((x) => x.n === 10), (JSON.parse(was) as Rec[]).find((x) => x.n === 10));
+    // the wait as the older strom wrote it into the task: never said while its session saves the image once more
+    await w.ok(["task", "edit", "T1", "--on", "downloading several files from lhota.example to be allowed in the browser"]);
+    const shown = (await w.ok(["task", "show", "T1"])).out;
+    assert.doesNotMatch(shown, /download several files|downloading several files|with the user/u, "the person is not asked to allow downloads");
+    assert.match(shown, /waiting on snímky 10 knihy B0001 [^\n]*, ukládá je prohlížeč agenta z /u);
+    assert.match(shown, /\nwaits  images · the agent's own browser saves them in this task's session — nothing for the user; its script saved nothing of image 10: navigate to its page once more/u);
+    await w.ok(["session", "close", "--summary", "snímek 9", "--next", "snímek 10 B0001"]);
+    const back = (await w.ok(["task", "show", "T1", "--json"])).json.task;
+    assert.equal(back.state, "open");
+    assert.match(back.notes.at(-1).text, /image 10 of B0001 still to be saved through the browser/u);
+    const next = await w.ok(["task", "next", "--json"], { env: CLAUDE });
+    assert.equal(next.json.task?.id, "T0001");
+    // saved once more: a record of the new strom, nothing held of it
+    await w.ok(["session", "start", "T1"], { env: CLAUDE });
+    await w.ok(["media", "save", "T1", "--image", "10", "--at", PAGE(10)], { env: CLAUDE });
+    const ten = recs().find((x) => x.n === 10)!;
+    assert.equal(ten.held, undefined);
+    assert.equal(ten.answers, true);
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("an image the browser did hold back stays the person's: its script answered it saved (the tree's hook), or given to an agent without the hook — held, the task waits at the session's end (1130)", opts, async () => {
+  const { w } = await research();
+  try {
+    await w.ok(["session", "start", "T1"]);
+    await w.ok(["media", "save", "T1", "--image", "10", "--at", PAGE(10)], { env: CLAUDE });
+    await hook(w, "navigate", { url: PAGE(10), tabId: 7 }, "b1");
+    const ten = await hook(w, "javascript_tool", { action: "javascript_exec", text: saveCall("T0001", 10), tabId: 7 }, "b2");
+    // the script saved, its file held back by Chrome: none in the downloads folder
+    await hookAfter(w, { action: "javascript_exec", text: String(ten.updatedInput?.text), tabId: 7 }, "strom-result 10:200:51234", "b3");
+    // image 11 through an agent whose browser tool has no hook of the tree: no answer kept
+    await w.ok(["media", "save", "T1", "--image", "11", "--at", PAGE(11)]);
+    aMinuteOn(w);
+    const r = await w.ok(["media", "add", "--inbox", "--waiting", "--json"]);
+    assert.deepEqual(r.json.held.map((x: { image: number }) => x.image), [10, 11]);
+    assert.equal(r.json.unsaved, undefined);
+    const again = await w.ok(["media", "add", "--inbox", "--waiting", "--json"]);
+    assert.deepEqual(again.json.held.map((x: { image: number }) => x.image), [10, 11], "held still when read again");
+    await w.ok(["session", "close", "--summary", "snímky 10–11", "--next", "povolit stahování"]);
+    const t = (await w.ok(["task", "show", "T1", "--json"])).json.task;
+    assert.equal(t.state, "waiting");
   } finally {
     w.cleanup();
   }

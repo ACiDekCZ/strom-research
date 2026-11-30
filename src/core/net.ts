@@ -1457,6 +1457,34 @@ export function reserveSlots(stateDir: string, host: string, asked: ServicePace 
   }
 }
 
+/**
+ * Slots reserveSlots gave that the browser will not use (a batch of images stopped or cut short, spec 155 K6.1): given
+ * back to the shared state, so other sessions and strom's own requests have them. Only times still ahead, only those
+ * reserved (a time of another's reservation is never one of them: each is the exact one given); the last request's time
+ * goes back to the latest one left. How many were given back.
+ */
+export function releaseSlots(stateDir: string, host: string, times: number[], opts: { now?: () => number } = {}): number {
+  const now = opts.now ?? Date.now;
+  const file = stateFile(stateDir, host);
+  if (!times.length || !fs.existsSync(file)) return 0;
+  const release = acquireLock(`${file}.lock`, { owner: "strom net", waitMs: 10 * 60_000, staleMs: 10 * 60_000 });
+  try {
+    const t = now();
+    const s = hostState(stateDir, host, t);
+    const back = new Set(times.filter((x) => x > t));
+    if (!back.size) return 0;
+    const before = s.recent.length;
+    s.recent = s.recent.filter((x) => !back.has(x));
+    const freed = before - s.recent.length;
+    if (!freed) return 0;
+    if (s.last !== undefined && back.has(s.last)) s.last = Math.max(0, ...s.recent);
+    writeJson(file, s);
+    return freed;
+  } finally {
+    release();
+  }
+}
+
 /** What another program got from a host (the browser): a refusal leaves it alone as if strom had got it. */
 export function refusedBy(stateDir: string, host: string, status: number, now: () => number = Date.now): string | undefined {
   const ms = status === 401 || status === 403 ? REFUSED_MS : status === 429 ? COOL_OFF_MS : undefined;

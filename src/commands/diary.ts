@@ -8,7 +8,8 @@ import { lines } from "../cli/format.ts";
 import { ui, type UIKey } from "../cli/ui.ts";
 import { eventName, humanCost, humanDate, humanDay, humanPlace, statusName } from "../cli/human.ts";
 import { UsageError } from "../core/errors.ts";
-import { dayBefore, diary, localDay, parseDay, type DiaryDay, type DiaryEntry, type DiarySearch } from "../core/diary.ts";
+import { dayBefore, daysBetween, diary, localDay, parseDay, type DiaryDay, type DiaryEntry, type DiarySearch } from "../core/diary.ts";
+import { DIARY_SEARCH_LONGEST, diarySearch, searchWords } from "../core/diarysearch.ts";
 import { resolveResearch } from "./research.ts";
 import type { Who } from "../core/overview.ts";
 
@@ -82,16 +83,24 @@ register({
     "sentences; then each session — its task, its line, the books and images looked through, what came of it, its\n" +
     "summary whole and its next step. A session over midnight is its first day's. Only the days asked for are read.\n" +
     "--json: {days: [{day, sessions, tasksDone, tasksParked, persons, facts, costUsd?, summary: [sentences], about,\n" +
-    "entries: [{id, started, ended?, state, line, task?, about, searches, persons, facts, result, interrupted, summary?,\n" +
-    "next?, costUsd?}]}], from, to, line?, last?} — last: the last day with work, when the days asked for had none.",
+    "entries: [{id, started, ended?, state, line, task?, about, searches, persons, facts, sources, stories, result,\n" +
+    "interrupted, summary?, next?, costUsd?}]}], from, to, line?, last?, brief?} — last: the last day with work, when the\n" +
+    "days asked for had none; a fact's where (its record, book, archive, folio, image) and a family's partners; a waiting\n" +
+    "task's awaits (kind, book, pages, to). --brief: no sentences, summaries, next steps or findings (a long period).\n" +
+    "--search <text>: the people, facts, searches and tasks of the whole research that sessions added or worked on and\n" +
+    "whose words (names, places, archives, books, the text of a fact or task) hold it, the newest first, at most 50:\n" +
+    "--json {q, matches: [{day, entry, at, kind: person|fact|search|task, id, text, who?, partners?}], more?}.",
   group: "analysis",
   tree: true,
   options: [
     { name: "day", type: "string", value: "<YYYY-MM-DD|today|yesterday>", description: "the (last) day to show (default today)" },
     { name: "days", type: "string", value: "<n>", description: `how many days back from it (default 1, at most ${MAX_DAYS})` },
+    { name: "from", type: "string", value: "<YYYY-MM-DD>", description: "the first day of a period that ends with --day (instead of --days)" },
     { name: "line", type: "string", value: "<G…>", description: "only the sessions of this line of the research" },
+    { name: "brief", type: "boolean", description: "the days' counts, people, facts and searches only (no sentences, summaries or next steps)" },
+    { name: "search", type: "string", value: "<text>", description: "search the whole research: the days where a name, place, archive, book, fact or task is" },
   ],
-  examples: ["strom diary", "strom diary --day yesterday", "strom diary --days 7", "strom diary --day 2026-03-14 --line G0001", "strom diary --json"],
+  examples: ["strom diary", "strom diary --day yesterday", "strom diary --days 7", "strom diary --from 2026-01-01 --day 2026-03-31 --brief --json", "strom diary --day 2026-03-14 --line G0001", "strom diary --search Lhota", "strom diary --json"],
   run(ctx: Context, { opts }) {
     const tree = ctx.tree();
     const lang = ctx.uiLang();
@@ -101,11 +110,32 @@ register({
     const given = opts.day === undefined ? "today" : String(opts.day).trim().toLowerCase();
     const last = given === "today" ? today : given === "yesterday" ? dayBefore(today) : parseDay(given);
     if (!last) throw new UsageError(`--day must be a date YYYY-MM-DD, today or yesterday, not "${String(opts.day)}"`, { hint: "strom diary --day yesterday" });
-    const n = opts.days === undefined ? 1 : Number(opts.days);
-    if (!Number.isInteger(n) || n < 1 || n > MAX_DAYS) throw new UsageError(`--days must be a whole number from 1 to ${MAX_DAYS}`);
+    if (opts.search !== undefined) {
+      const q = String(opts.search).trim();
+      if (!searchWords(q).length || [...q].length > DIARY_SEARCH_LONGEST) throw new UsageError(`--search must hold a letter or a digit, at most ${DIARY_SEARCH_LONGEST} characters`, { hint: 'strom diary --search "Lhota"' });
+      const r = diarySearch(tree, q, lang);
+      const head = ui(lang, "ui.diary.search.title", { name: tree.config.name, q: r.q });
+      if (!r.matches.length) return { text: lines(head, ui(lang, "ui.diary.search.none")), data: r };
+      const out = [head, ""];
+      for (const m of r.matches) out.push(`${dayText(m.day, lang)} · ${ui(lang, `ui.diary.search.${m.kind}` as UIKey)}: ${m.text}${m.kind === "person" && m.who ? ` [${m.who.id}]` : ""}`);
+      if (r.more) out.push("", ui(lang, "ui.diary.search.more", { n: r.matches.length }));
+      return { text: lines(...out), data: r };
+    }
+    let days: string[];
+    if (opts.from !== undefined) {
+      if (opts.days !== undefined) throw new UsageError("--from or --days, not both", { hint: "strom diary --from 2026-01-01 --day 2026-01-31" });
+      const from = parseDay(String(opts.from));
+      if (!from) throw new UsageError(`--from must be a date YYYY-MM-DD, not "${String(opts.from)}"`);
+      days = daysBetween(from, last, MAX_DAYS);
+      if (!days.length || days.length > MAX_DAYS) throw new UsageError(`--from must be on or before --day, at most ${MAX_DAYS} days`);
+    } else {
+      const n = opts.days === undefined ? 1 : Number(opts.days);
+      if (!Number.isInteger(n) || n < 1 || n > MAX_DAYS) throw new UsageError(`--days must be a whole number from 1 to ${MAX_DAYS}`);
+      days = Array.from({ length: n }, (_, i) => dayBefore(last, i));
+    }
+    const n = days.length;
     const line = opts.line === undefined ? undefined : resolveResearch(tree, String(opts.line)).id;
-    const days = Array.from({ length: n }, (_, i) => dayBefore(last, i));
-    const d = diary(tree, days, lang, line ? { line } : {});
+    const d = diary(tree, days, lang, { ...(line ? { line } : {}), ...(opts.brief ? { brief: true } : {}) });
     const title = d.line ? ui(lang, "ui.diary.title.line", { name: tree.config.name, line: d.line.name }) : ui(lang, "ui.diary.title", { name: tree.config.name });
     if (!d.days.length) {
       const none = n === 1 ? ui(lang, "ui.diary.none.day", { day: dayText(last, lang) }) : ui(lang, "ui.diary.none.days", { from: dayText(d.from, lang), to: dayText(d.to, lang) });

@@ -397,6 +397,48 @@ test("strom update while work goes on (spec 037): without a terminal needs-input
   assert.ok(!fs.existsSync(stableCli), "the stable's first folder, neither in use nor the one before, gone");
 });
 
+test("strom update while a run goes on with its version (found 2026-11-29: nothing said so): one sentence naming the research and the run's version, --json its work; the run's folder stays through the updates after it, neither in use nor the one before — gone once the run is dead", opts, () => {
+  const inst = new Install("run-stays");
+  inst.install("stable");
+  inst.ok(["setup", "--yes"]);
+  inst.ok(["init", "Lhotákovi"]);
+  const tree = inst.ok(["trees", "--json"]).json.trees.find((t: { name: string }) => t.name === "Lhotákovi").root as string;
+  const stableCli = path.join(inst.root, `app-${STABLE}`, "dist", "cli.js");
+  writeShim(tree, inst.env, { command: process.execPath, args: [stableCli] });
+  const leave = enterWorker(tree, "run", "strom run", STABLE);
+  const beta = { STROM_RELEASES_API: rel.list, STROM_RELEASE_DOWNLOAD: `file://${rel.download}` };
+  const stable = { STROM_DOWNLOAD_BASE: `file://${rel.stable}` };
+  try {
+    const said = inst.ok(["update", "--channel", "beta", "--yes", "--now"], { env: beta });
+    assert.ok(said.out.includes(`Work under way in the research "Lhotákovi" (a run of tasks) goes on with version ${STABLE} until it is started again.`), said.out);
+    // back to the run's own version: nothing goes on with another one
+    const same = inst.ok(["update", "--channel", "stable", "--yes", "--now", "--json"], { env: stable });
+    assert.equal(same.json.work, undefined, "the run's version is the one installed");
+    assert.equal(inst.info().app, `app-${STABLE}_2`, "the run's folder never taken over");
+    // the update after that: the run's folder neither the one in use nor the one before, and it stays
+    const again = inst.ok(["update", "--channel", "beta", "--yes", "--now", "--json"], { env: beta });
+    assert.deepEqual(again.json.work, [{ tree: "Lhotákovi", versions: [STABLE], sessions: [], runs: 1, conversations: 0 }]);
+    assert.equal(inst.info().app, `app-${BETA}_2`);
+    assert.equal(inst.info().previous, `app-${STABLE}_2`);
+    assert.ok(fs.existsSync(stableCli), "the run's folder stays while it works");
+    assert.ok(!fs.existsSync(path.join(inst.root, `app-${BETA}`)), "a folder nobody uses goes");
+    const call = spawnSync(path.join(tree, ".strom", "bin", "strom"), ["--version", "--json"], { env: inst.env, encoding: "utf8" });
+    assert.deepEqual(JSON.parse(call.stdout), { version: STABLE }, "the run's calls go on with its version");
+  } finally {
+    leave();
+  }
+  // the run died (its lock left behind, the shim still naming its folder): nobody uses that folder — the next update
+  // removes it (and takes its name again for the version it installs), nothing said
+  const gone = spawnSync(process.execPath, ["-e", ""]).pid;
+  fs.writeFileSync(path.join(tree, ".strom", "workers", "run.json"), JSON.stringify({ pid: gone, host: os.hostname(), at: new Date().toISOString(), owner: "strom run", version: STABLE }));
+  const mark = path.join(inst.root, `app-${STABLE}`, "the-run-was-here");
+  fs.writeFileSync(mark, "");
+  const after = inst.ok(["update", "--channel", "stable", "--yes", "--json"], { env: stable });
+  assert.equal(after.json.work, undefined);
+  assert.equal(inst.info().app, `app-${STABLE}`, "the dead run's folder removed, its name free");
+  assert.ok(!fs.existsSync(mark), "a dead run's folder goes");
+});
+
 test("from the beta back to a release before 1.25 (no stromLayout: it knows only app/; found 2026-11-02 — 1.24.0 ran from app-1.24.0/, took itself for npm's, and strom update --channel beta did nothing): the whole release in app/, install.json without app; from it back to the beta into a folder of its own", opts, () => {
   // the stable release made one before 1.25: its package.json says nothing of the versions' folders
   const old = path.join(dir, "releases-old", `v${STABLE}`);
@@ -652,8 +694,9 @@ test("the Strom app's two copies against a stable and a beta strom (the beta a s
         // sort.confirm likewise, spec 102 U8, and sort.confirm.app with run.confirm, spec 123 P2: test/cli/sort-confirm.test.ts;
         // finds and finds.person only where an agent works, spec 094: test/cli/phone-finds.test.ts; house.import and
         // house.request likewise, spec 030, and house.chat with house.story, spec 145: test/cli/houses-bridge.test.ts; health.ai and audit.decide only where an agent
-        // works, spec 091: test/cli/health.test.ts; diary likewise, spec 142: test/cli/diary.test.ts)
-        const gated = new Set(["origin.ids", "citations.main", "citations.remove", "material.sort", "material.decided", "name-status", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sort.confirm", "sort.confirm.app", "run.confirm", "finds", "finds.person", "house.import", "house.request", "house.chat", "house.story", "health.ai", "audit.decide", "diary"]);
+        // works, spec 091: test/cli/health.test.ts; diary likewise, spec 142: test/cli/diary.test.ts, and diary.range with
+        // diary.search: test/cli/diary-data.test.ts)
+        const gated = new Set(["origin.ids", "citations.main", "citations.remove", "material.sort", "material.decided", "name-status", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sort.confirm", "sort.confirm.app", "run.confirm", "finds", "finds.person", "house.import", "house.request", "house.chat", "house.story", "health.ai", "audit.decide", "diary", "diary.range", "diary.search"]);
         const noIds = (l: readonly string[]) => l.filter((f) => !gated.has(f));
         // the devices of the home network by devices.mode, on by default (spec 094 K3.11): test/cli/devices-quiet.test.ts
         const device = (f: string) => f.startsWith("device.");

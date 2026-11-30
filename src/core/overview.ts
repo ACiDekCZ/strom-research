@@ -214,11 +214,16 @@ const RECORD_OF: Record<string, string[]> = {
   MARR: ["marriage"],
 };
 
-export function cardFact(tree: Tree, e: Event): CardFact {
-  // The record of the fact itself (a baptism for a birth, not the age at a marriage), else one that knew it first hand, else the first.
+/** The record a fact rests on: the record of the fact itself (a baptism for a birth, not the age at a marriage), else one that knew it first hand, else the first cited. */
+export function factRecord(tree: Tree, e: Event): Source | undefined {
   const cited = e.citations.map((c) => ({ c, src: tree.get<Source>(c.source) }));
   const own = RECORD_OF[e.kind] ?? [];
-  const source = (cited.find(({ src }) => src && own.includes(src.kind)) ?? cited.find(({ c, src }) => informationOf(src, c) === "primary") ?? cited[0])?.src?.title;
+  const src = (cited.find(({ src }) => src && own.includes(src.kind)) ?? cited.find(({ c, src }) => informationOf(src, c) === "primary") ?? cited[0])?.src;
+  return src?.type === "source" ? src : undefined;
+}
+
+export function cardFact(tree: Tree, e: Event): CardFact {
+  const source = factRecord(tree, e)?.title;
   return {
     id: e.id,
     kind: e.kind,

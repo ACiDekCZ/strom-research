@@ -339,7 +339,7 @@ export const PHRASES = {
   "wait.group.stories": "Stories",
   "wait.group.connectors": "Downloaders",
   "browser.wait": "images {images} of {book}, saved by the agent's browser from {url}",
-  "browser.save.other": "the browser's tab shows another image than {n} ({url}), nothing was saved",
+  "browser.save.other": "the browser's tab shows another image than {n}, nothing was saved",
   "browser.wait.held": "downloading several files from {host} to be allowed in the browser — in the profile the agent works in, once (the icon at the right end of the address bar): the browser held back image {n} of {book}, saved by the agent from {url} (images {images})",
   "browser.wait.stopped": "saving through the agent's browser stopped at image {n} of {book}: the agent's session ended — the next session goes on with it; or images {images} to be saved by hand from {url} into the task's folder",
   "retry.held": "the browser held back the downloads from {host} — downloading several files to be allowed in the profile the agent works in (the icon at the right end of the address bar), then back to the agent",

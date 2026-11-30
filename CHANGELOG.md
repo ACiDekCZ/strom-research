@@ -7,7 +7,7 @@ The changes of each version in short. The full notes and the install lines are o
 
 ## 1.39.0
 
-*In preparation: the betas up to 1.39.0-beta.2. The section is complete with the release.*
+*In preparation: the betas up to 1.39.0-beta.3. The section is complete with the release.*
 
 - **The research's diary:** `strom diary` says day by day, newest first, what the research worked on: each day its
   sessions, tasks done and put aside, new people and facts and its cost, and right under it what was found that day in
@@ -26,6 +26,38 @@ The changes of each version in short. The full notes and the install lines are o
   opens a page; several connected, none of them on this computer: the person is asked once which, and the answer is
   kept for this computer (`browser.name`). The agent also saves each image faster and more economically: it no longer
   writes strom's whole saving script out again for every image; the archive's pace stays the same.
+- **The diary in the menu:** the look through the family tree has the research's diary too, today's as `strom diary`
+  gives it.
+- **More in the diary, and a search in it:** each fact says where it was found (the record, its book and archive,
+  folio and image), a family's fact names both partners, a merged person's facts are on the one they were merged into,
+  a waiting task says what it waits for (the images of which book, a letter, the family), and each session lists the
+  sources and stories it added. `strom diary --from <day>` gives a period (the bridge up to 92 days at once), `--brief`
+  only the counts, people, facts and searches; `strom diary --search <text>` searches the whole research — names,
+  places, archives, books, the words of a fact or a task — and says the day and the session of the 50 newest matches.
+  The bridge gives the same to the Strom app (`GET diary/search`), and the history of changes of a period
+  (`GET log?since=&until=`), saying when the period holds more than it gives.
+- **An image whose saving gave nothing:** when the script saving an image through the agent's browser answers that
+  nothing was saved (the tab showed another image, or the browser held its answer back), the agent saves that image once
+  more — the task no longer waits for downloads to be allowed; a session ending returns the task to the queue with the
+  images left. A save given again leaves out the images registered already and says so. An image the version before
+  said held back by the browser without knowing what its script answered is taken the same way: the agent's to save once
+  more, no longer the person's to allow.
+- **Several images with one address:** `strom media save --image 1-4` with one address without `{n}` says the exact
+  forms (one `--at` for each image, or `{n}` where the image's number is); `--recordset` only when strom asks which book.
+- **Images in batches strom paces:** through the agent's browser, a range of images in a row
+  (`strom media save --image 2-80`) is saved in batches: the agent opens the first image's page once and repeats one
+  short call, and strom loads each further image's page inside the archive's own tab at the time it reserved for it —
+  the archive's pace stays as it was (at least 5 s between images, a pause after 20, at most 120 an hour), shared with
+  every other session and research of the computer, and time not used is given back. The first image of a book goes
+  alone to try that saving works there, then batches of 5, 10 and 20; after any problem one image at a time until three
+  came in a row. The archive's refusal, its request to slow down, its check whether a person is there or a login stops
+  everything at once. Chrome saves one file of a page by itself: the files of a batch it held back are said right after
+  the first batch, with the permission the person gives once for the archive (several downloads). An archive whose
+  pages do not open inside its own tab, other agents and short ranges go one image at a time as before. A page that goes to
+  another site meanwhile (an expired login, a check elsewhere) ends the batch: one image at a time until three came,
+  the archive never taken as one whose pages do not open inside its tab. Several images held back are said in one line, with one command for all of them once allowed.
+- **`strom update` while a run goes on:** says in which research the run goes on with the version before until it
+  starts again; that version stays installed until the run ends.
 
 ## 1.38.0
 

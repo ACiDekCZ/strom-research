@@ -207,6 +207,31 @@ test("an archive keeps no diary of research", opts, async () => {
   w.cleanup();
 });
 
+test("the menu: the diary among the ways to look through the family tree, last — the numbers a person knows stay", { skip: !hasGit || process.platform === "win32" }, async () => {
+  const w = new World();
+  try {
+    await at(28, 13, 0, async () => {
+      await w.withTree("Lhotákovi");
+      await w.ok(["research", "new", "Předci Žofie Lhotákové", "--new-person", "Žofie /Lhotáková/", "--sex", "F", "--born", "ABT 1890"]);
+    });
+    await at(28, 14, 0, async () => {
+      await w.ok(["session", "start"]);
+      await w.ok(["event", "add", "P0001", "OCCU", "--value", "švadlena", "--date", "1910"]);
+      await w.ok(["session", "close", "--continue", "--summary", "Povolání ze sčítání.", "--next", "křest"]);
+    });
+    // 5 look through · 9 the diary · Enter · 0 back · 0 quit
+    const r = await at(28, 16, 0, () => w.ok([], { tty: true, answers: ["5", "9", "", "0", "0"] }));
+    const items = ["Přehled výzkumu", "Co je nového", "Co agent udělá dál", "Osoba", "Vývod předků", "Soubory s výsledky", "Návrat v čase", "Otevřít výzkum v aplikaci Strom", "Deník výzkumu"];
+    for (const [i, label] of items.entries()) assert.match(r.out, new RegExp(`\\[${i + 1}\\] {2}${label}`, "u"), label);
+    assert.match(r.out, /\[9\] {2}Deník výzkumu {2,}na čem se pracovalo, den po dni/u);
+    assert.match(r.out, /Deník výzkumu – Lhotákovi\n\n28\. 11\. – sezení: 1 /u);
+    assert.match(r.out, /\n {2}Zůstává otevřené: křest\.\n/u);
+    assert.match(r.out, /Na shledanou/);
+  } finally {
+    w.cleanup();
+  }
+});
+
 function ask(url: string): Promise<{ status: number; body: string }> {
   return new Promise((resolve, reject) => {
     const req = http.request(url, { agent: false, headers: { Origin: "https://beta.stromapp.info", "X-Strom-App-Version": "99.0.0" } }, (res) => {

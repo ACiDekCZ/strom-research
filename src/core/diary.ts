@@ -6,11 +6,13 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import type { Family, Person, RecordSet, Repository, Research, Search, Session, Task } from "./model.ts";
+import type { Event, Family, House, Person, RecordSet, Repository, Research, Search, Session, Source, Task } from "./model.ts";
 import { opsOfFile, type Op, type Tree } from "./tree.ts";
-import { cardFact, facts, ownerName, who, type CardFact, type Who } from "./overview.ts";
+import { cardFact, factRecord, facts, ownerName, who, type CardFact, type Who } from "./overview.ts";
 import { costPartial, sessionCost } from "./session.ts";
 import { aboutPeople } from "./directions.ts";
+import { waitKindOf, type WaitKind } from "./waitkind.ts";
+import { waitTarget } from "./books.ts";
 import { eventName, humanDate, humanTask } from "../cli/human.ts";
 import { ui } from "../cli/ui.ts";
 
@@ -33,10 +35,54 @@ export interface DiarySearch {
   findings: string[];
 }
 
+/**
+ * Where a fact was found (Q1): the record it rests on (S…, as fact.source names it) — its book (B…) and archive (R…) by
+ * name, its folio and image as the record gives them. Optional: none when the fact cites no record.
+ */
+export interface DiaryWhere {
+  source: string;
+  book?: string;
+  bookId?: string;
+  archive?: string;
+  archiveId?: string;
+  folio?: string;
+  image?: string;
+}
+
 export interface DiaryFact {
+  /** The person (P…) or family (F…) whose fact it is now: one merged into another since, the one it was merged into. */
   owner: string;
   name: string;
   fact: CardFact;
+  where?: DiaryWhere;
+  /** A family's fact: its partners (the people, as links). */
+  partners?: Who[];
+}
+
+/**
+ * What the session's task waits for (Q2), while it still waits: its kind (core/waitkind.ts: images, letter, family,
+ * web, check, permission, other; browser: the agent's browser), the book and the images (pages) it waits for, whom.
+ */
+export interface DiaryAwaits {
+  kind: WaitKind | "browser";
+  book?: string;
+  bookId?: string;
+  pages?: string;
+  to?: string;
+}
+
+/** A source the session added (D2). */
+export interface DiarySource {
+  id: string;
+  title: string;
+}
+
+/** A story the session wrote (D2): of a person (P…), a family (F…) or a house (H…); about: whom it tells of. */
+export interface DiaryStory {
+  id: string;
+  title: string;
+  status: "draft" | "final";
+  about?: Who[];
 }
 
 export interface DiaryEntry {
@@ -46,12 +92,15 @@ export interface DiaryEntry {
   state: Session["state"];
   /** The line of the research it worked on; null: none (an older research, a conversation of the whole tree). */
   line: { id: string; name: string } | null;
-  task?: { id: string; what: string; outcome: DiaryOutcome };
+  task?: { id: string; what: string; outcome: DiaryOutcome; awaits?: DiaryAwaits };
   /** Whom its task was about. */
   about: Who[];
   searches: DiarySearch[];
   persons: Who[];
   facts: DiaryFact[];
+  /** The sources it added and the stories it wrote (D2). */
+  sources: DiarySource[];
+  stories: DiaryStory[];
   result: DiaryResult;
   /** Closed with no summary: its agent stopped (strom session close --interrupted, a run ended). */
   interrupted: boolean;
@@ -72,6 +121,8 @@ export interface DiaryDay {
   tasksParked: number;
   persons: number;
   facts: number;
+  sources: number;
+  stories: number;
   costUsd?: number;
   costPartial?: true;
   readersUsd?: number;
@@ -90,6 +141,8 @@ export interface Diary {
   line?: { id: string; name: string };
   /** The last day with work before the days asked for, when none of them had any. */
   last?: string;
+  /** Asked brief (D1, ?brief=1): no sentences of the days, no session's summary or next step, no search's findings. */
+  brief?: true;
 }
 
 /** A day on this computer's clock (YYYY-MM-DD) of a moment. */
@@ -199,7 +252,7 @@ function lastWorkDay(tree: Tree, before: number, line: string | undefined): stri
  * The diary of these days (local, YYYY-MM-DD, any order): the days with work, the newest first; of one line only when
  * given. `lang`: the language of the texts (the task, the summary of the day).
  */
-export function diary(tree: Tree, days: string[], lang: string, opts: { line?: string } = {}): Diary {
+export function diary(tree: Tree, days: string[], lang: string, opts: { line?: string; brief?: boolean } = {}): Diary {
   const wanted = [...new Set(days)].sort().reverse();
   const reader = new OpsReader(tree.dataDir);
   for (const day of wanted) reader.span(dayStart(day), dayStart(dayBefore(day, -1)));
@@ -234,11 +287,82 @@ export function diary(tree: Tree, days: string[], lang: string, opts: { line?: s
   const lineRec = opts.line ? tree.get<Research>(opts.line) : undefined;
   const from = wanted.at(-1) ?? "";
   return {
-    days: out,
+    days: opts.brief ? out.map(briefDay) : out,
     from,
     to: wanted[0] ?? "",
     ...(lineRec ? { line: { id: lineRec.id, name: lineRec.name } } : {}),
     ...(!out.length && from ? ((last) => (last ? { last } : {}))(lastWorkDay(tree, dayStart(from), opts.line)) : {}),
+    ...(opts.brief ? { brief: true as const } : {}),
+  };
+}
+
+/** A day brief (D1): its counts, people, facts, searches and waits — no sentences, no session's summary, next step or a search's findings. */
+function briefDay(d: DiaryDay): DiaryDay {
+  return {
+    ...d,
+    summary: [],
+    entries: d.entries.map(({ summary: _s, next: _n, ...e }) => ({ ...e, searches: e.searches.map((q) => ({ ...q, findings: [] })) })),
+  };
+}
+
+/** The record a merged one lives on in (Q3): followed through each merge since; none, when that one was taken back. */
+export function liveOwner(tree: Tree, id: string): Person | Family | undefined {
+  let r = tree.get<Person | Family>(id);
+  for (let i = 0; r?.mergedInto && i < 16; i++) r = tree.get<Person | Family>(r.mergedInto);
+  return r && !r.retracted && (r.type === "person" || r.type === "family") ? r : undefined;
+}
+
+/** A family's partners as links (Q4). */
+export function partnersOf(tree: Tree, f: Family): Who[] {
+  return f.partners.flatMap((id) => ((p) => (p?.type === "person" && !p.retracted ? [who(p)] : []))(tree.get<Person>(id)));
+}
+
+/** Where a fact was found (Q1): the record it rests on, its book and archive, folio and image. */
+export function whereOf(tree: Tree, e: Event): DiaryWhere | undefined {
+  const src = factRecord(tree, e);
+  if (!src) return undefined;
+  return whereOfSource(tree, src);
+}
+
+export function whereOfSource(tree: Tree, src: Source): DiaryWhere {
+  const book = src.recordset ? tree.get<RecordSet>(src.recordset) : undefined;
+  const repoId = src.repository ?? (book?.type === "recordset" ? book.repository : undefined);
+  const archive = repoId ? tree.get<Repository>(repoId) : undefined;
+  return {
+    source: src.id,
+    ...(book?.type === "recordset" ? { book: book.title.normalize("NFC"), bookId: book.id } : src.callNumber ? { book: src.callNumber.normalize("NFC") } : {}),
+    ...(archive?.type === "repository" ? { archive: archive.name.normalize("NFC"), archiveId: archive.id } : {}),
+    ...(src.folio ? { folio: src.folio } : {}),
+    ...(src.image ? { image: src.image } : {}),
+  };
+}
+
+/** What a task waits for (Q2), while it waits. */
+function awaitsOf(tree: Tree, t: Task): DiaryAwaits | undefined {
+  if (t.state !== "waiting") return undefined;
+  if (t.awaitsBrowser && !t.awaits) return { kind: "browser" };
+  const kind = waitKindOf(t);
+  const set = t.awaits ? tree.get<RecordSet>(t.awaits.recordset) : waitTarget(tree, t);
+  const book = set?.type === "recordset" ? set : undefined;
+  return {
+    kind,
+    ...(book ? { book: book.title.normalize("NFC"), bookId: book.id } : {}),
+    ...(t.awaits?.images ? { pages: t.awaits.images } : {}),
+    ...(t.wait?.to ? { to: t.wait.to.normalize("NFC") } : {}),
+  };
+}
+
+/** A story's title: its own, else whose it is. */
+function storyOf(tree: Tree, id: string): DiaryStory | undefined {
+  const r = tree.get<Person | Family | House>(id);
+  if (!r || r.retracted || !r.story) return undefined;
+  if (r.type === "house") return { id, title: (r.story.title ?? r.name ?? r.house).normalize("NFC"), status: r.story.status };
+  if (r.type !== "person" && r.type !== "family") return undefined;
+  return {
+    id,
+    title: (r.story.title ?? ownerName(tree, id)).normalize("NFC"),
+    status: r.story.status,
+    about: r.type === "person" ? [who(r)] : partnersOf(tree, r),
   };
 }
 
@@ -263,14 +387,26 @@ function entryOf(tree: Tree, s: Session, ops: Op[], lang: string): DiaryEntry {
   const searches: DiarySearch[] = [];
   const persons: Who[] = [];
   const found: DiaryFact[] = [];
+  const sources: DiarySource[] = [];
+  const stories: DiaryStory[] = [];
   const seen = new Set<string>();
-  const addFacts = (owner: Person | Family, events: string[] | undefined) => {
+  // the facts of a record merged into another since (Q3): that one's now, the same facts (a merge keeps their IDs)
+  const addFacts = (id: string, events: string[] | undefined) => {
+    const owner = liveOwner(tree, id);
+    if (!owner) return;
     for (const e of facts(owner.events)) {
       if (events && !events.includes(e.id)) continue;
       const key = `${owner.id} ${e.id}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      found.push({ owner: owner.id, name: ownerName(tree, owner.id), fact: cardFact(tree, e) });
+      const where = whereOf(tree, e);
+      found.push({
+        owner: owner.id,
+        name: ownerName(tree, owner.id),
+        fact: cardFact(tree, e),
+        ...(where ? { where } : {}),
+        ...(owner.type === "family" ? { partners: partnersOf(tree, owner) } : {}),
+      });
     }
   };
   for (const o of ops) {
@@ -281,14 +417,19 @@ function entryOf(tree: Tree, s: Session, ops: Op[], lang: string): DiaryEntry {
       if (q?.type === "search" && !q.retracted && !searches.some((x) => x.id === q.id)) searches.push(searchOf(tree, q));
     } else if (o.op === "person.add" || o.op === "family.add") {
       const r = tree.get<Person | Family>(first);
-      if (!r || r.retracted || (r.type !== "person" && r.type !== "family")) continue;
-      if (r.type === "person" && !r.mergedInto && !persons.some((p) => p.id === r.id)) persons.push(who(r));
+      if (!r || (r.type !== "person" && r.type !== "family")) continue;
+      if (r.type === "person" && !r.retracted && !r.mergedInto && !persons.some((p) => p.id === r.id)) persons.push(who(r));
       // the facts it came in with, as its operation names them ("+P0001 Jan /Novák/ · E0001 BIRT …"): not those added later
       const named = o.summary.match(/(?<![\p{L}\p{M}\p{N}])E\d{4,}(?![\p{L}\p{M}\p{N}])/gu);
-      addFacts(r, named ?? []);
+      addFacts(r.id, named ?? []);
     } else if (o.op === "event.add") {
-      const r = tree.get<Person | Family>(first);
-      if (r && !r.retracted && (r.type === "person" || r.type === "family")) addFacts(r, rest.filter((x) => /^E\d+$/u.test(x)));
+      addFacts(first, rest.filter((x) => /^E\d+$/u.test(x)));
+    } else if (o.op === "source.add") {
+      const src = tree.get<Source>(first);
+      if (src?.type === "source" && !src.retracted && !sources.some((x) => x.id === src.id)) sources.push({ id: src.id, title: src.title.normalize("NFC") });
+    } else if (o.op === "story.set" && !stories.some((x) => x.id === first)) {
+      const story = storyOf(tree, first);
+      if (story) stories.push(story);
     }
   }
   const waitsImages = outcome === "waiting" && !!task?.awaits;
@@ -308,12 +449,14 @@ function entryOf(tree: Tree, s: Session, ops: Op[], lang: string): DiaryEntry {
     ...(s.ended ? { ended: s.ended } : {}),
     state: s.state,
     line: line ? { id: line.id, name: line.name } : null,
-    ...(task ? { task: { id: task.id, what: human(task.what), outcome: outcome! } } : {}),
+    ...(task ? { task: { id: task.id, what: human(task.what), outcome: outcome!, ...(outcome === "waiting" ? ((a) => (a ? { awaits: a } : {}))(awaitsOf(tree, task)) : {}) } } : {}),
     // whom it was about: its task's people; a session without a task, its line's person (the line's focus)
     about: aboutPeople(tree, task ? task.subject : line?.focus ? [line.focus] : []).flatMap((id) => ((p) => (p?.type === "person" && !p.retracted ? [who(p)] : []))(tree.get<Person>(id))),
     searches,
     persons,
     facts: found,
+    sources,
+    stories,
     result,
     interrupted: s.state === "interrupted" || (s.state === "closed" && !s.summary && s.endedBy !== undefined),
     ...(s.summary ? { summary: human(s.summary) } : {}),
@@ -362,6 +505,8 @@ function dayOf(day: string, entries: DiaryEntry[], opsOf: (id: string) => Op[] |
     tasksParked: count("task.park"),
     persons: persons.size,
     facts: allFacts.size,
+    sources: new Set(entries.flatMap((e) => e.sources.map((x) => x.id))).size,
+    stories: new Set(entries.flatMap((e) => e.stories.map((x) => x.id))).size,
     ...(costs.length ? { costUsd: cents(costs.reduce((sum, e) => sum + e.costUsd!, 0)) } : {}),
     ...(entries.some((e) => e.costPartial) ? { costPartial: true as const } : {}),
     ...(readers > 0 ? { readersUsd: cents(readers) } : {}),
@@ -390,7 +535,7 @@ const cut = (text: string, max: number) => {
 };
 
 /**
- * The day in three to five sentences, put together from what the day recorded (K3.1, no AI): whom the work was
+ * The day in two to four sentences, put together from what the day recorded (K3.1, no AI): whom the work was
  * about, what was found (the new people, a few facts), what was looked for in vain, what stays open (the next step of
  * each line's last session, the scans waited for).
  */
@@ -418,12 +563,22 @@ function daySummary(d: Omit<DiaryDay, "summary">, persons: Who[], found: DiaryFa
   return out.map((s) => s.normalize("NFC"));
 }
 
-/** The most days the bridge's GET diary gives at once. */
+/** The most days the bridge's GET diary gives at once by ?days=. */
 export const DIARY_DAYS_MAX = 31;
+/** The longest period ?from=&to= asks for (D1): a quarter. */
+export const DIARY_RANGE_MAX = 92;
+
+/** The local days from `from` to `to` (YYYY-MM-DD), the newest first; [] when `to` is before `from`. */
+export function daysBetween(from: string, to: string, max = Infinity): string[] {
+  const out: string[] = [];
+  for (let d = to; d >= from && out.length <= max; d = dayBefore(d)) out.push(d);
+  return out;
+}
 
 /**
  * The diary as the Strom app asks the bridge for it (GET <token>/diary, feature diary): ?day=YYYY-MM-DD (else today on
- * this computer), ?days=1…31 (else 1), ?line=G…, ?lang= (else the research language) — the same as strom diary --json.
+ * this computer), ?days=1…31 (else 1), or ?from=YYYY-MM-DD (&to=, else ?day=, else today) a period of at most
+ * DIARY_RANGE_MAX days; ?line=G…, ?brief=1, ?lang= (else the research language) — the same as strom diary --json.
  * An archive, a research waiting for its agent: no days (nothing of an agent's work is said there).
  */
 export function diaryAsked(tree: Tree, q: URLSearchParams, archive: boolean, now = Date.now()): { code: number; body: unknown } {
@@ -431,12 +586,24 @@ export function diaryAsked(tree: Tree, q: URLSearchParams, archive: boolean, now
   const today = localDay(now);
   const day = q.get("day") === null ? today : parseDay(q.get("day")!);
   if (!day) return bad("?day=YYYY-MM-DD (today when not given)", "diary.day");
-  const said = q.get("days");
-  const n = said === null ? 1 : /^\d{1,2}$/u.test(said) ? Number(said) : NaN;
-  if (!(n >= 1 && n <= DIARY_DAYS_MAX)) return bad(`?days=1…${DIARY_DAYS_MAX} (1 when not given)`, "diary.days");
+  let days: string[];
+  if (q.get("from") !== null || q.get("to") !== null) {
+    const from = q.get("from") === null ? undefined : parseDay(q.get("from")!);
+    const to = q.get("to") === null ? day : parseDay(q.get("to")!);
+    if (!from || !to) return bad("?from=YYYY-MM-DD&to=YYYY-MM-DD (to: ?day=, else today)", "diary.range");
+    if (q.get("days") !== null) return bad("?days= or ?from=&to=, not both", "diary.range");
+    if (q.get("day") !== null && q.get("to") !== null && day !== to) return bad("?day= or ?to=, not both", "diary.range");
+    days = daysBetween(from, to, DIARY_RANGE_MAX);
+    if (!days.length || days.length > DIARY_RANGE_MAX) return bad(`?from= on or before ?to=, at most ${DIARY_RANGE_MAX} days`, "diary.range");
+  } else {
+    const said = q.get("days");
+    const n = said === null ? 1 : /^\d{1,2}$/u.test(said) ? Number(said) : NaN;
+    if (!(n >= 1 && n <= DIARY_DAYS_MAX)) return bad(`?days=1…${DIARY_DAYS_MAX} (1 when not given)`, "diary.days");
+    days = Array.from({ length: n }, (_, i) => dayBefore(day, i));
+  }
+  const brief = q.get("brief") === "1";
   const line = q.get("line") ?? undefined;
   if (line !== undefined && tree.get<Research>(line)?.type !== "research") return { code: 404, body: { error: `no line ${line}`, code: "diary.line" } };
-  if (archive) return { code: 200, body: { days: [], from: dayBefore(day, n - 1), to: day } };
-  const days = Array.from({ length: n }, (_, i) => dayBefore(day, i));
-  return { code: 200, body: diary(tree, days, q.get("lang") ?? tree.lang, line ? { line } : {}) };
+  if (archive) return { code: 200, body: { days: [], from: days.at(-1)!, to: days[0]!, ...(brief ? { brief: true } : {}) } };
+  return { code: 200, body: diary(tree, days, q.get("lang") ?? tree.lang, { ...(line ? { line } : {}), ...(brief ? { brief } : {}) }) };
 }

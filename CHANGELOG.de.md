@@ -7,7 +7,7 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
 
 ## 1.39.0
 
-*In Vorbereitung: die Betas bis 1.39.0-beta.2. Der Abschnitt ist mit dem Release vollständig.*
+*In Vorbereitung: die Betas bis 1.39.0-beta.3. Der Abschnitt ist mit dem Release vollständig.*
 
 - **Das Tagebuch der Forschung:** `strom diary` zeigt Tag für Tag, das Neueste oben, woran die Forschung gearbeitet
   hat: für jeden Tag die Sitzungen, erledigte und zurückgestellte Aufgaben, neue Personen und Angaben und die Kosten,
@@ -29,6 +29,44 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   bleibt für diesen Computer gespeichert (`browser.name`). Jedes Bild speichert der Agent zudem schneller und
   sparsamer: Das ganze Speicherskript von strom schreibt er nicht mehr für jedes Bild neu aus; das Tempo des Archivs
   bleibt gleich.
+- **Das Tagebuch im Menü:** das Durchsehen des Stammbaums bietet auch das Tagebuch der Forschung, den heutigen Tag so,
+  wie ihn `strom diary` gibt.
+- **Mehr im Tagebuch und eine Suche darin:** jede Angabe sagt, wo sie gefunden wurde (der Eintrag, sein Buch und
+  Archiv, Folio und Bild), eine Angabe einer Familie nennt beide Partner, die Angaben einer zusammengeführten Person
+  stehen bei der, in die sie zusammengeführt wurde, eine wartende Aufgabe sagt, worauf sie wartet (die Bilder welches
+  Buches, ein Brief, die Familie), und jede Sitzung nennt die Quellen und Geschichten, die sie hinzugefügt hat.
+  `strom diary --from <Tag>` gibt einen Zeitraum (die Brücke bis zu 92 Tage auf einmal), `--brief` nur die Zahlen,
+  Personen, Angaben und Suchen; `strom diary --search <Text>` durchsucht die ganze Forschung – Namen, Orte, Archive,
+  Bücher, die Worte einer Angabe oder Aufgabe – und nennt bei den 50 neuesten Treffern den Tag und die Sitzung. Die
+  Brücke gibt dasselbe der App Strom (`GET diary/search`) und auch die Geschichte der Änderungen eines Zeitraums
+  (`GET log?since=&until=`), mit dem Hinweis, wenn der Zeitraum mehr enthält, als sie gibt.
+- **Ein Bild, dessen Speichern nichts ergab:** antwortet das Skript, das ein Bild über den Browser des Agenten speichert,
+  dass nichts gespeichert wurde (der Tab zeigte ein anderes Bild, oder der Browser hielt die Antwort zurück), speichert
+  der Agent dieses Bild noch einmal – die Aufgabe wartet nicht mehr darauf, dass Downloads erlaubt werden; das Ende einer
+  Sitzung gibt die Aufgabe mit den übrigen Bildern in die Warteschlange zurück. Ein erneut aufgerufenes Speichern lässt
+  bereits erfasste Bilder aus und sagt es. Ebenso gilt ein Bild, von dem die Vorversion sagte, der Browser habe es
+  zurückgehalten, ohne zu wissen, was das Skript antwortete: Der Agent speichert es noch einmal, auf erlaubte Downloads
+  wird nicht gewartet.
+- **Mehrere Bilder mit einer Adresse:** `strom media save --image 1-4` mit einer Adresse ohne `{n}` nennt die genauen
+  Formen (ein `--at` für jedes Bild, oder `{n}` dort, wo die Nummer des Bildes steht); `--recordset` nur, wenn strom
+  nach dem Buch fragt.
+- **Bilder in Stapeln, die strom taktet:** Im Browser des Agenten wird eine Reihe aufeinanderfolgender
+  Bilder (`strom media save --image 2-80`) in Stapeln gespeichert: Der Agent öffnet die Seite des ersten Bildes einmal
+  und wiederholt einen kurzen Aufruf, und strom lädt die Seite jedes weiteren Bildes im Tab des Archivs zu der Zeit, die
+  es dafür reserviert hat – das Tempo des Archivs bleibt, wie es war (mindestens 5 s zwischen Bildern, eine Pause nach
+  20, höchstens 120 pro Stunde), gemeinsam mit allen anderen Sitzungen und Forschungen des Rechners, und nicht genutzte
+  Zeit wird zurückgegeben. Das erste Bild eines Buches geht allein, um zu prüfen, dass das Speichern dort funktioniert,
+  dann Stapel von 5, 10 und 20; nach jedem Problem ein Bild nach dem anderen, bis drei hintereinander kamen. Die
+  Ablehnung des Archivs, sein Wunsch nach langsamerem Tempo, seine Prüfung, ob ein Mensch da ist, oder eine Anmeldung
+  stoppt sofort alles. Chrome speichert von einer Seite eine Datei von selbst: Die Dateien eines Stapels, die es
+  zurückhielt, werden gleich nach dem ersten Stapel genannt, mit der Erlaubnis, die die Person dem Archiv einmal gibt
+  (mehrere Downloads). Ein Archiv, dessen Seiten sich nicht im eigenen Tab öffnen, andere Agenten und kurze Reihen gehen
+  wie bisher Bild für Bild. Eine Seite, die zwischendurch auf eine
+  andere Website geht (eine abgelaufene Anmeldung, eine Prüfung anderswo), beendet den Stapel: Bild für Bild, bis drei
+  kamen, und das Archiv gilt nie als eines, dessen Seiten sich nicht im eigenen Tab öffnen. Mehrere zurückgehaltene Bilder werden in einer Zeile genannt, mit einem Befehl für alle nach
+  der Erlaubnis.
+- **`strom update` während eines Laufs:** sagt, in welcher Forschung der Lauf mit der vorigen Version weitergeht, bis er
+  neu startet; diese Version bleibt installiert, bis der Lauf endet.
 
 ## 1.38.0
 

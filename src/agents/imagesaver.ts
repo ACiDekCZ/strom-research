@@ -16,6 +16,7 @@
 
 import { Settings } from "../core/config.ts";
 import { CHROME_TOOL_PREFIX, SAVE_PAGES_MAX } from "../core/browser.ts";
+import { BATCH_MAX } from "../core/browserbatch.ts";
 import type { Tree } from "../core/tree.ts";
 import { IMAGE_SAVER_FROM } from "./profiles.ts";
 
@@ -34,16 +35,23 @@ You are given a task (T…), its book (B…), the image numbers, the page of eac
 with {n} where the number goes), and whether they are saved once more (--again). You save and report;
 you never read the images, never write anything else to the research and decide nothing.
 
-1. \`strom media save <task> --image <numbers, at most ${SAVE_PAGES_MAX}> --recordset <book> --at <page>…\` (one --at
-   each, in their order, or one with {n}; --again when given) — it prints each page and, under it, that
-   image's short call. EVERY image you were given goes into it; more than ${SAVE_PAGES_MAX}: the next call right after it, before any page
-   (each call's script for its own images) — so the task waits for them all.
-2. For each image in turn: navigate your tab to its page exactly as printed (never click through a
+1. \`strom media save <task> --image <numbers> --recordset <book> --at <page>…\` (one --at each, in their
+   order, or one with {n}; --again when given). EVERY image you were given goes into it (a range in a row:
+   up to ${BATCH_MAX} as a-b; else at most ${SAVE_PAGES_MAX}, the next call right after it, before any page) — so the
+   task waits for them all. strom decides how they go, never you: in batches, or one at a time.
+2. Batches (it prints the first image's page and one call, "strom-batch"): navigate your tab to that
+   page once, then run that call with javascript_tool in that tab, exactly as printed, again and again
+   as strom says beside each answer, until it answers "strom-batch done" or strom says it is over (the
+   hook gives each call its batch and keeps the pace, its pauses too). It prints a command for the rest
+   one at a time, or the rest "the same command once these came": step 3, then that command, from step 1.
+   One at a time (it prints each page and, under it, that image's short call): for each image in turn: navigate your tab to its page exactly as printed (never click through a
    viewer, never another page), then run that image's call with javascript_tool in that tab, exactly
    as printed (the tree's hook gives the tool its script — never write or copy a script yourself).
    It answers "strom-result <n>:200:<bytes>"; "strom-wait …": the same call again in the same tab.
    Nothing in between: no screenshot, no reading the page, no strom command. It answers "nothing
    ran — … --full": step 1 once more with --full, then its one script for every image instead.
+   It answers "strom: this tab shows another image …": that image's page once more and its call
+   again, once; so again: stop there.
 3. After the last: \`strom media add --inbox --waiting\`, once.
 
 Your tab: tabs_context_mcp once at the start (createIfEmpty), then one tab of your own for all pages.
@@ -54,7 +62,8 @@ for an archive, never change the browser's settings or permissions.
 Commands: \`strom …\` only, each on its own (no pipes, \`;\`, \`$(…)\` or other programs: refused).
 
 Return (your last message is all that comes back), short: saved: <numbers>; stopped at image <n>: <why,
-the answer word for word> (or: none); what \`strom media add --inbox --waiting\` said, in one line.
+the answer word for word> (or: none); not saved: <numbers> (or: none); what \`strom media add --inbox
+--waiting\` said, in one line.
 `;
 
 /** The model the person chose for mechanical work (model.cheap: flag, env, tree, user config) — none: the starting agent's. */

@@ -1007,6 +1007,9 @@ register({
       const r = spawnSync(command, [...args, "live", "start", "--current", "--json"], { cwd: k.root, env: { ...(ctx.env as NodeJS.ProcessEnv), STROM_TREE: k.root }, stdio: "ignore", windowsHide: true, timeout: 60_000 });
       if (r.status === 0) bridges++;
     }
+    // work under way that goes on with the version it started with, one sentence a research (found 2026-11-29: a run
+    // went on with the version before and nothing said so)
+    const goesOn = stillOn(ctx, done.version);
     return {
       text: lines(
         newer ? t("ui.update.done", { version: done.version, previous: VERSION }) : undefined,
@@ -1014,9 +1017,18 @@ register({
         newer ? t("ui.update.whatsnew", { url: whatsNewUrl(done.version, channel, lang) }) : undefined,
         done.node ? t("ui.update.node.done", done.node) : undefined,
         bridges ? t("ui.update.bridges", { n: bridges }) : undefined,
-        stillWorking(ctx).length ? t("ui.update.busy.went", { previous: VERSION, version: done.version }) : undefined,
+        ...goesOn.map((w) => t("ui.update.busy.stays", { name: w.name, work: busyWords(lang, w.busy), version: w.versions.join(", ") })),
       ),
-      data: { previous: VERSION, version: done.version, updated: true, ...(done.node ? { node: done.node } : {}), bridges, ...extra, ...(backup ? { backup: { path: backup.path, bytes: backup.bytes } } : {}) },
+      data: {
+        previous: VERSION,
+        version: done.version,
+        updated: true,
+        ...(done.node ? { node: done.node } : {}),
+        bridges,
+        ...(goesOn.length ? { work: goesOn.map((w) => ({ tree: w.name, versions: w.versions, ...w.busy })) } : {}),
+        ...extra,
+        ...(backup ? { backup: { path: backup.path, bytes: backup.bytes } } : {}),
+      },
     };
   },
 });
@@ -1037,10 +1049,18 @@ function workUnderWay(ctx: Context): { name: string; root: string; busy: Busy }[
   return out;
 }
 
-/** workUnderWay, never an error (said after the update). */
-function stillWorking(ctx: Context): { name: string }[] {
+/**
+ * After the update to `version`: the researches whose work under way goes on with another version until it is started
+ * again (a run's or a conversation's strom pinned its version: core/self.ts putShim), each with the versions its
+ * workers say (a worker of a strom before 1.25 says none: the one that ran until now). What works with the new one
+ * already, or only through the research's shim (a conversation strom did not start), is not said. Never an error.
+ */
+function stillOn(ctx: Context, version: string): { name: string; busy: Busy; versions: string[] }[] {
   try {
-    return workUnderWay(ctx);
+    return workUnderWay(ctx).flatMap((w) => {
+      const versions = [...new Set(otherVersionsAtWork(w.root, version).map((v) => v || VERSION))].filter((v) => v !== version);
+      return versions.length ? [{ name: w.name, busy: w.busy, versions }] : [];
+    });
   } catch {
     return [];
   }

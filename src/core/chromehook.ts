@@ -54,8 +54,13 @@ import { answerWebEvent, type WebAnswer, type WebEvent } from "./web.ts";
 import { archiveHeldText, takeSiteFor } from "./archiveholds.ts";
 import { browserGate } from "./webgate.ts";
 import { wakeBrowserWaits } from "./browserwait.ts";
-import { loadSaves, parseSaveCall, savedCallScript } from "./browser.ts";
+import { loadSaves, markedSaveScript, noteSaveAnswer, parseSaveCall, savedCallScript } from "./browser.ts";
 import { phrase } from "./phrases.ts";
+import { batchAfter, batchCallAnswer, batchMarkOf, batchPage, batchRefused, parseBatchCall, type BatchHookContext } from "./browserbatch.ts";
+import { browserPace } from "./terms.ts";
+import { netDirOf } from "./webgate.ts";
+import { registeredImages } from "./inboxwait.ts";
+import { runs, runsArg } from "../cli/format.ts";
 import type { Env } from "./paths.ts";
 
 /** One call of a tool of Claude in Chrome (or of the desktop app's built-in browser) as Claude Code's hook gives it. */
@@ -79,6 +84,8 @@ export interface ChromeEvent {
   text?: string;
   /** javascript_tool: the tool's whole input as the agent gave it (a short call of strom's given back expanded — 1129). */
   input?: Record<string, unknown>;
+  /** javascript_tool, after it ran: what it answered (strom's save script: kept on its image's record, 1130). */
+  answer?: string;
   agentSession?: string;
   toolUse?: string;
   cwd?: string;
@@ -123,6 +130,7 @@ export function chromeEvent(text: string): ChromeEvent | undefined {
     const script = typeof input.text === "string" ? input.text : undefined;
     if (script) ev.text = script;
     ev.input = input;
+    if (!appPrefix && (str(j.hook_event_name) ?? "").toLowerCase() === "posttooluse") ev.answer = responseText(j.tool_response).slice(0, 4000);
   }
   const event = (str(j.hook_event_name) ?? "").toLowerCase();
   if (event === "posttooluse") ev.phase = "post";
@@ -384,6 +392,25 @@ export async function answerChromeEvent(ev: ChromeEvent, o: { env: Env; cwd: str
     }
     return withAdvice(answer);
   }
+  // after the browser's JavaScript tool ran a save script of strom's: its answer kept on its image's record — what
+  // strom media add --inbox --waiting says of an image that did not come (saved and held back, or never saved)
+  if (ev.phase === "post" && ev.name === "javascript_tool" && !ev.app && !ev.codex && ev.answer !== undefined) {
+    // a batch's call (spec 155): each image's answer kept, the slots it did not use given back, what next said beside it
+    const task = batchMarkOf(ev.text);
+    if (task) {
+      try {
+        const context = batchAfter(task, ev.answer, batchContext(root, ev, o.env, now()));
+        return context ? { context, event: "PostToolUse" } : {};
+      } catch {
+        return {};
+      }
+    }
+    try {
+      noteSaveAnswer(root, { script: ev.text, answer: ev.answer, tabUrl: tabOf(root, ev)?.url, at: now(), same: samePage });
+    } catch {
+      // not kept: the image is said as before (held back once its page was shown)
+    }
+  }
   if (ev.phase) return withAdvice({});
   // a script that names the bridge (its address, its secret, its notes)
   if (ev.text) {
@@ -392,12 +419,16 @@ export async function answerChromeEvent(ev: ChromeEvent, o: { env: Env; cwd: str
   }
   // a short call of strom media save (1129): given to the tool as the script it stands for, once nothing refuses it
   const call = ev.name === "javascript_tool" && !ev.codex && ev.text ? parseSaveCall(ev.text) : undefined;
-  const expanded = (): WebAnswer => (call ? expandSaveCall(root, ev, call, o.env) : {});
+  // a batch's call (spec 155): given its batch by strom, once nothing refuses it
+  const batch = ev.name === "javascript_tool" && !ev.codex && ev.text && !call ? parseBatchCall(ev.text) : undefined;
+  const expanded = (): WebAnswer => (call ? expandSaveCall(root, ev, call, o.env) : batch ? batchCallAnswer(batch, { ...batchContext(root, ev, o.env, now()), input: ev.input ?? {}, ...(ev.app ? { app: true } : {}) }) : {});
+  const refuse = (reason: string): WebAnswer => (batch ? (batchRefused(batch, { root, input: ev.input ?? {}, now: now() }, reason) ?? { decision: "deny", reason }) : { decision: "deny", reason });
   const known = tabOf(root, ev);
   // a tab the hook knows nothing of (no navigate of its let through): a short call is kept by the page its image was
   // given for (its record's address) — the same checks of the archive before its script is given, never without them
-  const tab = known ?? (call ? savedCallPage(root, call) : undefined);
+  const tab = known ?? (call ? savedCallPage(root, call) : batch ? batchPage(root, batch) : undefined);
   if (!tab) {
+    if (batch) return expanded();
     if (!call) return {};
     // its record names no page the checks can go by: refused, the way on said (never a script without the checks)
     if (loadSaves(root).some((r) => r.task === call.task && r.n === call.n))
@@ -410,17 +441,24 @@ export async function answerChromeEvent(ev: ChromeEvent, o: { env: Env; cwd: str
   // a page of the agent's is a sign of life of its session: its task stays held (core/holds.ts; at most once a minute)
   if (session) beatSession(root, session, o.env);
   const g = browserGate({ env: o.env, tree, url: tab.url, shared: settings.shared()?.value, agent: ev.codex ? "codex" : "claude", ...(session?.task ? { task: session.task } : {}), now: now() });
-  if (!g.allow && (g.why === "refused" || g.why === "forbidden")) return { decision: "deny", reason: g.reason ?? `strom: ${tab.host} — not through the browser.` };
+  if (!g.allow && (g.why === "refused" || g.why === "forbidden")) return refuse(g.reason ?? `strom: ${tab.host} — not through the browser.`);
   if (g.blocked)
-    return {
-      decision: "deny",
-      reason: `strom: ${g.host} is left alone until ${clock(g.blocked.until)}${g.blocked.reason ? ` — ${g.blocked.reason}` : ""}; nothing goes to it before then, through the browser either — its page in this tab neither. Go on with other work.`,
-    };
+    return refuse(`strom: ${g.host} is left alone until ${clock(g.blocked.until)}${g.blocked.reason ? ` — ${g.blocked.reason}` : ""}; nothing goes to it before then, through the browser either — its page in this tab neither. Go on with other work.`);
   // an archive that restricts automated access, another session uses now (spec 127 K2): its page tools refused too
   const shared = settings.shared()?.value;
   const taken = shared ? takeSiteFor(shared, { env: o.env, tree, host: g.host, ...(g.level ? { level: g.level } : {}), ...(g.human ? { human: true } : {}), ...(session ? { session } : {}), ...(ev.agentSession ? { agentSession: ev.agentSession } : {}) }) : undefined;
-  if (taken && !taken.ok) return { decision: "deny", reason: archiveHeldText(g.host, taken, root) };
+  if (taken && !taken.ok) return refuse(archiveHeldText(g.host, taken, root));
   return expanded();
+}
+
+/** What a batch's call needs of the tree and the computer: the shared limiter, the pace, the downloads folder, the tab. */
+function batchContext(root: string, ev: ChromeEvent, env: Env, now: number): Omit<BatchHookContext, "input"> {
+  const tree = Tree.open(root, env);
+  const settings = new Settings(env, {});
+  const netDir = netDirOf(settings.shared()?.value, tree);
+  if (!netDir) throw new Error("no shared folder: no limiter for a batch");
+  const tabUrl = tabOf(root, ev)?.url;
+  return { root, netDir, pace: browserPace(env), downloads: settings.downloads(), registered: (rs) => registeredImages(tree, rs), runs, runsArg, now, ...(tabUrl ? { tabUrl } : {}) };
 }
 
 /** The page a short call's image was given for (browser-saves.json), as a tab's note: its address and host; else nothing. */
@@ -450,5 +488,5 @@ function expandSaveCall(root: string, ev: ChromeEvent, call: { task: string; n: 
       decision: "deny",
       reason: `strom: image ${call.n} of ${call.task} was not given to your browser to save (or that was long ago) — strom media save ${call.task} --image ${call.n} --at <its page> first, then the call it prints.`,
     };
-  return { input: { ...(ev.input ?? {}), text: script } };
+  return { input: { ...(ev.input ?? {}), text: markedSaveScript(call, script) } };
 }

@@ -50,7 +50,7 @@ import { permissionWait } from "../core/archivewait.ts";
 import type { Repository } from "../core/model.ts";
 import { WAIT_KINDS } from "../core/model.ts";
 import { givenSentDay, SENDABLE, sentDay, sentOn, waitKindOf, waitState } from "../core/waitkind.ts";
-import { requestNote, requestPath, savedByAgentNow, waitingFor, waitOnNow } from "../core/waiting.ts";
+import { ownWaitNow, requestNote, requestPath, savedByAgentNow, waitingFor, waitOnNow } from "../core/waiting.ts";
 import type { Gain } from "../core/waitgain.ts";
 import { addressesPerson } from "../core/impersonal.ts";
 import { applyAuditFix, auditOf, auditTasks, audited, bookIndex, changesSaid, findingsOf, keepAudit, readWait, refuseWait, sealAuditFix, undoAuditFix, waitCommands, WAIT_CHECKLIST, auditLine, type TaskAudit } from "../core/taskaudit.ts";
@@ -372,6 +372,9 @@ export function parkedWhy(tree: Tree, t: Task): string | undefined {
 function taskDetail(tree: Tree, t: Task): string {
   // the request's text: the file it was given, else the one its words name (a task that waited before it could say so)
   const request = t.state === "waiting" ? requestNote(tree, t) : undefined;
+  // a wait for images of the agent's own browser as it is now, as strom media add --inbox --waiting says it (1130)
+  const own = t.state === "waiting" ? ownWaitNow(tree, t) : undefined;
+  const waitingOn = own?.on ?? t.waitingOn;
   const where = t.where.map((w) => {
     const b = /^B\d{4,}$/.test(w) ? tree.get<RecordSet>(w) : undefined;
     return b ? `${b.id} ${b.title}${b.url ? ` · ${b.url}` : ""}` : w;
@@ -380,7 +383,7 @@ function taskDetail(tree: Tree, t: Task): string {
   const lessons = tree.list<Lesson>("lesson").filter((l) => !l.retracted && l.target && t.where.includes(l.target));
   return lines(
     `${t.id} ${t.what}`,
-    `level ${t.level} · priority ${t.priority} · ${t.state}${t.research ? ` · research ${t.research}` : ""}${t.parkedUntil ? ` · parked until ${t.parkedUntil}` : ""}${t.waitingOn ? ` · waiting on ${t.waitingOn}` : ""}`,
+    `level ${t.level} · priority ${t.priority} · ${t.state}${t.research ? ` · research ${t.research}` : ""}${t.parkedUntil ? ` · parked until ${t.parkedUntil}` : ""}${waitingOn ? ` · waiting on ${waitingOn}` : ""}`,
     // put aside by the archive: its own sentence in the research's language (back when research is switched on, no wake)
     t.state === "parked" ? (t.heldBy === "archive" && t.parkedReason ? t.parkedReason : `parked ${parkedWhy(tree, t) ?? "(no reason recorded)"} — strom task wake ${t.id} to go on`) : undefined,
     `where  ${where.join("\n       ")}`,
@@ -394,7 +397,7 @@ function taskDetail(tree: Tree, t: Task): string {
     lessons.length ? "\nlessons for these record sets\n" + lessons.map((l) => `  ${l.id} ${l.rule}`).join("\n") : undefined,
     ...t.notes.map((n) => `note   ${n.text}`),
     t.awaitsCheck ? `check  the person checks ${t.awaitsCheck.url}: ${t.awaitsCheck.ask}` : undefined,
-    t.state === "waiting" ? `waits  ${waitSaid(tree, t)}` : undefined,
+    t.state === "waiting" ? `waits  ${own?.agent ? `images · the agent's own browser saves them in this task's session — nothing for the user${own.again.length ? `; its script saved nothing of image${own.again.length > 1 ? "s" : ""} ${runs(own.again)}: navigate to its page once more, exactly as strom media save gave it, then its call again, then strom media add --inbox --waiting` : ""}` : waitSaid(tree, t)}` : undefined,
     t.state === "waiting" && t.wait?.to ? `to     ${t.wait.to}` : undefined,
     request ? `text   ${request}` : undefined,
     t.state === "waiting" && t.wait?.url ? `url    ${t.wait.url}` : undefined,

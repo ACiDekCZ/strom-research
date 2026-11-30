@@ -49,7 +49,7 @@ import { UsageError } from "./errors.ts";
 import { auditOf, audited, bookIndex, type BookIndex } from "./taskaudit.ts";
 import { waitGains } from "./waitgain.ts";
 import { agentSaveWait, type AgentSaveWait } from "./ownsave.ts";
-import { loadSaves, type SaveRecord } from "./browser.ts";
+import { loadSaves, savedNothing, type SaveRecord } from "./browser.ts";
 import { heldTasks } from "./holdsview.ts";
 import { retryOf, type RetryCache } from "./retry.ts";
 import { runs } from "../cli/format.ts";
@@ -443,6 +443,22 @@ function ownSaveSaid(tree: Tree, own: AgentSaveWait): string {
 export function waitOnNow(tree: Tree, t: Task, saves?: SaveRecord[]): string {
   const own = t.awaits ? agentSaveWait(tree, t, saves) : undefined;
   return own ? ownSaveSaid(tree, own) : (t.waitingOn ?? "");
+}
+
+/**
+ * A wait for images of the agent's own browser as strom task show says it (1130): computed as strom media add --inbox
+ * --waiting decides it, never the text an older strom wrote ("to be allowed" for a save that saved nothing) — the
+ * browser held one back (the person's), its session saves them now (the agent's; those whose script saved nothing it
+ * saves once more), or no session holds it any more (stopped). Undefined: no such wait, the written text stays.
+ */
+export function ownWaitNow(tree: Tree, t: Task): { on: string; agent: boolean; again: number[] } | undefined {
+  const own = t.awaits ? agentSaveWait(tree, t) : undefined;
+  if (!own) return undefined;
+  if (own.held.length || !heldTasks(tree).has(t.id)) return { on: ownSaveSaid(tree, own), agent: false, again: [] };
+  const b = tree.get<RecordSet>(own.recordset);
+  const first = own.saves.find((r) => r.n === own.missing[0]) ?? own.saves[0]!;
+  const again = [...new Set(own.saves.filter(savedNothing).map((r) => r.n))].sort((x, y) => x - y);
+  return { on: phrase(tree.lang, "browser.wait", { images: runs(own.missing), book: b ? `${b.id} ${b.title}` : own.recordset, url: first.url }), agent: true, again };
 }
 
 /**

@@ -619,8 +619,8 @@ export function pickNumbers(answer: string, max: number): number[] | undefined {
 
 /**
  * Look through the family tree: the research at a glance, what is new, what the agent does next, one person, the
- * ancestors of one, and the result files — each an ordinary command (stats, recent, plan, person card, pedigree),
- * shown in the person's language.
+ * ancestors of one, the result files and the research's diary — each an ordinary command (stats, recent, plan, person
+ * card, pedigree, diary), shown in the person's language.
  */
 async function browse(ctx: Context, run: Run, lang: string, root: string): Promise<void> {
   const t = (key: UIKey, values: Record<string, string | number> = {}) => ui(lang, key, values);
@@ -687,6 +687,9 @@ async function browse(ctx: Context, run: Run, lang: string, root: string): Promi
         },
       },
       ...(stromAppState(ctx.settings) === "no" ? [] : [{ key: "7", label: t("ui.menu.app"), act: async () => openStromApp(ctx, run, lang, stromAppState(ctx.settings) !== "unknown") }]),
+      // the research's diary day by day (strom diary), last so the numbers a person knows stay; not in an archive (it
+      // keeps no diary of work)
+      ...(actsAsArchive(tree) ? [] : [{ key: "8", label: t("ui.browse.diary"), act: async () => show(["diary"]) }]),
     ];
     return { items };
   });

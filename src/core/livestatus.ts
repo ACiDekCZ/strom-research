@@ -88,6 +88,13 @@ export interface StatusJob {
 export interface LogJob {
   id: number;
   log: string;
+  /** /log of a period (?since=&until=, feature log.since): the commits of it alone, at most LOG_MAX, cut when more. */
+  period?: LogPeriod;
+}
+/** A period of /log: ISO moments, both ends in it. */
+export interface LogPeriod {
+  since?: string;
+  until?: string;
 }
 /** What it says back (/log: its JSON text). */
 export type StatusDone = { id: number; ok: true; made: StatusMade | string } | { id: number; ok: false; message: string; stack?: string };
@@ -118,7 +125,7 @@ export interface KeeperOpts {
   /** /status worked out here, when no thread can be had (the same answer, on the bridge's thread). */
   inline: (version: string | undefined, key: string) => StatusMade;
   /** /log at a commit worked out here (no thread): its JSON text. */
-  logHere?: (head: string) => string;
+  logHere?: (head: string, period?: LogPeriod) => string;
   /** Something to be written into the bridge's log. */
   note: (text: string) => void;
   /** What the bridge's thread found that the thread would find again later (the history's rev): told with each ask. */
@@ -248,14 +255,14 @@ export class StatusKeeper {
   }
 
   /** /log at a commit (its JSON text): on the thread, in turn with /status; here when it cannot be. */
-  log(head: string): Promise<string> {
-    const here = () => this.o.logHere!(head);
+  log(head: string, period?: LogPeriod): Promise<string> {
+    const here = () => this.o.logHere!(head, period);
     if (this.broken || this.o.env.STROM_LIVE_STATUS_THREAD === "0") return Promise.resolve().then(here);
     const w = this.thread();
     const id = ++this.seq;
     return new Promise<string>((resolve, reject) => {
       this.waiting.set(id, { resolve, reject });
-      w.postMessage({ id, log: head } satisfies LogJob);
+      w.postMessage({ id, log: head, ...(period ? { period } : {}) } satisfies LogJob);
     }).catch(here);
   }
 

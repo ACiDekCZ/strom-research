@@ -117,11 +117,14 @@ test("one image through the agent's browser: the script for the one page, the do
     const r10 = await w.ok(["media", "save", "T1", "--image", "10", "--at", PAGE.replace("n=9", "n=10"), "--json"], { env: CLAUDE });
     assert.equal(r10.json.waits, "9–10");
     const elsewhere = await tab(r.json.script, "https://genbaza.pl/skan/4712?n=9", downloads);
-    assert.match(elsewhere, /^strom: this tab is not on https:\/\/genbaza\.pl\/skan\/4711\?n=9/);
+    assert.match(elsewhere, /^strom: this tab is not on the page of image 9 — that page was allowed, no other/);
+    // no address in the answer: a browser tool holds an answer with one back (1130)
+    assert.doesNotMatch(elsewhere, /https?:|\?n=/u);
     // the viewer paged to another image of the book (its address says so): refused, nothing saved, said for the person too
     const paged = await tab(r.json.script, PAGE.replace("n=9", "n=10"), downloads);
-    assert.match(paged, /^strom: this tab shows https:\/\/genbaza\.pl\/skan\/4711\?n=10, not https:\/\/genbaza\.pl\/skan\/4711\?n=9 — another image than 9 .*nothing saved/);
-    assert.ok(paged.endsWith(`karta prohlížeče ukazuje jiný snímek než 9 (${PAGE}), nic se neuložilo`), paged);
+    assert.match(paged, /^strom: this tab shows another image than 9 .*nothing saved\. Navigate to the page of image 9 once more/);
+    assert.ok(paged.endsWith("karta prohlížeče ukazuje jiný snímek než 9, nic se neuložilo"), paged);
+    assert.doesNotMatch(paged, /https?:|\?n=/u, "no address in the answer");
     assert.match(await tab(r.json.script, `${PAGE}#strana-10`, downloads), /another image than 9/);
     assert.match(await tab(r.json.script, `${PAGE}&n=10`, downloads), /another image than 9/);
     assert.deepEqual(fs.readdirSync(downloads), [], "nothing saved");

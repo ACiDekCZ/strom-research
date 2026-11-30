@@ -86,8 +86,11 @@ test("several images with one call: one script for their pages, each image by it
     assert.match(text, /the same script for every image of the list/);
     assert.match(text, /After the last: strom media add --inbox --waiting — once/);
     // the page of none of them: nothing saved
-    assert.match(await tab(r.json.script, PAGE(12), downloads), /^strom: this tab shows .* the page of none of images 9, 10, 11 given to save; nothing saved/u);
-    assert.match(await tab(r.json.script, "https://genbaza.pl/skan/4712?n=10", downloads), /the page of none of images 9, 10, 11 given to save; nothing saved/u);
+    // (no address in the answer: a browser tool holds an answer with one back — "[BLOCKED: Cookie/query string data]", 1130)
+    const none = await tab(r.json.script, PAGE(12), downloads);
+    assert.match(none, /^strom: this tab shows another page than any of images 9, 10, 11 given to save .*nothing saved\. Navigate to the page of the image due once more/u);
+    assert.doesNotMatch(none, /https?:|\?n=/u, "no address in the answer");
+    assert.match(await tab(r.json.script, "https://genbaza.pl/skan/4712?n=10", downloads), /another page than any of images 9, 10, 11 given to save .*nothing saved/u);
     assert.deepEqual(fs.readdirSync(downloads), []);
     // each page in turn, the same script
     for (const n of [10, 9, 11]) assert.match(await tab(r.json.script, PAGE(n), downloads, `s000${n - 8}.jpg`), new RegExp(`^strom-result ${n}:200:\\d+$`));
@@ -100,6 +103,12 @@ test("several images with one call: one script for their pages, each image by it
     const again = await w.run(["media", "save", "T1", "--image", "9,10", "--at", PAGE("{n}")], { env: CLAUDE });
     assert.notEqual(again.code, 0);
     assert.match(again.out + again.err, /image 9–10 of B0001 registered already/);
+    // a save given again with some of them registered (1130): those left out and said, the rest saved — never twice
+    const part = await w.ok(["media", "save", "T1", "--image", "10-13", "--at", PAGE("{n}"), "--json"], { env: CLAUDE });
+    assert.deepEqual(part.json.images.map((i: { n: number }) => i.n), [12, 13]);
+    assert.deepEqual(part.json.registered, [10, 11]);
+    const said = await w.ok(["media", "save", "T1", "--image", "10-13", "--at", PAGE("{n}")], { env: CLAUDE });
+    assert.match(said.out, /left out, registered already: images 10–11 \(a sharper scan of them: --again\)/u);
     const r2 = await w.ok(["media", "save", "T1", "--image", "9,10", "--at", PAGE("{n}"), "--again", "--json"], { env: CLAUDE });
     assert.deepEqual(r2.json.images.map((i: { again?: boolean }) => i.again), [true, true]);
   } finally {
@@ -118,6 +127,13 @@ test("several images: at most ten a call, the pages one each (or {n}), one site,
     assert.equal(SAVE_PAGES_MAX, 10);
     await refused(["--image", "1-11", "--at", PAGE("{n}")], /at most 10 images a call: 11 given/);
     await refused(["--image", "9-11", "--at", PAGE(9), "--at", PAGE(10)], /one --at each in their order, or one address with \{n\} .* 2 given/);
+    // one address without {n} for a range (an archive whose address carries no plain number — 1130: --image 1-4 refused,
+    // the agent unsure whether --recordset was what it lacked): the exact forms, and when --recordset is asked for
+    const one = await w.run(["media", "save", "T1", "--image", "1-4", "--at", "https://genbaza.pl/skan/4711?img=4711-00020.jp2"], { env: CLAUDE });
+    assert.equal(one.code, 2);
+    assert.match(one.out + one.err, /--at: one address for 4 images \(1–4\) without \{n\} — \{n\} stands where the image's number is in the address; an address that does not carry the number as it is .*one --at each, in their order/u);
+    assert.match(one.out + one.err, /strom media save T0001 --image 1-4 --at <the page of 1> --at <the page of 2> --at <the page of 3> …/u);
+    assert.match(one.out + one.err, /--recordset only when strom asks which book/u);
     await refused(["--image", "9,10", "--at", PAGE(9), "--at", "https://matriky.podhradi.example/kniha/1?n=10"], /one archive a call/);
     await refused(["--image", "9,10", "--at", PAGE(9), "--at", PAGE(9)], /one page each/);
     await refused(["--image", "9", "--at", PAGE(9), "--at", PAGE(10)], /one --at for one image/);

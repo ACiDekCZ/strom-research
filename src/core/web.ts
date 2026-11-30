@@ -57,7 +57,7 @@ import { isAgent } from "./which.ts";
 import { browserGate, otherWay, webGate, type WebGate } from "./webgate.ts";
 import { browserPace, humanPace } from "./terms.ts";
 import { archiveHeldText, takeSiteFor } from "./archiveholds.ts";
-import { APP_BROWSER_HOOK_MATCHER, APP_BROWSER_NAVIGATE_MATCHER, CHROME_HOOK_MATCHER, CHROME_NAVIGATE, loadSaves } from "./browser.ts";
+import { APP_BROWSER_HOOK_MATCHER, APP_BROWSER_NAVIGATE_MATCHER, CHROME_HOOK_MATCHER, CHROME_JAVASCRIPT, CHROME_NAVIGATE, loadSaves } from "./browser.ts";
 import { searchText } from "./knownterms.ts";
 import { forHistory } from "./pastevents.ts";
 import type { Env } from "./paths.ts";
@@ -800,7 +800,8 @@ export function claudeWebHooks(root: string, platform: NodeJS.Platform = process
   const hooks = [{ type: "command", command, timeout: WEB_HOOK_TIMEOUT_S, ...(shell ? { shell } : {}) }];
   return {
     PreToolUse: [{ matcher: "WebFetch|WebSearch", hooks }, { matcher: CHROME_HOOK_MATCHER, hooks }, { matcher: APP_BROWSER_HOOK_MATCHER, hooks }],
-    PostToolUse: [{ matcher: "WebFetch", hooks }, { matcher: CHROME_NAVIGATE, hooks }, { matcher: APP_BROWSER_NAVIGATE_MATCHER, hooks }],
+    // after its JavaScript tool too: what a save script of strom's answered, kept on its image's record (1130)
+    PostToolUse: [{ matcher: "WebFetch", hooks }, { matcher: CHROME_NAVIGATE, hooks }, { matcher: CHROME_JAVASCRIPT, hooks }, { matcher: APP_BROWSER_NAVIGATE_MATCHER, hooks }],
     // after any tool of Claude in Chrome failed: a navigate counted, and a word on its tab (a tab outside the group, no answer in time)
     PostToolUseFailure: [{ matcher: "WebFetch", hooks }, { matcher: CHROME_HOOK_MATCHER, hooks }, { matcher: APP_BROWSER_NAVIGATE_MATCHER, hooks }],
   };
