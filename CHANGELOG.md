@@ -7,29 +7,40 @@ The changes of each version in short. The full notes and the install lines are o
 
 ## 1.40.0
 
-- **Houses in the diary:** `strom diary` tells the houses too: each session the houses it worked on and what of them it
-  wrote, each day its houses in the counts and in the sentences of what was found. The search in the diary finds a house
-  by its number, its name, its municipality and its items; `--json` and the bridge give the same to the Strom app.
-- **A house's look right after its history:** the look of a house the person asked for after a history of it comes
-  next as well, in the history's place — it no longer falls among hundreds of tasks. A house's "no more of its look
-  automatically" is known as the research's own in any language it was written in.
-- **Commands in a run's progress in colour:** a command a session ran (`$ strom …`) is coloured whole in the run's
-  progress, a value with a comma (`--crop 0.5,0.25,0.5,0.25`) and a value in quotes cut short to the end included.
-- **Batches in place of a range of images:** the range of images through the agent's browser is gone
-  (`strom media save --images`, `strom allow archive --range` and its choice in the menu): batches save the images.
-  A consent to a range an older strom kept is never read and is dropped at the next write; `--images` points to `--image`.
-- **The downloads folder:** on Windows strom takes what the browser saved from the Downloads folder the system names,
-  a moved one too. `strom doctor` says where the images are taken from — the setting, the system's folder or the
-  default — and warns of a set folder that is gone. Only a person sets `browser.downloads`.
-- **A house's number from the Strom app:** an address "dom nr 31", "No 31" or "№ 31" is the house 31, never a house of
-  its own beside it.
+- **Houses:** `strom diary` tells the houses too: each session the houses it worked on and what of them it wrote, each
+  day its houses in the counts and in the sentences of what was found; the search in the diary finds a house by its
+  number, its name, its municipality and its items. The look of a house asked for after its history comes next as
+  well, in the history's place. An address from the Strom app "dom nr 31", "No 31" or "№ 31" is the house 31, never a
+  house of its own beside it.
+- **A device as the computer:** a phone or tablet connected through the Strom app works with the houses and puts a task
+  aside, gives it up or brings it back, as the computer does. A run can be ended at once — the agent writes down what
+  it found — from the computer or a device, not only after its task. A phone paired by the old phone page sends the
+  photos it holds and says it now connects through the Strom app.
+- **A person's family tree in a file:** `strom export gedcom --person <who> --out <file>` writes the cut of the Strom
+  app's "Person's family tree" — ancestors, descendants, siblings, the ancestors' descendants to `--depth`, partners —
+  opening on the person, outside the research and tied to nothing of it; the living protected, `--for-self` keeps the
+  person's household in full. `--living omit` (also the setting `gedcom.living omit`) leaves the living out altogether,
+  as the Strom app's "Leave out the living"; the export says how many living people each file holds and how.
+- **The whole book of an archive:** where an archive offers the whole book at once (one ZIP, after logging in),
+  `strom task books`, What waits and the Strom app say how to get it, elsewhere image by image. A switch for every book
+  of an archive, "the whole book to download is / is not", is the person's alone (`strom task books whole`); a whole
+  book's ZIP saved into a book's folder of the inbox is unpacked safely and its images numbered by their names.
+- **Strom's help in a conversation:** `strom ask` opens a conversation with the person's own agent that answers
+  questions about Strom from the documentation strom carries, the commands' help, the tree's state and the code of the
+  installed version — and changes nothing. An error with no way on of its own offers `strom ask --error <code>`;
+  `strom doc <code>` says what a message means, what to do and the rules about it.
+- **Images saved by hand:** when images wait to be saved by hand, strom says the one step that would let the agent save
+  them itself (the browser extension, the permission, or another agent), in What waits, `strom doctor` and the Strom
+  app. The range of images through the agent's browser is gone: batches save the images. On Windows strom takes what
+  the browser saved from the Downloads folder the system names, and `strom doctor` says where the images are taken
+  from; only a person sets `browser.downloads`.
 - **Archives:** the Czech and Slovak states' archives on gov.cz each their own — one archive's record never holds
   another's books. The Martin-Opitz-Bibliothek's pages are opened one at a time, slowly, as its reply of 30 November
   asks, and the reply is cited with its permalink.
-- **Smaller things:** `strom config get` says the numbers an automatic pace means ("auto (5 120 20 180)");
-  `strom update` says the work going on in words in one pair of brackets; `strom doctor` says whether Codex's browser
-  plugin has its skill in the terminal; in German the houses' history is "Hausgeschichte", as in the Strom app; the
-  bridge says when the session a run works in began.
+- **Smaller things:** a command a session ran (`$ strom …`) is coloured whole in a run's progress; `strom config get`
+  says the numbers an automatic pace means ("auto (5 120 20 180)"); `strom update` says the work going on in words;
+  `strom doctor` says whether Codex's browser plugin has its skill in the terminal; in German the houses' history is
+  "Hausgeschichte", as in the Strom app; the bridge says when the session a run works in began.
 
 ## 1.39.0
 
