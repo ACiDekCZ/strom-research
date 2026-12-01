@@ -548,20 +548,23 @@ type ItemOf<L extends HouseList> = NonNullable<House[L]>[number];
 /** Add an item to a list of a house: its ID given, who wrote it, when — or in the place of one of the research's own (replaces). */
 export function addHouseItem<L extends HouseList>(tree: Tree, houseId: string, list: L, item: Omit<ItemOf<L>, "id" | "at" | "origin"> & { origin?: HouseOrigin }, what: string, replaces?: string): { house: House; id: string } {
   if (replaces) return replaceHouseItem(tree, houseId, list, replaces, item, what);
-  let id = "";
-  const house = update<House>(
-    tree,
-    houseId,
-    "house",
-    (h) => {
-      id = nextItemId(h, list);
-      const full = { id, origin: item.origin ?? "research", at: now().slice(0, 10), ...stripEmpty(item) };
-      ((h[list] ??= [] as never) as unknown[]).push(full);
-      return h;
-    },
-    { op: "house.item", summary: `${houseId} +${what}` },
-  );
-  return { house, id };
+  return tree.withTreeLock(() => {
+    const cur = tree.get<House>(houseId);
+    // its ID among the operation's targets (the diary says which item a session wrote, spec 145 T11)
+    const id = cur ? nextItemId(cur, list) : "";
+    const house = update<House>(
+      tree,
+      houseId,
+      "house",
+      (h) => {
+        const full = { id, origin: item.origin ?? "research", at: now().slice(0, 10), ...stripEmpty(item) };
+        ((h[list] ??= [] as never) as unknown[]).push(full);
+        return h;
+      },
+      { op: "house.item", summary: `${houseId} +${what}`, ...(id ? { targets: [id] } : {}) },
+    );
+    return { house, id };
+  });
 }
 
 /**
@@ -588,7 +591,7 @@ export function replaceHouseItem<L extends HouseList>(tree: Tree, houseId: strin
       items[i] = { id: replaces, origin: item.origin ?? "research", at: now().slice(0, 10), ...stripEmpty(item) };
       return x;
     },
-    { op: "house.item", summary: `${houseId} ${replaces} ${what} anew` },
+    { op: "house.item", summary: `${houseId} ${replaces} ${what} anew`, targets: [replaces] },
   );
   return { house, id: replaces };
 }

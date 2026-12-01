@@ -9,20 +9,21 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import type { Family, Person, RecordSet, Repository, Search, Session, Source, Task } from "./model.ts";
+import type { Family, House, Person, Place, RecordSet, Repository, Search, Session, Source, Task } from "./model.ts";
 import type { Op, Tree } from "./tree.ts";
 import { facts, ownerName, who, type Who } from "./overview.ts";
 import { formatName } from "./people.ts";
 import { foldText } from "./text.ts";
 import { localDay, partnersOf, whereOf } from "./diary.ts";
 import { eventName, humanDate, humanTask } from "../cli/human.ts";
+import { diaryHouse, diaryHouseName, housesOfTaskRecords, type DiaryHouse } from "./diaryhouses.ts";
 
 /** The most matches one search gives, the newest first. */
 export const DIARY_SEARCH_MAX = 50;
 /** The longest text searched for. */
 export const DIARY_SEARCH_LONGEST = 200;
 
-export type DiaryMatchKind = "person" | "fact" | "search" | "task";
+export type DiaryMatchKind = "person" | "fact" | "search" | "task" | "house";
 
 export interface DiaryMatch {
   /** The day of the diary that holds it (the day its session started, on this computer's clock). */
@@ -32,7 +33,7 @@ export interface DiaryMatch {
   /** When the session added it, or last worked on the task. */
   at: string;
   kind: DiaryMatchKind;
-  /** The record: P…, E…, Q…, T…. */
+  /** The record: P…, E…, Q…, T…, A… (a house, spec 145 T11). */
   id: string;
   /** What matched, as a person reads it, in the language asked (no record's ID in it). */
   text: string;
@@ -40,6 +41,8 @@ export interface DiaryMatch {
   who?: Who;
   /** A family's fact: its partners. */
   partners?: Who[];
+  /** A house found: its name as the diary gives it. */
+  house?: DiaryHouse;
 }
 
 export interface DiarySearchResult {
@@ -77,7 +80,7 @@ interface FilePart {
 const kept = new Map<string, Map<string, FilePart>>();
 
 /** The operations of a log that the index takes: a line of another is never parsed. */
-const TAKEN = /"op":\s*"(?:person\.add|family\.add|event\.add|search\.add|task\.[a-z.-]+|session\.start)"/u;
+const TAKEN = /"op":\s*"(?:person\.add|family\.add|event\.add|search\.add|task\.[a-z.-]+|session\.start|house\.[a-z.-]+|story\.set)"/u;
 
 /** A log's operations the index takes (read here: the logs' own cache, kept for a process, would hold every operation of a research). */
 function opsTaken(file: string): Op[] {
@@ -118,6 +121,8 @@ function partOf(file: string, st: fs.Stats): FilePart {
       if (o.op === "person.add" || o.op === "family.add") for (const e of o.summary.match(NAMED_EVENT) ?? []) part.added.push([e, mark]);
     }
     if (first.startsWith("T") && (o.op.startsWith("task.") || o.op === "search.add")) part.worked.push([first, mark]);
+    // a house written to (spec 145 T11): the last session that did
+    if (/^A\d{4,}$/u.test(first) && (o.op.startsWith("house.") || o.op === "story.set")) part.worked.push([first, mark]);
     if (o.op === "search.add") {
       const task = o.targets.find((t) => /^T\d{4,}$/u.test(t));
       if (task) part.worked.push([task, mark]);
@@ -205,7 +210,7 @@ export function diarySearch(tree: Tree, q: string, lang: string): DiarySearchRes
   const index = indexOf(tree);
   type Hit = Omit<DiaryMatch, "day" | "text"> & { text: () => string };
   const hits: Hit[] = [];
-  const hit = (mark: Mark | undefined, kind: DiaryMatchKind, id: string, text: () => string, extra: Pick<DiaryMatch, "who" | "partners"> = {}) => {
+  const hit = (mark: Mark | undefined, kind: DiaryMatchKind, id: string, text: () => string, extra: Pick<DiaryMatch, "who" | "partners" | "house"> = {}) => {
     if (mark) hits.push({ entry: mark.session, at: mark.at, kind, id, text, ...extra });
   };
   // the books and archives by name: a search in one, a fact whose record is in one
@@ -253,6 +258,46 @@ export function diarySearch(tree: Tree, q: string, lang: string): DiarySearchRes
     if (!mark) continue;
     const text = noIds(humanTask(tree, t.what, lang));
     if (has(text, t.what, ...t.where.flatMap((id) => (books.has(id) ? bookWords(id) : [id])))) hit(mark, "task", t.id, () => text);
+  }
+  // the houses (spec 145 T11): the last session that wrote to one or worked on its task; its name, municipality,
+  // numbers (also the older ones) and the words of its items
+  const houseMarks = new Map<string, Mark>();
+  const later = (id: string, m: Mark | undefined) => {
+    if (m && !((houseMarks.get(id)?.at ?? "") >= m.at)) houseMarks.set(id, m);
+  };
+  for (const t of tree.list<Task>("task")) if (!t.retracted) for (const id of housesOfTaskRecords(tree, t)) later(id, index.worked.get(t.id));
+  for (const h of tree.list<House>("house")) {
+    if (h.retracted) continue;
+    later(h.id, index.worked.get(h.id));
+    const mark = houseMarks.get(h.id);
+    if (!mark) continue;
+    const place = tree.get<Place>(h.place);
+    const words = [
+      h.name,
+      h.house,
+      ...(place?.names.map((n) => n.name) ?? []),
+      ...h.numbers.filter((n) => !n.notSame).map((n) => n.number),
+      h.look?.text,
+      h.text,
+      ...h.timeline.map((e) => e.text),
+      ...h.holders.map((x) => x.name),
+      ...h.residents.map((x) => x.name),
+      ...h.unknown.map((u) => u.text),
+      ...h.passed.map((p) => p.what),
+      ...h.manual.map((m) => m.what),
+      ...h.archiveOnly.flatMap((a) => [a.archive, a.fond, a.signature, a.what]),
+      ...h.maps.map((m) => m.label),
+      ...(h.pictures ?? []).map((p) => p.shows),
+      ...(h.fieldNames ?? []).map((f) => f.name),
+    ];
+    if (!has(...words)) continue;
+    const found = diaryHouse(tree, h.id);
+    if (!found) continue;
+    hit(mark, "house", h.id, () => {
+      const at = `${place?.names[0]?.name ?? ""} ${h.house}`.trim();
+      const name = diaryHouseName(tree, h);
+      return !h.town && h.name && h.name !== at ? `${name} – ${at}` : name;
+    }, { house: found });
   }
   hits.sort((a, b) => b.at.localeCompare(a.at) || a.id.localeCompare(b.id));
   const matches: DiaryMatch[] = [];
