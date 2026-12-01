@@ -1215,7 +1215,17 @@ function backupForUpdate(ctx: Context, newest: string, target: Channel): BackupR
 
 function display(ctx: Context, def: SettingDef, value: string | number | undefined): string {
   if (value === undefined) return "(unset)";
+  // a pace's auto with what it means, as it is written (found on Windows: "auto" alone said nothing, win139 P2)
+  const means = value === "auto" ? autoPace(def.key) : undefined;
+  if (means) return `auto (${means})`;
   return def.kind === "path" ? ctx.display(String(value)) : String(value);
+}
+
+/** What a pace's "auto" means, written as the setting takes it: browser.pace "5 120 20 180", archive.pace "10 120". */
+function autoPace(key: string): string | undefined {
+  const p = key === "browser.pace" ? BROWSER_PACE : key === "archive.pace" ? HUMAN_PACE : undefined;
+  if (!p) return undefined;
+  return [p.minIntervalMs / 1000, p.perHour, ...(p.burst !== undefined ? [p.burst, (p.burstPauseMs ?? 0) / 1000] : [])].join(" ");
 }
 
 /**
@@ -2082,7 +2092,8 @@ register(
       const rows = SETTINGS.flatMap((def) => {
         const r = effective(ctx, def);
         if (def.hidden && r.value === undefined) return [];
-        return [{ key: def.key, value: r.value, source: r.source, env: def.env, tree: def.tree, description: settingDescription(def, ctx.env), ...(r.invalid ? { invalid: true } : {}) }];
+        const means = r.value === "auto" ? autoPace(def.key) : undefined;
+        return [{ key: def.key, value: r.value, ...(means ? { means } : {}), source: r.source, env: def.env, tree: def.tree, description: settingDescription(def, ctx.env), ...(r.invalid ? { invalid: true } : {}) }];
       });
       const invalid = rows.filter((r) => r.invalid).map((r) => r.key);
       const text = lines(
@@ -2114,7 +2125,8 @@ register(
       const shown = r.value === undefined ? "" : display(ctx, def, r.value);
       // a strom.app.url that is no address of the app: as found, and said so (B1-e)
       if (r.invalid) return { text: lines(`${shown}  (invalid)`, APP_URL_INVALID_SETTING), data: { key: def.key, value: r.value, source: r.source, invalid: [def.key] } };
-      return { text: shown, data: { key: def.key, value: r.value, source: r.source } };
+      const means = r.value === "auto" ? autoPace(def.key) : undefined;
+      return { text: shown, data: { key: def.key, value: r.value, ...(means ? { means } : {}), source: r.source } };
     },
   },
   {
