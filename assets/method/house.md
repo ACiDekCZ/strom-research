@@ -22,7 +22,7 @@ The task closes only once the list was gone through (strom counts the
 searches and the pages of the session): never close it early, and never chase
 the time — what is left goes into the same line.
 <!-- end -->
-<!-- for house-town house-research -->
+<!-- for house-unread -->
 ## Taken over, never read (the brief says which)
 
 A claim of the house written on a source nobody of the research has read,

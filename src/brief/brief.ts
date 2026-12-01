@@ -1649,6 +1649,12 @@ export function buildBrief(
   // the tasks of houses (spec 030): their page, the part of their work — a research of the person's taken over, a
   // municipality's skeleton, a house's research
   if (houseKind) conditions.push(houseKind === "takeover" ? HOUSE_TAKEOVER : houseKind === "town" ? "house-town" : houseKind === "look" ? "house-look" : "house-research");
+  // a house's research or a municipality's skeleton (spec 030 part 2): the people of the tree in it, the skeleton, what
+  // was gone through and what is only by hand — given, never looked up again
+  const houseText = task && ((houseKind && houseKind !== "takeover") || houseStory) ? houseBrief(tree, task) : undefined;
+  // how to read a claim taken over unread: only where the house's part names one (its lines "taken over unread"), not
+  // fifteen lines beside every house (1201)
+  if ((houseKind === "town" || houseKind === "house") && houseText && /taken over unread/u.test(houseText)) conditions.push("house-unread");
   // the story of a house (spec 145 T4): the house's part of writing a story, its facts in the section of the house
   if (houseStory) conditions.push("house-story");
   sections.push({ name: "method", first: true, pointer: "strom guide", text: methodFor(kind, conditions) });
@@ -1656,9 +1662,6 @@ export function buildBrief(
     const known = censusHoldings();
     if (known.length) sections.push({ name: "census", pointer: "strom task show", text: ["## Census records strom knows of (each archive's level and terms hold)", ...known].join("\n") });
   }
-  // a house's research or a municipality's skeleton (spec 030 part 2): the people of the tree in it, the skeleton, what
-  // was gone through and what is only by hand — given, never looked up again
-  const houseText = task && ((houseKind && houseKind !== "takeover") || houseStory) ? houseBrief(tree, task) : undefined;
   if (houseText) sections.push({ name: "house", first: true, pointer: "strom house show", text: houseText });
 
   // 8'. the experiment of history on: a session that reads records may write a local event they tell of

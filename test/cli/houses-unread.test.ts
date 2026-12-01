@@ -53,6 +53,8 @@ test("taken over unread (spec 145 T7): named in the brief of a house's task, its
   try {
     const a = await village(w);
     const t = houseTasks(w).find((x) => x.origin === `house:${a}`)!;
+    // nothing taken over unread yet: the method's part of reading such claims not given (1201)
+    assert.doesNotMatch((await w.ok(["brief", t.id], AGENT)).out, /## Taken over, never read/u);
     // sources of an older research, written at the terminal (no reading of the research's): one with an address, one
     // with an address and a transcript (read), one with none; one in Cyrillic with an address of the citation
     const src = async (title: string, ...more: string[]) => (await w.ok(["source", "add", title, "--kind", "other", "--form", "authored", ...more, "--json"])).json.source.id as string;
