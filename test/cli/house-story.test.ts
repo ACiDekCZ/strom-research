@@ -12,7 +12,7 @@ import { World, hasGit } from "../helpers.ts";
 import { Tree } from "../../src/core/tree.ts";
 import { Settings } from "../../src/core/config.ts";
 import { APP_SHOWS_HOUSE_STORY, APP_SHOWS_HOUSE_STORY_BETA, appShowsHouseStory } from "../../src/core/stromapp.ts";
-import { forHouse, houseRows, housesOfTask, houseView, houseWork } from "../../src/core/houses.ts";
+import { archiveRow, forHouse, houseRows, housesOfTask, houseView, houseWork, type HouseRow } from "../../src/core/houses.ts";
 import { HOUSE_STORY_PREFIX, houseStoryOf, houseStoryReach, raiseHouseStories } from "../../src/core/housestory.ts";
 import { forStory } from "../../src/core/stories.ts";
 import { parseLink } from "../../src/core/links.ts";
@@ -228,6 +228,61 @@ test("on demand below the threshold; written from the house's facts, a draft, ap
   } finally {
     w.cleanup();
   }
+});
+
+test("the list's row of a house (spec 145 T12): its story and its look in short — approved, a draft, none; known, not known, none — their tasks while alive, as the house's own state", opts, async () => {
+  const w = new World();
+  try {
+    const { bodlak } = await village(w);
+    const h14 = houseOf(w, "14").id;
+    const row = async () => ((await w.ok(["house", "list", "--json"])).json.houses as Record<string, any>[]).find((r) => r.id === h14)!;
+    const bare = (await w.ok(["house", "list", "--json"])).json.houses as Record<string, any>[];
+    assert.ok(bare.every((r) => r.story && r.look), "every row says both");
+    assert.deepEqual([(await row()).story, (await row()).look], [{ status: null }, { status: null }]);
+    // its research (with no. 9 in the same task): no. 9 nothing of its look known, no. 14 a short look and a picture that
+    // seems to show it — the task of its look follows
+    const h9 = houseOf(w, "9").id;
+    const t = open(w).list<Task>("task").find((x) => !x.retracted && houseWork(x) === "house" && housesOfTask(x).includes(h14))!;
+    await w.ok(["session", "start", t.id], AGENT);
+    for (const q of ["adresní místo", "pomístní jména", "ortofoto"]) await w.ok(["search", "add", q, "--method", "web", "--result", "negative"], AGENT);
+    for (const a of housesOfTask(t)) await w.ok(["house", "add", "passed", a, "--checklist", "--what", "prošlo: adresní místo, pomístní jména, ortofoto"], AGENT);
+    await w.ok(["house", "add", "look-check", h9, "--next", "none", "--text", "obrázek domu nikde"], AGENT);
+    await w.ok(["house", "add", "look", h14, "--text", "přízemní chalupa", "--certainty", "guess"], AGENT);
+    await w.ok(["house", "add", "look-check", h14, "--next", "picture", "--text", "obrázek návsi snad ukazuje č. 14"], AGENT);
+    await w.ok(["session", "close", "--done", "domy prošly", "--next", "podoba domu"], AGENT);
+    const rows = (await w.ok(["house", "list", "--json"])).json.houses as Record<string, any>[];
+    assert.deepEqual(rows.find((r) => r.id === h9)!.look, { status: "unknown" });
+    const look = open(w).list<Task>("task").find((x) => !x.retracted && houseWork(x) === "look" && housesOfTask(x).includes(h14))!;
+    assert.ok(look, "a task of its look");
+    assert.deepEqual((await row()).look, { status: "known", task: { state: "queued" } });
+    await w.ok(["session", "start", look.id], AGENT);
+    assert.deepEqual((await row()).look, { status: "known", task: { state: "running" } });
+    await w.ok(["session", "close", "--interrupted", "--reason", "jinde"], AGENT);
+
+    // the person asks for its story: in the queue, then at work, a draft, approved
+    const asked = (await w.ok(["house", "story", "Lhota", "14", "--yes", "--json"])).json;
+    assert.deepEqual((await row()).story, { status: null, task: { state: "queued" } });
+    await w.ok(["session", "start", asked.task], AGENT);
+    assert.deepEqual((await row()).story, { status: null, task: { state: "running" } });
+    const h = open(w).get<House>(h14)!;
+    const birth = open(w).get<Person>(bodlak)!.events.find((e) => e.kind === "BIRT")!.id;
+    await w.ok(["story", "set", h.id, "--text", "Chalupu č. 14 obýval Bodlák Lhoták. Лхотка je blízko.".normalize("NFD"), "--fact", birth], AGENT);
+    await w.ok(["session", "close", "--done", "vyprávění napsáno", "--next", "schválení"], AGENT);
+    assert.deepEqual((await row()).story, { status: "draft" });
+    await w.ok(["story", "approve", h14]);
+    assert.deepEqual((await row()).story, { status: "final" });
+    // the look's task put back in the queue by the interrupted session: still there
+    assert.equal((await row()).look.status, "known");
+    assert.deepEqual((await row()).look, { status: "known", task: { state: "queued" } });
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("an archive's row of a house (spec 145 T12): what is written of its story and its look stays, no task of them", () => {
+  const r = { key: "lhota|14", place: { key: "lhota", name: "Lhota" }, house: "14", persons: 0, state: "queued", task: "T0001", materials: [], story: { status: "draft", task: { state: "running" } }, look: { status: null, task: { state: "queued" } } } as HouseRow;
+  const a = archiveRow(r);
+  assert.deepEqual([a.state, a.task, a.story, a.look], ["none", undefined, { status: "draft" }, { status: null }]);
 });
 
 test("the gate APP_SHOWS_HOUSE_STORY: the production app from its 3.33.0 (an unknown version never); its beta and development copies from 3.33.0-beta.5", () => {
