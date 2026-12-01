@@ -5,6 +5,32 @@ English · [Čeština](CHANGELOG.cs.md) · [Deutsch](CHANGELOG.de.md) · [Polski
 The changes of each version in short. The full notes and the install lines are on
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases).
 
+## 1.40.0
+
+- **Houses in the diary:** `strom diary` tells the houses too: each session the houses it worked on and what of them it
+  wrote, each day its houses in the counts and in the sentences of what was found. The search in the diary finds a house
+  by its number, its name, its municipality and its items; `--json` and the bridge give the same to the Strom app.
+- **A house's look right after its history:** the look of a house the person asked for after a history of it comes
+  next as well, in the history's place — it no longer falls among hundreds of tasks. A house's "no more of its look
+  automatically" is known as the research's own in any language it was written in.
+- **Commands in a run's progress in colour:** a command a session ran (`$ strom …`) is coloured whole in the run's
+  progress, a value with a comma (`--crop 0.5,0.25,0.5,0.25`) and a value in quotes cut short to the end included.
+- **Batches in place of a range of images:** the range of images through the agent's browser is gone
+  (`strom media save --images`, `strom allow archive --range` and its choice in the menu): batches save the images.
+  A consent to a range an older strom kept is never read and is dropped at the next write; `--images` points to `--image`.
+- **The downloads folder:** on Windows strom takes what the browser saved from the Downloads folder the system names,
+  a moved one too. `strom doctor` says where the images are taken from — the setting, the system's folder or the
+  default — and warns of a set folder that is gone. Only a person sets `browser.downloads`.
+- **A house's number from the Strom app:** an address "dom nr 31", "No 31" or "№ 31" is the house 31, never a house of
+  its own beside it.
+- **Archives:** the Czech and Slovak states' archives on gov.cz each their own — one archive's record never holds
+  another's books. The Martin-Opitz-Bibliothek's pages are opened one at a time, slowly, as its reply of 30 November
+  asks, and the reply is cited with its permalink.
+- **Smaller things:** `strom config get` says the numbers an automatic pace means ("auto (5 120 20 180)");
+  `strom update` says the work going on in words in one pair of brackets; `strom doctor` says whether Codex's browser
+  plugin has its skill in the terminal; in German the houses' history is "Hausgeschichte", as in the Strom app; the
+  bridge says when the session a run works in began.
+
 ## 1.39.0
 
 *2026-12-01 · goes with the Strom app 3.34.0.*
