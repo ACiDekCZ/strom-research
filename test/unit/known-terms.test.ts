@@ -362,3 +362,19 @@ test("the list: census records (spec 106) — the way for strom never milder tha
   assert.equal(lines.length, withCensus.length);
   assert.ok(lines.some((l) => /mza\.cz.*by hand/u.test(l)), lines.join("\n"));
 });
+
+test("the list: the Martin-Opitz-Bibliothek by its reply — a tool one page at a time, slowly; quoted as a reply; cited with its PURL", () => {
+  const list = readPack(assetPath("archives.json"));
+  const a = list.find((x) => x.host === "digital.martin-opitz-bibliothek.de");
+  assert.ok(a);
+  // the level as AGAD's: the agent alone, slowly (unknown reads as restricted) — a reply is no public terms with an address
+  assert.equal(a.level, "unknown", "the agent alone, slowly — never a load that holds other users back");
+  assert.match(a.quote ?? "", /^Sofern es unsere Server nicht in einer Weise belastet/u);
+  assert.equal(a.quoteFrom, "reply");
+  assert.equal(a.replied, "2026-11-30");
+  assert.equal(a.checked, "2026-11-30");
+  assert.equal(a.terms, undefined, "its unused Impressum page is no terms");
+  assert.equal(a.pace, undefined, "no pace of its own: strom's slow one");
+  assert.match(a.scope ?? "", /resolver\/<id>/u, "the permalink to cite");
+  assert.match(a.scope ?? "", /online unter: Martin-Opitz-Bibliothek, <PURL> \(abgerufen am DD\.MM\.YYYY\)/u);
+});
