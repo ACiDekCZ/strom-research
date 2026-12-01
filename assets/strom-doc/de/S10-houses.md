@@ -12,7 +12,7 @@ die Forschung 1.38.0.
 |---|---|---|
 | Häuser des Stammbaums | Fenster **Häuser** ([S10.2](#S10.2)), Hausseite ([S10.3](#S10.3)) | `strom house list`, `strom house show` |
 | Geschichte eines Hauses | **Hausgeschichte ermitteln…** ([S10.4](#S10.4)) | `strom house request` ([S10.4.1](#S10.4.1)) |
-| Häuser von selbst | **Forschung für diesen Stammbaum › Hausgeschichte** ([S10.5.1](#S10.5.1)) | **Einstellungen › Geschichte der Häuser in dieser Forschung** |
+| Häuser von selbst | **Forschung für diesen Stammbaum › Hausgeschichte** ([S10.5.1](#S10.5.1)) | **Einstellungen › Hausgeschichte in dieser Forschung** |
 | eigene Recherche zu einem Haus | **Recherche aus Datei übernehmen…** ([S10.8](#S10.8)) | `strom house import` |
 | Gespräch über ein Haus | **Mit Agent besprechen** ([S10.9](#S10.9)) | `strom chat --house` |
 | Erzählung über das Haus | ⋯ **Erzählung über das Haus schreiben** ([S10.14](#S10.14)) | `strom house story` |
@@ -449,11 +449,11 @@ Häuser an.
   „Ein · N Häuser: N fertig, N in Arbeit, N in der Warteschlange“ und **Häuser ›**, und **Auch das Aussehen der
   Häuser: ein** / **aus** (änderbar im Terminal). Geschrieben wird über die Brücke, ohne Terminal: es ist die
   Entscheidung eines Menschen in der App.
-- **Im Terminal:** **Einstellungen › Geschichte der Häuser in dieser Forschung** (an, „ein, ohne das Aussehen der
+- **Im Terminal:** **Einstellungen › Hausgeschichte in dieser Forschung** (an, „ein, ohne das Aussehen der
   Häuser“, aus, „aus, N Aufgaben der Häuser zurückgestellt“). Vor dem Einschalten sagt es, was die Forschung tun wird
   („Ein einzelnes Haus lässt sich immer anfordern.“), die Zahl der Häuser und die Schätzung („N Häuser in M Gemeinden,
   insgesamt etwa N Minuten Arbeit des Agenten“) und fragt (Enter = nein). Eingeschaltet bietet es **Auch das Aussehen
-  der Häuser** und **Geschichte der Häuser ausschalten**.
+  der Häuser** und **Hausgeschichte ausschalten**.
 - **Das Ausschalten** stellt nur wartende Hausaufgaben zurück, die von selbst entstanden sind (Gerüst, Haus,
   Aussehen). Angeforderte, laufende, von einem Menschen zurückgestellte, die Übernahme einer Recherche und Aufgaben mit
   Material bleiben. Nach dem Einschalten kehren die zurückgestellten zurück; fertige Ergebnisse bleiben.
@@ -466,7 +466,7 @@ Häuser an.
   - in der App gibt es die Zeile nicht beim Strom-Archiv und nicht bei einer Forschung, die auf einen Agenten wartet;
   - **Häuser ›** gibt es nur bei einem geöffneten Stammbaum.
 - **Bedienung:** App: **Forschung → Weitere Aktionen → Forschung für diesen Stammbaum… → Quellen →
-  Hausgeschichte**; Terminal: **Einstellungen › Geschichte der Häuser in dieser Forschung**,
+  Hausgeschichte**; Terminal: **Einstellungen › Hausgeschichte in dieser Forschung**,
   `strom config set houses on|off --for-tree`, `strom config set houses.look on|off --for-tree`.
 - **Gilt seit:** Forschung 1.38.0, App 3.33.0
 - **Prüft der Code:** Einschalten nur durch einen Menschen; was das Ausschalten zurückstellt.
