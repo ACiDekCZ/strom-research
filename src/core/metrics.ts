@@ -333,6 +333,8 @@ export const PUBLIC_SECOND_LEVEL: ReadonlySet<string> = new Set([
   "com.pl", "org.pl", "gov.pl", "edu.pl", "net.pl", "com.ru", "org.ru", "gov.ru", "edu.ru",
   "co.at", "or.at", "gv.at", "ac.at", "com.es", "org.es", "gob.es", "com.pt", "org.pt", "gov.pt",
   "com.gr", "org.gr", "gov.gr", "edu.gr", "co.hu", "org.hu", "gov.hu",
+  // the Czech and Slovak states' sites: each archive its own (soapraha.gov.cz is not soahradec.gov.cz) (1201)
+  "gov.cz", "gov.sk",
 ]);
 
 /**
