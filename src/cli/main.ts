@@ -679,7 +679,7 @@ async function mainOf(argv: string[], io: IO, env: Env, cwd: string): Promise<nu
  * Errors a person may not know what to do with (spec 099 K2.2): a write refused, data or history strom cannot vouch for,
  * the keys of two computers — explained by the agent as Strom's help (strom ask), offered in one line.
  */
-const UNCLEAR: ReadonlySet<string> = new Set(["tree.changed-outside", "tree.git-damaged", "tree.index-leftovers", "seal.other-key", "tree.history-reverted", "fs.no-permission", "git.unwritable", "init.unwritable"]);
+const UNCLEAR: ReadonlySet<string> = new Set(["tree.changed-outside", "tree.git-damaged", "tree.index-leftovers", "seal.other-key", "tree.history-reverted"]);
 
 /**
  * After an error with no clear next step, a person (never an agent, a program or --json) reads in one line that their
@@ -689,7 +689,9 @@ const UNCLEAR: ReadonlySet<string> = new Set(["tree.changed-outside", "tree.git-
 function offerHelp(io: IO, err: unknown, lang: string, ran: Context | undefined): void {
   if (err instanceof Cancelled || !ran) return;
   const strom = err instanceof StromError ? err : undefined;
-  const unclear = !strom || UNCLEAR.has(strom.code ?? "") || (!strom.hint && !(strom instanceof UsageError));
+  // an error of the system (no permission, a file held, none there) is said with its own way on (systemError)
+  const system = !strom && typeof (err as { code?: unknown } | undefined)?.code === "string";
+  const unclear = (!strom && !system) || (!!strom && (UNCLEAR.has(strom.code ?? "") || (!strom.hint && !(strom instanceof UsageError))));
   if (!unclear) return;
   try {
     if (!ran.hasTree() || stateOf(ran.tree()) !== "research") return;
