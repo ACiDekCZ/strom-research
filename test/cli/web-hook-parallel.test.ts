@@ -12,6 +12,7 @@ import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { World, fakeConnector, hasGit, readJsonFile } from "../helpers.ts";
 import { politeGet, setOwnPace } from "../../src/core/net.ts";
 import { WEB_CALL_MAX_MS, WEB_HOOK_TIMEOUT_S, WEB_PER_HOST, WEB_SOFT, WEB_SOFT_GAP_MS, WEB_WAIT_MAX_MS } from "../../src/core/web.ts";
@@ -77,7 +78,7 @@ const journal = (w: World) =>
     }
   });
 
-test("sixteen web fetches at once: each recorded once, at most the threshold let through and spaced by the pace, the rest refused in a run, and in a conversation the person asked once", { skip: !hasGit || process.platform === "win32", timeout: SLOW }, async () => {
+test("sixteen web fetches at once: each recorded once, at most the threshold let through and spaced by the pace, the rest refused in a run, and in a conversation the person asked once", { skip: !hasGit, timeout: SLOW }, async () => {
   const w = new World();
   await w.withTree();
   // the hard threshold at the soft one (the person's lower number): no zone between
@@ -139,7 +140,7 @@ test("sixteen web fetches at once: each recorded once, at most the threshold let
   w.cleanup();
 });
 
-test("past the soft threshold, eighteen at once to two mirrors of one site: none refused for their number nor asked, the site's slower pace across its hosts — as many as fit the hook's wait, the rest refused as one request at a time", { skip: !hasGit || process.platform === "win32", timeout: SLOW }, async () => {
+test("past the soft threshold, eighteen at once to two mirrors of one site: none refused for their number nor asked, the site's slower pace across its hosts — as many as fit the hook's wait, the rest refused as one request at a time", { skip: !hasGit, timeout: SLOW }, async () => {
   const w = new World();
   await w.withTree();
   await w.ok(["research", "new", "Předci Jana Nováka", "--new-person", "Jan /Novák/", "--sex", "M", "--born", "ABT 1905"]);
@@ -177,7 +178,7 @@ test("past the soft threshold, eighteen at once to two mirrors of one site: none
 
 const quiet = (r: { code: number; out: string; err: string }, what: string) => assert.deepEqual([r.code, r.out.trim()], [0, ""], `${what}: let go without a word (${r.err})`);
 
-test("a real failure never refuses: a lock left by a process killed (kill -9) mid-reservation is taken over at once, a broken journal line lets the call go, a broken host state is written again whole from what the journal tells — never a host uncounted for good", { skip: !hasGit || process.platform === "win32", timeout: SLOW }, async () => {
+test("a real failure never refuses: a lock left by a process killed (kill -9) mid-reservation is taken over at once, a broken journal line lets the call go, a broken host state is written again whole from what the journal tells — never a host uncounted for good", { skip: !hasGit, timeout: SLOW }, async () => {
   const w = new World();
   await w.withTree();
   const net = path.join(w.home, "shared", "net");
@@ -185,7 +186,7 @@ test("a real failure never refuses: a lock left by a process killed (kill -9) mi
   const env = { STROM_NONINTERACTIVE: "1" };
   // a process holds the host's reservation lock (as a hook does for a moment), and is killed with it
   const holder = spawn(process.execPath, ["--input-type=module", "-e", `
-    const { acquireLock } = await import(${JSON.stringify(path.join(import.meta.dirname, "..", "..", "src", "core", "lock.ts"))});
+    const { acquireLock } = await import(${JSON.stringify(pathToFileURL(path.join(import.meta.dirname, "..", "..", "src", "core", "lock.ts")).href)});
     acquireLock(${JSON.stringify(path.join(net, "mrtvy-example.org.json.lock"))}, { owner: "strom net", waitMs: 0 });
     process.stdout.write("held");
     setInterval(() => {}, 1000);
@@ -239,7 +240,7 @@ test("a real failure never refuses: a lock left by a process killed (kill -9) mi
 /** Lines of the journal without the newest fields. */
 const journalLines = (w: World) => fs.readFileSync(path.join(w.cwd, ".strom", "metrics", "fetch.jsonl"), "utf8");
 
-test("nothing else slowed: the hook's wait holds no host's lock (strom's own requests keep their pace after its slot), hosts apart, a search only counted, an older strom's journal read on; one call stays well inside the hook's time limit, and takes this long", { skip: !hasGit || process.platform === "win32", timeout: SLOW }, async (t) => {
+test("nothing else slowed: the hook's wait holds no host's lock (strom's own requests keep their pace after its slot), hosts apart, a search only counted, an older strom's journal read on; one call stays well inside the hook's time limit, and takes this long", { skip: !hasGit, timeout: SLOW }, async (t) => {
   const w = new World();
   await w.withTree();
   const net = path.join(w.home, "shared", "net");
@@ -321,7 +322,7 @@ test("nothing else slowed: the hook's wait holds no host's lock (strom's own req
   w.cleanup();
 });
 
-test("an agent strays onto a restricted archive another research's session holds (spec 127 ch. 8 #12): its web fetch refused (held), in English with who holds it and until when, nothing asked of the archive", { skip: !hasGit || process.platform === "win32", timeout: SLOW }, async () => {
+test("an agent strays onto a restricted archive another research's session holds (spec 127 ch. 8 #12): its web fetch refused (held), in English with who holds it and until when, nothing asked of the archive", { skip: !hasGit, timeout: SLOW }, async () => {
   const w = new World();
   try {
     const base = "http://127.0.0.1:9";
