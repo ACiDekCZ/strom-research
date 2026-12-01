@@ -229,6 +229,12 @@ export interface ArchiveRecord {
   refused?: { host: string; at: string; status?: number; connector?: string };
   /** The host's robots.txt keeps automated tools off the whole site (its line): browser only — kept here as refused is. */
   robots?: { host: string; at: string; line: string };
+  /**
+   * The person's word on the whole book the archive's terms offer or allow (spec 105 K6.2, core/wholebook.ts): false —
+   * not there for them (a new account the archive has not approved yet): its books image by image; true — there again.
+   * None: as the terms say. Keyed by the host of strom's list that says it (KnownTerms.wholeBook).
+   */
+  wholeBook?: { have: boolean; at: string; by: "terminal" | "app" };
 }
 
 /** A question for the person that waits (the menu's What waits for you shows them; core/terms.ts only keeps them). */

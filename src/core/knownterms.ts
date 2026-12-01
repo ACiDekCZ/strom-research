@@ -68,9 +68,11 @@ export interface KnownTerms {
    * archive offers the whole book (a ZIP, a button); allowed — its terms or reply let the whole book be downloaded;
    * selected — only selected images, never a whole book nor a substantial part; never — nothing to offer. `says` word
    * for word from its terms (`terms`), its terms page (`termsPage`) or its reply (`reply`). None: the images the tasks
-   * need, nothing more.
+   * need, nothing more. `zip`: the whole book comes as one ZIP file; `login`: only to a person logged in to the
+   * archive (an account of theirs) — each only where `says` says so (spec 105 K6.1). The person may have no such
+   * download yet (a new account): their setting of the archive says so (core/wholebook.ts).
    */
-  wholeBook?: { how: WholeBook; says: string; from: "terms" | "termsPage" | "reply" };
+  wholeBook?: { how: WholeBook; says: string; from: "terms" | "termsPage" | "reply"; zip?: boolean; login?: boolean };
   /**
    * The image number in the name of a file as the portal names it (.jp2) is the image × this (MZA: its viewer's file
    * …/0570.jp2 is image 57) — counted back when a folder of the inbox is taken; a .jp2 named so that is no multiple, not

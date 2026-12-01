@@ -120,7 +120,10 @@ test("wholeBook in strom's list of archives: each quoted, of a known kind; the m
     assert.ok(["terms", "termsPage", "reply"].includes(wb.from), k.host);
     if (wb.from === "terms") assert.ok(k.terms, `${k.host}: quoted from terms it names`);
     if (wb.from === "termsPage") assert.ok(k.termsPage, `${k.host}: quoted from the terms page it names`);
+    // a ZIP, a login: only true, only where the whole book is there to download (spec 105 K6.1)
+    for (const f of ["zip", "login"] as const) if (wb[f] !== undefined) assert.ok(wb[f] === true && (wb.how === "offered" || wb.how === "allowed"), `${k.host} ${f}`);
   }
+  assert.deepEqual([wholeBookFor(env, "ebadatelna.soapraha.cz")?.zip, wholeBookFor(env, "ebadatelna.soapraha.cz")?.login], [true, true]);
   assert.equal(wholeBookFor(env, "ebadatelna.soapraha.cz")?.how, "offered");
   assert.equal(wholeBookFor(env, "digi.ceskearchivy.cz")?.how, "selected");
   assert.match(wholeBookFor(env, "digi.ceskearchivy.cz")!.says, /nesmí takto exportovat celou knihu/u);

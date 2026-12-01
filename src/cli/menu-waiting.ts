@@ -398,6 +398,7 @@ export async function showBooks(ctx: Context, lang: string, root: string, rows?:
       `${String(i + 1).padStart(2)}  ${truncate(r.title, 60)} · ${counts.join(" · ")}`,
       `    ${[r.archive?.name, r.years, r.images !== undefined ? t("ui.books.images", { images: r.images, have: r.onDisk, missing: r.missing ?? 0 }) : t("ui.books.disk", { have: r.onDisk })].filter(Boolean).join(" · ")}`,
       ...(r.need ? [`    ${t("ui.books.need", { need: r.need })}`] : []),
+      ...(r.get && r.whole ? [`    ${t(r.get === "images" ? (r.whole && !r.whole.have ? "ui.books.get.off" : "ui.books.get.images") : r.whole?.zip && r.whole.login ? "ui.books.get.zip.login" : r.whole?.zip ? "ui.books.get.zip" : "ui.books.get.whole", { host: r.whole?.host ?? "" })}`] : []),
       ...(r.url ? [`    ${r.url}`] : []),
       `    ${t("ui.books.folder", { dir: `${dir}${path.sep}` })}`,
     );

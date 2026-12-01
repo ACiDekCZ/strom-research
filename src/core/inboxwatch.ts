@@ -14,6 +14,7 @@ import path from "node:path";
 import type { Env } from "./paths.ts";
 import { Tree } from "./tree.ts";
 import { bookFolders, folderBusy, folderFiles, inboxWaits, SETTLE_MS } from "./inboxwait.ts";
+import { zipsIn } from "./inboxzip.ts";
 import { dueAfterQuiet } from "./inboxsettle.ts";
 
 export interface InboxWatch {
@@ -124,7 +125,8 @@ export function watchInbox(o: InboxWatchOptions): InboxWatch {
         due = true;
         continue;
       }
-      const files = folderFiles(dir);
+      // a whole book's ZIP too (spec 105 K6.3): unpacked when taken
+      const files = [...folderFiles(dir), ...zipsIn(dir)];
       if (!files.length) {
         tried.delete(dir);
         continue;
@@ -143,7 +145,7 @@ export function watchInbox(o: InboxWatchOptions): InboxWatch {
     }
     if (o.busy()) return schedule(5_000);
     // what lies there now, tried once (what stays — named so its numbers are not known — waits for a change)
-    const before = new Map([...watchers.keys()].map((dir) => [dir, signature(folderFiles(dir))]));
+    const before = new Map([...watchers.keys()].map((dir) => [dir, signature([...folderFiles(dir), ...zipsIn(dir)])]));
     taking = true;
     o.take((ok) => {
       taking = false;

@@ -921,6 +921,26 @@
 //                          409 seal.foreign | tree.not-downloaded, 423 locked, 503 research.busy, 500 sort.failed. The
 //                          bridge sorts nothing by it (POST /material/sort is the app's dialog, the person's ask). /status
 //                          sort {confirm: ask|no}: not in an archive nor a research waiting for its agent
+//   POST <token>/books/whole  {archive: host|B…|R…, have: true|false|"default"} (exactly; spec 105 K6.2, feature
+//                          books.whole): strom task books whole <archive> yes|no|default — whether the whole book at once
+//                          (a ZIP, after logging in) is there for the person, for every book of the archive, on this
+//                          computer; the person's word (no window, no link), never an agent's — {archive {host, name?,
+//                          how, zip, login, have, own}, changed, fix, head, parent}; 400 books.whole.body, 404
+//                          books.whole.archive, 409 books.whole.none (strom's list says no whole book of it), 503
+//                          research.busy. /status books.archives[] {host, name?, how, zip, login, have, own ({have, at,
+//                          by: terminal|app} | null), fix, undoable}: the archives of the research's books whose terms
+//                          offer or allow the whole book; each book's row whole {host, have, own, zip?, login?} and get
+//                          (whole | images: how to get it by hand; none where no way is)
+//   POST <token>/books/fix  {archive, do: preview|apply|undo, stamp?: (apply: as the preview gave it), tasks?: [T…]}
+//                          (spec 105 K6.4, feature books.fix): strom task books fix <archive> [--apply [--expect] |
+//                          --undo] [--task] — the archive's waiting tasks whose words say the other way of getting the
+//                          images than the person has now: preview {archive, have, stamp, changes [{task, book, to:
+//                          whole|images, by: words|undo, images?, was, text}], left [{task, book, why: images-unknown}],
+//                          undoable [T…]} (nothing written); apply {done, changes, head, parent} (one operation, the
+//                          person's alone); undo {undone, changed (their words changed since: left)}; 400 books.fix.body,
+//                          404 books.whole.archive, 409 books.whole.none | books.fix.none | books.fix.changed {stamp},
+//                          409 directions.archive (apply/undo in an archive). A whole book's ZIP in a folder of the
+//                          inbox (feature inbox.zip): unpacked when the folder is taken (books[].pending counts it)
 //   POST <token>/books/aside  {file (as /status books.aside lists it), do: discard|take|image, image?: n} (feature
 //                          inbox.aside): strom media aside <file> --discard|--take|--image n — a file of a book's folder
 //                          of the inbox set aside, not taken (the same file as another image: only discard; another scan
@@ -1098,6 +1118,8 @@ import { builtin as healthBuiltin, healthStatus, type FixSeen } from "./health.t
 import { AUDIT_TYPES, REPORTS_LISTED, decisionsOf, findingView, healthRev, isAuditType, isFindingId, isReportId, listReports, readReport, runInfo, scopeOf, type HealthScope } from "./audit.ts";
 import { BOOKS_MIN_TASKS, BOOKS_MIN_TASKS_MAX, configFile, DEFAULT_RUN_MINUTES, RUN_PARALLEL_MAX, LIVE_IDLE_CHOICES, LIVE_IDLE_MAX_MINUTES, loadUserConfig, readStored, Settings } from "./config.ts";
 import { asideFiles, folderFiles } from "./inboxwait.ts";
+import { zipsIn } from "./inboxzip.ts";
+import { wholeData, wholeFixed, wholeFixPlan, wholeState } from "./wholebook.ts";
 import { gateLabel } from "./gate.ts";
 import { LINK_SCHEME, linkActions, linkHandlerState, linkHandlerStateLater, linkScheme, linkText, type HandlerState } from "./links.ts";
 import { handoffsNow } from "./handoffs.ts";
@@ -2201,7 +2223,7 @@ const MEDIA_REF_UNKNOWN = "sync.media-ref-unknown";
 /** How many hashes POST /media/known takes at once. */
 export const MEDIA_KNOWN_MAX = 5000;
 
-export const BRIDGE_FEATURES = ["sync.again", "sync.undoneSince", "sync.takenBack", "sync.conflictEdit", "sync.since", "sync.ids", "family.noCouple", "family.alone", "adopt.transfer", "adopt.empty", "material.list", "person.titles", "media.codes", "hypothesis.links", "status.recent", "spend.readers", "hypothesis.intree", "archive.permission", "task.check", "waiting.groups", "waiting.sent", "waiting.note", "batch.kept", "live.end", "whats.new", "terminal.choice", "person.marriedSurname", "phone", "read.now", "read.sync", "excerpt.get", "log.sources", "material.assign", "material.thumb", "seal.foreign", "tree.state", "disk.full", "tree.notDownloaded", "sync.removed", "tree.kind", "experiments", "experiments.off", "experiments.link", "experiments.split", "history.events", "history.hide", "experiments.pace", "history.first", "history.regions", "history.hide.all", "history.skip", "history.map", "history.delete", "history.delete.restore", "stories.history", "history.place", "surnames.suggest", "surnames.read", "lineage.read", "duplicates.judge", "quality.dismiss", "quality.read", "person.primary", "fixes.list", "fixes.towns", "history.back", "places.identify", "places.answer", "places.undo", "tasks.offLine", "status.busy", "history.kinds", "history.align", "places.nameKinds", "directions.edit", "directions.order", "directions.found", "directions.people", "directions.places", "offLine.branches", "queue.own", "story.sources", "queue.page", "status.parts", "waiting.answer", "browser.state", "working.place", "working.family", "working.helps", "hypotheses.decide", "sources.confirm", "read.sourceTask", "read.sourceTask.unsure", "read.choose", "read.choices.now", "read.source", "read.sourceEntry", "read.blindText", "read.kinds", "read.variantKind", "read.readerState", "live.idle", "live.stop", "live.start", "sources.proposal", "sources.proposal.undo", "origin", "origin.ids", "origin.import", "verify", "verify.bulk", "facts.confirm", "verify.stop", "ged.stale", "facts.confirm.value", "ged.etag", "ged.imagesByHash", "hypothesis.decide.link", "hypotheses.accept.link", "sources.fields", "sources.split", "queue.search", "queue.next", "work.link", "run.tasks", "queue.kind", "work.tasks", "verify.tryFirst", "event.share", "citations.order", "sync.notWritten.codes", "citations.main", "citations.remove", "books", "media.app", "material.links", "material.edit", "material.uses", "material.sort", "tasks.audit", "handoffs", "material.sourceOf", "material.left", "material.sameAs", "material.accepted", "material.decided", "material.sortRun", "material.delete", "inbox.aside", "source.retract", "material.trees", "census", "house", "house.material", "house.confirm", "house.import", "house.auto", "house.request", "house.chat", "house.look", "house.story", "house.located", "house.lookKnown", "name-status", "task.holds", "archive.holds", "media.queued", "media.known", "intake.auto", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sync.mediaRef", "person.contact", "person.marriageOrder", "media.list", "media.list.source", "waiting.gain", "sort.confirm", "working.saving", "waiting.retry", "sort.confirm.app", "run.confirm", "finds", "finds.person", "glance", "people.search", "waiting.import", "waiting.sentDay", "waiting.persons", "material.houses", "health", "health.ai", "audit.decide", "diary", "diary.range", "diary.search", "log.since", "diary.houses", "working.sessionSince", "queue.state", "run.finish", "browser.fix"] as const;
+export const BRIDGE_FEATURES = ["sync.again", "sync.undoneSince", "sync.takenBack", "sync.conflictEdit", "sync.since", "sync.ids", "family.noCouple", "family.alone", "adopt.transfer", "adopt.empty", "material.list", "person.titles", "media.codes", "hypothesis.links", "status.recent", "spend.readers", "hypothesis.intree", "archive.permission", "task.check", "waiting.groups", "waiting.sent", "waiting.note", "batch.kept", "live.end", "whats.new", "terminal.choice", "person.marriedSurname", "phone", "read.now", "read.sync", "excerpt.get", "log.sources", "material.assign", "material.thumb", "seal.foreign", "tree.state", "disk.full", "tree.notDownloaded", "sync.removed", "tree.kind", "experiments", "experiments.off", "experiments.link", "experiments.split", "history.events", "history.hide", "experiments.pace", "history.first", "history.regions", "history.hide.all", "history.skip", "history.map", "history.delete", "history.delete.restore", "stories.history", "history.place", "surnames.suggest", "surnames.read", "lineage.read", "duplicates.judge", "quality.dismiss", "quality.read", "person.primary", "fixes.list", "fixes.towns", "history.back", "places.identify", "places.answer", "places.undo", "tasks.offLine", "status.busy", "history.kinds", "history.align", "places.nameKinds", "directions.edit", "directions.order", "directions.found", "directions.people", "directions.places", "offLine.branches", "queue.own", "story.sources", "queue.page", "status.parts", "waiting.answer", "browser.state", "working.place", "working.family", "working.helps", "hypotheses.decide", "sources.confirm", "read.sourceTask", "read.sourceTask.unsure", "read.choose", "read.choices.now", "read.source", "read.sourceEntry", "read.blindText", "read.kinds", "read.variantKind", "read.readerState", "live.idle", "live.stop", "live.start", "sources.proposal", "sources.proposal.undo", "origin", "origin.ids", "origin.import", "verify", "verify.bulk", "facts.confirm", "verify.stop", "ged.stale", "facts.confirm.value", "ged.etag", "ged.imagesByHash", "hypothesis.decide.link", "hypotheses.accept.link", "sources.fields", "sources.split", "queue.search", "queue.next", "work.link", "run.tasks", "queue.kind", "work.tasks", "verify.tryFirst", "event.share", "citations.order", "sync.notWritten.codes", "citations.main", "citations.remove", "books", "media.app", "material.links", "material.edit", "material.uses", "material.sort", "tasks.audit", "handoffs", "material.sourceOf", "material.left", "material.sameAs", "material.accepted", "material.decided", "material.sortRun", "material.delete", "inbox.aside", "source.retract", "material.trees", "census", "house", "house.material", "house.confirm", "house.import", "house.auto", "house.request", "house.chat", "house.look", "house.story", "house.located", "house.lookKnown", "name-status", "task.holds", "archive.holds", "media.queued", "media.known", "intake.auto", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sync.mediaRef", "person.contact", "person.marriageOrder", "media.list", "media.list.source", "waiting.gain", "sort.confirm", "working.saving", "waiting.retry", "sort.confirm.app", "run.confirm", "finds", "finds.person", "glance", "people.search", "waiting.import", "waiting.sentDay", "waiting.persons", "material.houses", "health", "health.ai", "audit.decide", "diary", "diary.range", "diary.search", "log.since", "diary.houses", "working.sessionSince", "queue.state", "run.finish", "browser.fix", "books.whole", "books.fix", "inbox.zip"] as const;
 
 /**
  * What only a research with its agent here does (accepts.read: none in an archive, nor where it waits for its agent);
@@ -3323,14 +3345,47 @@ function booksSettings(tree: Tree, settings: Settings): { minTasks: number; minT
  */
 function booksStatus(tree: Tree, settings: Settings): Record<string, unknown> {
   const shared = settings.shared()?.value;
-  const rows = bookRows(tree, settings.booksMinTasks(tree.config)).filter((r) => r.waiting > 0 || r.offer);
+  const all = bookRows(tree, settings.booksMinTasks(tree.config));
+  const rows = all.filter((r) => r.waiting > 0 || r.offer);
   const shown = rows.slice(0, BOOKS_LIST_MAX).map((r: BookRow) => {
     const { ids: _ids, ...row } = r;
-    const pending = shared ? folderFiles(path.join(shared, "inbox", r.folder)).length : 0;
+    const pending = shared ? folderFiles(path.join(shared, "inbox", r.folder)).length + zipsIn(path.join(shared, "inbox", r.folder)).length : 0;
     return { ...row, ...(pending ? { pending } : {}) };
   });
   const aside = asideJson(tree, settings);
-  return { settings: booksSettings(tree, settings), list: shown, more: rows.length - shown.length, ...(aside.length ? { aside } : {}) };
+  const archives = wholeArchives(tree, all);
+  return { settings: booksSettings(tree, settings), list: shown, more: rows.length - shown.length, ...(aside.length ? { aside } : {}), ...(archives.length ? { archives } : {}) };
+}
+
+/** A refusal of strom task books whole|fix as the app is told it (POST /books/whole, /books/fix). */
+function wholeRefused(code: string, why: string, data: Record<string, unknown>): { code: number; body: Record<string, unknown> } | undefined {
+  if (code === "books.whole.archive") return { code: 404, body: refusal(why, code) };
+  if (code === "books.whole.none" || code === "books.fix.none") return { code: 409, body: refusal(why, code) };
+  const stamp = (data.params as { stamp?: unknown } | undefined)?.stamp ?? data.stamp;
+  if (code === "books.fix.changed") return { code: 409, body: { ...refusal(why, code), ...(typeof stamp === "string" ? { stamp } : {}) } };
+  if (code === "books.whole.value") return { code: 400, body: refusal(why, "books.whole.body") };
+  return undefined;
+}
+
+/**
+ * The archives of the research's books whose terms offer or allow the whole book (spec 105 K6.1–K6.2, feature
+ * books.whole): {host, name?, how, zip, login, have (the person has it), own ({have, at, by} | null: as the terms say),
+ * fix (waiting tasks whose words say the other way: POST /books/fix), undoable (tasks set right, undone again)} — the
+ * person's switch each (POST /books/whole).
+ */
+function wholeArchives(tree: Tree, rows: BookRow[]): Record<string, unknown>[] {
+  const hosts = [...new Set(rows.map((r) => r.whole?.host).filter((h): h is string => !!h))].sort();
+  return hosts.flatMap((h) => {
+    const st = wholeState(tree.env, h);
+    if (!st) return [];
+    let fix = 0;
+    try {
+      fix = wholeFixPlan(tree, h, { state: st }).changes.length;
+    } catch {
+      // nothing to set right
+    }
+    return [{ ...wholeData(st), fix, undoable: wholeFixed(tree, h).length }];
+  });
 }
 
 /**
@@ -4603,6 +4658,11 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     // the tree's settings of the books (spec 105)
     if (req.method === "POST" && t === token && what === "books" && !sub) {
       writeFor(req, res, origin, booksWrite());
+      return;
+    }
+    // the whole book at once from an archive, as the person has it, and its waiting tasks set right (spec 105 K6.2, K6.4)
+    if (req.method === "POST" && t === token && what === "books" && (sub === "whole" || sub === "fix")) {
+      writeFor(req, res, origin, sub === "whole" ? wholeWrite() : wholeFixWrite());
       return;
     }
     // a file of a book's folder of the inbox set aside (B0408, B0374): the person's answer which one is the image
@@ -8011,6 +8071,77 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         if (code === "archive" || code === "agent.missing") return { code: 409, body: { ...refusal(why, "sort.archive"), reasonCode: stateOf(tree) } };
         return undefined;
       },
+    };
+  };
+
+  /**
+   * The whole book at once from an archive (POST /books/whole {"archive": host | B… | R…, "have": true | false |
+   * "default"}, exactly; spec 105 K6.2, feature books.whole): strom task books whole <archive> yes|no|default in the app's
+   * environment — the person's word (no window, no link); every book of the archive, on this computer. {archive (as
+   * /status books.archives[]), changed, fix (its waiting tasks whose words say the other way), head, parent}. 400
+   * books.whole.body; 404 books.whole.archive (not known); 409 books.whole.none (strom's list says no whole book of it).
+   */
+  const wholeWrite = (): AppWrite => {
+    let before = "";
+    return {
+      what: "the whole book of an archive",
+      codes: { badBody: "books.whole.body", busy: "research.busy", failed: "books.whole.failed" },
+      busyStatus: 503,
+      ask(_tree, body) {
+        const { archive, have } = body;
+        if (Object.keys(body).some((k) => k !== "archive" && k !== "have") || typeof archive !== "string" || !archive.trim() || archive.length > 300 || (have !== true && have !== false && have !== "default"))
+          return { code: 400, body: refusal(`the body: {"archive": "<host, B… or R…>", "have": true | false | "default"}`, "books.whole.body") };
+        before = head(root);
+        return { args: ["task", "books", "whole", archive.trim(), have === "default" ? "default" : have ? "yes" : "no"] };
+      },
+      done(_tree, data, h) {
+        return { archive: data.archive, changed: data.changed, fix: data.fix, head: h, parent: before };
+      },
+      refused: (_tree, code, why, data) => wholeRefused(code, why, data),
+    };
+  };
+
+  /**
+   * An archive's waiting tasks set right after the whole book's switch (POST /books/fix {"archive": host | B… | R…,
+   * "do": "preview" | "apply" | "undo", "stamp"?: "<as the preview gave it>", "tasks"?: ["T…"]}; spec 105 K6.4, feature
+   * books.fix): strom task books fix <archive> [--apply [--expect stamp] | --undo] [--task …] — preview: {archive, have,
+   * stamp, changes [{task, book, to: whole|images, by: words|undo, images?, was, text}], left [{task, book, why}],
+   * undoable [T…]} (nothing written); apply: {done [T…], changes, head, parent} (one operation, each undone again); undo:
+   * {undone [T…], changed [T… whose words changed since: left]}. 400 books.fix.body; 404 books.whole.archive; 409
+   * books.whole.none | books.fix.none | books.fix.changed {stamp: now} (shown again first).
+   */
+  const wholeFixWrite = (): AppWrite => {
+    let before = "";
+    return {
+      what: "the tasks of an archive set right for its whole book",
+      codes: { badBody: "books.fix.body", busy: "research.busy", failed: "books.fix.failed" },
+      busyStatus: 503,
+      ask(tree, body) {
+        const { archive, do: act, stamp, tasks } = body;
+        const okTasks = tasks === undefined || (Array.isArray(tasks) && tasks.length > 0 && tasks.length <= 500 && tasks.every((x) => typeof x === "string" && /^T\d{1,9}$/u.test(x)));
+        if (
+          Object.keys(body).some((k) => !["archive", "do", "stamp", "tasks"].includes(k)) ||
+          typeof archive !== "string" || !archive.trim() || archive.length > 300 ||
+          (act !== "preview" && act !== "apply" && act !== "undo") ||
+          (stamp !== undefined && (act !== "apply" || typeof stamp !== "string" || !/^[0-9a-f]{12}$/u.test(stamp))) ||
+          !okTasks
+        )
+          return { code: 400, body: refusal(`the body: {"archive": "<host, B… or R…>", "do": "preview" | "apply" | "undo", "stamp"?: "<the preview's>", "tasks"?: ["T…"]}`, "books.fix.body") };
+        if (act !== "preview" && actsAsArchive(tree)) return directionsArchive(tree);
+        before = head(root);
+        return {
+          args: [
+            "task", "books", "fix", archive.trim(),
+            ...(act === "apply" ? ["--apply"] : act === "undo" ? ["--undo"] : []),
+            ...(typeof stamp === "string" ? [`--expect=${stamp}`] : []),
+            ...(Array.isArray(tasks) ? [`--task=${(tasks as string[]).join(",")}`] : []),
+          ],
+        };
+      },
+      done(_tree, data, h) {
+        return { ...data, head: h, parent: before };
+      },
+      refused: (_tree, code, why, data) => wholeRefused(code, why, data),
     };
   };
 
