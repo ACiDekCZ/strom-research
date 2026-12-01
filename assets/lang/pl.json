@@ -1818,6 +1818,8 @@
   "ui.docs.chapter": "W tym rozdziale:",
   "ui.docs.under": "Szczegółowo:",
   "ui.docs.found": "Znaleziono dla „{query}”: {n}",
+  "ui.docs.code": "Komunikat stromu z kodem {code}",
+  "ui.docs.code.rules": "Jego zasady w Jak działa Strom:",
   "ui.docs.more": "I jeszcze {n}: strom doc {query} --limit {all}",
   "ui.docs.none": "Dla „{query}” nic nie znaleziono – spis treści: strom doc",
   "ui.error.doc.unknown": "{number} nie ma w Jak działa Strom (strom-doc {pin}) – najbliżej: {near}",

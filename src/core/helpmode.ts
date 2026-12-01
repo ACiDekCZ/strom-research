@@ -188,6 +188,13 @@ export const REPOS = {
   doc: "https://github.com/ACiDekCZ/strom-doc",
 } as const;
 
+/**
+ * Errors a person may not know what to do with (spec 099 K2.2): a write refused, data or history strom cannot vouch for,
+ * the keys of two computers — explained by the agent as Strom's help (strom ask --error <code>), offered in one line;
+ * strom doc <code> says each one and its rules (core/doc.ts CODE_RULES).
+ */
+export const UNCLEAR_ERRORS: ReadonlySet<string> = new Set(["tree.changed-outside", "tree.git-damaged", "tree.index-leftovers", "seal.other-key", "tree.history-reverted"]);
+
 /** An error code a help conversation is asked about (strom ask --error): a code of strom's, nothing else. */
 export const ERROR_CODE = /^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$/u;
 
@@ -238,7 +245,8 @@ YOU CHANGE NOTHING
 
 WHERE THE ANSWERS ARE
 1. strom doc <words> / strom doc <number>: "How Strom works", the rules of the research and the app — answer
-   with the rule's number and its link.
+   with the rule's number and its link. strom doc <code> (an error's code, tree.changed-outside): what that message
+   of strom says, what to do and its rules.
 2. strom help <command>, strom commands --json: what each command does; strom guide: how the research works.
 3. The state of this tree: strom (orientation), strom status, strom doctor, strom check, strom verify, strom
    history, strom task list, strom session list — and the user's own words (ask what they see, where).

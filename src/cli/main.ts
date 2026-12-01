@@ -37,7 +37,7 @@ import { fireHooks, HOOK_INTERFACE } from "../core/hooks.ts";
 import { prependPath } from "../runners/runner.ts";
 import { shimDir } from "../commands/session.ts";
 import { isAgent } from "../core/which.ts";
-import { ERROR_CODE, refuseInHelp } from "../core/helpmode.ts";
+import { ERROR_CODE, refuseInHelp, UNCLEAR_ERRORS } from "../core/helpmode.ts";
 import { noPermission } from "../core/writable.ts";
 import { completePath, pathOf, pathToRemember } from "../core/userpath.ts";
 import { appUrlShown, noticeStromApp } from "../core/stromapp.ts";
@@ -675,11 +675,6 @@ async function mainOf(argv: string[], io: IO, env: Env, cwd: string): Promise<nu
   }
 }
 
-/**
- * Errors a person may not know what to do with (spec 099 K2.2): a write refused, data or history strom cannot vouch for,
- * the keys of two computers — explained by the agent as Strom's help (strom ask), offered in one line.
- */
-const UNCLEAR: ReadonlySet<string> = new Set(["tree.changed-outside", "tree.git-damaged", "tree.index-leftovers", "seal.other-key", "tree.history-reverted"]);
 
 /**
  * After an error with no clear next step, a person (never an agent, a program or --json) reads in one line that their
@@ -691,7 +686,7 @@ function offerHelp(io: IO, err: unknown, lang: string, ran: Context | undefined)
   const strom = err instanceof StromError ? err : undefined;
   // an error of the system (no permission, a file held, none there) is said with its own way on (systemError)
   const system = !strom && typeof (err as { code?: unknown } | undefined)?.code === "string";
-  const unclear = (!strom && !system) || (!!strom && (UNCLEAR.has(strom.code ?? "") || (!strom.hint && !(strom instanceof UsageError))));
+  const unclear = (!strom && !system) || (!!strom && (UNCLEAR_ERRORS.has(strom.code ?? "") || (!strom.hint && !(strom instanceof UsageError))));
   if (!unclear) return;
   try {
     if (!ran.hasTree() || stateOf(ran.tree()) !== "research") return;

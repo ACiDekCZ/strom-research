@@ -1818,6 +1818,8 @@
   "ui.docs.chapter": "In diesem Kapitel:",
   "ui.docs.under": "Im Einzelnen:",
   "ui.docs.found": "Gefunden für „{query}“: {n}",
+  "ui.docs.code": "Die Meldung von strom mit dem Code {code}",
+  "ui.docs.code.rules": "Ihre Regeln in So funktioniert Strom:",
   "ui.docs.more": "Noch {n}: strom doc {query} --limit {all}",
   "ui.docs.none": "Für „{query}“ nichts gefunden – Inhalt: strom doc",
   "ui.error.doc.unknown": "{number} gibt es in Wie Strom funktioniert nicht (strom-doc {pin}) – am nächsten: {near}",

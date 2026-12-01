@@ -1467,6 +1467,8 @@ export const UI = {
   "ui.docs.chapter": "In this chapter:",
   "ui.docs.under": "In more detail:",
   "ui.docs.found": "Found for “{query}”: {n}",
+  "ui.docs.code": "The message of strom with the code {code}",
+  "ui.docs.code.rules": "Its rules in How Strom works:",
   "ui.docs.more": "{n} more: strom doc {query} --limit {all}",
   "ui.docs.none": "Nothing found for “{query}” — the contents: strom doc",
   "ui.error.doc.unknown": "no {number} in How Strom works (strom-doc {pin}) — near: {near}",

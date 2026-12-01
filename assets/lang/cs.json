@@ -1818,6 +1818,8 @@
   "ui.docs.chapter": "V této kapitole:",
   "ui.docs.under": "Podrobněji:",
   "ui.docs.found": "Nalezeno pro „{query}“: {n}",
+  "ui.docs.code": "Hláška stromu s kódem {code}",
+  "ui.docs.code.rules": "Její pravidla v Jak Strom funguje:",
   "ui.docs.more": "A dalších {n}: strom doc {query} --limit {all}",
   "ui.docs.none": "Pro „{query}“ nic nenalezeno – obsah: strom doc",
   "ui.error.doc.unknown": "{number} v Jak Strom funguje není (strom-doc {pin}) – nejblíž: {near}",

@@ -173,3 +173,22 @@ test("the agent's instructions point to the documentation for the person's quest
   assert.match(agents, /name the rule's number and give the link `strom doc` prints with it/u);
   w.cleanup();
 });
+
+test("a message of strom by its code (strom doc tree.changed-outside, 1201): what it says, what to do, its rules — in the language, --json; another code a search", async () => {
+  const w = new World();
+  const cs = await w.ok(["doc", "tree.changed-outside"], { env: { STROM_LANG: "cs" } });
+  assert.match(cs.out, /^Hláška stromu s kódem tree\.changed-outside\n/u, cs.out);
+  assert.match(cs.out, /data výzkumu se změnila mimo strom \(N problémů\): nic se nezapsalo/u);
+  assert.match(cs.out, /→ strom repair/u);
+  assert.match(cs.out, /^ {2}R14\.1 +\S/mu);
+  assert.match(cs.out, /https:\/\/stromapp\.info\/cs\/doc\/R14\/#R14\.1\n?$/u);
+  const json = (await w.ok(["doc", "seal.other-key", "--json"], { env: { STROM_LANG: "en" } })).json;
+  assert.equal(json.code, "seal.other-key");
+  assert.match(json.message, /sealed with two keys of strom/u);
+  assert.ok(json.hint);
+  assert.ok(json.rules.some((r: { number: string }) => r.number === "R14.1"), JSON.stringify(json.rules));
+  // a code no message of strom has and no rule names: a search, nothing found is no error
+  const none = await w.ok(["doc", "lhotak.nikde", "--json"], { env: { STROM_LANG: "cs" } });
+  assert.equal(none.json.total, 0);
+  w.cleanup();
+});
