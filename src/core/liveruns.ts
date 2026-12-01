@@ -12,7 +12,7 @@ import type { Env } from "./paths.ts";
 import { DEFAULT_RUN_PARALLEL, RUN_PARALLEL_MAX, type Settings } from "./config.ts";
 import { agentsHere } from "./apps.ts";
 import { lineHolds, linesOfTasks } from "./linerun.ts";
-import { endedRuns, lineAgents, readRunState, runStopAsked, type EndedRun } from "./runstate.ts";
+import { endedRuns, lineAgents, readRunState, runStopAsked, type EndedRun, type RunStop } from "./runstate.ts";
 import { liveWorkers, runsAtWork, type Worker } from "./workers.ts";
 
 export type { EndedRun };
@@ -28,6 +28,10 @@ export interface RunView {
   paused?: { until: string; reason?: string; since?: string };
   session?: string;
   task?: string;
+  /** The task its session is at, as the queue says it (spec 157 K3.3: what a stop waits for). */
+  taskText?: string;
+  /** Asked to stop: after the task at work (stop) or now (finish) — spec 157 K3.3, feature run.finish. */
+  stop?: RunStop;
   lastStep?: string;
   sessions: number;
   /** The device of the home network whose terminal started it (spec 094 K3.15). */
@@ -53,14 +57,21 @@ function pausedOf(w: Worker): RunView["paused"] {
   return { until: w.paused.until, ...(reason ? { reason } : {}), ...(w.paused.since ? { since: w.paused.since } : {}) };
 }
 
-/** The runs alive now and those ended lately (never asked in an archive or a research waiting for its agent). */
-export function runsLive(root: string, fallbackAgent: () => string): { runs: RunView[]; runsEnded: EndedRun[] } {
+/**
+ * The runs alive now and those ended lately (never asked in an archive or a research waiting for its agent). `text`:
+ * a task's text as the queue says it (none: the run says its task's ID alone).
+ */
+export function runsLive(root: string, fallbackAgent: () => string, text?: (task: string) => string | undefined): { runs: RunView[]; runsEnded: EndedRun[] } {
   const runs: RunView[] = liveWorkers(root)
     .filter((w) => w.id.startsWith("run-"))
     .map((w) => {
       const state = readRunState(root, w.id);
       const agent = w.agent ?? fallbackAgent();
-      const finishing = !!state?.stop || !!runStopAsked(root, w.id);
+      const asked = runStopAsked(root, w.id);
+      // a finish stays a finish: the run's own word or the ask, whichever says more
+      const stop: RunStop | undefined = state?.stop === "finish" || asked === "finish" ? "finish" : (state?.stop ?? asked);
+      const finishing = !!stop;
+      const taskText = state?.session && state.task && text ? text(state.task) : undefined;
       const paused = pausedOf(w);
       return {
         id: w.id,
@@ -71,7 +82,8 @@ export function runsLive(root: string, fallbackAgent: () => string): { runs: Run
         since: w.since,
         state: finishing ? "finishing" : paused ? "paused" : state?.session ? "working" : "between",
         ...(paused && !finishing ? { paused } : {}),
-        ...(state?.session ? { session: state.session, ...(state.task ? { task: state.task } : {}) } : {}),
+        ...(state?.session ? { session: state.session, ...(state.task ? { task: state.task, ...(taskText ? { taskText } : {}) } : {}) } : {}),
+        ...(stop ? { stop } : {}),
         ...(state?.step ? { lastStep: state.step } : {}),
         sessions: state?.sessions ?? 0,
         ...(state?.device ? { device: state.device } : {}),

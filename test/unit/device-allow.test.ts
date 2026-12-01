@@ -117,8 +117,23 @@ const ALLOWED: Case[] = [
   ["POST", "sources/read", {}],
   ["POST", "sources/S3/read/D4/task", {}],
   ["POST", "places/identify", { do: "queue" }],
+  // the houses (spec 157 K1.1–K1.3): read, the history asked for, the person's word, a memory or files, the story asked for
+  ["GET", "houses"],
+  ["GET", "houses/A12"],
+  ["GET", "houses/Lhota%7C12"],
+  ["GET", "houses/Lhotka%7Cč.%20p.%2012"],
+  ["POST", "houses/request", { house: "A12" }],
+  ["POST", "houses/confirm", { house: "A12", what: "notSame" }],
+  ["POST", "houses/material", { house: "A12", memory: { text: "…" } }],
+  ["POST", "houses/story", { house: "A12" }],
+  // a task put aside, given up, brought back (spec 157 K1.4)
+  ["POST", "queue/T0007", { do: "park" }],
+  ["POST", "queue/T0007", { do: "drop" }],
+  ["POST", "queue/T0007", { do: "wake" }],
   // runs
   ["POST", "runs/stop", {}],
+  // finished now (spec 157 K3.3)
+  ["POST", "runs/stop", { run: "run-1-x", finish: true }],
   ["POST", "verify/stop", {}],
   ["POST", "settings/runs", { max: 1 }],
   // a question asked again (spec 123 P2): anyone's
@@ -152,6 +167,20 @@ const DENIED: [...Case, string][] = [
   ["POST", "sourceTask", {}, "sourceTask"],
   ["POST", "hypotheses", {}, "hypotheses"],
   ["POST", "stories", {}, "stories"],
+  // the history of the houses by itself on or off: a setting (spec 157: the computer's); anything else of the houses
+  ["POST", "houses", { on: true }, "houses.auto"],
+  ["POST", "houses/import", {}, "houses"],
+  ["POST", "houses/A12/story", {}, "houses"],
+  ["GET", "houses/A12/x", undefined, "houses"],
+  ["PUT", "houses/A12", {}, "houses"],
+  // consents are the person's at the computer alone (spec 094 K3.5): no path of a device grants one
+  ["POST", "seal", {}, "seal"],
+  ["POST", "seal/adopt", {}, "seal"],
+  ["POST", "allow", { archive: "x" }, "allow"],
+  ["POST", "allow/archive", {}, "allow"],
+  ["POST", "archive", {}, "archive"],
+  ["POST", "accept", {}, "accept"],
+  ["POST", "unblock", {}, "unblock"],
   // the research's and the computer's settings
   ["POST", "live", { do: "stop" }, "live"],
   ["POST", "offline", {}, "offline"],

@@ -120,3 +120,19 @@ test("link open with the device's yes: taken once instead of the question, one l
     w.cleanup();
   }
 });
+
+test("link device: a house's history searched for and a conversation about a house go from a device (spec 157 K1.2, K1.3); a research of a house taken in from files stays the computer's", opts, async () => {
+  const { w, id, scripts, device } = await world();
+  try {
+    for (const link of [`strom-research://house?tree=${id}&do=search&house=Lhota%7C12`, `strom-research://house?tree=${id}&do=chat&house=Lhota%7C12`]) {
+      const r = await device(link);
+      assert.equal(r.status, 200, JSON.stringify(r));
+      assert.notEqual(r.answer.code, "device.computer-only", JSON.stringify(r));
+    }
+    const imported = await device(`strom-research://house?tree=${id}&do=import`);
+    assert.deepEqual([imported.status, imported.answer.code, imported.answer.action], [403, "device.computer-only", "link.house"], JSON.stringify(imported));
+    assert.deepEqual(scripts(), []);
+  } finally {
+    w.cleanup();
+  }
+});

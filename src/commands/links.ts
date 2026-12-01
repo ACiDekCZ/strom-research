@@ -628,7 +628,8 @@ function takeDeviceYes(ctx: Context, link: TakenLink): void {
 /**
  * The links a device may ask for (spec 094 K3.15): those that start the agent in a terminal, as the app on the computer
  * opens them — a conversation, work on the queue or a line, a task's conversation, a conflict left to the agent, places
- * and a place's history looked up by the agent, a fix that reads again (paid). Anything else stays the computer's.
+ * and a place's history looked up by the agent, a fix that reads again (paid), the history of a house searched for and
+ * a conversation about a house (spec 157). Anything else stays the computer's.
  */
 function deviceMay(link: TakenLink): boolean {
   switch (link.action) {
@@ -643,6 +644,10 @@ function deviceMay(link: TakenLink): boolean {
       return link.do === "chat";
     case "conflict":
       return link.do === "agent";
+    case "house":
+      // the history of a house searched for (its estimate and the yes in the terminal), a conversation about it (spec 157
+      // K1.2, K1.3) — a research of the person's own taken in from files is the computer's (do=import)
+      return link.do === "search" || link.do === "chat";
     case "fixes":
       return link.id !== undefined && link.do === undefined && !!fixCheck(link.id)?.paid;
     default:

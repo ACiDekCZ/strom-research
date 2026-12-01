@@ -18,6 +18,7 @@ import { ui, type UIKey } from "../cli/ui.ts";
 import type { Context } from "../cli/context.ts";
 import { addressesPerson } from "../core/impersonal.ts";
 import { counted, lines, shellArg, table, truncate } from "../cli/format.ts";
+import { humanTask } from "../cli/human.ts";
 import { ArchiveHeld, NeedsConsentError, TaskTaken, UsageError, StromError } from "../core/errors.ts";
 import { archiveWaitMs, heldSiteOfTask, heldSites, joinQueue, leaveQueue, siteFor, type Holder } from "../core/archiveholds.ts";
 import type { Person, RecordSet, Research, Session, Task } from "../core/model.ts";
@@ -1185,6 +1186,8 @@ register(
     const stop = new AbortController();
     let releaseTurn = () => {};
     let atWorkOn: string | undefined;
+    // the task the session at work is on, as said when a stop is asked (spec 157 K3.3)
+    let atWorkTask: { id: string; what: string } | undefined;
     let finishing = false;
     const onSignal = (sig: NodeJS.Signals) => {
       if (stop.signal.aborted) process.exit(130); // a third Ctrl-C: at once
@@ -1210,7 +1213,7 @@ register(
     const lookStop = () => {
       const how = runStopAsked(root, worker);
       if (!how || how === stopAsked) return;
-      out(`\n${ui(lang, how === "finish" ? "ui.run.asked.finish" : "ui.run.asked.stop")}`);
+      out(`\n${atWorkTask ? ui(lang, how === "finish" ? "ui.run.asked.finish.task" : "ui.run.asked.stop.task", { task: atWorkTask.id, what: atWorkTask.what }) : ui(lang, how === "finish" ? "ui.run.asked.finish" : "ui.run.asked.stop")}`);
       stopAsked = how;
       runState.stop(how);
       if (how === "finish" && atWorkOn && !finishing) {
@@ -1707,6 +1710,7 @@ register(
           ...(opts.interactive ? {} : { STROM_NONINTERACTIVE: "1" }),
         };
         atWorkOn = session.id;
+        atWorkTask = { id: task.id, what: truncate(humanTask(tree, task.what, lang), 80) };
         runState.session(session.id, task.id);
         // a finish asked while the session was being prepared: asked of it now
         if (stopAsked === "finish" && !finishing) {
@@ -1779,6 +1783,7 @@ register(
           signal: stop.signal,
         });
         atWorkOn = undefined;
+        atWorkTask = undefined;
         runState.session(undefined);
         lastLimits = result.limits ?? lastLimits;
         // Close what the agent left open, record the metrics, export, commit.
