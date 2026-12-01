@@ -49,6 +49,16 @@ function researchScope(tree: Tree, r: Research): Set<string> {
 }
 
 /**
+ * How many of the living a protected file holds and by which mode (spec 151 P2.5) — omit: none but those in full, and
+ * how many left out; --for-self: the person it is for, partner and children among them, in full (1201 N2).
+ */
+function livingSaid(lang: string, l: { mode: LivingMode; count: number; full?: number }): string {
+  const mode = ui(lang, `ui.living.mode.${l.mode}`);
+  if (l.full) return l.mode === "omit" ? ui(lang, "ui.export.living.omit.self", { n: l.full, left: l.count, mode }) : ui(lang, "ui.export.living.self", { n: l.count + l.full, full: l.full, mode });
+  return ui(lang, l.mode === "omit" ? "ui.export.living.omit" : "ui.export.living", { n: l.count, mode });
+}
+
+/**
  * A person's family tree asked (spec 093 U5): --person resolved, --depth and --for-self only with it; never beside
  * --research; written only with --out, outside the research folder (never into its history, K2.4).
  */
@@ -130,10 +140,11 @@ export function writeTreeGed(
   // who is living: judged on the whole tree as its full file says it (a research's file of part of it too), once; the
   // household of the person a file is for, in full
   const full = opts.person?.self ? new Set([...personHousehold(tree, opts.person.id)].map((id) => `@${id}@`)) : undefined;
-  const guard =
-    opts.living && opts.living !== "full"
-      ? { mode: opts.living, living: new Set([...livingOf(rawRecords(exportGedcom(tree, { for: "standard" }).text), new Date().getFullYear())].filter((x) => !full?.has(x))) }
-      : undefined;
+  const livingAll = opts.living && opts.living !== "full" ? livingOf(rawRecords(exportGedcom(tree, { for: "standard" }).text), new Date().getFullYear()) : undefined;
+  const guard = opts.living && opts.living !== "full" && livingAll ? { mode: opts.living, living: new Set([...livingAll].filter((x) => !full?.has(x))) } : undefined;
+  // the living the file carries in full (--for-self: the person it is for, partner and children): counted among the
+  // living it holds (1201 N2: "the output includes N living" said none of them)
+  const inFull = full && livingAll ? [...full].filter((x) => livingAll.has(x) && (!persons || persons.has(x.slice(1, -1)))).length : 0;
   const hidden = guard ? new Set([...guard.living].map((x) => x.slice(1, -1))) : undefined;
   // a protected file is tied to nothing of the research (spec 151 §3): no link back, none of its work on the people;
   // nor is a person's family tree (spec 093 K2.4: the app takes it for a tree of its own)
@@ -210,7 +221,7 @@ export function writeTreeGed(
     else if (opts.for === "strom" && file.startsWith(path.join(tree.root, "output") + path.sep)) ignoreStromGed(tree, file);
     writeFileAtomic(file, result.text);
   }
-  return { ...result, findings, file, for: opts.for, ...(guard && shielded ? { living: { mode: guard.mode, count: shielded.living } } : {}), ...(images && set ? { images: images.report, imageSettings: set } : {}), ...(media && (media.said.files || media.said.left) ? { media: { ...media.said, mb: mediaMb } } : {}) };
+  return { ...result, findings, file, for: opts.for, ...(guard && shielded ? { living: { mode: guard.mode, count: shielded.living, ...(inFull ? { full: inFull } : {}) } } : {}), ...(images && set ? { images: images.report, imageSettings: set } : {}), ...(media && (media.said.files || media.said.left) ? { media: { ...media.said, mb: mediaMb } } : {}) };
 }
 
 /** The files of the app's tree in a file that leaves the computer: each record's working copy once, within `max` bytes. */
@@ -408,9 +419,7 @@ register(
             ui(lang, "ui.export.file", { file: ctx.display(r.file), for: forWhom, persons: s.persons, families: s.families, facts: s.events, sources: s.sources, skipped }),
             r.findings.length ? ui(lang, "ui.export.valid.warnings", { n: r.findings.length }) : ui(lang, "ui.export.valid"),
             // how many of the living the file holds and by which mode (spec 151 P2.5); omit: none, and how many left out
-            "living" in r && r.living
-              ? ui(lang, r.living.mode === "omit" ? "ui.export.living.omit" : "ui.export.living", { n: r.living.count, mode: ui(lang, `ui.living.mode.${r.living.mode}`) })
-              : undefined,
+            "living" in r && r.living ? livingSaid(lang, r.living) : undefined,
             r.images && r.imageSettings ? imagesLines(r.images, r.imageSettings, lang) : undefined,
             "media" in r && r.media?.left ? ui(lang, "ui.export.media.left", { n: r.media.left, mb: numberIn(lang, r.media.mb, { maximumFractionDigits: 3, useGrouping: false }) }) : undefined,
             r.findings.length ? findingRows(r.findings) : undefined,

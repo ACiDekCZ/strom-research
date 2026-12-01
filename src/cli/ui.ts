@@ -2635,6 +2635,8 @@ export const UI = {
   "ui.export.committed": "committed",
   "ui.export.living": "  The output includes {n, plural, one {# living person} other {# living people}}: {mode}",
   "ui.export.living.omit": "  The output includes 0 living people: {mode} ({n, plural, one {# living person} other {# living people}} left out)",
+  "ui.export.living.self": "  The output includes {n, plural, one {# living person} other {# living people}}: {full} in full (the person the file is for, partner and children), the others: {mode}",
+  "ui.export.living.omit.self": "  The output includes {n, plural, one {# living person} other {# living people}}, in full (the person the file is for, partner and children); the others: {mode} ({left, plural, one {# living person} other {# living people}} left out)",
   "ui.export.living.hint": "→ a file to give away, the living protected: strom export gedcom --living",
   "ui.living.all": "Contains all details of living people – for an own backup or transfer, not for sharing.",
   "ui.living.mode.full": "full data",

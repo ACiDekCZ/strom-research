@@ -2749,6 +2749,8 @@
   "ui.export.committed": "in die Geschichte geschrieben",
   "ui.export.living": "  In der Ausgabe {n, plural, one {ist # lebende Person} other {sind # lebende Personen}}: {mode}",
   "ui.export.living.omit": "  In der Ausgabe sind 0 lebende Personen: {mode} ({n, plural, one {# lebende Person} other {# lebende Personen}} weggelassen)",
+  "ui.export.living.self": "  In der Ausgabe {n, plural, one {ist # lebende Person} other {sind # lebende Personen}}: {full} vollständig (die Person, für die die Datei ist, Partner und Kinder), die übrigen: {mode}",
+  "ui.export.living.omit.self": "  In der Ausgabe {n, plural, one {ist # lebende Person} other {sind # lebende Personen}}, vollständig (die Person, für die die Datei ist, Partner und Kinder); die übrigen: {mode} ({left, plural, one {# lebende Person} other {# lebende Personen}} weggelassen)",
   "ui.export.living.hint": "→ eine Datei zum Weitergeben, die Lebenden geschützt: strom export gedcom --living",
   "ui.living.all": "Enthält alle Angaben zu lebenden Personen – für die eigene Sicherung oder Übertragung, nicht zum Weitergeben.",
   "ui.living.mode.full": "vollständige Daten",

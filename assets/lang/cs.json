@@ -2749,6 +2749,8 @@
   "ui.export.committed": "zapsáno do historie",
   "ui.export.living": "  Ve výstupu {n, plural, one {je # žijící osoba} few {jsou # žijící osoby} other {je # žijících osob}}: {mode}",
   "ui.export.living.omit": "  Ve výstupu je 0 žijících osob: {mode} ({n, plural, one {vynechána # žijící osoba} few {vynechány # žijící osoby} other {vynecháno # žijících osob}})",
+  "ui.export.living.self": "  Ve výstupu {n, plural, one {je # žijící osoba} few {jsou # žijící osoby} other {je # žijících osob}}: {full} plně (osoba, pro kterou soubor je, partner a děti), ostatní: {mode}",
+  "ui.export.living.omit.self": "  Ve výstupu {n, plural, one {je # žijící osoba} few {jsou # žijící osoby} other {je # žijících osob}}, plně (osoba, pro kterou soubor je, partner a děti); ostatní: {mode} ({left, plural, one {vynechána # žijící osoba} few {vynechány # žijící osoby} other {vynecháno # žijících osob}})",
   "ui.export.living.hint": "→ soubor ke sdílení s ochranou žijících: strom export gedcom --living",
   "ui.living.all": "Obsahuje všechny údaje žijících osob – pro vlastní zálohu nebo přenos, ne ke sdílení.",
   "ui.living.mode.full": "plná data",

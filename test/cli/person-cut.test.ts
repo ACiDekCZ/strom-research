@@ -172,6 +172,15 @@ test("strom export gedcom --person: the living protected by default; --for-self 
   // the divorced partner, the grandson, the sister: protected
   assert.doesNotMatch(mine, /Ema|Ťapka|Bětka/u);
   assert.match((await w.ok(["export", "gedcom", "--person", idOf("me"), "--for-self", "--out", path.join(w.dir, "x.ged")])).out, /soubor pro tuto osobu: ona sama, partner a děti plně/u);
+  // the living the file holds counted with the household in full (1201 N2): 15 protected + 3 in full; omit — the 3 alone
+  assert.deepEqual(s.json.files[0].living, { mode: "surname", count: 15, full: 3 });
+  const said = await w.ok(["export", "gedcom", "--person", idOf("me"), "--for-self", "--living", "surname", "--out", path.join(w.dir, "y.ged")]);
+  assert.match(said.out, /Ve výstupu je 18 žijících osob: 3 plně \(osoba, pro kterou soubor je, partner a děti\), ostatní: jen příjmení/u, said.out);
+  const omit = await w.ok(["export", "gedcom", "--person", idOf("me"), "--for-self", "--living", "omit", "--out", path.join(w.dir, "z.ged"), "--json"]);
+  assert.deepEqual(omit.json.files[0].living, { mode: "omit", count: 15, full: 3 });
+  assert.match(fs.readFileSync(path.join(w.dir, "z.ged"), "utf8"), /^1 _STROM_PRIVACY omit\n2 _LIVING 15$/mu, "the header: the living protected alone");
+  const en = await w.ok(["export", "gedcom", "--person", idOf("me"), "--for-self", "--living", "omit", "--out", path.join(w.dir, "z.ged")], { env: { CLAUDECODE: "1" } });
+  assert.match(en.out, /The output includes 3 living people, in full \(the person the file is for, partner and children\); the others: leave out the living \(15 living people left out\)/u, en.out);
   w.cleanup();
 });
 

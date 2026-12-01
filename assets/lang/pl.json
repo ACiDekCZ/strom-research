@@ -2749,6 +2749,8 @@
   "ui.export.committed": "zapisano w historii",
   "ui.export.living": "  W eksporcie {n, plural, one {jest # osoba żyjąca} few {są # osoby żyjące} many {jest # osób żyjących} other {jest # osoby żyjącej}}: {mode}",
   "ui.export.living.omit": "  W eksporcie jest 0 osób żyjących: {mode} (pominięto {n, plural, one {# osobę żyjącą} few {# osoby żyjące} many {# osób żyjących} other {# osoby żyjącej}})",
+  "ui.export.living.self": "  W eksporcie {n, plural, one {jest # osoba żyjąca} few {są # osoby żyjące} many {jest # osób żyjących} other {jest # osoby żyjącej}}: {full} w pełni (osoba, dla której jest plik, partner i dzieci), pozostałe: {mode}",
+  "ui.export.living.omit.self": "  W eksporcie {n, plural, one {jest # osoba żyjąca} few {są # osoby żyjące} many {jest # osób żyjących} other {jest # osoby żyjącej}}, w pełni (osoba, dla której jest plik, partner i dzieci); pozostałe: {mode} (pominięto {left, plural, one {# osobę żyjącą} few {# osoby żyjące} many {# osób żyjących} other {# osoby żyjącej}})",
   "ui.export.living.hint": "→ plik do udostępnienia z ochroną osób żyjących: strom export gedcom --living",
   "ui.living.all": "Zawiera wszystkie dane osób żyjących – do własnej kopii lub przeniesienia, nie do udostępniania.",
   "ui.living.mode.full": "pełne dane",
