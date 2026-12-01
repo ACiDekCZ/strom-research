@@ -1325,7 +1325,7 @@ function saveGate(ctx: Context, tree: Tree, t: Task, b: RecordSet, w: InboxWait 
   const runner = detectAgent(ctx.env);
   // an agent whose browser strom does not keep: never at an archive only a person's browser goes to
   if (runner && !browserKept(runner, tree.root, ctx.env) && g.level?.browserOnly && (g.allow || g.why === "browser"))
-    g = { ...g, allow: false, why: "browser", reason: withoutBrowserReason(g.level, g.level.title ?? g.host, t.id, bookOn(tree, t.id, g.host, u.href), otherWay(g.host, u.href, t.id)) };
+    g = { ...g, allow: false, why: "browser", reason: withoutBrowserReason(g.level, g.level.title ?? g.host, t.id, bookOn(tree, t.id, g.host, u.href), otherWay(g.host, u.href, t.id), runner) };
   // what the script saves is an image of the archive: its images through the browser, as the person allowed
   const may = g.level ? allows(g.level, "images", "browser") : { ok: true as const };
   // its images by a person's hand only, and the task waits for images of this book already: nothing to tell it to

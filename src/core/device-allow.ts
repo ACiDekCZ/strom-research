@@ -192,6 +192,10 @@ function writeAllowed(what: string, sub: string | undefined, act: string | undef
       return deny(sub === "place" || sub === "kinds" ? `history.${sub}` : "history");
     case "quality":
       return only(n === 2 && sub === "dismiss", "quality");
+    case "browser":
+      // the card of the step for the agent's browser hidden or shown again (spec 156 K3.3: kept by the research, so a
+      // phone's hide holds on the computer too) — the step itself is set up on the computer
+      return only(n === 2 && sub === "fix", "browser");
     case "places":
       // identified (K3.15: queued, free); looked up by the agent goes by device/agent (its link)
       if (n === 2 && (sub === "answer" || sub === "undo" || sub === "identify")) return undefined;

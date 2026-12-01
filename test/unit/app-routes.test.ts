@@ -230,6 +230,9 @@ const TO_COME: [string, string, unknown][] = [
   ["POST", "queue/T0007", { do: "drop" }],
   ["POST", "queue/T0007", { do: "wake" }],
   ["POST", "runs/stop", { run: "run-1-x", finish: true }],
+  // the card of the step for the agent's browser hidden, shown again (spec 156 K3.3): a device's too
+  ["POST", "browser/fix", { key: "permit:archive.example.org" }],
+  ["POST", "browser/fix", { do: "show" }],
 ];
 
 test("the app's routes at one commit of its sources", () => {
@@ -266,6 +269,6 @@ test("every route of the app has a decision for a device, and the gateway keeps 
   assert.deepEqual([...decided.keys()].filter((k) => !called.has(k)), [], "decided, but the app no longer calls it: take it out");
 });
 
-test("what the app does not call yet: a device's (queue park/drop/wake, a run finished now)", () => {
+test("what the app does not call yet: a device's (queue park/drop/wake, a run finished now, the browser card hidden)", () => {
   for (const [m, p, b] of TO_COME) assert.ok(deviceAllows(m, p, b).ok, `${m} ${p} ${JSON.stringify(b)}`);
 });

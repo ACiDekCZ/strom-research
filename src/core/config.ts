@@ -984,10 +984,15 @@ export class Settings {
     return this.downloadsFrom().dir;
   }
 
-  /** The downloads folder and who said it: the person (browser.downloads), the system (Windows, a Linux desktop), else the default. */
+  /**
+   * The downloads folder and who said it: the person's setting (browser.downloads), the environment variable
+   * STROM_BROWSER_DOWNLOADS (env: no setting changes it — the variable is removed where it is set), the system (Windows,
+   * a Linux desktop), else the default.
+   */
   downloadsFrom(): { dir: string; from: DownloadsFrom } {
-    const set = this.resolve("browser.downloads")?.value;
-    return set !== undefined ? { dir: String(set), from: "setting" } : downloadsFolder(this.env);
+    const set = this.resolve("browser.downloads");
+    if (set === undefined) return downloadsFolder(this.env);
+    return { dir: String(set.value), from: set.source === "env" ? "env" : "setting" };
   }
 
   /** Claude Code sessions strom starts with Remote Control (agent.remote: on). */

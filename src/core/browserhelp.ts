@@ -32,6 +32,13 @@ import { IMAGE_SAVER_FROM } from "../agents/profiles.ts";
  */
 export const GUARDED_BROWSER_AGENTS: readonly string[] = ["claude", "codex"];
 
+/**
+ * The agents the person is told nothing of a way to the agent's own saving (spec 156, Milan 1 December 2026): Codex —
+ * its browser in the terminal saves nothing yet (1130 V4b), and "switch to Claude Code" is no step for Codex's user;
+ * the images are saved by hand, said as a fact only. Nothing of Claude Code recommended to it, to its agent nor in the app.
+ */
+export const NO_BROWSER_ADVICE: readonly string[] = ["codex"];
+
 /** The agents whose browser strom keeps only once the person confirmed strom's hooks of the tree in the agent. */
 const KEPT_WHEN_CONFIRMED: readonly string[] = ["codex"];
 
@@ -145,7 +152,7 @@ export function agentBrowserAdvice(env: Env, agent: string | undefined, a: Brows
   const wait = withWait ? `: strom task wait ${task} --images ${book}:<numbers> --on "<the book, its link, which images — impersonal, in the research language>"` : "";
   const s = browserState(env, agent, root);
   if (s.state === "agent-without-browser")
-    return `strom does not keep your browser or computer use (no hook of strom's before a page) and does not recommend them: not of your own accord for ${a.title ?? a.host} — the person saves the images by hand${wait}. ${ON_REQUEST} ${tellClaude}`;
+    return `strom does not keep your browser or computer use (no hook of strom's before a page) and does not recommend them: not of your own accord for ${a.title ?? a.host} — the person saves the images by hand${wait}. ${ON_REQUEST}${tellClaudeFor(agent)}`;
   if (s.state === "no-extension")
     return `the Claude in Chrome extension is in no browser here — the person saves the images by hand${wait}. Tell the user once: with the extension (${s.url})${a.permitted ? "" : ' and the permission "through the browser"'} the agent would save them itself.`;
   if (!a.permitted)
@@ -171,6 +178,9 @@ export const ON_REQUEST =
 
 const tellClaude = "Tell the user once: with Claude Code and the Claude in Chrome extension the agent would save them itself (strom agents use claude).";
 
+/** The sentence about Claude Code for an agent whose browser strom does not keep — none for Codex (NO_BROWSER_ADVICE). */
+const tellClaudeFor = (agent: string | undefined): string => (agent && NO_BROWSER_ADVICE.includes(agent) ? "" : ` ${tellClaude}`);
+
 /** Whether the agent's browser could ever fetch images of this archive (the person's "through the browser" would open it). */
 export function browserHelps(a: ArchiveLevel): boolean {
   if (!a.browserOnly || a.refused || !allows({ ...a, permission: "browser" }, "images", "browser").ok) return false;
@@ -192,11 +202,11 @@ export function browserAdviceFor(env: Env, agent: string | undefined, a: Archive
  * The refusal an agent whose browser strom does not keep gets at an archive only a person's browser goes to — its web
  * fetch and its browser alike, whatever the person allowed: the person saves the images by hand.
  */
-export function withoutBrowserReason(a: ArchiveLevel, name: string, task: string | undefined, book: string, otherWay: string): string {
+export function withoutBrowserReason(a: ArchiveLevel, name: string, task: string | undefined, book: string, otherWay: string, agent?: string): string {
   return (
     `strom: ${name} lets automated tools in only through a person's browser, and strom does not keep your browser or computer use (no hook of strom's before a page) and does not recommend them: not of your own accord for it, nor your web fetch. ${ON_REQUEST} ` +
     `The person saves what is needed by hand: strom task wait ${task ?? "T…"} --images ${book}:<numbers> --on "<the book, its link, which images — impersonal, in the research language>" (strom makes the inbox folder they go into; saved there, they bring the task back by themselves). ` +
-    `${browserHelps(a) ? `${tellClaude} ` : ""}${otherWay}`
+    `${browserHelps(a) && tellClaudeFor(agent) ? `${tellClaude} ` : ""}${otherWay}`
   );
 }
 
@@ -205,6 +215,8 @@ export function withoutBrowserReason(a: ArchiveLevel, name: string, task: string
  * catalogue key and its words — nothing where the agent would save them itself now.
  */
 export function personBrowserNote(env: Env, agent: string | undefined, a: BrowserArchive, root?: string): { key: "ui.waiting.browser.agent" | "ui.waiting.browser.noext" | "ui.waiting.browser.permission"; params: Record<string, string> } | undefined {
+  // Codex: no step said for now (spec 156, 1 December 2026) — the images saved by hand, as What waits says anyway
+  if (agent && NO_BROWSER_ADVICE.includes(agent)) return undefined;
   const s = browserState(env, agent, root);
   if (s.state === "agent-without-browser") return { key: "ui.waiting.browser.agent", params: { agent: agent ?? "" } };
   if (s.state === "no-extension") return { key: "ui.waiting.browser.noext", params: { url: s.url ?? CLAUDE_IN_CHROME_URL } };

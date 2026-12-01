@@ -45,6 +45,7 @@ import { isArchive } from "../core/mode.ts";
 import type { Question } from "../core/tuneask.ts";
 import { listConnectors } from "../core/connector.ts";
 import { bookBrowserArchive, personBrowserNote } from "../core/browserhelp.ts";
+import { browserFix, browserFixWords, type BrowserFix } from "../core/browserfix.ts";
 import { PROFILES } from "../agents/profiles.ts";
 import { placeQuestions } from "../core/placesview.ts";
 import { importWaiting, inApp, requestFile, requestTexts, waitingFor, waitingSplit, type Waiting, type WaitSection } from "../core/waiting.ts";
@@ -248,6 +249,12 @@ export async function waitingForYou(ctx: Context, run: Run, lang: string, root: 
       screen.push(line(spans, style, shown(label)));
     }
     if (!here.length) screen.push(`  ${t("ui.wait.none.todo")}`);
+    // images waiting by hand the agent would save itself after one step: that step, as the Strom app's card says it
+    // (spec 156 K3.5) — not once the person hid the card
+    if (phase === "todo") {
+      const fix = browserFixHere(ctx, tree);
+      if (fix && !fix.dismissed) screen.push(line([{ text: `  ${browserFixWords(lang, fix)}`, role: "dim" }], style, 2));
+    }
     screen.push("");
     const shownPlaces = places.slice(from, to);
     const parts: { heading?: { text: string; aside?: string; count: string }; rows: ListRow[] }[] = [];
@@ -997,6 +1004,16 @@ function imagesToSave(ctx: Context, lang: string, tree: Tree, x: Task): string[]
     // an archive only a person's browser goes to: whether the agent could save them itself (spec 048 K5.2)
     ...browserWords(ctx, t, tree, b?.url),
   ];
+}
+
+/** The step for the agent's browser here (core/browserfix.ts) — none in an archive. */
+function browserFixHere(ctx: Context, tree: Tree): BrowserFix | undefined {
+  if (isArchive(tree) || ctx.archiveHere()) return undefined;
+  try {
+    return browserFix(tree, ctx.env, ctx.settings.agent(tree.config).value, ctx.settings.shared()?.value);
+  } catch {
+    return undefined;
+  }
 }
 
 /** Beside images of an archive only a person's browser goes to: how the agent would save them itself, if it could. */

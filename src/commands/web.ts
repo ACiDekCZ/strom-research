@@ -171,7 +171,7 @@ function checkUrl(ctx: Context, url: string, browser = false) {
     const rest: WebGate = { ...g };
     delete rest.human;
     delete rest.blocked;
-    g = { ...rest, allow: false, why: "browser", reason: withoutBrowserReason(g.level, g.level.title ?? g.host, session?.task, book, otherWay(g.host, u.href, session?.task)) };
+    g = { ...rest, allow: false, why: "browser", reason: withoutBrowserReason(g.level, g.level.title ?? g.host, session?.task, book, otherWay(g.host, u.href, session?.task), runner) };
   }
   const ok = g.allow && !g.blocked;
   const search = knownSearch(u.hostname);

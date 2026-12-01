@@ -661,6 +661,10 @@
 //                          {"pairs": [["P…", "P…"], …]} (at most 1000) → {rev, verdicts: [{pair, verdict?, reason,
 //                          years?, into?, at?, by?}]} — read only, nothing written; 400 duplicates.body, 503 research.busy
 //                          (+ Retry-After) while the research is being written (feature duplicates.judge)
+//   POST <token>/browser/fix  the card of /status browser.fix hidden by the person ({key}: the step's key as /status gave
+//                          it) or shown again ({do: "show"}), kept by the research (.strom/browser-fix.json; a phone's too)
+//                          → {browser: {fix?}}; 400 browser.fix.body, 409 browser.fix.stale {fix?} (the step is another
+//                          now) (feature browser.fix, spec 156 K3.3)
 //   POST <token>/quality/dismiss  a finding of the app's validation marked no error by the person ({kind, persons,
 //                          subject?}, "do": "undo" to take it back): strom quality dismiss|undo, by "app" → {ok, rev};
 //                          400 quality.body, 404 person.no-match {person}, 503 research.busy (feature quality.dismiss)
@@ -983,6 +987,7 @@
 import { factIn, factNow, settleVerify, verifyCounts } from "./verify.ts";
 import { settleNameStatus } from "./namestatusfix.ts";
 import { browserState, treeBrowserArchives } from "./browserhelp.ts";
+import { browserFix, hideBrowserFix } from "./browserfix.ts";
 import { opsLogsOf } from "./opslog.ts";
 import { placeOfWork } from "./workplace.ts";
 import { notDownloaded, settleNotesBack } from "./integrity.ts";
@@ -2196,7 +2201,7 @@ const MEDIA_REF_UNKNOWN = "sync.media-ref-unknown";
 /** How many hashes POST /media/known takes at once. */
 export const MEDIA_KNOWN_MAX = 5000;
 
-export const BRIDGE_FEATURES = ["sync.again", "sync.undoneSince", "sync.takenBack", "sync.conflictEdit", "sync.since", "sync.ids", "family.noCouple", "family.alone", "adopt.transfer", "adopt.empty", "material.list", "person.titles", "media.codes", "hypothesis.links", "status.recent", "spend.readers", "hypothesis.intree", "archive.permission", "task.check", "waiting.groups", "waiting.sent", "waiting.note", "batch.kept", "live.end", "whats.new", "terminal.choice", "person.marriedSurname", "phone", "read.now", "read.sync", "excerpt.get", "log.sources", "material.assign", "material.thumb", "seal.foreign", "tree.state", "disk.full", "tree.notDownloaded", "sync.removed", "tree.kind", "experiments", "experiments.off", "experiments.link", "experiments.split", "history.events", "history.hide", "experiments.pace", "history.first", "history.regions", "history.hide.all", "history.skip", "history.map", "history.delete", "history.delete.restore", "stories.history", "history.place", "surnames.suggest", "surnames.read", "lineage.read", "duplicates.judge", "quality.dismiss", "quality.read", "person.primary", "fixes.list", "fixes.towns", "history.back", "places.identify", "places.answer", "places.undo", "tasks.offLine", "status.busy", "history.kinds", "history.align", "places.nameKinds", "directions.edit", "directions.order", "directions.found", "directions.people", "directions.places", "offLine.branches", "queue.own", "story.sources", "queue.page", "status.parts", "waiting.answer", "browser.state", "working.place", "working.family", "working.helps", "hypotheses.decide", "sources.confirm", "read.sourceTask", "read.sourceTask.unsure", "read.choose", "read.choices.now", "read.source", "read.sourceEntry", "read.blindText", "read.kinds", "read.variantKind", "read.readerState", "live.idle", "live.stop", "live.start", "sources.proposal", "sources.proposal.undo", "origin", "origin.ids", "origin.import", "verify", "verify.bulk", "facts.confirm", "verify.stop", "ged.stale", "facts.confirm.value", "ged.etag", "ged.imagesByHash", "hypothesis.decide.link", "hypotheses.accept.link", "sources.fields", "sources.split", "queue.search", "queue.next", "work.link", "run.tasks", "queue.kind", "work.tasks", "verify.tryFirst", "event.share", "citations.order", "sync.notWritten.codes", "citations.main", "citations.remove", "books", "media.app", "material.links", "material.edit", "material.uses", "material.sort", "tasks.audit", "handoffs", "material.sourceOf", "material.left", "material.sameAs", "material.accepted", "material.decided", "material.sortRun", "material.delete", "inbox.aside", "source.retract", "material.trees", "census", "house", "house.material", "house.confirm", "house.import", "house.auto", "house.request", "house.chat", "house.look", "house.story", "house.located", "house.lookKnown", "name-status", "task.holds", "archive.holds", "media.queued", "media.known", "intake.auto", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sync.mediaRef", "person.contact", "person.marriageOrder", "media.list", "media.list.source", "waiting.gain", "sort.confirm", "working.saving", "waiting.retry", "sort.confirm.app", "run.confirm", "finds", "finds.person", "glance", "people.search", "waiting.import", "waiting.sentDay", "waiting.persons", "material.houses", "health", "health.ai", "audit.decide", "diary", "diary.range", "diary.search", "log.since", "diary.houses", "working.sessionSince", "queue.state", "run.finish"] as const;
+export const BRIDGE_FEATURES = ["sync.again", "sync.undoneSince", "sync.takenBack", "sync.conflictEdit", "sync.since", "sync.ids", "family.noCouple", "family.alone", "adopt.transfer", "adopt.empty", "material.list", "person.titles", "media.codes", "hypothesis.links", "status.recent", "spend.readers", "hypothesis.intree", "archive.permission", "task.check", "waiting.groups", "waiting.sent", "waiting.note", "batch.kept", "live.end", "whats.new", "terminal.choice", "person.marriedSurname", "phone", "read.now", "read.sync", "excerpt.get", "log.sources", "material.assign", "material.thumb", "seal.foreign", "tree.state", "disk.full", "tree.notDownloaded", "sync.removed", "tree.kind", "experiments", "experiments.off", "experiments.link", "experiments.split", "history.events", "history.hide", "experiments.pace", "history.first", "history.regions", "history.hide.all", "history.skip", "history.map", "history.delete", "history.delete.restore", "stories.history", "history.place", "surnames.suggest", "surnames.read", "lineage.read", "duplicates.judge", "quality.dismiss", "quality.read", "person.primary", "fixes.list", "fixes.towns", "history.back", "places.identify", "places.answer", "places.undo", "tasks.offLine", "status.busy", "history.kinds", "history.align", "places.nameKinds", "directions.edit", "directions.order", "directions.found", "directions.people", "directions.places", "offLine.branches", "queue.own", "story.sources", "queue.page", "status.parts", "waiting.answer", "browser.state", "working.place", "working.family", "working.helps", "hypotheses.decide", "sources.confirm", "read.sourceTask", "read.sourceTask.unsure", "read.choose", "read.choices.now", "read.source", "read.sourceEntry", "read.blindText", "read.kinds", "read.variantKind", "read.readerState", "live.idle", "live.stop", "live.start", "sources.proposal", "sources.proposal.undo", "origin", "origin.ids", "origin.import", "verify", "verify.bulk", "facts.confirm", "verify.stop", "ged.stale", "facts.confirm.value", "ged.etag", "ged.imagesByHash", "hypothesis.decide.link", "hypotheses.accept.link", "sources.fields", "sources.split", "queue.search", "queue.next", "work.link", "run.tasks", "queue.kind", "work.tasks", "verify.tryFirst", "event.share", "citations.order", "sync.notWritten.codes", "citations.main", "citations.remove", "books", "media.app", "material.links", "material.edit", "material.uses", "material.sort", "tasks.audit", "handoffs", "material.sourceOf", "material.left", "material.sameAs", "material.accepted", "material.decided", "material.sortRun", "material.delete", "inbox.aside", "source.retract", "material.trees", "census", "house", "house.material", "house.confirm", "house.import", "house.auto", "house.request", "house.chat", "house.look", "house.story", "house.located", "house.lookKnown", "name-status", "task.holds", "archive.holds", "media.queued", "media.known", "intake.auto", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sync.mediaRef", "person.contact", "person.marriageOrder", "media.list", "media.list.source", "waiting.gain", "sort.confirm", "working.saving", "waiting.retry", "sort.confirm.app", "run.confirm", "finds", "finds.person", "glance", "people.search", "waiting.import", "waiting.sentDay", "waiting.persons", "material.houses", "health", "health.ai", "audit.decide", "diary", "diary.range", "diary.search", "log.since", "diary.houses", "working.sessionSince", "queue.state", "run.finish", "browser.fix"] as const;
 
 /**
  * What only a research with its agent here does (accepts.read: none in an archive, nor where it waits for its agent);
@@ -4756,6 +4761,10 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       writeFor(req, res, origin, auditDecide(sub ? decoded(sub) : undefined));
       return;
     }
+    if (req.method === "POST" && t === token && what === "browser" && sub === "fix" && !act) {
+      writeFor(req, res, origin, browserFixHide());
+      return;
+    }
     if (req.method === "POST" && t === token && what === "quality" && sub === "dismiss" && !act) {
       writeFor(req, res, origin, qualityDismiss());
       return;
@@ -6961,6 +6970,39 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
    * experiments.link with the link that opens it (strom-research://experiment?tree=…&name=regions|placeHistory|history|
    * places&do=on, in this installation's scheme). 400 experiments.body.
    */
+  /**
+   * The card of the step for the agent's browser hidden by the person, or shown again (POST /browser/fix {key} | {do:
+   * "show"}, spec 156 K3.3, feature browser.fix): kept by the research (.strom/browser-fix.json), so a phone sees it
+   * too; it comes back once an archive comes that the hide did not know or the step changes. Answered {browser: {fix?}};
+   * 400 browser.fix.body (no key of a step), 409 browser.fix.stale (the step is another now: the app shows it again).
+   */
+  const browserFixHide = (): AppWrite => ({
+    what: "the card of the agent's browser",
+    codes: { badBody: "browser.fix.body", busy: "research.busy", failed: "browser.fix.failed" },
+    busyStatus: 503,
+    ask(tree, body) {
+      const keys = Object.keys(body);
+      const show = body.do === "show" && keys.length === 1;
+      if (!show && (keys.length !== 1 || typeof body.key !== "string" || !body.key || body.key.length > 4096))
+        return { code: 400, body: refusal(`the body: {"key": "<browser.fix.key of /status>"} hides its card, {"do": "show"} shows it again`, "browser.fix.body") };
+      const settings = new Settings(env, {});
+      const agent = actsAsArchive(tree) ? undefined : settings.agent(tree.config).value;
+      const now = () => browserFix(tree, env, agent, settings.shared()?.value);
+      if (show) {
+        hideBrowserFix(root, undefined);
+      } else {
+        const fix = now();
+        // only the step shown now: one that changed meanwhile is shown again, never hidden unseen
+        if (!fix || fix.key !== body.key) return { code: 409, body: { ...refusal("the step is another now — /status browser.fix says which", "browser.fix.stale"), ...(fix ? { fix } : {}) } };
+        hideBrowserFix(root, fix.key);
+      }
+      const fix = now();
+      return { code: 200, body: { browser: fix ? { fix } : {} } };
+    },
+    done: () => ({}),
+    refused: () => undefined,
+  });
+
   const experimentsWrite = (): AppWrite => {
     const NAMES = ["regions", "places", "history", "historyPlaces"] as const;
     const LINK = { regions: "regions", places: "placeHistory", history: "history", historyPlaces: "places" } as const;
@@ -10027,5 +10069,8 @@ function browserStatus(tree: Tree, env: Env, agent: string | undefined, shared: 
     state: s.state,
     ...(s.url ? { url: s.url } : {}),
     archives: treeBrowserArchives(tree, shared).map((a) => ({ host: a.host, ...(a.title ? { title: a.title } : {}), permitted: a.permitted })),
+    // the one step that would let the agent save itself the images waiting by hand (spec 156, feature browser.fix):
+    // only where it would help, never with Codex for now; dismissed where the person hid its card
+    ...((fix) => (fix ? { fix } : {}))(browserFix(tree, env, agent, shared)),
   };
 }

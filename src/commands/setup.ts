@@ -89,7 +89,8 @@ import { ensurePluginsDir } from "../core/connector.ts";
 import { checkGate, ensureGatesDir } from "../core/gate.ts";
 import { ensureHooksDir } from "../core/hooks.ts";
 import { claudeInChrome, CLAUDE_IN_CHROME_URL, downloadsDir } from "../core/browser.ts";
-import { browserState, treeBrowserArchives } from "../core/browserhelp.ts";
+import { browserState, NO_BROWSER_ADVICE, treeBrowserArchives } from "../core/browserhelp.ts";
+import { browserFix, browserFixWords } from "../core/browserfix.ts";
 import { floorLine, floorNotes, floorWhat } from "../core/floor.ts";
 import { browserConnectors, fenceKeepsNetOff, listConnectors } from "../core/connector.ts";
 import { appReadLimits } from "../core/live-read.ts";
@@ -578,7 +579,8 @@ function diagnoseInto(
   if (viaBrowser.length) {
     const names = viaBrowser.map((c) => c.manifest.title ?? c.name).join(", ");
     const ext = claudeInChrome(ctx.env).extension;
-    if (chosen !== "claude") add("browser", "warn", t("ui.doc.browser.agent", { names, agent: PROFILES[chosen]?.name ?? chosen }), found.includes("claude") ? "strom agents use claude" : undefined);
+    // Codex: no "switch to Claude Code" (spec 156, 1 December 2026)
+    if (chosen !== "claude") add("browser", "warn", t("ui.doc.browser.agent", { names, agent: PROFILES[chosen]?.name ?? chosen }), found.includes("claude") && !NO_BROWSER_ADVICE.includes(chosen) ? "strom agents use claude" : undefined);
     else if (ext.length) add("browser", "ok", t("ui.doc.browser.ok", { browsers: ext.join(", ") }) + appOnly);
     else add("browser", "warn", t("ui.doc.browser.noext", { names }), CLAUDE_IN_CHROME_URL);
   }
@@ -586,10 +588,16 @@ function diagnoseInto(
   // with Claude Code, the extension and the person's permission "through the browser" — else by hand (spec 048 K5.1)
   // (a research a newer strom wrote: none read)
   const only = tree && !ctx.archiveHere() ? timed("doctor.browser.archives", () => treeBrowserArchives(ctx.tree(), shared)) : [];
-  if (only.length) {
+  // images waiting by hand there that the agent would save itself after one step: that step, as the bridge's
+  // browser.fix and What waits say it (spec 156 K3.5) — none with Codex
+  const fix = only.length ? timed("doctor.browser.fix", () => browserFix(ctx.tree(), ctx.env, chosen, shared)) : undefined;
+  if (fix) add("browser", "warn", browserFixWords(lang, fix), fix.kind === "install-extension" ? (fix.url ?? CLAUDE_IN_CHROME_URL) : fix.kind === "other-agent" && found.includes("claude") ? "strom agents use claude" : undefined);
+  else if (only.length) {
     const names = only.map((a) => a.title ?? a.host).join(", ");
     const s = browserState(ctx.env, chosen, rootHere(ctx));
-    if (s.state === "agent-without-browser") add("browser", "warn", t("ui.doc.browser.archives.agent", { names, agent: PROFILES[chosen]?.name ?? chosen }), found.includes("claude") ? "strom agents use claude" : undefined);
+    // Codex: the images by hand, said as a fact — nothing of Claude Code (spec 156, 1 December 2026)
+    if (s.state === "agent-without-browser" && NO_BROWSER_ADVICE.includes(chosen)) add("browser", "ok", t("ui.doc.browser.archives.byhand", { names }));
+    else if (s.state === "agent-without-browser") add("browser", "warn", t("ui.doc.browser.archives.agent", { names, agent: PROFILES[chosen]?.name ?? chosen }), found.includes("claude") ? "strom agents use claude" : undefined);
     else if (s.state === "no-extension") add("browser", "warn", t("ui.doc.browser.archives.noext", { names }), CLAUDE_IN_CHROME_URL);
     else if (only.some((a) => !a.permitted)) add("browser", "warn", t("ui.doc.browser.archives.permission", { names: only.filter((a) => !a.permitted).map((a) => a.title ?? a.host).join(", ") }));
     else add("browser", "ok", t("ui.doc.browser.archives.ok", { names }) + appOnly + codexAlone);
@@ -601,6 +609,9 @@ function diagnoseInto(
   const downloadsThere = ((d) => d?.isDirectory() === true)(fs.statSync(downloads.dir, { throwIfNoEntry: false }));
   if (downloads.from === "setting" && !downloadsThere)
     add("downloads", "warn", `${t("ui.doc.downloads.setting", { dir: ctx.display(downloads.dir) })} · ${t("ui.doc.downloads.missing")}`, "strom config unset browser.downloads");
+  // set by the environment variable: no setting changes it — the variable is removed where it is set (1201 N1)
+  else if (downloads.from === "env" && !downloadsThere)
+    add("downloads", "warn", `${t("ui.doc.downloads.env", { dir: ctx.display(downloads.dir) })} · ${t("ui.doc.downloads.missing")}`, t("ui.doc.downloads.env.unset"));
   else add("downloads", "ok", t(`ui.doc.downloads.${downloads.from}`, { dir: ctx.display(downloads.dir) }));
   // A level strom keeps stricter than strom's list of the archive's terms (its floor: a downloader or a research's record
   // read it so once) shuts the agent's browser there and keeps its images by hand — said, with what holds it and who

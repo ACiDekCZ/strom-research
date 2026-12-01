@@ -6,6 +6,7 @@
 
 import { detectAgent } from "../core/which.ts";
 import { agentBrowserAdvice, bookBrowserArchive, browserState } from "../core/browserhelp.ts";
+import { browserFix, browserFixWords, type BrowserFix } from "../core/browserfix.ts";
 import { lastTabOn } from "../core/chromehook.ts";
 import { knownScreenOnly } from "../core/knownterms.ts";
 import { knownTerms } from "../core/terms.ts";
@@ -133,6 +134,15 @@ export function waitingForUser(tree: Tree): { id: string; what: string; on: stri
   return tasks.filter((t) => t.state === "waiting" && !agents.has(t.id)).map((t) => ({ id: t.id, what: t.what, on: waitOnNow(tree, t) }));
 }
 
+/** The step for the agent's browser (core/browserfix.ts), for the agent chosen for the research. */
+function fixOf(tree: Tree, shared: string | undefined): BrowserFix | undefined {
+  try {
+    return browserFix(tree, tree.env, new Settings(tree.env, {}).agent(tree.config).value, shared);
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * The lines that tell the user what the research waits for. Images they save by hand come with
  * the book's link and the folder they go into: facts, while the request itself is in their language.
@@ -190,6 +200,9 @@ export function waitingLines(tree: Tree, where: { shared?: string; display?: (p:
     ...shown.flatMap((t) => [`  ${t.id}  ${truncate(waitOnNow(tree, t) || t.what, 150)}`, ...images(t)]),
     w.length > max ? `  … strom task list --state waiting` : undefined,
     storyLine,
+    // images waiting by hand the agent would save itself after one step: that step, as the Strom app and What waits say
+    // it (spec 156 K3.5) — not once the person hid its card; none with Codex
+    ((fix) => (fix && !fix.dismissed ? `  ${browserFixWords(lang, fix)}` : undefined))(fixOf(tree, where.shared)),
     // how scans go into the inbox: only beside a task whose images a person saves there — never under a wait for the
     // person's word in the agent's browser, a reply or a book to find (1201)
     ...(shown.some(byHand) ? [`  ${ui(lang, "ui.wait.how1")}`, `  ${ui(lang, "ui.wait.how2")}`] : []),
