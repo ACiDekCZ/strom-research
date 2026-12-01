@@ -156,6 +156,14 @@ test("no more of its look automatically gone once it holds no more (N5): another
     assert.doesNotMatch(shown, /víc automaticky nejde/u);
     assert.match(shown, /k domu přibyl materiál po jeho rešerši/u);
 
+    // written in Czech, the research's language changed to German since: still the research's own word, gone the same (1201)
+    await w.ok(["house", "add", "look-check", a, "--next", "none", "--text", "nic víc"], AGENT);
+    assert.deepEqual(looks(), [["podoba: víc automaticky nejde – nic víc", "research"]]);
+    await w.ok(["config", "set", "lang", "de", "--for-tree"]);
+    await w.ok(["house", "add", "look-check", a, "--next", "picture", "--text", "Bild des Dorfplatzes"], AGENT);
+    assert.deepEqual(looks(), []);
+    await w.ok(["config", "set", "lang", "cs", "--for-tree"]);
+
     // none again; then a picture seems to show it after all: the research's "no more" gone, the person's word kept
     await w.ok(["house", "add", "look-check", a, "--next", "none", "--text", "nic dalšího"], AGENT);
     await w.ok(["house", "add", "unknown", a, "--look", "--text", "fotka u tety Lhotákové".normalize("NFD")]);

@@ -7,7 +7,8 @@
 // A language may say a count with a plural where English does not, and the other
 // way round: the values a text takes stay those of the English one.
 
-import { readAsset } from "./assets.ts";
+import fs from "node:fs";
+import { assetPath, readAsset } from "./assets.ts";
 
 export const PHRASES = {
   "estimate.marriage": "their marriage {year}",
@@ -780,6 +781,17 @@ export function catalog(lang: string): Record<string, string> {
     catalogs.set(lang, parsed);
   }
   return catalogs.get(lang)!;
+}
+
+/** The languages strom speaks: English and each with a catalog (assets/lang/<code>.json). */
+export function catalogLangs(): string[] {
+  let codes: string[] = [];
+  try {
+    codes = fs.readdirSync(assetPath("lang")).flatMap((f) => (/^[a-z]{2,3}\.json$/u.test(f) ? [f.slice(0, -5)] : []));
+  } catch {
+    // English alone
+  }
+  return ["en", ...codes.filter((c) => c !== "en").sort()];
 }
 
 /** The command this strom is started with (a second installation's own: strom-beta): what {strom} in a text says. */
