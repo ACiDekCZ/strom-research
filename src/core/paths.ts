@@ -112,7 +112,7 @@ export function desktopDir(env: Env, platform: NodeJS.Platform = process.platfor
 }
 
 /** Where the browser saves downloads, and who said so: the person (browser.downloads), the system, else the profile's Downloads. */
-export type DownloadsFrom = "setting" | "system" | "default";
+export type DownloadsFrom = "setting" | "env" | "system" | "default";
 
 /**
  * The folder a browser saves downloads into by default, and who said so: on Windows the Downloads folder of its known
@@ -125,7 +125,7 @@ export function downloadsFolder(
   platform: NodeJS.Platform = process.platform,
   known: (env: Env) => string | undefined = windowsDownloads,
   exists: (dir: string) => boolean = isDir,
-): { dir: string; from: Exclude<DownloadsFrom, "setting"> } {
+): { dir: string; from: Exclude<DownloadsFrom, "setting" | "env"> } {
   const home = userHome(env);
   if (platform === "linux" && !isolated(env)) {
     const xdg = xdgUserDir(env, "XDG_DOWNLOAD_DIR");

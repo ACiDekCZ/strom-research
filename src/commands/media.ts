@@ -4,6 +4,7 @@
 // the shared media store, and tied to its record set and image number. It is
 // looked at only through views; only a registered image can be cited.
 
+import { unpackZips, zipLines } from "../core/inboxzip.ts";
 import fs from "node:fs";
 import path from "node:path";
 import { register, type Typed } from "../cli/registry.ts";
@@ -249,6 +250,8 @@ export interface TakenFolder {
   aside?: string[];
   /** The images withdrawn (kept) for a scan saved once more through the agent's browser (strom media save --again). */
   replaced?: string[];
+  /** A whole book's ZIP in the folder (spec 105 K6.3): unpacked or not and why, a line each. */
+  zips?: string[];
 }
 
 /**
@@ -288,8 +291,15 @@ function takeWaitingNow(tree: Tree, shared: string, o: { now?: number; folder?: 
       if (!tree.dryRun) fs.mkdirSync(dir, { recursive: true });
       continue;
     }
-    const files = folderFiles(dir);
     const base = { folder: w.folder, recordset: w.recordset, tasks: ws.map((x) => x.task) };
+    // a whole book's ZIP saved there: unpacked first, its images then taken as any (spec 105 K6.3)
+    const z = unpackZips(dir, tree.env, { now: o.now, dryRun: tree.dryRun });
+    if (z.unpacked.length || z.refused.length) out.push({ ...base, added: [], woken: [], missing: [], zips: zipLines(z) });
+    if (z.settling) {
+      out.push({ ...base, added: [], woken: [], missing: [], settling: z.settling });
+      continue;
+    }
+    const files = folderFiles(dir);
     if (!files.length) {
       // nothing lying there: a task a part of whose images came goes back once the folder settled (spec 141 K1.5)
       const back = backWhenSettled(tree, dir, files, ws, o.now, at);
@@ -342,9 +352,15 @@ function takeWaitingNow(tree: Tree, shared: string, o: { now?: number; folder?: 
   // the folders of the books the tasks need (K1.4): what the person saved there by hand, by the numbers in the names
   for (const b of bookFolders(tree)) {
     if (o.folder && b.folder.normalize("NFC") !== o.folder.normalize("NFC")) continue;
+    const base = { folder: b.folder, recordset: b.recordset, tasks: b.tasks, book: true as const };
+    const z = unpackZips(path.join(shared, "inbox", b.folder), tree.env, { now: o.now, dryRun: tree.dryRun });
+    if (z.unpacked.length || z.refused.length) out.push({ ...base, added: [], woken: [], missing: [], zips: zipLines(z) });
+    if (z.settling) {
+      out.push({ ...base, added: [], woken: [], missing: [], settling: z.settling });
+      continue;
+    }
     const files = folderFiles(path.join(shared, "inbox", b.folder));
     if (!files.length) continue;
-    const base = { folder: b.folder, recordset: b.recordset, tasks: b.tasks, book: true as const };
     const busy = folderBusy(path.join(shared, "inbox", b.folder), files, o.now);
     if (busy) {
       out.push({ ...base, added: [], woken: [], missing: [], settling: busy });
@@ -1250,6 +1266,7 @@ function heldLine(ctx: Context, hs: SaveRecord[], downloads: string, untried: Sa
 export function takenLines(taken: TakenFolder[]): string[] {
   return taken.flatMap((t) => {
     const who = t.tasks.join(" ");
+    if (t.zips) return t.zips.map((l) => `${t.folder}/: ${l}`);
     if (t.settling) return `${t.folder}/: ${counted(t.settling, "file")} still being written — taken on the next look (${who})`;
     if (t.problem) return `${t.folder}/: nothing taken — ${t.problem} (${who})`;
     if (t.later !== undefined) return `${t.folder}/: named not by the images' numbers (the entries on them, or not as many as missing) — taken in the folder's order once nothing more is saved for ${quietMinutes()} minutes${t.later ? ` (about ${new Date(t.later).toTimeString().slice(0, 5)} local time)` : ""}; strom media add --inbox ${shellArg(t.folder)} takes them now (${who})`;
@@ -1325,7 +1342,7 @@ function saveGate(ctx: Context, tree: Tree, t: Task, b: RecordSet, w: InboxWait 
   const runner = detectAgent(ctx.env);
   // an agent whose browser strom does not keep: never at an archive only a person's browser goes to
   if (runner && !browserKept(runner, tree.root, ctx.env) && g.level?.browserOnly && (g.allow || g.why === "browser"))
-    g = { ...g, allow: false, why: "browser", reason: withoutBrowserReason(g.level, g.level.title ?? g.host, t.id, bookOn(tree, t.id, g.host, u.href), otherWay(g.host, u.href, t.id)) };
+    g = { ...g, allow: false, why: "browser", reason: withoutBrowserReason(g.level, g.level.title ?? g.host, t.id, bookOn(tree, t.id, g.host, u.href), otherWay(g.host, u.href, t.id), runner) };
   // what the script saves is an image of the archive: its images through the browser, as the person allowed
   const may = g.level ? allows(g.level, "images", "browser") : { ok: true as const };
   // its images by a person's hand only, and the task waits for images of this book already: nothing to tell it to
@@ -2325,7 +2342,7 @@ register(
       { name: "url", type: "string", value: "<url>", description: "where the images come from (portal, catalog entry)" },
       { name: "from", type: "string", value: "<text>", description: "who provided them or how they were obtained" },
       { name: "inbox", type: "boolean", description: "take the files the user put in the shared inbox (they are moved into the store); a folder there is named as the argument — one folder, one record set" },
-      { name: "waiting", type: "boolean", description: "with --inbox: take the folders of the tasks that wait for images (strom task wait --images, a site with one book) — each folder whose files settled, numbered by their names, else by their order when as many as missing; the tasks they complete come back (the bridge does it as they are saved, a session's start too); then the folders of the books tasks need that no task waits on, numbered by their names alone — the book's tasks read them from disk" },
+      { name: "waiting", type: "boolean", description: "with --inbox: take the folders of the tasks that wait for images (strom task wait --images, a site with one book) — each folder whose files settled, numbered by their names, else by their order when as many as missing; the tasks they complete come back (the bridge does it as they are saved, a session's start too); then the folders of the books tasks need that no task waits on, numbered by their names alone — the book's tasks read them from disk; a whole book's ZIP in a folder unpacked first (its images alone; a name outside the folder, too large, a name lying there already: refused whole, left and said)" },
       { name: "half", type: "string", value: "<side>", description: "the file is a half of image n: left, right, top or bottom (a half page saved on its own)" },
       { name: "crop", type: "string", value: "<x,y,w,h>", description: "the file is this part of image n: fractions of it, or pixels of the registered image (a detail saved from the viewer)" },
       { name: "from-input", type: "string", multiple: true, value: "<I…>", description: "inputs that are the scans of a book (a batch from the Strom app): their files registered as its images, numbered by their names" },

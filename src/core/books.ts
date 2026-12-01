@@ -12,6 +12,7 @@ import { hostOf, wholeBookFor } from "./terms.ts";
 import type { RecordSet, Repository, Task } from "./model.ts";
 import type { Tree } from "./tree.ts";
 import { waitKindOf } from "./waitkind.ts";
+import { wholeState, wholeWords, type WholeWords } from "./wholestate.ts";
 
 /** How many tasks a book needs for the offer to download it, unless the setting books.minTasks says otherwise. */
 export { BOOKS_MIN_TASKS };
@@ -68,6 +69,16 @@ export interface BookRow {
   download: BookDownload;
   /** What the archive's terms say of downloading its books, word for word, when strom's list knows (download not range). */
   downloadTerms?: { how: "offered" | "allowed" | "selected" | "never"; says: string; from: "terms" | "termsPage" | "reply"; host: string };
+  /**
+   * The whole book the archive's terms offer or allow (spec 105 K6.1–K6.2): as one ZIP file, after logging in, and
+   * whether the person has it (have; own: their word, set — false: not there for them yet, the book image by image).
+   */
+  whole?: { host: string; have: boolean; own: boolean; zip?: true; login?: true };
+  /**
+   * How to get it by hand (K6.1): the whole book at once, or image by image (the images its tasks need) — none where
+   * nothing is to be offered (download none).
+   */
+  get?: "whole" | "images";
   /** Its folder of the shared inbox (the name alone). */
   folder: string;
   /**
@@ -157,14 +168,27 @@ export function minTasksOf(tree: Tree): number {
   return new Settings(tree.env, {}).booksMinTasks(tree.config);
 }
 
-/** What the terms let be downloaded of a book: its own address's host, else its archive's — the whole, selected, none, a range. */
-export function downloadOf(tree: Tree, b: RecordSet, repo?: Repository): { download: BookDownload; terms?: BookRow["downloadTerms"] } {
+/**
+ * What the terms let be downloaded of a book: its own address's host, else its archive's — the whole, selected, none, a
+ * range. The whole book the person said is not there for them (K6.2): a range, its terms and their word with it.
+ */
+export function downloadOf(tree: Tree, b: RecordSet, repo?: Repository, words?: WholeWords): { download: BookDownload; terms?: BookRow["downloadTerms"]; whole?: BookRow["whole"] } {
   const url = b.url ?? repo?.url;
   const host = url ? hostOf(url) : undefined;
   const t = host ? wholeBookFor(tree.env, host) : undefined;
   if (!t) return { download: "range" };
-  const download: BookDownload = t.how === "offered" || t.how === "allowed" ? "whole" : t.how === "selected" ? "selected" : "none";
-  return { download, terms: { how: t.how, says: t.says, from: t.from, host: t.host } };
+  const terms = { how: t.how, says: t.says, from: t.from, host: t.host };
+  if (t.how === "offered" || t.how === "allowed") {
+    const s = wholeState(tree.env, host!, words ?? wholeWords(tree.env))!;
+    const whole = { host: s.host, have: s.have, own: !!s.own, ...(s.zip ? { zip: true as const } : {}), ...(s.login ? { login: true as const } : {}) };
+    return { download: s.have ? "whole" : "range", terms, whole };
+  }
+  return { download: t.how === "selected" ? "selected" : "none", terms };
+}
+
+/** How a book is got by hand, by what can be downloaded of it (K6.1). */
+export function getOf(download: BookDownload): BookRow["get"] {
+  return download === "whole" ? "whole" : download === "none" ? undefined : "images";
 }
 
 /** A book's tasks as bookRows counts them: the book, its tasks' IDs each state apart (by ID), the images its waiting tasks ask for. */
@@ -252,6 +276,7 @@ export function countUnknownAfterSave(tree: Tree, id: string): string | undefine
  */
 export function bookRows(tree: Tree, minTasks = minTasksOf(tree)): BookRow[] {
   const registered = registeredByBook(tree);
+  const words = wholeWords(tree.env);
   const out: BookRow[] = [];
   for (const { b, ids, need } of bookTasks(tree).values()) {
     const repo = b.repository ? tree.get<Repository>(b.repository) : undefined;
@@ -264,7 +289,8 @@ export function bookRows(tree: Tree, minTasks = minTasksOf(tree)): BookRow[] {
       missing = images - have;
     }
     const tasks = ids.open.length + ids.parked.length + ids.waiting.length;
-    const { download, terms } = downloadOf(tree, b, repo && !repo.retracted ? repo : undefined);
+    const { download, terms, whole } = downloadOf(tree, b, repo && !repo.retracted ? repo : undefined, words);
+    const get = getOf(download);
     const needed = [...need].filter((n) => !reg.has(n)).sort((x, y) => x - y);
     const from1to = countUnknownOf(images, reg);
     const row: BookRow = {
@@ -285,6 +311,8 @@ export function bookRows(tree: Tree, minTasks = minTasksOf(tree)): BookRow[] {
       ...(needed.length ? { need: runs(needed), needCount: needed.length } : {}),
       download,
       ...(terms ? { downloadTerms: terms } : {}),
+      ...(whole ? { whole } : {}),
+      ...(get ? { get } : {}),
       folder: inboxFolderFor(b),
       ...(from1to !== undefined ? { countUnknown: { from1to } } : {}),
       offer: false,

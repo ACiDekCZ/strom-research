@@ -7,31 +7,43 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
 
 ## 1.40.0
 
-*W przygotowaniu: bety do 1.40.0-beta.1. Sekcja będzie kompletna z wydaniem.*
+*W przygotowaniu: bety do 1.40.0-beta.2. Sekcja będzie kompletna z wydaniem.*
 
-- **Domy w dzienniku:** `strom diary` mówi też o domach: przy każdej sesji domy, nad którymi pracowała, i co o nich
-  zapisała, przy każdym dniu jego domy w liczbach i w zdaniach o tym, co znaleziono. Wyszukiwanie w dzienniku znajduje
-  dom po numerze, nazwie, miejscowości i pozycjach; `--json` i most dają to samo aplikacji Strom.
-- **Wygląd domu zaraz po jego historii:** wygląd domu, o który poproszono po jego historii, też jest zaraz na kolejce,
-  w miejscu historii – nie ginie już wśród setek zadań. Uwaga domu „już bez automatycznego wyglądu” jest rozpoznawana
-  jako własna w każdym języku, w którym ją napisano.
-- **Polecenia w postępie przebiegu w kolorze:** polecenie uruchomione przez sesję (`$ strom …`) jest w postępie
-  przebiegu pokolorowane w całości, także wartość z przecinkiem (`--crop 0.5,0.25,0.5,0.25`) i wartość w cudzysłowie
-  ucięta do końca.
-- **Partie zamiast zakresu skanów:** zakresu skanów przez przeglądarkę agenta już nie ma (`strom media save --images`,
-  `strom allow archive --range` i jego wybór w menu): skany zapisują partie. Zgoda na zakres zachowana przez starszą
-  wersję nie jest czytana i znika przy następnym zapisie; `--images` odsyła do `--image`.
-- **Folder pobranych plików:** w Windows strom bierze to, co przeglądarka zapisała, z folderu Pobrane wskazanego przez
-  system, także przeniesionego. `strom doctor` mówi, skąd brane są skany – z ustawienia, z folderu systemu czy
-  domyślnego – i ostrzega przed ustawionym folderem, którego już nie ma. `browser.downloads` ustawia tylko człowiek.
-- **Numer domu z aplikacji Strom:** adres „dom nr 31”, „No 31” lub „№ 31” to dom 31, nigdy osobny dom obok niego.
+- **Domy:** `strom diary` mówi też o domach: przy każdej sesji domy, nad którymi pracowała, i co o nich zapisała, przy
+  każdym dniu jego domy w liczbach i w zdaniach o tym, co znaleziono; wyszukiwanie w dzienniku znajduje dom po numerze,
+  nazwie, miejscowości i pozycjach. Wygląd domu, o który poproszono po jego historii, też jest zaraz na kolejce, w
+  miejscu historii. Adres z aplikacji Strom „dom nr 31”, „No 31” lub „№ 31” to dom 31, nigdy osobny dom obok niego.
+- **Urządzenie jak komputer:** telefon lub tablet połączony przez aplikację Strom pracuje z domami i odkłada zadanie,
+  rezygnuje z niego albo je przywraca, tak jak komputer. Przebieg można zakończyć od razu – agent zapisuje, co znalazł –
+  z komputera i z urządzenia, nie tylko po jego zadaniu. Telefon sparowany przez starą stronę telefonu wysyła
+  zdjęcia, które ma, i mówi, że teraz łączy się przez aplikację Strom.
+- **Rodowód osoby w pliku:** `strom export gedcom --person <kto> --out <plik>` zapisuje wycinek „Rodowodu osoby”
+  aplikacji Strom – przodków, potomków, rodzeństwo, potomków przodków do `--depth`, partnerów – otwarty na osobie, poza
+  badaniem i z niczym z niego niezwiązany; żyjący chronieni, `--for-self` zachowuje gospodarstwo osoby w całości.
+  `--living omit` (także ustawienie `gedcom.living omit`) pomija żyjących całkowicie, jak „Pomiń żyjących” w aplikacji
+  Strom; eksport mówi, ilu żyjących zawiera każdy plik i w jaki sposób.
+- **Cała księga archiwum:** gdzie archiwum oferuje całą księgę naraz (jeden ZIP, po zalogowaniu), `strom task books`,
+  Co czeka i aplikacja Strom mówią, jak ją zdobyć, gdzie indziej skan po skanie. Przełącznik dla każdej księgi
+  archiwum, „cała księga do pobrania jest / nie ma”, należy tylko do człowieka (`strom task books whole`); ZIP całej
+  księgi zapisany w folderze księgi we wspólnej skrzynce jest bezpiecznie rozpakowywany, a jego skany numerowane według
+  nazw.
+- **Pomoc Stromu w rozmowie:** `strom ask` otwiera rozmowę z własnym agentem, który odpowiada na pytania o Strom z
+  dokumentacji, którą strom niesie, z pomocy poleceń, ze stanu drzewa i z kodu zainstalowanej wersji – i niczego nie
+  zmienia. Błąd bez własnej drogi dalej proponuje `strom ask --error <kod>`; `strom doc <kod>` mówi, co znaczy
+  komunikat, co zrobić i jakie zasady go dotyczą.
+- **Skany zapisywane ręcznie:** gdy skany czekają na ręczne zapisanie, strom podaje jeden krok, po którym agent zapisałby
+  je sam (rozszerzenie przeglądarki, uprawnienie albo inny agent), w Co czeka, `strom doctor` i aplikacji Strom. Zakresu
+  skanów przez przeglądarkę agenta już nie ma: skany zapisują partie. W Windows strom bierze to, co przeglądarka
+  zapisała, z folderu Pobrane wskazanego przez system, a `strom doctor` mówi, skąd brane są skany; `browser.downloads`
+  ustawia tylko człowiek.
 - **Archiwa:** archiwa państwa czeskiego i słowackiego na gov.cz każde osobno – wpis jednego archiwum nigdy nie zawiera
   ksiąg innego. Strony Martin-Opitz-Bibliothek otwierane są po jednej i powoli, jak prosi jej odpowiedź z 30 listopada,
   a odpowiedź jest cytowana ze stałym odnośnikiem.
-- **Drobiazgi:** `strom config get` podaje liczby, które oznacza automatyczne tempo („auto (5 120 20 180)”);
-  `strom update` mówi o trwającej pracy słowami w jednej parze nawiasów; `strom doctor` mówi, czy wtyczka przeglądarki
-  Codexa ma w terminalu swoją umiejętność; po niemiecku historia domów to „Hausgeschichte”, jak w aplikacji Strom; most
-  mówi, kiedy zaczęła się sesja, w której pracuje przebieg.
+- **Drobiazgi:** polecenie uruchomione przez sesję (`$ strom …`) jest w postępie przebiegu pokolorowane w całości;
+  `strom config get` podaje liczby, które oznacza automatyczne tempo („auto (5 120 20 180)”); `strom update` mówi o
+  trwającej pracy słowami; `strom doctor` mówi, czy wtyczka przeglądarki Codexa ma w terminalu swoją umiejętność; po
+  niemiecku historia domów to „Hausgeschichte”, jak w aplikacji Strom; most mówi, kiedy zaczęła się sesja, w której
+  pracuje przebieg.
 
 ## 1.39.0
 

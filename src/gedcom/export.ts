@@ -108,6 +108,10 @@ export interface ExportOptions {
   stromVersion?: string | undefined;
   /** Only these persons (and families among them); default everyone. */
   persons?: Set<string>;
+  /** The person the file opens on (its first INDI), instead of the tree's main person: a person's family tree (spec 093 K2.3). */
+  main?: string;
+  /** Tied to nothing of the research (a person's family tree, spec 093 K2.4): no _STROM_TREE, _STROM_HEAD, _STROM_LINKS, _STROM_ASOF. */
+  untied?: boolean;
   /**
    * The living a protected file keeps to their name (spec 151): never named nor pointed at in another's record — a
    * witness or godparent of theirs left out of the event, a stepchild of theirs out of the family's note.
@@ -417,7 +421,7 @@ export function exportGedcom(tree: Tree, opts: ExportOptions = {}): ExportResult
   const eventById = new Map<string, Event>([...everyone, ...tree.list<Family>("family")].flatMap((r) => r.events.map((e) => [e.id, e] as const)));
   const persons = everyone.filter((p) => (!p.retracted || !!opts.removed?.has(p.id)) && (!opts.persons || opts.persons.has(p.id)));
   // The main person first: programs (the Strom app too) open on the first person of a file.
-  const main = mainPerson(tree);
+  const main = opts.main ?? mainPerson(tree);
   const at = persons.findIndex((p) => p.id === main);
   if (at > 0) persons.unshift(...persons.splice(at, 1));
   const personIds = new Set(persons.map((p) => p.id));
@@ -581,17 +585,18 @@ export function exportGedcom(tree: Tree, opts: ExportOptions = {}): ExportResult
   w.line(1, "DATE", gedDate(new Date()));
   // Which research this is: the Strom app updates the same tree when it is opened again.
   if (opts.for === "strom") {
-    w.line(1, "_STROM_TREE", tree.config.id);
+    // (a person's family tree: none of it — the app takes it for a tree of its own, strom sync never for the research)
+    if (!opts.untied) w.line(1, "_STROM_TREE", tree.config.id);
     // …and of which state of it: a tree coming back is compared with what it was given (strom sync)
-    const head = opts.head ?? git.head(tree.root);
+    const head = opts.untied ? undefined : (opts.head ?? git.head(tree.root));
     if (head) w.line(1, "_STROM_HEAD", head);
-    if (opts.links?.length) {
+    if (opts.links?.length && !opts.untied) {
       w.line(1, "_STROM_LINKS", opts.links.join(" "));
       if (opts.linkScheme) w.line(2, "_SCHEME", opts.linkScheme);
     }
     // when the research wrote it, to the second in UTC (the app shows the local day; DATE stays the day): every app takes
     // its first ten characters as the day before (N23)
-    if (opts.research) w.line(1, "_STROM_ASOF", asOfNow());
+    if (opts.research && !opts.untied) w.line(1, "_STROM_ASOF", asOfNow());
     // an archive (no agent; the app's data written as they come): for an app that knows it (APP_KNOWS_ARCHIVE)
     if (opts.archive && tree.config.mode === "archive") w.line(1, "_STROM_MODE", "archive");
     // the last name after a marriage of each person is the one now (spec 010 K4.1, K4.2): an app that reads it takes

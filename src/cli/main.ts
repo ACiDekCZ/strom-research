@@ -22,7 +22,7 @@ import { head as gitHead, resetCache } from "../core/git.ts";
 import type { HeldError } from "../core/json.ts";
 import { findTreeUpwards, newerTree, Tree, VERSION } from "../core/tree.ts";
 import { settleArchive } from "../core/mode.ts";
-import { settleWaiting } from "../core/state.ts";
+import { settleWaiting, stateOf } from "../core/state.ts";
 import { startTiming, stepEnd, stepStart, stopTiming, timed, timingOn } from "../core/timing.ts";
 import { timingSaid } from "./timing.ts";
 import { quiet as nobodyAtWork, raiseHypothesisLinkTasks, settleHypothesisLinks } from "../core/hypolinks.ts";
@@ -37,6 +37,7 @@ import { fireHooks, HOOK_INTERFACE } from "../core/hooks.ts";
 import { prependPath } from "../runners/runner.ts";
 import { shimDir } from "../commands/session.ts";
 import { isAgent } from "../core/which.ts";
+import { ERROR_CODE, refuseInHelp, UNCLEAR_ERRORS } from "../core/helpmode.ts";
 import { noPermission } from "../core/writable.ts";
 import { completePath, pathOf, pathToRemember } from "../core/userpath.ts";
 import { appUrlShown, noticeStromApp } from "../core/stromapp.ts";
@@ -311,6 +312,8 @@ async function mainOf(argv: string[], io: IO, env: Env, cwd: string): Promise<nu
     // every option is read — the agents' rules match only what follows the command's name (strom --json seal adopt
     // passed Codex's), so they are a second layer and strom the first
     if (def.refusesFirst) def.refusesFirst(ctx, { args: parsed.positionals, opts: v });
+    // a help conversation (strom ask) reads only: strom refuses the rest itself, whatever the agent's permissions
+    refuseInHelp(env, def.path, { writes: def.writes === true, dryRun: v["dry-run"] === true, options: Object.keys(v).filter((k) => v[k] !== undefined && v[k] !== false), hook: hookCall });
     if (def.person && isAgent(env) && !def.agentMay?.check(ctx, { args: parsed.positionals, opts: v })) {
       const said = (def.options ?? []).flatMap((o) => (v[o.name] === undefined || v[o.name] === false ? [] : o.type === "boolean" ? [`--${o.name}`] : [`--${o.name}`, String(v[o.name])]));
       ctx.requireHuman(def.person, ["strom", ...def.path, ...[...parsed.positionals, ...said].map(shellArg)].join(" "), def.path[0]!, undefined, { window: false });
@@ -663,11 +666,35 @@ async function mainOf(argv: string[], io: IO, env: Env, cwd: string): Promise<nu
     // the usage is the agent's (or a program's): a person reads the error and its hint in their language, no English
     if (said instanceof StromError && said.usage && !json && !isAgent(env)) said.usage = undefined;
     const code = printError(io, json, said, debug, lang, env, ran?.openedRoot());
+    // (never from strom ask itself: it is the help offered)
+    if (!json && lang && !backgroundOf(env) && !isAgent(env) && called?.path.join(" ") !== "ask") offerHelp(io, said, lang, ran);
     remind(io, ran, command, Date.now() - startedAt);
     if (!quiet && !(err instanceof Cancelled)) journal(env, ran?.openedRoot(), command ?? called?.path.join(" ") ?? "?", command || called ? typed : argv, code, err, startedAt);
     else if (hookCall) slowHook(io, env, cwd, ran?.openedRoot(), command ?? called?.path.join(" ") ?? "?", command || called ? typed : argv, code, err, startedAt);
     return code;
   }
+}
+
+
+/**
+ * After an error with no clear next step, a person (never an agent, a program or --json) reads in one line that their
+ * agent explains it as Strom's help: strom ask --error <code> — only in a research with its agent here (an archive
+ * says nothing of an agent; none when no tree is open).
+ */
+function offerHelp(io: IO, err: unknown, lang: string, ran: Context | undefined): void {
+  if (err instanceof Cancelled || !ran) return;
+  const strom = err instanceof StromError ? err : undefined;
+  // an error of the system (no permission, a file held, none there) is said with its own way on (systemError)
+  const system = !strom && typeof (err as { code?: unknown } | undefined)?.code === "string";
+  const unclear = (!strom && !system) || (!!strom && (UNCLEAR_ERRORS.has(strom.code ?? "") || (!strom.hint && !(strom instanceof UsageError))));
+  if (!unclear) return;
+  try {
+    if (!ran.hasTree() || stateOf(ran.tree()) !== "research") return;
+  } catch {
+    return;
+  }
+  const command = strom?.code && ERROR_CODE.test(strom.code) ? `strom ask --error ${strom.code}` : "strom ask";
+  io.stderr(`${ui(lang, "ui.ask.offer", { command })}\n`);
 }
 
 /** The commands an agent's hook runs (with --hook): a quick answer, none of a new version's first run, noted only when slow. */

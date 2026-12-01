@@ -661,6 +661,10 @@
 //                          {"pairs": [["P…", "P…"], …]} (at most 1000) → {rev, verdicts: [{pair, verdict?, reason,
 //                          years?, into?, at?, by?}]} — read only, nothing written; 400 duplicates.body, 503 research.busy
 //                          (+ Retry-After) while the research is being written (feature duplicates.judge)
+//   POST <token>/browser/fix  the card of /status browser.fix hidden by the person ({key}: the step's key as /status gave
+//                          it) or shown again ({do: "show"}), kept by the research (.strom/browser-fix.json; a phone's too)
+//                          → {browser: {fix?}}; 400 browser.fix.body, 409 browser.fix.stale {fix?} (the step is another
+//                          now) (feature browser.fix, spec 156 K3.3)
 //   POST <token>/quality/dismiss  a finding of the app's validation marked no error by the person ({kind, persons,
 //                          subject?}, "do": "undo" to take it back): strom quality dismiss|undo, by "app" → {ok, rev};
 //                          400 quality.body, 404 person.no-match {person}, 503 research.busy (feature quality.dismiss)
@@ -771,8 +775,12 @@
 //                          set (for the branch's new tasks too) — {branch, head, parent}; 400 offline.body, 404
 //                          offline.none, 404 directions.none (the line)
 //   POST <token>/runs/stop  {run: run-…}: the run finishes the task at work and starts no next one (strom run stop) —
-//                          {ok, run: {as runs[] has it, state: finishing}}; 404 runs.unknown, 400 runs.body (feature
-//                          run.stop; the link finish?run=… finishes it at once: the agent writes down what it found)
+//                          {ok, run: {as runs[] has it, state: finishing, stop: stop}}; 404 runs.unknown, 400 runs.body
+//                          (feature run.stop; the link finish?run=… finishes it at once: the agent writes down what it
+//                          found). {run, finish: true} (feature run.finish, spec 157 K3.3): its session at work finishes
+//                          now too (strom run stop --finish: the agent writes down what it found, a download ends after
+//                          the image at hand, the task stays in the queue) — run.stop finish. runs[] of a run asked to
+//                          stop says stop: stop|finish, and the task its session is at taskText (as the queue says it)
 //   POST <token>/settings/runs  {max: 1…10}: lower — strom config set run.parallel n (the runs at work go on) — {ok,
 //                          limits}; higher: 403 runs.raise {command} (only the person raises it, in the terminal);
 //                          400 runs.max (feature run.limit)
@@ -913,6 +921,26 @@
 //                          409 seal.foreign | tree.not-downloaded, 423 locked, 503 research.busy, 500 sort.failed. The
 //                          bridge sorts nothing by it (POST /material/sort is the app's dialog, the person's ask). /status
 //                          sort {confirm: ask|no}: not in an archive nor a research waiting for its agent
+//   POST <token>/books/whole  {archive: host|B…|R…, have: true|false|"default"} (exactly; spec 105 K6.2, feature
+//                          books.whole): strom task books whole <archive> yes|no|default — whether the whole book at once
+//                          (a ZIP, after logging in) is there for the person, for every book of the archive, on this
+//                          computer; the person's word (no window, no link), never an agent's — {archive {host, name?,
+//                          how, zip, login, have, own}, changed, fix, head, parent}; 400 books.whole.body, 404
+//                          books.whole.archive, 409 books.whole.none (strom's list says no whole book of it), 503
+//                          research.busy. /status books.archives[] {host, name?, how, zip, login, have, own ({have, at,
+//                          by: terminal|app} | null), fix, undoable}: the archives of the research's books whose terms
+//                          offer or allow the whole book; each book's row whole {host, have, own, zip?, login?} and get
+//                          (whole | images: how to get it by hand; none where no way is)
+//   POST <token>/books/fix  {archive, do: preview|apply|undo, stamp?: (apply: as the preview gave it), tasks?: [T…]}
+//                          (spec 105 K6.4, feature books.fix): strom task books fix <archive> [--apply [--expect] |
+//                          --undo] [--task] — the archive's waiting tasks whose words say the other way of getting the
+//                          images than the person has now: preview {archive, have, stamp, changes [{task, book, to:
+//                          whole|images, by: words|undo, images?, was, text}], left [{task, book, why: images-unknown}],
+//                          undoable [T…]} (nothing written); apply {done, changes, head, parent} (one operation, the
+//                          person's alone); undo {undone, changed (their words changed since: left)}; 400 books.fix.body,
+//                          404 books.whole.archive, 409 books.whole.none | books.fix.none | books.fix.changed {stamp},
+//                          409 directions.archive (apply/undo in an archive). A whole book's ZIP in a folder of the
+//                          inbox (feature inbox.zip): unpacked when the folder is taken (books[].pending counts it)
 //   POST <token>/books/aside  {file (as /status books.aside lists it), do: discard|take|image, image?: n} (feature
 //                          inbox.aside): strom media aside <file> --discard|--take|--image n — a file of a book's folder
 //                          of the inbox set aside, not taken (the same file as another image: only discard; another scan
@@ -923,7 +951,13 @@
 //                          once, the last chosen first) — {task (as queue[]), was ({} or {own: next|last, at}: its turn
 //                          before), head, parent}; {do: restore, was: {} | {own, at}}: the turn put back exactly as it
 //                          was (strom task order --default | --restore <own>@<at>; at not later than now, at most 30
-//                          days ago) — feature queue.next; 400 queue.body, 404 queue.none, 409 queue.doing
+//                          days ago) — feature queue.next; 400 queue.body, 404 queue.none, 409 queue.doing.
+//                          {do: park, until?: YYYY-MM-DD, reason?} | {do: drop|wake, reason?} (feature queue.state, spec
+//                          157 K1.4): strom task park|drop|wake as the terminal — park an open task, drop an open or parked
+//                          one, wake a parked or dropped one (never one waiting for the person: What waits answers it);
+//                          the reason said in the research's language when none (at most 300 characters) — {task (as
+//                          queue[]; null when dropped), state, head, parent}; 409 queue.state {task, state}, 409
+//                          queue.permission {task, hosts} (put aside for the decision about an archive: the computer's)
 //   POST <token>/waiting/W-S-I…  {do: import|own} (feature waiting.import): import — strom sync as-import I… --apply (the
 //                          research backed up first; only values unchanged since the send and unconfirmed become the
 //                          family tree's ○○; back in the terminal: strom sync as-import I… --undo) {input, answer: import,
@@ -973,6 +1007,7 @@
 import { factIn, factNow, settleVerify, verifyCounts } from "./verify.ts";
 import { settleNameStatus } from "./namestatusfix.ts";
 import { browserState, treeBrowserArchives } from "./browserhelp.ts";
+import { browserFix, hideBrowserFix } from "./browserfix.ts";
 import { opsLogsOf } from "./opslog.ts";
 import { placeOfWork } from "./workplace.ts";
 import { notDownloaded, settleNotesBack } from "./integrity.ts";
@@ -1083,6 +1118,8 @@ import { builtin as healthBuiltin, healthStatus, type FixSeen } from "./health.t
 import { AUDIT_TYPES, REPORTS_LISTED, decisionsOf, findingView, healthRev, isAuditType, isFindingId, isReportId, listReports, readReport, runInfo, scopeOf, type HealthScope } from "./audit.ts";
 import { BOOKS_MIN_TASKS, BOOKS_MIN_TASKS_MAX, configFile, DEFAULT_RUN_MINUTES, RUN_PARALLEL_MAX, LIVE_IDLE_CHOICES, LIVE_IDLE_MAX_MINUTES, loadUserConfig, readStored, Settings } from "./config.ts";
 import { asideFiles, folderFiles } from "./inboxwait.ts";
+import { zipsIn } from "./inboxzip.ts";
+import { wholeData, wholeFixed, wholeFixPlan, wholeState } from "./wholebook.ts";
 import { gateLabel } from "./gate.ts";
 import { LINK_SCHEME, linkActions, linkHandlerState, linkHandlerStateLater, linkScheme, linkText, type HandlerState } from "./links.ts";
 import { handoffsNow } from "./handoffs.ts";
@@ -2186,13 +2223,13 @@ const MEDIA_REF_UNKNOWN = "sync.media-ref-unknown";
 /** How many hashes POST /media/known takes at once. */
 export const MEDIA_KNOWN_MAX = 5000;
 
-export const BRIDGE_FEATURES = ["sync.again", "sync.undoneSince", "sync.takenBack", "sync.conflictEdit", "sync.since", "sync.ids", "family.noCouple", "family.alone", "adopt.transfer", "adopt.empty", "material.list", "person.titles", "media.codes", "hypothesis.links", "status.recent", "spend.readers", "hypothesis.intree", "archive.permission", "task.check", "waiting.groups", "waiting.sent", "waiting.note", "batch.kept", "live.end", "whats.new", "terminal.choice", "person.marriedSurname", "phone", "read.now", "read.sync", "excerpt.get", "log.sources", "material.assign", "material.thumb", "seal.foreign", "tree.state", "disk.full", "tree.notDownloaded", "sync.removed", "tree.kind", "experiments", "experiments.off", "experiments.link", "experiments.split", "history.events", "history.hide", "experiments.pace", "history.first", "history.regions", "history.hide.all", "history.skip", "history.map", "history.delete", "history.delete.restore", "stories.history", "history.place", "surnames.suggest", "surnames.read", "lineage.read", "duplicates.judge", "quality.dismiss", "quality.read", "person.primary", "fixes.list", "fixes.towns", "history.back", "places.identify", "places.answer", "places.undo", "tasks.offLine", "status.busy", "history.kinds", "history.align", "places.nameKinds", "directions.edit", "directions.order", "directions.found", "directions.people", "directions.places", "offLine.branches", "queue.own", "story.sources", "queue.page", "status.parts", "waiting.answer", "browser.state", "working.place", "working.family", "working.helps", "hypotheses.decide", "sources.confirm", "read.sourceTask", "read.sourceTask.unsure", "read.choose", "read.choices.now", "read.source", "read.sourceEntry", "read.blindText", "read.kinds", "read.variantKind", "read.readerState", "live.idle", "live.stop", "live.start", "sources.proposal", "sources.proposal.undo", "origin", "origin.ids", "origin.import", "verify", "verify.bulk", "facts.confirm", "verify.stop", "ged.stale", "facts.confirm.value", "ged.etag", "ged.imagesByHash", "hypothesis.decide.link", "hypotheses.accept.link", "sources.fields", "sources.split", "queue.search", "queue.next", "work.link", "run.tasks", "queue.kind", "work.tasks", "verify.tryFirst", "event.share", "citations.order", "sync.notWritten.codes", "citations.main", "citations.remove", "books", "media.app", "material.links", "material.edit", "material.uses", "material.sort", "tasks.audit", "handoffs", "material.sourceOf", "material.left", "material.sameAs", "material.accepted", "material.decided", "material.sortRun", "material.delete", "inbox.aside", "source.retract", "material.trees", "census", "house", "house.material", "house.confirm", "house.import", "house.auto", "house.request", "house.chat", "house.look", "house.story", "house.located", "house.lookKnown", "name-status", "task.holds", "archive.holds", "media.queued", "media.known", "intake.auto", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sync.mediaRef", "person.contact", "person.marriageOrder", "media.list", "media.list.source", "waiting.gain", "sort.confirm", "working.saving", "waiting.retry", "sort.confirm.app", "run.confirm", "finds", "finds.person", "glance", "people.search", "waiting.import", "waiting.sentDay", "waiting.persons", "material.houses", "health", "health.ai", "audit.decide", "diary", "diary.range", "diary.search", "log.since", "diary.houses", "working.sessionSince"] as const;
+export const BRIDGE_FEATURES = ["sync.again", "sync.undoneSince", "sync.takenBack", "sync.conflictEdit", "sync.since", "sync.ids", "family.noCouple", "family.alone", "adopt.transfer", "adopt.empty", "material.list", "person.titles", "media.codes", "hypothesis.links", "status.recent", "spend.readers", "hypothesis.intree", "archive.permission", "task.check", "waiting.groups", "waiting.sent", "waiting.note", "batch.kept", "live.end", "whats.new", "terminal.choice", "person.marriedSurname", "phone", "read.now", "read.sync", "excerpt.get", "log.sources", "material.assign", "material.thumb", "seal.foreign", "tree.state", "disk.full", "tree.notDownloaded", "sync.removed", "tree.kind", "experiments", "experiments.off", "experiments.link", "experiments.split", "history.events", "history.hide", "experiments.pace", "history.first", "history.regions", "history.hide.all", "history.skip", "history.map", "history.delete", "history.delete.restore", "stories.history", "history.place", "surnames.suggest", "surnames.read", "lineage.read", "duplicates.judge", "quality.dismiss", "quality.read", "person.primary", "fixes.list", "fixes.towns", "history.back", "places.identify", "places.answer", "places.undo", "tasks.offLine", "status.busy", "history.kinds", "history.align", "places.nameKinds", "directions.edit", "directions.order", "directions.found", "directions.people", "directions.places", "offLine.branches", "queue.own", "story.sources", "queue.page", "status.parts", "waiting.answer", "browser.state", "working.place", "working.family", "working.helps", "hypotheses.decide", "sources.confirm", "read.sourceTask", "read.sourceTask.unsure", "read.choose", "read.choices.now", "read.source", "read.sourceEntry", "read.blindText", "read.kinds", "read.variantKind", "read.readerState", "live.idle", "live.stop", "live.start", "sources.proposal", "sources.proposal.undo", "origin", "origin.ids", "origin.import", "verify", "verify.bulk", "facts.confirm", "verify.stop", "ged.stale", "facts.confirm.value", "ged.etag", "ged.imagesByHash", "hypothesis.decide.link", "hypotheses.accept.link", "sources.fields", "sources.split", "queue.search", "queue.next", "work.link", "run.tasks", "queue.kind", "work.tasks", "verify.tryFirst", "event.share", "citations.order", "sync.notWritten.codes", "citations.main", "citations.remove", "books", "media.app", "material.links", "material.edit", "material.uses", "material.sort", "tasks.audit", "handoffs", "material.sourceOf", "material.left", "material.sameAs", "material.accepted", "material.decided", "material.sortRun", "material.delete", "inbox.aside", "source.retract", "material.trees", "census", "house", "house.material", "house.confirm", "house.import", "house.auto", "house.request", "house.chat", "house.look", "house.story", "house.located", "house.lookKnown", "name-status", "task.holds", "archive.holds", "media.queued", "media.known", "intake.auto", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sync.mediaRef", "person.contact", "person.marriageOrder", "media.list", "media.list.source", "waiting.gain", "sort.confirm", "working.saving", "waiting.retry", "sort.confirm.app", "run.confirm", "finds", "finds.person", "glance", "people.search", "waiting.import", "waiting.sentDay", "waiting.persons", "material.houses", "health", "health.ai", "audit.decide", "diary", "diary.range", "diary.search", "log.since", "diary.houses", "working.sessionSince", "queue.state", "run.finish", "browser.fix", "books.whole", "books.fix", "inbox.zip", "ask"] as const;
 
 /**
  * What only a research with its agent here does (accepts.read: none in an archive, nor where it waits for its agent);
  * finds: what an agent found, which an archive never says (GET finds answers none there).
  */
-const AGENT_FEATURES: ReadonlySet<string> = new Set(["material.sort", "material.decided", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sort.confirm", "sort.confirm.app", "run.confirm", "finds", "finds.person", "house.import", "house.request", "house.chat", "house.story", "health.ai", "audit.decide", "diary", "diary.range", "diary.search", "diary.houses"]);
+const AGENT_FEATURES: ReadonlySet<string> = new Set(["material.sort", "material.decided", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sort.confirm", "sort.confirm.app", "run.confirm", "finds", "finds.person", "house.import", "house.request", "house.chat", "house.story", "health.ai", "audit.decide", "diary", "diary.range", "diary.search", "diary.houses", "ask"]);
 const withoutAgent = (features: readonly string[]): readonly string[] => features.filter((f) => !AGENT_FEATURES.has(f));
 /**
  * The sample research (strom demo, spec 143 K2.2): looked through as a research, but nothing that starts or offers an
@@ -2206,11 +2243,12 @@ const forDemo = (features: readonly string[]): readonly string[] => withoutAgent
 /**
  * The gateway of the devices of the home network (devices.mode on, the person's in their terminal): the dialog to
  * connect a device and the list of them (device.gateway), a device renamed (device.rename: PUT phone/devices/<id>), the
- * event device of the stream (device.events). Off: nothing said at all. No device.phonePage (said until 1.37.0-beta.7):
+ * event device of the stream (device.events), the houses read and asked for from a device (device.houses, spec 157
+ * K1.1–K1.3). Off: nothing said at all. No device.phonePage (said until 1.37.0-beta.7):
  * one way to pair — the app's code alone, the phone's page no choice of the app any more (an app that still asks for it
  * gets the app's code).
  */
-const DEVICE_FEATURES: readonly string[] = ["device.gateway", "device.rename", "device.events"];
+const DEVICE_FEATURES: readonly string[] = ["device.gateway", "device.rename", "device.events", "device.houses"];
 /**
  * A device starts the agent as the app on the computer does (spec 094 K3.15: device/agent of the gateway, the bridge's
  * own work of the agent through it) — only where the agent researches: never in an archive or a research waiting for
@@ -2255,6 +2293,20 @@ export function bridgeFeatures(
 export function withHandoffs(made: string, ids: readonly string[], runs?: { runs: RunView[]; runsEnded: EndedRun[] }): string {
   const more = runs ? `,"runs":${JSON.stringify(runs.runs)},"runsEnded":${JSON.stringify(runs.runsEnded)}` : "";
   return `${made.slice(0, made.lastIndexOf("}"))},"handoffs":${JSON.stringify(ids)}${more}}`;
+}
+
+/** A task's text as the queue says it, for runs[].taskText (spec 157 K3.3): the tree opened once, at the first ask. */
+function runTaskText(root: string, env: Env): (task: string) => string | undefined {
+  let tree: Tree | undefined;
+  return (task) => {
+    try {
+      tree ??= Tree.open(root, env);
+      const t = tree.get<Task>(task);
+      return t?.type === "task" ? humanTask(tree, t.what, tree.lang) : undefined;
+    } catch {
+      return undefined;
+    }
+  };
 }
 
 /** /status work: the gate the agent works alone under (its title and what it is given), none set null; a session's minutes. */
@@ -3000,6 +3052,8 @@ function queueCounts(ranked: Ranked[], parked: number, rev?: string, runs?: (t: 
 /** At most so many tasks in one page of GET /queue; so many when the app says none. */
 export const QUEUE_PAGE_MAX = 100;
 const QUEUE_PAGE = 50;
+/** At most so many characters of the reason the app gives a task put aside, given up or brought back (POST /queue/<T…>). */
+const QUEUE_REASON_MAX = 300;
 
 /** What GET /queue asks: where the page starts among the tasks the filter leaves, how many, which. */
 export interface QueueAsk {
@@ -3291,14 +3345,47 @@ function booksSettings(tree: Tree, settings: Settings): { minTasks: number; minT
  */
 function booksStatus(tree: Tree, settings: Settings): Record<string, unknown> {
   const shared = settings.shared()?.value;
-  const rows = bookRows(tree, settings.booksMinTasks(tree.config)).filter((r) => r.waiting > 0 || r.offer);
+  const all = bookRows(tree, settings.booksMinTasks(tree.config));
+  const rows = all.filter((r) => r.waiting > 0 || r.offer);
   const shown = rows.slice(0, BOOKS_LIST_MAX).map((r: BookRow) => {
     const { ids: _ids, ...row } = r;
-    const pending = shared ? folderFiles(path.join(shared, "inbox", r.folder)).length : 0;
+    const pending = shared ? folderFiles(path.join(shared, "inbox", r.folder)).length + zipsIn(path.join(shared, "inbox", r.folder)).length : 0;
     return { ...row, ...(pending ? { pending } : {}) };
   });
   const aside = asideJson(tree, settings);
-  return { settings: booksSettings(tree, settings), list: shown, more: rows.length - shown.length, ...(aside.length ? { aside } : {}) };
+  const archives = wholeArchives(tree, all);
+  return { settings: booksSettings(tree, settings), list: shown, more: rows.length - shown.length, ...(aside.length ? { aside } : {}), ...(archives.length ? { archives } : {}) };
+}
+
+/** A refusal of strom task books whole|fix as the app is told it (POST /books/whole, /books/fix). */
+function wholeRefused(code: string, why: string, data: Record<string, unknown>): { code: number; body: Record<string, unknown> } | undefined {
+  if (code === "books.whole.archive") return { code: 404, body: refusal(why, code) };
+  if (code === "books.whole.none" || code === "books.fix.none") return { code: 409, body: refusal(why, code) };
+  const stamp = (data.params as { stamp?: unknown } | undefined)?.stamp ?? data.stamp;
+  if (code === "books.fix.changed") return { code: 409, body: { ...refusal(why, code), ...(typeof stamp === "string" ? { stamp } : {}) } };
+  if (code === "books.whole.value") return { code: 400, body: refusal(why, "books.whole.body") };
+  return undefined;
+}
+
+/**
+ * The archives of the research's books whose terms offer or allow the whole book (spec 105 K6.1–K6.2, feature
+ * books.whole): {host, name?, how, zip, login, have (the person has it), own ({have, at, by} | null: as the terms say),
+ * fix (waiting tasks whose words say the other way: POST /books/fix), undoable (tasks set right, undone again)} — the
+ * person's switch each (POST /books/whole).
+ */
+function wholeArchives(tree: Tree, rows: BookRow[]): Record<string, unknown>[] {
+  const hosts = [...new Set(rows.map((r) => r.whole?.host).filter((h): h is string => !!h))].sort();
+  return hosts.flatMap((h) => {
+    const st = wholeState(tree.env, h);
+    if (!st) return [];
+    let fix = 0;
+    try {
+      fix = wholeFixPlan(tree, h, { state: st }).changes.length;
+    } catch {
+      // nothing to set right
+    }
+    return [{ ...wholeData(st), fix, undoable: wholeFixed(tree, h).length }];
+  });
 }
 
 /**
@@ -4573,6 +4660,11 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       writeFor(req, res, origin, booksWrite());
       return;
     }
+    // the whole book at once from an archive, as the person has it, and its waiting tasks set right (spec 105 K6.2, K6.4)
+    if (req.method === "POST" && t === token && what === "books" && (sub === "whole" || sub === "fix")) {
+      writeFor(req, res, origin, sub === "whole" ? wholeWrite() : wholeFixWrite());
+      return;
+    }
     // a file of a book's folder of the inbox set aside (B0408, B0374): the person's answer which one is the image
     if (req.method === "POST" && t === token && what === "books" && sub === "aside") {
       writeFor(req, res, origin, asideWrite());
@@ -4727,6 +4819,10 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     }
     if (req.method === "POST" && t === token && what === "audit" && !act) {
       writeFor(req, res, origin, auditDecide(sub ? decoded(sub) : undefined));
+      return;
+    }
+    if (req.method === "POST" && t === token && what === "browser" && sub === "fix" && !act) {
+      writeFor(req, res, origin, browserFixHide());
       return;
     }
     if (req.method === "POST" && t === token && what === "quality" && sub === "dismiss" && !act) {
@@ -4996,7 +5092,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         statusVersion = version;
         keeper.get(version).then(
           // the runs (spec 126): read now, never kept with what was made (a run's step changes every few seconds)
-          (made) => res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(withHandoffs(lite ? made.lite : made.full, handoffsNow(root), made.runs ? runsLive(root, () => new Settings(env, {}).agent(Tree.open(root, env).config).value) : undefined)),
+          (made) => res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(withHandoffs(lite ? made.lite : made.full, handoffsNow(root), made.runs ? runsLive(root, () => new Settings(env, {}).agent(Tree.open(root, env).config).value, runTaskText(root, env)) : undefined)),
           (e) => failed(req, res, e),
         );
       } else if (what === "status" && sub && !act) {
@@ -5068,7 +5164,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
               g = glanceOf(Tree.open(root, env), { status: lite, researches: part("researches", "researches"), waiting: part("waiting", "waiting") });
               glanceKept.set(version ?? "", { key: made.key, glance: g });
             }
-            const runs = made.runs ? runsLive(root, () => new Settings(env, {}).agent(Tree.open(root, env).config).value).runs : [];
+            const runs = made.runs ? runsLive(root, () => new Settings(env, {}).agent(Tree.open(root, env).config).value, runTaskText(root, env)).runs : [];
             // the size of the tree's file as last made (made after the glance was: read at each ask, two or three stamps)
             const ged = lite.locked ? undefined : await gedSizeKnown(root);
             if (ged) g = { ...g, tree: { ...g.tree, ged } };
@@ -6934,6 +7030,39 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
    * experiments.link with the link that opens it (strom-research://experiment?tree=…&name=regions|placeHistory|history|
    * places&do=on, in this installation's scheme). 400 experiments.body.
    */
+  /**
+   * The card of the step for the agent's browser hidden by the person, or shown again (POST /browser/fix {key} | {do:
+   * "show"}, spec 156 K3.3, feature browser.fix): kept by the research (.strom/browser-fix.json), so a phone sees it
+   * too; it comes back once an archive comes that the hide did not know or the step changes. Answered {browser: {fix?}};
+   * 400 browser.fix.body (no key of a step), 409 browser.fix.stale (the step is another now: the app shows it again).
+   */
+  const browserFixHide = (): AppWrite => ({
+    what: "the card of the agent's browser",
+    codes: { badBody: "browser.fix.body", busy: "research.busy", failed: "browser.fix.failed" },
+    busyStatus: 503,
+    ask(tree, body) {
+      const keys = Object.keys(body);
+      const show = body.do === "show" && keys.length === 1;
+      if (!show && (keys.length !== 1 || typeof body.key !== "string" || !body.key || body.key.length > 4096))
+        return { code: 400, body: refusal(`the body: {"key": "<browser.fix.key of /status>"} hides its card, {"do": "show"} shows it again`, "browser.fix.body") };
+      const settings = new Settings(env, {});
+      const agent = actsAsArchive(tree) ? undefined : settings.agent(tree.config).value;
+      const now = () => browserFix(tree, env, agent, settings.shared()?.value);
+      if (show) {
+        hideBrowserFix(root, undefined);
+      } else {
+        const fix = now();
+        // only the step shown now: one that changed meanwhile is shown again, never hidden unseen
+        if (!fix || fix.key !== body.key) return { code: 409, body: { ...refusal("the step is another now — /status browser.fix says which", "browser.fix.stale"), ...(fix ? { fix } : {}) } };
+        hideBrowserFix(root, fix.key);
+      }
+      const fix = now();
+      return { code: 200, body: { browser: fix ? { fix } : {} } };
+    },
+    done: () => ({}),
+    refused: () => undefined,
+  });
+
   const experimentsWrite = (): AppWrite => {
     const NAMES = ["regions", "places", "history", "historyPlaces"] as const;
     const LINK = { regions: "regions", places: "placeHistory", history: "history", historyPlaces: "places" } as const;
@@ -7469,6 +7598,9 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     if (code === "offline.none" || code === "directions.none" || code === "queue.none") return { code: 404, body: refusalOf(why, data, code) };
     if (code === "offline.body" || code === "queue.body") return { code: 400, body: refusal(why, code) };
     if (code === "queue.doing") return { code: 409, body: refusalOf(why, data, code) };
+    // the task changed meanwhile (taken by a session, done, answered): as POST /queue/<T…> would have said it
+    if (code === "task.wake-doing") return { code: 409, body: refusalOf(why, data, "queue.doing") };
+    if (code === "task.wake-done" || code === "task.proposal.person" || code === "task.check-person") return { code: 409, body: refusalOf(why, data, "queue.state") };
     return undefined;
   };
 
@@ -7943,6 +8075,77 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
   };
 
   /**
+   * The whole book at once from an archive (POST /books/whole {"archive": host | B… | R…, "have": true | false |
+   * "default"}, exactly; spec 105 K6.2, feature books.whole): strom task books whole <archive> yes|no|default in the app's
+   * environment — the person's word (no window, no link); every book of the archive, on this computer. {archive (as
+   * /status books.archives[]), changed, fix (its waiting tasks whose words say the other way), head, parent}. 400
+   * books.whole.body; 404 books.whole.archive (not known); 409 books.whole.none (strom's list says no whole book of it).
+   */
+  const wholeWrite = (): AppWrite => {
+    let before = "";
+    return {
+      what: "the whole book of an archive",
+      codes: { badBody: "books.whole.body", busy: "research.busy", failed: "books.whole.failed" },
+      busyStatus: 503,
+      ask(_tree, body) {
+        const { archive, have } = body;
+        if (Object.keys(body).some((k) => k !== "archive" && k !== "have") || typeof archive !== "string" || !archive.trim() || archive.length > 300 || (have !== true && have !== false && have !== "default"))
+          return { code: 400, body: refusal(`the body: {"archive": "<host, B… or R…>", "have": true | false | "default"}`, "books.whole.body") };
+        before = head(root);
+        return { args: ["task", "books", "whole", archive.trim(), have === "default" ? "default" : have ? "yes" : "no"] };
+      },
+      done(_tree, data, h) {
+        return { archive: data.archive, changed: data.changed, fix: data.fix, head: h, parent: before };
+      },
+      refused: (_tree, code, why, data) => wholeRefused(code, why, data),
+    };
+  };
+
+  /**
+   * An archive's waiting tasks set right after the whole book's switch (POST /books/fix {"archive": host | B… | R…,
+   * "do": "preview" | "apply" | "undo", "stamp"?: "<as the preview gave it>", "tasks"?: ["T…"]}; spec 105 K6.4, feature
+   * books.fix): strom task books fix <archive> [--apply [--expect stamp] | --undo] [--task …] — preview: {archive, have,
+   * stamp, changes [{task, book, to: whole|images, by: words|undo, images?, was, text}], left [{task, book, why}],
+   * undoable [T…]} (nothing written); apply: {done [T…], changes, head, parent} (one operation, each undone again); undo:
+   * {undone [T…], changed [T… whose words changed since: left]}. 400 books.fix.body; 404 books.whole.archive; 409
+   * books.whole.none | books.fix.none | books.fix.changed {stamp: now} (shown again first).
+   */
+  const wholeFixWrite = (): AppWrite => {
+    let before = "";
+    return {
+      what: "the tasks of an archive set right for its whole book",
+      codes: { badBody: "books.fix.body", busy: "research.busy", failed: "books.fix.failed" },
+      busyStatus: 503,
+      ask(tree, body) {
+        const { archive, do: act, stamp, tasks } = body;
+        const okTasks = tasks === undefined || (Array.isArray(tasks) && tasks.length > 0 && tasks.length <= 500 && tasks.every((x) => typeof x === "string" && /^T\d{1,9}$/u.test(x)));
+        if (
+          Object.keys(body).some((k) => !["archive", "do", "stamp", "tasks"].includes(k)) ||
+          typeof archive !== "string" || !archive.trim() || archive.length > 300 ||
+          (act !== "preview" && act !== "apply" && act !== "undo") ||
+          (stamp !== undefined && (act !== "apply" || typeof stamp !== "string" || !/^[0-9a-f]{12}$/u.test(stamp))) ||
+          !okTasks
+        )
+          return { code: 400, body: refusal(`the body: {"archive": "<host, B… or R…>", "do": "preview" | "apply" | "undo", "stamp"?: "<the preview's>", "tasks"?: ["T…"]}`, "books.fix.body") };
+        if (act !== "preview" && actsAsArchive(tree)) return directionsArchive(tree);
+        before = head(root);
+        return {
+          args: [
+            "task", "books", "fix", archive.trim(),
+            ...(act === "apply" ? ["--apply"] : act === "undo" ? ["--undo"] : []),
+            ...(typeof stamp === "string" ? [`--expect=${stamp}`] : []),
+            ...(Array.isArray(tasks) ? [`--task=${(tasks as string[]).join(",")}`] : []),
+          ],
+        };
+      },
+      done(_tree, data, h) {
+        return { ...data, head: h, parent: before };
+      },
+      refused: (_tree, code, why, data) => wholeRefused(code, why, data),
+    };
+  };
+
+  /**
    * The person's answer to a file of the inbox set aside (POST /books/aside {file, do: "discard" | "take" | "image",
    * image?: n}; feature inbox.aside): strom media aside <file> --discard | --take | --image n — the same file as another
    * image: only discard (409 aside.same); another scan: discard (the image stays, the file into the system's trash),
@@ -7987,7 +8190,10 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
    */
   /**
    * A run asked to stop (POST /runs/stop {"run": "<id>"}, spec 126, feature run.stop): it finishes the task at work and
-   * starts no next one (strom run stop <id>) — {ok: true, run: {…, state: "finishing"}}; no such run alive: 404
+   * starts no next one (strom run stop <id>) — {ok: true, run: {…, state: "finishing", stop: "stop"}}; {"run": "<id>",
+   * "finish": true} (spec 157 K3.3, feature run.finish): its session at work is asked to finish now as well (strom run stop
+   * <id> --finish: the agent writes down what it found and closes it, a download in the background ends after the image
+   * at hand, the task stays in the queue) — run.stop "finish"; a finish stays a finish. No such run alive: 404
    * runs.unknown. Nothing in data/ is written: the run reads the stop between its sessions and while it waits.
    */
   const runStopWrite = (): AppWrite => ({
@@ -7996,12 +8202,14 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     busyStatus: 503,
     ask(tree, body) {
       const id = body.run;
-      if (Object.keys(body).length !== 1 || typeof id !== "string" || !RUN_ID.test(id)) return { code: 400, body: refusal(`the body: {"run": "run-…"}`, "runs.body") };
+      const finish = body.finish;
+      if (Object.keys(body).some((k) => k !== "run" && k !== "finish") || typeof id !== "string" || !RUN_ID.test(id) || (finish !== undefined && typeof finish !== "boolean"))
+        return { code: 400, body: refusal(`the body: {"run": "run-…", "finish"?: true}`, "runs.body") };
       if (!liveWorkers(root).some((w) => w.id === id)) return { code: 404, body: refusal(`no run ${id} at work`, "runs.unknown", { run: id }) };
-      askRunStop(root, id, "stop", "app");
-      noteLive(root, `${id}: asked to stop in the Strom app`);
+      const how = askRunStop(root, id, finish ? "finish" : "stop", "app");
+      noteLive(root, how === "finish" ? `${id}: asked to finish now in the Strom app` : `${id}: asked to stop in the Strom app`);
       const own = () => new Settings(env, {}).agent(tree.config).value;
-      const run = runsLive(root, own).runs.find((r) => r.id === id);
+      const run = runsLive(root, own, runTaskText(root, env)).runs.find((r) => r.id === id);
       return { code: 200, body: { ok: true, run: run ?? null } };
     },
     done: (_tree, data) => data,
@@ -8111,20 +8319,50 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
    * it was (strom task order --default | --restore <own>@<at>: at not later than now, at most 30 days ago) — feature
    * queue.next. Any open task. {task (as queue[] has it now), was (its turn before: {} or {own, at}), head, parent};
    * 400 queue.body, 404 queue.none (no open task), 409 queue.doing (at work).
+   * Put aside, given up, brought back (spec 157 K1.4, feature queue.state), as the terminal does it: {"do": "park",
+   * "until"?: "YYYY-MM-DD", "reason"?} strom task park (an open task), {"do": "drop", "reason"?} strom task drop (an open
+   * or parked one), {"do": "wake", "reason"?} strom task wake (a parked or dropped one: never one that waits for the
+   * person — its answer is What waits'); the reason (at most QUEUE_REASON_MAX characters) said in the research's
+   * language when none is given — {task (as queue[] has it; null when dropped), state (the task's now), head, parent};
+   * 409 queue.state {task, state} (not in a state it does that from), 409 queue.permission {task, hosts} (put aside for
+   * the person's decision about an archive: that decision brings it back, on the computer).
    */
   const queueWrite = (raw: string): AppWrite => {
     const id = /^[Tt]\d{1,9}$/.test(raw) ? normId(raw) : raw.slice(0, 32);
     let before = "";
     let was: Record<string, unknown> = {};
-    const shape = `the body: {"do": "next"|"last"|"default"} | {"do": "restore", "was": {} | {"own": "next"|"last", "at": "<ISO time>"}}`;
+    let changed = false;
+    const shape = `the body: {"do": "next"|"last"|"default"} | {"do": "restore", "was": {} | {"own": "next"|"last", "at": "<ISO time>"}} | {"do": "park", "until"?: "YYYY-MM-DD", "reason"?: "…"} | {"do": "drop"|"wake", "reason"?: "…"}`;
     return {
       what: `the turn of ${id}`,
       codes: { badBody: "queue.body", busy: "research.busy", failed: "queue.failed" },
       busyStatus: 503,
       ask(tree, body) {
-        const restore = body.do === "restore";
-        if (Object.keys(body).some((k) => k !== "do" && !(restore && k === "was")) || !["next", "last", "default", "restore"].includes(body.do as string)) return { code: 400, body: refusal(shape, "queue.body") };
-        let args = [`--${body.do as string}`];
+        const how = body.do;
+        if (how === "park" || how === "drop" || how === "wake") {
+          const keys = how === "park" ? ["do", "until", "reason"] : ["do", "reason"];
+          const reason = body.reason;
+          const until = body.until;
+          if (Object.keys(body).some((k) => !keys.includes(k)) || (reason !== undefined && (typeof reason !== "string" || [...reason].length > QUEUE_REASON_MAX)) || (until !== undefined && (typeof until !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(until))))
+            return { code: 400, body: refusal(shape, "queue.body") };
+          if (actsAsArchive(tree)) return directionsArchive(tree);
+          const t = /^T\d+$/.test(id) ? tree.get<Task>(id) : undefined;
+          if (!t || t.type !== "task" || t.retracted) return { code: 404, body: refusal(`${id} is no task of the queue`, "queue.none", { task: id }) };
+          if (t.state === "doing") return { code: 409, body: refusal(`${id} is in progress: its session decides it`, "queue.doing", { task: id }) };
+          const from: Task["state"][] = how === "park" ? ["open"] : how === "drop" ? ["open", "parked"] : ["parked", "dropped"];
+          if (!from.includes(t.state)) return { code: 409, body: { ...refusal(`${id} is ${t.state}: ${how} takes a task that is ${from.join(" or ")}`, "queue.state", { task: id, state: t.state }), task: id, state: t.state } };
+          // put aside for the person's decision about an archive: that decision brings it back (strom allow, the
+          // computer's), never a wake from the app — it would forget what it waits for
+          if (how === "wake" && t.awaitsPermission)
+            return { code: 409, body: { ...refusal(`${id} waits for the decision about ${t.awaitsPermission.hosts.join(", ")}: only on the computer`, "queue.permission", { task: id }), hosts: t.awaitsPermission.hosts } };
+          before = head(root);
+          changed = true;
+          const why = typeof reason === "string" && reason.trim() ? reason.trim().normalize("NFC") : phrase(tree.lang, `queue.${how}.app`);
+          return { args: ["task", how, id, "--reason", why, ...(how === "park" && typeof until === "string" ? ["--until", until] : [])] };
+        }
+        const restore = how === "restore";
+        if (Object.keys(body).some((k) => k !== "do" && !(restore && k === "was")) || !["next", "last", "default", "restore"].includes(how as string)) return { code: 400, body: refusal(shape, "queue.body") };
+        let args = [`--${how as string}`];
         if (restore) {
           const w = body.was;
           if (!w || typeof w !== "object" || Array.isArray(w) || Object.keys(w).some((k) => k !== "own" && k !== "at")) return { code: 400, body: refusal(shape, "queue.body") };
@@ -8146,6 +8384,10 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         return { args: ["task", "order", id, ...args] };
       },
       done(tree, _data, h) {
+        if (changed) {
+          const state = tree.get<Task>(id)?.state ?? null;
+          return { task: state && state !== "dropped" ? (queueTask(tree, new Settings(env, {}), id) ?? null) : null, state, head: h, parent: before };
+        }
         return { task: queueTask(tree, new Settings(env, {}), id) ?? null, was, head: h, parent: before };
       },
       refused: (_tree, code, why, data) => offlineRefused(code, why, data),
@@ -9958,5 +10200,8 @@ function browserStatus(tree: Tree, env: Env, agent: string | undefined, shared: 
     state: s.state,
     ...(s.url ? { url: s.url } : {}),
     archives: treeBrowserArchives(tree, shared).map((a) => ({ host: a.host, ...(a.title ? { title: a.title } : {}), permitted: a.permitted })),
+    // the one step that would let the agent save itself the images waiting by hand (spec 156, feature browser.fix):
+    // only where it would help, never with Codex for now; dismissed where the person hid its card
+    ...((fix) => (fix ? { fix } : {}))(browserFix(tree, env, agent, shared)),
   };
 }

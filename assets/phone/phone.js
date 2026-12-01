@@ -66,6 +66,9 @@
     return out;
   };
   const t = (key, v = {}) => fill(T[key] ?? key, v);
+  // paired with this page where the computer's gateway of the devices is on (its texts sent only then): the photos
+  // waiting here are sent, no new ones are taken, then the phone is paired again by the Strom app (spec 094 K3.10)
+  const MOVED = typeof T["moved.title"] === "string";
   // a tree where nobody researches (an archive, one waiting for its agent): its own words where it has them — saved to
   // the Strom archive, nothing handed to a research
   const ta = (tree, key, v = {}) => t(tree && tree.archive && T[`${key}.archive`] !== undefined ? `${key}.archive` : key, v);
@@ -657,7 +660,13 @@
     const tree = treeById(S.tree);
     $("noTrees").hidden = !S.treesKnown || S.trees.length > 0;
     $("archiveCard").hidden = !tree || !tree.archive;
-    $("pairedCard").hidden = !tree || tree.archive || !!S.shown;
+    $("pairedCard").hidden = MOVED || !tree || tree.archive || !!S.shown;
+    $("movedCard").hidden = !MOVED;
+    if (MOVED) {
+      const left = unsent().length;
+      $("movedTitle").textContent = t("moved.title");
+      $("movedText").textContent = left ? t("moved.sending", { n: left }) : t("moved.done");
+    }
     // the icon on the home screen: offered in the browser, not in the icon itself
     $("homeBtn").hidden = standalone || !$("homeCard").hidden || !tree;
     renderOverview();
@@ -667,6 +676,7 @@
     $("goneBanner").hidden = !S.gone;
     if (S.gone) $("goneText").textContent = t("gone", { name: S.gone.name, first: S.gone.first });
     $("photoBtn").disabled = $("galleryBtn").disabled = !tree;
+    for (const b of ["photoBtn", "galleryBtn", "morePhotoBtn", "moreGalleryBtn"]) if (MOVED) $(b).hidden = true;
     for (const i of ["photoInput", "galleryInput"]) $(i).accept = S.heic ? "image/*" : "image/jpeg";
     renderStrip();
     if (S.sheet) renderSheet();

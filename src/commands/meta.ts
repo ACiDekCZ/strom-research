@@ -18,6 +18,8 @@ import { assetPath, methodPage, readAsset } from "../core/assets.ts";
 import { langName } from "../core/lang.ts";
 import { placeholders, ui, type UIKey } from "../cli/ui.ts";
 import { VERSION } from "../core/tree.ts";
+import { docPin } from "../core/doc.ts";
+import { codeFolder, helpGuideText } from "../core/helpmode.ts";
 import { gitVersion } from "../core/git.ts";
 import { linuxGitCommand } from "../core/deps.ts";
 import { verifyFast } from "../core/integrity.ts";
@@ -287,9 +289,9 @@ register(
     path: ["guide"],
     summary: "How to do research with strom — read this first (for agents)",
     group: "start",
-    description: "With a topic, one page of the method: waiting — a conversation that begins with a task that waits for the user.",
-    args: [{ name: "topic", description: "a page of the method: waiting, core, locate, link, verify, enrich, request, intake, narrate, reading, recording, house" }],
-    examples: ["strom guide", "strom guide waiting"],
+    description: "With a topic, one page of the method: waiting — a conversation that begins with a task that waits for the user; ask — a conversation as Strom's help (strom ask).",
+    args: [{ name: "topic", description: "a page of the method: ask, waiting, core, locate, link, verify, enrich, request, intake, narrate, reading, recording, house" }],
+    examples: ["strom guide", "strom guide waiting", "strom guide ask"],
     run(ctx, { args }) {
       const lang = ctx.hasTree() ? ctx.tree().lang : ctx.settings.home() ? ctx.settings.lang().value : undefined;
       // an archive: what it holds and who switches research on — nothing of an agent's work (Milan's decision, 2026-10-03)
@@ -298,6 +300,13 @@ register(
         return { text: said, data: { guide: said, lang, archive: true } };
       }
       const topic = args[0]?.trim();
+      // Strom's help in a conversation (strom ask, spec 099): what the agent does there, may not, and where the answers are
+      if (topic === "ask") {
+        const pin = docPin();
+        const app = ctx.settings.stromVersion(ctx.hasTree() ? ctx.tree().config : undefined);
+        const text = helpGuideText({ version: VERSION, code: codeFolder(), ...(pin ? { docPin: pin } : {}), ...(app ? { appVersion: app } : {}), ...(lang ? { lang } : {}) }).trim();
+        return { text, data: { guide: text, topic, lang, version: VERSION, code: codeFolder(), ...(pin ? { docPin: pin } : {}), ...(app ? { appVersion: app } : {}) } };
+      }
       if (topic) {
         // census records (spec 106): their page only where the person has them on
         const censusOff = !ctx.settings.census(ctx.hasTree() ? ctx.tree().config : undefined);

@@ -2,7 +2,7 @@
  * What a device of the home network may ask a tree's bridge through the gateway (POST /device/x): denied unless named
  * here. Reads (the research's finds among them: GET finds, its since and lang in the envelope's query), and what the
  * person writes in the app on the computer (sends, materials, sources, what waits, facts, history and places, lines and
- * the queue, stopping runs) pass; so does what the bridge has its agent do in the background as the app on the computer
+ * the queue, the houses, stopping or finishing runs) pass; so does what the bridge has its agent do in the background as the app on the computer
  * asks it (spec 094 K3.15: sorting the material, verifying, reading a record or a source, identifying places — the
  * question before it the app's dialog, as on the computer). What opens the agent's terminal goes by the gateway's own
  * device/agent; what changes the research's settings or what only the computer decides is answered 403
@@ -117,6 +117,9 @@ function readAllowed(what: string, sub: string | undefined, act: string | undefi
       return n === 3 && act === "note";
     case "offline":
       return n === 2;
+    case "houses":
+      // the houses of the research, one house whole (spec 157 K1.1)
+      return n === 1 || n === 2;
     case "health":
       // the tree check's reports, one of them, the built-in part (spec 091: read only)
       return n <= 2;
@@ -189,6 +192,10 @@ function writeAllowed(what: string, sub: string | undefined, act: string | undef
       return deny(sub === "place" || sub === "kinds" ? `history.${sub}` : "history");
     case "quality":
       return only(n === 2 && sub === "dismiss", "quality");
+    case "browser":
+      // the card of the step for the agent's browser hidden or shown again (spec 156 K3.3: kept by the research, so a
+      // phone's hide holds on the computer too) — the step itself is set up on the computer
+      return only(n === 2 && sub === "fix", "browser");
     case "places":
       // identified (K3.15: queued, free); looked up by the agent goes by device/agent (its link)
       if (n === 2 && (sub === "answer" || sub === "undo" || sub === "identify")) return undefined;
@@ -204,8 +211,15 @@ function writeAllowed(what: string, sub: string | undefined, act: string | undef
       }
       return deny(sub === "preview" ? "directions.preview" : "directions");
     case "queue":
+      // a task's turn, put aside, given up, brought back (spec 157 K1.4) — the bridge checks each as the terminal does
       return only(n === 2, "queue");
+    case "houses":
+      // the history of a house asked for, the person's word on it, a memory or files given it, its story asked for (spec
+      // 157 K1.2, K1.3); the history of the houses by itself on or off (POST houses) is a setting: the computer's
+      if (n === 2 && (sub === "request" || sub === "confirm" || sub === "material" || sub === "story")) return undefined;
+      return deny(n === 1 ? "houses.auto" : "houses");
     case "runs":
+      // a run asked to stop, or to finish now (spec 157 K3.3: {finish: true})
       return only(n === 2 && sub === "stop", "runs");
     case "verify":
       // asked (its estimate with dry), asked for many, stopped (K3.15)

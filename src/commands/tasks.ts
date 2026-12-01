@@ -6,6 +6,7 @@
 
 import { detectAgent } from "../core/which.ts";
 import { agentBrowserAdvice, bookBrowserArchive, browserState } from "../core/browserhelp.ts";
+import { browserFix, browserFixWords, type BrowserFix } from "../core/browserfix.ts";
 import { lastTabOn } from "../core/chromehook.ts";
 import { knownScreenOnly } from "../core/knownterms.ts";
 import { knownTerms } from "../core/terms.ts";
@@ -60,6 +61,7 @@ import { addressesPerson } from "../core/impersonal.ts";
 import { applyAuditFix, auditOf, auditTasks, audited, bookIndex, changesSaid, findingsOf, keepAudit, readWait, refuseWait, sealAuditFix, undoAuditFix, waitCommands, WAIT_CHECKLIST, auditLine, type TaskAudit } from "../core/taskaudit.ts";
 import { head } from "../core/git.ts";
 import { takeWaiting } from "./media.ts";
+import { applyWholeFix, fixData, setWhole, undoWholeFix, wholeData, wholeFixed, wholeFixPlan, wholeOfArg, type WholeState } from "../core/wholebook.ts";
 import { BOOKS_MIN_TASKS, bookOfTask, bookRows, booksOfTask, liveBook, minTasksOf, needsBooks, sameBookLine, tasksOfBook, type BookRow } from "../core/books.ts";
 import { parseTaskKind, TASK_KINDS, taskKind } from "../core/taskkind.ts";
 import { CENSUS_PREFIX, censusHeld, censusProposal } from "../core/census.ts";
@@ -133,6 +135,15 @@ export function waitingForUser(tree: Tree): { id: string; what: string; on: stri
   return tasks.filter((t) => t.state === "waiting" && !agents.has(t.id)).map((t) => ({ id: t.id, what: t.what, on: waitOnNow(tree, t) }));
 }
 
+/** The step for the agent's browser (core/browserfix.ts), for the agent chosen for the research. */
+function fixOf(tree: Tree, shared: string | undefined): BrowserFix | undefined {
+  try {
+    return browserFix(tree, tree.env, new Settings(tree.env, {}).agent(tree.config).value, shared);
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * The lines that tell the user what the research waits for. Images they save by hand come with
  * the book's link and the folder they go into: facts, while the request itself is in their language.
@@ -190,6 +201,9 @@ export function waitingLines(tree: Tree, where: { shared?: string; display?: (p:
     ...shown.flatMap((t) => [`  ${t.id}  ${truncate(waitOnNow(tree, t) || t.what, 150)}`, ...images(t)]),
     w.length > max ? `  … strom task list --state waiting` : undefined,
     storyLine,
+    // images waiting by hand the agent would save itself after one step: that step, as the Strom app and What waits say
+    // it (spec 156 K3.5) — not once the person hid its card; none with Codex
+    ((fix) => (fix && !fix.dismissed ? `  ${browserFixWords(lang, fix)}` : undefined))(fixOf(tree, where.shared)),
     // how scans go into the inbox: only beside a task whose images a person saves there — never under a wait for the
     // person's word in the agent's browser, a reply or a book to find (1201)
     ...(shown.some(byHand) ? [`  ${ui(lang, "ui.wait.how1")}`, `  ${ui(lang, "ui.wait.how2")}`] : []),
@@ -1114,7 +1128,11 @@ register(
       "tasks (how many wait), its images (on disk, missing when the catalog knows how many), the images needed and its\n" +
       "folder of the shared inbox. A task naming no book is not counted: the numbers are a lower bound. Nothing is\n" +
       "offered as a duty — the agent reads on online either way. What the archive's terms let be downloaded (download): whole,\n" +
-      "range (the images the tasks need), selected (only those), none — with the terms' words (downloadTerms).",
+      "range (the images the tasks need), selected (only those), none — with the terms' words (downloadTerms). How to get\n" +
+      "it by hand (get): whole — the whole book at once (whole: as one ZIP file, after logging in; saved into its folder, a\n" +
+      "ZIP unpacked when taken), images — image by image. An archive whose terms offer the whole book gives it only to an\n" +
+      "account it approved: whether the user has it is their switch (strom task books whole <archive> yes|no — the user's\n" +
+      "alone); after it the waiting tasks whose words say the other way: strom task books fix <archive>.",
     group: "tasks",
     tree: true,
     options: [
@@ -1143,6 +1161,7 @@ register(
           `${r.id} ${r.title}`,
           `  ${[r.archive?.name, r.years, r.access].filter(Boolean).join(" · ")}`,
           `  ${r.tasks} task${r.tasks > 1 ? "s" : ""}${states.length ? ` (${states.join(", ")})` : ""} · ${images}${r.need ? ` · needed, not on disk ${r.need}` : ""}`,
+          r.get && r.whole ? `  get: ${getSaid(r)}` : undefined, // only where the archive knows a whole book: else image by image, said by "needed"
           `  folder ${dir ? ctx.display(dir) : `inbox/${r.folder}`}`,
           r.countUnknown ? `  count not known (images 1–${r.countUnknown.from1to} on disk) — offered until it is: strom recordset edit ${r.id} --images <n> (from the archive's page / strom fetch <connector> <book> --list --recordset ${r.id}); never the highest number saved` : undefined,
           r.url ? `  ${r.url}` : undefined,
@@ -1161,6 +1180,130 @@ register(
           total: page.total,
           books: page.items.map((r) => ({ ...r, ...(dirOf(r) ? { dir: dirOf(r) } : {}) })),
         },
+      };
+    },
+  },
+  {
+    path: ["task", "books", "whole"],
+    summary: "The whole book at once from an archive: there for the user or not (the user's setting) — every book of it",
+    group: "tasks",
+    tree: true,
+    description:
+      "An archive whose terms offer or allow its whole books (strom's list, assets/archives.json: as one ZIP file, after\n" +
+      "logging in) gives them only to an account it approved: the user says whether it is there for them. no — its books\n" +
+      "image by image (strom task books: download range, get images); yes — the whole book at once again; default — as the\n" +
+      "terms say (there). One setting for every book of the archive, on this computer (the user's settings folder, beside\n" +
+      "the archive's permission). The user's alone (their terminal, strom's menu, the Strom app) — never an agent's: an\n" +
+      "agent reads it (without a value) and tells the user how to set it. An archive whose terms offer no whole book has\n" +
+      "nothing to set. After a switch: the waiting tasks of its books whose words say the other way — strom task books fix.\n" +
+      "The archive: a book (B…), an archive of the research (R…), its address or host.",
+    args: [
+      { name: "archive", description: "a book (B…), an archive (R…), an address or a host", required: true },
+      { name: "value", description: "yes (there), no (not there), default (as the terms say); none: what is set" },
+    ],
+    examples: ["strom task books whole ebadatelna.soapraha.cz", "strom task books whole ebadatelna.soapraha.cz no", "strom task books whole ebadatelna.soapraha.cz default"],
+    run(ctx, { args }) {
+      const tree = ctx.tree();
+      const a = wholeOfArg(tree, ctx.env, args[0]!);
+      const raw = args[1] === undefined ? undefined : foldText(String(args[1]).trim()).toLowerCase();
+      if (raw !== undefined && !["yes", "no", "default"].includes(raw))
+        throw new UsageError(`${args[1]}: yes, no or default`, { hint: `strom task books whole ${a.asked} no`, code: "books.whole.value", params: { value: String(args[1]).slice(0, 40) } });
+      if (!a.state)
+        throw new UsageError(`strom's list of archives says no whole book of ${a.host} to download (its terms: strom task books --all, downloadTerms) — nothing to set`, {
+          hint: "strom task books --all",
+          code: "books.whole.none",
+          params: { archive: a.host },
+        });
+      let state: WholeState = a.state;
+      let changed = false;
+      if (raw !== undefined) {
+        if (isAgent(ctx.env))
+          throw new UsageError(`whether the whole book of ${a.host} is there for the user is the user's to say alone (their terminal, strom's menu, the Strom app) — never an agent's`, {
+            hint: `tell the user: strom task books whole ${a.host} ${raw}`,
+            code: "books.whole.person-only",
+            params: { archive: a.host },
+          });
+        const fromApp = ctx.env.STROM_FOR_APP === "1";
+        changed = setWhole(ctx.env, a.host, raw === "default" ? undefined : raw === "yes", fromApp ? "app" : "terminal");
+        state = wholeOfArg(tree, ctx.env, a.host).state!;
+      }
+      const plan = wholeFixPlan(tree, state.host, { state });
+      const way = [state.zip ? "one ZIP file" : "", state.login ? "after logging in" : ""].filter(Boolean).join(", ");
+      return {
+        text: lines(
+          `${state.name ? `${state.name} (${state.host})` : state.host}: the whole book at once ${state.have ? "there" : "not there"}${way ? ` (${way})` : ""} — ${state.own ? `the user's word (${state.own.by}, ${state.own.at.slice(0, 10)})` : "as the terms say"}${raw !== undefined && !changed ? " — as it was" : ""}`,
+          state.have ? "its books: the whole book at once (strom task books: download whole)" : "its books: image by image, the images the tasks need (strom task books: download range)",
+          plan.changes.length ? `waiting tasks whose words say the other way: ${plan.changes.length} — strom task books fix ${state.host}` : undefined,
+          raw === undefined ? `set (the user alone): strom task books whole ${state.host} ${state.have ? "no" : "yes"}` : undefined,
+        ),
+        data: { archive: wholeData(state), changed, fix: plan.changes.length },
+      };
+    },
+  },
+  {
+    path: ["task", "books", "fix"],
+    summary: "After the whole book's switch: the archive's waiting tasks whose words say the other way — shown, set right, undone",
+    group: "tasks",
+    tree: true,
+    writes: true,
+    writesWith: ({ opts }) => !!(opts.apply || opts.undo),
+    description:
+      "The waiting tasks of an archive's books (strom task books whole) whose words say the other way of getting the\n" +
+      "images than the user has now: the whole book there — a task waiting for images by their numbers gets the way of\n" +
+      "the whole book first (a ZIP of the book holds them; it still waits for those images); not there — a task whose\n" +
+      "words say the whole book (a ZIP) gets the way image by image first (the images it waits for); one waiting for a\n" +
+      "book's site with no numbers is left as it is (which images, strom does not know). A task this set right before and\n" +
+      "nobody changed since goes back to its own words. Without --apply: shown only (free, nothing written), with its stamp.\n" +
+      "--apply writes it (one operation; only the user — their terminal, strom's menu, the Strom app; never an agent);\n" +
+      "--expect <stamp>: only if nothing changed since it was shown. --undo: each task set right gets its own words back\n" +
+      "while nobody changed them. --task: only these tasks.",
+    args: [{ name: "archive", description: "a book (B…), an archive (R…), an address or a host", required: true }],
+    options: [
+      { name: "apply", type: "boolean", description: "write it (the user's alone)" },
+      { name: "undo", type: "boolean", description: "the tasks set right get their own words back (the user's alone)" },
+      { name: "task", type: "string", value: "<T…,T…>", description: "only these tasks" },
+      { name: "expect", type: "string", value: "<stamp>", description: "with --apply: only if the tasks are as when shown (stamp)" },
+    ],
+    examples: ["strom task books fix ebadatelna.soapraha.cz", "strom task books fix ebadatelna.soapraha.cz --apply", "strom task books fix ebadatelna.soapraha.cz --undo"],
+    run(ctx, { args, opts }) {
+      const tree = ctx.tree();
+      if (opts.apply && opts.undo) throw new UsageError("--apply or --undo: one at a time");
+      if (opts.expect !== undefined && !opts.apply) throw new UsageError("--expect goes with --apply");
+      const a = wholeOfArg(tree, ctx.env, args[0]!);
+      const host = a.state?.host ?? a.host;
+      const only = typeof opts.task === "string" ? listOpt(opts.task).map((x) => normId(x, "task")) : undefined;
+      if ((opts.apply || opts.undo) && isAgent(ctx.env))
+        throw new UsageError(`setting the tasks of ${host} right for the whole book is the user's alone (their terminal, strom's menu, the Strom app) — never an agent's`, {
+          hint: `shown: strom task books fix ${host} — tell the user: strom task books fix ${host} --${opts.apply ? "apply" : "undo"}`,
+          code: "books.fix.person-only",
+          params: { archive: host },
+        });
+      const fromApp = ctx.env.STROM_FOR_APP === "1";
+      if (opts.undo) {
+        const u = undoWholeFix(tree, host, { tasks: only });
+        return {
+          text: lines(u.undone.length ? u.summary : `nothing undone: the words of ${u.changed.join(", ")} changed since`, u.undone.length && u.changed.length ? `left (their words changed since): ${u.changed.join(", ")}` : undefined),
+          data: { archive: host, undone: u.undone, changed: u.changed },
+          ...(u.undone.length ? {} : { exitCode: 1 }),
+        };
+      }
+      if (!a.state) throw new UsageError(`strom's list of archives says no whole book of ${host} — nothing to set right`, { hint: "strom task books --all", code: "books.whole.none", params: { archive: host } });
+      if (opts.apply) {
+        const r = applyWholeFix(tree, host, { by: fromApp ? "app" : tree.actor, ...(fromApp ? { givenIn: "app" as const } : {}), ...(typeof opts.expect === "string" ? { expect: opts.expect.trim() } : {}), ...(only ? { tasks: only } : {}) });
+        return { text: lines(r.summary, `undo: strom task books fix ${host} --undo`), data: { archive: host, done: r.done.map((c) => c.task), changes: r.done } };
+      }
+      const plan = wholeFixPlan(tree, host, { state: a.state });
+      const shown = only ? { ...plan, changes: plan.changes.filter((c) => only.includes(c.task)) } : plan;
+      const undoable = wholeFixed(tree, host);
+      return {
+        text: lines(
+          `${host}: the whole book at once ${plan.have ? "there" : "not there"} — ${shown.changes.length ? `${shown.changes.length} waiting task${shown.changes.length > 1 ? "s" : ""} to set right (stamp ${plan.stamp})` : "no waiting task to set right"}`,
+          ...shown.changes.map((c) => `  ${c.task} ${c.book} → ${c.to === "whole" ? "the whole book" : "image by image"}${c.images ? ` (images ${c.images})` : ""}${c.by === "undo" ? " — its own words back" : ""}`),
+          ...shown.left.map((l) => `  ${l.task} ${l.book} left as it is: its words say the whole book, it waits for no images by their numbers (which, strom does not know — the agent finds them)`),
+          shown.changes.length ? `write it (the user alone): strom task books fix ${host} --apply --expect ${plan.stamp}` : undefined,
+          undoable.length ? `set right before, undoable: ${undoable.join(", ")} — strom task books fix ${host} --undo` : undefined,
+        ),
+        data: { archive: host, ...fixData(shown), undoable },
       };
     },
   },
@@ -1479,7 +1622,9 @@ register(
       "B…:<numbers>: strom makes the folder of the shared inbox they go into and shows it to the user; once all of them\n" +
       "are saved there the task comes back by itself (the bridge takes them as they are saved, else the next session's\n" +
       "start: strom media add --inbox --waiting) — a part of them, it waits on and says which are missing. Files named\n" +
-      "otherwise are taken by their order when there are as many as images missing.\n" +
+      "otherwise are taken by their order when there are as many as images missing. A whole book's ZIP saved there is\n" +
+      "unpacked when taken. The whole book at once only where strom task books says get whole for the book (its archive\n" +
+      "offers it and the user has it — the user's switch, strom task books whole); no get line, or get images: never ask for the whole book.\n" +
       "--kind web on a task whose --where names one book: images of that book saved into its folder of the inbox bring it\n" +
       "back too (which ones not known yet) — with the numbers known, --images in its place (it says the kind itself).\n" +
       "--book B…: the book the user is to search when it is not the one --where names (where the trail was found) — a\n" +
@@ -1859,3 +2004,13 @@ register(
     },
   },
 );
+
+/** How a book is got by hand, said (strom task books): the whole book at once — as one ZIP, after logging in — or image by image. */
+function getSaid(r: BookRow): string {
+  if (r.get === "whole") {
+    const way = [r.whole?.zip ? "one ZIP file" : "", r.whole?.login ? "after logging in" : ""].filter(Boolean).join(", ");
+    return `the whole book at once${way ? ` — ${way}` : ""}, saved into its folder (unpacked when taken)`;
+  }
+  const why = r.whole && !r.whole.have ? " (the whole book at once not there for the user: strom task books whole " + r.whole.host + ")" : "";
+  return `image by image${r.need ? `, the images ${r.need}` : ""}${why}`;
+}

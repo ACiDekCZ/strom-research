@@ -30,7 +30,7 @@ import { agentBrowser } from "../core/connector.ts";
 import { browserNote } from "./connectors.ts";
 import { offerLinks } from "../cli/wizard.ts";
 import { isDemo } from "../core/mode.ts";
-import { appOpensLinks, appOpensResearch, appUrlSetting, importAppUrl, installedStromApp, liveAppUrl, liveAppUrlShown, noticeStromApp, stromAppUrl } from "../core/stromapp.ts";
+import { appOpensLinks, appOpensResearch, appUrlSetting, importAppUrl, installedStromApp, isAppVersion, liveAppUrl, liveAppUrlShown, noticeStromApp, stromAppUrl } from "../core/stromapp.ts";
 import { dropLiveSecret, forgetLive, liveRunning, notStartedWhy, serveLive, startLive, stopLive, type LiveInfo } from "../core/live.ts";
 import { openForUser } from "../core/open.ts";
 import { createShortcut, openInNewTerminal } from "../core/shortcut.ts";
@@ -49,10 +49,11 @@ import { waitGroupOf } from "../core/waitkind.ts";
 import { sameGroup } from "../core/waiting.ts";
 import type { Research } from "../core/model.ts";
 import { commitNow, shimDir } from "./session.ts";
-import { unpinShim } from "../core/self.ts";
+import { helpShimDir, unpinShim } from "../core/self.ts";
 import { abandonedSessions, closeSession, openSessions } from "../core/session.ts";
 import { enterWorker, liveWorkers } from "../core/workers.ts";
 import { phrase } from "../core/phrases.ts";
+import { ASK_FROM, codeFolder, ERROR_CODE, HELP_ENV, type AskFrom } from "../core/helpmode.ts";
 
 import { imageSettings, qualityIn, writeGedcoms, writeTreeGed } from "./output.ts";
 import { shortcutName } from "../cli/wizard.ts";
@@ -207,37 +208,115 @@ register({
     { name: "print", type: "boolean", description: "print the command line instead of starting the agent" },
   ],
   examples: ["strom chat", 'strom chat --say "Find the baptism of Karel"', "strom chat --task T0003", "strom chat --house A0001", "strom chat --agent codex", "strom chat --where terminal", "strom chat --print"],
-  run: async (ctx: Context, { opts }) => {
+  run: (ctx: Context, { opts }) => converse(ctx, opts),
+});
+
+register({
+  path: ["ask"],
+  summary: "Ask the AI agent about Strom — a conversation as Strom's help: it explains, gives the exact command, changes nothing",
+  group: "start",
+  tree: true,
+  description:
+    "Strom's help in a conversation with the agent (on the person's subscription or AI credit, as strom chat): how to do\n" +
+    "something in Strom (the research or the Strom app), why strom refused something, what a message means. The agent\n" +
+    "answers from the documentation strom carries (strom doc), the help of the commands, the state of this tree and the\n" +
+    "code of the very version installed (the public repositories at its tag); it reads only — strom refuses every command\n" +
+    "that writes or starts work in it — and gives the exact command to run. Not knowing, it says so and offers a report\n" +
+    "for the author (strom error). The agent's guide for it: strom guide ask.",
+  args: [{ name: "question", description: "the question, as the first message (none: the agent asks)", variadic: true, max: 2000 }],
+  options: [
+    { name: "error", type: "string", value: "<code>", description: "a message of strom's to explain: its code (what strom --json says as code)" },
+    { name: "app", type: "string", value: "<version>", description: "the version of the Strom app the question is about (the app's link gives it)" },
+    { name: "from", type: "string", value: `<${ASK_FROM.join("|")}>`, description: "where in the Strom app the question comes from (the app's link gives it)" },
+    { name: "where", type: "string", value: "<app|terminal>", description: "this time in the agent's desktop app or in this terminal (default: agent.where)" },
+    { name: "print", type: "boolean", description: "print the command line instead of starting the agent" },
+  ],
+  examples: ["strom ask", 'strom ask "Why does the app not show the whole tree?"', "strom ask --error tree.changed-outside", "strom ask --print"],
+  run: (ctx: Context, { args, opts }) => {
+    const question = args.join(" ").trim();
+    const error = typeof opts.error === "string" && opts.error.trim() ? opts.error.trim().toLowerCase() : undefined;
+    if (error !== undefined && !ERROR_CODE.test(error)) throw new UsageError(`--error takes the code of a message of strom's (tree.changed-outside), not "${truncate(error, 40)}"`, { hint: "strom ask --error tree.changed-outside", code: "ask.error-code" });
+    const app = typeof opts.app === "string" && opts.app.trim() ? opts.app.trim() : undefined;
+    if (app !== undefined && !isAppVersion(app)) throw new UsageError(`--app takes a version of the Strom app (3.34.1), not "${truncate(app, 40)}"`, { hint: "strom ask --app 3.34.1", code: "ask.app-version" });
+    const from = typeof opts.from === "string" && opts.from.trim() ? opts.from.trim() : undefined;
+    if (from !== undefined && !(ASK_FROM as readonly string[]).includes(from)) throw new UsageError(`--from takes ${ASK_FROM.join(", ")}, not "${truncate(from, 40)}"`, { hint: "strom ask --from error", code: "ask.from" });
+    return converse(ctx, opts, { ...(question ? { question } : {}), ...(error ? { error } : {}), ...(app ? { app } : {}), ...(from ? { from: from as AskFrom } : {}) });
+  },
+});
+
+/** A help conversation (strom ask): the question, the code of a message, the app's version, where it came from. */
+interface HelpAsk {
+  question?: string;
+  error?: string;
+  app?: string;
+  from?: AskFrom;
+}
+
+/**
+ * The first message of a help conversation, in the research language (the person's words to the agent): answer as
+ * Strom's help by its guide (strom guide ask), change nothing; then where it came from, the message and the question.
+ */
+export function helpKickoff(lang: string, h: HelpAsk): string {
+  return [
+    ui(lang, "ui.ask.say"),
+    h.from ? ui(lang, `ui.ask.from.${h.from}.say` as UIKey) : undefined,
+    h.app ? ui(lang, "ui.ask.app.say", { version: h.app }) : undefined,
+    h.error ? ui(lang, "ui.ask.error.say", { code: h.error }) : undefined,
+    h.question ? ui(lang, "ui.ask.question.say", { question: h.question }) : !h.error ? ui(lang, "ui.ask.none.say") : undefined,
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+/** Does strom write to this tree (nothing changed outside it, its git readable, its seal this computer's)? */
+function isIntact(tree: Tree): boolean {
+  try {
+    assertIntact(tree);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** strom chat, and strom ask (help: Strom's help — the agent reads only, strom refuses what writes: core/helpmode.ts). */
+async function converse(ctx: Context, opts: Record<string, string | boolean | string[] | undefined>, help?: HelpAsk): Promise<{ text: string; data: unknown }> {
+  {
+    const command = help ? "strom ask" : "strom chat";
     // An agent strom started (a conversation, a run) is where the research happens already. Any other
     // agent — the one that set strom up from the web page, one opened in some folder — hands the
     // research over: its own conversation, opened where it lives (the tree folder, its permissions).
     // A window strom opened to hand the research over is the person's (STROM_HANDOVER): never handed over again from there.
     const agentHere = isAgent(ctx.env) && !ctx.env.STROM_HANDOVER;
     if (agentHere && (ctx.env.STROM_WORKER || ctx.env.STROM_SESSION) && !opts.print)
-      throw new UsageError("strom chat opens a conversation for the user — you are in one already", { hint: "go on with strom here" });
+      throw new UsageError(`${command} opens a conversation for the user — you are in one already`, { hint: help ? "answer the question here: strom guide ask (how), strom doc <words> (the rules)" : "go on with strom here" });
     const tree = ctx.tree();
-    assertIntact(tree);
-    refuseInArchive(tree, "strom chat", ctx.settings.agent(tree.config).value);
-    // the agent starts: what was put aside while the research waited for it back in the queue
-    if (!opts.print) settleWaiting(tree, true);
+    // Strom's help opens also on a tree strom refuses to write (changed outside, git damaged, another seal) — that is
+    // when it is asked most; it writes nothing to such a tree, not even the agent's instructions
+    const intact = !help || isIntact(tree);
+    if (!help) assertIntact(tree);
+    refuseInArchive(tree, command, ctx.settings.agent(tree.config).value);
+    // the agent starts: what was put aside while the research waited for it back in the queue (no research in a help conversation)
+    if (!opts.print && !help) settleWaiting(tree, true);
     const lang = tree.lang;
     const agent = ctx.settings.agent(tree.config).value;
     const profile = PROFILES[agent];
-    if (!profile) throw new UsageError(`strom chat does not know agent "${agent}"`, { hint: `${Object.keys(PROFILES).join(", ")} — strom agents use claude` });
-    if (opts.where !== undefined && opts.where !== "app" && opts.where !== "terminal") throw new UsageError(`strom chat --where takes app or terminal, not "${String(opts.where)}"`, { hint: "strom chat --where terminal" });
+    if (!profile) throw new UsageError(`${command} does not know agent "${agent}"`, { hint: `${Object.keys(PROFILES).join(", ")} — strom agents use claude` });
+    if (opts.where !== undefined && opts.where !== "app" && opts.where !== "terminal") throw new UsageError(`${command} --where takes app or terminal, not "${String(opts.where)}"`, { hint: `${command} --where terminal` });
     const where = whereToTalk(agent, typeof opts.where === "string" ? opts.where : ctx.settings.agentWhere(), ctx.env);
     const program = findAgent(profile.command, ctx.env);
     if (!program && where === "terminal" && !opts.print) throw new StromError(ui(lang, "ui.chat.agent.missing", { agent: profile.name }), { hint: `strom setup — or install it: ${profile.url}` });
     const shared = ctx.settings.shared()?.value;
-    const files = syncAgentFiles(tree);
+    const files = intact ? syncAgentFiles(tree) : [];
     if (files.length) tree.withTreeLock(() => tree.commit(`Agent instructions: ${files.join(", ")}`, files));
     const researches = tree.list<Research>("research");
     const said = typeof opts.say === "string" && opts.say.trim() ? opts.say.trim() : undefined;
     if ([said, opts.task, opts.house].filter((x) => x !== undefined).length > 1) throw new UsageError("strom chat takes one of --say, --task or --house", { hint: "strom chat --task T… · strom chat --house A…" });
     const about = opts.task !== undefined ? aboutWaiting(tree, String(opts.task), shared) : undefined;
     const house = opts.house !== undefined ? aboutHouse(tree, String(opts.house)) : undefined;
-    const kickoff = about?.say ?? house?.say ?? said ?? ui(lang, researches.length ? "ui.chat.continue" : "ui.chat.first");
-    const level = ctx.settings.agentPermissions();
+    const kickoff = help ? helpKickoff(lang, help) : (about?.say ?? house?.say ?? said ?? ui(lang, researches.length ? "ui.chat.continue" : "ui.chat.first"));
+    // a help conversation reads only: the agent's own mode, where what its rules do not allow is the person's to approve —
+    // never everything allowed nor the agent's own review (strom refuses what writes in it whatever the level; 1201 N1)
+    const level = help ? "ask" : ctx.settings.agentPermissions();
     // Codex runs strom's rules before its browser only once the person confirms them in Codex (/hooks): said until then,
     // never confirmed by strom (spec 062 K3.3)
     // — Codex in the terminal only: the ChatGPT app's browser calls no hook of the tree (spec 062 K6.3)
@@ -264,10 +343,12 @@ register({
     }
     // In a terminal: a new window, not a conversation inside this one.
     if (agentHere && !opts.print) {
-      const say = about ? ["--task", about.id] : house ? ["--house", house.ref] : said ? ["--say", said] : [];
+      const say = help
+        ? [...(help.error ? ["--error", help.error] : []), ...(help.app ? ["--app", help.app] : []), ...(help.from ? ["--from", help.from] : []), ...(help.question ? ["--", help.question] : [])]
+        : about ? ["--task", about.id] : house ? ["--house", house.ref] : said ? ["--say", said] : [];
       // in the terminal the person chose (this computer's setting), said in the research's language
       const terminal = ctx.settings.terminal();
-      const opened = openInNewTerminal(["chat", "--agent", agent, "--where", "terminal", ...say], tree.root, ctx.env, process.platform, { ...(terminal ? { terminal } : {}), lang });
+      const opened = openInNewTerminal([help ? "ask" : "chat", "--agent", agent, "--where", "terminal", ...say], tree.root, ctx.env, process.platform, { ...(terminal ? { terminal } : {}), lang });
       if (opened === "recent") return { text: ui(lang, "ui.chat.handover.recent", { agent: profile.name }), data: { agent, handover: "recent", cwd: tree.root } };
       return {
         text: ui(lang, opened ? "ui.chat.handover" : "ui.chat.handover.failed", { agent: profile.name }),
@@ -284,14 +365,17 @@ register({
       settingsFile: path.join(tree.root, ".claude", "settings.json"),
       // Found again in Claude Code's list of sessions (/resume) and the terminal's title: the family,
       // its research when there is one, the day.
-      name: ["Strom", tree.config.name, researches.length === 1 ? researches[0]!.name : undefined, new Date().toLocaleDateString(lang, { day: "numeric", month: "numeric" })].filter(Boolean).join(" · "),
+      name: ["Strom", help ? ui(lang, "ui.ask.title") : undefined, tree.config.name, !help && researches.length === 1 ? researches[0]!.name : undefined, new Date().toLocaleDateString(lang, { day: "numeric", month: "numeric" })].filter(Boolean).join(" · "),
       shared,
       env: ctx.env,
-      ...(agent === "claude" ? { chrome: agentBrowser(tree, shared).on, remote: ctx.settings.agentRemote() } : {}),
+      ...(agent === "claude" ? { chrome: !help && agentBrowser(tree, shared).on, remote: ctx.settings.agentRemote() } : {}),
+      // a help conversation: the agent's own read-only switches where it has them, the code of this strom to read
+      ...(help ? { help: { code: codeFolder() } } : {}),
     };
     const args = conversationArgs(agent, base);
-    // Claude Code's permission mode for strom's own commands in it (STROM_AGENT_MODE, runners/claude.ts modeEnv)
-    const agentEnv = { ...conversationEnv(agent, ctx.env), ...(agent === "claude" ? modeEnv(args) : {}) };
+    // Claude Code's permission mode for strom's own commands in it (STROM_AGENT_MODE, runners/claude.ts modeEnv); a help
+    // conversation's strom refuses what writes (core/helpmode.ts)
+    const agentEnv = { ...conversationEnv(agent, ctx.env), ...(agent === "claude" ? modeEnv(args) : {}), ...(help ? { [HELP_ENV]: "1" } : {}) };
     if (opts.print) {
       const vars = Object.entries(agentEnv).map(([k, v]) => `${k}=${shellQuote(v)}`);
       // Claude Code's default folder said outright: the conversation goes without it, as every `claude` of strom (forClaude)
@@ -316,14 +400,17 @@ register({
     const beating = setInterval(() => beatHolds(tree.root, { STROM_WORKER: worker }, { force: true }), BEAT_MS);
     beating.unref();
     try {
-      leave = enterWorker(tree.root, worker, `${profile.name} conversation`, VERSION);
+      leave = enterWorker(tree.root, worker, `${profile.name} ${help ? "help" : "conversation"}`, VERSION);
       ctx.io.stdout(ui(lang, "ui.chat.open", { agent: profile.name, exit: profile.exit }) + "\n");
       const browserSays = browserNote(ctx, tree, agent);
       if (browserSays) ctx.io.stdout(browserSays + "\n");
       if (hooksSay) ctx.io.stdout(hooksSay + "\n");
       // Claude Code asks once whether the folder is to be trusted — its own safety step, kept; the user knows what to answer.
       if (agent === "claude" && !claudeTrusts(tree.root, ctx.env)) ctx.io.stdout(ui(lang, "ui.chat.trust") + "\n");
-      const env: Record<string, string | undefined> = { ...prependPath(withoutAgentMarks(ctx.env), shimDir(tree, { pin: true })), ...agentEnv, STROM_WORKER: worker, STROM_IN_AGENT: agent, ...(base.model ? { STROM_MODEL: base.model } : {}), ...(base.effort ? { STROM_MODEL_EFFORT: base.effort } : {}) };
+      // a help conversation's own strom first on the PATH: it sets the help's mark itself (an agent that takes it off its
+      // environment still runs a strom that only reads); the research's shim stays for the tree's hooks
+      const path0 = prependPath(withoutAgentMarks(ctx.env), shimDir(tree, { pin: true }));
+      const env: Record<string, string | undefined> = { ...(help ? prependPath(path0, helpShimDir(tree.root)) : path0), ...agentEnv, STROM_WORKER: worker, STROM_IN_AGENT: agent, ...(base.model ? { STROM_MODEL: base.model } : {}), ...(base.effort ? { STROM_MODEL_EFFORT: base.effort } : {}) };
       delete env.STROM_HANDOVER;
       const started = Date.now();
       code = await waitFor(spawnAgent(profile.command, args, { cwd: tree.root, env, stdio: "inherit" }));
@@ -340,13 +427,14 @@ register({
       const t = Tree.open(tree.root, ctx.env);
       closeSession(t, s, { summary: phrase(t.lang, "session.chat"), next: "", interrupted: true, endedBy: "chat" });
     }
-    // What the conversation recorded goes into the results at once.
+    // A help conversation recorded nothing; what a conversation recorded goes into the results at once.
+    if (help) return { text: "", data: { agent, exitCode: code, help: true } };
     const after = Tree.open(tree.root, ctx.env);
     writeGedcoms(ctx, after);
     commitNow(after, "Results after a conversation with the agent");
     return { text: "", data: { agent, exitCode: code } };
-  },
-});
+  }
+}
 
 /** The person strom app --person opens the app on: a person of the tree, never one retracted or merged. */
 function appPerson(tree: Tree, ref: string): Person {

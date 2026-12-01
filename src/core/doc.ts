@@ -262,3 +262,31 @@ export function docSearch(book: DocBook, query: string): { entry: DocEntry; scor
   });
   return found.sort((a, b) => b.score - a.score || a.at - b.at).map(({ entry, score }) => ({ entry, score }));
 }
+
+/**
+ * The rules of How Strom works about a code of strom's messages that no text of theirs names (strom doc <code>) — the
+ * codes strom ask --error is offered with (core/helpmode.ts UNCLEAR_ERRORS) at least; each number one of the book's (doc.test.ts).
+ */
+export const CODE_RULES: Readonly<Record<string, readonly string[]>> = {
+  "tree.changed-outside": ["R14.1"],
+  "tree.git-damaged": ["R14.1"],
+  "tree.index-leftovers": ["R14"],
+  "seal.other-key": ["R14.1"],
+  "tree.history-reverted": ["R14.1.1"],
+};
+
+const escaped = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+
+/**
+ * The rules about a code of strom's messages (tree.changed-outside): those whose title or text name it — or its last
+ * part when that is a word of its own (git-damaged of tree.git-damaged) — and CODE_RULES, in the book's order.
+ */
+export function docCodeRules(book: DocBook, code: string): DocEntry[] {
+  const tail = code.includes(".") ? code.slice(code.indexOf(".") + 1) : "";
+  const forms = [code, ...(tail.includes("-") ? [tail] : [])].map((f) => new RegExp(`(?:^|[^\\p{L}\\p{M}\\p{N}._-])${escaped(f)}(?:$|[^\\p{L}\\p{M}\\p{N}_-])`, "u"));
+  const named = new Set(CODE_RULES[code] ?? []);
+  return book.order.filter((n) => {
+    const e = book.entries.get(n)!;
+    return named.has(n) || forms.some((f) => f.test(e.title) || f.test(e.text));
+  }).map((n) => book.entries.get(n)!);
+}

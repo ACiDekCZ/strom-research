@@ -945,6 +945,12 @@ export interface Task extends BaseRecord {
    */
   auditKept?: { at: string; by: string; givenIn?: "app"; kinds: string[]; wait: string };
   /**
+   * Its words set right for the way of getting its book's images after the person's switch of the archive's whole book
+   * (strom task books fix, spec 105 K6.4): the archive's host, the way they say now, the words before (put back by
+   * undoing it) and as written then (undone only while they are so). Optional: an older strom keeps it.
+   */
+  wholeFix?: { at: string; by: string; givenIn?: "app"; host: string; to: "whole" | "images"; before: string; after: string };
+  /**
    * What the person answered for it (strom task wake --answer/--check, only by the person: their terminal, a window of
    * the system, strom's menu) — kept apart from the notes, which an agent writes too.
    */
@@ -1759,7 +1765,7 @@ export interface TreeConfig {
   briefBudget?: number;
   /** Which GEDCOM files to write: both (default), standard, strom. */
   gedcomFor?: string;
-  /** The protection of the living in a GEDCOM file going out (spec 151): full (default), initials, surname, hidden. */
+  /** The protection of the living in a GEDCOM file going out (spec 151): full (default), initials, surname, hidden, omit. */
   gedcomLiving?: string;
   /** The Strom app version the Strom GEDCOM is for. */
   stromVersion?: string;
