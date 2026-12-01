@@ -11,6 +11,7 @@ import os from "node:os";
 import path from "node:path";
 import http from "node:http";
 import { World, hasGit } from "../helpers.ts";
+import { fixedClock } from "../fixed-clock.ts";
 import { Tree } from "../../src/core/tree.ts";
 import { BRIDGE_FEATURES } from "../../src/core/live.ts";
 import { verifyCandidates } from "../../src/core/verify.ts";
@@ -95,8 +96,10 @@ function request(url: string, method = "GET", body?: unknown, headers: Record<st
 }
 
 test("the bridge: /verify (dry, records, the place in the queue), /verify/bulk, /verify/stop, /facts/confirm, /status verify — each refusal, busy, an archive", bridgeOpts, async () => {
+  // the day /facts/confirm answers, read back as today's: a fixed clock (the bridge too), never across midnight
+  const clock = fixedClock();
   const { w, f } = await lhotaci();
-  Object.assign(w.env, { STROM_LOCK_WAIT_MS: "1500", STROM_APP_URL: "https://beta.stromapp.info/run/" });
+  Object.assign(w.env, clock.env, { STROM_LOCK_WAIT_MS: "1500", STROM_APP_URL: "https://beta.stromapp.info/run/" });
   let started = false;
   try {
     const info = (await w.ok(["live", "start", "--json"])).json as { url: string };
@@ -271,6 +274,7 @@ test("the bridge: /verify (dry, records, the place in the queue), /verify/bulk, 
   } finally {
     if (started) await w.run(["live", "stop"]);
     w.cleanup();
+    clock.stop();
   }
 });
 

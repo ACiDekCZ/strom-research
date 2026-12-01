@@ -2,6 +2,7 @@
 // on the wall here — and a refusal strom cannot read its record of taken as one (fail closed).
 
 import "../helpers.ts"; // run alone too: never the person's home and settings
+import { fixedClock } from "../fixed-clock.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -101,6 +102,8 @@ test("a host's state keeps a refusal of the client however far ahead, and what s
 test("times said in the clock on the wall here, never UTC: a refusal's reason", async () => {
   const was = process.env.TZ;
   process.env.TZ = "Pacific/Kiritimati"; // UTC+14: never the same hour as UTC
+  // the hour of the refusal read back as this one: a fixed clock, never across an hour's end
+  const clock = fixedClock();
   const s = http.createServer((_q, r) => r.writeHead(403).end());
   await new Promise<void>((r) => s.listen(0, "127.0.0.1", r));
   try {
@@ -114,6 +117,7 @@ test("times said in the clock on the wall here, never UTC: a refusal's reason", 
     if (was === undefined) delete process.env.TZ;
     else process.env.TZ = was;
     s.close();
+    clock.stop();
   }
 });
 
