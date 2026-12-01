@@ -3675,6 +3675,7 @@ export const UI = {
   "ui.demo.downloading": "Downloading the sample research ({lang})…",
   "ui.demo.done": "The sample research \"{name}\" is ready, kept apart from the real family trees (they stay as they are): {root}",
   "ui.demo.again": "The sample research \"{name}\" is already here: {root}",
+  "ui.demo.newer": "A newer sample is on the web ({version}); this one stays until strom demo --remove, then strom demo {lang} downloads it.",
   "ui.demo.look": "A made-up family to look through, the way a research looks — no agent needed. strom demo --remove deletes it.",
   "ui.demo.none": "No sample research is on this computer.",
   "ui.demo.removed": "The sample research is deleted from this computer; the own family trees stay as they are.",

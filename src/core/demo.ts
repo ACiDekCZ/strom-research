@@ -155,6 +155,79 @@ export async function downloadDemo(base: string, lang: DemoLang, get: Fetch = fe
   return { version, file, dir: tmp, bytes: pkg.length };
 }
 
+/** What the samples here are, by language: their versions as the web said them when downloaded (<root>/versions.json). */
+const VERSIONS_FILE = "versions.json";
+
+/** The version of the sample of a language here, as the web said it when it was downloaded; undefined: not known (a sample of before). */
+export function demoVersionHere(env: Env, lang: DemoLang): string | undefined {
+  try {
+    const v = (JSON.parse(fs.readFileSync(path.join(demoPaths(env).root, VERSIONS_FILE), "utf8")) as Record<string, unknown>)[lang];
+    return typeof v === "string" && VERSION_SAID.test(v) ? v : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The version of the sample of a language put in place noted (written whole; a failure leaves it not known). */
+export function noteDemoVersion(env: Env, lang: DemoLang, version: string): void {
+  const file = path.join(demoPaths(env).root, VERSIONS_FILE);
+  let all: Record<string, unknown> = {};
+  try {
+    all = JSON.parse(fs.readFileSync(file, "utf8")) as Record<string, unknown>;
+    if (!all || typeof all !== "object" || Array.isArray(all)) all = {};
+  } catch {
+    // none yet
+  }
+  all[lang] = version;
+  try {
+    fs.writeFileSync(`${file}.tmp`, JSON.stringify(all, null, 2) + "\n");
+    fs.renameSync(`${file}.tmp`, file);
+  } catch {
+    // not noted: the next strom demo offers the web's sample as one of a version not known
+  }
+}
+
+/** How long the web is asked for the version of its sample when one is already here: the sample opens either way. */
+const VERSION_ASK_MS = 5_000;
+
+/**
+ * The version of the sample of a language on the web (its VERSION file), asked for at most a few seconds — undefined
+ * when the web is not reached or says no version: nothing is said of it then.
+ */
+export async function demoVersionOnWeb(base: string, lang: DemoLang, get: Fetch = fetchFile): Promise<string | undefined> {
+  const dir = `${base.replace(/\/+$/u, "")}/${lang}`;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const late = new Promise<undefined>((resolve) => {
+      timer = setTimeout(() => resolve(undefined), VERSION_ASK_MS);
+      timer.unref?.();
+    });
+    const said = await Promise.race([get(`${dir}/VERSION`, 1024).then((b) => b.toString("utf8").split(/\r?\n/u)[0]!.trim()), late]);
+    return said && VERSION_SAID.test(said) ? said : undefined;
+  } catch {
+    return undefined;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+/**
+ * Whether the web's sample is newer than the one here: versions of numbers compared part by part (1.10 after 1.9);
+ * any other the same only when written the same; the one here not known — the web's is offered.
+ */
+export function demoNewer(web: string, here: string | undefined): boolean {
+  if (here === undefined) return true;
+  const nums = (v: string) => (/^\d+(\.\d+)*$/u.test(v) ? v.split(".").map(Number) : undefined);
+  const a = nums(web);
+  const b = nums(here);
+  if (!a || !b) return web !== here;
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const d = (a[i] ?? 0) - (b[i] ?? 0);
+    if (d) return d > 0;
+  }
+  return false;
+}
+
 /**
  * The checked package put in place among the sample's trees (core/pack.ts unpack: each image against its SHA-256, the
  * tree checked whole, taken over with a seal key of the sample's own settings). The language asked and the package's

@@ -11,7 +11,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { World, hasGit } from "../helpers.ts";
 import { status } from "../../src/core/live.ts";
-import { demoEnv } from "../../src/core/demo.ts";
+import { demoEnv, demoNewer } from "../../src/core/demo.ts";
 import { dropWidgetTrees, writeWidgetIndex } from "../../src/core/widget.ts";
 import { UI } from "../../src/cli/ui.ts";
 import { catalog } from "../../src/core/phrases.ts";
@@ -122,6 +122,20 @@ test("strom demo: the sample apart from the person's own trees and settings, mar
   // again: the sample here opens, nothing downloaded
   const again = JSON.parse((await w.ok(["demo", "cs", "--json"], { cwd: mine, env })).out);
   assert.equal(again.data?.downloaded ?? again.downloaded, false);
+  assert.equal(again.newer, undefined, "the web's sample is the one here: nothing offered");
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(config, "demo", "versions.json"), "utf8")), { cs: "9.9.0" });
+  // a newer sample on the web (1.10 after 1.9): offered, the one here opens and stays until --remove
+  const versionFile = new URL("cs/VERSION", web.base + "/");
+  fs.writeFileSync(versionFile, "9.10.0\n");
+  const newer = JSON.parse((await w.ok(["demo", "cs", "--json"], { cwd: mine, env })).out);
+  assert.equal(newer.newer, "9.10.0");
+  assert.equal(newer.downloaded, false);
+  assert.equal(newer.root, sample);
+  assert.match((await w.ok(["demo", "cs"], { cwd: mine, env })).out, /Na webu je novější ukázka \(9\.10\.0\); tato tu zůstane do strom demo --remove, potom ji strom demo cs stáhne\./u);
+  // the web not reached: the sample here opens, nothing said of a version
+  const offline = JSON.parse((await w.ok(["demo", "cs", "--json"], { cwd: mine, env: { STROM_DEMO_BASE: pathToFileURL(path.join(w.dir, "nowhere")).href } })).out);
+  assert.equal(offline.newer, undefined);
+  assert.equal(offline.root, sample);
 
   // the desktop's widget as the bridges wrote it (the sample's ended: running false) — the sample's taken off, the person's own kept
   const widget = path.join(w.dir, "widget-dir");
@@ -209,6 +223,16 @@ test("strom demo: a download not as its SHA-256 says, or a language with no samp
   assert.notEqual(gone.code, 0);
   assert.match(gone.err, /ukázkový výzkum se nepodařilo stáhnout/u);
   assert.ok(!fs.existsSync(path.join(config, "demo")), "nothing set up");
+});
+
+test("strom demo: a newer sample is one of a later version — numbers part by part, any other only when written otherwise, the one here not known: offered", () => {
+  assert.equal(demoNewer("9.10.0", "9.9.0"), true);
+  assert.equal(demoNewer("9.9.0", "9.10.0"), false);
+  assert.equal(demoNewer("9.9.0", "9.9.0"), false);
+  assert.equal(demoNewer("9.9", "9.9.0"), false);
+  assert.equal(demoNewer("2026-12-02", "2026-11-30"), true);
+  assert.equal(demoNewer("2026-12-02", "2026-12-02"), false);
+  assert.equal(demoNewer("1.0.0", undefined), true);
 });
 
 test("strom demo: every error code it gives has the person's text and its hint in English, Czech, German and Polish", () => {

@@ -7,7 +7,7 @@ import { Context } from "../cli/context.ts";
 import { lines } from "../cli/format.ts";
 import { ui } from "../cli/ui.ts";
 import { StromError, UsageError } from "../core/errors.ts";
-import { DEMO_LANGS, demoEnv, demoLang, demoPaths, demoTrees, downloadDemo, isDemo, unpackDemo, type DemoLang } from "../core/demo.ts";
+import { DEMO_LANGS, demoEnv, demoLang, demoNewer, demoPaths, demoTrees, demoVersionHere, demoVersionOnWeb, downloadDemo, isDemo, noteDemoVersion, unpackDemo, type DemoLang } from "../core/demo.ts";
 import { Settings } from "../core/config.ts";
 import { defaultAppUrl } from "../core/stromapp.ts";
 import { stopLive } from "../core/live.ts";
@@ -38,7 +38,8 @@ register({
     "the Strom app's web, checks it against its SHA-256 and puts it in a folder of its own inside strom's settings —\n" +
     "with settings, trees and shared folder of its own: the person's family trees and settings stay untouched, the\n" +
     "sample is none of their trees. It is marked demo in its strom.json and opened in the Strom app. Everything in it\n" +
-    "can be looked through without an agent; nothing offers or starts one. Run again: the sample already here opens.\n" +
+    "can be looked through without an agent; nothing offers or starts one. Run again: the sample already here opens,\n" +
+    "and a newer one on the web is offered (data.newer; the one here stays until --remove, then strom demo again).\n" +
     "--remove deletes the sample (only it); its copy in the app is deleted in the app's tree management.",
   args: [{ name: "lang", description: `the sample's language: ${DEMO_LANGS.join(", ")}` }],
   options: [{ name: "remove", type: "boolean", description: "delete the sample research from this computer (only it)" }],
@@ -89,6 +90,7 @@ register({
         own.reload();
         own.config.currentTree = r.root;
         own.save();
+        noteDemoVersion(ctx.env, l, got.version);
         had = { root: r.root, config: tree.config };
       } catch (e) {
         // a sample half set up is none: what this run made goes (a sample of another language stays)
@@ -102,14 +104,31 @@ register({
       own.config.currentTree = had.root;
       own.save();
     }
+    // the sample here: a newer one on the web is offered (the one here stays until strom demo --remove); the web not
+    // reached in a few seconds, nothing said
+    let newer: string | undefined;
+    if (!version) {
+      const here = demoVersionHere(ctx.env, l);
+      const web = await demoVersionOnWeb(demoBase(ctx.env), l);
+      if (web && demoNewer(web, here)) newer = web;
+    }
     const said = ui(lang, version ? "ui.demo.done" : "ui.demo.again", { name: had.config.name, root: ctx.display(had.root) });
     // opened in the app as strom app opens a research — with the sample's own settings, never the person's
     const app = match(["app"])!.def;
     const inDemo = Context.fromOptions({ env, cwd: had.root, io: ctx.io, json: ctx.json, values: {} });
     const opened = await app.run(inDemo, { args: [], opts: {} });
     return {
-      text: lines(said, ui(lang, "ui.demo.look"), "", opened.text || undefined),
-      data: { demo: true, lang: l, name: had.config.name, root: had.root, ...(version ? { version } : {}), downloaded: Boolean(version), app: opened.data },
+      text: lines(said, newer ? ui(lang, "ui.demo.newer", { version: newer, lang: l }) : undefined, ui(lang, "ui.demo.look"), "", opened.text || undefined),
+      data: {
+        demo: true,
+        lang: l,
+        name: had.config.name,
+        root: had.root,
+        ...(version ? { version } : {}),
+        downloaded: Boolean(version),
+        ...(newer ? { newer, hint: `strom demo --remove && strom demo ${l}` } : {}),
+        app: opened.data,
+      },
     };
   },
 });
