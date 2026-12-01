@@ -14,6 +14,7 @@ import { findTreeUpwards } from "./tree.ts";
 import { treeHookCommand } from "./web.ts";
 import { DESKTOP_TERMINAL_MATCHER, DESKTOP_TERMINAL_TOOLS, desktopTerminalRefusal } from "./desktopterminal.ts";
 import type { Env } from "./paths.ts";
+import { helpCircumventRefusal, helpCircumvents, inHelp } from "./helpmode.ts";
 
 /** The bridge's notes in .strom (live.ts liveFile, lastFile). */
 export const BRIDGE_NOTES = ["live.json", "live-last.json"] as const;
@@ -173,6 +174,10 @@ export function answerShellEvent(ev: ShellEvent, o: { cwd: string; env?: Env }):
   beatHolds(root, ev.session && !env.CLAUDE_CODE_SESSION_ID ? { ...env, CLAUDE_CODE_SESSION_ID: ev.session } : env);
   const why = reachesBridge(ev.command, bridgeMarks(root));
   if (why) return { decision: "deny", reason: bridgeRefusal(why) };
+  // a help conversation (strom ask): its mark is in the agent's environment, which this hook runs in — a command that
+  // would take it off or run strom round it is refused (core/helpmode.ts)
+  const round = inHelp(env) ? helpCircumvents(ev.command) : undefined;
+  if (round) return { decision: "deny", reason: helpCircumventRefusal(round) };
   if (!ev.terminal) return {};
   const refused = desktopTerminalRefusal(root, ev.command, o.env ?? {});
   return refused ? { decision: "deny", reason: refused } : {};

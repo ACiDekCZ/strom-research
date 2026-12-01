@@ -53,13 +53,21 @@ export interface LaunchOptions {
   /**
    * A help conversation (strom ask, core/helpmode.ts): the agent's own read-only switches where it has them — Claude
    * Code without its editing tools and with strom's code to read (code), Codex in a read-only sandbox; no level that
-   * accepts edits by itself (Antigravity's accept-edits, OpenCode's --auto). strom refuses what writes whatever these are.
+   * accepts edits by itself (Antigravity's accept-edits, OpenCode's --auto) nor its own review (Claude Code's and Grok's
+ * auto: HELP_MODE). strom refuses what writes whatever these are.
    */
   help?: { code: string };
 }
 
 /** Claude Code's tools that edit files: none in a help conversation. */
 export const HELP_DISALLOWED = ["Edit", "Write", "NotebookEdit"] as const;
+
+/**
+ * Claude Code's mode in a help conversation, whatever agent.permissions says and whatever the person's own default
+ * mode is: what the tree's rules do not allow (strom by its name — the help's own, which only reads), it asks the
+ * person about — never its own review (auto), which could pass a command that takes the help's mark off (1201 N1).
+ */
+export const HELP_MODE = ["--permission-mode", "default"] as const;
 
 /**
  * What a conversation's agent gets in its environment besides strom's (an isolated installation: Grok's folder trust
@@ -74,7 +82,7 @@ export function conversationEnv(agent: string, env: Env): Record<string, string>
 export function conversationArgs(agent: string, o: LaunchOptions): string[] {
   const help = o.help;
   if (agent === "claude")
-    return claudeArgs({ interactive: true, kickoff: o.kickoff, permissions: o.level, settingsFile: o.settingsFile, ...(o.name ? { name: o.name } : {}), ...(o.model ? { model: o.model } : {}), ...(o.effort ? { effort: o.effort } : {}), ...(o.chrome !== undefined ? { chrome: o.chrome } : {}), ...(o.remote ? { remote: true } : {}), ...(help ? { extraArgs: ["--disallowedTools", HELP_DISALLOWED.join(","), "--add-dir", help.code] } : {}) });
+    return claudeArgs({ interactive: true, kickoff: o.kickoff, permissions: help ? "ask" : o.level, settingsFile: o.settingsFile, ...(o.name ? { name: o.name } : {}), ...(o.model ? { model: o.model } : {}), ...(o.effort ? { effort: o.effort } : {}), ...(o.chrome !== undefined ? { chrome: o.chrome } : {}), ...(o.remote ? { remote: true } : {}), ...(help ? { extraArgs: [...HELP_MODE, "--disallowedTools", HELP_DISALLOWED.join(","), "--add-dir", help.code] } : {}) });
   if (agent === "codex") {
     const args = help
       ? ["--sandbox", "read-only", "--ask-for-approval", "on-request"]
@@ -89,6 +97,7 @@ export function conversationArgs(agent: string, o: LaunchOptions): string[] {
   }
   // (its TUI takes no --model: the model is in the tree's opencode.json)
   if (agent === "opencode") return [...(o.level === "full" && !help ? ["--auto"] : []), "--prompt", o.kickoff];
-  if (agent === "grok") return [...grokTrust(o.env ?? {}).args, ...(o.level === "full" && !help ? ["--always-approve"] : o.level === "auto" ? ["--permission-mode", "auto"] : []), ...(o.model ? ["--model", o.model] : []), ...effortArgs("grok", o.effort), o.kickoff];
+  // (a help conversation: its own mode, it asks — never its own review)
+  if (agent === "grok") return [...grokTrust(o.env ?? {}).args, ...(help ? [] : o.level === "full" ? ["--always-approve"] : o.level === "auto" ? ["--permission-mode", "auto"] : []), ...(o.model ? ["--model", o.model] : []), ...effortArgs("grok", o.effort), o.kickoff];
   throw new Error(`no conversation launcher for agent "${agent}"`);
 }

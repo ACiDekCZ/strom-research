@@ -49,7 +49,7 @@ import { waitGroupOf } from "../core/waitkind.ts";
 import { sameGroup } from "../core/waiting.ts";
 import type { Research } from "../core/model.ts";
 import { commitNow, shimDir } from "./session.ts";
-import { unpinShim } from "../core/self.ts";
+import { helpShimDir, unpinShim } from "../core/self.ts";
 import { abandonedSessions, closeSession, openSessions } from "../core/session.ts";
 import { enterWorker, liveWorkers } from "../core/workers.ts";
 import { phrase } from "../core/phrases.ts";
@@ -314,9 +314,9 @@ async function converse(ctx: Context, opts: Record<string, string | boolean | st
     const about = opts.task !== undefined ? aboutWaiting(tree, String(opts.task), shared) : undefined;
     const house = opts.house !== undefined ? aboutHouse(tree, String(opts.house)) : undefined;
     const kickoff = help ? helpKickoff(lang, help) : (about?.say ?? house?.say ?? said ?? ui(lang, researches.length ? "ui.chat.continue" : "ui.chat.first"));
-    // a help conversation reads only: never everything allowed (strom refuses what writes in it whatever the level)
-    const chosenLevel = ctx.settings.agentPermissions();
-    const level = help && chosenLevel === "full" ? "auto" : chosenLevel;
+    // a help conversation reads only: the agent's own mode, where what its rules do not allow is the person's to approve —
+    // never everything allowed nor the agent's own review (strom refuses what writes in it whatever the level; 1201 N1)
+    const level = help ? "ask" : ctx.settings.agentPermissions();
     // Codex runs strom's rules before its browser only once the person confirms them in Codex (/hooks): said until then,
     // never confirmed by strom (spec 062 K3.3)
     // — Codex in the terminal only: the ChatGPT app's browser calls no hook of the tree (spec 062 K6.3)
@@ -407,7 +407,10 @@ async function converse(ctx: Context, opts: Record<string, string | boolean | st
       if (hooksSay) ctx.io.stdout(hooksSay + "\n");
       // Claude Code asks once whether the folder is to be trusted — its own safety step, kept; the user knows what to answer.
       if (agent === "claude" && !claudeTrusts(tree.root, ctx.env)) ctx.io.stdout(ui(lang, "ui.chat.trust") + "\n");
-      const env: Record<string, string | undefined> = { ...prependPath(withoutAgentMarks(ctx.env), shimDir(tree, { pin: true })), ...agentEnv, STROM_WORKER: worker, STROM_IN_AGENT: agent, ...(base.model ? { STROM_MODEL: base.model } : {}), ...(base.effort ? { STROM_MODEL_EFFORT: base.effort } : {}) };
+      // a help conversation's own strom first on the PATH: it sets the help's mark itself (an agent that takes it off its
+      // environment still runs a strom that only reads); the research's shim stays for the tree's hooks
+      const path0 = prependPath(withoutAgentMarks(ctx.env), shimDir(tree, { pin: true }));
+      const env: Record<string, string | undefined> = { ...(help ? prependPath(path0, helpShimDir(tree.root)) : path0), ...agentEnv, STROM_WORKER: worker, STROM_IN_AGENT: agent, ...(base.model ? { STROM_MODEL: base.model } : {}), ...(base.effort ? { STROM_MODEL_EFFORT: base.effort } : {}) };
       delete env.STROM_HANDOVER;
       const started = Date.now();
       code = await waitFor(spawnAgent(profile.command, args, { cwd: tree.root, env, stdio: "inherit" }));

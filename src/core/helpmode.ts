@@ -3,6 +3,10 @@
 // with strom, the help of the commands, the state of the tree and the code of the very version the person has. It
 // changes nothing: strom itself refuses every command that writes or starts work in such a conversation (STROM_HELP),
 // whatever the agent's own permissions; the agent only explains and gives the exact command for the person to run.
+// Not only on the agent's word (1201): the mark is set by the conversation's own `strom` (core/self.ts helpShimDir) as
+// well as in the agent's environment, strom's hook before each shell command (which sees the agent's environment, not
+// the command's) refuses a command that would take the mark off or run strom round it (helpCircumvents), and the agent
+// starts in the mode where anything its rules do not allow is the person's to approve (agents/launch.ts).
 
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -131,14 +135,45 @@ export function helpMayRun(command: readonly string[], dryRun: boolean, options:
  * A command the agent of a help conversation may not run: refused before anything is read or written — the agent
  * tells the person the exact command to run in their own terminal instead.
  */
-export function refuseInHelp(env: Env, command: readonly string[], o: { writes: boolean; dryRun: boolean; options?: readonly string[] }): void {
-  if (!inHelp(env) || helpMayRun(command, o.writes && o.dryRun, o.options)) return;
+export function refuseInHelp(env: Env, command: readonly string[], o: { writes: boolean; dryRun: boolean; options?: readonly string[]; hook?: boolean }): void {
+  // the agent's hooks of the tree (strom agents shell|net web|agents delegate --hook) run in its environment: they guard
+  // the conversation (the bridge, the archives' pace, a strom round the help), never refused in it
+  if (!inHelp(env) || o.hook || helpMayRun(command, o.writes && o.dryRun, o.options)) return;
   const name = ["strom", ...command].join(" ");
-  throw new UsageError(`${name}: not in a help conversation (strom ask) — it only reads and explains`, {
+  throw new UsageError(`${name}: not allowed in a help conversation (strom ask) — it only reads and explains`, {
     code: "help.read-only",
     params: { command: name },
     hint: `tell the user the exact command and what it does; they run it themselves (in their terminal, or strom chat for the research)${o.writes ? `; what it would write can be previewed here: ${name} … --dry-run` : ""}`,
   });
+}
+
+/** Letters and digits of any script, as a word's edge (never \b: CLAUDE.md). */
+const EDGE = "[^\\p{L}\\p{M}\\p{N}_]";
+
+/** A word of a shell command, its quotes taken off. */
+const unquoted = (w: string): string => w.replace(/^["'`(]+|["'`);]+$/gu, "");
+
+/**
+ * A shell command the agent of a help conversation may not run (strom's hook before each one: strom agents shell
+ * --hook in the agent's environment): one that would take the conversation's mark off (names STROM_HELP; env -i, env -u,
+ * env -; unset) or run strom otherwise than by its name — a path to a strom (the research's .strom/bin/strom, an
+ * installation's), its entry script with node — where its own `strom` is the help's. Why, else undefined. A second
+ * layer: strom refuses what writes, the agent's mode asks the person about what its rules do not allow.
+ */
+export function helpCircumvents(command: string): string | undefined {
+  if (new RegExp(`(?:^|${EDGE})${HELP_ENV}(?:$|${EDGE})`, "u").test(command)) return `it changes ${HELP_ENV}, the mark of this help conversation`;
+  if (new RegExp(`(?:^|${EDGE})env(?:\\s+[^\\s;&|]+=[^\\s;&|]*)*\\s+(?:-[\\p{L}]*[iu]|--ignore-environment|--unset|-(?=\\s))`, "u").test(command)) return "it runs a command without this help conversation's environment (env -i, env -u)";
+  if (new RegExp(`(?:^|[\\s;&|(\`])unset(?:$|\\s)`, "u").test(command)) return "it takes variables off this help conversation's environment (unset)";
+  const words = command.split(/[\s;&|]+/u).map(unquoted).filter(Boolean);
+  if (words.some((w) => /[\\/]strom(?:\.cmd|\.ps1)?$/u.test(w))) return "it runs a strom by its path — here strom is run by its name alone";
+  if (words.some((w) => /^(?:node|nodejs|tsx|bun|deno|npx)(?:\.exe)?$/iu.test(w.split(/[\\/]/u).pop() ?? "")) && words.some((w) => /(?:^|[\\/])cli\.[cm]?[jt]s$|^strom-research(?:@|$)/u.test(w)))
+    return "it runs strom's code round its own command — here strom is run by its name alone";
+  return undefined;
+}
+
+/** The refusal strom's hook gives a help conversation's agent for a command helpCircumvents names. */
+export function helpCircumventRefusal(why: string): string {
+  return `Not in a help conversation (strom ask): ${why}. It only reads and explains — run strom by its name (what writes is refused here); give the user the exact command to run in their own terminal.`;
 }
 
 /** The folder of the strom running now (its package: dist/ and assets/ installed, src/ from the sources). */

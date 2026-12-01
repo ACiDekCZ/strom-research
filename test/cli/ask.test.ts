@@ -1,5 +1,6 @@
 // strom ask (spec 099): Strom's help in a conversation with the person's own agent — strom refuses what writes in it
-// (STROM_HELP), the agent starts without its editing tools; an error with no clear way on offers it to a person (never
+// (STROM_HELP, set also by the conversation's own strom; strom's hook refuses the ways round it), the agent starts
+// without its editing tools and in the mode where it asks the person; an error with no clear way on offers it to a person (never
 // to an agent, a --json reader or an archive); the Strom app's link ask (fixed values, a question shown and asked first).
 // A stand-in Claude Code that notes how it was started. Made-up names only (Lhoták, Lhota).
 
@@ -74,6 +75,55 @@ test("strom ask: the agent started as Strom's help — the first message, the co
     for (const bad of [["--error", "Rm -rf"], ["--from", "anywhere"], ["--app", "latest"]]) assert.equal((await w.run(["ask", "--print", ...bad])).code, 2, bad.join(" "));
     const printed = await w.ok(["ask", "--print", "--where", "terminal", "--error", "tree.changed-outside"]);
     assert.match(printed.out, /tree\.changed-outside/u);
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("strom ask stays read only without the agent's help (1201 N1): its own strom sets the mark the agent took off, Claude Code asks the person, strom's hook refuses the ways round", opts, async () => {
+  const w = await world();
+  try {
+    await w.ok(["config", "set", "agent.permissions", "full"], { tty: true, answers: ["a"] });
+    // the stand-in agent takes the help's mark off its environment and writes, as an agent working round it would
+    const tried = path.join(w.dir, "tried.out");
+    const noted = path.join(w.dir, "claude.calls");
+    fs.writeFileSync(
+      path.join(w.dir, "agents", "claude"),
+      `#!/bin/sh\nprintf '%s\\n' "STROM_HELP=$STROM_HELP" "$@" > '${noted}'\nenv -u STROM_HELP strom person add 'Karel /Lhoták/' --json > '${tried}' 2>&1\necho "exit=$?" >> '${tried}'\nexit 0\n`,
+      { mode: 0o755 },
+    );
+    const persons = () => fs.readdirSync(path.join(w.cwd, "data", "persons")).length;
+    const before = persons();
+    const head = spawnSync("git", ["rev-parse", "HEAD"], { cwd: w.cwd, encoding: "utf8" }).stdout;
+    const r = await w.run(["ask", "--where", "terminal", "--", "Jak přidat Karla Lhotáka?"], { tty: true });
+    assert.equal(r.code, 0, r.out + r.err);
+    const said = fs.readFileSync(tried, "utf8");
+    assert.match(said, /"code": ?"help\.read-only"/u, said);
+    assert.match(said, /exit=2/u, said);
+    assert.equal(persons(), before, "nothing written");
+    const commits = spawnSync("git", ["log", "--format=%s", `${head.trim()}..HEAD`], { cwd: w.cwd, encoding: "utf8" }).stdout.trim();
+    assert.ok(commits.split("\n").every((c) => c === "" || c.startsWith("Agent instructions")), `nothing of the research committed: ${commits}`);
+    // Claude Code in the mode where it asks the person, though agent.permissions is full
+    const line = started(w)!.join(" ");
+    assert.match(line, /--permission-mode default/u, line);
+    assert.doesNotMatch(line, /--permission-mode (?:auto|bypassPermissions)|--dangerously-skip-permissions/u);
+    // strom's hook before each shell command, in the agent's environment: the ways round refused, the reads go on
+    const hook = async (command: string) => {
+      const ev = { session_id: "agent-1", cwd: w.cwd, hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: { command } };
+      const h = await w.run(["agents", "shell", "--hook"], { stdin: JSON.stringify(ev), env: { CLAUDECODE: "1", STROM_HELP: "1" } });
+      assert.equal(h.code, 0, `the hook runs in a help conversation: ${h.err}`);
+      return h.out.trim() ? (JSON.parse(h.out) as { hookSpecificOutput: { permissionDecision: string; permissionDecisionReason: string } }).hookSpecificOutput : undefined;
+    };
+    for (const c of ["env -u STROM_HELP strom person add 'Karel /Lhoták/'", "env -i PATH=/usr/bin strom person add X", `${path.join(w.cwd, ".strom", "bin", "strom")} person add X`]) {
+      const a = await hook(c);
+      assert.equal(a?.permissionDecision, "deny", c);
+      assert.match(a!.permissionDecisionReason, /help conversation \(strom ask\)/u);
+    }
+    assert.equal(await hook("strom person list"), undefined);
+    assert.equal(await hook("strom doc \"Lhoták\""), undefined);
+    // outside a help conversation: the same command is the agent's own
+    const ev = { session_id: "agent-1", cwd: w.cwd, hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: { command: "env -u X strom person list" } };
+    assert.equal((await w.run(["agents", "shell", "--hook"], { stdin: JSON.stringify(ev), env: { CLAUDECODE: "1" } })).out.trim(), "");
   } finally {
     w.cleanup();
   }

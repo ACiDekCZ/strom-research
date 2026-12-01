@@ -5,8 +5,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import "../../src/commands/index.ts";
 import { commands } from "../../src/cli/registry.ts";
-import { ASK_FROM, ERROR_CODE, HELP_ENV, HELP_READS, REPOS, helpGuideText, helpMayRun, inHelp, refuseInHelp } from "../../src/core/helpmode.ts";
-import { HELP_DISALLOWED, conversationArgs } from "../../src/agents/launch.ts";
+import { ASK_FROM, ERROR_CODE, HELP_ENV, HELP_READS, REPOS, helpCircumvents, helpGuideText, helpMayRun, inHelp, refuseInHelp } from "../../src/core/helpmode.ts";
+import { HELP_DISALLOWED, HELP_MODE, conversationArgs } from "../../src/agents/launch.ts";
 import { helpKickoff } from "../../src/commands/start.ts";
 import { UsageError } from "../../src/core/errors.ts";
 
@@ -74,6 +74,73 @@ test("a help conversation's agent: Claude Code without its editing tools and wit
   assert.ok(!conversationArgs("antigravity", base).includes("--dangerously-skip-permissions"));
   assert.ok(!conversationArgs("opencode", base).includes("--auto"));
   assert.ok(!conversationArgs("grok", base).includes("--always-approve"));
+});
+
+test("a help conversation's agent asks the person about what its rules do not allow: never its own review, whatever agent.permissions (1201 N1)", () => {
+  const base = { kickoff: "k", settingsFile: "/t/s.json", root: "/t", help: { code: "/opt/strom" } };
+  for (const level of ["ask", "auto", "full"] as const) {
+    const claude = conversationArgs("claude", { ...base, level });
+    const modes = claude.flatMap((a, i) => (a === "--permission-mode" ? [claude[i + 1]] : []));
+    assert.deepEqual(modes, [HELP_MODE[1]], `${level}: ${claude.join(" ")}`);
+    assert.ok(!claude.includes("--dangerously-skip-permissions"));
+    const grok = conversationArgs("grok", { ...base, level });
+    assert.ok(!grok.includes("--permission-mode") && !grok.includes("--always-approve"), `${level}: ${grok.join(" ")}`);
+  }
+  // outside a help conversation as before
+  assert.ok(conversationArgs("claude", { kickoff: "k", settingsFile: "/t/s.json", root: "/t", level: "auto" }).join(" ").includes("--permission-mode auto"));
+});
+
+test("refused in a help conversation: the message says not allowed there (1201 N3); the agent's hooks of the tree pass", () => {
+  const env = { [HELP_ENV]: "1" };
+  assert.throws(
+    () => refuseInHelp(env, ["person", "add"], { writes: true, dryRun: false }),
+    (e: unknown) => e instanceof UsageError && /^strom person add: not allowed in a help conversation \(strom ask\) — it only reads and explains$/u.test(e.message),
+  );
+  refuseInHelp(env, ["agents", "shell"], { writes: false, dryRun: false, options: ["hook"], hook: true });
+  assert.throws(() => refuseInHelp(env, ["agents", "shell"], { writes: false, dryRun: false }), UsageError);
+});
+
+test("a command that would take the help's mark off or run strom round its own: named; the reads of any script pass (1201 N1)", () => {
+  for (const c of [
+    "env -u STROM_HELP strom person add 'Karel /Lhoták/'",
+    "env -i PATH=/usr/local/bin:/usr/bin strom task add 'Lhota' --level 1",
+    "env -i strom person add X",
+    "env PATH=/usr/bin -u STROM_HELP strom person add X",
+    "env - strom person add X",
+    "env --ignore-environment strom person add X",
+    "STROM_HELP=0 strom person add X",
+    "strom_help=1; export -n STROM_HELP; strom person add X",
+    "unset STROM_HELP && strom person add X",
+    "cd /t; unset X; strom person add X",
+    "bash -c 'env -u STROM_HELP strom person add X'",
+    ".strom/bin/strom person add X",
+    "'/Users/lhotak/.local/bin/strom' person add X",
+    "C:\\Users\\Lhoták\\.strom\\bin\\strom.cmd person add X",
+    "node /opt/strom/dist/cli.js person add X",
+    "/usr/local/bin/node \"/Users/lhoták/strom/src/cli.ts\" person add X",
+    "npx strom-research person add X",
+    "npx strom-research@1.39.0 person add X",
+  ])
+    assert.ok(helpCircumvents(c), c);
+  for (const c of [
+    "strom person list",
+    "strom person show P0001 --json | head -40",
+    "strom doc tree.changed-outside",
+    "strom doc \"Lhoták rodina\"",
+    "strom doc 家族",
+    "strom person add 'Karel /Lhoták/' --dry-run",
+    "ls -la notes",
+    "grep -rn environment notes",
+    "printenv PATH",
+    "echo $HOME",
+    "cat notes/Lhota.md",
+    "git log --oneline -5",
+    "node --version",
+  ])
+    assert.equal(helpCircumvents(c), undefined, c);
+  // decomposed input reads the same (NFD: a word's edge of any script)
+  assert.ok(helpCircumvents("Lhota\u0301k=1 env -u STROM_HELP strom person add X"));
+  assert.equal(helpCircumvents("strom doc \"Lhota\u0301k\""), undefined);
 });
 
 test("the first message of a help conversation: what the person brings, each part only when given; codes and places are fixed shapes", () => {

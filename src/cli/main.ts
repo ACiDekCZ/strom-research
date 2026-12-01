@@ -313,7 +313,7 @@ async function mainOf(argv: string[], io: IO, env: Env, cwd: string): Promise<nu
     // passed Codex's), so they are a second layer and strom the first
     if (def.refusesFirst) def.refusesFirst(ctx, { args: parsed.positionals, opts: v });
     // a help conversation (strom ask) reads only: strom refuses the rest itself, whatever the agent's permissions
-    refuseInHelp(env, def.path, { writes: def.writes === true, dryRun: v["dry-run"] === true, options: Object.keys(v).filter((k) => v[k] !== undefined && v[k] !== false) });
+    refuseInHelp(env, def.path, { writes: def.writes === true, dryRun: v["dry-run"] === true, options: Object.keys(v).filter((k) => v[k] !== undefined && v[k] !== false), hook: hookCall });
     if (def.person && isAgent(env) && !def.agentMay?.check(ctx, { args: parsed.positionals, opts: v })) {
       const said = (def.options ?? []).flatMap((o) => (v[o.name] === undefined || v[o.name] === false ? [] : o.type === "boolean" ? [`--${o.name}`] : [`--${o.name}`, String(v[o.name])]));
       ctx.requireHuman(def.person, ["strom", ...def.path, ...[...parsed.positionals, ...said].map(shellArg)].join(" "), def.path[0]!, undefined, { window: false });
