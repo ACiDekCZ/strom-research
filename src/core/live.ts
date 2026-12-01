@@ -1132,7 +1132,7 @@ import { autoTidy } from "./tidy.ts";
 import { askPhoneOn, endPhoneLater, pairCode, pairUrl, phoneConfig, phoneProbe, phoneRunning, phoneState, phoneSummary, phoneTestPortRefused, phoneTestYesHint, removePhone, restorePhone, revivePhone, stopPhone, type PairedPhone } from "./phone.ts";
 import { qrSvg } from "./qr.ts";
 import { clientOfDevice, deviceEvents, deviceName, devicePairCode, devicePairNow, devicePairShown, devicePairUrl, deviceRows, devicesList, devicesOn, hostOf, removeDevice, renameDevice, restoreDevice, type Device, type DeviceRow } from "./devices.ts";
-import { deviceAppState, ensureDeviceApp, noteDeviceAppSource, noteDeviceAppVersion } from "./deviceapp.ts";
+import { deviceAppState, ensureDeviceApp, noteDeviceAppSource, deviceAppVersionKnown, noteDeviceAppVersion } from "./deviceapp.ts";
 import { localName } from "./device-gateway.ts";
 import { diskVersion, lastingLauncher, stromLauncher } from "./self.ts";
 import { watchInbox } from "./inboxwatch.ts";
@@ -3892,16 +3892,23 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
   let lastAsked = Date.now();
   // the version the app says on any request with the secret (not only GET /phone, its devices' overview): a newer one
   // than noted — the copy of the app for the devices made sure of at once (each origin and version looked at once per
-  // bridge: nothing read for it on the requests after)
+  // bridge once it is noted: nothing read for it on the requests after; with the devices off, or the note not written,
+  // looked at again a minute later — the devices turned on since, a full disk freed)
   const appSaid = new Set<string>();
+  let appNotYet = 0;
   const appSays = (origin: string, said: string | undefined) => {
     if (!said) return;
     const key = `${origin} ${said}`;
-    if (appSaid.has(key)) return;
+    if (appSaid.has(key) || Date.now() - appNotYet < 60_000) return;
+    const on = devicesOn(env);
+    const noted = on && noteDeviceAppVersion(env, origin, said);
+    if (!noted && (!on || !deviceAppVersionKnown(env, origin, said))) {
+      appNotYet = Date.now();
+      return;
+    }
     if (appSaid.size >= 64) appSaid.clear();
     appSaid.add(key);
-    if (!devicesOn(env)) return;
-    if (noteDeviceAppVersion(env, origin, said) && phoneConfig(env).on) void ensureDeviceApp(env);
+    if (noted && phoneConfig(env).on) void ensureDeviceApp(env);
   };
   // the trees for the app made last, one for each variant (core/liveged.ts gedVariant: the app's version, the links, the
   // images' settings…), the newest GEDS_KEPT; each kept on disk as well (.strom/cache/live-ged), for the next bridge

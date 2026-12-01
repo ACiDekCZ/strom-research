@@ -121,19 +121,36 @@ export function noteDeviceAppVersion(env: Env, origin: string | undefined, appVe
     if (!origin || !isStromAppOrigin(origin)) return false;
     const v = appVersion?.trim();
     if (!v || !isAppVersion(v)) return false;
-    const newer = (n: DeviceAppNote) => {
-      const s = n.source;
-      if (s && s.origin !== origin) return false;
-      return !s?.appVersion || !isAppVersion(s.appVersion) || compareVersions(v, s.appVersion) > 0;
-    };
-    if (!newer(readNote(env))) return false;
+    if (!newerThanNoted(readNote(env), origin, v)) return false;
     let noted = false;
     writeNote(env, (n) => {
-      if (!newer(n)) return undefined;
+      if (!newerThanNoted(n, origin, v)) return undefined;
       noted = true;
       return { ...n, source: { origin, appVersion: v, at: new Date(clock()).toISOString() } };
     });
     return noted;
+  } catch {
+    return false;
+  }
+}
+
+/** The version is the origin's noted and newer than the one noted (none noted: this origin's whatever it says). */
+function newerThanNoted(n: DeviceAppNote, origin: string, v: string): boolean {
+  const s = n.source;
+  if (s && s.origin !== origin) return false;
+  return !s?.appVersion || !isAppVersion(s.appVersion) || compareVersions(v, s.appVersion) > 0;
+}
+
+/**
+ * Nothing of the version the app says is left to note (noteDeviceAppVersion would note nothing): not the app's origin,
+ * no version, another origin's copy, or one as new noted already. False where it is to be noted still — a note not
+ * written (a full disk, its lock held) is tried again on the next request. Never throws.
+ */
+export function deviceAppVersionKnown(env: Env, origin: string | undefined, appVersion: string | undefined): boolean {
+  try {
+    const v = appVersion?.trim();
+    if (!origin || !isStromAppOrigin(origin) || !v || !isAppVersion(v)) return true;
+    return !newerThanNoted(readNote(env), origin, v);
   } catch {
     return false;
   }

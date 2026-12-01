@@ -12,7 +12,7 @@ import os from "node:os";
 import path from "node:path";
 import type { AddressInfo } from "node:net";
 import { acquireLock } from "../../src/core/lock.ts";
-import { deviceAppFiles, deviceAppRoot, deviceAppSource, deviceAppState, DEVICE_APP_BEHIND_MS, DEVICE_APP_EVERY_MS, ensureDeviceApp, ICON_MAX, INDEX_MAX, noteDeviceAppSource, noteDeviceAppVersion } from "../../src/core/deviceapp.ts";
+import { deviceAppFiles, deviceAppRoot, deviceAppSource, deviceAppState, DEVICE_APP_BEHIND_MS, DEVICE_APP_EVERY_MS, ensureDeviceApp, ICON_MAX, INDEX_MAX, noteDeviceAppSource, noteDeviceAppVersion, deviceAppVersionKnown } from "../../src/core/deviceapp.ts";
 import { appVersionOf } from "../../src/core/live.ts";
 import { Settings } from "../../src/core/config.ts";
 import { APP_DEVICE_MODE, APP_DEVICE_MODE_BETA, deviceAppServable, STROM_APP_BETA_URL, STROM_APP_URL } from "../../src/core/stromapp.ts";
@@ -605,12 +605,19 @@ test("the computer's app says a newer version on any request to the bridge (not 
       [s.origin, "3.35.0-beta.1"],
       [s.origin, "3.34.9"],
       ["https://stromapp.info", "3.36.0"],
-    ] as const) assert.equal(noteDeviceAppVersion(w.env, origin, v, () => T0 + 1000), false, `${origin} ${v}`);
+    ] as const) {
+      assert.equal(noteDeviceAppVersion(w.env, origin, v, () => T0 + 1000), false, `${origin} ${v}`);
+      // nothing left to note of it: the bridge looks at it no more
+      assert.equal(deviceAppVersionKnown(w.env, origin, v), true, `${origin} ${v}`);
+    }
+    // a newer one not noted yet (its note not written: a full disk): still to note, the bridge asks again
+    assert.equal(deviceAppVersionKnown(w.env, s.origin, "3.35.0-beta.2"), false);
     assert.deepEqual(note().source, { origin: s.origin, appVersion: "3.35.0-beta.1", at: new Date(T0).toISOString() });
     // the app on the computer at beta.2 (a /status of it): noted, the site asked at once with its ETag — the new copy
     app(s, "3.35.0-beta.2", { etag: '"b2"' });
     const t1 = T0 + 3600_000;
     assert.equal(noteDeviceAppVersion(w.env, s.origin, " 3.35.0-beta.2 ", () => t1), true);
+    assert.equal(deviceAppVersionKnown(w.env, s.origin, "3.35.0-beta.2"), true);
     assert.deepEqual(note().source, { origin: s.origin, appVersion: "3.35.0-beta.2", at: new Date(t1).toISOString() });
     const asked = index().length;
     assert.deepEqual(await ensureDeviceApp(w.env, { now: () => t1 }), { result: "fetched", version: "3.35.0-beta.2" });
