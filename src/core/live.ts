@@ -1127,7 +1127,7 @@ import { autoTidy } from "./tidy.ts";
 import { askPhoneOn, endPhoneLater, pairCode, pairUrl, phoneConfig, phoneProbe, phoneRunning, phoneState, phoneSummary, phoneTestPortRefused, phoneTestYesHint, removePhone, restorePhone, revivePhone, stopPhone, type PairedPhone } from "./phone.ts";
 import { qrSvg } from "./qr.ts";
 import { clientOfDevice, deviceEvents, deviceName, devicePairCode, devicePairNow, devicePairShown, devicePairUrl, deviceRows, devicesList, devicesOn, hostOf, removeDevice, renameDevice, restoreDevice, type Device, type DeviceRow } from "./devices.ts";
-import { deviceAppState, ensureDeviceApp, noteDeviceAppSource } from "./deviceapp.ts";
+import { deviceAppState, ensureDeviceApp, noteDeviceAppSource, noteDeviceAppVersion } from "./deviceapp.ts";
 import { localName } from "./device-gateway.ts";
 import { diskVersion, lastingLauncher, stromLauncher } from "./self.ts";
 import { watchInbox } from "./inboxwatch.ts";
@@ -3474,10 +3474,18 @@ function accepts(tree: Tree, settings: Settings, env: Env, seen?: ReadingsSeen):
  * The version of the Strom app that asks (the app's spec docs/ZADANI_VYZKUM_app-vstup-dat.md, "Verze aplikace pro
  * most"): its header X-Strom-App-Version, else ?app=<version> (an EventSource sends no header of its own) — so what the
  * bridge writes goes by the app that reads it, two windows of two versions each their own. None: the app's version
- * strom was given (STROM_APP_VERSION, strom.version), else unknown.
+ * strom was given (STROM_APP_VERSION, strom.version) where it is a version of the app, else unknown (never throws).
  */
 export function appVersionOf(req: { url?: string | undefined; headers: http.IncomingHttpHeaders }, settings: Settings): string | undefined {
-  return saidAppVersion(req) ?? settings.stromVersion();
+  const said = saidAppVersion(req);
+  if (said) return said;
+  try {
+    const given = settings.stromVersion()?.trim();
+    return given && isAppVersion(given) ? given : undefined;
+  } catch {
+    // a setting that is no version (refused by the config): unknown, never what it says
+    return undefined;
+  }
 }
 
 /** The version the request itself says the app is (X-Strom-App-Version, else ?app=), only a version of the app; else none. */
@@ -3877,6 +3885,19 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
   const pollMs = Number(env.STROM_LIVE_POLL_MS ?? 2000);
   const streams = new Set<http.ServerResponse>();
   let lastAsked = Date.now();
+  // the version the app says on any request with the secret (not only GET /phone, its devices' overview): a newer one
+  // than noted — the copy of the app for the devices made sure of at once (each origin and version looked at once per
+  // bridge: nothing read for it on the requests after)
+  const appSaid = new Set<string>();
+  const appSays = (origin: string, said: string | undefined) => {
+    if (!said) return;
+    const key = `${origin} ${said}`;
+    if (appSaid.has(key)) return;
+    if (appSaid.size >= 64) appSaid.clear();
+    appSaid.add(key);
+    if (!devicesOn(env)) return;
+    if (noteDeviceAppVersion(env, origin, said) && phoneConfig(env).on) void ensureDeviceApp(env);
+  };
   // the trees for the app made last, one for each variant (core/liveged.ts gedVariant: the app's version, the links, the
   // images' settings…), the newest GEDS_KEPT; each kept on disk as well (.strom/cache/live-ged), for the next bridge
   const geds = new Map<string, GedMade>();
@@ -4514,6 +4535,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     }
     const origin = allowedOrigin(req.headers.origin);
     const version = appVersionOf(req, new Settings(env, {}));
+    if (t === token && origin) appSays(origin, saidAppVersion(req));
     // what the app sends may change what /status says without a commit (a send waiting, a reading, a batch): made again
     // (what only reads, though asked by POST: the images of the tree's file, what the research has of files)
     const onlyReads = req.method === "POST" && (what === "images" || (what === "media" && sub === "known"));

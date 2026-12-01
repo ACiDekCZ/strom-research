@@ -12,7 +12,9 @@ import os from "node:os";
 import path from "node:path";
 import type { AddressInfo } from "node:net";
 import { acquireLock } from "../../src/core/lock.ts";
-import { deviceAppFiles, deviceAppRoot, deviceAppSource, deviceAppState, DEVICE_APP_BEHIND_MS, DEVICE_APP_EVERY_MS, ensureDeviceApp, ICON_MAX, INDEX_MAX, noteDeviceAppSource } from "../../src/core/deviceapp.ts";
+import { deviceAppFiles, deviceAppRoot, deviceAppSource, deviceAppState, DEVICE_APP_BEHIND_MS, DEVICE_APP_EVERY_MS, ensureDeviceApp, ICON_MAX, INDEX_MAX, noteDeviceAppSource, noteDeviceAppVersion } from "../../src/core/deviceapp.ts";
+import { appVersionOf } from "../../src/core/live.ts";
+import { Settings } from "../../src/core/config.ts";
 import { APP_DEVICE_MODE, APP_DEVICE_MODE_BETA, deviceAppServable, STROM_APP_BETA_URL, STROM_APP_URL } from "../../src/core/stromapp.ts";
 import { servable } from "../../src/core/device-gateway.ts";
 
@@ -580,5 +582,121 @@ test("a copy under a gate no version passes yet (APP_DEVICE_MODE pending, not th
   } finally {
     w.done();
     await s.close();
+  }
+});
+
+test("the computer's app says a newer version on any request to the bridge (not only the devices' overview): noted — of the app's origin alone, a version alone, newer alone, the overview's origin kept — and the site asked at once", async () => {
+  const s = await site();
+  const w = world(s.origin);
+  const note = () => JSON.parse(fs.readFileSync(path.join(w.env.STROM_CONFIG_DIR!, "device-app.json"), "utf8"));
+  const index = () => s.requests.filter((r) => r.path === "/run/index.html");
+  try {
+    app(s, "3.35.0-beta.1", { etag: '"b1"' });
+    noteDeviceAppSource(w.env, s.origin, "3.35.0-beta.1", () => T0);
+    assert.deepEqual(await ensureDeviceApp(w.env, { now: () => T0 }), { result: "fetched", version: "3.35.0-beta.1" });
+    // nothing noted: another origin, no origin, not a version, the same version, an older one
+    for (const [origin, v] of [
+      ["https://evil.example", "3.35.0-beta.2"],
+      [undefined, "3.35.0-beta.2"],
+      [s.origin, "nonsense"],
+      [s.origin, "3.35.0-beta.2; drop"],
+      [s.origin, ""],
+      [s.origin, undefined],
+      [s.origin, "3.35.0-beta.1"],
+      [s.origin, "3.34.9"],
+      ["https://stromapp.info", "3.36.0"],
+    ] as const) assert.equal(noteDeviceAppVersion(w.env, origin, v, () => T0 + 1000), false, `${origin} ${v}`);
+    assert.deepEqual(note().source, { origin: s.origin, appVersion: "3.35.0-beta.1", at: new Date(T0).toISOString() });
+    // the app on the computer at beta.2 (a /status of it): noted, the site asked at once with its ETag — the new copy
+    app(s, "3.35.0-beta.2", { etag: '"b2"' });
+    const t1 = T0 + 3600_000;
+    assert.equal(noteDeviceAppVersion(w.env, s.origin, " 3.35.0-beta.2 ", () => t1), true);
+    assert.deepEqual(note().source, { origin: s.origin, appVersion: "3.35.0-beta.2", at: new Date(t1).toISOString() });
+    const asked = index().length;
+    assert.deepEqual(await ensureDeviceApp(w.env, { now: () => t1 }), { result: "fetched", version: "3.35.0-beta.2" });
+    assert.equal(index().length, asked + 1);
+    assert.equal(index().at(-1)!.headers["if-none-match"], '"b1"');
+    assert.equal(deviceAppFiles(w.env)?.version, "3.35.0-beta.2");
+    // an older window of the same app left open: changes nothing
+    assert.equal(noteDeviceAppVersion(w.env, s.origin, "3.35.0-beta.1", () => t1 + 1000), false);
+    // none noted yet (the overview never opened): this origin and version
+    fs.rmSync(path.join(w.env.STROM_CONFIG_DIR!, "device-app.json"));
+    assert.equal(noteDeviceAppVersion(w.env, s.origin, "3.35.0", () => t1), true);
+    assert.deepEqual(note().source, { origin: s.origin, appVersion: "3.35.0", at: new Date(t1).toISOString() });
+  } finally {
+    w.done();
+    await s.close();
+  }
+});
+
+test("the gateway started (strom updated, its server started again): the site asked at once with its ETag — a copy older than a day or younger; again only after DEVICE_APP_BEHIND_MS however often it starts", async () => {
+  const s = await site();
+  const w = world(s.origin);
+  const index = () => s.requests.filter((r) => r.path === "/run/index.html");
+  try {
+    app(s, "3.40.0", { etag: '"v340"' });
+    assert.deepEqual(await ensureDeviceApp(w.env, { now: () => T0 }), { result: "fetched", version: "3.40.0" });
+    // younger than a day: without the start — fresh, not one request; started — asked, 304, kept
+    for (const age of [3600_000, DAY + 3600_000]) {
+      const checked = JSON.parse(fs.readFileSync(path.join(w.env.STROM_CONFIG_DIR!, "device-app.json"), "utf8")).checkedAt;
+      const t = Date.parse(checked) + age;
+      const before = s.requests.length;
+      if (age < DAY) {
+        assert.deepEqual(await ensureDeviceApp(w.env, { now: () => t }), { result: "fresh", version: "3.40.0" });
+        assert.equal(s.requests.length, before);
+      }
+      assert.deepEqual(await ensureDeviceApp(w.env, { now: () => t, start: true }), { result: "unchanged", version: "3.40.0" }, `checked ${age / 3600_000} h before`);
+      assert.equal(s.requests.length, before + 1, "the index alone");
+      assert.equal(index().at(-1)!.headers["if-none-match"], '"v340"');
+      // started again and again (a server that ends at once): not asked before DEVICE_APP_BEHIND_MS
+      for (const later of [1000, 60_000, DEVICE_APP_BEHIND_MS - 1]) assert.deepEqual(await ensureDeviceApp(w.env, { now: () => t + later, start: true }), { result: "fresh", version: "3.40.0" });
+      assert.equal(s.requests.length, before + 1);
+    }
+    // the new app out by the next start: downloaded
+    app(s, "3.41.0", { etag: '"v341"' });
+    const checked = Date.parse(JSON.parse(fs.readFileSync(path.join(w.env.STROM_CONFIG_DIR!, "device-app.json"), "utf8")).checkedAt);
+    assert.deepEqual(await ensureDeviceApp(w.env, { now: () => checked + DEVICE_APP_BEHIND_MS, start: true }), { result: "fetched", version: "3.41.0" });
+  } finally {
+    w.done();
+    await s.close();
+  }
+});
+
+test("nothing new: within a day not one request more — the same version said on every request, an older one, the gateway's every minute", async () => {
+  const s = await site();
+  const w = world(s.origin);
+  try {
+    app(s, "3.40.0", { etag: '"v340"' });
+    noteDeviceAppSource(w.env, s.origin, "3.40.0", () => T0);
+    assert.deepEqual(await ensureDeviceApp(w.env, { now: () => T0 }), { result: "fetched", version: "3.40.0" });
+    const before = s.requests.length;
+    for (let t = T0 + 60_000; t < T0 + DAY; t += 3600_000) {
+      assert.equal(noteDeviceAppVersion(w.env, s.origin, "3.40.0", () => t), false);
+      assert.equal(noteDeviceAppVersion(w.env, s.origin, "3.39.0", () => t), false);
+      assert.deepEqual(await ensureDeviceApp(w.env, { now: () => t }), { result: "fresh", version: "3.40.0" });
+    }
+    assert.equal(s.requests.length, before);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(w.env.STROM_CONFIG_DIR!, "device-app.json"), "utf8")).sought, undefined);
+    // after a day: asked once, 304
+    assert.deepEqual(await ensureDeviceApp(w.env, { now: () => T0 + DAY }), { result: "unchanged", version: "3.40.0" });
+    assert.equal(s.requests.length, before + 1);
+  } finally {
+    w.done();
+    await s.close();
+  }
+});
+
+test("the version of the app the bridge goes by: said by the request (a version alone), else the one strom was given — never anything that is no version", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "strom-appversion-"));
+  try {
+    const env = { HOME: dir, STROM_CONFIG_DIR: path.join(dir, "config") };
+    const settings = (v?: string) => new Settings(v === undefined ? env : { ...env, STROM_APP_VERSION: v }, {});
+    assert.equal(appVersionOf({ headers: { "x-strom-app-version": "3.35.0-beta.2" } }, settings("3.30.0")), "3.35.0-beta.2");
+    assert.equal(appVersionOf({ url: "/t/events?app=3.35.0", headers: {} }, settings()), "3.35.0");
+    assert.equal(appVersionOf({ headers: { "x-strom-app-version": "nonsense" } }, settings("3.30.0")), "3.30.0");
+    for (const v of ["nonsense", "3.30", "3.30.0 beta", "<b>", ""]) assert.equal(appVersionOf({ headers: { "x-strom-app-version": "x" } }, settings(v)), undefined, v);
+    assert.equal(appVersionOf({ headers: {} }, settings()), undefined);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
   }
 });
