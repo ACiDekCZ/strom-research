@@ -77,8 +77,9 @@ mentions strom, a family tree or the Strom app.
    directly, never clicking through a series of pages. An archive only a
    person's browser goes to: strom's way is Claude in Chrome (strom's hook
    before each page), or Codex's browser in the terminal (its \`js\` tool)
-   once the person confirmed strom's hooks in Codex — another browser or
-   computer use (the ChatGPT app's among them) strom does not watch:
+   once the person confirmed strom's hooks in Codex and its browser plugin
+   has its skill in the terminal — another browser or computer use (the
+   ChatGPT app's among them) strom does not watch:
    never of your own accord, only on the person's explicit request (said
    once: strom does not watch it; the archive's terms); the person saves
    its images by hand (\`strom task wait … --images\`), or, allowed

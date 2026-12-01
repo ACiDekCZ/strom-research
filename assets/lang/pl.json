@@ -3793,7 +3793,7 @@
   "ui.doc.browser.codexaddons": " · w rozmowie z Codexem w terminalu: tak; praca samodzielna (strom run) bez własnych dodatków agenta (agent.addons): nie – skany zapisuje się wtedy ręcznie",
   "ui.doc.desktop": "przeglądarka aplikacji desktopowych",
   "ui.doc.desktop.claude": "wbudowanej przeglądarki aplikacji Claude strom pilnuje jak Claude in Chrome, ale jej nie poleca; computer use aplikacji Claude strom nie pilnuje",
-  "ui.doc.desktop.codex": "przeglądarki aplikacji ChatGPT (Codex) strom nie pilnuje (działa przez chmurę ChatGPT, o stronach decyduje sam ChatGPT); Codex w terminalu: jego przeglądarki strom pilnuje według adresów w jego kodzie, gdy hooki stroma są potwierdzone w Codexie; computer use strom nie pilnuje",
+  "ui.doc.desktop.codex": "przeglądarki aplikacji ChatGPT (Codex) strom nie pilnuje (działa przez chmurę ChatGPT, o stronach decyduje sam ChatGPT); Codex w terminalu: jego przeglądarki strom pilnuje według adresów w jego kodzie, gdy hooki stroma są potwierdzone w Codexie, a wtyczka przeglądarki ma w terminalu swój skill; computer use strom nie pilnuje",
   "ui.doc.chatgptapp": "aplikacja ChatGPT",
   "ui.doc.chatgptapp.browser": "przeglądarki strom nie pilnuje (działa przez chmurę ChatGPT), o stronach decyduje okno dialogowe ChatGPT",
   "ui.doc.chatgptapp.advice": "w oknie ChatGPT „przeglądarka w chmurze” dla archiwum z ograniczeniami: odmówić; nigdy nie zezwalać na dostęp do wszystkich odpowiednich stron (strom doc R12)",

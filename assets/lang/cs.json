@@ -3793,7 +3793,7 @@
   "ui.doc.browser.codexaddons": " · v rozhovoru s Codexem v terminálu ano; samostatná práce (strom run) bez osobních doplňků agenta (agent.addons) ne – snímky se pak ukládají ručně",
   "ui.doc.desktop": "prohlížeč desktopových aplikací",
   "ui.doc.desktop.claude": "vestavěný prohlížeč aplikace Claude strom hlídá jako Claude in Chrome, ale nedoporučuje ho; computer use aplikace Claude strom nehlídá",
-  "ui.doc.desktop.codex": "prohlížeč aplikace ChatGPT (Codex) strom nehlídá (běží přes cloud ChatGPT, o webech rozhoduje ChatGPT sám); Codex v terminálu: jeho prohlížeč strom hlídá podle adres v jeho kódu, jakmile jsou hooky stromu v Codexu potvrzené; computer use strom nehlídá",
+  "ui.doc.desktop.codex": "prohlížeč aplikace ChatGPT (Codex) strom nehlídá (běží přes cloud ChatGPT, o webech rozhoduje ChatGPT sám); Codex v terminálu: jeho prohlížeč strom hlídá podle adres v jeho kódu, jakmile jsou hooky stromu v Codexu potvrzené a plugin prohlížeče má v terminálu svůj skill; computer use strom nehlídá",
   "ui.doc.chatgptapp": "aplikace ChatGPT",
   "ui.doc.chatgptapp.browser": "prohlížeč strom nehlídá (běží přes cloud ChatGPT), o webech rozhoduje dialog ChatGPT",
   "ui.doc.chatgptapp.advice": "u dialogu ChatGPT „cloudový prohlížeč“ k archivu s omezením zvolit „Zamítnout“; „Povolit přístup ke všem relevantním webům“ nevolit (strom doc R12)",

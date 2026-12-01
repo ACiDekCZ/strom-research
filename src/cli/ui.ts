@@ -3443,7 +3443,7 @@ export const UI = {
   "ui.doc.browser.codexaddons": " · in a conversation with Codex in the terminal: yes; working alone (strom run) without the agent's own add-ons (agent.addons): no – the images are then saved by hand",
   "ui.doc.desktop": "desktop apps' browser",
   "ui.doc.desktop.claude": "the built-in browser of the Claude app strom watches like Claude in Chrome, yet does not recommend it; computer use of the Claude app strom does not watch",
-  "ui.doc.desktop.codex": "the browser of the ChatGPT (Codex) app strom does not watch (it runs through ChatGPT's cloud; ChatGPT decides on the sites itself); Codex in the terminal: its browser strom watches by the addresses its code names, once strom's hooks are confirmed in Codex; computer use strom does not watch",
+  "ui.doc.desktop.codex": "the browser of the ChatGPT (Codex) app strom does not watch (it runs through ChatGPT's cloud; ChatGPT decides on the sites itself); Codex in the terminal: its browser strom watches by the addresses its code names, once strom's hooks are confirmed in Codex and its browser plugin has its skill in the terminal; computer use strom does not watch",
   "ui.doc.chatgptapp": "the ChatGPT app",
   "ui.doc.chatgptapp.browser": "strom does not watch its browser (it runs through ChatGPT's cloud); the sites are decided by ChatGPT's dialog",
   "ui.doc.chatgptapp.advice": "ChatGPT's “cloud browser” dialog for an archive with restrictions: “Deny”; allowing access to all relevant sites never (strom doc R12)",

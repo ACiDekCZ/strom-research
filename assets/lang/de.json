@@ -3793,7 +3793,7 @@
   "ui.doc.browser.codexaddons": " · im Gespräch mit Codex im Terminal: ja; selbstständiges Arbeiten (strom run) ohne die eigenen Erweiterungen des Agenten (agent.addons): nein – die Bilder werden dann von Hand gespeichert",
   "ui.doc.desktop": "Browser der Desktop-Apps",
   "ui.doc.desktop.claude": "den eingebauten Browser der App Claude überwacht strom wie Claude in Chrome, empfiehlt ihn aber nicht; Computer Use der App Claude überwacht strom nicht",
-  "ui.doc.desktop.codex": "den Browser der App ChatGPT (Codex) überwacht strom nicht (er läuft über die Cloud von ChatGPT, über Websites entscheidet ChatGPT selbst); Codex im Terminal: dessen Browser überwacht strom anhand der Adressen in seinem Code, sobald die Hooks von strom in Codex bestätigt sind; Computer Use überwacht strom nicht",
+  "ui.doc.desktop.codex": "den Browser der App ChatGPT (Codex) überwacht strom nicht (er läuft über die Cloud von ChatGPT, über Websites entscheidet ChatGPT selbst); Codex im Terminal: dessen Browser überwacht strom anhand der Adressen in seinem Code, sobald die Hooks von strom in Codex bestätigt sind und das Browser-Plugin im Terminal seinen Skill hat; Computer Use überwacht strom nicht",
   "ui.doc.chatgptapp": "App ChatGPT",
   "ui.doc.chatgptapp.browser": "ihren Browser überwacht strom nicht (er läuft über die Cloud von ChatGPT), über Websites entscheidet der Dialog von ChatGPT",
   "ui.doc.chatgptapp.advice": "beim Dialog „Cloud-Browser“ von ChatGPT zu einem Archiv mit Einschränkungen: ablehnen; Zugriff auf alle relevanten Websites nie erlauben (strom doc R12)",

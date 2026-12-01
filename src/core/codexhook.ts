@@ -346,8 +346,8 @@ export function codexBrowserSkill(env: Env): CodexBrowserSkill {
     const at = id.indexOf("@");
     const name = id.slice(0, at);
     const market = id.slice(at + 1);
-    // names from a file: never a way out of the cache
-    if (at < 1 || !market || [name, market].some((n) => n === "." || n === ".." || /[\/]/u.test(n))) continue;
+    // names from a file: never a way out of the cache — either separator, Windows' too
+    if (at < 1 || !market || [name, market].some((n) => n === "." || n === ".." || /[\\/]/u.test(n))) continue;
     for (const version of dirs(path.join(cache, market, name))) {
       const skills = path.join(cache, market, name, version, "skills");
       if (dirs(skills).some((skill) => fs.existsSync(path.join(skills, skill, "SKILL.md")))) return "skill";
