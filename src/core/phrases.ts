@@ -512,6 +512,7 @@ export const PHRASES = {
   "log.setting.value.gedcom.living.initials": "initials + birth year",
   "log.setting.value.gedcom.living.surname": "surname only",
   "log.setting.value.gedcom.living.hidden": "hide names",
+  "log.setting.value.gedcom.living.omit": "leave out the living",
   "log.setting.value.agent.browser.archives": "only for archives through the browser",
   "log.setting.value.agent.browser.always": "always",
   "log.image": "{name}, image {image}",

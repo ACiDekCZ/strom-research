@@ -6,8 +6,11 @@
 import { MONTHS, normalizeDate } from "../core/gdate.ts";
 import { clipChars } from "./lines.ts";
 
-/** The modes in the order every output names them (the Strom app's PrivacyMode: minimal = surname, anonymous = hidden). */
-export const LIVING_MODES = ["full", "initials", "surname", "hidden"] as const;
+/**
+ * The modes in the order every output names them (the Strom app's PrivacyMode: minimal = surname, anonymous = hidden;
+ * omit, spec 151 P2: the living not in the file at all).
+ */
+export const LIVING_MODES = ["full", "initials", "surname", "hidden", "omit"] as const;
 export type LivingMode = (typeof LIVING_MODES)[number];
 
 const MODE_ALIASES: Record<string, LivingMode> = { minimal: "surname", anonymous: "hidden" };
@@ -219,7 +222,8 @@ const FACT_TAGS = new Set([
  * were. The header says the mode and how many of the living it protects (1 _STROM_PRIVACY, 2 _LIVING) and never ties
  * the file to the research (_STROM_TREE, _STROM_HEAD, _STROM_LINKS, _STROM_ASOF).
  */
-export function protectGedcom(text: string, opts: ProtectOptions): { text: string; living: number; left: { events: number; sources: number } } {
+export function protectGedcom(text: string, opts: ProtectOptions): { text: string; living: number; left: { events: number; sources: number; persons: number; families: number } } {
+  if (opts.mode === "omit") return omitGedcom(text, opts.living);
   const records = rawRecords(text);
   const living = new Set(records.filter((r) => r.tag === "INDI" && r.xref && opts.living.has(r.xref)).map((r) => r.xref!));
   const citedBy = (rs: RawNode[]) => {
@@ -305,15 +309,100 @@ export function protectGedcom(text: string, opts: ProtectOptions): { text: strin
   }
   const citedAfter = citedBy(records);
   const kept = records.filter((r) => !(r.tag === "SOUR" && r.xref && citedBefore.has(r.xref) && !citedAfter.has(r.xref)));
-  const head = kept.find((r) => r.tag === "HEAD");
-  if (head) {
-    head.children = head.children.filter((c) => !["_STROM_TREE", "_STROM_HEAD", "_STROM_LINKS", "_STROM_ASOF", "_STROM_PRIVACY"].includes(c.tag));
-    const at = head.children.findIndex((c) => c.tag === "SOUR");
-    head.children.splice(at + 1, 0, node(1, "_STROM_PRIVACY", opts.mode, [node(2, "_LIVING", String(living.size))]));
-  }
+  markHead(kept, opts.mode, living.size);
   const lines: string[] = [];
   for (const r of kept) emit(r, lines);
-  return { text: `${lines.join("\n")}\n`, living: living.size, left: { events, sources: records.length - kept.length } };
+  return { text: `${lines.join("\n")}\n`, living: living.size, left: { events, sources: records.length - kept.length, persons: 0, families: 0 } };
+}
+
+/** Pointers to people or families of a family record: its partners and its children. */
+const partnersOf = (f: RawNode) => f.children.filter((c) => (c.tag === "HUSB" || c.tag === "WIFE") && pointer(c.value)).map((c) => pointer(c.value)!);
+const childrenOf = (f: RawNode) => kids(f, "CHIL").map((c) => pointer(c.value)).filter((v): v is string => !!v);
+
+/** Lines pointing at any of `gone`, wherever they are, with the lines under them. */
+function unpointAll(n: RawNode, gone: Set<string>): void {
+  n.children = n.children.filter((c) => {
+    const to = pointer(c.value);
+    if (to && gone.has(to)) return false;
+    unpointAll(c, gone);
+    return true;
+  });
+}
+
+/** Header of a protected file: the mode and how many of the living, nothing tying it to the research. */
+function markHead(records: RawNode[], mode: Exclude<LivingMode, "full">, living: number): void {
+  const head = records.find((r) => r.tag === "HEAD");
+  if (!head) return;
+  head.children = head.children.filter((c) => !["_STROM_TREE", "_STROM_HEAD", "_STROM_LINKS", "_STROM_ASOF", "_STROM_PRIVACY"].includes(c.tag));
+  const at = head.children.findIndex((c) => c.tag === "SOUR");
+  head.children.splice(at + 1, 0, node(1, "_STROM_PRIVACY", mode, [node(2, "_LIVING", String(living))]));
+}
+
+/**
+ * "Leave out the living" (spec 151 P2, story 4; the Strom app's omitLivingPersons): no record of the living and no line
+ * pointing at them. A family without a living partner stays whole (but its living children); a family with a living
+ * partner stays only where a dead partner and a dead child are left — then as those alone (the partner, the children
+ * with their relation to the parents, nothing of the couple: the app puts its "?" in the living partner's place); else
+ * it goes, and every link to it; so does a family the living leave with one of the dead alone and nothing of its own.
+ * A source only the living cite goes with them. The header says omit and how many.
+ */
+function omitGedcom(text: string, living0: Set<string>): ReturnType<typeof protectGedcom> {
+  const records = rawRecords(text);
+  const living = new Set(records.filter((r) => r.tag === "INDI" && r.xref && living0.has(r.xref)).map((r) => r.xref!));
+  const facts = (ns: RawNode[]) => ns.filter((c) => c.level === 1 && FACT_TAGS.has(c.tag)).length;
+  const citedBy = (rs: RawNode[]) => {
+    const out = new Set<string>();
+    const walk = (n: RawNode) => {
+      for (const c of n.children) {
+        if (c.tag === "SOUR" && pointer(c.value)) out.add(pointer(c.value)!);
+        walk(c);
+      }
+    };
+    for (const r of rs) if (r.tag !== "SOUR") walk(r);
+    return out;
+  };
+  const citedBefore = citedBy(records);
+  let events = 0;
+  const gone = new Set(living);
+  for (const r of records) {
+    if (r.tag === "INDI" && r.xref && living.has(r.xref)) events += facts(r.children);
+    if (r.tag !== "FAM" || !r.xref) continue;
+    const partners = partnersOf(r);
+    if (!partners.some((p) => living.has(p))) continue;
+    const dead = partners.filter((p) => !living.has(p));
+    const deadChildren = childrenOf(r).filter((c) => !living.has(c));
+    const before = facts(r.children);
+    if (!dead.length || !deadChildren.length) {
+      gone.add(r.xref);
+      events += before;
+      continue;
+    }
+    r.children = r.children
+      .filter((c) => ((c.tag === "HUSB" || c.tag === "WIFE") && dead.includes(pointer(c.value) ?? "")) || (c.tag === "CHIL" && deadChildren.includes(pointer(c.value) ?? "")))
+      .map((c) => node(1, c.tag, c.value.trim(), c.tag === "CHIL" ? c.children.filter((k) => k.tag === "_FREL" || k.tag === "_MREL" || k.tag === "PEDI").map((k) => node(2, k.tag, k.value.trim())) : []));
+    events += before;
+  }
+  // whom each family had, to tell one the living left with one of the dead at most and nothing of its own (a dead
+  // father of living children only): it goes too — no family of one, no "?" more in the app (a family of one the
+  // research wrote so, a marriage to someone unknown, stays)
+  const members = (r: RawNode) => partnersOf(r).length + childrenOf(r).length;
+  const had = new Map(records.filter((r) => r.tag === "FAM" && r.xref).map((r) => [r.xref!, members(r)]));
+  const bare = (r: RawNode) => r.children.every((c) => c.tag === "HUSB" || c.tag === "WIFE" || c.tag === "CHIL" || c.tag === "CHAN" || c.tag === "REFN" || c.tag === "RIN" || c.tag.startsWith("_"));
+  let kept1 = records.filter((r) => !(r.xref && gone.has(r.xref)));
+  for (const r of kept1) unpointAll(r, gone);
+  const emptied = new Set(kept1.filter((r) => r.tag === "FAM" && r.xref && members(r) < had.get(r.xref)! && members(r) <= 1 && bare(r)).map((r) => r.xref!));
+  if (emptied.size) {
+    for (const r of kept1) if (r.xref && emptied.has(r.xref)) events += facts(r.children);
+    kept1 = kept1.filter((r) => !(r.xref && emptied.has(r.xref)));
+    for (const r of kept1) unpointAll(r, emptied);
+  }
+  const citedAfter = citedBy(kept1);
+  const kept = kept1.filter((r) => !(r.tag === "SOUR" && r.xref && citedBefore.has(r.xref) && !citedAfter.has(r.xref)));
+  markHead(kept, "omit", living.size);
+  const lines: string[] = [];
+  for (const r of kept) emit(r, lines);
+  const families = records.filter((r) => r.tag === "FAM").length - kept.filter((r) => r.tag === "FAM").length;
+  return { text: `${lines.join("\n")}\n`, living: living.size, left: { events, sources: kept1.length - kept.length, persons: living.size, families } };
 }
 
 /** The mode a file says it is protected by (1 _STROM_PRIVACY in its header) and how many of the living — none: a full file. */

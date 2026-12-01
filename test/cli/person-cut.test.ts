@@ -198,3 +198,30 @@ test("strom export gedcom --person: only with --out outside the research folder;
   assert.match(cs.err + cs.out, /strom export gedcom --person P0025 --out <soubor>/u);
   w.cleanup();
 });
+
+test("strom export gedcom --person --living omit: the cut without its living (151 P2); --for-self the household kept", opts, async () => {
+  const w = await lhotakovi();
+  const file = path.join(w.dir, "bez-zijicich.ged");
+  const r = await w.ok(["export", "gedcom", "--person", idOf("me"), "--living", "omit", "--out", file, "--json"]);
+  const text = fs.readFileSync(file, "utf8");
+  // the dead of the cut (second cousins) alone; the 18 living left out, said in the header
+  const dead = CUT_CASES[2]!.people.filter((k) => PEOPLE.find((p) => p[0] === k)![4]);
+  assert.deepEqual(peopleOf(text).keys, [...dead].sort());
+  assert.match(text, /^1 _STROM_PRIVACY omit\n2 _LIVING 18$/mu);
+  assert.deepEqual(r.json.files[0].living, { mode: "omit", count: 18 });
+  assert.equal(r.json.files[0].stats.persons, dead.length);
+  assert.doesNotMatch(text, /Jarek|Květa|Bětka|Radek|_STROM_TREE/u);
+  // no family of one or of nobody, no line pointing at a record not there
+  const xrefs = new Set([...text.matchAll(/^0 (@[^@]+@)/gmu)].map((m) => m[1]));
+  for (const m of text.matchAll(/^\d+ [A-Z0-9_]+ (@[^@\s]+@)$/gmu)) assert.ok(xrefs.has(m[1]), m[1]);
+  for (const fam of text.split(/^(?=0 )/mu).filter((rec) => / FAM\n/u.test(rec))) assert.ok((fam.match(/^1 (?:HUSB|WIFE|CHIL) /gmu) ?? []).length >= 2, fam);
+  // for the person: he, his wife and son in full; the other living left out
+  const self = path.join(w.dir, "pro-sebe-bez.ged");
+  await w.ok(["export", "gedcom", "--person", idOf("me"), "--for-self", "--living", "omit", "--out", self]);
+  const mine = fs.readFileSync(self, "utf8");
+  assert.deepEqual(peopleOf(mine).keys, [...dead, ...HOUSEHOLD].sort());
+  assert.equal(peopleOf(mine).first, "me");
+  assert.match(mine, /^1 _STROM_PRIVACY omit\n2 _LIVING 15$/mu);
+  assert.match(mine, /1 NAME Jarek \/Lhoták\//u);
+  w.cleanup();
+});

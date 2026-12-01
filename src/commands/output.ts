@@ -201,7 +201,7 @@ export function writeTreeGed(
   const made = exportGedcom(tree, { for: opts.for, ...(hidden ? { hidden } : {}), ...(media ? { appMedia: media.appMedia } : {}), ...(surnameGroups ? { surnameGroups } : {}), ...(lines ? { lines } : {}), ...(placeRecords ? { placeRecords } : {}), ...(origins ? { origins } : {}), ...(verify ? { verify } : {}), ...(table ? { table } : {}), ...(sourceFields ? { sourceFields } : {}), ...(mainCitations ? { mainCitations } : {}), ...(nameStatus ? { nameStatus } : {}), stromVersion: opts.stromVersion, ...(persons ? { persons } : {}), ...(opts.person ? { main: opts.person.id, untied: true } : {}), ...(images ? { excerpts: images.of } : {}), ...(clips ? { clips } : {}), ...(research ? { research } : {}), ...(edges ? { edges } : {}), ...(storyDrafts ? { storyDrafts } : {}), ...(coupleResi ? { coupleResi } : {}), ...(sourceReads ? { sourceReads } : {}), ...(confirms ? { confirms } : {}), ...(factStatus ? { factStatus } : {}), ...(archive ? { archive } : {}), ...(turnsExcerpts ? { turnsExcerpts } : {}), ...(noCouple ? { noCouple } : {}), ...(marriageOrder ? { marriageOrder } : {}), ...(titles ? { titles } : {}), ...(hypothesisLinks ? { hypothesisLinks } : {}), ...(hypothesisDecider ? { hypothesisDecider } : {}), ...(hypothesisPick ? { hypothesisPick } : {}), ...(conflictSides ? { conflictSides } : {}), ...(readings ? { readings } : {}), ...(original ? { original } : {}), ...(omitted ? { omitted: images.omitted } : {}) });
   const shielded = guard ? protectGedcom(made.text, { mode: guard.mode, living: guard.living, livingLabel: labels(tree.lang)("livingPerson") }) : undefined;
   const result = shielded
-    ? { ...made, text: shielded.text, stats: { ...made.stats, events: made.stats.events - shielded.left.events, sources: made.stats.sources - shielded.left.sources } }
+    ? { ...made, text: shielded.text, stats: { ...made.stats, persons: made.stats.persons - shielded.left.persons, families: made.stats.families - shielded.left.families, events: made.stats.events - shielded.left.events, sources: made.stats.sources - shielded.left.sources } }
     : made;
   const findings = validateGedcom(result.text, opts.for === "standard" ? { strict: true } : {});
   const file = opts.out ?? gedFile(tree, opts.for, opts.research, guard?.mode);
@@ -305,14 +305,16 @@ register(
       "Both files of output/ carry all details of the living — for an own backup or transfer, not for sharing. A file\n" +
       "going out protects them: --living (the people living by the rule of the Strom app's outputs: no death, burial or\n" +
       "cremation and born less than 110 years ago, by their own dates, their marriages and their children; unknown:\n" +
-      "living). A protected file says so in its header (1 _STROM_PRIVACY) and is never taken back by strom sync.\n" +
+      "living). --living omit leaves them out altogether: no record of them and no link to them, a family of the dead\n" +
+      "whole, a family of the living alone gone, a dead child of a living parent kept with the dead parent alone.\n" +
+      "A protected file says so in its header (1 _STROM_PRIVACY) and is never taken back by strom sync.\n" +
       "A person's family tree (--person, only with --out outside the research folder): the cut of the Strom app's\n" +
       "\"Person's family tree\" — ancestors, descendants, siblings, the ancestors' descendants to --depth, everyone's\n" +
       "partners; it opens on the person, the living protected (initials by default), tied to nothing of the research.",
     options: [
       { name: "for", type: "string", value: "<reader>", description: "standard (any program), strom (the Strom app) or both (default: the setting gedcom.for, both)" },
       { name: "research", type: "string", value: "<G…>", description: "only the people of one research: the focus, their ancestors and partners — siblings and side branches are left out (to protect the living instead: --living)" },
-      { name: "living", type: "string", value: "[<mode>]", bare: "", description: "protect the living in a file going out: initials (initials and the year of birth; the default, or the setting gedcom.living), surname (the surname alone), hidden (no name), full (all their details); the dead as they are. Written as output/tree-<mode>.ged, never into the history, or with --out outside the research folder" },
+      { name: "living", type: "string", value: "[<mode>]", bare: "", description: "protect the living in a file going out: initials (initials and the year of birth; the default, or the setting gedcom.living), surname (the surname alone), hidden (no name), omit (not in the file at all), full (all their details); the dead as they are. Written as output/tree-<mode>.ged, never into the history, or with --out outside the research folder" },
       { name: "person", type: "string", value: "<who>", description: "a person's family tree (P… or a name), the file opening on them; only with --out outside the research folder" },
       { name: "depth", type: "string", value: "<depth>", description: "with --person: the descendants of the ancestors — none, cousins, second (second cousins, the default) or all" },
       { name: "for-self", type: "boolean", description: "with --person: the file is for that person — they, their partner and children in full, the other living protected" },
@@ -322,7 +324,7 @@ register(
       { name: "images-for", type: "string", value: "<whose>", description: "none, line, family, connected or all (every source with an excerpt) — default: the setting excerpts.for (family: the ancestors and their families)" },
       { name: "images-max-mb", type: "string", value: "<n>", description: "limit of all excerpts together — over it smaller, then the farthest left out; with all, the entries nobody cites only where there is room (default: the setting excerpts.mb, 200)" },
     ],
-    examples: ["strom export gedcom", "strom export gedcom --research G0001", "strom export gedcom --living --out ~/Desktop/novak.ged", "strom export gedcom --for standard --living surname", "strom export gedcom --for strom --images-for all", "strom export gedcom --person P0001 --for-self --out ~/Desktop/family-tree.ged"],
+    examples: ["strom export gedcom", "strom export gedcom --research G0001", "strom export gedcom --living --out ~/Desktop/novak.ged", "strom export gedcom --for standard --living surname", "strom export gedcom --living omit --out ~/Desktop/family.ged", "strom export gedcom --for strom --images-for all", "strom export gedcom --person P0001 --for-self --out ~/Desktop/family-tree.ged"],
     run(ctx, { opts }) {
       const tree = ctx.tree();
       const research = typeof opts.research === "string" ? resolveResearch(tree, opts.research) : undefined;
@@ -342,7 +344,7 @@ register(
       if (opts.living !== undefined) {
         const word = String(opts.living);
         living = word.trim() === "" ? (setting !== "full" ? setting : "initials") : livingModeOf(word);
-        if (!living) throw new UsageError(`invalid --living "${word}"`, { hint: "full, initials, surname or hidden — strom help export gedcom", code: "export.living.mode", params: { mode: word } });
+        if (!living) throw new UsageError(`invalid --living "${word}"`, { hint: "full, initials, surname, hidden or omit — strom help export gedcom", code: "export.living.mode", params: { mode: word } });
       } else if (person) living = setting !== "full" ? setting : "initials";
       else if (out) living = setting;
       const beside = opts.living === undefined && !out && setting !== "full" ? setting : undefined;
@@ -405,7 +407,10 @@ register(
           return lines(
             ui(lang, "ui.export.file", { file: ctx.display(r.file), for: forWhom, persons: s.persons, families: s.families, facts: s.events, sources: s.sources, skipped }),
             r.findings.length ? ui(lang, "ui.export.valid.warnings", { n: r.findings.length }) : ui(lang, "ui.export.valid"),
-            "living" in r && r.living ? ui(lang, "ui.export.living", { n: r.living.count, mode: ui(lang, `ui.living.mode.${r.living.mode}`) }) : undefined,
+            // how many of the living the file holds and by which mode (spec 151 P2.5); omit: none, and how many left out
+            "living" in r && r.living
+              ? ui(lang, r.living.mode === "omit" ? "ui.export.living.omit" : "ui.export.living", { n: r.living.count, mode: ui(lang, `ui.living.mode.${r.living.mode}`) })
+              : undefined,
             r.images && r.imageSettings ? imagesLines(r.images, r.imageSettings, lang) : undefined,
             "media" in r && r.media?.left ? ui(lang, "ui.export.media.left", { n: r.media.left, mb: numberIn(lang, r.media.mb, { maximumFractionDigits: 3, useGrouping: false }) }) : undefined,
             r.findings.length ? findingRows(r.findings) : undefined,

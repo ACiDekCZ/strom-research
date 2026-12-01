@@ -5,12 +5,16 @@
 // strom intake keeping it as material only; the sentence of a full file (K3.1) at the export and at strom pack.
 // Verification of 151 (findings 1, 3): --out into the research through another case of its name or a link refused
 // as well; the living judged on a fixed clock (the year of 2026), never on today's.
+// "Leave out the living" (spec 151 P2): --living omit — no living person in the file, no link to them, each kind of
+// couple as the Strom app's omitLivingPersons makes it; the sentence of how many living the output holds (P2.5); the
+// file read by the Strom app's importer with no "?" or family more and its mark (where the app is on this computer).
 
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { execFileSync } from "node:child_process";
+import os from "node:os";
+import { execFileSync, spawnSync } from "node:child_process";
 import { World, hasGit } from "../helpers.ts";
 import { fixedClock } from "../fixed-clock.ts";
 import { UI } from "../../src/cli/ui.ts";
@@ -89,9 +93,9 @@ test("strom export gedcom --living: each mode out of the history; output/tree.ge
   // a bare --living: initials; an agent reads English
   const bare = await w.ok(["export", "gedcom", "--for", "standard", "--living"], { env: { CLAUDECODE: "1" } });
   assert.match(bare.out, /tree-initials\.ged/u);
-  assert.match(bare.out, /4 living people protected \(initials \+ birth year\)/u);
+  assert.match(bare.out, /The output includes 4 living people: initials \+ birth year/u);
   assert.doesNotMatch(bare.out, /Contains all details/u);
-  assert.match((await w.ok(["export", "gedcom", "--for", "standard", "--living"])).out, /chráněno: 4 žijící osoby \(iniciály \+ rok narození\)/u);
+  assert.match((await w.ok(["export", "gedcom", "--for", "standard", "--living"])).out, /Ve výstupu jsou 4 žijící osoby: iniciály \+ rok narození/u);
   // the app's names of the modes
   assert.match((await w.ok(["export", "gedcom", "--for", "standard", "--living", "minimal"])).out, /tree-surname\.ged/u);
   w.cleanup();
@@ -111,7 +115,7 @@ test("strom export gedcom --living: --out outside the research folder, never int
   }
   // its own file in output/ by --out too
   await w.ok(["export", "gedcom", "--living", "hidden", "--for", "standard", "--out", path.join(w.cwd, "output", "tree-hidden.ged")]);
-  const bad = await w.run(["export", "gedcom", "--living", "omit", "--json"]);
+  const bad = await w.run(["export", "gedcom", "--living", "blur", "--json"]);
   assert.equal(bad.code, 2);
   assert.equal(JSON.parse(bad.out).code, "export.living.mode");
   assert.equal(git(w.cwd, "status", "--porcelain").trim(), "");
@@ -226,7 +230,117 @@ test("the mode hidden named as the Strom app names it, in every language (151 K1
     assert.ok(catalog["ui.error.export.living.mode.hint"]!.includes(`hidden (${app[lang]})`), lang);
   }
   const w = await family();
-  assert.match((await w.ok(["export", "gedcom", "--living", "hidden"])).out, /chráněno: 3 žijící osoby \(skrýt jména\)/u);
+  assert.match((await w.ok(["export", "gedcom", "--living", "hidden"])).out, /Ve výstupu jsou 3 žijící osoby: skrýt jména/u);
   const wrong = await w.run(["export", "gedcom", "--living", "skryté"], { env: { STROM_LANG: "de" } });
   assert.match(wrong.out + wrong.err, /hidden \(Namen ausblenden\)/u);
+});
+
+/** A family of every kind of couple: the dead grandparents with a living son and a dead one; the dead son's living wife
+ * and their dead child; his living second wife, no child. */
+async function omitFamily(): Promise<World> {
+  const w = new World();
+  await w.withTree("Lhotákovi");
+  await w.ok(["person", "add", "Čeněk /Lhoták/", "--sex", "M", "--born", "1890", "--died", "1960"]); // P0001
+  await w.ok(["person", "add", "Anna /Lhotová/", "--sex", "F", "--born", "1895", "--died", "1970"]); // P0002
+  await w.ok(["person", "add", "Ľubomír /Lhoták/", "--sex", "M", "--born", "1950"]); // P0003
+  await w.ok(["person", "add", "Kašpar /Lhoták/", "--sex", "M", "--born", "1920", "--died", "1990"]); // P0004
+  await w.ok(["person", "add", "Věra /Lhotová/", "--sex", "F", "--born", "1935"]); // P0005
+  await w.ok(["person", "add", "Hugo /Lhoták/", "--sex", "M", "--born", "1960", "--died", "1975"]); // P0006
+  await w.ok(["person", "add", "Lucie /Lhotová/", "--sex", "F", "--born", "1940"]); // P0007
+  await w.ok(["family", "add", "--partner", "P0001", "--partner", "P0002", "--child", "P0004", "--child", "P0003"]);
+  await w.ok(["family", "add", "--partner", "P0004", "--partner", "P0005", "--child", "P0006"]);
+  await w.ok(["family", "add", "--partner", "P0004", "--partner", "P0007"]);
+  await w.ok(["event", "add", "F0001", "MARR", "--date", "1915", "--place", "Lhota"]);
+  await w.ok(["event", "add", "F0002", "MARR", "--date", "1958"]);
+  await w.ok(["event", "add", "F0003", "MARR", "--date", "1985"]);
+  return w;
+}
+
+test("strom export gedcom --living omit: the living not in the file, each kind of couple; the count of the living said", opts, async () => {
+  const w = await omitFamily();
+  await w.ok(["export", "gedcom"]);
+  const tree = fs.readFileSync(path.join(w.cwd, "output", "tree.ged"), "utf8");
+  const r = await w.ok(["export", "gedcom", "--living", "omit", "--json"]);
+  const files = (r.json as { files: { file: string; stats: { persons: number; families: number }; living: { mode: string; count: number } }[] }).files;
+  assert.deepEqual(files.map((f) => path.relative(w.cwd, f.file)).sort(), [path.join("output", "tree-omit.ged"), path.join("output", "tree-strom-omit.ged")].sort());
+  for (const f of files) {
+    assert.deepEqual(f.living, { mode: "omit", count: 3 });
+    assert.deepEqual([f.stats.persons, f.stats.families], [4, 2]);
+    const text = fs.readFileSync(f.file, "utf8");
+    assert.match(text, /^1 _STROM_PRIVACY omit\n2 _LIVING 3$/mu);
+    assert.doesNotMatch(text, /_STROM_TREE|_STROM_HEAD|_STROM_LINKS/u);
+    assert.deepEqual([...text.matchAll(/^0 @(P\d+)@ INDI$/gmu)].map((m) => m[1]), ["P0001", "P0002", "P0004", "P0006"].filter((p) => text.includes(`@${p}@ INDI`)));
+    assert.equal((text.match(/^0 @[^@]+@ INDI$/gmu) ?? []).length, 4);
+    assert.doesNotMatch(text, /@P0003@|@P0005@|@P0007@|@F0003@|Ľubomír|Věra|Lucie|1985|1958/u);
+    // the dead couple whole (its marriage and place), the dead child with his dead father alone
+    assert.match(text, /^0 @F0001@ FAM\n1 HUSB @P0001@\n1 WIFE @P0002@\n1 CHIL @P0004@\n/mu);
+    assert.match(text, /1 MARR\n2 DATE 1915\n2 PLAC Lhota/u);
+    assert.match(text, /^0 @F0002@ FAM\n1 HUSB @P0004@\n1 CHIL @P0006@(?:\n2 [A-Z_]+ .*)*\n0 /mu);
+    assert.equal((text.match(/^0 @[^@]+@ FAM$/gmu) ?? []).length, 2);
+    // every line pointing at a record that is there
+    const xrefs = new Set([...text.matchAll(/^0 (@[^@]+@)/gmu)].map((m) => m[1]));
+    for (const m of text.matchAll(/^\d+ [A-Z0-9_]+ (@[^@\s]+@)$/gmu)) assert.ok(xrefs.has(m[1]), m[1]);
+  }
+  // output/tree.ged as it was; the protected files out of the history
+  assert.equal(fs.readFileSync(path.join(w.cwd, "output", "tree.ged"), "utf8"), tree);
+  assert.equal(git(w.cwd, "ls-files", "output/*.ged").trim(), "output/tree.ged");
+  assert.equal(git(w.cwd, "status", "--porcelain").trim(), "");
+  // the sentence (spec 151 P2.5): none living in the file, how many left out — the person's language, an agent's English
+  assert.match((await w.ok(["export", "gedcom", "--for", "standard", "--living", "omit"])).out, /Ve výstupu je 0 žijících osob: vynechat žijící \(vynechány 3 žijící osoby\)/u);
+  const en = await w.ok(["export", "gedcom", "--for", "standard", "--living", "omit"], { env: { CLAUDECODE: "1" } });
+  assert.match(en.out, /The output includes 0 living people: leave out the living \(3 living people left out\)/u);
+  // the setting: a file going out by it, a protected one beside the full ones
+  await w.ok(["config", "set", "gedcom.living", "omit", "--for-tree"]);
+  const away = path.join(w.dir, "bez žijících.ged");
+  await w.ok(["export", "gedcom", "--for", "standard", "--out", away]);
+  assert.match(fs.readFileSync(away, "utf8"), /^1 _STROM_PRIVACY omit$/mu);
+  // strom sync never takes it back
+  assert.equal(JSON.parse((await w.run(["sync", away, "--json"])).out).code, "tree.protected");
+  w.cleanup();
+});
+
+// the Strom app that reads "omit" (its 151 P2): the beta's folder, else the app's
+const APPS = ["strom-beta", "strom"].map((d) => path.resolve(import.meta.dirname, "..", "..", "..", d));
+const app = APPS.find((d) => fs.existsSync(path.join(d, "node_modules", ".bin", process.platform === "win32" ? "tsx.cmd" : "tsx")) && fs.existsSync(path.join(d, "src", "__tests__", "living-omit.test.ts")));
+
+test("strom export gedcom --living omit: the Strom app imports it with no \"?\" or family more, and knows it protected", { skip: !hasGit || !app }, async () => {
+  const w = await omitFamily();
+  const out: Record<string, unknown>[] = [];
+  for (const forWhom of ["standard", "strom"]) {
+    const file = path.join(w.dir, `omit-${forWhom}.ged`);
+    await w.ok(["export", "gedcom", "--for", forWhom, "--living", "omit", "--out", file]);
+    const script = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "strom-omit-")), "rt.ts");
+    fs.writeFileSync(
+      script,
+      `import fs from "node:fs";
+import { parseGedcom, convertToStrom } from ${JSON.stringify(path.join(app!, "src", "ged-parser.ts"))};
+const parsed = parseGedcom(fs.readFileSync(process.argv[2], "utf8"));
+const conv = convertToStrom(parsed);
+const all = Object.values(conv.data.persons) as any[];
+const persons = all.filter((p) => !p.isPlaceholder);
+const unions = Object.values(conv.data.partnerships) as any[];
+console.log(JSON.stringify({
+  dropped: [...parsed.droppedTags.entries()],
+  names: persons.map((p) => p.firstName).sort(),
+  placeholders: all.length - persons.length,
+  partnerships: unions.length,
+  small: unions.filter((u) => [u.person1Id, u.person2Id].filter((id) => !conv.data.persons[id]?.isPlaceholder).length + u.childIds.length < 2).length,
+  privacy: conv.privacy ?? (conv.data as any).privacy ?? null,
+}));
+`,
+    );
+    const r = spawnSync(path.join(app!, "node_modules", ".bin", process.platform === "win32" ? "tsx.cmd" : "tsx"), [script, file], { cwd: app, encoding: "utf8", shell: process.platform === "win32" });
+    assert.equal(r.status, 0, r.stderr);
+    out.push(JSON.parse(r.stdout.trim().split("\n").pop()!));
+  }
+  for (const o of out) {
+    assert.deepEqual(o.dropped, []);
+    assert.deepEqual(o.names, ["Anna", "Čeněk", "Hugo", "Kašpar"].sort());
+    // the one "?" is Hugo's other parent (the file's one family of one known parent); no family of the living, none empty
+    assert.equal(o.placeholders, 1);
+    assert.equal(o.partnerships, 2);
+    assert.equal(o.small, 0);
+    assert.deepEqual(o.privacy, { mode: "omit", living: 3 });
+  }
+  w.cleanup();
 });
