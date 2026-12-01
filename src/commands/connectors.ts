@@ -3580,7 +3580,7 @@ async function takeOverPlans(ctx: Context, c: Connector, result: string | undefi
       lost.length
         ? `  images ${nums(lost)}: the browser fetched them but saved nothing here — Chrome lets a site download one file until the user allows automatic downloads for it (at the right end of the address bar), or it asks where to save each file (Settings → Downloads) — in the browser profile your browser tool works in (a permission given in another profile does not count). Tell the user exactly that: it is the person's to allow, never change the browser's settings yourself, and running the take again brings nothing. Then plan them again: strom fetch ${c.name} ${lost[0]!.plan.book} --images ${nums(lost)}${lost[0]!.plan.recordset ? ` --recordset ${lost[0]!.plan.recordset}` : ""}`
         : undefined,
-      notYet.length ? `  still waiting for images ${nums(notYet)}${notYet.some((m) => m.unfinished) ? " (a download is still running)" : ""} — run the script of their plan, or they went elsewhere: strom config set browser.downloads <folder>` : undefined,
+      notYet.length ? `  still waiting for images ${nums(notYet)}${notYet.some((m) => m.unfinished) ? " (a download is still running)" : ""} — run the script of their plan, or they went elsewhere: the person sets that folder (strom config set browser.downloads <folder>, in their own terminal)` : undefined,
     ),
     data: { taken: taken.map((t) => ({ n: t.item.n, file: t.file })), added, again, woken, inbox: [...new Set(inboxed)], missing: missing.map((m) => m.item.n), notes },
     ...(!taken.length && missing.length ? { exitCode: 1 } : {}),

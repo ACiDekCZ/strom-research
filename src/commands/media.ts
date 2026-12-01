@@ -1242,7 +1242,7 @@ function heldLine(ctx: Context, hs: SaveRecord[], downloads: string, untried: Sa
     `in the browser profile your browser tool works in — each profile of a browser (and each browser) has its own permission, one given in another does not count ` +
     `(once: the icon at the right end of the address bar, or the site's settings → Automatic downloads). Tell the user exactly that; it is the person's permission — never change the browser's settings yourself, never save the image another way. ` +
     `${h.task} waits for ${one ? "it" : "them"} meanwhile and what waits says it to the person. ${rest} Once allowed: strom media save ${h.task} --image ${again.length === 1 ? h.n : runsArg(again.map((x) => x.n))} --at ${atOfPages(again)}, ${again.length === 1 ? "its script in that tab again" : "what it prints in that tab"}, then strom media add --inbox --waiting. ` +
-    `The script answered anything else: tell the user what it said. The browser saves elsewhere: strom config set browser.downloads <folder>.`
+    `The script answered anything else: tell the user what it said. The browser saves elsewhere: tell the user — the folder is the person's to set (strom config set browser.downloads <folder>, in their own terminal).`
   );
 }
 
