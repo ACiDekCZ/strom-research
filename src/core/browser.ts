@@ -11,7 +11,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
-import { userHome, type Env } from "./paths.ts";
+import { downloadsFolder, userHome, type Env } from "./paths.ts";
 import { readJsonIfExists, writeJson } from "./json.ts";
 import type { Region } from "./model.ts";
 
@@ -213,19 +213,12 @@ export interface BrowserPlan {
   session?: string;
 }
 
-/** The folder a browser saves downloads into by default: ~/Downloads, or what the desktop names it (Linux). */
+/**
+ * The folder a browser saves downloads into by default: the one Windows' known folders name (a folder moved), what the
+ * desktop names it (Linux), else ~/Downloads (core/paths.ts downloadsFolder).
+ */
 export function downloadsDir(env: Env, platform: NodeJS.Platform = process.platform): string {
-  const home = userHome(env);
-  if (platform === "linux") {
-    const cfg = env.XDG_CONFIG_HOME || path.join(home, ".config");
-    try {
-      const m = /^XDG_DOWNLOAD_DIR="([^"]*)"/m.exec(fs.readFileSync(path.join(cfg, "user-dirs.dirs"), "utf8"));
-      if (m?.[1]) return m[1].replace(/^\$HOME/, home);
-    } catch {
-      // no desktop settings: the usual name
-    }
-  }
-  return path.join(home, "Downloads");
+  return downloadsFolder(env, platform).dir;
 }
 
 /**

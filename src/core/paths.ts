@@ -1,9 +1,11 @@
-// Platform-aware default locations. Nothing here touches the disk except
-// existence checks; resolution order lives in config.ts.
+// Platform-aware default locations. Nothing here writes (but a moment's file of reg export, once a process, on
+// Windows): it reads existence, the desktop's user dirs and Windows' known Downloads folder; resolution order lives in
+// config.ts.
 
 import os from "node:os";
 import path from "node:path";
 import fs from "node:fs";
+import { spawnSync } from "node:child_process";
 
 export type Env = Record<string, string | undefined>;
 
@@ -109,24 +111,144 @@ export function desktopDir(env: Env, platform: NodeJS.Platform = process.platfor
   return path.join(home, "Desktop");
 }
 
+/** Where the browser saves downloads, and who said so: the person (browser.downloads), the system, else the profile's Downloads. */
+export type DownloadsFrom = "setting" | "system" | "default";
+
 /**
- * The downloads folder, when there is one (strom error leaves its report there): Downloads of the profile — on Windows
- * USERPROFILE\Downloads, else OneDrive's when only that one exists (never asked of PowerShell), on Linux
- * XDG_DOWNLOAD_DIR (user-dirs.dirs) or ~/Downloads. None that exists: undefined (the caller takes the current folder).
+ * The folder a browser saves downloads into by default, and who said so: on Windows the Downloads folder of its known
+ * folders (one the person moved — another drive, Properties → Location, a policy — the browser saves there; found on
+ * Windows, win139 N1) while it is there, on Linux the desktop's XDG_DOWNLOAD_DIR, else the profile's Downloads (on
+ * Windows USERPROFILE's; a browser makes it). An isolated installation: its own HOME only.
  */
-export function downloadsDir(env: Env, platform: NodeJS.Platform = process.platform, exists: (dir: string) => boolean = isDir): string | undefined {
+export function downloadsFolder(
+  env: Env,
+  platform: NodeJS.Platform = process.platform,
+  known: (env: Env) => string | undefined = windowsDownloads,
+  exists: (dir: string) => boolean = isDir,
+): { dir: string; from: Exclude<DownloadsFrom, "setting"> } {
   const home = userHome(env);
-  const tried: string[] = [];
   if (platform === "linux" && !isolated(env)) {
     const xdg = xdgUserDir(env, "XDG_DOWNLOAD_DIR");
-    if (xdg) tried.push(xdg);
+    if (xdg) return { dir: xdg, from: "system" };
   }
   if (platform === "win32") {
-    tried.push(path.join(env.USERPROFILE || home, "Downloads"));
-    if (env.OneDrive && !isolated(env)) tried.push(path.join(env.OneDrive, "Downloads"));
+    const moved = isolated(env) ? undefined : known(env);
+    if (moved && exists(moved)) return { dir: moved, from: "system" };
+    return { dir: path.join(env.USERPROFILE || home, "Downloads"), from: "default" };
   }
-  tried.push(path.join(home, "Downloads"));
+  return { dir: path.join(home, "Downloads"), from: "default" };
+}
+
+/**
+ * The downloads folder, when there is one (strom error leaves its report there): the one a browser saves into
+ * (downloadsFolder: on Windows its known folder, else USERPROFILE\Downloads; on Linux XDG_DOWNLOAD_DIR), else on
+ * Windows OneDrive's when only that one exists (never asked of PowerShell), else ~/Downloads. None that exists:
+ * undefined (the caller takes the current folder).
+ */
+export function downloadsDir(
+  env: Env,
+  platform: NodeJS.Platform = process.platform,
+  exists: (dir: string) => boolean = isDir,
+  known: (env: Env) => string | undefined = windowsDownloads,
+): string | undefined {
+  const tried = [downloadsFolder(env, platform, known, exists).dir];
+  if (platform === "win32" && env.OneDrive && !isolated(env)) tried.push(path.join(env.OneDrive, "Downloads"));
+  tried.push(path.join(userHome(env), "Downloads"));
   return tried.find((d) => exists(d));
+}
+
+/** Windows' known folder Downloads (FOLDERID_Downloads): its value's name in User Shell Folders. */
+export const DOWNLOADS_FOLDER_ID = "{374DE290-123F-4565-9164-39C4925E467B}";
+const SHELL_FOLDERS_KEY = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\User Shell Folders";
+
+/**
+ * A value of a key as `reg export` writes it (Windows Registry Editor 5.00, its text): a string ("…", its \\ and \"
+ * unescaped) or an expandable string (hex(2): its bytes UTF-16LE; a line continued with \ at its end). Its name compared
+ * without case, as Windows does. Any other kind, or none: undefined.
+ */
+export function regExportValue(text: string, name: string): string | undefined {
+  const joined = text.replace(/^\uFEFF/u, "").replace(/\\\r?\n[ \t]*/gu, "");
+  const head = `"${name.replace(/[\\"]/gu, (c) => `\\${c}`)}"=`.toLowerCase();
+  for (const line of joined.split(/\r?\n/u)) {
+    if (!line.toLowerCase().startsWith(head)) continue;
+    const data = line.slice(head.length).trim();
+    const sz = /^"((?:[^"\\]|\\.)*)"$/u.exec(data);
+    if (sz) return sz[1]!.replace(/\\(.)/gu, "$1");
+    const hex = /^hex\(2\):((?:[0-9a-f]{2},?)*)$/iu.exec(data);
+    if (!hex) return undefined;
+    const bytes = Buffer.from(hex[1]!.split(",").filter(Boolean).map((b) => parseInt(b, 16)));
+    return bytes.toString("utf16le").replace(/\0+$/u, "");
+  }
+  return undefined;
+}
+
+/**
+ * A REG_EXPAND_SZ's %NAME% from the environment (its names without case, as Windows has them). A name the environment
+ * has not: undefined — never a folder guessed.
+ */
+export function expandWindowsVars(value: string, env: Env): string | undefined {
+  const byName = new Map<string, string>();
+  for (const [k, v] of Object.entries(env)) if (v !== undefined) byName.set(k.toUpperCase(), v);
+  let unknown = false;
+  const out = value.replace(/%([^%]+)%/gu, (all, name: string) => {
+    const v = byName.get(name.toUpperCase());
+    if (v === undefined) unknown = true;
+    return v ?? all;
+  });
+  return unknown ? undefined : out;
+}
+
+/**
+ * The Downloads folder of Windows' known folders, as a `reg export` of User Shell Folders says it: expanded, with its
+ * drive (or a network share) — else undefined (strom goes on with USERPROFILE\Downloads).
+ */
+export function knownDownloadsOf(regExport: string, env: Env): string | undefined {
+  const raw = regExportValue(regExport, DOWNLOADS_FOLDER_ID)?.trim();
+  const dir = raw ? expandWindowsVars(raw, env) : undefined;
+  return dir && /^(?:[\p{L}]:[\\/]|\\\\[^\\/])/u.test(dir) ? path.win32.normalize(dir) : undefined;
+}
+
+/** User Shell Folders as reg export wrote it, read once a process (null: it could not be read). */
+let shellFolders: string | null | undefined;
+
+/**
+ * The Downloads folder Windows names (knownDownloadsOf), of the registry read once a process with `reg export` — its
+ * file is UTF-16; `reg query` prints in the console's code page, which loses the letters of a folder named in another
+ * script. Only for the profile strom runs as: a test's or a guard's own USERPROFILE never takes the person's folder.
+ * Anything failing: undefined, nothing said.
+ */
+export function windowsDownloads(env: Env, read: () => string | undefined = readShellFolders): string | undefined {
+  if (!ownProfile(env)) return undefined;
+  if (shellFolders === undefined) shellFolders = read() ?? null;
+  return shellFolders === null ? undefined : knownDownloadsOf(shellFolders, env);
+}
+
+/** Is USERPROFILE (when set) the profile of the user strom runs as? */
+function ownProfile(env: Env): boolean {
+  try {
+    const own = os.userInfo().homedir;
+    return !env.USERPROFILE || path.win32.resolve(env.USERPROFILE).toLowerCase() === path.win32.resolve(own).toLowerCase();
+  } catch {
+    return false;
+  }
+}
+
+/** User Shell Folders of the registry, as reg export writes it (into a folder of its own a moment, then removed). */
+function readShellFolders(): string | undefined {
+  if (process.platform !== "win32") return undefined;
+  let dir: string | undefined;
+  try {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), "strom-reg-"));
+    const file = path.join(dir, "folders.reg");
+    const reg = path.win32.join(process.env.SystemRoot ?? process.env.windir ?? "C:\\Windows", "System32", "reg.exe");
+    const r = spawnSync(reg, ["export", SHELL_FOLDERS_KEY, file, "/y"], { stdio: "ignore", windowsHide: true, timeout: 10_000 });
+    if (r.status !== 0) return undefined;
+    return fs.readFileSync(file).toString("utf16le");
+  } catch {
+    return undefined;
+  } finally {
+    if (dir) fs.rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 function isDir(dir: string): boolean {

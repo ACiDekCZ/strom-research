@@ -17,7 +17,7 @@ test("a script of images taken as images: a page plan of the connector lying the
     const second = await fakeConnector(w, "lhotsky", a.base);
     const downloads = path.join(w.dir, "Stažené soubory");
     fs.mkdirSync(downloads);
-    await w.ok(["config", "set", "browser.downloads", downloads]);
+    await w.ok(["config", "set", "browser.downloads", downloads], { tty: true });
     await w.ok(["recordset", "add", "Lhota N 1784–1820", "--kinds", "baptism", "--url", `${a.base}/book/5359`]); // B0001
     const plans = path.join(w.cwd, ".strom", "browser");
     for (const [name, folder, stale, n] of [["zkusebni", dir, true, 1], ["lhotsky", second, false, 2]] as const) {

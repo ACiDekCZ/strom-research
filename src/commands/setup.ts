@@ -45,7 +45,7 @@ import { verifyWaitsMore } from "../cli/human.ts";
 import { appDirsInUse, checked, installUpdate, oldVersions, isNewer, knownNewerVersion, lastChannelOf, latestRelease, newerNode, newerVersion, setInstallChannel, updateChannel, UpdateHeld, whatsNewUrl, type Channel, type Updated } from "../core/update.ts";
 import { privateCopies, writesPrivately } from "../core/packaged.ts";
 import { moveToTrash } from "../core/trash.ts";
-import { configDir, defaultHome, desktopDir, expandHome, isolated, noLinks, ownCommand, type Env } from "../core/paths.ts";
+import { configDir, defaultHome, desktopDir, downloadsFolder, expandHome, isolated, noLinks, ownCommand, type Env } from "../core/paths.ts";
 import { claudeConfigDir, claudeLoggedIn, claudeLoginCommand } from "../core/claudedir.ts";
 import { backupBefore, backupSaid, lastBackupLine } from "../cli/backups.ts";
 import { BACKUP_SAID_DAYS, lastBackup, type BackupRecord } from "../core/backup.ts";
@@ -594,6 +594,14 @@ function diagnoseInto(
     else if (only.some((a) => !a.permitted)) add("browser", "warn", t("ui.doc.browser.archives.permission", { names: only.filter((a) => !a.permitted).map((a) => a.title ?? a.host).join(", ") }));
     else add("browser", "ok", t("ui.doc.browser.archives.ok", { names }) + appOnly + codexAlone);
   }
+  // Where strom takes over what the browser saved (a connector's images, the agent's browser's): the person's setting,
+  // the folder the system names (Windows' known folder, a Linux desktop's) or the default — said with who said it
+  // (win139 N1); a folder the person set that is not there, said so
+  const downloads = ctx.settings.downloadsFrom();
+  const downloadsThere = ((d) => d?.isDirectory() === true)(fs.statSync(downloads.dir, { throwIfNoEntry: false }));
+  if (downloads.from === "setting" && !downloadsThere)
+    add("downloads", "warn", `${t("ui.doc.downloads.setting", { dir: ctx.display(downloads.dir) })} · ${t("ui.doc.downloads.missing")}`, "strom config unset browser.downloads");
+  else add("downloads", "ok", t(`ui.doc.downloads.${downloads.from}`, { dir: ctx.display(downloads.dir) }));
   // A level strom keeps stricter than strom's list of the archive's terms (its floor: a downloader or a research's record
   // read it so once) shuts the agent's browser there and keeps its images by hand — said, with what holds it and who
   // decides (spec K045 A); nothing changed
@@ -2055,6 +2063,17 @@ async function setUserSetting(ctx: Context, key: string, value: string | number 
       value === undefined ? "strom config unset browser.name" : `strom config set browser.name "${value}"`,
       "browser.name",
       ui(ctx.uiLang(), value === undefined ? "ui.consent.browser.name.unset" : "ui.consent.browser.name", { name: String(value ?? "") }),
+    );
+  }
+  // The folder strom takes what the browser saved from (the images of a connector, of the agent's browser): the person's
+  // alone, as the browser's pace — an agent never points it elsewhere (found on Windows: an agent could, win139 P1)
+  if (key === "browser.downloads" && value !== (s.config.browserDownloads ?? undefined)) {
+    const dir = typeof value === "string" && value ? value : undefined;
+    ctx.requireHuman(
+      dir === undefined ? "Take what the browser saves from the system's downloads folder again?" : `Take what the browser saves from the folder ${dir}?`,
+      dir === undefined ? "strom config unset browser.downloads" : `strom config set browser.downloads ${shellArg(dir)}`,
+      "browser.downloads",
+      dir === undefined ? ui(ctx.uiLang(), "ui.consent.browser.downloads.unset", { dir: ctx.display(downloadsFolder(ctx.env).dir) }) : ui(ctx.uiLang(), "ui.consent.browser.downloads", { dir: ctx.display(dir) }),
     );
   }
   // Which Claude Code folder — whose login, which subscription pays — is the person's alone, never an agent's.

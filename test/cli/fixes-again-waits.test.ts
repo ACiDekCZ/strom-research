@@ -37,7 +37,7 @@ test("strom fixes again-waits: a task waiting for 23 whose text names 23–25 an
     await w.ok(["research", "new", "X", "--new-person", "Jan /Lhoták/"]);
     const downloads = path.join(w.dir, "Stažené soubory");
     fs.mkdirSync(downloads);
-    await w.ok(["config", "set", "browser.downloads", downloads]);
+    await w.ok(["config", "set", "browser.downloads", downloads], { tty: true });
     await w.ok(["recordset", "add", "Lhota 49", "--url", PAGE(1)]); // B1
     await w.ok(["task", "add", "Save images 23–25 and 40 of book Lhota 49 once more", "--level", "link", "--where", "B1", "--why", "a", "--done-when", "b"]); // T1
     await w.ok(["allow", "archive", "genbaza.pl", "--way", "browser"], { tty: true });

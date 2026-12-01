@@ -124,7 +124,7 @@ test("through the browser: the connector says where the images are, strom plans 
   assert.match((await w.ok(["connector", "show", "zkusebni"])).out, /images {5}through your browser \(chosen \d{4}-\d\d-\d\d by a command without a terminal \(an agent or the app\)\) · can also: direct/);
   const downloads = path.join(w.dir, "Stažené soubory");
   fs.mkdirSync(downloads);
-  await w.ok(["config", "set", "browser.downloads", downloads]);
+  await w.ok(["config", "set", "browser.downloads", downloads], { tty: true });
   await w.ok(["recordset", "add", "Týnec N 1784–1820", "--kinds", "baptism", "--url", `${a.base}/book/5359`]); // B0001
   await w.ok(["research", "new", "X", "--new-person", "Jan /Novák/"]);
   await w.ok(["task", "add", "Křest", "--level", "link", "--where", "B1", "--why", "a", "--done-when", "b"]); // T1
@@ -229,7 +229,7 @@ done();
   fs.writeFileSync(manifest, JSON.stringify({ ...m, can: ["find", "list", "locate"], routes: ["browser"], browser: { pages: true }, policy: { automation: "allowed", pace: { minIntervalMs: 5000 } } }));
   const downloads = path.join(w.dir, "Stažené");
   fs.mkdirSync(downloads);
-  await w.ok(["config", "set", "browser.downloads", downloads]);
+  await w.ok(["config", "set", "browser.downloads", downloads], { tty: true });
   a.hits.length = 0;
 
   // a bot check: every page goes through the person's browser — only with their permission for the archive (S3);

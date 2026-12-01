@@ -39,7 +39,7 @@ async function research(): Promise<World> {
   await w.ok(["research", "new", "X", "--new-person", "Jan /Lhoták/"]);
   const downloads = path.join(w.dir, "Stažené soubory");
   fs.mkdirSync(downloads);
-  await w.ok(["config", "set", "browser.downloads", downloads]);
+  await w.ok(["config", "set", "browser.downloads", downloads], { tty: true });
   await w.ok(["recordset", "add", "Lhota N 1863–1882", "--url", "https://genbaza.pl/actapublica/matrika/detail/4711"]); // B1
   await w.ok(["task", "add", "Křest Jana", "--level", "link", "--where", "B1", "--why", "a", "--done-when", "b"]); // T1
   await w.ok(["allow", "archive", "genbaza.pl", "--way", "browser"], { tty: true });

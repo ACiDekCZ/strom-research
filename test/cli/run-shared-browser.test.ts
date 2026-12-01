@@ -14,7 +14,7 @@ test("--take takes its own session's plans, leaves another live session's alone 
   try {
     const downloads = path.join(w.dir, "Stažené soubory");
     fs.mkdirSync(downloads);
-    await w.ok(["config", "set", "browser.downloads", downloads]);
+    await w.ok(["config", "set", "browser.downloads", downloads], { tty: true });
     await w.ok(["recordset", "add", "Lhota N 1784–1820", "--kinds", "baptism", "--url", `${a.base}/book/5359`]); // B0001
     const manifest = path.join(dir, "connector.json");
     const m = readJsonFile(manifest);
