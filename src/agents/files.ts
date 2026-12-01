@@ -109,8 +109,9 @@ the researcher; \`strom\` is your only way to read and change the research.
     series of pages; a site strom refused or whose terms forbid automation
     never. The built-in browser of Claude's desktop app strom watches the
     same way, yet does not recommend it. Codex's browser in the terminal (its
-    \`js\` tool), once the person confirmed strom's hooks in Codex, strom
-    watches by the addresses your code names: write each page's address out
+    \`js\` tool), once the person confirmed strom's hooks in Codex and its
+    browser plugin has its skill in the terminal, strom watches by the
+    addresses your code names: write each page's address out
     in the call (\`tab.goto("https://…")\`), one page at a time;
     code with none strom records as unwatched. The ChatGPT app's browser
     runs through ChatGPT's cloud, where strom's hooks do not run: strom does

@@ -5,9 +5,37 @@ English · [Čeština](CHANGELOG.cs.md) · [Deutsch](CHANGELOG.de.md) · [Polski
 The changes of each version in short. The full notes and the install lines are on
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases).
 
+## 1.40.0
+
+*In preparation: the betas up to 1.40.0-beta.1. The section is complete with the release.*
+
+- **Houses in the diary:** `strom diary` tells the houses too: each session the houses it worked on and what of them it
+  wrote, each day its houses in the counts and in the sentences of what was found. The search in the diary finds a house
+  by its number, its name, its municipality and its items; `--json` and the bridge give the same to the Strom app.
+- **A house's look right after its history:** the look of a house the person asked for after a history of it comes
+  next as well, in the history's place — it no longer falls among hundreds of tasks. A house's "no more of its look
+  automatically" is known as the research's own in any language it was written in.
+- **Commands in a run's progress in colour:** a command a session ran (`$ strom …`) is coloured whole in the run's
+  progress, a value with a comma (`--crop 0.5,0.25,0.5,0.25`) and a value in quotes cut short to the end included.
+- **Batches in place of a range of images:** the range of images through the agent's browser is gone
+  (`strom media save --images`, `strom allow archive --range` and its choice in the menu): batches save the images.
+  A consent to a range an older strom kept is never read and is dropped at the next write; `--images` points to `--image`.
+- **The downloads folder:** on Windows strom takes what the browser saved from the Downloads folder the system names,
+  a moved one too. `strom doctor` says where the images are taken from — the setting, the system's folder or the
+  default — and warns of a set folder that is gone. Only a person sets `browser.downloads`.
+- **A house's number from the Strom app:** an address "dom nr 31", "No 31" or "№ 31" is the house 31, never a house of
+  its own beside it.
+- **Archives:** the Czech and Slovak states' archives on gov.cz each their own — one archive's record never holds
+  another's books. The Martin-Opitz-Bibliothek's pages are opened one at a time, slowly, as its reply of 30 November
+  asks, and the reply is cited with its permalink.
+- **Smaller things:** `strom config get` says the numbers an automatic pace means ("auto (5 120 20 180)");
+  `strom update` says the work going on in words in one pair of brackets; `strom doctor` says whether Codex's browser
+  plugin has its skill in the terminal; in German the houses' history is "Hausgeschichte", as in the Strom app; the
+  bridge says when the session a run works in began.
+
 ## 1.39.0
 
-*In preparation: the betas up to 1.39.0-beta.9. The section is complete with the release.*
+*2026-12-01 · goes with the Strom app 3.34.0.*
 
 - **The research's diary:** `strom diary` says day by day, newest first, what the research worked on: each day its
   sessions, tasks done and put aside, new people and facts and its cost, and right under it what was found that day in
@@ -31,8 +59,8 @@ The changes of each version in short. The full notes and the install lines are o
   Codex's browser plugin has its skill in the terminal (the agent's manual for starting the browser); without the skill
   (a plugin installed by the ChatGPT app has none there) and in a run alone without the agent's personal add-ons Codex
   has no browser, a person saves the images and `strom doctor` says so.
-- **More in the diary, and a search in it:** each fact says where it was found (the record, its book and archive,
-  folio and image), a family's fact names both partners, a merged person's facts are on the one they were merged into,
+- **More in the diary, and a search in it:** in `strom diary --json`, the bridge and the Strom app each fact says where
+  it was found (the record, its book and archive, folio and image), a family's fact names both partners, a merged person's facts are on the one they were merged into,
   a waiting task says what it waits for (the images of which book, a letter, the family), and each session lists the
   sources and stories it added. `strom diary --from <day>` gives a period (the bridge up to 92 days at once), `--brief`
   only the counts, people, facts and searches; `strom diary --search <text>` searches the whole research — names,

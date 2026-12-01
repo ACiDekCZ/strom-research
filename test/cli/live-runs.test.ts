@@ -125,6 +125,12 @@ test("/status of a line's run and the whole queue's: runs[], working[].run, rese
     assert.equal(s.runs.some((r: any) => r.state === "starting"), false);
     // working[]: each session says its run
     assert.deepEqual(s.working.map((x: any) => x.run).sort(), [generalRun, lineRun].sort(), JSON.stringify(s.working));
+    // the start of the session it works in now beside the run's start (feature working.sessionSince, 1201)
+    assert.ok(s.features.includes("working.sessionSince"));
+    const lw = s.working.find((x: any) => x.run === lineRun);
+    assert.equal(lw.session, lr.session);
+    assert.match(lw.sessionSince, /^\d{4}-\d\d-\d\dT/u);
+    assert.ok(lw.sessionSince >= lw.since, JSON.stringify(lw));
     // the lines: G0001 held by its run; the limit 3, two at work
     const lines = Object.fromEntries(s.researches.map((r: any) => [r.id, r]));
     assert.equal(lines.G0001.run, lineRun);

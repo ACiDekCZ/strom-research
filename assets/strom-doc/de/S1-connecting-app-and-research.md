@@ -300,7 +300,13 @@ nur ein, was die Forschung annimmt. Die Forschung wiederum wählt nach der Versi
 - **Gilt seit:** App 3.9.0 (Forschung 1.12.0); schreibgeschützter Stammbaum seit App 3.19.0
 - **Ab App 3.22.0:** Linien aus der App und das Panel ohne Verbindung schalten sich nur mit der Forschung 1.26.0
   ein ([S4](S4-research-from-the-app.md)).
+- **Ab Forschung 1.39.0:** `strom update`, während in einer Forschung Arbeit auf der vorigen Version läuft (selbstständige
+  Arbeit `strom run` oder ein Gespräch, das strom gestartet hat), sagt zu jeder solchen Forschung in einem Satz, was
+  dort läuft und auf welcher Version es weiterläuft, bis es neu gestartet wird. Diese Version bleibt installiert, bis
+  die Arbeit endet; das nächste Update nach ihrem Ende entfernt sie. Ein Gespräch, das strom nicht gestartet hat,
+  läuft schon auf der neuen Version und wird nicht genannt.
 
+<!-- zdroj: research:5161f853 src/commands/setup.ts (update: work [{tree, versions, sessions, runs, conversations}] v --json, jen práce na jiné verzi než nainstalované) · assets/lang/cs.json (věta po aktualizaci) · test/cli/channel-switch.test.ts (složka běhu zůstává, po konci běhu ji další update odebere) · CHANGELOG.md 1.39.0 „Installing, and strom update while a run goes on“ -->
 <!-- zdroj: app:src/ui/research-update-ui.ts · strings.ts researchUpdate.line, researchUpdate.titlesLine, research.updateAvailable, research.updateBusyHint, storage.newerReadOnly · research:src/core/live.ts (v1.25.2) status locked :1516, :2810, appVersionOf :1492 · CHANGELOG.cs.md 3.19.0 -->
 
 <a id="S1.7"></a>

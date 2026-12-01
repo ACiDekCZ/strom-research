@@ -5,9 +5,36 @@
 Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou na
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases) (anglicky).
 
+## 1.40.0
+
+*Připravuje se: bety do 1.40.0-beta.1. Oddíl bude úplný s vydáním.*
+
+- **Domy v deníku:** `strom diary` vypráví i o domech: u každého sezení domy, na kterých pracovalo, a co o nich zapsalo,
+  u každého dne jeho domy v počtech i ve větách o tom, co se našlo. Hledání v deníku najde dům podle čísla, jména, obce
+  a položek; `--json` a most dávají totéž aplikaci Strom.
+- **Podoba domu hned po historii:** podoba domu, o kterou byla po jeho historii žádost, je na řadě hned také, na místě
+  historie – už nezapadne mezi stovky úkolů. Poznámka domu „už žádnou podobu automaticky“ se pozná jako vlastní ve
+  kterémkoli jazyce, v němž byla napsána.
+- **Příkazy ve výpisu běhu barevně:** příkaz, který sezení spustilo (`$ strom …`), je ve výpisu běhu obarvený celý,
+  včetně hodnoty s čárkou (`--crop 0.5,0.25,0.5,0.25`) a hodnoty v uvozovkách useknuté až do konce.
+- **Dávky místo rozsahu snímků:** rozsah snímků přes prohlížeč agenta je pryč (`strom media save --images`,
+  `strom allow archive --range` a jeho volba v menu): snímky ukládají dávky. Souhlas s rozsahem, který uchovala starší
+  verze, se nečte a při dalším zápisu zmizí; `--images` odkáže na `--image`.
+- **Složka stažených souborů:** na Windows bere strom, co prohlížeč uložil, ze složky Stažené soubory, kterou určuje
+  systém, i přesunuté. `strom doctor` řekne, odkud se snímky berou – z nastavení, ze složky systému, nebo výchozí – a
+  upozorní na nastavenou složku, která už neexistuje. `browser.downloads` nastavuje jen člověk.
+- **Číslo domu z aplikace Strom:** adresa „dom nr 31“, „No 31“ nebo „№ 31“ je dům 31, nikdy samostatný dům vedle něj.
+- **Archivy:** archivy českého a slovenského státu na gov.cz každý zvlášť – záznam jednoho archivu nikdy nedrží knihy
+  jiného. Stránky Martin-Opitz-Bibliothek se otevírají po jedné a pomalu, jak žádá jeho odpověď z 30. listopadu, a
+  odpověď se cituje s trvalým odkazem.
+- **Drobnosti:** `strom config get` řekne čísla, která znamená automatické tempo („auto (5 120 20 180)“); `strom update`
+  řekne probíhající práci slovy v jedné dvojici závorek; `strom doctor` řekne, zda má plugin prohlížeče Codexu v
+  terminálu svou dovednost; v němčině je historie domů „Hausgeschichte“ jako v aplikaci Strom; most řekne, kdy začalo
+  sezení, ve kterém běh pracuje.
+
 ## 1.39.0
 
-*Připravuje se: bety do 1.39.0-beta.9. Oddíl bude úplný s vydáním.*
+*1. 12. 2026 · patří k aplikaci Strom 3.34.0.*
 
 - **Deník výzkumu:** `strom diary` ukáže den po dni, nejnovější nahoře, na čem výzkum pracoval: u každého dne sezení,
   hotové a odložené úkoly, nové osoby a údaje a cenu, hned pod tím několika větami, co se ten den našlo; pak každé
@@ -30,8 +57,8 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   jakmile je v Codexu potvrzený hook stromu a doplněk prohlížeče Codexu má v terminálu svůj skill (návod pro agenta, jak
   prohlížeč spustit); bez skillu (doplněk nainstalovaný aplikací ChatGPT ho tam nemá) a v samostatném běhu bez osobních
   doplňků agenta Codex prohlížeč nemá, snímky uloží člověk a `strom doctor` to řekne.
-- **Víc v deníku a hledání v něm:** každý údaj říká, kde se našel (záznam, jeho kniha a archiv, folio a snímek), údaj
-  rodiny jmenuje oba partnery, údaje sloučené osoby jsou u té, do které se sloučila, čekající úkol říká, na co čeká
+- **Víc v deníku a hledání v něm:** v `strom diary --json`, v mostu a v aplikaci Strom každý údaj říká, kde se našel
+  (záznam, jeho kniha a archiv, folio a snímek), údaj rodiny jmenuje oba partnery, údaje sloučené osoby jsou u té, do které se sloučila, čekající úkol říká, na co čeká
   (snímky které knihy, dopis, rodina), a každé sezení vypíše prameny a vyprávění, které přidalo. `strom diary --from <den>`
   dá období (most nejvýš 92 dní najednou), `--brief` jen počty, osoby, údaje a hledání; `strom diary --search <text>`
   hledá v celém výzkumu – jména, místa, archivy, knihy, slova údaje nebo úkolu – a u 50 nejnovějších shod řekne den

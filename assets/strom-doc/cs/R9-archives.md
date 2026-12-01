@@ -327,7 +327,8 @@ snímek v Chrome a uloží to, co ukazuje prohlížeč snímků archivu.
     udělá člověk (snímek uloží ve svém prohlížeči do složky úkolu).
 - **Hranice:** Chrome uloží z jedné stránky jen jeden soubor. Další stažení z téže stránky musí dovolit člověk v
   adresním řádku Chrome; agent nastavení Chrome nikdy nemění. Snímek, jehož soubor ani 5 s po pokynu k uložení
-  ve složce stažených souborů není, počítá `strom media add --inbox --waiting` za zadržený: řekne to agentovi a čekání úkolu napíše člověku, kterému webu
+  ve složce stažených souborů není, počítá `strom media add --inbox --waiting` za zadržený (od výzkumu 1.39.0 jen
+  snímek, o kterém skript odpověděl, že ho uložil; snímek, z jehož uložení nic nebylo, níže): řekne to agentovi a čekání úkolu napíše člověku, kterému webu
   povolit stahování více souborů („prohlížeč snímek {n} zadržel: povolit webu {web} stahování více souborů, jednou
   (ikona vpravo v adresním řádku prohlížeče)“). Stahování, které se ještě zapisuje (`.crdownload`, `.part` a
   podobně), příkaz krátce počká; když ani pak nedoběhne, řekne to a za zadržené ho nepočítá.
@@ -358,14 +359,41 @@ snímek v Chrome a uloží to, co ukazuje prohlížeč snímků archivu.
   vrátí do fronty s poznámkou, které snímky zbývají.
 - **Od výzkumu 1.39.0 (rozsah):**
   - snímky, které úkol potřebuje, i celý jejich rozsah (záznam přes víc stránek, ročník matriky), ukládá agent sám,
-    snímek po snímku, tempem, které hlídá strom ([R9.5.3](#R9.5.3)). Víc než 10 snímků: další volání hned po prvním;
+    snímek po snímku, tempem, které hlídá strom ([R9.5.3](#R9.5.3)). Víc než 10 snímků: další volání hned po prvním
+    (to platí pro jiné agenty než Claude Code; Claude Code dá jedním voláním až 120 snímků, [R9.5.4](#R9.5.4));
   - ručně je uloží člověk jen tehdy, když k archivu prohlížeč agenta nedosáhne. Žádný prohlížeč připojený nebo víc
     prohlížečů jiného počítače: úkol čeká na prohlížeč agenta, ne na ruční uložení
     ([R6.2.3](R6-awaiting-action.md#R6.2.3));
   - **jen metodika:** nikdy celá kniha a nic do zásoby; stránku v knize agent hledá dál šetrně (rejstřík půlením,
     záznam ±1).
+- **Od výzkumu 1.39.0 (víc snímků najednou):** z poznámky 1.37.0 už v Claude Code neplatí „nejvýš 10 snímků“ a
+  „každou stránku otevře agent“: jedno volání vezme až 120 snímků a řadu snímků ukládá strom v dávkách
+  ([R9.5.4](#R9.5.4)). `strom-image-saver` zůstává pro víc než tři snímky a dostane všechny snímky úkolu jedním
+  voláním; dávky nebo po jednom rozhoduje strom. Jiní agenti (Codex) dál nejvýš 10 snímků na volání, každý na vlastní
+  stránce.
+- **Od výzkumu 1.39.0 (snímek, z jehož uložení nic nebylo):**
+  - hook stromu si u každého snímku pamatuje, co odpověděl skript. Snímek, o kterém skript odpověděl, že se nic
+    neuložilo (například karta ukazovala jiný snímek), prohlížečem zadržený není a úkol nečeká na povolení stahování.
+    `strom media add --inbox --waiting` agentovi řekne, co skript odpověděl: otevřít stránku snímku znovu přesně tak,
+    jak ji dal `strom media save`, a pustit jeho volání znovu; odpoví-li tak znovu, agent přestane a řekne člověku,
+    o který snímek jde;
+  - stejně se bere snímek ze seznamu, jehož skript se nespustil (sám neodpověděl, jiný snímek seznamu ano), a snímek,
+    o kterém starší verze řekla, že ho prohlížeč zadržel, aniž znala odpověď skriptu: znovu ho uloží agent;
+  - `strom task show` řekne čekání takového úkolu, jak je teď: snímky ukládá prohlížeč agenta, od člověka nic potřeba
+    není;
+  - znovu zadané `strom media save` vynechá snímky, které už jsou zaevidované, a řekne to („left out, registered
+    already: images … (a sharper scan of them: --again)“). Jsou-li zaevidované všechny, příkaz se odmítne a nabídne
+    `--again`.
+- **Od výzkumu 1.39.0 (čekání):**
+  - ukládání zastavené koncem sezení (nic zadrženo, úkol nedrží žádné otevřené sezení) už na člověka nečeká: na
+    začátku příštího sezení agenta (`strom session start`, `strom run`) se úkol vrátí do fronty sám, na řadu hned,
+    s poznámkou „zpět k agentovi: sezení, které ukládalo jeho snímky přes prohlížeč, skončilo uprostřed – uloží je
+    další“. Počítá se jako vrácení, nejvýš 3× za 24 hodin ([R6.7.3](R6-awaiting-action.md#R6.7.3)); neuložené
+    snímky se zadají znovu. Zadržené snímky se zjistí napřed a čekají dál na povolení člověka;
+  - čekání na člověka kvůli snímkům nebo stránkám archivu, kam prohlížeč agenta smí a je připravený, agent zapíše
+    až poté, co tam jeho prohlížeč v tomto sezení byl ([R6.2](R6-awaiting-action.md#R6.2)).
 
-<!-- zdroj: research:a4a2f6c0 src/core/browser.ts SaveRecord, HELD_AFTER_MS 5000 · src/commands/media.ts heldSaves, heldLine (media add --inbox --waiting) · assets/lang/cs.json browser.wait.held · research:src/commands/media.ts:1206-1294 media save (browserGate, guarded browser, permission browser) · commit dadd91e7 (viewer paged on) · src/core/browserhelp.ts agentBrowserAdvice · src/agents/files.ts:80-95 · CHANGELOG.cs.md 1.27.0 · research:c6b6444d, dee0bb03 src/core/browser.ts VIEWER_HIDDEN_MS = 30_000, CAPTURE_JS (čekání jen na snímky kreslené karty, NOT_SHOWN, „the viewer's tiles did not all come in 30 s“, „the viewer was paged to another image … nothing saved“) · CHANGELOG.cs.md 1.31.0 · 1.33.0: research:7306f2a7 src/core/browser.ts researchMark (8 hex z id), waitFileBase (strom-<značka>-T…-NNNN), staré jméno jen podle SaveRecord.file · f6de01b7 src/commands/media.ts saveBookOf (kniha bez --recordset), tidyDownloads, TAKEN_KEEP_MS 14 dní · 903ce928 media add --inbox --waiting (zapisované stahování, STROM_DOWNLOAD_WAIT_MS, heldSaves dl.unfinished) · f5339b36 findViewer (OpenSeadragon v kódu stránky), hláška „strom cannot reach it … nothing saved“ · strom help media save · CHANGELOG.cs.md 1.33.0 · 1.37.0: research:66ef4451 src/commands/media.ts media save (--image seznam nebo rozsah, nejvýš 10, --at ke každému nebo {n}; skript pozná snímek podle adresy karty; neotevřená stránka není zadržená), agent strom-image-saver (model.cheap, delegate hook) · 81de7cdb, aae8f1aa src/core/waiting.ts savedByAgentNow, waitOnNow · 1c8a4380 (task wait --images po media save: uložení zahozena, čekání hned člověka) · src/core/ownsave.ts unsavedOwnWait, saveNeverOpened (návrat do fronty s koncem sezení) · CHANGELOG.cs.md 1.37.0 -->
+<!-- zdroj: research:a4a2f6c0 src/core/browser.ts SaveRecord, HELD_AFTER_MS 5000 · src/commands/media.ts heldSaves, heldLine (media add --inbox --waiting) · assets/lang/cs.json browser.wait.held · research:src/commands/media.ts:1206-1294 media save (browserGate, guarded browser, permission browser) · commit dadd91e7 (viewer paged on) · src/core/browserhelp.ts agentBrowserAdvice · src/agents/files.ts:80-95 · CHANGELOG.cs.md 1.27.0 · research:c6b6444d, dee0bb03 src/core/browser.ts VIEWER_HIDDEN_MS = 30_000, CAPTURE_JS (čekání jen na snímky kreslené karty, NOT_SHOWN, „the viewer's tiles did not all come in 30 s“, „the viewer was paged to another image … nothing saved“) · CHANGELOG.cs.md 1.31.0 · 1.33.0: research:7306f2a7 src/core/browser.ts researchMark (8 hex z id), waitFileBase (strom-<značka>-T…-NNNN), staré jméno jen podle SaveRecord.file · f6de01b7 src/commands/media.ts saveBookOf (kniha bez --recordset), tidyDownloads, TAKEN_KEEP_MS 14 dní · 903ce928 media add --inbox --waiting (zapisované stahování, STROM_DOWNLOAD_WAIT_MS, heldSaves dl.unfinished) · f5339b36 findViewer (OpenSeadragon v kódu stránky), hláška „strom cannot reach it … nothing saved“ · strom help media save · CHANGELOG.cs.md 1.33.0 · 1.37.0: research:66ef4451 src/commands/media.ts media save (--image seznam nebo rozsah, nejvýš 10, --at ke každému nebo {n}; skript pozná snímek podle adresy karty; neotevřená stránka není zadržená), agent strom-image-saver (model.cheap, delegate hook) · 81de7cdb, aae8f1aa src/core/waiting.ts savedByAgentNow, waitOnNow · 1c8a4380 (task wait --images po media save: uložení zahozena, čekání hned člověka) · src/core/ownsave.ts unsavedOwnWait, saveNeverOpened (návrat do fronty s koncem sezení) · CHANGELOG.cs.md 1.37.0· 1.39.0: research:c696ed2e src/commands/media.ts saveSeveral (BATCH_MAX 120 jen Claude Code, jinak SAVE_PAGES_MAX 10; leftOut „left out, registered already“), heldSaves (r.answer.saved false, batch bez odpovědi, givenBeforeAnswers, neverRan → nezadržený), media add --inbox --waiting („its script saved nothing … Navigate to its page once more … answered so again: stop and tell the user“) · src/core/browser.ts SaveRecord.answer, savedNothing, neverRan · src/core/waiting.ts ownWaitNow (task show) · src/agents/imagesaver.ts (jedno volání, až BATCH_MAX) · src/core/retry.ts resumeStoppedSaves, retry.note.resumed · src/commands/session.ts resumeStopped (session start, strom run; heldSaves napřed) · src/commands/tasks.ts refuseOwnBrowserWait · commits 48d079a1, f06caf0a, 476f065d, 9cdc7b7e, 165dd211 · CHANGELOG.cs.md 1.39.0 (Snímek, z jehož uložení nic nebylo; Snímky v dávkách) -->
 
 <a id="R9.5.1"></a>
 ### R9.5.1 Ostřejší kopie snímku
@@ -415,9 +443,15 @@ přiblíženým, nebo v plném rozlišení.
   - `strom media retract` snímku, který pramen cituje, dál odmítne. Je-li obrazem snímku jiná kopie, poradí
     `strom media cites M… --move-to M…`, jinak `strom media renumber` (špatné číslo) a `strom source edit S…
     --media-remove M…` (snímek u špatného pramene).
+- **Od výzkumu 1.39.0 (odložená jiná kopie):** soubor, který `strom media add --inbox` odložil jako jiný sken, než je
+  snímek toho čísla ve výzkumu (`strom media aside`), rozhodne agent sám; žádný citovaný údaj se tím nezmění. Oba
+  porovná (`strom media view <soubor> <M…>`); tentýž zápis ostřejší vezme `strom media aside <soubor> --take`
+  (snímek, který cituje pramen, zůstane vedle), jiný snímek knihy `--image <číslo>`, horší kopii `--discard`. Člověka
+  se zeptá jen tehdy, když to nepozná, nikdy čekáním úkolu. Brief takové soubory u knihy vyjmenuje. Úkol, který na ně
+  čeká (druh **jiné**), jde vrátit agentovi ([R6.7.3](R6-awaiting-action.md#R6.7.3)).
 
 <!-- zdroj: research:e8ab80d0, 6978b6f9 src/commands/media.ts media renumber (renumbersOf: M…=n, B…:n=n, media.renumber.arg; renumberClash: scanLikeness same → kopie, media.renumber.other-scan; renumberLeft, renumberLeftLine; putMany op media.renumber; Media.renumbered from/to/at/reason; fetched, calibration jen ve výpisu; undo řádek; --reason povinný reason.missing; --url/--page jen s jedním), media show (řádek renumbered), media retract (popis a hint: cites --move-to, jinak renumber a --media-remove) · assets/lang/cs.json ui.help.cmd.media.renumber, log.media.renumber · strom help media renumber · CHANGELOG.cs.md 1.38.0 (5651cc28) -->
-<!-- zdroj: research:6651b60b src/commands/media.ts media save --again, againPending, settleAgain · src/core/media.ts findImage (nejvíc pixelů, ne část) · src/core/browser.ts SaveRecord.again · strom help media save (--again) · dirigent:prace/1114-vyzkum-z-hlidani-2/vysledek-sub1.md (A2, otevřené: výřez ne; citace na M… zůstávají) · CHANGELOG.cs.md 1.33.0 · 1.37.0: research:66ef4451 (--again převzato hned, bez media aside --take) · a2fe388d src/core/media.ts rankCopies (jméno snímku obrazovky, poměr stran > 15 %), src/commands/media.ts media cites --move-to (výřez jen u téhož skenu, jinak příkazy) · d93be067 (PNG vedle JPEG; savedProperly: stahovač nebo jméno strom-…) · 0c7ed4d3 · strom help media cites · CHANGELOG.cs.md 1.37.0 -->
+<!-- zdroj: research:6651b60b src/commands/media.ts media save --again, againPending, settleAgain · src/core/media.ts findImage (nejvíc pixelů, ne část) · src/core/browser.ts SaveRecord.again · strom help media save (--again) · dirigent:prace/1114-vyzkum-z-hlidani-2/vysledek-sub1.md (A2, otevřené: výřez ne; citace na M… zůstávají) · CHANGELOG.cs.md 1.33.0 · 1.37.0: research:66ef4451 (--again převzato hned, bez media aside --take) · a2fe388d src/core/media.ts rankCopies (jméno snímku obrazovky, poměr stran > 15 %), src/commands/media.ts media cites --move-to (výřez jen u téhož skenu, jinak příkazy) · d93be067 (PNG vedle JPEG; savedProperly: stahovač nebo jméno strom-…) · 0c7ed4d3 · strom help media cites · CHANGELOG.cs.md 1.37.0· 1.39.0: research:165dd211 src/commands/media.ts asideLine, asideOtherWay („Yours to decide — the user's only when you cannot tell (never a strom task wait for it)“), media aside (help), resolveTarget (soubor odložený pro media view) · src/brief/brief.ts asideBookLine · src/core/retry.ts retryOf (aside, retry.aside) · CHANGELOG.cs.md 1.39.0 (o odložené ostřejší kopii rozhodne sám) -->
 
 <a id="R9.5.2"></a>
 ### R9.5.2 Prohlížeč, který kreslí kartu pomalu
@@ -473,6 +507,10 @@ Hlídá ho strom sám před každým otevřením stránky, ne jen pokyn agentovi
     hook stránku odmítne, v automatickém sezení i v chatu, a řekne agentovi čas, od kdy archiv stránky zase dá. Do té
     doby jiná práce, jinak úkol zpět do fronty na později (`strom session close --continue`); nikdy čekání na
     člověka, protože od něj nic potřeba není;
+  - dávka snímků ([R9.5.4](#R9.5.4)) si časy svých stránek zamluví v omezovači předem, v mezích hodiny archivu a
+    nejvýš hodinu dopředu; časy, které nevyužije, vrátí. Čas stránky, kterou skript otevřel později, než strom zamluvil,
+    se posune na chvíli, kdy stránka skutečně šla. Pauza další dávky, i pauza po 20 za sebou, se tak počítá od
+    skutečných požadavků na archiv;
   - ze složky nastavení, kterou strom pod agentem nemůže ověřit jako člověkovu, platí `browser.pace` jen tam, kde je
     pomalejší než výchozí.
 - **Nastavení (jen člověk):**
@@ -492,7 +530,71 @@ Hlídá ho strom sám před každým otevřením stránky, ne jen pokyn agentovi
   `strom allow host <web> --pace --per-hour --burst`, `strom help config`.
 - **Platí od:** výzkum 1.39.0. Do té doby platilo pro prohlížeč agenta tempo `archive.pace` (10 s, 120 za hodinu).
 
-<!-- zdroj: research:e8050986 src/core/net.ts BROWSER_PACE (5000 ms, 120/h, burst 20, burstPauseMs 180000), BROWSER_JITTER 0.4, gapOf (jitter), burstFree, nextAt, paceWithOwn (own.burst, služba nejpomalejší), basePace · src/core/terms.ts browserPace (settingsTrust: neověřené jen pomaleji), parseBrowserPace · src/core/config.ts browser.pace (kind pace, „5 120“ / „5 120 20 180“, ≥ 0,25 s, pauza ≥ 1 s, 0 bez meze, auto) · src/commands/setup.ts setUserSetting browser.pace requireHuman (ui.consent.browser.pace) · src/commands/connectors.ts allow host --burst "<n> <s>"|none|auto · src/core/web.ts answerWeb (ev.browser → browserPace; plannedSave → WEB_IMAGE mimo perHost/soft; browserLateText: odmítnuto i v chatu, session close --continue, nikdy task wait) · src/core/metrics.ts WEB_IMAGE · src/brief/brief.ts browserImagesLine · assets/method/core.md · assets/archives.json mza.cz pace 4000 · CHANGELOG.cs.md 1.39.0 · test/unit/browser-pace.test.ts -->
+<!-- zdroj: research:e8050986 src/core/net.ts BROWSER_PACE (5000 ms, 120/h, burst 20, burstPauseMs 180000), BROWSER_JITTER 0.4, gapOf (jitter), burstFree, nextAt, paceWithOwn (own.burst, služba nejpomalejší), basePace · src/core/terms.ts browserPace (settingsTrust: neověřené jen pomaleji), parseBrowserPace · src/core/config.ts browser.pace (kind pace, „5 120“ / „5 120 20 180“, ≥ 0,25 s, pauza ≥ 1 s, 0 bez meze, auto) · src/commands/setup.ts setUserSetting browser.pace requireHuman (ui.consent.browser.pace) · src/commands/connectors.ts allow host --burst "<n> <s>"|none|auto · src/core/web.ts answerWeb (ev.browser → browserPace; plannedSave → WEB_IMAGE mimo perHost/soft; browserLateText: odmítnuto i v chatu, session close --continue, nikdy task wait) · src/core/metrics.ts WEB_IMAGE · src/brief/brief.ts browserImagesLine · assets/method/core.md · assets/archives.json mza.cz pace 4000 · CHANGELOG.cs.md 1.39.0 · test/unit/browser-pace.test.ts· research:c696ed2e src/core/net.ts reserveSlots (perHour, SLOTS_AHEAD_MS 1 h), releaseSlots, slotsUsedAt · src/core/browserbatch.ts batchCallAnswer (reserveSlots), batchAfter (giveBack, slotsUsedAt), batchStarting · commits 3ddc787f, a72a55fb, 44a3e64f -->
+
+<a id="R9.5.4"></a>
+### R9.5.4 Dávky snímků
+
+V Claude Code s rozšířením Claude in Chrome ukládá strom řadu snímků (`strom media save T… --image 2-80`) v dávkách.
+Agent jednou otevře stránku prvního snímku a opakuje jedno krátké volání. Strom načte stránku každého dalšího snímku
+uvnitř karty archivu v čase, který mu předem zamluvil, a uloží, co ukazuje prohlížeč snímků archivu.
+
+- **Hlídá kód:**
+  - jedno volání vezme v Claude Code až 120 snímků, jinak nejvýš 10; víc příkaz odmítne. Dávky, nebo po jednom
+    snímku, rozhoduje strom, ne agent;
+  - první snímek knihy v sezení jde sám na zkoušku, dokud od začátku sezení od archivu nepřišel uložený snímek té
+    knihy. Pak dávky po 5, 10 a 20 (nebo po počtu „za sebou“ z tempa, [R9.5.3](#R9.5.3));
+  - po problému (snímek se neuložil, odpověď, kterou strom nepřečte) nebo když archiv chce pomaleji jdou snímky po
+    jednom, dokud tři nepřijdou za sebou. Neuložený snímek dá strom ještě jednou samotný; podruhé neuložený dávky
+    ukončí a agent řekne člověku, který snímek a proč;
+  - každá dávka si zamluví časy ve společném omezovači tempa archivu; tempo zůstává stejné, za všechna sezení i
+    výzkumy počítače, nevyužitý čas se vrací ([R9.5.3](#R9.5.3)). Stránky jdou v rámu uvnitř karty archivu, který
+    ukazuje jen stránky archivu. Bez dalšího volání agenta skript v kartě po 90 s skončí;
+  - všechno hned zastaví odmítnutí archivu (HTTP 401, 403), žádost o zpomalení (429), přetížení (503), kontrola, zda
+    je u počítače člověk, a přihlášení. Na archiv pak nejde nic, ani přes prohlížeč: po odmítnutí asi den, jinak asi
+    hodinu. Agent převezme, co přišlo (`strom media add --inbox --waiting`), řekne to člověku a dělá jinou práci;
+    jinou cestu nikdy nezkouší;
+  - soubory, o kterých skript řekl, že je uložil, a které ani 5 s potom nepřišly, zadržel Chrome ([R9.5](#R9.5)):
+    řeknou se hned po první dávce a dávky skončí. `strom media add --inbox --waiting` řekne svolení, které člověk dá
+    archivu jednou (stahování více souborů). Víc zadržených snímků jedné knihy řekne jedním řádkem s jedním příkazem
+    pro všechny po povolení, i se snímky dávky, na které nedošlo;
+  - stránka, která v rámu odejde na jiný web (vypršelé přihlášení, kontrola jinde), dávku ukončí: zbytek jde po
+    jednom snímku, každá stránka otevřená v kartě, dokud nepřijdou tři za sebou. Přihlášení či kontrola tam patří
+    člověku. Archiv se tím nikdy nebere jako ten, jehož stránky se v rámu neotevřou;
+  - archiv, jehož stránky se v rámu karty neotevřou (nebo dávka v jeho kartě dvakrát ztracená), jde 30 dní po jednom
+    snímku; pak se dávky zkusí znovu;
+  - vyčerpaná hodina archivu dávku ukončí s příkazem pro zbytek; agent mezitím dělá jinou práci.
+- **Po jednom snímku jako dosud:** jiní agenti (Codex: nejvýš 10 snímků na volání, další volání hned po prvním),
+  méně než 5 snímků, nastavené `browser.tileWait` ([R9.5.2](#R9.5.2)), vestavěný prohlížeč aplikace Claude (strom
+  tam odpověď volání nevidí; 30 dní) a práce bez sezení agenta. Bez dávek jde jedním voláním nejvýš 10 snímků;
+  zbytek řekne příkaz pro další volání.
+- **Automatický režim:** v automatickém režimu Claude Code, v režimu bez ptaní a v režimu plných oprávnění (v nich
+  běží `strom run` i rozhovor spuštěný ze stromu) hook volání nemění, takže volání ukládání nejsou odmítnuta:
+  `strom media save` vypíše celý skript a skript každého dalšího volání dávky dá `strom media save T… --next-batch`;
+  agent ho pustí beze změny v téže kartě. Kde karta kód dávky drží, je další skript jen plán dávky (u deseti snímků asi
+  2 000 znaků místo asi 18 000). Krátké volání jednou odmítnuté si výzkum pamatuje 14 dní i pro svá další sezení
+  v tom režimu. Skript
+  spuštěný později drží každou pauzu; časy v omezovači se posunou.
+- **Tvary příkazu:**
+  - `--image 1-4` s jedním `--at` bez značky čísla se odmítne s přesnými tvary: `--at` pro každý snímek v jejich
+    pořadí, nebo jedna adresa se značkou tam, kde je v adrese číslo snímku. `--recordset` jen tehdy, když se strom
+    ptá, která kniha;
+  - značky: `{n}` číslo, jak je; `{n:5}` pět číslic s nulami zepředu; `{n*10}` krát 10; `{n-1}` o jedno méně;
+    `{n*10+10:5}` vše v tomto pořadí (snímek 62 jako `…-00620.jp2`: `{n*10:5}`). Adresa, která číslo snímku nenese
+    (vlastní id souboru): `--at` pro každý snímek;
+  - v dávkách jdou i rozsahy s mezerou (`--image 1-5,62-66`), s `--at` pro každý snímek nebo s jednou adresou se
+    značkou;
+  - `--at` patří ke snímkům v pořadí, jak byly zadány (`62-66,1-5`), nikdy seřazeným. Snímek zadaný dvakrát se
+    seznamem `--at`, dvě stejné adresy a víc webů v jednom volání se odmítnou;
+  - adresy, které strom vypíše pro shell agenta, jsou v uvozovkách (`--at "…?image=40"`).
+- **Proč:** stránku každého snímku načte strom v čase, který archivu zamluvil; agent ji neotevírá a každý skript
+  znovu nevypisuje.
+- **Ovládání:** terminál (agent): `strom media save T… --image 2-80 --at "<adresa s {n}>"`, pak krátké volání dávky
+  v kartě archivu (v automatickém režimu `strom media save T… --next-batch`); po posledním
+  `strom media add --inbox --waiting`.
+- **Platí od:** výzkum 1.39.0
+
+<!-- zdroj: research:c696ed2e src/core/browserbatch.ts BATCH_MAX 120, BATCH_RECOVER 3, BATCH_STEPS [5, 10], BATCH_MIN 5, BATCH_TOP 20 (nebo pace.burst), BATCH_IDLE_MS 90 s, FRAMES_KEEP_MS 30 dní, batchChoice (tool: ne Claude Code / noTool; few; tileWait; frames; no session; first: trial 1; problem/slowed: trial 3 − ok), nextBatchSize, batchCallAnswer (app → noTool, heldBack/heldSaid, reserveSlots, cap → restCommand), batchAfter (stopOf 401/403/429/503/check/login → browserStopped; away → po jednom „batches again once three came“; frame → noteFramesRefused; lost ≥ 2; failed jednou znovu, podruhé konec; giveBack), batchScript (rám v kartě, box iframe) · src/core/net.ts browserStopped, refusedBy (REFUSED_MS 24 h, COOL_OFF_MS 1 h) · src/commands/media.ts saveSeveral (mayBatch: Claude, ≥ BATCH_MIN, bez tileWait, sezení; BATCH_MAX/SAVE_PAGES_MAX; chybové tvary --at bez {n} s hintem „--recordset only when strom asks which book“; stejná adresa; víc webů), heldLines/heldLine (jeden řádek na úkol a knihu, atOfPages), autoMode/wholeScripts, nextBatchScript (--next-batch) · src/core/chromehook.ts hookMayNotChange (jen default, acceptEdits, plan mění volání), REFUSED_MODE_KEEP_MS 14 dní, PermissionDenied · src/core/imageat.ts značky {n}, {n:5}, {n*10}, {n-1}, {n*10+10:5} · src/core/browserhelp.ts agentBrowserAdvice (Claude až 120, jiní 10) · strom help media save · commits 3ddc787f, 7fca6f66, 44a3e64f, a72a55fb, 9cdc7b7e, 3253a1ed, 09c76f77, d9f46e01, ce41537c (Codex s mezerou po jednom, jen test) · CHANGELOG.cs.md 1.39.0 (Snímky v dávkách, které strom řídí) -->
 
 <a id="R9.6"></a>
 ## R9.6 Čekání na snímky a návrat úkolu

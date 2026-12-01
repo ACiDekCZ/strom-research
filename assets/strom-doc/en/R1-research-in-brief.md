@@ -294,6 +294,32 @@ log of changes): no AI, it writes nothing and costs nothing.
   - the session's summary whole, not shortened; a session that ended without a summary has "Interrupted, nothing
     written.", a running one "Still going on.";
   - the next step.
+- **Only in `--json` and for the app** (the terminal listing does not have them):
+  - at a new fact, where it was found: the source, book, archive, folio and image. A family's fact names both
+    partners. A fact of a person later merged into another stands at the person it was merged into;
+  - at a task still waiting, what it waits for: images (the book and which images), a reply to a letter (to whom),
+    an answer from the family, a website, a check, permission, the agent's browser or something else;
+  - the sources and stories the session added (for a story its title, draft or final, and whom it is about), and
+    their counts at the day.
+- **Period:** `--from <YYYY-MM-DD>` is the first day of a period ending with the day `--day`; instead of `--days`,
+  not both at once. A period has at most 366 days. `--brief` gives only the days' counts, people, facts and
+  searches, without the day's sentences, summaries, next steps and the searches' findings: for a long period.
+- **Search in the whole research:** `strom diary --search <text>` searches regardless of the day and the line:
+  - it finds only people, facts, searches and tasks that an agent's session added or worked on; not imports and
+    edits by hand;
+  - a person by name; a fact by its kind, date, value, place, house number, description, cause, cited source, book
+    and archive (a person's name only together with a word of the fact; a name alone finds the person); a search by
+    its question, book, places and surnames; a task by its text and books;
+  - every word has to match, regardless of capitals and diacritics. The text has 1–200 characters and at least one
+    letter or digit;
+  - a match's row: day · kind (**person**, **fact**, **searched**, **task**): text, for a person its number. Newest
+    on top, at most 50 ("Only the newest 50 shown: more words narrow the search."); nothing: "Nothing found in the
+    sessions of the research."
+- **Bridge for the app:** the diary of a day or of at most 31 days back, a from–to period of at most 92 days at
+  once and the brief form like `--brief`; the search in the whole research like `--search`. The log of changes for
+  the period chosen (the view **Changes**, [S4.1.9](S4-research-from-the-app.md#S4.1.9)) gives at most the 500
+  newest changes and says when the period has more. A research without an agent offers neither the diary nor the
+  search.
 - **Limits:**
   - a day is a day on this computer's clock. A session over midnight belongs to the day it started; its records from
     the following days count for at most 2 days;
@@ -307,8 +333,10 @@ log of changes): no AI, it writes nothing and costs nothing.
     for a program and the Strom app.
 - **Controls:** terminal: `strom diary` (today); `--day <YYYY-MM-DD|today|yesterday>` the last day shown (default
   today); `--days <n>` how many days back from it (default 1, at most 366); `--line <G…>` only the sessions of one
-  line; `--json`. The command is in the help for a person (`strom help --human`), not in the research's menu. App:
-  the section **Diary** in the **Research overview** ([S4.1.9](S4-research-from-the-app.md#S4.1.9)).
+  line; `--from <YYYY-MM-DD>`; `--brief`; `--search <text>`; `--json`. The command is in the help for a person
+  (`strom help --human`). In the research's menu it is the last item of "Look through the family tree: …": "The
+  research diary (what was worked on, day by day)" shows today like `strom diary`; in a Strom archive it is not
+  there. App: the section **Diary** in the **Research overview** ([S4.1.9](S4-research-from-the-app.md#S4.1.9)).
 - **Since:** research 1.39.0
 
-<!-- zdroj: research:6d54d6b5, 90cd53ea src/commands/diary.ts (MAX_DAYS 366, FACTS 5, --day today|yesterday|YYYY-MM-DD, --days, --line resolveResearch, actsAsArchive → ui.diary.archive, ui.diary.none.day/none.days, ui.diary.last; cost „+“ costPartial) · src/core/diary.ts (localDay, session.start ve dni = jeho den, AFTER_MS 2 dny, OpsReader jen složky dnů, lineOf: vlastní linie nebo linie úkolu, OUTCOME_OPS, result found|waiting-images|not-found|none, interrupted, about: úkol nebo focus linie, daySummary NAMES 3, vain cut 80, next cut 140 nejvýš 2, images; lastWorkDay; diaryAsked DIARY_DAYS_MAX 31) · src/cli/help.ts HUMAN_COMMANDS diary · cs.json ui.diary.*, ui.help.cmd.diary · CHANGELOG.cs.md 1.39.0 „Deník výzkumu“ · dirigent:spec/142 K1.1–K1.5 -->
+<!-- zdroj: research:6d54d6b5, 90cd53ea src/commands/diary.ts (MAX_DAYS 366, FACTS 5, --day today|yesterday|YYYY-MM-DD, --days, --line resolveResearch, actsAsArchive → ui.diary.archive, ui.diary.none.day/none.days, ui.diary.last; cost „+“ costPartial) · src/core/diary.ts (localDay, session.start ve dni = jeho den, AFTER_MS 2 dny, OpsReader jen složky dnů, lineOf: vlastní linie nebo linie úkolu, OUTCOME_OPS, result found|waiting-images|not-found|none, interrupted, about: úkol nebo focus linie, daySummary NAMES 3, vain cut 80, next cut 140 nejvýš 2, images; lastWorkDay; diaryAsked DIARY_DAYS_MAX 31) · src/cli/help.ts HUMAN_COMMANDS diary · cs.json ui.diary.*, ui.help.cmd.diary · CHANGELOG.cs.md 1.39.0 „Deník výzkumu“ · dirigent:spec/142 K1.1–K1.5 · research:04be7cd0, 163bab5b, 9a619ca4 src/core/diary.ts (DiaryWhere source, book, archive, folio, image; DiaryFact partners; liveOwner sloučení; task.awaits kind images|letter|family|web|check|permission|other|browser, book, pages, to; sources, stories title status about; briefDay; daysBetween; diaryAsked DIARY_DAYS_MAX 31, DIARY_RANGE_MAX 92 ?from ?to ?brief) · src/commands/diary.ts (--from s --days ne, MAX_DAYS 366; --brief; --search DIARY_SEARCH_LONGEST 200; entryText bez where, awaits, sources, stories) · src/core/diarysearch.ts (DIARY_SEARCH_MAX 50, searchWords foldText, jen sezení agenta, hits newest first) · src/core/live.ts GET diary/search, logPeriodAsked ?since ?until LOG_MAX 500 cut, BRIDGE_FEATURES diary.range, diary.search, log.since, AGENT_FEATURES diary, diary.range, diary.search · cs.json ui.diary.search.* · research:43899c4a src/cli/menu.ts browse (ui.browse.diary, ne v archivu) · cs.json ui.menu.browse, ui.browse.diary · CHANGELOG.cs.md 1.39.0 „Víc v deníku a hledání v něm“ -->

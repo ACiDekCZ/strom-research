@@ -5,9 +5,42 @@
 Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Installationszeilen stehen bei
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases) (auf Englisch).
 
+## 1.40.0
+
+*In Vorbereitung: die Betas bis 1.40.0-beta.1. Der Abschnitt ist mit dem Release vollständig.*
+
+- **Häuser im Tagebuch:** `strom diary` erzählt auch von den Häusern: bei jeder Sitzung die Häuser, an denen sie
+  gearbeitet hat, und was sie über sie geschrieben hat, bei jedem Tag seine Häuser in den Zahlen und in den Sätzen über
+  das Gefundene. Die Suche im Tagebuch findet ein Haus nach Nummer, Namen, Gemeinde und Einträgen; `--json` und die
+  Brücke geben dasselbe an die Strom-App.
+- **Das Aussehen eines Hauses gleich nach der Hausgeschichte:** das nach einer Hausgeschichte gewünschte Aussehen eines
+  Hauses kommt ebenfalls gleich an die Reihe, an der Stelle der Geschichte – es geht nicht mehr unter Hunderten von
+  Aufgaben unter. Der Vermerk eines Hauses „kein Aussehen mehr automatisch“ gilt in jeder Sprache, in der er
+  geschrieben wurde, als der eigene der Forschung.
+- **Befehle im Verlauf eines Laufs farbig:** ein Befehl, den eine Sitzung ausgeführt hat (`$ strom …`), ist im Verlauf
+  des Laufs ganz eingefärbt, auch ein Wert mit Komma (`--crop 0.5,0.25,0.5,0.25`) und ein bis zum Ende abgeschnittener
+  Wert in Anführungszeichen.
+- **Stapel statt eines Bilderbereichs:** der Bilderbereich über den Browser des Agenten entfällt
+  (`strom media save --images`, `strom allow archive --range` und seine Wahl im Menü): Stapel speichern die Bilder.
+  Eine Zustimmung zu einem Bereich, die eine ältere Version aufbewahrt hat, wird nie gelesen und beim nächsten Schreiben
+  entfernt; `--images` verweist auf `--image`.
+- **Der Download-Ordner:** unter Windows nimmt strom, was der Browser gespeichert hat, aus dem Download-Ordner, den das
+  System nennt, auch einem verschobenen. `strom doctor` sagt, woher die Bilder genommen werden – aus der Einstellung,
+  dem Ordner des Systems oder der Vorgabe – und warnt vor einem eingestellten Ordner, den es nicht mehr gibt.
+  `browser.downloads` stellt nur ein Mensch ein.
+- **Die Hausnummer aus der Strom-App:** eine Adresse „dom nr 31“, „No 31“ oder „№ 31“ ist das Haus 31, nie ein eigenes
+  Haus daneben.
+- **Archive:** die Archive des tschechischen und des slowakischen Staates auf gov.cz jedes für sich – der Eintrag eines
+  Archivs enthält nie die Bücher eines anderen. Die Seiten der Martin-Opitz-Bibliothek werden einzeln und langsam
+  geöffnet, wie ihre Antwort vom 30. November es erbittet, und die Antwort wird mit ihrem Permalink zitiert.
+- **Kleinigkeiten:** `strom config get` nennt die Zahlen, die ein automatisches Tempo bedeutet („auto (5 120 20 180)“);
+  `strom update` nennt die laufende Arbeit in Worten in einem Klammerpaar; `strom doctor` sagt, ob das Browser-Plugin von
+  Codex im Terminal seinen Skill hat; die Geschichte der Häuser heißt auf Deutsch „Hausgeschichte“ wie in der Strom-App;
+  die Brücke sagt, wann die Sitzung begann, in der ein Lauf arbeitet.
+
 ## 1.39.0
 
-*In Vorbereitung: die Betas bis 1.39.0-beta.9. Der Abschnitt ist mit dem Release vollständig.*
+*1.12.2026 · gehört zur Strom-App 3.34.0.*
 
 - **Das Tagebuch der Forschung:** `strom diary` zeigt Tag für Tag, das Neueste oben, woran die Forschung gearbeitet
   hat: für jeden Tag die Sitzungen, erledigte und zurückgestellte Aufgaben, neue Personen und Angaben und die Kosten,
@@ -34,7 +67,8 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   hat (die Anleitung für den Agenten, wie er den Browser startet); ohne Skill (eine von der ChatGPT-App installierte
   Erweiterung hat dort keinen) und in einem Lauf allein ohne die persönlichen Erweiterungen des Agenten hat Codex keinen
   Browser, die Bilder speichert ein Mensch und `strom doctor` sagt es.
-- **Mehr im Tagebuch und eine Suche darin:** jede Angabe sagt, wo sie gefunden wurde (der Eintrag, sein Buch und
+- **Mehr im Tagebuch und eine Suche darin:** in `strom diary --json`, in der Brücke und in der App Strom sagt jede
+  Angabe, wo sie gefunden wurde (der Eintrag, sein Buch und
   Archiv, Folio und Bild), eine Angabe einer Familie nennt beide Partner, die Angaben einer zusammengeführten Person
   stehen bei der, in die sie zusammengeführt wurde, eine wartende Aufgabe sagt, worauf sie wartet (die Bilder welches
   Buches, ein Brief, die Familie), und jede Sitzung nennt die Quellen und Geschichten, die sie hinzugefügt hat.

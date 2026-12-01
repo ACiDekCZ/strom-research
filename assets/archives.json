@@ -271,10 +271,12 @@
       "host": "digital.martin-opitz-bibliothek.de",
       "name": "Martin-Opitz-Bibliothek (digital)",
       "level": "unknown",
-      "terms": "https://digital.martin-opitz-bibliothek.de/index.php?id=8",
+      "quote": "Sofern es unsere Server nicht in einer Weise belastet das die Nutzer eingeschränkt werden, ist die genannte Verwendung möglich",
+      "quoteFrom": "reply",
+      "replied": "2026-11-30",
       "robots": "none (404)",
-      "scope": "address books and church/civil registers of the former eastern territories: no terms of use found (its Impressum only) — one image at a time",
-      "checked": "2026-11-04"
+      "scope": "address books and church/civil registers of the former eastern territories: its pages opened by a tool one at a time at a slow pace (strom's own), never so that its servers hold other users back (the library's reply of 2026-11-30); never a whole book; cite with its permalink (PURL: https://digital.martin-opitz-bibliothek.de/resolver/<id>, as the library asks): \"<author's surname>, <given name>: <title>, <edition>, <place>: <publisher>, <year>, <pages>, online unter: Martin-Opitz-Bibliothek, <PURL> (abgerufen am DD.MM.YYYY)\" — the PURL, never the viewer's address in its place",
+      "checked": "2026-11-30"
     },
     {
       "host": "portafontium.eu",

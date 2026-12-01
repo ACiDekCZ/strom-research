@@ -1396,12 +1396,16 @@ export function importStromJson(
 /** The kinds of facts that are their value (an occupation, a religion): the Strom app keeps it as the event's note. */
 const VALUE_TAGS = new Set(["OCCU", "RELI", "TITL", "NATI"]);
 
-/** "čp. 13", "č. p. 13", "Nr. 13", "House No. 13" → "13": the house, without the word for it. */
+/**
+ * "čp. 13", "č. p. 13", "Nr. 13", "House No. 13", "dom nr 13", "No 13", "№ 13" → "13": the house, without the word for
+ * it (as core/house.ts houseKey reads them); "No"/"Nr" without its dot only before the number ("Nordweg 5" stays).
+ */
 export function houseOf(address: string): string {
   return address
-    .replace(/\s+/g, " ")
+    .normalize("NFC")
+    .replace(/\s+/gu, " ")
     .trim()
-    .replace(/^(?:č\.\s?p\.?|čp\.?|c\.\s?p\.|cp\.|house\s+no\.?|no\.|nr\.|haus-?\s?n(?:r|ro)\.?)\s*/iu, "");
+    .replace(/^(?:č\.\s?p\.?|čp\.?|c\.\s?p\.|cp\.|house\s+no\.?|dom\s+nr\.?|(?:no|nr)\.(?!\p{L})|(?:no|nr)(?=\s*\p{N})|№|haus-?\s?n(?:r|ro)\.?)\s*/iu, "");
 }
 
 /** A line of a fact's note that is a labelled detail of it as the Strom app writes one back (detailInto): no words of a note. */

@@ -428,7 +428,15 @@ usunąć można w badaniu”. Archiwum Strom usunięcie odzwierciedla ([S2.4](#S
   scalenie przyniosło, podaje krok w terminalu badania `strom sync undo I…` z **Kopiuj**, inaczej odsyła tutaj. Do
   tego czasu badanie przy następnej wersji osoby przywróci, a aplikacja zaproponuje ich usunięcie
   ([A8.13](A8-merging-trees.md#A8.13)).
+- **Od badania 1.39.0:** brakujący fakt jest zgłaszany („… już tego w nim nie ma – …“) tylko tam, gdzie aplikacja mogła go wysłać:
+  - narodzin i miejsca zamieszkania osoby bez daty, miejsca, wartości, przyczyny, wieku, domu, uczestników i źródła
+    (notatka najwyżej ze stanem faktu) aplikacja nie wysyła; ich brak nie jest już zgłaszany. Zgon bez niczego i każdy
+    inny pusty fakt aplikacja wysyła, więc ich brak nadal oznacza usunięcie w aplikacji;
+  - ukończenie szkoły (GEDCOM `GRAD`), które aplikacja trzyma jako **Wykształcenie**, nie liczy się ani jako nowe
+    wykształcenie, ani jako usunięte ukończenie;
+  - wartość miejsca zamieszkania pary, którą aplikacja trzyma w notatce, nie liczy się jako notatka zmieniona w aplikacji.
 
+<!-- zdroj: research:a164e67c, ca288746 src/core/sync.ts bareFact (BARE_DROPPED BIRT, RESI; ne rodina; STATUS_WORDS lead/possible), planned fact.gone !bareFact, kindOf GRAD → EDUC, snapshotOfTree coupleResi · assets/lang/cs.json ui.sync.fact.gone · test/cli/sync-bare-facts.test.ts · CHANGELOG.md 1.39.0 „Sending the tree from the Strom app“ -->
 <!-- zdroj: research:src/core/sync.ts (v1.25.2) :1-19 „What the app no longer has is only reported“, gone :2355 · app:src/ui/research-removed-ui.ts :1-14 · strings.ts sync.notWrittenReport, conflict.person.* · CHANGELOG.cs.md 3.16.0 · 3.32.0: app:debf50cc src/ui/merge-history-ui.ts (resSent, resUndoStep / resUndoHelp), undoResearchStep (jen záznam I\d+), src/help/topics.ts:38 HELP_LINKS.mergeUndoResearch = 'S2.6' · strings.ts mergeWizard.resSent, resUndoStep, resUndoHelp, resUndoHelpLink, resComesBack, copy · research:src/commands/sync.ts:627 sync undo · spec 134 K9.3 -->
 
 <a id="S2.6.1"></a>

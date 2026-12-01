@@ -59,8 +59,15 @@ gebraucht wird. Die Art des Wartens bestimmt den Abschnitt, die Gruppe und die m
 - **Ab Forschung 1.26.0:** `--kind images` bei `--images` und `--kind check` bei `--check` gilt als Wiederholung, nicht als
   Fehler.
 - **Gilt seit:** Forschung 1.0.0. Arten, `--to` und `--request` seit 1.14.0.
+- **Ab Forschung 1.39.0 (zuerst der Browser des Agenten):** der Agent schreibt kein Warten bei einer Adresse oder
+  einem Buch eines Archivs, zu dem sein Browser darf (Erlaubnis **über den Browser**) und bereit ist, solange sein
+  Browser dort in dieser Sitzung keine Seite geöffnet hat. Der Befehl wird abgelehnt, nichts wird geschrieben, und der
+  Agent hört den Weg über seinen Browser: Aufnahmen speichern oder lesen, den Band und seinen Link finden. Das Warten
+  wird geschrieben, wenn der Browser dort war und es nicht ging (eine Prüfung, ob ein Mensch am Computer ist, eine
+  Anmeldung, das Archiv hielt ihn an), oder wenn der Browser nicht bereit ist. Brief und Familie betrifft es nicht,
+  auch nicht das Warten auf den Browser (`--browser`, [R6.2.3](#R6.2.3)).
 
-<!-- zdroj: research:src/commands/tasks.ts:975-1050 task wait, :497-520 waitOptions, :392-417 stateChange · src/core/model.ts:540 WAIT_KINDS · src/core/waitkind.ts:150 waitKindOf (ASK_USER, firstClause) · assets/method/waiting.md -->
+<!-- zdroj: research:src/commands/tasks.ts:975-1050 task wait, :497-520 waitOptions, :392-417 stateChange · src/core/model.ts:540 WAIT_KINDS · src/core/waitkind.ts:150 waitKindOf (ASK_USER, firstClause) · assets/method/waiting.md · 1.39.0: research:165dd211 src/commands/tasks.ts refuseOwnBrowserWait (isAgent; ne letter/family; bookBrowserArchive permitted; browserState ready; currentSession; siteAskedSince, lastTabOn; task.wait-own-browser), src/core/metrics.ts siteAskedSince · CHANGELOG.cs.md 1.39.0 (agent už takové snímky či stránky nenechá na člověku dřív, než tam zkusí svůj prohlížeč) -->
 
 <a id="R6.2.1"></a>
 ### R6.2.1 Von Hand gespeicherte Bilder
@@ -90,9 +97,13 @@ gebraucht wird. Die Art des Wartens bestimmt den Abschnitt, die Gruppe und die m
   Aufnahmen 12-15 von Hand von … in den Ordner der Aufgabe speichern“). Das gilt auch für Wartezustände, die eine
   ältere Forschung geschrieben hat.
   Ist das Hindernis weg, gibt der Mensch die Aufgabe an den Agenten zurück ([R6.7.3](#R6.7.3)).
+- **Ab Forschung 1.39.0:** ein durch das Ende der Sitzung angehaltenes Speichern kehrt zu Beginn der nächsten Sitzung
+  des Agenten von selbst zu ihm zurück ([R6.7.3](#R6.7.3)); in **Was wartet** bleibt es erst, wenn die Aufgabe in
+  24 Stunden schon 3× zurückgegeben wurde. Eine Aufnahme, aus deren Speichern nichts wurde, speichert der Agent neu;
+  auf die Erlaubnis zum Herunterladen wird nicht gewartet ([R9.5](R9-archives.md#R9.5)).
 - **Gilt seit:** Forschung 1.0.0. Wecken nach dem Speichern seit 1.15.0.
 
-<!-- zdroj: research:62e335eb, 6fee0f71 src/core/inboxwait.ts (000.jpg jednou, pořadí složky po 20 min, částečný příchod) · 81de7cdb src/core/waiting.ts waitOnNow, ownSaveSaid (browser.wait.held, browser.wait.stopped) · src/commands/tasks.ts:1000-1025 (--images, inbox) · src/commands/media.ts:135-170 wakeWaiting · assets/method/waiting.md · app:src/research-waiting.ts:251 waitingActions (folder) · src/ui/research-overview-ui.ts:1023, src/ui/waiting-task-ui.ts:231 · src/strings.ts waitingTask.openFolder -->
+<!-- zdroj: research:62e335eb, 6fee0f71 src/core/inboxwait.ts (000.jpg jednou, pořadí složky po 20 min, částečný příchod) · 81de7cdb src/core/waiting.ts waitOnNow, ownSaveSaid (browser.wait.held, browser.wait.stopped) · 1.39.0: research:9cdc7b7e src/core/retry.ts resumeStoppedSaves (retryLimit), src/commands/session.ts resumeStopped · 48d079a1, 476f065d src/commands/media.ts heldSaves (savedNothing), src/core/waiting.ts ownWaitNow · src/commands/tasks.ts:1000-1025 (--images, inbox) · src/commands/media.ts:135-170 wakeWaiting · assets/method/waiting.md · app:src/research-waiting.ts:251 waitingActions (folder) · src/ui/research-overview-ui.ts:1023, src/ui/waiting-task-ui.ts:231 · src/strings.ts waitingTask.openFolder -->
 
 <a id="R6.2.2"></a>
 ### R6.2.2 Seite prüfen
@@ -491,14 +502,25 @@ als Antwort des Menschen geschrieben, und die Aufgabe kommt sofort an die Reihe.
     Bildschirm, keine wird gespeichert;
   - ab Forschung 1.39.0 eine Aufgabe, die auf den Browser des Agenten wartet, weil keiner verbunden war (`--browser
     none`, [R6.2.3](#R6.2.3)); der Grund „der Browser des Agenten – nach dem Verbinden geht es weiter“. Eine Aufgabe,
-    die auf die Wahl eines Browsers wartet, bringt nur die Antwort des Menschen zurück.
-- **Nie:** ein Brief, eine Anfrage an die Familie, eine Prüfung einer Website, die Erlaubnis eines Archivs, eine
-  gesendete Anfrage, ein Vorschlag einer Transkription, ein Archiv nur von Hand, Aufnahmen eines Buchs, zu dem der
-  Browser des Agenten nicht darf, und nichts in einer Forschung, die als Archiv dient.
+    die auf die Wahl eines Browsers wartet, bringt nur die Antwort des Menschen zurück;
+  - ab Forschung 1.39.0 eine Website zum Ansehen, eine Prüfung einer Website (`--check`) und ein Warten **Sonstiges**
+    bei einem Archiv, zu dem der Browser des Agenten darf (Erlaubnis **über den Browser**), auch früher geschriebene:
+    was ein Mensch dort täte, tut der Browser des Agenten (speichert oder liest die Aufnahmen, findet den Band und
+    seinen Link). Ein Warten **Sonstiges** nur nach der Adresse, die es selbst nennt, nicht nach dem Archiv seines
+    Buchs. Eine zurückgegebene Prüfung einer Website schreibt keine Antwort des Menschen;
+  - ab Forschung 1.39.0 ein Warten **Sonstiges** bei einem Buch mit zurückgelegten Dateien eines anderen Scans: über
+    sie entscheidet der Agent selbst ([R9.5.1](R9-archives.md#R9.5.1)).
+- **Nie:** ein Brief, eine Anfrage an die Familie, die Erlaubnis eines Archivs, eine gesendete Anfrage, ein Vorschlag
+  einer Transkription, ein Archiv nur von Hand, Aufnahmen oder Seiten, zu denen der Browser des Agenten nicht darf
+  (eine Anmeldung, ein Archiv ohne die Erlaubnis **über den Browser**, ein Pfad, von dem die Liste von strom alle
+  automatischen Werkzeuge fernhält), und nichts in einer Forschung, die als Archiv dient. Eine Prüfung einer Website
+  gehörte bis Forschung 1.38.0 hierher.
 - **Warum es jetzt wartet:** bei einer solchen Aufgabe sagt die Forschung den Grund des jetzigen Wartens, nicht einen
   früher geschriebenen Text: zurückgehaltene Downloads (mit der Website des Archivs), angehaltenes Speichern, der
   Browser des Agenten erreicht das Archiv jetzt, die Erweiterung Claude in Chrome ist in keinem Browser verbunden,
-  oder strom überwacht den Browser des Agenten der Forschung nicht (ein anderer Agent als Claude Code, Codex ohne
+  ab Forschung 1.39.0 „der Browser des Agenten erreicht … jetzt – er sieht dort selbst nach“ (Web, Prüfung einer
+  Website, Sonstiges) und „zurückgelegte Dateien von B… (n) – welche die Aufnahme ist, entscheidet jetzt der Agent
+  selbst“, oder strom überwacht den Browser des Agenten der Forschung nicht (ein anderer Agent als Claude Code, Codex ohne
   bestätigten Hook von strom oder ohne den Skill seines Browser-Plugins; [R9.4.3](R9-archives.md#R9.4.3)). Eine schon
   zurückgegebene Aufgabe, die wieder wartet, endet mit „erneut versucht 18:40, wieder zurückgehalten“ (oder „wartet
   wieder“); eine Zeit vor heute steht mit ihrem Tag. Die Forschung sagt auch die Zahl der Aufnahmen, die der Aufgabe
@@ -515,7 +537,13 @@ als Antwort des Menschen geschrieben, und die Aufgabe kommt sofort an die Reihe.
   - was der Browser des Agenten für die Aufgabe speichern sollte und nie gespeichert hat, wird verworfen; die nächste
     Sitzung speichert es neu;
   - nichts startet und nichts wird bezahlt: eine laufende Forschung (`strom run`) nimmt die Aufgabe, sonst wartet sie
-    als Erste in der Warteschlange auf den nächsten Start.
+    als Erste in der Warteschlange auf den nächsten Start;
+  - ab Forschung 1.39.0 gibt eine Aufgabe, deren Speichern über den Browser des Agenten durch das Ende der Sitzung
+    angehalten wurde, die Forschung selbst zurück, ohne den Menschen: zu Beginn der nächsten Sitzung des Agenten
+    (`strom session start`, `strom run`), wenn nichts zurückgehalten ist und keine offene Sitzung die Aufgabe hält.
+    Die Aufgabe kommt sofort an die Reihe, mit der Notiz „zurück an den Agenten: die Sitzung, die seine Bilder über
+    den Browser speicherte, endete mittendrin – die nächste speichert sie“, und zählt zur Grenze von 3× in
+    24 Stunden.
 - **Grenzen:**
   - eine Aufgabe höchstens 3× in 24 Stunden. Danach sagt die Forschung, ab wann es wieder geht; dauert die Ursache an,
     landet die Aufgabe wieder in **Was wartet** und kreist nicht;
@@ -534,7 +562,7 @@ als Antwort des Menschen geschrieben, und die Aufgabe kommt sofort an die Reihe.
   ([S4.4.14](S4-research-from-the-app.md#S4.4.14)).
 - **Gilt seit:** Forschung 1.37.0 (App 3.32.0)
 
-<!-- zdroj: research:9d626062 src/core/retry.ts retryOf (held, stopped, screen jen se svolením permitted, ruční awaits jen bookBrowserArchive permitted nebo viaConnector; ne letter/family/check/permission, proposal, awaitsCheck, waitPhaseOf ≠ todo, actsAsArchive), RETRY_MAX 3, RETRY_WINDOW_MS 24 h, when (HH:MM dnes, jinak humanWhen) · src/commands/tasks.ts retryWake (task.retry-answer, task.retry-person: isAgent nebo STROM_SESSION bez STROM_FOR_APP, task.not-waiting, task.changed --expect, task.retry-not, task.retry-limit; vše nebo nic pod zámkem; stateChange open, queueAt {do: next, at} stejný čas, retried {at, by, givenIn app, times}, poznámka retry.note/retry.note.app, saves bez taken zahozené) · src/core/queue.ts rankTasks (tried jen sezení po retried.at; returned → ne lacksImages/blocked) · src/cli/menu-waiting.ts (ui.wait.d.retry, ui.wait.a.retry, ui.wait.retry.until, ui.wait.retry.done, skupina back.length ≥ 2 ui.wait.group.retry) · assets/lang/cs.json retry.* · assets/archives.json mza.cz screenOnly /aron/ · src/core/live.ts POST /waiting/<T…> a /group/<key> {"do":"retry"}, feature waiting.retry · strom help task wake · CHANGELOG.cs.md 1.37.0 · dirigent:spec/089 K1.1–K1.5, K1.2b, K2.1, K3.1 -->
+<!-- zdroj: research:9d626062 src/core/retry.ts retryOf (held, stopped, screen jen se svolením permitted, ruční awaits jen bookBrowserArchive permitted nebo viaConnector; ne letter/family/check/permission, proposal, awaitsCheck, waitPhaseOf ≠ todo, actsAsArchive), RETRY_MAX 3, RETRY_WINDOW_MS 24 h, when (HH:MM dnes, jinak humanWhen) · src/commands/tasks.ts retryWake (task.retry-answer, task.retry-person: isAgent nebo STROM_SESSION bez STROM_FOR_APP, task.not-waiting, task.changed --expect, task.retry-not, task.retry-limit; vše nebo nic pod zámkem; stateChange open, queueAt {do: next, at} stejný čas, retried {at, by, givenIn app, times}, poznámka retry.note/retry.note.app, saves bez taken zahozené) · src/core/queue.ts rankTasks (tried jen sezení po retried.at; returned → ne lacksImages/blocked) · src/cli/menu-waiting.ts (ui.wait.d.retry, ui.wait.a.retry, ui.wait.retry.until, ui.wait.retry.done, skupina back.length ≥ 2 ui.wait.group.retry) · assets/lang/cs.json retry.* · assets/archives.json mza.cz screenOnly /aron/ · src/core/live.ts POST /waiting/<T…> a /group/<key> {"do":"retry"}, feature waiting.retry · strom help task wake · CHANGELOG.cs.md 1.37.0 · dirigent:spec/089 K1.1–K1.5, K1.2b, K2.1, K3.1 · 1.39.0: research:c696ed2e src/core/retry.ts retryOf (kind letter/family/permission → nic; web/check/other bez awaits u bookBrowserArchive permitted → retry.web, jinak stav prohlížeče; other jen ownUrlOf; aside → retry.aside), resumeStoppedSaves (stopped bez held, heldTasks, retryLimit; open, queueAt next, retried, retry.note.resumed; neuložené SaveRecord zahozeny) · src/commands/session.ts resumeStopped (session start, strom run) · src/core/browserhelp.ts bookBrowserArchive (cesta z knownDisallow) · src/commands/tasks.ts retryWake (task.retry-not: „a letter, the family, an archive's permission, a request sent, a site or images its browser may not go to“), help task wake --retry · assets/lang/cs.json retry.web, retry.aside, retry.note.resumed · commits 165dd211, 9cdc7b7e · CHANGELOG.cs.md 1.39.0 (Zpět agentovi i víc z „Co čeká“) · dirigent:spec/089 K1.6–K1.9 -->
 
 <a id="R6.8"></a>
 ## R6.8 Bücher mit den meisten Aufgaben

@@ -359,7 +359,8 @@ po skanie: otwiera skan w Chrome i zapisuje to, co pokazuje przeglądarka skanó
     a komunikat mówi, co zrobi człowiek (zapisze skan w swojej przeglądarce do folderu zadania).
 - **Granice:** Chrome zapisuje z jednej strony tylko jeden plik. Na kolejne pobrania z tej samej strony musi zezwolić
   człowiek w pasku adresu Chrome; agent nigdy nie zmienia ustawień Chrome. Skan, którego pliku nie ma w folderze
-  pobranych plików nawet 5 s po poleceniu zapisu, `strom media add --inbox --waiting` uznaje za wstrzymany: mówi to
+  pobranych plików nawet 5 s po poleceniu zapisu, `strom media add --inbox --waiting` uznaje za wstrzymany (od badania
+  1.39.0 tylko skan, o którym skrypt odpowiedział, że go zapisał; skan, z którego zapisu nic nie było, niżej): mówi to
   agentowi, a oczekiwanie zadania mówi człowiekowi, której witrynie zezwolić na pobieranie wielu plików („przeglądarka
   wstrzymała skan {n}: zezwolić witrynie {witryna} na pobieranie wielu plików, jednorazowo (ikona po prawej stronie
   paska adresu przeglądarki)”). Na pobieranie, które jeszcze się zapisuje (`.crdownload`, `.part` i podobne),
@@ -394,14 +395,44 @@ po skanie: otwiera skan w Chrome i zapisuje to, co pokazuje przeglądarka skanó
 - **Od badania 1.39.0 (zakres):**
   - skany, których zadanie potrzebuje, także cały ich zakres (wpis na kilku stronach, rocznik księgi metrykalnej),
     agent zapisuje sam, skan po skanie, w tempie, którego pilnuje strom ([R9.5.3](#R9.5.3)). Więcej niż 10 skanów:
-    następne wywołanie zaraz po pierwszym;
+    następne wywołanie zaraz po pierwszym (dotyczy to agentów innych niż Claude Code; Claude Code daje jednym
+    wywołaniem do 120 skanów, [R9.5.4](#R9.5.4));
   - ręcznie zapisuje je człowiek tylko wtedy, gdy przeglądarka agenta nie dosięga archiwum. Żadna przeglądarka nie
     jest połączona albo kilka przeglądarek innego komputera: zadanie czeka na przeglądarkę agenta, nie na ręczne
     zapisanie ([R6.2.3](R6-awaiting-action.md#R6.2.3));
   - **tylko metodyka:** nigdy cała księga i nic na zapas; stronę w księdze agent dalej szuka oszczędnie (indeks przez
     połowienie, wpis ±1).
+- **Od badania 1.39.0 (kilka skanów naraz):** z uwagi do 1.37.0 w Claude Code nie obowiązuje już „najwyżej 10
+  skanów” ani „każdą stronę otwiera agent”: jedno wywołanie bierze do 120 skanów, a serię skanów strom zapisuje
+  partiami ([R9.5.4](#R9.5.4)). `strom-image-saver` zostaje dla więcej niż trzech skanów i dostaje wszystkie skany
+  zadania jednym wywołaniem; partie albo po jednym rozstrzyga strom. Inni agenci (Codex) dalej najwyżej 10 skanów na
+  wywołanie, każdy na własnej stronie.
+- **Od badania 1.39.0 (skan, z którego zapisu nic nie było):**
+  - hook stroma zapamiętuje przy każdym skanie, co odpowiedział skrypt. Skan, o którym skrypt odpowiedział, że nic
+    się nie zapisało (na przykład karta pokazywała inny skan), nie jest wstrzymany przez przeglądarkę, a zadanie nie
+    czeka na zgodę na pobieranie. `strom media add --inbox --waiting` mówi agentowi, co odpowiedział skrypt: otworzyć
+    stronę skanu jeszcze raz dokładnie tak, jak podało ją `strom media save`, i uruchomić jego wywołanie ponownie;
+    gdy odpowie tak znowu, agent przestaje i mówi człowiekowi, o który skan chodzi;
+  - tak samo traktuje się skan z listy, którego skrypt się nie uruchomił (sam nie odpowiedział, inny skan listy tak),
+    i skan, o którym starsza wersja powiedziała, że przeglądarka go wstrzymała, nie znając odpowiedzi skryptu:
+    zapisze go ponownie agent;
+  - `strom task show` podaje oczekiwanie takiego zadania tak, jak jest teraz: skany zapisuje przeglądarka agenta, od
+    człowieka nic nie jest potrzebne;
+  - ponownie zadane `strom media save` pomija skany już zarejestrowane i to mówi („left out, registered already:
+    images … (a sharper scan of them: --again)”). Gdy zarejestrowane są wszystkie, polecenie zostaje odrzucone i
+    proponuje `--again`.
+- **Od badania 1.39.0 (oczekiwanie):**
+  - zapisywanie zatrzymane końcem sesji (nic nie wstrzymane, zadania nie trzyma żadna otwarta sesja) nie czeka już na
+    człowieka: na początku następnej sesji agenta (`strom session start`, `strom run`) zadanie samo wraca do kolejki,
+    od razu na początek, z notatką „z powrotem do agenta: sesja, która zapisywała jego skany przez przeglądarkę,
+    skończyła się w połowie – zapisze je następna”. Liczy się jako zwrot, najwyżej 3× w ciągu 24 godzin
+    ([R6.7.3](R6-awaiting-action.md#R6.7.3)); niezapisane skany zostają zadane od nowa. Skany wstrzymane są
+    ustalane najpierw i dalej czekają na zgodę człowieka;
+  - oczekiwanie na człowieka z powodu skanów lub stron archiwum, do którego przeglądarka agenta ma dostęp i jest
+    gotowa, agent zapisuje dopiero wtedy, gdy jego przeglądarka była tam w tej sesji
+    ([R6.2](R6-awaiting-action.md#R6.2)).
 
-<!-- zdroj: research:a4a2f6c0 src/core/browser.ts SaveRecord, HELD_AFTER_MS 5000 · src/commands/media.ts heldSaves, heldLine (media add --inbox --waiting) · assets/lang/cs.json browser.wait.held · research:src/commands/media.ts:1206-1294 media save (browserGate, guarded browser, permission browser) · commit dadd91e7 (viewer paged on) · src/core/browserhelp.ts agentBrowserAdvice · src/agents/files.ts:80-95 · CHANGELOG.cs.md 1.27.0 · research:c6b6444d, dee0bb03 src/core/browser.ts VIEWER_HIDDEN_MS = 30_000, CAPTURE_JS (čekání jen na snímky kreslené karty, NOT_SHOWN, „the viewer's tiles did not all come in 30 s“, „the viewer was paged to another image … nothing saved“) · CHANGELOG.cs.md 1.31.0 · 1.33.0: research:7306f2a7 src/core/browser.ts researchMark (8 hex z id), waitFileBase (strom-<značka>-T…-NNNN), staré jméno jen podle SaveRecord.file · f6de01b7 src/commands/media.ts saveBookOf (kniha bez --recordset), tidyDownloads, TAKEN_KEEP_MS 14 dní · 903ce928 media add --inbox --waiting (zapisované stahování, STROM_DOWNLOAD_WAIT_MS, heldSaves dl.unfinished) · f5339b36 findViewer (OpenSeadragon v kódu stránky), hláška „strom cannot reach it … nothing saved“ · strom help media save · CHANGELOG.cs.md 1.33.0 · 1.37.0: research:66ef4451 src/commands/media.ts media save (--image seznam nebo rozsah, nejvýš 10, --at ke každému nebo {n}; skript pozná snímek podle adresy karty; neotevřená stránka není zadržená), agent strom-image-saver (model.cheap, delegate hook) · 81de7cdb, aae8f1aa src/core/waiting.ts savedByAgentNow, waitOnNow · 1c8a4380 (task wait --images po media save: uložení zahozena, čekání hned člověka) · src/core/ownsave.ts unsavedOwnWait, saveNeverOpened (návrat do fronty s koncem sezení) · CHANGELOG.cs.md 1.37.0 -->
+<!-- zdroj: research:a4a2f6c0 src/core/browser.ts SaveRecord, HELD_AFTER_MS 5000 · src/commands/media.ts heldSaves, heldLine (media add --inbox --waiting) · assets/lang/cs.json browser.wait.held · research:src/commands/media.ts:1206-1294 media save (browserGate, guarded browser, permission browser) · commit dadd91e7 (viewer paged on) · src/core/browserhelp.ts agentBrowserAdvice · src/agents/files.ts:80-95 · CHANGELOG.cs.md 1.27.0 · research:c6b6444d, dee0bb03 src/core/browser.ts VIEWER_HIDDEN_MS = 30_000, CAPTURE_JS (čekání jen na snímky kreslené karty, NOT_SHOWN, „the viewer's tiles did not all come in 30 s“, „the viewer was paged to another image … nothing saved“) · CHANGELOG.cs.md 1.31.0 · 1.33.0: research:7306f2a7 src/core/browser.ts researchMark (8 hex z id), waitFileBase (strom-<značka>-T…-NNNN), staré jméno jen podle SaveRecord.file · f6de01b7 src/commands/media.ts saveBookOf (kniha bez --recordset), tidyDownloads, TAKEN_KEEP_MS 14 dní · 903ce928 media add --inbox --waiting (zapisované stahování, STROM_DOWNLOAD_WAIT_MS, heldSaves dl.unfinished) · f5339b36 findViewer (OpenSeadragon v kódu stránky), hláška „strom cannot reach it … nothing saved“ · strom help media save · CHANGELOG.cs.md 1.33.0 · 1.37.0: research:66ef4451 src/commands/media.ts media save (--image seznam nebo rozsah, nejvýš 10, --at ke každému nebo {n}; skript pozná snímek podle adresy karty; neotevřená stránka není zadržená), agent strom-image-saver (model.cheap, delegate hook) · 81de7cdb, aae8f1aa src/core/waiting.ts savedByAgentNow, waitOnNow · 1c8a4380 (task wait --images po media save: uložení zahozena, čekání hned člověka) · src/core/ownsave.ts unsavedOwnWait, saveNeverOpened (návrat do fronty s koncem sezení) · CHANGELOG.cs.md 1.37.0· 1.39.0: research:c696ed2e src/commands/media.ts saveSeveral (BATCH_MAX 120 jen Claude Code, jinak SAVE_PAGES_MAX 10; leftOut „left out, registered already“), heldSaves (r.answer.saved false, batch bez odpovědi, givenBeforeAnswers, neverRan → nezadržený), media add --inbox --waiting („its script saved nothing … Navigate to its page once more … answered so again: stop and tell the user“) · src/core/browser.ts SaveRecord.answer, savedNothing, neverRan · src/core/waiting.ts ownWaitNow (task show) · src/agents/imagesaver.ts (jedno volání, až BATCH_MAX) · src/core/retry.ts resumeStoppedSaves, retry.note.resumed · src/commands/session.ts resumeStopped (session start, strom run; heldSaves napřed) · src/commands/tasks.ts refuseOwnBrowserWait · commits 48d079a1, f06caf0a, 476f065d, 9cdc7b7e, 165dd211 · CHANGELOG.cs.md 1.39.0 (Snímek, z jehož uložení nic nebylo; Snímky v dávkách) -->
 
 <a id="R9.5.1"></a>
 ### R9.5.1 Ostrzejsza kopia skanu
@@ -455,9 +486,16 @@ przeglądarką archiwum przybliżoną albo w pełnej rozdzielczości.
   - `strom media retract` skanu, który cytuje źródło, badanie nadal odrzuca. Gdy obrazem skanu jest inna kopia,
     radzi `strom media cites M… --move-to M…`, w przeciwnym razie `strom media renumber` (zły numer) i `strom source
     edit S… --media-remove M…` (skan przy złym źródle).
+- **Od badania 1.39.0 (odłożona inna kopia):** plik, który `strom media add --inbox` odłożył jako inny skan niż skan
+  o tym numerze w badaniu (`strom media aside`), rozstrzyga agent sam; żadna cytowana wartość się przez to nie
+  zmienia. Porównuje oba (`strom media view <plik> <M…>`); ten sam wpis ostrzejszy bierze `strom media aside <plik>
+  --take` (skan cytowany przez źródło zostaje obok), inny skan księgi `--image <numer>`, gorszą kopię `--discard`.
+  Człowieka pyta tylko wtedy, gdy tego nie rozpozna, nigdy przez oczekiwanie zadania. Brief wymienia takie pliki przy
+  księdze. Zadanie, które na nie czeka (rodzaj **inne**), można zwrócić agentowi
+  ([R6.7.3](R6-awaiting-action.md#R6.7.3)).
 
 <!-- zdroj: research:e8ab80d0, 6978b6f9 src/commands/media.ts media renumber (renumbersOf: M…=n, B…:n=n, media.renumber.arg; renumberClash: scanLikeness same → kopie, media.renumber.other-scan; renumberLeft, renumberLeftLine; putMany op media.renumber; Media.renumbered from/to/at/reason; fetched, calibration jen ve výpisu; undo řádek; --reason povinný reason.missing; --url/--page jen s jedním), media show (řádek renumbered), media retract (popis a hint: cites --move-to, jinak renumber a --media-remove) · assets/lang/cs.json ui.help.cmd.media.renumber, log.media.renumber · strom help media renumber · CHANGELOG.cs.md 1.38.0 (5651cc28) -->
-<!-- zdroj: research:6651b60b src/commands/media.ts media save --again, againPending, settleAgain · src/core/media.ts findImage (nejvíc pixelů, ne část) · src/core/browser.ts SaveRecord.again · strom help media save (--again) · dirigent:prace/1114-vyzkum-z-hlidani-2/vysledek-sub1.md (A2, otevřené: výřez ne; citace na M… zůstávají) · CHANGELOG.cs.md 1.33.0 · 1.37.0: research:66ef4451 (--again převzato hned, bez media aside --take) · a2fe388d src/core/media.ts rankCopies (jméno snímku obrazovky, poměr stran > 15 %), src/commands/media.ts media cites --move-to (výřez jen u téhož skenu, jinak příkazy) · d93be067 (PNG vedle JPEG; savedProperly: stahovač nebo jméno strom-…) · 0c7ed4d3 · strom help media cites · CHANGELOG.cs.md 1.37.0 -->
+<!-- zdroj: research:6651b60b src/commands/media.ts media save --again, againPending, settleAgain · src/core/media.ts findImage (nejvíc pixelů, ne část) · src/core/browser.ts SaveRecord.again · strom help media save (--again) · dirigent:prace/1114-vyzkum-z-hlidani-2/vysledek-sub1.md (A2, otevřené: výřez ne; citace na M… zůstávají) · CHANGELOG.cs.md 1.33.0 · 1.37.0: research:66ef4451 (--again převzato hned, bez media aside --take) · a2fe388d src/core/media.ts rankCopies (jméno snímku obrazovky, poměr stran > 15 %), src/commands/media.ts media cites --move-to (výřez jen u téhož skenu, jinak příkazy) · d93be067 (PNG vedle JPEG; savedProperly: stahovač nebo jméno strom-…) · 0c7ed4d3 · strom help media cites · CHANGELOG.cs.md 1.37.0· 1.39.0: research:165dd211 src/commands/media.ts asideLine, asideOtherWay („Yours to decide — the user's only when you cannot tell (never a strom task wait for it)“), media aside (help), resolveTarget (soubor odložený pro media view) · src/brief/brief.ts asideBookLine · src/core/retry.ts retryOf (aside, retry.aside) · CHANGELOG.cs.md 1.39.0 (o odložené ostřejší kopii rozhodne sám) -->
 
 <a id="R9.5.2"></a>
 ### R9.5.2 Przeglądarka, która rysuje kartę powoli
@@ -519,6 +557,10 @@ agenta.
     chce wolniej), hook odrzuca stronę, w sesji automatycznej i w czacie tak samo, i podaje agentowi czas, od którego
     archiwum znów da strony. Do tego czasu inna praca, inaczej zadanie z powrotem do kolejki na później (`strom
     session close --continue`); nigdy czekanie na człowieka, bo nic od niego nie jest potrzebne;
+  - partia skanów ([R9.5.4](#R9.5.4)) rezerwuje czasy swoich stron w ograniczniku z góry, w granicach godziny archiwum
+    i najwyżej godzinę naprzód; czasy, których nie wykorzysta, zwraca. Czas strony, którą skrypt otworzył później,
+    niż strom zarezerwował, przesuwa się na chwilę, kiedy strona naprawdę poszła. Przerwa następnej partii, także
+    przerwa po 20 pod rząd, liczy się więc od rzeczywistych żądań do archiwum;
   - z folderu ustawień, którego strom pod agentem nie może zweryfikować jako folderu człowieka, `browser.pace`
     obowiązuje tylko tam, gdzie jest wolniejsze niż domyślne.
 - **Ustawienia (tylko człowiek):**
@@ -541,7 +583,74 @@ agenta.
 - **Obowiązuje od:** badanie 1.39.0. Do tego czasu przeglądarka agenta trzymała się tempa `archive.pace` (10 s, 120
   na godzinę).
 
-<!-- zdroj: research:e8050986 src/core/net.ts BROWSER_PACE (5000 ms, 120/h, burst 20, burstPauseMs 180000), BROWSER_JITTER 0.4, gapOf (jitter), burstFree, nextAt, paceWithOwn (own.burst, služba nejpomalejší), basePace · src/core/terms.ts browserPace (settingsTrust: neověřené jen pomaleji), parseBrowserPace · src/core/config.ts browser.pace (kind pace, „5 120“ / „5 120 20 180“, ≥ 0,25 s, pauza ≥ 1 s, 0 bez meze, auto) · src/commands/setup.ts setUserSetting browser.pace requireHuman (ui.consent.browser.pace) · src/commands/connectors.ts allow host --burst "<n> <s>"|none|auto · src/core/web.ts answerWeb (ev.browser → browserPace; plannedSave → WEB_IMAGE mimo perHost/soft; browserLateText: odmítnuto i v chatu, session close --continue, nikdy task wait) · src/core/metrics.ts WEB_IMAGE · src/brief/brief.ts browserImagesLine · assets/method/core.md · assets/archives.json mza.cz pace 4000 · CHANGELOG.cs.md 1.39.0 · test/unit/browser-pace.test.ts -->
+<!-- zdroj: research:e8050986 src/core/net.ts BROWSER_PACE (5000 ms, 120/h, burst 20, burstPauseMs 180000), BROWSER_JITTER 0.4, gapOf (jitter), burstFree, nextAt, paceWithOwn (own.burst, služba nejpomalejší), basePace · src/core/terms.ts browserPace (settingsTrust: neověřené jen pomaleji), parseBrowserPace · src/core/config.ts browser.pace (kind pace, „5 120“ / „5 120 20 180“, ≥ 0,25 s, pauza ≥ 1 s, 0 bez meze, auto) · src/commands/setup.ts setUserSetting browser.pace requireHuman (ui.consent.browser.pace) · src/commands/connectors.ts allow host --burst "<n> <s>"|none|auto · src/core/web.ts answerWeb (ev.browser → browserPace; plannedSave → WEB_IMAGE mimo perHost/soft; browserLateText: odmítnuto i v chatu, session close --continue, nikdy task wait) · src/core/metrics.ts WEB_IMAGE · src/brief/brief.ts browserImagesLine · assets/method/core.md · assets/archives.json mza.cz pace 4000 · CHANGELOG.cs.md 1.39.0 · test/unit/browser-pace.test.ts· research:c696ed2e src/core/net.ts reserveSlots (perHour, SLOTS_AHEAD_MS 1 h), releaseSlots, slotsUsedAt · src/core/browserbatch.ts batchCallAnswer (reserveSlots), batchAfter (giveBack, slotsUsedAt), batchStarting · commits 3ddc787f, a72a55fb, 44a3e64f -->
+
+<a id="R9.5.4"></a>
+### R9.5.4 Partie skanów
+
+W Claude Code z rozszerzeniem Claude in Chrome strom zapisuje serię skanów (`strom media save T… --image 2-80`)
+partiami. Agent raz otwiera stronę pierwszego skanu i powtarza jedno krótkie wywołanie. strom ładuje stronę każdego
+następnego skanu wewnątrz karty archiwum w czasie, który mu z góry zarezerwował, i zapisuje to, co pokazuje
+przeglądarka skanów archiwum.
+
+- **Pilnuje kod:**
+  - jedno wywołanie bierze w Claude Code do 120 skanów, inaczej najwyżej 10; więcej polecenie odrzuca. Partie albo po
+    jednym skanie rozstrzyga strom, nie agent;
+  - pierwszy skan księgi w sesji idzie sam na próbę, dopóki od początku sesji z archiwum nie przyszedł zapisany skan
+    tej księgi. Potem partie po 5, 10 i 20 (albo po liczbie „pod rząd” z tempa, [R9.5.3](#R9.5.3));
+  - po problemie (skan się nie zapisał, odpowiedź, której strom nie odczyta) albo gdy archiwum chce wolniej, skany
+    idą po jednym, dopóki trzy nie przyjdą pod rząd. Niezapisany skan strom podaje jeszcze raz sam; niezapisany po
+    raz drugi kończy partie, a agent mówi człowiekowi, który skan i dlaczego;
+  - każda partia rezerwuje swoje czasy we wspólnym ograniczniku tempa archiwum; tempo zostaje to samo, dla wszystkich
+    sesji i badań komputera, a niewykorzystany czas wraca ([R9.5.3](#R9.5.3)). Strony idą w ramce wewnątrz karty
+    archiwum, która pokazuje tylko strony archiwum. Bez kolejnego wywołania agenta skrypt w karcie kończy po 90 s;
+  - wszystko od razu zatrzymuje odmowa archiwum (HTTP 401, 403), prośba o zwolnienie (429), przeciążenie (503),
+    sprawdzenie, czy przy komputerze jest człowiek, i logowanie. Do archiwum nie idzie wtedy nic, także przez
+    przeglądarkę: po odmowie około doby, inaczej około godziny. Agent przejmuje to, co przyszło (`strom media add
+    --inbox --waiting`), mówi to człowiekowi i robi inną pracę; innej drogi nigdy nie próbuje;
+  - pliki, o których skrypt powiedział, że je zapisał, a które nie przyszły nawet 5 s później, wstrzymał Chrome
+    ([R9.5](#R9.5)): mówi się o nich zaraz po pierwszej partii i partie się kończą. `strom media add --inbox
+    --waiting` podaje zgodę, którą człowiek daje archiwum raz (pobieranie wielu plików). Kilka wstrzymanych skanów
+    jednej księgi podaje jednym wierszem z jednym poleceniem dla wszystkich po zezwoleniu, także ze skanami partii, do
+    których nie doszło;
+  - strona, która w ramce przejdzie na inną witrynę (wygasłe logowanie, sprawdzenie gdzie indziej), kończy partię:
+    reszta idzie po jednym skanie, każda strona otwierana w karcie, dopóki trzy nie przyjdą pod rząd. Logowanie czy
+    sprawdzenie tam należy do człowieka. Archiwum nigdy nie jest przez to uznane za takie, którego strony nie otwierają
+    się w ramce;
+  - archiwum, którego strony nie otwierają się w ramce jego karty (albo partia dwa razy utracona w jego karcie), idzie
+    przez 30 dni po jednym skanie; potem partie próbuje się znowu;
+  - wyczerpana godzina archiwum kończy partię z poleceniem dla reszty; agent tymczasem robi inną pracę.
+- **Po jednym skanie jak dotąd:** inni agenci (Codex: najwyżej 10 skanów na wywołanie, następne wywołanie zaraz po
+  pierwszym), mniej niż 5 skanów, ustawione `browser.tileWait` ([R9.5.2](#R9.5.2)), wbudowana przeglądarka aplikacji
+  Claude (strom nie widzi tam odpowiedzi wywołania; 30 dni) i praca bez sesji agenta. Bez partii jedno wywołanie
+  bierze najwyżej 10 skanów; resztę podaje polecenie na następne wywołanie.
+- **Tryb automatyczny:** w trybie automatycznym Claude Code, w trybie bez pytania i w trybie pełnych uprawnień (tryby
+  `strom run` i rozmowy uruchomionej ze stroma) hook nie zmienia wywołań, więc wywołania zapisujące skany nie są
+  odrzucane: `strom media save` wypisuje cały skrypt, a skrypt każdego następnego wywołania partii daje `strom media
+  save T… --next-batch`; agent uruchamia go bez zmian w tej samej karcie. Gdzie karta trzyma kod partii, następny
+  skrypt to tylko plan partii (przy dziesięciu skanach około 2 000 znaków zamiast około 18 000). Krótkie wywołanie raz
+  odrzucone badanie pamięta 14 dni, także dla swoich następnych sesji w tym trybie. Skrypt uruchomiony później
+  zachowuje każdą przerwę; czasy w ograniczniku się przesuwają.
+- **Formy polecenia:**
+  - `--image 1-4` z jednym `--at` bez znacznika numeru zostaje odrzucone z dokładnymi formami: jedno `--at` dla
+    każdego skanu w ich kolejności albo jeden adres ze znacznikiem tam, gdzie w adresie jest numer skanu.
+    `--recordset` tylko wtedy, gdy strom pyta, która księga;
+  - znaczniki: `{n}` numer, jaki jest; `{n:5}` pięć cyfr z zerami z przodu; `{n*10}` razy 10; `{n-1}` o jeden mniej;
+    `{n*10+10:5}` wszystko w tej kolejności (skan 62 jako `…-00620.jp2`: `{n*10:5}`). Adres, który nie niesie numeru
+    skanu (własny identyfikator pliku): jedno `--at` dla każdego skanu;
+  - zakresy z przerwą (`--image 1-5,62-66`) idą partiami także, z jednym `--at` dla każdego skanu albo z jednym
+    adresem ze znacznikiem;
+  - `--at` należy do skanów w kolejności, w jakiej zostały podane (`62-66,1-5`), nigdy posortowanych. Skan podany dwa
+    razy z listą `--at`, dwa takie same adresy i więcej niż jedna witryna w jednym wywołaniu zostają odrzucone;
+  - adresy, które strom wypisuje dla powłoki agenta, są w cudzysłowie (`--at "…?image=40"`).
+- **Dlaczego:** stronę każdego skanu strom ładuje w czasie, który zarezerwował u archiwum; agent jej nie otwiera i nie
+  wypisuje każdego skryptu od nowa.
+- **Obsługa:** terminal (agent): `strom media save T… --image 2-80 --at "<adres z {n}>"`, potem krótkie wywołanie
+  partii w karcie archiwum (w trybie automatycznym `strom media save T… --next-batch`); po ostatnim
+  `strom media add --inbox --waiting`.
+- **Obowiązuje od:** badanie 1.39.0
+
+<!-- zdroj: research:c696ed2e src/core/browserbatch.ts BATCH_MAX 120, BATCH_RECOVER 3, BATCH_STEPS [5, 10], BATCH_MIN 5, BATCH_TOP 20 (nebo pace.burst), BATCH_IDLE_MS 90 s, FRAMES_KEEP_MS 30 dní, batchChoice (tool: ne Claude Code / noTool; few; tileWait; frames; no session; first: trial 1; problem/slowed: trial 3 − ok), nextBatchSize, batchCallAnswer (app → noTool, heldBack/heldSaid, reserveSlots, cap → restCommand), batchAfter (stopOf 401/403/429/503/check/login → browserStopped; away → po jednom „batches again once three came“; frame → noteFramesRefused; lost ≥ 2; failed jednou znovu, podruhé konec; giveBack), batchScript (rám v kartě, box iframe) · src/core/net.ts browserStopped, refusedBy (REFUSED_MS 24 h, COOL_OFF_MS 1 h) · src/commands/media.ts saveSeveral (mayBatch: Claude, ≥ BATCH_MIN, bez tileWait, sezení; BATCH_MAX/SAVE_PAGES_MAX; chybové tvary --at bez {n} s hintem „--recordset only when strom asks which book“; stejná adresa; víc webů), heldLines/heldLine (jeden řádek na úkol a knihu, atOfPages), autoMode/wholeScripts, nextBatchScript (--next-batch) · src/core/chromehook.ts hookMayNotChange (jen default, acceptEdits, plan mění volání), REFUSED_MODE_KEEP_MS 14 dní, PermissionDenied · src/core/imageat.ts značky {n}, {n:5}, {n*10}, {n-1}, {n*10+10:5} · src/core/browserhelp.ts agentBrowserAdvice (Claude až 120, jiní 10) · strom help media save · commits 3ddc787f, 7fca6f66, 44a3e64f, a72a55fb, 9cdc7b7e, 3253a1ed, 09c76f77, d9f46e01, ce41537c (Codex s mezerou po jednom, jen test) · CHANGELOG.cs.md 1.39.0 (Snímky v dávkách, které strom řídí) -->
 
 <a id="R9.6"></a>
 ## R9.6 Oczekiwanie na skany i powrót zadania

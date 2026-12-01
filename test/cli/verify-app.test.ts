@@ -10,6 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { World, hasGit } from "../helpers.ts";
+import { fixedClock } from "../fixed-clock.ts";
 import { now, Tree } from "../../src/core/tree.ts";
 import { exportGedcom } from "../../src/gedcom/export.ts";
 import { validateGedcom } from "../../src/gedcom/validate.ts";
@@ -115,7 +116,10 @@ test("the gate: the verification's marks only for an app that shows them — fro
 });
 
 test("the Strom file: each fact's ID right after its line, the person's confirmation, how it waits with its place in the queue, the last verification — for the app of the gate alone; never in the standard file; valid", opts, async () => {
+  // the day of the person's confirmation read back as today's: a fixed clock, never across midnight
+  const clock = fixedClock();
   const { w, f } = await lhotaci();
+  Object.assign(w.env, clock.env);
   try {
     await w.ok(["frontier", "--research", "G0001", "--apply"]); // the sweep: Josef's facts, the marriage
     await w.ok(["verify", "facts", "P0001"]); // the person's: Jan's birth looked for (an index alone)
@@ -177,6 +181,7 @@ test("the Strom file: each fact's ID right after its line, the person's confirma
     assert.match(archived, new RegExp(`\\n2 _STROM_EID ${f.marriage}\\n`, "u"));
   } finally {
     w.cleanup();
+    clock.stop();
   }
 });
 

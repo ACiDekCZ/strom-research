@@ -5,11 +5,12 @@
 // task of the new years alone — the task of a finished catalog's years (history:gaps:<id>), paced as a region's. A
 // catalog finished before the years were kept counts as looked through for what its brief said then: nothing raised again.
 
-import { test } from "node:test";
+import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { World, hasGit, readJsonFile } from "../helpers.ts";
+import { fixedClock } from "../fixed-clock.ts";
 import { Tree } from "../../src/core/tree.ts";
 import { GAP_DENSITY, historyAnswer, historyHeld, PRESENT_YEARS, regionNew, regionPeriod } from "../../src/core/pastevents.ts";
 import { Settings } from "../../src/core/config.ts";
@@ -17,6 +18,9 @@ import type { Task } from "../../src/core/model.ts";
 
 const opts = { skip: !hasGit, timeout: 180_000 };
 const NAMES = ["--name-cs", "Lhotsko", "--name-en", "Lhota Land", "--name-de", "Lhotaland"];
+// this year, the same as strom's: a fixed clock for the whole file, never across a year's end
+const clock = fixedClock();
+after(() => clock.stop());
 const NOW = new Date().getFullYear();
 
 /** Jan Lhoták, born 1850 at Lhota, died 1925 at Lhota: the place in cz-lhota from 1600. */

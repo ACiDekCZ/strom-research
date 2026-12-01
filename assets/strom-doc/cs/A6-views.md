@@ -446,7 +446,12 @@ Vějíř ukazuje předky ústřední osoby v kruhových výsečích, generaci po
   těchto dat jde za ostatní. Stejné pořadí mají partneři vedle osoby a značky pořadí manželství („1. ∞“) na kartách.
 - **Od aplikace 3.33.0:** osoba s ručním pořadím sňatků má partnery a čísla sňatků v tomto pořadí, i ve vějíři
   v tvaru **Oboustranný** ([A6.1.7](#A6.1.7)).
+- **Od aplikace 3.34.0:** vějíř se přiblíží (kolečko, sevření prstů, **＋**) nejvýš 8× do 6 generací. Vějíř
+  s předky v hlubší generaci se přiblíží dál, až nejužší výseč osoby pojme jeden řádek jména nejmenším písmem (na
+  telefonu 10 px): na telefonu tak jdou přečíst i jména ve vnějším kruhu 10 generací. Dvojité klepnutí přiblíží
+  dál 2,5×. Stejnou mez mají vějíře na stránkách osob a v uložených stránkách.
 
+<!-- zdroj: app:16701971 src/fan-zoom.ts FAN_ZOOM_MAX 8, FAN_DOUBLE_TAP_ZOOM 2.5, fanZoomMax · src/fan-labels.ts fanNameZoomPpu (FAN_ZOOM_FIXED_GENERATIONS, nejhlubší generace s osobou, min písmo fanScreenSizes) · src/ui/fan-view.ts setBounds(b, namePpu) · src/person-page.ts data-fan-zoom-ppu · e2e/fan-zoom-cap.spec.ts · CHANGELOG.md 3.34.0 „Fan“ -->
 <!-- zdroj: app:src/fan-chart.ts FAN_MIN_GENERATIONS, FAN_MAX_GENERATIONS, FAN_DEFAULT_GENERATIONS, parentSlots, repeatOf · strings.ts fan.shapeHalf, fan.shapeFull, fan.shapeTwo, fan.colorGender, fan.colorLine, fan.colorRod, fan.legendRepeats, fan.originPerson, fan.showFirst, fanChart.kekuleHint · settings fanKekule (výchozí false) · spec 029 · CHANGELOG.cs.md 3.20.0 · 3.30.0: app:cecd72a4 src/fan-colors.ts LINE_HUE [258, 232, 352, 5], PARENT_LINE_HUE, DESCENDANT_LINE_HUE 82, parentLineColor, descLineColor (dřív 50/95/215/320, rodiče 70/250, potomci 150) · 3.27.0: app:ad1ca16c src/marriage-order.ts marriageKey (BOUND 0.5, qualifier „<“; bez sňatku min(endDate, narození dětí)), marriageDates, compareMarriages, marriagesInOrder (partneři vedle osoby, značka „1. ∞“) · src/fan-chart.ts familiesOf · CHANGELOG.cs.md 3.27.0 · dirigent:prace/1109-app-tester-vlna1 (T50, T13) -->
 
 <a id="A6.4.1"></a>

@@ -466,7 +466,15 @@ spiegelt das Entfernen ([S2.4](#S2.4)).
   Forschung, den die Zusammenführung brachte, gibt sie einen Schritt im Terminal der Forschung
   `strom sync undo I…` mit **Kopieren**, sonst verweist sie hierher. Bis dahin bringt die Forschung die Personen mit
   der nächsten Version zurück, und die App bietet sie zum Entfernen an ([A8.13](A8-merging-trees.md#A8.13)).
+- **Ab Forschung 1.39.0:** eine fehlende Angabe wird („… nicht mehr darin — …“) nur gemeldet, wo die App sie senden konnte:
+  - Geburt und Wohnort einer Person ohne Datum, Ort, Wert, Ursache, Alter, Haus, Beteiligte und Quelle (eine Notiz
+    höchstens mit dem Status der Angabe) sendet die App nicht; ihr Fehlen wird nicht mehr gemeldet. Einen Tod ohne
+    alles und jede andere leere Angabe sendet die App, ihr Fehlen bedeutet also weiter ein Löschen in der App;
+  - ein Abschluss (GEDCOM `GRAD`), den die App als **Ausbildung** hält, zählt weder als neue Ausbildung noch als
+    gelöschter Abschluss;
+  - der Wert des Wohnorts eines Paares, den die App in der Notiz hält, zählt nicht als in der App geänderte Notiz.
 
+<!-- zdroj: research:a164e67c, ca288746 src/core/sync.ts bareFact (BARE_DROPPED BIRT, RESI; ne rodina; STATUS_WORDS lead/possible), planned fact.gone !bareFact, kindOf GRAD → EDUC, snapshotOfTree coupleResi · assets/lang/cs.json ui.sync.fact.gone · test/cli/sync-bare-facts.test.ts · CHANGELOG.md 1.39.0 „Sending the tree from the Strom app“ -->
 <!-- zdroj: research:src/core/sync.ts (v1.25.2) :1-19 „What the app no longer has is only reported“, gone :2355 · app:src/ui/research-removed-ui.ts :1-14 · strings.ts sync.notWrittenReport, conflict.person.* · CHANGELOG.cs.md 3.16.0 · 3.32.0: app:debf50cc src/ui/merge-history-ui.ts (resSent, resUndoStep / resUndoHelp), undoResearchStep (jen záznam I\d+), src/help/topics.ts:38 HELP_LINKS.mergeUndoResearch = 'S2.6' · strings.ts mergeWizard.resSent, resUndoStep, resUndoHelp, resUndoHelpLink, resComesBack, copy · research:src/commands/sync.ts:627 sync undo · spec 134 K9.3 -->
 
 <a id="S2.6.1"></a>

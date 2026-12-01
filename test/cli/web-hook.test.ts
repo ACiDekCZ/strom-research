@@ -624,6 +624,10 @@ test("the site a host is counted under: its registrable domain — the last two 
     ["Records.NationalArchives.GOV.UK", "nationalarchives.gov.uk"],
     ["www.example.co.uk", "example.co.uk"],
     ["trove.nla.gov.au", "nla.gov.au"],
+    // the Czech state's archives each a site of its own (1201)
+    ["ebadatelna.soapraha.gov.cz", "soapraha.gov.cz"],
+    ["vademecum.soahradec.gov.cz", "soahradec.gov.cz"],
+    ["www.minv.gov.sk", "minv.gov.sk"],
     ["a.b.example.com.br", "example.com.br"],
     ["matriky.xn--pklad-zsa96e.cz:8080", "xn--pklad-zsa96e.cz"],
     ["example.org.", "example.org"],

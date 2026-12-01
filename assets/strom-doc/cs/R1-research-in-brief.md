@@ -273,6 +273,31 @@ nezapisuje a nic nestojí.
   - souhrn sezení celý, ne zkrácený; sezení, které skončilo bez souhrnu, má „Přerušeno, bez zápisu.“, běžící
     „Stále probíhá.“;
   - další krok.
+- **Jen v `--json` a pro aplikaci** (výpis v terminálu je nemá):
+  - u nového údaje, kde se našel: pramen, kniha, archiv, folio a snímek. Údaj rodiny jmenuje oba partnery. Údaj
+    osoby, která se potom sloučila s jinou, stojí u té, do níž se sloučila;
+  - u úkolu, který ještě čeká, na co čeká: snímky (kniha a které snímky), odpověď na dopis (komu), odpověď
+    z rodiny, web, kontrola, povolení, prohlížeč agenta nebo jiné;
+  - prameny a příběhy, které sezení přidalo (u příběhu název, rozepsaný nebo hotový a o kom), a jejich počty
+    u dne.
+- **Období:** `--from <YYYY-MM-DD>` je první den období, které končí dnem `--day`; místo `--days`, obojí najednou
+  nejde. Období má nejvýš 366 dní. `--brief` dá jen počty dnů, osoby, údaje a hledání, bez vět dne, souhrnů,
+  dalších kroků a nálezů hledání: pro dlouhé období.
+- **Hledání v celém výzkumu:** `strom diary --search <text>` hledá bez ohledu na den a linii:
+  - najde jen osoby, údaje, hledání a úkoly, které sezení agenta přidalo nebo na nich pracovalo; import a ruční
+    úpravy ne;
+  - osobu podle jména; údaj podle druhu, data, hodnoty, místa, čísla domu, popisu, příčiny, citovaného pramene,
+    knihy a archivu (jméno osoby jen spolu se slovem údaje, samotné jméno najde osobu); hledání podle otázky,
+    knihy, míst a příjmení; úkol podle textu a knih;
+  - musí sedět každé slovo, bez ohledu na velká písmena a diakritiku. Text má 1–200 znaků a aspoň jedno písmeno
+    nebo číslici;
+  - řádek shody: den · druh (**osoba**, **údaj**, **hledalo se**, **úkol**): text, u osoby její číslo. Nejnovější
+    nahoře, nejvýš 50 („Jen nejnovějších 50: další slova hledání zúží.“); nic: „V sezeních výzkumu nic
+    nenalezeno.“
+- **Most pro aplikaci:** deník dne nebo nejvýš 31 dní zpět, období od–do nejvýš 92 dní najednou a stručný tvar
+  jako `--brief`; hledání v celém výzkumu jako `--search`. Záznam změn za zvolené období (pohled **Změny**,
+  [S4.1.9](S4-research-from-the-app.md#S4.1.9)) dá nejvýš 500 nejnovějších změn a řekne, když jich období má víc.
+  Výzkum bez agenta deník ani hledání nenabízí.
 - **Hranice:**
   - den je den podle hodin tohoto počítače. Sezení přes půlnoc patří ke dni, kdy začalo; jeho zápisy z dalších dnů
     se počítají nejvýš 2 dny;
@@ -285,8 +310,10 @@ nezapisuje a nic nestojí.
   - texty jsou v jazyce výzkumu (`--lang` jiný); `--json` dává totéž s čísly záznamů pro program a aplikaci Strom.
 - **Ovládání:** terminál: `strom diary` (dnešek); `--day <YYYY-MM-DD|today|yesterday>` poslední ukázaný den
   (výchozí dnes); `--days <n>` kolik dní zpět od něj (výchozí 1, nejvýš 366); `--line <G…>` jen sezení jedné linie;
-  `--json`. Příkaz je v nápovědě pro člověka (`strom help --human`), v menu výzkumu není. Aplikace: oddíl **Deník**
+  `--from <YYYY-MM-DD>`; `--brief`; `--search <text>`; `--json`. Příkaz je v nápovědě pro člověka
+  (`strom help --human`). V menu výzkumu je poslední položkou „Prohlížet rodokmen: …“: „Deník výzkumu (na čem se
+  pracovalo, den po dni)“ ukáže dnešek jako `strom diary`; v Archivu Stromu tam není. Aplikace: oddíl **Deník**
   v **Přehledu výzkumu** ([S4.1.9](S4-research-from-the-app.md#S4.1.9)).
 - **Platí od:** výzkum 1.39.0
 
-<!-- zdroj: research:6d54d6b5, 90cd53ea src/commands/diary.ts (MAX_DAYS 366, FACTS 5, --day today|yesterday|YYYY-MM-DD, --days, --line resolveResearch, actsAsArchive → ui.diary.archive, ui.diary.none.day/none.days, ui.diary.last; cost „+“ costPartial) · src/core/diary.ts (localDay, session.start ve dni = jeho den, AFTER_MS 2 dny, OpsReader jen složky dnů, lineOf: vlastní linie nebo linie úkolu, OUTCOME_OPS, result found|waiting-images|not-found|none, interrupted, about: úkol nebo focus linie, daySummary NAMES 3, vain cut 80, next cut 140 nejvýš 2, images; lastWorkDay; diaryAsked DIARY_DAYS_MAX 31) · src/cli/help.ts HUMAN_COMMANDS diary · cs.json ui.diary.*, ui.help.cmd.diary · CHANGELOG.cs.md 1.39.0 „Deník výzkumu“ · dirigent:spec/142 K1.1–K1.5 -->
+<!-- zdroj: research:6d54d6b5, 90cd53ea src/commands/diary.ts (MAX_DAYS 366, FACTS 5, --day today|yesterday|YYYY-MM-DD, --days, --line resolveResearch, actsAsArchive → ui.diary.archive, ui.diary.none.day/none.days, ui.diary.last; cost „+“ costPartial) · src/core/diary.ts (localDay, session.start ve dni = jeho den, AFTER_MS 2 dny, OpsReader jen složky dnů, lineOf: vlastní linie nebo linie úkolu, OUTCOME_OPS, result found|waiting-images|not-found|none, interrupted, about: úkol nebo focus linie, daySummary NAMES 3, vain cut 80, next cut 140 nejvýš 2, images; lastWorkDay; diaryAsked DIARY_DAYS_MAX 31) · src/cli/help.ts HUMAN_COMMANDS diary · cs.json ui.diary.*, ui.help.cmd.diary · CHANGELOG.cs.md 1.39.0 „Deník výzkumu“ · dirigent:spec/142 K1.1–K1.5 · research:04be7cd0, 163bab5b, 9a619ca4 src/core/diary.ts (DiaryWhere source, book, archive, folio, image; DiaryFact partners; liveOwner sloučení; task.awaits kind images|letter|family|web|check|permission|other|browser, book, pages, to; sources, stories title status about; briefDay; daysBetween; diaryAsked DIARY_DAYS_MAX 31, DIARY_RANGE_MAX 92 ?from ?to ?brief) · src/commands/diary.ts (--from s --days ne, MAX_DAYS 366; --brief; --search DIARY_SEARCH_LONGEST 200; entryText bez where, awaits, sources, stories) · src/core/diarysearch.ts (DIARY_SEARCH_MAX 50, searchWords foldText, jen sezení agenta, hits newest first) · src/core/live.ts GET diary/search, logPeriodAsked ?since ?until LOG_MAX 500 cut, BRIDGE_FEATURES diary.range, diary.search, log.since, AGENT_FEATURES diary, diary.range, diary.search · cs.json ui.diary.search.* · research:43899c4a src/cli/menu.ts browse (ui.browse.diary, ne v archivu) · cs.json ui.menu.browse, ui.browse.diary · CHANGELOG.cs.md 1.39.0 „Víc v deníku a hledání v něm“ -->

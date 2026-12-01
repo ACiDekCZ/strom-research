@@ -19,7 +19,7 @@ Parts R (the research), A (the app) and S (the app and the research together) ar
 - [R6 Awaiting action](R6-awaiting-action.md): what the research needs from a person and where it is dealt with
 - [R7 When and how long the agent works](R7-when-the-agent-works.md): sessions, the time limit, the run condition, the subscription limit
 - [R8 Finding and reading entries in scans](R8-reading-scans.md): the book, images through a downloader, readers, own reading, recording a find and certainty
-- [R9 Archives: what the agent may do and what a person does](R9-archives.md): kinds of archives, permission, the agent's browser, waiting for images, what a person does
+- [R9 Archives: what the agent may do and what a person does](R9-archives.md): kinds of archives, permission, the agent's browser, batches of images, waiting for images, what a person does
 - [R10 People: identification, names and hypotheses](R10-people-and-hypotheses.md): namesakes, merging two records, hypotheses, a family outside the tree, a person's names
 - [R11 Material from the user](R11-material-from-the-user.md): files and texts from the user, a document and a lead, an imported family tree, a batch from the app
 - [R12 Where the agent works and what strom watches](R12-where-the-agent-works.md): the terminal, the Claude, ChatGPT (Codex) and OpenCode apps, Antigravity and Grok Build, a run alone: what strom watches where and what a person does
@@ -48,7 +48,7 @@ Parts R (the research), A (the app) and S (the app and the research together) ar
 - [S1 Connecting the app and the research](S1-connecting-app-and-research.md): the research's bridge, kinds of trees, following live, versions
 - [S2 Edits from the app in the research](S2-edits-from-the-app.md): when and what is sent, what the research writes (the order of marriages too) and what it does not accept
 - [S3 What the research knows](S3-what-the-research-knows.md): conflicts, hypotheses, searched records, houses, grouping and Above the person in the app
-- [S4 Research run from the app](S4-research-from-the-app.md): the research panel and overview, the queue, directions, actions in the terminal
+- [S4 Research run from the app](S4-research-from-the-app.md): the research panel and overview, the research diary, the queue, directions, actions in the terminal
 - [S5 Research from another device](S5-phone.md): a phone, a tablet or another computer on the home network with the research in the Strom app; turning on, pairing, what works from a device, the agent, without a connection, updates, privacy; the phone's page
 - [S6 A tree from another program](S6-tree-from-another-program.md): a family tree from MyHeritage, Gramps, FamilySearch and Windows programs: what loads, reliability marks, family-tree facts as leads, the What next card, backups, export back, repeated import, a person's e-mail as a contact, family-tree facts ○○ in the research too and the question “Did this come from a family tree?”
 - [S7 Reliability of facts and verification against the originals](S7-reliability-and-verification.md): marks at facts and on the card, Verify at a fact, at a person and in the tree, verifying in the research's queue, Confirm against the scan, what works with the bridge and without it

@@ -448,6 +448,8 @@ test("the look of a house (spec 145 T1): its task only for material, a picture o
     assert.match(look.what, /^Podoba domu Lhota 9/u);
     assert.match(look.why, /obrázek návsi ukazuje č\. 9/u);
     assert.equal(houseWork(look), "look");
+    // a house's research raised by itself: its look in the queue's own order, not moved to the top (spec 145 T11)
+    assert.equal(look.queueAt, undefined);
     // its brief: the look's part of the method, why it follows
     const lb = (await w.ok(["brief", look.id], AGENT)).out;
     assert.match(lb, /## The look of a house \(after its research\)/u);
@@ -490,6 +492,44 @@ test("the look of a house (spec 145 T1): its task only for material, a picture o
     const off = await w.ok(["task", "done", lt.id, "--result", "dům prošel", "--json"], AGENT);
     assert.equal(off.json.look, undefined);
     assert.ok(!houseTasks(w).some((x) => houseWork(x) === "look" && housesOfTaskIds(x).includes(l1)));
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("the look after a history of a house asked for next (spec 145 T11): next as well, in the history's place — before the work asked earlier and the research of the family", opts, async () => {
+  const w = new World();
+  try {
+    const p = await village(w);
+    await w.ok(["config", "set", "houses", "on", "--for-tree"], { tty: true });
+    const fam = (await w.ok(["task", "add", "Sňatek Mlhoslava", "--level", "locate", "--where", "Lhota", "--why", "rodiče", "--done-when", "nalezeno", "--about", p.p2, "--json"])).json.task.id as string;
+    // asked first: Dolní Lhota 8; then Lhota 9 (the latest asked goes first)
+    const earlier = (await w.ok(["house", "request", "L0002", "8", "--yes", "--json"])).json;
+    const lhota9 = houseId(w, "L0001", "9");
+    const asked = (await w.ok(["house", "request", lhota9, "--yes", "--json"])).json;
+    const history = open(w).get<Task>(asked.task)!;
+    assert.equal(history.queueAt?.do, "next");
+    if (asked.town) {
+      await goneThrough(w, ["--town", "L0001"]);
+      await w.ok(["task", "done", asked.town, "--result", "kostra hotova"], AGENT);
+    }
+    // its research done, its look check finds a picture: the look follows, next as well, at the history's moment
+    for (const a of housesOfTaskIds(history)) {
+      await w.ok(["house", "add", "passed", a, "--checklist", "--what", "prošlo: adresní místo, ortofoto"], AGENT);
+      await w.ok(["house", "add", "unknown", a, "--look", "--text", "podoba nezjištěna"], AGENT);
+      await w.ok(["house", "add", "look-check", a, "--next", a === lhota9 ? "picture" : "none", "--text", a === lhota9 ? "obrázek návsi ukazuje č. 9" : "nic dalšího"], AGENT);
+    }
+    const done = await w.ok(["task", "done", history.id, "--result", "dům prošel", "--json"], AGENT);
+    const look = open(w).get<Task>(done.json.look)!;
+    assert.ok(look.asked);
+    assert.deepEqual(look.queueAt, { do: "next", at: history.queueAt!.at });
+    // first in the queue: before the house asked earlier (and its skeleton) and the research of the family
+    const queue = ((await w.ok(["task", "list", "--json"])).json.tasks as { id: string }[]).map((t) => t.id);
+    assert.equal(queue[0], look.id, queue.join(" "));
+    for (const later of [earlier.task, earlier.town, fam].filter(Boolean)) assert.ok(queue.indexOf(look.id) < queue.indexOf(later), queue.join(" "));
+    // the menu's queue says it next as well
+    const next = (await w.ok(["task", "next", "--json"], AGENT)).json;
+    assert.equal(next.task?.id ?? next.id, look.id, JSON.stringify(next));
   } finally {
     w.cleanup();
   }

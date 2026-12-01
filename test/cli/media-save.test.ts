@@ -71,7 +71,7 @@ test("one image through the agent's browser: the script for the one page, the do
     const shared = path.join(w.home, "shared");
     const downloads = path.join(w.dir, "Stažené soubory");
     fs.mkdirSync(downloads);
-    await w.ok(["config", "set", "browser.downloads", downloads]);
+    await w.ok(["config", "set", "browser.downloads", downloads], { tty: true });
     await w.ok(["recordset", "add", "Lhota N 1850–1870", "--url", PAGE]); // B1
     await w.ok(["task", "add", "Křest Jana", "--level", "link", "--where", "B1", "--why", "a", "--done-when", "b"]); // T1
     await w.ok(["task", "add", "Sňatek Jana", "--level", "link", "--where", "B1", "--why", "a", "--done-when", "b"]); // T2
@@ -232,7 +232,7 @@ test("the second image held back by the browser: said to the agent and in the ta
     await w.ok(["research", "new", "X", "--new-person", "Jan /Lhoták/"]);
     const downloads = path.join(w.dir, "Stažené soubory");
     fs.mkdirSync(downloads);
-    await w.ok(["config", "set", "browser.downloads", downloads]);
+    await w.ok(["config", "set", "browser.downloads", downloads], { tty: true });
     await w.ok(["recordset", "add", "Lhota N 1850–1870", "--url", PAGE]); // B1
     await w.ok(["task", "add", "Křest Jana", "--level", "link", "--where", "B1", "--why", "a", "--done-when", "b"]); // T1
     await w.ok(["task", "wait", "T1", "--images", "B1:9", "--on", "snímek 9 knihy Lhota"]);

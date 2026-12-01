@@ -310,7 +310,7 @@ człowieka, znaleziska i linie. Drzewo pobiera się do telefonu dopiero po jego 
     **Wstecz** wraca na ekran Badanie;
   - osobę do zdjęć wyszukuje się w badaniu na komputerze (najwyżej 8 osób), a drzewo nie jest w tym celu pobierane.
 - **Obsługa:** telefon: dolny pasek **Badanie | Rodzina | (+) | Tabela | Więcej** (**Potomkowie** pod **Więcej**);
-  **Przebieg i kolejka**; linia **Przesuń wyżej**, **Przesuń niżej**, **Na początek**, **Zakończ linię**,
+  **Dziennik i kolejka** (do aplikacji 3.33.0 **Przebieg i kolejka**); linia **Przesuń wyżej**, **Przesuń niżej**, **Na początek**, **Zakończ linię**,
   **Wznów**; (+) **Zrób zdjęcie**, **Z galerii**, **Plik** → **Osoba do zdjęć**.
 - **Obowiązuje od:** badanie 1.38.0, aplikacja 3.33.0
 

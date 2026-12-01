@@ -294,7 +294,7 @@ nálezy a linie. Strom se do telefonu stáhne, až se otevře.
     vrací na obrazovku Výzkum;
   - osoba k fotkám se hledá ve výzkumu na počítači (nejvýš 8 osob) a strom se kvůli tomu nestahuje.
 - **Ovládání:** telefon: spodní lišta **Výzkum | Rodina | (+) | Tabulka | Více** (**Potomci** pod **Více**);
-  **Průběh a fronta**; linie **Přesunout výš**, **Přesunout níž**, **Na začátek**, **Ukončit linii**,
+  **Deník a fronta** (do aplikace 3.33.0 **Průběh a fronta**); linie **Přesunout výš**, **Přesunout níž**, **Na začátek**, **Ukončit linii**,
   **Pokračovat**; (+) **Vyfotit**, **Z galerie**, **Soubor** → **Osoba k fotkám**.
 - **Platí od:** výzkum 1.38.0, aplikace 3.33.0
 

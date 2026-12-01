@@ -358,7 +358,8 @@ images itself, image by image: it opens the image in Chrome and saves what the a
 - **Limits:** Chrome saves only one file from one page. Further downloads from the same page must be allowed by a
   person in Chrome's address bar; the agent never changes Chrome's settings. An image whose file is not in the
   downloads folder even 5 s after the instruction to save it counts as held back for `strom media add --inbox
-  --waiting`: it tells the agent, and the task's wait tells the person which website to allow to download several
+  --waiting` (from research 1.39.0 only an image its script answered it saved; an image whose saving gave nothing,
+  below): it tells the agent, and the task's wait tells the person which website to allow to download several
   files (“the browser held image {n} back: {website} to be allowed to download several files, once (the icon at the
   right end of the browser's address bar)”). A download still being written (`.crdownload`, `.part` and the like) is
   waited for briefly; if it does not finish even then, the command says so and does not count it as held back.
@@ -392,14 +393,43 @@ images itself, image by image: it opens the image in Chrome and saves what the a
 - **From research 1.39.0 (a range):**
   - the images the task needs, and their whole range too (an entry over several pages, a year of a register), the
     agent saves itself, image by image, at the pace strom keeps ([R9.5.3](#R9.5.3)). More than 10 images: the next
-    call right after the first;
+    call right after the first (this holds for agents other than Claude Code; Claude Code gives up to 120 images in
+    one call, [R9.5.4](#R9.5.4));
   - a person saves them by hand only when the agent's browser cannot reach the archive. No browser connected, or
     several browsers of another computer: the task waits for the agent's browser, not for saving by hand
     ([R6.2.3](R6-awaiting-action.md#R6.2.3));
   - **method only:** never a whole book and nothing ahead; the agent still looks for the page in the book sparingly
     (an index by halving, an entry ±1).
+- **From research 1.39.0 (several images at once):** of the note of 1.37.0, "at most 10 images" and "the agent opens
+  each page" no longer hold in Claude Code: one call takes up to 120 images and strom saves a run of images in batches
+  ([R9.5.4](#R9.5.4)). `strom-image-saver` stays for more than three images and gets all the task's images in one
+  call; strom decides batches or one at a time. Other agents (Codex) still at most 10 images a call, each on its own
+  page.
+- **From research 1.39.0 (an image whose saving gave nothing):**
+  - strom's hook keeps what the script answered for each image. An image whose script answered that nothing was
+    saved (for example the tab showed another image) is not held back by the browser, and the task does not wait for
+    downloads to be allowed. `strom media add --inbox --waiting` tells the agent what the script answered: open the
+    image's page once more exactly as `strom media save` gave it and run its call again; answered so again, the agent
+    stops and tells the person which image it is;
+  - the same holds for an image of a list whose script never ran (no answer of its own while another image of the
+    list answered), and for an image an older version said the browser held back without knowing the script's
+    answer: the agent saves it again;
+  - `strom task show` says the wait of such a task as it is now: the agent's browser saves the images, nothing is
+    needed from the person;
+  - `strom media save` given again leaves out the images registered already and says so ("left out, registered
+    already: images … (a sharper scan of them: --again)"). When all of them are registered, the command is refused
+    and offers `--again`.
+- **From research 1.39.0 (waiting):**
+  - saving stopped by the end of the session (nothing held back, no open session holds the task) no longer waits for
+    a person: at the start of the agent's next session (`strom session start`, `strom run`) the task returns to the
+    queue by itself, first in it, with the note "back to the agent: the session that saved its images through the
+    browser ended mid-way — the next one saves them". It counts as a return, at most 3 times in 24 hours
+    ([R6.7.3](R6-awaiting-action.md#R6.7.3)); the images not saved are given anew. Images held back are found first
+    and keep waiting for the person's permission;
+  - a wait for a person over images or pages of an archive the agent's browser may go to and is ready for, the agent
+    writes only after its browser was there in this session ([R6.2](R6-awaiting-action.md#R6.2)).
 
-<!-- zdroj: research:a4a2f6c0 src/core/browser.ts SaveRecord, HELD_AFTER_MS 5000 · src/commands/media.ts heldSaves, heldLine (media add --inbox --waiting) · assets/lang/cs.json browser.wait.held · research:src/commands/media.ts:1206-1294 media save (browserGate, guarded browser, permission browser) · commit dadd91e7 (viewer paged on) · src/core/browserhelp.ts agentBrowserAdvice · src/agents/files.ts:80-95 · CHANGELOG.cs.md 1.27.0 · research:c6b6444d, dee0bb03 src/core/browser.ts VIEWER_HIDDEN_MS = 30_000, CAPTURE_JS (čekání jen na snímky kreslené karty, NOT_SHOWN, „the viewer's tiles did not all come in 30 s“, „the viewer was paged to another image … nothing saved“) · CHANGELOG.cs.md 1.31.0 · 1.33.0: research:7306f2a7 src/core/browser.ts researchMark (8 hex z id), waitFileBase (strom-<značka>-T…-NNNN), staré jméno jen podle SaveRecord.file · f6de01b7 src/commands/media.ts saveBookOf (kniha bez --recordset), tidyDownloads, TAKEN_KEEP_MS 14 dní · 903ce928 media add --inbox --waiting (zapisované stahování, STROM_DOWNLOAD_WAIT_MS, heldSaves dl.unfinished) · f5339b36 findViewer (OpenSeadragon v kódu stránky), hláška „strom cannot reach it … nothing saved“ · strom help media save · CHANGELOG.cs.md 1.33.0 · 1.37.0: research:66ef4451 src/commands/media.ts media save (--image seznam nebo rozsah, nejvýš 10, --at ke každému nebo {n}; skript pozná snímek podle adresy karty; neotevřená stránka není zadržená), agent strom-image-saver (model.cheap, delegate hook) · 81de7cdb, aae8f1aa src/core/waiting.ts savedByAgentNow, waitOnNow · 1c8a4380 (task wait --images po media save: uložení zahozena, čekání hned člověka) · src/core/ownsave.ts unsavedOwnWait, saveNeverOpened (návrat do fronty s koncem sezení) · CHANGELOG.cs.md 1.37.0 -->
+<!-- zdroj: research:a4a2f6c0 src/core/browser.ts SaveRecord, HELD_AFTER_MS 5000 · src/commands/media.ts heldSaves, heldLine (media add --inbox --waiting) · assets/lang/cs.json browser.wait.held · research:src/commands/media.ts:1206-1294 media save (browserGate, guarded browser, permission browser) · commit dadd91e7 (viewer paged on) · src/core/browserhelp.ts agentBrowserAdvice · src/agents/files.ts:80-95 · CHANGELOG.cs.md 1.27.0 · research:c6b6444d, dee0bb03 src/core/browser.ts VIEWER_HIDDEN_MS = 30_000, CAPTURE_JS (čekání jen na snímky kreslené karty, NOT_SHOWN, „the viewer's tiles did not all come in 30 s“, „the viewer was paged to another image … nothing saved“) · CHANGELOG.cs.md 1.31.0 · 1.33.0: research:7306f2a7 src/core/browser.ts researchMark (8 hex z id), waitFileBase (strom-<značka>-T…-NNNN), staré jméno jen podle SaveRecord.file · f6de01b7 src/commands/media.ts saveBookOf (kniha bez --recordset), tidyDownloads, TAKEN_KEEP_MS 14 dní · 903ce928 media add --inbox --waiting (zapisované stahování, STROM_DOWNLOAD_WAIT_MS, heldSaves dl.unfinished) · f5339b36 findViewer (OpenSeadragon v kódu stránky), hláška „strom cannot reach it … nothing saved“ · strom help media save · CHANGELOG.cs.md 1.33.0 · 1.37.0: research:66ef4451 src/commands/media.ts media save (--image seznam nebo rozsah, nejvýš 10, --at ke každému nebo {n}; skript pozná snímek podle adresy karty; neotevřená stránka není zadržená), agent strom-image-saver (model.cheap, delegate hook) · 81de7cdb, aae8f1aa src/core/waiting.ts savedByAgentNow, waitOnNow · 1c8a4380 (task wait --images po media save: uložení zahozena, čekání hned člověka) · src/core/ownsave.ts unsavedOwnWait, saveNeverOpened (návrat do fronty s koncem sezení) · CHANGELOG.cs.md 1.37.0· 1.39.0: research:c696ed2e src/commands/media.ts saveSeveral (BATCH_MAX 120 jen Claude Code, jinak SAVE_PAGES_MAX 10; leftOut „left out, registered already“), heldSaves (r.answer.saved false, batch bez odpovědi, givenBeforeAnswers, neverRan → nezadržený), media add --inbox --waiting („its script saved nothing … Navigate to its page once more … answered so again: stop and tell the user“) · src/core/browser.ts SaveRecord.answer, savedNothing, neverRan · src/core/waiting.ts ownWaitNow (task show) · src/agents/imagesaver.ts (jedno volání, až BATCH_MAX) · src/core/retry.ts resumeStoppedSaves, retry.note.resumed · src/commands/session.ts resumeStopped (session start, strom run; heldSaves napřed) · src/commands/tasks.ts refuseOwnBrowserWait · commits 48d079a1, f06caf0a, 476f065d, 9cdc7b7e, 165dd211 · CHANGELOG.cs.md 1.39.0 (Snímek, z jehož uložení nic nebylo; Snímky v dávkách) -->
 
 <a id="R9.5.1"></a>
 ### R9.5.1 A sharper copy of an image
@@ -452,9 +482,16 @@ the archive's viewer zoomed in, or at its full resolution.
   - `strom media retract` of an image a source cites is still refused. When another copy is the image, it advises
     `strom media cites M… --move-to M…`, otherwise `strom media renumber` (a wrong number) and `strom source edit S…
     --media-remove M…` (an image at a wrong source).
+- **From research 1.39.0 (another copy set aside):** a file `strom media add --inbox` set aside as another scan than
+  the image of that number in the research (`strom media aside`) is decided by the agent itself; no cited value changes
+  by it. It compares both (`strom media view <file> <M…>`); the same entry, sharper, it takes with `strom media aside
+  <file> --take` (an image a source cites stays beside it), another image of the book with `--image <number>`, a worse
+  copy with `--discard`. It asks a person only when it cannot tell, never by a task's wait. The brief lists such files
+  at the book. A task that waits for them (kind **other**) can be returned to the agent
+  ([R6.7.3](R6-awaiting-action.md#R6.7.3)).
 
 <!-- zdroj: research:e8ab80d0, 6978b6f9 src/commands/media.ts media renumber (renumbersOf: M…=n, B…:n=n, media.renumber.arg; renumberClash: scanLikeness same → kopie, media.renumber.other-scan; renumberLeft, renumberLeftLine; putMany op media.renumber; Media.renumbered from/to/at/reason; fetched, calibration jen ve výpisu; undo řádek; --reason povinný reason.missing; --url/--page jen s jedním), media show (řádek renumbered), media retract (popis a hint: cites --move-to, jinak renumber a --media-remove) · assets/lang/cs.json ui.help.cmd.media.renumber, log.media.renumber · strom help media renumber · CHANGELOG.cs.md 1.38.0 (5651cc28) -->
-<!-- zdroj: research:6651b60b src/commands/media.ts media save --again, againPending, settleAgain · src/core/media.ts findImage (nejvíc pixelů, ne část) · src/core/browser.ts SaveRecord.again · strom help media save (--again) · dirigent:prace/1114-vyzkum-z-hlidani-2/vysledek-sub1.md (A2, otevřené: výřez ne; citace na M… zůstávají) · CHANGELOG.cs.md 1.33.0 · 1.37.0: research:66ef4451 (--again převzato hned, bez media aside --take) · a2fe388d src/core/media.ts rankCopies (jméno snímku obrazovky, poměr stran > 15 %), src/commands/media.ts media cites --move-to (výřez jen u téhož skenu, jinak příkazy) · d93be067 (PNG vedle JPEG; savedProperly: stahovač nebo jméno strom-…) · 0c7ed4d3 · strom help media cites · CHANGELOG.cs.md 1.37.0 -->
+<!-- zdroj: research:6651b60b src/commands/media.ts media save --again, againPending, settleAgain · src/core/media.ts findImage (nejvíc pixelů, ne část) · src/core/browser.ts SaveRecord.again · strom help media save (--again) · dirigent:prace/1114-vyzkum-z-hlidani-2/vysledek-sub1.md (A2, otevřené: výřez ne; citace na M… zůstávají) · CHANGELOG.cs.md 1.33.0 · 1.37.0: research:66ef4451 (--again převzato hned, bez media aside --take) · a2fe388d src/core/media.ts rankCopies (jméno snímku obrazovky, poměr stran > 15 %), src/commands/media.ts media cites --move-to (výřez jen u téhož skenu, jinak příkazy) · d93be067 (PNG vedle JPEG; savedProperly: stahovač nebo jméno strom-…) · 0c7ed4d3 · strom help media cites · CHANGELOG.cs.md 1.37.0· 1.39.0: research:165dd211 src/commands/media.ts asideLine, asideOtherWay („Yours to decide — the user's only when you cannot tell (never a strom task wait for it)“), media aside (help), resolveTarget (soubor odložený pro media view) · src/brief/brief.ts asideBookLine · src/core/retry.ts retryOf (aside, retry.aside) · CHANGELOG.cs.md 1.39.0 (o odložené ostřejší kopii rozhodne sám) -->
 
 <a id="R9.5.2"></a>
 ### R9.5.2 A browser that draws the tab slowly
@@ -514,6 +551,10 @@ agent.
     asks to go slower), the hook refuses the page, in an automatic session and in a chat alike, and tells the agent
     the time from which the archive gives pages again. Until then other work, else the task back in the queue for
     later (`strom session close --continue`); never waiting for a person, as nothing is needed from them;
+  - a batch of images ([R9.5.4](#R9.5.4)) reserves the times of its pages in the limiter ahead, within the archive's
+    hour and at most an hour ahead; the times it does not use it gives back. The time of a page the script opened
+    later than strom reserved moves to when the page really went. The next batch's pause, the pause after 20 in a row
+    too, so counts from the real requests to the archive;
   - from a settings folder that strom, under an agent, cannot verify as the person's, `browser.pace` holds only where
     it is slower than the default.
 - **Settings (a person only):**
@@ -534,7 +575,74 @@ agent.
   `strom allow host <site> --pace --per-hour --burst`, `strom help config`.
 - **Since:** research 1.39.0. Until then the agent's browser kept the pace `archive.pace` (10 s, 120 an hour).
 
-<!-- zdroj: research:e8050986 src/core/net.ts BROWSER_PACE (5000 ms, 120/h, burst 20, burstPauseMs 180000), BROWSER_JITTER 0.4, gapOf (jitter), burstFree, nextAt, paceWithOwn (own.burst, služba nejpomalejší), basePace · src/core/terms.ts browserPace (settingsTrust: neověřené jen pomaleji), parseBrowserPace · src/core/config.ts browser.pace (kind pace, „5 120“ / „5 120 20 180“, ≥ 0,25 s, pauza ≥ 1 s, 0 bez meze, auto) · src/commands/setup.ts setUserSetting browser.pace requireHuman (ui.consent.browser.pace) · src/commands/connectors.ts allow host --burst "<n> <s>"|none|auto · src/core/web.ts answerWeb (ev.browser → browserPace; plannedSave → WEB_IMAGE mimo perHost/soft; browserLateText: odmítnuto i v chatu, session close --continue, nikdy task wait) · src/core/metrics.ts WEB_IMAGE · src/brief/brief.ts browserImagesLine · assets/method/core.md · assets/archives.json mza.cz pace 4000 · CHANGELOG.cs.md 1.39.0 · test/unit/browser-pace.test.ts -->
+<!-- zdroj: research:e8050986 src/core/net.ts BROWSER_PACE (5000 ms, 120/h, burst 20, burstPauseMs 180000), BROWSER_JITTER 0.4, gapOf (jitter), burstFree, nextAt, paceWithOwn (own.burst, služba nejpomalejší), basePace · src/core/terms.ts browserPace (settingsTrust: neověřené jen pomaleji), parseBrowserPace · src/core/config.ts browser.pace (kind pace, „5 120“ / „5 120 20 180“, ≥ 0,25 s, pauza ≥ 1 s, 0 bez meze, auto) · src/commands/setup.ts setUserSetting browser.pace requireHuman (ui.consent.browser.pace) · src/commands/connectors.ts allow host --burst "<n> <s>"|none|auto · src/core/web.ts answerWeb (ev.browser → browserPace; plannedSave → WEB_IMAGE mimo perHost/soft; browserLateText: odmítnuto i v chatu, session close --continue, nikdy task wait) · src/core/metrics.ts WEB_IMAGE · src/brief/brief.ts browserImagesLine · assets/method/core.md · assets/archives.json mza.cz pace 4000 · CHANGELOG.cs.md 1.39.0 · test/unit/browser-pace.test.ts· research:c696ed2e src/core/net.ts reserveSlots (perHour, SLOTS_AHEAD_MS 1 h), releaseSlots, slotsUsedAt · src/core/browserbatch.ts batchCallAnswer (reserveSlots), batchAfter (giveBack, slotsUsedAt), batchStarting · commits 3ddc787f, a72a55fb, 44a3e64f -->
+
+<a id="R9.5.4"></a>
+### R9.5.4 Batches of images
+
+In Claude Code with the Claude in Chrome extension, strom saves a run of images (`strom media save T… --image 2-80`)
+in batches. The agent opens the first image's page once and repeats one short call. strom loads the page of each next
+image inside the archive's tab at the time it reserved for it ahead, and saves what the archive's image viewer shows.
+
+- **Guarded by code:**
+  - one call takes up to 120 images in Claude Code, else at most 10; the command refuses more. Batches, or one image
+    at a time, strom decides, not the agent;
+  - a book's first image in a session goes alone as a trial, until a saved image of that book came from the archive
+    since the session began. Then batches of 5, 10 and 20 (or the number "in a row" of the pace,
+    [R9.5.3](#R9.5.3));
+  - after a problem (an image not saved, an answer strom cannot read) or when the archive asks to go slower, images
+    go one at a time until three come in a row. An image not saved strom gives once more alone; not saved the second
+    time, it ends the batches and the agent tells the person which image and why;
+  - each batch reserves its times in the archive's shared pace limiter; the pace stays the same, for all sessions and
+    researches of the computer, and unused time is given back ([R9.5.3](#R9.5.3)). The pages go in a frame inside
+    the archive's tab that shows only the archive's pages. With no further call of the agent the script in the tab
+    stops after 90 s;
+  - everything stops at once at the archive's refusal (HTTP 401, 403), a request to slow down (429), being busy
+    (503), a check whether a person is at the computer, and a login. Nothing then goes to the archive, through the
+    browser either: after a refusal about a day, otherwise about an hour. The agent takes in what came (`strom media
+    add --inbox --waiting`), tells the person and does other work; it never tries another way;
+  - files the script said it saved and that did not come even 5 s later were held back by Chrome
+    ([R9.5](#R9.5)): they are said right after the first batch and the batches end. `strom media add --inbox
+    --waiting` says the permission the person gives the archive once (downloading several files). Several held-back
+    images of one book it says in one line with one command for all of them once allowed, with the batch's images it
+    never came to too;
+  - a page that goes to another website in the frame (an expired login, a check elsewhere) ends the batch: the rest
+    goes one image at a time, each page opened in the tab, until three come in a row. A login or a check there is the
+    person's. The archive is never taken by it as one whose pages do not open in a frame;
+  - an archive whose pages do not open in a frame of its tab (or a batch lost twice in its tab) goes one image at a
+    time for 30 days; then batches are tried again;
+  - the archive's hour used up ends the batch with a command for the rest; meanwhile the agent does other work.
+- **One image at a time as before:** other agents (Codex: at most 10 images a call, the next call right after the
+  first), fewer than 5 images, `browser.tileWait` set ([R9.5.2](#R9.5.2)), the Claude app's built-in browser (strom
+  sees no call's answer there; 30 days) and work without an agent's session. Without batches one call takes at most
+  10 images; a command for the next call says the rest.
+- **Automatic mode:** in Claude Code's auto mode, the don't-ask mode and the full-permissions mode (the modes of `strom run`
+  and of a conversation started from strom) the hook changes no call, so calls that save images are not refused:
+  `strom media save` prints the whole script, and the script of each next call of a batch comes from `strom media
+  save T… --next-batch`; the agent runs it unchanged in the same tab. Where the tab keeps the batch's code, the next
+  script is only the batch's plan (for ten images about 2,000 characters instead of about 18,000). A short call
+  refused once the research remembers for 14 days, for its next sessions in that mode too. A script started later
+  keeps each pause; the times in the limiter move.
+- **Forms of the command:**
+  - `--image 1-4` with one `--at` without a number mark is refused with the exact forms: one `--at` for each image in
+    their order, or one address with a mark where the image's number is in the address. `--recordset` only when strom
+    asks which book;
+  - marks: `{n}` the number as it is; `{n:5}` five digits with zeros in front; `{n*10}` times 10; `{n-1}` one less;
+    `{n*10+10:5}` all in this order (image 62 as `…-00620.jp2`: `{n*10:5}`). An address that does not carry the
+    image's number (a file's own id): one `--at` for each image;
+  - ranges with a gap (`--image 1-5,62-66`) go in batches too, with one `--at` for each image or one address with a
+    mark;
+  - `--at` goes with the images in the order they were given (`62-66,1-5`), never sorted. An image given twice with a
+    list of `--at`, two same addresses and more than one website in one call are refused;
+  - addresses strom prints for the agent's shell are in quotes (`--at "…?image=40"`).
+- **Why:** strom loads each image's page at the time it reserved with the archive; the agent does not open it and
+  does not write each script out again.
+- **Controls:** terminal (agent): `strom media save T… --image 2-80 --at "<address with {n}>"`, then the batch's short
+  call in the archive's tab (in automatic mode `strom media save T… --next-batch`); after the last one
+  `strom media add --inbox --waiting`.
+- **Since:** research 1.39.0
+
+<!-- zdroj: research:c696ed2e src/core/browserbatch.ts BATCH_MAX 120, BATCH_RECOVER 3, BATCH_STEPS [5, 10], BATCH_MIN 5, BATCH_TOP 20 (nebo pace.burst), BATCH_IDLE_MS 90 s, FRAMES_KEEP_MS 30 dní, batchChoice (tool: ne Claude Code / noTool; few; tileWait; frames; no session; first: trial 1; problem/slowed: trial 3 − ok), nextBatchSize, batchCallAnswer (app → noTool, heldBack/heldSaid, reserveSlots, cap → restCommand), batchAfter (stopOf 401/403/429/503/check/login → browserStopped; away → po jednom „batches again once three came“; frame → noteFramesRefused; lost ≥ 2; failed jednou znovu, podruhé konec; giveBack), batchScript (rám v kartě, box iframe) · src/core/net.ts browserStopped, refusedBy (REFUSED_MS 24 h, COOL_OFF_MS 1 h) · src/commands/media.ts saveSeveral (mayBatch: Claude, ≥ BATCH_MIN, bez tileWait, sezení; BATCH_MAX/SAVE_PAGES_MAX; chybové tvary --at bez {n} s hintem „--recordset only when strom asks which book“; stejná adresa; víc webů), heldLines/heldLine (jeden řádek na úkol a knihu, atOfPages), autoMode/wholeScripts, nextBatchScript (--next-batch) · src/core/chromehook.ts hookMayNotChange (jen default, acceptEdits, plan mění volání), REFUSED_MODE_KEEP_MS 14 dní, PermissionDenied · src/core/imageat.ts značky {n}, {n:5}, {n*10}, {n-1}, {n*10+10:5} · src/core/browserhelp.ts agentBrowserAdvice (Claude až 120, jiní 10) · strom help media save · commits 3ddc787f, 7fca6f66, 44a3e64f, a72a55fb, 9cdc7b7e, 3253a1ed, 09c76f77, d9f46e01, ce41537c (Codex s mezerou po jednom, jen test) · CHANGELOG.cs.md 1.39.0 (Snímky v dávkách, které strom řídí) -->
 
 <a id="R9.6"></a>
 ## R9.6 Waiting for images and the task's return

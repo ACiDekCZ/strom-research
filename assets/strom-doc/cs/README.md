@@ -19,7 +19,7 @@ jde odkazovat (např. R2.3). Pojmy vysvětluje [rejstřík pojmů](../REJSTRIK.m
 - [R6 Čeká na vyřízení](R6-awaiting-action.md): co výzkum potřebuje od člověka a kde se to vyřizuje
 - [R7 Kdy a jak dlouho agent pracuje](R7-when-the-agent-works.md): sezení, časový limit, podmínka běhu, limit předplatného
 - [R8 Hledání a čtení záznamů ve skenech](R8-reading-scans.md): kniha, snímky přes stahovač, čtenáři, vlastní čtení, zápis nálezu a jistota
-- [R9 Archivy: co smí agent a co udělá člověk](R9-archives.md): druhy archivů, svolení, prohlížeč agenta, čekání na snímky, co udělá člověk
+- [R9 Archivy: co smí agent a co udělá člověk](R9-archives.md): druhy archivů, svolení, prohlížeč agenta, dávky snímků, čekání na snímky, co udělá člověk
 - [R10 Osoby: ztotožnění, jména a hypotézy](R10-people-and-hypotheses.md): jmenovci, sloučení dvou záznamů, hypotézy, rodina mimo strom, jména osoby
 - [R11 Podklady od uživatele](R11-material-from-the-user.md): soubory a texty od uživatele, doklad a vodítko, převzatý rodokmen, dávka z aplikace
 - [R12 Kde agent pracuje a co strom hlídá](R12-where-the-agent-works.md): terminál, aplikace Claude, ChatGPT (Codex) a OpenCode, Antigravity a Grok Build, samostatný běh: co strom kde hlídá a co udělá člověk
@@ -48,7 +48,7 @@ jde odkazovat (např. R2.3). Pojmy vysvětluje [rejstřík pojmů](../REJSTRIK.m
 - [S1 Propojení aplikace a výzkumu](S1-connecting-app-and-research.md): most výzkumu, druhy stromů, sledování živě, verze
 - [S2 Úpravy z aplikace ve výzkumu](S2-edits-from-the-app.md): kdy a co se posílá, co výzkum zapíše (i pořadí sňatků) a co nepřijme
 - [S3 Co ví výzkum](S3-what-the-research-knows.md): rozpory, hypotézy, prohledáno, domy, seskupení a Nad osobou v aplikaci
-- [S4 Výzkum řízený z aplikace](S4-research-from-the-app.md): panel a přehled výzkumu, fronta, linie, akce do terminálu
+- [S4 Výzkum řízený z aplikace](S4-research-from-the-app.md): panel a přehled výzkumu, deník výzkumu, fronta, linie, akce do terminálu
 - [S5 Výzkum z jiného zařízení](S5-phone.md): telefon, tablet nebo další počítač v domácí síti s výzkumem v aplikaci Strom; zapnutí, párování, co jde ze zařízení, agent, bez spojení, aktualizace, soukromí; stránka telefonu
 - [S6 Strom z jiného programu](S6-tree-from-another-program.md): rodokmen z MyHeritage, Gramps, FamilySearch a programů pro Windows: co se načte, značky spolehlivosti, údaje z rodokmenu jako vodítka, karta Co teď, zálohy, export zpět, opakovaný import, e-mail osoby jako kontakt, údaje z rodokmenu ○○ i ve výzkumu a otázka „Přišlo to z rodokmenu?“
 - [S7 Spolehlivost údajů a ověření podle originálů](S7-reliability-and-verification.md): značky u údajů a na kartičce, Ověřit u údaje, u osoby a ve stromu, ověřování ve frontě výzkumu, Potvrdit podle skenu, co jde s mostem a bez něj

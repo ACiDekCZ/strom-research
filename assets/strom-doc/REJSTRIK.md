@@ -116,18 +116,30 @@ konci. Všechny mají definice ve všech čtyřech jazycích.
 - **Genealogicky:** místní dějiny (local history) jako kontext.
 - **Čísla:** [R4.7](cs/R4-places.md#R4.7), R4.6, [A6.3.3](cs/A6-views.md#A6.3.3), A7.5.1
 
+<a id="batch-of-images"></a>
+### Dávka snímků
+
+| Jazyk | Termín | Definice |
+|---|---|---|
+| cs | dávka snímků (terminál, `strom media save --image 2-80`) | Řada snímků, kterou v Claude Code strom načte jeden po druhém uvnitř karty archivu, v časech předem zamluvených podle tempa archivu. Agent opakuje jedno krátké volání. |
+| en | batch of images (terminal, `strom media save --image 2-80`) | A run of images that strom in Claude Code loads one after another inside the archive's tab, at times reserved ahead by the archive's pace. The agent repeats one short call. |
+| de | Stapel von Bildern (terminal, `strom media save --image 2-80`) | Eine Reihe von Bildern, die strom in Claude Code nacheinander im Tab des Archivs lädt, zu Zeiten, die nach dem Tempo des Archivs vorab reserviert sind. Der Agent wiederholt einen kurzen Aufruf. |
+| pl | partia skanów (terminal, `strom media save --image 2-80`) | Seria skanów, które strom w Claude Code wczytuje jeden po drugim wewnątrz karty archiwum, w czasach zarezerwowanych z góry według tempa archiwum. Agent powtarza jedno krótkie wywołanie. |
+
+- **Čísla:** [R9.5.4](cs/R9-archives.md#R9.5.4), R9.5.3, R9.5
+
 <a id="research-diary"></a>
 ### Deník výzkumu
 
 | Jazyk | Termín | Definice |
 |---|---|---|
-| cs | Deník výzkumu (terminal, `strom diary`) · Deník (app, **Přehled výzkumu**) | Co výzkum dělal den po dni: u dne počty a několik vět, pod nimi každé sezení s úkolem, hledáním, novými osobami a údaji, výsledkem a dalším krokem. Skládá se jen ze zapsaných sezení, bez AI. |
-| en | Research diary (terminal, `strom diary`) · Diary (app, **Research overview**) | What the research did day by day: for each day its counts and a few sentences, under them each session with its task, its searches, new people and details, its result and its next step. Made only of the sessions written down, without AI. |
-| de | Forschungstagebuch (terminal, `strom diary`) · Tagebuch (app, **Forschungsübersicht**) | Was die Forschung Tag für Tag getan hat: zu jedem Tag die Zahlen und einige Sätze, darunter jede Sitzung mit Aufgabe, Suchen, neuen Personen und Angaben, Ergebnis und nächstem Schritt. Nur aus den aufgezeichneten Sitzungen, ohne KI. |
-| pl | Dziennik badań (terminal, `strom diary`) · Dziennik (app, **Przegląd badania**) | Co badanie robiło dzień po dniu: przy każdym dniu liczby i kilka zdań, pod nimi każda sesja z zadaniem, wyszukiwaniami, nowymi osobami i danymi, wynikiem i następnym krokiem. Tylko z zapisanych sesji, bez AI. |
+| cs | Deník výzkumu (terminal, `strom diary`) · Deník (app, **Přehled výzkumu**) | Co výzkum dělal a našel, den po dni nebo za období. V terminálu u dne počty a několik vět, pod nimi každé sezení s úkolem, hledáním, novými osobami a údaji, výsledkem a dalším krokem. V aplikaci pohledy **Co se stalo**, **Podle osob**, **Sezení** a **Změny** s obdobím, filtry a hledáním. Skládá se jen ze zapsaných sezení a změn, bez AI. |
+| en | Research diary (terminal, `strom diary`) · Diary (app, **Research overview**) | What the research did and found, day by day or over a period. In the terminal for each day its counts and a few sentences, under them each session with its task, its searches, new people and details, its result and its next step. In the app the views **What happened**, **By person**, **Sessions** and **Changes** with a period, filters and a search. Made only of the sessions and changes written down, without AI. |
+| de | Forschungstagebuch (terminal, `strom diary`) · Tagebuch (app, **Forschungsübersicht**) | Was die Forschung getan und gefunden hat, Tag für Tag oder über einen Zeitraum. Im Terminal zu jedem Tag die Zahlen und einige Sätze, darunter jede Sitzung mit Aufgabe, Suchen, neuen Personen und Angaben, Ergebnis und nächstem Schritt. In der App die Ansichten **Was passiert ist**, **Nach Personen**, **Sitzungen** und **Änderungen** mit Zeitraum, Filtern und Suche. Nur aus den aufgezeichneten Sitzungen und Änderungen, ohne KI. |
+| pl | Dziennik badań (terminal, `strom diary`) · Dziennik (app, **Przegląd badania**) | Co badanie robiło i znalazło, dzień po dniu lub w okresie. W terminalu przy każdym dniu liczby i kilka zdań, pod nimi każda sesja z zadaniem, wyszukiwaniami, nowymi osobami i danymi, wynikiem i następnym krokiem. W aplikacji widoki **Co się stało**, **Według osób**, **Sesje** i **Zmiany** z okresem, filtrami i wyszukiwaniem. Tylko z zapisanych sesji i zmian, bez AI. |
 
 - **Genealogicky:** výzkumný deník (research log), tady složený ze zapsaných sezení a hledání.
-- **Čísla:** [R1.11](cs/R1-research-in-brief.md#R1.11), [S4.1.9](cs/S4-research-from-the-app.md#S4.1.9), S4.1.2, S4.1.6
+- **Čísla:** [R1.11](cs/R1-research-in-brief.md#R1.11), [S4.1.9](cs/S4-research-from-the-app.md#S4.1.9), S4.1.10, S4.1.11, S4.1, S4.1.2, S4.1.6
 
 <a id="todays-name"></a>
 ### Dnešní název a starý název

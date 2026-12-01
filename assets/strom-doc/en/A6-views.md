@@ -486,7 +486,12 @@ The Fan shows the central person's ancestors in circular segments, generation by
   person and the marriage-order marks (“1. ∞”) on the cards follow the same order.
 - **From app 3.33.0:** a person with an order of marriages set by hand has the partners and the marriage numbers in
   that order, in the fan of the shape **Two-way** too ([A6.1.7](#A6.1.7)).
+- **From app 3.34.0:** the fan zooms in (wheel, pinch, **＋**) at most 8× up to 6 generations. A fan with ancestors
+  in a deeper generation zooms in further, until the narrowest sector of a person holds one row of a name in the
+  smallest font (10 px on a phone): on a phone the names in the outermost ring of 10 generations can be read too. A
+  double tap zooms in 2.5× further. The fans on person pages and in saved pages have the same limit.
 
+<!-- zdroj: app:16701971 src/fan-zoom.ts FAN_ZOOM_MAX 8, FAN_DOUBLE_TAP_ZOOM 2.5, fanZoomMax · src/fan-labels.ts fanNameZoomPpu (FAN_ZOOM_FIXED_GENERATIONS, nejhlubší generace s osobou, min písmo fanScreenSizes) · src/ui/fan-view.ts setBounds(b, namePpu) · src/person-page.ts data-fan-zoom-ppu · e2e/fan-zoom-cap.spec.ts · CHANGELOG.md 3.34.0 „Fan“ -->
 <!-- zdroj: app:src/fan-chart.ts FAN_MIN_GENERATIONS, FAN_MAX_GENERATIONS, FAN_DEFAULT_GENERATIONS, parentSlots, repeatOf · strings.ts fan.shapeHalf, fan.shapeFull, fan.shapeTwo, fan.colorGender, fan.colorLine, fan.colorRod, fan.legendRepeats, fan.originPerson, fan.showFirst, fanChart.kekuleHint · settings fanKekule (výchozí false) · spec 029 · CHANGELOG.cs.md 3.20.0 · 3.30.0: app:cecd72a4 src/fan-colors.ts LINE_HUE [258, 232, 352, 5], PARENT_LINE_HUE, DESCENDANT_LINE_HUE 82, parentLineColor, descLineColor (dřív 50/95/215/320, rodiče 70/250, potomci 150) · 3.27.0: app:ad1ca16c src/marriage-order.ts marriageKey (BOUND 0.5, qualifier „<“; bez sňatku min(endDate, narození dětí)), marriageDates, compareMarriages, marriagesInOrder (partneři vedle osoby, značka „1. ∞“) · src/fan-chart.ts familiesOf · CHANGELOG.cs.md 3.27.0 · dirigent:prace/1109-app-tester-vlna1 (T50, T13) -->
 
 <a id="A6.4.1"></a>

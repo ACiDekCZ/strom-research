@@ -284,7 +284,13 @@ app turns on only what the research accepts. The research in turn chooses by the
 - **Since:** app 3.9.0 (research 1.12.0); read-only tree from app 3.19.0
 - **From app 3.22.0:** directions from the app and the panel without a connection are turned on only with research
   1.26.0 ([S4](S4-research-from-the-app.md)).
+- **From research 1.39.0:** `strom update` while work on the previous version goes on in a research (working alone
+  `strom run`, or a conversation strom started) says for each such research in one sentence what goes on there and
+  on which version it goes on until it is started again. That version stays installed until the work ends; the next
+  update after its end removes it. A conversation strom did not start already runs on the new version and is not
+  named.
 
+<!-- zdroj: research:5161f853 src/commands/setup.ts (update: work [{tree, versions, sessions, runs, conversations}] v --json, jen práce na jiné verzi než nainstalované) · assets/lang/cs.json (věta po aktualizaci) · test/cli/channel-switch.test.ts (složka běhu zůstává, po konci běhu ji další update odebere) · CHANGELOG.md 1.39.0 „Installing, and strom update while a run goes on“ -->
 <!-- zdroj: app:src/ui/research-update-ui.ts · strings.ts researchUpdate.line, researchUpdate.titlesLine, research.updateAvailable, research.updateBusyHint, storage.newerReadOnly · research:src/core/live.ts (v1.25.2) status locked :1516, :2810, appVersionOf :1492 · CHANGELOG.cs.md 3.19.0 -->
 
 <a id="S1.7"></a>

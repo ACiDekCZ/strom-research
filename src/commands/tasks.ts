@@ -54,6 +54,7 @@ import type { Repository } from "../core/model.ts";
 import { WAIT_KINDS } from "../core/model.ts";
 import { firstUrlIn, givenSentDay, SENDABLE, sentDay, sentOn, waitKindOf, waitState } from "../core/waitkind.ts";
 import { ownWaitNow, requestNote, requestPath, savedByAgentNow, waitingFor, waitOnNow } from "../core/waiting.ts";
+import { agentSaveWait } from "../core/ownsave.ts";
 import type { Gain } from "../core/waitgain.ts";
 import { addressesPerson } from "../core/impersonal.ts";
 import { applyAuditFix, auditOf, auditTasks, audited, bookIndex, changesSaid, findingsOf, keepAudit, readWait, refuseWait, sealAuditFix, undoAuditFix, waitCommands, WAIT_CHECKLIST, auditLine, type TaskAudit } from "../core/taskaudit.ts";
@@ -177,16 +178,21 @@ export function waitingLines(tree: Tree, where: { shared?: string; display?: (p:
       ...(st && (st.waitsUntil || st.left?.length) ? [`         ${laterWords((k, p) => ui(lang, k, p), st, tree.env)}`] : []),
     ];
   };
+  const shown = w.slice(0, max);
+  // images a person saves into the inbox: any but those the browser held back from the agent's saving (the person allows
+  // the downloads there), or a site looked at for a book
+  const byHand = (t: Task) => (t.awaits ? !agentSaveWait(tree, t)?.held.length : !!inboxWaitOf(tree, t));
   return lines(
     ui(lang, "ui.wait.title", { n: w.length + others }),
     sentLine,
     conflictLine,
     askedLine,
-    ...w.slice(0, max).flatMap((t) => [`  ${t.id}  ${truncate(waitOnNow(tree, t) || t.what, 150)}`, ...images(t)]),
+    ...shown.flatMap((t) => [`  ${t.id}  ${truncate(waitOnNow(tree, t) || t.what, 150)}`, ...images(t)]),
     w.length > max ? `  … strom task list --state waiting` : undefined,
     storyLine,
-    `  ${ui(lang, "ui.wait.how1")}`,
-    `  ${ui(lang, "ui.wait.how2")}`,
+    // how scans go into the inbox: only beside a task whose images a person saves there — never under a wait for the
+    // person's word in the agent's browser, a reply or a book to find (1201)
+    ...(shown.some(byHand) ? [`  ${ui(lang, "ui.wait.how1")}`, `  ${ui(lang, "ui.wait.how2")}`] : []),
   );
 }
 

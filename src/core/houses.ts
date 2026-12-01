@@ -37,7 +37,7 @@ import {
 } from "./model.ts";
 import { appHouseKey, appPlaceKey, compareHouses, houseRowKey, splitStreet } from "./streets.ts";
 import { foldText } from "./text.ts";
-import { phrase } from "./phrases.ts";
+import { catalogLangs, phrase } from "./phrases.ts";
 import crypto from "node:crypto";
 import { now, type Tree } from "./tree.ts";
 import { create, normId, update } from "./records.ts";
@@ -548,20 +548,23 @@ type ItemOf<L extends HouseList> = NonNullable<House[L]>[number];
 /** Add an item to a list of a house: its ID given, who wrote it, when — or in the place of one of the research's own (replaces). */
 export function addHouseItem<L extends HouseList>(tree: Tree, houseId: string, list: L, item: Omit<ItemOf<L>, "id" | "at" | "origin"> & { origin?: HouseOrigin }, what: string, replaces?: string): { house: House; id: string } {
   if (replaces) return replaceHouseItem(tree, houseId, list, replaces, item, what);
-  let id = "";
-  const house = update<House>(
-    tree,
-    houseId,
-    "house",
-    (h) => {
-      id = nextItemId(h, list);
-      const full = { id, origin: item.origin ?? "research", at: now().slice(0, 10), ...stripEmpty(item) };
-      ((h[list] ??= [] as never) as unknown[]).push(full);
-      return h;
-    },
-    { op: "house.item", summary: `${houseId} +${what}` },
-  );
-  return { house, id };
+  return tree.withTreeLock(() => {
+    const cur = tree.get<House>(houseId);
+    // its ID among the operation's targets (the diary says which item a session wrote, spec 145 T11)
+    const id = cur ? nextItemId(cur, list) : "";
+    const house = update<House>(
+      tree,
+      houseId,
+      "house",
+      (h) => {
+        const full = { id, origin: item.origin ?? "research", at: now().slice(0, 10), ...stripEmpty(item) };
+        ((h[list] ??= [] as never) as unknown[]).push(full);
+        return h;
+      },
+      { op: "house.item", summary: `${houseId} +${what}`, ...(id ? { targets: [id] } : {}) },
+    );
+    return { house, id };
+  });
 }
 
 /**
@@ -588,7 +591,7 @@ export function replaceHouseItem<L extends HouseList>(tree: Tree, houseId: strin
       items[i] = { id: replaces, origin: item.origin ?? "research", at: now().slice(0, 10), ...stripEmpty(item) };
       return x;
     },
-    { op: "house.item", summary: `${houseId} ${replaces} ${what} anew` },
+    { op: "house.item", summary: `${houseId} ${replaces} ${what} anew`, targets: [replaces] },
   );
   return { house, id: replaces };
 }
@@ -596,12 +599,14 @@ export function replaceHouseItem<L extends HouseList>(tree: Tree, houseId: strin
 /**
  * The research's own word that nothing more of a house's look is found automatically (written by its look check none,
  * spec 145 T1): gone once the check holds no more — another check, or a task of its look raised by material given
- * after (N5). The person's word, a question to them, the research's other words of its look stay.
+ * after (N5). The person's word, a question to them, the research's other words of its look stay. Known in whatever
+ * language it was written in (the research's language changed since, 1201).
  */
 export function noMoreLook(h: House, lang: string): HouseUnknown | undefined {
   if (h.lookCheck?.next !== "none") return undefined;
-  const said = phrase(lang, "house.look.unknown", { why: h.lookCheck.text }).slice(0, 1000);
-  return (h.unknown ?? []).find((u) => u.about === "look" && u.origin === "research" && !u.question && u.text === said);
+  const why = h.lookCheck.text;
+  const said = new Set([lang, ...catalogLangs()].map((l) => phrase(l, "house.look.unknown", { why }).normalize("NFC").slice(0, 1000)));
+  return (h.unknown ?? []).find((u) => u.about === "look" && u.origin === "research" && !u.question && said.has(u.text.normalize("NFC")));
 }
 
 /** Drop the research's "no more of its look automatically" from a house being changed (noMoreLook). */

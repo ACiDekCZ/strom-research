@@ -5,9 +5,37 @@
 Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia instalacji są na
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases) (po angielsku).
 
+## 1.40.0
+
+*W przygotowaniu: bety do 1.40.0-beta.1. Sekcja będzie kompletna z wydaniem.*
+
+- **Domy w dzienniku:** `strom diary` mówi też o domach: przy każdej sesji domy, nad którymi pracowała, i co o nich
+  zapisała, przy każdym dniu jego domy w liczbach i w zdaniach o tym, co znaleziono. Wyszukiwanie w dzienniku znajduje
+  dom po numerze, nazwie, miejscowości i pozycjach; `--json` i most dają to samo aplikacji Strom.
+- **Wygląd domu zaraz po jego historii:** wygląd domu, o który poproszono po jego historii, też jest zaraz na kolejce,
+  w miejscu historii – nie ginie już wśród setek zadań. Uwaga domu „już bez automatycznego wyglądu” jest rozpoznawana
+  jako własna w każdym języku, w którym ją napisano.
+- **Polecenia w postępie przebiegu w kolorze:** polecenie uruchomione przez sesję (`$ strom …`) jest w postępie
+  przebiegu pokolorowane w całości, także wartość z przecinkiem (`--crop 0.5,0.25,0.5,0.25`) i wartość w cudzysłowie
+  ucięta do końca.
+- **Partie zamiast zakresu skanów:** zakresu skanów przez przeglądarkę agenta już nie ma (`strom media save --images`,
+  `strom allow archive --range` i jego wybór w menu): skany zapisują partie. Zgoda na zakres zachowana przez starszą
+  wersję nie jest czytana i znika przy następnym zapisie; `--images` odsyła do `--image`.
+- **Folder pobranych plików:** w Windows strom bierze to, co przeglądarka zapisała, z folderu Pobrane wskazanego przez
+  system, także przeniesionego. `strom doctor` mówi, skąd brane są skany – z ustawienia, z folderu systemu czy
+  domyślnego – i ostrzega przed ustawionym folderem, którego już nie ma. `browser.downloads` ustawia tylko człowiek.
+- **Numer domu z aplikacji Strom:** adres „dom nr 31”, „No 31” lub „№ 31” to dom 31, nigdy osobny dom obok niego.
+- **Archiwa:** archiwa państwa czeskiego i słowackiego na gov.cz każde osobno – wpis jednego archiwum nigdy nie zawiera
+  ksiąg innego. Strony Martin-Opitz-Bibliothek otwierane są po jednej i powoli, jak prosi jej odpowiedź z 30 listopada,
+  a odpowiedź jest cytowana ze stałym odnośnikiem.
+- **Drobiazgi:** `strom config get` podaje liczby, które oznacza automatyczne tempo („auto (5 120 20 180)”);
+  `strom update` mówi o trwającej pracy słowami w jednej parze nawiasów; `strom doctor` mówi, czy wtyczka przeglądarki
+  Codexa ma w terminalu swoją umiejętność; po niemiecku historia domów to „Hausgeschichte”, jak w aplikacji Strom; most
+  mówi, kiedy zaczęła się sesja, w której pracuje przebieg.
+
 ## 1.39.0
 
-*W przygotowaniu: bety do 1.39.0-beta.9. Sekcja będzie kompletna z wydaniem.*
+*1.12.2026 · współpracuje z aplikacją Strom 3.34.0.*
 
 - **Dziennik badania:** `strom diary` pokazuje dzień po dniu, najnowsze na górze, nad czym badanie pracowało: przy
   każdym dniu sesje, zadania ukończone i odłożone, nowe osoby i dane oraz koszt, zaraz pod tym w kilku zdaniach, co
@@ -32,7 +60,8 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   swój skill (instrukcję dla agenta, jak uruchomić przeglądarkę); bez skillu (dodatek zainstalowany przez aplikację
   ChatGPT go tam nie ma) i w przebiegu samodzielnym bez osobistych dodatków agenta Codex nie ma przeglądarki, skany
   zapisuje człowiek, a `strom doctor` o tym mówi.
-- **Więcej w dzienniku i wyszukiwanie w nim:** każda dana mówi, gdzie ją znaleziono (zapis, jego księga i archiwum,
+- **Więcej w dzienniku i wyszukiwanie w nim:** w `strom diary --json`, w moście i w aplikacji Strom każda dana mówi,
+  gdzie ją znaleziono (zapis, jego księga i archiwum,
   folio i skan), dana rodziny wymienia oboje partnerów, dane scalonej osoby są przy tej, z którą ją scalono, czekające
   zadanie mówi, na co czeka (skany której księgi, list, rodzina), a każda sesja wymienia źródła i opowieści, które
   dodała. `strom diary --from <dzień>` daje okres (most do 92 dni naraz), `--brief` tylko liczby, osoby, dane

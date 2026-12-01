@@ -18,6 +18,9 @@ import { grantWay } from "../../src/core/terms.ts";
 import { browserKept, browserState, codexInChatgptApp } from "../../src/core/browserhelp.ts";
 import { CODEX_HOOKS, codexBrowserSkill, codexHookHash, codexHooks } from "../../src/core/codexhook.ts";
 import { CLAUDE_IN_CHROME_URL } from "../../src/core/browser.ts";
+import { agentsMd } from "../../src/agents/files.ts";
+import { globalText } from "../../src/agents/global.ts";
+import { Tree } from "../../src/core/tree.ts";
 import { BRIDGE_FEATURES, status } from "../../src/core/live.ts";
 import { codexArgs, codexBrowserOff, codexResumeArgs, CODEX_CLEAN, CODEX_NO_NOTIFY } from "../../src/runners/codex.ts";
 
@@ -140,8 +143,8 @@ test("strom doctor and the bridge's /status: the archives of the tree only a per
     // the desktop apps' browser and computer use: what strom watches of each, never recommended, nothing said off (4 languages)
     w.agentsHere("opencode");
     for (const [lang, said] of [
-      ["en", /built-in browser of the Claude app strom watches like Claude in Chrome, yet does not recommend it; computer use of the Claude app strom does not watch; the browser of the ChatGPT \(Codex\) app strom does not watch \(it runs through ChatGPT's cloud; ChatGPT decides on the sites itself\); Codex in the terminal: its browser strom watches by the addresses its code names, once strom's hooks are confirmed in Codex; computer use strom does not watch; the OpenCode app: a browser or computer use, if it has them, strom does not watch {2}\(strom doc R12\.1, R12\.10\)/],
-      ["cs", /vestavěný prohlížeč aplikace Claude strom hlídá jako Claude in Chrome, ale nedoporučuje ho; computer use aplikace Claude strom nehlídá; prohlížeč aplikace ChatGPT \(Codex\) strom nehlídá \(běží přes cloud ChatGPT, o webech rozhoduje ChatGPT sám\); Codex v terminálu: jeho prohlížeč strom hlídá podle adres v jeho kódu/],
+      ["en", /built-in browser of the Claude app strom watches like Claude in Chrome, yet does not recommend it; computer use of the Claude app strom does not watch; the browser of the ChatGPT \(Codex\) app strom does not watch \(it runs through ChatGPT's cloud; ChatGPT decides on the sites itself\); Codex in the terminal: its browser strom watches by the addresses its code names, once strom's hooks are confirmed in Codex and its browser plugin has its skill in the terminal; computer use strom does not watch; the OpenCode app: a browser or computer use, if it has them, strom does not watch {2}\(strom doc R12\.1, R12\.10\)/],
+      ["cs", /vestavěný prohlížeč aplikace Claude strom hlídá jako Claude in Chrome, ale nedoporučuje ho; computer use aplikace Claude strom nehlídá; prohlížeč aplikace ChatGPT \(Codex\) strom nehlídá \(běží přes cloud ChatGPT, o webech rozhoduje ChatGPT sám\); Codex v terminálu: jeho prohlížeč strom hlídá podle adres v jeho kódu, jakmile jsou hooky stromu v Codexu potvrzené a plugin prohlížeče má v terminálu svůj skill;/],
       ["de", /eingebauten Browser der App Claude überwacht strom wie Claude in Chrome, empfiehlt ihn aber nicht; Computer Use der App Claude überwacht strom nicht; den Browser der App ChatGPT \(Codex\) überwacht strom nicht \(er läuft über die Cloud von ChatGPT/],
       ["pl", /wbudowanej przeglądarki aplikacji Claude strom pilnuje jak Claude in Chrome, ale jej nie poleca; computer use aplikacji Claude strom nie pilnuje; przeglądarki aplikacji ChatGPT \(Codex\) strom nie pilnuje \(działa przez chmurę ChatGPT/],
     ] as const) {
@@ -226,6 +229,10 @@ test("1130: Codex in the terminal, its hooks confirmed, gets its browser only wi
     config(plugin);
     assert.equal(codexBrowserSkill(w.env), "no-skill");
     assert.equal(browserKept("codex", tree, w.env), false, "no skill: Codex has no browser there");
+    // the agent hears the skill beside the hooks, as strom doctor says it (the tree's AGENTS.md, the global block) (1201)
+    const skillToo = /once the person confirmed strom's hooks in Codex and its browser plugin has its skill in the terminal/u;
+    assert.match(agentsMd(Tree.open(tree, w.env)).replace(/\s+/gu, " "), skillToo);
+    assert.match(globalText("https://stromapp.info/").replace(/\s+/gu, " "), skillToo);
     assert.equal(browserState(w.env, "codex", tree).state, "agent-without-browser");
     assert.equal((status(tree, w.env) as { browser: { state: string } }).browser.state, "agent-without-browser");
     assert.match((await check(w, BOOK, codex)).reason, /strom does not keep your browser or computer use/);
@@ -253,6 +260,13 @@ test("1130: Codex in the terminal, its hooks confirmed, gets its browser only wi
     assert.ok(off.length === 1 && off[0]!.status === "ok" && off[0]!.code === "codex.browser.off", JSON.stringify(off));
     // a name from config.toml never leads out of the plugins' cache
     config('\n[plugins."..@openai-bundled"]\nenabled = true\n\n[plugins."chrome@../../.."]\nenabled = true\n');
+    assert.equal(codexBrowserSkill(w.env), "no-skill");
+    // nor Windows' separator: a skill where "..\\..\\elsewhere" leads (out of the cache on Windows, a folder of that
+    // name here) is never taken for the plugin's (1201)
+    const out = path.join(home, "plugins", "cache", "..\\..\\elsewhere", "chrome", "1.0", "skills", "control-chrome");
+    fs.mkdirSync(out, { recursive: true });
+    fs.writeFileSync(path.join(out, "SKILL.md"), "---\nname: control-chrome\n---\n");
+    config('\n[plugins."chrome@..\\\\..\\\\elsewhere"]\nenabled = true\n');
     assert.equal(codexBrowserSkill(w.env), "no-skill");
     // its skill there (chrome@…, or the in-app browser@…): kept as before, no such row
     config(plugin);

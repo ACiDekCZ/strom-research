@@ -153,6 +153,30 @@ test("commands a text names: strom and what the command takes, never the sentenc
   assert.equal(decorate('{"next":"strom run"}', tty(80)), '{"next":"strom run"}');
 });
 
+test("a run's progress: a command line coloured whole, a comma in a value and a value cut short in quotes the command's (1201)", () => {
+  const cyan = (t: string) => `${ESC}[36m${t}${ESC}[0m`;
+  // (1) the line of a command run: whole, also a word a sentence would end at (a name with a capital, no number)
+  const searched = "  · $ strom searched Lhoták --place Lhota";
+  assert.ok(decorate(searched, tty(120)).includes(cyan("strom searched Lhoták --place Lhota")), decorate(searched, tty(120)));
+  const viaPath = "  · $ .strom/bin/strom media save T12 --image 3";
+  assert.ok(decorate(viaPath, tty(120)).includes(cyan(".strom/bin/strom media save T12 --image 3")));
+  // a command of another program is not strom's
+  assert.ok(!decorate("  · $ ls -la", tty(120)).includes(`${ESC}[36m`));
+  // (2) a comma inside a value is the value's, one before a space the sentence's
+  const crop = "Výřez: strom media crop T3 --crop 0.5,0.25,0.5,0.25 a pak dál.";
+  assert.deepEqual(commandsIn(crop).map(([s, e]) => crop.slice(s, e)), ["strom media crop T3 --crop 0.5,0.25,0.5,0.25"]);
+  const then = "Nejdřív strom run, potom strom status.";
+  assert.deepEqual(commandsIn(then).map(([s, e]) => then.slice(s, e)), ["strom run", "strom status"]);
+  // (3) a value in quotes cut short (no closing quote): to the end
+  const asked = "Zeptat se: strom task ask T7 --question \"Kniha narozených Lhota 1850–1870, as…";
+  assert.deepEqual(commandsIn(asked).map(([s, e]) => asked.slice(s, e)), ["strom task ask T7 --question \"Kniha narozených Lhota 1850–1870, as…"]);
+  // decomposed text and another script the same
+  const nfd = "  · $ strom note add P1 \"Лотак z Lhoty\"".normalize("NFD");
+  assert.ok(decorate(nfd, tty(120)).includes(cyan(nfd.slice(nfd.indexOf("strom")))));
+  // colour only: the text unchanged
+  for (const t of [searched, viaPath, crop, then, asked, nfd]) assert.equal(decorate(t, tty(120)).replace(/\x1b\[[0-9;]*m/gu, ""), t);
+});
+
 test("the crumbs and a short label: the way here; a label cut at its first aside, at most 40", () => {
   assert.equal(crumbLine(["Strom", "Nastavení", "Údržba"], PLAIN), "Strom › Nastavení › Údržba");
   assert.equal(shortLabel("Nastavení (na tomto počítači)"), "Nastavení");

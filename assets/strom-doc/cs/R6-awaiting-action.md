@@ -53,8 +53,14 @@ určuje oddíl, skupinu a možné akce: **snímky**, **ověřit web**, **svolen�
   --url <adresa>`, dodatečně `strom task edit T… --kind --to --request`.
 - **Od výzkumu 1.26.0:** `--kind images` u `--images` a `--kind check` u `--check` se bere jako opakování, ne chyba.
 - **Platí od:** výzkum 1.0.0. Druhy, `--to` a `--request` od 1.14.0.
+- **Od výzkumu 1.39.0 (prohlížeč agenta napřed):** agent nezapíše čekání u adresy nebo knihy archivu, kam jeho
+  prohlížeč smí (svolení **přes prohlížeč**) a je připravený, dokud tam jeho prohlížeč v tomto sezení neotevřel
+  žádnou stránku. Příkaz se odmítne, nic se nezapíše a agent slyší cestu přes svůj prohlížeč: uložit nebo přečíst
+  snímky, najít svazek a jeho odkaz. Čekání se zapíše, když tam prohlížeč byl a nešlo to (kontrola, zda je u počítače
+  člověk, přihlášení, archiv ho zastavil), nebo když prohlížeč připravený není. Dopisu a rodiny se to netýká, ani
+  čekání na prohlížeč (`--browser`, [R6.2.3](#R6.2.3)).
 
-<!-- zdroj: research:src/commands/tasks.ts:975-1050 task wait, :497-520 waitOptions, :392-417 stateChange · src/core/model.ts:540 WAIT_KINDS · src/core/waitkind.ts:150 waitKindOf (ASK_USER, firstClause) · assets/method/waiting.md -->
+<!-- zdroj: research:src/commands/tasks.ts:975-1050 task wait, :497-520 waitOptions, :392-417 stateChange · src/core/model.ts:540 WAIT_KINDS · src/core/waitkind.ts:150 waitKindOf (ASK_USER, firstClause) · assets/method/waiting.md · 1.39.0: research:165dd211 src/commands/tasks.ts refuseOwnBrowserWait (isAgent; ne letter/family; bookBrowserArchive permitted; browserState ready; currentSession; siteAskedSince, lastTabOn; task.wait-own-browser), src/core/metrics.ts siteAskedSince · CHANGELOG.cs.md 1.39.0 (agent už takové snímky či stránky nenechá na člověku dřív, než tam zkusí svůj prohlížeč) -->
 
 <a id="R6.2.1"></a>
 ### R6.2.1 Snímky uložené ručně
@@ -78,9 +84,12 @@ určuje oddíl, skupinu a možné akce: **snímky**, **ověřit web**, **svolen�
   přes prohlížeč agenta zastaveno na snímku 12 knihy B0003 …: sezení agenta skončilo – pokračuje v něm příští sezení;
   nebo snímky 12-15 uložit ručně z … do složky úkolu“). Platí to i pro čekání zapsaná starším výzkumem. Když
   překážka pominula, vrátí člověk úkol agentovi ([R6.7.3](#R6.7.3)).
+- **Od výzkumu 1.39.0:** ukládání zastavené koncem sezení se vrátí agentovi samo na začátku jeho příštího sezení
+  ([R6.7.3](#R6.7.3)); v **Co čeká** zůstane, až když se úkol za 24 hodin vrátil už 3×. Snímek, z jehož uložení nic
+  nebylo, uloží znovu agent; na povolení stahování se nečeká ([R9.5](R9-archives.md#R9.5)).
 - **Platí od:** výzkum 1.0.0. Probuzení po uložení od 1.15.0.
 
-<!-- zdroj: research:62e335eb, 6fee0f71 src/core/inboxwait.ts (000.jpg jednou, pořadí složky po 20 min, částečný příchod) · 81de7cdb src/core/waiting.ts waitOnNow, ownSaveSaid (browser.wait.held, browser.wait.stopped) · src/commands/tasks.ts:1000-1025 (--images, inbox) · src/commands/media.ts:135-170 wakeWaiting · assets/method/waiting.md · app:src/research-waiting.ts:251 waitingActions (folder) · src/ui/research-overview-ui.ts:1023, src/ui/waiting-task-ui.ts:231 · src/strings.ts waitingTask.openFolder -->
+<!-- zdroj: research:62e335eb, 6fee0f71 src/core/inboxwait.ts (000.jpg jednou, pořadí složky po 20 min, částečný příchod) · 81de7cdb src/core/waiting.ts waitOnNow, ownSaveSaid (browser.wait.held, browser.wait.stopped) · 1.39.0: research:9cdc7b7e src/core/retry.ts resumeStoppedSaves (retryLimit), src/commands/session.ts resumeStopped · 48d079a1, 476f065d src/commands/media.ts heldSaves (savedNothing), src/core/waiting.ts ownWaitNow · src/commands/tasks.ts:1000-1025 (--images, inbox) · src/commands/media.ts:135-170 wakeWaiting · assets/method/waiting.md · app:src/research-waiting.ts:251 waitingActions (folder) · src/ui/research-overview-ui.ts:1023, src/ui/waiting-task-ui.ts:231 · src/strings.ts waitingTask.openFolder -->
 
 <a id="R6.2.2"></a>
 ### R6.2.2 Ověřit web
@@ -426,12 +435,22 @@ fronty a agent ji zpracuje při další práci.
     `www.mza.cz/aron/…`), jen se svolením **přes prohlížeč**: agent snímky jen přečte z obrazovky, žádný se neuloží;
   - od výzkumu 1.39.0 úkol, který čeká na prohlížeč agenta, protože žádný nebyl připojený (`--browser none`,
     [R6.2.3](#R6.2.3)); důvod „prohlížeč agenta – po připojení se pokračuje“. Úkol, který čeká na volbu prohlížeče,
-    vrátí jen odpověď člověka.
-- **Nikdy:** dopis, dotaz na rodinu, ověření webu, svolení archivu, odeslaný dotaz, návrh přepisu, archiv jen ručně,
-  snímky knihy, kam prohlížeč agenta nesmí, a nic ve výzkumu, který slouží jako archiv.
+    vrátí jen odpověď člověka;
+  - od výzkumu 1.39.0 web k prohlédnutí, ověření webu (`--check`) a čekání **jiné** u archivu, kam prohlížeč agenta
+    smí (svolení **přes prohlížeč**), i zapsané dřív: co by tam dělal člověk, udělá prohlížeč agenta (uloží nebo
+    přečte snímky, najde svazek a jeho odkaz). Čekání **jiné** jen podle adresy, kterou samo uvádí, ne podle archivu
+    své knihy. Vrácené ověření webu nezapíše odpověď člověka;
+  - od výzkumu 1.39.0 čekání **jiné** u knihy s odloženými soubory jiného skenu: o nich rozhodne agent sám
+    ([R9.5.1](R9-archives.md#R9.5.1)).
+- **Nikdy:** dopis, dotaz na rodinu, svolení archivu, odeslaný dotaz, návrh přepisu, archiv jen ručně, snímky či
+  stránky, kam prohlížeč agenta nesmí (přihlášení, archiv bez svolení **přes prohlížeč**, cesta, kam seznam stromu
+  nepouští žádné automatické nástroje), a nic ve výzkumu, který slouží jako archiv. Ověření webu patřilo sem do
+  výzkumu 1.38.0.
 - **Proč čeká teď:** u takového úkolu výzkum říká důvod současného čekání, ne text zapsaný dřív: zadržené stahování
   (s webem archivu), zastavené ukládání, prohlížeč agenta teď k archivu dosáhne, rozšíření Claude in Chrome není
-  připojené v žádném prohlížeči, nebo prohlížeč agenta výzkumu strom nehlídá (jiný agent než Claude Code, Codex bez
+  připojené v žádném prohlížeči, od výzkumu 1.39.0 „prohlížeč agenta k … teď dosáhne – podívá se tam sám“ (web,
+  ověření webu, jiné) a „odložené soubory knihy B… (n) – který je snímkem, teď rozhodne agent sám“, nebo prohlížeč
+  agenta výzkumu strom nehlídá (jiný agent než Claude Code, Codex bez
   potvrzeného hooku stromu nebo bez skillu pluginu prohlížeče; [R9.4.3](R9-archives.md#R9.4.3)). Úkol už
   jednou vrácený, který čeká znovu, má na konci „zkoušeno znovu 18:40, zase zadrženo“ (nebo „zase čeká“); starší
   čas než dnešní je s dnem. Výzkum řekne i počet snímků, které úkolu chybí, když ho zná.
@@ -444,7 +463,11 @@ fronty a agent ji zpracuje při další práci.
     Strom; …“), aby agent věděl, co chybělo. Odpověď člověka se nezapíše;
   - co měl prohlížeč agenta pro úkol uložit a neuložil, se zahodí; příští sezení to uloží znovu;
   - nic se nespouští ani neplatí: úkol si vezme běžící výzkum (`strom run`), jinak čeká první ve frontě na příští
-    spuštění.
+    spuštění;
+  - od výzkumu 1.39.0 vrátí úkol, jehož ukládání přes prohlížeč agenta se zastavilo koncem sezení, výzkum sám, bez
+    člověka: na začátku příštího sezení agenta (`strom session start`, `strom run`), když nic není zadržené a úkol
+    nedrží žádné otevřené sezení. Úkol jde na řadu hned, s poznámkou „zpět k agentovi: sezení, které ukládalo jeho
+    snímky přes prohlížeč, skončilo uprostřed – uloží je další“, a počítá se do limitu 3× za 24 hodin.
 - **Hranice:**
   - jeden úkol nejvýš 3× za 24 hodin. Pak výzkum řekne, od kdy to jde znovu; trvá-li příčina, úkol skončí znovu
     v **Co čeká** a necyklí;
@@ -460,7 +483,7 @@ fronty a agent ji zpracuje při další práci.
   ([S4.4.14](S4-research-from-the-app.md#S4.4.14)).
 - **Platí od:** výzkum 1.37.0 (aplikace 3.32.0)
 
-<!-- zdroj: research:9d626062 src/core/retry.ts retryOf (held, stopped, screen jen se svolením permitted, ruční awaits jen bookBrowserArchive permitted nebo viaConnector; ne letter/family/check/permission, proposal, awaitsCheck, waitPhaseOf ≠ todo, actsAsArchive), RETRY_MAX 3, RETRY_WINDOW_MS 24 h, when (HH:MM dnes, jinak humanWhen) · src/commands/tasks.ts retryWake (task.retry-answer, task.retry-person: isAgent nebo STROM_SESSION bez STROM_FOR_APP, task.not-waiting, task.changed --expect, task.retry-not, task.retry-limit; vše nebo nic pod zámkem; stateChange open, queueAt {do: next, at} stejný čas, retried {at, by, givenIn app, times}, poznámka retry.note/retry.note.app, saves bez taken zahozené) · src/core/queue.ts rankTasks (tried jen sezení po retried.at; returned → ne lacksImages/blocked) · src/cli/menu-waiting.ts (ui.wait.d.retry, ui.wait.a.retry, ui.wait.retry.until, ui.wait.retry.done, skupina back.length ≥ 2 ui.wait.group.retry) · assets/lang/cs.json retry.* · assets/archives.json mza.cz screenOnly /aron/ · src/core/live.ts POST /waiting/<T…> a /group/<key> {"do":"retry"}, feature waiting.retry · strom help task wake · CHANGELOG.cs.md 1.37.0 · dirigent:spec/089 K1.1–K1.5, K1.2b, K2.1, K3.1 -->
+<!-- zdroj: research:9d626062 src/core/retry.ts retryOf (held, stopped, screen jen se svolením permitted, ruční awaits jen bookBrowserArchive permitted nebo viaConnector; ne letter/family/check/permission, proposal, awaitsCheck, waitPhaseOf ≠ todo, actsAsArchive), RETRY_MAX 3, RETRY_WINDOW_MS 24 h, when (HH:MM dnes, jinak humanWhen) · src/commands/tasks.ts retryWake (task.retry-answer, task.retry-person: isAgent nebo STROM_SESSION bez STROM_FOR_APP, task.not-waiting, task.changed --expect, task.retry-not, task.retry-limit; vše nebo nic pod zámkem; stateChange open, queueAt {do: next, at} stejný čas, retried {at, by, givenIn app, times}, poznámka retry.note/retry.note.app, saves bez taken zahozené) · src/core/queue.ts rankTasks (tried jen sezení po retried.at; returned → ne lacksImages/blocked) · src/cli/menu-waiting.ts (ui.wait.d.retry, ui.wait.a.retry, ui.wait.retry.until, ui.wait.retry.done, skupina back.length ≥ 2 ui.wait.group.retry) · assets/lang/cs.json retry.* · assets/archives.json mza.cz screenOnly /aron/ · src/core/live.ts POST /waiting/<T…> a /group/<key> {"do":"retry"}, feature waiting.retry · strom help task wake · CHANGELOG.cs.md 1.37.0 · dirigent:spec/089 K1.1–K1.5, K1.2b, K2.1, K3.1 · 1.39.0: research:c696ed2e src/core/retry.ts retryOf (kind letter/family/permission → nic; web/check/other bez awaits u bookBrowserArchive permitted → retry.web, jinak stav prohlížeče; other jen ownUrlOf; aside → retry.aside), resumeStoppedSaves (stopped bez held, heldTasks, retryLimit; open, queueAt next, retried, retry.note.resumed; neuložené SaveRecord zahozeny) · src/commands/session.ts resumeStopped (session start, strom run) · src/core/browserhelp.ts bookBrowserArchive (cesta z knownDisallow) · src/commands/tasks.ts retryWake (task.retry-not: „a letter, the family, an archive's permission, a request sent, a site or images its browser may not go to“), help task wake --retry · assets/lang/cs.json retry.web, retry.aside, retry.note.resumed · commits 165dd211, 9cdc7b7e · CHANGELOG.cs.md 1.39.0 (Zpět agentovi i víc z „Co čeká“) · dirigent:spec/089 K1.6–K1.9 -->
 
 <a id="R6.8"></a>
 ## R6.8 Knihy s nejvíc úkoly

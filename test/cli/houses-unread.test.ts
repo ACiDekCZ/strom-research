@@ -53,6 +53,8 @@ test("taken over unread (spec 145 T7): named in the brief of a house's task, its
   try {
     const a = await village(w);
     const t = houseTasks(w).find((x) => x.origin === `house:${a}`)!;
+    // nothing taken over unread yet: the method's part of reading such claims not given (1201)
+    assert.doesNotMatch((await w.ok(["brief", t.id], AGENT)).out, /## Taken over, never read/u);
     // sources of an older research, written at the terminal (no reading of the research's): one with an address, one
     // with an address and a transcript (read), one with none; one in Cyrillic with an address of the citation
     const src = async (title: string, ...more: string[]) => (await w.ok(["source", "add", title, "--kind", "other", "--form", "authored", ...more, "--json"])).json.source.id as string;
@@ -153,6 +155,14 @@ test("no more of its look automatically gone once it holds no more (N5): another
     const shown = (await w.ok(["house", "show", a, "--lang", "cs"])).out;
     assert.doesNotMatch(shown, /víc automaticky nejde/u);
     assert.match(shown, /k domu přibyl materiál po jeho rešerši/u);
+
+    // written in Czech, the research's language changed to German since: still the research's own word, gone the same (1201)
+    await w.ok(["house", "add", "look-check", a, "--next", "none", "--text", "nic víc"], AGENT);
+    assert.deepEqual(looks(), [["podoba: víc automaticky nejde – nic víc", "research"]]);
+    await w.ok(["config", "set", "lang", "de", "--for-tree"]);
+    await w.ok(["house", "add", "look-check", a, "--next", "picture", "--text", "Bild des Dorfplatzes"], AGENT);
+    assert.deepEqual(looks(), []);
+    await w.ok(["config", "set", "lang", "cs", "--for-tree"]);
 
     // none again; then a picture seems to show it after all: the research's "no more" gone, the person's word kept
     await w.ok(["house", "add", "look-check", a, "--next", "none", "--text", "nic dalšího"], AGENT);

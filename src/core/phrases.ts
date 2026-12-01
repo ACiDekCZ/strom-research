@@ -7,7 +7,8 @@
 // A language may say a count with a plural where English does not, and the other
 // way round: the values a text takes stay those of the English one.
 
-import { readAsset } from "./assets.ts";
+import fs from "node:fs";
+import { assetPath, readAsset } from "./assets.ts";
 
 export const PHRASES = {
   "estimate.marriage": "their marriage {year}",
@@ -359,11 +360,6 @@ export const PHRASES = {
   "retry.note": "returned to the agent from What waits; it waited on: {on}",
   "retry.note.app": "returned to the agent from What waits in the Strom app; it waited on: {on}",
   "retry.note.resumed": "back to the agent: the session that saved its images through the browser ended mid-way — the next one saves them",
-  "browser.range.stopped": "images {images} of {book}: the archive stopped the agent's browser at image {n} ({why}) — to be saved by hand from {url} into the task's folder; nothing goes to {host} through the agent's browser before {until}",
-  "browser.range.why.check": "its check whether a person is there",
-  "browser.range.why.login": "it asked for a login",
-  "browser.range.why.http": "it answered HTTP {status}",
-  "browser.range.why.failed": "the viewer did not show the image",
   "wait.group.app": "The Strom app",
   "wait.group.tune": "The reading of scans",
   "wait.group.aside": "Images saved by hand",
@@ -785,6 +781,17 @@ export function catalog(lang: string): Record<string, string> {
     catalogs.set(lang, parsed);
   }
   return catalogs.get(lang)!;
+}
+
+/** The languages strom speaks: English and each with a catalog (assets/lang/<code>.json). */
+export function catalogLangs(): string[] {
+  let codes: string[] = [];
+  try {
+    codes = fs.readdirSync(assetPath("lang")).flatMap((f) => (/^[a-z]{2,3}\.json$/u.test(f) ? [f.slice(0, -5)] : []));
+  } catch {
+    // English alone
+  }
+  return ["en", ...codes.filter((c) => c !== "en").sort()];
 }
 
 /** The command this strom is started with (a second installation's own: strom-beta): what {strom} in a text says. */

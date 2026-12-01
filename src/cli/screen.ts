@@ -401,7 +401,9 @@ export function commandsIn(text: string): [number, number][] {
     let afterOption = false;
     for (;;) {
       const rest = text.slice(i);
-      const tok = /^ ("[^"]*"|'[^']*'|<[^>]*>|[^\s,;)]+)/u.exec(rest);
+      // a value in quotes whole — one cut short (a progress line's "…" before its closing quote) to the end; a comma
+      // inside a value is the value's (--crop 0.5,0.25,0.5,0.25), one before a space the sentence's
+      const tok = /^ ("[^"]*"|'[^']*'|"[^"]*$|<[^>]*>|(?:[^\s,;)]|,(?=[^\s,;)]))+)/u.exec(rest);
       if (!tok) break;
       let word = tok[1]!;
       const sentenceEnd = /[.!?:]$/u.test(word) && !/^["'<]/u.test(word);
@@ -457,6 +459,12 @@ export function decorateLine(text: string, style: Style): string {
     at = mark[0].length + (role === "ok" ? firstWord.length : 0);
   }
   const rest = text.slice(at);
+  // a line that is a command run (a run's progress: "  · $ strom media save …") coloured whole, whatever its words
+  const run = /^(\s*(?:·\s+)?\$ )((?:[^\s"']*[\\/])?strom(?:-[\p{L}\p{N}]+)?(?:\s.*)?)$/u.exec(rest);
+  if (run) {
+    spans.push({ text: run[1]!, role: "text" }, { text: run[2]!, role: "command" });
+    return paint(spans, style);
+  }
   let i = 0;
   for (const [s, e] of commandsIn(rest)) {
     if (s > i) spans.push({ text: rest.slice(i, s), role: "text" });

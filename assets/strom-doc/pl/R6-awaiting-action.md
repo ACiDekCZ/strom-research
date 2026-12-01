@@ -57,8 +57,15 @@ Rodzaj oczekiwania wyznacza sekcję, grupę i możliwe akcje: **skany**, **witry
 - **Od badania 1.26.0:** `--kind images` przy `--images` i `--kind check` przy `--check` traktuje się jako powtórzenie,
   nie błąd.
 - **Obowiązuje od:** badanie 1.0.0. Rodzaje, `--to` i `--request` od 1.14.0.
+- **Od badania 1.39.0 (najpierw przeglądarka agenta):** agent nie zapisze oczekiwania przy adresie lub księdze
+  archiwum, do którego jego przeglądarka ma dostęp (zgoda **przez przeglądarkę**) i jest gotowa, dopóki jego
+  przeglądarka nie otworzyła tam w tej sesji żadnej strony. Polecenie zostaje odrzucone, nic się nie zapisuje, a agent
+  słyszy drogę przez swoją przeglądarkę: zapisać lub odczytać skany, znaleźć wolumin i jego odnośnik. Oczekiwanie się
+  zapisuje, gdy przeglądarka tam była i się nie udało (sprawdzenie, czy przy komputerze jest człowiek, logowanie,
+  archiwum ją zatrzymało), albo gdy przeglądarka nie jest gotowa. Nie dotyczy to listu i rodziny ani oczekiwania na
+  przeglądarkę (`--browser`, [R6.2.3](#R6.2.3)).
 
-<!-- zdroj: research:src/commands/tasks.ts:975-1050 task wait, :497-520 waitOptions, :392-417 stateChange · src/core/model.ts:540 WAIT_KINDS · src/core/waitkind.ts:150 waitKindOf (ASK_USER, firstClause) · assets/method/waiting.md -->
+<!-- zdroj: research:src/commands/tasks.ts:975-1050 task wait, :497-520 waitOptions, :392-417 stateChange · src/core/model.ts:540 WAIT_KINDS · src/core/waitkind.ts:150 waitKindOf (ASK_USER, firstClause) · assets/method/waiting.md · 1.39.0: research:165dd211 src/commands/tasks.ts refuseOwnBrowserWait (isAgent; ne letter/family; bookBrowserArchive permitted; browserState ready; currentSession; siteAskedSince, lastTabOn; task.wait-own-browser), src/core/metrics.ts siteAskedSince · CHANGELOG.cs.md 1.39.0 (agent už takové snímky či stránky nenechá na člověku dřív, než tam zkusí svůj prohlížeč) -->
 
 <a id="R6.2.1"></a>
 ### R6.2.1 Skany zapisane ręcznie
@@ -84,9 +91,13 @@ Rodzaj oczekiwania wyznacza sekcję, grupę i możliwe akcje: **skany**, **witry
   B0003 …: sesja agenta się zakończyła – kontynuuje ją następna sesja; albo skany 12-15 zapisać ręcznie z … do
   folderu zadania”). Dotyczy to także oczekiwań zapisanych przez starsze badanie.
   Gdy przeszkoda minęła, człowiek zwraca zadanie agentowi ([R6.7.3](#R6.7.3)).
+- **Od badania 1.39.0:** zapisywanie zatrzymane końcem sesji wraca do agenta samo na początku jego następnej sesji
+  ([R6.7.3](#R6.7.3)); w **Co czeka** zostaje dopiero wtedy, gdy zadanie w ciągu 24 godzin wróciło już 3×. Skan,
+  z którego zapisu nic nie było, zapisuje ponownie agent; na zgodę na pobieranie się nie czeka
+  ([R9.5](R9-archives.md#R9.5)).
 - **Obowiązuje od:** badanie 1.0.0. Budzenie po zapisaniu od 1.15.0.
 
-<!-- zdroj: research:62e335eb, 6fee0f71 src/core/inboxwait.ts (000.jpg jednou, pořadí složky po 20 min, částečný příchod) · 81de7cdb src/core/waiting.ts waitOnNow, ownSaveSaid (browser.wait.held, browser.wait.stopped) · src/commands/tasks.ts:1000-1025 (--images, inbox) · src/commands/media.ts:135-170 wakeWaiting · assets/method/waiting.md · app:src/research-waiting.ts:251 waitingActions (folder) · src/ui/research-overview-ui.ts:1023, src/ui/waiting-task-ui.ts:231 · src/strings.ts waitingTask.openFolder -->
+<!-- zdroj: research:62e335eb, 6fee0f71 src/core/inboxwait.ts (000.jpg jednou, pořadí složky po 20 min, částečný příchod) · 81de7cdb src/core/waiting.ts waitOnNow, ownSaveSaid (browser.wait.held, browser.wait.stopped) · 1.39.0: research:9cdc7b7e src/core/retry.ts resumeStoppedSaves (retryLimit), src/commands/session.ts resumeStopped · 48d079a1, 476f065d src/commands/media.ts heldSaves (savedNothing), src/core/waiting.ts ownWaitNow · src/commands/tasks.ts:1000-1025 (--images, inbox) · src/commands/media.ts:135-170 wakeWaiting · assets/method/waiting.md · app:src/research-waiting.ts:251 waitingActions (folder) · src/ui/research-overview-ui.ts:1023, src/ui/waiting-task-ui.ts:231 · src/strings.ts waitingTask.openFolder -->
 
 <a id="R6.2.2"></a>
 ### R6.2.2 Witryna do sprawdzenia
@@ -462,13 +473,23 @@ odpowiedź człowieka, a zadanie trafia od razu na początek kolejki.
     zapisuje;
   - od badania 1.39.0 zadanie, które czeka na przeglądarkę agenta, bo żadna nie była połączona (`--browser none`,
     [R6.2.3](#R6.2.3)); powód „przeglądarka agenta – po połączeniu praca idzie dalej”. Zadanie, które czeka na wybór
-    przeglądarki, przywraca tylko odpowiedź człowieka.
-- **Nigdy:** list, zapytanie do rodziny, sprawdzenie strony, zgoda archiwum, wysłane zapytanie, propozycja
-  transkrypcji, archiwum tylko ręcznie, skany księgi, do której przeglądarka agenta nie ma dostępu, i nic w badaniu,
-  które służy jako archiwum.
+    przeglądarki, przywraca tylko odpowiedź człowieka;
+  - od badania 1.39.0 witryna do obejrzenia, sprawdzenie strony (`--check`) i oczekiwanie **inne** przy archiwum, do
+    którego przeglądarka agenta ma dostęp (zgoda **przez przeglądarkę**), także zapisane wcześniej: to, co robiłby
+    tam człowiek, robi przeglądarka agenta (zapisuje lub odczytuje skany, znajduje wolumin i jego odnośnik).
+    Oczekiwanie **inne** tylko według adresu, który samo podaje, nie według archiwum swojej księgi. Zwrócone
+    sprawdzenie strony nie zapisuje odpowiedzi człowieka;
+  - od badania 1.39.0 oczekiwanie **inne** przy księdze z odłożonymi plikami innego skanu: o nich rozstrzyga agent sam
+    ([R9.5.1](R9-archives.md#R9.5.1)).
+- **Nigdy:** list, zapytanie do rodziny, zgoda archiwum, wysłane zapytanie, propozycja transkrypcji, archiwum tylko
+  ręcznie, skany lub strony, do których przeglądarka agenta nie ma dostępu (logowanie, archiwum bez zgody **przez
+  przeglądarkę**, ścieżka, od której lista stroma trzyma z dala wszystkie automatyczne narzędzia), i nic w badaniu,
+  które służy jako archiwum. Sprawdzenie strony należało tu do badania 1.38.0.
 - **Dlaczego czeka teraz:** przy takim zadaniu badanie podaje powód obecnego czekania, nie tekst zapisany wcześniej:
   wstrzymane pobieranie (ze stroną archiwum), zatrzymane zapisywanie, przeglądarka agenta sięga teraz do archiwum,
-  rozszerzenie Claude in Chrome nie jest podłączone w żadnej przeglądarce albo strom nie pilnuje przeglądarki agenta
+  rozszerzenie Claude in Chrome nie jest podłączone w żadnej przeglądarce, od badania 1.39.0 „przeglądarka agenta
+  sięga teraz do … – sama tam zajrzy” (internet, sprawdzenie strony, inne) i „odłożone pliki księgi B… (n) – który
+  jest skanem, rozstrzyga teraz sam agent”, albo strom nie pilnuje przeglądarki agenta
   badania (inny agent niż Claude Code, Codex bez potwierdzonego hooka stroma lub bez skilla wtyczki przeglądarki; [R9.4.3](R9-archives.md#R9.4.3)). Zadanie już raz zwrócone, które znów czeka, kończy się „ponowiono 18:40,
   znów wstrzymane” (albo „znów czeka”); czas starszy niż dzisiejszy jest z dniem. Badanie podaje też liczbę skanów,
   których zadaniu brakuje, gdy ją zna.
@@ -482,7 +503,12 @@ odpowiedź człowieka, a zadanie trafia od razu na początek kolejki.
   - to, co przeglądarka agenta miała dla zadania zapisać i nie zapisała, zostaje odrzucone; następna sesja zapisze to
     od nowa;
   - nic się nie uruchamia ani nie płaci: zadanie weźmie trwające badanie (`strom run`), w przeciwnym razie czeka
-    pierwsze w kolejce na następne uruchomienie.
+    pierwsze w kolejce na następne uruchomienie;
+  - od badania 1.39.0 zadanie, którego zapisywanie przez przeglądarkę agenta zatrzymał koniec sesji, zwraca samo
+    badanie, bez człowieka: na początku następnej sesji agenta (`strom session start`, `strom run`), gdy nic nie jest
+    wstrzymane i zadania nie trzyma żadna otwarta sesja. Zadanie trafia od razu na początek kolejki z notatką
+    „z powrotem do agenta: sesja, która zapisywała jego skany przez przeglądarkę, skończyła się w połowie – zapisze
+    je następna” i liczy się do limitu 3× w ciągu 24 godzin.
 - **Granice:**
   - jedno zadanie najwyżej 3× w ciągu 24 godzin. Potem badanie mówi, od kiedy znów można; gdy przyczyna trwa,
     zadanie znów trafia do **Co czeka** i nie krąży;
@@ -499,7 +525,7 @@ odpowiedź człowieka, a zadanie trafia od razu na początek kolejki.
   ([S4.4.14](S4-research-from-the-app.md#S4.4.14)).
 - **Obowiązuje od:** badanie 1.37.0 (aplikacja 3.32.0)
 
-<!-- zdroj: research:9d626062 src/core/retry.ts retryOf (held, stopped, screen jen se svolením permitted, ruční awaits jen bookBrowserArchive permitted nebo viaConnector; ne letter/family/check/permission, proposal, awaitsCheck, waitPhaseOf ≠ todo, actsAsArchive), RETRY_MAX 3, RETRY_WINDOW_MS 24 h, when (HH:MM dnes, jinak humanWhen) · src/commands/tasks.ts retryWake (task.retry-answer, task.retry-person: isAgent nebo STROM_SESSION bez STROM_FOR_APP, task.not-waiting, task.changed --expect, task.retry-not, task.retry-limit; vše nebo nic pod zámkem; stateChange open, queueAt {do: next, at} stejný čas, retried {at, by, givenIn app, times}, poznámka retry.note/retry.note.app, saves bez taken zahozené) · src/core/queue.ts rankTasks (tried jen sezení po retried.at; returned → ne lacksImages/blocked) · src/cli/menu-waiting.ts (ui.wait.d.retry, ui.wait.a.retry, ui.wait.retry.until, ui.wait.retry.done, skupina back.length ≥ 2 ui.wait.group.retry) · assets/lang/cs.json retry.* · assets/archives.json mza.cz screenOnly /aron/ · src/core/live.ts POST /waiting/<T…> a /group/<key> {"do":"retry"}, feature waiting.retry · strom help task wake · CHANGELOG.cs.md 1.37.0 · dirigent:spec/089 K1.1–K1.5, K1.2b, K2.1, K3.1 -->
+<!-- zdroj: research:9d626062 src/core/retry.ts retryOf (held, stopped, screen jen se svolením permitted, ruční awaits jen bookBrowserArchive permitted nebo viaConnector; ne letter/family/check/permission, proposal, awaitsCheck, waitPhaseOf ≠ todo, actsAsArchive), RETRY_MAX 3, RETRY_WINDOW_MS 24 h, when (HH:MM dnes, jinak humanWhen) · src/commands/tasks.ts retryWake (task.retry-answer, task.retry-person: isAgent nebo STROM_SESSION bez STROM_FOR_APP, task.not-waiting, task.changed --expect, task.retry-not, task.retry-limit; vše nebo nic pod zámkem; stateChange open, queueAt {do: next, at} stejný čas, retried {at, by, givenIn app, times}, poznámka retry.note/retry.note.app, saves bez taken zahozené) · src/core/queue.ts rankTasks (tried jen sezení po retried.at; returned → ne lacksImages/blocked) · src/cli/menu-waiting.ts (ui.wait.d.retry, ui.wait.a.retry, ui.wait.retry.until, ui.wait.retry.done, skupina back.length ≥ 2 ui.wait.group.retry) · assets/lang/cs.json retry.* · assets/archives.json mza.cz screenOnly /aron/ · src/core/live.ts POST /waiting/<T…> a /group/<key> {"do":"retry"}, feature waiting.retry · strom help task wake · CHANGELOG.cs.md 1.37.0 · dirigent:spec/089 K1.1–K1.5, K1.2b, K2.1, K3.1 · 1.39.0: research:c696ed2e src/core/retry.ts retryOf (kind letter/family/permission → nic; web/check/other bez awaits u bookBrowserArchive permitted → retry.web, jinak stav prohlížeče; other jen ownUrlOf; aside → retry.aside), resumeStoppedSaves (stopped bez held, heldTasks, retryLimit; open, queueAt next, retried, retry.note.resumed; neuložené SaveRecord zahozeny) · src/commands/session.ts resumeStopped (session start, strom run) · src/core/browserhelp.ts bookBrowserArchive (cesta z knownDisallow) · src/commands/tasks.ts retryWake (task.retry-not: „a letter, the family, an archive's permission, a request sent, a site or images its browser may not go to“), help task wake --retry · assets/lang/cs.json retry.web, retry.aside, retry.note.resumed · commits 165dd211, 9cdc7b7e · CHANGELOG.cs.md 1.39.0 (Zpět agentovi i víc z „Co čeká“) · dirigent:spec/089 K1.6–K1.9 -->
 
 <a id="R6.8"></a>
 ## R6.8 Księgi z największą liczbą zadań

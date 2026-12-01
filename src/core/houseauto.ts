@@ -258,7 +258,7 @@ function createHouseTask(tree: Tree, records: House[], place: Place, asked?: str
 }
 
 /** A house's look after its research (spec 145 T1), with its neighbouring houses: why it follows said in its task. */
-function createLookTask(tree: Tree, records: House[], place: Place, why: string, asked?: string): Task {
+function createLookTask(tree: Tree, records: House[], place: Place, why: string, asked?: string, next?: string): Task {
   const lang = tree.lang;
   const town = placeName(place);
   const [first, ...more] = records;
@@ -278,6 +278,8 @@ function createLookTask(tree: Tree, records: House[], place: Place, why: string,
       origin: houseLookOrigin(first!.id),
       ...(more.length ? { houses: more.map((h) => h.id) } : {}),
       ...(asked ? { asked } : {}),
+      // after a history of the house the person asked for next (spec 145 T11): "next" too, in its place — right after it
+      ...(next ? { queueAt: { do: "next" as const, at: next } } : {}),
     },
     (id) => `+${id} task "look of the house ${first!.id}${more.length ? ` with ${more.map((h) => h.id).join(", ")}` : ""}" (houses)`,
   );
@@ -343,7 +345,9 @@ export function houseTaskDone(tree: Tree, t: Task, settings: Settings = new Sett
       .filter((h) => !tasks.some((x) => houseWork(x) === "look" && housesOfTask(x).includes(h.id) && LIVE.has(x.state)));
     const place = more[0] ? tree.get<Place>(more[0].place) : undefined;
     if (!place) return undefined;
-    return createLookTask(tree, more, place, more.map((h) => `${h.id} (${h.lookCheck!.next}): ${h.lookCheck!.text}`).join("; "), t.asked ? new Date().toISOString() : undefined).id;
+    // the history asked for next by the person (strom house request): its look next as well, in its turn (spec 145 T11)
+    const next = t.asked && t.queueAt?.do === "next" ? t.queueAt.at : undefined;
+    return createLookTask(tree, more, place, more.map((h) => `${h.id} (${h.lookCheck!.next}): ${h.lookCheck!.text}`).join("; "), t.asked ? new Date().toISOString() : undefined, next).id;
   });
 }
 

@@ -35,3 +35,12 @@ test("1130 V4b: no help text carries a placeholder left unfilled (${…} in a pl
   }
   assert.deepEqual(left, []);
 });
+
+test("1130: strom help media save says the batches of 1.39.0 — the task's images in batches at the archive's pace in Claude Code, never a whole book; no longer \"one image at a time, never a book\"", () => {
+  const save = commands().find((c) => c.path.join(" ") === "media save")!;
+  const text = `${save.summary}\n${save.description ?? ""}`.replace(/\s+/gu, " ");
+  assert.doesNotMatch(text, /one image at a time, never a book/iu);
+  assert.doesNotMatch(save.summary, /^Save one image/u);
+  assert.match(text, /never a whole book/u);
+  assert.match(text, /in batches loaded in the archive's tab at the archive's pace/u);
+});

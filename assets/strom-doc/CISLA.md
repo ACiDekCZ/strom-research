@@ -183,6 +183,7 @@ nenapsáno) · `neplatí od <verze>`.
 | R9.5.1 | R9-archives.md | výzkum 1.33.0 | koncept | Ostřejší kopie snímku | A sharper copy of an image | Eine schärfere Kopie eines Bildes | Ostrzejsza kopia skanu |
 | R9.5.2 | R9-archives.md | výzkum 1.32.0 | koncept | Prohlížeč, který kreslí kartu pomalu | A browser that draws the tab slowly | Ein Browser, der den Tab langsam zeichnet | Przeglądarka, która rysuje kartę powoli |
 | R9.5.3 | R9-archives.md | výzkum 1.39.0 | platí | Tempo prohlížeče agenta | The pace of the agent's browser | Das Tempo des Browsers des Agenten | Tempo przeglądarki agenta |
+| R9.5.4 | R9-archives.md | výzkum 1.39.0 | platí | Dávky snímků | Batches of images | Stapel von Bildern | Partie skanów |
 | R9.6 | R9-archives.md | výzkum 1.0.0 | koncept | Čekání na snímky a návrat úkolu | Waiting for images and the task's return | Warten auf Bilder und Rückkehr der Aufgabe | Oczekiwanie na skany i powrót zadania |
 | R9.7 | R9-archives.md | výzkum 1.14.0 | koncept | Automatické sezení a chat | An automatic session and a chat | Automatische Sitzung und Chat | Sesja automatyczna i czat |
 | R9.8 | R9-archives.md | výzkum 1.27.0 | koncept | Co se stane s úkolem: tabulka | What happens to a task: a table | Was mit einer Aufgabe geschieht: eine Tabelle | Co dzieje się z zadaniem: tabela |
@@ -580,6 +581,8 @@ nenapsáno) · `neplatí od <verze>`.
 | S4.1.7 | S4-research-from-the-app.md | aplikace 3.30.0 | platí | Sledovat agenta v dalších oknech | Following the agent in other windows | Dem Agenten in weiteren Fenstern folgen | Śledzenie agenta w innych oknach |
 | S4.1.8 | S4-research-from-the-app.md | aplikace 3.31.0, výzkum 1.36.0 | platí | Teď s více běhy | Now with several runs | Jetzt mit mehreren Läufen | Teraz z kilkoma przebiegami |
 | S4.1.9 | S4-research-from-the-app.md | aplikace 3.34.0, výzkum 1.39.0 | platí | Deník výzkumu | Research diary | Forschungstagebuch | Dziennik badań |
+| S4.1.10 | S4-research-from-the-app.md | aplikace 3.34.0, výzkum 1.39.0 | platí | Deník: období a filtry | Diary: period and filters | Tagebuch: Zeitraum und Filter | Dziennik: okres i filtry |
+| S4.1.11 | S4-research-from-the-app.md | aplikace 3.34.0, výzkum 1.39.0 | platí | Deník: hledání a výchozí pohled | Diary: search and default view | Tagebuch: Suche und Standardansicht | Dziennik: wyszukiwanie i widok domyślny |
 | S4.2 | S4-research-from-the-app.md | aplikace 3.5.0 | platí | Fronta v aplikaci | The queue in the app | Warteschlange in der App | Kolejka w aplikacji |
 | S4.2.1 | S4-research-from-the-app.md | aplikace 3.28.0 | platí | Hledání ve frontě | Searching the queue | Suche in der Warteschlange | Wyszukiwanie w kolejce |
 | S4.2.2 | S4-research-from-the-app.md | aplikace 3.28.0 | platí | Udělat jako další a Vrátit | Do next and Undo | Als Nächstes erledigen und Rückgängig | Zrób jako następne i Cofnij |

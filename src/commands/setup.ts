@@ -45,7 +45,7 @@ import { verifyWaitsMore } from "../cli/human.ts";
 import { appDirsInUse, checked, installUpdate, oldVersions, isNewer, knownNewerVersion, lastChannelOf, latestRelease, newerNode, newerVersion, setInstallChannel, updateChannel, UpdateHeld, whatsNewUrl, type Channel, type Updated } from "../core/update.ts";
 import { privateCopies, writesPrivately } from "../core/packaged.ts";
 import { moveToTrash } from "../core/trash.ts";
-import { configDir, defaultHome, desktopDir, expandHome, isolated, noLinks, ownCommand, type Env } from "../core/paths.ts";
+import { configDir, defaultHome, desktopDir, downloadsFolder, expandHome, isolated, noLinks, ownCommand, type Env } from "../core/paths.ts";
 import { claudeConfigDir, claudeLoggedIn, claudeLoginCommand } from "../core/claudedir.ts";
 import { backupBefore, backupSaid, lastBackupLine } from "../cli/backups.ts";
 import { BACKUP_SAID_DAYS, lastBackup, type BackupRecord } from "../core/backup.ts";
@@ -594,6 +594,14 @@ function diagnoseInto(
     else if (only.some((a) => !a.permitted)) add("browser", "warn", t("ui.doc.browser.archives.permission", { names: only.filter((a) => !a.permitted).map((a) => a.title ?? a.host).join(", ") }));
     else add("browser", "ok", t("ui.doc.browser.archives.ok", { names }) + appOnly + codexAlone);
   }
+  // Where strom takes over what the browser saved (a connector's images, the agent's browser's): the person's setting,
+  // the folder the system names (Windows' known folder, a Linux desktop's) or the default — said with who said it
+  // (win139 N1); a folder the person set that is not there, said so
+  const downloads = ctx.settings.downloadsFrom();
+  const downloadsThere = ((d) => d?.isDirectory() === true)(fs.statSync(downloads.dir, { throwIfNoEntry: false }));
+  if (downloads.from === "setting" && !downloadsThere)
+    add("downloads", "warn", `${t("ui.doc.downloads.setting", { dir: ctx.display(downloads.dir) })} · ${t("ui.doc.downloads.missing")}`, "strom config unset browser.downloads");
+  else add("downloads", "ok", t(`ui.doc.downloads.${downloads.from}`, { dir: ctx.display(downloads.dir) }));
   // A level strom keeps stricter than strom's list of the archive's terms (its floor: a downloader or a research's record
   // read it so once) shuts the agent's browser there and keeps its images by hand — said, with what holds it and who
   // decides (spec K045 A); nothing changed
@@ -1076,8 +1084,11 @@ function stillOn(ctx: Context, version: string): { name: string; busy: Busy; ver
   }
 }
 
-/** What works in one research, in the person's words: "session N0011 (task T0004), a run of tasks". */
-function busyWords(lang: string, b: Busy): string {
+/**
+ * What works in one research, in the person's words: "session N0011 on task T0004, a run of tasks" — no brackets of
+ * its own, as a sentence puts it in brackets (found on Windows: "(sezení N0002 (úkol T0002), běh úloh)", win139 P4).
+ */
+export function busyWords(lang: string, b: Busy): string {
   const t = (key: UIKey, values: Record<string, string | number> = {}) => ui(lang, key, values);
   return [
     ...b.sessions.map((s) => (s.task ? t("ui.update.busy.session.task", { id: s.id, task: s.task }) : t("ui.update.busy.session", { id: s.id }))),
@@ -1212,7 +1223,17 @@ function backupForUpdate(ctx: Context, newest: string, target: Channel): BackupR
 
 function display(ctx: Context, def: SettingDef, value: string | number | undefined): string {
   if (value === undefined) return "(unset)";
+  // a pace's auto with what it means, as it is written (found on Windows: "auto" alone said nothing, win139 P2)
+  const means = value === "auto" ? autoPace(def.key) : undefined;
+  if (means) return `auto (${means})`;
   return def.kind === "path" ? ctx.display(String(value)) : String(value);
+}
+
+/** What a pace's "auto" means, written as the setting takes it: browser.pace "5 120 20 180", archive.pace "10 120". */
+function autoPace(key: string): string | undefined {
+  const p = key === "browser.pace" ? BROWSER_PACE : key === "archive.pace" ? HUMAN_PACE : undefined;
+  if (!p) return undefined;
+  return [p.minIntervalMs / 1000, p.perHour, ...(p.burst !== undefined ? [p.burst, (p.burstPauseMs ?? 0) / 1000] : [])].join(" ");
 }
 
 /**
@@ -2044,6 +2065,17 @@ async function setUserSetting(ctx: Context, key: string, value: string | number 
       ui(ctx.uiLang(), value === undefined ? "ui.consent.browser.name.unset" : "ui.consent.browser.name", { name: String(value ?? "") }),
     );
   }
+  // The folder strom takes what the browser saved from (the images of a connector, of the agent's browser): the person's
+  // alone, as the browser's pace — an agent never points it elsewhere (found on Windows: an agent could, win139 P1)
+  if (key === "browser.downloads" && value !== (s.config.browserDownloads ?? undefined)) {
+    const dir = typeof value === "string" && value ? value : undefined;
+    ctx.requireHuman(
+      dir === undefined ? "Take what the browser saves from the system's downloads folder again?" : `Take what the browser saves from the folder ${dir}?`,
+      dir === undefined ? "strom config unset browser.downloads" : `strom config set browser.downloads ${shellArg(dir)}`,
+      "browser.downloads",
+      dir === undefined ? ui(ctx.uiLang(), "ui.consent.browser.downloads.unset", { dir: ctx.display(downloadsFolder(ctx.env).dir) }) : ui(ctx.uiLang(), "ui.consent.browser.downloads", { dir: ctx.display(dir) }),
+    );
+  }
   // Which Claude Code folder — whose login, which subscription pays — is the person's alone, never an agent's.
   if (key === "agent.claudeConfigDir" && value !== (s.config.claudeConfigDir ?? undefined)) {
     const dir = typeof value === "string" && value ? value : "~/.claude";
@@ -2079,7 +2111,8 @@ register(
       const rows = SETTINGS.flatMap((def) => {
         const r = effective(ctx, def);
         if (def.hidden && r.value === undefined) return [];
-        return [{ key: def.key, value: r.value, source: r.source, env: def.env, tree: def.tree, description: settingDescription(def, ctx.env), ...(r.invalid ? { invalid: true } : {}) }];
+        const means = r.value === "auto" ? autoPace(def.key) : undefined;
+        return [{ key: def.key, value: r.value, ...(means ? { means } : {}), source: r.source, env: def.env, tree: def.tree, description: settingDescription(def, ctx.env), ...(r.invalid ? { invalid: true } : {}) }];
       });
       const invalid = rows.filter((r) => r.invalid).map((r) => r.key);
       const text = lines(
@@ -2111,7 +2144,8 @@ register(
       const shown = r.value === undefined ? "" : display(ctx, def, r.value);
       // a strom.app.url that is no address of the app: as found, and said so (B1-e)
       if (r.invalid) return { text: lines(`${shown}  (invalid)`, APP_URL_INVALID_SETTING), data: { key: def.key, value: r.value, source: r.source, invalid: [def.key] } };
-      return { text: shown, data: { key: def.key, value: r.value, source: r.source } };
+      const means = r.value === "auto" ? autoPace(def.key) : undefined;
+      return { text: shown, data: { key: def.key, value: r.value, ...(means ? { means } : {}), source: r.source } };
     },
   },
   {

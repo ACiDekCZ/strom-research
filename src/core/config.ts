@@ -6,14 +6,14 @@
 // the caller asks the user (TTY) or fails with NeedsInputError (no TTY).
 
 import path from "node:path";
-import { configDir, defaultHome, expandHome, type Env } from "./paths.ts";
+import { configDir, defaultHome, downloadsFolder, expandHome, type DownloadsFrom, type Env } from "./paths.ts";
 import { canonicalize, readJsonIfExists, writeJson } from "./json.ts";
 import { detectLang, isValidLang } from "./lang.ts";
 import { UsageError } from "./errors.ts";
 import { DEFAULT_AGENT, PROFILES, TIERS, type Tier } from "../agents/profiles.ts";
 import { ALL_EFFORTS, EFFORTS, hasEffort, RECOMMENDED_EFFORT } from "../agents/effort.ts";
 import { EXCERPT_QUALITIES, EXCERPT_SCOPES, EXCERPTS_MAX_MB, OFF_LINE_CHOICES, STRATEGIES, type OffLine, type ExcerptQuality, type ExcerptScope, type Strategy, type TreeConfig } from "./model.ts";
-import { downloadsDir, TILE_WAIT_MAX_S, TILE_WAIT_MIN_S, TILE_WAIT_SUGGESTED_S } from "./browser.ts";
+import { TILE_WAIT_MAX_S, TILE_WAIT_MIN_S, TILE_WAIT_SUGGESTED_S } from "./browser.ts";
 import { acquireLock } from "./lock.ts";
 import { defaultAppUrl, isAppVersion, isStromAppOrigin, STROM_APP_BETA_URL, STROM_APP_URL } from "./stromapp.ts";
 import { updateChannel } from "./update.ts";
@@ -981,7 +981,13 @@ export class Settings {
 
   /** The folder the browser saves downloads into: the setting, else the system's Downloads folder. */
   downloads(): string {
-    return String(this.resolve("browser.downloads")?.value ?? downloadsDir(this.env));
+    return this.downloadsFrom().dir;
+  }
+
+  /** The downloads folder and who said it: the person (browser.downloads), the system (Windows, a Linux desktop), else the default. */
+  downloadsFrom(): { dir: string; from: DownloadsFrom } {
+    const set = this.resolve("browser.downloads")?.value;
+    return set !== undefined ? { dir: String(set), from: "setting" } : downloadsFolder(this.env);
   }
 
   /** Claude Code sessions strom starts with Remote Control (agent.remote: on). */

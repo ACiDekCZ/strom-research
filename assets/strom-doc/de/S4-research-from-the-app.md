@@ -85,10 +85,14 @@ zeigen, sendet die Forschung über die Brücke.
   Fortschrittsbalken; die Zahl wächst mit den Bildern. Eine solche Aufgabe steht nicht in **Wartet auf Bearbeitung**
   und nicht in den Zahlen ([R6.2.1](R6-awaiting-action.md#R6.2.1)). Mit einer älteren Forschung sind die Zeilen wie
   bisher.
-- **Ab App 3.34.0 mit Forschung 1.39.0:** nach dem **Verlauf** steht der Abschnitt **Tagebuch**: was die Forschung Tag
-  für Tag getan hat ([S4.1.9](#S4.1.9)). Er ist standardmäßig aufgeklappt; bei einer älteren Forschung, ohne Brücke
-  und bei einer Forschung ohne Agenten fehlt er.
+- **Ab App 3.34.0:** **Verlauf** in der Übersicht und **Letzte Änderungen** im Panel sind ein Abschnitt **Tagebuch**
+  ([S4.1.9](#S4.1.9)) an der Stelle des **Verlaufs**. Das Panel zeigt unter der Überschrift **Tagebuch** weiter die 5
+  neuesten Änderungen; der Link **Ganzes Tagebuch in der Übersicht ›** öffnet die Übersicht mit aufgeklapptem
+  Tagebuch. Auf dem Telefon heißt der Link in die Übersicht **Tagebuch und Warteschlange**. Mit Forschung 1.39.0 hat
+  das Tagebuch in der Übersicht vier Ansichten; wo die Forschung sie nicht anbietet, zeigt es nur den früheren
+  **Verlauf** (die Ansicht **Änderungen**). Ohne Brücke fehlt der Abschnitt.
 
+<!-- zdroj: 3.34.0: app:3801a9c2 src/ui/research-ui.ts drawChanges (titul live.diary.title, PANEL_CHANGES, odkaz live.diary.allDiary → showOverviewDiary, canExpandLivePanel) · src/ui/research-overview-ui.ts sections.changes (appendOverviewDiarySection jen !fromTree; bez diaryOffered jen Změny) · app:4a0a3d93 src/ui/phone-research-ui.ts renderPhoneResearch deviceResearch.moreOverview · strings.ts live.diary.title, allDiary, deviceResearch.moreOverview · CHANGELOG.cs.md 3.34.0 „Deník výzkumu“ -->
 <!-- zdroj: 1.38.0: research:1.38.0 src/core/changelog.ts, src/core/phrases.ts · cs.json log.setting.on, log.setting.off, log.setting.to, log.setting.default, log.setting.name.* · CHANGELOG.cs.md 1.38.0 „Materiál roztříděný jednou, nastavení výzkumu slovy“ -->
 <!-- zdroj: app:v3.21.2 src/ui/research-ui.ts:223 PANEL_CHANGES, (3.28.0: app 8da3f11e MINI_OPEN_KEY strom-research-mini-open, miniPanelFolded, rememberMiniPanelFolded, ne na telefonu; otevřený Přehled panel nerozbalí), :227 AUTO_FOLD, :3326 appendQueueSection(…, 3), renderLivePanel, renderIdleResearchPanel · src/ui/research-overview-ui.ts:5 (≥1280), :51 FOLDED_BY_DEFAULT, :53 GROUP_MS, :59 MAX_STEPS, :74, :309-311 · strings.ts live.overviewTitle, research.panelLabel, research.stop, research.atWork, research.queue · 3.27.0 Teď: app 4e4f6d8c src/research-link.ts WORKING_HELPS_FEATURE (working.helps), sanitizeWorking (helps jen s linií, branch) · src/ui/research-offline-ui.ts workingWhyText (helps → qWhyHelps + qWhyHow / qWhyHowBranch; větev mimo linie → qWhyOutBranch, ve skupině qWhyHowBranch) · src/ui/research-overview-ui.ts (Teď: důvod místo názvu linie) · strings.ts live.qWhyHelps, qWhyHow.*, qWhyHowBranch, qWhyOutBranch · spec 036 K1.8 · malý panel: app 2c018779 src/ui/research-ui.ts, research-directions-ui.ts (pod nadpisem linie jen jak) · 3.27.0 spec 057: app f05fff8e src/ui/research-actions-ui.ts overviewRows (research-item-overview první; stop při sledování, jinak followLive, ne bez agenta), src/ui/tree-actions.ts researchOverview · 8d564b35 src/ui/tree-overview.ts treeOverviewResearchLinkHtml (live.researchLink v záhlaví focus) · 28bbebeb src/ui/live-section-prefs.ts TOP_DEFAULTS (month.price false), research-overview-ui.ts appendOverviewSummary, strings.ts live.spendSessions, spendAmount · 87a6ea88 live.dirWorkedOn · strings.ts live.openOverview · 3.31.0: app 7be40d24 src/ui/landscape-panel-fold.ts (MQ_PHONE_LANDSCAPE, jen rozbalený panel, images nebo toast message, nerozbalí se sám, nepamatuje se) · SPEC.md 1120-app-108-diry · spec 116 · 3.31.0 spec 127: app:f89b5166, 040e42e6 src/research-holds.ts workingHoldText, waitsText, src/ui/research-ui.ts pausedText (statePaused · waitsArchive), workingHoldEl, src/ui/research-overview-ui.ts:921, src/research-link.ts features task.holds, archive.holds · strings.ts live.holdLast, holdFreeBy, waitsArchive · research cs.json who.agent · 3.32.0: app:7a10c93f (working[].saving jen s working.saving: kniha, dvě celá čísla, saved ≤ of) strings.ts live.workingSaving · research:81de7cdb src/core/live.ts working[].saving, feature working.saving -->
 
@@ -164,14 +168,16 @@ Die Wahl gilt für das Panel und die Übersicht.
     ausgeblendet“, **Rückgängig**);
   - die Wahl gilt auf diesem Gerät für alle Stammbäume, für das Panel und die Forschungsübersicht, mit und ohne
     Verfolgen. Früher gespeicherte Wahlen bleiben.
-- **Ab App 3.34.0:** **Bereiche und Reihenfolge** hat eine siebte Zeile **Forschungstagebuch** ([S4.1.9](#S4.1.9)).
-  Sie ist nur in der Übersicht: im Fenster aus dem Panel und in **Einstellungen → Forschung verfolgen** hat sie „nur
-  in der Übersicht“ wie **Richtungen** und **Was die Forschung weiß**. In der Standardreihenfolge steht sie nach
-  **Letzte Änderungen** (**Verlauf**); eine gespeicherte Reihenfolge ohne sie bekommt sie gleich nach **Verlauf**.
-  Ihr Standardzustand ist aufgeklappt. Wo das Tagebuch nicht angeboten wird, zählt es nicht zu „Alle Bereiche sind
-  ausgeblendet.“
+- **Ab App 3.34.0:** **Letzte Änderungen** und **Verlauf** sind ein Abschnitt **Tagebuch** ([S4.1.9](#S4.1.9)),
+  und **Bereiche und Reihenfolge** hat wieder sechs Zeilen. Die Zeile **Tagebuch** steht an der Stelle von **Letzte
+  Änderungen** (**Verlauf**); aus der Übersicht geöffnet und in **Einstellungen → Forschung verfolgen** hat sie den
+  Hinweis „im Panel: Tagebuch (letzte Änderungen)“. Frühere Wahlen werden einmal übernommen: das Tagebuch ist nur
+  ausgeblendet, wenn **Verlauf** und das frühere **Forschungstagebuch** beide ausgeblendet waren; war nur **Verlauf**
+  ausgeblendet, hat das Tagebuch keine Wahl (aufgeklappt); sonst gilt die Wahl von **Verlauf**. Die Zeile
+  **Forschungstagebuch** verlässt die Reihenfolge. **Standard wiederherstellen** vergisst auch die Standardansicht
+  des Tagebuchs ([S4.1.11](#S4.1.11)).
 
-<!-- zdroj: 3.34.0: app:1bbfeb5c src/ui/live-section-prefs.ts PREF_KEYS, DEFAULT_ORDER (diary za changes), completeOrder · src/ui/live-section-edit.ts sectionTitle diary → live.diary.editTitle, sectionAlias onlyInOverview · src/ui/research-overview-ui.ts FOLDED_BY_DEFAULT (queue, knows), offeredKeys · strings.ts live.diary.editTitle, live.onlyInOverview -->
+<!-- zdroj: 3.34.0: app:1bbfeb5c src/ui/live-section-prefs.ts PREF_KEYS, DEFAULT_ORDER (diary za changes), completeOrder · src/ui/live-section-edit.ts sectionTitle diary → live.diary.editTitle, sectionAlias onlyInOverview · src/ui/research-overview-ui.ts FOLDED_BY_DEFAULT (queue, knows), offeredKeys · strings.ts live.diary.editTitle, live.onlyInOverview · app:3801a9c2 src/ui/live-section-prefs.ts PREF_KEYS (šest, diary → changes), záznam v3 migratedRecord (changes hidden jen s diary hidden, jinak bez volby; diary z pořadí pryč) · src/ui/live-section-edit.ts sectionTitle changes → live.diary.title, panelNote · app:4c12716c resetLiveSections zapomene diaryDefaultRecord · strings.ts live.diary.title, panelNote · CHANGELOG.cs.md 3.34.0 -->
 <!-- zdroj: app:src/ui/live-section-prefs.ts SECTION_PREFS_KEY, PREF_KEYS, OVERVIEW_KEYS, OLD_PANEL_KEY · src/ui/live-section-edit.ts · src/ui/live-section-edit-ui.ts · src/ui/research-ui.ts:282 waitingHeadInfo, :312 waitingChip, :3180 toggle, :3215 resetLiveSections, :3225 hideLiveSection · src/ui/research-overview-ui.ts:376 shownOnce · strings.ts live.editPanel(Menu), sectionExpanded/Collapsed/Hidden/Default, resetDefaults, autoFoldedNote, allHidden, waitingShort, importantHint, shownOnce, settings groupResearchFollow · commity c4b1dcc, a56232a · spec 044 K1–K5 · 3.27.0: app 28bbebeb src/ui/live-section-prefs.ts DEFAULT_ORDER, TOP_KEYS, TOP_DEFAULTS (záznam v2: pořadí, nahoře; v1 se čte beze změny) · 0b090a80 src/ui/live-section-edit-ui.ts (Sekce a pořadí / Nahoře, ⠿ ne v listu, Alt+↑↓, Escape tažení, Hotovo) · src/ui/research-ui.ts resetLiveSections (RESTORED_TOAST_MS 8000, live.undo), hideLiveSection (hiddenToast, undo.undo) · strings.ts live.groupSections, groupTop, alwaysShown, topDay, partPersons, partSources, topMonth, partSessions, partPrice, priceHelp, monthPhoneNote, topFollowIn, followInHelp, moveUp, moveDown, movedSr, allFollowSettings, settingsNote, restoredToast, hiddenToast, done · spec 057 K1.1–K1.7, K2.1 -->
 
 <a id="S4.1.3"></a>
@@ -341,9 +347,9 @@ das Hauptfenster aus. Mit der Brücke der Forschung spricht das Fenster nicht.
   ([S4.4.2](#S4.4.2), [S3.7.1](S3-what-the-research-knows.md#S3.7.1)) filtert das Fenster selbst.
 - **Hervorhebung:** Was der Stammbaum im Hauptfenster gerade hervorhebt, zeigt das Fenster, indem es die Schaltfläche
   dieser Gruppe hervorhebt: **Im Stammbaum zeigen** bei einer Richtung in **Jetzt** und in **Richtungen**, die Zahl
-  der gefundenen Personen einer Richtung und **Geänderte im Stammbaum zeigen** in **Verlauf**. Nach dem Ende der
-  Hervorhebung oder dem Schließen des Hauptfensters ist nichts hervorgehoben. Hebt ein Filter in **Verlauf** die
-  geänderten Personen erneut hervor, wird das Hauptfenster nicht nach vorne geholt; ein Filter ohne Personen beendet
+  der gefundenen Personen einer Richtung und **Geänderte im Stammbaum zeigen** in **Verlauf** (ab App 3.34.0 im
+  **Tagebuch**). Nach dem Ende der Hervorhebung oder dem Schließen des Hauptfensters ist nichts hervorgehoben. Hebt
+  ein Filter in **Verlauf** (**Tagebuch**) die geänderten Personen erneut hervor, wird das Hauptfenster nicht nach vorne geholt; ein Filter ohne Personen beendet
   die Hervorhebung im Hauptfenster.
 - **Zustände des Fensters:**
 
@@ -379,12 +385,14 @@ das Hauptfenster aus. Mit der Brücke der Forschung spricht das Fenster nicht.
 - **Bedienung:** App: ⧉ im Kopf der Übersicht (zwischen ⋯ und ⤡); ⧉ **In neuem Fenster öffnen** neben dem
   Ansichtsumschalter → **Forschungsübersicht**.
 - **Ab App 3.34.0:** das **Tagebuch** ([S4.1.9](#S4.1.9)) ist auch im Fenster der Übersicht. Das Fenster übernimmt
-  vom Hauptfenster den gezeigten Tag, die gewählte Richtung, die aufgeklappten Sitzungen und **N weitere Sitzungen zeigen**,
-  so zeigt es denselben Tag, ohne ihn neu zu laden. Weitere Tage liest das Hauptfenster über seine Brücke und
-  schickt sie dem Fenster. Ein Klick auf eine Person zeigt sie im Stammbaum im Hauptfenster.
+  vom Hauptfenster die Ansicht, den Zeitraum mit den gelesenen Tagen, die Filter (Richtung, Arten, Archiv oder Ort,
+  Person), die aufgeklappten Sitzungen und Listen, so zeigt es dasselbe, ohne es neu zu lesen. Weitere Tage, ältere
+  Änderungen und die Suche in der ganzen Forschung liest das Hauptfenster über seine Brücke und schickt sie dem
+  Fenster. Ein Klick auf eine Person zeigt sie im Stammbaum im Hauptfenster. Ein Fenster schmaler als 440 px zeigt
+  das Tagebuch schmal wie ein Telefon ([S4.1.9](#S4.1.9)).
 - **Gilt seit:** App 3.28.0; 3.30.0: das kleine Panel neben dem Fenster nur mit **In Arbeit**
 
-<!-- zdroj: app:4b1373a7 src/windows/overview-window.ts (research-state bez adresy a tokenu mostu, OVERVIEW_ACTION_IDS, OVERVIEW_ACTIONS_TO_MAIN, 6g) · src/windows/overview-main.ts · src/ui/research-overview-ui.ts OVERVIEW_WINDOW_COLS_MIN 1100, WINDOW_LEFT (working, waiting, directions), overviewMode 'window', overviewWindowButton (jen canOpenWindows, ne sheet), canOpenResearchOverview · index.html html.window-overview (bez ⤡, ×, ⧉, Follow in) · src/windows/window-controls.ts renderMenu (overview: focusOverviewWindow / openInNewWindow) · strings.ts win.overviewHead, overviewOffNote, noResearch, noResearchNote, overviewInWindow, mainClosed · CHANGELOG.cs.md 3.28.0 · spec 079 P3 (K3), ZADANI_DEV §6 · prace/1113-app-okna-prehled (8a7575f0..4387a662) · app:3c2fde77 src/ui/overview-window-view.ts readQueuePage přes akci queue-list do hlavního okna (okno most nevolá) · app:3f9a5ca4 overview-window-view.ts treeVerifyNow (extras.verify), verifyStop → verify-stop, showVerifyBulkDialog → verify-bulk; evidenceHighlightNow (extras.highlight), endEvidenceHighlight → highlight-end, startPersonHighlight quiet · src/ui/research-ui.ts lightsGroup, markOverviewLit (is-lit, aria-current; nic při zavřeném hlavním okně) · research-overview-ui.ts lightsGroup direction (show-in-tree v Teď), changed (showChanged) · research-directions-ui.ts lightsGroup direction (dirShow), direction-found (dirFoundPersons) · strings.ts verify.section, bulkRow, stop, live.showInTree, dirShow, showChanged · spec 079 K3 · prace/1113-app-dorovnani-052-okna (2876d570..27f0bafb) · app:7f307c74 src/overview-columns.ts OVERVIEW_WINDOW_COLS_2 1100, OVERVIEW_WINDOW_COLS_3 1600, OVERVIEW_COLS_HYSTERESIS 24, OVERVIEW_SMALL_COLUMN 0.2, OVERVIEW_COLUMN_MAX 660, partitionContiguous, planOverviewColumns · src/ui/overview-columns-ui.ts (souhrn a pruhy nad sloupci, každý sloupec se posouvá sám, nové rozdělení jen při změně sloupců, sbalení, skrytí, přesunu, Načíst další; lepkavá hlava: pole nebo > 8 řádků; fokus, výběr v poli a oddíl na očích při změně šířky) · e2e/windows-overview-columns.spec.ts · CHANGELOG.cs.md 3.28.0 (e540e4b5) · spec 083 U3 · prace/1113-app-hledani-v-prehledu · 3.30.0: app:965e83f8 src/ui/live-panel-working-only.ts livePanelWorkingOnly (okno Přehledu, isDesktop > 1024 px, ne ukončené), livePanelDrawnSections (jen working), livePanelNothingAtWork · src/ui/research-ui.ts (třída working-only, bez štítků waiting a nových změn, bez samoskládání; overviewWindowOpenChanged, placeLivePanel při přechodu 1024 px; openResearchOverview → focusOverviewWindow) · strings.ts live.nothingAtWork · e2e/windows-overview-panel.spec.ts · CHANGELOG.cs.md 3.30.0 „Panel výzkumu vedle okna Přehledu“ · spec 079 U9 (rozhodnutí 27, 16. 11.) · dirigent:test/vysledek-1116-app-079-panel.md · 3.34.0: app:db4f595a src/ui/research-ui.ts overviewWindowOpenChanged → diaryHandover, diaryViewHandover (extras.diary), src/ui/overview-window-view.ts applyDiaryHandover, applyDiaryViewHandover, setDiaryRemote diary-read · e2e/research-diary.spec.ts „⧉ takes the day…“ -->
+<!-- zdroj: app:4b1373a7 src/windows/overview-window.ts (research-state bez adresy a tokenu mostu, OVERVIEW_ACTION_IDS, OVERVIEW_ACTIONS_TO_MAIN, 6g) · src/windows/overview-main.ts · src/ui/research-overview-ui.ts OVERVIEW_WINDOW_COLS_MIN 1100, WINDOW_LEFT (working, waiting, directions), overviewMode 'window', overviewWindowButton (jen canOpenWindows, ne sheet), canOpenResearchOverview · index.html html.window-overview (bez ⤡, ×, ⧉, Follow in) · src/windows/window-controls.ts renderMenu (overview: focusOverviewWindow / openInNewWindow) · strings.ts win.overviewHead, overviewOffNote, noResearch, noResearchNote, overviewInWindow, mainClosed · CHANGELOG.cs.md 3.28.0 · spec 079 P3 (K3), ZADANI_DEV §6 · prace/1113-app-okna-prehled (8a7575f0..4387a662) · app:3c2fde77 src/ui/overview-window-view.ts readQueuePage přes akci queue-list do hlavního okna (okno most nevolá) · app:3f9a5ca4 overview-window-view.ts treeVerifyNow (extras.verify), verifyStop → verify-stop, showVerifyBulkDialog → verify-bulk; evidenceHighlightNow (extras.highlight), endEvidenceHighlight → highlight-end, startPersonHighlight quiet · src/ui/research-ui.ts lightsGroup, markOverviewLit (is-lit, aria-current; nic při zavřeném hlavním okně) · research-overview-ui.ts lightsGroup direction (show-in-tree v Teď), changed (showChanged) · research-directions-ui.ts lightsGroup direction (dirShow), direction-found (dirFoundPersons) · strings.ts verify.section, bulkRow, stop, live.showInTree, dirShow, showChanged · spec 079 K3 · prace/1113-app-dorovnani-052-okna (2876d570..27f0bafb) · app:7f307c74 src/overview-columns.ts OVERVIEW_WINDOW_COLS_2 1100, OVERVIEW_WINDOW_COLS_3 1600, OVERVIEW_COLS_HYSTERESIS 24, OVERVIEW_SMALL_COLUMN 0.2, OVERVIEW_COLUMN_MAX 660, partitionContiguous, planOverviewColumns · src/ui/overview-columns-ui.ts (souhrn a pruhy nad sloupci, každý sloupec se posouvá sám, nové rozdělení jen při změně sloupců, sbalení, skrytí, přesunu, Načíst další; lepkavá hlava: pole nebo > 8 řádků; fokus, výběr v poli a oddíl na očích při změně šířky) · e2e/windows-overview-columns.spec.ts · CHANGELOG.cs.md 3.28.0 (e540e4b5) · spec 083 U3 · prace/1113-app-hledani-v-prehledu · 3.30.0: app:965e83f8 src/ui/live-panel-working-only.ts livePanelWorkingOnly (okno Přehledu, isDesktop > 1024 px, ne ukončené), livePanelDrawnSections (jen working), livePanelNothingAtWork · src/ui/research-ui.ts (třída working-only, bez štítků waiting a nových změn, bez samoskládání; overviewWindowOpenChanged, placeLivePanel při přechodu 1024 px; openResearchOverview → focusOverviewWindow) · strings.ts live.nothingAtWork · e2e/windows-overview-panel.spec.ts · CHANGELOG.cs.md 3.30.0 „Panel výzkumu vedle okna Přehledu“ · spec 079 U9 (rozhodnutí 27, 16. 11.) · dirigent:test/vysledek-1116-app-079-panel.md · 3.34.0: app:db4f595a src/ui/research-ui.ts overviewWindowOpenChanged → diaryHandover, diaryViewHandover (extras.diary), src/ui/overview-window-view.ts applyDiaryHandover, applyDiaryViewHandover, setDiaryRemote diary-read · e2e/research-diary.spec.ts „⧉ takes the day…“ · app:28b9dd11 (období a filtry do okna), 258353f8 (hledání v celém výzkumu přes hlavní okno), d1bec16e (log-read), 4a0a3d93 (pod 440 px úzký) · src/ui/research-diary-ui.ts diaryViewHandover (view, toggled, allShown, expanded, lineFilter, kinds, place, person) -->
 
 <a id="S4.1.7"></a>
 ### S4.1.7 Dem Agenten in weiteren Fenstern folgen
@@ -529,63 +537,156 @@ jeder Richtung einzeln. Jeder Lauf lässt sich einzeln verfolgen und anhalten.
 <a id="S4.1.9"></a>
 ### S4.1.9 Forschungstagebuch
 
-Die **Forschungsübersicht** hat nach dem **Verlauf** den Abschnitt **Tagebuch**: was die Forschung Tag für Tag getan
-hat, dasselbe wie `strom diary` im Terminal ([R1.11](R1-research-in-brief.md#R1.11)). Die Daten schickt die Brücke
-der Forschung; der Abschnitt liest nur, ohne KI und ohne Terminal.
+In der **Forschungsübersicht** steht an der Stelle des früheren **Verlaufs** der Abschnitt **Tagebuch**: was die
+Forschung getan und gefunden hat, Tag für Tag oder über einen längeren Zeitraum ([S4.1.10](#S4.1.10)). Die Daten
+schickt die Brücke der Forschung, wie für `strom diary` ([R1.11](R1-research-in-brief.md#R1.11)); der Abschnitt
+liest nur, ohne KI und ohne Terminal.
 
-- **Wann er da ist:** die Forschung bietet ihn an (Forschung 1.39.0) und antwortet über die Brücke, mit Verfolgen und
-  ohne ([S4.1.5](#S4.1.5)). Er fehlt ohne Brücke (die Übersicht nur aus dem Stammbaum), bei einer älteren Forschung,
-  im Strom-Archiv, bei einer Forschung, die auf ihren Agenten wartet ([R7.8](R7-when-the-agent-works.md#R7.8),
-  [R7.8.1](R7-when-the-agent-works.md#R7.8.1)), und im Beispiel ([S9](S9-trying-the-sample.md)). Die Zeile der
-  Übersicht ohne Brücke („…: nach dem Einschalten der Forschung.“) nennt **Forschungstagebuch** nur bei einer
-  Forschung, die es bei der letzten Verbindung auf diesem Gerät angeboten hat.
-- **Tag:**
-  - oben ‹ Tag ›: „Heute“, „Gestern“, sonst der Wochentag und das Datum (mit Jahr, wenn es nicht das laufende ist).
-    Heute ist das Heute der Forschung, wie die Brücke es sagt;
-  - ‹ (**Vorheriger Tag mit Arbeit**) und › (**Nächster Tag mit Arbeit**) überspringen Tage ohne Arbeit; ‹ ist
-    ausgegraut, wenn es keinen älteren Tag mit Arbeit gibt, › tut an heute nichts. Abseits von heute steht daneben
-    die Schaltfläche **Heute**;
-  - ein Tag ohne Arbeit: „An diesem Tag wurde nicht geforscht.“ und **Letzter Tag mit Arbeit: … ›**; eine Forschung
-    ohne einen einzigen Tag mit Arbeit: „Das Tagebuch hat noch keinen Tag.“;
-  - der eingeklappte Abschnitt hat in der Überschrift den Tag, die Zahl der Sitzungen und der neuen Personen, ein Tag
-    ohne Arbeit „Heute · keine Arbeit“.
-- **Ein Tag mit Arbeit:** die Zahlen (Sitzungen, erledigte und zurückgestellte Aufgaben, neue Personen, neue
-  Angaben; die Nullen ausgelassen), die Sätze des Tages ([R1.11](R1-research-in-brief.md#R1.11)) und darunter die
-  Sitzungen. Beim Verfolgen wird das gezeigte Heute 0,8 s nach jeder Änderung in der Forschung neu gelesen; ein
-  anderer gezeigter Tag bleibt, wie er ist.
-- **Sitzung:**
-  - die Zeile: die Aufgabe (ohne Aufgabe der erste Satz der Zusammenfassung, sonst „Sitzung ohne Aufgabe“), das
-    Ergebnis und wie die Aufgabe ausging („gefunden · läuft weiter“, „unterbrochen, ohne Eintrag“, „ohne Aufgabe“)
-    und die Zeit („09:00–09:40“, eine laufende „ab 13:05 · läuft“);
-  - ein Klick klappt die Sitzung auf: die Zusammenfassung, **Gesucht in** (die Frage, wie sie ausging, Buch · Archiv
-    · Bilder · Jahre · Weise; höchstens 5 Suchen, dann „und N weitere Suchen“), **Neue Personen**, **Neue Angaben**
-    (was, wessen, wann, wo und wie sicher) und **Nächster Schritt:**;
-  - von selbst klappt eine laufende Sitzung auf und an einem Tag mit höchstens 3 Sitzungen die erste beendete
-    Sitzung mit Fund;
-  - ein Tag zeigt seine ersten 10 Sitzungen; **N weitere Sitzungen zeigen** zeigt alle.
-- **Richtungen:** Sitzungen mehrerer Richtungen stehen unter den Überschriften der Richtungen mit der Zahl der
-  Sitzungen, **Ohne Richtung** zuletzt. Die Chips **Alle** und die der Richtungen (**Tagebuch nach Richtung**)
-  beschränken den Tag auf eine Richtung, und ‹ › gehen dann über die Tage mit Arbeit dieser Richtung. Eine Richtung,
-  die aus der Forschung verschwand: „Die Richtung ist nicht mehr in der Forschung.“ und wieder alle Richtungen. Ein
-  Tag mit einer einzigen Richtung hat ihren Namen in der Zeile der Sitzung.
-- **Personen:** eine Person des Stammbaums ist ein Link, ein Klick zeigt sie im Stammbaum wie anderswo in der
-  Übersicht; eine Person, die noch nicht im Stammbaum ist, hat „noch nicht im Stammbaum“.
-- **Aufgabe:** **Aufgabe in der Forschung öffnen** in einer aufgeklappten Sitzung öffnet die Aufgabe im Terminal der
-  Forschung; sie trägt das Zeichen Terminal ([S4.5.1](#S4.5.1)).
-- **Kosten:** die Kosten des Tages und der Sitzung nur mit eingeschaltetem Teil **Diesen Monat** › **Kosten** in
-  **Panel anpassen** ([S4.1.2](#S4.1.2)); „≥“, wenn eine Sitzung keinen Preis angegeben hat („Manche Sitzungen haben
-  keinen Preis angegeben“).
-- **Telefon:** im Blatt der Übersicht ist das **Tagebuch** ohne Kosten und ohne **Aufgabe in der Forschung öffnen**.
+- **Wann er seine Ansichten hat:** die Forschung bietet das Tagebuch an (Forschung 1.39.0) und antwortet über die
+  Brücke, mit Verfolgen und ohne ([S4.1.5](#S4.1.5)). Bei einer älteren Forschung, bei einer Forschung ohne Agenten
+  oder die auf ihren Agenten wartet ([R7.8](R7-when-the-agent-works.md#R7.8),
+  [R7.8.1](R7-when-the-agent-works.md#R7.8.1)), im Strom-Archiv, nach dem Ende des Verfolgens oder einem Verlust der
+  Verbindung und im Beispiel ([S9](S9-trying-the-sample.md)) zeigt das Tagebuch nur **Änderungen**, ohne Umschalter.
+  Ohne Brücke (die Übersicht nur aus dem Stammbaum) fehlt der Abschnitt; die Zeile „…: nach dem Einschalten der
+  Forschung.“ nennt ihn.
+- **Ansichten:** ein Umschalter über dem Zeitraum; Pfeile, Pos1 und Ende schalten um. Das Umschalten liest nichts
+  und behält den Zeitraum, die Filter und die aufgeklappten Sitzungen.
+  - **Was geschah** (Standard): **Gefunden** mit der Zahl neuer Personen und Angaben; darunter **Neue Personen**
+    (Jahre, „noch nicht im Stammbaum“) und **Ergänzt bei bekannten Personen** (bei einer Familie beide Partner). Bei
+    einer Angabe Art, Datum, Ort, Sicherheit und wo sie gefunden wurde (Buch · Archiv · Bild, sonst der Titel des
+    Eintrags); wurden alle Angaben einer Person am selben Ort gefunden, steht das einmal bei der Person. Dann
+    **Quellen** und **Erzählungen** mit ihrer Zeit (über einen Zeitraum Tag und Zeit), **Vergeblich gesucht**
+    (dieselbe Frage im selben Buch einmal mit „2×“, eine unentschiedene „ohne klares Ergebnis“), **Es wird
+    gewartet** (die Aufgabe, worauf sie wartet, Buch, Bilder, Empfänger) und **Weiter** (der nächste Schritt jeder
+    Richtung). Ohne Fund „Nichts Neues gefunden.“, und wenn nichts vergeblich gesucht wurde und nichts wartet,
+    **Sitzungen ›**;
+  - **Nach Personen:** **Personen** · N, eine Zeile je Person mit ihren Angaben, Quellen, Erzählungen, vergeblichen
+    Suchen und wartenden Aufgaben; zuerst die meisten Angaben, dann die meisten Einträge, dann der Name. Eine Familie
+    ist eine Zeile „A & B“ beim ersten Partner. **Ohne Person** · N hat, was niemanden betrifft;
+  - **Sitzungen:** die Zeile ist die Aufgabe (ohne Aufgabe der erste Satz der Zusammenfassung, sonst „Sitzung ohne
+    Aufgabe“), wie sie ausging und die Zeit („09:00–09:40“, eine laufende „ab 13:05 · läuft“). Ein Klick klappt die
+    Zusammenfassung auf, **Gesucht in** (die Frage, das Ergebnis, Buch · Archiv · Bilder; 5 Suchen, dann „und N
+    weitere Suchen“), **Neue Personen**, **Neue Angaben**, **Nächster Schritt:** und **Aufgabe in der Forschung
+    öffnen** (Zeichen Terminal, [S4.5.1](#S4.5.1)). Von selbst klappt eine laufende Sitzung auf und an einem Tag mit
+    höchstens 3 Sitzungen die erste beendete mit Fund. Bei zwei und mehr Richtungen stehen die Sitzungen unter den
+    Überschriften der Richtungen; gezeigt werden 10 Sitzungen, dann **N weitere Sitzungen zeigen**;
+  - **Änderungen:** der frühere **Verlauf** ([S4.1](#S4.1)): für heute die letzten 24 h, für einen älteren Tag oder
+    einen Zeitraum die Änderungen dieser Tage, über einen Zeitraum nach Tagen („… · N Änderungen“); was älter ist,
+    zeigt die Forschung (**Ältere Änderungen sind in der Forschung**).
+- **Zahlen:** in **Was geschah** und **Nach Personen** am Ende, in **Sitzungen** oben: Sitzungen, erledigte und
+  zurückgestellte Aufgaben, neue Personen und Angaben; die Nullen ausgelassen. Die Kosten nur mit eingeschaltetem
+  Teil **Diesen Monat** › **Kosten** in **Panel anpassen** ([S4.1.2](#S4.1.2)) und nicht auf dem Telefon; „≥“, wenn
+  eine Sitzung keinen Preis angegeben hat („Manche Sitzungen haben keinen Preis angegeben“).
+- **Lange Listen:** bis 12 Zeilen ganz, sonst 10 und „N weitere ▸“ / „weniger ▴“; die Angaben einer Person bis 6
+  ganz, sonst 5. **Nach Personen** zeigt 10 Personen und 5 Einträge je Person. Die Überschriften zählen die gezeigten
+  Zeilen; ein leerer Teil wird nicht gezeigt.
+- **Personen:** eine Person des Stammbaums ist ein Link, ein Klick zeigt sie im Stammbaum. **Geänderte im Stammbaum
+  zeigen** hebt die Personen hervor, die die Ansicht mit ihren Filtern zeigt.
+- **Telefon und schmales Fenster:** auf dem Telefon und in einem Fenster der Übersicht schmaler als 440 px
+  ([S4.1.6](#S4.1.6)) steht unter der Zeile des Zeitraums eine seitwärts scrollende Zeile mit den Ansichten,
+  Richtungen und Arten; **Filter aufheben** und **Geänderte im Stammbaum zeigen** darunter; Menüs als Blatt von
+  unten. Das Telefon zeigt weder die Kosten noch **Aufgabe in der Forschung öffnen**.
 - **Wenn es nicht lädt:** „Das Tagebuch wurde nicht geladen.“ oder „Die Forschung ist beschäftigt, das Tagebuch
-  wurde nicht geladen.“ mit **Erneut versuchen** (derselbe Tag und dieselbe Richtung). Beim Laden bleibt der bisher
-  gezeigte Tag abgedunkelt, nach einem Moment mit „Tagebuch wird geladen…“.
-- **Grenzen:** der gezeigte Tag, die Richtung und die aufgeklappten Sitzungen gelten, solange die Übersicht offen
-  ist; ein neues Öffnen beginnt mit heute. Die Brücke gibt höchstens 31 Tage auf einmal.
-- **Bedienung:** App: **Forschungsübersicht → Tagebuch**; der Abschnitt lässt sich in **Panel anpassen** auf- und
-  zuklappen, ausblenden und verschieben (Zeile **Forschungstagebuch**, [S4.1.2](#S4.1.2)). Terminal: `strom diary`.
+  wurde nicht geladen.“ mit **Erneut versuchen**. Beim Laden bleibt der bisherige Inhalt abgedunkelt, nach einem
+  Moment mit „Tagebuch wird geladen…“. Eine Richtung, die aus der Forschung verschwand: „Die Richtung ist nicht mehr
+  in der Forschung.“
+- **Grenzen:** keine Ansicht hat die Sätze des Tages aus `strom diary`. Die Daten der Angaben schreibt die App wie
+  anderswo in ihrer Sprache. Ansicht, Zeitraum, Filter und aufgeklappte Einträge gelten, solange die Übersicht offen
+  ist; ein neues Öffnen beginnt mit der Standardansicht ([S4.1.11](#S4.1.11)).
+- **Bedienung:** App: **Forschungsübersicht → Tagebuch**; im kleinen Panel **Ganzes Tagebuch in der Übersicht ›**;
+  der Abschnitt lässt sich in **Panel anpassen** auf- und zuklappen, ausblenden und verschieben
+  ([S4.1.2](#S4.1.2)). Terminal: `strom diary`.
 - **Gilt seit:** App 3.34.0, Forschung 1.39.0
 
-<!-- zdroj: app:1bbfeb5c, db4f595a src/research-diary.ts (DIARY_FEATURE diary, diaryOffered: features, ne ended, ne lostSince, ne agentless, ne inShowcase; diaryDayLabel; DiaryNav diaryPrevStep/diaryNextStep po DIARY_DAYS_MAX 31; diaryHasPrev; noteDiaryLive DIARY_REFRESH_MS 800; DIARY_KNOWN_KEY noteDiaryKnown/diaryKnown) · src/ui/research-diary-ui.ts (DIARY_SESSIONS_SHOWN 10, DIARY_SEARCHES_SHOWN 5, LOADING_SHOWN_MS 150, lineGroups „Bez linie“ poslední, sessionWhat, sessionState, sessionSpan, searchWhere, diaryCountsText, diaryHeadSummary, openByDefault, cena topPrefs month.price a ne sheet, Otevřít úkol researchLinkMark('task') ne sheet, diaryWho notInTree) · src/ui/research-overview-ui.ts (diary jen !fromTree a diaryOffered; resetDiary při otevření a zavření) · src/research-overview-source.ts afterTurnOnKeys known.diary · src/research-link.ts RESEARCH_LINK_MARKS task terminal · strings.ts live.diary.* · research:6d54d6b5 src/core/live.ts GET diary, AGENT_FEATURES diary, forDemo · e2e/research-diary.spec.ts · CHANGELOG.cs.md 3.34.0 „Deník výzkumu“ · dirigent:spec/142 K2.1–K2.3 -->
+<!-- zdroj: app:1bbfeb5c, db4f595a src/research-diary.ts (DIARY_FEATURE diary, diaryOffered: features, ne ended, ne lostSince, ne agentless, ne inShowcase; diaryDayLabel; noteDiaryLive DIARY_REFRESH_MS 800) · src/ui/research-diary-ui.ts (DIARY_SESSIONS_SHOWN 10, DIARY_SEARCHES_SHOWN 5, LOADING_SHOWN_MS 150, sessionWhat, sessionState, sessionSpan, diaryCountsText, openByDefault, cena topPrefs month.price a ne sheet, Otevřít úkol researchLinkMark('task') ne sheet, diaryWho notInTree) · app:3801a9c2 jeden oddíl Deník (sections.changes → appendOverviewDiarySection jen !fromTree; bez diaryOffered jen Změny; přepínač pohledů segment, šipky/Home/End; Sezení bez vět dne; Změny = Průběh) · src/research-overview-source.ts afterTurnOnKeys (BRIDGE_ONLY_SECTIONS changes) · app:48420a42, a58d8078 src/research-diary-found.ts diaryFound, appendDiaryFound (Nalezeno, Nové osoby, Doplněno u známých osob, Prameny, Vyprávění, Marně se hledalo 2×, Čeká se, Dál, nothingNew + toSessions; seznamy 12/10, údaje 6/5) · app:95755781 appendDiaryByPerson (Osoby, Bez osoby, pořadí, 10 osob, 5 položek; Sezení po dnech) · app:239481ab where z mostu, partneři, awaits, sources/stories ze sezení · app:78a47820 datum údaje v jazyce aplikace · app:9e11b5d3 · app:4a0a3d93, 42f0ef11, affc8741 úzké rozvržení (NARROW_WINDOW 440, telefon list), e2e/research-diary-phone.spec.ts · strings.ts live.diary.*, live.olderInResearch, live.showChanged, live.afterTurnOn · research:6d54d6b5, 04be7cd0 src/core/live.ts GET diary, AGENT_FEATURES diary · e2e/research-diary*.spec.ts · CHANGELOG.cs.md 3.34.0 „Deník výzkumu“ · dirigent:spec/142 příběhy 5 a 6 -->
+
+<a id="S4.1.10"></a>
+### S4.1.10 Tagebuch: Zeitraum und Filter
+
+Über der Ansicht des Tagebuchs ([S4.1.9](#S4.1.9)) steht die Zeile des Zeitraums: ‹ Zeitraum ›, die Schaltfläche
+der Art des Zeitraums („Tag ▾“) und **Heute**, wenn der Zeitraum nicht mit heute endet. Die Filter darunter
+beschränken jede der vier Ansichten.
+
+- **Zeitraum** (das Menü „Zeitraum“):
+  - **Tag** (Standard): „Heute“, „Gestern“, sonst der Wochentag und das Datum (mit Jahr, wenn es nicht das laufende
+    ist); heute ist das Heute der Forschung, wie die Brücke es sagt. ‹ (**Vorheriger Tag mit Arbeit**) und ›
+    (**Nächster Tag mit Arbeit**) überspringen Tage ohne Arbeit, bei gewählter Richtung die Tage mit Arbeit dieser
+    Richtung;
+  - **Woche** sind 7 Tage und **Monat** 30 Tage, keine Kalenderwoche und kein Kalendermonat; **Von–bis…** öffnet
+    einen Dialog mit **Von** und **Bis** („Höchstens 92 Tage auf einmal.“; „Von muss vor Bis liegen.“),
+    **Anzeigen** und **Abbrechen**. ‹ › (**Vorheriger Zeitraum**, **Nächster Zeitraum**) verschieben um 7 Tage,
+    30 Tage oder die Länge von Von–bis, nie über heute hinaus;
+  - **Seit dem letzten Verfolgen** nur bei einem Stammbaum, der auf diesem Gerät verfolgt wurde: ab dem Moment, in
+    dem das Verfolgen endete oder die Übersicht beim Verfolgen geschlossen wurde, ohne die Sitzungen davor und ohne
+    ‹ ›. Der Moment wird auf diesem Gerät gehalten (höchstens 200 Stammbäume), nichts wird synchronisiert;
+  - über 92 Tage wird nichts gelesen: „Das Tagebuch zeigt höchstens 92 Tage auf einmal; … hat N Tage.“ mit
+    **letzte 92 Tage anzeigen**;
+  - ein Tag ohne Arbeit: „An diesem Tag wurde nicht geforscht.“ mit **Letzter Tag mit Arbeit: … ›**; ein Zeitraum
+    ohne Arbeit: „In … wurde nicht geforscht.“ und der letzte Tag mit Arbeit davor; eine Forschung ohne Tag mit
+    Arbeit: „Das Tagebuch hat noch keinen Tag.“;
+  - der eingeklappte Abschnitt hat in der Überschrift den Zeitraum, die Zahl der Sitzungen und der neuen Personen,
+    oder „keine Arbeit“.
+- **Laden:** ein Zeitraum wird auf einmal gelesen, mit einer Forschung, die einen Zeitraum gibt, in einer Anfrage,
+  sonst in Stücken von 31 Tagen. Gelesene Tage werden, solange die Übersicht offen ist, nicht neu gelesen; beim
+  Verfolgen wird das gezeigte Heute 0,8 s nach jeder Änderung in der Forschung neu gelesen. Die Änderungen eines
+  älteren Tages oder Zeitraums, die die letzten 500 Änderungen nicht erreichen, liest die App seitenweise aus der
+  Forschung, höchstens 6 Seiten; erneut erst nach einer neuen Änderung in der Forschung. Eine Forschung, die sie nicht
+  gibt, hat über **Änderungen** „Änderungen seit … – die Forschung gibt die letzten 500.“
+- **Filter:**
+  - Richtung: die Chips **Alle** und die der Richtungen mit ihren Zahlen (**Tagebuch nach Richtung**), nur wenn es
+    mindestens zwei gibt;
+  - Art: **Personen**, **Quellen**, **Erzählungen**, **Vergeblich**, **Es wird gewartet** mit ihren Zahlen; mehrere
+    zugleich sind möglich, eine Art ohne Einträge ist gestrichelt;
+  - **Archiv oder Ort ▾**: ein Menü **Archive**, **Bücher** und **Orte** (in jedem höchstens 30), über 12 Einträge
+    **In der Liste suchen** (nur in den Namen);
+  - Person: das Menü des Namens (Rechtsklick, langes Drücken, Shift+F10, Menütaste) hat **Im Stammbaum zeigen** und
+    **Nur diese Person**; die gewählte Person ist eine Pille mit ×. Eine Familie findet sie auch über einen Partner;
+  - die Zahlen an den Chips gelten bei den übrigen Filtern; **Filter aufheben** hebt alle auf; nichts: „Nichts für die
+    Filter: …“.
+- **Bedienung:** App: **Forschungsübersicht → Tagebuch**, die Zeile des Zeitraums und die Filter; dasselbe im
+  Fenster der Übersicht ([S4.1.6](#S4.1.6)).
+- **Gilt seit:** App 3.34.0 (Forschung 1.39.0)
+
+<!-- zdroj: app:53d6d993 src/research-diary.ts (periodDays, periodReads po 31 dnech, DIARY_RANGE_MAX 92, shiftPeriod, periodLast, diaryPeriodLabel), src/live-last-followed.ts (strom-live-last-followed, nejvýš 200 stromů) · app:eb2b238d, 28b9dd11, 3ac66c2c src/ui/research-diary-ui.ts (řádek období, live.diary.period, periodItem, prevPeriod/nextPeriod, backToday, periodTooLong, periodLast, periodEmpty, changesSince; appendDiaryControls: čipy linií lineFilter jen ≥ 2, druhy DIARY_KINDS více najednou, prázdný --empty, Archiv nebo místo placeArchives/Books/Places po 30, placeSearch nad 12, personOnly/personShow, pilulka ×, clearFilters, filtersNone; diaryFilterCounts) · src/ui/research-diary-range.ts (rangeNote, rangeError, rangeShow, rangeCancel) · app:239481ab (diary.range jedním dotazem, odmítnuté po dnech, brief nikdy) · app:d1bec16e src/research-period-log.ts (/log?since=&until=, cut, LOG_PERIOD_PAGES 6, znovu po pohybu hlavy) · strings.ts live.diary.* · e2e/research-diary-period.spec.ts · CHANGELOG.cs.md 3.34.0 · dirigent:spec/142 §19, §20, D4 -->
+
+<a id="S4.1.11"></a>
+### S4.1.11 Tagebuch: Suche und Standardansicht
+
+Das Tagebuch lässt sich im gezeigten Zeitraum und in der ganzen Forschung durchsuchen. Die Ansicht, mit der sich das
+Tagebuch öffnet, lässt sich speichern.
+
+- **Suche im Zeitraum:** das Feld „Im Tagebuch suchen“ unter der Zeile des Zeitraums (auf dem Telefon eine Lupe mit
+  **Schließen** und einem Punkt, solange ein Text sucht). Es beschränkt alle vier Ansichten auf das, was alle Wörter
+  enthält, unabhängig von Groß- und Kleinschreibung und diakritischen Zeichen. Es markiert die Treffer; die Zahl sagt
+  „n von m gefunden“. Nichts: „Nichts für „…“ in ….“ mit **In der ganzen Forschung suchen** und **Suche aufheben**.
+- **In der ganzen Forschung:**
+  - mit einer Forschung, die die Suche anbietet ([R1.11](R1-research-in-brief.md#R1.11)): **In der ganzen
+    Forschung** · N, eine Zeile mit der Art (Person, Angabe, Suche, Aufgabe) und dem Text; ein Klick öffnet diesen
+    Tag mit derselben Suche. Höchstens die 50 neuesten („Die neuesten 50 gezeigt; es gab mehr Treffer.“). Ein neuer
+    Text wird nach 0,6 s ohne Tippen erneut gesucht; ein Text gegen die Regel: „In der ganzen Forschung wird ein Text
+    von 1–200 Zeichen mit einem Buchstaben oder einer Ziffer gesucht.“;
+  - sonst **Namen in der ganzen Forschung suchen**: **Namen in der ganzen Forschung**, höchstens 8 Personen, mit dem
+    Hinweis „Nur Namen von Personen (höchstens 8); die Suche in Angaben, Büchern und Aufgaben der ganzen Forschung
+    gibt es noch nicht.“;
+  - nichts: „Auch in der ganzen Forschung nichts für „…“.“ Das Fenster der Übersicht lässt das Hauptfenster suchen
+    ([S4.1.6](#S4.1.6)).
+- **Standardansicht:**
+  - ohne Wahl **Was geschah**, **Tag**, ohne Filter;
+  - **Als Standard festlegen** (nur wenn die gezeigte Ansicht nicht der Standard ist) und **Standard
+    wiederherstellen** (nur wenn die gespeicherte vom Standard der App abweicht) stehen im Menü des Zeitraums und im
+    ⋯ des Abschnitts. Dort steht „Standard: …“ oder „Die angezeigte Ansicht ist der Standard: …“;
+  - das Speichern meldet „Standardansicht des Tagebuchs gespeichert“ mit **Rückgängig** für 6 s;
+  - für alle Stammbäume werden die Ansicht, die Art des Zeitraums (Von–bis als die letzten N Tage) und die Arten
+    gehalten; für diesen Stammbaum die Richtung, die Person und das Archiv oder der Ort;
+  - sie wird auf diesem Gerät gehalten, nichts wird synchronisiert oder kommt in den Stammbaum. Eine Richtung, die
+    aus der Forschung verschwand, und eine Person, die nicht im Stammbaum ist, werden still weggelassen. **Seit dem
+    letzten Verfolgen** ohne Verfolgen auf diesem Gerät beginnt als Tag. **Standard wiederherstellen** in **Panel
+    anpassen** ([S4.1.2](#S4.1.2)) vergisst die Standardansicht.
+- **Bedienung:** App: **Forschungsübersicht → Tagebuch**, das Suchfeld; das Menü des Zeitraums und das ⋯ des
+  Abschnitts.
+- **Gilt seit:** App 3.34.0 (die Suche in der ganzen Forschung mit Forschung 1.39.0)
+
+<!-- zdroj: app:258353f8, e16d0ea5 src/research-diary-search.ts (askWholeSearch, WHOLE_SEARCH_PAUSE_MS 600, wholeQueryOk, diary.search, jinak people.search nejvýš 8, 400 diary.q) · src/ui/research-diary-ui.ts (noteDiarySearch tokenize, diaryHit, markDiaryHits, viewRows → live.sectionSearchFound) · strings.ts live.diary.searchPlaceholder, searchClose, searchNone, searchWhole, searchWholeNames, searchWholeHead, searchWholeNote, searchWholeFound, searchWholeMore, searchWholeNone, searchWholeLoading, searchWholeBad, matchKind, matchOpen · app:4c12716c src/ui/diary-default.ts (APP_DIARY_DEFAULT found/day/bez filtrů, diaryDefault check line/person, setDiaryDefaultForTree), src/ui/live-section-prefs.ts záznam v3 d, resetLiveSections · strings.ts live.diary.setDefault, restoreDefault, defaultIs, defaultShown, defaultSaved, periodLastDays · src/ui/research-diary-ui.ts showToast(defaultSaved, 6000) · e2e/research-diary-search.spec.ts, e2e/research-diary-default.spec.ts · research:c696ed2e src/core/diarysearch.ts DIARY_SEARCH_MAX 50 · CHANGELOG.cs.md 3.34.0 · dirigent:spec/142 §21, §22 -->
 
 <a id="S4.2"></a>
 ## S4.2 Warteschlange in der App
@@ -1680,7 +1781,16 @@ solchen Einträgen gibt sie auf einmal zurück.
   Agenten versuchen**; in der Leiste eines Archivs **Alle erneut über den Agenten versuchen** · Terminal: **Was
   wartet** → **An den Agenten zurückgeben** ([R6.7.3](R6-awaiting-action.md#R6.7.3)).
 - **Gilt seit:** App 3.32.0 (Forschung 1.37.0)
+- **Ab App 3.34.0 mit Forschung 1.39.0:** die Forschung bietet die Rückgabe auch bei Einträgen **Web**, einer
+  Prüfung einer Website und **Sonstiges** bei einem Archiv an, in das der Browser des Agenten darf
+  ([R6.7.3](R6-awaiting-action.md#R6.7.3)). Ein solcher Eintrag hat die Aktionen eines Website-Eintrags: zuerst
+  **Erneut über den Agenten versuchen**, dann die Antwort, die Website und den Chat; die Zeile **Jetzt** steht über
+  den Aktionen. Ohne verbundene Erweiterung ist **Erneut über den Agenten versuchen** umrandet und steht nach der
+  Antwort. Eine Prüfung einer Website wird im Terminal beantwortet. Dasselbe gälte für **Brief** und **Familie**,
+  die Forschung bietet ihnen die Rückgabe aber nicht an. Auf dem Telefon, mit einer älteren Forschung und bei einem
+  Eintrag ohne Rückgabe bleiben die Aktionen wie bisher; Entscheidungen haben sie nie.
 
+<!-- zdroj: app:c4efff9e src/research-waiting.ts RETRY_OTHER_KINDS (other, letter, family), waitingRetryOtherKind (ctx.retry, ne phone, writes.retry, w.retry), waitingActions ANSWER_ORDER [retry, answer, web, chat, folder] (check: answer v terminálu; no-extension: retry za answer) · src/__tests__/research-waiting-retry.test.ts „another kind with retry (K1.6)“ · e2e/waiting-retry.spec.ts · research:165dd211 src/core/retry.ts retryOf (web, check, other u archivu přes prohlížeč; ne letter, family) · CHANGELOG.md 3.34.0 „Retry with the agent“ · dirigent:spec/089 K1.6 -->
 <!-- zdroj: app:c574752a, 3c6a554d, 75b71f5a src/research-waiting.ts waitingRetryReason (held/heldNoHost, stopped, ready, screen, no-extension waitNoExt + afterExt + extLink, agent-without-browser waitAgent, again → againHeld/againWaits), retryWhenText (dnes, včera, zítra, den a měsíc), waitingRetryCount, waitingRetryLimitText, waitingRetryMain (ne no-extension/agent-without-browser), waitingActions ctx.retry (jen přehled, ne telefon, w.retry.can), waitingGroupRetry (n, atLeast, readOnly, later), groupRetry*Text, waitingGroupRetryReason (≥ 2, stejné why+host) · src/ui/research-overview-ui.ts waitingRetryEl (Teď, limit, telefon R.phone, tlačítko primary/secondary), waitingRetryOffered (ne sheet, can, writes.retry), waitingGroupRetryOffer (ne sheet, ne kniha, ne místa, offer.n < 2 → nic, celá skupina s.waiting), waitingGroupRetryNow (ne telefon), browserNote jen bez w.retry · src/ui/waiting-task-ui.ts waitingDeliverEl retryMain (③ obrysová) · src/ui/research-waiting-write-ui.ts retryWaitingItem (doneRunning/doneIdle podle běhu, limit → can false, waitingRetryRefusedText) · src/ui/overview-window-ui.ts waiting-agent-retry, waiting-group-agent-retry · src/research-link.ts WAITING_RETRY_FEATURE · strings.ts live.waitingRetry, research.browser.waitNoExt, waitAgent · e2e/waiting-retry.spec.ts, waiting-retry-group.spec.ts · dirigent:prace/1124-app-089-zkusit-znovu (Výsledek, odchylky sub1–sub3), spec/089 K1.1–K3.1 -->
 
 <a id="S4.4.15"></a>

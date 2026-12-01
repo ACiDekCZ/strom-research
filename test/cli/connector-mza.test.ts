@@ -205,7 +205,7 @@ test("ACTA PUBLICA: the catalogue through the person's browser, each image saved
     const dir = install(w);
     const downloads = path.join(w.dir, "Stažené");
     fs.mkdirSync(downloads);
-    await w.ok(["config", "set", "browser.downloads", downloads]);
+    await w.ok(["config", "set", "browser.downloads", downloads], { tty: true });
     // a connector of its archive as strom's list knows it: the browser alone, its viewer
     const show = (await w.ok(["connector", "show", "actapublica-mza"])).out;
     assert.doesNotMatch(show, /problem|⚠ connector\.json/i, show);
@@ -307,7 +307,7 @@ test("ACTA PUBLICA, browser.tileWait: hidden until set, the script then answers 
     install(w);
     const downloads = path.join(w.dir, "Stažené");
     fs.mkdirSync(downloads);
-    await w.ok(["config", "set", "browser.downloads", downloads]);
+    await w.ok(["config", "set", "browser.downloads", downloads], { tty: true });
     await w.ok(["allow", "archive", "mza.cz", "--way", "browser"], { tty: true });
     await w.ok(["recordset", "add", "Lhota N 1784–1820", "--kinds", "baptism", "--places", "Lhota", "--years", "1784-1820", "--url", "https://www.mza.cz/actapublica/matrika/detail/9001"]); // B1
     const args = ["fetch", "actapublica-mza", "9001", "--images", "1-2", "--recordset", "B1"];

@@ -403,7 +403,15 @@ dá ve výzkumu“. Archiv Stromu odebrání zrcadlí ([S2.4](#S2.4)).
   výzkumu, který sloučení přinesl, dá krok v terminálu výzkumu `strom sync undo I…` s **Kopírovat**, jinak odkáže
   sem. Do té doby výzkum při příští verzi osoby vrátí a aplikace je nabídne k odebrání
   ([A8.13](A8-merging-trees.md#A8.13)).
+- **Od výzkumu 1.39.0:** chybějící údaj se hlásí („… už v něm není — …“) jen tam, kde ho aplikace mohla poslat:
+  - narození a bydliště osoby, které nemají datum, místo, hodnotu, příčinu, věk, dům, účastníky ani pramen
+    (poznámka nanejvýš se stavem údaje), aplikace neposílá; jejich chybění se už nehlásí. Smrt bez ničeho a každý
+    jiný prázdný údaj aplikace posílá, takže jejich chybění dál znamená smazání v aplikaci;
+  - absolvování (GEDCOM `GRAD`), které aplikace drží jako **Vzdělání**, se nepočítá za nové vzdělání ani za
+    smazané absolvování;
+  - hodnota bydliště páru, kterou aplikace drží v poznámce, se nepočítá za poznámku upravenou v aplikaci.
 
+<!-- zdroj: research:a164e67c, ca288746 src/core/sync.ts bareFact (BARE_DROPPED BIRT, RESI; ne rodina; STATUS_WORDS lead/possible), planned fact.gone !bareFact, kindOf GRAD → EDUC, snapshotOfTree coupleResi · assets/lang/cs.json ui.sync.fact.gone · test/cli/sync-bare-facts.test.ts · CHANGELOG.md 1.39.0 „Sending the tree from the Strom app“ -->
 <!-- zdroj: research:src/core/sync.ts (v1.25.2) :1-19 „What the app no longer has is only reported“, gone :2355 · app:src/ui/research-removed-ui.ts :1-14 · strings.ts sync.notWrittenReport, conflict.person.* · CHANGELOG.cs.md 3.16.0 · 3.32.0: app:debf50cc src/ui/merge-history-ui.ts (resSent, resUndoStep / resUndoHelp), undoResearchStep (jen záznam I\d+), src/help/topics.ts:38 HELP_LINKS.mergeUndoResearch = 'S2.6' · strings.ts mergeWizard.resSent, resUndoStep, resUndoHelp, resUndoHelpLink, resComesBack, copy · research:src/commands/sync.ts:627 sync undo · spec 134 K9.3 -->
 
 <a id="S2.6.1"></a>

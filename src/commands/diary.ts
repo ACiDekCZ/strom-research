@@ -59,6 +59,16 @@ function entryText(e: DiaryEntry, lang: string): string[] {
     }
     if (e.facts.length > FACTS) out.push(`      ${t("ui.recent.more", { n: e.facts.length - FACTS })}`);
   }
+  // its houses and what of them it wrote, as of a person (spec 145 T11)
+  if (e.houses.length) out.push(`    ${t("ui.diary.houses", { names: e.houses.map((h) => `${h.name} [${h.id}]`).join(", ") })}`);
+  if (e.houseFacts.length) {
+    out.push(`    ${t("ui.diary.houseFacts")}`);
+    for (const f of e.houseFacts.slice(0, FACTS)) {
+      const where = f.where ? [f.where.book, f.where.folio].filter(Boolean).join(", ") : "";
+      out.push(`      ${f.name} – ${t(`ui.diary.house.kind.${f.kind}` as UIKey)}: ${[f.date, f.text].filter(Boolean).join(" ")}${where ? ` · ${where}` : ""}`);
+    }
+    if (e.houseFacts.length > FACTS) out.push(`      ${t("ui.recent.more", { n: e.houseFacts.length - FACTS })}`);
+  }
   if (e.result !== "none") out.push(`    ${t("ui.diary.result", { what: t(`ui.diary.result.${e.result}` as UIKey) })}`);
   if (e.summary) out.push(`    ${t("ui.diary.summary", { text: e.summary })}`);
   else if (e.interrupted) out.push(`    ${t("ui.diary.interrupted")}`);
@@ -69,7 +79,8 @@ function entryText(e: DiaryEntry, lang: string): string[] {
 
 function dayLines(d: DiaryDay, lang: string): string[] {
   const head = ui(lang, "ui.diary.day", { day: dayText(d.day, lang), sessions: d.sessions, done: d.tasksDone, parked: d.tasksParked, persons: d.persons, facts: d.facts });
-  const out = [`${head}${cost(d.costUsd, d.costPartial, lang)}`, ...d.summary.map((s) => `  ${s}`)];
+  const houses = d.houses ? ` · ${ui(lang, "ui.diary.day.houses", { n: d.houses })}` : "";
+  const out = [`${head}${houses}${cost(d.costUsd, d.costPartial, lang)}`, ...d.summary.map((s) => `  ${s}`)];
   for (const e of d.entries) out.push("", ...entryText(e, lang));
   return out;
 }
@@ -83,13 +94,18 @@ register({
     "sentences; then each session — its task, its line, the books and images looked through, what came of it, its\n" +
     "summary whole and its next step. A session over midnight is its first day's. Only the days asked for are read.\n" +
     "--json: {days: [{day, sessions, tasksDone, tasksParked, persons, facts, costUsd?, summary: [sentences], about,\n" +
-    "entries: [{id, started, ended?, state, line, task?, about, searches, persons, facts, sources, stories, result,\n" +
-    "interrupted, summary?, next?, costUsd?}]}], from, to, line?, last?, brief?} — last: the last day with work, when the\n" +
-    "days asked for had none; a fact's where (its record, book, archive, folio, image) and a family's partners; a waiting\n" +
-    "task's awaits (kind, book, pages, to). --brief: no sentences, summaries, next steps or findings (a long period).\n" +
-    "--search <text>: the people, facts, searches and tasks of the whole research that sessions added or worked on and\n" +
-    "whose words (names, places, archives, books, the text of a fact or task) hold it, the newest first, at most 50:\n" +
-    "--json {q, matches: [{day, entry, at, kind: person|fact|search|task, id, text, who?, partners?}], more?}.",
+    "entries: [{id, started, ended?, state, line, task?, about, searches, persons, facts, sources, stories, houses,\n" +
+    "houseFacts, result, interrupted, summary?, next?, costUsd?}], houses, houseFacts}], from, to, line?, last?, brief?} —\n" +
+    "last: the last day with work, when the days asked for had none; a fact's where (its record, book, archive, folio,\n" +
+    "image) and a family's partners; a waiting task's awaits (kind, book, pages, to). A session's houses: [{id: A…, name,\n" +
+    "town?}] — its task's and those it wrote to (name: the house's own, else its municipality and number); its houseFacts:\n" +
+    "[{house, name, kind: number|location|holder|resident|event|look|map|archive-only|unknown|passed|manual|picture|\n" +
+    "field-name, item?, text, date?, where?, url?}]; a day's about: its people, then its houses (A…). --brief: no\n" +
+    "sentences, summaries, next steps or findings (a long period).\n" +
+    "--search <text>: the people, facts, searches, tasks and houses of the whole research that sessions added or worked on\n" +
+    "and whose words (names, places, archives, books, the text of a fact or task; a house's name, municipality, numbers and\n" +
+    "items) hold it, the newest first, at most 50: --json {q, matches: [{day, entry, at, kind: person|fact|search|task|\n" +
+    "house, id, text, who?, partners?, house?}], more?}.",
   group: "analysis",
   tree: true,
   options: [
@@ -98,7 +114,7 @@ register({
     { name: "from", type: "string", value: "<YYYY-MM-DD>", description: "the first day of a period that ends with --day (instead of --days)" },
     { name: "line", type: "string", value: "<G…>", description: "only the sessions of this line of the research" },
     { name: "brief", type: "boolean", description: "the days' counts, people, facts and searches only (no sentences, summaries or next steps)" },
-    { name: "search", type: "string", value: "<text>", description: "search the whole research: the days where a name, place, archive, book, fact or task is" },
+    { name: "search", type: "string", value: "<text>", description: "search the whole research: the days where a name, place, archive, book, fact, task or house is" },
   ],
   examples: ["strom diary", "strom diary --day yesterday", "strom diary --days 7", "strom diary --from 2026-01-01 --day 2026-03-31 --brief --json", "strom diary --day 2026-03-14 --line G0001", "strom diary --search Lhota", "strom diary --json"],
   run(ctx: Context, { opts }) {
@@ -117,7 +133,7 @@ register({
       const head = ui(lang, "ui.diary.search.title", { name: tree.config.name, q: r.q });
       if (!r.matches.length) return { text: lines(head, ui(lang, "ui.diary.search.none")), data: r };
       const out = [head, ""];
-      for (const m of r.matches) out.push(`${dayText(m.day, lang)} · ${ui(lang, `ui.diary.search.${m.kind}` as UIKey)}: ${m.text}${m.kind === "person" && m.who ? ` [${m.who.id}]` : ""}`);
+      for (const m of r.matches) out.push(`${dayText(m.day, lang)} · ${ui(lang, `ui.diary.search.${m.kind}` as UIKey)}: ${m.text}${m.kind === "person" && m.who ? ` [${m.who.id}]` : m.kind === "house" ? ` [${m.id}]` : ""}`);
       if (r.more) out.push("", ui(lang, "ui.diary.search.more", { n: r.matches.length }));
       return { text: lines(...out), data: r };
     }

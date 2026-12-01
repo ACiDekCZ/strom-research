@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { World, hasGit } from "../helpers.ts";
+import { fixedClock } from "../fixed-clock.ts";
 
 const opts = { skip: !hasGit || process.platform === "win32" };
 
@@ -40,7 +41,10 @@ async function world(): Promise<{ w: World; sync: string }> {
 }
 
 test("person show of a person removed in the Strom app starts with it and the sync to undo; relatives marked; --json too", opts, async () => {
+  // the day of the removal read back as today's: a fixed clock, never across midnight
+  const clock = fixedClock();
   const { w, sync } = await world();
+  Object.assign(w.env, clock.env);
   // a person reads it in the research's language
   const k = await w.ok(["person", "show", "P3"], { tty: true });
   const day = /^odebráno v aplikaci Strom \(([^)]+)\) – vrátit: strom sync undo (I\d+)$/.exec(k.out.split("\n")[0]!);
@@ -75,6 +79,7 @@ test("person show of a person removed in the Strom app starts with it and the sy
   assert.equal((await w.ok(["person", "show", "P3", "--json"])).json.removal, undefined);
   assert.doesNotMatch((await w.ok(["person", "show", "P1"], { tty: true })).out, /P0003 Karel Novák \(\*1880\) \(odebráno\)/);
   w.cleanup();
+  clock.stop();
 });
 
 test("person show of a person retracted another way: the day and why, no sync to undo", opts, async () => {

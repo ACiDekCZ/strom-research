@@ -47,7 +47,7 @@ async function setup(w: World): Promise<void> {
   await w.ok(["research", "new", "X", "--new-person", "Jan /Lhoták/"]);
   const downloads = path.join(w.dir, "Stažené soubory");
   fs.mkdirSync(downloads);
-  await w.ok(["config", "set", "browser.downloads", downloads]);
+  await w.ok(["config", "set", "browser.downloads", downloads], { tty: true });
   await w.ok(["recordset", "add", "Lhota N 1784–1820", "--url", LHOTA.page(11, 1)]); // B1
   await w.ok(["recordset", "add", "Podhradí N 1790–1830", "--url", PODHRADI.page(22, 1)]); // B2
   await w.ok(["task", "add", "Křest Jana", "--level", "link", "--where", "B1", "--why", "a", "--done-when", "b"]); // T1
