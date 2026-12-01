@@ -1076,8 +1076,11 @@ function stillOn(ctx: Context, version: string): { name: string; busy: Busy; ver
   }
 }
 
-/** What works in one research, in the person's words: "session N0011 (task T0004), a run of tasks". */
-function busyWords(lang: string, b: Busy): string {
+/**
+ * What works in one research, in the person's words: "session N0011 on task T0004, a run of tasks" — no brackets of
+ * its own, as a sentence puts it in brackets (found on Windows: "(sezení N0002 (úkol T0002), běh úloh)", win139 P4).
+ */
+export function busyWords(lang: string, b: Busy): string {
   const t = (key: UIKey, values: Record<string, string | number> = {}) => ui(lang, key, values);
   return [
     ...b.sessions.map((s) => (s.task ? t("ui.update.busy.session.task", { id: s.id, task: s.task }) : t("ui.update.busy.session", { id: s.id }))),
