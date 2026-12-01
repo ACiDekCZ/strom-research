@@ -132,7 +132,7 @@ for (const a of [
         // the terminal's What waits (strom, strom trees, after a run) says the same
         const said = waitingLines(tree) ?? "";
         assert.equal(user !== undefined, said.includes("T0001"), said);
-        return { item: waitingFor(tree).find((x) => x.task?.id === "T0001")?.item, now: savedByAgentNow(tree).has("T0001"), saving: s ? savingView(tree, s, task) : undefined, user };
+        return { item: waitingFor(tree).find((x) => x.task?.id === "T0001")?.item, now: savedByAgentNow(tree).has("T0001"), saving: s ? savingView(tree, s, task) : undefined, user, said };
       };
 
       // one image given to the agent's browser: the task waits for it — the agent's work, nothing for the person
@@ -163,6 +163,8 @@ for (const a of [
       assert.equal(l.now, false);
       assert.equal(l.saving, undefined, "no work going on: it waits for the person");
       // (the research's language: Czech)
+      // how scans go into the inbox: not under the person's word in the browser (1201)
+      assert.doesNotMatch(l.said, /snímky patří do schránky/u, l.said);
       assert.match(String(l.item.on), new RegExp(`^v prohlížeči povolit stahování více souborů z webu ${a.archive.host.replace(/\./g, "\\.")} – .*: prohlížeč zadržel snímek 6 knihy ${a.book} `), String(l.item.on));
 
       // not held back after all, but the session gone (its agent's conversation ended mid-way, no sign of life since):
@@ -176,6 +178,7 @@ for (const a of [
       l = look();
       assert.ok(l.item, "nobody holds it: waits for the person");
       assert.equal(l.now, false);
+      assert.match(l.said, /snímky patří do schránky/u, "saved by hand now: how, said again");
       assert.match(String(l.item.on), new RegExp(`^ukládání přes prohlížeč agenta zastaveno na snímku 6 knihy ${a.book} .*: sezení agenta skončilo – pokračuje v něm příští sezení; nebo snímky 6 uložit ručně z `), String(l.item.on));
       assert.deepEqual(out, [], "nothing left this computer");
     } finally {
