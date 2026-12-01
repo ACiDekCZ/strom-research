@@ -1,0 +1,223 @@
+// Strom's help in a conversation with the person's own agent (spec 099, `strom ask`): the agent answers questions about
+// Strom — how to do something, why strom refused something, what a message means — from the documentation carried
+// with strom, the help of the commands, the state of the tree and the code of the very version the person has. It
+// changes nothing: strom itself refuses every command that writes or starts work in such a conversation (STROM_HELP),
+// whatever the agent's own permissions; the agent only explains and gives the exact command for the person to run.
+
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { UsageError } from "./errors.ts";
+import type { Env } from "./paths.ts";
+
+/** Set in the environment of a help conversation's agent (strom ask): strom reads, never writes. */
+export const HELP_ENV = "STROM_HELP";
+
+/** Is this strom run by the agent of a help conversation? */
+export function inHelp(env: Env): boolean {
+  return env[HELP_ENV] === "1";
+}
+
+/**
+ * What the agent of a help conversation may run: commands that only read (the orientation, help, the documentation,
+ * checks, lists and shows) and `strom error` (the diagnostic ZIP, on the person's yes). Anything else is refused —
+ * also a command that does not write the tree but changes the computer (config set, setup, update, a bridge, a run).
+ * A writing command with --dry-run reads (it writes nothing anywhere). test/unit/helpmode.test.ts: each one exists,
+ * none writes, none is the person's.
+ */
+export const HELP_READS: ReadonlySet<string> = new Set([
+  "",
+  "help",
+  "guide",
+  "commands",
+  "doc",
+  "doctor",
+  "status",
+  "check",
+  "verify",
+  "verify status",
+  "history",
+  "stats",
+  "pedigree",
+  "person card",
+  "plan",
+  "recent",
+  "diary",
+  "edge",
+  "story list",
+  "story show",
+  "task list",
+  "task show",
+  "task books",
+  "session list",
+  "session show",
+  "research list",
+  "research show",
+  "config where",
+  "config get",
+  "connector list",
+  "connector show",
+  "consents",
+  "media list",
+  "media show",
+  "person list",
+  "person show",
+  "family show",
+  "note list",
+  "house list",
+  "house show",
+  "house sources",
+  "surname list",
+  "quality list",
+  "health list",
+  "health show",
+  "audit list",
+  "source list",
+  "source show",
+  "repo list",
+  "repo show",
+  "recordset list",
+  "recordset show",
+  "place list",
+  "place show",
+  "search list",
+  "search show",
+  "searched",
+  "conflict list",
+  "conflict show",
+  "hypothesis list",
+  "hypothesis show",
+  "lesson list",
+  "find",
+  "gaps",
+  "query",
+  "grep",
+  "show",
+  "occupation list",
+  "gate list",
+  "hook list",
+  "phone status",
+  "phone list",
+  "link status",
+  "input list",
+  "input show",
+  "offline list",
+  "offline show",
+  "agents list",
+  "trees",
+  "fixes",
+  "fixes show",
+  "gedcom validate",
+  "document list",
+  "document show",
+  "readings",
+  "material show",
+  "error",
+]);
+
+/**
+ * The options that change something of a command that otherwise reads (strom doctor --fix puts the computer right):
+ * refused in a help conversation like a command that writes.
+ */
+export const HELP_REFUSED_OPTIONS: Readonly<Record<string, readonly string[]>> = { doctor: ["fix"] };
+
+/** May the agent of a help conversation run this command (its path, whether it writes with these options, --dry-run)? */
+export function helpMayRun(command: readonly string[], dryRun: boolean, options: readonly string[] = []): boolean {
+  const name = command.join(" ");
+  if (options.some((o) => HELP_REFUSED_OPTIONS[name]?.includes(o))) return false;
+  return HELP_READS.has(name) || dryRun;
+}
+
+/**
+ * A command the agent of a help conversation may not run: refused before anything is read or written — the agent
+ * tells the person the exact command to run in their own terminal instead.
+ */
+export function refuseInHelp(env: Env, command: readonly string[], o: { writes: boolean; dryRun: boolean; options?: readonly string[] }): void {
+  if (!inHelp(env) || helpMayRun(command, o.writes && o.dryRun, o.options)) return;
+  const name = ["strom", ...command].join(" ");
+  throw new UsageError(`${name}: not in a help conversation (strom ask) — it only reads and explains`, {
+    code: "help.read-only",
+    params: { command: name },
+    hint: `tell the user the exact command and what it does; they run it themselves (in their terminal, or strom chat for the research)${o.writes ? `; what it would write can be previewed here: ${name} … --dry-run` : ""}`,
+  });
+}
+
+/** The folder of the strom running now (its package: dist/ and assets/ installed, src/ from the sources). */
+export function codeFolder(): string {
+  return path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+}
+
+/** The public repositories, read at the tag of the version the person has (never main). */
+export const REPOS = {
+  research: "https://github.com/ACiDekCZ/strom-research",
+  app: "https://github.com/ACiDekCZ/strom",
+  doc: "https://github.com/ACiDekCZ/strom-doc",
+} as const;
+
+/** An error code a help conversation is asked about (strom ask --error): a code of strom's, nothing else. */
+export const ERROR_CODE = /^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$/u;
+
+/** Where the person came from to ask (the Strom app's link ask&from=): fixed values only, never a text. */
+export const ASK_FROM = ["error", "dialog", "doc", "help", "tree", "research", "settings", "waiting", "menu"] as const;
+export type AskFrom = (typeof ASK_FROM)[number];
+
+export interface HelpGuideInput {
+  /** strom's version (VERSION). */
+  version: string;
+  /** The folder of the strom running now (codeFolder). */
+  code: string;
+  /** The commit of the documentation strom carries (docPin), none when it carries none. */
+  docPin?: string | undefined;
+  /** The version of the Strom app, when strom knows it (a link from the app, strom.version). */
+  appVersion?: string | undefined;
+  /** The research language of the tree. */
+  lang?: string | undefined;
+}
+
+/**
+ * The guide of a help conversation (strom guide ask): for the agent, English — what it does and may not do, where the
+ * documentation and the code of the person's very version are, how to say it does not know.
+ */
+export function helpGuideText(o: HelpGuideInput): string {
+  const tag = `v${o.version}`;
+  const app = o.appVersion
+    ? `the Strom app ${o.appVersion}: ${REPOS.app}/tree/v${o.appVersion} (the web app's code at that tag)`
+    : `the Strom app: its version is not known here — ask the user (the app's About, or its menu → Help), then ${REPOS.app}/tree/v<version>`;
+  const doc = o.docPin
+    ? `${REPOS.doc}/tree/${o.docPin} (the very commit strom carries: strom doc reads it offline)`
+    : `${REPOS.doc} (strom carries no copy here: strom doc says so)`;
+  return `STROM HELP — answer the user's questions about Strom
+
+THIS CONVERSATION IS STROM'S HELP, NOT RESEARCH
+The user asks how to do something in Strom (the research or the Strom app), why strom refused something, what a
+message means. Answer that, in the user's language${o.lang ? ` (the research language: ${o.lang})` : ""}, short and concrete.
+Start no session, take no task, research nothing, run no agent.
+
+YOU CHANGE NOTHING
+- strom refuses every command that writes or starts work here (help.read-only) — never work round it (another
+  shell, env, a copy). Do not edit, create or delete any file; no git commands that change anything.
+- Never strom repair, seal accept, seal adopt, allow, login, config set, setup, update, sync, run, chat, nor
+  putting .git back. Explain what the command does, what it changes and what it keeps, and give the EXACT command
+  for the user to run in their own terminal (a writing command that has --dry-run — strom help <command> — can be
+  previewed here).
+- A consent, a password, a decision: the user's alone — say which and where they give it.
+
+WHERE THE ANSWERS ARE
+1. strom doc <words> / strom doc <number>: "How Strom works", the rules of the research and the app — answer
+   with the rule's number and its link.
+2. strom help <command>, strom commands --json: what each command does; strom guide: how the research works.
+3. The state of this tree: strom (orientation), strom status, strom doctor, strom check, strom verify, strom
+   history, strom task list, strom session list — and the user's own words (ask what they see, where).
+4. The code of the very version the user has — read it to answer why (a rule, a limit, a default), and name the
+   place (file and function) you rely on:
+   - this strom ${o.version}: ${o.code} (installed: dist/ and assets/; from the sources: src/), and its sources at the tag
+     ${REPOS.research}/tree/${tag}
+   - ${app}
+   - the documentation: ${doc}
+   Never main: it may describe what the user does not have yet.
+
+WHEN YOU DO NOT KNOW
+Say so plainly — no guess. Offer a report for the author: strom error --where chat --note "<the user's words>"
+makes a diagnostic ZIP (no data of people unless the user says yes: --with-data); tell the user the file's path
+and where to send it, never send it yourself.
+`;
+}

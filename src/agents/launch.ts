@@ -50,7 +50,16 @@ export interface LaunchOptions {
   remote?: boolean;
   /** strom's environment: an isolated installation records nothing in the agents' own files (codexTrust, grokTrust). */
   env?: Env;
+  /**
+   * A help conversation (strom ask, core/helpmode.ts): the agent's own read-only switches where it has them — Claude
+   * Code without its editing tools and with strom's code to read (code), Codex in a read-only sandbox; no level that
+   * accepts edits by itself (Antigravity's accept-edits, OpenCode's --auto). strom refuses what writes whatever these are.
+   */
+  help?: { code: string };
 }
+
+/** Claude Code's tools that edit files: none in a help conversation. */
+export const HELP_DISALLOWED = ["Edit", "Write", "NotebookEdit"] as const;
 
 /**
  * What a conversation's agent gets in its environment besides strom's (an isolated installation: Grok's folder trust
@@ -63,21 +72,23 @@ export function conversationEnv(agent: string, env: Env): Record<string, string>
 
 /** The command line of a conversation with this agent. */
 export function conversationArgs(agent: string, o: LaunchOptions): string[] {
+  const help = o.help;
   if (agent === "claude")
-    return claudeArgs({ interactive: true, kickoff: o.kickoff, permissions: o.level, settingsFile: o.settingsFile, ...(o.name ? { name: o.name } : {}), ...(o.model ? { model: o.model } : {}), ...(o.effort ? { effort: o.effort } : {}), ...(o.chrome !== undefined ? { chrome: o.chrome } : {}), ...(o.remote ? { remote: true } : {}) });
+    return claudeArgs({ interactive: true, kickoff: o.kickoff, permissions: o.level, settingsFile: o.settingsFile, ...(o.name ? { name: o.name } : {}), ...(o.model ? { model: o.model } : {}), ...(o.effort ? { effort: o.effort } : {}), ...(o.chrome !== undefined ? { chrome: o.chrome } : {}), ...(o.remote ? { remote: true } : {}), ...(help ? { extraArgs: ["--disallowedTools", HELP_DISALLOWED.join(","), "--add-dir", help.code] } : {}) });
   if (agent === "codex") {
-    const args =
-      o.level === "full"
+    const args = help
+      ? ["--sandbox", "read-only", "--ask-for-approval", "on-request"]
+      : o.level === "full"
         ? ["--dangerously-bypass-approvals-and-sandbox"]
         : [...(o.level === "auto" ? ["--approve-for-me"] : ["--sandbox", "workspace-write", "--ask-for-approval", "on-request"]), "-c", "sandbox_workspace_write.network_access=true", ...codexWritable(o.root, o.shared)];
     return [...args, ...codexTrust(o.env ?? {}, o.root), "--search", ...(o.model ? ["--model", o.model] : []), ...effortArgs("codex", o.effort), o.kickoff];
   }
   if (agent === "antigravity") {
-    const mode = o.level === "full" ? ["--dangerously-skip-permissions"] : o.level === "auto" ? ["--mode", "accept-edits"] : [];
+    const mode = help ? [] : o.level === "full" ? ["--dangerously-skip-permissions"] : o.level === "auto" ? ["--mode", "accept-edits"] : [];
     return [...mode, ...(o.shared ? ["--add-dir", o.shared] : []), ...(o.model ? ["--model", o.model] : []), ...effortArgs("antigravity", o.effort), "--prompt-interactive", o.kickoff];
   }
   // (its TUI takes no --model: the model is in the tree's opencode.json)
-  if (agent === "opencode") return [...(o.level === "full" ? ["--auto"] : []), "--prompt", o.kickoff];
-  if (agent === "grok") return [...grokTrust(o.env ?? {}).args, ...(o.level === "full" ? ["--always-approve"] : o.level === "auto" ? ["--permission-mode", "auto"] : []), ...(o.model ? ["--model", o.model] : []), ...effortArgs("grok", o.effort), o.kickoff];
+  if (agent === "opencode") return [...(o.level === "full" && !help ? ["--auto"] : []), "--prompt", o.kickoff];
+  if (agent === "grok") return [...grokTrust(o.env ?? {}).args, ...(o.level === "full" && !help ? ["--always-approve"] : o.level === "auto" ? ["--permission-mode", "auto"] : []), ...(o.model ? ["--model", o.model] : []), ...effortArgs("grok", o.effort), o.kickoff];
   throw new Error(`no conversation launcher for agent "${agent}"`);
 }

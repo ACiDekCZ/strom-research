@@ -32,6 +32,8 @@ import { browserKind, type BrowserKind } from "./chromium.ts";
 import { normalizeKinds } from "./eventkinds.ts";
 import { HANDOFF } from "./handoffs.ts";
 import { oneLineName } from "./text.ts";
+import { ASK_FROM, ERROR_CODE, type AskFrom } from "./helpmode.ts";
+import { isAppVersion } from "./stromapp.ts";
 
 export const LINK_SCHEME = "strom-research";
 
@@ -86,7 +88,7 @@ export const LINK_STORY_DOS = ["final", "keep"] as const;
 /** The research followed live: start: only its bridge started (at its last address), no window of the app opened. */
 export const LINK_LIVE_DOS = ["start"] as const;
 
-export const LINK_ACTIONS = ["send", "excerpt", "app", "open", "chat", "task", "review", "research", "new", "update", "sessions", "conflict", "story", "sync-undo", "setup", "live", "direction", "finish", "sync", "media", "archive", "seal", "experiment", "history", "fixes", "back", "places", "history-kinds", "history-align", "hypothesis", "hypotheses", "work", "book", "house"] as const;
+export const LINK_ACTIONS = ["send", "excerpt", "app", "open", "chat", "task", "review", "research", "new", "update", "sessions", "conflict", "story", "sync-undo", "setup", "live", "direction", "finish", "sync", "media", "archive", "seal", "experiment", "history", "fixes", "back", "places", "history-kinds", "history-align", "hypothesis", "hypotheses", "work", "book", "house", "ask"] as const;
 /**
  * A house (spec 030): import — a research of the person's own taken in, in the terminal (strom house import); search —
  * the history of a house of the tree asked for (the estimate and the person's yes in the terminal, strom house request).
@@ -196,6 +198,12 @@ const TRANSFER_NAME = /^strom-prenos-[A-Za-z0-9_-]{8}\.json$/;
 export const APP_TOKEN = /^[A-Za-z0-9_-]{22,43}$/;
 /** The longest name a link new suggests (the Strom app's dialog allows 120 characters). */
 export const NEW_NAME_MAX = 120;
+
+/**
+ * The longest question a link ask brings (spec 099 P2 4): one line, shown in the terminal and asked yes or no before the
+ * agent gets it — never sent unasked, whatever run.confirm says.
+ */
+export const ASK_QUESTION_MAX = 300;
 /**
  * The tree of the Strom app the person installed strom for: its mark, given to the installer by the line the app
  * shows (STROM_FROM_APP) — strom installed, that tree becomes a research as from the link new?app=. Only the mark.
@@ -256,6 +264,9 @@ export type Link =
   | { action: "media"; tree: string; sha: string }
   | { action: "book"; tree: string; id: string; do: (typeof LINK_BOOK_DOS)[number] }
   | { action: "chat"; tree: string; person?: string; research?: string }
+  // Strom's help (spec 099, strom ask): where in the app it came from, the app's version, a message's code — fixed values
+  // and shapes — and the question, the second text a link carries (shown and asked first)
+  | { action: "ask"; tree: string; from?: AskFrom; app?: string; error?: string; q?: string }
   | { action: "task"; tree: string; task: string; do?: (typeof LINK_TASK_DOS)[number] }
   | { action: "review"; tree: string; person: string; scope: (typeof LINK_SCOPES)[number] }
   | { action: "research"; tree: string; person: string; direction: (typeof LINK_DIRECTIONS)[number] }
@@ -379,6 +390,15 @@ function linkParts(text: string | undefined, scheme: string): Link {
     case "book": {
       // a book by its ID alone (B…), and what is done with it: one of fixed values
       return { action, tree: id, id: idOf(q, "id", BOOK, true)!, do: oneOf(q, "do", LINK_BOOK_DOS, "folder") };
+    }
+    case "ask": {
+      const from = q.has("from") ? oneOf(q, "from", ASK_FROM) : undefined;
+      const app = q.get("app") ?? "";
+      if (q.has("app") && !isAppVersion(app)) throw new LinkError("no version of the app named");
+      const error = (q.get("error") ?? "").toLowerCase();
+      if (q.has("error") && !ERROR_CODE.test(error)) throw new LinkError("no code of a message named");
+      const question = oneLineName(q.get("q"), ASK_QUESTION_MAX);
+      return { action, tree: id, ...(from ? { from } : {}), ...(app ? { app } : {}), ...(error ? { error } : {}), ...(question ? { q: question } : {}) };
     }
     case "chat": {
       const research = idOf(q, "research", RESEARCH, false);

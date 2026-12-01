@@ -163,6 +163,8 @@ function refusedHere(ctx: Context, root: string, link: TreeLink): { key: UIKey; 
   }
   const forAgent =
     link.action === "chat" ||
+    // Strom's help (spec 099): a conversation with the agent all the same — an archive says nothing of one
+    link.action === "ask" ||
     link.action === "review" ||
     link.action === "research" ||
     link.action === "history" ||
@@ -397,6 +399,15 @@ async function inTerminal(ctx: Context, link: TreeLink, at?: string) {
   if (named && !person) return said("ui.link.noperson", { person: named });
   const { asks, asksToStart } = await import("../cli/menu-links.ts");
   switch (link.action) {
+    case "ask": {
+      // Strom's help (spec 099): the agent costs, said and asked first; a question the link brings is shown and always
+      // asked (never sent unasked: any page can open a link), then strom ask as the person would type it
+      const what = ui(treeLang, "ui.link.what.ask", { agent });
+      const note = lines(ui(treeLang, "ui.link.cost"), link.q ? ui(treeLang, "ui.link.ask.question", { question: link.q }) : undefined);
+      const go = link.q ? await asks(ctx, treeLang, root, what, note) : await asksToStart(ctx, treeLang, root, what, note);
+      if (!go) return { text: "", data: { done: false, action: link.action, tree: root } };
+      return { text: "", data: { done: (await run(askArgs(link))) === 0, action: link.action, tree: root } };
+    }
     case "chat": {
       // one direction: its tasks only (the research's own name and ID in the first message)
       const direction = link.research ? tree.get<Research>(link.research) : undefined;
@@ -473,9 +484,11 @@ async function withoutTerminal(ctx: Context, link: TreeLink, root: string) {
   // followed live: the bridge started (or the one running), its address into the app's window — strom app --live
   if (link.action === "live" && link.do === "start") return { text: "", data: { done: startBridge(ctx, root), action: "live", do: "start", tree: root } };
   if (link.action === "live") return { text: "", data: { done: (await run(["app", "--live"], true)) === 0, action: "live", tree: root } };
-  if (link.action !== "chat" && !(link.action === "conflict" && link.do === "agent")) return undefined;
+  if (link.action !== "chat" && link.action !== "ask" && !(link.action === "conflict" && link.do === "agent")) return undefined;
   const tree = Tree.open(root, ctx.env);
   if (whereToTalk(ctx.settings.agent(tree.config).value, ctx.settings.agentWhere(), ctx.env) !== "app") return undefined;
+  // Strom's help in the agent's desktop app: a question the link brings goes through the terminal (shown, asked first)
+  if (link.action === "ask") return link.q ? undefined : { text: "", data: { done: (await run(askArgs(link), true)) === 0, action: link.action, tree: root } };
   let first: string | undefined;
   if (link.action === "conflict") {
     first = aboutConflict(root, ctx, link.id);
@@ -491,6 +504,11 @@ async function withoutTerminal(ctx: Context, link: TreeLink, root: string) {
     first = aboutPerson(tree.lang, person);
   }
   return { text: "", data: { done: (await run(["chat", ...(first ? [`--say=${first}`] : [])], true)) === 0, action: link.action, tree: root } };
+}
+
+/** strom ask as a link of the app asks for it (spec 099): its fixed values checked already, the question after --. */
+export function askArgs(link: Extract<Link, { action: "ask" }>): string[] {
+  return ["ask", ...(link.error ? ["--error", link.error] : []), ...(link.app ? ["--app", link.app] : []), ...(link.from ? ["--from", link.from] : []), ...(link.q ? ["--", link.q] : [])];
 }
 
 /** An excerpt in full: the first research here that has it. */
@@ -784,6 +802,9 @@ register(
       "strom-research://open?tree=<id> — the research's menu in a terminal.\n" +
       "strom-research://chat?tree=<id>[&person=P0012] — a conversation with the agent (strom chat; of one person: its first\n" +
       "message names only who). strom-research://task?tree=<id>&task=T0007 — the task that waits for the user, answered.\n" +
+      "strom-research://ask?tree=<id>[&from=error|dialog|doc|help|tree|research|settings|waiting|menu][&app=3.34.1]\n" +
+      "  [&error=<code>][&q=<question, one line, at most 300 characters>] — Strom's help: strom ask (the agent reads only, changes\n" +
+      "  nothing); a question is shown and asked yes or no first, never sent unasked.\n" +
       "strom-research://review?tree=<id>&person=P0012&scope=person|family|line — the person reviewed (strom review).\n" +
       "strom-research://research?tree=<id>&person=P0012&direction=ancestors|descendants — a new direction (research new).\n" +
       "strom-research://task?…&task=T0007&do=park|drop|wake — the task put aside, given up, back in the queue (the reason asked).\n" +
