@@ -600,6 +600,8 @@ export interface SourceDeletion {
   cites: DeletedCitation[];
   /** The facts whose status the citations left could not carry: as sure as they were before. */
   lowered?: { owner: string; event: string; from: Status; to: Status }[];
+  /** The names whose status the citations left could not carry (a name the research gave a status): as sure as they were. Optional. */
+  names?: { owner: string; name: { index: number; given: string; surname: string }; from: Status; to: Status }[];
   /** The tasks it ended or narrowed: each as it was, and when the deletion changed it (put back only if unchanged since). */
   tasks?: { was: Task; after: string }[];
   /** The conflicts it marked for review. */
