@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { World, hasGit } from "../helpers.ts";
+import { status } from "../../src/core/live.ts";
 
 const unix = { skip: !hasGit || process.platform === "win32", timeout: 120_000 };
 const fixtures = path.join(import.meta.dirname, "..", "fixtures", "images");
@@ -115,6 +116,12 @@ test("strom run with Claude Code's own default folder (no CLAUDE_CONFIG_DIR) sai
     assert.equal(r.json.sessions.length, 0);
     assert.match(r.json.stopped, /jednou spustit claude a přihlásit se/u);
     assert.deepEqual(calls(), ["auth status"], "no session started");
+    // what it found noted for the bridge, which only reads it (agent.login)
+    const shown = status(w.cwd, { ...process.env, ...w.env } as Record<string, string>) as { login?: { loggedIn: boolean; by: string; at: string }; features: string[] };
+    assert.equal(shown.login?.loggedIn, false);
+    assert.equal(shown.login?.by, "run");
+    assert.ok(shown.features.includes("agent.login"));
+    assert.deepEqual(calls(), ["auth status"], "the bridge never asks claude auth status");
   } finally {
     w.cleanup();
   }
@@ -129,7 +136,9 @@ test("strom doctor: Claude Code in the terminal logged in said in a line of its 
     const w = new World();
     try {
       await w.withTree();
-      claudeStandIn(w, login);
+      const calls = claudeStandIn(w, login);
+      const env = { ...process.env, ...w.env } as Record<string, string>;
+      assert.equal((status(w.cwd, env) as { login?: unknown }).login, undefined, "nothing said before anybody asked");
       const d = await w.run(["doctor", "--json"]);
       assert.ok(d.json?.checks, d.out + d.err);
       const line = d.json.checks.find((c: { name: string }) => c.name === "login");
@@ -141,6 +150,15 @@ test("strom doctor: Claude Code in the terminal logged in said in a line of its 
         assert.match(text.out, /Claude Code v terminálu není přihlášený/u);
       }
       if (login === "in") assert.equal(line.detail, "Claude Code v terminálu přihlášen");
+      // the bridge reads what strom doctor found, with its time — an answer that told nothing: nothing noted
+      const asked = calls().length;
+      const shown = (status(w.cwd, env) as { login?: { loggedIn: boolean; by: string; at: string } }).login;
+      if (want) {
+        assert.equal(shown?.loggedIn, login === "in");
+        assert.equal(shown?.by, "doctor");
+        assert.ok(!Number.isNaN(Date.parse(shown!.at)), `a time: ${shown?.at}`);
+      } else assert.equal(shown, undefined);
+      assert.equal(calls().length, asked, "the bridge never asks claude auth status");
     } finally {
       w.cleanup();
     }

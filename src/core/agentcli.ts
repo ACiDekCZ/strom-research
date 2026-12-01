@@ -87,5 +87,5 @@ export function agentLoggedOut(env: Env, command: string): StromError {
  */
 export function requireClaudeLogin(agent: string, env: Env, command: string): void {
   if (agent !== "claude" || cliMissing(agent, env)) return;
-  if (claudeLoggedIn(env) === false) throw agentLoggedOut(env, command);
+  if (claudeLoggedIn(env, "claude", "read") === false) throw agentLoggedOut(env, command);
 }

@@ -536,7 +536,7 @@ function diagnoseInto(
       // (not in an archive: that line is not shown there, so nothing of the agent is started for it)
       if (chosen === "claude" && other.cli && !ctx.archiveHere()) {
         const env = withoutAgentMarks(ctx.env);
-        const loggedIn = timed("doctor.login", () => claudeLoggedIn(env));
+        const loggedIn = timed("doctor.login", () => claudeLoggedIn(env, "claude", "doctor"));
         if (loggedIn === true) add("login", "ok", t("ui.doc.login.ok"));
         else if (loggedIn === false) add("login", "warn", t("ui.doc.login.no"), t("ui.doc.login.fix", { command: claudeLoginCommand(env) }));
       }
