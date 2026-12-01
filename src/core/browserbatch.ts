@@ -198,15 +198,15 @@ export interface BatchChoice {
 
 /**
  * Batch or one at a time (K6.2) — strom's alone. One at a time, as ever, with no trial: an agent other than Claude
- * Code or --full given here (strom media save batches a range in a row with --full too, its scripts from --next-batch —
- * 1130), fewer than BATCH_MIN images (a gap between them changes nothing: each page is known), browser.tileWait
+ * Code (--full changes nothing here: strom media save batches a range in a row with it too, its scripts from
+ * --next-batch — 1130), fewer than BATCH_MIN images (a gap between them changes nothing: each page is known), browser.tileWait
  * (a tab drawn slowly), a host whose pages did not open in a frame, a browser of the agent's that gives no answer to
  * strom, no session. A trial first, one at a time: the book's first image in this session (no save of it went
  * through since the session began), the host's problem or its slowing down not yet followed by BATCH_RECOVER in a row.
  */
-export function batchChoice(root: string, o: { host: string; recordset: string; ns: number[]; session?: Pick<Session, "started">; claude: boolean; full?: boolean; tileWait?: boolean; netDir?: string; now?: number }): BatchChoice {
+export function batchChoice(root: string, o: { host: string; recordset: string; ns: number[]; session?: Pick<Session, "started">; claude: boolean; tileWait?: boolean; netDir?: string; now?: number }): BatchChoice {
   const now = o.now ?? Date.now();
-  if (!o.claude || o.full) return { batch: false, why: "tool" };
+  if (!o.claude) return { batch: false, why: "tool" };
   // a range, or ranges with gaps between them (1-5,62-66): each image's page is known (given, or from one address with
   // a mark), so a gap changes nothing for a batch (1130) — only fewer than the first step go one at a time
   if (o.ns.length < BATCH_MIN) return { batch: false, why: "few" };
