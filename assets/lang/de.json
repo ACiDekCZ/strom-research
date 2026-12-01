@@ -1912,7 +1912,7 @@
   "ui.diary.q.negative": "nichts gefunden",
   "ui.diary.q.partial": "teilweise gefunden",
   "ui.diary.q.inconclusive": "unentschieden",
-  "ui.diary.persons": "Neue Personen: {names}",
+  "ui.diary.persons": "Zum Stammbaum hinzugefügt: {names}",
   "ui.diary.facts": "Neue Angaben:",
   "ui.diary.result": "Ergebnis: {what}",
   "ui.diary.result.found": "gefunden",

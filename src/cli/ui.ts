@@ -1795,7 +1795,7 @@ export const UI = {
   "ui.diary.q.negative": "nothing found",
   "ui.diary.q.partial": "partly found",
   "ui.diary.q.inconclusive": "inconclusive",
-  "ui.diary.persons": "New people: {names}",
+  "ui.diary.persons": "Added to the tree: {names}",
   "ui.diary.facts": "New facts:",
   "ui.diary.result": "Result: {what}",
   "ui.diary.result.found": "found",

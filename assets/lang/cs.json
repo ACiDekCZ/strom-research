@@ -1912,7 +1912,7 @@
   "ui.diary.q.negative": "nic nenalezeno",
   "ui.diary.q.partial": "nalezeno zčásti",
   "ui.diary.q.inconclusive": "nerozhodnuto",
-  "ui.diary.persons": "Nové osoby: {names}",
+  "ui.diary.persons": "Přidáno do stromu: {names}",
   "ui.diary.facts": "Nové údaje:",
   "ui.diary.result": "Výsledek: {what}",
   "ui.diary.result.found": "nalezeno",
