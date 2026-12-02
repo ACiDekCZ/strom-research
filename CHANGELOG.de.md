@@ -15,33 +15,41 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   Liste der Häuser nennt bei jedem Haus den Stand seiner Erzählung und seines Aussehens – freigegeben, ein Entwurf,
   nicht bekannt oder eine Aufgabe unterwegs – für die Strom-App (auch `strom house list --json`). Das Ergebnis einer
   Sitzung im Tagebuch ist, was ihre Suchen sagen, die hinzugefügten Personen für sich: „Zum Stammbaum hinzugefügt: …“.
-- **Ein Gerät wie der Computer:** ein über die Strom-App verbundenes Telefon oder Tablet arbeitet mit den Häusern und
-  legt eine Aufgabe zurück, gibt sie auf oder holt sie zurück, wie der Computer. Ein Lauf lässt sich sofort beenden –
-  der Agent schreibt auf, was er gefunden hat – vom Computer wie von einem Gerät, nicht erst nach seiner Aufgabe. Ein
-  über die alte Telefonseite gekoppeltes Telefon sendet die Fotos, die es hält, und sagt, dass es sich jetzt über die
-  Strom-App verbindet. Die App für die Geräte wird erneuert, sobald eine neue Strom-App erscheint, nicht erst einmal am
-  Tag.
+- **Die Strom-App und die Geräte:** ein über die Strom-App verbundenes Telefon oder Tablet arbeitet mit den Häusern und
+  legt eine Aufgabe zurück, gibt sie auf oder holt sie zurück, wie der Computer; ein Lauf lässt sich sofort beenden –
+  der Agent schreibt auf, was er gefunden hat – von beiden aus, nicht erst nach seiner Aufgabe. Ein über die alte
+  Telefonseite gekoppeltes Telefon sendet die Fotos, die es hält, und wechselt in die Strom-App, deren Kopie für die
+  Geräte erneuert wird, sobald eine neue Strom-App erscheint. Die Brücke (`strom live`) kostet in Ruhe fast nichts und
+  endet nach 2 Stunden ohne Arbeit von selbst (`live.idleMinutes`, standardmäßig 120); eine Aufgabe, kurz nach einem
+  Commit geschrieben, und Entscheidungen zu den Befunden der Prüfung des Stammbaums zeigt die App sofort. „Angaben
+  prüfen“ liest auch den Namen einer Person mit dem Eintrag der Geburt oder Taufe; noch einmal ohne neue Quellen
+  gewünscht, legt es nichts an (`strom verify facts --again` liest sie wieder).
 - **Der Stammbaum einer Person in einer Datei:** `strom export gedcom --person <wer> --out <Datei>` schreibt den
   Ausschnitt „Stammbaum einer Person“ der Strom-App – Vorfahren, Nachkommen, Geschwister, die Nachkommen der Vorfahren
   bis `--depth`, Partner –, geöffnet bei der Person, außerhalb der Forschung und an nichts von ihr gebunden; die
   Lebenden geschützt, `--for-self` behält den Haushalt der Person vollständig. `--living omit` (auch die Einstellung
   `gedcom.living omit`) lässt die Lebenden ganz weg, wie „Lebende weglassen“ in der Strom-App; der Export sagt, wie
   viele Lebende jede Datei enthält und wie.
-- **Das ganze Buch eines Archivs:** wo ein Archiv das ganze Buch auf einmal anbietet (ein ZIP, nach der Anmeldung),
-  sagen `strom task books`, Was wartet und die Strom-App, wie man es bekommt, sonst Bild für Bild. Ein Schalter für
-  jedes Buch eines Archivs, „das ganze Buch zum Herunterladen gibt es / gibt es nicht“, gehört allein dem Menschen
-  (`strom task books whole`); das ZIP eines ganzen Buches, in den Ordner eines Buches im Eingang gespeichert, wird
-  sicher entpackt und seine Bilder werden nach ihren Namen nummeriert.
+- **Von Hand gespeicherte Bilder:** warten Bilder darauf, von Hand gespeichert zu werden, nennt strom den einen Schritt,
+  nach dem der Agent sie selbst speichern könnte (die Browser-Erweiterung, die Berechtigung oder ein anderer Agent), in
+  Was wartet, `strom doctor` und der Strom-App; der Bilderbereich über den Browser des Agenten entfällt: Stapel
+  speichern die Bilder. Wo ein Archiv das ganze Buch auf einmal anbietet (ein ZIP, nach der Anmeldung), sagen `strom
+  task books`, Was wartet und die Strom-App, wie man es bekommt; ob ein Buch ganz herunterzuladen ist, schaltet allein
+  der Mensch (`strom task books whole`), und sein ZIP im Ordner des Buches im Eingang wird sicher entpackt. Unter
+  Windows nimmt strom, was der Browser gespeichert hat, aus dem Download-Ordner, den das System nennt;
+  `browser.downloads` stellt nur ein Mensch ein.
+- **Bilder zu schwach zum Lesen:** ist die Kopie eines Bildes zu schwach für einen Eintrag, vergrößert der Agent den
+  Eintrag selbst in seinem Browser und speichert nur diesen Ausschnitt, so scharf wie das Bild des Archivs (`strom media
+  save --crop`), bevor er um einen schärferen Scan bittet. Das Warten auf Bilder, die die Forschung schon hat, wartet
+  auf eine schärfere Kopie und wird durch eine neue Kopie oder einen Ausschnitt geweckt – aus dem Eingang, der Strom-App
+  oder dem Browser des Agenten; von einer älteren Version hängen gelassene Aufgaben werden einmal von selbst korrigiert,
+  nach einer Sicherung. Im Namen einer Datei ist eine Zahl, die in jedem Namen des Ordners gleich ist (eine Signatur,
+  eine Inventarnummer, die Jahre), nie die Nummer des Bildes, und ein Zähler mit Nullen am Ende hat Vorrang:
+  `…_sign_323_inv_…_1784_…_0297.jpg` ist Bild 297.
 - **Die Hilfe von Strom im Gespräch:** `strom ask` öffnet ein Gespräch mit dem eigenen Agenten, der Fragen zu Strom aus
   der Dokumentation, die strom mitbringt, der Hilfe der Befehle, dem Stand des Stammbaums und dem Code der installierten
   Version beantwortet – und nichts ändert. Ein Fehler ohne eigenen Weg weiter bietet `strom ask --error <Code>` an;
   `strom doc <Code>` sagt, was eine Meldung bedeutet, was zu tun ist und welche Regeln dazu gelten.
-- **Von Hand gespeicherte Bilder:** warten Bilder darauf, von Hand gespeichert zu werden, nennt strom den einen Schritt,
-  nach dem der Agent sie selbst speichern könnte (die Browser-Erweiterung, die Berechtigung oder ein anderer Agent), in
-  Was wartet, `strom doctor` und der Strom-App. Der Bilderbereich über den Browser des Agenten entfällt: Stapel
-  speichern die Bilder. Unter Windows nimmt strom, was der Browser gespeichert hat, aus dem Download-Ordner, den das
-  System nennt, und `strom doctor` sagt, woher die Bilder genommen werden; `browser.downloads` stellt nur ein Mensch
-  ein.
 - **Archive:** die Archive des tschechischen und des slowakischen Staates auf gov.cz jedes für sich – der Eintrag eines
   Archivs enthält nie die Bücher eines anderen. Die Seiten der Martin-Opitz-Bibliothek werden einzeln und langsam
   geöffnet, wie ihre Antwort vom 30. November es erbittet, und die Antwort wird mit ihrem Permalink zitiert. ARchiv
