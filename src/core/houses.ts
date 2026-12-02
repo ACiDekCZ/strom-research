@@ -287,7 +287,7 @@ export interface HouseRow {
   work?: HouseWork;
   question?: { id: string; text: string };
   materials: string[];
-  /** Its story and its look in short (spec 145 T12, feature houses.story-state): GET /houses, strom house list --json. */
+  /** Its story and its look in short (spec 145 T12, feature house.storyState): GET /houses, strom house list --json. */
   story?: HouseStoryState;
   look?: HouseLookState;
 }
@@ -864,7 +864,7 @@ export function listRow(row: HouseRow): Record<string, unknown> {
     ...workOut(row.work),
     ...(row.question ? { question: row.question } : {}),
     summary: houseSummary(row),
-    // spec 145 T12 (feature houses.story-state): a house of the tree's facts alone has no record, so none of either
+    // spec 145 T12 (feature house.storyState): a house of the tree's facts alone has no record, so none of either
     story: row.story ?? { status: null },
     look: row.look ?? { status: null },
   };
