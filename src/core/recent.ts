@@ -15,9 +15,12 @@ export const RECENT_IDS = 50;
 /** The window /status says. */
 export const RECENT_HOURS = 24;
 /**
- * How long a summary is taken as it is at most while the research does not change: it changes only when the oldest
- * commit of the window leaves it (worked out again at that moment, K063), else once in an hour all the same.
+ * While the research does not change, the summary changes only when the oldest commit of its window leaves it: worked
+ * out again then (K063), but never sooner than RECENT_SOONEST_MS after the last time (a research at work a day ago
+ * has a commit leaving every minute: measured 26 times in half an hour, four gits each), and once in RECENT_AGAIN_MS
+ * all the same. A new commit works it out at once.
  */
+const RECENT_SOONEST_MS = 30 * 60_000;
 const RECENT_AGAIN_MS = 60 * 60_000;
 
 export interface RecentAdded {
@@ -50,9 +53,10 @@ export async function recentChanges(root: string, env: Env, hours = RECENT_HOURS
 }
 
 /** The summary, and when the oldest commit of its window leaves it (none in the window: never, until a new commit). */
-async function recentWorkedOut(root: string, env: Env, hours: number, now: number): Promise<{ recent: Recent; leaves: number } | undefined> {
-  const tip = await runGitLater(root, ["rev-parse", "--verify", "-q", "HEAD"]);
-  const head = tip.status === 0 ? tip.stdout.trim() : "";
+async function recentWorkedOut(root: string, env: Env, hours: number, now: number, known?: string): Promise<{ recent: Recent; leaves: number } | undefined> {
+  // the bridge knows its commit (core/headwatch.ts): git is not asked it again
+  const tip = known ? undefined : await runGitLater(root, ["rev-parse", "--verify", "-q", "HEAD"]);
+  const head = known ?? (tip?.status === 0 ? tip.stdout.trim() : "");
   if (!head) return undefined;
   const since = new Date(now - hours * 3_600_000).toISOString();
   // the history of one research is a line; --first-parent keeps it one should it ever hold a merge
@@ -112,11 +116,13 @@ const kept = new Map<string, { value?: Recent; leaves?: number; asking?: boolean
 export function recentNow(root: string, env: Env, head: string, now = Date.now()): Recent | undefined {
   let k = kept.get(root);
   if (!k) kept.set(root, (k = {}));
-  const fresh = k.value && k.value.head === head && now < Math.min(k.leaves ?? 0, Date.parse(k.value.at) + RECENT_AGAIN_MS);
+  const at = k.value ? Date.parse(k.value.at) : 0;
+  const next = Math.min(Math.max(k.leaves ?? 0, at + RECENT_SOONEST_MS), at + RECENT_AGAIN_MS);
+  const fresh = k.value && k.value.head === head && now < next;
   if (!fresh && !k.asking && head) {
     k.asking = true;
     const entry = k;
-    recentWorkedOut(root, env, RECENT_HOURS, now)
+    recentWorkedOut(root, env, RECENT_HOURS, now, head)
       .then(
         (v) => {
           if (!v) return;
