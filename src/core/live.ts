@@ -1173,6 +1173,9 @@ import { askRunStop, RUN_ID } from "./runstate.ts";
 import { runTakers } from "./linerun.ts";
 import { counted } from "../cli/format.ts";
 import { AppReadings, appReadSpend, readAccepts, statusReads, type ReadingsSeen } from "./live-read.ts";
+import { readsDir } from "./document.ts";
+import { CODEX_HOOKS } from "./codexhook.ts";
+import { codexConfigFile } from "../agents/effort.ts";
 import { AppSorts } from "./live-sort.ts";
 import { appSortSpend, statusSorts } from "./sort.ts";
 import { readAgainAll } from "./sourceread.ts";
@@ -3726,7 +3729,10 @@ export function status(root: string, env: Env, version?: string, seen?: Readings
  * inbox and the browsers' extensions (Claude in Chrome).
  */
 export function statusWatch(root: string, env: Env, made?: Record<string, unknown>): string[] {
-  const out = [".strom/sync", ".strom/sorts", ".strom/batches", "quality/dismissed.json"].map((p) => path.join(root, ...p.split("/")));
+  // the app's sends, sorts and batches, its readings (their states and what they spent), the tree check's reports, an
+  // older strom's run lock, the person's "not an error"
+  const out = [".strom/sync", ".strom/sorts", ".strom/batches", ".strom/run.lock", "quality/dismissed.json", "quality/health"].map((p) => path.join(root, ...p.split("/")));
+  out.push(readsDir(root));
   const data = path.join(root, "data");
   out.push(data);
   try {
@@ -3747,7 +3753,13 @@ export function statusWatch(root: string, env: Env, made?: Record<string, unknow
   }
   const books = (made?.books as { list?: { folder?: unknown }[] } | undefined)?.list ?? [];
   if (shared) for (const b of books) if (typeof b.folder === "string" && b.folder) out.push(path.join(shared, "inbox", b.folder));
-  if ((made?.agent as { id?: unknown } | undefined)?.id === "claude") out.push(...claudeInChromeWatch(env));
+  const agent = (made?.agent as { id?: unknown } | undefined)?.id;
+  if (agent === "claude") out.push(...claudeInChromeWatch(env));
+  // Codex's browser: its hooks here confirmed in its config.toml, its browser plugin's skill in its cache
+  if (agent === "codex") {
+    const config = codexConfigFile(env);
+    out.push(path.join(root, CODEX_HOOKS), config, path.join(path.dirname(config), "plugins", "cache"));
+  }
   return [...new Set(out)];
 }
 
@@ -4110,7 +4122,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     env,
     git: gitProgram() ?? "git",
     head: () => headWatch.now().then((t) => t.head),
-    atWork: () => JSON.stringify(liveWorkers(root)) + holdsStamp(root, holdsShared),
+    // an older strom's run holding its lock: alive or not (its process ended without taking the lock away: no file says so)
+    atWork: () => JSON.stringify(liveWorkers(root)) + holdsStamp(root, holdsShared) + (liveHolder(path.join(root, ".strom", "run.lock")) ? "|run" : ""),
     stateNow: () => [now().slice(0, 10), stamp(path.join(root, TREE_FILE)), stamp(configFile(env)), stamp(path.join(root, ...OFFLINE_FILE.split("/"))), historyRevs.get(root)?.rev ?? "", JSON.stringify(agentsHere(env)), diskVersion(env)?.version ?? ""].join("|"),
     known: () => historyRevKnown(root),
     inline: (version, key) => statusMade(root, env, version, reads.seen, key, Date.now(), watchedHere),

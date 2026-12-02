@@ -9,6 +9,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { StatusKeeper, splitStatus, stampPaths, STATUS_OLD_MS, type StatusMade } from "../../src/core/livestatus.ts";
+import { statusWatch } from "../../src/core/live.ts";
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), "strom-quiet Lhoták "));
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -109,6 +110,22 @@ test("how long it took is kept for the bridge's log: counted, the last and the l
     assert.deepEqual(keeper.takeTimes(), { count: 0 }, "taken: counted anew");
   } finally {
     keeper.end();
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("what /status is made of beside its key, watched by stat: the app's sends and readings, the tree check, the phone, the agent's browser (Codex: its hooks and plugins)", () => {
+  const root = tmp();
+  const config = path.join(root, "nastavení");
+  const env = { HOME: path.join(root, "home"), STROM_CONFIG_DIR: config, CODEX_HOME: path.join(root, "codex") };
+  try {
+    const at = (p: string) => path.join(root, ...p.split("/"));
+    const watched = statusWatch(root, env, { agent: { id: "codex" } });
+    for (const p of [".strom/sync", ".strom/reads", ".strom/sorts", ".strom/run.lock", "quality/health", "quality/dismissed.json", "data", ".codex/hooks.json"]) assert.ok(watched.includes(at(p)), p);
+    for (const f of ["phone.json", "phones.json", "agent-login.json", "archives.json"]) assert.ok(watched.includes(path.join(config, f)), f);
+    assert.ok(watched.some((p) => p.endsWith("config.toml")), "Codex's config.toml");
+    assert.ok(!statusWatch(root, env, { agent: { id: "claude" } }).some((p) => p.endsWith("config.toml")), "another agent: not Codex's");
+  } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
