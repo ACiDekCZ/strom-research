@@ -489,7 +489,31 @@ the archive's viewer zoomed in, or at its full resolution.
   copy with `--discard`. It asks a person only when it cannot tell, never by a task's wait. The brief lists such files
   at the book. A task that waits for them (kind **other**) can be returned to the agent
   ([R6.7.3](R6-awaiting-action.md#R6.7.3)).
+- **From research 1.40.0 (the entry sharper):**
+  - `strom media save … --crop x,y,w,h` saves only the entry: the agent's browser zooms the archive's viewer in on
+    that place and saves it as sharp as the archive has it (at most 2,400 px on the long side). It is registered at
+    once as a part of the image; nothing is put aside or confirmed. The place is given in fractions of the registered
+    image or in its pixels, as `strom media view --crop` takes it, and is at most a quarter of the page, so the
+    archive is asked only for the tiles of that place, never for a whole page at full resolution. An entry across
+    both pages of a spread: one part for each page;
+  - a whole image saved through the browser stops at 2,000 px on the long side. For a weak scan of an archive the
+    agent's browser goes to, the brief and `strom media view` therefore offer `--crop`, and the agent asks the person
+    for a sharper scan only once its browser could not do it (a check of a person, the archive stopped it, the viewer
+    gave no sharper part). Before that, `strom task wait --images` on such images is refused with the command to use
+    instead ([R6.2](R6-awaiting-action.md#R6.2));
+  - `strom task wait --images` on images already registered waits for a sharper copy of them: they count as missing
+    until a new copy or a part comes, and the task never looks finished while nothing came. In a range only partly
+    registered, the registered images count as saved; `--again` waits for a sharper copy of them too;
+  - a new copy of such an image is taken without a decision from wherever it comes: the task's folder in the inbox,
+    the Strom app (no replacement asked, nothing withdrawn) or the agent's browser. A part zoomed in is registered as
+    a part of the image, another file as a copy beside it (the sharpest is the image). The same file once more
+    registers nothing and returns the task to the agent with the note that nothing sharper came;
+  - tasks that waited this way before 1.40.0 are set right once, when the research is opened with the new version:
+    a task waiting for images that were all registered before it began to wait now waits for a sharper copy of them;
+    a task whose images came meanwhile without waking it returns to the queue. The person's own entries stay as they
+    are.
 
+<!-- zdroj: research:1202 src/commands/media.ts media save --crop (CROP_MAX_AREA 0.25, VIEWER_PART_PX 2400, SaveRecord.part), takeFiles againWanted (partOf / kopie vedle, bez .other-than), takeNumbered (again: bez waiting.image-exists, nic nestaženo), wakeWaiting same · src/commands/tasks.ts task wait sharperAsked (awaits.again, --again), refuseSharperWait (task.wait-sharper-own) · src/core/views.ts SHARPER_SCAN · src/brief/brief.ts saveAgainFor · src/core/sharperwaitfix.ts (jednou při otevření) · karta dirigent:prace/1202-vyzkum-ostrejsi-snimek -->
 <!-- zdroj: research:e8ab80d0, 6978b6f9 src/commands/media.ts media renumber (renumbersOf: M…=n, B…:n=n, media.renumber.arg; renumberClash: scanLikeness same → kopie, media.renumber.other-scan; renumberLeft, renumberLeftLine; putMany op media.renumber; Media.renumbered from/to/at/reason; fetched, calibration jen ve výpisu; undo řádek; --reason povinný reason.missing; --url/--page jen s jedním), media show (řádek renumbered), media retract (popis a hint: cites --move-to, jinak renumber a --media-remove) · assets/lang/cs.json ui.help.cmd.media.renumber, log.media.renumber · strom help media renumber · CHANGELOG.cs.md 1.38.0 (5651cc28) -->
 <!-- zdroj: research:6651b60b src/commands/media.ts media save --again, againPending, settleAgain · src/core/media.ts findImage (nejvíc pixelů, ne část) · src/core/browser.ts SaveRecord.again · strom help media save (--again) · dirigent:prace/1114-vyzkum-z-hlidani-2/vysledek-sub1.md (A2, otevřené: výřez ne; citace na M… zůstávají) · CHANGELOG.cs.md 1.33.0 · 1.37.0: research:66ef4451 (--again převzato hned, bez media aside --take) · a2fe388d src/core/media.ts rankCopies (jméno snímku obrazovky, poměr stran > 15 %), src/commands/media.ts media cites --move-to (výřez jen u téhož skenu, jinak příkazy) · d93be067 (PNG vedle JPEG; savedProperly: stahovač nebo jméno strom-…) · 0c7ed4d3 · strom help media cites · CHANGELOG.cs.md 1.37.0· 1.39.0: research:165dd211 src/commands/media.ts asideLine, asideOtherWay („Yours to decide — the user's only when you cannot tell (never a strom task wait for it)“), media aside (help), resolveTarget (soubor odložený pro media view) · src/brief/brief.ts asideBookLine · src/core/retry.ts retryOf (aside, retry.aside) · CHANGELOG.cs.md 1.39.0 (o odložené ostřejší kopii rozhodne sám) -->
 

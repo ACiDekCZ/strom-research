@@ -1076,6 +1076,7 @@ import { settleReaders } from "./readerfix.ts";
 import { settleProven } from "./provenfix.ts";
 import { settleHeldProposals, settleOrigins } from "./originfix.ts";
 import { settleClips } from "./clipmerge.ts";
+import { settleSharperWaits } from "./sharperwaitfix.ts";
 import { settleNotes } from "./notefix.ts";
 import { PROFILES } from "../agents/profiles.ts";
 import { ui } from "../cli/ui.ts";
@@ -3960,6 +3961,13 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     if (done) noteLive(root, `notes a send of the app wrote to a fact alike: ${counted(done.notes, "note")} of ${counted(done.facts, "fact")} set right, ${counted(done.left.length, "fact")} changed since, left as they are${done.left.length ? ` (${done.left.join(", ")}; asked of the person: ${done.asked.join(", ")})` : ""}${done.backup ? `; backed up first: ${done.backup.path}` : ""}`);
   } catch (e) {
     noteLive(root, `the notes a send of the app wrote to a fact alike not set right now: ${errorText(e)}`);
+  }
+  // the waits for images registered already an older strom wrote as for images missing (before 1.40.0): set right once
+  try {
+    const done = settleSharperWaits(Tree.open(root, env));
+    if (done) noteLive(root, `waits for images registered already: ${counted(done.again.length, "task")} waiting for a sharper copy${done.again.length ? ` (${done.again.join(", ")})` : ""}, ${counted(done.woken.length, "task")} back in the queue${done.woken.length ? ` (${done.woken.join(", ")})` : ""}${done.backup ? `; backed up first: ${done.backup.path}` : ""}`);
+  } catch (e) {
+    noteLive(root, `the waits for images registered already not set right now: ${errorText(e)}`);
   }
   // the phone connection on and its server gone (the computer started again): started again beside the bridge
   try {

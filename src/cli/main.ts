@@ -30,6 +30,7 @@ import { settleReaders } from "../core/readerfix.ts";
 import { settleProven } from "../core/provenfix.ts";
 import { settleHeldProposals, settleOrigins } from "../core/originfix.ts";
 import { settleClips } from "../core/clipmerge.ts";
+import { settleSharperWaits } from "../core/sharperwaitfix.ts";
 import { settleNotes } from "../core/notefix.ts";
 import { liveRunning, reviveLive, startLive } from "../core/live.ts";
 import { revivePhone } from "../core/phone.ts";
@@ -513,6 +514,14 @@ async function mainOf(argv: string[], io: IO, env: Env, cwd: string): Promise<nu
         // …and the notes a send of the Strom app wrote to a fact alike (before 1.34.0): set right once (one commit)
         try {
           const done = settleNotes(Tree.open(k.root, env), last ? { from: last } : {});
+          if (done?.backup) io.stderr(`${backupSaid(ctx, done.backup)}\n`);
+        } catch {
+          // another computer's seal, a tree at work: its bridge's start sets them right
+        }
+        // …and the waits for images registered already an older strom wrote as for images missing (before 1.40.0): waiting
+        // for a sharper copy of them, or back in the queue where a copy came meanwhile (once, one commit, backed up first)
+        try {
+          const done = settleSharperWaits(Tree.open(k.root, env), last ? { from: last } : {});
           if (done?.backup) io.stderr(`${backupSaid(ctx, done.backup)}\n`);
         } catch {
           // another computer's seal, a tree at work: its bridge's start sets them right
