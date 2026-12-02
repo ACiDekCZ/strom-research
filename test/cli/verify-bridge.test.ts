@@ -175,8 +175,10 @@ test("the bridge: /verify (dry, records, the place in the queue), /verify/bulk, 
     assert.equal(dry.body.position, undefined);
     assert.equal(dry.body.head, dry.body.parent);
     const birth = dry.body.facts.find((x: { fact: string }) => x.fact === f.josefBirth);
-    assert.deepEqual(birth, { fact: f.josefBirth, kind: "BIRT", how: "read", record: { source: "S0001", title: "Křest Josefa Lhotáka 1850".normalize("NFC"), page: "fol. 1" } });
-    assert.equal(dry.body.facts.length, 3, "his own and his marriage's");
+    assert.deepEqual(birth, { fact: f.josefBirth, kind: "BIRT", how: "read", record: { source: "S0001", title: "Křest Josefa Lhotáka 1850".normalize("NFC"), page: "fol. 1" }, with: "P0002.N" });
+    assert.equal(dry.body.facts.length, 4, "his name (spec 066 K7.1), his own and his marriage's");
+    assert.deepEqual(dry.body.facts[0], { fact: "P0002.N", kind: "NAME", how: "read", record: { source: "S0001", title: "Křest Josefa Lhotáka 1850".normalize("NFC"), page: "fol. 1" }, with: f.josefBirth }, "read in his baptism's entry");
+    assert.deepEqual(dry.body.left, []);
     const search = await post("verify", { fact: f.janBirth.toLowerCase(), dry: true });
     assert.equal(search.status, 200, JSON.stringify(search.body));
     assert.deepEqual(search.body.facts, [{ fact: f.janBirth, kind: "BIRT", how: "search", record: { source: "S0004", title: "Index křtů Lhota" } }]);
@@ -212,7 +214,7 @@ test("the bridge: /verify (dry, records, the place in the queue), /verify/bulk, 
     assert.equal(again.status, 200, JSON.stringify(again.body));
     assert.equal(again.body.task, asked.body.task, "the task holding it first, nothing doubled");
     assert.equal(verifyTasks(w).filter((t) => t.state === "open").length, count);
-    assert.equal((await request(`${info.url}/status`)).body.verify.asked, 3);
+    assert.equal((await request(`${info.url}/status`)).body.verify.asked, 4, "his name (spec 066 K7.1), his two facts, the marriage");
 
     // —— /facts/confirm ——
     for (const bad of [{}, { fact: f.marriage }, { fact: "X1", confirm: true }, { fact: f.marriage, confirm: "yes" }, { fact: f.marriage, confirm: true, at: 1 }, "x"]) {
@@ -300,12 +302,12 @@ test("N1, P2: the bridge's /verify of someone with many facts — the tasks made
     const post = (what: string, body: unknown) => request(`${info.url}/${what}`, "POST", body);
     const dry = await post("verify", { person: "P0001", dry: true });
     assert.equal(dry.status, 200, JSON.stringify(dry.body));
-    assert.equal(dry.body.facts.length, 18);
+    assert.equal(dry.body.facts.length, 19, "the facts and the name (spec 066 K7.1)");
     const asked = await post("verify", { person: "P0001" });
     assert.equal(asked.status, 200, JSON.stringify(asked.body));
     assert.notEqual(asked.body.head, asked.body.parent);
     const made = (asked.body.tasks as { task: string }[]).map((t) => open(w).get<Task>(t.task)!);
-    assert.equal(made.flatMap((t) => t.where).length, 18, "every fact in a task");
+    assert.equal(made.flatMap((t) => t.where).length, 19, "every fact and the name in a task");
     for (const t of made) assert.ok([...t.what].length <= 200, t.what);
     // P2: asked for again (a double click): nothing written, the same answer
     const again = await post("verify", { person: "P0001" });

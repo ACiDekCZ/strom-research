@@ -2,6 +2,7 @@
 // look at. Apart from core/verify.ts so that the queue (core/queue.ts) and the record sets of a task (core/frontier.ts)
 // read them without the verification's own imports.
 
+import { createHash } from "node:crypto";
 import type { Citation, Event, FactConfirmed, FactVerified, Family, Name, Person, RecordSet, Source, Status, Task } from "./model.ts";
 import type { Tree } from "./tree.ts";
 import { provesIt } from "./evidence.ts";
@@ -69,6 +70,19 @@ export interface Checked {
   event?: Event;
   /** The name itself; none for a fact. */
   name?: Name;
+}
+
+/**
+ * The value of what is verified, in short (FactVerified.mark, spec 066 K7.5): a fact's kind, date, place, house and
+ * value; a name's given name and surname (NFC) — another one since the verification: not seen, verified again.
+ */
+export function verifyMark(item: Pick<Checked, "kind" | "event" | "name">): string {
+  const e = item.event;
+  const parts = e ? [e.kind, e.date ?? "", e.place ?? "", e.house ?? "", e.value ?? ""] : ["NAME", item.name?.given ?? "", item.name?.surname ?? ""];
+  return createHash("sha256")
+    .update(JSON.stringify(parts.map((x) => x.normalize("NFC"))))
+    .digest("hex")
+    .slice(0, 16);
 }
 
 /** A fact as verified. */
@@ -153,6 +167,14 @@ export function taskFacts(tree: Tree, t: Pick<Task, "where" | "subject">): { eve
 /** The sources whose original the fact cites with primary information (core/evidence.ts provesIt), sorted. */
 export function originalCites(tree: Tree, e: Pick<Event, "citations">): string[] {
   return [...new Set(e.citations.filter((c) => provesIt(tree, c)).map((c) => c.source))].sort();
+}
+
+/** The kinds of facts whose record names the person as at their birth: the name of their identity is read with them. */
+export const NAMED_AT_BIRTH: ReadonlySet<string> = new Set(["BIRT", "CHR", "BAPM"]);
+
+/** The originals the births and baptisms of a person cite (not taken back): the entry that names them too (spec 066 K7.1). */
+export function birthOriginals(tree: Tree, p: Person): Set<string> {
+  return new Set(p.events.filter((e) => !e.retracted && NAMED_AT_BIRTH.has(e.kind)).flatMap((e) => originalCites(tree, e)));
 }
 
 /** An original of the fact is here to look at: an image of its own, a part cut out, the user's file, or its book's images. */

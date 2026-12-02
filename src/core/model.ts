@@ -215,6 +215,12 @@ export interface FactVerified {
   cites: string[];
   /** 2: another model than every one that read those sources agreed. */
   readers?: 2;
+  /**
+   * The value verified, in short (core/verifyfacts.ts verifyMark: a fact's kind, date, place, house and value; a name's
+   * given name and surname): a verification of the same originals and of this value is seen already (spec 066 K7.5).
+   * None (verified by a strom before 1.40.0): never seen — verified again when asked for.
+   */
+  mark?: string;
 }
 
 /** Where a fact's, a name's or a sex's value came from (spec 066). */
