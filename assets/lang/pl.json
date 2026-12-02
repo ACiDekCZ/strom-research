@@ -4026,6 +4026,7 @@
   "ui.demo.done": "Przykładowe badanie „{name}” jest gotowe, oddzielnie od własnych drzew (pozostają bez zmian): {root}",
   "ui.demo.again": "Przykładowe badanie „{name}” już tu jest: {root}",
   "ui.demo.newer": "W sieci jest nowszy przykład ({version}); ten zostaje do strom demo --remove, potem strom demo {lang} pobierze nowy.",
+  "ui.demo.web": "W sieci jest przykład w wersji {version}; ten zostaje do strom demo --remove, potem strom demo {lang} pobierze tamten.",
   "ui.demo.look": "Wymyślona rodzina do przejrzenia, tak wygląda badanie – bez agenta. Usuwa je strom demo --remove.",
   "ui.demo.none": "Na tym komputerze nie ma przykładowego badania.",
   "ui.demo.removed": "Przykładowe badanie zostało usunięte z tego komputera; własne drzewa pozostają bez zmian.",

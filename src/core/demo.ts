@@ -99,17 +99,21 @@ export function demoFiles(base: string, lang: DemoLang, version: string): { pack
 /** A version as the web's VERSION file says it: only what a version is (no path, nothing else). */
 const VERSION_SAID = /^[0-9A-Za-z][0-9A-Za-z.+-]{0,39}$/u;
 
-/** How a sample is fetched: an address of the web (https:, http: of this computer in a test) or a folder (file:). */
-export type Fetch = (url: string, maxBytes: number) => Promise<Buffer>;
+/**
+ * How a sample is fetched: an address of the web (https:, http: of this computer in a test) or a folder (file:); a
+ * signal given ends the asking early (its connection closed, nothing left open to hold the process).
+ */
+export type Fetch = (url: string, maxBytes: number, signal?: AbortSignal) => Promise<Buffer>;
 
-/** Fetch a file of the web (or file://): at most maxBytes, within a minute. */
-export async function fetchFile(url: string, maxBytes: number): Promise<Buffer> {
+/** Fetch a file of the web (or file://): at most maxBytes, within a minute — or until the signal given ends it. */
+export async function fetchFile(url: string, maxBytes: number, signal?: AbortSignal): Promise<Buffer> {
   if (url.startsWith("file://")) {
     const file = new URL(url);
     if (fs.statSync(file).size > maxBytes) throw new Error(`${url} is larger than a sample`);
     return fs.readFileSync(file);
   }
-  const res = await fetch(url, { signal: AbortSignal.timeout(60_000), redirect: "follow" });
+  const minute = AbortSignal.timeout(60_000);
+  const res = await fetch(url, { signal: signal ? AbortSignal.any([minute, signal]) : minute, redirect: "follow" });
   if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
   const length = Number(res.headers.get("content-length") ?? 0);
   if (length > maxBytes) throw new Error(`${url} is larger than a sample`);
@@ -192,22 +196,32 @@ const VERSION_ASK_MS = 5_000;
 
 /**
  * The version of the sample of a language on the web (its VERSION file), asked for at most a few seconds — undefined
- * when the web is not reached or says no version: nothing is said of it then.
+ * when the web is not reached or says no version: nothing is said of it then. A web that takes the connection and
+ * never answers: the asking is ended at the time (its connection closed), so strom demo ends then too, not a minute on.
  */
-export async function demoVersionOnWeb(base: string, lang: DemoLang, get: Fetch = fetchFile): Promise<string | undefined> {
+export async function demoVersionOnWeb(base: string, lang: DemoLang, get: Fetch = fetchFile, askMs = VERSION_ASK_MS): Promise<string | undefined> {
   const dir = `${base.replace(/\/+$/u, "")}/${lang}`;
+  const ask = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
+    // the race too: a way of fetching that does not heed the signal still gives no answer past the time
     const late = new Promise<undefined>((resolve) => {
-      timer = setTimeout(() => resolve(undefined), VERSION_ASK_MS);
+      timer = setTimeout(() => {
+        ask.abort(new Error(`${dir}/VERSION not answered in time`));
+        resolve(undefined);
+      }, askMs);
       timer.unref?.();
     });
-    const said = await Promise.race([get(`${dir}/VERSION`, 1024).then((b) => b.toString("utf8").split(/\r?\n/u)[0]!.trim()), late]);
+    const asked = get(`${dir}/VERSION`, 1024, ask.signal).then((b) => b.toString("utf8").split(/\r?\n/u)[0]!.trim());
+    asked.catch(() => undefined);
+    const said = await Promise.race([asked, late]);
     return said && VERSION_SAID.test(said) ? said : undefined;
   } catch {
     return undefined;
   } finally {
     if (timer) clearTimeout(timer);
+    // whatever is still asked of the web ends here
+    if (!ask.signal.aborted) ask.abort(new Error("asked no more"));
   }
 }
 

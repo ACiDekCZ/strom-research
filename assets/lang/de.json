@@ -4026,6 +4026,7 @@
   "ui.demo.done": "Die Beispielforschung „{name}“ ist bereit, getrennt von den eigenen Stammbäumen (die unverändert bleiben): {root}",
   "ui.demo.again": "Die Beispielforschung „{name}“ ist schon da: {root}",
   "ui.demo.newer": "Im Web gibt es ein neueres Beispiel ({version}); dieses bleibt bis strom demo --remove, danach lädt strom demo {lang} das neue herunter.",
+  "ui.demo.web": "Im Web gibt es das Beispiel der Version {version}; dieses bleibt bis strom demo --remove, danach lädt strom demo {lang} jenes herunter.",
   "ui.demo.look": "Eine erfundene Familie zum Durchsehen, so wie eine Forschung aussieht – ohne Agent. strom demo --remove löscht die Beispielforschung.",
   "ui.demo.none": "Auf diesem Computer ist keine Beispielforschung.",
   "ui.demo.removed": "Die Beispielforschung ist von diesem Computer gelöscht; die eigenen Stammbäume bleiben unverändert.",
