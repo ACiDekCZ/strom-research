@@ -6,12 +6,14 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs";
+import net from "node:net";
 import os from "node:os";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { spawn } from "node:child_process";
 import { World, hasGit } from "../helpers.ts";
 import { status } from "../../src/core/live.ts";
-import { demoEnv } from "../../src/core/demo.ts";
+import { demoEnv, demoNewer } from "../../src/core/demo.ts";
 import { dropWidgetTrees, writeWidgetIndex } from "../../src/core/widget.ts";
 import { UI } from "../../src/cli/ui.ts";
 import { catalog } from "../../src/core/phrases.ts";
@@ -46,6 +48,47 @@ async function sampleWeb(dir: string, opts: { damaged?: boolean } = {}): Promise
   fs.writeFileSync(path.join(web, "cs", "VERSION"), "9.9.0\n");
   fs.writeFileSync(path.join(web, "cs", `${name}.sha256`), `${opts.damaged ? sha(Buffer.from("something else")) : sha(pkg)}  ${name}\n`);
   return { base: pathToFileURL(web).href, id };
+}
+
+/**
+ * A web that takes every connection and never answers. allClosed: settles once every connection it took is closed by
+ * the one asking (a connection still open after a minute fails the test — what kept strom demo 61 s, 1202 N1).
+ */
+async function hangingWeb(): Promise<{ base: string; taken: () => number; allClosed: () => Promise<void>; end: () => Promise<void> }> {
+  const open = new Set<net.Socket>();
+  let taken = 0;
+  let closed: (() => void) | undefined;
+  const server = net.createServer((socket) => {
+    taken++;
+    open.add(socket);
+    socket.on("error", () => undefined);
+    // read (and drop) what is asked: a socket not read never sees the other end close it
+    socket.resume();
+    socket.on("close", () => {
+      open.delete(socket);
+      if (!open.size) closed?.();
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const port = (server.address() as net.AddressInfo).port;
+  return {
+    base: `http://127.0.0.1:${port}`,
+    taken: () => taken,
+    allClosed: () =>
+      new Promise<void>((resolve, reject) => {
+        if (!open.size) return resolve();
+        const timer = setTimeout(() => reject(new Error(`${open.size} connection(s) still open`)), 60_000);
+        closed = () => {
+          clearTimeout(timer);
+          resolve();
+        };
+      }),
+    end: () =>
+      new Promise<void>((resolve) => {
+        for (const s of open) s.destroy();
+        server.close(() => resolve());
+      }),
+  };
 }
 
 /** What of the person's own is on disk: every file of their settings and trees with its content's hash (the sample's folder left out). */
@@ -122,6 +165,45 @@ test("strom demo: the sample apart from the person's own trees and settings, mar
   // again: the sample here opens, nothing downloaded
   const again = JSON.parse((await w.ok(["demo", "cs", "--json"], { cwd: mine, env })).out);
   assert.equal(again.data?.downloaded ?? again.downloaded, false);
+  assert.equal(again.newer, undefined, "the web's sample is the one here: nothing offered");
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(config, "demo", "versions.json"), "utf8")), { cs: "9.9.0" });
+  // a newer sample on the web (1.10 after 1.9): offered, the one here opens and stays until --remove
+  const versionFile = new URL("cs/VERSION", web.base + "/");
+  fs.writeFileSync(versionFile, "9.10.0\n");
+  const newer = JSON.parse((await w.ok(["demo", "cs", "--json"], { cwd: mine, env })).out);
+  assert.equal(newer.newer, "9.10.0");
+  assert.equal(newer.downloaded, false);
+  assert.equal(newer.root, sample);
+  assert.match((await w.ok(["demo", "cs"], { cwd: mine, env })).out, /Na webu je novější ukázka \(9\.10\.0\); tato tu zůstane do strom demo --remove, potom ji strom demo cs stáhne\./u);
+  // a sample here of before versions were noted (no versions.json): the web's version said, never called newer (1202 N3)
+  const versions = path.join(config, "demo", "versions.json");
+  const noted = fs.readFileSync(versions);
+  fs.rmSync(versions);
+  const unknown = JSON.parse((await w.ok(["demo", "cs", "--json"], { cwd: mine, env })).out);
+  assert.equal(unknown.newer, undefined);
+  assert.equal(unknown.onWeb, "9.10.0");
+  assert.equal(unknown.hint, "strom demo --remove && strom demo cs");
+  const unknownText = (await w.ok(["demo", "cs"], { cwd: mine, env })).out;
+  assert.match(unknownText, /Na webu je ukázka verze 9\.10\.0; tato tu zůstane do strom demo --remove, potom ji strom demo cs stáhne\./u);
+  assert.doesNotMatch(unknownText, /novější/u);
+  fs.writeFileSync(versions, noted);
+  // the web not reached: the sample here opens, nothing said of a version
+  const offline = JSON.parse((await w.ok(["demo", "cs", "--json"], { cwd: mine, env: { STROM_DEMO_BASE: pathToFileURL(path.join(w.dir, "nowhere")).href } })).out);
+  assert.equal(offline.newer, undefined);
+  assert.equal(offline.root, sample);
+  // a web that takes the connection and never answers (a captive portal, a web overloaded): the sample here opens,
+  // nothing said, and the connection is closed when the asking ends — nothing left open to hold strom a minute on (1202 N1)
+  const hanging = await hangingWeb();
+  try {
+    const stalled = JSON.parse((await w.ok(["demo", "cs", "--json"], { cwd: mine, env: { STROM_DEMO_BASE: `${hanging.base}/demo` } })).out);
+    assert.equal(stalled.newer, undefined);
+    assert.equal(stalled.onWeb, undefined);
+    assert.equal(stalled.root, sample);
+    assert.ok(hanging.taken() > 0, "the web was asked");
+    await hanging.allClosed();
+  } finally {
+    await hanging.end();
+  }
 
   // the desktop's widget as the bridges wrote it (the sample's ended: running false) — the sample's taken off, the person's own kept
   const widget = path.join(w.dir, "widget-dir");
@@ -209,6 +291,44 @@ test("strom demo: a download not as its SHA-256 says, or a language with no samp
   assert.notEqual(gone.code, 0);
   assert.match(gone.err, /ukázkový výzkum se nepodařilo stáhnout/u);
   assert.ok(!fs.existsSync(path.join(config, "demo")), "nothing set up");
+});
+
+test("strom demo: a newer sample is one of a later version — numbers part by part, any other only when written otherwise, the one here not known: offered", () => {
+  assert.equal(demoNewer("9.10.0", "9.9.0"), true);
+  assert.equal(demoNewer("9.9.0", "9.10.0"), false);
+  assert.equal(demoNewer("9.9.0", "9.9.0"), false);
+  assert.equal(demoNewer("9.9", "9.9.0"), false);
+  assert.equal(demoNewer("2026-12-02", "2026-11-30"), true);
+  assert.equal(demoNewer("2026-12-02", "2026-12-02"), false);
+  assert.equal(demoNewer("1.0.0", undefined), true);
+});
+
+test("strom demo: the web's version asked of a web that never answers — no answer after a few seconds and the process ends then, not a minute on (1202 N1)", { skip: process.platform === "win32" }, async () => {
+  const hanging = await hangingWeb();
+  try {
+    // a process of its own asks as strom demo does: what holds it (a connection left open) shows in when it ends
+    const demo = fileURLToPath(new URL("../../src/core/demo.ts", import.meta.url));
+    const script = `const { demoVersionOnWeb } = await import(${JSON.stringify(pathToFileURL(demo).href)}); const t = performance.now(); const v = await demoVersionOnWeb(${JSON.stringify(`${hanging.base}/demo`)}, "cs"); console.log(JSON.stringify({ v: v ?? null, ms: Math.round(performance.now() - t) }));`;
+    const started = performance.now();
+    const child = spawn(process.execPath, ["--input-type=module", "-e", script], { stdio: ["ignore", "pipe", "pipe"] });
+    let out = "";
+    let err = "";
+    child.stdout.on("data", (d) => (out += d));
+    child.stderr.on("data", (d) => (err += d));
+    const code = await new Promise<number | null>((resolve) => child.on("close", resolve));
+    const lasted = performance.now() - started;
+    assert.equal(code, 0, err);
+    const said = JSON.parse(out.trim()) as { v: string | null; ms: number };
+    assert.equal(said.v, null, "nothing said of a version");
+    // the asking ends at its few seconds (a fifth of the minute a fetch is given, room for a slow computer) and the
+    // process with it — no budget of milliseconds: before the fix the answer came at 5 s and the process ended at 60 s
+    assert.ok(said.ms < 12_000, `the answer came after ${said.ms} ms`);
+    assert.ok(lasted - said.ms < 12_000, `the process ended ${Math.round(lasted - said.ms)} ms after the answer`);
+    assert.ok(hanging.taken() > 0, "the web was asked");
+    await hanging.allClosed();
+  } finally {
+    await hanging.end();
+  }
 });
 
 test("strom demo: every error code it gives has the person's text and its hint in English, Czech, German and Polish", () => {

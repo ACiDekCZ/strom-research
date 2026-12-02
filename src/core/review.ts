@@ -30,6 +30,7 @@ export type ReviewKind = (typeof REVIEW_KINDS)[number];
 export const REVIEW_BATCH = 8;
 
 const OPEN = new Set(["open", "doing", "parked", "waiting"]);
+const CLOSED = new Set(["done", "dropped"]);
 const BIRTHS_AND_MARRIAGES = new Set(["BIRT", "CHR", "BAPM", "MARR"]);
 
 export const reviewOrigin = (kind: ReviewKind) => `review:${kind}`;
@@ -227,14 +228,47 @@ function singleReadings(tree: Tree, p: Person): string[] {
     .map(({ event }) => event.id);
 }
 
+/**
+ * A task of a second reading (review:reread) for `model`: the model it keeps — or, one an older strom made, the model
+ * its text names (each language's text names it as it was asked).
+ */
+function rereadFor(t: Task, model: string): boolean {
+  if (t.model) return sameModel(t.model, model);
+  return `${t.what} ${t.why}`.toLowerCase().includes(model.toLowerCase());
+}
+
+/**
+ * The second readings by `model` the research took up (K065): the facts its tasks hold, in any state — never proposed
+ * again, nor counted for the hint —, and the sources of the facts of those done: read by `model` now, as the task asked
+ * (each entry read blind with it: agreed → noted on the fact, differs → a conflict), for every fact that rests on them.
+ */
+export function rereadsTaken(tree: Tree, model: string): { facts: Set<string>; read: Set<string>; tasks: Task[] } {
+  const tasks = tree.list<Task>("task").filter((t) => t.origin === reviewOrigin("reread") && rereadFor(t, model));
+  const facts = new Set(tasks.flatMap((t) => t.where));
+  const read = new Set<string>();
+  const done = new Set(tasks.filter((t) => t.state === "done").flatMap((t) => t.where));
+  if (done.size)
+    for (const o of [...tree.list<Person>("person"), ...tree.list<Family>("family")])
+      for (const e of o.events) if (done.has(e.id)) for (const c of e.citations) read.add(c.source);
+  return { facts, read, tasks };
+}
+
+/**
+ * A fact that rests only on readings by another model than `model`: proven or probable, from records strom has the
+ * images of, each read by other models alone — none by the user, none by `model` (a second reading of it done), none
+ * by a model nobody recorded (not known to be another: the sessions before strom kept the model, a lead nobody read).
+ * The same for the hint (readByOtherModels) and the review's proposals (K065).
+ */
+function restsOnOthers(tree: Tree, event: Event, model: string, readers: Map<string, Set<string>>, read: Set<string>): boolean {
+  if (event.retracted || (event.status !== "proven" && event.status !== "probable")) return false;
+  const cited = event.citations.filter((c) => tree.get<Source>(c.source)?.media?.length);
+  return cited.length > 0 && cited.every((c) => !read.has(c.source) && readByOthers(readers.get(c.source), model, false));
+}
+
 /** Facts from records whose every reading was by another model than `model`. */
-function rereads(tree: Tree, p: Person, model: string, readers: Map<string, Set<string>>): string[] {
+function rereads(tree: Tree, p: Person, model: string, readers: Map<string, Set<string>>, read: Set<string>): string[] {
   return factsOf(tree, p)
-    .filter(({ event }) => {
-      if (event.status !== "proven" && event.status !== "probable") return false;
-      const read = event.citations.filter((c) => tree.get<Source>(c.source)?.media?.length);
-      return read.length > 0 && read.every((c) => readByOthers(readers.get(c.source), model));
-    })
+    .filter(({ event }) => restsOnOthers(tree, event, model, readers, read))
     .map(({ event }) => event.id);
 }
 
@@ -254,13 +288,17 @@ export function reviewProposals(tree: Tree, research: Research): ReviewProposal[
   const tasks = tree.list<Task>("task").filter((t) => t.origin.startsWith("review:"));
   const reread = research.review?.reread;
   const readers = reread ? readersOf(tree) : undefined;
+  const again = reread ? rereadsTaken(tree, reread) : undefined;
+  // facts whose check of a single reading is done (or dropped): read again with the model all the same
+  const verified = new Set(tasks.filter((t) => t.origin === reviewOrigin("verify") && CLOSED.has(t.state)).flatMap((t) => t.where));
   const out: ReviewProposal[] = [];
   for (const [id] of researchPeople(tree, research)) {
     const p = tree.get<Person>(id);
     if (!p || p.type !== "person" || p.retracted) continue;
     const name = `${displayName(p)}${lifespan(p) ? ` (${lifespan(p)})` : ""}`;
     const propose = (kind: ReviewKind, level: Task["level"], found: string[], values: Record<string, string | number> = {}) => {
-      const kindOf = tasks.filter((t) => t.origin === reviewOrigin(kind));
+      // a second reading: the tasks of the same model's — another model's took nothing of it
+      const kindOf = kind === "reread" && again ? again.tasks : tasks.filter((t) => t.origin === reviewOrigin(kind));
       // one at a time; what a task of this kind took up — for anyone: a marriage is the couple's — is not proposed again
       if (kindOf.some((t) => t.subject.includes(id) && OPEN.has(t.state))) return;
       const taken = new Set([...kindOf.flatMap((t) => t.where), ...out.filter((o) => o.origin === reviewOrigin(kind)).flatMap((o) => o.where)]);
@@ -279,6 +317,7 @@ export function reviewProposals(tree: Tree, research: Research): ReviewProposal[
         subject: [id],
         research: research.id,
         origin: reviewOrigin(kind),
+        ...(kind === "reread" && reread ? { model: reread } : {}),
       });
     };
     propose("mentions", "enrich", mentionsOf(tree, p, citedFor(tree, p)));
@@ -287,7 +326,8 @@ export function reviewProposals(tree: Tree, research: Research): ReviewProposal[
     if (!research.review?.unproven) {
       const single = singleReadings(tree, p);
       propose("verify", "verify", single);
-      if (reread && readers) propose("reread", "verify", rereads(tree, p, reread, readers).filter((e) => !single.includes(e)), { model: reread });
+      // a fact on one reading is checked first (verify); once that is done, read again with the model as any other
+      if (reread && readers && again) propose("reread", "verify", rereads(tree, p, reread, readers, again.read).filter((e) => !single.includes(e) || verified.has(e)), { model: reread });
     }
     propose("conflicts", "verify", openConflicts(tree, p));
     out.push(...gaps(tree, research, p, name, tasks));
@@ -370,22 +410,44 @@ function gaps(tree: Tree, research: Research, p: Person, name: string, tasks: Ta
   return out;
 }
 
-/** How many facts of the tree rest only on readings by another model than `model` — for a hint, never a task by itself. */
-export function readByOtherModels(tree: Tree, model: string): { facts: number; models: string[] } {
+/** At most so many facts and people named by the hint (the count says all of them). */
+export const REREAD_SAID = 20;
+
+/** The facts the hint names, a person's or a couple's (the first partner), with whom `strom review` reaches each. */
+export interface RereadFact {
+  fact: string;
+  person: string;
+}
+
+/**
+ * The facts of the tree that rest only on readings by another model than `model` — for a hint, never a task by itself:
+ * how many, by which models, the first ones with their people (K065). Exactly what `strom review <person> --reread`
+ * proposes for them: every person's own facts and their marriages', what a second reading took up not counted.
+ */
+export function readByOtherModels(tree: Tree, model: string): { facts: number; models: string[]; ids: RereadFact[] } {
   const readers = readersOf(tree);
+  const taken = rereadsTaken(tree, model);
   const models = new Set<string>();
+  const ids: RereadFact[] = [];
   let facts = 0;
-  for (const p of tree.list<Person>("person")) {
-    if (p.retracted) continue;
-    for (const e of p.events) {
-      if (e.retracted || (e.status !== "proven" && e.status !== "probable")) continue;
-      const read = e.citations.filter((c) => tree.get<Source>(c.source)?.media?.length);
-      if (!read.length || !read.every((c) => readByOthers(readers.get(c.source), model, false))) continue;
-      facts++;
-      for (const c of read) for (const m of readers.get(c.source) ?? []) models.add(m);
-    }
+  const count = (e: Event, person: string) => {
+    if (taken.facts.has(e.id) || !restsOnOthers(tree, e, model, readers, taken.read)) return;
+    facts++;
+    if (ids.length < REREAD_SAID) ids.push({ fact: e.id, person });
+    for (const c of e.citations) if (tree.get<Source>(c.source)?.media?.length) for (const m of readers.get(c.source) ?? []) models.add(m);
+  };
+  const alive = (id: string) => {
+    const p = tree.get<Person>(id);
+    return p?.type === "person" && !p.retracted;
+  };
+  for (const p of tree.list<Person>("person")) if (!p.retracted) for (const e of p.events) count(e, p.id);
+  // a marriage: its couple's — reviewed with either partner
+  for (const f of tree.list<Family>("family")) {
+    if (f.retracted) continue;
+    const partner = f.partners.find(alive);
+    if (partner) for (const e of f.events) count(e, partner);
   }
-  return { facts, models: [...models] };
+  return { facts, models: [...models], ids };
 }
 
 /** The line of a text that names the person, as the text has it — a long one cut round the name (≤ 200 characters). */

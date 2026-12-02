@@ -1695,8 +1695,10 @@ export function deviceGateway(env: Env, note: (text: string) => void): DeviceGat
       tickStreams(on);
       if (on) sweep();
       if (!on || Date.now() - appAsked < 60_000) return;
+      // the first time on since the gateway started (strom updated, its server started again): the site asked at once
+      const start = appAsked === 0;
       appAsked = Date.now();
-      void ensureDeviceApp(env).then((r) => {
+      void ensureDeviceApp(env, { start }).then((r) => {
         if (r.result === "fetched") note(`the app for the devices downloaded (${r.version})`);
         else if (r.result === "failed") note(`the app for the devices not downloaded: ${r.error}`);
       });

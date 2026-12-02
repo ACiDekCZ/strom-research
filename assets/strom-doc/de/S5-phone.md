@@ -7,6 +7,8 @@ Ab Forschung 1.38.0 und App 3.33.0 öffnet ein Gerät die Forschung in der Strom
 Forschung sendet ([S5.8](#S5.8)–[S5.17](#S5.17)). Die Regeln S5.1–S5.7 beschreiben die Verbindung und die Seite des
 Telefons **Strom-Forschung**; sie bleibt für früher gekoppelte Telefone und für einen Computer mit ausgeschalteten
 Geräten ([S5.9](#S5.9)).
+Ab Forschung 1.40.0 sendet ein über die Seite gekoppeltes Telefon auf einem Computer mit eingeschalteten Geräten nur
+noch die Fotos, die es noch hält, und sagt, dass es sich jetzt über die Strom-App verbindet ([S5.3](#S5.3)).
 
 <a id="S5.1"></a>
 ## S5.1 Die Verbindung mit dem Telefon gehört dem Computer und nur ein Mensch schaltet sie ein
@@ -86,7 +88,15 @@ Quellen, Speicherungen), **Verlauf** (letzte Änderungen) und zuletzt **Wartet**
 - **Ab Forschung 1.38.0:** die Seite bekommen früher gekoppelte Telefone und bei `devices.mode off` alle Telefone
   ([S5.9](#S5.9)); ein mit der Strom-App gekoppeltes Telefon hat statt ihrer den Bildschirm **Forschung**
   ([S5.11](#S5.11)).
+- **Ab Forschung 1.40.0:** auf einem Computer mit eingeschalteten Geräten zeigt die Seite eines früher gekoppelten
+  Telefons nur die Karte **Dieses Telefon verbindet sich jetzt über die Strom-App**. Die Fotos, die das Telefon noch
+  hält, sendet sie („2 Fotos werden noch von diesem Telefon gesendet. Neue Fotos gehen nach erneutem Koppeln über die
+  Strom-App.“), neue nimmt sie nicht mehr an (die Schaltflächen für Fotos verschwinden). Wenn nichts wartet: „Hier
+  wartet nichts mehr. Erneut koppeln: am Computer in der Strom-App Forschung → Weitere Aktionen → Gerät verbinden,
+  dann den QR-Code mit diesem Telefon scannen.“ Mit ausgeschalteten Geräten (`devices.mode off`) ist die Seite wie
+  bisher.
 
+<!-- zdroj: research:fd3172b6 src/core/phone.ts phonePage (moved.* jen se zapnutými zařízeními, {item} = Připojit zařízení) · assets/phone/phone.js MOVED (movedCard, unsent, tlačítka fotek skrytá) · assets/lang/cs.json ui.phone.page.moved.title, moved.sending, moved.done · dirigent:spec/094 K3.10, U20, spec/157 -->
 <!-- zdroj: research:src/core/phone-send.ts state, log LOG_PHONE, waiting WAITING_SHOWN · src/core/phone-finds.ts FINDS_BACK_DAYS · src/core/phone-watch.ts · assets/phone/phone.js (v1.25.2) · assets/lang/cs.json ui.phone.page.* -->
 
 <a id="S5.3.1"></a>
@@ -365,7 +375,24 @@ nicht darf, lehnt die Forschung ab, und die App blendet die Aktion aus („Nur a
 - **Bedienung:** Gerät: Aktionen der Forschung wie am Computer; eine abgelehnte Aktion zeigt „Nur auf dem Computer
   mit der Forschung.“
 - **Gilt seit:** Forschung 1.38.0, App 3.33.0
+- **Ab Forschung 1.40.0 (App 3.35.0)** geht vom Gerät aus auch:
+  - Häuser: die Liste der Häuser und die Hausseite, die Geschichte eines Hauses anfordern, eine Bestätigung oder das
+    Wort eines Menschen zum Haus, eine Erinnerung oder Dateien zum Haus, die Erzählung über das Haus
+    ([S10](S10-houses.md)); die Suche nach der Geschichte eines Hauses und ein Gespräch darüber starten den Agenten im
+    Terminal am Computer ([S5.13](#S5.13)). Die Hausgeschichte selbst ein- oder auszuschalten ist eine Einstellung,
+    nur am Computer;
+  - eine Aufgabe zurückstellen, aufgeben und fortsetzen ([S4.2](S4-research-from-the-app.md#S4.2)); eine Aufgabe, die
+    wegen einer Entscheidung über ein Archiv zurückgestellt ist, setzt nur diese Entscheidung am Computer fort;
+  - einen Lauf sofort beenden (**Sofort beenden**, [S4.1.8](S4-research-from-the-app.md#S4.1.8)).
 
+  Die Einstellungen der Forschung und was nur der Computer entscheidet, hat das Gerät weiterhin nicht, und die App
+  zeigt sie dort nicht. Vorerst nur am Computer bleiben auch: eine Datei oder die Bilder eines Buchs als Antwort in
+  **Was wartet**, die Übernahme der Datei der Forschung oder das Behalten der eigenen, die Korrektur eines Befunds der
+  Prüfung des Stammbaums aus **Was wartet**, eine zurückgestellte Datei eines Buchs, der Modus eines Zweigs außerhalb
+  der Linien, die Geschichte eines Ortes, das Lesen eines Dokuments durch den Agenten und die Datei des Stammbaums,
+  direkt an die Forschung gesendet. Mit einer älteren Forschung erscheint davon nichts auf dem Gerät.
+
+<!-- zdroj: research:fd3172b6 src/core/device-allow.ts (houses request/confirm/material/story, POST houses = houses.auto odmítnuto; queue; runs/stop {finish}) · src/core/live.ts device.houses, queue.state, run.finish · app:a85c48b3 src/research-link.ts DEVICE_ALLOWS (houses-read … house-story s device.houses, run-finish, queue-state; houses-auto, offline-tree, waiting-file, waiting-import, waiting-fix, book-aside, branch-mode, history-place, media-send, read-document false) · src/house-bridge.ts · CHANGELOG.cs.md 3.35.0 „Zařízení“ · dirigent:spec/157 K1.1–K1.4, K2.2, K2.3, K3.3 -->
 <!-- zdroj: research:1.38.0 src/core/device-allow.ts (allowlist, 403 device.computer-only) · src/core/device-gateway.ts conflict.decide, hypothesis.decide · src/core/phrases.ts device.decided · app:3.33.0 src/research-link.ts DEVICE_ALLOWS · src/ui/device-mode-ui.ts · strings.ts device.onlyComputer, device.onlyComputerAll, device.notHere · dirigent:spec/094 K3.5 -->
 
 <a id="S5.13"></a>
@@ -462,6 +489,15 @@ Kopie erneuert er höchstens einmal in 24 h und sofort, wenn die App am Computer
 geöffnete Seite auf dem Gerät lädt sich nicht von selbst neu: die neue Version zeigt sie erst nach dem Neuladen der
 Seite oder einem neuen Öffnen.
 
+- **Ab Forschung 1.40.0:** die Kopie wird erneuert, sobald eine neue Strom-App erscheint, nicht erst einmal am Tag:
+  - für eine neuere Version genügt, dass die App am Computer geöffnet und mit der Forschung verbunden ist (**Geräte**
+    muss nicht geöffnet werden). Die Forschung nimmt sie nur von der Strom-App und nur höher, als sie kennt; ein
+    älteres geöffnetes Fenster ändert nichts;
+  - die Kopie erneuert sie auch gleich nach einem Update der Forschung (ein neuer Start der Brücke fragt das Web
+    sofort, höchstens einmal in 5 Minuten);
+  - bei ausgeschalteten Geräten wird nichts heruntergeladen; die Brücke kommt eine Minute später auf die gemeldete
+    Version zurück, sodass sie nach dem Einschalten der Geräte die Kopie erneuert.
+
 - **Grenzen:**
   - die Kopie stammt von der Website, von der die App am Computer läuft (stromapp.info); nach einem Fehler wird es
     nach einer Stunde erneut versucht; solange die Website eine ältere Version liefert, als die App am Computer
@@ -475,7 +511,7 @@ Seite oder einem neuen Öffnen.
 - **Bedienung:** Gerät: die Seite im Browser neu laden oder sie schließen und neu öffnen.
 - **Gilt seit:** Forschung 1.38.0, App 3.33.0
 
-<!-- zdroj: research:1.38.0 src/core/deviceapp.ts DEVICE_APP_EVERY_MS, DEVICE_APP_RETRY_MS, DEVICE_APP_BEHIND_MS, noteDeviceAppSource, serveApp (no-cache, ETag) · src/core/stromapp.ts APP_DEVICE_MODE · src/core/tidy.ts (2 verze) · src/core/device-gateway.ts PREPARING · app:3.33.0 src/pwa.ts appModeFor (embedded bez service workeru) · src/device/gateway-client.ts X-Strom-App-Version · strings.ts device.homeNote -->
+<!-- zdroj: research:1.40.0 45d1864a, 91ea7e4e src/core/deviceapp.ts noteDeviceAppVersion (origin aplikace, isAppVersion, jen vyšší; appSaid až po zápisu a se zapnutými zařízeními, jinak znovu za minutu), ensureDeviceApp start (ETag, DEVICE_APP_BEHIND_MS) · CHANGELOG.cs.md 1.40.0 Zařízení jako počítač · research:1.38.0 src/core/deviceapp.ts DEVICE_APP_EVERY_MS, DEVICE_APP_RETRY_MS, DEVICE_APP_BEHIND_MS, noteDeviceAppSource, serveApp (no-cache, ETag) · src/core/stromapp.ts APP_DEVICE_MODE · src/core/tidy.ts (2 verze) · src/core/device-gateway.ts PREPARING · app:3.33.0 src/pwa.ts appModeFor (embedded bez service workeru) · src/device/gateway-client.ts X-Strom-App-Version · strings.ts device.homeNote -->
 
 <a id="S5.17"></a>
 ## S5.17 Alles bleibt im Heimnetz und ist verschlüsselt

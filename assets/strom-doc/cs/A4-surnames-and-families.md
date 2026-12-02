@@ -84,11 +84,17 @@ přiženil se do rodu …“. Kdo se do rodu přivdal, má „manželka v rodu �
   - Zástupná osoba a osoba bez rodu a bez sňatku do rodu řádek nemají.
   - Ve stránkách a exportu s ochranou žijících se řádek u žijící osoby ukáže jen při volbě **Plná data** nebo
     **Ponechat jen příjmení**.
-- **Ovládání:** nabídka **Akce rodu** u řádku: **Ukázat rod ve stromu**, **Upravit rod…**, **Založit rod od této
-  osoby…**, **Kniha rodu…**. Rod jako výběr osob v pohledu na strom popisuje [A6.6](A6-views.md#A6.6).
+- **Od aplikace 3.35.0:** v editoru osoby stojí ve stromu s domy za rodem nenápadně dům, kde osoba žila naposledy
+  (nejpozdější rok jejích zápisů v domě; bez roků první dům): „· Dům čp. 12, Bělokamen“. Klik otevře stránku domu
+  ([S10.3](S10-houses.md#S10.3)). Víc domů: za ním „+N“ a všechny domy jako položky nabídky ⋯. Osoba bez rodu
+  s domem má řádek jen s domem a nabídku **Akce osoby**; osoba bez rodu i bez domu řádek nemá.
+- **Ovládání:** nabídka **Akce rodu** (⋯) u řádku v editoru osoby: **Stránka osoby** (od aplikace 3.35.0 první),
+  domy osoby (jen při víc domech), **Ukázat rod ve stromu**, **Stránka rodu**, stránka rodiny, **Kniha rodu…**,
+  **Stránky vybraných osob…**, **Upravit rod…**, **Založit rod od této osoby…**. Rod jako výběr osob v pohledu na
+  strom popisuje [A6.6](A6-views.md#A6.6).
 - **Platí od:** aplikace 3.19.0
 
-<!-- zdroj: app:src/lineage.ts:793 marriedInto · :857 personRodRow · src/lineage-row.ts:40 personRodRowValue · :70 rodRowShown · strings.ts lineage.row.* -->
+<!-- zdroj: app:src/lineage.ts:793 marriedInto · :857 personRodRow · src/lineage-row.ts:40 personRodRowValue · :70 rodRowShown · strings.ts lineage.row.* · 3.35.0: app:09c7afac src/ui/person-modal.ts updatePersonModalRod (item person první, houseItems při > 1 domu, pm-rod-house-link → openHouse, menuPerson bez rodu), src/person-houses.ts lastPersonHouse (nejpozdější to, bez roků první), personHouses(treeHouseIndex) · strings.ts lineage.row.menuPerson, personPage.menu, houses.integration.houseTip, familyPages.rodPage, selPersonsAction · CHANGELOG.cs.md 3.35.0 „Editor osoby a Základy bádání“ · prace/_drobnosti/app.md (editor osoby, 1. 12.) -->
 
 <a id="A4.3"></a>
 ## A4.3 Malé rody a Další rodiny

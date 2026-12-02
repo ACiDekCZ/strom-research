@@ -12,6 +12,7 @@ import os from "node:os";
 import path from "node:path";
 import http from "node:http";
 import { World, hasGit } from "../helpers.ts";
+import { fixedClock } from "../fixed-clock.ts";
 import { now, Tree } from "../../src/core/tree.ts";
 import { changeLines } from "../../src/core/changelog.ts";
 import { confirmedOn, localDayOf, transcriptMark, userReading } from "../../src/core/readers.ts";
@@ -274,7 +275,10 @@ test("K2.2, K2.3, K2.6: POST /sources/confirm — confirmed as the user's readin
 });
 
 test("K2.2 by the file: the app's file back through strom sync keeps the research's confirmation; a file never confirms — a stale one undoes no taking back, another program's makes no reader", { skip: !hasGit }, async () => {
+  // the day of a confirmation read back as today's: a fixed clock, never across midnight
+  const clock = fixedClock();
   const w = await lhotaci();
+  Object.assign(w.env, clock.env);
   try {
     const s1 = readByResearch(w, { title: "Křest Vojtěcha Lhotáka 1850", transcript: S1_TEXT });
     const s2 = readByResearch(w, { title: "Křest Jiřího Lhotáka 1822", transcript: S2_TEXT });
@@ -318,6 +322,7 @@ test("K2.2 by the file: the app's file back through strom sync keeps the researc
     assert.match((await w.ok(["check"])).out, /^ok/);
   } finally {
     w.cleanup();
+    clock.stop();
   }
 });
 

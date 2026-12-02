@@ -252,7 +252,13 @@ export function readEntry(file: string, e: ZipEntry): Buffer {
     const start = e.offset + 30 + h.readUInt16LE(26) + h.readUInt16LE(28);
     const body = Buffer.alloc(e.csize);
     fs.readSync(fd, body, 0, e.csize, start);
-    const data = e.method === 0 ? body : e.method === 8 ? zlib.inflateRawSync(body) : undefined;
+    // never more than it says it holds (a ZIP bomb's lying size stops here)
+    let data: Buffer | undefined;
+    try {
+      data = e.method === 0 ? body : e.method === 8 ? zlib.inflateRawSync(body, { maxOutputLength: Math.max(1, e.size) }) : undefined;
+    } catch {
+      throw new BadZip(`${e.name} is damaged in the ZIP file`);
+    }
     if (!data) throw new BadZip(`${e.name}: a compression strom does not read (${e.method})`);
     if (data.length !== e.size || zlib.crc32(data) !== e.crc) throw new BadZip(`${e.name} is damaged in the ZIP file`);
     return data;

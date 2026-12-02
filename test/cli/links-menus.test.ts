@@ -7,6 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { World, hasGit, readJsonFile } from "../helpers.ts";
+import { fixedClock } from "../fixed-clock.ts";
 import { decodeImage, encodeImage, imageSize } from "../../src/image/index.ts";
 import { resize } from "../../src/image/image.ts";
 import { validateGedcom } from "../../src/gedcom/validate.ts";
@@ -136,7 +137,10 @@ test("what the research knows of a person, for an app that shows it: its conflic
 });
 
 test("a tree of the app becomes a new research: named, the app hands it to the bridge (GET/POST /adopt), taken in as leads; the status tells the queue and the month's spend", { skip: !hasGit || process.platform === "win32" }, async () => {
+  // the month of the spend read back as this one: a fixed clock (the bridge too), never across a month's end
+  const clock = fixedClock();
   const w = new World();
+  Object.assign(w.env, clock.env);
   // an agent here (a research, not an archive — none: N9), one that never starts: no conversation is wanted
   const bin = path.join(w.dir, "bin");
   fs.mkdirSync(bin, { recursive: true });
@@ -198,6 +202,7 @@ test("a tree of the app becomes a new research: named, the app hands it to the b
     assert.equal(status.update, undefined);
   } finally {
     await w.run(["live", "stop"], { cwd: root });
+    clock.stop();
   }
   w.cleanup();
 });

@@ -17,6 +17,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { anyoneAtWork } from "./workers.ts";
+import { HELP_ENV } from "./helpmode.ts";
 
 export interface Installation {
   kind: "installed" | "npm" | "source";
@@ -347,10 +348,10 @@ export type Launcher = { command: string; args: string[] };
  * would leave its run's version). Written only when it differs, each file whole (a temporary file renamed over it: an
  * agent running it that moment never reads half of it). The folder, and the files written now.
  */
-export function putShim(root: string, env: NodeJS.ProcessEnv = process.env, launcher?: Launcher, opts: { pin?: boolean } = {}): { dir: string; changed: string[] } {
-  const dir = path.join(root, ".strom", "bin");
-  if (!launcher && !opts.pin && pinnedNow(root)) return { dir, changed: [] };
-  const { command, args } = launcher ?? (opts.pin ? stromLauncher() : lastingLauncher());
+export function putShim(root: string, env: NodeJS.ProcessEnv = process.env, launcher?: Launcher, opts: { pin?: boolean; help?: boolean } = {}): { dir: string; changed: string[] } {
+  const dir = path.join(root, ".strom", opts.help ? HELP_BIN : "bin");
+  if (!launcher && !opts.pin && !opts.help && pinnedNow(root)) return { dir, changed: [] };
+  const { command, args } = launcher ?? (opts.pin || opts.help ? stromLauncher() : lastingLauncher());
   const run = [command, ...args].map((a) => `"${a}"`).join(" ");
   fs.mkdirSync(dir, { recursive: true });
   const changed: string[] = [];
@@ -373,12 +374,27 @@ export function putShim(root: string, env: NodeJS.ProcessEnv = process.env, laun
     }
     changed.push(name);
   };
-  put("strom", `#!/bin/sh\nexec ${run} "$@"\n`, 0o755);
-  put("strom.cmd", shimCmd(command, args, env));
+  // a help conversation's (strom ask): its mark set by the shim itself — an agent that takes it off its own environment
+  // (env -u, env -i with a PATH) still runs a strom that only reads (core/helpmode.ts)
+  const mark = opts.help ? `${HELP_ENV}=1\nexport ${HELP_ENV}\n` : "";
+  put("strom", `#!/bin/sh\n${mark}exec ${run} "$@"\n`, 0o755);
+  put("strom.cmd", opts.help ? shimCmd(command, args, env).replace(/^@echo off\r\n/u, `@echo off\r\nset "${HELP_ENV}=1"\r\n`) : shimCmd(command, args, env));
+  if (opts.help) return { dir, changed };
   // for an agent's hook on Windows run by a shell that is not PowerShell (Grok's): strom's answer passed on, its
   // failure never blocking the call — an older strom that knows not the command exits 2, which would block the call
   put("strom-hook.cmd", `@echo off\r\ncall "%~dp0strom.cmd" %*\r\nexit /b 0\r\n`);
   return { dir, changed };
+}
+
+/** The folder of a help conversation's own shim (strom ask), beside the research's .strom/bin. */
+export const HELP_BIN = "bin-help";
+
+/**
+ * The `strom` of a help conversation's agent (strom ask), first on its PATH: this very version, with the conversation's
+ * mark (STROM_HELP) set by the shim itself — never the research's shim, which other agents at work there use.
+ */
+export function helpShimDir(root: string, env: NodeJS.ProcessEnv = process.env, launcher?: Launcher): string {
+  return putShim(root, env, launcher, { help: true }).dir;
 }
 
 /** `putShim`'s folder. */

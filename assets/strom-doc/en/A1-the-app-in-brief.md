@@ -93,6 +93,11 @@ of parts A, R and S, the **Glossary** and a search by a word or by the number of
   manager ([R4.4](R4-places.md#R4.4)), in the conflicts panel ([R5.3](R5-conflicts.md#R5.3)) and in **What the
   research knows → Conflicts** ([R5.6](R5-conflicts.md#R5.6)). In the research:
   `strom doc` ([R1.8](R1-research-in-brief.md#R1.8)).
+- **From app 3.35.0:** the end of the window's contents has after **Research installation and commands** the link
+  **Genealogy basics – a guide to research on the web ↗**, and the empty tree has under the samples the link
+  **Genealogy basics: where research starts ↗**. Both open in a new window the beginners' guide to family history on
+  stromapp.info in the app's language (`/cs/learn/`, `/de/learn/`, `/pl/learn/`, otherwise English `/learn/`); unlike
+  this window they need the internet.
 - **Since:** app 3.24.0
 
-<!-- zdroj: app:src/help/help-data.ts, src/help/topics.ts HELP_TOPICS · src/ui/help-mark.ts · strings.ts help.title, index, search, searchPh, web, back, unknown, verRes, topics · vendor/strom-doc/PIN · prace/1105-app-napoveda-impl (§1–§11, e2e help.spec: otevření okna bez síťového požadavku) -->
+<!-- zdroj: app:src/help/help-data.ts, src/help/topics.ts HELP_TOPICS · src/ui/help-mark.ts · strings.ts help.title, index, search, searchPh, web, back, unknown, verRes, topics · vendor/strom-doc/PIN · prace/1105-app-napoveda-impl (§1–§11, e2e help.spec: otevření okna bez síťového požadavku) · 3.35.0: app:6b1067e5 src/about-links.ts learnGuideUrl (cs, de, pl pod předponou, jinak /learn/), src/ui/help-ui.ts help-learn za help.install, index.html empty-state-learn, src/ui/misc.ts · strings.ts help.learn, emptyState.learn · CHANGELOG.cs.md 3.35.0 · dirigent:spec/101 U6 -->

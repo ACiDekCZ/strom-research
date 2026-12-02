@@ -181,8 +181,28 @@ w karcie osoby i w podpowiedzi znacznika na karcie w drzewie albo pozycją **Zwe
 - **Obowiązuje od:** badanie 1.30.0, aplikacja 3.26.0
 - **Od aplikacji 3.31.0:** pod szacunkiem w oknie stoi „Tanio = odczytać znany zapis. Drożej = zapis trzeba znaleźć.
   Weryfikacja nastąpi podczas pracy badania; wyniki pojawią się przy danych.” (wcześniej „Działa w tle badania”).
+- **Od aplikacji 3.35.0 z badaniem 1.40.0:**
+  - **Zweryfikuj dane (N)** w karcie osoby i w podpowiedzi, **Zweryfikuj dane · N** w menu i liczba w oknie liczą to
+    samo: niezweryfikowane dane osoby razem z imieniem, bez udokumentowanych i potwierdzonych przez człowieka;
+  - udokumentowana dana jest w oknie niezaznaczona, z „już udokumentowane · przeczytać ponownie”. Dana, którą badanie
+    już zweryfikowało według tych samych zapisów i która się od tego czasu nie zmieniła, jest niezaznaczona,
+    z „sprawdzono {data}: pozostaje” albo „sprawdzono {data}: udokumentowane”, powodem i „przeczytać ponownie”.
+    Zaznaczony wiersz zostanie przeczytany ponownie;
+  - gdy nie ma już czego weryfikować, okno mówi „Wszystko jest już sprawdzone; zaznaczony wiersz zostanie przeczytany
+    ponownie.”, a **Zweryfikuj** działa dopiero po zaznaczeniu. Prośba, z której nic nie trafia do kolejki, niczego
+    nie zakłada („Wszystko jest już sprawdzone, nic nie dodano do kolejki.”);
+  - dana z drzewa, którą badanie zweryfikowało i zostawiło, ma w podpowiedzi „Pozostaje z drzewa · badanie sprawdziło
+    {data}” i powód;
+  - przy osobie badanie bierze też imię, gdy nie jest ani potwierdzone, ani udokumentowane. Udokumentowane i już
+    zweryfikowane dane pomija; czyta je tylko z `--again` (aplikacja go wysyła, gdy zaznaczone są wszystkie wiersze).
+    Ta sama prośba ponownie bez nowych źródeł niczego nie zakłada. Jedna wskazana dana jest czytana zawsze;
+  - ze starszym badaniem, które nie zwraca imienia w odpowiedzi, w oknie jest wiersz „Imię: zweryfikować przy
+    imieniu ›”: otwiera **Zweryfikuj** przy imieniu w karcie osoby ([S7.10](#S7.10)).
+- **Obsługa (terminal) od badania 1.40.0:** `strom verify facts P… --dry-run` wypisuje też pominięte dane
+  (udokumentowane, zweryfikowane z datą, wynikiem i powodem); `strom verify facts P… --again` czyta je ponownie.
 
 <!-- zdroj: app:f19d34cb strings.ts verify.estimateNote (065 K7.3) · app:7cf409bd src/ui/verify-person-ui.ts personVerifyMenu (pending + prioritize), verifyCardTipActions (st-verify-first), renderPersonVerifyRow (jen pending řádek), showVerifyPersonDialog prioritize (titulek verify.prioritize) · src/ui/card-signals-ui.ts signal-verify-first · src/ui/context-menu.ts · research:a4a2f6c0 src/core/verify.ts verifyAsk (osoba: držené úkoly na začátek) · app:7b0471f8 src/verify-ui-model.ts personVerifyAskCount · strings.ts verify.menu, menuPending, personTitle, estimate, startN, bulkStarted · app:7eb903a3 src/ui/verify-person-ui.ts renderPersonVerifyRow, personVerifyMenu (karta osoby nad #events-section; jinak personPending), verifyCardTipActions · strings.ts verify.personBtn, personPending, events.title · dirigent:prace/1109-app-jeden-rodic/karta.md Výsledek (6f58068a: menu = náhled = toast; i bydliště, i doložené) · app:0fbda127 src/verify-ui-model.ts PERSON_VERIFY_KINDS, personVerifyAskCount, src/ui/verify-person-ui.ts others (start po údajích) -->
+<!-- zdroj: 3.35.0: app:e86314e1 src/verify-ui-model.ts personVerifyAskFacts (jméno ano, proven ne), src/research-verify.ts VerifyLeft, VerifySeen, verifyRequestBody again (jen s verify.seen), src/ui/verify-person-ui.ts (řádky name, proven, seen; vfy-all-done; again při všech zaškrtnutých) · strings.ts verify.provenAgain, seenAt, readAgain, nameRow, allDone, allDoneToast, reasonHead · e2e/verify-k062.spec.ts · 1.40.0: research:1.40.0 src/commands/verify.ts verify facts --again, left (proven|seen), verify.seen, verified.mark · strom help verify facts · CHANGELOG.cs.md 1.40.0 · dirigent:spec/066 K7.3–K7.5 · prace/1202-app-k062-overit-udaje, 1202-vyzkum-k062-overit-jmeno · K062 -->
 
 <a id="S7.5"></a>
 ## S7.5 Zweryfikuj dane w drzewie

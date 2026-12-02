@@ -16,8 +16,8 @@ nejdou.
   - Most přijme dotaz jen ze stránky aplikace Strom na stromapp.info nebo z místní adresy. Přijde-li jeho
     klíč z cizí stránky, výzkum klíč hned vymění a ten dotaz nedostane odpověď.
   - Most běží, dokud ho člověk nevypne (`strom live stop`, v aplikaci přepínač **Výzkum zapnutý**, [S1.9](#S1.9)),
-    nebo do vypnutí počítače. Sám skončí jen tehdy, když to člověk zvolil (`live.idleMinutes`, v aplikaci **Po
-    2 hodinách nečinnosti**): když se ho ta doba nikdo na nic nezeptá a ve stromu přitom nikdo nepracuje.
+    nebo do vypnutí počítače. Sám skončí po nečinnosti (`live.idleMinutes`, v aplikaci **Po
+    2 hodinách nečinnosti**; od výzkumu 1.40.0 výchozí, do 1.39.0 jen když to člověk zvolil): když se ho ta doba nikdo na nic nezeptá a ve stromu přitom nikdo nepracuje.
     Pravidelný dotaz aplikace na stav most při životě nedrží.
   - Most skončí sám také tehdy, když jeho výzkum ze složky zmizí a chybí i při další kontrole aspoň o 10 s později.
     Disk nedostupný jen na chvíli most neukončí. Most téhož výzkumu spuštěný navíc vedle běžícího hned skončí.
@@ -28,7 +28,7 @@ nejdou.
   - Zápis most odmítne, když je strom zapečetěný na jiném počítači, když soubory stromu ve složce v cloudu ještě
     nejsou stažené a když je plný disk. Úpravy pak čekají v aplikaci ([S2](S2-edits-from-the-app.md)).
 - **Ovládání:** terminál: `strom live` (běží most?), `strom live start`, `strom live stop` (`--forget` zapomene
-  i port), `strom config set live.idleMinutes <minuty>` (0: nikdy sám, výchozí). Záznam běhu je ve složce výzkumu
+  i port), `strom config set live.idleMinutes <minuty>` (0: nikdy sám; výchozí od výzkumu 1.40.0 120, do 1.39.0 0). Záznam běhu je ve složce výzkumu
   v `.strom/live.log`.
 - **Platí od:** výzkum 1.0.0. Stejná adresa po novém spuštění od 1.8.0, `live.idleMinutes` od 1.25.0.
 - **Od výzkumu 1.29.0:** most sám po nečinnosti nekončí (výchozí `live.idleMinutes` 0); dřív skončil sám po dvou
@@ -40,8 +40,19 @@ nejdou.
   smazala strom, ze kterého běží, skončí také a zapíše to do `.strom/live.log`. Nový most, který skončí, protože
   výzkum drží jiný most, ukončí i most, který ho spustil k předání, pokud to není most výzkumu. Předání mostu
   novějšímu stromu je rychlejší: starý most odpovídá, zatímco se nový strom ověřuje.
+- **Od výzkumu 1.40.0:**
+  - most bez uložené hodnoty `live.idleMinutes` zase sám skončí po 2 hodinách nečinnosti (výchozí 120). Uložená
+    hodnota platí dál, i 0 (nikdy sám);
+  - most v klidu skoro nezatěžuje počítač: na dotaz aplikace na stav odpoví z hotového, dokud nepřijde commit nebo se
+    nezmění sledovaný soubor výzkumu; git se ptá jen po změně souborů větve a jednou za 30 s. Do `.strom/live.log`
+    zapíše jednou za 10 minut řádek s cenou (podíl procesoru, kolikrát stav počítal);
+  - úkol zapsaný chvíli po commitu je ve frontě aplikace hned při dalším dotazu (dřív až po dalším commitu) a
+    rozhodnutí člověka o nálezech kontroly stromu se v aplikaci ukáže hned.
+- **Od aplikace 3.35.0:** když jsou všechna okna aplikace skrytá déle než 5 minut, spojení s mostem odpočívá
+  ([S1.4](#S1.4)).
 
-<!-- zdroj: research:src/core/live.ts (v1.25.2) header :1-80, token crypto.randomBytes :1702, leaked :1809, :1995, LIVE_IDLE_MS / live.idleMinutes :1705, config.ts DEFAULT_LIVE_IDLE_MINUTES = 0 (od 1.29.0), live-last.json :518, seal.foreign / tree.not-downloaded / disk.full · src/commands/start.ts live · src/core/config.ts live.idleMinutes · research:94d75934 src/core/live.ts GONE_MS 10_000 (researchGone: dvě kontroly aspoň 10 s od sebe), otherBridge (most téhož stromu už běží → konec) · CHANGELOG.cs.md 1.30.0 · research:0c6f2205 src/core/live.ts OWNER_MS 10_000 (most mimo live.json skončí), kód stromu smazaný aktualizací (dvě kontroly GONE_MS, live.log), EXIT.locked → konec mostu, který spustil předání (STROM_LIVE_REPLACES), kromě mostu z live.json · 0239e6c3 předání: starý most odpovídá během ověření nového · CHANGELOG.cs.md 1.31.0 -->
+<!-- zdroj: research:src/core/live.ts (v1.25.2) header :1-80, token crypto.randomBytes :1702, leaked :1809, :1995, LIVE_IDLE_MS / live.idleMinutes :1705, config.ts DEFAULT_LIVE_IDLE_MINUTES = 0 (od 1.29.0; 1.40.0: 120), live-last.json :518, seal.foreign / tree.not-downloaded / disk.full · src/commands/start.ts live · src/core/config.ts live.idleMinutes · research:94d75934 src/core/live.ts GONE_MS 10_000 (researchGone: dvě kontroly aspoň 10 s od sebe), otherBridge (most téhož stromu už běží → konec) · CHANGELOG.cs.md 1.30.0 · research:0c6f2205 src/core/live.ts OWNER_MS 10_000 (most mimo live.json skončí), kód stromu smazaný aktualizací (dvě kontroly GONE_MS, live.log), EXIT.locked → konec mostu, který spustil předání (STROM_LIVE_REPLACES), kromě mostu z live.json · 0239e6c3 předání: starý most odpovídá během ověření nového · CHANGELOG.cs.md 1.31.0 -->
+<!-- zdroj: 1.40.0: research:1.40.0 src/core/config.ts DEFAULT_LIVE_IDLE_MINUTES 120, live.idleMinutes (uložená hodnota i 0 platí) · src/core/headwatch.ts (git po změně souborů větve, pojistka 30 s) · src/core/live.ts /status z hotového do commitu nebo změny sledovaného souboru (statusWatch: .strom/reads, quality/, quality/audit.json…), řádek ceny v live.log po 10 min · K063 N1 (razítka složek záznamů ke commitu), N2 (quality/audit.json) · CHANGELOG.cs.md 1.40.0 „Aplikace Strom a zařízení“ · research:2b4d34a7 (N1, N2) · dirigent:prace/1202-vyzkum-k063-live-klid -->
 
 <a id="S1.2"></a>
 ## S1.2 Výzkum se otevře v aplikaci odkazem z terminálu
@@ -148,8 +159,18 @@ Při sledování živě přicházejí změny z výzkumu do aplikace samy. Sledov
   - během sledování výzkum změnu ohlásí, až je její strom připravený.
 - **Od aplikace 3.33.0:** strom v režimu prohlížení se sleduje dál a překresluje se; panel výzkumu se neukáže
   ([A9.9.1](A9-using-the-app.md#A9.9.1)).
+- **Od aplikace 3.35.0 (spojení odpočívá):**
+  - když hlavní okno aplikace a všechna její další okna (Přehled výzkumu, sekce Přehledu, pohledy v okně) nejsou
+    vidět déle než 5 minut, aplikace spojení s mostem zavře a znovu se nepřipojuje. Sledování přitom běží dál a panel
+    nic neříká. 5 minut se počítá od chvíle, kdy bylo naposledy vidět kterékoli okno; zavřené okno se počítá do
+    svého zavření;
+  - jakmile je některé okno zase vidět, spojení se hned obnoví a aplikace doplní, co se mezitím stalo (nový stav
+    stromu, kdo pracuje, deník);
+  - kratší skrytí nic nemění. Platí jen pro most na tomto počítači; spojení přes zařízení ([S5](S5-phone.md)) beze
+    změny.
 
 <!-- zdroj: app:src/ui/research-ui.ts startLiveFollow :2376 (opts.auto), researchReconnectOnly · strings.ts live.followLive, live.followingTree, live.followStarted, live.followMoved, live.liveEndedArchive, live.liveEndedNoAgent · CHANGELOG.cs.md 3.13.1 · spec 011 · app:669c08f0 src/research-tree-file.ts (ged.stale → tree.ged?stale=1, treeFileState preparing; ged.etag → If-None-Match jen u stromu přesně z toho souboru, 304 = strom zůstává), src/ui/research-ui.ts livePreparing, strings.ts research.newerPreparing · research:94d75934 src/core/liveged.ts (strom pro aplikaci jednou pro stav a variantu, na disku i po restartu mostu), src/core/live.ts (change až s hotovým stromem; ETag u tree.ged) · CHANGELOG.cs.md 1.30.0 · režim prohlížení: app:37371241 src/ui/research-ui.ts (isBrowse → live-panel pryč, syncLiveFollow dál), live-follow-ui.ts liveFollowButton, src/data.ts (ukládání zdroje přes isFrozen) -->
+<!-- zdroj: 3.35.0: app:967d1ba9 src/ui/research-ui.ts HIDDEN_PARK_MS 5 min, parkLive, liveHiddenBack (connectLiveEvents, hello a /log doplní), parksWhenHidden (jen most na tomto počítači) · app:2f3dc11b src/windows/satellite.ts SEEN_SAY_MS 30 s, window-bus.ts seen, window-registry.ts dropEntry, research-ui.ts liveSeenCheck, watchSatellitesSeen · e2e/live-hidden-park.spec.ts, live-hidden-park-windows.spec.ts · CHANGELOG.cs.md 3.35.0 „Přehled výzkumu“ · K063 -->
 
 <a id="S1.4.1"></a>
 ### S1.4.1 Strom hned, fotky přibývají
@@ -329,7 +350,8 @@ počítače, nebo podle nastavení **Vypnout výzkum po nečinnosti**.
     znovu** ([A9.7.2](A9-using-the-app.md#A9.7.2)).
   - Po vypnutí nebo restartu počítače most neběží a sám se nespustí. Zapne ho člověk: v panelu výzkumu **Zapnout**,
     nebo `strom live start`.
-  - **Vypnout výzkum po nečinnosti** má dvě volby: **Do vypnutí počítače** (výchozí) a **Po 2 hodinách nečinnosti**.
+  - **Vypnout výzkum po nečinnosti** má dvě volby: **Do vypnutí počítače** a **Po 2 hodinách nečinnosti**. Bez
+    uložené volby platí od výzkumu 1.40.0 **Po 2 hodinách nečinnosti**, do 1.39.0 **Do vypnutí počítače**.
     Platí pro všechny stromy na tomto počítači a drží ji výzkum (`live.idleMinutes` 0 nebo 120). Běžící mosty ji
     převezmou do minuty. Hodnota nastavená v terminálu se ukáže jako **Vlastní hodnota (N min)**. Neběží-li výzkum,
     který volbu umí, aplikace místo voleb ukáže příkazy do terminálu.
@@ -341,7 +363,7 @@ počítače, nebo podle nastavení **Vypnout výzkum po nečinnosti**.
   `strom config set live.idleMinutes 0` (do vypnutí počítače) nebo `120` (po 2 hodinách nečinnosti).
 - **Platí od:** aplikace 3.25.0, výzkum 1.29.0. Stav na přepínači a věta po 30 s od aplikace 3.30.0.
 
-<!-- zdroj: research:src/core/live.ts liveWrite (POST <token>/live {idleMinutes 0…10080} → strom config set live.idleMinutes; {do: stop} → konec stopped, adresa zůstává), liveState (/status live idleMinutes, idleChoices), IDLE_READ_MS 60 s, reviveLive + endedIdle (zpět s prací jen konec idle; bez slova: zpět s menu, prací, aktualizací), stop SIGTERM → signal · src/core/config.ts DEFAULT_LIVE_IDLE_MINUTES 0, LIVE_IDLE_AFTER_MINUTES 120, LIVE_IDLE_CHOICES, LIVE_IDLE_MAX_MINUTES · src/core/links.ts LINK_LIVE_DOS start · src/commands/links.ts startBridge (bez okna) · app:src/ui/research-live-ui.ts researchLiveState (onComputer, link.copy, features live.stop / live.start), fillResearchLiveSlot, fillResearchLiveStart, renderResearchLiveSettings (LIVE_IDLE_FOREVER, LIVE_IDLE_TWO_HOURS, idleCustom), COMMAND_START / COMMAND_STOP · src/ui/research-ui.ts researchLiveSlot (panel po skončení sledování, idle, start) · src/ui/tree-management.ts researchLiveSlotHtml · strings.ts researchLive.* · index.html settings-group-research-live · spec 064 K1.1–K2.3 · 3.30.0: app:cd35804c src/ui/research-live-ui.ts START_CONFIRM_MS 30 s, researchLiveTimedOut (liveSilent, COMMAND_START, retry) · src/ui/switch-pend.ts (turningOn, turningOff) -->
+<!-- zdroj: research:src/core/live.ts liveWrite (POST <token>/live {idleMinutes 0…10080} → strom config set live.idleMinutes; {do: stop} → konec stopped, adresa zůstává), liveState (/status live idleMinutes, idleChoices), IDLE_READ_MS 60 s, reviveLive + endedIdle (zpět s prací jen konec idle; bez slova: zpět s menu, prací, aktualizací), stop SIGTERM → signal · src/core/config.ts DEFAULT_LIVE_IDLE_MINUTES 0 (1.40.0: 120), LIVE_IDLE_AFTER_MINUTES 120, LIVE_IDLE_CHOICES, LIVE_IDLE_MAX_MINUTES · src/core/links.ts LINK_LIVE_DOS start · src/commands/links.ts startBridge (bez okna) · app:src/ui/research-live-ui.ts researchLiveState (onComputer, link.copy, features live.stop / live.start), fillResearchLiveSlot, fillResearchLiveStart, renderResearchLiveSettings (LIVE_IDLE_FOREVER, LIVE_IDLE_TWO_HOURS, idleCustom), COMMAND_START / COMMAND_STOP · src/ui/research-ui.ts researchLiveSlot (panel po skončení sledování, idle, start) · src/ui/tree-management.ts researchLiveSlotHtml · strings.ts researchLive.* · index.html settings-group-research-live · spec 064 K1.1–K2.3 · 3.30.0: app:cd35804c src/ui/research-live-ui.ts START_CONFIRM_MS 30 s, researchLiveTimedOut (liveSilent, COMMAND_START, retry) · src/ui/switch-pend.ts (turningOn, turningOff) -->
 
 <a id="S1.10"></a>
 ## S1.10 Jeden výzkum, jeden strom: kopie bez výzkumu

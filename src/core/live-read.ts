@@ -178,6 +178,16 @@ export interface AppRead {
   source?: string;
 }
 
+/** A file's or a folder's stamp: its time, size and inode (strom writes whole, renamed over: a folder's time moves with it). */
+function stampOf(file: string): string {
+  try {
+    const st = fs.statSync(file);
+    return `${st.mtimeMs}:${st.size}:${st.ino}`;
+  } catch {
+    return "-";
+  }
+}
+
 /** What /status, the event read and GET /reads say of each reading, made again only when one of its files changed. */
 export class ReadingsSeen {
   private readonly cache = new Map<string, { key: string; read: AppRead }>();
@@ -188,18 +198,42 @@ export class ReadingsSeen {
     this.env = env;
   }
 
+  // K063: what the folders and the states said at the last look, and what was made of them — the bridge looks every two
+  // seconds: with every reading ended and nothing changed in either folder nor any state, nothing read again
+  private states = new Map<string, { stamp: string; s: ReadState | undefined }>();
+  private lastAll: { stamp: string; out: { read: AppRead; state?: ReadState }[] } | undefined;
+  private idsSeen: { stamp: string; ids: string[] } | undefined;
+
   /** The readings here (their states, else their results in git), newest first. */
   all(): { read: AppRead; state?: ReadState }[] {
-    const ids = new Set<string>();
-    for (const dir of [readsDir(this.root), path.join(this.root, "notes", "readings")])
-      for (const f of fs.existsSync(dir) ? fs.readdirSync(dir) : []) {
-        const id = f.endsWith(".json") ? f.slice(0, -5) : "";
-        if (READ_ID.test(id)) ids.add(id);
-      }
+    const dirs = [readsDir(this.root), path.join(this.root, "notes", "readings")];
+    const dirStamp = dirs.map(stampOf).join("|");
+    if (this.idsSeen?.stamp !== dirStamp) {
+      const ids = new Set<string>();
+      for (const dir of dirs)
+        for (const f of fs.existsSync(dir) ? fs.readdirSync(dir) : []) {
+          const id = f.endsWith(".json") ? f.slice(0, -5) : "";
+          if (READ_ID.test(id)) ids.add(id);
+        }
+      this.idsSeen = { stamp: dirStamp, ids: [...ids] };
+    }
+    const ids = this.idsSeen.ids;
+    // each state read only once its file changed
+    const stateOf = (id: string): ReadState | undefined => {
+      const stamp = stampOf(statePath(this.root, id));
+      const had = this.states.get(id);
+      if (had && had.stamp === stamp) return had.s;
+      const s = stamp === "-" ? undefined : loadState(this.root, id);
+      this.states.set(id, { stamp, s });
+      return s;
+    };
+    const states = ids.map((id) => [id, stateOf(id)] as const);
+    for (const id of [...this.states.keys()]) if (!ids.includes(id)) this.states.delete(id);
+    const stamp = `${dirStamp}\n${ids.map((id) => this.states.get(id)?.stamp ?? "-").join("|")}`;
+    if (this.lastAll && this.lastAll.stamp === stamp) return this.lastAll.out;
     const out: { read: AppRead; state?: ReadState }[] = [];
     let tree: Tree | undefined;
-    for (const id of ids) {
-      const s = loadState(this.root, id);
+    for (const [id, s] of states) {
       const key = this.keyOf(id, s);
       const had = this.cache.get(id);
       if (had && had.key === key) {
@@ -212,7 +246,10 @@ export class ReadingsSeen {
       this.cache.set(id, { key, read });
       out.push({ read, ...(s ? { state: shown(s) } : {}) });
     }
-    return out.sort((a, b) => b.read.at.localeCompare(a.read.at) || b.read.id.localeCompare(a.read.id));
+    out.sort((a, b) => b.read.at.localeCompare(a.read.at) || b.read.id.localeCompare(a.read.id));
+    // (one at work: its process, its reports grow — looked at each time; all ended: kept until a file changes)
+    this.lastAll = states.some(([, s]) => s && !FINAL_STATES.includes(s.state)) ? undefined : { stamp, out };
+    return out;
   }
 
   /** What tells a reading changed: its state (and whether its process is there), its reports and result as they grow. */

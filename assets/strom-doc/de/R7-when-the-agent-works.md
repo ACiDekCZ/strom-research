@@ -233,8 +233,12 @@ Sitzung beginnt nur, wenn der Vorsprung (vergangen − genutzt) mindestens die a
   der Woche. Gleich nach der Erneuerung beginnt eine Sitzung. Beispiel: n = 10, vergangen 12 % → Bedarf 6; eine
   Sitzung beginnt bei einer Nutzung von höchstens 6 %.
 - **Gilt seit:** Forschung 1.15.0
+- Die ersten Sitzungen hintereinander: solange weniger als 2 % der Woche genutzt sind (mit n unter 2 weniger als n,
+  ohne Zahl nie), beginnt eine Sitzung, wie viel der Woche auch vergangen ist. Danach das Tempo wie oben. Grund bei
+  der Bedingung: „die ersten 2 % der Woche gleich nach dem Wechsel“.
+  **Gilt seit:** Forschung 1.40.0
 
-<!-- zdroj: research:assets/plugins/gates/claude-usage/gate.ts:280 need = min(min, gone/2) · CHANGELOG.cs.md 1.15.0 -->
+<!-- zdroj: research:assets/plugins/gates/claude-usage/gate.ts:280 need = min(min, gone/2), START_POINTS 2 (floor = min(n, 2), starting = used < floor) · CHANGELOG.cs.md 1.15.0 -->
 
 <a id="R7.5.2"></a>
 ### R7.5.2 Zuschlag nach dem Warten
@@ -536,7 +540,16 @@ Gewalt.
   ([S4.1.8](S4-research-from-the-app.md#S4.1.8)).
 - **Bedienung:** Terminal: `strom run stop <run-…> [--finish]`, Strg-C im Fenster des Laufs.
 - **Gilt seit:** Forschung 1.36.0
+- **Ab Forschung 1.40.0** lässt sich ein Lauf sofort auch aus der App und vom Gerät beenden, direkt über die Brücke
+  (**Sofort beenden**, [S4.1.8](S4-research-from-the-app.md#S4.1.8)), auch ein Lauf, der schon nach dem Abschluss
+  seiner Aufgabe anhalten soll. Der Agent schreibt auf, was er zur Aufgabe gefunden hat, und schließt die Sitzung;
+  ein Download im Hintergrund beendet nur das begonnene Bild; die Aufgabe bleibt in der Warteschlange. Das Terminal
+  des Laufs sagt, worum es gebeten wurde: „Anhalten erbeten: der Lauf hält an, sobald die Aufgabe T0388 (…)
+  abgeschlossen ist – keine weitere beginnt, dann endet der Lauf.“, oder „Sofort beenden erbeten: der Agent schreibt
+  auf, was er zu T0388 (…) gefunden hat, und der Lauf endet; ein laufender Download endet nach dem begonnenen Bild,
+  die Aufgabe bleibt in der Warteschlange.“
 
+<!-- zdroj: research:fd3172b6 src/core/live.ts POST runs/stop {run, finish: true} (feature run.finish; ukončení i běhu, který má zastavit po úkolu), runStopWrite · src/core/liveruns.ts stop, taskText · assets/lang/cs.json ui.run.asked.stop.task, ui.run.asked.finish.task · dirigent:spec/157 K3.3 -->
 <!-- zdroj: research:src/commands/session.ts run stop (help: the task at work is finished, no next one starts; --finish; a run that waits ends at once; read within a second or two) · src/core/live.ts POST runs/stop · src/commands/links.ts finish?run= finishRun (strom run stop <run> --finish) · STOP_HINT src/core/linerun.ts · help run stop -->
 
 <a id="R7.10.3"></a>

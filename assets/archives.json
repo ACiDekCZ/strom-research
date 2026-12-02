@@ -1,5 +1,5 @@
 {
-  "about": "Known terms of archives, shipped with strom: a host (with its subdomains) and the level its published terms give automated access — allowed < restricted (unknown: the terms not found, as restricted) < manual < forbidden. A level here is a confirmed one: a connector's allowed needs no person's word, a connector taken over no confirmation; the strictest of all that is known still holds (a connector, the tree's archive, robots.txt, a refusal stricter than this keeps it stricter). browserOnly: only a person's browser goes there. pace: the site's Crawl-delay, a floor (only ever slower). disallow: paths no automated request takes. scope: what the level covers. quoteFrom robots: the quote is the site's robots.txt (its address in terms), not its terms of use; quoteFrom reply: the quote is the archive's written reply to strom's author on the day replied — never public terms nor an address (terms, when given, is a public page of its own), and it never opens automated use. replied alone: the day of the archive's written reply the entry follows, its quote still its public terms at terms. automatedUse: the terms quoted expressly allow automated use (open data, any use, an interface for programs) — a Disallow of the site's robots.txt alone then yields, carefully (one request after another, at least its Crawl-delay, strom's User-Agent, its limits as ever); never a robots.txt that names AI agents, never the paths of disallow here. Only public terms, quoted word for word from the address given, on the day checked (or an archive's reply, quoteFrom reply, word for word); a release adds an archive. wholeBook {how, says, from}: what a person may download of a book by hand, for strom's offer to speed up the tasks of a book (spec 105) — offered (the archive offers the whole book: a ZIP, a button), allowed (its terms or reply let the whole book be downloaded), selected (only selected images, never a whole book nor a substantial part), never (nothing to offer); says quoted word for word from its terms (from terms), its terms page (termsPage) or its reply (reply, on the day replied); none: only the images the tasks need. screenOnly: paths of the site whose viewer strom media save does not know — the agent's browser only reads its images from the screen, none saved (taken off once media save knows it). imageFileTimes: the image number in the name of a file as the portal names it (.jp2) is the image × this — counted back when a folder of the inbox is taken. census {years, area, nameIndex, search, how, says, checked}: the census records the host holds (spec 106) — the years online, the area they cover, a name index (true or false), how a household is found (place, street, house, name), the way for strom (agent: the agent itself; slow: one record at a time; by-hand: the person saves the sheet, mostly a screenshot; link: a link and a task for the person) — never milder than the entry's level; says quoted word for word from its terms or its pages; checked: the day the census part was read. censusDays: the reference day of each census by country (ISO 3166 code) and year, where it is known — data, not the method's.",
+  "about": "Known terms of archives, shipped with strom: a host (with its subdomains) and the level its published terms give automated access — allowed < restricted (unknown: the terms not found, as restricted) < manual < forbidden. A level here is a confirmed one: a connector's allowed needs no person's word, a connector taken over no confirmation; the strictest of all that is known still holds (a connector, the tree's archive, robots.txt, a refusal stricter than this keeps it stricter). browserOnly: only a person's browser goes there. pace: the site's Crawl-delay, a floor (only ever slower). disallow: paths no automated request takes. scope: what the level covers. quoteFrom robots: the quote is the site's robots.txt (its address in terms), not its terms of use; quoteFrom reply: the quote is the archive's written reply to strom's author on the day replied — never public terms nor an address (terms, when given, is a public page of its own), and it never opens automated use. replied alone: the day of the archive's written reply the entry follows, its quote still its public terms at terms. automatedUse: the terms quoted expressly allow automated use (open data, any use, an interface for programs) — a Disallow of the site's robots.txt alone then yields, carefully (one request after another, at least its Crawl-delay, strom's User-Agent, its limits as ever); never a robots.txt that names AI agents, never the paths of disallow here. Only public terms, quoted word for word from the address given, on the day checked (or an archive's reply, quoteFrom reply, word for word); a release adds an archive. wholeBook {how, says, from}: what a person may download of a book by hand, for strom's offer to speed up the tasks of a book (spec 105) — offered (the archive offers the whole book: a ZIP, a button), allowed (its terms or reply let the whole book be downloaded), selected (only selected images, never a whole book nor a substantial part), never (nothing to offer); says quoted word for word from its terms (from terms), its terms page (termsPage) or its reply (reply, on the day replied); zip: the whole book comes as one ZIP file, login: only to a person logged in (an account) — each only where says says so (spec 105 K6.1); none: only the images the tasks need. screenOnly: paths of the site whose viewer strom media save does not know — the agent's browser only reads its images from the screen, none saved (taken off once media save knows it). imageFileTimes: the image number in the name of a file as the portal names it (.jp2) is the image × this — counted back when a folder of the inbox is taken. census {years, area, nameIndex, search, how, says, checked}: the census records the host holds (spec 106) — the years online, the area they cover, a name index (true or false), how a household is found (place, street, house, name), the way for strom (agent: the agent itself; slow: one record at a time; by-hand: the person saves the sheet, mostly a screenshot; link: a link and a task for the person) — never milder than the entry's level; says quoted word for word from its terms or its pages; checked: the day the census part was read. censusDays: the reference day of each census by country (ISO 3166 code) and year, where it is known — data, not the method's.",
   "archives": [
     {
       "host": "mza.cz",
@@ -64,7 +64,9 @@
       "wholeBook": {
         "how": "offered",
         "says": "Prohlížení digitálních studijních kopií je umožněno všem bez nutnosti registrace. Registrovaní uživatelé však mají navíc možnost stahování celých archiválií v ZIP balíčcích",
-        "from": "termsPage"
+        "from": "termsPage",
+        "zip": true,
+        "login": true
       }
     },
     {
@@ -113,12 +115,15 @@
       "level": "allowed",
       "terms": "https://soahradec.gov.cz/napoveda-archivu-online/co-v-archivu-online-najdete/",
       "quote": "Lze prohlížet a stahovat jednotlivé snímky i celé sady digitalizátů (např. všechny stránky jedné matriky).",
+      "replied": "2026-12-01",
       "robots": "none (/robots.txt answers the application's page)",
-      "checked": "2026-11-04",
+      "checked": "2026-12-01",
+      "scope": "the archive's reply of 2026-12-01 (its director, SOAHK-RED/2026-9230-2): no pace can be set (the load of AI bots on its infrastructure) — keep the slow default; a whole set (a book's ZIP) downloaded once and read from the disk loads it less than its images opened one by one — prefer the whole book, never image after image of a book whose whole set can be had; its links are not permanent (in 2027 the archive moves to a gov.cz domain, the links of ARchiv ONline change with it) — the call number (signatura) of a register never changes: every citation of it names the archive, the book's call number and the image, the link beside them only",
       "wholeBook": {
         "how": "allowed",
         "says": "Lze prohlížet a stahovat jednotlivé snímky i celé sady digitalizátů (např. všechny stránky jedné matriky).",
-        "from": "terms"
+        "from": "terms",
+        "zip": true
       },
       "census": {
         "years": [
@@ -146,12 +151,15 @@
       "level": "allowed",
       "terms": "https://soahradec.gov.cz/napoveda-archivu-online/co-v-archivu-online-najdete/",
       "quote": "Lze prohlížet a stahovat jednotlivé snímky i celé sady digitalizátů (např. všechny stránky jedné matriky).",
+      "replied": "2026-12-01",
       "robots": "none (404)",
-      "checked": "2026-11-04",
+      "checked": "2026-12-01",
+      "scope": "the archive's reply of 2026-12-01 (its director, SOAHK-RED/2026-9230-2): no pace can be set (the load of AI bots on its infrastructure) — keep the slow default; a whole set (a book's ZIP) downloaded once and read from the disk loads it less than its images opened one by one — prefer the whole book, never image after image of a book whose whole set can be had; its links are not permanent (in 2027 the archive moves to a gov.cz domain, the links of ARchiv ONline change with it) — the call number (signatura) of a register never changes: every citation of it names the archive, the book's call number and the image, the link beside them only",
       "wholeBook": {
         "how": "allowed",
         "says": "Lze prohlížet a stahovat jednotlivé snímky i celé sady digitalizátů (např. všechny stránky jedné matriky).",
-        "from": "terms"
+        "from": "terms",
+        "zip": true
       }
     },
     {
@@ -271,10 +279,12 @@
       "host": "digital.martin-opitz-bibliothek.de",
       "name": "Martin-Opitz-Bibliothek (digital)",
       "level": "unknown",
-      "terms": "https://digital.martin-opitz-bibliothek.de/index.php?id=8",
+      "quote": "Sofern es unsere Server nicht in einer Weise belastet das die Nutzer eingeschränkt werden, ist die genannte Verwendung möglich",
+      "quoteFrom": "reply",
+      "replied": "2026-11-30",
       "robots": "none (404)",
-      "scope": "address books and church/civil registers of the former eastern territories: no terms of use found (its Impressum only) — one image at a time",
-      "checked": "2026-11-04"
+      "scope": "address books and church/civil registers of the former eastern territories: its pages opened by a tool one at a time at a slow pace (strom's own), never so that its servers hold other users back (the library's reply of 2026-11-30); never a whole book; cite with its permalink (PURL: https://digital.martin-opitz-bibliothek.de/resolver/<id>, as the library asks): \"<author's surname>, <given name>: <title>, <edition>, <place>: <publisher>, <year>, <pages>, online unter: Martin-Opitz-Bibliothek, <PURL> (abgerufen am DD.MM.YYYY)\" — the PURL, never the viewer's address in its place",
+      "checked": "2026-11-30"
     },
     {
       "host": "portafontium.eu",

@@ -177,12 +177,16 @@ test("round trip: the Strom app importer reads everything and drops nothing", { 
 import { parseGedcom, convertToStrom } from ${JSON.stringify(path.join(stromRepo, "src", "ged-parser.ts"))};
 const parsed = parseGedcom(fs.readFileSync(process.argv[2], "utf8"));
 const conv = convertToStrom(parsed);
-const persons = Object.values(conv.data.persons) as any[];
+// the app's stand-in "?" (isPlaceholder) for the missing partner of a family the research writes as no couple (the
+// adoptive father's, _STROM_NO_COUPLE): the app's own since its 3.26.0 (spec 066 K3.1), never a person of the research
+const all = Object.values(conv.data.persons) as any[];
+const persons = all.filter((p) => !p.isPlaceholder);
 const jan = persons.find((p) => p.refn === "P0001");
 console.log(JSON.stringify({
   dropped: [...parsed.droppedTags.entries()],
   stats: conv.stats,
   persons: persons.length,
+  placeholders: all.length - persons.length,
   partnerships: Object.keys(conv.data.partnerships).length,
   sources: Object.keys(conv.data.sources ?? {}).length,
   refns: persons.map((p) => p.refn).sort(),
@@ -197,6 +201,8 @@ console.log(JSON.stringify({
   assert.deepEqual(out.dropped, [], `Strom dropped tags: ${JSON.stringify(out.dropped)}`);
   assert.equal(out.stats.unsupportedTags, 0);
   assert.equal(out.persons, 4);
+  // at most the one stand-in of the adoptive father's family (none from an app before 3.26.0)
+  assert.ok(out.placeholders <= 1, String(out.placeholders));
   assert.equal(out.sources, 2);
   assert.deepEqual(out.refns, ["P0001", "P0002", "P0003", "P0004"]);
   assert.deepEqual([out.jan.first, out.jan.last], ["Jan", "Novák"]);

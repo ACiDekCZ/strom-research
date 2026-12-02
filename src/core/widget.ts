@@ -8,12 +8,16 @@
 //
 // Written by the tree's bridge (strom live) while it runs, on macOS (~/Library/Application Support/Strom/widget/) and
 // Windows (%USERPROFILE%\.config\strom\widget\, the Windows 11 widget of strom-win): <tree id>.json and index.json
-// (the trees there), each whole (a file beside it renamed over it). Looked at every WIDGET_CHECK_MS, written when what
-// it says changed, else every WIDGET_HEARTBEAT_MS; the bridge ending as it should writes `running: false`, its research
+// (the trees there), each whole (a file beside it renamed over it). Looked at every WIDGET_CHECK_MS, worked out again
+// only when the research's state changed or a find of the 24 hours leaves them (WIDGET_AGAIN_MS at most all the same),
+// written when what it says changed, else every WIDGET_HEARTBEAT_MS with its times alone (K063: worked out again every
+// minute, a second and more of a large research each time); the bridge ending as it should writes `running: false`, its research
 // gone takes the file away. An archive has none. The widget only reads: nothing of it comes back. An isolated
 // installation (STROM_ISOLATED: a test's, a second strom) writes into its own settings folder — a research of a test
 // never shows in the person's widget. index.json is there from this strom's first run and its setup on (`strom`: the
 // version that wrote it), so the widget tells a strom too old to write any from one whose bridge has not run yet.
+// On Windows nothing is written until its widget (strom-win, spec 033) reads it (WIDGET_ON_WINDOWS; K063: a bridge of a
+// quiet research worked its overview out every minute for no widget at all).
 
 import fs from "node:fs";
 import path from "node:path";
@@ -38,6 +42,18 @@ export const WIDGET_SCHEMA = 1;
 /** How often the bridge looks whether what the widget shows changed; written at least this often all the same. */
 export const WIDGET_CHECK_MS = 15_000;
 export const WIDGET_HEARTBEAT_MS = 60_000;
+/**
+ * How long an overview stands while the research's state is the same and no find of it leaves the 24 hours: what
+ * nothing tells (the 24 hours' counts of saves with no find) at most so late.
+ */
+export const WIDGET_AGAIN_MS = 60 * 60_000;
+/** The counts of the 24 hours with no find to tell when they change: worked out again so often. */
+export const WIDGET_COUNTS_MS = 15 * 60_000;
+/**
+ * The widget of Windows (strom-win, spec 033) is not out yet: no file of it written there, no overview worked out for it
+ * (B-K046a). Turned on with the release of the widget that reads it.
+ */
+export const WIDGET_ON_WINDOWS = false;
 /** At most so many finds (the newest), so many of what waits with its text. */
 export const WIDGET_FINDS = 50;
 export const WIDGET_PENDING = 3;
@@ -99,6 +115,11 @@ export interface WidgetIndex {
  * (Claude's desktop app, whose agent starts the bridge) gets every new file there as a private copy of its own, which
  * the widget would never see (found 2026-10-30 with the seal keys; core/paths.ts configDir).
  */
+/** The widget's files are written on this system now (macOS; Windows once its widget is out: WIDGET_ON_WINDOWS). */
+export function widgetWritten(platform: NodeJS.Platform = process.platform): boolean {
+  return platform === "darwin" || (platform === "win32" && WIDGET_ON_WINDOWS);
+}
+
 export function widgetDir(env: Env, platform: NodeJS.Platform = process.platform): string | undefined {
   if (platform !== "darwin" && platform !== "win32") return undefined;
   const said = env.STROM_WIDGET_DIR?.trim();
@@ -459,7 +480,7 @@ export function writeWidgetIndex(dir: string, now = Date.now()): boolean {
  * old to write any (strom update) from one whose bridge has not run yet. Never in the way: any failure said nowhere.
  */
 export function markWidget(env: Env, platform: NodeJS.Platform = process.platform): void {
-  const dir = widgetDir(env, platform);
+  const dir = widgetWritten(platform) ? widgetDir(env, platform) : undefined;
   if (!dir) return;
   try {
     writeWidgetIndex(dir);
@@ -512,16 +533,20 @@ export interface WidgetWriter {
   tick(force?: boolean): void;
   /** The bridge ends: `running: false` (as it was last); its research gone: the file away. */
   end(gone: boolean): void;
+  /** How many overviews were worked out since the last ask, how long the last and the longest took (the bridge's log). */
+  takeTimes?(): { count: number; lastMs?: number; maxMs?: number };
 }
 
 /**
- * The writer of a tree's bridge; none but on macOS and Windows. `make`: the overview worked out elsewhere (the bridge: on
+ * The writer of a tree's bridge; none but where the widget's files are written (widgetWritten). `make`: the overview worked out elsewhere (the bridge: on
  * a thread of its own — it reads every task, person and finding: a second and more on a large research, every
  * WIDGET_CHECK_MS, the bridge answering nothing meanwhile; found 2026-11-04); without it, here. `stateKey`: the state of
  * the research (the bridge's: its commit, who is at work, the tree's and this computer's settings, the day — as its
- * /status is kept by): the same as at the last overview worked out less than WIDGET_HEARTBEAT_MS ago, nothing it says can
- * be new and none is worked out (a bridge of a large research at ~40 % of a CPU for hours with nothing changing, found
- * 2026-11-13) — what changes beside the state (the clock's 24 hours, a question of an archive's) at most a minute late.
+ * /status is kept by): the same as at the last overview, nothing it says can be new and none is worked out (a bridge of a
+ * large research at ~40 % of a CPU for hours with nothing changing, found 2026-11-13) — but once its first find leaves
+ * the 24 hours, the counts of the 24 hours after WIDGET_COUNTS_MS when no find tells them, and after WIDGET_AGAIN_MS
+ * all the same (what changes beside the state: a question of an archive's). Meanwhile its times alone written every
+ * WIDGET_HEARTBEAT_MS (the widget's "running").
  */
 export function widgetWriter(
   root: string,
@@ -531,8 +556,10 @@ export function widgetWriter(
   make?: (now: number) => Promise<WidgetTree | undefined>,
   stateKey?: () => Promise<string>,
 ): WidgetWriter | undefined {
-  const dir = widgetDir(env, platform);
+  const dir = widgetWritten(platform) ? widgetDir(env, platform) : undefined;
   if (!dir) return undefined;
+  const againMs = Number(env.STROM_WIDGET_AGAIN_MS ?? WIDGET_AGAIN_MS);
+  const countsMs = Math.min(againMs, Number(env.STROM_WIDGET_COUNTS_MS ?? WIDGET_COUNTS_MS));
   const checkMs = Number(env.STROM_WIDGET_CHECK_MS ?? WIDGET_CHECK_MS);
   const beatMs = Number(env.STROM_WIDGET_HEARTBEAT_MS ?? WIDGET_HEARTBEAT_MS);
   let checked = -Infinity;
@@ -572,30 +599,54 @@ export function widgetWriter(
     if (c === said && now - written < beatMs && !held) return;
     write(t, c, now);
   };
-  // the state the last overview was worked out in (stateKey), and when
+  // the state the last overview was worked out in (stateKey), and until when it stands
   let madeKey: string | undefined;
-  let madeAt = -Infinity;
+  let due = -Infinity;
+  const standsUntil = (t: WidgetTree | undefined, now: number): number => {
+    let until = now + againMs;
+    for (const f of t?.findings.items ?? []) {
+      const at = Date.parse(f.at);
+      if (Number.isFinite(at)) until = Math.min(until, at + 24 * 3_600_000);
+    }
+    const counts = t?.stats24h;
+    if (counts && (counts.persons || counts.sources || counts.saves) && !t.findings.items.length) until = Math.min(until, now + countsMs);
+    // (a find past its time already, a clock gone back: a minute, never at each look)
+    return Math.max(until, now + 60_000);
+  };
+  let times: { count: number; lastMs?: number; maxMs?: number } = { count: 0 };
+  const timed = (from: number) => {
+    const ms = Math.max(0, clock() - from);
+    times = { count: times.count + 1, lastMs: ms, maxMs: Math.max(times.maxMs ?? 0, ms) };
+  };
   const work = (now: number, k: string | undefined) => {
     if (!make) {
-      take(widgetTree(root, env, { running: true, now }), now);
+      const t = widgetTree(root, env, { running: true, now });
+      timed(now);
+      take(t, now);
       madeKey = k;
-      madeAt = now;
+      due = standsUntil(t, now);
       return;
     }
     making = true;
     make(now).then(
       (t) => {
         making = false;
+        timed(now);
         if (ended) return;
         take(t, clock());
         madeKey = k;
-        madeAt = now;
+        due = standsUntil(t, now);
       },
       // (said by `make`): looked at again at the next check
       () => (making = false),
     );
   };
   return {
+    takeTimes() {
+      const t = times;
+      times = { count: 0 };
+      return t;
+    },
     tick(force = false) {
       const now = clock();
       if (!force && now - checked < checkMs) {
@@ -604,6 +655,12 @@ export function widgetWriter(
       }
       if (making) return;
       checked = now;
+      // its times alone, while what it says stands (the widget's "running")
+      const beat = () => {
+        if (!last || held || now - written < beatMs) return;
+        last = { ...last, generatedAt: isoSecond(now), lastActiveAt: isoSecond(now), findings: { ...last.findings, windowStart: isoSecond(now - 24 * 3_600_000) } };
+        write(last, said, now);
+      };
       if (!stateKey) return work(now, undefined);
       making = true;
       stateKey()
@@ -611,8 +668,8 @@ export function widgetWriter(
         .then((k) => {
           making = false;
           if (ended) return;
-          // the research as it was at the last overview, made less than a minute ago: nothing to work out
-          if (!force && k !== undefined && k === madeKey && clock() - madeAt < beatMs) return;
+          // the research as it was at the last overview, which stands still: nothing to work out
+          if (!force && k !== undefined && k === madeKey && clock() < due) return beat();
           work(now, k);
         })
         // the overview worked out here that failed: looked at again at the next check (never a rejection unheard)

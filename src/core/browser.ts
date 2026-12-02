@@ -11,7 +11,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
-import { userHome, type Env } from "./paths.ts";
+import { downloadsFolder, userHome, type Env } from "./paths.ts";
 import { readJsonIfExists, writeJson } from "./json.ts";
 import type { Region } from "./model.ts";
 
@@ -135,6 +135,25 @@ export function claudeInChrome(env: Env, platform: NodeJS.Platform = process.pla
   return { browsers, extension };
 }
 
+/**
+ * The folders claudeInChrome reads, to be stamped (the bridge's /status: made again only when one changed — a browser
+ * profile added, an extension put in or taken away).
+ */
+export function claudeInChromeWatch(env: Env, platform: NodeJS.Platform = process.platform): string[] {
+  const out: string[] = [];
+  for (const { dir } of browserDataDirs(env, platform)) {
+    out.push(dir);
+    let profiles: string[] = [];
+    try {
+      profiles = fs.readdirSync(dir).filter((n) => n === "Default" || /^Profile \d+$/u.test(n));
+    } catch {
+      continue;
+    }
+    for (const p of profiles.sort()) out.push(path.join(dir, p, "Extensions"));
+  }
+  return out;
+}
+
 export interface PlanItem {
   n: number;
   /** The image's own address. */
@@ -213,19 +232,12 @@ export interface BrowserPlan {
   session?: string;
 }
 
-/** The folder a browser saves downloads into by default: ~/Downloads, or what the desktop names it (Linux). */
+/**
+ * The folder a browser saves downloads into by default: the one Windows' known folders name (a folder moved), what the
+ * desktop names it (Linux), else ~/Downloads (core/paths.ts downloadsFolder).
+ */
 export function downloadsDir(env: Env, platform: NodeJS.Platform = process.platform): string {
-  const home = userHome(env);
-  if (platform === "linux") {
-    const cfg = env.XDG_CONFIG_HOME || path.join(home, ".config");
-    try {
-      const m = /^XDG_DOWNLOAD_DIR="([^"]*)"/m.exec(fs.readFileSync(path.join(cfg, "user-dirs.dirs"), "utf8"));
-      if (m?.[1]) return m[1].replace(/^\$HOME/, home);
-    } catch {
-      // no desktop settings: the usual name
-    }
-  }
-  return path.join(home, "Downloads");
+  return downloadsFolder(env, platform).dir;
 }
 
 /**
@@ -245,6 +257,11 @@ const VIEWER_LOAD_MS = 6000;
 export const VIEWER_WHOLE_PX = 2000;
 /** The longer side of a part saved from a viewer: as sharp as the image, never more than this. */
 export const VIEWER_PART_PX = 2400;
+/**
+ * The most of a page a part saved zoomed in may be (strom media save --crop, 1202): an entry, never a page — so at the
+ * archive's full resolution only its tiles are asked (some hundred on a page of a viewer such as the MZA's).
+ */
+export const CROP_MAX_AREA = 0.25;
 /**
  * How long a tab the browser does not draw may hold a viewer's image up. A browser draws no frame of a tab behind
  * another tab or in a window covered or minimized — also when the page is told it is visible (a covered window) —, and
@@ -911,6 +928,11 @@ export interface SaveRecord {
    * again, "… (1).jpg") is known as strom's own and tidied from the downloads folder (strom media add --inbox --waiting).
    */
   taken?: number;
+  /**
+   * A part of the image saved (strom media save --crop, 1202): its place in fractions of the whole image — the viewer
+   * zoomed in on it, as sharp as the archive's image (at most VIEWER_PART_PX), registered as a part of image n.
+   */
+  part?: Region;
 }
 
 /** How long a record of an image registered is kept for a late copy of its file to be tidied. */
@@ -936,57 +958,6 @@ export function loadSaves(root: string): SaveRecord[] {
 export function storeSaves(root: string, saves: SaveRecord[]): void {
   if (saves.length) writeJson(savesFile(root), saves);
   else fs.rmSync(savesFile(root), { force: true });
-}
-
-/**
- * A range's script the archive stopped (strom media save --result, spec 132 K1.5): the task it was for, its book, the
- * host of the viewer, the image it stopped at, when. While that task waits for images of that book (by the person's
- * hand), no other range of that archive is given (strom media save --images) — for no task.
- */
-export interface RangeStop {
-  task: string;
-  recordset: string;
-  host: string;
-  n: number;
-  at: number;
-}
-
-function stopsFile(root: string): string {
-  return path.join(root, ".strom", "browser-stops.json");
-}
-
-/** The file of the stops: its path, said to the person when it cannot be read. */
-export const STOPS_FILE = path.join(".strom", "browser-stops.json");
-
-/**
- * The stops kept — "broken" when the file is there but cannot be read as stops (not JSON, not a list, a stop without
- * its task, book, host or image): then strom cannot tell which archive stopped, so it takes every one as stopped
- * (no range through the browser anywhere) until the person looks at the file; one image at a time is not held back.
- */
-export function loadStops(root: string): RangeStop[] | "broken" {
-  let all: unknown;
-  try {
-    all = readJsonIfExists<unknown>(stopsFile(root));
-  } catch {
-    return "broken";
-  }
-  if (all === undefined) return [];
-  if (!Array.isArray(all)) return "broken";
-  const ok = (r: RangeStop) => r && typeof r.task === "string" && typeof r.recordset === "string" && typeof r.host === "string" && Number.isInteger(r.n);
-  return all.every(ok) ? (all as RangeStop[]) : "broken";
-}
-
-export function storeStops(root: string, stops: RangeStop[]): void {
-  if (stops.length) writeJson(stopsFile(root), stops);
-  else fs.rmSync(stopsFile(root), { force: true });
-}
-
-/** A range stopped now: the one record of the task at that host (an earlier one replaced). */
-export function noteStop(root: string, stop: RangeStop): void {
-  const all = loadStops(root);
-  // a broken file is left as it is: it holds every range back already, and the person decides what becomes of it
-  if (all === "broken") return;
-  storeStops(root, [...all.filter((r) => r.task !== stop.task || r.host !== stop.host), stop]);
 }
 
 /** The mark of strom's save script for image n of a task (a short call, or the script the hook gave for it): its first line. */
@@ -1094,9 +1065,9 @@ export function waitFileBase(treeId: string, task: string, n: number): string {
  * site, path, parameters and anchor, so a viewer paged to another image is refused, nothing saved (`other`: that
  * said for the person, in the research language). It returns "strom-result 40:200:412918", or why not.
  */
-export function saveScript(o: { url: string; file: string; n: number; until: number; other?: string; task?: string }, c: CaptureOptions = {}): string {
+export function saveScript(o: { url: string; file: string; n: number; until: number; other?: string; task?: string; region?: Region }, c: CaptureOptions = {}): string {
   const u = new URL(o.url);
-  const data = { origin: u.origin, path: u.pathname, search: u.search, hash: u.hash, url: o.url, until: o.until, n: o.n, file: o.file, ...(o.other ? { other: o.other } : {}), ...(o.task ? { task: o.task } : {}) };
+  const data = { origin: u.origin, path: u.pathname, search: u.search, hash: u.hash, url: o.url, until: o.until, n: o.n, file: o.file, ...(o.other ? { other: o.other } : {}), ...(o.task ? { task: o.task } : {}), ...(o.region ? { region: o.region } : {}) };
   return compactJs(oneSaveScript(`const plan = ${JSON.stringify(data)};`, c));
 }
 
@@ -1168,7 +1139,7 @@ export function savedCallScript(root: string, call: { task: string; n: number },
   const until = typeof rec.until === "number" ? rec.until : rec.at + PLAN_TTL_MS;
   // one image given alone says the person's words of another image shown (as strom media save gave its script)
   const other = !rec.paged && o.other ? { other: o.other.split("{n}").join(String(rec.n)).split("{url}").join(rec.url) } : {};
-  return saveScript({ url: rec.url, file: rec.file, n: rec.n, until, task: rec.task, ...other }, c);
+  return saveScript({ url: rec.url, file: rec.file, n: rec.n, until, task: rec.task, ...other, ...(rec.part ? { region: rec.part } : {}) }, c);
 }
 
 /**
@@ -1199,7 +1170,8 @@ function oneSaveScript(head: string, c: CaptureOptions): string {
   ${captureJs(c)}${slow ? RESUME_RUN : ""}
   const v = findViewer();
   if (v) {
-    const got = await capture(v, -1, undefined, ${VIEWER_WHOLE_PX});
+    // a part (strom media save --crop): the viewer zoomed in on it, as sharp as the archive's image — only its tiles
+    const got = await capture(v, -1, plan.region, plan.region ? ${VIEWER_PART_PX} : ${VIEWER_WHOLE_PX});
     if (!got.blob) return "strom-result " + plan.n + ":failed — " + got.why;
     save(got.blob, plan.file + ".jpg");
     return "strom-result " + plan.n + ":200:" + got.blob.size;
@@ -1214,13 +1186,17 @@ function oneSaveScript(head: string, c: CaptureOptions): string {
     return "strom: no image of a page shown here (a viewer strom does not know, or it is still loading) — the person saves it by hand";
   }
   let blob;
+  const r = plan.region || { x: 0, y: 0, w: 1, h: 1 };
   try {
     const c = document.createElement("canvas");
-    c.width = best.naturalWidth;
-    c.height = best.naturalHeight;
-    c.getContext("2d").drawImage(best, 0, 0);
+    const sx = Math.round(best.naturalWidth * r.x), sy = Math.round(best.naturalHeight * r.y);
+    c.width = Math.max(1, Math.round(best.naturalWidth * r.w));
+    c.height = Math.max(1, Math.round(best.naturalHeight * r.h));
+    c.getContext("2d").drawImage(best, sx, sy, c.width, c.height, 0, 0, c.width, c.height);
     blob = await jpeg(c);
   } catch (e) {}
+  // a part of an image the page may not read: nothing sharper than the image the research has — said, never the whole
+  if (!blob && plan.region) return "strom-result " + plan.n + ":failed — the page's image is no viewer strom can zoom in, and the browser does not let this page cut a part of it: nothing sharper to save here";
   if (!blob) {
     // another site's image: as the browser keeps it, as "save image as" would
     try {
@@ -1237,123 +1213,3 @@ function oneSaveScript(head: string, c: CaptureOptions): string {
 })()`;
 }
 
-/** One image of a range the agent's browser saves from a viewer (strom media save --images): its file, its slot. */
-export interface RangeItem {
-  n: number;
-  /** The name it is saved under, without the extension (waitFileBase). */
-  file: string;
-  /** Not before this time (ms): the slot the limiter reserved. */
-  at: number;
-}
-
-/** What a range's script said of one image: saved (status 200 and its bytes), what stopped it, or failed. */
-export interface RangeResult {
-  n: number;
-  status?: number;
-  bytes?: number;
-  /** The archive's check whether a person is there, or a login, shown instead of the image. */
-  stop?: "check" | "login";
-  failed?: boolean;
-}
-
-/** The line a range's script returned: "strom-result 3:200:412918 4:200:398112 5:429 — image 5: …" (5:check, 5:login, 5:failed). */
-export function parseRangeResult(s: string): RangeResult[] {
-  const out: RangeResult[] = [];
-  const head = s.replace(/^\s*["']?\s*strom-result\s*/iu, "").split(/\s—\s/u)[0] ?? "";
-  for (const tok of head.split(/[\s,"']+/u)) {
-    const m = /^(\d+):(\d{3}|check|login|failed)(?::(\d+))?$/u.exec(tok);
-    if (!m) continue;
-    const n = Number(m[1]);
-    if (m[2] === "check" || m[2] === "login") out.push({ n, stop: m[2] });
-    else if (m[2] === "failed") out.push({ n, failed: true });
-    else out.push({ n, status: Number(m[2]), ...(m[3] ? { bytes: Number(m[3]) } : {}) });
-  }
-  return out;
-}
-
-/**
- * The script that saves a range of a book's images from the archive's own viewer in the tab (strom media save
- * --images; spec 132; top-level await): the tab on the book's page, each image its page n−1 of the viewer, shown and
- * saved at its slot, one after the other — never a reload, never a request of its own. It runs in the tab's keeping
- * (window.__stromRange): a call of the browser's JavaScript tool ends in time with "strom-wait …" while it works, and
- * `await window.__stromResume()` in the same tab goes on with it (the whole script again does too). It stops at the
- * first image that does not come: what stopped it (an answer of the archive the browser saw, its check whether a person
- * is there, a login) after the images saved — "strom-result 3:200:412918 4:429 — image 4: …". A viewer of one image a
- * page saves nothing: "one image per page here".
- */
-export function rangeScript(o: { url: string; task: string; until: number; gap: number; items: RangeItem[] }, c: CaptureOptions = {}): string {
-  const u = new URL(o.url);
-  const data = { origin: u.origin, path: u.pathname, url: o.url, task: o.task, until: o.until, gap: o.gap, items: o.items.map((i) => ({ n: i.n, file: i.file, at: i.at })) };
-  return `await (async () => {
-  const plan = ${JSON.stringify(data)};
-  if (location.origin !== plan.origin || location.pathname !== plan.path) return "strom: this tab is not on the book's page — open it as strom media save gave it (once; the script pages through its viewer itself, never reload it)";
-  const key = JSON.stringify(plan);
-  // the run kept in the tab: a call answers within ${WAIT_CALL_MS / 1000} s, the next goes on where it is
-  const answer = async (live) => {
-    const t0 = Date.now();
-    while (!live.done && Date.now() - t0 < ${WAIT_CALL_MS}) await new Promise((r) => setTimeout(r, 200));
-    if (!live.done) return "strom-wait — " + live.out.length + " of " + plan.items.length + " images saved so far" + (live.out.length ? " (" + live.out.join(" ") + ")" : "") + ": run in this same tab: await window.__stromResume() — it goes on where it is and asks nothing anew; only its last answer, strom-result …, counts";
-    if (window.__stromRange === live) delete window.__stromResume;
-    if (live.error) throw live.error;
-    return live.result;
-  };
-  const was = window.__stromRange;
-  if (was && was.key === key) return answer(was);
-  if (Date.now() > plan.until) return "strom: this script is over — run strom media save again";
-  // another script of strom at work in this tab: it stops first, the viewer as it was
-  for (const other of [was, window.__stromCapture]) {
-    if (other && !other.done) {
-      other.cancel = true;
-      await other.promise;
-    }
-  }
-  const live = (window.__stromRange = { key, cancel: false, done: false, slow: false, tiles: 0, out: [] });
-  window.__stromResume = () => answer(live);
-  ${captureJs(c)}
-  // what the archive answered the browser since a time (its addresses' own answers, as the browser keeps them)
-  const answered = (since) => {
-    try {
-      const bad = performance.getEntriesByType("resource").filter((e) => e.startTime >= since && e.responseStatus >= 400);
-      const worst = bad.find((e) => [401, 403, 429, 503].includes(e.responseStatus)) || bad[0];
-      return worst ? worst.responseStatus : undefined;
-    } catch (e) {
-      return undefined;
-    }
-  };
-  // the page shows the archive's check whether a person is there, or asks for a login
-  const shown = (sel) => {
-    try {
-      const el = document.querySelector(sel);
-      return !!el && (!el.getBoundingClientRect || el.getBoundingClientRect().width > 0 || el.tagName === "ALTCHA-WIDGET");
-    } catch (e) {
-      return false;
-    }
-  };
-  const person = () => (shown("altcha-widget, .g-recaptcha, .h-captcha, #anubis_challenge, iframe[src*='captcha'], iframe[src*='challenges.cloudflare.com']") ? "check" : shown("input[type=password]") ? "login" : undefined);
-  live.promise = (async () => {
-    const v = findViewer();
-    if (!v) return "strom: no image viewer on this page yet — wait until it shows an image; a check whether a person is there or a login is the user's to pass, never yours";
-    if (!Array.isArray(v.tileSources) || v.tileSources.length < 2)
-      return "strom: one image per page here — the viewer of this page shows one image, nothing saved: one at a time, strom media save " + plan.task + " --image <n> --at <the page of that one image>";
-    let last = 0;
-    for (const it of plan.items) {
-      const wait = Math.max(it.at, last + plan.gap) - Date.now();
-      if (wait > 0) await sleep(wait);
-      if (live.cancel) return "strom-result " + live.out.join(" ") + " — another script of strom took this tab over";
-      last = Date.now();
-      const since = typeof performance !== "undefined" && performance.now ? performance.now() : 0;
-      const got = await capture(v, it.n - 1, undefined, ${VIEWER_WHOLE_PX});
-      if (!got.blob) {
-        const status = answered(since);
-        const what = status || person() || (got.check ? "check" : "failed");
-        live.out.push(it.n + ":" + what);
-        return "strom-result " + live.out.join(" ") + " — image " + it.n + ": " + (status ? "the archive answered HTTP " + status + "; " : what === "check" ? "the archive's check whether a person is there; " : what === "login" ? "the archive asks for a login; " : "") + got.why;
-      }
-      save(got.blob, it.file + ".jpg");
-      live.out.push(it.n + ":200:" + got.blob.size);
-    }
-    return "strom-result " + live.out.join(" ");
-  })().then((r) => ((live.result = r), (live.done = true)), (e) => ((live.error = e), (live.done = true)));
-  return answer(live);
-})()`;
-}

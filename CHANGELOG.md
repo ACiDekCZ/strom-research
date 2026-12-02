@@ -5,6 +5,62 @@ English · [Čeština](CHANGELOG.cs.md) · [Deutsch](CHANGELOG.de.md) · [Polski
 The changes of each version in short. The full notes and the install lines are on
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases).
 
+## 1.40.0
+
+*2026-12-02 · goes with the Strom app 3.35.0.*
+
+- **Houses and the diary:** `strom diary` tells the houses too: each session the houses it worked on and what of them it
+  wrote, each day its houses in the counts and in the sentences of what was found; the search in the diary finds a house
+  by its number, its name, its municipality and its items. The look of a house asked for after its history comes next as
+  well, in the history's place. An address from the Strom app "dom nr 31", "No 31" or "№ 31" is the house 31, never a
+  house of its own beside it. The list of houses says each house's story and look — approved, a draft, not known, or a
+  task on its way — for the Strom app (also `strom house list --json`). A session's result in the diary is what its
+  searches say, the people it added shown apart: "Added to the tree: …".
+- **The Strom app and devices:** a phone or tablet connected through the Strom app works with the houses and puts a task
+  aside, gives it up or brings it back, as the computer does; a run can be ended at once — the agent writes down what it
+  found — from either, not only after its task. A phone paired by the old phone page sends the photos it holds and moves
+  to the Strom app, whose copy for the devices is renewed as soon as a new Strom app is out. The research bridge (`strom
+  live`) costs next to nothing while nothing happens and stops by itself after 2 hours without work (`live.idleMinutes`,
+  120 by default); a task written a moment after a commit and a decision on the tree check's findings show in the app at
+  once. "Verify facts" reads a person's name too, with the entry of the birth or baptism, and asked again with no new
+  sources starts nothing (`strom verify facts --again` reads them again).
+- **A person's family tree in a file:** `strom export gedcom --person <who> --out <file>` writes the cut of the Strom
+  app's "Person's family tree" — ancestors, descendants, siblings, the ancestors' descendants to `--depth`, partners —
+  opening on the person, outside the research and tied to nothing of it; the living protected, `--for-self` keeps the
+  person's household in full. `--living omit` (also the setting `gedcom.living omit`) leaves the living out altogether,
+  as the Strom app's "Leave out the living"; the export says how many living people each file holds and how.
+- **Images saved by hand:** when images wait to be saved by hand, strom says the one step that would let the agent save
+  them itself (the browser extension, the permission, or another agent), in What waits, `strom doctor` and the Strom
+  app; the range of images through the agent's browser is gone: batches save the images. Where an archive offers the
+  whole book at once (one ZIP, after logging in), `strom task books`, What waits and the Strom app say how to get it;
+  whether a book is to download whole is the person's switch alone (`strom task books whole`), and its ZIP saved into
+  the book's folder of the inbox is unpacked safely. On Windows strom takes what the browser saved from the Downloads
+  folder the system names; only a person sets `browser.downloads`.
+- **Images too weak to read:** when the agent's copy of an image is too weak for an entry, the agent zooms into the
+  entry in its browser and saves just that part, as sharp as the archive's image (`strom media save --crop`), before it
+  ever asks for a sharper scan. A wait for images the research already has waits for a sharper copy and is woken by a
+  new copy or a part of it — from the inbox, the Strom app or the agent's browser; tasks an older version left hanging
+  are set right once, by themselves, after a backup. In a file's name, a number the same in every name of the folder (a
+  call number, an inventory number, the years) is never the image's number, and a zero-padded counter at the end wins:
+  `…_sign_323_inv_…_1784_…_0297.jpg` is image 297.
+- **Strom's help in a conversation:** `strom ask` opens a conversation with the person's own agent that answers
+  questions about Strom from the documentation strom carries, the commands' help, the tree's state and the code of the
+  installed version — and changes nothing. An error with no way on of its own offers `strom ask --error <code>`; `strom
+  doc <code>` says what a message means, what to do and the rules about it.
+- **Archives:** the Czech and Slovak states' archives on gov.cz each their own — one archive's record never holds
+  another's books. The Martin-Opitz-Bibliothek's pages are opened one at a time, slowly, as its reply of 30 November
+  asks, and the reply is cited with its permalink. ARchiv ONline of the East Bohemian archives as its reply of 1
+  December says: a book is downloaded whole where it can be, and every citation names the call number, which stays when
+  its links change.
+- **Smaller things:** a command a session ran (`$ strom …`) is coloured whole in a run's progress; `strom config get`
+  says the numbers an automatic pace means ("auto (5 120 20 180)"); `strom update` says the work going on in words;
+  `strom doctor` says whether Codex's browser plugin has its skill in the terminal; in German the houses' history is
+  "Hausgeschichte", as in the Strom app; the bridge says when the session a run works in began; deleting a source lowers
+  the certainty of a name only it carried, and `strom source restore` puts it back; the hint of facts resting only on
+  readings by another model names them and the review to run (`strom review P… --reread`) and goes once a second reading
+  took them up; `strom demo` again offers a newer sample from the web; the gate of the subscription's week lets a new
+  week's first sessions start at once (the first 2 % of the week).
+
 ## 1.39.0
 
 *2026-12-01 · goes with the Strom app 3.34.0.*

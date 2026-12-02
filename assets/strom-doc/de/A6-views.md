@@ -375,6 +375,8 @@ Die Zeitleiste zeigt die Personen der Ansicht als Lebensbalken auf einer Jahresa
   tiefer neben der Markierung.
 - **Gilt seit:** Zeitleiste App 1.5.0; Zeile der Geschichte App 3.19.0, über die ganze Zeitleiste App 3.31.0;
   Markierung eines gemeinsamen Ereignisses App 3.28.0
+- **Ab App 3.35.0:** ein Klick auf den Lebensbalken, den Namen oder einen Punkt öffnet das Personendetail auf der
+  Achse; die Achse lässt sich zoomen und zeigt die Zeitlinie ([A6.3.4](#A6.3.4)).
 - **Ab App 3.30.0:** mit eingeschalteter **Linienmarkierung** ([A6.1.5](#A6.1.5)) steht vor dem Namen der Person ein
   Linienzeichen in der gewählten Form (eine Person in beiden Linien zwei Zeichen, bei Eltern gleichen Geschlechts 1
   und 2); Überfahren des Zeichens nennt die Linie in Worten. Der Lebensbalken behält die Farbe des Geschlechts und
@@ -480,6 +482,52 @@ Quellen direkt auf den Lebensbalken der Person, im Jahr des Ereignisses.
 
 <!-- zdroj: app:967b6b97 src/history.ts computeTimelineHistory (place/local → čáry, rok příchodu moved, year2, source) · src/timeline.ts layoutTimelineLocal, timelineLocalX (LOCAL_CLEAR_PX 10, LOCAL_STEP_PX 11), LOCAL_DENSE_PX_PER_YEAR 1.5, timelineLocalOptionState (off/none), timelineHistoryRow (filtr druhů i na čáry) · src/timeline-chart.ts localSvg (jen screen, tl-loc-box, tl-loc-period, title se zdrojem LOCAL_SOURCE_MAX 60, role img mimo Tab) · src/ui/timeline-history-ui.ts openTimelineHistory, showTimelineLocalSheet · src/settings.ts TimelineHistoryOptions.local (výchozí false) · strings.ts history.timelineOptLocal, timelineOptLocalHint, timelineOptLocalOff, timelineOptLocalNone, timelineLocalAria, timelineLocalSource, openInCard · dirigent:spec/121 K2.1–K2.3 -->
 
+<a id="A6.3.4"></a>
+### A6.3.4 Personendetail auf der Achse, Zoom und Zeitlinie
+
+Ein Klick auf den Lebensbalken, den Namen oder den Punkt eines Ereignisses öffnet das Personendetail direkt auf der
+Zeitleiste, statt den Fokus zu verschieben. Die Jahre der Achse lassen sich zoomen und verschieben, die Zeitlinie zeigt
+Jahr und Alter unter dem Zeiger.
+
+- **Detail auf der Achse:** die Zeile der Person öffnet sich mit ihrem Leben im Maßstab der Achse, rechts ein Panel
+  (auf dem Telefon ein Blatt). Abschnitte des Panels **Chronologie** (die Familie von der Person aus gesehen: „Bruder
+  … geboren“, „Mutter … gestorben“), **Zeitgenossen in der Familie** (Verwandte, deren Leben sich mit ihrem berührt
+  hat, mit **Auf der Achse zeigen**), **Geschichte zu Lebzeiten** und **Orte und Häuser**; die aufgeklappten
+  Abschnitte merkt sich das Gerät. Aktionen: **Personenseite**, **Größeres Detail**, **Auf das Leben zoomen**,
+  **Familie auf der Achse**, **Fokussieren**, **Im Stammbaum zeigen**, **Auf der Karte**, in **Weitere Aktionen**
+  auch **In der Forschung suchen**.
+  - **Fokussieren** und **Familie auf der Achse** zeigen über der Achse den Chip „Fokus: …“ oder „Familie: …“ mit ×;
+    die Zeile der fokussierten Person bleibt unter dem Jahreslineal angeheftet;
+  - **Größeres Detail** ist eine Ebene über der Achse mit Porträt und Linienzeichen, ein Haus führt zu seiner Seite,
+    Kinder „4 Kinder ›“; Escape, **← Zurück zur Achse** oder × bringen die Achse auf dieselben Jahre und dieselbe
+    Verschiebung zurück. **Auf das Leben zoomen** im größeren Detail schließt es und kehrt zur Achse zurück, gezoomt
+    auf das Leben der Person, mit offenem Panel und ihrer Zeile im Blick;
+  - das Mausrad (und Berührung) über dem größeren Detail und über dem Panel scrollt deren Inhalt; weder der Stammbaum
+    noch die Achse zoomen dabei. Das größere Detail hat eine einzige senkrechte Bildlaufleiste;
+  - eine lebende Person in geschützter Ansicht: „Lebende Person: nur Initialen und Jahr.“;
+  - Escape oder × schließt das Detail; ↑ und ↓ gehen zur Nachbarzeile, Enter oder Leertaste öffnet das Detail. Eine
+    aus dem Detail geöffnete Personenseite kehrt zur Achse zurück, wie sie stand.
+- **Zoom:** − ＋ und **Ganze Zeitleiste** in der Leiste (auf dem Telefon eine schwebende Spalte), Strg/⌘ + Mausrad und
+  Zusammenziehen auf dem Touchpad um den Zeiger, Ziehen auf einer leeren Fläche, Umschalt + Mausrad verschiebt, auf
+  dem Telefon zwei Finger. Ein Doppelklick auf den Balken oder **Auf das Leben zoomen** zoomt auf das Leben der
+  Person. Tasten + − 0 ← →. Der Hinweis „Zoom: Ctrl + Mausrad“. Der Zoom bleibt beim Wechsel der Ansicht, nicht
+  beim Wechsel des Stammbaums.
+- **Zeitlinie:** eine gestrichelte Linie unter dem Zeiger mit dem Jahr und dem Alter jeder Person darin („etwa 34“
+  bei geschätzter Geburt, † nach dem Tod). Ein Klick auf das Jahreslineal heftet ein Jahr an (höchstens zwei, ein
+  drittes ersetzt das ältere); das Band zwischen zwei Jahren „1880 → 1914 · 34 Jahre“, die Leiste „1900 lebten 4 von
+  12 Personen“.
+- **Ausschnitt der Jahre:** Ziehen auf dem Lineal über mindestens 10 ganze Jahre zeigt nur diese Jahre; Escape hebt
+  ihn auf. Eine Bewegung unter 6 px (mit Berührung 10 px) ist ein Klick.
+- **Plakat:** nur bei gezoomter Achse bietet es **Zeitraum der Zeitleiste** an: **Ganze Zeitleiste** („Die ganze
+  Zeitleiste aller Jahre; der Zoom am Bildschirm bleibt.“) oder **Nur Ausschnitt 1880–1914** („Nur die Jahre
+  1880–1914, alle Zeilen des Umfangs.“). Es beginnt jedes Mal mit der ganzen Zeitleiste und merkt sich nichts.
+- **Überfahren** einer Zeile zeigt nach 300 ms die Karte der Person statt der Systembeschriftung.
+- **Bedienung:** App: Ansicht **Zeitleiste**; Klick auf den Lebensbalken, den Namen oder einen Punkt; Leiste des
+  Zooms; Jahreslineal.
+- **Gilt seit:** App 3.35.0
+
+<!-- zdroj: app:a85c48b3 src/ui/timeline-detail-ui.ts (detail na ose, panel, oddíly pamatované zařízením, Větší detail, čipy, HOVER_DELAY 300, přišpendlený řádek) · src/ui/timeline-zoom-ui.ts (přiblížení, čára času, piny, výřez, DRAG_PX_MOUSE 6, DRAG_PX_TOUCH 10) · src/timeline.ts TIMELINE_MIN_SPAN 10 · src/ui/export-image-ui.ts Úsek osy (jen při přiblížení, nepamatuje se) · strings.ts timeline.detail.*, timeline.actions.*, timeline.chips.*, timeline.zoom.*, timeline.time.*, print range.* · CHANGELOG.cs.md 3.35.0 „Časová osa: detail osoby přímo na ose“ · dirigent:spec/128 · app:e96e1d3d src/zoom.ts STANDALONE_VIEW_SELECTOR (.tld, .tl-hover, .tl-fzoom: kolečko detailu nativně), CSS body.tl-big-on .timeline-container overflow-y hidden, runTimelineDetailAction('life') ve velkém detailu closeTimelineBigDetail + zoomTimelineToLife + revealTimelineRow · e2e/timeline-detail-scroll.spec.ts · spec 128 §4 -->
+
 <a id="A6.4"></a>
 ## A6.4 Fächer
 
@@ -519,7 +567,15 @@ Der Fächer zeigt die Vorfahren der zentralen Person in Kreissegmenten, Generati
   Namens in der kleinsten Schrift fasst (auf dem Telefon 10 px): so sind auf dem Telefon auch die Namen im äußersten
   Ring von 10 Generationen lesbar. Doppeltippen zoomt 2,5× weiter. Fächer auf Personenseiten und in gespeicherten
   Seiten haben dieselbe Grenze.
+- **Ab App 3.35.0:** ein Klick auf den Sektor einer Person öffnet das Menü der Person (mit der Maus am Zeiger wie die
+  rechte Taste, auf einem Touchscreen und dem Telefon ein unteres Blatt): zuerst **Zentrieren** (Enter), dann
+  **Personendetails**, **Personenseite** und weitere. Der Kopf des Menüs nennt die Beziehung zur zentralen Person,
+  die Jahre und die Nummer des Vorfahren. Ein Klick auf die Mitte öffnet das Menü der zentralen Person mit „Zurück:
+  {Name}“ an erster Stelle, wenn es ein Zurück gibt. Weder Doppelklick noch Ziehen öffnet das Menü; Esc oder ein
+  Klick daneben schließt es. Enter auf einem Sektor über die Tastatur zentriert sofort. Bis 3.34.0 zentrierte ein
+  Klick direkt.
 
+<!-- zdroj: app:d7cbf1b1 src/ui/fan-view.ts tap → openMenu (context/sheet), menu: recenter (Enter), back u středu, detail, page, rod, first; sub vztah · roky · číslo (spec 158 P2); stisk zavře nabídku (K1.4) · strings.ts fan.recenter, fan.backTo · CHANGELOG.cs.md 3.35.0 „Vějíř“ · dirigent:spec/158 -->
 <!-- zdroj: app:16701971 src/fan-zoom.ts FAN_ZOOM_MAX 8, FAN_DOUBLE_TAP_ZOOM 2.5, fanZoomMax · src/fan-labels.ts fanNameZoomPpu (FAN_ZOOM_FIXED_GENERATIONS, nejhlubší generace s osobou, min písmo fanScreenSizes) · src/ui/fan-view.ts setBounds(b, namePpu) · src/person-page.ts data-fan-zoom-ppu · e2e/fan-zoom-cap.spec.ts · CHANGELOG.md 3.34.0 „Fan“ -->
 <!-- zdroj: app:src/fan-chart.ts FAN_MIN_GENERATIONS, FAN_MAX_GENERATIONS, FAN_DEFAULT_GENERATIONS, parentSlots, repeatOf · strings.ts fan.shapeHalf, fan.shapeFull, fan.shapeTwo, fan.colorGender, fan.colorLine, fan.colorRod, fan.legendRepeats, fan.originPerson, fan.showFirst, fanChart.kekuleHint · settings fanKekule (výchozí false) · spec 029 · CHANGELOG.cs.md 3.20.0 · 3.30.0: app:cecd72a4 src/fan-colors.ts LINE_HUE [258, 232, 352, 5], PARENT_LINE_HUE, DESCENDANT_LINE_HUE 82, parentLineColor, descLineColor (dřív 50/95/215/320, rodiče 70/250, potomci 150) · 3.27.0: app:ad1ca16c src/marriage-order.ts marriageKey (BOUND 0.5, qualifier „<“; bez sňatku min(endDate, narození dětí)), marriageDates, compareMarriages, marriagesInOrder (partneři vedle osoby, značka „1. ∞“) · src/fan-chart.ts familiesOf · CHANGELOG.cs.md 3.27.0 · dirigent:prace/1109-app-tester-vlna1 (T50, T13) -->
 
@@ -619,7 +675,7 @@ schreibgeschützten Stammbaum, beim Verfolgen einer Forschung und in der gespeic
   Eine niedrigere Ebene überschreibt nie eine höhere, nur **Als Standard speichern**.
 <!-- zdroj 3.32.0: app:a938802d, bcdcab9e, f229be62 src/fan-chart.ts FAN_PORTRAIT_MIN_PX 32, portraitOf (každý prstenec předků i potomků, dPx < portraitMin → nic, fotka se pak ani nežádá; text výseče jako bez portrétu), opts.portrait jen pro výseče v pohledu, ne chráněná osoba · strings.ts fanLook.portraits, portraitsSub · CHANGELOG.cs.md 3.32.0 · dirigent:spec/118 K2.7, K2.8 -->
 - **Fuß des Bereichs:** weicht die Darstellung vom Standard ab, „Weicht von der Standarddarstellung ab.“ mit **Als
-  Standard speichern** („Als Standarddarstellung des Fächers gespeichert.“) und **Auf Standard zurücksetzen**; die
+  Standard speichern** („Als Standarddarstellung des Fächers gespeichert.“) und **Standard wiederherstellen**; die
   Schaltfläche **Darstellung** trägt dann einen Punkt. Sonst „Standarddarstellung · änderbar in den Einstellungen“;
   der Link öffnet die Einstellungen bei der Gruppe **Fächer**.
 - Ein weiteres Fenster ([A6.8](#A6.8)) beginnt mit der aktuellen Darstellung des Hauptfensters und behält seine
@@ -680,6 +736,11 @@ Der Dialog **Als Poster exportieren** (Menü **Poster exportieren**: SVG, PNG, D
   - **Druck / PDF**, **PNG** und **Vorschau** geben nur die Namen, die bei 6 pt passen. Der Fächer im Geschenk hat
     auch eine PNG-Datei, aus dieser SVG-Datei gezeichnet;
   - die Namen entlang des Bogens in den ersten drei Ringen lesen auch ältere SVG-Betrachter (SVG 1.1).
+- **Ab App 3.35.0:** in der Form **Beidseitig** hat auch das Band eines Partners, das waagrecht oder für seinen Bogen
+  zu schmal ist, einen Namen: entlang des Bogens oder, nach dem Vergrößern, entlang des Radius, gekürzt wie in den
+  übrigen Segmenten. Das gilt auf dem Bildschirm, im gespeicherten Fächer und auf dem Plakat.
+
+<!-- zdroj 3.35.0: app:3cc07145 src/fan-chart.ts (pás partnera vedle vodorovného nebo úzkého: jméno po oblouku nebo po poloměru, žebříček zkrácení) · CHANGELOG.cs.md 3.35.0 „Vějíř“ -->
 
 <!-- zdroj 3.33.0 SVG: app:a02dcb8a src/fan-chart.ts FAN_SVG_TEXT_FLOOR_PX 1, FanSvgOptions.textFloor (partner row lo), buildFanPosterSvg xlink:href · src/fan-labels.ts fanPrintSizes (min 6 pt), fitBelowMin (BELOW_MIN_STEP 0.9, level ≤ 6 = křestní a iniciála příjmení) · src/ui/export-image-ui.ts buildPosterOutput(look, file) jen u SVG · src/gift-package.ts giftFanPoster textFloor, PNG z téhož SVG (env.png(svg)) · src/__tests__/gift-package.test.ts (10 prstenců, 2046 výsečí se jménem) · CHANGELOG.cs.md 3.33.0 Opravy · dirigent:prace/1129-app-vejir-svg-jmena -->
 
@@ -2273,6 +2334,10 @@ schicken ihm ihre Änderungen und bekommen von ihm den Stammbaum.
   der Streifen des Fensters sagt, wie das Fenster folgt, statt „Nur lesen · das Hauptfenster verfolgt die Forschung“
   ([S4.1.7](S4-research-from-the-app.md#S4.1.7)). Die Tabelle in einem Fenster zeigt die Forschung wie im
   Hauptfenster ([A6.7.18](#A6.7.18)).
+- **Ab App 3.35.0:** ⧉ im Kopf des Fensters öffnet ein Menü mit **Weiteres Fenster öffnen** und **Dieses Fenster
+  merken**; bei einem Stammbaum mit gemerkten Fenstern hat das Menü ⧉ des Hauptfensters unter **Geöffnete Fenster**
+  die Gruppe **Fensteranordnung** ([A6.8.5](#A6.8.5)). Ein Fenster einer gemerkten Art öffnet sich an seinem Platz,
+  auch auf einem anderen Bildschirm ([A6.8.6](#A6.8.6)).
 
 <!-- zdroj: app:4b1373a7 src/windows/window-open.ts isDesktopSystem, windowsOffered (role main, ne isViewMode, > MOBILE_MAX 640, ne isPhoneBar), openInNewWindow · src/windows/window-controls.ts openWindow (BLOCKED_TOAST_MS 10 s, win.retry; MANY_WINDOWS 5, manyWindows), INDICATOR_TEXT_MIN_WIDTH 1280, renderMenu (6 pohledů, thisView, overview jen UI.canOpenResearchOverview), wireTabs (ctrl/meta click, auxclick button 1, contextmenu, Shift+F10 / ContextMenu) · src/windows/view-window-state.ts (přenos stavu, F5 satelitu) · src/windows/sat-header.ts · src/windows/satellite.ts readOnly (live, locked) · src/windows/sat-states.ts (live strip readOnlyLive, goToMain; CONFLICT_TOAST_MS) · src/windows/window-drafts.ts (draftKept) · src/windows/window-research-menu.ts (researchInMain) · src/windows/window-title.ts · index.html html.window-satellite .toolbar skryto · strings.ts win.* · CHANGELOG.cs.md 3.28.0 · spec 079 K1.1–K1.4, K1.7 · prace/1112-app-okna-zaklad, 1112-app-okna-pohledy -->
 
@@ -2411,3 +2476,103 @@ markiert oder wird zu seiner Mitte. Das bestimmt die Gruppe **Hauptfenster** im 
 - **Gilt seit:** App 3.30.0
 
 <!-- zdroj: app:e7d3bb11 src/windows/follow-mode.ts SendMode mark|focus, SENDING table/timeline/map, sendModeKey (sessionStorage okna), getSendModeChoice · src/windows/sat-header.ts followControlParts (FOLLOW_LABEL_MIN_WIDTH 1280, FOLLOW_BOTH_MIN_WIDTH 1100), followSendGroupState (off, no-main, agent), sendModeName = contextMenu.focus malým písmenem, followControlAria · src/windows/satellite.ts sendMode (followSelection && sendModeAvailable), post select intent, seq · app:edaec740 src/windows/window-focus.ts WINDOW_FOCUS_DELAY_MS 200, take (seq), fire (deleted, hidden, followingAgent, focusId), run push/replace, endRun · src/windows/window-selection.ts wireMainSelection (markNotice not-in-view, VIEW_STEP_EVENT, onSendEnded), src/windows/window-start.ts mainFocusDeps (hidden: () => false, drawn family/descendants/fan) · src/ui/window-notice.ts PLAIN_NOTICE_MS 6000 · strings.ts satFollow.*, mainNotice.* · CHANGELOG.cs.md 3.30.0 · dirigent:spec/110 (rozhodnutí 18. 11. 17:35 a 17:45: „Zaměřit“ = nový střed) · app:docs/ZADANI_DEV_vyber-z-okna.md §1–§7 · app:6be873dc src/windows/follow-mode.ts defaultSendMode (table → focus, jinak mark), parseSendMode, setSendMode (ukládá focus i mark) · app:4927ccab src/ui/table-view/table-ui.ts tableHidesPerson (filtr, hledání, seznam; ne pinOutside, tempShown, sources), src/windows/window-start.ts mainFocusDeps hidden, src/windows/window-focus.ts { kind: 'hidden' }, strings.ts mainNotice (skrytá osoba), e2e/windows-send-focus.spec.ts -->
+
+<a id="A6.8.5"></a>
+### A6.8.5 Gemerkte Fenster
+
+Ein weiteres Fenster ([A6.8](#A6.8)), das Fenster der Forschungsübersicht
+([S4.1.6](S4-research-from-the-app.md#S4.1.6)) und das Fenster eines Abschnitts
+([S4.1.12](S4-research-from-the-app.md#S4.1.12)) merkt sich die App auf Wunsch für den Stammbaum. Ein gemerktes
+Fenster kehrt nach dem Start der App und nach dem Wechsel zu diesem Stammbaum an seinen Platz zurück. Von selbst wird
+nichts gespeichert.
+
+- **Merken:** ⧉ im Kopf des Fensters (**Fenstermenü**) bietet **Weiteres Fenster öffnen** (im Fenster einer Ansicht)
+  und **Dieses Fenster merken**. Gespeichert werden die Art des Fensters (eine Ansicht, die Forschungsübersicht, ein
+  Abschnitt), Platz, Größe und Bildschirm ([A6.8.6](#A6.8.6)), für den Stammbaum, den das Fenster zeigt. Der Inhalt des
+  Fensters (Person, Zoom, Filter der Tabelle) wird nicht gespeichert: das Fenster bekommt ihn vom Hauptfenster wie nach
+  ⧉ ([A6.8](#A6.8)). Meldung „Fenster gemerkt“.
+- **Erneut und vergessen:** ein gemerktes Fenster hat im Menü **Dieses Fenster erneut merken** (speichert, wie das
+  Fenster jetzt steht) und **Dieses Fenster vergessen** („Fenster vergessen“). Ein Verschieben oder eine Änderung der
+  Größe nach dem Merken wird nicht gespeichert.
+- **Eins je Art:** für einen Stammbaum ist höchstens ein Fenster jeder Ansicht, ein Fenster der Übersicht und ein
+  Fenster jedes Abschnitts gemerkt; erneutes Merken derselben Art ersetzt das alte.
+- **Öffnen an seinem Platz:** ein Fenster einer gemerkten Art öffnet sich am gemerkten Platz, wie auch immer es
+  geöffnet wird (⧉, Strg+Klick, Menü eines weiteren Fensters), ganz auf dem Bildschirm. Läuft schon ein solches
+  Fenster, steht das nächste 30 px tiefer und weiter rechts.
+- **Nach dem Start und nach dem Wechsel des Stammbaums:** die App wartet 2 s, bis sich die laufenden Fenster melden,
+  und bringt die gemerkten Fenster des Stammbaums zurück, die fehlen:
+  - erlaubt der Browser der Seite Pop-ups, öffnet sie alle selbst;
+  - sonst zeigt sie die Leiste „Gemerkte Fenster: Tabelle, Karte“ (höchstens drei Namen, dann „+ N“) mit **Fenster
+    wiederherstellen (N)**. Pro Klick öffnet der Browser nur ein Fenster; die Leiste bietet dann **Nächstes Fenster
+    wiederherstellen (noch N)** mit dem Hinweis „Der Browser öffnet pro Klick nur ein Fenster. Alle auf einmal öffnet
+    er, wenn Pop-ups für diese Seite erlaubt sind (Symbol neben der Adresse).“;
+  - die Leiste verschwindet nach × (**Wiederherstellungsangebot ausblenden**), Esc, nach dem Öffnen eines Fensters auf
+    anderem Weg und nach 60 s. Sie wird einmal je Lauf der App und Stammbaum angeboten;
+  - die Fenster der Übersicht und der Abschnitte kehren nur bei einem Stammbaum zurück, der die Forschungsübersicht
+    öffnen kann (ein Stammbaum aus einer Forschung).
+- **Die Übersicht bringt ihre Abschnitte:** die geöffnete Forschungsübersicht (im Hauptfenster wie im Fenster) öffnet
+  auch die gemerkten Abschnitte, die nicht laufen, so viele der Klick erlaubt; den Rest bietet die Leiste an.
+- **Ein einzeln geschlossenes Fenster:** ein gemerktes Fenster, das geschlossen wird, während das Hauptfenster weiter
+  läuft, ist ins Hauptfenster zurückgekehrt: nach dem nächsten Start wird es nicht wiederhergestellt, und die Leiste
+  zählt es nicht. Platz, Größe und Bildschirm bleiben; ⧉ öffnet es an seinem Platz, und von da an wird es wieder
+  wiederhergestellt. Ein mit dem Hauptfenster geschlossenes Fenster (Schließen, Neuladen der Seite, Beenden des
+  Browsers) und das Neuladen des Fensters selbst zählen nicht: nach dem Start kehrt das Fenster zurück.
+- **Fensteranordnung:** bei einem Stammbaum mit gemerkten Fenstern hat das Menü ⧉ des Hauptfensters unter **Geöffnete
+  Fenster** die Gruppe **Fensteranordnung**: eine Aufzählung („Tabelle, Karte · 2 Fenster“), **Fenster
+  wiederherstellen (N)** (wenn welche fehlen; öffnet sie im Klick wie die Leiste) und **Anordnung vergessen**. Das
+  vergisst alle gemerkten Fenster des Stammbaums; Meldung „Fensteranordnung vergessen“ mit **Rückgängig**.
+- **Grenzen:**
+  - die Anordnung gehört zum Stammbaum: ein anderer Stammbaum hat seine eigene oder keine. Sie wird in diesem Browser
+    auf diesem Computer gehalten, für höchstens 20 Stammbäume (es geht der am längsten nicht geschriebene); nichts
+    geht in den Stammbaum oder in die Forschung;
+  - ohne Hauptfenster lässt sich ein Fenster nicht merken: die Einträge sind ausgegraut mit dem Grund „Ohne
+    Hauptfenster lässt sich das Fenster nicht merken.“;
+  - Telefon, Tablet, ein Fenster schmaler als 640 px und die exportierte App (HTML-Datei) bieten keine Fenster an
+    ([A6.8](#A6.8)), also auch keine Anordnung.
+- **Bedienung:** App: ⧉ im Kopf eines weiteren Fensters, des Fensters der Übersicht und des Fensters eines
+  Abschnitts → **Dieses Fenster merken**, **Dieses Fenster erneut merken**, **Dieses Fenster vergessen**; ⧉ des
+  Hauptfensters → **Fensteranordnung** → **Fenster wiederherstellen (N)**, **Anordnung vergessen**; die Leiste
+  **Fenster wiederherstellen (N)** nach dem Start.
+- **Gilt seit:** App 3.35.0
+
+<!-- zdroj: app:d2281cb1 (3.35.0, commity dd4e6dfd, 5aa47a33) src/windows/window-layout.ts (LAYOUT_KEY localStorage, MAX_LAYOUT_TREES 20, LAYOUT_LIST_NAMES 3, layoutKey druh/sekce, rememberWindow nahradí, inMain, missingWindows, forgetLayout/restoreLayout) · src/windows/window-menu.ts windowMenuItems (another, remember, again, forget; rememberNoMain) · src/windows/window-restore.ts (RESTORE_WAIT_MS 2000, RESTORE_OFFER_MS 60 000, offered jednou za běh a strom, první okno bez klepnutí, continueRun, openSections, otherOpened, canOverview) · src/windows/window-registry.ts placeOf (zapamatované místo, +30 px u dalšího téhož druhu), IN_MAIN_DELAY_MS 1500, markInMain/clearInMain, leave (pagehide) · src/windows/window-controls.ts layoutSection (layoutGroup, layoutSummary, restoreWindows, forgetLayout, layoutForgotten s undo), restore.start po spuštění a změně stromu, onResearchOverviewOpened · src/main.ts overviewWindowMenuButton (isDesktopSystem) · src/ui/research-overview-ui.ts windowMenu v hlavičce okna a sekce · strings.ts win.rememberWindow, rememberAgain, forgetWindow, windowRemembered, windowForgotten, rememberNoMain, windowMenu, openAnother, restoreWindows, restoreNext, restoreLead, restoreMore, restoreOnePerClick, restoreHide, layoutGroup, layoutSummary, forgetLayout, layoutForgotten · e2e/windows-layout.spec.ts · CHANGELOG.cs.md 3.35.0 „Okna“ · dirigent:spec/162 (Otevřené 2. 12.: ručně „Pamatovat si toto okno“; Rozhodnutí: vrácené okno) · prace/1202-app-162-okna, 1202-app-162-monitor -->
+
+<a id="A6.8.6"></a>
+### A6.8.6 Ein gemerktes Fenster auf einem anderen Bildschirm
+
+Den Bildschirm eines gemerkten Fensters kennt die App nur mit der Berechtigung des Browsers zur Fensterverwaltung.
+Selbst fragt sie nie danach: nur nach einem Klick und dem Satz „Der Browser fragt jetzt nach der Berechtigung zur
+Fensterverwaltung. Die App braucht sie nur, um Fenster auf dem zweiten Bildschirm zu platzieren.“ mit **Weiter** und
+**Abbrechen**. **Weiter** stellt die Frage des Browsers; die Erlaubnis gibt der Mensch.
+
+| Zustand | Wo sich das Fenster öffnet |
+|---|---|
+| gemerkt auf dem Bildschirm des Hauptfensters | dort, ganz darauf |
+| auf einem anderen Bildschirm, Berechtigung erlaubt | auf diesem Bildschirm (nach seinem Namen, sonst nach dem Platz), ganz darauf |
+| dieser Bildschirm nicht angeschlossen | auf dem Bildschirm des Hauptfensters; nach der Wiederherstellung „Der zweite Bildschirm ist nicht angeschlossen: 1 Fenster wurde auf diesem geöffnet.“ |
+| auf einem anderen Bildschirm, Berechtigung noch nicht gewählt | zuerst der Satz mit **Weiter** und **Abbrechen**; erlaubt auf seinem Bildschirm, nach **Abbrechen** auf dem Bildschirm des Hauptfensters |
+| Berechtigung abgelehnt | auf dem Bildschirm des Hauptfensters mit einem Satz, wo sie erlaubt wird (unten) |
+| Browser ohne Fensterverwaltung (Firefox, Safari) | auf dem Bildschirm des Hauptfensters, ohne Satz |
+
+- **Dieses Fenster merken** in einem Fenster außerhalb des Hauptbildschirms fragt bei nicht gewählter Berechtigung
+  ebenso. Erlaubt, wird auch der Bildschirm gespeichert; nach **Abbrechen** wird das Fenster ohne ihn gespeichert. Bei
+  abgelehnter Berechtigung: „Fenster ohne Bildschirm gemerkt: Ohne Berechtigung zur Fensterverwaltung öffnet es sich
+  auf dem Hauptbildschirm. Die Fensterverwaltung lässt sich über das Symbol neben der Adresse › Website-Einstellungen
+  erlauben.“
+- **⧉ bei einem Fenster von einem anderen Bildschirm** mit abgelehnter Berechtigung: „Ohne Berechtigung zur
+  Fensterverwaltung wurde das Fenster auf diesem Bildschirm geöffnet. Die Fensterverwaltung lässt sich über das Symbol
+  neben der Adresse › Website-Einstellungen erlauben.“ Öffnet der Browser das Fenster nach seiner Frage nicht mehr (der
+  Klick ist inzwischen abgelaufen): „Der Browser hat das Fenster nach seiner Frage nicht geöffnet: Ein weiterer Klick
+  öffnet es.“ mit **Fenster öffnen**.
+- **Wiederherstellung nach dem Start:** ein Fenster von einem anderen Bildschirm öffnet die App bei nicht gewählter
+  Berechtigung nicht ohne Klick; die Leiste bietet es an, und der Klick zeigt den Satz vor der Frage. Bei abgelehnter
+  Berechtigung sagt die Leiste einmal „Die Berechtigung zur Fensterverwaltung wurde abgelehnt. Erlauben lässt sie sich
+  über das Symbol neben der Adresse › Website-Einstellungen.“, oder nach der Wiederherstellung „Ohne Berechtigung zur
+  Fensterverwaltung wurde 1 Fenster vom zweiten Bildschirm auf diesem geöffnet.“ mit dem Satz, wo sich die
+  Fensterverwaltung erlauben lässt.
+- **Grenzen:** das Hauptfenster wird nicht gemerkt; seine Größe und seinen Platz ändert die App nicht.
+- **Bedienung:** Browser: Symbol neben der Adresse › **Website-Einstellungen** › Fensterverwaltung; App: **Weiter**,
+  **Abbrechen**, **Fenster öffnen**.
+- **Gilt seit:** App 3.35.0
+
+<!-- zdroj: app:d2281cb1 src/windows/window-screens.ts placeRemembered (here, other, missing, ask, denied, silent: bez API), findScreen podle label, clampToScreen, rememberScreenStep, offPrimaryScreen, currentScreenOf (jen granted) · src/windows/window-screen-ask.ts askScreenFirst (screenPermission, continue, cancel; SCREEN_ASK_MS 60 s), openWithScreenAsk (screenDeniedOne, screenOpenClick, openWindowNow; SCREEN_SAY_MS 10 s) · src/windows/window-restore.ts placeOf, showAsk, finish (screenMissing, screenNotAllowed + screenAllowHow), showBar (screenDenied místo restoreOnePerClick) · src/windows/window-menu.ts rememberDeps (rememberedNoScreen) · strings.ts win.screenPermission, continue, screenDenied, screenMissing, screenNotAllowed, screenAllowHow, screenDeniedOne, rememberedNoScreen, screenOpenClick, openWindowNow · e2e/windows-layout.spec.ts (dva podvržené monitory) · dirigent:spec/162 Omezení prohlížeče, Rozhodnutí 2. 12. (monitor) · prace/1202-app-162-monitor -->

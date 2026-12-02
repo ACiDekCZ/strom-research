@@ -326,6 +326,28 @@ arbeitet:
   eingeschaltet ist. In beiden Fällen werden die Bilder eines Archivs nur über den Browser eines Menschen von Hand
   gespeichert.
 - Denselben Rat geben einmal der Auftrag des Agenten und Was wartet ([R9.6](#R9.6)).
+- **Ab Forschung 1.40.0** sagt die Zeile bei Codex nur die Tatsache: „{Archive}: nur über den Browser eines Menschen
+  – die Bilder werden von Hand gespeichert“, ohne Rat, zu Claude Code zu wechseln oder die Erweiterung zu
+  installieren.
+- **Ein Schritt zum selbstständigen Speichern (ab Forschung 1.40.0):** warten Aufgaben darauf, dass Bilder aus einem
+  Archiv nur über den Browser von Hand gespeichert werden, wo der Browser des Agenten helfen würde, nennt die
+  Forschung den einzigen Schritt, nach dem der Agent sie selbst speichern würde: „Acta Publica: Bilder warten darauf,
+  von Hand gespeichert zu werden (14 Bilder, 2 Aufgaben). Der Agent würde sie selbst speichern – {Schritt}.“ Der
+  Schritt ist einer, je nach Stand:
+  - Claude Code ohne die Erweiterung: „mit installierter Erweiterung Claude in Chrome (Link)“;
+  - Claude Code mit der Erweiterung, ein Archiv ohne Erlaubnis: „mit der Erlaubnis „über den Browser“ für {Archive}“
+    (nur die Archive ohne Erlaubnis; die mit Erlaubnis speichert der Agent selbst);
+  - ein anderer Agent, dessen Browser strom nicht überwacht: „mit Claude Code und der Erweiterung Claude in Chrome
+    (den Browser von … überwacht strom nicht)“.
+
+  Der Schritt wird nicht genannt bei Codex, bei einem Archiv nur von Hand (verboten, abgelehnt oder mit
+  „Disallow: /“ in robots.txt), ohne gewählten Agenten, bei einer Forschung, die als Archiv dient, und wenn der
+  Agent die Bilder selbst speichert. Die Steuerung des Computers oder einen Browser, den strom nicht überwacht,
+  bietet der Schritt nie an. Ihn nennen **Was wartet** im Menü, `strom` und `strom status` (unter den wartenden
+  Aufgaben) und `strom doctor` (die Zeile **Browser (Claude in Chrome)** mit einer Warnung, bei der Installation mit
+  dem Link zur Erweiterung, bei einem anderen Agenten mit dem Rat `strom agents use claude`). Nichts wird irgendwohin
+  gesendet: die Forschung berechnet den Schritt jedes Mal neu. Die Forschung gibt ihn auch der Brücke für die App
+  Strom; die App 3.35.0 zeigt ihn noch nicht.
 - Die App zeigt die Zeile **Browser** unter der Zeile **Agent** in den Dialogen **Forschung für diesen Stammbaum** und
   **Die Forschung ist bereit**: **Claude in Chrome verbunden.**, mit Archiven, die nur im Browser zugänglich sind,
   **… der Agent lädt auch aus Archiven, die nur im Browser zugänglich sind** (ohne Erlaubnis bei einigen: **Ohne
@@ -339,6 +361,7 @@ arbeitet:
 - **Gilt seit:** Forschung 1.27.0; Codex mit bestätigtem Hook von strom seit 1.29.0; nur mit dem Skill seines
   Browser-Plugins, die Zeile **Browser von Codex (Terminal)** und der Zusatz zum selbstständigen Arbeiten seit 1.39.0
 
+<!-- zdroj: research:fd3172b6 src/core/browserfix.ts browserFix (K1.1, K1.2: waitsOf, bookBrowserArchive; install-extension, permit, other-agent; NO_BROWSER_ADVICE codex), browserFixWords, hideBrowserFix (.strom/browser-fix.json) · src/commands/setup.ts doctor browser (fix warn, ui.doc.browser.archives.byhand pro Codex) · src/commands/tasks.ts status (fixOf) · src/cli/menu-waiting.ts browserFixHere · src/core/live.ts /status browser.fix, POST browser/fix · assets/lang/cs.json ui.browser.fix, ui.browser.fix.install, .permit, .other, ui.doc.browser.archives.byhand · CHANGELOG.cs.md 1.40.0 „Snímky ukládané ručně“ · dirigent:spec/156 (K2.3/K2.4 odloženo, Milan 1. 12. 2026) -->
 <!-- zdroj: research:8e0271ca src/commands/setup.ts codexbrowser (ui.doc.codexbrowser.noskill warn, .off ok), codexAlone ui.doc.browser.codexaddons (chosen codex, agentAddons off), src/core/browserhelp.ts browserKept codexBrowserSkill · research:src/commands/setup.ts:490-516 · src/core/browserhelp.ts browserState, agentBrowserAdvice, personBrowserNote · assets/lang/cs.json ui.doc.browser.archives.* · app:src/research-browser.ts:75-98 browserRow, :170-201 browserNote · src/ui/research-browser-ui.ts:96-144 · src/strings.ts research.browser -->
 
 <a id="R9.5"></a>
@@ -458,8 +481,18 @@ Archivs zeigt.
   - ein Warten auf den Menschen wegen Bildern oder Seiten eines Archivs, zu dem der Browser des Agenten darf und
     bereit ist, schreibt der Agent erst, nachdem sein Browser in dieser Sitzung dort war
     ([R6.2](R6-awaiting-action.md#R6.2)).
+- **Ab Forschung 1.40.0 (Download-Ordner):**
+  - strom übernimmt, was der Browser heruntergeladen hat, aus dem in `browser.downloads` eingestellten Ordner, sonst
+    aus dem Download-Ordner, wie ihn das System nennt (unter Windows auch verschoben, unter Linux nach der
+    Desktop-Umgebung), sonst aus `Downloads` im Benutzerordner;
+  - `strom doctor` hat die Zeile **Download-Ordner** mit dem Ordner und woher er kommt: „(eingestellt:
+    browser.downloads)“, „(Download-Ordner laut System)“ oder „(Standard)“. Ein eingestellter Ordner, den es nicht
+    gibt, ist eine Warnung „den Ordner gibt es nicht“ mit `strom config unset browser.downloads`;
+  - den Ordner stellt nur der Mensch ein, wie das Tempo des Browsers: `strom config set|unset browser.downloads`,
+    von einem Agenten gestartet, bestätigt der Mensch in seinem Terminal oder in einem Systemfenster („Ordner, aus
+    dem strom übernimmt, was der Browser heruntergeladen hat (Bilder aus Archiven): … So einstellen?“).
 
-<!-- zdroj: research:a4a2f6c0 src/core/browser.ts SaveRecord, HELD_AFTER_MS 5000 · src/commands/media.ts heldSaves, heldLine (media add --inbox --waiting) · assets/lang/cs.json browser.wait.held · research:src/commands/media.ts:1206-1294 media save (browserGate, guarded browser, permission browser) · commit dadd91e7 (viewer paged on) · src/core/browserhelp.ts agentBrowserAdvice · src/agents/files.ts:80-95 · CHANGELOG.cs.md 1.27.0 · research:c6b6444d, dee0bb03 src/core/browser.ts VIEWER_HIDDEN_MS = 30_000, CAPTURE_JS (čekání jen na snímky kreslené karty, NOT_SHOWN, „the viewer's tiles did not all come in 30 s“, „the viewer was paged to another image … nothing saved“) · CHANGELOG.cs.md 1.31.0 · 1.33.0: research:7306f2a7 src/core/browser.ts researchMark (8 hex z id), waitFileBase (strom-<značka>-T…-NNNN), staré jméno jen podle SaveRecord.file · f6de01b7 src/commands/media.ts saveBookOf (kniha bez --recordset), tidyDownloads, TAKEN_KEEP_MS 14 dní · 903ce928 media add --inbox --waiting (zapisované stahování, STROM_DOWNLOAD_WAIT_MS, heldSaves dl.unfinished) · f5339b36 findViewer (OpenSeadragon v kódu stránky), hláška „strom cannot reach it … nothing saved“ · strom help media save · CHANGELOG.cs.md 1.33.0 · 1.37.0: research:66ef4451 src/commands/media.ts media save (--image seznam nebo rozsah, nejvýš 10, --at ke každému nebo {n}; skript pozná snímek podle adresy karty; neotevřená stránka není zadržená), agent strom-image-saver (model.cheap, delegate hook) · 81de7cdb, aae8f1aa src/core/waiting.ts savedByAgentNow, waitOnNow · 1c8a4380 (task wait --images po media save: uložení zahozena, čekání hned člověka) · src/core/ownsave.ts unsavedOwnWait, saveNeverOpened (návrat do fronty s koncem sezení) · CHANGELOG.cs.md 1.37.0· 1.39.0: research:c696ed2e src/commands/media.ts saveSeveral (BATCH_MAX 120 jen Claude Code, jinak SAVE_PAGES_MAX 10; leftOut „left out, registered already“), heldSaves (r.answer.saved false, batch bez odpovědi, givenBeforeAnswers, neverRan → nezadržený), media add --inbox --waiting („its script saved nothing … Navigate to its page once more … answered so again: stop and tell the user“) · src/core/browser.ts SaveRecord.answer, savedNothing, neverRan · src/core/waiting.ts ownWaitNow (task show) · src/agents/imagesaver.ts (jedno volání, až BATCH_MAX) · src/core/retry.ts resumeStoppedSaves, retry.note.resumed · src/commands/session.ts resumeStopped (session start, strom run; heldSaves napřed) · src/commands/tasks.ts refuseOwnBrowserWait · commits 48d079a1, f06caf0a, 476f065d, 9cdc7b7e, 165dd211 · CHANGELOG.cs.md 1.39.0 (Snímek, z jehož uložení nic nebylo; Snímky v dávkách) -->
+<!-- zdroj: research:a4a2f6c0 src/core/browser.ts SaveRecord, HELD_AFTER_MS 5000 · src/commands/media.ts heldSaves, heldLine (media add --inbox --waiting) · assets/lang/cs.json browser.wait.held · research:src/commands/media.ts:1206-1294 media save (browserGate, guarded browser, permission browser) · commit dadd91e7 (viewer paged on) · src/core/browserhelp.ts agentBrowserAdvice · src/agents/files.ts:80-95 · CHANGELOG.cs.md 1.27.0 · research:c6b6444d, dee0bb03 src/core/browser.ts VIEWER_HIDDEN_MS = 30_000, CAPTURE_JS (čekání jen na snímky kreslené karty, NOT_SHOWN, „the viewer's tiles did not all come in 30 s“, „the viewer was paged to another image … nothing saved“) · CHANGELOG.cs.md 1.31.0 · 1.33.0: research:7306f2a7 src/core/browser.ts researchMark (8 hex z id), waitFileBase (strom-<značka>-T…-NNNN), staré jméno jen podle SaveRecord.file · f6de01b7 src/commands/media.ts saveBookOf (kniha bez --recordset), tidyDownloads, TAKEN_KEEP_MS 14 dní · 903ce928 media add --inbox --waiting (zapisované stahování, STROM_DOWNLOAD_WAIT_MS, heldSaves dl.unfinished) · f5339b36 findViewer (OpenSeadragon v kódu stránky), hláška „strom cannot reach it … nothing saved“ · strom help media save · CHANGELOG.cs.md 1.33.0 · 1.37.0: research:66ef4451 src/commands/media.ts media save (--image seznam nebo rozsah, nejvýš 10, --at ke každému nebo {n}; skript pozná snímek podle adresy karty; neotevřená stránka není zadržená), agent strom-image-saver (model.cheap, delegate hook) · 81de7cdb, aae8f1aa src/core/waiting.ts savedByAgentNow, waitOnNow · 1c8a4380 (task wait --images po media save: uložení zahozena, čekání hned člověka) · src/core/ownsave.ts unsavedOwnWait, saveNeverOpened (návrat do fronty s koncem sezení) · CHANGELOG.cs.md 1.37.0· 1.39.0: research:c696ed2e src/commands/media.ts saveSeveral (BATCH_MAX 120 jen Claude Code, jinak SAVE_PAGES_MAX 10; leftOut „left out, registered already“), heldSaves (r.answer.saved false, batch bez odpovědi, givenBeforeAnswers, neverRan → nezadržený), media add --inbox --waiting („its script saved nothing … Navigate to its page once more … answered so again: stop and tell the user“) · src/core/browser.ts SaveRecord.answer, savedNothing, neverRan · src/core/waiting.ts ownWaitNow (task show) · src/agents/imagesaver.ts (jedno volání, až BATCH_MAX) · src/core/retry.ts resumeStoppedSaves, retry.note.resumed · src/commands/session.ts resumeStopped (session start, strom run; heldSaves napřed) · src/commands/tasks.ts refuseOwnBrowserWait · commits 48d079a1, f06caf0a, 476f065d, 9cdc7b7e, 165dd211 · CHANGELOG.cs.md 1.39.0 (Snímek, z jehož uložení nic nebylo; Snímky v dávkách) · 1.40.0: research:0a1752e0, e6592e44 src/core/paths.ts downloadsFolder (Windows známá složka i přesunutá, Linux XDG_DOWNLOAD_DIR, jinak ~/Downloads, USERPROFILE\Downloads), src/core/config.ts downloadsFrom (setting|system|default), src/commands/setup.ts doctor řádek downloads (ui.doc.downloads.setting|system|default, missing → strom config unset browser.downloads), setUserSetting browser.downloads requireHuman (ui.consent.browser.downloads, .unset) -->
 
 <a id="R9.5.1"></a>
 ### R9.5.1 Eine schärfere Kopie eines Bildes
@@ -476,8 +509,10 @@ einmal: mit dem Betrachter des Archivs vergrößert oder in voller Auflösung.
   - ohne `--again` wird das Speichern eines registrierten Bildes abgelehnt, und die Meldung bietet `--again` an. Der
     Brief bietet `--again` bei schwachen Scans eines Archivs an, zu dem der Browser des Agenten geht, statt einer
     Bitte an den Menschen.
-- **Grenzen:** nur das ganze Bild, nicht sein Ausschnitt.
-- **Bedienung:** Terminal (Agent): `strom media save T… --image <Nummer> --recordset B… --at <Adresse> --again`.
+- **Grenzen:** `--again` speichert nur das ganze Bild; nur den Eintrag aus dem Bild speichert ab Forschung 1.40.0
+  `--crop` (unten).
+- **Bedienung:** Terminal (Agent): `strom media save T… --image <Nummer> --recordset B… --at <Adresse> --again`; ab
+  Forschung 1.40.0 auch `… --crop x,y,w,h` und `strom task wait T… --images B…:<Nummern> --again`.
 - **Gilt seit:** Forschung 1.33.0
 - **Ab Forschung 1.37.0:** `strom media add --inbox --waiting` übernimmt eine mit `--again` gespeicherte Kopie
   sofort: derselbe Scan, schärfer, kommt als Kopie daneben (Bild ist die mit den meisten Pixeln), ein anderer Scan
@@ -525,7 +560,37 @@ einmal: mit dem Betrachter des Archivs vergrößert oder in voller Auflösung.
   fragt er nur, wenn er es nicht erkennt, nie durch ein Warten der Aufgabe. Das Briefing nennt solche Dateien beim
   Buch. Eine Aufgabe, die auf sie wartet (Art **Sonstiges**), lässt sich an den Agenten zurückgeben
   ([R6.7.3](R6-awaiting-action.md#R6.7.3)).
+- **Ab Forschung 1.40.0 (der Eintrag schärfer):**
+  - `strom media save … --crop x,y,w,h` speichert nur den Eintrag: Der Browser des Agenten zoomt den Betrachter des
+    Archivs auf diese Stelle und speichert sie so scharf, wie das Archiv sie hat (höchstens 2 400 px an der längeren
+    Seite). Sie wird sofort als Teil des Bildes erfasst; nichts wird beiseitegelegt oder bestätigt. Die Stelle wird in
+    Bruchteilen des erfassten Bildes oder in seinen Pixeln angegeben, wie `strom media view --crop` sie nimmt, und ist
+    höchstens ein Viertel der Seite, sodass das Archiv nur um die Kacheln dieser Stelle gebeten wird, nie um eine ganze
+    Seite in voller Auflösung. Ein Eintrag über beide Seiten einer Doppelseite: ein Teil je Seite;
+  - ein ganzes Bild, das der Browser speichert, endet bei 2 000 px an der längeren Seite. Bei einem schwachen Scan
+    eines Archivs, zu dem der Browser des Agenten geht, bieten der Brief und `strom media view` deshalb `--crop` an,
+    und der Agent bittet die Person erst dann um einen schärferen Scan, wenn sein Browser es nicht konnte (eine
+    Prüfung, ob ein Mensch da ist, das Archiv hat es gestoppt, der Betrachter gab keinen schärferen Teil). Bis dahin
+    wird `strom task wait --images` für solche Bilder mit dem Befehl abgelehnt, der stattdessen zu nehmen ist
+    ([R6.2](R6-awaiting-action.md#R6.2));
+  - `strom task wait --images` für bereits erfasste Bilder wartet auf eine schärfere Kopie von ihnen: Sie zählen als
+    fehlend, bis eine neue Kopie oder ein Teil kommt, und die Aufgabe sieht nie erledigt aus, solange nichts kam. In
+    einem nur teilweise erfassten Bereich zählen die erfassten Bilder als gespeichert; `--again` wartet auch bei ihnen
+    auf eine schärfere Kopie;
+  - eine neue Kopie eines solchen Bildes wird ohne Entscheidung genommen, woher sie auch kommt: aus dem Ordner der
+    Aufgabe im Eingang, aus der Strom-App (ohne Frage nach Ersetzen, nichts wird zurückgezogen) oder aus dem Browser
+    des Agenten. Ein gezoomter Teil wird als Teil des Bildes erfasst, eine andere Datei als Kopie daneben (das schärfste
+    ist das Bild). Dieselbe Datei noch einmal erfasst nichts und gibt die Aufgabe dem Agenten zurück, mit dem Hinweis,
+    dass nichts Schärferes kam;
+  - Aufgaben, die vor 1.40.0 so gewartet haben, werden einmal zurechtgerückt, wenn die Forschung mit der neuen Version
+    geöffnet wird: Eine Aufgabe, die auf Bilder wartet, die alle schon vor Beginn ihres Wartens erfasst waren, wartet
+    nun auf eine schärfere Kopie von ihnen; eine Aufgabe, deren Bilder inzwischen kamen, ohne sie zu wecken, kehrt in
+    die Warteschlange zurück. Die eigenen Einträge der Person bleiben, wie sie sind. Das geschieht beim ersten
+    Start des neuen strom oder beim Start einer Brücke: gibt es etwas zurechtzurücken, wird die Forschung zuerst
+    gesichert, jede Aufgabe mit einer eigenen Operation geschrieben und alles in einem Commit. Gibt es nichts
+    zurechtzurücken, wird nichts geschrieben.
 
+<!-- zdroj: research:1.40.0 (69a93ee1, bf01cfbb) src/commands/media.ts media save --crop (CROP_MAX_AREA 0.25, VIEWER_PART_PX 2400, SaveRecord.part), takeFiles againWanted (partOf / kopie vedle, bez .other-than), takeNumbered (again: bez waiting.image-exists, nic nestaženo), wakeWaiting same · src/commands/tasks.ts task wait sharperAsked (awaits.again, --again), refuseSharperWait (task.wait-sharper-own) · src/core/views.ts SHARPER_SCAN · src/brief/brief.ts saveAgainFor · src/core/sharperwaitfix.ts (jednou: první start stromu, start mostu; backupTreeOnce napřed, značka sharper-waits-1 ve strom.json, jeden commit) · src/core/browser.ts VIEWER_WHOLE_PX 2000, VIEWER_PART_PX 2400, CROP_MAX_AREA 0.25 · strom help media save, task wait (--again) · CHANGELOG.cs.md 1.40.0 „Snímky příliš slabé ke čtení“ · karta dirigent:prace/1202-vyzkum-ostrejsi-snimek -->
 <!-- zdroj: research:e8ab80d0, 6978b6f9 src/commands/media.ts media renumber (renumbersOf: M…=n, B…:n=n, media.renumber.arg; renumberClash: scanLikeness same → kopie, media.renumber.other-scan; renumberLeft, renumberLeftLine; putMany op media.renumber; Media.renumbered from/to/at/reason; fetched, calibration jen ve výpisu; undo řádek; --reason povinný reason.missing; --url/--page jen s jedním), media show (řádek renumbered), media retract (popis a hint: cites --move-to, jinak renumber a --media-remove) · assets/lang/cs.json ui.help.cmd.media.renumber, log.media.renumber · strom help media renumber · CHANGELOG.cs.md 1.38.0 (5651cc28) -->
 <!-- zdroj: research:6651b60b src/commands/media.ts media save --again, againPending, settleAgain · src/core/media.ts findImage (nejvíc pixelů, ne část) · src/core/browser.ts SaveRecord.again · strom help media save (--again) · dirigent:prace/1114-vyzkum-z-hlidani-2/vysledek-sub1.md (A2, otevřené: výřez ne; citace na M… zůstávají) · CHANGELOG.cs.md 1.33.0 · 1.37.0: research:66ef4451 (--again převzato hned, bez media aside --take) · a2fe388d src/core/media.ts rankCopies (jméno snímku obrazovky, poměr stran > 15 %), src/commands/media.ts media cites --move-to (výřez jen u téhož skenu, jinak příkazy) · d93be067 (PNG vedle JPEG; savedProperly: stahovač nebo jméno strom-…) · 0c7ed4d3 · strom help media cites · CHANGELOG.cs.md 1.37.0· 1.39.0: research:165dd211 src/commands/media.ts asideLine, asideOtherWay („Yours to decide — the user's only when you cannot tell (never a strom task wait for it)“), media aside (help), resolveTarget (soubor odložený pro media view) · src/brief/brief.ts asideBookLine · src/core/retry.ts retryOf (aside, retry.aside) · CHANGELOG.cs.md 1.39.0 (o odložené ostřejší kopii rozhodne sám) -->
 
@@ -619,8 +684,11 @@ den Agenten.
   `strom allow host <Website> --pace --per-hour --burst`, `strom help config`.
 - **Gilt seit:** Forschung 1.39.0. Bis dahin galt für den Browser des Agenten das Tempo `archive.pace` (10 s, 120 pro
   Stunde).
+- **Ab Forschung 1.40.0:** `strom config get` und `strom config where` zeigen beim Standardtempo auch seine Zahlen:
+  `browser.pace` „auto (5 120 20 180)“, `archive.pace` „auto (10 120)“; `--json` fügt sie als `means` hinzu. Ein
+  Tempo, das der Mensch eingestellt hat, zeigen sie so, wie es eingestellt ist.
 
-<!-- zdroj: research:e8050986 src/core/net.ts BROWSER_PACE (5000 ms, 120/h, burst 20, burstPauseMs 180000), BROWSER_JITTER 0.4, gapOf (jitter), burstFree, nextAt, paceWithOwn (own.burst, služba nejpomalejší), basePace · src/core/terms.ts browserPace (settingsTrust: neověřené jen pomaleji), parseBrowserPace · src/core/config.ts browser.pace (kind pace, „5 120“ / „5 120 20 180“, ≥ 0,25 s, pauza ≥ 1 s, 0 bez meze, auto) · src/commands/setup.ts setUserSetting browser.pace requireHuman (ui.consent.browser.pace) · src/commands/connectors.ts allow host --burst "<n> <s>"|none|auto · src/core/web.ts answerWeb (ev.browser → browserPace; plannedSave → WEB_IMAGE mimo perHost/soft; browserLateText: odmítnuto i v chatu, session close --continue, nikdy task wait) · src/core/metrics.ts WEB_IMAGE · src/brief/brief.ts browserImagesLine · assets/method/core.md · assets/archives.json mza.cz pace 4000 · CHANGELOG.cs.md 1.39.0 · test/unit/browser-pace.test.ts· research:c696ed2e src/core/net.ts reserveSlots (perHour, SLOTS_AHEAD_MS 1 h), releaseSlots, slotsUsedAt · src/core/browserbatch.ts batchCallAnswer (reserveSlots), batchAfter (giveBack, slotsUsedAt), batchStarting · commits 3ddc787f, a72a55fb, 44a3e64f -->
+<!-- zdroj: research:e8050986 src/core/net.ts BROWSER_PACE (5000 ms, 120/h, burst 20, burstPauseMs 180000), BROWSER_JITTER 0.4, gapOf (jitter), burstFree, nextAt, paceWithOwn (own.burst, služba nejpomalejší), basePace · src/core/terms.ts browserPace (settingsTrust: neověřené jen pomaleji), parseBrowserPace · src/core/config.ts browser.pace (kind pace, „5 120“ / „5 120 20 180“, ≥ 0,25 s, pauza ≥ 1 s, 0 bez meze, auto) · src/commands/setup.ts setUserSetting browser.pace requireHuman (ui.consent.browser.pace) · src/commands/connectors.ts allow host --burst "<n> <s>"|none|auto · src/core/web.ts answerWeb (ev.browser → browserPace; plannedSave → WEB_IMAGE mimo perHost/soft; browserLateText: odmítnuto i v chatu, session close --continue, nikdy task wait) · src/core/metrics.ts WEB_IMAGE · src/brief/brief.ts browserImagesLine · assets/method/core.md · assets/archives.json mza.cz pace 4000 · CHANGELOG.cs.md 1.39.0 · test/unit/browser-pace.test.ts· research:c696ed2e src/core/net.ts reserveSlots (perHour, SLOTS_AHEAD_MS 1 h), releaseSlots, slotsUsedAt · src/core/browserbatch.ts batchCallAnswer (reserveSlots), batchAfter (giveBack, slotsUsedAt), batchStarting · commits 3ddc787f, a72a55fb, 44a3e64f · 1.40.0: research:9446f426 src/commands/setup.ts autoPace (config get, config where, --json means), test/cli/pace-auto.test.ts -->
 
 <a id="R9.5.4"></a>
 ### R9.5.4 Stapel von Bildern
@@ -797,8 +865,21 @@ sobald alle ihre Bilder in der Forschung sind.
     fehlt; nie früher. Ein Scan an der Grenze zweier Jahrgänge zählt einmal;
   - Dateien, die nach der Bildnummer benannt sind, werden wie bisher genommen; nichts wird umnummeriert. Status, Menü
     und Protokoll der Brücke sagen, wann der Ordner übernommen wird und was liegen blieb (Ortszeit).
+- **Ab Forschung 1.40.0 (die Bildnummer in einem langen Namen):**
+  - eine Zahl, die an ihrer Stelle in allen Namen des Ordners mit gleich vielen Zahlen gleich ist (Signatur,
+    Inventarnummer, Jahre des Buchs), ist nie die Bildnummer;
+  - die letzte Zahl des Namens ist, wenn sie als einzige mit Nullen auf mindestens drei Ziffern aufgefüllt ist
+    (`…_1801_0041.jpg`), die Bildnummer, auch wenn im Namen noch eine andere gesuchte Zahl steht:
+    `fond_sign_52_inv_902_1801_Lhota_0041.jpg` einer Aufgabe, die auf die Bilder 41–86 wartet, ist Bild 41 und
+    `…_0090.jpg` Bild 90, nie die Signatur 52. Das gilt auch für eine einzelne Datei;
+  - die Reihenfolge: die einzige Zahl im Namen; die einzige, die ohne die im ganzen Ordner gleichen Zahlen bleibt; ein
+    solcher Zähler am Ende; die Zahl, die sich zwischen den Dateien ändert; die einzige gesuchte Zahl; der einzige mit
+    Nullen aufgefüllte Zähler; die letzte Zahl vor der Endung (kein Jahr, wenn die gesuchten Bilder nicht
+    bekannt sind);
+  - Dateien, die vorher liegen blieben, werden bei der nächsten Übernahme genommen. Ein früher unter falscher Nummer
+    übernommenes Bild wird nicht von selbst umnummeriert; das korrigiert `strom media renumber` ([R9.5.1](#R9.5.1)).
 
-<!-- zdroj: research:src/commands/tasks.ts:1041 task wait (--images, folder) · src/core/media.ts:117 inboxFolderFor · src/core/inboxwait.ts:25 SETTLE_MS · src/core/inboxwatch.ts:1-8 (30 s) · src/commands/media.ts:141-180 wakeWaiting · src/core/live.ts waiting/<T> answer, PUT /media (X-Strom-Task, X-Strom-Image, 409 waiting.image-same) · src/commands/media.ts:403-478 (same sha under its number → 200 same: true, added []; another number/book → 409 waiting.image-same) · src/core/waiting.ts actionsOf, archiveGroup · src/core/waitkind.ts waitGroupOf (repo: before archive:, host:) · assets/method/waiting.md "Images saved by hand" (the one exception, 7bd55fa1) · assets/method/reading.md · src/commands/guide.ts rule 7 · src/agents/files.ts:80-95 · CHANGELOG.cs.md 1.27.0 · app:CHANGELOG.cs.md 3.23.0 · src/research-waiting.ts:216-272 (actions, order), :448-488 assignImages · src/research-waiting-write.ts:532 WAITING_ANSWER_MAX · src/ui/research-overview-ui.ts:698-812 group head · src/strings.ts live.waitingTask · 1.33.0: research:bfa01a34 src/commands/media.ts media view (snímek, na který úkol čeká: kdo a další krok) · research:dddeb8a6 src/core/media.ts copyless (COPY_WORD copy/kopie/kopia/…, COPY_PAREN, COPY_BARE jen za číslem), namedByNumber · src/core/inboxwait.ts numberFiles (pořadí jen bez souboru pojmenovaného samým číslem; times .jp2 i u čekajících), bookTimes · src/commands/media.ts registerImages clashed, takeFiles (kolize → rename `${f}.same-as-${same}`, jinak leží; SetAside), asideLine (live.log, výpis ⚠, aside v JSON) · research:18fd10ec COPY_BARE \p{Nd}+\p{L}? („33a 2.jpg“) · CHANGELOG.cs.md 1.35.0 (research:e263eacb) · 1.37.0: research:62e335eb src/core/inboxwait.ts (000.jpg leží, akty jako záznamy, cizí jména v pořadí složky po STROM_INBOX_QUIET_MS 20 min, část snímků po tichu), 7a2a04cc src/core/media.ts findPart, 6fee0f71 (7a podle obsahu v každém převzetí i media add --inbox <složka>; soubor ležící schválně řečen jednou; místní čas) · src/core/media.ts (číslo kdekoli v názvu) · assets/method/waiting.md (sken na hranici jednou) · CHANGELOG.cs.md 1.37.0 · dirigent:spec/141 K1.1–K1.6, K2.2 -->
+<!-- zdroj: research:src/commands/tasks.ts:1041 task wait (--images, folder) · src/core/media.ts:117 inboxFolderFor · src/core/inboxwait.ts:25 SETTLE_MS · src/core/inboxwatch.ts:1-8 (30 s) · src/commands/media.ts:141-180 wakeWaiting · src/core/live.ts waiting/<T> answer, PUT /media (X-Strom-Task, X-Strom-Image, 409 waiting.image-same) · src/commands/media.ts:403-478 (same sha under its number → 200 same: true, added []; another number/book → 409 waiting.image-same) · src/core/waiting.ts actionsOf, archiveGroup · src/core/waitkind.ts waitGroupOf (repo: before archive:, host:) · assets/method/waiting.md "Images saved by hand" (the one exception, 7bd55fa1) · assets/method/reading.md · src/commands/guide.ts rule 7 · src/agents/files.ts:80-95 · CHANGELOG.cs.md 1.27.0 · app:CHANGELOG.cs.md 3.23.0 · src/research-waiting.ts:216-272 (actions, order), :448-488 assignImages · src/research-waiting-write.ts:532 WAITING_ANSWER_MAX · src/ui/research-overview-ui.ts:698-812 group head · src/strings.ts live.waitingTask · 1.33.0: research:bfa01a34 src/commands/media.ts media view (snímek, na který úkol čeká: kdo a další krok) · research:dddeb8a6 src/core/media.ts copyless (COPY_WORD copy/kopie/kopia/…, COPY_PAREN, COPY_BARE jen za číslem), namedByNumber · src/core/inboxwait.ts numberFiles (pořadí jen bez souboru pojmenovaného samým číslem; times .jp2 i u čekajících), bookTimes · src/commands/media.ts registerImages clashed, takeFiles (kolize → rename `${f}.same-as-${same}`, jinak leží; SetAside), asideLine (live.log, výpis ⚠, aside v JSON) · research:18fd10ec COPY_BARE \p{Nd}+\p{L}? („33a 2.jpg“) · CHANGELOG.cs.md 1.35.0 (research:e263eacb) · 1.37.0: research:62e335eb src/core/inboxwait.ts (000.jpg leží, akty jako záznamy, cizí jména v pořadí složky po STROM_INBOX_QUIET_MS 20 min, část snímků po tichu), 7a2a04cc src/core/media.ts findPart, 6fee0f71 (7a podle obsahu v každém převzetí i media add --inbox <složka>; soubor ležící schválně řečen jednou; místní čas) · src/core/media.ts (číslo kdekoli v názvu) · assets/method/waiting.md (sken na hranici jednou) · CHANGELOG.cs.md 1.37.0 · dirigent:spec/141 K1.1–K1.6, K2.2 · 1.40.0: research:1.40.0 (e290bd89) src/core/inboxwait.ts readNumbers (pravidla 1–7: stejné číslo na svém místě ve všech názvech nikdy, čítač s nulami na konci před chtěným číslem) · test/unit/image-numbers.test.ts · CHANGELOG.cs.md 1.40.0 · K064 -->
 
 <a id="R9.7"></a>
 ## R9.7 Automatische Sitzung und Chat

@@ -25,7 +25,8 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** A file saved long enough ago to have settled. */
 function saved(from: string, to: string): void {
   fs.copyFileSync(path.join(fixtures, from), to);
-  const past = new Date(Date.now() - 2 * SETTLE_MS);
+  // settled by the file's own time, never the clock's
+  const past = new Date(fs.statSync(to).mtimeMs - 2 * SETTLE_MS);
   fs.utimesSync(to, past, past);
 }
 
@@ -64,8 +65,9 @@ test("a file still being written is not taken; the folder of a book stays within
   try {
     const f = path.join(dir, "9.jpg");
     fs.copyFileSync(path.join(fixtures, "grey.jpg"), f);
-    assert.deepEqual(unsettled([f]), [f]);
-    assert.deepEqual(unsettled([f], Date.now() + SETTLE_MS + 10), []);
+    const written = fs.statSync(f).mtimeMs;
+    assert.deepEqual(unsettled([f], written + 10), [f]);
+    assert.deepEqual(unsettled([f], written + SETTLE_MS + 10), []);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -193,6 +195,58 @@ test("K1.2: the bridge's watch takes what is saved once it has settled, only the
     watch.end();
   }
   w.cleanup();
+});
+
+test("K063: the research read for the folders only once its commit changed; a take that failed tried again only after a while, never at each look", opts, async () => {
+  const { w, shared } = await world();
+  await w.ok(["recordset", "add", "Lhota N 1850–1870", "--url", "https://archive.example.org/book/77"]); // B1
+  await w.ok(["recordset", "add", "Lhota Z 1870–1890", "--url", "https://archive.example.org/book/78"]); // B2
+  await w.ok(["task", "add", "Křest Jana", "--level", "link", "--where", "B1", "--why", "a", "--done-when", "b"]); // T1
+  await w.ok(["task", "wait", "T1", "--images", "B1:9", "--on", "snímek 9 knihy Lhota"]);
+  const dir1 = path.join(shared, "inbox", inboxFolderFor({ id: "B0001", title: "Lhota N 1850–1870" }));
+  const dir2 = path.join(shared, "inbox", inboxFolderFor({ id: "B0002", title: "Lhota Z 1870–1890" }));
+  let commit = "c1";
+  let takes = 0;
+  const watch = watchInbox({
+    root: w.cwd,
+    env: { ...w.env, STROM_INBOX_SETTLE_MS: "50", STROM_INBOX_POLL_MS: "60000", STROM_INBOX_TAKE_AGAIN_MS: "600" },
+    shared: () => shared,
+    busy: () => false,
+    note: () => undefined,
+    commit: () => commit,
+    take: (done) => {
+      takes++;
+      done(false);
+    },
+  });
+  try {
+    assert.deepEqual(watch.folders(), [dir1]);
+    // a second task waits now — but the stamp of the commit the bridge was given did not move: nothing read again
+    await w.ok(["task", "add", "Sňatek Jana", "--level", "link", "--where", "B2", "--why", "a", "--done-when", "b"]); // T2
+    await w.ok(["task", "wait", "T2", "--images", "B2:4", "--on", "snímek 4 knihy Lhota Z"]);
+    fs.mkdirSync(dir2, { recursive: true });
+    watch.look();
+    assert.deepEqual(watch.folders(), [dir1], "the same commit: the folders as they were");
+    commit = "c2";
+    watch.look();
+    assert.deepEqual(watch.folders().sort(), [dir1, dir2].sort(), "a new commit: read again");
+    // a file saved that cannot be taken (the take fails): tried once, not at each look meanwhile
+    saved("grey.jpg", path.join(dir1, "9.jpg"));
+    await wait(120);
+    watch.look();
+    assert.equal(takes, 1);
+    for (let i = 0; i < 5; i++) {
+      await wait(60);
+      watch.look();
+    }
+    assert.equal(takes, 1, "failed: not tried again at each look");
+    await wait(400);
+    watch.look();
+    assert.equal(takes, 2, "after a while: tried again");
+  } finally {
+    watch.end();
+    w.cleanup();
+  }
 });
 
 test("B0408: a file that is the same scan as another image is never deleted unsaid — set aside beside it, said by strom media add --inbox and in the bridge's log", opts, async () => {

@@ -60,10 +60,11 @@ function request(method: string, url: string, body?: string, headers: Record<str
 }
 
 /** A stand-in of the app's site on the loopback: its copy under /run/ (index with its version, manifest, an icon). */
-async function site(): Promise<{ origin: string; icon: Buffer; close: () => Promise<void> }> {
+async function site(): Promise<{ origin: string; icon: Buffer; release: (version: string) => void; close: () => Promise<void> }> {
   const icon = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47]), crypto.randomBytes(60)]);
+  const index = (version: string): [string, string] => ["text/html; charset=utf-8", `<!doctype html><html><head><link rel="manifest" href="manifest.json"><title>Strom</title></head><body><span id="about-version">${version}</span><p>Aplikace pro zařízení — Лхота</p>${"<!-- výplň -->".repeat(200)}</body></html>`];
   const files: Record<string, [string, Buffer | string]> = {
-    "/run/index.html": ["text/html; charset=utf-8", `<!doctype html><html><head><link rel="manifest" href="manifest.json"><title>Strom</title></head><body><span id="about-version">${VERSION}</span><p>Aplikace pro zařízení — Лхота</p>${"<!-- výplň -->".repeat(200)}</body></html>`],
+    "/run/index.html": index(VERSION),
     "/run/manifest.json": ["application/manifest+json", JSON.stringify({ name: "Strom", start_url: "./", scope: "./", icons: [{ src: "icons/icon-192.png", sizes: "192x192", type: "image/png" }] })],
     "/run/icons/icon-192.png": ["image/png", icon],
   };
@@ -77,6 +78,7 @@ async function site(): Promise<{ origin: string; icon: Buffer; close: () => Prom
   return {
     origin: `http://127.0.0.1:${port}`,
     icon,
+    release: (version) => void (files["/run/index.html"] = index(version)),
     close: () =>
       new Promise<void>((ok) => {
         server.closeAllConnections();
@@ -352,6 +354,16 @@ test("the gateway of the devices: paired through the bridge's code, the sealed t
     assert.deepEqual([(await request("POST", `${bridge.url}/phone/devices/${me.id}/restore`, JSON.stringify({ undo: "nope" }), APP)).json.code], ["device.gone"]);
     assert.deepEqual([(await request("DELETE", `${bridge.url}/phone/devices/dv_bbbbbbbbbbbbbbbb`, undefined, APP)).json.code], ["device.unknown"]);
     assert.equal((await request("DELETE", `${bridge.url}/phone/devices/${me.id}`, undefined, { "Content-Type": "text/plain" })).status, 403, "only the app's pages");
+
+    // a new app released, the computer's app at it: the copy for the devices downloaded at once from any request of the
+    // app to the bridge (here its /status), not only when it opens the devices' overview (GET phone), nor after a day
+    const NEWER = "3.99.1";
+    app.release(NEWER);
+    const noteFile = path.join(w.env.STROM_CONFIG_DIR!, "device-app.json");
+    assert.equal(JSON.parse(fs.readFileSync(noteFile, "utf8")).version, VERSION);
+    assert.equal((await request("GET", `${bridge.url}/status?poll=1`, undefined, { ...APP, "X-Strom-App-Version": NEWER })).status, 200);
+    await until("the newer app for the devices downloaded", () => JSON.parse(fs.readFileSync(noteFile, "utf8")).version === NEWER, { ms: 30_000, state: () => fs.readFileSync(noteFile, "utf8") });
+    assert.equal((await request("GET", `${address}/device/hello`)).json.app, NEWER);
 
     await w.ok(["phone", "off"]);
     await w.ok(["live", "stop"]);

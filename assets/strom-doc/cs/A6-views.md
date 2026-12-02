@@ -327,6 +327,8 @@ a bratranců.
   řádku nestojí v něm, ale níž vedle značky.
 - **Platí od:** časová osa aplikace 1.5.0; řádek dějin aplikace 3.19.0, přes celou osu aplikace 3.31.0; značka
   společné události aplikace 3.28.0
+- **Od aplikace 3.35.0:** klik na čáru, jméno nebo tečku otevře detail osoby na ose; osu jde přibližovat a ukazuje
+  čáru času ([A6.3.4](#A6.3.4)).
 - **Od aplikace 3.30.0:** se zapnutým **Značením linií** ([A6.1.5](#A6.1.5)) stojí před jménem osoby znak linie ve
   zvoleném tvaru (osoba v obou liniích dva znaky, u rodičů stejného pohlaví 1 a 2); najetí na znak řekne linii
   slovy. Pruh života má dál barvu pohlaví a nepodbarvuje se. Plakát časové osy kreslí znak stejně.
@@ -417,6 +419,45 @@ v roce události.
 
 <!-- zdroj: app:967b6b97 src/history.ts computeTimelineHistory (place/local → čáry, rok příchodu moved, year2, source) · src/timeline.ts layoutTimelineLocal, timelineLocalX (LOCAL_CLEAR_PX 10, LOCAL_STEP_PX 11), LOCAL_DENSE_PX_PER_YEAR 1.5, timelineLocalOptionState (off/none), timelineHistoryRow (filtr druhů i na čáry) · src/timeline-chart.ts localSvg (jen screen, tl-loc-box, tl-loc-period, title se zdrojem LOCAL_SOURCE_MAX 60, role img mimo Tab) · src/ui/timeline-history-ui.ts openTimelineHistory, showTimelineLocalSheet · src/settings.ts TimelineHistoryOptions.local (výchozí false) · strings.ts history.timelineOptLocal, timelineOptLocalHint, timelineOptLocalOff, timelineOptLocalNone, timelineLocalAria, timelineLocalSource, openInCard · dirigent:spec/121 K2.1–K2.3 -->
 
+<a id="A6.3.4"></a>
+### A6.3.4 Detail osoby na ose, přiblížení a čára času
+
+Klik na čáru života, jméno nebo tečku události otevře detail osoby přímo na časové ose, místo přesunu zaměření. Roky
+osy jde přibližovat a posouvat, čára času ukazuje rok a věk pod ukazatelem.
+
+- **Detail na ose:** řádek osoby se rozevře s jejím životem v měřítku osy, vpravo panel (na telefonu list). Oddíly
+  panelu **Chronologie** (rodina viděná od osoby: „narodil se bratr …“, „zemřela matka …“), **Současníci v rodině**
+  (příbuzní, jejichž život se s jejím potkal, s **Ukázat je na ose**), **Dějiny za života** a **Místa a domy**;
+  rozbalené oddíly si pamatuje zařízení. Akce: **Stránka osoby**, **Větší detail**, **Přiblížit na život**, **Rodina
+  na ose**, **Zaměřit**, **Ukázat ve stromu**, **Na mapě**, v **Další akce** i **Hledat ve výzkumu**.
+  - **Zaměřit** a **Rodina na ose** ukážou nad osou čip „Zaměřeno: …“ nebo „Rodina: …“ s ×; řádek zaměřené osoby
+    zůstává přišpendlený pod pravítkem let;
+  - **Větší detail** je vrstva přes osu s portrétem a znakem linie, dům vede na svou stránku, děti „4 děti ›“;
+    Escape, **← Zpět na osu** nebo × vrátí osu na stejné roky a posun. **Přiblížit na život** ve větším detailu ho
+    zavře a vrátí se na osu přiblíženou na život osoby, s otevřeným panelem a jejím řádkem v dohledu;
+  - kolečko (i dotyk) nad větším detailem a nad panelem posouvá jejich obsah, strom ani osa se přitom nepřibližují.
+    Větší detail má jediný svislý posuvník;
+  - žijící osoba v chráněném zobrazení: „Žijící osoba: jen iniciály a rok.“;
+  - Escape nebo × detail zavře; ↑ a ↓ přejdou na sousední řádek, Enter nebo mezerník detail otevře. Stránka osoby
+    otevřená z detailu se vrací na osu, jak stála.
+- **Přiblížení:** − ＋ a **Celá osa** na liště (na telefonu plovoucí sloupec), Ctrl/⌘ + kolečko a sevření na touchpadu
+  kolem ukazatele, tažení po prázdné ploše, Shift + kolečko posouvá, na telefonu dva prsty. Dvojklik na čáru nebo
+  **Přiblížit na život** přiblíží na život osoby. Klávesy + − 0 ← →. Nápověda „Přiblížení: Ctrl + kolečko“.
+  Přiblížení zůstává při přepnutí pohledu, ne při přepnutí stromu.
+- **Čára času:** přerušovaná čára pod ukazatelem s rokem a věkem každé osoby v něm („asi 34“ u odhadnutého narození,
+  † po smrti). Klik na pravítko let připne rok (nejvýš dva, třetí nahradí starší); pás mezi dvěma roky „1880 → 1914 ·
+  34 let“, lišta „V roce 1900 žily 4 ze 12 osob“.
+- **Výřez let:** tažení po pravítku přes aspoň 10 celých let ukáže jen ty roky; Escape ho zruší. Pohyb pod 6 px (dotykem
+  10 px) je klik.
+- **Plakát:** jen při přiblížené ose nabídne **Úsek osy**: **Celá osa** („Celá osa všech let; přiblížení na obrazovce
+  zůstává.“) nebo **Jen výřez 1880–1914** („Jen roky 1880–1914, všechny řádky rozsahu.“). Začíná pokaždé celou osou
+  a nepamatuje se.
+- **Najetí** na řádek po 300 ms ukáže kartičku osoby místo systémového popisku.
+- **Ovládání:** aplikace: pohled **Časová osa**; klik na čáru, jméno nebo tečku; lišta přiblížení; pravítko let.
+- **Platí od:** aplikace 3.35.0
+
+<!-- zdroj: app:a85c48b3 src/ui/timeline-detail-ui.ts (detail na ose, panel, oddíly pamatované zařízením, Větší detail, čipy, HOVER_DELAY 300, přišpendlený řádek) · src/ui/timeline-zoom-ui.ts (přiblížení, čára času, piny, výřez, DRAG_PX_MOUSE 6, DRAG_PX_TOUCH 10) · src/timeline.ts TIMELINE_MIN_SPAN 10 · src/ui/export-image-ui.ts Úsek osy (jen při přiblížení, nepamatuje se) · strings.ts timeline.detail.*, timeline.actions.*, timeline.chips.*, timeline.zoom.*, timeline.time.*, print range.* · CHANGELOG.cs.md 3.35.0 „Časová osa: detail osoby přímo na ose“ · dirigent:spec/128 · app:e96e1d3d src/zoom.ts STANDALONE_VIEW_SELECTOR (.tld, .tl-hover, .tl-fzoom: kolečko detailu nativně), CSS body.tl-big-on .timeline-container overflow-y hidden, runTimelineDetailAction('life') ve velkém detailu closeTimelineBigDetail + zoomTimelineToLife + revealTimelineRow · e2e/timeline-detail-scroll.spec.ts · spec 128 §4 -->
+
 <a id="A6.4"></a>
 ## A6.4 Vějíř
 
@@ -450,7 +491,13 @@ Vějíř ukazuje předky ústřední osoby v kruhových výsečích, generaci po
   s předky v hlubší generaci se přiblíží dál, až nejužší výseč osoby pojme jeden řádek jména nejmenším písmem (na
   telefonu 10 px): na telefonu tak jdou přečíst i jména ve vnějším kruhu 10 generací. Dvojité klepnutí přiblíží
   dál 2,5×. Stejnou mez mají vějíře na stránkách osob a v uložených stránkách.
+- **Od aplikace 3.35.0:** klik na výseč osoby otevře nabídku osoby (myší u kurzoru jako pravé tlačítko, na dotykové
+  obrazovce a telefonu spodní list): první je **Přecentrovat** (Enter), pak **Detail osoby**, **Stránka osoby**
+  a další. Záhlaví nabídky říká vztah k ústřední osobě, roky a číslo předka. Klik na střed otevře nabídku ústřední
+  osoby se „Zpět: {jméno}“ jako první, když je kam se vrátit. Dvojklik ani tažení nabídku neotevře; Esc nebo klik
+  vedle ji zavře. Enter na výseči z klávesnice přecentruje hned. Do 3.34.0 klik přecentroval rovnou.
 
+<!-- zdroj: app:d7cbf1b1 src/ui/fan-view.ts tap → openMenu (context/sheet), menu: recenter (Enter), back u středu, detail, page, rod, first; sub vztah · roky · číslo (spec 158 P2); stisk zavře nabídku (K1.4) · strings.ts fan.recenter, fan.backTo · CHANGELOG.cs.md 3.35.0 „Vějíř“ · dirigent:spec/158 -->
 <!-- zdroj: app:16701971 src/fan-zoom.ts FAN_ZOOM_MAX 8, FAN_DOUBLE_TAP_ZOOM 2.5, fanZoomMax · src/fan-labels.ts fanNameZoomPpu (FAN_ZOOM_FIXED_GENERATIONS, nejhlubší generace s osobou, min písmo fanScreenSizes) · src/ui/fan-view.ts setBounds(b, namePpu) · src/person-page.ts data-fan-zoom-ppu · e2e/fan-zoom-cap.spec.ts · CHANGELOG.md 3.34.0 „Fan“ -->
 <!-- zdroj: app:src/fan-chart.ts FAN_MIN_GENERATIONS, FAN_MAX_GENERATIONS, FAN_DEFAULT_GENERATIONS, parentSlots, repeatOf · strings.ts fan.shapeHalf, fan.shapeFull, fan.shapeTwo, fan.colorGender, fan.colorLine, fan.colorRod, fan.legendRepeats, fan.originPerson, fan.showFirst, fanChart.kekuleHint · settings fanKekule (výchozí false) · spec 029 · CHANGELOG.cs.md 3.20.0 · 3.30.0: app:cecd72a4 src/fan-colors.ts LINE_HUE [258, 232, 352, 5], PARENT_LINE_HUE, DESCENDANT_LINE_HUE 82, parentLineColor, descLineColor (dřív 50/95/215/320, rodiče 70/250, potomci 150) · 3.27.0: app:ad1ca16c src/marriage-order.ts marriageKey (BOUND 0.5, qualifier „<“; bez sňatku min(endDate, narození dětí)), marriageDates, compareMarriages, marriagesInOrder (partneři vedle osoby, značka „1. ∞“) · src/fan-chart.ts familiesOf · CHANGELOG.cs.md 3.27.0 · dirigent:prace/1109-app-tester-vlna1 (T50, T13) -->
 
@@ -535,7 +582,7 @@ vypadá, ne strom: funguje i ve stromu jen ke čtení, při sledování výzkumu
   Nižší úroveň nikdy nepřepíše vyšší, jen **Uložit jako výchozí**.
 <!-- zdroj 3.32.0: app:a938802d, bcdcab9e, f229be62 src/fan-chart.ts FAN_PORTRAIT_MIN_PX 32, portraitOf (každý prstenec předků i potomků, dPx < portraitMin → nic, fotka se pak ani nežádá; text výseče jako bez portrétu), opts.portrait jen pro výseče v pohledu, ne chráněná osoba · strings.ts fanLook.portraits, portraitsSub · CHANGELOG.cs.md 3.32.0 · dirigent:spec/118 K2.7, K2.8 -->
 - **Patička panelu:** když se vzhled liší od výchozího, „Liší se od výchozího vzhledu.“ s **Uložit jako výchozí**
-  („Uloženo jako výchozí vzhled vějíře.“) a **Vrátit na výchozí**; tlačítko **Vzhled** pak nese tečku. Jinak
+  („Uloženo jako výchozí vzhled vějíře.“) a **Vrátit výchozí**; tlačítko **Vzhled** pak nese tečku. Jinak
   „Výchozí vzhled · lze změnit v Nastavení“; odkaz otevře Nastavení u skupiny **Vějíř**.
 - Další okno ([A6.8](#A6.8)) začne z aktuálního vzhledu hlavního okna a své změny drží jen u sebe.
 - **Telefon:** **Barvy** a **Vzhled** jsou záložky jednoho listu zespodu; list se otevře na naposledy použité.
@@ -583,6 +630,11 @@ plakátu** se stejnými volbami jako panel **Vzhled** ([A6.4.2](#A6.4.2)) a s **
   - **Tisk / PDF**, **PNG** a **Náhled** dají jen jména, která se vejdou při 6 pt. Vějíř v dárku má i soubor PNG
     nakreslený z toho souboru SVG;
   - jména po oblouku v prvních třech prstencích čtou i starší prohlížeče SVG (SVG 1.1).
+- **Od aplikace 3.35.0:** v tvaru **Oboustranný** má jméno i pás partnera, který je vodorovný nebo na svůj oblouk
+  příliš úzký: po oblouku, nebo po přiblížení podél poloměru, zkrácené jako v ostatních výsečích. Platí na
+  obrazovce, v uloženém vějíři i na plakátu.
+
+<!-- zdroj 3.35.0: app:3cc07145 src/fan-chart.ts (pás partnera vedle vodorovného nebo úzkého: jméno po oblouku nebo po poloměru, žebříček zkrácení) · CHANGELOG.cs.md 3.35.0 „Vějíř“ -->
 
 <!-- zdroj 3.33.0 SVG: app:a02dcb8a src/fan-chart.ts FAN_SVG_TEXT_FLOOR_PX 1, FanSvgOptions.textFloor (partner row lo), buildFanPosterSvg xlink:href · src/fan-labels.ts fanPrintSizes (min 6 pt), fitBelowMin (BELOW_MIN_STEP 0.9, level ≤ 6 = křestní a iniciála příjmení) · src/ui/export-image-ui.ts buildPosterOutput(look, file) jen u SVG · src/gift-package.ts giftFanPoster textFloor, PNG z téhož SVG (env.png(svg)) · src/__tests__/gift-package.test.ts (10 prstenců, 2046 výsečí se jménem) · CHANGELOG.cs.md 3.33.0 Opravy · dirigent:prace/1129-app-vejir-svg-jmena -->
 
@@ -1121,7 +1173,7 @@ Sloupce jsou ve skupinách. Které jsou vidět a v jakém pořadí, je část po
   ukotvené jméno užší a hlavičku jde jen číst, ne měnit.
 - **Ovládání:**
   - panel **Sloupce** („12 z 58“): **Hledat sloupec**, skupiny se zaškrtávátkem **vše**, přetažení pořadí,
-    **Řádek pokrytí**, **Obnovit výchozí**, **Hotovo**;
+    **Řádek pokrytí**, **Vrátit výchozí**, **Hotovo**;
   - nabídka v hlavičce sloupce: **Řadit vzestupně**, **Řadit sestupně**, **Přidat k řazení** (Shift + klik),
     **Filtr…**, **Ukotvit vlevo** / **Uvolnit**, **Posunout vlevo** / **Posunout vpravo**, **Skrýt sloupec**,
     **Sbalit skupinu …** / **Rozbalit skupinu …**; u dopočteného sloupce „Vypočteno z: …“;
@@ -1939,6 +1991,10 @@ okno zůstane na svém pohledu. Ukládá jen hlavní okno; ostatní okna mu úpr
 - **Od aplikace 3.30.0:** při živém sledování výzkumu sleduje agenta každé okno ve svém pohledu a pruh okna říká,
   jak okno sleduje, místo „Jen ke čtení · hlavní okno sleduje výzkum“ ([S4.1.7](S4-research-from-the-app.md#S4.1.7)).
   Tabulka v okně ukazuje výzkum jako v hlavním okně ([A6.7.18](#A6.7.18)).
+- **Od aplikace 3.35.0:** ⧉ v hlavičce okna otevře nabídku s **Otevřít další okno** a **Pamatovat si toto okno**;
+  nabídka ⧉ hlavního okna má u stromu se zapamatovanými okny pod **Otevřená okna** skupinu **Rozložení oken**
+  ([A6.8.5](#A6.8.5)). Okno zapamatovaného druhu se otevře na svém místě, i na jiné obrazovce
+  ([A6.8.6](#A6.8.6)).
 
 <!-- zdroj: app:4b1373a7 src/windows/window-open.ts isDesktopSystem, windowsOffered (role main, ne isViewMode, > MOBILE_MAX 640, ne isPhoneBar), openInNewWindow · src/windows/window-controls.ts openWindow (BLOCKED_TOAST_MS 10 s, win.retry; MANY_WINDOWS 5, manyWindows), INDICATOR_TEXT_MIN_WIDTH 1280, renderMenu (6 pohledů, thisView, overview jen UI.canOpenResearchOverview), wireTabs (ctrl/meta click, auxclick button 1, contextmenu, Shift+F10 / ContextMenu) · src/windows/view-window-state.ts (přenos stavu, F5 satelitu) · src/windows/sat-header.ts · src/windows/satellite.ts readOnly (live, locked) · src/windows/sat-states.ts (live strip readOnlyLive, goToMain; CONFLICT_TOAST_MS) · src/windows/window-drafts.ts (draftKept) · src/windows/window-research-menu.ts (researchInMain) · src/windows/window-title.ts · index.html html.window-satellite .toolbar skryto · strings.ts win.* · CHANGELOG.cs.md 3.28.0 · spec 079 K1.1–K1.4, K1.7 · prace/1112-app-okna-zaklad, 1112-app-okna-pohledy -->
 
@@ -2063,3 +2119,88 @@ dalšího okna.
 - **Platí od:** aplikace 3.30.0
 
 <!-- zdroj: app:e7d3bb11 src/windows/follow-mode.ts SendMode mark|focus, SENDING table/timeline/map, sendModeKey (sessionStorage okna), getSendModeChoice · src/windows/sat-header.ts followControlParts (FOLLOW_LABEL_MIN_WIDTH 1280, FOLLOW_BOTH_MIN_WIDTH 1100), followSendGroupState (off, no-main, agent), sendModeName = contextMenu.focus malým písmenem, followControlAria · src/windows/satellite.ts sendMode (followSelection && sendModeAvailable), post select intent, seq · app:edaec740 src/windows/window-focus.ts WINDOW_FOCUS_DELAY_MS 200, take (seq), fire (deleted, hidden, followingAgent, focusId), run push/replace, endRun · src/windows/window-selection.ts wireMainSelection (markNotice not-in-view, VIEW_STEP_EVENT, onSendEnded), src/windows/window-start.ts mainFocusDeps (hidden: () => false, drawn family/descendants/fan) · src/ui/window-notice.ts PLAIN_NOTICE_MS 6000 · strings.ts satFollow.*, mainNotice.* · CHANGELOG.cs.md 3.30.0 · dirigent:spec/110 (rozhodnutí 18. 11. 17:35 a 17:45: „Zaměřit“ = nový střed) · app:docs/ZADANI_DEV_vyber-z-okna.md §1–§7 · app:6be873dc src/windows/follow-mode.ts defaultSendMode (table → focus, jinak mark), parseSendMode, setSendMode (ukládá focus i mark) · app:4927ccab src/ui/table-view/table-ui.ts tableHidesPerson (filtr, hledání, seznam; ne pinOutside, tempShown, sources), src/windows/window-start.ts mainFocusDeps hidden, src/windows/window-focus.ts { kind: 'hidden' }, strings.ts mainNotice (skrytá osoba), e2e/windows-send-focus.spec.ts -->
+
+<a id="A6.8.5"></a>
+### A6.8.5 Zapamatovaná okna
+
+Další okno ([A6.8](#A6.8)), okno Přehledu výzkumu ([S4.1.6](S4-research-from-the-app.md#S4.1.6)) i okno sekce
+Přehledu ([S4.1.12](S4-research-from-the-app.md#S4.1.12)) si aplikace na požádání zapamatuje pro strom. Zapamatované
+okno se po spuštění aplikace a po přepnutí na ten strom vrátí na své místo. Samo se nic neukládá.
+
+- **Zapamatovat:** ⧉ v hlavičce okna (**Nabídka okna**) nabízí **Otevřít další okno** (v okně pohledu)
+  a **Pamatovat si toto okno**. Uloží se druh okna (pohled, Přehled výzkumu, sekce), místo, velikost a obrazovka
+  ([A6.8.6](#A6.8.6)), pro strom, který okno ukazuje. Obsah okna (osoba, přiblížení, filtry Tabulky) se neukládá:
+  okno ho dostane z hlavního okna jako po ⧉ ([A6.8](#A6.8)). Oznámení „Okno zapamatováno“.
+- **Znovu a zapomenout:** zapamatované okno má v nabídce **Pamatovat si toto okno znovu** (uloží, jak okno stojí teď)
+  a **Zapomenout toto okno** („Okno zapomenuto“). Posun nebo změna velikosti po zapamatování se neukládá.
+- **Jedno na druh:** pro strom je zapamatované nejvýš jedno okno každého pohledu, jedno okno Přehledu a jedno okno
+  každé sekce; nové zapamatování téhož druhu nahradí staré.
+- **Otevření na místě:** okno zapamatovaného druhu se otevře na zapamatovaném místě, ať se otevře jakkoli (⧉,
+  Ctrl+klik, nabídka dalšího okna), celé na obrazovce. Když už jedno takové okno běží, další stojí o 30 px níž
+  a vpravo.
+- **Po spuštění a po přepnutí stromu:** aplikace počká 2 s, až se ozvou okna, která běží, a vrátí zapamatovaná okna
+  stromu, která chybějí:
+  - když prohlížeč stránce povoluje vyskakovací okna, otevře je všechna sama;
+  - jinak ukáže lištu „Zapamatovaná okna: Tabulka, Mapa“ (nejvýš tři názvy, pak „+ N“) s **Obnovit okna (N)**. Na
+    jedno klepnutí otevře prohlížeč jen jedno okno; lišta pak nabízí **Obnovit další okno (zbývá N)** s poznámkou
+    „Prohlížeč otevře na jedno klepnutí jen jedno okno. Všechna najednou je otevře, když má tato stránka povolená
+    vyskakovací okna (ikona vedle adresy).“;
+  - lišta zmizí po × (**Skrýt nabídku obnovení**), Esc, po otevření okna jinou cestou a po 60 s. Nabízí se jednou za
+    běh aplikace a strom;
+  - okna Přehledu a sekcí se vrátí jen u stromu, který Přehled výzkumu otevřít může (strom z výzkumu).
+- **Přehled přinese své sekce:** otevřený Přehled výzkumu (v hlavním okně i v okně) otevře i zapamatované sekce, které
+  neběží, kolik klepnutí dovolí; zbytek nabídne lišta.
+- **Okno zavřené zvlášť:** zapamatované okno zavřené, zatímco hlavní okno běží dál, se vrátilo do hlavního okna: po
+  dalším spuštění se neobnoví a lišta ho nepočítá. Místo, velikost a obrazovka zůstanou; ⧉ ho otevře na jeho místě
+  a od té chvíle se zase obnovuje. Okno zavřené s hlavním oknem (zavření, obnovení stránky, ukončení prohlížeče)
+  a obnovení samotného okna se nepočítají: po spuštění se okno vrátí.
+- **Rozložení oken:** nabídka ⧉ hlavního okna má u stromu se zapamatovanými okny pod **Otevřená okna** skupinu
+  **Rozložení oken**: výčet („Tabulka, Mapa · 2 okna“), **Obnovit okna (N)** (když některé chybí; otevře je v klepnutí
+  jako lišta) a **Zapomenout rozložení**. To zapomene všechna zapamatovaná okna stromu; oznámení „Rozložení oken
+  zapomenuto“ s **Vrátit**.
+- **Hranice:**
+  - rozložení patří ke stromu: jiný strom má své, nebo žádné. Drží se v tomto prohlížeči na tomto počítači, nejvýš
+    pro 20 stromů (odejde strom zapsaný nejdávněji); nic nejde do stromu ani do výzkumu;
+  - bez hlavního okna se okno zapamatovat nedá: položky jsou zašedlé s důvodem „Bez hlavního okna se okno zapamatovat
+    nedá.“;
+  - telefon, tablet, okno užší než 640 px a exportovaná aplikace (soubor HTML) okna nenabízejí ([A6.8](#A6.8)),
+    a tedy ani rozložení.
+- **Ovládání:** aplikace: ⧉ v hlavičce dalšího okna, okna Přehledu a okna sekce → **Pamatovat si toto okno**,
+  **Pamatovat si toto okno znovu**, **Zapomenout toto okno**; ⧉ hlavního okna → **Rozložení oken** → **Obnovit okna
+  (N)**, **Zapomenout rozložení**; lišta **Obnovit okna (N)** po spuštění.
+- **Platí od:** aplikace 3.35.0
+
+<!-- zdroj: app:d2281cb1 (3.35.0, commity dd4e6dfd, 5aa47a33) src/windows/window-layout.ts (LAYOUT_KEY localStorage, MAX_LAYOUT_TREES 20, LAYOUT_LIST_NAMES 3, layoutKey druh/sekce, rememberWindow nahradí, inMain, missingWindows, forgetLayout/restoreLayout) · src/windows/window-menu.ts windowMenuItems (another, remember, again, forget; rememberNoMain) · src/windows/window-restore.ts (RESTORE_WAIT_MS 2000, RESTORE_OFFER_MS 60 000, offered jednou za běh a strom, první okno bez klepnutí, continueRun, openSections, otherOpened, canOverview) · src/windows/window-registry.ts placeOf (zapamatované místo, +30 px u dalšího téhož druhu), IN_MAIN_DELAY_MS 1500, markInMain/clearInMain, leave (pagehide) · src/windows/window-controls.ts layoutSection (layoutGroup, layoutSummary, restoreWindows, forgetLayout, layoutForgotten s undo), restore.start po spuštění a změně stromu, onResearchOverviewOpened · src/main.ts overviewWindowMenuButton (isDesktopSystem) · src/ui/research-overview-ui.ts windowMenu v hlavičce okna a sekce · strings.ts win.rememberWindow, rememberAgain, forgetWindow, windowRemembered, windowForgotten, rememberNoMain, windowMenu, openAnother, restoreWindows, restoreNext, restoreLead, restoreMore, restoreOnePerClick, restoreHide, layoutGroup, layoutSummary, forgetLayout, layoutForgotten · e2e/windows-layout.spec.ts · CHANGELOG.cs.md 3.35.0 „Okna“ · dirigent:spec/162 (Otevřené 2. 12.: ručně „Pamatovat si toto okno“; Rozhodnutí: vrácené okno) · prace/1202-app-162-okna, 1202-app-162-monitor -->
+
+<a id="A6.8.6"></a>
+### A6.8.6 Zapamatované okno na jiné obrazovce
+
+Obrazovku zapamatovaného okna aplikace zná jen s oprávněním prohlížeče ke správě oken. Sama o ně nikdy nežádá: jen
+po klepnutí a větě „Prohlížeč se teď zeptá na oprávnění ke správě oken. Aplikace ho potřebuje jen k umístění okna na
+druhou obrazovku.“ s **Pokračovat** a **Zrušit**. **Pokračovat** položí otázku prohlížeče, povolení dává člověk.
+
+| Stav | Kam se okno otevře |
+|---|---|
+| zapamatované na obrazovce hlavního okna | tam, celé na ní |
+| na jiné obrazovce, oprávnění povolené | na té obrazovce (podle jejího názvu, jinak podle místa), celé na ní |
+| ta obrazovka není připojená | na obrazovce hlavního okna; po obnovení „Druhá obrazovka není připojená: 1 okno se otevřelo na této.“ |
+| na jiné obrazovce, oprávnění ještě nezvolené | nejdřív věta s **Pokračovat** a **Zrušit**; po povolení na své obrazovce, po **Zrušit** na obrazovce hlavního okna |
+| oprávnění odmítnuté | na obrazovce hlavního okna s větou, kde se povoluje (níž) |
+| prohlížeč bez správy oken (Firefox, Safari) | na obrazovce hlavního okna, bez věty |
+
+- **Pamatovat si toto okno** v okně mimo hlavní obrazovku se při nezvoleném oprávnění zeptá stejně. Po povolení se
+  uloží i obrazovka; po **Zrušit** se okno uloží bez ní. Při odmítnutém oprávnění: „Okno zapamatováno bez obrazovky:
+  bez oprávnění ke správě oken se otevře na hlavní. Povolit ho lze přes ikonu vedle adresy › Nastavení webu.“
+- **⧉ u okna z jiné obrazovky** s odmítnutým oprávněním: „Bez oprávnění ke správě oken se okno otevřelo na této
+  obrazovce. Povolit ho lze přes ikonu vedle adresy › Nastavení webu.“ Když prohlížeč po své otázce okno už neotevře
+  (klepnutí mezitím vypršelo): „Prohlížeč po své otázce okno neotevřel: otevře ho další klepnutí.“ s **Otevřít okno**.
+- **Obnovení po spuštění:** okno z jiné obrazovky s nezvoleným oprávněním neotevře aplikace bez klepnutí; lišta ho
+  nabídne a klepnutí ukáže větu před otázkou. S odmítnutým oprávněním řekne lišta jednou „Oprávnění ke správě oken je
+  odmítnuté. Povolit ho lze přes ikonu vedle adresy › Nastavení webu.“, nebo po obnovení „Bez oprávnění ke správě
+  oken se 1 okno z druhé obrazovky otevřelo na této.“ s větou, kde se správa oken povoluje.
+- **Hranice:** hlavní okno se nezapamatuje; jeho velikost a místo aplikace nemění.
+- **Ovládání:** prohlížeč: ikona vedle adresy › **Nastavení webu** › správa oken; aplikace: **Pokračovat**,
+  **Zrušit**, **Otevřít okno**.
+- **Platí od:** aplikace 3.35.0
+
+<!-- zdroj: app:d2281cb1 src/windows/window-screens.ts placeRemembered (here, other, missing, ask, denied, silent: bez API), findScreen podle label, clampToScreen, rememberScreenStep, offPrimaryScreen, currentScreenOf (jen granted) · src/windows/window-screen-ask.ts askScreenFirst (screenPermission, continue, cancel; SCREEN_ASK_MS 60 s), openWithScreenAsk (screenDeniedOne, screenOpenClick, openWindowNow; SCREEN_SAY_MS 10 s) · src/windows/window-restore.ts placeOf, showAsk, finish (screenMissing, screenNotAllowed + screenAllowHow), showBar (screenDenied místo restoreOnePerClick) · src/windows/window-menu.ts rememberDeps (rememberedNoScreen) · strings.ts win.screenPermission, continue, screenDenied, screenMissing, screenNotAllowed, screenAllowHow, screenDeniedOne, rememberedNoScreen, screenOpenClick, openWindowNow · e2e/windows-layout.spec.ts (dva podvržené monitory) · dirigent:spec/162 Omezení prohlížeče, Rozhodnutí 2. 12. (monitor) · prace/1202-app-162-monitor -->

@@ -107,7 +107,7 @@ async function setup(w: World): Promise<{ downloads: string; shared: string; rec
   await w.ok(["research", "new", "X", "--new-person", "Jan /Lhoták/"]);
   const downloads = path.join(w.dir, "Stažené soubory");
   fs.mkdirSync(downloads);
-  await w.ok(["config", "set", "browser.downloads", downloads]);
+  await w.ok(["config", "set", "browser.downloads", downloads], { tty: true });
   await w.ok(["recordset", "add", "Lhota N 1784–1820", "--url", LHOTA.page(11, 1)]); // B1
   await w.ok(["recordset", "add", "Podhradí N 1790–1830", "--url", PODHRADI.page(22, 1)]); // B2
   return { downloads, shared: path.join(w.home, "shared"), records: path.join(w.cwd, ".strom", "browser-saves.json") };
@@ -132,7 +132,7 @@ for (const a of [
         // the terminal's What waits (strom, strom trees, after a run) says the same
         const said = waitingLines(tree) ?? "";
         assert.equal(user !== undefined, said.includes("T0001"), said);
-        return { item: waitingFor(tree).find((x) => x.task?.id === "T0001")?.item, now: savedByAgentNow(tree).has("T0001"), saving: s ? savingView(tree, s, task) : undefined, user };
+        return { item: waitingFor(tree).find((x) => x.task?.id === "T0001")?.item, now: savedByAgentNow(tree).has("T0001"), saving: s ? savingView(tree, s, task) : undefined, user, said };
       };
 
       // one image given to the agent's browser: the task waits for it — the agent's work, nothing for the person
@@ -163,6 +163,8 @@ for (const a of [
       assert.equal(l.now, false);
       assert.equal(l.saving, undefined, "no work going on: it waits for the person");
       // (the research's language: Czech)
+      // how scans go into the inbox: not under the person's word in the browser (1201)
+      assert.doesNotMatch(l.said, /snímky patří do schránky/u, l.said);
       assert.match(String(l.item.on), new RegExp(`^v prohlížeči povolit stahování více souborů z webu ${a.archive.host.replace(/\./g, "\\.")} – .*: prohlížeč zadržel snímek 6 knihy ${a.book} `), String(l.item.on));
 
       // not held back after all, but the session gone (its agent's conversation ended mid-way, no sign of life since):
@@ -176,6 +178,7 @@ for (const a of [
       l = look();
       assert.ok(l.item, "nobody holds it: waits for the person");
       assert.equal(l.now, false);
+      assert.match(l.said, /snímky patří do schránky/u, "saved by hand now: how, said again");
       assert.match(String(l.item.on), new RegExp(`^ukládání přes prohlížeč agenta zastaveno na snímku 6 knihy ${a.book} .*: sezení agenta skončilo – pokračuje v něm příští sezení; nebo snímky 6 uložit ručně z `), String(l.item.on));
       assert.deepEqual(out, [], "nothing left this computer");
     } finally {
@@ -184,7 +187,7 @@ for (const a of [
   });
 }
 
-test("media save --again: another scan saved once more is taken as the image at once — the one there withdrawn and kept, no media aside --take; another file at that number laid in the folder by hand is still set aside", opts, async () => {
+test("media save --again: another scan saved once more is taken as the image at once — the one there withdrawn and kept, no media aside --take; another file at that number laid in the folder by hand is the copy waited for too (1202): taken beside, nothing set aside or withdrawn", opts, async () => {
   const w = new World();
   try {
     const { downloads, shared } = await setup(w);
@@ -217,14 +220,16 @@ test("media save --again: another scan saved once more is taken as the image at 
     const folder = fs.readdirSync(path.join(shared, "inbox")).find((f) => f.startsWith("B0001"));
     if (folder) assert.deepEqual(fs.readdirSync(path.join(shared, "inbox", folder)).filter((f) => f.includes("other-than")), []);
 
-    // once more, but a file laid into the task's folder by hand (not the one the browser saved): set aside, as before
+    // once more, but a file laid into the task's folder by hand (not the one the browser saved): what the task waits for
+    // all the same (awaits.again, 1202) — a copy beside the image (the sharpest the image), nothing set aside or withdrawn
     await w.ok(["media", "save", "T1", "--image", "5", "--recordset", "B1", "--at", LHOTA.page(11, 5), "--again"], { env: AGENT });
     const dir = path.join(shared, "inbox", fs.readdirSync(path.join(shared, "inbox")).find((f) => f.startsWith("B0001"))!);
     settled(path.join(dir, "5.jpg"), third);
     const laid = await w.ok(["media", "add", "--inbox", "--waiting"], { env: AGENT });
-    assert.match(laid.out, /media aside/, laid.out);
-    assert.ok(fs.readdirSync(dir).some((f) => f.startsWith("5.jpg.other-than-")), "set aside, never taken");
-    assert.equal((await copies()).filter((m) => !m.retracted).length, 1, "nothing else withdrawn");
+    assert.doesNotMatch(laid.out, /media aside|other-than/, laid.out);
+    assert.ok(!fs.existsSync(dir) || !fs.readdirSync(dir).some((f) => f.startsWith("5.jpg.other-than-")), "nothing set aside to decide");
+    assert.equal((await copies()).filter((m) => !m.retracted).length, 2, "taken beside, nothing else withdrawn");
+    assert.notEqual(await state(), "waiting");
     assert.deepEqual(out, [], "nothing left this computer");
   } finally {
     w.cleanup();

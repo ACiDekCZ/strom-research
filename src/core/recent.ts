@@ -14,8 +14,14 @@ import { Tree } from "./tree.ts";
 export const RECENT_IDS = 50;
 /** The window /status says. */
 export const RECENT_HOURS = 24;
-/** How long a summary is taken as it is while the research does not change (the window moves on). */
-const RECENT_FRESH_MS = 10 * 60_000;
+/**
+ * While the research does not change, the summary changes only when the oldest commit of its window leaves it: worked
+ * out again then (K063), but never sooner than RECENT_SOONEST_MS after the last time (a research at work a day ago
+ * has a commit leaving every minute: measured 26 times in half an hour, four gits each), and once in RECENT_AGAIN_MS
+ * all the same. A new commit works it out at once.
+ */
+const RECENT_SOONEST_MS = 30 * 60_000;
+const RECENT_AGAIN_MS = 60 * 60_000;
 
 export interface RecentAdded {
   added: number;
@@ -43,8 +49,14 @@ const RECORD = /^data\/(persons|sources)\/((?:P|S)\d{1,9})\.json$/;
 
 /** What the research added in the last `hours` up to its last commit; undefined when git cannot say (no commit yet). */
 export async function recentChanges(root: string, env: Env, hours = RECENT_HOURS, now = Date.now()): Promise<Recent | undefined> {
-  const tip = await runGitLater(root, ["rev-parse", "--verify", "-q", "HEAD"]);
-  const head = tip.status === 0 ? tip.stdout.trim() : "";
+  return (await recentWorkedOut(root, env, hours, now))?.recent;
+}
+
+/** The summary, and when the oldest commit of its window leaves it (none in the window: never, until a new commit). */
+async function recentWorkedOut(root: string, env: Env, hours: number, now: number, known?: string): Promise<{ recent: Recent; leaves: number } | undefined> {
+  // the bridge knows its commit (core/headwatch.ts): git is not asked it again
+  const tip = known ? undefined : await runGitLater(root, ["rev-parse", "--verify", "-q", "HEAD"]);
+  const head = known ?? (tip?.status === 0 ? tip.stdout.trim() : "");
   if (!head) return undefined;
   const since = new Date(now - hours * 3_600_000).toISOString();
   // the history of one research is a line; --first-parent keeps it one should it ever hold a merge
@@ -55,7 +67,8 @@ export async function recentChanges(root: string, env: Env, hours = RECENT_HOURS
     from
       ? runGitLater(root, ["diff", "--no-renames", "--name-only", "--diff-filter=A", from, head, "--", "data/persons", "data/sources"])
       : runGitLater(root, ["ls-tree", "-r", "--name-only", head, "--", "data/persons", "data/sources"]),
-    runGitLater(root, ["rev-list", "--count", "--first-parent", from ? `${from}..${head}` : head]),
+    // the commits of the window, newest first: how many, and when the oldest was made (when the window moves past it)
+    runGitLater(root, ["log", "--first-parent", "--format=%ct", from ? `${from}..${head}` : head]),
   ]);
   if (files.status !== 0 || count.status !== 0) return undefined;
   const added = { persons: [] as string[], sources: [] as string[] };
@@ -78,19 +91,23 @@ export async function recentChanges(root: string, env: Env, hours = RECENT_HOURS
     const kept = ids.filter(live).sort((a, b) => a.length - b.length || a.localeCompare(b));
     return { added: kept.length, ids: kept.slice(0, RECENT_IDS) };
   };
-  return {
+  const times = count.stdout.split("\n").filter((l) => l.trim());
+  const oldest = Number(times.at(-1));
+  const recent: Recent = {
     hours,
     since,
     from,
     head,
     at: new Date(now).toISOString(),
-    commits: Number(count.stdout.trim()) || 0,
+    commits: times.length,
     persons: said(added.persons),
     sources: said(added.sources),
   };
+  // a research younger than the window keeps all of it until its first commit is as old (from: none yet)
+  return { recent, leaves: times.length && Number.isFinite(oldest) ? oldest * 1000 + hours * 3_600_000 : Infinity };
 }
 
-const kept = new Map<string, { value?: Recent; asking?: boolean }>();
+const kept = new Map<string, { value?: Recent; leaves?: number; asking?: boolean }>();
 
 /**
  * The summary of the last 24 hours for /status, never waited for: what was worked out last (its head says at which
@@ -99,14 +116,18 @@ const kept = new Map<string, { value?: Recent; asking?: boolean }>();
 export function recentNow(root: string, env: Env, head: string, now = Date.now()): Recent | undefined {
   let k = kept.get(root);
   if (!k) kept.set(root, (k = {}));
-  const fresh = k.value && k.value.head === head && now - Date.parse(k.value.at) < RECENT_FRESH_MS;
+  const at = k.value ? Date.parse(k.value.at) : 0;
+  const next = Math.min(Math.max(k.leaves ?? 0, at + RECENT_SOONEST_MS), at + RECENT_AGAIN_MS);
+  const fresh = k.value && k.value.head === head && now < next;
   if (!fresh && !k.asking && head) {
     k.asking = true;
     const entry = k;
-    recentChanges(root, env, RECENT_HOURS)
+    recentWorkedOut(root, env, RECENT_HOURS, now, head)
       .then(
         (v) => {
-          if (v) entry.value = v;
+          if (!v) return;
+          entry.value = v.recent;
+          entry.leaves = v.leaves;
         },
         () => {
           // git failed this time: asked again at the next /status

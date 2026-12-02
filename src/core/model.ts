@@ -215,6 +215,12 @@ export interface FactVerified {
   cites: string[];
   /** 2: another model than every one that read those sources agreed. */
   readers?: 2;
+  /**
+   * The value verified, in short (core/verifyfacts.ts verifyMark: a fact's kind, date, place, house and value; a name's
+   * given name and surname): a verification of the same originals and of this value is seen already (spec 066 K7.5).
+   * None (verified by a strom before 1.40.0): never seen — verified again when asked for.
+   */
+  mark?: string;
 }
 
 /** Where a fact's, a name's or a sex's value came from (spec 066). */
@@ -600,6 +606,8 @@ export interface SourceDeletion {
   cites: DeletedCitation[];
   /** The facts whose status the citations left could not carry: as sure as they were before. */
   lowered?: { owner: string; event: string; from: Status; to: Status }[];
+  /** The names whose status the citations left could not carry (a name the research gave a status): as sure as they were. Optional. */
+  names?: { owner: string; name: { index: number; given: string; surname: string }; from: Status; to: Status }[];
   /** The tasks it ended or narrowed: each as it was, and when the deletion changed it (put back only if unchanged since). */
   tasks?: { was: Task; after: string }[];
   /** The conflicts it marked for review. */
@@ -887,6 +895,11 @@ export interface Task extends BaseRecord {
    * history was looked for without it). Optional: an older strom keeps it and looks for every kind.
    */
   kinds?: string[];
+  /**
+   * A task of a second reading (strom review --reread): the model it reads with — done, the sources of its facts count
+   * as read by it (core/review.ts rereadsTaken). Optional: an older strom keeps it (it found the model in the text).
+   */
+  model?: string;
   /** Put aside because the research is an archive: back in the queue when work with an agent is switched on. */
   heldBy?: "archive";
   /** What it was when the archive put it aside, when it was not open: waiting for the user — waiting again after. */
@@ -944,6 +957,12 @@ export interface Task extends BaseRecord {
    * it holds while the wait is the same and finds nothing more. Optional: an older strom keeps it.
    */
   auditKept?: { at: string; by: string; givenIn?: "app"; kinds: string[]; wait: string };
+  /**
+   * Its words set right for the way of getting its book's images after the person's switch of the archive's whole book
+   * (strom task books fix, spec 105 K6.4): the archive's host, the way they say now, the words before (put back by
+   * undoing it) and as written then (undone only while they are so). Optional: an older strom keeps it.
+   */
+  wholeFix?: { at: string; by: string; givenIn?: "app"; host: string; to: "whole" | "images"; before: string; after: string };
   /**
    * What the person answered for it (strom task wake --answer/--check, only by the person: their terminal, a window of
    * the system, strom's menu) — kept apart from the notes, which an agent writes too.
@@ -1759,7 +1778,7 @@ export interface TreeConfig {
   briefBudget?: number;
   /** Which GEDCOM files to write: both (default), standard, strom. */
   gedcomFor?: string;
-  /** The protection of the living in a GEDCOM file going out (spec 151): full (default), initials, surname, hidden. */
+  /** The protection of the living in a GEDCOM file going out (spec 151): full (default), initials, surname, hidden, omit. */
   gedcomLiving?: string;
   /** The Strom app version the Strom GEDCOM is for. */
   stromVersion?: string;

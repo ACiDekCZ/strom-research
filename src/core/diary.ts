@@ -15,6 +15,7 @@ import { waitKindOf, type WaitKind } from "./waitkind.ts";
 import { waitTarget } from "./books.ts";
 import { eventName, humanDate, humanTask } from "../cli/human.ts";
 import { ui } from "../cli/ui.ts";
+import { diaryHouse, houseFound, houseItemsOfOps, housesOfTaskRecords, houseWrites, type DiaryHouse, type DiaryHouseFact } from "./diaryhouses.ts";
 
 /** What came of a session: something found, looked for in vain, waiting for scans, or nothing to say (a conversation). */
 export type DiaryResult = "found" | "not-found" | "waiting-images" | "none";
@@ -101,6 +102,12 @@ export interface DiaryEntry {
   /** The sources it added and the stories it wrote (D2). */
   sources: DiarySource[];
   stories: DiaryStory[];
+  /**
+   * The houses it was about (its task's, a municipality's skeleton) and those it wrote to (spec 145 T11), and the items
+   * of a house it wrote.
+   */
+  houses: DiaryHouse[];
+  houseFacts: DiaryHouseFact[];
   result: DiaryResult;
   /** Closed with no summary: its agent stopped (strom session close --interrupted, a run ended). */
   interrupted: boolean;
@@ -123,12 +130,15 @@ export interface DiaryDay {
   facts: number;
   sources: number;
   stories: number;
+  /** The houses of the day's sessions, and the items of a house they wrote (spec 145 T11). */
+  houses: number;
+  houseFacts: number;
   costUsd?: number;
   costPartial?: true;
   readersUsd?: number;
   /** The day in a few sentences: whom it was about, what was found, what was looked for in vain, what stays open. */
   summary: string[];
-  /** Whom the day's work was about. */
+  /** Whom the day's work was about: its people, then its houses (A…, years ""). */
   about: Who[];
   entries: DiaryEntry[];
 }
@@ -275,7 +285,8 @@ export function diary(tree: Tree, days: string[], lang: string, opts: { line?: s
   }
   const bySession = new Map<string, Op[]>();
   for (const o of reader.ops) if (ids.has(o.by)) bySession.set(o.by, [...(bySession.get(o.by) ?? []), o]);
-  const entries = sessions.map((s) => entryOf(tree, s, (bySession.get(s.id) ?? []).sort((a, b) => a.at.localeCompare(b.at)), lang));
+  const items = houseItemsOfOps(tree, reader.ops);
+  const entries = sessions.map((s) => entryOf(tree, s, (bySession.get(s.id) ?? []).sort((a, b) => a.at.localeCompare(b.at)), lang, items));
   const out: DiaryDay[] = [];
   for (const day of wanted) {
     const of = entries.filter((e) => localDay(e.started) === day);
@@ -373,7 +384,7 @@ function lineOf(tree: Tree, s: Session): string | undefined {
 
 const OUTCOME_OPS: Record<string, DiaryOutcome> = { "task.done": "done", "task.park": "parked", "task.wait": "waiting", "task.continue": "continued", "task.drop": "dropped" };
 
-function entryOf(tree: Tree, s: Session, ops: Op[], lang: string): DiaryEntry {
+function entryOf(tree: Tree, s: Session, ops: Op[], lang: string, items: ReturnType<typeof houseItemsOfOps>): DiaryEntry {
   const task = s.task ? tree.get<Task>(s.task) : undefined;
   const lineId = lineOf(tree, s);
   const line = lineId ? tree.get<Research>(lineId) : undefined;
@@ -432,13 +443,19 @@ function entryOf(tree: Tree, s: Session, ops: Op[], lang: string): DiaryEntry {
       if (story) stories.push(story);
     }
   }
+  // the houses: its task's first, then those it wrote to (spec 145 T11)
+  const wrote = houseWrites(tree, ops, items);
+  const houses = [...new Set([...(task ? housesOfTaskRecords(tree, task) : []), ...wrote.houses])].flatMap((id) => diaryHouse(tree, id) ?? []);
   const waitsImages = outcome === "waiting" && !!task?.awaits;
+  // what was found: its searches say it where it wrote them (a session continued later adds people whatever it searched
+  // in vain — those are shown apart, added to the tree), else what it added; a house's items found always
+  const searched = searches.some((q) => q.result === "found" || q.result === "partial");
   const result: DiaryResult =
-    found.length || persons.length || searches.some((q) => q.result === "found" || q.result === "partial")
+    searched || wrote.facts.some(houseFound) || (!searches.length && (found.length || persons.length))
       ? "found"
       : waitsImages
         ? "waiting-images"
-        : searches.length
+        : searches.length || wrote.facts.length
           ? "not-found"
           : "none";
   const cost = sessionCost(s.metrics);
@@ -457,6 +474,8 @@ function entryOf(tree: Tree, s: Session, ops: Op[], lang: string): DiaryEntry {
     facts: found,
     sources,
     stories,
+    houses,
+    houseFacts: wrote.facts,
     result,
     interrupted: s.state === "interrupted" || (s.state === "closed" && !s.summary && s.endedBy !== undefined),
     ...(s.summary ? { summary: human(s.summary) } : {}),
@@ -498,6 +517,8 @@ function dayOf(day: string, entries: DiaryEntry[], opsOf: (id: string) => Op[] |
   const costs = entries.filter((e) => e.costUsd !== undefined);
   const readers = entries.reduce((sum, e) => sum + (e.readersUsd ?? 0), 0);
   const about = new Map(entries.flatMap((e) => e.about).map((p) => [p.id, p]));
+  const houses = new Map(entries.flatMap((e) => e.houses).map((h) => [h.id, h]));
+  const houseFacts = new Map(entries.flatMap((e) => e.houseFacts).map((f) => [`${f.house} ${f.item ?? f.kind}`, f]));
   const d: Omit<DiaryDay, "summary"> = {
     day,
     sessions: entries.length,
@@ -507,13 +528,15 @@ function dayOf(day: string, entries: DiaryEntry[], opsOf: (id: string) => Op[] |
     facts: allFacts.size,
     sources: new Set(entries.flatMap((e) => e.sources.map((x) => x.id))).size,
     stories: new Set(entries.flatMap((e) => e.stories.map((x) => x.id))).size,
+    houses: houses.size,
+    houseFacts: houseFacts.size,
     ...(costs.length ? { costUsd: cents(costs.reduce((sum, e) => sum + e.costUsd!, 0)) } : {}),
     ...(entries.some((e) => e.costPartial) ? { costPartial: true as const } : {}),
     ...(readers > 0 ? { readersUsd: cents(readers) } : {}),
-    about: [...about.values()],
+    about: [...about.values(), ...[...houses.values()].map((h) => ({ id: h.id, name: h.name, years: "" }))],
     entries,
   };
-  return { ...d, summary: daySummary(d, [...persons.values()], [...allFacts.values()], lang) };
+  return { ...d, summary: daySummary(d, [...persons.values()], [...allFacts.values()], [...houseFacts.values()], lang) };
 }
 
 /** Names in a sentence: the first few, the rest counted. */
@@ -539,14 +562,17 @@ const cut = (text: string, max: number) => {
  * about, what was found (the new people, a few facts), what was looked for in vain, what stays open (the next step of
  * each line's last session, the scans waited for).
  */
-function daySummary(d: Omit<DiaryDay, "summary">, persons: Who[], found: DiaryFact[], lang: string): string[] {
+function daySummary(d: Omit<DiaryDay, "summary">, persons: Who[], found: DiaryFact[], houseFacts: DiaryHouseFact[], lang: string): string[] {
   const out: string[] = [];
+  // whom and what it was about: its people first, then its houses (spec 145 T11)
   if (d.about.length) out.push(ui(lang, "ui.diary.sum.about", { names: someNames(d.about.map((p) => p.name), lang) }));
   else out.push(ui(lang, "ui.diary.sum.sessions", { n: d.sessions }));
-  if (persons.length || found.length) {
+  const ofHouses = houseFacts.filter(houseFound);
+  if (persons.length || found.length || ofHouses.length) {
     const parts: string[] = [];
     if (persons.length) parts.push(ui(lang, "ui.diary.sum.persons", { n: persons.length, names: someNames(persons.map((p) => p.name), lang) }));
     if (found.length) parts.push(ui(lang, "ui.diary.sum.facts", { n: found.length, list: found.slice(0, NAMES).map((f) => factWords(f, lang)).join("; ") }));
+    if (ofHouses.length) parts.push(ui(lang, "ui.diary.sum.houses", { n: ofHouses.length, names: someNames([...new Set(ofHouses.map((f) => f.name))], lang) }));
     out.push(ui(lang, "ui.diary.sum.found", { what: parts.join("; ") }));
   } else out.push(ui(lang, "ui.diary.sum.nothing"));
   const vain = [...new Set(d.entries.flatMap((e) => e.searches).filter((q) => q.result === "negative").map((q) => q.question))];

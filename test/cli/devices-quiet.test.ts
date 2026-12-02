@@ -371,7 +371,7 @@ test("devices.mode not set: the bridge says the features of the gateway; off: th
     const APP = { Origin: "https://stromapp.info", "Content-Type": "text/plain;charset=UTF-8" };
     // not set (the default): on — the bridge says the gateway's features, the app goes by them alone
     const before = (await request("GET", `${bridge.url}/status`)).json;
-    assert.deepEqual(before.features.filter((f: string) => f.startsWith("device")), ["device.gateway", "device.rename", "device.events", "device.agent"]);
+    assert.deepEqual(before.features.filter((f: string) => f.startsWith("device")), ["device.gateway", "device.rename", "device.events", "device.houses", "device.agent"]);
     // the person's off from here on
     w.devicesOff();
     assert.equal((await request("POST", `${bridge.url}/phone/on`, "{}", APP)).status, 200);

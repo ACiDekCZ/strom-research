@@ -10,6 +10,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { World, hasGit } from "../helpers.ts";
+import { fixedClock } from "../fixed-clock.ts";
 import { saveCall, waitFileBase } from "../../src/core/browser.ts";
 import { batchCall, type BatchState } from "../../src/core/browserbatch.ts";
 import { testHooks } from "../../src/core/net.ts";
@@ -31,13 +32,14 @@ const CLAUDE = { CLAUDECODE: "1", STROM_TEST_HUMAN_PACE_MS: "1000" };
 
 const named = (w: World, n: number) => waitFileBase((JSON.parse(fs.readFileSync(path.join(w.cwd, "strom.json"), "utf8")) as { id: string }).id, "T0001", n);
 
-async function research(): Promise<{ w: World; downloads: string }> {
+async function research(env: Record<string, string> = {}): Promise<{ w: World; downloads: string }> {
   const w = new World();
+  Object.assign(w.env, env);
   await w.withTree("Lhotákovi");
   await w.ok(["research", "new", "X", "--new-person", "Jan /Lhoták/"]);
   const downloads = path.join(w.dir, "Stažené soubory");
   fs.mkdirSync(downloads);
-  await w.ok(["config", "set", "browser.downloads", downloads]);
+  await w.ok(["config", "set", "browser.downloads", downloads], { tty: true });
   await w.ok(["recordset", "add", "Lhota N 1850–1870", "--url", PAGE(1)]); // B1
   await w.ok(["task", "add", "Křest Jana", "--level", "link", "--where", "B1", "--why", "a", "--done-when", "b"]); // T1
   await w.ok(["allow", "archive", "genbaza.pl", "--way", "browser"], { tty: true });
@@ -263,7 +265,9 @@ test("K6.4: a batch whose last call says all saved, its earlier files never come
 });
 
 test("K6.1: the hour's cap of the archive used by other sessions (the shared limiter): no batch — over, when again said, the rest's command; nothing reserved", opts, async () => {
-  const { w } = await research();
+  // "try again at HH:MM" is said so of today alone (another day with its date): a fixed clock, never across midnight
+  const clock = fixedClock();
+  const { w } = await research(clock.env);
   try {
     await begun(w);
     // the archive's last hour full: other sessions and researches of this computer saved there already
@@ -279,6 +283,7 @@ test("K6.1: the hour's cap of the archive used by other sessions (the shared lim
     assert.deepEqual(netState(w).recent, full, "nothing reserved past the cap");
   } finally {
     w.cleanup();
+    clock.stop();
   }
 });
 

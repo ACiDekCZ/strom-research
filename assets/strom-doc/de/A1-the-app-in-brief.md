@@ -99,6 +99,11 @@ Regel.
   Widersprüche ([R5.3](R5-conflicts.md#R5.3)) und in **Was die Forschung weiß → Widersprüche**
   ([R5.6](R5-conflicts.md#R5.6)). In der Forschung: `strom doc`
   ([R1.8](R1-research-in-brief.md#R1.8)).
+- **Ab App 3.35.0:** Das Ende des Inhalts im Fenster hat nach **Installation und Befehle der Forschung** den Link
+  **Grundlagen der Ahnenforschung – Leitfaden im Web ↗**, der leere Stammbaum unter den Beispielen den Link
+  **Grundlagen der Ahnenforschung: der Einstieg ↗**. Beide öffnen in einem neuen Fenster den Leitfaden zur
+  Familienforschung für Einsteiger auf stromapp.info in der Sprache der App (`/cs/learn/`, `/de/learn/`, `/pl/learn/`,
+  sonst Englisch `/learn/`); anders als dieses Fenster brauchen sie das Internet.
 - **Gilt seit:** App 3.24.0
 
-<!-- zdroj: app:src/help/help-data.ts, src/help/topics.ts HELP_TOPICS · src/ui/help-mark.ts · strings.ts help.title, index, search, searchPh, web, back, unknown, verRes, topics · vendor/strom-doc/PIN · prace/1105-app-napoveda-impl (§1–§11, e2e help.spec: otevření okna bez síťového požadavku) -->
+<!-- zdroj: app:src/help/help-data.ts, src/help/topics.ts HELP_TOPICS · src/ui/help-mark.ts · strings.ts help.title, index, search, searchPh, web, back, unknown, verRes, topics · vendor/strom-doc/PIN · prace/1105-app-napoveda-impl (§1–§11, e2e help.spec: otevření okna bez síťového požadavku) · 3.35.0: app:6b1067e5 src/about-links.ts learnGuideUrl (cs, de, pl pod předponou, jinak /learn/), src/ui/help-ui.ts help-learn za help.install, index.html empty-state-learn, src/ui/misc.ts · strings.ts help.learn, emptyState.learn · CHANGELOG.cs.md 3.35.0 · dirigent:spec/101 U6 -->

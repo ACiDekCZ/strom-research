@@ -6,6 +6,8 @@ not work. Describes the Strom app 3.21.2 and the research 1.25.2; changes from a
 From research 1.38.0 and app 3.33.0 a device opens the research in the Strom app, which the computer with the research
 sends to it ([S5.8](#S5.8)–[S5.17](#S5.17)). The rules S5.1–S5.7 describe the connection and the phone's page
 **Strom research**; it stays for phones paired earlier and for a computer with the devices off ([S5.9](#S5.9)).
+From research 1.40.0 a phone paired by the page, on a computer with the devices on, only sends the photos it still
+holds and says that it now connects through the Strom app ([S5.3](#S5.3)).
 
 <a id="S5.1"></a>
 ## S5.1 The phone connection belongs to the computer and only a person turns it on
@@ -75,7 +77,14 @@ saves), **Progress** (the latest changes) and at the end **Waiting**.
 - **Since:** research 1.18.0; Strom archive 1.20.0; the page in Polish 1.25.0
 - **From research 1.38.0:** the page is given to phones paired earlier and, with `devices.mode off`, to all phones
   ([S5.9](#S5.9)); a phone paired with the Strom app has the screen **Research** instead ([S5.11](#S5.11)).
+- **From research 1.40.0:** on a computer with the devices on, the page of a phone paired earlier shows only the card
+  **This phone now connects through the Strom app**. It sends the photos the phone still holds ("2 photos are still
+  being sent from this phone. New photos go through the Strom app once paired again."), and takes no new ones (the
+  photo buttons disappear). When nothing waits: "Nothing waits here any more. Pairing again: on the computer in the
+  Strom app Research → Other actions → Connect a device, then the QR code scanned with this phone." With the devices
+  off (`devices.mode off`) the page is as before.
 
+<!-- zdroj: research:fd3172b6 src/core/phone.ts phonePage (moved.* jen se zapnutými zařízeními, {item} = Připojit zařízení) · assets/phone/phone.js MOVED (movedCard, unsent, tlačítka fotek skrytá) · assets/lang/cs.json ui.phone.page.moved.title, moved.sending, moved.done · dirigent:spec/094 K3.10, U20, spec/157 -->
 <!-- zdroj: research:src/core/phone-send.ts state, log LOG_PHONE, waiting WAITING_SHOWN · src/core/phone-finds.ts FINDS_BACK_DAYS · src/core/phone-watch.ts · assets/phone/phone.js (v1.25.2) · assets/lang/cs.json ui.phone.page.* -->
 
 <a id="S5.3.1"></a>
@@ -342,7 +351,23 @@ and the app hides the action ("Only on the computer with the research.").
 - **Controls:** device: the research's actions as on the computer; a refused action shows "Only on the computer with
   the research."
 - **Since:** research 1.38.0, app 3.33.0
+- **From research 1.40.0 (app 3.35.0)** a device can also:
+  - houses: the list of houses and a house's page, requesting a house's history, a confirmation or a person's word on
+    a house, a memory or files for a house, a house's story ([S10](S10-houses.md)); searching a house's history and
+    a conversation about it start the agent in the terminal on the computer ([S5.13](#S5.13)). Turning House history
+    itself on or off is a setting, only on the computer;
+  - park, drop and resume a task ([S4.2](S4-research-from-the-app.md#S4.2)); a task parked for a decision about an
+    archive is resumed only by that decision on the computer;
+  - end a run now (**End now**, [S4.1.8](S4-research-from-the-app.md#S4.1.8)).
 
+  The research's settings and what only the computer decides a device still does not have, and the app does not show
+  them on it. Also still only on the computer: a file or the images of a book as an answer in **Awaiting action**,
+  taking over the research's file or keeping one's own, fixing a finding of the tree check from **Awaiting action**,
+  a book's file set aside, the mode of a branch outside the lines, the history of a place, the agent's reading of
+  a document and the tree's file sent to the research directly. With an older research none of this shows on
+  a device.
+
+<!-- zdroj: research:fd3172b6 src/core/device-allow.ts (houses request/confirm/material/story, POST houses = houses.auto odmítnuto; queue; runs/stop {finish}) · src/core/live.ts device.houses, queue.state, run.finish · app:a85c48b3 src/research-link.ts DEVICE_ALLOWS (houses-read … house-story s device.houses, run-finish, queue-state; houses-auto, offline-tree, waiting-file, waiting-import, waiting-fix, book-aside, branch-mode, history-place, media-send, read-document false) · src/house-bridge.ts · CHANGELOG.cs.md 3.35.0 „Zařízení“ · dirigent:spec/157 K1.1–K1.4, K2.2, K2.3, K3.3 -->
 <!-- zdroj: research:1.38.0 src/core/device-allow.ts (allowlist, 403 device.computer-only) · src/core/device-gateway.ts conflict.decide, hypothesis.decide · src/core/phrases.ts device.decided · app:3.33.0 src/research-link.ts DEVICE_ALLOWS · src/ui/device-mode-ui.ts · strings.ts device.onlyComputer, device.onlyComputerAll, device.notHere · dirigent:spec/094 K3.5 -->
 
 <a id="S5.13"></a>
@@ -432,6 +457,15 @@ network. The computer renews the copy at most once in 24 h, and at once when the
 version. An open page on a device does not reload by itself: it shows a new version only after the page is reloaded
 or opened again.
 
+- **From research 1.40.0:** the copy is renewed as soon as a new Strom app is out, not only once a day:
+  - for a newer version it is enough that the app on the computer is open and connected to the research (there is
+    no need to open **Devices**). The research takes it only from the Strom app and only higher than it knows; an
+    older open window changes nothing;
+  - it renews the copy at once after the research is updated too (a new start of the bridge asks the web at once, at
+    most once in 5 minutes);
+  - with the devices off nothing is downloaded; the bridge comes back to the reported version a minute later, so
+    after the devices are turned on it renews the copy.
+
 - **Limits:**
   - the copy comes from the web the app on the computer runs from (stromapp.info); after an error it is tried again in
     an hour; while the web gives an older version than the app on the computer reports, at most once in 5 minutes;
@@ -444,7 +478,7 @@ or opened again.
 - **Controls:** device: reload the page in the browser, or close it and open it again.
 - **Since:** research 1.38.0, app 3.33.0
 
-<!-- zdroj: research:1.38.0 src/core/deviceapp.ts DEVICE_APP_EVERY_MS, DEVICE_APP_RETRY_MS, DEVICE_APP_BEHIND_MS, noteDeviceAppSource, serveApp (no-cache, ETag) · src/core/stromapp.ts APP_DEVICE_MODE · src/core/tidy.ts (2 verze) · src/core/device-gateway.ts PREPARING · app:3.33.0 src/pwa.ts appModeFor (embedded bez service workeru) · src/device/gateway-client.ts X-Strom-App-Version · strings.ts device.homeNote -->
+<!-- zdroj: research:1.40.0 45d1864a, 91ea7e4e src/core/deviceapp.ts noteDeviceAppVersion (origin aplikace, isAppVersion, jen vyšší; appSaid až po zápisu a se zapnutými zařízeními, jinak znovu za minutu), ensureDeviceApp start (ETag, DEVICE_APP_BEHIND_MS) · CHANGELOG.cs.md 1.40.0 Zařízení jako počítač · research:1.38.0 src/core/deviceapp.ts DEVICE_APP_EVERY_MS, DEVICE_APP_RETRY_MS, DEVICE_APP_BEHIND_MS, noteDeviceAppSource, serveApp (no-cache, ETag) · src/core/stromapp.ts APP_DEVICE_MODE · src/core/tidy.ts (2 verze) · src/core/device-gateway.ts PREPARING · app:3.33.0 src/pwa.ts appModeFor (embedded bez service workeru) · src/device/gateway-client.ts X-Strom-App-Version · strings.ts device.homeNote -->
 
 <a id="S5.17"></a>
 ## S5.17 Everything stays on the home network and is encrypted

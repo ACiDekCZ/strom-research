@@ -125,6 +125,12 @@ test("/status of a line's run and the whole queue's: runs[], working[].run, rese
     assert.equal(s.runs.some((r: any) => r.state === "starting"), false);
     // working[]: each session says its run
     assert.deepEqual(s.working.map((x: any) => x.run).sort(), [generalRun, lineRun].sort(), JSON.stringify(s.working));
+    // the start of the session it works in now beside the run's start (feature working.sessionSince, 1201)
+    assert.ok(s.features.includes("working.sessionSince"));
+    const lw = s.working.find((x: any) => x.run === lineRun);
+    assert.equal(lw.session, lr.session);
+    assert.match(lw.sessionSince, /^\d{4}-\d\d-\d\dT/u);
+    assert.ok(lw.sessionSince >= lw.since, JSON.stringify(lw));
     // the lines: G0001 held by its run; the limit 3, two at work
     const lines = Object.fromEntries(s.researches.map((r: any) => [r.id, r]));
     assert.equal(lines.G0001.run, lineRun);
@@ -143,6 +149,23 @@ test("/status of a line's run and the whole queue's: runs[], working[].run, rese
     assert.equal(stopped.body.ok, true);
     assert.equal(stopped.body.run.id, lineRun);
     assert.equal(stopped.body.run.state, "finishing");
+    // what it finishes, said (spec 157 K3.3): the task at work by its words, how it was asked to end
+    assert.equal(stopped.body.run.stop, "stop");
+    assert.equal(stopped.body.run.task, "T0001");
+    assert.equal(typeof stopped.body.run.taskText, "string");
+    assert.ok(stopped.body.run.taskText.length > 0);
+    // ended now (finish: the agent writes what it found and ends, feature run.finish): finishing, stop finish; asked to
+    // stop after that it stays finish — and a body not known refused
+    assert.ok(s.features.includes("run.finish"));
+    assert.equal((await request(`${info.url}/runs/stop`, "POST", { run: generalRun, finish: "yes" })).status, 400);
+    assert.equal((await request(`${info.url}/runs/stop`, "POST", { run: generalRun, now: true })).status, 400);
+    const finished = await request(`${info.url}/runs/stop`, "POST", { run: generalRun, finish: true });
+    assert.equal(finished.status, 200, JSON.stringify(finished.body));
+    assert.deepEqual([finished.body.run.state, finished.body.run.stop], ["finishing", "finish"]);
+    const again = await request(`${info.url}/runs/stop`, "POST", { run: generalRun });
+    assert.equal(again.body.run.stop, "finish");
+    const both = Object.fromEntries(((await request(`${info.url}/status`)).body.runs as any[]).map((r) => [r.id, r.stop]));
+    assert.deepEqual(both, { [lineRun]: "stop", [generalRun]: "finish" });
     const unknown = await request(`${info.url}/runs/stop`, "POST", { run: "run-Lhoták" });
     assert.equal(unknown.status, 400, "no run's ID: the body");
     const gone = await request(`${info.url}/runs/stop`, "POST", { run: "run-0-nobody" });
@@ -155,7 +178,11 @@ test("/status of a line's run and the whole queue's: runs[], working[].run, rese
     assert.match(cli.out + cli.err, /runs\.unknown/u);
 
     fs.writeFileSync(path.join(dir, "go"), "");
-    for (const r of await Promise.all([a, g])) assert.equal(r.code, 0, r.err);
+    const done = await Promise.all([a, g]);
+    for (const r of done) assert.equal(r.code, 0, r.err);
+    // the terminal says which task it finishes (spec 157 K3.3), in one sentence each
+    assert.match(done[0].err, /Požadavek na zastavení: zastaví se po dokončení úkolu T0001 \(Křest Jana\)/u, done[0].err.slice(-800));
+    assert.match(done[1].err, /Požadavek ukončit hned: agent zapíše, co k úkolu T000[23] \(.+\) našel/u, done[1].err.slice(-800));
     await until(async () => {
       s = (await request(`${info.url}/status`)).body;
       return s.runs.length === 0 && s.runsEnded.length === 2;
@@ -165,7 +192,7 @@ test("/status of a line's run and the whole queue's: runs[], working[].run, rese
     assert.equal(ended[lineRun].research, "G0001");
     assert.equal(ended[lineRun].agent, "script");
     assert.match(ended[lineRun].ended, /^\d{4}-\d\d-\d\dT/u);
-    assert.equal(ended[generalRun].why, "done");
+    assert.equal(ended[generalRun].why, "stopped");
     assert.equal(ended[generalRun].research, null);
     assert.equal(s.researches.find((r: any) => r.id === "G0001").agent, "script", "remembered after its run");
     // the run's state files go with it

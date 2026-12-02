@@ -1,0 +1,274 @@
+// Every route of the bridge the Strom app calls has a decision for a device (spec 157 K2.1): carried to the bridge
+// (device), only on the computer (computer: the gateway refuses it, device.computer-only), or the gateway's own
+// (gateway: the device's own actions in the tunnel, the pairing and the tunnel itself). The app's routes come from its
+// sources at one commit (test/fixtures/app-routes.json, source.commit — collected again when the app calls a new route
+// or a body that decides differently); a route there without a decision here fails, a decision that is no longer the
+// gateway's fails, and a decision of a route the app no longer calls fails too (the table and the app the same).
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { deviceAllows } from "../../src/core/device-allow.ts";
+
+type Route = { method: string; route: string; example: string; body?: unknown; gateway?: true };
+const FIXTURE = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "fixtures", "app-routes.json");
+const app = JSON.parse(fs.readFileSync(FIXTURE, "utf8")) as { source: { repo: string; commit: string }; routes: Route[] };
+const keyOf = (r: Route) => `${r.method} ${r.route}${r.body !== undefined ? " " + JSON.stringify(r.body) : ""}`;
+
+// carried to the bridge from a device
+const DEVICE = [
+  "GET status",
+  "GET status/<part>",
+  "GET tree.ged",
+  "GET log",
+  "POST images {\"images\":[]}",
+  "POST sync {}",
+  "POST sync/<input>/again {}",
+  "POST cancel {\"reason\":\"cancelled\"}",
+  "GET whats-new",
+  "GET media/<sha>",
+  "POST media/known {\"shas\":[]}",
+  "PUT lists/<ref> {}",
+  "POST batch/<batch>/done {}",
+  "POST directions/<line>/gather/undo {}",
+  "POST directions/<line> {}",
+  "POST directions/<line>/state {\"do\":\"pause\"}",
+  "POST directions/<line>/state {\"do\":\"done\"}",
+  "POST directions/<line>/state {\"do\":\"resume\"}",
+  "POST directions/order {}",
+  "GET directions/people",
+  "GET offline/<branch>",
+  "GET queue",
+  "POST queue/<task> {\"do\":\"next\"}",
+  "POST queue/<task> {\"do\":\"last\"}",
+  "POST queue/<task> {\"do\":\"default\"}",
+  "POST queue/<task> {\"do\":\"restore\"}",
+  "POST waiting/<id> {\"do\":\"line\"}",
+  "POST waiting/<id> {\"do\":\"keep\"}",
+  "POST waiting/<id> {\"do\":\"never\"}",
+  "POST waiting/<id> {\"do\":\"sent\"}",
+  "POST waiting/<id> {\"do\":\"unsent\"}",
+  "POST waiting/<id> {\"do\":\"answer\"}",
+  "POST waiting/<id> {\"do\":\"retry\"}",
+  "GET waiting/<id>/fix",
+  "POST group/<key> {\"do\":\"sent\"}",
+  "POST group/<key> {\"do\":\"unsent\"}",
+  "POST group/<key> {\"do\":\"retry\"}",
+  "GET group/<key>/note",
+  "POST runs/stop {}",
+  "POST settings/runs {}",
+  "POST verify {}",
+  "POST verify {\"dry\":true}",
+  "POST verify/bulk {}",
+  "POST verify/stop {}",
+  "POST facts/confirm {\"confirm\":true}",
+  "POST facts/confirm {\"confirm\":false}",
+  "POST facts/revert {}",
+  "POST sources/confirm {\"confirm\":true}",
+  "POST sources/confirm {\"confirm\":false}",
+  "GET sources/split",
+  "POST sources/split {}",
+  "POST sources/split/undo {}",
+  "POST source/retract {\"dryRun\":true}",
+  "POST source/retract {\"confirm\":\"x\"}",
+  "POST source/restore {}",
+  "POST conflict/keep {}",
+  "GET glance",
+  "GET finds",
+  "GET houses",
+  "GET houses/<key>",
+  "POST houses/material {}",
+  "POST houses/confirm {\"what\":\"renumber\"}",
+  "POST houses/confirm {\"what\":\"location\"}",
+  "POST houses/confirm {\"what\":\"notSame\"}",
+  "POST houses/request {}",
+  "POST houses/story {}",
+  "GET diary",
+  "GET diary/search",
+  "GET people",
+  "GET quality",
+  "POST quality/dismiss {}",
+  "POST quality/dismiss {\"do\":\"undo\"}",
+  "POST duplicates {}",
+  "GET surnames",
+  "GET fixes",
+  "GET places",
+  "POST places/identify {\"do\":\"queue\"}",
+  "POST places/identify {\"do\":\"cancel\"}",
+  "POST places/answer {}",
+  "POST places/undo {}",
+  "GET history",
+  "POST history/hide {}",
+  "POST history/hide {\"do\":\"show\"}",
+  "POST history/first {}",
+  "POST history/skip {}",
+  "POST history/skip {\"do\":\"undo\"}",
+  "POST history/delete {}",
+  "POST history/delete {\"do\":\"restore\"}",
+  "POST history/map {}",
+  "POST history/map {\"redo\":true}",
+  "GET history/align",
+  "POST history/align {}",
+  "POST history/align/undo {}",
+  "GET health",
+  "GET health/<id>",
+  "GET health/builtin",
+  "GET excerpt/<source>",
+  "GET excerpts",
+  "GET material",
+  "POST material/assign {}",
+  "POST material/hide {}",
+  "POST material/edit {}",
+  "POST material/delete {\"dryRun\":true}",
+  "POST material/delete {\"confirm\":\"x\"}",
+  "POST material/sort {}",
+  "GET material/sort/<id>",
+  "POST material/sort/<id>/cancel {}",
+  "POST material/sort/<id>/decided {\"how\":\"x\"}",
+  "POST read {}",
+  "GET read/<id>",
+  "GET reads",
+  "POST read/<id>/again {}",
+  "POST read/<id>/cancel {}",
+  "GET read/<id>/page/<n>.jpg",
+  "POST sources/read {}",
+  "POST sources/<source>/read/<id>/task {\"how\":\"now\"}",
+  "POST sources/<source>/read/<id>/task {\"how\":\"queue\"}",
+  "POST sources/<source>/read/<id>/task {\"how\":\"save\"}",
+  "POST sources/<source>/read/<id>/task {\"how\":\"review\"}",
+  "POST sources/proposal {\"take\":\"proposal\"}",
+  "POST sources/proposal {\"take\":\"keep\"}",
+  "POST sources/proposal {\"take\":\"undo\"}",
+];
+// only on the computer: a setting, a consent, the bridge and the phone themselves, what is decided at the computer alone
+const COMPUTER = [
+  "GET events",
+  "GET adopt",
+  "POST adopt {}",
+  "GET transfer",
+  "POST live {\"idleMinutes\":30}",
+  "POST live {\"do\":\"stop\"}",
+  "PUT media/<sha> {}",
+  "GET phone",
+  "GET phone/qr.svg",
+  "POST phone/on {}",
+  "POST phone/off {}",
+  "POST phone/pair {}",
+  "PUT phone/devices/<device> {\"name\":\"x\"}",
+  "DELETE phone/devices/<device> {}",
+  "POST phone/devices/<device>/restore {}",
+  "POST phone/remove/<device> {}",
+  "POST phone/restore/<device> {}",
+  "POST directions {}",
+  "POST directions/preview {}",
+  "POST offline {}",
+  "POST offline/<branch> {\"mode\":\"line\"}",
+  "POST waiting/<id> {\"do\":\"import\"}",
+  "POST waiting/<id> {\"do\":\"own\"}",
+  "GET waiting/<id>/preview",
+  "POST waiting/<id> {\"do\":\"fix\"}",
+  "POST waiting/<id> {\"do\":\"unfix\"}",
+  "POST waiting/<id> {\"do\":\"unkeep\"}",
+  "POST books/aside {\"do\":\"discard\"}",
+  "POST books/aside {\"do\":\"take\"}",
+  "POST books/aside {\"do\":\"image\"}",
+  "POST conflict/<conflict> {\"do\":\"decide\"}",
+  "POST hypothesis/<hypothesis> {\"do\":\"decide\"}",
+  "POST houses {\"on\":true}",
+  "POST experiments {\"history\":false}",
+  "POST experiments {\"regions\":false}",
+  "POST experiments {\"places\":false}",
+  "POST history/place {}",
+  "POST history/kinds {}",
+  "POST stories {}",
+  "POST hypotheses {\"decide\":\"person\"}",
+  "POST sourceTask {}",
+  "POST books {}",
+  "POST census {\"on\":true}",
+  "POST intake {\"auto\":true}",
+  "POST settings/sort {\"confirm\":true}",
+  "POST settings/run {\"confirm\":true}",
+  "POST health {}",
+  "POST health {\"dry\":true}",
+  "POST health/stop {}",
+  "POST audit/<id> {\"do\":\"accept\"}",
+  "POST audit/<id> {\"do\":\"dismiss\"}",
+  "POST audit/<id> {\"do\":\"undo\"}",
+  "POST audit {\"do\":\"accept\"}",
+  "POST audit {\"do\":\"dismiss\"}",
+  "POST audit {\"do\":\"undo\"}",
+];
+// the gateway's own: the device's actions in the tunnel, its pairing, the tunnel itself
+const GATEWAY = [
+  "POST device/conflict/<conflict> {\"take\":\"x\"}",
+  "POST device/hypothesis/<hypothesis> {\"variant\":\"A\"}",
+  "POST device/hypothesis/<hypothesis> {\"abandon\":true}",
+  "POST device/hypothesis/<hypothesis> {\"keepOpen\":true}",
+  "POST device/hypothesis/<hypothesis> {\"proposed\":true}",
+  "POST device/sync/<input>/undo {\"dry\":true}",
+  "POST device/sync/<input>/undo {}",
+  "GET device",
+  "POST device/move {}",
+  "POST device/rename {}",
+  "POST device/unpair {}",
+  "POST device/home {}",
+  "POST device/agent {}",
+  "POST device/agent {\"yes\":\"x\"}",
+  "GET device/media/<sha>",
+  "GET device/hello",
+  "POST device/pair {}",
+  "POST device/x {}",
+  "GET device/events",
+  "PUT device/media/<sha> {}",
+];
+
+// what this strom takes that the app does not call yet at that commit (spec 157 K1.4, K3.3): a device's too
+const TO_COME: [string, string, unknown][] = [
+  ["POST", "queue/T0007", { do: "park", reason: "čeká na digitalizaci" }],
+  ["POST", "queue/T0007", { do: "drop" }],
+  ["POST", "queue/T0007", { do: "wake" }],
+  ["POST", "runs/stop", { run: "run-1-x", finish: true }],
+  // the card of the step for the agent's browser hidden, shown again (spec 156 K3.3): a device's too
+  ["POST", "browser/fix", { key: "permit:archive.example.org" }],
+  ["POST", "browser/fix", { do: "show" }],
+];
+
+test("the app's routes at one commit of its sources", () => {
+  assert.match(app.source.commit, /^[0-9a-f]{7,40}$/u);
+  assert.ok(app.routes.length > 100, String(app.routes.length));
+  const keys = app.routes.map(keyOf);
+  assert.equal(new Set(keys).size, keys.length, "each route and body once");
+});
+
+test("every route of the app has a decision for a device, and the gateway keeps it (spec 157 K2.1)", () => {
+  const decided = new Map<string, string>();
+  for (const [what, list] of [["device", DEVICE], ["computer", COMPUTER], ["gateway", GATEWAY]] as const)
+    for (const k of list) {
+      assert.ok(!decided.has(k), `decided twice: ${k}`);
+      decided.set(k, what);
+    }
+  const none: string[] = [];
+  for (const r of app.routes) {
+    const k = keyOf(r);
+    const what = decided.get(k);
+    if (!what) {
+      none.push(k);
+      continue;
+    }
+    if (what === "gateway") {
+      assert.ok(r.route === "device" || r.route.startsWith("device/"), `${k}: the gateway's own are under device/`);
+      continue;
+    }
+    const allowed = deviceAllows(r.method, r.example, r.body);
+    assert.equal(allowed.ok ? "device" : "computer", what, `${k}: decided ${what}, the gateway ${allowed.ok ? "carries it" : `refuses it (${(allowed as { action: string }).action})`}`);
+  }
+  assert.deepEqual(none, [], `routes of the app (${app.source.repo} ${app.source.commit}) without a decision for a device: add each to DEVICE, COMPUTER or GATEWAY`);
+  const called = new Set(app.routes.map(keyOf));
+  assert.deepEqual([...decided.keys()].filter((k) => !called.has(k)), [], "decided, but the app no longer calls it: take it out");
+});
+
+test("what the app does not call yet: a device's (queue park/drop/wake, a run finished now, the browser card hidden)", () => {
+  for (const [m, p, b] of TO_COME) assert.ok(deviceAllows(m, p, b).ok, `${m} ${p} ${JSON.stringify(b)}`);
+});

@@ -6,6 +6,7 @@
 
 import { detectAgent } from "../core/which.ts";
 import { agentBrowserAdvice, bookBrowserArchive, browserState } from "../core/browserhelp.ts";
+import { browserFix, browserFixWords, type BrowserFix } from "../core/browserfix.ts";
 import { lastTabOn } from "../core/chromehook.ts";
 import { knownScreenOnly } from "../core/knownterms.ts";
 import { knownTerms } from "../core/terms.ts";
@@ -42,7 +43,7 @@ import { storiesToApprove } from "../core/stories.ts";
 import { permissionsWaiting, permissionWaitingLines } from "../core/archiveasks.ts";
 import { receivedPending } from "../core/sync.ts";
 import { clipNote, inboxFolderFor, parseImageList, transcriptNote } from "../core/media.ts";
-import { handedImages, inboxState, inboxWaitOf } from "../core/inboxwait.ts";
+import { handedImages, inboxState, inboxWaitOf, registeredImages } from "../core/inboxwait.ts";
 import { actsAsArchive } from "../core/state.ts";
 import { conflictsToDecide } from "../core/conflicts.ts";
 import { assertNotHeld, claimTask, othersAtWork, tookOverLine } from "../core/session.ts";
@@ -54,11 +55,13 @@ import type { Repository } from "../core/model.ts";
 import { WAIT_KINDS } from "../core/model.ts";
 import { firstUrlIn, givenSentDay, SENDABLE, sentDay, sentOn, waitKindOf, waitState } from "../core/waitkind.ts";
 import { ownWaitNow, requestNote, requestPath, savedByAgentNow, waitingFor, waitOnNow } from "../core/waiting.ts";
+import { agentSaveWait } from "../core/ownsave.ts";
 import type { Gain } from "../core/waitgain.ts";
 import { addressesPerson } from "../core/impersonal.ts";
 import { applyAuditFix, auditOf, auditTasks, audited, bookIndex, changesSaid, findingsOf, keepAudit, readWait, refuseWait, sealAuditFix, undoAuditFix, waitCommands, WAIT_CHECKLIST, auditLine, type TaskAudit } from "../core/taskaudit.ts";
 import { head } from "../core/git.ts";
 import { takeWaiting } from "./media.ts";
+import { applyWholeFix, fixData, setWhole, undoWholeFix, wholeData, wholeFixed, wholeFixPlan, wholeOfArg, type WholeState } from "../core/wholebook.ts";
 import { BOOKS_MIN_TASKS, bookOfTask, bookRows, booksOfTask, liveBook, minTasksOf, needsBooks, sameBookLine, tasksOfBook, type BookRow } from "../core/books.ts";
 import { parseTaskKind, TASK_KINDS, taskKind } from "../core/taskkind.ts";
 import { CENSUS_PREFIX, censusHeld, censusProposal } from "../core/census.ts";
@@ -132,6 +135,15 @@ export function waitingForUser(tree: Tree): { id: string; what: string; on: stri
   return tasks.filter((t) => t.state === "waiting" && !agents.has(t.id)).map((t) => ({ id: t.id, what: t.what, on: waitOnNow(tree, t) }));
 }
 
+/** The step for the agent's browser (core/browserfix.ts), for the agent chosen for the research. */
+function fixOf(tree: Tree, shared: string | undefined): BrowserFix | undefined {
+  try {
+    return browserFix(tree, tree.env, new Settings(tree.env, {}).agent(tree.config).value, shared);
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * The lines that tell the user what the research waits for. Images they save by hand come with
  * the book's link and the folder they go into: facts, while the request itself is in their language.
@@ -177,16 +189,24 @@ export function waitingLines(tree: Tree, where: { shared?: string; display?: (p:
       ...(st && (st.waitsUntil || st.left?.length) ? [`         ${laterWords((k, p) => ui(lang, k, p), st, tree.env)}`] : []),
     ];
   };
+  const shown = w.slice(0, max);
+  // images a person saves into the inbox: any but those the browser held back from the agent's saving (the person allows
+  // the downloads there), or a site looked at for a book
+  const byHand = (t: Task) => (t.awaits ? !agentSaveWait(tree, t)?.held.length : !!inboxWaitOf(tree, t));
   return lines(
     ui(lang, "ui.wait.title", { n: w.length + others }),
     sentLine,
     conflictLine,
     askedLine,
-    ...w.slice(0, max).flatMap((t) => [`  ${t.id}  ${truncate(waitOnNow(tree, t) || t.what, 150)}`, ...images(t)]),
+    ...shown.flatMap((t) => [`  ${t.id}  ${truncate(waitOnNow(tree, t) || t.what, 150)}`, ...images(t)]),
     w.length > max ? `  … strom task list --state waiting` : undefined,
     storyLine,
-    `  ${ui(lang, "ui.wait.how1")}`,
-    `  ${ui(lang, "ui.wait.how2")}`,
+    // images waiting by hand the agent would save itself after one step: that step, as the Strom app and What waits say
+    // it (spec 156 K3.5) — not once the person hid its card; none with Codex
+    ((fix) => (fix && !fix.dismissed ? `  ${browserFixWords(lang, fix)}` : undefined))(fixOf(tree, where.shared)),
+    // how scans go into the inbox: only beside a task whose images a person saves there — never under a wait for the
+    // person's word in the agent's browser, a reply or a book to find (1201)
+    ...(shown.some(byHand) ? [`  ${ui(lang, "ui.wait.how1")}`, `  ${ui(lang, "ui.wait.how2")}`] : []),
   );
 }
 
@@ -586,6 +606,55 @@ function retryWake(ctx: Context, args: string[], opts: Record<string, unknown>):
  * such an archive: never refused here. A sentence after the wait (agentBrowserAdvice) did not keep agents from it: the
  * queue of 30 November 2026 had seven such waits at one archive.
  */
+/**
+ * Of the images a wait asks for (strom task wait --images), those registered already and those whose sharper copy it
+ * waits for (awaits.again, 1202): every one asked for registered — what else could be awaited but a sharper copy —, or
+ * --again; else those a wait of the task for this book still waited for so (their copy did not come). The rest of a
+ * range registered already (images 800 and 850 of 790–872) count saved: a range saved, never a sharper copy asked for.
+ */
+export function sharperAsked(tree: Tree, id: string, b: RecordSet, want: readonly number[], again: boolean): { registered: number[]; again: number[] } {
+  const live = liveBook(tree, b.id)?.id ?? b.id;
+  const reg = new Set([...registeredImages(tree, b.id), ...(live !== b.id ? registeredImages(tree, live) : [])]);
+  const registered = want.filter((n) => reg.has(n));
+  if (again && !registered.length) throw new UsageError(`--again: none of images ${runs([...want])} of ${b.id} is registered — the wait is for them as they are`, { hint: "leave out --again" });
+  const t = tree.get<Task>(id);
+  const had = t?.state === "waiting" && t.awaits && (liveBook(tree, t.awaits.recordset)?.id ?? t.awaits.recordset) === live ? (parseImageList(t.awaits.again ?? "") ?? []) : [];
+  return { registered, again: again || registered.length === want.length ? registered : registered.filter((n) => had.includes(n)) };
+}
+
+/**
+ * A wait for the person to save a sharper copy of images registered (1202), refused while the agent's own browser can
+ * save it: the archive allowed "through the browser", the browser ready, and no part of each zoomed in tried in this
+ * session (strom media save --crop) — the viewer gives a part of a page as sharp as the archive's image, where a whole
+ * page is saved at most VIEWER_WHOLE_PX. Tried and it gave nothing (a check of a person, the archive stopped it, the
+ * viewer drew no sharper part): the wait goes, its --on saying what stopped it.
+ */
+function refuseSharperWait(ctx: Context, tree: Tree, id: string, b: RecordSet, again: readonly number[]): void {
+  if (!isAgent(ctx.env) || !again.length) return;
+  const repo = b.repository ? tree.get<Repository>(b.repository) : undefined;
+  const url = [b.url, repo?.url].find((x) => !!x && URL.canParse(x));
+  if (!url) return;
+  const a = bookBrowserArchive(tree, url, ctx.settings.shared()?.value);
+  if (!a?.permitted || knownScreenOnly(url, knownTerms(ctx.env))) return;
+  const agent = detectAgent(ctx.env) ?? ctx.settings.agent(tree.config).value;
+  if (browserState(ctx.env, agent, tree.root).state !== "ready") return;
+  const session = currentSession(tree, ctx.env, ctx.refs);
+  if (!session) return;
+  const since = Date.parse(session.started);
+  const saves = loadSaves(tree.root);
+  const untried = again.filter((n) => !saves.some((r) => r.task === id && r.n === n && r.part && r.at >= since));
+  if (!untried.length) return;
+  const n = untried[0]!;
+  throw new UsageError(
+    `${id} not set waiting for a sharper copy of image${untried.length > 1 ? "s" : ""} ${runs([...untried])} of ${b.id}: your browser goes to ${a.title ?? a.host} and is ready — zoom in on the entry there yourself: strom media save ${id} --image ${n} --recordset ${b.id} --crop x,y,w,h --at <the archive's page of image ${n}> (the place as strom media view ${b.id}:${n} --crop gives it: the entry, not the page)`,
+    {
+      hint: `a wait for the person only once your browser could not (a check the archive asks of a person, the archive stopped it, the viewer gave no sharper part) — then strom task wait ${id} … again, its --on saying what stopped it`,
+      code: "task.wait-sharper-own",
+      params: { task: id, recordset: b.id, images: runs([...untried]) },
+    },
+  );
+}
+
 function refuseOwnBrowserWait(ctx: Context, tree: Tree, id: string, w: { on: string; wait?: Task["wait"]; awaits?: Task["awaits"]; awaitsCheck?: Task["awaitsCheck"]; book?: RecordSet }): void {
   if (!isAgent(ctx.env)) return;
   const kind = w.awaits ? "images" : w.awaitsCheck ? "check" : (w.wait?.kind ?? "other");
@@ -1108,7 +1177,11 @@ register(
       "tasks (how many wait), its images (on disk, missing when the catalog knows how many), the images needed and its\n" +
       "folder of the shared inbox. A task naming no book is not counted: the numbers are a lower bound. Nothing is\n" +
       "offered as a duty — the agent reads on online either way. What the archive's terms let be downloaded (download): whole,\n" +
-      "range (the images the tasks need), selected (only those), none — with the terms' words (downloadTerms).",
+      "range (the images the tasks need), selected (only those), none — with the terms' words (downloadTerms). How to get\n" +
+      "it by hand (get): whole — the whole book at once (whole: as one ZIP file, after logging in; saved into its folder, a\n" +
+      "ZIP unpacked when taken), images — image by image. An archive whose terms offer the whole book gives it only to an\n" +
+      "account it approved: whether the user has it is their switch (strom task books whole <archive> yes|no — the user's\n" +
+      "alone); after it the waiting tasks whose words say the other way: strom task books fix <archive>.",
     group: "tasks",
     tree: true,
     options: [
@@ -1137,6 +1210,7 @@ register(
           `${r.id} ${r.title}`,
           `  ${[r.archive?.name, r.years, r.access].filter(Boolean).join(" · ")}`,
           `  ${r.tasks} task${r.tasks > 1 ? "s" : ""}${states.length ? ` (${states.join(", ")})` : ""} · ${images}${r.need ? ` · needed, not on disk ${r.need}` : ""}`,
+          r.get && r.whole ? `  get: ${getSaid(r)}` : undefined, // only where the archive knows a whole book: else image by image, said by "needed"
           `  folder ${dir ? ctx.display(dir) : `inbox/${r.folder}`}`,
           r.countUnknown ? `  count not known (images 1–${r.countUnknown.from1to} on disk) — offered until it is: strom recordset edit ${r.id} --images <n> (from the archive's page / strom fetch <connector> <book> --list --recordset ${r.id}); never the highest number saved` : undefined,
           r.url ? `  ${r.url}` : undefined,
@@ -1155,6 +1229,130 @@ register(
           total: page.total,
           books: page.items.map((r) => ({ ...r, ...(dirOf(r) ? { dir: dirOf(r) } : {}) })),
         },
+      };
+    },
+  },
+  {
+    path: ["task", "books", "whole"],
+    summary: "The whole book at once from an archive: there for the user or not (the user's setting) — every book of it",
+    group: "tasks",
+    tree: true,
+    description:
+      "An archive whose terms offer or allow its whole books (strom's list, assets/archives.json: as one ZIP file, after\n" +
+      "logging in) gives them only to an account it approved: the user says whether it is there for them. no — its books\n" +
+      "image by image (strom task books: download range, get images); yes — the whole book at once again; default — as the\n" +
+      "terms say (there). One setting for every book of the archive, on this computer (the user's settings folder, beside\n" +
+      "the archive's permission). The user's alone (their terminal, strom's menu, the Strom app) — never an agent's: an\n" +
+      "agent reads it (without a value) and tells the user how to set it. An archive whose terms offer no whole book has\n" +
+      "nothing to set. After a switch: the waiting tasks of its books whose words say the other way — strom task books fix.\n" +
+      "The archive: a book (B…), an archive of the research (R…), its address or host.",
+    args: [
+      { name: "archive", description: "a book (B…), an archive (R…), an address or a host", required: true },
+      { name: "value", description: "yes (there), no (not there), default (as the terms say); none: what is set" },
+    ],
+    examples: ["strom task books whole ebadatelna.soapraha.cz", "strom task books whole ebadatelna.soapraha.cz no", "strom task books whole ebadatelna.soapraha.cz default"],
+    run(ctx, { args }) {
+      const tree = ctx.tree();
+      const a = wholeOfArg(tree, ctx.env, args[0]!);
+      const raw = args[1] === undefined ? undefined : foldText(String(args[1]).trim()).toLowerCase();
+      if (raw !== undefined && !["yes", "no", "default"].includes(raw))
+        throw new UsageError(`${args[1]}: yes, no or default`, { hint: `strom task books whole ${a.asked} no`, code: "books.whole.value", params: { value: String(args[1]).slice(0, 40) } });
+      if (!a.state)
+        throw new UsageError(`strom's list of archives says no whole book of ${a.host} to download (its terms: strom task books --all, downloadTerms) — nothing to set`, {
+          hint: "strom task books --all",
+          code: "books.whole.none",
+          params: { archive: a.host },
+        });
+      let state: WholeState = a.state;
+      let changed = false;
+      if (raw !== undefined) {
+        if (isAgent(ctx.env))
+          throw new UsageError(`whether the whole book of ${a.host} is there for the user is the user's to say alone (their terminal, strom's menu, the Strom app) — never an agent's`, {
+            hint: `tell the user: strom task books whole ${a.host} ${raw}`,
+            code: "books.whole.person-only",
+            params: { archive: a.host },
+          });
+        const fromApp = ctx.env.STROM_FOR_APP === "1";
+        changed = setWhole(ctx.env, a.host, raw === "default" ? undefined : raw === "yes", fromApp ? "app" : "terminal");
+        state = wholeOfArg(tree, ctx.env, a.host).state!;
+      }
+      const plan = wholeFixPlan(tree, state.host, { state });
+      const way = [state.zip ? "one ZIP file" : "", state.login ? "after logging in" : ""].filter(Boolean).join(", ");
+      return {
+        text: lines(
+          `${state.name ? `${state.name} (${state.host})` : state.host}: the whole book at once ${state.have ? "there" : "not there"}${way ? ` (${way})` : ""} — ${state.own ? `the user's word (${state.own.by}, ${state.own.at.slice(0, 10)})` : "as the terms say"}${raw !== undefined && !changed ? " — as it was" : ""}`,
+          state.have ? "its books: the whole book at once (strom task books: download whole)" : "its books: image by image, the images the tasks need (strom task books: download range)",
+          plan.changes.length ? `waiting tasks whose words say the other way: ${plan.changes.length} — strom task books fix ${state.host}` : undefined,
+          raw === undefined ? `set (the user alone): strom task books whole ${state.host} ${state.have ? "no" : "yes"}` : undefined,
+        ),
+        data: { archive: wholeData(state), changed, fix: plan.changes.length },
+      };
+    },
+  },
+  {
+    path: ["task", "books", "fix"],
+    summary: "After the whole book's switch: the archive's waiting tasks whose words say the other way — shown, set right, undone",
+    group: "tasks",
+    tree: true,
+    writes: true,
+    writesWith: ({ opts }) => !!(opts.apply || opts.undo),
+    description:
+      "The waiting tasks of an archive's books (strom task books whole) whose words say the other way of getting the\n" +
+      "images than the user has now: the whole book there — a task waiting for images by their numbers gets the way of\n" +
+      "the whole book first (a ZIP of the book holds them; it still waits for those images); not there — a task whose\n" +
+      "words say the whole book (a ZIP) gets the way image by image first (the images it waits for); one waiting for a\n" +
+      "book's site with no numbers is left as it is (which images, strom does not know). A task this set right before and\n" +
+      "nobody changed since goes back to its own words. Without --apply: shown only (free, nothing written), with its stamp.\n" +
+      "--apply writes it (one operation; only the user — their terminal, strom's menu, the Strom app; never an agent);\n" +
+      "--expect <stamp>: only if nothing changed since it was shown. --undo: each task set right gets its own words back\n" +
+      "while nobody changed them. --task: only these tasks.",
+    args: [{ name: "archive", description: "a book (B…), an archive (R…), an address or a host", required: true }],
+    options: [
+      { name: "apply", type: "boolean", description: "write it (the user's alone)" },
+      { name: "undo", type: "boolean", description: "the tasks set right get their own words back (the user's alone)" },
+      { name: "task", type: "string", value: "<T…,T…>", description: "only these tasks" },
+      { name: "expect", type: "string", value: "<stamp>", description: "with --apply: only if the tasks are as when shown (stamp)" },
+    ],
+    examples: ["strom task books fix ebadatelna.soapraha.cz", "strom task books fix ebadatelna.soapraha.cz --apply", "strom task books fix ebadatelna.soapraha.cz --undo"],
+    run(ctx, { args, opts }) {
+      const tree = ctx.tree();
+      if (opts.apply && opts.undo) throw new UsageError("--apply or --undo: one at a time");
+      if (opts.expect !== undefined && !opts.apply) throw new UsageError("--expect goes with --apply");
+      const a = wholeOfArg(tree, ctx.env, args[0]!);
+      const host = a.state?.host ?? a.host;
+      const only = typeof opts.task === "string" ? listOpt(opts.task).map((x) => normId(x, "task")) : undefined;
+      if ((opts.apply || opts.undo) && isAgent(ctx.env))
+        throw new UsageError(`setting the tasks of ${host} right for the whole book is the user's alone (their terminal, strom's menu, the Strom app) — never an agent's`, {
+          hint: `shown: strom task books fix ${host} — tell the user: strom task books fix ${host} --${opts.apply ? "apply" : "undo"}`,
+          code: "books.fix.person-only",
+          params: { archive: host },
+        });
+      const fromApp = ctx.env.STROM_FOR_APP === "1";
+      if (opts.undo) {
+        const u = undoWholeFix(tree, host, { tasks: only });
+        return {
+          text: lines(u.undone.length ? u.summary : `nothing undone: the words of ${u.changed.join(", ")} changed since`, u.undone.length && u.changed.length ? `left (their words changed since): ${u.changed.join(", ")}` : undefined),
+          data: { archive: host, undone: u.undone, changed: u.changed },
+          ...(u.undone.length ? {} : { exitCode: 1 }),
+        };
+      }
+      if (!a.state) throw new UsageError(`strom's list of archives says no whole book of ${host} — nothing to set right`, { hint: "strom task books --all", code: "books.whole.none", params: { archive: host } });
+      if (opts.apply) {
+        const r = applyWholeFix(tree, host, { by: fromApp ? "app" : tree.actor, ...(fromApp ? { givenIn: "app" as const } : {}), ...(typeof opts.expect === "string" ? { expect: opts.expect.trim() } : {}), ...(only ? { tasks: only } : {}) });
+        return { text: lines(r.summary, `undo: strom task books fix ${host} --undo`), data: { archive: host, done: r.done.map((c) => c.task), changes: r.done } };
+      }
+      const plan = wholeFixPlan(tree, host, { state: a.state });
+      const shown = only ? { ...plan, changes: plan.changes.filter((c) => only.includes(c.task)) } : plan;
+      const undoable = wholeFixed(tree, host);
+      return {
+        text: lines(
+          `${host}: the whole book at once ${plan.have ? "there" : "not there"} — ${shown.changes.length ? `${shown.changes.length} waiting task${shown.changes.length > 1 ? "s" : ""} to set right (stamp ${plan.stamp})` : "no waiting task to set right"}`,
+          ...shown.changes.map((c) => `  ${c.task} ${c.book} → ${c.to === "whole" ? "the whole book" : "image by image"}${c.images ? ` (images ${c.images})` : ""}${c.by === "undo" ? " — its own words back" : ""}`),
+          ...shown.left.map((l) => `  ${l.task} ${l.book} left as it is: its words say the whole book, it waits for no images by their numbers (which, strom does not know — the agent finds them)`),
+          shown.changes.length ? `write it (the user alone): strom task books fix ${host} --apply --expect ${plan.stamp}` : undefined,
+          undoable.length ? `set right before, undoable: ${undoable.join(", ")} — strom task books fix ${host} --undo` : undefined,
+        ),
+        data: { archive: host, ...fixData(shown), undoable },
       };
     },
   },
@@ -1473,7 +1671,9 @@ register(
       "B…:<numbers>: strom makes the folder of the shared inbox they go into and shows it to the user; once all of them\n" +
       "are saved there the task comes back by itself (the bridge takes them as they are saved, else the next session's\n" +
       "start: strom media add --inbox --waiting) — a part of them, it waits on and says which are missing. Files named\n" +
-      "otherwise are taken by their order when there are as many as images missing.\n" +
+      "otherwise are taken by their order when there are as many as images missing. A whole book's ZIP saved there is\n" +
+      "unpacked when taken. The whole book at once only where strom task books says get whole for the book (its archive\n" +
+      "offers it and the user has it — the user's switch, strom task books whole); no get line, or get images: never ask for the whole book.\n" +
       "--kind web on a task whose --where names one book: images of that book saved into its folder of the inbox bring it\n" +
       "back too (which ones not known yet) — with the numbers known, --images in its place (it says the kind itself).\n" +
       "--book B…: the book the user is to search when it is not the one --where names (where the trail was found) — a\n" +
@@ -1498,6 +1698,7 @@ register(
       // the sheet of a brief shows the placeholder: how to write it, where the agent writes it (a live run: "Otevřete …")
       { name: "on", type: "string", value: "<for the user: impersonal, research language>", description: "what it waits for, for the user: which book, its link, which images" },
       { name: "images", type: "string", value: "<B…:n-m>", multiple: true, description: "the images of one book the user saves by hand, numbered as the portal's viewer counts them (B0001:40-69, B0001:9,12); again, more of the same book — another book's images: a task of its own (one book per task)" },
+      { name: "again", type: "boolean", description: "with --images: those registered already are waited for as a sharper copy (counted missing until it comes) — so by itself when every image asked for is registered" },
       { name: "check", type: "string", value: "<URL>", description: "a site for the user to check (one strom may not read): only after another way was tried and the blocked way recorded (strom search add)" },
       { name: "browser", type: "string", value: "none|\"<name>|<name>\"", description: "the agent's browser: none connected (back by itself once it opens a page here), or the browsers connected, none of this computer, by their names — the person chooses one (kept for this computer); strom writes --on itself" },
       // --images and --check say the kind themselves: --kind is for a wait of neither
@@ -1529,6 +1730,8 @@ register(
       let awaits: Task["awaits"];
       let awaitsCheck: Task["awaitsCheck"];
       let b: RecordSet | undefined;
+      let registeredAsked: number[] = [];
+      if (opts.again && opts.images === undefined) throw new UsageError("--again goes with --images: the images registered already whose sharper copy is waited for", { hint: `strom task wait ${args[0]} --images B…:<n> --again --on "…"` });
       if (opts.check !== undefined && opts.images !== undefined) throw new UsageError("--check or --images, not both: the check first; the images by hand after the user's answer");
       const wait = waitOptions(tree, normId(args[0]!, "task"), opts, { images: opts.images !== undefined, check: opts.check !== undefined });
       if (opts.check !== undefined) awaitsCheck = { url: checkUrl(ctx, tree, normId(args[0]!, "task"), String(opts.check)), ask: on };
@@ -1555,7 +1758,13 @@ register(
         }
         const [one] = books.values();
         b = one!.b;
-        awaits = { recordset: b.id, images: runs([...one!.nums].sort((x, y) => x - y)), folder: inboxFolderFor(b), since: now() };
+        const want = [...one!.nums].sort((x, y) => x - y);
+        awaits = { recordset: b.id, images: runs(want), folder: inboxFolderFor(b), since: now() };
+        // images registered already (1202): asked for again, what is waited for is a sharper copy of them (awaits.again) —
+        // never the copy there counted as saved, the task looking done (or waiting for ever) while nothing came
+        const sharp = sharperAsked(tree, normId(args[0]!, "task"), b, want, !!opts.again);
+        registeredAsked = sharp.registered;
+        if (sharp.again.length) awaits.again = runs(sharp.again);
       }
       if (b && wait?.book) {
         // --images names its book itself: the same one only repeats it
@@ -1577,6 +1786,7 @@ register(
         delete would.wait;
         refuseWait(tree, { ...would, ...(wait ? { wait } : {}), ...(awaits ? { awaits } : {}), ...(awaitsCheck ? { awaitsCheck } : {}), ...decision });
         if (!awaitsBrowser) refuseOwnBrowserWait(ctx, tree, id, { on, ...(wait ? { wait } : {}), ...(awaits ? { awaits } : {}), ...(awaitsCheck ? { awaitsCheck } : {}), ...(b ? { book: b } : {}) });
+        if (awaits?.again && b) refuseSharperWait(ctx, tree, id, b, parseImageList(awaits.again) ?? []);
       }
       const t = stateChange(tree, args[0]!, "waiting", { waitingOn: on, ...(awaitsBrowser ? { awaitsBrowser, wait: { ...wait, kind: "other" as const } } : wait ? { wait } : {}), ...(awaits ? { awaits } : {}), ...(awaitsCheck ? { awaitsCheck } : {}), ...decision, ...where }, undefined, "wait");
       if (awaitsBrowser)
@@ -1632,9 +1842,15 @@ register(
           ),
           data: { task: t, folder: dir, ...waitState(tree, t) },
         };
+      const again = parseImageList(awaits.again ?? "") ?? [];
+      const savedAlready = registeredAsked.filter((n) => !again.includes(n));
       return {
         text: lines(
           written(tree),
+          again.length
+            ? `image${again.length > 1 ? "s" : ""} ${awaits.again} of ${b!.id} registered already: waited for as a sharper copy — counted missing until one comes (the person's file under its number: the whole scan sharper, or a part of it zoomed in — taken as such, nothing to set aside or answer)`
+            : undefined,
+          savedAlready.length ? `image${savedAlready.length > 1 ? "s" : ""} ${runs(savedAlready)} of ${b!.id} registered already: counted saved — a sharper copy of ${savedAlready.length > 1 ? "them" : "it"} asked for: the same command with --again` : undefined,
           `the user saves images ${awaits.images} of ${b!.id} into ${shown}, each named by its number (${parseImageList(awaits.images)![0]}.jpg; the number in the name is enough, __${String(parseImageList(awaits.images)![0]).padStart(4, "0")}.jpg; named otherwise, they are taken by their order when as many as asked for; named by their entries, 001-004.jpg, or as many otherwise: in the folder's order once nothing was saved for ${quietMinutes(tree.env)} minutes, and the task comes back to tell which is which by the content)`,
           `once all of them are saved the task comes back by itself — as they are saved while the bridge runs, else at the next session's start (strom media add --inbox --waiting takes them now); a part of them, it waits on and says which are missing, and once nothing was saved for ${quietMinutes(tree.env)} minutes it comes back with what came and what is missing (a scan on the boundary of two years is one scan); the user sees it in strom's menu (What waits) and the Strom app`,
           // an archive only a person's browser goes to: what the agent's own browser would do there (spec 048 K5.2)
@@ -1853,3 +2069,13 @@ register(
     },
   },
 );
+
+/** How a book is got by hand, said (strom task books): the whole book at once — as one ZIP, after logging in — or image by image. */
+function getSaid(r: BookRow): string {
+  if (r.get === "whole") {
+    const way = [r.whole?.zip ? "one ZIP file" : "", r.whole?.login ? "after logging in" : ""].filter(Boolean).join(", ");
+    return `the whole book at once${way ? ` — ${way}` : ""}, saved into its folder (unpacked when taken)`;
+  }
+  const why = r.whole && !r.whole.have ? " (the whole book at once not there for the user: strom task books whole " + r.whole.host + ")" : "";
+  return `image by image${r.need ? `, the images ${r.need}` : ""}${why}`;
+}

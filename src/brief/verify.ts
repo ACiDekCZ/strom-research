@@ -13,7 +13,7 @@ import { composedPage } from "../core/sourcefields.ts";
 import { setsWithImages } from "../core/mediaindex.ts";
 import { provesIt } from "../core/evidence.ts";
 import { langName } from "../core/lang.ts";
-import { isCheckedId, isNameId, isVerifyTask, searchesRecord, taskItems } from "../core/verifyfacts.ts";
+import { birthOriginals, isCheckedId, isNameId, isVerifyTask, searchesRecord, taskItems } from "../core/verifyfacts.ts";
 import type { Section } from "./brief.ts";
 
 /** Whose value a fact (or a name) is (spec 066): the user's or a family tree's is never overwritten, only proposed. */
@@ -69,6 +69,15 @@ export function verifyItems(tree: Tree, task: Task): string[] {
       const original = e.citations.some((c) => c.source === sid && provesIt(tree, c));
       out.push(sourceLine(tree, sid, original, withImages));
     }
+    // a name that cites no original of the person's birth or baptism (spec 066 K7.1): read in that entry, cited first
+    if (e.name && f.owner.type === "person") {
+      const births = [...birthOriginals(tree, f.owner)];
+      const cited = new Set(e.citations.map((c) => c.source));
+      if (births.length && !births.some((sid) => cited.has(sid))) {
+        out.push(`      cites no original of the birth or baptism: read the name in its entry, cite it first — strom cite ${f.owner.id} ${births[0]} --locator "…" --quote "…" --information primary`);
+        for (const sid of births) out.push(sourceLine(tree, sid, true, withImages));
+      }
+    }
   }
   return out;
 }
@@ -86,12 +95,18 @@ function how(tree: Tree, task: Task): string[] {
   ];
   // the name of a person's identity among them: compared with the name in the same entry
   const names = task.where.filter(isNameId);
-  if (names.length)
+  const first = names[0];
+  if (first)
     result.push(
       `  The name (${names.join(", ")}): the name in the entry compared with the person's — the same name in Latin or another`,
-      `  language's form (Wenceslaus · Václav, Johann · Jan) agrees → strom verify done ${names[0]} --proven --image M…;`,
-      `  another name, or unsure → strom verify done ${names[0]} --kept --reason "…" with a conflict (strom conflict add) or`,
+      `  language's form (Wenceslaus · Václav, Johann · Jan) agrees → strom verify done ${first} --proven --image M…;`,
+      "  A birth surname in the entry of a birth or baptism where the person's name has the surname of a marriage agrees:",
+      "  compare the entry with the person's birth name (a name of kind birth); none yet → record it as one",
+      `  (strom name add ${first.slice(0, -2)} "… /…/" --kind birth --cite S… --quote "…"), then strom verify done ${first} --proven`,
+      "  --image M… — a birth surname alone is never a reason for --kept.",
+      `  Another name, or unsure → strom verify done ${first} --kept --reason "…" with a conflict (strom conflict add) or`,
       "  the entry's form as a name of its own (strom name add … --cite S…) — the name itself never changed here.",
+      "  A name that cites no original yet: cite it to the entry first (strom cite P… S… --information primary), then as above.",
     );
   if (searchesRecord(task))
     return [
@@ -99,7 +114,7 @@ function how(tree: Tree, task: Task): string[] {
       "  1. Find the record the citation names (archive, book, page: strom source show S…) — within the archives' terms,",
       "     nothing fetched beyond them; a sharper part of an image only offered to the user, never fetched on your own.",
       "  2. Read the entry yourself, register it (strom source add … --recordset B… --information primary) and cite it:",
-      "     strom cite E… S… --locator \"…\" --information primary.",
+      "     strom cite E… S… --locator \"…\" --information primary (a name: strom cite P… S… …).",
       "  3. Then compare with the fact:",
       ...result,
       "  Not found: strom search add … (a search in vain is a result), then strom verify done E… --kept --reason \"…\".",

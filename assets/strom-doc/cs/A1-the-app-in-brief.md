@@ -88,6 +88,10 @@ a S, **Rejstřík pojmů** a hledání podle slova nebo čísla pravidla.
   ([R4.4](R4-places.md#R4.4)), v panelu rozporů ([R5.3](R5-conflicts.md#R5.3)) a v **Co ví výzkum → Rozpory**
   ([R5.6](R5-conflicts.md#R5.6)). Ve výzkumu: `strom doc`
   ([R1.8](R1-research-in-brief.md#R1.8)).
+- **Od aplikace 3.35.0:** konec obsahu okna má za **Instalace a příkazy výzkumu** odkaz **Základy bádání – průvodce
+  rodopisem na webu ↗** a prázdný strom pod ukázkami odkaz **Základy bádání: jak začít s rodopisem ↗**. Oba otevřou
+  v novém okně průvodce rodopisem pro začátečníky na stromapp.info v jazyce aplikace (`/cs/learn/`, `/de/learn/`,
+  `/pl/learn/`, jinak anglický `/learn/`); na rozdíl od tohoto okna potřebují internet.
 - **Platí od:** aplikace 3.24.0
 
-<!-- zdroj: app:src/help/help-data.ts, src/help/topics.ts HELP_TOPICS · src/ui/help-mark.ts · strings.ts help.title, index, search, searchPh, web, back, unknown, verRes, topics · vendor/strom-doc/PIN · prace/1105-app-napoveda-impl (§1–§11, e2e help.spec: otevření okna bez síťového požadavku) -->
+<!-- zdroj: app:src/help/help-data.ts, src/help/topics.ts HELP_TOPICS · src/ui/help-mark.ts · strings.ts help.title, index, search, searchPh, web, back, unknown, verRes, topics · vendor/strom-doc/PIN · prace/1105-app-napoveda-impl (§1–§11, e2e help.spec: otevření okna bez síťového požadavku) · 3.35.0: app:6b1067e5 src/about-links.ts learnGuideUrl (cs, de, pl pod předponou, jinak /learn/), src/ui/help-ui.ts help-learn za help.install, index.html empty-state-learn, src/ui/misc.ts · strings.ts help.learn, emptyState.learn · CHANGELOG.cs.md 3.35.0 · dirigent:spec/101 U6 -->

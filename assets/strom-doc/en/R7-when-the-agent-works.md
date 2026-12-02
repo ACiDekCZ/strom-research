@@ -218,8 +218,11 @@ of the week have passed since it reset (a day ≈ 14.3 %) with the week's usage.
   Right after the reset a session starts. An example: n = 10, 12 % passed → 6 needed; a session starts at a usage of
   at most 6 %.
 - **Since:** research 1.15.0
+- The first few sessions in a row: while less than 2 % of the week is used (with n under 2 less than n, with no number
+  never) a session starts whatever part of the week has passed. Then the pace as above. The condition's reason: "the first
+  2 % of the week right after its reset". **Since:** research 1.40.0
 
-<!-- zdroj: research:assets/plugins/gates/claude-usage/gate.ts:280 need = min(min, gone/2) · CHANGELOG.cs.md 1.15.0 -->
+<!-- zdroj: research:assets/plugins/gates/claude-usage/gate.ts:280 need = min(min, gone/2), START_POINTS 2 (floor = min(n, 2), starting = used < floor) · CHANGELOG.cs.md 1.15.0 -->
 
 <a id="R7.5.2"></a>
 ### R7.5.2 The extra after waiting
@@ -499,7 +502,15 @@ Each run can be stopped on its own; the other runs work on. Stopping interrupts 
 - **In the app:** **Stop** and **Finish and stop** in the run's block ([S4.1.8](S4-research-from-the-app.md#S4.1.8)).
 - **Controls:** terminal: `strom run stop <run-…> [--finish]`, Ctrl-C in the run's window.
 - **Since:** research 1.36.0
+- **From research 1.40.0** a run can be ended at once also from the app and from a device, directly through the
+  bridge (**End now**, [S4.1.8](S4-research-from-the-app.md#S4.1.8)), even a run that is already to stop after
+  finishing its task. The agent writes down what it found for the task and closes the session; a download in the
+  background finishes only the image at hand; the task stays in the queue. The run's terminal says what it was asked:
+  "Asked to stop: it stops once the task T0388 (…) is finished — no next one starts, then the run ends.", or "Asked
+  to end now: the agent writes down what it found for T0388 (…) and the run ends; a download at work ends after the
+  image at hand, the task stays in the queue."
 
+<!-- zdroj: research:fd3172b6 src/core/live.ts POST runs/stop {run, finish: true} (feature run.finish; ukončení i běhu, který má zastavit po úkolu), runStopWrite · src/core/liveruns.ts stop, taskText · assets/lang/cs.json ui.run.asked.stop.task, ui.run.asked.finish.task · dirigent:spec/157 K3.3 -->
 <!-- zdroj: research:src/commands/session.ts run stop (help: the task at work is finished, no next one starts; --finish; a run that waits ends at once; read within a second or two) · src/core/live.ts POST runs/stop · src/commands/links.ts finish?run= finishRun (strom run stop <run> --finish) · STOP_HINT src/core/linerun.ts · help run stop -->
 
 <a id="R7.10.3"></a>

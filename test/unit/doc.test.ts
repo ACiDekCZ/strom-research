@@ -7,7 +7,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { foldText } from "../../src/core/text.ts";
-import { DOC_LANGS, DOC_NUMBER, docBook, docLangOf, docNear, docNumber, docPin, docSearch, docUnder, docUrl, plainLine } from "../../src/core/doc.ts";
+import { CODE_RULES, DOC_LANGS, DOC_NUMBER, docBook, docCodeRules, docLangOf, docNear, docNumber, docPin, docSearch, docUnder, docUrl, plainLine } from "../../src/core/doc.ts";
+import { UNCLEAR_ERRORS } from "../../src/core/helpmode.ts";
+import { UI } from "../../src/cli/ui.ts";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const DOC = path.join(ROOT, "assets", "strom-doc");
@@ -158,4 +160,19 @@ test("Markdown read as plain text: links as their text, marks gone, code kept", 
   assert.equal(plainLine("See [the queue](R2-queue.md#R2.2) and **only** *this*."), "See the queue and only this.");
   assert.equal(plainLine('<a id="R2.3"></a>A rule'), "A rule");
   assert.equal(plainLine("`strom doc` \\*not italic\\*"), "`strom doc` *not italic*");
+});
+
+test("a message's code finds its rules (strom doc <code>): each code strom ask --error is offered with, in all four languages (1201)", () => {
+  for (const [code, numbers] of Object.entries(CODE_RULES)) for (const book of DOC_LANGS.map((l) => docBook(l))) for (const n of numbers) assert.ok(book.entries.has(n), `${code}: ${n} — not in the ${book.lang} documentation`);
+  for (const code of UNCLEAR_ERRORS) {
+    assert.ok(`ui.error.${code}` in UI, `${code}: a message of strom`);
+    for (const book of DOC_LANGS.map((l) => docBook(l))) assert.ok(docCodeRules(book, code).length, `${code}: no rule in the ${book.lang} documentation`);
+  }
+  // named in a rule's text (`tree.git-damaged`, `history-reverted`), in the book's order
+  const en = docBook("en");
+  assert.deepEqual(docCodeRules(en, "tree.history-reverted").map((e) => e.number), ["R14.1.1"]);
+  assert.ok(docCodeRules(en, "tree.git-damaged").some((e) => e.number === "R14.1"));
+  // a part of another word, or no code at all: nothing
+  assert.deepEqual(docCodeRules(en, "tree.damaged"), []);
+  assert.deepEqual(docCodeRules(en, "nic.lhotáků"), []);
 });

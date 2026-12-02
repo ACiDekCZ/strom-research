@@ -17,8 +17,9 @@ einen geheimen Schlüssel. Daten des Stammbaums gehen über die Brücke nirgendw
   - Die Brücke nimmt eine Anfrage nur von einer Seite der Strom-App auf stromapp.info oder von einer lokalen Adresse an. Kommt ihr Schlüssel von einer fremden Seite, tauscht die Forschung den Schlüssel sofort aus, und diese
     Anfrage bekommt keine Antwort.
   - Die Brücke läuft, bis der Mensch sie ausschaltet (`strom live stop`, in der App der Schalter **Forschung an**,
-    [S1.9](#S1.9)), oder bis der Computer heruntergefahren wird. Von selbst endet sie nur, wenn der Mensch das gewählt
-    hat (`live.idleMinutes`, in der App **Nach 2 Stunden ohne Arbeit**): wenn sie in dieser Zeit niemand etwas fragt
+    [S1.9](#S1.9)), oder bis der Computer heruntergefahren wird. Von selbst endet sie bei Untätigkeit
+    (`live.idleMinutes`, in der App **Nach 2 Stunden ohne Arbeit**; ab Forschung 1.40.0 Standard, bis 1.39.0 nur,
+    wenn der Mensch das gewählt hat): wenn sie in dieser Zeit niemand etwas fragt
     und dabei niemand im Stammbaum arbeitet. Die regelmäßige Statusabfrage der App hält die Brücke nicht am Leben.
   - Die Brücke endet von selbst auch dann, wenn ihre Forschung aus dem Ordner verschwindet und auch bei der nächsten
     Prüfung mindestens 10 s später fehlt. Ein nur kurz nicht erreichbarer Datenträger beendet die Brücke nicht. Eine
@@ -31,7 +32,7 @@ einen geheimen Schlüssel. Daten des Stammbaums gehen über die Brücke nirgendw
     Dateien des Stammbaums in einem Cloud-Ordner noch nicht heruntergeladen sind und wenn der Datenträger voll ist.
     Die Änderungen warten dann in der App ([S2](S2-edits-from-the-app.md)).
 - **Bedienung:** Terminal: `strom live` (läuft die Brücke?), `strom live start`, `strom live stop` (`--forget`
-  vergisst auch den Port), `strom config set live.idleMinutes <Minuten>` (0: nie von selbst, Standard). Das Protokoll
+  vergisst auch den Port), `strom config set live.idleMinutes <Minuten>` (0: nie von selbst; Standard ab Forschung 1.40.0 120, bis 1.39.0 0). Das Protokoll
   des Laufs liegt im Ordner der Forschung in `.strom/live.log`.
 - **Gilt seit:** Forschung 1.0.0. Dieselbe Adresse nach einem Neustart seit 1.8.0, `live.idleMinutes` seit 1.25.0.
 - **Ab Forschung 1.29.0:** die Brücke endet bei Untätigkeit nicht mehr von selbst (Standard `live.idleMinutes` 0);
@@ -44,8 +45,21 @@ einen geheimen Schlüssel. Daten des Stammbaums gehen über die Brücke nirgendw
   Brücke, die endet, weil eine andere Brücke die Forschung hält, beendet auch die Brücke, die sie für die Übergabe
   gestartet hat, außer es ist die Brücke der Forschung. Die Übergabe der Brücke an einen neueren strom ist schneller:
   die alte Brücke antwortet, während der neue strom geprüft wird.
+- **Ab Forschung 1.40.0:**
+  - eine Brücke ohne gespeicherten Wert von `live.idleMinutes` endet wieder von selbst nach 2 Stunden ohne Arbeit
+    (Standard 120). Ein gespeicherter Wert gilt weiter, auch 0 (nie von selbst);
+  - eine ruhende Brücke belastet den Computer kaum: auf die Statusabfrage der App antwortet sie aus dem Fertigen, bis
+    ein Commit kommt oder sich eine beobachtete Datei der Forschung ändert; git fragt sie nur nach einer Änderung der
+    Dateien des Zweigs und einmal alle 30 s. Einmal alle 10 Minuten schreibt sie eine Zeile mit den Kosten in
+    `.strom/live.log` (Anteil am Prozessor, wie oft sie den Status berechnet hat);
+  - eine kurz nach einem Commit geschriebene Aufgabe steht bei der nächsten Abfrage in der Warteschlange der App
+    (vorher erst nach dem nächsten Commit), und die Entscheidungen des Menschen zu den Befunden der Stammbaumprüfung
+    erscheinen in der App sofort.
+- **Ab App 3.35.0:** sind alle Fenster der App länger als 5 Minuten verborgen, ruht die Verbindung zur Brücke
+  ([S1.4](#S1.4)).
 
-<!-- zdroj: research:src/core/live.ts (v1.25.2) header :1-80, token crypto.randomBytes :1702, leaked :1809, :1995, LIVE_IDLE_MS / live.idleMinutes :1705, config.ts DEFAULT_LIVE_IDLE_MINUTES = 0 (od 1.29.0), live-last.json :518, seal.foreign / tree.not-downloaded / disk.full · src/commands/start.ts live · src/core/config.ts live.idleMinutes · research:94d75934 src/core/live.ts GONE_MS 10_000 (researchGone: dvě kontroly aspoň 10 s od sebe), otherBridge (most téhož stromu už běží → konec) · CHANGELOG.cs.md 1.30.0 · research:0c6f2205 src/core/live.ts OWNER_MS 10_000 (most mimo live.json skončí), kód stromu smazaný aktualizací (dvě kontroly GONE_MS, live.log), EXIT.locked → konec mostu, který spustil předání (STROM_LIVE_REPLACES), kromě mostu z live.json · 0239e6c3 předání: starý most odpovídá během ověření nového · CHANGELOG.cs.md 1.31.0 -->
+<!-- zdroj: research:src/core/live.ts (v1.25.2) header :1-80, token crypto.randomBytes :1702, leaked :1809, :1995, LIVE_IDLE_MS / live.idleMinutes :1705, config.ts DEFAULT_LIVE_IDLE_MINUTES = 0 (od 1.29.0; 1.40.0: 120), live-last.json :518, seal.foreign / tree.not-downloaded / disk.full · src/commands/start.ts live · src/core/config.ts live.idleMinutes · research:94d75934 src/core/live.ts GONE_MS 10_000 (researchGone: dvě kontroly aspoň 10 s od sebe), otherBridge (most téhož stromu už běží → konec) · CHANGELOG.cs.md 1.30.0 · research:0c6f2205 src/core/live.ts OWNER_MS 10_000 (most mimo live.json skončí), kód stromu smazaný aktualizací (dvě kontroly GONE_MS, live.log), EXIT.locked → konec mostu, který spustil předání (STROM_LIVE_REPLACES), kromě mostu z live.json · 0239e6c3 předání: starý most odpovídá během ověření nového · CHANGELOG.cs.md 1.31.0 -->
+<!-- zdroj: 1.40.0: research:1.40.0 src/core/config.ts DEFAULT_LIVE_IDLE_MINUTES 120, live.idleMinutes (uložená hodnota i 0 platí) · src/core/headwatch.ts (git po změně souborů větve, pojistka 30 s) · src/core/live.ts /status z hotového do commitu nebo změny sledovaného souboru (statusWatch: .strom/reads, quality/, quality/audit.json…), řádek ceny v live.log po 10 min · K063 N1 (razítka složek záznamů ke commitu), N2 (quality/audit.json) · CHANGELOG.cs.md 1.40.0 „Aplikace Strom a zařízení“ · research:2b4d34a7 (N1, N2) · dirigent:prace/1202-vyzkum-k063-live-klid -->
 
 <a id="S1.2"></a>
 ## S1.2 Die Forschung öffnet sich in der App über einen Link aus dem Terminal
@@ -165,8 +179,18 @@ währenddessen schreibgeschützt, damit sich eine Änderung in der App nicht mit
   - beim Verfolgen meldet die Forschung eine Änderung, sobald ihr Stammbaum fertig ist.
 - **Ab App 3.33.0:** ein Stammbaum im Ansichtsmodus wird weiter verfolgt und neu gezeichnet; das Panel der Forschung
   erscheint nicht ([A9.9.1](A9-using-the-app.md#A9.9.1)).
+- **Ab App 3.35.0 (die Verbindung ruht):**
+  - sind das Hauptfenster der App und alle ihre weiteren Fenster (Forschungsübersicht, Abschnitte der Übersicht,
+    Ansichten im Fenster) länger als 5 Minuten nicht zu sehen, schließt die App die Verbindung zur Brücke und verbindet
+    sich nicht neu. Das Verfolgen läuft dabei weiter, und das Panel sagt nichts. Die 5 Minuten zählen ab dem Moment,
+    in dem zuletzt irgendein Fenster zu sehen war; ein geschlossenes Fenster zählt bis zu seinem Schließen;
+  - sobald wieder ein Fenster zu sehen ist, kommt die Verbindung sofort zurück, und die App ergänzt, was inzwischen
+    geschah (neuer Stand des Stammbaums, wer arbeitet, das Tagebuch);
+  - ein kürzeres Verbergen ändert nichts. Gilt nur für die Brücke auf diesem Computer; die Verbindung über ein Gerät
+    ([S5](S5-phone.md)) bleibt unverändert.
 
 <!-- zdroj: app:src/ui/research-ui.ts startLiveFollow :2376 (opts.auto), researchReconnectOnly · strings.ts live.followLive, live.followingTree, live.followStarted, live.followMoved, live.liveEndedArchive, live.liveEndedNoAgent · CHANGELOG.cs.md 3.13.1 · spec 011 · app:669c08f0 src/research-tree-file.ts (ged.stale → tree.ged?stale=1, treeFileState preparing; ged.etag → If-None-Match jen u stromu přesně z toho souboru, 304 = strom zůstává), src/ui/research-ui.ts livePreparing, strings.ts research.newerPreparing · research:94d75934 src/core/liveged.ts (strom pro aplikaci jednou pro stav a variantu, na disku i po restartu mostu), src/core/live.ts (change až s hotovým stromem; ETag u tree.ged) · CHANGELOG.cs.md 1.30.0 · režim prohlížení: app:37371241 src/ui/research-ui.ts (isBrowse → live-panel pryč, syncLiveFollow dál), live-follow-ui.ts liveFollowButton, src/data.ts (ukládání zdroje přes isFrozen) -->
+<!-- zdroj: 3.35.0: app:967d1ba9 src/ui/research-ui.ts HIDDEN_PARK_MS 5 min, parkLive, liveHiddenBack (connectLiveEvents, hello a /log doplní), parksWhenHidden (jen most na tomto počítači) · app:2f3dc11b src/windows/satellite.ts SEEN_SAY_MS 30 s, window-bus.ts seen, window-registry.ts dropEntry, research-ui.ts liveSeenCheck, watchSatellitesSeen · e2e/live-hidden-park.spec.ts, live-hidden-park-windows.spec.ts · CHANGELOG.cs.md 3.35.0 „Přehled výzkumu“ · K063 -->
 
 <a id="S1.4.1"></a>
 ### S1.4.1 Der Stammbaum sofort, die Fotos folgen
@@ -371,7 +395,8 @@ Einstellung **Forschung bei Untätigkeit ausschalten** sagt.
   - Nach dem Herunterfahren oder Neustart des Computers läuft die Brücke nicht und startet nicht von selbst. Der
     Mensch schaltet sie ein: im Panel der Forschung **Einschalten**, oder `strom live start`.
   - **Forschung bei Untätigkeit ausschalten** hat zwei Wahlmöglichkeiten: **Bis zum Herunterfahren des Computers**
-    (Standard) und **Nach 2 Stunden ohne Arbeit**. Sie gilt für alle Stammbäume auf diesem Computer, und die Forschung
+    und **Nach 2 Stunden ohne Arbeit**. Ohne gespeicherte Wahl gilt ab Forschung 1.40.0 **Nach 2 Stunden ohne
+    Arbeit**, bis 1.39.0 **Bis zum Herunterfahren des Computers**. Sie gilt für alle Stammbäume auf diesem Computer, und die Forschung
     hält sie (`live.idleMinutes` 0 oder 120). Laufende Brücken übernehmen sie innerhalb einer Minute. Ein im Terminal
     gesetzter Wert erscheint als **Eigener Wert (N Min.)**. Läuft keine Forschung, die die Wahl annimmt, zeigt die App
     statt der Wahlmöglichkeiten die Befehle für das Terminal.
@@ -385,7 +410,7 @@ Einstellung **Forschung bei Untätigkeit ausschalten** sagt.
   live.idleMinutes 0` (bis zum Herunterfahren des Computers) oder `120` (nach 2 Stunden ohne Arbeit).
 - **Gilt seit:** App 3.25.0, Forschung 1.29.0. Der Stand am Schalter und der Satz nach 30 s seit App 3.30.0.
 
-<!-- zdroj: research:src/core/live.ts liveWrite (POST <token>/live {idleMinutes 0…10080} → strom config set live.idleMinutes; {do: stop} → konec stopped, adresa zůstává), liveState (/status live idleMinutes, idleChoices), IDLE_READ_MS 60 s, reviveLive + endedIdle (zpět s prací jen konec idle; bez slova: zpět s menu, prací, aktualizací), stop SIGTERM → signal · src/core/config.ts DEFAULT_LIVE_IDLE_MINUTES 0, LIVE_IDLE_AFTER_MINUTES 120, LIVE_IDLE_CHOICES, LIVE_IDLE_MAX_MINUTES · src/core/links.ts LINK_LIVE_DOS start · src/commands/links.ts startBridge (bez okna) · app:src/ui/research-live-ui.ts researchLiveState (onComputer, link.copy, features live.stop / live.start), fillResearchLiveSlot, fillResearchLiveStart, renderResearchLiveSettings (LIVE_IDLE_FOREVER, LIVE_IDLE_TWO_HOURS, idleCustom), COMMAND_START / COMMAND_STOP · src/ui/research-ui.ts researchLiveSlot (panel po skončení sledování, idle, start) · src/ui/tree-management.ts researchLiveSlotHtml · strings.ts researchLive.* · index.html settings-group-research-live · spec 064 K1.1–K2.3 · 3.30.0: app:cd35804c src/ui/research-live-ui.ts START_CONFIRM_MS 30 s, researchLiveTimedOut (liveSilent, COMMAND_START, retry) · src/ui/switch-pend.ts (turningOn, turningOff) -->
+<!-- zdroj: research:src/core/live.ts liveWrite (POST <token>/live {idleMinutes 0…10080} → strom config set live.idleMinutes; {do: stop} → konec stopped, adresa zůstává), liveState (/status live idleMinutes, idleChoices), IDLE_READ_MS 60 s, reviveLive + endedIdle (zpět s prací jen konec idle; bez slova: zpět s menu, prací, aktualizací), stop SIGTERM → signal · src/core/config.ts DEFAULT_LIVE_IDLE_MINUTES 0 (1.40.0: 120), LIVE_IDLE_AFTER_MINUTES 120, LIVE_IDLE_CHOICES, LIVE_IDLE_MAX_MINUTES · src/core/links.ts LINK_LIVE_DOS start · src/commands/links.ts startBridge (bez okna) · app:src/ui/research-live-ui.ts researchLiveState (onComputer, link.copy, features live.stop / live.start), fillResearchLiveSlot, fillResearchLiveStart, renderResearchLiveSettings (LIVE_IDLE_FOREVER, LIVE_IDLE_TWO_HOURS, idleCustom), COMMAND_START / COMMAND_STOP · src/ui/research-ui.ts researchLiveSlot (panel po skončení sledování, idle, start) · src/ui/tree-management.ts researchLiveSlotHtml · strings.ts researchLive.* · index.html settings-group-research-live · spec 064 K1.1–K2.3 · 3.30.0: app:cd35804c src/ui/research-live-ui.ts START_CONFIRM_MS 30 s, researchLiveTimedOut (liveSilent, COMMAND_START, retry) · src/ui/switch-pend.ts (turningOn, turningOff) -->
 
 <a id="S1.10"></a>
 ## S1.10 Eine Forschung, ein Stammbaum: Kopie ohne Forschung

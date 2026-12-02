@@ -221,8 +221,12 @@ upłynęło od jego odnowienia (dzień ≈ 14,3 %), z wykorzystaniem tygodnia. S
   odnowieniu sesja się zaczyna. Przykład: n = 10, upłynęło 12 % → potrzeba 6; sesja zaczyna się przy wykorzystaniu
   najwyżej 6 %.
 - **Obowiązuje od:** badanie 1.15.0
+- Pierwsze sesje jedna po drugiej: dopóki wykorzystano mniej niż 2 % tygodnia (przy n poniżej 2 mniej niż n, bez
+  liczby nigdy), sesja zaczyna się niezależnie od tego, ile tygodnia upłynęło. Potem tempo jak wyżej. Powód przy
+  warunku: „pierwsze 2 % tygodnia zaraz po odnowieniu”.
+  **Obowiązuje od:** badanie 1.40.0
 
-<!-- zdroj: research:assets/plugins/gates/claude-usage/gate.ts:280 need = min(min, gone/2) · CHANGELOG.cs.md 1.15.0 -->
+<!-- zdroj: research:assets/plugins/gates/claude-usage/gate.ts:280 need = min(min, gone/2), START_POINTS 2 (floor = min(n, 2), starting = used < floor) · CHANGELOG.cs.md 1.15.0 -->
 
 <a id="R7.5.2"></a>
 ### R7.5.2 Dodatek po czekaniu
@@ -508,7 +512,15 @@ Każdy przebieg można zatrzymać osobno; pozostałe przebiegi pracują dalej. Z
   ([S4.1.8](S4-research-from-the-app.md#S4.1.8)).
 - **Obsługa:** terminal: `strom run stop <run-…> [--finish]`, Ctrl-C w oknie przebiegu.
 - **Obowiązuje od:** badanie 1.36.0
+- **Od badania 1.40.0** przebieg da się zakończyć od razu także z aplikacji i z urządzenia, bezpośrednio przez most
+  (**Zakończ teraz**, [S4.1.8](S4-research-from-the-app.md#S4.1.8)), także przebieg, który już ma się zatrzymać po
+  dokończeniu zadania. Agent zapisze, co znalazł do zadania, i zamknie sesję; pobieranie w tle dokończy tylko
+  rozpoczęty skan; zadanie zostanie w kolejce. Terminal przebiegu powie, o co został poproszony: „Prośba
+  o zatrzymanie: przebieg zatrzyma się po dokończeniu zadania T0388 (…) – kolejne się nie zacznie, potem przebieg się
+  zakończy.”, albo „Prośba o natychmiastowe zakończenie: agent zapisze, co znalazł do zadania T0388 (…), i przebieg
+  się zakończy; trwające pobieranie skończy się po rozpoczętym obrazie, zadanie zostanie w kolejce.”
 
+<!-- zdroj: research:fd3172b6 src/core/live.ts POST runs/stop {run, finish: true} (feature run.finish; ukončení i běhu, který má zastavit po úkolu), runStopWrite · src/core/liveruns.ts stop, taskText · assets/lang/cs.json ui.run.asked.stop.task, ui.run.asked.finish.task · dirigent:spec/157 K3.3 -->
 <!-- zdroj: research:src/commands/session.ts run stop (help: the task at work is finished, no next one starts; --finish; a run that waits ends at once; read within a second or two) · src/core/live.ts POST runs/stop · src/commands/links.ts finish?run= finishRun (strom run stop <run> --finish) · STOP_HINT src/core/linerun.ts · help run stop -->
 
 <a id="R7.10.3"></a>

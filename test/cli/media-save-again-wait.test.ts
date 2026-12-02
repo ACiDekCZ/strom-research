@@ -30,7 +30,7 @@ test("media save --again: the task waits for the new copies (awaits.again) — /
     await w.ok(["research", "new", "X", "--new-person", "Jan /Lhoták/"]);
     const downloads = path.join(w.dir, "Stažené soubory");
     fs.mkdirSync(downloads);
-    await w.ok(["config", "set", "browser.downloads", downloads]);
+    await w.ok(["config", "set", "browser.downloads", downloads], { tty: true });
     await w.ok(["recordset", "add", "Lhota N 1850–1870", "--url", PAGE(1)]); // B1
     await w.ok(["task", "add", "Křest Jana Prouzala", "--level", "link", "--where", "B1", "--why", "a", "--done-when", "b"]); // T1
     await w.ok(["allow", "archive", "genbaza.pl", "--way", "browser"], { tty: true });
@@ -109,7 +109,7 @@ test("strom task wait --images writes its wait afresh: nothing saved once more i
     await w.ok(["research", "new", "X", "--new-person", "Jan /Lhoták/"]);
     const downloads = path.join(w.dir, "Stažené soubory");
     fs.mkdirSync(downloads);
-    await w.ok(["config", "set", "browser.downloads", downloads]);
+    await w.ok(["config", "set", "browser.downloads", downloads], { tty: true });
     await w.ok(["recordset", "add", "Lhota N 1850–1870", "--url", PAGE(1)]); // B1
     await w.ok(["task", "add", "Křest Jana Prouzala", "--level", "link", "--where", "B1", "--why", "a", "--done-when", "b"]); // T1
     await w.ok(["allow", "archive", "genbaza.pl", "--way", "browser"], { tty: true });
@@ -135,7 +135,7 @@ test("an image held back by the browser: its wait said as its wait — only imag
     await w.ok(["research", "new", "X", "--new-person", "Jan /Lhoták/"]);
     const downloads = path.join(w.dir, "Stažené soubory");
     fs.mkdirSync(downloads);
-    await w.ok(["config", "set", "browser.downloads", downloads]);
+    await w.ok(["config", "set", "browser.downloads", downloads], { tty: true });
     await w.ok(["recordset", "add", "Lhota N 1850–1870", "--url", PAGE(1)]); // B1
     await w.ok(["task", "add", "Křest Jana Prouzala na snímcích 23–25", "--level", "link", "--where", "B1", "--why", "a", "--done-when", "b"]); // T1
     await w.ok(["allow", "archive", "genbaza.pl", "--way", "browser"], { tty: true });

@@ -7,7 +7,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { jsonPrivacyOf, latestYear, livingModeOf, livingOf, privacyOf, protectGedcom, rawRecords, treeFilePrivacyOf, yearsOnly } from "../../src/gedcom/privacy.ts";
+import { LIVING_MODES, jsonPrivacyOf, latestYear, livingModeOf, livingOf, privacyOf, protectGedcom, rawRecords, treeFilePrivacyOf, yearsOnly } from "../../src/gedcom/privacy.ts";
 
 interface Case {
   id: string;
@@ -115,7 +115,8 @@ test("the modes as typed: the app's names too; anything else none", () => {
   assert.equal(livingModeOf("Initials"), "initials");
   assert.equal(livingModeOf("minimal"), "surname");
   assert.equal(livingModeOf("anonymous"), "hidden");
-  assert.equal(livingModeOf("omit"), undefined);
+  assert.equal(livingModeOf("omit"), "omit");
+  assert.equal(livingModeOf("blur"), undefined);
   assert.equal(livingModeOf(""), undefined);
 });
 
@@ -260,7 +261,10 @@ test("the mark of a protected file: GEDCOM and JSON; a full one none", () => {
   assert.equal(privacyOf(FAMILY), undefined);
   assert.deepEqual(privacyOf("0 HEAD\n1 _STROM_PRIVACY surname\n2 _LIVING 12\n0 TRLR\n"), { mode: "surname", living: 12 });
   // a mode this strom does not know (a newer one's): protected all the same
-  assert.deepEqual(privacyOf("0 HEAD\n1 _STROM_PRIVACY omit\n0 TRLR\n"), { mode: "hidden" });
+  assert.deepEqual(privacyOf("0 HEAD\n1 _STROM_PRIVACY blur\n0 TRLR\n"), { mode: "hidden" });
+  // the living left out (spec 151 P2), the app's word as it is
+  assert.deepEqual(privacyOf("0 HEAD\n1 _STROM_PRIVACY omit\n2 _LIVING 6\n0 TRLR\n"), { mode: "omit", living: 6 });
+  assert.deepEqual(jsonPrivacyOf({ privacy: { mode: "omit", living: 2 } }), { mode: "omit", living: 2 });
   assert.equal(privacyOf("0 HEAD\n1 _STROM_PRIVACY full\n0 TRLR\n"), undefined);
   // only the header's: a note of a person saying it is no mark
   assert.equal(privacyOf("0 HEAD\n0 @P1@ INDI\n1 _STROM_PRIVACY initials\n0 TRLR\n"), undefined);
@@ -270,4 +274,210 @@ test("the mark of a protected file: GEDCOM and JSON; a full one none", () => {
   assert.equal(jsonPrivacyOf({ persons: [] }), undefined);
   assert.deepEqual(treeFilePrivacyOf('{"privacy":"minimal"}'), { mode: "surname" });
   assert.deepEqual(treeFilePrivacyOf("﻿0 HEAD\r\n1 _STROM_PRIVACY initials\r\n2 _LIVING 1\r\n0 TRLR\r\n"), { mode: "initials", living: 1 });
+});
+
+// "Leave out the living" (spec 151 P2, story 4): a family of every kind of couple, as the Strom app's living-omit test has
+// it — the grandparents dead with a living daughter; their dead son with a living wife and a dead child, and with a
+// living second wife and no child; two living with a living and a dead child; a living man alone; a living child alone;
+// the grandmother alone with a living child (a family of one left: gone); the dead grandson married to someone unknown
+const OMIT_FAMILY = [
+  "0 HEAD",
+  "1 SOUR STROM_RESEARCH",
+  "1 _STROM_TREE 0123abcd",
+  "1 GEDC",
+  "2 VERS 5.5.1",
+  "1 CHAR UTF-8",
+  "0 @P1@ INDI",
+  "1 NAME Čeněk /Lhoták/",
+  "1 SEX M",
+  "1 BIRT",
+  "2 DATE 1880",
+  "2 SOUR @S1@",
+  "1 DEAT",
+  "2 DATE 1950",
+  "1 FAMS @F1@",
+  "1 ASSO @P4@",
+  "2 RELA godfather",
+  "0 @P2@ INDI",
+  `1 NAME ${"Žofie".normalize("NFD")} /Lhotová/`,
+  "1 SEX F",
+  "1 BIRT",
+  "2 DATE 1885",
+  "1 DEAT",
+  "2 DATE 1960",
+  "1 FAMS @F1@",
+  "1 FAMS @F7@",
+  "0 @P3@ INDI",
+  "1 NAME Kašpar /Lhoták/",
+  "1 SEX M",
+  "1 BIRT",
+  "2 DATE 1920",
+  "1 DEAT",
+  "2 DATE 1990",
+  "1 FAMC @F1@",
+  "1 FAMS @F2@",
+  "1 FAMS @F4@",
+  "0 @P4@ INDI",
+  "1 NAME Ilse /Lhotová/",
+  "1 SEX F",
+  "1 BIRT",
+  "2 DATE 1950",
+  "2 SOUR @S2@",
+  "1 FAMC @F1@",
+  "1 FAMS @F3@",
+  "0 @P5@ INDI",
+  "1 NAME Věra /Lhotová/",
+  "1 SEX F",
+  "1 BIRT",
+  "2 DATE 1935",
+  "1 FAMS @F2@",
+  "0 @P6@ INDI",
+  "1 NAME Hugo /Lhoták/",
+  "1 SEX M",
+  "1 BIRT",
+  "2 DATE 1960",
+  "1 DEAT",
+  "2 DATE 1975",
+  "1 FAMC @F2@",
+  "1 FAMS @F8@",
+  "1 ASSO @P3@",
+  "2 RELA godfather",
+  "0 @P7@ INDI",
+  "1 NAME Sven /Lhota/",
+  "1 SEX M",
+  "1 BIRT",
+  "2 DATE 1948",
+  "1 FAMS @F3@",
+  "1 FAMS @F5@",
+  "0 @P8@ INDI",
+  "1 NAME Míla /Lhotová/",
+  "1 SEX F",
+  "1 BIRT",
+  "2 DATE 1980",
+  "1 FAMC @F3@",
+  "0 @P9@ INDI",
+  "1 NAME Lucie /Lhotová/",
+  "1 SEX F",
+  "1 BIRT",
+  "2 DATE 1940",
+  "1 FAMC @F7@",
+  "1 FAMS @F4@",
+  "0 @P10@ INDI",
+  "1 NAME Nils /Lhota/",
+  "1 SEX M",
+  "1 BIRT",
+  "2 DATE 1955",
+  "1 DEAT",
+  "2 DATE 1956",
+  "1 FAMC @F3@",
+  "0 @P11@ INDI",
+  "1 NAME Ὄλγα /Λοτάκ/",
+  "1 SEX F",
+  "1 BIRT",
+  "2 DATE 1990",
+  "1 FAMC @F6@",
+  "0 @F1@ FAM",
+  "1 HUSB @P1@",
+  "1 WIFE @P2@",
+  "1 CHIL @P3@",
+  "1 CHIL @P4@",
+  "1 MARR",
+  "2 DATE 1915",
+  "2 SOUR @S1@",
+  "0 @F2@ FAM",
+  "1 HUSB @P3@",
+  "1 WIFE @P5@",
+  "1 CHIL @P6@",
+  "2 _MREL birth",
+  "1 MARR",
+  "2 DATE 1958",
+  "2 PLAC Lhota",
+  "1 NOTE Svatba v dešti.",
+  "0 @F3@ FAM",
+  "1 HUSB @P7@",
+  "1 WIFE @P4@",
+  "1 CHIL @P8@",
+  "1 CHIL @P10@",
+  "1 MARR",
+  "2 DATE 1975",
+  "0 @F4@ FAM",
+  "1 HUSB @P3@",
+  "1 WIFE @P9@",
+  "1 MARR",
+  "2 DATE 1985",
+  "0 @F5@ FAM",
+  "1 HUSB @P7@",
+  "0 @F6@ FAM",
+  "1 CHIL @P11@",
+  "0 @F7@ FAM",
+  "1 WIFE @P2@",
+  "1 CHIL @P9@",
+  "0 @F8@ FAM",
+  "1 HUSB @P6@",
+  "1 MARR",
+  "2 DATE 1975",
+  "0 @S1@ SOUR",
+  "1 TITL Oddaní Lhota 1915",
+  "0 @S2@ SOUR",
+  "1 TITL Vysvědčení Ilse",
+  "0 @S3@ SOUR",
+  "1 TITL Nikdo necituje",
+  "0 TRLR",
+  "",
+].join("\n");
+
+test("omit: the fifth mode, last in the order; the app's word", () => {
+  assert.deepEqual([...LIVING_MODES], ["full", "initials", "surname", "hidden", "omit"]);
+  assert.equal(livingModeOf(" OMIT "), "omit");
+});
+
+test("omit: no record of the living, no link to them; the dead whole; every kind of couple as the Strom app makes it", () => {
+  const living = livingOf(rawRecords(OMIT_FAMILY), 2026);
+  assert.deepEqual([...living].sort(), ["@P11@", "@P4@", "@P5@", "@P7@", "@P8@", "@P9@"]);
+  const { text, living: n, left } = protectGedcom(OMIT_FAMILY, { mode: "omit", living, livingLabel: "Žijící osoba" });
+  assert.equal(n, 6);
+  const records = (tag: string) => (text.match(new RegExp(`^0 @([^@]+)@ ${tag}$`, "gmu")) ?? []).map((l) => l.split(" ")[1]);
+  assert.deepEqual(records("INDI"), ["@P1@", "@P2@", "@P3@", "@P6@", "@P10@"]);
+  assert.deepEqual(records("FAM"), ["@F1@", "@F2@", "@F8@"]);
+  // the header: omit and how many it leaves out, never the tie to the research
+  assert.match(text, /^1 _STROM_PRIVACY omit\n2 _LIVING 6$/mu);
+  assert.doesNotMatch(text, /_STROM_TREE/u);
+  assert.deepEqual(privacyOf(text), { mode: "omit", living: 6 });
+  // no line points at a person or a family that is not in the file
+  const xrefs = new Set(text.match(/^0 (@[^@]+@)/gmu)!.map((l) => l.slice(2)));
+  for (const to of text.match(/(?<=^\d+ [A-Z0-9_]+ )@[^@\s]+@$/gmu) ?? []) assert.ok(xrefs.has(to), to);
+  for (const gone of ["Ilse", "Věra", "Sven", "Míla", "Lucie", "Ὄλγα", "Λοτάκ", "Vysvědčení", "1935", "1948", "Svatba", "Lhota\n", "1958", "1985"]) {
+    assert.ok(!text.includes(gone), gone);
+  }
+  // a family of the dead whole, with its source — but the living daughter
+  assert.match(text, /^0 @F1@ FAM\n1 HUSB @P1@\n1 WIFE @P2@\n1 CHIL @P3@\n1 MARR\n2 DATE 1915\n2 SOUR @S1@$/mu);
+  assert.match(text, /^0 @P1@ INDI\n1 NAME Čeněk \/Lhoták\/\n1 SEX M\n1 BIRT\n2 DATE 1880\n2 SOUR @S1@\n1 DEAT\n2 DATE 1950\n1 FAMS @F1@\n0 /mu);
+  assert.ok(text.includes(`1 NAME ${"Žofie".normalize("NFD")} /Lhotová/`), "the dead as they were, written as they were");
+  // a dead child of a living parent: the dead parent and the child alone (the app puts its "?" in her place)
+  assert.match(text, /^0 @F2@ FAM\n1 HUSB @P3@\n1 CHIL @P6@\n2 _MREL birth\n0 /mu);
+  // the dead son: his parents' child, the husband of the one family left (the one with a living wife and no child gone)
+  assert.match(text, /^1 FAMC @F1@\n1 FAMS @F2@\n0 @P6@ INDI$/mu);
+  // a dead child of two living: no family of the living (the app's omitLivingPersons), the child kept without it
+  assert.match(text, /^0 @P10@ INDI\n1 NAME Nils \/Lhota\/\n1 SEX M\n1 BIRT\n2 DATE 1955\n1 DEAT\n2 DATE 1956\n0 /mu);
+  // the grandmother alone with a living child: no family of one (her link to it gone); the grandson's marriage whole
+  assert.match(text, /^2 DATE 1960\n1 FAMS @F1@\n0 @P3@ INDI$/mu);
+  assert.match(text, /^0 @F8@ FAM\n1 HUSB @P6@\n1 MARR\n2 DATE 1975\n0 /mu);
+  // a link between the dead stays, one to the living goes
+  assert.match(text, /^1 ASSO @P3@\n2 RELA godfather$/mu);
+  assert.equal((text.match(/ASSO/gu) ?? []).length, 1);
+  // a source only the living cite goes, one nobody cites stays
+  assert.doesNotMatch(text, /@S2@/u);
+  assert.match(text, /^0 @S3@ SOUR$/mu);
+  // what the summary of the file takes off: the six, the five families, their facts (births 6, marriages of F2–F4 3)
+  assert.deepEqual(left, { events: 9, sources: 1, persons: 6, families: 5 });
+  for (const l of text.split("\n").filter(Boolean)) assert.match(l, /^\d+ (?:@[^@\s]+@ )?[A-Z0-9_]+(?: .*)?$/u, l);
+});
+
+test("omit: a tree without the living as it was (but the header); one of the living only, no person and no family", () => {
+  const dead = protectGedcom(FAMILY, { mode: "omit", living: new Set(), livingLabel: "Žijící osoba" });
+  assert.equal(dead.text.replace(/^1 _STROM_PRIVACY omit\n2 _LIVING 0\n/mu, ""), FAMILY.replace(/^1 _STROM_TREE .*\n1 _STROM_HEAD .*\n/mu, ""));
+  const all = new Set(rawRecords(FAMILY).filter((r) => r.tag === "INDI").map((r) => r.xref!));
+  const none = protectGedcom(FAMILY, { mode: "omit", living: all, livingLabel: "Žijící osoba" }).text;
+  assert.doesNotMatch(none, /^0 @[^@]+@ (?:INDI|FAM)$/mu);
+  assert.match(none, /^0 @S3@ SOUR$/mu);
 });

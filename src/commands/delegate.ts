@@ -56,7 +56,8 @@ register({
     "The terminal of Claude's desktop app (run_in_terminal) the same, and there also what the tree's rules deny to Bash\n" +
     "(git, strom login, strom seal, strom connector add|remove), the person's own commands of strom and its consents\n" +
     "(strom allow …): there strom cannot tell you from the person. Run strom commands through Bash, never the app's\n" +
-    "terminal. Without --hook: what it would refuse.",
+    "terminal. In Strom's help (strom ask) also a command that takes the help's mark off (STROM_HELP, env -i, env -u,\n" +
+    "unset) or runs strom by a path or its code with node: strom is run by its name there. Without --hook: what it would refuse.",
   options: [{ name: "hook", type: "boolean", description: "read the agent's hook event (JSON) on stdin and answer it (the tree's settings run it)" }],
   examples: ["strom agents shell"],
   run: (ctx, { opts }) => {

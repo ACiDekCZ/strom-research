@@ -74,8 +74,8 @@ const ARCHIVE_DESCRIPTION: Record<string, string> = {
   live:
     "A small web server on this computer only (127.0.0.1, a secret address), that only reads: the Strom app, opened with\n" +
     "strom app --live, takes the tree from it and hears what changes. It runs until strom live stop (or the app's switch)\n" +
-    "or the computer goes off; to end by itself after a while with nobody asking: strom config set live.idleMinutes 120\n" +
-    "(minutes; 0, the default: never). One error does not end it; what it did and what went wrong is in .strom/live.log.\n" +
+    "or the computer goes off, or ends by itself after two hours with nobody asking (live.idleMinutes: minutes, 120 the\n" +
+    "default; 0: never). One error does not end it; what it did and what went wrong is in .strom/live.log.\n" +
     "Started again by itself (strom updated) it takes the address it had, so the app following it goes on by itself.",
   phone:
     "A server of its own on this computer's private addresses (Wi-Fi or a cable at home: 10.x, 172.16–31.x, 192.168.x —\n" +
@@ -276,7 +276,7 @@ export function helpFor(input: string[], archive: boolean, appUrl: ShownAppUrl, 
 export const HUMAN_COMMANDS = [
   "menu", "status", "setup", "doctor", "error", "update", "uninstall", "shortcut",
   "init", "demo", "trees", "trees use", "trees remove", "trees forget", "lang", "mode",
-  "chat", "run", "session finish", "research new", "research pause", "research resume", "research done", "research edit", "research order", "research move", "research gather", "review", "verify bulk", "verify stop",
+  "chat", "ask", "run", "session finish", "research new", "research pause", "research resume", "research done", "research edit", "research order", "research move", "research gather", "review", "verify bulk", "verify stop",
   "intake", "sync", "sync undo", "sync discard", "sync note", "sync as-import", "conflict list", "conflict resolve", "conflict leave", "conflict keep", "event main", "event revert", "person revert", "hypothesis decide", "task list", "task wake", "task sent", "task order", "story approve", "story discard",
   "offline list", "offline show", "offline set", "offline answer",
   "stats", "recent", "diary", "plan", "history", "history back", "person card", "person list", "pedigree", "find", "query", "doc",

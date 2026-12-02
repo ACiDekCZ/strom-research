@@ -120,11 +120,18 @@ jedno pravidlo i s pravidly pod ním a `strom doc <slova>` hledá v nadpisech, r
   - funguje i mimo výzkum a v Archivu Stromu a nic nezapisuje.
 - **Jen metodika:** na otázku člověka, jak nebo proč Strom něco dělá, agent odpoví podle `strom doc`: s číslem
   pravidla a s odkazem, který `strom doc` vypíše.
-- **Ovládání:** terminál: `strom doc`, `strom doc R2.3`, `strom doc hypotéza --lang en`, `--json`. Nápověda pro
+- **Od výzkumu 1.40.0:** `strom doc <kód>` vysvětlí hlášku stromu podle jejího kódu (tak, jak ho říká `--json`
+  v poli `code`): co hláška říká, co dělat, a její pravidla v této dokumentaci
+  („Její pravidla v Jak Strom funguje:“). Pravidla jsou ta, která strom k hlášce přiřadil (například
+  hláškám o stromu změněném mimo strom a o pečeti jiným klíčem [R14.1](R14-seal-and-integrity.md#R14.1)), a ta, jejichž text kód
+  jmenuje. `--json` dá kód, hlášku, radu a pravidla.
+- **Ovládání:** terminál: `strom doc`, `strom doc R2.3`, `strom doc hypotéza --lang en`,
+  `strom doc <kód>`, `--json`. Nápověda pro
   člověka (`strom help --human`) končí odkazem na `strom doc`. Aplikace má stejnou dokumentaci v **Jak Strom
   funguje** ([A1.7](A1-the-app-in-brief.md#A1.7)).
-- **Platí od:** výzkum 1.28.0
+- **Platí od:** výzkum 1.28.0; hláška podle kódu výzkum 1.40.0
 
+<!-- zdroj: research:402a0af7, a7318b03 src/core/doc.ts CODE_RULES (tree.changed-outside→R14.1, tree.git-damaged→R14.1, tree.index-leftovers→R14, seal.other-key→R14.1, tree.history-reverted→R14.1.1; pravidla, jejichž text kód jmenuje) · src/commands/doc.ts (kód: message, hint, rules; --json) · assets/lang/cs.json ui.docs.code, ui.docs.code.rules · strom help doc (97f24e5a) · CHANGELOG.cs.md výzkumu 1.40.0 „Nápověda Stromu v rozhovoru“ -->
 <!-- zdroj: research:src/commands/doc.ts (SEARCH_ROWS=10, --limit, ui.docs.fallback, docUrl) · src/core/doc.ts · assets/strom-doc/ (PIN) · src/agents/files.ts:188 "answer from `strom doc`" · src/cli/help.ts (help --human, poslední řádek) · CHANGELOG.cs.md 1.28.0 · commity 314ab218, 4acfb170 -->
 
 <a id="R1.9"></a>
@@ -267,9 +274,13 @@ nezapisuje a nic nestojí.
     **zrušeno**, **probíhá**;
   - každé hledání: otázka, kniha s archivem, snímky a jak dopadlo (**nalezeno**, **nic nenalezeno**, **nalezeno
     zčásti**, **nerozhodnuto**);
-  - nové osoby se svými roky a nové údaje s datem, místem a stupněm jistoty; údajů nejvýš pět, zbytek počtem;
-  - výsledek: **nalezeno** (nová osoba, nový údaj nebo hledání s nálezem i částečným), **čeká na snímek** (úkol
-    čeká na snímky), **nenalezeno** (jen hledání bez nálezu); u sezení bez hledání a bez nálezu žádný;
+  - osoby, které sezení přidalo do stromu, se svými roky („Přidáno do stromu: …“) a nové údaje s datem, místem
+    a stupněm jistoty; údajů nejvýš pět, zbytek počtem;
+  - výsledek: **nalezeno**, **čeká na snímek** (úkol čeká na snímky) nebo **nenalezeno**; u sezení bez hledání
+    a bez nálezu žádný. Sezení, které hledalo, má **nalezeno**, jen když aspoň jedno hledání skončilo nálezem i
+    částečným (nebo zapsalo nález u domu); jinak **nenalezeno**, i když přidalo osoby (třeba sezení, které
+    pokračovalo později). Sezení bez hledání má **nalezeno** s novou osobou nebo novým údajem. **Od výzkumu
+    1.40.0**; dřív stačila k výsledku **nalezeno** každá nová osoba nebo údaj a řádek osob zněl „Nové osoby: …“;
   - souhrn sezení celý, ne zkrácený; sezení, které skončilo bez souhrnu, má „Přerušeno, bez zápisu.“, běžící
     „Stále probíhá.“;
   - další krok.
@@ -315,5 +326,47 @@ nezapisuje a nic nestojí.
   pracovalo, den po dni)“ ukáže dnešek jako `strom diary`; v Archivu Stromu tam není. Aplikace: oddíl **Deník**
   v **Přehledu výzkumu** ([S4.1.9](S4-research-from-the-app.md#S4.1.9)).
 - **Platí od:** výzkum 1.39.0
+- **Od výzkumu 1.40.0 (domy, [S10](S10-houses.md)):**
+  - u sezení řádek „Domy: …“: domy jeho úkolu (i kostra obce) a domy, do kterých zapsalo, se jménem domu (vlastní
+    jméno, jinak obec a číslo) a číslem záznamu `A…`;
+  - pod ním „U domů:“ položky domu, které sezení zapsalo, s druhem: **číslo domu**, **na mapě**, **držitel**,
+    **obyvatel**, **událost**, **podoba**, **mapa**, **jen v badatelně**, **nevíme**, **prošlo se**, **k ručnímu
+    otevření**, u obce **obrázek** a **pomístní jméno**; u události datum, u položky s pramenem kniha a folio.
+    Položek nejvýš pět, zbytek počtem;
+  - položka domu je nález, kromě **prošlo se**, **nevíme** a **k ručnímu otevření**: sezení s takovým nálezem má
+    výsledek **nalezeno**, sezení jen s ostatními položkami **nenalezeno**;
+  - první řádek dne má „domy: n“; věta o nálezech jmenuje domy s nálezem („u domů (n): …“), po osobách;
+  - `--search` najde i dům: podle jména, obce, čísel (i dřívějších) a slov jeho položek, jen dům, do kterého sezení
+    agenta zapsalo nebo na jehož úkolu pracovalo. Řádek shody **dům**: jméno domu a jeho číslo `A…`;
+  - `--json` a most dávají totéž aplikaci Strom (u položky i webovou adresu, kterou cituje).
 
-<!-- zdroj: research:6d54d6b5, 90cd53ea src/commands/diary.ts (MAX_DAYS 366, FACTS 5, --day today|yesterday|YYYY-MM-DD, --days, --line resolveResearch, actsAsArchive → ui.diary.archive, ui.diary.none.day/none.days, ui.diary.last; cost „+“ costPartial) · src/core/diary.ts (localDay, session.start ve dni = jeho den, AFTER_MS 2 dny, OpsReader jen složky dnů, lineOf: vlastní linie nebo linie úkolu, OUTCOME_OPS, result found|waiting-images|not-found|none, interrupted, about: úkol nebo focus linie, daySummary NAMES 3, vain cut 80, next cut 140 nejvýš 2, images; lastWorkDay; diaryAsked DIARY_DAYS_MAX 31) · src/cli/help.ts HUMAN_COMMANDS diary · cs.json ui.diary.*, ui.help.cmd.diary · CHANGELOG.cs.md 1.39.0 „Deník výzkumu“ · dirigent:spec/142 K1.1–K1.5 · research:04be7cd0, 163bab5b, 9a619ca4 src/core/diary.ts (DiaryWhere source, book, archive, folio, image; DiaryFact partners; liveOwner sloučení; task.awaits kind images|letter|family|web|check|permission|other|browser, book, pages, to; sources, stories title status about; briefDay; daysBetween; diaryAsked DIARY_DAYS_MAX 31, DIARY_RANGE_MAX 92 ?from ?to ?brief) · src/commands/diary.ts (--from s --days ne, MAX_DAYS 366; --brief; --search DIARY_SEARCH_LONGEST 200; entryText bez where, awaits, sources, stories) · src/core/diarysearch.ts (DIARY_SEARCH_MAX 50, searchWords foldText, jen sezení agenta, hits newest first) · src/core/live.ts GET diary/search, logPeriodAsked ?since ?until LOG_MAX 500 cut, BRIDGE_FEATURES diary.range, diary.search, log.since, AGENT_FEATURES diary, diary.range, diary.search · cs.json ui.diary.search.* · research:43899c4a src/cli/menu.ts browse (ui.browse.diary, ne v archivu) · cs.json ui.menu.browse, ui.browse.diary · CHANGELOG.cs.md 1.39.0 „Víc v deníku a hledání v něm“ -->
+<!-- zdroj: research:6d54d6b5, 90cd53ea src/commands/diary.ts (MAX_DAYS 366, FACTS 5, --day today|yesterday|YYYY-MM-DD, --days, --line resolveResearch, actsAsArchive → ui.diary.archive, ui.diary.none.day/none.days, ui.diary.last; cost „+“ costPartial) · src/core/diary.ts (localDay, session.start ve dni = jeho den, AFTER_MS 2 dny, OpsReader jen složky dnů, lineOf: vlastní linie nebo linie úkolu, OUTCOME_OPS, result found|waiting-images|not-found|none, interrupted, about: úkol nebo focus linie, daySummary NAMES 3, vain cut 80, next cut 140 nejvýš 2, images; lastWorkDay; diaryAsked DIARY_DAYS_MAX 31) · src/cli/help.ts HUMAN_COMMANDS diary · cs.json ui.diary.*, ui.help.cmd.diary · CHANGELOG.cs.md 1.39.0 „Deník výzkumu“ · dirigent:spec/142 K1.1–K1.5 · research:04be7cd0, 163bab5b, 9a619ca4 src/core/diary.ts (DiaryWhere source, book, archive, folio, image; DiaryFact partners; liveOwner sloučení; task.awaits kind images|letter|family|web|check|permission|other|browser, book, pages, to; sources, stories title status about; briefDay; daysBetween; diaryAsked DIARY_DAYS_MAX 31, DIARY_RANGE_MAX 92 ?from ?to ?brief) · src/commands/diary.ts (--from s --days ne, MAX_DAYS 366; --brief; --search DIARY_SEARCH_LONGEST 200; entryText bez where, awaits, sources, stories) · src/core/diarysearch.ts (DIARY_SEARCH_MAX 50, searchWords foldText, jen sezení agenta, hits newest first) · src/core/live.ts GET diary/search, logPeriodAsked ?since ?until LOG_MAX 500 cut, BRIDGE_FEATURES diary.range, diary.search, log.since, AGENT_FEATURES diary, diary.range, diary.search · cs.json ui.diary.search.* · research:43899c4a src/cli/menu.ts browse (ui.browse.diary, ne v archivu) · cs.json ui.menu.browse, ui.browse.diary · CHANGELOG.cs.md 1.39.0 „Víc v deníku a hledání v něm“ · 1.40.0: research:18e7b12f src/core/diaryhouses.ts (DiaryHouse id, name diaryHouseName: vlastní jméno, jinak obec a číslo; town; DIARY_HOUSE_KINDS; housesOfTaskRecords: subject A…, housesOfTask, townRecord; houseWrites; houseFound bez passed, unknown, manual) · src/core/diary.ts entryOf (houses, houseFacts, result found s houseFound), dayOf (houses, houseFacts počty, about), daySummary ui.diary.sum.houses · src/commands/diary.ts (ui.diary.houses, ui.diary.houseFacts, FACTS 5, ui.diary.day.houses; --search dům [A…]) · src/core/diarysearch.ts (kind house: jméno, obec, čísla bez notSame, slova položek; jen sezení, které do domu zapsalo nebo pracovalo na jeho úkolu) · src/core/live.ts BRIDGE_FEATURES, AGENT_FEATURES diary.houses · cs.json ui.diary.house.kind.*, ui.diary.search.house · test/cli/diary-houses.test.ts · CHANGELOG.cs.md 1.40.0 „Domy v deníku“ · dirigent:spec/145 T11 · research:26dce6c4 src/core/diary.ts entryOf (searched: hledání found|partial; bez hledání found/persons; houseFound), cs.json ui.diary.persons · CHANGELOG.cs.md 1.40.0 „Domy a deník“ -->
+
+<a id="R1.12"></a>
+## R1.12 Nápověda Stromu v rozhovoru: `strom ask`
+
+`strom ask` otevře rozhovor s vlastním agentem člověka (na jeho předplatné nebo kredit AI, jako `strom chat`), který
+odpovídá jako nápověda ke Stromu: jak něco ve výzkumu nebo v aplikaci Strom udělat, proč strom něco odmítl, co
+znamená hláška. Nic nemění: vysvětlí a dá přesný příkaz, který spustí člověk.
+
+- **Z čeho agent odpovídá:** z dokumentace, kterou strom nese (`strom doc`, [R1.8](#R1.8)), z nápovědy příkazů, ze
+  stavu tohoto stromu a z kódu přesně nainstalované verze (veřejná repozitáře v její značce verze, nikdy rozpracovaný
+  vývoj). Když odpověď nezná, řekne to a nabídne hlášení pro autora (`strom error`,
+  [R13](R13-reporting-a-problem.md)). Návod pro agenta: `strom guide ask`.
+- **Nic nemění:**
+  - strom v rozhovoru odmítne každý příkaz, který zapisuje nebo spouští práci; `--dry-run` jen čte, `strom doctor
+    --fix` odmítne;
+  - Claude Code běží bez nástrojů pro úpravy souborů, Codex jen pro čtení;
+  - otevře se i nad stromem, do kterého strom zapisovat odmítá, a nic do něj nezapíše;
+  - v desktopové aplikaci agenta (`--where app` nebo nastavení `agent.where app`) zákaz zápisu strom nevynutí;
+    platí jen pokyn agentovi.
+- **Hláška bez vlastní cesty dál:** u chyb, které samy neříkají, co dělat (strom změněný mimo strom, poškozená
+  historie, zbytky v indexu, pečeť jiným klíčem, vrácená historie; [R14](R14-seal-and-integrity.md)), strom pod
+  hláškou nabídne: „Vysvětlí i agent jako nápověda ke Stromu (jen čte, nic nemění): strom ask --error <kód>“.
+  Nenabídne to agentovi, s `--json`, v Archivu Stromu ani po chybách systému.
+- **Hranice:** aplikace Strom odkaz na `strom ask` zatím nemá; volby `--app` a `--from` jsou pro ni připravené.
+- **Ovládání:** terminál: `strom ask`, `strom ask "Proč aplikace neukazuje celý strom?"`, `strom ask --error <kód>`,
+  `--where app|terminal`, `--print` (vypíše příkaz agenta místo spuštění).
+- **Platí od:** výzkum 1.40.0
+
+<!-- zdroj: research:402a0af7, a7318b03, f2180fff, afcbbc2a, 7246cd9b src/commands/start.ts ask, src/core/helpmode.ts, src/commands/delegate.ts (STROM_HELP: zápis a spuštění práce odmítnuto, --dry-run čte, doctor --fix odmítnuto; Claude Code bez nástrojů úprav, Codex read-only; agent.where app jen pokyn; strom ve stavu odmítnutí zápisu) · src/core/doc.ts UNCLEAR_ERRORS (tree.changed-outside, tree.git-damaged, tree.index-leftovers, seal.other-key, tree.history-reverted; ne agent, --json, archiv, systémové chyby) · assets/lang/cs.json ui.ask.* (ui.ask.offer) · strom help ask (97f24e5a) · strom guide ask · CHANGELOG.cs.md výzkumu 1.40.0 „Nápověda Stromu v rozhovoru“ · app:a85c48b3 bez odkazu ask (grep) -->

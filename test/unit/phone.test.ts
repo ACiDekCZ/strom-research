@@ -228,6 +228,17 @@ test("the phone's name of its browser; the page's language: the phone's, the QR 
     assert.ok(page.includes(said), lang);
     assert.ok(!/Připojit telefon|Connect phone|Telefon verbinden|Połącz telefon/u.test(page), lang);
   }
+  // a phone paired with this page (ph_…) where the gateway is on (spec 094 K3.10, U20): its photos sent, then paired
+  // again by the app's item — said only there; off, the page as before
+  const textsOf = (page: string) => JSON.parse(/<script id="texts" type="application\/json">([^<]*)<\/script>/.exec(page)![1]!) as Record<string, string>;
+  for (const [lang, item] of [["cs", "Výzkum → Další → Připojit zařízení"], ["en", "Research → Other actions → Connect a device"], ["de", "Weitere Aktionen → Gerät verbinden"], ["pl", "Więcej → Połącz urządzenie"]] as const) {
+    const on = textsOf(phonePage(lang, "n", { devices: true }));
+    assert.ok(on["moved.title"] && on["moved.sending"]!.includes("{n, plural"), lang);
+    assert.ok(on["moved.done"]!.includes(item), `${lang}: ${on["moved.done"]}`);
+    assert.doesNotMatch(on["moved.done"]!, /\{item\}/u);
+    const off = textsOf(phonePage(lang, "n"));
+    assert.deepEqual(Object.keys(off).filter((k) => k.startsWith("moved.")), [], lang);
+  }
 });
 
 test("the Strom app's item that connects a device, as the app's menu has it: Research → Other actions → Connect a device… in every language", () => {
@@ -325,6 +336,12 @@ test("the phone's page fills its texts as the catalog writes them: a name, a plu
     assert.match(text, expect, `${lang} ${n}: ${text}`);
     assert.doesNotMatch(text, /[{}#]/);
     assert.match(t("gone", { name: "Ж", first: "Ö" }), /Ж[\s\S]*Ö/);
+  }
+  // the page of a phone paired before the gateway (spec 094 K3.10): what is still sent, in each language's plural
+  for (const [lang, n, expect] of [["cs", 3, /^Z telefonu se ještě odesílají 3 fotky\. /u], ["cs", 5, /odesílá 5 fotek\./u], ["en", 1, /^1 photo is still being sent/u], ["pl", 5, /wysyłanych jest jeszcze 5 zdjęć\./u], ["de", 2, /^2 Fotos werden/u]] as const) {
+    const T = JSON.parse(/<script id="texts" type="application\/json">([^<]*)<\/script>/.exec(phonePage(lang, "n", { devices: true }))![1]!) as Record<string, string>;
+    const t = new Function("T", "LANG", "plurals", `${code}; return t;`)(T, lang, new Intl.PluralRules(lang)) as (k: string, v?: Record<string, unknown>) => string;
+    assert.match(t("moved.sending", { n }), expect, `${lang} ${n}`);
   }
 });
 

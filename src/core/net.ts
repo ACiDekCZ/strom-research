@@ -1539,8 +1539,8 @@ export function refusedBy(stateDir: string, host: string, status: number, now: (
 }
 
 /**
- * What stopped a range of images the agent's browser saved from an archive's viewer (strom media save --images; spec
- * 132): its check whether a person is there, a login, a refusal (401/403), slow down (429), busy (503) — counted as a
+ * What stopped the agent's browser saving images from an archive's pages (strom media save, its batches): its check
+ * whether a person is there, a login, a refusal (401/403), slow down (429), busy (503) — counted as a
  * refusal of strom: the host left alone as refusedBy leaves it (401/403 a day, the rest an hour), nothing goes there
  * meanwhile, through the agent's browser either. What it says, with until when.
  */

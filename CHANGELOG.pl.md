@@ -5,6 +5,63 @@
 Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia instalacji są na
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases) (po angielsku).
 
+## 1.40.0
+
+*2.12.2026 · współpracuje z aplikacją Strom 3.35.0.*
+
+- **Domy i dziennik:** `strom diary` mówi też o domach: przy każdej sesji domy, nad którymi pracowała, i co o nich
+  zapisała, przy każdym dniu jego domy w liczbach i w zdaniach o tym, co znaleziono; wyszukiwanie w dzienniku znajduje
+  dom po numerze, nazwie, miejscowości i pozycjach. Wygląd domu, o który poproszono po jego historii, też jest zaraz na
+  kolejce, w miejscu historii. Adres z aplikacji Strom „dom nr 31”, „No 31” lub „№ 31” to dom 31, nigdy osobny dom obok
+  niego. Lista domów podaje przy każdym domu stan opowieści i wyglądu – zatwierdzone, szkic, nieznane albo zadanie w
+  drodze – dla aplikacji Strom (także `strom house list --json`). Wynik sesji w dzienniku to to, co mówią jej
+  wyszukiwania, dodane osoby osobno: „Dodane do drzewa: …”.
+- **Aplikacja Strom i urządzenia:** telefon lub tablet połączony przez aplikację Strom pracuje z domami i odkłada
+  zadanie, rezygnuje z niego albo je przywraca, tak jak komputer; przebieg można zakończyć od razu – agent zapisuje, co
+  znalazł – z obu, nie tylko po jego zadaniu. Telefon sparowany przez starą stronę telefonu wysyła zdjęcia, które ma, i
+  przechodzi do aplikacji Strom, której kopia dla urządzeń odnawia się zaraz po wydaniu nowej aplikacji Strom. Most
+  badania (`strom live`) w spoczynku prawie nie obciąża komputera i sam kończy po 2 godzinach bez pracy
+  (`live.idleMinutes`, domyślnie 120); zadanie zapisane chwilę po commicie i decyzje o ustaleniach kontroli drzewa
+  aplikacja pokazuje od razu. „Zweryfikuj dane” czyta też imię i nazwisko osoby, z wpisem urodzenia lub chrztu, a
+  poproszone ponownie bez nowych źródeł niczego nie zakłada (`strom verify facts --again` czyta je ponownie).
+- **Rodowód osoby w pliku:** `strom export gedcom --person <kto> --out <plik>` zapisuje wycinek „Rodowodu osoby”
+  aplikacji Strom – przodków, potomków, rodzeństwo, potomków przodków do `--depth`, partnerów – otwarty na osobie, poza
+  badaniem i z niczym z niego niezwiązany; żyjący chronieni, `--for-self` zachowuje gospodarstwo osoby w całości.
+  `--living omit` (także ustawienie `gedcom.living omit`) pomija żyjących całkowicie, jak „Pomiń żyjących” w aplikacji
+  Strom; eksport mówi, ilu żyjących zawiera każdy plik i w jaki sposób.
+- **Skany zapisywane ręcznie:** gdy skany czekają na ręczne zapisanie, strom podaje jeden krok, po którym agent
+  zapisałby je sam (rozszerzenie przeglądarki, uprawnienie albo inny agent), w Co czeka, `strom doctor` i aplikacji
+  Strom; zakresu skanów przez przeglądarkę agenta już nie ma: skany zapisują partie. Gdzie archiwum oferuje całą księgę
+  naraz (jeden ZIP, po zalogowaniu), `strom task books`, Co czeka i aplikacja Strom mówią, jak ją zdobyć; czy księgę
+  można pobrać w całości, przełącza tylko człowiek (`strom task books whole`), a jej ZIP zapisany w folderze księgi we
+  wspólnej skrzynce jest bezpiecznie rozpakowywany. W Windows strom bierze to, co przeglądarka zapisała, z folderu
+  Pobrane wskazanego przez system; `browser.downloads` ustawia tylko człowiek.
+- **Skany zbyt słabe do odczytu:** gdy kopia skanu jest zbyt słaba, by odczytać wpis, agent sam przybliża wpis w swojej
+  przeglądarce i zapisuje tylko tę część, ostrą jak skan archiwum (`strom media save --crop`), zanim poprosi o
+  ostrzejszy skan. Czekanie na skany, które badanie już ma, czeka na ich ostrzejszą kopię i budzi je nowa kopia lub jej
+  część – ze wspólnej skrzynki, z aplikacji Strom albo z przeglądarki agenta; zadania, które starsza wersja zostawiła
+  wiszące, naprawiają się raz same, po kopii zapasowej. W nazwie pliku liczba taka sama we wszystkich nazwach folderu
+  (sygnatura, numer inwentarza, lata) nigdy nie jest numerem skanu, a pierwszeństwo ma licznik z zerami na końcu:
+  `…_sign_323_inv_…_1784_…_0297.jpg` to skan 297.
+- **Pomoc Stromu w rozmowie:** `strom ask` otwiera rozmowę z własnym agentem, który odpowiada na pytania o Strom z
+  dokumentacji, którą strom niesie, z pomocy poleceń, ze stanu drzewa i z kodu zainstalowanej wersji – i niczego nie
+  zmienia. Błąd bez własnej drogi dalej proponuje `strom ask --error <kod>`; `strom doc <kod>` mówi, co znaczy
+  komunikat, co zrobić i jakie zasady go dotyczą.
+- **Archiwa:** archiwa państwa czeskiego i słowackiego na gov.cz każde osobno – wpis jednego archiwum nigdy nie zawiera
+  ksiąg innego. Strony Martin-Opitz-Bibliothek otwierane są po jednej i powoli, jak prosi jej odpowiedź z 30 listopada,
+  a odpowiedź jest cytowana ze stałym odnośnikiem. ARchiv ONline Archiwów Wschodnioczeskich według jego odpowiedzi z 1
+  grudnia: księga pobierana jest w całości, gdzie się da, a każdy cytat podaje sygnaturę, która zostaje, nawet gdy
+  zmienią się jego odnośniki.
+- **Drobiazgi:** polecenie uruchomione przez sesję (`$ strom …`) jest w postępie przebiegu pokolorowane w całości;
+  `strom config get` podaje liczby, które oznacza automatyczne tempo („auto (5 120 20 180)”); `strom update` mówi o
+  trwającej pracy słowami; `strom doctor` mówi, czy wtyczka przeglądarki Codexa ma w terminalu swoją umiejętność; po
+  niemiecku historia domów to „Hausgeschichte”, jak w aplikacji Strom; most mówi, kiedy zaczęła się sesja, w której
+  pracuje przebieg; usunięcie źródła obniża pewność imienia, które niosło tylko ono, a `strom source restore` ją
+  przywraca; komunikat o danych opartych tylko na odczytach innego modelu wymienia je i przegląd do uruchomienia (`strom
+  review P… --reread`) i znika, gdy przejął je drugi odczyt; kolejne `strom demo` proponuje nowszy przykład z
+  internetu; warunek tygodnia subskrypcji pozwala pierwszym sesjom nowego tygodnia zacząć od razu (pierwsze 2 %
+  tygodnia).
+
 ## 1.39.0
 
 *1.12.2026 · współpracuje z aplikacją Strom 3.34.0.*

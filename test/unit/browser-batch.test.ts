@@ -336,7 +336,6 @@ test("K6.2: strom alone decides batch or one at a time — one at a time for ano
     const ns = [40, 41, 42, 43, 44, 45];
     const base = { host: "archive.example", recordset: "B1", ns, session, claude: true, netDir: net, now: START };
     assert.deepEqual(batchChoice(root, { ...base, claude: false }), { batch: false, why: "tool" }, "Codex: one at a time, no error");
-    assert.deepEqual(batchChoice(root, { ...base, full: true }), { batch: false, why: "tool" });
     // a gap between them changes nothing (1130): each image's page is known — the trial first, as for a range
     assert.deepEqual(batchChoice(root, { ...base, ns: [40, 41, 43, 44, 45] }), { batch: false, trial: 1, why: "first" }, "ranges with a gap: no \"not in a row\" any more");
     assert.deepEqual(batchChoice(root, { ...base, ns: [40, 41, 42, 43] }), { batch: false, why: "few" }, `shorter than ${BATCH_MIN}`);

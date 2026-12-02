@@ -6,14 +6,14 @@
 // the caller asks the user (TTY) or fails with NeedsInputError (no TTY).
 
 import path from "node:path";
-import { configDir, defaultHome, expandHome, type Env } from "./paths.ts";
+import { configDir, defaultHome, downloadsFolder, expandHome, type DownloadsFrom, type Env } from "./paths.ts";
 import { canonicalize, readJsonIfExists, writeJson } from "./json.ts";
 import { detectLang, isValidLang } from "./lang.ts";
 import { UsageError } from "./errors.ts";
 import { DEFAULT_AGENT, PROFILES, TIERS, type Tier } from "../agents/profiles.ts";
 import { ALL_EFFORTS, EFFORTS, hasEffort, RECOMMENDED_EFFORT } from "../agents/effort.ts";
 import { EXCERPT_QUALITIES, EXCERPT_SCOPES, EXCERPTS_MAX_MB, OFF_LINE_CHOICES, STRATEGIES, type OffLine, type ExcerptQuality, type ExcerptScope, type Strategy, type TreeConfig } from "./model.ts";
-import { downloadsDir, TILE_WAIT_MAX_S, TILE_WAIT_MIN_S, TILE_WAIT_SUGGESTED_S } from "./browser.ts";
+import { TILE_WAIT_MAX_S, TILE_WAIT_MIN_S, TILE_WAIT_SUGGESTED_S } from "./browser.ts";
 import { acquireLock } from "./lock.ts";
 import { defaultAppUrl, isAppVersion, isStromAppOrigin, STROM_APP_BETA_URL, STROM_APP_URL } from "./stromapp.ts";
 import { updateChannel } from "./update.ts";
@@ -58,7 +58,7 @@ export interface UserConfig {
   agentAsked?: string;
   /** Which GEDCOM files to write: both (default), standard, strom. */
   gedcomFor?: string;
-  /** The protection of the living in a GEDCOM file going out (spec 151): full (default), initials, surname, hidden. */
+  /** The protection of the living in a GEDCOM file going out (spec 151): full (default), initials, surname, hidden, omit. */
   gedcomLiving?: string;
   /** The Strom app version the Strom GEDCOM is for. */
   stromVersion?: string;
@@ -282,14 +282,15 @@ export const DEFAULT_RUN_PARALLEL = 3;
 export const RUN_PARALLEL_MAX = 10;
 
 /**
- * Minutes the bridge (strom live) runs on with nobody asking it, then ends by itself (live.idleMinutes; 0: never — the
- * default since 1.29.0: the bridge only reads, on this computer only, and costs nothing; a value stored stays).
+ * Minutes the bridge (strom live) runs on with nobody asking it and nobody working in the tree, then ends by itself
+ * (live.idleMinutes; 0: never). Two hours by default (K063, B-K046c: a bridge left running costs the computer a little
+ * all the same, its CPU and its memory; 0 the default from 1.29.0 until then); a value stored, 0 too, stays.
  */
-export const DEFAULT_LIVE_IDLE_MINUTES = 0;
+export const DEFAULT_LIVE_IDLE_MINUTES = 120;
 /** The other choice the Strom app offers beside never (/status live.idleChoices): ended after two hours with nobody asking. */
 export const LIVE_IDLE_AFTER_MINUTES = 120;
 /** What the Strom app offers for live.idleMinutes: never by itself, or after two hours (/status live.idleChoices). */
-export const LIVE_IDLE_CHOICES = [DEFAULT_LIVE_IDLE_MINUTES, LIVE_IDLE_AFTER_MINUTES] as const;
+export const LIVE_IDLE_CHOICES = [0, LIVE_IDLE_AFTER_MINUTES] as const;
 /** The most minutes live.idleMinutes takes from the Strom app (POST <token>/live): a week. */
 export const LIVE_IDLE_MAX_MINUTES = 7 * 24 * 60;
 
@@ -383,7 +384,7 @@ export const SETTINGS: SettingDef[] = [
   { key: "books.minTasks", env: "", tree: true, kind: "number", description: `how many tasks a book needs to be offered to download by hand (strom task books, the Strom app's "Speed up by downloading"): default ${BOOKS_MIN_TASKS}, a whole number from 1 to ${BOOKS_MIN_TASKS_MAX}` },
   { key: "queue.suggestPersons", env: "", tree: true, kind: "number", description: `the people of a branch off the lines from which a line is proposed for it (default ${SUGGEST_PERSONS}; again only at twice as many after an answer)` },
   { key: "gedcom.for", env: "STROM_GEDCOM_FOR", tree: true, kind: "choice", choices: ["both", "standard", "strom"], description: "GEDCOM files written: both (default), standard (any program), strom (the Strom app)" },
-  { key: "gedcom.living", env: "STROM_GEDCOM_LIVING", tree: true, kind: "choice", choices: ["full", "initials", "surname", "hidden"], description: "the living in a GEDCOM file going out (strom export gedcom --out, --living without a mode): full (default: all their details), initials (initials and the year of birth), surname (the surname alone), hidden (no name) — not full: strom export gedcom writes a protected output/tree-<mode>.ged beside the full files too (never in the history)" },
+  { key: "gedcom.living", env: "STROM_GEDCOM_LIVING", tree: true, kind: "choice", choices: ["full", "initials", "surname", "hidden", "omit"], description: "the living in a GEDCOM file going out (strom export gedcom --out, --living without a mode): full (default: all their details), initials (initials and the year of birth), surname (the surname alone), hidden (no name), omit (not in the file at all) — not full: strom export gedcom writes a protected output/tree-<mode>.ged beside the full files too (never in the history)" },
   { key: "stories", env: "STROM_STORIES", tree: true, kind: "choice", choices: ["yes", "no"], description: "stories of the ancestors for the family, written from the facts: yes (default — strom proposes one once a person's life is told by records), no — the user is told when the research starts and may say no" },
   { key: "stories.sources", env: "STROM_STORIES_SOURCES", tree: true, kind: "choice", choices: ["yes", "no"], description: "before a story is written, a search beyond the registers — newspapers, directories, military, land and court records, graves, the history of the place — so the story can tell more, every word still on a record: yes (default, while stories are on), no (the story from what the research found)" },
   { key: "stories.history", env: "STROM_STORIES_HISTORY", tree: true, kind: "choice", choices: ["yes", "no"], description: "the history of the places (experiments.history) in the stories: the events of their time at the ancestors' places, each with its source, told as the background of the life — never as what the person did: yes (default, while the history is on), no (the stories without it); an approved story is never rewritten for it" },
@@ -449,7 +450,7 @@ export const SETTINGS: SettingDef[] = [
   // Measured and set by strom itself (tune.auto), never typed: shown with their reason; unset returns to the default.
   { key: "reading.batch", env: "", tree: false, kind: "tuned", description: "how many scans are read in one batch (by a delegate, the agent itself, a reader of strom read) and how many views one call of strom media view gives — default about 6 scans, 24 views; strom makes it smaller by itself when the context clears or readers end without a result; strom config unset reading.batch returns to the default" },
   { key: "reading.views", env: "", tree: false, kind: "tuned", description: "after how many views a reader stops and reports (the agent reading itself writes down and goes on) — default about 30; strom makes it smaller by itself from the context it measured; strom config unset reading.views returns to the default" },
-  { key: "live.idleMinutes", env: "", tree: false, kind: "number", description: `minutes the bridge to the Strom app (strom live) runs on while nobody asks it anything and nobody works in the tree, then it ends by itself; 0 (the default): it never ends by itself — only strom live stop (or the Strom app's switch) ends it. A value stored stays; a bridge running takes a new one within a minute` },
+  { key: "live.idleMinutes", env: "", tree: false, kind: "number", description: `minutes the bridge to the Strom app (strom live) runs on while nobody asks it anything and nobody works in the tree, then it ends by itself; ${DEFAULT_LIVE_IDLE_MINUTES} (the default): after two hours; 0: it never ends by itself — only strom live stop (or the Strom app's switch) ends it. A value stored stays; a bridge running takes a new one within a minute` },
   { key: "strom.app.url", env: "STROM_APP_URL", tree: false, kind: "url", description: "another copy of the Strom app to open instead of {appUrl} — e.g. its development (http://127.0.0.1:8080/); installed from a browser, that copy opens as its own app" },
 ];
 
@@ -664,7 +665,7 @@ export function checkValue(def: SettingDef, raw: string, resolvePath: (p: string
       const n = Number(v);
       // the bridge's idle time: whole minutes, 0 for never
       if (def.key === "live.idleMinutes") {
-        if (!v || !Number.isInteger(n) || n < 0) throw new UsageError(`${def.key} is a whole number of minutes, 0 or more`, { hint: `minutes with nobody asking the bridge before it ends; 0 (the default): never by itself — strom config set live.idleMinutes ${LIVE_IDLE_AFTER_MINUTES}` });
+        if (!v || !Number.isInteger(n) || n < 0) throw new UsageError(`${def.key} is a whole number of minutes, 0 or more`, { hint: `minutes with nobody asking the bridge before it ends (${DEFAULT_LIVE_IDLE_MINUTES}, the default: two hours; 0: never by itself) — strom config set live.idleMinutes ${LIVE_IDLE_AFTER_MINUTES}` });
         return n;
       }
       // years either side of an estimated date: its range said for 0 and a word too, as for 31
@@ -969,9 +970,9 @@ export class Settings {
   }
 
   /** The protection of the living in a GEDCOM file going out (spec 151): full unless set. */
-  gedcomLiving(tree?: TreeConfig): "full" | "initials" | "surname" | "hidden" {
+  gedcomLiving(tree?: TreeConfig): "full" | "initials" | "surname" | "hidden" | "omit" {
     const v = String(this.resolve("gedcom.living", tree)?.value ?? "full").toLowerCase();
-    return v === "initials" || v === "surname" || v === "hidden" ? v : "full";
+    return v === "initials" || v === "surname" || v === "hidden" || v === "omit" ? v : "full";
   }
 
   /** Does a connector need the user's consent before it runs? (Off unless they turned it on.) */
@@ -981,7 +982,18 @@ export class Settings {
 
   /** The folder the browser saves downloads into: the setting, else the system's Downloads folder. */
   downloads(): string {
-    return String(this.resolve("browser.downloads")?.value ?? downloadsDir(this.env));
+    return this.downloadsFrom().dir;
+  }
+
+  /**
+   * The downloads folder and who said it: the person's setting (browser.downloads), the environment variable
+   * STROM_BROWSER_DOWNLOADS (env: no setting changes it — the variable is removed where it is set), the system (Windows,
+   * a Linux desktop), else the default.
+   */
+  downloadsFrom(): { dir: string; from: DownloadsFrom } {
+    const set = this.resolve("browser.downloads");
+    if (set === undefined) return downloadsFolder(this.env);
+    return { dir: String(set.value), from: set.source === "env" ? "env" : "setting" };
   }
 
   /** Claude Code sessions strom starts with Remote Control (agent.remote: on). */

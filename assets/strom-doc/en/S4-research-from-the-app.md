@@ -124,7 +124,7 @@ the panel and the overview.
   - a click on a section's heading is a lasting choice (expand / collapse);
   - the choice is kept on this device for all trees, nothing is synchronized. An earlier manual folding of sections
     is taken over once;
-  - **Restore defaults** cancels all choices. Restoring the defaults and hiding a section from its menu can be taken
+  - **Reset to default** cancels all choices. Restoring the defaults and hiding a section from its menu can be taken
     back for a while (**Undo**). When all sections are hidden, the panel says **All sections are hidden.**
 - **Awaiting action collapsed or hidden:**
   - a new item does not expand the section. The heading shows the count and **N new**; highlighted when a decision
@@ -150,7 +150,7 @@ the panel and the overview.
     disappears. **Cost** is off by default ("Cost shows only when switched on."). On a phone **This month** is grey
     ("Not shown on the phone."). **Follow in** can be hidden ("Only while following live."); following then runs in
     the view chosen earlier;
-  - the foot: **Restore defaults** restores the sections' states, the order and **At the top** (cost hidden again),
+  - the foot: **Reset to default** restores the sections' states, the order and **At the top** (cost hidden again),
     without a question, with the notice "Defaults restored" and **Undo** for 8 s; **All following settings ›** opens
     Settings. Hiding a section right in the **Customize panel** window is not announced, hiding it from the
     section's menu is ("Section hidden", **Undo**);
@@ -161,7 +161,7 @@ the panel and the overview.
   (**Progress**); opened from the overview and in **Settings → Following research** it has the note "in the panel:
   Diary (latest changes)". Earlier choices are taken over once: the Diary is hidden only when both **Progress** and
   the former **Research diary** were hidden; when only **Progress** was hidden, the Diary has no choice (expanded);
-  otherwise the choice of **Progress** holds. The row **Research diary** leaves the order. **Restore defaults** also
+  otherwise the choice of **Progress** holds. The row **Research diary** leaves the order. **Reset to default** also
   forgets the Diary's default view ([S4.1.11](#S4.1.11)).
 
 <!-- zdroj: 3.34.0: app:1bbfeb5c src/ui/live-section-prefs.ts PREF_KEYS, DEFAULT_ORDER (diary za changes), completeOrder · src/ui/live-section-edit.ts sectionTitle diary → live.diary.editTitle, sectionAlias onlyInOverview · src/ui/research-overview-ui.ts FOLDED_BY_DEFAULT (queue, knows), offeredKeys · strings.ts live.diary.editTitle, live.onlyInOverview · app:3801a9c2 src/ui/live-section-prefs.ts PREF_KEYS (šest, diary → changes), záznam v3 migratedRecord (changes hidden jen s diary hidden, jinak bez volby; diary z pořadí pryč) · src/ui/live-section-edit.ts sectionTitle changes → live.diary.title, panelNote · app:4c12716c resetLiveSections zapomene diaryDefaultRecord · strings.ts live.diary.title, panelNote · CHANGELOG.cs.md 3.34.0 -->
@@ -365,6 +365,10 @@ carries out. The window does not talk to the research bridge.
   search in the whole research are read by the main window from its bridge and sent to the window. A click on a
   person shows the person in the tree in the main window. A window narrower than 440 px shows the Diary narrow like
   a phone ([S4.1.9](#S4.1.9)).
+- **From app 3.35.0:** in the overview's window each section can also be opened in a separate window
+  ([S4.1.12](#S4.1.12)). The overview window's header has ⧉ with **Remember this window**
+  ([A6.8.5](A6-views.md#A6.8.5)); a remembered overview window comes back to its place after the start. The overview
+  opened in the main window or in a window opens the remembered sections too.
 - **Since:** app 3.28.0; 3.30.0: the small panel next to the window only with **At work**
 
 <!-- zdroj: app:4b1373a7 src/windows/overview-window.ts (research-state bez adresy a tokenu mostu, OVERVIEW_ACTION_IDS, OVERVIEW_ACTIONS_TO_MAIN, 6g) · src/windows/overview-main.ts · src/ui/research-overview-ui.ts OVERVIEW_WINDOW_COLS_MIN 1100, WINDOW_LEFT (working, waiting, directions), overviewMode 'window', overviewWindowButton (jen canOpenWindows, ne sheet), canOpenResearchOverview · index.html html.window-overview (bez ⤡, ×, ⧉, Follow in) · src/windows/window-controls.ts renderMenu (overview: focusOverviewWindow / openInNewWindow) · strings.ts win.overviewHead, overviewOffNote, noResearch, noResearchNote, overviewInWindow, mainClosed · CHANGELOG.cs.md 3.28.0 · spec 079 P3 (K3), ZADANI_DEV §6 · prace/1113-app-okna-prehled (8a7575f0..4387a662) · app:3c2fde77 src/ui/overview-window-view.ts readQueuePage přes akci queue-list do hlavního okna (okno most nevolá) · app:3f9a5ca4 overview-window-view.ts treeVerifyNow (extras.verify), verifyStop → verify-stop, showVerifyBulkDialog → verify-bulk; evidenceHighlightNow (extras.highlight), endEvidenceHighlight → highlight-end, startPersonHighlight quiet · src/ui/research-ui.ts lightsGroup, markOverviewLit (is-lit, aria-current; nic při zavřeném hlavním okně) · research-overview-ui.ts lightsGroup direction (show-in-tree v Teď), changed (showChanged) · research-directions-ui.ts lightsGroup direction (dirShow), direction-found (dirFoundPersons) · strings.ts verify.section, bulkRow, stop, live.showInTree, dirShow, showChanged · spec 079 K3 · prace/1113-app-dorovnani-052-okna (2876d570..27f0bafb) · app:7f307c74 src/overview-columns.ts OVERVIEW_WINDOW_COLS_2 1100, OVERVIEW_WINDOW_COLS_3 1600, OVERVIEW_COLS_HYSTERESIS 24, OVERVIEW_SMALL_COLUMN 0.2, OVERVIEW_COLUMN_MAX 660, partitionContiguous, planOverviewColumns · src/ui/overview-columns-ui.ts (souhrn a pruhy nad sloupci, každý sloupec se posouvá sám, nové rozdělení jen při změně sloupců, sbalení, skrytí, přesunu, Načíst další; lepkavá hlava: pole nebo > 8 řádků; fokus, výběr v poli a oddíl na očích při změně šířky) · e2e/windows-overview-columns.spec.ts · CHANGELOG.cs.md 3.28.0 (e540e4b5) · spec 083 U3 · prace/1113-app-hledani-v-prehledu · 3.30.0: app:965e83f8 src/ui/live-panel-working-only.ts livePanelWorkingOnly (okno Přehledu, isDesktop > 1024 px, ne ukončené), livePanelDrawnSections (jen working), livePanelNothingAtWork · src/ui/research-ui.ts (třída working-only, bez štítků waiting a nových změn, bez samoskládání; overviewWindowOpenChanged, placeLivePanel při přechodu 1024 px; openResearchOverview → focusOverviewWindow) · strings.ts live.nothingAtWork · e2e/windows-overview-panel.spec.ts · CHANGELOG.cs.md 3.30.0 „Panel výzkumu vedle okna Přehledu“ · spec 079 U9 (rozhodnutí 27, 16. 11.) · dirigent:test/vysledek-1116-app-079-panel.md · 3.34.0: app:db4f595a src/ui/research-ui.ts overviewWindowOpenChanged → diaryHandover, diaryViewHandover (extras.diary), src/ui/overview-window-view.ts applyDiaryHandover, applyDiaryViewHandover, setDiaryRemote diary-read · e2e/research-diary.spec.ts „⧉ takes the day…“ · app:28b9dd11 (období a filtry do okna), 258353f8 (hledání v celém výzkumu přes hlavní okno), d1bec16e (log-read), 4a0a3d93 (pod 440 px úzký) · src/ui/research-diary-ui.ts diaryViewHandover (view, toggled, allShown, expanded, lineFilter, kinds, place, person) -->
@@ -490,11 +494,23 @@ separately. Each run can be followed and stopped on its own.
   - other windows of the tree ([S4.1.7](#S4.1.7)) follow the same run as the main window.
 - **Phone:** the blocks and states are the same, without **Stop**, **Finish and stop** and the choice of the followed
   run; the pill only says which run is followed, and only the people of the followed run are marked.
+- **From app 3.35.0** (with research 1.40.0) a run has the button **End now** (“The agent writes up what it found for
+  the task, and the run ends”) in place of **Finish and stop**, right through the bridge, without a terminal, on
+  a device too ([S5.12](S5-phone.md#S5.12)):
+  - at a working run, a run waiting for the archive browser or a download, and a run that is already to stop after
+    finishing its task; also the single run of the whole queue without blocks;
+  - it asks first: “End the run now?” – “The task in progress stays waiting in the queue.” – **End now** or **Keep
+    running**;
+  - an ending run says where it ends: “Stops after finishing task T0388 (…)” after **Stop**, “Ending now; task T0388
+    (…) stays in the queue” after **End now**. A run that is to stop after its task can still be ended now;
+  - the meaning is that of `strom run stop <run-…> --finish` ([R7.10.2](R7-when-the-agent-works.md#R7.10.2)); with
+    an older research **Finish and stop** through the terminal stays.
 - **Limits:** with an older research or with a single run of the whole queue, **Now** is as before.
 - **Controls:** app: **Research overview → Now**; the pill **Following:** in the tree. Terminal:
   `strom run stop <run-…> [--finish]`.
-- **Since:** app 3.31.0 (research 1.36.0)
+- **Since:** app 3.31.0 (research 1.36.0); **End now** app 3.35.0 (research 1.40.0)
 
+<!-- zdroj: app:a85c48b3 src/ui/research-overview-ui.ts overviewEndNowButton (finishable, finishing+stop), finishRunNow, runEndsOnText · src/research-runs-write.ts · src/research-link.ts run-finish, RUN_FINISH_FEATURE · src/ui/phone-research-ui.ts · strings.ts live.runEndNow, runEndNowHint, runEndNowAsk, runEndNowText, runEndNowKeep, runStopsAfter, runEndsNow · research:fd3172b6 src/core/live.ts POST runs/stop {finish: true} (run.finish) · src/core/liveruns.ts stop, taskText · dirigent:spec/157 K3.3 -->
 <!-- zdroj: 3.32.0: app:f09e9722 src/research-runs-text.ts runsWaitingText (stateAgentsWaitingAny, když některý běh nečeká na limit) · app:4de0835a src/research-runs.ts (run.lines, RUN_ENDED_MS 60 s, orderRuns obecný první a linie v pořadí, runCount, noteEndedRuns jen v paměti) · src/ui/research-overview-ui.ts vykreslení bloku (runStateWorking/Starting/Limit/Archive/Waiting/WaitingUntil/Browser/Download/Finishing/Ended, runBrowserNote, runSkips, runFinishesThen, runEndedText jen limit|error, runAfterStop), overviewRunActions (Ukázat ve stromu; Sledovat tento běh jen ≥ 2 běhy a sledování, ne telefon; Zastavit s run.stop u working|waiting, ne telefon; Dokončit a skončit finish?run= u working a čekání na prohlížeč nebo stahování) · src/ui/live-follow-ui.ts pilulka followRunPill, followRunMenu, followOff · strings.ts live.nowAgents, stateAgents, stateAgentsWaiting, runWhole, run*, followRun* · app:docs/ZADANI_DEV_beh-po-liniich.md §3, §4, §7, Kolo 2 C2 · dirigent:spec/126 K2.1, K2.2, K2.5, prace/1121-app-126-linie, 1122-app-126-kolo2 · research: /status runs[], runsEnded[] (POST runs/stop) -->
 
 <a id="S4.1.9"></a>
@@ -556,8 +572,24 @@ terminal.
 - **Controls:** app: **Research overview → Diary**; in the small panel **Whole diary in the overview ›**; the section
   can be expanded, collapsed, hidden and moved in **Customize panel** ([S4.1.2](#S4.1.2)). Terminal: `strom diary`.
 - **Since:** app 3.34.0, research 1.39.0
+- **From app 3.35.0 (houses, research 1.40.0, [R1.11](R1-research-in-brief.md#R1.11)):**
+  - **What happened** has the part **Houses**: a house's items found in the period together at the house (first the
+    house with the most items), at each its kind (**house number**, **location**, **holder**, **resident**,
+    **event**, **building**, **map**, **reading room only**, **picture**, **field name**), at an event the date before
+    the text, and where it was found; when all of a house's items were found in the same place, it stands once at
+    the house;
+  - **By person** has the group **Houses**: a house's items, searches in vain and waiting tasks of a session about
+    a house, and stories about a house; none of these stands under **No person**;
+  - **Sessions** shows the session's houses and all its house items, also **not known**, **searched** and **by
+    hand**; **What happened** and **By person** only those found. A house is a link to its page (**Open the house:
+    …**); a house the tree does not have in its houses list: "… is not in the houses list of the tree." The town
+    skeleton has no link;
+  - an item's web address (only http and https) opens in a new window;
+  - without research 1.40.0 the Diary shows no houses, otherwise nothing changes.
+- **From app 3.35.0:** an open Diary shows today's work as soon as the research reports a change through the bridge,
+  also without following.
 
-<!-- zdroj: app:1bbfeb5c, db4f595a src/research-diary.ts (DIARY_FEATURE diary, diaryOffered: features, ne ended, ne lostSince, ne agentless, ne inShowcase; diaryDayLabel; noteDiaryLive DIARY_REFRESH_MS 800) · src/ui/research-diary-ui.ts (DIARY_SESSIONS_SHOWN 10, DIARY_SEARCHES_SHOWN 5, LOADING_SHOWN_MS 150, sessionWhat, sessionState, sessionSpan, diaryCountsText, openByDefault, cena topPrefs month.price a ne sheet, Otevřít úkol researchLinkMark('task') ne sheet, diaryWho notInTree) · app:3801a9c2 jeden oddíl Deník (sections.changes → appendOverviewDiarySection jen !fromTree; bez diaryOffered jen Změny; přepínač pohledů segment, šipky/Home/End; Sezení bez vět dne; Změny = Průběh) · src/research-overview-source.ts afterTurnOnKeys (BRIDGE_ONLY_SECTIONS changes) · app:48420a42, a58d8078 src/research-diary-found.ts diaryFound, appendDiaryFound (Nalezeno, Nové osoby, Doplněno u známých osob, Prameny, Vyprávění, Marně se hledalo 2×, Čeká se, Dál, nothingNew + toSessions; seznamy 12/10, údaje 6/5) · app:95755781 appendDiaryByPerson (Osoby, Bez osoby, pořadí, 10 osob, 5 položek; Sezení po dnech) · app:239481ab where z mostu, partneři, awaits, sources/stories ze sezení · app:78a47820 datum údaje v jazyce aplikace · app:9e11b5d3 · app:4a0a3d93, 42f0ef11, affc8741 úzké rozvržení (NARROW_WINDOW 440, telefon list), e2e/research-diary-phone.spec.ts · strings.ts live.diary.*, live.olderInResearch, live.showChanged, live.afterTurnOn · research:6d54d6b5, 04be7cd0 src/core/live.ts GET diary, AGENT_FEATURES diary · e2e/research-diary*.spec.ts · CHANGELOG.cs.md 3.34.0 „Deník výzkumu“ · dirigent:spec/142 příběhy 5 a 6 -->
+<!-- zdroj: app:1bbfeb5c, db4f595a src/research-diary.ts (DIARY_FEATURE diary, diaryOffered: features, ne ended, ne lostSince, ne agentless, ne inShowcase; diaryDayLabel; noteDiaryLive DIARY_REFRESH_MS 800) · src/ui/research-diary-ui.ts (DIARY_SESSIONS_SHOWN 10, DIARY_SEARCHES_SHOWN 5, LOADING_SHOWN_MS 150, sessionWhat, sessionState, sessionSpan, diaryCountsText, openByDefault, cena topPrefs month.price a ne sheet, Otevřít úkol researchLinkMark('task') ne sheet, diaryWho notInTree) · app:3801a9c2 jeden oddíl Deník (sections.changes → appendOverviewDiarySection jen !fromTree; bez diaryOffered jen Změny; přepínač pohledů segment, šipky/Home/End; Sezení bez vět dne; Změny = Průběh) · src/research-overview-source.ts afterTurnOnKeys (BRIDGE_ONLY_SECTIONS changes) · app:48420a42, a58d8078 src/research-diary-found.ts diaryFound, appendDiaryFound (Nalezeno, Nové osoby, Doplněno u známých osob, Prameny, Vyprávění, Marně se hledalo 2×, Čeká se, Dál, nothingNew + toSessions; seznamy 12/10, údaje 6/5) · app:95755781 appendDiaryByPerson (Osoby, Bez osoby, pořadí, 10 osob, 5 položek; Sezení po dnech) · app:239481ab where z mostu, partneři, awaits, sources/stories ze sezení · app:78a47820 datum údaje v jazyce aplikace · app:9e11b5d3 · app:4a0a3d93, 42f0ef11, affc8741 úzké rozvržení (NARROW_WINDOW 440, telefon list), e2e/research-diary-phone.spec.ts · strings.ts live.diary.*, live.olderInResearch, live.showChanged, live.afterTurnOn · research:6d54d6b5, 04be7cd0 src/core/live.ts GET diary, AGENT_FEATURES diary · e2e/research-diary*.spec.ts · CHANGELOG.cs.md 3.34.0 „Deník výzkumu“ · dirigent:spec/142 příběhy 5 a 6 · 3.35.0: app:d02fbce4, 89b28bff src/research-diary-found.ts, src/research-diary.ts, src/ui/research-diary-ui.ts (diary.houses, kind.houses, housesHead, houseKind, houseOpen, houseMissing; Co se stalo a Podle osob jen nalezené, Sezení vše; adresa ↗ v novém okně jen http/https; kostra obce bez odkazu) · 548a4b2e (dnešek znovu po změně přes most i bez sledování) · CHANGELOG.cs.md 3.35.0 · dirigent:spec/145 T11 -->
 
 <a id="S4.1.10"></a>
 ### S4.1.10 Diary: period and filters
@@ -589,8 +621,8 @@ and **Today** when the period does not end today. The filters under it narrow ea
 - **Filters:**
   - direction: the chips **All** and the directions with their numbers (**Diary by direction**), only when there are
     at least two;
-  - kind: **People**, **Sources**, **Stories**, **In vain**, **Waiting** with their numbers; several can be on at
-    once, a kind with nothing is dashed;
+  - kind: **People**, **Houses** (from app 3.35.0, research 1.40.0), **Sources**, **Stories**, **In vain**,
+    **Waiting** with their numbers; several can be on at once, a kind with nothing is dashed;
   - **Archive or place ▾**: a menu **Archives**, **Books** and **Places** (in each at most 30), over 12 items **Find
     in the list** (in the names only);
   - person: the name's menu (right click, long press, Shift+F10, the Menu key) has **Show in the tree** and **Only
@@ -613,11 +645,11 @@ The Diary can be searched in the period shown and in the whole research. The vie
   and diacritics. It marks the matches; the count says "Found n of m". Nothing: "Nothing for “…” in …." with
   **Search the whole research** and **Clear search**.
 - **In the whole research:**
-  - with a research that offers the search ([R1.11](R1-research-in-brief.md#R1.11)): **In the whole research** · N,
-    a row with the kind (person, detail, search, task) and the text; a click opens that day with the same search. At
-    most the 50 newest ("The newest 50 shown; more matched."). A new text is searched again after 0.6 s without
-    typing; a text against the rule: "The whole research is searched for a text of 1–200 characters with a letter or
-    a digit.";
+  - with a research that offers the search ([R1.11](R1-research-in-brief.md#R1.11)): **In the whole research** · N, a
+    row with the kind (person, detail, search, task, from app 3.35.0 also house) and the text; a click opens that day
+    with the same search. At most the 50 newest ("The newest 50 shown; more matched."). A new text is searched again
+    after 0.6 s without typing; a text against the rule: "The whole research is searched for a text of 1–200 characters
+    with a letter or a digit.";
   - else **Search names in the whole research**: **Names in the whole research**, at most 8 people, with the note
     "Only names of people (at most 8); searching details, books and tasks of the whole research is not available
     yet.";
@@ -625,7 +657,7 @@ The Diary can be searched in the period shown and in the whole research. The vie
     ([S4.1.6](#S4.1.6)).
 - **Default view:**
   - without a choice **What happened**, **Day**, no filters;
-  - **Set as default** (only when the view shown is not the default) and **Restore default** (only when the one saved
+  - **Set as default** (only when the view shown is not the default) and **Reset to default** (only when the one saved
     differs from the app's default) are in the period menu and in the section's ⋯. There stands "Default: …" or "The
     view shown is the default: …";
   - saving says "Diary default view saved" with **Undo** for 6 s;
@@ -633,11 +665,51 @@ The Diary can be searched in the period shown and in the whole research. The vie
     direction, the person and the archive or place;
   - it is kept on this device, nothing is synchronised nor goes into the tree. A direction gone from the research and
     a person not in the tree are left out quietly. **Since last followed** without following on this device starts as
-    the day. **Restore defaults** in **Customize panel** ([S4.1.2](#S4.1.2)) forgets the default view.
+    the day. **Reset to default** in **Customize panel** ([S4.1.2](#S4.1.2)) forgets the default view.
 - **Controls:** app: **Research overview → Diary**, the search field; the period menu and the section's ⋯.
 - **Since:** app 3.34.0 (the search in the whole research with research 1.39.0)
 
-<!-- zdroj: app:258353f8, e16d0ea5 src/research-diary-search.ts (askWholeSearch, WHOLE_SEARCH_PAUSE_MS 600, wholeQueryOk, diary.search, jinak people.search nejvýš 8, 400 diary.q) · src/ui/research-diary-ui.ts (noteDiarySearch tokenize, diaryHit, markDiaryHits, viewRows → live.sectionSearchFound) · strings.ts live.diary.searchPlaceholder, searchClose, searchNone, searchWhole, searchWholeNames, searchWholeHead, searchWholeNote, searchWholeFound, searchWholeMore, searchWholeNone, searchWholeLoading, searchWholeBad, matchKind, matchOpen · app:4c12716c src/ui/diary-default.ts (APP_DIARY_DEFAULT found/day/bez filtrů, diaryDefault check line/person, setDiaryDefaultForTree), src/ui/live-section-prefs.ts záznam v3 d, resetLiveSections · strings.ts live.diary.setDefault, restoreDefault, defaultIs, defaultShown, defaultSaved, periodLastDays · src/ui/research-diary-ui.ts showToast(defaultSaved, 6000) · e2e/research-diary-search.spec.ts, e2e/research-diary-default.spec.ts · research:c696ed2e src/core/diarysearch.ts DIARY_SEARCH_MAX 50 · CHANGELOG.cs.md 3.34.0 · dirigent:spec/142 §21, §22 -->
+<!-- zdroj: app:258353f8, e16d0ea5 src/research-diary-search.ts (askWholeSearch, WHOLE_SEARCH_PAUSE_MS 600, wholeQueryOk, diary.search, jinak people.search nejvýš 8, 400 diary.q) · src/ui/research-diary-ui.ts (noteDiarySearch tokenize, diaryHit, markDiaryHits, viewRows → live.sectionSearchFound) · strings.ts live.diary.searchPlaceholder, searchClose, searchNone, searchWhole, searchWholeNames, searchWholeHead, searchWholeNote, searchWholeFound, searchWholeMore, searchWholeNone, searchWholeLoading, searchWholeBad, matchKind, matchOpen · app:4c12716c src/ui/diary-default.ts (APP_DIARY_DEFAULT found/day/bez filtrů, diaryDefault check line/person, setDiaryDefaultForTree), src/ui/live-section-prefs.ts záznam v3 d, resetLiveSections · strings.ts live.diary.setDefault, restoreDefault, defaultIs, defaultShown, defaultSaved, periodLastDays · src/ui/research-diary-ui.ts showToast(defaultSaved, 6000) · e2e/research-diary-search.spec.ts, e2e/research-diary-default.spec.ts · research:c696ed2e src/core/diarysearch.ts DIARY_SEARCH_MAX 50 · CHANGELOG.cs.md 3.34.0 · dirigent:spec/142 §21, §22 · 3.35.0: app:d02fbce4 src/research-diary-search.ts, strings.ts matchKind.house -->
+
+<a id="S4.1.12"></a>
+### S4.1.12 A section of the Research overview in a separate window
+
+On a computer each section of the Research overview except the summary at the top can be opened on its own in
+a window, for example **Diary** or **Awaiting action** beside the tree. A section's window only shows, like the window
+of the whole overview ([S4.1.6](#S4.1.6)): the main window sends it the state, and what is done in the window the main
+window carries out. The window never talks to the research's bridge and writes nothing.
+
+- **Where:** ⧉ **Open in a window** in the section's heading (before ?) and the same item in the section's menu, for
+  the sections **Now**, **Awaiting action**, **Diary**, **Queue**, **Directions** and **What the research knows**. In
+  the overview in the main window and in the overview's window, with following or without it, under the same
+  conditions as the overview's window (a computer, a window wider than 640 px).
+- **The section's window:** at the top the section's name with its count and under it "{tree} · Research overview ·
+  {research}", on the right the section's summary and chips, ⧉ (**Remember this window**,
+  [A6.8.5](A6-views.md#A6.8.5)) and ?. No overview summary, following or ⋯. The section is
+  always unfolded, even when it is folded or hidden in **Customize panel** ([S4.1.2](#S4.1.2)). An empty section says
+  so ("Nothing is in the queue.", "No conflict, hypothesis or house yet.").
+- **Actions and data:** as in the overview's window: **Diary** takes its day and view along when it opens; the main
+  window reads further days, the pages of **Queue** and searches from its bridge.
+- **In the section's place** in the overview (in the main window and in the overview's window) a row stays:
+  "{section} is in a separate window · click brings it to the front". A section hidden meanwhile has no row; the window
+  stays.
+- **One window per section:** a second ⧉ at the same section and a click on the row only bring the window to the
+  front. Different sections can be in windows at the same time.
+- **Closing the window** returns the section to its place in the overview (it lights up for a moment) with its state.
+- **Size and place:** 480 × 800 px beside the window it was opened from, each further one shifted by 32 px; or the
+  place where the window of the same section last stood when closed on this device, when it lies wholly on the
+  screen. A remembered section window ([A6.8.5](A6-views.md#A6.8.5)) opens at the remembered place and comes back
+  with the Research overview and after the start.
+- **The main window:** reloading (F5) and closing behave as for the overview's window: after a reload the sections'
+  windows stay and get the state again; after closing they show the last state with **Open Strom**
+  ([A6.8.2](A6-views.md#A6.8.2)). A window the browser blocked the app reports with **Try again**.
+- **Limits:** the small research panel, a phone and a tablet do not offer sections in a window. The summary at the top
+  (state, last 24 h, this month) does not go into a window. A hidden section does not open in a window.
+- **Controls:** app: Research overview → the section's heading → ⧉ **Open in a window**, or the section's menu → **Open
+  in a window**; the row "… is in a separate window".
+- **Since:** app 3.35.0
+
+<!-- zdroj: app:90fa00df, 16ce8c3a src/ui/research-overview-ui.ts (windowsHere: ne sheet, ne okno sekce, canOpenWindows; sectionAwayRow, overviewSectionHead, appendEmptySection) · src/ui/live-section-edit-ui.ts (položka Otevřít v okně v nabídce sekce) · src/ui/live-section-edit.ts sectionTitle overview · src/windows/overview-window.ts openSectionWindow, focusSectionWindow, sectionWindowsOpen · src/windows/overview-main.ts sectionWindowKeys, sectionsChanged · src/windows/section-window-place.ts SECTION_WINDOW_SIZE 480 × 800, SECTION_BOUNDS_KEY · strings.ts win.sectionOpen, sectionAway, sectionWindowTitle, sectionHeadSub, live.queueEmptyWindow, knowsEmptyWindow · e2e/windows-section.spec.ts · CHANGELOG.cs.md 3.35.0 „Přehled výzkumu“ · dirigent:spec/161 K1.1–K1.8, P2 · prace/1202-app-161-sekce-okno -->
 
 <a id="S4.2"></a>
 ## S4.2 The queue in the app
@@ -655,6 +727,15 @@ The app shows the beginning of the research's queue in the order in which the ag
     agent states**). The rules are in [R2.3](R2-lines-and-queue.md#R2.3).
   - Task menu **Task options**: **Park** and **Drop**; for a parked task **Resume**. Each of them opens the research's
     terminal and is confirmed there ([S4.5](#S4.5)).
+  - **From app 3.35.0** (with research 1.40.0) **Park**, **Drop** and **Resume** write the task right through the
+    bridge, without a terminal, on a device too ([S5.12](S5-phone.md#S5.12)); the same as `strom task park`, `drop`
+    and `wake`, with the reason in the research's language, parked without a date
+    ([R6.7.2](R6-awaiting-action.md#R6.7.2)). Then the notice **Set aside**, **Dropped from the queue** or **Back in
+    the queue** with **Undo** (resumes it, or parks it again). A refusal says at the task: "The agent is working on
+    this task now; it cannot be set aside or dropped until it finishes.", "The task is no longer where it was; the
+    queue shows how it stands now.", or at a task parked for a decision about an archive "Set aside for a decision
+    about an archive: it comes back with that decision, on the computer with the research." A task waiting for
+    a person's answer comes back by the answer in **Awaiting action**.
 - **Controls:** app: the panel, section **Up next**; **Research overview**, section **Queue**; at a task **⋯**.
 - **Since:** app 3.5.0. Notes at tasks outside the directions from 3.21.0 (research 1.25.0).
 - **From app 3.22.0:** with research 1.26.0 each task has a line saying why it stands where it stands
@@ -693,6 +774,7 @@ The app shows the beginning of the research's queue in the order in which the ag
   and local history stay with the run of the whole queue.
   On a phone the **Queue** is the same.
 
+<!-- zdroj: app:a85c48b3 src/ui/research-offline-ui.ts changeTaskState, taskStateRefusedText (queue.doing, queue.state, queue.none, queue.permission), taskStateOffered · src/research-directions-write.ts QUEUE_STATE_FEATURE · strings.ts live.taskStateToast, taskStateDoing, taskStateWas, taskStatePermission, dirUndo · research:fd3172b6 src/core/live.ts queueWrite {do: park|drop|wake} · dirigent:spec/157 K1.4 -->
 <!-- zdroj: app:v3.21.2 src/ui/research-ui.ts:308 queueNoteText, :3373 appendQueueSection · research-overview-ui.ts:311 (20) · strings.ts research.queue, research.park/drop/wake, research.queueMore, research.queueOffLast, research.queueOffNever, research.queueHelps · HEAD src/research-queue-pages.ts:19 QUEUE_PAGE, :28 QUEUE_ROWS_CAP · src/ui/research-ui.ts:3884 taskDoNext/taskDoLast · strings.ts live.taskDoing, live.queueLoadMore, live.queueCapNote, live.branchQueueChip, live.branchQueueChipClear · 3.27.0: app 2ee3718d (queue[].kind ze /status i ze stránek fronty, jiná hodnota zahozena) strings.ts live.queueKind · research 5f48cdaf src/core/queue.ts RUN_TURNS, runOrder (most /status queue[], GET /queue, menu před strom run), kind story|history · 3.28.0: app 4ad34832 src/ui/research-ui.ts appendQueueSection (counted: queueTitleCount místo summary, když je pole nebo akce záhlaví) · spec 052 · 3.31.0 spec 127: app:f89b5166 src/research-holds.ts heldByText, archiveHeldText, queueHoldText (linie vynechána), src/ui/research-ui.ts queueHoldNote · strings.ts live.heldByTask, archiveHeld, archiveHolderOther, archiveHolderFetch, archiveHolderOwn, archiveHolderSession, archiveHeldWaiting · app:docs/ZADANI_VYZKUM_rezervace.md Odpověď aplikace -->
 
 <a id="S4.2.1"></a>
@@ -1327,6 +1409,11 @@ counted among the items.
     (of these parked), **Folder**, **Access**;
   - books beyond the list only as a count: "and N more books are in the research" (the whole list in the terminal,
     `strom task books`).
+  - **from app 3.35.0** a book's row says how to download it: "Download: whole book at once · ZIP · after signing in"
+    or "Download: image by image" ([R6.8.1](R6-awaiting-action.md#R6.8.1)). At an archive that offers the whole
+    book, the details have the row **Whole book**: "can be downloaded" / "cannot be downloaded", with "(as the
+    archive's terms say)" when a person has set nothing, and **Settings…**, which opens the group **Books**
+    ([S4.4.6](#S4.4.6)).
 - **Limits:**
   - only with the kind chip **All** and **Images**; with a search only books whose title or archive matches;
   - an empty subsection is not shown. It shows also when nothing waits (under the empty section);
@@ -1348,18 +1435,38 @@ through the bridge into the research, so they hold just as in the terminal.
 - **The group Books** (after **Reading documents**, collapsed with the summary "from 5 tasks · no preference"):
   - **Book offered from this many tasks**: a whole number from 1 to 999. It is saved on leaving the field or with
     Enter. Another value shows "A whole number from 1 to 999." and nothing is sent; an empty field returns the saved
-    value. The default value has "(default)", the link **Restore default (5)** returns it;
+    value. The default value has "(default)", the link **Reset to default (5)** returns it;
   - **Downloaded book first** (a switch): after a task of a book that is on disk the queue takes the next task of the
     same book, at most 5 sessions in a row ([R2.2.4](R2-lines-and-queue.md#R2.2.4)).
 - **Writing:** right after a change "Saving to the research…", then "The research confirmed. Also applies to changes
   in the terminal." A busy research: "The research is busy right now; nothing changed." and **Try again**. Without
   the bridge the group is dimmed. A change from the terminal redraws the dialog, but not the field being typed into.
+- **Whole book to download** (from app 3.35.0 with research 1.40.0): at each archive whose terms offer the whole
+  book at once ([R6.8.5](R6-awaiting-action.md#R6.8.5)), the choice **Yes** | **No** | **As the archive's terms
+  say**. The description: "The archive's terms offer the whole book at once. When the account at the archive cannot
+  do that yet, 'No' makes the instructions of its books say image by image. Applies to every book of the archive on
+  this computer."
+  - under the choice the archive's terms ("The archive offers the whole book at once (one ZIP file, after signing
+    in).") and when and where the choice was set ("Set on {date} in the app." or "in the terminal");
+  - it is written only by a person's choice (a click, or the arrows inside the choice);
+  - when waiting tasks of the archive say the other way of downloading: "2 waiting tasks of the archive say the other
+    way of downloading." and **Fix the archive's tasks (2)**. It opens the preview **What changes · 2 tasks** with the
+    columns **Now** and **After the fix** ("whole book at once" or "image by image: …"), the tasks that stay as they
+    are apart (**What remains**), and the sentence "The task's own text stays under the new line; the fix can be
+    undone." **Fix (2)** writes it ("Fixed: 2 tasks"); when the tasks changed meanwhile, the preview is loaded again
+    and says so. Then **Undo the fix (N)** ("The fix was undone."; a task that changed since the fix stays as it is);
+  - Escape or **Cancel** closes the preview without writing; during "Saving to the research…" the buttons are
+    unavailable;
+  - only on the computer with the research: a device has neither the switch nor the fix.
 - **Limits:** only with a research that sends books; not in a Strom archive or a research waiting for an agent. When
-  the research meanwhile switches to a Strom archive, the group disappears.
+  the research meanwhile switches to a Strom archive, the group disappears. **Whole book to download** only with
+  a research that knows the switch; otherwise nothing new is shown.
 - **Controls:** app: **Research → Other actions → Research for this tree… → Books**, or **Settings…** in **Faster by
-  downloading** ([S4.4.5](#S4.4.5)). Terminal: [R6.8.3](R6-awaiting-action.md#R6.8.3).
-- **Since:** research 1.35.0, app 3.30.0
+  downloading** ([S4.4.5](#S4.4.5)). Terminal: [R6.8.3](R6-awaiting-action.md#R6.8.3),
+  [R6.8.5](R6-awaiting-action.md#R6.8.5).
+- **Since:** research 1.35.0, app 3.30.0; **Whole book to download** research 1.40.0, app 3.35.0
 
+<!-- zdroj: app:d3347e3f, 9e638576 src/ui/research-tree-settings-ui.ts (Celá kniha ke stažení, náhled opravy, Escape/Zrušit, razítko, Vrátit opravu), src/ui/books-setting-view.ts (segment, šipky), src/research-link.ts POST books/whole, books/fix, src/history-bridge.ts (books/whole a books/fix jen počítač), src/ui/research-overview-ui.ts (Stažení: …, Celá kniha) · strings.ts researchTree.whole.* (title, desc, yes, no, byTerms, terms, own, fixHint, fix, undo, changes, toWhole, toImages, now, after, remains, note, confirm, fixed, undone, undoChanged, changed), live.books.get, detailWhole, wholeHave · CHANGELOG.cs.md 3.35.0 „Celá kniha archivu“ -->
 <!-- zdroj: app:224a1358 src/ui/books-setting-view.ts (pole, (výchozí), Vrátit výchozí, přepínač) · src/ui/research-tree-settings-ui.ts showResearchTreeSettings group books, booksBody, překreslení mimo fokus · src/research-link.ts booksSettings, POST books (400 books.body, 409 directions.archive → skupina zmizí, 503 research.busy) · strings.ts researchTree.booksGroup, booksSum, minTasks*, sameBook*, resetDefault, booksOk, booksBusyErr, booksRetry · research:b1749433 src/core/live.ts POST /books · ZADANI_DEV_knihy-ukolu.md §4 -->
 
 <a id="S4.4.7"></a>

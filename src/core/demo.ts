@@ -99,17 +99,21 @@ export function demoFiles(base: string, lang: DemoLang, version: string): { pack
 /** A version as the web's VERSION file says it: only what a version is (no path, nothing else). */
 const VERSION_SAID = /^[0-9A-Za-z][0-9A-Za-z.+-]{0,39}$/u;
 
-/** How a sample is fetched: an address of the web (https:, http: of this computer in a test) or a folder (file:). */
-export type Fetch = (url: string, maxBytes: number) => Promise<Buffer>;
+/**
+ * How a sample is fetched: an address of the web (https:, http: of this computer in a test) or a folder (file:); a
+ * signal given ends the asking early (its connection closed, nothing left open to hold the process).
+ */
+export type Fetch = (url: string, maxBytes: number, signal?: AbortSignal) => Promise<Buffer>;
 
-/** Fetch a file of the web (or file://): at most maxBytes, within a minute. */
-export async function fetchFile(url: string, maxBytes: number): Promise<Buffer> {
+/** Fetch a file of the web (or file://): at most maxBytes, within a minute — or until the signal given ends it. */
+export async function fetchFile(url: string, maxBytes: number, signal?: AbortSignal): Promise<Buffer> {
   if (url.startsWith("file://")) {
     const file = new URL(url);
     if (fs.statSync(file).size > maxBytes) throw new Error(`${url} is larger than a sample`);
     return fs.readFileSync(file);
   }
-  const res = await fetch(url, { signal: AbortSignal.timeout(60_000), redirect: "follow" });
+  const minute = AbortSignal.timeout(60_000);
+  const res = await fetch(url, { signal: signal ? AbortSignal.any([minute, signal]) : minute, redirect: "follow" });
   if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
   const length = Number(res.headers.get("content-length") ?? 0);
   if (length > maxBytes) throw new Error(`${url} is larger than a sample`);
@@ -153,6 +157,89 @@ export async function downloadDemo(base: string, lang: DemoLang, get: Fetch = fe
   const file = path.join(tmp, path.basename(demoFiles(base, lang, version).package));
   fs.writeFileSync(file, pkg);
   return { version, file, dir: tmp, bytes: pkg.length };
+}
+
+/** What the samples here are, by language: their versions as the web said them when downloaded (<root>/versions.json). */
+const VERSIONS_FILE = "versions.json";
+
+/** The version of the sample of a language here, as the web said it when it was downloaded; undefined: not known (a sample of before). */
+export function demoVersionHere(env: Env, lang: DemoLang): string | undefined {
+  try {
+    const v = (JSON.parse(fs.readFileSync(path.join(demoPaths(env).root, VERSIONS_FILE), "utf8")) as Record<string, unknown>)[lang];
+    return typeof v === "string" && VERSION_SAID.test(v) ? v : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The version of the sample of a language put in place noted (written whole; a failure leaves it not known). */
+export function noteDemoVersion(env: Env, lang: DemoLang, version: string): void {
+  const file = path.join(demoPaths(env).root, VERSIONS_FILE);
+  let all: Record<string, unknown> = {};
+  try {
+    all = JSON.parse(fs.readFileSync(file, "utf8")) as Record<string, unknown>;
+    if (!all || typeof all !== "object" || Array.isArray(all)) all = {};
+  } catch {
+    // none yet
+  }
+  all[lang] = version;
+  try {
+    fs.writeFileSync(`${file}.tmp`, JSON.stringify(all, null, 2) + "\n");
+    fs.renameSync(`${file}.tmp`, file);
+  } catch {
+    // not noted: the next strom demo offers the web's sample as one of a version not known
+  }
+}
+
+/** How long the web is asked for the version of its sample when one is already here: the sample opens either way. */
+const VERSION_ASK_MS = 5_000;
+
+/**
+ * The version of the sample of a language on the web (its VERSION file), asked for at most a few seconds — undefined
+ * when the web is not reached or says no version: nothing is said of it then. A web that takes the connection and
+ * never answers: the asking is ended at the time (its connection closed), so strom demo ends then too, not a minute on.
+ */
+export async function demoVersionOnWeb(base: string, lang: DemoLang, get: Fetch = fetchFile, askMs = VERSION_ASK_MS): Promise<string | undefined> {
+  const dir = `${base.replace(/\/+$/u, "")}/${lang}`;
+  const ask = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    // the race too: a way of fetching that does not heed the signal still gives no answer past the time
+    const late = new Promise<undefined>((resolve) => {
+      timer = setTimeout(() => {
+        ask.abort(new Error(`${dir}/VERSION not answered in time`));
+        resolve(undefined);
+      }, askMs);
+      timer.unref?.();
+    });
+    const asked = get(`${dir}/VERSION`, 1024, ask.signal).then((b) => b.toString("utf8").split(/\r?\n/u)[0]!.trim());
+    asked.catch(() => undefined);
+    const said = await Promise.race([asked, late]);
+    return said && VERSION_SAID.test(said) ? said : undefined;
+  } catch {
+    return undefined;
+  } finally {
+    if (timer) clearTimeout(timer);
+    // whatever is still asked of the web ends here
+    if (!ask.signal.aborted) ask.abort(new Error("asked no more"));
+  }
+}
+
+/**
+ * Whether the web's sample is newer than the one here: versions of numbers compared part by part (1.10 after 1.9);
+ * any other the same only when written the same; the one here not known — the web's is offered.
+ */
+export function demoNewer(web: string, here: string | undefined): boolean {
+  if (here === undefined) return true;
+  const nums = (v: string) => (/^\d+(\.\d+)*$/u.test(v) ? v.split(".").map(Number) : undefined);
+  const a = nums(web);
+  const b = nums(here);
+  if (!a || !b) return web !== here;
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const d = (a[i] ?? 0) - (b[i] ?? 0);
+    if (d) return d > 0;
+  }
+  return false;
 }
 
 /**

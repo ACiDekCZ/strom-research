@@ -96,8 +96,9 @@ test("a hook is the user's: an agent neither turns it on nor off; a broken hook 
   // broken: its program is gone — the research goes on
   fs.rmSync(path.join(w.hook, "hook.ts"));
   await w.ok(["person", "add", "Marie /Nováková/", "--sex", "F"]);
-  // gone altogether
-  fs.rmSync(w.hook, { recursive: true });
+  // gone altogether — the hook started for Marie may still run in its folder (its cwd), which Windows lets nobody remove
+  // until it ends (EPERM): removed again till it did
+  fs.rmSync(w.hook, { recursive: true, maxRetries: 50, retryDelay: 200 });
   await w.ok(["person", "add", "Anna /Nováková/", "--sex", "F"]);
   w.cleanup();
 });

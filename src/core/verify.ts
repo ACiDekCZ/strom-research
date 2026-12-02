@@ -44,7 +44,7 @@ import { lineMarks } from "./lineages.ts";
 import { lacksImages, ownTurn, runOrder, waitsForDecision } from "./queue.ts";
 import { setsWithImages } from "./mediaindex.ts";
 import { permissionQuestions } from "./archivewait.ts";
-import { factChecked, isCheckedId, isNameId, isVerifyTask, nameChecked, originalCites, searchesRecord, taskItems, TRY_PRIORITY, VERIFY_ASKED, VERIFY_AUTO, VERIFY_BULK, VERIFY_SEARCH, verifiesInTurn, withChecked, type Checked } from "./verifyfacts.ts";
+import { birthOriginals, factChecked, isCheckedId, isNameId, isVerifyTask, NAMED_AT_BIRTH, nameChecked, originalCites, searchesRecord, taskItems, TRY_PRIORITY, VERIFY_ASKED, VERIFY_AUTO, VERIFY_BULK, VERIFY_SEARCH, verifiesInTurn, verifyMark, withChecked, type Checked } from "./verifyfacts.ts";
 import { confirmName, nameUnchanged, namesThePerson, parseNameEid } from "./namestatus.ts";
 
 export { VERIFY_ASKED, VERIFY_AUTO, VERIFY_BULK, VERIFY_SEARCH } from "./verifyfacts.ts";
@@ -63,8 +63,6 @@ export const VERIFY_FILE = "quality/verify.json";
 /** A fact's ID. */
 const FACT_ID = /^E\p{N}{4,}$/u;
 
-/** The kinds of facts whose record names the person as at their birth: the name of their identity is read with them. */
-const NAMED_AT_BIRTH: ReadonlySet<string> = new Set(["BIRT", "CHR", "BAPM"]);
 
 /** The states of a task that still holds its facts. */
 const HOLDING = new Set(["open", "doing", "parked", "waiting"]);
@@ -266,6 +264,17 @@ function takesName(tree: Tree, batch: readonly Pick<Event, "kind" | "citations">
 function birthsAlong(tree: Tree, p: Person, name: Checked): Event[] {
   const cited = new Set(name.citations.map((c) => c.source));
   return p.events.filter((e) => !e.retracted && NAMED_AT_BIRTH.has(e.kind) && !e.confirmed && e.status !== "disproven" && originalCites(tree, e).some((s) => cited.has(s)));
+}
+
+/**
+ * The last verification of what is verified when it is seen already (spec 066 K7.5): its originals cited then cover
+ * those cited now and the value is the same (FactVerified.mark — one verified by a strom before it has none: never
+ * seen). Otherwise undefined.
+ */
+export function seenVerified(tree: Tree, item: Checked): Checked["verified"] {
+  const v = item.verified;
+  if (!v?.mark || v.mark !== verifyMark(item)) return undefined;
+  return covers(v.cites, originalCites(tree, item)) ? v : undefined;
 }
 
 /** A fact as a task lists it: "E0001 BIRT 1820" (a name: "P0012.N NAME"). */
@@ -664,11 +673,32 @@ export interface VerifyRecord {
   page?: string;
 }
 
+/** The last verification of a fact left (spec 066 K7.5): its day, its result and, kept, why. */
+export interface SeenVerification {
+  at: string;
+  result: "proven" | "kept";
+  reason?: string;
+}
+
+/**
+ * A fact of a person's or a family's "verify" not queued (spec 066 K7.5): proven already, or seen — verified against
+ * the same originals, its value the same since. Read again only when the person asks for it (`again`).
+ */
+export interface LeftFact {
+  fact: string;
+  kind: string;
+  why: "proven" | "seen";
+  seen?: SeenVerification;
+  record?: VerifyRecord;
+}
+
 export interface AskResult {
   task: string | null;
   tasks: string[];
   /** with: what it is read together with (spec 066 P5: a name with its birth or baptism, and the other way round). */
   facts: { fact: string; kind: string; how: Kind; record?: VerifyRecord; with?: string }[];
+  /** What is not queued: proven, or seen already (spec 066 K7.5); none with `again` or for one fact named. */
+  left: LeftFact[];
   estimate: Estimate;
 }
 
@@ -686,16 +716,31 @@ interface Asked {
  * baptism of theirs whose original names them (nameAlong) — first, as the app lists it —, and a name asked for alone
  * with that birth or baptism (birthsAlong). Never what a task holds already (`held`).
  */
-function withAlong(tree: Tree, asked: { item: Checked; owner: Person | Family }[], held: (id: string) => boolean): Asked[] {
+function withAlong(tree: Tree, asked: Asked[], held: (id: string) => boolean, left: ReadonlySet<string> = new Set()): Asked[] {
   const out: Asked[] = asked.map((f) => ({ ...f }));
   const ids = new Set(out.map((f) => f.item.id));
   for (const f of [...out]) {
     if (!f.item.name || f.owner.type !== "person") continue;
     for (const e of birthsAlong(tree, f.owner, f.item)) {
-      if (ids.has(e.id) || held(e.id)) continue;
+      if (left.has(e.id) || held(e.id)) continue;
+      const there = out.find((x) => x.item.id === e.id);
+      if (there) {
+        there.with ??= f.item.id;
+        f.with ??= e.id;
+        continue;
+      }
       ids.add(e.id);
       out.push({ item: factChecked(e), owner: f.owner, with: f.item.id });
       f.with ??= e.id;
+    }
+    // a name asked for with its person that cites no original of their birth or baptism (spec 066 K7.1): read with
+    // the one asked for too, the agent cites it first
+    if (!f.with) {
+      const birth = out.find((x) => x.owner === f.owner && x.item.event && NAMED_AT_BIRTH.has(x.item.kind) && originalCites(tree, x.item).length);
+      if (birth) {
+        birth.with ??= f.item.id;
+        f.with = birth.item.id;
+      }
     }
   }
   const names: Asked[] = [];
@@ -731,16 +776,28 @@ function recordOf(tree: Tree, c: Citation | undefined): VerifyRecord | undefined
  * changed: a new task. Anywhere (off the tree, a side branch); the living only with `living`. `dry`: what it would
  * queue and the estimate, nothing written.
  */
-export function verifyAsk(tree: Tree, target: VerifyTarget, opts: { dry?: boolean; living?: boolean } = {}): AskResult {
+export function verifyAsk(tree: Tree, target: VerifyTarget, opts: { dry?: boolean; living?: boolean; again?: boolean } = {}): AskResult {
   if (actsAsArchive(tree)) throw err("nobody researches here: an archive, or a research waiting for its agent", "verify.archive");
   return tree.withTreeLock(() => {
-    const { facts: all } = targetFacts(tree, target);
-    const asked = all.filter(({ item }) => !item.confirmed && item.status !== "disproven");
-    if (!asked.length) throw err("nothing to verify: no fact, or the person confirmed each one", "verify.nothing");
+    const { facts: all, person } = targetFacts(tree, target);
+    const rows: Asked[] = all.filter(({ item }) => !item.confirmed && item.status !== "disproven");
+    // the name of a person's identity asked for with the person (spec 066 K7.1): whenever it is neither confirmed nor
+    // proven, a verification before notwithstanding — read with the entry of their birth or baptism (along), which the
+    // agent cites it to first where it does not yet; no such entry here: the record its citation names looked for
+    if (person) {
+      const name = nameChecked(person);
+      if (name && !name.confirmed && name.status !== "disproven") rows.unshift({ item: name, owner: person, ...(birthOriginals(tree, person).size ? { along: true as const } : {}) });
+    }
+    if (!rows.length) throw err("nothing to verify: no fact, or the person confirmed each one", "verify.nothing");
+    // proven, or seen already (spec 066 K7.5): left unless the person asks to read them again — one fact named is asked for as it is
+    const again = !!opts.again || "fact" in target;
+    const leftWhy = (item: Checked): LeftFact["why"] | undefined => (again ? undefined : item.status === "proven" ? "proven" : seenVerified(tree, item) ? "seen" : undefined);
+    const asked = rows.filter(({ item }) => !leftWhy(item));
+    const leftIds = new Set(rows.filter(({ item }) => leftWhy(item)).map(({ item }) => item.id));
     const held = new Map<string, Task>();
     for (const t of tree.list<Task>("task")) if (HOLDING.has(t.state) && !t.retracted && isVerifyTask(t)) for (const w of t.where) held.set(w, t);
     // what is read together with it (spec 066 P5): a name with its birth or baptism, either way
-    const facts = withAlong(tree, asked, (id) => held.has(id));
+    const facts = withAlong(tree, asked, (id) => held.has(id) || leftIds.has(id), leftIds);
     if (!opts.living) {
       const alive = [...new Set(facts.flatMap((f) => peopleOf(tree, f.owner)))].filter((p) => livingBorn(tree, p) !== undefined);
       if (alive.length)
@@ -753,9 +810,24 @@ export function verifyAsk(tree: Tree, target: VerifyTarget, opts: { dry?: boolea
     // the record each is verified by: the original read, else the citation it is looked for by (the first)
     const listed = facts.map((f) => {
       const h = how(f);
-      const record = recordOf(tree, h === "read" ? (f.item.citations.find((c) => provesIt(tree, c)) ?? f.item.citations[0]) : f.item.citations[0]);
+      // a name read along that cites no original yet: the entry of the birth or baptism it is read in
+      const entry = () => (f.owner.type === "person" ? f.owner.events.filter((e) => !e.retracted && NAMED_AT_BIRTH.has(e.kind)).flatMap((e) => e.citations).find((c) => provesIt(tree, c)) : undefined);
+      const record = recordOf(tree, h === "read" ? (f.item.citations.find((c) => provesIt(tree, c)) ?? (f.item.name ? entry() : undefined) ?? f.item.citations[0]) : f.item.citations[0]);
       return { fact: f.item.id, kind: f.item.kind, how: h, ...(record ? { record } : {}), ...(f.with ? { with: f.with } : {}) };
     });
+    const left: LeftFact[] = rows
+      .filter(({ item }) => leftIds.has(item.id))
+      .map(({ item }) => {
+        const v = item.verified;
+        const record = recordOf(tree, item.citations.find((c) => provesIt(tree, c)) ?? item.citations[0]);
+        return {
+          fact: item.id,
+          kind: item.kind,
+          why: leftWhy(item)!,
+          ...(v ? { seen: { at: v.at.slice(0, 10), result: v.result, ...(v.reason ? { reason: v.reason } : {}) } } : {}),
+          ...(record ? { record } : {}),
+        };
+      });
     const at = now();
     const records = new Map<string, Task>();
     const order: string[] = [];
@@ -828,8 +900,8 @@ export function verifyAsk(tree: Tree, target: VerifyTarget, opts: { dry?: boolea
         targets: [...records.keys(), ...facts.map((f) => f.item.id)].sort(byId),
         summary: `the person asked to verify ${facts.length} facts against their originals: ${[...records.keys()].join(", ")} first in the queue`,
       });
-    if (opts.dry) return { task: null, tasks: [], facts: listed, estimate: est };
-    return { task: order[0] ?? null, tasks: order, facts: listed, estimate: est };
+    if (opts.dry) return { task: null, tasks: [], facts: listed, left, estimate: est };
+    return { task: order[0] ?? null, tasks: order, facts: listed, left, estimate: est };
   });
 }
 
@@ -1154,6 +1226,7 @@ export function verifyFactDone(tree: Tree, ref: string, o: { result: "proven" | 
       ...(task ? { task: task.id } : {}),
       cites,
       ...(readers ? { readers } : {}),
+      mark: verifyMark(item),
     };
     const next = { ...withChecked(owner, item.id, { ...(status ? { status } : {}), verified }), updated: at } as Person | Family;
     const records: (Person | Family | Task)[] = [next];

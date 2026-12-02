@@ -18,11 +18,24 @@ import { assetPath, methodPage, readAsset } from "../core/assets.ts";
 import { langName } from "../core/lang.ts";
 import { placeholders, ui, type UIKey } from "../cli/ui.ts";
 import { VERSION } from "../core/tree.ts";
+import { docPin } from "../core/doc.ts";
+import { codeFolder, helpGuideText } from "../core/helpmode.ts";
 import { gitVersion } from "../core/git.ts";
 import { linuxGitCommand } from "../core/deps.ts";
 import { verifyFast } from "../core/integrity.ts";
 import { currentSession, openSessions } from "../core/session.ts";
 import { readByOtherModels } from "../core/review.ts";
+
+/** At most so many people in the review the hint of a second reading gives (the rest come after). */
+const REREAD_PEOPLE = 8;
+/** At most so many facts the line of the hint names. */
+const REREAD_LISTED = 5;
+
+/** The facts a hint of a second reading names: "E0012, E0040 +3". */
+function rereadList(r: { facts: number; ids: string[] }): string {
+  const shown = r.ids.slice(0, REREAD_LISTED);
+  return `${shown.join(", ")}${r.facts > shown.length ? ` +${r.facts - shown.length}` : ""}`;
+}
 import { liveHolder } from "../core/lock.ts";
 import { isAgent } from "../core/which.ts";
 import { agentsHere } from "../core/apps.ts";
@@ -58,7 +71,11 @@ interface Orientation {
   /** Tell the user once that they can ask about anyone in the tree right in the conversation. */
   ask?: boolean;
   /** Facts that only another model read than the one the user reads with now: offered, never started. */
-  reread?: { facts: number; models: string[]; model: string };
+  /**
+   * Facts resting only on readings by another model than the one the user reads with now: how many, by which models,
+   * the first ones (ids), their people (a couple's fact: its first partner) and the review that proposes them (K065).
+   */
+  reread?: { facts: number; models: string[]; model: string; ids: string[]; people: string[]; command: string };
   /** The scan views were tuned for another agent or model than the research's now: offered again, never started. */
   views?: { now: string; before: string[] };
   /** Questions about the reading of scans waiting for a person (an agent tells the person; it never answers them). */
@@ -136,7 +153,11 @@ function orientation(ctx: Context): Orientation {
   const vision = ctx.settings.models(ctx.settings.agent(tree.config).value, tree.config).vision;
   if (vision) {
     const other = readByOtherModels(tree, vision);
-    if (other.facts) base.reread = { ...other, model: vision };
+    if (other.facts) {
+      const people = [...new Set(other.ids.map((x) => x.person))];
+      // one review for them all (strom review P… P… --reread): at most REREAD_PEOPLE at a time, the rest after
+      base.reread = { facts: other.facts, models: other.models, model: vision, ids: other.ids.map((x) => x.fact), people, command: `strom review ${people.slice(0, REREAD_PEOPLE).join(" ")} --reread` };
+    }
   }
   const views = actsAsArchive(tree) ? undefined : calibrationOffer(ctx.settings, ctx.settings.agent(tree.config).value, tree.config, tree.root);
   if (views) base.views = views;
@@ -256,7 +277,7 @@ register(
               archive ? row(t("ui.o.mode"), t(isArchive(ctx.tree()) ? "ui.o.mode.archive" : "ui.o.mode.waiting")) : undefined,
               o.stories && !archive ? row(t("ui.o.stories"), t(`ui.o.stories.${o.stories}`)) : undefined,
               o.ask && !archive ? row(t("ui.o.ask"), t("ui.o.ask.tell")) : undefined,
-              o.reread && !archive ? row(t("ui.o.reread"), t("ui.o.reread.offer", { n: o.reread.facts, models: o.reread.models.join(", "), model: o.reread.model })) : undefined,
+              o.reread && !archive ? row(t("ui.o.reread"), t("ui.o.reread.offer", { n: o.reread.facts, models: o.reread.models.join(", "), model: o.reread.model, list: rereadList(o.reread), command: o.reread.command })) : undefined,
               // the scan views tuned before for another agent or model: offered again, never run unasked
               o.views && !archive ? row(t("ui.o.views"), t("ui.views.offer", { before: calibrationLabel(o.views.before[0]!, t("ui.settings.model.own")), now: calibrationLabel(o.views.now, t("ui.settings.model.own")) })) : undefined,
               // what only a person decides about reading them: one line, for the agent to tell the person
@@ -287,9 +308,9 @@ register(
     path: ["guide"],
     summary: "How to do research with strom — read this first (for agents)",
     group: "start",
-    description: "With a topic, one page of the method: waiting — a conversation that begins with a task that waits for the user.",
-    args: [{ name: "topic", description: "a page of the method: waiting, core, locate, link, verify, enrich, request, intake, narrate, reading, recording, house" }],
-    examples: ["strom guide", "strom guide waiting"],
+    description: "With a topic, one page of the method: waiting — a conversation that begins with a task that waits for the user; ask — a conversation as Strom's help (strom ask).",
+    args: [{ name: "topic", description: "a page of the method: ask, waiting, core, locate, link, verify, enrich, request, intake, narrate, reading, recording, house" }],
+    examples: ["strom guide", "strom guide waiting", "strom guide ask"],
     run(ctx, { args }) {
       const lang = ctx.hasTree() ? ctx.tree().lang : ctx.settings.home() ? ctx.settings.lang().value : undefined;
       // an archive: what it holds and who switches research on — nothing of an agent's work (Milan's decision, 2026-10-03)
@@ -298,6 +319,13 @@ register(
         return { text: said, data: { guide: said, lang, archive: true } };
       }
       const topic = args[0]?.trim();
+      // Strom's help in a conversation (strom ask, spec 099): what the agent does there, may not, and where the answers are
+      if (topic === "ask") {
+        const pin = docPin();
+        const app = ctx.settings.stromVersion(ctx.hasTree() ? ctx.tree().config : undefined);
+        const text = helpGuideText({ version: VERSION, code: codeFolder(), ...(pin ? { docPin: pin } : {}), ...(app ? { appVersion: app } : {}), ...(lang ? { lang } : {}) }).trim();
+        return { text, data: { guide: text, topic, lang, version: VERSION, code: codeFolder(), ...(pin ? { docPin: pin } : {}), ...(app ? { appVersion: app } : {}) } };
+      }
       if (topic) {
         // census records (spec 106): their page only where the person has them on
         const censusOff = !ctx.settings.census(ctx.hasTree() ? ctx.tree().config : undefined);

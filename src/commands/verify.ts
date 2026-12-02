@@ -67,15 +67,19 @@ register({
     "value is overwritten: the agent ends each fact with strom verify done. --dry-run: what it would queue and the\n" +
     "estimate, nothing written. Someone most likely alive only with --living (the user asked for it). The name of a\n" +
     "person's identity (P….N) is verified as a fact: read along with the person's birth or baptism whose original it\n" +
-    "cites too, else on its own (--fact P….N; facts: with — what each is read together with). --json: each task\n" +
+    "cites too, else on its own (--fact P….N; facts: with — what each is read together with); a person's name is\n" +
+    "asked for with the person whenever it is neither confirmed nor proven. A person's or a family's facts proven\n" +
+    "already, or seen — verified against the same originals, the value the same since — are left (left: fact, kind,\n" +
+    "why proven|seen, seen: at, result, reason) unless --again; one fact named is read as asked. --json: each task\n" +
     "(tasks: task, state wait|asked|images|permission, position in the queue only while it waits there, facts),\n" +
     "nearest to its turn first.",
   args: [{ name: "whom", description: "whom: a person (ID or name), a family (F…), a fact (E…), a person's name (P….N); several at once", variadic: true, unless: ["fact"] }],
   options: [
     { name: "fact", type: "string", value: "<E…|P….N>", multiple: true, description: "one fact, or the name of a person's identity (again for more)" },
     { name: "living", type: "boolean", description: "verify someone most likely alive (born less than 100 years ago) all the same — the user asked for it" },
+    { name: "again", type: "boolean", description: "read again what is proven already or seen (verified against the same originals, unchanged since) — the user asked for it" },
   ],
-  examples: ["strom verify facts P0001", "strom verify facts P0001 --dry-run", "strom verify facts --fact E0001", "strom verify facts --fact P0001.N", "strom verify facts F0001", "strom verify facts P0001 --living"],
+  examples: ["strom verify facts P0001", "strom verify facts P0001 --dry-run", "strom verify facts P0001 --again", "strom verify facts --fact E0001", "strom verify facts --fact P0001.N", "strom verify facts F0001", "strom verify facts P0001 --living"],
   async run(ctx: Context, { args, opts }) {
     const tree = ctx.tree();
     refuse(ctx, tree, "strom verify facts");
@@ -87,21 +91,29 @@ register({
     const out: string[] = [];
     const done: (AskResult & { target: VerifyTarget })[] = [];
     let living = !!opts.living;
+    const again = !!opts.again;
     for (const ref of refs) {
       const { target, name } = targetOf(tree, ref);
       let r: AskResult;
       try {
-        r = verifyAsk(tree, target, { dry, living });
+        r = verifyAsk(tree, target, { dry, living, again });
       } catch (e) {
         // the living are the family's to tell: a person at the terminal is asked; an agent asks the user
         if (!(e instanceof StromError) || e.code !== "verify.living" || living || !ctx.interactive || isAgent(ctx.env) || ctx.yes) throw e;
-        if (!(await ctx.confirm(ui(lang, "ui.review.living", { who: name, years: DEATH_AFTER_YEARS }), false))) return { text: ui(lang, "ui.review.living.no"), data: { tasks: [], facts: [], living: true } };
+        if (!(await ctx.confirm(ui(lang, "ui.review.living", { who: name, years: DEATH_AFTER_YEARS }), false))) return { text: ui(lang, "ui.review.living.no"), data: { tasks: [], facts: [], left: [], living: true } };
         living = true;
-        r = verifyAsk(tree, target, { dry, living });
+        r = verifyAsk(tree, target, { dry, living, again });
       }
       done.push({ ...r, target });
       out.push(ui(lang, dry ? "ui.verify.would" : "ui.verify.queued", { name, n: r.facts.length }));
       for (const f of r.facts) out.push(ui(lang, f.how === "read" ? "ui.verify.how.read" : "ui.verify.how.search", { fact: f.fact, kind: f.kind }));
+      for (const f of r.left)
+        out.push(
+          f.why === "proven"
+            ? ui(lang, "ui.verify.left.proven", { fact: f.fact, kind: f.kind })
+            : ui(lang, f.seen?.result === "proven" ? "ui.verify.left.seenProven" : "ui.verify.left.seenKept", { fact: f.fact, kind: f.kind, day: f.seen?.at ?? "", reason: f.seen?.reason ?? "" }),
+        );
+      if (r.left.length && !again) out.push(ui(lang, "ui.verify.left.again", { cmd: `strom verify facts ${ref} --again` }));
     }
     const sessions = done.reduce((n, r) => n + r.estimate.sessions, 0);
     const usd = done.every((r) => r.estimate.usd !== undefined) ? Math.round(done.reduce((n, r) => n + r.estimate.usd!, 0) * 100) / 100 : undefined;
@@ -120,6 +132,7 @@ register({
         ...(first?.position !== undefined ? { position: first.position } : {}),
         tasks: places,
         facts: done.flatMap((r) => r.facts),
+        left: done.flatMap((r) => r.left),
         estimate,
         targets: done.map((r) => ({ ...r.target, tasks: r.tasks, facts: r.facts.map((f) => f.fact) })),
       },

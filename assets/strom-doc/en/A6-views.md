@@ -356,6 +356,8 @@ The Timeline shows the people of the view as life bars on an axis of years.
   of a mark from the first row does not stand in it but lower, beside the mark.
 - **Since:** timeline app 1.5.0; the history row app 3.19.0, across the whole timeline app 3.31.0; the mark of a
   shared event app 3.28.0
+- **From app 3.35.0:** a click on the life bar, the name or a dot opens the person's detail on the axis; the axis can
+  be zoomed and shows the line of time ([A6.3.4](#A6.3.4)).
 - **From app 3.30.0:** with the **Lineage markers** on ([A6.1.5](#A6.1.5)) a lineage sign in the chosen shape stands
   before the person's name (a person in both lineages two signs, with parents of the same sex 1 and 2); hovering over
   the sign says the lineage in words. The life bar keeps the gender colour and is not tinted. The timeline poster
@@ -453,6 +455,49 @@ on the person's life bar, in the year of the event.
 
 <!-- zdroj: app:967b6b97 src/history.ts computeTimelineHistory (place/local → čáry, rok příchodu moved, year2, source) · src/timeline.ts layoutTimelineLocal, timelineLocalX (LOCAL_CLEAR_PX 10, LOCAL_STEP_PX 11), LOCAL_DENSE_PX_PER_YEAR 1.5, timelineLocalOptionState (off/none), timelineHistoryRow (filtr druhů i na čáry) · src/timeline-chart.ts localSvg (jen screen, tl-loc-box, tl-loc-period, title se zdrojem LOCAL_SOURCE_MAX 60, role img mimo Tab) · src/ui/timeline-history-ui.ts openTimelineHistory, showTimelineLocalSheet · src/settings.ts TimelineHistoryOptions.local (výchozí false) · strings.ts history.timelineOptLocal, timelineOptLocalHint, timelineOptLocalOff, timelineOptLocalNone, timelineLocalAria, timelineLocalSource, openInCard · dirigent:spec/121 K2.1–K2.3 -->
 
+<a id="A6.3.4"></a>
+### A6.3.4 The person's detail on the axis, zoom and the line of time
+
+A click on the life bar, the name or an event's dot opens the person's detail right on the timeline, instead of
+moving the focus. The years of the axis can be zoomed and moved, the line of time shows the year and the age under the
+pointer.
+
+- **Detail on the axis:** the person's row opens with their life at the scale of the axis, on the right a panel (on
+  a phone a sheet). The panel's sections **Chronology** (the family seen from the person: "brother … born", "mother …
+  died"), **Contemporaries in the family** (relatives whose lives met theirs, with **Show them on the axis**),
+  **History during the life** and **Places and houses**; the device remembers the unfolded sections. Actions: **Person
+  page**, **Larger detail**, **Zoom to the life**, **Family on the axis**, **Focus**, **Show in the tree**, **On the
+  map**, in **More actions** also **Search in the research**.
+  - **Focus** and **Family on the axis** show the chip "Focused: …" or "Family: …" with × above the axis; the row of
+    the focused person stays pinned under the ruler of years;
+  - **Larger detail** is a layer over the axis with the portrait and the lineage sign, a house leads to its page,
+    children "4 children ›"; Escape, **← Back to the axis** or × return the axis to the same years and position.
+    **Zoom to the life** in the larger detail closes it and returns to the axis zoomed on the person's life, with the
+    panel open and the person's row in view;
+  - the wheel (and touch) over the larger detail and over the panel scrolls their content; neither the tree nor the
+    axis zooms meanwhile. The larger detail has a single vertical scrollbar;
+  - a living person in a protected view: "Living person: initials and year only.";
+  - Escape or × closes the detail; ↑ and ↓ move to the neighbouring row, Enter or Space opens the detail. A person
+    page opened from the detail returns to the axis as it stood.
+- **Zoom:** − ＋ and **Whole axis** on the bar (on a phone a floating column), Ctrl/⌘ + wheel and a pinch on the
+  touchpad around the pointer, dragging over an empty area, Shift + wheel moves, on a phone two fingers. A double
+  click on the bar or **Zoom to the life** zooms to the person's life. Keys + − 0 ← →. The hint "Zoom: Ctrl + wheel".
+  The zoom stays when the view is switched, not when the tree is switched.
+- **Line of time:** a dashed line under the pointer with the year and the age of each person in it ("about 34" for an
+  estimated birth, † after death). A click on the ruler of years pins a year (at most two, a third replaces the older
+  one); the band between two years "1880 → 1914 · 34 years", the bar "In 1900, 4 of 12 people alive".
+- **Slice of years:** dragging along the ruler over at least 10 whole years shows only those years; Escape cancels it.
+  A movement under 6 px (10 px by touch) is a click.
+- **Poster:** only with a zoomed axis it offers **Span of the axis**: **Whole axis** ("The whole axis of all years;
+  the zoom on the screen stays.") or **Only the slice 1880–1914** ("Only the years 1880–1914, all rows of the
+  scope."). It starts with the whole axis every time and is not remembered.
+- **Hovering** over a row for 300 ms shows the person's card instead of the system tooltip.
+- **Controls:** app: the view **Timeline**; a click on the life bar, the name or a dot; the zoom bar; the ruler of
+  years.
+- **Since:** app 3.35.0
+
+<!-- zdroj: app:a85c48b3 src/ui/timeline-detail-ui.ts (detail na ose, panel, oddíly pamatované zařízením, Větší detail, čipy, HOVER_DELAY 300, přišpendlený řádek) · src/ui/timeline-zoom-ui.ts (přiblížení, čára času, piny, výřez, DRAG_PX_MOUSE 6, DRAG_PX_TOUCH 10) · src/timeline.ts TIMELINE_MIN_SPAN 10 · src/ui/export-image-ui.ts Úsek osy (jen při přiblížení, nepamatuje se) · strings.ts timeline.detail.*, timeline.actions.*, timeline.chips.*, timeline.zoom.*, timeline.time.*, print range.* · CHANGELOG.cs.md 3.35.0 „Časová osa: detail osoby přímo na ose“ · dirigent:spec/128 · app:e96e1d3d src/zoom.ts STANDALONE_VIEW_SELECTOR (.tld, .tl-hover, .tl-fzoom: kolečko detailu nativně), CSS body.tl-big-on .timeline-container overflow-y hidden, runTimelineDetailAction('life') ve velkém detailu closeTimelineBigDetail + zoomTimelineToLife + revealTimelineRow · e2e/timeline-detail-scroll.spec.ts · spec 128 §4 -->
+
 <a id="A6.4"></a>
 ## A6.4 Fan
 
@@ -470,7 +515,7 @@ The Fan shows the central person's ancestors in circular segments, generation by
 - Descendants (shape Two-way): unions in the order of marriages (date of marriage, then the order in the data),
   children by birth. An unknown partner gathers the children without a second parent. A union without children is
   shown only for the central person.
-- **Colours:** **Gender** · **Lines** (the four lines of the grandparents: father's father, father's mother, mother's
+- **Colours:** **Sex** · **Lines** (the four lines of the grandparents: father's father, father's mother, mother's
   father, mother's mother) · **Family lines** ([A4](A4-surnames-and-families.md)).
   - **From app 3.30.0:** **Lines** in the colours of the **Lineage markers** ([A6.1.5](#A6.1.5)): the father's side
     blue (father's father blue, father's mother teal), the mother's side pink (mother's father pink, mother's mother
@@ -490,7 +535,14 @@ The Fan shows the central person's ancestors in circular segments, generation by
   in a deeper generation zooms in further, until the narrowest sector of a person holds one row of a name in the
   smallest font (10 px on a phone): on a phone the names in the outermost ring of 10 generations can be read too. A
   double tap zooms in 2.5× further. The fans on person pages and in saved pages have the same limit.
+- **From app 3.35.0:** a click on a person's sector opens the person's menu (with a mouse at the cursor like the right
+  button, on a touch screen and a phone a bottom sheet): first is **Re-centre** (Enter), then **Person details**,
+  **Person page** and others. The menu's header says the relationship to the central person, the years and the
+  ancestor's number. A click on the centre opens the central person's menu with "Back: {name}" first, when there is
+  somewhere to go back to. Neither a double click nor dragging opens the menu; Esc or a click beside it closes it.
+  Enter on a sector from the keyboard re-centres at once. Up to 3.34.0 a click re-centred straight away.
 
+<!-- zdroj: app:d7cbf1b1 src/ui/fan-view.ts tap → openMenu (context/sheet), menu: recenter (Enter), back u středu, detail, page, rod, first; sub vztah · roky · číslo (spec 158 P2); stisk zavře nabídku (K1.4) · strings.ts fan.recenter, fan.backTo · CHANGELOG.cs.md 3.35.0 „Vějíř“ · dirigent:spec/158 -->
 <!-- zdroj: app:16701971 src/fan-zoom.ts FAN_ZOOM_MAX 8, FAN_DOUBLE_TAP_ZOOM 2.5, fanZoomMax · src/fan-labels.ts fanNameZoomPpu (FAN_ZOOM_FIXED_GENERATIONS, nejhlubší generace s osobou, min písmo fanScreenSizes) · src/ui/fan-view.ts setBounds(b, namePpu) · src/person-page.ts data-fan-zoom-ppu · e2e/fan-zoom-cap.spec.ts · CHANGELOG.md 3.34.0 „Fan“ -->
 <!-- zdroj: app:src/fan-chart.ts FAN_MIN_GENERATIONS, FAN_MAX_GENERATIONS, FAN_DEFAULT_GENERATIONS, parentSlots, repeatOf · strings.ts fan.shapeHalf, fan.shapeFull, fan.shapeTwo, fan.colorGender, fan.colorLine, fan.colorRod, fan.legendRepeats, fan.originPerson, fan.showFirst, fanChart.kekuleHint · settings fanKekule (výchozí false) · spec 029 · CHANGELOG.cs.md 3.20.0 · 3.30.0: app:cecd72a4 src/fan-colors.ts LINE_HUE [258, 232, 352, 5], PARENT_LINE_HUE, DESCENDANT_LINE_HUE 82, parentLineColor, descLineColor (dřív 50/95/215/320, rodiče 70/250, potomci 150) · 3.27.0: app:ad1ca16c src/marriage-order.ts marriageKey (BOUND 0.5, qualifier „<“; bez sňatku min(endDate, narození dětí)), marriageDates, compareMarriages, marriagesInOrder (partneři vedle osoby, značka „1. ∞“) · src/fan-chart.ts familiesOf · CHANGELOG.cs.md 3.27.0 · dirigent:prace/1109-app-tester-vlna1 (T50, T13) -->
 
@@ -584,7 +636,7 @@ page.
   A lower level never overwrites a higher one; only **Save as default** does.
 <!-- zdroj 3.32.0: app:a938802d, bcdcab9e, f229be62 src/fan-chart.ts FAN_PORTRAIT_MIN_PX 32, portraitOf (každý prstenec předků i potomků, dPx < portraitMin → nic, fotka se pak ani nežádá; text výseče jako bez portrétu), opts.portrait jen pro výseče v pohledu, ne chráněná osoba · strings.ts fanLook.portraits, portraitsSub · CHANGELOG.cs.md 3.32.0 · dirigent:spec/118 K2.7, K2.8 -->
 - **Panel footer:** when the appearance differs from the default, "Differs from the default appearance." with **Save
-  as default** ("Saved as the default fan appearance.") and **Back to default**; the button **Appearance** then
+  as default** ("Saved as the default fan appearance.") and **Reset to default**; the button **Appearance** then
   carries a dot. Otherwise "Default appearance · can be changed in Settings"; the link opens Settings at the group
   **Fan**.
 - Another window ([A6.8](#A6.8)) starts from the current appearance of the main window and keeps its changes to
@@ -640,6 +692,11 @@ appearance** with the same options as the panel **Appearance** ([A6.4.2](#A6.4.2
   - **Print / PDF**, **PNG** and **Preview** give only the names that fit at 6 pt. The fan in the gift also has a PNG
     file drawn from that SVG file;
   - the names along the arc in the first three rings are read by older SVG viewers too (SVG 1.1).
+- **From app 3.35.0:** in the shape **Two-way** a partner's band that is horizontal or too narrow for its arc also
+  has a name: along the arc or, after zooming in, along the radius, shortened as in the other sectors. This holds on
+  the screen, in the saved fan and on the poster.
+
+<!-- zdroj 3.35.0: app:3cc07145 src/fan-chart.ts (pás partnera vedle vodorovného nebo úzkého: jméno po oblouku nebo po poloměru, žebříček zkrácení) · CHANGELOG.cs.md 3.35.0 „Vějíř“ -->
 
 <!-- zdroj 3.33.0 SVG: app:a02dcb8a src/fan-chart.ts FAN_SVG_TEXT_FLOOR_PX 1, FanSvgOptions.textFloor (partner row lo), buildFanPosterSvg xlink:href · src/fan-labels.ts fanPrintSizes (min 6 pt), fitBelowMin (BELOW_MIN_STEP 0.9, level ≤ 6 = křestní a iniciála příjmení) · src/ui/export-image-ui.ts buildPosterOutput(look, file) jen u SVG · src/gift-package.ts giftFanPoster textFloor, PNG z téhož SVG (env.png(svg)) · src/__tests__/gift-package.test.ts (10 prstenců, 2046 výsečí se jménem) · CHANGELOG.cs.md 3.33.0 Opravy · dirigent:prace/1129-app-vejir-svg-jmena -->
 
@@ -2127,6 +2184,10 @@ from it.
   window's strip says how the window follows, instead of "Read-only · the main window is following research"
   ([S4.1.7](S4-research-from-the-app.md#S4.1.7)). The Table in a window shows the research as in the main window
   ([A6.7.18](#A6.7.18)).
+- **From app 3.35.0:** ⧉ in the window's header opens a menu with **Open another window** and **Remember this
+  window**; for a tree with remembered windows the main window's ⧉ menu has the group **Window layout** under **Open
+  windows** ([A6.8.5](#A6.8.5)). A window of a remembered kind opens at its place, on another screen too
+  ([A6.8.6](#A6.8.6)).
 
 <!-- zdroj: app:4b1373a7 src/windows/window-open.ts isDesktopSystem, windowsOffered (role main, ne isViewMode, > MOBILE_MAX 640, ne isPhoneBar), openInNewWindow · src/windows/window-controls.ts openWindow (BLOCKED_TOAST_MS 10 s, win.retry; MANY_WINDOWS 5, manyWindows), INDICATOR_TEXT_MIN_WIDTH 1280, renderMenu (6 pohledů, thisView, overview jen UI.canOpenResearchOverview), wireTabs (ctrl/meta click, auxclick button 1, contextmenu, Shift+F10 / ContextMenu) · src/windows/view-window-state.ts (přenos stavu, F5 satelitu) · src/windows/sat-header.ts · src/windows/satellite.ts readOnly (live, locked) · src/windows/sat-states.ts (live strip readOnlyLive, goToMain; CONFLICT_TOAST_MS) · src/windows/window-drafts.ts (draftKept) · src/windows/window-research-menu.ts (researchInMain) · src/windows/window-title.ts · index.html html.window-satellite .toolbar skryto · strings.ts win.* · CHANGELOG.cs.md 3.28.0 · spec 079 K1.1–K1.4, K1.7 · prace/1112-app-okna-zaklad, 1112-app-okna-pohledy -->
 
@@ -2260,3 +2321,96 @@ heading of the other window.
 - **Since:** app 3.30.0
 
 <!-- zdroj: app:e7d3bb11 src/windows/follow-mode.ts SendMode mark|focus, SENDING table/timeline/map, sendModeKey (sessionStorage okna), getSendModeChoice · src/windows/sat-header.ts followControlParts (FOLLOW_LABEL_MIN_WIDTH 1280, FOLLOW_BOTH_MIN_WIDTH 1100), followSendGroupState (off, no-main, agent), sendModeName = contextMenu.focus malým písmenem, followControlAria · src/windows/satellite.ts sendMode (followSelection && sendModeAvailable), post select intent, seq · app:edaec740 src/windows/window-focus.ts WINDOW_FOCUS_DELAY_MS 200, take (seq), fire (deleted, hidden, followingAgent, focusId), run push/replace, endRun · src/windows/window-selection.ts wireMainSelection (markNotice not-in-view, VIEW_STEP_EVENT, onSendEnded), src/windows/window-start.ts mainFocusDeps (hidden: () => false, drawn family/descendants/fan) · src/ui/window-notice.ts PLAIN_NOTICE_MS 6000 · strings.ts satFollow.*, mainNotice.* · CHANGELOG.cs.md 3.30.0 · dirigent:spec/110 (rozhodnutí 18. 11. 17:35 a 17:45: „Zaměřit“ = nový střed) · app:docs/ZADANI_DEV_vyber-z-okna.md §1–§7 · app:6be873dc src/windows/follow-mode.ts defaultSendMode (table → focus, jinak mark), parseSendMode, setSendMode (ukládá focus i mark) · app:4927ccab src/ui/table-view/table-ui.ts tableHidesPerson (filtr, hledání, seznam; ne pinOutside, tempShown, sources), src/windows/window-start.ts mainFocusDeps hidden, src/windows/window-focus.ts { kind: 'hidden' }, strings.ts mainNotice (skrytá osoba), e2e/windows-send-focus.spec.ts -->
+
+<a id="A6.8.5"></a>
+### A6.8.5 Remembered windows
+
+The app remembers another window ([A6.8](#A6.8)), the Research overview's window
+([S4.1.6](S4-research-from-the-app.md#S4.1.6)) and a section's window
+([S4.1.12](S4-research-from-the-app.md#S4.1.12)) for a tree when asked. A remembered window comes back to its place
+after the app starts and after a switch to that tree. Nothing is kept by itself.
+
+- **Remember:** ⧉ in the window's header (**Window menu**) offers **Open another window** (in a view's window)
+  and **Remember this window**. Kept are the window's kind (a view, the Research overview, a section), its place, size
+  and screen ([A6.8.6](#A6.8.6)), for the tree the window shows. The window's content (person, zoom, the Table's
+  filters) is not kept: the window gets it from the main window as after ⧉ ([A6.8](#A6.8)). Notice "Window
+  remembered".
+- **Again and forget:** a remembered window has **Remember this window again** in its menu (kept as the window stands
+  now) and **Forget this window** ("Window forgotten"). A move or a resize after remembering is not kept.
+- **One per kind:** a tree remembers at most one window of each view, one overview window and one window of each
+  section; remembering the same kind again replaces the old one.
+- **Opening in its place:** a window of a remembered kind opens at the remembered place however it is opened (⧉,
+  Ctrl+click, another window's menu), whole on the screen. When one such window runs already, the next stands 30 px
+  lower and to the right.
+- **After the start and after a switch of the tree:** the app waits 2 s for the running windows to say hello and
+  brings back the tree's remembered windows that are missing:
+  - when the browser allows the site's pop-ups, it opens them all by itself;
+  - otherwise it shows the bar "Remembered windows: Table, Map" (at most three names, then "+ N") with **Restore
+    windows (N)**. The browser opens only one window per click; the bar then offers **Restore next window (N left)**
+    with the note "The browser opens only one window per click. It opens them all at once when pop-ups are allowed
+    for this site (icon next to the address).";
+  - the bar goes on × (**Hide the restore offer**), Esc, when a window is opened another way and after 60 s. It is
+    offered once per run of the app and tree;
+  - the overview's and sections' windows come back only for a tree that can open the Research overview (a tree from
+    a research).
+- **The overview brings its sections:** the Research overview opened (in the main window or in a window) opens the
+  remembered sections that do not run too, as many as the click allows; the bar offers the rest.
+- **A window closed on its own:** a remembered window closed while the main window runs on is back in the main
+  window: it is not restored after the next start and the bar does not count it. Its place, size and screen stay; ⧉
+  opens it at its place and from then on it is restored again. A window closed with the main window (closing,
+  reloading the page, quitting the browser) and a reload of the window itself do not count: after the start the
+  window comes back.
+- **Window layout:** for a tree with remembered windows the main window's ⧉ menu has, under **Open windows**, the
+  group **Window layout**: a list ("Table, Map · 2 windows"), **Restore windows (N)** (when some are missing; opens
+  them in the click like the bar) and **Forget the layout**. That forgets all of the tree's remembered windows;
+  notice "Window layout forgotten" with **Undo**.
+- **Limits:**
+  - the layout belongs to the tree: another tree has its own, or none. It is kept in this browser on this computer,
+    for at most 20 trees (the tree written longest ago goes); nothing goes into the tree or the research;
+  - without the main window a window cannot be remembered: the items are greyed out with the reason "The window
+    cannot be remembered without the main window.";
+  - phone, tablet, a window narrower than 640 px and the exported app (HTML file) do not offer windows
+    ([A6.8](#A6.8)), so no layout either.
+- **Controls:** app: ⧉ in the header of another window, the overview's window and a section's window → **Remember
+  this window**, **Remember this window again**, **Forget this window**; the main window's ⧉ → **Window layout** →
+  **Restore windows (N)**, **Forget the layout**; the bar **Restore windows (N)** after the start.
+- **Since:** app 3.35.0
+
+<!-- zdroj: app:d2281cb1 (3.35.0, commity dd4e6dfd, 5aa47a33) src/windows/window-layout.ts (LAYOUT_KEY localStorage, MAX_LAYOUT_TREES 20, LAYOUT_LIST_NAMES 3, layoutKey druh/sekce, rememberWindow nahradí, inMain, missingWindows, forgetLayout/restoreLayout) · src/windows/window-menu.ts windowMenuItems (another, remember, again, forget; rememberNoMain) · src/windows/window-restore.ts (RESTORE_WAIT_MS 2000, RESTORE_OFFER_MS 60 000, offered jednou za běh a strom, první okno bez klepnutí, continueRun, openSections, otherOpened, canOverview) · src/windows/window-registry.ts placeOf (zapamatované místo, +30 px u dalšího téhož druhu), IN_MAIN_DELAY_MS 1500, markInMain/clearInMain, leave (pagehide) · src/windows/window-controls.ts layoutSection (layoutGroup, layoutSummary, restoreWindows, forgetLayout, layoutForgotten s undo), restore.start po spuštění a změně stromu, onResearchOverviewOpened · src/main.ts overviewWindowMenuButton (isDesktopSystem) · src/ui/research-overview-ui.ts windowMenu v hlavičce okna a sekce · strings.ts win.rememberWindow, rememberAgain, forgetWindow, windowRemembered, windowForgotten, rememberNoMain, windowMenu, openAnother, restoreWindows, restoreNext, restoreLead, restoreMore, restoreOnePerClick, restoreHide, layoutGroup, layoutSummary, forgetLayout, layoutForgotten · e2e/windows-layout.spec.ts · CHANGELOG.cs.md 3.35.0 „Okna“ · dirigent:spec/162 (Otevřené 2. 12.: ručně „Pamatovat si toto okno“; Rozhodnutí: vrácené okno) · prace/1202-app-162-okna, 1202-app-162-monitor -->
+
+<a id="A6.8.6"></a>
+### A6.8.6 A remembered window on another screen
+
+The app knows a remembered window's screen only with the browser's window management permission. It never asks for
+it by itself: only after a click and the sentence "The browser will now ask for window management permission. The
+app needs it only to place windows on the second screen." with **Continue** and **Cancel**. **Continue** puts the
+browser's question; the person grants it.
+
+| State | Where the window opens |
+|---|---|
+| remembered on the main window's screen | there, whole on it |
+| on another screen, permission granted | on that screen (by its name, else by its place), whole on it |
+| that screen not connected | on the main window's screen; after the restore "The second screen is not connected: 1 window opened on this one." |
+| on another screen, permission not chosen yet | first the sentence with **Continue** and **Cancel**; granted on its screen, after **Cancel** on the main window's screen |
+| permission denied | on the main window's screen with a sentence where it is allowed (below) |
+| a browser without window management (Firefox, Safari) | on the main window's screen, without a sentence |
+
+- **Remember this window** in a window off the main screen asks the same way while the permission is not chosen.
+  Granted, the screen is kept too; after **Cancel** the window is kept without it. With the permission denied:
+  "Window remembered without its screen: without window management permission, it opens on the main screen. It can
+  be allowed via the icon next to the address › Site settings."
+- **⧉ at a window from another screen** with the permission denied: "Without window management permission, the window
+  opened on this screen. It can be allowed via the icon next to the address › Site settings." When the browser no
+  longer opens the window after its question (the click ran out meanwhile): "The browser did not open the window
+  after its question: one more click opens it." with **Open window**.
+- **The restore after the start:** the app does not open a window from another screen without a click while the
+  permission is not chosen; the bar offers it and the click shows the sentence before the question. With the
+  permission denied the bar says once "Window management permission was denied. It can be allowed via the icon next
+  to the address › Site settings.", or after the restore "Without window management permission, 1 window from the
+  second screen opened on this one." with the sentence where window management is allowed.
+- **Limits:** the main window is not remembered; the app does not change its size or place.
+- **Controls:** browser: icon next to the address › **Site settings** › window management; app: **Continue**,
+  **Cancel**, **Open window**.
+- **Since:** app 3.35.0
+
+<!-- zdroj: app:d2281cb1 src/windows/window-screens.ts placeRemembered (here, other, missing, ask, denied, silent: bez API), findScreen podle label, clampToScreen, rememberScreenStep, offPrimaryScreen, currentScreenOf (jen granted) · src/windows/window-screen-ask.ts askScreenFirst (screenPermission, continue, cancel; SCREEN_ASK_MS 60 s), openWithScreenAsk (screenDeniedOne, screenOpenClick, openWindowNow; SCREEN_SAY_MS 10 s) · src/windows/window-restore.ts placeOf, showAsk, finish (screenMissing, screenNotAllowed + screenAllowHow), showBar (screenDenied místo restoreOnePerClick) · src/windows/window-menu.ts rememberDeps (rememberedNoScreen) · strings.ts win.screenPermission, continue, screenDenied, screenMissing, screenNotAllowed, screenAllowHow, screenDeniedOne, rememberedNoScreen, screenOpenClick, openWindowNow · e2e/windows-layout.spec.ts (dva podvržené monitory) · dirigent:spec/162 Omezení prohlížeče, Rozhodnutí 2. 12. (monitor) · prace/1202-app-162-monitor -->

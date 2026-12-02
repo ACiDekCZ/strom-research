@@ -365,7 +365,7 @@ nezávislé čtení. Nad Pravděpodobné jde údaj jen tehdy, když se dvě nez�
   slepé čtení má ([R3.2](#R3.2)).
 - **Kdy ho metodika chce:** před Doložené u údaje na jedné těžké buňce; v úkolu ověření z revize osoby (údaje
   Pravděpodobné, které citují pramen se snímkem: shoda → Doložené, rozdíl → rozpor); u přepisu uživatele
-  ([R3.5.1](#R3.5.1)).
+  ([R3.5.1](#R3.5.1)); u údajů, které četl jen jiný model ([R3.5.3](#R3.5.3)).
 - **Ovládání:** terminál: `strom read M… --blind --crop x,y,w,h --question "…"`; revize osoby: menu **Revize osoby:
   prověřit a doplnit, co o ní víme**, `strom review`.
 - **Platí od:** výzkum 1.0.0; úkol ověření z revize osoby 1.1.0
@@ -405,6 +405,9 @@ U pramene výzkum drží, kdo ho přečetl: výzkum (model sezení, čtenáři d
 - **Hranice:**
   - import, převod starého výzkumu, dávka, skript ani agent, kterého strom nepozná, čtenářem uživatele neudělá,
     i když zapisují jménem uživatele. GEDCOM z jiného programu (`strom import`) dá údaje jako Vodítko;
+  - vlastní soubor výzkumu pro aplikaci Strom (`strom export gedcom --for strom`) načtený zpět (`strom intake`,
+    `strom sync`) nechá stupně údajů i čtenáře pramenů, jak jsou. Starý soubor z doby před opravou
+    ([R3.2.2](#R3.2.2)) Doložené bez původního záznamu nevrátí; Doložené na originálu zůstane;
   - potvrzení platí pro znění přepisu, které uživatel viděl. Když výzkum přepis potom změní, potvrzení se nepočítá
     (zůstane v historii) a potvrdit jde nové znění;
   - potvrzení samo stupeň žádného údaje nemění. Je-li pramen původní záznam s primární informací, může na něm údaj
@@ -419,7 +422,38 @@ U pramene výzkum drží, kdo ho přečetl: výzkum (model sezení, čtenáři d
   terminál: `strom fixes show readers`, `strom fixes undo readers`.
 - **Platí od:** výzkum 1.29.0, aplikace 3.25.0
 
-<!-- zdroj: research:v1.35.0 src/core/readers.ts (komentář: čtení uživatele jen app.read, Source.reading, POST /sources/confirm, read.user z terminálu; userReading jen pro aktuální transcriptMark) · src/core/readerfix.ts (READERS_SINCE 1.29.0, bulkWrites, how "earlier", undo) · src/commands/fixchecks.ts READERS (paid false) · src/core/confirm.ts confirmCheck (confirm.archive/none/merged/retracted/reader/changed), shrnutí „original … primary may make a fact proven; of anything else at most probable“ · src/commands/sources.ts source confirm (STROM_FOR_APP, ne agent: confirm.app) · src/core/import.ts (status lead) · CHANGELOG.cs.md 1.29.0 · app:v3.30.0 src/source-confirm.ts · CHANGELOG 3.25.0 -->
+<!-- zdroj: research:v1.35.0 src/core/readers.ts (komentář: čtení uživatele jen app.read, Source.reading, POST /sources/confirm, read.user z terminálu; userReading jen pro aktuální transcriptMark) · src/core/readerfix.ts (READERS_SINCE 1.29.0, bulkWrites, how "earlier", undo) · src/commands/fixchecks.ts READERS (paid false) · src/core/confirm.ts confirmCheck (confirm.archive/none/merged/retracted/reader/changed), shrnutí „original … primary may make a fact proven; of anything else at most probable“ · src/commands/sources.ts source confirm (STROM_FOR_APP, ne agent: confirm.app) · src/core/import.ts (status lead) · CHANGELOG.cs.md 1.29.0 · app:v3.30.0 src/source-confirm.ts · CHANGELOG 3.25.0 · vlastní soubor načtený zpět: research:53dba68d test/cli/readers-proven.test.ts „K2b.5 b, c“ (intake a sync starého souboru --for strom: stupně a čtenář beze změny, staré proven bez originálu zůstane probable, proven na originálu zůstane), src/core/import.ts (vlastní záznamy výzkumu podle REFN) · dirigent:spec/022 K2b.5 b -->
+
+<a id="R3.5.3"></a>
+### R3.5.3 Údaje čtené jen jiným modelem: druhé čtení
+
+Údaj, jehož záznamy četl jen jiný model, než kterým výzkum čte skeny teď, jde přečíst znovu tímto modelem. Výzkum
+to jen nabídne; úkoly vzniknou až revizí osoby, kterou spustí člověk nebo agent na jeho slovo.
+
+- **Který údaj se počítá:** Doložený nebo Pravděpodobný, který cituje aspoň jeden pramen se snímkem, a každý takový
+  pramen četly jen jiné modely: ne uživatel, ne model, kterým se čte teď (`model.vision`), ani čtenář bez známého
+  modelu (u něj není známo, že to byl jiný model). Počítají se vlastní údaje osob i údaje manželství (pod prvním
+  partnerem páru).
+- **Hlášení v přehledu:** přehled `strom` má řádek **druhé čtení**, kterým agent člověku jednou, jednou větou nabídne
+  revizi: počet údajů, modely, které je četly, model teď, prvních 5 údajů („E0012, E0040 +3“) a přesný příkaz
+  `strom review P… P… --reread` (nejvýš 8 osob v jedné revizi, další po ní). Rozhodne člověk. V Archivu Stromu
+  řádek není. `strom --json` má `reread` s `facts`, `models`, `model`, `ids` (nejvýš 20 údajů), `people` a `command`.
+- **Co revize navrhne:** `strom review P… --reread` přidá k revizi osoby úkol na osobu „Přečíst znovu modelem …, o co
+  se opírají údaje osoby …“. Úkol je hotový, když agent zápis každého údaje přečte naslepo tímto modelem
+  (`strom read M… --blind`, [R3.5](#R3.5)): shoda → poznámka u údaje; rozdíl → rozpor s oběma čteními
+  ([R5](R5-conflicts.md)). Údaj na jednom čtení jde nejdřív do úkolu ověření; po hotovém nebo zahozeném ověření ho
+  revize nabídne i k druhému čtení.
+- **Kdy hlášení zmizí:** hlášení i revize počítají stejně. Údaj, který už vzal úkol druhého čtení téhož modelu
+  (v jakémkoli stavu), nepočítají. Hotový úkol započte prameny svých údajů jako čtené tím modelem, takže zmizí
+  i jiné údaje na týchž pramenech. Úkol si pamatuje svůj model; u úkolu ze starší verze se model najde v jeho textu.
+  Když se později čte jiným modelem, nabídne se čtení znovu.
+- **Ovládání:** terminál: `strom review P… --reread` (`--model <model>` místo `model.vision`), `strom review P…
+  --reread --dry-run`; model pro skeny `strom config set model.vision <model>`.
+- **Platí od:** výzkum 1.1.0 (`strom review --reread`, hlášení v přehledu); 1.40.0: hlášení jmenuje údaje a příkaz,
+  počítá totéž co revize (i manželství) a zmizí po převzetí druhým čtením; hotový úkol započte prameny jako čtené
+  tím modelem
+
+<!-- zdroj: research:96392930 src/core/review.ts readByOtherModels, REREAD_SAID 20, rereadsTaken (hotový úkol → zdroje čtené modelem), restsOnOthers (proven|probable, zdroj s media, readByOthers bez neznámého modelu), proposals reread (verified: ověření CLOSED), RereadFact (manželství pod prvním partnerem) · src/commands/meta.ts REREAD_PEOPLE 8, REREAD_LISTED 5, rereadList, Orientation.reread, řádek jen mimo archiv (actsAsArchive) · src/core/model.ts Task.model · assets/lang/cs.json ui.o.reread, ui.o.reread.offer, review.reread.what, review.reread.done · `strom help review` (--reread, --model) · CHANGELOG.cs.md 1.40.0 · research:745496f0 (K065) · dirigent:prace/1202-vyzkum-k065-druhe-cteni › Výsledek -->
 
 <a id="R3.6"></a>
 ## R3.6 Negativní hledání
@@ -450,6 +484,36 @@ prohledat stejnou knihu dvakrát.
   `search edit --drop-found|--no-found` a `--by agent` 1.33.0
 
 <!-- zdroj: research:assets/method/core.md:22-25 · reading.md:22-30, :70-84 · src/commands/analysis.ts:208-268 · src/core/model.ts:484-485 · src/commands/readings.ts:347-380 openUnclear, :414 refuseNegativeOverUnclear · src/core/evidence.ts:21 searchedAs · src/commands/tasks.ts:348-351 · 1.33.0: research:7bdba196 search add (search.found.first), search edit --drop-found/--no-found (search.found.none|empty|not|which), strom help search edit · c50f80f5 --by agent (= main) · CHANGELOG.cs.md 1.33.0 -->
+
+<a id="R3.6.1"></a>
+### R3.6.1 Pokrytí let kolem data odhadnutého z věku
+
+Marné nebo neúplné hledání má pokrýt roky, které hledalo, a roky kolem data osoby úkolu odhadnutého z věku (např.
+narození `ABT 1761` podle věku při úmrtí). Když prohledané snímky knihy takové roky nepokrývají, výzkum to agentovi
+řekne. Zápis neodmítne a nic nezapíše; negativní výsledek tam ještě není podložený.
+
+- **Okno:** `--years` hledání a u osob úkolu data odhadnutá z věku u událostí, které kniha obsahuje (narození,
+  sňatek, úmrtí): `ABT`, `EST`, `CAL` rok ± okraj, `BET a AND b` od a − okraj do b + okraj. Datum, jak stojí v záznamu,
+  ani otevřené datum (`BEF`, `AFT`) okno nedá. Okraj je nastavení `search.ageMargin`: výchozí 5 let, celé číslo
+  1–30; u starších knih, kde se věk uváděl volně, větší.
+- **Které roky snímky drží:** jen podle hledání v téže knize s jedním rozsahem `--pages` a s `--years`, metodou
+  `page-by-page` nebo `index`: uvnitř rozsahu podle polohy snímku, mezi dvěma takovými hledáními vzdálenými nejvýš
+  10 snímků roky mezi nimi. Hledání s `--years` bez `--pages` (rejstřík, katalog) se počítá jako prohledané roky.
+- **Kdy to řekne:**
+  - `strom search add` a `strom search edit` u hledání s výsledkem jiným než `found` a s `--pages`: v každé knize
+    první okno, které pokryté není;
+  - `strom session close` (i `--done`, ne při přerušení) a `strom task done`: v knihách hledání úkolu jen okna dat
+    odhadnutých z věku, každá kniha jednou za sezení.
+- **Hranice:**
+  - když si hledání odporují, roky snímku nejdou poznat nebo chybějící roky leží mimo roky knihy, výzkum mlčí;
+  - hláška jmenuje, co chybí a kde kniha pokračuje („1756–1757 not searched — the book continues before image 66“),
+    i vynechané snímky mezi dvěma prohledanými úseky; `--json` ji nese v `coverage`;
+  - je jen pro agenta: návratový kód nemění, v menu ani v aplikaci není.
+- **Ovládání:** terminál: `strom config set search.ageMargin <1–30> [--for-tree]`, výchozí `strom config unset
+  search.ageMargin`, platnou hodnotu ukáže `strom config where`.
+- **Platí od:** výzkum 1.36.0
+
+<!-- zdroj: research:src/core/coverage.ts (estimateWindow ABT/EST/CAL ± margin, BET a AND b; ANCHOR_METHODS page-by-page, index; anchorsOf: jeden rozsah --pages a --years, rozpor → undefined; yearsAt, INTERPOLATE_MAX 10; bookCoverage: --years bez --pages = prohledané roky, mimo roky knihy nic, vynechané snímky mezi úseky; coverageLine; searchCoverage: ne found, s --pages, první nepokryté okno v knize; closeCoverage: jen personWindows, jednou za sezení a knihu .strom/clock/<N…>.coverage) · src/core/config.ts AGE_MARGIN 5, AGE_MARGIN_MAX 30, search.ageMargin (tree: true, popis) · src/commands/analysis.ts search add/edit (popis, coverage v --json) · src/commands/tasks.ts:1316 task done · src/commands/session.ts:430 session close (ne interrupted) · CHANGELOG.cs.md 1.36.0 · dirigent:spec/131 K1.1–K1.4, U2 -->
 
 <a id="R3.7"></a>
 ## R3.7 Kdy se agent ptá člověka
@@ -569,14 +633,17 @@ aplikace, a `strom source restore` ho vrátí i s citacemi.
   - citace pramene se odeberou z údajů, jmen a rodin a uchovají se v prameni. Hodnoty údajů zůstanou;
   - údaj, jehož stav zbylé citace neunesou jako jistý, se sníží. Hlavní citace pramene zmizí a jiná se místo ní
     nevybere;
+  - stejně se sníží stav jména, které mu dal výzkum (od výzkumu 1.40.0). Jméno od člověka (z importu nebo jeho
+    vlastní) a jméno, které člověk potvrdil, zůstane, jak je. `--dry-run` snížené jméno uvede mezi méně jistými;
   - úkol, který pracuje jen s tímto pramenem, se vzdá; úkol s dalšími místy pokračuje bez něj;
   - rozpor, který na prameni stojí, dostane značku přezkoumání a jeho stav zůstane. Značku sundá
     `strom conflict keep` (rozhodnutí platí) nebo nové rozhodnutí rozporu;
   - text vyprávění se nikdy nemění; pramen jen vypadne z jeho seznamu pramenů.
 - **Obnovení** (`strom source restore`): pramen dostane zpět stejné ID a každá citace se vrátí k údaji, u kterého
   byla (u osoby sloučené mezitím k té, do které šla), pokud údaj ještě je a pramen už necituje. Hlavní citace se
-  vrátí jen tam, kde se mezitím hlavní nestala jiná; snížený stav se vrátí jen tam, kde ho mezitím nikdo nezměnil;
-  úkoly jen tam, kde se nezměnily. Značky přezkoumání zmizí.
+  vrátí jen tam, kde se mezitím hlavní nestala jiná; snížený stav údaje i jména se vrátí jen tam, kde ho mezitím nikdo
+  nezměnil (u jména navíc jen tam, kde ho vrácené citace unesou); úkoly jen tam, kde se nezměnily. Značky
+  přezkoumání zmizí.
 - **Co výzkum řekne:**
   - `strom source show S…` u smazaného pramene řekne, kdy ho člověk smazal a kde (v terminálu, nebo v aplikaci
     Strom), kolik citací je v něm uloženo a jak ho vrátit;
@@ -603,9 +670,9 @@ aplikace, a `strom source restore` ho vrátí i s citacemi.
 - **Ovládání:** terminál: `strom source retract S… [--dry-run] [--reason "…"] [--sources-from <soubor>]`,
   `strom source restore S…`, `strom source list --retracted`, `strom conflict keep X…`; aplikace: **Smazat
   pramen…** přes most ([A3.1.2](A3-evidence-in-the-app.md#A3.1.2)).
-- **Platí od:** výzkum 1.36.0
+- **Platí od:** výzkum 1.36.0; stav jména 1.40.0
 
-<!-- zdroj: research:e6bbfb40 src/core/sourceretract.ts (hlavička; DELETED, RETRACT_MOST 50, RETRACT_CONFIRM_MS 15 min, REVIEW_RETRACTED, ACTIVE open/doing/parked/waiting) · src/commands/sourceretract.ts source retract (description, agentMay --dry-run, source.agent, source.retract-changed, requireHumanYes), source restore (description, source.notRetracted, source.notRestorable), ui.source.restore.skipped · src/commands/analysis.ts conflict keep (conflict.notMarked, agent jen říká) · src/commands/sources.ts source list --retracted, source show RETRACTED … the person puts it back · src/core/sync.ts withholdDeleted (spec 117 J6) · assets/lang/cs.json ui.consent.retract, ui.source.retract.would · CHANGELOG.cs.md 1.36.0 · spec 117 K1.1–K1.7, J3 (záloha = historie + citace v prameni) -->
+<!-- zdroj: research:1f7a4acd src/core/sourceretract.ts plan (jméno: n.status, ne origin, ne confirmed; carriedStatus; lowered fact NAME; SourceDeletion.names), restoreSources (d.names: stav l.to, ne origin/confirmed, carriedStatus z citací → l.from) · CHANGELOG.cs.md 1.40.0 Drobnosti · research:e6bbfb40 src/core/sourceretract.ts (hlavička; DELETED, RETRACT_MOST 50, RETRACT_CONFIRM_MS 15 min, REVIEW_RETRACTED, ACTIVE open/doing/parked/waiting) · src/commands/sourceretract.ts source retract (description, agentMay --dry-run, source.agent, source.retract-changed, requireHumanYes), source restore (description, source.notRetracted, source.notRestorable), ui.source.restore.skipped · src/commands/analysis.ts conflict keep (conflict.notMarked, agent jen říká) · src/commands/sources.ts source list --retracted, source show RETRACTED … the person puts it back · src/core/sync.ts withholdDeleted (spec 117 J6) · assets/lang/cs.json ui.consent.retract, ui.source.retract.would · CHANGELOG.cs.md 1.36.0 · spec 117 K1.1–K1.7, J3 (záloha = historie + citace v prameni) -->
 
 <a id="R3.11"></a>
 ## R3.11 Náboženství jako údaj

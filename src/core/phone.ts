@@ -970,6 +970,13 @@ export function phonePage(lang: string, nonce: string, opts: { devices?: boolean
   if (opts.devices)
     for (const [phone, device] of [CONNECT_ITEM[lang] ?? CONNECT_ITEM.en!, CONNECT_ITEM.en!])
       for (const k of ["expired", "unpaired.how", "unpaired.howHome"]) if (texts[k]) texts[k] = texts[k].replaceAll(phone, device);
+  // a phone paired with this page (ph_…) where the gateway is on (spec 094 K3.10, U20): its photos waiting sent, no new
+  // ones, then paired again by the app — said only there (the page as before while it is off)
+  for (const k of Object.keys(texts))
+    if (k.startsWith("moved.")) {
+      if (opts.devices) texts[k] = texts[k]!.replaceAll("{item}", (CONNECT_ITEM[lang] ?? CONNECT_ITEM.en!)[1]);
+      else delete texts[k];
+    }
   const json = JSON.stringify(texts).replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
   // its style and script inside it, each under the nonce (nothing of them can end its element: our own files)
   return (readAsset("phone", "index.html") ?? "<!doctype html><title>Strom</title>")

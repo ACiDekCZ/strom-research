@@ -18,6 +18,9 @@ import { grantWay } from "../../src/core/terms.ts";
 import { browserKept, browserState, codexInChatgptApp } from "../../src/core/browserhelp.ts";
 import { CODEX_HOOKS, codexBrowserSkill, codexHookHash, codexHooks } from "../../src/core/codexhook.ts";
 import { CLAUDE_IN_CHROME_URL } from "../../src/core/browser.ts";
+import { agentsMd } from "../../src/agents/files.ts";
+import { globalText } from "../../src/agents/global.ts";
+import { Tree } from "../../src/core/tree.ts";
 import { BRIDGE_FEATURES, status } from "../../src/core/live.ts";
 import { codexArgs, codexBrowserOff, codexResumeArgs, CODEX_CLEAN, CODEX_NO_NOTIFY } from "../../src/runners/codex.ts";
 
@@ -35,6 +38,7 @@ after(() => {
 const BOOK = "https://www.mza.cz/actapublica/matrika/detail/1";
 const codex = { STROM_IN_AGENT: "codex" };
 const claude = { CLAUDECODE: "1" };
+const grok = { STROM_IN_AGENT: "grok" };
 
 async function mzaTree(w: World): Promise<string> {
   const tree = await w.withTree("Lhotákovi");
@@ -58,7 +62,9 @@ test("net web --check and strom fetch: Codex's browser never at an archive only 
     assert.equal(c.why, "browser");
     assert.match(c.reason, /strom does not keep your browser or computer use/);
     assert.match(c.reason, /strom task wait T… --images B0001:<numbers>/);
-    assert.match(c.reason, /strom agents use claude/);
+    // Codex: nothing of Claude Code for now (spec 156, 1 December 2026); another agent: once the word of Claude in Chrome
+    assert.doesNotMatch(c.reason, /strom agents use claude|Claude in Chrome/);
+    assert.match((await check(w, BOOK, grok)).reason, /strom agents use claude/);
     assert.doesNotMatch(c.reason, /--way browser/, "no permission that would not help this agent");
     // its web fetch: the same answer
     assert.match((await check(w, BOOK, codex, false)).reason, /strom does not keep your browser or computer use/);
@@ -80,7 +86,8 @@ test("net web --check and strom fetch: Codex's browser never at an archive only 
     assert.notEqual(f.code, 0);
     assert.match(f.err + f.out, /strom task wait T… --images B…:1-2/);
     assert.match(f.err + f.out, /strom does not keep your browser or computer use/);
-    assert.match(f.err + f.out, /strom agents use claude/);
+    assert.doesNotMatch(f.err + f.out, /strom agents use claude/);
+    assert.match((await w.run(["fetch", "mza", "5359", "--images", "1-2", "--recordset", "B1"], { env: grok })).err, /strom agents use claude/);
     const g = await w.run(["fetch", "mza", "5359", "--images", "1-2", "--recordset", "B1"], { env: claude });
     assert.match(g.err + g.out, /through your browser \(Claude in Chrome\)|Claude in Chrome extension is in no browser here/);
   } finally {
@@ -99,10 +106,16 @@ test("task wait --images and the brief at such an archive: what the agent's own 
     // no permission yet: the extension and the permission (only the extension where the permission stands)
     assert.match(b, /with the extension \([^)]*\) and the permission "through the browser" the agent would save them itself\./);
     await w.ok(["config", "set", "agent", "codex"]);
-    assert.match((await w.ok(["brief", "T1"])).out, /your browser: strom does not keep your browser or computer use/);
+    const bc = (await w.ok(["brief", "T1"])).out;
+    assert.match(bc, /your browser: strom does not keep your browser or computer use/);
+    // Codex: nothing of Claude Code for now (spec 156, 1 December 2026)
+    assert.doesNotMatch(bc, /strom agents use claude/);
     const t = (await w.ok(["task", "wait", "T1", "--images", "B1:1-2", "--on", "Snímky 1–2 knihy Lhota N."], { env: codex })).out;
     assert.match(t, /its archive only through a person's browser — strom does not keep your browser or computer use/);
-    assert.match(t, /strom agents use claude/);
+    assert.doesNotMatch(t, /strom agents use claude/);
+    // another agent strom keeps no browser of: told once what Claude Code with the extension would do
+    await w.ok(["config", "set", "agent", "grok"]);
+    assert.match((await w.ok(["brief", "T1"])).out, /your browser: strom does not keep[^\n]*strom agents use claude/);
   } finally {
     w.cleanup();
   }
@@ -125,13 +138,18 @@ test("strom doctor and the bridge's /status: the archives of the tree only a per
     s = status(tree, w.env) as typeof s;
     assert.deepEqual(s.browser.archives.map((a) => [a.host, a.permitted]), [["www.mza.cz", true]]);
 
-    w.agentsHere("codex");
+    w.agentsHere("codex", "grok");
     await w.ok(["config", "set", "agent", "codex"]);
     d = await doc();
-    assert.ok(d.some((c) => c.status === "warn" && /with Claude Code and the Claude in Chrome extension the agent would save the images itself; with [^;]*Codex[^;]* they are saved by hand/.test(c.detail)), JSON.stringify(d));
+    // Codex: the images by hand as a fact — nothing of Claude Code (spec 156, 1 December 2026)
+    assert.ok(d.some((c) => c.status === "ok" && /only through a person's browser – the images are saved by hand$/.test(c.detail) && !c.fix), JSON.stringify(d));
+    assert.ok(!d.some((c) => /Claude Code/.test(c.detail) || c.fix === "strom agents use claude"), JSON.stringify(d));
     s = status(tree, w.env) as typeof s;
     assert.equal(s.browser.state, "agent-without-browser");
     assert.equal(s.browser.url, undefined);
+    await w.ok(["config", "set", "agent", "grok"]);
+    d = await doc();
+    assert.ok(d.some((c) => c.status === "warn" && /with Claude Code and the Claude in Chrome extension the agent would save the images itself; with [^;]*Grok[^;]* they are saved by hand/.test(c.detail)), JSON.stringify(d));
 
     // in the research's language, impersonal
     const cs = ((await w.run(["doctor", "--json"], { env: { STROM_LANG: "cs" } })).json.checks as { name: string; detail: string }[]).filter((c) => c.name === "browser");
@@ -140,8 +158,8 @@ test("strom doctor and the bridge's /status: the archives of the tree only a per
     // the desktop apps' browser and computer use: what strom watches of each, never recommended, nothing said off (4 languages)
     w.agentsHere("opencode");
     for (const [lang, said] of [
-      ["en", /built-in browser of the Claude app strom watches like Claude in Chrome, yet does not recommend it; computer use of the Claude app strom does not watch; the browser of the ChatGPT \(Codex\) app strom does not watch \(it runs through ChatGPT's cloud; ChatGPT decides on the sites itself\); Codex in the terminal: its browser strom watches by the addresses its code names, once strom's hooks are confirmed in Codex; computer use strom does not watch; the OpenCode app: a browser or computer use, if it has them, strom does not watch {2}\(strom doc R12\.1, R12\.10\)/],
-      ["cs", /vestavěný prohlížeč aplikace Claude strom hlídá jako Claude in Chrome, ale nedoporučuje ho; computer use aplikace Claude strom nehlídá; prohlížeč aplikace ChatGPT \(Codex\) strom nehlídá \(běží přes cloud ChatGPT, o webech rozhoduje ChatGPT sám\); Codex v terminálu: jeho prohlížeč strom hlídá podle adres v jeho kódu/],
+      ["en", /built-in browser of the Claude app strom watches like Claude in Chrome, yet does not recommend it; computer use of the Claude app strom does not watch; the browser of the ChatGPT \(Codex\) app strom does not watch \(it runs through ChatGPT's cloud; ChatGPT decides on the sites itself\); Codex in the terminal: its browser strom watches by the addresses its code names, once strom's hooks are confirmed in Codex and its browser plugin has its skill in the terminal; computer use strom does not watch; the OpenCode app: a browser or computer use, if it has them, strom does not watch {2}\(strom doc R12\.1, R12\.10\)/],
+      ["cs", /vestavěný prohlížeč aplikace Claude strom hlídá jako Claude in Chrome, ale nedoporučuje ho; computer use aplikace Claude strom nehlídá; prohlížeč aplikace ChatGPT \(Codex\) strom nehlídá \(běží přes cloud ChatGPT, o webech rozhoduje ChatGPT sám\); Codex v terminálu: jeho prohlížeč strom hlídá podle adres v jeho kódu, jakmile jsou hooky stromu v Codexu potvrzené a plugin prohlížeče má v terminálu svůj skill;/],
       ["de", /eingebauten Browser der App Claude überwacht strom wie Claude in Chrome, empfiehlt ihn aber nicht; Computer Use der App Claude überwacht strom nicht; den Browser der App ChatGPT \(Codex\) überwacht strom nicht \(er läuft über die Cloud von ChatGPT/],
       ["pl", /wbudowanej przeglądarki aplikacji Claude strom pilnuje jak Claude in Chrome, ale jej nie poleca; computer use aplikacji Claude strom nie pilnuje; przeglądarki aplikacji ChatGPT \(Codex\) strom nie pilnuje \(działa przez chmurę ChatGPT/],
     ] as const) {
@@ -226,6 +244,10 @@ test("1130: Codex in the terminal, its hooks confirmed, gets its browser only wi
     config(plugin);
     assert.equal(codexBrowserSkill(w.env), "no-skill");
     assert.equal(browserKept("codex", tree, w.env), false, "no skill: Codex has no browser there");
+    // the agent hears the skill beside the hooks, as strom doctor says it (the tree's AGENTS.md, the global block) (1201)
+    const skillToo = /once the person confirmed strom's hooks in Codex and its browser plugin has its skill in the terminal/u;
+    assert.match(agentsMd(Tree.open(tree, w.env)).replace(/\s+/gu, " "), skillToo);
+    assert.match(globalText("https://stromapp.info/").replace(/\s+/gu, " "), skillToo);
     assert.equal(browserState(w.env, "codex", tree).state, "agent-without-browser");
     assert.equal((status(tree, w.env) as { browser: { state: string } }).browser.state, "agent-without-browser");
     assert.match((await check(w, BOOK, codex)).reason, /strom does not keep your browser or computer use/);
@@ -242,7 +264,7 @@ test("1130: Codex in the terminal, its hooks confirmed, gets its browser only wi
       const row = all.filter((c) => c.name === "codexbrowser");
       assert.ok(row.length === 1 && row[0]!.status === "warn" && row[0]!.code === "codex.browser.no-skill" && said.test(row[0]!.detail) && row[0]!.fix === "strom doc R12.5", `${lang}: ${JSON.stringify(row)}`);
       assert.doesNotMatch(row[0]!.detail, /(?<![\p{L}])(?:you|your|vy|váš|vaše|ty|Sie|du|wy|ty)(?![\p{L}])/iu, `${lang}: impersonal`);
-      assert.ok(!all.some((c) => c.name === "browser" && c.status === "ok"), `${lang}: never "the agent saves the images itself": ${JSON.stringify(all.filter((c) => c.name === "browser"))}`);
+      assert.ok(!all.some((c) => c.name === "browser" && c.status === "ok" && !/(?:by hand|ručně|von Hand gespeichert|ręcznie)$/u.test(c.detail)), `${lang}: never "the agent saves the images itself": ${JSON.stringify(all.filter((c) => c.name === "browser"))}`);
     }
     // the plugin turned off in Codex: no browser either, said without a warning (the person's choice)
     config('\n[plugins."chrome@openai-bundled"]\nenabled = false\n');
@@ -253,6 +275,13 @@ test("1130: Codex in the terminal, its hooks confirmed, gets its browser only wi
     assert.ok(off.length === 1 && off[0]!.status === "ok" && off[0]!.code === "codex.browser.off", JSON.stringify(off));
     // a name from config.toml never leads out of the plugins' cache
     config('\n[plugins."..@openai-bundled"]\nenabled = true\n\n[plugins."chrome@../../.."]\nenabled = true\n');
+    assert.equal(codexBrowserSkill(w.env), "no-skill");
+    // nor Windows' separator: a skill where "..\\..\\elsewhere" leads (out of the cache on Windows, a folder of that
+    // name here) is never taken for the plugin's (1201)
+    const out = path.join(home, "plugins", "cache", "..\\..\\elsewhere", "chrome", "1.0", "skills", "control-chrome");
+    fs.mkdirSync(out, { recursive: true });
+    fs.writeFileSync(path.join(out, "SKILL.md"), "---\nname: control-chrome\n---\n");
+    config('\n[plugins."chrome@..\\\\..\\\\elsewhere"]\nenabled = true\n');
     assert.equal(codexBrowserSkill(w.env), "no-skill");
     // its skill there (chrome@…, or the in-app browser@…): kept as before, no such row
     config(plugin);

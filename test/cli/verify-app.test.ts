@@ -10,6 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { World, hasGit } from "../helpers.ts";
+import { fixedClock } from "../fixed-clock.ts";
 import { now, Tree } from "../../src/core/tree.ts";
 import { exportGedcom } from "../../src/gedcom/export.ts";
 import { validateGedcom } from "../../src/gedcom/validate.ts";
@@ -115,7 +116,10 @@ test("the gate: the verification's marks only for an app that shows them — fro
 });
 
 test("the Strom file: each fact's ID right after its line, the person's confirmation, how it waits with its place in the queue, the last verification — for the app of the gate alone; never in the standard file; valid", opts, async () => {
+  // the day of the person's confirmation read back as today's: a fixed clock, never across midnight
+  const clock = fixedClock();
   const { w, f } = await lhotaci();
+  Object.assign(w.env, clock.env);
   try {
     await w.ok(["frontier", "--research", "G0001", "--apply"]); // the sweep: Josef's facts, the marriage
     await w.ok(["verify", "facts", "P0001"]); // the person's: Jan's birth looked for (an index alone)
@@ -124,7 +128,7 @@ test("the Strom file: each fact's ID right after its line, the person's confirma
     verified(w, f.josefDeath, { at: "2026-11-08T10:00:00.000Z", by: "N0001", model: "claude-opus-x", result: "kept", reason, cites: ["S0002"] });
     verified(w, f.josefBirth, { at: "2026-11-07T23:59:00.000Z", by: "N0001", model: "claude-opus-x", result: "proven", cites: ["S0001"], readers: 2 }, "proven");
     const marks = verifyMarks(open(w));
-    assert.deepEqual([...marks.keys()].sort(), [f.josefBirth, f.josefDeath, f.janBirth].sort(), "the confirmed marriage left its task");
+    assert.deepEqual([...marks.keys()].sort(), [f.josefBirth, f.josefDeath, f.janBirth, "P0001.N"].sort(), "the confirmed marriage left its task; Jan's name asked for with him (spec 066 K7.1)");
     assert.equal(marks.get(f.janBirth)?.state, "asked");
     assert.equal(marks.get(f.janBirth)?.pos, 1, "asked by the person: first in the queue");
     assert.equal(marks.get(f.josefBirth)?.state, "wait");
@@ -177,6 +181,7 @@ test("the Strom file: each fact's ID right after its line, the person's confirma
     assert.match(archived, new RegExp(`\\n2 _STROM_EID ${f.marriage}\\n`, "u"));
   } finally {
     w.cleanup();
+    clock.stop();
   }
 });
 
@@ -201,8 +206,8 @@ test("the sweep's task the person put first (verify of a fact it holds) is asked
     const text = fs.readFileSync(path.join(w.cwd, "output", "tree-strom.ged"), "utf8");
     assert.deepEqual(block(text, f.josefBirth).filter((l) => /_STROM_VERIFY|_POS/u.test(l)), ["2 _STROM_VERIFY asked", "3 _POS 1"]);
     const s = (await w.ok(["verify", "status", "--json"])).json;
-    assert.equal(s.asked, 3, "Jan's birth and Josef's two facts");
-    assert.equal(s.waiting, 4);
+    assert.equal(s.asked, 4, "Jan's birth and name (spec 066 K7.1), Josef's two facts");
+    assert.equal(s.waiting, 5);
   } finally {
     w.cleanup();
   }

@@ -7,7 +7,8 @@
 // A language may say a count with a plural where English does not, and the other
 // way round: the values a text takes stay those of the English one.
 
-import { readAsset } from "./assets.ts";
+import fs from "node:fs";
+import { assetPath, readAsset } from "./assets.ts";
 
 export const PHRASES = {
   "estimate.marriage": "their marriage {year}",
@@ -17,8 +18,16 @@ export const PHRASES = {
   "born.about": " (born ~{year}, estimated from {from})",
   "the.birthplace": "the birthplace",
   "whole.book": "the whole book",
+  "wait.get.whole": "Download the whole book {book} at once{way} into the folder {folder} of the inbox — it holds the images {images} the task needs.",
+  "wait.get.whole.zip": " as one ZIP file",
+  "wait.get.whole.zip.login": " as one ZIP file, after logging in to the archive",
+  "wait.get.whole.login": ", after logging in to the archive",
+  "wait.get.images": "Save image by image (a book at once cannot be downloaded from this archive now): the images {images} of {book}, each under its own number, into the folder {folder} of the inbox.",
   "import.source": "Family tree {what}",
   "device.decided": "decided on the device {name}",
+  "queue.park.app": "put aside in the Strom app",
+  "queue.drop.app": "given up in the Strom app",
+  "queue.wake.app": "brought back to the queue in the Strom app",
   "send.import.source": "Family tree taken over in the Strom app (sent {day})",
 
   "link.what": "Baptism of {name}{place}{about}",
@@ -174,7 +183,7 @@ export const PHRASES = {
   "history.place.why.pace": "Waits for its turn at the pace of the history.",
   "review.reread.what": "Read again with {model} what the facts of {name} rest on: {list}{more}",
   "review.reread.why": "only another model read these entries; {model} is the one the user reads with now ({research})",
-  "review.reread.done": "each fact's entry read blind with {model} (strom read M… --blind): agreed → noted on the fact; differs → a conflict with both readings",
+  "review.reread.done": "each fact's entry read blind with {model} (strom read M… --blind): agreed → noted on the fact; differs → a conflict with both readings; the task done, its facts count as read by {model}",
   "review.conflicts.what": "Decide what is left open about {name}: {list}{more}",
   "review.conflicts.why": "conflicts between records and competing hypotheses wait for a decision ({research})",
   "review.conflicts.done": "each conflict resolved with its reasoning (strom conflict resolve), each hypothesis the records decide proposed to the user (strom hypothesis propose) — or a task says what would decide it",
@@ -359,11 +368,6 @@ export const PHRASES = {
   "retry.note": "returned to the agent from What waits; it waited on: {on}",
   "retry.note.app": "returned to the agent from What waits in the Strom app; it waited on: {on}",
   "retry.note.resumed": "back to the agent: the session that saved its images through the browser ended mid-way — the next one saves them",
-  "browser.range.stopped": "images {images} of {book}: the archive stopped the agent's browser at image {n} ({why}) — to be saved by hand from {url} into the task's folder; nothing goes to {host} through the agent's browser before {until}",
-  "browser.range.why.check": "its check whether a person is there",
-  "browser.range.why.login": "it asked for a login",
-  "browser.range.why.http": "it answered HTTP {status}",
-  "browser.range.why.failed": "the viewer did not show the image",
   "wait.group.app": "The Strom app",
   "wait.group.tune": "The reading of scans",
   "wait.group.aside": "Images saved by hand",
@@ -513,6 +517,7 @@ export const PHRASES = {
   "log.setting.value.gedcom.living.initials": "initials + birth year",
   "log.setting.value.gedcom.living.surname": "surname only",
   "log.setting.value.gedcom.living.hidden": "hide names",
+  "log.setting.value.gedcom.living.omit": "leave out the living",
   "log.setting.value.agent.browser.archives": "only for archives through the browser",
   "log.setting.value.agent.browser.always": "always",
   "log.image": "{name}, image {image}",
@@ -785,6 +790,17 @@ export function catalog(lang: string): Record<string, string> {
     catalogs.set(lang, parsed);
   }
   return catalogs.get(lang)!;
+}
+
+/** The languages strom speaks: English and each with a catalog (assets/lang/<code>.json). */
+export function catalogLangs(): string[] {
+  let codes: string[] = [];
+  try {
+    codes = fs.readdirSync(assetPath("lang")).flatMap((f) => (/^[a-z]{2,3}\.json$/u.test(f) ? [f.slice(0, -5)] : []));
+  } catch {
+    // English alone
+  }
+  return ["en", ...codes.filter((c) => c !== "en").sort()];
 }
 
 /** The command this strom is started with (a second installation's own: strom-beta): what {strom} in a text says. */

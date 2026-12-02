@@ -853,7 +853,7 @@ function imagesLines(tree: Tree, b: RecordSet, route: BookRoute | undefined, sha
             ? `a part sharper: strom fetch ${route.connector} --recordset ${b.id} --images <n> --crop x,y,w,h`
             : // an archive your own browser saves images of: the image once more, sharper — never a wait for the person
               saveAgain
-              ? `a sharper scan through your browser: ${saveAgain} (the viewer zoomed in on the entry, or its full resolution; strom media add --inbox --waiting takes it at once — no media aside --take: the one there is kept)`
+              ? `the entry sharper through your browser: ${saveAgain} (the viewer zoomed in on it, at the archive's resolution — never a wait for the user before; strom media add --inbox --waiting takes it as a part at once)`
               : SHARPER_SCAN
         }`
       : "",
@@ -1554,7 +1554,7 @@ export function buildBrief(
   const finders = new Map(sets.map((b) => [b.id, routes.get(b.id) ? undefined : bookFinder(tree, b, installed, opts.shared, saveFor(b))]));
   const aside = opts.shared && sets.length ? asideFiles(tree, opts.shared) : [];
   // a weak scan of such an archive: the image saved once more through that browser (strom media save --again)
-  const saveAgainFor = (b: RecordSet) => (saveFor(b) ? `strom media save ${task?.id ?? "T…"} --image <n> --recordset ${b.id} --at <the archive's page of that image> --again` : undefined);
+  const saveAgainFor = (b: RecordSet) => (saveFor(b) ? `strom media save ${task?.id ?? "T…"} --image <n> --recordset ${b.id} --at <the archive's page of that image> --crop x,y,w,h` : undefined);
   const shapeFor = sets.find((b) => routes.get(b.id))?.id;
   if (sets.length)
     sections.push({
@@ -1649,6 +1649,12 @@ export function buildBrief(
   // the tasks of houses (spec 030): their page, the part of their work — a research of the person's taken over, a
   // municipality's skeleton, a house's research
   if (houseKind) conditions.push(houseKind === "takeover" ? HOUSE_TAKEOVER : houseKind === "town" ? "house-town" : houseKind === "look" ? "house-look" : "house-research");
+  // a house's research or a municipality's skeleton (spec 030 part 2): the people of the tree in it, the skeleton, what
+  // was gone through and what is only by hand — given, never looked up again
+  const houseText = task && ((houseKind && houseKind !== "takeover") || houseStory) ? houseBrief(tree, task) : undefined;
+  // how to read a claim taken over unread: only where the house's part names one (its lines "taken over unread"), not
+  // fifteen lines beside every house (1201)
+  if ((houseKind === "town" || houseKind === "house") && houseText && /taken over unread/u.test(houseText)) conditions.push("house-unread");
   // the story of a house (spec 145 T4): the house's part of writing a story, its facts in the section of the house
   if (houseStory) conditions.push("house-story");
   sections.push({ name: "method", first: true, pointer: "strom guide", text: methodFor(kind, conditions) });
@@ -1656,9 +1662,6 @@ export function buildBrief(
     const known = censusHoldings();
     if (known.length) sections.push({ name: "census", pointer: "strom task show", text: ["## Census records strom knows of (each archive's level and terms hold)", ...known].join("\n") });
   }
-  // a house's research or a municipality's skeleton (spec 030 part 2): the people of the tree in it, the skeleton, what
-  // was gone through and what is only by hand — given, never looked up again
-  const houseText = task && ((houseKind && houseKind !== "takeover") || houseStory) ? houseBrief(tree, task) : undefined;
   if (houseText) sections.push({ name: "house", first: true, pointer: "strom house show", text: houseText });
 
   // 8'. the experiment of history on: a session that reads records may write a local event they tell of

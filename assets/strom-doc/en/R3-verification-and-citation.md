@@ -394,7 +394,7 @@ independent reading. A fact goes above Probable only when two independent readin
   **not check** that a Proven fact has a blind reading ([R3.2](#R3.2)).
 - **When the method wants it:** before Proven for a fact on one hard cell; in a verification task from a person review
   (Probable facts that cite a source with an image: agreement → Proven, difference → conflict); for a user's
-  transcription ([R3.5.1](#R3.5.1)).
+  transcription ([R3.5.1](#R3.5.1)); for facts only another model read ([R3.5.3](#R3.5.3)).
 - **Controls:** terminal: `strom read M… --blind --crop x,y,w,h --question "…"`; a person review: menu **Review one
   person: check and complete what is known of them**, `strom review`.
 - **Since:** research 1.0.0; the verification task from a person review 1.1.0
@@ -439,6 +439,9 @@ research for reading again.
   - an import, the conversion of an old research, a batch, a script or an agent strom does not recognise never make
     the user a reader, even when they write in the user's name. GEDCOM from another program (`strom import`) gives
     the facts as Lead;
+  - the research's own file for the Strom app (`strom export gedcom --for strom`) read back (`strom intake`,
+    `strom sync`) leaves the facts' degrees and the sources' readers as they are. An old file from before the fix
+    ([R3.2.2](#R3.2.2)) does not bring back Proven without the original record; Proven on the original stays;
   - a confirmation holds for the wording of the transcription the user saw. When the research changes the
     transcription afterwards, the confirmation no longer counts (it stays in the history) and the new wording can be
     confirmed;
@@ -455,7 +458,40 @@ research for reading again.
   ([A3.1.3](A3-evidence-in-the-app.md#A3.1.3)); terminal: `strom fixes show readers`, `strom fixes undo readers`.
 - **Since:** research 1.29.0, app 3.25.0
 
-<!-- zdroj: research:v1.35.0 src/core/readers.ts (komentář: čtení uživatele jen app.read, Source.reading, POST /sources/confirm, read.user z terminálu; userReading jen pro aktuální transcriptMark) · src/core/readerfix.ts (READERS_SINCE 1.29.0, bulkWrites, how "earlier", undo) · src/commands/fixchecks.ts READERS (paid false) · src/core/confirm.ts confirmCheck (confirm.archive/none/merged/retracted/reader/changed), shrnutí „original … primary may make a fact proven; of anything else at most probable“ · src/commands/sources.ts source confirm (STROM_FOR_APP, ne agent: confirm.app) · src/core/import.ts (status lead) · CHANGELOG.cs.md 1.29.0 · app:v3.30.0 src/source-confirm.ts · CHANGELOG 3.25.0 -->
+<!-- zdroj: research:v1.35.0 src/core/readers.ts (komentář: čtení uživatele jen app.read, Source.reading, POST /sources/confirm, read.user z terminálu; userReading jen pro aktuální transcriptMark) · src/core/readerfix.ts (READERS_SINCE 1.29.0, bulkWrites, how "earlier", undo) · src/commands/fixchecks.ts READERS (paid false) · src/core/confirm.ts confirmCheck (confirm.archive/none/merged/retracted/reader/changed), shrnutí „original … primary may make a fact proven; of anything else at most probable“ · src/commands/sources.ts source confirm (STROM_FOR_APP, ne agent: confirm.app) · src/core/import.ts (status lead) · CHANGELOG.cs.md 1.29.0 · app:v3.30.0 src/source-confirm.ts · CHANGELOG 3.25.0 · vlastní soubor načtený zpět: research:53dba68d test/cli/readers-proven.test.ts „K2b.5 b, c“ (intake a sync starého souboru --for strom: stupně a čtenář beze změny, staré proven bez originálu zůstane probable, proven na originálu zůstane), src/core/import.ts (vlastní záznamy výzkumu podle REFN) · dirigent:spec/022 K2b.5 b -->
+
+<a id="R3.5.3"></a>
+### R3.5.3 Facts read only by another model: a second reading
+
+A fact whose records were read only by another model than the one the research reads scans with now can be read
+again with this model. The research only offers it; tasks come only from a person review that a person runs, or an
+agent at their word.
+
+- **Which fact counts:** Proven or Probable, citing at least one source with an image, and every such source was read
+  only by other models: not by the user, not by the model read with now (`model.vision`), nor by a reader of no known
+  model (it is not known to have been another model). People's own facts and the facts of marriages (under the
+  couple's first partner) count.
+- **The hint in the overview:** the `strom` overview has the row **second reading**, with which the agent offers the
+  person the review once, in one sentence: the number of facts, the models that read them, the model now, the first
+  5 facts ("E0012, E0040 +3") and the exact command `strom review P… P… --reread` (at most 8 people in one review,
+  the rest after it). The person decides. A Strom archive has no such row. `strom --json` has `reread` with `facts`,
+  `models`, `model`, `ids` (at most 20 facts), `people` and `command`.
+- **What the review proposes:** `strom review P… --reread` adds to the person review a task per person "Read again
+  with …, what the facts of … rest on". The task is done when the agent has read the record of each fact blind with
+  this model (`strom read M… --blind`, [R3.5](#R3.5)): agreement → a note at the fact; difference → a conflict with
+  both readings ([R5](R5-conflicts.md)). A fact on one reading goes to a verification task first; once the
+  verification is done or dropped, the review offers it for a second reading too.
+- **When the hint goes:** the hint and the review count the same. A fact already taken up by a task of a second
+  reading of the same model (in any state) is not counted. A done task counts the sources of its facts as read by
+  that model, so other facts on the same sources go too. The task keeps its model; for a task from an older version
+  the model is found in its text. When another model is read with later, the reading is offered again.
+- **Controls:** terminal: `strom review P… --reread` (`--model <model>` instead of `model.vision`), `strom review P…
+  --reread --dry-run`; the model for scans `strom config set model.vision <model>`.
+- **Since:** research 1.1.0 (`strom review --reread`, the hint in the overview); 1.40.0: the hint names the facts and
+  the command, counts the same as the review (marriages too) and goes once a second reading took them up; a done
+  task counts the sources as read by that model
+
+<!-- zdroj: research:96392930 src/core/review.ts readByOtherModels, REREAD_SAID 20, rereadsTaken (hotový úkol → zdroje čtené modelem), restsOnOthers (proven|probable, zdroj s media, readByOthers bez neznámého modelu), proposals reread (verified: ověření CLOSED), RereadFact (manželství pod prvním partnerem) · src/commands/meta.ts REREAD_PEOPLE 8, REREAD_LISTED 5, rereadList, Orientation.reread, řádek jen mimo archiv (actsAsArchive) · src/core/model.ts Task.model · assets/lang/cs.json ui.o.reread, ui.o.reread.offer, review.reread.what, review.reread.done · `strom help review` (--reread, --model) · CHANGELOG.cs.md 1.40.0 · research:745496f0 (K065) · dirigent:prace/1202-vyzkum-k065-druhe-cteni › Výsledek -->
 
 <a id="R3.6"></a>
 ## R3.6 A negative search
@@ -486,6 +522,39 @@ The costliest mistake is searching the same book twice.
   source, `search edit --drop-found|--no-found` and `--by agent` 1.33.0
 
 <!-- zdroj: research:assets/method/core.md:22-25 · reading.md:22-30, :70-84 · src/commands/analysis.ts:208-268 · src/core/model.ts:484-485 · src/commands/readings.ts:347-380 openUnclear, :414 refuseNegativeOverUnclear · src/core/evidence.ts:21 searchedAs · src/commands/tasks.ts:348-351 · 1.33.0: research:7bdba196 search add (search.found.first), search edit --drop-found/--no-found (search.found.none|empty|not|which), strom help search edit · c50f80f5 --by agent (= main) · CHANGELOG.cs.md 1.33.0 -->
+
+<a id="R3.6.1"></a>
+### R3.6.1 Years covered around a date estimated from an age
+
+A search in vain or an incomplete one should cover the years it searched and the years around a date of the task's
+person estimated from an age (e.g. the birth `ABT 1761` by the age at death). When the images of the book searched
+do not cover such years, the research tells the agent. It does not refuse the entry and writes nothing; a negative
+result is not yet supported there.
+
+- **Window:** the search's `--years` and, for the task's people, dates estimated from an age at events the book holds
+  (birth, marriage, death): `ABT`, `EST`, `CAL` the year ± the margin, `BET a AND b` from a − margin to b + margin. A
+  date as it stands in the record or an open date (`BEF`, `AFT`) gives no window. The margin is the setting
+  `search.ageMargin`: default 5 years, a whole number 1–30; larger for older books, where ages were given loosely.
+- **Which years the images hold:** only by searches in the same book with one range `--pages` and with `--years`,
+  with the method `page-by-page` or `index`: inside the range by the image's position, between two such searches at
+  most 10 images apart the years between them. A search with `--years` without `--pages` (an index, a catalogue)
+  counts as searched years.
+- **When it says so:**
+  - `strom search add` and `strom search edit` at a search with a result other than `found` and with `--pages`: in
+    each book the first window that is not covered;
+  - `strom session close` (also `--done`, not when interrupted) and `strom task done`: in the books of the task's
+    searches only the windows of dates estimated from an age, each book once per session.
+- **Limits:**
+  - when the searches contradict each other, the years of an image cannot be told or the missing years lie outside
+    the book's years, the research stays silent;
+  - the message names what is missing and where the book continues ("1756–1757 not searched — the book continues
+    before image 66"), also images left out between two searched stretches; `--json` carries it in `coverage`;
+  - it is only for the agent: it does not change the exit code and is neither in the menu nor in the app.
+- **Controls:** terminal: `strom config set search.ageMargin <1–30> [--for-tree]`, the default `strom config unset
+  search.ageMargin`, the value in force is shown by `strom config where`.
+- **Since:** research 1.36.0
+
+<!-- zdroj: research:src/core/coverage.ts (estimateWindow ABT/EST/CAL ± margin, BET a AND b; ANCHOR_METHODS page-by-page, index; anchorsOf: jeden rozsah --pages a --years, rozpor → undefined; yearsAt, INTERPOLATE_MAX 10; bookCoverage: --years bez --pages = prohledané roky, mimo roky knihy nic, vynechané snímky mezi úseky; coverageLine; searchCoverage: ne found, s --pages, první nepokryté okno v knize; closeCoverage: jen personWindows, jednou za sezení a knihu .strom/clock/<N…>.coverage) · src/core/config.ts AGE_MARGIN 5, AGE_MARGIN_MAX 30, search.ageMargin (tree: true, popis) · src/commands/analysis.ts search add/edit (popis, coverage v --json) · src/commands/tasks.ts:1316 task done · src/commands/session.ts:430 session close (ne interrupted) · CHANGELOG.cs.md 1.36.0 · dirigent:spec/131 K1.1–K1.4, U2 -->
 
 <a id="R3.7"></a>
 ## R3.7 When the agent asks a person
@@ -614,6 +683,9 @@ the family tree the app gets, and `strom source restore` brings it back together
     stay;
   - a fact whose status the remaining citations cannot carry as certain is lowered. The source's main citation
     disappears and no other one is chosen in its place;
+  - the status of a name the research gave it is lowered the same way (from research 1.40.0). A name from the
+    person (from an import or their own) and a name the person confirmed stay as they are. `--dry-run` lists a
+    lowered name among the less certain ones;
   - a task that works only with this source is given up; a task with other places goes on without it;
   - a conflict that rests on the source gets a review mark and its status stays. The mark is taken off by
     `strom conflict keep` (the decision stands) or by a new decision of the conflict;
@@ -621,8 +693,8 @@ the family tree the app gets, and `strom source restore` brings it back together
 - **Restoring** (`strom source restore`): the source gets back the same ID and each citation returns to the fact it
   was at (for a person merged meanwhile, to the one it went into), if the fact still exists and the source does not
   cite it already. The main citation returns only where no other one has become the main one meanwhile; a lowered
-  status returns only where nobody has changed it meanwhile; tasks only where they have not changed. The review
-  marks disappear.
+  status of a fact or a name returns only where nobody has changed it meanwhile (a name's also only where the
+  restored citations carry it); tasks only where they have not changed. The review marks disappear.
 - **What the research says:**
   - `strom source show S…` at a deleted source says when the person deleted it and where (in the terminal or in the
     Strom app), how many citations are kept in it and how to bring it back;
@@ -651,9 +723,9 @@ the family tree the app gets, and `strom source restore` brings it back together
 - **Controls:** terminal: `strom source retract S… [--dry-run] [--reason "…"] [--sources-from <file>]`,
   `strom source restore S…`, `strom source list --retracted`, `strom conflict keep X…`; app: **Delete source…**
   through the bridge ([A3.1.2](A3-evidence-in-the-app.md#A3.1.2)).
-- **Since:** research 1.36.0
+- **Since:** research 1.36.0; the status of a name 1.40.0
 
-<!-- zdroj: research:e6bbfb40 src/core/sourceretract.ts (hlavička; DELETED, RETRACT_MOST 50, RETRACT_CONFIRM_MS 15 min, REVIEW_RETRACTED, ACTIVE open/doing/parked/waiting) · src/commands/sourceretract.ts source retract (description, agentMay --dry-run, source.agent, source.retract-changed, requireHumanYes), source restore (description, source.notRetracted, source.notRestorable), ui.source.restore.skipped · src/commands/analysis.ts conflict keep (conflict.notMarked, agent jen říká) · src/commands/sources.ts source list --retracted, source show RETRACTED … the person puts it back · src/core/sync.ts withholdDeleted (spec 117 J6) · assets/lang/cs.json ui.consent.retract, ui.source.retract.would · CHANGELOG.cs.md 1.36.0 · spec 117 K1.1–K1.7, J3 (záloha = historie + citace v prameni) -->
+<!-- zdroj: research:1f7a4acd src/core/sourceretract.ts plan (jméno: n.status, ne origin, ne confirmed; carriedStatus; lowered fact NAME; SourceDeletion.names), restoreSources (d.names: stav l.to, ne origin/confirmed, carriedStatus z citací → l.from) · CHANGELOG.cs.md 1.40.0 Drobnosti · research:e6bbfb40 src/core/sourceretract.ts (hlavička; DELETED, RETRACT_MOST 50, RETRACT_CONFIRM_MS 15 min, REVIEW_RETRACTED, ACTIVE open/doing/parked/waiting) · src/commands/sourceretract.ts source retract (description, agentMay --dry-run, source.agent, source.retract-changed, requireHumanYes), source restore (description, source.notRetracted, source.notRestorable), ui.source.restore.skipped · src/commands/analysis.ts conflict keep (conflict.notMarked, agent jen říká) · src/commands/sources.ts source list --retracted, source show RETRACTED … the person puts it back · src/core/sync.ts withholdDeleted (spec 117 J6) · assets/lang/cs.json ui.consent.retract, ui.source.retract.would · CHANGELOG.cs.md 1.36.0 · spec 117 K1.1–K1.7, J3 (záloha = historie + citace v prameni) -->
 
 <a id="R3.11"></a>
 ## R3.11 Religion as a fact

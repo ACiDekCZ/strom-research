@@ -87,8 +87,13 @@ určuje oddíl, skupinu a možné akce: **snímky**, **ověřit web**, **svolen�
 - **Od výzkumu 1.39.0:** ukládání zastavené koncem sezení se vrátí agentovi samo na začátku jeho příštího sezení
   ([R6.7.3](#R6.7.3)); v **Co čeká** zůstane, až když se úkol za 24 hodin vrátil už 3×. Snímek, z jehož uložení nic
   nebylo, uloží znovu agent; na povolení stahování se nečeká ([R9.5](R9-archives.md#R9.5)).
+- **Od výzkumu 1.40.0:** když by snímky z archivu jen přes prohlížeč uložil agent sám po jednom kroku (rozšíření
+  Claude in Chrome, svolení „přes prohlížeč“, nebo Claude Code místo agenta, jehož prohlížeč strom nehlídá), řekne
+  ten krok **Co čeká**, `strom status` i `strom doctor` ([R9.4.3](R9-archives.md#R9.4.3)). U Codexu jen to, že se
+  snímky ukládají ručně.
 - **Platí od:** výzkum 1.0.0. Probuzení po uložení od 1.15.0.
 
+<!-- zdroj: research:fd3172b6 src/core/browserfix.ts browserFix, browserFixWords · src/commands/tasks.ts fixOf · src/cli/menu-waiting.ts browserFixHere · dirigent:spec/156 -->
 <!-- zdroj: research:62e335eb, 6fee0f71 src/core/inboxwait.ts (000.jpg jednou, pořadí složky po 20 min, částečný příchod) · 81de7cdb src/core/waiting.ts waitOnNow, ownSaveSaid (browser.wait.held, browser.wait.stopped) · 1.39.0: research:9cdc7b7e src/core/retry.ts resumeStoppedSaves (retryLimit), src/commands/session.ts resumeStopped · 48d079a1, 476f065d src/commands/media.ts heldSaves (savedNothing), src/core/waiting.ts ownWaitNow · src/commands/tasks.ts:1000-1025 (--images, inbox) · src/commands/media.ts:135-170 wakeWaiting · assets/method/waiting.md · app:src/research-waiting.ts:251 waitingActions (folder) · src/ui/research-overview-ui.ts:1023, src/ui/waiting-task-ui.ts:231 · src/strings.ts waitingTask.openFolder -->
 
 <a id="R6.2.2"></a>
@@ -404,7 +409,10 @@ fronty a agent ji zpracuje při další práci.
 - Odložený úkol není v seznamu ani ve frontě. S datem `--until` se vrátí sám, otevřený je už v ten den. Bez data
   čeká, až ho někdo probudí. Odložení vyžaduje důvod.
 - **Ovládání:** terminál: `strom task park T… --reason "<proč>" --until RRRR-MM-DD`, zpět `strom task wake T…`.
-  Aplikace: oddíl **Fronta**, **Odložit** (odkaz do terminálu, bez data).
+  Aplikace: oddíl **Fronta**, **Odložit** (odkaz do terminálu, bez data); od aplikace 3.35.0 s výzkumem 1.40.0
+  **Odložit**, **Vzdát** a **Vrátit** přímo, bez terminálu, i ze zařízení ([S4.2](S4-research-from-the-app.md#S4.2)).
+  Bez důvodu ho výzkum napíše sám, v jazyce výzkumu. Úkol odložený kvůli rozhodnutí o archivu vrátí jen to
+  rozhodnutí na počítači.
 - **Platí od:** výzkum 1.0.0. Návrat po snímcích od 1.15.0, po rozhodnutí archivu od 1.14.0.
 - **Od výzkumu 1.26.0:**
   - snímky vrátí jen úkol, který čeká na snímky právě té knihy. Úkol čekající na ověření webu člověkem nevrátí
@@ -549,11 +557,20 @@ Co výzkum z knihy nabídne, říkají podmínky archivu. Seznam archivů, kter�
   (doslovná citace chybí): nabízejí se potřebné snímky ([R9.10.1](R9-archives.md#R9.10.1)).
 - **Hranice:** podmínky archivu mají přednost před nabídkou. Celou knihu aplikace i terminál nabídnou, jen když to
   podmínky říkají.
+- **Od výzkumu 1.40.0** řekne kniha i to, jak ji získat ručně (pole `get`): **celá kniha najednou**, u archivu, který
+  ji tak dává, „jako jeden soubor ZIP po přihlášení do archivu“ (eBadatelna SOA Praha), jinak **po snímcích**.
+  Celou knihu najednou dá archiv jen účtu, který schválil; zda ji člověk má, říká jeho přepínač
+  ([R6.8.5](#R6.8.5)). Bez něj: „stažení: po snímcích – celá kniha najednou s tímto účtem není k dispozici
+  (strom task books whole {archiv} yes, až bude)“. Stejně mluví položka **Co čeká** úkolu, který čeká na snímky
+  knihy: „Stáhnout celou knihu … najednou jako jeden soubor ZIP, po přihlášení do archivu do složky … ve schránce
+  – obsahuje snímky …, které úkol potřebuje.“, nebo „Ukládat po snímcích (knihu najednou teď z tohoto archivu
+  stáhnout nejde): …“.
 - **Ovládání:** terminál: `strom task books --json` (pole `download`: `whole`, `range`, `selected`, `none`, a citace
-  `downloadTerms`). Aplikace: „Ke stažení celá kniha“, „Ke stažení snímky …“, „Ke stažení vybrané snímky …“
+  `downloadTerms`; od výzkumu 1.40.0 `get`: `whole` nebo `images`). Aplikace: „Ke stažení celá kniha“, „Ke stažení snímky …“, „Ke stažení vybrané snímky …“
   ([S4.4.4](S4-research-from-the-app.md#S4.4.4)).
-- **Platí od:** výzkum 1.35.0
+- **Platí od:** výzkum 1.35.0; jak knihu získat výzkum 1.40.0
 
+<!-- zdroj: research:fd3172b6 assets/archives.json (ebadatelna.soapraha.cz wholeBook zip, login) · src/core/books.ts get (whole | images podle přepínače) · src/core/wholestate.ts · assets/lang/cs.json ui.books.get.*, wait.get.whole*, wait.get.images · strom help task books (97f24e5a) -->
 <!-- zdroj: research:b1749433 assets/archives.json wholeBook {how offered|allowed|selected|never, says, from terms|termsPage|reply} (ebadatelna.soapraha.cz offered termsPage; digi.ceskearchivy.cz, www.ceskearchivy.cz selected reply; aron./imgx.vychodoceskearchivy.cz, vychodoceskearchivy.cz, www.landesarchiv-nrw.de, apertus.rlp.de allowed terms; agad.gov.pl, agadd*.home.net.pl allowed reply; familysearch.org, www.archion.de never; mza.cz bez wholeBook) · src/core/terms.ts wholeBookFor · src/core/books.ts downloadOf (b.url, jinak repo.url; bez údaje range), offerable · karta prace/1116-vyzkum-105-knihy-a (V4: čísla snímků znají jen čekající úkoly), -b (MZA bez citace, range) · spec 105 rozhodnutí U1 -->
 
 <a id="R6.8.2"></a>
@@ -577,12 +594,21 @@ nečeká. Patří knize a všechny její úkoly je pak čtou z disku.
   - kopie od správce souborů („33 2.jpg“, „33 kopie.jpg“) je snímek 33 a soubor, který je tentýž sken jako snímek
     pod jiným číslem, se odloží vedle jako `<soubor>.same-as-M…` a ohlásí, nikdy se potichu nesmaže; stejně jako
     ve složce čekajícího úkolu ([R9.6](R9-archives.md#R9.6)).
+  - **od výzkumu 1.40.0** se soubor ZIP celé knihy, uložený do složky knihy nebo čekajícího úkolu, napřed rozbalí
+    do téže složky a jeho snímky se pak vezmou podle čísel ve svých jménech jako ostatní (jméno, jehož číslo strom
+    nezná, zůstane ležet a řekne se). Rozbalí se jen bezpečně, jinak vůbec: jméno mimo složku, víc než 20 000
+    souborů, snímek nad 512 MB nebo všechny nad 32 GB, soubor stlačený daleko víc, než jde u skenu (ZIP bomba),
+    dvě stejná jména, soubor téhož jména už ve složce, málo místa na disku nebo ZIP, který strom nepřečte (ZIP64,
+    poškozený), nechá celý ZIP ležet a řekne proč. Z rozbaleného jen snímky (složky ZIPu zploštělé, ostatní
+    vynechané), nic se nepřepíše; ZIP pak jde do koše systému (jinak do skryté složky `.strom-unpacked/` vedle),
+    nikdy se nesmaže natrvalo. ZIP, který se ještě zapisuje, počká.
 - **Hranice:** složky čekajících úkolů se řídí [R9.6](R9-archives.md#R9.6) (tam se jinak pojmenované soubory
   očíslují i podle pořadí).
 - **Ovládání:** terminál: `strom media add --inbox --waiting`, složka v `strom task books`. Aplikace: **Otevřít
   složku** u knihy ([S4.4.4](S4-research-from-the-app.md#S4.4.4)).
-- **Platí od:** výzkum 1.35.0
+- **Platí od:** výzkum 1.35.0; ZIP celé knihy výzkum 1.40.0
 
+<!-- zdroj: research:fd3172b6 src/core/inboxzip.ts (ZIP_IN_MAX_FILES 20 000, ZIP_IN_MAX_FILE 512 MB, ZIP_IN_MAX_TOTAL 32 GB, ZIP_IN_MAX_RATIO 50, ZIP_IN_SPARE, UNPACKED_DIR .strom-unpacked, ZIP_REFUSED, moveToTrash, unsettled) · src/commands/media.ts unpackZips (složky čekajících úkolů i knih), zipLines · src/core/inboxwatch.ts -->
 <!-- zdroj: research:b1749433 src/core/inboxwait.ts bookFolders (knihy, které úkoly potřebují, bez čekající složky; nic se nevytváří), imageFileTimesOf (assets/archives.json mza.cz imageFileTimes 10) · edfd2b88 numberBookFiles (jen čísla ze jmen, .jp2 ÷ times, nenásobek → bez čísla, left; žádné číslo → inbox.unnamed), src/commands/media.ts (po čekajících složky knih, book: true, „N file(s) left lying“), src/core/live.ts (live.log) · src/core/inboxwatch.ts (most hlídá i složky knih) · src/commands/links.ts book?tree=&id=&do=folder (mkdir, openForUser, bez terminálu) · src/core/live.ts booksStatus pending · CHANGELOG.cs.md 1.35.0 „Snímky uložené do složky knihy“ · karta prace/1116-vyzkum-105-knihy-c · research:dddeb8a6 numberBookFiles stem = copyless(f), takeFiles same-as (i u knih: asideLine(b, …)) · 18fd10ec -->
 
 <a id="R6.8.3"></a>
@@ -643,6 +669,36 @@ web.
 - **Platí od:** výzkum 1.35.0
 
 <!-- zdroj: research:8d19d4f6 src/core/books.ts waitTarget (jen waiting bez awaits: wait.book → jediné živé B… ve waitingOn mimo where (BOOK_ID_IN) → null pro web/check s jednou knihou ve where a volným textem (RECORD_ID) → undefined), bookOfTask (awaits → waitTarget → jediná kniha where), booksOfTask (+ wait.book u waiting) · src/core/inboxwait.ts webWaitBook, inboxWaitOf (web) · src/commands/media.ts wakeWaiting (web: named || webWaitBook) · src/core/waiting.ts:441 book · src/core/live.ts:2180 · src/commands/tasks.ts waitOptions --book (requireRecord recordset, liveBook → chyba vzatá zpět, s --images jen táž kniha), task edit (jen waiting, task.not-waiting), taskDetail řádek book, task wait řádek pro web/check bez knihy · src/core/model.ts wait.book · assets/method/core.md (locate, request) „The book to search, not the one the trail was found in: `--book B…`.“ · CHANGELOG.cs.md 1.35.0 „Čekající úkol pod knihou, kterou je třeba prohledat“ · dirigent:prace/1117-vyzkum-kniha-cile (Návrh A–F, „lepší žádná kniha než cizí“), 1117-research-kniha-cile -->
+
+<a id="R6.8.5"></a>
+### R6.8.5 Celá kniha ke stažení: přepínač člověka a oprava úkolů
+
+Archiv, jehož podmínky celou knihu najednou nabízejí nebo dovolují (jeden ZIP po přihlášení), ji dá jen účtu, který
+schválil. Zda ji člověk má, říká jeho přepínač pro archiv: platí pro všechny knihy archivu na tomto počítači.
+
+- **Hlídá kód:**
+  - `strom task books whole <archiv> yes|no|default`: `no` (není ke stažení) – knihy archivu po snímcích; `yes`
+    (je) – zase celá kniha najednou; `default` – podle podmínek archivu (je). Bez hodnoty vypíše, co je nastavené.
+    Archiv je kniha (`B…`), archiv výzkumu (`R…`), jeho adresa nebo host. Archiv, jehož podmínky celou knihu
+    nenabízejí, nemá co nastavit;
+  - přepínač je jen člověka (jeho terminál, menu stromu, aplikace Strom), nikdy agenta: agent ho jen přečte a řekne,
+    jak ho nastavit. Ukládá se ve složce nastavení uživatele vedle svolení archivu, kam agent nic nezapisuje;
+  - **oprava úkolů** po přepnutí, `strom task books fix <archiv>`: čekající úkoly knih archivu, jejichž slova říkají
+    opačný způsob stažení, než má člověk teď. Kniha je ke stažení: úkol, který čeká na snímky podle čísel, dostane
+    napřed způsob celé knihy (ZIP knihy je obsahuje; dál čeká na tytéž snímky). Kniha ke stažení není: úkol, jehož
+    slova říkají celou knihu (ZIP), dostane napřed způsob po snímcích. Úkol, který čeká na stránky knihy bez čísel
+    snímků, zůstane, jak je, a řekne se (které snímky to jsou, strom neví);
+  - bez `--apply` se oprava jen ukáže (zdarma, nic se nezapíše) i s razítkem; `--apply` ji zapíše jednou operací,
+    s `--expect <razítko>` jen tehdy, když se od náhledu nic nezměnilo. `--undo` vrátí každému opravenému úkolu
+    jeho vlastní slova, pokud je mezitím nikdo nezměnil. `--task` omezí opravu na vybrané úkoly. Zapsat i vrátit
+    smí jen člověk;
+  - z úkolu se nemění nic jiného: na co čeká, jeho kniha ani složka.
+- **Ovládání:** terminál: `strom task books whole ebadatelna.soapraha.cz no`, `strom task books fix
+  ebadatelna.soapraha.cz`, `--apply`, `--undo`. Aplikace: **Výzkum u tohoto stromu… › Knihy › Celá kniha ke
+  stažení** ([S4.4.6](S4-research-from-the-app.md#S4.4.6)).
+- **Platí od:** výzkum 1.40.0
+
+<!-- zdroj: research:fd3172b6 src/core/wholebook.ts (záhlaví: K6.1–K6.4, wholeOfArg B…/R…/adresa/host, WHOLE_WORDS), src/core/wholestate.ts setWhole (core/terms.ts ArchiveRecord.wholeBook, složka nastavení uživatele), src/commands/tasks.ts strom task books whole (yes|no|default, jen člověk) a fix (--apply, --undo, --task, --expect, --dry-run) · src/core/live.ts POST /books/whole, POST /books/fix · strom help task books whole, task books fix (97f24e5a) · CHANGELOG.cs.md výzkumu 1.40.0 „Celá kniha archivu“ · dirigent:spec/105 U7 -->
 
 <a id="R6.9"></a>
 ## R6.9 Kontrola zápisu čekání: `strom task audit`

@@ -125,7 +125,7 @@ test("media save --again: a weak image saved once more — a new copy beside it,
     await w.ok(["research", "new", "X", "--new-person", "Jan /Lhoták/"]);
     const downloads = path.join(w.dir, "Stažené soubory");
     fs.mkdirSync(downloads);
-    await w.ok(["config", "set", "browser.downloads", downloads]);
+    await w.ok(["config", "set", "browser.downloads", downloads], { tty: true });
     await w.ok(["recordset", "add", "Lhota N 1784–1820", "--url", LHOTA.page(11, 1)]); // B1
     await w.ok(["recordset", "add", "Podhradí N 1790–1830", "--url", PODHRADI.page(22, 1)]); // B2
     await w.ok(["task", "add", "Křest Jana", "--level", "link", "--where", "B1", "--why", "a", "--done-when", "b"]); // T1
@@ -144,10 +144,11 @@ test("media save --again: a weak image saved once more — a new copy beside it,
       const r = await w.run(["media", "save", c.task, "--image", String(c.n), "--at", c.at, "--json"], { env: CLAUDE });
       assert.equal(r.code, 2, r.out + r.err);
       assert.equal(r.json.message, `image ${c.n} of ${c.book} is registered already`);
-      assert.ok(String(r.json.hint).includes(`strom media save ${c.task} --image ${c.n} --recordset ${c.book} --at "${c.at}" --again — taken at once, the one there kept`), r.json.hint);
+      // the entry zoomed in first (1202), the whole page once more after it
+      assert.ok(String(r.json.hint).includes(`strom media save ${c.task} --image ${c.n} --recordset ${c.book} --at "${c.at}" --crop x,y,w,h — the place of the entry as strom media view ${c.book}:${c.n} --crop gives it; the whole page once more: --again`), r.json.hint);
       // the brief: a weak scan of an archive the agent's browser saves images of — the image once more, never a wait
       const brief = (await w.ok(["brief", c.task], { env: CLAUDE })).out;
-      assert.match(brief, new RegExp(String.raw`weak scans \(long side \d+ px\): a negative on them is weak — a sharper scan through your browser: strom media save ${c.task} --image <n> --recordset ${c.book} --at <the archive's page of that image> --again`), brief);
+      assert.match(brief, new RegExp(String.raw`weak scans \(long side \d+ px\): a negative on them is weak — the entry sharper through your browser: strom media save ${c.task} --image <n> --recordset ${c.book} --at <the archive's page of that image> --crop x,y,w,h \(the viewer zoomed in on it`), brief);
       assert.doesNotMatch(brief, /a sharper scan: ask the user/);
     }
 
