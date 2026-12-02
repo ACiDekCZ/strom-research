@@ -10,6 +10,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { HeadWatch } from "../../src/core/headwatch.ts";
+import { hasGit } from "../helpers.ts";
 
 /** The watch's own clock, moved by the test (no real time read). */
 function manualClock(): { now: () => number; advance: (ms: number) => void } {
@@ -17,7 +18,6 @@ function manualClock(): { now: () => number; advance: (ms: number) => void } {
   return { now: () => t, advance: (ms) => void (t += ms) };
 }
 
-const hasGit = spawnSync("git", ["--version"]).status === 0;
 const GIT_ENV = { ...process.env, GIT_AUTHOR_NAME: "Lhoták", GIT_AUTHOR_EMAIL: "lhotak@example.org", GIT_COMMITTER_NAME: "Lhoták", GIT_COMMITTER_EMAIL: "lhotak@example.org", GIT_CONFIG_NOSYSTEM: "1", HOME: os.tmpdir() };
 
 function git(cwd: string, ...args: string[]): string {
