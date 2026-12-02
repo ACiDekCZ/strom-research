@@ -55,8 +55,10 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   trwającej pracy słowami; `strom doctor` mówi, czy wtyczka przeglądarki Codexa ma w terminalu swoją umiejętność; po
   niemiecku historia domów to „Hausgeschichte”, jak w aplikacji Strom; most mówi, kiedy zaczęła się sesja, w której
   pracuje przebieg; usunięcie źródła obniża pewność imienia, które niosło tylko ono, a `strom source restore` ją
-  przywraca; kolejne `strom demo` proponuje nowszy przykład z internetu; warunek tygodnia subskrypcji pozwala pierwszym
-  sesjom nowego tygodnia zacząć od razu (pierwsze 2 % tygodnia).
+  przywraca; komunikat o danych opartych tylko na odczytach innego modelu wymienia je i przegląd do uruchomienia (`strom
+  review P… --reread`) i znika, gdy przejął je drugi odczyt; kolejne `strom demo` proponuje nowszy przykład z
+  internetu; warunek tygodnia subskrypcji pozwala pierwszym sesjom nowego tygodnia zacząć od razu (pierwsze 2 %
+  tygodnia).
 
 ## 1.39.0
 

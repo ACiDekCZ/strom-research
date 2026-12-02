@@ -58,11 +58,12 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
 - **Kleinigkeiten:** ein Befehl, den eine Sitzung ausgeführt hat (`$ strom …`), ist im Verlauf eines Laufs ganz
   eingefärbt; `strom config get` nennt die Zahlen, die ein automatisches Tempo bedeutet („auto (5 120 20 180)“); `strom
   update` nennt die laufende Arbeit in Worten; `strom doctor` sagt, ob das Browser-Plugin von Codex im Terminal seinen
-  Skill hat; die Geschichte der Häuser heißt auf Deutsch „Hausgeschichte“ wie in der Strom-App; die Brücke sagt, wann
-  die Sitzung begann, in der ein Lauf arbeitet; das Löschen einer Quelle senkt die Sicherheit eines Namens, den nur sie
-  trug, und `strom source restore` stellt sie wieder her; ein weiteres `strom demo` bietet ein neueres Beispiel aus dem
-  Web an; die Bedingung der Abo-Woche lässt die ersten Sitzungen einer neuen Woche sofort beginnen (die ersten 2 % der
-  Woche).
+  Skill hat; die Geschichte der Häuser heißt „Hausgeschichte“ wie in der Strom-App; die Brücke sagt, wann die Sitzung
+  begann, in der ein Lauf arbeitet; das Löschen einer Quelle senkt die Sicherheit eines Namens, den nur sie trug, und
+  `strom source restore` stellt sie wieder her; der Hinweis auf Angaben nur aus Lesungen eines anderen Modells nennt sie
+  und die Prüfung dazu (`strom review P… --reread`) und verschwindet, sobald eine zweite Lesung sie übernahm; ein
+  weiteres `strom demo` bietet ein neueres Beispiel aus dem Web an; die Bedingung der Abo-Woche lässt die ersten
+  Sitzungen einer neuen Woche sofort beginnen (die ersten 2 % der Woche).
 
 ## 1.39.0
 

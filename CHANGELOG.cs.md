@@ -50,8 +50,10 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   čísla, která znamená automatické tempo („auto (5 120 20 180)“); `strom update` řekne probíhající práci slovy; `strom
   doctor` řekne, zda má plugin prohlížeče Codexu v terminálu svou dovednost; v němčině je historie domů „Hausgeschichte“
   jako v aplikaci Strom; most řekne, kdy začalo sezení, ve kterém běh pracuje; smazání pramene sníží jistotu jména,
-  které neslo jen ono, a `strom source restore` ji vrátí; další `strom demo` nabídne novější ukázku z webu; podmínka
-  týdne předplatného pustí první sezení nového týdne hned (prvních 2 % týdne).
+  které neslo jen ono, a `strom source restore` ji vrátí; hlášení údajů, které stojí jen na čtení jiným modelem, uvede,
+  o které jde, a revizi, která je přečte znovu (`strom review P… --reread`), a zmizí, jakmile je převzalo druhé čtení;
+  další `strom demo` nabídne novější ukázku z webu; podmínka týdne předplatného pustí první sezení nového týdne hned
+  (prvních 2 % týdne).
 
 ## 1.39.0
 
