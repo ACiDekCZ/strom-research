@@ -290,7 +290,7 @@ test("edge and the brief: a book of weak scans (the long side at most 2000 px) i
   await w.ok(["media", "add", scansOf(w, [[2000, 1400], [1990, 1400], [2000, 1410]]), "--recordset", "B0001"]);
   let e = await edges(w);
   assert.equal(e.P0004.books[0].weak, 2000);
-  assert.match((await w.ok(["brief", "T1"])).out, /\n {4}weak scans \(long side 2000 px\): a negative on them is weak — a sharper scan: ask the user/);
+  assert.match((await w.ok(["brief", "T1"])).out, /\n {4}weak scans \(long side 2000 px\): a negative on them is weak — a sharper scan: where your own browser goes to the archive, its viewer zoomed in on the entry[\s\S]*else ask the user/);
   assert.match((await w.ok(["edge", "P4"])).out, /books: B0001 \(1784-1830\) weak scans \(2000 px\)/);
   const tree = Tree.open(w.cwd, w.env);
   const ged = exportGedcom(tree, { for: "strom", research: true, edges: true }).text;

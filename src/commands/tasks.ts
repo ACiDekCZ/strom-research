@@ -43,7 +43,7 @@ import { storiesToApprove } from "../core/stories.ts";
 import { permissionsWaiting, permissionWaitingLines } from "../core/archiveasks.ts";
 import { receivedPending } from "../core/sync.ts";
 import { clipNote, inboxFolderFor, parseImageList, transcriptNote } from "../core/media.ts";
-import { handedImages, inboxState, inboxWaitOf } from "../core/inboxwait.ts";
+import { handedImages, inboxState, inboxWaitOf, registeredImages } from "../core/inboxwait.ts";
 import { actsAsArchive } from "../core/state.ts";
 import { conflictsToDecide } from "../core/conflicts.ts";
 import { assertNotHeld, claimTask, othersAtWork, tookOverLine } from "../core/session.ts";
@@ -606,6 +606,55 @@ function retryWake(ctx: Context, args: string[], opts: Record<string, unknown>):
  * such an archive: never refused here. A sentence after the wait (agentBrowserAdvice) did not keep agents from it: the
  * queue of 30 November 2026 had seven such waits at one archive.
  */
+/**
+ * Of the images a wait asks for (strom task wait --images), those registered already and those whose sharper copy it
+ * waits for (awaits.again, 1202): every one asked for registered — what else could be awaited but a sharper copy —, or
+ * --again; else those a wait of the task for this book still waited for so (their copy did not come). The rest of a
+ * range registered already (images 800 and 850 of 790–872) count saved: a range saved, never a sharper copy asked for.
+ */
+export function sharperAsked(tree: Tree, id: string, b: RecordSet, want: readonly number[], again: boolean): { registered: number[]; again: number[] } {
+  const live = liveBook(tree, b.id)?.id ?? b.id;
+  const reg = new Set([...registeredImages(tree, b.id), ...(live !== b.id ? registeredImages(tree, live) : [])]);
+  const registered = want.filter((n) => reg.has(n));
+  if (again && !registered.length) throw new UsageError(`--again: none of images ${runs([...want])} of ${b.id} is registered — the wait is for them as they are`, { hint: "leave out --again" });
+  const t = tree.get<Task>(id);
+  const had = t?.state === "waiting" && t.awaits && (liveBook(tree, t.awaits.recordset)?.id ?? t.awaits.recordset) === live ? (parseImageList(t.awaits.again ?? "") ?? []) : [];
+  return { registered, again: again || registered.length === want.length ? registered : registered.filter((n) => had.includes(n)) };
+}
+
+/**
+ * A wait for the person to save a sharper copy of images registered (1202), refused while the agent's own browser can
+ * save it: the archive allowed "through the browser", the browser ready, and no part of each zoomed in tried in this
+ * session (strom media save --crop) — the viewer gives a part of a page as sharp as the archive's image, where a whole
+ * page is saved at most VIEWER_WHOLE_PX. Tried and it gave nothing (a check of a person, the archive stopped it, the
+ * viewer drew no sharper part): the wait goes, its --on saying what stopped it.
+ */
+function refuseSharperWait(ctx: Context, tree: Tree, id: string, b: RecordSet, again: readonly number[]): void {
+  if (!isAgent(ctx.env) || !again.length) return;
+  const repo = b.repository ? tree.get<Repository>(b.repository) : undefined;
+  const url = [b.url, repo?.url].find((x) => !!x && URL.canParse(x));
+  if (!url) return;
+  const a = bookBrowserArchive(tree, url, ctx.settings.shared()?.value);
+  if (!a?.permitted || knownScreenOnly(url, knownTerms(ctx.env))) return;
+  const agent = detectAgent(ctx.env) ?? ctx.settings.agent(tree.config).value;
+  if (browserState(ctx.env, agent, tree.root).state !== "ready") return;
+  const session = currentSession(tree, ctx.env, ctx.refs);
+  if (!session) return;
+  const since = Date.parse(session.started);
+  const saves = loadSaves(tree.root);
+  const untried = again.filter((n) => !saves.some((r) => r.task === id && r.n === n && r.part && r.at >= since));
+  if (!untried.length) return;
+  const n = untried[0]!;
+  throw new UsageError(
+    `${id} not set waiting for a sharper copy of image${untried.length > 1 ? "s" : ""} ${runs([...untried])} of ${b.id}: your browser goes to ${a.title ?? a.host} and is ready — zoom in on the entry there yourself: strom media save ${id} --image ${n} --recordset ${b.id} --crop x,y,w,h --at <the archive's page of image ${n}> (the place as strom media view ${b.id}:${n} --crop gives it: the entry, not the page)`,
+    {
+      hint: `a wait for the person only once your browser could not (a check the archive asks of a person, the archive stopped it, the viewer gave no sharper part) — then strom task wait ${id} … again, its --on saying what stopped it`,
+      code: "task.wait-sharper-own",
+      params: { task: id, recordset: b.id, images: runs([...untried]) },
+    },
+  );
+}
+
 function refuseOwnBrowserWait(ctx: Context, tree: Tree, id: string, w: { on: string; wait?: Task["wait"]; awaits?: Task["awaits"]; awaitsCheck?: Task["awaitsCheck"]; book?: RecordSet }): void {
   if (!isAgent(ctx.env)) return;
   const kind = w.awaits ? "images" : w.awaitsCheck ? "check" : (w.wait?.kind ?? "other");
@@ -1649,6 +1698,7 @@ register(
       // the sheet of a brief shows the placeholder: how to write it, where the agent writes it (a live run: "Otevřete …")
       { name: "on", type: "string", value: "<for the user: impersonal, research language>", description: "what it waits for, for the user: which book, its link, which images" },
       { name: "images", type: "string", value: "<B…:n-m>", multiple: true, description: "the images of one book the user saves by hand, numbered as the portal's viewer counts them (B0001:40-69, B0001:9,12); again, more of the same book — another book's images: a task of its own (one book per task)" },
+      { name: "again", type: "boolean", description: "with --images: those registered already are waited for as a sharper copy (counted missing until it comes) — so by itself when every image asked for is registered" },
       { name: "check", type: "string", value: "<URL>", description: "a site for the user to check (one strom may not read): only after another way was tried and the blocked way recorded (strom search add)" },
       { name: "browser", type: "string", value: "none|\"<name>|<name>\"", description: "the agent's browser: none connected (back by itself once it opens a page here), or the browsers connected, none of this computer, by their names — the person chooses one (kept for this computer); strom writes --on itself" },
       // --images and --check say the kind themselves: --kind is for a wait of neither
@@ -1680,6 +1730,8 @@ register(
       let awaits: Task["awaits"];
       let awaitsCheck: Task["awaitsCheck"];
       let b: RecordSet | undefined;
+      let registeredAsked: number[] = [];
+      if (opts.again && opts.images === undefined) throw new UsageError("--again goes with --images: the images registered already whose sharper copy is waited for", { hint: `strom task wait ${args[0]} --images B…:<n> --again --on "…"` });
       if (opts.check !== undefined && opts.images !== undefined) throw new UsageError("--check or --images, not both: the check first; the images by hand after the user's answer");
       const wait = waitOptions(tree, normId(args[0]!, "task"), opts, { images: opts.images !== undefined, check: opts.check !== undefined });
       if (opts.check !== undefined) awaitsCheck = { url: checkUrl(ctx, tree, normId(args[0]!, "task"), String(opts.check)), ask: on };
@@ -1706,7 +1758,13 @@ register(
         }
         const [one] = books.values();
         b = one!.b;
-        awaits = { recordset: b.id, images: runs([...one!.nums].sort((x, y) => x - y)), folder: inboxFolderFor(b), since: now() };
+        const want = [...one!.nums].sort((x, y) => x - y);
+        awaits = { recordset: b.id, images: runs(want), folder: inboxFolderFor(b), since: now() };
+        // images registered already (1202): asked for again, what is waited for is a sharper copy of them (awaits.again) —
+        // never the copy there counted as saved, the task looking done (or waiting for ever) while nothing came
+        const sharp = sharperAsked(tree, normId(args[0]!, "task"), b, want, !!opts.again);
+        registeredAsked = sharp.registered;
+        if (sharp.again.length) awaits.again = runs(sharp.again);
       }
       if (b && wait?.book) {
         // --images names its book itself: the same one only repeats it
@@ -1728,6 +1786,7 @@ register(
         delete would.wait;
         refuseWait(tree, { ...would, ...(wait ? { wait } : {}), ...(awaits ? { awaits } : {}), ...(awaitsCheck ? { awaitsCheck } : {}), ...decision });
         if (!awaitsBrowser) refuseOwnBrowserWait(ctx, tree, id, { on, ...(wait ? { wait } : {}), ...(awaits ? { awaits } : {}), ...(awaitsCheck ? { awaitsCheck } : {}), ...(b ? { book: b } : {}) });
+        if (awaits?.again && b) refuseSharperWait(ctx, tree, id, b, parseImageList(awaits.again) ?? []);
       }
       const t = stateChange(tree, args[0]!, "waiting", { waitingOn: on, ...(awaitsBrowser ? { awaitsBrowser, wait: { ...wait, kind: "other" as const } } : wait ? { wait } : {}), ...(awaits ? { awaits } : {}), ...(awaitsCheck ? { awaitsCheck } : {}), ...decision, ...where }, undefined, "wait");
       if (awaitsBrowser)
@@ -1783,9 +1842,15 @@ register(
           ),
           data: { task: t, folder: dir, ...waitState(tree, t) },
         };
+      const again = parseImageList(awaits.again ?? "") ?? [];
+      const savedAlready = registeredAsked.filter((n) => !again.includes(n));
       return {
         text: lines(
           written(tree),
+          again.length
+            ? `image${again.length > 1 ? "s" : ""} ${awaits.again} of ${b!.id} registered already: waited for as a sharper copy — counted missing until one comes (the person's file under its number: the whole scan sharper, or a part of it zoomed in — taken as such, nothing to set aside or answer)`
+            : undefined,
+          savedAlready.length ? `image${savedAlready.length > 1 ? "s" : ""} ${runs(savedAlready)} of ${b!.id} registered already: counted saved — a sharper copy of ${savedAlready.length > 1 ? "them" : "it"} asked for: the same command with --again` : undefined,
           `the user saves images ${awaits.images} of ${b!.id} into ${shown}, each named by its number (${parseImageList(awaits.images)![0]}.jpg; the number in the name is enough, __${String(parseImageList(awaits.images)![0]).padStart(4, "0")}.jpg; named otherwise, they are taken by their order when as many as asked for; named by their entries, 001-004.jpg, or as many otherwise: in the folder's order once nothing was saved for ${quietMinutes(tree.env)} minutes, and the task comes back to tell which is which by the content)`,
           `once all of them are saved the task comes back by itself — as they are saved while the bridge runs, else at the next session's start (strom media add --inbox --waiting takes them now); a part of them, it waits on and says which are missing, and once nothing was saved for ${quietMinutes(tree.env)} minutes it comes back with what came and what is missing (a scan on the boundary of two years is one scan); the user sees it in strom's menu (What waits) and the Strom app`,
           // an archive only a person's browser goes to: what the agent's own browser would do there (spec 048 K5.2)

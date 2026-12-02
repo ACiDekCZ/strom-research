@@ -853,7 +853,7 @@ function imagesLines(tree: Tree, b: RecordSet, route: BookRoute | undefined, sha
             ? `a part sharper: strom fetch ${route.connector} --recordset ${b.id} --images <n> --crop x,y,w,h`
             : // an archive your own browser saves images of: the image once more, sharper — never a wait for the person
               saveAgain
-              ? `a sharper scan through your browser: ${saveAgain} (the viewer zoomed in on the entry, or its full resolution; strom media add --inbox --waiting takes it at once — no media aside --take: the one there is kept)`
+              ? `the entry sharper through your browser: ${saveAgain} (the viewer zoomed in on it, at the archive's resolution — never a wait for the user before; strom media add --inbox --waiting takes it as a part at once)`
               : SHARPER_SCAN
         }`
       : "",
@@ -1554,7 +1554,7 @@ export function buildBrief(
   const finders = new Map(sets.map((b) => [b.id, routes.get(b.id) ? undefined : bookFinder(tree, b, installed, opts.shared, saveFor(b))]));
   const aside = opts.shared && sets.length ? asideFiles(tree, opts.shared) : [];
   // a weak scan of such an archive: the image saved once more through that browser (strom media save --again)
-  const saveAgainFor = (b: RecordSet) => (saveFor(b) ? `strom media save ${task?.id ?? "T…"} --image <n> --recordset ${b.id} --at <the archive's page of that image> --again` : undefined);
+  const saveAgainFor = (b: RecordSet) => (saveFor(b) ? `strom media save ${task?.id ?? "T…"} --image <n> --recordset ${b.id} --at <the archive's page of that image> --crop x,y,w,h` : undefined);
   const shapeFor = sets.find((b) => routes.get(b.id))?.id;
   if (sets.length)
     sections.push({

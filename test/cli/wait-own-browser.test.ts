@@ -125,3 +125,30 @@ test("an agent's wait for images or pages of an archive its ready browser may go
     w.cleanup();
   }
 });
+
+test("1202: an agent's wait for a sharper copy of an image registered, its browser ready for the archive: refused until it zoomed in on the entry itself in this session (strom media save --crop); then written", opts, async () => {
+  const w = await world();
+  try {
+    const dir = path.join(w.home, "shared", "inbox", "lhota-n");
+    fs.mkdirSync(dir, { recursive: true });
+    fs.copyFileSync(path.join(import.meta.dirname, "..", "fixtures", "images", "s0001.jpg"), path.join(dir, "5.jpg"));
+    await w.ok(["media", "add", "--inbox", "lhota-n", "--recordset", "B1"]);
+    // its browser went to the archive in this session: the wait for the images as such would go
+    tabOpened(w, `${BOOK}?snimek=5`);
+    const sharper = await refused(w, ["task", "wait", "T2", "--images", "B1:5", "--on", "Snímek 5 ostřejší – zápis nečitelný"]);
+    assert.equal(sharper.code, "task.wait-sharper-own", JSON.stringify(sharper));
+    assert.match(JSON.stringify(sharper), /strom media save T0002 --image 5 --recordset B0001 --crop x,y,w,h/u);
+    assert.notEqual((await task(w, "T2")).state, "waiting", "nothing written");
+
+    // it zoomed in itself (its save of the part noted in this session) and that gave nothing: the wait written
+    const saved = await w.run(["media", "save", "T2", "--image", "5", "--recordset", "B1", "--at", `${BOOK}?snimek=5`, "--crop", "0.1,0.2,0.4,0.3", "--json"], { env: AGENT });
+    assert.equal(saved.code, 0, saved.out);
+    assert.deepEqual(JSON.parse(saved.out).part, { x: 0.1, y: 0.2, w: 0.4, h: 0.3 });
+    await w.ok(["task", "wait", "T2", "--images", "B1:5", "--on", "Snímek 5 ostřejší – výřez z prohlížeče se nenačetl (kontrola „nejste robot“)"], { env: AGENT });
+    const t = await task(w, "T2");
+    assert.deepEqual([t.state, t.awaits?.again], ["waiting", "5"]);
+    assert.deepEqual(out, [], "nothing left this computer");
+  } finally {
+    w.cleanup();
+  }
+});
