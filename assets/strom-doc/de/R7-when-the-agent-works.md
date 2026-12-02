@@ -234,7 +234,8 @@ Sitzung beginnt nur, wenn der Vorsprung (vergangen − genutzt) mindestens die a
   Sitzung beginnt bei einer Nutzung von höchstens 6 %.
 - **Gilt seit:** Forschung 1.15.0
 - Die ersten Sitzungen hintereinander: solange weniger als 2 % der Woche genutzt sind (mit n unter 2 weniger als n,
-  ohne Zahl nie), beginnt eine Sitzung, wie viel der Woche auch vergangen ist. Danach das Tempo wie oben.
+  ohne Zahl nie), beginnt eine Sitzung, wie viel der Woche auch vergangen ist. Danach das Tempo wie oben. Grund bei
+  der Bedingung: „die ersten 2 % der Woche gleich nach dem Wechsel“.
   **Gilt seit:** Forschung 1.40.0
 
 <!-- zdroj: research:assets/plugins/gates/claude-usage/gate.ts:280 need = min(min, gone/2), START_POINTS 2 (floor = min(n, 2), starting = used < floor) · CHANGELOG.cs.md 1.15.0 -->

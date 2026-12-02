@@ -42,12 +42,12 @@ test("claude-usage right after the reset: a session starts at once, and the firs
   // the reset this moment: 0 % gone, 0 % used — no day of waiting for 15 % of the week to pass
   const fresh = ask(["15"], 0, WEEK);
   assert.equal(fresh.code, 0, fresh.reason);
-  assert.match(fresh.reason, /^week 0 % used, at most 2 % allowed by now \(the first 2 right after the weekly reset\); weekly reset in 7\.0 days$/);
+  assert.match(fresh.reason, /^week 0 % used, at most 2 % allowed by now \(the first 2 % of the week right after its reset\); weekly reset in 7\.0 days$/);
   // the first few sessions in a row: under 2 points used a session starts whatever is gone (2026-11-26: 1 % used
   // 21 minutes in waited four hours)
   const first = ask(["10"], 1, WEEK - 21 * 60_000);
   assert.equal(first.code, 0, first.reason);
-  assert.match(first.reason, /^week 1 % used, at most 2 % allowed by now \(the first 2 right after the weekly reset\); /);
+  assert.match(first.reason, /^week 1 % used, at most 2 % allowed by now \(the first 2 % of the week right after its reset\); /);
   assert.equal(ask(["15"], 1.9, WEEK - H / 2).code, 0);
   // from 2 points on the pace: half an hour in it waits only until half the week gone (and its share of the reserve:
   // 17/15 of it) catches up — hours, never a day
@@ -121,7 +121,7 @@ test("claude-usage before the reset: what is left goes when it holds a session; 
 
 test("claude-usage says when the week resets — in the research language — and a used-up session waits for its own reset", () => {
   assert.equal(ask(["15"], 85, 1.7 * H, { lang: "cs" }).reason, "týden: využito 85 %, obnoví se za 1,7 h — zbylých 15 % stačí na sezení");
-  assert.equal(ask(["15"], 0, WEEK, { lang: "cs" }).reason, "týden: využito 0 %, teď dovoleno nejvýš 2 % (prvních 2 hned po obnovení týdne); týden se obnoví za 7,0 dne");
+  assert.equal(ask(["15"], 0, WEEK, { lang: "cs" }).reason, "týden: využito 0 %, teď dovoleno nejvýš 2 % (prvních 2 % týdne hned po obnovení); týden se obnoví za 7,0 dne");
   assert.equal(ask(["15"], 95, 1.7 * H, { lang: "de" }).reason, "Woche: 95 % genutzt, jetzt höchstens 81 % erlaubt (98 % der Woche vergangen, minus 15, nach einer Wartezeit noch minus 2) — bis zum Wochen-Reset in 1,7 h");
   assert.equal(ask(["10"], 30, 4 * DAY, { lang: "pl" }).reason, "tydzień: wykorzystano 30 %, teraz dozwolone najwyżej 32 % (upłynęło 42 % tygodnia, minus 10); tydzień odnowi się za 4,0 dni");
   // no number: no faster than the week goes, and nothing of a number in the words
