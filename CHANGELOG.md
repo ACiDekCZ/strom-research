@@ -7,7 +7,7 @@ The changes of each version in short. The full notes and the install lines are o
 
 ## 1.40.0
 
-*In preparation: the betas up to 1.40.0-beta.4. The section is complete with the release.*
+*In preparation: the betas up to 1.40.0-beta.5. The section is complete with the release.*
 
 - **Houses and the diary:** `strom diary` tells the houses too: each session the houses it worked on and what of them it
   wrote, each day its houses in the counts and in the sentences of what was found; the search in the diary finds a house
@@ -56,9 +56,10 @@ The changes of each version in short. The full notes and the install lines are o
   says the numbers an automatic pace means ("auto (5 120 20 180)"); `strom update` says the work going on in words;
   `strom doctor` says whether Codex's browser plugin has its skill in the terminal; in German the houses' history is
   "Hausgeschichte", as in the Strom app; the bridge says when the session a run works in began; deleting a source lowers
-  the certainty of a name only it carried, and `strom source restore` puts it back; `strom demo` again offers a newer
-  sample from the web; the gate of the subscription's week lets a new week's first sessions start at once (the first 2 %
-  of the week).
+  the certainty of a name only it carried, and `strom source restore` puts it back; the hint of facts resting only on
+  readings by another model names them and the review to run (`strom review P… --reread`) and goes once a second reading
+  took them up; `strom demo` again offers a newer sample from the web; the gate of the subscription's week lets a new
+  week's first sessions start at once (the first 2 % of the week).
 
 ## 1.39.0
 

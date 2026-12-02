@@ -106,7 +106,7 @@ test("review --reread: a second reading of what only another model read; session
   // the user reads with another model now: strom says so, and does nothing by itself
   await w.ok(["config", "set", "model.vision", "claude-opus-5-5"]);
   const o = await w.ok(["--lang", "en"]);
-  assert.match(o.out, /second reading\s+1 fact rests only on readings by another model \(claude-sonnet-4-5\); the user reads with claude-opus-5-5 now/);
+  assert.match(o.out, /second reading\s+1 fact rests only on readings by another model \(claude-sonnet-4-5\): E0003; the user reads with claude-opus-5-5 now — offer it once, in a sentence: strom review P0001 --reread/);
   assert.equal((await w.ok(["task", "list", "--json"])).json.tasks.length, 0, "nothing queued by itself");
 
   // without --reread no second reading; with it, the proven fact (the probable one is checked anyway)
@@ -117,6 +117,63 @@ test("review --reread: a second reading of what only another model read; session
   // read by the model the user reads with: nothing to read again
   await w.ok(["config", "set", "model.vision", "sonnet"]);
   assert.doesNotMatch((await w.ok(["--lang", "en"])).out, /second reading/);
+  w.cleanup();
+});
+
+test("K065: the hint of a second reading names its facts and the review that proposes them — counted as the review counts them, gone once a second reading took them up", opts, async () => {
+  const w = await world();
+  // a session read a record with an older model: a fact of someone outside any review, their marriage, another's fact
+  await w.ok(["person", "add", "Karel /Lhoták/", "--sex", "M"]); // P3
+  await w.ok(["person", "add", "Vojtěch /Lhota/", "--sex", "M"]); // P4
+  await w.ok(["task", "add", "Soupis Lhotáků", "--level", "enrich", "--where", "B1", "--why", "chybí", "--done-when", "zapsáno", "--about", "P3"]); // T1
+  w.env.STROM_MODEL = "claude-sonnet-5-5";
+  await w.ok(["session", "start", "T1"]); // N1
+  await w.ok(["source", "add", "Soupis domů 1912", "--kind", "census", "--recordset", "B1", "--media", "B1:2", "--information", "primary", "--transcript", "čp. 7 Karel Lhoták, sedlák; Vojtěch Lhota, čeledín"]); // S3
+  await w.ok(["event", "add", "P3", "OCCU", "--value", "sedlák", "--date", "1912", "--cite", "S3", "--status", "proven"]); // E3
+  await w.ok(["family", "add", "--partner", "P3", "--partner", "P2", "--married", "1910", "--cite", "S3"]); // F1, E4 — the couple's
+  await w.ok(["event", "edit", "E4", "--status", "proven", "--reason", "the census names them a married couple"]);
+  await w.ok(["event", "add", "P4", "OCCU", "--value", "čeledín", "--date", "1912", "--cite", "S3", "--status", "proven"]); // E5
+  await w.ok(["task", "done", "T1", "--result", "zapsáno"]);
+  await w.ok(["session", "close", "--summary", "soupis", "--next", "nic"]);
+  delete w.env.STROM_MODEL;
+  await w.ok(["config", "set", "model.vision", "claude-opus-5-5"]);
+
+  // which facts, whose, and the review that proposes them: the marriage too — what a review counts, the hint counts
+  const hint = async () => (await w.ok(["--json"])).json.reread;
+  const h = await hint();
+  assert.deepEqual(
+    { facts: h.facts, ids: h.ids, people: h.people, command: h.command, model: h.model, models: h.models },
+    { facts: 3, ids: ["E0003", "E0005", "E0004"], people: ["P0003", "P0004"], command: "strom review P0003 P0004 --reread", model: "claude-opus-5-5", models: ["claude-sonnet-5-5"] },
+  );
+  assert.match((await w.ok(["--lang", "en"])).out, /second reading\s+3 facts rest only on readings by another model \(claude-sonnet-5-5\): E0003, E0005, E0004; the user reads with claude-opus-5-5 now — offer it once, in a sentence: strom review P0003 P0004 --reread/);
+  await w.ok(["lang", "cs"]);
+  assert.match((await w.ok([])).out, /3 údaje stojí jen na čtení jiným modelem \(claude-sonnet-5-5\): E0003, E0005, E0004; uživatel teď čte modelem claude-opus-5-5 – jednou to nabídni, jednou větou: strom review P0003 P0004 --reread/);
+  await w.ok(["lang", "en"]);
+
+  // a review of someone else takes none of them
+  await w.ok(["review", "P1", "--reread"]);
+  assert.equal((await hint()).facts, 3);
+  // the review the hint names: his fact and the couple's marriage, the task keeps its model — the hint names the rest
+  const r = await w.ok(["review", "P3", "--reread"]);
+  const line = /(T\d+) verify · Read again with claude-opus-5-5 what the facts of Karel Lhoták rest on: E0003, E0004\n/.exec(r.out);
+  assert.ok(line, r.out);
+  const task = line[1]!;
+  assert.equal(readJsonFile(path.join(w.cwd, "data", "tasks", `${task}.json`)).model, "claude-opus-5-5");
+  assert.deepEqual((await hint()).ids, ["E0005"]);
+  assert.match((await w.ok(["brief", task])).out, /the task done, its facts count as read by claude-opus-5-5/);
+
+  // read blind as the task asks, agreed, noted on the facts, the task done: the record counts as read by claude-opus-5-5 —
+  // the other fact resting on it is gone too, and nothing is proposed again
+  await w.ok(["event", "edit", "E3", "--note", "Read again blind with claude-opus-5-5: agrees"]);
+  await w.ok(["event", "edit", "E4", "--note", "Read again blind with claude-opus-5-5: agrees"]);
+  await w.ok(["task", "done", task, "--result", "E0003, E0004: the blind reading agrees"]);
+  assert.equal(await hint(), undefined);
+  assert.doesNotMatch((await w.ok(["--lang", "en"])).out, /second reading/);
+  assert.doesNotMatch((await w.ok(["review", "P4", "--reread"])).out, /Read again with/);
+  assert.doesNotMatch((await w.ok(["review", "P3", "--reread"])).out, /Read again with/);
+  // a model the user reads with later: the facts rest on two models' readings now, neither its — offered again
+  await w.ok(["config", "set", "model.vision", "claude-fable-5-2"]);
+  assert.deepEqual((await hint()).ids, ["E0003", "E0005", "E0004"]);
   w.cleanup();
 });
 
