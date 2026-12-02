@@ -895,6 +895,11 @@ export interface Task extends BaseRecord {
    * history was looked for without it). Optional: an older strom keeps it and looks for every kind.
    */
   kinds?: string[];
+  /**
+   * A task of a second reading (strom review --reread): the model it reads with — done, the sources of its facts count
+   * as read by it (core/review.ts rereadsTaken). Optional: an older strom keeps it (it found the model in the text).
+   */
+  model?: string;
   /** Put aside because the research is an archive: back in the queue when work with an agent is switched on. */
   heldBy?: "archive";
   /** What it was when the archive put it aside, when it was not open: waiting for the user — waiting again after. */

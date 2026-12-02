@@ -1005,7 +1005,7 @@ export const UI = {
   "ui.unproven.list.all": "everyone rests on a record of their own",
   "ui.unproven.list.next": "tasks for them: strom review --unproven (a batch at a time) · strom review P… P… (these) · strom review P… (one)",
   "ui.o.reread": "second reading",
-  "ui.o.reread.offer": "{n, plural, one {# fact rests} other {# facts rest}} only on readings by another model ({models}); the user reads with {model} now — offer it once, in a sentence: strom review <whom> --reread (a task per person; the user decides)",
+  "ui.o.reread.offer": "{n, plural, one {# fact rests} other {# facts rest}} only on readings by another model ({models}): {list}; the user reads with {model} now — offer it once, in a sentence: {command} (a task per person; the user decides)",
   "ui.o.stories": "stories",
   "ui.o.mode": "kind",
   "ui.o.mode.archive": "a Strom archive — the data come from the Strom app (only the user switches: strom mode research)",

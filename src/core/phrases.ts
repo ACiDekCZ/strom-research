@@ -183,7 +183,7 @@ export const PHRASES = {
   "history.place.why.pace": "Waits for its turn at the pace of the history.",
   "review.reread.what": "Read again with {model} what the facts of {name} rest on: {list}{more}",
   "review.reread.why": "only another model read these entries; {model} is the one the user reads with now ({research})",
-  "review.reread.done": "each fact's entry read blind with {model} (strom read M… --blind): agreed → noted on the fact; differs → a conflict with both readings",
+  "review.reread.done": "each fact's entry read blind with {model} (strom read M… --blind): agreed → noted on the fact; differs → a conflict with both readings; the task done, its facts count as read by {model}",
   "review.conflicts.what": "Decide what is left open about {name}: {list}{more}",
   "review.conflicts.why": "conflicts between records and competing hypotheses wait for a decision ({research})",
   "review.conflicts.done": "each conflict resolved with its reasoning (strom conflict resolve), each hypothesis the records decide proposed to the user (strom hypothesis propose) — or a task says what would decide it",
