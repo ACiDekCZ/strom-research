@@ -187,7 +187,7 @@ for (const a of [
   });
 }
 
-test("media save --again: another scan saved once more is taken as the image at once — the one there withdrawn and kept, no media aside --take; another file at that number laid in the folder by hand is still set aside", opts, async () => {
+test("media save --again: another scan saved once more is taken as the image at once — the one there withdrawn and kept, no media aside --take; another file at that number laid in the folder by hand is the copy waited for too (1202): taken beside, nothing set aside or withdrawn", opts, async () => {
   const w = new World();
   try {
     const { downloads, shared } = await setup(w);
@@ -220,14 +220,16 @@ test("media save --again: another scan saved once more is taken as the image at 
     const folder = fs.readdirSync(path.join(shared, "inbox")).find((f) => f.startsWith("B0001"));
     if (folder) assert.deepEqual(fs.readdirSync(path.join(shared, "inbox", folder)).filter((f) => f.includes("other-than")), []);
 
-    // once more, but a file laid into the task's folder by hand (not the one the browser saved): set aside, as before
+    // once more, but a file laid into the task's folder by hand (not the one the browser saved): what the task waits for
+    // all the same (awaits.again, 1202) — a copy beside the image (the sharpest the image), nothing set aside or withdrawn
     await w.ok(["media", "save", "T1", "--image", "5", "--recordset", "B1", "--at", LHOTA.page(11, 5), "--again"], { env: AGENT });
     const dir = path.join(shared, "inbox", fs.readdirSync(path.join(shared, "inbox")).find((f) => f.startsWith("B0001"))!);
     settled(path.join(dir, "5.jpg"), third);
     const laid = await w.ok(["media", "add", "--inbox", "--waiting"], { env: AGENT });
-    assert.match(laid.out, /media aside/, laid.out);
-    assert.ok(fs.readdirSync(dir).some((f) => f.startsWith("5.jpg.other-than-")), "set aside, never taken");
-    assert.equal((await copies()).filter((m) => !m.retracted).length, 1, "nothing else withdrawn");
+    assert.doesNotMatch(laid.out, /media aside|other-than/, laid.out);
+    assert.ok(!fs.existsSync(dir) || !fs.readdirSync(dir).some((f) => f.startsWith("5.jpg.other-than-")), "nothing set aside to decide");
+    assert.equal((await copies()).filter((m) => !m.retracted).length, 2, "taken beside, nothing else withdrawn");
+    assert.notEqual(await state(), "waiting");
     assert.deepEqual(out, [], "nothing left this computer");
   } finally {
     w.cleanup();

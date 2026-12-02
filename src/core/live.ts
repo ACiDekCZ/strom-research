@@ -4,9 +4,9 @@
 // ?live=<address>, takes the tree's GEDCOM from it and hears what changes —
 // who is at work on what, what was recorded, what waits for the user. Nothing
 // leaves the computer. It runs until strom live stop (or the app's switch,
-// POST /live) or the computer goes off — or, when the person chose so
-// (live.idleMinutes, 0 by default: never), ends by itself when nobody has asked
-// it anything for that while and nobody works in the tree.
+// POST /live) or the computer goes off — or ends by itself when nobody has
+// asked it anything for live.idleMinutes (120 by default; 0, when the person
+// chose so: never) and nobody works in the tree.
 //
 //   GET <token>/status     the tree, its researches, who is at work, what waits; what the research takes from
 //                          the app (accepts). login {loggedIn, at, by: doctor | run | read} (feature agent.login): what
@@ -594,7 +594,7 @@
 //                          Feature origin.import: a send marking a value of an import (_STROM_IMPORT Ix) that an earlier
 //                          send wrote as the person's own — the same since, unconfirmed, nothing kept to put back — makes
 //                          it the import's (strom sync's change origin.import, the person's sync alone; an undo puts it back)
-//   POST <token>/verify {"person": "P…"} | {"family": "F…"} | {"fact": "E…" | "P….N"}, "dry"?: true: the user asks the facts
+//   POST <token>/verify {"person": "P…"} | {"family": "F…"} | {"fact": "E…" | "P….N"}, "dry"?: true, "again"?: true: the user asks the facts
 //                          verified against their originals (spec 065; strom verify facts … --living), first in the
 //                          queue — {ok, task|null, state?: wait|asked|images|permission, position? (wait, asked: the
 //                          task's place in the queue), tasks?: [{task, state, position?, facts}] (not dry: every task
@@ -605,7 +605,13 @@
 //                          original it cites too — either asked for brings the other along, first the name, each
 //                          saying the other in with (the fact's id, P….N); facts and tasks' facts hold P….N too;
 //                          dry: nothing written, head == parent; 400 verify.invalid, 404 verify.unknown,
-//                          409 verify.archive | verify.nothing | verify.retracted, 503 research.busy (feature verify)
+//                          409 verify.archive | verify.nothing | verify.retracted, 503 research.busy (feature verify).
+//                          A person's name asked for with the person whenever it is neither confirmed nor proven
+//                          (spec 066 K7.1); a person's or a family's facts proven already or seen (verified against the
+//                          same originals, the value the same since) not queued but said in left: [{fact, kind, why:
+//                          proven|seen, seen?: {at: YYYY-MM-DD, result: proven|kept, reason?}, record?}] — read again
+//                          with again: true; one fact named read as asked; all left: ok, task null, no session (K7.5,
+//                          feature verify.seen)
 //   POST <token>/verify/bulk {"scope": "line"|"lineage"|"tree", "of"?: "G…"|"P…", "order"?: "ancestors"|"weakest"|
 //                          "oldest", "try"?: n, "budget"?: usd, "dry"?: true}: the user's bulk verification (strom verify
 //                          bulk), after the lines' work; a family tree's leads too, their record looked for — {ok,
@@ -1048,10 +1054,14 @@ import { foundByLine, type Found } from "./found.ts";
 import { orderMode, orderNumbers, workOrder } from "./order.ts";
 import { phrase } from "./phrases.ts";
 import { excerptLevel, excerptSizes, INPUT_MARK, LEVELS, turned } from "./excerpt.ts";
-import { endWork, excerptAnswer, excerptOnThread, fixesOnThread, gedOnThread, gedSizeKnown, gedVariant, storedGed, storeGed, tidyStoredGeds, widgetOnThread, type GedImages, type GedMade } from "./liveged.ts";
+import { endWork, excerptAnswer, excerptOnThread, fixesOnThread, gedOnThread, gedSizeKnown, gedVariant, storedGed, storeGed, threadsStarted, tidyStoredGeds, widgetOnThread, type GedImages, type GedMade } from "./liveged.ts";
 import { IMAGE_MIME, IMAGE_SHA, imageFile, readImage } from "./liveimages.ts";
 import { markServedWithMedia, treeMediaFile } from "./treemedia.ts";
-import { isStatusPart, splitStatus, StatusKeeper, STATUS_PARTS, type LogPeriod, type StatusPart } from "./livestatus.ts";
+import { isStatusPart, splitStatus, stampOne, stampPaths, StatusKeeper, STATUS_PARTS, type LogPeriod, type StatusMade, type StatusPart } from "./livestatus.ts";
+import { archivesFile } from "./terms.ts";
+import { keyFile } from "./seal.ts";
+import { claudeInChromeWatch } from "./browser.ts";
+import { HeadWatch } from "./headwatch.ts";
 import { withSendClient, adoptedAt, notWrittenList, adoptedEmpty, adoptionWait, noteAdoptAsked, markSentAgain, undoneSend, undoneSince, failReceived, inboxTrees, markAdopted, noteAdoptFailed, noteNothingSent, pendingAdoption, receiveAdopted, receivedAll, receivedPending, receiveTree, recentSends, refuseReceived, stampAppVersion, syncConflicts, SYNC_INBOX, SYNC_MAX_BYTES, namesOf, type Change, type MediaWritten, type PlanTimes, type ReceiveTimes, type Skipped } from "./sync.ts";
 import { isArchive, isDemo, modeOf, settleArchive } from "./mode.ts";
 import { actsAsArchive, kindOf, settleWaiting, stateOf } from "./state.ts";
@@ -1066,6 +1076,7 @@ import { settleReaders } from "./readerfix.ts";
 import { settleProven } from "./provenfix.ts";
 import { settleHeldProposals, settleOrigins } from "./originfix.ts";
 import { settleClips } from "./clipmerge.ts";
+import { settleSharperWaits } from "./sharperwaitfix.ts";
 import { settleNotes } from "./notefix.ts";
 import { PROFILES } from "../agents/profiles.ts";
 import { ui } from "../cli/ui.ts";
@@ -1163,6 +1174,9 @@ import { askRunStop, RUN_ID } from "./runstate.ts";
 import { runTakers } from "./linerun.ts";
 import { counted } from "../cli/format.ts";
 import { AppReadings, appReadSpend, readAccepts, statusReads, type ReadingsSeen } from "./live-read.ts";
+import { readsDir } from "./document.ts";
+import { CODEX_HOOKS } from "./codexhook.ts";
+import { codexConfigFile } from "../agents/effort.ts";
 import { AppSorts } from "./live-sort.ts";
 import { appSortSpend, statusSorts } from "./sort.ts";
 import { readAgainAll } from "./sourceread.ts";
@@ -2232,7 +2246,7 @@ const MEDIA_REF_UNKNOWN = "sync.media-ref-unknown";
 /** How many hashes POST /media/known takes at once. */
 export const MEDIA_KNOWN_MAX = 5000;
 
-export const BRIDGE_FEATURES = ["sync.again", "sync.undoneSince", "sync.takenBack", "sync.conflictEdit", "sync.since", "sync.ids", "family.noCouple", "family.alone", "adopt.transfer", "adopt.empty", "material.list", "person.titles", "media.codes", "hypothesis.links", "status.recent", "spend.readers", "hypothesis.intree", "archive.permission", "task.check", "waiting.groups", "waiting.sent", "waiting.note", "batch.kept", "live.end", "whats.new", "terminal.choice", "person.marriedSurname", "phone", "read.now", "read.sync", "excerpt.get", "log.sources", "material.assign", "material.thumb", "seal.foreign", "tree.state", "disk.full", "tree.notDownloaded", "sync.removed", "tree.kind", "experiments", "experiments.off", "experiments.link", "experiments.split", "history.events", "history.hide", "experiments.pace", "history.first", "history.regions", "history.hide.all", "history.skip", "history.map", "history.delete", "history.delete.restore", "stories.history", "history.place", "surnames.suggest", "surnames.read", "lineage.read", "duplicates.judge", "quality.dismiss", "quality.read", "person.primary", "fixes.list", "fixes.towns", "history.back", "places.identify", "places.answer", "places.undo", "tasks.offLine", "status.busy", "history.kinds", "history.align", "places.nameKinds", "directions.edit", "directions.order", "directions.found", "directions.people", "directions.places", "offLine.branches", "queue.own", "story.sources", "queue.page", "status.parts", "waiting.answer", "browser.state", "working.place", "working.family", "working.helps", "hypotheses.decide", "sources.confirm", "read.sourceTask", "read.sourceTask.unsure", "read.choose", "read.choices.now", "read.source", "read.sourceEntry", "read.blindText", "read.kinds", "read.variantKind", "read.readerState", "live.idle", "live.stop", "live.start", "sources.proposal", "sources.proposal.undo", "origin", "origin.ids", "origin.import", "verify", "verify.bulk", "facts.confirm", "verify.stop", "ged.stale", "facts.confirm.value", "ged.etag", "ged.imagesByHash", "hypothesis.decide.link", "hypotheses.accept.link", "sources.fields", "sources.split", "queue.search", "queue.next", "work.link", "run.tasks", "queue.kind", "work.tasks", "verify.tryFirst", "event.share", "citations.order", "sync.notWritten.codes", "citations.main", "citations.remove", "books", "media.app", "material.links", "material.edit", "material.uses", "material.sort", "tasks.audit", "handoffs", "material.sourceOf", "material.left", "material.sameAs", "material.accepted", "material.decided", "material.sortRun", "material.delete", "inbox.aside", "source.retract", "material.trees", "census", "house", "house.material", "house.confirm", "house.import", "house.auto", "house.request", "house.chat", "house.look", "house.story", "house.located", "house.lookKnown", "house.storyState", "agent.login", "name-status", "task.holds", "archive.holds", "media.queued", "media.known", "intake.auto", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sync.mediaRef", "person.contact", "person.marriageOrder", "media.list", "media.list.source", "waiting.gain", "sort.confirm", "working.saving", "waiting.retry", "sort.confirm.app", "run.confirm", "finds", "finds.person", "glance", "people.search", "waiting.import", "waiting.sentDay", "waiting.persons", "material.houses", "health", "health.ai", "audit.decide", "diary", "diary.range", "diary.search", "log.since", "diary.houses", "working.sessionSince", "queue.state", "run.finish", "browser.fix", "books.whole", "books.fix", "inbox.zip", "ask"] as const;
+export const BRIDGE_FEATURES = ["sync.again", "sync.undoneSince", "sync.takenBack", "sync.conflictEdit", "sync.since", "sync.ids", "family.noCouple", "family.alone", "adopt.transfer", "adopt.empty", "material.list", "person.titles", "media.codes", "hypothesis.links", "status.recent", "spend.readers", "hypothesis.intree", "archive.permission", "task.check", "waiting.groups", "waiting.sent", "waiting.note", "batch.kept", "live.end", "whats.new", "terminal.choice", "person.marriedSurname", "phone", "read.now", "read.sync", "excerpt.get", "log.sources", "material.assign", "material.thumb", "seal.foreign", "tree.state", "disk.full", "tree.notDownloaded", "sync.removed", "tree.kind", "experiments", "experiments.off", "experiments.link", "experiments.split", "history.events", "history.hide", "experiments.pace", "history.first", "history.regions", "history.hide.all", "history.skip", "history.map", "history.delete", "history.delete.restore", "stories.history", "history.place", "surnames.suggest", "surnames.read", "lineage.read", "duplicates.judge", "quality.dismiss", "quality.read", "person.primary", "fixes.list", "fixes.towns", "history.back", "places.identify", "places.answer", "places.undo", "tasks.offLine", "status.busy", "history.kinds", "history.align", "places.nameKinds", "directions.edit", "directions.order", "directions.found", "directions.people", "directions.places", "offLine.branches", "queue.own", "story.sources", "queue.page", "status.parts", "waiting.answer", "browser.state", "working.place", "working.family", "working.helps", "hypotheses.decide", "sources.confirm", "read.sourceTask", "read.sourceTask.unsure", "read.choose", "read.choices.now", "read.source", "read.sourceEntry", "read.blindText", "read.kinds", "read.variantKind", "read.readerState", "live.idle", "live.stop", "live.start", "sources.proposal", "sources.proposal.undo", "origin", "origin.ids", "origin.import", "verify", "verify.bulk", "facts.confirm", "verify.stop", "verify.seen", "ged.stale", "facts.confirm.value", "ged.etag", "ged.imagesByHash", "hypothesis.decide.link", "hypotheses.accept.link", "sources.fields", "sources.split", "queue.search", "queue.next", "work.link", "run.tasks", "queue.kind", "work.tasks", "verify.tryFirst", "event.share", "citations.order", "sync.notWritten.codes", "citations.main", "citations.remove", "books", "media.app", "material.links", "material.edit", "material.uses", "material.sort", "tasks.audit", "handoffs", "material.sourceOf", "material.left", "material.sameAs", "material.accepted", "material.decided", "material.sortRun", "material.delete", "inbox.aside", "source.retract", "material.trees", "census", "house", "house.material", "house.confirm", "house.import", "house.auto", "house.request", "house.chat", "house.look", "house.story", "house.located", "house.lookKnown", "house.storyState", "agent.login", "name-status", "task.holds", "archive.holds", "media.queued", "media.known", "intake.auto", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sync.mediaRef", "person.contact", "person.marriageOrder", "media.list", "media.list.source", "waiting.gain", "sort.confirm", "working.saving", "waiting.retry", "sort.confirm.app", "run.confirm", "finds", "finds.person", "glance", "people.search", "waiting.import", "waiting.sentDay", "waiting.persons", "material.houses", "health", "health.ai", "audit.decide", "diary", "diary.range", "diary.search", "log.since", "diary.houses", "working.sessionSince", "queue.state", "run.finish", "browser.fix", "books.whole", "books.fix", "inbox.zip", "ask"] as const;
 
 /**
  * What only a research with its agent here does (accepts.read: none in an archive, nor where it waits for its agent);
@@ -2813,8 +2827,11 @@ function capsOf(tree: Tree, settings: Settings): Record<string, unknown> {
   };
 }
 
-/** How long what the system says of the links is taken as true (asking it costs a program started). */
-const LINKS_FRESH_MS = 60_000;
+/**
+ * How long what the system says of the links is taken as true (asking it costs a program started): ten minutes (K063:
+ * every minute was a program a minute on a quiet computer) — this computer's settings changed (strom link on|off), at once.
+ */
+const LINKS_FRESH_MS = 10 * 60_000;
 /** No links after links that worked: asked again so soon, and taken only when said again. */
 const LINKS_AGAIN_MS = 5_000;
 
@@ -2873,7 +2890,18 @@ export function linksWatch(
 let linksOf: (() => string[]) | undefined;
 
 /** The strom-research:// links this computer takes: said to the app only while the scheme leads to this strom. */
+let linksConfig: string | undefined;
 function links(env: Env): string[] {
+  // the links turned on or off here (this computer's settings): what the system says asked again now
+  let config = "-";
+  try {
+    const st = fs.statSync(configFile(env));
+    config = `${st.mtimeMs}:${st.size}`;
+  } catch {
+    // none yet
+  }
+  if (config !== linksConfig) linksOf = undefined;
+  linksConfig = config;
   linksOf ??= linksWatch({ now: () => linkHandlerState(env), later: () => linkHandlerStateLater(env) });
   return linksOf();
 }
@@ -3009,7 +3037,9 @@ function rankedNow(tree: Tree, settings: Settings, h: string): { ranked: Ranked[
       return "-";
     }
   };
-  const key = [h, now().slice(0, 10), settings.strategy(tree.config), settings.offLine(tree.config), String(settings.sameBook(tree.config)), mtime(path.join(tree.root, TREE_FILE)), mtime(configFile(tree.env)), mtime(path.join(tree.root, ...OFFLINE_FILE.split("/")))].join("|");
+  // the records' folders too (K063 N1): a task written a moment after a commit, before the next (a session's own, the
+  // app's), is in the queue at the next ask — never the order of the commit before kept while its stamps say it is new
+  const key = [h, now().slice(0, 10), settings.strategy(tree.config), settings.offLine(tree.config), String(settings.sameBook(tree.config)), mtime(path.join(tree.root, TREE_FILE)), mtime(configFile(tree.env)), mtime(path.join(tree.root, ...OFFLINE_FILE.split("/"))), recordFolders(tree.root)].join("|");
   const had = rankedCache.get(tree.root);
   if (had && had.key === key && Date.now() - had.at < Number(tree.env.STROM_LIVE_QUEUE_MS ?? 10_000)) return had;
   // the order strom run takes them (core/queue.ts runOrder): a story at its turn, the tasks of history by their pace
@@ -3020,6 +3050,17 @@ function rankedNow(tree: Tree, settings: Settings, h: string): { ranked: Ranked[
   const made = { at: Date.now(), key, ranked, parked, rev };
   rankedCache.set(tree.root, made);
   return made;
+}
+
+/** The stamps of the records' folders (data/ and each of its folders but the operations'): one changes with a record put in or taken away. */
+function recordFolders(root: string): string {
+  const data = path.join(root, "data");
+  try {
+    const dirs = fs.readdirSync(data, { withFileTypes: true }).filter((d) => d.isDirectory() && d.name !== "ops").map((d) => d.name).sort();
+    return [stampOne(data), ...dirs.map((d) => `${d}:${stampOne(path.join(data, d))}`)].join(",");
+  } catch {
+    return "-";
+  }
 }
 
 /** The agent's queue in its order, for the user (records by their names), and how many more there are. */
@@ -3695,6 +3736,60 @@ export function status(root: string, env: Env, version?: string, seen?: Readings
 }
 
 /**
+ * The files /status is made of beside the commits and the bridge's state (K063: stamped, never read, at each ask — a
+ * stamp changed, it is made again; else what was made is answered): the app's sends and what became of them, its sorts,
+ * the batches, the folders of the records (a file only in iCloud), the person's "not an error" and decisions on the findings, the phone, the agent's
+ * login as noted, the tree's seal key, the archives' terms and permissions, the folders of the books' images in the
+ * inbox and the browsers' extensions (Claude in Chrome).
+ */
+export function statusWatch(root: string, env: Env, made?: Record<string, unknown>): string[] {
+  // the app's sends, sorts and batches, its readings (their states and what they spent), the tree check's reports, an
+  // older strom's run lock, the person's "not an error" and their decisions on the findings (health.rev)
+  const out = [".strom/sync", ".strom/sorts", ".strom/batches", ".strom/run.lock", "quality/dismissed.json", "quality/audit.json", "quality/health"].map((p) => path.join(root, ...p.split("/")));
+  out.push(readsDir(root));
+  const data = path.join(root, "data");
+  out.push(data);
+  try {
+    for (const d of fs.readdirSync(data, { withFileTypes: true })) if (d.isDirectory()) out.push(path.join(data, d.name));
+  } catch {
+    // no records yet
+  }
+  const config = configDir(env);
+  for (const f of ["phone.json", "phones.json", "phone-run.json", "agent-login.json"]) out.push(path.join(config, f));
+  out.push(archivesFile(env));
+  const id = (made?.tree as { id?: unknown } | undefined)?.id;
+  if (typeof id === "string" && id) out.push(keyFile(env, id));
+  let shared: string | undefined;
+  try {
+    shared = new Settings(env, {}).shared()?.value;
+  } catch {
+    shared = undefined;
+  }
+  const books = (made?.books as { list?: { folder?: unknown }[] } | undefined)?.list ?? [];
+  if (shared) for (const b of books) if (typeof b.folder === "string" && b.folder) out.push(path.join(shared, "inbox", b.folder));
+  const agent = (made?.agent as { id?: unknown } | undefined)?.id;
+  if (agent === "claude") out.push(...claudeInChromeWatch(env));
+  // Codex's browser: its hooks here confirmed in its config.toml, its browser plugin's skill in its cache
+  if (agent === "codex") {
+    const config = codexConfigFile(env);
+    out.push(path.join(root, CODEX_HOOKS), config, path.join(path.dirname(config), "plugins", "cache"));
+  }
+  return [...new Set(out)];
+}
+
+/**
+ * /status made for the bridge (its thread, or here): the files it is made of stamped before (those the last one was
+ * made of and those always), so a change while it is worked out is seen at the next ask.
+ */
+export function statusMade(root: string, env: Env, version: string | undefined, seen: ReadingsSeen | undefined, key: string, at: number, watched: { paths: string[] }): StatusMade {
+  const before = new Map([...watched.paths, ...statusWatch(root, env)].map((p) => [p, stampOne(p)]));
+  const made = status(root, env, version, seen);
+  const paths = statusWatch(root, env, made);
+  watched.paths = paths;
+  return splitStatus(made, key, at, { paths, stamp: stampPaths(paths, before) });
+}
+
+/**
  * The fingerprint of what GET /history answers (core/pastevents.ts historyRev), worked out again with a new commit or
  * after STROM_LIVE_HISTORY_MS (a minute): a catalog of the shared folder changes without the tree's commits.
  */
@@ -3762,6 +3857,14 @@ function phoneSummaryNow(env: Env): ReturnType<typeof phoneSummary> {
 
 /** Run the bridge of the tree here, until idle or stopped. */
 export function serveLive(root: string, env: Env): Promise<number | undefined> {
+  // the commit, followed by the files git keeps it in (core/headwatch.ts): git only once one changed (K063), at most
+  // every 30 s all the same, never on this thread — what an ask needs at once asked of git only once they changed
+  const headWatch = new HeadWatch(root, { git: gitProgram() ?? "git", ...(env.STROM_LIVE_HEAD_CHECK_MS ? { checkMs: Number(env.STROM_LIVE_HEAD_CHECK_MS) } : {}) });
+  const tipHere = (): { head: string; at?: string } => {
+    const k = headWatch.peek();
+    return k && !headWatch.changed() ? k : tip(root);
+  };
+  const headHere = (): string => tipHere().head;
   noteTestProcess(root, env, "live");
   // the tree's bridge runs already, or another one claimed the tree a moment before (a newer strom's bridge taking over
   // while a strom starts one): this one is not needed — it ends before it writes or takes anything, and so does the
@@ -3872,6 +3975,13 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
   } catch (e) {
     noteLive(root, `the notes a send of the app wrote to a fact alike not set right now: ${errorText(e)}`);
   }
+  // the waits for images registered already an older strom wrote as for images missing (before 1.40.0): set right once
+  try {
+    const done = settleSharperWaits(Tree.open(root, env));
+    if (done) noteLive(root, `waits for images registered already: ${counted(done.again.length, "task")} waiting for a sharper copy${done.again.length ? ` (${done.again.join(", ")})` : ""}, ${counted(done.woken.length, "task")} back in the queue${done.woken.length ? ` (${done.woken.join(", ")})` : ""}${done.backup ? `; backed up first: ${done.backup.path}` : ""}`);
+  } catch (e) {
+    noteLive(root, `the waits for images registered already not set right now: ${errorText(e)}`);
+  }
   // the phone connection on and its server gone (the computer started again): started again beside the bridge
   try {
     if (phoneConfig(env).on && !phoneRunning(env)) {
@@ -3941,7 +4051,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
   const glanceKept = new Map<string, { key: string; glance: Glance }>();
   // /log worked out for one head at a time (the asks for it wait for it together, those for a newer one for the next)
   const logs = new OneAtATime<string>(
-    () => head(root),
+    () => headHere(),
     (h) =>
       log?.head === h
         ? Promise.resolve(log.text)
@@ -3986,7 +4096,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
   // (core/livequeue.ts): the writer started with the first write, the queue taken over as the bridge listens
   const writer = warmWriter({ root, env: forApp(env, root), note: (text) => noteLive(root, text), track });
   const media = mediaQueue({ root, env, run: writer.run, note: (text) => noteLive(root, text) });
-  const receiver: Receiver = { root, env, note: (text) => noteLive(root, text), track, head: () => head(root), safely, run: writer.run, queued: (job) => media.queued(job) };
+  const receiver: Receiver = { root, env, note: (text) => noteLive(root, text), track, head: () => headHere(), safely, run: writer.run, queued: (job) => media.queued(job) };
   // The device of the home network a request came from (spec 094): the one its gateway names (X-Strom-Device) while
   // devices.mode is on and that device is paired here — its row's id and name, never what the request says of itself;
   // none for any other request. Every strom a write runs is given it (core/devicevia.ts), so each operation it writes
@@ -4026,17 +4136,72 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
   } catch {
     holdsShared = undefined;
   }
+  // the files /status made here was made of (no thread)
+  const watchedHere = { paths: [] as string[] };
   const keeper = new StatusKeeper({
     root,
     env,
     git: gitProgram() ?? "git",
-    atWork: () => JSON.stringify(liveWorkers(root)) + holdsStamp(root, holdsShared),
+    head: () => headWatch.now().then((t) => t.head),
+    // an older strom's run holding its lock: alive or not (its process ended without taking the lock away: no file says so)
+    atWork: () => JSON.stringify(liveWorkers(root)) + holdsStamp(root, holdsShared) + (liveHolder(path.join(root, ".strom", "run.lock")) ? "|run" : ""),
     stateNow: () => [now().slice(0, 10), stamp(path.join(root, TREE_FILE)), stamp(configFile(env)), stamp(path.join(root, ...OFFLINE_FILE.split("/"))), historyRevs.get(root)?.rev ?? "", JSON.stringify(agentsHere(env)), diskVersion(env)?.version ?? ""].join("|"),
     known: () => historyRevKnown(root),
-    inline: (version, key) => splitStatus(status(root, env, version, reads.seen), key),
+    inline: (version, key) => statusMade(root, env, version, reads.seen, key, Date.now(), watchedHere),
     logHere: (h, p) => JSON.stringify(p ? histories.period(Tree.open(root, env), h, p) : { entries: histories.log(Tree.open(root, env), h) }),
     note: (text) => noteLive(root, text),
   });
+  // What /status says that moves by itself and no file of the research tells (K063: never made again for it): set anew
+  // at each ask — the phone's server, the links, the room left for originals (once it moved by more than FREE_SLACK),
+  // the last 24 hours (worked out here in the background, git alone) — the text made again only when one says otherwise.
+  const FREE_SLACK = 64 * 1024 * 1024;
+  const freshened = new WeakMap<StatusMade, Map<string, string>>();
+  const statusNow = (made: StatusMade, lite: boolean): string => {
+    const text = lite ? made.lite : made.full;
+    const said = made.said;
+    if (!said) return text;
+    const patch: { phone?: unknown; links?: unknown; free?: number; recent?: unknown } = {};
+    if (said.phone !== undefined) {
+      const p = phoneSummaryNow(env);
+      if (JSON.stringify(p) !== said.phone) patch.phone = p;
+    }
+    if (said.links !== undefined) {
+      const l = links(env);
+      if (JSON.stringify(l) !== said.links) patch.links = l;
+    }
+    if (said.free !== undefined) {
+      let shared: string | undefined;
+      try {
+        shared = new Settings(env, {}).shared()?.value;
+      } catch {
+        shared = undefined;
+      }
+      const f = shared ? freeBytes(shared) : undefined;
+      if (f !== undefined && Math.abs(Math.max(0, f - ORIGINAL_RESERVE) - said.free) > FREE_SLACK) patch.free = Math.max(0, f - ORIGINAL_RESERVE);
+    }
+    if (said.recentAt !== undefined) {
+      const h = made.key.split("\n")[0] ?? "";
+      const r = h ? recentNow(root, env, h) : undefined;
+      if (r && r.at > said.recentAt) patch.recent = r;
+    }
+    if (!Object.keys(patch).length) return text;
+    const sig = `${lite ? 1 : 0}${JSON.stringify(patch)}`;
+    let kept = freshened.get(made);
+    const had = kept?.get(sig);
+    if (had) return had;
+    const o = JSON.parse(text) as Record<string, unknown>;
+    if (patch.phone !== undefined) o.phone = patch.phone;
+    if (patch.links !== undefined) o.links = patch.links;
+    if (patch.recent !== undefined) o.recent = patch.recent;
+    const media = (o.accepts as { media?: { free?: number } } | undefined)?.media;
+    if (patch.free !== undefined && media) media.free = patch.free;
+    const out = JSON.stringify(o);
+    if (!kept) freshened.set(made, (kept = new Map()));
+    // (one text for each of what it says now: the last few kept)
+    if (kept.size > 4) kept.clear();
+    kept.set(sig, out);
+    return out;
+  };
   // the app's version of the last /status asked: made for it again before it asks, when a commit comes
   // (a bridge that takes over from one of an older strom: the version the app asked that one with)
   let statusVersion: string | undefined = env.STROM_LIVE_STATUS_FOR || undefined;
@@ -4160,7 +4325,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
    */
   const gedUnchanged = (req: http.IncomingMessage, res: http.ServerResponse, version: string | undefined, images: GedImages, media = false): boolean => {
     if (!req.headers["if-none-match"]) return false;
-    const h = head(root);
+    const h = headHere();
     const { variant } = variantOf(version, images, media);
     const tag = gedTag(h, variant);
     if (!tagMatches(req, tag)) return false;
@@ -4195,7 +4360,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
    */
   const makeGed = async (version: string | undefined, images: GedImages = "data", media = false): Promise<GedMade> => {
     for (;;) {
-      const h = head(root);
+      const h = headHere();
       const { offered, variant } = variantOf(version, images, media);
       // made again for another version of the app (two windows, two versions: each gets what it reads)
       const kept = geds.get(variant);
@@ -4245,7 +4410,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
    * time, another strom or app): made now, as without it.
    */
   const giveStale = async (req: http.IncomingMessage, res: http.ServerResponse, version: string | undefined, images: GedImages, media = false) => {
-    const h = head(root);
+    const h = headHere();
     const { variant } = variantOf(version, images, media);
     const older = geds.get(variant) ?? (await storedGed(root, env, variant));
     if (older) madeFor.set(older, variant);
@@ -4366,7 +4531,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
    * marks of its excerpts, how large they come (made ones exactly, the rest estimated) and whether all are made.
    */
   const giveLeft = async (res: http.ServerResponse, version: string | undefined) => {
-    const h = head(root);
+    const h = headHere();
     const now = left && left.head === h ? left : (await makeGed(version, gedFollow?.images, gedFollow?.media)).left;
     const tree = Tree.open(root, env);
     const shared = new Settings(env, {}).shared()?.value;
@@ -4505,7 +4670,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     const look = () => {
       let since = Infinity;
       try {
-        const { head: h, at } = tip(root);
+        const { head: h, at } = tipHere();
         if (![...geds.values()].some((g) => g.head === h)) since = at ? Date.now() - Date.parse(at) : Infinity;
       } catch {
         // git not answering: the tree is made now (it says why)
@@ -4976,7 +5141,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         const tree = Tree.open(root, env);
         const settings = new Settings(env, {});
         const got = historyAnswer(tree, settings.shared()?.value, settings, historyLimits(env));
-        historyRevNow(tree, settings, head(root), got.state.rev);
+        historyRevNow(tree, settings, headHere(), got.state.rev);
         res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(JSON.stringify(got));
       } else if (what === "history" && sub === "align" && !act) {
         // what aligning the history with the kinds looked for would do (?kinds=: were these looked for) — read only,
@@ -5017,7 +5182,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         const tree = Tree.open(root, env);
         // …and every person's places among the lines by the rule of the queue (core/offline.ts personPlaces): the same the
         // Strom file says (_STROM_DIRECTION), with their fingerprint
-        const h = head(root);
+        const h = headHere();
         if (actsAsArchive(tree)) res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(JSON.stringify({ people: {}, places: {}, lines: [], branches: [], head: h }));
         else {
           const all = scopes(tree);
@@ -5048,7 +5213,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         if ("bad" in ask) json(400, refusal(ask.bad, "queue.query"));
         else if (writing || adopting || personWriting || (holder && !(holder.pid === process.pid && holder.host === os.hostname()))) json(503, { ...refusal("the research is being written: ask again in a while", "research.busy"), retry: 5 }, 5);
         else {
-          const h = head(root);
+          const h = headHere();
           json(200, { ...queuePage(Tree.open(root, env), new Settings(env, {}), ask, h), head: h });
         }
       } else if (what === "quality" && !sub) {
@@ -5133,7 +5298,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         statusVersion = version;
         keeper.get(version).then(
           // the runs (spec 126): read now, never kept with what was made (a run's step changes every few seconds)
-          (made) => res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(withHandoffs(lite ? made.lite : made.full, handoffsNow(root), made.runs ? runsLive(root, () => new Settings(env, {}).agent(Tree.open(root, env).config).value, runTaskText(root, env)) : undefined)),
+          (made) => res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(withHandoffs(statusNow(made, lite), handoffsNow(root), made.runs ? runsLive(root, () => new Settings(env, {}).agent(Tree.open(root, env).config).value, runTaskText(root, env)) : undefined)),
           (e) => failed(req, res, e),
         );
       } else if (what === "status" && sub && !act) {
@@ -5222,7 +5387,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       } else if (what === "log") {
         // on the thread of /status: git asked of the commits it does not know (a hundred at first: a second), each read
         // as the app reads it (every session, each name and task: a second on a large research, at each change)
-        const h = head(root);
+        const h = headHere();
         const answer = (text: string) => {
           if (!req.destroyed) res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(text);
         };
@@ -5439,7 +5604,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       // counted by its writer, nothing new: answered as a send that brings nothing (nothing waits, nothing written)
       if (sent.counting && code === 0 && count === 0) {
         noteLive(root, `the send ${sent.intake} brought nothing new${data.input ? ` (the same as ${data.input})` : ""}`);
-        if (!answered) reply(200, { ok: true, changes: 0, file: path.basename(sent.file), inbox: false, head: head(root), conflicts: [], intake: sent.intake });
+        if (!answered) reply(200, { ok: true, changes: 0, file: path.basename(sent.file), inbox: false, head: headHere(), conflicts: [], intake: sent.intake });
         return done();
       }
       if (code !== 0) noteLive(root, `the send ${sent.intake} was not written (exit ${code}${busy ? ", the research busy: tried again later" : ""}): ${why}`);
@@ -5486,7 +5651,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
             ...(changes.some((c) => c.reading)
               ? { readings: changes.filter((c) => c.reading).map((c) => ({ source: c.source!.startsWith("x:") ? `@${c.source!.slice(2)}@` : c.source!, read: c.reading!.id, ok: c.reading!.ok, ...(c.reading!.entry ? { entry: c.reading!.entry } : {}), ...(c.reading!.code ? { code: c.reading!.code } : {}), ...(c.reading!.edited ? { edited: true } : {}) })) }
               : {}),
-            head: head(root),
+            head: headHere(),
             ...(data.input ? { input: data.input } : {}),
             conflicts,
             intake: sent.intake,
@@ -5541,7 +5706,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         return;
       }
       noteLive(root, "the app's tree taken in: no people in it yet");
-      reply(200, { tree, head: head(root) ?? "", empty: true, ids: { persons: {}, sources: {} } });
+      reply(200, { tree, head: headHere() ?? "", empty: true, ids: { persons: {}, sources: {} } });
       return;
     }
     adopting = true;
@@ -5600,7 +5765,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       // REFN, so its next send is the research's people by their IDs (found on Windows: one renamed came as a new one)
       const ids = (kind: string) =>
         Object.fromEntries((data.applied ?? []).filter((a) => a.do === kind && a.before?.startsWith("x:")).map((a) => [`@${a.before!.slice(2)}@`, a.id]));
-      if (!answered) reply(200, { tree, head: head(root) ?? "", ...(data.input ? { input: data.input } : {}), ids: { persons: ids("person.add"), sources: ids("source.add") } });
+      if (!answered) reply(200, { tree, head: headHere() ?? "", ...(data.input ? { input: data.input } : {}), ids: { persons: ids("person.add"), sources: ids("source.add") } });
     });
   };
 
@@ -5628,7 +5793,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     const tree = Tree.open(root, env);
     // nothing new: nothing waits, nothing written
     if (!got.changes) {
-      told(200, { ok: true, changes: 0, file: path.basename(got.file), inbox: false, head: head(root), conflicts: [], intake: got.intake });
+      told(200, { ok: true, changes: 0, file: path.basename(got.file), inbox: false, head: headHere(), conflicts: [], intake: got.intake });
       return;
     }
     if (actsAsArchive(tree) || !new Settings(env, {}).syncReview(tree.config)) {
@@ -6125,7 +6290,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
             // said by the exit code
           }
           if (code === 0 && then) {
-            const c = committed(data, () => head(root));
+            const c = committed(data, () => headHere());
             // (a second command made of what the first wrote: its head before both, its data in `first`)
             if (typeof then !== "function") return run(then);
             const next = then(c.data);
@@ -6133,7 +6298,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
           }
           const now = Tree.open(root, env);
           if (code === 0) {
-            const c = committed(data, () => head(root));
+            const c = committed(data, () => headHere());
             // two commands: the head before the first one is what the app goes back to
             const parent = first ? first.parent : c.parent;
             return reply(200, { ...how.done(now, first ? { ...c.data, first: first.data } : c.data, c.head), ...(parent !== undefined ? { parent } : {}) });
@@ -6791,7 +6956,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
           return bad((e as Error).message, "health.scope");
         }
         dry = body.dry === true;
-        before = head(root);
+        before = headHere();
         return { args: ["health", "--ai", [...new Set(ai as string[])].join(","), "--scope", sc.kind === "tree" ? "tree" : `${sc.kind}:${sc.id}`, ...(changed ? ["--changed"] : []), ...(dry ? ["--dry"] : [])] };
       },
       done(_tree, data, h) {
@@ -7122,7 +7287,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
           const link = linkText({ action: "experiment", tree: tree.config.id, name: LINK[name], do: "on" }, linkScheme(env));
           return { code: 403, body: { ...said(tree.lang, "ui.experiments.link"), link } };
         }
-        before = head(root);
+        before = headHere();
         const settings = new Settings(env, {});
         const regions = settings.historyRegions(tree.config);
         const places = settings.historyPlace(tree.config);
@@ -7188,7 +7353,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         if (body.inherit !== undefined && (typeof body.inherit !== "boolean" || scope !== "tree" || body.kinds !== undefined)) return bad();
         if (!inherit && !named) return bad();
         if (actsAsArchive(tree)) return { code: 409, body: refusal("nobody researches here: nothing of history is looked for", "history.archive") };
-        before = head(root);
+        before = headHere();
         const settings = new Settings(env, {});
         const mine = readStored(tree.config, "history.kinds", "");
         const computer = readStored(settings.config, "history.kinds", "");
@@ -7241,7 +7406,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         if (actsAsArchive(tree)) return { code: 409, body: refusal("nobody researches here: nothing of history is looked for", "history.archive") };
         const preview = alignPreview(tree);
         if (preview.plan !== body.plan) return { code: 409, body: { ...refusal("align would now do otherwise than the preview said: see it again", "history.align.changed"), preview } };
-        before = head(root);
+        before = headHere();
         const link = linkText({ action: "history-align", tree: tree.config.id }, linkScheme(env));
         backfill = body.backfill && preview.backfill.length ? { code: "history.align.link", said: ui(tree.lang, "ui.history.align.link"), text: ui("en", "ui.history.align.link"), link, n: preview.backfill.length, sessions: preview.sessions, pace: preview.pace } : undefined;
         const hides = preview.hide.general.n + preview.hide.local.n + preview.show.n;
@@ -7272,7 +7437,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       ask(_tree, body) {
         const keys = Object.keys(body);
         if (keys.length !== 1 || typeof body.undo !== "string" || !/^\d{14}-[0-9a-f]{6}$/u.test(body.undo)) return { code: 400, body: refusal(`the body: {"undo": "<the undo of POST /history/align>"}`, "history.align.body") };
-        before = head(root);
+        before = headHere();
         return { args: ["history", "align", "--undo", body.undo] };
       },
       done(_tree, data, h) {
@@ -7312,7 +7477,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         if (actsAsArchive(tree)) return { code: 409, body: splitArchive() };
         const preview = splitPreview(tree);
         if (preview.plan !== body.plan) return { code: 409, body: { ...refusal("the split would now do otherwise than the preview said: see it again", "source.split.plan"), preview } };
-        before = head(root);
+        before = headHere();
         if (!preview.count) return { code: 200, body: { done: { split: 0 }, head: before, parent: before } };
         return { args: ["source", "split", "--apply", "--plan", body.plan] };
       },
@@ -7336,7 +7501,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       ask(_tree, body) {
         const keys = Object.keys(body);
         if (keys.length !== 1 || typeof body.undo !== "string" || !/^\d{14}-[0-9a-f]{6}$/u.test(body.undo)) return { code: 400, body: refusal(`the body: {"undo": "<the undo of POST /sources/split>"}`, "source.split.body") };
-        before = head(root);
+        before = headHere();
         return { args: ["source", "split", "--undo", body.undo] };
       },
       done(_tree, data, h) {
@@ -7371,7 +7536,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
   const directionNow = (tree: Tree, id: string): Record<string, unknown> | undefined => {
     const all = scopes(tree);
     const queued = runOrder(tree, tree.list<Task>("task"), new Settings(env, {}).strategy(tree.config)).map((r) => r.task);
-    return directions(tree, all, queued, [], foundNow(tree, all, head(root))).find((d) => d.id === id);
+    return directions(tree, all, queued, [], foundNow(tree, all, headHere())).find((d) => d.id === id);
   };
   /** A text of the app's: one line, at most so many characters. */
   const textOk = (v: unknown, most: number): v is string => typeof v === "string" && !!v.trim() && v.length <= most;
@@ -7457,7 +7622,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         const r = tree.get<Research>(id);
         if (!r || r.type !== "research") return { code: 404, body: refusal(`no line ${id}`, "directions.none", { id }) };
         if (!lastGather(tree, id)) return { code: 409, body: refusal(`${id} has taken no tasks to give back`, "gather.none", { id }) };
-        before = head(root);
+        before = headHere();
         return { args: ["research", "gather", id, "--undo"] };
       },
       done(_tree, data, h) {
@@ -7484,7 +7649,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         const { p, key } = ok;
         const { direction, name, question, limits, note, moveTasks } = body as { direction: string; name?: string; question?: string; limits?: unknown; note?: string; moveTasks?: boolean };
         withMove = moveTasks !== undefined;
-        before = head(root);
+        before = headHere();
         const l = (limits ?? {}) as { generations?: number; before?: number };
         // no name: one in the research's language, as the menu makes it
         const title = (name as string | undefined)?.normalize("NFC").trim() || (direction === "question" ? (question as string).normalize("NFC").trim() : ui(tree.lang, direction === "ancestors" ? "ui.research.title.ancestors" : "ui.research.title.descendants", { name: displayName(p) }));
@@ -7541,7 +7706,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         if (!r || r.type !== "research") return { code: 404, body: refusal(`no line ${id}`, "directions.none", { id }) };
         if (question !== undefined && r.direction !== "question") return badDirection(`${id} is no question`);
         if (reason !== undefined && r.state !== "paused") return badDirection(`${id} is not paused: reason says why a paused line waits`);
-        before = head(root);
+        before = headHere();
         const l = (limits ?? {}) as { generations?: number | null; before?: number | null };
         const limit = (v: number | null | undefined) => (v === null ? "none" : String(v));
         return {
@@ -7577,7 +7742,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         if (actsAsArchive(tree)) return directionsArchive(tree);
         const r = tree.get<Research>(id);
         if (!r || r.type !== "research") return { code: 404, body: refusal(`no line ${id}`, "directions.none", { id }) };
-        before = head(root);
+        before = headHere();
         return { args: ["research", body.do as string, id, ...(body.reason !== undefined ? [`--reason=${(body.reason as string).normalize("NFC").trim()}`] : [])] };
       },
       done(tree, _data, h) {
@@ -7607,7 +7772,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         const named = (order as string[]).map((x) => x.trim().toUpperCase());
         ignored = (order as string[]).filter((x, i) => !lines.has(named[i]!));
         const valid = named.filter((x) => lines.has(x));
-        before = head(root);
+        before = headHere();
         if (!valid.length) return { code: 200, body: { order: workOrder(tree.list<Research>("research")).map((r) => r.id), ...(ignored.length ? { ignored } : {}), head: before, parent: before } };
         return { args: ["research", "order", "--", ...valid] };
       },
@@ -7670,7 +7835,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         if (!b && !kept) return noBranch(key);
         const line = mode === "line" ? lineNamed(tree, body.line) : undefined;
         if (mode === "line" && !line) return noLine(body.line);
-        before = head(root);
+        before = headHere();
         if (b && (mode === "default" ? !b.own : b.own && b.mode === mode && (mode !== "line" || b.line === line)))
           return { code: 200, body: { branch: branchNow(tree, settings, key)?.json ?? null, head: before, parent: before } };
         return { args: ["offline", "set", key, ...(mode === "default" ? ["--default"] : mode === "line" ? ["--line", line!] : ["--mode", mode])] };
@@ -7698,7 +7863,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         if (!Object.keys(body).length || Object.keys(body).some((k) => k !== "mode" && k !== "suggest") || (mode !== undefined && (typeof mode !== "string" || ![...OFF_LINE_CHOICES, "default"].includes(mode))) || (suggest !== undefined && typeof suggest !== "boolean"))
           return badOffline(`the body: {"mode"?: "occasional"|"last"|"normal"|"never"|"default", "suggest"?: true|false} (at least one)`);
         if (actsAsArchive(tree)) return directionsArchive(tree);
-        before = head(root);
+        before = headHere();
         const cmds: string[][] = [];
         const stored = readStored(tree.config, "queue.offLine", "");
         if (mode === "default" ? stored !== undefined : mode !== undefined && stored !== mode) cmds.push(mode === "default" ? ["config", "unset", "queue.offLine", "--for-tree"] : ["config", "set", "queue.offLine", mode as string, "--for-tree"]);
@@ -7732,7 +7897,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         if (!Object.keys(body).length || Object.keys(body).some((k) => k !== "minTasks" && k !== "sameBook") || !okMin || !okSame)
           return { code: 400, body: refusal(`the body: {"minTasks"?: 1…${BOOKS_MIN_TASKS_MAX} | "default", "sameBook"?: "yes" | "no" | "default"} (at least one)`, "books.body") };
         if (actsAsArchive(tree)) return directionsArchive(tree);
-        before = head(root);
+        before = headHere();
         const cmds: string[][] = [];
         const min = readStored(tree.config, "books.minTasks", "");
         if (minTasks === "default" ? min !== undefined : minTasks !== undefined && Number(min) !== minTasks)
@@ -7767,7 +7932,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         const keys = Object.keys(body);
         if (keys.length !== 1 || keys[0] !== "on" || typeof body.on !== "boolean") return { code: 400, body: refusal(`the body: {"on": true} or {"on": false}`, "census.body") };
         if (actsAsArchive(tree)) return { code: 409, body: { ...refusal("nobody researches here: census records are not looked for", "census.archive"), reasonCode: stateOf(tree) } };
-        before = head(root);
+        before = headHere();
         const settings = new Settings(env, {});
         if (settings.census(tree.config) === body.on) return { code: 200, body: { census: censusStatus(tree, settings), head: before, parent: before } };
         return { args: ["config", "set", "census", body.on ? "on" : "off", "--for-tree"] };
@@ -7828,7 +7993,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         const keys = Object.keys(body);
         if (keys.length !== 1 || keys[0] !== "on" || typeof body.on !== "boolean") return { code: 400, body: refusal(`the body: {"on": true} or {"on": false}`, "house.body") };
         if (actsAsArchive(tree)) return houseArchive(tree);
-        before = head(root);
+        before = headHere();
         const settings = new Settings(env, {});
         if (settings.houses(tree.config) === body.on) return { code: 200, body: { houses: housesBridgeStatus(tree, settings), head: before, parent: before } };
         return { args: ["config", "set", "houses", body.on ? "on" : "off", "--for-tree"] };
@@ -7888,7 +8053,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
           const { perHouse, perTown } = houseEstimate(tree);
           return { code: 403, body: { ...said(tree.lang, "ui.house.link"), link, estimate: { ...asked, perHouse, perTown } } };
         }
-        before = head(root);
+        before = headHere();
         return { args: ["house", "request", "--yes", ...others.map((o) => `--with=${o.id ?? o.key}`), "--", row.id ?? row.key] };
       },
       done(tree, data, h) {
@@ -7919,7 +8084,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         if ("code" in row) return row;
         if (actsAsArchive(tree)) return houseArchive(tree);
         if (!row.id) return { code: 400, body: { ...refusal(`nothing of the house "${row.key}" is written yet — its story is written from its research`, "house.body"), reasonCode: "house.story.none" } };
-        before = head(root);
+        before = headHere();
         return { args: ["house", "story", "--yes", "--", row.id] };
       },
       done(tree, data, h) {
@@ -8042,7 +8207,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         const keys = Object.keys(body);
         if (keys.length !== 1 || keys[0] !== "auto" || typeof body.auto !== "boolean") return { code: 400, body: refusal(`the body: {"auto": true} or {"auto": false}`, "intake.body") };
         if (actsAsArchive(tree)) return { code: 409, body: { ...refusal("nobody researches here: no batch is sorted", "intake.archive"), reasonCode: stateOf(tree) } };
-        before = head(root);
+        before = headHere();
         if (new Settings(env, {}).intakeAuto(tree.config) === body.auto) return { code: 200, body: { intake: { auto: body.auto }, head: before, parent: before } };
         return { args: ["config", "set", "intake.auto", body.auto ? "on" : "off", "--for-tree"] };
       },
@@ -8091,7 +8256,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         const keys = Object.keys(body);
         if (keys.length !== 1 || keys[0] !== "confirm" || (body.confirm !== "ask" && body.confirm !== "no")) return { code: 400, body: refusal(`the body: {"confirm": "ask"} or {"confirm": "no"}`, "sort.body") };
         if (actsAsArchive(tree)) return { code: 409, body: { ...refusal("nobody researches here: nothing is sorted", "sort.archive"), reasonCode: stateOf(tree) } };
-        before = head(root);
+        before = headHere();
         if (new Settings(env, {}).sortConfirm(tree.config) === body.confirm) return { code: 200, body: { sort: { confirm: body.confirm }, head: before, parent: before } };
         const command = "strom config set sort.confirm no --for-tree";
         if (body.confirm === "no") {
@@ -8132,7 +8297,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         const { archive, have } = body;
         if (Object.keys(body).some((k) => k !== "archive" && k !== "have") || typeof archive !== "string" || !archive.trim() || archive.length > 300 || (have !== true && have !== false && have !== "default"))
           return { code: 400, body: refusal(`the body: {"archive": "<host, B… or R…>", "have": true | false | "default"}`, "books.whole.body") };
-        before = head(root);
+        before = headHere();
         return { args: ["task", "books", "whole", archive.trim(), have === "default" ? "default" : have ? "yes" : "no"] };
       },
       done(_tree, data, h) {
@@ -8169,7 +8334,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         )
           return { code: 400, body: refusal(`the body: {"archive": "<host, B… or R…>", "do": "preview" | "apply" | "undo", "stamp"?: "<the preview's>", "tasks"?: ["T…"]}`, "books.fix.body") };
         if (act !== "preview" && actsAsArchive(tree)) return directionsArchive(tree);
-        before = head(root);
+        before = headHere();
         return {
           args: [
             "task", "books", "fix", archive.trim(),
@@ -8208,7 +8373,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
           Object.keys(body).every((k) => k === "file" || k === "do" || (k === "image" && act === "image"));
         if (!ok) return { code: 400, body: refusal(`the body: {"file": "<as books.aside lists it>", "do": "discard" | "take" | "image", "image"?: n}`, "aside.body") };
         if (actsAsArchive(tree)) return directionsArchive(tree);
-        before = head(root);
+        before = headHere();
         return { args: ["media", "aside", file as string, act === "image" ? `--image=${image as number}` : `--${act as string}`] };
       },
       done(tree, data, h) {
@@ -8396,7 +8561,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
           // computer's), never a wake from the app — it would forget what it waits for
           if (how === "wake" && t.awaitsPermission)
             return { code: 409, body: { ...refusal(`${id} waits for the decision about ${t.awaitsPermission.hosts.join(", ")}: only on the computer`, "queue.permission", { task: id }), hosts: t.awaitsPermission.hosts } };
-          before = head(root);
+          before = headHere();
           changed = true;
           const why = typeof reason === "string" && reason.trim() ? reason.trim().normalize("NFC") : phrase(tree.lang, `queue.${how}.app`);
           return { args: ["task", how, id, "--reason", why, ...(how === "park" && typeof until === "string" ? ["--until", until] : [])] };
@@ -8419,7 +8584,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         const t = /^T\d+$/.test(id) ? tree.get<Task>(id) : undefined;
         if (!t || t.type !== "task" || t.retracted || (t.state !== "open" && t.state !== "doing")) return { code: 404, body: refusal(`${id} is no open task`, "queue.none", { task: id }) };
         if (t.state === "doing") return { code: 409, body: refusal(`${id} is in progress: its turn is now`, "queue.doing", { task: id }) };
-        before = head(root);
+        before = headHere();
         // its turn before the write, for the app to put it back exactly (restore)
         was = turnWas(t, tree.list<Session>("session").filter((s) => s.state !== "open" && s.task));
         return { args: ["task", "order", id, ...args] };
@@ -8454,7 +8619,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         if (Object.keys(body).some((k) => k !== "do") || (body.do !== "import" && body.do !== "own")) return { code: 400, body: refusal(`the body: {"do": "import"} or {"do": "own"}`, "waiting.body") };
         const w = importWaiting(tree, id);
         if (!w?.importSend) return noImport(id);
-        before = head(root);
+        before = headHere();
         said = body.do;
         return { args: ["sync", "as-import", w.importSend.input, said === "import" ? "--apply" : "--own"] };
       },
@@ -8501,7 +8666,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         const line = body.line !== undefined ? lineNamed(tree, body.line) : undefined;
         if (body.line !== undefined && !line) return noLine(body.line);
         if (word === "line" && !line && !b.nearest) return { code: 404, body: refusal(`${key} is near no line: name one ("line": "G…")`, "directions.none", { id: "" }) };
-        before = head(root);
+        before = headHere();
         said = word;
         return { args: ["offline", "answer", key, word, ...(line ? ["--line", line] : [])] };
       },
@@ -8534,7 +8699,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
           const link = linkText({ action: "experiment", tree: tree.config.id, name: "history", do: "on" }, linkScheme(env));
           return { code: 409, body: { ...said(tree.lang, "ui.experiments.link"), code: "history.off", link } };
         }
-        before = head(root);
+        before = headHere();
         if (settings.storyHistory(tree.config) === on) return { code: 200, body: { stories: { history: on }, head: before, parent: before } };
         return { args: ["config", "set", "stories.history", on ? "yes" : "no", "--for-tree"] };
       },
@@ -8564,7 +8729,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         if (keys.length !== 1 || (body.decide !== "person" && body.decide !== "agent")) return { code: 400, body: refusal(`the body: {"decide": "person"} or {"decide": "agent"}`, "hypotheses.invalid") };
         if (actsAsArchive(tree)) return { code: 409, body: refusal("nobody researches here: no hypothesis is decided by an agent", "hypotheses.archive") };
         const settings = new Settings(env, {});
-        before = head(root);
+        before = headHere();
         if (settings.hypothesesDecide(tree.config) === body.decide) return { code: 200, body: { ok: true, decide: body.decide, head: before, parent: before } };
         if (body.decide === "agent") {
           // the person's yes in the terminal the link opens (the link's action registered by cli/menu-links.ts)
@@ -8604,7 +8769,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         const id = normId(source);
         const asked = confirmCheck(tree, id, txt, confirm);
         if ("refused" in asked) return refused(asked.refused);
-        before = head(root);
+        before = headHere();
         if ("same" in asked) return { code: 200, body: { ok: true, ...asked.same, head: before, parent: before } };
         return { args: ["source", "confirm", id, "--txt", txt, ...(confirm ? [] : ["--undo"])] };
       },
@@ -8644,7 +8809,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         const said = part === undefined ? undefined : PARTS[(part as string).toUpperCase()]!;
         const m = /^(?:SEX:(P\d{1,9})|N:(P\d{1,9}):(\d{1,4})|(E\d{1,9}))$/u.exec(key);
         if (!m) return unknown(`no value ${ref}`);
-        before = head(root);
+        before = headHere();
         if (m[4]) {
           let owner: Person | Family;
           try {
@@ -8713,13 +8878,13 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       codes: VERIFY_CODES,
       busyStatus: 503,
       ask(tree, body) {
-        const keys = Object.keys(body).filter((k) => k !== "dry");
+        const keys = Object.keys(body).filter((k) => k !== "dry" && k !== "again");
         const key = keys[0];
         const v = key ? body[key] : undefined;
         // a fact: E…, or the name of a person's identity (P….N, spec 066 P5)
         const shape: Record<string, RegExp> = { person: /^P\d{1,9}$/iu, family: /^F\d{1,9}$/iu, fact: /^(?:E\d{1,9}|P\d{1,9}\.N)$/iu };
-        if (keys.length !== 1 || !shape[key!] || typeof v !== "string" || !shape[key!]!.test(v.trim()) || (body.dry !== undefined && typeof body.dry !== "boolean"))
-          return { code: 400, body: refusal(`the body: {"person": "P…"} | {"family": "F…"} | {"fact": "E…" | "P….N"}, "dry"?: true`, "verify.invalid") };
+        if (keys.length !== 1 || !shape[key!] || typeof v !== "string" || !shape[key!]!.test(v.trim()) || (body.dry !== undefined && typeof body.dry !== "boolean") || (body.again !== undefined && typeof body.again !== "boolean"))
+          return { code: 400, body: refusal(`the body: {"person": "P…"} | {"family": "F…"} | {"fact": "E…" | "P….N"}, "dry"?: true, "again"?: true`, "verify.invalid") };
         const no = noVerify(tree);
         if (no) return no;
         const named = key === "fact" ? parseNameEid(v) : undefined;
@@ -8730,13 +8895,13 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
           if (r.retracted || r.mergedInto) return { code: 409, body: refusal(`${id} was taken back${r.mergedInto ? ` (merged into ${r.mergedInto})` : ""}`, "verify.retracted") };
         }
         dry = body.dry === true;
-        before = head(root);
-        return { args: ["verify", "facts", ...(key === "fact" ? ["--fact", id] : [id]), "--living", ...(dry ? ["--dry-run"] : [])] };
+        before = headHere();
+        return { args: ["verify", "facts", ...(key === "fact" ? ["--fact", id] : [id]), "--living", ...(body.again === true ? ["--again"] : []), ...(dry ? ["--dry-run"] : [])] };
       },
       done(_tree, data, h) {
-        const { task, state, facts, estimate, position, tasks } = data;
-        if (dry) return { ok: true, task: null, facts: facts ?? [], estimate, head: before, parent: before };
-        return { ok: true, task: task ?? null, ...(state !== undefined ? { state } : {}), ...(position !== undefined ? { position } : {}), tasks: tasks ?? [], facts: facts ?? [], estimate, head: h, parent: before };
+        const { task, state, facts, left, estimate, position, tasks } = data;
+        if (dry) return { ok: true, task: null, facts: facts ?? [], left: left ?? [], estimate, head: before, parent: before };
+        return { ok: true, task: task ?? null, ...(state !== undefined ? { state } : {}), ...(position !== undefined ? { position } : {}), tasks: tasks ?? [], facts: facts ?? [], left: left ?? [], estimate, head: h, parent: before };
       },
       refused: (_tree, code, why) => verifyRefused(code, why),
     };
@@ -8775,7 +8940,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         const no = noVerify(tree);
         if (no) return no;
         dry = body.dry === true;
-        before = head(root);
+        before = headHere();
         return {
           args: [
             "verify", "bulk", "--scope", scope,
@@ -8814,7 +8979,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
           return { code: 400, body: refusal(`the body: {"scope"?: "all" | "bulk"}`, "verify.invalid") };
         const no = noVerify(tree);
         if (no) return no;
-        before = head(root);
+        before = headHere();
         return { args: ["verify", "stop", ...(body.scope === "bulk" ? ["--bulk"] : [])] };
       },
       done(_tree, data, h) {
@@ -8861,7 +9026,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
           const event = factIn(tree, id);
           if (event && factMark(event) !== txt.toLowerCase()) return changed(`${id} changed since the app showed it: confirm what it says now`, { fact: id, txt: factMark(event), ...factNow(event) });
         }
-        before = head(root);
+        before = headHere();
         return { args: ["verify", "confirm", id, ...(confirm ? [] : ["--undo"]), ...(typeof txt === "string" ? ["--txt", txt] : [])] };
       },
       done(_tree, data, h) {
@@ -8899,7 +9064,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
           return { code: 400, body: refusal(`the body: {"how": "now" | "queue" | "save" | "review"} — with "unsure": true only queue or review`, "read.decide.invalid") };
         if (!/^S\d{1,9}$/iu.test(source) || !/^D\d{14}-[0-9a-f]{4}$/u.test(reading)) return { code: 400, body: refusal("the address: sources/<S…>/read/<D…>/task", "read.decide.invalid") };
         how = body.how;
-        before = head(root);
+        before = headHere();
         return { args: ["source", "reading", normId(source), "--take", how === "save" ? "keep" : how, "--reading", reading, ...(unsure ? ["--unsure"] : [])] };
       },
       done(_tree, data, h) {
@@ -8934,7 +9099,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
           return { code: 400, body: refusal(`the body: {"sourceTask": "ask" | "always" | "never"}`, "sourceTask.invalid") };
         if (actsAsArchive(tree)) return { code: 409, body: refusal("nobody researches here: no source is read again", "sourceTask.archive") };
         want = body.sourceTask;
-        before = head(root);
+        before = headHere();
         if (new Settings(env, {}).readSourceTask(tree.config) === want) return { code: 200, body: { ok: true, sourceTask: want, head: before, parent: before } };
         return { args: ["config", "set", "read.sourceTask", want, "--for-tree"] };
       },
@@ -8984,7 +9149,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         if (take !== "undo" && (tk.state === "done" || tk.state === "dropped")) return no(409, `${tid} is decided already`, "proposal.decided", { source: id, task: tid });
         const mark = transcriptMark(tk.proposal.text);
         if (proposed && proposed !== mark) return no(409, `another wording was proposed for ${id} since — decide the one proposed now`, "proposal.changed", { source: id, task: tid, proposed: mark });
-        before = head(root);
+        before = headHere();
         return { args: ["source", "proposal", id, "--task", tid, "--take", take, ...(proposed ? ["--proposed", proposed] : [])] };
       },
       done(_tree, data, h) {
@@ -9516,7 +9681,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
           if (!key || !items.length) return { code: 404, body: refusal(`nothing waits at ${key.slice(0, 80) || "that place"}`, "group.none", { group: key.slice(0, 80) }) };
           const ids = items.filter((w) => w.task && (w.item.retry as RetryView | undefined)?.can).map((w) => w.task!.id);
           if (!ids.length) {
-            const h = head(root);
+            const h = headHere();
             return { code: 200, body: { retried: [], group: key, head: h, parent: h } };
           }
           return { args: ["task", "wake", ...ids, "--retry"] };
@@ -9534,7 +9699,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
           .filter((w) => w.task && SENDABLE.includes(w.item.kind as WaitKind) && (word === "sent" ? w.item.phase === "todo" : w.item.phase === "sent" && listed.includes(w.task.id)))
           .map((w) => w.task!.id);
         if (!ids.length) {
-          const h = head(root);
+          const h = headHere();
           return { code: 200, body: { [word]: [], group: key, head: h, parent: h } };
         }
         return { args: ["task", "sent", ...ids, ...(word === "unsent" ? ["--undo"] : at.args)] };
@@ -9725,7 +9890,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       };
 
       // What changed: strom commits every change, so a new commit is news.
-      let seen = safe("the start", () => head(root)) ?? "";
+      let seen = safe("the start", () => headHere()) ?? "";
       // since when a change waits for its tree (the app that follows it loads it at once); a tree being made for it
       let untold: { since: number } | undefined;
       let prebuilding = false;
@@ -9757,10 +9922,10 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       let deviceRowsSeen: DeviceRow[] | undefined = safe("the devices", () => (devicesOn(env) ? deviceRows(devicesList(env), Date.now()) : undefined));
       let devicesChecked = Date.now();
       // the research on the desktop (the Strom Widget of a Mac, the widget of Windows 11): the tree's overview written
-      // while the bridge runs (core/widget.ts; none but on macOS and Windows) — the first a moment after the start, never in its way
-      // (worked out on a thread of its own: a second and more on a large research, every check; off: here, as before —
-      // the thread ended with the bridge says nothing) — and only when the state of the research /status is kept by
-      // changed, else once a minute (the same research, nothing new to work out)
+      // while the bridge runs (core/widget.ts; none but on macOS, on Windows once its widget is out) — the first a moment
+      // after the start, never in its way (worked out on a thread: a second and more on a large research; off: here, as
+      // before — the thread ended with the bridge says nothing) — and only when the state of the research /status is kept
+      // by changed or a find leaves the 24 hours, else its times alone once a minute (nothing new to work out)
       let widgetEnds = false;
       const widget = widgetWriter(
         root,
@@ -9780,7 +9945,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       sayChange = (from, to) =>
         safe("a change", () => {
           if (!streams.size || from === to) return;
-          const { head: h, at } = tip(root);
+          const { head: h, at } = tipHere();
           const entries = histories.since(Tree.open(root, env), [`-n${LOG_MAX}`, `${from}..${to}`]);
           send("change", { head: to, what: subjects(root, from, to), at: (to === h ? at : undefined) ?? new Date().toISOString(), entries });
           if (to === h) {
@@ -9933,6 +10098,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         shared: () => new Settings(env, {}).shared()?.value,
         busy,
         note: (line) => noteLive(root, line),
+        commit: () => headWatch.marks(),
         take: (done) => {
           const { command, args } = stromLauncher();
           let child: ChildProcess;
@@ -10029,7 +10195,30 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         codeGoneSince ??= Date.now();
         return Date.now() - codeGoneSince >= goneMs;
       };
+      // What the bridge cost, written into its log every STROM_LIVE_COST_MS (10 min; K063: the next report of a busy
+      // computer has numbers without asking): the CPU's share since the last line, how many times /status and the
+      // widget were worked out and how long they took, how many times git was asked of the commit, threads started.
+      const costMs = Number(env.STROM_LIVE_COST_MS ?? 10 * 60_000);
+      let costAt = Date.now();
+      let costCpu = process.cpuUsage();
+      let costGits = 0;
+      let costThreads = 0;
+      const costLine = () => {
+        const at = Date.now();
+        const cpu = process.cpuUsage(costCpu);
+        const share = at > costAt ? ((cpu.user + cpu.system) / 1000 / (at - costAt)) * 100 : 0;
+        const st = keeper.takeTimes();
+        const wt = widget?.takeTimes?.() ?? { count: 0 };
+        const ms = (t: { count: number; lastMs?: number; maxMs?: number }) => (t.count ? ` (last ${t.lastMs} ms, longest ${t.maxMs} ms)` : "");
+        const threads = threadsStarted - costThreads;
+        noteLive(root, `cost of ${Math.round((at - costAt) / 60_000)} min: CPU ${share.toFixed(2)} % (user ${Math.round(cpu.user / 1000)} ms, system ${Math.round(cpu.system / 1000)} ms); /status made ${st.count}×${ms(st)}; widget made ${wt.count}×${ms(wt)}; git asked of the commit ${headWatch.gits - costGits}×; ${counted(threads, "thread")} started`);
+        costAt = at;
+        costCpu = process.cpuUsage();
+        costGits = headWatch.gits;
+        costThreads = threadsStarted;
+      };
       const timer = setInterval(() => {
+        if (costMs > 0 && Date.now() - costAt >= costMs) safe("the cost", costLine);
         // its research gone (taken off the computer, a test's folder, moved; its .strom deleted): nothing to follow —
         // even while handing over (found: bridges of a folder removed in the middle of it left running for hours)
         if (researchGone()) return stop("the research is no longer there", "gone", false);
@@ -10103,9 +10292,24 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
             deviceRowsSeen = rows;
           });
         }
+        if (!streams.size) readsUntold = [];
+        else readsUntold.push(...readsChanged);
+        if (!streams.size || tipAsked) return;
+        // the commit by the files git keeps it in (git only once one changed, never on this thread): what follows it told then
+        tipAsked = true;
+        headWatch
+          .now()
+          .then((t) => safe("a tick", () => onTip(t)))
+          .finally(() => (tipAsked = false));
+      }, pollMs);
+      // what follows the commit, told to the app that follows (the tick above, once the commit is known)
+      let tipAsked = false;
+      // what changed of the readings since the last tick told (the event read)
+      let readsUntold: ReturnType<typeof reads.tick> = [];
+      let qualityStamp: string | undefined;
+      const onTip = ({ head: h, at }: { head: string; at?: string }) => {
         if (!streams.size) return;
-        safe("a tick", () => {
-          const { head: h, at } = tip(root);
+        {
           // a change told once the tree for the app that follows is made (it loads it at once; meanwhile it shows the
           // one before): made when the commits stop coming, told without it after changeWaitMs
           let tell = !!h && h !== seen;
@@ -10132,7 +10336,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
             // the app asks /status after a change: made for the new commit before it asks
             keeper.warm(statusVersion);
           }
-          for (const r of readsChanged) send("read", r);
+          for (const r of readsUntold.splice(0)) send("read", r);
           // what GET /history answers changed without a new commit (a catalog of the shared folder another tree's session
           // wrote): the event history {rev}; with a new commit the change said it already (the app reads /status again)
           if (Date.now() - historyChecked >= HISTORY_MS) {
@@ -10141,12 +10345,15 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
             const settings = new Settings(env, {});
             const rev = historyShown(tree, settings) ? historyRevNow(tree, settings, h, historyRev(tree, settings.shared()?.value, settings)) : undefined;
             // (a commit made since the head was read changes the rev too: its change says it, never a history of its own)
-            if (rev && historySeen && historySeen.head === h && historySeen.rev !== rev && tip(root).head === h) send("history", { rev });
+            if (rev && historySeen && historySeen.head === h && historySeen.rev !== rev && !headWatch.changed()) send("history", { rev });
             historySeen = rev ? { rev, head: h } : undefined;
           }
           // what GET /quality answers changed (the person marked a finding no error, or took it back): the event quality {rev}
           // (never while the research is being written: the file before its commit would be told with the head before it)
-          if (!liveHolder(path.join(root, ".strom", "tree.lock"))) {
+          // (worked out only once the file or the commit changed: K063)
+          const qs = `${h}|${stampOne(path.join(root, "quality", "dismissed.json"))}`;
+          if (qs !== qualityStamp && !liveHolder(path.join(root, ".strom", "tree.lock"))) {
+            qualityStamp = qs;
             const q = qualityRev({ root }, h || "0000000");
             if (qualitySeen !== undefined && q.slice(8) !== qualitySeen.slice(8)) send("quality", { rev: q });
             qualitySeen = q;
@@ -10157,8 +10364,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
             workers = w;
             send("working", now);
           }
-        });
-      }, pollMs);
+        }
+      };
       const keepAlive = setInterval(() => {
         for (const s of streams) s.write(": still here\n\n");
       }, 20_000);

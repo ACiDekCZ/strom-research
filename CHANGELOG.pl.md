@@ -7,7 +7,7 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
 
 ## 1.40.0
 
-*W przygotowaniu: bety do 1.40.0-beta.3. Sekcja będzie kompletna z wydaniem.*
+*W przygotowaniu: bety do 1.40.0-beta.4. Sekcja będzie kompletna z wydaniem.*
 
 - **Domy i dziennik:** `strom diary` mówi też o domach: przy każdej sesji domy, nad którymi pracowała, i co o nich
   zapisała, przy każdym dniu jego domy w liczbach i w zdaniach o tym, co znaleziono; wyszukiwanie w dzienniku znajduje
@@ -16,29 +16,37 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   niego. Lista domów podaje przy każdym domu stan opowieści i wyglądu – zatwierdzone, szkic, nieznane albo zadanie w
   drodze – dla aplikacji Strom (także `strom house list --json`). Wynik sesji w dzienniku to to, co mówią jej
   wyszukiwania, dodane osoby osobno: „Dodane do drzewa: …”.
-- **Urządzenie jak komputer:** telefon lub tablet połączony przez aplikację Strom pracuje z domami i odkłada zadanie,
-  rezygnuje z niego albo je przywraca, tak jak komputer. Przebieg można zakończyć od razu – agent zapisuje, co znalazł –
-  z komputera i z urządzenia, nie tylko po jego zadaniu. Telefon sparowany przez starą stronę telefonu wysyła zdjęcia,
-  które ma, i mówi, że teraz łączy się przez aplikację Strom. Aplikacja dla urządzeń odnawia się zaraz po wydaniu nowej
-  aplikacji Strom, nie dopiero raz dziennie.
+- **Aplikacja Strom i urządzenia:** telefon lub tablet połączony przez aplikację Strom pracuje z domami i odkłada
+  zadanie, rezygnuje z niego albo je przywraca, tak jak komputer; przebieg można zakończyć od razu – agent zapisuje, co
+  znalazł – z obu, nie tylko po jego zadaniu. Telefon sparowany przez starą stronę telefonu wysyła zdjęcia, które ma, i
+  przechodzi do aplikacji Strom, której kopia dla urządzeń odnawia się zaraz po wydaniu nowej aplikacji Strom. Most
+  badania (`strom live`) w spoczynku prawie nie obciąża komputera i sam kończy po 2 godzinach bez pracy
+  (`live.idleMinutes`, domyślnie 120); zadanie zapisane chwilę po commicie i decyzje o ustaleniach kontroli drzewa
+  aplikacja pokazuje od razu. „Zweryfikuj dane” czyta też imię i nazwisko osoby, z wpisem urodzenia lub chrztu, a
+  poproszone ponownie bez nowych źródeł niczego nie zakłada (`strom verify facts --again` czyta je ponownie).
 - **Rodowód osoby w pliku:** `strom export gedcom --person <kto> --out <plik>` zapisuje wycinek „Rodowodu osoby”
   aplikacji Strom – przodków, potomków, rodzeństwo, potomków przodków do `--depth`, partnerów – otwarty na osobie, poza
   badaniem i z niczym z niego niezwiązany; żyjący chronieni, `--for-self` zachowuje gospodarstwo osoby w całości.
   `--living omit` (także ustawienie `gedcom.living omit`) pomija żyjących całkowicie, jak „Pomiń żyjących” w aplikacji
   Strom; eksport mówi, ilu żyjących zawiera każdy plik i w jaki sposób.
-- **Cała księga archiwum:** gdzie archiwum oferuje całą księgę naraz (jeden ZIP, po zalogowaniu), `strom task books`, Co
-  czeka i aplikacja Strom mówią, jak ją zdobyć, gdzie indziej skan po skanie. Przełącznik dla każdej księgi archiwum,
-  „cała księga do pobrania jest / nie ma”, należy tylko do człowieka (`strom task books whole`); ZIP całej księgi
-  zapisany w folderze księgi we wspólnej skrzynce jest bezpiecznie rozpakowywany, a jego skany numerowane według nazw.
+- **Skany zapisywane ręcznie:** gdy skany czekają na ręczne zapisanie, strom podaje jeden krok, po którym agent
+  zapisałby je sam (rozszerzenie przeglądarki, uprawnienie albo inny agent), w Co czeka, `strom doctor` i aplikacji
+  Strom; zakresu skanów przez przeglądarkę agenta już nie ma: skany zapisują partie. Gdzie archiwum oferuje całą księgę
+  naraz (jeden ZIP, po zalogowaniu), `strom task books`, Co czeka i aplikacja Strom mówią, jak ją zdobyć; czy księgę
+  można pobrać w całości, przełącza tylko człowiek (`strom task books whole`), a jej ZIP zapisany w folderze księgi we
+  wspólnej skrzynce jest bezpiecznie rozpakowywany. W Windows strom bierze to, co przeglądarka zapisała, z folderu
+  Pobrane wskazanego przez system; `browser.downloads` ustawia tylko człowiek.
+- **Skany zbyt słabe do odczytu:** gdy kopia skanu jest zbyt słaba, by odczytać wpis, agent sam przybliża wpis w swojej
+  przeglądarce i zapisuje tylko tę część, ostrą jak skan archiwum (`strom media save --crop`), zanim poprosi o
+  ostrzejszy skan. Czekanie na skany, które badanie już ma, czeka na ich ostrzejszą kopię i budzi je nowa kopia lub jej
+  część – ze wspólnej skrzynki, z aplikacji Strom albo z przeglądarki agenta; zadania, które starsza wersja zostawiła
+  wiszące, naprawiają się raz same, po kopii zapasowej. W nazwie pliku liczba taka sama we wszystkich nazwach folderu
+  (sygnatura, numer inwentarza, lata) nigdy nie jest numerem skanu, a pierwszeństwo ma licznik z zerami na końcu:
+  `…_sign_323_inv_…_1784_…_0297.jpg` to skan 297.
 - **Pomoc Stromu w rozmowie:** `strom ask` otwiera rozmowę z własnym agentem, który odpowiada na pytania o Strom z
   dokumentacji, którą strom niesie, z pomocy poleceń, ze stanu drzewa i z kodu zainstalowanej wersji – i niczego nie
   zmienia. Błąd bez własnej drogi dalej proponuje `strom ask --error <kod>`; `strom doc <kod>` mówi, co znaczy
   komunikat, co zrobić i jakie zasady go dotyczą.
-- **Skany zapisywane ręcznie:** gdy skany czekają na ręczne zapisanie, strom podaje jeden krok, po którym agent
-  zapisałby je sam (rozszerzenie przeglądarki, uprawnienie albo inny agent), w Co czeka, `strom doctor` i aplikacji
-  Strom. Zakresu skanów przez przeglądarkę agenta już nie ma: skany zapisują partie. W Windows strom bierze to, co
-  przeglądarka zapisała, z folderu Pobrane wskazanego przez system, a `strom doctor` mówi, skąd brane są skany;
-  `browser.downloads` ustawia tylko człowiek.
 - **Archiwa:** archiwa państwa czeskiego i słowackiego na gov.cz każde osobno – wpis jednego archiwum nigdy nie zawiera
   ksiąg innego. Strony Martin-Opitz-Bibliothek otwierane są po jednej i powoli, jak prosi jej odpowiedź z 30 listopada,
   a odpowiedź jest cytowana ze stałym odnośnikiem. ARchiv ONline Archiwów Wschodnioczeskich według jego odpowiedzi z 1

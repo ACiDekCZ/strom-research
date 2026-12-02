@@ -425,18 +425,79 @@ const WORKER = new URL(`./liveged-worker${path.extname(fileURLToPath(import.meta
 /** The threads at work now (ended with the bridge). */
 const running = new Set<Worker>();
 
+/**
+ * The bridge's thread that stays (K063: a new thread for each job loaded strom's code anew each time — a CPU's second
+ * or two, every minute with the widget): one job at a time on it; a job that comes while it works, or for other
+ * settings (env), on a thread of its own as before. It fails or ends: the jobs on it fail, the next one starts another.
+ */
+type Staying = { w: Worker; env: string; busy: boolean; next: number; waiting: Map<number, { resolve: (d: Done & { ok: true }) => void; reject: (e: Error) => void }> };
+let stays: Staying | undefined;
+
 /** Every thread at work ended (the bridge ends: nothing it made is wanted any more). */
 export function endWork(): void {
   for (const w of running) void w.terminate();
   running.clear();
+  stays = undefined;
 }
 
-/** One job on a thread of its own: what it made, or an error (the thread failed, or ended without a word). */
+/** How many threads were started for jobs (the bridge's log, tests). */
+export let threadsStarted = 0;
+
+function envOf(job: Job): Record<string, string> {
+  return Object.fromEntries(Object.entries(job.ask.env).filter((e): e is [string, string] => typeof e[1] === "string"));
+}
+
+/** The thread that stays, started when there is none (none: it is busy, or made for other settings). */
+function stayingFor(job: Job): Staying | undefined {
+  const env = envOf(job);
+  const sig = JSON.stringify(env);
+  if (stays) return stays.env === sig && !stays.busy ? stays : undefined;
+  const w = new Worker(WORKER, { workerData: { stays: true }, env });
+  threadsStarted++;
+  running.add(w);
+  const s: Staying = { w, env: sig, busy: false, next: 1, waiting: new Map() };
+  const fail = (e: Error) => {
+    for (const p of s.waiting.values()) p.reject(e);
+    s.waiting.clear();
+    if (stays === s) stays = undefined;
+  };
+  w.on("message", (m: { id: number; done: Done }) => {
+    const p = s.waiting.get(m.id);
+    s.waiting.delete(m.id);
+    s.busy = s.waiting.size > 0;
+    // idle: nothing holds the process for it (a job asked holds it till its answer, as a thread of its own did)
+    if (!s.busy) w.unref();
+    if (!p) return;
+    if (m.done.ok) p.resolve(m.done);
+    else p.reject(Object.assign(new Error(m.done.message), m.done.stack ? { stack: m.done.stack } : {}));
+  });
+  w.once("error", (e) => fail(e));
+  w.once("exit", (code) => {
+    running.delete(w);
+    fail(new Error(`the thread making it ended (${code}) without a word`));
+  });
+  // nothing to wait for while it has no job (after its listeners: one added later holds the process again)
+  w.unref();
+  stays = s;
+  return s;
+}
+
+/** One job on a thread: the one that stays when it is free, else one of its own: what it made, or an error. */
 function onThread(job: Job): Promise<Done & { ok: true }> {
+  const s = stayingFor(job);
+  if (s) {
+    return new Promise((resolve, reject) => {
+      const id = s.next++;
+      s.waiting.set(id, { resolve, reject });
+      s.busy = true;
+      s.w.ref();
+      s.w.postMessage({ id, job });
+    });
+  }
   return new Promise((resolve, reject) => {
     let said = false;
-    const env = Object.fromEntries(Object.entries(job.ask.env).filter((e): e is [string, string] => typeof e[1] === "string"));
-    const w = new Worker(WORKER, { workerData: job, env });
+    const w = new Worker(WORKER, { workerData: job, env: envOf(job) });
+    threadsStarted++;
     running.add(w);
     // nothing to wait for once the bridge ends
     w.unref();

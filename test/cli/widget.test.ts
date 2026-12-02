@@ -1,8 +1,8 @@
 // The research on the desktop of a Mac (the Strom Widget): each tree's overview written by its bridge into a file the
 // widget reads — the shape the widget was built for (schemaVersion 1), each text that names a person also without the
 // names, what waits counted as the Strom app counts it, each file written whole, `running: false` when the bridge ends,
-// nothing written but on macOS and Windows (%USERPROFILE%\.config\strom\widget, never AppData: Claude's desktop app is
-// MSIX), a reader holding a file on Windows never holding the bridge, index.json as the mark of this strom from its first
+// nothing written but on macOS (Windows, %USERPROFILE%\.config\strom\widget — never AppData: Claude's desktop app is
+// MSIX — once its widget is out: K063), a reader holding a file on Windows never holding the bridge, index.json as the mark of this strom from its first
 // run on, and a test's research never in the person's own ~/Library or profile.
 
 import { mock, test } from "node:test";
@@ -323,13 +323,15 @@ test("the widget's files: written whole (renamed over), index.json of the trees 
   }
 });
 
-test("the bridge's writer works the overview out only when the research's state changed (its commit, who is at work, the settings, the day — as /status is kept by), else once a minute: the same research looked at every 15 s is no work", async () => {
+test("the bridge's writer works the overview out only when the research's state changed (its commit, who is at work, the settings, the day — as /status is kept by) or a find leaves the 24 hours, else its times alone once a minute (K063): the same research looked at every 15 s is no work", async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "strom-widget-state-"));
   try {
     const env = { HOME: dir, STROM_WIDGET_DIR: path.join(dir, "widget") };
     const now = { ms: Date.UTC(2026, 10, 13, 10, 15, 30) };
     let state = "c1\n[]\n2026-11-13";
     let made = 0;
+    // the finds the next overview says (one of the 24 hours: it leaves them at its time)
+    let finds: WidgetTree["findings"]["items"] = [];
     const tree = (at: number): WidgetTree => ({
       schemaVersion: WIDGET_SCHEMA,
       treeKey: "0b6f1a52-6d3e-4b8a-9a43-2f0d5d1c7e11",
@@ -340,7 +342,7 @@ test("the bridge's writer works the overview out only when the research's state 
       lastActiveAt: isoSecond(at),
       openUrl: "https://example.org/?tree=lhotakovi",
       now: { lines: [] },
-      findings: { windowStart: isoSecond(at - 86_400_000), items: [] },
+      findings: { windowStart: isoSecond(at - 86_400_000), items: finds.filter((f) => Date.parse(f.at) > at - 86_400_000) },
       pending: { count: made, items: [], openUrl: "https://example.org/?tree=lhotakovi&show=waiting" },
     });
     const writer = widgetWriter(dir, env, "darwin", () => now.ms, async (at) => {
@@ -371,18 +373,54 @@ test("the bridge's writer works the overview out only when the research's state 
     await settled();
     assert.equal(made, 2, "a new state: worked out");
     assert.equal((JSON.parse(fs.readFileSync(file, "utf8")) as WidgetTree).pending.count, 2, "and written (it says something new)");
-    // the same state for a minute: worked out all the same (the 24 hours move, the widget sees the bridge alive)
-    for (let i = 0; i < 3; i++) {
+    // the same state for a minute: nothing worked out, its times alone written (the widget sees the bridge alive)
+    const said = JSON.parse(fs.readFileSync(file, "utf8")) as WidgetTree;
+    for (let i = 0; i < 4; i++) {
       now.ms += 16_000;
       writer.tick();
       await settled();
     }
-    assert.equal(made, 2);
+    assert.equal(made, 2, "a minute on: nothing worked out");
+    const beat = JSON.parse(fs.readFileSync(file, "utf8")) as WidgetTree;
+    assert.equal(beat.generatedAt, isoSecond(now.ms), "written: the heartbeat");
+    assert.equal(beat.lastActiveAt, isoSecond(now.ms));
+    assert.equal(beat.findings.windowStart, isoSecond(now.ms - 86_400_000), "the 24 hours moved");
+    assert.deepEqual({ ...beat, generatedAt: "", lastActiveAt: "", findings: { ...beat.findings, windowStart: "" } }, { ...said, generatedAt: "", lastActiveAt: "", findings: { ...said.findings, windowStart: "" } }, "nothing else");
+    // half an hour of the same: still nothing worked out
+    for (let i = 0; i < 120; i++) {
+      now.ms += 16_000;
+      writer.tick();
+      await settled();
+    }
+    assert.equal(made, 2, "the same research for half an hour: no work");
+    // a find of the 24 hours: it leaves them at its time, and is worked out again then — not before
+    finds = [{ kind: "person_new", text: "Ondřej Lhoták", textNoNames: "…", at: isoSecond(now.ms - 86_400_000 + 5 * 60_000), openUrl: "https://example.org/?tree=lhotakovi" }];
+    state = "c3\n[]\n2026-11-13";
     now.ms += 16_000;
     writer.tick();
     await settled();
-    assert.equal(made, 3, "a minute on: worked out again");
-    assert.equal((JSON.parse(fs.readFileSync(file, "utf8")) as WidgetTree).generatedAt, isoSecond(now.ms), "written: the heartbeat");
+    assert.equal(made, 3, "a new commit: worked out");
+    assert.equal((JSON.parse(fs.readFileSync(file, "utf8")) as WidgetTree).findings.items.length, 1);
+    for (let i = 0; i < 17; i++) {
+      now.ms += 16_000;
+      writer.tick();
+      await settled();
+    }
+    assert.equal(made, 3, "its time not come yet");
+    for (let i = 0; i < 2; i++) {
+      now.ms += 16_000;
+      writer.tick();
+      await settled();
+    }
+    assert.equal(made, 4, "it left the 24 hours: worked out again");
+    assert.equal((JSON.parse(fs.readFileSync(file, "utf8")) as WidgetTree).findings.items.length, 0, "and gone from the widget");
+    // nothing that tells it all the same: worked out again after an hour (WIDGET_AGAIN_MS)
+    for (let i = 0; i < 230; i++) {
+      now.ms += 16_000;
+      writer.tick();
+      await settled();
+    }
+    assert.equal(made, 5, "an hour on: worked out once");
     // a state that cannot be told (git failed): worked out as before, at each look
     const blind = widgetWriter(dir, env, "darwin", () => now.ms, async (at) => {
       made++;
@@ -425,7 +463,7 @@ test("only on macOS and Windows, never the person's own ~/Library or profile fro
   assert.equal(appSlug("Жуковы"), "");
 });
 
-test("the mark of this strom: index.json (no tree, the version that wrote it) on macOS and Windows, none elsewhere — written again only by another strom", () => {
+test("the mark of this strom: index.json (no tree, the version that wrote it) on macOS, none elsewhere (Windows: not before its widget, K063) — written again only by another strom", () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "strom-widget-mark-"));
   try {
     const profile = path.join(home, "Lhoták Ondřej".normalize("NFD"));
@@ -433,21 +471,21 @@ test("the mark of this strom: index.json (no tree, the version that wrote it) on
     markWidget(env, "linux");
     assert.deepEqual(fs.readdirSync(home), [], "nothing on Linux");
     markWidget(env, "win32");
-    const file = path.join(profile, ".config", "strom", "widget", "index.json");
+    assert.deepEqual(fs.readdirSync(home), [], "nothing on Windows before its widget reads it");
+    markWidget(env, "darwin");
+    const file = path.join(home, "git-bash", "Library", "Application Support", "Strom", "widget", "index.json");
     const index = JSON.parse(fs.readFileSync(file, "utf8")) as WidgetIndex;
     assert.deepEqual([index.schemaVersion, index.strom, index.trees], [1, VERSION, []]);
     assert.match(index.generatedAt, SECOND);
-    assert.ok(!fs.existsSync(path.join(home, "git-bash")), "not Git Bash's HOME");
+    assert.ok(!fs.existsSync(profile), "nothing in the Windows profile's folder");
     // the same strom again: untouched; an older strom's index (no strom in it): this one's
     const was = fs.readFileSync(file, "utf8");
     fs.utimesSync(file, new Date(0), new Date(0));
-    markWidget(env, "win32");
+    markWidget(env, "darwin");
     assert.equal(fs.statSync(file).mtimeMs, 0, "nothing new to say");
     fs.writeFileSync(file, JSON.stringify({ schemaVersion: 1, generatedAt: index.generatedAt, trees: [] }));
-    markWidget(env, "win32");
-    assert.equal(fs.readFileSync(file, "utf8"), was);
     markWidget(env, "darwin");
-    assert.ok(fs.existsSync(path.join(home, "git-bash", "Library", "Application Support", "Strom", "widget", "index.json")));
+    assert.equal(fs.readFileSync(file, "utf8"), was);
   } finally {
     fs.rmSync(home, { recursive: true, force: true });
   }
@@ -472,20 +510,20 @@ test("strom's first run and its setup write the mark: index.json in the widget's
   }
 });
 
-test("Windows: the bridge's writer into %USERPROFILE%\\.config\\strom\\widget, settings elsewhere all the same — a file the widget holds is written at the next tick, never waited for; the bridge goes on", { skip }, async () => {
+test("a file the widget holds (Windows: the rename over it fails) is written at the next tick, never waited for; the bridge goes on — the writer into its own folder (STROM_WIDGET_DIR), settings elsewhere all the same", { skip }, async () => {
   const w = new World();
   const now = { ms: Date.now() };
   try {
     await w.withTree("Lhotákovi z Lhoty");
     await w.ok(["lang", "cs"]);
     await w.ok(["person", "add", "Ondřej /Lhoták/", "--sex", "M"], AGENT);
-    const profile = path.join(w.env.HOME!, "Profil Ondřej");
-    const env = { ...w.env, USERPROFILE: profile };
-    const dir = path.join(profile, ".config", "strom", "widget");
+    const dir = path.join(w.env.HOME!, "Složka Ondřej".normalize("NFD"), "widget");
+    const env = { ...w.env, STROM_WIDGET_DIR: dir };
     const id = JSON.parse(fs.readFileSync(path.join(w.cwd, "strom.json"), "utf8")).id as string;
     const file = path.join(dir, `${id}.json`);
-    const writer = widgetWriter(w.cwd, env, "win32", () => now.ms)!;
-    assert.ok(writer, "a writer on Windows");
+    assert.equal(widgetWriter(w.cwd, env, "win32", () => now.ms), undefined, "none on Windows before its widget (K063)");
+    const writer = widgetWriter(w.cwd, env, "darwin", () => now.ms)!;
+    assert.ok(writer, "a writer on macOS");
     writer.tick(true);
     assert.equal((JSON.parse(fs.readFileSync(file, "utf8")) as WidgetTree).running, true);
     assert.ok(!fs.existsSync(path.join(w.env.STROM_CONFIG_DIR!, "widget")), "not into the settings folder");
@@ -726,6 +764,36 @@ test("the bridge's overview that fails is said in live.log and looked at again �
       writer.end(false);
     }
   } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("Windows (process.platform win32): no widget before its widget is out — no writer, no thread, no file, no mark (K063)", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "strom-widget-win Lhoták "));
+  const was = Object.getOwnPropertyDescriptor(process, "platform")!;
+  Object.defineProperty(process, "platform", { value: "win32" });
+  try {
+    const { threadsStarted } = await import("../../src/core/liveged.ts");
+    const before = threadsStarted;
+    const profile = path.join(dir, "Lhota");
+    const env = { HOME: path.join(dir, "home"), USERPROFILE: profile, STROM_CONFIG_DIR: path.join(dir, "config") };
+    const root = path.join(dir, "Lhotákovi");
+    let asked = 0;
+    const writer = widgetWriter(root, env, undefined, Date.now, async () => {
+      asked++;
+      return undefined;
+    });
+    assert.equal(writer, undefined, "no writer: the bridge works no overview out");
+    markWidget(env);
+    assert.equal(asked, 0);
+    assert.ok(!fs.existsSync(profile), "nothing in the profile's folder");
+    assert.ok(!fs.existsSync(env.STROM_CONFIG_DIR), "nor in the settings folder");
+    const after = (await import("../../src/core/liveged.ts")).threadsStarted;
+    assert.equal(after, before, "no thread started");
+    // where it would be is known all the same (strom uninstall takes what an older strom wrote there)
+    assert.equal(widgetDir(env), path.join(profile, ".config", "strom", "widget"));
+  } finally {
+    Object.defineProperty(process, "platform", was);
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });

@@ -213,18 +213,23 @@ export interface ReadNumbers {
 }
 
 /**
- * The image number each file's name gives (B0408; 1123: a portal's "__0236.jpg", "Lhota_11__125.jpg"), a copy's
- * suffix aside (copyless) — the first rule that gives one, in this order:
+ * The image number each file's name gives (B0408; 1123: a portal's "__0236.jpg", "Lhota_11__125.jpg"; K064: an
+ * archive's "fond_sign_323_inv_…_1784_<places>_0297.jpg"), a copy's suffix aside (copyless) — the first rule that gives
+ * one, in this order:
  *   1. one group of digits ("33", "IMG_0057", "snímek 8", "__0236"), leading zeros dropped;
- *   2. of several groups, the one number that is an image asked for (`want`): "CZ-SOA_1784_0236", "fond12_kniha3_236"
- *      of a task waiting for 236 — two numbers asked for in one name ("0012_0236" waiting for 12 and 236) are not
- *      guessed: said (`ambiguous`);
- *   3. the place of the group that changes from file to file of the folder (all with as many groups; of images asked
+ *   2. a number the same at its place in every name of the folder (of names with as many groups: a call number, an
+ *      inventory's, the book's years) is never an image's — the one group left of a name without them;
+ *   3. the last group a zero-padded counter of three digits at least, the only one padded ("…_1784_0297", "_0400" of a
+ *      task waiting for 297–342 too: 400, never the call number 323 in the middle);
+ *   4. the place of the group that changes from file to file of the folder (all with as many groups; of images asked
  *      for, each one of them): "Lhota_11__025", "Lhota_11__125" — the portal pads to three digits only;
- *   4. the one zero-padded counter of three digits at least among other numbers (a portal's "…_00141_sign-4411.jpg");
- *   5. the last number before the extension — an image asked for, or any when which ones is not known but one that
+ *   5. of several groups (those of rule 2 left out), the one number that is an image asked for (`want`):
+ *      "CZ-SOA_1784_0236", "fond12_kniha3_236" of a task waiting for 236 — two numbers asked for in one name
+ *      ("0012_0236" waiting for 12 and 236) are not guessed: said (`ambiguous`);
+ *   6. the one zero-padded counter of three digits at least among other numbers (a portal's "…_00141_sign-4411.jpg");
+ *   7. the last number before the extension — an image asked for, or any when which ones is not known but one that
  *      looks like a year (YEAR: "33 1784" is left lying, said what it needs).
- * A name with a date (DATED: a screenshot's "2026-11-04 10.07") only by 1 and 4; digits of another script: not read.
+ * A name with a date (DATED: a screenshot's "2026-11-04 10.07") only by 1 and 6; digits of another script: not read.
  */
 export function readNumbers(files: string[], want?: readonly number[]): ReadNumbers {
   const wanted = new Set(want ?? []);
@@ -237,36 +242,59 @@ export function readNumbers(files: string[], want?: readonly number[]): ReadNumb
     // digits of another script: not read as a number
     return { groups: groups.every((g) => /^[0-9]+$/u.test(g)) ? groups : [], dated: DATED.some((d) => d.test(stem)) };
   });
+  const many = read.map((r, i) => i).filter((i) => read[i]!.groups.length > 1 && !read[i]!.dated);
+  // 2. the numbers the same at their place in every name with as many groups (two names at least): never an image's;
+  // a name with nothing else (the same name twice) keeps all its groups
+  const own: string[][] = read.map((r) => [...r.groups]);
+  const byCount = new Map<number, number[]>();
+  for (const i of many) byCount.set(read[i]!.groups.length, [...(byCount.get(read[i]!.groups.length) ?? []), i]);
+  for (const [count, alike] of byCount) {
+    if (alike.length < 2) continue;
+    const same = [...Array(count).keys()].filter((k) => new Set(alike.map((i) => Number(read[i]!.groups[k]))).size === 1);
+    if (!same.length || same.length === count) continue;
+    for (const i of alike) own[i] = read[i]!.groups.filter((_, k) => !same.includes(k));
+  }
+  const padded = (g: string) => g.length > 2 && g.startsWith("0");
   const ambiguous: ReadNumbers["ambiguous"] = [];
   const unsure = new Set<number>();
   const numbers: (number | undefined)[] = read.map(({ groups, dated }, i) => {
     if (groups.length === 1) return Number(groups[0]);
-    if (groups.length < 2 || dated || !known) return undefined;
-    const hits = [...new Set(groups.map(Number).filter((n) => wanted.has(n)))];
-    if (hits.length === 1) return hits[0];
-    if (hits.length > 1) {
-      ambiguous.push({ file: files[i]!, numbers: hits.sort((a, b) => a - b) });
-      unsure.add(i);
-    }
+    if (groups.length < 2 || dated) return undefined;
+    const g = own[i]!;
+    if (g.length === 1) return Number(g[0]);
+    // 3. a counter at the end, the only one padded
+    const counters = g.filter(padded);
+    if (counters.length === 1 && counters[0] === g.at(-1)) return Number(g.at(-1));
     return undefined;
   });
-  // 3. the group that changes from file to file of the folder (as imageNumbers does for a download)
-  const many = read.map((r, i) => i).filter((i) => read[i]!.groups.length > 1 && !read[i]!.dated);
+  // 4. the group that changes from file to file of the folder (as imageNumbers does for a download)
   const n = read[many[0]!]?.groups.length ?? 0;
   if (many.length > 1 && many.every((i) => read[i]!.groups.length === n)) {
     const varying = [...Array(n).keys()].filter((k) => new Set(many.map((i) => Number(read[i]!.groups[k]))).size > 1);
     const k = varying.at(-1);
     if (k !== undefined && many.every((i) => asked(Number(read[i]!.groups[k]))))
-      for (const i of many) if (numbers[i] === undefined && !unsure.has(i)) numbers[i] = Number(read[i]!.groups[k]);
+      for (const i of many) if (numbers[i] === undefined) numbers[i] = Number(read[i]!.groups[k]);
   }
+  // 5. the one number of a name that is an image asked for
+  if (known)
+    for (const i of many) {
+      if (numbers[i] !== undefined) continue;
+      const hits = [...new Set(own[i]!.map(Number).filter((x) => wanted.has(x)))];
+      if (hits.length === 1) numbers[i] = hits[0];
+      else if (hits.length > 1) {
+        ambiguous.push({ file: files[i]!, numbers: hits.sort((a, b) => a - b) });
+        unsure.add(i);
+      }
+    }
   read.forEach(({ groups, dated }, i) => {
     if (numbers[i] !== undefined || unsure.has(i) || groups.length < 2) return;
-    // 4. a counter of three digits at least (a date's "04", a time's "07" are no counter)
-    const padded = groups.filter((g) => g.length > 2 && g.startsWith("0"));
-    if (padded.length === 1) numbers[i] = Number(padded[0]);
-    // 5. the last number before the extension (Milan, 1123) — never of a date; which images not known, never one that
+    const g = dated ? groups : own[i]!;
+    // 6. a counter of three digits at least (a date's "04", a time's "07" are no counter)
+    const counters = g.filter(padded);
+    if (counters.length === 1) numbers[i] = Number(counters[0]);
+    // 7. the last number before the extension (Milan, 1123) — never of a date; which images not known, never one that
     // looks like a year among other numbers ("33 1784", "kniha_33_1784": not guessed, it lies there and says why)
-    else if (!dated && asked(Number(groups.at(-1))) && (known || !YEAR.test(groups.at(-1)!))) numbers[i] = Number(groups.at(-1));
+    else if (!dated && asked(Number(g.at(-1))) && (known || !YEAR.test(g.at(-1)!))) numbers[i] = Number(g.at(-1));
   });
   return { numbers, ambiguous };
 }

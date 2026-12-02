@@ -228,3 +228,34 @@ test("the person's example of a name with the number in it is padded as a viewer
     assert.doesNotMatch(words, /__09\.jpg/u, lang);
   }
 });
+
+test("K064: an archive's long names with a call number among the images asked for — the counter at the end, never the call number; one file alone too; a file beyond the images asked for never another image's number", () => {
+  // the shape of the archive's portal, made-up places (one in NFD, as a Mac writes it)
+  const places = "n_i_n_Lhota_Lhotka_Horní_Lhota".normalize("NFD");
+  const name = (sign: number, n: number) => `/x/soa856_sign_${sign}_inv_c_1540_1708_1784_${places}_${String(n).padStart(4, "0")}.jpg`;
+  const want = [...Array(46).keys()].map((k) => 297 + k); // 297–342
+  const images = [297, 298, 299, 322, 323, 324, 341, 342];
+  for (const sign of [323, 99]) {
+    // a folder of them: the call number, the inventory's and the years are the same in every name
+    const r = readNumbers(images.map((n) => name(sign, n)), want);
+    assert.deepEqual(r.numbers, images, `signature ${sign}`);
+    assert.deepEqual(r.ambiguous, [], `signature ${sign}`);
+    const taken = numberFiles(images.map((n) => name(sign, n)), want, new Set(), "B0001");
+    assert.ok(!("problem" in taken) && "numbers" in taken, JSON.stringify(taken));
+    assert.deepEqual(taken.numbers, images, `signature ${sign}: all taken, none lying`);
+    // one file alone: the zero-padded counter at the end
+    assert.deepEqual(readNumbers([name(sign, 297)], want), { numbers: [297], ambiguous: [] }, `one file, signature ${sign}`);
+    assert.equal(one(name(sign, 330).slice(3), want), 330);
+  }
+  // a file beyond the images asked for: its own number, never the call number in the middle (took 323 before)
+  assert.deepEqual(readNumbers([name(323, 400)], want).numbers, [400]);
+  assert.deepEqual(readNumbers([name(323, 297), name(323, 400)], want).numbers, [297, 400]);
+  // which images not known: the same
+  assert.deepEqual(readNumbers([name(323, 297), name(323, 298)]).numbers, [297, 298]);
+  // as before: a name of one call number and one counter, the counter changing; a portal's counter beside its call number
+  assert.deepEqual(readNumbers(["/x/Lhota_11__025.jpg", "/x/Lhota_11__125.jpg"], [25, 125]).numbers, [25, 125]);
+  assert.deepEqual(readNumbers(["/x/kniha_00141_sign-4411.jpg", "/x/kniha_00142_sign-4411.jpg"], [141, 142]).numbers, [141, 142]);
+  assert.deepEqual(readNumbers(["/x/kniha_00141_sign-4411.jpg"], [141]).numbers, [141]);
+  // the same name twice (a copy): its numbers as one name's
+  assert.deepEqual(readNumbers(["/x/CZ-SOA_1784_0236.jpg", "/x/CZ-SOA_1784_0236 (1).jpg"], [236]).numbers, [236, 236]);
+});

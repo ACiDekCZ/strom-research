@@ -368,7 +368,7 @@ test("K6.4, K2.1, K6.7, K6.6: the person's verify of a person or a fact — firs
     await w.ok(["frontier", "--research", "G0001", "--apply"]);
     assert.ok(!tasks(w, "verify:auto").some((t) => t.where.includes(f.josefBirth)));
     // off the tree and on a side branch: by hand all the same (K6.6)
-    assert.equal((await w.ok(["verify", "facts", "P0007", "--json"])).json.facts[0].fact, f.godfatherBirth);
+    assert.deepEqual(((await w.ok(["verify", "facts", "P0007", "--json"])).json.facts as { fact: string }[]).map((x) => x.fact), ["P0007.N", f.godfatherBirth], "his name read with his baptism (spec 066 K7.1)");
     assert.equal((await w.ok(["verify", "facts", "--fact", f.annaBirth, "--json"])).json.facts.length, 1);
     // the living: the family's to tell — an agent gets the hint, --living when the user said yes
     const alive = await w.run(["verify", "facts", "P0008"], { env: AGENT });
@@ -638,13 +638,13 @@ test("K6.9: strom verify status counts what waits (asked, images), what was kept
     await w.ok(["verify", "facts", "P0007", "--json"]);
     await w.ok(["verify", "confirm", f.marriage], { env: APP });
     const s = (await w.ok(["verify", "status", "--json"])).json;
-    assert.equal(s.waiting, 3, "Josef's two facts, the godfather's (the marriage confirmed)");
-    assert.equal(s.asked, 1);
+    assert.equal(s.waiting, 4, "Josef's two facts, the godfather's birth and name (spec 066 K7.1; the marriage confirmed)");
+    assert.equal(s.asked, 2, "the godfather's birth and name");
     assert.equal(s.confirmed, 1);
     assert.equal(s.kept, 0);
     assert.ok(s.images <= s.waiting && s.permission <= s.waiting);
     const text = (await w.ok(["verify", "status"])).out;
-    assert.match(text, /3/u);
+    assert.match(text, /4/u);
   } finally {
     w.cleanup();
   }
@@ -670,17 +670,17 @@ test("N1: the person's verify of someone with many facts — every task made, it
     const p = open(w).list<Person>("person")[0]!;
     assert.equal(p.events.length, 18);
     const dry = (await w.ok(["verify", "facts", p.id, "--dry-run", "--json"])).json;
-    assert.equal(dry.facts.length, 18);
+    assert.equal(dry.facts.length, 19, "the facts and the name (spec 066 K7.1)");
     const asked = await w.run(["verify", "facts", p.id, "--json"]);
     assert.equal(asked.code, 0, asked.out + asked.err);
     const made = (asked.json.tasks as { task: string }[]).map((t) => open(w).get<Task>(t.task)!);
     assert.equal(asked.json.estimate.sessions, dry.estimate.sessions, "the dry run promised these");
-    assert.deepEqual(made.flatMap((t) => t.where).sort(), p.events.map((e) => e.id).sort(), "every fact in a task");
+    assert.deepEqual(made.flatMap((t) => t.where).sort(), [...p.events.map((e) => e.id), `${p.id}.N`].sort(), "every fact and the name in a task");
     for (const t of made) {
       assert.ok([...t.what].length <= 200, `${[...t.what].length}: ${t.what}`);
-      assert.match(t.what, /^Najít a přečíst zápisy k údajům: Jan Křtitel Lhoták \(1841–1919\) – E\p{N}{4} /u, t.what);
+      assert.match(t.what, /^Najít a přečíst zápisy k údajům: Jan Křtitel Lhoták \(1841–1919\) – (?:E\p{N}{4}|P\p{N}{4}\.N) /u, t.what);
       const rest = /… \(\+(\p{N}+)\)$/u.exec(t.what);
-      assert.equal((t.what.match(/E\p{N}{4}/gu) ?? []).length + Number(rest?.[1] ?? 0), t.where.length, `the rest counted: ${t.what}`);
+      assert.equal((t.what.match(/E\p{N}{4}|P\p{N}{4}\.N/gu) ?? []).length + Number(rest?.[1] ?? 0), t.where.length, `the rest counted: ${t.what}`);
       assert.equal(t.what, t.what.normalize("NFC"));
     }
     assert.ok(made.some((t) => t.what.endsWith(")") && t.what.includes("… (+")), "a task of 8 facts names some, counts the rest");

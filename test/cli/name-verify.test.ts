@@ -182,10 +182,14 @@ test("a baptism's task of verification takes its name along — never a name con
 test("strom verify facts <person> and verify bulk take the name along with its baptism, as the sweep does", opts, async () => {
   const { w, f } = await lhotaci();
   try {
-    const facts = async (who: string) => ((await w.ok(["verify", "facts", who, "--dry-run", "--json"])).json.facts as { fact: string }[]).map((x) => x.fact);
+    const dry = async (who: string) => (await w.ok(["verify", "facts", who, "--dry-run", "--json"])).json as { facts: { fact: string; with?: string }[]; left: { fact: string; why: string }[] };
+    const facts = async (who: string) => (await dry(who)).facts.map((x) => x.fact);
     assert.deepEqual(await facts("P0002"), ["P0002.N", f.josefBirth]);
-    assert.deepEqual(await facts("P0003"), [f.marieBirth], "her name cites her marriage");
-    assert.deepEqual(await facts("P0004"), [f.vaclavBirth], "his name proven");
+    // asked for with the person, the name is read with her baptism though it cites her marriage (spec 066 K7.1, K062)
+    assert.deepEqual((await dry("P0003")).facts.map((x) => [x.fact, x.with]), [["P0003.N", f.marieBirth], [f.marieBirth, "P0003.N"]]);
+    const vaclav = await dry("P0004");
+    assert.deepEqual(vaclav.facts.map((x) => x.fact), [f.vaclavBirth], "his name proven");
+    assert.deepEqual(vaclav.left.map((x) => [x.fact, x.why]), [["P0004.N", "proven"]], "said, not queued");
     const r = (await w.ok(["verify", "bulk", "--scope", "tree", "--json"], { tty: true })).json;
     assert.ok(r.tasks.length >= 1, JSON.stringify(r));
     const made = verifyTasks(w).filter((t) => t.origin === "verify:bulk");
@@ -202,6 +206,7 @@ test("the feature name-status: only for an app of APP_READS_NAME_STATUS (its bet
   const prod = new Settings({ STROM_APP_URL: "https://stromapp.info/run/" }, {});
   const beta = new Settings({ STROM_APP_URL: "https://beta.stromapp.info/run/" }, {});
   assert.ok(bridgeFeatures(prod, "3.31.0").includes("name-status"), "the gate: the app's 3.31.0");
+  assert.ok(bridgeFeatures(prod, "3.31.0").includes("verify.seen"), "left and again of /verify (spec 066 K7.5)");
   assert.ok(bridgeFeatures(prod, "3.40.0").includes("name-status"));
   assert.ok(!bridgeFeatures(prod, "3.30.0").includes("name-status"), "below the gate: not offered");
   assert.ok(!bridgeFeatures(prod, undefined).includes("name-status"), "an app of unknown version: not offered");
@@ -259,6 +264,15 @@ test("the bridge: /facts/confirm and /verify with the name's id — 200, 409 cha
       ],
     );
     assert.equal(dry.body.head, dry.body.parent, "dry: nothing written");
+    // a person's facts proven already are said in left, read again only with again (spec 066 K7.5, feature verify.seen)
+    const proven = await post("verify", { person: "P0004", dry: true });
+    assert.equal(proven.status, 200, JSON.stringify(proven.body));
+    assert.deepEqual(proven.body.left.map((x: { fact: string; why: string }) => [x.fact, x.why]), [["P0004.N", "proven"]]);
+    assert.ok(!proven.body.facts.some((x: { fact: string }) => x.fact === "P0004.N"));
+    const again = await post("verify", { person: "P0004", dry: true, again: true });
+    assert.deepEqual([again.status, again.body.left, again.body.facts.map((x: { fact: string }) => x.fact)], [200, [], ["P0004.N", f.vaclavBirth]]);
+    const badAgain = await post("verify", { person: "P0004", dry: true, again: "yes" });
+    assert.deepEqual([badAgain.status, badAgain.body.code], [400, "verify.invalid"]);
     for (const bad of [{ fact: "P0002" }, { fact: "P0002.X" }, { fact: "N0002" }]) {
       const r = await post("verify", bad);
       assert.deepEqual([r.status, r.body.code], [400, "verify.invalid"], JSON.stringify(bad));
@@ -280,8 +294,8 @@ test("the bridge: /facts/confirm and /verify with the name's id — 200, 409 cha
     assert.deepEqual([ok.body.ok, ok.body.fact, ok.body.owner, typeof ok.body.confirmed], [true, "P0002.N", "P0002", "string"]);
     assert.notEqual(ok.body.head, ok.body.parent);
     assert.equal(nameOf(w, "P0002").confirmed?.by, "user");
-    const again = await post("facts/confirm", { fact: "P0002.N", confirm: true });
-    assert.deepEqual([again.status, again.body.head], [200, again.body.parent], "the same again: nothing written");
+    const same = await post("facts/confirm", { fact: "P0002.N", confirm: true });
+    assert.deepEqual([same.status, same.body.head], [200, same.body.parent], "the same again: nothing written");
 
     // the tree as the app of the gate has it, sent back unedited: no change
     const text = exportGedcom(open(w), { for: "strom", head: gitHead(w), factStatus: true, verify: verifyMarks(open(w)), nameStatus: true, origins: true }).text.replace(/^1 SOUR STROM_RESEARCH\n2 VERS .*\n/mu, "1 SOUR STROM\n2 VERS 3.32.0\n");

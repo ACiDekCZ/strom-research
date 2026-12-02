@@ -1,26 +1,31 @@
-// The bridge's thread for what takes long (core/liveged.ts): one job, its result said back, then it ends.
+// The bridge's thread for what takes long (core/liveged.ts): the bridge's one thread that stays (each job asked by a
+// message, its result said back with its id), or a thread of a job of its own (workerData: the job; it ends after it).
 
 import { parentPort, workerData } from "node:worker_threads";
 import { buildGed, excerptAnswer, fixesHere, widgetHere, type Done, type Job } from "./liveged.ts";
 
-const job = workerData as Job;
-let done: Done;
-let move: ArrayBuffer[] = [];
-try {
-  if (job.job === "ged") {
-    const made = buildGed(job.ask);
-    done = { ok: true, made };
-    // the file's bytes handed over, not copied (a buffer of its own: buildGed)
-    move = [made.bytes.buffer as ArrayBuffer];
-  } else if (job.job === "widget") {
-    done = { ok: true, made: await widgetHere(job.ask) };
-  } else if (job.job === "fixes") {
-    done = { ok: true, made: await fixesHere(job.ask) };
-  } else {
+async function run(job: Job): Promise<{ done: Done; move: ArrayBuffer[] }> {
+  try {
+    if (job.job === "ged") {
+      const made = buildGed(job.ask);
+      // the file's bytes handed over, not copied (a buffer of its own: buildGed)
+      return { done: { ok: true, made }, move: [made.bytes.buffer as ArrayBuffer] };
+    }
+    if (job.job === "widget") return { done: { ok: true, made: await widgetHere(job.ask) }, move: [] };
+    if (job.job === "fixes") return { done: { ok: true, made: await fixesHere(job.ask) }, move: [] };
     const a = excerptAnswer(job.ask);
-    done = { ok: true, made: { code: a.code, text: JSON.stringify(a.body) } };
+    return { done: { ok: true, made: { code: a.code, text: JSON.stringify(a.body) } }, move: [] };
+  } catch (e) {
+    return { done: { ok: false, message: (e as Error)?.message ?? String(e), ...((e as Error)?.stack ? { stack: (e as Error).stack } : {}) }, move: [] };
   }
-} catch (e) {
-  done = { ok: false, message: (e as Error)?.message ?? String(e), ...((e as Error)?.stack ? { stack: (e as Error).stack } : {}) };
 }
-parentPort!.postMessage(done, move);
+
+const given = workerData as Job | { stays: true };
+if ("stays" in given) {
+  // one job at a time, as they come (the bridge sends the next once this one is said)
+  parentPort!.on("message", (m: { id: number; job: Job }) => {
+    void run(m.job).then(({ done, move }) => parentPort!.postMessage({ id: m.id, done }, move));
+  });
+} else {
+  void run(given).then(({ done, move }) => parentPort!.postMessage(done, move));
+}

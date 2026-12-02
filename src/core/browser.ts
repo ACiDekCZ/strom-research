@@ -135,6 +135,25 @@ export function claudeInChrome(env: Env, platform: NodeJS.Platform = process.pla
   return { browsers, extension };
 }
 
+/**
+ * The folders claudeInChrome reads, to be stamped (the bridge's /status: made again only when one changed — a browser
+ * profile added, an extension put in or taken away).
+ */
+export function claudeInChromeWatch(env: Env, platform: NodeJS.Platform = process.platform): string[] {
+  const out: string[] = [];
+  for (const { dir } of browserDataDirs(env, platform)) {
+    out.push(dir);
+    let profiles: string[] = [];
+    try {
+      profiles = fs.readdirSync(dir).filter((n) => n === "Default" || /^Profile \d+$/u.test(n));
+    } catch {
+      continue;
+    }
+    for (const p of profiles.sort()) out.push(path.join(dir, p, "Extensions"));
+  }
+  return out;
+}
+
 export interface PlanItem {
   n: number;
   /** The image's own address. */
@@ -238,6 +257,11 @@ const VIEWER_LOAD_MS = 6000;
 export const VIEWER_WHOLE_PX = 2000;
 /** The longer side of a part saved from a viewer: as sharp as the image, never more than this. */
 export const VIEWER_PART_PX = 2400;
+/**
+ * The most of a page a part saved zoomed in may be (strom media save --crop, 1202): an entry, never a page — so at the
+ * archive's full resolution only its tiles are asked (some hundred on a page of a viewer such as the MZA's).
+ */
+export const CROP_MAX_AREA = 0.25;
 /**
  * How long a tab the browser does not draw may hold a viewer's image up. A browser draws no frame of a tab behind
  * another tab or in a window covered or minimized — also when the page is told it is visible (a covered window) —, and
@@ -904,6 +928,11 @@ export interface SaveRecord {
    * again, "… (1).jpg") is known as strom's own and tidied from the downloads folder (strom media add --inbox --waiting).
    */
   taken?: number;
+  /**
+   * A part of the image saved (strom media save --crop, 1202): its place in fractions of the whole image — the viewer
+   * zoomed in on it, as sharp as the archive's image (at most VIEWER_PART_PX), registered as a part of image n.
+   */
+  part?: Region;
 }
 
 /** How long a record of an image registered is kept for a late copy of its file to be tidied. */
@@ -1036,9 +1065,9 @@ export function waitFileBase(treeId: string, task: string, n: number): string {
  * site, path, parameters and anchor, so a viewer paged to another image is refused, nothing saved (`other`: that
  * said for the person, in the research language). It returns "strom-result 40:200:412918", or why not.
  */
-export function saveScript(o: { url: string; file: string; n: number; until: number; other?: string; task?: string }, c: CaptureOptions = {}): string {
+export function saveScript(o: { url: string; file: string; n: number; until: number; other?: string; task?: string; region?: Region }, c: CaptureOptions = {}): string {
   const u = new URL(o.url);
-  const data = { origin: u.origin, path: u.pathname, search: u.search, hash: u.hash, url: o.url, until: o.until, n: o.n, file: o.file, ...(o.other ? { other: o.other } : {}), ...(o.task ? { task: o.task } : {}) };
+  const data = { origin: u.origin, path: u.pathname, search: u.search, hash: u.hash, url: o.url, until: o.until, n: o.n, file: o.file, ...(o.other ? { other: o.other } : {}), ...(o.task ? { task: o.task } : {}), ...(o.region ? { region: o.region } : {}) };
   return compactJs(oneSaveScript(`const plan = ${JSON.stringify(data)};`, c));
 }
 
@@ -1110,7 +1139,7 @@ export function savedCallScript(root: string, call: { task: string; n: number },
   const until = typeof rec.until === "number" ? rec.until : rec.at + PLAN_TTL_MS;
   // one image given alone says the person's words of another image shown (as strom media save gave its script)
   const other = !rec.paged && o.other ? { other: o.other.split("{n}").join(String(rec.n)).split("{url}").join(rec.url) } : {};
-  return saveScript({ url: rec.url, file: rec.file, n: rec.n, until, task: rec.task, ...other }, c);
+  return saveScript({ url: rec.url, file: rec.file, n: rec.n, until, task: rec.task, ...other, ...(rec.part ? { region: rec.part } : {}) }, c);
 }
 
 /**
@@ -1141,7 +1170,8 @@ function oneSaveScript(head: string, c: CaptureOptions): string {
   ${captureJs(c)}${slow ? RESUME_RUN : ""}
   const v = findViewer();
   if (v) {
-    const got = await capture(v, -1, undefined, ${VIEWER_WHOLE_PX});
+    // a part (strom media save --crop): the viewer zoomed in on it, as sharp as the archive's image — only its tiles
+    const got = await capture(v, -1, plan.region, plan.region ? ${VIEWER_PART_PX} : ${VIEWER_WHOLE_PX});
     if (!got.blob) return "strom-result " + plan.n + ":failed — " + got.why;
     save(got.blob, plan.file + ".jpg");
     return "strom-result " + plan.n + ":200:" + got.blob.size;
@@ -1156,13 +1186,17 @@ function oneSaveScript(head: string, c: CaptureOptions): string {
     return "strom: no image of a page shown here (a viewer strom does not know, or it is still loading) — the person saves it by hand";
   }
   let blob;
+  const r = plan.region || { x: 0, y: 0, w: 1, h: 1 };
   try {
     const c = document.createElement("canvas");
-    c.width = best.naturalWidth;
-    c.height = best.naturalHeight;
-    c.getContext("2d").drawImage(best, 0, 0);
+    const sx = Math.round(best.naturalWidth * r.x), sy = Math.round(best.naturalHeight * r.y);
+    c.width = Math.max(1, Math.round(best.naturalWidth * r.w));
+    c.height = Math.max(1, Math.round(best.naturalHeight * r.h));
+    c.getContext("2d").drawImage(best, sx, sy, c.width, c.height, 0, 0, c.width, c.height);
     blob = await jpeg(c);
   } catch (e) {}
+  // a part of an image the page may not read: nothing sharper than the image the research has — said, never the whole
+  if (!blob && plan.region) return "strom-result " + plan.n + ":failed — the page's image is no viewer strom can zoom in, and the browser does not let this page cut a part of it: nothing sharper to save here";
   if (!blob) {
     // another site's image: as the browser keeps it, as "save image as" would
     try {

@@ -2,16 +2,18 @@
 // worked out before (the queue's order, the readings, the history's rev) kept between them.
 
 import { parentPort, workerData } from "node:worker_threads";
-import { HistoryCache, historyRevLearn, status } from "./live.ts";
+import { HistoryCache, historyRevLearn, statusMade } from "./live.ts";
 import { Tree } from "./tree.ts";
 import { ReadingsSeen } from "./live-read.ts";
-import { splitStatus, type LogJob, type StatusDone, type StatusJob } from "./livestatus.ts";
+import type { LogJob, StatusDone, StatusJob } from "./livestatus.ts";
 import type { Env } from "./paths.ts";
 
 const { root, env } = workerData as { root: string; env: Env };
 const seen = new ReadingsSeen(root, env);
 // what git said of the commits, kept: a /log asks it about the new ones only
 const histories = new HistoryCache(root);
+// the files the last /status was made of beside the commits (stamped before the next is made)
+const watched = { paths: [] as string[] };
 
 parentPort!.on("message", (job: StatusJob | LogJob) => {
   let done: StatusDone;
@@ -25,7 +27,7 @@ parentPort!.on("message", (job: StatusJob | LogJob) => {
     // the time it was asked: an ask made while this one was worked out is newer
     const at = Date.now();
     historyRevLearn(root, job.known);
-    done = { id: job.id, ok: true, made: splitStatus(status(root, env, job.version, seen), job.key, at) };
+    done = { id: job.id, ok: true, made: statusMade(root, env, job.version, seen, job.key, at, watched) };
   } catch (e) {
     done = { id: job.id, ok: false, message: (e as Error)?.message ?? String(e), ...((e as Error)?.stack ? { stack: (e as Error).stack } : {}) };
   }

@@ -572,8 +572,8 @@ register(
       "A small web server on this computer only (127.0.0.1, a secret address), that only reads: the Strom app, opened with\n" +
       "strom app --live, takes the tree from it and hears what changes — who is at work on what, what was recorded, what\n" +
       "waits for the user. It runs until strom live stop (or the Strom app's switch: its address kept) or the computer\n" +
-      "goes off; to end by itself after a while with nobody asking it anything and nobody working in the tree:\n" +
-      "strom config set live.idleMinutes 120 (minutes; 0, the default: never by itself).\n" +
+      "goes off, or ends by itself after two hours with nobody asking it anything and nobody working in the tree\n" +
+      "(live.idleMinutes: minutes, 120 the default; never by itself: strom config set live.idleMinutes 0).\n" +
       "One error does not end it (a read that fails is tried again); what it did and what went wrong is in .strom/live.log.\n" +
       "Started again by itself (strom updated, one that ended without a word or when idle) it takes the address it had\n" +
       "(its port while free), so the app following it goes on by itself; one that ended without a word or when idle is\n" +
