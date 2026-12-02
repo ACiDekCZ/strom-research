@@ -4,8 +4,12 @@
 // held every other answer meanwhile, and the app, asking now and then with a short patience, said the research does not
 // answer (found 2026-11-04 on a research of ~470 tasks in the queue while its agent wrote). Now:
 //   - made once for a state (the commit, who is at work, the tree's and this computer's settings, the day, the agents
-//     here, the history's rev, strom on disk) and answered from what was made while that state lasts; looked at again in
-//     the background after STATUS_FRESH_MS, waited for as a new state after STATUS_OLD_MS;
+//     here, the history's rev, strom on disk, the phone, the links) and answered from what was made while that state
+//     lasts and the files it was made of beside the commits (`watch`: the sends, the sorts, the batches, the seal's key,
+//     a book's folder of the inbox… — stat alone) are as they were: nothing worked out while nothing changes (found
+//     2026-12-02, K063: made again at every ask of the app, every 20 s, a research of a large family tree read whole
+//     each time on a quiet computer). Made again all the same after STATUS_OLD_MS (what nothing watches: at most so
+//     late), waited for as a new state;
 //   - made on a thread of its own (livestatus-worker.ts, one for the bridge's life, keeping what it worked out), so the
 //     bridge answers everything else meanwhile; one making at a time, the asks for the same state wait for it together;
 //   - an ask while the research changes waits for the new state at most STATUS_WAIT_MS, else is answered what was made
@@ -15,6 +19,7 @@
 //   - the parts that weigh (what waits, the queue, the work off the lines, the lines) each with its rev: an app that
 //     says parts=1 is answered the rest and the revs, and asks a part (GET /status/<part>) only when its rev changed.
 
+import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
@@ -47,6 +52,29 @@ export interface StatusMade {
   parts: Record<StatusPart, { rev: string; text: string }>;
   /** It tells the runs (spec 126: not an archive, nor a research waiting for its agent) — read at each ask, never kept. */
   runs?: boolean;
+  /** The files it was made of beside the commits (stat alone: the sends, the sorts…) and their stamps before it was made. */
+  watch?: string[];
+  watchStamp?: string;
+  /**
+   * What it said that moves by itself, which no file of the research tells (the room left for originals, the last 24
+   * hours, the phone's server alive, whether the links lead here): set anew at each ask (core/live.ts statusNow).
+   */
+  said?: { free?: number; recentAt?: string; phone?: string; links?: string };
+}
+
+/** A file's or a folder's stamp (a folder's changes with what is put in it or taken away: strom writes whole, renamed over). */
+export function stampOne(file: string): string {
+  try {
+    const st = fs.statSync(file);
+    return `${st.mtimeMs}:${st.size}:${st.ino}`;
+  } catch {
+    return "-";
+  }
+}
+
+/** The stamps of the files /status was made of, one line (the same paths, the same order: compared as text). */
+export function stampPaths(paths: readonly string[], known?: ReadonlyMap<string, string>): string {
+  return paths.map((p) => known?.get(p) ?? stampOne(p)).join("\n");
 }
 
 /** The rev of a part: what it says, in short (the same JSON, the same rev). */
@@ -55,7 +83,7 @@ function revOf(text: string): string {
 }
 
 /** /status as worked out, made into the answers (made where it is worked out: on the thread). */
-export function splitStatus(status: Record<string, unknown>, key: string, at = Date.now()): StatusMade {
+export function splitStatus(status: Record<string, unknown>, key: string, at = Date.now(), watch?: { paths: string[]; stamp: string }): StatusMade {
   const parts = {} as StatusMade["parts"];
   const lite: Record<string, unknown> = { ...status };
   const revs: Record<string, string> = {};
@@ -70,7 +98,25 @@ export function splitStatus(status: Record<string, unknown>, key: string, at = D
     revs[name] = rev;
     parts[name] = { rev, text: JSON.stringify({ part: name, rev, head: status.head, ...of }) };
   }
-  return { key, at, full: JSON.stringify(status), lite: JSON.stringify({ ...lite, parts: revs }), parts, ...(status.limits !== undefined ? { runs: true } : {}) };
+  const free = ((status.accepts as { media?: { free?: unknown } } | undefined)?.media?.free);
+  const recentAt = (status.recent as { at?: unknown } | undefined)?.at;
+  const said = {
+    ...(typeof free === "number" ? { free } : {}),
+    // (none worked out yet: "", so the one made at the ask is said)
+    ...(typeof recentAt === "string" ? { recentAt } : typeof status.head === "string" && status.head && !status.locked ? { recentAt: "" } : {}),
+    ...(status.phone !== undefined ? { phone: JSON.stringify(status.phone) } : {}),
+    ...(status.links !== undefined ? { links: JSON.stringify(status.links) } : {}),
+  };
+  return {
+    key,
+    at,
+    full: JSON.stringify(status),
+    lite: JSON.stringify({ ...lite, parts: revs }),
+    parts,
+    ...(status.limits !== undefined ? { runs: true } : {}),
+    ...(watch ? { watch: watch.paths, watchStamp: watch.stamp } : {}),
+    ...(Object.keys(said).length ? { said } : {}),
+  };
 }
 
 /** What the thread is asked: /status for the app of that version, for the state key. */
@@ -102,13 +148,12 @@ export type StatusDone = { id: number; ok: true; made: StatusMade | string } | {
 /** Where the thread's code is: next to this file, the same kind (the sources run as .ts, the package as .js). */
 const WORKER = new URL(`./livestatus-worker${path.extname(fileURLToPath(import.meta.url))}`, import.meta.url);
 
-/** How long what was made is answered without looking again (a background look after it). */
-export const STATUS_FRESH_MS = 5_000;
 /**
- * How old what was made may be answered at once (made again in the background): what /status says beside the state
- * (the phone, the spend, a newer strom) is at most that late. Older: made again, waited for as a new state.
+ * How old what was made may be answered while its state and its files are as they were: what /status says beside them
+ * that nothing watches (a Codex's hooks confirmed, the terms strom keeps of an archive) is at most that late. Older: made
+ * again, waited for as a new state (STROM_LIVE_STATUS_OLD_MS of the tests).
  */
-export const STATUS_OLD_MS = 60_000;
+export const STATUS_OLD_MS = 60 * 60_000;
 /** How long an ask waits for the new state when what was made is of another state (then: what was made). */
 export const STATUS_WAIT_MS = 1_500;
 
@@ -131,6 +176,15 @@ export interface KeeperOpts {
   /** What the bridge's thread found that the thread would find again later (the history's rev): told with each ask. */
   known?: () => StatusJob["known"];
   git?: string;
+  /** The commit now, as the bridge follows it (core/headwatch.ts: git only once its files changed); else git asked. */
+  head?: () => Promise<string>;
+}
+
+/** How long /status took to be made, for the bridge's log (K063: the next report has numbers without asking). */
+export interface MadeTimes {
+  count: number;
+  lastMs?: number;
+  maxMs?: number;
 }
 
 /** The commit the research is at: asked of git without holding the bridge (another process). */
@@ -163,6 +217,7 @@ export class StatusKeeper {
   private readonly making = new Map<string, Promise<StatusMade>>();
   /** Made again at the next ask whatever the state says (a write of the app's, written by the bridge). */
   private stale = false;
+  private times: MadeTimes = { count: 0 };
   ended = false;
 
   constructor(o: KeeperOpts) {
@@ -171,7 +226,7 @@ export class StatusKeeper {
 
   /** The state of the research now: its commit, who is at work and what changes beside it (one line each). */
   async keyNow(): Promise<string> {
-    const h = await headAsync(this.o.root, this.o.git ?? "git");
+    const h = await (this.o.head ? this.o.head() : headAsync(this.o.root, this.o.git ?? "git"));
     return `${h}\n${oneLine(this.o.atWork?.() ?? "")}\n${this.o.stateNow()}`;
   }
 
@@ -180,19 +235,25 @@ export class StatusKeeper {
     this.stale = true;
   }
 
+  /** How many times /status was made since the last ask of it, how long the last and the longest took (and from now on anew). */
+  takeTimes(): MadeTimes {
+    const t = this.times;
+    this.times = { count: 0 };
+    return t;
+  }
+
   /**
-   * /status for the app of that version: what was made for the state now (looked at again in the background once
-   * older than STATUS_FRESH_MS), else made now — waited for at most STATUS_WAIT_MS when something was made before.
+   * /status for the app of that version: what was made for the state now while the files it was made of are as they
+   * were (and it is younger than STATUS_OLD_MS), else made now — waited for at most STATUS_WAIT_MS when something was
+   * made before.
    */
   async get(version: string | undefined): Promise<StatusMade> {
     const v = version ?? "";
     const key = await this.keyNow();
     const had = this.made.get(v);
     const age = had ? Date.now() - had.at : Infinity;
-    if (had && had.key === key && !this.stale && age <= STATUS_OLD_MS) {
-      if (age > STATUS_FRESH_MS) this.make(version, key).catch(() => undefined);
-      return had;
-    }
+    const oldMs = Number(this.o.env.STROM_LIVE_STATUS_OLD_MS ?? STATUS_OLD_MS);
+    if (had && had.key === key && !this.stale && age <= oldMs && (!had.watch || stampPaths(had.watch) === had.watchStamp)) return had;
     this.stale = false;
     const fresh = this.make(version, key);
     // who is at work changed (a conversation began or ended): the state before would say what is no more
@@ -238,6 +299,7 @@ export class StatusKeeper {
     const id = `${v}\n${key}`;
     const had = this.making.get(id);
     if (had) return had;
+    const started = Date.now();
     const p = this.onThread(version, key)
       .catch((e: Error) => {
         // a thread that fails: worked out here, as before threads (the answer matters more than the bridge's time)
@@ -245,6 +307,8 @@ export class StatusKeeper {
         return this.o.inline(version, key);
       })
       .then((m) => {
+        const ms = Date.now() - started;
+        this.times = { count: this.times.count + 1, lastMs: ms, maxMs: Math.max(this.times.maxMs ?? 0, ms) };
         const before = this.made.get(v);
         if (!before || before.at <= m.at) this.made.set(v, m);
         return m;

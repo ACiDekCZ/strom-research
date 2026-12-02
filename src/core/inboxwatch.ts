@@ -6,8 +6,10 @@
 // A folder is taken once it has settled (no file written for SETTLE_MS, no browser's download running in it, B0408): a
 // large scan being copied, a batch half downloaded, is never taken half. What
 // cannot be taken (named so its numbers are not known) is tried again only once the folder changes — never again and
-// again. The folders are looked at again every STROM_INBOX_POLL_MS (30 s): a task set waiting meanwhile, a watch a
-// system lost (a network drive, a folder made again), a change the system did not report.
+// again; a take that failed, after TAKE_AGAIN_MS. The folders are looked at again every STROM_INBOX_POLL_MS (30 s): a
+// task set waiting meanwhile, a watch a system lost (a network drive, a folder made again), a change the system did not
+// report — the research read for it only once it changed (`commit`: the stamp of its commit) or a folder's quiet time
+// may have run out (K063: read whole every 30 s on a quiet computer).
 
 import fs from "node:fs";
 import path from "node:path";
@@ -15,7 +17,10 @@ import type { Env } from "./paths.ts";
 import { Tree } from "./tree.ts";
 import { bookFolders, folderBusy, folderFiles, inboxWaits, SETTLE_MS } from "./inboxwait.ts";
 import { zipsIn } from "./inboxzip.ts";
-import { dueAfterQuiet } from "./inboxsettle.ts";
+import { dueAfterQuiet, quietMs } from "./inboxsettle.ts";
+
+/** A take that failed (strom could not be started, it ended with an error) is tried again so late. */
+export const TAKE_AGAIN_MS = 5 * 60_000;
 
 export interface InboxWatch {
   /** The folders watched now (for the log and tests). */
@@ -34,6 +39,11 @@ export interface InboxWatchOptions {
   /** Take the folders' files (a strom of the bridge's), `done` with whether it ran. */
   take: (done: (ok: boolean) => void) => void;
   note: (line: string) => void;
+  /**
+   * What tells the research's commit changed, cheaply (the bridge: the stamps of git's files): the folders wanted and
+   * those settled worked out again only then. None: at each look.
+   */
+  commit?: () => string;
 }
 
 /** What lies in a folder: its files with their size and time, so a folder unchanged is not tried twice. */
@@ -59,6 +69,11 @@ export function watchInbox(o: InboxWatchOptions): InboxWatch {
   let timer: NodeJS.Timeout | undefined;
   let taking = false;
   let ended = false;
+  // the last take that failed: none tried again before TAKE_AGAIN_MS
+  let failedAt: number | undefined;
+  const againMs = Number(o.env.STROM_INBOX_TAKE_AGAIN_MS ?? TAKE_AGAIN_MS);
+  let wantedKept: { key: string; dirs: string[] } | undefined;
+  let settledKept: { key: string; at: number; due: Set<string> } | undefined;
 
   const schedule = (ms: number) => {
     if (ended) return;
@@ -71,19 +86,31 @@ export function watchInbox(o: InboxWatchOptions): InboxWatch {
   const wanted = (): string[] => {
     const shared = o.shared();
     if (!shared) return [];
+    const key = o.commit ? `${shared}\n${o.commit()}` : undefined;
+    if (key !== undefined && wantedKept?.key === key) return wantedKept.dirs;
     try {
       const tree = Tree.open(o.root, o.env);
-      return [...new Set([...inboxWaits(tree), ...bookFolders(tree)].map((w) => path.join(shared, "inbox", w.folder)))];
+      const dirs = [...new Set([...inboxWaits(tree), ...bookFolders(tree)].map((w) => path.join(shared, "inbox", w.folder)))];
+      wantedKept = key === undefined ? undefined : { key, dirs };
+      return dirs;
     } catch {
       return [...watchers.keys()];
     }
   };
 
+  // (the same commit, the same folders and files, within a quiet time of the last look: what settled is as it was —
+  // a folder settles at most a quiet time after its last change, its tasks' wait or its book's last image)
   const settledNow = (): Set<string> => {
     const shared = o.shared();
     if (!shared || !watchers.size) return new Set();
+    const now = Date.now();
+    const dirs = [...watchers.keys()].sort();
+    const key = o.commit ? `${shared}\n${o.commit()}\n${dirs.map((d) => `${d}\u0000${signature([d, ...folderFiles(d)])}`).join("\n")}` : undefined;
+    if (key !== undefined && settledKept?.key === key && now < settledKept.at + quietMs(o.env)) return settledKept.due;
     try {
-      return dueAfterQuiet(Tree.open(o.root, o.env), shared, Date.now(), o.env);
+      const due = dueAfterQuiet(Tree.open(o.root, o.env), shared, now, o.env);
+      settledKept = key === undefined ? undefined : { key, at: now, due };
+      return due;
     } catch {
       return new Set();
     }
@@ -115,6 +142,7 @@ export function watchInbox(o: InboxWatchOptions): InboxWatch {
   function check() {
     timer = undefined;
     if (ended || taking) return;
+    if (failedAt !== undefined && Date.now() - failedAt < againMs) return;
     let due = false;
     let wait = 0;
     // a folder that settled with something to do (spec 141: files named not by the images' numbers, a task a part of
@@ -149,8 +177,15 @@ export function watchInbox(o: InboxWatchOptions): InboxWatch {
     taking = true;
     o.take((ok) => {
       taking = false;
-      if (ok) for (const [dir, sig] of before) tried.set(dir, sig);
-      else tried.clear();
+      if (ok) {
+        failedAt = undefined;
+        for (const [dir, sig] of before) tried.set(dir, sig);
+      } else {
+        // tried again once TAKE_AGAIN_MS went by (the poll), not at each look
+        failedAt = Date.now();
+        tried.clear();
+      }
+      settledKept = undefined;
       rewatch();
       if (wait) schedule(wait + 250);
     });

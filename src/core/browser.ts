@@ -135,6 +135,25 @@ export function claudeInChrome(env: Env, platform: NodeJS.Platform = process.pla
   return { browsers, extension };
 }
 
+/**
+ * The folders claudeInChrome reads, to be stamped (the bridge's /status: made again only when one changed — a browser
+ * profile added, an extension put in or taken away).
+ */
+export function claudeInChromeWatch(env: Env, platform: NodeJS.Platform = process.platform): string[] {
+  const out: string[] = [];
+  for (const { dir } of browserDataDirs(env, platform)) {
+    out.push(dir);
+    let profiles: string[] = [];
+    try {
+      profiles = fs.readdirSync(dir).filter((n) => n === "Default" || /^Profile \d+$/u.test(n));
+    } catch {
+      continue;
+    }
+    for (const p of profiles.sort()) out.push(path.join(dir, p, "Extensions"));
+  }
+  return out;
+}
+
 export interface PlanItem {
   n: number;
   /** The image's own address. */

@@ -1,5 +1,5 @@
 // The Strom app's switch "research on" (spec 064): /status live says how long the bridge runs on with nobody asking
-// (live.idleMinutes, 0 by default: never by itself) and the two choices the app offers; POST <token>/live writes the
+// (live.idleMinutes, 120 by default: two hours; 0: never by itself) and the two choices the app offers; POST <token>/live writes the
 // choice (strom config set, this computer's) or ends the bridge as strom live stop does — its address kept, never
 // brought back by new work in the tree; the link live&do=start starts it again at that address without a window. A
 // bridge that ended idle is told apart from one stopped (live-last.json ended.kind), so only the idle one comes back.
@@ -89,25 +89,25 @@ test("/status live and POST /live {idleMinutes}: the choice written as strom con
   const info = (await w.ok(["live", "start", "--json"])).json as Info;
   try {
     const status = (await ask(`${info.url}/status`)).body;
-    assert.deepEqual(status.live, { idleMinutes: 0, idleChoices: [0, 120] }, "never by itself by default");
+    assert.deepEqual(status.live, { idleMinutes: 120, idleChoices: [0, 120] }, "two hours by default (K063)");
     for (const f of ["live.idle", "live.stop", "live.start"]) assert.ok(status.features.includes(f), f);
-    const set = await post(`${info.url}/live`, { idleMinutes: 120 });
+    const set = await post(`${info.url}/live`, { idleMinutes: 0 });
     assert.equal(set.status, 200, JSON.stringify(set.body));
-    assert.deepEqual(set.body, { live: { idleMinutes: 120, idleChoices: [0, 120] } });
-    assert.equal((await w.ok(["config", "get", "live.idleMinutes", "--json"])).json.value, 120, "this computer's setting");
-    assert.equal((await ask(`${info.url}/status`)).body.live.idleMinutes, 120);
+    assert.deepEqual(set.body, { live: { idleMinutes: 0, idleChoices: [0, 120] } });
+    assert.equal((await w.ok(["config", "get", "live.idleMinutes", "--json"])).json.value, 0, "this computer's setting: never, as chosen");
+    assert.equal((await ask(`${info.url}/status`)).body.live.idleMinutes, 0);
     // as it is already: nothing written again
     const before = fs.statSync(path.join(w.env.STROM_CONFIG_DIR!, "config.json")).mtimeMs;
-    assert.equal((await post(`${info.url}/live`, { idleMinutes: 120 })).status, 200);
+    assert.equal((await post(`${info.url}/live`, { idleMinutes: 0 })).status, 200);
     assert.equal(fs.statSync(path.join(w.env.STROM_CONFIG_DIR!, "config.json")).mtimeMs, before);
-    assert.equal((await post(`${info.url}/live`, { idleMinutes: 0 })).body.live.idleMinutes, 0);
+    assert.equal((await post(`${info.url}/live`, { idleMinutes: 120 })).body.live.idleMinutes, 120);
     for (const bad of [{ idleMinutes: -1 }, { idleMinutes: 1.5 }, { idleMinutes: "120" }, { idleMinutes: 10081 }, {}, { do: "start" }, { idleMinutes: 0, do: "stop" }, "[1]"]) {
       const r = await post(`${info.url}/live`, bad);
       assert.equal(r.status, 400, JSON.stringify(bad));
       assert.equal(r.body.code, "live.body", JSON.stringify(bad));
     }
     assert.equal((await post(`${info.url}/live`, { idleMinutes: 120 }, null)).status, 403, "only the Strom app writes");
-    assert.equal((await w.ok(["config", "get", "live.idleMinutes", "--json"])).json.value, 0, "nothing of the refused ones written");
+    assert.equal((await w.ok(["config", "get", "live.idleMinutes", "--json"])).json.value, 120, "nothing of the refused ones written");
     // a bridge running takes a value set in the terminal (what /status says of it, at once after it read it again)
     await w.ok(["config", "set", "live.idleMinutes", "5"]);
     await until("/status says 5", async () => (await ask(`${info.url}/status`)).body.live?.idleMinutes === 5);
