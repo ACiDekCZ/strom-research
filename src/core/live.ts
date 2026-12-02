@@ -3037,7 +3037,9 @@ function rankedNow(tree: Tree, settings: Settings, h: string): { ranked: Ranked[
       return "-";
     }
   };
-  const key = [h, now().slice(0, 10), settings.strategy(tree.config), settings.offLine(tree.config), String(settings.sameBook(tree.config)), mtime(path.join(tree.root, TREE_FILE)), mtime(configFile(tree.env)), mtime(path.join(tree.root, ...OFFLINE_FILE.split("/")))].join("|");
+  // the records' folders too (K063 N1): a task written a moment after a commit, before the next (a session's own, the
+  // app's), is in the queue at the next ask — never the order of the commit before kept while its stamps say it is new
+  const key = [h, now().slice(0, 10), settings.strategy(tree.config), settings.offLine(tree.config), String(settings.sameBook(tree.config)), mtime(path.join(tree.root, TREE_FILE)), mtime(configFile(tree.env)), mtime(path.join(tree.root, ...OFFLINE_FILE.split("/"))), recordFolders(tree.root)].join("|");
   const had = rankedCache.get(tree.root);
   if (had && had.key === key && Date.now() - had.at < Number(tree.env.STROM_LIVE_QUEUE_MS ?? 10_000)) return had;
   // the order strom run takes them (core/queue.ts runOrder): a story at its turn, the tasks of history by their pace
@@ -3048,6 +3050,17 @@ function rankedNow(tree: Tree, settings: Settings, h: string): { ranked: Ranked[
   const made = { at: Date.now(), key, ranked, parked, rev };
   rankedCache.set(tree.root, made);
   return made;
+}
+
+/** The stamps of the records' folders (data/ and each of its folders but the operations'): one changes with a record put in or taken away. */
+function recordFolders(root: string): string {
+  const data = path.join(root, "data");
+  try {
+    const dirs = fs.readdirSync(data, { withFileTypes: true }).filter((d) => d.isDirectory() && d.name !== "ops").map((d) => d.name).sort();
+    return [stampOne(data), ...dirs.map((d) => `${d}:${stampOne(path.join(data, d))}`)].join(",");
+  } catch {
+    return "-";
+  }
 }
 
 /** The agent's queue in its order, for the user (records by their names), and how many more there are. */
@@ -3725,14 +3738,14 @@ export function status(root: string, env: Env, version?: string, seen?: Readings
 /**
  * The files /status is made of beside the commits and the bridge's state (K063: stamped, never read, at each ask — a
  * stamp changed, it is made again; else what was made is answered): the app's sends and what became of them, its sorts,
- * the batches, the folders of the records (a file only in iCloud), the person's "not an error", the phone, the agent's
+ * the batches, the folders of the records (a file only in iCloud), the person's "not an error" and decisions on the findings, the phone, the agent's
  * login as noted, the tree's seal key, the archives' terms and permissions, the folders of the books' images in the
  * inbox and the browsers' extensions (Claude in Chrome).
  */
 export function statusWatch(root: string, env: Env, made?: Record<string, unknown>): string[] {
   // the app's sends, sorts and batches, its readings (their states and what they spent), the tree check's reports, an
-  // older strom's run lock, the person's "not an error"
-  const out = [".strom/sync", ".strom/sorts", ".strom/batches", ".strom/run.lock", "quality/dismissed.json", "quality/health"].map((p) => path.join(root, ...p.split("/")));
+  // older strom's run lock, the person's "not an error" and their decisions on the findings (health.rev)
+  const out = [".strom/sync", ".strom/sorts", ".strom/batches", ".strom/run.lock", "quality/dismissed.json", "quality/audit.json", "quality/health"].map((p) => path.join(root, ...p.split("/")));
   out.push(readsDir(root));
   const data = path.join(root, "data");
   out.push(data);

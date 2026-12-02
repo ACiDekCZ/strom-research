@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { World, hasGit } from "../helpers.ts";
 import { recentNow } from "../../src/core/recent.ts";
+import { fixedClock } from "../fixed-clock.ts";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -18,6 +19,7 @@ function git(w: World, date: Date, ...args: string[]): void {
 }
 
 test("a quiet research: the last 24 hours kept until its oldest commit leaves them (half an hour at the soonest, an hour at the latest)", { skip: !hasGit }, async () => {
+  const clock = fixedClock();
   const w = new World();
   try {
     await w.withTree("Lhotákovi");
@@ -57,6 +59,7 @@ test("a quiet research: the last 24 hours kept until its oldest commit leaves th
     const later = await at(92 * min, after);
     assert.notEqual(later, after);
   } finally {
+    clock.stop();
     w.cleanup();
   }
 });

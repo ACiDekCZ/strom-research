@@ -25,7 +25,8 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** A file saved long enough ago to have settled. */
 function saved(from: string, to: string): void {
   fs.copyFileSync(path.join(fixtures, from), to);
-  const past = new Date(Date.now() - 2 * SETTLE_MS);
+  // settled by the file's own time, never the clock's
+  const past = new Date(fs.statSync(to).mtimeMs - 2 * SETTLE_MS);
   fs.utimesSync(to, past, past);
 }
 
@@ -64,8 +65,9 @@ test("a file still being written is not taken; the folder of a book stays within
   try {
     const f = path.join(dir, "9.jpg");
     fs.copyFileSync(path.join(fixtures, "grey.jpg"), f);
-    assert.deepEqual(unsettled([f]), [f]);
-    assert.deepEqual(unsettled([f], Date.now() + SETTLE_MS + 10), []);
+    const written = fs.statSync(f).mtimeMs;
+    assert.deepEqual(unsettled([f], written + 10), [f]);
+    assert.deepEqual(unsettled([f], written + SETTLE_MS + 10), []);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
