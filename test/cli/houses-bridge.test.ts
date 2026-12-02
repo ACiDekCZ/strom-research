@@ -125,6 +125,9 @@ test("the bridge's houses: status, the list and one house, the kind house in the
     // located and look in the summary (spec 145 T9): none yet, both false; the features say they come
     assert.deepEqual([b16.summary.located, b16.summary.look], [false, false]);
     for (const f of ["house.located", "house.lookKnown"]) assert.ok(status.features.includes(f), f);
+    // its story and its look in short (spec 145 T12): none of either yet, no task of them
+    assert.ok(status.features.includes("house.storyState"));
+    assert.deepEqual([b16.story, b16.look], [{ status: null }, { status: null }]);
     // one house whole: by its key (| as %7C) and by its A…; no recent, manual there, items with ids
     const one = await request(`${url}/houses/belokamen%7C16`);
     assert.equal(one.status, 200, JSON.stringify(one.body));
@@ -183,6 +186,7 @@ test("the bridge's houses: status, the list and one house, the kind house in the
     await w.ok(["house", "add", "look", b16.id, "--text", "přízemní chalupa", "--certainty", "guess"], AGENT);
     const row16 = ((await request(`${url}/houses`)).body.houses as Record<string, any>[]).find((h) => h.key === "belokamen|16")!;
     assert.deepEqual([row16.summary.located, row16.summary.look], [true, true]);
+    assert.deepEqual(row16.look, { status: "known" });
     const row9 = ((await request(`${url}/houses`)).body.houses as Record<string, any>[]).find((h) => h.key === "lhota|9")!;
     assert.deepEqual([row9.summary.located, row9.summary.look], [false, false]);
     for (const [body, code, why] of [
@@ -296,7 +300,7 @@ test("an archive's houses: read, nothing of a research or an agent, every write 
     const list = await request(`${url}/houses`);
     assert.equal(list.status, 200);
     assert.equal(list.body.houses.length, 3, "the houses with their material");
-    for (const h of list.body.houses as Record<string, unknown>[]) assert.deepEqual([h.state, h.task, h.work, h.question], ["none", undefined, undefined, undefined]);
+    for (const h of list.body.houses as Record<string, unknown>[]) assert.deepEqual([h.state, h.task, h.work, h.question, h.story, h.look], ["none", undefined, undefined, undefined, { status: null }, { status: null }]);
     const one = await request(`${url}/houses/lhota%7C9`);
     assert.equal(one.status, 200);
     assert.equal(one.body.state, "none");

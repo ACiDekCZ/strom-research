@@ -62,8 +62,9 @@ test("the diary of a day: the day in a few sentences, then each session — task
   assert.match(out, /\n {2}10:00–10:0\d · Předci Žofie Lhotákové\n/);
   assert.match(out, /\n {4}Úkol: .+ \(pokračuje příště\)\n/);
   assert.match(out, /\n {4}Hledalo se: Křty Lhoták 1888–1892 – Lhota 4, N 1880–1900 \(Archiv ze Lhoty\), snímky 12–30: nic nenalezeno\n/);
-  assert.match(out, /\n {4}Nové osoby: Иван Лхотак \(\*1861\) \[P0002\]\n/);
-  assert.match(out, /\n {4}Výsledek: nalezeno\n/);
+  // its search in vain decides the result; the person it added is shown apart (win139 P5, a session continued)
+  assert.match(out, /\n {4}Přidáno do stromu: Иван Лхотак \(\*1861\) \[P0002\]\n/);
+  assert.match(out, /\n {4}Výsledek: nenalezeno\n/);
   assert.match(out, /\n {4}Souhrn: Křest Žofie v knize Lhota 4 nenalezen, otec snad Иван\. Rejstřík chybí, prošlo se stránku po stránce\.\n/, "the summary whole");
   assert.match(out, /\n {4}Další krok: projít knihu Lhota 4, N 1880–1900 od snímku 31\.\n$/);
   assert.doesNotMatch(out, /\b[SMQBTN]\d{4}\b/u, "no record's ID but a person's");
@@ -79,7 +80,7 @@ test("the diary of a day: the day in a few sentences, then each session — task
   assert.equal(e.task.outcome, "continued");
   assert.deepEqual(e.searches.map((q: { id: string; book: { id: string }; archive: { name: string }; pages: string; result: string }) => [q.id, q.book.id, q.archive.name, q.pages, q.result]), [["Q0001", "B0001", "Archiv ze Lhoty", "12-30", "negative"]]);
   assert.ok(e.persons.some((p: { name: string }) => p.name === "Иван Лхотак".normalize("NFC")), "names in NFC");
-  assert.equal(e.result, "found");
+  assert.equal(e.result, "not-found");
   assert.equal(e.interrupted, false);
   // nothing written: the research as it was
   const tree = Tree.open(w.cwd, w.env);

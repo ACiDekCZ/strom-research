@@ -115,12 +115,15 @@
       "level": "allowed",
       "terms": "https://soahradec.gov.cz/napoveda-archivu-online/co-v-archivu-online-najdete/",
       "quote": "Lze prohlížet a stahovat jednotlivé snímky i celé sady digitalizátů (např. všechny stránky jedné matriky).",
+      "replied": "2026-12-01",
       "robots": "none (/robots.txt answers the application's page)",
-      "checked": "2026-11-04",
+      "checked": "2026-12-01",
+      "scope": "the archive's reply of 2026-12-01 (its director, SOAHK-RED/2026-9230-2): no pace can be set (the load of AI bots on its infrastructure) — keep the slow default; a whole set (a book's ZIP) downloaded once and read from the disk loads it less than its images opened one by one — prefer the whole book, never image after image of a book whose whole set can be had; its links are not permanent (in 2027 the archive moves to a gov.cz domain, the links of ARchiv ONline change with it) — the call number (signatura) of a register never changes: every citation of it names the archive, the book's call number and the image, the link beside them only",
       "wholeBook": {
         "how": "allowed",
         "says": "Lze prohlížet a stahovat jednotlivé snímky i celé sady digitalizátů (např. všechny stránky jedné matriky).",
-        "from": "terms"
+        "from": "terms",
+        "zip": true
       },
       "census": {
         "years": [
@@ -148,12 +151,15 @@
       "level": "allowed",
       "terms": "https://soahradec.gov.cz/napoveda-archivu-online/co-v-archivu-online-najdete/",
       "quote": "Lze prohlížet a stahovat jednotlivé snímky i celé sady digitalizátů (např. všechny stránky jedné matriky).",
+      "replied": "2026-12-01",
       "robots": "none (404)",
-      "checked": "2026-11-04",
+      "checked": "2026-12-01",
+      "scope": "the archive's reply of 2026-12-01 (its director, SOAHK-RED/2026-9230-2): no pace can be set (the load of AI bots on its infrastructure) — keep the slow default; a whole set (a book's ZIP) downloaded once and read from the disk loads it less than its images opened one by one — prefer the whole book, never image after image of a book whose whole set can be had; its links are not permanent (in 2027 the archive moves to a gov.cz domain, the links of ARchiv ONline change with it) — the call number (signatura) of a register never changes: every citation of it names the archive, the book's call number and the image, the link beside them only",
       "wholeBook": {
         "how": "allowed",
         "says": "Lze prohlížet a stahovat jednotlivé snímky i celé sady digitalizátů (např. všechny stránky jedné matriky).",
-        "from": "terms"
+        "from": "terms",
+        "zip": true
       }
     },
     {

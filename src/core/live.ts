@@ -9,7 +9,10 @@
 // it anything for that while and nobody works in the tree.
 //
 //   GET <token>/status     the tree, its researches, who is at work, what waits; what the research takes from
-//                          the app (accepts). ?poll=1: the app asking now and then — the bridge's idle time goes on.
+//                          the app (accepts). login {loggedIn, at, by: doctor | run | read} (feature agent.login): what
+//                          `claude auth status` said last — asked by strom doctor, the start of strom run or the readers
+//                          and noted with its time (core/claudedir.ts), only read here, never asked by the bridge; only
+//                          when the agent is Claude and one of them asked; none in an archive or the sample. ?poll=1: the app asking now and then — the bridge's idle time goes on.
 //                          Made once for a state of the research on a thread of its own (core/livestatus.ts) and
 //                          answered from it while the state lasts. ?parts=1 (feature status.parts): without the parts
 //                          that weigh (waiting; queue, queueMore, queueCounts; offLine; researches), with parts {name:
@@ -817,7 +820,12 @@
 //                          (none | queued | running | done | waiting | held), at?, task?, work? (takeover | house | town),
 //                          question? {id: T…, text}, summary {events, holders, residents, unknown, materials, passed, located,
 //                          look}}]} — located: the house on the map (features house.located), look: its look known
-//                          (house.lookKnown), both booleans (spec 145 T9)
+//                          (house.lookKnown), both booleans (spec 145 T9); story {status: final | draft | null, task?
+//                          {state}} — draft: a draft alone or a new version beside the approved one — and look {status:
+//                          known | unknown | null, task? {state}} — unknown: the research's or the person's word that it is
+//                          not known — their task only while alive, its state as the house's (queued | running | waiting
+//                          | held); a house of the tree's facts alone both null; an archive no task (feature
+//                          house.storyState, spec 145 T12)
 //                          — the houses with a record, a task or a material (none only of the tree's facts); read in an
 //                          archive too; 503 research.busy (+ Retry-After). rev: the fingerprint of the houses, their
 //                          tasks, their material and their municipalities' skeletons (core/houses.ts housesRev), as
@@ -1004,6 +1012,7 @@
 // written then (a send, an original) is finished; only new requests need the
 // new secret. Nothing is replaced on a timer.
 
+import { claudeLoginSeen, type LoginSeen } from "./claudedir.ts";
 import { factIn, factNow, settleVerify, verifyCounts } from "./verify.ts";
 import { settleNameStatus } from "./namestatusfix.ts";
 import { browserState, treeBrowserArchives } from "./browserhelp.ts";
@@ -1127,7 +1136,7 @@ import { autoTidy } from "./tidy.ts";
 import { askPhoneOn, endPhoneLater, pairCode, pairUrl, phoneConfig, phoneProbe, phoneRunning, phoneState, phoneSummary, phoneTestPortRefused, phoneTestYesHint, removePhone, restorePhone, revivePhone, stopPhone, type PairedPhone } from "./phone.ts";
 import { qrSvg } from "./qr.ts";
 import { clientOfDevice, deviceEvents, deviceName, devicePairCode, devicePairNow, devicePairShown, devicePairUrl, deviceRows, devicesList, devicesOn, hostOf, removeDevice, renameDevice, restoreDevice, type Device, type DeviceRow } from "./devices.ts";
-import { deviceAppState, ensureDeviceApp, noteDeviceAppSource } from "./deviceapp.ts";
+import { deviceAppState, ensureDeviceApp, noteDeviceAppSource, deviceAppVersionKnown, noteDeviceAppVersion } from "./deviceapp.ts";
 import { localName } from "./device-gateway.ts";
 import { diskVersion, lastingLauncher, stromLauncher } from "./self.ts";
 import { watchInbox } from "./inboxwatch.ts";
@@ -2223,13 +2232,13 @@ const MEDIA_REF_UNKNOWN = "sync.media-ref-unknown";
 /** How many hashes POST /media/known takes at once. */
 export const MEDIA_KNOWN_MAX = 5000;
 
-export const BRIDGE_FEATURES = ["sync.again", "sync.undoneSince", "sync.takenBack", "sync.conflictEdit", "sync.since", "sync.ids", "family.noCouple", "family.alone", "adopt.transfer", "adopt.empty", "material.list", "person.titles", "media.codes", "hypothesis.links", "status.recent", "spend.readers", "hypothesis.intree", "archive.permission", "task.check", "waiting.groups", "waiting.sent", "waiting.note", "batch.kept", "live.end", "whats.new", "terminal.choice", "person.marriedSurname", "phone", "read.now", "read.sync", "excerpt.get", "log.sources", "material.assign", "material.thumb", "seal.foreign", "tree.state", "disk.full", "tree.notDownloaded", "sync.removed", "tree.kind", "experiments", "experiments.off", "experiments.link", "experiments.split", "history.events", "history.hide", "experiments.pace", "history.first", "history.regions", "history.hide.all", "history.skip", "history.map", "history.delete", "history.delete.restore", "stories.history", "history.place", "surnames.suggest", "surnames.read", "lineage.read", "duplicates.judge", "quality.dismiss", "quality.read", "person.primary", "fixes.list", "fixes.towns", "history.back", "places.identify", "places.answer", "places.undo", "tasks.offLine", "status.busy", "history.kinds", "history.align", "places.nameKinds", "directions.edit", "directions.order", "directions.found", "directions.people", "directions.places", "offLine.branches", "queue.own", "story.sources", "queue.page", "status.parts", "waiting.answer", "browser.state", "working.place", "working.family", "working.helps", "hypotheses.decide", "sources.confirm", "read.sourceTask", "read.sourceTask.unsure", "read.choose", "read.choices.now", "read.source", "read.sourceEntry", "read.blindText", "read.kinds", "read.variantKind", "read.readerState", "live.idle", "live.stop", "live.start", "sources.proposal", "sources.proposal.undo", "origin", "origin.ids", "origin.import", "verify", "verify.bulk", "facts.confirm", "verify.stop", "ged.stale", "facts.confirm.value", "ged.etag", "ged.imagesByHash", "hypothesis.decide.link", "hypotheses.accept.link", "sources.fields", "sources.split", "queue.search", "queue.next", "work.link", "run.tasks", "queue.kind", "work.tasks", "verify.tryFirst", "event.share", "citations.order", "sync.notWritten.codes", "citations.main", "citations.remove", "books", "media.app", "material.links", "material.edit", "material.uses", "material.sort", "tasks.audit", "handoffs", "material.sourceOf", "material.left", "material.sameAs", "material.accepted", "material.decided", "material.sortRun", "material.delete", "inbox.aside", "source.retract", "material.trees", "census", "house", "house.material", "house.confirm", "house.import", "house.auto", "house.request", "house.chat", "house.look", "house.story", "house.located", "house.lookKnown", "name-status", "task.holds", "archive.holds", "media.queued", "media.known", "intake.auto", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sync.mediaRef", "person.contact", "person.marriageOrder", "media.list", "media.list.source", "waiting.gain", "sort.confirm", "working.saving", "waiting.retry", "sort.confirm.app", "run.confirm", "finds", "finds.person", "glance", "people.search", "waiting.import", "waiting.sentDay", "waiting.persons", "material.houses", "health", "health.ai", "audit.decide", "diary", "diary.range", "diary.search", "log.since", "diary.houses", "working.sessionSince", "queue.state", "run.finish", "browser.fix", "books.whole", "books.fix", "inbox.zip", "ask"] as const;
+export const BRIDGE_FEATURES = ["sync.again", "sync.undoneSince", "sync.takenBack", "sync.conflictEdit", "sync.since", "sync.ids", "family.noCouple", "family.alone", "adopt.transfer", "adopt.empty", "material.list", "person.titles", "media.codes", "hypothesis.links", "status.recent", "spend.readers", "hypothesis.intree", "archive.permission", "task.check", "waiting.groups", "waiting.sent", "waiting.note", "batch.kept", "live.end", "whats.new", "terminal.choice", "person.marriedSurname", "phone", "read.now", "read.sync", "excerpt.get", "log.sources", "material.assign", "material.thumb", "seal.foreign", "tree.state", "disk.full", "tree.notDownloaded", "sync.removed", "tree.kind", "experiments", "experiments.off", "experiments.link", "experiments.split", "history.events", "history.hide", "experiments.pace", "history.first", "history.regions", "history.hide.all", "history.skip", "history.map", "history.delete", "history.delete.restore", "stories.history", "history.place", "surnames.suggest", "surnames.read", "lineage.read", "duplicates.judge", "quality.dismiss", "quality.read", "person.primary", "fixes.list", "fixes.towns", "history.back", "places.identify", "places.answer", "places.undo", "tasks.offLine", "status.busy", "history.kinds", "history.align", "places.nameKinds", "directions.edit", "directions.order", "directions.found", "directions.people", "directions.places", "offLine.branches", "queue.own", "story.sources", "queue.page", "status.parts", "waiting.answer", "browser.state", "working.place", "working.family", "working.helps", "hypotheses.decide", "sources.confirm", "read.sourceTask", "read.sourceTask.unsure", "read.choose", "read.choices.now", "read.source", "read.sourceEntry", "read.blindText", "read.kinds", "read.variantKind", "read.readerState", "live.idle", "live.stop", "live.start", "sources.proposal", "sources.proposal.undo", "origin", "origin.ids", "origin.import", "verify", "verify.bulk", "facts.confirm", "verify.stop", "ged.stale", "facts.confirm.value", "ged.etag", "ged.imagesByHash", "hypothesis.decide.link", "hypotheses.accept.link", "sources.fields", "sources.split", "queue.search", "queue.next", "work.link", "run.tasks", "queue.kind", "work.tasks", "verify.tryFirst", "event.share", "citations.order", "sync.notWritten.codes", "citations.main", "citations.remove", "books", "media.app", "material.links", "material.edit", "material.uses", "material.sort", "tasks.audit", "handoffs", "material.sourceOf", "material.left", "material.sameAs", "material.accepted", "material.decided", "material.sortRun", "material.delete", "inbox.aside", "source.retract", "material.trees", "census", "house", "house.material", "house.confirm", "house.import", "house.auto", "house.request", "house.chat", "house.look", "house.story", "house.located", "house.lookKnown", "house.storyState", "agent.login", "name-status", "task.holds", "archive.holds", "media.queued", "media.known", "intake.auto", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sync.mediaRef", "person.contact", "person.marriageOrder", "media.list", "media.list.source", "waiting.gain", "sort.confirm", "working.saving", "waiting.retry", "sort.confirm.app", "run.confirm", "finds", "finds.person", "glance", "people.search", "waiting.import", "waiting.sentDay", "waiting.persons", "material.houses", "health", "health.ai", "audit.decide", "diary", "diary.range", "diary.search", "log.since", "diary.houses", "working.sessionSince", "queue.state", "run.finish", "browser.fix", "books.whole", "books.fix", "inbox.zip", "ask"] as const;
 
 /**
  * What only a research with its agent here does (accepts.read: none in an archive, nor where it waits for its agent);
  * finds: what an agent found, which an archive never says (GET finds answers none there).
  */
-const AGENT_FEATURES: ReadonlySet<string> = new Set(["material.sort", "material.decided", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sort.confirm", "sort.confirm.app", "run.confirm", "finds", "finds.person", "house.import", "house.request", "house.chat", "house.story", "health.ai", "audit.decide", "diary", "diary.range", "diary.search", "diary.houses", "ask"]);
+const AGENT_FEATURES: ReadonlySet<string> = new Set(["agent.login", "material.sort", "material.decided", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sort.confirm", "sort.confirm.app", "run.confirm", "finds", "finds.person", "house.import", "house.request", "house.chat", "house.story", "health.ai", "audit.decide", "diary", "diary.range", "diary.search", "diary.houses", "ask"]);
 const withoutAgent = (features: readonly string[]): readonly string[] => features.filter((f) => !AGENT_FEATURES.has(f));
 /**
  * The sample research (strom demo, spec 143 K2.2): looked through as a research, but nothing that starts or offers an
@@ -3474,10 +3483,18 @@ function accepts(tree: Tree, settings: Settings, env: Env, seen?: ReadingsSeen):
  * The version of the Strom app that asks (the app's spec docs/ZADANI_VYZKUM_app-vstup-dat.md, "Verze aplikace pro
  * most"): its header X-Strom-App-Version, else ?app=<version> (an EventSource sends no header of its own) — so what the
  * bridge writes goes by the app that reads it, two windows of two versions each their own. None: the app's version
- * strom was given (STROM_APP_VERSION, strom.version), else unknown.
+ * strom was given (STROM_APP_VERSION, strom.version) where it is a version of the app, else unknown (never throws).
  */
 export function appVersionOf(req: { url?: string | undefined; headers: http.IncomingHttpHeaders }, settings: Settings): string | undefined {
-  return saidAppVersion(req) ?? settings.stromVersion();
+  const said = saidAppVersion(req);
+  if (said) return said;
+  try {
+    const given = settings.stromVersion()?.trim();
+    return given && isAppVersion(given) ? given : undefined;
+  } catch {
+    // a setting that is no version (refused by the config): unknown, never what it says
+    return undefined;
+  }
 }
 
 /** The version the request itself says the app is (X-Strom-App-Version, else ?app=), only a version of the app; else none. */
@@ -3567,6 +3584,9 @@ export function status(root: string, env: Env, version?: string, seen?: Readings
     // tree.not-downloaded until they are downloaded; the tree is still served as it reads
     notDownloaded: notDownloaded(root).length,
     ...(agent && PROFILES[agent] ? { agent: { id: agent, name: PROFILES[agent]!.name, ...(where === "app" || where === "terminal" ? { where } : {}) } } : {}),
+    // Claude Code in the terminal logged in, as strom doctor, the start of a run or the readers last found it (feature
+    // agent.login): read from what they noted, never asked here — none before any of them asked, nor for another agent
+    ...(agent === "claude" ? loginOf(env) : {}),
     head: last.head,
     ...(last.at ? { headAt: last.at } : {}),
     // what the last 24 hours added (the app's "last 24 h"; /log gives only the last 500 commits): worked out in the
@@ -3877,6 +3897,26 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
   const pollMs = Number(env.STROM_LIVE_POLL_MS ?? 2000);
   const streams = new Set<http.ServerResponse>();
   let lastAsked = Date.now();
+  // the version the app says on any request with the secret (not only GET /phone, its devices' overview): a newer one
+  // than noted — the copy of the app for the devices made sure of at once (each origin and version looked at once per
+  // bridge once it is noted: nothing read for it on the requests after; with the devices off, or the note not written,
+  // looked at again a minute later — the devices turned on since, a full disk freed)
+  const appSaid = new Set<string>();
+  let appNotYet = 0;
+  const appSays = (origin: string, said: string | undefined) => {
+    if (!said) return;
+    const key = `${origin} ${said}`;
+    if (appSaid.has(key) || Date.now() - appNotYet < 60_000) return;
+    const on = devicesOn(env);
+    const noted = on && noteDeviceAppVersion(env, origin, said);
+    if (!noted && (!on || !deviceAppVersionKnown(env, origin, said))) {
+      appNotYet = Date.now();
+      return;
+    }
+    if (appSaid.size >= 64) appSaid.clear();
+    appSaid.add(key);
+    if (noted && phoneConfig(env).on) void ensureDeviceApp(env);
+  };
   // the trees for the app made last, one for each variant (core/liveged.ts gedVariant: the app's version, the links, the
   // images' settings…), the newest GEDS_KEPT; each kept on disk as well (.strom/cache/live-ged), for the next bridge
   const geds = new Map<string, GedMade>();
@@ -4514,6 +4554,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     }
     const origin = allowedOrigin(req.headers.origin);
     const version = appVersionOf(req, new Settings(env, {}));
+    if (t === token && origin) appSays(origin, saidAppVersion(req));
     // what the app sends may change what /status says without a commit (a send waiting, a reading, a batch): made again
     // (what only reads, though asked by POST: the images of the tree's file, what the research has of files)
     const onlyReads = req.method === "POST" && (what === "images" || (what === "media" && sub === "known"));
@@ -10194,6 +10235,12 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
 }
 
 /** /status `browser`: the agent's browser here and the tree's archives only a person's browser goes to. */
+/** /status login: what `claude auth status` said last, as noted (core/claudedir.ts claudeLoginSeen) — none when nothing is. */
+function loginOf(env: Env): { login?: LoginSeen } {
+  const seen = claudeLoginSeen(env);
+  return seen ? { login: seen } : {};
+}
+
 function browserStatus(tree: Tree, env: Env, agent: string | undefined, shared: string | undefined): Record<string, unknown> {
   const s = browserState(env, agent, tree.root);
   return {

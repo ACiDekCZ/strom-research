@@ -218,8 +218,11 @@ of the week have passed since it reset (a day ≈ 14.3 %) with the week's usage.
   Right after the reset a session starts. An example: n = 10, 12 % passed → 6 needed; a session starts at a usage of
   at most 6 %.
 - **Since:** research 1.15.0
+- The first few sessions in a row: while less than 2 % of the week is used (with n under 2 less than n, with no number
+  never) a session starts whatever part of the week has passed. Then the pace as above. The condition's reason: "the first
+  2 % of the week right after its reset". **Since:** research 1.40.0
 
-<!-- zdroj: research:assets/plugins/gates/claude-usage/gate.ts:280 need = min(min, gone/2) · CHANGELOG.cs.md 1.15.0 -->
+<!-- zdroj: research:assets/plugins/gates/claude-usage/gate.ts:280 need = min(min, gone/2), START_POINTS 2 (floor = min(n, 2), starting = used < floor) · CHANGELOG.cs.md 1.15.0 -->
 
 <a id="R7.5.2"></a>
 ### R7.5.2 The extra after waiting

@@ -15,7 +15,11 @@
 // the week is gone usage may reach half of it; from there on the full number.
 // So the first day never spends the week (from 8 on at most half its share; with
 // less, its share less the number), and a new week is not idle for n % of it (a
-// day and more at 15) for nothing.
+// day and more at 15) for nothing. And right after the reset a few sessions run
+// in a row: while less than START_POINTS (with a smaller number: the number) of
+// the week is used a session starts whatever is gone — no wait of hours after
+// the first sessions of a new week (2026-11-26: 1 % used 21 minutes in waited
+// four hours).
 // Late in the week what is left goes with the reset: in its last END_WINDOW a
 // session starts when what is left (to 100 %, or to the cap) holds one session
 // (SESSION_POINTS).
@@ -80,6 +84,12 @@ const AFTER_RESET = 60_000;
  * runs of a few sessions instead of one after every wait — each session reads its brief anew. With no number too.
  */
 const RESERVE = 2;
+/**
+ * Right after the reset sessions start while the week used is under this many points (with a smaller number: under
+ * the number; with none, never — no faster than the week): a session takes a quarter of a point to a point of the
+ * week, so the first few sessions of a new week run in a row, and the first day still never spends the week.
+ */
+const START_POINTS = 2;
 /** The week it waits in for the reserve, in the gate's own folder — only when strom asks it (STROM_GATE). */
 const HOLD = process.env.STROM_GATE ? "hold.json" : undefined;
 const lang = (process.env.STROM_LANG ?? "en").slice(0, 2);
@@ -110,6 +120,7 @@ const T: Record<string, Record<string, string>> = {
     head: "week {used} % used, at most {allowed} % allowed by now ({why})",
     full: "{gone} % of the week gone, less {min}",
     early: "half the {gone} % of the week gone, early in the week",
+    start: "the first {floor} % of the week right after its reset",
     pace: "{gone} % of the week gone",
     reserve: ", less {reserve} more after a wait",
     resetIn: "; weekly reset in {reset}",
@@ -140,6 +151,7 @@ const T: Record<string, Record<string, string>> = {
     head: "týden: využito {used} %, teď dovoleno nejvýš {allowed} % ({why})",
     full: "uplynulo {gone} % týdne, minus {min}",
     early: "polovina uplynulých {gone} % týdne – začátek týdne",
+    start: "prvních {floor} % týdne hned po obnovení",
     pace: "uplynulo {gone} % týdne",
     reserve: ", po čekání ještě minus {reserve}",
     resetIn: "; týden se obnoví za {reset}",
@@ -170,6 +182,7 @@ const T: Record<string, Record<string, string>> = {
     head: "Woche: {used} % genutzt, jetzt höchstens {allowed} % erlaubt ({why})",
     full: "{gone} % der Woche vergangen, minus {min}",
     early: "die Hälfte der vergangenen {gone} % der Woche – Wochenanfang",
+    start: "die ersten {floor} % der Woche gleich nach dem Wechsel",
     pace: "{gone} % der Woche vergangen",
     reserve: ", nach einer Wartezeit noch minus {reserve}",
     resetIn: "; Wochen-Reset in {reset}",
@@ -200,6 +213,7 @@ const T: Record<string, Record<string, string>> = {
     head: "tydzień: wykorzystano {used} %, teraz dozwolone najwyżej {allowed} % ({why})",
     full: "upłynęło {gone} % tygodnia, minus {min}",
     early: "połowa z {gone} % tygodnia, które upłynęły – początek tygodnia",
+    start: "pierwsze {floor} % tygodnia zaraz po odnowieniu",
     pace: "upłynęło {gone} % tygodnia",
     reserve: ", po oczekiwaniu jeszcze minus {reserve}",
     resetIn: "; tydzień odnowi się za {reset}",
@@ -313,6 +327,9 @@ const reset = inTime(resets - now);
 // the reserve once it waited: grown with the week as the number is (its share of the need), whole with no number
 const reserve = min > 0 ? (RESERVE * need) / min : RESERVE;
 const held = holding(resets);
+// the start of the week: under these points used a session starts whatever is gone
+const floor = Math.min(min, START_POINTS);
+const starting = week.used < floor;
 /**
  * What it answered, as one number a person compares: the week used against the most it may be by now (the week gone
  * less the number — early in the week half the week gone; after a wait less the reserve too), and in brackets how
@@ -320,16 +337,20 @@ const held = holding(resets);
  * against 43.2 % allowed: 44 and 43).
  */
 function head(going: boolean, withReserve: boolean): string {
-  const allowed = Math.max(0, gone - need - (withReserve ? reserve : 0));
+  const paced = Math.max(0, gone - need - (withReserve ? reserve : 0));
+  // going for the week's start: the points it allows, when more than the pace does
+  const start = going && starting && floor > paced;
+  const allowed = start ? floor : paced;
   const shownAllowed = Math.floor(allowed);
   const used = going ? Math.floor(week!.used) : Math.max(Math.floor(week!.used), shownAllowed + 1);
-  const why =
-    (need < min ? say("early", { gone: Math.floor(gone) }) : min > 0 ? say("full", { gone: Math.floor(gone), min }) : say("pace", { gone: Math.floor(gone) })) +
-    (withReserve ? say("reserve", { reserve: Math.ceil(reserve) }) : "");
+  const why = start
+    ? say("start", { floor })
+    : (need < min ? say("early", { gone: Math.floor(gone) }) : min > 0 ? say("full", { gone: Math.floor(gone), min }) : say("pace", { gone: Math.floor(gone) })) +
+      (withReserve ? say("reserve", { reserve: Math.ceil(reserve) }) : "");
   return say("head", { used, allowed: shownAllowed, why });
 }
 if (session && session.used >= 100) answer(1, say("session", { reset }), session.resets ? new Date(session.resets.getTime() + AFTER_RESET) : undefined);
-if (behind >= need + (held ? reserve : 0)) {
+if (starting || behind >= need + (held ? reserve : 0)) {
   hold(undefined);
   answer(0, head(true, held) + say("resetIn", { reset }));
 }

@@ -202,8 +202,11 @@ jeho obnovení (den ≈ 14,3 %), s využitím týdne. Sezení začne, jen když 
 - Potřeba je menší z čísel n a polovina uplynulé části týdne; celé n platí od 2·n % týdne. Hned po obnovení sezení
   začne. Příklad: n = 10, uplynulo 12 % → potřeba 6; sezení začne při využití nejvýš 6 %.
 - **Platí od:** výzkum 1.15.0
+- Prvních pár sezení za sebou: dokud je využito méně než 2 % týdne (s n menším než 2 méně než n, bez čísla nikdy),
+  sezení začne bez ohledu na uplynulou část týdne. Pak tempo jako výše. Důvod u podmínky: „prvních 2 % týdne hned po
+  obnovení“. **Platí od:** výzkum 1.40.0
 
-<!-- zdroj: research:assets/plugins/gates/claude-usage/gate.ts:280 need = min(min, gone/2) · CHANGELOG.cs.md 1.15.0 -->
+<!-- zdroj: research:assets/plugins/gates/claude-usage/gate.ts:280 need = min(min, gone/2), START_POINTS 2 (floor = min(n, 2), starting = used < floor) · CHANGELOG.cs.md 1.15.0 -->
 
 <a id="R7.5.2"></a>
 ### R7.5.2 Přídavek po čekání

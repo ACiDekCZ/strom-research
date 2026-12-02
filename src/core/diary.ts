@@ -447,8 +447,11 @@ function entryOf(tree: Tree, s: Session, ops: Op[], lang: string, items: ReturnT
   const wrote = houseWrites(tree, ops, items);
   const houses = [...new Set([...(task ? housesOfTaskRecords(tree, task) : []), ...wrote.houses])].flatMap((id) => diaryHouse(tree, id) ?? []);
   const waitsImages = outcome === "waiting" && !!task?.awaits;
+  // what was found: its searches say it where it wrote them (a session continued later adds people whatever it searched
+  // in vain — those are shown apart, added to the tree), else what it added; a house's items found always
+  const searched = searches.some((q) => q.result === "found" || q.result === "partial");
   const result: DiaryResult =
-    found.length || persons.length || wrote.facts.some(houseFound) || searches.some((q) => q.result === "found" || q.result === "partial")
+    searched || wrote.facts.some(houseFound) || (!searches.length && (found.length || persons.length))
       ? "found"
       : waitsImages
         ? "waiting-images"

@@ -175,6 +175,7 @@ function plan(tree: Tree, sources: Source[], at: string, how: { via?: "bridge" |
     const counts = { persons: 0 as const, names: 0, events: 0, families: 0, stories: 0 };
     const kept: DeletedCitation[] = [];
     const statuses: NonNullable<SourceDeletion["lowered"]> = [];
+    const names: NonNullable<SourceDeletion["names"]> = [];
     const owners = new Set<string>();
     // one list of citations (a name's, a fact's, a family's own): its lines of the source counted, taken off the copy
     const take = (owner: string, fact: string, list: Citation[] | undefined, where: { event?: string; name?: DeletedCitation["name"] }): Citation[] | undefined => {
@@ -217,6 +218,17 @@ function plan(tree: Tree, sources: Source[], at: string, how: { via?: "bridge" |
         const after = (name.citations ?? []).filter((c) => c.source !== id);
         if (after.length) name.citations = after;
         else delete name.citations;
+        // its status as sure as the citations left carry it, as a fact's (1201 item 3) — a name of the person's (an
+        // import's, their own) or one they confirmed stays as it is; a name with no status stands on its citations alone
+        if (!n.status || n.origin || n.confirmed) return;
+        const by = carriedStatus(tree, n.status, rest);
+        if (by !== n.status) lowered.push({ owner: p.id, fact: "NAME", from: n.status, to: by });
+        if (!name.status) return;
+        const to = carriedStatus(tree, name.status, after);
+        if (to !== name.status) {
+          names.push({ owner: p.id, name: { index: i, given: n.given, surname: n.surname }, from: name.status, to });
+          name.status = to;
+        }
       });
       facts(p.id, p.events, () => edit(p).events);
     }
@@ -305,6 +317,7 @@ function plan(tree: Tree, sources: Source[], at: string, how: { via?: "bridge" |
       ...(reason ? { reason } : {}),
       cites: kept,
       ...(statuses.length ? { lowered: statuses } : {}),
+      ...(names.length ? { names } : {}),
       ...(taskWas.length ? { tasks: taskWas } : {}),
       ...(marked.length ? { conflicts: marked } : {}),
     });
@@ -469,6 +482,16 @@ export function restoreSources(tree: Tree, ids: string[]): Restored {
         const e = owner?.events.find((x) => x.id === l.event);
         if (!owner || !e || e.retracted || e.status !== l.to || carriedStatus(tree, l.from, e.citations) !== l.from) continue;
         edit(owner).events.find((x) => x.id === l.event)!.status = l.from;
+        out.raised++;
+      }
+      // the statuses of names it lowered: back as the facts' (the name found as its citations are)
+      for (const l of d.names ?? []) {
+        const p = liveOwner(tree, l.owner, (id) => current<Person>(id));
+        const same = (x: Name) => x.given === l.name.given && x.surname === l.name.surname;
+        const i = p ? (p.names[l.name.index] && same(p.names[l.name.index]!) ? l.name.index : p.names.findIndex(same)) : -1;
+        const n = i >= 0 ? p!.names[i] : undefined;
+        if (!n || n.status !== l.to || n.origin || n.confirmed || carriedStatus(tree, l.from, n.citations ?? []) !== l.from) continue;
+        edit(p!).names[i]!.status = l.from;
         out.raised++;
       }
       // the tasks it changed, as they were — where nothing changed them since; never with a place another source still

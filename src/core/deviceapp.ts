@@ -1,7 +1,8 @@
 // The Strom app for the other devices of the home network (spec 094 P4): the gateway (core/phone.ts) serves them a copy
 // of the app this computer runs — downloaded here, from the app's own site (stromapp.info, its beta) or its development
 // copy on this computer, never from anywhere else. Only while devices.mode is on; a new version at most once a day
-// (If-None-Match), nothing at all while it is off. Kept in <shared>/device-app/<version>/ (strom's cache: downloaded
+// (If-None-Match) — at once when the computer's app says a newer one on any request to the bridge, and when the gateway
+// starts (strom updated) —, nothing at all while it is off. Kept in <shared>/device-app/<version>/ (strom's cache: downloaded
 // again whenever it is gone; the config folder where no shared folder is set), the last two versions.
 //
 // The app's version is read from the file itself (<span id="about-version">X.Y.Z</span>, stamped into its index.html
@@ -105,6 +106,53 @@ export function noteDeviceAppSource(env: Env, origin: string | undefined, appVer
     });
   } catch {
     // a note not written: the default copy then
+  }
+}
+
+/**
+ * The version the app says on any request to the bridge (its X-Strom-App-Version, ?app=): the version of the copy the
+ * devices should have learnt as soon as the computer's app runs a new one, not only when it opens the devices' overview.
+ * Noted only of an origin of the Strom app, only a version of the app, only of the origin noted (none noted: this one),
+ * and only when newer than the one noted — the origin the copy comes from is the overview's alone (GET /phone,
+ * noteDeviceAppSource), and an older window of the same app left open changes nothing. True when noted. Never throws.
+ */
+export function noteDeviceAppVersion(env: Env, origin: string | undefined, appVersion: string | undefined, clock: Clock = Date.now): boolean {
+  try {
+    if (!origin || !isStromAppOrigin(origin)) return false;
+    const v = appVersion?.trim();
+    if (!v || !isAppVersion(v)) return false;
+    if (!newerThanNoted(readNote(env), origin, v)) return false;
+    let noted = false;
+    writeNote(env, (n) => {
+      if (!newerThanNoted(n, origin, v)) return undefined;
+      noted = true;
+      return { ...n, source: { origin, appVersion: v, at: new Date(clock()).toISOString() } };
+    });
+    return noted;
+  } catch {
+    return false;
+  }
+}
+
+/** The version is the origin's noted and newer than the one noted (none noted: this origin's whatever it says). */
+function newerThanNoted(n: DeviceAppNote, origin: string, v: string): boolean {
+  const s = n.source;
+  if (s && s.origin !== origin) return false;
+  return !s?.appVersion || !isAppVersion(s.appVersion) || compareVersions(v, s.appVersion) > 0;
+}
+
+/**
+ * Nothing of the version the app says is left to note (noteDeviceAppVersion would note nothing): not the app's origin,
+ * no version, another origin's copy, or one as new noted already. False where it is to be noted still — a note not
+ * written (a full disk, its lock held) is tried again on the next request. Never throws.
+ */
+export function deviceAppVersionKnown(env: Env, origin: string | undefined, appVersion: string | undefined): boolean {
+  try {
+    const v = appVersion?.trim();
+    if (!origin || !isStromAppOrigin(origin) || !v || !isAppVersion(v)) return true;
+    return !newerThanNoted(readNote(env), origin, v);
+  } catch {
+    return false;
   }
 }
 
@@ -314,14 +362,15 @@ const within = (t: number, at: string | undefined, ms: number) => {
  * The copy of the app for the devices made sure of: only while devices.mode is on (off — not one request), the site
  * asked at most once a day (its ETag: 304 — kept as it is) — at once where the computer's app says a newer version than
  * the copy, or the copy is under the gate of the app's version (the gateway cannot serve it), then at most once in
- * DEVICE_APP_BEHIND_MS while the site still gives the older one (the copy never removed for it) —, one download at a
+ * DEVICE_APP_BEHIND_MS while the site still gives the older one (the copy never removed for it); at once too when the
+ * gateway starts (`start`: strom updated, its server started again), not again within DEVICE_APP_BEHIND_MS —, one download at a
  * time (another running — busy). The
  * index (≤ 40 MB, text/html, its version in it), the manifest (optional, ≤ 64 KB) and up to 8 icons it names (PNG, SVG,
  * WebP, ≤ 1 MB each, only under the app's own path — any other skipped); SHASUMS256.txt beside them checked where the
  * site has one (404: TLS alone; a sum that does not hold — nothing kept). Written whole (a temporary folder renamed),
  * the last two versions kept. Never throws.
  */
-export async function ensureDeviceApp(env: Env, opts: { now?: Clock } = {}): Promise<EnsureResult> {
+export async function ensureDeviceApp(env: Env, opts: { now?: Clock; start?: boolean } = {}): Promise<EnsureResult> {
   const now = opts.now ?? Date.now;
   if (!devicesOn(env)) return { result: "off" };
   let release: (() => void) | undefined;
@@ -336,7 +385,10 @@ export async function ensureDeviceApp(env: Env, opts: { now?: Clock } = {}): Pro
     // the computer's app says a newer version than the copy, or the copy is under the gate: asked at once — unless asked
     // for that version lately
     const want = sameSite ? sought(env, n, kept) : undefined;
-    const fresh = want ? n.sought?.version === want && within(t, n.sought.at, DEVICE_APP_BEHIND_MS) : within(t, n.checkedAt, DEVICE_APP_EVERY_MS);
+    // the gateway just started (strom updated, its server started again): the site asked at once (its ETag: 304 — kept),
+    // braked like a version sought — a server started again and again asks no more often
+    const every = opts.start ? DEVICE_APP_BEHIND_MS : DEVICE_APP_EVERY_MS;
+    const fresh = want ? n.sought?.version === want && within(t, n.sought.at, DEVICE_APP_BEHIND_MS) : within(t, n.checkedAt, every);
     if (kept && sameSite && fresh) return { result: "fresh", version: kept.version };
     if (within(t, n.failedAt, DEVICE_APP_RETRY_MS)) return { result: "failed", error: n.error ?? "failed lately" };
     try {

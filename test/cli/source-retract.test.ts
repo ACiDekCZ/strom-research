@@ -354,6 +354,42 @@ test("restoring a source: skipped gone, already, main; a status back where the c
   w.cleanup();
 });
 
+test("deleting a source lowers a name's status as a fact's (its citations left carry it), put back by restore; a name of the person's or one they confirmed stays as it is", opts, async () => {
+  const w = new World();
+  await w.withTree("Lhotákovi");
+  const tree = open(w);
+  let s1 = "";
+  tree.withTreeLock(() => {
+    s1 = create<Source>(tree, "source", { kind: "baptism", title: "Křty Lhota", information: "primary", form: "original", notes: [] } as never, (x) => `+${x}`).id;
+    tree.commit("a source");
+  });
+  await w.ok(["person", "add", "Bodlák /Lhoták/".normalize("NFD"), "--sex", "M"]); // P0001: the research's name
+  await w.ok(["person", "add", "Ратибор /Лхотак/", "--sex", "M"]); // P0002: the person's own name
+  await w.ok(["person", "add", "Kapradina /Lhotáková/", "--sex", "F"]); // P0003: confirmed by the person
+  const t = open(w);
+  const cited = (x: Person, more: Record<string, unknown>) => ({ ...x, names: x.names.map((n, i) => (i === 0 ? { ...n, status: "probable" as const, citations: [{ source: s1, locator: "fol. 7" }], ...more } : n)) });
+  t.withTreeLock(() => {
+    update<Person>(t, "P0001", "person", (x) => cited(x, {}), { op: "person.edit", summary: "name cited" });
+    update<Person>(t, "P0002", "person", (x) => cited(x, { origin: { by: "user" } }), { op: "person.edit", summary: "name cited" });
+    update<Person>(t, "P0003", "person", (x) => cited(x, { confirmed: { by: "user", at } }), { op: "person.edit", summary: "name cited" });
+    t.commit("names cited");
+  });
+  const status = (id: string) => open(w).get<Person>(id)!.names[0]!.status;
+  // the preview says the name lowered, as a fact
+  const dry = (await w.ok(["source", "retract", s1, "--dry-run", "--json"])).json;
+  const lowered = (dry.impacts ?? dry.sources)[0].lowered as { owner: string; fact: string; from: string; to: string }[];
+  assert.deepEqual(lowered.map((l) => [l.owner, l.fact, l.from, l.to]), [["P0001", "NAME", "probable", "lead"]]);
+  await w.ok(["source", "retract", s1], { dialog: true });
+  assert.deepEqual([status("P0001"), status("P0002"), status("P0003")], ["lead", "probable", "probable"]);
+  assert.deepEqual(open(w).get<Person>("P0001")!.names[0]!.citations, undefined);
+  // restored: the citation and the status back
+  const back = (await w.ok(["source", "restore", s1, "--json"])).json;
+  assert.ok(back.raised >= 1, JSON.stringify(back));
+  assert.deepEqual([status("P0001"), status("P0002"), status("P0003")], ["probable", "probable", "probable"]);
+  assert.equal(open(w).get<Person>("P0001")!.names[0]!.citations?.[0]?.source, s1);
+  w.cleanup();
+});
+
 function request(method: string, url: string, body?: Buffer, headers: Record<string, string> = {}): Promise<{ status: number; body: Buffer; headers: http.IncomingHttpHeaders }> {
   return new Promise((resolve, reject) => {
     const req = http.request(url, { method, headers: { ...(body ? { "Content-Length": String(body.length) } : {}), ...headers } }, (res) => {

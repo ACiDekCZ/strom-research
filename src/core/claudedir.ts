@@ -11,9 +11,10 @@
 // no folder said: every `claude` strom starts goes without the variable (forClaude), as the plain `claude` the person
 // logged in with.
 
+import fs from "node:fs";
 import path from "node:path";
 import { loadUserConfig, Settings, type UserConfig } from "./config.ts";
-import { expandHome, userHome, type Env } from "./paths.ts";
+import { configDir, expandHome, userHome, type Env } from "./paths.ts";
 import { findAgent } from "./which.ts";
 import { runSync } from "./runsync.ts";
 
@@ -90,14 +91,59 @@ const AUTH_STATUS_MS = 5_000;
 /**
  * Is the `claude` strom starts logged in (`claude auth status`, in its environment: forClaude)? false only when it says
  * so; undefined when it cannot tell (an older Claude Code, a stand-in, no answer in time) — then nothing is decided by it.
+ * What it says is noted with its time and who asked (`by`: strom doctor, the start of a run, the readers) for the
+ * bridge to read (claudeLoginSeen) — the bridge never asks `claude auth status` itself.
  */
-export function claudeLoggedIn(env: Env, command = "claude"): boolean | undefined {
+export function claudeLoggedIn(env: Env, command = "claude", by?: LoginAskedBy): boolean | undefined {
   const program = findAgent(command, env) ?? command;
   // claude.cmd on Windows: through cmd.exe, at the limit its whole tree ended — never a node left running (runSync)
   const r = runSync(program, ["auth", "status"], { env: forClaude(env), timeout: AUTH_STATUS_MS });
+  let loggedIn: boolean | undefined;
   try {
     const said = JSON.parse(r.stdout.trim()) as { loggedIn?: unknown };
-    return typeof said?.loggedIn === "boolean" ? said.loggedIn : undefined;
+    loggedIn = typeof said?.loggedIn === "boolean" ? said.loggedIn : undefined;
+  } catch {
+    loggedIn = undefined;
+  }
+  if (by && loggedIn !== undefined) noteClaudeLogin(env, loggedIn, by);
+  return loggedIn;
+}
+
+/** Who asked `claude auth status` last: strom doctor, the start of strom run, the readers of documents. */
+export type LoginAskedBy = "doctor" | "run" | "read";
+
+/** What `claude auth status` said last on this computer: logged in or not, when, asked by whom. */
+export interface LoginSeen {
+  loggedIn: boolean;
+  at: string;
+  by: LoginAskedBy;
+}
+
+/** The file of strom's settings folder that keeps it (written whole; never a login itself, only whether there is one). */
+const LOGIN_SEEN_FILE = "agent-login.json";
+
+/** Note what `claude auth status` said (a failure to write: not noted, nothing else). */
+export function noteClaudeLogin(env: Env, loggedIn: boolean, by: LoginAskedBy, at = new Date()): void {
+  const file = path.join(configDir(env), LOGIN_SEEN_FILE);
+  const seen: LoginSeen = { loggedIn, at: at.toISOString(), by };
+  try {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    const tmp = `${file}.${process.pid}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify({ claude: seen }, null, 2) + "\n");
+    fs.renameSync(tmp, file);
+  } catch {
+    // not noted: the bridge says what it said before, or nothing
+  }
+}
+
+/** What `claude auth status` said last on this computer (claudeLoggedIn noted it), else undefined — read, never asked. */
+export function claudeLoginSeen(env: Env): LoginSeen | undefined {
+  try {
+    const all = JSON.parse(fs.readFileSync(path.join(configDir(env), LOGIN_SEEN_FILE), "utf8")) as { claude?: Partial<LoginSeen> };
+    const c = all?.claude;
+    if (!c || typeof c.loggedIn !== "boolean" || typeof c.at !== "string" || Number.isNaN(Date.parse(c.at))) return undefined;
+    const by: LoginAskedBy = c.by === "doctor" || c.by === "run" || c.by === "read" ? c.by : "doctor";
+    return { loggedIn: c.loggedIn, at: c.at, by };
   } catch {
     return undefined;
   }

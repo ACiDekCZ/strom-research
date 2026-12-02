@@ -7,19 +7,21 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
 
 ## 1.40.0
 
-*Připravuje se: bety do 1.40.0-beta.2. Oddíl bude úplný s vydáním.*
+*Připravuje se: bety do 1.40.0-beta.3. Oddíl bude úplný s vydáním.*
 
-- **Domy:** `strom diary` vypráví i o domech: u každého sezení domy, na kterých pracovalo, a co o nich zapsalo, u
-  každého dne jeho domy v počtech i ve větách o tom, co se našlo; hledání v deníku najde dům podle čísla, jména, obce a
-  položek. Podoba domu, o kterou byla po jeho historii žádost, je na řadě hned také, na místě historie. Adresa z
-  aplikace Strom „dom nr 31“, „No 31“ nebo „№ 31“ je dům 31, nikdy samostatný dům vedle něj.
+- **Domy a deník:** `strom diary` vypráví i o domech: u každého sezení domy, na kterých pracovalo, a co o nich zapsalo,
+  u každého dne jeho domy v počtech i ve větách o tom, co se našlo; hledání v deníku najde dům podle čísla, jména, obce
+  a položek. Podoba domu, o kterou byla po jeho historii žádost, je na řadě hned také, na místě historie. Adresa z
+  aplikace Strom „dom nr 31“, „No 31“ nebo „№ 31“ je dům 31, nikdy samostatný dům vedle něj. Seznam domů říká u každého
+  domu stav vyprávění a podoby – schválené, koncept, není známo, nebo úkol na cestě – pro aplikaci Strom (i `strom house
+  list --json`). Výsledek sezení v deníku je to, co říkají jeho hledání, přidané osoby zvlášť: „Přidáno do stromu: …“.
 - **Zařízení jako počítač:** telefon nebo tablet připojený přes aplikaci Strom pracuje s domy a úkol odloží, vzdá nebo
   vrátí, jako to dělá počítač. Běh jde ukončit hned – agent zapíše, co našel – z počítače i ze zařízení, nejen po
   dokončení úkolu. Telefon spárovaný starou stránkou telefonu odešle fotky, které drží, a řekne, že se teď připojuje
-  přes aplikaci Strom.
+  přes aplikaci Strom. Aplikace pro zařízení se obnoví hned, jak vyjde nová verze aplikace Strom, ne až jednou za den.
 - **Rodokmen osoby v souboru:** `strom export gedcom --person <kdo> --out <soubor>` zapíše výřez „Rodokmenu osoby“
-  aplikace Strom – předky, potomky, sourozence, potomky předků do `--depth`, partnery – otevřený na osobě, mimo výzkum
-  a s ničím z něj nesvázaný; žijící chránění, `--for-self` ponechá domácnost osoby celou. `--living omit` (i nastavení
+  aplikace Strom – předky, potomky, sourozence, potomky předků do `--depth`, partnery – otevřený na osobě, mimo výzkum a
+  s ničím z něj nesvázaný; žijící chránění, `--for-self` ponechá domácnost osoby celou. `--living omit` (i nastavení
   `gedcom.living omit`) vynechá žijící úplně, jako „Vynechat žijící“ v aplikaci Strom; export řekne, kolik žijících
   který soubor nese a jak.
 - **Celá kniha archivu:** kde archiv nabízí celou knihu najednou (jeden ZIP po přihlášení), řeknou `strom task books`,
@@ -27,20 +29,24 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   je / není“ patří jen člověku (`strom task books whole`); ZIP celé knihy uložený do složky knihy ve schránce se
   bezpečně rozbalí a jeho snímky se očíslují podle jmen.
 - **Nápověda Stromu v rozhovoru:** `strom ask` otevře rozhovor s vlastním agentem, který odpovídá na otázky o Stromu z
-  dokumentace, kterou strom nese, z nápovědy příkazů, ze stavu stromu a z kódu nainstalované verze – a nic nemění.
-  Chyba bez vlastní cesty dál nabídne `strom ask --error <kód>`; `strom doc <kód>` řekne, co hláška znamená, co dělat a
+  dokumentace, kterou strom nese, z nápovědy příkazů, ze stavu stromu a z kódu nainstalované verze – a nic nemění. Chyba
+  bez vlastní cesty dál nabídne `strom ask --error <kód>`; `strom doc <kód>` řekne, co hláška znamená, co dělat a
   pravidla k ní.
 - **Snímky ukládané ručně:** když snímky čekají na ruční uložení, strom řekne jediný krok, po kterém by je agent uložil
-  sám (rozšíření prohlížeče, oprávnění, nebo jiný agent), v Co čeká, `strom doctor` i aplikaci Strom. Rozsah snímků
-  přes prohlížeč agenta je pryč: snímky ukládají dávky. Na Windows bere strom, co prohlížeč uložil, ze složky Stažené
-  soubory, kterou určuje systém, a `strom doctor` řekne, odkud se snímky berou; `browser.downloads` nastavuje jen člověk.
+  sám (rozšíření prohlížeče, oprávnění, nebo jiný agent), v Co čeká, `strom doctor` i aplikaci Strom. Rozsah snímků přes
+  prohlížeč agenta je pryč: snímky ukládají dávky. Na Windows bere strom, co prohlížeč uložil, ze složky Stažené
+  soubory, kterou určuje systém, a `strom doctor` řekne, odkud se snímky berou; `browser.downloads` nastavuje jen
+  člověk.
 - **Archivy:** archivy českého a slovenského státu na gov.cz každý zvlášť – záznam jednoho archivu nikdy nedrží knihy
   jiného. Stránky Martin-Opitz-Bibliothek se otevírají po jedné a pomalu, jak žádá jeho odpověď z 30. listopadu, a
-  odpověď se cituje s trvalým odkazem.
+  odpověď se cituje s trvalým odkazem. ARchiv ONline Východočeských archivů podle jeho odpovědi z 1. prosince: kniha se
+  stahuje celá, kde to jde, a každá citace uvádí signaturu, která zůstane, i když se změní jeho odkazy.
 - **Drobnosti:** příkaz, který sezení spustilo (`$ strom …`), je ve výpisu běhu obarvený celý; `strom config get` řekne
-  čísla, která znamená automatické tempo („auto (5 120 20 180)“); `strom update` řekne probíhající práci slovy;
-  `strom doctor` řekne, zda má plugin prohlížeče Codexu v terminálu svou dovednost; v němčině je historie domů
-  „Hausgeschichte“ jako v aplikaci Strom; most řekne, kdy začalo sezení, ve kterém běh pracuje.
+  čísla, která znamená automatické tempo („auto (5 120 20 180)“); `strom update` řekne probíhající práci slovy; `strom
+  doctor` řekne, zda má plugin prohlížeče Codexu v terminálu svou dovednost; v němčině je historie domů „Hausgeschichte“
+  jako v aplikaci Strom; most řekne, kdy začalo sezení, ve kterém běh pracuje; smazání pramene sníží jistotu jména,
+  které neslo jen ono, a `strom source restore` ji vrátí; další `strom demo` nabídne novější ukázku z webu; podmínka
+  týdne předplatného pustí první sezení nového týdne hned (prvních 2 % týdne).
 
 ## 1.39.0
 

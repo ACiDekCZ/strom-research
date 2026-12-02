@@ -7,27 +7,31 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
 
 ## 1.40.0
 
-*In Vorbereitung: die Betas bis 1.40.0-beta.2. Der Abschnitt ist mit dem Release vollständig.*
+*In Vorbereitung: die Betas bis 1.40.0-beta.3. Der Abschnitt ist mit dem Release vollständig.*
 
-- **Häuser:** `strom diary` erzählt auch von den Häusern: bei jeder Sitzung die Häuser, an denen sie gearbeitet hat, und
-  was sie über sie geschrieben hat, bei jedem Tag seine Häuser in den Zahlen und in den Sätzen über das Gefundene; die
-  Suche im Tagebuch findet ein Haus nach Nummer, Namen, Gemeinde und Einträgen. Das nach einer Hausgeschichte
-  gewünschte Aussehen eines Hauses kommt ebenfalls gleich an die Reihe, an der Stelle der Geschichte. Eine Adresse aus
-  der Strom-App „dom nr 31“, „No 31“ oder „№ 31“ ist das Haus 31, nie ein eigenes Haus daneben.
+- **Häuser und das Tagebuch:** `strom diary` erzählt auch von den Häusern: bei jeder Sitzung die Häuser, an denen sie
+  gearbeitet hat, und was sie über sie geschrieben hat, bei jedem Tag seine Häuser in den Zahlen und in den Sätzen über
+  das Gefundene; die Suche im Tagebuch findet ein Haus nach Nummer, Namen, Gemeinde und Einträgen. Das nach einer
+  Hausgeschichte gewünschte Aussehen eines Hauses kommt ebenfalls gleich an die Reihe, an der Stelle der Geschichte.
+  Eine Adresse aus der Strom-App „dom nr 31“, „No 31“ oder „№ 31“ ist das Haus 31, nie ein eigenes Haus daneben. Die
+  Liste der Häuser nennt bei jedem Haus den Stand seiner Erzählung und seines Aussehens – freigegeben, ein Entwurf,
+  nicht bekannt oder eine Aufgabe unterwegs – für die Strom-App (auch `strom house list --json`). Das Ergebnis einer
+  Sitzung im Tagebuch ist, was ihre Suchen sagen, die hinzugefügten Personen für sich: „Zum Stammbaum hinzugefügt: …“.
 - **Ein Gerät wie der Computer:** ein über die Strom-App verbundenes Telefon oder Tablet arbeitet mit den Häusern und
   legt eine Aufgabe zurück, gibt sie auf oder holt sie zurück, wie der Computer. Ein Lauf lässt sich sofort beenden –
   der Agent schreibt auf, was er gefunden hat – vom Computer wie von einem Gerät, nicht erst nach seiner Aufgabe. Ein
   über die alte Telefonseite gekoppeltes Telefon sendet die Fotos, die es hält, und sagt, dass es sich jetzt über die
-  Strom-App verbindet.
+  Strom-App verbindet. Die App für die Geräte wird erneuert, sobald eine neue Strom-App erscheint, nicht erst einmal am
+  Tag.
 - **Der Stammbaum einer Person in einer Datei:** `strom export gedcom --person <wer> --out <Datei>` schreibt den
   Ausschnitt „Stammbaum einer Person“ der Strom-App – Vorfahren, Nachkommen, Geschwister, die Nachkommen der Vorfahren
-  bis `--depth`, Partner –, geöffnet bei der Person, außerhalb der Forschung und an nichts von ihr gebunden; die Lebenden
-  geschützt, `--for-self` behält den Haushalt der Person vollständig. `--living omit` (auch die Einstellung
+  bis `--depth`, Partner –, geöffnet bei der Person, außerhalb der Forschung und an nichts von ihr gebunden; die
+  Lebenden geschützt, `--for-self` behält den Haushalt der Person vollständig. `--living omit` (auch die Einstellung
   `gedcom.living omit`) lässt die Lebenden ganz weg, wie „Lebende weglassen“ in der Strom-App; der Export sagt, wie
   viele Lebende jede Datei enthält und wie.
 - **Das ganze Buch eines Archivs:** wo ein Archiv das ganze Buch auf einmal anbietet (ein ZIP, nach der Anmeldung),
-  sagen `strom task books`, Was wartet und die Strom-App, wie man es bekommt, sonst Bild für Bild. Ein Schalter für jedes
-  Buch eines Archivs, „das ganze Buch zum Herunterladen gibt es / gibt es nicht“, gehört allein dem Menschen
+  sagen `strom task books`, Was wartet und die Strom-App, wie man es bekommt, sonst Bild für Bild. Ein Schalter für
+  jedes Buch eines Archivs, „das ganze Buch zum Herunterladen gibt es / gibt es nicht“, gehört allein dem Menschen
   (`strom task books whole`); das ZIP eines ganzen Buches, in den Ordner eines Buches im Eingang gespeichert, wird
   sicher entpackt und seine Bilder werden nach ihren Namen nummeriert.
 - **Die Hilfe von Strom im Gespräch:** `strom ask` öffnet ein Gespräch mit dem eigenen Agenten, der Fragen zu Strom aus
@@ -36,17 +40,23 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   `strom doc <Code>` sagt, was eine Meldung bedeutet, was zu tun ist und welche Regeln dazu gelten.
 - **Von Hand gespeicherte Bilder:** warten Bilder darauf, von Hand gespeichert zu werden, nennt strom den einen Schritt,
   nach dem der Agent sie selbst speichern könnte (die Browser-Erweiterung, die Berechtigung oder ein anderer Agent), in
-  Was wartet, `strom doctor` und der Strom-App. Der Bilderbereich über den Browser des Agenten entfällt: Stapel speichern
-  die Bilder. Unter Windows nimmt strom, was der Browser gespeichert hat, aus dem Download-Ordner, den das System nennt,
-  und `strom doctor` sagt, woher die Bilder genommen werden; `browser.downloads` stellt nur ein Mensch ein.
+  Was wartet, `strom doctor` und der Strom-App. Der Bilderbereich über den Browser des Agenten entfällt: Stapel
+  speichern die Bilder. Unter Windows nimmt strom, was der Browser gespeichert hat, aus dem Download-Ordner, den das
+  System nennt, und `strom doctor` sagt, woher die Bilder genommen werden; `browser.downloads` stellt nur ein Mensch
+  ein.
 - **Archive:** die Archive des tschechischen und des slowakischen Staates auf gov.cz jedes für sich – der Eintrag eines
   Archivs enthält nie die Bücher eines anderen. Die Seiten der Martin-Opitz-Bibliothek werden einzeln und langsam
-  geöffnet, wie ihre Antwort vom 30. November es erbittet, und die Antwort wird mit ihrem Permalink zitiert.
+  geöffnet, wie ihre Antwort vom 30. November es erbittet, und die Antwort wird mit ihrem Permalink zitiert. ARchiv
+  ONline der Ostböhmischen Archive nach seiner Antwort vom 1. Dezember: ein Buch wird, wo es geht, ganz heruntergeladen,
+  und jedes Zitat nennt die Signatur, die bleibt, auch wenn sich seine Links ändern.
 - **Kleinigkeiten:** ein Befehl, den eine Sitzung ausgeführt hat (`$ strom …`), ist im Verlauf eines Laufs ganz
-  eingefärbt; `strom config get` nennt die Zahlen, die ein automatisches Tempo bedeutet („auto (5 120 20 180)“);
-  `strom update` nennt die laufende Arbeit in Worten; `strom doctor` sagt, ob das Browser-Plugin von Codex im Terminal
-  seinen Skill hat; die Geschichte der Häuser heißt auf Deutsch „Hausgeschichte“ wie in der Strom-App; die Brücke sagt,
-  wann die Sitzung begann, in der ein Lauf arbeitet.
+  eingefärbt; `strom config get` nennt die Zahlen, die ein automatisches Tempo bedeutet („auto (5 120 20 180)“); `strom
+  update` nennt die laufende Arbeit in Worten; `strom doctor` sagt, ob das Browser-Plugin von Codex im Terminal seinen
+  Skill hat; die Geschichte der Häuser heißt auf Deutsch „Hausgeschichte“ wie in der Strom-App; die Brücke sagt, wann
+  die Sitzung begann, in der ein Lauf arbeitet; das Löschen einer Quelle senkt die Sicherheit eines Namens, den nur sie
+  trug, und `strom source restore` stellt sie wieder her; ein weiteres `strom demo` bietet ein neueres Beispiel aus dem
+  Web an; die Bedingung der Abo-Woche lässt die ersten Sitzungen einer neuen Woche sofort beginnen (die ersten 2 % der
+  Woche).
 
 ## 1.39.0
 

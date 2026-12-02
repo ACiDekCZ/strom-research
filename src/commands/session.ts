@@ -1287,7 +1287,7 @@ register(
       };
       // Claude Code not logged in — of a folder said outright (CLAUDE_CONFIG_DIR, agent.claudeConfigDir, found 2026-11-03)
       // or its own default one (K040) —: no session would work, said before the first one with how to log in
-      const loggedOut = runnerId === "claude" && claudeLoggedIn(runEnv, runner.command) === false;
+      const loggedOut = runnerId === "claude" && claudeLoggedIn(runEnv, runner.command, "run") === false;
       if (loggedOut) {
         stopCode = "auth";
         stopValues = { command: claudeLoginCommand(runEnv) };

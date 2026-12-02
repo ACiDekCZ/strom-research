@@ -13,7 +13,7 @@
 // takeover of a research of the person's own), house:town:<L…> (the skeleton of a municipality), house:look:<A…> (the
 // look of a house, after its research where its look check says there is more to find: spec 145 T1) — forHouse below.
 
-import { HOUSE_STORY_PREFIX, houseStoryView } from "./housestory.ts";
+import { HOUSE_STORY_PREFIX, houseStoryOf, houseStoryView } from "./housestory.ts";
 import { AmbiguousError, UsageError } from "./errors.ts";
 import {
   HOUSE_CERTAINTIES,
@@ -287,6 +287,24 @@ export interface HouseRow {
   work?: HouseWork;
   question?: { id: string; text: string };
   materials: string[];
+  /** Its story and its look in short (spec 145 T12, feature house.storyState): GET /houses, strom house list --json. */
+  story?: HouseStoryState;
+  look?: HouseLookState;
+}
+
+/** The state of a house's task of its story or its look: as the house's own (HouseState), only while it is alive. */
+export type HouseTaskState = Exclude<HouseState, "none" | "done">;
+
+/** A house's story in a list (spec 145 T12): approved, a draft (alone or a new version beside the approved), none; its task alive. */
+export interface HouseStoryState {
+  status: "final" | "draft" | null;
+  task?: { state: HouseTaskState };
+}
+
+/** A house's look in a list (spec 145 T12): written, not known (the research's or the person's word), none; its task alive. */
+export interface HouseLookState {
+  status: "known" | "unknown" | null;
+  task?: { state: HouseTaskState };
 }
 
 function today(): string {
@@ -312,6 +330,12 @@ function stateOf(tasks: Task[], day: string, held: (t: Task) => boolean): Pick<H
     pick(by("parked")[0], "held") ??
     pick(doneAll[0], "done") ?? { state: "none" as const };
   return { ...row, ...(at ? { at } : {}) };
+}
+
+/** The task of a house's story or look while it is alive, its state as the house's own (stateOf); none done or dropped. */
+function taskState(tasks: Task[], day: string, held: (t: Task) => boolean): { task?: { state: HouseTaskState } } {
+  const { state } = stateOf(tasks, day, held);
+  return state === "none" || state === "done" ? {} : { task: { state } };
 }
 
 /** The material of each house (I… not retracted, not hidden). */
@@ -358,9 +382,21 @@ export function houseRows(tree: Tree, opts: { town?: string; index?: HouseIndex;
     if (row) Object.assign(row, { tree: th, persons: th.persons.size, ...(years ? { years } : {}) });
     else rows.set(key, { key, place: placeView(th.town, th.place), house: th.house, tree: th, persons: th.persons.size, ...(years ? { years } : {}), state: "none", materials: [] });
   }
+  // the tasks of houses' stories, by house, in one pass of the queue (spec 145 T12: hundreds of houses)
+  const storyTasks = new Map<string, Task[]>();
+  for (const t of tree.list<Task>("task")) {
+    const of = houseStoryOf(t);
+    if (of) storyTasks.set(of, [...(storyTasks.get(of) ?? []), t]);
+  }
   for (const row of rows.values()) {
     const mine = tasks.filter((t) => housesOfTask(t).some((of) => of === row.id || of === row.key));
     Object.assign(row, stateOf(mine, day, held));
+    const h = row.record;
+    if (h) {
+      row.story = { status: h.story ? (h.story.draft ? "draft" : h.story.status) : null, ...taskState(storyTasks.get(h.id) ?? [], day, () => false) };
+      const known = h.look?.text ? "known" : (h.unknown ?? []).some((u) => u.about === "look") ? "unknown" : null;
+      row.look = { status: known, ...taskState(mine.filter((t) => houseWork(t) === "look"), day, held) };
+    }
   }
   const town = opts.town;
   return [...rows.values()]
@@ -828,6 +864,9 @@ export function listRow(row: HouseRow): Record<string, unknown> {
     ...workOut(row.work),
     ...(row.question ? { question: row.question } : {}),
     summary: houseSummary(row),
+    // spec 145 T12 (feature house.storyState): a house of the tree's facts alone has no record, so none of either
+    story: row.story ?? { status: null },
+    look: row.look ?? { status: null },
   };
 }
 
@@ -867,8 +906,9 @@ export function housesStatus(tree: Tree, archive: boolean, on = false, rows: Hou
 
 /** A house as an archive shows it: nobody researches there — no state of a research, no task, no question. */
 export function archiveRow(row: HouseRow): HouseRow {
-  const { at: _at, task: _task, work: _work, question: _question, ...rest } = row;
-  return { ...rest, state: "none" };
+  const { at: _at, task: _task, work: _work, question: _question, story, look, ...rest } = row;
+  // what is written stays (its story, its look); no task, nobody researches there
+  return { ...rest, state: "none", ...(story ? { story: { status: story.status } } : {}), ...(look ? { look: { status: look.status } } : {}) };
 }
 
 /** A house as the app names it in a path (GET /houses/<key|A…>): its key as the list gives it, else as typed. */

@@ -221,8 +221,12 @@ upłynęło od jego odnowienia (dzień ≈ 14,3 %), z wykorzystaniem tygodnia. S
   odnowieniu sesja się zaczyna. Przykład: n = 10, upłynęło 12 % → potrzeba 6; sesja zaczyna się przy wykorzystaniu
   najwyżej 6 %.
 - **Obowiązuje od:** badanie 1.15.0
+- Pierwsze sesje jedna po drugiej: dopóki wykorzystano mniej niż 2 % tygodnia (przy n poniżej 2 mniej niż n, bez
+  liczby nigdy), sesja zaczyna się niezależnie od tego, ile tygodnia upłynęło. Potem tempo jak wyżej. Powód przy
+  warunku: „pierwsze 2 % tygodnia zaraz po odnowieniu”.
+  **Obowiązuje od:** badanie 1.40.0
 
-<!-- zdroj: research:assets/plugins/gates/claude-usage/gate.ts:280 need = min(min, gone/2) · CHANGELOG.cs.md 1.15.0 -->
+<!-- zdroj: research:assets/plugins/gates/claude-usage/gate.ts:280 need = min(min, gone/2), START_POINTS 2 (floor = min(n, 2), starting = used < floor) · CHANGELOG.cs.md 1.15.0 -->
 
 <a id="R7.5.2"></a>
 ### R7.5.2 Dodatek po czekaniu
