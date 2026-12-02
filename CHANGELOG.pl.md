@@ -7,41 +7,48 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
 
 ## 1.40.0
 
-- **Domy:** `strom diary` mówi też o domach: przy każdej sesji domy, nad którymi pracowała, i co o nich zapisała, przy
-  każdym dniu jego domy w liczbach i w zdaniach o tym, co znaleziono; wyszukiwanie w dzienniku znajduje dom po numerze,
-  nazwie, miejscowości i pozycjach. Wygląd domu, o który poproszono po jego historii, też jest zaraz na kolejce, w
-  miejscu historii. Adres z aplikacji Strom „dom nr 31”, „No 31” lub „№ 31” to dom 31, nigdy osobny dom obok niego.
+- **Domy i dziennik:** `strom diary` mówi też o domach: przy każdej sesji domy, nad którymi pracowała, i co o nich
+  zapisała, przy każdym dniu jego domy w liczbach i w zdaniach o tym, co znaleziono; wyszukiwanie w dzienniku znajduje
+  dom po numerze, nazwie, miejscowości i pozycjach. Wygląd domu, o który poproszono po jego historii, też jest zaraz na
+  kolejce, w miejscu historii. Adres z aplikacji Strom „dom nr 31”, „No 31” lub „№ 31” to dom 31, nigdy osobny dom obok
+  niego. Lista domów podaje przy każdym domu stan opowieści i wyglądu – zatwierdzone, szkic, nieznane albo zadanie w
+  drodze – dla aplikacji Strom (także `strom house list --json`). Wynik sesji w dzienniku to to, co mówią jej
+  wyszukiwania, dodane osoby osobno: „Dodane do drzewa: …”.
 - **Urządzenie jak komputer:** telefon lub tablet połączony przez aplikację Strom pracuje z domami i odkłada zadanie,
   rezygnuje z niego albo je przywraca, tak jak komputer. Przebieg można zakończyć od razu – agent zapisuje, co znalazł –
-  z komputera i z urządzenia, nie tylko po jego zadaniu. Telefon sparowany przez starą stronę telefonu wysyła
-  zdjęcia, które ma, i mówi, że teraz łączy się przez aplikację Strom.
+  z komputera i z urządzenia, nie tylko po jego zadaniu. Telefon sparowany przez starą stronę telefonu wysyła zdjęcia,
+  które ma, i mówi, że teraz łączy się przez aplikację Strom. Aplikacja dla urządzeń odnawia się zaraz po wydaniu nowej
+  aplikacji Strom, nie dopiero raz dziennie.
 - **Rodowód osoby w pliku:** `strom export gedcom --person <kto> --out <plik>` zapisuje wycinek „Rodowodu osoby”
   aplikacji Strom – przodków, potomków, rodzeństwo, potomków przodków do `--depth`, partnerów – otwarty na osobie, poza
   badaniem i z niczym z niego niezwiązany; żyjący chronieni, `--for-self` zachowuje gospodarstwo osoby w całości.
   `--living omit` (także ustawienie `gedcom.living omit`) pomija żyjących całkowicie, jak „Pomiń żyjących” w aplikacji
   Strom; eksport mówi, ilu żyjących zawiera każdy plik i w jaki sposób.
-- **Cała księga archiwum:** gdzie archiwum oferuje całą księgę naraz (jeden ZIP, po zalogowaniu), `strom task books`,
-  Co czeka i aplikacja Strom mówią, jak ją zdobyć, gdzie indziej skan po skanie. Przełącznik dla każdej księgi
-  archiwum, „cała księga do pobrania jest / nie ma”, należy tylko do człowieka (`strom task books whole`); ZIP całej
-  księgi zapisany w folderze księgi we wspólnej skrzynce jest bezpiecznie rozpakowywany, a jego skany numerowane według
-  nazw.
+- **Cała księga archiwum:** gdzie archiwum oferuje całą księgę naraz (jeden ZIP, po zalogowaniu), `strom task books`, Co
+  czeka i aplikacja Strom mówią, jak ją zdobyć, gdzie indziej skan po skanie. Przełącznik dla każdej księgi archiwum,
+  „cała księga do pobrania jest / nie ma”, należy tylko do człowieka (`strom task books whole`); ZIP całej księgi
+  zapisany w folderze księgi we wspólnej skrzynce jest bezpiecznie rozpakowywany, a jego skany numerowane według nazw.
 - **Pomoc Stromu w rozmowie:** `strom ask` otwiera rozmowę z własnym agentem, który odpowiada na pytania o Strom z
   dokumentacji, którą strom niesie, z pomocy poleceń, ze stanu drzewa i z kodu zainstalowanej wersji – i niczego nie
   zmienia. Błąd bez własnej drogi dalej proponuje `strom ask --error <kod>`; `strom doc <kod>` mówi, co znaczy
   komunikat, co zrobić i jakie zasady go dotyczą.
-- **Skany zapisywane ręcznie:** gdy skany czekają na ręczne zapisanie, strom podaje jeden krok, po którym agent zapisałby
-  je sam (rozszerzenie przeglądarki, uprawnienie albo inny agent), w Co czeka, `strom doctor` i aplikacji Strom. Zakresu
-  skanów przez przeglądarkę agenta już nie ma: skany zapisują partie. W Windows strom bierze to, co przeglądarka
-  zapisała, z folderu Pobrane wskazanego przez system, a `strom doctor` mówi, skąd brane są skany; `browser.downloads`
-  ustawia tylko człowiek.
+- **Skany zapisywane ręcznie:** gdy skany czekają na ręczne zapisanie, strom podaje jeden krok, po którym agent
+  zapisałby je sam (rozszerzenie przeglądarki, uprawnienie albo inny agent), w Co czeka, `strom doctor` i aplikacji
+  Strom. Zakresu skanów przez przeglądarkę agenta już nie ma: skany zapisują partie. W Windows strom bierze to, co
+  przeglądarka zapisała, z folderu Pobrane wskazanego przez system, a `strom doctor` mówi, skąd brane są skany;
+  `browser.downloads` ustawia tylko człowiek.
 - **Archiwa:** archiwa państwa czeskiego i słowackiego na gov.cz każde osobno – wpis jednego archiwum nigdy nie zawiera
   ksiąg innego. Strony Martin-Opitz-Bibliothek otwierane są po jednej i powoli, jak prosi jej odpowiedź z 30 listopada,
-  a odpowiedź jest cytowana ze stałym odnośnikiem.
+  a odpowiedź jest cytowana ze stałym odnośnikiem. ARchiv ONline Archiwów Wschodnioczeskich według jego odpowiedzi z 1
+  grudnia: księga pobierana jest w całości, gdzie się da, a każdy cytat podaje sygnaturę, która zostaje, nawet gdy
+  zmienią się jego odnośniki.
 - **Drobiazgi:** polecenie uruchomione przez sesję (`$ strom …`) jest w postępie przebiegu pokolorowane w całości;
   `strom config get` podaje liczby, które oznacza automatyczne tempo („auto (5 120 20 180)”); `strom update` mówi o
   trwającej pracy słowami; `strom doctor` mówi, czy wtyczka przeglądarki Codexa ma w terminalu swoją umiejętność; po
   niemiecku historia domów to „Hausgeschichte”, jak w aplikacji Strom; most mówi, kiedy zaczęła się sesja, w której
-  pracuje przebieg.
+  pracuje przebieg; usunięcie źródła obniża pewność imienia, które niosło tylko ono, a `strom source restore` ją
+  przywraca; kolejne `strom demo` proponuje nowszy przykład z internetu; warunek tygodnia subskrypcji pozwala pierwszym
+  sesjom nowego tygodnia zacząć od razu (pierwsze 2 % tygodnia).
 
 ## 1.39.0
 

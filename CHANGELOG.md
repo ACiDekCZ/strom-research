@@ -7,40 +7,48 @@ The changes of each version in short. The full notes and the install lines are o
 
 ## 1.40.0
 
-- **Houses:** `strom diary` tells the houses too: each session the houses it worked on and what of them it wrote, each
-  day its houses in the counts and in the sentences of what was found; the search in the diary finds a house by its
-  number, its name, its municipality and its items. The look of a house asked for after its history comes next as
+- **Houses and the diary:** `strom diary` tells the houses too: each session the houses it worked on and what of them it
+  wrote, each day its houses in the counts and in the sentences of what was found; the search in the diary finds a house
+  by its number, its name, its municipality and its items. The look of a house asked for after its history comes next as
   well, in the history's place. An address from the Strom app "dom nr 31", "No 31" or "№ 31" is the house 31, never a
-  house of its own beside it.
+  house of its own beside it. The list of houses says each house's story and look — approved, a draft, not known, or a
+  task on its way — for the Strom app (also `strom house list --json`). A session's result in the diary is what its
+  searches say, the people it added shown apart: "Added to the tree: …".
 - **A device as the computer:** a phone or tablet connected through the Strom app works with the houses and puts a task
-  aside, gives it up or brings it back, as the computer does. A run can be ended at once — the agent writes down what
-  it found — from the computer or a device, not only after its task. A phone paired by the old phone page sends the
-  photos it holds and says it now connects through the Strom app.
+  aside, gives it up or brings it back, as the computer does. A run can be ended at once — the agent writes down what it
+  found — from the computer or a device, not only after its task. A phone paired by the old phone page sends the photos
+  it holds and says it now connects through the Strom app. The app for the devices is renewed as soon as a new Strom app
+  is out, not only once a day.
 - **A person's family tree in a file:** `strom export gedcom --person <who> --out <file>` writes the cut of the Strom
   app's "Person's family tree" — ancestors, descendants, siblings, the ancestors' descendants to `--depth`, partners —
   opening on the person, outside the research and tied to nothing of it; the living protected, `--for-self` keeps the
   person's household in full. `--living omit` (also the setting `gedcom.living omit`) leaves the living out altogether,
   as the Strom app's "Leave out the living"; the export says how many living people each file holds and how.
-- **The whole book of an archive:** where an archive offers the whole book at once (one ZIP, after logging in),
-  `strom task books`, What waits and the Strom app say how to get it, elsewhere image by image. A switch for every book
-  of an archive, "the whole book to download is / is not", is the person's alone (`strom task books whole`); a whole
-  book's ZIP saved into a book's folder of the inbox is unpacked safely and its images numbered by their names.
+- **The whole book of an archive:** where an archive offers the whole book at once (one ZIP, after logging in), `strom
+  task books`, What waits and the Strom app say how to get it, elsewhere image by image. A switch for every book of an
+  archive, "the whole book to download is / is not", is the person's alone (`strom task books whole`); a whole book's
+  ZIP saved into a book's folder of the inbox is unpacked safely and its images numbered by their names.
 - **Strom's help in a conversation:** `strom ask` opens a conversation with the person's own agent that answers
   questions about Strom from the documentation strom carries, the commands' help, the tree's state and the code of the
-  installed version — and changes nothing. An error with no way on of its own offers `strom ask --error <code>`;
-  `strom doc <code>` says what a message means, what to do and the rules about it.
+  installed version — and changes nothing. An error with no way on of its own offers `strom ask --error <code>`; `strom
+  doc <code>` says what a message means, what to do and the rules about it.
 - **Images saved by hand:** when images wait to be saved by hand, strom says the one step that would let the agent save
   them itself (the browser extension, the permission, or another agent), in What waits, `strom doctor` and the Strom
-  app. The range of images through the agent's browser is gone: batches save the images. On Windows strom takes what
-  the browser saved from the Downloads folder the system names, and `strom doctor` says where the images are taken
-  from; only a person sets `browser.downloads`.
+  app. The range of images through the agent's browser is gone: batches save the images. On Windows strom takes what the
+  browser saved from the Downloads folder the system names, and `strom doctor` says where the images are taken from;
+  only a person sets `browser.downloads`.
 - **Archives:** the Czech and Slovak states' archives on gov.cz each their own — one archive's record never holds
   another's books. The Martin-Opitz-Bibliothek's pages are opened one at a time, slowly, as its reply of 30 November
-  asks, and the reply is cited with its permalink.
+  asks, and the reply is cited with its permalink. ARchiv ONline of the East Bohemian archives as its reply of 1
+  December says: a book is downloaded whole where it can be, and every citation names the call number, which stays when
+  its links change.
 - **Smaller things:** a command a session ran (`$ strom …`) is coloured whole in a run's progress; `strom config get`
   says the numbers an automatic pace means ("auto (5 120 20 180)"); `strom update` says the work going on in words;
   `strom doctor` says whether Codex's browser plugin has its skill in the terminal; in German the houses' history is
-  "Hausgeschichte", as in the Strom app; the bridge says when the session a run works in began.
+  "Hausgeschichte", as in the Strom app; the bridge says when the session a run works in began; deleting a source lowers
+  the certainty of a name only it carried, and `strom source restore` puts it back; `strom demo` again offers a newer
+  sample from the web; the gate of the subscription's week lets a new week's first sessions start at once (the first 2 %
+  of the week).
 
 ## 1.39.0
 
