@@ -31,13 +31,7 @@ first name) needs a second, independent reading.
   done P0001.N --kept --reason "…"` with a conflict or the entry's form as a
   name of its own (`strom name add … --cite S…`). The name itself is never
   changed there; a name the user confirmed against the scan is theirs.
-- A birth surname is not another name: the entry of a birth or baptism gives
-  the surname the person was born with, the person's name may carry the surname
-  of a marriage. Compare the entry with the person's birth name (a name of kind
-  birth; none yet → `strom name add P0001 "… /…/" --kind birth --cite S…
-  --quote "…"`) — it agrees → `--proven`. A birth surname alone is never a
-  reason for `--kept`.
-- A name that cites no original of the birth or baptism yet (the user asked
-  to verify the person, the name comes from a family tree): read it in that
-  entry and cite it first (`strom cite P0001 S… --information primary`), then
-  compare as above.
+- A birth surname in a baptism agrees with a name of a marriage: compare it
+  with the birth name (none → `strom name add P0001 "… /…/" --kind birth`),
+  then `--proven` — never a reason for `--kept`. A name citing no original of
+  the birth yet: cite it to that entry first (`strom cite P0001 S…`).
