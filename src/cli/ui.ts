@@ -3247,6 +3247,7 @@ export const UI = {
   "ui.intake.extended": "Added to what the research has (leads, to be checked): {list}",
   "ui.intake.dupes": "Probably in the tree already: {list} (the review task lists them)",
   "ui.intake.candidates": "Maybe the same person as one of the research by an ID of the program (not joined, to be decided): {list}",
+  "ui.intake.hypotheses": "Open hypotheses of the research it carried, taken over: {list}",
   "ui.intake.differs": "The same person by an ID of the program, the file says otherwise (taken as leads, nothing replaced): {list}",
   "ui.intake.differs.name": "name",
   "ui.intake.differs.sex": "sex",

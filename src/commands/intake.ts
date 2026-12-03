@@ -211,7 +211,10 @@ register(
       "user asked you to go through it now) or where the person turned intake.auto on; else it waits in the material\n" +
       "unsorted — a file added starts nothing of an agent by itself. --text (what the user tells) always gets its task.\n" +
       `Files up to ${MAX_IN_TREE / 1024 / 1024} MB are kept in the tree (and its history); bigger ones in shared/media.\n` +
-      "Family trees are imported at once — every person and fact as a lead citing that tree.\n" +
+      "Family trees are imported at once — every person and fact as a lead citing that tree. A family tree extended for\n" +
+      "the research (the Strom app's, strom export gedcom --person … --extended) brings the open hypotheses that would join\n" +
+      "its families off the tree as open hypotheses about the people they came in as; a family joined to a living person\n" +
+      "the file protects comes in as a family off the tree, its hypothesis about it alone.\n" +
       "--answers T…: the files came for what that waiting task waits for (a reply, a document asked for): inputs of its\n" +
       "people, handed to the task, which goes back into the queue — no intake task of their own. Only that the files came\n" +
       "is written, never words as the user's (their answer in words: strom task wake T… --answer).",
@@ -274,7 +277,7 @@ register(
       const report: string[] = [];
       const added: Input[] = [];
       /** How each GEDCOM was read, where there is something to say (--json: on its input). */
-      const notes = new Map<string, DecodingNote & { candidates?: ImportResult["candidates"]; differs?: ImportResult["differs"]; notJoined?: ImportResult["notJoined"]; notTaken?: ImportResult["notTaken"] }>();
+      const notes = new Map<string, DecodingNote & { candidates?: ImportResult["candidates"]; differs?: ImportResult["differs"]; notJoined?: ImportResult["notJoined"]; notTaken?: ImportResult["notTaken"]; hypotheses?: string[] }>();
       /** What came for the task: the new inputs, and those the research had of the same content. */
       const handed: string[] = [];
       let skipped = 0;
@@ -341,6 +344,10 @@ register(
               `  ${ui(tree.lang, "ui.intake.tree", { id: input.id, persons: imported.persons, families: imported.families, events: imported.events, source: imported.source })}${imported.matched ? ui(tree.lang, "ui.intake.tree.matched", { n: imported.matched }) : ""}${!quiet && imported.problems.length ? ui(tree.lang, "ui.intake.tree.unreadable", { n: imported.problems.length }) : ""}`,
             );
             if (!quiet && imported.extended.length) report.push(`  ${ui(tree.lang, "ui.intake.extended", { list: `${imported.extended.slice(0, 6).join(" · ")}${imported.extended.length > 6 ? " …" : ""}` })}`);
+            // the open hypotheses a family tree extended for the research carried (spec 163 U2)
+            if (imported.hypotheses?.length) notes.set(input.id, { ...notes.get(input.id), hypotheses: imported.hypotheses });
+            if (imported.hypotheses?.length)
+              report.push(`  ${ui(tree.lang, "ui.intake.hypotheses", { list: `${imported.hypotheses.slice(0, 6).join(", ")}${imported.hypotheses.length > 6 ? " …" : ""}` })}`);
             // people the IDs of the program point at, not joined: for a person to decide (spec 066 K3.2)
             if (imported.candidates.length)
               report.push(`  ${ui(tree.lang, "ui.intake.candidates", { list: `${imported.candidates.slice(0, 6).map((c) => `${c.person}≈${c.like}`).join(", ")}${imported.candidates.length > 6 ? " …" : ""}` })}`);

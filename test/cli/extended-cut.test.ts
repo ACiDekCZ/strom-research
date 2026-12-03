@@ -16,9 +16,9 @@ after(() => clock.stop());
 
 /**
  * Žofie (P1, living) of the research; her father Karel (P2, living), mother Marta (P3), grandfather Václav (P4);
- * Václav's second wife Eva (P5) and her father Bedřich (P6, the partners' other side). Off the tree: Matouš, Anna and
+ * Václav's second wife Eva (P5) and her father Ivo (P6, the partners' other side). Off the tree: Matouš, Anna and
  * Ludmila (P7–P9), maybe Václav's parents and sister (H0001); Ondřej (P10, living) and his father Jiří (P11), maybe
- * Karel's brother (H0002); Tomáš (P12), maybe Bedřich's brother (H0003: joined to someone outside the cut); Oto (P13)
+ * Karel's brother (H0002); Tomáš (P12), maybe Ivo's brother (H0003: joined to someone outside the cut); Oto (P13)
  * whom no hypothesis joins.
  */
 async function world(): Promise<World> {
@@ -30,13 +30,13 @@ async function world(): Promise<World> {
   await w.ok(["person", "add", "Marta /Hrubá/", "--sex", "F", "--born", "1958", "--died", "2010"]);
   await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M", "--born", "1920", "--died", "1990"]);
   await w.ok(["person", "add", "Eva /Malá/", "--sex", "F", "--born", "1925", "--died", "1999"]);
-  await w.ok(["person", "add", "Bedřich /Malý/", "--sex", "M", "--born", "1895", "--died", "1960"]);
+  await w.ok(["person", "add", "Ivo /Malý/", "--sex", "M", "--born", "1895", "--died", "1960"]);
   await w.ok(["family", "add", "--partner", "P2", "--partner", "P3", "--child", "P1"]);
   await w.ok(["family", "add", "--partner", "P4", "--child", "P2"]);
   await w.ok(["family", "add", "--partner", "P4", "--partner", "P5"]);
   await w.ok(["family", "add", "--partner", "P6", "--child", "P5"]);
   await w.ok(["person", "add", "Matouš /Lhoták/", "--sex", "M", "--born", "1890", "--died", "1950"]);
-  await w.ok(["person", "add", "Anna /Kořínková/", "--sex", "F", "--born", "1893", "--died", "1960"]);
+  await w.ok(["person", "add", "Anna /Tichá/", "--sex", "F", "--born", "1893", "--died", "1960"]);
   await w.ok(["person", "add", "Ludmila /Lhotáková/", "--sex", "F", "--born", "1922", "--died", "2001"]);
   await w.ok(["family", "add", "--partner", "P7", "--partner", "P8", "--child", "P9"]);
   await w.ok(["person", "add", "Ondřej /Lhoták/", "--sex", "M", "--born", "1950"]);
@@ -46,7 +46,7 @@ async function world(): Promise<World> {
   await w.ok(["person", "add", "Oto /Lhota/", "--sex", "M", "--born", "1880", "--died", "1940"]);
   await w.ok(["hypothesis", "add", "Byl Matouš Lhoták otcem Václava?", "--about", "P4", "--about", "P7", "--variant", "A: ano, a dědem Karla Lhotáka (P0002)", "--variant", "B: ne"]);
   await w.ok(["hypothesis", "add", "Je Ondřej bratrancem Karla?", "--about", "P2", "--about", "P10", "--variant", "A: ano", "--variant", "B: ne"]);
-  await w.ok(["hypothesis", "add", "Byl Tomáš bratrem Bedřicha?", "--about", "P6", "--about", "P12", "--variant", "A: ano", "--variant", "B: ne"]);
+  await w.ok(["hypothesis", "add", "Byl Tomáš bratrem Iva?", "--about", "P6", "--about", "P12", "--variant", "A: ano", "--variant", "B: ne"]);
   return w;
 }
 
@@ -80,7 +80,7 @@ test("--extended: the families an open hypothesis joins to the cut, whole, with 
     assert.equal(people(text), 10);
     assert.deepEqual(validateGedcom(text).filter((f) => f.level === "error"), []);
     const rec = records(text);
-    // group A whole (Matouš's family; Ondřej with his father); B (Oto) and the partners' other side (Bedřich's Tomáš) not
+    // group A whole (Matouš's family; Ondřej with his father); B (Oto) and the partners' other side (Ivo's Tomáš) not
     for (const id of ["P0007", "P0008", "P0009", "P0010", "P0011"]) assert.ok(rec.has(id), id);
     for (const id of ["P0006", "P0012", "P0013"]) assert.ok(!rec.has(id), id);
     // the person of the cut: the hypothesis as a note, the marks of its edge

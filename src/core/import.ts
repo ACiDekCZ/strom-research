@@ -22,6 +22,7 @@ import { now, type Tree } from "./tree.ts";
 import { importSourceFor, importsOfHead, markUnder, nextImportKey, originOfMark } from "./origin.ts";
 import { appIdBlocks, entryOf, foreignIds, joinIds, matchByIds, namesAlike, personIndex, type IdBlock } from "./originalids.ts";
 import { appUnknownIsNoSurname, appWritesSexUnknown } from "./stromapp.ts";
+import { fileNumber, readTrace, takeTrace } from "./importtrace.ts";
 import { children, parseGedcomText, val, type GedNode } from "../gedcom/parse.ts";
 
 export interface ImportResult {
@@ -54,6 +55,11 @@ export interface ImportResult {
   notJoined?: { person: string; family: string; like: string }[];
   /** What another program's file holds that the research does not take: media records, links to them, its own tags by tag. */
   notTaken?: { objects: number; links: number; tags: Record<string, number>; contact?: Record<string, number> };
+  /**
+   * The open hypotheses a family tree extended for the research carried (spec 163 U2: its trace, a file not of this
+   * research), made in the research: their IDs.
+   */
+  hypotheses?: string[];
 }
 
 /** Christenings and baptisms are one fact for a comparison. */
@@ -758,6 +764,21 @@ export function importGedcom(tree: Tree, text: string, opts: { input: string; na
       const next = { ...rec, events: rec.events.map((e) => (e === ev ? { ...e, roleAt: { ...ev.roleAt!, at: at! } } : e)) } as Person | Family;
       tree.put(next, { op: `${rec.type}.import`, targets: [rec.id, at!], summary: `${rec.id} ${ev.kind}: a role at ${at}` });
     }
+    // the trace of a research (spec 163 U2: a family tree extended for going on with it, the Strom app's gift or
+    // another research's): its open hypotheses, about the people they came in as — never of a file of this research
+    // (its own work is in it already)
+    if (treeId !== tree.config.id) {
+      const trace = readTrace(individuals, noteText);
+      if (trace.size) {
+        const byNumber = new Map<string, string>();
+        for (const r of individuals) {
+          const n = fileNumber(r);
+          if (n && !byNumber.has(n)) byNumber.set(n, r.xref!);
+        }
+        const made = takeTrace(tree, trace, { person: (x) => xrefToId.get(x), numbered: (n) => xrefToId.get(byNumber.get(n) ?? "") }, opts.name);
+        if (made.length) result.hypotheses = made;
+      }
+    }
   });
   return result;
 }
@@ -905,7 +926,7 @@ function fileBirthYear(r: GedNode): number | undefined {
 }
 
 /** The level-1 tags of its own another program writes under a person or a family that intake reads. */
-const OWN_TAGS_READ = new Set(["_MARNM", "_UID", "_FSFTID"]);
+const OWN_TAGS_READ = new Set(["_MARNM", "_UID", "_FSFTID", "_STROM_EDGE", "_STROM_ISLAND"]);
 
 /**
  * What another program's file holds that intake does not take: its media records (0 @…@ OBJE), the links to media
