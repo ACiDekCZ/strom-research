@@ -2767,6 +2767,7 @@
   "ui.export.person.depth.2": "do kuzynów drugiego stopnia",
   "ui.export.person.depth.all": "wszystkie",
   "ui.export.person.self": "  plik dla tej osoby: ona sama, partner i dzieci w pełni, pozostałe osoby żyjące chronione",
+  "ui.export.person.extended": "  rozszerzony dla badań: {families, plural, =0 {brak rodzin spoza drzewa do połączenia} one {# rodzina spoza drzewa} few {# rodziny spoza drzewa} many {# rodzin spoza drzewa} other {# rodziny spoza drzewa}} ({people, plural, one {# osoba} few {# osoby} many {# osób} other {# osoby}}) z hipotezami, które by je połączyły",
   "ui.health.head": "Kontrola drzewa · {scope} · {head}",
   "ui.health.nocommit": "jeszcze nic w historii",
   "ui.health.check.ok": "Kontrola danych: w porządku",

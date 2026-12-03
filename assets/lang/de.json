@@ -2767,6 +2767,7 @@
   "ui.export.person.depth.2": "bis zu Cousins und Cousinen zweiten Grades",
   "ui.export.person.depth.all": "alle",
   "ui.export.person.self": "  eine Datei für diese Person: sie selbst, Partner und Kinder vollständig, die übrigen Lebenden geschützt",
+  "ui.export.person.extended": "  erweitert für die Forschung: {families, plural, =0 {keine Familie außerhalb des Stammbaums zum Verbinden} one {# Familie außerhalb des Stammbaums} other {# Familien außerhalb des Stammbaums}} ({people, plural, one {# Person} other {# Personen}}) mit den Hypothesen, die sie verbinden würden",
   "ui.health.head": "Prüfung des Stammbaums · {scope} · {head}",
   "ui.health.nocommit": "noch nichts in der Historie",
   "ui.health.check.ok": "Datenprüfung: in Ordnung",

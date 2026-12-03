@@ -2767,6 +2767,7 @@
   "ui.export.person.depth.2": "po druhé bratrance",
   "ui.export.person.depth.all": "všechny",
   "ui.export.person.self": "  soubor pro tuto osobu: ona sama, partner a děti plně, ostatní žijící chránění",
+  "ui.export.person.extended": "  rozšířený pro výzkum: {families, plural, =0 {žádná rodina mimo strom k napojení} one {# rodina mimo strom} few {# rodiny mimo strom} other {# rodin mimo strom}} ({people, plural, one {# osoba} few {# osoby} other {# osob}}) s hypotézami, které by je napojily",
   "ui.health.head": "Kontrola stromu · {scope} · {head}",
   "ui.health.nocommit": "zatím nic v historii",
   "ui.health.check.ok": "Kontrola dat: v pořádku",

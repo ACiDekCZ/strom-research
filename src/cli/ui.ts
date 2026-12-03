@@ -2653,6 +2653,7 @@ export const UI = {
   "ui.export.person.depth.2": "to second cousins",
   "ui.export.person.depth.all": "all",
   "ui.export.person.self": "  a file for this person: the person, partner and children in full, the other living protected",
+  "ui.export.person.extended": "  extended for the research: {families, plural, =0 {no family off the tree to join} one {# family off the tree} other {# families off the tree}} ({people, plural, one {# person} other {# people}}) with the hypotheses that would join them",
   "ui.health.head": "Tree check · {scope} · {head}",
   "ui.health.nocommit": "nothing committed yet",
   "ui.health.check.ok": "Data check: in order",
