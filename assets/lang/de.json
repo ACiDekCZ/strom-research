@@ -3366,6 +3366,7 @@
   "ui.intake.dupes": "Wahrscheinlich schon im Stammbaum: {list} (die Prüfaufgabe listet sie auf)",
   "ui.intake.candidates": "Vielleicht dieselbe Person wie eine der Forschung, nach einer ID des Programms (nicht verbunden, zu entscheiden): {list}",
   "ui.intake.hypotheses": "Offene Forschungshypothesen, die er enthielt, übernommen: {list}",
+  "ui.intake.hypotheses.skipped": "Nicht übernommene Hypothesen der Datei (als Notizen der Personen behalten): {list}",
   "ui.intake.differs": "Dieselbe Person nach einer ID des Programms, die Datei nennt sie anders (als Hinweise übernommen, nichts ersetzt): {list}",
   "ui.intake.differs.name": "Name",
   "ui.intake.differs.sex": "Geschlecht",

@@ -88,9 +88,10 @@ test("--extended: the families an open hypothesis joins to the cut, whole, with 
     assert.match(vaclav, /1 NOTE Hypotéza výzkumu H0001 \(otevřená\) – Byl Matouš Lhoták otcem Václava\?\n2 CONT Verze: A – ano, a dědem Karla Lhotáka \(P0002\); B – ne\n2 CONT Možné napojení: Matouš Lhoták\n/);
     assert.match(vaclav, /\n1 _STROM_EDGE parents\n2 _SCOPE \w+\n2 _HYPO H0001\n3 _JOIN P0007\n/);
     // the family's people: to whom and by which hypothesis, as a note and the island's marks
-    // (the variant names Karel by his number: the research takes him for one of the people it would join too)
-    assert.match(rec.get("P0007")!, /1 NOTE Rodina mimo strom \(výzkum\): možné napojení na Václav Lhoták, hypotéza H0001\n1 NOTE Rodina mimo strom \(výzkum\): možné napojení na Karel Lhoták, hypotéza H0001\n1 _STROM_ISLAND 3\n2 _HYPO H0001\n3 _JOIN P0004\n3 _JOIN P0002\n/);
-    assert.match(rec.get("P0009")!, /_STROM_ISLAND 3\n2 _HYPO H0001\n3 _JOIN P0004\n3 _JOIN P0002\n/);
+    // (the variant names Karel by his number in its words alone: no join — the app's rule, the hypothesis's fields)
+    assert.match(rec.get("P0007")!, /1 NOTE Rodina mimo strom \(výzkum\): možné napojení na Václav Lhoták, hypotéza H0001\n1 _STROM_ISLAND 3\n2 _HYPO H0001\n3 _JOIN P0004\n1 /);
+    assert.match(rec.get("P0009")!, /_STROM_ISLAND 3\n2 _HYPO H0001\n3 _JOIN P0004\n1 /);
+    assert.doesNotMatch(text, /možné napojení na Karel Lhoták, hypotéza H0001/);
     assert.match(rec.get("P0011")!, /možné napojení na Karel Lhoták, hypotéza H0002\n1 _STROM_ISLAND 2\n2 _HYPO H0002\n3 _JOIN P0002\n/);
     assert.match(rec.get("P0002")!, /1 NOTE Hypotéza výzkumu H0002 \(otevřená\) – Je Ondřej bratrancem Karla\?/);
     // only the trace of the joins: no other work of the research, the file tied to none of it
@@ -126,7 +127,8 @@ test("--extended protects the living as the rest of the file: never pointed at, 
     // Karel and Ondřej living: no note or mark of theirs, never named in another's, never pointed at (their numbers
     // stay only as the file's own links of the families, as in any protected file)
     assert.doesNotMatch(text, /Karl|Karel|Ondřej|_JOIN P0002|_JOIN P0010|\(P0002\)/);
-    assert.match(text, /\n1 NOTE Rodina mimo strom \(výzkum\): možné napojení na K\. L\., hypotéza H0001\n1 _STROM_ISLAND 3\n2 _HYPO H0001\n3 _JOIN P0004\n1 /);
+    assert.match(text, /\n1 NOTE Rodina mimo strom \(výzkum\): možné napojení na Václav Lhoták, hypotéza H0001\n1 _STROM_ISLAND 3\n2 _HYPO H0001\n3 _JOIN P0004\n1 /);
+    assert.doesNotMatch(text, /K\. L\., hypotéza H0001/);
     assert.doesNotMatch(text, /H0002 \(otevřená\)/);
     // Václav's hypothesis: Karel by his initials, in the text of a variant too
     assert.match(text, /2 CONT Verze: A – ano, a dědem K\. L\. \(K\. L\.\); B – ne\n/);
@@ -143,6 +145,26 @@ test("--extended protects the living as the rest of the file: never pointed at, 
     assert.match(o, /možné napojení na žijící osoba \(vynechána\), hypotéza H0002/);
     assert.match(o, /A – ano, a dědem žijící osoba \(vynechána\) \(…\); B – ne/);
     assert.equal(r.json.person.extended.people, 4, "Ondřej left out");
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("--extended joins by the hypothesis's fields alone: a person named by number in its words only brings no family", opts, async () => {
+  const w = await world();
+  try {
+    // about Václav alone; Oto (P13, off the tree, no hypothesis joins him) named by his number in the question and a
+    // variant only — the Strom app takes no join from words (spec 163 K1.5), nor does the extended cut
+    await w.ok(["hypothesis", "add", "Byl Oto Lhota (P0013) strýcem Václava?", "--about", "P4", "--variant", "A: ano, Oto (P0013) je jeho strýc", "--variant", "B: ne"]);
+    const file = path.join(w.dir, "words.ged");
+    const r = await w.ok(["export", "gedcom", "--person", "P1", "--extended", "--for", "strom", "--living", "full", "--out", file, "--json"]);
+    const text = fs.readFileSync(file, "utf8");
+    assert.deepEqual(r.json.person.extended, { families: 2, people: 5 });
+    assert.ok(!records(text).has("P0013"), "Oto stays out");
+    assert.doesNotMatch(text, /H0004|_JOIN P0013/);
+    // the tree's edge reads the words as before (the rule changed for the extended cut alone)
+    const isle = (await w.ok(["edge", "P13", "--json"])).json.edges[0].island;
+    assert.deepEqual(isle.hypotheses.map((h: { id: string }) => h.id), ["H0004"]);
   } finally {
     w.cleanup();
   }

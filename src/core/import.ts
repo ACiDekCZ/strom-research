@@ -22,7 +22,7 @@ import { now, type Tree } from "./tree.ts";
 import { importSourceFor, importsOfHead, markUnder, nextImportKey, originOfMark } from "./origin.ts";
 import { appIdBlocks, entryOf, foreignIds, joinIds, matchByIds, namesAlike, personIndex, type IdBlock } from "./originalids.ts";
 import { appUnknownIsNoSurname, appWritesSexUnknown } from "./stromapp.ts";
-import { fileNumber, readTrace, takeTrace } from "./importtrace.ts";
+import { fileNumber, planTrace, readTrace, takeTrace, type TracePlan } from "./importtrace.ts";
 import { children, parseGedcomText, val, type GedNode } from "../gedcom/parse.ts";
 
 export interface ImportResult {
@@ -60,6 +60,8 @@ export interface ImportResult {
    * research), made in the research: their IDs.
    */
   hypotheses?: string[];
+  /** Those of its hypotheses that could not be one of the research (their notes stay the people's): why. */
+  hypothesesSkipped?: { id: string; why: string }[];
 }
 
 /** Christenings and baptisms are one fact for a comparison. */
@@ -402,6 +404,22 @@ export function importGedcom(tree: Tree, text: string, opts: { input: string; na
       }
     }
 
+    // the trace of a research (spec 163 U2: a family tree extended for going on with it, the Strom app's gift or
+    // another research's): its open hypotheses, about the people they came in as — never of a file of this research
+    // (its own work is in it already). Planned before the people are made: a note a hypothesis comes from is its own,
+    // not the person's; one that cannot be taken stays the person's note.
+    const trace = treeId !== tree.config.id ? readTrace(individuals, noteText) : undefined;
+    let tracePlan: TracePlan | undefined;
+    if (trace?.hypotheses.size) {
+      const byNumber = new Map<string, string>();
+      for (const r of individuals) {
+        const n = fileNumber(r);
+        if (n && !byNumber.has(n)) byNumber.set(n, r.xref!);
+      }
+      tracePlan = planTrace(tree, trace, { person: (x) => xrefToId.get(x), numbered: (n) => xrefToId.get(byNumber.get(n) ?? "") }, opts.name);
+    }
+    const traceNote = (n: GedNode) => !!tracePlan && !!trace?.notes.get(n)?.every((id) => tracePlan!.taken.has(id));
+
     // a role at a family's event (_STROM_AT @F…@): the family's xref → our family, once the families are made
     const families = new Set(records.filter((x) => x.tag === "FAM" && x.xref).map((x) => x.xref!));
     const familyOf = new Map<string, string>();
@@ -576,7 +594,7 @@ export function importGedcom(tree: Tree, text: string, opts: { input: string; na
     /** The Strom app keeps what a birth or death entry adds in the person's note ("Úmrtí: Věk: 61 let"): back to the fact; the other lines are returned. */
     const factNotes = (r: GedNode, personEvents: Event[]): string[] => {
       const personNotes: string[] = [];
-      for (const text of children(r, "NOTE").map(noteText)) {
+      for (const text of children(r, "NOTE").filter((n) => !traceNote(n)).map(noteText)) {
         const keep: string[] = [];
         for (const line of text.split("\n")) {
           const m = /^\s*(narozeni|birth|geburt|umrti|death|tod)\s*:\s*(.+)$/iu.exec(foldText(line)) ? /^\s*[^:]+:\s*(.+)$/u.exec(line) : null;
@@ -764,20 +782,12 @@ export function importGedcom(tree: Tree, text: string, opts: { input: string; na
       const next = { ...rec, events: rec.events.map((e) => (e === ev ? { ...e, roleAt: { ...ev.roleAt!, at: at! } } : e)) } as Person | Family;
       tree.put(next, { op: `${rec.type}.import`, targets: [rec.id, at!], summary: `${rec.id} ${ev.kind}: a role at ${at}` });
     }
-    // the trace of a research (spec 163 U2: a family tree extended for going on with it, the Strom app's gift or
-    // another research's): its open hypotheses, about the people they came in as — never of a file of this research
-    // (its own work is in it already)
-    if (treeId !== tree.config.id) {
-      const trace = readTrace(individuals, noteText);
-      if (trace.size) {
-        const byNumber = new Map<string, string>();
-        for (const r of individuals) {
-          const n = fileNumber(r);
-          if (n && !byNumber.has(n)) byNumber.set(n, r.xref!);
-        }
-        const made = takeTrace(tree, trace, { person: (x) => xrefToId.get(x), numbered: (n) => xrefToId.get(byNumber.get(n) ?? "") }, opts.name);
-        if (made.length) result.hypotheses = made;
-      }
+    // the trace's hypotheses, about those of their people the file brought (spec 163 U2)
+    if (tracePlan) {
+      const made = new Set(xrefToId.values());
+      const took = takeTrace(tree, tracePlan, (id) => made.has(id));
+      if (took.made.length) result.hypotheses = took.made;
+      if (took.skipped.length) result.hypothesesSkipped = took.skipped;
     }
   });
   return result;

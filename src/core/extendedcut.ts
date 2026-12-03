@@ -13,7 +13,7 @@ import type { Tree } from "./tree.ts";
 import type { Hypothesis, Person } from "./model.ts";
 import { treeEdges, type Island } from "./edge.ts";
 import { displayName, primaryName } from "./people.ts";
-import { hypothesisPeople } from "./directions.ts";
+import { aboutPeople, linkPeople } from "./directions.ts";
 import { labels } from "../gedcom/labels.ts";
 import type { LivingMode } from "../gedcom/privacy.ts";
 
@@ -38,9 +38,49 @@ export interface ExtendedCut {
   edges: ReturnType<typeof treeEdges>;
 }
 
+/**
+ * The people a hypothesis joins by its fields alone — whom it is about (its subject) and what its variants' links would
+ * connect — never an ID its question or a claim names in words: the Strom app's one rule for group A (spec 163 K1.5).
+ * The edge (core/edge.ts) reads the words too; the extended cut does not.
+ */
+function fieldPeople(tree: Tree, id: string): Set<string> {
+  const h = tree.get<Hypothesis>(id);
+  if (!h) return new Set();
+  const named = [...aboutPeople(tree, h.subject), ...h.variants.flatMap((v) => (v.links ?? []).flatMap((l) => linkPeople(tree, l)))];
+  return new Set(
+    named.filter((x) => {
+      const p = tree.get<Person>(x);
+      return p && !p.retracted;
+    }),
+  );
+}
+
+/** The edges, each island's hypotheses with the joins of their fields alone (fieldPeople): what the extended cut reads. */
+function byFields(tree: Tree, edges: ReturnType<typeof treeEdges>): ReturnType<typeof treeEdges> {
+  const fields = new Map<string, Set<string>>();
+  const of = (id: string) => fields.get(id) ?? fields.set(id, fieldPeople(tree, id)).get(id)!;
+  const isles = new Map<Island, Island>();
+  const islands = new Map<string, Island>();
+  for (const [person, isle] of edges.islands) {
+    let mine = isles.get(isle);
+    if (!mine) {
+      const hypotheses = isle.hypotheses
+        .filter((h) => isle.people.some((x) => of(h.id).has(x)))
+        .map((h) => ({ ...h, joins: h.joins.filter((j) => of(h.id).has(j)) }))
+        .filter((h) => h.joins.length);
+      isles.set(isle, (mine = { ...isle, hypotheses }));
+    }
+    islands.set(person, mine);
+  }
+  const edgesNow = new Map(
+    [...edges.edges].map(([person, edge]) => [person, { ...edge, hypotheses: edge.hypotheses.map((h) => (h.each ? { ...h, each: h.each.filter((j) => of(h.id).has(j.person)) } : h)) }]),
+  );
+  return { edges: edgesNow, islands };
+}
+
 /** The families off the tree an open hypothesis would join to someone of `cut` (group A), each whole. */
 export function extendedCut(tree: Tree, cut: Set<string>): ExtendedCut {
-  const edges = treeEdges(tree, { named: true });
+  const edges = byFields(tree, treeEdges(tree, { named: true }));
   const families: AddedFamily[] = [];
   const added = new Set<string>();
   const seen = new Set<Island>();
@@ -114,7 +154,7 @@ export function extendedTrace(tree: Tree, ext: ExtendedCut, persons: Set<string>
       const versions = h.variants.filter((v) => text(v.claim)).map((v) => `${v.label} – ${text(v.claim)}`);
       if (versions.length) parts.push(`${L("traceVersions")}: ${versions.join("; ")}`);
       // the people of the family the hypothesis names (as the file names them), else the family
-      const named = hypothesisPeople(tree, h).filter((id) => theirs.has(id));
+      const named = [...fieldPeople(tree, h.id)].filter((id) => theirs.has(id));
       parts.push(`${L("traceJoin")}: ${[...new Set((named.length ? named : [...theirs]).map(fileName))].join(", ")}`);
       at(a).notes.push(parts.join("\n"));
       const eh = edge?.hypotheses.find((x) => x.id === hid);

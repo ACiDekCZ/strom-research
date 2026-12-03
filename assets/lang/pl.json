@@ -3366,6 +3366,7 @@
   "ui.intake.dupes": "Najpewniej już w drzewie: {list} (wypisze je zadanie kontroli)",
   "ui.intake.candidates": "Może ta sama osoba co w badaniu według ID programu (nie połączono, do rozstrzygnięcia): {list}",
   "ui.intake.hypotheses": "Otwarte hipotezy badań, które zawierał, przejęte: {list}",
+  "ui.intake.hypotheses.skipped": "Hipotezy pliku nieprzejęte (pozostały jako notatki osób): {list}",
   "ui.intake.differs": "Ta sama osoba według ID programu, plik podaje ją inaczej (dodano jako wskazówki, nic nie zastąpiono): {list}",
   "ui.intake.differs.name": "imię i nazwisko",
   "ui.intake.differs.sex": "płeć",

@@ -3366,6 +3366,7 @@
   "ui.intake.dupes": "Nejspíš už v rodokmenu: {list} (vypíše je úkol kontroly)",
   "ui.intake.candidates": "Možná tatáž osoba jako ve výzkumu podle ID programu (nespojeno, k rozhodnutí): {list}",
   "ui.intake.hypotheses": "Otevřené hypotézy výzkumu, které nesl, převzaty: {list}",
+  "ui.intake.hypotheses.skipped": "Hypotézy souboru nepřevzaté (zůstaly jako poznámky u osob): {list}",
   "ui.intake.differs": "Tatáž osoba podle ID programu, soubor ji uvádí jinak (přidáno jako vodítka, nic nepřepsáno): {list}",
   "ui.intake.differs.name": "jméno",
   "ui.intake.differs.sex": "pohlaví",

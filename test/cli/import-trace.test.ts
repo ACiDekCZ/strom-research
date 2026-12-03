@@ -10,6 +10,8 @@ import path from "node:path";
 import assert from "node:assert/strict";
 import { World, hasGit } from "../helpers.ts";
 import { fixedClock } from "../fixed-clock.ts";
+import { Tree } from "../../src/core/tree.ts";
+import { planTrace, readTrace } from "../../src/core/importtrace.ts";
 
 const opts = { skip: !hasGit };
 const clock = fixedClock();
@@ -30,6 +32,16 @@ async function peopleByName(w: World): Promise<Record<string, string>> {
 }
 
 const hypothesis = async (w: World, id: string) => (await w.ok(["hypothesis", "show", id, "--json"])).json.hypothesis;
+
+/** The notes of the research's people that are a note of the trace (an anchor's or a family's): "P…: text". */
+async function traceNotes(w: World): Promise<string[]> {
+  const out: string[] = [];
+  for (const id of Object.values(await peopleByName(w))) {
+    const p = (await w.ok(["person", "show", id, "--json"])).json.person;
+    for (const n of p.notes as { text: string }[]) if (/Hypotéza výzkumu H\d+|Research hypothesis H\d+|Rodina mimo strom \(výzkum\)/u.test(n.text)) out.push(`${id}: ${n.text}`);
+  }
+  return out;
+}
 
 test("the app's gift, the living shown: its hypotheses as open hypotheses about the people, the families off the tree islands", opts, async () => {
   const w = new World();
@@ -81,9 +93,14 @@ test("the app's gift, the living protected: a family joined to a living person b
     assert.equal(h2.question, "Napojení rodiny mimo strom na K. L. (hypotéza H0002 souboru)");
     assert.deepEqual([...h2.subject].sort(), [who["Jiří Lhoták"], who["Zdeňka Lhotáková"], who["Ondřej Lhoták"]].sort());
     assert.deepEqual(h2.variants.map((v: { label: string }) => v.label), ["A", "B"]);
-    // the people keep the file's note
-    const jiri = (await w.ok(["person", "show", who["Jiří Lhoták"]!, "--json"])).json.person;
-    assert.match(jiri.notes.map((n: { text: string }) => n.text).join("\n"), /možné napojení na K\. L\., hypotéza H0002/);
+    // the notes the hypotheses came from are theirs, not the people's (where they came from: the hypothesis's note)
+    assert.deepEqual(await traceNotes(w), []);
+    assert.match(h2.notes.map((n: { text: string }) => n.text).join("\n"), /gift-extended-initials\.ged.*H0002/);
+
+    // the same file again: nothing doubled, no note of the trace on anybody
+    await intake(w, path.join(FIXTURES, "gift-extended-initials.ged"));
+    assert.equal((await w.ok(["hypothesis", "list", "--json"])).json.hypotheses.length, 2);
+    assert.deepEqual(await traceNotes(w), []);
 
     await w.ok(["research", "new", "Předci Žofie", "--person", who["Žofie Lhotáková"]!]);
     const island = (await w.ok(["edge", who["Jiří Lhoták"]!, "--json"])).json.edges[0].island;
@@ -125,6 +142,113 @@ test("another program's file carrying the trace: in another language, decomposed
     // said where a person runs it (in the research's language: Czech here)
     const said = await w.ok(["intake", path.join(FIXTURES, "gift-extended-full.ged")]);
     assert.match(said.out, /\n {2}Otevřené hypotézy výzkumu, které nesl, převzaty: H0002, H0003\n/);
+  } finally {
+    w.cleanup();
+  }
+});
+
+/** Whole characters as people see them: the boundaries of a text's graphemes. */
+const graphemes = (s: string) => [...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(s)].map((g) => g.segment);
+
+/** A text cut at its end: a beginning of `whole` ending on a boundary of its characters, then "…". */
+function cutOf(text: string, whole: string, max: number) {
+  assert.ok([...text].length <= max, `${[...text].length} > ${max}`);
+  assert.doesNotMatch(text, /�|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/u);
+  assert.ok(text.endsWith("…"));
+  const head = text.slice(0, -1);
+  assert.ok(whole.startsWith(head));
+  // never half of a character: the beginning is whole graphemes of the whole text
+  const all = graphemes(whole);
+  assert.equal(all.slice(0, graphemes(head).length).join(""), head);
+}
+
+test("a question and a claim longer than a hypothesis holds: cut on whole characters, whole in its note; the people taken all the same", opts, async () => {
+  const w = new World();
+  Object.assign(w.env, clock.env);
+  try {
+    await w.withTree("Lhota");
+    // a family emoji (five code points joined) across the question's limit (300) and a claim's (500); a decomposed
+    // letter at the claim's
+    const start = "Byl Matouš Lhoták otcem Václava? ";
+    const question = `${start}${"x".repeat(296 - [...start].length)}👨‍👩‍👧 žluťoučký kůň 🐎 ${"dlouhý text s diakritikou 🧬📜 ".repeat(15)}konec 🏁`;
+    const claimA = `Matouš je otcem Václava ${"y".repeat(498 - [..."Matouš je otcem Václava "].length)}${"é"}🌳 ${"velmi dlouhá varianta 👍 ".repeat(5)}`;
+    assert.ok([...question].length > 700);
+    // the file splits its long lines (CONC) anywhere, inside an emoji too
+    const split = (tag: string, text: string) => {
+      const cp = [...text];
+      const parts: string[] = [];
+      for (let i = 0; i < cp.length; i += 120) parts.push(cp.slice(i, i + 120).join(""));
+      return [`${tag} ${parts[0]}`, ...parts.slice(1).map((p) => `2 CONC ${p}`)];
+    };
+    const ged = [
+      "0 HEAD", "1 SOUR OTHER", "1 GEDC", "2 VERS 5.5.1", "1 CHAR UTF-8",
+      "0 @I1@ INDI", "1 NAME Václav /Lhoták/", "1 SEX M", "1 REFN P0004",
+      ...split("1 NOTE", `Hypotéza výzkumu H0001 (otevřená) – ${question}`),
+      ...split("2 CONT", `Verze: A – ${claimA}; B – Matouš je jeho strýc`),
+      "2 CONT Možné napojení: Matouš Lhoták",
+      "1 _STROM_EDGE parents", "2 _SCOPE in", "2 _HYPO H0001", "3 _JOIN P0101",
+      "0 @I2@ INDI", "1 NAME Matouš /Lhoták/", "1 SEX M", "1 REFN P0101",
+      "1 NOTE Rodina mimo strom (výzkum): možné napojení na Václav Lhoták, hypotéza H0001",
+      "1 _STROM_ISLAND 1", "2 _HYPO H0001", "3 _JOIN P0004",
+      "0 TRLR",
+    ].join("\n");
+    const file = path.join(w.dir, "dlouha.ged");
+    fs.writeFileSync(file, ged + "\n");
+    const r = await w.ok(["intake", file, "--json"]);
+    const input = r.json.inputs[0];
+    assert.deepEqual(input.hypotheses, ["H0001"]);
+    assert.equal(input.hypothesesSkipped, undefined);
+    assert.equal(Object.keys(await peopleByName(w)).length, 2);
+    const h = await hypothesis(w, "H0001");
+    cutOf(h.question, question.normalize("NFC"), 300);
+    cutOf(h.variants[0].claim, claimA.normalize("NFC"), 500);
+    assert.equal(h.variants[1].claim, "Matouš je jeho strýc");
+    // nothing lost: the whole question and claim in the hypothesis's note
+    const note = h.notes.map((n: { text: string }) => n.text.replace(/^\(\d+\/\d+\) /u, "")).join("");
+    assert.ok(note.includes(question.normalize("NFC").slice(0, 200)));
+    assert.ok(note.replace(/\s+/gu, "").includes(question.normalize("NFC").replace(/\s+/gu, "")));
+    assert.ok(note.replace(/\s+/gu, "").includes(claimA.normalize("NFC").replace(/\s+/gu, "")));
+    assert.deepEqual(await traceNotes(w), []);
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("a note that is not the trace alone stays the person's; a hypothesis that cannot be one is skipped, its note kept", opts, async () => {
+  const w = new World();
+  Object.assign(w.env, clock.env);
+  try {
+    await w.withTree("Lhota");
+    const ged = [
+      "0 HEAD", "1 SOUR OTHER", "1 GEDC", "2 VERS 5.5.1", "1 CHAR UTF-8",
+      "0 @I1@ INDI", "1 NAME Václav /Lhoták/", "1 SEX M", "1 REFN P0004",
+      "1 NOTE Hypotéza výzkumu H0001 (otevřená) – Byl Matouš otcem Václava?",
+      "1 _STROM_EDGE parents", "2 _SCOPE in", "2 _HYPO H0001", "3 _JOIN P0101",
+      "0 @I2@ INDI", "1 NAME Matouš /Lhoták/", "1 SEX M", "1 REFN P0101",
+      // words of its own beside the trace's line: the person's note
+      "1 NOTE Mlynář v Lhotě.", "2 CONT Rodina mimo strom (výzkum): možné napojení na Václav Lhoták, hypotéza H0001",
+      "0 TRLR",
+    ].join("\n");
+    const file = path.join(w.dir, "smisena.ged");
+    fs.writeFileSync(file, ged + "\n");
+    const input = (await w.ok(["intake", file, "--json"])).json.inputs[0];
+    assert.deepEqual(input.hypotheses, ["H0001"]);
+    const who = await peopleByName(w);
+    assert.deepEqual(await traceNotes(w), [`${who["Matouš Lhoták"]}: Mlynář v Lhotě.\nRodina mimo strom (výzkum): možné napojení na Václav Lhoták, hypotéza H0001`]);
+
+    // one no hypothesis can be even cut (a claim of nothing): skipped, its notes stay the people's, the rest taken
+    const tree = Tree.open(w.cwd, w.env);
+    const { parseGedcomText } = await import("../../src/gedcom/parse.ts");
+    const { records } = parseGedcomText(ged);
+    const trace = readTrace(records.filter((x) => x.tag === "INDI"), (n) => n.value);
+    assert.equal(trace.notes.size, 1, "the anchor's note alone is the trace alone");
+    trace.hypotheses.get("H0001")!.variants = [{ label: "A", claim: "" }, { label: "B", claim: "ne" }];
+    // (about Václav alone: not the hypothesis the research has already)
+    const plan = planTrace(tree, trace, { person: () => "P0001", numbered: () => undefined }, "x.ged");
+    assert.deepEqual(plan.make, []);
+    assert.equal(plan.taken.has("H0001"), false);
+    assert.deepEqual(plan.skipped.map((s) => s.id), ["H0001"]);
+    assert.match(plan.skipped[0]!.why, /claim/);
   } finally {
     w.cleanup();
   }
