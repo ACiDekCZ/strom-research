@@ -5,6 +5,19 @@ English · [Čeština](CHANGELOG.cs.md) · [Deutsch](CHANGELOG.de.md) · [Polski
 The changes of each version in short. The full notes and the install lines are on
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases).
 
+## 1.41.0
+
+- **A family tree extended for the research:** `strom export gedcom --person <who> --extended` adds to the person's
+  family tree each family off the tree that an open hypothesis would join to someone of it, whole, with the trace of
+  that join: the hypothesis as a note on both sides (and the marks the Strom app reads); no tasks, waits or working
+  notes. The living are protected as in the rest of the file, in the texts of the hypotheses too.
+- **Open hypotheses taken over:** `strom intake` of a family tree extended for a research — the Strom app's, or one
+  another research exported — brings its open hypotheses as open hypotheses about the people they came in as; a file
+  taken in again makes no second one. A question longer than a hypothesis holds is cut on whole characters, the whole
+  text kept in the hypothesis's note.
+- **Two researches reading at once:** two researches reading the same book on the same day keep each its own reader's
+  folder — one reading no longer clears the other's.
+
 ## 1.40.0
 
 *2026-12-02 · goes with the Strom app 3.35.0.*
