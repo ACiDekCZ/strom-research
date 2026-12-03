@@ -334,6 +334,9 @@ výzkumu mu posílá hlavní okno a co se v okně udělá, provede hlavní okno.
   takže ukáže totéž bez nového načtení. Další dny, starší změny i hledání v celém výzkumu čte hlavní okno ze svého
   mostu a pošle je oknu. Klik na osobu ji ukáže ve stromu v hlavním okně. Okno užší než 440 px ukáže Deník úzký
   jako telefon ([S4.1.9](#S4.1.9)).
+- **Od aplikace 3.35.0:** v okně Přehledu jde i každou sekci otevřít v samostatném okně ([S4.1.12](#S4.1.12)).
+  V hlavičce okna Přehledu je ⧉ s **Pamatovat si toto okno** ([A6.8.5](A6-views.md#A6.8.5)); zapamatované okno
+  Přehledu se po spuštění vrátí na své místo. Přehled otevřený v hlavním okně i v okně otevře i zapamatované sekce.
 - **Platí od:** aplikace 3.28.0; 3.30.0: malý panel vedle okna jen s **Pracuje se**
 
 <!-- zdroj: app:4b1373a7 src/windows/overview-window.ts (research-state bez adresy a tokenu mostu, OVERVIEW_ACTION_IDS, OVERVIEW_ACTIONS_TO_MAIN, 6g) · src/windows/overview-main.ts · src/ui/research-overview-ui.ts OVERVIEW_WINDOW_COLS_MIN 1100, WINDOW_LEFT (working, waiting, directions), overviewMode 'window', overviewWindowButton (jen canOpenWindows, ne sheet), canOpenResearchOverview · index.html html.window-overview (bez ⤡, ×, ⧉, Follow in) · src/windows/window-controls.ts renderMenu (overview: focusOverviewWindow / openInNewWindow) · strings.ts win.overviewHead, overviewOffNote, noResearch, noResearchNote, overviewInWindow, mainClosed · CHANGELOG.cs.md 3.28.0 · spec 079 P3 (K3), ZADANI_DEV §6 · prace/1113-app-okna-prehled (8a7575f0..4387a662) · app:3c2fde77 src/ui/overview-window-view.ts readQueuePage přes akci queue-list do hlavního okna (okno most nevolá) · app:3f9a5ca4 overview-window-view.ts treeVerifyNow (extras.verify), verifyStop → verify-stop, showVerifyBulkDialog → verify-bulk; evidenceHighlightNow (extras.highlight), endEvidenceHighlight → highlight-end, startPersonHighlight quiet · src/ui/research-ui.ts lightsGroup, markOverviewLit (is-lit, aria-current; nic při zavřeném hlavním okně) · research-overview-ui.ts lightsGroup direction (show-in-tree v Teď), changed (showChanged) · research-directions-ui.ts lightsGroup direction (dirShow), direction-found (dirFoundPersons) · strings.ts verify.section, bulkRow, stop, live.showInTree, dirShow, showChanged · spec 079 K3 · prace/1113-app-dorovnani-052-okna (2876d570..27f0bafb) · app:7f307c74 src/overview-columns.ts OVERVIEW_WINDOW_COLS_2 1100, OVERVIEW_WINDOW_COLS_3 1600, OVERVIEW_COLS_HYSTERESIS 24, OVERVIEW_SMALL_COLUMN 0.2, OVERVIEW_COLUMN_MAX 660, partitionContiguous, planOverviewColumns · src/ui/overview-columns-ui.ts (souhrn a pruhy nad sloupci, každý sloupec se posouvá sám, nové rozdělení jen při změně sloupců, sbalení, skrytí, přesunu, Načíst další; lepkavá hlava: pole nebo > 8 řádků; fokus, výběr v poli a oddíl na očích při změně šířky) · e2e/windows-overview-columns.spec.ts · CHANGELOG.cs.md 3.28.0 (e540e4b5) · spec 083 U3 · prace/1113-app-hledani-v-prehledu · 3.30.0: app:965e83f8 src/ui/live-panel-working-only.ts livePanelWorkingOnly (okno Přehledu, isDesktop > 1024 px, ne ukončené), livePanelDrawnSections (jen working), livePanelNothingAtWork · src/ui/research-ui.ts (třída working-only, bez štítků waiting a nových změn, bez samoskládání; overviewWindowOpenChanged, placeLivePanel při přechodu 1024 px; openResearchOverview → focusOverviewWindow) · strings.ts live.nothingAtWork · e2e/windows-overview-panel.spec.ts · CHANGELOG.cs.md 3.30.0 „Panel výzkumu vedle okna Přehledu“ · spec 079 U9 (rozhodnutí 27, 16. 11.) · dirigent:test/vysledek-1116-app-079-panel.md · 3.34.0: app:db4f595a src/ui/research-ui.ts overviewWindowOpenChanged → diaryHandover, diaryViewHandover (extras.diary), src/ui/overview-window-view.ts applyDiaryHandover, applyDiaryViewHandover, setDiaryRemote diary-read · e2e/research-diary.spec.ts „⧉ takes the day…“ · app:28b9dd11 (období a filtry do okna), 258353f8 (hledání v celém výzkumu přes hlavní okno), d1bec16e (log-read), 4a0a3d93 (pod 440 px úzký) · src/ui/research-diary-ui.ts diaryViewHandover (view, toggled, allShown, expanded, lineFilter, kinds, place, person) -->
@@ -446,11 +449,22 @@ výzkumu** jeden blok na každý běh: běh celé fronty i běh každé linie zv
   - další okna stromu ([S4.1.7](#S4.1.7)) sledují tentýž běh jako hlavní okno.
 - **Telefon:** bloky a stavy stejné, bez **Zastavit**, **Dokončit a skončit** a volby sledovaného běhu; pilulka jen
   říká, který běh se sleduje, a označení jsou jen u lidí sledovaného běhu.
+- **Od aplikace 3.35.0** (s výzkumem 1.40.0) má běh místo **Dokončit a skončit** tlačítko **Ukončit hned** („Agent
+  zapíše, co k úkolu našel, a běh skončí“), přímo přes most, bez terminálu, i na zařízení ([S5.12](S5-phone.md#S5.12)):
+  - u pracujícího běhu, běhu, který čeká na prohlížeč archivu nebo stahování, a běhu, který už má zastavit po
+    dokončení úkolu; i jediný běh celé fronty bez bloků;
+  - napřed se zeptá: „Ukončit běh hned?“ – „Rozpracovaný úkol zůstane čekat ve frontě.“ – **Ukončit hned** nebo
+    **Nechat běžet**;
+  - končící běh řekne, na čem skončí: „Zastaví se po dokončení úkolu T0388 (…)“ po **Zastavit**, „Končí hned; úkol
+    T0388 (…) zůstane ve frontě“ po **Ukončit hned**. Běh, který má zastavit po úkolu, jde ještě ukončit hned;
+  - význam jako `strom run stop <run-…> --finish` ([R7.10.2](R7-when-the-agent-works.md#R7.10.2)); se starším
+    výzkumem zůstává **Dokončit a skončit** přes terminál.
 - **Hranice:** se starším výzkumem nebo s jediným během celé fronty je **Teď** jako dřív.
 - **Ovládání:** aplikace: **Přehled výzkumu → Teď**; pilulka **Sleduje se:** ve stromu. Terminál:
   `strom run stop <run-…> [--finish]`.
-- **Platí od:** aplikace 3.31.0 (výzkum 1.36.0)
+- **Platí od:** aplikace 3.31.0 (výzkum 1.36.0); **Ukončit hned** aplikace 3.35.0 (výzkum 1.40.0)
 
+<!-- zdroj: app:a85c48b3 src/ui/research-overview-ui.ts overviewEndNowButton (finishable, finishing+stop), finishRunNow, runEndsOnText · src/research-runs-write.ts · src/research-link.ts run-finish, RUN_FINISH_FEATURE · src/ui/phone-research-ui.ts · strings.ts live.runEndNow, runEndNowHint, runEndNowAsk, runEndNowText, runEndNowKeep, runStopsAfter, runEndsNow · research:fd3172b6 src/core/live.ts POST runs/stop {finish: true} (run.finish) · src/core/liveruns.ts stop, taskText · dirigent:spec/157 K3.3 -->
 <!-- zdroj: 3.32.0: app:f09e9722 src/research-runs-text.ts runsWaitingText (stateAgentsWaitingAny, když některý běh nečeká na limit) · app:4de0835a src/research-runs.ts (run.lines, RUN_ENDED_MS 60 s, orderRuns obecný první a linie v pořadí, runCount, noteEndedRuns jen v paměti) · src/ui/research-overview-ui.ts vykreslení bloku (runStateWorking/Starting/Limit/Archive/Waiting/WaitingUntil/Browser/Download/Finishing/Ended, runBrowserNote, runSkips, runFinishesThen, runEndedText jen limit|error, runAfterStop), overviewRunActions (Ukázat ve stromu; Sledovat tento běh jen ≥ 2 běhy a sledování, ne telefon; Zastavit s run.stop u working|waiting, ne telefon; Dokončit a skončit finish?run= u working a čekání na prohlížeč nebo stahování) · src/ui/live-follow-ui.ts pilulka followRunPill, followRunMenu, followOff · strings.ts live.nowAgents, stateAgents, stateAgentsWaiting, runWhole, run*, followRun* · app:docs/ZADANI_DEV_beh-po-liniich.md §3, §4, §7, Kolo 2 C2 · dirigent:spec/126 K2.1, K2.2, K2.5, prace/1121-app-126-linie, 1122-app-126-kolo2 · research: /status runs[], runsEnded[] (POST runs/stop) -->
 
 <a id="S4.1.9"></a>
@@ -504,8 +518,21 @@ za delší období ([S4.1.10](#S4.1.10)). Data posílá most výzkumu, jako `str
 - **Ovládání:** aplikace: **Přehled výzkumu → Deník**; v malém panelu **Celý deník v přehledu ›**; oddíl jde
   rozbalit, sbalit, skrýt a posunout v **Upravit panel** ([S4.1.2](#S4.1.2)). Terminál: `strom diary`.
 - **Platí od:** aplikace 3.34.0, výzkum 1.39.0
+- **Od aplikace 3.35.0 (domy, výzkum 1.40.0, [R1.11](R1-research-in-brief.md#R1.11)):**
+  - **Co se stalo** má oddíl **Domy**: položky domu nalezené v období pohromadě u domu (nejdřív dům s nejvíc
+    položkami), u každé druh (**číslo domu**, **poloha**, **držitel**, **obyvatel**, **událost**, **stavba**,
+    **mapa**, **jen v badatelně**, **obrázek**, **pomístní jméno**), u události datum před textem a kde se
+    našla; mají-li všechny položky domu stejné místo nálezu, stojí jednou u domu;
+  - **Podle osob** má skupinu **Domy**: položky domu, marná hledání a čekající úkoly sezení o domě a vyprávění
+    o domě; nic z toho nestojí pod **Bez osoby**;
+  - **Sezení** ukáže domy sezení a všechny jeho položky domu, i **nevíme**, **prošlo se** a **ručně**; **Co se
+    stalo** a **Podle osob** jen nalezené. Dům je odkaz na jeho stránku (**Otevřít dům: …**); dům, který strom
+    v seznamu domů nemá: „… není v seznamu domů stromu.“ Kostra obce odkaz nemá;
+  - webová adresa položky (jen http a https) se otevře v novém okně;
+  - bez výzkumu 1.40.0 Deník domy neukazuje, jinak beze změny.
+- **Od aplikace 3.35.0:** otevřený Deník ukáže dnešní práci, jakmile výzkum přes most ohlásí změnu, i bez sledování.
 
-<!-- zdroj: app:1bbfeb5c, db4f595a src/research-diary.ts (DIARY_FEATURE diary, diaryOffered: features, ne ended, ne lostSince, ne agentless, ne inShowcase; diaryDayLabel; noteDiaryLive DIARY_REFRESH_MS 800) · src/ui/research-diary-ui.ts (DIARY_SESSIONS_SHOWN 10, DIARY_SEARCHES_SHOWN 5, LOADING_SHOWN_MS 150, sessionWhat, sessionState, sessionSpan, diaryCountsText, openByDefault, cena topPrefs month.price a ne sheet, Otevřít úkol researchLinkMark('task') ne sheet, diaryWho notInTree) · app:3801a9c2 jeden oddíl Deník (sections.changes → appendOverviewDiarySection jen !fromTree; bez diaryOffered jen Změny; přepínač pohledů segment, šipky/Home/End; Sezení bez vět dne; Změny = Průběh) · src/research-overview-source.ts afterTurnOnKeys (BRIDGE_ONLY_SECTIONS changes) · app:48420a42, a58d8078 src/research-diary-found.ts diaryFound, appendDiaryFound (Nalezeno, Nové osoby, Doplněno u známých osob, Prameny, Vyprávění, Marně se hledalo 2×, Čeká se, Dál, nothingNew + toSessions; seznamy 12/10, údaje 6/5) · app:95755781 appendDiaryByPerson (Osoby, Bez osoby, pořadí, 10 osob, 5 položek; Sezení po dnech) · app:239481ab where z mostu, partneři, awaits, sources/stories ze sezení · app:78a47820 datum údaje v jazyce aplikace · app:9e11b5d3 · app:4a0a3d93, 42f0ef11, affc8741 úzké rozvržení (NARROW_WINDOW 440, telefon list), e2e/research-diary-phone.spec.ts · strings.ts live.diary.*, live.olderInResearch, live.showChanged, live.afterTurnOn · research:6d54d6b5, 04be7cd0 src/core/live.ts GET diary, AGENT_FEATURES diary · e2e/research-diary*.spec.ts · CHANGELOG.cs.md 3.34.0 „Deník výzkumu“ · dirigent:spec/142 příběhy 5 a 6 -->
+<!-- zdroj: app:1bbfeb5c, db4f595a src/research-diary.ts (DIARY_FEATURE diary, diaryOffered: features, ne ended, ne lostSince, ne agentless, ne inShowcase; diaryDayLabel; noteDiaryLive DIARY_REFRESH_MS 800) · src/ui/research-diary-ui.ts (DIARY_SESSIONS_SHOWN 10, DIARY_SEARCHES_SHOWN 5, LOADING_SHOWN_MS 150, sessionWhat, sessionState, sessionSpan, diaryCountsText, openByDefault, cena topPrefs month.price a ne sheet, Otevřít úkol researchLinkMark('task') ne sheet, diaryWho notInTree) · app:3801a9c2 jeden oddíl Deník (sections.changes → appendOverviewDiarySection jen !fromTree; bez diaryOffered jen Změny; přepínač pohledů segment, šipky/Home/End; Sezení bez vět dne; Změny = Průběh) · src/research-overview-source.ts afterTurnOnKeys (BRIDGE_ONLY_SECTIONS changes) · app:48420a42, a58d8078 src/research-diary-found.ts diaryFound, appendDiaryFound (Nalezeno, Nové osoby, Doplněno u známých osob, Prameny, Vyprávění, Marně se hledalo 2×, Čeká se, Dál, nothingNew + toSessions; seznamy 12/10, údaje 6/5) · app:95755781 appendDiaryByPerson (Osoby, Bez osoby, pořadí, 10 osob, 5 položek; Sezení po dnech) · app:239481ab where z mostu, partneři, awaits, sources/stories ze sezení · app:78a47820 datum údaje v jazyce aplikace · app:9e11b5d3 · app:4a0a3d93, 42f0ef11, affc8741 úzké rozvržení (NARROW_WINDOW 440, telefon list), e2e/research-diary-phone.spec.ts · strings.ts live.diary.*, live.olderInResearch, live.showChanged, live.afterTurnOn · research:6d54d6b5, 04be7cd0 src/core/live.ts GET diary, AGENT_FEATURES diary · e2e/research-diary*.spec.ts · CHANGELOG.cs.md 3.34.0 „Deník výzkumu“ · dirigent:spec/142 příběhy 5 a 6 · 3.35.0: app:d02fbce4, 89b28bff src/research-diary-found.ts, src/research-diary.ts, src/ui/research-diary-ui.ts (diary.houses, kind.houses, housesHead, houseKind, houseOpen, houseMissing; Co se stalo a Podle osob jen nalezené, Sezení vše; adresa ↗ v novém okně jen http/https; kostra obce bez odkazu) · 548a4b2e (dnešek znovu po změně přes most i bez sledování) · CHANGELOG.cs.md 3.35.0 · dirigent:spec/145 T11 -->
 
 <a id="S4.1.10"></a>
 ### S4.1.10 Deník: období a filtry
@@ -534,8 +561,8 @@ když období nekončí dneškem. Filtry pod ním zúží každý ze čtyř pohl
   výzkum jich dává posledních 500.“
 - **Filtry:**
   - linie: čipy **Vše** a linií s počty (**Deník podle linie**), jen když jsou aspoň dvě;
-  - druh: **Osoby**, **Prameny**, **Vyprávění**, **Marně**, **Čeká se** s počty; zapnout jde víc najednou, druh
-    bez ničeho je čárkovaný;
+  - druh: **Osoby**, **Domy** (od aplikace 3.35.0, výzkum 1.40.0), **Prameny**, **Vyprávění**, **Marně**,
+    **Čeká se** s počty; zapnout jde víc najednou, druh bez ničeho je čárkovaný;
   - **Archiv nebo místo ▾**: nabídka **Archivy**, **Knihy** a **Místa** (v každé nejvýš 30), nad 12 položek
     **Hledat v seznamu** (jen v názvech);
   - osoba: nabídka jména (pravé tlačítko, dlouhý stisk, Shift+F10, klávesa Menu) má **Ukázat ve stromu** a **Jen
@@ -557,16 +584,16 @@ Deník jde prohledat v ukázaném období i v celém výzkumu. Pohled, se který
   Shody označí, počet řekne „Nalezeno n z m“. Nic: „Za … nic pro „…“.“ s **Hledat v celém výzkumu** a **Zrušit
   hledání**.
 - **V celém výzkumu:**
-  - s výzkumem, který hledání nabízí ([R1.11](R1-research-in-brief.md#R1.11)): **V celém výzkumu** · N, řádek
-    s druhem (osoba, údaj, hledání, úkol) a textem; klik otevře ten den se stejným hledáním. Nejvýš 50
-    nejnovějších („Ukázáno nejnovějších 50, shod bylo víc.“). Nový text se hledá znovu po 0,6 s bez psaní; text
-    mimo pravidlo: „V celém výzkumu se hledá text o 1–200 znacích s písmenem nebo číslicí.“;
+  - s výzkumem, který hledání nabízí ([R1.11](R1-research-in-brief.md#R1.11)): **V celém výzkumu** · N, řádek s druhem
+    (osoba, údaj, hledání, úkol, od aplikace 3.35.0 i dům) a textem; klik otevře ten den se stejným hledáním. Nejvýš 50
+    nejnovějších („Ukázáno nejnovějších 50, shod bylo víc.“). Nový text se hledá znovu po 0,6 s bez psaní; text mimo
+    pravidlo: „V celém výzkumu se hledá text o 1–200 znacích s písmenem nebo číslicí.“;
   - jinak **Hledat jméno v celém výzkumu**: **Jména v celém výzkumu**, nejvýš 8 osob, s poznámkou „Jen jména osob
     (nejvýš 8); hledání v údajích, knihách a úkolech celého výzkumu zatím není.“;
   - nic: „Ani v celém výzkumu nic pro „…“.“ Okno Přehledu nechá hledat hlavní okno ([S4.1.6](#S4.1.6)).
 - **Výchozí pohled:**
   - bez volby **Co se stalo**, **Den**, bez filtrů;
-  - **Nastavit jako výchozí** (jen když ukázaný pohled výchozí není) a **Obnovit výchozí** (jen když je uložený
+  - **Nastavit jako výchozí** (jen když ukázaný pohled výchozí není) a **Vrátit výchozí** (jen když je uložený
     jiný než výchozí aplikace) jsou v nabídce období i v ⋯ oddílu. Tam stojí „Výchozí: …“ nebo „Zobrazený pohled je
     výchozí: …“;
   - uložení oznámí „Výchozí pohled deníku uložen“ s **Vrátit** na 6 s;
@@ -578,7 +605,43 @@ Deník jde prohledat v ukázaném období i v celém výzkumu. Pohled, se který
 - **Ovládání:** aplikace: **Přehled výzkumu → Deník**, pole hledání; nabídka období a ⋯ oddílu.
 - **Platí od:** aplikace 3.34.0 (hledání v celém výzkumu s výzkumem 1.39.0)
 
-<!-- zdroj: app:258353f8, e16d0ea5 src/research-diary-search.ts (askWholeSearch, WHOLE_SEARCH_PAUSE_MS 600, wholeQueryOk, diary.search, jinak people.search nejvýš 8, 400 diary.q) · src/ui/research-diary-ui.ts (noteDiarySearch tokenize, diaryHit, markDiaryHits, viewRows → live.sectionSearchFound) · strings.ts live.diary.searchPlaceholder, searchClose, searchNone, searchWhole, searchWholeNames, searchWholeHead, searchWholeNote, searchWholeFound, searchWholeMore, searchWholeNone, searchWholeLoading, searchWholeBad, matchKind, matchOpen · app:4c12716c src/ui/diary-default.ts (APP_DIARY_DEFAULT found/day/bez filtrů, diaryDefault check line/person, setDiaryDefaultForTree), src/ui/live-section-prefs.ts záznam v3 d, resetLiveSections · strings.ts live.diary.setDefault, restoreDefault, defaultIs, defaultShown, defaultSaved, periodLastDays · src/ui/research-diary-ui.ts showToast(defaultSaved, 6000) · e2e/research-diary-search.spec.ts, e2e/research-diary-default.spec.ts · research:c696ed2e src/core/diarysearch.ts DIARY_SEARCH_MAX 50 · CHANGELOG.cs.md 3.34.0 · dirigent:spec/142 §21, §22 -->
+<!-- zdroj: app:258353f8, e16d0ea5 src/research-diary-search.ts (askWholeSearch, WHOLE_SEARCH_PAUSE_MS 600, wholeQueryOk, diary.search, jinak people.search nejvýš 8, 400 diary.q) · src/ui/research-diary-ui.ts (noteDiarySearch tokenize, diaryHit, markDiaryHits, viewRows → live.sectionSearchFound) · strings.ts live.diary.searchPlaceholder, searchClose, searchNone, searchWhole, searchWholeNames, searchWholeHead, searchWholeNote, searchWholeFound, searchWholeMore, searchWholeNone, searchWholeLoading, searchWholeBad, matchKind, matchOpen · app:4c12716c src/ui/diary-default.ts (APP_DIARY_DEFAULT found/day/bez filtrů, diaryDefault check line/person, setDiaryDefaultForTree), src/ui/live-section-prefs.ts záznam v3 d, resetLiveSections · strings.ts live.diary.setDefault, restoreDefault, defaultIs, defaultShown, defaultSaved, periodLastDays · src/ui/research-diary-ui.ts showToast(defaultSaved, 6000) · e2e/research-diary-search.spec.ts, e2e/research-diary-default.spec.ts · research:c696ed2e src/core/diarysearch.ts DIARY_SEARCH_MAX 50 · CHANGELOG.cs.md 3.34.0 · dirigent:spec/142 §21, §22 · 3.35.0: app:d02fbce4 src/research-diary-search.ts, strings.ts matchKind.house -->
+
+<a id="S4.1.12"></a>
+### S4.1.12 Sekce Přehledu v samostatném okně
+
+Na počítači jde každou sekci Přehledu výzkumu kromě souhrnu nahoře otevřít samostatně v okně, třeba **Deník** nebo
+**Čeká na vyřízení** vedle stromu. Okno sekce jen ukazuje jako okno celého Přehledu ([S4.1.6](#S4.1.6)): stav mu
+posílá hlavní okno a co se v okně udělá, provede hlavní okno. S mostem výzkumu okno nemluví a nic nezapisuje.
+
+- **Kde to jde:** ⧉ **Otevřít v okně** v záhlaví sekce (před ?) a stejná položka v nabídce sekce, u sekcí **Teď**,
+  **Čeká na vyřízení**, **Deník**, **Fronta**, **Linie** a **Co ví výzkum**. V Přehledu v hlavním okně i v okně
+  Přehledu, se sledováním i bez něj, za stejných podmínek jako okno Přehledu (počítač, okno širší než 640 px).
+- **Okno sekce:** nahoře název sekce s jejím počtem a pod ním „{strom} · Přehled výzkumu · {výzkum}“, vpravo shrnutí
+  a čipy sekce, ⧉ (**Pamatovat si toto okno**, [A6.8.5](A6-views.md#A6.8.5)) a ?. Bez souhrnu Přehledu,
+  sledování a ⋯. Sekce je vždy rozbalená, i když je v **Upravit panel**
+  ([S4.1.2](#S4.1.2)) sbalená nebo skrytá. Prázdná sekce to řekne
+  („Ve frontě nic není.“, „Zatím žádný rozpor, hypotéza ani dům.“).
+- **Akce a data:** jako v okně Přehledu: **Deník** si při otevření odnese den a pohled, další dny a stránky **Fronty**
+  i hledání čte hlavní okno ze svého mostu.
+- **Na místě sekce** v Přehledu (v hlavním okně i v okně Přehledu) zůstane řádek „{sekce} je v samostatném okně · klik
+  ho přenese do popředí“. Sekce, která se mezitím skryje, řádek nemá; okno zůstane.
+- **Jedno okno na sekci:** druhé ⧉ u téže sekce i klik na řádek okno jen přenesou do popředí. Různé sekce můžou být
+  v oknech najednou.
+- **Zavření okna** vrátí sekci na její místo v Přehledu (chvíli se rozsvítí) s jejím stavem.
+- **Velikost a místo:** 480 × 800 px vedle okna, ze kterého se otevřelo, každé další o 32 px posunuté; nebo místo, kde
+  okno téže sekce na tomto zařízení naposledy zavřené stálo, když celé leží na obrazovce. Zapamatované okno sekce
+  ([A6.8.5](A6-views.md#A6.8.5)) se otevře na zapamatovaném místě a vrátí se s Přehledem výzkumu i po spuštění.
+- **Hlavní okno:** obnovení (F5) a zavření se chovají jako u okna Přehledu: po obnovení okna sekcí zůstanou a znovu
+  dostanou stav; po zavření ukážou poslední stav s **Otevřít Strom** ([A6.8.2](A6-views.md#A6.8.2)). Okno, které
+  prohlížeč zablokoval, aplikace ohlásí s **Zkusit znovu**.
+- **Hranice:** malý panel výzkumu, telefon a tablet sekce do okna nenabízejí. Souhrn nahoře (stav, posledních 24 h,
+  tento měsíc) do okna nejde. Skrytá sekce se do okna neotevře.
+- **Ovládání:** aplikace: Přehled výzkumu → záhlaví sekce → ⧉ **Otevřít v okně**, nebo nabídka sekce → **Otevřít
+  v okně**; řádek „… je v samostatném okně“.
+- **Platí od:** aplikace 3.35.0
+
+<!-- zdroj: app:90fa00df, 16ce8c3a src/ui/research-overview-ui.ts (windowsHere: ne sheet, ne okno sekce, canOpenWindows; sectionAwayRow, overviewSectionHead, appendEmptySection) · src/ui/live-section-edit-ui.ts (položka Otevřít v okně v nabídce sekce) · src/ui/live-section-edit.ts sectionTitle overview · src/windows/overview-window.ts openSectionWindow, focusSectionWindow, sectionWindowsOpen · src/windows/overview-main.ts sectionWindowKeys, sectionsChanged · src/windows/section-window-place.ts SECTION_WINDOW_SIZE 480 × 800, SECTION_BOUNDS_KEY · strings.ts win.sectionOpen, sectionAway, sectionWindowTitle, sectionHeadSub, live.queueEmptyWindow, knowsEmptyWindow · e2e/windows-section.spec.ts · CHANGELOG.cs.md 3.35.0 „Přehled výzkumu“ · dirigent:spec/161 K1.1–K1.8, P2 · prace/1202-app-161-sekce-okno -->
 
 <a id="S4.2"></a>
 ## S4.2 Fronta v aplikaci
@@ -595,6 +658,14 @@ fronta zůstává ve výzkumu.
     **Pomáhá linii, jak uvádí agent**). Pravidla jsou v [R2.3](R2-lines-and-queue.md#R2.3).
   - Menu úkolu **Možnosti úkolu**: **Odložit** a **Vzdát**; u odloženého úkolu **Vrátit**. Každá z nich otevře
     terminál výzkumu a tam se potvrzuje ([S4.5](#S4.5)).
+  - **Od aplikace 3.35.0** (s výzkumem 1.40.0) zapíšou **Odložit**, **Vzdát** a **Vrátit** úkol přímo přes most, bez
+    terminálu, i na zařízení ([S5.12](S5-phone.md#S5.12)); stejně jako `strom task park`, `drop` a `wake`, s důvodem
+    v jazyce výzkumu, odložení bez data ([R6.7.2](R6-awaiting-action.md#R6.7.2)). Pak oznámení **Odloženo**,
+    **Vyřazeno z fronty** nebo **Zpět ve frontě** s **Zpět** (vrátí, nebo zase odloží). Odmítnutí řekne u úkolu:
+    „Na úkolu agent právě pracuje, odložit ani vyřadit ho nejde, dokud neskončí.“, „Úkol už není tam, kde byl;
+    fronta ukazuje, jak je teď.“, nebo u úkolu odloženého kvůli rozhodnutí o archivu „Odloženo kvůli rozhodnutí
+    o archivu: vrátí se tím rozhodnutím, na počítači s výzkumem.“ Úkol, který čeká na odpověď člověka, se vrací
+    odpovědí v **Co čeká**.
 - **Ovládání:** aplikace: panel, oddíl **Na řadě**; **Přehled výzkumu**, oddíl **Fronta**; u úkolu **⋯**.
 - **Platí od:** aplikace 3.5.0. Poznámky u úkolů mimo linie od 3.21.0 (výzkum 1.25.0).
 - **Od aplikace 3.22.0:** s výzkumem 1.26.0 má každý úkol řádek, proč stojí, kde stojí
@@ -626,6 +697,7 @@ fronta zůstává ve výzkumu.
   fronta ji přeskakuje.“ Práce mimo linie, větve a dějiny zůstávají běhu celé fronty.
   Na telefonu je **Fronta** stejná.
 
+<!-- zdroj: app:a85c48b3 src/ui/research-offline-ui.ts changeTaskState, taskStateRefusedText (queue.doing, queue.state, queue.none, queue.permission), taskStateOffered · src/research-directions-write.ts QUEUE_STATE_FEATURE · strings.ts live.taskStateToast, taskStateDoing, taskStateWas, taskStatePermission, dirUndo · research:fd3172b6 src/core/live.ts queueWrite {do: park|drop|wake} · dirigent:spec/157 K1.4 -->
 <!-- zdroj: app:v3.21.2 src/ui/research-ui.ts:308 queueNoteText, :3373 appendQueueSection · research-overview-ui.ts:311 (20) · strings.ts research.queue, research.park/drop/wake, research.queueMore, research.queueOffLast, research.queueOffNever, research.queueHelps · HEAD src/research-queue-pages.ts:19 QUEUE_PAGE, :28 QUEUE_ROWS_CAP · src/ui/research-ui.ts:3884 taskDoNext/taskDoLast · strings.ts live.taskDoing, live.queueLoadMore, live.queueCapNote, live.branchQueueChip, live.branchQueueChipClear · 3.27.0: app 2ee3718d (queue[].kind ze /status i ze stránek fronty, jiná hodnota zahozena) strings.ts live.queueKind · research 5f48cdaf src/core/queue.ts RUN_TURNS, runOrder (most /status queue[], GET /queue, menu před strom run), kind story|history · 3.28.0: app 4ad34832 src/ui/research-ui.ts appendQueueSection (counted: queueTitleCount místo summary, když je pole nebo akce záhlaví) · spec 052 · 3.31.0 spec 127: app:f89b5166 src/research-holds.ts heldByText, archiveHeldText, queueHoldText (linie vynechána), src/ui/research-ui.ts queueHoldNote · strings.ts live.heldByTask, archiveHeld, archiveHolderOther, archiveHolderFetch, archiveHolderOwn, archiveHolderSession, archiveHeldWaiting · app:docs/ZADANI_VYZKUM_rezervace.md Odpověď aplikace -->
 
 <a id="S4.2.1"></a>
@@ -1202,6 +1274,10 @@ složky knihy čte agent z disku, rychleji a levněji. Nic na ně nečeká, a pr
     odloženo), **Složka**, **Přístup**;
   - knihy nad rámec seznamu jen počtem: „a dalších N knih je ve výzkumu“ (celý seznam v terminálu,
     `strom task books`).
+  - **od aplikace 3.35.0** řádek knihy řekne, jak ji stáhnout: „Stažení: celá kniha najednou · ZIP · po přihlášení“
+    nebo „Stažení: po snímcích“ ([R6.8.1](R6-awaiting-action.md#R6.8.1)). Podrobnosti mají u archivu, který celou
+    knihu nabízí, řádek **Celá kniha**: „je ke stažení“ / „není ke stažení“, s „(podle podmínek archivu)“, když
+    člověk nic nenastavil, a **Nastavení…**, které otevře skupinu **Knihy** ([S4.4.6](#S4.4.6)).
 - **Hranice:**
   - jen s čipem druhu **Vše** a **Snímky**; s hledáním jen knihy, jejichž název nebo archiv odpovídá;
   - prázdný pododdíl se neukáže. Ukáže se i tehdy, když nic nečeká (pod prázdným oddílem);
@@ -1229,12 +1305,30 @@ do výzkumu, takže platí stejně jako v terminálu.
 - **Zápis:** hned po změně „Ukládá se do výzkumu…“, pak „Výzkum potvrdil. Platí i pro změny v terminálu.“
   Zaneprázdněný výzkum: „Výzkum je teď zaneprázdněný, nic se nezměnilo.“ a **Zkusit znovu**. Bez mostu je skupina
   ztlumená. Změna z terminálu dialog překreslí, ale ne pole, do kterého se právě píše.
+- **Celá kniha ke stažení** (od aplikace 3.35.0 s výzkumem 1.40.0): u každého archivu, jehož podmínky celou
+  knihu najednou nabízejí ([R6.8.5](R6-awaiting-action.md#R6.8.5)), volba **Je** | **Není** | **Podle podmínek
+  archivu**. Popis: „Podle podmínek archivu jde celou knihu stáhnout najednou. Když to účet u archivu ještě neumí,
+  „Není“ přepne návod u jeho knih na stažení po snímcích. Platí pro všechny knihy archivu na tomto počítači.“
+  - pod volbou podmínky archivu („Archiv nabízí celou knihu najednou (jeden soubor ZIP, po přihlášení).“) a kdy
+    a kde se volba nastavila („Nastaveno {datum} v aplikaci.“ nebo „v terminálu“);
+  - zapisuje se jen volbou člověka (klik, nebo šipky uvnitř volby);
+  - když čekající úkoly archivu říkají opačný způsob stažení: „2 čekající úkoly archivu říkají opačný způsob
+    stažení.“ a **Opravit úkoly archivu (2)**. Otevře náhled **Co se změní · 2 úkoly** se sloupci **Teď** a **Po
+    opravě** („celá kniha najednou“ nebo „po snímcích: …“), úkoly, které zůstanou, jak jsou, zvlášť (**Co
+    zůstane**), a větou „Původní text úkolu zůstane pod novým řádkem; opravu jde vrátit.“ **Opravit (2)** zapíše
+    („Opraveno: 2 úkoly“); když se úkoly mezitím změnily, náhled se načte znovu a řekne to. Pak **Vrátit opravu
+    (N)** („Oprava je vrácená.“; úkol, který se od opravy změnil, zůstane, jak je);
+  - Escape nebo **Zrušit** náhled zavře bez zápisu; během „Ukládá se do výzkumu…“ jsou tlačítka nedostupná;
+  - jen na počítači s výzkumem: zařízení přepínač ani opravu nemá.
 - **Hranice:** jen s výzkumem, který knihy posílá; ne u Archivu Stromu ani u výzkumu, který čeká na agenta. Když se
-  výzkum mezitím přepne na Archiv Stromu, skupina zmizí.
+  výzkum mezitím přepne na Archiv Stromu, skupina zmizí. **Celá kniha ke stažení** jen s výzkumem, který přepínač
+  zná; jinak se nic nového neukáže.
 - **Ovládání:** aplikace: **Výzkum → Další → Výzkum u tohoto stromu… → Knihy**, nebo **Nastavení…**
-  v **Urychlit stažením** ([S4.4.5](#S4.4.5)). Terminál: [R6.8.3](R6-awaiting-action.md#R6.8.3).
-- **Platí od:** výzkum 1.35.0, aplikace 3.30.0
+  v **Urychlit stažením** ([S4.4.5](#S4.4.5)). Terminál: [R6.8.3](R6-awaiting-action.md#R6.8.3),
+  [R6.8.5](R6-awaiting-action.md#R6.8.5).
+- **Platí od:** výzkum 1.35.0, aplikace 3.30.0; **Celá kniha ke stažení** výzkum 1.40.0, aplikace 3.35.0
 
+<!-- zdroj: app:d3347e3f, 9e638576 src/ui/research-tree-settings-ui.ts (Celá kniha ke stažení, náhled opravy, Escape/Zrušit, razítko, Vrátit opravu), src/ui/books-setting-view.ts (segment, šipky), src/research-link.ts POST books/whole, books/fix, src/history-bridge.ts (books/whole a books/fix jen počítač), src/ui/research-overview-ui.ts (Stažení: …, Celá kniha) · strings.ts researchTree.whole.* (title, desc, yes, no, byTerms, terms, own, fixHint, fix, undo, changes, toWhole, toImages, now, after, remains, note, confirm, fixed, undone, undoChanged, changed), live.books.get, detailWhole, wholeHave · CHANGELOG.cs.md 3.35.0 „Celá kniha archivu“ -->
 <!-- zdroj: app:224a1358 src/ui/books-setting-view.ts (pole, (výchozí), Vrátit výchozí, přepínač) · src/ui/research-tree-settings-ui.ts showResearchTreeSettings group books, booksBody, překreslení mimo fokus · src/research-link.ts booksSettings, POST books (400 books.body, 409 directions.archive → skupina zmizí, 503 research.busy) · strings.ts researchTree.booksGroup, booksSum, minTasks*, sameBook*, resetDefault, booksOk, booksBusyErr, booksRetry · research:b1749433 src/core/live.ts POST /books · ZADANI_DEV_knihy-ukolu.md §4 -->
 
 <a id="S4.4.7"></a>

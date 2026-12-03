@@ -6,6 +6,8 @@ Strom 3.21.2 a výzkum 1.25.2; změny z novější verze mají u sebe její čí
 Od výzkumu 1.38.0 a aplikace 3.33.0 otevře zařízení výzkum v aplikaci Strom, kterou mu pošle počítač s výzkumem
 ([S5.8](#S5.8)–[S5.17](#S5.17)). Pravidla S5.1–S5.7 popisují propojení a stránku telefonu **Výzkum Strom**; ta
 zůstává pro telefony spárované dřív a pro počítač s vypnutými zařízeními ([S5.9](#S5.9)).
+Od výzkumu 1.40.0 telefon spárovaný stránkou na počítači se zapnutými zařízeními jen odešle fotky, které ještě drží,
+a řekne, že se teď připojuje přes aplikaci Strom ([S5.3](#S5.3)).
 
 <a id="S5.1"></a>
 ## S5.1 Propojení s telefonem patří počítači a zapíná ho jen člověk
@@ -74,7 +76,13 @@ Pořadí částí: **Teď** (zda a od kdy se pracuje), **Nálezy**, **Posledníc
 - **Platí od:** výzkum 1.18.0; Archiv Stromu 1.20.0; stránka v polštině 1.25.0
 - **Od výzkumu 1.38.0:** stránku dostanou telefony spárované dřív a s `devices.mode off` všechny telefony
   ([S5.9](#S5.9)); telefon spárovaný s aplikací Strom má místo ní obrazovku **Výzkum** ([S5.11](#S5.11)).
+- **Od výzkumu 1.40.0:** na počítači se zapnutými zařízeními ukáže stránka telefonu spárovaného dřív jen kartu
+  **Telefon se teď připojuje přes aplikaci Strom**. Fotky, které telefon ještě drží, odešle („Z telefonu se ještě
+  odesílají 2 fotky. Nové fotky jdou po novém spárování přes aplikaci Strom.“), nové už nebere (tlačítka fotek
+  zmizí). Když nic nečeká: „Nic tu už nečeká. Nové spárování: na počítači v aplikaci Strom Výzkum → Další → Připojit
+  zařízení, pak QR kód načíst tímto telefonem.“ S vypnutými zařízeními (`devices.mode off`) je stránka jako dřív.
 
+<!-- zdroj: research:fd3172b6 src/core/phone.ts phonePage (moved.* jen se zapnutými zařízeními, {item} = Připojit zařízení) · assets/phone/phone.js MOVED (movedCard, unsent, tlačítka fotek skrytá) · assets/lang/cs.json ui.phone.page.moved.title, moved.sending, moved.done · dirigent:spec/094 K3.10, U20, spec/157 -->
 <!-- zdroj: research:src/core/phone-send.ts state, log LOG_PHONE, waiting WAITING_SHOWN · src/core/phone-finds.ts FINDS_BACK_DAYS · src/core/phone-watch.ts · assets/phone/phone.js (v1.25.2) · assets/lang/cs.json ui.phone.page.* -->
 
 <a id="S5.3.1"></a>
@@ -320,7 +328,21 @@ počítači s výzkumem.“).
     co už je rozhodnuté jinde, výzkum odmítne.
 - **Ovládání:** zařízení: akce výzkumu jako na počítači; odmítnutá akce ukáže „Jen na počítači s výzkumem.“
 - **Platí od:** výzkum 1.38.0, aplikace 3.33.0
+- **Od výzkumu 1.40.0 (aplikace 3.35.0)** jde ze zařízení i:
+  - domy: seznam domů a stránka domu, žádost o historii domu, potvrzení nebo slovo člověka k domu, vzpomínka nebo
+    soubory k domu, vyprávění domu ([S10](S10-houses.md)); hledání historie domu a rozhovor o něm spustí agenta
+    v terminálu na počítači ([S5.13](#S5.13)). Zapnout nebo vypnout historii domů samu je nastavení, jen na počítači;
+  - úkol odložit, vzdát a vrátit ([S4.2](S4-research-from-the-app.md#S4.2)); úkol odložený kvůli rozhodnutí
+    o archivu vrátí jen to rozhodnutí na počítači;
+  - běh ukončit hned (**Ukončit hned**, [S4.1.8](S4-research-from-the-app.md#S4.1.8)).
 
+  Nastavení výzkumu a co rozhoduje jen počítač zařízení dál nemá a aplikace je na něm neukáže. Zatím jen na počítači
+  zůstává i: soubor nebo snímky knihy jako odpověď v **Co čeká**, převzetí souboru výzkumu nebo ponechání vlastního,
+  oprava nálezu kontroly stromu z **Co čeká**, odložený soubor knihy, režim větve mimo linie, historie místa, čtení
+  dokumentu agentem a soubor stromu poslaný do výzkumu přímo. Se starším výzkumem se nic z toho na zařízení
+  neukáže.
+
+<!-- zdroj: research:fd3172b6 src/core/device-allow.ts (houses request/confirm/material/story, POST houses = houses.auto odmítnuto; queue; runs/stop {finish}) · src/core/live.ts device.houses, queue.state, run.finish · app:a85c48b3 src/research-link.ts DEVICE_ALLOWS (houses-read … house-story s device.houses, run-finish, queue-state; houses-auto, offline-tree, waiting-file, waiting-import, waiting-fix, book-aside, branch-mode, history-place, media-send, read-document false) · src/house-bridge.ts · CHANGELOG.cs.md 3.35.0 „Zařízení“ · dirigent:spec/157 K1.1–K1.4, K2.2, K2.3, K3.3 -->
 <!-- zdroj: research:1.38.0 src/core/device-allow.ts (allowlist, 403 device.computer-only) · src/core/device-gateway.ts conflict.decide, hypothesis.decide · src/core/phrases.ts device.decided · app:3.33.0 src/research-link.ts DEVICE_ALLOWS · src/ui/device-mode-ui.ts · strings.ts device.onlyComputer, device.onlyComputerAll, device.notHere · dirigent:spec/094 K3.5 -->
 
 <a id="S5.13"></a>
@@ -407,6 +429,13 @@ Aplikaci Strom pro zařízení stahuje počítač s výzkumem a posílá ji zař
 jednou za 24 h a hned, když aplikace na počítači ohlásí novější verzi. Otevřená stránka na zařízení se sama
 nepřenačte: novou verzi ukáže až po obnovení stránky nebo novém otevření.
 
+- **Od výzkumu 1.40.0:** kopie se obnoví hned, jak vyjde nová aplikace Strom, ne až jednou za den:
+  - novější verzi stačí, že je aplikace na počítači otevřená a připojená k výzkumu (není třeba otevřít
+    **Zařízení**). Výzkum ji vezme jen od aplikace Strom a jen vyšší, než zná; starší otevřené okno nic nezmění;
+  - kopii obnoví i hned po aktualizaci výzkumu (nový start mostu se webu zeptá hned, nejvýš jednou za 5 minut);
+  - se zařízeními vypnutými se nic nestáhne; most se k ohlášené verzi vrátí za minutu, takže po zapnutí zařízení
+    kopii obnoví.
+
 - **Hranice:**
   - kopie je z webu, ze kterého běží aplikace na počítači (stromapp.info); po chybě se zkouší znovu za hodinu;
     dokud web dává starší verzi, než hlásí aplikace na počítači, nejvýš jednou za 5 minut;
@@ -419,7 +448,7 @@ nepřenačte: novou verzi ukáže až po obnovení stránky nebo novém otevřen
 - **Ovládání:** zařízení: obnovit stránku v prohlížeči, nebo ji zavřít a znovu otevřít.
 - **Platí od:** výzkum 1.38.0, aplikace 3.33.0
 
-<!-- zdroj: research:1.38.0 src/core/deviceapp.ts DEVICE_APP_EVERY_MS, DEVICE_APP_RETRY_MS, DEVICE_APP_BEHIND_MS, noteDeviceAppSource, serveApp (no-cache, ETag) · src/core/stromapp.ts APP_DEVICE_MODE · src/core/tidy.ts (2 verze) · src/core/device-gateway.ts PREPARING · app:3.33.0 src/pwa.ts appModeFor (embedded bez service workeru) · src/device/gateway-client.ts X-Strom-App-Version · strings.ts device.homeNote -->
+<!-- zdroj: research:1.40.0 45d1864a, 91ea7e4e src/core/deviceapp.ts noteDeviceAppVersion (origin aplikace, isAppVersion, jen vyšší; appSaid až po zápisu a se zapnutými zařízeními, jinak znovu za minutu), ensureDeviceApp start (ETag, DEVICE_APP_BEHIND_MS) · CHANGELOG.cs.md 1.40.0 Zařízení jako počítač · research:1.38.0 src/core/deviceapp.ts DEVICE_APP_EVERY_MS, DEVICE_APP_RETRY_MS, DEVICE_APP_BEHIND_MS, noteDeviceAppSource, serveApp (no-cache, ETag) · src/core/stromapp.ts APP_DEVICE_MODE · src/core/tidy.ts (2 verze) · src/core/device-gateway.ts PREPARING · app:3.33.0 src/pwa.ts appModeFor (embedded bez service workeru) · src/device/gateway-client.ts X-Strom-App-Version · strings.ts device.homeNote -->
 
 <a id="S5.17"></a>
 ## S5.17 Vše zůstává v domácí síti a je šifrované

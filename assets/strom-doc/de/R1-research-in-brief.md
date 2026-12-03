@@ -136,11 +136,19 @@ Begriffsverzeichnis und im Text.
   - funktioniert auch außerhalb der Forschung und im Strom-Archiv und schreibt nichts.
 - **Nur Methodik:** auf die Frage des Menschen, wie oder warum Strom etwas tut, antwortet der Agent nach `strom doc`:
   mit der Nummer der Regel und mit dem Link, den `strom doc` ausgibt.
-- **Bedienung:** Terminal: `strom doc`, `strom doc R2.3`, `strom doc hypotéza --lang en`, `--json`. Die Hilfe für den
+- **Ab Forschung 1.40.0:** `strom doc <Code>` erklärt eine Meldung von strom nach ihrem Code (so, wie ihn `--json` im
+  Feld `code` nennt): was die Meldung sagt, was zu tun ist, und ihre Regeln in
+  dieser Dokumentation („Die Regeln dazu in So funktioniert Strom:“). Die Regeln sind die, die strom der Meldung
+  zugeordnet hat (zum Beispiel den Meldungen zu einem außerhalb von strom geänderten Stammbaum
+  und einem Siegel mit einem anderen Schlüssel [R14.1](R14-seal-and-integrity.md#R14.1)), und die, deren Text den Code nennt. `--json` gibt Code, Meldung, Rat und
+  Regeln.
+- **Bedienung:** Terminal: `strom doc`, `strom doc R2.3`, `strom doc hypotéza --lang en`,
+  `strom doc <Code>`, `--json`. Die Hilfe für den
   Menschen (`strom help --human`) endet mit einem Verweis auf `strom doc`. Die App hat dieselbe Dokumentation in
   **So funktioniert Strom** ([A1.7](A1-the-app-in-brief.md#A1.7)).
-- **Gilt seit:** Forschung 1.28.0
+- **Gilt seit:** Forschung 1.28.0; Meldung nach Code Forschung 1.40.0
 
+<!-- zdroj: research:402a0af7, a7318b03 src/core/doc.ts CODE_RULES (tree.changed-outside→R14.1, tree.git-damaged→R14.1, tree.index-leftovers→R14, seal.other-key→R14.1, tree.history-reverted→R14.1.1; pravidla, jejichž text kód jmenuje) · src/commands/doc.ts (kód: message, hint, rules; --json) · assets/lang/cs.json ui.docs.code, ui.docs.code.rules · strom help doc (97f24e5a) · CHANGELOG.cs.md výzkumu 1.40.0 „Nápověda Stromu v rozhovoru“ -->
 <!-- zdroj: research:src/commands/doc.ts (SEARCH_ROWS=10, --limit, ui.docs.fallback, docUrl) · src/core/doc.ts · assets/strom-doc/ (PIN) · src/agents/files.ts:188 "answer from `strom doc`" · src/cli/help.ts (help --human, poslední řádek) · CHANGELOG.cs.md 1.28.0 · commity 314ab218, 4acfb170 -->
 
 <a id="R1.9"></a>
@@ -304,11 +312,15 @@ ihre Suchen und das Protokoll der Änderungen): ohne KI, es schreibt nichts und 
     **geht nächstes Mal weiter**, **verworfen**, **läuft**;
   - jede Suche: die Frage, das Buch mit seinem Archiv, die Bilder und wie sie ausging (**gefunden**, **nichts
     gefunden**, **teilweise gefunden**, **unentschieden**);
-  - neue Personen mit ihren Jahren und neue Angaben mit Datum, Ort und Grad der Sicherheit; höchstens fünf Angaben,
-    den Rest als Zahl;
-  - das Ergebnis: **gefunden** (eine neue Person, eine neue Angabe oder eine Suche mit Fund, auch teilweise),
-    **wartet auf ein Bild** (die Aufgabe wartet auf Scans), **nicht gefunden** (nur Suchen ohne Fund); keines bei
-    einer Sitzung ohne Suchen und ohne Fund;
+  - die Personen, die die Sitzung zum Stammbaum hinzugefügt hat, mit ihren Jahren („Zum Stammbaum hinzugefügt: …“),
+    und neue Angaben mit Datum, Ort und Grad der Sicherheit; höchstens fünf Angaben, den Rest als Zahl;
+  - das Ergebnis: **gefunden**, **wartet auf ein Bild** (die Aufgabe wartet auf Scans) oder **nicht gefunden**; keines
+    bei einer Sitzung ohne Suchen und ohne Fund. Eine Sitzung, die gesucht hat, ist **gefunden** nur, wenn
+    mindestens eine Suche mit einem Fund endete, auch einem teilweisen (oder sie einen Fund bei einem Haus schrieb);
+    sonst **nicht gefunden**, auch wenn sie Personen hinzugefügt hat (etwa eine später fortgesetzte Sitzung). Eine
+    Sitzung ohne Suchen ist **gefunden** mit einer neuen Person oder einer neuen Angabe. **Ab Forschung 1.40.0**;
+    vorher machte jede neue Person oder Angabe das Ergebnis **gefunden**, und die Zeile der Personen lautete „Neue
+    Personen: …“;
   - die Zusammenfassung der Sitzung ganz, nicht gekürzt; eine Sitzung, die ohne Zusammenfassung endete, hat
     „Unterbrochen, ohne Eintrag.“, eine laufende „Läuft noch.“;
   - der nächste Schritt.
@@ -359,5 +371,58 @@ ihre Suchen und das Protokoll der Änderungen): ohne KI, es schreibt nichts und 
   einem Strom-Archiv steht er dort nicht. App: der Abschnitt **Tagebuch** in der **Forschungsübersicht**
   ([S4.1.9](S4-research-from-the-app.md#S4.1.9)).
 - **Gilt seit:** Forschung 1.39.0
+- **Ab Forschung 1.40.0 (Häuser, [S10](S10-houses.md)):**
+  - bei einer Sitzung die Zeile „Häuser: …“: die Häuser ihrer Aufgabe (auch das Ortsgerüst) und die Häuser, in die
+    sie eingetragen hat, mit dem Namen des Hauses (eigener Name, sonst Ort und Nummer) und der Nummer des Datensatzes
+    `A…`;
+  - darunter „Zu den Häusern:“ die Einträge des Hauses, die die Sitzung eingetragen hat, mit ihrer Art:
+    **Hausnummer**, **auf der Karte**, **Besitzer**, **Bewohner**, **Ereignis**, **Aussehen**, **Karte**, **nur im
+    Lesesaal**, **unbekannt**, **durchgegangen**, **von Hand zu öffnen**, beim Ort **Bild** und **Flurname**; bei
+    einem Ereignis das Datum, bei einem Eintrag mit Quelle Buch und Folio. Höchstens fünf Einträge, den Rest als
+    Zahl;
+  - ein Eintrag des Hauses ist ein Fund, außer **durchgegangen**, **unbekannt** und **von Hand zu öffnen**: eine
+    Sitzung mit einem solchen Fund hat das Ergebnis **gefunden**, eine Sitzung nur mit den übrigen Einträgen **nicht
+    gefunden**;
+  - die erste Zeile des Tages hat „Häuser: n“; der Satz über die Funde nennt die Häuser mit Fund („zu Häusern (n):
+    …“), nach den Personen;
+  - `--search` findet auch ein Haus: nach Name, Ort, Nummern (auch früheren) und Wörtern seiner Einträge, nur ein
+    Haus, in das eine Sitzung des Agenten eingetragen oder an dessen Aufgabe sie gearbeitet hat. Die Zeile eines
+    Treffers **Haus**: der Name des Hauses und seine Nummer `A…`;
+  - `--json` und die Brücke geben dasselbe der Strom-App (bei einem Eintrag auch die Adresse im Web, die er
+    zitiert).
 
-<!-- zdroj: research:6d54d6b5, 90cd53ea src/commands/diary.ts (MAX_DAYS 366, FACTS 5, --day today|yesterday|YYYY-MM-DD, --days, --line resolveResearch, actsAsArchive → ui.diary.archive, ui.diary.none.day/none.days, ui.diary.last; cost „+“ costPartial) · src/core/diary.ts (localDay, session.start ve dni = jeho den, AFTER_MS 2 dny, OpsReader jen složky dnů, lineOf: vlastní linie nebo linie úkolu, OUTCOME_OPS, result found|waiting-images|not-found|none, interrupted, about: úkol nebo focus linie, daySummary NAMES 3, vain cut 80, next cut 140 nejvýš 2, images; lastWorkDay; diaryAsked DIARY_DAYS_MAX 31) · src/cli/help.ts HUMAN_COMMANDS diary · cs.json ui.diary.*, ui.help.cmd.diary · CHANGELOG.cs.md 1.39.0 „Deník výzkumu“ · dirigent:spec/142 K1.1–K1.5 · research:04be7cd0, 163bab5b, 9a619ca4 src/core/diary.ts (DiaryWhere source, book, archive, folio, image; DiaryFact partners; liveOwner sloučení; task.awaits kind images|letter|family|web|check|permission|other|browser, book, pages, to; sources, stories title status about; briefDay; daysBetween; diaryAsked DIARY_DAYS_MAX 31, DIARY_RANGE_MAX 92 ?from ?to ?brief) · src/commands/diary.ts (--from s --days ne, MAX_DAYS 366; --brief; --search DIARY_SEARCH_LONGEST 200; entryText bez where, awaits, sources, stories) · src/core/diarysearch.ts (DIARY_SEARCH_MAX 50, searchWords foldText, jen sezení agenta, hits newest first) · src/core/live.ts GET diary/search, logPeriodAsked ?since ?until LOG_MAX 500 cut, BRIDGE_FEATURES diary.range, diary.search, log.since, AGENT_FEATURES diary, diary.range, diary.search · cs.json ui.diary.search.* · research:43899c4a src/cli/menu.ts browse (ui.browse.diary, ne v archivu) · cs.json ui.menu.browse, ui.browse.diary · CHANGELOG.cs.md 1.39.0 „Víc v deníku a hledání v něm“ -->
+<!-- zdroj: research:6d54d6b5, 90cd53ea src/commands/diary.ts (MAX_DAYS 366, FACTS 5, --day today|yesterday|YYYY-MM-DD, --days, --line resolveResearch, actsAsArchive → ui.diary.archive, ui.diary.none.day/none.days, ui.diary.last; cost „+“ costPartial) · src/core/diary.ts (localDay, session.start ve dni = jeho den, AFTER_MS 2 dny, OpsReader jen složky dnů, lineOf: vlastní linie nebo linie úkolu, OUTCOME_OPS, result found|waiting-images|not-found|none, interrupted, about: úkol nebo focus linie, daySummary NAMES 3, vain cut 80, next cut 140 nejvýš 2, images; lastWorkDay; diaryAsked DIARY_DAYS_MAX 31) · src/cli/help.ts HUMAN_COMMANDS diary · cs.json ui.diary.*, ui.help.cmd.diary · CHANGELOG.cs.md 1.39.0 „Deník výzkumu“ · dirigent:spec/142 K1.1–K1.5 · research:04be7cd0, 163bab5b, 9a619ca4 src/core/diary.ts (DiaryWhere source, book, archive, folio, image; DiaryFact partners; liveOwner sloučení; task.awaits kind images|letter|family|web|check|permission|other|browser, book, pages, to; sources, stories title status about; briefDay; daysBetween; diaryAsked DIARY_DAYS_MAX 31, DIARY_RANGE_MAX 92 ?from ?to ?brief) · src/commands/diary.ts (--from s --days ne, MAX_DAYS 366; --brief; --search DIARY_SEARCH_LONGEST 200; entryText bez where, awaits, sources, stories) · src/core/diarysearch.ts (DIARY_SEARCH_MAX 50, searchWords foldText, jen sezení agenta, hits newest first) · src/core/live.ts GET diary/search, logPeriodAsked ?since ?until LOG_MAX 500 cut, BRIDGE_FEATURES diary.range, diary.search, log.since, AGENT_FEATURES diary, diary.range, diary.search · cs.json ui.diary.search.* · research:43899c4a src/cli/menu.ts browse (ui.browse.diary, ne v archivu) · cs.json ui.menu.browse, ui.browse.diary · CHANGELOG.cs.md 1.39.0 „Víc v deníku a hledání v něm“ · 1.40.0: research:18e7b12f src/core/diaryhouses.ts (DiaryHouse id, name diaryHouseName: vlastní jméno, jinak obec a číslo; town; DIARY_HOUSE_KINDS; housesOfTaskRecords: subject A…, housesOfTask, townRecord; houseWrites; houseFound bez passed, unknown, manual) · src/core/diary.ts entryOf (houses, houseFacts, result found s houseFound), dayOf (houses, houseFacts počty, about), daySummary ui.diary.sum.houses · src/commands/diary.ts (ui.diary.houses, ui.diary.houseFacts, FACTS 5, ui.diary.day.houses; --search dům [A…]) · src/core/diarysearch.ts (kind house: jméno, obec, čísla bez notSame, slova položek; jen sezení, které do domu zapsalo nebo pracovalo na jeho úkolu) · src/core/live.ts BRIDGE_FEATURES, AGENT_FEATURES diary.houses · cs.json ui.diary.house.kind.*, ui.diary.search.house · test/cli/diary-houses.test.ts · CHANGELOG.cs.md 1.40.0 „Domy v deníku“ · dirigent:spec/145 T11 · research:26dce6c4 src/core/diary.ts entryOf (searched: hledání found|partial; bez hledání found/persons; houseFound), cs.json ui.diary.persons · CHANGELOG.cs.md 1.40.0 „Domy a deník“ -->
+
+<a id="R1.12"></a>
+## R1.12 Strom-Hilfe im Gespräch: `strom ask`
+
+`strom ask` öffnet ein Gespräch mit dem eigenen Agenten des Menschen (auf sein Abonnement oder KI-Guthaben, wie
+`strom chat`), der als Hilfe zu Strom antwortet: wie man etwas in der Forschung oder in der App Strom tut, warum strom
+etwas abgelehnt hat, was eine Meldung bedeutet. Er ändert nichts: er erklärt und gibt den genauen Befehl, den der
+Mensch ausführt.
+
+- **Woraus der Agent antwortet:** aus der Dokumentation, die strom mitbringt (`strom doc`, [R1.8](#R1.8)), aus der
+  Hilfe der Befehle, aus dem Zustand dieses Stammbaums und aus dem Code genau der installierten Version (die
+  öffentlichen Repositorys bei ihrem Versions-Tag, nie die laufende Entwicklung). Kennt er die Antwort nicht, sagt er
+  das und bietet eine Meldung für den Autor an (`strom error`, [R13](R13-reporting-a-problem.md)). Die Anleitung für
+  den Agenten: `strom guide ask`.
+- **Er ändert nichts:**
+  - strom lehnt im Gespräch jeden Befehl ab, der schreibt oder Arbeit startet; `--dry-run` liest nur, `strom doctor
+    --fix` lehnt er ab;
+  - Claude Code läuft ohne die Werkzeuge zum Bearbeiten von Dateien, Codex nur lesend;
+  - es öffnet sich auch über einem Stammbaum, in den strom zu schreiben ablehnt, und schreibt nichts hinein;
+  - in der Desktop-App des Agenten (`--where app` oder die Einstellung `agent.where app`) erzwingt strom das
+    Schreibverbot nicht; es gilt nur die Anweisung an den Agenten.
+- **Eine Meldung ohne eigenen Weg weiter:** bei Fehlern, die selbst nicht sagen, was zu tun ist (Stammbaum außerhalb
+  von strom geändert, beschädigte Historie, Reste im Index, Siegel mit einem anderen Schlüssel, zurückgesetzte
+  Historie; [R14](R14-seal-and-integrity.md)), bietet strom unter der Meldung an: „Erklärt auch der Agent als Hilfe zu
+  Strom (er liest nur, ändert nichts): strom ask --error <Code>“. Dem Agenten, mit `--json`, im Strom-Archiv und nach
+  Fehlern des Systems bietet er das nicht an.
+- **Grenzen:** die App Strom hat noch keinen Link auf `strom ask`; die Optionen `--app` und `--from` sind für sie
+  vorbereitet.
+- **Bedienung:** Terminal: `strom ask`, `strom ask "Warum zeigt die App nicht den ganzen Stammbaum?"`, `strom ask
+  --error <Code>`, `--where app|terminal`, `--print` (gibt den Befehl des Agenten aus, statt ihn zu
+  starten).
+- **Gilt seit:** Forschung 1.40.0
+
+<!-- zdroj: research:402a0af7, a7318b03, f2180fff, afcbbc2a, 7246cd9b src/commands/start.ts ask, src/core/helpmode.ts, src/commands/delegate.ts (STROM_HELP: zápis a spuštění práce odmítnuto, --dry-run čte, doctor --fix odmítnuto; Claude Code bez nástrojů úprav, Codex read-only; agent.where app jen pokyn; strom ve stavu odmítnutí zápisu) · src/core/doc.ts UNCLEAR_ERRORS (tree.changed-outside, tree.git-damaged, tree.index-leftovers, seal.other-key, tree.history-reverted; ne agent, --json, archiv, systémové chyby) · assets/lang/cs.json ui.ask.* (ui.ask.offer) · strom help ask (97f24e5a) · strom guide ask · CHANGELOG.cs.md výzkumu 1.40.0 „Nápověda Stromu v rozhovoru“ · app:a85c48b3 bez odkazu ask (grep) -->

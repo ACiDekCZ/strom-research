@@ -97,12 +97,19 @@ Herkunftslinie und gegebenenfalls „· heiratete in Stammlinie …“. Wer in d
   - Eine Platzhalterperson und eine Person ohne Stammlinie und ohne Heirat in eine Stammlinie haben keine Zeile.
   - In Seiten und Exporten mit Schutz lebender Personen erscheint die Zeile bei einer lebenden Person nur bei der
     Option **Vollständige Daten** oder **Nur Nachname behalten**.
-- **Bedienung:** das Angebot **Aktionen zur Stammlinie** bei der Zeile: **Stammlinie im Baum zeigen**, **Stammlinie
-  bearbeiten…**, **Stammlinie ab dieser Person beginnen…**, **Buch der Stammlinie…**. Die Stammlinie als Personenauswahl
-  in der Ansicht des Stammbaums beschreibt [A6.6](A6-views.md#A6.6).
+- **Ab App 3.35.0:** In einem Stammbaum mit Häusern zeigt der Personeneditor nach der Stammlinie unauffällig das Haus,
+  in dem die Person zuletzt lebte (das späteste Jahr ihrer Einträge im Haus; ohne Jahre das erste Haus): „· Haus
+  čp. 12, Bělokamen“. Ein Klick öffnet die Hausseite ([S10.3](S10-houses.md#S10.3)). Mehrere Häuser: dahinter „+N“
+  und alle Häuser als Einträge des Angebots ⋯. Eine Person ohne Stammlinie mit Haus hat die Zeile nur mit dem Haus
+  und das Angebot **Aktionen zur Person**; eine Person ohne Stammlinie und ohne Haus hat keine Zeile.
+- **Bedienung:** das Angebot **Aktionen zur Stammlinie** (⋯) bei der Zeile im Personeneditor: **Personenseite** (ab
+  App 3.35.0 zuerst), die Häuser der Person (nur bei mehreren Häusern), **Stammlinie im Baum zeigen**, **Seite der
+  Linie**, die Familienseite, **Buch der Stammlinie…**, **Seiten für ausgewählte Personen…**, **Stammlinie
+  bearbeiten…**, **Stammlinie ab dieser Person beginnen…**. Die Stammlinie als Personenauswahl in der Ansicht des
+  Stammbaums beschreibt [A6.6](A6-views.md#A6.6).
 - **Gilt seit:** App 3.19.0
 
-<!-- zdroj: app:src/lineage.ts:793 marriedInto · :857 personRodRow · src/lineage-row.ts:40 personRodRowValue · :70 rodRowShown · strings.ts lineage.row.* -->
+<!-- zdroj: app:src/lineage.ts:793 marriedInto · :857 personRodRow · src/lineage-row.ts:40 personRodRowValue · :70 rodRowShown · strings.ts lineage.row.* · 3.35.0: app:09c7afac src/ui/person-modal.ts updatePersonModalRod (item person první, houseItems při > 1 domu, pm-rod-house-link → openHouse, menuPerson bez rodu), src/person-houses.ts lastPersonHouse (nejpozdější to, bez roků první), personHouses(treeHouseIndex) · strings.ts lineage.row.menuPerson, personPage.menu, houses.integration.houseTip, familyPages.rodPage, selPersonsAction · CHANGELOG.cs.md 3.35.0 „Editor osoby a Základy bádání“ · prace/_drobnosti/app.md (editor osoby, 1. 12.) -->
 
 <a id="A4.3"></a>
 ## A4.3 Kleine Stammlinien und Weitere Familien

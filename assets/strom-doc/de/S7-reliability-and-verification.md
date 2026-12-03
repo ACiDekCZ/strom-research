@@ -192,8 +192,29 @@ im Menü der Person.
 - **Ab App 3.31.0:** unter der Schätzung steht im Fenster „Günstig = einen bekannten Eintrag lesen. Teurer = der
   Eintrag wird erst gesucht. Wird geprüft, wenn die Recherche arbeitet; Ergebnisse erscheinen bei den Angaben.“
   (vorher „Läuft im Hintergrund der Recherche“).
+- **Ab App 3.35.0 mit Forschung 1.40.0:**
+  - **Angaben prüfen (N)** in der Personenkarte und im Popup, **Angaben prüfen · N** im Menü und die Zahl im Fenster
+    zählen dasselbe: die ungeprüften Angaben der Person samt Name, ohne die belegten und die vom Menschen bestätigten;
+  - eine belegte Angabe ist im Fenster nicht angekreuzt, mit „bereits belegt · erneut lesen“. Eine Angabe, die die
+    Forschung schon anhand derselben Einträge geprüft hat und die sich seitdem nicht geändert hat, ist nicht
+    angekreuzt, mit „geprüft am {Datum}: bleibt“ oder „geprüft am {Datum}: belegt“, dem Grund und „erneut lesen“. Eine
+    angekreuzte Zeile wird erneut gelesen;
+  - ist nichts mehr zu prüfen, sagt das Fenster „Alles ist bereits geprüft; eine angehakte Zeile wird erneut
+    gelesen.“, und **Prüfen** geht erst nach dem Ankreuzen. Eine Anfrage, aus der nichts eingereiht wird, legt nichts
+    an („Alles ist bereits geprüft, nichts wurde eingereiht.“);
+  - eine Angabe aus dem Stammbaum, die die Forschung geprüft und gelassen hat, zeigt im Popup „Bleibt aus dem
+    Stammbaum · von der Recherche geprüft am {Datum}“ und den Grund;
+  - bei einer Person nimmt die Forschung auch den Namen, wenn er weder bestätigt noch belegt ist. Belegte und schon
+    geprüfte Angaben lässt sie aus; sie liest sie nur mit `--again` (die App schickt es, wenn alle Zeilen angekreuzt
+    sind). Dieselbe Anfrage noch einmal ohne neue Quellen legt nichts an. Eine einzeln genannte Angabe wird immer
+    gelesen;
+  - mit einer älteren Forschung, die den Namen in der Antwort nicht zurückgibt, steht im Fenster die Zeile „Name: beim
+    Namen prüfen ›“: sie öffnet **Prüfen** beim Namen in der Personenkarte ([S7.10](#S7.10)).
+- **Bedienung (Terminal) ab Forschung 1.40.0:** `strom verify facts P… --dry-run` listet auch die ausgelassenen Angaben
+  (belegt, geprüft mit Datum, Ergebnis und Grund); `strom verify facts P… --again` liest sie erneut.
 
 <!-- zdroj: app:f19d34cb strings.ts verify.estimateNote (065 K7.3) · app:7cf409bd src/ui/verify-person-ui.ts personVerifyMenu (pending + prioritize), verifyCardTipActions (st-verify-first), renderPersonVerifyRow (jen pending řádek), showVerifyPersonDialog prioritize (titulek verify.prioritize) · src/ui/card-signals-ui.ts signal-verify-first · src/ui/context-menu.ts · research:a4a2f6c0 src/core/verify.ts verifyAsk (osoba: držené úkoly na začátek) · app:7b0471f8 src/verify-ui-model.ts personVerifyAskCount · strings.ts verify.menu, menuPending, personTitle, estimate, startN, bulkStarted · app:7eb903a3 src/ui/verify-person-ui.ts renderPersonVerifyRow, personVerifyMenu (karta osoby nad #events-section; jinak personPending), verifyCardTipActions · strings.ts verify.personBtn, personPending, events.title · dirigent:prace/1109-app-jeden-rodic/karta.md Výsledek (6f58068a: menu = náhled = toast; i bydliště, i doložené) · app:0fbda127 src/verify-ui-model.ts PERSON_VERIFY_KINDS, personVerifyAskCount, src/ui/verify-person-ui.ts others (start po údajích) -->
+<!-- zdroj: 3.35.0: app:e86314e1 src/verify-ui-model.ts personVerifyAskFacts (jméno ano, proven ne), src/research-verify.ts VerifyLeft, VerifySeen, verifyRequestBody again (jen s verify.seen), src/ui/verify-person-ui.ts (řádky name, proven, seen; vfy-all-done; again při všech zaškrtnutých) · strings.ts verify.provenAgain, seenAt, readAgain, nameRow, allDone, allDoneToast, reasonHead · e2e/verify-k062.spec.ts · 1.40.0: research:1.40.0 src/commands/verify.ts verify facts --again, left (proven|seen), verify.seen, verified.mark · strom help verify facts · CHANGELOG.cs.md 1.40.0 · dirigent:spec/066 K7.3–K7.5 · prace/1202-app-k062-overit-udaje, 1202-vyzkum-k062-overit-jmeno · K062 -->
 
 <a id="S7.5"></a>
 ## S7.5 Angaben im Baum prüfen

@@ -156,6 +156,23 @@ export function oneLineName(raw: string | null | undefined, max: number): string
   return chars.length <= max ? line : chars.slice(0, max).join("").trim();
 }
 
+/**
+ * A text cut to at most `max` characters as a record counts them (code points), whole characters as people see them
+ * (never half of an emoji or of a letter with its marks): what is cut ends in "…". The text itself when it fits.
+ */
+export function clipText(text: string, max: number): { text: string; cut: boolean } {
+  if ([...text].length <= max) return { text, cut: false };
+  let out = "";
+  let n = 0;
+  for (const { segment } of new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text)) {
+    const len = [...segment].length;
+    if (n + len > max - 1) break;
+    out += segment;
+    n += len;
+  }
+  return { text: `${out.trimEnd()}…`, cut: true };
+}
+
 /** Folder-safe name keeping diacritics (works on Windows, macOS, Linux). */
 export function safeFolderName(name: string): string {
   const cleaned = name

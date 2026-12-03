@@ -5,9 +5,24 @@
 Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou na
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases) (anglicky).
 
+## 1.41.0
+
+*Připravuje se: bety do 1.41.0-beta.1. Oddíl bude úplný s vydáním.*
+
+- **Rodokmen rozšířený pro výzkum:** `strom export gedcom --person <kdo> --extended` přidá k rodokmenu osoby každou
+  rodinu mimo strom, kterou by otevřená hypotéza napojila na někoho z něj, celou, se stopou toho napojení: hypotéza jako
+  poznámka na obou stranách (a značky, které čte aplikace Strom); bez úkolů, čekání a pracovních poznámek. Žijící jsou
+  chránění jako ve zbytku souboru, i v textech hypotéz.
+- **Převzetí otevřených hypotéz:** `strom intake` rodokmenu rozšířeného pro výzkum – z aplikace Strom i z exportu jiného
+  výzkumu – přinese jeho otevřené hypotézy jako otevřené hypotézy o lidech, se kterými přišly; znovu převzatý soubor
+  druhou nezaloží. Otázka delší, než hypotéza pojme, se zkrátí po celých znacích a celý text zůstane v poznámce
+  hypotézy.
+- **Dva výzkumy čtou zároveň:** dva výzkumy, které týž den čtou tutéž knihu, mají každý svou složku čtenáře – jedno
+  čtení už druhému nic nesmaže.
+
 ## 1.40.0
 
-*Připravuje se: bety do 1.40.0-beta.5. Oddíl bude úplný s vydáním.*
+*2. 12. 2026 · patří k aplikaci Strom 3.35.0.*
 
 - **Domy a deník:** `strom diary` vypráví i o domech: u každého sezení domy, na kterých pracovalo, a co o nich zapsalo,
   u každého dne jeho domy v počtech i ve větách o tom, co se našlo; hledání v deníku najde dům podle čísla, jména, obce

@@ -346,6 +346,8 @@ Oś czasu pokazuje osoby widoku jako paski życia na osi lat.
   etykieta znacznika z pierwszego wiersza nie stoi w nim, lecz niżej obok znacznika.
 - **Obowiązuje od:** oś czasu aplikacja 1.5.0; wiersz historii aplikacja 3.19.0, przez całą oś aplikacja 3.31.0;
   znacznik wspólnego wydarzenia aplikacja 3.28.0
+- **Od aplikacji 3.35.0:** kliknięcie w pasek życia, imię lub kropkę otwiera szczegóły osoby na osi; oś można
+  przybliżać i pokazuje linię czasu ([A6.3.4](#A6.3.4)).
 - **Od aplikacji 3.30.0:** przy włączonym **Oznaczeniu linii** ([A6.1.5](#A6.1.5)) przed imieniem osoby stoi znak
   linii w wybranym kształcie (osoba w obu liniach dwa znaki, przy rodzicach tej samej płci 1 i 2); najechanie na znak
   podaje linię słowami. Pasek życia ma nadal kolor płci i nie jest podbarwiany. Plakat osi czasu rysuje znak tak samo.
@@ -442,6 +444,48 @@ Opcja **Historia lokalna na liniach życia** rysuje historię miejsca i znalezis
 
 <!-- zdroj: app:967b6b97 src/history.ts computeTimelineHistory (place/local → čáry, rok příchodu moved, year2, source) · src/timeline.ts layoutTimelineLocal, timelineLocalX (LOCAL_CLEAR_PX 10, LOCAL_STEP_PX 11), LOCAL_DENSE_PX_PER_YEAR 1.5, timelineLocalOptionState (off/none), timelineHistoryRow (filtr druhů i na čáry) · src/timeline-chart.ts localSvg (jen screen, tl-loc-box, tl-loc-period, title se zdrojem LOCAL_SOURCE_MAX 60, role img mimo Tab) · src/ui/timeline-history-ui.ts openTimelineHistory, showTimelineLocalSheet · src/settings.ts TimelineHistoryOptions.local (výchozí false) · strings.ts history.timelineOptLocal, timelineOptLocalHint, timelineOptLocalOff, timelineOptLocalNone, timelineLocalAria, timelineLocalSource, openInCard · dirigent:spec/121 K2.1–K2.3 -->
 
+<a id="A6.3.4"></a>
+### A6.3.4 Szczegóły osoby na osi, przybliżenie i linia czasu
+
+Kliknięcie w pasek życia, imię lub kropkę wydarzenia otwiera szczegóły osoby wprost na osi czasu, zamiast przesuwać
+centrum. Lata osi można przybliżać i przesuwać, linia czasu pokazuje rok i wiek pod wskaźnikiem.
+
+- **Szczegóły na osi:** wiersz osoby rozwija się z jej życiem w skali osi, po prawej panel (na telefonie arkusz).
+  Sekcje panelu **Chronologia** (rodzina widziana od osoby: „urodził się brat …”, „zmarła matka …”), **Współcześni
+  w rodzinie** (krewni, których życie zetknęło się z jej życiem, z **Pokaż ich na osi**), **Historia za życia**
+  i **Miejsca i domy**; rozwinięte sekcje pamięta urządzenie. Działania: **Strona osoby**, **Większe szczegóły**,
+  **Przybliż na życie**, **Rodzina na osi**, **Ustaw w centrum**, **Pokaż w drzewie**, **Na mapie**, w **Więcej
+  działań** także **Szukaj w badaniu**.
+  - **Ustaw w centrum** i **Rodzina na osi** pokazują nad osią chip „W centrum: …” albo „Rodzina: …” z ×; wiersz
+    osoby w centrum zostaje przypięty pod linijką lat;
+  - **Większe szczegóły** to warstwa nad osią z portretem i znakiem linii, dom prowadzi na swoją stronę, dzieci
+    „4 dzieci ›”; Escape, **← Wróć do osi** albo × przywracają oś do tych samych lat i przesunięcia.
+    **Przybliż na życie** w większych szczegółach zamyka je i wraca do osi przybliżonej na życie osoby, z otwartym
+    panelem i jej wierszem w zasięgu wzroku;
+  - kółko (i dotyk) nad większymi szczegółami i nad panelem przewija ich zawartość; ani drzewo, ani oś się przy tym
+    nie przybliżają. Większe szczegóły mają jeden pionowy pasek przewijania;
+  - osoba żyjąca w chronionym widoku: „Osoba żyjąca: tylko inicjały i rok.”;
+  - Escape albo × zamyka szczegóły; ↑ i ↓ przechodzą na sąsiedni wiersz, Enter albo spacja otwiera szczegóły. Strona
+    osoby otwarta ze szczegółów wraca do osi w takim stanie, w jakim była.
+- **Przybliżenie:** − ＋ i **Cała oś** na pasku (na telefonie pływająca kolumna), Ctrl/⌘ + kółko i ściśnięcie na
+  touchpadzie wokół wskaźnika, przeciąganie po pustej powierzchni, Shift + kółko przesuwa, na telefonie dwa palce.
+  Dwuklik na pasek życia albo **Przybliż na życie** przybliża na życie osoby. Klawisze + − 0 ← →. Podpowiedź
+  „Powiększenie: Ctrl + kółko”. Przybliżenie zostaje przy przełączeniu widoku, nie przy przełączeniu drzewa.
+- **Linia czasu:** przerywana linia pod wskaźnikiem z rokiem i wiekiem każdej osoby w nim („ok. 34” przy szacowanym
+  urodzeniu, † po śmierci). Kliknięcie w linijkę lat przypina rok (najwyżej dwa, trzeci zastępuje starszy); pas
+  między dwoma latami „1880 → 1914 · 34 lata”, pasek „W roku 1900 żyły 4 z 12 osób”.
+- **Wycinek lat:** przeciągnięcie po linijce przez co najmniej 10 pełnych lat pokazuje tylko te lata; Escape go
+  usuwa. Ruch poniżej 6 px (dotykiem 10 px) to kliknięcie.
+- **Plakat:** tylko przy przybliżonej osi proponuje **Zakres osi**: **Cała oś** („Cała oś wszystkich lat;
+  powiększenie na ekranie zostaje.”) albo **Tylko wycinek 1880–1914** („Tylko lata 1880–1914, wszystkie wiersze
+  zakresu.”). Zaczyna za każdym razem od całej osi i się nie zapamiętuje.
+- **Najechanie** na wiersz po 300 ms pokazuje kartkę osoby zamiast systemowego opisu.
+- **Obsługa:** aplikacja: widok **Oś czasu**; kliknięcie w pasek życia, imię lub kropkę; pasek przybliżenia; linijka
+  lat.
+- **Obowiązuje od:** aplikacja 3.35.0
+
+<!-- zdroj: app:a85c48b3 src/ui/timeline-detail-ui.ts (detail na ose, panel, oddíly pamatované zařízením, Větší detail, čipy, HOVER_DELAY 300, přišpendlený řádek) · src/ui/timeline-zoom-ui.ts (přiblížení, čára času, piny, výřez, DRAG_PX_MOUSE 6, DRAG_PX_TOUCH 10) · src/timeline.ts TIMELINE_MIN_SPAN 10 · src/ui/export-image-ui.ts Úsek osy (jen při přiblížení, nepamatuje se) · strings.ts timeline.detail.*, timeline.actions.*, timeline.chips.*, timeline.zoom.*, timeline.time.*, print range.* · CHANGELOG.cs.md 3.35.0 „Časová osa: detail osoby přímo na ose“ · dirigent:spec/128 · app:e96e1d3d src/zoom.ts STANDALONE_VIEW_SELECTOR (.tld, .tl-hover, .tl-fzoom: kolečko detailu nativně), CSS body.tl-big-on .timeline-container overflow-y hidden, runTimelineDetailAction('life') ve velkém detailu closeTimelineBigDetail + zoomTimelineToLife + revealTimelineRow · e2e/timeline-detail-scroll.spec.ts · spec 128 §4 -->
+
 <a id="A6.4"></a>
 ## A6.4 Wachlarz
 
@@ -480,7 +524,14 @@ Wachlarz pokazuje przodków osoby w centrum w wycinkach koła, pokolenie po poko
   imienia najmniejszą czcionką (na telefonie 10 px): na telefonie da się więc przeczytać także imiona w zewnętrznym
   kręgu 10 pokoleń. Podwójne stuknięcie przybliża dalej 2,5×. Wachlarze na stronach osób i w zapisanych stronach
   mają tę samą granicę.
+- **Od aplikacji 3.35.0:** kliknięcie w wycinek osoby otwiera menu osoby (myszą przy kursorze jak prawy przycisk, na
+  ekranie dotykowym i telefonie dolny arkusz): pierwsze jest **Wyśrodkuj ponownie** (Enter), potem **Szczegóły
+  osoby**, **Strona osoby** i dalsze. Nagłówek menu podaje pokrewieństwo z osobą centralną, lata i numer przodka.
+  Kliknięcie w środek otwiera menu osoby centralnej z „Wstecz: {imię}” na pierwszym miejscu, gdy jest dokąd wrócić.
+  Ani dwuklik, ani przeciąganie menu nie otwiera; Esc albo kliknięcie obok je zamyka. Enter na wycinku z klawiatury
+  wyśrodkowuje od razu. Do 3.34.0 kliknięcie wyśrodkowywało od razu.
 
+<!-- zdroj: app:d7cbf1b1 src/ui/fan-view.ts tap → openMenu (context/sheet), menu: recenter (Enter), back u středu, detail, page, rod, first; sub vztah · roky · číslo (spec 158 P2); stisk zavře nabídku (K1.4) · strings.ts fan.recenter, fan.backTo · CHANGELOG.cs.md 3.35.0 „Vějíř“ · dirigent:spec/158 -->
 <!-- zdroj: app:16701971 src/fan-zoom.ts FAN_ZOOM_MAX 8, FAN_DOUBLE_TAP_ZOOM 2.5, fanZoomMax · src/fan-labels.ts fanNameZoomPpu (FAN_ZOOM_FIXED_GENERATIONS, nejhlubší generace s osobou, min písmo fanScreenSizes) · src/ui/fan-view.ts setBounds(b, namePpu) · src/person-page.ts data-fan-zoom-ppu · e2e/fan-zoom-cap.spec.ts · CHANGELOG.md 3.34.0 „Fan“ -->
 <!-- zdroj: app:src/fan-chart.ts FAN_MIN_GENERATIONS, FAN_MAX_GENERATIONS, FAN_DEFAULT_GENERATIONS, parentSlots, repeatOf · strings.ts fan.shapeHalf, fan.shapeFull, fan.shapeTwo, fan.colorGender, fan.colorLine, fan.colorRod, fan.legendRepeats, fan.originPerson, fan.showFirst, fanChart.kekuleHint · settings fanKekule (výchozí false) · spec 029 · CHANGELOG.cs.md 3.20.0 · 3.30.0: app:cecd72a4 src/fan-colors.ts LINE_HUE [258, 232, 352, 5], PARENT_LINE_HUE, DESCENDANT_LINE_HUE 82, parentLineColor, descLineColor (dřív 50/95/215/320, rodiče 70/250, potomci 150) · 3.27.0: app:ad1ca16c src/marriage-order.ts marriageKey (BOUND 0.5, qualifier „<“; bez sňatku min(endDate, narození dětí)), marriageDates, compareMarriages, marriagesInOrder (partneři vedle osoby, značka „1. ∞“) · src/fan-chart.ts familiesOf · CHANGELOG.cs.md 3.27.0 · dirigent:prace/1109-app-tester-vlna1 (T50, T13) -->
 
@@ -626,6 +677,11 @@ plakatu** z tymi samymi opcjami co panel **Wygląd** ([A6.4.2](#A6.4.2)) i z **P
   - **Druk / PDF**, **PNG** i **Podgląd** dają tylko imiona, które mieszczą się przy 6 pt. Wachlarz w prezencie ma też
     plik PNG narysowany z tego pliku SVG;
   - imiona wzdłuż łuku w pierwszych trzech pierścieniach czytają też starsze przeglądarki SVG (SVG 1.1).
+- **Od aplikacji 3.35.0:** w kształcie **Dwustronny** imię ma też pas partnera, który jest poziomy albo na swój łuk
+  za wąski: wzdłuż łuku albo, po powiększeniu, wzdłuż promienia, skrócone jak w pozostałych wycinkach. Dotyczy
+  ekranu, zapisanego wachlarza i plakatu.
+
+<!-- zdroj 3.35.0: app:3cc07145 src/fan-chart.ts (pás partnera vedle vodorovného nebo úzkého: jméno po oblouku nebo po poloměru, žebříček zkrácení) · CHANGELOG.cs.md 3.35.0 „Vějíř“ -->
 
 <!-- zdroj 3.33.0 SVG: app:a02dcb8a src/fan-chart.ts FAN_SVG_TEXT_FLOOR_PX 1, FanSvgOptions.textFloor (partner row lo), buildFanPosterSvg xlink:href · src/fan-labels.ts fanPrintSizes (min 6 pt), fitBelowMin (BELOW_MIN_STEP 0.9, level ≤ 6 = křestní a iniciála příjmení) · src/ui/export-image-ui.ts buildPosterOutput(look, file) jen u SVG · src/gift-package.ts giftFanPoster textFloor, PNG z téhož SVG (env.png(svg)) · src/__tests__/gift-package.test.ts (10 prstenců, 2046 výsečí se jménem) · CHANGELOG.cs.md 3.33.0 Opravy · dirigent:prace/1129-app-vejir-svg-jmena -->
 
@@ -2069,6 +2125,10 @@ i dostają od niego drzewo.
   mówi, jak okno śledzi, zamiast „Tylko do odczytu · okno główne śledzi badanie”
   ([S4.1.7](S4-research-from-the-app.md#S4.1.7)). Tabela w oknie pokazuje badanie jak w oknie głównym
   ([A6.7.18](#A6.7.18)).
+- **Od aplikacji 3.35.0:** ⧉ w nagłówku okna otwiera menu z **Otwórz kolejne okno** i **Zapamiętaj to okno**; przy
+  drzewie z zapamiętanymi oknami menu ⧉ okna głównego ma pod **Otwarte okna** grupę **Układ okien**
+  ([A6.8.5](#A6.8.5)). Okno zapamiętanego rodzaju otwiera się na swoim miejscu, także na innym ekranie
+  ([A6.8.6](#A6.8.6)).
 
 <!-- zdroj: app:4b1373a7 src/windows/window-open.ts isDesktopSystem, windowsOffered (role main, ne isViewMode, > MOBILE_MAX 640, ne isPhoneBar), openInNewWindow · src/windows/window-controls.ts openWindow (BLOCKED_TOAST_MS 10 s, win.retry; MANY_WINDOWS 5, manyWindows), INDICATOR_TEXT_MIN_WIDTH 1280, renderMenu (6 pohledů, thisView, overview jen UI.canOpenResearchOverview), wireTabs (ctrl/meta click, auxclick button 1, contextmenu, Shift+F10 / ContextMenu) · src/windows/view-window-state.ts (přenos stavu, F5 satelitu) · src/windows/sat-header.ts · src/windows/satellite.ts readOnly (live, locked) · src/windows/sat-states.ts (live strip readOnlyLive, goToMain; CONFLICT_TOAST_MS) · src/windows/window-drafts.ts (draftKept) · src/windows/window-research-menu.ts (researchInMain) · src/windows/window-title.ts · index.html html.window-satellite .toolbar skryto · strings.ts win.* · CHANGELOG.cs.md 3.28.0 · spec 079 K1.1–K1.4, K1.7 · prace/1112-app-okna-zaklad, 1112-app-okna-pohledy -->
 
@@ -2201,3 +2261,92 @@ w nagłówku kolejnego okna.
 - **Obowiązuje od:** aplikacja 3.30.0
 
 <!-- zdroj: app:e7d3bb11 src/windows/follow-mode.ts SendMode mark|focus, SENDING table/timeline/map, sendModeKey (sessionStorage okna), getSendModeChoice · src/windows/sat-header.ts followControlParts (FOLLOW_LABEL_MIN_WIDTH 1280, FOLLOW_BOTH_MIN_WIDTH 1100), followSendGroupState (off, no-main, agent), sendModeName = contextMenu.focus malým písmenem, followControlAria · src/windows/satellite.ts sendMode (followSelection && sendModeAvailable), post select intent, seq · app:edaec740 src/windows/window-focus.ts WINDOW_FOCUS_DELAY_MS 200, take (seq), fire (deleted, hidden, followingAgent, focusId), run push/replace, endRun · src/windows/window-selection.ts wireMainSelection (markNotice not-in-view, VIEW_STEP_EVENT, onSendEnded), src/windows/window-start.ts mainFocusDeps (hidden: () => false, drawn family/descendants/fan) · src/ui/window-notice.ts PLAIN_NOTICE_MS 6000 · strings.ts satFollow.*, mainNotice.* · CHANGELOG.cs.md 3.30.0 · dirigent:spec/110 (rozhodnutí 18. 11. 17:35 a 17:45: „Zaměřit“ = nový střed) · app:docs/ZADANI_DEV_vyber-z-okna.md §1–§7 · app:6be873dc src/windows/follow-mode.ts defaultSendMode (table → focus, jinak mark), parseSendMode, setSendMode (ukládá focus i mark) · app:4927ccab src/ui/table-view/table-ui.ts tableHidesPerson (filtr, hledání, seznam; ne pinOutside, tempShown, sources), src/windows/window-start.ts mainFocusDeps hidden, src/windows/window-focus.ts { kind: 'hidden' }, strings.ts mainNotice (skrytá osoba), e2e/windows-send-focus.spec.ts -->
+
+<a id="A6.8.5"></a>
+### A6.8.5 Zapamiętane okna
+
+Kolejne okno ([A6.8](#A6.8)), okno Przeglądu badania ([S4.1.6](S4-research-from-the-app.md#S4.1.6)) i okno sekcji
+przeglądu ([S4.1.12](S4-research-from-the-app.md#S4.1.12)) aplikacja zapamiętuje na życzenie dla drzewa. Zapamiętane
+okno wraca na swoje miejsce po uruchomieniu aplikacji i po przełączeniu na to drzewo. Samo nic się nie zapisuje.
+
+- **Zapamiętać:** ⧉ w nagłówku okna (**Menu okna**) oferuje **Otwórz kolejne okno** (w oknie widoku)
+  i **Zapamiętaj to okno**. Zapisuje się rodzaj okna (widok, Przegląd badania, sekcja), miejsce, rozmiar i ekran
+  ([A6.8.6](#A6.8.6)), dla drzewa, które okno pokazuje. Treść okna (osoba, przybliżenie, filtry Tabeli) się nie
+  zapisuje: okno dostaje ją z okna głównego jak po ⧉ ([A6.8](#A6.8)). Powiadomienie „Okno zapamiętane”.
+- **Ponownie i zapomnieć:** zapamiętane okno ma w menu **Zapamiętaj to okno ponownie** (zapisuje, jak okno stoi teraz)
+  i **Zapomnij to okno** („Okno zapomniane”). Przesunięcie ani zmiana rozmiaru po zapamiętaniu się nie zapisuje.
+- **Jedno na rodzaj:** dla drzewa zapamiętane jest najwyżej jedno okno każdego widoku, jedno okno przeglądu i jedno
+  okno każdej sekcji; ponowne zapamiętanie tego samego rodzaju zastępuje stare.
+- **Otwarcie na swoim miejscu:** okno zapamiętanego rodzaju otwiera się na zapamiętanym miejscu, jakkolwiek się je
+  otworzy (⧉, Ctrl+klik, menu kolejnego okna), w całości na ekranie. Gdy jedno takie okno już działa, następne stoi
+  30 px niżej i w prawo.
+- **Po uruchomieniu i po przełączeniu drzewa:** aplikacja czeka 2 s, aż odezwą się działające okna, i przywraca
+  brakujące zapamiętane okna drzewa:
+  - gdy przeglądarka zezwala stronie na wyskakujące okna, otwiera je wszystkie sama;
+  - w przeciwnym razie pokazuje pasek „Zapamiętane okna: Tabela, Mapa” (najwyżej trzy nazwy, potem „+ N”)
+    z **Przywróć okna (N)**. Na jedno kliknięcie przeglądarka otwiera tylko jedno okno; pasek oferuje wtedy
+    **Przywróć kolejne okno (zostało N)** z uwagą „Przeglądarka otwiera tylko jedno okno na kliknięcie. Wszystkie
+    naraz otworzy, gdy ta strona ma zezwolenie na wyskakujące okna (ikona obok adresu).”;
+  - pasek znika po × (**Ukryj propozycję przywrócenia**), Esc, po otwarciu okna inną drogą i po 60 s. Proponuje się
+    go raz na uruchomienie aplikacji i drzewo;
+  - okna przeglądu i sekcji wracają tylko przy drzewie, które może otworzyć Przegląd badania (drzewo z badania).
+- **Przegląd przynosi swoje sekcje:** otwarty Przegląd badania (w oknie głównym i w oknie) otwiera też zapamiętane
+  sekcje, które nie działają, tyle, ile pozwala kliknięcie; resztę proponuje pasek.
+- **Okno zamknięte osobno:** zapamiętane okno zamknięte, gdy okno główne działa dalej, wróciło do okna głównego: po
+  kolejnym uruchomieniu nie przywraca się go i pasek go nie liczy. Miejsce, rozmiar i ekran zostają; ⧉ otwiera je na
+  jego miejscu i od tej chwili znów się przywraca. Okno zamknięte razem z oknem głównym (zamknięcie, odświeżenie
+  strony, wyjście z przeglądarki) i odświeżenie samego okna się nie liczą: po uruchomieniu okno wraca.
+- **Układ okien:** przy drzewie z zapamiętanymi oknami menu ⧉ okna głównego ma pod **Otwarte okna** grupę **Układ
+  okien**: wyliczenie („Tabela, Mapa · 2 okna”), **Przywróć okna (N)** (gdy któregoś brakuje; otwiera je
+  w kliknięciu jak pasek) i **Zapomnij układ**. To zapomina wszystkie zapamiętane okna drzewa; powiadomienie „Układ
+  okien zapomniany” z **Cofnij**.
+- **Granice:**
+  - układ należy do drzewa: inne drzewo ma swój albo żaden. Trzyma się w tej przeglądarce na tym komputerze, najwyżej
+    dla 20 drzew (odchodzi drzewo zapisane najdawniej); nic nie idzie do drzewa ani do badania;
+  - bez okna głównego okna nie można zapamiętać: pozycje są wyszarzone z powodem „Bez okna głównego nie można
+    zapamiętać okna.”;
+  - telefon, tablet, okno węższe niż 640 px i wyeksportowana aplikacja (plik HTML) nie oferują okien ([A6.8](#A6.8)),
+    a więc i układu.
+- **Obsługa:** aplikacja: ⧉ w nagłówku kolejnego okna, okna przeglądu i okna sekcji → **Zapamiętaj to okno**,
+  **Zapamiętaj to okno ponownie**, **Zapomnij to okno**; ⧉ okna głównego → **Układ okien** → **Przywróć okna (N)**,
+  **Zapomnij układ**; pasek **Przywróć okna (N)** po uruchomieniu.
+- **Obowiązuje od:** aplikacja 3.35.0
+
+<!-- zdroj: app:d2281cb1 (3.35.0, commity dd4e6dfd, 5aa47a33) src/windows/window-layout.ts (LAYOUT_KEY localStorage, MAX_LAYOUT_TREES 20, LAYOUT_LIST_NAMES 3, layoutKey druh/sekce, rememberWindow nahradí, inMain, missingWindows, forgetLayout/restoreLayout) · src/windows/window-menu.ts windowMenuItems (another, remember, again, forget; rememberNoMain) · src/windows/window-restore.ts (RESTORE_WAIT_MS 2000, RESTORE_OFFER_MS 60 000, offered jednou za běh a strom, první okno bez klepnutí, continueRun, openSections, otherOpened, canOverview) · src/windows/window-registry.ts placeOf (zapamatované místo, +30 px u dalšího téhož druhu), IN_MAIN_DELAY_MS 1500, markInMain/clearInMain, leave (pagehide) · src/windows/window-controls.ts layoutSection (layoutGroup, layoutSummary, restoreWindows, forgetLayout, layoutForgotten s undo), restore.start po spuštění a změně stromu, onResearchOverviewOpened · src/main.ts overviewWindowMenuButton (isDesktopSystem) · src/ui/research-overview-ui.ts windowMenu v hlavičce okna a sekce · strings.ts win.rememberWindow, rememberAgain, forgetWindow, windowRemembered, windowForgotten, rememberNoMain, windowMenu, openAnother, restoreWindows, restoreNext, restoreLead, restoreMore, restoreOnePerClick, restoreHide, layoutGroup, layoutSummary, forgetLayout, layoutForgotten · e2e/windows-layout.spec.ts · CHANGELOG.cs.md 3.35.0 „Okna“ · dirigent:spec/162 (Otevřené 2. 12.: ručně „Pamatovat si toto okno“; Rozhodnutí: vrácené okno) · prace/1202-app-162-okna, 1202-app-162-monitor -->
+
+<a id="A6.8.6"></a>
+### A6.8.6 Zapamiętane okno na innym ekranie
+
+Ekran zapamiętanego okna aplikacja zna tylko z uprawnieniem przeglądarki do zarządzania oknami. Sama nigdy o nie nie
+prosi: tylko po kliknięciu i zdaniu „Przeglądarka zapyta teraz o uprawnienie do zarządzania oknami. Aplikacja
+potrzebuje go tylko do umieszczania okien na drugim ekranie.” z **Dalej** i **Anuluj**. **Dalej** zadaje pytanie
+przeglądarki; zgodę daje człowiek.
+
+| Stan | Gdzie otwiera się okno |
+|---|---|
+| zapamiętane na ekranie okna głównego | tam, w całości na nim |
+| na innym ekranie, uprawnienie przyznane | na tym ekranie (po jego nazwie, inaczej po miejscu), w całości na nim |
+| ten ekran niepodłączony | na ekranie okna głównego; po przywróceniu „Drugi ekran nie jest podłączony: 1 okno otwarto na tym.” |
+| na innym ekranie, uprawnienie jeszcze niewybrane | najpierw zdanie z **Dalej** i **Anuluj**; po przyznaniu na swoim ekranie, po **Anuluj** na ekranie okna głównego |
+| uprawnienie odmówione | na ekranie okna głównego ze zdaniem, gdzie się je przyznaje (niżej) |
+| przeglądarka bez zarządzania oknami (Firefox, Safari) | na ekranie okna głównego, bez zdania |
+
+- **Zapamiętaj to okno** w oknie poza głównym ekranem przy niewybranym uprawnieniu pyta tak samo. Po przyznaniu
+  zapisuje się też ekran; po **Anuluj** okno zapisuje się bez niego. Przy odmówionym uprawnieniu: „Okno zapamiętano
+  bez ekranu: bez uprawnienia do zarządzania oknami otworzy się na ekranie głównym. Można je przyznać przez ikonę
+  obok adresu › Ustawienia witryny.”
+- **⧉ przy oknie z innego ekranu** z odmówionym uprawnieniem: „Bez uprawnienia do zarządzania oknami okno otwarto na
+  tym ekranie. Można je przyznać przez ikonę obok adresu › Ustawienia witryny.” Gdy przeglądarka po swoim pytaniu już
+  okna nie otworzy (kliknięcie w międzyczasie wygasło): „Przeglądarka nie otworzyła okna po swoim pytaniu: otworzy je
+  kolejne kliknięcie.” z **Otwórz okno**.
+- **Przywrócenie po uruchomieniu:** okna z innego ekranu przy niewybranym uprawnieniu aplikacja nie otwiera bez
+  kliknięcia; pasek je proponuje, a kliknięcie pokazuje zdanie przed pytaniem. Przy odmówionym uprawnieniu pasek mówi
+  raz „Odmówiono uprawnienia do zarządzania oknami. Można je przyznać przez ikonę obok adresu › Ustawienia witryny.”,
+  albo po przywróceniu „Bez uprawnienia do zarządzania oknami 1 okno z drugiego ekranu otwarto na tym.” ze zdaniem,
+  gdzie włącza się zarządzanie oknami.
+- **Granice:** okna głównego się nie zapamiętuje; jego rozmiaru ani miejsca aplikacja nie zmienia.
+- **Obsługa:** przeglądarka: ikona obok adresu › **Ustawienia witryny** › zarządzanie oknami; aplikacja: **Dalej**,
+  **Anuluj**, **Otwórz okno**.
+- **Obowiązuje od:** aplikacja 3.35.0
+
+<!-- zdroj: app:d2281cb1 src/windows/window-screens.ts placeRemembered (here, other, missing, ask, denied, silent: bez API), findScreen podle label, clampToScreen, rememberScreenStep, offPrimaryScreen, currentScreenOf (jen granted) · src/windows/window-screen-ask.ts askScreenFirst (screenPermission, continue, cancel; SCREEN_ASK_MS 60 s), openWithScreenAsk (screenDeniedOne, screenOpenClick, openWindowNow; SCREEN_SAY_MS 10 s) · src/windows/window-restore.ts placeOf, showAsk, finish (screenMissing, screenNotAllowed + screenAllowHow), showBar (screenDenied místo restoreOnePerClick) · src/windows/window-menu.ts rememberDeps (rememberedNoScreen) · strings.ts win.screenPermission, continue, screenDenied, screenMissing, screenNotAllowed, screenAllowHow, screenDeniedOne, rememberedNoScreen, screenOpenClick, openWindowNow · e2e/windows-layout.spec.ts (dva podvržené monitory) · dirigent:spec/162 Omezení prohlížeče, Rozhodnutí 2. 12. (monitor) · prace/1202-app-162-monitor -->

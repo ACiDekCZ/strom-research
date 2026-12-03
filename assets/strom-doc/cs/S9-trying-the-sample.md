@@ -185,6 +185,11 @@ fronta, prameny, materiály a úkoly, které čekají na člověka.
 - **Hranice:**
   - druhé spuštění pro stejný jazyk nic nestahuje a otevře ukázku, která už na počítači je („Ukázkový výzkum „…“ už
     tu je“); ukázky více jazyků mohou být na počítači vedle sebe;
+  - **od výzkumu 1.40.0** se druhé spuštění nejvýš 5 s ptá webu na verzi ukázky a porovná ji se staženou (verze
+    z čísel po částech, 1.10 je po 1.9). Novější nabídne: „Na webu je novější ukázka (X); tato tu zůstane do strom
+    demo --remove, potom ji strom demo cs stáhne.“ U ukázky stažené dřív, než výzkum verze zapisoval, řekne jen „Na
+    webu je ukázka verze X; …“. Web, který do 5 s neodpoví, ani stejná verze nic neřeknou. Stažená ukázka zůstává,
+    dokud ji `strom demo --remove` nesmaže;
   - balík, jehož SHA-256 nesedí, se nepoužije a nic se nezaloží; stejně balík v jiném jazyce, než byl požadovaný,
     a balík s konektory (ukázka žádné nemá);
   - ukázkový výzkum, který se nepodaří celý založit, se zase smaže;
@@ -195,7 +200,7 @@ fronta, prameny, materiály a úkoly, které čekají na člověka.
 - **Proč:** ukázka má jít prohlížet bez předplatného AI; agent na ní pracovat smí, ale výzkum ho nenabízí ani
   nedoporučuje (rozhodnutí 25. 11. 2026).
 
-<!-- zdroj: research:src/commands/demo.ts (demoBase, run: demoLang(ctx.uiLang()) ?? "en", had → jen otevřít, own Settings, c.demo = true, app.run, rm při chybě) · src/core/demo.ts DEMO_LANGS, DEMO_FOLDER, demoPaths, demoEnv, downloadDemo (SHA-256, demo.download, demo.damaged), unpackDemo (demo.lang, demo.code), DEMO_MAX_BYTES · src/core/paths.ts configDir · src/core/live.ts forDemo, DEMO_HIDDEN, tree.demo, agent/runs undefined, accepts (bez read) · src/core/waiting.ts demo (bez chat a retry) · src/commands/start.ts offerLinks (ne u ukázky) · assets/lang/cs.json ui.demo.*, ui.error.demo.* · dirigent:spec/143-ukazkova-data Rozhodnutí 25. 11., K2.1, K2.2 · web:js/i18n.js demo_cmd_title · research afed49d3, 97fc3a23, 8500b369, 3348ed20 · app:src/ui/sample-tag.ts researchDemoTree, src/research-device.ts storedResearchDemo, src/ui/research-sync-ui.ts activeResearchNoAgent · app a0c2a8bb, 8f6731a0 -->
+<!-- zdroj: research:src/commands/demo.ts (demoBase, run: demoLang(ctx.uiLang()) ?? "en", had → jen otevřít, own Settings, c.demo = true, app.run, rm při chybě) · src/core/demo.ts DEMO_LANGS, DEMO_FOLDER, demoPaths, demoEnv, downloadDemo (SHA-256, demo.download, demo.damaged), unpackDemo (demo.lang, demo.code), DEMO_MAX_BYTES · src/core/paths.ts configDir · src/core/live.ts forDemo, DEMO_HIDDEN, tree.demo, agent/runs undefined, accepts (bez read) · src/core/waiting.ts demo (bez chat a retry) · src/commands/start.ts offerLinks (ne u ukázky) · assets/lang/cs.json ui.demo.*, ui.error.demo.* · dirigent:spec/143-ukazkova-data Rozhodnutí 25. 11., K2.1, K2.2 · web:js/i18n.js demo_cmd_title · research afed49d3, 97fc3a23, 8500b369, 3348ed20 · 1.40.0: research:e55716b3, e5e2ef92 src/core/demo.ts VERSIONS_FILE versions.json, noteDemoVersion, demoVersionOnWeb VERSION_ASK_MS 5 s, demoNewer · src/commands/demo.ts (newer, onWeb jen bez zapsané verze) · cs.json ui.demo.newer, ui.demo.web · app:src/ui/sample-tag.ts researchDemoTree, src/research-device.ts storedResearchDemo, src/ui/research-sync-ui.ts activeResearchNoAgent · app a0c2a8bb, 8f6731a0 -->
 
 <a id="S9.4.1"></a>
 ### S9.4.1 Smazání: `strom demo --remove`

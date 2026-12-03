@@ -207,9 +207,17 @@ na mapě, osu života s dějinami, výřezy z matrik a prameny a oddíl **Pro ba
   daty ([S11.4](S11-protecting-living-people.md#S11.4)).
 - **Od aplikace 3.33.0:** v režimu prohlížení se stránka otevře tlačítkem **Stránka osoby** ve čtecím detailu osoby
   a je bez úprav, akcí výzkumu a kontroly osoby; uložení a tisk zůstávají ([A9.9.1](A9-using-the-app.md#A9.9.1)).
-- **Ovládání:** nabídka karty osoby, **Stránka osoby**; také z vějíře.
+- **Od aplikace 3.35.0:** osoba s dětmi má na stránce osoby oboustranný vějíř s nejvýš 3 generacemi potomků, oddíl
+  **Předci a potomci** („5 generací předků · 3 generace potomků · 63 osob“). Výchozí barvy jsou po liniích, když vějíř
+  ukazuje aspoň dvě linie, jinak podle pohlaví; legenda linií stojí pod ním. Přepínače **Tvar vějíře** (**Předci** ·
+  **Oboustranný**) a barev (**Rody**, jen při aspoň dvou rodech · **Pohlaví** · **Linie**) si pamatuje zařízení;
+  uložená stránka a tisk kreslí zvolený vějíř bez přepínačů. Stejné výchozí barvy má uložená stránka a vějíř v daru.
+  Klepnutí na osobu ve vějíři ukáže nabídku s její stránkou ([A6.4](A6-views.md#A6.4)).
+- **Ovládání:** nabídka karty osoby, **Stránka osoby**; také z vějíře; od aplikace 3.35.0 i z editoru osoby, první
+  položka nabídky ⋯ u řádku **Rod** ([A4.2](A4-surnames-and-families.md#A4.2)).
 - **Platí od:** aplikace 3.18.0
 
+<!-- zdroj: app:5cdc90b1, d57576c1 src/person-page.ts (vějíř: linie při ≥ 2 liniích, jinak pohlaví; oboustranný s ≤ 3 generacemi potomků u osoby s dětmi; přepínač tvaru a barev pamatovaný zařízením, uložená stránka bez přepínače) · strings.ts personPage.ancestors.titleTwo, metaTwo, shapeLabel, tapHintTwo · CHANGELOG.cs.md 3.35.0 „Vějíř“ · dirigent:spec/158 -->
 <!-- zdroj: app:src/person-page.ts · strings.ts personPage.save, fan.personPage · CHANGELOG.cs.md 3.18.0 · 3.28.0: app:src/person-page-map.ts pp-map-path (jen mode app), src/ui/person-page-ui.ts personPageMapPath, commit 34e82d43 · mapPathRowHtml (bez oddílu Místa života), commit caea192a · 3.33.0: app:28099151 src/person-page.ts storyDraftTagged (c.app a links app), draftTag, coupleChapterHtml draftTag, coupleChapterLinkTip · app:43794e42 src/__tests__/couple-story-chapter.test.ts · app:d3e9cdfd e2e/person-page.spec.ts · ochrana: app:355a550d src/ui/person-page-ui.ts:718 (getPersonPageExport, jinak Nastavení), pv-compact, src/person-page.ts personPageExportPrivacy, strings.ts privacy.windowLine, personPage.privacyWho · 0ad8f5e9 windowPrintFooterCss · režim prohlížení: app:73ab67d1 src/person-page.ts ctx.browse, src/ui/person-read-ui.ts (Stránka osoby) -->
 
 <a id="A7.7"></a>
@@ -391,8 +399,17 @@ ZIP `Rodokmen – <jméno> – <rok>.zip` má uvnitř složku `Rodokmen – <jm�
 - **Ovládání:** krok **Co v balíčku bude**: **Části balíčku**, **Fotky** (**S fotkami** / **Bez fotek**), **Obsah
   souboru ZIP**.
 - **Platí od:** aplikace 3.33.0
+- **Od aplikace 3.35.0 (domy, [S10](S10-houses.md)):**
+  - strom s domem s číslem má se stránkami nebo knihou přepínač **Vyprávění o domech se žijícími osobami**
+    (výchozí vypnutý, pamatuje se): „Zapnuto: vloží se každé vyprávění o domě. Vypnuto: vyprávění, ve kterém
+    vystupuje žijící osoba, se vynechá.“ ([S10.14.2](S10-houses.md#S10.14.2));
+  - stránky mají vedle sebe **Nastavení stránek…**, jako kniha **Nastavení knihy…**;
+  - kapitola **Domy** a **Rejstřík domů** v knize: zapamatovaná volba knihy, jinak jako v dialogu knihy (zapnuté,
+    když výzkum dokončil historii některého domu balíčku);
+  - **Bez fotek** vynechá i obrázky domů a obcí a výřezy mapy; poloha domu zůstane jen souřadnicemi, bez prázdného
+    místa.
 
-<!-- zdroj: app:src/gift-package.ts giftFileNames (složka, Začít zde, aplikace, stránky, kniha, vějíř na osobu u páru, Pro jiné programy/Rodokmen.ged), buildGiftPackage, estimateGiftSize · src/gift-tree.ts defaultGiftParts · src/filenames.ts unicodeFileName · strings.ts giftTree.files, giftTree.pkg.part, partsH, photosH, bookSettings, fanLook, zipH, zipNote, review.fileName · test/vysledek-1126-app-093.md (ZIP rozbalený ditto, macOS unzip) · dirigent:spec/093 K5.2, K5.3 · režim prohlížení: app:539a937f src/export.ts buildFocusAppBlob viewMode: true, src/ui/gift-tree-ui.ts review.appBrowse, dirigent:spec/153 K2.1 -->
+<!-- zdroj: app:src/gift-package.ts giftFileNames (složka, Začít zde, aplikace, stránky, kniha, vějíř na osobu u páru, Pro jiné programy/Rodokmen.ged), buildGiftPackage, estimateGiftSize · src/gift-tree.ts defaultGiftParts · src/filenames.ts unicodeFileName · strings.ts giftTree.files, giftTree.pkg.part, partsH, photosH, bookSettings, fanLook, zipH, zipNote, review.fileName · test/vysledek-1126-app-093.md (ZIP rozbalený ditto, macOS unzip) · dirigent:spec/093 K5.2, K5.3 · režim prohlížení: app:539a937f src/export.ts buildFocusAppBlob viewMode: true, src/ui/gift-tree-ui.ts review.appBrowse, dirigent:spec/153 K2.1 · 3.35.0: app:d51df223 src/ui/gift-tree-ui.ts gift-house-stories (treeHasHouses, pages nebo book; book.dlg.houseStoriesLiving, houseStoriesLivingHint), pagesSettings → showBookDialog(pages), src/gift-package.ts (settings.photos: bez webových obrázků domů a obcí a bez houseShots; bookHouseDefaults finishedHouses), src/gift-memory.ts houseStoriesLiving · strings.ts gift.pagesSettings · CHANGELOG.cs.md 3.35.0 · dirigent:spec/145 T8 -->
 
 <a id="A7.9.4"></a>
 ### A7.9.4 Průvodní list (Začít zde)

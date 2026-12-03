@@ -5,9 +5,25 @@
 Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Installationszeilen stehen bei
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases) (auf Englisch).
 
+## 1.41.0
+
+*In Vorbereitung: die Betas bis 1.41.0-beta.1. Der Abschnitt ist mit dem Release vollständig.*
+
+- **Ein für die Forschung erweiterter Stammbaum:** `strom export gedcom --person <wer> --extended` fügt dem Stammbaum
+  der Person jede Familie außerhalb des Baums hinzu, die eine offene Hypothese mit jemandem darin verbinden würde, ganz,
+  mit der Spur dieser Verbindung: die Hypothese als Notiz auf beiden Seiten (und die Marken, die die Strom-App liest);
+  ohne Aufgaben, Wartezeiten und Arbeitsnotizen. Lebende sind wie in der übrigen Datei geschützt, auch in den Texten der
+  Hypothesen.
+- **Offene Hypothesen übernommen:** `strom intake` eines für eine Forschung erweiterten Stammbaums – aus der Strom-App
+  oder aus dem Export einer anderen Forschung – bringt seine offenen Hypothesen als offene Hypothesen über die Personen,
+  mit denen sie kamen; eine erneut übernommene Datei legt keine zweite an. Eine Frage, die länger ist, als eine
+  Hypothese fasst, wird nach ganzen Zeichen gekürzt, der ganze Text bleibt in der Notiz der Hypothese.
+- **Zwei Forschungen lesen gleichzeitig:** zwei Forschungen, die am selben Tag dasselbe Buch lesen, haben jede ihren
+  eigenen Ordner des Lesers – ein Lesen löscht dem anderen nichts mehr.
+
 ## 1.40.0
 
-*In Vorbereitung: die Betas bis 1.40.0-beta.5. Der Abschnitt ist mit dem Release vollständig.*
+*2.12.2026 · gehört zur Strom-App 3.35.0.*
 
 - **Häuser und das Tagebuch:** `strom diary` erzählt auch von den Häusern: bei jeder Sitzung die Häuser, an denen sie
   gearbeitet hat, und was sie über sie geschrieben hat, bei jedem Tag seine Häuser in den Zahlen und in den Sätzen über

@@ -1,0 +1,157 @@
+0 HEAD
+1 SOUR STROM
+2 VERS 3.35.0
+2 NAME Strom Family Tree
+1 DEST ANSTFILE
+1 DATE 3 DEC 2026
+1 SUBM @SUBM1@
+1 GEDC
+2 VERS 5.5.1
+2 FORM LINEAGE-LINKED
+1 CHAR UTF-8
+1 _STROM_SEX_U Y
+0 @SUBM1@ SUBM
+1 NAME Lhotákovi
+0 @I1@ INDI
+1 NAME Žofie /Lhotáková/
+1 SEX F
+1 BIRT
+2 DATE 1990
+1 REFN P0001
+1 FAMC @F1@
+0 @I2@ INDI
+1 NAME K. /L./
+1 SEX M
+1 BIRT
+2 DATE 1955
+1 FAMS @F1@
+1 FAMC @F2@
+0 @I3@ INDI
+1 NAME Marta /Hrubá/
+1 SEX F
+1 BIRT
+2 DATE 1958
+1 DEAT
+2 DATE 2010
+1 REFN P0003
+1 FAMS @F1@
+0 @I4@ INDI
+1 NAME Václav /Lhoták/
+1 SEX M
+1 BIRT
+2 DATE 1920
+1 DEAT
+2 DATE 1990
+1 REFN P0004
+1 NOTE Hypotéza výzkumu H0001 (otevřená) – Byl Matouš Lhoták otcem Václava?
+2 CONT Dům Lhotáků stál v Lhotě.
+2 CONT Verze: A – Matouš je otcem Václava; B – Matouš je jeho strýc
+2 CONT Možné napojení: Matouš Lhoták
+1 _STROM_EDGE parents
+2 _SCOPE in
+2 _HYPO H0001
+3 _JOIN P0101
+4 _VAR A
+1 FAMS @F2@
+0 @I5@ INDI
+1 NAME Božena /Lhotáková/
+1 SEX F
+1 BIRT
+2 DATE 1924
+1 DEAT
+2 DATE 1995
+1 REFN P0005
+1 FAMS @F2@
+0 @I6@ INDI
+1 NAME Anna /Tichá/
+1 SEX F
+1 BIRT
+2 DATE 1893
+1 DEAT
+2 DATE 1960
+1 REFN P0102
+1 NOTE Rodina mimo strom (výzkum): možné napojení na Václav Lhoták, hypotéza H0001
+1 _STROM_ISLAND 3
+2 _HYPO H0001
+3 _JOIN P0004
+3 _VAR A
+1 FAMS @F3@
+0 @I7@ INDI
+1 NAME Ludmila /Lhotáková/
+1 SEX F
+1 BIRT
+2 DATE 1922
+1 DEAT
+2 DATE 2001
+1 REFN P0103
+1 NOTE Rodina mimo strom (výzkum): možné napojení na Václav Lhoták, hypotéza H0001
+1 _STROM_ISLAND 3
+2 _HYPO H0001
+3 _JOIN P0004
+3 _VAR A
+1 FAMC @F3@
+0 @I8@ INDI
+1 NAME Matouš /Lhoták/
+1 SEX M
+1 BIRT
+2 DATE 1890
+1 DEAT
+2 DATE 1950
+1 REFN P0101
+1 NOTE Rodina mimo strom (výzkum): možné napojení na Václav Lhoták, hypotéza H0001
+1 _STROM_ISLAND 3
+2 _HYPO H0001
+3 _JOIN P0004
+3 _VAR A
+1 FAMS @F3@
+0 @I9@ INDI
+1 NAME Jiří /Lhoták/
+1 SEX M
+1 BIRT
+2 DATE 1921
+1 DEAT
+2 DATE 1980
+1 REFN P0104
+1 NOTE Rodina mimo strom (výzkum): možné napojení na K. L., hypotéza H0002
+1 FAMS @F4@
+0 @I10@ INDI
+1 NAME Ondřej /Lhoták/
+1 SEX M
+1 BIRT
+2 DATE 1950
+1 DEAT
+2 DATE 2015
+1 REFN P0105
+1 NOTE Rodina mimo strom (výzkum): možné napojení na K. L., hypotéza H0002
+1 FAMC @F4@
+0 @I11@ INDI
+1 NAME Zdeňka /Lhotáková/
+1 SEX F
+1 BIRT
+2 DATE 1925
+1 DEAT
+2 DATE 1990
+1 REFN P0106
+1 NOTE Rodina mimo strom (výzkum): možné napojení na K. L., hypotéza H0002
+1 FAMS @F4@
+0 @F1@ FAM
+1 HUSB @I2@
+1 WIFE @I3@
+1 CHIL @I1@
+1 MARR
+0 @F2@ FAM
+1 HUSB @I4@
+1 WIFE @I5@
+1 CHIL @I2@
+1 MARR
+0 @F3@ FAM
+1 HUSB @I8@
+1 WIFE @I6@
+1 CHIL @I7@
+1 MARR
+0 @F4@ FAM
+1 HUSB @I9@
+1 WIFE @I11@
+1 CHIL @I10@
+1 MARR
+0 TRLR

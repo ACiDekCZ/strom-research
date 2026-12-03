@@ -168,8 +168,26 @@ a v bublině značky na kartičce, nebo položkou **Ověřit údaje · N** v nab
 - **Platí od:** výzkum 1.30.0, aplikace 3.26.0
 - **Od aplikace 3.31.0:** pod odhadem v okně stojí „Levné = přečíst známý záznam. Dražší = záznam se teprve hledá.
   Ověří se při práci výzkumu, výsledek se ukáže u údajů.“ (dřív „Běží na pozadí výzkumu“).
+- **Od aplikace 3.35.0 s výzkumem 1.40.0:**
+  - **Ověřit údaje (N)** v kartě osoby a v bublině, **Ověřit údaje · N** v nabídce i počet v okně počítají totéž:
+    neověřené údaje osoby včetně jména, bez doložených a potvrzených člověkem;
+  - doložený údaj je v okně nezaškrtnutý s „už doloženo · znovu přečíst“. Údaj, který výzkum už ověřil podle týchž
+    záznamů a od té doby se nezměnil, je nezaškrtnutý s „ověřeno {datum}: zůstává“ nebo „ověřeno {datum}: doloženo“,
+    důvodem a „znovu přečíst“. Zaškrtnutý řádek se přečte znovu;
+  - když už není co ověřit, okno říká „Vše je už ověřené; zaškrtnutý řádek se přečte znovu.“ a **Ověřit** jde až po
+    zaškrtnutí. Žádost, ze které se nic nezařadí, nic nezaloží („Vše je už ověřené, nic se nezařadilo.“);
+  - údaj z rodokmenu, který výzkum ověřil a nechal, má v bublině „Zůstává z rodokmenu · výzkum ověřil {datum}“
+    a důvod;
+  - výzkum u osoby bere i jméno, když není potvrzené ani doložené. Doložené a už ověřené údaje vynechá; přečte je jen
+    s `--again` (aplikace ho pošle, když jsou zaškrtnuté všechny řádky). Stejná žádost znovu bez nových pramenů nic
+    nezaloží. Jeden jmenovaný údaj se přečte vždy;
+  - se starším výzkumem, který jméno v odpovědi nevrací, je v okně řádek „Jméno: ověřit u jména ›“: otevře **Ověřit**
+    u jména v kartě osoby ([S7.10](#S7.10)).
+- **Ovládání (terminál) od výzkumu 1.40.0:** `strom verify facts P… --dry-run` vypíše i vynechané údaje (doložené,
+  ověřené s datem, výsledkem a důvodem); `strom verify facts P… --again` je přečte znovu.
 
 <!-- zdroj: app:f19d34cb strings.ts verify.estimateNote (065 K7.3) · app:7cf409bd src/ui/verify-person-ui.ts personVerifyMenu (pending + prioritize), verifyCardTipActions (st-verify-first), renderPersonVerifyRow (jen pending řádek), showVerifyPersonDialog prioritize (titulek verify.prioritize) · src/ui/card-signals-ui.ts signal-verify-first · src/ui/context-menu.ts · research:a4a2f6c0 src/core/verify.ts verifyAsk (osoba: držené úkoly na začátek) · app:7b0471f8 src/verify-ui-model.ts personVerifyAskCount · strings.ts verify.menu, menuPending, personTitle, estimate, startN, bulkStarted · app:7eb903a3 src/ui/verify-person-ui.ts renderPersonVerifyRow, personVerifyMenu (karta osoby nad #events-section; jinak personPending), verifyCardTipActions · strings.ts verify.personBtn, personPending, events.title · dirigent:prace/1109-app-jeden-rodic/karta.md Výsledek (6f58068a: menu = náhled = toast; i bydliště, i doložené) · app:0fbda127 src/verify-ui-model.ts PERSON_VERIFY_KINDS, personVerifyAskCount, src/ui/verify-person-ui.ts others (start po údajích) -->
+<!-- zdroj: 3.35.0: app:e86314e1 src/verify-ui-model.ts personVerifyAskFacts (jméno ano, proven ne), src/research-verify.ts VerifyLeft, VerifySeen, verifyRequestBody again (jen s verify.seen), src/ui/verify-person-ui.ts (řádky name, proven, seen; vfy-all-done; again při všech zaškrtnutých) · strings.ts verify.provenAgain, seenAt, readAgain, nameRow, allDone, allDoneToast, reasonHead · e2e/verify-k062.spec.ts · 1.40.0: research:1.40.0 src/commands/verify.ts verify facts --again, left (proven|seen), verify.seen, verified.mark · strom help verify facts · CHANGELOG.cs.md 1.40.0 · dirigent:spec/066 K7.3–K7.5 · prace/1202-app-k062-overit-udaje, 1202-vyzkum-k062-overit-jmeno · K062 -->
 
 <a id="S7.5"></a>
 ## S7.5 Ověřit údaje ve stromu

@@ -7,6 +7,8 @@ przy sobie jej numer.
 Od badania 1.38.0 i aplikacji 3.33.0 urządzenie otwiera badanie w aplikacji Strom, którą wysyła mu komputer
 z badaniem ([S5.8](#S5.8)–[S5.17](#S5.17)). Reguły S5.1–S5.7 opisują połączenie i stronę telefonu **Badania Strom**;
 zostaje ona dla telefonów sparowanych wcześniej i dla komputera z wyłączonymi urządzeniami ([S5.9](#S5.9)).
+Od badania 1.40.0 telefon sparowany przez stronę na komputerze z włączonymi urządzeniami tylko wysyła zdjęcia, które
+jeszcze trzyma, i mówi, że łączy się teraz przez aplikację Strom ([S5.3](#S5.3)).
 
 <a id="S5.1"></a>
 ## S5.1 Połączenie z telefonem należy do komputera i włącza je tylko człowiek
@@ -75,7 +77,14 @@ Kolejność części: **Teraz** (czy i od kiedy trwa praca), **Ustalenia**, **Os
 - **Obowiązuje od:** badanie 1.18.0; Archiwum Strom 1.20.0; strona po polsku 1.25.0
 - **Od badania 1.38.0:** stronę dostają telefony sparowane wcześniej, a przy `devices.mode off` wszystkie telefony
   ([S5.9](#S5.9)); telefon sparowany z aplikacją Strom ma zamiast niej ekran **Badanie** ([S5.11](#S5.11)).
+- **Od badania 1.40.0:** na komputerze z włączonymi urządzeniami strona telefonu sparowanego wcześniej pokazuje tylko
+  kartę **Ten telefon łączy się teraz przez aplikację Strom**. Zdjęcia, które telefon jeszcze trzyma, wysyła („Z tego
+  telefonu wysyłane są jeszcze 2 zdjęcia. Nowe zdjęcia trafiają po ponownym sparowaniu przez aplikację Strom.”),
+  nowych już nie przyjmuje (przyciski zdjęć znikają). Gdy nic nie czeka: „Nic tu już nie czeka. Ponowne parowanie:
+  na komputerze w aplikacji Strom Badanie → Więcej → Połącz urządzenie, a następnie zeskanować kod QR tym
+  telefonem.” Z wyłączonymi urządzeniami (`devices.mode off`) strona jest jak wcześniej.
 
+<!-- zdroj: research:fd3172b6 src/core/phone.ts phonePage (moved.* jen se zapnutými zařízeními, {item} = Připojit zařízení) · assets/phone/phone.js MOVED (movedCard, unsent, tlačítka fotek skrytá) · assets/lang/cs.json ui.phone.page.moved.title, moved.sending, moved.done · dirigent:spec/094 K3.10, U20, spec/157 -->
 <!-- zdroj: research:src/core/phone-send.ts state, log LOG_PHONE, waiting WAITING_SHOWN · src/core/phone-finds.ts FINDS_BACK_DAYS · src/core/phone-watch.ts · assets/phone/phone.js (v1.25.2) · assets/lang/cs.json ui.phone.page.* -->
 
 <a id="S5.3.1"></a>
@@ -337,7 +346,22 @@ ukrywa działanie („Tylko na komputerze z badaniem.”).
 - **Obsługa:** urządzenie: działania badania jak na komputerze; odrzucone działanie pokazuje „Tylko na komputerze
   z badaniem.”
 - **Obowiązuje od:** badanie 1.38.0, aplikacja 3.33.0
+- **Od badania 1.40.0 (aplikacja 3.35.0)** z urządzenia można także:
+  - domy: lista domów i strona domu, zamówienie historii domu, potwierdzenie albo słowo człowieka o domu,
+    wspomnienie albo pliki do domu, opowieść o domu ([S10](S10-houses.md)); szukanie historii domu i rozmowa o nim
+    uruchamiają agenta w terminalu na komputerze ([S5.13](#S5.13)). Włączenie albo wyłączenie samej Historii domów to
+    ustawienie, tylko na komputerze;
+  - odłożyć, porzucić i przywrócić zadanie ([S4.2](S4-research-from-the-app.md#S4.2)); zadanie odłożone z powodu
+    decyzji o archiwum przywraca tylko ta decyzja na komputerze;
+  - zakończyć przebieg od razu (**Zakończ teraz**, [S4.1.8](S4-research-from-the-app.md#S4.1.8)).
 
+  Ustawień badania i tego, o czym decyduje tylko komputer, urządzenie nadal nie ma, a aplikacja ich na nim nie
+  pokazuje. Na razie tylko na komputerze zostaje też: plik albo skany księgi jako odpowiedź w **Co czeka**, przejęcie
+  pliku badania albo zachowanie własnego, poprawka wyniku Kontroli drzewa z **Co czeka**, odłożony plik księgi, tryb
+  gałęzi poza liniami, historia miejsca, czytanie dokumentu przez agenta i plik drzewa wysłany do badania
+  bezpośrednio. Ze starszym badaniem nic z tego na urządzeniu się nie pokazuje.
+
+<!-- zdroj: research:fd3172b6 src/core/device-allow.ts (houses request/confirm/material/story, POST houses = houses.auto odmítnuto; queue; runs/stop {finish}) · src/core/live.ts device.houses, queue.state, run.finish · app:a85c48b3 src/research-link.ts DEVICE_ALLOWS (houses-read … house-story s device.houses, run-finish, queue-state; houses-auto, offline-tree, waiting-file, waiting-import, waiting-fix, book-aside, branch-mode, history-place, media-send, read-document false) · src/house-bridge.ts · CHANGELOG.cs.md 3.35.0 „Zařízení“ · dirigent:spec/157 K1.1–K1.4, K2.2, K2.3, K3.3 -->
 <!-- zdroj: research:1.38.0 src/core/device-allow.ts (allowlist, 403 device.computer-only) · src/core/device-gateway.ts conflict.decide, hypothesis.decide · src/core/phrases.ts device.decided · app:3.33.0 src/research-link.ts DEVICE_ALLOWS · src/ui/device-mode-ui.ts · strings.ts device.onlyComputer, device.onlyComputerAll, device.notHere · dirigent:spec/094 K3.5 -->
 
 <a id="S5.13"></a>
@@ -426,6 +450,14 @@ Aplikację Strom dla urządzeń pobiera komputer z badaniem i wysyła ją urząd
 najwyżej raz na 24 h i od razu, gdy aplikacja na komputerze zgłosi nowszą wersję. Otwarta strona na urządzeniu sama
 się nie przeładowuje: nową wersję pokazuje dopiero po odświeżeniu strony lub ponownym otwarciu.
 
+- **Od badania 1.40.0:** kopia odświeża się, gdy tylko wyjdzie nowa aplikacja Strom, nie dopiero raz na dzień:
+  - do nowszej wersji wystarczy, że aplikacja na komputerze jest otwarta i połączona z badaniem (nie trzeba otwierać
+    **Urządzenia**). Badanie przyjmuje ją tylko od aplikacji Strom i tylko wyższą, niż zna; starsze otwarte okno nic
+    nie zmienia;
+  - kopię odświeża też od razu po aktualizacji badania (nowy start mostu pyta sieć od razu, najwyżej raz na 5 minut);
+  - przy wyłączonych urządzeniach nic się nie pobiera; most wraca do zgłoszonej wersji po minucie, więc po włączeniu
+    urządzeń kopię odświeży.
+
 - **Granice:**
   - kopia pochodzi ze strony, z której działa aplikacja na komputerze (stromapp.info); po błędzie próba jest
     ponawiana za godzinę; dopóki strona daje starszą wersję, niż zgłasza aplikacja na komputerze, najwyżej raz na
@@ -439,7 +471,7 @@ się nie przeładowuje: nową wersję pokazuje dopiero po odświeżeniu strony l
 - **Obsługa:** urządzenie: odświeżyć stronę w przeglądarce albo ją zamknąć i otworzyć ponownie.
 - **Obowiązuje od:** badanie 1.38.0, aplikacja 3.33.0
 
-<!-- zdroj: research:1.38.0 src/core/deviceapp.ts DEVICE_APP_EVERY_MS, DEVICE_APP_RETRY_MS, DEVICE_APP_BEHIND_MS, noteDeviceAppSource, serveApp (no-cache, ETag) · src/core/stromapp.ts APP_DEVICE_MODE · src/core/tidy.ts (2 verze) · src/core/device-gateway.ts PREPARING · app:3.33.0 src/pwa.ts appModeFor (embedded bez service workeru) · src/device/gateway-client.ts X-Strom-App-Version · strings.ts device.homeNote -->
+<!-- zdroj: research:1.40.0 45d1864a, 91ea7e4e src/core/deviceapp.ts noteDeviceAppVersion (origin aplikace, isAppVersion, jen vyšší; appSaid až po zápisu a se zapnutými zařízeními, jinak znovu za minutu), ensureDeviceApp start (ETag, DEVICE_APP_BEHIND_MS) · CHANGELOG.cs.md 1.40.0 Zařízení jako počítač · research:1.38.0 src/core/deviceapp.ts DEVICE_APP_EVERY_MS, DEVICE_APP_RETRY_MS, DEVICE_APP_BEHIND_MS, noteDeviceAppSource, serveApp (no-cache, ETag) · src/core/stromapp.ts APP_DEVICE_MODE · src/core/tidy.ts (2 verze) · src/core/device-gateway.ts PREPARING · app:3.33.0 src/pwa.ts appModeFor (embedded bez service workeru) · src/device/gateway-client.ts X-Strom-App-Version · strings.ts device.homeNote -->
 
 <a id="S5.17"></a>
 ## S5.17 Wszystko zostaje w sieci domowej i jest szyfrowane

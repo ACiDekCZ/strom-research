@@ -166,6 +166,18 @@ konci. Všechny mají definice ve všech čtyřech jazycích.
 
 - **Čísla:** [R7.3](cs/R7-when-the-agent-works.md#R7.3)
 
+<a id="end-now"></a>
+### Ukončit hned
+
+| Jazyk | Termín | Definice |
+|---|---|---|
+| cs | Ukončit hned (app) · `strom run stop <run-…> --finish` (terminál) | Žádost, aby běh skončil hned: agent zapíše, co k úkolu našel, a sezení zavře; rozpracovaný úkol zůstane ve frontě. Z aplikace i ze zařízení přímo, bez terminálu. |
+| en | End now (app) · `strom run stop <run-…> --finish` (terminal) | A request that a run ends at once: the agent writes what it found for the task and closes the session; the task at work stays in the queue. From the app and from a device directly, without the terminal. |
+| de | Sofort beenden (app) · `strom run stop <run-…> --finish` (Terminal) | Die Bitte, dass ein Lauf sofort endet: der Agent erfasst, was er zur Aufgabe gefunden hat, und schließt die Sitzung; die begonnene Aufgabe bleibt in der Warteschlange. Aus der App und von einem Gerät direkt, ohne Terminal. |
+| pl | Zakończ teraz (app) · `strom run stop <run-…> --finish` (terminal) | Prośba, aby przebieg zakończył się od razu: agent zapisuje, co znalazł do zadania, i zamyka sesję; rozpoczęte zadanie zostaje w kolejce. Z aplikacji i z urządzenia bezpośrednio, bez terminala. |
+
+- **Čísla:** [S4.1.8](cs/S4-research-from-the-app.md#S4.1.8), R7.10.2, S5.12
+
 <a id="proven"></a>
 ### Doložené
 
@@ -290,6 +302,18 @@ konci. Všechny mají definice ve všech čtyřech jazycích.
 
 - **Čísla:** [R13.1](cs/R13-reporting-a-problem.md#R13.1), R13.2, R13.3, R13.5, R13.7
 
+<a id="strom-ask"></a>
+### Nápověda Stromu v rozhovoru
+
+| Jazyk | Termín | Definice |
+|---|---|---|
+| cs | `strom ask` · `strom doc <kód>` (terminál) | Rozhovor s agentem jako nápovědou ke Stromu: odpovídá z dokumentace, nápovědy příkazů, stavu stromu a kódu nainstalované verze a nic nemění. `strom doc <kód>` vypíše pravidla dokumentace k chybě s tím kódem. |
+| en | `strom ask` · `strom doc <code>` (terminal) | A conversation with the agent as Strom's help: it answers from the documentation, the commands' help, the tree's state and the code of the installed version, and changes nothing. `strom doc <code>` prints the documentation's rules for an error with that code. |
+| de | `strom ask` · `strom doc <Code>` (Terminal) | Ein Gespräch mit dem Agenten als Strom-Hilfe: er antwortet aus der Dokumentation, der Hilfe der Befehle, dem Zustand des Stammbaums und dem Code der installierten Version und ändert nichts. `strom doc <Code>` gibt die Regeln der Dokumentation zu einem Fehler mit diesem Code aus. |
+| pl | `strom ask` · `strom doc <kod>` (terminal) | Rozmowa z agentem jako pomocą do Stromu: odpowiada z dokumentacji, pomocy poleceń, stanu drzewa i kodu zainstalowanej wersji i niczego nie zmienia. `strom doc <kod>` wypisuje reguły dokumentacji do błędu z tym kodem. |
+
+- **Čísla:** [R1.12](cs/R1-research-in-brief.md#R1.12), R1.8
+
 <a id="in-hand"></a>
 ### Náskok
 
@@ -325,7 +349,7 @@ konci. Všechny mají definice ve všech čtyřech jazycích.
 | pl | negatywne wyszukiwanie (terminal) | Zapisane wyszukiwanie, które w dokładnie określonym zakresie niczego nie znalazło. Jest wynikiem i chroni przed ponownym szukaniem tego samego. |
 
 - **Genealogicky:** negativní nález (negative search); podklad negativního důkazu.
-- **Čísla:** [R3.6](cs/R3-verification-and-citation.md#R3.6), S3.6, R8.3.3, R8.3.5, R8.6
+- **Čísla:** [R3.6](cs/R3-verification-and-citation.md#R3.6), R3.6.1, S3.6, R8.3.3, R8.3.5, R8.6
 
 <a id="parked-task"></a>
 ### Odložený úkol
@@ -733,6 +757,18 @@ Pojmy aplikace a jejího spojení s výzkumem, v abecedním pořadí.
 | pl | Archiwum Strom (w przełączniku **Archiwum**) | Drzewo, które badanie przechowuje ze źródłami na dysku, bez agenta. Zmiany z aplikacji przyjmuje zawsze jako ważne. |
 
 - **Čísla:** [R7.8](cs/R7-when-the-agent-works.md#R7.8), R7.8.1, S1.3, S2.4
+
+<a id="whole-book-download"></a>
+### Celá kniha ke stažení
+
+| Jazyk | Termín | Definice |
+|---|---|---|
+| cs | Celá kniha ke stažení (app) · `strom task books whole` · `strom task books fix` (terminál) | Přepínač člověka pro archiv, jehož podmínky nabízejí celou knihu najednou (Je, Není, Podle podmínek archivu): zda účet člověka celou knihu dostane. Platí pro všechny knihy archivu na tomto počítači. Oprava úkolů přepíše čekající úkoly archivu na platný způsob stažení a jde vrátit. |
+| en | Whole book to download (app) · `strom task books whole` · `strom task books fix` (terminal) | The person's switch for an archive whose terms offer the whole book at once (Yes, No, As the archive's terms say): whether the person's account gets the whole book. It holds for all books of the archive on this computer. Fixing the tasks rewrites the archive's waiting tasks to the way of download that holds, and can be undone. |
+| de | Ganzes Buch zum Herunterladen (app) · `strom task books whole` · `strom task books fix` (Terminal) | Der Schalter der Person für ein Archiv, dessen Bedingungen das ganze Buch auf einmal anbieten (Ja, Nein, Laut Archivbedingungen): ob das Konto der Person das ganze Buch bekommt. Gilt für alle Bücher des Archivs auf diesem Computer. Die Korrektur der Aufgaben schreibt die wartenden Aufgaben des Archivs auf die geltende Art des Herunterladens um und lässt sich zurücknehmen. |
+| pl | Cała księga do pobrania (app) · `strom task books whole` · `strom task books fix` (terminal) | Przełącznik osoby dla archiwum, którego warunki oferują całą księgę naraz (Tak, Nie, Według warunków archiwum): czy konto osoby dostaje całą księgę. Dotyczy wszystkich ksiąg archiwum na tym komputerze. Poprawka zadań przepisuje czekające zadania archiwum na obowiązujący sposób pobierania i można ją cofnąć. |
+
+- **Čísla:** [R6.8.5](cs/R6-awaiting-action.md#R6.8.5), R6.8.1, R6.8.2, S4.4.5, S4.4.6
 
 <a id="what-will-be-sent"></a>
 ### Co se pošle
@@ -1284,7 +1320,19 @@ Pojmy aplikace a jejího spojení s výzkumem, v abecedním pořadí.
 | de | Schutz lebender Personen (Block der Ausgabe) · Einstellungen › Daten und Datenschutz › Schutz lebender Personen in Ausgaben | Der Schutz, durch den jede Ausgabe nach außen geht: die Stufe Alle Angaben, Initialen + Geburtsjahr, Nur Nachname oder Namen ausblenden, standardmäßig aus den Einstellungen. Verstorbene bleiben vollständig, auch mit Quellen; die Struktur des Stammbaums bleibt. |
 | pl | Ochrona osób żyjących (blok wyniku) · Ustawienia › Dane i prywatność › Ochrona osób żyjących w eksportach | Ochrona, przez którą przechodzi każdy wynik na zewnątrz: tryb Pełne dane, Inicjały + rok urodzenia, Tylko nazwisko lub Ukryj imiona i nazwiska, domyślnie z Ustawień. Zmarli zostają w całości, także ze źródłami; struktura drzewa zostaje. |
 
-- **Čísla:** [S11.2](cs/S11-protecting-living-people.md#S11.2), S11.3, S11.4, S11.7
+- **Čísla:** [S11.2](cs/S11-protecting-living-people.md#S11.2), S11.3, S11.4, S11.7, S11.8
+
+<a id="leave-out-living"></a>
+### Vynechat žijící
+
+| Jazyk | Termín | Definice |
+|---|---|---|
+| cs | Vynechat žijící (app) · Bez žijících (krátce) · `--living omit` · `omit` (terminál) | Pátý režim ochrany žijících: soubor žijící osoby vůbec nemá, kresba nechá prázdnou kartu bez textu, text o nich nemluví. Zemřelí a jejich rodiny zůstanou celí. |
+| en | Leave out the living (app) · No living (short) · `--living omit` · `omit` (terminal) | The fifth mode of protecting living people: a file has no living people at all, a drawing keeps an empty card without text, a text does not mention them. The deceased and their families stay whole. |
+| de | Lebende weglassen (app) · `--living omit` · `omit` (Terminal) | Die fünfte Stufe des Schutzes lebender Personen: eine Datei enthält lebende Personen gar nicht, eine Zeichnung behält eine leere Karte ohne Text, ein Text erwähnt sie nicht. Verstorbene und ihre Familien bleiben vollständig. |
+| pl | Pomiń żyjących (app) · Bez żyjących (krótko) · `--living omit` · `omit` (terminal) | Piąty tryb ochrony osób żyjących: plik w ogóle nie zawiera osób żyjących, rysunek zostawia pustą kartę bez tekstu, tekst o nich nie wspomina. Zmarli i ich rodziny zostają w całości. |
+
+- **Čísla:** [S11.2](cs/S11-protecting-living-people.md#S11.2), S11.4, S11.6, S11.7, S11.8
 
 <a id="checked-against-scan"></a>
 ### Potvrdit podle skenu
@@ -1657,7 +1705,7 @@ Pojmy aplikace a jejího spojení s výzkumem, v abecedním pořadí.
 | pl | Podarować rodowód… · Rodowód osoby · obdarowany | Część drzewa z perspektywy jednej osoby (obdarowanego) lub pary: jej przodkowie z partnerami, rodzeństwo przodków z rodzinami do wybranej głębokości, własni domownicy i potomkowie; bez przodków partnerów. Podarować rodowód robi z niej paczkę ZIP z listem przewodnim, aplikacją, stronami, księgą, wachlarzem i GEDCOM; Rodowód osoby to ten sam wycinek jako zakres eksportu i wybór dla księgi i stron. Dane drzewa się nie zmieniają. |
 
 - **Nepoužívat:** „export stromu osoby“ ani „nový strom“: dar strom nedělí ani nekopíruje (to je Rozdělit, [A14.4](cs/A14-trees-and-structure.md#A14.4)).
-- **Čísla:** [A7.9](cs/A7-book-pages-and-export.md#A7.9), A7.9.1, A7.9.2, A7.9.3, A7.9.4, A7.9.5, A7.9.6, A7.4.1, A7.3
+- **Čísla:** [A7.9](cs/A7-book-pages-and-export.md#A7.9), A7.9.1, A7.9.2, A7.9.3, A7.9.4, A7.9.5, A7.9.6, A7.4.1, A7.3, S11.8
 
 <a id="search-scope"></a>
 ### Rozsah hledání

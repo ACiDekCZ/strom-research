@@ -516,7 +516,7 @@ register({
       const minutes = limit.minutes;
       if (refused) return { group, report, outcome: "error" as const, cost: undefined, findings: [] as Finding[], minutes };
       // Its own files beside the one folder all readers work in (outside the tree: readerDesk).
-      const own = readerRoomDir(ctx.settings.shared()!.value, `${stem}-${k + 1}`);
+      const own = readerRoomDir(ctx.settings.shared()!.value, tree.root, `${stem}-${k + 1}`);
       const settingsFile = path.join(own, "reader-settings.json");
       const seen = group.flatMap((g) => [g.view, ...(g.parts ?? []).map((p) => p.view)]);
       fs.writeFileSync(settingsFile, JSON.stringify(readerSettings(seen, report, permissionPath), null, 2));

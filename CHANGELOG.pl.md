@@ -5,9 +5,24 @@
 Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia instalacji są na
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases) (po angielsku).
 
+## 1.41.0
+
+*W przygotowaniu: bety do 1.41.0-beta.1. Sekcja będzie kompletna z wydaniem.*
+
+- **Drzewo rozszerzone dla badań:** `strom export gedcom --person <kto> --extended` dodaje do drzewa osoby każdą rodzinę
+  spoza drzewa, którą otwarta hipoteza połączyłaby z kimś z niego, całą, ze śladem tego połączenia: hipoteza jako
+  notatka po obu stronach (i znaczniki, które czyta aplikacja Strom); bez zadań, oczekiwań i notatek roboczych. Żyjący
+  są chronieni jak w reszcie pliku, także w tekstach hipotez.
+- **Przejęcie otwartych hipotez:** `strom intake` drzewa rozszerzonego dla badań – z aplikacji Strom lub z eksportu
+  innych badań – przynosi jego otwarte hipotezy jako otwarte hipotezy o osobach, z którymi przyszły; ponownie przyjęty
+  plik nie zakłada drugiej. Pytanie dłuższe, niż hipoteza mieści, skraca się po całych znakach, a cały tekst zostaje w
+  notatce hipotezy.
+- **Dwa badania czytają naraz:** dwa badania czytające tego samego dnia tę samą księgę mają każde własny folder czytnika
+  – jedno czytanie nie usuwa już niczego drugiemu.
+
 ## 1.40.0
 
-*W przygotowaniu: bety do 1.40.0-beta.5. Sekcja będzie kompletna z wydaniem.*
+*2.12.2026 · współpracuje z aplikacją Strom 3.35.0.*
 
 - **Domy i dziennik:** `strom diary` mówi też o domach: przy każdej sesji domy, nad którymi pracowała, i co o nich
   zapisała, przy każdym dniu jego domy w liczbach i w zdaniach o tym, co znaleziono; wyszukiwanie w dzienniku znajduje

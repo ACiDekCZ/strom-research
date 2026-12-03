@@ -32,6 +32,7 @@ import { ui } from "../cli/ui.ts";
 import { isAgent } from "../core/which.ts";
 import { holdsPath, pathForms } from "../core/self.ts";
 import { CUT_DEFAULT_DEPTH, cutDepthOf, personCut, personHousehold, type CutDepth } from "../core/personcut.ts";
+import { extendedCut, extendedTrace } from "../core/extendedcut.ts";
 import { displayName, resolvePerson } from "../core/people.ts";
 
 function findingRows(f: GedFinding[]): string {
@@ -62,9 +63,9 @@ function livingSaid(lang: string, l: { mode: LivingMode; count: number; full?: n
  * A person's family tree asked (spec 093 U5): --person resolved, --depth and --for-self only with it; never beside
  * --research; written only with --out, outside the research folder (never into its history, K2.4).
  */
-function personAsked(tree: Tree, opts: Record<string, unknown>, out: string | undefined, research: boolean): { id: string; depth: CutDepth; self: boolean } | undefined {
+function personAsked(tree: Tree, opts: Record<string, unknown>, out: string | undefined, research: boolean): { id: string; depth: CutDepth; self: boolean; extended: boolean } | undefined {
   if (opts.person === undefined) {
-    for (const k of ["depth", "for-self"]) if (opts[k] !== undefined && opts[k] !== false) throw new UsageError(`--${k} goes with --person`, { hint: "strom export gedcom --person <who> --out <file>", code: "export.person.alone", params: { option: `--${k}` } });
+    for (const k of ["depth", "for-self", "extended"]) if (opts[k] !== undefined && opts[k] !== false) throw new UsageError(`--${k} goes with --person`, { hint: "strom export gedcom --person <who> --out <file>", code: "export.person.alone", params: { option: `--${k}` } });
     return undefined;
   }
   if (research) throw new UsageError("--person and --research are two cuts of the tree: one of them", { hint: "strom export gedcom --person <who> --out <file>", code: "export.person.research" });
@@ -73,7 +74,7 @@ function personAsked(tree: Tree, opts: Record<string, unknown>, out: string | un
   if (depth === undefined) throw new UsageError(`invalid --depth "${opts.depth}"`, { hint: "none, cousins, second (the default) or all", code: "export.person.depth", params: { depth: String(opts.depth) } });
   if (!out) throw new UsageError("a person's family tree is written only with --out, outside the research folder", { hint: `strom export gedcom --person ${id} --out <file>`, code: "export.person.out", params: { id } });
   if (holdsPath(tree.root, out)) throw new UsageError("a person's family tree goes outside the research folder only (never into its history)", { hint: `strom export gedcom --person ${id} --out <file outside the research folder>`, code: "export.person.in-tree", params: { id } });
-  return { id, depth, self: opts["for-self"] === true };
+  return { id, depth, self: opts["for-self"] === true, extended: opts.extended === true };
 }
 
 /** output/tree.ged (any program) or output/tree-strom.ged (the Strom app); a research's own file is named after it. */
@@ -133,10 +134,13 @@ export function writeTreeGed(
      * A person's family tree (spec 093 U5): the cut of the tree for them (core/personcut.ts), opening on them, tied to
      * nothing of the research; `self`: the file is for them — they, their partner and children shown in full.
      */
-    person?: { id: string; depth: CutDepth; self?: boolean };
+    person?: { id: string; depth: CutDepth; self?: boolean; extended?: boolean };
   },
 ) {
-  const persons = opts.person ? personCut(tree, opts.person.id, opts.person.depth) : opts.research ? researchScope(tree, opts.research) : undefined;
+  const cut = opts.person ? personCut(tree, opts.person.id, opts.person.depth) : undefined;
+  // extended (spec 163 U2): beside the cut, the families off the tree the research would join to someone of it
+  const ext = cut && opts.person?.extended ? extendedCut(tree, cut) : undefined;
+  const persons = cut ? (ext ? new Set([...cut, ...ext.added]) : cut) : opts.research ? researchScope(tree, opts.research) : undefined;
   // who is living: judged on the whole tree as its full file says it (a research's file of part of it too), once; the
   // household of the person a file is for, in full
   const full = opts.person?.self ? new Set([...personHousehold(tree, opts.person.id)].map((id) => `@${id}@`)) : undefined;
@@ -149,6 +153,13 @@ export function writeTreeGed(
   // a protected file is tied to nothing of the research (spec 151 §3): no link back, none of its work on the people;
   // nor is a person's family tree (spec 093 K2.4: the app takes it for a tree of its own)
   const tied = !guard && !opts.person;
+  const trace =
+    ext && persons && ext.families.length
+      ? extendedTrace(tree, ext, persons, {
+          strom: opts.for === "strom",
+          protection: guard && livingAll ? { mode: guard.mode as Exclude<LivingMode, "full">, protectedIds: hidden!, living: new Set([...livingAll].map((x) => x.slice(1, -1))) } : undefined,
+        })
+      : undefined;
   const set = opts.for !== "strom" || opts.images === false ? undefined : (opts.images ?? excerptSettings(tree));
   const images =
     set && set.for !== "none"
@@ -209,7 +220,7 @@ export function writeTreeGed(
   // images (excerpts.mb, counted on their own); beyond it by their name and hash alone, said — the file for any program none
   const mediaMb = set?.mb ?? new Settings(tree.env, {}).excerpts(tree.config).mb;
   const media = opts.for === "strom" && opts.images !== false ? inlineMedia(tree, shared, mediaMb * 1024 * 1024) : undefined;
-  const made = exportGedcom(tree, { for: opts.for, ...(hidden ? { hidden } : {}), ...(media ? { appMedia: media.appMedia } : {}), ...(surnameGroups ? { surnameGroups } : {}), ...(lines ? { lines } : {}), ...(placeRecords ? { placeRecords } : {}), ...(origins ? { origins } : {}), ...(verify ? { verify } : {}), ...(table ? { table } : {}), ...(sourceFields ? { sourceFields } : {}), ...(mainCitations ? { mainCitations } : {}), ...(nameStatus ? { nameStatus } : {}), stromVersion: opts.stromVersion, ...(persons ? { persons } : {}), ...(opts.person ? { main: opts.person.id, untied: true } : {}), ...(images ? { excerpts: images.of } : {}), ...(clips ? { clips } : {}), ...(research ? { research } : {}), ...(edges ? { edges } : {}), ...(storyDrafts ? { storyDrafts } : {}), ...(coupleResi ? { coupleResi } : {}), ...(sourceReads ? { sourceReads } : {}), ...(confirms ? { confirms } : {}), ...(factStatus ? { factStatus } : {}), ...(archive ? { archive } : {}), ...(turnsExcerpts ? { turnsExcerpts } : {}), ...(noCouple ? { noCouple } : {}), ...(marriageOrder ? { marriageOrder } : {}), ...(titles ? { titles } : {}), ...(hypothesisLinks ? { hypothesisLinks } : {}), ...(hypothesisDecider ? { hypothesisDecider } : {}), ...(hypothesisPick ? { hypothesisPick } : {}), ...(conflictSides ? { conflictSides } : {}), ...(readings ? { readings } : {}), ...(original ? { original } : {}), ...(omitted ? { omitted: images.omitted } : {}) });
+  const made = exportGedcom(tree, { for: opts.for, ...(hidden ? { hidden } : {}), ...(media ? { appMedia: media.appMedia } : {}), ...(surnameGroups ? { surnameGroups } : {}), ...(lines ? { lines } : {}), ...(placeRecords ? { placeRecords } : {}), ...(origins ? { origins } : {}), ...(verify ? { verify } : {}), ...(table ? { table } : {}), ...(sourceFields ? { sourceFields } : {}), ...(mainCitations ? { mainCitations } : {}), ...(nameStatus ? { nameStatus } : {}), stromVersion: opts.stromVersion, ...(persons ? { persons } : {}), ...(opts.person ? { main: opts.person.id, untied: true } : {}), ...(trace ? { trace } : {}), ...(images ? { excerpts: images.of } : {}), ...(clips ? { clips } : {}), ...(research ? { research } : {}), ...(edges ? { edges } : {}), ...(storyDrafts ? { storyDrafts } : {}), ...(coupleResi ? { coupleResi } : {}), ...(sourceReads ? { sourceReads } : {}), ...(confirms ? { confirms } : {}), ...(factStatus ? { factStatus } : {}), ...(archive ? { archive } : {}), ...(turnsExcerpts ? { turnsExcerpts } : {}), ...(noCouple ? { noCouple } : {}), ...(marriageOrder ? { marriageOrder } : {}), ...(titles ? { titles } : {}), ...(hypothesisLinks ? { hypothesisLinks } : {}), ...(hypothesisDecider ? { hypothesisDecider } : {}), ...(hypothesisPick ? { hypothesisPick } : {}), ...(conflictSides ? { conflictSides } : {}), ...(readings ? { readings } : {}), ...(original ? { original } : {}), ...(omitted ? { omitted: images.omitted } : {}) });
   const shielded = guard ? protectGedcom(made.text, { mode: guard.mode, living: guard.living, livingLabel: labels(tree.lang)("livingPerson") }) : undefined;
   const result = shielded
     ? { ...made, text: shielded.text, stats: { ...made.stats, persons: made.stats.persons - shielded.left.persons, families: made.stats.families - shielded.left.families, events: made.stats.events - shielded.left.events, sources: made.stats.sources - shielded.left.sources } }
@@ -221,7 +232,8 @@ export function writeTreeGed(
     else if (opts.for === "strom" && file.startsWith(path.join(tree.root, "output") + path.sep)) ignoreStromGed(tree, file);
     writeFileAtomic(file, result.text);
   }
-  return { ...result, findings, file, for: opts.for, ...(guard && shielded ? { living: { mode: guard.mode, count: shielded.living, ...(inFull ? { full: inFull } : {}) } } : {}), ...(images && set ? { images: images.report, imageSettings: set } : {}), ...(media && (media.said.files || media.said.left) ? { media: { ...media.said, mb: mediaMb } } : {}) };
+  const extended = ext ? { families: ext.families.length, people: [...ext.added].filter((id) => !(guard?.mode === "omit" && hidden?.has(id))).length } : undefined;
+  return { ...result, findings, file, for: opts.for, ...(extended ? { extended } : {}), ...(guard && shielded ? { living: { mode: guard.mode, count: shielded.living, ...(inFull ? { full: inFull } : {}) } } : {}), ...(images && set ? { images: images.report, imageSettings: set } : {}), ...(media && (media.said.files || media.said.left) ? { media: { ...media.said, mb: mediaMb } } : {}) };
 }
 
 /** The files of the app's tree in a file that leaves the computer: each record's working copy once, within `max` bytes. */
@@ -321,7 +333,11 @@ register(
       "A protected file says so in its header (1 _STROM_PRIVACY) and is never taken back by strom sync.\n" +
       "A person's family tree (--person, only with --out outside the research folder): the cut of the Strom app's\n" +
       "\"Person's family tree\" — ancestors, descendants, siblings, the ancestors' descendants to --depth, everyone's\n" +
-      "partners; it opens on the person, the living protected (initials by default), tied to nothing of the research.",
+      "partners; it opens on the person, the living protected (initials by default), tied to nothing of the research.\n" +
+      "--extended adds what is needed to go on with the research (the Strom app's \"extended\" cut): each family off the\n" +
+      "tree an open hypothesis would join to someone of the cut, whole, and with it only the trace of that join — the\n" +
+      "hypothesis as a note on both sides (and _STROM_EDGE/_STROM_ISLAND for the Strom app); no tasks, waits or working\n" +
+      "notes. Families no hypothesis joins to the cut, the partners' other side and the rest of the tree stay out.",
     options: [
       { name: "for", type: "string", value: "<reader>", description: "standard (any program), strom (the Strom app) or both (default: the setting gedcom.for, both)" },
       { name: "research", type: "string", value: "<G…>", description: "only the people of one research: the focus, their ancestors and partners — siblings and side branches are left out (to protect the living instead: --living)" },
@@ -329,13 +345,14 @@ register(
       { name: "person", type: "string", value: "<who>", description: "a person's family tree (P… or a name), the file opening on them; only with --out outside the research folder" },
       { name: "depth", type: "string", value: "<depth>", description: "with --person: the descendants of the ancestors — none, cousins, second (second cousins, the default) or all" },
       { name: "for-self", type: "boolean", description: "with --person: the file is for that person — they, their partner and children in full, the other living protected" },
+      { name: "extended", type: "boolean", description: "with --person: for going on with the research — also each family off the tree an open hypothesis would join to someone of the cut, whole, with that hypothesis as a note (and the Strom app's marks); the living protected as the others" },
       { name: "out", type: "string", value: "<file>", description: "write one file here instead of output/ (the standard one, or --for strom); with the living protected by the setting gedcom.living unless --living full" },
       { name: "images", type: "boolean", description: "the Strom file with the entries' images (the default; kept for older scripts)" },
       { name: "images-quality", type: "string", value: "<q>", description: "small (1000 px, grey), normal, sharp (1600 px) — default: the setting excerpts.quality (normal)" },
       { name: "images-for", type: "string", value: "<whose>", description: "none, line, family, connected or all (every source with an excerpt) — default: the setting excerpts.for (family: the ancestors and their families)" },
       { name: "images-max-mb", type: "string", value: "<n>", description: "limit of all excerpts together — over it smaller, then the farthest left out; with all, the entries nobody cites only where there is room (default: the setting excerpts.mb, 200)" },
     ],
-    examples: ["strom export gedcom", "strom export gedcom --research G0001", "strom export gedcom --living --out ~/Desktop/novak.ged", "strom export gedcom --for standard --living surname", "strom export gedcom --living omit --out ~/Desktop/family.ged", "strom export gedcom --for strom --images-for all", "strom export gedcom --person P0001 --for-self --out ~/Desktop/family-tree.ged"],
+    examples: ["strom export gedcom", "strom export gedcom --research G0001", "strom export gedcom --living --out ~/Desktop/novak.ged", "strom export gedcom --for standard --living surname", "strom export gedcom --living omit --out ~/Desktop/family.ged", "strom export gedcom --for strom --images-for all", "strom export gedcom --person P0001 --for-self --out ~/Desktop/family-tree.ged", "strom export gedcom --person P0001 --extended --for strom --out ~/Desktop/family-research.ged"],
     run(ctx, { opts }) {
       const tree = ctx.tree();
       const research = typeof opts.research === "string" ? resolveResearch(tree, opts.research) : undefined;
@@ -411,6 +428,7 @@ register(
           ? ui(lang, "ui.export.person", { name: displayName(who), id: who.id, n: results[0]!.stats.persons, depth: ui(lang, `ui.export.person.depth.${person.depth}`) })
           : undefined,
         who && person?.self ? ui(lang, "ui.export.person.self") : undefined,
+        person?.extended ? ui(lang, "ui.export.person.extended", { families: results[0]!.extended?.families ?? 0, people: results[0]!.extended?.people ?? 0 }) : undefined,
         ...results.map((r) => {
           const s = r.stats;
           const forWhom = ui(lang, r.for === "strom" ? (r.images ? "ui.export.for.strom.images" : "ui.export.for.strom") : "ui.export.for.standard");
@@ -440,7 +458,7 @@ register(
           findings: first.findings,
           ...(results.find((r) => r.images) ? { images: results.find((r) => r.images)!.images } : {}),
           files: results.map((r) => ({ for: r.for, file: r.file, stats: r.stats, findings: r.findings, ...("living" in r && r.living ? { living: r.living } : {}) })),
-          ...(person ? { person: { id: person.id, depth: person.depth, self: person.self, people: first.stats.persons } } : {}),
+          ...(person ? { person: { id: person.id, depth: person.depth, self: person.self, people: first.stats.persons, ...(first.extended ? { extended: first.extended } : {}) } } : {}),
         },
       };
     },

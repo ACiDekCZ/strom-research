@@ -185,8 +185,28 @@ person card and in the tip at the mark on the card, or with the item **Verify fa
 - **From app 3.31.0:** under the estimate the window says “Low = read a known record. Higher = the record is still to
   be found. Verified when the research works; results show at the facts.” (before: “Runs in the research's
   background”).
+- **From app 3.35.0 with research 1.40.0:**
+  - **Verify facts (N)** in the person's card and in the tip, **Verify facts · N** in the menu and the count in the
+    window count the same: the person's unverified facts including the name, without the proven ones and those
+    confirmed by a person;
+  - a proven fact is unchecked in the window with “already proven · read again”. A fact the research already verified
+    against the same records and that has not changed since is unchecked with “verified {date}: stays” or “verified
+    {date}: proven”, the reason and “read again”. A checked row is read again;
+  - when nothing is left to verify, the window says “Everything is verified already; a checked row is read again.”
+    and **Verify** works only after a row is checked. A request from which nothing is queued creates nothing
+    (“Everything is verified already; nothing was queued.”);
+  - a fact from the family tree that the research verified and kept has “Stays from family tree · verified by the
+    research on {date}” and the reason in the tip;
+  - at a person the research takes the name too when it is neither confirmed nor proven. It leaves out proven and
+    already verified facts; it reads them only with `--again` (the app sends it when all rows are checked). The same
+    request again without new sources creates nothing. One fact named is always read;
+  - with an older research that does not return the name in its answer, the window has the row “Name: verify at the
+    name ›”: it opens **Verify** at the name in the person's card ([S7.10](#S7.10)).
+- **Controls (terminal) from research 1.40.0:** `strom verify facts P… --dry-run` also lists the facts left out
+  (proven, verified with date, result and reason); `strom verify facts P… --again` reads them again.
 
 <!-- zdroj: app:f19d34cb strings.ts verify.estimateNote (065 K7.3) · app:7cf409bd src/ui/verify-person-ui.ts personVerifyMenu (pending + prioritize), verifyCardTipActions (st-verify-first), renderPersonVerifyRow (jen pending řádek), showVerifyPersonDialog prioritize (titulek verify.prioritize) · src/ui/card-signals-ui.ts signal-verify-first · src/ui/context-menu.ts · research:a4a2f6c0 src/core/verify.ts verifyAsk (osoba: držené úkoly na začátek) · app:7b0471f8 src/verify-ui-model.ts personVerifyAskCount · strings.ts verify.menu, menuPending, personTitle, estimate, startN, bulkStarted · app:7eb903a3 src/ui/verify-person-ui.ts renderPersonVerifyRow, personVerifyMenu (karta osoby nad #events-section; jinak personPending), verifyCardTipActions · strings.ts verify.personBtn, personPending, events.title · dirigent:prace/1109-app-jeden-rodic/karta.md Výsledek (6f58068a: menu = náhled = toast; i bydliště, i doložené) · app:0fbda127 src/verify-ui-model.ts PERSON_VERIFY_KINDS, personVerifyAskCount, src/ui/verify-person-ui.ts others (start po údajích) -->
+<!-- zdroj: 3.35.0: app:e86314e1 src/verify-ui-model.ts personVerifyAskFacts (jméno ano, proven ne), src/research-verify.ts VerifyLeft, VerifySeen, verifyRequestBody again (jen s verify.seen), src/ui/verify-person-ui.ts (řádky name, proven, seen; vfy-all-done; again při všech zaškrtnutých) · strings.ts verify.provenAgain, seenAt, readAgain, nameRow, allDone, allDoneToast, reasonHead · e2e/verify-k062.spec.ts · 1.40.0: research:1.40.0 src/commands/verify.ts verify facts --again, left (proven|seen), verify.seen, verified.mark · strom help verify facts · CHANGELOG.cs.md 1.40.0 · dirigent:spec/066 K7.3–K7.5 · prace/1202-app-k062-overit-udaje, 1202-vyzkum-k062-overit-jmeno · K062 -->
 
 <a id="S7.5"></a>
 ## S7.5 Verify facts in the tree

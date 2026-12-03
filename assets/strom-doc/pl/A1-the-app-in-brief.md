@@ -90,6 +90,11 @@ treści części A, R i S, **Słowniczek pojęć** i wyszukiwanie według słowa
   ([R4.4](R4-places.md#R4.4)), w panelu sprzeczności ([R5.3](R5-conflicts.md#R5.3)) i w **Co wie badanie → Sprzeczności**
   ([R5.6](R5-conflicts.md#R5.6)). W badaniu: `strom doc`
   ([R1.8](R1-research-in-brief.md#R1.8)).
+- **Od aplikacji 3.35.0:** koniec spisu treści okna ma za **Instalacja i polecenia badań** link **Podstawy
+  genealogii – przewodnik w sieci ↗**, a puste drzewo pod przykładami link **Podstawy genealogii: od czego zacząć ↗**.
+  Oba otwierają w nowym oknie przewodnik po genealogii dla początkujących na stromapp.info w języku aplikacji
+  (`/cs/learn/`, `/de/learn/`, `/pl/learn/`, poza tym angielski `/learn/`); w odróżnieniu od tego okna potrzebują
+  internetu.
 - **Obowiązuje od:** aplikacja 3.24.0
 
-<!-- zdroj: app:src/help/help-data.ts, src/help/topics.ts HELP_TOPICS · src/ui/help-mark.ts · strings.ts help.title, index, search, searchPh, web, back, unknown, verRes, topics · vendor/strom-doc/PIN · prace/1105-app-napoveda-impl (§1–§11, e2e help.spec: otevření okna bez síťového požadavku) -->
+<!-- zdroj: app:src/help/help-data.ts, src/help/topics.ts HELP_TOPICS · src/ui/help-mark.ts · strings.ts help.title, index, search, searchPh, web, back, unknown, verRes, topics · vendor/strom-doc/PIN · prace/1105-app-napoveda-impl (§1–§11, e2e help.spec: otevření okna bez síťového požadavku) · 3.35.0: app:6b1067e5 src/about-links.ts learnGuideUrl (cs, de, pl pod předponou, jinak /learn/), src/ui/help-ui.ts help-learn za help.install, index.html empty-state-learn, src/ui/misc.ts · strings.ts help.learn, emptyState.learn · CHANGELOG.cs.md 3.35.0 · dirigent:spec/101 U6 -->

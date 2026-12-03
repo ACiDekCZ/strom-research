@@ -89,11 +89,18 @@ w rodzie …” i ewentualnie „· ród z urodzenia …”.
   - Osoba zastępcza i osoba bez rodu i bez ślubu wiersza rodu nie mają.
   - Na stronach i w eksporcie z ochroną osób żyjących wiersz przy osobie żyjącej pokazuje się tylko przy opcji
     **Pełne dane** lub **Zostaw tylko nazwisko**.
-- **Obsługa:** menu **Akcje rodu** przy wierszu: **Pokaż ród w drzewie**, **Edytuj ród…**, **Załóż ród od tej
-  osoby…**, **Księga rodu…**. Ród jako wybór osób w widoku drzewa opisuje [A6.6](A6-views.md#A6.6).
+- **Od aplikacji 3.35.0:** w drzewie z domami edytor osoby pokazuje dyskretnie za rodem dom, w którym osoba mieszkała
+  ostatnio (najpóźniejszy rok jej zapisów w domu; bez lat pierwszy dom): „· Dom čp. 12, Bělokamen”. Kliknięcie
+  otwiera stronę domu ([S10.3](S10-houses.md#S10.3)). Więcej domów: za nim „+N” i wszystkie domy jako pozycje menu ⋯.
+  Osoba bez rodu, która ma dom, ma wiersz tylko z domem i menu **Akcje osoby**; osoba bez rodu i bez domu wiersza nie
+  ma.
+- **Obsługa:** menu **Akcje rodu** (⋯) przy wierszu w edytorze osoby: **Strona osoby** (od aplikacji 3.35.0
+  pierwsza), domy osoby (tylko przy kilku domach), **Pokaż ród w drzewie**, **Strona rodu**, strona rodziny,
+  **Księga rodu…**, **Strony wybranych osób…**, **Edytuj ród…**, **Załóż ród od tej osoby…**. Ród jako wybór osób
+  w widoku drzewa opisuje [A6.6](A6-views.md#A6.6).
 - **Obowiązuje od:** aplikacja 3.19.0
 
-<!-- zdroj: app:src/lineage.ts:793 marriedInto · :857 personRodRow · src/lineage-row.ts:40 personRodRowValue · :70 rodRowShown · strings.ts lineage.row.* -->
+<!-- zdroj: app:src/lineage.ts:793 marriedInto · :857 personRodRow · src/lineage-row.ts:40 personRodRowValue · :70 rodRowShown · strings.ts lineage.row.* · 3.35.0: app:09c7afac src/ui/person-modal.ts updatePersonModalRod (item person první, houseItems při > 1 domu, pm-rod-house-link → openHouse, menuPerson bez rodu), src/person-houses.ts lastPersonHouse (nejpozdější to, bez roků první), personHouses(treeHouseIndex) · strings.ts lineage.row.menuPerson, personPage.menu, houses.integration.houseTip, familyPages.rodPage, selPersonsAction · CHANGELOG.cs.md 3.35.0 „Editor osoby a Základy bádání“ · prace/_drobnosti/app.md (editor osoby, 1. 12.) -->
 
 <a id="A4.3"></a>
 ## A4.3 Małe rody i Inne rodziny

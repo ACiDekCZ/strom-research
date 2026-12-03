@@ -391,7 +391,8 @@ drugiego, niezależnego odczytu. Powyżej Prawdopodobne dana idzie tylko wtedy, 
   **nie sprawdza**, czy Udokumentowana dana ma ślepy odczyt ([R3.2](#R3.2)).
 - **Kiedy chce go metodyka:** przed Udokumentowane przy danej na jednej trudnej komórce; w zadaniu weryfikacji
   z przeglądu osoby (dane Prawdopodobne, które cytują źródło ze skanem: zgodność → Udokumentowane, różnica →
-  sprzeczność); przy transkrypcji użytkownika ([R3.5.1](#R3.5.1)).
+  sprzeczność); przy transkrypcji użytkownika ([R3.5.1](#R3.5.1)); przy danych, które odczytał tylko inny model
+  ([R3.5.3](#R3.5.3)).
 - **Obsługa:** terminal: `strom read M… --blind --crop x,y,w,h --question "…"`; przegląd osoby: menu **Przegląd
   osoby: sprawdzenie i uzupełnienie tego, co o niej wiadomo**, `strom review`.
 - **Obowiązuje od:** badanie 1.0.0; zadanie weryfikacji z przeglądu osoby 1.1.0
@@ -437,6 +438,9 @@ nie proponuje do ponownego odczytu.
   - import, przekształcenie starego badania, partia, skrypt ani agent, którego strom nie rozpozna, nie uczynią
     użytkownika czytelnikiem, nawet gdy zapisują w imieniu użytkownika. GEDCOM z innego programu (`strom import`)
     daje dane jako Wskazówkę;
+  - własny plik badania dla aplikacji Strom (`strom export gedcom --for strom`) wczytany z powrotem (`strom intake`,
+    `strom sync`) zostawia stopnie danych i czytelników źródeł bez zmian. Stary plik sprzed poprawki
+    ([R3.2.2](#R3.2.2)) nie przywraca Udokumentowanych bez aktu oryginalnego; Udokumentowane na oryginale zostaje;
   - potwierdzenie obowiązuje dla brzmienia transkrypcji, które użytkownik widział. Gdy badanie potem transkrypcję
     zmieni, potwierdzenie przestaje się liczyć (zostaje w historii) i można potwierdzić nowe brzmienie;
   - samo potwierdzenie nie zmienia stopnia żadnej danej. Jeśli źródło jest aktem oryginalnym z informacją
@@ -452,7 +456,41 @@ nie proponuje do ponownego odczytu.
   ([A3.1.3](A3-evidence-in-the-app.md#A3.1.3)); terminal: `strom fixes show readers`, `strom fixes undo readers`.
 - **Obowiązuje od:** badanie 1.29.0, aplikacja 3.25.0
 
-<!-- zdroj: research:v1.35.0 src/core/readers.ts (komentář: čtení uživatele jen app.read, Source.reading, POST /sources/confirm, read.user z terminálu; userReading jen pro aktuální transcriptMark) · src/core/readerfix.ts (READERS_SINCE 1.29.0, bulkWrites, how "earlier", undo) · src/commands/fixchecks.ts READERS (paid false) · src/core/confirm.ts confirmCheck (confirm.archive/none/merged/retracted/reader/changed), shrnutí „original … primary may make a fact proven; of anything else at most probable“ · src/commands/sources.ts source confirm (STROM_FOR_APP, ne agent: confirm.app) · src/core/import.ts (status lead) · CHANGELOG.cs.md 1.29.0 · app:v3.30.0 src/source-confirm.ts · CHANGELOG 3.25.0 -->
+<!-- zdroj: research:v1.35.0 src/core/readers.ts (komentář: čtení uživatele jen app.read, Source.reading, POST /sources/confirm, read.user z terminálu; userReading jen pro aktuální transcriptMark) · src/core/readerfix.ts (READERS_SINCE 1.29.0, bulkWrites, how "earlier", undo) · src/commands/fixchecks.ts READERS (paid false) · src/core/confirm.ts confirmCheck (confirm.archive/none/merged/retracted/reader/changed), shrnutí „original … primary may make a fact proven; of anything else at most probable“ · src/commands/sources.ts source confirm (STROM_FOR_APP, ne agent: confirm.app) · src/core/import.ts (status lead) · CHANGELOG.cs.md 1.29.0 · app:v3.30.0 src/source-confirm.ts · CHANGELOG 3.25.0 · vlastní soubor načtený zpět: research:53dba68d test/cli/readers-proven.test.ts „K2b.5 b, c“ (intake a sync starého souboru --for strom: stupně a čtenář beze změny, staré proven bez originálu zůstane probable, proven na originálu zůstane), src/core/import.ts (vlastní záznamy výzkumu podle REFN) · dirigent:spec/022 K2b.5 b -->
+
+<a id="R3.5.3"></a>
+### R3.5.3 Dane odczytane tylko przez inny model: drugi odczyt
+
+Daną, której zapisy odczytał tylko inny model niż ten, którym badanie czyta teraz skany, można odczytać ponownie tym
+modelem. Badanie tylko to proponuje; zadania powstają dopiero z przeglądu osoby, który uruchamia człowiek albo agent
+na jego słowo.
+
+- **Która dana się liczy:** o stopniu Udokumentowane lub Prawdopodobne, cytująca co najmniej jedno źródło ze skanem,
+  a każde takie źródło odczytały tylko inne modele: nie użytkownik, nie model, którym czyta się teraz (`model.vision`),
+  ani czytelnik bez znanego modelu (o nim nie wiadomo, że był to inny model). Liczą się własne dane osób i dane
+  małżeństw (przy pierwszym partnerze pary).
+- **Wskazówka w przeglądzie:** przegląd `strom` ma wiersz **drugi odczyt**, którym agent raz, jednym zdaniem,
+  proponuje człowiekowi przegląd: liczbę danych, modele, które je odczytały, model teraz, pierwszych 5 danych
+  („E0012, E0040 +3”) i dokładne polecenie `strom review P… P… --reread` (najwyżej 8 osób w jednym przeglądzie,
+  reszta po nim). Decyduje człowiek. W Archiwum Strom tego wiersza nie ma. `strom --json` ma `reread` z `facts`,
+  `models`, `model`, `ids` (najwyżej 20 danych), `people` i `command`.
+- **Co proponuje przegląd:** `strom review P… --reread` dodaje do przeglądu osoby zadanie na osobę: odczytać ponownie
+  tym modelem, na czym opierają się dane osoby. Zadanie jest wykonane, gdy agent odczytał zapis każdej danej na ślepo
+  tym modelem (`strom read M… --blind`, [R3.5](#R3.5)): zgodność → notatka przy danej; różnica → sprzeczność z oboma
+  odczytami ([R5](R5-conflicts.md)). Dana na jednym odczycie idzie najpierw do zadania weryfikacji; po wykonanej lub
+  odrzuconej weryfikacji przegląd proponuje ją też do drugiego odczytu.
+- **Kiedy wskazówka znika:** wskazówka i przegląd liczą tak samo. Danej, którą wzięło już zadanie drugiego odczytu
+  tego samego modelu (w dowolnym stanie), się nie liczy. Wykonane zadanie zalicza źródła swoich danych jako odczytane
+  tym modelem, więc znikają też inne dane na tych samych źródłach. Zadanie pamięta swój model; przy zadaniu ze
+  starszej wersji model znajduje się w jego tekście. Gdy później czyta się innym modelem, odczyt proponuje się
+  ponownie.
+- **Obsługa:** terminal: `strom review P… --reread` (`--model <model>` zamiast `model.vision`), `strom review P…
+  --reread --dry-run`; model do skanów `strom config set model.vision <model>`.
+- **Obowiązuje od:** badanie 1.1.0 (`strom review --reread`, wskazówka w przeglądzie); 1.40.0: wskazówka wymienia dane
+  i polecenie, liczy to samo co przegląd (także małżeństwa) i znika po przejęciu przez drugi odczyt; wykonane zadanie
+  zalicza źródła jako odczytane tym modelem
+
+<!-- zdroj: research:96392930 src/core/review.ts readByOtherModels, REREAD_SAID 20, rereadsTaken (hotový úkol → zdroje čtené modelem), restsOnOthers (proven|probable, zdroj s media, readByOthers bez neznámého modelu), proposals reread (verified: ověření CLOSED), RereadFact (manželství pod prvním partnerem) · src/commands/meta.ts REREAD_PEOPLE 8, REREAD_LISTED 5, rereadList, Orientation.reread, řádek jen mimo archiv (actsAsArchive) · src/core/model.ts Task.model · assets/lang/cs.json ui.o.reread, ui.o.reread.offer, review.reread.what, review.reread.done · `strom help review` (--reread, --model) · CHANGELOG.cs.md 1.40.0 · research:745496f0 (K065) · dirigent:prace/1202-vyzkum-k065-druhe-cteni › Výsledek -->
 
 <a id="R3.6"></a>
 ## R3.6 Negatywne wyszukiwanie
@@ -484,6 +522,39 @@ objęło. Najdroższy błąd to przeszukać tę samą księgę dwa razy.
   źródłem, `search edit --drop-found|--no-found` i `--by agent` 1.33.0
 
 <!-- zdroj: research:assets/method/core.md:22-25 · reading.md:22-30, :70-84 · src/commands/analysis.ts:208-268 · src/core/model.ts:484-485 · src/commands/readings.ts:347-380 openUnclear, :414 refuseNegativeOverUnclear · src/core/evidence.ts:21 searchedAs · src/commands/tasks.ts:348-351 · 1.33.0: research:7bdba196 search add (search.found.first), search edit --drop-found/--no-found (search.found.none|empty|not|which), strom help search edit · c50f80f5 --by agent (= main) · CHANGELOG.cs.md 1.33.0 -->
+
+<a id="R3.6.1"></a>
+### R3.6.1 Pokrycie lat wokół daty oszacowanej z wieku
+
+Daremne lub częściowe wyszukiwanie powinno objąć lata, których szukało, i lata wokół daty osoby zadania oszacowanej
+z wieku (np. urodzenie `ABT 1761` według wieku przy zgonie). Gdy przeszukane skany księgi takich lat nie obejmują,
+badanie mówi to agentowi. Zapisu nie odrzuca i niczego nie zapisuje; negatywny wynik nie jest tam jeszcze uzasadniony.
+
+- **Okno:** `--years` wyszukiwania oraz przy osobach zadania daty oszacowane z wieku przy wydarzeniach, które księga
+  zawiera (urodzenie, ślub, zgon): `ABT`, `EST`, `CAL` rok ± margines, `BET a AND b` od a − margines do b + margines.
+  Data taka, jak stoi w zapisie, ani data otwarta (`BEF`, `AFT`) okna nie daje. Margines to ustawienie
+  `search.ageMargin`: domyślnie 5 lat, liczba całkowita 1–30; przy starszych księgach, gdzie wiek podawano luźno,
+  większy.
+- **Które lata zawierają skany:** tylko według wyszukiwań w tej samej księdze z jednym zakresem `--pages` i z `--years`,
+  metodą `page-by-page` lub `index`: wewnątrz zakresu według położenia skanu, między dwoma takimi wyszukiwaniami
+  oddalonymi o najwyżej 10 skanów lata pomiędzy nimi. Wyszukiwanie z `--years` bez `--pages` (indeks, katalog)
+  liczy się jako przeszukane lata.
+- **Kiedy to mówi:**
+  - `strom search add` i `strom search edit` przy wyszukiwaniu z wynikiem innym niż `found` i z `--pages`: w każdej
+    księdze pierwsze okno, które nie jest pokryte;
+  - `strom session close` (także `--done`, nie przy przerwaniu) i `strom task done`: w księgach wyszukiwań zadania
+    tylko okna dat oszacowanych z wieku, każda księga raz na sesję.
+- **Granice:**
+  - gdy wyszukiwania sobie przeczą, lat skanu nie da się poznać albo brakujące lata leżą poza latami księgi, badanie
+    milczy;
+  - komunikat wymienia, czego brakuje i gdzie księga ciągnie się dalej („1756–1757 not searched — the book continues
+    before image 66”), także pominięte skany między dwoma przeszukanymi odcinkami; `--json` niesie go w `coverage`;
+  - jest tylko dla agenta: nie zmienia kodu wyjścia, nie ma go w menu ani w aplikacji.
+- **Obsługa:** terminal: `strom config set search.ageMargin <1–30> [--for-tree]`, domyślna wartość `strom config
+  unset search.ageMargin`, obowiązującą wartość pokazuje `strom config where`.
+- **Obowiązuje od:** badanie 1.36.0
+
+<!-- zdroj: research:src/core/coverage.ts (estimateWindow ABT/EST/CAL ± margin, BET a AND b; ANCHOR_METHODS page-by-page, index; anchorsOf: jeden rozsah --pages a --years, rozpor → undefined; yearsAt, INTERPOLATE_MAX 10; bookCoverage: --years bez --pages = prohledané roky, mimo roky knihy nic, vynechané snímky mezi úseky; coverageLine; searchCoverage: ne found, s --pages, první nepokryté okno v knize; closeCoverage: jen personWindows, jednou za sezení a knihu .strom/clock/<N…>.coverage) · src/core/config.ts AGE_MARGIN 5, AGE_MARGIN_MAX 30, search.ageMargin (tree: true, popis) · src/commands/analysis.ts search add/edit (popis, coverage v --json) · src/commands/tasks.ts:1316 task done · src/commands/session.ts:430 session close (ne interrupted) · CHANGELOG.cs.md 1.36.0 · dirigent:spec/131 K1.1–K1.4, U2 -->
 
 <a id="R3.7"></a>
 ## R3.7 Kiedy agent pyta człowieka
@@ -609,6 +680,9 @@ genealogicznego, które dostaje aplikacja, a `strom source restore` przywraca je
   - cytaty źródła zdejmuje się z danych, imion i rodzin i przechowuje w źródle. Wartości danych zostają;
   - dana, której stanu pozostałe cytaty nie uniosą jako pewnego, zostaje obniżona. Cytat główny źródła znika i inny
     nie zostaje wybrany na jego miejsce;
+  - tak samo zostaje obniżony stan imienia, który nadało mu badanie (od badania 1.40.0). Imię od człowieka (z
+    importu albo jego własne) i imię, które człowiek potwierdził, zostają, jakie są. `--dry-run` podaje obniżone imię
+    wśród mniej pewnych;
   - zadanie, które pracuje tylko z tym źródłem, zostaje porzucone; zadanie z innymi miejscami toczy się dalej bez
     niego;
   - sprzeczność, która opiera się na źródle, dostaje znacznik do przejrzenia, a jej stan zostaje. Znacznik zdejmuje
@@ -617,8 +691,8 @@ genealogicznego, które dostaje aplikacja, a `strom source restore` przywraca je
 - **Przywrócenie** (`strom source restore`): źródło dostaje z powrotem to samo ID, a każdy cytat wraca do danej,
   przy której był (przy osobie w międzyczasie scalonej do tej, do której weszła), o ile dana jeszcze jest, a źródło
   jej już nie cytuje. Cytat główny wraca tylko tam, gdzie w międzyczasie główny nie stał się inny; obniżony stan
-  wraca tylko tam, gdzie w międzyczasie nikt go nie zmienił; zadania tylko tam, gdzie się nie zmieniły. Znaczniki
-  do przejrzenia znikają.
+  danej albo imienia wraca tylko tam, gdzie w międzyczasie nikt go nie zmienił (stan imienia ponadto tylko tam,
+  gdzie uniosą go przywrócone cytaty); zadania tylko tam, gdzie się nie zmieniły. Znaczniki do przejrzenia znikają.
 - **Co mówi badanie:**
   - `strom source show S…` przy usuniętym źródle mówi, kiedy człowiek je usunął i gdzie (w terminalu albo
     w aplikacji Strom), ile cytatów jest w nim przechowanych i jak je przywrócić;
@@ -647,9 +721,9 @@ genealogicznego, które dostaje aplikacja, a `strom source restore` przywraca je
 - **Obsługa:** terminal: `strom source retract S… [--dry-run] [--reason "…"] [--sources-from <plik>]`,
   `strom source restore S…`, `strom source list --retracted`, `strom conflict keep X…`; aplikacja: **Usuń
   źródło…** przez most ([A3.1.2](A3-evidence-in-the-app.md#A3.1.2)).
-- **Obowiązuje od:** badanie 1.36.0
+- **Obowiązuje od:** badanie 1.36.0; stan imienia 1.40.0
 
-<!-- zdroj: research:e6bbfb40 src/core/sourceretract.ts (hlavička; DELETED, RETRACT_MOST 50, RETRACT_CONFIRM_MS 15 min, REVIEW_RETRACTED, ACTIVE open/doing/parked/waiting) · src/commands/sourceretract.ts source retract (description, agentMay --dry-run, source.agent, source.retract-changed, requireHumanYes), source restore (description, source.notRetracted, source.notRestorable), ui.source.restore.skipped · src/commands/analysis.ts conflict keep (conflict.notMarked, agent jen říká) · src/commands/sources.ts source list --retracted, source show RETRACTED … the person puts it back · src/core/sync.ts withholdDeleted (spec 117 J6) · assets/lang/cs.json ui.consent.retract, ui.source.retract.would · CHANGELOG.cs.md 1.36.0 · spec 117 K1.1–K1.7, J3 (záloha = historie + citace v prameni) -->
+<!-- zdroj: research:1f7a4acd src/core/sourceretract.ts plan (jméno: n.status, ne origin, ne confirmed; carriedStatus; lowered fact NAME; SourceDeletion.names), restoreSources (d.names: stav l.to, ne origin/confirmed, carriedStatus z citací → l.from) · CHANGELOG.cs.md 1.40.0 Drobnosti · research:e6bbfb40 src/core/sourceretract.ts (hlavička; DELETED, RETRACT_MOST 50, RETRACT_CONFIRM_MS 15 min, REVIEW_RETRACTED, ACTIVE open/doing/parked/waiting) · src/commands/sourceretract.ts source retract (description, agentMay --dry-run, source.agent, source.retract-changed, requireHumanYes), source restore (description, source.notRetracted, source.notRestorable), ui.source.restore.skipped · src/commands/analysis.ts conflict keep (conflict.notMarked, agent jen říká) · src/commands/sources.ts source list --retracted, source show RETRACTED … the person puts it back · src/core/sync.ts withholdDeleted (spec 117 J6) · assets/lang/cs.json ui.consent.retract, ui.source.retract.would · CHANGELOG.cs.md 1.36.0 · spec 117 K1.1–K1.7, J3 (záloha = historie + citace v prameni) -->
 
 <a id="R3.11"></a>
 ## R3.11 Wyznanie jako fakt

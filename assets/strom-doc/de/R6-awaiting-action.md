@@ -101,8 +101,13 @@ gebraucht wird. Die Art des Wartens bestimmt den Abschnitt, die Gruppe und die m
   des Agenten von selbst zu ihm zurück ([R6.7.3](#R6.7.3)); in **Was wartet** bleibt es erst, wenn die Aufgabe in
   24 Stunden schon 3× zurückgegeben wurde. Eine Aufnahme, aus deren Speichern nichts wurde, speichert der Agent neu;
   auf die Erlaubnis zum Herunterladen wird nicht gewartet ([R9.5](R9-archives.md#R9.5)).
+- **Ab Forschung 1.40.0:** würde der Agent die Bilder aus einem Archiv nur über den Browser nach einem einzigen
+  Schritt selbst speichern (die Erweiterung Claude in Chrome, die Erlaubnis „über den Browser“ oder Claude Code
+  anstelle eines Agenten, dessen Browser strom nicht überwacht), nennen diesen Schritt **Was wartet**, `strom status`
+  und `strom doctor` ([R9.4.3](R9-archives.md#R9.4.3)). Bei Codex nur, dass die Bilder von Hand gespeichert werden.
 - **Gilt seit:** Forschung 1.0.0. Wecken nach dem Speichern seit 1.15.0.
 
+<!-- zdroj: research:fd3172b6 src/core/browserfix.ts browserFix, browserFixWords · src/commands/tasks.ts fixOf · src/cli/menu-waiting.ts browserFixHere · dirigent:spec/156 -->
 <!-- zdroj: research:62e335eb, 6fee0f71 src/core/inboxwait.ts (000.jpg jednou, pořadí složky po 20 min, částečný příchod) · 81de7cdb src/core/waiting.ts waitOnNow, ownSaveSaid (browser.wait.held, browser.wait.stopped) · 1.39.0: research:9cdc7b7e src/core/retry.ts resumeStoppedSaves (retryLimit), src/commands/session.ts resumeStopped · 48d079a1, 476f065d src/commands/media.ts heldSaves (savedNothing), src/core/waiting.ts ownWaitNow · src/commands/tasks.ts:1000-1025 (--images, inbox) · src/commands/media.ts:135-170 wakeWaiting · assets/method/waiting.md · app:src/research-waiting.ts:251 waitingActions (folder) · src/ui/research-overview-ui.ts:1023, src/ui/waiting-task-ui.ts:231 · src/strings.ts waitingTask.openFolder -->
 
 <a id="R6.2.2"></a>
@@ -464,7 +469,11 @@ Eine Antwort bringt die Aufgabe in die Warteschlange zurück, und der Agent vera
   von selbst zurück und ist an diesem Tag schon offen. Ohne Datum wartet sie, bis sie jemand weckt. Das Zurückstellen
   verlangt einen Grund.
 - **Bedienung:** Terminal: `strom task park T… --reason "<warum>" --until JJJJ-MM-TT`, zurück mit `strom task wake T…`.
-  App: Abschnitt **Warteschlange**, **Zurückstellen** (Link ins Terminal, ohne Datum).
+  App: Abschnitt **Warteschlange**, **Zurückstellen** (Link ins Terminal, ohne Datum); ab App 3.35.0 mit Forschung
+  1.40.0 **Zurückstellen**, **Aufgeben** und **Fortsetzen** direkt, ohne Terminal, auch vom Gerät
+  ([S4.2](S4-research-from-the-app.md#S4.2)). Ohne Grund schreibt ihn die Forschung selbst, in der Sprache der
+  Forschung. Eine wegen einer Entscheidung über ein Archiv zurückgestellte Aufgabe holt nur diese Entscheidung auf dem
+  Computer zurück.
 - **Gilt seit:** Forschung 1.0.0. Rückkehr nach Bildern seit 1.15.0, nach der Entscheidung eines Archivs seit 1.14.0.
 - **Ab Forschung 1.26.0:**
   - Bilder bringen nur eine Aufgabe zurück, die auf Bilder genau dieses Buches wartet. Eine Aufgabe, die auf das
@@ -634,11 +643,21 @@ wörtlichen Zitat der Bedingungen, ihrer Seite oder einer schriftlichen Antwort 
   ([R9.10.1](R9-archives.md#R9.10.1)).
 - **Grenzen:** die Bedingungen des Archivs gehen dem Angebot vor. Das ganze Buch bieten App und Terminal nur an, wenn
   die Bedingungen es sagen.
+- **Ab Forschung 1.40.0** sagt ein Buch auch, wie man es von Hand bekommt (das Feld `get`): **das ganze Buch auf
+  einmal**, bei einem Archiv, das es so gibt, „als eine ZIP-Datei nach der Anmeldung im Archiv“ (eBadatelna SOA
+  Praha), sonst **Bild für Bild**. Das ganze Buch auf einmal gibt das Archiv nur einem Konto, das es freigegeben hat;
+  ob der Mensch eines hat, sagt sein Schalter ([R6.8.5](#R6.8.5)). Ohne ihn: „herunterladen: Bild für Bild – das
+  ganze Buch auf einmal mit diesem Konto nicht verfügbar (strom task books whole {Archiv} yes, sobald es das ist)“.
+  Ebenso spricht der Eintrag in **Was wartet** einer Aufgabe, die auf Bilder eines Buchs wartet: „Das ganze Buch …
+  auf einmal herunterladen als eine ZIP-Datei, nach der Anmeldung im Archiv, in den Ordner … des Eingangs – darin
+  sind die Bilder …, die die Aufgabe braucht.“, oder „Bild für Bild speichern (ein Buch auf einmal lässt sich aus
+  diesem Archiv jetzt nicht herunterladen): …“.
 - **Bedienung:** Terminal: `strom task books --json` (das Feld `download`: `whole`, `range`, `selected`, `none`, und
-  das Zitat `downloadTerms`). App: „Ganzes Buch herunterladbar“, „Bilder … herunterladbar“, „Ausgewählte Bilder …
-  herunterladbar“ ([S4.4.4](S4-research-from-the-app.md#S4.4.4)).
-- **Gilt seit:** Forschung 1.35.0
+  das Zitat `downloadTerms`; ab Forschung 1.40.0 `get`: `whole` oder `images`). App: „Ganzes Buch herunterladbar“,
+  „Bilder … herunterladbar“, „Ausgewählte Bilder … herunterladbar“ ([S4.4.4](S4-research-from-the-app.md#S4.4.4)).
+- **Gilt seit:** Forschung 1.35.0; wie man das Buch bekommt Forschung 1.40.0
 
+<!-- zdroj: research:fd3172b6 assets/archives.json (ebadatelna.soapraha.cz wholeBook zip, login) · src/core/books.ts get (whole | images podle přepínače) · src/core/wholestate.ts · assets/lang/cs.json ui.books.get.*, wait.get.whole*, wait.get.images · strom help task books (97f24e5a) -->
 <!-- zdroj: research:b1749433 assets/archives.json wholeBook {how offered|allowed|selected|never, says, from terms|termsPage|reply} (ebadatelna.soapraha.cz offered termsPage; digi.ceskearchivy.cz, www.ceskearchivy.cz selected reply; aron./imgx.vychodoceskearchivy.cz, vychodoceskearchivy.cz, www.landesarchiv-nrw.de, apertus.rlp.de allowed terms; agad.gov.pl, agadd*.home.net.pl allowed reply; familysearch.org, www.archion.de never; mza.cz bez wholeBook) · src/core/terms.ts wholeBookFor · src/core/books.ts downloadOf (b.url, jinak repo.url; bez údaje range), offerable · karta prace/1116-vyzkum-105-knihy-a (V4: čísla snímků znají jen čekající úkoly), -b (MZA bez citace, range) · spec 105 rozhodnutí U1 -->
 
 <a id="R6.8.2"></a>
@@ -665,12 +684,23 @@ Festplatte.
   - eine Kopie vom Dateimanager („33 2.jpg“, „33 kopie.jpg“) ist Bild 33, und eine Datei, die derselbe Scan ist wie
     ein Bild unter einer anderen Nummer, wird daneben als `<Datei>.same-as-M…` abgelegt und gemeldet, nie still
     gelöscht; ebenso wie im Ordner einer wartenden Aufgabe ([R9.6](R9-archives.md#R9.6)).
+  - **ab Forschung 1.40.0** wird eine ZIP-Datei des ganzen Buchs, gespeichert in den Ordner eines Buchs oder einer
+    wartenden Aufgabe, zuerst in denselben Ordner entpackt, und ihre Bilder werden dann wie die übrigen nach den
+    Nummern in ihren Namen übernommen (ein Name, dessen Nummer strom nicht kennt, bleibt liegen und wird gemeldet).
+    Entpackt wird nur sicher, sonst gar nicht: ein Name außerhalb des Ordners, mehr als 20 000 Dateien, ein Bild über
+    512 MB oder alle zusammen über 32 GB, eine Datei, die weit stärker komprimiert ist, als es bei einem Scan geht
+    (ZIP-Bombe), zwei gleiche Namen, eine Datei desselben Namens schon im Ordner, zu wenig Platz auf der Festplatte
+    oder ein ZIP, das strom nicht liest (ZIP64, beschädigt), lassen das ganze ZIP liegen, und strom sagt, warum. Vom
+    Entpackten nur die Bilder (die Ordner des ZIP flach gemacht, das Übrige weggelassen), nichts wird überschrieben;
+    das ZIP geht dann in den Papierkorb des Systems (sonst in den versteckten Ordner `.strom-unpacked/` daneben), nie
+    endgültig gelöscht. Ein ZIP, das noch geschrieben wird, wartet.
 - **Grenzen:** die Ordner wartender Aufgaben folgen [R9.6](R9-archives.md#R9.6) (dort werden anders benannte Dateien
   auch nach der Reihenfolge nummeriert).
 - **Bedienung:** Terminal: `strom media add --inbox --waiting`, der Ordner in `strom task books`. App: **Ordner
   öffnen** beim Buch ([S4.4.4](S4-research-from-the-app.md#S4.4.4)).
-- **Gilt seit:** Forschung 1.35.0
+- **Gilt seit:** Forschung 1.35.0; ZIP des ganzen Buchs Forschung 1.40.0
 
+<!-- zdroj: research:fd3172b6 src/core/inboxzip.ts (ZIP_IN_MAX_FILES 20 000, ZIP_IN_MAX_FILE 512 MB, ZIP_IN_MAX_TOTAL 32 GB, ZIP_IN_MAX_RATIO 50, ZIP_IN_SPARE, UNPACKED_DIR .strom-unpacked, ZIP_REFUSED, moveToTrash, unsettled) · src/commands/media.ts unpackZips (složky čekajících úkolů i knih), zipLines · src/core/inboxwatch.ts -->
 <!-- zdroj: research:b1749433 src/core/inboxwait.ts bookFolders (knihy, které úkoly potřebují, bez čekající složky; nic se nevytváří), imageFileTimesOf (assets/archives.json mza.cz imageFileTimes 10) · edfd2b88 numberBookFiles (jen čísla ze jmen, .jp2 ÷ times, nenásobek → bez čísla, left; žádné číslo → inbox.unnamed), src/commands/media.ts (po čekajících složky knih, book: true, „N file(s) left lying“), src/core/live.ts (live.log) · src/core/inboxwatch.ts (most hlídá i složky knih) · src/commands/links.ts book?tree=&id=&do=folder (mkdir, openForUser, bez terminálu) · src/core/live.ts booksStatus pending · CHANGELOG.cs.md 1.35.0 „Snímky uložené do složky knihy“ · karta prace/1116-vyzkum-105-knihy-c · research:dddeb8a6 numberBookFiles stem = copyless(f), takeFiles same-as (i u knih: asideLine(b, …)) · 18fd10ec -->
 
 <a id="R6.8.3"></a>
@@ -741,6 +771,41 @@ Ordner werden die Bilder für eine Aufgabe gespeichert, die auf eine Website war
 - **Gilt seit:** Forschung 1.35.0
 
 <!-- zdroj: research:8d19d4f6 src/core/books.ts waitTarget (jen waiting bez awaits: wait.book → jediné živé B… ve waitingOn mimo where (BOOK_ID_IN) → null pro web/check s jednou knihou ve where a volným textem (RECORD_ID) → undefined), bookOfTask (awaits → waitTarget → jediná kniha where), booksOfTask (+ wait.book u waiting) · src/core/inboxwait.ts webWaitBook, inboxWaitOf (web) · src/commands/media.ts wakeWaiting (web: named || webWaitBook) · src/core/waiting.ts:441 book · src/core/live.ts:2180 · src/commands/tasks.ts waitOptions --book (requireRecord recordset, liveBook → chyba vzatá zpět, s --images jen táž kniha), task edit (jen waiting, task.not-waiting), taskDetail řádek book, task wait řádek pro web/check bez knihy · src/core/model.ts wait.book · assets/method/core.md (locate, request) „The book to search, not the one the trail was found in: `--book B…`.“ · CHANGELOG.cs.md 1.35.0 „Čekající úkol pod knihou, kterou je třeba prohledat“ · dirigent:prace/1117-vyzkum-kniha-cile (Návrh A–F, „lepší žádná kniha než cizí“), 1117-research-kniha-cile -->
+
+<a id="R6.8.5"></a>
+### R6.8.5 Ganzes Buch zum Herunterladen: der Schalter der Person und die Korrektur der Aufgaben
+
+Ein Archiv, dessen Bedingungen das ganze Buch auf einmal anbieten oder erlauben (ein ZIP nach der Anmeldung), gibt es
+nur einem Konto, das es freigegeben hat. Ob der Mensch eines hat, sagt sein Schalter für das Archiv: er gilt für alle
+Bücher des Archivs auf diesem Computer.
+
+- **Prüft der Code:**
+  - `strom task books whole <Archiv> yes|no|default`: `no` (nicht herunterladbar) – die Bücher des Archivs Bild für
+    Bild; `yes` (herunterladbar) – wieder das ganze Buch auf einmal; `default` – nach den Bedingungen des Archivs
+    (herunterladbar). Ohne Wert gibt er aus, was eingestellt ist. Das Archiv ist ein Buch (`B…`), ein Archiv der
+    Forschung (`R…`), seine Adresse oder sein Host. Ein Archiv, dessen Bedingungen das ganze Buch nicht anbieten,
+    hat nichts einzustellen;
+  - der Schalter gehört nur dem Menschen (sein Terminal, das Menü des Stammbaums, die App Strom), nie dem Agenten:
+    der Agent liest ihn nur und sagt, wie er sich einstellen lässt. Er wird im Ordner der Benutzereinstellungen neben
+    den Erlaubnissen der Archive gespeichert, wohin der Agent nichts schreibt;
+  - **Korrektur der Aufgaben** nach dem Umschalten, `strom task books fix <Archiv>`: die wartenden Aufgaben der
+    Bücher des Archivs, deren Worte die umgekehrte Art des Herunterladens sagen als die, die der Mensch jetzt hat. Das
+    Buch ist herunterladbar: eine Aufgabe, die auf Bilder nach Nummern wartet, bekommt zuerst die Art des ganzen Buchs
+    (das ZIP des Buchs enthält sie; sie wartet weiter auf dieselben Bilder). Das Buch ist nicht herunterladbar: eine
+    Aufgabe, deren Worte das ganze Buch (ZIP) sagen, bekommt zuerst die Art Bild für Bild. Eine Aufgabe, die auf
+    Seiten eines Buchs ohne Bildnummern wartet, bleibt, wie sie ist, und das wird gesagt (welche Bilder das sind, weiß
+    strom nicht);
+  - ohne `--apply` wird die Korrektur nur gezeigt (kostenlos, nichts wird geschrieben), mit einem Stempel; `--apply`
+    schreibt sie in einem Vorgang, mit `--expect <Stempel>` nur dann, wenn sich seit der Vorschau nichts geändert
+    hat. `--undo` gibt jeder korrigierten Aufgabe ihre eigenen Worte zurück, wenn sie inzwischen niemand geändert
+    hat. `--task` beschränkt die Korrektur auf ausgewählte Aufgaben. Schreiben und zurücknehmen darf nur der Mensch;
+  - an der Aufgabe ändert sich nichts anderes: worauf sie wartet, ihr Buch und ihr Ordner.
+- **Bedienung:** Terminal: `strom task books whole ebadatelna.soapraha.cz no`, `strom task books fix
+  ebadatelna.soapraha.cz`, `--apply`, `--undo`. App: **Forschung für diesen Stammbaum… › Bücher › Ganzes Buch zum
+  Herunterladen** ([S4.4.6](S4-research-from-the-app.md#S4.4.6)).
+- **Gilt seit:** Forschung 1.40.0
+
+<!-- zdroj: research:fd3172b6 src/core/wholebook.ts (záhlaví: K6.1–K6.4, wholeOfArg B…/R…/adresa/host, WHOLE_WORDS), src/core/wholestate.ts setWhole (core/terms.ts ArchiveRecord.wholeBook, složka nastavení uživatele), src/commands/tasks.ts strom task books whole (yes|no|default, jen člověk) a fix (--apply, --undo, --task, --expect, --dry-run) · src/core/live.ts POST /books/whole, POST /books/fix · strom help task books whole, task books fix (97f24e5a) · CHANGELOG.cs.md výzkumu 1.40.0 „Celá kniha archivu“ · dirigent:spec/105 U7 -->
 
 <a id="R6.9"></a>
 ## R6.9 Prüfung, wie das Warten erfasst ist: `strom task audit`

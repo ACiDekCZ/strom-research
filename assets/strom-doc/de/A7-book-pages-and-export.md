@@ -230,9 +230,19 @@ den Abschnitt **Für Forschende**.
 - **Ab App 3.33.0:** im Ansichtsmodus öffnet sich die Seite mit der Schaltfläche **Personenseite** im Lesedetail der
   Person und ist ohne Bearbeiten, Aktionen der Forschung und Prüfung der Person; Speichern und Drucken bleiben
   ([A9.9.1](A9-using-the-app.md#A9.9.1)).
-- **Bedienung:** Angebot der Personenkarte, **Personenseite**; auch aus dem Fächer.
+- **Ab App 3.35.0:** eine Person mit Kindern hat auf der Personenseite einen beidseitigen Fächer mit höchstens 3
+  Generationen Nachkommen, den Abschnitt **Vorfahren und Nachkommen** („5 Generationen Vorfahren · 3 Generationen
+  Nachkommen · 63 Personen“). Die Standardfarben sind nach Linien, wenn der Fächer mindestens zwei Linien zeigt, sonst
+  nach Geschlecht; die Legende der Linien steht darunter. Die Schalter **Form des Fächers** (**Vorfahren** ·
+  **Beidseitig**) und der Farben (**Stammlinien**, nur bei mindestens zwei Stammlinien · **Geschlecht** · **Linien**)
+  merkt sich das Gerät; die gespeicherte Seite und der Druck zeichnen den gewählten Fächer ohne Schalter. Dieselben
+  Standardfarben haben die gespeicherte Seite und der Fächer im Geschenk. Ein Tippen auf eine Person im Fächer zeigt
+  ein Menü mit ihrer Seite ([A6.4](A6-views.md#A6.4)).
+- **Bedienung:** Angebot der Personenkarte, **Personenseite**; auch aus dem Fächer; ab App 3.35.0 auch aus dem
+  Personeneditor, erster Eintrag des Angebots ⋯ bei der Zeile **Stammlinie** ([A4.2](A4-surnames-and-families.md#A4.2)).
 - **Gilt seit:** App 3.18.0
 
+<!-- zdroj: app:5cdc90b1, d57576c1 src/person-page.ts (vějíř: linie při ≥ 2 liniích, jinak pohlaví; oboustranný s ≤ 3 generacemi potomků u osoby s dětmi; přepínač tvaru a barev pamatovaný zařízením, uložená stránka bez přepínače) · strings.ts personPage.ancestors.titleTwo, metaTwo, shapeLabel, tapHintTwo · CHANGELOG.cs.md 3.35.0 „Vějíř“ · dirigent:spec/158 -->
 <!-- zdroj: app:src/person-page.ts · strings.ts personPage.save, fan.personPage · CHANGELOG.cs.md 3.18.0 · 3.28.0: app:src/person-page-map.ts pp-map-path (jen mode app), src/ui/person-page-ui.ts personPageMapPath, commit 34e82d43 · mapPathRowHtml (bez oddílu Místa života), commit caea192a · 3.33.0: app:28099151 src/person-page.ts storyDraftTagged (c.app a links app), draftTag, coupleChapterHtml draftTag, coupleChapterLinkTip · app:43794e42 src/__tests__/couple-story-chapter.test.ts · app:d3e9cdfd e2e/person-page.spec.ts · ochrana: app:355a550d src/ui/person-page-ui.ts:718 (getPersonPageExport, jinak Nastavení), pv-compact, src/person-page.ts personPageExportPrivacy, strings.ts privacy.windowLine, personPage.privacyWho · 0ad8f5e9 windowPrintFooterCss · režim prohlížení: app:73ab67d1 src/person-page.ts ctx.browse, src/ui/person-read-ui.ts (Stránka osoby) -->
 
 <a id="A7.7"></a>
@@ -436,8 +446,18 @@ Die ZIP-Datei `Stammbaum – <Name> – <Jahr>.zip` enthält den Ordner `Stammba
 - **Bedienung:** der Schritt **Inhalt des Pakets**: **Teile des Pakets**, **Fotos** (**Mit Fotos** / **Ohne
   Fotos**), **Inhalt der ZIP-Datei**.
 - **Gilt seit:** App 3.33.0
+- **Ab App 3.35.0 (Häuser, [S10](S10-houses.md)):**
+  - ein Stammbaum mit einem Haus mit Nummer hat mit den Seiten oder dem Buch den Schalter **Erzählungen über Häuser
+    mit lebenden Personen** (standardmäßig aus, wird gemerkt): „Ein: Jede Erzählung über ein Haus kommt hinein. Aus:
+    Eine Erzählung, in der eine lebende Person vorkommt, wird weggelassen.“
+    ([S10.14.2](S10-houses.md#S10.14.2));
+  - die Seiten haben daneben **Seiteneinstellungen…**, wie das Buch **Bucheinstellungen…**;
+  - der Teil **Häuser** und das **Häuserverzeichnis** im Buch: die gemerkte Wahl des Buchs, sonst wie im Dialog des
+    Buchs (an, wenn die Forschung die Geschichte eines Hauses des Pakets abgeschlossen hat);
+  - **Ohne Fotos** lässt auch die Bilder von Häusern und Orten und die Kartenausschnitte weg; die Lage des Hauses
+    bleibt nur als Koordinaten, ohne leeren Platz.
 
-<!-- zdroj: app:src/gift-package.ts giftFileNames (složka, Začít zde, aplikace, stránky, kniha, vějíř na osobu u páru, Pro jiné programy/Rodokmen.ged), buildGiftPackage, estimateGiftSize · src/gift-tree.ts defaultGiftParts · src/filenames.ts unicodeFileName · strings.ts giftTree.files, giftTree.pkg.part, partsH, photosH, bookSettings, fanLook, zipH, zipNote, review.fileName · test/vysledek-1126-app-093.md (ZIP rozbalený ditto, macOS unzip) · dirigent:spec/093 K5.2, K5.3 · režim prohlížení: app:539a937f src/export.ts buildFocusAppBlob viewMode: true, src/ui/gift-tree-ui.ts review.appBrowse, dirigent:spec/153 K2.1 -->
+<!-- zdroj: app:src/gift-package.ts giftFileNames (složka, Začít zde, aplikace, stránky, kniha, vějíř na osobu u páru, Pro jiné programy/Rodokmen.ged), buildGiftPackage, estimateGiftSize · src/gift-tree.ts defaultGiftParts · src/filenames.ts unicodeFileName · strings.ts giftTree.files, giftTree.pkg.part, partsH, photosH, bookSettings, fanLook, zipH, zipNote, review.fileName · test/vysledek-1126-app-093.md (ZIP rozbalený ditto, macOS unzip) · dirigent:spec/093 K5.2, K5.3 · režim prohlížení: app:539a937f src/export.ts buildFocusAppBlob viewMode: true, src/ui/gift-tree-ui.ts review.appBrowse, dirigent:spec/153 K2.1 · 3.35.0: app:d51df223 src/ui/gift-tree-ui.ts gift-house-stories (treeHasHouses, pages nebo book; book.dlg.houseStoriesLiving, houseStoriesLivingHint), pagesSettings → showBookDialog(pages), src/gift-package.ts (settings.photos: bez webových obrázků domů a obcí a bez houseShots; bookHouseDefaults finishedHouses), src/gift-memory.ts houseStoriesLiving · strings.ts gift.pagesSettings · CHANGELOG.cs.md 3.35.0 · dirigent:spec/145 T8 -->
 
 <a id="A7.9.4"></a>
 ### A7.9.4 Begleitbrief (Hier beginnen)

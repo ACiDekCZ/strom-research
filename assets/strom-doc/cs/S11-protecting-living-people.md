@@ -5,7 +5,7 @@
 výstupů. Výstup **ven** (soubor nebo papír, který jde z ruky, jinému člověku nebo jinému programu) vždy projde jednou
 ochranou žijících: stejné pravidlo, kdo je žijící, stejné režimy ve stejném pořadí a stejný výchozí režim
 z Nastavení. Výstup **pro sebe** (záloha, přenos, vlastní rodopisný program) nese plná data záměrně a řekne to větou.
-Kapitola popisuje aplikaci Strom 3.33.0 a výzkum 1.38.0.
+Kapitola popisuje aplikaci Strom 3.35.0 a výzkum 1.40.0.
 
 | Výstup | Druh | Kde |
 |---|---|---|
@@ -19,6 +19,7 @@ Kapitola popisuje aplikaci Strom 3.33.0 a výzkum 1.38.0.
 | export Tabulky (CSV, XLSX), CSV seznamu | ven | [A6.7.9](A6-views.md#A6.7.9), [A11.9](A11-lists-of-people.md#A11.9) |
 | **Darovat rodokmen** | ven | [A7.9.2](A7-book-pages-and-export.md#A7.9.2) |
 | výzkum: `strom export gedcom --living` | ven | [S11.7](#S11.7) |
+| výzkum: `strom export gedcom --person` | ven | [S11.8](#S11.8) |
 | **Záloha dat (JSON)**, **Uložit do souboru**, **Zálohy** | pro sebe | [S11.5](#S11.5), [S6.5](S6-tree-from-another-program.md#S6.5) |
 | **GEDCOM › Zpět do {program}**, GEDCOM pro výzkum | pro sebe | [S11.5](#S11.5), [S6.6](S6-tree-from-another-program.md#S6.6) |
 | výzkum: `output/tree.ged`, `strom pack` | pro sebe | [S11.5](#S11.5) |
@@ -66,7 +67,7 @@ Pro všechny výstupy aplikace i výzkumu platí jedno pravidlo. Rozhoduje se v 
 <a id="S11.2"></a>
 ## S11.2 Režimy ochrany
 
-Každý výstup ven nabízí stejné čtyři režimy ve stejném pořadí.
+Každý výstup ven nabízí stejné režimy ve stejném pořadí.
 
 | Režim | Jméno žijící osoby | Co zůstane |
 |---|---|---|
@@ -74,6 +75,7 @@ Každý výstup ven nabízí stejné čtyři režimy ve stejném pořadí.
 | **Iniciály + rok narození** | iniciály jména a příjmení; příjmení po sňatku jen iniciála | rok narození |
 | **Jen příjmení** | „Žijící osoba“ a příjmení | – |
 | **Skrýt jména** | „Žijící osoba“ bez příjmení | – |
+| **Vynechat žijící** | žijící ve výstupu nejsou | – |
 
 - **Co režim kromě Plných dat žijícím odebere:** data, místa, adresy, věky a příčinu; poznámky, vyprávění, fotku
   i originál portrétu; události, citace, varianty jména, tituly, příjmení po sňatku, otevřenou otázku, e-maily,
@@ -84,23 +86,37 @@ Každý výstup ven nabízí stejné čtyři režimy ve stejném pořadí.
   který cituje jen žijící osoba, vypadne; přílohy žijících a jejich svazků vypadnou.
 - **Dál:** historie sloučení se do chráněného výstupu nedává; dům, kde žili lidé posledních zhruba 100 let, ztratí
   název ([S10.3.2](S10-houses.md#S10.3.2)).
-- **Hranice:** struktura zůstává vždy: osoby, vztahy a pohlaví. Text vyprávění se nepřepisuje: vyprávění žijící
-  osoby vypadne s jejími údaji, vyprávění o domě řídí přepínač výstupu
+- **Hranice:** u prvních čtyř režimů zůstává struktura vždy: osoby, vztahy a pohlaví. Text vyprávění se
+  nepřepisuje: vyprávění žijící osoby vypadne s jejími údaji, vyprávění o domě řídí přepínač výstupu
   ([S10.14.2](S10-houses.md#S10.14.2)).
+- **Vynechat žijící** (od aplikace 3.35.0) odebere žijící celé, i ze struktury. Věta režimu: „Žijící ve výstupu
+  nejsou: soubor je vynechá, kresba nechá prázdnou kartu bez textu, text se o nich nezmíní.“
+  - **Soubor** (GEDCOM, JSON, HTML, **Poslat rodině**): žijící osoba v něm není a nic na ni neukazuje. Pár dvou
+    zemřelých zůstane celý. Když ve svazku žijícího partnera zůstaly děti, stojí místo partnera zástupná osoba
+    „?“; zástupná osoba, která už u nikoho nestojí, vypadne;
+  - **kresba** (plakát, vějíř a ostatní pohledy na plakátu): žijící osoba zůstane jako prázdná karta bez textu, aby
+    kresba nepřišla o tvar. Patička plakátu nejmenuje ústřední osobu, když je žijící;
+  - **text** (kniha rodu, propojené stránky a okno Stránky rodu, stránka osoby, stránka domu): o žijících se
+    nepíše; vypadnou i jako kmotři a svědci;
+  - **tabulka** (export Tabulky a CSV seznamu): žijící osoba nemá řádek.
+- **Počet pod volbami** (od aplikace 3.35.0): řádek „Ve výstupu jsou 3 žijící osoby: iniciály + rok narození“, při
+  Vynechat žijící „Vynechány 3 žijící osoby“. Mění se s volbou.
 - **Ovládání:** blok **Ochrana žijících osob** v dialogu výstupu: nadpis, odkud je režim ([S11.3](#S11.3)),
-  nápověda **?** (vede do této kapitoly S11, stejně jako nápověda řádku v Nastavení), čtyři volby a věta režimu
+  nápověda **?** (vede do této kapitoly S11, stejně jako nápověda řádku v Nastavení), volby a věta režimu
   s „Zemřelí zůstávají celí, i s prameny.“ Na telefonu mají volby krátké
-  názvy (**Plná data**, **Iniciály**, **Jen příjmení**, **Bez jmen**).
+  názvy (**Plná data**, **Iniciály**, **Jen příjmení**, **Bez jmen**, **Bez žijících**).
 - **Platí od:** aplikace 1.2.0 (dřív jako [A7.2](A7-book-pages-and-export.md#A7.2)); jednotné názvy, pořadí
-  a prameny zemřelých ve všech výstupech aplikace 3.33.0
+  a prameny zemřelých ve všech výstupech aplikace 3.33.0; **Vynechat žijící** a počet pod volbami aplikace 3.35.0
 
 <!-- zdroj: app:61f9b492 src/privacy.ts PRIVACY_ORDER, privacyModeLabel, stripDetails, stripPartnershipDetails, applyLivingPrivacy (merges, house name, keepDeceasedSources) · fe52bfb2 applyOutputPrivacy (keepDeceasedSources: true všude) · src/ui/privacy-block.ts privacyBlockHtml, privacyDescText · strings.ts privacy.label, modeFull, modeInitials, modeMinimal, modeAnonymous, short, desc.*, deceasedStay, livingPerson · app:24f94c3e nápověda bloku a řádku Nastavení → S11 · dirigent:spec/151 K1.2, K1.4, Mimo rozsah (vyprávění) -->
+<!-- zdroj: app:a85c48b3 src/privacy.ts PRIVACY_ORDER (omit páté), textPrivacyMode, omitLivingPersons (pár zemřelých celý, „?“ místo žijícího partnera s dětmi, osiřelá zástupná vypadne), omitLivingForText (i kmotři a svědci), applyOutputPrivacy omitAsBlank (kresba: prázdná karta) · src/ui/privacy-block.ts privacyCountText (omit → outputOmitted, jinak outputCount) · src/ui/table-view/table-privacy.ts (omit bez řádku) · src/family-pages-html.ts:216, src/book.ts:237, src/person-page.ts:575, src/house-page.ts:389 omitLiving · strings.ts privacy.modeOmit, short.omit, desc.omit, outputCount, outputOmitted · CHANGELOG.cs.md 3.35.0 „Vynechat žijící“ · dirigent:spec/151 P2 -->
 
 <a id="S11.3"></a>
 ## S11.3 Výchozí ochrana z Nastavení
 
 Výchozí režim všech výstupů ven je jeden: **Nastavení › Data a soukromí › Ochrana žijících ve výstupech**, výchozí
-**Iniciály + rok narození**. Volba v dialogu platí pro ten jeden výstup.
+**Iniciály + rok narození**. Volba v dialogu platí pro ten jeden výstup. Od aplikace 3.35.0 jde jako výchozí
+zvolit i **Vynechat žijící**.
 
 - **Předvyplní ho** export (HTML, GEDCOM ke sdílení, CSV), **Poslat rodině**, plakát, export Tabulky, uložení
   stránky domu a dárek. Blok pak u nadpisu napíše „výchozí z Nastavení“ s odkazem do Nastavení; po ruční změně to
@@ -141,11 +157,17 @@ Podrobnosti dialogů jsou u výstupů; tady jen to, co je u kterého jinak.
 - **Kniha rodu** a **Propojené stránky:** žijící se počítají v celém stromu. Obálka chráněné knihy řekne „Údaje
   žijících osob jsou zkrácené.“; s Plnými daty stránky upozorní, že ponesou údaje žijících
   ([A7.4](A7-book-pages-and-export.md#A7.4), [A7.5](A7-book-pages-and-export.md#A7.5)).
+  - **Od aplikace 3.35.0** s **Vynechat žijící**: obálka řekne „Žijící osoby jsou vynechané.“ Kniha, jejíž výchozí
+    osoba je žijící, má v názvu jen „Předci“, „Potomci“ nebo „Rodokmen“, bez jména. Výběr jen se žijícími osobami
+    nemá co ukázat („Ve výběru jsou jen žijící osoby a volba „Vynechat žijící“ je vynechává: nezbývá nic
+    k zobrazení.“).
 - **Okno Stránky rodu:** volba v liště okna **Ochrana: {režim} ▾** (na telefonu první položka **⋯**), jen když jsou
   v okně žijící. Okno i jeho tisk ukazují stránky podle ní.
 - **Stránka osoby:** okno má v liště tutéž volbu před **Tisk**; okno i tisk se řídí jí („Okno i tisk z okna podle
   této volby. Předvyplněno z uložení stránky osoby.“). **Uložit jako HTML** má blok za názvem souboru a pod ním
   řádek, koho se týká („Týká se jen žijících: …“) ([A7.6](A7-book-pages-and-export.md#A7.6)).
+  - **Od aplikace 3.35.0:** stránka žijící osoby s **Vynechat žijící** nemá co ukázat a soubor se neuloží
+    („Volba „Vynechat žijící“ tuto osobu vynechává: stránka nemá co ukázat a soubor se neukládá.“).
 - **Tisk** z okna Stránky rodu a ze stránky osoby má pod chráněnými stránkami patičku „… · chráněno: {režim} ·
   strana N“, jen když jsou na nich žijící.
 - **Uložit stránku domu:** jména žijících a lidí posledních zhruba 100 let podle režimu
@@ -155,12 +177,16 @@ Podrobnosti dialogů jsou u výstupů; tady jen to, co je u kterého jinak.
   sloupce prázdné.“). Chráněné XLSX nemá barvy ani komentáře nálezů. Tabulka na obrazovce se nemění
   ([A6.7.9](A6-views.md#A6.7.9), [A11.9](A11-lists-of-people.md#A11.9)).
 - **Darovat rodokmen:** stejné názvy a pořadí režimů pro **Ostatní žijící**; domácnost obdarovaného a výjimky jsou
-  plně ([A7.9.2](A7-book-pages-and-export.md#A7.9.2)).
+  plně ([A7.9.2](A7-book-pages-and-export.md#A7.9.2)). Od aplikace 3.35.0 s **Vynechat žijící** balíček nese
+  jen žijící ukázané plně; ostatní žijící v něm nejsou a souhrn je nepočítá ani mezi osobami (krátce
+  „vynechaní“).
 - **Chráněný soubor** (HTML, JSON, GEDCOM) nese značku, kolik žijících chrání ([S11.6](#S11.6)).
+- **Uložit stránku domu** s **Vynechat žijící** (od aplikace 3.35.0): žijící na stránce nejsou a nepočítají se.
 - **Hranice:** bez žijících ve výstupu jde všechno s plnými daty a značky není.
-- **Platí od:** aplikace 3.33.0
+- **Platí od:** aplikace 3.33.0; **Vynechat žijící** aplikace 3.35.0
 
 <!-- zdroj: app:11d35186, fe52bfb2 src/ui/encryption-ui.ts exportPresetPrivacy, exportLivingCount, src/ui/import-export.ts:589 (applyLivingPrivacy, privacyMarkFor) · bda4fd2c src/ui/share-ui.ts (getBaselinePrivacy ?? Nastavení), strings.ts share.samePrivacy, share.privacyUnknown, share.scopeChanges · src/ui/export-image-ui.ts posterPrivacyMode, :475 (deceased = !living) · 355a550d src/ui/book-ui.ts, strings.ts book.coverProtected, familyPages.privacyWarn · src/ui/family-pages-ui.ts winPrivacy, windowSetLiving · src/ui/person-page-ui.ts pv-compact, strings.ts privacy.compactPrefix, windowLine, personPage.privacyWho · 0ad8f5e9 src/ui/privacy-block.ts windowPrintFooterCss, privacy.printProtected, printPage · 51223455 src/ui/house-page-ui.ts · fbc447a0 src/ui/table-view/table-privacy.ts protectTableExport (LIVING_KEPT, checks null), table-ui.ts exportPersonListCsv, strings.ts table.exportPrivacyWhat, exportListTitle · src/ui/gift-tree-ui.ts (PRIVACY_ORDER, privacyModeLabel) -->
+<!-- zdroj: app:a85c48b3 strings.ts book.coverOmitted, titleAncestorsOnly, titleDescendantsOnly, titleGiftOnly, omitNothing, personPage.omitLeft, giftTree.statShort.omit · src/book.ts:222 (žijící výchozí osoba: název bez jména), :237, :314 · src/person-page.ts:575 · src/gift-guide.ts:229 (omit: jen domácnost a výjimky, omitted) · src/house-page.ts:389 omitLiving · src/settings.ts:816 (omit jako výchozí) -->
 
 <a id="S11.5"></a>
 ## S11.5 Výstupy pro sebe
@@ -190,12 +216,13 @@ Výstupy pro zálohu a přenos nesou plná data všech osob, i žijících. Kdy�
 Soubor s ochranou žijících o sobě řekne, jakým režimem vznikl a kolik žijících chrání. Takový soubor není nikdy zdrojem
 změn stromu: chybějící údaje žijících by vypadaly jako smazané.
 
-- **Značka:** GEDCOM v hlavičce `1 _STROM_PRIVACY initials|surname|hidden` a `2 _LIVING N`; JSON a data souboru HTML
+- **Značka:** GEDCOM v hlavičce `1 _STROM_PRIVACY initials|surname|hidden|omit` a `2 _LIVING N`; JSON a data souboru HTML
   pole `privacy` (`mode`, `living`). Režimy se v souboru jmenují jako ve výzkumu: Jen příjmení `surname`, Skrýt
   jména `hidden`. Plná data a výstup bez žijících značku nemají. Chráněný soubor nikdy nenese vazbu na výzkum.
 - **Import v aplikaci:**
   - souhrn importu GEDCOM, **Importovat jako nový strom** a krok 1 průvodce sloučení řeknou: „Soubor je chráněný
-    ({režim}): údaje N žijících osob v něm chybí.“;
+    ({režim}): údaje N žijících osob v něm chybí.“; soubor s **Vynechat žijící** (`omit`, od aplikace 3.35.0
+    a výzkumu 1.40.0): „Soubor je chráněný ({režim}): vynechává N žijících osob.“;
   - průvodce začne volbou **Nový strom**; nový strom se jmenuje „{soubor} (chráněná kopie)“;
   - s **Přidat do stromu** krok 1 dodá „Žijící se přidají jako chránění (bez údajů).“ Spojená chráněná osoba
     nepřepíše ve stromu jména ani data;
@@ -207,8 +234,9 @@ změn stromu: chybějící údaje žijících by vypadaly jako smazané.
   - `strom sync` chráněný GEDCOM i JSON aplikace s polem `privacy` odmítne: „{soubor} je soubor s ochranou žijících
     ({režim}): údaje N žijících osob v něm chybí — nikdy zdroj změn“, s radou vzít plný export z aplikace;
   - `strom intake` ho uloží jen jako materiál, do stromu ho nepřevezme.
-- **Platí od:** aplikace 3.33.0, výzkum 1.38.0
+- **Platí od:** aplikace 3.33.0, výzkum 1.38.0; `omit` aplikace 3.35.0, výzkum 1.40.0
 
+<!-- zdroj: app:a85c48b3 strings.ts privacy.importProtectedOmit · research:96d9f9d6 src/gedcom/privacy.ts (omit, _STROM_PRIVACY omit) -->
 <!-- zdroj: app:47500acc src/privacy.ts PrivacyMark, PRIVACY_MARK_FIELD, privacyFileMode, parsePrivacyFileMode, readPrivacyMark, privacyMarkFor, privacyMarkJson, protectedPersonIds · src/ged-exporter.ts _STROM_PRIVACY, _LIVING · src/ged-parser.ts:5661 privacyMarkOf · src/ui/import-export.ts:607 (bez research), :818 openGedcomGuide protectedImport, :977 gedcom-protected, :1436 pendingImportPrivacy (bez research), :1500 protectedCopyName, :1930 import-tree-protected · src/merge/ui.ts:233 (initialMode new), :726 protectedIds · src/merge/plan.ts:306, :496 · src/merge/write.ts:106 newTreeName · src/merge/steps/step1-what.ts merge-s1-protected, merge-s1-protected-merge · src/ui/research-ui.ts:2869, :4394, :4990 header.protected · strings.ts privacy.importProtected, importProtectedMerge, protectedCopyName · research:ccfe4110 src/gedcom/privacy.ts jsonPrivacyOf, treeFilePrivacyOf · src/core/sync.ts:1738 tree.protected · src/commands/intake.ts:328 ui.intake.protected -->
 
 <a id="S11.7"></a>
@@ -218,7 +246,8 @@ změn stromu: chybějící údaje žijících by vypadaly jako smazané.
 volbou `--living`, nebo podle nastavení `gedcom.living`.
 
 - **Režimy:** `--living initials` (iniciály + rok narození), `surname` (jen příjmení), `hidden` (skrytá jména),
-  `full` (plná data); jdou i názvy aplikace `minimal` a `anonymous`. Holé `--living` vezme nastavení `gedcom.living`,
+  `omit` (vynechat žijící, od výzkumu 1.40.0), `full` (plná data); jdou i názvy aplikace `minimal`
+  a `anonymous`. Holé `--living` vezme nastavení `gedcom.living`,
   a když je plné, `initials`. Neznámý režim je chyba.
 - **Co chráněný soubor nese:**
   - žijící osoba jméno podle režimu, pohlaví a vazby; u Iniciál rok narození;
@@ -226,6 +255,12 @@ volbou `--living`, nebo podle nastavení `gedcom.living`.
   - na žijící osobu neukazuje žádný jiný záznam; pramen, který citují jen žijící, se vynechá;
   - zemřelí jsou, jak byli;
   - hlavička má značku ([S11.6](#S11.6)) a žádnou vazbu na výzkum.
+- **`--living omit`** (od výzkumu 1.40.0; i nastavení `gedcom.living omit`): žijící osoba v souboru není a žádný
+  záznam na ni neukazuje.
+  - rodina zemřelých zůstane celá; rodina jen žijících vypadne;
+  - zemřelé dítě žijícího rodiče zůstane v rodině se zemřelým rodičem;
+  - rodina, ve které zbyla jediná osoba, vypadne;
+  - hlavička `1 _STROM_PRIVACY omit` a `2 _LIVING N` (kolik žijících vynechal).
 - **Kam jde:**
   - bez `--out`: `output/tree-<režim>.ged` (s `--research G…` `output/G…-<režim>.ged`, pro aplikaci
     `…-strom-<režim>.ged`). Takové soubory jsou v `.gitignore` a do historie výzkumu nejdou nikdy;
@@ -237,6 +272,9 @@ volbou `--living`, nebo podle nastavení `gedcom.living`.
   - když není plné, `strom export gedcom` bez `--out` a `--living` zapíše k plným souborům i chráněný.
 - **Výpis:** u chráněného souboru „chráněno: N žijících osob ({režim})“. U plného souboru věta z [S11.5](#S11.5)
   a rada „→ soubor ke sdílení s ochranou žijících: strom export gedcom --living“, když chráněný nevznikl.
+  - **Od výzkumu 1.40.0** řekne každý chráněný soubor větou aplikace, kolik žijících nese a jak: „Ve výstupu jsou
+    3 žijící osoby: iniciály + rok narození“; s `omit` „Ve výstupu je 0 žijících osob: vynechat žijící (vynechány
+    3 žijící osoby)“.
 - **`--research G…`** dá jen osoby jednoho výzkumu: ústřední osobu, její předky a partnery. Sourozence a boční
   větve vynechá. Žijící chrání jen `--living`; obě volby jdou spolu.
 - **Hranice:** `output/tree.ged` zůstává plný a v historii jako dosud. Aplikace nic z toho nevolá; jde jen
@@ -244,6 +282,40 @@ volbou `--living`, nebo podle nastavení `gedcom.living`.
 - **Ovládání:** terminál: `strom export gedcom --living [režim]`, `--out`; `strom config set gedcom.living <režim>`
   (i `--for-tree`, proměnná `STROM_GEDCOM_LIVING`); příklady `strom export gedcom --living --out ~/Desktop/horakovi.ged`
   a `strom export gedcom --for standard --living surname`.
-- **Platí od:** výzkum 1.38.0
+- **Platí od:** výzkum 1.38.0; `omit` a věta o počtu výzkum 1.40.0
 
+<!-- zdroj: research:96d9f9d6 src/gedcom/privacy.ts (omit: bez záznamu žijících a odkazů, rodina zemřelých celá, rodina žijících pryč, zemřelé dítě se zemřelým rodičem, rodina jedné osoby pryč), _STROM_PRIVACY omit + _LIVING · src/core/config.ts gedcom.living omit · assets/lang/cs.json ui.export.living, ui.export.living.omit, ui.living.mode.omit, ui.error.export.living.mode.hint · strom help export gedcom (97f24e5a) · CHANGELOG.cs.md výzkumu 1.40.0 „Rodokmen osoby v souboru“ -->
 <!-- zdroj: research:ccfe4110 src/gedcom/privacy.ts LIVING_MODES, MODE_ALIASES, livingModeOf, protectGedcom · src/commands/output.ts gedFile (-<režim>), IGNORE (output/*-<režim>.ged), export gedcom (setting, living, beside, holdsPath, pathForms, export.living.in-tree, export.living.mode, inTree bez living, ui.export.living, ui.living.all, ui.export.living.hint), help --research, --living, --out · 8a0fed12 (vlastní soubor output/ pod jiným zápisem, odkazy) · src/core/config.ts:376 gedcom.living (STROM_GEDCOM_LIVING, tree, výchozí full) · src/core/phrases.ts log.setting.name.gedcom.living · assets/lang/cs.json ui.living.mode.*, ui.error.export.living.in-tree · strom help export gedcom -->
+
+<a id="S11.8"></a>
+## S11.8 Rodokmen osoby ze souboru výzkumu
+
+`strom export gedcom --person <kdo> --out <soubor>` zapíše do souboru GEDCOM rodokmen jedné osoby: tentýž výřez
+jako **Rodokmen osoby** v aplikaci ([A7.9.1](A7-book-pages-and-export.md#A7.9.1),
+[A7.9.6](A7-book-pages-and-export.md#A7.9.6)). Je to výstup ven: žijící jsou v něm vždy chránění.
+
+- **Koho soubor nese:** předky osoby, její potomky a sourozence, potomky předků do hloubky `--depth` a partnery
+  všech z nich.
+  - `--depth none` (bez rodin předků), `cousins` (po bratrance), `second` (po druhé bratrance, výchozí), `all`
+    (všechny);
+  - osoba je `P…` nebo jméno.
+- **Jaký soubor je:** otevře se na osobě, nenese žádnou vazbu na výzkum (ani značky stromu a jeho historie)
+  a nikdy se nevrací přes `strom sync` ([S11.6](#S11.6)).
+- **Žijící:** chránění podle `--living`, jinak podle nastavení `gedcom.living`, a když je plné, iniciálami
+  (Iniciály + rok narození). Všechny režimy z [S11.7](#S11.7), i `omit`.
+- **`--for-self`:** soubor je pro tu osobu: ona sama, její partner (ne rozvedený ani rozešlý) a děti jsou plně,
+  ostatní žijící chránění. Výpis to řekne zvlášť („Ve výstupu jsou 4 žijící osoby: 3 plně (osoba, pro kterou
+  soubor je, partner a děti), ostatní: iniciály + rok narození“).
+- **Výpis:** „Rodokmen osoby Jan Horák (P0001): 48 osob · rodiny předků: po druhé bratrance“ a věta o počtu
+  žijících ([S11.7](#S11.7)).
+- **Hranice:**
+  - jen s `--out` mimo složku výzkumu („rodokmen osoby se zapisuje jen s --out, mimo složku výzkumu“, „rodokmen
+    osoby jde jen mimo složku výzkumu (nikdy do historie)“);
+  - `--person` a `--research` jsou dva výřezy stromu: jen jeden z nich; `--depth` a `--for-self` patří k `--person`;
+  - jde s `--for standard` i `--for strom`.
+- **Ovládání:** terminál: `strom export gedcom --person P0001 --out ~/Desktop/horakovi.ged`,
+  `strom export gedcom --person P0001 --for-self --out ~/Desktop/rodokmen.ged`, `--depth all`. Aplikace: Export ›
+  **Co exportovat** › **Rodokmen osoby…** ([A7.9.6](A7-book-pages-and-export.md#A7.9.6)).
+- **Platí od:** výzkum 1.40.0
+
+<!-- zdroj: research:3d479478, 96d9f9d6, 1b537765 src/commands/output.ts (--person, --depth, --for-self, export.person.out, export.person.in-tree, export.person.alone, export.person.research, export.person.depth) · assets/lang/cs.json ui.export.person, ui.export.person.depth.*, ui.export.person.self, ui.export.living.self, ui.export.living.omit.self, ui.error.export.person.* · strom help export gedcom (97f24e5a) · CHANGELOG.cs.md výzkumu 1.40.0 „Rodokmen osoby v souboru“ · dirigent:spec/093 U5 -->

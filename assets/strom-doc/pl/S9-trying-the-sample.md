@@ -195,6 +195,11 @@ badania, linie, kolejkę, źródła, materiały i zadania czekające na człowie
 - **Granice:**
   - drugie uruchomienie dla tego samego języka niczego nie pobiera i otwiera przykład, który już jest na komputerze
     („Przykładowe badanie „…” już tu jest”); przykłady kilku języków mogą być na komputerze obok siebie;
+  - **od badania 1.40.0** drugie uruchomienie pyta sieć najwyżej 5 s o wersję przykładu i porównuje ją z pobraną
+    (wersje z liczb część po części, 1.10 jest po 1.9). Nowszy proponuje: „W sieci jest nowszy przykład (X); ten
+    zostaje do strom demo --remove, potem strom demo pl pobierze nowy.” Przy przykładzie pobranym, zanim badanie
+    zapisywało wersje, mówi tylko „W sieci jest przykład w wersji X; …”. Sieć, która nie odpowie w ciągu 5 s, i ta
+    sama wersja nic nie mówią. Pobrany przykład zostaje, dopóki `strom demo --remove` go nie usunie;
   - paczka, której SHA-256 się nie zgadza, nie zostaje użyta i nic nie jest zakładane; tak samo paczka w innym języku
     niż żądany i paczka z konektorami (przykład ich nie ma);
   - przykładowe badanie, którego nie da się założyć w całości, zostaje znów usunięte;
@@ -207,7 +212,7 @@ badania, linie, kolejkę, źródła, materiały i zadania czekające na człowie
 - **Dlaczego:** przykład ma dać się przejrzeć bez subskrypcji AI; agent może nad nim pracować, ale badania żadnego
   nie proponują ani nie polecają (decyzja z 25. 11. 2026).
 
-<!-- zdroj: research:src/commands/demo.ts (demoBase, run: demoLang(ctx.uiLang()) ?? "en", had → jen otevřít, own Settings, c.demo = true, app.run, rm při chybě) · src/core/demo.ts DEMO_LANGS, DEMO_FOLDER, demoPaths, demoEnv, downloadDemo (SHA-256, demo.download, demo.damaged), unpackDemo (demo.lang, demo.code), DEMO_MAX_BYTES · src/core/paths.ts configDir · src/core/live.ts forDemo, DEMO_HIDDEN, tree.demo, agent/runs undefined, accepts (bez read) · src/core/waiting.ts demo (bez chat a retry) · src/commands/start.ts offerLinks (ne u ukázky) · assets/lang/cs.json ui.demo.*, ui.error.demo.* · dirigent:spec/143-ukazkova-data Rozhodnutí 25. 11., K2.1, K2.2 · web:js/i18n.js demo_cmd_title · research afed49d3, 97fc3a23, 8500b369, 3348ed20 · app:src/ui/sample-tag.ts researchDemoTree, src/research-device.ts storedResearchDemo, src/ui/research-sync-ui.ts activeResearchNoAgent · app a0c2a8bb, 8f6731a0 -->
+<!-- zdroj: research:src/commands/demo.ts (demoBase, run: demoLang(ctx.uiLang()) ?? "en", had → jen otevřít, own Settings, c.demo = true, app.run, rm při chybě) · src/core/demo.ts DEMO_LANGS, DEMO_FOLDER, demoPaths, demoEnv, downloadDemo (SHA-256, demo.download, demo.damaged), unpackDemo (demo.lang, demo.code), DEMO_MAX_BYTES · src/core/paths.ts configDir · src/core/live.ts forDemo, DEMO_HIDDEN, tree.demo, agent/runs undefined, accepts (bez read) · src/core/waiting.ts demo (bez chat a retry) · src/commands/start.ts offerLinks (ne u ukázky) · assets/lang/cs.json ui.demo.*, ui.error.demo.* · dirigent:spec/143-ukazkova-data Rozhodnutí 25. 11., K2.1, K2.2 · web:js/i18n.js demo_cmd_title · research afed49d3, 97fc3a23, 8500b369, 3348ed20 · 1.40.0: research:e55716b3, e5e2ef92 src/core/demo.ts VERSIONS_FILE versions.json, noteDemoVersion, demoVersionOnWeb VERSION_ASK_MS 5 s, demoNewer · src/commands/demo.ts (newer, onWeb jen bez zapsané verze) · cs.json ui.demo.newer, ui.demo.web · app:src/ui/sample-tag.ts researchDemoTree, src/research-device.ts storedResearchDemo, src/ui/research-sync-ui.ts activeResearchNoAgent · app a0c2a8bb, 8f6731a0 -->
 
 <a id="S9.4.1"></a>
 ### S9.4.1 Usunięcie: `strom demo --remove`

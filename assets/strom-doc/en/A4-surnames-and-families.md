@@ -92,12 +92,18 @@ in … line" and possibly "· born into …".
   - A placeholder person and a person without a family line and without a marriage into one have no row.
   - In pages and exports with privacy of living people, the row of a living person is shown only with the option
     **Full data** or **Keep surname only**.
-- **Controls:** the menu **Family line actions** at the row: **Show family line in tree**, **Edit family line…**,
-  **Start a family line from this person…**, **Family line book…**. A family line as the selection of people in the
-  tree view is described in [A6.6](A6-views.md#A6.6).
+- **From app 3.35.0:** in a tree with houses, the person editor shows quietly after the family line the house the
+  person lived in last (the latest year of the person's records in the house; without years the first house): “· House
+  čp. 12, Bělokamen”. A click opens the house page ([S10.3](S10-houses.md#S10.3)). More houses: “+N” after it and all
+  the houses as items of the ⋯ menu. A person without a family line who has a house has the row with the house only and
+  the menu **Person actions**; a person with neither a family line nor a house has no row.
+- **Controls:** the menu **Family line actions** (⋯) at the row in the person editor: **Person page** (first from app
+  3.35.0), the person's houses (only with more houses), **Show family line in tree**, **Family line page**, the family
+  page, **Family line book…**, **Pages for selected people…**, **Edit family line…**, **Start a family line from this
+  person…**. A family line as the selection of people in the tree view is described in [A6.6](A6-views.md#A6.6).
 - **Since:** app 3.19.0
 
-<!-- zdroj: app:src/lineage.ts:793 marriedInto · :857 personRodRow · src/lineage-row.ts:40 personRodRowValue · :70 rodRowShown · strings.ts lineage.row.* -->
+<!-- zdroj: app:src/lineage.ts:793 marriedInto · :857 personRodRow · src/lineage-row.ts:40 personRodRowValue · :70 rodRowShown · strings.ts lineage.row.* · 3.35.0: app:09c7afac src/ui/person-modal.ts updatePersonModalRod (item person první, houseItems při > 1 domu, pm-rod-house-link → openHouse, menuPerson bez rodu), src/person-houses.ts lastPersonHouse (nejpozdější to, bez roků první), personHouses(treeHouseIndex) · strings.ts lineage.row.menuPerson, personPage.menu, houses.integration.houseTip, familyPages.rodPage, selPersonsAction · CHANGELOG.cs.md 3.35.0 „Editor osoby a Základy bádání“ · prace/_drobnosti/app.md (editor osoby, 1. 12.) -->
 
 <a id="A4.3"></a>
 ## A4.3 Small family lines and Other families

@@ -473,7 +473,14 @@ Každý běh jde zastavit zvlášť; ostatní běhy pracují dál. Zastavení ni
 - **V aplikaci:** **Zastavit** a **Dokončit a skončit** v bloku běhu ([S4.1.8](S4-research-from-the-app.md#S4.1.8)).
 - **Ovládání:** terminál: `strom run stop <run-…> [--finish]`, Ctrl-C v okně běhu.
 - **Platí od:** výzkum 1.36.0
+- **Od výzkumu 1.40.0** jde běh ukončit hned i z aplikace a ze zařízení, přímo přes most (**Ukončit hned**,
+  [S4.1.8](S4-research-from-the-app.md#S4.1.8)), i běh, který už má zastavit po dokončení úkolu. Agent zapíše, co
+  k úkolu našel, a sezení zavře; stahování na pozadí dokončí jen snímek, který má rozdělaný; úkol zůstane ve frontě.
+  Terminál běhu řekne, o co byl požádán: „Požadavek na zastavení: zastaví se po dokončení úkolu T0388 (…) – další
+  nezačne a běh skončí.“, nebo „Požadavek ukončit hned: agent zapíše, co k úkolu T0388 (…) našel, a běh skončí;
+  rozdělané stahování dokončí jen rozdělaný snímek, úkol zůstane ve frontě.“
 
+<!-- zdroj: research:fd3172b6 src/core/live.ts POST runs/stop {run, finish: true} (feature run.finish; ukončení i běhu, který má zastavit po úkolu), runStopWrite · src/core/liveruns.ts stop, taskText · assets/lang/cs.json ui.run.asked.stop.task, ui.run.asked.finish.task · dirigent:spec/157 K3.3 -->
 <!-- zdroj: research:src/commands/session.ts run stop (help: the task at work is finished, no next one starts; --finish; a run that waits ends at once; read within a second or two) · src/core/live.ts POST runs/stop · src/commands/links.ts finish?run= finishRun (strom run stop <run> --finish) · STOP_HINT src/core/linerun.ts · help run stop -->
 
 <a id="R7.10.3"></a>
