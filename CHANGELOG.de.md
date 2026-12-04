@@ -5,6 +5,34 @@
 Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Installationszeilen stehen bei
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases) (auf Englisch).
 
+## 1.41.0
+
+*4.12.2026 · gehört zur Strom-App 3.36.0.*
+
+- **Ein für die Forschung erweiterter Stammbaum:** `strom export gedcom --person <wer> --extended` fügt dem Stammbaum
+  der Person jede Familie außerhalb des Baums hinzu, die eine offene Hypothese mit jemandem darin verbinden würde, ganz,
+  mit der Spur dieser Verbindung: die Hypothese als Notiz auf beiden Seiten (und die Marken, die die Strom-App liest);
+  ohne Aufgaben, Wartezeiten und Arbeitsnotizen. Lebende sind wie in der übrigen Datei geschützt, auch in den Texten der
+  Hypothesen.
+- **Offene Hypothesen übernommen:** `strom intake` eines für eine Forschung erweiterten Stammbaums – aus der Strom-App
+  oder aus dem Export einer anderen Forschung – bringt seine offenen Hypothesen als offene Hypothesen über die Personen,
+  mit denen sie kamen; eine erneut übernommene Datei legt keine zweite an. Eine Frage, die länger ist, als eine
+  Hypothese fasst, wird nach ganzen Zeichen gekürzt, der ganze Text bleibt in der Notiz der Hypothese.
+- **Zwei Forschungen lesen gleichzeitig:** zwei Forschungen, die am selben Tag dasselbe Buch lesen, haben jede ihren
+  eigenen Ordner des Lesers – ein Lesen löscht dem anderen nichts mehr.
+- **Suche nach Typ gruppiert:** `strom find` zeigt das Gefundene in Gruppen nach Typ (Personen zuerst), jeweils mit
+  dem Feld, in dem der Text steht; mehrere Typen auf einmal (`--type person,house`), ein Text in Anführungszeichen wird
+  genau so gefunden, wie er geschrieben ist. Haben auch die Dateien der Forschung den Text, sagt es das Ende und bietet
+  `strom grep` an.
+- **Zuerst Personen dieses Namens:** `strom find "<Name>" --type person` listet die Personen dieses Namens – auch unter
+  einer Variante des Namens – vor denen, die ihn nur in einer Geschichte oder Notiz haben; ein Agent, der einen auf
+  einer zu Personen geschickten Unterlage gelesenen Namen sucht, sucht nur unter den Personen.
+- **Die App sucht in der Forschung:** die Suche der Strom-App reicht über die Brücke auch in die Forschung – schnell
+  auch in einer großen Forschung, und die Brücke antwortet währenddessen weiter.
+- **Lebende in einer Datei nach außen geschützt:** `strom export gedcom --out` außerhalb des Forschungsordners schützt
+  Lebende standardmäßig mit Initialen, wie die Ausgaben der Strom-App; alle ihre Angaben nur mit `--living full`, und
+  `strom config get gedcom.living` zeigt, was gilt. Mit Initialen trägt eine Ehe zweier Lebender kein Jahr.
+
 ## 1.40.0
 
 *2.12.2026 · gehört zur Strom-App 3.35.0.*

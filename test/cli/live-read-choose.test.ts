@@ -129,7 +129,7 @@ test("K3.3: 1 _STROM_ORIG Y on a source with its original here and a transcript 
   try {
     const file = path.join(w.dir, "strom.ged");
     const ged = async (env: Record<string, string>) => {
-      await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", file], { env });
+      await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", file], { env });
       return fs.readFileSync(file, "utf8");
     };
     const beta = await ged(BETA_APP);
@@ -141,7 +141,7 @@ test("K3.3: 1 _STROM_ORIG Y on a source with its original here and a transcript 
     assert.match(block(await ged({ STROM_APP_VERSION: "3.25.0" }), "S0001"), /^1 _STROM_ORIG Y\r?$/mu, "the app that reads a source again");
     assert.match(block(await ged({ STROM_APP_VERSION: "" }), "S0001"), /^1 _STROM_ORIG Y\r?$/mu, "an unknown version: today's");
     // the standard file never
-    await w.ok(["export", "gedcom", "--for", "standard", "--out", file]);
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "standard", "--out", file]);
     assert.doesNotMatch(fs.readFileSync(file, "utf8"), /_STROM_ORIG/u);
     // the image gone from this computer: nothing to read again
     const m2 = Tree.open(w.cwd, w.env).get<Media>("M0002")!;

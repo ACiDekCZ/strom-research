@@ -48,7 +48,7 @@ async function imported(): Promise<{ w: World; ged: string }> {
   fs.writeFileSync(file, GED);
   await w.ok(["intake", file], AGENT);
   const ged = path.join(w.dir, "strom.ged");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", ged], AGENT);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", ged], AGENT);
   return { w, ged };
 }
 

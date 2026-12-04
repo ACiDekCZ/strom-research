@@ -513,7 +513,7 @@ function scanLists(tree: Tree, task: Task): string[] {
   if (!lists.length) return [];
   return [
     ...lists.map((m) => `${m.id} ${listLine(tree, m.list!, m.list!.count <= LIST_PEOPLE ? m.list!.count : 0)}`),
-    `(the user sent the scan for the list's people: match each name you read on it to them first — only a name none of them fits is looked for in the whole tree, strom find "<name>")`,
+    `(the user sent the scan for the list's people: match each name you read on it to them first — only a name none of them fits is looked for in the whole tree, strom find "<name>" --type person)`,
   ];
 }
 
@@ -1298,7 +1298,7 @@ export function buildBrief(
         }),
         // whom the names read on it are matched to first (spec 137 K2.2): the people it was sent for, its list's
         ...(inputs.some((i) => i.persons?.length || i.list)
-          ? [`(the user sent it for these people${inputs.some((i) => i.list) ? " and the list's" : ""}: match each name you read on it to them first — only a name none of them fits is looked for in the whole tree, strom find "<name>")`]
+          ? [`(the user sent it for these people${inputs.some((i) => i.list) ? " and the list's" : ""}: match each name you read on it to them first — only a name none of them fits is looked for in the whole tree, strom find "<name>" --type person)`]
           : []),
       ].join("\n"),
     });

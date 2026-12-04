@@ -11,6 +11,7 @@ import { World } from "../helpers.ts";
 import { codexRunner } from "../../src/runners/codex.ts";
 import { antigravityRunner } from "../../src/runners/antigravity.ts";
 import { DOC_NEXT } from "../../src/core/document.ts";
+import { readerRoomDir } from "../../src/commands/readers.ts";
 
 const unix = { skip: process.platform === "win32" };
 
@@ -114,5 +115,21 @@ console.log(JSON.stringify({ event: "result", result: { status: "SUCCESS", respo
   assert.equal(fs.readFileSync(p.report, "utf8"), `# Document D0002 · reader 1\n\n## Document\nkind: letter\n${DOC_NEXT}\n`);
   assert.ok(!fs.existsSync(path.join(p.room, "views")), "the copies taken away");
   for (const v of p.views) assert.ok(fs.existsSync(v), "the views themselves kept");
+  w.cleanup();
+});
+
+test("two researches reading the same at once (one day, one book, the same images): each reader's folder its own, neither cleared by the other", () => {
+  const w = new World();
+  const shared = path.join(w.dir, "shared");
+  // the same name of a reading in two researches (2026-12-02-B0001-1-4 · reader 1): found in CI, one reader's settings gone
+  const a = readerRoomDir(shared, path.join(w.dir, "Lhotákovi"), "2026-12-02-B0001-1-4-1");
+  fs.writeFileSync(path.join(a, "reader-settings.json"), "{}");
+  const b = readerRoomDir(shared, path.join(w.dir, "Lhotovi ř"), "2026-12-02-B0001-1-4-1");
+  assert.notEqual(a, b);
+  assert.ok(fs.existsSync(path.join(a, "reader-settings.json")), "the other research's reader keeps its settings");
+  assert.equal(path.dirname(a), path.join(shared, "cache", "readers"));
+  // one research, the same reading again: its own folder, made empty
+  assert.equal(readerRoomDir(shared, path.join(w.dir, "Lhotákovi"), "2026-12-02-B0001-1-4-1"), a);
+  assert.deepEqual(fs.readdirSync(a), []);
   w.cleanup();
 });

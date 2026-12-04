@@ -103,7 +103,7 @@ test("an archive takes away only what the window that sends had: one with data o
   try {
     const head = () => fs.readFileSync(ged, "utf8").match(/^1 _STROM_HEAD (.+)$/m)![1]!;
     const fresh = async () => {
-      await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", ged]);
+      await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", ged]);
       return fs.readFileSync(ged, "utf8");
     };
     // window A sends the tree as it was given (it has Josef, Anna, Karel)

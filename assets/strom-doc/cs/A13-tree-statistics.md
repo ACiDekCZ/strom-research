@@ -99,6 +99,12 @@ Statistiky počítají osoby zvoleného **Rozsahu**, volitelně jen narozené v 
   **Podrobně** u rodu začne okno tím rodem. Rozsah, který mezitím zmizel (smazaný seznam), je prázdný.
 - **Ovládání:** okno **Statistiky** → **Rozsah** (na telefonu list **Rozsah**).
 - **Platí od:** aplikace 3.32.0
+- **Od aplikace 3.36.0:** **Rozsah** nabízí i **Výběr okna**: výběr okna stromu, který statistiky čtou (rod, předci,
+  potomci, rodina osoby, seznam; [A6.6](A6-views.md#A6.6)), s jeho názvem a počtem osob. Má vlastní oddíl hned za
+  **Celý strom**, na telefonu v listu **Rozsah** taky. Rozsah vezme výběr, jaký je při volbě. Bez výběru okna nebo
+  pro jiný strom se nenabídne.
+
+<!-- zdroj 3.36.0: app:5f55d1b8 src/ui/tree-stats-ui.ts windowSelection, windowSelRow (oddíl window, list Rozsah), src/rod-picker.ts windowSel · strings.ts selection.current · dirigent:spec/166 O5 -->
 
 <!-- zdroj: app:d77da992 src/tree-stats.ts StatsScope (výběr okna nebo přímá linie), scopePeople (skutečné osoby, s obdobím počet bez roku narození, zmizelý výběr prázdný) · 6c3b7e61 přímá linie přes directLineIds rozsahu hledání · f9722722 src/ui/tree-stats-ui.ts (rozsah a období jen v okně) · strings.ts treeStats.scope.label, tree, treeSub, rodMore, directMore, directSub, listMore, search, from, to, periodSec, periodHint, outOfPeriod, invalid, clearPeriod -->
 
@@ -134,7 +140,12 @@ Klik na řádek tabulky („Ukázat 14 osob v Tabulce“) otevře Tabulku ([A6.7
   tabulku, až se dopočítá“).
 - **Ovládání:** okno **Statistiky** → **Export CSV** (na telefonu ikona v záhlaví).
 - **Platí od:** aplikace 3.32.0
+- **Od aplikace 3.36.0:** soubor chrání žijící podle režimu z **Nastavení** ([S11.3](S11-protecting-living-people.md#S11.3)).
+  Při každém režimu kromě **Plných dat** počítá rozsah bez chráněných žijících a osobu rozsahu jmenuje podle režimu.
+  Když rozsah žijící má, je pod popisem řádek „Žijící osoby nezapočteny: 3 · Iniciály + rok narození · výchozí
+  z Nastavení“. Okno Statistik dál počítá všechny ([S11.4](S11-protecting-living-people.md#S11.4)).
 
+<!-- zdroj: 3.36.0: app:d484e066 src/ui/tree-stats-ui.ts exportTreeStatsCsv (SettingsManager.getOutputPrivacy, statsExport, note livingLeftOut, scopeDescText out.names) · strings.ts treeStats.export.livingLeftOut, privacy.originSettings · 64a62a22 OUTPUT_STEPS statsCsv (names) · dirigent:spec/151 C8, spec/166 K1.5 -->
 <!-- zdroj: app:f9722722 src/ui/tree-stats-ui.ts exportTreeStatsCsv, src/tree-stats.ts statsCsv (BOM, středník, Neuvedeno jen bez hledání, Celkem) · src/ui/tree-stats-ui.ts export (popisný řádek desc, hlavička head, none, total, toast) · strings.ts treeStats.export.btn, what, waiting, nothing, head, none, total, desc, search, toast, phone.exportAria -->
 
 <a id="A13.6"></a>

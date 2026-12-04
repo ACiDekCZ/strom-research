@@ -144,6 +144,7 @@ const DEVICE = [
 ];
 // only on the computer: a setting, a consent, the bridge and the phone themselves, what is decided at the computer alone
 const COMPUTER = [
+  "GET find",
   "GET events",
   "GET adopt",
   "POST adopt {}",

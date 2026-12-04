@@ -195,7 +195,7 @@ wie sicher sie ist und auf welcher Quelle sie beruht. Der Befehl liest nur: er p
   ([R3](R3-verification-and-citation.md), [R10](R10-people-and-hypotheses.md)).
 - **Bedienung:** Terminal: `strom query`, zum Beispiel `strom query --occupation mlynar --count --by generation`;
   `strom app --person P…` öffnet die Strom-App bei der Person (eine App vor 3.21 öffnet den Baum). `strom find` sucht
-  weiter ein Wort in jedem Text der Forschung, und seine Hilfe verweist auf `strom query`. `strom facts …` führt
+  weiter ein Wort in jedem Text der Forschung ([R1.13](#R1.13)), und seine Hilfe verweist auf `strom query`. `strom facts …` führt
   nichts aus: es sagt **„strom facts“ heißt jetzt „strom query“ (dieselben Optionen)** und den ganzen Aufruf mit
   `strom query`.
 - **Gilt seit:** Forschung 1.32.0
@@ -426,3 +426,49 @@ Mensch ausführt.
 - **Gilt seit:** Forschung 1.40.0
 
 <!-- zdroj: research:402a0af7, a7318b03, f2180fff, afcbbc2a, 7246cd9b src/commands/start.ts ask, src/core/helpmode.ts, src/commands/delegate.ts (STROM_HELP: zápis a spuštění práce odmítnuto, --dry-run čte, doctor --fix odmítnuto; Claude Code bez nástrojů úprav, Codex read-only; agent.where app jen pokyn; strom ve stavu odmítnutí zápisu) · src/core/doc.ts UNCLEAR_ERRORS (tree.changed-outside, tree.git-damaged, tree.index-leftovers, seal.other-key, tree.history-reverted; ne agent, --json, archiv, systémové chyby) · assets/lang/cs.json ui.ask.* (ui.ask.offer) · strom help ask (97f24e5a) · strom guide ask · CHANGELOG.cs.md výzkumu 1.40.0 „Nápověda Stromu v rozhovoru“ · app:a85c48b3 bez odkazu ask (grep) -->
+
+<a id="R1.13"></a>
+## R1.13 Suche in der Forschung: `strom find`
+
+`strom find <Text…>` findet Wörter in jedem Text der Datensätze der Forschung (Namen, Notizen, Erzählungen,
+Abschriften, Berufe, Aufgaben…) und zeigt das Gefundene in Gruppen nach Typ. Für Angaben zu Personen (wie viele
+Müller, wer im Haus Nr. 12 lebte) gibt es `strom query` ([R1.9](#R1.9)).
+
+- **Die Anfrage:**
+  - die Wörter eines Arguments müssen alle in einem Datensatz stehen, in beliebigen Feldern; Diakritik zählt nicht;
+  - Text in Anführungszeichen innerhalb eines Arguments ("…", „…“) wird so gefunden, wie er geschrieben ist, in einem
+    Feld (`strom find '"Mühle abgebrannt"' olsinky`);
+  - mehrere Argumente sind mehrere Suchen auf einmal (etwa alte Codes einer übernommenen Forschung): jede hat eine
+    eigene Überschrift und Gruppen, und die ohne Treffer nennt die Zeile „nothing found for: …“.
+- **Gruppen** in fester Reihenfolge: `person`, `family`, `house`, `source`, `media`, `input`, `hypothesis`,
+  `conflict`, `search`, `task`, `place`, `lesson`, `research`, `recordset`, `repository`, `session`. Überschrift
+  einer Gruppe „person · 12“.
+  - eine Zeile: Nummer des Datensatzes, Titel, das Feld, in dem der Text steht (`name`, `note`, `story`,
+    `transcript`, `occupation`, `what`…), und ein Ausschnitt um den ersten Treffer (höchstens 100 Zeichen);
+  - Reihenfolge in der Gruppe: der Datensatz, dessen Nummer die Anfrage ist, dann Datensätze mit der Anfrage im Titel
+    (Namen), dann die übrigen in der Reihenfolge der Dateien. Personen mit der Anfrage in irgendeinem ihrer Namen
+    (auch in einer Variante des Namens) kommen vor Personen, die sie nur in ihrem Text haben (Erzählung, Notiz);
+    die Suche aus der App ([S4.7](S4-research-from-the-app.md#S4.7)) ordnet Personen nicht so;
+  - ein Haus wird auch über seine Gemeinde gefunden; seine Besitzer, Bewohner und Ereignisse sind die Felder
+    `holder`, `resident` und `timeline` (Geschichte des Hauses), eine Erzählung das Feld `story`.
+- **Kürzung:** eine Gruppe zeigt 5 Zeilen und darunter „… 7 more: strom find mlynar --type person“. Mit einem Typ
+  (`--type person`) kommen alle Zeilen, seitenweise (`--limit`, `--page`).
+- **Typen:** `--type person,house` oder `--type` mehrmals (auch `--kind`); ein unbekannter Typ ist ein Fehler mit der
+  Liste der Typen.
+- **Dateien der Forschung:** das Ende sagt, wenn auch die Dateien der Forschung (`inputs/`, `notes/`) den Text haben:
+  „12 found in 3 types · also in 2 files: strom grep mlynar“; ohne Treffer in den Datensätzen „nothing found in the
+  records · in 2 files: strom grep …“. `strom grep` zeigt diese Zeilen; `--no-files` durchsucht die Dateien nicht.
+- **`--json`:** `total`, `hits` (Nummer, Typ, Titel, Ausschnitt, Feld), `groups` (Typ und Anzahl) und `files` (Dateien
+  und Zeilen, nur wenn es welche gibt); mit mehreren Argumenten auch `missing` (was nichts fand) und `queries` (jede
+  Suche einzeln).
+- **Grenzen:**
+  - sie durchsucht keine Texte, die die Forschung zurückgezogen oder ersetzt hat (zurückgezogene Namen und Notizen,
+    ältere Fassungen), und keine Titel von Personen (Ing., jun.); einen ganz zurückgezogenen Datensatz findet
+    `strom find`, die Suche aus der App nicht ([S4.7](S4-research-from-the-app.md#S4.7));
+  - die Ausgabe ist englisch (Überschriften, Zeilen der Kürzung und der Zusammenfassung).
+- **Bedienung:** Terminal: `strom find "Nr. 12"`, `strom find mlynar --type person,house`,
+  `strom find "Nr. 12" "Nr. 15" mlynar`, `--no-files`, `--json`. App: Feld **Im Stammbaum suchen…**
+  ([A9.10](A9-using-the-app.md#A9.10), [S4.7](S4-research-from-the-app.md#S4.7)).
+- **Gilt seit:** Forschung 1.41.0 (die Suche `strom find` ohne Gruppen ist älter)
+
+<!-- zdroj: research:f8f65d02, b38a5073 src/commands/analysis.ts find (FIND_SHOWN 5, row: id, label 34, field, snippet; „… N more: … --type“, jeden typ: paginate, souhrn „N found in M types · also in …“, „nothing found in the records · in …“, „nothing found for: …“, --type/--kind, unknown type, --no-files, data total/hits/groups/files, missing/queries) · src/core/find.ts FIND_ORDER, parseQuery (OPEN/CLOSE uvozovky), snippetOf (100), fieldsOf (obec domu), matchQuery (rank: ID, název, ostatní; opts.live jen most), findInFiles · research:912d0525 peopleNamedFirst, namedSo (osoby s dotazem v kterémkoli jménu před textem; most GET /find drží pořadí matchQuery), test/cli/find-people-named.test.ts, CHANGELOG.cs.md 1.41.0 „Nejdřív lidé toho jména“ · src/core/searchtext.ts searchFields (NOT_SEARCHED retractedNames, retractedNotes, edits, noteEdits; tituly osob ne; fieldOf story, timeline, holder, resident) · strom help find · CHANGELOG.cs.md výzkumu 1.41.0 „Hledání seskupené podle typu“ · dirigent:spec/165 U3 · prace/1204-vyzkum-165-find, -n1 -->

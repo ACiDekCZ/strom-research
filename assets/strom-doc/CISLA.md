@@ -27,6 +27,7 @@ nenapsáno) · `neplatí od <verze>`.
 | R1.10 | R1-research-in-brief.md | výzkum 1.38.0 | platí | Menu výzkumu v terminálu | The research's menu in the terminal | Das Menü der Forschung im Terminal | Menu badania w terminalu |
 | R1.11 | R1-research-in-brief.md | výzkum 1.39.0 | platí | Deník výzkumu: `strom diary` | The research diary: `strom diary` | Forschungstagebuch: `strom diary` | Dziennik badań: `strom diary` |
 | R1.12 | R1-research-in-brief.md | výzkum 1.40.0 | platí | Nápověda Stromu v rozhovoru: `strom ask` | Strom's help in a conversation: `strom ask` | Strom-Hilfe im Gespräch: `strom ask` | Pomoc Stromu w rozmowie: `strom ask` |
+| R1.13 | R1-research-in-brief.md | výzkum 1.41.0 | platí | Hledání ve výzkumu: `strom find` | Searching the research: `strom find` | Suche in der Forschung: `strom find` | Wyszukiwanie w badaniu: `strom find` |
 | R2 | R2-lines-and-queue.md | výzkum 1.0.0 | platí | Linie a fronta | Lines and the queue | Linien und Warteschlange | Linie i kolejka |
 | R2.1 | R2-lines-and-queue.md | výzkum 1.0.0 | platí | Linie určuje, co výzkum zkoumá | A line sets what the research investigates | Die Linie bestimmt, was die Forschung untersucht | Linia wyznacza, co badanie bada |
 | R2.1.1 | R2-lines-and-queue.md | výzkum 1.0.0 | platí | Druhy linií a meze | Kinds of lines and their limits | Arten von Linien und Grenzen | Rodzaje linii i ograniczenia |
@@ -224,6 +225,7 @@ nenapsáno) · `neplatí od <verze>`.
 | R11.1 | R11-material-from-the-user.md | výzkum 1.0.0 | platí | Každý soubor je podklad s úkolem | Every file is material with a task | Jede Datei ist eine Unterlage mit einer Aufgabe | Każdy plik to materiał z zadaniem |
 | R11.2 | R11-material-from-the-user.md | výzkum 1.0.0 | platí | Doklad je pramen, ostatní je vodítko | A document is a source, the rest is a lead | Eine Urkunde ist eine Quelle, der Rest ist ein Hinweis | Dokument jest źródłem, reszta jest wskazówką |
 | R11.3 | R11-material-from-the-user.md | výzkum 1.0.0 | platí | Převzatý rodokmen | An imported family tree | Ein übernommener Stammbaum | Przejęte drzewo genealogiczne |
+| R11.3.1 | R11-material-from-the-user.md | výzkum 1.41.0 | platí | Hypotézy z rodokmenu rozšířeného pro výzkum | Hypotheses from a family tree extended for the research | Hypothesen aus einem für die Forschung erweiterten Stammbaum | Hipotezy z drzewa genealogicznego rozszerzonego dla badań |
 | R11.4 | R11-material-from-the-user.md | výzkum 1.12.0 | platí | Dávka z aplikace | A batch from the app | Ein Stapel aus der App | Partia z aplikacji |
 | R11.5 | R11-material-from-the-user.md | výzkum 1.35.0 | platí | Materiál výzkumu a soubory stromu z aplikace | The research's material and the tree's files from the app | Material der Forschung und Dateien des Stammbaums aus der App | Materiał badania i pliki drzewa z aplikacji |
 | R11.5.1 | R11-material-from-the-user.md | výzkum 1.35.0 | platí | Soubory stromu z aplikace | The tree's files from the app | Dateien des Stammbaums aus der App | Pliki drzewa z aplikacji |
@@ -372,6 +374,10 @@ nenapsáno) · `neplatí od <verze>`.
 | A6.3.2 | A6-views.md | aplikace 3.31.0 | platí | Volby dějin: druhy a země | History options: kinds and country | Optionen der Geschichte: Arten und Land | Opcje historii: rodzaje i kraj |
 | A6.3.3 | A6-views.md | aplikace 3.31.0 | platí | Místní dějiny na čarách osob | Local history on the life lines | Ortsgeschichte auf den Lebenslinien | Historia lokalna na liniach życia |
 | A6.3.4 | A6-views.md | aplikace 3.35.0 | platí | Detail osoby na ose, přiblížení a čára času | The person's detail on the axis, zoom and the line of time | Personendetail auf der Achse, Zoom und Zeitlinie | Szczegóły osoby na osi, przybliżenie i linia czasu |
+| A6.3.5 | A6-views.md | aplikace 3.36.0 | platí | Oddíl Rodina a kruhy příbuznosti | The Family section and the circles of kinship | Der Abschnitt Familie und die Verwandtschaftskreise | Sekcja Rodzina i kręgi pokrewieństwa |
+| A6.3.6 | A6-views.md | aplikace 3.36.0 | platí | Rodina osoby na ose a společný čas | A person's family on the axis and the shared time | Die Familie einer Person auf der Achse und die gemeinsame Zeit | Rodzina osoby na osi i wspólny czas |
+| A6.3.7 | A6-views.md | aplikace 3.36.0 | platí | Vztah k osobě v chronologii | The relation to the person in the chronology | Die Beziehung zur Person in der Chronologie | Relacja z osobą w chronologii |
+| A6.3.8 | A6-views.md | aplikace 3.36.0 | platí | Dějiny za života osoby | A person's history during the life | Geschichte zu Lebzeiten einer Person | Historia za życia osoby |
 | A6.4 | A6-views.md | aplikace 1.8.0 | platí | Vějíř | Fan | Fächer | Wachlarz |
 | A6.4.1 | A6-views.md | aplikace 3.30.0 | platí | Barvy rodů a zvýraznění rodu | Family line colours and highlighting a family line | Stammlinienfarben und Hervorheben einer Stammlinie | Kolory rodów i wyróżnienie rodu |
 | A6.4.2 | A6-views.md | aplikace 3.31.0 | platí | Vzhled vějíře | Fan appearance | Darstellung des Fächers | Wygląd wachlarza |
@@ -390,6 +396,7 @@ nenapsáno) · `neplatí od <verze>`.
 | A6.6.2 | A6-views.md | aplikace 3.31.0 | platí | Skrýt ostatní | Hide others | Andere ausblenden | Ukryj pozostałe |
 | A6.6.3 | A6-views.md | aplikace 3.31.0 | platí | Ústřední osoba mimo výběr | The central person outside the selection | Die zentrale Person außerhalb der Auswahl | Osoba w centrum poza wyborem |
 | A6.6.4 | A6-views.md | aplikace 3.31.0 | platí | Výběr v oknech a v paměti | The selection in windows and in memory | Die Auswahl in Fenstern und im Speicher | Wybór w oknach i w pamięci |
+| A6.6.5 | A6-views.md | aplikace 3.36.0 | platí | Rodina osoby jako výběr | Family of a person as the selection | Die Familie einer Person als Auswahl | Rodzina osoby jako wybór |
 | A6.7 | A6-views.md | aplikace 3.27.0 | platí | Tabulka | Table | Tabelle | Tabela |
 | A6.7.1 | A6-views.md | aplikace 3.27.0 | platí | Svazky v tabulce osob | Unions in the People table | Verbindungen in der Personentabelle | Związki w tabeli osób |
 | A6.7.2 | A6-views.md | aplikace 3.27.0 | platí | Sloupce | Columns | Spalten | Kolumny |
@@ -425,6 +432,7 @@ nenapsáno) · `neplatí od <verze>`.
 | A7.3 | A7-book-pages-and-export.md | aplikace 2.4.0 | platí | Obsah souboru | Content of the file | Inhalt der Datei | Zawartość pliku |
 | A7.4 | A7-book-pages-and-export.md | aplikace 3.19.0 | platí | Kniha rodu | Family book | Familienbuch | Księga rodu |
 | A7.4.1 | A7-book-pages-and-export.md | aplikace 3.19.0 | platí | Výběr osob do knihy a stránek | Choice of people for the book and the pages | Auswahl der Personen für Buch und Seiten | Wybór osób do księgi i stron |
+| A7.4.2 | A7-book-pages-and-export.md | aplikace 3.36.0 | platí | Osoba a rodina v knize, na stránkách a v dárku | The person and the family in the book, the pages and the gift | Person und Familie im Buch, auf den Seiten und im Geschenk | Osoba i rodzina w księdze, na stronach i w prezencie |
 | A7.5 | A7-book-pages-and-export.md | aplikace 3.20.0 | platí | Stránky rodu a stránky stromu | Family pages and tree pages | Familienseiten und Seiten des Stammbaums | Strony rodu i strony drzewa |
 | A7.5.1 | A7-book-pages-and-export.md | aplikace 3.31.0 | platí | Dějiny na časové ose rodu | History on the timeline of a line | Geschichte auf der Zeitleiste der Stammlinie | Historia na osi czasu rodu |
 | A7.6 | A7-book-pages-and-export.md | aplikace 3.18.0 | platí | Stránka osoby | Person page | Personenseite | Strona osoby |
@@ -437,6 +445,7 @@ nenapsáno) · `neplatí od <verze>`.
 | A7.9.4 | A7-book-pages-and-export.md | aplikace 3.33.0 | platí | Průvodní list (Začít zde) | Cover letter (Start here) | Begleitbrief (Hier beginnen) | List przewodni (Zacznij tutaj) |
 | A7.9.5 | A7-book-pages-and-export.md | aplikace 3.33.0 | platí | Hromadně pro seznam osob nebo výběr | In bulk for a list of people or a selection | In Serie für eine Personenliste oder Auswahl | Hurtowo dla listy osób lub wyboru |
 | A7.9.6 | A7-book-pages-and-export.md | aplikace 3.33.0 | platí | Rozsah exportu Rodokmen osoby | The export scope Person’s family tree | Exportumfang Stammbaum einer Person | Zakres eksportu Rodowód osoby |
+| A7.9.7 | A7-book-pages-and-export.md | aplikace 3.36.0 | platí | Rozšířený výřez (osoby mimo strom) | Extended cut (people outside the tree) | Erweiterter Ausschnitt (Personen außerhalb des Stammbaums) | Rozszerzony wycinek (osoby spoza drzewa) |
 | A8 | A8-merging-trees.md | aplikace 1.0.0 | platí | Sloučení stromů | Merging trees | Zusammenführen von Stammbäumen | Scalanie drzew |
 | A8.1 | A8-merging-trees.md | aplikace 1.0.0 | neplatí od 3.32.0 | Sloučení vždy založí nový strom | A merge always creates a new tree | Zusammenführen legt immer einen neuen Stammbaum an | Scalenie zawsze zakłada nowe drzewo |
 | A8.2 | A8-merging-trees.md | aplikace 1.0.0 | platí | Párování osob | Pairing people | Abgleich der Personen | Łączenie osób w pary |
@@ -470,6 +479,9 @@ nenapsáno) · `neplatí od <verze>`.
 | A9.9.1 | A9-using-the-app.md | aplikace 3.33.0 | platí | Co zůstává ke čtení | What stays to read | Was zum Lesen bleibt | Co zostaje do czytania |
 | A9.9.2 | A9-using-the-app.md | aplikace 3.33.0 | platí | Zapnout a vypnout | Turning it on and off | Ein- und ausschalten | Włączanie i wyłączanie |
 | A9.9.3 | A9-using-the-app.md | aplikace 3.33.0 | platí | Dárek a soubor HTML v režimu prohlížení | A gift and an HTML file in view mode | Geschenk und HTML-Datei im Ansichtsmodus | Prezent i plik HTML w trybie przeglądania |
+| A9.10 | A9-using-the-app.md | aplikace 3.36.0 | platí | Hledání ve stromu | Search of the tree | Suche im Stammbaum | Wyszukiwanie w drzewie |
+| A9.10.1 | A9-using-the-app.md | aplikace 3.36.0 | platí | Panel Výsledky hledání | The panel Search results | Panel Suchergebnisse | Panel Wyniki wyszukiwania |
+| A9.10.2 | A9-using-the-app.md | aplikace 3.36.0 | platí | Kam vede výsledek | Where a result leads | Wohin ein Ergebnis führt | Dokąd prowadzi wynik |
 | A10 | A10-shared-events.md | aplikace 3.28.0 | platí | Jedna událost u více osob | One event of several people | Ein Ereignis mehrerer Personen | Jedno wydarzenie wielu osób |
 | A10.1 | A10-shared-events.md | aplikace 3.28.0 | platí | Společná událost: Spolu s | A shared event: Shared with | Ein gemeinsames Ereignis: Gemeinsam mit | Wspólne wydarzenie: Razem z |
 | A10.1.1 | A10-shared-events.md | aplikace 3.28.0 | platí | Přidat osobu | Add a person | Person hinzufügen | Dodaj osobę |
@@ -623,6 +635,7 @@ nenapsáno) · `neplatí od <verze>`.
 | S4.5.4 | S4-research-from-the-app.md | aplikace 3.30.0, výzkum 1.35.0 | platí | Výzkum potvrdí převzatý odkaz | The research confirms a link it has taken | Die Forschung bestätigt einen übernommenen Link | Badanie potwierdza przejęty link |
 | S4.5.5 | S4-research-from-the-app.md | výzkum 1.36.0 | platí | Spouštění agenta z aplikace bez potvrzení | Starting the agent from the app without confirmation | Den Agenten aus der App ohne Bestätigung starten | Uruchamianie agenta z aplikacji bez potwierdzenia |
 | S4.6 | S4-research-from-the-app.md | aplikace 3.4.0 | platí | Co je jen v terminálu | What is only in the terminal | Was nur im Terminal geht | Co jest tylko w terminalu |
+| S4.7 | S4-research-from-the-app.md | aplikace 3.36.0, výzkum 1.41.0 | platí | Hledání ve výzkumu z aplikace | Searching the research from the app | Suche in der Forschung aus der App | Wyszukiwanie w badaniu z aplikacji |
 | S5 | S5-phone.md | výzkum 1.18.0, aplikace 3.14.0 | platí | Výzkum z jiného zařízení | Research from another device | Forschung von einem anderen Gerät | Badanie z innego urządzenia |
 | S5.1 | S5-phone.md | výzkum 1.18.0, aplikace 3.14.0 | platí | Propojení s telefonem patří počítači a zapíná ho jen člověk | The phone connection belongs to the computer and only a person turns it on | Die Verbindung mit dem Telefon gehört dem Computer und nur ein Mensch schaltet sie ein | Połączenie z telefonem należy do komputera i włącza je tylko człowiek |
 | S5.2 | S5-phone.md | výzkum 1.18.0, aplikace 3.14.0 | platí | Telefon se spáruje QR kódem z počítače | The phone is paired with a QR code from the computer | Das Telefon wird mit einem QR-Code vom Computer gekoppelt | Telefon paruje się kodem QR z komputera |
@@ -723,3 +736,4 @@ nenapsáno) · `neplatí od <verze>`.
 | S11.6 | S11-protecting-living-people.md | aplikace 3.33.0, výzkum 1.38.0 | platí | Chráněný soubor a jeho import | A protected file and its import | Eine geschützte Datei und ihr Import | Chroniony plik i jego import |
 | S11.7 | S11-protecting-living-people.md | aplikace 3.33.0, výzkum 1.38.0 | platí | Ochrana v souborech výzkumu | Protection in the research's files | Schutz in den Dateien der Forschung | Ochrona w plikach badania |
 | S11.8 | S11-protecting-living-people.md | výzkum 1.40.0 | platí | Rodokmen osoby ze souboru výzkumu | A person's family tree from the research's file | Stammbaum einer Person aus der Datei der Forschung | Rodowód osoby z pliku badania |
+| S11.8.1 | S11-protecting-living-people.md | výzkum 1.41.0 | platí | Rozšířený rodokmen osoby pro další výzkum | A person's family tree extended for further research | Stammbaum einer Person erweitert für weitere Forschung | Rodowód osoby rozszerzony do dalszych badań |

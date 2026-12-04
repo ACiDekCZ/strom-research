@@ -277,7 +277,7 @@ test("sync: a position from the app is the person's hand (by person, its time; t
   try {
     await w.ok(["place", "propose", "H. Lhota", "--candidate", "Horní Lhota|49.61|15.23|fara Lhotov|Lhotov|CZ"], { env: AGENT }); // L0001
     const ged = path.join(w.dir, "strom.ged");
-    await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", ged]);
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", ged]);
     const given = fs.readFileSync(ged, "utf8");
     assert.match(given, /2 PLAC H\. Lhota\n/);
     // what a newer app keeps of the research's place records: no edit, nothing changed

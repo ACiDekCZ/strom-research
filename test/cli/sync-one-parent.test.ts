@@ -54,7 +54,7 @@ test("a family of one parent comes in, goes back to the app as it is, and comes 
   const { w, send } = await adopted();
   assert.deepEqual(await familiesOf(w), [["F0001", "P0001+P0002", "P0003"], ["F0002", "P0004", "P0005"]]);
   const out = path.join(w.dir, "app.ged");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", out]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", out]);
   const text = fs.readFileSync(out, "utf8");
   assert.match(text, /0 @F0002@ FAM\n1 HUSB @P0004@\n1 CHIL @P0005@\n/);
   assert.match(text, /0 @P0005@ INDI[\s\S]*?\n1 FAMC @F0002@\n/);
@@ -218,7 +218,7 @@ test("parents who are no couple (_STROM_NO_COUPLE): said to an app that knows it
   const { w, send } = await adopted();
   const out = path.join(w.dir, "app.ged");
   const exported = async () => {
-    await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", out]);
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", out]);
     return fs.readFileSync(out, "utf8");
   };
   // stromapp.info older than the release that reads it: nothing

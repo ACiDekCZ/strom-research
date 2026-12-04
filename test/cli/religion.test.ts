@@ -131,7 +131,7 @@ test("RELI goes out in the GEDCOM with its value, date and citation, and back fr
   const w = await world();
   await w.ok(["event", "add", "P1", "RELI", "--value", "katolické", "--date", "25 JUN 1885", "--cite", "S1", "--locator", "fol. 12"]);
   const file = path.join(w.dir, "tree.ged");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", file]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", file]);
   const ged = fs.readFileSync(file, "utf8");
   assert.match(ged, /\n1 RELI katolické\n2 DATE 25 JUN 1885\n(?:[2-9] .*\n)*?2 SOUR @S0*1@\n3 PAGE fol\. 12\n/u);
   // the app's file as it was given: nothing changed, the fact kept

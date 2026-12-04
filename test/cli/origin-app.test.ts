@@ -346,7 +346,7 @@ test("the Strom file with the gate: each value's origin, one _STROM_WAS for each
     // without the gate (an app of unknown version, the CLI's export): none of it
     const plain = exportGedcom(open(w), { for: "strom" }).text;
     assert.doesNotMatch(plain, /_STROM_(ORIGIN|SEX_ORIGIN|WAS|IMPORT|KIND)/u);
-    await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", path.join(w.dir, "cli.ged")]);
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", path.join(w.dir, "cli.ged")]);
     assert.doesNotMatch(fs.readFileSync(path.join(w.dir, "cli.ged"), "utf8"), /_STROM_(ORIGIN|WAS)/u);
     assert.doesNotMatch(exportGedcom(open(w), { for: "standard", origins: true }).text, /_STROM_/u, "never the standard file");
   } finally {

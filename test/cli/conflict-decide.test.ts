@@ -47,7 +47,7 @@ async function world(): Promise<{ w: World; sent: string }> {
   await w.ok(["event", "add", "F1", "MARR", "--date", "5 FEB 1910", "--place", "Týnec", "--cite", "S2"]);
   await w.ok(["conflict", "add", "Rok narození Josefa", "--about", "P1", "--fact", "BIRT", "--claim", "S1: 1885", "--claim", "S2: 1884"]); // X1
   const out = path.join(w.dir, "given.ged");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", out]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", out]);
   let t = fs.readFileSync(out, "utf8");
   t = t.replace("2 DATE 3 MAR 1885", "2 DATE 4 MAR 1885");
   t = t.replace(/1 NAME Ing\. Josef \/Novák\/\n2 NPFX Ing\.\n/, "1 NAME Josef /Novák/\n");
@@ -115,7 +115,7 @@ test("a Strom file carrying the sides comes back through strom sync as no change
   await w.ok(["sync", sent, "--apply"]);
   await w.ok(["conflict", "resolve", "X4", "--take", "research", "--reasoning", "matrika"]);
   const out = path.join(w.dir, "back.ged");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", out], { env: { STROM_APP_URL: "https://beta.stromapp.info/run/" } });
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", out], { env: { STROM_APP_URL: "https://beta.stromapp.info/run/" } });
   const text = fs.readFileSync(out, "utf8");
   assert.match(text, /\n2 _STROM_TAKE Y\n/);
   assert.match(text, /\n2 VAL\n3 _STROM_SIDE user\n/);
@@ -202,7 +202,7 @@ test("review: a record the user decided against is no mention to read again", op
   await w.ok(["person", "add", "Josef /Novák/", "--sex", "M"]); // P1, his name from no record
   await w.ok(["event", "add", "P1", "CHR", "--date", "3 MAR 1885", "--cite", "S1"]);
   const out = path.join(w.dir, "given.ged");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", out]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", out]);
   // the day moved, the record no longer cited by it (the user's own knowledge)
   fs.writeFileSync(out, fs.readFileSync(out, "utf8").replace(/(1 (?:CHR|BAPM)\n2 DATE )3 MAR 1885\n((?:[2-9] .*\n)*)/, (_m, a: string, rest: string) => `${a}4 MAR 1885\n${rest.replace(/^2 SOUR @S0001@\n(?:[3-9] .*\n)*/m, "")}`));
   await w.ok(["sync", out, "--apply"]);

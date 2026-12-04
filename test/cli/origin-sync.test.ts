@@ -62,7 +62,7 @@ async function setUp(): Promise<{ w: World; ged: string }> {
   await w.ok(["event", "add", "P0001", "DEAT", "--date", "1900", "--place", "Lhota"], AGENT);
   assert.equal(factOf(w, "P0001", "DEAT").origin, undefined);
   const ged = path.join(w.dir, "strom.ged");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", ged]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", ged]);
   return { w, ged };
 }
 

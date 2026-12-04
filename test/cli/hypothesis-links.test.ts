@@ -201,10 +201,10 @@ test("the gate: the beta and the development copy of the app at once; stromapp.i
   assert.equal(appShowsHypothesisLinks(prod, "3.10.9"), false);
   // through strom export: the beta's file has it, production's not before the release
   const out = path.join(w.dir, "beta.ged");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", out], { env: { STROM_APP_URL: "https://beta.stromapp.info/run/" } });
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", out], { env: { STROM_APP_URL: "https://beta.stromapp.info/run/" } });
   assert.match(fs.readFileSync(out, "utf8"), /\n2 _VAR B\n3 TITL .*\n3 _LINK child\n4 _PERS @P0002@\n4 _FAM @F0002@\n/);
   if (APP_SHOWS_HYPOTHESIS_LINKS === undefined) {
-    await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", out], { env: { STROM_APP_URL: "https://stromapp.info/run/" } });
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", out], { env: { STROM_APP_URL: "https://stromapp.info/run/" } });
     assert.doesNotMatch(fs.readFileSync(out, "utf8"), /_VAR|_END named/);
   }
   assert.ok((BRIDGE_FEATURES as readonly string[]).includes("hypothesis.links"));

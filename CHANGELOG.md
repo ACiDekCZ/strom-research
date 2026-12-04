@@ -5,6 +5,32 @@ English · [Čeština](CHANGELOG.cs.md) · [Deutsch](CHANGELOG.de.md) · [Polski
 The changes of each version in short. The full notes and the install lines are on
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases).
 
+## 1.41.0
+
+*2026-12-04 · goes with the Strom app 3.36.0.*
+
+- **A family tree extended for the research:** `strom export gedcom --person <who> --extended` adds to the person's
+  family tree each family off the tree that an open hypothesis would join to someone of it, whole, with the trace of
+  that join: the hypothesis as a note on both sides (and the marks the Strom app reads); no tasks, waits or working
+  notes. The living are protected as in the rest of the file, in the texts of the hypotheses too.
+- **Open hypotheses taken over:** `strom intake` of a family tree extended for a research — the Strom app's, or one
+  another research exported — brings its open hypotheses as open hypotheses about the people they came in as; a file
+  taken in again makes no second one. A question longer than a hypothesis holds is cut on whole characters, the whole
+  text kept in the hypothesis's note.
+- **Two researches reading at once:** two researches reading the same book on the same day keep each its own reader's
+  folder — one reading no longer clears the other's.
+- **Search grouped by type:** `strom find` shows what it found in groups by type (people first), each with the field
+  the text stands in; several types at once (`--type person,house`), a text in quotation marks found as written. When
+  the research's files hold the text too, the end says so and offers `strom grep`.
+- **People so named first:** `strom find "<name>" --type person` lists the people so named — under a variant of the
+  name too — before those with the name only in a story or note; an agent looking up a name read on material sent for
+  people searches the people alone.
+- **The app searches the research:** the Strom app's search reaches into the research through the bridge — quick even
+  in a large research, the bridge answering meanwhile.
+- **The living protected in a file going out:** `strom export gedcom --out` outside the research folder protects the
+  living with initials by default, as the Strom app's outputs do; all their details only with `--living full`, and
+  `strom config get gedcom.living` says what holds. With initials, a marriage of two living people keeps no year.
+
 ## 1.40.0
 
 *2026-12-02 · goes with the Strom app 3.35.0.*

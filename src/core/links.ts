@@ -32,6 +32,7 @@ import { browserKind, type BrowserKind } from "./chromium.ts";
 import { normalizeKinds } from "./eventkinds.ts";
 import { HANDOFF } from "./handoffs.ts";
 import { oneLineName } from "./text.ts";
+import { RECORD_TYPES } from "./model.ts";
 import { ASK_FROM, ERROR_CODE, type AskFrom } from "./helpmode.ts";
 import { isAppVersion } from "./stromapp.ts";
 
@@ -190,6 +191,10 @@ const CHANGE = /^[0-9a-f]{7,40}$/;
 /** An archive's host, as a connector names it (www.example.org): letters, digits, hyphens and dots only. */
 /** A house of the tree: its record (A…) or its key (town|number, as the app keys it) — only looked up, never written. */
 const HOUSE_ID = /^A\d{1,9}$/u;
+/** At most so many characters of open&grep= — as GET /find takes (core/find.ts FIND_QUERY_MAX). */
+export const FIND_TEXT_MAX = 200;
+/** A record of any type by its ID (open&show=, spec 165 U3): the prefixes of the record types. */
+const RECORD_ID = new RegExp(`^[${Object.values(RECORD_TYPES).map((t) => t.prefix).join("")}]\\d{1,9}$`, "u");
 const HOUSE_KEY = /^[^|,\p{C}]{1,120}\|[^|,\p{C}]{1,80}$/u;
 const HOST = /^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/;
 /** The name the app gives the tree's file of a move (its strom-prenos-<8 of its mark>.json). */
@@ -255,7 +260,7 @@ export type Link =
   | { action: "send"; tree: string }
   | { action: "app"; tree: string }
   | { action: "live"; tree: string; do?: (typeof LINK_LIVE_DOS)[number] }
-  | { action: "open"; tree: string }
+  | { action: "open"; tree: string; show?: string; grep?: string }
   | { action: "update"; tree: string }
   | { action: "sessions"; tree: string }
   | { action: "setup"; tree: string }
@@ -302,6 +307,16 @@ export type Link =
  * and said by the bridge for the app to know the terminal opened. Only a UUID; any other value is as if none were given.
  */
 export type TakenLink = Link & { handoff?: string };
+
+/**
+ * The text of open&grep= (spec 165 U3): what the app's search looked for, searched in the research's files as one
+ * argument of strom grep — NFC, at most FIND_TEXT_MAX characters, no control character (else none: the terminal only).
+ */
+function findText(raw: string | null): string | undefined {
+  const text = (raw ?? "").normalize("NFC").trim();
+  if (!text || [...text].length > FIND_TEXT_MAX || /[\p{Cc}\p{Zl}\p{Zp}]/u.test(text) || /\uFFFD/u.test(text)) return undefined;
+  return text;
+}
 
 /** Why a link was not taken: said to the user, never acted on. */
 export class LinkError extends Error {}
@@ -367,9 +382,15 @@ function linkParts(text: string | undefined, scheme: string): Link {
   switch (action) {
     case "live":
       return { action, tree: id, ...(q.has("do") ? { do: oneOf(q, "do", LINK_LIVE_DOS) } : {}) };
+    case "open": {
+      // what the app's search found (spec 165 U3, feature find): one record shown, or the research's files searched for
+      // the text — only a record's ID, only one line of text; anything else just opens the terminal, never refused
+      const show = (q.get("show") ?? "").toUpperCase();
+      const grep = findText(q.get("grep"));
+      return { action, tree: id, ...(RECORD_ID.test(show) ? { show } : grep ? { grep } : {}) };
+    }
     case "send":
     case "app":
-    case "open":
     case "update":
     case "sessions":
     case "setup":

@@ -109,7 +109,7 @@ for (const dir of ["strom", "strom-beta"]) {
   test(`the Strom app (${dir}) reads a long place whole, and its file back brings nothing`, { skip: !hasGit || !fs.existsSync(tsx) }, async () => {
     const w = await longTree();
     const given = path.join(w.dir, "given.ged");
-    await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", given]);
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", given]);
     const text = fs.readFileSync(given, "utf8");
     const [tree, head] = [/^1 _STROM_TREE (.+)$/m.exec(text)![1]!, /^1 _STROM_HEAD (.+)$/m.exec(text)![1]!];
     const script = path.join(w.dir, "app.ts");

@@ -171,7 +171,7 @@ test("sync: what only adds to a record's fact (a place it lacks, a day of its ye
   await w.ok(["event", "add", "P1", "CHR", "--date", "MAR 1885", "--place", "Kamenice", "--cite", "S1"]); // E2
   await w.ok(["event", "add", "P1", "DEAT", "--date", "ABT 1950", "--cite", "S1"]); // E3
   const ged = path.join(w.dir, "strom.ged");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", ged]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", ged]);
   let t = fs.readFileSync(ged, "utf8");
   t = t.replace(/(1 BIRT\r?\n2 DATE )1885\r?\n/, "$12 MAR 1885\n2 PLAC Kamenice\n"); // a day of the year, and the place
   t = t.replace(/(1 CHR\r?\n2 DATE )MAR 1885(\r?\n2 PLAC )Kamenice/, "$13 MAR 1885$2Kamenice, Čechy"); // more exact, both
@@ -194,7 +194,7 @@ test("sync: what only adds to a record's fact (a place it lacks, a day of its ye
   assert.equal(card.events.find((e: { kind: string }) => e.kind === "DEAT").date, "12 MAY 1950");
   // another year is not an addition: a conflict
   const again = path.join(w.dir, "z-aplikace-2.ged");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", ged]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", ged]);
   fs.writeFileSync(again, fs.readFileSync(ged, "utf8").replace(/(1 BIRT\r?\n2 DATE )2 MAR 1885/, "$12 MAR 1886"));
   assert.match((await w.ok(["sync", again])).out, /narození změněno — 2\. 3\. 1885, Kamenice → 2\. 3\. 1886, Kamenice → rozpor k rozhodnutí/);
   // undone: put back as the record had it
@@ -219,7 +219,7 @@ test("godparents and witnesses come and go both ways: one more added to the reco
   await w.ok(["family", "add", "--partner", "P1", "--partner", "P2"]); // F1
   await w.ok(["event", "add", "F1", "MARR", "--date", "1909", "--place", "Týnec", "--with", "witness:Jan Kos"]); // a lead
   const ged = path.join(w.dir, "strom.ged");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", ged]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", ged]);
   let t = fs.readFileSync(ged, "utf8");
   assert.match(t, /2 _WITN Marie Dvořáková\r?\n3 RELA Godparent/, "the research's go to the app");
   assert.match((await w.ok(["sync", ged])).out, /nic nového/, "as it was given: nothing");
@@ -330,7 +330,7 @@ test("sync: what a file would bring, on a research sealed on another computer, r
     await w.ok(["lang", "cs"]);
     await w.ok(["person", "add", "Jan /Lhoták/", "--sex", "M", "--born", "1881"]); // P1, a lead
     const ged = path.join(w.dir, "strom.ged");
-    await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", ged]);
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", ged]);
     // the user adds a person in the app, her name written decomposed
     const file = path.join(w.dir, "z-aplikace.ged");
     const added = `0 @X1@ INDI\n1 NAME ${"Žofie /Lhotáková/".normalize("NFD")}\n1 SEX F\n1 BIRT\n2 DATE 1884\n2 PLAC Lhota\n`;

@@ -269,6 +269,23 @@ z Tabulky**, v pořadí tabulky.
   **Potomci osoby** ([A11.2](#A11.2)); **Nabídka osoby → Přidat do seznamu › → Seznam z rodiny této osoby…**
   (rychlá volba **Nejbližší rodina**, [A11.5](#A11.5)).
 - **Platí od:** aplikace 3.32.0
+- **Od aplikace 3.36.0:** nad rychlou volbou je řádek **Kruh příbuznosti**: **Kruh 1** až **Kruh 4** a **Celá pokrevní
+  rodina** ([A6.3.5](A6-views.md#A6.3.5)). Se zvoleným kruhem bere podmínka osoby kruhu; osy **Nahoru** a **Dolů**
+  ukazují generace kruhu ztlumeně a **Do šířky** „podle kruhu“. Změna kterékoli osy kruh opustí a začne z os, které
+  kruhu přibližně odpovídají:
+
+| Kruh | Nahoru | Dolů | Do šířky |
+|---|---|---|---|
+| **Kruh 1** | 1 | 1 | + sourozenci |
+| **Kruh 2** | 2 | 2 | + sourozenci |
+| **Kruh 3** | 3 | 3 | + bratranci do 1. stupně |
+| **Kruh 4** | 4 | 4 | + bratranci do 2. stupně |
+| **Celá pokrevní rodina** | všechny | všechny | + bratranci všech stupňů |
+
+- Volba **Manželé** zůstane, jak byla. Podmínka slovy: „Rodina: {osoba} · kruh 2“. Seznam s kruhem si přibližné osy
+  nese s sebou pro starší verzi aplikace.
+
+<!-- zdroj 3.36.0: app:2be36d6e src/ui/person-list-rule-family.ts familyAxesEditor (plr-ring nad rychlou volbou, ringChip, ringAll, na kruhu stepper muted a width 'ring' = byRing, change: familyWithRing → vlastní osy, spouses zachované) · src/lineage.ts ringApproxAxes, FAMILY_RINGS, familySet (spec.ring → ringSet) · src/person-list-rules.ts condLabel say.familyRing · strings.ts lists.rules.family.ringRow, ringChip, ringAll, byRing, say.familyRing · dirigent:spec/164 §5, O1 -->
 
 <!-- zdroj: app:src/lineage.ts familySet (seenUp, via v každém kroku, parentInRole, siblings osoby a předků v dosahu, cousins: potomci předků do degree + 1 v dosahu up, spouses / families: rodiče a sourozenci partnerů, zástupné ven, descentParents bez nevlastních a pěstounských), FAMILY_PRESETS, familyPresetOf · src/ui/person-list-rule-family.ts (FAMILY_GEN_MAX 10, FAMILY_COUSIN_MAX 5, pořadí rychlých voleb, nápověda slovy) · src/person-list-rules.ts customToRule (family → ancestors / descendants) · src/ui/person-list-add.ts LIST_FROM_FAMILY_ACTION (FAMILY_PRESETS.closest) · strings.ts lists.rules.family.*, preset.*, say.family, say.preset, contextMenu.listFromFamily · app:ffc7ff32, 007581af · spec 136 K1.1 -->
 
@@ -506,7 +523,8 @@ Některé pohledy jdou uložit jako seznam: jen tam, kde výběr osob dává smy
 | Tabulka › Osoby | **⋯** Tabulky nebo nabídka **Pohled** → **Uložit jako seznam osob…** | pevný: osoby v pořadí řádků Tabulky |
 | Tabulka › Svazky | **⋯** Tabulky → **Uložit jako seznam osob…** | pevný: oba partneři každého svazku, každá osoba jednou |
 | výsledky hledání | **Výsledky do seznamu ›** ([A11.5](#A11.5)) | jen pevný |
-| výběr okna | **Výběr ▾**, patička **Uložit výběr jako seznam…** (rod, předci, potomci, linie výzkumu; [A6.6.1](A6-views.md#A6.6.1)); do aplikace 3.30.0 jen rod: **Uložit rod {rod} jako seznam…** | automatický |
+| výběr okna | **Výběr ▾**, patička **Uložit výběr jako seznam…** (rod, předci, potomci, linie výzkumu, od aplikace 3.36.0 rodina osoby; [A6.6.1](A6-views.md#A6.6.1)); do aplikace 3.30.0 jen rod: **Uložit rod {rod} jako seznam…** | automatický |
+| rodina osoby na Časové ose | oddíl **Rodina** detailu osoby → **Uložit jako seznam…** ([A6.3.5](A6-views.md#A6.3.5)); od aplikace 3.36.0 | automatický |
 | linie výzkumu | **⋯** linie → **Uložit jako seznam…** | automatický |
 
 - Z Tabulky se uloží osoby po filtru a řazení; dočasně ukázané řádky ne. Ukotvený řádek mimo filtr se neuloží
@@ -516,8 +534,11 @@ Některé pohledy jdou uložit jako seznam: jen tam, kde výběr osob dává smy
   nabídne **Uložit do seznamu {jméno}**.
 - **Hranice:** Události, Prameny a pohledy Rodina, Potomci, Vějíř, Časová osa a Mapa se jako seznam neukládají.
 - **Platí od:** aplikace 3.30.0
+- **Od aplikace 3.36.0:** rodina osoby se uloží jako seznam s jedinou podmínkou **Rodina osoby** se stejným kruhem
+  nebo osami ([A11.2.6](#A11.2.6)); stavitel pravidla se neukazuje. Jméno „Rodina – {osoba} · kruh 2“, věta „17 osob
+  · Rodina: {osoba} · kruh 2“. Automatický seznam se drží pravidla; pevný vezme osoby, které rodina má teď.
 
-<!-- zdroj: app:src/ui/person-list-new-ui.ts (SAVE_ID person-list-save; zdroje table/unions/search/rod/line, pinOut, keepFilter) · src/ui/table-view/table-ui.ts saveTableAsList, saveTableRule (lists.saveRule), canSaveAsList · src/ui/rod-view.ts (rodView.saveList) · src/ui/research-directions-ui.ts:1127 directionSaveListItem · src/person-lists.ts rulePersonIds tableFilter (unions: p1, p2) · strings.ts lists.saveAs, save.*, saveRule, rodView.saveList, research.dirSaveList · app:e09dcacb, 68363dbe, 211323e8 · ZADANI_DEV §6 · spec 084 K1.4, K6.3 a · 3.31.0: src/ui/selection-picker-ui.ts saveListOptions (rod, line, selection = předci/potomci), person-list-new-ui.ts dynamic pro rod/line/selection, strings.ts selection.saveList (app:61873988, ZADANI_DEV_vyber-osob §2) -->
+<!-- zdroj: app:src/ui/person-list-new-ui.ts (SAVE_ID person-list-save; zdroje table/unions/search/rod/line, pinOut, keepFilter) · src/ui/table-view/table-ui.ts saveTableAsList, saveTableRule (lists.saveRule), canSaveAsList · src/ui/rod-view.ts (rodView.saveList) · src/ui/research-directions-ui.ts:1127 directionSaveListItem · src/person-lists.ts rulePersonIds tableFilter (unions: p1, p2) · strings.ts lists.saveAs, save.*, saveRule, rodView.saveList, research.dirSaveList · app:e09dcacb, 68363dbe, 211323e8 · ZADANI_DEV §6 · spec 084 K1.4, K6.3 a · 3.31.0: src/ui/selection-picker-ui.ts saveListOptions (rod, line, selection = předci/potomci), person-list-new-ui.ts dynamic pro rod/line/selection, strings.ts selection.saveList (app:61873988, ZADANI_DEV_vyber-osob §2) · 3.36.0: app:2be36d6e src/ui/person-list-new-ui.ts saveCustom (bez stavitele), familyListName (nameFamily + timeline.ring.short), věta persons + customLabel, createCustomPersonList auto = dynamic · src/ui/selection-picker-ui.ts saveListOptions family (selectionFamilyCond) · src/ui/timeline-detail-ui.ts saveTimelineFamily · strings.ts lists.new.nameFamily, timeline.detail.famSave · dirigent:spec/164 §7, K2.2 -->
 
 <a id="A11.7"></a>
 ## A11.7 Kdy osoba přibyla: Přidáno za posledních 30 dní

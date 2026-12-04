@@ -27,7 +27,7 @@ async function world(): Promise<{ w: World; ged: string }> {
   await w.ok(["person", "add", "Anna /Dvořáková/", "--sex", "F"]); // P2
   await w.ok(["family", "add", "--partner", "P1", "--partner", "P2", "--note", FAMILY_NOTE]); // F1
   const ged = path.join(w.dir, "strom.ged");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", ged]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", ged]);
   return { w, ged };
 }
 
@@ -74,7 +74,7 @@ test("a copy of the app from before the damage was mended in the research brings
   await w.ok(["note", "edit", "P0001", "1", damaged(PERSON_NOTE), "--reason", "the app's send"]);
   await w.ok(["source", "edit", "S0001", "--title", damaged(TITLE), "--reason", "the app's send"]);
   const ged = path.join(w.dir, "damaged-state.ged");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", ged]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", ged]);
   // mended in the research since
   await w.ok(["note", "edit", "P0001", "1", PERSON_NOTE, "--reason", "restore characters damaged by the app's GEDCOM line split"]);
   await w.ok(["source", "edit", "S0001", "--title", TITLE, "--reason", "restore characters damaged by the app's GEDCOM line split"]);

@@ -218,7 +218,7 @@ const FACT_TAGS = new Set([
  * A full GEDCOM file as the mode protects it (spec 151 §2): each living person kept to their name by the mode, their
  * sex and their links in the families (initials: the year of their birth too) — nothing else of them; a couple with a
  * living partner kept to its partners, children and whether they married or divorced (initials: the year of the
- * marriage); no other record points at a living person; a source only the living cite is left out. The dead are as they
+ * marriage, but not where both partners are living — spec 166 B3); no other record points at a living person; a source only the living cite is left out. The dead are as they
  * were. The header says the mode and how many of the living it protects (1 _STROM_PRIVACY, 2 _LIVING) and never ties
  * the file to the research (_STROM_TREE, _STROM_HEAD, _STROM_LINKS, _STROM_ASOF).
  */
@@ -296,7 +296,11 @@ export function protectGedcom(text: string, opts: ProtectOptions): { text: strin
         if (!year && d) year = yearsOnly(d.value);
       } else if (c.tag === "DIV") divorced = true;
     }
-    if (married) out.push(node(1, "MARR", undefined, opts.mode === "initials" && year ? [node(2, "DATE", year)] : []));
+    // the year of a couple of two living people protected is theirs alone, as in the Strom app's outputs (spec 166 B3):
+    // kept only where one partner is dead, shown in full or not in the file
+    const partners = partnersOf(r);
+    const bothLiving = partners.length >= 2 && partners.every((x) => living.has(x));
+    if (married) out.push(node(1, "MARR", undefined, opts.mode === "initials" && year && !bothLiving ? [node(2, "DATE", year)] : []));
     if (divorced) out.push(node(1, "DIV"));
     events += before - facts(out);
     r.children = out;

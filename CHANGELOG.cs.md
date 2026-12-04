@@ -5,6 +5,32 @@
 Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou na
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases) (anglicky).
 
+## 1.41.0
+
+*4. 12. 2026 · patří k aplikaci Strom 3.36.0.*
+
+- **Rodokmen rozšířený pro výzkum:** `strom export gedcom --person <kdo> --extended` přidá k rodokmenu osoby každou
+  rodinu mimo strom, kterou by otevřená hypotéza napojila na někoho z něj, celou, se stopou toho napojení: hypotéza jako
+  poznámka na obou stranách (a značky, které čte aplikace Strom); bez úkolů, čekání a pracovních poznámek. Žijící jsou
+  chránění jako ve zbytku souboru, i v textech hypotéz.
+- **Převzetí otevřených hypotéz:** `strom intake` rodokmenu rozšířeného pro výzkum – z aplikace Strom i z exportu jiného
+  výzkumu – přinese jeho otevřené hypotézy jako otevřené hypotézy o lidech, se kterými přišly; znovu převzatý soubor
+  druhou nezaloží. Otázka delší, než hypotéza pojme, se zkrátí po celých znacích a celý text zůstane v poznámce
+  hypotézy.
+- **Dva výzkumy čtou zároveň:** dva výzkumy, které týž den čtou tutéž knihu, mají každý svou složku čtenáře – jedno
+  čtení už druhému nic nesmaže.
+- **Hledání seskupené podle typu:** `strom find` ukáže nalezené ve skupinách podle typu (lidé první), u každého pole,
+  ve kterém text stojí; víc typů najednou (`--type person,house`), text v uvozovkách se najde přesně, jak je napsaný.
+  Když text mají i soubory výzkumu, konec to řekne a nabídne `strom grep`.
+- **Nejdřív lidé toho jména:** `strom find "<jméno>" --type person` vypíše lidi s tím jménem – i ve variantě jména –
+  před těmi, kdo ho mají jen v příběhu či poznámce; agent, který hledá jméno přečtené na podkladu zaslaném k lidem,
+  hledá jen mezi lidmi.
+- **Aplikace hledá ve výzkumu:** hledání aplikace Strom sahá přes most i do výzkumu – rychle i ve velkém výzkumu a most
+  mezitím dál odpovídá.
+- **Žijící chránění v souboru ven:** `strom export gedcom --out` mimo složku výzkumu chrání žijící výchozím režimem
+  Iniciály, jako výstupy aplikace Strom; všechny jejich údaje jen s `--living full` a `strom config get gedcom.living`
+  ukáže, co platí. V Iniciálách svazek dvou žijících nenese rok.
+
 ## 1.40.0
 
 *2. 12. 2026 · patří k aplikaci Strom 3.35.0.*

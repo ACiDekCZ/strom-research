@@ -5,6 +5,32 @@
 Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia instalacji są na
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases) (po angielsku).
 
+## 1.41.0
+
+*4.12.2026 · współpracuje z aplikacją Strom 3.36.0.*
+
+- **Drzewo rozszerzone dla badań:** `strom export gedcom --person <kto> --extended` dodaje do drzewa osoby każdą rodzinę
+  spoza drzewa, którą otwarta hipoteza połączyłaby z kimś z niego, całą, ze śladem tego połączenia: hipoteza jako
+  notatka po obu stronach (i znaczniki, które czyta aplikacja Strom); bez zadań, oczekiwań i notatek roboczych. Żyjący
+  są chronieni jak w reszcie pliku, także w tekstach hipotez.
+- **Przejęcie otwartych hipotez:** `strom intake` drzewa rozszerzonego dla badań – z aplikacji Strom lub z eksportu
+  innych badań – przynosi jego otwarte hipotezy jako otwarte hipotezy o osobach, z którymi przyszły; ponownie przyjęty
+  plik nie zakłada drugiej. Pytanie dłuższe, niż hipoteza mieści, skraca się po całych znakach, a cały tekst zostaje w
+  notatce hipotezy.
+- **Dwa badania czytają naraz:** dwa badania czytające tego samego dnia tę samą księgę mają każde własny folder czytnika
+  – jedno czytanie nie usuwa już niczego drugiemu.
+- **Wyszukiwanie pogrupowane według typu:** `strom find` pokazuje znalezione w grupach według typu (najpierw osoby),
+  każde z polem, w którym stoi tekst; kilka typów naraz (`--type person,house`), tekst w cudzysłowie znajduje się
+  dokładnie tak, jak jest zapisany. Gdy tekst mają też pliki badań, koniec to mówi i proponuje `strom grep`.
+- **Najpierw osoby o tym nazwisku:** `strom find "<nazwisko>" --type person` wypisuje osoby o tym nazwisku – także w
+  wariancie nazwiska – przed tymi, które mają je tylko w historii lub notatce; agent szukający nazwiska odczytanego z
+  materiału przesłanego do osób szuka tylko wśród osób.
+- **Aplikacja szuka w badaniach:** wyszukiwanie aplikacji Strom sięga przez most także do badań – szybko nawet w dużych
+  badaniach, a most w tym czasie dalej odpowiada.
+- **Żyjący chronieni w pliku na zewnątrz:** `strom export gedcom --out` poza folderem badań chroni żyjących domyślnie
+  inicjałami, jak wyniki aplikacji Strom; wszystkie ich dane tylko z `--living full`, a `strom config get gedcom.living`
+  pokazuje, co obowiązuje. Przy inicjałach związek dwojga żyjących nie ma roku.
+
 ## 1.40.0
 
 *2.12.2026 · współpracuje z aplikacją Strom 3.35.0.*

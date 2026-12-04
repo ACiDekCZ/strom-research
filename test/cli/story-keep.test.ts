@@ -178,7 +178,7 @@ for (const dir of ["strom", "strom-beta"]) {
     await w.ok(["story", "set", "P1", "--text", "Jan byl mlynář. Roku 1905 prý hořelo (S0004).", "--title", "Mlynář", "--fact", "E1", "--fact", "E3", "--source", "S3", "--final"]);
     await w.ok(["story", "set", "P1", "--text", "Jan byl mlynář. Roku 1905 hořelo (S0004), říkají Dějiny hasičů ve Lhotě.", "--fact", "E1", "--fact", "E3", "--source", "S3"]);
     const given = path.join(w.dir, "given.ged");
-    await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", given]);
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", given]);
     const text = fs.readFileSync(given, "utf8");
     assert.match(text, /\n2 SOUR @S0003@\n2 SOUR @S0004@\n/);
     const [tree, head] = [/^1 _STROM_TREE (.+)$/m.exec(text)![1]!, /^1 _STROM_HEAD (.+)$/m.exec(text)![1]!];

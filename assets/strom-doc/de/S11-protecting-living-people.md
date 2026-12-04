@@ -6,29 +6,37 @@ unterscheiden zwei Arten von Ausgaben. Eine Ausgabe **nach außen** (eine Datei 
 an einen anderen Menschen oder an ein anderes Programm) geht immer durch einen Schutz lebender Personen: dieselbe
 Regel, wer lebt, dieselben Stufen in derselben Reihenfolge und dieselbe Standardstufe aus den Einstellungen. Eine
 Ausgabe **für sich selbst** (Sicherung, Übertragung, das eigene Genealogieprogramm) trägt absichtlich alle Angaben und
-sagt das in einem Satz. Das Kapitel beschreibt die App Strom 3.35.0 und die Forschung 1.40.0.
+sagt das in einem Satz. Das Kapitel beschreibt die App Strom 3.36.0 und die Forschung 1.41.0.
 
 | Ausgabe | Art | Wo |
 |---|---|---|
 | **App mit den Daten (HTML)**, **GEDCOM › Zum Teilen mit anderen**, **Personentabelle (CSV)** | nach außen | [S11.4](#S11.4), [A7.7](A7-book-pages-and-export.md#A7.7), [S6.6](S6-tree-from-another-program.md#S6.6) |
 | **An Verwandte senden** und das Änderungspaket | nach außen | [S11.4](#S11.4) |
 | **Poster** | nach außen | [S11.4](#S11.4) |
+| Drucken einer Ansicht (Strg+P, Druck des Browsers) | nach außen | [S11.4](#S11.4) |
 | **Familienbuch**, **Verknüpfte Seiten** | nach außen | [A7.4](A7-book-pages-and-export.md#A7.4), [A7.5](A7-book-pages-and-export.md#A7.5) |
 | Fenster **Familienseiten** und sein Druck | nach außen | [S11.4](#S11.4) |
 | **Personenseite**: Fenster, Druck, **Als HTML speichern** | nach außen | [S11.4](#S11.4), [A7.6](A7-book-pages-and-export.md#A7.6) |
 | **Hausseite speichern** | nach außen | [S10.3.2](S10-houses.md#S10.3.2) |
+| **Stammbaum-Prüfung**: **Drucken**, **HTML speichern** | nach außen | [S11.4](#S11.4), [A5.1.5](A5-tree-check.md#A5.1.5) |
+| **Statistik**: **CSV exportieren** | nach außen | [S11.4](#S11.4), [A13.5](A13-tree-statistics.md#A13.5) |
 | Export der Tabelle (CSV, XLSX), CSV der Liste | nach außen | [A6.7.9](A6-views.md#A6.7.9), [A11.9](A11-lists-of-people.md#A11.9) |
 | **Stammbaum verschenken** | nach außen | [A7.9.2](A7-book-pages-and-export.md#A7.9.2) |
 | Forschung: `strom export gedcom --living` | nach außen | [S11.7](#S11.7) |
-| Forschung: `strom export gedcom --person` | nach außen | [S11.8](#S11.8) |
+| Forschung: `strom export gedcom --person` | nach außen | [S11.8](#S11.8), [S11.8.1](#S11.8.1) |
 | **Datensicherung (JSON)**, **In Datei speichern**, **Sicherungen** | für sich selbst | [S11.5](#S11.5), [S6.5](S6-tree-from-another-program.md#S6.5) |
 | **GEDCOM › Zurück zu {program}**, GEDCOM für die Forschung | für sich selbst | [S11.5](#S11.5), [S6.6](S6-tree-from-another-program.md#S6.6) |
 | Forschung: `output/tree.ged`, `strom pack` | für sich selbst | [S11.5](#S11.5) |
 
 - **Grenzen:** Kanäle im Inneren sind keine Ausgabe, und der Schutz betrifft sie nicht: die Brücke zwischen App und
   Forschung, das Telefon im Netzwerk und die Agenten der Forschung.
+- **Ab App 3.36.0** gehen alle Ausgaben nach außen durch einen Schutz mit denselben Schritten, auch das Drucken einer
+  Ansicht, der Druck der Stammbaum-Prüfung und die CSV der Statistik. Mit **Lebende weglassen** lässt eine Datei sie
+  weg, eine Zeichnung lässt eine leere Karte, ein Text nennt sie wie **Namen ausblenden** und lässt sie dann weg, und
+  eine Namensliste (die Hausseite, die CSV der Statistik) nennt sie wie **Namen ausblenden**.
 
 <!-- zdroj: dirigent:spec/151-soukromi-zijicich-ve-vystupech (Princip 1–4, Kde se to ukáže) · app:61f9b492, 11d35186, 47500acc, fe52bfb2, bda4fd2c, fbc447a0, 355a550d, 51223455, 0ad8f5e9 (ověřeno na 988b0f86) · src/privacy.ts applyOutputPrivacy · src/ui/privacy-block.ts privacyBlockHtml · strings.ts privacy.label · CHANGELOG.de.md aplikace 3.33.0 · research:ccfe4110, 8a0fed12 src/gedcom/privacy.ts, src/commands/output.ts · CHANGELOG.de.md výzkumu 1.38.0 -->
+<!-- zdroj: 3.36.0: app:64a62a22 src/output-privacy.ts OutputKind (print, treeHealth, statsCsv, sharePacket), OUTPUT_STEPS omit file/blank/textNames/names · 8a478dca src/ui/view-print-ui.ts · de24f68d src/ui/tree-health-dialog-ui.ts · d484e066 src/ui/tree-stats-ui.ts · dirigent:spec/166 K1.5 -->
 
 <a id="S11.1"></a>
 ## S11.1 Wer eine lebende Person ist
@@ -59,8 +67,10 @@ Für alle Ausgaben von App und Forschung gilt eine Regel. Entschieden wird in di
 - **Import einer GEDCOM-Datei:** ein bloßes `DEAT`, ein bloßes `BURI` und `BURI Y` bedeuten eine verstorbene Person,
   auch ohne Datum.
 - **Grenzen:**
-  - das Zeichen † bei einer Person im Stammbaum folgt einer anderen Regel (vermutlich verstorben nach 120 Jahren) und
-    steuert den Schutz nicht;
+  - das Zeichen † bei einer Person im Stammbaum folgte bis App 3.35.0 einer anderen Regel (vermutlich verstorben nach
+    120 Jahren) und steuerte den Schutz nicht. **Ab App 3.36.0** zeichnen die Karten und die Zeitleiste † nach dieser
+    Regel (110 Jahre): Wer nicht lebend ist, hat †; eine Platzhalterperson nicht. Der Tod eines Nachkommen allein
+    macht einen Vorfahren nicht zum Verstorbenen;
   - die Forschung hat für die Steuerung ihrer eigenen Arbeit (Lebende werden nicht erforscht) eine eigene Regel mit
     100 Jahren; für Ausgaben gilt sie nicht;
   - eine Platzhalterperson zählt nicht zu den Lebenden.
@@ -68,9 +78,10 @@ Für alle Ausgaben von App und Forschung gilt eine Regel. Entschieden wird in di
   von selbst angehakt, wenn Sterbedatum oder Sterbeort ausgefüllt werden. Die Hilfe des Schutzblocks fasst die Regel
   zusammen und führt hierher.
 - **Gilt seit:** App 1.2.0 (vorher als [A7.1](A7-book-pages-and-export.md#A7.1)); Beerdigung und Einäscherung als
-  Tod, Datumsspannen nach ihrem Ende und die Forschung: App 3.33.0, Forschung 1.38.0
+  Tod, Datumsspannen nach ihrem Ende und die Forschung: App 3.33.0, Forschung 1.38.0; † nach dieser Regel App 3.36.0
 
 <!-- zdroj: app:61f9b492 src/privacy.ts isLivingPerson (isDeceased true/false, hasDeathRecord, bez meze = žijící, ASSUMED_MAX_AGE 110), inferBirthUpperBounds (latestYearOf, UNION_END_EVENTS, MIN_MARRIAGE_AGE 14, MIN_PARENT_AGE 12, fixpoint), countLivingPersons (bez isPlaceholder), presumedDeceasedSet · src/ui/person-modal.ts:2118 (deceasedToggled → isDeceased) · src/ged-exporter.ts:1892 (isDeceased true) · app:f7c4aabd src/__tests__/living-rule-cases.test.ts (ruční Zemřel/a → DEAT Y a zpět; holé DEAT, holé BURI, BURI Y → zemřelá) · src/ged-exporter.ts writePerson (1 DEAT Y), src/ged-parser.ts case 'DEAT' (deceased) na app:c10e7295 · strings.ts privacy.who, person.deceased · research:ccfe4110 src/gedcom/privacy.ts ASSUMED_MAX_AGE, MIN_PARENT_AGE, MIN_MARRIAGE_AGE, latestYear, OWN_FACT, ENDS, livingOf · src/core/review.ts livingBorn, DEATH_AFTER_YEARS (beze změny) · test/fixtures/living-rule-cases.json (obě repa) -->
+<!-- zdroj: 3.36.0: app:0231a5b6 src/privacy.ts presumedDeceasedSet (livingPersonIds, 110 let s mezemi narození stromu; ne zástupné; T35 úmrtí potomka předka neoznačí), src/timeline.ts · dirigent:spec/166 K2.8, C10 -->
 
 <a id="S11.2"></a>
 ## S11.2 Schutzstufen
@@ -90,6 +101,13 @@ Jede Ausgabe nach außen bietet dieselben Stufen in derselben Reihenfolge.
   offene Frage, E-Mails, REFN, die Angaben der Forschung und den Eintrag über Hinzufügen und Ändern.
 - **Paare:** eine Verbindung, in der mindestens ein Partner lebt, verliert Daten, Ort, Adresse, Alter, Notiz, Zeugen,
   Erzählungen, Zitate, Ereignisse und das Paarfoto. Initialen behalten das Jahr des Beginns der Verbindung.
+  - **Ab App 3.36.0:** eine Verbindung zweier geschützter lebender Partner hat kein Jahr, auch nicht bei Initialen.
+    Mit einem verstorbenen oder vollständig gezeigten Partner bleibt das Jahr. Das gilt in allen Ausgaben; die
+    Forschung ebenso ab 1.41.0 ([S11.7](#S11.7)).
+- **Ab App 3.36.0 – Paten und Zeugen:** ein Pate oder Zeuge eines Ereignisses, der auf eine geschützte lebende Person
+  verweist, behält in der Ausgabe die Rolle und den Verweis, aber nicht den aus dem Kirchenbuch geschriebenen Namen und
+  die Notiz (JSON, HTML, **An Verwandte senden**, Geschenk, GEDCOM). Mit **Lebende weglassen** verschwindet er ganz aus
+  dem Ereignis, und GEDCOM nennt ihn auch nicht als Zeugen.
 - **Verstorbene:** bleiben in allen Ausgaben und bei jeder Stufe vollständig, auch mit Quellen, Zitaten und Anhängen.
   Eine Quelle, die nur eine lebende Person zitiert, fällt weg; Anhänge Lebender und ihrer Verbindungen fallen weg.
 - **Außerdem:** der Verlauf der Zusammenführungen kommt nicht in eine geschützte Ausgabe; ein Haus, in dem Menschen der
@@ -120,9 +138,29 @@ Jede Ausgabe nach außen bietet dieselben Stufen in derselben Reihenfolge.
 - **Gilt seit:** App 1.2.0 (vorher als [A7.2](A7-book-pages-and-export.md#A7.2)); einheitliche Namen, Reihenfolge und
   die Quellen Verstorbener in allen Ausgaben App 3.33.0; **Lebende weglassen** und die Zahl unter den
   Wahlmöglichkeiten App 3.35.0
+- **Ab App 3.36.0 – Texte der Forschung:** eine geschützte Datei (**App mit den Daten (HTML)**, JSON eines
+  Umfangs, **An Verwandte senden**, das Geschenk, die Spur der Forschung im GEDCOM
+  [A7.9.7](A7-book-pages-and-export.md#A7.9.7)) trägt die Hypothesen der Forschung zu Verstorbenen. Ihre Texte
+  (Titel, Notiz, Versionen, Entscheidung) sagen über eine geschützte lebende Person nicht mehr als der Rest der Datei:
+  - der ganze Name (in jeder Reihenfolge und Form, auch ohne diakritische Zeichen) hat die Form aus der Datei:
+    Initialen, „Lebende Person“ mit oder ohne Nachnamen; eine Person, die die Datei nicht hat, „lebende Person
+    (ausgelassen)“;
+  - die Nummer der Forschung (P…) einer Person, die sie in der Datei nicht hat, verschwindet aus den Verbindungen und
+    aus den Verknüpfungen der Versionen; im Text steht an ihrer Stelle der Name aus der Datei, bei einer ausgelassenen
+    Person „…“;
+  - ein Vorname oder Nachname allein wird durch „…“ ersetzt, außer ihn trägt auch eine Person, die die Datei
+    unverändert nennt;
+  - bei einem Ausschnitt (**Stammbaum einer Person**, das Geschenk, ein Zweig) gilt dasselbe für die Lebenden des
+    ganzen Stammbaums außerhalb des Ausschnitts; die Namen Verstorbener außerhalb des Ausschnitts bleiben;
+  - **Grenzen:** die Formen der Namen werden näherungsweise erkannt (übliche Endungen in cs, pl, de, en); ein
+    Namenswort am Satzanfang gilt als Name. Mit **Alle Angaben** ändern sich die Texte nicht.
+  - **Ab Forschung 1.41.0** gilt dasselbe für die Spur der Forschung in `strom export gedcom --person … --extended`
+    ([S11.8.1](#S11.8.1)): die Fragen und Versionen der Hypothesen.
 
 <!-- zdroj: app:61f9b492 src/privacy.ts PRIVACY_ORDER, privacyModeLabel, stripDetails, stripPartnershipDetails, applyLivingPrivacy (merges, house name, keepDeceasedSources) · fe52bfb2 applyOutputPrivacy (keepDeceasedSources: true všude) · src/ui/privacy-block.ts privacyBlockHtml, privacyDescText · strings.ts privacy.label, modeFull, modeInitials, modeMinimal, modeAnonymous, short, desc.*, deceasedStay, livingPerson · app:24f94c3e nápověda bloku a řádku Nastavení → S11 · dirigent:spec/151 K1.2, K1.4, Mimo rozsah (vyprávění) -->
+<!-- zdroj: 3.36.0: app:a9d624e0 src/privacy.ts stripPartnershipDetails (Iniciály: rok jen bez dvou chráněných žijících) · aaafe612 src/privacy.ts (účastník odkázaný na chráněnou žijící osobu: role a odkaz, bez jména a poznámky z matriky; omit → účastník pryč), src/ged-exporter.ts _WITN · CHANGELOG.cs.md 3.36.0 „Ochrana žijících ve všech výstupech“ · dirigent:spec/166 K1.1, B3 -->
 <!-- zdroj: app:a85c48b3 src/privacy.ts PRIVACY_ORDER (omit páté), textPrivacyMode, omitLivingPersons (pár zemřelých celý, „?“ místo žijícího partnera s dětmi, osiřelá zástupná vypadne), omitLivingForText (i kmotři a svědci), applyOutputPrivacy omitAsBlank (kresba: prázdná karta) · src/ui/privacy-block.ts privacyCountText (omit → outputOmitted, jinak outputCount) · src/ui/table-view/table-privacy.ts (omit bez řádku) · src/family-pages-html.ts:216, src/book.ts:237, src/person-page.ts:575, src/house-page.ts:389 omitLiving · strings.ts privacy.modeOmit, short.omit, desc.omit, outputCount, outputOmitted · CHANGELOG.cs.md 3.35.0 „Vynechat žijící“ · dirigent:spec/151 P2 -->
+<!-- zdroj: app:93007c71 src/privacy.ts applyOutputPrivacy (mode ≠ full → protectResearchRefs, whole → cutOutside), cutOutside · src/gift-research-trace.ts protectResearchRefs (čísla z joins, join, island.hypos, links/inTree verzí; scrubTexts hypotéz), livingNames (celé jméno → shownName v souboru / omitted, P… → jméno nebo „…“, slovo samo → „…“ jen bez nositele v souboru, NAME_ENDINGS, capitalized, deceased mimo výřez zůstanou) · src/gift-tree.ts giftProtectedData · src/export.ts:431 (share.whole) · strings.ts giftTree.trace.omitted · dirigent:prace/1203-app-163-vyrez-opravy, 1203-app-163-texty-zijicich, 1203-app-163-zijici-mimo-vyrez, 1203-app-163-nositele-jmen · dirigent:spec/163 K1.4 -->
 
 <a id="S11.3"></a>
 ## S11.3 Der Standardschutz aus den Einstellungen
@@ -139,11 +177,24 @@ in Ausgaben**, standardmäßig **Initialen + Geburtsjahr**. Die Wahl im Dialog g
 - **Das Fenster Familienseiten** beginnt mit der Wahl von Buch und Seiten des Stammbaums, sonst mit dem Standard aus
   den Einstellungen. Eine Änderung im Fenster gilt nur für das Fenster und wird nicht zurückgeschrieben.
 - **Das Poster** nimmt beim ersten Öffnen den Standard aus den Einstellungen und hält dann die letzte Wahl, solange
-  die Seite offen ist.
+  die Seite offen ist (bis App 3.35.0; danach siehe das Merken unten).
 - **Das Geschenk:** **Übrige Lebende** beginnen mit dem Standard aus den Einstellungen („Standard aus den
   Einstellungen“). Das Geschenk merkt sich die Wahl bei der Person oder dem Paar auf diesem Gerät; „zuletzt für
   diesen Stammbaum“ schreibt es nur, wenn es für diese Beschenkten schon eine Wahl hat, nicht beim ersten Mal
   ([A7.9](A7-book-pages-and-export.md#A7.9)).
+- **Ab App 3.36.0 – Merken der Wahl:** ebenso merken sich vier Gruppen von Ausgaben die Wahl für jeden Stammbaum,
+  jede für sich: das Familienbuch mit den verknüpften Seiten (auch der Beginn des Fensters **Familienseiten**), die
+  Personenseite, das Poster mit dem Drucken einer Ansicht und das Geschenk (der Beginn von **Übrige Lebende** bei
+  neuen Beschenkten; das Merken bei der Person oder dem Paar bleibt).
+  - gemerkt wird die Stufe, mit der die Ausgabe hinausging; war es die Stufe aus den Einstellungen, wird nichts
+    gemerkt, und die Ausgabe geht das nächste Mal wieder nach den Einstellungen;
+  - eine gemerkte mildere Stufe gilt, solange sich die Einstellungen nicht ändern. Eine strengere Stufe, die nach der
+    Wahl in den Einstellungen gesetzt wird, gewinnt;
+  - das Poster merkt sich die Wahl für den Stammbaum sofort bei der Wahl, auch nach dem Schließen der Seite;
+  - Buch, Seiten und Personenseite merken sich die Wahl nur, wenn in der Ausgabe Lebende sind. Initialen, die die
+    Personenseite der App 3.35.0 ohne Wahl schrieb, schlagen strengere Einstellungen nicht;
+  - die übrigen Ausgaben (HTML, **An Verwandte senden**, GEDCOM, CSV, Export der Tabelle, Hausseite, Statistik,
+    Stammbaum-Prüfung) beginnen immer mit dem Standard aus den Einstellungen.
 - **Ohne Lebende:** ist in der Ausgabe keine lebende Person, ist der Block zum Satz „In der Ausgabe sind keine
   lebenden Personen.“ zusammengeklappt, und die Ausgabe geht mit allen Angaben. Eine Personenseite ohne Lebende
   beginnt mit Alle Angaben.
@@ -154,6 +205,7 @@ in Ausgaben**, standardmäßig **Initialen + Geburtsjahr**. Die Wahl im Dialog g
   „Einstellungen“ im Schutzblock.
 - **Gilt seit:** App 3.33.0; Standards je Ausgabe vorher in [A7.2.1](A7-book-pages-and-export.md#A7.2.1)
 
+<!-- zdroj: 3.36.0: app:8073b997 src/output-privacy-default.ts (GROUP book/familyPages, personPage, poster/print, gift; outputPrivacyKey strom.outputPrivacy.{treeId}; rememberOutputPrivacy jen režim mimo Nastavení; defaultOutputPrivacy; ostatní výstupy z Nastavení) · src/output-privacy.ts rememberedOutputPrivacy (stricterThan, settings beze změny, IMPLICIT_DEFAULT bez chosen), outputPrivacyEntry · 61e88f95 src/person-page.ts (bez žijících nic, chosen) · dirigent:spec/166 K1.4, K1.5, C9 -->
 <!-- zdroj: app:61f9b492 src/settings.ts getOutputPrivacy (výchozí initials), index.html output-privacy-setting · src/ui/privacy-block.ts originHtml (settings | tree), noLiving · strings.ts privacy.settingTitle, settingDesc, originSettings, originSettingsLink, originTree, noLiving · src/ui/encryption-ui.ts exportPresetPrivacy, exportPrivacyTouched · bda4fd2c src/ui/share-ui.ts, src/ui/export-image-ui.ts posterPrivacyChoice, src/ui/gift-tree-ui.ts (originTree) · app:fbbe874d src/ui/gift-tree-ui.ts othersDefault SettingsManager.getOutputPrivacy(), privacyOriginHtml (memory → tree, others = Nastavení → settings, jinak nic) · 355a550d src/ui/book-ui.ts:1262 (strom.book.{treeId}, jinak Nastavení), src/ui/family-pages-ui.ts windowPagesPrivacyPreset, src/ui/person-page-ui.ts:718, src/person-page.ts personPageExportPrivacy · 51223455 src/ui/house-page-ui.ts:578 · fbc447a0 src/ui/table-view/table-ui.ts showTableExport -->
 
 <a id="S11.4"></a>
@@ -208,10 +260,46 @@ Jede Ausgabe nach außen hat den Block **Schutz lebender Personen** ([S11.2](#S1
   ([S11.6](#S11.6)).
 - **Hausseite speichern** mit **Lebende weglassen** (ab App 3.35.0): Lebende sind nicht auf der Seite und werden
   nicht gezählt.
+- **Ab App 3.36.0:**
+  - **An Verwandte senden › Nur die Änderungen seit dem letzten Teilen:** das Änderungspaket trägt auch Häuser,
+    Korrekturen der Stammlinien und Personenlisten (hinzugefügt, geändert, entfernt); eine ältere App des Empfängers
+    übergeht sie. Die Vorschau zählt sie („2 Häuser“, „1 Korrektur der Stammlinien“, „1 Personenliste“). Das Paket geht
+    durch dieselben Schritte des Schutzes wie die erste Datei und trägt nicht mehr als sie; eine von Hand verborgene
+    Lage eines Hauses trägt es nie, auch nicht mit Alle Angaben;
+  - **Personenlisten** in einer geschützten Datei (HTML, JSON, **An Verwandte senden**, Geschenk) nennen Lebende im
+    Namen und in der Person der Regel wie die Datei;
+  - **Drucken einer Ansicht:** hat der Stammbaum Lebende und ist die Stufe des Drucks nicht Alle Angaben, druckt
+    Strg+P (auf dem Mac ⌘P) nicht den Bildschirm. Im Stammbaum, im Fächer, in der Zeitleiste und in den übrigen
+    Ansichten außer Karte und Tabelle öffnet es den Dialog des Posters (die für Poster und Druck im Stammbaum gewählte
+    Stufe, sonst aus den Einstellungen); im Fenster einer Personenseite startet es deren geschützten Druck; in Karte
+    und Tabelle sagt es „Lebende Personen sind im Druck geschützt: Diese Ansicht wird mit ihnen nicht gedruckt.
+    Stammbaum, Fächer und Zeitleiste werden über Poster exportieren › Druck / PDF gedruckt.“ Der Druck aus dem Menü
+    des Browsers druckt statt der Ansicht nur diesen Satz (bei Ansichten mit Poster „Lebende Personen sind im Druck
+    geschützt: Diese Ansicht wird über Poster exportieren › Druck / PDF gedruckt.“). Ohne Lebende und mit Alle
+    Angaben ändert sich der Druck nicht;
+  - **Stammbaum-Prüfung:** **Drucken** druckt dasselbe geschützte Dokument wie **HTML speichern**, nie das Fenster mit
+    vollen Namen. Das Fenster hat die Zeile „Drucken und HTML speichern: In der Ausgabe sind 3 lebende Personen:
+    Initialen + Geburtsjahr · Standard aus den Einstellungen“. Lebende werden nach der Stufe aus den Einstellungen
+    genannt; die Zeilen des Berichts kommen aus dem geschützten Stammbaum ([A5.1.5](A5-tree-check.md#A5.1.5));
+  - **Statistik › CSV exportieren:** zählt den Bereich bei jeder Stufe außer Alle Angaben ohne geschützte Lebende;
+    die Person des Bereichs nennt sie nach der Stufe. Unter der Beschreibung steht die Zeile „Lebende Personen nicht
+    mitgezählt: 3 · Initialen + Geburtsjahr · Standard aus den Einstellungen“. Die Stufe kommt immer aus den
+    Einstellungen; das Fenster Statistik zählt weiter alle ([A13.5](A13-tree-statistics.md#A13.5));
+  - **Export der Tabelle:** die Forschungsspalten werden aus den geschützten Daten gelesen; die Texte von Warten,
+    Arbeit des Agenten, Warteschlange und Widersprüchen nennen Lebende wie die Datei ([A6.7.14](A6-views.md#A6.7.14));
+  - **Familienbuch, Seiten und Personenseite:** der Titel des Buchs **Stammbaum einer Person**, dessen Person eine
+    geschützte lebende Person ist, kommt aus dem geschützten Stammbaum („Stammbaum von “ mit dem Namen nach der
+    Stufe); die Texte der Hypothesen der Forschung (Titel, Notiz) nennen Lebende wie die Ausgabe, außer bei Alle
+    Angaben ([S11.2](#S11.2));
+  - **Familienseiten ausgewählter Personen** (Liste, Auswahl, Familie): ist unter ihnen eine geschützte lebende
+    Person, sagt die Einleitung „Seiten lebender Personen sind nicht enthalten.“, und diese Personen haben keine
+    Seite.
 - **Grenzen:** ohne Lebende in der Ausgabe geht alles mit allen Angaben, und es gibt keine Markierung.
-- **Gilt seit:** App 3.33.0; **Lebende weglassen** App 3.35.0
+- **Gilt seit:** App 3.33.0; **Lebende weglassen** App 3.35.0; Änderungspaket mit Häusern und Listen, Drucken einer
+  Ansicht, Stammbaum-Prüfung, CSV der Statistik, Export der Tabelle und Texte des Buchs App 3.36.0
 
 <!-- zdroj: app:11d35186, fe52bfb2 src/ui/encryption-ui.ts exportPresetPrivacy, exportLivingCount, src/ui/import-export.ts:589 (applyLivingPrivacy, privacyMarkFor) · bda4fd2c src/ui/share-ui.ts (getBaselinePrivacy ?? Nastavení), strings.ts share.samePrivacy, share.privacyUnknown, share.scopeChanges · src/ui/export-image-ui.ts posterPrivacyMode, :475 (deceased = !living) · 355a550d src/ui/book-ui.ts, strings.ts book.coverProtected, familyPages.privacyWarn · src/ui/family-pages-ui.ts winPrivacy, windowSetLiving · src/ui/person-page-ui.ts pv-compact, strings.ts privacy.compactPrefix, windowLine, personPage.privacyWho · 0ad8f5e9 src/ui/privacy-block.ts windowPrintFooterCss, privacy.printProtected, printPage · 51223455 src/ui/house-page-ui.ts · fbc447a0 src/ui/table-view/table-privacy.ts protectTableExport (LIVING_KEPT, checks null), table-ui.ts exportPersonListCsv, strings.ts table.exportPrivacyWhat, exportListTitle · src/ui/gift-tree-ui.ts (PRIVACY_ORDER, privacyModeLabel) -->
+<!-- zdroj: 3.36.0: app:64a62a22 src/output-privacy.ts protectForOutput, OUTPUT_STEPS (sharePacket jako share, shared: ručně skrytá poloha domu nikdy; treeHealth z chráněného stromu) · 1e30adb1 src/share-diff.ts (domy, úpravy rodů, seznamy osob; nepovinná pole), src/output-privacy.ts protectTreeLists, strings.ts share.packet houses, lineageFixes, personLists · 8a478dca src/ui/view-print-ui.ts (isPrintShortcut, isPosterView: ne map a table, viewPrintProtected mode ≠ full a žijící, person-page-modal → printPersonPage, beforeprint print-living-note), strings.ts poster.printLiving, printLivingOther · de24f68d src/tree-health-file.ts healthLivingReplacements (namedAsLiving, textPrivacyMode), src/ui/tree-health-dialog-ui.ts healthPrivacyLineHtml, strings.ts health.outputsLine · d484e066 src/ui/tree-stats-ui.ts exportTreeStatsCsv (statsExport, SettingsManager.getOutputPrivacy), strings.ts treeStats.export.livingLeftOut · a7493cf5 src/ui/table-view/table-privacy.ts (sloupce výzkumu z chráněných dat) · 4f704057 src/book.ts bookTitlePage (titleData = chráněný strom), src/person-page.ts, src/family-pages.ts (protectResearchRefs) · dd03f315 strings.ts familyPages.selLivingNote · CHANGELOG.cs.md 3.36.0 „Ochrana žijících ve všech výstupech“ · dirigent:spec/166 K1.2, K1.3, K1.5, K1.6, C3, C7, C8 -->
 <!-- zdroj: app:a85c48b3 strings.ts book.coverOmitted, titleAncestorsOnly, titleDescendantsOnly, titleGiftOnly, omitNothing, personPage.omitLeft, giftTree.statShort.omit · src/book.ts:222 (žijící výchozí osoba: název bez jména), :237, :314 · src/person-page.ts:575 · src/gift-guide.ts:229 (omit: jen domácnost a výjimky, omitted) · src/house-page.ts:389 omitLiving · src/settings.ts:816 (omit jako výchozí) -->
 
 <a id="S11.5"></a>
@@ -277,7 +365,9 @@ aus.
 ## S11.7 Schutz in den Dateien der Forschung
 
 `strom export gedcom` schreibt wie bisher vollständige Dateien nach `output/`. Eine Datei zum Teilen mit geschützten
-Lebenden entsteht mit der Option `--living` oder nach der Einstellung `gedcom.living`.
+Lebenden entsteht mit der Option `--living` oder nach der Einstellung `gedcom.living`. Ab Forschung 1.41.0 schützt jede Datei
+nach außen (`--out` außerhalb des Ordners der Forschung) die Lebenden auch ohne Option: mit Initialen, wie die
+Ausgaben der App.
 
 - **Stufen:** `--living initials` (Initialen + Geburtsjahr), `surname` (nur Nachname), `hidden` (Namen verborgen),
   `omit` (Lebende weglassen, ab Forschung 1.40.0), `full` (vollständige Daten); auch die Namen der App `minimal` und
@@ -287,7 +377,8 @@ Lebenden entsteht mit der Option `--living` oder nach der Einstellung `gedcom.li
   - eine lebende Person den Namen nach der Stufe, das Geschlecht und die Verbindungen; bei Initialen das
     Geburtsjahr;
   - eine Familie mit einem lebenden Partner die Partner, die Kinder und die Angabe einer Heirat oder Scheidung; bei
-    Initialen das Jahr der Heirat;
+    Initialen das Jahr der Heirat. Ab Forschung 1.41.0 hat eine Familie zweier geschützter lebender Partner kein
+    Jahr; mit einem verstorbenen, vollständig gezeigten (`--for-self`) oder einzigen Partner bleibt das Jahr;
   - auf eine lebende Person zeigt kein anderer Datensatz; eine Quelle, die nur Lebende zitieren, wird weggelassen;
   - die Verstorbenen sind, wie sie waren;
   - der Kopf hat die Markierung ([S11.6](#S11.6)) und keine Verbindung zur Forschung.
@@ -304,11 +395,17 @@ Lebenden entsteht mit der Option `--living` oder nach der Einstellung `gedcom.li
     ist ein Fehler („eine Datei mit geschützten Lebenden kommt in den Ordner der Forschung nur als {file} (nie in die
     Historie)“). Ein Pfad zur eigenen Datei in `output/` in anderer Schreibweise (Großbuchstaben, ein Link) wird als
     diese Datei geschrieben.
-- **Die Einstellung `gedcom.living`** („Schutz der Lebenden in GEDCOM-Dateien nach außen“, standardmäßig
-  vollständige Daten):
+- **Die Einstellung `gedcom.living`** („Schutz der Lebenden in GEDCOM-Dateien nach außen“; bis Forschung 1.40.0
+  standardmäßig vollständige Daten):
   - `--out` ohne `--living` schreibt nach ihr;
   - ist sie nicht vollständig, schreibt `strom export gedcom` ohne `--out` und `--living` neben die vollständigen
     Dateien auch eine geschützte.
+  - **Ab Forschung 1.41.0:** nicht gesetzt bedeutet für eine Datei nach außen (`--out` außerhalb des Ordners der
+    Forschung) Initialen; alle Angaben der Lebenden nur mit `--living full` oder der Einstellung `full`. `--out` in den
+    Ordner der Forschung schreibt ohne Einstellung vollständig wie bisher. Die Dateien in `output/` bleiben
+    vollständig, und eine geschützte Datei daneben entsteht nur mit einer Einstellung, die nicht vollständig ist.
+    `strom config get gedcom.living` (auch `strom config where` und `--json`) sagt bei einer nicht gesetzten
+    „initials (a file going out) · full (output/)“.
 - **Ausgabe:** bei einer geschützten Datei „geschützt: N lebende Personen ({Stufe})“. Bei einer vollständigen Datei
   der Satz aus [S11.5](#S11.5) und der Hinweis „→ eine Datei zum Weitergeben, die Lebenden geschützt: strom export
   gedcom --living“, wenn keine geschützte entstand.
@@ -322,8 +419,10 @@ Lebenden entsteht mit der Option `--living` oder nach der Einstellung `gedcom.li
 - **Bedienung:** Terminal: `strom export gedcom --living [Stufe]`, `--out`; `strom config set gedcom.living <Stufe>`
   (auch `--for-tree`, die Variable `STROM_GEDCOM_LIVING`); Beispiele `strom export gedcom --living --out
   ~/Desktop/horakovi.ged` und `strom export gedcom --for standard --living surname`.
-- **Gilt seit:** Forschung 1.38.0; `omit` und der Satz über die Zahl Forschung 1.40.0
+- **Gilt seit:** Forschung 1.38.0; `omit` und der Satz über die Zahl Forschung 1.40.0; Initialen als Standard einer Datei nach
+  außen und Jahr der Heirat zweier Lebender Forschung 1.41.0
 
+<!-- zdroj: research:330e7f7d src/commands/output.ts export gedcom (out bez living: settingSet ? setting : holdsPath ? full : initials; beside jen s nastavením), help --out, src/core/config.ts gedcom.living (popis nenastaveného) · 84ac31c4 src/commands/setup.ts GEDCOM_LIVING_UNSET, FALLBACKS gedcom.living · b6d5bc7c src/gedcom/privacy.ts protectGedcom (bothLiving → MARR bez DATE) · CHANGELOG.cs.md výzkumu 1.41.0 „Žijící chránění v souboru ven“ · dirigent:spec/166 K1.7, B3 -->
 <!-- zdroj: research:96d9f9d6 src/gedcom/privacy.ts (omit: bez záznamu žijících a odkazů, rodina zemřelých celá, rodina žijících pryč, zemřelé dítě se zemřelým rodičem, rodina jedné osoby pryč), _STROM_PRIVACY omit + _LIVING · src/core/config.ts gedcom.living omit · assets/lang/cs.json ui.export.living, ui.export.living.omit, ui.living.mode.omit, ui.error.export.living.mode.hint · strom help export gedcom (97f24e5a) · CHANGELOG.cs.md výzkumu 1.40.0 „Rodokmen osoby v souboru“ -->
 <!-- zdroj: research:ccfe4110 src/gedcom/privacy.ts LIVING_MODES, MODE_ALIASES, livingModeOf, protectGedcom · src/commands/output.ts gedFile (-<režim>), IGNORE (output/*-<režim>.ged), export gedcom (setting, living, beside, holdsPath, pathForms, export.living.in-tree, export.living.mode, inTree bez living, ui.export.living, ui.living.all, ui.export.living.hint), help --research, --living, --out · 8a0fed12 (vlastní soubor output/ pod jiným zápisem, odkazy) · src/core/config.ts:376 gedcom.living (STROM_GEDCOM_LIVING, tree, výchozí full) · src/core/phrases.ts log.setting.name.gedcom.living · assets/lang/de.json ui.living.mode.*, ui.error.export.living.in-tree · strom help export gedcom -->
 
@@ -363,3 +462,54 @@ geschützt.
 - **Gilt seit:** Forschung 1.40.0
 
 <!-- zdroj: research:3d479478, 96d9f9d6, 1b537765 src/commands/output.ts (--person, --depth, --for-self, export.person.out, export.person.in-tree, export.person.alone, export.person.research, export.person.depth) · assets/lang/cs.json ui.export.person, ui.export.person.depth.*, ui.export.person.self, ui.export.living.self, ui.export.living.omit.self, ui.error.export.person.* · strom help export gedcom (97f24e5a) · CHANGELOG.cs.md výzkumu 1.40.0 „Rodokmen osoby v souboru“ · dirigent:spec/093 U5 -->
+
+<a id="S11.8.1"></a>
+### S11.8.1 Stammbaum einer Person erweitert für weitere Forschung
+
+`--extended` fügt dem Stammbaum einer Person die Familien außerhalb des Stammbaums
+([R10.4](R10-people-and-hypotheses.md#R10.4)) hinzu, die die Forschung mit jemandem aus dem Ausschnitt verbinden
+würde, mit der Hypothese der Verbindung. Die Regel ist dieselbe wie bei der Wahl **Erweitert – auch Personen außerhalb
+des Stammbaums für weitere Forschung** in der App ([A7.9.7](A7-book-pages-and-export.md#A7.9.7)). Die Datei ist für
+den, der die Forschung fortsetzen wird.
+
+- **Welche Familien:** eine Familie außerhalb des Stammbaums kommt ganz in die Datei, wenn eine offene Hypothese sie mit
+  einer Person des Ausschnitts verbindet.
+  - es zählt nur, um wen es in der Hypothese geht und wen die Verknüpfungen ihrer Versionen verbinden würden; die
+    Nummer einer Person (P…) nur im Text der Frage oder einer Version fügt keine Familie hinzu;
+  - eine entschiedene oder aufgegebene Hypothese fügt keine Familie hinzu;
+  - eine Familie, die keine offene Hypothese mit dem Ausschnitt verbindet, und die übrigen Personen außerhalb des
+    Ausschnitts bleiben draußen, wie ohne die Option.
+- **Die Spur der Forschung:**
+  - eine Person des Ausschnitts, mit der die Hypothese eine Familie verbinden würde, bekommt eine Notiz (NOTE):
+    „Forschungshypothese H… (offen) – Frage“, „Versionen: A – …; B – …“ und „Mögliche Verbindung: …“ (die Personen
+    der Familie, die die Hypothese nennt, sonst die ganze Familie);
+  - jede Person der Familie bekommt „Familie außerhalb des Stammbaums (Forschung): mögliche Verbindung zu Josef Horák,
+    Hypothese H…“;
+  - die Texte der Spur sind in der Sprache der Forschung;
+  - die Datei für die Strom-App (`--for strom`) hat neben den Notizen die Marken `_STROM_EDGE` und `_STROM_ISLAND`,
+    nur mit den Hypothesen und Verbindungen; die App liest sie beim Import
+    ([A7.9.7](A7-book-pages-and-export.md#A7.9.7)). Die Datei für andere Programme trägt nur die Notizen;
+  - Aufgaben, Warten, Suchen und die Arbeitsnotizen der Hypothesen kommen nicht in die Datei. Die Datei trägt weiter
+    keine Verbindung zur Forschung.
+- **Der Schutz der Lebenden** gilt für die hinzugefügten Personen wie für die übrigen Personen der Datei
+  ([S11.8](#S11.8)) und hat Vorrang vor der Spur:
+  - eine geschützte Person des Ausschnitts bekommt keine Notiz der Hypothese; die Verbindung zu ihr trägt nur die
+    Notiz bei den Personen der Familie, mit dem Namen, wie ihn die Datei schreibt (Initialen, „Lebende Person“ mit
+    oder ohne Nachnamen), bei `omit` „lebende Person (ausgelassen)“;
+  - die Marken nennen nur Personen, die in der Datei ihre Nummer haben;
+  - die Fragen und Versionen der Hypothesen werden wie in der App geschützt ([S11.2](#S11.2)).
+- **Ausgabe:** unter der Zeile des Stammbaums der Person „erweitert für die Forschung: 2 Familien außerhalb des
+  Stammbaums (7 Personen) mit den Hypothesen, die sie verbinden würden“, ohne eine solche Familie „keine Familie
+  außerhalb des Stammbaums zum Verbinden“. `--json` hat bei `person` das Feld `extended` mit der Zahl der Familien
+  (`families`) und Personen (`people`); mit `omit` ausgelassene Personen zählen nicht.
+- **Grenzen:**
+  - `--extended` geht nur mit `--person` („--extended gehört zu --person“);
+  - ohne die Option, oder wenn keine Familie hinzukommt, ist die Datei dieselbe wie ohne sie;
+  - eine andere Forschung übernimmt eine solche Datei mit ihren Hypothesen
+    ([R11.3.1](R11-material-from-the-user.md#R11.3.1)).
+- **Bedienung:** Terminal: `strom export gedcom --person P0001 --extended --for strom --out ~/Desktop/horakovi.ged`.
+  App: Export › **Was exportieren** › **Stammbaum einer Person…** › **Erweitert – auch Personen außerhalb des
+  Stammbaums für weitere Forschung** ([A7.9.7](A7-book-pages-and-export.md#A7.9.7)).
+- **Gilt seit:** Forschung 1.41.0
+
+<!-- zdroj: research:5a92c385, d626a5d1 src/core/extendedcut.ts extendedCut (skupina A: ostrov, jehož otevřená hypotéza spojuje jeho osoby s výřezem, celý), fieldPeople/byFields (jen subject a links variant, ne P… v textu), extendedTrace (NOTE hlavy u kotvy jen linked, traceIsland u osob rodiny, _STROM_EDGE/_STROM_ISLAND jen opts.strom a jen linked, fileName podle režimu, traceOmitted), livingNames (port aplikace) · src/core/edge.ts treeEdges (jen hypotézy state open) · src/gedcom/labels.ts traceHead, traceOpen, traceVersions, traceJoin, traceIsland, traceOmitted (cs/en/de/pl, tree.lang) · src/gedcom/export.ts traceLines (strict → jen NOTE), HEAD SOUR STROM_RESEARCH, untied bez _STROM_TREE · src/commands/output.ts personAsked (extended jen s --person: export.person.alone), writeTreeGed (persons = cut ∪ added, trace jen s rodinami, extended.people bez omit), help export gedcom (--extended, příklad) · assets/lang/cs.json ui.export.person.extended, ui.error.export.person.alone · test/cli/extended-cut.test.ts · dirigent:spec/163 U2 · dirigent:prace/1203-vyzkum-163-u2, 1203-vyzkum-163-u2-opravy › Výsledek (bez volby bajtově shodné, aplikace stopu přečte) -->

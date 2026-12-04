@@ -64,7 +64,7 @@ async function seeded(): Promise<World> {
   await w.ok(["event", "add", "P0003", "RESI", "--date", "1897", "--place", "Lhota", "--house", "16"]); // the house "lhota|16" of the facts
   await w.ok(["event", "add", "P0002", "RESI", "--date", "1899", "--place", "Týnec nad Labem", "--house", "16"]); // the house "L0001 16" of the facts (house add L0001 16: its record)
   // family trees coming back from the Strom app (strom sync): its GEDCOM, its JSON, one taken in already (I0002, to undo)
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", path.join(w.cwd, "family.ged")]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", path.join(w.cwd, "family.ged")]);
   fs.mkdirSync(path.join(w.env.HOME!, "Downloads"), { recursive: true });
   fs.copyFileSync(path.join(w.cwd, "family.ged"), path.join(w.env.HOME!, "Downloads", "family.ged"));
   const research = { id: JSON.parse(fs.readFileSync(path.join(w.cwd, "strom.json"), "utf8")).id };
@@ -204,7 +204,7 @@ async function seeded(): Promise<World> {
   // a godmother's note the Strom app 3.29.0 sent shorter than the research's: a task asks the person (strom sync note) — before any fact cites its original, so no sync queues one to verify
   await w.ok(["event", "add", "P0006", "CHR", "--date", "1872", "--with", "godparent:Anna Lhotová (selka z Lhoty, vdova po sedlákovi)"]);
   const shorter = path.join(w.dir, "kratsi.ged");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", shorter]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", shorter]);
   const cut = fs.readFileSync(shorter, "utf8").replace(/^1 SOUR STROM_RESEARCH\r?\n2 VERS [^\n]*\n/mu, "1 SOUR STROM\n2 VERS 3.29.0\n").replace("selka z Lhoty, vdova po sedlákovi", "selka z Lhoty");
   assert.ok(cut.includes("2 VERS 3.29.0") && !cut.includes("vdova po sedlákovi"), "the app's file with the note cut");
   fs.writeFileSync(shorter, cut);

@@ -65,7 +65,7 @@ test("a stepchild, an adopted and a foster child, one parent's own and the other
   ]);
   // given back so the app reads it: _FREL/_MREL under the child (a stepchild has no PEDI the app reads)
   const out = path.join(w.dir, "app.ged");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", out]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", out]);
   const text = fs.readFileSync(out, "utf8");
   assert.match(text, /0 @F0001@ FAM\n1 HUSB @P0001@\n1 CHIL @P0002@\n2 _FREL Step\n/);
   assert.match(text, /1 CHIL @P0009@\n2 _FREL Step\n2 _MREL Natural\n/);

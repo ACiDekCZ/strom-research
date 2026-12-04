@@ -58,7 +58,7 @@ for (const mode of ["research", "archive"] as const)
     // a source the user transcribed in the app (the research has not read it): from a sync; its task to read it put
     // away, so a scan sent of it gets one
     const exported = path.join(w.dir, "strom.ged");
-    await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", exported]);
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", exported]);
     const synced = fs
       .readFileSync(exported, "utf8")
       .replace(/(1 REFN P0002\r?\n2 TYPE strom-research\r?\n)/, "$11 RESI\n2 DATE 1921\n2 PLAC Lhota\n2 SOUR @X9@\n3 PAGE arch 7\n")
@@ -112,7 +112,7 @@ for (const mode of ["research", "archive"] as const)
       assert.ok(["P0001", "P0002", "P0003"].every((p) => task.subject.includes(p)));
       const brief = (await w.ok(["brief", got.task])).out;
       assert.match(brief, /list: "Sčítání 1921 Lhota" \(automatic, rule: narození v Lhotě 1851–1853; 2 people, 3 more not in the research yet; as sent 2026-11-23\)/u, brief);
-      assert.match(brief, /match each name you read on it to them first/u);
+      assert.match(brief, /match each name you read on it to them first — only a name none of them fits is looked for in the whole tree, strom find "<name>" --type person\)/u, "a name looked up among the people alone (1204)");
       assert.match(brief, /## People concerned[\s\S]*Lhoták2/u, "its people in People concerned");
 
       // the same file sent again to another list: the list it was sent to now, said as added
@@ -167,7 +167,7 @@ for (const mode of ["research", "archive"] as const)
       if (mode === "research") {
         const scanBrief = (await w.ok(["brief", onSource.task!])).out;
         assert.match(scanBrief, new RegExp(`${onSource.media} list: "Sčítání 1921 Lhota" \\(automatic`, "u"), scanBrief);
-        assert.match(scanBrief, /the user sent the scan for the list's people: match each name you read on it to them first/u);
+        assert.match(scanBrief, /the user sent the scan for the list's people: match each name you read on it to them first .* strom find "<name>" --type person\)/u);
       }
     } finally {
       await w.ok(["live", "stop"]);

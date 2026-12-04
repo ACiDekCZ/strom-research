@@ -249,12 +249,21 @@ one before it.
     in outputs** ([S11.3](S11-protecting-living-people.md#S11.3)) and the one rule of who is living, with the birth
     year inferred from the tree too. With **Full details** it leaves no name out and the sentence is missing. Every
     other mode replaces the whole name of a living person with "…".
+  - **From app 3.36.0:** **Print** prints the same protected document as **Save HTML**, never the window with full
+    names. The living are named in the file and in the print by the mode from Settings as in the other text outputs
+    (**Leave out the living** as **Hide names**); "…" stays only where the mode leaves no name. Instead of the
+    sentence on hidden people the document has the line "The output includes 3 living people: Initials + birth
+    year". The report's window with living people has the line "Print and Save HTML: The output includes 3 living
+    people: Initials + birth year · default from Settings". The report's lines come from the protected tree: under
+    **Hide names** without the birth year of the living, under **Leave out the living** without a finding that
+    concerns only living people ([S11.4](S11-protecting-living-people.md#S11.4)).
 - **Controls:** in the report's header **Older reports ▾**, **Print**, **Save HTML**, **Check again…**; on a phone in
   the menu **…**. **Check again…** on a report after an import keeps the scope **What the import added**, with
   **Whole tree** a click away. An import without people of its own (a JSON file into a new tree, for example) is
   checked again as the whole tree.
-- **Since:** app 3.33.0
+- **Since:** app 3.33.0; protected print and names of the living by the mode app 3.36.0
 
+<!-- zdroj: 3.36.0: app:de24f68d src/ui/tree-health-dialog-ui.ts healthReportFile (privacyCountText), printHealthReport (iframe srcdoc), healthPrivacyLineHtml (outputsLine, originSettings) · src/tree-health-file.ts healthLivingReplacements (namedAsLiving, textPrivacyMode; „…“ bez jména) · strings.ts health.outputsLine, privacy.outputCount, outputOmitted (livingHidden odstraněno) · 64a62a22 src/output-privacy.ts OUTPUT_STEPS treeHealth (textNames) · dirigent:spec/151 O2, N12; spec/166 K1.5 -->
 <!-- zdroj: app:988b0f86 src/tree-health.ts keepHealthReports (nová + jedna před ní), sameScope, compareReports, sanitizeHealthReports · src/data.ts storeHealthReport (bez undo) · src/ui/tree-health-ui.ts healthDay (letos bez roku), stored, older (at > 0), olderNote, olderErrors, footStored, footNotStored · src/ui/tree-health-dialog-ui.ts openOlderHealthReports, saveHealthReportHtml (fileName, livingHidden, saved), moreActs · strings.ts health.olderReports, olderRow, olderNone, print, saveHtml, checkAgain, compareLine, compareSame, firstCheck · commit 1b446bf4 · app:4dbf982e src/tree-health-file.ts healthLivingNames (full → [], inferBirthUpperBounds, isLivingPerson), src/ui/tree-health-dialog-ui.ts healthLivingNames(SettingsManager.getOutputPrivacy()) · app:44031fb6 src/ui/tree-health-dialog-ui.ts healthCheckAgain (import s healthScopePeople, jinak tree) · app:33725830 src/ui/tree-health-findings-ui.ts healthAiSetReportRun (report.ai, aiRun, storeHealthReport), strings.ts health.olderRow (zabudované + AI), src/tree-health.ts healthReportDays · ověřeno na app:c10e7295 -->
 
 <a id="A5.1.6"></a>

@@ -82,7 +82,7 @@ test("MyHeritage's e-mails (a residence of EMAIL alone, an address of a label be
     assert.doesNotMatch(resi[0]!.note ?? "", /@/u, "its e-mail not in its note");
     // the research's own tree coming back with another e-mail: added to the contact, nothing taken off
     const out = path.join(w.dir, "back.ged");
-    await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", out]);
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", out]);
     const back = fs.readFileSync(out, "utf8").replace(/(0 @[^@]+@ INDI\r?\n1 NAME Hromoslav[^\n]*\n)/u, "$11 EMAIL hromoslav.ozubec@example.org\n");
     await w.ok(["intake", write(w, "back2.ged", back)]);
     assert.deepEqual(person(w, "Hromoslav").contact, { emails: ["hromoslav@example.org", "hromoslav.ozubec@example.org"] });
@@ -100,7 +100,7 @@ async function man(): Promise<{ w: World; given: () => Promise<string> }> {
   let n = 0;
   const given = async () => {
     const out = path.join(w.dir, `given-${++n}.ged`);
-    await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", out]);
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", out]);
     return fs.readFileSync(out, "utf8");
   };
   return { w, given };
@@ -174,7 +174,7 @@ test("more than three e-mails: another residence for each three; the file valid 
     assert.match(text, /1 RESI\r?\n2 EMAIL a\.ozubec@@example\.org\r?\n2 EMAIL b\.ozubec@@example\.org\r?\n2 EMAIL c\.ozubec@@example\.org\r?\n1 RESI\r?\n2 EMAIL d\.ozubec@@example\.org\r?\n/u);
     assert.deepEqual(await plan(w, write(w, "same.ged", text)), []);
     const out = path.join(w.dir, "standard.ged");
-    await w.ok(["export", "gedcom", "--for", "standard", "--out", out]);
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "standard", "--out", out]);
     const standard = fs.readFileSync(out, "utf8");
     assert.match(standard, /1 RESI\r?\n2 EMAIL a\.ozubec@@example\.org/u, "a literal @ written @@");
     assert.equal(hasGedErrors(validateGedcom(standard, { strict: true })), false, JSON.stringify(validateGedcom(standard, { strict: true }).filter((f) => f.level === "error")));

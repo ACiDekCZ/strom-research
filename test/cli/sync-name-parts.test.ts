@@ -33,7 +33,7 @@ for (const [head, vers] of [["STROM", "1.0"], ["STROM", "3.10.0-beta.7"], ["OTHE
     await w.withTree();
     await w.ok(["person", "add", "Jan /Novák/", "--sex", "M", "--born", "1801"]); // P0001
     const given = path.join(w.dir, "given.ged");
-    await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", given]);
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", given]);
     const file = path.join(w.dir, "back.ged");
     fs.writeFileSync(file, withPeople(fs.readFileSync(given, "utf8"), head, vers));
     const changes = (await w.ok(["sync", file, "--json"])).json.changes as { kind: string; name?: string }[];

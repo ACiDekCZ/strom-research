@@ -30,7 +30,7 @@ async function lhotak(): Promise<{ w: World; ged: string }> {
   await w.ok(["person", "add", "Ludmila /Lhotáková/", "--sex", "F", "--born", "1888"]); // P2
   await w.ok(["event", "add", "P2", "DEAT", "--date", "1960", "--place", "Lhota"]);
   const ged = path.join(w.dir, "strom.ged");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", ged]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", ged]);
   return { w, ged };
 }
 

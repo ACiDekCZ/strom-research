@@ -182,7 +182,7 @@ command only reads: it verifies nothing and writes nothing.
   from the sources and by the method ([R3](R3-verification-and-citation.md), [R10](R10-people-and-hypotheses.md)).
 - **Controls:** terminal: `strom query`, for example `strom query --occupation mlynar --count --by generation`;
   `strom app --person P…` opens the Strom app at the person (an app before 3.21 opens the tree). `strom find` still
-  looks for a word in any text of the research, and its help points to `strom query`. `strom facts …` does nothing:
+  looks for a word in any text of the research ([R1.13](#R1.13)), and its help points to `strom query`. `strom facts …` does nothing:
   it says **"strom facts" is now "strom query" (the same options)** and the whole call with `strom query`.
 - **Since:** research 1.32.0
 
@@ -395,3 +395,49 @@ what a message means. It changes nothing: it explains and gives the exact comman
 - **Since:** research 1.40.0
 
 <!-- zdroj: research:402a0af7, a7318b03, f2180fff, afcbbc2a, 7246cd9b src/commands/start.ts ask, src/core/helpmode.ts, src/commands/delegate.ts (STROM_HELP: zápis a spuštění práce odmítnuto, --dry-run čte, doctor --fix odmítnuto; Claude Code bez nástrojů úprav, Codex read-only; agent.where app jen pokyn; strom ve stavu odmítnutí zápisu) · src/core/doc.ts UNCLEAR_ERRORS (tree.changed-outside, tree.git-damaged, tree.index-leftovers, seal.other-key, tree.history-reverted; ne agent, --json, archiv, systémové chyby) · assets/lang/cs.json ui.ask.* (ui.ask.offer) · strom help ask (97f24e5a) · strom guide ask · CHANGELOG.cs.md výzkumu 1.40.0 „Nápověda Stromu v rozhovoru“ · app:a85c48b3 bez odkazu ask (grep) -->
+
+<a id="R1.13"></a>
+## R1.13 Searching the research: `strom find`
+
+`strom find <text…>` finds words in any text of the research's records (names, notes, stories, transcripts,
+occupations, tasks…) and shows what it found in groups by type. For people's details (how many millers, who lived in
+house no. 12) there is `strom query` ([R1.9](#R1.9)).
+
+- **The query:**
+  - the words of one argument must all be in one record, in any fields; diacritics do not matter;
+  - text in quotes inside an argument ("…", „…“) is found as written, in one field
+    (`strom find '"mill burnt down"' olsinky`);
+  - several arguments are several searches at once (for example old codes of a converted research): each has its own
+    heading and groups, and those that find nothing are listed in the line "nothing found for: …".
+- **Groups** in a fixed order: `person`, `family`, `house`, `source`, `media`, `input`, `hypothesis`, `conflict`,
+  `search`, `task`, `place`, `lesson`, `research`, `recordset`, `repository`, `session`. A group's heading
+  "person · 12".
+  - a row: the record's number, title, the field the text stands in (`name`, `note`, `story`, `transcript`,
+    `occupation`, `what`…) and a snippet around the first match (at most 100 characters);
+  - order in a group: the record whose number is the query, then records with the query in the title (name), then
+    the others in the order of the files. People with the query in any of their names (a variant of the name too)
+    come before people who have it only in their text (a story, a note); the search from the app
+    ([S4.7](S4-research-from-the-app.md#S4.7)) does not order people so;
+  - a house is also found by its municipality; its holders, residents and events are the fields `holder`, `resident`
+    and `timeline` (the house's history), a story the field `story`.
+- **Cut:** a group shows 5 rows and under them "… 7 more: strom find mlynar --type person". With one type
+  (`--type person`) all rows are shown, in pages (`--limit`, `--page`).
+- **Types:** `--type person,house` or `--type` several times (also `--kind`); an unknown type is an error with the list
+  of types.
+- **The research's files:** the end says when the research's files (`inputs/`, `notes/`) have the text too: "12 found
+  in 3 types · also in 2 files: strom grep mlynar"; with nothing found in the records "nothing found in the records ·
+  in 2 files: strom grep …". `strom grep` shows those lines; `--no-files` does not search the files.
+- **`--json`:** `total`, `hits` (number, type, title, snippet, field), `groups` (type and count) and `files` (files and
+  lines, only when there are some); with several arguments also `missing` (what found nothing) and `queries` (each
+  search separately).
+- **Limits:**
+  - it does not search texts the research retracted or replaced (retracted names and notes, older wordings), nor the
+    titles of people (Ing., Jr.); a wholly retracted record is found by `strom find`, not by the search from the app
+    ([S4.7](S4-research-from-the-app.md#S4.7));
+  - the listing is in English (headings, the lines of the cut and the summary).
+- **Controls:** terminal: `strom find "no. 12"`, `strom find mlynar --type person,house`,
+  `strom find "no. 12" "no. 15" mlynar`, `--no-files`, `--json`. App: the field **Search the tree…**
+  ([A9.10](A9-using-the-app.md#A9.10), [S4.7](S4-research-from-the-app.md#S4.7)).
+- **Since:** research 1.41.0 (the search `strom find` without groups is older)
+
+<!-- zdroj: research:f8f65d02, b38a5073 src/commands/analysis.ts find (FIND_SHOWN 5, row: id, label 34, field, snippet; „… N more: … --type“, jeden typ: paginate, souhrn „N found in M types · also in …“, „nothing found in the records · in …“, „nothing found for: …“, --type/--kind, unknown type, --no-files, data total/hits/groups/files, missing/queries) · src/core/find.ts FIND_ORDER, parseQuery (OPEN/CLOSE uvozovky), snippetOf (100), fieldsOf (obec domu), matchQuery (rank: ID, název, ostatní; opts.live jen most), findInFiles · research:912d0525 peopleNamedFirst, namedSo (osoby s dotazem v kterémkoli jménu před textem; most GET /find drží pořadí matchQuery), test/cli/find-people-named.test.ts, CHANGELOG.cs.md 1.41.0 „Nejdřív lidé toho jména“ · src/core/searchtext.ts searchFields (NOT_SEARCHED retractedNames, retractedNotes, edits, noteEdits; tituly osob ne; fieldOf story, timeline, holder, resident) · strom help find · CHANGELOG.cs.md výzkumu 1.41.0 „Hledání seskupené podle typu“ · dirigent:spec/165 U3 · prace/1204-vyzkum-165-find, -n1 -->

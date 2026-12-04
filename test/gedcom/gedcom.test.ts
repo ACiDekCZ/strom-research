@@ -136,7 +136,7 @@ test("export: two files from the same evidence — standard and for Strom; valid
   assert.equal(s1.match(/^1 NOTE/gm)?.length, 1, s1);
   assert.match(s1, /Doklad: původní záznam, primární informace/);
   assert.match(s1, /^1 TEXT Joannes/m, "the words of the record are the source's TEXT (agreed with Strom)");
-  const strict = await w.ok(["export", "gedcom", "--for", "standard", "--out", path.join(w.dir, "strict.ged"), "--json"]);
+  const strict = await w.ok(["export", "gedcom", "--living", "full", "--for", "standard", "--out", path.join(w.dir, "strict.ged"), "--json"]);
   const plain = fs.readFileSync(strict.json.file, "utf8");
   assert.ok(!plain.includes("_WITN"));
   assert.match(plain, /1 ASSO @P0004@\n2 RELA Witness/, "5.5.1: associations on the individual");
@@ -147,10 +147,10 @@ test("export: two files from the same evidence — standard and for Strom; valid
   assert.equal((await w.ok(["gedcom", "validate", strict.json.file, "--for", "standard"])).code, 0);
   assert.equal(plain, fs.readFileSync(path.join(w.cwd, "output", "tree.ged"), "utf8").replace(/^1 DATE .*$/m, plain.match(/^1 DATE .*$/m)![0]), "output/tree.ged is the standard one");
   // --out alone: the standard file (spec 151: a file going out, strom export gedcom --living --out <file>); --for both refused
-  const alone = await w.ok(["export", "gedcom", "--out", path.join(w.dir, "x.ged"), "--json"]);
+  const alone = await w.ok(["export", "gedcom", "--living", "full", "--out", path.join(w.dir, "x.ged"), "--json"]);
   assert.equal(alone.json.files.length, 1);
   assert.equal(alone.json.files[0].for, "standard");
-  assert.equal((await w.run(["export", "gedcom", "--out", path.join(w.dir, "y.ged"), "--for", "both"])).code, 2, "--out writes one file");
+  assert.equal((await w.run(["export", "gedcom", "--living", "full", "--out", path.join(w.dir, "y.ged"), "--for", "both"])).code, 2, "--out writes one file");
   w.cleanup();
 });
 
@@ -261,12 +261,12 @@ test("how sure a fact is: _STROM_STATUS for an app that shows it (its beta at on
   await w.ok(["lang", "cs"]);
   await w.ok(["person", "add", "Anna /Dvořáková/", "--sex", "F", "--born", "1888"]);
   const out = path.join(w.dir, "s.ged");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", out]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", out]);
   let t = fs.readFileSync(out, "utf8");
   assert.match(t, /1 BIRT\r?\n2 DATE 1888\r?\n2 NOTE Vodítko — nedoloženo záznamem\./, "stromapp.info: the note, until it reads the tag");
   assert.doesNotMatch(t, /_STROM_STATUS/);
   await w.ok(["config", "set", "strom.app.url", "https://beta.stromapp.info/run/"]);
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", out]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", out]);
   t = fs.readFileSync(out, "utf8");
   assert.match(t, /1 BIRT\r?\n2 DATE 1888\r?\n2 _STROM_STATUS lead/);
   assert.doesNotMatch(t, /Vodítko/, "no note among the user's");
@@ -392,14 +392,14 @@ test("the Strom app 3.10.0 reads the titles of a name: NPFX/GIVN/SURN/NSFX from 
   assert.ok((BRIDGE_FEATURES as readonly string[]).includes("person.titles"), "the bridge says it");
   const out = path.join(w.dir, "s.ged");
   for (const [version, spelled] of [["3.9.0", false], ["3.10.0", true]] as const) {
-    await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", out], { env: { STROM_APP_VERSION: version } });
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", out], { env: { STROM_APP_VERSION: version } });
     const t = fs.readFileSync(out, "utf8");
     assert.match(t, /\n1 NAME Ing\. Jan \/Novák\/ ml\.\r?\n/, version);
     assert.equal(/\n2 NPFX Ing\.\r?\n2 GIVN Jan\r?\n2 SURN Novák\r?\n2 NSFX ml\.\r?\n/.test(t), spelled, version);
     assert.match(t, /\n1 NAME Marie \/Nováková\/\r?\n1 SEX F/, "a name without a title: one line, as ever");
     assert.deepEqual(validateGedcom(t).filter((f) => f.level === "error"), []);
   }
-  await w.ok(["export", "gedcom", "--for", "standard", "--out", out]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "standard", "--out", out]);
   const std = fs.readFileSync(out, "utf8");
   assert.match(std, /\n1 NAME Ing\. Jan \/Novák\/ ml\.\r?\n2 NPFX Ing\.\r?\n2 GIVN Jan\r?\n2 SURN Novák\r?\n2 NSFX ml\.\r?\n/, "any program: GEDCOM 5.5.1's own tags");
   assert.deepEqual(validateGedcom(std, { strict: true }).filter((f) => f.level === "error"), []);
@@ -520,7 +520,7 @@ test("the word for a house number only before numbers alone: a street with its n
     await w.ok(["event", "add", "P1", "RESI", "--date", "1890", "--place", "Lhota", "--house", "Dlouhá 12"]);
     await w.ok(["event", "add", "P1", "DEAT", "--date", "1900", "--place", "Lhota", "--house", "Ringstraße 5"]);
     const ged = path.join(w.dir, "strom.ged");
-    await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", ged]);
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", ged]);
     const t = fs.readFileSync(ged, "utf8");
     const addr = (t.match(/^2 ADDR .+$/gm) ?? []).sort();
     assert.deepEqual(addr, ["2 ADDR Dlouhá 12", "2 ADDR Ringstraße 5", "2 ADDR čp. 12", "2 ADDR čp. 13a", "2 ADDR čp. 14/2"]);

@@ -6,6 +6,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import { createHash } from "node:crypto";
 import type { Context } from "../cli/context.ts";
 import { UsageError } from "../core/errors.ts";
 import { requireAgentCli, requireClaudeLogin } from "../core/agentcli.ts";
@@ -102,20 +103,28 @@ export const READER_ROOM_KEEP_MS = 2 * 24 * 3600_000;
 let roomsSwept = false;
 
 /**
- * A reader's own folder beside the desk (`<shared>/cache/readers/<name>`: its settings, its room), made empty. The
+ * A reader's own folder beside the desk (`<shared>/cache/readers/<research>-<name>`: its settings, its room), made
+ * empty. The readers' cache is the computer's, a reading's name (its day, document, images, reader) only its research's:
+ * the folder carries the research too (the hash of its folder) — two researches reading the same at once never clear
+ * each other's (found in CI 2 Dec 2026: "two readings of two researches at once", reader-settings.json gone). The
  * first in a process clears the folders of readers that ended long ago (sweepReaderRooms: found 18 Nov 2026, ~3900 of
  * them never cleared); each is cleared as its reader ends (leaveReaderRoom).
  */
-export function readerRoomDir(shared: string, name: string): string {
+export function readerRoomDir(shared: string, root: string, name: string): string {
   const work = path.join(shared, "cache", "readers");
   if (!roomsSwept) {
     roomsSwept = true;
     sweepReaderRooms(work);
   }
-  const own = path.join(work, name);
+  const own = path.join(work, `${researchKey(root)}-${name}`);
   fs.rmSync(own, { recursive: true, force: true });
   fs.mkdirSync(own, { recursive: true });
   return own;
+}
+
+/** A research among the readers of the computer: the hash of its folder, short (a folder name stays short on Windows). */
+export function researchKey(root: string): string {
+  return createHash("sha256").update(path.resolve(root)).digest("hex").slice(0, 10);
 }
 
 /**
@@ -305,7 +314,7 @@ export function readers(ctx: Context, tree: Tree, shared: string, kind: string, 
   };
   const readIn = async (name: string, views: string[], title: string, prompt: (report: string) => string, more: ReadMore = {}) => {
     const report = path.join(reportsDir, `${stem}-${name}.md`);
-    const own = readerRoomDir(shared, `${stem}-${name}`);
+    const own = readerRoomDir(shared, tree.root, `${stem}-${name}`);
     const settingsFile = path.join(own, "reader-settings.json");
     fs.writeFileSync(settingsFile, JSON.stringify(readerSettings(views, report, permissionPath), null, 2));
     // the strom, agent and model that read, kept with the report (a later check of strom's knows them)
@@ -453,7 +462,7 @@ function serviceReaders(ctx: Context, tree: Tree, shared: string, kind: string, 
   const failed: string[] = [];
   const read: Readers["read"] = async (name, views, title, _prompt, more = {}) => {
     const report = path.join(reportsDir, `${stem}-${name}.md`);
-    const work = readerRoomDir(shared, `${stem}-${name}`);
+    const work = readerRoomDir(shared, tree.root, `${stem}-${name}`);
     fs.writeFileSync(report, more.head ?? `# ${title}\nStrom: ${VERSION}\nReader: ${p.id} (service)\n\n`);
     const pages: DocPageView[] = more.doc?.pages ?? views.map((v, i) => ({ n: i + 1, view: v }));
     const startedAt = Date.now();

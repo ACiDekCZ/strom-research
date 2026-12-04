@@ -28,7 +28,7 @@ async function woman(): Promise<{ w: World; given: () => Promise<string> }> {
   let n = 0;
   const given = async () => {
     const out = path.join(w.dir, `given-${++n}.ged`);
-    await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", out]);
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", out]);
     return fs.readFileSync(out, "utf8");
   };
   return { w, given };
@@ -169,7 +169,7 @@ test("a person of a married name alone: the app's first surname; the birth surna
   await w.ok(["person", "add", "Marie /Nováková/", "--sex", "F"]);
   await w.ok(["name", "add", "P0001", "Marie /Nováková/", "--kind", "married"]);
   const out = path.join(w.dir, "given.ged");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", out]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", out]);
   const text = fs.readFileSync(out, "utf8");
   assert.match(text, /\n1 NAME Marie \/Nováková\/\r?\n2 TYPE married\r?\n/, "the one name, first");
   // the app took it as its surname and sends it back so (no TYPE): nothing
@@ -181,7 +181,7 @@ test("a person of a married name alone: the app's first surname; the birth surna
   const shown = (await w.ok(["person", "show", "P0001", "--json"])).json.person as { names: Name[] };
   assert.deepEqual(shown.names.map((n) => [n.surname, n.kind ?? ""]), [["Nováková", "married"], ["Dvořáková", ""]]);
   const again = path.join(w.dir, "again.ged");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", again]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", again]);
   assert.match(fs.readFileSync(again, "utf8"), /\n1 NAME Marie \/Dvořáková\/\r?\n(?:[2-9] .*\r?\n)*1 NAME Marie \/Nováková\/\r?\n2 TYPE married\r?\n/, "the birth name first, the married one after it");
   assert.deepEqual(await plan(w, again), [], "sent back: nothing new");
   w.cleanup();

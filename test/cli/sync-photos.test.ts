@@ -28,7 +28,7 @@ async function world(): Promise<{ w: World; given: string }> {
   await w.ok(["family", "add", "--partner", "P1", "--partner", "P2"]); // F1
   await w.ok(["event", "add", "F1", "MARR", "--date", "1915", "--place", "Lhota"]);
   const given = path.join(w.dir, "given.ged");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", given]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", given]);
   return { w, given };
 }
 
@@ -91,7 +91,7 @@ async function sent(w: World, file: string): Promise<{ plan: unknown[]; applied:
 /** The Strom file the app gets back: no picture of the app's in it (the research's own excerpts aside). */
 async function back(w: World): Promise<string> {
   const file = path.join(w.dir, `back-${Math.random().toString(36).slice(2)}.ged`);
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "all", "--out", file], { env: { STROM_APP_URL: "https://beta.stromapp.info/run/" } });
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "all", "--out", file], { env: { STROM_APP_URL: "https://beta.stromapp.info/run/" } });
   return fs.readFileSync(file, "utf8");
 }
 

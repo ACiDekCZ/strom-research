@@ -51,7 +51,7 @@ async function world(state: "research" | "archive" | "waiting" = "research"): Pr
   if (state === "archive") await w.ok(["mode", "archive"], { tty: true, answers: ["a"] });
   if (state === "waiting") noAgent(w);
   const given = path.join(w.dir, "given.ged");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", given]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", given]);
   return { w, given };
 }
 

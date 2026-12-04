@@ -52,6 +52,7 @@ import { branchJoined, kinship, mainPerson } from "../core/kin.ts";
 import { hypothesisPeople } from "../core/directions.ts";
 import * as git from "../core/git.ts";
 import { treeEdges, type Edge, type Island } from "../core/edge.ts";
+import type { TracePerson } from "../core/extendedcut.ts";
 import type { TableMarks, TableWait } from "../core/tablemarks.ts";
 import { readersOf } from "../core/review.ts";
 import { confirmedOn, factMark, markOf, nameMark } from "../core/readers.ts";
@@ -148,6 +149,12 @@ export interface ExportOptions {
    * them beside it (2 _DRAFT under _STORY): the approved one stays the story until they decide.
    */
   storyDrafts?: boolean;
+  /**
+   * The research's trace of an extended person's family tree (spec 163 U2, core/extendedcut.ts), per person: the
+   * notes (any program) and, in the Strom profile, the marks of the joins (_STROM_EDGE, _STROM_ISLAND) — nothing else
+   * of the research's work. The file is tied to nothing of the research (untied).
+   */
+  trace?: Map<string, TracePerson>;
   /**
    * For a Strom app that reads titles (APP_READS_TITLES): a name with a title spells its parts out under its NAME line
    * (NPFX, GIVN, SURN, NSFX). The line says the title for every reader; the standard file always spells them out.
@@ -740,6 +747,8 @@ export function exportGedcom(tree: Tree, opts: ExportOptions = {}): ExportResult
     story(p.story);
     for (const m of media?.persons.get(p.id) ?? []) appObje(1, m, "person");
     if (opts.research && opts.for === "strom") known(p);
+    const tr = opts.trace?.get(p.id);
+    if (tr) traceLines(tr);
     if (ends) {
       const e = ends.edges.get(p.id);
       if (e) edge(e);
@@ -1472,6 +1481,31 @@ export function exportGedcom(tree: Tree, opts: ExportOptions = {}): ExportResult
     w.line(2, "STAT", t.phase);
     if (t.sent) w.line(2, "_SENT", asOfNow(new Date(t.sent)));
     w.line(2, "_PRIO", String(t.priority));
+  }
+
+  /** The research's trace of an extended cut (opts.trace): the notes, and the Strom app's marks of the joins in its profile. */
+  function traceLines(t: TracePerson): void {
+    for (const n of t.notes) w.text(1, "NOTE", n);
+    if (strict) return;
+    if (t.edge) {
+      w.line(1, "_STROM_EDGE", t.edge.missing);
+      w.line(2, "_SCOPE", t.edge.scope);
+      for (const h of t.edge.hypos) {
+        w.line(2, "_HYPO", h.id);
+        for (const j of h.joins) {
+          w.line(3, "_JOIN", j.person);
+          for (const v of j.variants ?? []) w.line(4, "_VAR", v);
+        }
+      }
+    }
+    if (t.island) {
+      w.line(1, "_STROM_ISLAND", String(t.island.size));
+      for (const h of t.island.hypos) {
+        w.line(2, "_HYPO", h.id);
+        for (const j of h.joins) w.line(3, "_JOIN", j);
+        for (const v of h.variants ?? []) w.line(3, "_VAR", v);
+      }
+    }
   }
 
   function island(i: Island): void {

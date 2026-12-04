@@ -31,7 +31,7 @@ async function world(): Promise<{ w: World; given: string }> {
   await w.ok(["family", "add", "--partner", "P1", "--partner", "P2", "--child", "P3"]); // F1
   noAgent(w);
   const file = path.join(w.dir, "given.ged");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", file]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", file]);
   return { w, given: fs.readFileSync(file, "utf8") };
 }
 

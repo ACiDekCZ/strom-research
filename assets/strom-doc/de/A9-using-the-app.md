@@ -3,7 +3,7 @@
 
 Wo in der Strom-App was ist, wie die Bedienelemente heißen und was dem Menschen bleibt. Es gilt gleich für den
 Menschen, für einen Bildschirmleser und für einen Agenten, der die Seite mit den Werkzeugen des Browsers liest.
-Beschreibt die Strom-App 3.25.0 und die Forschung 1.29.0.
+Beschreibt die Strom-App 3.25.0 und die Forschung 1.29.0; die Suche im Stammbaum ([A9.10](#A9.10)) die App 3.36.0 und die Forschung 1.41.0.
 
 <!-- zdroj: dirigent:spec/063-computer-use-usnadnit K1.1, K1.3, K1.4, K1.5 · test/vysledek-063-pruzkum.md kolo 2 (A1–A7) · app:CHANGELOG.cs.md 3.25.0 -->
 
@@ -15,7 +15,7 @@ der Person; was den ganzen Stammbaum betrifft, steht in der Leiste und im Menü 
 
 | Aufgabe | Wo in der App | Regel |
 |---|---|---|
-| eine Person finden | Feld **Person suchen...** in der Leiste | [A4.8](A4-surnames-and-families.md#A4.8) |
+| eine Person oder irgendetwas im Stammbaum finden | Feld **Im Stammbaum suchen…** in der Leiste (bis App 3.35.0 **Person suchen...**) | [A9.10](#A9.10), [A4.8](A4-surnames-and-families.md#A4.8) |
 | Menü der Person | Klick auf die Personenkarte oder Enter auf der Karte; auf einem Touch-Gerät öffnet langes Drücken der Karte ein Blatt von unten mit denselben Aktionen; im Ansichtsmodus das Lesedetail der Person | [A6.1](A6-views.md#A6.1), [A9.9.1](#A9.9.1) |
 | Was die Forschung über die Person weiß | Menü der Person → **Forschung → Was die Forschung weiß** | [S3.2](S3-what-the-research-knows.md#S3.2) |
 | Quellen der Person | Menü der Person → **Quellen** | [A3.6](A3-evidence-in-the-app.md#A3.6) |
@@ -45,9 +45,9 @@ der Person; was den ganzen Stammbaum betrifft, steht in der Leiste und im Menü 
   - die App verbindet sich mit der Forschung über einen Link aus dem Terminal, `strom app`
     ([S1.2](S1-connecting-app-and-research.md#S1.2)).
 - **Bedienung:** wie in der Tabelle.
-- **Gilt seit:** App 3.25.0 (Übersicht; jeder Ort gilt seit der Version in seiner Regel)
+- **Gilt seit:** App 3.25.0 (Übersicht; jeder Ort gilt seit der Version in seiner Regel); 3.36.0: Feld **Im Stammbaum suchen…**
 
-<!-- zdroj: app:index.html search input (search.placeholder) · src/renderer.ts card.onclick → UI.showContextMenu, klávesy Enter/Space · src/ui/bottom-sheet.ts (dlouhý stisk, menu.sectionView) · SPEC.md Long-press → bottom sheet · strings.ts search.placeholder, mobileMenu.more, menu.sectionView, map.tilesNotice, map.tilesNoticeOk, research.stop · cesty z pravidel A3.1, A3.6, A6, A6.5.2, A11 (od 3.30.0, index.html #actions-lists-row, bottom-sheet.ts sheet-lists), A12 (od 3.30.0, app:88859da2 person-modal.ts, 9a47896e relationships-panel.ts; tlačítka otočení fotky přesunuta do editoru), S1.4, S2.2, S3.2, S4.1, S4.4, A1.7 · okna: A6.8, S4.1.6 (app:4b1373a7 src/windows/window-controls.ts) · dolní lišta a Celá obrazovka: A9.5 (app:4b1373a7, commit bb5e4d12) · akce, která trvá: A9.7 (app:2d01dffd src/ui/busy.ts) · režim prohlížení: A9.9 (app:37a1d381 src/ui/browse-mode-ui.ts, src/ui/person-read-ui.ts) -->
+<!-- zdroj: app:index.html search input (search.placeholder; od 3.36.0 app:cc8fc500 src/ui/search.ts search.placeholderTree) · src/renderer.ts card.onclick → UI.showContextMenu, klávesy Enter/Space · src/ui/bottom-sheet.ts (dlouhý stisk, menu.sectionView) · SPEC.md Long-press → bottom sheet · strings.ts search.placeholder, mobileMenu.more, menu.sectionView, map.tilesNotice, map.tilesNoticeOk, research.stop · cesty z pravidel A3.1, A3.6, A6, A6.5.2, A11 (od 3.30.0, index.html #actions-lists-row, bottom-sheet.ts sheet-lists), A12 (od 3.30.0, app:88859da2 person-modal.ts, 9a47896e relationships-panel.ts; tlačítka otočení fotky přesunuta do editoru), S1.4, S2.2, S3.2, S4.1, S4.4, A1.7 · okna: A6.8, S4.1.6 (app:4b1373a7 src/windows/window-controls.ts) · dolní lišta a Celá obrazovka: A9.5 (app:4b1373a7, commit bb5e4d12) · akce, která trvá: A9.7 (app:2d01dffd src/ui/busy.ts) · režim prohlížení: A9.9 (app:37a1d381 src/ui/browse-mode-ui.ts, src/ui/person-read-ui.ts) -->
 
 <a id="A9.2"></a>
 ## A9.2 Bedienelemente haben einen lesbaren Namen
@@ -369,7 +369,7 @@ Die Tasten des Hauptfensters der App am Computer. Auf dem Mac gilt ⌘ statt Str
 |---|---|---|---|
 | Esc | schließt den obersten Dialog oder das oberste Menü | überall | – |
 | Alt+← / Alt+→ | vorige / nächste zentrale Person | außerhalb der Tabelle; in der Tabelle Sprünge über Namen | [A6.7.16](A6-views.md#A6.7.16) |
-| Strg+F, / | Cursor in **Person suchen...** | / nur außerhalb eines Textfelds | [A4.8](A4-surnames-and-families.md#A4.8) |
+| Strg+F, / | Cursor in **Im Stammbaum suchen…** (bis App 3.35.0 **Person suchen...**) | / nur außerhalb eines Textfelds | [A9.10](#A9.10) |
 | Strg+S | **In Datei speichern** | nicht bei einem gesperrten Stammbaum und in einer Kopie nur zum Lesen | [S8](S8-where-the-data-are.md) |
 | Strg+Z; Strg+Umschalt+Z oder Strg+Y | **Rückgängig**; **Wiederholen** | außerhalb eines Textfelds | – |
 | Entf, Rücktaste | die zentrale Person löschen (nach Bestätigung) | Familie und Nachkommen, außerhalb eines Textfelds; nicht bei einer gesperrten Person und in einem Stammbaum nur zum Lesen | – |
@@ -387,8 +387,9 @@ Die Tasten des Hauptfensters der App am Computer. Auf dem Mac gilt ⌘ statt Str
     [A11](A11-lists-of-people.md)).
 - **Bedienung:** die Tastatur; die App hat keine Übersicht der Tasten, der Tooltip von ⌂ nennt seine Taste.
 - **Gilt seit:** App 3.30.0 (die Übersicht; jede Taste gilt seit der Version in ihrer Regel, H und ⌘1 / Strg+1 seit
-  3.30.0)
+  3.30.0); 3.36.0: Strg+F und / in das Feld **Im Stammbaum suchen…**
 
+<!-- zdroj: 3.36.0: app:cc8fc500 src/ui/misc.ts:1551, :1589 (toolbarSearchPicker), strings.ts search.placeholderTree, shortcutAriaTree -->
 <!-- zdroj: app:401eaca4 src/ui/misc.ts keydown (Esc a dialogStack; dialog otevřený → return; Alt+←/→ goBack/goForward, v Tabulce ne; Ctrl/⌘+F a „/“ toolbarSearchPicker.focusInput; ⌘S / Ctrl+S saveTreeCopy, ne isViewMode/isLocked; defaultFocusKey H a mod1 + defaultFocusKeyHeld; typing → return; Ctrl/⌘+Z, Shift+Z, Y; Delete/Backspace confirmDelete jen family/descendants, ne isReadOnly, ne isPersonLocked; + = − 0 ZoomPan) · app:b6df0770 spec 111 §6, §8 (přehled v aplikaci ne) · 3.33.0: app:33079eb9 src/ui/misc.ts Delete/Backspace isBrowse → guardEdit, performUndo, performRedo guardEdit -->
 
 <a id="A9.9"></a>
@@ -426,7 +427,14 @@ einfachere Ansicht; Lebende schützt in Ausgaben der Schutz lebender Personen ([
     **Wiederholen** geschrieben, und nach **Bearbeiten** lässt sich rückgängig machen, was davor war.
 - **Bedienung:** siehe [A9.9.2](#A9.9.2); eine Datei, die sich von selbst im Modus öffnet: [A9.9.3](#A9.9.3).
 - **Gilt seit:** App 3.33.0
+- **Ab App 3.36.0:** der Ansichtsmodus zeigt die Verlässlichkeit der Angaben. Die Karten haben das Zeichen des
+  Stands der Angaben (auch im Druck), und seine Worte stehen im Namen der Karte für einen Bildschirmleser; der Tipp zum
+  Stand liest sich ohne die Aktionen der Forschung. Die Zeichen des Schlosses, der Signale und des Agenten bleiben
+  ausgeblendet. Die Marken der Verlässlichkeit bleiben in **Quellen** einer Person und in einer Quelle
+  ([A9.9.1](#A9.9.1)), der ★ und die Verlässlichkeit auch bei den Quellen der Personenseite
+  ([A7.6](A7-book-pages-and-export.md#A7.6)).
 
+<!-- zdroj 3.36.0: app:e6a827c5 src/renderer.ts (značka stavu v režimu prohlížení, aria), index.html (tisk), src/ui/status-tip.ts (bez akcí výzkumu), src/ui/person-sources-ui.ts, src/ui/sources.ts (štítky spolehlivosti) · dirigent:spec/166 C11 -->
 <!-- zdroj: app:37a1d381 src/ui/browse-mode-ui.ts (guardEdit, noticeBrowseBlocked NOTICE_GAP_MS 5000, syncBrowseState body.browse-mode), src/data.ts isBrowse, isReadOnly (isFrozen || isBrowse), beginMutation odmítá, saveData a sledování výzkumu přes isFrozen; index.html body.browse-mode (edit-only, toolbar-buttons, research-menu-wrap, add-btn, rel-link-icon, lock-icon, card-status-mark, card-signal*, card-agent*, card-done, bottom-bar-fab) · 33079eb9 klávesy a upuštění (misc.ts keydown guardEdit, research-ui.ts initFileDrop) · 1781fd61 src/layout/pipeline/placeholders.ts (bez „?“ kromě fokusu a „?“ s vybraným dítětem), renderer.ts (velikost karet beze změny) · ae207f3a tree-health-dialog-ui.ts (guardEdit check), tree-overview.ts BROWSE_HIDDEN focus, quality · 9f7f3641 src/ui/browse-screens-ui.ts (beforeprint view-mode-print) · tree-management.ts updateTreeSwitcher (jen stromy) · strings.ts viewMode.blocked, viewMode.edit, viewMode.browseDesc · CHANGELOG.cs.md 3.33.0 „Darovat rodokmen a Prohlížení“ · dirigent:spec/153 K1.1–K1.5 -->
 
 <a id="A9.9.1"></a>
@@ -456,7 +464,11 @@ An der Stelle des Bearbeitens steht, was sich lesen lässt.
   **Wiederholen**, **Stammbaum:**, Forschung und Import ([A9.5](#A9.5)).
 - **Bedienung:** wie in der Tabelle.
 - **Gilt seit:** App 3.33.0
+- **Ab App 3.36.0:** **Quellen** einer Person und der Quellenbetrachter haben die Marken der Verlässlichkeit auch im
+  Ansichtsmodus ([A9.9](#A9.9)). Das Lesedetail der Person hat die Partner in der Reihenfolge der Ehen, Kinder und
+  Geschwister nach der Geburt ([A6.1.7](A6-views.md#A6.1.7)).
 
+<!-- zdroj 3.36.0: app:e6a827c5 · app:57e4ae9d src/ui/person-read-ui.ts (partnersInMarriageOrder, inBirthOrder) · dirigent:spec/166 C11, N5, C17 -->
 <!-- zdroj: app:a39839fe src/ui/person-read-ui.ts (showPersonReadDetail, personReadHeadHtml, storyLead STORY_LEAD_MAX 220, familyHtml, detailAsSheet MQ_MOBILE/MQ_PHONE_LANDSCAPE), src/ui/context-menu.ts getPersonMenuActions větev isBrowse (focus, story, sources, materials, relationship, research-knows, inPlace, rodRows), showContextMenu → showPersonReadDetail, bottom-sheet.ts showPersonBottomSheet(read), keyboard-access.ts, fan-view.ts · 73ab67d1 src/person-page.ts ctx.browse (bez differs, waiting, health, researchItems), person-page-ui.ts (Darovat ve vlastní aplikaci) · 73ab67d1, dbc7bdbe src/ui/sources.ts, person-sources-ui.ts (bez Najít pramen, štítků spolehlivosti, citační lišty), čtečka vyprávění bez schválení a porovnání · 37371241 src/ui/person-research-ui.ts (bez akcí), research-actions-ui.ts, research-ui.ts (sledování běží, bez live-panel), index.html #actions-browse-follow, viewMode.follows · ae207f3a + e8557654 src/ui/table-view/table-columns.ts checkColumn (checks, rel, *Comp), columnKept, table-ui.ts (bez Úplnosti, Pokrytí, uložení pravidla; úprava řádku → detail) · 9f7f3641 tree-management.ts syncBrowseActionsMenu (Výročí · Seznamy · Materiály · Prameny) · 2a20cbd5 isSourcesMenuOffered (i soubor v režimu, vw-file-row) · 42682773 sources.ts sourcesReadOnly (isReadOnly: bez tužky, koše, Přidat pramen, obrázků z výzkumu, řádku rozdělení), showAddSourceModal/showEditSourceModal canEditSources, index.html body.browse-mode #research-menu-row, #actions-tree-wrap, #actions-export-reminder; houses-ui.ts, materials-window.ts, map-ui.ts, story-compare-ui.ts · index.html #vw-empty viewMode.empty, body.browse-mode #settings-modal (research-edge-settings, view-links-settings, history-*, settings-group-research-live, -follow, settings-experiments, merge-rules-row, encryption-toggle, audit-log-toggle, suggest-duplicates-toggle) · 539a937f + 8d026704 bottom-sheet.ts showMoreMenuSheet (browse, readTree, sheet-stats, sheet-browse-follow) · strings.ts viewMode.readMore, personPage.menu, contextMenu.*, treeOverview sekce focus, quality, table skupiny checks, rel · dirigent:spec/153 K1.1–K1.4 -->
 
 <a id="A9.9.2"></a>
@@ -521,3 +533,124 @@ Die App im Geschenk ([A7.9](A7-book-pages-and-export.md#A7.9)) öffnet sich imme
 - **Gilt seit:** App 3.33.0
 
 <!-- zdroj: app:37a1d381 src/types.ts EmbeddedDataEnvelope.viewMode, src/data.ts handleEmbeddedData browseFromFile, importAllEmbeddedTrees keepBrowse · 539a937f src/export.ts buildFocusAppBlob (viewMode: true vždy), exportApp, exportFocusAsApp, exportAllAsApp viewMode · src/ui/encryption-ui.ts setupExportViewMode (jen html a ne quick, vždy aria-checked false), readExportViewMode · src/ui/import-export.ts · src/ui/gift-tree-ui.ts review.appBrowse (část app) · src/ui/share-ui.ts syncShareWelcomeBrowse · src/ui/app-mode.ts initViewMode (isBrowseFromFile → bez showViewModeBanner), stayWithFile (showExistingExportDialog), importAsNew · src/ui/browse-mode-ui.ts leaveBrowse, saveBrowseFileHere, showBrowseEditHint · index.html body.browse-mode.browse-file (#unsaved-copy-indicator, #file-link-indicator) · 2a20cbd5 tree-management.ts isSourcesMenuOffered + vw-file-row (Prameny i v souboru), bottom-sheet.ts showMoreMenuSheet sheet-stats (viewMode && browse), index.html body.view-mode.browse-file .vw-file-row · strings.ts viewMode.exportSwitch, exportHint, localOnly, offToastLocal, saveHere, goOnline, banner, share.welcomeBrowse, welcomeEdit, welcomeView, giftTree.review.appBrowse, viewMode.existingTitle · dirigent:spec/153 K2.1, K2.3 -->
+
+<a id="A9.10"></a>
+## A9.10 Suche im Stammbaum
+
+Das Feld **Im Stammbaum suchen…** in der Leiste (in einer schmalen Leiste **Suchen…**) sucht in allem, was der
+Stammbaum hat, und zeigt das Gefundene unter dem Feld in Gruppen nach Typ. Personen sucht es wie bisher nach dem
+Namen ([A4.8](A4-surnames-and-families.md#A4.8)); die Personenauswahl in Dialogen bleibt **Person suchen…**.
+
+- **Ein leeres Feld** zeigt „Sucht in Personen, Erzählungen, Notizen, Häusern, Quellen…“, die Zeile „Mehrere Wörter
+  = alle. "Wortfolge" in Anführungszeichen.“ und die Liste der Personen wie bisher.
+- **Die Gruppen** kommen immer in dieser Reihenfolge; eine leere Gruppe erscheint nicht:
+
+  | Gruppe | Was sie durchsucht |
+  |---|---|
+  | **Personen** | Namen (auch Name und Nachname nach der Heirat, weitere Formen des Namens und des Nachnamens), Geburt und Tod (Datum, Ort, Adresse), Todesursache, Haus, offene Frage, REFN, Beruf, Ereignisse (eigener Titel, Datum, Ort, Wert), Ehen (Datum und Ort), die Rolle als Pate oder Zeuge bei einem fremden Ereignis und die Leute bei eigenen Ereignissen; keine Platzhalter |
+  | **Häuser** | Titel, Name, Nummern (auch eine ältere Nummer eines verbundenen Hauses) und „Gemeinde Nummer“, wie die Suche nach Häusern ([S10](S10-houses.md)) |
+  | **Erzählungen** | Titel und Text der Erzählung einer Person oder eines Paares |
+  | **Notizen** | Notizen einer Person, von Ereignissen (nicht Berufen), eines Paares und seiner Ereignisse und die Anmerkung des Autors einer Erzählung |
+  | **Paare** | Ort von Beginn und Ende, Adresse, beide Partner und die Ereignisse des Paares |
+  | **Quellen** | Titel, Archiv, Signatur, Folio, Link, Notiz, Abschrift, Lesung, Text und Autor aus GEDCOM und die Beschriftungen von Ausschnitten |
+  | **Materialien** | Titel, Dateiname und Beschreibung; keine entfernten |
+  | **Hypothesen und Widersprüche** | die Forschung im Stammbaum: Hypothesen (Titel, Notiz, Entscheidung, Titel der Varianten, Nummer H…), Widersprüche (Titel, Werte, Entscheidung, Nummer X…), durchsucht und wartend |
+  | **Orte** | Namen und weitere Namen eines Ortes, Grund, was fehlt, nicht gefundene Orte und Titel der Quelle |
+  | **Linien und Listen** | Linien der Forschung und Personenlisten nach Namen |
+  | **In der Forschung** | Datensätze der Forschung über die Brücke ([S4.7](S4-research-from-the-app.md#S4.7)) |
+
+- **Die Anfrage:**
+  - Groß- und Kleinschreibung und Diakritik zählen nicht; ß = ss, ł = l, đ = d, ø = o, æ = ae, œ = oe;
+  - Wörter trennen Leerzeichen, Komma und Semikolon; mehrere Wörter = alle müssen in einem Objekt stehen, in
+    beliebigen Feldern;
+  - eine Wortfolge in Anführungszeichen ("…", „…“, “…”) muss ganz in einem Feld stehen; nicht geschlossene
+    Anführungszeichen gelten bis zum Ende der Anfrage;
+  - die Nummer einer Person, Hypothese oder eines Widerspruchs findet das Objekt nach Nummer und als Text: P12 ist
+    dasselbe wie P0012 (ebenso H…, X…);
+  - Personen werden ab dem ersten Zeichen nach [A4.8](A4-surnames-and-families.md#A4.8) gesucht, Häuser ab drei
+    Zeichen. Die übrigen Typen erst, wenn die Anfrage ein Wort aus mindestens drei Buchstaben oder Ziffern, eine
+    Wortfolge in Anführungszeichen oder eine Nummer P…, H… oder X… hat; bis dahin steht unter den Personen „Weitere
+    Typen ab 3 Zeichen“.
+- **Personen:** zuerst die nach dem Namen gefundenen Personen, wie [A4.8](A4-surnames-and-families.md#A4.8) sie
+  sortiert; danach folgen Personen, die die Anfrage nur in anderen Feldern findet, mit Feld und Ausschnitt. Wenn der
+  Stammbaum bearbeitbar ist, haben sie **Bearbeiten ›**.
+- **Reihenfolge in einer Gruppe:** zuerst die nach Nummer gefundenen, dann danach, wie viele Wörter der Anfrage im
+  Titel (Namen) stehen, dann alphabetisch.
+- **Ausschnitt:** höchstens 120 Zeichen Text aus dem Feld, in dem die Anfrage steht, beginnend am Anfang eines Worts
+  etwa ein Drittel der Länge vor dem Treffer, „…“ wo der Text weitergeht, die Treffer hervorgehoben.
+- **Die Liste unter dem Feld:**
+  - Kopf der Gruppe „Personen · 12“; eine Gruppe zeigt 5 Personen, von den übrigen Typen je 3. **Alle anzeigen (n)**
+    öffnet das Panel **Suchergebnisse** nur mit diesem Typ ([A9.10.1](#A9.10.1));
+  - findet die Anfrage nur Personen, ist die Liste wie bisher ohne Gruppen (ganz, je 50 Zeilen);
+  - der Fuß **Alle Ergebnisse (n) ›**, wenn die Liste etwas gekürzt oder verborgen hat;
+  - „Es wird weiter gesucht…“, solange weitere Gruppen kommen; nichts: „Nichts gefunden für „Horák Mühle““;
+  - ein Bildschirmleser hört 500 ms nach Ende der Suche die Anzahl: „12 Personen · insgesamt 20“.
+- **Typen:** über der Liste die Chips **Alle** und die Typen, die die Anfrage gefunden hat (wenn die Anfrage lang
+  genug ist und etwas gefunden hat oder eine Wahl an ist).
+  - ein Klick schaltet einen Typ ein oder aus; das Ausschalten des letzten bringt **Alle** zurück. Die Wahl gilt für
+    Liste und Panel, nur im Speicher;
+  - sie gilt, bis die Suche geschlossen wird: × im Feld, Esc in einem leeren Feld, **Abbrechen** auf dem Telefon,
+    eine gelöschte Anfrage;
+  - am Feld steht das Abzeichen „2 Typen“ mit dem Tipp „Nur gesucht in: …“;
+  - verbirgt die Wahl alles: „In den gewählten Typen nichts. In den anderen: 4“ und **In allen Typen suchen**;
+  - ohne den Typ Personen ist die Filter-Schaltfläche aus („Filter gelten für Personen“).
+- **Suchbereich** ([A4.8.2](A4-surnames-and-families.md#A4.8.2)) engt Personen, Paare, Erzählungen, Notizen und die
+  Forschung im Stammbaum auf Objekte der Personen im Bereich ein; Häuser, Quellen, Materialien, Orte und Listen
+  nicht. Ein leeres Ergebnis im Bereich sagt, was im ganzen Stammbaum ist („In der direkten Linie nichts. Im ganzen
+  Stammbaum: 3 Personen, 1 Notiz.“), mit **Im ganzen Stammbaum suchen**.
+- **Grenzen:**
+  - gesucht wird in dem, was der geöffnete Stammbaum hat. Eine Kopie (HTML-Datei, Geschenk) trägt den Schutz der
+    Lebenden schon in ihren Daten: eine geschützte Person wird darin nach nichts gefunden, was die Kopie verborgen
+    hat ([S11.2](S11-protecting-living-people.md#S11.2));
+  - in einer schreibgeschützten Kopie und im Ansichtsmodus ([A9.9](#A9.9)) funktioniert die Suche, sie bearbeitet nur
+    nichts ([A9.10.2](#A9.10.2)); die Gruppe **In der Forschung** gibt es dort nicht;
+  - der Suchindex wird nach einer Änderung der Daten beim ersten Betreten des Feldes gebaut, je 1000 Objekte (auf
+    dem Telefon 500).
+- **Bedienung:** Feld **Im Stammbaum suchen…** in der Leiste; Tasten / und Strg+F ([A9.8](#A9.8)); Pfeile und Enter
+  in der Liste. Auf dem Telefon schließt **Abbrechen** die Suche.
+- **Gilt seit:** App 3.36.0
+
+<!-- zdroj: app:cc8fc500 src/fulltext/fulltext-index.ts (hlavička: pole osob, poznámek, svazků; FT_TYPES pořadí; kopie nese ochranu; dávky 1000/500 isPhoneBar) · src/fulltext/fulltext-query.ts parseQuery, ftQueryReady (FT_MIN_WORD 3, fráze, číslo) · src/fulltext/fulltext-fold.ts foldText (ß, ł, đ, ø, æ, œ) · src/fulltext/fulltext-search.ts matchFtDoc (byNumber), sortScored (číslo, titleScore, collator) · src/fulltext/fulltext-snippet.ts FT_SNIPPET_MAX 120 · src/fulltext/fulltext-choice.ts (paměť volby typů, kdy končí) · src/person-picker.ts renderFt (osoby filterAndSort + připojené z rejstříku, domy findHousesByQuery, FT_NARROWED), drawFt (5 osob, 3 ostatní, Zobrazit vše, Všechny výsledky, Hledá se dál, typesNone, min3, nothing, narrowElsewhere) · src/house-search.ts findHousesByQuery (≥ 3 znaky, nejvýš 5) · src/ui/search.ts (placeholderTree, filtersPersonsOnly :276, cancelSearch → setFtTypes(null)) · src/ui/misc.ts:1551, :1589 (Ctrl+F, /) · strings.ts search.placeholderTree, placeholderShort, shortcutAriaTree, fulltextHint, fulltextSyntax, filtersPersonsOnly, search.ft.* (group, groupHead, more, all, pending, edit, allTypes, typesNone, searchAllTypes, typesBadge, typesBadgeTitle, min3, nothing, narrowElsewhere, resultsSummary), searchScope.searchWhole · commity 236607e3, a17c8a01, d6cb45af, e9c93ef5, 8f94709f, 7cf0694d, 083bcddb, a4775428, ae50c9df, 575bc8d5, 62c535c6 · CHANGELOG.cs.md 3.36.0 „Hledání v celém stromu“ · dirigent:spec/165 §1–§6 -->
+
+<a id="A9.10.1"></a>
+### A9.10.1 Panel Suchergebnisse
+
+**Alle Ergebnisse (n) ›** und **Alle anzeigen (n)** öffnen das Panel **Suchergebnisse** mit allen gefundenen Zeilen.
+
+- Das Panel hat ein eigenes Feld mit der Anfrage, die Typ-Chips (dieselbe Wahl wie in der Liste) und den Untertitel
+  „„Horák Mühle“ · 14 Treffer“. Zeilen werden je 50 gezeichnet. Der Suchbereich aus der Leiste gilt auch hier.
+- **Ergebnisse in eine Liste ›** speichert die gefundenen Personen als Personenliste
+  ([A11.5](A11-lists-of-people.md#A11.5)). Die Schaltfläche fehlt ohne gefundene Personen, wenn der Typ Personen
+  nicht gewählt ist und wenn sich Listen nicht ändern lassen.
+- Das Öffnen eines Ergebnisses schließt das Panel ([A9.10.2](#A9.10.2)); die Anfrage bleibt.
+- **Bedienung:** **Esc**, **×** oder **Schließen** bringen den Cursor zurück in das Feld der Leiste. Auf dem Telefon
+  füllt das Panel den Bildschirm.
+- **Gilt seit:** App 3.36.0
+
+<!-- zdroj: app:cc8fc500 src/ui/fulltext-results-ui.ts showFtResults (panelTitle, panelSub, ft-results-query, FT_PANEL_BATCH 50, toolbarScopeIds), :97 ft-results-tolist (search.toList + ›; skryté bez osob, bez typu person, seznamy jen ke čtení), closeFtResults (focus zpět, ne na telefonu) · strings.ts search.ft.panelTitle, panelSub, search.toList, buttons.close · dirigent:spec/165 §3 -->
+
+<a id="A9.10.2"></a>
+### A9.10.2 Wohin ein Ergebnis führt
+
+Ein Klick auf ein Ergebnis (oder Enter) öffnet das Objekt dort, wo der Text steht. Die Liste schließt sich und die
+Anfrage bleibt, so lässt sich das nächste Ergebnis öffnen.
+
+| Ergebnis | Wohin es führt |
+|---|---|
+| Person | stellt die Person in der Ansicht wie bisher in den Fokus (Zeile der Tabelle, Karte, Karte im Stammbaum) |
+| Person, **Bearbeiten ›** | Editor der Person mit dem Feld, in dem der Text steht, etwa 2,5 s hinterlegt; eine Ehe öffnet das Beziehungspanel, ein Ereignis den Ereigniseditor |
+| Erzählung | Fenster der Erzählung mit hervorgehobenem Treffer |
+| Notiz | Notizfeld im Editor des Eigentümers; Notiz eines Ereignisses des Paares den Ereigniseditor, Anmerkung des Autors einer Erzählung den Abschnitt **Grundlage des Textes** |
+| Paar | Editor des Ereignisses des Paares oder das Beziehungspanel |
+| Quelle | Editor der Quelle mit hinterlegtem Feld (Abschrift aufgeklappt) |
+| Material | Details mit hinterlegter Beschreibung, sonst der Bildbetrachter, sonst der Eigentümer |
+| Hypothese, Widerspruch | **Was die Forschung weiß** bei der Hypothese oder dem Widerspruch |
+| Ort | Verwaltung **Orte** |
+| Linie, Liste | Fenster der Linie; die Personenlisten |
+
+- **Grenzen:** wo sich der Stammbaum nicht ändern lässt (schreibgeschützte Kopie, Ansichtsmodus, schreibgeschütztes
+  Gerät), wird nichts bearbeitet: eine Angabe der Person öffnet die Personenseite mit hervorgehobenem Treffer, eine
+  Quelle ihren Betrachter. Die Hervorhebung in einem Fenster hält, solange das Fenster offen ist.
+- **Gilt seit:** App 3.36.0
+
+<!-- zdroj: app:cc8fc500 src/ui/fulltext-reveal.ts (hlavička: osoba fokus / Upravit na poli, vyprávění markFound, poznámka v editoru vlastníka, pramen editor nebo prohlížeč, materiál, výzkum v Co ví výzkum, místo, linie a seznam; kde strom nejde měnit: stránka osoby, prohlížeč pramene; FT_FLASH_MS 2500) · src/ui/search.ts openFtHit · strings.ts search.ft.edit · dirigent:spec/165 §5 -->

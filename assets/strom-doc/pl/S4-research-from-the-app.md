@@ -1990,3 +1990,48 @@ zawsze w terminalu badania, nawet gdy zaczyna się kliknięciem w aplikacji.
   ([R7.1.2](R7-when-the-agent-works.md#R7.1.2)); warunek i jego ustawienie zostają w terminalu.
 
 <!-- zdroj: research:v1.25.2 src/core/links.ts (hlavička: nic se nezapíše bez slova člověka v terminálu) · src/core/live.ts (hlavička mostu) · app:v3.21.2 src/research-link.ts:66 · HEAD src/research-directions-write.ts · 3.28.0: app 9cf43b22 src/ui/queue-work-dialog.ts (aplikace nic nespouští, odkaz work) · spec 052 K6.2 (cesta terminál) -->
+
+<a id="S4.7"></a>
+## S4.7 Wyszukiwanie w badaniu z aplikacji
+
+Wyszukiwanie w drzewie ([A9.10](A9-using-the-app.md#A9.10)) sięga przez most także do badania drzewa. To, co badanie
+znajdzie, a drzewo tego nie ma, pokazuje grupa **W badaniach** pod grupami drzewa; opowieści i historia domu, który
+drzewo zna, dochodzą do grup **Opowieści** i **Domy** z „· wraz z badaniami”.
+
+- **Kiedy grupa jest:** tylko przy drzewie z badaniem, którego most właśnie odpowiada i umie szukać (badanie 1.41.0
+  i nowsze), i tylko gdy zapytanie szuka także innych typów niż osoby (słowo z trzech znaków, wyrażenie
+  w cudzysłowie, numer). Inaczej grupy brak bez zdania: w trybie przeglądania, w oknie bez własnego mostu i na
+  urządzeniu w sieci domowej ([S5.8](S5-phone.md#S5.8)).
+- **Co się pokazuje:**
+  - rekordy badania w podgrupach w kolejności **Zadania**, **Wyszukiwania**, **Wejścia i transkrypcje**, **Lekcje**,
+    **Sesje**, potem pozostałe (badania, zbiory rekordów, archiwa) bez nagłówka; na liście pod polem po 3 w każdej
+    podgrupie;
+  - wiersz ma numer i tytuł rekordu, pole i fragment;
+  - rekordów, które drzewo ma samo (osoby, rodziny, źródła, materiały, hipotezy, sprzeczności, miejsca), z badania
+    nigdy się nie pokazuje; znajduje je drzewo;
+  - wiersz „W plikach badań: 4 wiersze › strom grep”, gdy tekst mają też pliki badania (`inputs/`, `notes/`).
+- **Czekanie:**
+  - badanie pyta się 300 ms po ostatnim znaku; nowy znak anuluje poprzednie zapytanie;
+  - stan pod chipami: „Trwa wyszukiwanie w badaniach…”, a gdy badanie nie odpowie w czasie albo odmówi, „Badania nie
+    odpowiedziały.” ze **Spróbuj ponownie**. Grupy drzewa na badanie nie czekają;
+  - pierwsze zapytanie po połączeniu z mostem czeka najwyżej 15 s (badanie dopiero buduje indeks), kolejne najwyżej
+    4 s;
+  - z każdego typu przychodzi najwyżej 20 wierszy dla listy i 50 dla panelu **Wyniki wyszukiwania**; zapytanie ma
+    najwyżej 200 znaków.
+- **Dokąd prowadzi kliknięcie:**
+  - opowieść lub historia domu, który drzewo zna: strona domu w części opowieści lub historii;
+  - zadanie czekające na człowieka: **Czeka na załatwienie** w **Przeglądzie badania** ([S4.4](#S4.4));
+  - inne zadanie: **W kolejce ›** otwiera wyszukiwanie w **Kolejce** ([S4.2](#S4.2));
+  - pozostałe rekordy: **Otwórz w badaniach** otwiera terminal badania z rekordem ([S4.5](#S4.5));
+  - wiersz plików: terminal badania ze `strom grep`.
+- **W badaniu:**
+  - szuka jak `strom find` ([R1.13](R1-research-in-brief.md#R1.13)), we własnym wątku: most w tym czasie dalej
+    odpowiada; indeks rekordów trzyma dla ostatniego stanu badania i po zmianie czyta tylko zmienione rekordy;
+  - zapytanie, na które aplikacja już nie czeka, się zatrzymuje; wątek kończy się po 10 minutach bez zapytania;
+  - to, czego się szuka, nigdzie się nie zapisuje (ani do zapisu mostu);
+  - odwołanych rekordów się nie przeszukuje; Archiwum Strom nie daje sesji, lekcji i zadań; zajęte badanie zapytanie
+    odrzuca.
+- **Obsługa:** pole **Szukaj w drzewie…** na pasku narzędzi; typ **W badaniach** wśród chipów.
+- **Obowiązuje od:** aplikacja 3.36.0, badanie 1.41.0
+
+<!-- zdroj: app:cc8fc500 src/research-find.ts (FIND_TYPES, FIND_TIMEOUT_MS 4000, FIND_FIRST_TIMEOUT_MS 15000, FIND_DEBOUNCE_MS 300, FIND_LIMIT_LIST 20, FIND_LIMIT_PANEL 50, FIND_SUBS task/search/input/lesson/session/other, sortFindReply: TREE_TYPES a TREE_LETTERS nikdy, dům stromu story/timeline do Vyprávění a Domů) · src/ui/fulltext-research-ui.ts ftResearchBase (ne isBrowse, ne isBridgelessWindow, aktivní výzkum, researchBridgeUp, findFeature; zařízení v domácí síti ne), openFtResearchHit (dům → openHouse section story/timeline, úkol čekající → Čeká na vyřízení, úkol → Fronta, ostatní open&show, soubory open&grep) · src/fulltext/fulltext-research-rows.ts FT_RES_SUB_LIMIT 3, ftResNoteHtml (researchPending, researchFailed + busy.retry) · src/person-picker.ts renderFt (dotaz jen při ftQueryReady) · strings.ts search.ft.group.inres, res.*, inclResearch, researchPending, researchFailed, openInResearch, inQueue, files, busy.retry · research:f8f65d02, b38a5073, 7f516092 src/core/live.ts GET /find (q 1…200, limit 1…50 výchozí 20, bez odvolaných, archiv bez session/lesson/task, 503 research.busy, nezapisuje se, zařízení 403) · src/core/livefind.ts (vlastní vlákno, rejstřík pro commit, jen změněné záznamy, zastavené dotazy, FIND_IDLE_MS) · src/core/find.ts FIND_NOT_IN_ARCHIVE, matchQuery opts.live · CHANGELOG.cs.md výzkumu 1.41.0 „Aplikace hledá ve výzkumu“ · dirigent:spec/165 §7, U3 -->

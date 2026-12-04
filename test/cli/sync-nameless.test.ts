@@ -24,7 +24,7 @@ async function research(): Promise<{ w: World; given: () => Promise<string> }> {
   let n = 0;
   const given = async () => {
     const out = path.join(w.dir, `given-${++n}.ged`);
-    await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", out]);
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", out]);
     return out;
   };
   return { w, given };

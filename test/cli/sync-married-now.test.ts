@@ -52,7 +52,7 @@ async function twice(dates: { first?: string; second?: string } = { first: "1905
   let n = 0;
   const given = async () => {
     const out = path.join(w.dir, `given-${++n}.ged`);
-    await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", out]);
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", out]);
     return fs.readFileSync(out, "utf8");
   };
   return { w, given };
@@ -70,7 +70,7 @@ test("K4.1: the latest wedding's name last, written in any order; the mark in th
   assert.deepEqual(await plan(w, send(w, named(text, ["1 NAME Anna /Pěnkavová/", "1 NAME Anna /Lhotáková/", "1 NAME Anna /Lhotecká/", "2 TYPE married"]), "back.ged")), []);
   // the standard file (other programs) is not the Strom file: no mark
   const std = path.join(w.dir, "std.ged");
-  await w.ok(["export", "gedcom", "--for", "standard", "--out", std]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "standard", "--out", std]);
   assert.doesNotMatch(fs.readFileSync(std, "utf8"), /_STROM_MARRIED_LAST/);
   w.cleanup();
 });

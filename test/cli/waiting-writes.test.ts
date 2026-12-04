@@ -322,7 +322,7 @@ test("the bridge: busy while a send is being written or another strom holds the 
     assert.equal((await task(w, "T4")).sent, undefined);
     // a send the bridge writes (waiting for the research): a request marked sent meanwhile is busy at once
     const given = path.join(w.dir, "given.ged");
-    await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", given]);
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", given]);
     const sync = await post(`${info.url}/sync`, fs.readFileSync(given, "utf8").replace(/(1 NAME Kryštof \/[^\n]*\n(?:[2-9].*\n)*)/u, "$11 OCCU mlynář\n"), app);
     assert.equal(sync.status, 202, sync.body);
     const busy = await send();

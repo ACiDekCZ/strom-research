@@ -204,14 +204,14 @@ test("find: several arguments are several searches, each answered", opts, async 
   await w.ok(["intake", "--text", "Děda byl mlynář v čp. 12"]);
   await w.ok(["note", "add", "P1", "Ve starém výzkumu značen jako OLD-7"]);
   const r = await w.ok(["find", "mlynar", "OLD-7", "OLD-8"]);
-  assert.match(r.out, /^mlynar\n {2}I0001/m);
-  assert.match(r.out, /^OLD-7\n {2}P0001/m);
+  assert.match(r.out, /^mlynar\ninput · 1\n {2}I0001/m);
+  assert.match(r.out, /^OLD-7\nperson · 1\n {2}P0001 .* note: Ve starém výzkumu značen jako OLD-7$/mu);
   assert.match(r.out, /nothing found for: OLD-8/);
   const j = (await w.ok(["find", "mlynar", "OLD-7", "OLD-8", "--json"])).json;
   assert.deepEqual(j.missing, ["OLD-8"]);
   assert.deepEqual(j.hits.map((h: any) => [h.query, h.id]).filter((x: any) => x[0] === "OLD-7"), [["OLD-7", "P0001"]]);
   assert.ok((await w.ok(["find", "mlynar čp", "--json"])).json.hits.some((h: any) => h.id === "I0001"), "one argument: all its words");
-  assert.equal((await w.ok(["find", "mlynar OLD-7"])).out.trim(), "nothing found", "all its words, in one record");
+  assert.equal((await w.ok(["find", "mlynar OLD-7"])).out.trim(), "nothing found for: mlynar OLD-7", "all its words, in one record");
   w.cleanup();
 });
 
