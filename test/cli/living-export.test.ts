@@ -75,7 +75,9 @@ test("strom export gedcom --living: each mode out of the history; output/tree.ge
     const std = fs.readFileSync(path.join(out, `tree-${mode}.ged`), "utf8");
     if (mode === "initials") {
       assert.match(std, /1 NAME H\. \/L\.\/\n1 SEX F\n1 BIRT\n2 DATE 1978/u);
-      assert.match(std, /1 MARR\n2 DATE 1975/u);
+      // both partners living and protected: that they married, never when (spec 166 B3)
+      assert.match(std, /^1 MARR\n0 /mu);
+      assert.doesNotMatch(std, /1975/u);
     }
     if (mode === "surname") assert.match(std, /1 NAME Žijící osoba \/Lhotová\//u);
     if (mode === "hidden") assert.match(std, /1 NAME Žijící osoba \/\//u);
@@ -286,6 +288,20 @@ async function omitFamily(): Promise<World> {
   await w.ok(["event", "add", "F0003", "MARR", "--date", "1985"]);
   return w;
 }
+
+test("strom export gedcom --living initials: the year of a marriage with a dead partner stays, of two living none (spec 166 B3)", opts, async () => {
+  const w = await omitFamily();
+  await w.ok(["family", "add", "--partner", "P0003", "--partner", "P0007"]);
+  await w.ok(["event", "add", "F0004", "MARR", "--date", "3 APR 1992"]);
+  await w.ok(["export", "gedcom", "--for", "standard", "--living", "initials"]);
+  const text = fs.readFileSync(path.join(w.cwd, "output", "tree-initials.ged"), "utf8");
+  const fam = (id: string) => /^0 @F\d+@ FAM\n(?:[1-9] .*\n)*/mu.exec(text.slice(text.indexOf(`0 @${id}@ FAM`)))![0];
+  assert.match(fam("F0002"), /^1 MARR\n2 DATE 1958$/mu);
+  assert.match(fam("F0003"), /^1 MARR\n2 DATE 1985$/mu);
+  assert.match(fam("F0004"), /^1 MARR$/mu);
+  assert.doesNotMatch(text, /1992|APR/u);
+  w.cleanup();
+});
 
 test("strom export gedcom --living omit: the living not in the file, each kind of couple; the count of the living said", opts, async () => {
   const w = await omitFamily();
