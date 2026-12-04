@@ -191,6 +191,10 @@ test("the setting gedcom.living: a file going out by it, a protected one beside 
 test("a file going out protects the living with initials by default, as the Strom app's outputs (spec 166 K1.7)", opts, async () => {
   const w = await family();
   const away = path.join(w.dir, "ven.ged");
+  // config get says what holds while nothing is set: both, never "full" alone (1204-vyzkum-165-find-n1, finding 2)
+  assert.equal((await w.ok(["config", "get", "gedcom.living"])).out.trim(), "initials (a file going out) · full (output/)");
+  const said = (await w.ok(["config", "get", "gedcom.living", "--json"])).json as { value: string; source: string };
+  assert.deepEqual([said.value, said.source], ["initials (a file going out) · full (output/)", "default"]);
   // nothing set: --out outside the research folder initials, the files of output/ full, nothing beside them
   const r = await w.ok(["export", "gedcom", "--for", "standard", "--out", away]);
   const file = fs.readFileSync(away, "utf8");

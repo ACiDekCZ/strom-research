@@ -969,7 +969,10 @@ export class Settings {
     return v === "both" ? ["standard", "strom"] : [v as "standard" | "strom"];
   }
 
-  /** The protection of the living in a GEDCOM file going out (spec 151): full unless set. */
+  /**
+   * The protection of the living in a GEDCOM file going out (spec 151): full unless set — the caller decides what unset
+   * means (strom export gedcom: a file going out initials, spec 166 K1.7; config get says both).
+   */
   gedcomLiving(tree?: TreeConfig): "full" | "initials" | "surname" | "hidden" | "omit" {
     const v = String(this.resolve("gedcom.living", tree)?.value ?? "full").toLowerCase();
     return v === "initials" || v === "surname" || v === "hidden" || v === "omit" ? v : "full";

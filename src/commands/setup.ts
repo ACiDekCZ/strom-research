@@ -1279,6 +1279,9 @@ function readingKey(ctx: Context, tree: TreeConfig | undefined): string {
   return researchKey(ctx.settings, agent, tree, tree ? rootHere(ctx) : undefined);
 }
 
+/** What gedcom.living says while nobody set it: a file going out initials, output/ full (core/config.ts gedcomLiving). */
+export const GEDCOM_LIVING_UNSET = "initials (a file going out) · full (output/)";
+
 /** The defaults of the settings read with one where nobody set them (the others have none: the agent's own, noticed, …). */
 const FALLBACKS: Record<string, (s: Context["settings"], tree: TreeConfig | undefined) => string | number> = {
   terminal: () => "system",
@@ -1293,7 +1296,9 @@ const FALLBACKS: Record<string, (s: Context["settings"], tree: TreeConfig | unde
   "search.ageMargin": (s, tree) => String(s.ageMargin(tree)),
   "queue.suggestPersons": (s, tree) => String(s.suggestLines(tree).persons),
   "gedcom.for": () => "both",
-  "gedcom.living": () => "full",
+  // unset, a file going out has the living as initials (spec 166 K1.7) and the files of output/ all their details: said
+  // both, never "full" alone (a reader of the value alone would think --out gives everything)
+  "gedcom.living": () => GEDCOM_LIVING_UNSET,
   stories: () => "yes",
   "stories.sources": () => "yes",
   "stories.history": () => "yes",
