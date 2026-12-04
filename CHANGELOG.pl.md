@@ -20,6 +20,9 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
 - **Wyszukiwanie pogrupowane według typu:** `strom find` pokazuje znalezione w grupach według typu (najpierw osoby),
   każde z polem, w którym stoi tekst; kilka typów naraz (`--type person,house`), tekst w cudzysłowie znajduje się
   dokładnie tak, jak jest zapisany. Gdy tekst mają też pliki badań, koniec to mówi i proponuje `strom grep`.
+- **Najpierw osoby o tym nazwisku:** `strom find "<nazwisko>" --type person` wypisuje osoby o tym nazwisku – także w
+  wariancie nazwiska – przed tymi, które mają je tylko w historii lub notatce; agent szukający nazwiska odczytanego z
+  materiału przesłanego do osób szuka tylko wśród osób.
 - **Aplikacja szuka w badaniach:** wyszukiwanie aplikacji Strom sięga przez most także do badań – szybko nawet w dużych
   badaniach, a most w tym czasie dalej odpowiada.
 - **Żyjący chronieni w pliku na zewnątrz:** `strom export gedcom --out` poza folderem badań chroni żyjących domyślnie

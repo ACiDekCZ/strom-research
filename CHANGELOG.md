@@ -20,6 +20,9 @@ The changes of each version in short. The full notes and the install lines are o
 - **Search grouped by type:** `strom find` shows what it found in groups by type (people first), each with the field
   the text stands in; several types at once (`--type person,house`), a text in quotation marks found as written. When
   the research's files hold the text too, the end says so and offers `strom grep`.
+- **People so named first:** `strom find "<name>" --type person` lists the people so named — under a variant of the
+  name too — before those with the name only in a story or note; an agent looking up a name read on material sent for
+  people searches the people alone.
 - **The app searches the research:** the Strom app's search reaches into the research through the bridge — quick even
   in a large research, the bridge answering meanwhile.
 - **The living protected in a file going out:** `strom export gedcom --out` outside the research folder protects the
