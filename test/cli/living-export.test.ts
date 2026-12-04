@@ -188,6 +188,33 @@ test("the setting gedcom.living: a file going out by it, a protected one beside 
   w.cleanup();
 });
 
+test("a file going out protects the living with initials by default, as the Strom app's outputs (spec 166 K1.7)", opts, async () => {
+  const w = await family();
+  const away = path.join(w.dir, "ven.ged");
+  // nothing set: --out outside the research folder initials, the files of output/ full, nothing beside them
+  const r = await w.ok(["export", "gedcom", "--for", "standard", "--out", away]);
+  const file = fs.readFileSync(away, "utf8");
+  assert.match(file, /1 _STROM_PRIVACY initials/u);
+  assert.doesNotMatch(file, /Hedvika/u);
+  assert.doesNotMatch(r.out, /Obsahuje všechny údaje žijících osob/u);
+  await w.ok(["export", "gedcom", "--for", "standard"]);
+  assert.match(fs.readFileSync(path.join(w.cwd, "output", "tree.ged"), "utf8"), /1 NAME Hedvika \/Lhotová\//u);
+  assert.equal(fs.existsSync(path.join(w.cwd, "output", "tree-initials.ged")), false);
+  // all details only when asked: --living full, or the setting full
+  await w.ok(["export", "gedcom", "--for", "standard", "--out", away, "--living", "full"]);
+  assert.match(fs.readFileSync(away, "utf8"), /1 NAME Hedvika \/Lhotová\//u);
+  await w.ok(["config", "set", "gedcom.living", "full", "--for-tree"]);
+  await w.ok(["export", "gedcom", "--for", "standard", "--out", away]);
+  assert.doesNotMatch(fs.readFileSync(away, "utf8"), /_STROM_PRIVACY/u);
+  // --out into the research folder: as before (full, nothing set), never refused
+  await w.ok(["config", "unset", "gedcom.living", "--for-tree"]);
+  const inside = path.join(w.cwd, "notes", "copy.ged");
+  fs.mkdirSync(path.dirname(inside), { recursive: true });
+  await w.ok(["export", "gedcom", "--for", "standard", "--out", inside]);
+  assert.match(fs.readFileSync(inside, "utf8"), /1 NAME Hedvika \/Lhotová\//u);
+  w.cleanup();
+});
+
 test("a protected file is never a source of changes: strom sync refuses it, strom intake keeps it as material only", opts, async () => {
   const w = await family();
   await w.ok(["export", "gedcom", "--living", "--for", "strom"]);

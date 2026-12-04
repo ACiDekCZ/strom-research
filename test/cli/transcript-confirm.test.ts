@@ -192,14 +192,14 @@ test("K2.2, K2.3, K2.6: POST /sources/confirm — confirmed as the user's readin
 
     // the Strom file for an app that confirms: the day and the wording under _STROM_READ; for one that does not: neither
     const file = path.join(w.dir, "strom.ged");
-    await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", file], { env: BETA_APP });
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", file], { env: BETA_APP });
     const ged = fs.readFileSync(file, "utf8");
     assert.match(ged, new RegExp(`1 REFN ${s1}\\r?\\n(?:1 (?!_STROM_READ).*\\r?\\n)*1 _STROM_READ both\\r?\\n2 _CONF ${day}\\r?\\n2 _TXT ${m1}\\r?\\n`, "u"));
     assert.match(ged, new RegExp(`1 REFN ${s6}\\r?\\n(?:1 (?!_STROM_READ).*\\r?\\n)*1 _STROM_READ research\\r?\\n2 _TXT ${transcriptMark("Anna, dcera Jiřího.")}\\r?\\n`, "u"), "the research's reading: its wording, no day");
     assert.match(ged, /1 REFN S0003\r?\n(?:1 (?!_STROM_READ).*\r?\n)*1 _STROM_READ user\r?\n2 _TXT /u, "the user's own: the wording, no day");
     assert.match(ged, new RegExp(`1 REFN ${s4}\\r?\\n(?:1 (?!_STROM_READ).*\\r?\\n)*1 _STROM_READ research\\r?\\n(?!2 _TXT)`, "u"), "no transcript: no wording");
     const old = path.join(w.dir, "old.ged");
-    await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", old], { env: { STROM_APP_VERSION: "3.24.0" } });
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", old], { env: { STROM_APP_VERSION: "3.24.0" } });
     const older = fs.readFileSync(old, "utf8");
     assert.match(older, /1 _STROM_READ both/u);
     assert.doesNotMatch(older, /_CONF|_TXT/u, "an app released before the gate: neither");
@@ -219,7 +219,7 @@ test("K2.2, K2.3, K2.6: POST /sources/confirm — confirmed as the user's readin
       const r = await post({ source: s1, txt: m1, confirm });
       assert.deepEqual([r.status, r.body.code, r.body.txt], [409, "confirm.changed", m1b], `confirm ${confirm}`);
     }
-    await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", file], { env: BETA_APP });
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", file], { env: BETA_APP });
     assert.match(fs.readFileSync(file, "utf8"), new RegExp(`1 _STROM_READ research\\r?\\n2 _TXT ${m1b}\\r?\\n`, "u"));
 
     // K2.3: taken back the same way; again: nothing written
@@ -291,7 +291,7 @@ test("K2.2 by the file: the app's file back through strom sync keeps the researc
     assert.equal((await w.ok(["source", "confirm", s1, "--txt", m1, "--json"], { env: APP_RUN })).json.read, "both");
     assert.equal((await w.ok(["source", "confirm", s2, "--txt", m2, "--json"], { env: APP_RUN })).json.conf, localDayOf(new Date().toISOString()));
     const file = path.join(w.dir, "app.ged");
-    await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", file], { env: BETA_APP });
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", file], { env: BETA_APP });
     const text = fs.readFileSync(file, "utf8");
     assert.match(text, new RegExp(`2 _CONF \\d{4}-\\d\\d-\\d\\d\\r?\\n2 _TXT ${m2}`, "u"));
     // the user takes S2's back in the app; the file from before comes back

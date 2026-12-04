@@ -478,7 +478,7 @@ test("a family tree with no place of its own: each citation's PAGE its own line 
     await w.ok(["event", "add", lhotak.id, "BURI", "--date", "1901", "--cite", own.id, "--locator", LINE2.normalize("NFD")]);
     await w.ok(["event", "add", lhotak.id, "RESI", "--place", "Lhota", "--cite", own.id]);
     const out = path.join(w.dir, "app.ged");
-    await w.ok(["export", "gedcom", "--for", "strom", "--out", out]);
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--out", out]);
     const text = fs.readFileSync(out, "utf8");
     const cites = (id: string) => [...text.matchAll(new RegExp(`^(\\d) SOUR @${id}@\\n((?:(?!\\1 )[2-9] .*\\n)*)`, "gmu"))].map((m) => m[2]!);
     const mine = cites(own.id);
@@ -570,7 +570,7 @@ test("an imported family tree in the Strom file: no PAGE of its own (a person's 
   const w = await intaken();
   try {
     const out = path.join(w.dir, "app.ged");
-    await w.ok(["export", "gedcom", "--for", "strom", "--out", out]);
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--out", out]);
     const text = fs.readFileSync(out, "utf8");
     const s1 = open(w).list<Source>("source").find((s) => s.kind === "family-tree")!;
     assert.doesNotMatch(text, /^\d PAGE I1 BIRT$/mu, "no fact's citation says the first line of the tree");

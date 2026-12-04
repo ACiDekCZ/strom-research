@@ -48,7 +48,7 @@ async function world(): Promise<{ w: World; given: string }> {
   fs.writeFileSync(f, ORIGINAL);
   await w.ok(["media", "original", f, "--sha", sha(ORIGINAL), "--name", "svatba-1915.jpg", "--person", "P0001", "--json"]);
   const given = path.join(w.dir, "given.ged");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", given]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", given]);
   return { w, given };
 }
 

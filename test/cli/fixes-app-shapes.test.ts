@@ -40,7 +40,7 @@ async function lhotaci(app?: string): Promise<World> {
   await w.ok(["event", "add", "P2", "DEAT", "--date", "1901", "--place", "Lhota", "--age", "54y 0m 3d"]); // E4, a lead
   await w.ok(["event", "add", "P2", "OCCU", "--value", "chalupník", "--date", "ABT 1885", "--place", "Lhota", "--cite", "S1"]); // E5
   const ged = path.join(w.dir, "strom.ged");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", ged]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", ged]);
   const sent = fs
     .readFileSync(ged, "utf8")
     .replace("2 DATE ABT 1875", "2 DATE BET 22 MAR 1871 AND 22 MAR 1882")
@@ -170,7 +170,7 @@ test("the research's fact a send withdrew for its own same one (sync.edits user)
     await w.ok(["event", "add", "P1", "RESI", "--date", "FROM 22 MAR 1871 TO 22 MAR 1882", "--place", "Lhota", "--house", "6"]); // E1, a lead
     await w.ok(["event", "add", "P1", "BIRT", "--date", "1840", "--place", "Lhota"]); // E2
     const ged = path.join(w.dir, "strom.ged");
-    await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", ged]);
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", ged]);
     const file = path.join(w.dir, "z-aplikace.ged");
     fs.writeFileSync(file, fs.readFileSync(ged, "utf8").replace("2 DATE 1840", "2 DATE 1841"));
     await w.ok(["config", "set", "sync.edits", "user"], { tty: true });
@@ -224,7 +224,7 @@ test("an age of nothing at all in any of its units that a sync changed to the ap
     await w.ok(["person", "add", "Vendula /Lhotáková/", "--sex", "F"]); // P1
     await w.ok(["event", "add", "P1", "DEAT", "--date", "2 JAN 1868", "--place", "Lhota", "--age", "0y 0m 0d"]); // E1, a lead
     const ged = path.join(w.dir, "strom.ged");
-    await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", ged]);
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", ged]);
     const file = path.join(w.dir, "z-aplikace.ged");
     fs.writeFileSync(file, fs.readFileSync(ged, "utf8").replace("2 AGE 0y 0m 0d", "2 AGE 1d"));
     await w.ok(["sync", file, "--apply"]);

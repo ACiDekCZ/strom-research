@@ -58,7 +58,7 @@ async function world(): Promise<{ w: World; given: string }> {
   await w.ok(["source", "add", "Matrika zemřelých Lhota", "--kind", "burial"]); // S1
   await w.ok(["event", "add", "P1", "DEAT", "--date", "1960", "--place", "Lhota", "--cite", "S0001"]);
   const given = path.join(w.dir, "given.ged");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", given]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", given]);
   return { w, given };
 }
 

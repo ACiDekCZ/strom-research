@@ -216,7 +216,7 @@ test("from the Strom app: the bridge deletes the source with the send — retrac
   const status = async () => JSON.parse((await get(`${info.url}/status?poll=1`)).body);
   try {
     const ged = path.join(w.dir, "strom.ged");
-    await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", ged]);
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", ged]);
     const given = fs.readFileSync(ged, "utf8");
     const sent = await post(`${info.url}/sync`, saying(without(given, "S0001"), "S0001"), app);
     assert.equal(sent.status, 200, sent.body);
@@ -229,7 +229,7 @@ test("from the Strom app: the bridge deletes the source with the send — retrac
 
     // sync.review on: it waits with the rest of the send — nothing deleted until the person writes it
     await w.ok(["config", "set", "sync.review", "on"]);
-    await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", ged]);
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", ged]);
     const waits = JSON.parse((await post(`${info.url}/sync`, saying(without(fs.readFileSync(ged, "utf8"), "S0002"), "S0002"), app)).body);
     assert.equal(waits.inbox, true);
     assert.equal(open(w).get<Source>("S0002")!.retracted, undefined);

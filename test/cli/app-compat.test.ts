@@ -22,7 +22,7 @@ async function sentBack(version: string): Promise<{ w: World; file: string; text
   const w = new World();
   await appCompatTree(w);
   const tree = JSON.parse(fs.readFileSync(path.join(w.cwd, "strom.json"), "utf8")).id as string;
-  const head = (await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", path.join(w.dir, "now.ged")])) && fs.readFileSync(path.join(w.dir, "now.ged"), "utf8").match(/^1 _STROM_HEAD (.+)$/m)![1]!;
+  const head = (await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", path.join(w.dir, "now.ged")])) && fs.readFileSync(path.join(w.dir, "now.ged"), "utf8").match(/^1 _STROM_HEAD (.+)$/m)![1]!;
   const text = fs.readFileSync(path.join(fixtures, "app", `${version}.ged`), "utf8").replaceAll("@TREE@", tree).replaceAll("@HEAD@", head);
   const file = path.join(w.dir, `z-aplikace-${version}.ged`);
   fs.writeFileSync(file, text);

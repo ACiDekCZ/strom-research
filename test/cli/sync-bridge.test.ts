@@ -362,7 +362,7 @@ test("an archive: switched by the person, its tasks put aside and back; no agent
     // the app that knows an archive is told in the file too (its beta at once)
     await w.ok(["config", "set", "strom.app.url", "https://beta.stromapp.info/run/"]);
     const out = path.join(w.dir, "a.ged");
-    await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", out]);
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", out]);
     assert.match(fs.readFileSync(out, "utf8"), /^1 _STROM_MODE archive$/m);
   } finally {
     await w.ok(["live", "stop"]);

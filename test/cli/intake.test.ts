@@ -243,9 +243,9 @@ test("REFN: two researches both have a P0001 — another research's tree is a fo
   await w.ok(["person", "add", "Josef /Novák/"], { cwd: a });
   await w.ok(["family", "add", "--partner", "P2", "--child", "P1"], { cwd: a });
   const fromA = path.join(w.dir, "novakovi-strom.ged");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", fromA], { cwd: a });
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", fromA], { cwd: a });
   const plainA = path.join(w.dir, "novakovi.ged");
-  await w.ok(["export", "gedcom", "--for", "standard", "--out", plainA], { cwd: a });
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "standard", "--out", plainA], { cwd: a });
   await w.ok(["init", "Svobodovi"]);
   const b = w.treeDir("Svobodovi");
   // the same name at P0001 too: the research the file names decides, not the name
@@ -269,7 +269,7 @@ test("REFN: two researches both have a P0001 — another research's tree is a fo
   assert.equal(p1.events.length, 1, "nothing of the other trees added to our P0001");
   // this research's own file coming back is still matched by its IDs, whatever the names
   const own = path.join(w.dir, "svobodovi-strom.ged");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", own], { cwd: b });
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", own], { cwd: b });
   fs.writeFileSync(own, fs.readFileSync(own, "utf8").replace("1 NAME Marie /Svobodová/", "1 NAME Mařenka /Svobodová/"));
   const back = await w.ok(["intake", own], { cwd: b });
   assert.match(back.out, /strom sync/, back.out);

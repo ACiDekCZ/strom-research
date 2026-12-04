@@ -91,7 +91,7 @@ async function lhotaci(o: { images?: boolean; sweep?: boolean } = {}) {
  */
 async function appFile(w: World, version: string): Promise<string> {
   const out = path.join(w.dir, `export-${Date.now()}.ged`);
-  await w.ok(["export", "gedcom", "--for", "strom", "--out", out], { env: BETA_APP });
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--out", out], { env: BETA_APP });
   const text = fs.readFileSync(out, "utf8").replace(/\r\n?/g, "\n");
   const head = /^1 SOUR STROM_RESEARCH\n2 VERS .*\n2 NAME .*\n/m;
   assert.match(text, head);

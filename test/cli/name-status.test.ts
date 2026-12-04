@@ -260,13 +260,13 @@ test("the Strom file: under NAME nothing for an app below the gate; for one of i
     });
     // an app below the gate (3.30.0): nothing under NAME, as before
     const out = path.join(w.dir, "app.ged");
-    await w.ok(["export", "gedcom", "--for", "strom", "--out", out], { env: { STROM_APP_VERSION: "3.30.0" } });
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--out", out], { env: { STROM_APP_VERSION: "3.30.0" } });
     const closed = fs.readFileSync(out, "utf8");
     assert.doesNotMatch(closed, /_STROM_EID P0001\.N|_STROM_STATUS/u);
     const indi = (text: string, id: string) => text.split(/(?=^0 )/mu).find((r) => r.startsWith(`0 @${id}@ INDI`) || r.includes(`\n1 _UID ${id}`) || r.startsWith(`0 @I${Number(id.slice(1))}@ INDI`)) ?? "";
     for (const id of ["P0001", "P0002"]) assert.doesNotMatch(indi(closed, id).split("\n1 SEX")[0]!, /_STROM_(STATUS|EID|CONFIRMED|CHECKED|VERIFY)/u, id);
     // the app's 3.31.0 (the gate set): the export the CLI makes for it says them
-    await w.ok(["export", "gedcom", "--for", "strom", "--out", out], { env: { STROM_APP_VERSION: "3.31.0" } });
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--out", out], { env: { STROM_APP_VERSION: "3.31.0" } });
     const open31 = fs.readFileSync(out, "utf8");
     assert.match(indi(open31, "P0001").split("\n1 SEX")[0]!, /2 _STROM_STATUS proven\n2 _STROM_EID P0001\.N\n3 _TXT [0-9a-f]{16}\n2 _STROM_CONFIRMED 2026-01-15\n/u);
 
@@ -354,7 +354,7 @@ test("strom sync: the marks under NAME are no edit — an unedited tree goes the
     confirm(w, "P0003", "2026-01-11");
     // an app below the gate (3.30.0): the research's file round-trips with no change
     const out = path.join(w.dir, "export.ged");
-    await w.ok(["export", "gedcom", "--for", "strom", "--out", out], { env: { STROM_APP_VERSION: "3.30.0" } });
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--out", out], { env: { STROM_APP_VERSION: "3.30.0" } });
     const today = fs.readFileSync(out, "utf8").replace(/^1 SOUR STROM_RESEARCH\n2 VERS .*\n/mu, "1 SOUR STROM\n2 VERS 3.30.0\n");
     fs.writeFileSync(out, today);
     assert.deepEqual((await w.ok(["sync", out, "--json"], { env: { STROM_FOR_APP: "1" } })).json.changes, []);

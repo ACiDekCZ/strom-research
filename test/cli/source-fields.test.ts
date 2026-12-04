@@ -203,7 +203,7 @@ test("the gate: production from its version (3.27.0, out 2026-11-12), a copy of 
 
 /** The Strom file of the research now (an older app's shape) at `out`. */
 async function stromFile(w: World, out: string): Promise<string> {
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", out]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", out]);
   return fs.readFileSync(out, "utf8");
 }
 

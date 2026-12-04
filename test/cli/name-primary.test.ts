@@ -49,7 +49,7 @@ const nameLines = (block: string) => {
 
 async function exported(w: World, flavour: "strom" | "standard"): Promise<string> {
   const out = path.join(w.dir, `${flavour}-${Date.now()}.ged`);
-  await w.ok(["export", "gedcom", "--for", flavour, ...(flavour === "strom" ? ["--images-for", "none"] : []), "--out", out]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", flavour, ...(flavour === "strom" ? ["--images-for", "none"] : []), "--out", out]);
   return fs.readFileSync(out, "utf8");
 }
 
@@ -156,7 +156,7 @@ test("the Strom file: 2 _STROM_PRIMARY Y on the marked name, the identity first,
   assert.deepEqual(validateGedcom(ged), []);
   // the export says the file is valid, with no warning of the mark
   const out = path.join(w.dir, "said.ged");
-  const said = (await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", out])).out;
+  const said = (await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", out])).out;
   assert.match(said, /^ {2}\p{L}+ GEDCOM 5\.5\.1$/mu, said); // the research language's "valid", no count of warnings
   assert.doesNotMatch(said, /_STROM_PRIMARY/u, said);
   // the standard file: the name shown first, no tag of ours

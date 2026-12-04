@@ -29,7 +29,7 @@ async function world(): Promise<{ w: World; sync: string }> {
   await w.ok(["family", "add", "--partner", "P1", "--partner", "P2", "--child", "P3", "--child", "P4"]); // F1
   await w.ok(["person", "retract", "P4", "--reason", "Špatně přečtený zápis"]);
   const given = path.join(w.dir, "given.ged");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", given]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", given]);
   let t = fs.readFileSync(given, "utf8");
   const xref = /0 @([^@]+)@ INDI\r?\n1 NAME Karel \/Novák\/\r?\n/.exec(t)![1]!;
   t = t.replace(/0 @[^@]+@ INDI\r?\n1 NAME Karel \/Novák\/\r?\n(?:[1-9].*\r?\n)*/, "").replace(new RegExp(`1 CHIL @${xref}@\\r?\\n`), "");

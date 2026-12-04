@@ -350,7 +350,7 @@ test("K2b.5 b, c: the research's own Strom file keeps each certainty and reader 
     await w.ok(["event", "add", "P1", "CHR", "--date", "1850", "--cite", "S2", "--status", "proven"]); // E1, on the original
     const agents = oldProven(w, "P0001", "S0001", "N0001"); // E2, proven on a copy by an older strom
     const old = path.join(w.dir, "old.ged");
-    await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", old], { env: { STROM_APP_VERSION: "3.24.0" } });
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", old], { env: { STROM_APP_VERSION: "3.24.0" } });
     assert.match(fs.readFileSync(old, "utf8"), /_STROM_STATUS proven/);
     older(w);
     settleProven(Tree.open(w.cwd, w.env));

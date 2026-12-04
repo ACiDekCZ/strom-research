@@ -38,7 +38,7 @@ async function world(): Promise<{ w: World; given: string }> {
   await w.ok(["family", "add", "--partner", "P1", "--partner", "P2"]); // F1
   await w.ok(["event", "add", "F1", "MARR", "--date", "12 FEB 1840", "--place", "Žďár nad Sázavou", "--cite", "S2"]);
   const given = path.join(w.dir, "given.ged");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", given]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", given]);
   return { w, given };
 }
 
@@ -74,7 +74,7 @@ test("B-1: the date of a death a record proves taken off in the app — a confli
   assert.deepEqual(r.skipped ?? [], [], "nothing left unwritten");
   // the Strom file the app gets back: decided by side
   const back = path.join(w.dir, "back.ged");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", back], { env: { STROM_APP_URL: "https://beta.stromapp.info/run/" } });
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", back], { env: { STROM_APP_URL: "https://beta.stromapp.info/run/" } });
   assert.match(fs.readFileSync(back, "utf8"), /\n1 _STROM_CONFLICT X0001\n2 TYPE DEAT\n2 TITL .*\n2 STAT open\n2 _STROM_TAKE Y\n2 VAL 23\. 10\. 1865, Žďár nad Sázavou\n3 SOUR @S0001@\n3 _STROM_SIDE research\n2 VAL Žďár nad Sázavou\n3 _STROM_SIDE user\n/);
   // the death as it was until the user decides
   assert.deepEqual((await facts(w, "P1", "DEAT")).map((e) => [e.date, e.place, e.status, !!e.retracted]), [["23 OCT 1865", "Žďár nad Sázavou", "probable", false]]);
@@ -122,7 +122,7 @@ test("B-1: the place taken off, both taken off (the user's side empty), an occup
   const r2 = (await both.w.ok(["sync", f2, "--apply", "--json"])).json;
   assert.deepEqual((r2.conflicts as SyncConflict[]).map((c) => [c.fact, c.sides]), [["DEAT", { user: "", research: "23. 10. 1865, Žďár nad Sázavou" }]]);
   const back = path.join(both.w.dir, "back.ged");
-  await both.w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", back], { env: { STROM_APP_URL: "https://beta.stromapp.info/run/" } });
+  await both.w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", back], { env: { STROM_APP_URL: "https://beta.stromapp.info/run/" } });
   assert.match(fs.readFileSync(back, "utf8"), /\n2 VAL\n3 _STROM_SIDE user\n/);
   await both.w.ok(["conflict", "resolve", "X1", "--take", "user", "--reasoning", "nevíme"]);
   assert.deepEqual((await facts(both.w, "P1", "DEAT")).filter((e) => !e.retracted).map((e) => [e.date, e.place, e.status]), [[undefined, undefined, "possible"]]);

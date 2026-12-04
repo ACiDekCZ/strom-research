@@ -55,7 +55,7 @@ async function world(state: "research" | "archive" | "waiting" = "research"): Pr
   if (state === "archive") await w.ok(["mode", "archive"], { tty: true, answers: ["a"] });
   if (state === "waiting") noAgent(w);
   const given = path.join(w.dir, "given.ged");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", given]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", given]);
   return { w, given };
 }
 
@@ -294,7 +294,7 @@ test("spec 108 P4: nothing is taken off by a send without media=app, nor against
     // a head the bridge gave without the files (the export, an older app's return): nothing taken off
     await w.ok(["note", "add", "P1", "Kovář v Lhotě"]);
     const plain = path.join(w.dir, "plain.ged");
-    await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", plain]);
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", plain]);
     const head = /^1 _STROM_HEAD (\S+)$/mu.exec(fs.readFileSync(plain, "utf8"))?.[1] ?? assert.fail("no head");
     assert.equal(servedWithMedia(w.cwd, head), false);
     const old = await send(url, drop(asApp(fs.readFileSync(plain, "utf8")), "P0001", "_STROM_KIND photo"));

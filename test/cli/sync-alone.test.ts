@@ -53,14 +53,14 @@ test("one partner married to somebody unknown: taken in as that partner's family
   ]);
   // given back as the app writes it: the partner alone with a bare MARR, nothing of "no couple"; partners as _STAT
   const out = path.join(w.dir, "app.ged");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", out]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", out]);
   const text = fs.readFileSync(out, "utf8");
   assert.match(text, /0 @F0001@ FAM\n1 HUSB @P0001@\n1 MARR\n/);
   assert.doesNotMatch(text, /0 @F0001@ FAM\n(?:[1-9] [^\n]*\n)*1 _STROM_NO_COUPLE/);
   assert.match(text, /0 @F0002@ FAM\n(?:[1-9] [^\n]*\n)*1 _STAT Partners\n/);
   // a standard file: the marriage, no tag of the app's
   const standard = path.join(w.dir, "standard.ged");
-  await w.ok(["export", "gedcom", "--for", "standard", "--out", standard]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "standard", "--out", standard]);
   assert.match(fs.readFileSync(standard, "utf8"), /0 @F0001@ FAM\n1 HUSB @P0001@\n1 MARR\n/);
   assert.doesNotMatch(fs.readFileSync(standard, "utf8"), /_STAT/);
 
@@ -80,7 +80,7 @@ test("one partner married to somebody unknown: taken in as that partner's family
   assert.match(shown, /Kamil Bez \[P0001\]: svazek – rozvod → převezme se/, shown);
   const r = (await w.ok(["sync", divorced, "--apply", "--json"])).json;
   assert.equal(familiesOf(w)[0]![3], "divorced");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", out]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", out]);
   assert.match(fs.readFileSync(out, "utf8"), /0 @F0001@ FAM\n1 HUSB @P0001@\n1 MARR\n1 DIV\b/);
   await w.ok(["sync", "undo", r.input]);
   assert.equal(familiesOf(w)[0]![3], "married");
@@ -173,7 +173,7 @@ test("the \"?\" of brothers and sisters sent with its union: one family of the o
   assert.deepEqual(familiesOf(w), [["F0001", "P0001", "P0002 P0003 P0004", "married"], ["F0002", "P0005", "P0006", ""]]);
   await w.ok(["config", "set", "strom.app.url", "https://beta.stromapp.info/run/"]);
   const out = path.join(w.dir, "app.ged");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", out]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", out]);
   const text = fs.readFileSync(out, "utf8");
   const fam = (id: string) => /0 @F\d+@ FAM\n(?:[1-9] [^\n]*\n)*/g.exec(text.slice(text.indexOf(`0 @${id}@ FAM`)))![0];
   assert.match(fam("F0001"), /^0 @F0001@ FAM\n1 WIFE @P0001@\n(?:[1-9] [^\n]*\n)*1 MARR\n/, fam("F0001"));
@@ -211,7 +211,7 @@ test("a tree the app gave as the one parent's children (beta.55), its \"?\" sent
   assert.equal(familiesOf(w)[0]![3], "married");
   await w.ok(["config", "set", "strom.app.url", "https://beta.stromapp.info/run/"]);
   const out = path.join(w.dir, "app.ged");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", out]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", out]);
   const text = fs.readFileSync(out, "utf8");
   assert.doesNotMatch(text.slice(text.indexOf("0 @F0001@ FAM"), text.indexOf("0 @F0002@ FAM")), /_STROM_NO_COUPLE/);
   assert.match(text.slice(text.indexOf("0 @F0002@ FAM")), /^0 @F0002@ FAM\n1 HUSB @P0005@\n1 CHIL @P0006@\n1 _STROM_NO_COUPLE Y\n/);

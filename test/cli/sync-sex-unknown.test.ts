@@ -152,7 +152,7 @@ async function family(): Promise<{ w: World; given: () => Promise<string>; asApp
   let n = 0;
   const given = async () => {
     const out = path.join(w.dir, `given-${++n}.ged`);
-    await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", out], { env: { STROM_APP_VERSION: "3.10.0-beta.11" } });
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", out], { env: { STROM_APP_VERSION: "3.10.0-beta.11" } });
     return out;
   };
   const asApp = (file: string, sexes: Five, head: { vers?: string; mark?: boolean } = { vers: "3.10.0-beta.11", mark: true }) => {
@@ -392,7 +392,7 @@ async function couples(): Promise<{ w: World; given: (standard?: boolean) => Pro
   let n = 0;
   const given = async (standard = false) => {
     const out = path.join(w.dir, `couples-${++n}.ged`);
-    await w.ok(["export", "gedcom", ...(standard ? ["--for", "standard"] : ["--for", "strom", "--images-for", "none"]), "--out", out], { env: { STROM_APP_VERSION: "3.10.0-beta.11" } });
+    await w.ok(["export", "gedcom", "--living", "full", ...(standard ? ["--for", "standard"] : ["--for", "strom", "--images-for", "none"]), "--out", out], { env: { STROM_APP_VERSION: "3.10.0-beta.11" } });
     return out;
   };
   return { w, given };
@@ -561,7 +561,7 @@ async function keptCouple(): Promise<{ w: World; strom: () => Promise<string>; h
   let n = 0;
   const strom = async () => {
     const out = path.join(w.dir, `velci-${++n}.ged`);
-    await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", out], { env: { STROM_APP_VERSION: "3.10.0-beta.11" } });
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", out], { env: { STROM_APP_VERSION: "3.10.0-beta.11" } });
     return out;
   };
   return { w, strom, husb };
@@ -638,7 +638,7 @@ async function bothSides(w: World): Promise<string[][]> {
   const out: string[][] = [];
   for (const as of ["strom", "standard"]) {
     const file = path.join(w.dir, `sides-${as}-${Date.now()}.ged`);
-    await w.ok(["export", "gedcom", "--for", as, ...(as === "strom" ? ["--images-for", "none"] : []), "--out", file], { env: { STROM_APP_VERSION: "3.9.0" } });
+    await w.ok(["export", "gedcom", "--living", "full", "--for", as, ...(as === "strom" ? ["--images-for", "none"] : []), "--out", file], { env: { STROM_APP_VERSION: "3.9.0" } });
     out.push(famSides(file));
   }
   return out;
@@ -692,7 +692,7 @@ test("B5-c: a couple of unknown sex, one of them then a man (his partner kept as
     const files: Record<string, string> = {};
     for (const as of ["strom", "standard"]) {
       files[as] = path.join(w.dir, `${as}.ged`);
-      await w.ok(["export", "gedcom", "--for", as, ...(as === "strom" ? ["--images-for", "none"] : []), "--out", files[as]!]);
+      await w.ok(["export", "gedcom", "--living", "full", "--for", as, ...(as === "strom" ? ["--images-for", "none"] : []), "--out", files[as]!]);
     }
     assert.deepEqual(famSides(files.strom!), [strom], `${sex}: the Strom file keeps the sides`);
     assert.deepEqual(famSides(files.standard!), [standard], `${sex}: the standard file by sex`);
