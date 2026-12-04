@@ -331,9 +331,38 @@ export function findHit(tree: Tree, r: AnyRecord, q: string, label: string, mult
   };
 }
 
+/** Does one of a person's names (the main one or another: a variant, a name at marriage) hold every word and text of the argument? */
+function namedSo(r: AnyRecord, q: string): boolean {
+  if (r.type !== "person") return false;
+  const { words, phrases } = parseQuery(q);
+  const tokens = [...phrases, ...words];
+  return searchFields(r).some((f) => f.field === "name" && tokens.every((t) => foldText(f.text).includes(t)));
+}
+
+/**
+ * strom find's order of the people found (the bridge's GET /find keeps matchQuery's): the person itself (its ID), then
+ * those so named in any of their names (a variant too), then those with it only in their text (a story, a note) — the
+ * people's places in the list kept, the other types untouched.
+ */
+function peopleNamedFirst(tree: Tree, q: string, found: FindMatch[]): FindMatch[] {
+  const at: number[] = [];
+  const people: { m: FindMatch; rank: number }[] = [];
+  found.forEach((m, i) => {
+    if (m.entry.type !== "person") return;
+    at.push(i);
+    const r = m.rank === 2 ? tree.get(m.entry.id) : undefined;
+    people.push({ m, rank: r && namedSo(r, q) ? 1 : m.rank });
+  });
+  people.sort((a, b) => a.rank - b.rank);
+  const out = [...found];
+  at.forEach((i, k) => (out[i] = people[k]!.m));
+  return out;
+}
+
 /**
  * Searches the records of the types given (all, by default) for each argument: every word and every text in quotation
- * marks in one record (a text in quotation marks within one field).
+ * marks in one record (a text in quotation marks within one field). People so named (any of their names) come before
+ * those with it only in their text.
  */
 export function findRecords(tree: Tree, queries: readonly string[], types: readonly RecordType[] = FIND_ORDER, opts: { live?: boolean } = {}): FindResult {
   const index = findIndex(tree, types);
@@ -341,7 +370,7 @@ export function findRecords(tree: Tree, queries: readonly string[], types: reado
   const byQuery = new Map<string, FindHit[]>();
   const missing: string[] = [];
   for (const q of queries) {
-    const sorted = matchQuery(index, q, types, opts).map((m) => findHit(tree, tree.get(m.entry.id)!, q, m.label, queries.length > 1));
+    const sorted = peopleNamedFirst(tree, q, matchQuery(index, q, types, opts)).map((m) => findHit(tree, tree.get(m.entry.id)!, q, m.label, queries.length > 1));
     byQuery.set(q, sorted);
     hits.push(...sorted);
     if (!sorted.length) missing.push(q);
