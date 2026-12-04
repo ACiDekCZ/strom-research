@@ -7,7 +7,7 @@ The changes of each version in short. The full notes and the install lines are o
 
 ## 1.41.0
 
-*In preparation: the betas up to 1.41.0-beta.1. The section is complete with the release.*
+*In preparation: the betas up to 1.41.0-beta.2. The section is complete with the release.*
 
 - **A family tree extended for the research:** `strom export gedcom --person <who> --extended` adds to the person's
   family tree each family off the tree that an open hypothesis would join to someone of it, whole, with the trace of
@@ -19,6 +19,14 @@ The changes of each version in short. The full notes and the install lines are o
   text kept in the hypothesis's note.
 - **Two researches reading at once:** two researches reading the same book on the same day keep each its own reader's
   folder — one reading no longer clears the other's.
+- **Search grouped by type:** `strom find` shows what it found in groups by type (people first), each with the field
+  the text stands in; several types at once (`--type person,house`), a text in quotation marks found as written. When
+  the research's files hold the text too, the end says so and offers `strom grep`.
+- **The app searches the research:** the Strom app's search reaches into the research through the bridge — quick even
+  in a large research, the bridge answering meanwhile.
+- **The living protected in a file going out:** `strom export gedcom --out` outside the research folder protects the
+  living with initials by default, as the Strom app's outputs do; all their details only with `--living full`, and
+  `strom config get gedcom.living` says what holds. With initials, a marriage of two living people keeps no year.
 
 ## 1.40.0
 

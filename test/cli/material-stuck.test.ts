@@ -147,7 +147,7 @@ test("a send of the app the check refuses: nothing of it left, the app told why 
   const { w, a } = await research();
   noteTakenOff(w, a, "input.edit");
   const given = path.join(w.dir, "given.ged");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", given]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", given]);
   const ged = fs.readFileSync(given, "utf8").replace(/\r\n/g, "\n").replace(/0 TRLR\s*$/u, "0 @I99@ INDI\n1 NAME Ян /Лхотак/\n1 SEX M\n0 TRLR\n");
   const info = (await w.ok(["live", "start", "--json"])).json as { url: string };
   try {

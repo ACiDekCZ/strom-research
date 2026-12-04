@@ -203,7 +203,7 @@ test("the bridge: /verify (dry, records, the place in the queue), /verify/bulk, 
     const byFamily = asked.body.tasks.find((t: { task: string }) => ofTask(t.task).subject[0] === "F0001");
     assert.deepEqual(byFamily.facts, [f.marriage]);
     const ged = path.join(w.dir, "pos.ged");
-    await w.ok(["export", "gedcom", "--for", "strom", "--out", ged], { env: { STROM_APP_VERSION: "3.26.0-beta.2" } });
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--out", ged], { env: { STROM_APP_VERSION: "3.26.0-beta.2" } });
     const pos = fs.readFileSync(ged, "utf8").replace(/\r\n?/g, "\n");
     assert.ok(pos.includes(`2 _STROM_EID ${f.marriage}\n`), "the file says the marriage's ID");
     assert.match(pos.slice(pos.indexOf(`2 _STROM_EID ${f.marriage}\n`)).split(/\n1 /u)[0]!, new RegExp(`2 _STROM_VERIFY asked\n3 _POS ${byFamily.position}\n`, "u"));

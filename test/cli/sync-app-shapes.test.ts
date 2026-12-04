@@ -28,7 +28,7 @@ async function lhotaci(): Promise<{ w: World; ged: string }> {
   await w.ok(["person", "add", "Ondřej /Lhoták/", "--sex", "M"]); // P3
   await w.ok(["event", "add", "P3", "DEAT", "--date", "1901", "--place", "Lhota", "--age", "54y 0m 3d"]); // a lead
   const ged = path.join(w.dir, "strom.ged");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", ged]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", ged]);
   return { w, ged };
 }
 
@@ -157,7 +157,7 @@ test("an age of nothing at all in any of its units sent back as the old app's 0y
     await w.ok(["person", "add", "Zbyňka /Lhotáková/", "--sex", "F"]); // P3
     await w.ok(["event", "add", "P3", "DEAT", "--date", "4 JAN 1868", "--place", "Lhota", "--age", "0m"]);
     const ged = path.join(w.dir, "strom.ged");
-    await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", ged]);
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", ged]);
     const t = fs.readFileSync(ged, "utf8");
     assert.equal((t.match(/^2 AGE (0y 0m 0d|0d|0m)$/gm) ?? []).length, 3, "each as the research wrote it");
     const file = path.join(w.dir, "z-aplikace.ged");
@@ -178,7 +178,7 @@ test("an age the research wrote with a leading zero (05y) comes back from the ap
     await w.ok(["person", "add", "Vojtěch /Lhoták/", "--sex", "M"]); // P1
     await w.ok(["event", "add", "P1", "DEAT", "--date", "1866", "--place", "Lhota", "--age", "05y"]);
     const ged = path.join(w.dir, "strom.ged");
-    await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", ged]);
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", ged]);
     const t = fs.readFileSync(ged, "utf8");
     assert.match(t, /^2 AGE 5y$/m, "written without the zero");
     const file = path.join(w.dir, "z-aplikace.ged");

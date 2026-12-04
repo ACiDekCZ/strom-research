@@ -28,7 +28,7 @@ test("a couple's second marriage the app folds into the first is not the user's 
   await w.ok(["family", "add", "--partner", "P3", "--partner", "P4"]);
   await w.ok(["event", "add", "F2", "MARR", "--date", "1910"]);
   const ged = path.join(w.dir, "strom.ged");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", ged]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", ged]);
   const t = fs.readFileSync(ged, "utf8");
   assert.equal((t.match(/^1 MARR$/gm) ?? []).length, 3);
   // the app keeps the first marriage of the union only
@@ -58,7 +58,7 @@ test("what the user added to a fact in the app — its cause, age, house — is 
   await w.ok(["person", "add", "Karel /Malý/", "--sex", "M"]);
   await w.ok(["event", "add", "P3", "DEAT", "--date", "1905", "--place", "Týnec", "--cause", "tuberkulóza", "--cite", "S1"]);
   const ged = path.join(w.dir, "strom.ged");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", ged]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", ged]);
   const t = fs.readFileSync(ged, "utf8");
   // in the app: a cause where the research has none, another age, another cause than the record's — and the same house again
   const edited = t
@@ -108,7 +108,7 @@ test("a conflict of the user's edit as the Strom app shows it: both values in th
   await w.ok(["person", "add", "Jan /Novák/", "--sex", "M"]);
   await w.ok(["event", "add", "P1", "BIRT", "--date", "14 JAN 1931", "--place", "Dolní Lhota", "--house", "12", "--cite", "S1", "--status", "probable"]);
   const ged = path.join(w.dir, "strom.ged");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", ged]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", ged]);
   const file = path.join(w.dir, "z-aplikace.ged");
   fs.writeFileSync(file, fs.readFileSync(ged, "utf8").replace("2 DATE 14 JAN 1931", "2 DATE 15 JAN 1931"));
   await w.ok(["sync", file, "--apply"]);
@@ -137,7 +137,7 @@ test("a German research says its words in the Strom file in German — a house, 
   await w.ok(["event", "add", "P1", "BIRT", "--date", "3 MAR 1880", "--place", "Dorf", "--house", "12", "--cite", "S1", "--quote", "natus est"]);
   await w.ok(["event", "add", "P1", "DEAT", "--date", "1940", "--place", "Dorf", "--house", "7", "--status", "lead"]);
   const ged = path.join(w.dir, "strom.ged");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", ged]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", ged]);
   const t = fs.readFileSync(ged, "utf8");
   assert.match(t, /2 ADDR Haus Nr\. 12\n/);
   assert.match(t, /2 NOTE Eintrag: „natus est“/);
@@ -164,13 +164,13 @@ test("a couple's events from the Strom app 3.8: their residence as RESI for it, 
   // the residence of a couple: RESI for an app that keeps a couple's events, else an event named so
   const ged = path.join(w.dir, "strom.ged");
   await w.ok(["config", "set", "strom.app.url", "https://beta.stromapp.info/run/"]);
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", ged]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", ged]);
   const t = fs.readFileSync(ged, "utf8");
   assert.match(t, /0 @F0001@ FAM[\s\S]*\n1 RESI\n2 PLAC Lhota\n2 ADDR čp\. 12\n/);
   await w.ok(["config", "unset", "strom.app.url"]);
   await w.ok(["config", "set", "strom.version", "3.7.0"]);
   const older = path.join(w.dir, "older.ged");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", older]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", older]);
   assert.match(fs.readFileSync(older, "utf8"), /\n1 EVEN\n2 TYPE Bydliště\n2 PLAC Lhota/);
   // either comes back as the same residence
   fs.writeFileSync(path.join(w.dir, "z-aplikace.ged"), t);
@@ -221,7 +221,7 @@ test("a couple's other event the Strom app keeps in their note (its families hav
   await w.ok(["event", "add", "F1", "MARR", "--date", "9 MAY 1885"]);
   await w.ok(["event", "add", "F1", "EVEN", "--label", "Smlouva o výměnku"]);
   const ged = path.join(w.dir, "strom.ged");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", ged]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", ged]);
   const t = fs.readFileSync(ged, "utf8");
   // the app: the couple's event a line of their note
   const app = t.replace(/1 EVEN\r?\n2 TYPE Smlouva o výměnku\r?\n(?:[2-9].*\r?\n)*/, "1 NOTE Event: Smlouva o výměnku\n");
@@ -243,7 +243,7 @@ test("a couple's note from the app (1 NOTE under FAM, the research's joined with
   await w.ok(["note", "add", "F1", "Sňatek po trojích ohláškách."]);
   const ged = path.join(w.dir, "strom.ged");
   const fresh = async () => {
-    await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", ged]);
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", ged]);
     return fs.readFileSync(ged, "utf8");
   };
   const t = await fresh();
@@ -296,7 +296,7 @@ test("places on the map: a position the user corrected or set in the app is take
   await w.ok(["place", "add", "Kamenice", "--kind", "village", "--lat", "49.1", "--lon", "15.2"]); // L1
   await w.ok(["event", "add", "P3", "BIRT", "--date", "1890", "--place", "Týnec"]);
   const ged = path.join(w.dir, "strom.ged");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", ged]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", ged]);
   const given = fs.readFileSync(ged, "utf8");
   assert.match(given, /2 PLAC Kamenice\n3 MAP\n4 LATI N49\.1\n4 LONG E15\.2\n/);
   // in the app: Kamenice moved, Týnec found on the map (as the app writes them: six decimals)
@@ -314,14 +314,14 @@ test("places on the map: a position the user corrected or set in the app is take
   assert.deepEqual(at("Kamenice"), { lat: 49.366571, lon: 15.041234 });
   assert.deepEqual(at("Týnec"), { lat: 50.042, lon: 15.358 });
   assert.deepEqual((await w.ok(["sync", file, "--json"])).json.changes, [], "the same file again: nothing");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", ged]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", ged]);
   assert.match(fs.readFileSync(ged, "utf8"), /2 PLAC Týnec\n3 MAP\n4 LATI N50\.042\n4 LONG E15\.358\n/);
   assert.equal((await w.ok(["check"])).code, 0);
   // taken back: Kamenice where it was, Týnec withdrawn — off the map again
   await w.ok(["sync", "undo", "I1"]);
   const back = (await w.ok(["place", "list", "--json"])).json.places;
   assert.deepEqual(back.find((p: { id: string }) => p.id === "L0001").coords, { lat: 49.1, lon: 15.2 });
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", ged]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", ged]);
   assert.doesNotMatch(fs.readFileSync(ged, "utf8"), /2 PLAC Týnec\n3 MAP/);
   // the Strom app's JSON: its coordinates by its own key of the place's name
   const id = JSON.parse(fs.readFileSync(path.join(w.cwd, "strom.json"), "utf8")).id;
@@ -377,11 +377,11 @@ test("the app's sources come in: an entry the user transcribed is a source of th
   // tree cited at it, one more each send; other programs get it
   const syncSource = tree.get<import("../../src/core/model.ts").Input>(done.input)!.source!;
   const forApp = path.join(w.dir, "back.ged");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", forApp]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", forApp]);
   assert.doesNotMatch(fs.readFileSync(forApp, "utf8"), new RegExp(`@${syncSource}@|Úpravy v aplikaci Strom`));
   assert.match(fs.readFileSync(forApp, "utf8"), new RegExp(`1 REFN ${tyn.id}`));
   const standard = path.join(w.dir, "standard.ged");
-  await w.ok(["export", "gedcom", "--for", "standard", "--out", standard]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "standard", "--out", standard]);
   assert.match(fs.readFileSync(standard, "utf8"), new RegExp(`0 @${syncSource}@ SOUR`));
   // and what the app sends back without it is still nothing new
   assert.match((await w.ok(["sync", forApp])).out, /nic nového/);
@@ -419,7 +419,7 @@ test("the user's transcripts as evidence: a fact on a new entry is probable on t
   await w2.ok(["sync", lead, "--apply"], { env: { STROM_FOR_APP: "1" } });
   // the app has the tree back (REFN of its sources) and ticks "transcript verified" on one
   const back = path.join(w2.dir, "back.ged");
-  await w2.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", back]);
+  await w2.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", back]);
   tree = Tree.open(w2.cwd, w2.env);
   const tyn = tree.list<import("../../src/core/model.ts").Source>("source").find((s) => s.title === "Křestní matrika Týnec 1905–1915")!;
   const evidenceLater = path.join(w2.dir, "b.ged");
@@ -434,14 +434,14 @@ test("the user's transcripts as evidence: a fact on a new entry is probable on t
   // who read it, to an app that shows it (its beta: at once)
   await w2.ok(["config", "set", "strom.app.url", "https://beta.stromapp.info/run/"]);
   const out = path.join(w2.dir, "reads.ged");
-  await w2.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", out]);
+  await w2.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", out]);
   const text = fs.readFileSync(out, "utf8");
   assert.match(text, new RegExp(`1 REFN ${tyn.id}\\r?\\n1 _STROM_READ user\\r?\\n(?:2 _TXT [0-9a-f]{16}\\r?\\n)?1 _STROM_VERIFIED Y`));
   const kam = tree.list<import("../../src/core/model.ts").Source>("source").find((s) => s.title.startsWith("Křestní matrika Kamenice"))!;
   assert.doesNotMatch(text, new RegExp(`1 REFN ${kam.id}\\r?\\n1 _STROM_READ`), "nobody read it: no mark");
   // stromapp.info: not until the app that reads it is out
   await w2.ok(["config", "unset", "strom.app.url"]);
-  await w2.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", out]);
+  await w2.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", out]);
   assert.doesNotMatch(fs.readFileSync(out, "utf8"), /_STROM_READ|_STROM_VERIFIED/);
   w.cleanup();
   w2.cleanup();
@@ -500,7 +500,7 @@ test("a fact there may be more of, edited in the app (an occupation, a residence
   await w.ok(["event", "add", "P1", "RESI", "--date", "1880", "--place", "Kamenice"]);
   await w.ok(["event", "add", "P1", "RESI", "--date", "1890", "--place", "Týnec"]);
   const ged = path.join(w.dir, "strom.ged");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", ged]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", ged]);
   const t = fs.readFileSync(ged, "utf8");
   const send = async (text: string) => {
     fs.writeFileSync(path.join(w.dir, "z-aplikace.ged"), text);
@@ -531,7 +531,7 @@ test("a line of a note the user edited in the app (a year changed) comes in: the
   await w.ok(["note", "add", "P2", "Крещён в 1871 году, крёстный Пётр."]);
   await w.ok(["session", "close", "--summary", "Poznámka", "--next", "nic"]);
   const ged = path.join(w.dir, "strom.ged");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", ged]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", ged]);
   const given = fs.readFileSync(ged, "utf8");
   // in the app: the year corrected (the app sends it decomposed), a like line written under the other, the session's year corrected
   const app = given
@@ -583,7 +583,7 @@ test("a copy of the family tree that names no commit (an older export, another p
   await w.ok(["note", "add", "P2", "Крещён в 1872 году, крёстный Пётр."]);
   await w.ok(["session", "close", "--summary", "Poznámka", "--next", "nic"]);
   const ged = path.join(w.dir, "strom.ged");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", ged]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", ged]);
   // the copy as it was before the user's corrections, with no commit it stands on
   const old = fs
     .readFileSync(ged, "utf8")
@@ -626,7 +626,7 @@ test("a short note the user adds in the app comes in though it names the person 
   await w.ok(["person", "add", "Marie /Malá/", "--sex", "F"]); // P4
   await w.ok(["family", "add", "--partner", "P3", "--partner", "P4"]); // F1
   const ged = path.join(w.dir, "strom.ged");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", ged]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", ged]);
   const given = fs.readFileSync(ged, "utf8");
   // in the app: a note naming the person (sent decomposed), a line beside the research's note with the app's own
   // shape of its place, a note in another script, a couple's note naming both partners
@@ -673,7 +673,7 @@ test("an agent's sync makes no reading of the user's: a new source of the app no
   const { w: w2, ged: ged2 } = await world();
   await w2.ok(["sync", withSources(ged2, path.join(w2.dir, "a.ged")), "--apply"], { env: { STROM_FOR_APP: "1" } });
   const back = path.join(w2.dir, "back.ged");
-  await w2.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", back]);
+  await w2.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", back]);
   tree = Tree.open(w2.cwd, w2.env);
   const s = tree.list<import("../../src/core/model.ts").Source>("source").find((x) => x.title === "Křestní matrika Týnec 1905–1915")!;
   const later = path.join(w2.dir, "b.ged");

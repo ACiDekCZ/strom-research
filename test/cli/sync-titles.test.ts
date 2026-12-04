@@ -27,7 +27,7 @@ async function titled(): Promise<{ w: World; given: () => Promise<string> }> {
   let n = 0;
   const given = async () => {
     const out = path.join(w.dir, `given-${++n}.ged`);
-    await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", out]);
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", out]);
     return fs.readFileSync(out, "utf8");
   };
   return { w, given };
@@ -93,7 +93,7 @@ test("a title the research's name lacks, added in the app: added; a record's nam
   await w.ok(["source", "add", "Křest Jana Nováka 1901", "--kind", "baptism", "--locator", "fol. 3"]); // S1
   await w.ok(["person", "add", "Jan /Novák/", "--sex", "M", "--suffix", "st.", "--cite", "S0001"]); // P1, the name from the record
   const out = path.join(w.dir, "given.ged");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", out]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", out]);
   const text = fs.readFileSync(out, "utf8");
   const file = send(w, named(text, ["1 NAME MUDr. Jan /Novák/ ml.", "2 NPFX MUDr.", "2 GIVN Jan", "2 SURN Novák", "2 NSFX ml."]), "app.ged");
   assert.deepEqual(await plan(w, file), [
@@ -160,7 +160,7 @@ test("the agent sets the titles: person add / name add / person edit --prefix --
   assert.deepEqual([now.prefix, now.suffix], ["Ing.", "Ph.D."]);
   // the standard file spells them out for any program
   const out = path.join(w.dir, "std.ged");
-  await w.ok(["export", "gedcom", "--for", "standard", "--out", out]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "standard", "--out", out]);
   assert.match(fs.readFileSync(out, "utf8"), /1 NAME Ing\. Marie \/Dvořáková\/ Ph\.D\.\r?\n2 NPFX Ing\.\r?\n2 GIVN Marie\r?\n2 SURN Dvořáková\r?\n2 NSFX Ph\.D\./);
   w.cleanup();
 });
@@ -203,7 +203,7 @@ for (const dir of ["strom", "strom-beta"]) {
     const { w } = await titled();
     const reads = appReadsTitles(new Settings({ ...w.env, STROM_APP_URL: "https://stromapp.info/run/" }, {}), version);
     const given = path.join(w.dir, "given.ged");
-    await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", given], { env: { STROM_APP_VERSION: version } });
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", given], { env: { STROM_APP_VERSION: version } });
     const text = fs.readFileSync(given, "utf8");
     assert.equal(/\n2 NPFX Ing\./.test(text), reads, "spelled out for an app that reads it only");
     assert.match(text, /\n1 NAME Ing\. Jan \/Novák\/ ml\./, "the line says them for every app");
@@ -260,7 +260,7 @@ test("T07b: the app's version with a pre-release (3.10.0-beta.6) in strom.versio
   await w.ok(["config", "set", "strom.version", "3.9.1-beta.4", "--for-tree"]);
   assert.doesNotMatch(await given(), /\n2 NPFX Ing\./);
   await w.ok(["config", "unset", "strom.version", "--for-tree"]);
-  assert.match((await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", path.join(w.dir, "env.ged")], { env: { STROM_APP_VERSION: "3.10.0-beta.6" } })).out, /env\.ged/);
+  assert.match((await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", path.join(w.dir, "env.ged")], { env: { STROM_APP_VERSION: "3.10.0-beta.6" } })).out, /env\.ged/);
   assert.match(fs.readFileSync(path.join(w.dir, "env.ged"), "utf8"), /\n2 NPFX Ing\./);
   assert.match((await w.run(["config", "set", "strom.version", "3.10.0-beta/6"])).err, /invalid strom\.version/);
   w.cleanup();

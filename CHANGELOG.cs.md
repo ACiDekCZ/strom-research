@@ -7,7 +7,7 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
 
 ## 1.41.0
 
-*Připravuje se: bety do 1.41.0-beta.1. Oddíl bude úplný s vydáním.*
+*Připravuje se: bety do 1.41.0-beta.2. Oddíl bude úplný s vydáním.*
 
 - **Rodokmen rozšířený pro výzkum:** `strom export gedcom --person <kdo> --extended` přidá k rodokmenu osoby každou
   rodinu mimo strom, kterou by otevřená hypotéza napojila na někoho z něj, celou, se stopou toho napojení: hypotéza jako
@@ -19,6 +19,14 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   hypotézy.
 - **Dva výzkumy čtou zároveň:** dva výzkumy, které týž den čtou tutéž knihu, mají každý svou složku čtenáře – jedno
   čtení už druhému nic nesmaže.
+- **Hledání seskupené podle typu:** `strom find` ukáže nalezené ve skupinách podle typu (lidé první), u každého pole,
+  ve kterém text stojí; víc typů najednou (`--type person,house`), text v uvozovkách se najde přesně, jak je napsaný.
+  Když text mají i soubory výzkumu, konec to řekne a nabídne `strom grep`.
+- **Aplikace hledá ve výzkumu:** hledání aplikace Strom sahá přes most i do výzkumu – rychle i ve velkém výzkumu a most
+  mezitím dál odpovídá.
+- **Žijící chránění v souboru ven:** `strom export gedcom --out` mimo složku výzkumu chrání žijící výchozím režimem
+  Iniciály, jako výstupy aplikace Strom; všechny jejich údaje jen s `--living full` a `strom config get gedcom.living`
+  ukáže, co platí. V Iniciálách svazek dvou žijících nenese rok.
 
 ## 1.40.0
 

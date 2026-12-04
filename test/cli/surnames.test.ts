@@ -327,7 +327,7 @@ test("sync: the app's groups taken (no base: additions only); a note missing cha
   await documented(w);
   await w.ok(["surname", "reject", "lhota|lhotaa"]);
   const given = path.join(w.dir, "given.ged");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", given]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", given]);
   const text = fs.readFileSync(given, "utf8");
   assert.doesNotMatch(text, /surname-variant/, "an app of unknown version gets no notes");
   // no note: nothing, not even the rejection taken back
@@ -362,7 +362,7 @@ test("sync with what the research gave (an app that reads the notes): a group th
   await w.ok(["surname", "group", "Lhoták", "Lhotinka"]);
   await w.ok(["surname", "reject", "lhota|lhotaa"]);
   const given = path.join(w.dir, "given.ged");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", given]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", given]);
   const text = fs.readFileSync(given, "utf8");
   assert.match(text, /1 NOTE Strom surname-variant groups\r?\n2 CONT Lhoták \| Lhotinka\r?\n1 NOTE Strom surname-variant rejections\r?\n2 CONT Lhota \| Lhotaa\r?\n/);
   // the round trip: the file as the app gives it back unchanged — no change of the groups or the rejections

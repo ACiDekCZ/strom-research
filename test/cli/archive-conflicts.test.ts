@@ -36,7 +36,7 @@ async function world(how: "archive" | "waiting"): Promise<World> {
   await w.ok(["person", "add", "Josef /Novák/", "--sex", "M", "--cite", "S1"]); // P1
   await w.ok(["event", "add", "P1", "CHR", "--date", "3 MAR 1885", "--place", "Kamenice", "--cite", "S1"]);
   const given = path.join(w.dir, "given.ged");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", given]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", given]);
   const sent = path.join(w.dir, "app.ged");
   fs.writeFileSync(sent, fs.readFileSync(given, "utf8").replace("2 DATE 3 MAR 1885", "2 DATE 4 MAR 1885"));
   await w.ok(["sync", sent, "--apply"]); // X0001
@@ -160,7 +160,7 @@ test("research with its agent: the person's own edits waiting for a decision are
   await w.ok(["person", "add", "Josef /Novák/", "--sex", "M", "--cite", "S1"]);
   await w.ok(["event", "add", "P1", "CHR", "--date", "3 MAR 1885", "--place", "Kamenice", "--cite", "S1"]);
   const given = path.join(w.dir, "given.ged");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", given]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", given]);
   const sent = path.join(w.dir, "app.ged");
   fs.writeFileSync(sent, fs.readFileSync(given, "utf8").replace("2 DATE 3 MAR 1885", "2 DATE 4 MAR 1885"));
   await w.ok(["sync", sent, "--apply"]);

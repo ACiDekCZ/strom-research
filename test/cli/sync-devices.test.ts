@@ -24,7 +24,7 @@ async function world(): Promise<World> {
 /** The research as the Strom app is given it now. */
 async function given(w: World, name: string): Promise<string> {
   const file = path.join(w.dir, `${name}.ged`);
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", file]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", file]);
   return fs.readFileSync(file, "utf8");
 }
 

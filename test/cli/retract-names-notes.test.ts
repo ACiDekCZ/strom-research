@@ -23,7 +23,7 @@ async function world(): Promise<World> {
 
 const exported = async (w: World, name: string, ...more: string[]) => {
   const out = path.join(w.dir, name);
-  await w.ok(["export", "gedcom", "--out", out, ...more, ...(more.includes("strom") ? ["--images-for", "none"] : [])]);
+  await w.ok(["export", "gedcom", "--living", "full", "--out", out, ...more, ...(more.includes("strom") ? ["--images-for", "none"] : [])]);
   return fs.readFileSync(out, "utf8");
 };
 

@@ -41,7 +41,7 @@ async function thrice(): Promise<{ w: World; given: (env?: Record<string, string
   let n = 0;
   const given = async (env: Record<string, string> = {}) => {
     const out = path.join(w.dir, `given-${++n}.ged`);
-    await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", out], { env });
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", out], { env });
     return fs.readFileSync(out, "utf8");
   };
   return { w, given };
@@ -96,14 +96,14 @@ test("GEDCOM: the order set by hand in the app (FAMS + _STROM_FAMS_ORDER MANUAL)
   assert.doesNotMatch(indi(back, "P0002"), /_STROM_FAMS_ORDER/u, "one marriage: no mark");
   // the research's own tag: its check of the file says nothing of it (found in the verification of 152)
   assert.deepEqual(validateGedcom(back).filter((f) => /_STROM_FAMS_ORDER/u.test(f.message)), []);
-  const told = await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", path.join(w.dir, "told.ged")]);
+  const told = await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", path.join(w.dir, "told.ged")]);
   assert.doesNotMatch(told.out + told.err, /_STROM_FAMS_ORDER/u);
   assert.deepEqual(records(back).flatMap((r) => /^0 @(F\d+)@ FAM/u.exec(r)?.[1] ?? []), ["F0001", "F0002", "F0003"], "the families' records in their own order");
   assert.deepEqual(await plan(w, send(w, back, "again.ged")), [], "sent back: nothing");
   assert.deepEqual(await plan(w, app), [], "the same file again: nothing");
   // the standard GEDCOM for another program: FAMS in the person's order too, never the mark
   const out = path.join(w.dir, "standard.ged");
-  await w.ok(["export", "gedcom", "--out", out]);
+  await w.ok(["export", "gedcom", "--living", "full", "--out", out]);
   const std = fs.readFileSync(out, "utf8");
   assert.doesNotMatch(std, /_STROM_FAMS_ORDER/u);
   await w.ok(["sync", "undo", input]);

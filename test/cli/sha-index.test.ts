@@ -229,7 +229,7 @@ test("sha index: a send of the app taken back (sync undo) and strom repair leave
   await w.ok(["lang", "cs"]);
   await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M", "--born", "1890"]); // P1
   const given = path.join(w.dir, "given.ged");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", given]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", given]);
   const portrait = fs.readFileSync(path.join(fixtures, "s0001.jpg"));
   const working = fs.readFileSync(path.join(fixtures, "grey.jpg"));
   const original = shaOf("the original the app keeps");

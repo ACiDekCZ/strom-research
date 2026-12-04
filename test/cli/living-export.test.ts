@@ -75,7 +75,9 @@ test("strom export gedcom --living: each mode out of the history; output/tree.ge
     const std = fs.readFileSync(path.join(out, `tree-${mode}.ged`), "utf8");
     if (mode === "initials") {
       assert.match(std, /1 NAME H\. \/L\.\/\n1 SEX F\n1 BIRT\n2 DATE 1978/u);
-      assert.match(std, /1 MARR\n2 DATE 1975/u);
+      // both partners living and protected: that they married, never when (spec 166 B3)
+      assert.match(std, /^1 MARR\n0 /mu);
+      assert.doesNotMatch(std, /1975/u);
     }
     if (mode === "surname") assert.match(std, /1 NAME Žijící osoba \/Lhotová\//u);
     if (mode === "hidden") assert.match(std, /1 NAME Žijící osoba \/\//u);
@@ -188,6 +190,37 @@ test("the setting gedcom.living: a file going out by it, a protected one beside 
   w.cleanup();
 });
 
+test("a file going out protects the living with initials by default, as the Strom app's outputs (spec 166 K1.7)", opts, async () => {
+  const w = await family();
+  const away = path.join(w.dir, "ven.ged");
+  // config get says what holds while nothing is set: both, never "full" alone (1204-vyzkum-165-find-n1, finding 2)
+  assert.equal((await w.ok(["config", "get", "gedcom.living"])).out.trim(), "initials (a file going out) · full (output/)");
+  const said = (await w.ok(["config", "get", "gedcom.living", "--json"])).json as { value: string; source: string };
+  assert.deepEqual([said.value, said.source], ["initials (a file going out) · full (output/)", "default"]);
+  // nothing set: --out outside the research folder initials, the files of output/ full, nothing beside them
+  const r = await w.ok(["export", "gedcom", "--for", "standard", "--out", away]);
+  const file = fs.readFileSync(away, "utf8");
+  assert.match(file, /1 _STROM_PRIVACY initials/u);
+  assert.doesNotMatch(file, /Hedvika/u);
+  assert.doesNotMatch(r.out, /Obsahuje všechny údaje žijících osob/u);
+  await w.ok(["export", "gedcom", "--for", "standard"]);
+  assert.match(fs.readFileSync(path.join(w.cwd, "output", "tree.ged"), "utf8"), /1 NAME Hedvika \/Lhotová\//u);
+  assert.equal(fs.existsSync(path.join(w.cwd, "output", "tree-initials.ged")), false);
+  // all details only when asked: --living full, or the setting full
+  await w.ok(["export", "gedcom", "--for", "standard", "--out", away, "--living", "full"]);
+  assert.match(fs.readFileSync(away, "utf8"), /1 NAME Hedvika \/Lhotová\//u);
+  await w.ok(["config", "set", "gedcom.living", "full", "--for-tree"]);
+  await w.ok(["export", "gedcom", "--for", "standard", "--out", away]);
+  assert.doesNotMatch(fs.readFileSync(away, "utf8"), /_STROM_PRIVACY/u);
+  // --out into the research folder: as before (full, nothing set), never refused
+  await w.ok(["config", "unset", "gedcom.living", "--for-tree"]);
+  const inside = path.join(w.cwd, "notes", "copy.ged");
+  fs.mkdirSync(path.dirname(inside), { recursive: true });
+  await w.ok(["export", "gedcom", "--for", "standard", "--out", inside]);
+  assert.match(fs.readFileSync(inside, "utf8"), /1 NAME Hedvika \/Lhotová\//u);
+  w.cleanup();
+});
+
 test("a protected file is never a source of changes: strom sync refuses it, strom intake keeps it as material only", opts, async () => {
   const w = await family();
   await w.ok(["export", "gedcom", "--living", "--for", "strom"]);
@@ -255,6 +288,20 @@ async function omitFamily(): Promise<World> {
   await w.ok(["event", "add", "F0003", "MARR", "--date", "1985"]);
   return w;
 }
+
+test("strom export gedcom --living initials: the year of a marriage with a dead partner stays, of two living none (spec 166 B3)", opts, async () => {
+  const w = await omitFamily();
+  await w.ok(["family", "add", "--partner", "P0003", "--partner", "P0007"]);
+  await w.ok(["event", "add", "F0004", "MARR", "--date", "3 APR 1992"]);
+  await w.ok(["export", "gedcom", "--for", "standard", "--living", "initials"]);
+  const text = fs.readFileSync(path.join(w.cwd, "output", "tree-initials.ged"), "utf8");
+  const fam = (id: string) => /^0 @F\d+@ FAM\n(?:[1-9] .*\n)*/mu.exec(text.slice(text.indexOf(`0 @${id}@ FAM`)))![0];
+  assert.match(fam("F0002"), /^1 MARR\n2 DATE 1958$/mu);
+  assert.match(fam("F0003"), /^1 MARR\n2 DATE 1985$/mu);
+  assert.match(fam("F0004"), /^1 MARR$/mu);
+  assert.doesNotMatch(text, /1992|APR/u);
+  w.cleanup();
+});
 
 test("strom export gedcom --living omit: the living not in the file, each kind of couple; the count of the living said", opts, async () => {
   const w = await omitFamily();

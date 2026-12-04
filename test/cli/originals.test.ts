@@ -168,7 +168,7 @@ test("the scan of a source from the app: an image of it with the part the entry 
   await w.ok(["person", "add", "Josef /Novák/", "--sex", "M"]); // P1
   // a source the user transcribed in the app (the research has not read it): from a sync
   const ged = path.join(w.dir, "strom.ged");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", ged]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", ged]);
   const t = fs
     .readFileSync(ged, "utf8")
     .replace(/(1 REFN P0001\r?\n2 TYPE strom-research\r?\n)/, "$11 BIRT\n2 DATE 2 MAR 1885\n2 PLAC Kamenice\n2 SOUR @X9@\n3 PAGE fol. 12\n")

@@ -54,7 +54,7 @@ test("a name no record gives, renamed in the app: corrected in place, the app sh
   assert.deepEqual(await names(w, "P0001"), ["Josef Novák"]);
   // what the app is given: the new name first
   const out = path.join(w.dir, "app.ged");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", out]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", out]);
   assert.match(fs.readFileSync(out, "utf8"), /1 REFN P0001[\s\S]*?\n1 NAME Josef \/Novák\/|1 NAME Josef \/Novák\/[\s\S]*?1 REFN P0001/);
   // sent back unchanged: nothing
   assert.deepEqual((await w.ok(["sync", send("Josef /Novák/"), "--json"])).json.changes, []);

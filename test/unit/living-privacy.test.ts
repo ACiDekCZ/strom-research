@@ -236,13 +236,31 @@ test("each mode keeps the dead and the links as they were, the living to what th
   }
 });
 
-test("initials: a capital with a dot of any script, NFC; the year of birth with its qualifier; the year of the marriage", () => {
+test("initials: a capital with a dot of any script, NFC; the year of birth with its qualifier; no year of a marriage of two living", () => {
   const { text } = protect("initials");
   assert.match(text, /^0 @P2@ INDI\n1 NAME Ľ\. \/L\.\/\n1 SEX M\n1 BIRT\n2 DATE 1950\n1 FAMC @F1@\n1 FAMS @F2@$/mu);
   assert.ok(text.includes("Ľ.".normalize("NFC")) && !text.includes("Ľ"));
   assert.match(text, /^1 NAME V\. \/L\.\/\n1 NAME V\. \/Š\.\/\n2 TYPE married\n1 SEX F\n1 BIRT\n2 DATE ABT 1952$/mu);
   assert.match(text, /^1 NAME Ἑ\. \/Λ\.\/$/mu);
-  assert.match(text, /^1 MARR\n2 DATE 1975$/mu);
+  // both partners living and protected: that they married, never when (spec 166 B3, as the Strom app's outputs)
+  assert.match(text, /^1 CHIL @P4@\n2 _FREL birth\n1 MARR\n0 /mu);
+  assert.doesNotMatch(text, /1975/u);
+});
+
+test("initials: the year of a marriage stays where one partner is dead, shown in full or alone in the family (spec 166 B3)", () => {
+  // the grandfather (dead) married a living wife: the year stays
+  const widow = FAMILY.replace("0 @F1@ FAM\n1 HUSB @P1@\n", "0 @F1@ FAM\n1 HUSB @P1@\n1 WIFE @P9@\n1 MARR\n2 DATE 5 MAY 1948\n")
+    .replace("0 @F1@ FAM", "0 @P9@ INDI\n1 NAME Růžena /Lhotová/\n1 SEX F\n1 BIRT\n2 DATE 1925\n1 FAMS @F1@\n0 @F1@ FAM");
+  const w = protectGedcom(widow, { mode: "initials", living: livingOf(rawRecords(widow), 2026), livingLabel: "Žijící osoba" }).text;
+  assert.ok(livingOf(rawRecords(widow), 2026).has("@P9@"));
+  assert.match(w, /^0 @F1@ FAM\n1 HUSB @P1@\n1 WIFE @P9@\n1 CHIL @P2@\n1 MARR\n2 DATE 1948$/mu);
+  assert.doesNotMatch(w, /MAY/u);
+  // the wife shown in full (a file for the person: protected are the others alone): the year stays
+  const forSelf = protectGedcom(FAMILY, { mode: "initials", living: new Set(["@P2@", "@P4@"]), livingLabel: "Žijící osoba" }).text;
+  assert.match(forSelf, /^1 CHIL @P4@\n2 _FREL birth\n1 MARR\n2 DATE 1975$/mu);
+  // a living man married with no wife in the file: the year stays
+  const alone = FAMILY.replace("1 WIFE @P3@\n", "").replace("1 FAMS @F2@\n1 ASSO @P1@", "1 ASSO @P1@");
+  assert.match(protectGedcom(alone, { mode: "initials", living: livingOf(rawRecords(alone), 2026), livingLabel: "Žijící osoba" }).text, /^1 MARR\n2 DATE 1975$/mu);
 });
 
 test("surname: the label and the surname alone; hidden: the label alone; neither a year", () => {

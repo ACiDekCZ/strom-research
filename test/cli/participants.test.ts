@@ -71,7 +71,7 @@ test("--with: the closing parentheses are the note (a parenthesis inside the nam
     // taken off as written, with its note
     await w.ok(["event", "edit", id, "--without", "midwife:Marie Lhotáková (bába z Lhoty)", "--reason", "read again: no midwife"]);
     assert.equal(participantsOf(w, id).some((p) => p.role === "midwife"), false);
-    await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", path.join(w.dir, "t.ged")]);
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", path.join(w.dir, "t.ged")]);
     const ged = fs.readFileSync(path.join(w.dir, "t.ged"), "utf8");
     assert.match(ged, /2 _WITN Jan Lhoták\n3 RELA Godparent\n3 NOTE sedlák, Lhota č\. 12\n/);
     assert.match(ged, /2 _WITN Jan \(Johann\) Lhotec\n3 RELA Witness\n/);

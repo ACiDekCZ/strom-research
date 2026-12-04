@@ -40,7 +40,7 @@ test("a source renamed in the Strom app: its title corrected in the research, sa
   assert.match((await w.ok(["check"])).out, /^ok/);
   // the research given back to the app and sent again: nothing new
   const back = path.join(w.dir, "back.ged");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", back]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", back]);
   assert.match((await w.ok(["sync", back])).out, /nic nového/);
   // the same file again (before the app had the research back): nothing twice
   assert.doesNotMatch((await w.ok(["sync", file])).out, /přejmenovaný/);
@@ -109,7 +109,7 @@ test("where in the book a source is goes to the Strom app on the source itself (
   assert.deepEqual(validateGedcom(standard, { strict: true }).filter((f) => f.level === "error"), []);
   // the round trip: nothing new
   const ged = path.join(w.dir, "back.ged");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", ged]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", ged]);
   assert.match(fs.readFileSync(ged, "utf8"), /0 @S0002@ SOUR[\s\S]*?1 PAGE fol\. 7/);
   assert.match((await w.ok(["sync", ged])).out, /nic nového/);
   w.cleanup();
@@ -123,7 +123,7 @@ test("through the Strom app's own parser and exporter: the source's PAGE is its 
   await w.ok(["source", "add", "Oddací matrika Kamenice 1880–1890", "--kind", "marriage", "--locator", "fol. 7"]); // S2
   await w.ok(["source", "edit", "S0001", "--locator", "fol. 3", "--reason", "nalezeno"]);
   const ged = path.join(w.dir, "app.ged");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", ged]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", ged]);
   const head = fs.readFileSync(ged, "utf8").match(/^1 _STROM_TREE .*\r?\n1 _STROM_HEAD .*\r?\n/m)![0];
   const script = path.join(w.dir, "app.ts");
   fs.writeFileSync(

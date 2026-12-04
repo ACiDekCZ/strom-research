@@ -98,7 +98,7 @@ async function family(w: World): Promise<string> {
   await w.ok(["person", "add", "Иван /Лготак/", "--sex", "M"]); // P3
   await w.ok(["family", "add", "--partner", "P1", "--child", "P2"]);
   const given = path.join(w.dir, "given.ged");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", given]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", given]);
   return fs.readFileSync(given, "utf8");
 }
 
@@ -147,7 +147,7 @@ test("sync with an app that keeps them: given back in the Strom file, the round 
   let r = await synced(w, asApp(text, { P0002: "FOUNDER" }), "first.ged");
   assert.deepEqual(lineChanges(r), [["P0002", "FOUNDER"]]);
   const given = path.join(w.dir, "again.ged");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", given]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", given]);
   text = fs.readFileSync(given, "utf8");
   assert.match(text, /1 _STROM_LINE FOUNDER\r?\n1 REFN P0002/, "given back");
   // the round trip: nothing
@@ -170,7 +170,7 @@ test("the production app 3.19.0: the marks given back in the Strom file, a round
   let r = await synced(w, asApp(text, { P0002: "FOUNDER" }, true, "3.19.0"), "first.ged");
   assert.deepEqual(lineChanges(r), [["P0002", "FOUNDER"]]);
   const given = path.join(w.dir, "again.ged");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", given]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", given]);
   text = fs.readFileSync(given, "utf8");
   assert.match(text, /1 _STROM_LINE FOUNDER\r?\n1 REFN P0002/, "given back to the production app");
   // a second device opens what the research gave and sends it back unchanged: nothing taken back
@@ -194,7 +194,7 @@ test("a merge: the mark goes to the one merged into, a founder before one who ca
   await w.ok(["person", "merge", "P0001", "P0003", "--reason", "the same man"]);
   await w.ok(["person", "retract", "P0002", "--reason", "misread"]);
   const out = path.join(w.dir, "after.ged");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", out]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", out]);
   const t = fs.readFileSync(out, "utf8");
   assert.match(t, /1 _STROM_LINE FOUNDER\r?\n1 REFN P0001/);
   assert.equal((t.match(/_STROM_LINE /g) ?? []).length, 1, t.match(/.*_STROM_LINE .*/g)?.join("\n"));

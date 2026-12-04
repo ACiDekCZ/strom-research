@@ -7,7 +7,7 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
 
 ## 1.41.0
 
-*W przygotowaniu: bety do 1.41.0-beta.1. Sekcja będzie kompletna z wydaniem.*
+*W przygotowaniu: bety do 1.41.0-beta.2. Sekcja będzie kompletna z wydaniem.*
 
 - **Drzewo rozszerzone dla badań:** `strom export gedcom --person <kto> --extended` dodaje do drzewa osoby każdą rodzinę
   spoza drzewa, którą otwarta hipoteza połączyłaby z kimś z niego, całą, ze śladem tego połączenia: hipoteza jako
@@ -19,6 +19,14 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   notatce hipotezy.
 - **Dwa badania czytają naraz:** dwa badania czytające tego samego dnia tę samą księgę mają każde własny folder czytnika
   – jedno czytanie nie usuwa już niczego drugiemu.
+- **Wyszukiwanie pogrupowane według typu:** `strom find` pokazuje znalezione w grupach według typu (najpierw osoby),
+  każde z polem, w którym stoi tekst; kilka typów naraz (`--type person,house`), tekst w cudzysłowie znajduje się
+  dokładnie tak, jak jest zapisany. Gdy tekst mają też pliki badań, koniec to mówi i proponuje `strom grep`.
+- **Aplikacja szuka w badaniach:** wyszukiwanie aplikacji Strom sięga przez most także do badań – szybko nawet w dużych
+  badaniach, a most w tym czasie dalej odpowiada.
+- **Żyjący chronieni w pliku na zewnątrz:** `strom export gedcom --out` poza folderem badań chroni żyjących domyślnie
+  inicjałami, jak wyniki aplikacji Strom; wszystkie ich dane tylko z `--living full`, a `strom config get gedcom.living`
+  pokazuje, co obowiązuje. Przy inicjałach związek dwojga żyjących nie ma roku.
 
 ## 1.40.0
 

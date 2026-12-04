@@ -326,7 +326,9 @@ register(
       "cites only with --images-for all: after the cited ones, where they still fit under the limit (the cited never\n" +
       "made smaller for them).\n" +
       "Both files of output/ carry all details of the living — for an own backup or transfer, not for sharing. A file\n" +
-      "going out protects them: --living (the people living by the rule of the Strom app's outputs: no death, burial or\n" +
+      "going out (--out outside the research folder) protects them with initials as the Strom app's outputs do, or as\n" +
+      "the setting gedcom.living says; all their details only with --living full. --living <mode> chooses (the people\n" +
+      "living by the rule of the Strom app's outputs: no death, burial or\n" +
       "cremation and born less than 110 years ago, by their own dates, their marriages and their children; unknown:\n" +
       "living). --living omit leaves them out altogether: no record of them and no link to them, a family of the dead\n" +
       "whole, a family of the living alone gone, a dead child of a living parent kept with the dead parent alone.\n" +
@@ -346,7 +348,7 @@ register(
       { name: "depth", type: "string", value: "<depth>", description: "with --person: the descendants of the ancestors — none, cousins, second (second cousins, the default) or all" },
       { name: "for-self", type: "boolean", description: "with --person: the file is for that person — they, their partner and children in full, the other living protected" },
       { name: "extended", type: "boolean", description: "with --person: for going on with the research — also each family off the tree an open hypothesis would join to someone of the cut, whole, with that hypothesis as a note (and the Strom app's marks); the living protected as the others" },
-      { name: "out", type: "string", value: "<file>", description: "write one file here instead of output/ (the standard one, or --for strom); with the living protected by the setting gedcom.living unless --living full" },
+      { name: "out", type: "string", value: "<file>", description: "write one file here instead of output/ (the standard one, or --for strom); outside the research folder the living protected — initials, or the setting gedcom.living; all their details only with --living full" },
       { name: "images", type: "boolean", description: "the Strom file with the entries' images (the default; kept for older scripts)" },
       { name: "images-quality", type: "string", value: "<q>", description: "small (1000 px, grey), normal, sharp (1600 px) — default: the setting excerpts.quality (normal)" },
       { name: "images-for", type: "string", value: "<whose>", description: "none, line, family, connected or all (every source with an excerpt) — default: the setting excerpts.for (family: the ancestors and their families)" },
@@ -365,16 +367,19 @@ register(
       // --out alone: the file for any program (one file; the Strom app reads it too)
       const profiles: GedProfile[] = which === "both" ? [...GED_PROFILES] : which ? [which as GedProfile] : out ? ["standard"] : ctx.settings.gedcomFor(tree.config);
       if (out && profiles.length > 1) throw new UsageError("--out writes one file", { hint: "add --for standard or --for strom" });
-      // the living (spec 151): --living a mode; alone the setting gedcom.living, else initials; a file going out (--out)
-      // by the setting; the files of output/ full as always, and beside them a protected one where the setting asks
+      // the living (spec 151): --living a mode; alone the setting gedcom.living, else initials; a file going out (--out
+      // outside the research folder) by the setting, unset: initials as the Strom app's outputs (spec 166 K1.7); --out
+      // into the research folder by the setting, unset: full; the files of output/ full as always, and beside them a
+      // protected one where the setting asks
       const setting = ctx.settings.gedcomLiving(tree.config);
+      const settingSet = ctx.settings.resolve("gedcom.living", tree.config) !== undefined;
       let living: LivingMode | undefined;
       if (opts.living !== undefined) {
         const word = String(opts.living);
         living = word.trim() === "" ? (setting !== "full" ? setting : "initials") : livingModeOf(word);
         if (!living) throw new UsageError(`invalid --living "${word}"`, { hint: "full, initials, surname, hidden or omit — strom help export gedcom", code: "export.living.mode", params: { mode: word } });
       } else if (person) living = setting !== "full" ? setting : "initials";
-      else if (out) living = setting;
+      else if (out) living = settingSet ? setting : holdsPath(tree.root, out) ? "full" : "initials";
       const beside = opts.living === undefined && !out && setting !== "full" ? setting : undefined;
       if (living && living !== "full" && out) {
         // inside the research as the disk has it: through a link, and in any case on macOS and Windows (found in 151's

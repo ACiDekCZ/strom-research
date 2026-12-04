@@ -38,7 +38,7 @@ async function lhotakovi(): Promise<{ w: World; ged: string }> {
   await w.ok(["family", "add", "--partner", "P1", "--partner", "P2"]); // F1
   await w.ok(["event", "add", "F1", "RESI", "--value", "Lhota čp. 12", "--date", "1875", "--cite", "S1"]);
   const ged = path.join(w.dir, "strom.ged");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", ged]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", ged]);
   return { w, ged };
 }
 
@@ -92,7 +92,7 @@ test("a fact the app was given and the user deleted is still no longer in it; a 
     await w.ok(["event", "add", "P0003", "RESI", "--cite", "S0001"]); // nothing but its source: the app keeps it
     await w.ok(["event", "add", "P0002", "RESI", "--date", "1880", "--place", "Lhota"]); // kept: the file's people carry residences
     const g2 = path.join(w.dir, "strom2.ged");
-    await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", g2]);
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", g2]);
     const recs = asApp(fs.readFileSync(g2, "utf8")).split(/(?=^0 )/m);
     const i3 = recs.findIndex((r) => /^1 REFN P0003\r?$/m.test(r));
     const i2 = recs.findIndex((r) => /^1 REFN P0002\r?$/m.test(r));
@@ -116,7 +116,7 @@ test("a fact of nothing the app keeps (a death, a burial known only to have been
     await w.ok(["event", "add", "P0002", "DEAT", "--date", "1910", "--place", "Lhota"]); // kept: the file's people carry deaths
     await w.ok(["event", "add", "P0002", "BURI", "--date", "1910", "--place", "Lhota"]); // and burials
     const g2 = path.join(w.dir, "strom2.ged");
-    await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", g2]);
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", g2]);
     const recs = asApp(fs.readFileSync(g2, "utf8")).split(/(?=^0 )/m);
     const i1 = recs.findIndex((r) => /^1 REFN P0001\r?$/m.test(r));
     assert.equal(facts(recs[i1]!, "DEAT").length, 1, "the app sends the death of nothing");

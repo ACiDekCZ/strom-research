@@ -28,7 +28,7 @@ function factLines(text: string, id: string): string[] {
 async function exported(w: World, name: string): Promise<string> {
   const out = path.join(w.dir, name);
   // the facts' IDs in it, as the app of today is given them
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", out], { env: { STROM_APP_URL: "https://beta.stromapp.info/run/", STROM_APP_VERSION: "3.31.0" } });
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", out], { env: { STROM_APP_URL: "https://beta.stromapp.info/run/", STROM_APP_VERSION: "3.31.0" } });
   return fs.readFileSync(out, "utf8").replace(/\r\n?/g, "\n");
 }
 

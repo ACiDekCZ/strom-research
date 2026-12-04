@@ -40,7 +40,7 @@ async function lhotaci(): Promise<World> {
   await w.ok(["person", "add", "Ondřej /Lhoták/", "--sex", "M"]); // P3
   await w.ok(["event", "add", "P3", "CHR", "--date", "9 JUN 1889", "--place", "Lhota", "--cite", "S1"]); // E3
   const out = path.join(w.dir, "given.ged");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", out]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", out]);
   const sent = path.join(w.dir, "app.ged");
   fs.writeFileSync(sent, fs.readFileSync(out, "utf8").replace("2 DATE 3 MAR 1885", "2 DATE 4 MAR 1885").replace("2 DATE 7 MAY 1887", "2 DATE 8 MAY 1887").replace("2 DATE 9 JUN 1889", "2 DATE 10 JUN 1889"));
   await w.ok(["sync", sent, "--apply"]);

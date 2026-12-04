@@ -25,7 +25,7 @@ async function lhota(): Promise<{ w: World; ged: string }> {
   await w.ok(["person", "add", "Žofie /Lhotová/", "--sex", "F", "--born", "1888"]); // P2
   await w.ok(["family", "add", "--partner", "P1", "--partner", "P2"]); // F1
   const ged = path.join(w.dir, "strom.ged");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", ged]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", ged]);
   return { w, ged };
 }
 
@@ -51,7 +51,7 @@ const liveLog = (w: World) => {
 /** What a research holds, as it can be compared with another's (its own IDs and times aside). */
 async function holds(w: World): Promise<unknown> {
   const ged = path.join(w.dir, "after.ged");
-  await w.ok(["export", "gedcom", "--for", "standard", "--out", ged]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "standard", "--out", ged]);
   // the records alone: the header says when and of which research
   const records = fs.readFileSync(ged, "utf8").split(/\r?\n(?=0 @)/).slice(1).join("\n");
   const out = [records, ...(await Promise.all([["person", "list", "--json"], ["conflict", "list", "--json"]].map(async (a) => (await w.ok(a)).out)))];

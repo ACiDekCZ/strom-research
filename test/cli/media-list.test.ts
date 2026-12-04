@@ -58,7 +58,7 @@ for (const mode of ["research", "archive"] as const)
     // a source the user transcribed in the app (the research has not read it): from a sync; its task to read it put
     // away, so a scan sent of it gets one
     const exported = path.join(w.dir, "strom.ged");
-    await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", exported]);
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", exported]);
     const synced = fs
       .readFileSync(exported, "utf8")
       .replace(/(1 REFN P0002\r?\n2 TYPE strom-research\r?\n)/, "$11 RESI\n2 DATE 1921\n2 PLAC Lhota\n2 SOUR @X9@\n3 PAGE arch 7\n")

@@ -291,7 +291,7 @@ for (const dir of ["strom", "strom-beta"]) {
       verified(w, f.josefDeath, { at: "2026-11-08T10:00:00.000Z", by: "N0001", result: "kept", reason, cites: ["S0002"] });
       verified(w, f.josefBirth, { at: "2026-11-08T10:00:00.000Z", by: "N0001", result: "proven", cites: ["S0001"], readers: 2 }, "proven");
       const ged = path.join(w.dir, "verify.ged");
-      await w.ok(["export", "gedcom", "--for", "strom", "--out", ged], { env: BETA_APP });
+      await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--out", ged], { env: BETA_APP });
       const text = fs.readFileSync(ged, "utf8");
       assert.match(text, /\n4 CONC /u, "the reason goes on in CONC lines");
       const script = path.join(w.dir, "read.ts");
@@ -328,7 +328,7 @@ test("strom sync passes the marks: the Strom file with them sent back unedited c
     await w.ok(["verify", "confirm", f.marriage], { env: APP });
     verified(w, f.josefDeath, { at: "2026-11-08T10:00:00.000Z", by: "N0001", result: "kept", reason: "nečitelné", cites: ["S0002"] });
     const ged = path.join(w.dir, "back.ged");
-    await w.ok(["export", "gedcom", "--for", "strom", "--out", ged], { env: BETA_APP });
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--out", ged], { env: BETA_APP });
     assert.match(fs.readFileSync(ged, "utf8"), /_STROM_VERIFY wait\n3 _POS /u);
     const before = open(w).list<Task>("task").map((t) => `${t.id} ${t.state}`);
     const r = (await w.ok(["sync", ged, "--json"], { env: APP })).json;

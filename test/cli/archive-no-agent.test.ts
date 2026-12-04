@@ -47,7 +47,7 @@ async function people(w: World): Promise<string> {
   await w.ok(["person", "add", "Karel /Novák/", "--sex", "M"]);
   await w.ok(["family", "add", "--partner", "P1", "--partner", "P2"]);
   const ged = path.join(w.dir, "strom.ged");
-  await w.ok(["export", "gedcom", "--for", "strom", "--images-for", "none", "--out", ged]);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", ged]);
   return edited(ged, path.join(w.dir, "z-aplikace.ged"));
 }
 

@@ -780,6 +780,19 @@
 //                          their number alone), elsewhere? {id, state} (a task number out of the queue: done, waiting…).
 //                          A task number (T0123, t123, 123): that task first, then the texts holding the number; a
 //                          person's (P12): the tasks about them. What was searched is never written (live.log: q=…)
+//   GET <token>/find       the research searched as strom find --json searches (spec 165 U3, feature find):
+//                          ?q=<1…200 characters: words and "texts" as one argument of strom find>&type=<type>[,<type>…]
+//                          (core/find.ts FIND_ORDER; none: every type)&limit=<rows of each type, 1…50, default 20> —
+//                          {total, hits: [{id, type, label, snippet, field, house? (a house's key as GET /houses gives
+//                          it), waiting? (a task waiting for the person)}] (in the order of the groups, at most limit of
+//                          each), groups: [{type, total}], files? {count, lines} (inputs/, notes/; only with any)};
+//                          a house's history, holders and residents field timeline; nothing taken back; an archive's
+//                          without sessions, lessons and tasks. 400 find.query (none, too long, a control character, a
+//                          wrong limit) | find.type {types}, 503 research.busy (+ Retry-After). What is searched for is
+//                          never written: not in live.log (masked), no cache. A device: 403 device.computer-only.
+//                          Searched on a thread of its own (core/livefind.ts): the bridge answers the rest meanwhile,
+//                          the research's index kept for its commit while the app searches, an ask whose connection
+//                          closed (the app typed on) stopped where it is.
 //   POST <token>/offline/<B-…>  {mode: occasional|last|normal|never|default} | {mode: "line", line: G…}: strom offline
 //                          set (for the branch's new tasks too) — {branch, head, parent}; 400 offline.body, 404
 //                          offline.none, 404 directions.none (the line)
@@ -1068,6 +1081,8 @@ import { actsAsArchive, kindOf, settleWaiting, stateOf } from "./state.ts";
 import { forStory } from "./stories.ts";
 import { censusHeldCount, censusHidden } from "./census.ts";
 import { kindCounts, kindMatches, parseKnownKinds, parseTaskKind, TASK_KINDS, taskKind, type TaskKind } from "./taskkind.ts";
+import { findAsk } from "./find.ts";
+import { Finder } from "./livefind.ts";
 import { archiveRow, forHouse, houseByRef, houseIndex, houseKeyOfTask, houseRows, housesRev, houseView, listRow, researchHouses, type HouseIndex, type HouseRow } from "./houses.ts";
 import { HOUSE_GROUP_MAX, houseAskEstimate, houseEstimate, housesBridgeStatus } from "./houseauto.ts";
 import { factMark, nameMark, transcriptMark } from "./readers.ts";
@@ -2088,7 +2103,7 @@ function foreignOrigin(origin: string | undefined, env: Env): boolean {
 
 /** An address as the log says it: never its secret (one replaced meanwhile neither), never what the queue was searched for. */
 export function masked(url: string | undefined): string {
-  // the bridge's secret, and what the person searched for in the queue (GET /queue?q=): never in the log
+  // the bridge's secret, and what the person searched for (GET /queue?q=, GET /find?q=): never in the log
   return String(url ?? "").replace(/\/[0-9a-f]{32}(?=[/?]|$)/, "/…").replace(/([?&])q=[^&#]*/gu, "$1q=…");
 }
 
@@ -2246,7 +2261,7 @@ const MEDIA_REF_UNKNOWN = "sync.media-ref-unknown";
 /** How many hashes POST /media/known takes at once. */
 export const MEDIA_KNOWN_MAX = 5000;
 
-export const BRIDGE_FEATURES = ["sync.again", "sync.undoneSince", "sync.takenBack", "sync.conflictEdit", "sync.since", "sync.ids", "family.noCouple", "family.alone", "adopt.transfer", "adopt.empty", "material.list", "person.titles", "media.codes", "hypothesis.links", "status.recent", "spend.readers", "hypothesis.intree", "archive.permission", "task.check", "waiting.groups", "waiting.sent", "waiting.note", "batch.kept", "live.end", "whats.new", "terminal.choice", "person.marriedSurname", "phone", "read.now", "read.sync", "excerpt.get", "log.sources", "material.assign", "material.thumb", "seal.foreign", "tree.state", "disk.full", "tree.notDownloaded", "sync.removed", "tree.kind", "experiments", "experiments.off", "experiments.link", "experiments.split", "history.events", "history.hide", "experiments.pace", "history.first", "history.regions", "history.hide.all", "history.skip", "history.map", "history.delete", "history.delete.restore", "stories.history", "history.place", "surnames.suggest", "surnames.read", "lineage.read", "duplicates.judge", "quality.dismiss", "quality.read", "person.primary", "fixes.list", "fixes.towns", "history.back", "places.identify", "places.answer", "places.undo", "tasks.offLine", "status.busy", "history.kinds", "history.align", "places.nameKinds", "directions.edit", "directions.order", "directions.found", "directions.people", "directions.places", "offLine.branches", "queue.own", "story.sources", "queue.page", "status.parts", "waiting.answer", "browser.state", "working.place", "working.family", "working.helps", "hypotheses.decide", "sources.confirm", "read.sourceTask", "read.sourceTask.unsure", "read.choose", "read.choices.now", "read.source", "read.sourceEntry", "read.blindText", "read.kinds", "read.variantKind", "read.readerState", "live.idle", "live.stop", "live.start", "sources.proposal", "sources.proposal.undo", "origin", "origin.ids", "origin.import", "verify", "verify.bulk", "facts.confirm", "verify.stop", "verify.seen", "ged.stale", "facts.confirm.value", "ged.etag", "ged.imagesByHash", "hypothesis.decide.link", "hypotheses.accept.link", "sources.fields", "sources.split", "queue.search", "queue.next", "work.link", "run.tasks", "queue.kind", "work.tasks", "verify.tryFirst", "event.share", "citations.order", "sync.notWritten.codes", "citations.main", "citations.remove", "books", "media.app", "material.links", "material.edit", "material.uses", "material.sort", "tasks.audit", "handoffs", "material.sourceOf", "material.left", "material.sameAs", "material.accepted", "material.decided", "material.sortRun", "material.delete", "inbox.aside", "source.retract", "material.trees", "census", "house", "house.material", "house.confirm", "house.import", "house.auto", "house.request", "house.chat", "house.look", "house.story", "house.located", "house.lookKnown", "house.storyState", "agent.login", "name-status", "task.holds", "archive.holds", "media.queued", "media.known", "intake.auto", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sync.mediaRef", "person.contact", "person.marriageOrder", "media.list", "media.list.source", "waiting.gain", "sort.confirm", "working.saving", "waiting.retry", "sort.confirm.app", "run.confirm", "finds", "finds.person", "glance", "people.search", "waiting.import", "waiting.sentDay", "waiting.persons", "material.houses", "health", "health.ai", "audit.decide", "diary", "diary.range", "diary.search", "log.since", "diary.houses", "working.sessionSince", "queue.state", "run.finish", "browser.fix", "books.whole", "books.fix", "inbox.zip", "ask"] as const;
+export const BRIDGE_FEATURES = ["sync.again", "sync.undoneSince", "sync.takenBack", "sync.conflictEdit", "sync.since", "sync.ids", "family.noCouple", "family.alone", "adopt.transfer", "adopt.empty", "material.list", "person.titles", "media.codes", "hypothesis.links", "status.recent", "spend.readers", "hypothesis.intree", "archive.permission", "task.check", "waiting.groups", "waiting.sent", "waiting.note", "batch.kept", "live.end", "whats.new", "terminal.choice", "person.marriedSurname", "phone", "read.now", "read.sync", "excerpt.get", "log.sources", "material.assign", "material.thumb", "seal.foreign", "tree.state", "disk.full", "tree.notDownloaded", "sync.removed", "tree.kind", "experiments", "experiments.off", "experiments.link", "experiments.split", "history.events", "history.hide", "experiments.pace", "history.first", "history.regions", "history.hide.all", "history.skip", "history.map", "history.delete", "history.delete.restore", "stories.history", "history.place", "surnames.suggest", "surnames.read", "lineage.read", "duplicates.judge", "quality.dismiss", "quality.read", "person.primary", "fixes.list", "fixes.towns", "history.back", "places.identify", "places.answer", "places.undo", "tasks.offLine", "status.busy", "history.kinds", "history.align", "places.nameKinds", "directions.edit", "directions.order", "directions.found", "directions.people", "directions.places", "offLine.branches", "queue.own", "story.sources", "queue.page", "status.parts", "waiting.answer", "browser.state", "working.place", "working.family", "working.helps", "hypotheses.decide", "sources.confirm", "read.sourceTask", "read.sourceTask.unsure", "read.choose", "read.choices.now", "read.source", "read.sourceEntry", "read.blindText", "read.kinds", "read.variantKind", "read.readerState", "live.idle", "live.stop", "live.start", "sources.proposal", "sources.proposal.undo", "origin", "origin.ids", "origin.import", "verify", "verify.bulk", "facts.confirm", "verify.stop", "verify.seen", "ged.stale", "facts.confirm.value", "ged.etag", "ged.imagesByHash", "hypothesis.decide.link", "hypotheses.accept.link", "sources.fields", "sources.split", "queue.search", "queue.next", "work.link", "run.tasks", "queue.kind", "work.tasks", "verify.tryFirst", "event.share", "citations.order", "sync.notWritten.codes", "citations.main", "citations.remove", "books", "media.app", "material.links", "material.edit", "material.uses", "material.sort", "tasks.audit", "handoffs", "material.sourceOf", "material.left", "material.sameAs", "material.accepted", "material.decided", "material.sortRun", "material.delete", "inbox.aside", "source.retract", "material.trees", "census", "house", "house.material", "house.confirm", "house.import", "house.auto", "house.request", "house.chat", "house.look", "house.story", "house.located", "house.lookKnown", "house.storyState", "agent.login", "name-status", "task.holds", "archive.holds", "media.queued", "media.known", "intake.auto", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sync.mediaRef", "person.contact", "person.marriageOrder", "media.list", "media.list.source", "waiting.gain", "sort.confirm", "working.saving", "waiting.retry", "sort.confirm.app", "run.confirm", "finds", "finds.person", "glance", "people.search", "waiting.import", "waiting.sentDay", "waiting.persons", "material.houses", "health", "health.ai", "audit.decide", "diary", "diary.range", "diary.search", "log.since", "diary.houses", "working.sessionSince", "queue.state", "run.finish", "browser.fix", "books.whole", "books.fix", "inbox.zip", "ask", "find"] as const;
 
 /**
  * What only a research with its agent here does (accepts.read: none in an archive, nor where it waits for its agent);
@@ -4151,6 +4166,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     logHere: (h, p) => JSON.stringify(p ? histories.period(Tree.open(root, env), h, p) : { entries: histories.log(Tree.open(root, env), h) }),
     note: (text) => noteLive(root, text),
   });
+  // GET /find on a thread of its own, its index kept while the app searches (core/livefind.ts)
+  const finder = new Finder({ root, env, note: (text) => noteLive(root, text) });
   // What /status says that moves by itself and no file of the research tells (K063: never made again for it): set anew
   // at each ask — the phone's server, the links, the room left for originals (once it moved by more than FREE_SLACK),
   // the last 24 hours (worked out here in the background, git alone) — the text made again only when one says otherwise.
@@ -5215,6 +5232,29 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         else {
           const h = headHere();
           json(200, { ...queuePage(Tree.open(root, env), new Settings(env, {}), ask, h), head: h });
+        }
+      } else if (what === "find" && !sub) {
+        // the full-text search of the research (spec 165 U3, feature find): read in an archive too (nothing of an agent
+        // in it), never while the research is written; what is searched for is never written anywhere (masked, no cache)
+        const json = (code: number, body: unknown, retry?: number) => res.writeHead(code, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...(retry ? { "Retry-After": String(retry) } : {}) }).end(JSON.stringify(body));
+        const holder = liveHolder(path.join(root, ".strom", "tree.lock"));
+        const ask = findAsk(new URLSearchParams((req.url ?? "").split("?")[1] ?? ""));
+        if ("bad" in ask) json(400, refusal(ask.bad, ask.code, ask.params));
+        else if (writing || adopting || personWriting || (holder && !(holder.pid === process.pid && holder.host === os.hostname()))) json(503, { ...refusal("the research is being written: ask again in a while", "research.busy"), retry: 5 }, 5);
+        else {
+          // on its thread (core/livefind.ts): the bridge answers the rest meanwhile; an ask the app left (it typed on,
+          // the connection closed) stopped where it is
+          const job = finder.find({ ...ask, archive: actsAsArchive(Tree.open(root, env)), head: headHere() });
+          res.once("close", () => {
+            if (!res.writableEnded) job.stop();
+          });
+          job.answer.then(
+            (text) => {
+              if (text !== undefined && !res.writableEnded && !res.destroyed) res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(text);
+              else if (!res.writableEnded && !res.destroyed) res.writeHead(503, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(JSON.stringify(refusal("asked again: this search was left", "find.left")));
+            },
+            (e) => failed(req, res, e),
+          );
         }
       } else if (what === "quality" && !sub) {
         // what the person marked no error: read in an archive too
@@ -10409,6 +10449,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         widgetEnds = true;
         endWork();
         keeper.end();
+        finder.end();
         inbox.end();
         // the queue's files wait for the next bridge; the warm writer ends once what it writes is written
         media.end();

@@ -7,7 +7,7 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
 
 ## 1.41.0
 
-*In Vorbereitung: die Betas bis 1.41.0-beta.1. Der Abschnitt ist mit dem Release vollständig.*
+*In Vorbereitung: die Betas bis 1.41.0-beta.2. Der Abschnitt ist mit dem Release vollständig.*
 
 - **Ein für die Forschung erweiterter Stammbaum:** `strom export gedcom --person <wer> --extended` fügt dem Stammbaum
   der Person jede Familie außerhalb des Baums hinzu, die eine offene Hypothese mit jemandem darin verbinden würde, ganz,
@@ -20,6 +20,15 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   Hypothese fasst, wird nach ganzen Zeichen gekürzt, der ganze Text bleibt in der Notiz der Hypothese.
 - **Zwei Forschungen lesen gleichzeitig:** zwei Forschungen, die am selben Tag dasselbe Buch lesen, haben jede ihren
   eigenen Ordner des Lesers – ein Lesen löscht dem anderen nichts mehr.
+- **Suche nach Typ gruppiert:** `strom find` zeigt das Gefundene in Gruppen nach Typ (Personen zuerst), jeweils mit
+  dem Feld, in dem der Text steht; mehrere Typen auf einmal (`--type person,house`), ein Text in Anführungszeichen wird
+  genau so gefunden, wie er geschrieben ist. Haben auch die Dateien der Forschung den Text, sagt es das Ende und bietet
+  `strom grep` an.
+- **Die App sucht in der Forschung:** die Suche der Strom-App reicht über die Brücke auch in die Forschung – schnell
+  auch in einer großen Forschung, und die Brücke antwortet währenddessen weiter.
+- **Lebende in einer Datei nach außen geschützt:** `strom export gedcom --out` außerhalb des Forschungsordners schützt
+  Lebende standardmäßig mit Initialen, wie die Ausgaben der Strom-App; alle ihre Angaben nur mit `--living full`, und
+  `strom config get gedcom.living` zeigt, was gilt. Mit Initialen trägt eine Ehe zweier Lebender kein Jahr.
 
 ## 1.40.0
 
