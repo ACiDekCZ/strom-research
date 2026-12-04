@@ -790,6 +790,9 @@
 //                          without sessions, lessons and tasks. 400 find.query (none, too long, a control character, a
 //                          wrong limit) | find.type {types}, 503 research.busy (+ Retry-After). What is searched for is
 //                          never written: not in live.log (masked), no cache. A device: 403 device.computer-only.
+//                          Searched on a thread of its own (core/livefind.ts): the bridge answers the rest meanwhile,
+//                          the research's index kept for its commit while the app searches, an ask whose connection
+//                          closed (the app typed on) stopped where it is.
 //   POST <token>/offline/<B-…>  {mode: occasional|last|normal|never|default} | {mode: "line", line: G…}: strom offline
 //                          set (for the branch's new tasks too) — {branch, head, parent}; 400 offline.body, 404
 //                          offline.none, 404 directions.none (the line)
@@ -1078,8 +1081,8 @@ import { actsAsArchive, kindOf, settleWaiting, stateOf } from "./state.ts";
 import { forStory } from "./stories.ts";
 import { censusHeldCount, censusHidden } from "./census.ts";
 import { kindCounts, kindMatches, parseKnownKinds, parseTaskKind, TASK_KINDS, taskKind, type TaskKind } from "./taskkind.ts";
-import { houseRowKey } from "./streets.ts";
-import { findAsk, findForApp } from "./find.ts";
+import { findAsk } from "./find.ts";
+import { Finder } from "./livefind.ts";
 import { archiveRow, forHouse, houseByRef, houseIndex, houseKeyOfTask, houseRows, housesRev, houseView, listRow, researchHouses, type HouseIndex, type HouseRow } from "./houses.ts";
 import { HOUSE_GROUP_MAX, houseAskEstimate, houseEstimate, housesBridgeStatus } from "./houseauto.ts";
 import { factMark, nameMark, transcriptMark } from "./readers.ts";
@@ -1169,7 +1172,7 @@ import { batchQueued, cleanQueued, queuedShas, queueTag } from "./mediaqueue.ts"
 import { DEVICE_HEADER, viaEnv } from "./devicevia.ts";
 import { closeBatchBy, committed, diskFullSaid, forApp, fullWhere, langOf, receiveOriginal, refusal, refusalOf, type Receiver } from "./receive.ts";
 import { splitMark, splitPlan, splitUndos } from "./sourcesplit.ts";
-import { ANSWER_MAX, HIDE_REASONS, OFF_LINE_CHOICES, type AppClient, type Family, type House, type Input, type Media, type OffLine, type Person, type Place, type RecordSet, type Repository, type Direction, type Research, type Session, type Source, type Task, type TreeConfig } from "./model.ts";
+import { ANSWER_MAX, HIDE_REASONS, OFF_LINE_CHOICES, type AppClient, type Family, type Input, type Media, type OffLine, type Person, type Place, type RecordSet, type Repository, type Direction, type Research, type Session, type Source, type Task, type TreeConfig } from "./model.ts";
 import { normId } from "./records.ts";
 import { confirmCheck, type ConfirmRefusal } from "./confirm.ts";
 import { answersInApp, archiveWaiting, importWaiting, requestTexts, savedByAgentNow, waitingFor } from "./waiting.ts";
@@ -4163,6 +4166,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     logHere: (h, p) => JSON.stringify(p ? histories.period(Tree.open(root, env), h, p) : { entries: histories.log(Tree.open(root, env), h) }),
     note: (text) => noteLive(root, text),
   });
+  // GET /find on a thread of its own, its index kept while the app searches (core/livefind.ts)
+  const finder = new Finder({ root, env, note: (text) => noteLive(root, text) });
   // What /status says that moves by itself and no file of the research tells (K063: never made again for it): set anew
   // at each ask — the phone's server, the links, the room left for originals (once it moved by more than FREE_SLACK),
   // the last 24 hours (worked out here in the background, git alone) — the text made again only when one says otherwise.
@@ -5237,15 +5242,19 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         if ("bad" in ask) json(400, refusal(ask.bad, ask.code, ask.params));
         else if (writing || adopting || personWriting || (holder && !(holder.pid === process.pid && holder.host === os.hostname()))) json(503, { ...refusal("the research is being written: ask again in a while", "research.busy"), retry: 5 }, 5);
         else {
-          const tree = Tree.open(root, env);
-          let index: HouseIndex | undefined;
-          const houseKey = (h: House): string | undefined => {
-            if (h.town) return undefined;
-            index ??= houseIndex(tree);
-            const p = tree.get<Place>(h.place);
-            return houseRowKey(p ? index.townOf(p) : h.place, h.house);
-          };
-          json(200, findForApp(tree, ask, { archive: actsAsArchive(tree), houseKey }));
+          // on its thread (core/livefind.ts): the bridge answers the rest meanwhile; an ask the app left (it typed on,
+          // the connection closed) stopped where it is
+          const job = finder.find({ ...ask, archive: actsAsArchive(Tree.open(root, env)), head: headHere() });
+          res.once("close", () => {
+            if (!res.writableEnded) job.stop();
+          });
+          job.answer.then(
+            (text) => {
+              if (text !== undefined && !res.writableEnded && !res.destroyed) res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(text);
+              else if (!res.writableEnded && !res.destroyed) res.writeHead(503, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(JSON.stringify(refusal("asked again: this search was left", "find.left")));
+            },
+            (e) => failed(req, res, e),
+          );
         }
       } else if (what === "quality" && !sub) {
         // what the person marked no error: read in an archive too
@@ -10440,6 +10449,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         widgetEnds = true;
         endWork();
         keeper.end();
+        finder.end();
         inbox.end();
         // the queue's files wait for the next bridge; the warm writer ends once what it writes is written
         media.end();

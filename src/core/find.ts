@@ -167,54 +167,181 @@ function snippetOf(text: string, folded: string, first: string): string {
 }
 
 /**
+ * A record as a search reads it (FindIndex): its folded text, every field apart (FIELD_GAP), as UTF-8 (half the memory
+ * of the text the bridge's thread keeps), what names it, and what a search needs of it besides — nothing of the record
+ * itself (the bridge's thread keeps the index of a large research while the app searches).
+ */
+export interface FindEntry {
+  id: string;
+  type: RecordType;
+  text: Buffer;
+  /** How the record is named (recordLabel); a family's is made of its partners' names when found. */
+  named?: string;
+  /** A person's name alone (a family is named by its partners'). */
+  name?: string;
+  partners?: string[];
+  /** A house's place (found by the municipality's name too). */
+  place?: string;
+  /** A place's first name, folded. */
+  placeName?: string;
+  retracted?: true;
+}
+
+/** Between two fields of a record's folded text: no word and no text in quotation marks spans it. */
+const FIELD_GAP = " \u0001 ";
+
+/** The records of a research as a search reads them, by ID and by type (in the order of their files). */
+export interface FindIndex {
+  entries: Map<string, FindEntry>;
+  /** Each type's records in the order of their files (sorted again once one is added: `dirty`). */
+  byType: Map<RecordType, FindEntry[]>;
+  dirty: Set<RecordType>;
+}
+
+export function emptyFindIndex(): FindIndex {
+  return { entries: new Map(), byType: new Map(), dirty: new Set() };
+}
+
+/** A record's own texts and the field each stands in, a house's municipality besides (its place's name). */
+function fieldsOf(tree: Tree, r: AnyRecord): { field: string; text: string }[] {
+  const own = searchFields(r);
+  // a house is found by its municipality too ("mlýn lhota"): the place's name, which the record holds only as L…
+  if (r.type === "house") {
+    const place = tree.get(r.place);
+    if (place?.type === "place" && place.names[0]?.name) own.push({ field: "place", text: place.names[0].name });
+  }
+  return own;
+}
+
+/** A record as a search reads it. */
+export function findEntry(tree: Tree, r: AnyRecord): FindEntry {
+  const own = searchFields(r);
+  return {
+    id: r.id,
+    type: r.type,
+    text: Buffer.from(own.map((f) => foldText(f.text)).join(FIELD_GAP), "utf8"),
+    ...(r.type === "family" ? { partners: [...r.partners] } : { named: recordLabel(tree, r) }),
+    ...(r.type === "person" ? { name: displayName(r) } : {}),
+    ...(r.type === "house" ? { place: r.place } : {}),
+    ...(r.type === "place" && r.names[0]?.name ? { placeName: foldText(r.names[0].name) } : {}),
+    ...((r as { retracted?: unknown }).retracted ? { retracted: true as const } : {}),
+  };
+}
+
+/** A record put into the index (or put again, changed). */
+export function indexRecord(index: FindIndex, entry: FindEntry): void {
+  const had = index.entries.get(entry.id);
+  index.entries.set(entry.id, entry);
+  const list = index.byType.get(entry.type) ?? [];
+  if (had) list[list.indexOf(had)] = entry;
+  else {
+    list.push(entry);
+    index.dirty.add(entry.type);
+  }
+  index.byType.set(entry.type, list);
+}
+
+/** A record taken out of the index (its file is gone). */
+export function unindexRecord(index: FindIndex, id: string): void {
+  const had = index.entries.get(id);
+  if (!had) return;
+  index.entries.delete(id);
+  const list = index.byType.get(had.type);
+  if (list) list.splice(list.indexOf(had), 1);
+}
+
+/** The index of the records of those types (and of the places, a house found by its municipality). */
+export function findIndex(tree: Tree, types: readonly RecordType[] = FIND_ORDER): FindIndex {
+  const index = emptyFindIndex();
+  const all = new Set(types);
+  if (all.has("house")) all.add("place");
+  // a family is named by its partners
+  if (all.has("family")) all.add("person");
+  for (const t of FIND_ORDER) if (all.has(t)) for (const r of tree.list(t)) indexRecord(index, findEntry(tree, r));
+  return index;
+}
+
+/** The records of a type in the order of their files (readdir sorted: `${id}.json`). */
+function inOrder(index: FindIndex, t: RecordType): FindEntry[] {
+  const list = index.byType.get(t) ?? [];
+  if (index.dirty.delete(t)) list.sort((a, b) => (`${a.id}.json` < `${b.id}.json` ? -1 : `${a.id}.json` > `${b.id}.json` ? 1 : 0));
+  return list;
+}
+
+/** How a record is named, from the index (a family by its partners' names, as recordLabel names it). */
+function namedOf(index: FindIndex, e: FindEntry): string {
+  if (e.named !== undefined) return e.named;
+  return (e.partners ?? []).map((p) => index.entries.get(p)?.name).filter((n): n is string => !!n).join(" & ") || "family";
+}
+
+/** Stop a search that nobody waits for any more: thrown by `stop`, caught by who asked. */
+export class FindStopped extends Error {}
+
+/** A record found by a search, before it is said (its field and the text round it: findHit). */
+export interface FindMatch {
+  entry: FindEntry;
+  label: string;
+  rank: number;
+}
+
+/**
+ * The records of the types given that one argument finds: every word and every text in quotation marks in one record
+ * (a text in quotation marks within one field) — the record itself first (its ID), then those named so (title, name),
+ * then a word in their text (K14); in each the order of the files. `live`: what was taken back left out (the app's
+ * search). `stop` is asked now and then (the bridge's thread: the app no longer waits) and may throw.
+ */
+export function matchQuery(index: FindIndex, q: string, types: readonly RecordType[], opts: { live?: boolean; stop?: () => void } = {}): FindMatch[] {
+  const { words, phrases } = parseQuery(q);
+  const tokens = [...phrases, ...words];
+  if (!tokens.length) return [];
+  const needles = tokens.map((t) => Buffer.from(t, "utf8"));
+  const id = normId(q);
+  const out: FindMatch[] = [];
+  let n = 0;
+  for (const t of types)
+    for (const e of inOrder(index, t)) {
+      if (++n % 2000 === 0) opts.stop?.();
+      if (opts.live && e.retracted) continue;
+      // a house: its municipality too, a field of its own
+      const place = e.place ? index.entries.get(e.place)?.placeName : undefined;
+      if (!needles.every((b, i) => e.text.includes(b) || (place !== undefined && place.includes(tokens[i]!)))) continue;
+      const named = namedOf(index, e);
+      const foldedName = foldText(named);
+      const rank = e.id === id ? 0 : tokens.every((t) => foldedName.includes(t)) ? 1 : 2;
+      out.push({ entry: e, label: cut(oneLine(named), 50), rank });
+    }
+  return out.sort((a, b) => a.rank - b.rank);
+}
+
+/** A record found, said: the field it was found in (one with every word, else the first with the first) and the text round it. */
+export function findHit(tree: Tree, r: AnyRecord, q: string, label: string, multiple: boolean): FindHit {
+  const { words, phrases } = parseQuery(q);
+  const tokens = [...phrases, ...words];
+  const fields = fieldsOf(tree, r).map((f) => ({ ...f, folded: foldText(f.text) }));
+  const first = tokens.find((t) => fields.some((f) => f.folded.includes(t))) ?? tokens[0]!;
+  const field = fields.find((f) => tokens.every((t) => f.folded.includes(t))) ?? fields.find((f) => f.folded.includes(first)) ?? fields[0] ?? { field: "", text: "", folded: "" };
+  const at = tokens.find((t) => field.folded.includes(t)) ?? first;
+  return {
+    ...(multiple ? { query: q } : {}),
+    id: r.id,
+    type: r.type,
+    label,
+    snippet: snippetOf(field.text, field.folded, at),
+    field: field.field,
+  };
+}
+
+/**
  * Searches the records of the types given (all, by default) for each argument: every word and every text in quotation
  * marks in one record (a text in quotation marks within one field).
  */
 export function findRecords(tree: Tree, queries: readonly string[], types: readonly RecordType[] = FIND_ORDER, opts: { live?: boolean } = {}): FindResult {
-  const records = types
-    .flatMap((t) => tree.list(t))
-    // the app's search: what was taken back is never found (strom find shows it, said as taken back by strom show)
-    .filter((r) => !opts.live || !(r as { retracted?: unknown }).retracted)
-    .map((r) => {
-      const own = searchFields(r);
-      // a house is found by its municipality too ("mlýn lhota"): the place's name, which the record holds only as L…
-      if (r.type === "house") {
-        const place = tree.get(r.place);
-        if (place?.type === "place" && place.names[0]?.name) own.push({ field: "place", text: place.names[0].name });
-      }
-      const fields = own.map((f) => ({ ...f, folded: foldText(f.text) }));
-      return { r, fields, all: fields.map((f) => f.folded).join(" \u0001 ") };
-    });
+  const index = findIndex(tree, types);
   const hits: FindHit[] = [];
   const byQuery = new Map<string, FindHit[]>();
   const missing: string[] = [];
   for (const q of queries) {
-    const { words, phrases } = parseQuery(q);
-    const tokens = [...phrases, ...words];
-    const mine: { hit: FindHit; rank: number }[] = [];
-    if (tokens.length)
-      for (const { r, fields, all } of records) {
-        if (!words.every((w) => all.includes(w))) continue;
-        if (!phrases.every((p) => fields.some((f) => f.folded.includes(p)))) continue;
-        // the field said: one with every word, else the first with the first word of the argument
-        const first = tokens.find((t) => fields.some((f) => f.folded.includes(t)))!;
-        const field = fields.find((f) => tokens.every((t) => f.folded.includes(t))) ?? fields.find((f) => f.folded.includes(first))!;
-        const at = tokens.find((t) => field.folded.includes(t))!;
-        const named = recordLabel(tree, r);
-        const foldedName = foldText(named);
-        // the record itself first (its ID), then those named so (title, name), then a word in their text (K14)
-        const rank = r.id === normId(q) ? 0 : tokens.every((t) => foldedName.includes(t)) ? 1 : 2;
-        const hit: FindHit = {
-          ...(queries.length > 1 ? { query: q } : {}),
-          id: r.id,
-          type: r.type,
-          label: cut(oneLine(named), 50),
-          snippet: snippetOf(field.text, field.folded, at),
-          field: field.field,
-        };
-        mine.push({ hit, rank });
-      }
-    const sorted = mine.sort((a, b) => a.rank - b.rank).map((m) => m.hit);
+    const sorted = matchQuery(index, q, types, opts).map((m) => findHit(tree, tree.get(m.entry.id)!, q, m.label, queries.length > 1));
     byQuery.set(q, sorted);
     hits.push(...sorted);
     if (!sorted.length) missing.push(q);
@@ -223,7 +350,7 @@ export function findRecords(tree: Tree, queries: readonly string[], types: reado
 }
 
 /** The groups of hits by type, in FIND_ORDER: each type with its count. */
-export function findGroups(hits: readonly FindHit[]): { type: string; total: number }[] {
+export function findGroups(hits: readonly { type: string }[]): { type: string; total: number }[] {
   const n = new Map<string, number>();
   for (const h of hits) n.set(h.type, (n.get(h.type) ?? 0) + 1);
   return FIND_ORDER.filter((t) => n.has(t)).map((t) => ({ type: t, total: n.get(t)! }));
@@ -280,29 +407,49 @@ export function findAsk(params: URLSearchParams): FindAsk {
 /** A record found for the app: a house with its key (GET /houses/<key>), a task waiting for the person said so. */
 export type FindAppHit = FindHit & { house?: string; waiting?: true };
 
+/** The answer of GET /find. */
+export interface FindAnswer {
+  total: number;
+  hits: FindAppHit[];
+  groups: { type: string; total: number }[];
+  files?: { count: number; lines: number };
+}
+
 /**
  * The answer of GET /find (the shape of strom find --json, one search): the hits in the order of the groups, at most
  * `limit` of each type (groups[].total the whole count); records taken back left out; `files` only when the
- * research's files have the text. `houseKey` gives a house's key as GET /houses does.
+ * research's files have the text. `houseKey` gives a house's key as GET /houses does. The bridge's thread
+ * (core/livefind.ts) gives the index it keeps, the files' count it keeps and a `stop` (the app no longer waits).
  */
 export function findForApp(
   tree: Tree,
   ask: { q: string; types: readonly RecordType[]; limit: number },
-  opts: { archive?: boolean; houseKey?: (h: House) => string | undefined } = {},
-): { total: number; hits: FindAppHit[]; groups: { type: string; total: number }[]; files?: { count: number; lines: number } } {
+  opts: {
+    archive?: boolean;
+    houseKey?: (h: House) => string | undefined;
+    index?: FindIndex;
+    files?: (plain: string) => { count: number; lines: number };
+    stop?: () => void;
+  } = {},
+): FindAnswer {
   const types = opts.archive ? ask.types.filter((t) => !FIND_NOT_IN_ARCHIVE.includes(t)) : ask.types;
-  const found = findRecords(tree, [ask.q], types, { live: true });
-  const groups = findGroups(found.hits);
+  const index = opts.index ?? findIndex(tree, types);
+  const found = matchQuery(index, ask.q, types, { live: true, ...(opts.stop ? { stop: opts.stop } : {}) });
+  const groups = findGroups(found.map((m) => ({ type: m.entry.type })));
   const hits: FindAppHit[] = [];
   for (const g of groups)
-    for (const h of found.hits.filter((x) => x.type === g.type).slice(0, ask.limit)) {
-      const r = tree.get(h.id);
-      const house = r?.type === "house" ? opts.houseKey?.(r) : undefined;
-      const waiting = r?.type === "task" && r.state === "waiting";
+    for (const m of found.filter((x) => x.entry.type === g.type).slice(0, ask.limit)) {
+      const r = tree.get(m.entry.id);
+      if (!r) continue; // its file gone meanwhile
+      const h = findHit(tree, r, ask.q, m.label, false);
+      const house = r.type === "house" ? opts.houseKey?.(r) : undefined;
+      const waiting = r.type === "task" && r.state === "waiting";
       // a house's history, its holders and residents: one part of the house's page (timeline)
-      const field = r?.type === "house" && (h.field === "holder" || h.field === "resident") ? "timeline" : h.field;
+      const field = r.type === "house" && (h.field === "holder" || h.field === "resident") ? "timeline" : h.field;
       hits.push({ ...h, field, ...(house ? { house } : {}), ...(waiting ? { waiting: true as const } : {}) });
     }
-  const files = findInFiles(tree.root, parseQuery(ask.q).plain);
-  return { total: found.hits.length, hits, groups, ...(files.count ? { files } : {}) };
+  opts.stop?.();
+  const plain = parseQuery(ask.q).plain;
+  const files = opts.files ? opts.files(plain) : findInFiles(tree.root, plain);
+  return { total: found.length, hits, groups, ...(files.count ? { files } : {}) };
 }

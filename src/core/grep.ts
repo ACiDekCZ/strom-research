@@ -118,24 +118,37 @@ function namesBeginning(dir: string, start: string): string[] {
   }
 }
 
-/** The text files under the targets, in order: no dotfiles, no symbolic links, nothing binary. */
-function textFiles(targets: string[]): { files: string[]; tooBig: string[] } {
-  const files: string[] = [];
-  const tooBig: string[] = [];
-  const take = (p: string, size: number) => {
-    if (BINARY.test(p)) return;
-    if (size > GREP_MAX_FILE) return void tooBig.push(p);
-    let fd: number | undefined;
-    try {
-      fd = fs.openSync(p, "r");
-      const head = Buffer.alloc(8192);
-      const n = fs.readSync(fd, head, 0, head.length, 0);
-      if (!head.subarray(0, n).includes(0)) files.push(p);
-    } catch {
-      // unreadable: not searched
-    } finally {
-      if (fd !== undefined) fs.closeSync(fd);
-    }
+/** A file under the targets that may hold text (by its name), with what says whether it changed. */
+export interface GrepFile {
+  file: string;
+  size: number;
+  /** Its size, its time and its inode: the same while the file is as it was (strom writes whole, renamed over). */
+  stamp: string;
+}
+
+/** Whether a file holds text: no NUL in its first 8 KB (an unreadable one: not). */
+export function isTextFile(p: string): boolean {
+  let fd: number | undefined;
+  try {
+    fd = fs.openSync(p, "r");
+    const head = Buffer.alloc(8192);
+    const n = fs.readSync(fd, head, 0, head.length, 0);
+    return !head.subarray(0, n).includes(0);
+  } catch {
+    return false; // unreadable: not searched
+  } finally {
+    if (fd !== undefined) fs.closeSync(fd);
+  }
+}
+
+/** The files under the targets that may hold text, in order: no dotfiles, no symbolic links, nothing binary by its name. */
+export function grepCandidates(targets: string[]): GrepFile[] {
+  const out: GrepFile[] = [];
+  const seen = new Set<string>();
+  const take = (p: string, st: fs.Stats) => {
+    if (BINARY.test(p) || seen.has(p)) return;
+    seen.add(p);
+    out.push({ file: p, size: st.size, stamp: `${st.size}:${st.mtimeMs}:${st.ino}` });
   };
   const walk = (d: string) => {
     let entries: fs.Dirent[];
@@ -148,7 +161,13 @@ function textFiles(targets: string[]): { files: string[]; tooBig: string[] } {
       if (e.name.startsWith(".") || e.isSymbolicLink()) continue;
       const p = path.join(d, e.name);
       if (e.isDirectory()) walk(p);
-      else if (e.isFile()) take(p, fs.statSync(p).size);
+      else if (e.isFile()) {
+        try {
+          take(p, fs.statSync(p));
+        } catch {
+          // gone meanwhile: not searched
+        }
+      }
     }
   };
   for (const t of targets) {
@@ -160,9 +179,26 @@ function textFiles(targets: string[]): { files: string[]; tooBig: string[] } {
     }
     if (st.isSymbolicLink()) continue;
     if (st.isDirectory()) walk(t);
-    else if (st.isFile()) take(t, st.size);
+    else if (st.isFile()) take(t, st);
   }
-  return { files: [...new Set(files)], tooBig };
+  return out;
+}
+
+/** The text files under the targets, in order: no dotfiles, no symbolic links, nothing binary. */
+function textFiles(targets: string[]): { files: string[]; tooBig: string[] } {
+  const files: string[] = [];
+  const tooBig: string[] = [];
+  for (const f of grepCandidates(targets)) {
+    if (f.size > GREP_MAX_FILE) tooBig.push(f.file);
+    else if (isTextFile(f.file)) files.push(f.file);
+  }
+  return { files, tooBig };
+}
+
+/** A text file's text as strom grep reads it (a family tree of a Windows program in its code page by its letters). */
+export function readTextFile(file: string): string {
+  // a family tree of a Windows program in its code page (1 CHAR ANSI) is searched by its letters
+  return /\.ged$/i.test(file) ? decodeGedcom(fs.readFileSync(file)).text : fs.readFileSync(file, "utf8");
 }
 
 /**
@@ -218,8 +254,7 @@ export function grepFiles(root: string, targets: string[], match: (line: string)
     if (capped) break;
     let text: string;
     try {
-      // a family tree of a Windows program in its code page (1 CHAR ANSI) is searched by its letters
-      text = /\.ged$/i.test(file) ? decodeGedcom(fs.readFileSync(file)).text : fs.readFileSync(file, "utf8");
+      text = readTextFile(file);
     } catch {
       continue;
     }
