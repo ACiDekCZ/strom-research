@@ -7,7 +7,7 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
 
 ## 1.41.0
 
-*In Vorbereitung: die Betas bis 1.41.0-beta.2. Der Abschnitt ist mit dem Release vollständig.*
+*In Vorbereitung: die Betas bis 1.41.0-beta.3. Der Abschnitt ist mit dem Release vollständig.*
 
 - **Ein für die Forschung erweiterter Stammbaum:** `strom export gedcom --person <wer> --extended` fügt dem Stammbaum
   der Person jede Familie außerhalb des Baums hinzu, die eine offene Hypothese mit jemandem darin verbinden würde, ganz,
@@ -24,6 +24,9 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   dem Feld, in dem der Text steht; mehrere Typen auf einmal (`--type person,house`), ein Text in Anführungszeichen wird
   genau so gefunden, wie er geschrieben ist. Haben auch die Dateien der Forschung den Text, sagt es das Ende und bietet
   `strom grep` an.
+- **Zuerst Personen dieses Namens:** `strom find "<Name>" --type person` listet die Personen dieses Namens – auch unter
+  einer Variante des Namens – vor denen, die ihn nur in einer Geschichte oder Notiz haben; ein Agent, der einen auf
+  einer zu Personen geschickten Unterlage gelesenen Namen sucht, sucht nur unter den Personen.
 - **Die App sucht in der Forschung:** die Suche der Strom-App reicht über die Brücke auch in die Forschung – schnell
   auch in einer großen Forschung, und die Brücke antwortet währenddessen weiter.
 - **Lebende in einer Datei nach außen geschützt:** `strom export gedcom --out` außerhalb des Forschungsordners schützt

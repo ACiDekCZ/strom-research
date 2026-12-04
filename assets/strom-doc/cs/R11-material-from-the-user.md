@@ -436,8 +436,8 @@ nejdřív s osobami seznamu.
     v souboru seznamu a agent si je dohledá sám (`strom person show P…`);
   - úkol podkladu, když vznikne ([R11.6](#R11.6)), se jmenuje podle seznamu. Zadání agenta seznam uvede (název,
     druh, pravidlo, počet osob, kolik jich výzkum ještě nemá, datum poslání) a řekne, že každé přečtené jméno se
-    páruje nejdřív s osobami seznamu a v celém stromu se hledá (`strom find "<jméno>"`) jen jméno, které žádné
-    z nich neodpovídá;
+    páruje nejdřív s osobami seznamu a v celém stromu se hledá (`strom find "<jméno>" --type person`) jen jméno,
+    které žádné z nich neodpovídá;
   - sken pramene poslaný k seznamu zůstane obrazem pramene a seznam si ponechá stejně; úkol k jeho přečtení má mezi
     osobami, kterých se týká, osoby seznamu (do 50);
   - seznam nejvýš 100 000 osob a 2 MB; jinak most seznam odmítne;
@@ -446,4 +446,4 @@ nejdřív s osobami seznamu.
   Terminál: `strom input show I…` ukáže řádek seznamu (název, počet osob, kolik jich výzkum nemá, pravidlo, soubor).
 - **Platí od:** výzkum 1.37.0 (sken pramene k seznamu také 1.37.0)
 
-<!-- zdroj: research:de5f709d src/core/lists.ts (LIST_ID, LIST_PEOPLE 50, LIST_MAX 100 000, LIST_BODY_MAX 2 MB, .strom/lists/<id>.json, notes/lists/<hash>.json, takeList), src/core/live.ts PUT <token>/lists/<id> (list.bad-body 400, list.large 413), X-Strom-List-Ref, media.no-list 404, BRIDGE_FEATURES media.list, src/brief/brief.ts listLine, src/commands/intake.ts (řádek list v input show, --list), src/core/model.ts Input.list · 5f429022 (soubor seznamu jako zapsaná operace, i v archivu) · 778846e6 scanLists (media.list.source: sken pramene, osoby seznamu do 50 v about úkolu, „match each name you read on it to them first … strom find“) · CHANGELOG.md 1.37.0 „Material sent to a list of people“ · dirigent:spec/137 K2.2, K2.4, K2.5 · app:docs/ZADANI_VYZKUM_material-seznam.md (Odpověď výzkumu) -->
+<!-- zdroj: research:de5f709d src/core/lists.ts (LIST_ID, LIST_PEOPLE 50, LIST_MAX 100 000, LIST_BODY_MAX 2 MB, .strom/lists/<id>.json, notes/lists/<hash>.json, takeList), src/core/live.ts PUT <token>/lists/<id> (list.bad-body 400, list.large 413), X-Strom-List-Ref, media.no-list 404, BRIDGE_FEATURES media.list, src/brief/brief.ts listLine, src/commands/intake.ts (řádek list v input show, --list), src/core/model.ts Input.list · 5f429022 (soubor seznamu jako zapsaná operace, i v archivu) · 778846e6 scanLists (media.list.source: sken pramene, osoby seznamu do 50 v about úkolu, „match each name you read on it to them first … strom find --type person“) · CHANGELOG.md 1.37.0 „Material sent to a list of people“ · dirigent:spec/137 K2.2, K2.4, K2.5 · app:docs/ZADANI_VYZKUM_material-seznam.md (Odpověď výzkumu) -->
