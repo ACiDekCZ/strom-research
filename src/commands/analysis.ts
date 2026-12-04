@@ -10,7 +10,6 @@ import {
   LESSON_DETAIL_MAX,
   LESSON_MAX,
   LESSON_SCOPES,
-  RECORD_TYPES,
   SEARCH_METHODS,
   SEARCH_RESULTS,
   type AnyRecord,
@@ -20,7 +19,6 @@ import {
   type Lesson,
   type Person,
   type RecordSet,
-  type RecordType,
   type Research,
   type Search,
   type Source,
@@ -36,8 +34,8 @@ import { settledClaim, leadingLabel } from "../core/labels.ts";
 import { sameFamily } from "../core/surnames.ts";
 import { changeLines } from "../core/changelog.ts";
 import { isAgent } from "../core/which.ts";
-import { foldText, unfoldIndex } from "../core/text.ts";
-import { searchText } from "../core/searchtext.ts";
+import { foldText } from "../core/text.ts";
+import { FIND_ORDER, findGroups, findInFiles, findRecords, findTypes, parseQuery, type FindHit } from "../core/find.ts";
 import { makeNote, makeNotes, splitText } from "../core/actions.ts";
 import { takeSide } from "../core/sync.ts";
 import { againAllowed, claimOf, isEditConflict, sentDevices, weighedSources } from "../core/conflicts.ts";
@@ -1440,102 +1438,88 @@ register(
 
 // ── find and gaps ──────────────────────────────────────────────────────────
 
-/** Searchable text of a record, for `strom find` (core/searchtext.ts). */
-const haystack = searchText;
-
-function label(tree: Tree, r: AnyRecord): string {
-  switch (r.type) {
-    case "person":
-      return `${displayName(r)}${lifespan(r) ? ` (${lifespan(r)})` : ""}`;
-    case "family":
-      return r.partners.map((p) => tree.get<Person>(p)).filter(Boolean).map((p) => displayName(p!)).join(" & ") || "family";
-    case "research":
-      return r.name;
-    case "source":
-    case "recordset":
-      return r.title;
-    case "repository":
-      return r.name;
-    case "place":
-      return r.names[0]?.name ?? r.id;
-    case "search":
-      return r.question;
-    case "task":
-      return r.what;
-    case "conflict":
-      return r.title;
-    case "hypothesis":
-      return r.question;
-    case "lesson":
-      return r.rule;
-    case "input":
-      return r.name;
-    case "session":
-      return r.summary ?? `session ${r.state}`;
-    case "media":
-      return `image ${r.image ?? "?"}${r.recordset ? ` of ${r.recordset}` : ""}${r.from ? ` (${r.from})` : ""}`;
-    case "house":
-      return `house ${r.house}${r.name ? ` (${r.name})` : ""} at ${r.place}`;
-  }
-}
+/** Rows a group of strom find shows when more than one type is searched (the rest: --type). */
+const FIND_SHOWN = 5;
 
 register(
   {
     path: ["find"],
-    summary: "Full-text search across everything (people, sources, transcripts, searches, tasks, notes)",
+    summary: "Full-text search across everything (people, houses, sources, transcripts, stories, tasks, notes), grouped by type",
     group: "analysis",
     tree: true,
     description:
-      "Words in one argument must all be there. Several arguments are several searches in one go (e.g. old codes\nof a converted research) — each answered on its own.\n" +
+      "Words in one argument must all be in one record; a text in quotation marks inside the argument (\"…\", „…“) is\n" +
+      "found as written, in one field. Several arguments are several searches in one go (e.g. old codes of a converted\n" +
+      "research) — each answered on its own. Found records come in groups by type (people first), each with the field\n" +
+      `the text stands in (name, note, story, transcript, occupation, what…); a group shows ${FIND_SHOWN}, the rest through\n` +
+      "--type. One type: all of it, paged (--limit, --page). The end says when the research's files (inputs/, notes/)\n" +
+      "have the text too: strom grep shows those lines (--no-files: not looked for).\n" +
       "A word in any text (a name, a note); the facts recorded of people (how many millers, who lived at house 12,\nwho is related how): strom query.",
-    args: [{ name: "text", description: "words to find (diacritics optional); several arguments = several searches", required: true, variadic: true }],
-    options: [{ name: "type", type: "string", value: "<type>", description: `only one record type: ${Object.keys(RECORD_TYPES).join(", ")}`, aliases: ["kind"] }],
-    examples: ['strom find "čp. 12"', "strom find mlynar --type source", "strom find \"č. 12\" \"č. 15\" mlynar"],
+    args: [{ name: "text", description: "words to find (diacritics optional), \"a text\" in quotation marks as written; several arguments = several searches", required: true, variadic: true }],
+    options: [
+      { name: "type", type: "string", multiple: true, value: "<type>", description: `only these record types (comma-separated or repeated): ${FIND_ORDER.join(", ")}`, aliases: ["kind"] },
+      { name: "no-files", type: "boolean", description: "do not look in the research's files (inputs/, notes/) for the text" },
+    ],
+    examples: ['strom find "čp. 12"', "strom find mlynar --type person,house", "strom find '\"mlýn vyhořel\"' olsinky", 'strom find "č. 12" "č. 15" mlynar'],
     run(ctx, { args, opts }) {
       const tree = ctx.tree();
-      const types = (opts.type ? [String(opts.type)] : Object.keys(RECORD_TYPES)) as RecordType[];
-      if (opts.type && !(String(opts.type) in RECORD_TYPES)) throw new UsageError(`unknown type "${opts.type}"`, { hint: Object.keys(RECORD_TYPES).join(", ") });
+      const asked = csvOpt(opts.type).map((t) => t.toLowerCase());
+      const { types, unknown } = findTypes(asked);
+      if (unknown.length) throw new UsageError(`unknown type "${unknown[0]}"`, { hint: FIND_ORDER.join(", ") });
       const queries = [...new Set(args.map((a) => a.trim()).filter(Boolean))];
       if (!queries.length) throw new UsageError("what to find?", { hint: 'strom find "čp. 12"' });
-      const records = types.flatMap((t) => tree.list(t)).map((r) => ({ r, hay: haystack(r) })).map((x) => ({ ...x, folded: foldText(x.hay) }));
-      type Hit = { query?: string; id: string; type: string; label: string; snippet: string };
-      const hits: Hit[] = [];
-      const missing: string[] = [];
-      for (const q of queries) {
-        const words = foldText(q).split(" ").filter(Boolean);
-        const mine: { hit: Hit; rank: number }[] = [];
-        let n = 0;
-        for (const { r, hay, folded } of records) {
-          if (!words.every((w) => folded.includes(w))) continue;
-          // the place in the text itself, not in its folded form (accents, spaces and "ß" change its length)
-          const at = unfoldIndex(hay, folded.indexOf(words[0]!));
-          let start = Math.max(0, at - 30);
-          while (start > 0 && start < at && hay[start - 1] !== " ") start++; // begin at a word
-          const snippet = hay.slice(start, at + 70).replace(/\u0001/g, "·");
-          const named = label(tree, r);
-          // the record itself first (its ID), then those named so (title, name), then a word in their text (K14)
-          const rank = r.id === normId(q) ? 0 : words.every((w) => foldText(named).includes(w)) ? 1 : 2;
-          mine.push({ hit: { ...(queries.length > 1 ? { query: q } : {}), id: r.id, type: r.type, label: truncate(named, 50), snippet: truncate(snippet, 100) }, rank });
-          n++;
-        }
-        hits.push(...mine.sort((a, b) => a.rank - b.rank).map((m) => m.hit));
-        if (!n) missing.push(q);
-      }
-      const page = paginate(hits, ctx.limit, ctx.page);
-      const more = moreLine(page, `strom find ${queries.map((q) => `"${q}"`).join(" ")}`);
-      if (queries.length === 1)
+      const found = findRecords(tree, queries, asked.length ? types : FIND_ORDER);
+      const files = (q: string) => (opts["no-files"] ? { count: 0, lines: 0 } : findInFiles(tree.root, parseQuery(q).plain));
+      const again = (q: string) => `strom find ${shellArg(q)}`;
+      const grepCmd = (q: string) => `strom grep ${shellArg(parseQuery(q).plain)}`;
+      const one = types.length === 1 && asked.length > 0;
+      const page = paginate(found.hits, ctx.limit, ctx.page);
+      // a row: the ID, the record's name, where it was found and the text round it (~100 characters)
+      const pad = (s: string, n: number) => s + " ".repeat(Math.max(0, n - [...s].length));
+      const row = (h: FindHit) => `  ${pad(h.id, 7)}${pad(truncate(h.label, 34), 36)}${h.field}: ${truncate(h.snippet, 70)}`;
+      // one search answered: its groups (each cut at FIND_SHOWN unless one type was asked), its count, its files
+      const answer = (q: string, hits: FindHit[], cmd: string) => {
+        const groups = findGroups(hits);
+        const inFiles = files(q);
+        const fileLine = inFiles.count ? `${counted(inFiles.count, "file")}: ${grepCmd(q)}` : undefined;
+        if (!hits.length) return { text: fileLine ? `nothing found in the records · in ${fileLine}` : undefined, groups, files: inFiles };
+        const shown = one ? page.items.filter((h) => hits.includes(h)) : hits;
+        const text = lines(
+          ...groups.map((g) => {
+            const of = shown.filter((h) => h.type === g.type);
+            const rows = one ? of : of.slice(0, FIND_SHOWN);
+            const left = g.total - rows.length;
+            return lines(`${g.type} · ${g.total}`, ...rows.map(row), !one && left > 0 ? `  … ${left} more: ${cmd} --type ${g.type}` : undefined);
+          }),
+          `${hits.length} found in ${counted(groups.length, "type")}${fileLine ? ` · also in ${fileLine}` : ""}`,
+        );
+        return { text, groups, files: inFiles };
+      };
+      const fileData = (f: { count: number; lines: number }) => (f.count ? { files: { count: f.count, lines: f.lines } } : {});
+      if (queries.length === 1) {
+        const q = queries[0]!;
+        const a = answer(q, found.hits, again(q));
         return {
-          text: hits.length ? lines(table(page.items.map((h) => [h.id, h.type, h.label, h.snippet])), more) : "nothing found",
-          data: { total: hits.length, hits: page.items },
+          text: lines(a.text ?? `nothing found for: ${q}`, one ? moreLine(page, `${again(q)} --type ${types[0]}`) || undefined : undefined),
+          data: { total: found.hits.length, hits: page.items, groups: a.groups, ...fileData(a.files) },
         };
-      const shown = queries.filter((q) => page.items.some((h) => h.query === q));
+      }
+      const answers = queries.map((q) => ({ q, a: answer(q, found.byQuery.get(q) ?? [], again(q)) }));
       return {
         text: lines(
-          ...shown.map((q) => lines(`${q}`, table(page.items.filter((h) => h.query === q).map((h) => [`  ${h.id}`, h.type, h.label, h.snippet])))),
-          missing.length ? `nothing found for: ${missing.join(", ")}` : undefined,
-          more,
+          ...answers.filter(({ a }) => a.text).map(({ q, a }) => lines(q, a.text)),
+          found.missing.filter((q) => !answers.find((x) => x.q === q)!.a.text).length
+            ? `nothing found for: ${found.missing.filter((q) => !answers.find((x) => x.q === q)!.a.text).join(", ")}`
+            : undefined,
+          one ? moreLine(page, `strom find ${queries.map(shellArg).join(" ")} --type ${types[0]}`) || undefined : undefined,
         ),
-        data: { total: hits.length, hits: page.items, missing },
+        data: {
+          total: found.hits.length,
+          hits: page.items,
+          missing: found.missing,
+          groups: findGroups(found.hits),
+          queries: answers.map(({ q, a }) => ({ query: q, total: found.byQuery.get(q)?.length ?? 0, groups: a.groups, ...fileData(a.files) })),
+        },
       };
     },
   },

@@ -35,6 +35,7 @@ import { DevicePreview, fromDevice, fromDeviceEnv, newYes, sendYes, takeYes, yes
 import { forPhone } from "../core/phone-watch.ts";
 import { isAgent } from "../core/which.ts";
 import { StromError, UsageError } from "../core/errors.ts";
+import { parseQuery } from "../core/find.ts";
 
 /** The researches here with this id — a copy of a research folder has its id too; the current one first. */
 function researchesWithId(ctx: Context, id: string): { name: string; root: string }[] {
@@ -236,6 +237,11 @@ async function inTerminal(ctx: Context, link: TreeLink, at?: string) {
         } catch {
           // the menu goes on; strom live start says why
         }
+        // what the app's search found (spec 165 U3): the record shown, or the research's files searched for the text
+        // as GET /find counted its lines (one argument without the quotation marks, never read as an option), then the
+        // research's menu as always
+        if (link.show) await run(["show", link.show]);
+        else if (link.grep) await run(["grep", "--", parseQuery(link.grep).plain]);
       }
       return { text: "", data: { done: (await run(link.action === "open" ? [] : link.action === "live" ? ["app", "--live"] : ["app"])) === 0, action: link.action, tree: root } };
     case "update":

@@ -38,7 +38,7 @@ test("strom show: any record by its ID, several at once, the lesson with its det
   assert.match((await w.ok(["event", "show", "E0001"])).out, /E0001 of P0001/);
   assert.match((await w.ok(["fact", "show", "E1"])).out, /E0001 of P0001/);
   // no ID: found (an old code, a word — any script, accents optional)
-  assert.match((await w.ok(["show", "sevcik"])).out, /P0001 +person/);
+  assert.match((await w.ok(["show", "sevcik"])).out, /^person · 1\n {2}P0001 +Šimon Ševčík/mu);
   assert.match((await w.ok(["show", "москва"])).out, /B0002/);
   w.cleanup();
 });

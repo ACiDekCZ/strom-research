@@ -111,6 +111,7 @@
   {"method": "POST", "route": "device/x", "example": "device/x", "body": {}, "gateway": true},
   {"method": "GET", "route": "device/events", "example": "device/events", "gateway": true},
   {"method": "PUT", "route": "device/media/<sha>", "example": "device/media/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "body": {}, "gateway": true},
+  {"method": "GET", "route": "find", "example": "find"},
   {"method": "GET", "route": "houses", "example": "houses"},
   {"method": "POST", "route": "houses", "example": "houses", "body": {"on": true}},
   {"method": "GET", "route": "houses/<key>", "example": "houses/Lhota%7C12"},
