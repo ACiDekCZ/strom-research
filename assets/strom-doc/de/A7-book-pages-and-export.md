@@ -76,9 +76,14 @@ Beim Export wird neben dem Schutz der **Inhalt** gewählt: was in die Datei gesp
   ([S11.2](S11-protecting-living-people.md#S11.2)). Der Block **Schutz lebender Personen** beginnt mit der
   Standardstufe aus den Einstellungen, die Datensicherung (JSON) mit Alle Angaben
   ([S11.3](S11-protecting-living-people.md#S11.3), [S11.5](S11-protecting-living-people.md#S11.5)).
+- **Ab App 3.36.0:** **Personenliste** in **Was exportieren** geht auch in **An Verwandte senden**, **App mit den
+  Daten (HTML)**, **Poster**, **Familienbuch**, **Verknüpfte Seiten** und **Personentabelle (CSV)**, wie **Nur aktuelle
+  Ansicht**: die Ausgabe hat die Personen der Liste und schützt die Lebenden gleich
+  ([S11.2](S11-protecting-living-people.md#S11.2)).
 - **Gilt seit:** App 2.4.0
 
 <!-- zdroj: app:src/privacy.ts CONTENT_PRESETS, stripResearchWork · strings.ts privacy.contentLabel, privacy.presetComplete, privacy.presetSmall, privacy.presetSkeleton, privacy.dropsSourcesContent · 3.30.0: app:33fa6cd4 src/ui/import-export.ts scope 'list', strings.ts exportMenu.scopeLabel, scopeWhole, scopeView, scopeList · 3.33.0: app:index.html data-view-ok, data-person-ok (všechny volby kromě Propojit se souborem), src/ui/import-export.ts exportScoped (pohled: defaultPersonId = fokus), commit 6408f8f9, strings.ts exportMenu.scopePerson, familyPages.exportPages · 3.33.0: app:fe52bfb2 src/privacy.ts applyOutputPrivacy (keepDeceasedSources), src/ui/encryption-ui.ts exportPresetPrivacy -->
+<!-- zdroj 3.36.0: app:8b732804 src/ui/encryption-ui.ts (rozsah list pro send, app, poster, book, pages, csv) · strings.ts export scope list · dirigent:spec/166 N10 -->
 
 <a id="A7.4"></a>
 ## A7.4 Familienbuch
@@ -120,7 +125,17 @@ Quellen.
   ([S11.3](S11-protecting-living-people.md#S11.3)). Die Lebenden werden im ganzen Stammbaum gezählt; der Umschlag
   eines geschützten Buchs sagt „Angaben lebender Personen sind gekürzt.“ Der Schalter **Lage und Karte der Häuser**
   ist aus den Einstellungen vorausgefüllt ([S10.3.4](S10-houses.md#S10.3.4)).
+- **Ab App 3.36.0:**
+  - **Was ins Buch kommt** bietet auch **Familie einer Person** und **Personenliste** ([A7.4.1](#A7.4.1));
+  - nach **Ausschnitte und Fotos** gibt es den Teil **Materialien**, standardmäßig eingeschaltet: die eigenen Bilder
+    der Person in einem Raster zu dritt (Art, Beschriftung, Jahr; eine Kachel wird nie auf zwei Seiten geteilt) und
+    PDF-Dokumente nach Namen, im Kapitel der Person bei jeder Ausführlichkeit. Es sind dieselben Dateien wie in der
+    Galerie der Personenseite; eine geschützte lebende Person hat keine. Ohne Bilder und Dokumente wird der Teil nicht
+    angeboten: „Die Personen der Auswahl haben keine Bilder oder Dokumente.“;
+  - eine Person im Buch hat die Geschichte zu Lebzeiten ([A6.3.8](A6-views.md#A6.3.8)) und dieselben Angaben wie
+    auf der Personenseite ([A7.4.2](#A7.4.2)).
 
+<!-- zdroj 3.36.0: app:5e23f5d3 src/book-options.ts (část materials, výchozí zapnutá), src/book-blocks.ts (mřížka po třech, PDF jménem, každá podrobnost, ne chráněná žijící) · strings.ts book.parts.materials, book.unavailable.materials · app:59891c98 · dirigent:spec/166 C33 -->
 <!-- zdroj: app:src/book-options.ts (části, předvolby, výchozí :55) · strings.ts book.dlg.kind, book.dlg.parts, book.dlg.preset, book.dlg.lang, book.parts, book.unavailable · CHANGELOG.cs.md 3.19.0, 3.21.0 · 3.33.0 vyprávění o domě: app:28099151 src/book.ts houseStoryForOutput, src/book-houses.ts (bez štítku), src/book-options.ts housesStoryWithLiving, bookHouseStoriesLiving, src/ui/book-ui.ts book-house-stories, strings.ts book.dlg.houseStoriesLiving, houseStoriesLivingHint · ochrana: app:355a550d src/ui/book-ui.ts:1262 (strom.book.{treeId}, jinak Nastavení), strings.ts book.coverProtected · přepínač: app:51223455 src/ui/book-ui.ts:485, :1264 houseMaps, strings.ts outputHouseLocation.housesSwitch -->
 
 <a id="A7.4.1"></a>
@@ -133,6 +148,8 @@ Quellen.
 | Vorfahren einer Person | Vorfahren bis zur gewählten Zahl der Generationen und die Partnerschaften, aus denen die Mitglieder stammen | Generation für Generation, Vater vor Mutter |
 | Nachkommen einer Person | Nachkommen bis zur gewählten Zahl der Generationen über Söhne und Töchter, mit Partnern und allen Partnerschaften | nach Geburt |
 | Ausgewählte Personen (nur Seiten) | nur die ausgewählten Personen; eine Familie nur, wenn beide Partner ausgewählt sind | – |
+| Familie einer Person (ab App 3.36.0) | die Person und die Verwandten ihres Verwandtschaftskreises | Familien nach Ehen, die übrigen in **Weitere Personen** |
+| Personenliste (ab App 3.36.0) | die Personen einer gespeicherten Liste | Familien nach Ehen, die übrigen in **Weitere Personen** |
 
 - **Grenzen:** die Linie der Vorfahren und Nachkommen tragen leibliche und Adoptiveltern. Stiefelternteil und
   Pflegeelternteil tragen die Linie nicht. Vater ist der männliche Elternteil, der leibliche vor dem Adoptivvater.
@@ -141,8 +158,68 @@ Quellen.
   Personen des Geschenkausschnitts der gewählten Person mit der Wahl **Familien der Vorfahren bis**
   ([A7.9.1](#A7.9.1)); die Familienkapitel laufen nach Generationen von den ältesten Vorfahren. Der Titel des Buchs
   ist „Stammbaum von Name“. In der Familie eines Kapitels kann auch ein Kind außerhalb des Ausschnitts genannt sein.
+- **Ab App 3.36.0:** die Wahl **Familie einer Person** (die nächsten Verwandten, Kreis für Kreis) und
+  **Personenliste** (die Personen einer gespeicherten Liste) im Buch und in den Seiten:
+  - **Familie einer Person** hat die Person und den Kreis − / + wie die Auswahl des Fensters
+    ([A6.6.5](A6-views.md#A6.6.5)); eigene Richtungen aus der Auswahl des Fensters gehen zum nächsten Kreis. Der Titel
+    des Buchs ist „Familie von Name“;
+  - **Personenliste** bietet die Listen des Stammbaums an, in denen jemand ist, mit der Zahl der Personen; nur in
+    einem Stammbaum mit einer Personenliste. Eine gelöschte oder geleerte Liste setzt die Wahl auf den ganzen
+    Stammbaum zurück. Der Titel des Buchs ist der Name der Liste;
+  - der Titel nennt keine Person, die das Buch schützt;
+  - in einem Buch einer Liste, der Familie einer Person oder ausgewählter Personen hat jede ausgewählte Person ihren
+    Platz: wen kein Kapitel einer Familie beschreibt (weder als Partner noch als Kind), der steht im Kapitel
+    **Weitere Personen** nach den Kapiteln (Inhalt, seitlicher Inhalt, Register, Schätzung und Seiten). Titelseite und
+    Schätzung zählen die ausgewählten Personen, wie der Dialog;
+  - Seiten aus einer Liste, einer Auswahl oder der Familie einer Person geben einer geschützten lebenden Person keine
+    Seite, und die Einleitung sagt es ([S11.2](S11-protecting-living-people.md#S11.2)).
 
 <!-- zdroj: app:src/lineage.ts selection, :279 isDescentLink · strings.ts book.dlg.kind, book.dlg.kindHint · 3.33.0: app:src/book-model.ts kind 'gift' (giftCutIds, giftLevels: generace od nejstarších), src/book-options.ts titleGift, src/ui/book-ui.ts giftDepth, commity 6408f8f9, 040aaaaf · dirigent:prace/1126-app-093-darovat-rodokmen (B5: kniha jmenuje i dítě mimo výřez) -->
+<!-- zdroj 3.36.0: app:59891c98 src/book-options.ts KINDS (family, list), src/book-model.ts, src/ui/book-ui.ts (kruh − / +, vlastní osy → nejbližší kruh, seznamy s osobami, prázdný seznam → celý strom, název), src/family-pages.ts · app:3a173213 src/book.ts (Další osoby, počty) · app:dd03f315 src/family-pages.ts (selLivingNote) · strings.ts book.dlg.kind.family, book.dlg.kind.list, book.dlg.kindHint, book.titleFamily, book.otherPersons, familyPages.selLivingNote · dirigent:spec/166 O7, C29, A1 -->
+
+<a id="A7.4.2"></a>
+### A7.4.2 Person und Familie im Buch, auf den Seiten und im Geschenk
+
+Das Familienbuch, die Familienseiten und die Seiten und das Buch des Geschenks sagen über eine Person und eine Familie
+dasselbe wie die Personenseite ([A7.6](#A7.6)). Eine Familie auf den Seiten ist wie das Kapitel der Familie im Buch.
+
+- **Andere Schreibweisen des Namens** (andere Schreibweise, Spitzname, Hofname) stehen unter dem Namen: „auch Jan,
+  Johann“.
+- **Geschichte zu Lebzeiten** der Person ([A6.3.8](A6-views.md#A6.3.8)): im Buch der Teil **Die Zeit (Geschichte)**,
+  auf jeder Personenseite der Familienseiten und im Geschenk die Gruppe **Geschichte**; eine Person, deren Eltern
+  ebenfalls keinen Ort mit Jahr haben, hat nur den Satz unter der Zeitleiste.
+- **Zeitleiste der Person** im Buch hat auch die Teilnahme an einem fremden Ereignis (Pate, Zeuge,
+  [A10.5](A10-shared-events.md#A10.5)), wie die Personenseite, auch unter den Hauptzeilen. Bei der Ausführlichkeit
+  **Normal** bleiben Volkszählungen, Militärdienst, Einbürgerung und jedes mit anderen geteilte Ereignis; Volkszählung,
+  Dienst und Einbürgerung stehen auch unter den Angaben der Person als Wohnort (Ort und Jahr), außer dem, was die Zeile
+  **Familie gemeinsam** sagt.
+- **Familie:**
+  - ein Kind, das nicht das eigene Kind des Paars ist, sagt wie: „Adoptivkind“, „Stiefkind von Jan Horák“,
+    „Pflegekind“;
+  - die Heirat zeigt die Notiz der Verbindung, der Tod eines Partners seine Ursache;
+  - das Paarfoto steht unter den Partnern mit Art und Datum;
+  - die Zeile **Familie gemeinsam** trägt die Notiz des Ereignisses. Die Volkszählung eines Haushalts steht unter
+    **Familie gemeinsam** in der Familie, die den größten Teil des Haushalts bildet, auch wenn nicht alle in ihr sind;
+    eine Person außerhalb der Familie wird mit vollem Namen genannt. Die Zeitleisten der Partner haben sie nicht;
+  - die Familien einer Stammlinie, einer Auswahl und eines Mitglieds und die Partner gehen in der Reihenfolge der Ehen
+    ([A6.1.7](A6-views.md#A6.1.7));
+  - eine Verbindung ohne Heirat ist eine Beziehung: die Ehen im Buch und **Weitere Familien** haben bei ihr ⚯, keine
+    Ringe.
+- **Quellen:** die Hauptzitation einer Angabe hat ★ und die Verlässlichkeit wie auf der Personenseite
+  ([A3.2.2](A3-evidence-in-the-app.md#A3.2.2)); die Familienseiten und die Seiten des Geschenks übernehmen den ★.
+- **Daten:** ein Jahr, das nicht sicher ist, bleibt mit seiner Unsicherheit geschrieben: „~1798“, „<1798“, „>1919“,
+  eine Spanne „1850–1855“ (Lebensjahre, Ehen, Berufe, Wohnorte, Kopf des Stammbaums, Generationen einer Stammlinie
+  „geboren ~1798“, Balken der Grafiken, Zeilen der Zeitleiste einer Stammlinie, **Weitere Familien**, Register und
+  Karte der Orte, Umschlag des Geschenks). Ein ganzes Datum steht in Worten in der Sprache der Ausgabe („12. März
+  1860“, „um 1880“). Das Alter bei einem Tod mit unsicherem Datum ist „etwa 62“ oder keines.
+- **Namen** nach **Nachname anzeigen** und **Titel anzeigen** ([A4.6](A4-surnames-and-families.md#A4.6)).
+- **Grenzen:** eine geschützte lebende Person hat nichts davon (Formen des Namens, Beziehung des Kindes, Notizen,
+  Paarfoto, Materialien, Geschichte) ([S11.2](S11-protecting-living-people.md#S11.2)).
+- **Bedienung:** Dialog des Buchs (**Teile des Buchs**, Ausführlichkeit **Kurz** · **Normal** · **Alles**); Dialog der
+  Seiten, Zeile **Personenseiten**; im Geschenk **Bucheinstellungen…** und **Seiteneinstellungen…** ([A7.9.3](#A7.9.3)).
+- **Gilt seit:** App 3.36.0
+
+<!-- zdroj: app:cc5dbd22 src/book-blocks.ts:608–611 (book-aka), src/family-pages-html.ts:1100, src/person-page.ts:1500 · strings.ts personPage.alsoKnown · app:3b9f2791, d45046d1 (dějiny, historyNoPlace) · app:4bc0a758 src/book-blocks.ts (kmotr, svědek v ose osoby) · app:592ef990 (Běžně: sčítání, vojsko, naturalizace, sdílené) · app:fe968c07 (vztah dítěte, poznámka sňatku, příčina úmrtí, fotka svazku, Rodina spolu s poznámkou) · app:ceab1338 (sčítání pod Rodina spolu v rodině většiny) · app:f08db634 · app:ca7b442f (⚯ ve sňatcích a Další rodiny) · app:57f056f5, 9d1067f8 (★ hlavní citace) · app:94e9ca05, b69a0ca9, c638b6a2 src/dates.ts shownYear, lifeYears, formatFlexDate · strings.ts familyPages.familyTogether, card.ageAbout · dirigent:spec/166 C19, C21, C25, C26, B-N1–B-N5, N1, O3, X2 -->
 
 <a id="A7.5"></a>
 ## A7.5 Familienseiten und Seiten des Stammbaums
@@ -171,7 +248,12 @@ Registern der Personen, Familien, Nachnamen und Orte.
   Leiste **Schutz: {Stufe} ▾**; Fenster und Druck folgen ihr, und sie wird nicht zurückgeschrieben
   ([S11.4](S11-protecting-living-people.md#S11.4)). Der Schalter **Lage und Karte der Häuser** ist aus den
   Einstellungen vorausgefüllt ([S10.3.4](S10-houses.md#S10.3.4)).
+- **Ab App 3.36.0:** Seiten lassen sich auch aus **Familie einer Person** und aus **Personenliste** machen
+  ([A7.4.1](#A7.4.1)). Jede Personenseite hat die Geschichte zu Lebzeiten ([A6.3.8](A6-views.md#A6.3.8)), wenn die
+  Gruppe **Geschichte** in der Zeile **Personenseiten** eingeschaltet ist; vorher gehörte sie zum Abschnitt für Forschende.
+  Person und Familie haben dieselben Angaben wie im Buch ([A7.4.2](#A7.4.2)).
 
+<!-- zdroj 3.36.0: app:3b9f2791 src/family-pages.ts (výzkumné dějiny ke každé stránce osoby, skupina history, ne vázané na research) · app:59891c98 src/ui/family-pages-ui.ts · strings.ts familyPages.groupsRow, familyPages.groups.history · dirigent:spec/166 N1, O7 -->
 <!-- zdroj: app:src/family-pages.ts · strings.ts familyPages.menuItem, familyPages.treePages, familyPages.treePagesAction, familyPages.indexTitle · spec 026 · CHANGELOG.cs.md 3.20.0, 3.21.0 · 3.33.0 vyprávění: app:28099151 src/family-pages.ts houseStoriesLiving, src/family-pages-html.ts setStoryHouses, coupleChapterHtml bez draftTag, src/house-page.ts storyLiving, src/ui/book-ui.ts syncPages book-house-stories, src/book-memory.ts PagesChoices.houseStoriesLiving · chráněná osoba bez stránky: src/family-pages.ts isProtectedPerson · 3.33.0 ochrana: app:355a550d src/ui/book-ui.ts, src/ui/family-pages-ui.ts windowPagesPrivacyPreset, setWindowPagesMode, strings.ts familyPages.privacyWarn, privacy.compactPrefix · 0ad8f5e9 windowPrintFooterCss · přepínač: app:51223455 -->
 
 <a id="A7.5.1"></a>
@@ -196,7 +278,13 @@ den Orten der Linie mit dem Symbol ihrer Art.
 - **Bedienung:** Familienseiten: **Zeitleiste der Stammlinie →**, die beiden Reihen von Chips **Arten von
   Ereignissen**
 - **Gilt seit:** App 3.31.0
+- **Ab App 3.36.0:** die Geschichte ist aus den Orten und Jahren, in denen die Mitglieder der Stammlinie und ihre
+  Ehefrauen und Ehemänner lebten, nach der Regel der Geschichte einer Person ([A6.3.8](A6-views.md#A6.3.8)), ohne die
+  Orte der Eltern; jedes Ereignis einmal. Vorher die Geschichte jedes Ortes der Stammlinie über den ganzen Zeitraum der
+  Stammlinie. Eine geschützte Person zählt nicht. Ein Ereignis eines Landes oder einer Region der Art „andere“ steht
+  nicht in der Zeitleiste der Stammlinie.
 
+<!-- zdroj 3.36.0: app:1a84d85b src/rod-timeline.ts buildRodTimeline (členové a manželé bez ochrany přes computeTimelineHistory, livedSpan; region kind other vynechán) · dirigent:spec/166 N8 -->
 <!-- zdroj: app:6caa471e src/family-pages-html.ts tlSymHtml, tlScopeClass, onRow (scope ≠ region a obec s řádkem → symbol na řádku, jinak pruh se symbolem sp-tl-bandsym), histChips (rodTimelineHistKinds > 1, js-only, Vše + druhy), řádek seznamu (symbol, place ?? region), čip hist se symbolem other, skript data-hk-off · src/rod-timeline.ts RodTimelineHistory scope, region (jen při ≥ 2 regionech), rodTimelineHistKinds · src/family-pages-css.ts (skrytí s vypnutými Dějinami) · strings.ts familyPages.tlLink, tlKindsLabel, tlKinds.hist, tlHistNote, tlHistKindsLabel, history.filterAll · dirigent:spec/121 „Časová osa rodu stejně jako hlavní osa“, Rozhodnutí 20. 11. (místní na řádku obce) -->
 
 <a id="A7.6"></a>
@@ -227,6 +315,12 @@ den Abschnitt **Für Forschende**.
   Druck einer geschützten Seite hat in der Fußzeile „geschützt: {Stufe}“. **Als HTML speichern** hat den Block
   **Schutz lebender Personen** nach dem Dateinamen und die Zeile „Betrifft nur lebende Personen: …“; ohne Lebende
   beginnt es mit Alle Angaben ([S11.4](S11-protecting-living-people.md#S11.4)).
+- **Ab App 3.36.0:** den Schutz der Personenseite merkt sich der Stammbaum nur, wenn die Seite Lebende hatte;
+  Fenster und Speichern beginnen das nächste Mal mit dieser Wahl. Die Stufe aus den Einstellungen wird nicht gemerkt,
+  und eine strengere Stufe, die nach der Wahl in den Einstellungen gesetzt wird, gewinnt; Initialen, die die App
+  3.35.0 ohne Wahl schrieb, schlagen strengere Einstellungen nicht ([S11.3](S11-protecting-living-people.md#S11.3)).
+  Die Texte der Hypothesen der Forschung auf der Seite (Titel, Notiz) nennen Lebende wie die Seite, außer bei Alle
+  Angaben.
 - **Ab App 3.33.0:** im Ansichtsmodus öffnet sich die Seite mit der Schaltfläche **Personenseite** im Lesedetail der
   Person und ist ohne Bearbeiten, Aktionen der Forschung und Prüfung der Person; Speichern und Drucken bleiben
   ([A9.9.1](A9-using-the-app.md#A9.9.1)).
@@ -238,11 +332,38 @@ den Abschnitt **Für Forschende**.
   merkt sich das Gerät; die gespeicherte Seite und der Druck zeichnen den gewählten Fächer ohne Schalter. Dieselben
   Standardfarben haben die gespeicherte Seite und der Fächer im Geschenk. Ein Tippen auf eine Person im Fächer zeigt
   ein Menü mit ihrer Seite ([A6.4](A6-views.md#A6.4)).
+- **Ab App 3.36.0:** Zeilen des Abschnitts **Lebenslauf** über andere Personen nennen deren Beziehung zur Person
+  („Sohn … geboren“, „Heirat — Ehefrau …“), und gleiche Namen werden durch das Geburtsjahr unterschieden; ebenso die
+  gespeicherte Seite, die Familienseiten und das Buch ([A6.3.7](A6-views.md#A6.3.7)). Im Fenster der App steht oben im
+  **⋯** **Familie**: die Seite schließt sich, und die Familie der Person wird in der Ansicht darunter gewählt
+  ([A6.6.5](A6-views.md#A6.6.5)).
+- **Ab App 3.36.0:**
+  - **Quellen:** bei einer Quelle, die Angaben belegt, hat die Hauptzitation einer Angabe ★ und die Verlässlichkeit
+    der Zitation (**Original**, **Abschrift / Index**, **Unsicher**), auch im Ansichtsmodus und in der gespeicherten
+    Datei ([A3.2.2](A3-evidence-in-the-app.md#A3.2.2)). Im Fenster der App hat eine Angabe mit 2 und mehr Zitationen
+    nach **Quelle öffnen ›** die Schaltfläche **☆ Als Hauptzitat markieren**; das Markieren ist ein Schritt
+    **Rückgängig** mit einer Meldung wie im Quellenbetrachter. Die Familienseiten übernehmen den ★;
+  - **Geschichte zu Lebzeiten** ist die Geschichte der Person ([A6.3.8](A6-views.md#A6.3.8)): Geschichte nach den
+    Orten der Eltern hat „nach den Orten der Eltern“, eine Person, deren Eltern ebenfalls keinen Ort mit Jahr haben,
+    hat nur einen Satz unter der Zeitleiste; der Schalter der Geschichte blendet auch ihn aus;
+  - Daten in Worten in der Sprache der Seite („12. März 1860“, „um 1880“), wie die Familienseiten; Jahre mit
+    Unsicherheit „~1880“;
+  - Namen nach **Nachname anzeigen** ([A4.6](A4-surnames-and-families.md#A4.6)), auch die Initialen des Porträts und
+    die Namen auf der Karte;
+  - eine Verbindung, die nie eine Ehe war, ist eine Beziehung: die Lebensgrafik hat die Marke „⚯ Beginn der Beziehung
+    mit Anna Vlková“, in der Legende „Partnerschaft“ und „Partnerinnen“ / „Partner“, die Karte sagt, dass die
+    Beziehung begann, die Abschnitte der Chronik sind „Vor der Beziehung“ und „Seit Beginn der Beziehung“;
+  - die Lebensgrafik hat „nach der Trennung“ nach dem Ende einer Verbindung ohne Heirat, „nach der Scheidung“ nach
+    einer Scheidung; beides ohne Schraffur. Die Schraffur und „Witwenschaft“ in der Legende gelten nur für die
+    Witwenschaft.
 - **Bedienung:** Angebot der Personenkarte, **Personenseite**; auch aus dem Fächer; ab App 3.35.0 auch aus dem
   Personeneditor, erster Eintrag des Angebots ⋯ bei der Zeile **Stammlinie** ([A4.2](A4-surnames-and-families.md#A4.2)).
 - **Gilt seit:** App 3.18.0
 
 <!-- zdroj: app:5cdc90b1, d57576c1 src/person-page.ts (vějíř: linie při ≥ 2 liniích, jinak pohlaví; oboustranný s ≤ 3 generacemi potomků u osoby s dětmi; přepínač tvaru a barev pamatovaný zařízením, uložená stránka bez přepínače) · strings.ts personPage.ancestors.titleTwo, metaTwo, shapeLabel, tapHintTwo · CHANGELOG.cs.md 3.35.0 „Vějíř“ · dirigent:spec/158 -->
+<!-- zdroj: 3.36.0: app:61e88f95 src/ui/person-page-ui.ts:1658 (rememberOutputPrivacy jen s living), :1552 defaultOutputPrivacy('personPage') · src/output-privacy.ts rememberedOutputPrivacy (IMPLICIT_DEFAULT, chosen) · 8073b997 src/output-privacy-default.ts · 4f704057 src/person-page.ts (protectResearchRefs hypotéz) · dirigent:spec/151 N11, C2; spec/166 K1.4 -->
+<!-- zdroj 3.36.0 B: app:57f056f5 src/person-page.ts (pp-src-main ★, qualityTag i v režimu prohlížení, cite-main jen v okně s ≥ 2 citacemi faktu), src/ui/person-page-ui.ts (cite-main, citeMainToast, jeden krok) · app:d45046d1 historyNoPlace · app:c638b6a2 formatFlexDate · app:8acad4e9 shownInitials, shownNameOrEmpty · app:ca7b442f src/person-page.ts (mk.partnership, legend.partnership, partners, segRel), src/person-page-map.ts · app:b0c1f4db (chart.separated, šrafa jen vdovství) · strings.ts sources.setMain, personPage.sources.open, personPage.chart.*, personPage.segRel, history.byParents · dirigent:spec/166 B-N5, C11, D7, C18, C20, X2 -->
+<!-- zdroj 3.36.0: app:bec70eaa, 043aa3cf src/chronology-kin.ts (stránka osoby, rodinné stránky, kniha) · src/ui/person-page-ui.ts personPageFamilyItem (familySel, familySelNote) · dirigent:spec/164 §8, §12 -->
 <!-- zdroj: app:src/person-page.ts · strings.ts personPage.save, fan.personPage · CHANGELOG.cs.md 3.18.0 · 3.28.0: app:src/person-page-map.ts pp-map-path (jen mode app), src/ui/person-page-ui.ts personPageMapPath, commit 34e82d43 · mapPathRowHtml (bez oddílu Místa života), commit caea192a · 3.33.0: app:28099151 src/person-page.ts storyDraftTagged (c.app a links app), draftTag, coupleChapterHtml draftTag, coupleChapterLinkTip · app:43794e42 src/__tests__/couple-story-chapter.test.ts · app:d3e9cdfd e2e/person-page.spec.ts · ochrana: app:355a550d src/ui/person-page-ui.ts:718 (getPersonPageExport, jinak Nastavení), pv-compact, src/person-page.ts personPageExportPrivacy, strings.ts privacy.windowLine, personPage.privacyWho · 0ad8f5e9 windowPrintFooterCss · režim prohlížení: app:73ab67d1 src/person-page.ts ctx.browse, src/ui/person-read-ui.ts (Stránka osoby) -->
 
 <a id="A7.7"></a>
@@ -266,7 +387,15 @@ Installation öffnet. **Als App exportieren** in **Alle Stammbäume exportieren*
   Stammbäumen. Standard ist aus, und er wird nicht gespeichert. An: die Datei öffnet sich im Ansichtsmodus
   ([A9.9.3](A9-using-the-app.md#A9.9.3)); aus: wie bisher, nur zum Lesen mit der Leiste **Datei vorerst nur zum
   Lesen**.
+- **Ab App 3.36.0:** die Datei trägt **Nachname anzeigen** und **Titel anzeigen** des Autors
+  ([A4.6](A4-surnames-and-families.md#A4.6)), bei einem Stammbaum, einer Ansicht, einem Zweig und der App des
+  Geschenks. Die geöffnete Datei zeigt die Namen, wie der Autor sie sah; ein aus der Datei gespeicherter Stammbaum (ein
+  neuer Stammbaum, eine Kopie, jeder Stammbaum aus **Als App exportieren**) behält das. Die Einstellungen zeigen die
+  geltenden Werte. Jede Wahl von **Nachname anzeigen** oder **Titel anzeigen** in den Einstellungen hebt die Anzeige
+  des Autors in allen Stammbäumen und in der geöffneten Datei auf: es gilt die Wahl des Lesenden. Eigene Stammbäume
+  folgen den Einstellungen. Ältere Dateien folgen den Einstellungen.
 
+<!-- zdroj 3.36.0: app:c8d05006 obálka HTML names { surnameDisplay, titlesShown }, TreeMetadata.authorNames, src/person-name.ts setTreeNameDisplaySource · strings.ts settings.surnameDisplay, titles.settingLabel · dirigent:spec/166 C23 -->
 <!-- zdroj: app:strings.ts importExport.app, importExport.appDesc, importExport.exportAllApp, importExport.fromHtml, embeddedMode.* · src/ui/import-export.ts · 3.33.0: app:11d35186 src/ui/encryption-ui.ts exportPresetPrivacy (html: Nastavení), src/export.ts exportAllAsApp · 47500acc privacy · 51223455 src/ui/encryption-ui.ts setupExportHouseLocation, index.html export-house-location · 539a937f src/ui/encryption-ui.ts setupExportViewMode, readExportViewMode, src/export.ts exportApp, exportFocusAsApp, exportAllAsApp viewMode, strings.ts viewMode.exportSwitch, exportHint, banner -->
 
 <a id="A7.8"></a>
@@ -376,6 +505,9 @@ Der Ausschnitt ist ein Teil des Stammbaums aus der Sicht der beschenkten Person.
 - **Bedienung:** der Schritt **Wer dazugehört**: die Vorschau mit der Zahl der Personen und Generationen,
   **Familien der Vorfahren bis**, **Familien der Geschwister der Vorfahren**.
 - **Gilt seit:** App 3.33.0
+- **Ab App 3.36.0:** Familien außerhalb des Stammbaums, die die Forschung über eine Hypothese verbindet, fügt die
+  Wahl **Erweitert – auch Personen außerhalb des Stammbaums für weitere Forschung** dem Ausschnitt hinzu
+  ([A7.9.7](#A7.9.7)).
 
 <!-- zdroj: app:src/gift-tree.ts recipientCut (familySet up all, down all, width cousins, cousins = hloubka, spouses 'spouses', siblingFamilies = výjimky), stepchildrenOf (D5), giftCutIds (pár = sjednocení), giftBranchCandidates (half, otherParentId), GIFT_DEFAULT_DEPTH = 2 · src/lineage.ts familySet (sourozenci linie vždy, potomci předků do degree + 1, partneři krve), addDescendants, descentParents · src/__tests__/gift-tree.test.ts (hloubky, předci partnerů, ostrov) · strings.ts giftTree.cut.depthH, depth, depthDesc, branchesH, branchesNote, menuRemove, menuAdd, noAncestors, outLine, otherParent, largeLead · src/ui/gift-tree-ui.ts (≥ 600 osob) · dirigent:spec/093 K1.2, K1.3, K1.4 -->
 
@@ -456,8 +588,20 @@ Die ZIP-Datei `Stammbaum – <Name> – <Jahr>.zip` enthält den Ordner `Stammba
     Buchs (an, wenn die Forschung die Geschichte eines Hauses des Pakets abgeschlossen hat);
   - **Ohne Fotos** lässt auch die Bilder von Häusern und Orten und die Kartenausschnitte weg; die Lage des Hauses
     bleibt nur als Koordinaten, ohne leeren Platz.
+- **Ab App 3.36.0:** mit dem erweiterten Ausschnitt ([A7.9.7](#A7.9.7)) haben nur die App und GEDCOM die Familien
+  außerhalb des Stammbaums; GEDCOM trägt auch die Spur der Forschung. Seiten, Buch, Fächer und Begleitbrief haben den
+  Ausschnitt ohne sie.
+- **Ab App 3.36.0:**
+  - ein Paket mit Fotos wartet auf die Fotos des Stammbaums, die noch nicht angekommen sind, wie das Buch und die
+    Dateien: „Warten auf Fotos“ mit **Abbrechen**; ein Paket ohne Fotos wartet nicht;
+  - die Schätzung der Größe zählt auch die Paarfotos, wie die Seiten sie zeigen; ein Paarfoto mit einem geschützten
+    lebenden Partner zählt nicht;
+  - die Seiten und das Buch des Geschenks haben die Geschichte zu Lebzeiten ([A6.3.8](A6-views.md#A6.3.8)) und die
+    Seiten den ★ der Hauptzitation ([A7.4.2](#A7.4.2)); eine lebende Person, die das Paket schützt, hat keine
+    Geschichte. Mit Fotos hat das Buch des Geschenks auch den Teil **Materialien** ([A7.4](#A7.4)).
 
 <!-- zdroj: app:src/gift-package.ts giftFileNames (složka, Začít zde, aplikace, stránky, kniha, vějíř na osobu u páru, Pro jiné programy/Rodokmen.ged), buildGiftPackage, estimateGiftSize · src/gift-tree.ts defaultGiftParts · src/filenames.ts unicodeFileName · strings.ts giftTree.files, giftTree.pkg.part, partsH, photosH, bookSettings, fanLook, zipH, zipNote, review.fileName · test/vysledek-1126-app-093.md (ZIP rozbalený ditto, macOS unzip) · dirigent:spec/093 K5.2, K5.3 · režim prohlížení: app:539a937f src/export.ts buildFocusAppBlob viewMode: true, src/ui/gift-tree-ui.ts review.appBrowse, dirigent:spec/153 K2.1 · 3.35.0: app:d51df223 src/ui/gift-tree-ui.ts gift-house-stories (treeHasHouses, pages nebo book; book.dlg.houseStoriesLiving, houseStoriesLivingHint), pagesSettings → showBookDialog(pages), src/gift-package.ts (settings.photos: bez webových obrázků domů a obcí a bez houseShots; bookHouseDefaults finishedHouses), src/gift-memory.ts houseStoriesLiving · strings.ts gift.pagesSettings · CHANGELOG.cs.md 3.35.0 · dirigent:spec/145 T8 -->
+<!-- zdroj 3.36.0: app:5d6819d1 (čekání na fotky, waiting, Zrušit, bez fotek nečeká) · app:c3ba656e src/family-pages.ts (fotky svazků v odhadu, ne s chráněným žijícím partnerem) · app:3b9f2791, 9d1067f8, 5e23f5d3 · strings.ts photos.waiting · dirigent:spec/166 B-N11, D-a, N1, O3, B-N5, C33 -->
 
 <a id="A7.9.4"></a>
 ### A7.9.4 Begleitbrief (Hier beginnen)
@@ -478,6 +622,9 @@ Die ZIP-Datei `Stammbaum – <Name> – <Jahr>.zip` enthält den Ordner `Stammba
 - Der Brief lässt sich auf A4 drucken.
 - **Bedienung:** der Schritt **Begleitbrief** mit Vorschau der Startseite; in Schritt 6 **Im Fenster öffnen**.
 - **Gilt seit:** App 3.33.0
+- **Ab App 3.36.0:** mit dem erweiterten Ausschnitt und mit der App oder GEDCOM im Paket hat die Fußzeile den Satz
+  „Familien außerhalb des Stammbaums sind nur in der App und im GEDCOM, für weitere Forschung“; **Der Stammbaum in
+  Zahlen** zählt ohne sie ([A7.9.7](#A7.9.7)).
 
 <!-- zdroj: app:src/gift-cover.ts buildGiftCover, giftFacts, giftLetterTemplate, giftDefaultSalutation, giftMessage (všechny čtyři tokeny) · strings.ts giftTree.salutationToken, template.none, template.xmas, cover.*, letter.langH, langName, motif, salutationH, messageH, reinsert, dateH, numbersH, guide.signature · dirigent:prace/1126-app-093-darovat-rodokmen (rozhodnutí A3, B3b tisk A4) · dirigent:spec/093 K7.1–K7.4 -->
 
@@ -501,6 +648,8 @@ Aus einer Personenliste ([A11](A11-lists-of-people.md)) oder Auswahl entsteht f�
 - **Bedienung:** das Menü einer Personenliste und einer Auswahl: **Jeder Person einen Stammbaum schenken…**; im
   Assistenten der Schritt **Für wen**, **Personenliste oder Auswahl**.
 - **Gilt seit:** App 3.33.0
+- **Ab App 3.36.0:** die Wahl des erweiterten Ausschnitts ([A7.9.7](#A7.9.7)) ist in den gemeinsamen
+  Einstellungen; **Bearbeiten…** ändert sie für eine Person.
 
 <!-- zdroj: app:src/gift-batch.ts · src/gift-package.ts buildGiftBatch, giftBatchFileName · src/ui/gift-tree-ui.ts (mode list jen mimo telefon, showDirectoryPicker, Zrušit vše maže zapsané) · src/ui/selection-picker-ui.ts (ne na telefonní liště), src/ui/person-list-hooks.ts · strings.ts giftTree.batch.*, guide.mode.list, guide.listPhoneWhy, guide.listPhoneNote, menuList · dirigent:prace/1126-app-093-darovat-rodokmen (B4: zrušení u složky smaže zapsané ZIPy) · dirigent:spec/093 K8.1–K8.3 -->
 
@@ -525,5 +674,85 @@ Im Export hat **Was exportieren** die Wahl **Stammbaum einer Person…**: der Au
 - **Bedienung:** Export › **Was exportieren** › **Stammbaum einer Person…**: **Stammbaum einer Person** (Wahl der
   Person), **Familien der Vorfahren bis**, **Ganzes Geschenkpaket…**
 - **Gilt seit:** App 3.33.0
+- **Ab App 3.36.0:** unter **Familien der Vorfahren bis** steht die Wahl **Erweitert – auch Personen außerhalb des
+  Stammbaums für weitere Forschung** ([A7.9.7](#A7.9.7)). Die Familien außerhalb des Stammbaums gehen dann in **An
+  Verwandte senden**, **App mit den Daten (HTML)**, **Datensicherung (JSON)** und **GEDCOM** (mit der Spur der
+  Forschung); **Poster**, **Familienbuch**, **Verknüpfte Seiten** und **Personentabelle (CSV)** haben den Ausschnitt
+  ohne sie.
 
 <!-- zdroj: app:src/ui/import-export.ts showExportDialog (fokus), setExportPerson (hloubka z paměti daru), exportPersonCutIds (branches {}), renderExportScope (scope person jen aktivní strom), exportScoped, shareFromExportDialog, posterFromExportDialog, bookFromExportDialog (selection gift), exportPersonTreeJSON, exportTargetTreeApp (scopedExportData, defaultPersonId), openGiftFromExport · index.html data-person-ok · src/subtree.ts scopedExportData · strings.ts exportMenu.scopePerson, personPick, personFrom, personFull, *PersonDesc, familyPages.exportPages · dirigent:spec/093 K2.1–K2.4 -->
+
+<a id="A7.9.7"></a>
+### A7.9.7 Erweiterter Ausschnitt (Personen außerhalb des Stammbaums)
+
+Die Wahl **Erweitert – auch Personen außerhalb des Stammbaums für weitere Forschung** fügt dem Ausschnitt
+([A7.9.1](#A7.9.1)) die Familien hinzu, die die Forschung gefunden und noch nicht verbunden hat
+([R10.4](R10-people-and-hypotheses.md#R10.4)), mit der Hypothese, wie sie sich verbinden. Sie ist für den, der die
+Forschung fortsetzen wird. Standardmäßig ist sie aus; ohne sie ist der Ausschnitt derselbe wie bisher.
+
+| Personen außerhalb des Ausschnitts | Mit der Wahl |
+|---|---|
+| eine Familie außerhalb des Stammbaums, die eine Verbindungshypothese einer Person des Ausschnitts nennt oder deren Hypothese eine Person des Ausschnitts nennt | ganz im Ausschnitt |
+| eine solche Familie, im Stammbaum als verbunden gezeigt ([S3.5.1](S3-what-the-research-knows.md#S3.5.1)) | im Ausschnitt; die Spur der Forschung nennt die gezeigte Version |
+| eine Familie außerhalb des Stammbaums, die keine Hypothese mit dem Ausschnitt verbindet | nein |
+| Vorfahren der Partner und Personen, die nur über Partner verbunden sind | nein, wie ohne die Wahl |
+| übrige Personen ohne Beziehung zum Ausschnitt | nein |
+
+- **Eine Familie außerhalb des Stammbaums** sind Personen, die die Forschung als Familie außerhalb des Stammbaums
+  führt, verbunden über Eltern, Kinder und Partner, nicht über Personen des Ausschnitts. Eine Hypothese nennt eine
+  Person mit ihrer Nummer der Forschung (P…); eine Nummer, die zwei Personen haben, wird nicht verwendet. Eine Person,
+  die schon im Ausschnitt ist, zählt einmal.
+- **Angebot:** die Wahl erscheint nur, wenn sie mindestens eine Person hinzufügt, mit der Zahl („+ 12 Personen
+  außerhalb des Stammbaums“). Ein Stammbaum ohne Forschung hat sie nicht.
+- **Familien außerhalb des Stammbaums:** mit eingeschalteter Wahl hat der Schritt **Wer dazugehört** die Liste
+  **Familien außerhalb des Stammbaums**. Bei jeder Familie stehen die Personen, die die Hypothese nennt, und
+  „außerhalb des Stammbaums – mögliche Verbindung zu Josef Horák“; eine Familie, die mehrere Hypothesen nennen, führt
+  alle Personen des Ausschnitts an. Angehakt = die Familie geht mit dem Stammbaum. In der Vorschau haben die Personen
+  außerhalb des Stammbaums eine gestrichelte Karte mit dem Etikett „außerhalb des Stammbaums“; das Menü der Karte hat
+  **Familie außerhalb des Stammbaums entfernen (N Personen)**. Eine abgehakte Familie bleibt abgehakt, auch nach dem
+  Aus- und Einschalten der Wahl. Die Zusammenfassung des Ausschnitts im ersten Schritt fügt „(+ 12 außerhalb des
+  Stammbaums)“ hinzu.
+- **Die Spur der Forschung** (nur GEDCOM):
+  - eine Person des Ausschnitts, deren Hypothese die Familie verbindet, bekommt eine Notiz (NOTE):
+    „Forschungshypothese H… (offen) – Titel“, die Notiz der Hypothese, „Versionen: A – …; B – …“, „Mögliche
+    Verbindung: Josef Horák“ und bei der gezeigten Version „Als verbunden angezeigt: Version B“; der Stand ist *offen*,
+    *entschieden* oder *aufgegeben*;
+  - eine Person der Familie außerhalb des Stammbaums, deren Hypothese eine Person des Ausschnitts nennt, bekommt
+    „Familie außerhalb des Stammbaums (Forschung): mögliche Verbindung zu Josef Horák, Hypothese H…“;
+  - neben den Notizen stehen die Marken der Forschung `_STROM_EDGE` und `_STROM_ISLAND`, nur mit den Hypothesen und
+    Verbindungen. Aufgaben, Wartezeiten, Suchen und Arbeitsnotizen der Forschung kommen nicht in die Datei.
+- **Der Schutz lebender Personen** gilt für die hinzugefügten Personen wie für die übrigen Lebenden des Ausschnitts
+  (im Geschenk **Übrige Lebende** [A7.9.2](#A7.9.2), im Export die Wahl des Exports). Er geht der Spur vor: eine
+  Verbindung zu einer geschützten lebenden Person bleibt nur in der Notiz, mit dem Namen, wie ihn die Datei schreibt
+  (Initialen, „Lebende Person“ mit oder ohne Nachnamen), bei **Lebende weglassen** „lebende Person (ausgelassen)“. Die
+  Marken der Forschung nennen nur Personen, die ihre Nummer in der Datei haben. Die Texte der Hypothesen schützt
+  [S11.2](S11-protecting-living-people.md#S11.2).
+- **Welche Ausgaben:** eine unbestätigte Verbindung darf im Buch, auf den Seiten, im Fächer und auf dem Poster nicht
+  wie eine sichere Familie aussehen.
+
+| Ausgabe | Familien außerhalb des Stammbaums |
+|---|---|
+| Geschenk: App, GEDCOM | ja |
+| Geschenk: Seiten, Buch, Fächer, Begleitbrief | nein |
+| Export: **An Verwandte senden**, **App mit den Daten (HTML)**, **Datensicherung (JSON)**, **GEDCOM** | ja |
+| Export: **Poster**, **Familienbuch**, **Verknüpfte Seiten**, **Personentabelle (CSV)** | nein |
+
+- **Der Begleitbrief** eines Pakets mit der App oder GEDCOM sagt es in der Fußzeile: „Familien außerhalb des
+  Stammbaums sind nur in der App und im GEDCOM, für weitere Forschung“. **Der Stammbaum in Zahlen** zählt ohne sie
+  ([A7.9.4](#A7.9.4)).
+- **Gedächtnis:** die Wahl und die abgehakten Familien werden mit den Geschenkeinstellungen der Person oder des Paares
+  gespeichert ([A7.9](#A7.9)). Der Export beginnt mit der Wahl aus dem letzten Geschenk dieser Person, sonst aus, und
+  schreibt eine Änderung nicht in das Gedächtnis des Geschenks. Im Export gehen alle Familien außerhalb des
+  Stammbaums mit; familienweise lassen sie sich nur im Assistenten entfernen. In Serie ([A7.9.5](#A7.9.5)) ist die Wahl
+  in den gemeinsamen Einstellungen, und **Bearbeiten…** ändert sie für eine Person.
+- **Grenzen:** die App liest die Marken der Forschung nur aus Dateien, die die Forschung geschrieben hat; aus dem
+  GEDCOM eines Geschenks übernimmt sie sie beim Import nicht. Ab Forschung 1.41.0 übernimmt die Forschung die
+  Hypothesen aus einer solchen Datei (`strom intake`, [R11.3.1](R11-material-from-the-user.md#R11.3.1)) und schreibt
+  eine ebenso erweiterte Datei auch selbst ([S11.8.1](S11-protecting-living-people.md#S11.8.1)).
+- **Bedienung:** der Assistent **Stammbaum verschenken…**, der Schritt **Wer dazugehört**: **Erweitert – auch
+  Personen außerhalb des Stammbaums für weitere Forschung** unter **Familien der Vorfahren bis**, **Familien
+  außerhalb des Stammbaums**, das Menü der Karte in der Vorschau; Export › **Was exportieren** › **Stammbaum einer
+  Person…**: dieselbe Wahl unter **Familien der Vorfahren bis**.
+- **Gilt seit:** App 3.36.0
+
+<!-- zdroj: app:93007c71 src/gift-tree.ts GiftCut.extended, islandsOff, giftCutIds (bloodCutIds + islandFamiliesOf, jen included), islandFamiliesOf (edge.hypos joins/join přes refnIndex bez dvojích čísel; island.hypos join → osoba výřezu; rodina = ostrovní osoby přes rodiče, děti, partnery mimo výřez), giftTreeCut (kniha, stránky, vějíř, plakát), giftIslandCount, giftIslandsIn · src/privacy.ts stripResearchWork (hypotézy a ostrov zůstanou, úkoly, hledání, čekání pryč) · src/gift-research-trace.ts giftResearchTrace (NOTE head/variants/join/shown/island, _STROM_EDGE/_STROM_ISLAND jen s číslem v souboru, omitted) · src/gift-package.ts:499 (withRefs = rozšířený pro aplikaci a GEDCOM, treeRefs = giftTreeCut pro stránky, knihu, vějíř, list), :689 outsideTree (app || gedcom) · src/gift-cover.ts:524 C.outsideTree, giftFacts z data · src/ui/gift-tree-ui.ts giftExtendedChoice (jen islandAll > 0), giftIslandList, giftSetExtended (islandsOff zůstanou), menu O.menuRemove, previewModel offTree, giftSettingsRows outside.summary, shownJoinsOf · src/gift-memory.ts parseCut extended, islandsOff · src/gift-batch.ts giftOwnDiff · src/ui/import-export.ts exportPersonExtended (z paměti daru, setExportPersonExtended neukládá), exportPersonCut (bez islandsOff), exportScoped byBlood (CSV), bookFromExportDialog (selection gift), posterFromExportDialog, exportTargetTreeGedcom researchTrace · index.html export-person-ext (hidden bez výzkumu) · src/ged-parser.ts:4559 (_STROM_* jen se SOUR STROM_RESEARCH) · strings.ts giftTree.outside.*, giftTree.trace.*, giftTree.cover.outsideTree · dirigent:spec/163 K1.1–K1.6, K2.1, K2.2 · dirigent:prace/1202-app-163-rozsireny-vyrez, 1203-app-163-vyrez-opravy -->

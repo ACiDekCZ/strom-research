@@ -5,9 +5,22 @@
 Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou na
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases) (anglicky).
 
+## 1.42.0
+
+*Připravuje se: bety do 1.42.0-beta.1. Oddíl bude úplný s vydáním.*
+
+- **Domy z aplikace Strom:** `strom intake` rodokmenu z aplikace Strom (GEDCOM i JSON) převezme domy, které tam lidé
+  dostali, jako údaje od člověka; `strom sync` je ponechá a vrátí – i se spojením domů v jeden a jejich odlišením, bodem
+  člověka na mapě a skrytou polohou. Přečíslování na dům odlišený se znovu nenavrhuje.
+- **Dvě okna aplikace:** `strom sync` porovná, co aplikace říká o domě, s kopií, kterou dostala: okno, které na domě nic
+  nezměnilo, nikdy nevrátí, co člověk změnil v jiném. `strom house show` řekne, kdo dům pojmenoval (člověk, import),
+  které domy jsou s ním spojené a které od něj odlišené.
+- **Jen co aplikace čte:** nové údaje domu (odlišení, bod na mapě, skrytá poloha) dostane aplikace Strom až od své
+  verze, která je umí; do té doby nese soubor pro aplikaci domy jako dosud.
+
 ## 1.41.0
 
-*Připravuje se: bety do 1.41.0-beta.3. Oddíl bude úplný s vydáním.*
+*4. 12. 2026 · patří k aplikaci Strom 3.36.0.*
 
 - **Rodokmen rozšířený pro výzkum:** `strom export gedcom --person <kdo> --extended` přidá k rodokmenu osoby každou
   rodinu mimo strom, kterou by otevřená hypotéza napojila na někoho z něj, celou, se stopou toho napojení: hypotéza jako

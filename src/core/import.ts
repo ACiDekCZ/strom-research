@@ -23,6 +23,7 @@ import { importSourceFor, importsOfHead, markUnder, nextImportKey, originOfMark 
 import { appIdBlocks, entryOf, foreignIds, joinIds, matchByIds, namesAlike, personIndex, type IdBlock } from "./originalids.ts";
 import { appUnknownIsNoSurname, appWritesSexUnknown } from "./stromapp.ts";
 import { fileNumber, planTrace, readTrace, takeTrace, type TracePlan } from "./importtrace.ts";
+import { gedHouses, jsonHouses, takeHouses } from "./housesync.ts";
 import { children, parseGedcomText, val, type GedNode } from "../gedcom/parse.ts";
 
 export interface ImportResult {
@@ -62,6 +63,12 @@ export interface ImportResult {
   hypotheses?: string[];
   /** Those of its hypotheses that could not be one of the research (their notes stay the people's): why. */
   hypothesesSkipped?: { id: string; why: string }[];
+  /**
+   * What the person said of the houses of their tree in the Strom app (its `_HOUSE`, its JSON's houses; spec 170,
+   * core/housesync.ts), taken as theirs: the house records written, the municipalities' place records made for them,
+   * and what could not be written (a municipality nobody of the tree lived in, a house the research does not know).
+   */
+  houses?: { houses: string[]; places: string[]; notWritten: { key: string; why: string }[] };
 }
 
 /** Christenings and baptisms are one fact for a comparison. */
@@ -789,6 +796,11 @@ export function importGedcom(tree: Tree, text: string, opts: { input: string; na
       if (took.made.length) result.hypotheses = took.made;
       if (took.skipped.length) result.hypothesesSkipped = took.skipped;
     }
+    // what the person said of the houses of their tree in the app (spec 170): taken as theirs, now that its people are in
+    if (fromApp.app) {
+      const took = takeHouses(tree, gedHouses(records), `the houses of the Strom app's tree ${source.id}`);
+      if (took.houses.length || took.notWritten.length) result.houses = took;
+    }
   });
   return result;
 }
@@ -1177,7 +1189,7 @@ export function fromFlexDate(flex: string | undefined): string | undefined {
 
 export function importStromJson(
   tree: Tree,
-  data: { persons: Record<string, StromPerson>; partnerships: Record<string, StromPartnership>; research?: { id?: string } },
+  data: { persons: Record<string, StromPerson>; partnerships: Record<string, StromPartnership>; research?: { id?: string }; houses?: unknown },
   opts: { input: string; name: string },
 ): ImportResult {
   const result: ImportResult = { source: "", persons: 0, families: 0, matched: 0, events: 0, extended: [], problems: [], candidates: [] };
@@ -1420,6 +1432,9 @@ export function importStromJson(
       if (!rec || !ev?.roleAt) continue;
       tree.put({ ...rec, events: rec.events.map((e) => (e === ev ? { ...e, roleAt: { ...ev.roleAt!, at: at! } } : e)) }, { op: "person.import", targets: [rec.id, at!], summary: `${rec.id} ${ev.kind}: a role at ${at}` });
     }
+    // what the person said of the houses of their tree in the app (StromData.houses, spec 170): taken as theirs
+    const took = takeHouses(tree, jsonHouses(data.houses), `the houses of the Strom app's tree ${source.id}`);
+    if (took.houses.length || took.notWritten.length) result.houses = took;
   });
   return result;
 }

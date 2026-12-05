@@ -235,12 +235,20 @@ Zpráva se uloží do dat stromu, takže jde i do zálohy a JSON. Strom drží n
     ve výstupech** ([S11.3](S11-protecting-living-people.md#S11.3)) a jediného pravidla, kdo je žijící, i s rokem
     narození odhadnutým ze stromu. S **Plnými daty** nevynechá žádné jméno a věta chybí. Každý jiný režim nahradí
     celé jméno žijící osoby „…“.
+  - **Od aplikace 3.36.0:** **Tisk** vytiskne tentýž chráněný dokument jako **Uložit HTML**, nikdy okno s plnými
+    jmény. Žijící jsou v souboru i v tisku jmenovaní podle režimu z Nastavení jako v ostatních textových výstupech
+    (**Vynechat žijící** jako **Skrýt jména**); „…“ zůstane jen tam, kde režim jméno nenechá. Místo věty o skrytých
+    osobách má dokument řádek „Ve výstupu jsou 3 žijící osoby: Iniciály + rok narození“. Okno zprávy se žijícími
+    má řádek „Tisk a uložení HTML: Ve výstupu jsou 3 žijící osoby: Iniciály + rok narození · výchozí z Nastavení“.
+    Řádky zprávy jdou z chráněného stromu: pod **Skrýt jména** bez roku narození žijících, pod **Vynechat žijící**
+    bez nálezu, který se týká jen žijících ([S11.4](S11-protecting-living-people.md#S11.4)).
 - **Ovládání:** v hlavičce zprávy **Starší zprávy ▾**, **Tisk**, **Uložit HTML**, **Zkontrolovat znovu…**; na
   telefonu v nabídce **…**. **Zkontrolovat znovu…** u zprávy po importu nechá rozsah **Co přibylo importem**
   a **Celý strom** je o klik vedle. Import, který vlastní osoby nemá (třeba soubor JSON do nového stromu), se
   kontroluje znovu jako celý strom.
-- **Platí od:** aplikace 3.33.0
+- **Platí od:** aplikace 3.33.0; chráněný tisk a jména žijících podle režimu aplikace 3.36.0
 
+<!-- zdroj: 3.36.0: app:de24f68d src/ui/tree-health-dialog-ui.ts healthReportFile (privacyCountText), printHealthReport (iframe srcdoc), healthPrivacyLineHtml (outputsLine, originSettings) · src/tree-health-file.ts healthLivingReplacements (namedAsLiving, textPrivacyMode; „…“ bez jména) · strings.ts health.outputsLine, privacy.outputCount, outputOmitted (livingHidden odstraněno) · 64a62a22 src/output-privacy.ts OUTPUT_STEPS treeHealth (textNames) · dirigent:spec/151 O2, N12; spec/166 K1.5 -->
 <!-- zdroj: app:988b0f86 src/tree-health.ts keepHealthReports (nová + jedna před ní), sameScope, compareReports, sanitizeHealthReports · src/data.ts storeHealthReport (bez undo) · src/ui/tree-health-ui.ts healthDay (letos bez roku), stored, older (at > 0), olderNote, olderErrors, footStored, footNotStored · src/ui/tree-health-dialog-ui.ts openOlderHealthReports, saveHealthReportHtml (fileName, livingHidden, saved), moreActs · strings.ts health.olderReports, olderRow, olderNone, print, saveHtml, checkAgain, compareLine, compareSame, firstCheck · commit 1b446bf4 · app:4dbf982e src/tree-health-file.ts healthLivingNames (full → [], inferBirthUpperBounds, isLivingPerson), src/ui/tree-health-dialog-ui.ts healthLivingNames(SettingsManager.getOutputPrivacy()) · app:44031fb6 src/ui/tree-health-dialog-ui.ts healthCheckAgain (import s healthScopePeople, jinak tree) · app:33725830 src/ui/tree-health-findings-ui.ts healthAiSetReportRun (report.ai, aiRun, storeHealthReport), strings.ts health.olderRow (zabudované + AI), src/tree-health.ts healthReportDays · ověřeno na app:c10e7295 -->
 
 <a id="A5.1.6"></a>

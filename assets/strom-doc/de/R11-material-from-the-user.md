@@ -127,6 +127,51 @@ Ein Stammbaum (GEDCOM oder eine Datei der Strom-App) sind die Schlüsse eines an
 
 <!-- zdroj: research:src/core/import.ts hlavička ("as LEADS", oursByRefn), source kind family-tree form authored :113-117, status lead :294 · research:src/commands/intake.ts --no-import · research:assets/method/intake.md krok 5 · research:94d75934 src/core/import.ts (soubor aplikace Strom → origin user + tree), src/core/model.ts ValueOrigin.tree · 1.32.0: research:ac489205 src/core/import.ts importStromJson (godparent/weddingWitness → EVEN v jazyce výzkumu s roleAt, participants, partnerships[].participants, shareId/shareRole), src/core/roles.ts, src/gedcom/export.ts (porodní bába RELA Present + poznámka), celá poznámka události · research:f8eb2032 Note.whole, makeNote 500, factDetails, partnersAges, childRelation · research:01125661 appNobody, appMarriedName, appUnionFacts, appLooseFamilies · research:CHANGELOG 1.32.0 „Events shared in the Strom app“ · src/core/live.ts BRIDGE_FEATURES event.share · dirigent:prace/1113-vyzkum-085-json, 1113-vyzkum-json-intake-uplny, 1113-vyzkum-json-intake-drobnosti Výsledek · 1.34.0: research:aa0d53d5 src/core/import.ts gedRoleEventLabel (B6) · 1.36.0: research:519951b3 src/gedcom/export.ts stromPage (family-tree: PAGE = locator citace, ne treePointer), citation where (DATA TEXT i vedle PAGE), src/core/sourcefields.ts treePointer · test/cli/origin-ids.test.ts · CHANGELOG.cs.md 1.36.0 -->
 
+<a id="R11.3.1"></a>
+### R11.3.1 Hypothesen aus einem für die Forschung erweiterten Stammbaum
+
+Ein für weitere Forschung erweiterter Stammbaum trägt die offenen Hypothesen, die seine Familien außerhalb des
+Stammbaums verbinden würden: das Geschenk der Strom-App mit der Wahl **Erweitert – auch Personen außerhalb des
+Stammbaums für weitere Forschung** ([A7.9.7](A7-book-pages-and-export.md#A7.9.7)) oder
+`strom export gedcom --person … --extended` einer anderen Forschung ([S11.8.1](S11-protecting-living-people.md#S11.8.1)).
+`strom intake` übernimmt sie als offene Hypothesen der Forschung über die Personen, wie sie gekommen sind.
+
+- **Prüft der Code:**
+  - nur aus einer GEDCOM-Datei, die nicht zu dieser Forschung gehört (sie hat nicht ihr `_STROM_TREE`); eine Datei der
+    eigenen Forschung hat deren Arbeit schon;
+  - die Hypothesen liest er aus den Marken `_STROM_EDGE` und `_STROM_ISLAND` (Verbindungen nach der Nummer, die die
+    Datei einer Person gibt, `REFN`) und aus den Notizen der Spur in cs, en, de und pl;
+  - eine Hypothese geht um die Personen der Datei, die ihre Marke oder Notiz tragen, und um die Personen, mit denen ihre
+    Marken sie verbinden; nur um die, die die Übernahme angelegt hat. Eine Hypothese ohne eine solche Person wird nicht
+    angelegt;
+  - Frage und Versionen kommen aus der Notiz der Hypothese (mindestens zwei Versionen). Sonst die Frage „Verbindung der
+    Familie außerhalb des Stammbaums zu {wer} (Hypothese H… der Datei)“ und die Versionen „A – die Familie gehört dort
+    in den Stammbaum“ (oder die einzige Version aus der Datei) und „B – sie gehört nicht dorthin“, in der Sprache der
+    Forschung;
+  - die Notiz der Hypothese: „Übernommen aus dem Stammbaum {Datei} (dessen Hypothese H…).“ und die weiteren Zeilen der
+    Notiz der Spur;
+  - eine Frage länger als 300 Zeichen und eine Version länger als 500 Zeichen werden nach ganzen Zeichen (auch Emoji)
+    mit „…“ gekürzt; der ganze Text kommt in die Notiz der Hypothese;
+  - eine Hypothese, die die Forschung schon hat (dieselbe Frage über dieselben Personen), wird nicht noch einmal
+    angelegt;
+  - eine Notiz einer Person, die nur die Spur einer übernommenen Hypothese ist (oder einer, die die Forschung schon
+    hat), wird nicht bei der Person gespeichert. Eine Notiz mit eigenen Worten neben der Spur bleibt Notiz der Person;
+  - eine Hypothese, die sich auch nach dem Kürzen nicht anlegen lässt, wird übersprungen. Die Übernahme der Personen
+    geht weiter, ihre Notizen bleiben bei den Personen und die Ausgabe sagt es;
+  - das Ergebnis führt die Marken `_STROM_EDGE` und `_STROM_ISLAND` nicht mehr unter dem Nicht-Übernommenen.
+- **Grenzen:** eine Verbindung zu einer geschützten lebenden Person trägt die Datei nur als Notiz bei den Personen der
+  Familie, ohne Nummer. Die Familie kommt als Familie außerhalb des Stammbaums
+  ([R10.4](R10-people-and-hypotheses.md#R10.4)) und die Hypothese geht nur um sie; die Frage nennt die Person, wie die
+  Datei sie schreibt (zum Beispiel „K. H.“). Die Nummer dieser Person trägt die Datei nicht, also verbindet die
+  Hypothese nicht mit ihr.
+- **Ausgabe:** „Offene Forschungshypothesen, die er enthielt, übernommen: H0007, H0008“ (Nummern in dieser Forschung);
+  „Nicht übernommene Hypothesen der Datei (als Notizen der Personen behalten): H3“ (Nummern in der Datei). `--json` hat
+  bei der Eingabe `hypotheses` und `hypothesesSkipped` (die Nummer in der Datei und der Grund).
+- **Bedienung:** Terminal: `strom intake horakovi.ged`.
+- **Gilt seit:** Forschung 1.41.0
+
+<!-- zdroj: research:c1d7c608, d626a5d1 src/core/importtrace.ts readTrace (HEADS/ISLANDS/VERSIONS/JOINS ze všech LABELS, _STROM_EDGE/_STROM_ISLAND _HYPO _JOIN, notes jen čistá stopa), planTrace (subject = people + joins přes REFN, otázka z hlavy nebo import.trace.question, ≥ 2 verze jinak A import.trace.yes / B import.trace.no, clipText 300/500, note import.trace.note + celé texty, have: foldText otázky a stejný subject → taken, validateRecord → skipped), takeTrace (jen osoby založené, state open, try/catch), fileNumber · src/core/text.ts clipText (grafémy, „…“) · src/core/import.ts (treeId !== tree.config.id, traceNote vynechá poznámku stopy, OWN_TAGS_READ _STROM_EDGE/_STROM_ISLAND) · src/commands/intake.ts (ui.intake.hypotheses, ui.intake.hypotheses.skipped, --json inputs[].hypotheses, hypothesesSkipped), help intake · assets/lang/cs.json import.trace.*, ui.intake.hypotheses* · test/cli/import-trace.test.ts · dirigent:spec/163 U2 · dirigent:prace/1203-vyzkum-163-u2, 1203-vyzkum-163-u2-opravy › Výsledek -->
+
 <a id="R11.4"></a>
 ## R11.4 Ein Stapel aus der App
 

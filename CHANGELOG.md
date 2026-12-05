@@ -5,9 +5,23 @@ English · [Čeština](CHANGELOG.cs.md) · [Deutsch](CHANGELOG.de.md) · [Polski
 The changes of each version in short. The full notes and the install lines are on
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases).
 
+## 1.42.0
+
+*In preparation: the betas up to 1.42.0-beta.1. The section is complete with the release.*
+
+- **Houses from the Strom app:** `strom intake` of the Strom app's family tree (GEDCOM or JSON) takes over the houses
+  given to people there as the person's own entries; `strom sync` keeps them and gives them back — with houses joined
+  into one and houses told apart, the person's point on the map and a location hidden. A renumbering to a house told
+  apart is not proposed again.
+- **Two windows of the app:** `strom sync` weighs what the app says of a house against the copy it was given: a window
+  that changed nothing of a house never sets back what the person changed in another one. `strom house show` says who
+  named the house (the person, an import), the houses joined with it and those told apart.
+- **Only what the app reads:** the new details of a house (told apart, the point on the map, the hidden location) go to
+  the Strom app only from its version that reads them; until then the file for the app carries the houses as before.
+
 ## 1.41.0
 
-*In preparation: the betas up to 1.41.0-beta.3. The section is complete with the release.*
+*2026-12-04 · goes with the Strom app 3.36.0.*
 
 - **A family tree extended for the research:** `strom export gedcom --person <who> --extended` adds to the person's
   family tree each family off the tree that an open hypothesis would join to someone of it, whole, with the trace of

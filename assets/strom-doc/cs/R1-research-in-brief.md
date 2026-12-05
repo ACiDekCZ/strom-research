@@ -170,7 +170,7 @@ osobě, co údaj říká, kde, kdy, jak je jistý a z jakého pramene. Příkaz 
   [R10](R10-people-and-hypotheses.md)).
 - **Ovládání:** terminál: `strom query`, například `strom query --occupation mlynar --count --by generation`;
   `strom app --person P…` otevře aplikaci Strom na osobě (aplikace před 3.21 otevře strom). `strom find` dál hledá
-  slovo v jakémkoli textu výzkumu a jeho nápověda vede na `strom query`. `strom facts …` nic neprovede: řekne
+  slovo v jakémkoli textu výzkumu ([R1.13](#R1.13)) a jeho nápověda vede na `strom query`. `strom facts …` nic neprovede: řekne
   **„strom facts“ je teď „strom query“ (stejné přepínače)** a celé volání s `strom query`.
 - **Platí od:** výzkum 1.32.0
 
@@ -370,3 +370,47 @@ znamená hláška. Nic nemění: vysvětlí a dá přesný příkaz, který spus
 - **Platí od:** výzkum 1.40.0
 
 <!-- zdroj: research:402a0af7, a7318b03, f2180fff, afcbbc2a, 7246cd9b src/commands/start.ts ask, src/core/helpmode.ts, src/commands/delegate.ts (STROM_HELP: zápis a spuštění práce odmítnuto, --dry-run čte, doctor --fix odmítnuto; Claude Code bez nástrojů úprav, Codex read-only; agent.where app jen pokyn; strom ve stavu odmítnutí zápisu) · src/core/doc.ts UNCLEAR_ERRORS (tree.changed-outside, tree.git-damaged, tree.index-leftovers, seal.other-key, tree.history-reverted; ne agent, --json, archiv, systémové chyby) · assets/lang/cs.json ui.ask.* (ui.ask.offer) · strom help ask (97f24e5a) · strom guide ask · CHANGELOG.cs.md výzkumu 1.40.0 „Nápověda Stromu v rozhovoru“ · app:a85c48b3 bez odkazu ask (grep) -->
+
+<a id="R1.13"></a>
+## R1.13 Hledání ve výzkumu: `strom find`
+
+`strom find <text…>` najde slova v jakémkoli textu záznamů výzkumu (jména, poznámky, vyprávění, přepisy, povolání,
+úkoly…) a ukáže nalezené ve skupinách podle typu. Na údaje osob (kolik mlynářů, kdo žil v domě č. 12) je
+`strom query` ([R1.9](#R1.9)).
+
+- **Dotaz:**
+  - slova jednoho argumentu musí být všechna v jednom záznamu, v jakýchkoli polích; diakritika nerozhoduje;
+  - text v uvozovkách uvnitř argumentu ("…", „…“) se najde, jak je napsaný, v jednom poli
+    (`strom find '"mlýn vyhořel"' olsinky`);
+  - víc argumentů je víc hledání najednou (třeba staré kódy převedeného výzkumu): každé má vlastní nadpis a skupiny,
+    co nenajde nic, vyjmenuje řádek „nothing found for: …“.
+- **Skupiny** v pevném pořadí: `person`, `family`, `house`, `source`, `media`, `input`, `hypothesis`, `conflict`,
+  `search`, `task`, `place`, `lesson`, `research`, `recordset`, `repository`, `session`. Nadpis skupiny
+  „person · 12“.
+  - řádek: číslo záznamu, název, pole, ve kterém text stojí (`name`, `note`, `story`, `transcript`, `occupation`,
+    `what`…), a úryvek kolem první shody (nejvýš 100 znaků);
+  - pořadí ve skupině: záznam, jehož číslo je dotaz, pak záznamy s dotazem v názvu (jméně), pak ostatní v pořadí
+    souborů. Osoby s dotazem v kterémkoli svém jménu (i ve variantě jména) jdou před osobami, které ho mají jen
+    v textu (vyprávění, poznámka); hledání z aplikace ([S4.7](S4-research-from-the-app.md#S4.7)) toto pořadí osob
+    nemá;
+  - dům se najde i podle své obce; jeho držitelé, obyvatelé a události jsou pole `holder`, `resident`
+    a `timeline` (historie domu), vyprávění pole `story`.
+- **Ořez:** skupina ukáže 5 řádků a pod nimi „… 7 more: strom find mlynar --type person“. S jedním typem
+  (`--type person`) jsou řádky všechny, po stránkách (`--limit`, `--page`).
+- **Typy:** `--type person,house` nebo `--type` víckrát (i `--kind`); neznámý typ je chyba se seznamem typů.
+- **Soubory výzkumu:** konec řekne, když text mají i soubory výzkumu (`inputs/`, `notes/`):
+  „12 found in 3 types · also in 2 files: strom grep mlynar“; bez nálezu v záznamech „nothing found in the
+  records · in 2 files: strom grep …“. `strom grep` ukáže ty řádky; `--no-files` soubory neprohledá.
+- **`--json`:** `total`, `hits` (číslo, typ, název, úryvek, pole), `groups` (typ a počet) a `files` (soubory
+  a řádky, jen když nějaké jsou); s víc argumenty i `missing` (co nenašlo nic) a `queries` (každé hledání zvlášť).
+- **Hranice:**
+  - nehledá v textech, které výzkum odvolal nebo nahradil (odvolaná jména a poznámky, starší znění), ani v titulech
+    osob (Ing., ml.); záznam odvolaný celý `strom find` najde, hledání z aplikace ne
+    ([S4.7](S4-research-from-the-app.md#S4.7));
+  - výpis je anglicky (nadpisy, řádky ořezu a souhrnu).
+- **Ovládání:** terminál: `strom find "čp. 12"`, `strom find mlynar --type person,house`,
+  `strom find "č. 12" "č. 15" mlynar`, `--no-files`, `--json`. Aplikace: pole **Hledat ve stromu…**
+  ([A9.10](A9-using-the-app.md#A9.10), [S4.7](S4-research-from-the-app.md#S4.7)).
+- **Platí od:** výzkum 1.41.0 (hledání `strom find` bez skupin je starší)
+
+<!-- zdroj: research:f8f65d02, b38a5073 src/commands/analysis.ts find (FIND_SHOWN 5, row: id, label 34, field, snippet; „… N more: … --type“, jeden typ: paginate, souhrn „N found in M types · also in …“, „nothing found in the records · in …“, „nothing found for: …“, --type/--kind, unknown type, --no-files, data total/hits/groups/files, missing/queries) · src/core/find.ts FIND_ORDER, parseQuery (OPEN/CLOSE uvozovky), snippetOf (100), fieldsOf (obec domu), matchQuery (rank: ID, název, ostatní; opts.live jen most), findInFiles · research:912d0525 peopleNamedFirst, namedSo (osoby s dotazem v kterémkoli jménu před textem; most GET /find drží pořadí matchQuery), test/cli/find-people-named.test.ts, CHANGELOG.cs.md 1.41.0 „Nejdřív lidé toho jména“ · src/core/searchtext.ts searchFields (NOT_SEARCHED retractedNames, retractedNotes, edits, noteEdits; tituly osob ne; fieldOf story, timeline, holder, resident) · strom help find · CHANGELOG.cs.md výzkumu 1.41.0 „Hledání seskupené podle typu“ · dirigent:spec/165 U3 · prace/1204-vyzkum-165-find, -n1 -->

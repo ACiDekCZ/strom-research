@@ -2024,3 +2024,51 @@ research's terminal, even when it starts with a click in the app.
   ([R7.1.2](R7-when-the-agent-works.md#R7.1.2)); the condition and its settings stay in the terminal.
 
 <!-- zdroj: research:v1.25.2 src/core/links.ts (hlavička: nic se nezapíše bez slova člověka v terminálu) · src/core/live.ts (hlavička mostu) · app:v3.21.2 src/research-link.ts:66 · HEAD src/research-directions-write.ts · 3.28.0: app 9cf43b22 src/ui/queue-work-dialog.ts (aplikace nic nespouští, odkaz work) · spec 052 K6.2 (cesta terminál) -->
+
+<a id="S4.7"></a>
+## S4.7 Searching the research from the app
+
+The search of the tree ([A9.10](A9-using-the-app.md#A9.10)) also reaches through the bridge into the tree's research.
+What the research finds and the tree does not have is shown by the group **In the research** under the tree's
+groups; stories and the history of a house the tree knows are added to the groups **Stories** and **Houses** with
+"· including the research".
+
+- **When the group is there:** only for a tree with a research whose bridge answers right now and can search (research
+  1.41.0 and newer), and only when the query searches types other than people too (a word of three characters, a
+  phrase in quotes, a number). Otherwise the group is missing without a sentence: in view mode, in a window without a
+  bridge of its own and on a device in the home network ([S5.8](S5-phone.md#S5.8)).
+- **What is shown:**
+  - the research's records in subgroups in the order **Tasks**, **Searches**, **Inputs and transcripts**,
+    **Lessons**, **Sessions**, then the others (researches, record sets, archives) without a heading; in the list
+    under the field 3 in each subgroup;
+  - a row has the number and title of the record, the field and a snippet;
+  - records the tree holds itself (people, families, sources, materials, hypotheses, conflicts, places) are never
+    shown from the research; the tree finds them;
+  - the row "In the research files: 4 lines › strom grep" when the research's files (`inputs/`, `notes/`) have the
+    text too.
+- **Waiting:**
+  - the research is asked 300 ms after the last character; a new character cancels the previous query;
+  - the state under the chips: "Searching the research…", and when the research does not answer in time or refuses,
+    "The research did not answer." with **Try again**. The tree's groups do not wait for the research;
+  - the first query after connecting to the bridge waits at most 15 s (the research is only building its index), the
+    next ones at most 4 s;
+  - at most 20 rows of each type come for the list and 50 for the panel **Search results**; a query has at most 200
+    characters.
+- **Where a click leads:**
+  - a story or the history of a house the tree knows: the house page at the section of the story or the history;
+  - a task waiting for a person: **Awaiting action** in the **Research overview** ([S4.4](#S4.4));
+  - another task: **In the queue ›** opens the search in the **Queue** ([S4.2](#S4.2));
+  - other records: **Open in the research** opens the research's terminal with the record ([S4.5](#S4.5));
+  - the row of files: the research's terminal with `strom grep`.
+- **In the research:**
+  - it searches as `strom find` ([R1.13](R1-research-in-brief.md#R1.13)), in a thread of its own: the bridge keeps
+    answering meanwhile; it holds the index of records for the research's last state and after a change reads only
+    the changed records;
+  - a query the app no longer waits for stops; the thread ends after 10 minutes without a query;
+  - what is searched is written nowhere (not into the bridge's record either);
+  - retracted records are not searched; a Strom archive gives no sessions, lessons and tasks; a busy research
+    refuses the query.
+- **Controls:** the field **Search the tree…** in the bar; the type **In the research** among the chips.
+- **Since:** app 3.36.0, research 1.41.0
+
+<!-- zdroj: app:cc8fc500 src/research-find.ts (FIND_TYPES, FIND_TIMEOUT_MS 4000, FIND_FIRST_TIMEOUT_MS 15000, FIND_DEBOUNCE_MS 300, FIND_LIMIT_LIST 20, FIND_LIMIT_PANEL 50, FIND_SUBS task/search/input/lesson/session/other, sortFindReply: TREE_TYPES a TREE_LETTERS nikdy, dům stromu story/timeline do Vyprávění a Domů) · src/ui/fulltext-research-ui.ts ftResearchBase (ne isBrowse, ne isBridgelessWindow, aktivní výzkum, researchBridgeUp, findFeature; zařízení v domácí síti ne), openFtResearchHit (dům → openHouse section story/timeline, úkol čekající → Čeká na vyřízení, úkol → Fronta, ostatní open&show, soubory open&grep) · src/fulltext/fulltext-research-rows.ts FT_RES_SUB_LIMIT 3, ftResNoteHtml (researchPending, researchFailed + busy.retry) · src/person-picker.ts renderFt (dotaz jen při ftQueryReady) · strings.ts search.ft.group.inres, res.*, inclResearch, researchPending, researchFailed, openInResearch, inQueue, files, busy.retry · research:f8f65d02, b38a5073, 7f516092 src/core/live.ts GET /find (q 1…200, limit 1…50 výchozí 20, bez odvolaných, archiv bez session/lesson/task, 503 research.busy, nezapisuje se, zařízení 403) · src/core/livefind.ts (vlastní vlákno, rejstřík pro commit, jen změněné záznamy, zastavené dotazy, FIND_IDLE_MS) · src/core/find.ts FIND_NOT_IN_ARCHIVE, matchQuery opts.live · CHANGELOG.cs.md výzkumu 1.41.0 „Aplikace hledá ve výzkumu“ · dirigent:spec/165 §7, U3 -->

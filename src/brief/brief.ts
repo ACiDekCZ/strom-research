@@ -9,7 +9,7 @@ import { religionNamed } from "../core/religion.ts";
 import { noteWhole } from "../core/model.ts";
 import { LIST_PEOPLE } from "../core/lists.ts";
 import { orderCitations } from "../core/citeorder.ts";
-import type { Citation, Conflict, Family, Hypothesis, HypothesisVariant, Input, InputList, Lesson, Media, Name, Person, Place, RecordSet, Repository, Research, Search, Session, Source, Task, VariantLink } from "../core/model.ts";
+import type { Citation, Conflict, Family, House, Hypothesis, HypothesisVariant, Input, InputList, Lesson, Media, Name, Person, Place, RecordSet, Repository, Research, Search, Session, Source, Task, VariantLink } from "../core/model.ts";
 import fs from "node:fs";
 import path from "node:path";
 import { inboxFolders, inputPath } from "../core/media.ts";
@@ -22,7 +22,8 @@ import { parseYears } from "../core/years.ts";
 import { langName } from "../core/lang.ts";
 import { dateYears } from "../core/gdate.ts";
 import { HOUSE_TAKEOVER, methodFor, METHOD_HOUSE, METHOD_LINKS } from "../core/assets.ts";
-import { houseWork } from "../core/houses.ts";
+import { houseRows, houseWork } from "../core/houses.ts";
+import { appHouseKey } from "../core/streets.ts";
 import { houseBrief } from "../core/houseauto.ts";
 import { houseStoryOf } from "../core/housestory.ts";
 import { recentSessions } from "../core/session.ts";
@@ -211,6 +212,7 @@ function personBlock(tree: Tree, p: Person, depth: number, short = false): strin
     out.push(`    names: ${p.names.map((n) => `${formatName(n)}${n.kind ? ` (${n.kind})` : ""}${n.primary ? " (shown by it)" : ""}${n.citations?.length ? ` ← ${citesOf(n.citations)}` : ""}`).join("; ")}`);
   // a residence of nothing but a contact is no fact to work on (spec 134 U11): never shown, its e-mail never in a brief
   for (const e of p.events.filter((x) => !x.retracted && !contactOnlyEvent(x))) out.push(eventLine(tree, e));
+  out.push(...houseLines(tree, p));
   const parents = parentsOf(tree, p.id);
   const birthFamily = familiesAsChild(tree, p.id)[0];
   out.push(`    parents: ${parents.length ? parents.map(label).join(" & ") : "unknown"}${birthFamily?.citations?.length ? ` (${birthFamily.id} ← ${citesOf(birthFamily.citations)})` : ""}`);
@@ -225,6 +227,33 @@ function personBlock(tree: Tree, p: Person, depth: number, short = false): strin
   if (short) return [...out, ...notesShort(p)];
   for (const n of p.notes.slice(-3)) out.push(`    note: ${noteWhole(n)}`);
   if (p.notes.length > 3) out.push(`    (${p.notes.length - 3} older note${p.notes.length > 4 ? "s" : ""}: strom person show ${p.id})`);
+  return out;
+}
+
+/**
+ * The houses a person lived in (spec 170 P2): each with its record, what the person said of it (their name, numbers,
+ * houses joined or told apart, their point) and how far the research got — the agent may give a house a source of
+ * its own (strom house add …), never change the person's word.
+ */
+function houseLines(tree: Tree, p: Person): string[] {
+  if (!p.events.some((e) => !e.retracted && e.house)) return [];
+  const rows = houseRows(tree).filter((r) => r.tree?.persons.has(p.id));
+  if (!rows.length) return [];
+  const out = rows.map((r) => {
+    const h = r.record ? (tree.get<House>(r.record.id) ?? r.record) : undefined;
+    const said: string[] = [];
+    if (h?.name) said.push(h.nameBy === "user" ? "named by the person" : h.nameBy === "import" ? "named by an import" : "named by the research");
+    const other = (h?.numbers ?? []).filter((n) => !n.notSame && appHouseKey(n.number) !== appHouseKey(r.house));
+    if (other.length) said.push(`also ${other.map((n) => `${n.number}${n.origin === "user" ? " (the person's)" : ""}`).join(", ")}`);
+    if (h?.same?.length) said.push(`the same house as ${h.same.join(", ")} (the person's)`);
+    if (h?.notSameAs?.length) said.push(`not the house ${h.notSameAs.join(", ")} (the person's)`);
+    if (h?.location) said.push(h.location.origin === "user" ? "located by the person" : h.location.confirmed ? "located, confirmed by the person" : "located");
+    if (r.state !== "none") said.push(r.state === "done" ? "researched" : r.state);
+    if (r.story?.status) said.push(`story ${r.story.status}`);
+    const years = r.years ? ` ${r.years.from === r.years.to ? r.years.from : `${r.years.from}–${r.years.to}`}` : "";
+    return `    house ${r.id ?? r.key}: ${r.place.name} ${r.house}${h?.name ? ` "${h.name}"` : ""}${years}${said.length ? ` (${said.join("; ")})` : ""} — strom house show ${r.id ?? r.key}`;
+  });
+  out.push(`    (a source of a house: strom house add event|holder|resident <A…> … --source S…; the person's name, numbers and joins stay as they are)`);
   return out;
 }
 

@@ -296,6 +296,24 @@ immer im Ergebnis.
   Personenliste hinzufügen › → Liste aus der Familie dieser Person…** (Schnellauswahl **Nächste Familie**,
   [A11.5](#A11.5)).
 - **Gilt seit:** App 3.32.0
+- **Ab App 3.36.0:** über der Schnellauswahl steht die Zeile **Verwandtschaftskreis**: **Kreis 1** bis **Kreis 4** und
+  **Ganze Blutsverwandtschaft** ([A6.3.5](A6-views.md#A6.3.5)). Mit gewähltem Kreis nimmt die Bedingung die Personen
+  des Kreises; die Richtungen **Nach oben** und **Nach unten** zeigen die Generationen des Kreises gedämpft und **In
+  die Breite** „nach Kreis“. Eine Änderung irgendeiner Richtung verlässt den Kreis und beginnt mit den Richtungen, die
+  dem Kreis ungefähr entsprechen:
+
+| Kreis | Nach oben | Nach unten | In die Breite |
+|---|---|---|---|
+| **Kreis 1** | 1 | 1 | + Geschwister |
+| **Kreis 2** | 2 | 2 | + Geschwister |
+| **Kreis 3** | 3 | 3 | + Cousins bis 1. Grades |
+| **Kreis 4** | 4 | 4 | + Cousins bis 2. Grades |
+| **Ganze Blutsverwandtschaft** | alle | alle | + Cousins aller Grade |
+
+- Die Wahl **Ehepartner** bleibt, wie sie war. Die Bedingung in Worten: „Familie: {Person} · Kreis 2“. Eine Liste mit
+  Kreis trägt die ungefähren Richtungen für eine ältere Version der App mit sich.
+
+<!-- zdroj 3.36.0: app:2be36d6e src/ui/person-list-rule-family.ts familyAxesEditor (plr-ring nad rychlou volbou, ringChip, ringAll, na kruhu stepper muted a width 'ring' = byRing, change: familyWithRing → vlastní osy, spouses zachované) · src/lineage.ts ringApproxAxes, FAMILY_RINGS, familySet (spec.ring → ringSet) · src/person-list-rules.ts condLabel say.familyRing · strings.ts lists.rules.family.ringRow, ringChip, ringAll, byRing, say.familyRing · dirigent:spec/164 §5, O1 -->
 
 <!-- zdroj: app:src/lineage.ts familySet (seenUp, via v každém kroku, parentInRole, siblings osoby a předků v dosahu, cousins: potomci předků do degree + 1 v dosahu up, spouses / families: rodiče a sourozenci partnerů, zástupné ven, descentParents bez nevlastních a pěstounských), FAMILY_PRESETS, familyPresetOf · src/ui/person-list-rule-family.ts (FAMILY_GEN_MAX 10, FAMILY_COUSIN_MAX 5, pořadí rychlých voleb, nápověda slovy) · src/person-list-rules.ts customToRule (family → ancestors / descendants) · src/ui/person-list-add.ts LIST_FROM_FAMILY_ACTION (FAMILY_PRESETS.closest) · strings.ts lists.rules.family.*, preset.*, say.family, say.preset, contextMenu.listFromFamily · app:ffc7ff32, 007581af · spec 136 K1.1 -->
 
@@ -567,7 +585,8 @@ Manche Ansichten lassen sich als Liste speichern: nur dort, wo eine Auswahl von 
 | Tabelle › Personen | **⋯** der Tabelle oder Menü **Ansicht** → **Als Personenliste speichern…** | fest: die Personen in der Reihenfolge der Zeilen der Tabelle |
 | Tabelle › Verbindungen | **⋯** der Tabelle → **Als Personenliste speichern…** | fest: beide Partner jeder Verbindung, jede Person einmal |
 | Ergebnisse der Suche | **Ergebnisse in eine Liste ›** ([A11.5](#A11.5)) | nur fest |
-| Auswahl des Fensters | **Auswahl ▾**, Fußzeile **Auswahl als Liste speichern…** (Stammlinie, Vorfahren, Nachkommen, Forschungslinie; [A6.6.1](A6-views.md#A6.6.1)); bis App 3.30.0 nur Stammlinie: **Stamm {Stammlinie} als Liste speichern…** | automatisch |
+| Auswahl des Fensters | **Auswahl ▾**, Fußzeile **Auswahl als Liste speichern…** (Stammlinie, Vorfahren, Nachkommen, Forschungslinie, ab App 3.36.0 Familie einer Person; [A6.6.1](A6-views.md#A6.6.1)); bis App 3.30.0 nur Stammlinie: **Stamm {Stammlinie} als Liste speichern…** | automatisch |
+| Familie einer Person auf der Zeitleiste | Abschnitt **Familie** des Personendetails → **Als Liste speichern…** ([A6.3.5](A6-views.md#A6.3.5)); ab App 3.36.0 | automatisch |
 | Forschungslinie | **⋯** der Linie → **Als Liste speichern…** | automatisch |
 
 - Aus der Tabelle werden die Personen nach Filter und Sortierung gespeichert; vorübergehend gezeigte Zeilen nicht.
@@ -580,8 +599,12 @@ Manche Ansichten lassen sich als Liste speichern: nur dort, wo eine Auswahl von 
 - **Grenzen:** Ereignisse, Quellen und die Ansichten Familie, Nachkommen, Fächer, Zeitleiste und Karte werden nicht als
   Liste gespeichert.
 - **Gilt seit:** App 3.30.0
+- **Ab App 3.36.0:** die Familie einer Person wird als Liste mit der einzigen Bedingung **Familie einer Person** mit
+  demselben Kreis oder denselben Richtungen gespeichert ([A11.2.6](#A11.2.6)); der Regeleditor wird nicht gezeigt.
+  Der Name „Familie – {Person} · Kreis 2“, der Satz „17 Personen · Familie: {Person} · Kreis 2“. Eine automatische
+  Liste hält sich an die Regel; eine feste nimmt die Personen, die die Familie jetzt hat.
 
-<!-- zdroj: app:src/ui/person-list-new-ui.ts (SAVE_ID person-list-save; zdroje table/unions/search/rod/line, pinOut, keepFilter) · src/ui/table-view/table-ui.ts saveTableAsList, saveTableRule (lists.saveRule), canSaveAsList · src/ui/rod-view.ts (rodView.saveList) · src/ui/research-directions-ui.ts:1127 directionSaveListItem · src/person-lists.ts rulePersonIds tableFilter (unions: p1, p2) · strings.ts lists.saveAs, save.*, saveRule, rodView.saveList, research.dirSaveList · app:e09dcacb, 68363dbe, 211323e8 · ZADANI_DEV §6 · spec 084 K1.4, K6.3 a · 3.31.0: src/ui/selection-picker-ui.ts saveListOptions (rod, line, selection = předci/potomci), person-list-new-ui.ts dynamic pro rod/line/selection, strings.ts selection.saveList (app:61873988, ZADANI_DEV_vyber-osob §2) -->
+<!-- zdroj: app:src/ui/person-list-new-ui.ts (SAVE_ID person-list-save; zdroje table/unions/search/rod/line, pinOut, keepFilter) · src/ui/table-view/table-ui.ts saveTableAsList, saveTableRule (lists.saveRule), canSaveAsList · src/ui/rod-view.ts (rodView.saveList) · src/ui/research-directions-ui.ts:1127 directionSaveListItem · src/person-lists.ts rulePersonIds tableFilter (unions: p1, p2) · strings.ts lists.saveAs, save.*, saveRule, rodView.saveList, research.dirSaveList · app:e09dcacb, 68363dbe, 211323e8 · ZADANI_DEV §6 · spec 084 K1.4, K6.3 a · 3.31.0: src/ui/selection-picker-ui.ts saveListOptions (rod, line, selection = předci/potomci), person-list-new-ui.ts dynamic pro rod/line/selection, strings.ts selection.saveList (app:61873988, ZADANI_DEV_vyber-osob §2) · 3.36.0: app:2be36d6e src/ui/person-list-new-ui.ts saveCustom (bez stavitele), familyListName (nameFamily + timeline.ring.short), věta persons + customLabel, createCustomPersonList auto = dynamic · src/ui/selection-picker-ui.ts saveListOptions family (selectionFamilyCond) · src/ui/timeline-detail-ui.ts saveTimelineFamily · strings.ts lists.new.nameFamily, timeline.detail.famSave · dirigent:spec/164 §7, K2.2 -->
 
 <a id="A11.7"></a>
 ## A11.7 Wann eine Person hinzukam: In den letzten 30 Tagen hinzugefügt

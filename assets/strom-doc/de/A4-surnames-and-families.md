@@ -159,7 +159,12 @@ Klammern eine Unterscheidung.
   **Weitere Familien** ([A6.6.1](A6-views.md#A6.6.1)).
 - **Gilt seit:** App 3.19.0 (Liste **Stammlinien** in der Werkzeugleiste 3.21.0, ab 3.31.0 Abschnitt **Stammlinien**
   des Menüs **Auswahl ▾**)
+- **Ab App 3.36.0:** in einer geschützten Ausgabe nimmt der Name einer Stammlinie nichts von einer geschützten
+  lebenden Person ([S11.2](S11-protecting-living-people.md#S11.2)): der unterscheidende Ort zählt nur die Einträge, die
+  die Ausgabe zeigt (das Buch: Kapitel, Kolumnentitel, Titelseite, Titel des Buchfensters; die Familienseiten). Ein
+  ausgeblendeter Begründer gibt kein Jahr und keinen Vornamen.
 
+<!-- zdroj 3.36.0: app:36eef2f6 src/lineage.ts rodLabel (obec jen ze záznamů výstupu, skrytý zakladatel bez roku a jména), src/book.ts, src/book-model.ts, src/ui/book-ui.ts, src/person-page.ts · dirigent:spec/166 D-b -->
 <!-- zdroj: app:src/lineage.ts:393 computeLineages (řazení) · :567 summarise · :672 founderYearOf · :938 rodLabel · src/rods-overview.ts:23 rodSize · :33 sortRods · :46 AXIS_STEP · :79 rodMatches · :98 ROD_SEARCH_FROM · :114 founderPlace · src/ui/tree-overview.ts:160 RODS_SORT_KEY -->
 
 <a id="A4.5"></a>
@@ -233,7 +238,15 @@ aus, und derselbe Vorschlag wird nicht mehr angeboten.
 - **Ab App 3.22.0:** bei einer Frau hat das Feld des Geburtsnamens den Hinweis „Nachname bei der Geburt“, und ein
   leerer Ehename sagt, dass hierher der durch Heirat erworbene Nachname gehört.
 - **Gilt seit:** App 3.13.0 (geführter Nachname 3.18.0)
+- **Ab App 3.36.0:** Ehename und gebräuchlicher Nachname folgen einer Regel überall, wo ein Name steht: auf den
+  Karten, in der Tabelle (die Spalte **Nachname** und die Sortierung von **Vollständiger Name**,
+  [A6.7.2](A6-views.md#A6.7.2)), auf der Personenseite (auch die Initialen des Porträts und die Namen auf der Karte),
+  im Buch (seitlicher Inhalt, Listen der Stammlinien) und auf den Familienseiten. Die Familienseiten schreiben
+  „geb. …“ nur mit **Ehename (geb. Geburtsname)** und nennen ein Paar mit den gezeigten Vornamen. Nur das Register
+  des Buchs sortiert nach dem Geburtsnamen mit „verh. …“ und einem Verweis. Gespeichertes HTML trägt die Anzeige des
+  Autors ([A7.7](A7-book-pages-and-export.md#A7.7)).
 
+<!-- zdroj 3.36.0: app:8acad4e9 src/person-name.ts shownNameParts (birthNote jen při both), src/ui/table-view/table-columns.ts shownSurnameCell, src/family-pages-html.ts (birthAbbr, familyFirstNames), src/book-blocks.ts shownGivenOrSurname, BOOK_INDEX_BY_BIRTH_SURNAME, bookIndexName, src/person-page.ts shownInitials, shownNameOrEmpty · strings.ts name.birthAbbr, book.indexMarried · dirigent:spec/166 C20, B-N10 -->
 <!-- zdroj: app:src/married-suggestion.ts:46 suggestionHusband · :65 wifeSurnameOf · :83 suggestMarriedSurname · src/person-name.ts:46 surnameDisplay · :79 shownNameParts · src/ui/person-modal.ts:1483 refreshMarriedSurname · strings.ts person.*, settings.surnameDisplay, name.* -->
 
 <a id="A4.6.1"></a>
@@ -365,7 +378,11 @@ anderen Schreibweisen des Namens.
     gelesenen Dokuments mit dem Stammbaum gepaart, nicht in der Suche.
 - **Bedienung:** Suche in der Werkzeugleiste, Auswahl einer Person und Feld Nachname im erweiterten Filter.
 - **Gilt seit:** App 3.0.0 (Ehename in der Suche 3.13.0)
+- **Ab App 3.36.0:** das Feld in der Leiste ist **Im Stammbaum suchen…** und sucht auch in weiteren Typen
+  ([A9.10](A9-using-the-app.md#A9.10)). Personen findet und sortiert darin weiter diese Regel; Personen, die die
+  Anfrage nur in anderen Feldern findet (Beruf, Ereignis, Ehe), kommen danach.
 
+<!-- zdroj: 3.36.0: app:cc8fc500 src/person-picker.ts renderFt (filterAndSort beze změny, osoby z rejstříku za nimi) · strings.ts search.placeholderTree -->
 <!-- zdroj: app:src/name-search.ts:26 searchableSurnames · :82 surnameMatchesQuery · src/merge/matching.ts:38 normalizeName · src/person-picker.ts:18 sortByName · :28 calculateMatchScore · :98 hiddenSurnameMatchHtml · src/search-filter.ts:95 · src/given-names.ts -->
 
 <a id="A4.8.1"></a>

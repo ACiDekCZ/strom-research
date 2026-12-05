@@ -42,7 +42,13 @@ Die Ansicht Familie zeigt die zentrale Person in ihrer Familie, nicht den ganzen
 - **Ab App 3.33.0:** im Ansichtsmodus öffnet ein Klick auf die Karte das Lesedetail der Person statt des Menüs der
   Person, und leere Karten „?“ werden nicht gezeichnet, außer der zentralen Person und einem „?“, an dem ein
   gezeigtes Kind hängt ([A9.9](A9-using-the-app.md#A9.9), [A9.9.1](A9-using-the-app.md#A9.9.1)).
+- **Ab App 3.36.0:** ein geschätztes Jahr ist auf den Karten (normale, ausführliche und eigene Karte, auch auf dem
+  Poster), in den Jahren unter dem Namen und im Fächer kurz wie jedes andere Jahr: „~1880“, „<1798“, „>1919“. Ein
+  ganzes Datum steht in Worten in der Sprache der App („12. März 1860“, „um 1880“). Jede Person, die die Regel der
+  Lebenden ([S11.1](S11-protecting-living-people.md#S11.1)) nicht für lebend hält, hat das Zeichen †, gleich wie in
+  der Zeitleiste, in der Tabelle und in den Ausgaben; vorher galt es nach 120 Jahren.
 
+<!-- zdroj 3.36.0: app:c638b6a2 src/dates.ts shownYear, lifeYears · src/card-fields.ts, src/fan-labels.ts, src/person-page.ts (formatFlexDate) · app:0231a5b6 src/privacy.ts presumedDeceasedSet (livingPersonIds, 110 let místo 120), src/renderer.ts:5343 · dirigent:spec/166 C18, C10, K2.8 -->
 <!-- zdroj: app:src/layout/pipeline/1-select-subgraph.ts selectSubgraph · src/layout/pipeline/index.ts:962 includeSpouseAncestors: false · src/renderer.ts:719 computeTreeLayout, setFocus (maxGenerations) · src/focus-depth.ts maxAncestorDepth, maxDescendantDepth · strings.ts focus.ancestorsLabel, focus.descendantsLabel · 3.33.0: app:1781fd61 src/layout/pipeline/placeholders.ts standInPartner(browse), dropLeafPlaceholders, a39839fe src/ui/context-menu.ts → person-read-ui.ts showPersonReadDetail -->
 
 <a id="A6.1.1"></a>
@@ -340,7 +346,21 @@ Daten ([A6.4](#A6.4), **Ab App 3.27.0**).
   trägt sie.
 - **Forschung:** die Reihenfolge geht beim Abgleich in die Forschung ([S2.3.3](S2-edits-from-the-app.md#S2.3.3)).
 - **Gilt seit:** App 3.33.0, Forschung 1.38.0
+- **Ab App 3.36.0:** die Reihenfolge gilt auch dort, wo sie fehlte:
+  - die Zeile der Heirat auf der Karte nennt die als Haupt markierte Verbindung, sonst die erste Ehe der Reihenfolge
+    (eine Heirat „um 1840“ geht vor eine Heirat 1845);
+  - das Buch, der Stammbaum der Stammlinie und die Familienseiten haben die Familien einer Stammlinie, einer Auswahl
+    und eines Mitglieds in der Reihenfolge der Ehen; der Abschnitt **Familie** auf der Personenseite hat die Partner
+    in der Reihenfolge der Ehen; eine geschützte Ausgabe nimmt die Reihenfolge aus dem Stammbaum vor dem Schutz, wie
+    das Poster;
+  - der CSV-Export, die Vorschau des Geschenks, das Lesedetail der Person ([A9.9.1](A9-using-the-app.md#A9.9.1)) und
+    der Beziehungsbereich haben die Partner in der Reihenfolge der Ehen; der vorgeschlagene Partner des Geschenks
+    ([A7.9](A7-book-pages-and-export.md#A7.9)) und die Namen der Partner, die in der Personenauswahl gleiche Namen
+    unterscheiden, beginnen mit der letzten Ehe;
+  - Kinder und Geschwister gehen nach dem ganzen Geburtsdatum (Jahr, Monat und Tag, wo bekannt; „um 1840“ vor 1845;
+    ohne Geburtsdatum am Ende).
 
+<!-- zdroj 3.36.0: app:6e910fd8 src/card-fields.ts cardMarriage (isPrimary, jinak unionsInOrder[0]) · app:f08db634 src/lineage.ts (unionsInOrder, sortByBirth přes inBirthOrder), src/book-blocks.ts, src/family-pages-html.ts, src/person-page.ts (partnersInMarriageOrder) · app:57e4ae9d src/csv-export.ts, src/gift-guide.ts (marriagesLatestFirst), src/gift-preview-model.ts, src/picker-distinguish.ts (marriagesLatestFirst), src/ui/person-read-ui.ts, src/ui/relationships-panel.ts · app:1de1446d src/csv-export.ts (pořadí nechráněného stromu) · dirigent:spec/166 C12–C17, N2–N6 -->
 <!-- zdroj: app:35ac39dd src/marriage-order.ts marriageOrder (manual: pořadí partnerships, jinak compareMarriages; standIns omit|last), marriagesInOrder, marriageOrderIndex, inMarriageOrder, marriagesLatestFirst, marriageOrderClash (jen ruční, klíč A > klíč B, bez data nikdy), marriageClashDetail, tidyMarriageOrderMark · src/data.ts setMarriageOrder, clearMarriageOrder (Zpět undo.marriageOrder, auditLog.updatedPerson 'Pořadí sňatků'; false jen ke čtení / zamčená osoba; Podle dat ponechá partnerships) · merge: ponechaná osoba drží pořadí, odebrané za ní, manual nepřebírá · extractSubtree (dárek, export části) · src/ui/relationships-panel.ts, src/ui/marriage-order-ui.ts (unionOrdinal, ↑ ↓ jen bez zámku a jen ke čtení, stateAuto/stateManual, byDates, clash s neuloženými daty, added, position) · src/person-page.ts personPage.marriageOrderLink (links==='app', editovatelná osoba, 2+ svazky), dialog dialogTitle (telefon list 44 px, 560 px), clashPage jen v okně · src/book-blocks.ts, src/family-pages-html.ts marriageOrder (do 3.32.0 podle roku), src/fan-chart.ts familiesOf · src/types.ts Person.marriageOrderManual, migrateData v28 · strings.ts marriageOrder.*, undo.marriageOrder · CHANGELOG.cs.md 3.33.0 „Pořadí sňatků“ · dirigent:spec/152 -->
 <a id="A6.2"></a>
 ## A6.2 Ansicht Nachkommen
@@ -375,14 +395,27 @@ Die Zeitleiste zeigt die Personen der Ansicht als Lebensbalken auf einer Jahresa
   tiefer neben der Markierung.
 - **Gilt seit:** Zeitleiste App 1.5.0; Zeile der Geschichte App 3.19.0, über die ganze Zeitleiste App 3.31.0;
   Markierung eines gemeinsamen Ereignisses App 3.28.0
+- **Ab App 3.31.0:** die Leiste der Zeitleiste hat den Umschalter des Bereichs **Diese Ansicht** · **Auswahl** ·
+  **Ganzer Stammbaum**. Mit **Auswahl** stehen auf der Achse nur die Personen der Auswahl des Fensters ([A6.6](#A6.6)),
+  mit den übrigen Bereichen hebt die Achse die Auswahl hervor („{n} Personen · Auswahl hervorgehoben“).
 - **Ab App 3.35.0:** ein Klick auf den Lebensbalken, den Namen oder einen Punkt öffnet das Personendetail auf der
   Achse; die Achse lässt sich zoomen und zeigt die Zeitlinie ([A6.3.4](#A6.3.4)).
+- **Ab App 3.36.0:** das Personendetail hat den Abschnitt **Familie** mit den Verwandtschaftskreisen
+  ([A6.3.5](#A6.3.5)). Die Familie einer Person auf der Achse hat die Person oben und bei den Verwandten die gemeinsame
+  Zeit; Personen der Familie ohne Geburtsjahr haben ihre Zeilen am Ende ([A6.3.6](#A6.3.6)). Zeilen der Chronologie
+  über andere Personen nennen deren Beziehung zur Person ([A6.3.7](#A6.3.7)).
+- **Ab App 3.36.0:** eine lebende Person (ein Balken bis heute) bestimmt dieselbe Regel wie in den Ausgaben
+  ([S11.1](S11-protecting-living-people.md#S11.1)); dieselbe Regel gibt das Zeichen † auf den Karten ([A6.1](#A6.1)).
+  Der Abschnitt **Geschichte zu Lebzeiten** im Detail der Person hat nur die Geschichte der Person
+  ([A6.3.4](#A6.3.4), [A6.3.8](#A6.3.8)).
 - **Ab App 3.30.0:** mit eingeschalteter **Linienmarkierung** ([A6.1.5](#A6.1.5)) steht vor dem Namen der Person ein
   Linienzeichen in der gewählten Form (eine Person in beiden Linien zwei Zeichen, bei Eltern gleichen Geschlechts 1
   und 2); Überfahren des Zeichens nennt die Linie in Worten. Der Lebensbalken behält die Farbe des Geschlechts und
   wird nicht getönt. Das Plakat der Zeitleiste zeichnet das Zeichen ebenso. Bei **Ohne Form** gibt es kein Zeichen.
 
 <!-- zdroj: app:src/timeline.ts computeTimelineModel, :59 TimelineHistory · strings.ts timeline.omitted · CHANGELOG.cs.md 3.19.0 -->
+<!-- zdroj 3.36.0: app:0231a5b6 src/privacy.ts livingPersonIds (110 let, meze narození stromu), presumedDeceasedSet · app:b7150631 src/history.ts computeTimelineDetailHistory · dirigent:spec/166 C10, K2.8 -->
+<!-- zdroj: app:src/ui/timeline-scope-ui.ts (lišta Rozsah, scopeSegHtml, timelineHighlightIds: zvýraznění při Tento pohled a Celý strom, renderTimelineNote rowsHighlighted) · strings.ts scope.*, timeline.rowsHighlighted · CHANGELOG.cs.md 3.31.0 „Výběr osob v pohledech“ · 3.36.0: src/ui/timeline-detail-ui.ts timelineFamilyShared (řádky bez roku narození na konci) · dirigent:spec/164 O3 -->
 <!-- zdroj: app:cecd72a4 src/renderer.ts timelineBranchSigns (znak legendy před jménem, title linie slovy, dvě značky R4, číslice R5; plakát SVG) · CHANGELOG.cs.md 3.30.0 „Značení linií“ · dirigent:spec/112-znaceni-linii -->
 <!-- zdroj: app:55ac8a08 src/timeline-chart.ts sharedMarkSvg (jedna značka přes řádky, popisek jednou, jména v title) · app:f8531340 placeSharedLabels · app:cc6f3104 placeSharedLabels topTaken (s řádkem dějin popisek značky z prvního řádku níž, ne v řádku dějin) · dirigent:spec/085 §2e -->
 
@@ -395,7 +428,8 @@ eines Landes oder einer Region, in dem oder der in seinem Jahr mindestens eine P
 - **Welche Ereignisse:** Ereignisse des Umfangs Land oder Region (**Regionalgeschichte**). Ein Ereignis wird
   genommen, wenn die Person im Jahr des Ereignisses an einem Ort lebte, dem die Forschung das Ereignis zugeordnet
   hat. Bei einem Zeitraum genügt eines seiner Jahre, und nur in den Lebensjahren der Person. Wo eine Person in
-  welchem Jahr lebte, wird wie bei der Geschichte in der Personenkarte bestimmt.
+  welchem Jahr lebte, wird wie bei der Geschichte in der Personenkarte bestimmt
+  ([A6.3.8](#A6.3.8)); die Orte der Eltern nimmt die Zeile nicht.
 - Jedes Ereignis steht einmal in der Zeile, auch wenn es mehrere Personen betrifft. Eine Person ohne Zeile (ohne
   Geburtsjahr, Platzhalter) zählt nicht.
 - **Ausblenden:** Ein im ganzen Stammbaum oder für die ganze Region ausgeblendetes Ereignis ist nirgends. Ein an
@@ -491,13 +525,14 @@ Jahr und Alter unter dem Zeiger.
 
 - **Detail auf der Achse:** die Zeile der Person öffnet sich mit ihrem Leben im Maßstab der Achse, rechts ein Panel
   (auf dem Telefon ein Blatt). Abschnitte des Panels **Chronologie** (die Familie von der Person aus gesehen: „Bruder
-  … geboren“, „Mutter … gestorben“), **Zeitgenossen in der Familie** (Verwandte, deren Leben sich mit ihrem berührt
-  hat, mit **Auf der Achse zeigen**), **Geschichte zu Lebzeiten** und **Orte und Häuser**; die aufgeklappten
-  Abschnitte merkt sich das Gerät. Aktionen: **Personenseite**, **Größeres Detail**, **Auf das Leben zoomen**,
-  **Familie auf der Achse**, **Fokussieren**, **Im Stammbaum zeigen**, **Auf der Karte**, in **Weitere Aktionen**
-  auch **In der Forschung suchen**.
-  - **Fokussieren** und **Familie auf der Achse** zeigen über der Achse den Chip „Fokus: …“ oder „Familie: …“ mit ×;
-    die Zeile der fokussierten Person bleibt unter dem Jahreslineal angeheftet;
+  … geboren“, „Mutter … gestorben“; die Beziehung bei Zeilen anderer Personen, [A6.3.7](#A6.3.7)), **Familie**
+  (Verwandte nach Verwandtschaftskreisen, [A6.3.5](#A6.3.5)), **Geschichte zu Lebzeiten** und **Orte und Häuser**;
+  die aufgeklappten Abschnitte merkt sich das Gerät. Aktionen: **Personenseite**, **Größeres Detail**, **Auf das
+  Leben zoomen**, **Familie auf der Achse**, **Fokussieren**, **Im Stammbaum zeigen**, **Auf der Karte**, in
+  **Weitere Aktionen** auch **In der Forschung suchen**.
+  - **Fokussieren** zeigt über der Achse den Chip „Fokus: …“ mit ×; die Zeile der fokussierten Person bleibt unter
+    dem Jahreslineal angeheftet. **Familie auf der Achse** zeigt die Familie der Person als Auswahl des Fensters
+    ([A6.3.6](#A6.3.6));
   - **Größeres Detail** ist eine Ebene über der Achse mit Porträt und Linienzeichen, ein Haus führt zu seiner Seite,
     Kinder „4 Kinder ›“; Escape, **← Zurück zur Achse** oder × bringen die Achse auf dieselben Jahre und dieselbe
     Verschiebung zurück. **Auf das Leben zoomen** im größeren Detail schließt es und kehrt zur Achse zurück, gezoomt
@@ -525,8 +560,213 @@ Jahr und Alter unter dem Zeiger.
 - **Bedienung:** App: Ansicht **Zeitleiste**; Klick auf den Lebensbalken, den Namen oder einen Punkt; Leiste des
   Zooms; Jahreslineal.
 - **Gilt seit:** App 3.35.0
+- **Ab App 3.36.0:** der Abschnitt **Familie** ([A6.3.5](#A6.3.5)) ersetzt den Abschnitt **Zeitgenossen in der
+  Familie** (Verwandte, deren Leben sich mit ihrem berührt hat, mit **Auf der Achse zeigen**). **Familie auf der
+  Achse** setzt statt des Chips „Familie: …“ die Auswahl des Fensters und den Bereich der Achse **Auswahl**
+  ([A6.3.6](#A6.3.6)).
+- **Ab App 3.36.0:** der Abschnitt **Geschichte zu Lebzeiten** hat nur die Ereignisse, die die Person betreffen: aus
+  den Orten und Jahren, in denen die Person lebte, wie die Personenkarte ([A6.3.8](#A6.3.8)); vorher alle Ereignisse
+  der Zeile der Geschichte aus den Lebensjahren der Person. Der Filter der Arten der Achse ([A6.3.2](#A6.3.2)) gilt
+  auch für den Abschnitt, der Filter des Landes oder der Region nicht. Ortsgeschichte ist im Abschnitt nur mit
+  eingeschalteter **Ortsgeschichte auf den Lebenslinien** ([A6.3.3](#A6.3.3)). Blendet der Filter der Arten einen Teil
+  der Geschichte der Person aus, sagt der Abschnitt „Der Geschichtsfilter der Zeitleiste blendet einen Teil der
+  Geschichte dieser Person aus; die Personenkarte zeigt sie ganz.“ und **Geschichtsfilter** öffnet die Optionen der
+  Geschichte der Achse. Die Zeile **Geschichte** zeigt weiter die Geschichte der ganzen Achse ([A6.3.1](#A6.3.1)). Der
+  Wechsel zur Tabelle schließt das Detail (das Panel, das größere Detail, das Blatt auf dem Telefon und das Popover der
+  Geschichte); zurück in der Zeitleiste öffnet sich das Detail nicht wieder.
 
+<!-- zdroj 3.36.0: app:b7150631, b37cbd6a src/history.ts computeTimelineDetailHistory (parents: true, axisKinds, local jen s volbou, region filtr ne) · app:e1778677 axisHidden, src/ui/timeline-detail-ui.ts:628–634 (axisFilterHides, axisFilterOpen, byParentsNote, stateNoPlace) · app:4ae6e826 (přepnutí na Tabulku zavře panel, větší detail, list a okno dějin; po návratu se neotevře) · strings.ts timeline.detail.secHist, history.axisFilterHides, history.axisFilterOpen · dirigent:spec/166 C24 -->
 <!-- zdroj: app:a85c48b3 src/ui/timeline-detail-ui.ts (detail na ose, panel, oddíly pamatované zařízením, Větší detail, čipy, HOVER_DELAY 300, přišpendlený řádek) · src/ui/timeline-zoom-ui.ts (přiblížení, čára času, piny, výřez, DRAG_PX_MOUSE 6, DRAG_PX_TOUCH 10) · src/timeline.ts TIMELINE_MIN_SPAN 10 · src/ui/export-image-ui.ts Úsek osy (jen při přiblížení, nepamatuje se) · strings.ts timeline.detail.*, timeline.actions.*, timeline.chips.*, timeline.zoom.*, timeline.time.*, print range.* · CHANGELOG.cs.md 3.35.0 „Časová osa: detail osoby přímo na ose“ · dirigent:spec/128 · app:e96e1d3d src/zoom.ts STANDALONE_VIEW_SELECTOR (.tld, .tl-hover, .tl-fzoom: kolečko detailu nativně), CSS body.tl-big-on .timeline-container overflow-y hidden, runTimelineDetailAction('life') ve velkém detailu closeTimelineBigDetail + zoomTimelineToLife + revealTimelineRow · e2e/timeline-detail-scroll.spec.ts · spec 128 §4 -->
+<!-- zdroj 3.36.0: app:bd9ca3dd src/ui/timeline-detail-ui.ts timelineDetailSections (secFam místo současníků), timelineDetailActions ('family' v ⋯), showFamilyOnAxis · strings.ts timeline.detail.secFam, timeline.chips (bez čipu rodiny) · CHANGELOG.cs.md 3.36.0 „Rodina osoby na časové ose“ · dirigent:spec/164 K1.1 -->
+
+<a id="A6.3.5"></a>
+### A6.3.5 Der Abschnitt Familie und die Verwandtschaftskreise
+
+Der Abschnitt **Familie** im Personendetail auf der Achse ([A6.3.4](#A6.3.4)) zeigt die Verwandten der Person nach
+Verwandtschaftskreisen, von der engsten Familie bis zur ganzen Blutsverwandtschaft. Bei jedem Verwandten stehen die
+Beziehung, die Jahre und die Zeit, die er gemeinsam mit der Person erlebt hat.
+
+- **Kreis:** ein Verwandter steht in einem Kreis nach den Generationen bis zum gemeinsamen Vorfahren (nach oben) und
+  von ihm abwärts. Die direkte Linie (Vorfahr, Nachkomme) hat den Kreis nach der Zahl der Generationen, eine
+  Seitenlinie einen weniger. Die Partner der Person sind in Kreis 1, die Partner der Verwandten in keinem Kreis. Ein
+  Verwandter, der auf zwei Wegen erreichbar ist, hat den kleineren der Kreise.
+
+| Kreis | Was er hinzufügt | Gruppen |
+|---|---|---|
+| 1 | Engste Familie | Eltern, Geschwister, Partner, Kinder |
+| 2 | + Großeltern, Onkel und Tanten | Großeltern, Onkel und Tanten, Neffen und Nichten, Enkel |
+| 3 | + Cousins und Cousinen | Urgroßeltern, Großonkel und Großtanten, Cousins und Cousinen, Großneffen und Großnichten, Urenkel |
+| 4 | + Cousins und Cousinen der Eltern | Ururgroßeltern, Urgroßonkel und -tanten, Cousins der Eltern, Kinder der Cousins, Urenkel der Geschwister, Ururenkel |
+| **alle** | Ganze Blutsverwandtschaft | dazu Weitere Blutsverwandte |
+
+- Ein Kreis enthält auch alle kleineren Kreise. Ein Schritt führt über Eltern und Kinder; die Verbindung eines Stief-
+  oder Pflegeelternteils zählt nicht. Durch eine Platzhalterperson führt der Schritt hindurch, im Ergebnis ist die
+  Platzhalterperson nicht. In einer Gruppe stehen die Verwandten nach der Geburt.
+- **Bedienung des Kreises:** „Kreis − {n} +“ und was der Kreis hinzufügt; ein Kreis, der niemanden hinzufügt, hat
+  „· niemand weiter“. − in Kreis 1 und + bei der ganzen Blutsverwandtschaft gehen nicht. Das Detail beginnt mit Kreis
+  1; der zuletzt gewählte Kreis gilt bis zum Schließen des Fensters. Zeilen, die + hinzufügt, werden kurz
+  hervorgehoben.
+- **Eigene Richtungen:** ist die Auswahl des Fensters die Familie derselben Person mit eigenen Richtungen
+  ([A6.6.5](#A6.6.5)), zeigt der Abschnitt diese: „eigene“ und die Regel in Worten, die Gruppe **Partner der
+  Verwandten** bei **+ Ehepartner**. − geht aus eigenen Richtungen auf den größten Kreis, der ganz in sie passt, + auf
+  den kleinsten Kreis, der sie ganz umfasst.
+- **Zeile eines Verwandten:** die Beziehung zur Person (Ehemann oder Ehefrau in einer Ehe, sonst Partner oder
+  Partnerin), der Name mit Verweis, die Jahre und die gemeinsame Zeit ([A6.3.6](#A6.3.6)); „~“ bei geschätzter
+  Geburt. Eine lebende Person in geschützter Ansicht hat nur Initialen, ohne Jahre und gemeinsame Zeit.
+- Eine Gruppe zeigt 12 Verwandte, dann fügt „und {n} weitere ›“ 50 weitere hinzu.
+- **Aktionen:** **Bearbeiten…** öffnet den Dialog **Familie anpassen** ([A6.6.5](#A6.6.5)), **Übernehmen** zeigt das
+  Ergebnis auf der Achse. **Auf der Achse zeigen** zeigt die Familie im gewählten Kreis auf der Achse
+  ([A6.3.6](#A6.3.6)). **Als Liste speichern…** öffnet eine neue Liste mit der Regel **Familie einer Person**
+  ([A11.6](A11-lists-of-people.md#A11.6)).
+- **Grenzen:** eine Person ohne Verwandte im Stammbaum hat nur „Hat im Stammbaum keine Verwandten.“ ohne Bedienung.
+  In einem schreibgeschützten Stammbaum gibt es **Bearbeiten…** nicht; in einem Stammbaum, dessen Listen
+  schreibgeschützt sind, gibt es **Als Liste speichern…** nicht.
+- **Bedienung:** App: Ansicht **Zeitleiste** → Personendetail → Abschnitt **Familie**.
+- **Gilt seit:** App 3.36.0
+
+<!-- zdroj: app:bd9ca3dd src/lineage.ts kinRingOf (a > 0 && b > 0 ? a + b − 1 : a + b), kinRings (descentChildren, ancestorGenerations 'both', zástupné projde, menší kruh vyhraje), ringSet (osoba + kruhy ≤ n; 'all' pokrevní + partneři osoby), ringGroupKey, groupByRing (pořadí podle narození), stepRing (− z vlastních os největší kruh uvnitř, + nejmenší, který obsáhne) · src/ui/timeline-detail-ui.ts familyHtml (famNone bez ovládání, ringStepperHtml nobody, Upravit… ne isReadOnly, Uložit jako seznam… ne listsReadOnly), familySelOf (výběr okna téže osoby, jinak detailRing výchozí 1), familyRowHtml (shielded bez let), FAM_SHOWN 12, FAM_MORE 50, NEW_RING_MS 1600 · src/chronology-kin.ts familyRelTerm, partnerTerm · strings.ts timeline.detail.secFam, famShow, famSave, famNone, famMore, famGroups.*, timeline.ring.*, selection.edit · app:640827fa · CHANGELOG.cs.md 3.36.0 „Rodina osoby na časové ose“ · dirigent:spec/164 K1.1, K1.3 -->
+
+<a id="A6.3.6"></a>
+### A6.3.6 Die Familie einer Person auf der Achse und die gemeinsame Zeit
+
+**Auf der Achse zeigen** im Abschnitt **Familie** und **Familie auf der Achse** in den **Weiteren Aktionen** des
+Details setzen die Auswahl des Fensters **Familie: {Person}** ([A6.6.5](#A6.6.5)) und den Bereich der Achse
+**Auswahl**. Die Achse zeigt dann die Familie so, dass zu sehen ist, was sie gemeinsam mit der Person erlebt hat.
+
+- **Kreis:** **Auf der Achse zeigen** nimmt den Kreis oder die eigenen Richtungen des Abschnitts, **Familie auf der
+  Achse** Kreis 1.
+- **Achse mit der Familie einer Person:** gilt, wenn die Auswahl des Fensters die Familie einer Person und der Bereich
+  der Achse **Auswahl** ist, oder wenn die Achse die Auswahl nur hervorhebt (**Diese Ansicht**, **Ganzer
+  Stammbaum**):
+  - die Zeile der Person ist oben angeheftet;
+  - der Lebensbalken jedes Verwandten ist blass, voll nur in den mit der Person gemeinsamen Jahren; daneben steht eine
+    kurze Notiz mit der Beziehung und der gemeinsamen Zeit („Vater · 42 J. gemeinsam“), auf dem Telefon unter dem
+    Namen;
+  - über die ganze Achse führen gestrichelte Linien der Geburt und des Todes der Person, auf dem Jahreslineal
+    „* 1850“ und „† 1920“ (die Linie des Todes fehlt bei einer lebenden Person und bei einer Person ohne Sterbedatum);
+  - Personen der Familie ohne Geburtsjahr haben ihre Zeilen am Ende, nach Namen, ohne Balken, mit „Geburtsjahr
+    unbekannt“;
+  - Überfahren einer Zeile zeigt „{Beziehung} · {Name}: {gemeinsame Zeit}“.
+- **Die gemeinsame Zeit** wird aus den Daten von Geburt und Tod berechnet; die Regeln gelten in dieser Reihenfolge:
+
+| Fall | Im Abschnitt Familie | Notiz auf der Achse |
+|---|---|---|
+| die Leben überschneiden sich nicht | sind sich nie begegnet | nie begegnet |
+| beide leben | leben beide noch | leben beide |
+| der Tod eines von beiden ist nicht bekannt (das Leben endet mit dem letzten Eintrag) | mindestens N Jahre gemeinsam | mind. N J. gemeinsam |
+| der Verwandte wurde zu Lebzeiten der Person geboren und starb zu ihren Lebzeiten | N Jahre gemeinsam | N J. gemeinsam |
+| der Verwandte wurde zu Lebzeiten der Person geboren | geboren, als er/sie N war | * als er/sie N war |
+| der Verwandte starb zu Lebzeiten der Person, geboren vor ihr | starb, als er/sie N war | † als er/sie N war |
+| sonst (der Verwandte lebte vor der Person und nach ihr) | N Jahre gemeinsam | N J. gemeinsam |
+
+- N ist das Alter der Person oder die Länge der gemeinsamen Jahre in ganzen Jahren. Geburt im ersten Lebensjahr der
+  Person: „geboren in seinem/ihrem Geburtsjahr“, Tod darin: „starb in seinem/ihrem Geburtsjahr“. „~“ vor der Zahl:
+  die Geburt eines von beiden ist geschätzt. Bei unbekanntem Tod und gemeinsamer Zeit unter 1 Jahr wird gesagt, wann
+  der Verwandte geboren wurde.
+- Ohne das Geburtsjahr eines von beiden und bei einer lebenden Person in geschützter Ansicht wird die gemeinsame Zeit
+  nicht genannt.
+- **Kreis in der Leiste:** ab einer Fensterbreite von 1024 px steht in der Leiste der Achse neben dem Umschalter des
+  Bereichs der Kreis − / + der Familie und ×. − und + in der Leiste und im Abschnitt **Familie** sind ein Zustand;
+  die Änderung meldet der Bildschirmleser („Familie: {Person} · Kreis 2 · 17 Personen“).
+- **× Auswahl Familie: {Person} aufheben** stellt die Auswahl und den Bereich der Achse wieder her, die vor **Auf der
+  Achse zeigen** galten; gibt es keine (Auswahl gemerkt oder anderswo gewählt), hebt es die Auswahl auf.
+- **Grenzen:** Notizen, blasse Balken und die Linien der Geburt und des Todes gibt es nur auf dem Bildschirm, Plakat
+  und Druck zeichnen sie nicht. Das Löschen der Person, deren Familie die Auswahl ist, bringt die Achse auf den Bereich
+  von vor **Auf der Achse zeigen** zurück.
+- **Bedienung:** App: Personendetail auf der Achse → Abschnitt **Familie** → **Auf der Achse zeigen**; **Weitere
+  Aktionen** (⋯, auf dem Telefon das Blatt des Details) → **Familie auf der Achse**; Leiste der Achse: Kreis − / +, ×.
+- **Gilt seit:** App 3.36.0
+
+<!-- zdroj: app:bd9ca3dd src/ui/timeline-detail-ui.ts timelineFamilyShared, showFamilyOnAxis (výběr okna family, rozsah 'sel', familyBack pro ×, scrollTop 0), runTimelineDetailAction 'family' → kruh 1, timelineDetailActions, clearFamilySelection, timelineFamilyGoneScope, timelineRingShown (≥ 1024 px, rozsah sel), renderTimelineRing (živé oznámení), sharedText, sharedShort · src/timeline.ts sharedTime (pořadí pravidel), sharedSpanOf (bez roku narození nebo chráněná žijící → null, unknownEnd poslední záznam) · src/timeline-chart.ts, src/renderer.ts (osoba nahoře, bledá čára mimo společná léta, poznámka u čáry, na telefonu pod jménem, čáry narození a úmrtí s popisky na pravítku, řádky bez roku narození na konci, jen obrazovka) · src/ui/timeline-scope-ui.ts tl-ring · app:1631a97d (smazaná osoba → rozsah předtím) · strings.ts timeline.shared.*, timeline.noBirth, timeline.actions.family, scope.clearFamily, clearFamilyTitle · app:640827fa · dirigent:spec/164 K1.3, §3, §4, O3, O4 -->
+
+<a id="A6.3.7"></a>
+### A6.3.7 Die Beziehung zur Person in der Chronologie
+
+Eine Zeile der Chronologie über eine andere Person nennt, wer diese Person für die Person ist, deren Leben die
+Chronologie beschreibt: „Sohn Josef Horák geboren“, „Tochter Marie Horáková gestorben (2 Jahre)“, „Heirat — Ehefrau
+Anna Vlková“.
+
+- **Wo:** die Chronologie im Personendetail auf der Achse ([A6.3.4](#A6.3.4)), der **Lebenslauf** in der
+  Personenkarte und auf der Personenseite ([A7.6](A7-book-pages-and-export.md#A7.6)), gespeicherte Familienseiten und
+  das Buch.
+- **Beziehung:** Kind, Elternteil und Partner aus den Daten der Person; ein Partner aus einer Ehe (auch einer
+  geschiedenen) ist Ehemann oder Ehefrau, aus einer Partnerschaft ohne Ehe Partner oder Partnerin. Die übrigen
+  Verwandten haben dieselben Wörter wie der Abschnitt **Familie** ([A6.3.5](#A6.3.5)). Die Beziehung steht gedämpft
+  direkt vor dem Namen.
+- **Das Wort der Beziehung** richtet sich nach dem Geschlecht der anderen Person („Sohn … geboren“, „Tochter …
+  geboren“, bei nicht angegebenem Geschlecht „Kind … geboren“), der Name wird nicht gebeugt.
+- **Gleiche Namen:** zwei Personen mit demselben angezeigten Namen in einer Chronologie haben hinter dem Namen das
+  Geburtsjahr („(* 1873)“); beim Tod eines Kindes auch das Alter („(* 1873, 2 Jahre)“, sonst „(2 Jahre)“). Eine
+  lebende Person in geschützter Ansicht hat weder Jahr noch Alter.
+- **Teilnahme an einem fremden Ereignis** (Pate, Zeuge, [A10.5](A10-shared-events.md#A10.5)) nennt die Beziehung nur
+  bei Verwandten; eine Person, die nicht verwandt ist, hat nur den Namen.
+- **Eine Beziehung ohne Heirat:** der Beginn einer Verbindung, die nie eine Ehe war, ist der Beginn einer
+  Beziehung, keine Heirat: die eigene Zeile „Beginn der Beziehung — Partnerin Anna Vlková“ (ohne bekannten Partner
+  „Beginn der Beziehung“), die Zeile über einen Verwandten „Tochter Marie Horáková ging eine Beziehung ein“. Ihr Ende
+  ist eine Trennung.
+- **Bedienung:** ohne Einstellung; gilt in der Sprache der App.
+- **Gilt seit:** App 3.36.0
+
+<!-- zdroj: app:bec70eaa, 043aa3cf, d5146892 src/chronology-kin.ts kinWordFor (dítě, rodič, partnerTerm: married/divorced → manžel/manželka, jinak partner; ostatní findRelationship), familyRelTerm, twinNames, afterName (kinTwin, kinAge, shielded bez roku a věku), kinPointHtml, kinCoupleEventHtml, kinNamesHtml (vztah jen u příbuzných), fillKin (span.ev-rel, nezlomitelná mezera) · strings.ts personModal.kinBorn, kinDied, kinDiedBuried, kinBuried, kinMarried, kinDivorced, kinParted, kinAge, kinTwin, lifelineMarried, sectionLifeline · CHANGELOG.cs.md 3.36.0 „Vztah v chronologii“ · app:640827fa · dirigent:spec/164 §12, K1.7 -->
+<!-- zdroj: app:82793dbc src/chronology-kin.ts:236 (unmarried → kinPartnered), :241 (lifelinePartnership, lifelinePartnershipUnknown) · strings.ts personModal.kinPartnered, lifelinePartnership, lifelinePartnershipUnknown · dirigent:spec/166 D2 -->
+
+<a id="A6.3.8"></a>
+### A6.3.8 Geschichte zu Lebzeiten einer Person
+
+Geschichte zu Lebzeiten sind die geschichtlichen Ereignisse, die eine Person betreffen: Ereignisse der Orte, an denen
+die Person lebte, aus den Jahren, in denen sie dort lebte. Dieselbe Regel wählt die Geschichte in der Personenkarte,
+im Detail der Person in der Zeitleiste, auf der Personenseite, im Buch, auf den Familienseiten und im Geschenk.
+
+- **Orte der Person:** die Orte der Angaben der Person mit Jahr: Geburt, Tod, Ehen, Scheidungen, eigene Ereignisse
+  der Person und Ereignisse ihrer Verbindungen. Der Ort eines Ritus oder einer Urkunde zählt nicht: **Taufe**,
+  **Firmung**, **Erstkommunion**, **Bar Mitzwa**, **Bat Mitzwa**, **Ordination**, **Beerdigung**, **Einäscherung**,
+  **Testament**, **Nachlassverfahren**, **Patenschaft** und **Trauzeuge**. Bei einer Person ohne Geburt vertritt die
+  erste Taufe die Geburt: mit dem Geburtsort, wenn er erfasst ist, sonst mit dem Ort der Taufe.
+- **Jahre an einem Ort:** von 5 Jahren vor der ersten Angabe am Ort bis 5 Jahre nach der letzten, frühestens ab 1600
+  und längstens bis zu diesem Jahr. Ein Zeitraum (Wohnort von–bis) zählt bis zu seinem letzten Jahr. Eine Person kann
+  in einem Jahr an zwei Orten leben.
+  - Mit einem Todesjahr längstens bis zum Todesjahr; der Sterbeort gilt so bis zum Ende des Lebens.
+  - Eine Person ohne Tod (ohne Datum und ohne das Zeichen **Verstorben**), deren letzte Angabe aus den letzten 30
+    Jahren ist, lebt am Ort der letzten Angaben bis zu diesem Jahr.
+  - In einer Region oder einem Land zählen die Jahre aus allen ihren Orten, nur in den Jahren, in denen der Ort zur
+    Region gehörte; ein Umzug innerhalb der Region unterbricht sie nicht.
+- **Lebensjahre:** vom Geburtsjahr (ohne es von der ersten Angabe) bis zum Todesjahr. Eine Person mit dem Zeichen
+  **Verstorben** ohne Todesdatum lebt bis zur letzten Angabe. Eine Person ohne Tod lebt bis zu diesem Jahr, wenn ihre
+  letzte Angabe aus den letzten 30 Jahren ist, sonst bis 5 Jahre nach der letzten Angabe.
+- **Welche Ereignisse:** ein Ereignis einer Region oder eines Landes nach den Jahren in der Region; die Geschichte
+  eines Ortes nach den Jahren am Ort; Funde aus den Quellen der Forschung nach den Jahren am Ort und in seinen
+  Regionen. Bei einem Zeitraum genügt ein gemeinsames Jahr. Immer nur in den Lebensjahren der Person. Jedes Ereignis
+  steht bei der Person einmal.
+- **Orte der Eltern:** eine Person ohne eigenen Ort mit Jahr bekommt die Geschichte nach den Orten der Eltern (nicht
+  der Großeltern), bei jedem Elternteil bis zum Ende seines Lebens und nur in den Lebensjahren der Person. Karte und
+  Detail auf der Achse sagen es mit dem Satz „Für diese Person ist kein Ort mit Jahr erfasst; die Geschichte folgt den
+  Orten der Eltern.“; Personenseite und Buch haben bei jedem Ereignis „nach den Orten der Eltern“.
+- **Ohne Orte:** hat weder die Person noch haben die Eltern einen Ort mit Jahr, sagen Karte, Detail auf der Achse,
+  Personenseite und Buch (unter der Zeitleiste der Person) nur „Weder diese Person noch ihre Eltern haben in den Daten
+  einen Ort mit Jahr; Geschichte nach Orten lässt sich nicht auswählen.“
+- **Wo:**
+  - die Personenkarte und der Abschnitt **Geschichte zu Lebzeiten** im Detail der Person in der Zeitleiste
+    ([A6.3.4](#A6.3.4));
+  - die Personenseite ([A7.6](A7-book-pages-and-export.md#A7.6)) und das Buch mit dem Teil **Die Zeit (Geschichte)**
+    ([A7.4](A7-book-pages-and-export.md#A7.4)); das Buch gibt bei einer Person höchstens 3 Ereignisse, bei voller
+    Ausführlichkeit 6;
+  - jede Personenseite der Familienseiten, mit eingeschalteter Gruppe **Geschichte** in der Zeile **Personenseiten**
+    ([A7.5](A7-book-pages-and-export.md#A7.5));
+  - die Seiten und das Buch des Geschenks ([A7.9.3](A7-book-pages-and-export.md#A7.9.3));
+  - die Zeitleiste einer Stammlinie: Ereignisse der Orte und Jahre der Mitglieder der Stammlinie und ihrer Ehefrauen
+    und Ehemänner ([A7.5.1](A7-book-pages-and-export.md#A7.5.1)).
+- **Grenzen:**
+  - die Zeile der Geschichte über die ganze Achse ([A6.3.1](#A6.3.1)) und die Zeitleiste einer Stammlinie nehmen die
+    Orte der Eltern nicht;
+  - eine geschützte lebende Person hat in einer Ausgabe keine Geschichte nach den Orten der Eltern und keinen Satz
+    ohne Orte; das Geschenk gibt ihr keine Geschichte. In der Zeitleiste einer Stammlinie zählt sie nicht
+    ([S11.2](S11-protecting-living-people.md#S11.2)).
+- **Bedienung:** App: Einstellungen **Zeitgeschehen im Lebenslauf**; Zeitleiste → Detail der Person → **Geschichte zu
+  Lebzeiten**; Dialog des Buchs, Teil **Die Zeit (Geschichte)**; Dialog der Seiten, Zeile **Personenseiten**, Gruppe
+  **Geschichte**.
+- **Gilt seit:** App 3.36.0
+
+<!-- zdroj: app:b7150631, b37cbd6a, 236607e3, 3b9f2791, d45046d1, 1a84d85b (ověřeno na cc8fc500) · src/history.ts residencePoints (RESIDENCE_KINDS, první křest za narození), LIVED_MARGIN 5, PRESENT_YEARS 30, HISTORY_EARLIEST_YEAR 1600, lifeEndYear, livedSpan, placesInYear, personLived (kraj ze všech míst v letech vazby), livedYearOf (jen v lo–hi), parentResidences (jen rodiče, každý do konce svého života), lifeBounds (lo = narození ?? první údaj), computePersonHistory (každá událost jednou), computeTimelineHistory, computeTimelineDetailHistory · src/events.ts:146 NOT_RESIDENCE_EVENT_TYPES · src/person-page.ts:772 (parents jen mimo chráněnou žijící), historyNoPlace · src/book-blocks.ts:629 historyMax 3 / 6 · src/ui/history-card-ui.ts:323 · src/ui/timeline-detail-ui.ts:631–634 · src/rod-timeline.ts buildRodTimeline (členové a manželé, bez rodičů, chráněná osoba se nepočítá) · strings.ts history.byParents, byParentsNote, stateNoPlace, timeline.detail.secHist, eventTypes.* · CHANGELOG.cs.md 3.36.0 „Dějiny za života“ · dirigent:spec/166 K2.6, N8, N9, D7 -->
 
 <a id="A6.4"></a>
 ## A6.4 Fächer
@@ -574,7 +814,12 @@ Der Fächer zeigt die Vorfahren der zentralen Person in Kreissegmenten, Generati
   {Name}“ an erster Stelle, wenn es ein Zurück gibt. Weder Doppelklick noch Ziehen öffnet das Menü; Esc oder ein
   Klick daneben schließt es. Enter auf einem Sektor über die Tastatur zentriert sofort. Bis 3.34.0 zentrierte ein
   Klick direkt.
+- **Ab App 3.36.0:** das Menü des Sektors hat **Auswählen ›** mit denselben Zeilen wie das Menü der Person im
+  Baum (Stammlinien, Vorfahren, Nachkommen, **Familie**, [A6.6](#A6.6)); am Computer als Untermenü, auf dem Telefon
+  als zweite Seite des Blatts. Die Beschriftungen der Sektoren haben ein geschätztes Jahr kurz („~1880“, „<1798“), ein
+  ganzes Datum in Worten („um 1880“).
 
+<!-- zdroj 3.36.0: app:c60ef36f src/ui/fan-view.ts (menuSub Vybrat, řádky nabídky osoby ve stromu, flyout / druhá stránka listu) · app:c638b6a2 src/fan-labels.ts · strings.ts fan.menuSub · dirigent:spec/166 N7, C18 -->
 <!-- zdroj: app:d7cbf1b1 src/ui/fan-view.ts tap → openMenu (context/sheet), menu: recenter (Enter), back u středu, detail, page, rod, first; sub vztah · roky · číslo (spec 158 P2); stisk zavře nabídku (K1.4) · strings.ts fan.recenter, fan.backTo · CHANGELOG.cs.md 3.35.0 „Vějíř“ · dirigent:spec/158 -->
 <!-- zdroj: app:16701971 src/fan-zoom.ts FAN_ZOOM_MAX 8, FAN_DOUBLE_TAP_ZOOM 2.5, fanZoomMax · src/fan-labels.ts fanNameZoomPpu (FAN_ZOOM_FIXED_GENERATIONS, nejhlubší generace s osobou, min písmo fanScreenSizes) · src/ui/fan-view.ts setBounds(b, namePpu) · src/person-page.ts data-fan-zoom-ppu · e2e/fan-zoom-cap.spec.ts · CHANGELOG.md 3.34.0 „Fan“ -->
 <!-- zdroj: app:src/fan-chart.ts FAN_MIN_GENERATIONS, FAN_MAX_GENERATIONS, FAN_DEFAULT_GENERATIONS, parentSlots, repeatOf · strings.ts fan.shapeHalf, fan.shapeFull, fan.shapeTwo, fan.colorGender, fan.colorLine, fan.colorRod, fan.legendRepeats, fan.originPerson, fan.showFirst, fanChart.kekuleHint · settings fanKekule (výchozí false) · spec 029 · CHANGELOG.cs.md 3.20.0 · 3.30.0: app:cecd72a4 src/fan-colors.ts LINE_HUE [258, 232, 352, 5], PARENT_LINE_HUE, DESCENDANT_LINE_HUE 82, parentLineColor, descLineColor (dřív 50/95/215/320, rodiče 70/250, potomci 150) · 3.27.0: app:ad1ca16c src/marriage-order.ts marriageKey (BOUND 0.5, qualifier „<“; bez sňatku min(endDate, narození dětí)), marriageDates, compareMarriages, marriagesInOrder (partneři vedle osoby, značka „1. ∞“) · src/fan-chart.ts familiesOf · CHANGELOG.cs.md 3.27.0 · dirigent:prace/1109-app-tester-vlna1 (T50, T13) -->
@@ -997,7 +1242,13 @@ die Stammlinie nach dem Nachnamen ([A4](A4-surnames-and-families.md)).
 - **Gilt seit:** App 3.28.0
 - **Ab App 3.30.0:** die Viertel in den Tönen der **Linienmarkierung** ([A6.1.5](#A6.1.5)): die Seite des Vaters
   blau und blaugrün, die der Mutter rosa und himbeerrot. Bis 3.29.0 andere Töne.
+- **Ab App 3.36.0:** neben **Viertel** · **Achtel** gibt es **Alle** (Tooltip „Eine Farbe für jede Stammlinie“):
+  jede Stammlinie hat ihre Stammlinienfarbe aus dem Fächer, wie die Farben **Stammlinien** im Fächer
+  ([A6.4.1](#A6.4.1)). Die Legende nennt höchstens 10 Stammlinien nach der Zahl der Vorfahren auf der Karte, mit der
+  Anzahl, die übrigen in der Zeile „Weitere · N Stammlinien“, Vorfahren ohne Stammlinie in der Zeile **Ohne
+  Stammlinie**. Der Stamm bleibt der Stamm. Die Wahl wird auf dem Gerät gemerkt; Standard bleibt **Viertel**.
 
+<!-- zdroj 3.36.0: app:8ff70452 src/map-line-colors.ts (all: barva rodu z fan-rod-assign), src/ui/map-ui.ts legenda (10 řádků, fan.legendOther, linesNoRod), localStorage · strings.ts map.linesAll, linesAllTitle, linesNoRod, fan.legendOther · dirigent:spec/166 C34 -->
 <!-- zdroj: app:src/map-line-colors.ts (LINE_HUE z fan-colors.ts jako vějíř Linie, tabulka OKLCH světlý/tmavý, QUARTER_DASH, lineCap, LINE_WIDTH base 3 / fresh 4 / trunk 4.5, pathLineOpacity max(0.55, 1 − věk/60·0.45), LINE_FOCUS_DIM, pointFill, lineSwatch; hlavička: dvojice 50↔95 a 215↔320 se liší světlostí i vzorem; app:cecd72a4 LINE_HUE 258/232/352/5, tabulka OKLCH q0–q3, e1–e7 (dvojice téže strany se liší světlostí)) · src/map-lines.ts lineClassOf (gen ≤ 2 kmen), pointClassOf (rodiče kmen), branchSurname (rodné příjmení, jinak křestní), quarters/eighths · src/ui/map-path-ui.ts drawMapPathLayer (čísla osmin na nejdelší viditelné čáře, LEGEND_WIDTH) · src/ui/map-lines-legend-ui.ts mapLinesLegendHtml (eighthsOff < 2 známé osminy, řádky, neznámý, kmen, pata), mapLinesImplexText, toggleMapLineFocus, setMapLineHover, setMapLineMode (připnutí pryč), setMapLineColors, setMapLegendCollapsed, openMapLinesSheet / closeMapLinesSheets, mapLinesUndatedHtml, offTimeline (count 0: is-unknown, is-off-timeline, swatch is-empty, app caea192a) · strings.ts map.linesOffTimeline, map.linesTitle, linesChip, linesQuarters, linesEighths, linesCollapse, linesRow, linesUnknown, linesTrunk, linesOff, linesImplex, pathUndated, pathUndatedList, pathUndatedTitle, lineE8–lineE15; fan.lineFatherFather… · app 388e5a87, b01693bc, 5853882e, 8e27df4a, 34e82d43 (app:81f2adf0) · spec 054 K1.1, K1.2 · CHANGELOG.cs.md 3.28.0 -->
 
 <a id="A6.5.6"></a>
@@ -1063,6 +1314,9 @@ Mit dem Bereich **Auswahl** arbeitet die Karte nur mit den Personen der Auswahl 
   (Telefon **Bereich: … ▾**); **Auf der Karte** bei einer Personenliste ([A11.3](A11-lists-of-people.md#A11.3)) und
   im **⋯** der Tabelle ([A6.7.19](#A6.7.19)).
 - **Gilt seit:** App 3.31.0
+- **Ab App 3.36.0:** unter den schnellen Auswahlen **Auswahl ändern** des Blatts **Bereich** steht „Familie von
+  {zentrale Person}“ vor den Vorfahren. Eine Auswahl der Familie hat im Blatt den Namen mit dem Kreis und einen Block
+  mit dem Kreis, **Ändern…**, **Bearbeiten…** und **Auswahl aufheben** ([A6.6.5](#A6.6.5)).
 
 <!-- zdroj: app:src/map-scope.ts mapScopePersonIds · src/ui/map-ui.ts mapScopePersons (body, počty, mapMissingPlaces, mapTimeHarvest, map-lines) · src/ui/map-scope-ui.ts (díl Výběr: nezvolený → rozsah hned, zvolený nebo bez výběru → nabídka; vyprázdnění selEmpty / selNoPlaces; mimo výběr popupOutside, popupWhole, outside, showInTree; zrušený / zaniklý výběr → 'view'; zapamatovaný 'sel' jen s výběrem; list Rozsah s selectionQuickRows(5)) · src/ui/selection-picker-ui.ts selectionQuickRows (2 rody, předci, seznamy, další rody) · src/places.ts collectPlaces (fact.persons.filter(kept): sňatek jen s osobou výběru) · src/ui/map-path-ui.ts (osoby cesty z výběru, pathOutside) · src/ui/places-manager-ui.ts (rozsah okna Místa jen z mapy) · strings.ts map.scopeSel, scopeSelNamed, scopeAria, scopeGroup, scopeBtn, scopeSheet, scopeSheetSec, scopeViewHint, scopeChange, scopeAll, selEmpty, selNoPlaces, selUnplacedLink, outside, showInTree, popupOutside, popupWhole, popupSelCount, pathOutside · app:90c09692, 95752f6d, 74d3a34e · ZADANI_DEV_vyber-osob §3, §4, §10 · spec 098 (spec 120 K1.1–K1.3) · dirigent:test/vysledek-1121-app-098-vyber-p1.md -->
 
@@ -1099,6 +1353,7 @@ gespeichert; die Personenlisten ([A11](A11-lists-of-people.md)) bleiben, wie sie
 | Nachkommen einer Person | die Nachkommen der Person wie die Regel **Nachkommen einer Person**, alle Generationen oder 1 bis 10 | Nachkommen: {Person} |
 | Forschungslinie | die Personen der Forschungslinie wie die Regel **Forschungslinie** | Linie: {Linie} |
 | Personenliste | die Personen der Liste | Liste: {Liste} |
+| Familie einer Person (ab App 3.36.0) | die Person und die Verwandten in einem Verwandtschaftskreis oder nach eigenen Richtungen ([A6.6.5](#A6.6.5)) | Familie: {Person} · Kreis {n} |
 
 - Ein Fenster hat höchstens eine Auswahl. Die Personen der Auswahl werden nach jeder Änderung des Stammbaums neu
   berechnet (automatische Liste und die Regeln für Vorfahren, Nachkommen und Linie). Platzhalterpersonen und Personen,
@@ -1127,7 +1382,7 @@ gespeichert; die Personenlisten ([A11](A11-lists-of-people.md)) bleiben, wie sie
   ›**; Etikett der Auswahl; auf dem Telefon **Mehr → Auswahl** ([A6.6.1](#A6.6.1)).
 - **Gilt seit:** App 3.21.0 (nur Stammlinie: **Stammlinien** in der Leiste, im Menü der Person **Nur Stammlinie …**);
   3.31.0: Personenauswahl (Stammlinie, Vorfahren, Nachkommen, Forschungslinie, Liste), Menü **Auswahl ▾**, **Andere
-  ausblenden**
+  ausblenden**; 3.36.0: Familie einer Person ([A6.6.5](#A6.6.5))
 
 <!-- zdroj: app:src/view-selection.ts (SelectionRef rod / ancestors / descendants / line / list; selectionPersonIds: realRodMembers, rulePersonIds, listPersonIds; cache na lineage index = změnu dat; selectionLabel předpony) · src/ui/view-selection-ui.ts (jeden výběr okna, selectionGroup: rod faint realRodSpouses, zakrytí jinou skupinou a návrat selectionUncovered, setSelection ukončí jinou skupinu, ne přesun při 'restore') · src/ui/evidence-ui.ts (kind 'selection': štítek ▾ otevře nabídku, Skrýt ostatní, Další osoba, × a Esc = clearSelection; prázdný výběr 0 a Další nedostupné) · src/ui/rod-view.ts moveFocusToSelection (ne timeline, map, table) · src/rod-focus.ts selectionFocusTarget (nejméně kroků, shoda dříve narozený; root = zakladatel / osoba předků a potomků; jinak nejdříve narozený; Potomci vždy root) · strings.ts selection.pill, hideOthers, clear, moved, prefix · app:51ad8fd6, cb97070c, 61873988, 39e84ca0, e5da4a61 · ZADANI_DEV_vyber-osob §0, §1, §8, §9, §12 · spec 098 Rozhodnutí 1–5 (Milan 21. 11. „jak doporucujes“) · dřív: src/ui/rod-view.ts, spec 039, CHANGELOG.cs.md 3.21.0 -->
 
@@ -1167,6 +1422,10 @@ Ein Menü wählt die Auswahl des Fensters überall: in der Leiste des Stammbaums
 - **Bedienung:** App: **Auswahl ▾** in der Leiste von Familie, Nachkommen und Fächer; Name ▾ im Etikett der Auswahl;
   Menü der Person **Auswählen ›**; Telefon **Mehr → Auswahl**.
 - **Gilt seit:** App 3.31.0
+- **Ab App 3.36.0:** der Abschnitt mit der zentralen Person heißt **Person** und beginnt mit der Zeile „Familie von
+  {Person}“; auch gefundene Personen haben diese Zeile vor „Vorfahren: …“. Bei einer Auswahl der Familie gibt es den
+  Block **Auswahl des Fensters** mit dem Kreis und **Bearbeiten…**, das Menü der Person hat **Auswählen › Familie**
+  ([A6.6.5](#A6.6.5)).
 
 <!-- zdroj: app:src/ui/selection-picker-ui.ts (lišta Rodiny, Potomků, Vějíře, ne timeline/map/table; tablet vpravo; každý strom s osobami; MAX_GENERATIONS 10 pak všechny; FOUND_LIMIT 5; rody jen když rodPickerOffered – ne jen malé rody; pole hledání vždy (rod-picker.ts:382); canSave ref ≠ list && !listsReadOnly; saveListOptions; Seznamy osob…) · src/rod-picker.ts selectionPickerHtml (pořadí oddílů, patička) · src/ui/rod-picker-ui.ts wireRodPicker (hledání přes oddíly, bez diakritiky) · src/ui/context-menu.ts (Vybrat ›: rodný rod první, rody sňatkem s ≥ 2 skutečnými členy, Předky / Potomky s počty, Zrušit výběr když osoba patří do výběru) · src/ui/bottom-sheet.ts (řádek Výběr v Rodině, Potomcích, Vějíři; na šířku valueInPair na konci řádku Pohled) · strings.ts selection.* · app:61873988, 07fd4946, a273ef05, 1eb97c1f, 8cfb01da · ZADANI_DEV_vyber-osob §2, §10 -->
 
@@ -1239,8 +1498,59 @@ Hauptfensters gespeichert.
   Entsperren oder Laden angewandt.
 - Die frühere Wahl einer Stammlinie (bis App 3.30.0) wird als Auswahl der Stammlinie übernommen.
 - **Gilt seit:** App 3.31.0
+- **Ab App 3.36.0:** die Auswahl der Familie einer Person fällt weg, wenn diese Person gelöscht wird („Auswahl
+  aufgehoben: {Person} wurde gelöscht.“); die Zeitleiste kehrt dann auf den Bereich von vor **Auf der Achse zeigen**
+  zurück ([A6.3.6](#A6.3.6)).
 
 <!-- zdroj: app:src/settings.ts selectionByTree (migrace rodByTree → { ref rod, hideOthers false }), mapScopeByTree · src/ui/view-selection-ui.ts (hlavní okno zapisuje, další okno jen stav okna; adoptWindowSelection; obnova bez přesunu; selectionDataChanged: zaniklý výběr zrušen, hideOthers vypnuto, toast jen když byl vidět; zapomenout jen u skutečně načtených dat; pending u zamčeného stromu) · src/windows/view-window-state.ts (selection, mapScope v přenášeném stavu; F5) · src/windows/window-show-on-map.ts · src/ui/map-scope-ui.ts (zrušený / zaniklý → 'view') · strings.ts selection.goneList, goneRod, goneLine, gonePerson · app:9f1fe7c4, 27e6a511, 287d10d5, f5e531e9 · ZADANI_DEV_vyber-osob §7, §12 -->
+
+<a id="A6.6.5"></a>
+### A6.6.5 Die Familie einer Person als Auswahl
+
+Die Auswahl **Familie: {Person}** enthält die Person und ihre Verwandten in einem Verwandtschaftskreis
+([A6.3.5](#A6.3.5)) oder nach eigenen Richtungen wie die Regel **Familie einer Person**
+([A11.2.6](A11-lists-of-people.md#A11.2.6)). Der Name der Auswahl trägt den Kreis: „Familie: {Person} · Kreis 2“, bei
+eigenen Richtungen „· eigene“; auf dem Telefon kurz „Familie: J. Horák · 2“.
+
+- **Woher:**
+  - **Auswahl ▾** und der Teil **Auswahl** des Umschalters des Bereichs: die Zeile „Familie von {Person}“ („… ·
+    Kreis 1“) im Abschnitt **Person** über „Vorfahren: …“ und „Nachkommen: …“, für die zentrale Person und für
+    gefundene Personen ([A6.6.1](#A6.6.1));
+  - das Menü der Person **Auswählen › Familie** mit der Zahl der Personen, Kreis 1;
+  - **⋯** der Personenseite, oben **Familie** mit der Notiz „wählt die Familie in der Ansicht, aus der die Seite kam“
+    und der Zahl: die Seite schließt sich, und die Familie (Kreis 1) wird in der Ansicht darunter gewählt; über der
+    Tabelle mit dem Umfang **Auswahl**;
+  - das Personendetail auf der Zeitleiste: **Auf der Achse zeigen** und **Familie auf der Achse**
+    ([A6.3.6](#A6.3.6)).
+- **Auf der Zeitleiste** wirkt die Wahl der Familie von überall wie **Auf der Achse zeigen**: Bereich der Achse
+  **Auswahl**, und × in der Leiste stellt die Auswahl und den Bereich von vorher wieder her. Anderswo wird die Familie
+  zur Auswahl des Fensters, und der Bereich der Ansicht ändert sich nicht.
+- **Block Auswahl des Fensters** in **Auswahl ▾**, wenn die Auswahl eine Familie ist: **Familie einer Person** und die
+  Zahl der Personen, „Person: {Person}“ mit **Ändern…** (eine andere Person mit demselben Kreis oder denselben
+  Richtungen), Kreis − / + wie im Abschnitt **Familie** ([A6.3.5](#A6.3.5)) und **Bearbeiten…**.
+- **Familie anpassen** (der Dialog aus **Bearbeiten…**): die Bedingung **Familie einer Person** mit der Person, den
+  Kreisen, der Schnellauswahl und den Richtungen ([A11.2.6](A11-lists-of-people.md#A11.2.6)), unten die Zahl der
+  Personen, **Abbrechen** und **Übernehmen**. **Übernehmen** wählt das Ergebnis: den Kreis, wenn die Richtungen genau
+  einem Kreis entsprechen, sonst eigene Richtungen.
+- **Auswahl als Liste speichern…** speichert die Familie als Liste mit der Regel **Familie einer Person**
+  ([A11.6](A11-lists-of-people.md#A11.6)).
+- **Telefon:** das Blatt **Bereich** (Karte, Zeitleiste, Tabelle) hat in der Zeile **Auswahl** den Namen der Familie
+  und darunter „Kreis {n} · {was der Kreis hinzufügt}“ oder „eigene · {Regel}“, unter den Bereichen einen Block mit dem
+  Kreis, **Ändern…**, **Bearbeiten…** und **Auswahl aufheben**. Unter den schnellen Auswahlen **Auswahl ändern** steht
+  „Familie von {zentrale Person}“ vor den Vorfahren.
+- **Wegfall:** eine gelöschte Person der Familie hebt die Auswahl auf wie bei Vorfahren und Nachkommen
+  ([A6.6.4](#A6.6.4)).
+- **Grenzen:** **Auswählen › Familie** und **Familie** im ⋯ der Seite nur bei einer Person, die in Kreis 1 mindestens
+  einen Verwandten hat. In einem schreibgeschützten Stammbaum gibt es **Bearbeiten…** nicht.
+- **Bedienung:** App: **Auswahl ▾** → **Familie von …**; Menü der Person **Auswählen › Familie**; ⋯ der Personenseite
+  → **Familie**; Telefon Blatt **Bereich**.
+- **Personeneditor:** **Familie** mit der Zahl der Personen bietet auch ⋯ in der Zeile der Stammlinie im
+  Personeneditor, nach **Personenseite**; es wählt die Familie in der Ansicht unter dem Editor. Nur bei einer
+  Person, die im Kreis 1 mindestens einen Verwandten hat.
+- **Gilt seit:** App 3.36.0
+
+<!-- zdroj 3.36.0: app:987412b7 src/ui/person-modal.ts personModalFamilyItem (kind family, kruh 1, počet, jen s někým kromě osoby; po item person) · strings.ts personPage.familySel · dirigent:spec/166 C30 -->
+<!-- zdroj: app:e3372b02, 1631a97d src/view-selection.ts (kind family: familySpecOf, ringSet přes familySet, selectionLabelText „· kruh N“ / „vlastní“, selectionLabelShort iniciála + příjmení · číslo), src/view-selection-ref.ts (fam:<id>[:2-4|all|:x:<osy>]) · src/ui/selection-picker-ui.ts personRows (Rodina osoby před Předci/Potomci, kruh 1, i nalezené osoby), familyBlock (cond.family, počet, osoba, kruh, Upravit… ne isReadOnly), selectionQuickRows (2 rody, rodina a předci, seznamy, další rody; nejvýš 5), saveListOptions family · src/ui/family-axes-dialog.ts selectPersonFamily (Časová osa → showFamilyOnAxis; jinak setSelection; ze stránky osoby nad Tabulkou rozsah sel), editSelectionFamily, showFamilyAxesDialog (dlgTitle, dlgApply, počet), familyAxesValue (kruh, jinak osy) · src/ui/context-menu.ts selectionMenuRows (menuFam s počtem, jen s někým kromě osoby) · src/ui/person-page-ui.ts personPageFamilyItem (familySel, familySelNote, počet) · src/ui/scope-seg-ui.ts showScopeSheet (familyScopeName, familyScopeBlockHtml) · src/ui/view-selection-ui.ts goneText person · strings.ts selection.famRow, menuFam, edit, changePerson, prefix.family, personPage.familySel, familySelNote, lists.rules.family.dlgTitle, dlgApply, scope.* · app:640827fa · CHANGELOG.cs.md 3.36.0 „Rodina osoby jako výběr“ · dirigent:spec/164 K2.1, K2.2, §5, §6, §8, §9, §10 -->
 
 <a id="A6.7"></a>
 ## A6.7 Tabelle
@@ -1266,7 +1576,8 @@ Tabelle von Ondřej Chrpa.
   ([S11.1](S11-protecting-living-people.md#S11.1)).
 - Über der Tabelle stehen die Anzahl („42 von 120 Personen“) und die Sortierung („Sortierung: …“). Das Feld **Person
   suchen...** in der Leiste wählt in der Tabelle die Zeile der Person aus und rollt zu ihr; die zentrale Person ändert
-  sich nicht.
+  sich nicht. Ab App 3.36.0 ist es das Feld **Im Stammbaum suchen…** ([A9.10](A9-using-the-app.md#A9.10)); eine
+  gefundene Person wird in der Tabelle genauso ausgewählt.
 - **Die zentrale Person zwischen den Ansichten:** nach dem Wechsel in die Tabelle ist die Zeile der zentralen Person
   die aktive Zeile, und die Tabelle rollt zu ihr (eine ausgewählte Zeile, die sie betrifft, bleibt; lassen Filter oder
   Suche die Person aus, gibt es keine aktive Zeile). Nach dem Wechsel aus der Tabelle ist die zentrale Person die
@@ -1298,6 +1609,7 @@ Tabelle von Ondřej Chrpa.
   1024 px **Tabelle** in der unteren Leiste ([A9.5](A9-using-the-app.md#A9.5); bis App 3.27.0 **Mehr → Ansicht → Tabelle**). Die Ansicht wird wie die anderen gespeichert ([A6.1.1](#A6.1.1)).
 - **Gilt seit:** App 3.27.0
 
+<!-- zdroj: 3.36.0: app:cc8fc500 src/ui/search.ts:100 revealTablePerson (pole placeholderTree) -->
 <!-- zdroj: app:src/ui/table-view/table-model.ts ROW_TYPES, buildTableModel (isPlaceholder ven, svazek aspoň s jedním skutečným partnerem), bloodOf (předci hlavní osoby a všichni jejich potomci), makeContext (homeId, isLivingPerson) · table-columns.ts unionPartners (pokrevní partner jako Partner 1), gen (assignGenerations + 1), kin (findRelationship, kinSelf) · src/ui/table-view/table-ui.ts tableReadOnly (isReadOnly: viewMode, isLocked, isNewerData) · src/data.ts:655 isReadOnly · src/ui/bottom-sheet.ts:443 (do 3.27.0 Více → Pohled: Vějíř, Mapa, Tabulka; od 3.28.0 app:4b1373a7 index.html bb-view-table, commit bb5e4d12) · table-bar.ts countText, sortText · perf-budget test 5 000 osob · strings.ts viewModeSwitch.table, table.rows, rowType, rowTypeNote, countOf, sortedBy, readOnly, readOnlyShort · commity c34c47ff, 1b72e6d8 · spec 073 U2 · Události a Prameny (spec 073 U3 P2, K5.1–K5.4): commity 8de751c2, 63ed9def, 1a3a49f1, 3cf69ffa, strings.ts table.rows.events, rows.sources, perf-budget 5 000 osob (Události) a 2 000 pramenů · poděkování: Milan 10. 11. (dirigent:prace/1110-doc-tabulka, bod 4) · CHANGELOG.cs.md 3.27.0 · dirigent:prace/1110-app-tabulka-p1 · Žijící: strings.ts table.col.living, table.living (commit 7e648e24) · ústřední osoba mezi pohledy: commit 75de3a9b (T54 F1) · ↩ ↪ a Alt+šipky v Tabulce skryté: commity 79764eba, b1cbe546 (T54 G14) · režim prohlížení: app:ae207f3a, e8557654 src/ui/table-view/table-columns.ts checkColumn, columnKept, table-ui.ts setChecksOffer(!isBrowse), coverage, conflictAt, issueAt, tableRuleList, tableRowAction edit → detail -->
 
 <a id="A6.7.1"></a>
@@ -1342,6 +1654,9 @@ Die Spalten stehen in Gruppen. Welche sichtbar sind und in welcher Reihenfolge, 
 - **Vollständiger Name** (bei Verbindungen **Partner 1**) ist immer links fixiert; lösen oder ausblenden lässt er
   sich nicht. Er wird nach dem Nachnamen, dann nach dem Vornamen sortiert. Er setzt sich aus den Teilen des Namens zusammen, deshalb gibt es eine eigene Spalte
   **Vorname** (standardmäßig ausgeblendet), die sich in der Zelle bearbeiten lässt ([A6.7.15](#A6.7.15)). **Nachname** ist der Ehename, sonst der Geburtsname; **Geburtsname** ist der erfasste Nachname.
+  **Ab App 3.36.0** ist **Nachname** der Nachname, wie ihn **Nachname anzeigen** zeigt
+  ([A4.6](A4-surnames-and-families.md#A4.6)), ohne Titel, wie auf den Karten; danach sortiert auch **Vollständiger
+  Name**.
 - **Forschungs-ID** zeigt nur die Nummer der Person aus der Forschung (P…). **Ref.-Nummer** ist die
   Referenznummer der Person (REFN), wie sie die GEDCOM-Datei gebracht hat (und wie sie in eine zurückgeht); sie wird als Text
   sortiert und gefiltert.
@@ -1356,6 +1671,12 @@ Die Spalten stehen in Gruppen. Welche sichtbar sind und in welcher Reihenfolge, 
   Forschung einen Wert ([S7](S7-reliability-and-verification.md)).
 - Die Spalten **Vorname**, **Ref.-Nummer**, **Offene Frage**, **⇄ In anderem Baum** und **Status der Person** sind
   standardmäßig ausgeblendet.
+- **Ab App 3.36.0:**
+  - in der Gruppe **Person** die Spalte **Andere Schreibweisen des Namens**, standardmäßig ausgeblendet: die anderen
+    Formen des Namens der Person (andere Schreibweise, Spitzname, Hofname), durch Kommas getrennt;
+  - in der Gruppe **Eltern** die Spalten **Beziehung zum Vater** und **Beziehung zur Mutter**, standardmäßig
+    ausgeblendet: die Art der Bindung an den Elternteil aus dem Personeneditor (**Leiblich**, **Adoptiv** …; ohne
+    Eintrag **Leiblich**), ohne diesen Elternteil **Trifft nicht zu**.
 - **Ab App 3.30.0:** bei Verbindungen in der Gruppe **Kinder und Quellen** die Spalte **Foto** mit einer Vorschau
   des Paarfotos, standardmäßig ausgeblendet; der Filter **mit Foto** / **ohne Foto**
   ([A12.6](A12-portrait-and-couple-photo.md#A12.6)).
@@ -1394,6 +1715,7 @@ Die Spalten stehen in Gruppen. Welche sichtbar sind und in welcher Reihenfolge, 
   ([S10.11](S10-houses.md#S10.11)), mit Link zur Hausseite. Sortiert wird nach Ort und Nummer. „Berechnet aus: Ort und
   Adresse der Heirat und von Hand verbundenen Häusern“. Ein Stammbaum ohne Häuser bietet die Spalte nicht an.
 
+<!-- zdroj 3.36.0: app:8acad4e9 src/ui/table-view/table-columns.ts:524 shownSurnameCell (shownNameParts), řazení jména · app:cc5dbd22 :528 aka (nameVariants) · app:3d4e93eb :617–618 fRel, mRel, parentRelCell (bez rodiče naCell, jinak parentRelType, výchozí biological) · strings.ts table.cols.aka, fRel, mRel, parentRelType, table.na · dirigent:spec/166 C20, C21, C27 -->
 <!-- zdroj: 3.33.0: app:e1d7dc37 src/ui/table-view/table-columns.ts wHouse (group wed, computed, needsHouses, houseCell), isColumnOffered houseOffer / setHouseOffer, table-houses.ts (any, řazení rank obec a číslo) · app:c7af1b3f strings.ts table.computedWhat.wHouse · strings.ts table.col.wHouse · spec 145 T9 §5 -->
 <!-- zdroj: app:4b1373a7 src/ui/table-view/table-state.ts normalizeColumns (zamčený sloupec ukotvený, kdekoli v ukotvené části), columnRun (ukotvená část: [0, pinned − 1]; mimo ni skupina), canMoveColumn, moveColumnBy · table-headmenu.ts headMenuItems (moveLeft/moveRight jen canMove; Skrýt ne u zamčeného; Uvolnit ne u zamčeného) · table-colpanel.ts (šipka jen pro možný posun) · commit 19dbb595 (dřív columnRun locked = 1, disabled/aria-disabled) · dirigent:spec/082-tester-3.28 K2.1 -->
 <!-- zdroj: app:src/ui/table-view/table-columns.ts PERSON_GROUPS, UNION_GROUPS, katalog sloupců (surname marriedSurname || lastName, birthSurname lastName, researchId /^P\d{1,7}$/, eventValues nejnovější první, sortKey jména), pinnedWidth 156 na telefonu · table-state.ts MIN_COLUMN_WIDTH, BAND_WIDTH, lockedColumn · table-checks.ts bandSeverity · table-colpanel.ts panelGroups · table-headmenu.ts headMenuItems · strings.ts table.group.*, col.*, columns, columnsCount, searchColumn, all, pinnedLabel, resetColumns, done, coverageRow, sortAsc, sortDesc, sortAdd, sortAddHint, filterColumn, pin, unpin, moveLeft, moveRight, hide, collapseGroup, expandGroup, computedFrom · commity 89602f35, 49b96d92, e4a35406 · refn (skupina person, textCell p.refn; commit 7e648e24, T54 F3), question, crossTree (crossTreeCell), personStatus (personStatusCell, cardStatus, CARD_STATUS_CLASSES), strings.ts table.col.refn, question, crossTree, personStatus · „Celé jméno“ (id `name`) a sloupec firstName, záhlaví „Ref. číslo“ bez „(REFN)“: commity 79764eba, 8fdf52ca (T54 G10, G3) · 3.30.0: app:45f7ca2a table-columns.ts:732 uPhoto (group uextra, skrytý) · app:0971647c table-columns.ts addedCell (dateCell, sortKey + zlomek dne, bez údaje emptyCell s textem earlier), sloupec added (group person, nenabízí se ve výchozím stavu), strings.ts table.col.added, table.earlier · e2e/person-list-table.spec.ts, src/__tests__/table-view-added.test.ts · app:cecd72a4 table-columns.ts lineage (group person, skrytý, getFocusPersonId, řazení paternal → both → maternal → descendant, prázdné poslední, filtr hodnot), table-grid.ts lineageHtml (znak ve zvoleném tvaru), strings.ts branchColors.tableColumn, tableBoth, tableDescendant, tableSlotBoth · app:675e1c5e strings.ts table.col.rLine „Linie výzkumu“ (do 3.29.0 „Linie“), src/__tests__/table-column-labels-unique.test.ts -->
@@ -1684,6 +2006,11 @@ Der Export speichert die Tabelle, wie sie zu sehen ist, in eine Datei für Tabel
   Spalten sind leer („Lebende Personen: Name wie geschützt, übrige Spalten leer.“). Verbindungen und Ereignisse kommen
   aus den geschützten Daten. Ein geschütztes XLSX hat keine Farben und Kommentare von Befunden. Ohne Lebende ändert
   sich nichts ([S11.4](S11-protecting-living-people.md#S11.4)).
+- **Ab App 3.36.0:** die Forschungsspalten eines geschützten Exports werden aus den geschützten Daten gelesen: eine
+  geschützte lebende Person hat darin keine Forschungs-ID, und die Texte von Warten, Arbeit des Agenten, Warteschlange
+  und Widersprüchen nennen Lebende wie die Datei ([A6.7.14](#A6.7.14)).
+
+<!-- zdroj: 3.36.0: app:a7493cf5 src/ui/table-view/table-privacy.ts protectTableExport, protectedResearchEnv (livingNames, scrubItem waiting/working/queue/conflictsOf) · dirigent:spec/151 C4, spec/166 K1.5 -->
 
 <!-- zdroj 3.33.0: app:bda4fd2c, fbc447a0 src/ui/table-view/table-privacy.ts protectTableExport (LIVING_KEPT, checks null, blank), src/ui/table-view/table-ui.ts showTableExport (Nastavení, origin settings), table-viewbar.ts exportForm · strings.ts table.exportPrivacyWhat -->
 
@@ -1725,6 +2052,10 @@ war.
     Stammbaums ist ein Link;
   - **Quelle**: die zitierten Quellen „Titel, Signatur“, mehrere durch Semikolon getrennt; **Verlässlichkeit** der
     Angabe.
+- **Ab App 3.36.0:** die Spalte **Notiz** in der Gruppe **Ereignis** zeigt die Notiz des Ereignisses (zum Beispiel
+  den Haushalt bei einer Volkszählung); in der Standardansicht ist sie nicht. Bei Beruf und Titel ist die Notiz der
+  Wert in der Spalte **Angabe** und die Zelle **Notiz** ist leer. Eine Bearbeitung der Zelle ändert jede Kopie eines
+  gemeinsamen Ereignisses, wie bei **Datum** und **Ort**.
 - **Chips:** **Geburten und Taufen** (auch Geburten aus den Angaben der Person), **Heiraten** (auch Verlobung,
   Aufgebot, Erlaubnis, Vertrag), **Sterbefälle und Begräbnisse** (auch Einäscherung), **Andere Ereignisse**, **Ohne
   Quelle**.
@@ -1746,6 +2077,7 @@ war.
 - **Gilt seit:** App 3.27.0; 3.28.0: eine Volkszählung bei einer Person ist ein gemeinsames Ereignis, ein
   gemeinsames Ereignis ist eine Zeile; 3.30.0: **Zu … wechseln** im Menü eines Beteiligten
 
+<!-- zdroj 3.36.0: app:88f48b73 src/ui/table-view/table-columns.ts:1052 evNote, eventNoteCell (eventValueIsOnTag → prázdná), úprava všech kopií · strings.ts table.cols.evNote · dirigent:spec/166 B-N1 -->
 <!-- zdroj: app:src/ui/table-view/table-events.ts buildEventRows (narození/úmrtí jen se zapsaným údajem, weddingRow: manželství vždy kromě marriageUnrecorded, partnersStart jen se zápisem; divorceRow), SHARED_TYPES (od 3.28.0 i census, app:34b2174c), shareKey (typ, vlastní název, datum, místo, adresa, poznámka, prameny; datum a místo nebo pramen), mergeParticipants, eventEditTarget, MARRIAGE_COUPLE_TYPES · table-columns.ts EVENT_COLUMNS, eventPersons (pokrevní první), eventAgeCell, eventAge (dny < 366), eventValueCell, eventSourceCell, eventPill, DEFAULT_VIEWS.events · table-filter.ts EVENT_CHIP_ORDER, EVENT_KIND_CHIPS, lifeCategory, participantChip, eventHasParticipant (foldName), setParticipantFilter · table-ui.ts tableNameAction, tableRowAction (event → editTableEvent) · table-checks.ts PARTICIPANT_ROLE, recurring (recurringGodparent v buňkách účastníků) · 3.28.0: app:80c2ffb9 table-events.ts (shareId → jeden řádek, bez shareId odhad podle shareKey), strings.ts table agePerPerson, sharedDiffers, events.sharedCellChanged · strings.ts table.rows.events, group.event, participants, source, col.ev*, godparents, witnesses, officiants, others, chip.ev*, chipParticipant.*, filterParticipant.*, evKind.*, ageDays, viewName.events · commity 8de751c2, 63ed9def · spec 073 §14.1 · dirigent:prace/1110-app-tabulka-p2 · 3.30.0: app:0b833e3d table-ui.ts tableNameAction (goTo první, i v listu isPhoneBar | isCoarsePointer; jména Osoba nebo pár beze změny), strings.ts table.link.goTo · spec 103 rozhodnutí D6 c -->
 
 <a id="A6.7.11"></a>
@@ -2001,6 +2333,11 @@ Agenten, die Linien und den Austausch mit dem Stammbaum. In den Stammbaum schrei
 - **Gilt seit:** App 3.27.0 mit Forschung 1.31.0
 - **Ab App 3.30.0:** Forschung in der Tabelle eines weiteren Fensters, die Zeile des Agenten und das Scrollen zu ihr,
   der Hinweis „Der Forschungsfilter wird gerade nicht angewendet“: [A6.7.18](#A6.7.18).
+- **Ab App 3.36.0:** ein Export mit geschützten Lebenden ([A6.7.9](#A6.7.9)) nimmt die Forschungsspalten aus den
+  geschützten Daten; die Texte von Warten, Arbeit des Agenten, Warteschlange und Widersprüchen darin nennen Lebende wie
+  die Datei ([S11.4](S11-protecting-living-people.md#S11.4)).
+
+<!-- zdroj: 3.36.0: app:a7493cf5 src/ui/table-view/table-privacy.ts protectedResearchEnv · dirigent:spec/151 C4 -->
 
 <!-- zdroj: app:src/ui/table-view/table-research.ts RESEARCH_COLUMNS, RESEARCH_DEFAULT_COLUMNS (rSum, rWait, rConf, rHyp, rAgent), LIVE_ONLY (rTasks, rAgent), NEEDS_AGENT (rWait, rTasks, rAgent), rSum pořadí (čeká 5 › rozpor 4 › otázka 3 › agent 2 › fronta 1), researchLinesOf (živě /directions/people, jinak soubor _STROM_DIRECTION), personLineRole, isOffLine, researchChips, RESEARCH_SIGNAL_CHIPS, RESEARCH_MORE_CHIPS, researchChipOffer (xUnsent, xDecideHere jen research a ne jen ke čtení), researchChipActive (live), unionLineRole, unionResearchCell (UNION_FACTS), sourceImageCell, unionResearchIdCell, sourceResearchIdCell · table-views.ts pohledy Výzkum, Linie, Mimo linie, Výměna s výzkumem · table-research-bubble.ts, table-research-ui.ts · table-grid.ts conflictMarkHtml · table-export.ts (exportNotLive) · strings.ts table.res.*, table.col.r*, uResearchId, srcResearchId, srcImage · commity 53137620, 99b60acb, a2e1dc73, 02e88e9a, 32958eb4, fd9c220f, cf9e63d8, 4635c16e, 5857be6b, 970e6b88, 6b66e037, 9e51ff66 · research: GET /directions/people, funkce directions.places, brána APP_SHOWS_RESEARCH_TABLE (src/core/stromapp.ts), CHANGELOG.cs.md 1.31.0 „Výzkum v tabulce aplikace Strom“ · spec 073 §16, K7.1–K7.8 · bez sledování s mostem: app 8d564b35 src/ui/research-ui.ts unfollowedAgentNow (onComputer, researchStatusNow, status.working a queue), src/ui/table-view/table-ui.ts tableResearchAgentChanged · spec 057 K1.12 -->
 
@@ -2251,6 +2588,10 @@ die Zeilen auf die Personen der Liste ein; Filter, Suche und Chips gelten dann i
     Fensters wird auf diese Liste oder Auswahl gesetzt, und die Karte öffnet sich mit dem Bereich **Auswahl**
     ([A6.5.7](#A6.5.7)). In einem weiteren Fenster ([A6.8](#A6.8)) führt das das Hauptfenster aus; ohne Hauptfenster
     ist die Zeile nicht verfügbar („Das Hauptfenster ist nicht geöffnet.“).
+- **Ab App 3.36.0:** die Auswahl des Fensters kann auch die Familie einer Person sein ([A6.6.5](#A6.6.5)).
+  **Familie** im **⋯** einer über der Tabelle geöffneten Personenseite schaltet die Tabelle auf den Umfang **Auswahl**
+  um. Unter den schnellen Auswahlen **Auswahl ändern** in **Umfang ▾** steht „Familie von {zentrale Person}“ vor den
+  Vorfahren.
 
 <!-- zdroj 3.31.0: app:src/ui/table-view/table-scope.ts (kind 'selection', klíč sel:…, jen pos, bez # a Hotovo) · table-ui.ts (oddíl scopeSelGroup jen pro výběr, který není seznam; rozsah sleduje výběr okna; openTableForSelection; ⋯ Na mapě jen v rozsahu seznamu nebo výběru, poslední řádek) · table-views.ts (rozsah výběru se s pohledem neukládá) · table-bar.ts (název výběru a ikona druhu) · table-notice.ts notInSelection · src/windows/window-show-on-map.ts (další okno → hlavní okno) · strings.ts table.scopeSelGroup, scopeSel, notInSelection, onMap, onMapNoMain · app:2a578474, 39020cf1 · ZADANI_DEV_vyber-osob §5, §6 · spec 098 -->
 <!-- zdroj: app:src/ui/table-view/table-scope.ts tableScopeOf, scopeRows (Osoby v pořadí, svazek s partnerem, událost s osobou, prameny nikdy), scopeCounts, outsideScope, applyScopeCells · table-ui.ts setTableScope (Osoby, Svazky, Události najednou; LIST_SORT # ↑; zpět bez num), dropGoneScopes + scopeGone, tableScopeRows (Spravovat seznamy… ne v isReadOnly), showTableScopeMenu, tableScopeSheetRows, toggleTableDone, tableRowRemoveIds, hiddenJump.outsideList (:2204), leadColumnsOf (# a Hotovo), export :3125 scopeRows · table-notice.ts:60 (scopeGone, notInList, Celý strom) · table-views.ts:258, :272 view.scope · table-bar.ts tv-scope-btn · strings.ts table.scope, scopeWhole, scopeManage, scopeSources, scopeGone, notInList, outsideList, sortList, col.num, col.done, chip.left, chip.done, lists.toast.removed · app:211323e8, 33fa6cd4 (# a Hotovo v exportu), 9681a1f4 (N1 jeden řádek lišty) · ZADANI_DEV §9, §13d · spec 084 K3.* -->

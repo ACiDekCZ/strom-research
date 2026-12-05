@@ -114,6 +114,47 @@ whole, but only as leads.
 
 <!-- zdroj: research:src/core/import.ts hlavička ("as LEADS", oursByRefn), source kind family-tree form authored :113-117, status lead :294 · research:src/commands/intake.ts --no-import · research:assets/method/intake.md krok 5 · research:94d75934 src/core/import.ts (soubor aplikace Strom → origin user + tree), src/core/model.ts ValueOrigin.tree · 1.32.0: research:ac489205 src/core/import.ts importStromJson (godparent/weddingWitness → EVEN v jazyce výzkumu s roleAt, participants, partnerships[].participants, shareId/shareRole), src/core/roles.ts, src/gedcom/export.ts (porodní bába RELA Present + poznámka), celá poznámka události · research:f8eb2032 Note.whole, makeNote 500, factDetails, partnersAges, childRelation · research:01125661 appNobody, appMarriedName, appUnionFacts, appLooseFamilies · research:CHANGELOG 1.32.0 „Events shared in the Strom app“ · src/core/live.ts BRIDGE_FEATURES event.share · dirigent:prace/1113-vyzkum-085-json, 1113-vyzkum-json-intake-uplny, 1113-vyzkum-json-intake-drobnosti Výsledek · 1.34.0: research:aa0d53d5 src/core/import.ts gedRoleEventLabel (B6) · 1.36.0: research:519951b3 src/gedcom/export.ts stromPage (family-tree: PAGE = locator citace, ne treePointer), citation where (DATA TEXT i vedle PAGE), src/core/sourcefields.ts treePointer · test/cli/origin-ids.test.ts · CHANGELOG.cs.md 1.36.0 -->
 
+<a id="R11.3.1"></a>
+### R11.3.1 Hypotheses from a family tree extended for the research
+
+A family tree extended for further research carries the open hypotheses that would join its families outside the
+tree: the Strom app's gift with the choice **Extended – also people outside the tree for further research**
+([A7.9.7](A7-book-pages-and-export.md#A7.9.7)) or `strom export gedcom --person … --extended` of another research
+([S11.8.1](S11-protecting-living-people.md#S11.8.1)). `strom intake` takes them over as open hypotheses of the research
+about the people as they came in.
+
+- **Enforced by the code:**
+  - only from a GEDCOM file that does not belong to this research (it has not its `_STROM_TREE`); a file of the
+    research itself has its work already;
+  - it reads the hypotheses from the marks `_STROM_EDGE` and `_STROM_ISLAND` (joins by the number the file gives
+    a person, `REFN`) and from the notes of the trace in cs, en, de and pl;
+  - a hypothesis is about the people of the file who carry its mark or note, and about the people its marks join them
+    to; only about those the import created. A hypothesis without such a person is not created;
+  - the question and versions come from the hypothesis's note (at least two versions). Otherwise the question "Join of
+    the family off the tree to {who} (hypothesis H… of the file)" and the versions "A – the family belongs to the tree
+    there" (or the single version from the file) and "B – it does not belong there", in the research's language;
+  - the hypothesis's note: "Taken over from the family tree {file} (its hypothesis H…)." and the other lines of the
+    trace's note;
+  - a question longer than 300 characters and a version longer than 500 characters are shortened on whole characters
+    (emoji too) with "…"; the whole text goes into the hypothesis's note;
+  - a hypothesis the research has already (the same question about the same people) is not created again;
+  - a person's note that is only the trace of a hypothesis taken over (or of one the research has already) is not
+    stored with the person. A note with words of its own beside the trace stays the person's note;
+  - a hypothesis that cannot be created even after shortening is skipped. The import of the people goes on, its notes
+    stay with the people and the listing says so;
+  - the result no longer lists the marks `_STROM_EDGE` and `_STROM_ISLAND` among what was not taken over.
+- **Limits:** the file carries a join to a protected living person only as a note of the people of the family, with no
+  number. The family comes in as a family outside the tree ([R10.4](R10-people-and-hypotheses.md#R10.4)) and the
+  hypothesis is about it alone; the question names the person as the file writes them (for example "K. H."). The file
+  does not carry that person's number, so the hypothesis does not join to them.
+- **Listing:** "Open hypotheses of the research it carried, taken over: H0007, H0008" (numbers in this research);
+  "Hypotheses of the file not taken over (kept as notes of its people): H3" (numbers in the file). `--json` has at the
+  input `hypotheses` and `hypothesesSkipped` (the number in the file and the reason).
+- **Controls:** terminal: `strom intake horakovi.ged`.
+- **Since:** research 1.41.0
+
+<!-- zdroj: research:c1d7c608, d626a5d1 src/core/importtrace.ts readTrace (HEADS/ISLANDS/VERSIONS/JOINS ze všech LABELS, _STROM_EDGE/_STROM_ISLAND _HYPO _JOIN, notes jen čistá stopa), planTrace (subject = people + joins přes REFN, otázka z hlavy nebo import.trace.question, ≥ 2 verze jinak A import.trace.yes / B import.trace.no, clipText 300/500, note import.trace.note + celé texty, have: foldText otázky a stejný subject → taken, validateRecord → skipped), takeTrace (jen osoby založené, state open, try/catch), fileNumber · src/core/text.ts clipText (grafémy, „…“) · src/core/import.ts (treeId !== tree.config.id, traceNote vynechá poznámku stopy, OWN_TAGS_READ _STROM_EDGE/_STROM_ISLAND) · src/commands/intake.ts (ui.intake.hypotheses, ui.intake.hypotheses.skipped, --json inputs[].hypotheses, hypothesesSkipped), help intake · assets/lang/cs.json import.trace.*, ui.intake.hypotheses* · test/cli/import-trace.test.ts · dirigent:spec/163 U2 · dirigent:prace/1203-vyzkum-163-u2, 1203-vyzkum-163-u2-opravy › Výsledek -->
+
 <a id="R11.4"></a>
 ## R11.4 A batch from the app
 

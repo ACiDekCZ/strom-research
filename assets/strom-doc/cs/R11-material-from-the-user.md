@@ -108,6 +108,44 @@ jako vodítka.
 
 <!-- zdroj: research:src/core/import.ts hlavička ("as LEADS", oursByRefn), source kind family-tree form authored :113-117, status lead :294 · research:src/commands/intake.ts --no-import · research:assets/method/intake.md krok 5 · research:94d75934 src/core/import.ts (soubor aplikace Strom → origin user + tree), src/core/model.ts ValueOrigin.tree · 1.32.0: research:ac489205 src/core/import.ts importStromJson (godparent/weddingWitness → EVEN v jazyce výzkumu s roleAt, participants, partnerships[].participants, shareId/shareRole), src/core/roles.ts, src/gedcom/export.ts (porodní bába RELA Present + poznámka), celá poznámka události · research:f8eb2032 Note.whole, makeNote 500, factDetails, partnersAges, childRelation · research:01125661 appNobody, appMarriedName, appUnionFacts, appLooseFamilies · research:CHANGELOG 1.32.0 „Events shared in the Strom app“ · src/core/live.ts BRIDGE_FEATURES event.share · dirigent:prace/1113-vyzkum-085-json, 1113-vyzkum-json-intake-uplny, 1113-vyzkum-json-intake-drobnosti Výsledek · 1.34.0: research:aa0d53d5 src/core/import.ts gedRoleEventLabel (B6) · 1.36.0: research:519951b3 src/gedcom/export.ts stromPage (family-tree: PAGE = locator citace, ne treePointer), citation where (DATA TEXT i vedle PAGE), src/core/sourcefields.ts treePointer · test/cli/origin-ids.test.ts · CHANGELOG.cs.md 1.36.0 -->
 
+<a id="R11.3.1"></a>
+### R11.3.1 Hypotézy z rodokmenu rozšířeného pro výzkum
+
+Rodokmen rozšířený pro další výzkum nese otevřené hypotézy, které by napojily jeho rodiny mimo strom: dar aplikace
+Strom s volbou **Rozšířený – i osoby mimo strom pro další výzkum** ([A7.9.7](A7-book-pages-and-export.md#A7.9.7))
+nebo `strom export gedcom --person … --extended` jiného výzkumu ([S11.8.1](S11-protecting-living-people.md#S11.8.1)).
+`strom intake` je převezme jako otevřené hypotézy výzkumu o osobách, jak přišly.
+
+- **Hlídá kód:**
+  - jen ze souboru GEDCOM, který nepatří tomuto výzkumu (nemá jeho `_STROM_TREE`); soubor vlastního výzkumu jeho
+    práci už má;
+  - hypotézy čte ze značek `_STROM_EDGE` a `_STROM_ISLAND` (napojení podle čísla, které osobě dává soubor, `REFN`)
+    i z poznámek stopy v cs, en, de a pl;
+  - hypotéza je o osobách souboru, které nesou její značku nebo poznámku, a o osobách, na které ji značky napojují;
+    jen o těch, které převzetí založilo. Hypotéza bez takové osoby se nezaloží;
+  - otázka a verze jsou z poznámky hypotézy (aspoň dvě verze). Jinak otázka „Napojení rodiny mimo strom na {kdo}
+    (hypotéza H… souboru)“ a verze „A – rodina tam do stromu patří“ (nebo jediná verze ze souboru) a „B – nepatří
+    tam“, v jazyce výzkumu;
+  - poznámka hypotézy: „Převzato z rodokmenu {soubor} (jeho hypotéza H…).“ a další řádky poznámky stopy;
+  - otázka delší než 300 znaků a verze delší než 500 znaků se zkrátí po celých znacích (i emoji) s „…“; celý text
+    jde do poznámky hypotézy;
+  - hypotéza, kterou výzkum už má (stejná otázka o stejných osobách), se znovu nezaloží;
+  - poznámka osoby, která je jen stopou převzaté hypotézy (nebo hypotézy, kterou výzkum už má), se k osobě neuloží.
+    Poznámka s vlastními slovy vedle stopy zůstane poznámkou osoby;
+  - hypotéza, kterou ani po zkrácení nejde založit, se přeskočí. Převzetí osob pokračuje, její poznámky zůstanou
+    u osob a výpis to řekne;
+  - značky `_STROM_EDGE` a `_STROM_ISLAND` výsledek už neuvádí mezi tím, co se nepřevzalo.
+- **Hranice:** napojení na chráněnou žijící osobu nese soubor jen poznámkou u osob rodiny, bez čísla. Rodina přijde
+  jako rodina mimo strom ([R10.4](R10-people-and-hypotheses.md#R10.4)) a hypotéza je jen o ní; otázka jmenuje osobu,
+  jak ji píše soubor (třeba „K. H.“). Číslo té osoby soubor nenese, takže hypotéza na ni nenapojuje.
+- **Výpis:** „Otevřené hypotézy výzkumu, které nesl, převzaty: H0007, H0008“ (čísla v tomto výzkumu);
+  „Hypotézy souboru nepřevzaté (zůstaly jako poznámky u osob): H3“ (čísla v souboru). `--json` má u vstupu
+  `hypotheses` a `hypothesesSkipped` (číslo v souboru a důvod).
+- **Ovládání:** terminál: `strom intake horakovi.ged`.
+- **Platí od:** výzkum 1.41.0
+
+<!-- zdroj: research:c1d7c608, d626a5d1 src/core/importtrace.ts readTrace (HEADS/ISLANDS/VERSIONS/JOINS ze všech LABELS, _STROM_EDGE/_STROM_ISLAND _HYPO _JOIN, notes jen čistá stopa), planTrace (subject = people + joins přes REFN, otázka z hlavy nebo import.trace.question, ≥ 2 verze jinak A import.trace.yes / B import.trace.no, clipText 300/500, note import.trace.note + celé texty, have: foldText otázky a stejný subject → taken, validateRecord → skipped), takeTrace (jen osoby založené, state open, try/catch), fileNumber · src/core/text.ts clipText (grafémy, „…“) · src/core/import.ts (treeId !== tree.config.id, traceNote vynechá poznámku stopy, OWN_TAGS_READ _STROM_EDGE/_STROM_ISLAND) · src/commands/intake.ts (ui.intake.hypotheses, ui.intake.hypotheses.skipped, --json inputs[].hypotheses, hypothesesSkipped), help intake · assets/lang/cs.json import.trace.*, ui.intake.hypotheses* · test/cli/import-trace.test.ts · dirigent:spec/163 U2 · dirigent:prace/1203-vyzkum-163-u2, 1203-vyzkum-163-u2-opravy › Výsledek -->
+
 <a id="R11.4"></a>
 ## R11.4 Dávka z aplikace
 

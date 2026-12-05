@@ -113,6 +113,46 @@ w całości, ale tylko jako wskazówki.
 
 <!-- zdroj: research:src/core/import.ts hlavička ("as LEADS", oursByRefn), source kind family-tree form authored :113-117, status lead :294 · research:src/commands/intake.ts --no-import · research:assets/method/intake.md krok 5 · research:94d75934 src/core/import.ts (soubor aplikace Strom → origin user + tree), src/core/model.ts ValueOrigin.tree · 1.32.0: research:ac489205 src/core/import.ts importStromJson (godparent/weddingWitness → EVEN v jazyce výzkumu s roleAt, participants, partnerships[].participants, shareId/shareRole), src/core/roles.ts, src/gedcom/export.ts (porodní bába RELA Present + poznámka), celá poznámka události · research:f8eb2032 Note.whole, makeNote 500, factDetails, partnersAges, childRelation · research:01125661 appNobody, appMarriedName, appUnionFacts, appLooseFamilies · research:CHANGELOG 1.32.0 „Events shared in the Strom app“ · src/core/live.ts BRIDGE_FEATURES event.share · dirigent:prace/1113-vyzkum-085-json, 1113-vyzkum-json-intake-uplny, 1113-vyzkum-json-intake-drobnosti Výsledek · 1.34.0: research:aa0d53d5 src/core/import.ts gedRoleEventLabel (B6) · 1.36.0: research:519951b3 src/gedcom/export.ts stromPage (family-tree: PAGE = locator citace, ne treePointer), citation where (DATA TEXT i vedle PAGE), src/core/sourcefields.ts treePointer · test/cli/origin-ids.test.ts · CHANGELOG.cs.md 1.36.0 -->
 
+<a id="R11.3.1"></a>
+### R11.3.1 Hipotezy z drzewa genealogicznego rozszerzonego dla badań
+
+Drzewo genealogiczne rozszerzone do dalszych badań zawiera otwarte hipotezy, które połączyłyby jego rodziny spoza
+drzewa: prezent aplikacji Strom z wyborem **Rozszerzony – także osoby spoza drzewa do dalszych badań**
+([A7.9.7](A7-book-pages-and-export.md#A7.9.7)) albo `strom export gedcom --person … --extended` innego badania
+([S11.8.1](S11-protecting-living-people.md#S11.8.1)). `strom intake` przejmuje je jako otwarte hipotezy badania
+o osobach takich, jakie przyszły.
+
+- **Pilnuje kod:**
+  - tylko z pliku GEDCOM, który nie należy do tego badania (nie ma jego `_STROM_TREE`); plik własnego badania ma już
+    jego pracę;
+  - hipotezy czyta ze znaczników `_STROM_EDGE` i `_STROM_ISLAND` (połączenia według numeru, który osobie nadaje plik,
+    `REFN`) i z notatek śladu w cs, en, de i pl;
+  - hipoteza dotyczy osób pliku, które mają jej znacznik lub notatkę, i osób, z którymi łączą je jej znaczniki; tylko
+    tych, które założył import. Hipoteza bez takiej osoby nie powstaje;
+  - pytanie i wersje pochodzą z notatki hipotezy (co najmniej dwie wersje). Inaczej pytanie „Połączenie rodziny spoza
+    drzewa z {kto} (hipoteza H… pliku)” i wersje „A – rodzina należy tam do drzewa” (albo jedyna wersja z pliku)
+    i „B – nie należy tam”, w języku badania;
+  - notatka hipotezy: „Przejęte z drzewa genealogicznego {plik} (jego hipoteza H…).” i dalsze wiersze notatki śladu;
+  - pytanie dłuższe niż 300 znaków i wersja dłuższa niż 500 znaków skracają się po całych znakach (także emoji) z „…”;
+    cały tekst trafia do notatki hipotezy;
+  - hipoteza, którą badanie już ma (to samo pytanie o te same osoby), nie powstaje ponownie;
+  - notatka osoby, która jest tylko śladem przejętej hipotezy (albo hipotezy, którą badanie już ma), nie zapisuje się
+    przy osobie. Notatka z własnymi słowami obok śladu zostaje notatką osoby;
+  - hipoteza, której nie da się założyć nawet po skróceniu, zostaje pominięta. Przejmowanie osób trwa dalej, jej
+    notatki zostają przy osobach, a wypis to mówi;
+  - wynik nie wymienia już znaczników `_STROM_EDGE` i `_STROM_ISLAND` wśród tego, czego nie przejęto.
+- **Granice:** połączenie z chronioną osobą żyjącą plik zawiera tylko jako notatkę przy osobach rodziny, bez numeru.
+  Rodzina przychodzi jako rodzina spoza drzewa ([R10.4](R10-people-and-hypotheses.md#R10.4)), a hipoteza dotyczy
+  tylko jej; pytanie wymienia osobę tak, jak ją pisze plik (na przykład „K. H.”). Numeru tej osoby plik nie zawiera,
+  więc hipoteza jej nie łączy.
+- **Wypis:** „Otwarte hipotezy badań, które zawierał, przejęte: H0007, H0008” (numery w tym badaniu); „Hipotezy pliku
+  nieprzejęte (pozostały jako notatki osób): H3” (numery w pliku). `--json` ma przy wejściu `hypotheses`
+  i `hypothesesSkipped` (numer w pliku i powód).
+- **Obsługa:** terminal: `strom intake horakovi.ged`.
+- **Obowiązuje od:** badanie 1.41.0
+
+<!-- zdroj: research:c1d7c608, d626a5d1 src/core/importtrace.ts readTrace (HEADS/ISLANDS/VERSIONS/JOINS ze všech LABELS, _STROM_EDGE/_STROM_ISLAND _HYPO _JOIN, notes jen čistá stopa), planTrace (subject = people + joins přes REFN, otázka z hlavy nebo import.trace.question, ≥ 2 verze jinak A import.trace.yes / B import.trace.no, clipText 300/500, note import.trace.note + celé texty, have: foldText otázky a stejný subject → taken, validateRecord → skipped), takeTrace (jen osoby založené, state open, try/catch), fileNumber · src/core/text.ts clipText (grafémy, „…“) · src/core/import.ts (treeId !== tree.config.id, traceNote vynechá poznámku stopy, OWN_TAGS_READ _STROM_EDGE/_STROM_ISLAND) · src/commands/intake.ts (ui.intake.hypotheses, ui.intake.hypotheses.skipped, --json inputs[].hypotheses, hypothesesSkipped), help intake · assets/lang/cs.json import.trace.*, ui.intake.hypotheses* · test/cli/import-trace.test.ts · dirigent:spec/163 U2 · dirigent:prace/1203-vyzkum-163-u2, 1203-vyzkum-163-u2-opravy › Výsledek -->
+
 <a id="R11.4"></a>
 ## R11.4 Partia z aplikacji
 

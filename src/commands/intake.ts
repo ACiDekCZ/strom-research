@@ -277,7 +277,7 @@ register(
       const report: string[] = [];
       const added: Input[] = [];
       /** How each GEDCOM was read, where there is something to say (--json: on its input). */
-      const notes = new Map<string, DecodingNote & { candidates?: ImportResult["candidates"]; differs?: ImportResult["differs"]; notJoined?: ImportResult["notJoined"]; notTaken?: ImportResult["notTaken"]; hypotheses?: string[]; hypothesesSkipped?: ImportResult["hypothesesSkipped"] }>();
+      const notes = new Map<string, DecodingNote & { candidates?: ImportResult["candidates"]; differs?: ImportResult["differs"]; notJoined?: ImportResult["notJoined"]; notTaken?: ImportResult["notTaken"]; hypotheses?: string[]; hypothesesSkipped?: ImportResult["hypothesesSkipped"]; houses?: ImportResult["houses"] }>();
       /** What came for the task: the new inputs, and those the research had of the same content. */
       const handed: string[] = [];
       let skipped = 0;
@@ -353,6 +353,12 @@ register(
             if (skippedHyp?.length) {
               notes.set(input.id, { ...notes.get(input.id), hypothesesSkipped: skippedHyp });
               report.push(`  ${ui(tree.lang, "ui.intake.hypotheses.skipped", { list: `${skippedHyp.slice(0, 6).map((h) => h.id).join(", ")}${skippedHyp.length > 6 ? " …" : ""}` })}`);
+            }
+            // what the person said of the houses of their tree in the app (spec 170): written as theirs, and what could not be
+            const hs = imported.houses;
+            if (hs) {
+              notes.set(input.id, { ...notes.get(input.id), houses: hs });
+              report.push(`  ${ui(tree.lang, "ui.intake.houses", { n: hs.houses.length })}${hs.notWritten.length ? ui(tree.lang, "ui.intake.houses.notWritten", { list: `${hs.notWritten.slice(0, 6).map((h) => h.key).join(", ")}${hs.notWritten.length > 6 ? " …" : ""}` }) : ""}`);
             }
             // people the IDs of the program point at, not joined: for a person to decide (spec 066 K3.2)
             if (imported.candidates.length)

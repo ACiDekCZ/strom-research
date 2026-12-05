@@ -902,6 +902,18 @@ Pojmy aplikace a jejího spojení s výzkumem, v abecedním pořadí.
 
 - **Čísla:** [A3.2.2](cs/A3-evidence-in-the-app.md#A3.2.2), [R3.4.5](cs/R3-verification-and-citation.md#R3.4.5), S2.3.1
 
+<a id="search-the-tree"></a>
+### Hledat ve stromu…
+
+| Jazyk | Termín | Definice |
+|---|---|---|
+| cs | Hledat ve stromu… (app) · Výsledky hledání (panel) · Ve výzkumu (skupina) | Pole v liště, které hledá v celém stromu: osoby, domy, vyprávění, poznámky, svazky, prameny, materiály, hypotézy a rozpory, místa a seznamy; u stromu s výzkumem i ve výzkumu. |
+| en | Search the tree… (app) · Search results (panel) · In the research (group) | The field in the bar that searches the whole tree: people, houses, stories, notes, couples, sources, materials, hypotheses and conflicts, places and lists; for a tree with a research the research too. |
+| de | Im Stammbaum suchen… (app) · Suchergebnisse (Panel) · In der Forschung (Gruppe) | Das Feld in der Leiste, das im ganzen Stammbaum sucht: Personen, Häuser, Erzählungen, Notizen, Paare, Quellen, Materialien, Hypothesen und Widersprüche, Orte und Listen; bei einem Stammbaum mit Forschung auch in der Forschung. |
+| pl | Szukaj w drzewie… (app) · Wyniki wyszukiwania (panel) · W badaniach (grupa) | Pole na pasku narzędzi, które szuka w całym drzewie: osoby, domy, opowieści, notatki, związki, źródła, materiały, hipotezy i sprzeczności, miejsca i listy; przy drzewie z badaniem także w badaniu. |
+
+- **Čísla:** [A9.10](cs/A9-using-the-app.md#A9.10), A9.10.1, A9.10.2, S4.7, R1.13
+
 <a id="hypothesis"></a>
 ### Hypotéza
 
@@ -1705,7 +1717,7 @@ Pojmy aplikace a jejího spojení s výzkumem, v abecedním pořadí.
 | pl | Podarować rodowód… · Rodowód osoby · obdarowany | Część drzewa z perspektywy jednej osoby (obdarowanego) lub pary: jej przodkowie z partnerami, rodzeństwo przodków z rodzinami do wybranej głębokości, własni domownicy i potomkowie; bez przodków partnerów. Podarować rodowód robi z niej paczkę ZIP z listem przewodnim, aplikacją, stronami, księgą, wachlarzem i GEDCOM; Rodowód osoby to ten sam wycinek jako zakres eksportu i wybór dla księgi i stron. Dane drzewa się nie zmieniają. |
 
 - **Nepoužívat:** „export stromu osoby“ ani „nový strom“: dar strom nedělí ani nekopíruje (to je Rozdělit, [A14.4](cs/A14-trees-and-structure.md#A14.4)).
-- **Čísla:** [A7.9](cs/A7-book-pages-and-export.md#A7.9), A7.9.1, A7.9.2, A7.9.3, A7.9.4, A7.9.5, A7.9.6, A7.4.1, A7.3, S11.8
+- **Čísla:** [A7.9](cs/A7-book-pages-and-export.md#A7.9), A7.9.1, A7.9.2, A7.9.3, A7.9.4, A7.9.5, A7.9.6, A7.9.7, A7.4.1, A7.3, S11.8, S11.8.1, R11.3.1
 
 <a id="search-scope"></a>
 ### Rozsah hledání
@@ -2144,12 +2156,38 @@ Pojmy aplikace a jejího spojení s výzkumem, v abecedním pořadí.
 
 | Jazyk | Termín | Definice |
 |---|---|---|
-| cs | Výběr | Jedna pojmenovaná skupina osob, kterou má okno aplikace: rod, předci nebo potomci osoby, linie výzkumu, nebo seznam osob. Rodina, Potomci a Vějíř ji zvýrazní, Mapa a Tabulka ji mohou mít jako rozsah. Do dat stromu se neukládá. |
-| en | Selection | One named group of people a window of the app has: a family line, the ancestors or descendants of a person, a research line, or a list of people. Family, Descendants and the Fan highlight it, the Map and the Table can have it as their scope. It is not stored in the tree's data. |
-| de | Auswahl | Eine benannte Gruppe von Personen, die ein Fenster der App hat: eine Stammlinie, die Vorfahren oder Nachkommen einer Person, eine Forschungslinie oder eine Personenliste. Familie, Nachkommen und Fächer heben sie hervor, Karte und Tabelle können sie als Bereich haben. In den Daten des Stammbaums wird sie nicht gespeichert. |
-| pl | Wybór | Jedna nazwana grupa osób, którą ma okno aplikacji: ród, przodkowie lub potomkowie osoby, linia badania albo lista osób. Rodzina, Potomkowie i Wachlarz ją wyróżniają, Mapa i Tabela mogą mieć ją jako zakres. Nie zapisuje się w danych drzewa. |
+| cs | Výběr | Jedna pojmenovaná skupina osob, kterou má okno aplikace: rod, předci nebo potomci osoby, rodina osoby, linie výzkumu, nebo seznam osob. Rodina, Potomci a Vějíř ji zvýrazní, Mapa a Tabulka ji mohou mít jako rozsah. Do dat stromu se neukládá. |
+| en | Selection | One named group of people a window of the app has: a family line, the ancestors or descendants of a person, a person's family, a research line, or a list of people. Family, Descendants and the Fan highlight it, the Map and the Table can have it as their scope. It is not stored in the tree's data. |
+| de | Auswahl | Eine benannte Gruppe von Personen, die ein Fenster der App hat: eine Stammlinie, die Vorfahren oder Nachkommen einer Person, die Familie einer Person, eine Forschungslinie oder eine Personenliste. Familie, Nachkommen und Fächer heben sie hervor, Karte und Tabelle können sie als Bereich haben. In den Daten des Stammbaums wird sie nicht gespeichert. |
+| pl | Wybór | Jedna nazwana grupa osób, którą ma okno aplikacji: ród, przodkowie lub potomkowie osoby, rodzina osoby, linia badania albo lista osób. Rodzina, Potomkowie i Wachlarz ją wyróżniają, Mapa i Tabela mogą mieć ją jako zakres. Nie zapisuje się w danych drzewa. |
 
-- **Čísla:** [A6.6](cs/A6-views.md#A6.6), A6.6.1, A6.6.2, A6.6.3, A6.6.4, A6.5.7, A6.5.8, A6.7.19
+- **Čísla:** [A6.6](cs/A6-views.md#A6.6), A6.6.1, A6.6.2, A6.6.3, A6.6.4, A6.6.5, A6.5.7, A6.5.8, A6.7.19
+
+<a id="circle-of-kinship"></a>
+### Kruh příbuznosti
+
+| Jazyk | Termín | Definice |
+|---|---|---|
+| cs | Kruh příbuznosti · Kruh 1–4 · Celá pokrevní rodina | Míra, jak daleko sahá rodina osoby: generace ke společnému předkovi a od něj dolů, u boční linie o jednu méně. Kruh 1 je nejbližší rodina (rodiče, sourozenci, partneři, děti), kruh 4 sahá k bratrancům rodičů. Oddíl Rodina na časové ose, výběr Rodina osoby a pravidlo seznamu Rodina osoby. |
+| en | Circle of kinship · Circle 1–4 · All blood relatives | How far a person's family reaches: generations up to the common ancestor and down from it, one less on a side line. Circle 1 is the closest family (parents, siblings, partners, children), circle 4 reaches the parents' cousins. The Family section on the timeline, the selection Family of a person and the list rule Family of a person. |
+| de | Verwandtschaftskreis · Kreis 1–4 · Ganze Blutsverwandtschaft | Wie weit die Familie einer Person reicht: Generationen bis zum gemeinsamen Vorfahren und von ihm abwärts, bei einer Seitenlinie eine weniger. Kreis 1 ist die engste Familie (Eltern, Geschwister, Partner, Kinder), Kreis 4 reicht bis zu den Cousins der Eltern. Der Abschnitt Familie auf der Zeitleiste, die Auswahl Familie einer Person und die Listenregel Familie einer Person. |
+| pl | Krąg pokrewieństwa · Krąg 1–4 · Wszyscy krewni | Jak daleko sięga rodzina osoby: pokolenia do wspólnego przodka i od niego w dół, w linii bocznej o jedno mniej. Krąg 1 to najbliższa rodzina (rodzice, rodzeństwo, partnerzy, dzieci), krąg 4 sięga kuzynów rodziców. Sekcja Rodzina na osi czasu, wybór Rodzina osoby i reguła listy Rodzina osoby. |
+
+- **Genealogicky:** stupně příbuzenství (degrees of kinship); kruh není kanonický stupeň.
+- **Čísla:** [A6.3.5](cs/A6-views.md#A6.3.5), A6.3.6, A6.6.5, A11.2.6
+
+<a id="history-during-the-life"></a>
+### Dějiny za života
+
+| Jazyk | Termín | Definice |
+|---|---|---|
+| cs | Dějiny za života | Události dějin, které se osoby týkají: události míst, kde osoba žila, z let, kdy tam žila. Osoba bez místa s rokem má dějiny podle míst rodičů. |
+| en | History during the life | The historical events that concern a person: events of the places where the person lived, from the years the person lived there. A person with no place with a year has the history by the parents' places. |
+| de | Geschichte zu Lebzeiten | Die geschichtlichen Ereignisse, die eine Person betreffen: Ereignisse der Orte, an denen die Person lebte, aus den Jahren, in denen sie dort lebte. Eine Person ohne Ort mit Jahr hat die Geschichte nach den Orten der Eltern. |
+| pl | Historia za życia | Wydarzenia historyczne, które dotyczą osoby: wydarzenia miejsc, w których osoba żyła, z lat, gdy tam żyła. Osoba bez miejsca z rokiem ma historię według miejsc rodziców. |
+
+- **Genealogicky:** historický kontext (historical context) života předka.
+- **Čísla:** [A6.3.8](cs/A6-views.md#A6.3.8), A6.3.4, A7.4.2, A7.5.1, A7.6
 
 <a id="house-location-in-outputs"></a>
 ### Poloha domů ve výstupech

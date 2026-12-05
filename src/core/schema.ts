@@ -81,6 +81,7 @@ export const SCHEMAS: Partial<Record<RecordType, Record<string, Spec>>> = {
         sources: HOUSE_SOURCES,
         origin: S({ req: true, enum: HOUSE_ORIGINS }),
         confirmed: S({ max: 40 }),
+        confirmedPoint: { t: "any" },
       },
     },
     timeline: { t: "array", req: true, of: { ...HOUSE_ITEM, date: HOUSE_DATE, kind: S({ req: true, enum: HOUSE_EVENT_KINDS }), text: S({ req: true, max: 1000 }), certainty: S({ req: true, enum: HOUSE_CERTAINTIES }), sources: HOUSE_SOURCES, material: R("input") } },
@@ -113,6 +114,10 @@ export const SCHEMAS: Partial<Record<RecordType, Record<string, Spec>>> = {
     byUser: { t: "any" },
     // other records of the same house the person joined in the app (A…)
     same: { t: "strings" },
+    // the records the person said are not this house (A…), the point left out of outputs, the items shown all the same
+    notSameAs: { t: "strings" },
+    hideLocation: { t: "any" },
+    reveal: { t: "strings" },
     // the story of the house (spec 145 T4): validate.ts checkStory, its facts the house's items and E…
     story: { t: "any" },
   },

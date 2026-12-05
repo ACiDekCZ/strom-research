@@ -1827,3 +1827,45 @@ v terminálu výzkumu, i když to začne kliknutím v aplikaci.
   podmínka a její nastavení zůstávají v terminálu.
 
 <!-- zdroj: research:v1.25.2 src/core/links.ts (hlavička: nic se nezapíše bez slova člověka v terminálu) · src/core/live.ts (hlavička mostu) · app:v3.21.2 src/research-link.ts:66 · HEAD src/research-directions-write.ts · 3.28.0: app 9cf43b22 src/ui/queue-work-dialog.ts (aplikace nic nespouští, odkaz work) · spec 052 K6.2 (cesta terminál) -->
+
+<a id="S4.7"></a>
+## S4.7 Hledání ve výzkumu z aplikace
+
+Hledání ve stromu ([A9.10](A9-using-the-app.md#A9.10)) sahá přes most i do výzkumu stromu. Co výzkum najde a strom to
+nemá, ukáže skupina **Ve výzkumu** pod skupinami stromu; vyprávění a historie domu, který strom zná, přibudou
+do skupin **Vyprávění** a **Domy** s „· včetně výzkumu“.
+
+- **Kdy skupina je:** jen u stromu s výzkumem, jehož most právě odpovídá a umí hledat (výzkum 1.41.0 a novější),
+  a jen když dotaz hledá i jiné typy než osoby (slovo ze tří znaků, spojení v uvozovkách, číslo). Jinak skupina
+  chybí bez věty: v režimu prohlížení, v okně bez vlastního mostu a na zařízení v domácí síti
+  ([S5.8](S5-phone.md#S5.8)).
+- **Co se ukáže:**
+  - záznamy výzkumu po podskupinách v pořadí **Úkoly**, **Hledání**, **Vstupy a přepisy**, **Lekce**, **Sezení**,
+    pak ostatní (výzkumy, soubory záznamů, archivy) bez nadpisu; v seznamu pod polem po 3 v každé podskupině;
+  - u řádku číslo a název záznamu, pole a úryvek;
+  - záznamy, které má strom sám (osoby, rodiny, prameny, materiály, hypotézy, rozpory, místa), se z výzkumu nikdy
+    neukazují; najde je strom;
+  - řádek „V souborech výzkumu: 4 řádky › strom grep“, když text mají i soubory výzkumu (`inputs/`, `notes/`).
+- **Čekání:**
+  - výzkum se ptá 300 ms po posledním znaku; nový znak předchozí dotaz zruší;
+  - stav pod čipy: „Hledá se ve výzkumu…“, a když výzkum v čase neodpoví nebo odmítne, „Výzkum neodpověděl.“
+    se **Zkusit znovu**. Skupiny stromu na výzkum nečekají;
+  - první dotaz po spojení s mostem čeká nejvýš 15 s (výzkum si teprve staví rejstřík), další nejvýš 4 s;
+  - z každého typu přijde nejvýš 20 řádků pro seznam a 50 pro panel **Výsledky hledání**; dotaz má nejvýš 200
+    znaků.
+- **Kam vede klik:**
+  - vyprávění nebo historie domu, který strom zná: stránka domu v oddílu vyprávění nebo historie;
+  - úkol, který čeká na člověka: **Čeká na vyřízení** v **Přehledu výzkumu** ([S4.4](#S4.4));
+  - jiný úkol: **Ve Frontě ›** otevře hledání ve **Frontě** ([S4.2](#S4.2));
+  - ostatní záznamy: **Otevřít ve výzkumu** otevře terminál výzkumu se záznamem ([S4.5](#S4.5));
+  - řádek souborů: terminál výzkumu se `strom grep`.
+- **Ve výzkumu:**
+  - hledá jako `strom find` ([R1.13](R1-research-in-brief.md#R1.13)), ve vlastním vlákně: most mezitím dál
+    odpovídá; rejstřík záznamů drží pro poslední stav výzkumu a po změně přečte jen změněné záznamy;
+  - dotaz, na který aplikace už nečeká, se zastaví; vlákno skončí po 10 minutách bez dotazu;
+  - co se hledá, se nikam nezapisuje (ani do záznamu mostu);
+  - odvolané záznamy se nehledají; Archiv Stromu nedá sezení, lekce a úkoly; zaneprázdněný výzkum dotaz odmítne.
+- **Ovládání:** pole **Hledat ve stromu…** v liště; typ **Ve výzkumu** mezi čipy.
+- **Platí od:** aplikace 3.36.0, výzkum 1.41.0
+
+<!-- zdroj: app:cc8fc500 src/research-find.ts (FIND_TYPES, FIND_TIMEOUT_MS 4000, FIND_FIRST_TIMEOUT_MS 15000, FIND_DEBOUNCE_MS 300, FIND_LIMIT_LIST 20, FIND_LIMIT_PANEL 50, FIND_SUBS task/search/input/lesson/session/other, sortFindReply: TREE_TYPES a TREE_LETTERS nikdy, dům stromu story/timeline do Vyprávění a Domů) · src/ui/fulltext-research-ui.ts ftResearchBase (ne isBrowse, ne isBridgelessWindow, aktivní výzkum, researchBridgeUp, findFeature; zařízení v domácí síti ne), openFtResearchHit (dům → openHouse section story/timeline, úkol čekající → Čeká na vyřízení, úkol → Fronta, ostatní open&show, soubory open&grep) · src/fulltext/fulltext-research-rows.ts FT_RES_SUB_LIMIT 3, ftResNoteHtml (researchPending, researchFailed + busy.retry) · src/person-picker.ts renderFt (dotaz jen při ftQueryReady) · strings.ts search.ft.group.inres, res.*, inclResearch, researchPending, researchFailed, openInResearch, inQueue, files, busy.retry · research:f8f65d02, b38a5073, 7f516092 src/core/live.ts GET /find (q 1…200, limit 1…50 výchozí 20, bez odvolaných, archiv bez session/lesson/task, 503 research.busy, nezapisuje se, zařízení 403) · src/core/livefind.ts (vlastní vlákno, rejstřík pro commit, jen změněné záznamy, zastavené dotazy, FIND_IDLE_MS) · src/core/find.ts FIND_NOT_IN_ARCHIVE, matchQuery opts.live · CHANGELOG.cs.md výzkumu 1.41.0 „Aplikace hledá ve výzkumu“ · dirigent:spec/165 §7, U3 -->

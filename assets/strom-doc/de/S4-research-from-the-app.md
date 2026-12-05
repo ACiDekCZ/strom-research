@@ -2165,3 +2165,55 @@ immer im Terminal der Forschung bestätigt, auch wenn es mit einem Klick in der 
   ([R7.1.2](R7-when-the-agent-works.md#R7.1.2)); die Bedingung und ihre Einstellung bleiben im Terminal.
 
 <!-- zdroj: research:v1.25.2 src/core/links.ts (hlavička: nic se nezapíše bez slova člověka v terminálu) · src/core/live.ts (hlavička mostu) · app:v3.21.2 src/research-link.ts:66 · HEAD src/research-directions-write.ts · 3.28.0: app 9cf43b22 src/ui/queue-work-dialog.ts (aplikace nic nespouští, odkaz work) · spec 052 K6.2 (cesta terminál) -->
+
+<a id="S4.7"></a>
+## S4.7 Suche in der Forschung aus der App
+
+Die Suche im Stammbaum ([A9.10](A9-using-the-app.md#A9.10)) reicht über die Brücke auch in die Forschung des
+Stammbaums. Was die Forschung findet und der Stammbaum nicht hat, zeigt die Gruppe **In der Forschung** unter den
+Gruppen des Stammbaums; Erzählungen und Geschichte eines Hauses, das der Stammbaum kennt, kommen zu den Gruppen
+**Erzählungen** und **Häuser** mit „· mit der Forschung“.
+
+- **Wann es die Gruppe gibt:** nur bei einem Stammbaum mit Forschung, deren Brücke gerade antwortet und suchen kann
+  (Forschung 1.41.0 und neuer), und nur, wenn die Anfrage auch andere Typen als Personen sucht (ein Wort aus drei
+  Zeichen, eine Wortfolge in Anführungszeichen, eine Nummer). Sonst fehlt die Gruppe ohne Satz: im Ansichtsmodus, in
+  einem Fenster ohne eigene Brücke und auf einem Gerät im Heimnetz ([S5.8](S5-phone.md#S5.8)).
+- **Was erscheint:**
+  - Datensätze der Forschung in Untergruppen in der Reihenfolge **Aufgaben**, **Suchen**, **Eingänge und
+    Abschriften**, **Lektionen**, **Sitzungen**, dann die übrigen (Forschungen, Datensatzsammlungen, Archive) ohne
+    Überschrift; in der Liste unter dem Feld je 3 in jeder Untergruppe;
+  - eine Zeile hat Nummer und Titel des Datensatzes, das Feld und einen Ausschnitt;
+  - Datensätze, die der Stammbaum selbst hat (Personen, Familien, Quellen, Materialien, Hypothesen, Widersprüche,
+    Orte), erscheinen nie aus der Forschung; die findet der Stammbaum;
+  - die Zeile „In den Dateien der Forschung: 4 Zeilen › strom grep“, wenn auch die Dateien der Forschung (`inputs/`,
+    `notes/`) den Text haben.
+- **Warten:**
+  - die Forschung wird 300 ms nach dem letzten Zeichen gefragt; ein neues Zeichen bricht die vorige Anfrage ab;
+  - der Stand unter den Chips: „Es wird in der Forschung gesucht…“, und wenn die Forschung nicht rechtzeitig antwortet
+    oder ablehnt, „Die Forschung hat nicht geantwortet.“ mit **Erneut versuchen**. Die Gruppen des Stammbaums warten
+    nicht auf die Forschung;
+  - die erste Anfrage nach dem Verbinden mit der Brücke wartet höchstens 15 s (die Forschung baut erst ihren Index),
+    die weiteren höchstens 4 s;
+  - von jedem Typ kommen höchstens 20 Zeilen für die Liste und 50 für das Panel **Suchergebnisse**; eine Anfrage hat
+    höchstens 200 Zeichen.
+- **Wohin ein Klick führt:**
+  - Erzählung oder Geschichte eines Hauses, das der Stammbaum kennt: die Hausseite im Abschnitt der Erzählung oder
+    der Geschichte;
+  - eine Aufgabe, die auf den Menschen wartet: **Wartet auf Bearbeitung** in der **Forschungsübersicht**
+    ([S4.4](#S4.4));
+  - eine andere Aufgabe: **In der Warteschlange ›** öffnet die Suche in der **Warteschlange** ([S4.2](#S4.2));
+  - übrige Datensätze: **In der Forschung öffnen** öffnet das Terminal der Forschung mit dem Datensatz
+    ([S4.5](#S4.5));
+  - die Zeile der Dateien: das Terminal der Forschung mit `strom grep`.
+- **In der Forschung:**
+  - sie sucht wie `strom find` ([R1.13](R1-research-in-brief.md#R1.13)), in einem eigenen Thread: die Brücke
+    antwortet derweil weiter; den Index der Datensätze hält sie für den letzten Stand der Forschung und liest nach
+    einer Änderung nur die geänderten Datensätze;
+  - eine Anfrage, auf die die App nicht mehr wartet, hält an; der Thread endet nach 10 Minuten ohne Anfrage;
+  - was gesucht wird, wird nirgends geschrieben (auch nicht in das Protokoll der Brücke);
+  - zurückgezogene Datensätze werden nicht durchsucht; ein Strom-Archiv gibt keine Sitzungen, Lektionen und Aufgaben;
+    eine beschäftigte Forschung lehnt die Anfrage ab.
+- **Bedienung:** Feld **Im Stammbaum suchen…** in der Leiste; Typ **In der Forschung** unter den Chips.
+- **Gilt seit:** App 3.36.0, Forschung 1.41.0
+
+<!-- zdroj: app:cc8fc500 src/research-find.ts (FIND_TYPES, FIND_TIMEOUT_MS 4000, FIND_FIRST_TIMEOUT_MS 15000, FIND_DEBOUNCE_MS 300, FIND_LIMIT_LIST 20, FIND_LIMIT_PANEL 50, FIND_SUBS task/search/input/lesson/session/other, sortFindReply: TREE_TYPES a TREE_LETTERS nikdy, dům stromu story/timeline do Vyprávění a Domů) · src/ui/fulltext-research-ui.ts ftResearchBase (ne isBrowse, ne isBridgelessWindow, aktivní výzkum, researchBridgeUp, findFeature; zařízení v domácí síti ne), openFtResearchHit (dům → openHouse section story/timeline, úkol čekající → Čeká na vyřízení, úkol → Fronta, ostatní open&show, soubory open&grep) · src/fulltext/fulltext-research-rows.ts FT_RES_SUB_LIMIT 3, ftResNoteHtml (researchPending, researchFailed + busy.retry) · src/person-picker.ts renderFt (dotaz jen při ftQueryReady) · strings.ts search.ft.group.inres, res.*, inclResearch, researchPending, researchFailed, openInResearch, inQueue, files, busy.retry · research:f8f65d02, b38a5073, 7f516092 src/core/live.ts GET /find (q 1…200, limit 1…50 výchozí 20, bez odvolaných, archiv bez session/lesson/task, 503 research.busy, nezapisuje se, zařízení 403) · src/core/livefind.ts (vlastní vlákno, rejstřík pro commit, jen změněné záznamy, zastavené dotazy, FIND_IDLE_MS) · src/core/find.ts FIND_NOT_IN_ARCHIVE, matchQuery opts.live · CHANGELOG.cs.md výzkumu 1.41.0 „Aplikace hledá ve výzkumu“ · dirigent:spec/165 §7, U3 -->

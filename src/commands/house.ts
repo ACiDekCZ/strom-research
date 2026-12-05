@@ -27,6 +27,7 @@ import {
   type Place,
   type Task,
 } from "../core/model.ts";
+import { appHouseKey } from "../core/streets.ts";
 import { regionsOf, sourceChecklist } from "../core/housesources.ts";
 import {
   addHouse,
@@ -119,13 +120,18 @@ function showText(tree: Tree, row: HouseRow, v: Record<string, unknown>): string
   const by = (o: HouseOrigin) => (o === "research" ? "" : ` (${ui(lang, `ui.house.origin.${o}`)})`);
   const sure = (c: HouseCertainty | "probable") => ui(lang, `ui.house.certainty.${c}`);
   const part = (key: Parameters<typeof ui>[1], items: string[]) => (items.length ? [ui(lang, key), ...items.map((x) => `  ${x}`)].join("\n") : undefined);
-  const head = `${row.id ? `${row.id} ` : ""}${row.place.name} ${row.house}${row.name ? ` „${row.name}“` : ""} — ${stateWord(lang, row.state)}${row.task ? ` ${row.task}` : ""}${taskWords(tree, row)}`;
+  // who named it: the person (in the Strom app, by hand), an import — the research's own name says nothing more
+  const named = row.name && h?.name && (h.nameBy === "user" || h.nameBy === "import") ? ` (${ui(lang, `ui.house.nameBy.${h.nameBy}`)})` : "";
+  const head = `${row.id ? `${row.id} ` : ""}${row.place.name} ${row.house}${row.name ? ` „${row.name}“${named}` : ""} — ${stateWord(lang, row.state)}${row.task ? ` ${row.task}` : ""}${taskWords(tree, row)}`;
   const people = row.tree ? [...row.tree.persons].sort() : [];
   return lines(
     head,
     `${ui(lang, "ui.house.key")}: ${row.key}`,
     people.length ? `${ui(lang, "ui.house.persons")}: ${people.join(", ")}${row.years ? ` (${row.years.from === row.years.to ? row.years.from : `${row.years.from}–${row.years.to}`})` : ""}` : undefined,
     row.question ? `${ui(lang, "ui.house.question")}: ${row.question.id} ${row.question.text}` : undefined,
+    // the houses the person joined with this one, and those they told apart from it (the app's _SAME, _NOTSAME)
+    part("ui.house.same", ((v.same as { id: string; key: string }[] | undefined) ?? []).map((x) => `${x.id} ${x.key}`)),
+    part("ui.house.notSame", ((v.notSame as { id: string; key: string }[] | undefined) ?? []).map((x) => `${x.id} ${x.key}`)),
     part("ui.house.numbers", (h?.numbers ?? []).filter((n) => !n.notSame).map((n) => `${n.id} ${n.number}${span(n)} · ${sure(n.certainty)}${n.proposed ? ` · ${ui(lang, n.confirmed ? "ui.house.confirmed" : "ui.house.proposed")}` : ""}${n.text ? ` — ${n.text}` : ""}${src(n.sources)}${by(n.origin)}`)),
     h?.location
       ? part("ui.house.location", [`${h.location.lat}, ${h.location.lon} · ${h.location.how} · ${sure(h.location.certainty)}${h.location.confirmed ? ` · ${ui(lang, "ui.house.confirmed")} ${h.location.confirmed}` : ""}${src(h.location.sources)}${by(h.location.origin)}`])
@@ -577,6 +583,14 @@ register(
     ['strom house add number A0001 --number 9 --until 1850 --proposed --text "<the same family under no. 9 and no. 16>" --source S0001'],
     (ctx, tree, h, opts) => {
       const proposed = opts.proposed === true;
+      // a renumbering to a house the person said is another (their not-same, the app's _NOTSAME): never proposed again
+      if (proposed) {
+        const k = appHouseKey(text(opts.number, "number", 100));
+        const rec = tree.get<House>(h.id);
+        const apart = (rec?.notSameAs ?? []).map((x) => tree.get<House>(x)).find((o) => o && !o.retracted && appHouseKey(o.house) === k);
+        if (apart || rec?.numbers.some((n) => n.notSame && appHouseKey(n.number) === k))
+          throw new UsageError(`${h.id}: the person said no. ${String(opts.number)} is another house${apart ? ` (${apart.id})` : ""} — not proposed again`, { code: "house.body", hint: `strom house show ${h.id}` });
+      }
       const { id } = addHouseItem(tree, h.id, "numbers", {
         number: text(opts.number, "number", 100),
         ...span(opts),
