@@ -1266,12 +1266,23 @@ export const APP_READS_HOUSE_MORE_BETA: string | undefined = undefined;
 
 /** Does the Strom app of this version read its houses (`_HOUSE`) back from a GEDCOM file? `unknown`: an app of no version. */
 export function appReadsHouses(settings: Settings, version: string | undefined, unknown: boolean, gate: string | undefined = APP_READS_HOUSES, beta: string | undefined = APP_READS_HOUSES_BETA): boolean {
-  return appKnowsFamsOrder(settings, version, unknown, gate, beta);
+  return appFrom(settings, version, unknown, gate, beta);
+}
+
+/**
+ * The app of this version from a gate (and its beta for a beta or development copy); none set: no production app, every
+ * other copy. No defaults: a gate not set yet stays shut (appKnowsFamsOrder would take its own for undefined).
+ */
+function appFrom(settings: Settings, version: string | undefined, unknown: boolean, gate: string | undefined, beta: string | undefined): boolean {
+  const v = version?.trim();
+  if (!v || !isAppVersion(v)) return unknown;
+  if (anotherCopy(settings)) return !beta || compareVersions(v, beta) >= 0;
+  return !!gate && compareVersions(v, gate) >= 0;
 }
 
 /** Does the Strom app of this version read the lines of spec 170 in its `_HOUSE` (_NOTSAME, _LOC, _HIDE_LOC, _REVEAL)? */
 export function appReadsHouseMore(settings: Settings, version: string | undefined, gate: string | undefined = APP_READS_HOUSE_MORE, beta: string | undefined = APP_READS_HOUSE_MORE_BETA): boolean {
-  return appKnowsFamsOrder(settings, version, false, gate, beta);
+  return appFrom(settings, version, false, gate, beta);
 }
 
 /** Does the Strom app of this version show a house's story waiting for the person (the bridge's waiting, kind story with house)? */
