@@ -1422,6 +1422,11 @@ export interface HouseLocation {
   origin: HouseOrigin;
   /** The day the person confirmed the point (or put it there). */
   confirmed?: string;
+  /**
+   * The person confirmed in the Strom app a point the research no longer has (its `_HOUSE` `_LOC` `_HOW confirmed` at
+   * another point): taken as theirs (origin user) and given back as confirmed, never as put there. Optional.
+   */
+  confirmedPoint?: true;
 }
 
 export interface HouseEvent extends HouseItem {
@@ -1586,6 +1591,18 @@ export interface House extends BaseRecord {
    * by strom sync): the person's word, never the research's guess.
    */
   same?: string[];
+  /**
+   * Other records (A…) the person said are not this house (the Strom app's "another house", its `_HOUSE` `_NOTSAME`,
+   * read by strom sync and an import): never joined with it, no renumbering between them proposed. Optional.
+   */
+  notSameAs?: string[];
+  /** The person left the house's point out of the outputs (the Strom app's `_HIDE_LOC`): carried and given back. Optional. */
+  hideLocation?: true;
+  /**
+   * The items of the house's history of the 20th century the person shows in the outputs all the same (the Strom app's
+   * `_REVEAL`, its revealInOutputs): carried and given back as they came. Optional.
+   */
+  reveal?: string[];
   /**
    * A record of a municipality, not of a house (spec 030 part 2): the skeleton its houses are researched in — what was
    * gone through, what is only by hand or in a reading room, its maps — with no number. Never listed as a house.

@@ -63,6 +63,7 @@ import { humanTask } from "../cli/human.ts";
 import { parseYears } from "../core/years.ts";
 import { sourcesNamed, storySources } from "../core/storykeep.ts";
 import { deletedSource } from "../core/sourceretract.ts";
+import { writeHouses, type HouseOut } from "../core/housesync.ts";
 
 export const GED_PROFILES = ["standard", "strom"] as const;
 export type GedProfile = (typeof GED_PROFILES)[number];
@@ -173,6 +174,11 @@ export interface ExportOptions {
   noCouple?: boolean;
   /** The user's order of a person's marriages by hand (spec 152): `1 _STROM_FAMS_ORDER MANUAL` — the Strom file, an app that keeps it (APP_KNOWS_FAMS_ORDER). */
   marriageOrder?: boolean;
+  /**
+   * What the person said of the houses (spec 170 K1.1): `0 @Hn@ _HOUSE` records — the Strom file, an app that reads them
+   * (APP_READS_HOUSES); `more`: _NOTSAME, _LOC, _HIDE_LOC, _REVEAL too (APP_READS_HOUSE_MORE).
+   */
+  houses?: HouseOut;
   /** The Strom profile, an app that shows it (APP_SHOWS_FACT_STATUS): how sure each fact is as 2 _STROM_STATUS, not as a note. */
   factStatus?: boolean;
   /**
@@ -978,9 +984,10 @@ export function exportGedcom(tree: Tree, opts: ExportOptions = {}): ExportResult
 
   if (placeOf) placeRecordsOut();
 
-  // The houses (spec 030): no `0 @Hn@ _HOUSE` is written yet. strom sync reads the app's (core/housesync.ts: the
-  // name after the family, the numbers in time, two houses joined), but the app keeps them only from its data version
-  // 27 — written back here only behind a gate of that version of the app (core/stromapp.ts), never before.
+  // The houses (spec 030 U4b, spec 170 K1.1): what the person said of them given back as the app's `0 @Hn@ _HOUSE`
+  // (core/housesync.ts writeHouses) — to an app that reads them (APP_READS_HOUSES), the lines of spec 170 only to one
+  // that reads those (APP_READS_HOUSE_MORE); never in the file for other programs.
+  if (!strict && opts.houses) writeHouses(w, tree, { more: opts.houses.more, ...(opts.persons ? { persons: opts.persons } : {}), ...(opts.hidden ? { hidden: opts.hidden } : {}) });
 
   w.record("@U1@", "SUBM");
   w.line(1, "NAME", "Strom Research");

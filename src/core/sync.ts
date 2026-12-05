@@ -71,7 +71,7 @@ import { canonicalize } from "./json.ts";
 import { askShorterNote, shorterAsked, shorterWaiting, SHORTER_ORIGIN } from "./shorternote.ts";
 import { appIdBlocks, entryOf, idsAdded, joinIds, livePerson, matchByIds, personIndex, withoutIds, type AddedIds, type IdBlock } from "./originalids.ts";
 import { recordsBySha } from "./shaindex.ts";
-import { applyHouseChange, gedHouses, planHouses, undoHouseAdd, undoHouseEdit, type HouseChange, type SHouse } from "./housesync.ts";
+import { applyHouseChange, gedHouses, jsonHouses, planHouses, undoHouseAdd, undoHouseEdit, type HouseChange, type SHouse } from "./housesync.ts";
 
 // ── snapshots ────────────────────────────────────────────────────────────────
 
@@ -398,7 +398,7 @@ export interface Snapshot {
   media?: Map<string, SMediaFile>;
   /** Files whose data could not be read: said, never written (media.unreadable). */
   mediaUnreadable?: MediaUnreadable[];
-  /** The houses the Strom app keeps (`0 @Hn@ _HOUSE`, its data version 27; core/housesync.ts), by their xref. */
+  /** The houses the Strom app keeps (`0 @Hn@ _HOUSE`, its data version 27; its JSON's houses; core/housesync.ts), by their xref (the JSON's: key). */
   houses?: Map<string, SHouse>;
 }
 
@@ -1409,7 +1409,7 @@ interface AppPartnership {
 
 /** A tree of the Strom app (its JSON) as a snapshot. */
 export function readStromJson(data: unknown, lang = "en"): Snapshot {
-  const d = data as { version?: unknown; persons?: Record<string, AppPerson>; partnerships?: Record<string, AppPartnership>; places?: Record<string, { lat?: unknown; lon?: unknown }>; sources?: Record<string, AppSource>; research?: { id?: string; head?: string; transcripts?: string; sexU?: unknown; client?: { id?: unknown; name?: unknown } } };
+  const d = data as { version?: unknown; houses?: unknown; persons?: Record<string, AppPerson>; partnerships?: Record<string, AppPartnership>; places?: Record<string, { lat?: unknown; lon?: unknown }>; sources?: Record<string, AppSource>; research?: { id?: string; head?: string; transcripts?: string; sexU?: unknown; client?: { id?: unknown; name?: unknown } } };
   if (!d || typeof d !== "object" || !d.persons || typeof d.persons !== "object") throw new UsageError("not a family tree of the Strom app: no persons in it", { code: "tree.unreadable" });
   // the sex "unknown" is the user's (U01): a sex of its own from the app's data version 12 (its 3.10.0-beta.11), never
   // a guess of it; before it, only where the research's unknown stood beside the app's stand-in (research.sexU)
@@ -1702,7 +1702,9 @@ export function readStromJson(data: unknown, lang = "en"): Snapshot {
   const r = d.research;
   const transcripts = r?.transcripts === "evidence" ? "evidence" : "lead";
   const client = r?.client && typeof r.client === "object" ? appClient(r.client.id, r.client.name, (why) => problems.push(why)) : undefined;
-  return { format: "strom-json", ...(r?.id ? { treeId: r.id } : {}), ...(r?.head ? { head: r.head } : {}), ...(client ? { client } : {}), persons, families, places, sources, transcripts, ...(sexU ? { sexU: true as const } : {}), ...(fieldsKept ? { fieldsKept: true as const } : {}), ...(typeof d.version === "number" ? { dataVersion: d.version } : {}), problems };
+  // the houses the app keeps (StromData.houses, spec 170): the person's word of them, as its file's _HOUSE gives it
+  const houses = jsonHouses(d.houses);
+  return { format: "strom-json", ...(houses ? { houses } : {}), ...(r?.id ? { treeId: r.id } : {}), ...(r?.head ? { head: r.head } : {}), ...(client ? { client } : {}), persons, families, places, sources, transcripts, ...(sexU ? { sexU: true as const } : {}), ...(fieldsKept ? { fieldsKept: true as const } : {}), ...(typeof d.version === "number" ? { dataVersion: d.version } : {}), problems };
 }
 
 /**
@@ -3079,7 +3081,12 @@ export type ChangeKind =
   | "house.name"
   | "house.number"
   | "house.same"
-  | "house.town";
+  | "house.notSame"
+  | "house.location"
+  | "house.hideLocation"
+  | "house.reveal"
+  | "house.town"
+  | "house.unknown";
 
 /** A change of a file of the app's tree (media.*): which file of the send, the place it gets, what of it changes. */
 export interface MediaChange {
@@ -3219,7 +3226,7 @@ export interface Change {
    * (action user), or not, and why (report, code source.retract-skipped).
    */
   retractWhy?: RetractSkipped;
-  /** house.*: what the file says of a house (its `_HOUSE`, core/housesync.ts): a name, a number, two joined, a municipality unknown. */
+  /** house.*: what the file says of a house (its `_HOUSE` or JSON houses, core/housesync.ts): a name, a number, two joined or told apart, a point, its marks, a municipality or a house unknown. */
   house?: HouseChange;
 }
 
@@ -3253,6 +3260,7 @@ export type NotWrittenCode =
   | "source.retract-skipped"
   | "source.retracted"
   | "house.town"
+  | "house.unknown"
   | "report";
 
 export interface Plan {
@@ -4555,16 +4563,19 @@ function planned(
     const action = !here || (given && samePoint(given, here)) || mirror ? "set" : "pick";
     push({ kind: "place.coords", action, place: { ...p, ...(mine ? { id: mine.id } : {}), ...(here ? { was: here } : {}) } });
   }
-  // what the person said of a house in the app (its _HOUSE, core/housesync.ts): their name, a number the research lacks,
-  // two houses joined — never anything taken away; a house of a municipality the research has no place of only said
-  for (const h of planHouses(tree, incoming.houses))
+  // what the person said of a house in the app (its _HOUSE or JSON houses, core/housesync.ts): their name, a number the
+  // research lacks, two houses joined or told apart, their point, its marks — never anything taken away; a house of a
+  // municipality the research has no place of and nobody of the tree lived in, a house it does not know: only said
+  for (const h of planHouses(tree, incoming.houses)) {
+    const said = h.what === "town" || h.what === "unknown";
     push({
       kind: `house.${h.what}`,
-      action: h.what === "town" ? "report" : h.what === "name" ? "user" : "add",
-      ...(h.what === "town" ? { code: "house.town" as const } : {}),
-      text: h.name ?? h.number?.number ?? h.same?.key ?? h.town,
+      action: said ? "report" : h.what === "name" || h.what === "location" ? "user" : "add",
+      ...(said ? { code: h.what === "town" ? ("house.town" as const) : ("house.unknown" as const) } : {}),
+      text: h.name ?? h.number?.number ?? h.same?.key ?? (h.location ? `${h.location.lat} ${h.location.lon}` : undefined) ?? h.reveal?.join(", ") ?? (h.key || h.town),
       house: h,
     });
+  }
   // the bounds of a lineage the user set in the app: where the file says them (_STROM_LINES), against what the research
   // gave the app at _STROM_HEAD when it gave them (an app that keeps them: APP_READS_LINES) — else the file's are the truth
   if (incoming.lines) {
@@ -4840,7 +4851,7 @@ const changeKey = (c: Change) =>
     c.place ? [c.place.name, c.place.lat, c.place.lon] : "",
     (c.cites ?? []).map((x) => [x.source, x.page]),
     c.media ? [c.media.file, c.media.link?.type ?? "", c.media.link?.source ?? "", c.media.fields ?? []] : "",
-    c.house ? [c.house.key, c.house.name ?? "", c.house.number ? [c.house.number.number, c.house.number.from ?? "", c.house.number.to ?? ""] : "", c.house.same?.key ?? ""] : "",
+    c.house ? [c.house.key, c.house.name ?? "", c.house.number ? [c.house.number.number, c.house.number.from ?? "", c.house.number.to ?? ""] : "", c.house.same?.key ?? "", c.house.location ? [c.house.location.lat, c.house.location.lon, c.house.location.how] : "", c.house.reveal ?? ""] : "",
   ]);
 
 /**
@@ -7873,9 +7884,13 @@ export function applySync(
   for (const c of plan.changes.filter((x) => x.house && x.action !== "report" && taken(x))) {
     try {
       const r = applyHouseChange(tree, c.house!, person ? "user" : "research", reason);
+      for (const id of r.places) applied.push({ do: "place.add", id });
       for (const id of r.made) applied.push({ do: "house.add", id });
       for (const e of r.edits) applied.push({ do: "house.edit", id: e.id, before: e.before });
-      if (r.kept) kept(c, `the name of ${c.house!.id ?? c.house!.key} is the user's: changed by nobody but the user — tell the user`, { house: c.house!.id ?? c.house!.key });
+      if (r.kept)
+        kept(c, `the ${c.house!.what === "location" ? "point" : "name"} of ${c.house!.id ?? c.house!.key} is the user's: changed by nobody but the user — tell the user`, {
+          house: c.house!.id ?? c.house!.key,
+        });
     } catch (e) {
       if (!(e instanceof UsageError)) throw e;
       skipped.push({ n: c.n, kind: c.kind, why: e.message, ...(e.code ? { code: e.code } : {}), ...(e.params ? { params: e.params } : {}) });

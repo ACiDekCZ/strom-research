@@ -27,6 +27,7 @@ import {
   type Place,
   type Task,
 } from "../core/model.ts";
+import { appHouseKey } from "../core/streets.ts";
 import { regionsOf, sourceChecklist } from "../core/housesources.ts";
 import {
   addHouse,
@@ -577,6 +578,14 @@ register(
     ['strom house add number A0001 --number 9 --until 1850 --proposed --text "<the same family under no. 9 and no. 16>" --source S0001'],
     (ctx, tree, h, opts) => {
       const proposed = opts.proposed === true;
+      // a renumbering to a house the person said is another (their not-same, the app's _NOTSAME): never proposed again
+      if (proposed) {
+        const k = appHouseKey(text(opts.number, "number", 100));
+        const rec = tree.get<House>(h.id);
+        const apart = (rec?.notSameAs ?? []).map((x) => tree.get<House>(x)).find((o) => o && !o.retracted && appHouseKey(o.house) === k);
+        if (apart || rec?.numbers.some((n) => n.notSame && appHouseKey(n.number) === k))
+          throw new UsageError(`${h.id}: the person said no. ${String(opts.number)} is another house${apart ? ` (${apart.id})` : ""} — not proposed again`, { code: "house.body", hint: `strom house show ${h.id}` });
+      }
       const { id } = addHouseItem(tree, h.id, "numbers", {
         number: text(opts.number, "number", 100),
         ...span(opts),

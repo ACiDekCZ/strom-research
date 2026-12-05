@@ -1246,6 +1246,34 @@ export function appKnowsFamsOrder(settings: Settings, version: string | undefine
   return !!gate && compareVersions(v, gate) >= 0;
 }
 
+/**
+ * The first Strom app that reads its houses back from a GEDCOM file (spec 030 U4b; spec 170 K1.1): `0 @Hn@ _HOUSE` with
+ * PLAC, _NUM (+ DATE), NAME, _SAME, _STROM_KEY — the person's name of a house and the houses joined, given back by
+ * the research (core/housesync.ts writeHouses). Its 3.33.0 (beta 3.33.0-beta.3: the commit "Houses (030 U4b)"); an app
+ * of unknown version gets them (nothing lost: an older one leaves a record it does not know).
+ */
+export const APP_READS_HOUSES: string | undefined = "3.33.0";
+export const APP_READS_HOUSES_BETA: string | undefined = "3.33.0-beta.3";
+
+/**
+ * The first Strom app that reads the lines spec 170 adds to its `_HOUSE` (the app's ZADANI_VYZKUM_dum-house.md):
+ * _NOTSAME <key>, _LOC (LATI, LONG, _HOW manual|confirmed), _HIDE_LOC Y, _REVEAL <id>. None yet: set when that app is
+ * out (strom:je-venku-brany); the research reads them from any app now. Beta and development copies from
+ * APP_READS_HOUSE_MORE_BETA (undefined: today's).
+ */
+export const APP_READS_HOUSE_MORE: string | undefined = undefined;
+export const APP_READS_HOUSE_MORE_BETA: string | undefined = undefined;
+
+/** Does the Strom app of this version read its houses (`_HOUSE`) back from a GEDCOM file? `unknown`: an app of no version. */
+export function appReadsHouses(settings: Settings, version: string | undefined, unknown: boolean, gate: string | undefined = APP_READS_HOUSES, beta: string | undefined = APP_READS_HOUSES_BETA): boolean {
+  return appKnowsFamsOrder(settings, version, unknown, gate, beta);
+}
+
+/** Does the Strom app of this version read the lines of spec 170 in its `_HOUSE` (_NOTSAME, _LOC, _HIDE_LOC, _REVEAL)? */
+export function appReadsHouseMore(settings: Settings, version: string | undefined, gate: string | undefined = APP_READS_HOUSE_MORE, beta: string | undefined = APP_READS_HOUSE_MORE_BETA): boolean {
+  return appKnowsFamsOrder(settings, version, false, gate, beta);
+}
+
 /** Does the Strom app of this version show a house's story waiting for the person (the bridge's waiting, kind story with house)? */
 export function appShowsHouseStory(settings: Settings, version?: string, gate: string | undefined = APP_SHOWS_HOUSE_STORY, beta: string | undefined = APP_SHOWS_HOUSE_STORY_BETA): boolean {
   const v = version?.trim();
