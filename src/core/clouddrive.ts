@@ -1,5 +1,5 @@
 // Where the research lies, as strom doctor says it: on a network drive, or in a folder a cloud keeps (OneDrive,
-// iCloud, Dropbox…) — and on Windows how many of its files are kept only online. Found on Windows, a research on
+// iCloud, Dropbox…) — and on Windows and macOS how many of its files are kept only online. Found on Windows, a research on
 // OneDrive (Z:): five minutes before the menu showed — each file strom looks at is a call over the network, and one
 // kept only online is downloaded whole when it is opened. Only looked at, never opened: the attributes of a few files
 // say it (no file is downloaded for it), and nothing is changed — what to do is the person's.
@@ -7,7 +7,7 @@
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import type { Env } from "./paths.ts";
+import { inIcloudKept, type Env } from "./paths.ts";
 
 /** Windows' attributes of a file kept only online: opening (or reading) it downloads it first. */
 export const ONLINE_ONLY = {
@@ -17,6 +17,12 @@ export const ONLINE_ONLY = {
 } as const;
 
 const ONLINE_MASK = ONLINE_ONLY.OFFLINE | ONLINE_ONLY.RECALL_ON_OPEN | ONLINE_ONLY.RECALL_ON_DATA_ACCESS;
+
+/** macOS' flag of a file kept only in the cloud (SF_DATALESS, st_flags): reading it downloads it first (K067). */
+export const DATALESS = 0x40000000;
+
+/** The st_flags of the files given (those that could be read), or undefined: nothing could be asked. */
+export type FlagsReader = (files: string[]) => number[] | undefined;
 
 /** How many files are looked at: enough to tell, few enough for a slow drive. */
 export const SAMPLE = 120;
@@ -51,6 +57,9 @@ const CLOUDS: { name: string; seg: RegExp }[] = [
   { name: "Google Drive", seg: /^(?:google ?drive|googledrive-.*)$/iu },
 ];
 
+/** The clouds known by name. */
+export const CLOUD_NAMES = CLOUDS.map((c) => c.name);
+
 /** The cloud a path lies in, by the folders it names (the system's own OneDrive folders too), else undefined. */
 export function cloudOf(p: string, env: Env = {}): string | undefined {
   const norm = (x: string) => x.replace(/[\\/]+$/u, "").toLowerCase();
@@ -78,20 +87,39 @@ function uncOf(p: string): string | undefined {
  * Where a folder lies, when it is a network drive or a cloud's folder (else undefined): by its path, and on Windows by
  * what the system says of its drive and of the files given (their attributes only: nothing opened, nothing downloaded).
  */
-export function placeOf(dir: string, files: string[], env: Env, o: { platform?: NodeJS.Platform; read?: FactsReader } = {}): CloudPlace | undefined {
+export function placeOf(dir: string, files: string[], env: Env, o: PlaceOptions = {}): CloudPlace | undefined {
+  return lookedAt(dir, files, env, o).place;
+}
+
+export type PlaceOptions = { platform?: NodeJS.Platform; read?: FactsReader; flags?: FlagsReader };
+
+/** placeOf with what was looked at even when the folder lies on this computer (strom error: how many files kept only online). */
+export function lookedAt(dir: string, files: string[], env: Env, o: PlaceOptions = {}): { place?: CloudPlace; looked: number; online: number } {
+  const place = where(dir, files, env, o);
+  return { ...(place.place ? { place: place.place } : {}), looked: place.looked, online: place.online };
+}
+
+function where(dir: string, files: string[], env: Env, o: PlaceOptions): { place?: CloudPlace; looked: number; online: number } {
   const platform = o.platform ?? process.platform;
   const facts = platform === "win32" ? (o.read ?? windowsFacts)(dir, files, env) : undefined;
-  const looked = facts?.attrs.length ?? 0;
-  const online = facts?.attrs.filter((a) => a >= 0 && (a & ONLINE_MASK) !== 0).length ?? 0;
-  const cloud = cloudOf(dir, env) ?? (facts?.subst ? cloudOf(facts.subst, env) : undefined);
-  if (cloud) return { kind: "cloud", what: cloud, looked, online };
+  // on a Mac: the files' flags (those evicted to the cloud: dataless)
+  const flags = platform === "darwin" && files.length ? (o.flags ?? macFlags)(files) : undefined;
+  const looked = facts?.attrs.length ?? flags?.length ?? 0;
+  const online = facts
+    ? facts.attrs.filter((a) => a >= 0 && (a & ONLINE_MASK) !== 0).length
+    : (flags?.filter((f) => (f & DATALESS) !== 0).length ?? 0);
+  // ~/Documents and ~/Desktop name no cloud, yet iCloud keeps them when asked to (Desktop & Documents Folders)
+  const cloud =
+    cloudOf(dir, env) ?? (facts?.subst ? cloudOf(facts.subst, env) : undefined) ?? (inIcloudKept(dir, env, platform) ? "iCloud" : undefined);
+  const at = (place?: CloudPlace) => ({ ...(place ? { place } : {}), looked, online });
+  if (cloud) return at({ kind: "cloud", what: cloud, looked, online });
   const unc = platform === "win32" ? uncOf(dir) : undefined;
-  if (unc) return { kind: "network", what: unc, looked, online };
+  if (unc) return at({ kind: "network", what: unc, looked, online });
   const drive = /^[a-z]:/iu.exec(dir)?.[0]?.toUpperCase();
-  if (facts?.driveType?.toLowerCase() === "network") return { kind: "network", what: drive ?? dir, looked, online };
+  if (facts?.driveType?.toLowerCase() === "network") return at({ kind: "network", what: drive ?? dir, looked, online });
   // files kept only online in a folder no name told: a cloud all the same
-  if (online) return { kind: "cloud", what: drive ?? dir, looked, online };
-  return undefined;
+  if (online) return at({ kind: "cloud", what: drive ?? dir, looked, online });
+  return at();
 }
 
 /**
@@ -116,6 +144,25 @@ export function sampleFiles(dirs: string[], most = SAMPLE): string[] {
   };
   for (const d of dirs) walk(d, 0);
   return out;
+}
+
+/**
+ * The st_flags of files on a Mac, by the system's stat (one call; metadata only: an evicted file is not downloaded
+ * for it). A file it cannot read gives no line.
+ */
+export function macFlags(files: string[]): number[] | undefined {
+  const r = spawnSync("/usr/bin/stat", ["-f", "%Xf", "--", ...files], { encoding: "utf8", timeout: 20_000 });
+  if (r.error || r.stdout === undefined) return undefined;
+  return flagsOf(r.stdout);
+}
+
+/** stat's lines read: each a hexadecimal number. */
+export function flagsOf(out: string): number[] {
+  return out
+    .split(/\r?\n/u)
+    .map((l) => l.trim())
+    .filter((l) => /^[0-9a-f]+$/iu.test(l))
+    .map((l) => parseInt(l, 16));
 }
 
 /** Asked of Windows in one call: the drive's kind, the folder of a drive made by subst, each file's attributes. */

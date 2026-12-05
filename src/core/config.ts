@@ -515,7 +515,7 @@ export const OTHER_ENV: { env: string; description: string }[] = [
   { env: "STROM_TREE", description: "the tree to work on (a folder or a tree name)" },
   { env: "STROM_CONFIG_DIR", description: "where the user config and seal keys live" },
   { env: "STROM_NONINTERACTIVE", description: "1 = never ask, fail with needs-input instead" },
-  { env: "STROM_DOCUMENTS", description: "the Documents folder, where strom suggests its home (default: the system's)" },
+  { env: "STROM_DOCUMENTS", description: "the Documents folder, where strom suggests its home (default: the system's; on a Mac whose Documents iCloud keeps, the home folder instead)" },
   { env: "STROM_APP", description: "set by the Strom app when it starts strom (or an agent for it): strom then knows the app is there" },
 ];
 

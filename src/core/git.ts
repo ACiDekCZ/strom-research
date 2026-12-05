@@ -12,6 +12,7 @@ import { configDir, isolated, userHome } from "./paths.ts";
 import { installation } from "./self.ts";
 import { which } from "./which.ts";
 import { noteSpawn } from "./timing.ts";
+import { waitingOnGit } from "./gitwait.ts";
 import { gitRefusedWhere, gitRefusedWords, gitUnwritable, refusedCode, writeRefusal } from "./writable.ts";
 
 export interface GitResult {
@@ -32,6 +33,35 @@ const PROFILE = process.env.STROM_PROFILE === "1";
 
 /** How long a git that reads what strom gives it (commit-tree, cat-file --batch) may take: it never holds the tree's lock for good. */
 export const GIT_INPUT_TIMEOUT_MS = 5 * 60_000;
+
+/**
+ * How long a git that only reads (status, rev-parse, log…) may take: stopped then, and said (K067: a research in
+ * iCloud's Documents, its files evicted to the cloud — git status waited 15 to 47 minutes for them, nothing said).
+ * Nothing is lost by stopping one: it writes nothing (GIT_OPTIONAL_LOCKS=0) and holds no lock.
+ */
+export const GIT_READ_TIMEOUT_MS = 2 * 60_000;
+
+/** git's commands that only read: stopped past GIT_READ_TIMEOUT_MS. (fsck reads too, a long while on a big history: never stopped.) */
+const READS = new Set(["status", "rev-parse", "log", "diff", "show", "ls-tree", "ls-files", "cat-file", "rev-list", "merge-base", "count-objects", "check-ignore", "diff-tree", "for-each-ref", "show-ref", "--version", "version"]);
+
+/** The command of git's arguments: the first that is not an option of git itself (-c x=y, -C dir, --no-optional-locks). */
+function gitCommand(args: string[]): string | undefined {
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i]!;
+    if (a === "-c" || a === "-C") i++;
+    else if (a === "--version" || !a.startsWith("-")) return a;
+  }
+  return undefined;
+}
+
+/** How long a git may take: one given input, one that only reads, else as long as it takes (it writes: never cut). */
+function gitLimit(args: string[], input: string | undefined): { ms: number; reads: boolean } | undefined {
+  if (input !== undefined) return { ms: GIT_INPUT_TIMEOUT_MS, reads: false };
+  const cmd = gitCommand(args);
+  if (!cmd || !READS.has(cmd)) return undefined;
+  const test = Number(process.env.STROM_TEST_GIT_READ_MS);
+  return { ms: Number.isFinite(test) && test > 0 ? test : GIT_READ_TIMEOUT_MS, reads: true };
+}
 
 /**
  * What git reads on its stdin, given to it as a file — never written through a pipe: on macOS a spawnSync writing its
@@ -83,26 +113,51 @@ export function pathParts(paths: string[], room = ARGS_ROOM): string[][] {
 }
 
 /** A git that did not finish in time: stopped (SIGKILL by spawnSync), said. */
-function gitTimedOut(args: string[], error: Error | undefined): StromError | undefined {
+function gitTimedOut(args: string[], error: Error | undefined, cwd?: string, limit?: { ms: number; reads: boolean }): StromError | undefined {
   if ((error as NodeJS.ErrnoException | undefined)?.code !== "ETIMEDOUT") return undefined;
-  return new StromError(`git ${args[0]} did not finish within ${GIT_INPUT_TIMEOUT_MS / 60_000} minutes and was stopped`, {
+  const cmd = gitCommand(args) ?? args[0];
+  if (limit?.reads && cwd) return gitSlowError(cmd ?? "", cwd, limit.ms);
+  return new StromError(`git ${cmd} did not finish within ${GIT_INPUT_TIMEOUT_MS / 60_000} minutes and was stopped`, {
     hint: "strom doctor checks git; run the command again",
   });
+}
+
+/** How long, said: "2 minutes", "40 seconds". */
+const spanOf = (ms: number) => (ms >= 60_000 && ms % 60_000 === 0 ? `${ms / 60_000} minute${ms === 60_000 ? "" : "s"}` : `${Math.max(1, Math.round(ms / 1000))} seconds`);
+
+/**
+ * A git that only reads, stopped past its time: the folder is slow to read — most likely files kept only in a cloud
+ * (iCloud's Documents on a Mac, OneDrive) downloaded one by one, or a network drive (code git.slow, K067).
+ */
+export function gitSlowError(cmd: string, cwd: string, ms: number): StromError {
+  const time = spanOf(ms);
+  return new StromError(
+    `git ${cmd} did not finish within ${time} and was stopped: the research's folder is slow to read — most likely it lies in iCloud (Documents on a Mac) or another cloud, its files kept only online and downloaded one by one, or on a network drive`,
+    {
+      hint: "strom doctor   (says where the research lies and what to do: the folder kept downloaded, or the research moved to a disk of this computer with strom setup); nothing was changed — run the command again once the files are downloaded",
+      code: "git.slow",
+      params: { command: cmd, minutes: String(Math.max(1, Math.round(ms / 60_000))) },
+      details: { folder: cwd },
+    },
+  );
 }
 
 export function runGit(cwd: string, args: string[], input?: string, extraEnv: Record<string, string> = {}): GitResult {
   const t0 = PROFILE ? performance.now() : 0;
   noteSpawn();
+  const limit = gitLimit(args, input);
   const r = withStdin(input, (stdin) =>
-    spawnSync(gitProgram() ?? "git", args, {
-      cwd,
-      stdio: [stdin, "pipe", "pipe"],
-      encoding: "utf8",
-      env: { ...process.env, ...GIT_ENV, ...extraEnv },
-      maxBuffer: 256 * 1024 * 1024,
-      windowsHide: true,
-      ...(input !== undefined ? { timeout: GIT_INPUT_TIMEOUT_MS, killSignal: "SIGKILL" as const } : {}),
-    }),
+    waitingOnGit(() =>
+      spawnSync(gitProgram() ?? "git", args, {
+        cwd,
+        stdio: [stdin, "pipe", "pipe"],
+        encoding: "utf8",
+        env: { ...process.env, ...GIT_ENV, ...extraEnv },
+        maxBuffer: 256 * 1024 * 1024,
+        windowsHide: true,
+        ...(limit ? { timeout: limit.ms, killSignal: "SIGKILL" as const } : {}),
+      }),
+    ),
   );
   if (r.error) {
     const code = (r.error as NodeJS.ErrnoException).code;
@@ -117,7 +172,7 @@ export function runGit(cwd: string, args: string[], input?: string, extraEnv: Re
       // kept with it — under an agent that is what its sandbox is to let strom use (cli/main.ts)
       throw Object.assign(r.error, { gitFolder: where });
     }
-    throw gitTimedOut(args, r.error) ?? r.error;
+    throw gitTimedOut(args, r.error, cwd, limit) ?? r.error;
   }
   if (PROFILE) process.stderr.write(`[git ${(performance.now() - t0).toFixed(0)}ms] ${args.slice(0, 3).join(" ")}\n`);
   return { status: r.status ?? 1, stdout: r.stdout, stderr: r.stderr, ...(r.signal ? { signal: r.signal } : {}) };

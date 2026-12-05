@@ -45,7 +45,7 @@ import { verifyWaitsMore } from "../cli/human.ts";
 import { appDirsInUse, checked, installUpdate, oldVersions, isNewer, knownNewerVersion, lastChannelOf, latestRelease, newerNode, newerVersion, setInstallChannel, updateChannel, UpdateHeld, whatsNewUrl, type Channel, type Updated } from "../core/update.ts";
 import { privateCopies, writesPrivately } from "../core/packaged.ts";
 import { moveToTrash } from "../core/trash.ts";
-import { configDir, defaultHome, desktopDir, downloadsFolder, expandHome, isolated, noLinks, ownCommand, type Env } from "../core/paths.ts";
+import { configDir, defaultHome, desktopDir, downloadsFolder, expandHome, isolated, noLinks, ownCommand, userHome, type Env } from "../core/paths.ts";
 import { claudeConfigDir, claudeLoggedIn, claudeLoginCommand } from "../core/claudedir.ts";
 import { backupBefore, backupSaid, lastBackupLine } from "../cli/backups.ts";
 import { BACKUP_SAID_DAYS, lastBackup, type BackupRecord } from "../core/backup.ts";
@@ -443,7 +443,9 @@ function diagnoseInto(
       const where = ctx.display(home.value);
       const detail = place.kind === "network" ? t("ui.doc.place.network", { where, what: place.what }) : t("ui.doc.place.cloud", { where, what: place.what });
       const online = place.online ? ` · ${t("ui.doc.place.online", { looked: place.looked, online: place.online })}` : "";
-      add("place", "warn", detail + online, t(place.kind === "network" && !place.online ? "ui.doc.place.network.fix" : "ui.doc.place.cloud.fix"));
+      // (iCloud on a Mac: Finder's own words, and a folder outside it — K067)
+      const fix = place.kind === "network" && !place.online ? "ui.doc.place.network.fix" : place.what === "iCloud" ? "ui.doc.place.cloud.fix.icloud" : "ui.doc.place.cloud.fix";
+      add("place", "warn", detail + online, t(fix, { folder: ctx.display(path.join(userHome(ctx.env), "Strom")) }));
     }
     // the trees' folder and the trees known elsewhere that lie there — what the home's line said already left out
     const treeFolders = [...new Set([ctx.settings.trees()?.value, ...trees.map((k) => k.root)].filter((p): p is string => inProgram(p)))];
