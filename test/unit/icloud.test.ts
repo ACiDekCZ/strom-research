@@ -14,16 +14,24 @@ import { defaultHome, documentsInIcloud, icloudKept, inIcloudKept } from "../../
 import { placeArea } from "../../src/core/report.ts";
 import { sayGitWaiting, waitingOnGit } from "../../src/core/gitwait.ts";
 
-/** A Mac's home whose Documents iCloud keeps: iCloud Drive's own folder names them (a link, or the folder itself). */
-function macHome(t: TestContext, how: "link" | "folder" | "none" = "link", name = "Documents"): string {
+/**
+ * A Mac's home and its iCloud Drive: "link" — iCloud Drive's own folder is a link to the home's (Desktop & Documents
+ * Folders on); "moved" — the folder itself in iCloud Drive, the home's a link to it; "other" — a folder of that name in
+ * iCloud Drive beside the home's own (the option turned off, or made by hand); "none" — none there.
+ */
+function macHome(t: TestContext, how: "link" | "moved" | "other" | "none" = "link", name = "Documents"): string {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "strom icloud ěš "));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
-  fs.mkdirSync(path.join(home, "Documents"), { recursive: true });
-  fs.mkdirSync(path.join(home, "Desktop"), { recursive: true });
   const drive = path.join(home, "Library", "Mobile Documents", "com~apple~CloudDocs");
   fs.mkdirSync(drive, { recursive: true });
+  for (const own of ["Documents", "Desktop"]) {
+    if (how === "moved" && own === name) {
+      fs.mkdirSync(path.join(drive, own));
+      fs.symlinkSync(path.join(drive, own), path.join(home, own));
+    } else fs.mkdirSync(path.join(home, own));
+  }
   if (how === "link") fs.symlinkSync(path.join(home, name), path.join(drive, name));
-  else if (how === "folder") fs.mkdirSync(path.join(drive, name));
+  else if (how === "other") fs.mkdirSync(path.join(drive, name));
   return home;
 }
 
@@ -42,13 +50,39 @@ test("iCloud's Documents on a Mac: told by iCloud Drive's own folder (a link or 
   // not a Mac: nothing looked at
   assert.deepEqual(icloudKept(env, "linux"), []);
   assert.equal(documentsInIcloud(env, "linux"), false);
-  // the folder itself in iCloud Drive; the Desktop alone
-  const folder = macHome(t, "folder");
-  assert.equal(inIcloudKept(path.join(folder, "Documents", "Strom"), { HOME: folder }, "darwin"), true);
+  // the folder itself in iCloud Drive, the home's leading to it; the Desktop alone
+  const moved = macHome(t, "moved");
+  assert.deepEqual(icloudKept({ HOME: moved }, "darwin"), [path.join(moved, "Documents")]);
+  assert.equal(inIcloudKept(path.join(moved, "Documents", "Strom"), { HOME: moved }, "darwin"), true);
+  assert.equal(documentsInIcloud({ HOME: moved }, "darwin"), true);
   const desk = macHome(t, "link", "Desktop");
   assert.equal(inIcloudKept(path.join(desk, "Desktop", "Strom"), { HOME: desk }, "darwin"), true);
   assert.equal(documentsInIcloud({ HOME: desk }, "darwin"), false);
   assert.equal(documentsInIcloud({ HOME: macHome(t, "none") }, "darwin"), false);
+});
+
+test("a Documents folder in iCloud Drive that is another one than the home's (the option turned off, or made by hand): not iCloud's, nothing warned (K067)", { skip: process.platform === "win32" }, (t) => {
+  for (const name of ["Documents", "Desktop"]) {
+    const home = macHome(t, "other", name);
+    const env = { HOME: home };
+    assert.deepEqual(icloudKept(env, "darwin"), [], name);
+    assert.equal(inIcloudKept(path.join(home, name, "Strom", "Lhotákovi"), env, "darwin"), false, name);
+  }
+  const home = macHome(t, "other");
+  const env = { HOME: home };
+  assert.equal(documentsInIcloud(env, "darwin"), false);
+  assert.equal(defaultHome(env, "darwin"), path.join(home, "Documents", "Strom"));
+  const root = path.join(home, "Documents", "Strom", "trees", "Lhotákovi");
+  fs.mkdirSync(path.join(root, "data"), { recursive: true });
+  fs.writeFileSync(path.join(root, "data", "x.json"), "{}");
+  assert.equal(placeArea(root, env, { platform: "darwin", flags: () => [0] }).icloud, false);
+  // the same folder: a link of iCloud Drive's leading to the home's — iCloud's
+  fs.rmdirSync(path.join(home, "Library", "Mobile Documents", "com~apple~CloudDocs", "Documents"));
+  fs.symlinkSync(path.join(home, "Documents"), path.join(home, "Library", "Mobile Documents", "com~apple~CloudDocs", "Documents"));
+  assert.equal(documentsInIcloud(env, "darwin"), true);
+  // no iCloud Drive at all
+  fs.rmSync(path.join(home, "Library"), { recursive: true });
+  assert.deepEqual(icloudKept(env, "darwin"), []);
 });
 
 test("doctor's place: a research in iCloud's Documents warned as iCloud, with how many files of the sample are kept only in the cloud (dataless)", { skip: process.platform === "win32" }, (t) => {

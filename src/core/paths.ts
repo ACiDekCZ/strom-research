@@ -101,23 +101,35 @@ export function documentsDir(env: Env, platform: NodeJS.Platform = process.platf
 
 /**
  * The folders of the home iCloud keeps on a Mac ("Desktop & Documents Folders" in iCloud Drive): ~/Documents and
- * ~/Desktop, each when iCloud Drive's own folder names it (~/Library/Mobile Documents/com~apple~CloudDocs/Documents,
- * a link to it or the folder itself). Found on a Mac (K067): a research in ~/Documents kept by iCloud, its files and
- * .git evicted to the cloud ("Optimize Mac Storage") — each git status waited for them, minutes long, nothing said;
- * by its path ~/Documents names no cloud. Only looked at: nothing opened, nothing downloaded.
+ * ~/Desktop, each when it is the very folder iCloud Drive names (~/Library/Mobile Documents/com~apple~CloudDocs/Documents
+ * — a link to it or the folder itself, the same folder: the same device and inode), or when it leads into iCloud Drive.
+ * A folder of that name in iCloud Drive that is another one (left there when the option was turned off and macOS made
+ * new local Documents, or made by hand) is not: nothing of it is the home's. Found on a Mac (K067): a research in
+ * ~/Documents kept by iCloud, its files and .git evicted to the cloud ("Optimize Mac Storage") — each git status
+ * waited for them, minutes long, nothing said; by its path ~/Documents names no cloud. Only looked at: nothing
+ * opened, nothing downloaded.
  */
 export function icloudKept(env: Env, platform: NodeJS.Platform = process.platform): string[] {
   if (platform !== "darwin") return [];
   const home = userHome(env);
   const drive = path.join(home, "Library", "Mobile Documents", "com~apple~CloudDocs");
-  return ["Documents", "Desktop"].filter((name) => {
+  let driveReal: string | undefined;
+  try {
+    driveReal = fs.realpathSync(drive);
+  } catch {
+    return []; // no iCloud Drive: nothing it keeps
+  }
+  return ["Documents", "Desktop"].map((name) => path.join(home, name)).filter((own) => {
     try {
-      fs.lstatSync(path.join(drive, name));
-      return true;
+      const real = fs.realpathSync(own);
+      if (real === driveReal || real.startsWith(driveReal + path.sep)) return true; // leads into iCloud Drive
+      const a = fs.statSync(own, { bigint: true });
+      const b = fs.statSync(path.join(drive, path.basename(own)), { bigint: true }); // a link followed
+      return a.dev === b.dev && a.ino === b.ino;
     } catch {
       return false;
     }
-  }).map((name) => path.join(home, name));
+  });
 }
 
 /** A folder inside one iCloud keeps on a Mac (icloudKept): by its path, and by where its links lead. */
