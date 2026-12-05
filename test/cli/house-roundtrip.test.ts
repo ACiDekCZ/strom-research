@@ -112,6 +112,10 @@ test("the first takeover writes the person's houses, the file for the app gives 
   assert.equal(sixteen.place, places[0]!.id);
   for (const h of live(w)) assert.deepEqual(validateRecord(h), [], h.id);
   assert.equal(live(w).length, 2, "a house nobody said a word of has no record");
+  // the text of house show says who named it and what it is joined with, as its --json (finding 3 of 1205-170-dum)
+  const shownText = (await w.ok(["house", "show", sixteen.id], { env: { STROM_LANG: "en" } })).out;
+  assert.match(shownText, /„U Lhotáků“ \(named by the person\)/u, shownText);
+  assert.match(shownText, new RegExp(`^Joined by the person \\(the same house\\)\\n  ${nine.id} dolni lhota\\|9$`, "mu"), shownText);
 
   // the research names a house itself (an agent): never in the file for the app
   await w.ok(["place", "add", "Horní Lhota", "--kind", "village"]);
@@ -127,6 +131,9 @@ test("the first takeover writes the person's houses, the file for the app gives 
   assert.deepEqual(lines(recs[0]!), ["1 PLAC Dolní Lhota", "1 _NUM čp. 16", "2 DATE FROM 1890 TO 1910", "1 NAME U Lhotáků", "1 _SAME @H2@", "1 _STROM_KEY dolni lhota|16"]);
   assert.deepEqual(lines(recs[1]!), ["1 PLAC Dolní Lhota", "1 _NUM čp. 9", "2 DATE FROM 1820 TO 1848", "1 _STROM_KEY dolni lhota|9"]);
   assert.doesNotMatch(text, /Na Návsi/u, "the research's own name stays the research's");
+  // _SAME a pointer on the raw line, as the app writes it — never the text "@@H2@@" (finding 2 of 1205-170-dum)
+  assert.match(text, /^1 _SAME @H2@$/mu);
+  assert.doesNotMatch(text, /@@H\d+@@/u);
   // read back by the research: nothing to change
   const back = path.join(w.dir, "back.ged");
   fs.writeFileSync(back, text);
@@ -190,6 +197,9 @@ test("the lines of spec 170: told apart, the person's point, left out, shown —
   const r = (await w.ok(["sync", file, "--apply", "--json"], PERSON)).json;
   const sixteen = byNumber(w, "16")!;
   const nine = byNumber(w, "9")!;
+  const apartText = (await w.ok(["house", "show", sixteen.id], { env: { STROM_LANG: "en" } })).out;
+  assert.match(apartText, new RegExp(`^Told apart by the person \\(another house\\)\\n  ${nine.id} dolni lhota\\|9$`, "mu"), apartText);
+  assert.doesNotMatch(apartText, /Joined by the person/u, apartText);
   assert.deepEqual({ same: sixteen.same, notSameAs: sixteen.notSameAs }, { same: undefined, notSameAs: [nine.id] });
   assert.deepEqual({ same: nine.same, notSameAs: nine.notSameAs }, { same: undefined, notSameAs: [sixteen.id] });
   const l = sixteen.location!;

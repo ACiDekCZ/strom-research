@@ -30,8 +30,8 @@
 // numbers from the registers, its point: the bridge's GET /houses gives those). The lines of spec 170 only to an app
 // that reads them (APP_READS_HOUSE_MORE).
 
-import { children, val, type GedNode } from "../gedcom/parse.ts";
-import type { GedWriter } from "../gedcom/lines.ts";
+import { children, parseGedcomText, val, type GedNode } from "../gedcom/parse.ts";
+import { GedWriter } from "../gedcom/lines.ts";
 import type { House, HouseLocation, HouseNumber, Place } from "./model.ts";
 import { addHouse, houseIndex, houseRows, keyOfHouse, recordOf, type HouseIndex, type HouseRow } from "./houses.ts";
 import { appHouseKey, houseRowKey, withoutPrepositions } from "./streets.ts";
@@ -246,12 +246,66 @@ export const personsPoint = (l: HouseLocation | undefined): l is HouseLocation =
 
 const samePoint = (a: { lat: number; lon: number }, b: { lat: number; lon: number }): boolean => Math.abs(a.lat - b.lat) < 1e-7 && Math.abs(a.lon - b.lon) < 1e-7;
 
-/** What the file's houses change in the research: never anything taken away. */
-export function planHouses(tree: Tree, houses: Map<string, SHouse> | undefined): HouseChange[] {
+/**
+ * The houses the research gave the app (what the file for it says of them, all of spec 170's lines): the state a copy of
+ * the app stands on (its _STROM_HEAD), so a window that changed nothing of a house never sets back what another changed.
+ */
+export function givenHouses(tree: Tree): Map<string, SHouse> | undefined {
+  // no record of a house (most researches): nothing given, no rows of the tree's facts read
+  if (!tree.list<House>("house").some((h) => !h.retracted && !h.town)) return undefined;
+  const w = new GedWriter();
+  if (!writeHouses(w, tree, { more: true })) return undefined;
+  return gedHouses(parseGedcomText([...w.lines, "0 TRLR", ""].join("\n")).records);
+}
+
+/** A house of the copy the app was given, by the key the research knows it by now: what of it the person has not changed since. */
+interface Given {
+  name?: string;
+  numbers: Set<string>;
+  same: Set<string>;
+  notSame: Set<string>;
+  loc?: SHouse["loc"];
+  hideLoc: boolean;
+  reveal: Set<string>;
+}
+
+/**
+ * What the file's houses change in the research: never anything taken away. `given`: the houses of the states the copy
+ * of the app stands on (what the research gave it at its _STROM_HEAD, the send it is a copy of) — what the file says of
+ * a house as one of them had it is no edit of the person's (three states, as a person's facts): the research's since
+ * stands, never set back by a window that changed nothing of the house.
+ */
+export function planHouses(tree: Tree, houses: Map<string, SHouse> | undefined, given: (Map<string, SHouse> | undefined)[] = []): HouseChange[] {
   if (!houses?.size) return [];
   const index = houseIndex(tree);
   const rows = houseRows(tree, { index });
   const out: HouseChange[] = [];
+  const before = new Map<string, Given[]>();
+  for (const one of given) {
+    if (!one?.size) continue;
+    const state = new Map<string, Given>();
+    const keyOf = new Map<string, string>();
+    for (const g of one.values()) {
+      const r = resolve(tree, g, index, rows);
+      if (r) keyOf.set(g.xref, r.key);
+    }
+    for (const g of one.values()) {
+      const k = keyOf.get(g.xref);
+      if (!k) continue;
+      state.set(k, {
+        ...(g.name ? { name: g.name } : {}),
+        numbers: new Set(g.numbers.map((n) => `${appHouseKey(n.number)}|${n.from ?? ""}|${n.to ?? ""}`)),
+        same: new Set(g.same.map((x) => keyOf.get(x)).filter((x): x is string => !!x)),
+        notSame: new Set(g.notSame),
+        ...(g.loc ? { loc: g.loc } : {}),
+        hideLoc: !!g.hideLoc,
+        reveal: new Set(g.reveal),
+      });
+    }
+    // a join is of both houses
+    for (const [k, b] of state) for (const o of b.same) state.get(o)?.same.add(k);
+    for (const [k, b] of state) before.set(k, [...(before.get(k) ?? []), b]);
+  }
   const known = new Map<string, Resolved | undefined>();
   const of = (xref: string): Resolved | undefined => {
     if (!known.has(xref)) {
@@ -274,17 +328,20 @@ export function planHouses(tree: Tree, houses: Map<string, SHouse> | undefined):
     }
     const rec = live(r);
     const base = { key: r.key, town: h.town || r.row?.tree?.town || r.row?.place.name || "", house: r.house, ...(r.place ? { place: r.place.id } : {}), ...(rec ? { id: rec.id } : {}) };
-    if (h.name && h.name !== clean(rec?.name)) out.push({ ...base, what: "name", name: h.name, was: rec?.name ?? "" });
+    // the house as the app was given it: what the file says of it as it was then is not the person's edit
+    const was = before.get(r.key) ?? [];
+    if (h.name && h.name !== clean(rec?.name) && !was.some((b) => b.name === h.name)) out.push({ ...base, what: "name", name: h.name, was: rec?.name ?? "" });
     const added = new Set<string>();
     for (const n of h.numbers) {
       const k = appHouseKey(n.number);
+      if (was.some((b) => b.numbers.has(`${k}|${n.from ?? ""}|${n.to ?? ""}`))) continue;
       if (added.has(k) || hasNumber(rec, r.house, n)) continue;
       added.add(k);
       out.push({ ...base, what: "number", number: n });
     }
     for (const x of h.same) {
       const o = of(x);
-      if (!o || o.key === r.key) continue;
+      if (!o || o.key === r.key || was.some((b) => b.same.has(o.key))) continue;
       const pair = [r.key, o.key].sort().join("\n");
       if (joined.has(pair)) continue;
       joined.add(pair);
@@ -300,7 +357,7 @@ export function planHouses(tree: Tree, houses: Map<string, SHouse> | undefined):
         out.push({ ...base, what: "unknown", same: { key: k, house: k.slice(k.indexOf("|") + 1) } });
         continue;
       }
-      if (row.key === r.key) continue;
+      if (row.key === r.key || was.some((b) => b.notSame.has(row.key)) || before.get(row.key)?.some((b) => b.notSame.has(r.key))) continue;
       const pair = [r.key, row.key].sort().join("\n");
       if (apart.has(pair)) continue;
       apart.add(pair);
@@ -311,12 +368,12 @@ export function planHouses(tree: Tree, houses: Map<string, SHouse> | undefined):
       if (said && !together && !proposed) continue;
       out.push({ ...base, what: "notSame", same: { key: row.key, house: row.house, ...(other ? { id: other.id } : {}) } });
     }
-    if (h.loc) {
+    if (h.loc && !was.some((b) => b.loc && samePoint(b.loc, h.loc!) && b.loc.how === h.loc!.how)) {
       const l = rec?.location;
       if (!(personsPoint(l) && l.confirmed && samePoint(l, h.loc) && pointHow(l) === h.loc.how)) out.push({ ...base, what: "location", location: h.loc });
     }
-    if (h.hideLoc && !rec?.hideLocation) out.push({ ...base, what: "hideLocation" });
-    const reveal = h.reveal.filter((id) => !rec?.reveal?.includes(id));
+    if (h.hideLoc && !rec?.hideLocation && !was.some((b) => b.hideLoc)) out.push({ ...base, what: "hideLocation" });
+    const reveal = h.reveal.filter((id) => !rec?.reveal?.includes(id) && !was.some((b) => b.reveal.has(id)));
     if (reveal.length) out.push({ ...base, what: "reveal", reveal });
   }
   return out;

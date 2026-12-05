@@ -71,7 +71,7 @@ import { canonicalize } from "./json.ts";
 import { askShorterNote, shorterAsked, shorterWaiting, SHORTER_ORIGIN } from "./shorternote.ts";
 import { appIdBlocks, entryOf, idsAdded, joinIds, livePerson, matchByIds, personIndex, withoutIds, type AddedIds, type IdBlock } from "./originalids.ts";
 import { recordsBySha } from "./shaindex.ts";
-import { applyHouseChange, gedHouses, jsonHouses, planHouses, undoHouseAdd, undoHouseEdit, type HouseChange, type SHouse } from "./housesync.ts";
+import { applyHouseChange, gedHouses, givenHouses, jsonHouses, planHouses, undoHouseAdd, undoHouseEdit, type HouseChange, type SHouse } from "./housesync.ts";
 
 // ── snapshots ────────────────────────────────────────────────────────────────
 
@@ -1797,11 +1797,15 @@ function withoutNow(n: Name): Name {
 export function snapshotOfTree(tree: Tree): Snapshot {
   // a couple's residence as RESI, its value in its note — as the Strom app is given it (an older app's event of that name
   // reads as RESI either way; without it the value was lost here and came back as the user's note, 1130)
-  return readGedcom(exportGedcom(tree, { for: "strom", ids: true, titles: true, sourceFields: true, mainCitations: true, marriageOrder: true, coupleResi: true }).text);
+  const snap = readGedcom(exportGedcom(tree, { for: "strom", ids: true, titles: true, sourceFields: true, mainCitations: true, marriageOrder: true, coupleResi: true }).text);
+  // what the person's word on the houses was (their _HOUSE as the app is given them): a copy of the app that changed
+  // nothing of a house never sets back what another window or device changed since (core/housesync.ts planHouses)
+  const houses = givenHouses(tree);
+  return houses ? { ...snap, houses } : snap;
 }
 
-/** The folders of data/ the export for the app reads (inputs: which sources are a sync's, never given to the app). */
-const EXPORTED = ["persons", "families", "sources", "repositories", "places", "recordsets", "inputs"];
+/** The folders of data/ the export for the app reads (inputs: which sources are a sync's, never given to the app; houses: the person's word on them). */
+const EXPORTED = ["persons", "families", "sources", "repositories", "places", "recordsets", "inputs", "houses"];
 
 /** The research at a commit, as it was given the app — undefined when the history does not have it. */
 export function snapshotAt(tree: Tree, head: string): Snapshot | undefined {
@@ -4566,7 +4570,10 @@ function planned(
   // what the person said of a house in the app (its _HOUSE or JSON houses, core/housesync.ts): their name, a number the
   // research lacks, two houses joined or told apart, their point, its marks — never anything taken away; a house of a
   // municipality the research has no place of and nobody of the tree lived in, a house it does not know: only said
-  for (const h of planHouses(tree, incoming.houses)) {
+  // against what the copy stands on and, when other sends of its tree of the app wrote since (another window), what it
+  // was given at its _STROM_HEAD too: a house it has as it was given is no edit, what those sends wrote of it stands
+  const housesGiven = incoming.houses?.size ? [base?.houses, ...(base && incoming.head && after && !since ? [snapshotAt(tree, incoming.head)?.houses] : [])] : [];
+  for (const h of planHouses(tree, incoming.houses, housesGiven)) {
     const said = h.what === "town" || h.what === "unknown";
     push({
       kind: `house.${h.what}`,
