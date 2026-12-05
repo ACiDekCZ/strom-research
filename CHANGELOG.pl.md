@@ -5,6 +5,17 @@
 Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia instalacji są na
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases) (po angielsku).
 
+## 1.42.0
+
+- **Domy z aplikacji Strom:** `strom intake` drzewa z aplikacji Strom (GEDCOM lub JSON) przejmuje domy przypisane tam
+  osobom jako dane od osoby; `strom sync` je zachowuje i oddaje – także z domami połączonymi w jeden i rozróżnionymi,
+  punktem osoby na mapie i ukrytym położeniem. Przenumerowanie na dom rozróżniony nie jest ponownie proponowane.
+- **Dwa okna aplikacji:** `strom sync` porównuje, co aplikacja mówi o domu, z kopią, którą otrzymała: okno, które w domu
+  nic nie zmieniło, nigdy nie cofa tego, co osoba zmieniła w innym. `strom house show` mówi, kto nazwał dom (osoba,
+  import), jakie domy są z nim połączone, a jakie od niego rozróżnione.
+- **Tylko to, co aplikacja czyta:** nowe dane domu (rozróżnienie, punkt na mapie, ukryte położenie) aplikacja Strom
+  dostaje dopiero od swojej wersji, która je czyta; do tego czasu plik dla aplikacji niesie domy jak dotąd.
+
 ## 1.41.0
 
 *4.12.2026 · współpracuje z aplikacją Strom 3.36.0.*

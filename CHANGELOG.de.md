@@ -5,6 +5,20 @@
 Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Installationszeilen stehen bei
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases) (auf Englisch).
 
+## 1.42.0
+
+- **Häuser aus der Strom-App:** `strom intake` eines Stammbaums der Strom-App (GEDCOM oder JSON) übernimmt die dort den
+  Personen gegebenen Häuser als Angaben der Person; `strom sync` behält sie und gibt sie zurück – auch mit zu einem
+  verbundenen und voneinander unterschiedenen Häusern, dem Punkt der Person auf der Karte und verborgener Lage. Eine
+  Umnummerierung auf ein unterschiedenes Haus wird nicht erneut vorgeschlagen.
+- **Zwei Fenster der App:** `strom sync` wägt, was die App über ein Haus sagt, gegen die übergebene Kopie ab: ein
+  Fenster, das an einem Haus nichts geändert hat, setzt nie zurück, was die Person in einem anderen geändert hat. `strom
+  house show` sagt, wer das Haus benannt hat (die Person, ein Import), welche Häuser mit ihm verbunden und welche von
+  ihm unterschieden sind.
+- **Nur, was die App liest:** die neuen Angaben eines Hauses (unterschieden, Punkt auf der Karte, verborgene Lage)
+  bekommt die Strom-App erst ab ihrer Version, die sie liest; bis dahin trägt die Datei für die App die Häuser wie
+  bisher.
+
 ## 1.41.0
 
 *4.12.2026 · gehört zur Strom-App 3.36.0.*
