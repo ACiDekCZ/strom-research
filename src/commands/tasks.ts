@@ -45,6 +45,10 @@ import { receivedPending } from "../core/sync.ts";
 import { clipNote, inboxFolderFor, parseImageList, transcriptNote } from "../core/media.ts";
 import { handedImages, inboxState, inboxWaitOf, registeredImages } from "../core/inboxwait.ts";
 import { actsAsArchive } from "../core/state.ts";
+import { addInstruction, INSTRUCTION_MAX, INSTRUCTION_MOST_FILES, isInstruction } from "../core/instruction.ts";
+import { taskChanges, type TaskChanges } from "../core/taskchanges.ts";
+import { applyTaskUndo, planTaskUndo } from "../core/taskundo.ts";
+import { anyoneAtWork } from "../core/workers.ts";
 import { conflictsToDecide } from "../core/conflicts.ts";
 import { assertNotHeld, claimTask, othersAtWork, tookOverLine } from "../core/session.ts";
 import { isAgent } from "../core/which.ts";
@@ -875,8 +879,11 @@ register(
       "queue.offLine says (occasional by default: now and then one, the rest after the lines' work; a branch's own choice:\n" +
       "strom offline set), unless it names a hypothesis or conflict of a line (--about H…),\n" +
       "would join people to the tree, or says how it helps a line: --helps (an ancestor's sibling as a godparent or\n" +
-      "witness, the same house, a surname for an ancestor — not the sibling's own family for its own sake).",
-    args: [{ name: "what", description: 'what to find, one line: "Baptism of Jan Novák (~1905)"', required: true }],
+      "witness, the same house, a surname for an ancestor — not the sibling's own family for its own sake).\n" +
+      "The person's own instruction (--instruction, --material I…): their words as the task, the files it is about —\n" +
+      "right after the task at work in the queue (a later one after an earlier one), worked by the agent only adding\n" +
+      "to the research; its changes undone as a whole by the person: strom task undo T…. Not inside an agent's session.",
+    args: [{ name: "what", description: 'what to find, one line: "Baptism of Jan Novák (~1905)" — with --instruction: the instruction\'s words', required: true }],
     options: [
       { name: "level", type: "string", value: "<level>", description: TASK_LEVELS.join(", ") },
       { name: "where", type: "string", multiple: true, value: "<B…|text>", description: "record set ID or a precise description (repeatable)" },
@@ -889,12 +896,16 @@ register(
       { name: "note", type: "string", value: "<text>", description: "short note" },
       { name: "anyway", type: "boolean", description: "add it although an open task of the same person and level reads the same (it is really other work)" },
       { name: "census", type: "string", value: "<year>[:<house>]", description: "a census task (one household, year, house): only while census is on; off: strom census propose" },
+      { name: "instruction", type: "boolean", description: `the person's own instruction (up to ${INSTRUCTION_MAX} characters): the words are the task — first in the queue, worked only adding; no --level, --where, --why, --done-when` },
+      { name: "material", type: "string", multiple: true, value: "<I…>", description: `a file of the material the instruction is about (repeatable, at most ${INSTRUCTION_MOST_FILES}; implies --instruction)` },
     ],
     examples: [
       'strom task add "Křest Jana Nováka (~1905)" --level link --where B0001 --why "potvrdí otce Josefa" --done-when "zápis nalezen, nebo ročníky 1903-1907 prohledány celé" --about P0001 --priority 4',
+      'strom task add "Zpracovat kresbu rodokmenu, doplnit osoby do stromu" --material I0003',
     ],
     run(ctx: Context, { args, opts }) {
       const tree = ctx.tree();
+      if (opts.instruction === true || listOpt(opts.material).length) return addInstructionTask(ctx, tree, args[0]!, listOpt(opts.material), opts);
       refuseInHistorySession(tree, currentSession(tree, ctx.env, ctx.refs), "strom task add");
       const census = censusOrigin(ctx, tree, opts.census);
       const missing = [!opts.level && "--level", !listOpt(opts.where).length && "--where", !opts.why && "--why", !opts["done-when"] && "--done-when"].filter(Boolean);
@@ -1368,9 +1379,11 @@ register(
       const t = requireRecord<Task>(tree, args[0]!, "task");
       const note = t.state === "waiting" ? requestNote(tree, t) : undefined;
       const audit = auditOf(tree, t, { shared: ctx.settings.shared()?.value });
+      // the person's instruction (spec 173): its words, files, state and the overview of what it changed
+      const changes = isInstruction(t) ? taskChanges(tree, t) : undefined;
       return {
-        text: lines(taskDetail(tree, t), auditShown(tree, t, audit)),
-        data: { task: t, ...waitState(tree, t), ...(t.state === "waiting" && t.wait ? { wait: t.wait } : {}), ...(note ? { note } : {}), ...(audit.findings.length || audit.fixed ? { audit: auditData(audit) } : {}) },
+        text: lines(taskDetail(tree, t), changes ? instructionShown(tree, t, changes) : undefined, auditShown(tree, t, audit)),
+        data: { task: t, ...waitState(tree, t), ...(t.state === "waiting" && t.wait ? { wait: t.wait } : {}), ...(note ? { note } : {}), ...(audit.findings.length || audit.fixed ? { audit: auditData(audit) } : {}), ...(changes ? { changes } : {}) },
       };
     },
   },
@@ -2083,3 +2096,80 @@ function getSaid(r: BookRow): string {
   const why = r.whole && !r.whole.have ? " (the whole book at once not there for the user: strom task books whole " + r.whole.host + ")" : "";
   return `image by image${r.need ? `, the images ${r.need}` : ""}${why}`;
 }
+
+/** strom task add --instruction: the person's instruction as a task at the front of the queue (core/instruction.ts). */
+function addInstructionTask(ctx: Context, tree: Tree, text: string, materials: string[], opts: Record<string, unknown>) {
+  const other = ["level", "where", "why", "done-when", "about", "census", "helps", "priority", "research", "anyway"].filter((k) => opts[k] !== undefined && opts[k] !== false && !(Array.isArray(opts[k]) && !(opts[k] as unknown[]).length));
+  if (other.length)
+    throw new UsageError(`an instruction is the person's words alone: no ${other.map((k) => `--${k}`).join(", ")}`, { hint: 'strom task add "<the instruction>" --instruction [--material I…]', code: "task.instruction", params: { max: String(INSTRUCTION_MAX) } });
+  const t = addInstruction(tree, { text, materials, from: ctx.env.STROM_FOR_APP === "1" ? "app" : "cli" });
+  const queue = rankedQueue(tree);
+  const at = queue.findIndex((r) => r.task.id === t.id);
+  const working = anyoneAtWork(tree.root);
+  return {
+    text: lines(
+      written(tree),
+      `${t.id}: the person's instruction, ${at >= 0 ? `place ${at + 1} in the queue` : "in the queue"}${t.instruction!.materials.length ? ` · files ${t.instruction!.materials.join(", ")}` : ""}`,
+      working ? "· an agent is at work now: it takes the instruction once its task at hand is done" : "· nobody is at work now: the next session takes it first (strom run)",
+    ),
+    data: { task: t, pos: at >= 0 ? at + 1 : null, working },
+  };
+}
+
+/** The instruction of a task, its state and what it changed, for strom task show. */
+function instructionShown(tree: Tree, t: Task, c: TaskChanges): string {
+  const i = t.instruction!;
+  const g = c.groups;
+  const count = (n: number | undefined, word: string) => (n ? `${n} ${word}` : "");
+  return lines(
+    `instruction (${i.from === "app" ? "the Strom app" : "a terminal"}, ${i.at.slice(0, 10)}):`,
+    ...i.text.split("\n").map((l) => `  > ${l}`),
+    i.materials.length ? `files: ${i.materials.join(", ")}` : undefined,
+    t.undone ? `undone ${t.undone.at.slice(0, 10)}: ${t.undone.back} back, ${t.undone.out} retracted, ${t.undone.tasks} task(s) dropped — the way back: strom history back ${t.undone.head.slice(0, 8)}` : undefined,
+    c.sessions.length
+      ? `changes (${c.sessions.join(", ")}): ${[count(g.persons?.filter((p) => p.added).length, "people added"), count(g.facts?.length, "facts"), count(g.families?.filter((f) => f.added).length, "families added"), count(g.sources?.filter((x) => x.added).length, "sources"), count(g.conflicts?.length, "conflicts"), count(g.hypotheses?.length, "hypotheses"), count(g.tasks?.length, "tasks")].filter(Boolean).join(", ") || "nothing yet"}`
+      : "changes: none yet (no session worked it)",
+    ...c.text.slice(0, 30).map((l) => `  ${l}`),
+    c.text.length > 30 ? `  … ${c.text.length - 30} more (strom task show ${t.id} --json)` : undefined,
+    c.summary ? `close: ${c.summary}` : undefined,
+    !t.undone && c.sessions.length && t.state !== "doing" ? `undo them as a whole (the person's): strom task undo ${t.id}` : undefined,
+  );
+}
+
+register({
+  path: ["task", "undo"],
+  summary: "Undo the changes of a task of the person's instruction as a whole (a preview without --yes)",
+  group: "tasks",
+  person: "Undoing what an instruction changed is the person's own: the Strom app, or this command in their own terminal — never an agent",
+  tree: true,
+  writes: true,
+  description:
+    "Each record the task's sessions wrote goes back to what it was before; what it added is retracted (nothing\n" +
+    "deleted), its tasks nobody began are dropped — one change of the history; the way back: strom history back <head>.\n" +
+    "Refused as a whole when anything built on its changes since (another session, the person, a send of the Strom app\n" +
+    "changed the same records, or names what it added): each such change said, nothing undone.",
+  args: [{ name: "task", description: "the task of the instruction (T…)", required: true }],
+  options: [{ name: "yes", type: "boolean", description: "undo now (without it: what would be undone, and what holds it)" }],
+  examples: ["strom task undo T0012", "strom task undo T0012 --yes"],
+  run(ctx: Context, { args, opts }) {
+    const tree = ctx.tree();
+    const t = requireRecord<Task>(tree, args[0]!, "task");
+    if (!opts.yes) {
+      const plan = planTaskUndo(tree, t);
+      const head = plan.can
+        ? `undo ${t.id}: ${plan.counts.back} record(s) back as they were, ${plan.counts.out} it added retracted, ${plan.counts.tasks} task(s) of it dropped → strom task undo ${t.id} --yes`
+        : plan.reasonCode === "task.undo.blocked"
+          ? `${t.id} is not undone: ${plan.blocked.length} change(s) since built on it`
+          : `${t.id} is not undone (${plan.reasonCode})`;
+      return {
+        text: lines(head, ...plan.blocked.slice(0, 20).map((b) => `  ${b.id} ${b.what}${b.by.session ? ` — ${b.by.session}${b.by.task ? ` (${b.by.task})` : ""}` : b.by.send ? " — a send of the Strom app" : b.by.user ? " — the person" : ""}${b.at ? ` ${b.at.slice(0, 16).replace("T", " ")}` : ""}`)),
+        data: { preview: plan },
+      };
+    }
+    const done = tree.withTreeLock(() => applyTaskUndo(tree, requireRecord<Task>(tree, t.id, "task"), ctx.env.STROM_FOR_APP === "1" ? { givenIn: "app" } : {}));
+    return {
+      text: lines(written(tree), `${t.id} undone: ${done.plan.counts.back} back, ${done.plan.counts.out} retracted, ${done.plan.counts.tasks} task(s) dropped — the way back: strom history back ${done.backup.head.slice(0, 8)}`),
+      data: { undone: done.plan.counts, records: done.plan.records, backup: done.backup },
+    };
+  },
+});

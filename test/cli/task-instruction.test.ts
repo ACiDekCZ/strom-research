@@ -1,0 +1,278 @@
+// The person's own instruction as a task (spec 173): their words and the files of the material it is about, first in the
+// queue right after the task at work (a later one after an earlier one); the agent reads it as data and only adds (the
+// research's records keep what they had); what its sessions changed is listed per task, and undone as a whole by the
+// person alone — refused whole when anything built on it since, said what and by whom. Made-up names only (Lhoták, Lhota).
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import http from "node:http";
+import path from "node:path";
+import { World, hasGit } from "../helpers.ts";
+import { Tree } from "../../src/core/tree.ts";
+import { rankedQueue } from "../../src/commands/tasks.ts";
+import { changeLines } from "../../src/core/changelog.ts";
+import { deviceAllows } from "../../src/core/device-allow.ts";
+import type { Person, Task } from "../../src/core/model.ts";
+
+const opts = { skip: !hasGit, timeout: 240_000 };
+const bridgeOpts = { skip: !hasGit || process.platform === "win32", timeout: 240_000 };
+const APP = "https://beta.stromapp.info";
+const AGENT = { CLAUDECODE: "1", CLAUDE_CODE_SESSION_ID: "lhotak-pokyn" };
+
+/** Václav Lhoták (P1, born 1890 in Lhota), a task of the research's own (T1), two files of the material (I1, I2). */
+async function setUp(): Promise<World> {
+  const w = new World();
+  await w.withTree("Lhotákovi");
+  await w.ok(["lang", "cs"]);
+  await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M", "--born", "1890"]);
+  await w.ok(["task", "add", "Křest Václava Lhotáka", "--level", "locate", "--where", "matriky Lhoty", "--why", "otec", "--done-when", "zápis nalezen", "--about", "P1"]);
+  const box = path.join(w.dir, "kresba z Лготы");
+  fs.mkdirSync(box);
+  for (const n of ["rodokmen.txt", "dopis.txt"]) fs.writeFileSync(path.join(box, n), `Kresba rodokmenu z Lhoty: ${n}\n`);
+  await w.ok(["intake", path.join(box, "rodokmen.txt"), path.join(box, "dopis.txt")]);
+  return w;
+}
+
+const queue = (w: World) => rankedQueue(Tree.open(w.cwd, w.env)).map((r) => r.task.id);
+const task = (w: World, id: string) => Tree.open(w.cwd, w.env).get<Task>(id)!;
+const person = (w: World, id: string) => Tree.open(w.cwd, w.env).get<Person>(id)!;
+
+test("an instruction: refused without words, over its length, with a file not of the material, with the fields of a research task; first in the queue, a later one after an earlier one", opts, async () => {
+  const w = await setUp();
+  try {
+    assert.notEqual((await w.run(["task", "add", "   ", "--instruction"])).code, 0, "no words");
+    const long = await w.run(["task", "add", "ž".repeat(2001), "--instruction", "--json"]);
+    assert.notEqual(long.code, 0);
+    assert.match(long.out + long.err, /2000/u);
+    const bad = await w.run(["task", "add", "Zpracovat", "--material", "I0001", "--material", "I0099", "--material", "P1", "--json"]);
+    assert.notEqual(bad.code, 0);
+    assert.match(bad.out + bad.err, /I0099, P1/u, "every file that is none named");
+    assert.match((await w.run(["task", "add", "Zpracovat", "--instruction", "--level", "link"])).err, /--level/u);
+
+    // decomposed input stored whole (NFC); the first line is the task's what
+    const words = "Zpracovat kresbu rodokmenu z Lhoty,\ndoplnit osoby do stromu.".normalize("NFD");
+    const a = (await w.ok(["task", "add", words, "--material", "I0001", "--json"])).json;
+    const ta = a.task as Task;
+    assert.equal(ta.instruction!.text, words.normalize("NFC"));
+    assert.equal(ta.what, "Zpracovat kresbu rodokmenu z Lhoty,");
+    assert.deepEqual(ta.instruction!.materials, ["I0001"]);
+    assert.equal(ta.instruction!.from, "cli");
+    assert.equal(ta.level, "intake");
+    assert.equal(a.pos, 1, "first in the queue");
+    const b = (await w.ok(["task", "add", "Projít dopis z Лготы", "--instruction", "--material", "I0002", "--json"])).json.task as Task;
+    const c = (await w.ok(["task", "add", "Přepsat poznámky k Lhotákům", "--instruction", "--json"])).json.task as Task;
+    assert.equal(c.level, "locate", "no file: what to find");
+    const q = queue(w);
+    assert.deepEqual(q.slice(0, 3), [ta.id, b.id, c.id], "the instructions first, in the order given");
+    assert.ok(q.indexOf("T0001") > 2, "the research's own task after them");
+
+    // the task at work stays first: an instruction comes right after it
+    await w.ok(["session", "start", "T0001"], { env: AGENT });
+    assert.deepEqual(queue(w).slice(0, 2), ["T0001", ta.id]);
+    // inside an agent's session the instruction is not the agent's to give
+    const inside = await w.run(["task", "add", "Další pokyn", "--instruction", "--json"], { env: AGENT });
+    assert.notEqual(inside.code, 0);
+    assert.match(inside.out + inside.err, /the person's own/u);
+    await w.ok(["session", "close", "--done", "hotovo", "--next", "nic"], { env: AGENT });
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("an instruction worked: the brief says it as data, the agent only adds, the overview lists what it changed, the person undoes it whole (twice: no), an agent never", opts, async () => {
+  const w = await setUp();
+  try {
+    const t = (await w.ok(["task", "add", "Zpracovat kresbu rodokmenu, doplnit osoby do stromu", "--material", "I0001", "--json"])).json.task as Task;
+    const born = person(w, "P0001").events.find((e) => e.kind === "BIRT")!;
+    const brief = (await w.ok(["session", "start", t.id], { env: AGENT })).out;
+    assert.match(brief, /## The person's instruction/u);
+    assert.match(brief, /> Zpracovat kresbu rodokmenu, doplnit osoby do stromu/u);
+    assert.match(brief, /I0001/u);
+
+    // only adds: a fact of the research's person not changed, a name not taken off — refused, nothing written
+    const edit = await w.run(["event", "edit", born.id, "--date", "1891", "--reason", "kresba", "--json"], { env: AGENT });
+    assert.notEqual(edit.code, 0);
+    assert.match(edit.out + edit.err, /only adds/u);
+    assert.equal(person(w, "P0001").events.find((e) => e.id === born.id)!.date, "1890");
+    // what it adds: a name of the research's person, a new person (its own to change)
+    await w.ok(["name", "add", "P0001", "Wenzel /Lhottak/"], { env: AGENT });
+    const anna = (await w.ok(["person", "add", "Anna /Lhotáková/", "--sex", "F", "--born", "1918", "--json"], { env: AGENT })).json.person.id as string;
+    await w.ok(["person", "edit", anna, "--sex", "U", "--reason", "kresba pohlaví neukazuje"], { env: AGENT });
+    await w.ok(["session", "close", "--done", "Kresba zpracována: přidána jedna osoba a jedno jméno Lhotáka", "--next", "nic"], { env: AGENT });
+
+    const show = (await w.ok(["task", "show", t.id, "--json"])).json;
+    const groups = show.changes.groups;
+    assert.deepEqual(groups.persons.map((p: { id: string; added: boolean }) => [p.id, p.added]).sort(), [[anna, true], ["P0001", false]].sort());
+    assert.equal(show.changes.summary, "Kresba zpracována: přidána jedna osoba a jedno jméno Lhotáka");
+    assert.ok(show.changes.commits.length >= 1);
+    assert.match((await w.ok(["task", "show", t.id])).out, /strom task undo/u);
+
+    // an agent never undoes it
+    assert.notEqual((await w.run(["task", "undo", t.id, "--yes"], { env: AGENT })).code, 0);
+    // the preview writes nothing
+    const p = (await w.ok(["task", "undo", t.id, "--json"])).json.preview;
+    assert.equal(p.can, true);
+    // the name of the research's person back, the file of the material as before it was worked, the person it added out
+    assert.deepEqual(p.records.map((r: { id: string; how: string }) => `${r.id} ${r.how}`).sort(), ["I0001 back", `${anna} out`, "P0001 back"].sort());
+    assert.deepEqual(p.counts, { back: 2, out: 1, tasks: 0 });
+    assert.equal(person(w, "P0001").names.length, 2, "nothing written by a preview");
+
+    const done = (await w.ok(["task", "undo", t.id, "--yes", "--json"])).json;
+    assert.deepEqual(done.undone, { back: 2, out: 1, tasks: 0 });
+    assert.match(done.backup.head, /^[0-9a-f]{40}$/u);
+    assert.equal(person(w, "P0001").names.length, 1, "the name of the drawing gone back");
+    assert.ok(person(w, anna).retracted, "the person it added retracted, not deleted");
+    assert.equal(task(w, t.id).undone!.out, 1);
+    const twice = await w.run(["task", "undo", t.id, "--yes", "--json"]);
+    assert.notEqual(twice.code, 0);
+    assert.match(twice.out + twice.err, /undone already/u);
+    // the diary says it in the research's language
+    const tree = Tree.open(w.cwd, w.env);
+    const said = changeLines(tree, tree.readOps().filter((o) => o.op === "task.undo"), "", "cs").map((l) => l.text);
+    assert.equal(said.length, 1);
+    assert.match(said[0]!, /^Změny úkolu vráceny: /u);
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("an undo refused whole when the person built on the instruction's work since: said what, by whom; nothing undone", opts, async () => {
+  const w = await setUp();
+  try {
+    const t = (await w.ok(["task", "add", "Doplnit osoby z kresby", "--material", "I0001", "--json"])).json.task as Task;
+    await w.ok(["session", "start", t.id], { env: AGENT });
+    const anna = (await w.ok(["person", "add", "Anna /Lhotáková/", "--sex", "F", "--json"], { env: AGENT })).json.person.id as string;
+    await w.ok(["session", "close", "--done", "Anna přidána", "--next", "nic"], { env: AGENT });
+    // the person adds a fact to her, and a family naming her
+    await w.ok(["event", "add", anna, "BIRT", "--date", "1918", "--place", "Lhota"]);
+    await w.ok(["family", "add", "--partner", "P1", "--child", anna]);
+    const p = (await w.ok(["task", "undo", t.id, "--json"])).json.preview;
+    assert.equal(p.can, false);
+    assert.equal(p.reasonCode, "task.undo.blocked");
+    const ids = p.blocked.map((b: { id: string }) => b.id);
+    assert.ok(ids.includes(anna), JSON.stringify(p.blocked));
+    assert.ok(ids.some((id: string) => /^F\d+$/u.test(id)), "the family naming her");
+    assert.ok(p.blocked.every((b: { by: { user?: boolean } }) => b.by.user));
+    const yes = await w.run(["task", "undo", t.id, "--yes", "--json"]);
+    assert.notEqual(yes.code, 0);
+    assert.match(yes.out + yes.err, /built on/u);
+    assert.ok(!person(w, anna).retracted, "nothing undone");
+    assert.equal(task(w, t.id).undone, undefined);
+    // a task of the research is no instruction: nothing undone as a whole
+    assert.notEqual((await w.run(["task", "undo", "T0001"])).code, 0);
+  } finally {
+    w.cleanup();
+  }
+});
+
+const ask = (url: string, method = "GET", body?: unknown): Promise<{ status: number; body: any }> =>
+  new Promise((resolve, reject) => {
+    const req = http.request(url, { agent: false, method, headers: { Origin: APP, ...(body !== undefined ? { "Content-Type": "text/plain; charset=utf-8" } : {}) } }, (res) => {
+      let text = "";
+      res.setEncoding("utf8");
+      res.on("data", (d) => (text += d));
+      res.on("end", () => {
+        let parsed: any = text;
+        try {
+          parsed = JSON.parse(text);
+        } catch {
+          // not JSON
+        }
+        resolve({ status: res.statusCode ?? 0, body: parsed });
+      });
+    });
+    req.on("error", reject);
+    req.end(body === undefined ? undefined : typeof body === "string" ? body : JSON.stringify(body));
+  });
+
+test("bridge: POST /tasks gives the person's instruction (features task.instruction, task.undo), refusals in the research's language; the list, one, the queue and the material show it; what it changed; the undo previewed and done on the computer, a device reads only", bridgeOpts, async () => {
+  const w = await setUp();
+  try {
+    const info = (await w.ok(["live", "start", "--json"])).json as { url: string };
+    const status = (await ask(`${info.url}/status?app=3.37.0`)).body;
+    assert.ok(status.features.includes("task.instruction") && status.features.includes("task.undo"));
+    const url = `${info.url}/tasks`;
+
+    // refused, said in the research's language (cs), impersonal
+    const body = await ask(url, "POST", "{}");
+    assert.equal(body.status, 400);
+    assert.equal(body.body.code, "task.body");
+    const empty = await ask(url, "POST", { instruction: "  " });
+    assert.equal(empty.status, 400);
+    assert.equal(empty.body.code, "task.instruction");
+    assert.equal(empty.body.text, "Pokyn potřebuje text, nejvýš 2000 znaků.");
+    const none = await ask(url, "POST", { instruction: "Zpracovat", materials: ["I0099"] });
+    assert.equal(none.status, 400);
+    assert.equal(none.body.code, "task.material");
+    assert.equal(none.body.params.ids, "I0099");
+    assert.match(none.body.text, /^Není soubor materiálu \(nebo je skrytý\): I0099\.$/u);
+
+    // given: first in the queue, from the app
+    const words = "Zpracovat kresbu rodokmenu z Лготы,\nosoby doplnit do stromu";
+    const r = await ask(url, "POST", { instruction: words, materials: ["I0001"] });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    const id = r.body.task.id as string;
+    assert.equal(r.body.task.instruction, words);
+    assert.equal(r.body.task.from, "app");
+    assert.equal(r.body.task.taskKind, "instruction");
+    assert.equal(r.body.pos, 1);
+    assert.equal(r.body.working, false);
+    assert.match(r.body.head, /^[0-9a-f]{40}$/u);
+    assert.deepEqual(r.body.task.materials.map((m: { id: string }) => m.id), ["I0001"]);
+
+    const list = (await ask(url)).body.tasks as { id: string; state: string }[];
+    assert.deepEqual(list.map((t) => [t.id, t.state]), [[id, "open"]]);
+    assert.equal((await ask(`${url}/${id}`)).body.instruction, words);
+    const missing = await ask(`${url}/T0099`);
+    assert.equal(missing.status, 404);
+    assert.equal(missing.body.text, "Úkol s pokynem toho čísla neexistuje.");
+    assert.equal((await ask(`${url}/T0001`)).status, 404, "a task of the research is no instruction");
+    assert.equal((await ask(`${url}?days=0`)).status, 400);
+    const queue = (await ask(`${info.url}/queue`)).body;
+    const item = queue.items.find((x: { id: string }) => x.id === id);
+    assert.deepEqual(item.instruction, { text: words, materials: ["I0001"], from: "app" });
+    const files = (await ask(`${info.url}/material`)).body.files as { id: string; tasks?: { id: string; state: string }[] }[];
+    assert.deepEqual(files.find((f) => f.id === "I0001")!.tasks, [{ id, state: "open" }]);
+    assert.equal(files.find((f) => f.id === "I0002")!.tasks, undefined);
+
+    // not yet worked: nothing to undo
+    const early = (await ask(`${url}/${id}/undo`)).body;
+    assert.equal(early.can, false);
+    assert.equal(early.reasonCode, "task.undo.state");
+    assert.equal(early.reason, "Úkol zatím nic nezměnil: stačí ho vyřadit.");
+
+    // worked by an agent
+    await w.ok(["session", "start", id], { env: AGENT });
+    const anna = (await w.ok(["person", "add", "Anna /Lhotáková/", "--sex", "F", "--json"], { env: AGENT })).json.person.id as string;
+    await w.ok(["session", "close", "--done", "Anna z kresby přidána", "--next", "nic"], { env: AGENT });
+    const changes = (await ask(`${url}/${id}/changes`)).body;
+    assert.deepEqual(changes.groups.persons.map((p: { id: string }) => p.id), [anna]);
+    assert.equal(changes.summary, "Anna z kresby přidána");
+    const preview = (await ask(`${url}/${id}/undo`)).body;
+    assert.equal(preview.can, true, JSON.stringify(preview));
+    assert.equal(preview.counts.out, 1);
+
+    assert.equal((await ask(`${url}/${id}/undo`, "POST", {})).status, 400);
+    const done = await ask(`${url}/${id}/undo`, "POST", { confirm: true });
+    assert.equal(done.status, 200, JSON.stringify(done.body));
+    assert.equal(done.body.undone.out, 1);
+    assert.match(done.body.backup.head, /^[0-9a-f]{40}$/u);
+    assert.equal(task(w, id).undone!.givenIn, "app");
+    assert.ok(person(w, anna).retracted);
+    const again = await ask(`${url}/${id}/undo`, "POST", { confirm: true });
+    assert.equal(again.status, 409);
+    assert.equal(again.body.code, "task.undo.done");
+    assert.equal(again.body.text, "Změny tohoto úkolu už byly vráceny.");
+    assert.ok((await ask(url)).body.tasks.some((t: { id: string; undone?: unknown }) => t.id === id && t.undone), "an undone one still listed");
+
+    // a device of the home network reads the tasks; giving and undoing are the computer's
+    assert.deepEqual(deviceAllows("GET", `tasks/${id}/undo`), { ok: true, path: `tasks/${id}/undo` });
+    assert.deepEqual(deviceAllows("GET", "tasks"), { ok: true, path: "tasks" });
+    assert.deepEqual(deviceAllows("POST", "tasks", { instruction: "x" }), { ok: false, action: "tasks" });
+    assert.deepEqual(deviceAllows("POST", `tasks/${id}/undo`, { confirm: true }), { ok: false, action: "tasks.undo" });
+  } finally {
+    await w.run(["live", "stop"]);
+    w.cleanup();
+  }
+});

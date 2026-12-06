@@ -247,6 +247,19 @@ export const SCHEMAS: Partial<Record<RecordType, Record<string, Spec>>> = {
     retried: { t: "object", of: { at: S({ req: true }), by: S({ req: true, max: 100 }), givenIn: S({ enum: ["app"] }), times: { t: "strings" } } },
     kinds: { t: "strings" },
     proposal: { t: "object", of: { source: R("source", true), text: S({ req: true }), by: S({ req: true, max: 100 }), at: S({ req: true }), why: S({ max: 1000 }), reading: S({ max: 64 }) } },
+    instruction: { t: "object", of: { text: S({ req: true, max: 2000 }), materials: RS("input"), from: S({ req: true, enum: ["app", "cli"] }), at: S({ req: true, max: 40 }), by: S({ req: true, max: 100 }) } },
+    undone: {
+      t: "object",
+      of: {
+        at: S({ req: true, max: 40 }),
+        by: S({ req: true, max: 100 }),
+        givenIn: S({ enum: ["app"] }),
+        head: S({ req: true, max: 64 }),
+        back: { t: "number", req: true, int: true, min: 0 },
+        out: { t: "number", req: true, int: true, min: 0 },
+        tasks: { t: "number", req: true, int: true, min: 0 },
+      },
+    },
   },
   conflict: {
     title: S({ req: true, max: 200 }),

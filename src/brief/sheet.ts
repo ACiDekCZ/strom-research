@@ -42,7 +42,8 @@ const LEVELS: Record<string, string[]> = {
 const RARE: Record<string, string[]> = {
   "search add": ["by"],
   // --census: a census task only while census records are on (the method's census page names it, spec 106)
-  "task add": ["research", "anyway", "census"],
+  // --instruction, --material: the person's own instruction, refused inside a session (spec 173)
+  "task add": ["research", "anyway", "census", "instruction", "material"],
   "media view": ["scale", "max", "grey", "png", "image", "whole"],
   read: ["context", "batch", "model", "minutes", "max"],
   // a book the research has already: the refusal says --again where it applies; --status and --stop: the method and the brief name them;

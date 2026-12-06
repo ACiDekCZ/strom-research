@@ -1,0 +1,186 @@
+// The changes of one task of the person's instruction undone as a whole (spec 173 V5) — the person's alone (their
+// terminal, the Strom app on the computer), never an agent's. Record by record, as strom history back returns (never a
+// git revert): each record the task's sessions wrote goes back to what it was before the task's first write of it; a
+// record the task made is retracted (nothing deleted); a task it made that nobody began is dropped. One logged, sealed
+// operation (task.undo); the history before it stays whole — the way back to the changes is strom history back <head>.
+//
+// Refused as a whole, nothing half undone, when anything built on the task's work since (task.undo.blocked, each with
+// what, by whom and when): a record the task wrote changed since by anyone else (another session, the person, a send of
+// the app), or a record written since that names one the task made. Also refused: a task still at work
+// (task.undo.running), undone already (task.undo.done), one that wrote nothing (task.undo.state), changes not saved in
+// the history yet (task.undo.unsaved), a send of the app waiting in the inbox unwritten (task.undo.inbox).
+
+import fs from "node:fs";
+import path from "node:path";
+import * as git from "./git.ts";
+import { StromError, UsageError } from "./errors.ts";
+import type { AnyRecord, Session, Task } from "./model.ts";
+import { now, TREE_FILE, type Tree } from "./tree.ts";
+import { sha256 } from "./seal.ts";
+import { isInstruction } from "./instruction.ts";
+import { receivedPending } from "./sync.ts";
+import { taskFootprint, recordOfPath, type Footprint, type LoggedOp } from "./taskchanges.ts";
+
+export const UNDO_OP = "task.undo";
+
+export type UndoCode = "task.none" | "task.undo.running" | "task.undo.done" | "task.undo.state" | "task.undo.unsaved" | "task.undo.inbox" | "task.undo.blocked";
+
+export interface UndoBlock {
+  /** The record that holds it (P…, F…, S…; the research's settings: strom.json). */
+  id: string;
+  what: string;
+  by: { session?: string; task?: string; user?: true; send?: true; agent?: true };
+  at: string;
+}
+
+export interface UndoPlan {
+  task: string;
+  head: string;
+  can: boolean;
+  reasonCode?: UndoCode;
+  counts: { back: number; out: number; tasks: number };
+  records: { id: string; type: string; how: "back" | "out" | "drop" }[];
+  blocked: UndoBlock[];
+}
+
+const OPEN = new Set<Task["state"]>(["open", "parked", "waiting"]);
+
+function who(tree: Tree, o: LoggedOp): UndoBlock["by"] {
+  const by = o.op.by;
+  if (/^N\d+$/u.test(by)) {
+    const s = tree.get<Session>(by);
+    return { session: by, ...(s?.task ? { task: s.task } : {}) };
+  }
+  if (by === "agent") return { agent: true };
+  return { user: true, ...(/^sync\b|^input\.sync|^tree\.sync/u.test(o.op.op) ? { send: true } : {}) };
+}
+
+/** The refusal of an undo with its code (the bridge says it in the research's language). */
+export function undoRefused(code: UndoCode, message: string, params: Record<string, string> = {}, details?: unknown): UsageError {
+  return new UsageError(message, { code, params, hint: code === "task.undo.blocked" ? "the changes that built on it first (or keep the task's changes)" : `strom task show ${params.task ?? "T…"}`, ...(details ? { details } : {}) });
+}
+
+/** Why the task's changes cannot be undone at all (before looking at what built on them), else undefined. */
+function stateRefusal(tree: Tree, task: Task, fp: Footprint): { code: UndoCode; message: string } | undefined {
+  if (task.undone) return { code: "task.undo.done", message: `the changes of ${task.id} were undone already (${task.undone.at.slice(0, 10)})` };
+  if (task.state === "doing" || fp.sessions.some((s) => s.state === "open")) return { code: "task.undo.running", message: `${task.id} is at work now: its changes are undone once its session ends` };
+  if (!fp.ops.some((o) => o.op.files.some((f) => { const r = recordOfPath(f.path); return !!r && r.id !== task.id; })))
+    return { code: "task.undo.state", message: `${task.id} changed nothing in the research yet${OPEN.has(task.state) ? " — to stop it: drop it" : ""}` };
+  if (git.changes(tree.root, ["data/", TREE_FILE]).length || fp.touched.some((t) => t.id !== task.id && !t.known))
+    return { code: "task.undo.unsaved", message: "the research holds changes not saved in its history yet: nothing undone" };
+  if (receivedPending(tree.root).length) return { code: "task.undo.inbox", message: "a send of the Strom app waits in the inbox unwritten: written (or thrown away) first, then the undo" };
+  return undefined;
+}
+
+/** What an undo of the task's changes would do, and what holds it (nothing written). */
+export function planTaskUndo(tree: Tree, task: Task): UndoPlan {
+  if (!isInstruction(task)) throw undoRefused("task.none", `${task.id} is no task of the person's instruction: only those are undone as a whole`, { task: task.id });
+  const head = git.runGit(tree.root, ["rev-parse", "HEAD"]).stdout.trim();
+  const fp = taskFootprint(tree, task);
+  const base: UndoPlan = { task: task.id, head, can: false, counts: { back: 0, out: 0, tasks: 0 }, records: [], blocked: [] };
+  const stop = stateRefusal(tree, task, fp);
+  if (stop) return { ...base, reasonCode: stop.code };
+  const mine = new Set(fp.ops);
+  const others = fp.since.filter((o) => !mine.has(o));
+  const touched = fp.touched.filter((t) => t.id !== task.id);
+  const blocked: UndoBlock[] = [];
+  const records: UndoPlan["records"] = [];
+  const counts = { back: 0, out: 0, tasks: 0 };
+  const made = new Set<string>();
+  for (const t of touched) {
+    if (t.before === undefined) made.add(t.id);
+    // written by anyone else after the task's first write of it
+    const later = others.find((o) => o.op.at > t.firstAt && o.op.files.some((f) => f.path === t.rel));
+    if (later) {
+      blocked.push({ id: t.id, what: later.op.summary, by: who(tree, later), at: later.op.at });
+      continue;
+    }
+    let content: string | undefined;
+    try {
+      content = fs.readFileSync(path.join(tree.root, ...t.rel.split("/")), "utf8");
+    } catch {
+      content = undefined;
+    }
+    if (content === undefined || sha256(content) !== t.lastSha) {
+      blocked.push({ id: t.id, what: "changed outside strom", by: {}, at: "" });
+      continue;
+    }
+    const rec = JSON.parse(content) as AnyRecord;
+    if (t.before === undefined) {
+      if (rec.type === "task") {
+        if (OPEN.has((rec as Task).state)) {
+          records.push({ id: t.id, type: t.type, how: "drop" });
+          counts.tasks++;
+        }
+        continue;
+      }
+      if (rec.retracted) continue;
+      records.push({ id: t.id, type: t.type, how: "out" });
+      counts.out++;
+    } else if (t.before !== content) {
+      records.push({ id: t.id, type: t.type, how: "back" });
+      counts.back++;
+    }
+  }
+  // a record written since by someone else that names one the task made
+  const touchedRels = new Set(touched.map((t) => t.rel));
+  const seen = new Set<string>();
+  const madeIds = [...made];
+  if (madeIds.length)
+    for (const o of others)
+      for (const f of o.op.files) {
+        const r = recordOfPath(f.path);
+        if (!r || r.id === task.id || touchedRels.has(f.path) || seen.has(f.path)) continue;
+        seen.add(f.path);
+        let content = "";
+        try {
+          content = fs.readFileSync(path.join(tree.root, ...f.path.split("/")), "utf8");
+        } catch {
+          continue;
+        }
+        const named = madeIds.find((id) => content.includes(`"${id}"`));
+        if (named) blocked.push({ id: r.id, what: `${o.op.summary} (names ${named})`, by: who(tree, o), at: o.op.at });
+      }
+  // the research's data brought to a newer format since: what was before is of the older one
+  const first = touched.map((t) => t.beforeAt).find(Boolean);
+  if (first) {
+    const cfg = git.showFiles(tree.root, first, [TREE_FILE]).get(TREE_FILE);
+    const then = cfg ? (JSON.parse(cfg) as { schema?: number }).schema : undefined;
+    if (then !== undefined && then !== tree.config.schema) blocked.push({ id: TREE_FILE, what: `the research's data brought to schema ${tree.config.schema} since`, by: {}, at: "" });
+  }
+  const can = blocked.length === 0;
+  return { ...base, can, ...(can ? {} : { reasonCode: "task.undo.blocked" as const }), counts, records, blocked };
+}
+
+/**
+ * Undo the task's changes (call inside withTreeLock; the person's): planned again, refused as a whole when anything
+ * holds it, else written as one operation — the task marked undone with the head before.
+ */
+export function applyTaskUndo(tree: Tree, task: Task, o: { givenIn?: "app" } = {}): { plan: UndoPlan; backup: { head: string; at: string } } {
+  const plan = planTaskUndo(tree, task);
+  if (!plan.can) {
+    const code = plan.reasonCode ?? "task.undo.blocked";
+    const fp = code === "task.undo.blocked" ? undefined : taskFootprint(tree, task);
+    const said = fp ? stateRefusal(tree, task, fp)?.message : undefined;
+    throw undoRefused(code, said ?? `the changes of ${task.id} are not undone: ${plan.blocked.length} change(s) since built on them — ${plan.blocked.slice(0, 3).map((b) => `${b.id} ${b.what}`).join("; ")}`, { task: task.id, count: String(plan.blocked.length) }, { blocked: plan.blocked });
+  }
+  const at = now();
+  const reason = `the changes of ${task.id} undone by the person`;
+  const fp = taskFootprint(tree, task);
+  const before = new Map(fp.touched.map((t) => [t.id, t.before]));
+  const inputs: AnyRecord[] = [];
+  for (const r of plan.records) {
+    const rec = tree.get<AnyRecord>(r.id);
+    if (!rec) continue;
+    if (r.how === "back") inputs.push(JSON.parse(before.get(r.id)!) as AnyRecord);
+    else if (r.how === "out") inputs.push({ ...rec, retracted: { at, reason } } as AnyRecord);
+    else inputs.push({ ...(rec as Task), state: "dropped", result: `undone with ${task.id}`, updated: at } as AnyRecord);
+  }
+  const undone: NonNullable<Task["undone"]> = { at, by: tree.actor, ...(o.givenIn ? { givenIn: o.givenIn } : {}), head: plan.head, ...plan.counts };
+  const fresh = tree.get<Task>(task.id) ?? task;
+  inputs.push({ ...fresh, undone, updated: at });
+  const summary = `${task.id} undone: ${plan.counts.back} record(s) as they were, ${plan.counts.out} it added retracted, ${plan.counts.tasks} task(s) of it dropped`;
+  if (!plan.head) throw new StromError("the research has no history to undo from");
+  tree.putMany(inputs, [], { op: UNDO_OP, targets: [task.id, ...plan.records.map((r) => r.id)], summary, reason });
+  return { plan, backup: { head: plan.head, at } };
+}

@@ -1,0 +1,98 @@
+// "Only add" (spec 173 V6): what an agent writes while it works the person's instruction (a session of a task of an
+// instruction, core/instruction.ts) adds to the research and never takes from it — one check where every record is
+// written (Tree.put, Tree.putMany), whatever the command. Of a record the research had before the instruction:
+// - nothing retracted or merged away (a person, a family, a source, a place, a fact, a hypothesis…);
+// - a name never taken off (another spelling, a birth name, a nickname added: yes); a known sex never changed;
+// - a fact's date, place or value never changed once it has one (an empty one filled: yes), no citation taken off;
+// - a family's partner or child never taken off; a note never taken off.
+// What the instruction's sessions made themselves they may change and take back (a duplicate they made merged into the
+// person of the tree). A different value is another fact with its citation and a conflict (strom conflict add), another
+// parent or spouse a hypothesis (strom hypothesis add): the method's page of the instruction says so to the agent.
+// Pure: no records read here, the Tree gives both versions.
+
+import { UsageError } from "./errors.ts";
+import type { AnyRecord, Citation, Event, Family, Name, Note, Person } from "./model.ts";
+
+/** What the guard holds: the task of the instruction and when it was given (records made since are its own). */
+export interface AddOnly {
+  task: string;
+  since: string;
+}
+
+const FIELDS = ["date", "place", "value"] as const;
+/** The records the instruction's work may not take from (a task's, a session's, a lesson's own bookkeeping: not these). */
+const GUARDED = new Set(["person", "family", "source", "repository", "recordset", "place", "search", "conflict", "hypothesis", "input", "media", "house"]);
+
+const nameKey = (n: Name) => `${(n.given ?? "").normalize("NFC").trim()}|${(n.surname ?? "").normalize("NFC").trim()}`;
+const citeKey = (c: Citation) => `${c.source}|${c.locator ?? ""}`;
+const noteKey = (n: Note) => `${n.at}|${n.by}`;
+const filled = (v: string | undefined) => (v ?? "").trim() !== "";
+
+function refusal(id: string, what: string, guard: AddOnly, hint: string): UsageError {
+  return new UsageError(`${guard.task} is the person's instruction: it only adds — ${what} of ${id}, which the research had before it, is not changed; nothing written`, {
+    code: "task.add-only",
+    params: { task: guard.task, id },
+    hint,
+  });
+}
+
+const OTHER_VALUE = "a different value: add it as another fact with the material's citation (status lead) and a conflict naming both (strom conflict add); another parent or spouse: strom hypothesis add";
+
+/** A fact of before as it is now: removed, retracted, a value it had changed, a citation taken off — or nothing. */
+function factTaken(before: Event, after: Event | undefined): string | undefined {
+  if (!after || (after.retracted && !before.retracted)) return `the fact ${before.id} taken off`;
+  for (const f of FIELDS) if (filled(before[f]) && (after[f] ?? "").normalize("NFC").trim() !== (before[f] ?? "").normalize("NFC").trim()) return `the ${f} of the fact ${before.id}`;
+  const cites = new Set((after.citations ?? []).map(citeKey));
+  if ((before.citations ?? []).some((c) => !cites.has(citeKey(c)))) return `a citation of the fact ${before.id} taken off`;
+  return undefined;
+}
+
+function eventsTaken(before: Event[], after: Event[]): string | undefined {
+  const now = new Map(after.map((e) => [e.id, e]));
+  for (const e of before) {
+    if (e.retracted) continue;
+    const taken = factTaken(e, now.get(e.id));
+    if (taken) return taken;
+  }
+  return undefined;
+}
+
+function notesTaken(before: Note[] | undefined, after: Note[] | undefined): boolean {
+  const now = new Set((after ?? []).map(noteKey));
+  return (before ?? []).some((n) => !now.has(noteKey(n)));
+}
+
+/**
+ * The refusal of a write that takes from what the research had before the instruction (`guard`), else undefined. `prev`:
+ * the record as it is before the write (none: a new record).
+ */
+export function takesAway(prev: AnyRecord | undefined, next: AnyRecord, guard: AddOnly): UsageError | undefined {
+  if (!prev || prev.type !== next.type || !GUARDED.has(next.type)) return undefined;
+  // made by the instruction's own work: its to change
+  if (prev.created >= guard.since) return undefined;
+  if (next.retracted && !prev.retracted) return refusal(prev.id, "the whole record taken back", guard, "nothing of the research is taken back while working an instruction: say in the close what looks wrong (strom session close --done …)");
+  if (next.mergedInto && !prev.mergedInto) return refusal(prev.id, "the record merged away", guard, "merge the other way: the research's person keeps, the new one goes into it (strom person merge <old> <new>), only with proof of more than the name");
+  if (next.type === "person") {
+    const p = prev as Person;
+    const n = next as Person;
+    const names = new Set(n.names.map(nameKey));
+    if (p.names.some((x) => !names.has(nameKey(x)))) return refusal(p.id, "a name taken off or rewritten", guard, "add the other spelling as a name of its own (strom name add <P…> …), the one there stays");
+    if (p.sex !== "U" && n.sex !== p.sex) return refusal(p.id, "the sex", guard, OTHER_VALUE);
+    const taken = eventsTaken(p.events, n.events);
+    if (taken) return refusal(p.id, taken, guard, OTHER_VALUE);
+    if (notesTaken(p.notes, n.notes)) return refusal(p.id, "a note taken off", guard, "add a note of its own instead");
+  }
+  if (next.type === "family") {
+    const p = prev as Family;
+    const n = next as Family;
+    if (p.partners.some((x) => !n.partners.includes(x))) return refusal(p.id, "a partner taken off", guard, OTHER_VALUE);
+    const kids = new Set(n.children.map((c) => c.person));
+    if (p.children.some((c) => !kids.has(c.person))) return refusal(p.id, "a child taken off", guard, OTHER_VALUE);
+    const taken = eventsTaken(p.events, n.events);
+    if (taken) return refusal(p.id, taken, guard, OTHER_VALUE);
+    const cites = new Set((n.citations ?? []).map(citeKey));
+    if ((p.citations ?? []).some((c) => !cites.has(citeKey(c)))) return refusal(p.id, "a citation taken off", guard, "add the citation of the material beside it");
+    if (notesTaken(p.notes, n.notes)) return refusal(p.id, "a note taken off", guard, "add a note of its own instead");
+  }
+  return undefined;
+}

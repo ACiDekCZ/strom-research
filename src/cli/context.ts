@@ -16,7 +16,8 @@ import { Cancelled, InputEnded, NeedsConsentError, NeedsInputError, StromError, 
 import { migrate } from "../core/migrate.ts";
 import { Tree, VERSION, findTreeUpwards, isTreeDir, knownTreesIn } from "../core/tree.ts";
 import { otherVersionsAtWork } from "../core/workers.ts";
-import { SCHEMA_VERSION, type AppClient, type TreeConfig } from "../core/model.ts";
+import { SCHEMA_VERSION, type AppClient, type Task, type TreeConfig } from "../core/model.ts";
+import { isInstruction } from "../core/instruction.ts";
 import { canonicalize, readJsonIfExists } from "../core/json.ts";
 import { foldText } from "../core/text.ts";
 import { currentSession } from "../core/session.ts";
@@ -808,6 +809,9 @@ export class Context {
     const session = this.env.STROM_FOR_APP === "1" ? undefined : currentSession(this.opened, this.env, this.refs);
     if (session) this.opened.actor = session.id;
     else if (isAgent(this.env) && this.env.STROM_FOR_APP !== "1") this.opened.actor = "agent";
+    // a session of the person's instruction only adds to the research (spec 173 V6, core/addonly.ts)
+    const working = session?.task ? this.opened.get<Task>(session.task) : undefined;
+    if (working && working.type === "task" && isInstruction(working)) this.opened.addOnly = { task: working.id, since: working.instruction!.at };
     // the person's write a device of the home network asked the gateway for (spec 094): the device named on each
     // operation (via), as a send of the app names its own — never an agent's
     const device = viaTaken(this.env) ? viaDevice(this.env) : undefined;

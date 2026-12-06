@@ -285,6 +285,10 @@ export const PHRASES = {
   "house.story.done": "strom story set {id} with every fact it rests on (--fact: the house's items n…, e…, h…, r… and the facts E… of its people), what is uncertain said so — a draft until the user approves it",
 
   "task.answer": "The user answered (to: {asked}): {answer}",
+  "task.instruction.where": "the person's instruction (no file attached)",
+  "task.instruction.why": "The person's own instruction: before the rest of the queue",
+  "task.instruction.done": "What the instruction asks done as far as the method allows, only added to the research; what could not be done said in the close",
+  "log.task.undo": "Changes of a task undone: {name}",
 
   // who is at work, for the Strom app (the bridge's working)
   "who.run": "{agent} on its own",

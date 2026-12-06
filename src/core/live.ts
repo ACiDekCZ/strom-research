@@ -719,6 +719,22 @@
 //                          facts}; 400 places.body, 409 places.changed {place}, 503 research.busy (feature places.answer)
 //   POST <token>/places/undo  {undo}: strom place undo — {ok, restored, places, head}; 409 places.undo.later (feature
 //                          places.undo). The questions of places wait in /status waiting as kind "place" (section decide)
+//   POST <token>/tasks     {instruction, materials?: [I…]}: the person's own instruction as a task (spec 173), first in
+//                          the queue after the task at work: strom task add --instruction — {task, pos, working, head,
+//                          parent}; 400 task.body | task.instruction {max} | task.material {ids}, 409 task.agent, 503
+//                          research.busy (feature task.instruction); queue items carry instruction {text, materials, from},
+//                          GET /material's files tasks [{id, state, undone?}]
+//   GET <token>/tasks[?days=1…90]  the tasks of an instruction: open ones, ended ones of the last days (14) — {tasks: [{id,
+//                          taskKind, text, instruction, materials [{id, title?, gone?}], from, created, state, at, pos?,
+//                          undone? {at, head}, result?, sessions}]}; GET <token>/tasks/<T…> one of them (404 task.none);
+//                          GET <token>/tasks/<T…>/changes what its sessions changed (core/taskchanges.ts: {task, state,
+//                          sessions, groups, text, summary?, commits, undone?}); 503 research.busy while written
+//   GET <token>/tasks/<T…>/undo  what undoing its changes would do (nothing written): {task, head, can, reasonCode?,
+//                          reason?, counts {back, out, tasks}, records [{id, type, how: back|out|drop}], blocked [{id, what,
+//                          by {session?, task?, user?, send?, agent?}, at}]} (feature task.undo)
+//   POST <token>/tasks/<T…>/undo  {confirm: true}: strom task undo T… --yes, the person's — {undone {back, out, tasks},
+//                          backup {head, at}, head, parent}; 404 task.none, 409 task.undo.blocked {blocked} | running |
+//                          done | state | inbox | unsaved (feature task.undo). Devices read /tasks; both POSTs are the computer's
 //   GET <token>/quality    what the person marked no error (quality/dismissed.json): {rev, dismissed}; read in an archive
 //                          too (feature quality.read). /status: quality.rev; the event quality {rev} when the file changed
 //   GET <token>/health     the tree check's reports (spec 091, core/audit.ts): {rev, reports: [{id C…, at, scope, ai,
@@ -1159,6 +1175,9 @@ import { archiveHeldOf, directAtWork, heldArchives, heldTasks, holdsStamp, holdV
 import { busyIn, workingNow } from "./busy.ts";
 import { effectiveState, ownTurn, restoredTurn, runOrder, turnWas, type Ranked } from "./queue.ts";
 import { humanTask } from "../cli/human.ts";
+import { INSTRUCTION_DAYS, instructionListed, isInstruction } from "./instruction.ts";
+import { taskChanges, taskSessions } from "./taskchanges.ts";
+import { planTaskUndo } from "./taskundo.ts";
 import { foldText } from "./text.ts";
 import { knownNewerVersion, updateChannel } from "./update.ts";
 import { whatsNew } from "./whatsnew.ts";
@@ -1287,7 +1306,7 @@ function placeOk(v: unknown): v is string {
   return typeof v === "string" && !!v.trim() && v.length <= 300 && !/[\u0000-\u001f\u007f]/u.test(v);
 }
 
-const APP_WRITES = new Set(["health", "audit", "sync", "adopt", "media", "lists", "batch", "waiting", "group", "material", "read", "history", "experiments", "quality", "places", "directions", "offline", "queue", "census", "intake", "houses"]);
+const APP_WRITES = new Set(["health", "audit", "sync", "adopt", "media", "lists", "batch", "waiting", "group", "material", "read", "history", "experiments", "quality", "places", "directions", "offline", "queue", "census", "intake", "houses", "tasks"]);
 /** A route of APP_WRITES, or a setting of the tree's own (settings/sort: its strom.json; settings/runs is this computer's). */
 const writesTree = (what: string | undefined, sub: string | undefined): boolean => APP_WRITES.has(what ?? "") || (what === "settings" && sub === "sort");
 /** A file refused (its error's code): what the bridge says of it. */
@@ -1339,6 +1358,56 @@ function historySaid(tree: Tree, shared: string | undefined, body: Record<string
   }
   const text = ui(tree.lang, key, { what });
   return { ...body, error: text, text, ...(Object.keys(params).length ? { params } : {}) };
+}
+
+/** The refusals of a task of the person's instruction and of undoing its changes (spec 173): their sentences. */
+const TASK_SAID: Record<string, UIKey> = {
+  "task.body": "ui.task.refused.body",
+  "task.query": "ui.task.refused.body",
+  "task.instruction": "ui.task.refused.instruction",
+  "task.material": "ui.task.refused.material",
+  "task.agent": "ui.task.refused.agent",
+  "task.none": "ui.task.refused.none",
+  "task.undo.blocked": "ui.task.refused.blocked",
+  "task.undo.running": "ui.task.refused.running",
+  "task.undo.done": "ui.task.refused.done",
+  "task.undo.state": "ui.task.refused.state",
+  "task.undo.inbox": "ui.task.refused.inbox",
+  "task.undo.unsaved": "ui.task.refused.unsaved",
+};
+
+/** A refusal of a task (task.*) as the bridge answers it: the sentence in the research's language, its params as given. Any other answer as it is. */
+function taskSaid(tree: Tree, body: Record<string, unknown>, given?: unknown): Record<string, unknown> {
+  const key = TASK_SAID[typeof body.code === "string" ? body.code : ""];
+  if (!key) return body;
+  const params: Record<string, string> = {};
+  for (const from of [given, body.params]) if (from && typeof from === "object") for (const [k, v] of Object.entries(from)) if (typeof v === "string" || typeof v === "number") params[k] ??= String(v);
+  const text = ui(tree.lang, key, { max: params.max ?? "2000", ids: params.ids ?? "", count: params.count ?? "" });
+  return { ...body, error: text, text, ...(Object.keys(params).length ? { params } : {}) };
+}
+
+/** A task of the person's instruction as the bridge shows it (GET /tasks, GET /tasks/<T…>, POST /tasks): IDs, states, the instruction's words. */
+function instructionView(tree: Tree, t: Task, pos?: number): Record<string, unknown> {
+  const i = t.instruction!;
+  const materials = i.materials.map((id) => {
+    const f = tree.get<Input>(id);
+    return f && f.type === "input" && !f.retracted && f.state !== "skipped" ? { id, ...(f.title ? { title: f.title } : {}) } : { id, gone: true as const };
+  });
+  return {
+    id: t.id,
+    taskKind: taskKind(t),
+    text: humanTask(tree, t.what, tree.lang),
+    instruction: i.text,
+    materials,
+    from: i.from,
+    created: t.created,
+    state: t.state,
+    at: t.updated,
+    ...(pos ? { pos } : {}),
+    ...(t.undone ? { undone: { at: t.undone.at, head: t.undone.head } } : {}),
+    ...(t.result ? { result: t.result } : {}),
+    sessions: taskSessions(tree, t.id).map((x) => x.id),
+  };
 }
 
 /*
@@ -2326,7 +2395,7 @@ const MEDIA_REF_UNKNOWN = "sync.media-ref-unknown";
 /** How many hashes POST /media/known takes at once. */
 export const MEDIA_KNOWN_MAX = 5000;
 
-export const BRIDGE_FEATURES = ["sync.again", "sync.undoneSince", "sync.takenBack", "sync.conflictEdit", "sync.since", "sync.ids", "family.noCouple", "family.alone", "adopt.transfer", "adopt.empty", "material.list", "person.titles", "media.codes", "hypothesis.links", "status.recent", "spend.readers", "hypothesis.intree", "archive.permission", "task.check", "waiting.groups", "waiting.sent", "waiting.note", "batch.kept", "live.end", "whats.new", "terminal.choice", "person.marriedSurname", "phone", "read.now", "read.sync", "excerpt.get", "log.sources", "material.assign", "material.thumb", "seal.foreign", "tree.state", "disk.full", "tree.notDownloaded", "sync.removed", "tree.kind", "experiments", "experiments.off", "experiments.link", "experiments.split", "history.events", "history.hide", "experiments.pace", "history.first", "history.regions", "history.hide.all", "history.skip", "history.map", "history.delete", "history.delete.restore", "stories.history", "history.place", "surnames.suggest", "surnames.read", "lineage.read", "duplicates.judge", "quality.dismiss", "quality.read", "person.primary", "fixes.list", "fixes.towns", "history.back", "places.identify", "places.answer", "places.undo", "tasks.offLine", "status.busy", "history.kinds", "history.align", "places.nameKinds", "directions.edit", "directions.order", "directions.found", "directions.people", "directions.places", "offLine.branches", "queue.own", "story.sources", "queue.page", "status.parts", "waiting.answer", "browser.state", "working.place", "working.family", "working.helps", "hypotheses.decide", "sources.confirm", "read.sourceTask", "read.sourceTask.unsure", "read.choose", "read.choices.now", "read.source", "read.sourceEntry", "read.blindText", "read.kinds", "read.variantKind", "read.readerState", "live.idle", "live.stop", "live.start", "sources.proposal", "sources.proposal.undo", "origin", "origin.ids", "origin.import", "verify", "verify.bulk", "facts.confirm", "verify.stop", "verify.seen", "ged.stale", "facts.confirm.value", "ged.etag", "ged.imagesByHash", "hypothesis.decide.link", "hypotheses.accept.link", "sources.fields", "sources.split", "queue.search", "queue.next", "work.link", "run.tasks", "queue.kind", "work.tasks", "verify.tryFirst", "event.share", "citations.order", "sync.notWritten.codes", "citations.main", "citations.remove", "books", "media.app", "material.links", "material.edit", "material.uses", "material.sort", "tasks.audit", "handoffs", "material.sourceOf", "material.left", "material.sameAs", "material.accepted", "material.decided", "material.sortRun", "material.delete", "inbox.aside", "source.retract", "material.trees", "census", "house", "house.material", "house.confirm", "house.import", "house.auto", "house.request", "house.chat", "house.look", "house.story", "house.located", "house.lookKnown", "house.storyState", "agent.login", "name-status", "task.holds", "archive.holds", "media.queued", "media.known", "intake.auto", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sync.mediaRef", "person.contact", "person.marriageOrder", "media.list", "media.list.source", "waiting.gain", "sort.confirm", "working.saving", "waiting.retry", "sort.confirm.app", "run.confirm", "finds", "finds.person", "glance", "people.search", "waiting.import", "waiting.sentDay", "waiting.persons", "material.houses", "health", "health.ai", "audit.decide", "diary", "diary.range", "diary.search", "log.since", "diary.houses", "working.sessionSince", "queue.state", "run.finish", "browser.fix", "books.whole", "books.fix", "inbox.zip", "ask", "find", "history.tasks", "history.plan", "history.drop.keep", "history.delete.bulk", "history.hide.bulk", "experiments.historyMode", "experiments.historyPlaces.on", "history.place.direct"] as const;
+export const BRIDGE_FEATURES = ["sync.again", "sync.undoneSince", "sync.takenBack", "sync.conflictEdit", "sync.since", "sync.ids", "family.noCouple", "family.alone", "adopt.transfer", "adopt.empty", "material.list", "person.titles", "media.codes", "hypothesis.links", "status.recent", "spend.readers", "hypothesis.intree", "archive.permission", "task.check", "waiting.groups", "waiting.sent", "waiting.note", "batch.kept", "live.end", "whats.new", "terminal.choice", "person.marriedSurname", "phone", "read.now", "read.sync", "excerpt.get", "log.sources", "material.assign", "material.thumb", "seal.foreign", "tree.state", "disk.full", "tree.notDownloaded", "sync.removed", "tree.kind", "experiments", "experiments.off", "experiments.link", "experiments.split", "history.events", "history.hide", "experiments.pace", "history.first", "history.regions", "history.hide.all", "history.skip", "history.map", "history.delete", "history.delete.restore", "stories.history", "history.place", "surnames.suggest", "surnames.read", "lineage.read", "duplicates.judge", "quality.dismiss", "quality.read", "person.primary", "fixes.list", "fixes.towns", "history.back", "places.identify", "places.answer", "places.undo", "tasks.offLine", "status.busy", "history.kinds", "history.align", "places.nameKinds", "directions.edit", "directions.order", "directions.found", "directions.people", "directions.places", "offLine.branches", "queue.own", "story.sources", "queue.page", "status.parts", "waiting.answer", "browser.state", "working.place", "working.family", "working.helps", "hypotheses.decide", "sources.confirm", "read.sourceTask", "read.sourceTask.unsure", "read.choose", "read.choices.now", "read.source", "read.sourceEntry", "read.blindText", "read.kinds", "read.variantKind", "read.readerState", "live.idle", "live.stop", "live.start", "sources.proposal", "sources.proposal.undo", "origin", "origin.ids", "origin.import", "verify", "verify.bulk", "facts.confirm", "verify.stop", "verify.seen", "ged.stale", "facts.confirm.value", "ged.etag", "ged.imagesByHash", "hypothesis.decide.link", "hypotheses.accept.link", "sources.fields", "sources.split", "queue.search", "queue.next", "work.link", "run.tasks", "queue.kind", "work.tasks", "verify.tryFirst", "event.share", "citations.order", "sync.notWritten.codes", "citations.main", "citations.remove", "books", "media.app", "material.links", "material.edit", "material.uses", "material.sort", "tasks.audit", "handoffs", "material.sourceOf", "material.left", "material.sameAs", "material.accepted", "material.decided", "material.sortRun", "material.delete", "inbox.aside", "source.retract", "material.trees", "census", "house", "house.material", "house.confirm", "house.import", "house.auto", "house.request", "house.chat", "house.look", "house.story", "house.located", "house.lookKnown", "house.storyState", "agent.login", "name-status", "task.holds", "archive.holds", "media.queued", "media.known", "intake.auto", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sync.mediaRef", "person.contact", "person.marriageOrder", "media.list", "media.list.source", "waiting.gain", "sort.confirm", "working.saving", "waiting.retry", "sort.confirm.app", "run.confirm", "finds", "finds.person", "glance", "people.search", "waiting.import", "waiting.sentDay", "waiting.persons", "material.houses", "health", "health.ai", "audit.decide", "diary", "diary.range", "diary.search", "log.since", "diary.houses", "working.sessionSince", "queue.state", "run.finish", "browser.fix", "books.whole", "books.fix", "inbox.zip", "ask", "find", "history.tasks", "history.plan", "history.drop.keep", "history.delete.bulk", "history.hide.bulk", "experiments.historyMode", "experiments.historyPlaces.on", "history.place.direct", "task.instruction", "task.undo"] as const;
 
 /**
  * What only a research with its agent here does (accepts.read: none in an archive, nor where it waits for its agent);
@@ -3039,6 +3108,8 @@ interface QueueItem {
   archiveHeld?: ArchiveHeldView;
   /** A task of history: what it is about — its region, its place (with its key of GET /history places), the places to map (feature history.tasks). */
   history?: HistoryLink & { key?: string };
+  /** A task of the person's own instruction (spec 173, feature task.instruction): its words whole, its files, where it was given. */
+  instruction?: { text: string; materials: string[]; from: "app" | "cli" };
 }
 
 /** The holds of the tasks and the archives held now, worked out once for the items of a queue. */
@@ -3076,7 +3147,7 @@ function whereInQueue(place: (t: Task) => Placed, offLine: OffLine, file: Offlin
 
 /** One task as the queue has it: ranked (in the queue: its place, its why, its own turn), else as it stands among the lines alone. */
 function queueItem(tree: Tree, place: (t: Task) => Placed, offLine: OffLine, file: OfflineFile, state: "next" | "parked", t: Task, r?: Ranked, pos?: number, holds?: QueueHolds): QueueItem {
-  return { id: t.id, text: humanTask(tree, t.what, tree.lang), state, ...(pos ? { pos } : {}), ...personOf(t), ...whereInQueue(place, offLine, file, t, r), ...(r?.own ? { own: r.own } : {}), ...(r?.reason ? { why: r.reason } : {}), ...(forStory(t) ? { kind: "story" as const } : forHistory(t) ? { kind: "history" as const } : {}), taskKind: taskKind(t), ...housePart(tree, t), ...bookPart(tree, t), ...(r?.sameBook ? { sameBook: r.sameBook } : {}), ...holdPart(tree, t, holds), ...historyPart(tree, t) };
+  return { id: t.id, text: humanTask(tree, t.what, tree.lang), state, ...(pos ? { pos } : {}), ...personOf(t), ...whereInQueue(place, offLine, file, t, r), ...(r?.own ? { own: r.own } : {}), ...(r?.reason ? { why: r.reason } : {}), ...(forStory(t) ? { kind: "story" as const } : forHistory(t) ? { kind: "history" as const } : {}), taskKind: taskKind(t), ...housePart(tree, t), ...bookPart(tree, t), ...(r?.sameBook ? { sameBook: r.sameBook } : {}), ...holdPart(tree, t, holds), ...historyPart(tree, t), ...(isInstruction(t) ? { instruction: { text: t.instruction!.text, materials: t.instruction!.materials, from: t.instruction!.from } } : {}) };
 }
 
 /** The keys of the places of the facts by their place record (L…), read once for a tree's state: a place's task linked to GET /history's places. */
@@ -5189,6 +5260,15 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       writeFor(req, res, origin, placesUndo());
       return;
     }
+    // the person's own instruction as a task (spec 173), its changes undone as a whole — the person's, the computer's
+    if (req.method === "POST" && t === token && what === "tasks" && !sub) {
+      writeFor(req, res, origin, instructionAdd());
+      return;
+    }
+    if (req.method === "POST" && t === token && what === "tasks" && sub && act === "undo" && !rest) {
+      writeFor(req, res, origin, instructionUndo(sub));
+      return;
+    }
     if (req.method === "POST" && t === token && what === "places" && sub === "run" && !act) {
       // identifying places spends the agent's sessions: never started here, only by the link (the person's yes)
       writeFor(req, res, origin, placesRunRefused());
@@ -5381,6 +5461,35 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
           const b = key ? branchNow(tree, new Settings(env, {}), key) : undefined;
           if (!b) json(404, noBranch(key ?? decoded(sub).slice(0, 40)).body);
           else json(200, { branch: b.json, tasks: b.view.tasks.map((x) => ({ id: x.id, text: humanTask(tree, x.what, tree.lang), ...(b.pos.has(x.id) ? { pos: b.pos.get(x.id) } : {}), ...personOf(x), ...(x.queueAt ? { own: x.queueAt.do } : {}) })) });
+        }
+      } else if (what === "tasks" && (!sub || !rest)) {
+        // the tasks of the person's instruction (spec 173): the list, one, what it changed, what an undo would do — read
+        // only, never while the research is written
+        const json = (code: number, body: unknown, retry?: number) => res.writeHead(code, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...(retry ? { "Retry-After": String(retry) } : {}) }).end(JSON.stringify(body));
+        const holder = liveHolder(path.join(root, ".strom", "tree.lock"));
+        const tree = Tree.open(root, env);
+        const q = new URLSearchParams((req.url ?? "").split("?")[1] ?? "");
+        const days = q.has("days") ? Number(q.get("days")) : INSTRUCTION_DAYS;
+        const id = sub && /^T\d{1,9}$/iu.test(sub) ? `T${sub.slice(1).padStart(4, "0")}` : "";
+        const one = id ? tree.get<Task>(id) : undefined;
+        if (writing || adopting || personWriting || (holder && !(holder.pid === process.pid && holder.host === os.hostname()))) json(503, { ...refusal("the research is being written: ask again in a while", "research.busy"), retry: 5 }, 5);
+        else if (!sub && (!Number.isInteger(days) || days < 1 || days > 90)) json(400, taskSaid(tree, refusal("?days=1…90: how long ended tasks are listed", "task.query")));
+        else if (sub && (!one || one.type !== "task" || !isInstruction(one) || (act && act !== "changes" && act !== "undo")))
+          json(404, taskSaid(tree, refusal(`no task of the person's instruction: ${sub.slice(0, 20)}`, "task.none", { task: sub.slice(0, 20) })));
+        else {
+          const ranked = rankedNow(tree, new Settings(env, {}), headHere()).ranked;
+          const pos = new Map(ranked.map((r, i) => [r.task.id, i + 1]));
+          if (!sub) {
+            const at = now();
+            const list = tree.list<Task>("task").filter((x) => instructionListed(x, at, days)).sort((a, b) => a.instruction!.at.localeCompare(b.instruction!.at) || a.id.localeCompare(b.id, undefined, { numeric: true }));
+            json(200, { tasks: list.map((x) => instructionView(tree, x, pos.get(x.id))) });
+          } else if (!act) json(200, instructionView(tree, one!, pos.get(one!.id)));
+          else if (act === "changes") json(200, taskChanges(tree, one!));
+          else {
+            const plan = planTaskUndo(tree, one!);
+            const said = plan.reasonCode ? taskSaid(tree, refusal(plan.reasonCode, plan.reasonCode, { task: one!.id, count: String(plan.blocked.length) })) : undefined;
+            json(200, { ...plan, ...(said ? { reason: said.text } : {}) });
+          }
         }
       } else if (what === "queue" && !sub) {
         // a page of the whole queue, of a branch or a line (feature queue.page): never while the research is written;
@@ -6446,7 +6555,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         over = true;
       }
       // the history's refusals in the research's language (1206 finding N2)
-      const saidOf = (tree: Tree, b: Record<string, unknown>, params?: unknown) => historySaid(tree, new Settings(env, {}).shared()?.value, b, params);
+      // …and those of a task of the person's instruction (spec 173)
+      const saidOf = (tree: Tree, b: Record<string, unknown>, params?: unknown) => taskSaid(tree, historySaid(tree, new Settings(env, {}).shared()?.value, b, params), params);
       if (over) return reply(400, saidOf(Tree.open(root, env), refusal(size > max ? `the body: at most ${max} bytes` : `the body: a JSON object {"do": …}`, codes.badBody)));
       const asked = how.ask(Tree.open(root, env), body);
       if ("code" in asked) return reply(asked.code, saidOf(Tree.open(root, env), asked.body));
@@ -7118,6 +7228,70 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     },
     refused(_tree, code, why) {
       if (code === "places.undo.later") return { code: 409, body: refusal(why, code) };
+      return undefined;
+    },
+  });
+
+  /**
+   * The person's own instruction as a task (spec 173: POST /tasks {instruction: "<text>", materials?: ["I…"]}): strom task
+   * add --instruction — first in the queue right after the task at work. Answered {task: as GET /tasks/<T…>, pos, working,
+   * head, parent}. Refused: 400 task.body | task.instruction {max} | task.material {ids}, 409 task.agent (nobody works
+   * here), 503 research.busy (+ Retry-After), 423 locked, 507 disk.full.
+   */
+  const TASK_CODES = { badBody: "task.body", busy: "research.busy", failed: "task.failed" };
+  const instructionAdd = (): AppWrite => ({
+    what: "the person's instruction",
+    codes: TASK_CODES,
+    busyStatus: 503,
+    max: 64 * 1024,
+    ask(_tree, body) {
+      const files = body.materials ?? [];
+      if (Object.keys(body).some((k) => k !== "instruction" && k !== "materials") || typeof body.instruction !== "string" || !Array.isArray(files) || files.length > 1000 || !files.every((x) => typeof x === "string" && x.length <= 40))
+        return { code: 400, body: refusal(`the body: {"instruction": "<the words>", "materials": ["I…"]}`, "task.body") };
+      const bad = (files as string[]).filter((x) => !/^I\d{1,9}$/iu.test(x.trim()));
+      if (bad.length) return { code: 400, body: refusal(`no file of the material: ${bad.join(", ")}`, "task.material", { ids: bad.join(", ") }) };
+      return { args: ["task", "add", "--instruction", ...(files as string[]).flatMap((f) => ["--material", f.trim()]), "--", body.instruction] };
+    },
+    done(tree, data, head) {
+      const id = (data.task as { id?: string } | undefined)?.id ?? "";
+      const t = tree.get<Task>(id);
+      const pos = typeof data.pos === "number" ? data.pos : undefined;
+      return { task: t ? instructionView(tree, t, pos) : { id }, pos: pos ?? null, working: data.working === true, head };
+    },
+    refused(_tree, code, why, data) {
+      const params = (data.params ?? {}) as Record<string, string>;
+      if (code === "task.instruction" || code === "task.material") return { code: 400, body: refusal(why, code, params) };
+      if (code === "task.agent" || code === "task.session") return { code: 409, body: refusal(why, code, params) };
+      return undefined;
+    },
+  });
+
+  /**
+   * The changes of a task of the person's instruction undone as a whole (spec 173 V5: POST /tasks/<T…>/undo {confirm:
+   * true}): strom task undo T… --yes — answered {undone: {back, out, tasks}, backup: {head, at}, head, parent}. Refused:
+   * 400 task.body, 404 task.none, 409 task.undo.blocked {blocked} | running | done | state | inbox | unsaved.
+   */
+  const instructionUndo = (raw: string): AppWrite => ({
+    what: "the changes of an instruction undone",
+    codes: TASK_CODES,
+    busyStatus: 503,
+    ask(tree, body) {
+      if (Object.keys(body).some((k) => k !== "confirm") || body.confirm !== true) return { code: 400, body: refusal(`the body: {"confirm": true}`, "task.body") };
+      const id = /^T\d{1,9}$/iu.test(raw) ? `T${raw.slice(1).padStart(4, "0")}` : "";
+      const t = id ? tree.get<Task>(id) : undefined;
+      if (!t || t.type !== "task" || !isInstruction(t)) return { code: 404, body: refusal(`no task of the person's instruction: ${raw.slice(0, 20)}`, "task.none", { task: raw.slice(0, 20) }) };
+      return { args: ["task", "undo", t.id, "--yes"] };
+    },
+    done(_tree, data, head) {
+      return { undone: data.undone ?? { back: 0, out: 0, tasks: 0 }, backup: data.backup ?? null, head };
+    },
+    refused(_tree, code, why, data) {
+      const params = (data.params ?? {}) as Record<string, string>;
+      if (code === "task.none") return { code: 404, body: refusal(why, code, params) };
+      if (code.startsWith("task.undo.")) {
+        const blocked = (data.details as { blocked?: unknown } | undefined)?.blocked;
+        return { code: 409, body: { ...refusal(why, code, params), ...(code === "task.undo.blocked" ? { blocked: Array.isArray(blocked) ? blocked : [] } : {}) } };
+      }
       return undefined;
     },
   });
