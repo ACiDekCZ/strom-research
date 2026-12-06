@@ -32,6 +32,11 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   sind, lässt strom nicht mehr wortlos warten: ein langsames git wird nach einigen Sekunden gemeldet und ein nur lesendes
   git nach zwei Minuten gestoppt, `strom doctor` sagt, dass iCloud den Ordner verwaltet, und die Einrichtung schlägt
   einen Ordner außerhalb vor.
+- **Eine Aufgabe in eigenen Worten:** eine Anweisung wie „diese Dateien bearbeiten, die Personen im Baum ergänzen“,
+  mit den Dateien des Materials, um die es geht, aus der Strom-App oder `strom task add "…" --instruction --material I…`.
+  Sie kommt gleich nach der Aufgabe, an der gerade gearbeitet wird; der Agent ergänzt dabei nur (nichts der Forschung
+  wird überschrieben oder entfernt), und `strom task show` listet, was sie geändert hat. Ihre Änderungen nimmt nur der
+  Mensch zurück, alle auf einmal (`strom task undo`), und nur solange nichts darauf aufbaut.
 
 
 ## 1.41.0

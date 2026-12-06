@@ -26,6 +26,10 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
 - **Dokumenty v iCloudu na Macu:** výzkum v Dokumentech, které uchovává iCloud a jejichž soubory jsou jen online, už
   nenechá strom čekat beze slova: pomalý git se po pár sekundách ohlásí a git, který jen čte, se po dvou minutách zastaví,
   `strom doctor` řekne, že složku uchovává iCloud, a nastavení navrhne složku mimo něj.
+- **Úkol vlastními slovy:** pokyn jako „zpracovat tyto soubory, osoby doplnit do stromu“ se soubory materiálu, kterých
+  se týká, z aplikace Strom nebo `strom task add "…" --instruction --material I…`; ve frontě jde hned za úkol, na kterém
+  se pracuje, agent na něm jen doplňuje (nic z výzkumu se nepřepíše ani neodebere) a `strom task show` vypíše, co změnil.
+  Jeho změny vrací jen člověk, celé najednou (`strom task undo`), a jen dokud na ně nic nenavázalo.
 
 
 ## 1.41.0

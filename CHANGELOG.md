@@ -27,6 +27,11 @@ The changes of each version in short. The full notes and the install lines are o
 - **iCloud's Documents on a Mac:** a research in Documents kept by iCloud, its files only online, no longer keeps strom
   waiting in silence: a slow git is said after a few seconds and a git that only reads is stopped after two minutes,
   `strom doctor` says the folder is kept by iCloud, and the setup suggests a folder outside it.
+- **A task given in own words:** an instruction such as "process these files, add the people to the tree", with the
+  files of the material it is about, from the Strom app or `strom task add "…" --instruction --material I…`. It goes
+  right after the task at work, the agent works it only adding (nothing of the research is rewritten or taken off), and
+  `strom task show` lists what it changed. Its changes are undone as a whole only by the person (`strom task undo`),
+  and only while nothing built on them since.
 
 
 ## 1.41.0

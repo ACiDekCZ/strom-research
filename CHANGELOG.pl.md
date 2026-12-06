@@ -26,6 +26,11 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
 - **Dokumenty w iCloud na Macu:** badanie w Dokumentach przechowywanych przez iCloud, których pliki są tylko online, nie
   każe już strom czekać bez słowa: wolny git jest zgłaszany po kilku sekundach, a git, który tylko czyta, zatrzymywany po
   dwóch minutach, `strom doctor` mówi, że folder przechowuje iCloud, a konfiguracja proponuje folder poza nim.
+- **Zadanie własnymi słowami:** polecenie w rodzaju „opracować te pliki, uzupełnić osoby w drzewie” z plikami
+  materiałów, których dotyczy, z aplikacji Strom albo `strom task add "…" --instruction --material I…`. Trafia zaraz po
+  zadaniu, nad którym trwa praca, agent tylko uzupełnia (nic z badań nie jest nadpisywane ani usuwane), a `strom task
+  show` wypisuje, co zmieniło. Jego zmiany cofa tylko człowiek, wszystkie naraz (`strom task undo`), i tylko dopóki nic
+  na nich nie zbudowano.
 
 
 ## 1.41.0
