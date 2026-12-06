@@ -14,6 +14,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { refusedWrite } from "./transcriptguard.ts";
+import { takesAway, type AddOnly } from "./addonly.ts";
 import { readJson, readJsonIfExists, writeJson, appendJsonLine, writeFileAtomic, renameRetrying, readFileRetrying, removeRetrying, type HeldError } from "./json.ts";
 import { acquireLock, withLock } from "./lock.ts";
 
@@ -53,6 +54,12 @@ export interface Op {
    * older strom reads it as any field it signs over.
    */
   via?: AppClient;
+  /**
+   * Where the person wrote it (only the person's own write, `by` "user"): the Strom app (its bridge writing for it) or
+   * their terminal. None: not known (a script, strom's own upkeep, an older strom). Optional — an older strom reads it as
+   * any field it signs over.
+   */
+  from?: "app" | "terminal";
   reason?: string;
   /** Files written by this operation with their SHA-256 (tamper evidence). */
   files: SealedFile[];
@@ -218,12 +225,19 @@ export class Tree {
   actor = "user";
   /** The device of the Strom app whose send this strom writes (spec 094): named on each operation (`via`). */
   via?: AppClient;
+  /** Where the person writes (the app's bridge, their terminal): named on each operation of theirs (`from`). */
+  from?: "app" | "terminal";
   /**
    * Whether this strom writes as the person (core/transcriptguard.ts writesAsPerson): only then may a transcript the
    * person read or confirmed change, or their decision on a proposed one be made. Set by the CLI's context for the
    * command it runs; anything else that opens a tree (a library, a fix of strom's, a migration) is not the person.
    */
   personWrites = false;
+  /**
+   * The session works the person's instruction (spec 173): every write only adds to what the research had before it
+   * (core/addonly.ts). Set by the command's context; none: no such limit.
+   */
+  addOnly: AddOnly | undefined = undefined;
   dryRun = false;
   private cache = new Map<RecordType, Map<string, AnyRecord>>();
   /** Records read one by one before their whole type was loaded. */
@@ -794,7 +808,7 @@ export class Tree {
   appendOp(op: Omit<Op, "at" | "by" | "prev" | "sig" | "k">): Op {
     const key = this.requireKey();
     const opsFile = this.opsFile();
-    const entry: Op = { at: this.stamp(), by: this.actor, ...(this.via ? { via: this.via } : {}), ...op, prev: this.lastSig(opsFile), k: fingerprint(key), sig: "" };
+    const entry: Op = { at: this.stamp(), by: this.actor, ...(this.via ? { via: this.via } : {}), ...(this.from && this.actor === "user" ? { from: this.from } : {}), ...op, prev: this.lastSig(opsFile), k: fingerprint(key), sig: "" };
     entry.sig = signOp(entry as unknown as Record<string, unknown>, key);
     this.written.push(entry);
     if (!this.dryRun) {
@@ -811,6 +825,15 @@ export class Tree {
    * confirmed, and their decision on a proposed one, change only when this strom writes as the person.
    */
   private guard(record: AnyRecord, input: AnyRecord): void {
+    // the work of the person's instruction only adds (core/addonly.ts) — whoever's terminal it runs in
+    if (this.addOnly) {
+      const taken = takesAway(this.before(record, input), record, this.addOnly);
+      // what the instruction's sessions made of a record of before is theirs: held to the record before their first write of it
+      if (taken) {
+        const original = this.addOnly.original?.(record);
+        if (!original || takesAway(original, record, this.addOnly)) throw taken;
+      }
+    }
     if (this.personWrites || (record.type !== "source" && record.type !== "task")) return;
     const refused = refusedWrite(this.before(record, input), record, false);
     if (refused) throw refused;

@@ -7,7 +7,7 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
 
 ## 1.42.0
 
-*W przygotowaniu: bety do 1.42.0-beta.2. Sekcja będzie kompletna z wydaniem.*
+*W przygotowaniu: bety do 1.42.0-beta.3. Sekcja będzie kompletna z wydaniem.*
 
 - **Domy z aplikacji Strom:** `strom intake` drzewa z aplikacji Strom (GEDCOM lub JSON) przejmuje domy przypisane tam
   osobom jako dane od osoby; `strom sync` je zachowuje i oddaje – także z domami połączonymi w jeden i rozróżnionymi,
@@ -28,6 +28,14 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
 - **Dokumenty w iCloud na Macu:** badanie w Dokumentach przechowywanych przez iCloud, których pliki są tylko online, nie
   każe już strom czekać bez słowa: wolny git jest zgłaszany po kilku sekundach, a git, który tylko czyta, zatrzymywany po
   dwóch minutach, `strom doctor` mówi, że folder przechowuje iCloud, a konfiguracja proponuje folder poza nim.
+- **Zadanie własnymi słowami:** polecenie w rodzaju „opracować te pliki, uzupełnić osoby w drzewie” z plikami
+  materiałów, których dotyczy, z aplikacji Strom albo `strom task add "…" --instruction --material I…`. Trafia zaraz po
+  zadaniu, nad którym trwa praca, agent tylko uzupełnia (nic z badań nie jest nadpisywane ani usuwane), a `strom task
+  show` wypisuje, co zmieniło. Jego zmiany cofa tylko człowiek, wszystkie naraz (`strom task undo`), i tylko dopóki nic
+  na nich nie zbudowano. Odmowa cofnięcia podaje każdą zmianę, która na nich bazuje, w języku badań i czy zapisano ją
+  w aplikacji Strom, czy w terminalu.
+- **Włączenie z aplikacji Strom:** badania, które aplikacja pokazuje jako wyłączone, włącza się prosto z niej – także po
+  `strom live stop`, gdy most startuje pod nowym adresem, który trafia do okna aplikacji.
 
 
 ## 1.41.0

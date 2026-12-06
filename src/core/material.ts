@@ -24,7 +24,8 @@ import { mediaRecords } from "./mediaindex.ts";
 import { inputsByWorkingSha, recordsBySha } from "./shaindex.ts";
 import { storedBytes } from "./appmedia.ts";
 import { listSorts, type SortProposal, type SortState } from "./sort.ts";
-import type { Tree } from "./tree.ts";
+import { now, type Tree } from "./tree.ts";
+import { instructionListed } from "./instruction.ts";
 import { houseIndex, houseRefs, type HouseIndex } from "./houses.ts";
 
 export interface MaterialFile {
@@ -67,6 +68,11 @@ export interface MaterialFile {
    * it (`of`, feature material.sourceOf).
    */
   uses: { excerpts: number; sources: string[]; tasks: number; of: SourceOf[] };
+  /**
+   * The tasks of the person's instruction that name it (spec 173, feature task.instruction): open ones, and those ended
+   * (done, dropped, undone) within INSTRUCTION_DAYS — their IDs and states alone. None: no such task.
+   */
+  tasks?: { id: string; state: Task["state"]; undone?: true }[];
   /**
    * The last sort done that took it proposed nothing of it (its reader said nothing of it, or all it said is there or was
    * left out), or the file took over what it proposed (`accepted`, spec 147 K1: its title, kind and date, its people), or
@@ -167,7 +173,7 @@ export function live(tree: Pick<Tree, "get">, id: string): string {
  * file of the Strom app's tree too whose original is not here yet (its working copy is). Never a portrait alone (the
  * app's own small picture of a person): a record whose places are all portraits and that nobody gave as material.
  */
-function isMaterial(i: Input & { sync?: unknown }): boolean {
+export function isMaterial(i: Input & { sync?: unknown }): boolean {
   return !i.retracted && !!i.sha && (!!i.file || (!!originOf(i) && !!i.working)) && !i.sync && i.kind !== "tree" && !portraitOnly(i);
 }
 
@@ -365,6 +371,7 @@ export function material(tree: Tree, shared: string | undefined, only: { person?
   const firstOf = new Map<string, Input>();
   for (const i of [...all].sort((a, b) => a.created.localeCompare(b.created) || a.id.localeCompare(b.id))) if (!firstOf.has(i.sha!)) firstOf.set(i.sha!, i);
   let left: Map<string, NonNullable<MaterialFile["left"]>> | undefined;
+  let instructed: Map<string, NonNullable<MaterialFile["tasks"]>> | undefined;
   let index: HouseIndex | undefined;
   const houseIdx = () => (index ??= houseIndex(tree));
   for (const i of all) {
@@ -402,6 +409,7 @@ export function material(tree: Tree, shared: string | undefined, only: { person?
       ...(hidden ? { hidden } : {}),
       uses: { excerpts: used.excerpts.length, sources: used.sources.map((x) => x.id), tasks: used.tasks.length, of: used.of },
       ...((left ??= leftBySorts(tree)).has(i.id) ? { left: left.get(i.id)! } : {}),
+      ...((instructed ??= instructionsByFile(tree)).has(i.id) ? { tasks: instructed.get(i.id)! } : {}),
       ...(firstOf.get(i.sha!)!.id !== i.id ? { sameAs: firstOf.get(i.sha!)!.id } : {}),
       ...(houses.length ? { houses } : {}),
       here: !!file && fs.existsSync(file),
@@ -864,4 +872,17 @@ export function checkAsked(tree: Tree, ask: { files?: string[]; batch?: string; 
   const remove = peopleAsked(tree, ask.remove ?? []);
   const both = add.find((p) => remove.includes(p));
   if (both) throw refused("material.body", `${both} both added and taken off`, { id: both });
+}
+
+/** The tasks of the person's instruction still listed, by the files of the material they name (oldest first). */
+function instructionsByFile(tree: Tree): Map<string, NonNullable<MaterialFile["tasks"]>> {
+  const out = new Map<string, NonNullable<MaterialFile["tasks"]>>();
+  const at = now();
+  const tasks = tree
+    .list<Task>("task")
+    .filter((t) => instructionListed(t, at))
+    .sort((a, b) => a.instruction!.at.localeCompare(b.instruction!.at) || a.id.localeCompare(b.id, undefined, { numeric: true }));
+  for (const t of tasks)
+    for (const f of t.instruction!.materials) out.set(f, [...(out.get(f) ?? []), { id: t.id, state: t.state, ...(t.undone ? { undone: true as const } : {}) }]);
+  return out;
 }

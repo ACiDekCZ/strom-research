@@ -7,7 +7,7 @@ The changes of each version in short. The full notes and the install lines are o
 
 ## 1.42.0
 
-*In preparation: the betas up to 1.42.0-beta.2. The section is complete with the release.*
+*In preparation: the betas up to 1.42.0-beta.3. The section is complete with the release.*
 
 - **Houses from the Strom app:** `strom intake` of the Strom app's family tree (GEDCOM or JSON) takes over the houses
   given to people there as the person's own entries; `strom sync` keeps them and gives them back — with houses joined
@@ -29,6 +29,14 @@ The changes of each version in short. The full notes and the install lines are o
 - **iCloud's Documents on a Mac:** a research in Documents kept by iCloud, its files only online, no longer keeps strom
   waiting in silence: a slow git is said after a few seconds and a git that only reads is stopped after two minutes,
   `strom doctor` says the folder is kept by iCloud, and the setup suggests a folder outside it.
+- **A task given in own words:** an instruction such as "process these files, add the people to the tree", with the
+  files of the material it is about, from the Strom app or `strom task add "…" --instruction --material I…`. It goes
+  right after the task at work, the agent works it only adding (nothing of the research is rewritten or taken off), and
+  `strom task show` lists what it changed. Its changes are undone as a whole only by the person (`strom task undo`),
+  and only while nothing built on them since. A refused undo says each change built on it in the research's language
+  and whether it was written in the Strom app or in a terminal.
+- **Turned on from the Strom app:** a research the app shows as switched off is turned on right from it — also after
+  `strom live stop`, when its bridge comes up at a new address that goes into the app's window.
 
 
 ## 1.41.0

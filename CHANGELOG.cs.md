@@ -7,7 +7,7 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
 
 ## 1.42.0
 
-*Připravuje se: bety do 1.42.0-beta.2. Oddíl bude úplný s vydáním.*
+*Připravuje se: bety do 1.42.0-beta.3. Oddíl bude úplný s vydáním.*
 
 - **Domy z aplikace Strom:** `strom intake` rodokmenu z aplikace Strom (GEDCOM i JSON) převezme domy, které tam lidé
   dostali, jako údaje od člověka; `strom sync` je ponechá a vrátí – i se spojením domů v jeden a jejich odlišením, bodem
@@ -28,6 +28,13 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
 - **Dokumenty v iCloudu na Macu:** výzkum v Dokumentech, které uchovává iCloud a jejichž soubory jsou jen online, už
   nenechá strom čekat beze slova: pomalý git se po pár sekundách ohlásí a git, který jen čte, se po dvou minutách zastaví,
   `strom doctor` řekne, že složku uchovává iCloud, a nastavení navrhne složku mimo něj.
+- **Úkol vlastními slovy:** pokyn jako „zpracovat tyto soubory, osoby doplnit do stromu“ se soubory materiálu, kterých
+  se týká, z aplikace Strom nebo `strom task add "…" --instruction --material I…`; ve frontě jde hned za úkol, na kterém
+  se pracuje, agent na něm jen doplňuje (nic z výzkumu se nepřepíše ani neodebere) a `strom task show` vypíše, co změnil.
+  Jeho změny vrací jen člověk, celé najednou (`strom task undo`), a jen dokud na ně nic nenavázalo. Odmítnuté vrácení
+  řekne každou změnu, která na ně navázala, v jazyce výzkumu a zda byla zapsána v aplikaci Strom, nebo v terminálu.
+- **Zapnutí z aplikace Strom:** výzkum, který aplikace ukazuje jako vypnutý, se zapne přímo z ní – i po `strom live stop`,
+  kdy most naběhne na nové adrese a ta přijde do okna aplikace.
 
 
 ## 1.41.0

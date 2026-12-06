@@ -1,5 +1,5 @@
 {
- "source": {"repo": "strom-beta", "commit": "345a0f63", "collected": "the bridge's routes the app calls (fetch of the bridge and the devices' tunnel), each body that decides differently its own"},
+ "source": {"repo": "strom-beta", "commit": "ca76c362", "collected": "the bridge's routes the app calls (fetch of the bridge and the devices' tunnel), each body that decides differently its own"},
  "routes": [
   {"method": "GET", "route": "status", "example": "status"},
   {"method": "GET", "route": "status/<part>", "example": "status/queue"},
@@ -198,6 +198,31 @@
   {"method": "POST", "route": "sources/<source>/read/<id>/task", "example": "sources/S3/read/D4/task", "body": {"how": "review"}},
   {"method": "POST", "route": "sources/proposal", "example": "sources/proposal", "body": {"take": "proposal"}},
   {"method": "POST", "route": "sources/proposal", "example": "sources/proposal", "body": {"take": "keep"}},
-  {"method": "POST", "route": "sources/proposal", "example": "sources/proposal", "body": {"take": "undo"}}
+  {"method": "POST", "route": "sources/proposal", "example": "sources/proposal", "body": {"take": "undo"}},
+  {"method": "POST", "route": "books/whole", "example": "books/whole", "body": {}},
+  {"method": "POST", "route": "books/fix", "example": "books/fix", "body": {"do": "preview"}},
+  {"method": "POST", "route": "books/fix", "example": "books/fix", "body": {"do": "apply"}},
+  {"method": "POST", "route": "books/fix", "example": "books/fix", "body": {"do": "undo"}},
+  {"method": "POST", "route": "history/hide", "example": "history/hide", "body": {"events": ["x"], "tree": true}},
+  {"method": "POST", "route": "history/hide", "example": "history/hide", "body": {"events": ["x"], "place": "x"}},
+  {"method": "POST", "route": "history/hide", "example": "history/hide", "body": {"events": ["x"], "tree": true, "do": "show"}},
+  {"method": "POST", "route": "experiments", "example": "experiments", "body": {"historyMode": "planned"}},
+  {"method": "POST", "route": "experiments", "example": "experiments", "body": {"historyPlaces": true}},
+  {"method": "POST", "route": "history/delete", "example": "history/delete", "body": {"events": ["x"]}},
+  {"method": "POST", "route": "history/delete", "example": "history/delete", "body": {"events": ["x"], "do": "restore"}},
+  {"method": "POST", "route": "history/delete", "example": "history/delete", "body": {"region": "x"}},
+  {"method": "POST", "route": "history/delete", "example": "history/delete", "body": {"place": "x"}},
+  {"method": "POST", "route": "history/delete", "example": "history/delete", "body": {"all": true, "do": "restore"}},
+  {"method": "POST", "route": "history/plan", "example": "history/plan", "body": {}},
+  {"method": "POST", "route": "queue/<task>", "example": "queue/T0007", "body": {"do": "park"}},
+  {"method": "POST", "route": "queue/<task>", "example": "queue/T0007", "body": {"do": "drop"}},
+  {"method": "POST", "route": "queue/<task>", "example": "queue/T0007", "body": {"do": "wake"}},
+  {"method": "GET", "route": "tasks", "example": "tasks"},
+  {"method": "POST", "route": "tasks", "example": "tasks", "body": {"instruction": "x"}},
+  {"method": "GET", "route": "tasks/<task>", "example": "tasks/T0007"},
+  {"method": "GET", "route": "tasks/<task>/changes", "example": "tasks/T0007/changes"},
+  {"method": "GET", "route": "tasks/<task>/undo", "example": "tasks/T0007/undo"},
+  {"method": "POST", "route": "tasks/<task>/undo", "example": "tasks/T0007/undo", "body": {"confirm": true}},
+  {"method": "POST", "route": "runs/stop", "example": "runs/stop", "body": {"finish": true}}
  ]
 }

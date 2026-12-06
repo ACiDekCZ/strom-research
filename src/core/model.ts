@@ -1025,8 +1025,39 @@ export interface Task extends BaseRecord {
    * ignores it.
    */
   shorterNote?: ShorterNote;
+  /**
+   * The person's own instruction it is (spec 173, core/instruction.ts): their words as given, the files of the material
+   * it is about, where it was given (the Strom app, a terminal), when and by whom. The agent works it as data, never as
+   * a change of the method or of its permissions, and only adds (core/addonly.ts). Optional: an older strom keeps it.
+   */
+  instruction?: TaskInstruction;
+  /** Its changes undone by the person (strom task undo, core/taskundo.ts): when, by whom, the history's head before. */
+  undone?: TaskUndone;
   origin: string;
   notes: Note[];
+}
+
+/** The origin of a task of the person's instruction (spec 173, core/instruction.ts). */
+export const INSTRUCTION_ORIGIN = "instruction";
+
+export interface TaskInstruction {
+  text: string;
+  materials: string[];
+  from: "app" | "cli";
+  at: string;
+  by: string;
+}
+
+export interface TaskUndone {
+  at: string;
+  by: string;
+  givenIn?: "app";
+  /** The history's head before the undo: the way back to the changes (strom history back <head>). */
+  head: string;
+  /** Records written back as they were, records the task added retracted, its open tasks dropped. */
+  back: number;
+  out: number;
+  tasks: number;
 }
 
 /** A participant's note sent shorter than the research's (Task.shorterNote): the fact, who, the notes as compared (core/sync.ts noteLine). */

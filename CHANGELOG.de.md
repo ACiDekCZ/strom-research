@@ -7,7 +7,7 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
 
 ## 1.42.0
 
-*In Vorbereitung: die Betas bis 1.42.0-beta.2. Der Abschnitt ist mit dem Release vollständig.*
+*In Vorbereitung: die Betas bis 1.42.0-beta.3. Der Abschnitt ist mit dem Release vollständig.*
 
 - **Häuser aus der Strom-App:** `strom intake` eines Stammbaums der Strom-App (GEDCOM oder JSON) übernimmt die dort den
   Personen gegebenen Häuser als Angaben der Person; `strom sync` behält sie und gibt sie zurück – auch mit zu einem
@@ -34,6 +34,15 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   sind, lässt strom nicht mehr wortlos warten: ein langsames git wird nach einigen Sekunden gemeldet und ein nur lesendes
   git nach zwei Minuten gestoppt, `strom doctor` sagt, dass iCloud den Ordner verwaltet, und die Einrichtung schlägt
   einen Ordner außerhalb vor.
+- **Eine Aufgabe in eigenen Worten:** eine Anweisung wie „diese Dateien bearbeiten, die Personen im Baum ergänzen“,
+  mit den Dateien des Materials, um die es geht, aus der Strom-App oder `strom task add "…" --instruction --material I…`.
+  Sie kommt gleich nach der Aufgabe, an der gerade gearbeitet wird; der Agent ergänzt dabei nur (nichts der Forschung
+  wird überschrieben oder entfernt), und `strom task show` listet, was sie geändert hat. Ihre Änderungen nimmt nur der
+  Mensch zurück, alle auf einmal (`strom task undo`), und nur solange nichts darauf aufbaut. Eine abgelehnte Rücknahme
+  nennt jede darauf aufbauende Änderung in der Sprache der Forschung und ob sie in der Strom-App oder in einem Terminal
+  geschrieben wurde.
+- **Aus der Strom-App eingeschaltet:** eine Forschung, die die App als ausgeschaltet zeigt, wird direkt dort eingeschaltet
+  – auch nach `strom live stop`, wenn die Brücke unter einer neuen Adresse startet, die ins Fenster der App kommt.
 
 
 ## 1.41.0

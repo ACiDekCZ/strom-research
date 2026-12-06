@@ -118,9 +118,9 @@ export function methodPage(text: string, level: string | undefined, conditions: 
 /** The condition of a task taking over the research of a house the person made (origin house:import:, spec 030). */
 export const HOUSE_TAKEOVER: HouseCondition = "house-takeover";
 
-/** Method text for a task level: the core plus the level's own page and the pages it works by (a census task's: census.md, a task of houses: house.md), each with the parts the level uses. */
+/** Method text for a task level: the core plus the level's own page and the pages it works by (a census task's: census.md, a task of houses: house.md, the person's instruction: instruction.md), each with the parts the level uses. */
 export function methodFor(level: string | undefined, conditions: readonly string[] = []): string {
   // a census task while census records are on: their page too (spec 106)
-  const pages = [...new Set(["core.md", ...(level ? [...(level === METHOD_LINKS ? [] : [`${level}.md`]), ...(METHOD_PAGES[level] ?? [])] : []), ...(conditions.includes("census") ? ["census.md"] : []), ...(conditions.some((c) => (HOUSE_CONDITIONS as readonly string[]).includes(c)) ? ["house.md"] : [])])];
+  const pages = [...new Set(["core.md", ...(level ? [...(level === METHOD_LINKS ? [] : [`${level}.md`]), ...(METHOD_PAGES[level] ?? [])] : []), ...(conditions.includes("census") ? ["census.md"] : []), ...(conditions.some((c) => (HOUSE_CONDITIONS as readonly string[]).includes(c)) ? ["house.md"] : []), ...(conditions.includes("instruction") ? ["instruction.md"] : [])])];
   return pages.map((p) => readAsset("method", p)).filter((t): t is string => !!t).map((t) => methodPage(t, level, conditions)).join("\n");
 }

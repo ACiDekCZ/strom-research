@@ -70,7 +70,7 @@ export function titleLinkWindow(env: Env, platform: NodeJS.Platform = process.pl
  * a task (answered, put aside, given up, back in the queue), a person's review, a new direction from a person —
  * and (the app's second wave) a new research with a tree of the app, strom's update, the agent's sessions and
  * what they cost, a conflict decided (by the user or the agent), a story approved, a sync taken back, the setup —
- * and (the app's 3.5.0) the research followed live in the app's window (do=start: only its bridge started, at its last address); a direction of the research paused, ended or
+ * and (the app's 3.5.0) the research followed live in the app's window (do=start: only its bridge started, at its last address — after strom live stop, whose secret is dropped, its new address into the app's window as without do); a direction of the research paused, ended or
  * taken up again, a conversation about one direction, a session at work asked to finish — and the question about an
  * archive's images (the answer is the person's, in the terminal); the research sealed on another computer taken over
  * here (strom seal adopt: checked, then the person's yes in the terminal — never by itself); an experiment turned on (the

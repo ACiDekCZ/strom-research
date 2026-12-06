@@ -123,6 +123,9 @@ function readAllowed(what: string, sub: string | undefined, act: string | undefi
     case "health":
       // the tree check's reports, one of them, the built-in part (spec 091: read only)
       return n <= 2;
+    case "tasks":
+      // the tasks of the person's instruction, one, what it changed, what undoing it would do (spec 173: read only)
+      return n <= 2 || (n === 3 && (act === "changes" || act === "undo"));
     default:
       return false;
   }
@@ -230,6 +233,9 @@ function writeAllowed(what: string, sub: string | undefined, act: string | undef
       // a question asked again (sort.confirm, run.confirm: ask) is anyone's; taken away only on the computer (spec 123 P2)
       if (n === 2 && (sub === "sort" || sub === "run")) return only(body?.confirm === "ask" && Object.keys(body).length === 1, `settings.${sub}`);
       return deny(sub === "sort" ? "settings.sort" : "settings");
+    case "tasks":
+      // an instruction given, its changes undone: the person's on the computer (spec 173)
+      return deny(n === 3 && act === "undo" ? "tasks.undo" : "tasks");
     case "health":
     case "audit":
       // the AI checks asked or stopped, findings decided: only the computer with the research (spec 091 Q9)

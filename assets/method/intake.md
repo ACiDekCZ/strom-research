@@ -4,8 +4,8 @@ An input is material the user gave you: scans, photos, documents, notes, a
 family tree. Your job is to turn it into evidence without inventing anything.
 
 1. The brief's *The material* says what each input is, where its file is, and
-   shows its text: read the file (images and PDFs directly). Identify who it
-   is about and what kind of document it is.
+   shows its text: read the file, or look at it as it says (a view). Identify
+   who it is about and what kind of document it is.
 2. **What is it?** An original civil or church document (birth, marriage or
    death certificate, extract from a register, military papers) is a **source**
    and can prove facts: `strom source add … --input I… --form original

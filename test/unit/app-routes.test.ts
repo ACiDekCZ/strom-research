@@ -141,6 +141,22 @@ const DEVICE = [
   "POST sources/proposal {\"take\":\"proposal\"}",
   "POST sources/proposal {\"take\":\"keep\"}",
   "POST sources/proposal {\"take\":\"undo\"}",
+  "POST history/hide {\"events\":[\"x\"],\"tree\":true}",
+  "POST history/hide {\"events\":[\"x\"],\"place\":\"x\"}",
+  "POST history/hide {\"events\":[\"x\"],\"tree\":true,\"do\":\"show\"}",
+  "POST history/delete {\"events\":[\"x\"]}",
+  "POST history/delete {\"events\":[\"x\"],\"do\":\"restore\"}",
+  "POST history/delete {\"region\":\"x\"}",
+  "POST history/delete {\"place\":\"x\"}",
+  "POST history/delete {\"all\":true,\"do\":\"restore\"}",
+  "POST queue/<task> {\"do\":\"park\"}",
+  "POST queue/<task> {\"do\":\"drop\"}",
+  "POST queue/<task> {\"do\":\"wake\"}",
+  "POST runs/stop {\"finish\":true}",
+  "GET tasks",
+  "GET tasks/<task>",
+  "GET tasks/<task>/changes",
+  "GET tasks/<task>/undo",
 ];
 // only on the computer: a setting, a consent, the bridge and the phone themselves, what is decided at the computer alone
 const COMPUTER = [
@@ -200,6 +216,15 @@ const COMPUTER = [
   "POST audit {\"do\":\"accept\"}",
   "POST audit {\"do\":\"dismiss\"}",
   "POST audit {\"do\":\"undo\"}",
+  "POST books/whole {}",
+  "POST books/fix {\"do\":\"preview\"}",
+  "POST books/fix {\"do\":\"apply\"}",
+  "POST books/fix {\"do\":\"undo\"}",
+  "POST experiments {\"historyMode\":\"planned\"}",
+  "POST experiments {\"historyPlaces\":true}",
+  "POST history/plan {}",
+  "POST tasks {\"instruction\":\"x\"}",
+  "POST tasks/<task>/undo {\"confirm\":true}",
 ];
 // the gateway's own: the device's actions in the tunnel, its pairing, the tunnel itself
 const GATEWAY = [
@@ -225,12 +250,8 @@ const GATEWAY = [
   "PUT device/media/<sha> {}",
 ];
 
-// what this strom takes that the app does not call yet at that commit (spec 157 K1.4, K3.3): a device's too
+// what this strom takes that the app does not call yet at that commit (spec 156 K3.3): a device's too
 const TO_COME: [string, string, unknown][] = [
-  ["POST", "queue/T0007", { do: "park", reason: "čeká na digitalizaci" }],
-  ["POST", "queue/T0007", { do: "drop" }],
-  ["POST", "queue/T0007", { do: "wake" }],
-  ["POST", "runs/stop", { run: "run-1-x", finish: true }],
   // the card of the step for the agent's browser hidden, shown again (spec 156 K3.3): a device's too
   ["POST", "browser/fix", { key: "permit:archive.example.org" }],
   ["POST", "browser/fix", { do: "show" }],
@@ -270,6 +291,6 @@ test("every route of the app has a decision for a device, and the gateway keeps 
   assert.deepEqual([...decided.keys()].filter((k) => !called.has(k)), [], "decided, but the app no longer calls it: take it out");
 });
 
-test("what the app does not call yet: a device's (queue park/drop/wake, a run finished now, the browser card hidden)", () => {
+test("what the app does not call yet: a device's (the browser card hidden)", () => {
   for (const [m, p, b] of TO_COME) assert.ok(deviceAllows(m, p, b).ok, `${m} ${p} ${JSON.stringify(b)}`);
 });
