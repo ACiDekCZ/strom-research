@@ -807,13 +807,15 @@ register(
       "The task is made where none lives — also after the person dropped one (a dropped task is never raised again by itself),\n" +
       "and while only what is planned is looked for (experiments.historyMode planned). A task that lives is kept. --gaps: a\n" +
       "finished region's years not looked through; --first: first of the whole queue; --redo: a finished region or place looked\n" +
-      "for again (what was found stays). Refused with history.done when it is finished and --redo is not given.",
+      "for again (what was found stays). Refused with history.done when it is finished and --redo is not given, and with\n" +
+      "history.region for a place no region holds yet (planned once it is assigned one: strom history assign).",
     options: [
       { name: "region", type: "string", value: "<id>", description: "a region of the tree (strom history status)" },
       { name: "place", type: "string", value: "<L…>", description: "a place record: the place and its surroundings" },
       { name: "gaps", type: "boolean", description: "the region's years not looked through" },
       { name: "first", type: "boolean", description: "first of the whole queue" },
       { name: "redo", type: "boolean", description: "looked for again when finished" },
+      { name: "without-region", type: "boolean", description: "a place no region holds yet planned too (the place card's search, POST /history/place)", hidden: true },
     ],
     examples: ["strom history plan --region cz-bohemia", "strom history plan --region cz-bohemia --gaps", "strom history plan --place L0003 --first"],
     refusesFirst(ctx, { opts }) {
@@ -825,7 +827,7 @@ register(
       const o = { first: opts.first === true, redo: opts.redo === true };
       if (tree.dryRun) return { text: `would plan the history of ${region ?? place}`, data: { ...(region ? { region } : { place }) } };
       const sh = ctx.settings.shared()?.value;
-      const out = region !== undefined ? planRegion(tree, sh, region, { ...o, gaps: opts.gaps === true }, ctx.settings) : planPlace(tree, sh, place!, o, ctx.settings);
+      const out = region !== undefined ? planRegion(tree, sh, region, { ...o, gaps: opts.gaps === true }, ctx.settings) : planPlace(tree, sh, place!, { ...o, withoutRegion: opts["without-region"] === true }, ctx.settings);
       const name = region !== undefined ? regionText(ctx, tree, region) : placeLabel(requirePlace(tree, place!), tree.lang);
       const key = !out.planned ? "ui.history.plan.kept" : o.first ? "ui.history.plan.first" : "ui.history.plan.done";
       return {
@@ -866,7 +868,7 @@ register(
     writes: true,
     hidden: true,
     person: "Look for the history of this region first?",
-    description: "The region's task comes first of the regions (after the places to map) at history's next turn (experiments.historyPace); strom run --task T… takes it now. Only while the history of the places is on.",
+    description: "The region's task comes first of the whole queue, as the queue's next (strom task order T… --default: back to its usual place); strom run --task T… takes it now. Only while the history of the places is on.",
     args: [{ name: "region", description: "the region (strom history status lists those of the tree)", required: true }],
     examples: ["strom history first cz-bohemia"],
     run(ctx, { args }) {

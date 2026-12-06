@@ -3116,7 +3116,8 @@ export function regionOrder(tree: Tree, shared: string | undefined): RegionWeigh
 
 /**
  * The person asks for a region's history first (strom history first; the app's person card through the bridge): its
- * task comes first of the regions, still at the turn the pace gives (strom run --task T… takes it now). Only while the
+ * task, when one lives, first of the whole queue (as the queue's "next", spec 171 V2); one raised later comes first of
+ * the regions at the turn the pace gives. Only while the
  * history is on, in a research with its agent; a region of the tree's places, not finished. Inside the tree's lock.
  */
 export function askFirst(tree: Tree, shared: string | undefined, region: string, settings: Settings = new Settings(tree.env, {})): { first: FirstAsk[]; task?: string } {
@@ -3134,7 +3135,10 @@ export function askFirst(tree: Tree, shared: string | undefined, region: string,
     throw new UsageError(`the history of ${id} is not looked for in this research (skipped) — nothing asked first`, { code: "history.skipped", params: { region: id }, hint: `strom history unskip --region ${id}, then strom history first ${id}` });
   return tree.withTreeLock(() => {
     const before = readFirst(tree);
-    const task = tree.list<Task>("task").find((t) => t.origin === regionOrigin(id) && LIVE_STATES.has(t.state))?.id;
+    const live = tree.list<Task>("task").find((t) => t.origin === regionOrigin(id) && LIVE_STATES.has(t.state));
+    const task = live?.id;
+    // its task first of the whole queue, as the queue's "next" (spec 171 V2: one order whichever way the person asked)
+    if (live && live.state !== "doing" && !(live.queueAt?.do === "next" && before[0]?.region === id)) firstInQueue(tree, live.id);
     if (before[0]?.region === id) return { first: before, ...(task ? { task } : {}) };
     const first = [{ region: id, at: new Date().toISOString() }, ...before.filter((x) => x.region !== id)].slice(0, FIRST_MAX);
     // the places asked for (core/placehistory.ts) kept beside

@@ -563,18 +563,21 @@
 //   POST <token>/history/plan   {region} | {region, what: "gaps"} | {place: "L…"}, "first": true, "redo": true: a history
 //                          planned by the person (strom history plan): its task made where none lives (also after the
 //                          person dropped one, also in experiments.historyMode planned), kept where one lives — {task:
-//                          <the queue's item>, planned, head, parent}; refused 400 history.body, 404 history.region|
+//                          <the queue's item>, planned, head, parent}; "first": the queue's next (own: "next", right
+//                          after the one at work, as POST /queue/<T…> {do: "next"}); refused 400 history.body, 404
+//                          history.region (also a place no region holds yet: planned once it is assigned one)|
 //                          history.place, 409 history.off (+ link) | history.archive | history.done (finished: redo) |
 //                          history.skipped | history.nobody | history.shared, 503 research.busy (feature history.plan;
-//                          the computer's only, spec 157)
+//                          the computer's only, spec 157). The history's refusals say error and text alike in the
+//                          research's language.
 //   POST <token>/history/map    a place's regions as the person knows them ({place, regions: [{id, from?, to?}]}), the
 //                          place determined again ({place, redo: true, note?}: at most 200 characters after NFC) or back
 //                          to the research ({place, do: "auto"}): strom history assign, the person's; the research never
 //                          maps a place so assigned — {place, map, head, parent}; refused 400 history.body, 404
 //                          history.region|history.place, 503 research.busy (feature history.map)
-//   POST <token>/history/first  {region}: that region's history first of the regions (the app's person card: its places'
-//                          region with no catalog yet) — strom history first, the person's; still at history's next turn
-//                          (the pace). {region, task?, first: [{region, at}]}; refused only while the history of the
+//   POST <token>/history/first  {region}: that region's history first (the app's person card: its places' region with no
+//                          catalog yet) — strom history first, the person's; its task, when one lives, the queue's next
+//                          (own: "next", as POST /queue/<T…> {do: "next"}). {region, task?, first: [{region, at}]}; refused only while the history of the
 //                          regions is on: 409 history.off (+ link name=regions: turning it on is the person's, in the terminal), 409 history.archive |
 //                          history.done | history.skipped, 404 history.region (no place of the tree in it yet), 400 history.body,
 //                          503 research.busy
@@ -1117,7 +1120,7 @@ import { settleClips } from "./clipmerge.ts";
 import { settleSharperWaits } from "./sharperwaitfix.ts";
 import { settleNotes } from "./notefix.ts";
 import { PROFILES } from "../agents/profiles.ts";
-import { ui } from "../cli/ui.ts";
+import { ui, type UIKey } from "../cli/ui.ts";
 import { DISK_FULL, EXIT, isDiskFull, StromError, UsageError } from "./errors.ts";
 import { acquireLock, liveHolder } from "./lock.ts";
 import { checkAsked, checkEdit, material, MATERIAL_MOST_EDIT, MATERIAL_MOST_FILES, MATERIAL_MOST_PEOPLE, materialUses, peopleOf, workingCopyBySha, workingCopyOf } from "./material.ts";
@@ -1154,7 +1157,7 @@ import { lifeOf, monthSpend, openSessions } from "./session.ts";
 import type { Life } from "./holds.ts";
 import { archiveHeldOf, directAtWork, heldArchives, heldTasks, holdsStamp, holdView, waitsView, whoDirect, type ArchiveHeldView, type HeldByView, type HoldView, type WaitsView } from "./holdsview.ts";
 import { busyIn, workingNow } from "./busy.ts";
-import { effectiveState, restoredTurn, runOrder, turnWas, type Ranked } from "./queue.ts";
+import { effectiveState, ownTurn, restoredTurn, runOrder, turnWas, type Ranked } from "./queue.ts";
 import { humanTask } from "../cli/human.ts";
 import { foldText } from "./text.ts";
 import { knownNewerVersion, updateChannel } from "./update.ts";
@@ -1218,10 +1221,10 @@ import { codexConfigFile } from "../agents/effort.ts";
 import { AppSorts } from "./live-sort.ts";
 import { appSortSpend, statusSorts } from "./sort.ts";
 import { readAgainAll } from "./sourceread.ts";
-import { BULK_EVENTS, catalogTrees, checkNote, forHistory, historyAnswer, historyLink, historyOn, historyRev, MAX_EVENTS, MAX_PLACES, placesOn, placesPinned, regionsOn, type HistoryAnswer, type HistoryLink, type HistoryTaskView } from "./pastevents.ts";
+import { BULK_EVENTS, catalogTrees, checkNote, forHistory, historyAnswer, historyLink, historyOn, historyRev, MAX_EVENTS, MAX_PLACES, placesOn, placesPinned, readCatalog, regionsOn, type HistoryAnswer, type HistoryLink, type HistoryTaskView } from "./pastevents.ts";
 import { alignData, alignEmpty, planAlign } from "./historyalign.ts";
 import { EVENT_KINDS, kindsAdded, kindsNamed, kindsOf, kindsSetting, type EventKind } from "./eventkinds.ts";
-import { factsByRecord, placeEstimate, placeKeyOf, placeRecord } from "./placehistory.ts";
+import { factsByRecord, placeEstimate, placeKeyOf, placeLabel, placeRecord } from "./placehistory.ts";
 import { PLACE_FLAGS, PLACE_TAKES, REQUEST_MAX } from "./placeid.ts";
 import { placesView, placeView, queueView } from "./placesview.ts";
 import { decodeGedcom, looksLikeGedcom } from "../gedcom/encoding.ts";
@@ -1297,6 +1300,45 @@ const REFUSED: Record<string, keyof typeof CODES> = {
 };
 function said(lang: string, key: keyof typeof CODES, params: Record<string, string> = {}): { error: string; code: string; text: string; params?: Record<string, string> } {
   return { error: ui(lang, key, params), code: CODES[key], text: ui("en", key, params), ...(Object.keys(params).length ? { params } : {}) };
+}
+
+/** The refusals of the history said in the research's language (historySaid): their sentences. */
+const HISTORY_SAID: Record<string, UIKey> = {
+  "history.done": "ui.history.refused.done",
+  "history.nobody": "ui.history.refused.nobody",
+  "history.skipped": "ui.history.refused.skipped",
+  "history.region": "ui.history.refused.region",
+  "history.place": "ui.history.refused.place",
+  "history.body": "ui.history.refused.body",
+  "history.off": "ui.experiments.link",
+};
+
+/**
+ * A refusal of the history (history.done | nobody | skipped | region | place | body | off) as the bridge answers it: the
+ * sentence in the research's language, `error` and `text` alike (spec 171 V8, 1206 finding N2) — a region by its name, a
+ * place record by its name in that language; its code, link and params as they were (the params the command gave
+ * added). Any other answer as it is.
+ */
+function historySaid(tree: Tree, shared: string | undefined, body: Record<string, unknown>, given?: unknown): Record<string, unknown> {
+  const code = typeof body.code === "string" ? body.code : "";
+  let key = HISTORY_SAID[code];
+  if (!key) return body;
+  const params: Record<string, string> = {};
+  for (const from of [given, body.params]) if (from && typeof from === "object") for (const [k, v] of Object.entries(from)) if (typeof v === "string" || typeof v === "number") params[k] ??= String(v);
+  const region = params.region;
+  const place = params.place;
+  // a place no region holds yet (planned once it is assigned one, 1206 finding N3)
+  if (code === "history.region" && place !== undefined && region === undefined) key = "ui.history.refused.unassigned";
+  let what = region ?? place ?? "";
+  if (region !== undefined && shared) {
+    const c = readCatalog(shared, region);
+    what = c?.region.name[tree.lang] ?? c?.region.name.en ?? region;
+  } else if (place !== undefined && /^L\d{1,9}$/iu.test(place)) {
+    const p = placeRecord(tree, place);
+    if (p) what = placeLabel(p, tree.lang);
+  }
+  const text = ui(tree.lang, key, { what });
+  return { ...body, error: text, text, ...(Object.keys(params).length ? { params } : {}) };
 }
 
 /*
@@ -3065,15 +3107,18 @@ function withHistoryTasks(tree: Tree, settings: Settings, got: HistoryAnswer, ra
   const pos = new Map(ranked.map((r, i) => [r.task.id, i + 1]));
   const all = tree.list<Task>("task").filter(forHistory);
   const live = all.filter((t) => ["open", "doing", "parked", "waiting"].includes(effectiveState(t, today)));
+  // the person's own turn as the queue holds it (core/queue.ts ownTurn): "next" until a session on it ended since
+  const ended = tree.list<Session>("session").filter((s) => s.state !== "open" && s.task);
   const view = (t: Task, what: HistoryTaskView["what"]): HistoryTaskView => {
     const state = effectiveState(t, today) as HistoryTaskView["state"];
     const p = pos.get(t.id);
+    const own = state === "open" || state === "doing" ? ownTurn(t, ended) : undefined;
     return {
       id: t.id,
       what,
       state,
       ...(p !== undefined && state !== "parked" ? { pos: p } : {}),
-      ...(t.queueAt && (state === "open" || state === "doing") ? { own: t.queueAt.do } : {}),
+      ...(own ? { own } : {}),
       ...(state === "parked" && t.parkedUntil ? { until: t.parkedUntil } : {}),
       ...(state === "parked" && t.parkedReason ? { reason: t.parkedReason } : {}),
     };
@@ -6400,9 +6445,11 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       } catch {
         over = true;
       }
-      if (over) return reply(400, refusal(size > max ? `the body: at most ${max} bytes` : `the body: a JSON object {"do": …}`, codes.badBody));
+      // the history's refusals in the research's language (1206 finding N2)
+      const saidOf = (tree: Tree, b: Record<string, unknown>, params?: unknown) => historySaid(tree, new Settings(env, {}).shared()?.value, b, params);
+      if (over) return reply(400, saidOf(Tree.open(root, env), refusal(size > max ? `the body: at most ${max} bytes` : `the body: a JSON object {"do": …}`, codes.badBody)));
       const asked = how.ask(Tree.open(root, env), body);
-      if ("code" in asked) return reply(asked.code, asked.body);
+      if ("code" in asked) return reply(asked.code, saidOf(Tree.open(root, env), asked.body));
       // a send or an adoption being written, another write of the person's: asked again in a moment
       if (writing || adopting || personWriting) return busy("the research is busy — ask again in a moment");
       personWriting = how.what;
@@ -6466,7 +6513,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
           // no room on the disk: said as everywhere (507 disk.full)
           if (data.code === DISK_FULL || isDiskFull(why)) return reply(507, diskFullSaid(now.lang, fullWhere(data, root)));
           const known = typeof data.code === "string" ? how.refused(now, data.code, why, data) : undefined;
-          reply(known?.code ?? 500, known?.body ?? { ...refusal(why, codes.failed), ...(typeof data.code === "string" ? { reasonCode: data.code } : {}) });
+          reply(known?.code ?? 500, known ? saidOf(now, known.body, data.params) : { ...refusal(why, codes.failed), ...(typeof data.code === "string" ? { reasonCode: data.code } : {}) });
         });
       };
       run(asked.args, asked.then);
@@ -7356,8 +7403,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
   };
 
   /**
-   * A region's history first of the regions (POST /history/first {region}): strom history first, the person's word from
-   * the app's person card — still at history's next turn. Refused: 400 history.body; 409 history.off with the link that
+   * A region's history first (POST /history/first {region}): strom history first, the person's word from the app's
+   * person card — its task, when one lives, the queue's next. Refused: 400 history.body; 409 history.off with the link that
    * turns it on (the person's alone, in the terminal), 409 history.archive | history.done | history.skipped (the person
    * skipped the region: their word stays until they take it back, POST /history/skip "do": "undo"); 404 history.region; 503
    * research.busy (+ Retry-After).
@@ -7409,7 +7456,9 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         const keys = Object.keys(body);
         const place = typeof body.place === "string" ? body.place.trim().toUpperCase() : "";
         if (keys.some((k) => k !== "place") || !/^L\d{1,9}$/u.test(place)) return { code: 400, body: refusal(`the body: {"place": "<L…>"}`, "history.body") };
-        return plan.ask(tree, { place, first: true, redo: true });
+        const asked = plan.ask(tree, { place, first: true, redo: true });
+        // the place card's search needs no region (only /history/plan waits for one, 1206 finding N3)
+        return "args" in asked ? { ...asked, args: [...asked.args, "--without-region"] } : asked;
       },
     };
   };
@@ -7418,8 +7467,9 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
    * The person plans a history (POST /history/plan {region} | {region, what: "gaps"} | {place: "L…"}, "first": true,
    * "redo": true; feature history.plan): strom history plan, the person's click in the app — the task made where none
    * lives (also after the person dropped one, also while experiments.historyMode is planned), in its usual place in the
-   * queue or first of all; a task that lives is kept (planned false). Nothing is started here. Answered {task: <the
-   * queue's item, with history>, planned, head, parent}. Refused: 400 history.body, 404 history.region | history.place,
+   * queue or first of all (the queue's next, own "next": right after the one at work); a task that lives is kept
+   * (planned false). Nothing is started here. Answered {task: <the queue's item, with history>, planned, head, parent}.
+   * Refused: 400 history.body, 404 history.region (also a place no region holds yet, 1206 finding N3) | history.place,
    * 409 history.off (+ the link that turns it on), history.archive, history.done (finished: "redo": true looks for it
    * again), history.skipped, history.nobody (no person of the tree at its places), history.shared (no shared folder), 503
    * research.busy (+ Retry-After).

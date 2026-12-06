@@ -42,6 +42,7 @@ import {
   readFirst,
   readPlaces,
   readSkips,
+  firstInQueue,
   refuseDeleted,
   refuseNamedDeleted,
   refuseSame,
@@ -186,6 +187,12 @@ export function requirePlace(tree: Tree, id: string): Place {
   const p = placeRecord(tree, id.trim());
   if (!p) throw new UsageError(`there is no place ${id} in the research (strom place list)`, { code: "history.place", params: { place: id } });
   return p;
+}
+
+/** The regions a place record belongs to (any years): those its places of the facts are mapped to — none before it is assigned one. */
+export function regionsOfPlace(tree: Tree, p: Pick<Place, "id">): string[] {
+  const recordOf = placeRecordOf(tree.list<Place>("place"));
+  return [...new Set(Object.entries(readPlaces(tree)).flatMap(([k, m]) => (recordOf(k) === p.id ? m.regions.map((g) => g.id) : [])))].sort();
 }
 
 /** A place's names in cs, en and de: the one of that language, else its first. */
@@ -376,6 +383,8 @@ export function askPlace(tree: Tree, shared: string | undefined, id: string, set
     });
     const live = placeTask(tree, p.id);
     const task = live?.id ?? createPlaceTask(tree, p).id;
+    // first of the whole queue, as the queue's "next" (spec 171 V2: the same whichever way the person asked)
+    if (live?.state !== "doing") firstInQueue(tree, task);
     const asks = readPlaceAsks(tree);
     if (asks[0]?.place !== p.id || !live) putAsks(tree, [{ place: p.id, at: new Date().toISOString() }, ...asks.filter((x) => x.place !== p.id)].slice(0, ASKS_MAX), `History of the place asked for: ${p.id}`);
     return { task, key, again, made: !live };
@@ -386,15 +395,24 @@ export function askPlace(tree: Tree, shared: string | undefined, id: string, set
  * The person plans a place's history (spec 171 O4: strom history plan --place, the Strom app's Plan): its task made
  * where none lives — in its usual place in the queue, also while only what is planned is looked for and after the
  * person dropped one —, or the one that lives kept (planned false). `first`: first of all, as strom history place asks
- * it; `redo`: a place looked for already looked for again (its events stay). Refused as askPlace, and a place looked
- * for already without redo (history.done). Inside the tree's lock.
+ * it; `redo`: a place looked for already looked for again (its events stay). Refused as askPlace, a place looked for
+ * already without redo (history.done), and a place no region holds yet (history.region, 1206 finding N3: planned once
+ * it is assigned one) — but for `withoutRegion`, the place card's search (POST /history/place), which needs none.
+ * Inside the tree's lock.
  */
-export function planPlace(tree: Tree, shared: string | undefined, id: string, o: { first?: boolean; redo?: boolean } = {}, settings: Settings = new Settings(tree.env, {})): { task: string; key: string; planned: boolean; what: "place" } {
+export function planPlace(tree: Tree, shared: string | undefined, id: string, o: { first?: boolean; redo?: boolean; withoutRegion?: boolean } = {}, settings: Settings = new Settings(tree.env, {})): { task: string; key: string; planned: boolean; what: "place" } {
   refusePlaceAsk(tree, settings);
   if (!shared) throw new UsageError("no shared folder is set — the catalogs of the places live there", { code: "history.shared", hint: "strom setup" });
   const p = requirePlace(tree, id);
+  const name = lineValue(p.names[0]?.name ?? "");
   if (placeSkipped(tree, p))
-    throw new UsageError(`the history of ${placeLabel(p, "en")} is not looked for in this research (skipped) — nothing planned`, { code: "history.skipped", params: { place: p.id }, hint: `strom history unskip --place "${lineValue(p.names[0]?.name ?? "")}"` });
+    throw new UsageError(`the history of ${placeLabel(p, "en")} is not looked for in this research (skipped) — nothing planned`, { code: "history.skipped", params: { place: p.id }, hint: `strom history unskip --place "${name}"` });
+  if (!o.withoutRegion && !regionsOfPlace(tree, p).length)
+    throw new UsageError(`${placeLabel(p, "en")} (${p.id}) belongs to no region yet — nothing planned; it is planned once it is assigned one`, {
+      code: "history.region",
+      params: { place: p.id },
+      hint: `the session of the places assigns it, or the person: strom history assign "${name}" --region <id>`,
+    });
   const key = placeKeyOf(tree, p);
   const live = placeTask(tree, p.id);
   if (!live && !o.redo && readPlaceCatalog(shared, key)?.done)

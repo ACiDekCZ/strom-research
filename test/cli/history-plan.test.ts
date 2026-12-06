@@ -322,3 +322,97 @@ test("bridge: history planned and dropped from the app — tasks at the region, 
     w.cleanup();
   }
 });
+
+test("bridge: a history first is the queue's next — right after the one at work, own next in GET /queue, /status and GET /history, its usual place again by default; the history's refusals in the research's language; a place no region holds is planned only once it has one (1206 findings N1–N3)", bridgeOpts, async () => {
+  const { w, stop } = await world();
+  try {
+    // two tasks of the research besides the history's, one of them at work
+    const add = async (title: string) => (await w.ok(["task", "add", title, "--level", "locate", "--where", "farnost Lhota", "--why", "zkouška", "--done-when", "hotovo", "--json"])).json.task.id as string;
+    const atWork = await add("Křest Jana Lhotáka");
+    const other = await add("Oddací zápis Lhotákových");
+    await w.ok(["task", "start", atWork]);
+    await w.ok(["place", "add", "Lhotka", "--kind", "village"]);
+    const info = (await w.ok(["live", "start", "--json"])).json as Info;
+    const queue = async () => (await ask(`${info.url}/queue`)).body.items as { id: string; pos?: number; own?: string }[];
+    const statusQueue = async () => (await ask(`${info.url}/status`)).body.queue as { id: string; pos?: number; own?: string }[];
+    const at = (items: { id: string; pos?: number; own?: string }[], id: string) => items.find((x) => x.id === id);
+    /** The task right after the one at work, said so in GET /queue, /status and GET /history alike. */
+    const isNext = async (id: string, where: (h: any) => any) => {
+      for (const items of [await queue(), await statusQueue()]) {
+        assert.equal(at(items, atWork)?.pos, 1, "the one at work first");
+        assert.deepEqual([at(items, id)?.pos, at(items, id)?.own], [2, "next"], "right after it");
+        assert.ok(at(items, other)!.pos! > 2, "before the rest of the queue");
+      }
+      assert.equal(where((await ask(`${info.url}/history`)).body).tasks[0].own, "next", "GET /history the same");
+    };
+    const region = (h: any) => h.regions["cz-lhota"];
+
+    // N1: planned first from the app — the queue's next
+    const plan = await post(`${info.url}/history/plan`, { region: "cz-lhota", first: true });
+    assert.equal(plan.status, 200, JSON.stringify(plan.body));
+    const task = plan.body.task.id as string;
+    assert.equal(plan.body.task.own, "next");
+    await isNext(task, region);
+    // back to its usual place: its own turn gone, after the other task again
+    assert.equal((await post(`${info.url}/queue/${task}`, { do: "default" })).status, 200);
+    let items = await queue();
+    assert.equal(at(items, task)!.own, undefined);
+    assert.ok(at(items, task)!.pos! > at(items, other)!.pos!, "its usual place, after the research's own");
+    assert.equal(region((await ask(`${info.url}/history`)).body).tasks[0].own, undefined);
+    // the person card's first (strom history first) and the queue's next: the same
+    const first = await post(`${info.url}/history/first`, { region: "cz-lhota" });
+    assert.equal(first.status, 200, JSON.stringify(first.body));
+    await isNext(task, region);
+    assert.equal((await post(`${info.url}/queue/${task}`, { do: "default" })).status, 200);
+    assert.equal((await post(`${info.url}/queue/${task}`, { do: "next" })).status, 200);
+    await isNext(task, region);
+    // a place planned first: the queue's next too (the newest next before the older)
+    const place = await post(`${info.url}/history/plan`, { place: "L0001", first: true });
+    assert.equal(place.status, 200, JSON.stringify(place.body));
+    assert.equal(place.body.task.own, "next");
+    await isNext(place.body.task.id, (h) => h.places["Lhota"]);
+
+    // N3: a place no region holds yet — refused, no task made; the place card's search needs none
+    const placeTasks = async () => (await tasks(w)).filter((t) => t.origin.startsWith("history:place:")).length;
+    const before = await placeTasks();
+    const none = await post(`${info.url}/history/plan`, { place: "L0002" });
+    assert.deepEqual([none.status, none.body.code, none.body.params?.place], [404, "history.region", "L0002"], JSON.stringify(none.body));
+    assert.equal(none.body.error, "Místo Lhotka zatím nepatří k žádnému regionu; dějiny se naplánují až po přiřazení regionu.");
+    const cli = await w.run(["history", "plan", "--place", "L0002", "--json"]);
+    assert.notEqual(cli.code, 0);
+    assert.equal(JSON.parse(cli.out).code, "history.region");
+    assert.match(JSON.parse(cli.out).hint, /strom history assign "Lhotka" --region/u, "the hint: assign it a region");
+    assert.equal(await placeTasks(), before, "no task made");
+
+    // N2: each refusal of the history in the research's language, error and text alike
+    const czech = (r: { status: number; body: any }, status: number, code: string, sentence: RegExp) => {
+      assert.deepEqual([r.status, r.body.code], [status, code], JSON.stringify(r.body));
+      assert.match(r.body.error, sentence, code);
+      assert.equal(r.body.text, r.body.error, `${code}: text in the research's language too`);
+    };
+    czech(none, 404, "history.region", /^Místo Lhotka/u);
+    czech(await post(`${info.url}/history/plan`, {}), 400, "history.body", /^Požadavku nebylo rozumět/u);
+    czech(await post(`${info.url}/history/first`, { region: "cz lhota" }), 400, "history.body", /^Požadavku nebylo rozumět/u);
+    czech(await post(`${info.url}/history/plan`, { region: "cz-jinde" }), 404, "history.region", /^K regionu cz-jinde nepatří žádné místo stromu/u);
+    czech(await post(`${info.url}/history/plan`, { place: "L0099" }), 404, "history.place", /^Místo L0099 ve výzkumu není/u);
+    assert.equal((await post(`${info.url}/queue/${task}`, { do: "drop" })).status, 200);
+    regionEvents(w, [1866], true);
+    czech(await post(`${info.url}/history/plan`, { region: "cz-lhota" }), 409, "history.done", /^Dějiny – Lhotsko – jsou už nalezené/u);
+    czech(await post(`${info.url}/history/first`, { region: "cz-lhota" }), 409, "history.done", /^Dějiny – Lhotsko – jsou už nalezené/u);
+    await w.ok(["history", "region", "cz-lhotsko-stare", "--name-cs", "Staré Lhotsko", "--name-en", "Old Lhota Land", "--name-de", "Alt-Lhotaland"]);
+    await w.ok(["history", "map", "Lhota", "--region", "cz-lhota:1800-", "--region", "cz-lhotsko-stare:1700-1750"]);
+    czech(await post(`${info.url}/history/plan`, { region: "cz-lhotsko-stare" }), 409, "history.nobody", /^V regionu Staré Lhotsko v jeho letech nikdo ze stromu nežil/u);
+    await w.ok(["history", "skip", "--region", "cz-lhotsko-stare"]);
+    czech(await post(`${info.url}/history/plan`, { region: "cz-lhotsko-stare", redo: true }), 409, "history.skipped", /^Dějiny – Staré Lhotsko – se v tomto výzkumu nehledají/u);
+    await w.ok(["config", "set", "experiments.history", "off", "--for-tree"]);
+    const off = await post(`${info.url}/history/plan`, { region: "cz-lhota", redo: true });
+    czech(off, 409, "history.off", /^Hledání událostí dějin se zapíná jen v terminálu/u);
+    assert.ok(off.body.link, "with the link that turns it on");
+    items = await queue();
+    assert.ok(items.length > 0);
+  } finally {
+    await w.run(["live", "stop"]);
+    stop();
+    w.cleanup();
+  }
+});
