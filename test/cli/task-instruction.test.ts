@@ -14,6 +14,8 @@ import { rankedQueue } from "../../src/commands/tasks.ts";
 import { changeLines } from "../../src/core/changelog.ts";
 import { deviceAllows } from "../../src/core/device-allow.ts";
 import type { Family, Person, Task } from "../../src/core/model.ts";
+import { MAX_IN_TREE } from "../../src/core/media.ts";
+import { agentsMd, claudeSettings, grokConfig, opencodeConfig } from "../../src/agents/files.ts";
 
 const opts = { skip: !hasGit, timeout: 240_000 };
 const bridgeOpts = { skip: !hasGit || process.platform === "win32", timeout: 240_000 };
@@ -451,6 +453,58 @@ test("bridge: POST /tasks gives the person's instruction (features task.instruct
     assert.deepEqual(deviceAllows("POST", `tasks/${id}/undo`, { confirm: true }), { ok: false, action: "tasks.undo" });
   } finally {
     await w.run(["live", "stop"]);
+    w.cleanup();
+  }
+});
+
+test("the material in the shared media store (1206 finding 1): the brief and input show give its view, never the path every agent's rules or guide keep it from reading", opts, async () => {
+  const w = new World();
+  try {
+    await w.withTree("Lhotákovi");
+    await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M", "--born", "1890"]);
+    // bigger than a research keeps in its own folder: into the shared media store (sparse files, written in no time)
+    const box = path.join(w.dir, "kresby z Лготы");
+    fs.mkdirSync(box);
+    const jpg = path.join(box, "rodokmen Lhoťáků.jpg".normalize("NFD"));
+    fs.writeFileSync(jpg, Buffer.from([0xff, 0xd8, 0xff, 0xe0]));
+    fs.truncateSync(jpg, MAX_IN_TREE + 1);
+    const pdf = path.join(box, "Kronika rodu.pdf");
+    fs.writeFileSync(pdf, "%PDF-1.4\n");
+    fs.truncateSync(pdf, MAX_IN_TREE + 1);
+    const small = path.join(box, "poznámka.txt");
+    fs.writeFileSync(small, "Kresba rodokmenu z Lhoty\n");
+    await w.ok(["intake", jpg, pdf, small]);
+    const shown = await Promise.all(["I0001", "I0002", "I0003"].map(async (i) => (await w.ok(["input", "show", i, "--json"])).json));
+    assert.match(shown[0].input.file, /^media:/u);
+    assert.match(shown[1].input.file, /^media:/u);
+    assert.match(shown[2].input.file, /^inputs\//u);
+    const store = path.join(w.home, "shared", "media");
+
+    const t = (await w.ok(["task", "add", "Zpracovat kresby rodokmenu", "--material", "I0001", "--material", "I0002", "--material", "I0003", "--json"])).json.task as Task;
+    const brief = (await w.ok(["session", "start", t.id], { env: AGENT })).out;
+    const material = brief.slice(brief.indexOf("## The material"));
+    assert.match(material, /look: strom media view I0001 --grid, then --crop/u);
+    assert.match(material, /look: strom media view I0002:1 --grid/u);
+    assert.ok(!brief.includes(store) && !brief.includes(`${path.sep}media${path.sep}`), "no path into the media store");
+    // a file of the research's own is read as it is
+    assert.ok(material.includes(`file: ${shown[2].path}`));
+    await w.ok(["session", "close", "--done", "hotovo", "--next", "nic"], { env: AGENT });
+
+    // input show, the way an agent asks again: the view for a document of the store, the path for a person still there
+    const pdfShow = await w.ok(["input", "show", "I0002"]);
+    assert.match(pdfShow.out, /look at it \(a file of the shared media store: seen through views only, never read as a file\): strom media view I0002:1 --grid/u);
+    assert.doesNotMatch(pdfShow.out, /read the file/u);
+
+    // every agent's rules keep the store closed alike: Claude Code, Grok Build and OpenCode deny it; Codex and
+    // Antigravity have the guide, which lets them read inputs/, output/, notes/ and .strom/views/ alone
+    const tree = Tree.open(w.cwd, w.env);
+    const claude = claudeSettings(tree) as { permissions: { deny: string[] } };
+    assert.ok(claude.permissions.deny.some((d) => d.startsWith("Read(") && d.includes("/shared/media/")));
+    assert.match(grokConfig(tree), /"Read\([^"]*\/shared\/media\/\*\*\)"/u);
+    const oc = JSON.stringify(opencodeConfig(tree));
+    assert.match(oc, /shared\/media\/\*":"deny"/u);
+    assert.match(agentsMd(tree), /You may read `inputs\/`, `output\/`, `notes\/` and `\.strom\/views\/`/u);
+  } finally {
     w.cleanup();
   }
 });

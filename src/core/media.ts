@@ -755,6 +755,23 @@ export function inputPath(tree: Tree, input: Input): string | undefined {
   return undefined;
 }
 
+/** An input whose file is kept in the shared media store: an agent never reads it as a file (its rules deny it). */
+export function inMediaStore(input: Input): boolean {
+  return !!input.file?.startsWith("media:");
+}
+
+/**
+ * How an agent looks at an input's file through strom's views (an image; a PDF from its first page) — the way to a
+ * file of the shared media store, which its rules keep it from reading. None for a file no view is made of.
+ */
+export function inputView(input: Input): string | undefined {
+  const ext = path.extname(input.file ?? "").toLowerCase();
+  const mime = input.mime ?? mimeOf(input.file ?? "");
+  if (mime === "application/pdf" || ext === ".pdf") return `strom media view ${input.id}:1 --grid`;
+  if (mime.startsWith("image/") || IMAGE_FILE_EXT.has(ext)) return `strom media view ${input.id} --grid`;
+  return undefined;
+}
+
 /**
  * An entry read from a scan with no transcript: the note that asks for its words, as they stand in the record (its
  * own language and spelling) — the Strom app shows them next to the entry's image.

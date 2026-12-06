@@ -13,7 +13,7 @@ import { orderCitations } from "../core/citeorder.ts";
 import type { Citation, Conflict, Family, House, Hypothesis, HypothesisVariant, Input, InputList, Lesson, Media, Name, Person, Place, RecordSet, Repository, Research, Search, Session, Source, Task, VariantLink } from "../core/model.ts";
 import fs from "node:fs";
 import path from "node:path";
-import { inboxFolders, inputPath } from "../core/media.ts";
+import { inboxFolders, inMediaStore, inputPath, inputView } from "../core/media.ts";
 import { asideFiles, inboxState, inboxWaits, type AsideFile } from "../core/inboxwait.ts";
 import { browserOnlyArchive, browserOnlyShut } from "../core/byhand.ts";
 import { bookBrowserArchive, browserAdviceFor, browserState } from "../core/browserhelp.ts";
@@ -556,6 +556,19 @@ interface MaterialText {
 
 /** The largest file of the material read for its names alone (not shown). */
 const MATERIAL_READ = 5_000_000;
+
+/**
+ * Where the material's file is, for the agent: a file of the research as it is; one of the shared media store (its
+ * rules deny reading it, 1206 finding 1) through its view, never its path — a file no view is made of only named so.
+ */
+function fileLine(i: Input, file: string, toRead: boolean): string {
+  const read = toRead ? " — open it and read it yourself" : "";
+  if (!inMediaStore(i)) return `file: ${file}${read}`;
+  const view = inputView(i);
+  return view
+    ? `look: ${view}, then --crop where the writing is small${read} (a file of the shared media store: seen through views only, never read as a file)`
+    : "file: in the shared media store (never read as a file)";
+}
 
 function materialText(tree: Tree, inputs: Input[]): MaterialText {
   const texts: string[] = [];
@@ -1317,7 +1330,7 @@ export function buildBrief(
           const readDone = readingsOf(tree, i).some((r) => r.state === "done");
           return [
             `${i.id} ${i.name} [${i.kind} · ${i.state}]${i.from ? ` from ${i.from}` : ""}${i.mime ? ` · ${i.mime}${i.size !== undefined ? ` ${Math.round(i.size / 1024)} kB` : ""}` : ""}`,
-            file ? `file: ${file}${(i.kind === "document" || i.kind === "photo") && !readDone ? " — open it and read it yourself" : ""}` : "",
+            file ? fileLine(i, file, (i.kind === "document" || i.kind === "photo") && !readDone) : "",
             read ? `read: ${read}` : "",
             i.batch ? `batch: ${i.batch}${i.path ? ` · ${i.path}` : ""}` : "",
             i.persons?.length ? `of: ${i.persons.join(", ")}` : "",

@@ -16,7 +16,7 @@ import { counted, lines, moreLine, paginate, table, truncate } from "../cli/form
 import { readingsLine, readingsOf } from "../core/readsync.ts";
 import { notFound, UsageError } from "../core/errors.ts";
 import type { Family, Input, MediaLink, Name, Person, Research, Task } from "../core/model.ts";
-import { collectFiles, fileSha256, inputPath, MAX_IN_TREE, mimeOf, storeShared } from "../core/media.ts";
+import { collectFiles, fileSha256, inMediaStore, inputPath, inputView, MAX_IN_TREE, mimeOf, storeShared } from "../core/media.ts";
 import { create, normId, requireRecord, update } from "../core/records.ts";
 import { findHouse, recordOf } from "../core/houses.ts";
 import { houseTaskForMaterial } from "../core/houseauto.ts";
@@ -501,7 +501,9 @@ register(
         tasks.length ? `\ntasks\n${table(tasks.map((t) => [`  ${t.id}`, t.state, truncate(t.what, 60)]))}` : undefined,
         ...i.notes.map((n) => `note   ${n.text}`),
         i.kind === "document" && abs && !missing && !readingsOf(tree, i).some((r) => r.state === "done")
-          ? `\nread the file (a big image: strom media view ${i.id} --grid, then --crop), then record what it says: strom source add … --input ${i.id}`
+          ? inMediaStore(i) && inputView(i)
+            ? `\nlook at it (a file of the shared media store: seen through views only, never read as a file): ${inputView(i)}, then --crop; then record what it says: strom source add … --input ${i.id}`
+            : `\nread the file (a big image: strom media view ${i.id} --grid, then --crop), then record what it says: strom source add … --input ${i.id}`
           : undefined,
       );
       return { text, data: { input: i, path: abs, ...(deleted ? { deleted } : {}), ...(missing ? { missing: true } : {}), tasks: tasks.map((t) => t.id), ...(i.read?.length ? { readings: readingsOf(tree, i) } : {}) } };
