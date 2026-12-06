@@ -15,7 +15,8 @@ import { finishRegionOf, forHistory, refuseInHistorySession } from "../core/past
 import { opsLogs } from "../core/opslog.ts";
 import fs from "node:fs";
 import path from "node:path";
-import { ui } from "../cli/ui.ts";
+import { ui, type UIKey } from "../cli/ui.ts";
+import { wordsFor } from "./people.ts";
 import { register } from "../cli/registry.ts";
 import type { Context } from "../cli/context.ts";
 import { LIST_PAGE_MAX, lines, moreLine, paginate, runs, table, truncate } from "../cli/format.ts";
@@ -2154,21 +2155,32 @@ register({
   run(ctx: Context, { args, opts }) {
     const tree = ctx.tree();
     const t = requireRecord<Task>(tree, args[0]!, "task");
+    // the person at their terminal reads it in the research's language (as strom check); a program, the English
+    const w = wordsFor(ctx, tree);
     if (!opts.yes) {
       const plan = planTaskUndo(tree, t);
+      const counts = { task: t.id, back: plan.counts.back, out: plan.counts.out, tasks: plan.counts.tasks };
       const head = plan.can
-        ? `undo ${t.id}: ${plan.counts.back} record(s) back as they were, ${plan.counts.out} it added retracted, ${plan.counts.tasks} task(s) of it dropped → strom task undo ${t.id} --yes`
-        : plan.reasonCode === "task.undo.blocked"
-          ? `${t.id} is not undone: ${plan.blocked.length} change(s) since built on it`
-          : `${t.id} is not undone (${plan.reasonCode})`;
+        ? w.say("ui.task.undo.preview", `undo ${t.id}: ${plan.counts.back} record(s) back as they were, ${plan.counts.out} it added retracted, ${plan.counts.tasks} task(s) of it dropped → strom task undo ${t.id} --yes`, counts)
+        : `${t.id}: ${ui(w.lang ?? "en", `ui.task.refused.${(plan.reasonCode ?? "task.undo.blocked").split(".").pop()}` as UIKey, { count: plan.blocked.length })}`;
+      const by = (b: (typeof plan.blocked)[number]) =>
+        b.by.session
+          ? w.say("ui.task.undo.by.session", `${b.by.session}${b.by.task ? ` (${b.by.task})` : ""}`, { session: b.by.session, task: b.by.task ? ` (${b.by.task})` : "" })
+          : b.by.send
+            ? w.say("ui.task.undo.by.app", "a send of the Strom app")
+            : b.by.user
+              ? w.say("ui.task.undo.by.person", "the person")
+              : "";
       return {
-        text: lines(head, ...plan.blocked.slice(0, 20).map((b) => `  ${b.id} ${b.what}${b.by.session ? ` — ${b.by.session}${b.by.task ? ` (${b.by.task})` : ""}` : b.by.send ? " — a send of the Strom app" : b.by.user ? " — the person" : ""}${b.at ? ` ${b.at.slice(0, 16).replace("T", " ")}` : ""}`)),
+        text: lines(head, ...plan.blocked.slice(0, 20).map((b) => `  ${b.id} ${b.what}${by(b) ? ` — ${by(b)}` : ""}${b.at ? ` ${b.at.slice(0, 16).replace("T", " ")}` : ""}`)),
         data: { preview: plan },
       };
     }
     const done = tree.withTreeLock(() => applyTaskUndo(tree, requireRecord<Task>(tree, t.id, "task"), ctx.env.STROM_FOR_APP === "1" ? { givenIn: "app" } : {}));
+    const c = done.plan.counts;
+    // one line: what the history's operation says, in the person's words (never twice)
     return {
-      text: lines(written(tree), `${t.id} undone: ${done.plan.counts.back} back, ${done.plan.counts.out} retracted, ${done.plan.counts.tasks} task(s) dropped — the way back: strom history back ${done.backup.head.slice(0, 8)}`),
+      text: w.say("ui.task.undo.done", `${t.id} undone: ${c.back} back, ${c.out} retracted, ${c.tasks} task(s) dropped — the way back: strom history back ${done.backup.head.slice(0, 8)}`, { task: t.id, back: c.back, out: c.out, tasks: c.tasks, head: done.backup.head.slice(0, 8) }),
       data: { undone: done.plan.counts, records: done.plan.records, backup: done.backup },
     };
   },

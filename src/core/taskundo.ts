@@ -57,7 +57,16 @@ function who(tree: Tree, o: LoggedOp): UndoBlock["by"] {
 
 /** The refusal of an undo with its code (the bridge says it in the research's language). */
 export function undoRefused(code: UndoCode, message: string, params: Record<string, string> = {}, details?: unknown): UsageError {
-  return new UsageError(message, { code, params, hint: code === "task.undo.blocked" ? "the changes that built on it first (or keep the task's changes)" : `strom task show ${params.task ?? "T…"}`, ...(details ? { details } : {}) });
+  // a person reads it in the research's language (ui.error.task.undo.*): the code a program reads stays
+  const blocked = code === "task.undo.blocked";
+  return new UsageError(message, {
+    code,
+    params,
+    hint: blocked ? "the changes that built on it first (or keep the task's changes)" : `strom task show ${params.task ?? "T…"}`,
+    ...(code === "task.none" ? { textCode: "task.undo.none" } : {}),
+    ...(blocked ? {} : { hintCode: "task.undo.show" }),
+    ...(details ? { details } : {}),
+  });
 }
 
 /** Why the task's changes cannot be undone at all (before looking at what built on them), else undefined. */

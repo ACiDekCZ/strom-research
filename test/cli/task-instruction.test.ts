@@ -13,7 +13,7 @@ import { Tree } from "../../src/core/tree.ts";
 import { rankedQueue } from "../../src/commands/tasks.ts";
 import { changeLines } from "../../src/core/changelog.ts";
 import { deviceAllows } from "../../src/core/device-allow.ts";
-import type { Person, Task } from "../../src/core/model.ts";
+import type { Family, Person, Task } from "../../src/core/model.ts";
 
 const opts = { skip: !hasGit, timeout: 240_000 };
 const bridgeOpts = { skip: !hasGit || process.platform === "win32", timeout: 240_000 };
@@ -161,6 +161,84 @@ test("an undo refused whole when the person built on the instruction's work sinc
     assert.equal(task(w, t.id).undone, undefined);
     // a task of the research is no instruction: nothing undone as a whole
     assert.notEqual((await w.run(["task", "undo", "T0001"])).code, 0);
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("only adds, the family and a merge (1206 findings 1, 2): a child's relation of before not changed, to one parent neither; an old person merged into a new one refused with the way the other way round", opts, async () => {
+  const w = await setUp();
+  try {
+    await w.ok(["person", "add", "Marie /Lhotáková/", "--sex", "F"]);
+    await w.ok(["person", "add", "Josef /Lhoták/", "--sex", "M", "--born", "1915"]);
+    const fam = (await w.ok(["family", "add", "--partner", "P0001", "--partner", "P0002", "--child", "P0003", "--json"])).json.family.id as string;
+    const t = (await w.ok(["task", "add", "Zpracovat kresbu rodokmenu", "--material", "I0001", "--json"])).json.task as Task;
+    await w.ok(["session", "start", t.id], { env: AGENT });
+    for (const args of [
+      ["family", "edit", fam, "--child", "P0003", "--relation", "adopted", "--reason", "kresba"],
+      ["family", "edit", fam, "--child", "P0003", "--relation", "step", "--parent", "P0001", "--reason", "kresba"],
+    ]) {
+      const r = await w.run([...args, "--json"], { env: AGENT });
+      assert.notEqual(r.code, 0, args.join(" "));
+      assert.equal(r.json.code, "task.add-only", args.join(" "));
+      assert.match(r.json.hint, /strom hypothesis add/u);
+    }
+    const kid = () => Tree.open(w.cwd, w.env).get<Family>(fam)!.children.find((c) => c.person === "P0003")!;
+    assert.deepEqual([kid().relation, kid().relations], ["birth", undefined], "nothing written");
+    // a new child with its relation: added
+    const anna = (await w.ok(["person", "add", "Anna /Lhotáková/", "--sex", "F", "--json"], { env: AGENT })).json.person.id as string;
+    await w.ok(["family", "child", fam, anna, "--relation", "adopted"], { env: AGENT });
+    assert.equal(Tree.open(w.cwd, w.env).get<Family>(fam)!.children.find((c) => c.person === anna)!.relation, "adopted");
+    // the old Josef merged into a new one: refused as the merge, the way the other way round said
+    const josef = (await w.ok(["person", "add", "Josef /Lhoták/", "--sex", "M", "--json"], { env: AGENT })).json.person.id as string;
+    const merge = await w.run(["person", "merge", josef, "P0003", "--reason", "týž", "--json"], { env: AGENT });
+    assert.notEqual(merge.code, 0);
+    assert.match(merge.json.message, /merged away of P0003/u);
+    assert.match(merge.json.hint, /merge the other way/u);
+    assert.ok(!person(w, "P0003").mergedInto, "nothing merged");
+    await w.ok(["person", "merge", "P0003", josef, "--reason", "týž muž z kresby"], { env: AGENT });
+    await w.ok(["session", "close", "--done", "Kresba zpracována", "--next", "nic"], { env: AGENT });
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("task undo at the person's terminal (1206 finding 3): said in the research's language, the result once, refusals as sentences", opts, async () => {
+  const w = await setUp();
+  try {
+    const t = (await w.ok(["task", "add", "Doplnit osoby z kresby", "--material", "I0001", "--json"])).json.task as Task;
+    await w.ok(["session", "start", t.id], { env: AGENT });
+    const anna = (await w.ok(["person", "add", "Anna /Lhotáková/", "--sex", "F", "--json"], { env: AGENT })).json.person.id as string;
+    await w.ok(["session", "close", "--done", "Anna přidána", "--next", "nic"], { env: AGENT });
+    // the person builds on it: refused, in Czech, nothing undone
+    await w.ok(["event", "add", anna, "BIRT", "--date", "1918", "--place", "Lhota"]);
+    const held = await w.run(["task", "undo", t.id], { tty: true });
+    assert.match(held.out, new RegExp(`^${t.id}: Nevráceno: navazují na to pozdější změny \\(1\\)`, "u"));
+    assert.match(held.out, /ručně/u);
+    const refused = await w.run(["task", "undo", t.id, "--yes"], { tty: true });
+    assert.notEqual(refused.code, 0);
+    assert.match(refused.err, new RegExp(`^chyba: Změny úkolu ${t.id} se nevrátily: navazují na ně pozdější změny \\(1\\)\\. Nic se nezměnilo\\.`, "u"));
+    assert.match(refused.err, new RegExp(`→ které to jsou: strom task undo ${t.id}`, "u"));
+    assert.doesNotMatch(refused.err, /built on|not undone/u);
+    // another instruction nothing built on: undone, one line, in Czech
+    const t2 = (await w.ok(["task", "add", "Projít dopis", "--material", "I0002", "--json"])).json.task as Task;
+    await w.ok(["session", "start", t2.id], { env: AGENT });
+    await w.ok(["person", "add", "Bára /Lhotáková/", "--sex", "F"], { env: AGENT });
+    await w.ok(["session", "close", "--done", "Bára přidána", "--next", "nic"], { env: AGENT });
+    const preview = (await w.ok(["task", "undo", t2.id], { tty: true })).out;
+    assert.match(preview, new RegExp(`^Vrácení změn úkolu ${t2.id}: zpět, jak byly: \\d+; přidané odvolány: 1; jeho úkoly vyřazeny: 0\\. Vrátí se příkazem: strom task undo ${t2.id} --yes`, "u"));
+    const done = (await w.ok(["task", "undo", t2.id, "--yes"], { tty: true })).out;
+    assert.equal(done.trim().split("\n").length, 1, done);
+    assert.match(done.trim(), new RegExp(`^Změny úkolu ${t2.id} vráceny: .*Cesta zpět: strom history back [0-9a-f]{8}$`, "u"));
+    // undone already: a sentence, never the code
+    const again = (await w.ok(["task", "undo", t2.id], { tty: true })).out;
+    assert.equal(again.trim(), `${t2.id}: Změny tohoto úkolu už byly vráceny.`);
+    const twice = await w.run(["task", "undo", t2.id, "--yes"], { tty: true });
+    assert.match(twice.err, new RegExp(`^chyba: Změny úkolu ${t2.id} už byly vráceny\\.\\n→ co úkol změnil: strom task show ${t2.id}`, "u"));
+    // a program reads the English and the code, as before
+    assert.equal((await w.run(["task", "undo", t2.id, "--yes", "--json"])).json.code, "task.undo.done");
+    // a task of the research is no instruction
+    assert.match((await w.run(["task", "undo", "T0001"], { tty: true })).err, /^chyba: T0001 není úkol s pokynem/u);
   } finally {
     w.cleanup();
   }

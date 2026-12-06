@@ -4,14 +4,15 @@
 // - nothing retracted or merged away (a person, a family, a source, a place, a fact, a hypothesis…);
 // - a name never taken off (another spelling, a birth name, a nickname added: yes); a known sex never changed;
 // - a fact's date, place or value never changed once it has one (an empty one filled: yes), no citation taken off;
-// - a family's partner or child never taken off; a note never taken off.
+// - a family's partner or child never taken off, a child's relation to it (to both, or to one partner) never changed
+//   once known (an unknown one made known: yes); a note never taken off.
 // What the instruction's sessions made themselves they may change and take back (a duplicate they made merged into the
 // person of the tree). A different value is another fact with its citation and a conflict (strom conflict add), another
 // parent or spouse a hypothesis (strom hypothesis add): the method's page of the instruction says so to the agent.
 // Pure: no records read here, the Tree gives both versions.
 
 import { UsageError } from "./errors.ts";
-import type { AnyRecord, Citation, Event, Family, Name, Note, Person } from "./model.ts";
+import type { AnyRecord, ChildLink, Citation, Event, Family, Name, Note, Person } from "./model.ts";
 
 /** What the guard holds: the task of the instruction and when it was given (records made since are its own). */
 export interface AddOnly {
@@ -57,6 +58,23 @@ function eventsTaken(before: Event[], after: Event[]): string | undefined {
   return undefined;
 }
 
+const relationOf = (c: ChildLink, partner?: string) => (partner !== undefined ? c.relations?.[partner] : undefined) ?? c.relation ?? "birth";
+
+/** The first child of before whose relation to the family (or to one partner of it) is changed now, once known. */
+function relationChanged(before: Family, after: Family): string | undefined {
+  const now = new Map(after.children.map((c) => [c.person, c]));
+  for (const c of before.children) {
+    const n = now.get(c.person);
+    if (!n) continue;
+    const partners = [...new Set([...before.partners, ...Object.keys(c.relations ?? {})])];
+    for (const who of partners.length ? partners : [undefined]) {
+      const was = relationOf(c, who);
+      if (was !== "unknown" && relationOf(n, who) !== was) return c.person;
+    }
+  }
+  return undefined;
+}
+
 function notesTaken(before: Note[] | undefined, after: Note[] | undefined): boolean {
   const now = new Set((after ?? []).map(noteKey));
   return (before ?? []).some((n) => !now.has(noteKey(n)));
@@ -70,8 +88,9 @@ export function takesAway(prev: AnyRecord | undefined, next: AnyRecord, guard: A
   if (!prev || prev.type !== next.type || !GUARDED.has(next.type)) return undefined;
   // made by the instruction's own work: its to change
   if (prev.created >= guard.since) return undefined;
-  if (next.retracted && !prev.retracted) return refusal(prev.id, "the whole record taken back", guard, "nothing of the research is taken back while working an instruction: say in the close what looks wrong (strom session close --done …)");
+  // a merge retracts the record merged away too: said as the merge it is, with the way to merge right
   if (next.mergedInto && !prev.mergedInto) return refusal(prev.id, "the record merged away", guard, "merge the other way: the research's person keeps, the new one goes into it (strom person merge <old> <new>), only with proof of more than the name");
+  if (next.retracted && !prev.retracted) return refusal(prev.id, "the whole record taken back", guard, "nothing of the research is taken back while working an instruction: say in the close what looks wrong (strom session close --done …)");
   if (next.type === "person") {
     const p = prev as Person;
     const n = next as Person;
@@ -88,6 +107,8 @@ export function takesAway(prev: AnyRecord | undefined, next: AnyRecord, guard: A
     if (p.partners.some((x) => !n.partners.includes(x))) return refusal(p.id, "a partner taken off", guard, OTHER_VALUE);
     const kids = new Set(n.children.map((c) => c.person));
     if (p.children.some((c) => !kids.has(c.person))) return refusal(p.id, "a child taken off", guard, OTHER_VALUE);
+    const child = relationChanged(p, n);
+    if (child) return refusal(p.id, `the relation of the child ${child}`, guard, "another relation of the child (adopted, a stepchild, a foster child): a hypothesis with the material's citation (strom hypothesis add), the relation there stays");
     const taken = eventsTaken(p.events, n.events);
     if (taken) return refusal(p.id, taken, guard, OTHER_VALUE);
     const cites = new Set((n.citations ?? []).map(citeKey));
