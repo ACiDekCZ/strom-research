@@ -1387,6 +1387,7 @@ function effective(ctx: Context, def: SettingDef, recordset?: string): { value: 
   if (def.key === "houses") return { value: "off", source: "default" };
   if (def.key === "intake.auto") return { value: "off", source: "default" };
   if (def.key === "experiments.historyPace") return { value: ctx.settings.historyPace(tree), source: "default" };
+  if (def.key === "experiments.historyMode") return { value: ctx.settings.historyMode(tree), source: "default" };
   if (def.key === "experiments.historyPlaces") return { value: "off", source: "default" };
   if (def.key === "history.kinds") return { value: "all", source: "default" };
   // unset: as experiments.history at the same layer (an older strom's one switch kept both)
