@@ -820,6 +820,15 @@ async function historyMenu(ctx: Context, run: Run, lang: string, root: string | 
       },
     ];
     if (root) items.push({ key: "3", label: t("ui.history.menu.align"), act: async () => void (await run(["history", "align"])) });
+    // what the history looks for by itself (spec 171 O1): by itself, or only what is planned — for the research when it
+    // has a value of its own, else for this computer; by itself again is asked (it costs sessions)
+    const mode = ctx.settings.historyMode(tree);
+    const own = !!root && ctx.settings.resolve("experiments.historyMode", tree)?.source === "tree";
+    items.push({
+      key: "4",
+      label: t("ui.history.menu.mode", { state: t(`ui.history.mode.${mode}` as UIKey) }),
+      act: async () => void (await run(["config", "set", "experiments.historyMode", mode === "auto" ? "planned" : "auto", ...(own ? ["--for-tree"] : [])], true)),
+    });
     return { title: t("ui.history.menu.title"), items };
   });
 }

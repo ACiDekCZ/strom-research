@@ -382,6 +382,42 @@ export function askPlace(tree: Tree, shared: string | undefined, id: string, set
   });
 }
 
+/**
+ * The person plans a place's history (spec 171 O4: strom history plan --place, the Strom app's Plan): its task made
+ * where none lives — in its usual place in the queue, also while only what is planned is looked for and after the
+ * person dropped one —, or the one that lives kept (planned false). `first`: first of all, as strom history place asks
+ * it; `redo`: a place looked for already looked for again (its events stay). Refused as askPlace, and a place looked
+ * for already without redo (history.done). Inside the tree's lock.
+ */
+export function planPlace(tree: Tree, shared: string | undefined, id: string, o: { first?: boolean; redo?: boolean } = {}, settings: Settings = new Settings(tree.env, {})): { task: string; key: string; planned: boolean; what: "place" } {
+  refusePlaceAsk(tree, settings);
+  if (!shared) throw new UsageError("no shared folder is set — the catalogs of the places live there", { code: "history.shared", hint: "strom setup" });
+  const p = requirePlace(tree, id);
+  if (placeSkipped(tree, p))
+    throw new UsageError(`the history of ${placeLabel(p, "en")} is not looked for in this research (skipped) — nothing planned`, { code: "history.skipped", params: { place: p.id }, hint: `strom history unskip --place "${lineValue(p.names[0]?.name ?? "")}"` });
+  const key = placeKeyOf(tree, p);
+  const live = placeTask(tree, p.id);
+  if (!live && !o.redo && readPlaceCatalog(shared, key)?.done)
+    throw new UsageError(`the history of ${placeLabel(p, "en")} is found already (strom history plan --place ${p.id} --redo: look again)`, { code: "history.done", params: { place: p.id } });
+  if (o.first) {
+    const out = askPlace(tree, shared, p.id, settings);
+    return { task: out.task, key, planned: out.made, what: "place" };
+  }
+  return tree.withTreeLock(() => {
+    withCatalogs(shared, () => {
+      const c = readPlaceCatalog(shared, key) ?? newCatalog(tree, p, key);
+      if (c.done && o.redo) {
+        delete c.done;
+        delete c.holder;
+        c.redo = new Date().toISOString();
+      }
+      writePlaceCatalog(shared, c);
+    });
+    const task = live?.id ?? createPlaceTask(tree, p).id;
+    return { task, key, planned: !live, what: "place" as const };
+  });
+}
+
 function newCatalog(tree: Tree, p: Place, key: string): PlaceCatalog {
   return {
     place: { key, name: nfc(placeNames(p)), ...(p.coords ? { coords: { lat: p.coords.lat, lon: p.coords.lon } } : { tree: tree.config.id }) },
@@ -679,7 +715,7 @@ export function raisePlaceTasks(tree: Tree, shared: string, settings: Settings):
       summary: `${t.id} done: the catalog of the place ${placeOfTask(t)} is finished`,
     });
   }
-  if (!settings.historyPlacesAuto(tree.config)) return [];
+  if (!settings.historyPlacesAuto(tree.config) || settings.historyMode(tree.config) === "planned") return [];
   const live = new Set(tree.list<Task>("task").filter((t) => placeOfTask(t) && LIVE_STATES.has(t.state)).map((t) => placeOfTask(t)!));
   const asked = new Set(readPlaceAsks(tree).map((x) => x.place));
   let open = [...live].filter((id) => !asked.has(id)).length;

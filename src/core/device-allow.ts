@@ -189,7 +189,7 @@ function writeAllowed(what: string, sub: string | undefined, act: string | undef
     case "history":
       if (n === 2 && (sub === "hide" || sub === "skip" || sub === "delete" || sub === "map" || sub === "first" || sub === "align")) return undefined;
       if (n === 3 && sub === "align" && act === "undo") return undefined;
-      return deny(sub === "place" || sub === "kinds" ? `history.${sub}` : "history");
+      return deny(sub === "place" || sub === "kinds" || sub === "plan" ? `history.${sub}` : "history");
     case "quality":
       return only(n === 2 && sub === "dismiss", "quality");
     case "browser":
