@@ -7,7 +7,7 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
 
 ## 1.42.0
 
-*W przygotowaniu: bety do 1.42.0-beta.1. Sekcja będzie kompletna z wydaniem.*
+*W przygotowaniu: bety do 1.42.0-beta.2. Sekcja będzie kompletna z wydaniem.*
 
 - **Domy z aplikacji Strom:** `strom intake` drzewa z aplikacji Strom (GEDCOM lub JSON) przejmuje domy przypisane tam
   osobom jako dane od osoby; `strom sync` je zachowuje i oddaje – także z domami połączonymi w jeden i rozróżnionymi,
@@ -17,6 +17,18 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   import), jakie domy są z nim połączone, a jakie od niego rozróżnione.
 - **Tylko to, co aplikacja czyta:** nowe dane domu (rozróżnienie, punkt na mapie, ukryte położenie) aplikacja Strom
   dostaje dopiero od swojej wersji, która je czyta; do tego czasu plik dla aplikacji niesie domy jak dotąd.
+- **Historia według planu osoby:** `strom history plan` dodaje do kolejki historię regionu, jego nieprzejrzane lata lub
+  miejsca – także na jej początek albo do ponownego szukania; z `experiments.historyMode planned` szuka się tylko
+  zaplanowanego. Zadanie odrzucone przez osobę nigdy samo nie powstaje ponownie; aplikacja Strom też je planuje
+  i odrzuca, a przy regionie i miejscu widzi jego zadania, odrzucone zadania i drzewa, w których występuje.
+- **Wiele wydarzeń naraz:** `strom history delete`, `restore`, `hide` i `show` przyjmują kilka wydarzeń, cały region lub
+  miejsce (`--region`, `--place`, `restore --all`), także z aplikacji Strom; historia miejsca z aplikacji jest od razu
+  planowana, a historię wszystkich miejsc po kolei można tam włączyć dla jednego badania. Cały region lub miejsce jest
+  usuwane dopiero po pytaniu; bez terminala, w którym można zapytać, tylko z `--yes`.
+- **Dokumenty w iCloud na Macu:** badanie w Dokumentach przechowywanych przez iCloud, których pliki są tylko online, nie
+  każe już strom czekać bez słowa: wolny git jest zgłaszany po kilku sekundach, a git, który tylko czyta, zatrzymywany po
+  dwóch minutach, `strom doctor` mówi, że folder przechowuje iCloud, a konfiguracja proponuje folder poza nim.
+
 
 ## 1.41.0
 

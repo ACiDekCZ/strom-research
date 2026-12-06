@@ -11,6 +11,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { RECORD_TYPES, type RecordType } from "./model.ts";
 import { runGit } from "./git.ts";
+import { CLOUD_NAMES, lookedAt, sampleFiles, type PlaceOptions } from "./clouddrive.ts";
 import { readJsonIfExists } from "./json.ts";
 import { readCommands, commandLogFile, type CommandRecord } from "./cmdlog.ts";
 import { liveRunning } from "./live.ts";
@@ -183,7 +184,10 @@ export function folderSize(dir: string, ms = 4000): { bytes: number; files: numb
 export function gitArea(root: string): Record<string, unknown> {
   if (!fs.existsSync(path.join(root, ".git"))) return { repository: false };
   const run = (args: string[]) => runGit(root, ["--no-optional-locks", ...args]);
+  // how long git status took (K067: minutes on a research in iCloud, its files evicted to the cloud)
+  const t0 = Date.now();
   const status = run(["status", "--porcelain", "--untracked-files=normal"]);
+  const statusMs = Date.now() - t0;
   if (status.status !== 0) throw new Error(`git status failed: ${status.stderr.trim().split("\n")[0] ?? ""}`);
   const changed = status.stdout.split("\n").filter((l) => l.trim());
   const count = run(["rev-list", "--count", "HEAD"]);
@@ -194,7 +198,25 @@ export function gitArea(root: string): Record<string, unknown> {
     uncommitted: changed.length,
     uncommittedData: changed.filter((l) => l.slice(3).startsWith("data/")).length,
     commits: count.status === 0 ? Number(count.stdout.trim()) : 0,
+    statusMs,
     ...(last.status === 0 && last.stdout.trim() ? { lastCommit: last.stdout.trim() } : {}),
+  };
+}
+
+/**
+ * Where a research lies, in words of no person (K067): in iCloud or another cloud (its name, never a path), on a
+ * network drive, and of a sample of its files how many are kept only online (macOS: evicted, dataless; Windows:
+ * online-only) — their flags only, nothing opened or downloaded.
+ */
+export function placeArea(root: string, env: Env, o: PlaceOptions = {}): Record<string, unknown> {
+  const { place, looked, online } = lookedAt(root, sampleFiles(["data", "history", "quality", "inputs"].map((d) => path.join(root, d))), env, o);
+  const named = place?.kind === "cloud" && CLOUD_NAMES.includes(place.what) ? place.what : undefined;
+  return {
+    icloud: named === "iCloud",
+    where: place?.kind ?? "local",
+    ...(named ? { cloud: named } : {}),
+    looked,
+    onlineOnly: online,
   };
 }
 
@@ -616,7 +638,7 @@ const CONFIG_PLAIN = [
   "lang", "mode", "stromVersion", "lastVersion", "lastChannel", "npmChannel", "stories", "runGate", "runConfirm", "archivePace", "browserPace", "readApp", "briefBudget", "runMinutes", "runParallel",
   "taskHold", "archiveHold", "archiveWait",
   "webPerHost", "readParallel", "queueStrategy", "queueOffLine", "queueOffLineShare", "queueSuggestLines", "queueSuggestTasks", "queueSuggestPersons", "queueSameBook", "booksMinTasks", "syncImportAsk",
-  "connectorsConsent", "browserDownloads", "experimentsHistory", "experimentsHistoryPace", "experimentsHistoryPlaces", "experimentsPlaceHistory",
+  "connectorsConsent", "browserDownloads", "experimentsHistory", "experimentsHistoryPace", "experimentsHistoryPlaces", "experimentsHistoryMode", "experimentsPlaceHistory",
   "historyKinds", "historyAsked", "stromApp", "links", "shortcut", "appBrowser", "terminal", "updates", "excerptsQuality", "excerptsFor", "excerptsMb",
   "tuneTranscripts", "tuneAuto", "liveIdleMinutes", "stromAppFollow",
 ] as const;

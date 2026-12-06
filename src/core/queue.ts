@@ -454,7 +454,9 @@ export function rankTasks(tree: Tree, tasks: Task[], strategy: Strategy = "balan
     const first = linksFirst(t, tried);
     // the places the person asked to be identified (the app, a link, the terminal): on top of the research's queue
     const placesAsked = !first && placesFirst(t, () => (asked ??= personQueued(tree)));
-    const mine = hist ? undefined : own(t);
+    // the person's own turn holds for a task of history too (POST /queue/<T…> next, strom history plan --first, strom
+    // history first): next before the rest of the queue, as any task (spec 171 V2, 1206 finding N1)
+    const mine = own(t);
     const mode = hist ? undefined : modeOf(t);
     const ahead = t.id === forward;
     // off the lines: forward at its turn (occasional), after the lines' work (occasional, last), in its place (normal)

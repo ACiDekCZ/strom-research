@@ -991,6 +991,12 @@ export interface Task extends BaseRecord {
    */
   queueAt?: { do: "next" | "last"; at: string };
   /**
+   * Dropped by the person (strom task drop at their terminal, the Strom app's "Drop"), not by the research: a task of
+   * history so dropped is the answer — none of the same raised again until the person plans it, wakes it or asks for it
+   * again (spec 171 O4). Gone with any other state. Optional: an older strom keeps it and ignores it.
+   */
+  droppedBy?: "person";
+  /**
    * The other houses (A…) a task of a house works on with its own (spec 030 part 2): neighbouring houses of the same
    * family in the same municipality, at most two more. Optional: an older strom keeps it and ignores it.
    */
@@ -1830,8 +1836,10 @@ export interface TreeConfig {
   experimentsHistory?: string;
   /** How often the experiment of history takes a session here, only less often than the user's (core/config.ts historyPace). */
   experimentsHistoryPace?: string;
-  /** The history of each place with coordinates looked for by itself, turned off for this tree alone ("off"; on is the user's config). */
+  /** The history of each place with coordinates looked for by itself for this tree alone, both ways ("on" | "off"; unset: the user's config). */
   experimentsHistoryPlaces?: string;
+  /** What the history looks for by itself here, both ways ("auto" | "planned"; unset: the user's config, else auto). */
+  experimentsHistoryMode?: string;
   /** The history of the places and their surroundings for this tree alone, both ways ("on" | "off"; unset: as experimentsHistory here, else the user's). */
   experimentsPlaceHistory?: string;
   /** The kinds of the history's events looked for in this tree alone, both ways (core/eventkinds.ts; unset: the user's config, else all). */

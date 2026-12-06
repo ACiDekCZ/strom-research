@@ -45,6 +45,7 @@ import {
   placeOrigin,
   placeRecord,
   placeTurn,
+  requirePlace,
   raisePlaceTasks,
   readPlaceAsks,
   readPlaceCatalog,
@@ -83,6 +84,27 @@ export function forGaps(t: Pick<Task, "origin">): boolean {
 /** Is it a task of the history (history:places, history:region:<id>, history:gaps:<id>)? */
 export function forHistory(t: Pick<Task, "origin">): boolean {
   return typeof t.origin === "string" && t.origin.startsWith("history:");
+}
+
+/**
+ * What a task of history is about, as the Strom app links it to its region or place (spec 171 O5): a region's search,
+ * its years (gaps), the kinds turned on looked for there (strom history align) — a region's or a place's —, a place's
+ * own history, the places of the facts to map. Undefined for any other task. IDs alone: nothing of a person.
+ */
+export type HistoryLink =
+  | { what: "region" | "gaps"; region: string }
+  | { what: "kinds"; region: string }
+  | { what: "kinds" | "place"; place: string }
+  | { what: "places" };
+
+export function historyLink(t: Pick<Task, "origin" | "kinds">): HistoryLink | undefined {
+  if (!forHistory(t)) return undefined;
+  if (t.origin === HISTORY_PLACES_ORIGIN) return { what: "places" };
+  const place = placeOfTask(t);
+  if (place) return { what: t.kinds?.length ? "kinds" : "place", place };
+  const region = regionOfTask(t);
+  if (!region) return undefined;
+  return forGaps(t) ? (t.kinds?.length ? { what: "kinds", region } : { what: "gaps", region }) : { what: "region", region };
 }
 
 export { EVENT_KINDS, type EventKind } from "./eventkinds.ts";
@@ -392,6 +414,67 @@ export function otherWants(tree: Tree, settings: Settings = new Settings(tree.en
     }
   }
   return out;
+}
+
+/**
+ * How many researches on this computer read a shared catalog (spec 171 K2.1: a deletion takes an event from all of
+ * them): a region's — every tree (an archive too) whose places belong to it; a place's with coordinates — every tree
+ * with a place record there; one of a tree's own (no coordinates) — that tree alone. This tree counted too. Read from
+ * the trees' files alone, once; one that cannot be read is left out. Numbers alone: nothing of a person.
+ */
+export function catalogTrees(tree: Tree, settings: Settings = new Settings(tree.env, {})): { region: (id: string) => number; place: (key: string) => number } {
+  let known: ReturnType<typeof knownTreesIn> = [];
+  try {
+    known = knownTreesIn(settings.trees()?.value, settings.config.extraTrees ?? []);
+  } catch {
+    known = [];
+  }
+  const here = path.resolve(tree.root);
+  const others = known.filter((t) => t.id !== tree.config.id && path.resolve(t.root) !== here);
+  let regions: Map<string, number> | undefined;
+  let places: Map<string, number> | undefined;
+  const regionCounts = () => {
+    if (regions) return regions;
+    regions = new Map();
+    const count = (ids: Iterable<string>) => {
+      for (const id of new Set(ids)) regions!.set(id, (regions!.get(id) ?? 0) + 1);
+    };
+    count(regionsOfMaps(tree));
+    for (const t of others)
+      try {
+        const maps = readJsonIfExists<PlacesFile>(path.join(t.root, ...PLACES_FILE.split("/")))?.places ?? {};
+        count(Object.values(maps).flatMap((m) => (Array.isArray(m?.regions) ? m.regions.map((g) => g?.id) : [])).filter((id): id is string => typeof id === "string" && regionIdOk(id)));
+      } catch {
+        continue;
+      }
+    return regions;
+  };
+  const placeCounts = () => {
+    if (places) return places;
+    places = new Map();
+    const count = (keys: Iterable<string>) => {
+      for (const k of new Set(keys)) places!.set(k, (places!.get(k) ?? 0) + 1);
+    };
+    count(tree.list<Place>("place").filter((p) => !p.retracted && p.coords).map((p) => placeKeyOf(tree, p)));
+    for (const t of others)
+      try {
+        const dir = path.join(t.root, "data", "places");
+        const keys: string[] = [];
+        for (const f of fs.existsSync(dir) ? fs.readdirSync(dir) : []) {
+          if (!/^L\d+\.json$/u.test(f)) continue;
+          const p = readJsonIfExists<Place>(path.join(dir, f));
+          if (p && !p.retracted && p.coords) keys.push(placeKeyOf(tree, p));
+        }
+        count(keys);
+      } catch {
+        continue;
+      }
+    return places;
+  };
+  return {
+    region: (id) => regionCounts().get(id) ?? 0,
+    place: (key) => (key.startsWith("p-") ? (placeCounts().get(key) ?? 0) : 1),
+  };
 }
 
 /**
@@ -1145,6 +1228,112 @@ export function deleteEvent(tree: Tree, shared: string | undefined, id: string, 
   return { event: id, scope, changed, deleted: deletedEvents(tree, shared) };
 }
 
+/** The most events one bulk deletion, restore or hide takes (the bridge's list, a command line). */
+export const BULK_EVENTS = 500;
+
+/** An event of a bulk change left as it is: why (its code). */
+export interface BulkRefused {
+  event: string;
+  code: string;
+}
+
+/**
+ * Several events deleted by the person, or brought back (`restore`), in one write (spec 171 K2.1): each file read and
+ * written once — the tree's local events, each shared catalog under its lock. One the research took back
+ * (history.retracted) or none of that ID (history.event) is left as it is and said in `refused`; the rest goes on.
+ * `done`: those deleted (restored) now or before. Inside the tree's lock; the person's deletions after as the app reads them.
+ */
+export function deleteEvents(tree: Tree, shared: string | undefined, ids: readonly string[], restore = false): { done: string[]; refused: BulkRefused[]; changed: string[]; deleted: DeletedEvent[] } {
+  const at = new Date().toISOString();
+  const done: string[] = [];
+  const changed: string[] = [];
+  const refused: BulkRefused[] = [];
+  const wanted = [...new Set(ids.map((x) => x.trim()).filter(Boolean))];
+  // what a change makes of an event: undefined — as asked already
+  const change = <E extends { id: string; retracted?: Retracted }>(e: E): E | undefined | "refused" => {
+    if (e.retracted && !deletedByPerson(e)) return "refused";
+    if (restore) {
+      if (!e.retracted) return undefined;
+      const { retracted: _gone, ...rest } = e;
+      return rest as E;
+    }
+    return e.retracted ? undefined : { ...e, retracted: { at, why: "deleted", by: "person", tree: tree.config.id } };
+  };
+  const apply = <E extends { id: string; retracted?: Retracted }>(events: E[], id: string): boolean => {
+    const i = events.findIndex((x) => x.id === id);
+    if (i < 0) {
+      refused.push({ event: id, code: "history.event" });
+      return false;
+    }
+    const next = change(events[i]!);
+    if (next === "refused") {
+      refused.push({ event: id, code: "history.retracted" });
+      return false;
+    }
+    done.push(id);
+    if (!next) return false;
+    events[i] = next;
+    changed.push(id);
+    return true;
+  };
+  const local = wanted.filter((id) => /^L\d+$/u.test(id));
+  if (local.length) {
+    const f = readLocal(tree);
+    const events = [...f.events];
+    const sources = new Set<string>();
+    for (const id of local) if (apply(events, id)) sources.add(events.find((x) => x.id === id)!.local.source);
+    if (sources.size)
+      putTreeFile(tree, LOCAL_FILE, { next: f.next, events }, { op: restore ? "history.restore" : "history.delete", targets: [...sources], summary: `${changed.filter((id) => local.includes(id)).length} local events ${restore ? "restored" : "deleted"} by the person` });
+  }
+  const others = wanted.filter((id) => !/^L\d+$/u.test(id));
+  const byCatalog = new Map<string, string[]>();
+  for (const id of others) {
+    const scope = sharedScope(id);
+    if (!shared || !scope) {
+      refused.push({ event: id, code: "history.event" });
+      continue;
+    }
+    const key = `${scope}:${scope === "region" ? regionOfEvent(id) : placeOfEvent(id)}`;
+    byCatalog.set(key, [...(byCatalog.get(key) ?? []), id]);
+  }
+  if (byCatalog.size)
+    withCatalogs(shared!, () => {
+      for (const group of byCatalog.values()) {
+        const c = eventCatalog(shared!, group[0]!);
+        if (!c) {
+          for (const id of group) refused.push({ event: id, code: "history.event" });
+          continue;
+        }
+        let any = false;
+        for (const id of group) any = apply(c.events, id) || any;
+        if (any) c.save();
+      }
+    });
+  const order = new Map(wanted.map((id, i) => [id, i]));
+  const sorted = (xs: string[]) => xs.sort((a, b) => order.get(a)! - order.get(b)!);
+  return { done: sorted(done), changed: sorted(changed), refused: refused.sort((a, b) => order.get(a.event)! - order.get(b.event)!), deleted: deletedEvents(tree, shared) };
+}
+
+/**
+ * The events a whole catalog's deletion takes (spec 171 K2.1): a region's — those of its shared catalog not taken back
+ * (every tree on this computer reads them); a place's — its own catalog's (the place and its surroundings) and the
+ * tree's local events at it, never a region's that falls on it. A region no place of the tree belongs to, a place record
+ * not of the tree: refused. Nothing written.
+ */
+export function eventsToDelete(tree: Tree, shared: string | undefined, what: { region: string } | { place: string }): string[] {
+  if ("region" in what) {
+    const id = what.region.trim();
+    if (!regionIdOk(id) || !regionsOfMaps(tree).includes(id)) throw new UsageError(`no place of the tree belongs to the region ${id} (strom history status lists them)`, { code: "history.region", params: { region: id } });
+    return (shared ? readCatalog(shared, id)?.events : undefined)?.filter((e) => !e.retracted).map((e) => e.id) ?? [];
+  }
+  const p = requirePlace(tree, what.place);
+  const own = (shared ? readPlaceCatalog(shared, placeKeyOf(tree, p))?.events : undefined)?.filter((e) => !e.retracted).map((e) => e.id) ?? [];
+  const recordOf = placeRecordOf(tree.list<Place>("place"));
+  const h = historyPlaces(tree);
+  const local = readLocal(tree).events.filter((e) => !e.retracted && recordOf(h.keyOf(e.place)) === p.id).map((e) => e.id);
+  return [...own, ...local];
+}
+
 /** An event the person deleted as the app shows it under Deleted: what its row needs (as in `events`), and when. */
 export type DeletedEvent = Omit<AppEvent, "id" | "place"> & { event: string; at: string; place?: string | AppEvent["place"] };
 
@@ -1316,6 +1505,45 @@ export function hideEvent(tree: Tree, shared: string | undefined, h: HideAt, sho
   return asRead(tree, next, current);
 }
 
+/**
+ * Several events hidden by the person in the whole tree or at one place, or shown there again (`show`), in one write
+ * (spec 171 K2.2): as hideEvent each, the hidden list read and written once. An unknown event is left out and said in
+ * `refused` (history.event); the rest goes on. Inside the tree's lock; the hidden list after as the app reads it.
+ */
+export function hideEvents(tree: Tree, shared: string | undefined, events: readonly string[], where: { place: string } | { tree: true }, show = false): { hidden: Hide[]; done: string[]; refused: BulkRefused[] } {
+  const current = replacements(tree, shared);
+  const h = historyPlaces(tree);
+  const place = "place" in where ? h.keyOf(where.place) : undefined;
+  const at = new Date().toISOString();
+  const known = new Map<string, Set<string>>();
+  const exists = (id: string) => {
+    const key = /^L\d+$/u.test(id) ? "" : (regionOfEvent(id) ?? placeOfEvent(id));
+    if (key === undefined) return false;
+    if (!known.has(key)) known.set(key, new Set((key === "" ? readLocal(tree).events : ((shared ? eventCatalog(shared, id)?.events : undefined) ?? [])).map((e) => e.id)));
+    return known.get(key)!.has(id);
+  };
+  let hidden = readHidden(tree);
+  const done: string[] = [];
+  const refused: BulkRefused[] = [];
+  let changed = 0;
+  for (const id of [...new Set(events.map((x) => x.trim()).filter(Boolean))]) {
+    if (!exists(id)) {
+      refused.push({ event: id, code: "history.event" });
+      continue;
+    }
+    const event = current(id).id;
+    const same = (x: Hide) => x.event !== undefined && current(x.event).id === event && (place !== undefined ? x.place !== undefined && foldText(h.keyOf(x.place)) === foldText(place) : !!x.tree);
+    done.push(id);
+    const had = hidden.some(same);
+    if (show ? !had : had) continue;
+    hidden = show ? hidden.filter((x) => !same(x)) : [...hidden, { event, ...(place !== undefined ? { place } : { tree: true as const }), at }];
+    changed++;
+  }
+  if (changed)
+    putTreeFile(tree, HIDDEN_FILE, { hidden }, { op: show ? "history.show" : "history.hide", targets: [], summary: `${show ? "Shown again" : "Hidden"}: ${changed} events at ${place ?? "the whole tree"}` });
+  return { hidden: asRead(tree, hidden, current), done, refused };
+}
+
 /** A hide's key: the event and where (once each in what the app reads). */
 function hideKey(event: string | undefined, h: Hide, person: string | undefined): string {
   if (event === undefined) return `r:${h.region}`;
@@ -1396,6 +1624,22 @@ export interface AppPlace {
   area?: Texts;
   /** The kinds turned on looked for at it (strom history align), while its task lives. */
   kindsFill?: KindsFill;
+  /** Its own history's tasks living, its last the person dropped, the researches reading its catalog (the bridge, spec 171). */
+  tasks?: HistoryTaskView[];
+  dropped?: { id: string; at: string };
+  trees?: number;
+}
+
+/** A task of history as GET /history lists it at its region or place (spec 171 K3.1; the bridge fills it). */
+export interface HistoryTaskView {
+  id: string;
+  what: "region" | "gaps" | "kinds" | "place";
+  state: "open" | "doing" | "parked" | "waiting";
+  /** Its place in the whole queue (as queue[].pos); none put aside. */
+  pos?: number;
+  own?: "next" | "last";
+  until?: string;
+  reason?: string;
 }
 
 export type SearchState = "none" | "running" | "done" | "waiting";
@@ -1429,6 +1673,10 @@ export interface AppRegion {
   fill?: "queued" | "running";
   /** The kinds turned on looked for where it was looked through without them (strom history align), while its task lives. */
   kindsFill?: KindsFill;
+  /** Its tasks living, its last the person dropped, the researches reading its catalog (the bridge, spec 171). */
+  tasks?: HistoryTaskView[];
+  dropped?: { id: string; at: string };
+  trees?: number;
 }
 
 /** A task of history for some kinds alone (strom history align's backfill): its kinds, in the queue or at work. */
@@ -2492,11 +2740,11 @@ function answeredYears(tree: Tree, c: Catalog, region: string, r: Reading): Set<
 }
 
 /** What a finished catalog's task of years looks for (K2.6, K2.7): the years never looked through and its gaps, in order. */
-export function yearsToSearch(tree: Tree, shared: string | undefined, region: string, read?: Reading): { added: Gap[]; gaps: Gap[]; all: Gap[] } {
+export function yearsToSearch(tree: Tree, shared: string | undefined, region: string, read?: Reading, planned = false): { added: Gap[]; gaps: Gap[]; all: Gap[] } {
   const r = read ?? (shared ? reading(tree, shared) : undefined);
   if (!r) return { added: [], gaps: [], all: [] };
   const added = regionNew(tree, shared, region, r);
-  const gaps = regionGaps(tree, shared, region, r);
+  const gaps = regionGaps(tree, shared, region, r, planned);
   return { added, gaps, all: [...added, ...gaps].sort((a, b) => a.from - b.from) };
 }
 
@@ -2509,8 +2757,9 @@ export function yearsToSearch(tree: Tree, shared: string | undefined, region: st
  * person last asked for the region again). A task strom closed itself (raiseHistoryTasks: filled, looked at elsewhere)
  * is no look: events taken back later, its years are a gap again. An event of LONG_EVENT years or more marks its two
  * ends only. None for a catalog not finished (its own task looks for all), nor without people there. Nothing written.
+ * `planned`: the person plans the years (strom history plan --gaps): those of the tasks dropped are open again.
  */
-export function regionGaps(tree: Tree, shared: string | undefined, region: string, read?: Reading): Gap[] {
+export function regionGaps(tree: Tree, shared: string | undefined, region: string, read?: Reading, planned = false): Gap[] {
   if (!shared) return [];
   const r = read ?? reading(tree, shared);
   const c = r.catalog(region);
@@ -2523,7 +2772,7 @@ export function regionGaps(tree: Tree, shared: string | undefined, region: strin
   };
   for (const g of c.gaps ?? []) if (!g.backfill) mark(g);
   for (const t of tree.list<Task>("task"))
-    if (t.origin === gapsOrigin(region) && !t.kinds?.length && t.state === "dropped" && t.updated >= (c.redo ?? "")) for (const g of gapsOfTask(t)) mark(g);
+    if (!planned && t.origin === gapsOrigin(region) && !t.kinds?.length && t.state === "dropped" && t.updated >= (c.redo ?? "")) for (const g of gapsOfTask(t)) mark(g);
   // years never looked through are no gap: regionNew's (a run too short of them waits)
   const searched = searchedSpans(tree, c, r);
   for (const g of lived) for (let y = g.from; y <= g.to; y++) if (!searched.some((x) => x.from <= y && y <= x.to)) covered.add(y);
@@ -2867,7 +3116,8 @@ export function regionOrder(tree: Tree, shared: string | undefined): RegionWeigh
 
 /**
  * The person asks for a region's history first (strom history first; the app's person card through the bridge): its
- * task comes first of the regions, still at the turn the pace gives (strom run --task T… takes it now). Only while the
+ * task, when one lives, first of the whole queue (as the queue's "next", spec 171 V2); one raised later comes first of
+ * the regions at the turn the pace gives. Only while the
  * history is on, in a research with its agent; a region of the tree's places, not finished. Inside the tree's lock.
  */
 export function askFirst(tree: Tree, shared: string | undefined, region: string, settings: Settings = new Settings(tree.env, {})): { first: FirstAsk[]; task?: string } {
@@ -2885,7 +3135,10 @@ export function askFirst(tree: Tree, shared: string | undefined, region: string,
     throw new UsageError(`the history of ${id} is not looked for in this research (skipped) — nothing asked first`, { code: "history.skipped", params: { region: id }, hint: `strom history unskip --region ${id}, then strom history first ${id}` });
   return tree.withTreeLock(() => {
     const before = readFirst(tree);
-    const task = tree.list<Task>("task").find((t) => t.origin === regionOrigin(id) && LIVE_STATES.has(t.state))?.id;
+    const live = tree.list<Task>("task").find((t) => t.origin === regionOrigin(id) && LIVE_STATES.has(t.state));
+    const task = live?.id;
+    // its task first of the whole queue, as the queue's "next" (spec 171 V2: one order whichever way the person asked)
+    if (live && live.state !== "doing" && !(live.queueAt?.do === "next" && before[0]?.region === id)) firstInQueue(tree, live.id);
     if (before[0]?.region === id) return { first: before, ...(task ? { task } : {}) };
     const first = [{ region: id, at: new Date().toISOString() }, ...before.filter((x) => x.region !== id)].slice(0, FIRST_MAX);
     // the places asked for (core/placehistory.ts) kept beside
@@ -2947,6 +3200,9 @@ export function raiseHistoryTasks(tree: Tree, shared: string | undefined, settin
     const lang = tree.lang;
     const tasks = tree.list<Task>("task").filter(forHistory);
     const made: string[] = [];
+    // only what is planned (experiments.historyMode, spec 171 O1): no region, gaps or place raised by itself — the
+    // places still mapped (the regions to plan come of them), what waits closed as ever
+    const auto = settings.historyMode(tree.config) === "auto";
     const add = (fields: Pick<Task, "what" | "where" | "why" | "doneWhen" | "origin">) =>
       made.push(
         create<Task>(tree, "task", { level: HISTORY_LEVEL, priority: 1, subject: [], state: "open", ...fields }, (id) => `+${id} task "${fields.what.slice(0, 60)}" (history)`).id,
@@ -2973,16 +3229,12 @@ export function raiseHistoryTasks(tree: Tree, shared: string | undefined, settin
         }
         return;
       }
-      if (live.length) return;
-      const region = regionName(c, lang, id);
-      const kind = !fresh.length ? "gaps" : empty.length ? "years" : "extend";
-      add({
-        what: phrase(lang, `history.${kind}.what`, { region, years: gaps.map(gapText).join(", "), added: fresh.map(gapText).join(", "), gaps: empty.map(gapText).join(", ") }),
-        where: gaps.map(gapText),
-        why: phrase(lang, `history.${kind}.why`),
-        doneWhen: phrase(lang, `history.${kind === "gaps" ? "gaps" : "extend"}.done`),
-        origin,
-      });
+      if (live.length || !auto) return;
+      // the person dropped its last task since the region was last asked for again: that is the answer (spec 171 O4) —
+      // years grown since too, until they plan it, wake it or ask for the region again
+      const last = tasks.filter((t) => t.origin === origin && !t.kinds?.length).sort((a, b) => b.updated.localeCompare(a.updated))[0];
+      if (last?.state === "dropped" && last.droppedBy === "person" && last.updated >= (c.redo ?? "")) return;
+      add(gapsTaskFields(lang, c, id, { added: fresh, gaps: empty, all: gaps }));
     };
     // the places of the facts — those another research on this computer maps so, surely, taken first (core/placeadopt.ts)
     let unmapped = unmappedPlaces(tree);
@@ -3035,23 +3287,110 @@ export function raiseHistoryTasks(tree: Tree, shared: string | undefined, settin
           });
         continue;
       }
-      if (mine.some((t) => LIVE_STATES.has(t.state))) continue;
+      if (mine.some((t) => LIVE_STATES.has(t.state)) || !auto) continue;
       // dropped since the region was last asked for again: that was the answer
       if (mine.some((t) => t.state === "dropped" && t.updated >= (c.redo ?? ""))) continue;
-      const name = regionName(c, lang, id);
-      add({
-        what: phrase(lang, "history.region.what", { region: name }),
-        where: [phrase(lang, "history.region.where")],
-        why: phrase(lang, "history.region.why"),
-        doneWhen: phrase(lang, "history.region.done"),
-        origin,
-      });
+      add(regionTaskFields(lang, c, id));
     }
     // the places' own history (core/placehistory.ts): a finished catalog closes its task; by itself only when the person
     // turned it on (experiments.historyPlaces)
     made.push(...raisePlaceTasks(tree, shared, settings));
     return made;
   });
+}
+
+/** A region's task as raiseHistoryTasks and strom history plan make it. */
+function regionTaskFields(lang: string, c: Catalog, id: string): Pick<Task, "what" | "where" | "why" | "doneWhen" | "origin"> {
+  const name = regionName(c, lang, id);
+  return {
+    what: phrase(lang, "history.region.what", { region: name }),
+    where: [phrase(lang, "history.region.where")],
+    why: phrase(lang, "history.region.why"),
+    doneWhen: phrase(lang, "history.region.done"),
+    origin: regionOrigin(id),
+  };
+}
+
+/** A finished region's task of years (its gaps, the years grown since) as raiseHistoryTasks and strom history plan make it. */
+function gapsTaskFields(lang: string, c: Catalog, id: string, y: { added: Gap[]; gaps: Gap[]; all: Gap[] }): Pick<Task, "what" | "where" | "why" | "doneWhen" | "origin"> {
+  const region = regionName(c, lang, id);
+  const kind = !y.added.length ? "gaps" : y.gaps.length ? "years" : "extend";
+  return {
+    what: phrase(lang, `history.${kind}.what`, { region, years: y.all.map(gapText).join(", "), added: y.added.map(gapText).join(", "), gaps: y.gaps.map(gapText).join(", ") }),
+    where: y.all.map(gapText),
+    why: phrase(lang, `history.${kind}.why`),
+    doneWhen: phrase(lang, `history.${kind === "gaps" ? "gaps" : "extend"}.done`),
+    origin: gapsOrigin(id),
+  };
+}
+
+/** What strom history plan made or found: the task, whether it is new, which of the region's it is. */
+export interface Planned {
+  task: string;
+  planned: boolean;
+  what: "region" | "gaps" | "place";
+}
+
+/**
+ * The person plans a region's history (spec 171 O4: strom history plan, the Strom app's Plan): its task made where none
+ * lives — in its usual place in the queue, as raiseHistoryTasks would make it, also while only what is planned is looked
+ * for (experiments.historyMode planned) and after the person dropped one —, or the one that lives kept (planned false).
+ * `gaps`: a finished region's years not looked through (a region not finished: its own task, which looks for all);
+ * `first`: first of the whole queue (as the queue's "next"); `redo`: a finished region looked for again (strom history
+ * redo). Refused: the history of the regions off, an archive, no place of the tree in it, skipped, nobody of the tree
+ * there in its years, finished (history.done: redo), nothing of a finished one left to look through. Inside the tree's lock.
+ */
+export function planRegion(tree: Tree, shared: string | undefined, region: string, o: { gaps?: boolean; first?: boolean; redo?: boolean } = {}, settings: Settings = new Settings(tree.env, {})): Planned {
+  if (!regionsOn(tree, settings) || !treeKinds(tree, settings).length)
+    throw new UsageError("the history of the regions is off for this research: only the person turns it on", {
+      code: "history.off",
+      hint: "the user, in their terminal: strom config set experiments.history on --for-tree (this research) or strom config set experiments.history on (every research)",
+    });
+  if (actsAsArchive(tree)) throw new UsageError("an archive looks for nothing", { code: "history.archive" });
+  if (!shared) throw new UsageError("no shared folder is set — the catalogs of the regions live there", { code: "history.shared", hint: "strom setup" });
+  const id = region.trim();
+  const known = regionIdOk(id) ? readCatalog(shared, id) : undefined;
+  if (!known || !regionsOfTree(tree).includes(id)) throw new UsageError(`no place of the tree belongs to the region ${id} (strom history status lists them)`, { code: "history.region", params: { region: id } });
+  if (readSkips(tree).regions.some((x) => x.region === id))
+    throw new UsageError(`the history of ${id} is not looked for in this research (skipped) — nothing planned`, { code: "history.skipped", params: { region: id }, hint: `strom history unskip --region ${id}` });
+  if (regionPeriod(tree, id).nobody)
+    throw new UsageError(`nobody of the tree lived in ${id} in its years — nothing to look for there`, { code: "history.nobody", params: { region: id } });
+  return tree.withTreeLock(() => {
+    let c = readCatalog(shared, id)!;
+    if (o.redo && c.done) {
+      c = redoRegion(shared, id);
+      // a task of its gaps waiting has nothing of its own left: the region's task looks for all
+      for (const t of tree.list<Task>("task").filter((x) => x.origin === gapsOrigin(id) && !x.kinds?.length && (x.state === "open" || x.state === "parked")))
+        update<Task>(tree, t.id, "task", (x) => ({ ...x, state: "done", result: phrase(tree.lang, "history.gaps.redo", { region: regionName(c, tree.lang, id) }) }), { op: "task.done", summary: `${t.id} done: ${id} is looked for again as a whole` });
+    }
+    const gaps = !!o.gaps && !!c.done;
+    const origin = gaps ? gapsOrigin(id) : regionOrigin(id);
+    const live = tree.list<Task>("task").find((t) => t.origin === origin && !t.kinds?.length && LIVE_STATES.has(t.state));
+    let task = live?.id;
+    if (!task) {
+      let fields: Pick<Task, "what" | "where" | "why" | "doneWhen" | "origin">;
+      if (gaps) {
+        const y = yearsToSearch(tree, shared, id, undefined, true);
+        if (!y.all.length) throw new UsageError(`the history of ${id} is found already, nothing of its years is left to look through (strom history plan --region ${id} --redo: look again)`, { code: "history.done", params: { region: id } });
+        fields = gapsTaskFields(tree.lang, c, id, y);
+      } else {
+        if (c.done) throw new UsageError(`the history of ${id} is found already (strom history plan --region ${id} --redo: look again)`, { code: "history.done", params: { region: id } });
+        fields = regionTaskFields(tree.lang, c, id);
+      }
+      task = create<Task>(tree, "task", { level: HISTORY_LEVEL, priority: 1, subject: [], state: "open", ...fields }, (tid) => `+${tid} task "${fields.what.slice(0, 60)}" (history, planned)`).id;
+    }
+    if (o.first) firstInQueue(tree, task);
+    return { task, planned: !live, what: gaps ? "gaps" : "region" };
+  });
+}
+
+/** A task first of the whole queue, the person's word (as the queue's "next"): a parked one back in it. */
+export function firstInQueue(tree: Tree, id: string): void {
+  const at = new Date().toISOString();
+  update<Task>(tree, id, "task", (x) => {
+    const { parkedUntil: _u, parkedReason: _r, parkedFor: _f, ...rest } = x;
+    return { ...(x.state === "parked" ? rest : x), ...(x.state === "parked" ? { state: "open" as const } : {}), queueAt: { do: "next" as const, at } };
+  }, { op: "task.order", summary: `${id} first in the queue (history planned)` });
 }
 
 /**

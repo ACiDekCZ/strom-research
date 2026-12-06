@@ -513,6 +513,7 @@ function stateChange(tree: Tree, ref: string, state: Task["state"], fields: Part
     const next: Task = { ...t, state, ...fields, ...(notes.length ? { notes: [...t.notes, ...notes] } : {}) };
     // a refusal park of strom run (parkedFor) goes with any change of the state
     delete next.parkedFor;
+    if (state !== "dropped" || !fields.droppedBy) delete next.droppedBy;
     if (state !== "parked") {
       delete next.parkedUntil;
       delete next.parkedReason;
@@ -2064,7 +2065,10 @@ register(
     run(ctx, { args, opts }) {
       const tree = ctx.tree();
       if (!opts.reason) throw new UsageError("--reason is required");
-      const t = stateChange(tree, args[0]!, "dropped", {}, String(opts.reason), "drop");
+      // the person's drop (their terminal, the Strom app's bridge), never an agent's nor a session's: a task of history
+      // so dropped is not raised again (spec 171 O4)
+      const person = !isAgent(ctx.env) && (!ctx.env.STROM_SESSION || ctx.env.STROM_FOR_APP === "1");
+      const t = stateChange(tree, args[0]!, "dropped", person ? { droppedBy: "person" } : {}, String(opts.reason), "drop");
       return { text: written(tree), data: { task: t } };
     },
   },

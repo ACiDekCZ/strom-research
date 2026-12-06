@@ -7,7 +7,7 @@ The changes of each version in short. The full notes and the install lines are o
 
 ## 1.42.0
 
-*In preparation: the betas up to 1.42.0-beta.1. The section is complete with the release.*
+*In preparation: the betas up to 1.42.0-beta.2. The section is complete with the release.*
 
 - **Houses from the Strom app:** `strom intake` of the Strom app's family tree (GEDCOM or JSON) takes over the houses
   given to people there as the person's own entries; `strom sync` keeps them and gives them back — with houses joined
@@ -18,6 +18,18 @@ The changes of each version in short. The full notes and the install lines are o
   named the house (the person, an import), the houses joined with it and those told apart.
 - **Only what the app reads:** the new details of a house (told apart, the point on the map, the hidden location) go to
   the Strom app only from its version that reads them; until then the file for the app carries the houses as before.
+- **History planned by the person:** `strom history plan` puts the history of a region, its years not looked through or
+  a place into the queue — also first of it, or looked for again; with `experiments.historyMode planned` only what is
+  planned is looked for. A task the person dropped is never raised again by itself; the Strom app plans and drops them
+  too, and sees at a region and a place its tasks, the dropped ones and the trees it is in.
+- **Many events at once:** `strom history delete`, `restore`, `hide` and `show` take several events, a region's or a
+  place's whole (`--region`, `--place`, `restore --all`), also from the Strom app; the place's history from the app is
+  planned at once, and its places by themselves can be turned on there for one research. A region's or a place's whole
+  is deleted only after a question; without a terminal to ask it, only with `--yes`.
+- **iCloud's Documents on a Mac:** a research in Documents kept by iCloud, its files only online, no longer keeps strom
+  waiting in silence: a slow git is said after a few seconds and a git that only reads is stopped after two minutes,
+  `strom doctor` says the folder is kept by iCloud, and the setup suggests a folder outside it.
+
 
 ## 1.41.0
 

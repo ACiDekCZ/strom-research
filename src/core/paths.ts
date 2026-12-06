@@ -99,6 +99,64 @@ export function documentsDir(env: Env, platform: NodeJS.Platform = process.platf
   return path.join(home, "Documents");
 }
 
+/**
+ * The folders of the home iCloud keeps on a Mac ("Desktop & Documents Folders" in iCloud Drive): ~/Documents and
+ * ~/Desktop, each when it is the very folder iCloud Drive names (~/Library/Mobile Documents/com~apple~CloudDocs/Documents
+ * — a link to it or the folder itself, the same folder: the same device and inode), or when it leads into iCloud Drive.
+ * A folder of that name in iCloud Drive that is another one (left there when the option was turned off and macOS made
+ * new local Documents, or made by hand) is not: nothing of it is the home's. Found on a Mac (K067): a research in
+ * ~/Documents kept by iCloud, its files and .git evicted to the cloud ("Optimize Mac Storage") — each git status
+ * waited for them, minutes long, nothing said; by its path ~/Documents names no cloud. Only looked at: nothing
+ * opened, nothing downloaded.
+ */
+export function icloudKept(env: Env, platform: NodeJS.Platform = process.platform): string[] {
+  if (platform !== "darwin") return [];
+  const home = userHome(env);
+  const drive = path.join(home, "Library", "Mobile Documents", "com~apple~CloudDocs");
+  let driveReal: string | undefined;
+  try {
+    driveReal = fs.realpathSync(drive);
+  } catch {
+    return []; // no iCloud Drive: nothing it keeps
+  }
+  return ["Documents", "Desktop"].map((name) => path.join(home, name)).filter((own) => {
+    try {
+      const real = fs.realpathSync(own);
+      if (real === driveReal || real.startsWith(driveReal + path.sep)) return true; // leads into iCloud Drive
+      const a = fs.statSync(own, { bigint: true });
+      const b = fs.statSync(path.join(drive, path.basename(own)), { bigint: true }); // a link followed
+      return a.dev === b.dev && a.ino === b.ino;
+    } catch {
+      return false;
+    }
+  });
+}
+
+/** A folder inside one iCloud keeps on a Mac (icloudKept): by its path, and by where its links lead. */
+export function inIcloudKept(dir: string, env: Env, platform: NodeJS.Platform = process.platform): boolean {
+  const kept = icloudKept(env, platform);
+  if (!kept.length) return false;
+  const real = (p: string) => {
+    // the nearest folder that is there, with the rest after it (a research not made yet)
+    let at = path.resolve(p);
+    const rest: string[] = [];
+    for (;;) {
+      try {
+        return path.join(fs.realpathSync(at), ...rest);
+      } catch {
+        const up = path.dirname(at);
+        if (up === at) return path.resolve(p);
+        rest.unshift(path.basename(at));
+        at = up;
+      }
+    }
+  };
+  const inside = (p: string, root: string) => p === root || p.startsWith(root + path.sep);
+  const target = path.resolve(dir);
+  const targetReal = real(dir);
+  return kept.some((k) => inside(target, k) || inside(targetReal, real(k)));
+}
+
 /** The desktop folder (OneDrive keeps it on Windows when it backs the desktop up). */
 export function desktopDir(env: Env, platform: NodeJS.Platform = process.platform): string {
   const home = userHome(env);
@@ -267,10 +325,24 @@ function isDir(dir: string): boolean {
  * (Isolated installations set up before keep the home their settings name: nothing is moved.)
  */
 export function defaultHome(env: Env, platform: NodeJS.Platform = process.platform): string {
-  if (!isolated(env)) return path.join(documentsDir(env, platform), "Strom");
+  if (!isolated(env)) return path.join(homeParent(env, platform), "Strom");
   const suffix = ownSuffix(env);
-  if (suffix) return path.join(documentsDir(env, platform), `Strom ${suffix}`);
+  if (suffix) return path.join(homeParent(env, platform), `Strom ${suffix}`);
   return path.join(configDir(env, platform), ISOLATED_HOME);
+}
+
+/**
+ * Where the suggested research folder goes: the documents — on a Mac whose documents iCloud keeps, the home folder
+ * instead (~/Strom: iCloud evicts files to the cloud and strom waits for each, K067). Documents named
+ * (STROM_DOCUMENTS) are taken as they are.
+ */
+function homeParent(env: Env, platform: NodeJS.Platform): string {
+  return !env.STROM_DOCUMENTS && documentsInIcloud(env, platform) ? userHome(env) : documentsDir(env, platform);
+}
+
+/** On a Mac: the documents folder is one iCloud keeps (Desktop & Documents Folders). */
+export function documentsInIcloud(env: Env, platform: NodeJS.Platform = process.platform): boolean {
+  return platform === "darwin" && inIcloudKept(documentsDir(env, platform), env, platform);
 }
 
 /** The research folder of an isolated installation without a command of its own, inside its settings folder. */

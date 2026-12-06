@@ -7,7 +7,7 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
 
 ## 1.42.0
 
-*Připravuje se: bety do 1.42.0-beta.1. Oddíl bude úplný s vydáním.*
+*Připravuje se: bety do 1.42.0-beta.2. Oddíl bude úplný s vydáním.*
 
 - **Domy z aplikace Strom:** `strom intake` rodokmenu z aplikace Strom (GEDCOM i JSON) převezme domy, které tam lidé
   dostali, jako údaje od člověka; `strom sync` je ponechá a vrátí – i se spojením domů v jeden a jejich odlišením, bodem
@@ -17,6 +17,18 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   které domy jsou s ním spojené a které od něj odlišené.
 - **Jen co aplikace čte:** nové údaje domu (odlišení, bod na mapě, skrytá poloha) dostane aplikace Strom až od své
   verze, která je umí; do té doby nese soubor pro aplikaci domy jako dosud.
+- **Dějiny podle plánu člověka:** `strom history plan` zařadí do fronty dějiny regionu, jeho neprohledané roky nebo
+  místa – i na její začátek, nebo k novému hledání; s `experiments.historyMode planned` se hledá jen naplánované. Úkol,
+  který člověk zahodil, se sám znovu nezaloží; plánovat a zahazovat umí i aplikace Strom a u regionu a místa vidí jeho
+  úkoly, zahozené úkoly a rodokmeny, ve kterých je.
+- **Víc událostí najednou:** `strom history delete`, `restore`, `hide` a `show` berou víc událostí, celý region nebo
+  místo (`--region`, `--place`, `restore --all`), i z aplikace Strom; dějiny místa z aplikace se naplánují hned a dějiny
+  všech míst postupně tam jde zapnout pro jeden výzkum. Celý region nebo místo se smaže až po otázce; bez terminálu,
+  kde by se zeptat šlo, jen s `--yes`.
+- **Dokumenty v iCloudu na Macu:** výzkum v Dokumentech, které uchovává iCloud a jejichž soubory jsou jen online, už
+  nenechá strom čekat beze slova: pomalý git se po pár sekundách ohlásí a git, který jen čte, se po dvou minutách zastaví,
+  `strom doctor` řekne, že složku uchovává iCloud, a nastavení navrhne složku mimo něj.
+
 
 ## 1.41.0
 

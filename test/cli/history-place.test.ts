@@ -314,7 +314,7 @@ test("history place: the estimate — minutes always, the price only from three 
   assert.deepEqual(own.usd, [0.6, 0.8], "the places' own first when there are three");
 });
 
-test("bridge: POST /history/place never starts it — the link to the terminal with the estimate; /status says the estimate and the auto setting; POST /experiments turns the places off, never on", bridgeOpts, async () => {
+test("bridge: POST /history/place plans it first of the queue (history.place.direct) — nothing started; /status says the estimate and the auto setting; POST /experiments turns the places by themselves on and off", bridgeOpts, async () => {
   const w = await world();
   const id = readJsonFile(path.join(w.cwd, "strom.json")).id;
   const ask = (url: string, method = "GET", body?: unknown): Promise<{ status: number; body: any }> =>
@@ -343,25 +343,29 @@ test("bridge: POST /history/place never starts it — the link to the terminal w
     assert.deepEqual(status.history.placeEstimate, { minutes: [15, 30] });
     assert.equal(status.history.placesAuto, false);
     const url = `${info.url}/history/place`;
-    const r = await ask(url, "POST", { place: "L0001" });
-    assert.equal(r.status, 403, JSON.stringify(r.body));
-    assert.equal(r.body.code, "history.link");
-    assert.equal(r.body.link, `strom-research://history?tree=${id}&place=L0001&do=search`);
-    assert.deepEqual(r.body.estimate, { minutes: [15, 30] });
-    assert.equal(typeof r.body.error, "string");
-    assert.equal(r.body.text, "The history of a place is looked for only on the word given in the terminal the link opens.");
-    assert.deepEqual(ofPlaces(await tasks(w)), [], "nothing started");
     for (const body of ["{}", JSON.stringify({ place: "Lhota" }), JSON.stringify({ place: "L0001", do: "now" })]) assert.equal((await ask(url, "POST", body)).status, 400, body);
     assert.equal((await ask(url, "POST", { place: "L0099" })).status, 404);
-    // the link parses as the terminal reads it
-    assert.deepEqual(parseLink(r.body.link), { action: "history", tree: id, place: "L0001", do: "search" });
+    assert.deepEqual(ofPlaces(await tasks(w)), [], "nothing asked yet");
+    // the person's click after the app said the estimate (spec 171 O4, history.place.direct): first of the queue, nothing started
+    assert.ok(status.features.includes("history.place.direct"));
+    const r = await ask(url, "POST", { place: "L0001" });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.equal(r.body.place, "L0001");
+    assert.equal(r.body.planned, true);
+    assert.deepEqual(r.body.task.history, { what: "place", place: "L0001", key: "Lhota" });
+    const asked = ofPlaces(await tasks(w));
+    assert.equal(asked.length, 1);
+    assert.equal(r.body.task.pos, 1, "first of the queue");
+    assert.equal(asked[0]!.state, "open", "nothing started");
+    // the terminal's link still parses as the terminal reads it
+    assert.deepEqual(parseLink(`strom-research://history?tree=${id}&place=L0001&do=search`), { action: "history", tree: id, place: "L0001", do: "search" });
     assert.deepEqual(parseLink(`strom-research://experiment?tree=${id}&name=places&do=on`), { action: "experiment", tree: id, name: "places", do: "on" });
-    // the places by themselves: on only in the terminal, off from the app
-    await w.ok(["config", "set", "experiments.historyPlaces", "on"], { tty: true, answers: ["a"] });
-    assert.equal((await ask(`${info.url}/status?app=3.16.0`)).body.history.placesAuto, true);
+    // the places by themselves: on from the app too (spec 171 O1), this research's strom.json alone; off from the app
     const on = await ask(`${info.url}/experiments`, "POST", { historyPlaces: true });
-    assert.equal(on.status, 403);
-    assert.match(on.body.link, /name=places&do=on/);
+    assert.equal(on.status, 200, JSON.stringify(on.body));
+    assert.deepEqual(on.body.experiments, { historyPlaces: true });
+    assert.equal(readJsonFile(path.join(w.cwd, "strom.json")).experimentsHistoryPlaces, "on");
+    assert.equal((await ask(`${info.url}/status?app=3.16.0`)).body.history.placesAuto, true);
     assert.equal((await ask(`${info.url}/experiments`, "POST", { historyPlaces: false })).status, 200);
     assert.equal((await ask(`${info.url}/status?app=3.16.0`)).body.history.placesAuto, false);
     assert.equal(readJsonFile(path.join(w.cwd, "strom.json")).experimentsHistoryPlaces, "off");

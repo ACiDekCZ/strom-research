@@ -23,7 +23,7 @@ import { appCopyOfInstall, appOpensLinks, defaultAppUrl, noticeStromApp, researc
 import { openForUser } from "../core/open.ts";
 import { createShortcut } from "../core/shortcut.ts";
 import { appMarkFromInstall, linkFiles, linkHandlerState, linkOwner, linksTakeable, registerLinks, type Sys } from "../core/links.ts";
-import { configDir, desktopDir, isolated, noLinks } from "../core/paths.ts";
+import { configDir, desktopDir, documentsInIcloud, inIcloudKept, isolated, noLinks, userHome } from "../core/paths.ts";
 import { chooseHistory, ensureShared, historySuggested, markHistoryAsked, setTreeSetting } from "../commands/setup.ts";
 import { moveHome, planMove, planUseExisting, repointSettings, researchHome, sameFolder, useExistingHome, type UsePlan } from "../core/relocate.ts";
 import { StromError } from "../core/errors.ts";
@@ -98,6 +98,11 @@ async function wizardSteps(ctx: Context, opts: { research?: boolean }): Promise<
   const keep = first ? {} : { back: ui(lang, "ui.keep") };
   // 2. Where the research lives.
   const was = s.home()?.value;
+  // a Mac whose documents iCloud keeps (K067): the folder suggested lies outside them, and why is said; a research
+  // there already: said, with a folder outside to type (Enter keeps it where it is — the person's choice)
+  if (!was && documentsInIcloud(ctx.env) && !inIcloudKept(ctx.homeSuggestion(), ctx.env))
+    out(ui(lang, "ui.setup.home.icloud", { folder: ctx.display(ctx.homeSuggestion()) }));
+  else if (was && inIcloudKept(was, ctx.env)) out(ui(lang, "ui.setup.home.icloud.was", { folder: ctx.display(path.join(userHome(ctx.env), "Strom")) }));
   let home: string;
   for (;;) {
     // (the suggestion never inside strom's program folder: settings lying in its node/ suggest a folder beside it)

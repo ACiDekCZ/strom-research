@@ -27,6 +27,7 @@ import {
   fingerprintArea,
   freeBytes,
   gitArea,
+  placeArea,
   installArea,
   launchedFrom,
   LOG_LIMITS,
@@ -317,6 +318,7 @@ async function makeReport(ctx: Context, opts: Record<string, unknown>): Promise<
         partsArea("research", masker, {
           settings: () => treeSettingsArea(r),
           fingerprint: () => fingerprintArea(r),
+          place: () => placeArea(r, env),
           git: () => gitArea(r),
           check: () => checkArea(ctx.tree()),
           fetches: () => fetchesArea(r, sinceMs, masker),
@@ -328,7 +330,7 @@ async function makeReport(ctx: Context, opts: Record<string, unknown>): Promise<
         readArea("research", masker, () => ({
           ...(rootError ? { which: rootError } : {}),
           trees: others.map((k) =>
-            partsArea(masker.args([k.name])[0]!, masker, { settings: () => treeSettingsArea(k.root), fingerprint: () => fingerprintArea(k.root), git: () => gitArea(k.root) }),
+            partsArea(masker.args([k.name])[0]!, masker, { settings: () => treeSettingsArea(k.root), fingerprint: () => fingerprintArea(k.root), place: () => placeArea(k.root, env), git: () => gitArea(k.root) }),
           ),
         })),
       );

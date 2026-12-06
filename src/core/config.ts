@@ -135,6 +135,8 @@ export interface UserConfig {
   experimentsHistoryPace?: string;
   /** The history of the places with coordinates looked for by itself (core/placehistory.ts): on, off (default). */
   experimentsHistoryPlaces?: string;
+  /** What the history looks for by itself (core/pastevents.ts raiseHistoryTasks): auto (default) or planned. */
+  experimentsHistoryMode?: string;
   /** The history of the places and their surroundings at all (core/placehistory.ts): on, off; unset: as experimentsHistory. */
   experimentsPlaceHistory?: string;
   /** The kinds of the history's events looked for (core/eventkinds.ts): all (unset), none, "war,epidemic", "-economy,-law". */
@@ -273,6 +275,9 @@ export function parseDuration(raw: string): number | undefined {
 /** How often the experiment of history takes a session of strom run, from the most often (core/pastevents.ts historyTurn). */
 export const HISTORY_PACES = ["sometimes", "rare", "idle"] as const;
 export type HistoryPace = (typeof HISTORY_PACES)[number];
+/** What the history looks for by itself (experiments.historyMode, spec 171): auto (default) or planned — only what is planned. */
+export const HISTORY_MODES = ["auto", "planned"] as const;
+export type HistoryMode = (typeof HISTORY_MODES)[number];
 export const DEFAULT_HISTORY_PACE: HistoryPace = "sometimes";
 /** Readers of strom read at the same time: the default, and the most one research may set (each reader is an agent process). */
 export const DEFAULT_READ_PARALLEL = 5;
@@ -425,7 +430,10 @@ export const SETTINGS: SettingDef[] = [
   { key: "history.kinds", env: "", tree: true, kind: "kinds", description: `the kinds of events the history looks for, in the regions (experiments.history) and at the places (experiments.placeHistory, with the events of the tree's own sources): all (default), none, the kinds looked for ("war,epidemic") or all but some ("all,-economy,-law"); the kinds: ${EVENT_KINDS.join(", ")} — only the person adds a kind, in their terminal, for every research on this computer or with --for-tree for one (a tree's own value wins both ways); what was found already stays until strom history align hides it` },
   // The places' own history by itself: the user's config turns it on (the person alone, in the terminal), a tree's
   // strom.json may only turn it off.
-  { key: "experiments.historyPlaces", env: "", tree: true, kind: "choice", choices: ["off", "on"], description: "the history of each place of the tree with coordinates and its surroundings, looked for by itself one place at a time at the pace of the history (experiments.historyPace), the places of the most people first, while experiments.placeHistory is on: on or off (unset: off) — only you turn it on; a tree may only turn it off" },
+  { key: "experiments.historyPlaces", env: "", tree: true, kind: "choice", choices: ["off", "on"], description: "the history of each place of the tree with coordinates and its surroundings, looked for by itself one place at a time at the pace of the history (experiments.historyPace), the places of the most people first, while experiments.placeHistory is on: on or off (unset: off) — only you turn it on, for every research on this computer or with --for-tree for one (a tree's own value wins both ways)" },
+  // What the history looks for by itself: the tree's strom.json both ways, else the user's config; planned is anyone's
+  // (it only spends less), auto again the person's alone (spec 171 O1).
+  { key: "experiments.historyMode", env: "", tree: true, kind: "choice", choices: HISTORY_MODES, description: "what the history looks for by itself: auto (default — the regions, their gaps and, with experiments.historyPlaces, the places, at the pace of the history) or planned (only what is planned: strom history plan, the Strom app's Plan; the places of the facts are still mapped to their regions) — planned is anyone's, auto again only yours, for every research on this computer or with --for-tree for one (a tree's own value wins both ways)" },
   // How often: the user's config, a tree's strom.json only less often; more often than before is the person's alone.
   { key: "experiments.historyPace", env: "", tree: true, kind: "choice", choices: HISTORY_PACES, description: "how often the history of the places takes a session when the agent works alone (strom run): sometimes (default — about every 5th session), rare (about every 10th) or idle (only when the family research has nothing to do); a region a session just worked at goes first — only you make it more often; a tree may only make it less often" },
   // Read from the config files only — no variable, no flag: the person alone turns it on (the menu's settings, the Strom
@@ -490,6 +498,7 @@ const FIELDS: Record<string, string> = {
   "experiments.history": "experimentsHistory",
   "experiments.historyPace": "experimentsHistoryPace",
   "experiments.historyPlaces": "experimentsHistoryPlaces",
+  "experiments.historyMode": "experimentsHistoryMode",
   "experiments.placeHistory": "experimentsPlaceHistory",
   "history.kinds": "historyKinds",
   "strom.app": "stromApp",
@@ -515,7 +524,7 @@ export const OTHER_ENV: { env: string; description: string }[] = [
   { env: "STROM_TREE", description: "the tree to work on (a folder or a tree name)" },
   { env: "STROM_CONFIG_DIR", description: "where the user config and seal keys live" },
   { env: "STROM_NONINTERACTIVE", description: "1 = never ask, fail with needs-input instead" },
-  { env: "STROM_DOCUMENTS", description: "the Documents folder, where strom suggests its home (default: the system's)" },
+  { env: "STROM_DOCUMENTS", description: "the Documents folder, where strom suggests its home (default: the system's; on a Mac whose Documents iCloud keeps, the home folder instead)" },
   { env: "STROM_APP", description: "set by the Strom app when it starts strom (or an agent for it): strom then knows the app is there" },
 ];
 
@@ -1076,7 +1085,16 @@ export class Settings {
    * the places is on, only where the user's own config turns it on and the tree's strom.json does not turn it off.
    */
   historyPlacesAuto(tree?: TreeConfig): boolean {
-    return this.historyPlace(tree) && readStored(this.config, "experiments.historyPlaces", "") === "on" && readStored(tree, "experiments.historyPlaces", "") !== "off";
+    return this.historyPlace(tree) && (readStored(tree, "experiments.historyPlaces", "") ?? readStored(this.config, "experiments.historyPlaces", "")) === "on";
+  }
+
+  /**
+   * What the history looks for by itself (spec 171 O1): auto — what raiseHistoryTasks raises at the pace; planned — only
+   * what the person plans (strom history plan), the places still mapped. The tree's strom.json both ways, else the
+   * user's own config — never a variable or a flag. Unset: auto (a research of an older strom too).
+   */
+  historyMode(tree?: TreeConfig): HistoryMode {
+    return (readStored(tree, "experiments.historyMode", "") ?? readStored(this.config, "experiments.historyMode", "")) === "planned" ? "planned" : "auto";
   }
 
   /**
