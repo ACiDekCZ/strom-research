@@ -6,7 +6,8 @@
 //
 // Refused as a whole, nothing half undone, when anything built on the task's work since (task.undo.blocked, each with
 // what, by whom and when): a record the task wrote changed since by anyone else (another session, the person, a send of
-// the app), or a record written since that names one the task made. Also refused: a task still at work
+// the app), or a record written since that names one the task made — never what a later task's undo took back already
+// (its sessions' writes, the undo itself). Also refused: a task still at work
 // (task.undo.running), undone already (task.undo.done), one that wrote nothing (task.undo.state), changes not saved in
 // the history yet (task.undo.unsaved), a send of the app waiting in the inbox unwritten (task.undo.inbox).
 
@@ -55,6 +56,20 @@ function who(tree: Tree, o: LoggedOp): UndoBlock["by"] {
   return { user: true, ...(/^sync\b|^input\.sync|^tree\.sync/u.test(o.op.op) ? { send: true } : {}) };
 }
 
+/** The operations of the other tasks of the person's instruction undone since: their sessions' writes and their undo. */
+function undoneWork(tree: Tree, self: string): (o: LoggedOp) => boolean {
+  const tasks = new Set(tree.list<Task>("task").filter((t) => t.id !== self && t.undone).map((t) => t.id));
+  if (!tasks.size) return () => false;
+  const sessions = new Set(tree.list<Session>("session").filter((s) => s.task && tasks.has(s.task)).map((s) => s.id));
+  const logOf = (o: LoggedOp) => path.basename(o.log).split(".")[0] ?? "";
+  return (o) => sessions.has(o.op.by) || sessions.has(logOf(o)) || (o.op.op === UNDO_OP && tasks.has(o.op.targets[0] ?? ""));
+}
+
+/** What was written, as a line says it after the record's ID: an operation's summary without that ID at its start. */
+function written(id: string, summary: string): string {
+  return summary.startsWith(`${id} `) ? summary.slice(id.length + 1) : summary;
+}
+
 /** The refusal of an undo with its code (the bridge says it in the research's language). */
 export function undoRefused(code: UndoCode, message: string, params: Record<string, string> = {}, details?: unknown): UsageError {
   // a person reads it in the research's language (ui.error.task.undo.*): the code a program reads stays
@@ -90,7 +105,9 @@ export function planTaskUndo(tree: Tree, task: Task): UndoPlan {
   const stop = stateRefusal(tree, task, fp);
   if (stop) return { ...base, reasonCode: stop.code };
   const mine = new Set(fp.ops);
-  const others = fp.since.filter((o) => !mine.has(o));
+  // what a later task's undo took back builds on nothing any more: its sessions' writes and the undo itself (spec 173 V5)
+  const gone = undoneWork(tree, task.id);
+  const others = fp.since.filter((o) => !mine.has(o) && !gone(o));
   const touched = fp.touched.filter((t) => t.id !== task.id);
   const blocked: UndoBlock[] = [];
   const records: UndoPlan["records"] = [];
@@ -101,7 +118,7 @@ export function planTaskUndo(tree: Tree, task: Task): UndoPlan {
     // written by anyone else after the task's first write of it
     const later = others.find((o) => o.op.at > t.firstAt && o.op.files.some((f) => f.path === t.rel));
     if (later) {
-      blocked.push({ id: t.id, what: later.op.summary, by: who(tree, later), at: later.op.at });
+      blocked.push({ id: t.id, what: written(t.id, later.op.summary), by: who(tree, later), at: later.op.at });
       continue;
     }
     let content: string | undefined;
@@ -148,7 +165,7 @@ export function planTaskUndo(tree: Tree, task: Task): UndoPlan {
           continue;
         }
         const named = madeIds.find((id) => content.includes(`"${id}"`));
-        if (named) blocked.push({ id: r.id, what: `${o.op.summary} (names ${named})`, by: who(tree, o), at: o.op.at });
+        if (named) blocked.push({ id: r.id, what: `${written(r.id, o.op.summary)} (names ${named})`, by: who(tree, o), at: o.op.at });
       }
   // the research's data brought to a newer format since: what was before is of the older one
   const first = touched.map((t) => t.beforeAt).find(Boolean);

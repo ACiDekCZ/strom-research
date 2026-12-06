@@ -28,6 +28,11 @@ before it is changed, retracted or merged away. strom refuses such a write
   naming both (`strom conflict add`). An empty date or place may be filled.
 - **Another parent or spouse**: a hypothesis, never a change of the family.
 - Citations, notes, children and partners are only added.
+- **What this task added** stays its own to change: a person it made, a fact
+  it added or filled, a child it added to a family of the research — its
+  relation too, to one parent only (a stepchild: `strom family child F… P…`,
+  then `strom family edit F… --child P… --relation step --parent P…
+  --reason "…"`).
 
 ## The work
 

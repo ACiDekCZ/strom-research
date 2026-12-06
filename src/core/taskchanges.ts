@@ -124,6 +124,18 @@ export function taskFootprint(tree: Tree, task: Task): Footprint {
   return { task, sessions, ops, since, touched: [...byRel.values()], commits: [...new Map(commits.map((c) => [c.head, c])).values()] };
 }
 
+/**
+ * A record of the research as it was before the task's first write of it (core/addonly.ts: what the instruction's own
+ * sessions made of a record of before is theirs to change): its content then, or undefined — the task never wrote it, or
+ * made it. A first write not in the history yet (this command's): the record as the history holds it.
+ */
+export function recordBeforeTask(tree: Tree, task: Task, type: RecordType, id: string): string | undefined {
+  const rel = `data/${RECORD_TYPES[type].dir}/${id}.json`;
+  const t = taskFootprint(tree, task).touched.find((x) => x.rel === rel);
+  if (!t) return undefined;
+  return t.known ? t.before : git.showFiles(tree.root, "HEAD", [rel]).get(rel);
+}
+
 export interface ChangeGroups {
   persons?: { id: string; name: string; span?: string; living?: true; added: boolean; retracted?: true }[];
   families?: { id: string; partners: string[]; children: string[]; added: boolean; retracted?: true }[];

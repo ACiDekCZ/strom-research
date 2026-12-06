@@ -16,7 +16,9 @@ import { Cancelled, InputEnded, NeedsConsentError, NeedsInputError, StromError, 
 import { migrate } from "../core/migrate.ts";
 import { Tree, VERSION, findTreeUpwards, isTreeDir, knownTreesIn } from "../core/tree.ts";
 import { otherVersionsAtWork } from "../core/workers.ts";
-import { SCHEMA_VERSION, type AppClient, type Task, type TreeConfig } from "../core/model.ts";
+import { SCHEMA_VERSION, type AnyRecord, type AppClient, type Task, type TreeConfig } from "../core/model.ts";
+import { recordBeforeTask } from "../core/taskchanges.ts";
+import { settledRecord } from "../core/validate.ts";
 import { isInstruction } from "../core/instruction.ts";
 import { canonicalize, readJsonIfExists } from "../core/json.ts";
 import { foldText } from "../core/text.ts";
@@ -811,7 +813,21 @@ export class Context {
     else if (isAgent(this.env) && this.env.STROM_FOR_APP !== "1") this.opened.actor = "agent";
     // a session of the person's instruction only adds to the research (spec 173 V6, core/addonly.ts)
     const working = session?.task ? this.opened.get<Task>(session.task) : undefined;
-    if (working && working.type === "task" && isInstruction(working)) this.opened.addOnly = { task: working.id, since: working.instruction!.at };
+    if (working && working.type === "task" && isInstruction(working)) {
+      const tree = this.opened;
+      this.opened.addOnly = {
+        task: working.id,
+        since: working.instruction!.at,
+        original: (r) => {
+          const was = recordBeforeTask(tree, working, r.type, r.id);
+          try {
+            return was === undefined ? undefined : settledRecord(JSON.parse(was) as AnyRecord);
+          } catch {
+            return undefined;
+          }
+        },
+      };
+    }
     // the person's write a device of the home network asked the gateway for (spec 094): the device named on each
     // operation (via), as a send of the app names its own — never an agent's
     const device = viaTaken(this.env) ? viaDevice(this.env) : undefined;

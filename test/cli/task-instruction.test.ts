@@ -189,6 +189,19 @@ test("only adds, the family and a merge (1206 findings 1, 2): a child's relation
     const anna = (await w.ok(["person", "add", "Anna /Lhotáková/", "--sex", "F", "--json"], { env: AGENT })).json.person.id as string;
     await w.ok(["family", "child", fam, anna, "--relation", "adopted"], { env: AGENT });
     assert.equal(Tree.open(w.cwd, w.env).get<Family>(fam)!.children.find((c) => c.person === anna)!.relation, "adopted");
+    // a child the instruction added to the family of before is its own (1206-2 finding 1): its relation changed, to one
+    // parent too — a stepchild of one partner written into the family straight, never by way of unknown
+    const bara = (await w.ok(["person", "add", "Bára /Lhotáková/", "--sex", "F", "--json"], { env: AGENT })).json.person.id as string;
+    await w.ok(["family", "child", fam, bara, "--relation", "birth", "--reason", "kresba"], { env: AGENT });
+    await w.ok(["family", "edit", fam, "--child", bara, "--relation", "step", "--parent", "P0002", "--reason", "kresba: dcera jen Marie"], { env: AGENT });
+    await w.ok(["family", "edit", fam, "--child", anna, "--relation", "birth", "--reason", "kresba"], { env: AGENT });
+    const now = Tree.open(w.cwd, w.env).get<Family>(fam)!;
+    assert.equal(now.children.find((c) => c.person === bara)!.relations?.P0002, "step");
+    assert.equal(now.children.find((c) => c.person === anna)!.relation, "birth");
+    // the child the family had before the instruction stays held, though the instruction wrote the family since
+    const held = await w.run(["family", "edit", fam, "--child", "P0003", "--relation", "step", "--parent", "P0002", "--reason", "kresba", "--json"], { env: AGENT });
+    assert.equal(held.json.code, "task.add-only");
+    assert.deepEqual([kid().relation, kid().relations], ["birth", undefined], "nothing written");
     // the old Josef merged into a new one: refused as the merge, the way the other way round said
     const josef = (await w.ok(["person", "add", "Josef /Lhoták/", "--sex", "M", "--json"], { env: AGENT })).json.person.id as string;
     const merge = await w.run(["person", "merge", josef, "P0003", "--reason", "týž", "--json"], { env: AGENT });
@@ -239,6 +252,44 @@ test("task undo at the person's terminal (1206 finding 3): said in the research'
     assert.equal((await w.run(["task", "undo", t2.id, "--yes", "--json"])).json.code, "task.undo.done");
     // a task of the research is no instruction
     assert.match((await w.run(["task", "undo", "T0001"], { tty: true })).err, /^chyba: T0001 není úkol s pokynem/u);
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("an undo after a later instruction's undo (1206-2 finding 2): what the later undo took back holds nothing; the line names the record once", opts, async () => {
+  const w = await setUp();
+  try {
+    const fam = (await w.ok(["family", "add", "--partner", "P0001", "--json"])).json.family.id as string;
+    const t2 = (await w.ok(["task", "add", "Doplnit ženu z kresby", "--material", "I0001", "--json"])).json.task as Task;
+    await w.ok(["session", "start", t2.id], { env: AGENT });
+    const marie = (await w.ok(["person", "add", "Marie /Lhotáková/", "--sex", "F", "--json"], { env: AGENT })).json.person.id as string;
+    await w.ok(["family", "edit", fam, "--partner", marie], { env: AGENT });
+    await w.ok(["session", "close", "--done", "Marie přidána", "--next", "nic"], { env: AGENT });
+    const t3 = (await w.ok(["task", "add", "Doplnit dítě z dopisu", "--material", "I0002", "--json"])).json.task as Task;
+    await w.ok(["session", "start", t3.id], { env: AGENT });
+    const kid = (await w.ok(["person", "add", "Jan /Lhoták/", "--sex", "M", "--json"], { env: AGENT })).json.person.id as string;
+    await w.ok(["family", "child", fam, kid, "--reason", "dopis"], { env: AGENT });
+    await w.ok(["session", "close", "--done", "Jan přidán", "--next", "nic"], { env: AGENT });
+
+    // the later one built on it: held, the record named once in the line
+    const held = (await w.ok(["task", "undo", t2.id, "--json"])).json.preview;
+    assert.equal(held.can, false);
+    const block = held.blocked.find((b: { id: string }) => b.id === fam);
+    assert.ok(block, JSON.stringify(held.blocked));
+    assert.ok(!block.what.startsWith(`${fam} `), block.what);
+    assert.equal(block.by.task, t3.id);
+    const line = (await w.ok(["task", "undo", t2.id], { tty: true, env: { STROM_LANG: "en" } })).out;
+    assert.doesNotMatch(line, new RegExp(`${fam} ${fam}`, "u"), line);
+
+    // the later one undone first: the earlier one undone after it
+    await w.ok(["task", "undo", t3.id, "--yes"]);
+    const p = (await w.ok(["task", "undo", t2.id, "--json"])).json.preview;
+    assert.equal(p.can, true, JSON.stringify(p.blocked));
+    await w.ok(["task", "undo", t2.id, "--yes"]);
+    const f = Tree.open(w.cwd, w.env).get<Family>(fam)!;
+    assert.deepEqual([f.partners, f.children], [["P0001"], []]);
+    assert.ok(person(w, marie).retracted && person(w, kid).retracted);
   } finally {
     w.cleanup();
   }

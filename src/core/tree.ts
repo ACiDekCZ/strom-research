@@ -820,7 +820,11 @@ export class Tree {
     // the work of the person's instruction only adds (core/addonly.ts) — whoever's terminal it runs in
     if (this.addOnly) {
       const taken = takesAway(this.before(record, input), record, this.addOnly);
-      if (taken) throw taken;
+      // what the instruction's sessions made of a record of before is theirs: held to the record before their first write of it
+      if (taken) {
+        const original = this.addOnly.original?.(record);
+        if (!original || takesAway(original, record, this.addOnly)) throw taken;
+      }
     }
     if (this.personWrites || (record.type !== "source" && record.type !== "task")) return;
     const refused = refusedWrite(this.before(record, input), record, false);
