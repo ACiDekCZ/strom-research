@@ -15,6 +15,14 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   které domy jsou s ním spojené a které od něj odlišené.
 - **Jen co aplikace čte:** nové údaje domu (odlišení, bod na mapě, skrytá poloha) dostane aplikace Strom až od své
   verze, která je umí; do té doby nese soubor pro aplikaci domy jako dosud.
+- **Dějiny podle plánu člověka:** `strom history plan` zařadí do fronty dějiny regionu, jeho neprohledané roky nebo
+  místa – i na její začátek, nebo k novému hledání; s `experiments.historyMode planned` se hledá jen naplánované. Úkol,
+  který člověk zahodil, se sám znovu nezaloží; plánovat a zahazovat umí i aplikace Strom a u regionu a místa vidí jeho
+  úkoly, zahozené úkoly a rodokmeny, ve kterých je.
+- **Víc událostí najednou:** `strom history delete`, `restore`, `hide` a `show` berou víc událostí, celý region nebo
+  místo (`--region`, `--place`, `restore --all`), i z aplikace Strom; dějiny místa z aplikace se naplánují hned a dějiny
+  všech míst postupně tam jde zapnout pro jeden výzkum.
+
 
 ## 1.41.0
 

@@ -16,6 +16,14 @@ The changes of each version in short. The full notes and the install lines are o
   named the house (the person, an import), the houses joined with it and those told apart.
 - **Only what the app reads:** the new details of a house (told apart, the point on the map, the hidden location) go to
   the Strom app only from its version that reads them; until then the file for the app carries the houses as before.
+- **History planned by the person:** `strom history plan` puts the history of a region, its years not looked through or
+  a place into the queue — also first of it, or looked for again; with `experiments.historyMode planned` only what is
+  planned is looked for. A task the person dropped is never raised again by itself; the Strom app plans and drops them
+  too, and sees at a region and a place its tasks, the dropped ones and the trees it is in.
+- **Many events at once:** `strom history delete`, `restore`, `hide` and `show` take several events, a region's or a
+  place's whole (`--region`, `--place`, `restore --all`), also from the Strom app; the place's history from the app is
+  planned at once, and its places by themselves can be turned on there for one research.
+
 
 ## 1.41.0
 

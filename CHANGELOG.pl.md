@@ -15,6 +15,14 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   import), jakie domy są z nim połączone, a jakie od niego rozróżnione.
 - **Tylko to, co aplikacja czyta:** nowe dane domu (rozróżnienie, punkt na mapie, ukryte położenie) aplikacja Strom
   dostaje dopiero od swojej wersji, która je czyta; do tego czasu plik dla aplikacji niesie domy jak dotąd.
+- **Historia według planu osoby:** `strom history plan` dodaje do kolejki historię regionu, jego nieprzejrzane lata lub
+  miejsca – także na jej początek albo do ponownego szukania; z `experiments.historyMode planned` szuka się tylko
+  zaplanowanego. Zadanie odrzucone przez osobę nigdy samo nie powstaje ponownie; aplikacja Strom też je planuje
+  i odrzuca, a przy regionie i miejscu widzi jego zadania, odrzucone zadania i drzewa, w których występuje.
+- **Wiele wydarzeń naraz:** `strom history delete`, `restore`, `hide` i `show` przyjmują kilka wydarzeń, cały region lub
+  miejsce (`--region`, `--place`, `restore --all`), także z aplikacji Strom; historia miejsca z aplikacji jest od razu
+  planowana, a historię wszystkich miejsc po kolei można tam włączyć dla jednego badania.
+
 
 ## 1.41.0
 

@@ -18,6 +18,16 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
 - **Nur, was die App liest:** die neuen Angaben eines Hauses (unterschieden, Punkt auf der Karte, verborgene Lage)
   bekommt die Strom-App erst ab ihrer Version, die sie liest; bis dahin trägt die Datei für die App die Häuser wie
   bisher.
+- **Geschichte nach Plan der Person:** `strom history plan` reiht die Geschichte einer Region, ihre nicht durchsuchten
+  Jahre oder eines Ortes in die Warteschlange ein – auch an ihren Anfang oder zur erneuten Suche; mit
+  `experiments.historyMode planned` wird nur Geplantes gesucht. Eine von der Person verworfene Aufgabe wird nie von
+  selbst wieder angelegt; auch die Strom-App plant und verwirft sie und zeigt bei Region und Ort ihre Aufgaben, die
+  verworfenen und die Stammbäume, in denen sie vorkommen.
+- **Viele Ereignisse auf einmal:** `strom history delete`, `restore`, `hide` und `show` nehmen mehrere Ereignisse, eine
+  ganze Region oder einen ganzen Ort (`--region`, `--place`, `restore --all`), auch aus der Strom-App; die Geschichte
+  eines Ortes aus der App wird sofort geplant, und die Geschichte aller Orte nach und nach lässt sich dort für eine
+  Forschung einschalten.
+
 
 ## 1.41.0
 
