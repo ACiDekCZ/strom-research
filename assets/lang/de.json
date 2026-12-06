@@ -5019,6 +5019,8 @@
   "ui.error.accept.refused.hint": "strom verify",
   "ui.error.accept.yes": "--yes nimmt die Forschung nie an: ein Mensch entscheidet im eigenen Terminal",
   "ui.error.accept.yes.hint": "strom seal accept",
+  "ui.error.history.delete.yes": "das Löschen von {n, plural, one {# Ereignis} other {# Ereignissen}} auf einmal wird zuerst bestätigt – hier kein Terminal für die Frage, nichts gelöscht",
+  "ui.error.history.delete.yes.hint": "auf einmal ohne Frage löschen: {set}",
   "ui.error.tree.git-damaged": "die Geschichte (git) der Forschung ist beschädigt: nichts geschrieben",
   "ui.error.tree.git-damaged.hint": "strom verify   (Einzelheiten)\nnach Durchsicht der Einträge in einem eigenen Terminal: strom seal accept",
   "ui.error.seal.other-key": "die Forschung „{name}“ ist auf diesem Computer mit zwei Schlüsseln von strom versiegelt (strom aus einer App und aus einem Terminal, jedes mit eigenen Einstellungen): nichts wurde geschrieben",

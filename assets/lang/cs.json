@@ -5019,6 +5019,8 @@
   "ui.error.accept.refused.hint": "strom verify",
   "ui.error.accept.yes": "--yes výzkum nikdy nepřijme: rozhoduje člověk ve vlastním terminálu",
   "ui.error.accept.yes.hint": "strom seal accept",
+  "ui.error.history.delete.yes": "smazání {n, plural, one {# události} few {# událostí} other {# událostí}} najednou se nejdřív potvrzuje – terminál k otázce tu není, nic se nesmazalo",
+  "ui.error.history.delete.yes.hint": "smazat najednou bez otázky: {set}",
   "ui.error.tree.git-damaged": "historie (git) výzkumu je poškozená: nic se nezapsalo",
   "ui.error.tree.git-damaged.hint": "strom verify   (podrobnosti)\npo prohlédnutí záznamů ve vlastním terminálu: strom seal accept",
   "ui.error.seal.other-key": "výzkum „{name}“ je na tomto počítači zapečetěný dvěma klíči stromu (strom z aplikace a z terminálu, každý s vlastním nastavením): nic se nezapsalo",

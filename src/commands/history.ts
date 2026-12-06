@@ -8,7 +8,7 @@ import { register } from "../cli/registry.ts";
 import type { Context } from "../cli/context.ts";
 import { lines, shellArg, table } from "../cli/format.ts";
 import { ui } from "../cli/ui.ts";
-import { StromError, UsageError } from "../core/errors.ts";
+import { EXIT, StromError, UsageError } from "../core/errors.ts";
 import { listOpt, normId } from "../core/records.ts";
 import { refuseInArchive } from "../core/state.ts";
 import { dateYears } from "../core/gdate.ts";
@@ -1075,7 +1075,7 @@ register(
     person: verb === "delete" ? "Delete these events?" : "Restore these events?",
     description:
       verb === "delete"
-        ? "A region's or a place's event goes from its catalog, shared by every research on this computer; the research never writes it again (an event of the same kind and years only from a page at another address), and a catalog emptied so is not looked for again (strom history plan --redo). A local event (L…) goes from this tree only. --region: every event of the region's catalog; --place: the place's own catalog (the place and its surroundings) and the tree's local events at it — never a region's event that falls on it. In the person's terminal the whole of a region or a place is asked with the number of events. strom history restore brings them back; one the research took back (strom history retract) is not the person's and is left as it is."
+        ? "A region's or a place's event goes from its catalog, shared by every research on this computer; the research never writes it again (an event of the same kind and years only from a page at another address), and a catalog emptied so is not looked for again (strom history plan --redo). A local event (L…) goes from this tree only. --region: every event of the region's catalog; --place: the place's own catalog (the place and its surroundings) and the tree's local events at it — never a region's event that falls on it. In the person's terminal the whole of a region or a place is asked with the number of events; without a terminal (a script) only with --yes, else nothing is deleted. strom history restore brings them back; one the research took back (strom history retract) is not the person's and is left as it is."
         : "--all: every event the person deleted that this tree shows (strom history status: Deleted). One the research took back (strom history retract) is not the person's and is left as it is.",
     args: [{ name: "events", description: "the events (a region's, a place's, or L… of the tree)", variadic: true }],
     options: [
@@ -1131,6 +1131,17 @@ register(
               ? ui(tree.lang, "ui.history.past.bulk.ask.place", { n, place: placeLabel(requirePlace(tree, normId(place, "place")), tree.lang) })
               : ui(tree.lang, "ui.history.past.bulk.ask.all", { n });
         if (!(await ctx.confirm(q, false))) return { text: ui(tree.lang, "ui.history.past.skip.same"), data: { ...what, done: [], refused: [], deleted: deletedEvents(tree, sh), asked: false } };
+      }
+      // the whole of a region or a place with nobody to ask (a script, a pipe, --json): deleted only with --yes, never
+      // at once without it (1206 finding 1); all back (restore --all) deletes nothing and goes on as it was
+      if (verb === "delete" && whole && !ctx.interactive && !ctx.yes && !isAgent(ctx.env) && !tree.dryRun) {
+        const set = `strom history delete ${region !== undefined ? `--region ${region}` : `--place ${normId(place!, "place")}`} --yes`;
+        throw new StromError(`${ids.length} events to delete at once: asked first, no terminal here to ask — nothing deleted`, {
+          exitCode: EXIT.needsInput,
+          code: "history.delete.yes",
+          params: { n: String(ids.length), set },
+          hint: set,
+        });
       }
       if (tree.dryRun) return { text: `would ${verb} ${ids.length} events`, data: { ...what, events: ids } };
       const out = deleteEvents(tree, sh, ids, verb === "restore");

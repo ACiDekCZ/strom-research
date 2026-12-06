@@ -184,7 +184,23 @@ test("history delete|restore|hide many: events named, a region's whole (not look
     // its years (the gaps there were stay as they were)
     await w.ok(["frontier", "--apply"]);
     const gapsBefore = living(await ofRegion(w, "gaps")).map((t) => [t.id, t.where]);
-    const all = await w.ok(["history", "delete", "--region", "cz-lhota", "--json"]);
+    // the whole with nobody to ask (a script, a pipe): nothing deleted without --yes, said in the person's language
+    // with the command that does it (1206 finding 1: it deleted everything at once)
+    const unasked = await w.run(["history", "delete", "--region", "cz-lhota", "--json"]);
+    assert.equal(unasked.code, 3, unasked.out);
+    assert.equal(unasked.json.code, "history.delete.yes");
+    assert.equal(unasked.json.hint, "strom history delete --region cz-lhota --yes");
+    const said = await w.run(["history", "delete", "--region", "cz-lhota"]);
+    assert.equal(said.code, 3);
+    assert.match(said.err, /smazání 3 událostí najednou se nejdřív potvrzuje/u);
+    assert.match(said.err, /strom history delete --region cz-lhota --yes/u);
+    assert.equal((await status()).deleted.length, 0, "nothing deleted");
+    // an agent: the person's (4), as it was; in the person's terminal asked with the number — no keeps everything
+    assert.equal((await w.run(["history", "delete", "--region", "cz-lhota", "--yes"], { env: AGENT })).code, 4);
+    const no = await w.ok(["history", "delete", "--region", "cz-lhota"], { tty: true, answers: ["n"] });
+    assert.match(no.out, /Smazat 3 události regionu/u);
+    assert.equal((await status()).deleted.length, 0, "no: nothing deleted");
+    const all = await w.ok(["history", "delete", "--region", "cz-lhota", "--yes", "--json"]);
     assert.equal(all.json.done.length, 3);
     assert.ok(readJsonFile(regionFile(w)).done, "finished as it was");
     await w.ok(["frontier", "--apply"]);
@@ -197,7 +213,8 @@ test("history delete|restore|hide many: events named, a region's whole (not look
     pc.next = 3;
     fs.writeFileSync(placeFile(w), JSON.stringify(pc));
     await w.ok(["history", "restore", "--all"]);
-    const place = await w.ok(["history", "delete", "--place", "L0001", "--json"]);
+    assert.equal((await w.run(["history", "delete", "--place", "L0001"])).code, 3, "a place's whole: --yes too");
+    const place = await w.ok(["history", "delete", "--place", "L0001", "--yes", "--json"]);
     assert.deepEqual(place.json.done, [`${KEY}-0001`, `${KEY}-0002`]);
     assert.equal((await status()).deleted.length, 2, "the region's events restored stay");
     assert.equal((await w.run(["check"])).code, 0);

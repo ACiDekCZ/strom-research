@@ -6904,10 +6904,11 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         if (verb !== "delete") return bad();
         if (body.region !== undefined) {
           const region = typeof body.region === "string" ? body.region.trim() : "";
-          return REGION_ID.test(region) ? { args: ["history", "delete", `--region=${region}`] } : bad();
+          // the app asked the person with the number already: the command asks nobody else (--yes)
+          return REGION_ID.test(region) ? { args: ["history", "delete", "--yes", `--region=${region}`] } : bad();
         }
         const place = placeIdIn(body.place);
-        return place ? { args: ["history", "delete", `--place=${place}`] } : bad();
+        return place ? { args: ["history", "delete", "--yes", `--place=${place}`] } : bad();
       },
       done(_tree, data, head) {
         if (many) return { done: Array.isArray(data.done) ? data.done : [], refused: Array.isArray(data.refused) ? data.refused : [], deleted: Array.isArray(data.deleted) ? data.deleted : [], head };

@@ -4405,6 +4405,8 @@ export const UI = {
   "ui.error.accept.refused.hint": "strom verify",
   "ui.error.accept.yes": "--yes never accepts the research: a person decides at their own terminal",
   "ui.error.accept.yes.hint": "strom seal accept",
+  "ui.error.history.delete.yes": "deleting {n, plural, one {# event} other {# events}} at once is asked first — no terminal here to ask, nothing deleted",
+  "ui.error.history.delete.yes.hint": "deleted at once without the question: {set}",
   "ui.error.tree.git-damaged": "the history (git) of the research is damaged: nothing written",
   "ui.error.tree.git-damaged.hint": "strom verify   (details)\nonce the records are looked over, in a terminal of one's own: strom seal accept",
   "ui.error.seal.other-key": "\"{name}\" was sealed with two keys of strom on this computer (strom of an app and of a terminal, each with settings of its own): nothing written",

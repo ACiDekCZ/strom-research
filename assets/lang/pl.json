@@ -5019,6 +5019,8 @@
   "ui.error.accept.refused.hint": "strom verify",
   "ui.error.accept.yes": "--yes nigdy nie przyjmuje badania: decyduje człowiek we własnym terminalu",
   "ui.error.accept.yes.hint": "strom seal accept",
+  "ui.error.history.delete.yes": "usunięcie {n, plural, one {# wydarzenia} few {# wydarzeń} many {# wydarzeń} other {# wydarzenia}} naraz jest najpierw potwierdzane – brak tu terminala do pytania, nic nie usunięto",
+  "ui.error.history.delete.yes.hint": "usunąć naraz bez pytania: {set}",
   "ui.error.tree.git-damaged": "historia (git) badania jest uszkodzona: nic nie zapisano",
   "ui.error.tree.git-damaged.hint": "strom verify   (szczegóły)\npo przejrzeniu zapisów we własnym terminalu: strom seal accept",
   "ui.error.seal.other-key": "badanie „{name}” jest na tym komputerze zapieczętowane dwoma kluczami strom (strom z aplikacji i z terminala, każdy z własnymi ustawieniami): nic nie zapisano",
