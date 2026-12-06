@@ -8,7 +8,9 @@
 //   once known (an unknown one made known: yes); a note never taken off.
 // What the instruction's sessions made themselves they may change and take back (a duplicate they made merged into the
 // person of the tree; of a record of before what they added to it: a child they added to a family and its relation, a
-// fact they added or filled — the record is held to what it was before their first write of it). A different value is another fact with its citation and a conflict (strom conflict add), another
+// fact they added or filled — the record is held to what it was before their first write of it, and held as it is once
+// anyone else wrote it since: what the person, a send of the app or another session wrote stays theirs). A different
+// value is another fact with its citation and a conflict (strom conflict add), another
 // parent or spouse a hypothesis (strom hypothesis add): the method's page of the instruction says so to the agent.
 // Pure: no records read here, the Tree gives both versions.
 
@@ -20,7 +22,8 @@ export interface AddOnly {
   task: string;
   since: string;
   /**
-   * The record as it was before the instruction's first write of it (none: never written by it, or not known). A write
+   * The record as it was before the instruction's first write of it (none: never written by it, written by anyone else
+   * since, or not known). A write
    * refused against the record as it is now passes when it takes nothing from this one: what the instruction's sessions
    * made of a record of before (a child they added to a family of before, a fact they filled) is theirs to change.
    */

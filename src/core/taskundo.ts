@@ -20,9 +20,9 @@ import { now, TREE_FILE, type Tree } from "./tree.ts";
 import { sha256 } from "./seal.ts";
 import { isInstruction } from "./instruction.ts";
 import { receivedPending } from "./sync.ts";
-import { taskFootprint, recordOfPath, type Footprint, type LoggedOp } from "./taskchanges.ts";
+import { othersSince, taskFootprint, recordOfPath, UNDO_OP, type Footprint, type LoggedOp } from "./taskchanges.ts";
 
-export const UNDO_OP = "task.undo";
+export { UNDO_OP } from "./taskchanges.ts";
 
 export type UndoCode = "task.none" | "task.undo.running" | "task.undo.done" | "task.undo.state" | "task.undo.unsaved" | "task.undo.inbox" | "task.undo.blocked";
 
@@ -54,15 +54,6 @@ function who(tree: Tree, o: LoggedOp): UndoBlock["by"] {
   }
   if (by === "agent") return { agent: true };
   return { user: true, ...(/^sync\b|^input\.sync|^tree\.sync/u.test(o.op.op) ? { send: true } : {}) };
-}
-
-/** The operations of the other tasks of the person's instruction undone since: their sessions' writes and their undo. */
-function undoneWork(tree: Tree, self: string): (o: LoggedOp) => boolean {
-  const tasks = new Set(tree.list<Task>("task").filter((t) => t.id !== self && t.undone).map((t) => t.id));
-  if (!tasks.size) return () => false;
-  const sessions = new Set(tree.list<Session>("session").filter((s) => s.task && tasks.has(s.task)).map((s) => s.id));
-  const logOf = (o: LoggedOp) => path.basename(o.log).split(".")[0] ?? "";
-  return (o) => sessions.has(o.op.by) || sessions.has(logOf(o)) || (o.op.op === UNDO_OP && tasks.has(o.op.targets[0] ?? ""));
 }
 
 /** What was written, as a line says it after the record's ID: an operation's summary without that ID at its start. */
@@ -104,10 +95,8 @@ export function planTaskUndo(tree: Tree, task: Task): UndoPlan {
   const base: UndoPlan = { task: task.id, head, can: false, counts: { back: 0, out: 0, tasks: 0 }, records: [], blocked: [] };
   const stop = stateRefusal(tree, task, fp);
   if (stop) return { ...base, reasonCode: stop.code };
-  const mine = new Set(fp.ops);
   // what a later task's undo took back builds on nothing any more: its sessions' writes and the undo itself (spec 173 V5)
-  const gone = undoneWork(tree, task.id);
-  const others = fp.since.filter((o) => !mine.has(o) && !gone(o));
+  const others = othersSince(tree, fp);
   const touched = fp.touched.filter((t) => t.id !== task.id);
   const blocked: UndoBlock[] = [];
   const records: UndoPlan["records"] = [];

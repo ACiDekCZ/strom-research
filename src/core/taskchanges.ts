@@ -124,15 +124,41 @@ export function taskFootprint(tree: Tree, task: Task): Footprint {
   return { task, sessions, ops, since, touched: [...byRel.values()], commits: [...new Map(commits.map((c) => [c.head, c])).values()] };
 }
 
+/** The operation of an undo of a task as a whole (core/taskundo.ts). */
+export const UNDO_OP = "task.undo";
+
+/** The operations of the other tasks of the person's instruction undone since: their sessions' writes and their undo. */
+function undoneWork(tree: Tree, self: string): (o: LoggedOp) => boolean {
+  const tasks = new Set(tree.list<Task>("task").filter((t) => t.id !== self && t.undone).map((t) => t.id));
+  if (!tasks.size) return () => false;
+  const sessions = new Set(tree.list<Session>("session").filter((s) => s.task && tasks.has(s.task)).map((s) => s.id));
+  const logOf = (o: LoggedOp) => path.basename(o.log).split(".")[0] ?? "";
+  return (o) => sessions.has(o.op.by) || sessions.has(logOf(o)) || (o.op.op === UNDO_OP && tasks.has(o.op.targets[0] ?? ""));
+}
+
+/**
+ * What anyone else wrote since the task's first operation (the person, a send of the app, another session), oldest
+ * first — never what a later task's undo took back already (its sessions' writes, the undo itself).
+ */
+export function othersSince(tree: Tree, fp: Footprint): LoggedOp[] {
+  const mine = new Set(fp.ops);
+  const gone = undoneWork(tree, fp.task.id);
+  return fp.since.filter((o) => !mine.has(o) && !gone(o));
+}
+
 /**
  * A record of the research as it was before the task's first write of it (core/addonly.ts: what the instruction's own
- * sessions made of a record of before is theirs to change): its content then, or undefined — the task never wrote it, or
- * made it. A first write not in the history yet (this command's): the record as the history holds it.
+ * sessions made of a record of before is theirs to change): its content then, or undefined — the task never wrote it,
+ * made it, or anyone else wrote it after the task's first write of it (what the person, a send of the app or another
+ * session wrote in it since is never the instruction's: the record held as it is). A first write not in the history
+ * yet (this command's): the record as the history holds it.
  */
 export function recordBeforeTask(tree: Tree, task: Task, type: RecordType, id: string): string | undefined {
   const rel = `data/${RECORD_TYPES[type].dir}/${id}.json`;
-  const t = taskFootprint(tree, task).touched.find((x) => x.rel === rel);
+  const fp = taskFootprint(tree, task);
+  const t = fp.touched.find((x) => x.rel === rel);
   if (!t) return undefined;
+  if (othersSince(tree, fp).some((o) => o.op.at > t.firstAt && o.op.files.some((f) => f.path === rel))) return undefined;
   return t.known ? t.before : git.showFiles(tree.root, "HEAD", [rel]).get(rel);
 }
 

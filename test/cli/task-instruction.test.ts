@@ -295,6 +295,55 @@ test("an undo after a later instruction's undo (1206-2 finding 2): what the late
   }
 });
 
+test("only adds, what another wrote since (1206-3 finding 1): a child the person added to a family the instruction wrote, and a fact the person added to a person it wrote, stay held", opts, async () => {
+  const w = await setUp();
+  try {
+    await w.ok(["person", "add", "Marie /Lhotáková/", "--sex", "F"]);
+    await w.ok(["person", "add", "Josef /Lhoták/", "--sex", "M", "--born", "1915"]);
+    const fam = (await w.ok(["family", "add", "--partner", "P0001", "--partner", "P0002", "--child", "P0003", "--json"])).json.family.id as string;
+    const t = (await w.ok(["task", "add", "Zpracovat kresbu rodokmenu", "--material", "I0001", "--json"])).json.task as Task;
+    await w.ok(["session", "start", t.id], { env: AGENT });
+    // the instruction writes the family (a child of its own) and the person (a name of its own) first
+    const bara = (await w.ok(["person", "add", "Bára /Lhotáková/", "--sex", "F", "--born", "1918", "--json"], { env: AGENT })).json.person.id as string;
+    await w.ok(["family", "child", fam, bara, "--relation", "birth", "--reason", "kresba"], { env: AGENT });
+    await w.ok(["name", "add", "P0001", "Wenzel /Lhottak/"], { env: AGENT });
+    // the person, meanwhile: a child of the family with its relation, a fact of Václav
+    const roza = (await w.ok(["person", "add", "Rozálie /Lhotáková/", "--sex", "F", "--born", "1916", "--json"])).json.person.id as string;
+    await w.ok(["family", "child", fam, roza, "--relation", "birth", "--reason", "dcera"]);
+    const buried = (await w.ok(["event", "add", "P0001", "BURI", "--date", "1960", "--place", "Lhota", "--json"])).json;
+    const fact = (buried.event?.id ?? buried.id) as string;
+    assert.match(fact, /^E\d+$/u, JSON.stringify(buried));
+
+    // the fact the person wrote keeps its date and place: refused, nothing written
+    for (const args of [
+      ["event", "edit", fact, "--date", "1961", "--reason", "kresba"],
+      ["event", "edit", fact, "--place", "Lhotka", "--reason", "kresba"],
+    ]) {
+      const r = await w.run([...args, "--json"], { env: AGENT });
+      assert.equal(r.json.code, "task.add-only", args.join(" "));
+    }
+    const e = person(w, "P0001").events.find((x) => x.id === fact)!;
+    assert.deepEqual([e.date, e.place, !!e.retracted], ["1960", "Lhota", false]);
+    // the instruction changes the relation the person wrote: refused, nothing written
+    const rel = () => Tree.open(w.cwd, w.env).get<Family>(fam)!.children.find((c) => c.person === roza)!;
+    for (const args of [
+      ["family", "edit", fam, "--child", roza, "--relation", "step", "--parent", "P0002", "--reason", "kresba"],
+      ["family", "edit", fam, "--child", roza, "--relation", "adopted", "--reason", "kresba"],
+    ]) {
+      const r = await w.run([...args, "--json"], { env: AGENT });
+      assert.notEqual(r.code, 0, args.join(" "));
+      assert.equal(r.json.code, "task.add-only", args.join(" "));
+    }
+    assert.deepEqual([rel().relation ?? "birth", rel().relations], ["birth", undefined], "nothing written");
+    // the child the family had before the instruction stays held as before
+    const held = await w.run(["family", "edit", fam, "--child", "P0003", "--relation", "step", "--parent", "P0002", "--reason", "kresba", "--json"], { env: AGENT });
+    assert.equal(held.json.code, "task.add-only");
+    await w.ok(["session", "close", "--done", "kresba", "--next", "nic"], { env: AGENT });
+  } finally {
+    w.cleanup();
+  }
+});
+
 const ask = (url: string, method = "GET", body?: unknown): Promise<{ status: number; body: any }> =>
   new Promise((resolve, reject) => {
     const req = http.request(url, { agent: false, method, headers: { Origin: APP, ...(body !== undefined ? { "Content-Type": "text/plain; charset=utf-8" } : {}) } }, (res) => {
