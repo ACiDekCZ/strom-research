@@ -21,7 +21,11 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   i odrzuca, a przy regionie i miejscu widzi jego zadania, odrzucone zadania i drzewa, w których występuje.
 - **Wiele wydarzeń naraz:** `strom history delete`, `restore`, `hide` i `show` przyjmują kilka wydarzeń, cały region lub
   miejsce (`--region`, `--place`, `restore --all`), także z aplikacji Strom; historia miejsca z aplikacji jest od razu
-  planowana, a historię wszystkich miejsc po kolei można tam włączyć dla jednego badania.
+  planowana, a historię wszystkich miejsc po kolei można tam włączyć dla jednego badania. Cały region lub miejsce jest
+  usuwane dopiero po pytaniu; bez terminala, w którym można zapytać, tylko z `--yes`.
+- **Dokumenty w iCloud na Macu:** badanie w Dokumentach przechowywanych przez iCloud, których pliki są tylko online, nie
+  każe już strom czekać bez słowa: wolny git jest zgłaszany po kilku sekundach, a git, który tylko czyta, zatrzymywany po
+  dwóch minutach, `strom doctor` mówi, że folder przechowuje iCloud, a konfiguracja proponuje folder poza nim.
 
 
 ## 1.41.0

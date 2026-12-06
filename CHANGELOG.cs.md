@@ -21,7 +21,11 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   úkoly, zahozené úkoly a rodokmeny, ve kterých je.
 - **Víc událostí najednou:** `strom history delete`, `restore`, `hide` a `show` berou víc událostí, celý region nebo
   místo (`--region`, `--place`, `restore --all`), i z aplikace Strom; dějiny místa z aplikace se naplánují hned a dějiny
-  všech míst postupně tam jde zapnout pro jeden výzkum.
+  všech míst postupně tam jde zapnout pro jeden výzkum. Celý region nebo místo se smaže až po otázce; bez terminálu,
+  kde by se zeptat šlo, jen s `--yes`.
+- **Dokumenty v iCloudu na Macu:** výzkum v Dokumentech, které uchovává iCloud a jejichž soubory jsou jen online, už
+  nenechá strom čekat beze slova: pomalý git se po pár sekundách ohlásí a git, který jen čte, se po dvou minutách zastaví,
+  `strom doctor` řekne, že složku uchovává iCloud, a nastavení navrhne složku mimo něj.
 
 
 ## 1.41.0

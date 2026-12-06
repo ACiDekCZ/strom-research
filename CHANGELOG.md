@@ -22,7 +22,11 @@ The changes of each version in short. The full notes and the install lines are o
   too, and sees at a region and a place its tasks, the dropped ones and the trees it is in.
 - **Many events at once:** `strom history delete`, `restore`, `hide` and `show` take several events, a region's or a
   place's whole (`--region`, `--place`, `restore --all`), also from the Strom app; the place's history from the app is
-  planned at once, and its places by themselves can be turned on there for one research.
+  planned at once, and its places by themselves can be turned on there for one research. A region's or a place's whole
+  is deleted only after a question; without a terminal to ask it, only with `--yes`.
+- **iCloud's Documents on a Mac:** a research in Documents kept by iCloud, its files only online, no longer keeps strom
+  waiting in silence: a slow git is said after a few seconds and a git that only reads is stopped after two minutes,
+  `strom doctor` says the folder is kept by iCloud, and the setup suggests a folder outside it.
 
 
 ## 1.41.0

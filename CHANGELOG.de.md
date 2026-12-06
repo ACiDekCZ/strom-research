@@ -26,7 +26,12 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
 - **Viele Ereignisse auf einmal:** `strom history delete`, `restore`, `hide` und `show` nehmen mehrere Ereignisse, eine
   ganze Region oder einen ganzen Ort (`--region`, `--place`, `restore --all`), auch aus der Strom-App; die Geschichte
   eines Ortes aus der App wird sofort geplant, und die Geschichte aller Orte nach und nach lässt sich dort für eine
-  Forschung einschalten.
+  Forschung einschalten. Eine ganze Region oder ein ganzer Ort wird erst nach einer Frage gelöscht; ohne Terminal für
+  die Frage nur mit `--yes`.
+- **Dokumente in iCloud auf dem Mac:** eine Forschung in von iCloud verwalteten Dokumenten, deren Dateien nur online
+  sind, lässt strom nicht mehr wortlos warten: ein langsames git wird nach einigen Sekunden gemeldet und ein nur lesendes
+  git nach zwei Minuten gestoppt, `strom doctor` sagt, dass iCloud den Ordner verwaltet, und die Einrichtung schlägt
+  einen Ordner außerhalb vor.
 
 
 ## 1.41.0
