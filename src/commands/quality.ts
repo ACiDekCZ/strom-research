@@ -80,10 +80,10 @@ register(
       "eventAfterDeath / weddingAfterDeath with --subject <the event's year>: strom check no longer warns of it and no task looks into it. Marked again: nothing changes.",
     args: [
       { name: "kind", description: "the kind of the finding", required: true },
-      { name: "person", description: "its people (P…), 1–20", required: true, variadic: true },
+      { name: "person", description: "its people (P…), 0–20 (none: --subject says what it is of)", variadic: true },
     ],
-    options: [{ name: "subject", type: "string", value: "<text>", description: "what the finding is of beyond its people: the event's year, a name" }],
-    examples: ["strom quality dismiss possibleDuplicate P0001 P0002", "strom quality dismiss eventAfterDeath P0001 --subject 1861"],
+    options: [{ name: "subject", type: "string", value: "<text>", description: "what the finding is of beyond its people: the event's year, a name, a house's key (a finding of no people)" }],
+    examples: ["strom quality dismiss possibleDuplicate P0001 P0002", "strom quality dismiss eventAfterDeath P0001 --subject 1861", "strom quality dismiss houseNoLocation --subject \"lhota|9\""],
     run(ctx, { args, opts }) {
       const tree = ctx.tree();
       const ask = askOf(tree, args[0], args.slice(1), opts.subject);
@@ -104,7 +104,7 @@ register(
     person: PERSON,
     args: [
       { name: "kind", description: "the kind of the finding", required: true },
-      { name: "person", description: "its people (P…), as marked", required: true, variadic: true },
+      { name: "person", description: "its people (P…), as marked (none: a finding of no people, by --subject)", variadic: true },
     ],
     options: [{ name: "subject", type: "string", value: "<text>", description: "its subject, as marked" }],
     examples: ["strom quality undo possibleDuplicate P0001 P0002"],

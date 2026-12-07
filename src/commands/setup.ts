@@ -2242,7 +2242,7 @@ register(
         // the skill and permissions strom gives Claude Code live in its folder: taught there too
         if (def.key === "agent.claudeConfigDir") text += "\nClaude Code in that folder learns strom with: strom agents install";
       }
-      // with the model of the research its reasoning effort: a person at the terminal chooses it (high recommended),
+      // with the model of the research its reasoning effort: a person at the terminal chooses it (medium recommended),
       // anybody else is told how
       if (def.key === "model.lead" && forAgent && hasEffort(forAgent)) {
         const tree = treeSettings(ctx);
@@ -2256,7 +2256,7 @@ register(
             text += `\nmodel.effort = ${e.value ?? "(unset)"}${who}`;
             data.effort = e.value ?? null;
           }
-        } else if (!kept) text += `\nreasoning effort: the agent's own — strom config set model.effort ${RECOMMENDED_EFFORT}${opts["for-tree"] ? " --for-tree" : ""} (recommended: old handwriting read with the best setting; a plan's limit runs out sooner)`;
+        } else if (!kept) text += `\nreasoning effort: the agent's own — strom config set model.effort ${RECOMMENDED_EFFORT}${opts["for-tree"] ? " --for-tree" : ""} (recommended: in a test it read old handwriting as well as high, for about three quarters of the cost and two thirds of the time)`;
       }
       if (def.key === "history.kinds") {
         text += `\n${KINDS_ALIGN}`;

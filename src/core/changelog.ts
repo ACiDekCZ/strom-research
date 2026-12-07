@@ -632,14 +632,16 @@ export function changeLines(tree: Tree, ops: Op[], subject: string, lang: string
     }
     // a finding the person marked no error (quality/dismissed.json): its people by name, never the English summary
     if (o.op === "quality.dismiss" || o.op === "quality.undo") {
-      const m = /^[^:]*: (\S+) ((?:P\d+ ?)+?)(?: \((.*)\))?$/su.exec(o.summary);
-      if (!m) {
+      const m = /^[^:]*: (\S+)((?: P\d+)*)(?: \((.*)\))?$/su.exec(o.summary);
+      if (!m || (!m[2]!.trim() && !m[3])) {
         say(changed(o));
         continue;
       }
-      const persons = m[2]!.trim().split(" ").map((id) => name(id)).join(", ");
-      const what =
-        m[1] === "possibleDuplicate"
+      const persons = m[2]!.trim().split(" ").filter(Boolean).map((id) => name(id)).join(", ");
+      // a finding of no people (a house's, spec 168 V5): what it is of alone
+      const what = !persons
+        ? short(m[3]!, 60)
+        : m[1] === "possibleDuplicate"
           ? phrase(lang, "log.quality.two", { persons })
           : (m[1] === "eventAfterDeath" || m[1] === "weddingAfterDeath") && m[3]
             ? phrase(lang, "log.quality.afterdeath", { persons, subject: short(m[3], 60) })

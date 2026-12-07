@@ -24,6 +24,7 @@ import { appIdBlocks, entryOf, foreignIds, joinIds, matchByIds, namesAlike, pers
 import { appUnknownIsNoSurname, appWritesSexUnknown } from "./stromapp.ts";
 import { fileNumber, planTrace, readTrace, takeTrace, type TracePlan } from "./importtrace.ts";
 import { gedHouses, jsonHouses, takeHouses } from "./housesync.ts";
+import { gedAppRecords, takeAppRecords } from "./apprecords.ts";
 import { children, parseGedcomText, val, type GedNode } from "../gedcom/parse.ts";
 
 export interface ImportResult {
@@ -800,6 +801,15 @@ export function importGedcom(tree: Tree, text: string, opts: { input: string; na
     if (fromApp.app) {
       const took = takeHouses(tree, gedHouses(records), `the houses of the Strom app's tree ${source.id}`);
       if (took.houses.length || took.notWritten.length) result.houses = took;
+      // …and what only the app keeps of its tree (spec 168): its lists and views of the table, as it has them (the
+      // crops of the portraits come with its files, at its first send)
+      const app = gedAppRecords(records, records.find((r) => r.tag === "HEAD"));
+      if (app.items.length || app.lists?.drop.length) {
+        const of = (tag: string) => new Set(records.filter((r) => r.tag === tag && r.xref).map((r) => r.xref!));
+        const ref = (m: Map<string, string>, xrefs: Set<string>) => (x: string) => (xrefs.has(`@${x}@`) ? (m.get(`@${x}@`) ?? null) : undefined);
+        // (its mark of the crops not taken: the research has none of them yet, 168 D1)
+        takeAppRecords(tree, { ...app, crops: undefined }, { person: ref(xrefToId, of("INDI")), family: ref(familyOf, of("FAM")) });
+      }
     }
   });
   return result;

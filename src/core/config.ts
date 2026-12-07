@@ -350,7 +350,7 @@ export const SETTINGS: SettingDef[] = [
   // (kept per agent beside its models; checked against the agent's own levels where the agent is known) — read from
   // the config files only (the user's or the tree's), no variable: a higher level uses up a plan's limits sooner, so
   // raising it is the user's decision (as agent.addons on)
-  { key: "model.effort", env: "", tree: true, kind: "model", description: "reasoning effort of the agent's model in the sessions strom starts (Codex, Claude Code, Antigravity, Grok): high recommended — old handwriting read with the best setting; a plan's limit runs out sooner. Unset: the agent's own settings (Codex: its config.toml); only you raise it" },
+  { key: "model.effort", env: "", tree: true, kind: "model", description: "reasoning effort of the agent's model in the sessions strom starts (Codex, Claude Code, Antigravity, Grok): medium recommended — in a test it read old handwriting as well as high, for about three quarters of the cost and two thirds of the time; a higher one uses up a plan's limit sooner. Unset: the agent's own settings (Codex: its config.toml); only you raise it" },
   { key: "brief.budget", env: "STROM_BRIEF_BUDGET", tree: true, kind: "number", description: `size of the brief in tokens (default ${DEFAULT_BUDGET})` },
   { key: "run.minutes", env: "STROM_RUN_MINUTES", tree: true, kind: "number", description: `time limit of one \`strom run\` session (default ${DEFAULT_RUN_MINUTES})` },
   // This computer's, from the config file only: more runs at once spend the agent's plan sooner — raised by the person

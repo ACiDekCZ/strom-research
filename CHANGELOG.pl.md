@@ -7,16 +7,16 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
 
 ## 1.42.0
 
-*W przygotowaniu: bety do 1.42.0-beta.3. Sekcja będzie kompletna z wydaniem.*
+*W przygotowaniu: bety do 1.42.0-beta.4. Sekcja będzie kompletna z wydaniem.*
 
 - **Domy z aplikacji Strom:** `strom intake` drzewa z aplikacji Strom (GEDCOM lub JSON) przejmuje domy przypisane tam
   osobom jako dane od osoby; `strom sync` je zachowuje i oddaje – także z domami połączonymi w jeden i rozróżnionymi,
-  punktem osoby na mapie i ukrytym położeniem. Przenumerowanie na dom rozróżniony nie jest ponownie proponowane.
+  punktem osoby na mapie i ukrytym położeniem. Przenumerowanie na dom rozróżniony nie jest ponownie proponowane. Nowe
+  dane domu aplikacja Strom dostaje dopiero od swojej wersji, która je czyta; do tego czasu plik dla aplikacji niesie
+  domy jak dotąd.
 - **Dwa okna aplikacji:** `strom sync` porównuje, co aplikacja mówi o domu, z kopią, którą otrzymała: okno, które w domu
   nic nie zmieniło, nigdy nie cofa tego, co osoba zmieniła w innym. `strom house show` mówi, kto nazwał dom (osoba,
   import), jakie domy są z nim połączone, a jakie od niego rozróżnione.
-- **Tylko to, co aplikacja czyta:** nowe dane domu (rozróżnienie, punkt na mapie, ukryte położenie) aplikacja Strom
-  dostaje dopiero od swojej wersji, która je czyta; do tego czasu plik dla aplikacji niesie domy jak dotąd.
 - **Historia według planu osoby:** `strom history plan` dodaje do kolejki historię regionu, jego nieprzejrzane lata lub
   miejsca – także na jej początek albo do ponownego szukania; z `experiments.historyMode planned` szuka się tylko
   zaplanowanego. Zadanie odrzucone przez osobę nigdy samo nie powstaje ponownie; aplikacja Strom też je planuje
@@ -36,7 +36,9 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   w aplikacji Strom, czy w terminalu.
 - **Włączenie z aplikacji Strom:** badania, które aplikacja pokazuje jako wyłączone, włącza się prosto z niej – także po
   `strom live stop`, gdy most startuje pod nowym adresem, który trafia do okna aplikacji.
-
+- **Zalecana głębokość rozumowania medium:** konfiguracja i `strom config` proponują najpierw `medium`, także do
+  odczytu źródeł: w teście stare rękopisy były z nią odczytywane tak samo dobrze jak z `high`, za około trzy czwarte
+  kosztu i dwie trzecie czasu. Już zapisana głębokość pozostaje bez zmian.
 
 ## 1.41.0
 

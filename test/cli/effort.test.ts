@@ -1,4 +1,4 @@
-// The reasoning effort of the sessions strom starts: the person's choice (model.effort, high recommended when the
+// The reasoning effort of the sessions strom starts: the person's choice (model.effort, medium recommended when the
 // model is chosen), passed as the agent's own switch; unset, Codex's own config.toml holds and strom says so — in
 // strom run, the session's log, doctor; recorded on the session and in the usage header. A stand-in codex on PATH
 // prints a recorded stream and keeps its command line: nothing real is started.
@@ -10,6 +10,9 @@ import path from "node:path";
 import { World, hasGit, readJsonFile } from "../helpers.ts";
 import { opts, world } from "./session.helpers.ts";
 import { halves, jpegWithOrientation } from "../image-samples.ts";
+import { readerDefault } from "../../src/core/readchoice.ts";
+import { Tree } from "../../src/core/tree.ts";
+import { Settings } from "../../src/core/config.ts";
 
 const stream = path.join(import.meta.dirname, "..", "fixtures", "agents", "codex-stream.jsonl");
 
@@ -130,21 +133,41 @@ test("model.effort: a level the agent does not take is refused with its own; Ope
   w.cleanup();
 });
 
-test("the model chosen in a terminal: its effort offered with high first, Enter takes it; 0 changes nothing; anybody else told how", opts, async () => {
+test("the model chosen in a terminal: its effort offered with medium first, Enter takes it; 0 changes nothing; anybody else told how", opts, async () => {
   const w = new World();
   await w.withTree();
   const asked = await w.run(["config", "set", "model.lead", "gpt-model-x", "--agent", "codex"], { tty: true, answers: [""] });
   assert.equal(asked.code, 0, asked.err);
   assert.match(asked.out, /Jak hluboce má Codex uvažovat, než odpoví/);
-  assert.match(asked.out, /^ {2}\[1\] {2}high – doporučeno: staré rukopisy se čtou s nejlepším nastavením; limit předplatného dojde dřív \(v testu došel po 18 minutách i na low\)$/m);
-  assert.match(asked.out, /Nechat na vlastním nastavení agenta Codex/);
-  assert.equal((await w.ok(["config", "get", "model.effort", "--agent", "codex", "--json"])).json.value, "high");
+  assert.match(asked.out, /^ {2}\[1\] {2}medium – doporučeno: v testu se staré rukopisy četly stejně dobře jako na high, za zhruba tři čtvrtiny ceny a dvě třetiny času$/m);
+  assert.match(asked.out, /^ {2}\[2\] {2}high – déle; v testu se staré rukopisy nečetly lépe než na medium; limit předplatného dojde dřív \(v testu došel po 18 minutách i na low\)$/m);
+  assert.match(asked.out, /^ {2}\[3\] {2}xhigh – [^\n]*\n {2}\[4\] {2}low – [^\n]*\n {2}\[5\] {2}Nechat na vlastním nastavení agenta Codex$/m);
+  assert.equal((await w.ok(["config", "get", "model.effort", "--agent", "codex", "--json"])).json.value, "medium");
   // 0: what is stays
   await w.ok(["config", "set", "model.lead", "gpt-model-y", "--agent", "codex"], { tty: true, answers: ["0"] });
-  assert.equal((await w.ok(["config", "get", "model.effort", "--agent", "codex", "--json"])).json.value, "high");
+  assert.equal((await w.ok(["config", "get", "model.effort", "--agent", "codex", "--json"])).json.value, "medium");
   // an agent sets the model: no question, the way said
   await w.ok(["config", "unset", "model.effort", "--agent", "claude"]);
   const told = await w.ok(["config", "set", "model.lead", "opus", "--agent", "claude"]);
-  assert.match(told.out, /reasoning effort: the agent's own — strom config set model\.effort high/);
+  assert.match(told.out, /reasoning effort: the agent's own — strom config set model\.effort medium \(recommended: in a test it read old handwriting as well as high/);
+  w.cleanup();
+});
+
+test("medium recommended (1207): a reader of the sources with no effort kept reads on medium; a high kept stays high, also when the model is chosen again", opts, async () => {
+  const w = new World();
+  await w.withTree("Lhotákovi");
+  const reader = () => readerDefault(Tree.open(w.cwd, w.env), new Settings(w.env, {}), "codex", "claude").effort;
+  // another agent than the research's, nothing kept: the effort strom recommends; the research's own agent: its own setting
+  assert.equal(reader(), "medium");
+  assert.equal(readerDefault(Tree.open(w.cwd, w.env), new Settings(w.env, {}), "claude", "claude").effort, "");
+  // a high kept from before: never rewritten, the reader and the sessions keep it
+  await w.ok(["config", "set", "model.effort", "high", "--agent", "codex"], { tty: true });
+  assert.equal(reader(), "high");
+  // the model chosen again in a terminal: the kept high suggested (Enter), not the recommended medium
+  const again = await w.run(["config", "set", "model.lead", "gpt-model-x", "--agent", "codex"], { tty: true, answers: [""] });
+  assert.equal(again.code, 0, again.err);
+  assert.match(again.out, /\(Enter = 2/);
+  assert.equal((await w.ok(["config", "get", "model.effort", "--agent", "codex", "--json"])).json.value, "high");
+  assert.equal(reader(), "high");
   w.cleanup();
 });

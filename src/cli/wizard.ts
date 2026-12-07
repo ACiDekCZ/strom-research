@@ -214,7 +214,7 @@ async function wizardSteps(ctx: Context, opts: { research?: boolean }): Promise<
     const { value } = await chooseModel(ctx, lang, agent, cfg.models?.[agent]?.lead, { first, ...keep });
     writeStored(cfg, "model.lead", agent, value);
     if (agent !== "claude" && value === undefined) out(ui(lang, "ui.setup.model.strong", { agent: PROFILES[agent]!.name }));
-    // 5a. its reasoning effort, for an agent that takes one (high recommended); 0 or no answer keeps what is
+    // 5a. its reasoning effort, for an agent that takes one (medium recommended); 0 or no answer keeps what is
     const effort = await chooseEffort(ctx, lang, agent, cfg.models?.[agent]?.effort, keep);
     if (effort?.picked) writeStored(cfg, "model.effort", agent, effort.value);
   }
@@ -366,7 +366,7 @@ export async function modelStep(ctx: Context, run: (argv: string[], quiet?: bool
   const scope = ["--agent", agent, ...(kept?.source === "tree" ? ["--for-tree"] : [])];
   // (--yes: its effort is asked below, not by config set)
   if (pick.value !== now) await run(pick.value ? ["config", "set", "model.lead", pick.value, ...scope, "--yes"] : ["config", "unset", "model.lead", ...scope], true);
-  // with the model its reasoning effort (an agent that takes one): high recommended, 0 changes nothing
+  // with the model its reasoning effort (an agent that takes one): medium recommended, 0 changes nothing
   const effortNow = ctx.settings.resolve("model.effort", tree, agent);
   const effort = await chooseEffort(ctx, lang, agent, effortNow ? String(effortNow.value) : undefined, back);
   if (!effort?.picked || effort.value === (effortNow ? String(effortNow.value) : undefined)) return;

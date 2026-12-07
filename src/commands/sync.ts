@@ -21,7 +21,8 @@ import { safeFolderName } from "../core/text.ts";
 import { humanAge } from "../core/age.ts";
 import { now, Tree } from "../core/tree.ts";
 import { actsAsArchive } from "../core/state.ts";
-import { applySync, asksPerson, mediaWritten, guardedChange, houseWords, discardReceived, nothingSince, notWrittenList, withoutImages, planSync, readTreeFile, treeFileKept, receivedAll, receivedPending, receivedSince, receivedOf, removedByItsDecision, settleReceived, countedReceived, planState, type PlanTimes, SYNC_INBOX, syncConflicts, undoReceived, undoSync, keptLines, keptBy, syncOwners, undoFields, clientLabel, type UndoKept, type Change, type Plan, type Received, type SFact, type SPart, type Skipped, type Snapshot, type SyncInput, type SyncProposal } from "../core/sync.ts";
+import { appNotWritten, appPortraitsOf, mendPortraitKinds, appRefsOf, applySync, asksPerson, mediaWritten, guardedChange, houseWords, discardReceived, nothingSince, notWrittenList, withoutImages, planSync, readTreeFile, treeFileKept, receivedAll, receivedPending, receivedSince, receivedOf, removedByItsDecision, settleReceived, countedReceived, planState, type PlanTimes, SYNC_INBOX, syncConflicts, undoReceived, undoSync, keptLines, keptBy, syncOwners, undoFields, clientLabel, type UndoKept, type Change, type Plan, type Received, type SFact, type SPart, type Skipped, type Snapshot, type SyncInput, type Applied, type NotWritten, type SyncProposal } from "../core/sync.ts";
+import { takeAppRecords } from "../core/apprecords.ts";
 import { labels, type LabelKey } from "../gedcom/labels.ts";
 import { mediaResolver } from "../core/appmedia.ts";
 import { startLive } from "../core/live.ts";
@@ -566,20 +567,34 @@ register(
       const sent = !!receivedOf(tree.root, file);
       // the app said it sends every file of its tree (POST /sync?media=app): a place of one it was given and no longer has goes
       const mediaApp = !!receivedOf(tree.root, file)?.mediaApp;
+      // a portrait's kind an earlier send took off (the app keeps none of a portrait, 2. 12.): back before it is planned
+      if (writes && sent) tree.withTreeLock(() => mendPortraitKinds(tree));
       const plan = clocked("plan", () => planSync(tree, incoming, edits, { force: !!opts.force, sent, mediaApp, times: planParts }));
       plans++;
+      // what only the app keeps of its tree (spec 168: its lists, views of the table, portraits' crops): kept as it sent
+      // them, whatever else the send brings — never a change shown, numbered or asked; what of it is not written, said
+      let appLeft: NotWritten[] = [];
+      const takeApp = (snap: Snapshot, done: readonly Applied[] = []) => {
+        if (!writes || !snap.appRecords) return;
+        const refs = appRefsOf(tree, snap, done);
+        appLeft = appNotWritten(takeAppRecords(tree, snap.appRecords, refs, appPortraitsOf(snap, refs)).left);
+      };
+      const appSaid = () => (appLeft.length ? { appNotWritten: appLeft } : {});
       if (writes) {
         heldAfterPlan(ctx.env.STROM_TEST_SYNC_PLANNED);
         countedReceived(tree.root, file, plan.changes.length);
         tell?.(`planned ${plan.changes.length}`);
       }
       // a send of the app that brings nothing the research has not: nothing waits of it any more
-      if (writes && !plan.changes.length) clocked("settle", () => settleReceived(tree.root, file, { state: "nothing" }));
+      if (writes && !plan.changes.length) {
+        takeApp(incoming);
+        clocked("settle", () => settleReceived(tree.root, file, { state: "nothing", ...(appLeft.length ? { notWritten: appLeft } : {}) }));
+      }
       if (!opts.apply || !plan.changes.length || tree.dryRun) {
         if (opts.only !== undefined && !opts.apply) throw new UsageError("--only goes with --apply");
         return {
           text: lines(got ? ui(lang, "ui.sync.got") : undefined, ...said, planText(tree, plan, incoming, shownAs, lang, edits, ctx.settings.hypothesesDecide(tree.config) === "person")),
-          data: { ...(got ? { received: got } : {}), ...decoding, base: plan.base, head: plan.head ?? null, partial: plan.partial, changes: plan.changes, strangers: plan.identity.strangers, ...(plan.mended ? { mended: plan.mended } : {}), ...(plan.waiting ? { waiting: plan.waiting } : {}), ...timing() },
+          data: { ...(got ? { received: got } : {}), ...decoding, base: plan.base, head: plan.head ?? null, partial: plan.partial, changes: plan.changes, strangers: plan.identity.strangers, ...(plan.mended ? { mended: plan.mended } : {}), ...(plan.waiting ? { waiting: plan.waiting } : {}), ...appSaid(), ...timing() },
         };
       }
       const only = numbers(opts.only, plan.changes.length);
@@ -605,7 +620,7 @@ register(
         written = fresh;
         // nothing to write (only what is said): no input, no commit — a send of the app brought nothing new
         // (a question to the person is written: its task — core/shorternote.ts)
-        if (!fresh.changes.some((c) => (only ? only.has(c.n) : c.action !== "pick") && (c.action !== "report" || asksPerson(c)))) return;
+        if (!fresh.changes.some((c) => (only ? only.has(c.n) : c.action !== "pick") && (c.action !== "report" || asksPerson(c)))) return takeApp(now1);
         const id = tree.peekId("I");
         // the device of the app that sent it (spec 094): named on every operation the send writes, and on its input
         if (now1.client) tree.via = now1.client;
@@ -660,6 +675,7 @@ register(
         skipped = left;
         proposed = open ?? [];
         retracted = gone ?? [];
+        takeApp(now1, done);
         input = update<SyncInput>(tree, made.id, "input", (i) => ({ ...i, source: source.id, sync: { ...(fresh.head ? { head: fresh.head } : {}), edits: edits as "conflict" | "user", applied: done, ...(asked ? { asked } : {}), ...(now1.client ? { client: now1.client } : {}) } }), {
           op: "input.sync",
           summary: `${made.id} synced: ${changes} change(s)${fresh.head ? ` against ${fresh.head.slice(0, 8)}` : ""}${now1.client ? ` from ${clientLabel(now1.client)}` : ""}`,
@@ -669,13 +685,13 @@ register(
         phases.apply += performance.now() - applyFrom;
       });
       if (!input) {
-        clocked("settle", () => settleReceived(tree.root, file, { state: "nothing", kept: written.changes.filter((c) => c.kept).length, notWritten: notWrittenList(written.changes), skipped }));
-        return { text: lines(...said, planText(tree, written, incoming, shownAs, lang, edits), "", ui(lang, "ui.sync.nothing.taken", { file: path.basename(file) })), data: { input: null, ...decoding, applied: [], changes: written.changes, ...timing() } };
+        clocked("settle", () => settleReceived(tree.root, file, { state: "nothing", kept: written.changes.filter((c) => c.kept).length, notWritten: [...notWrittenList(written.changes), ...appLeft], skipped }));
+        return { text: lines(...said, planText(tree, written, incoming, shownAs, lang, edits), "", ui(lang, "ui.sync.nothing.taken", { file: path.basename(file) })), data: { input: null, ...decoding, applied: [], changes: written.changes, ...appSaid(), ...timing() } };
       }
       // a send of the app waited in the inbox: written now (the app hears it through the bridge)
       // the app's files it wrote, with the records they are (the bridge's answer: `media`)
       const media = mediaWritten(written.changes, skipped);
-      clocked("settle", () => settleReceived(tree.root, file, { state: "written", input: input!.id, kept: written.changes.filter((c) => c.kept).length, notWritten: notWrittenList(written.changes), skipped, media, ...(retracted.length ? { retracted } : {}), ...(written.mediaCarried ? { mediaSent: written.mediaCarried } : {}) }, input!.sync?.applied ?? []));
+      clocked("settle", () => settleReceived(tree.root, file, { state: "written", input: input!.id, kept: written.changes.filter((c) => c.kept).length, notWritten: [...notWrittenList(written.changes), ...appLeft], skipped, media, ...(retracted.length ? { retracted } : {}), ...(written.mediaCarried ? { mediaSent: written.mediaCarried } : {}) }, input!.sync?.applied ?? []));
       // each send of the app a little more history: packed in the background once it has grown
       compactSoon(tree.root, ctx.env);
       // a question to the person is no change of the research: counted as what it is
@@ -695,7 +711,7 @@ register(
             ? [`${proposed.length} change(s) of the user's or an imported family tree's values proposed, not written — the user decides (strom conflict list):`, ...proposed.map((x) => `  change ${x.n}: ${x.line}`)]
             : []),
         ),
-        data: { input: input.id, ...decoding, applied: input.sync?.applied ?? [], changes: written.changes, conflicts: syncConflicts(tree, input.id), ...(skipped.length ? { skipped } : {}), ...(proposed.length ? { proposed } : {}), ...(media.length ? { media } : {}), ...(retracted.length ? { retracted } : {}), ...timing() },
+        data: { input: input.id, ...decoding, applied: input.sync?.applied ?? [], changes: written.changes, conflicts: syncConflicts(tree, input.id), ...(skipped.length ? { skipped } : {}), ...(proposed.length ? { proposed } : {}), ...(media.length ? { media } : {}), ...(retracted.length ? { retracted } : {}), ...appSaid(), ...timing() },
       };
     },
   },

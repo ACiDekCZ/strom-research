@@ -7,16 +7,15 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
 
 ## 1.42.0
 
-*Připravuje se: bety do 1.42.0-beta.3. Oddíl bude úplný s vydáním.*
+*Připravuje se: bety do 1.42.0-beta.4. Oddíl bude úplný s vydáním.*
 
 - **Domy z aplikace Strom:** `strom intake` rodokmenu z aplikace Strom (GEDCOM i JSON) převezme domy, které tam lidé
   dostali, jako údaje od člověka; `strom sync` je ponechá a vrátí – i se spojením domů v jeden a jejich odlišením, bodem
-  člověka na mapě a skrytou polohou. Přečíslování na dům odlišený se znovu nenavrhuje.
+  člověka na mapě a skrytou polohou. Přečíslování na dům odlišený se znovu nenavrhuje. Nové údaje domu dostane aplikace
+  Strom až od své verze, která je umí; do té doby nese soubor pro aplikaci domy jako dosud.
 - **Dvě okna aplikace:** `strom sync` porovná, co aplikace říká o domě, s kopií, kterou dostala: okno, které na domě nic
   nezměnilo, nikdy nevrátí, co člověk změnil v jiném. `strom house show` řekne, kdo dům pojmenoval (člověk, import),
   které domy jsou s ním spojené a které od něj odlišené.
-- **Jen co aplikace čte:** nové údaje domu (odlišení, bod na mapě, skrytá poloha) dostane aplikace Strom až od své
-  verze, která je umí; do té doby nese soubor pro aplikaci domy jako dosud.
 - **Dějiny podle plánu člověka:** `strom history plan` zařadí do fronty dějiny regionu, jeho neprohledané roky nebo
   místa – i na její začátek, nebo k novému hledání; s `experiments.historyMode planned` se hledá jen naplánované. Úkol,
   který člověk zahodil, se sám znovu nezaloží; plánovat a zahazovat umí i aplikace Strom a u regionu a místa vidí jeho
@@ -35,7 +34,9 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   řekne každou změnu, která na ně navázala, v jazyce výzkumu a zda byla zapsána v aplikaci Strom, nebo v terminálu.
 - **Zapnutí z aplikace Strom:** výzkum, který aplikace ukazuje jako vypnutý, se zapne přímo z ní – i po `strom live stop`,
   kdy most naběhne na nové adrese a ta přijde do okna aplikace.
-
+- **Doporučená hloubka uvažování medium:** průvodce nastavením a `strom config` navrhují nejdřív `medium`, i pro čtení
+  pramenů: v testu se s ní staré rukopisy četly stejně dobře jako s `high`, za zhruba tři čtvrtiny ceny a dvě třetiny
+  času. Už uložená hloubka zůstává, jak je.
 
 ## 1.41.0
 

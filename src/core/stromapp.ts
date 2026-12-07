@@ -1264,6 +1264,22 @@ export const APP_READS_HOUSES_BETA: string | undefined = "3.33.0-beta.3";
 export const APP_READS_HOUSE_MORE: string | undefined = undefined;
 export const APP_READS_HOUSE_MORE_BETA: string | undefined = undefined;
 
+/**
+ * The first Strom app that reads back what only it keeps of its tree (spec 168 U3, the app's
+ * ZADANI_VYZKUM_strom-na-zarizeni.md): its lists of people (`_STROM_LIST`), saved views of the table (`_STROM_VIEW`) and
+ * the crop of a portrait (`_STROM_CROP`), with the header's `_STROM_LISTS`/`_STROM_VIEWS`/`_STROM_CROPS`
+ * (core/apprecords.ts). None yet: set when that app is out (strom:je-venku-brany, spec 168 U5); the research takes them
+ * from any app now (the bridge's feature `app.records`). Beta and development copies from APP_READS_APP_RECORDS_BETA
+ * (undefined: today's). An app of unknown version: not (it would keep its own for nothing said).
+ */
+export const APP_READS_APP_RECORDS: string | undefined = undefined;
+export const APP_READS_APP_RECORDS_BETA: string | undefined = undefined;
+
+/** Does the Strom app of this version read its lists, views of the table and portraits' crops back from a GEDCOM file? */
+export function appReadsAppRecords(settings: Settings, version: string | undefined, gate: string | undefined = APP_READS_APP_RECORDS, beta: string | undefined = APP_READS_APP_RECORDS_BETA): boolean {
+  return appFrom(settings, version, false, gate, beta);
+}
+
 /** Does the Strom app of this version read its houses (`_HOUSE`) back from a GEDCOM file? `unknown`: an app of no version. */
 export function appReadsHouses(settings: Settings, version: string | undefined, unknown: boolean, gate: string | undefined = APP_READS_HOUSES, beta: string | undefined = APP_READS_HOUSES_BETA): boolean {
   return appFrom(settings, version, unknown, gate, beta);

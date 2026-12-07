@@ -85,6 +85,14 @@ export class GedWriter {
     this.long(level, tag, v);
   }
 
+  /**
+   * A value written literally — no "@" doubled (the Strom app's `_DATA`, read so: core/apprecords.ts) — on one line, its
+   * rest in CONC lines cut between two characters, never next to a space. It must hold no line break.
+   */
+  literal(level: number, tag: string, value: string): void {
+    this.long(level, tag, value);
+  }
+
   /** An escaped value on its line, the rest of it in CONC lines at `conc` (below it; beside a CONT). */
   private long(level: number, tag: string, v: string, conc = level + 1): void {
     if (utf8(`${level} ${tag} ${v}`) <= MAX_LINE_BYTES) return this.raw(level, tag, v);

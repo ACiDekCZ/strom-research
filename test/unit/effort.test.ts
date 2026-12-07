@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { agentSettingsSaid, effortArgs, effortInArgs, hasEffort, offeredEfforts, raisesEffort, readCodexConfig } from "../../src/agents/effort.ts";
+import { agentSettingsSaid, effortArgs, effortInArgs, hasEffort, offeredEfforts, raisesEffort, readCodexConfig, RECOMMENDED_EFFORT } from "../../src/agents/effort.ts";
 import { agentSettingsLine } from "../../src/cli/model-choice.ts";
 import { codexArgs, codexResumeArgs } from "../../src/runners/codex.ts";
 import { claudeArgs } from "../../src/runners/claude.ts";
@@ -113,9 +113,10 @@ test("a higher effort raises, a lower or the same does not; unset is the agent's
   assert.equal(effortInArgs("opencode", ["--effort", "high"]), undefined);
 });
 
-test("offered: high first (recommended), then the others the agent takes", () => {
-  assert.deepEqual(offeredEfforts("codex"), ["high", "xhigh", "medium", "low"]);
-  assert.deepEqual(offeredEfforts("claude"), ["high", "xhigh", "medium", "low"]);
+test("offered: medium first (recommended), then the others the agent takes", () => {
+  assert.equal(RECOMMENDED_EFFORT, "medium");
+  assert.deepEqual(offeredEfforts("codex"), ["medium", "high", "xhigh", "low"]);
+  assert.deepEqual(offeredEfforts("claude"), ["medium", "high", "xhigh", "low"]);
   assert.deepEqual(offeredEfforts("opencode"), []);
 });
 

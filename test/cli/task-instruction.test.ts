@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
+import { fixedClock } from "../fixed-clock.ts";
 import { World, hasGit } from "../helpers.ts";
 import { Tree } from "../../src/core/tree.ts";
 import { rankedQueue } from "../../src/commands/tasks.ts";
@@ -219,8 +220,10 @@ test("only adds, the family and a merge (1206 findings 1, 2): a child's relation
   }
 });
 
-test("task undo at the person's terminal (1206 finding 3): said in the research's language, the result once, refusals as sentences", opts, async () => {
+test("task undo at the person's terminal (1206 finding 3): said in the research's language, the result once, refusals as sentences, times as the clock here shows them", opts, async () => {
+  const clock = fixedClock();
   const w = await setUp();
+  Object.assign(w.env, clock.env);
   try {
     const t = (await w.ok(["task", "add", "Doplnit osoby z kresby", "--material", "I0001", "--json"])).json.task as Task;
     await w.ok(["session", "start", t.id], { env: AGENT });
@@ -231,6 +234,19 @@ test("task undo at the person's terminal (1206 finding 3): said in the research'
     const held = await w.run(["task", "undo", t.id], { tty: true });
     assert.match(held.out, new RegExp(`^${t.id}: Nevráceno: navazují na to pozdější změny \\(1\\)`, "u"));
     assert.match(held.out, /ručně/u);
+    // the time of the change built on it as the clock here shows it, as the app does — never UTC unsaid (7. 12.)
+    // (strom runs in this process: its time zone set here, as Node reads TZ anew)
+    const TZ = "Pacific/Kiritimati"; // UTC+14: never the same hour as UTC
+    const tzWas = process.env.TZ;
+    process.env.TZ = TZ;
+    const far = await w.run(["task", "undo", t.id], { tty: true }).finally(() => {
+      if (tzWas === undefined) delete process.env.TZ;
+      else process.env.TZ = tzWas;
+    });
+    const at = (await w.ok(["task", "undo", t.id, "--json"])).json.preview.blocked[0].at as string;
+    const local = new Date(at).toLocaleString("sv-SE", { timeZone: TZ }).slice(0, 16);
+    assert.ok(far.out.includes(` ${local}`), `${local}\n${far.out}`);
+    assert.ok(!far.out.includes(at.slice(0, 16).replace("T", " ")), far.out);
     const refused = await w.run(["task", "undo", t.id, "--yes"], { tty: true });
     assert.notEqual(refused.code, 0);
     assert.match(refused.err, new RegExp(`^chyba: Změny úkolu ${t.id} se nevrátily: navazují na ně pozdější změny \\(1\\)\\. Nic se nezměnilo\\.`, "u"));
@@ -257,6 +273,7 @@ test("task undo at the person's terminal (1206 finding 3): said in the research'
     assert.match((await w.run(["task", "undo", "T0001"], { tty: true })).err, /^chyba: T0001 není úkol s pokynem/u);
   } finally {
     w.cleanup();
+    clock.stop();
   }
 });
 

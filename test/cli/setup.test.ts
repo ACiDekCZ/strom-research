@@ -202,7 +202,7 @@ test("the setup wizard: several agents — the user picks; full needs a second y
   const w = new World();
   w.env.PATH = pathWith(w, ["claude", "codex"]);
   // language, folder, agent 2 (Codex in the terminal), its model: 3 the agent's own (a word on the model), its effort 1
-  // (high), no stories, who decides the hypotheses (Enter), level 3 (full) — then "no" to the warning, no shortcut
+  // (medium), no stories, who decides the hypotheses (Enter), level 3 (full) — then "no" to the warning, no shortcut
   const r = await w.ok(["setup"], { answers: ["en", "", "", "2", "3", "1", "2", "", "3", "n", "", "n"] });
   assert.match(r.out, /Which model should do the research in OpenAI Codex CLI\?/);
   assert.match(r.out, /Which AI agent, and where to talk with it\?\n {2}\[1\] {2}Claude Code — in the terminal {2,}for experienced users\n {2}\[2\] {2}OpenAI Codex CLI — in the terminal/);
@@ -213,7 +213,7 @@ test("the setup wizard: several agents — the user picks; full needs a second y
   assert.equal(cfg.agent, "codex");
   assert.equal(cfg.agentPermissions, "auto", "no second yes: the level stays");
   assert.equal(cfg.stories, "no");
-  assert.deepEqual(cfg.models, { codex: { effort: "high" } }, "the effort kept for Codex, its own model");
+  assert.deepEqual(cfg.models, { codex: { effort: "medium" } }, "the effort kept for Codex, its own model");
   assert.match(fs.readFileSync(path.join(w.env.HOME!, ".codex", "AGENTS.md"), "utf8"), /strom: begin/);
   w.cleanup();
 });

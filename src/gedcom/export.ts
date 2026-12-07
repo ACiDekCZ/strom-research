@@ -64,6 +64,7 @@ import { parseYears } from "../core/years.ts";
 import { sourcesNamed, storySources } from "../core/storykeep.ts";
 import { deletedSource } from "../core/sourceretract.ts";
 import { writeHouses, type HouseOut } from "../core/housesync.ts";
+import { cropFor, readAppCrops, writeAppRecords, writeAppRecordsHead, writeCrop, type AppRecordsOut } from "../core/apprecords.ts";
 
 export const GED_PROFILES = ["standard", "strom"] as const;
 export type GedProfile = (typeof GED_PROFILES)[number];
@@ -179,6 +180,12 @@ export interface ExportOptions {
    * (APP_READS_HOUSES); `more`: _NOTSAME, _LOC, _HIDE_LOC, _REVEAL too (APP_READS_HOUSE_MORE).
    */
   houses?: HouseOut;
+  /**
+   * What only the Strom app keeps of its tree (spec 168 U2, core/apprecords.ts): its lists, views of the table and — with
+   * its files (appMedia), `crops` — each portrait's crop, as it sent them. Only the whole tree to an app that reads them
+   * (APP_READS_APP_RECORDS); never for other programs, a protected file or a part of the tree.
+   */
+  appRecords?: AppRecordsOut;
   /** The Strom profile, an app that shows it (APP_SHOWS_FACT_STATUS): how sure each fact is as 2 _STROM_STATUS, not as a note. */
   factStatus?: boolean;
   /**
@@ -439,6 +446,7 @@ export function exportGedcom(tree: Tree, opts: ExportOptions = {}): ExportResult
   if (at > 0) persons.unshift(...persons.splice(at, 1));
   const personIds = new Set(persons.map((p) => p.id));
   const families = familiesWritten(tree, personIds, opts.persons ? 1 : 0);
+  const familyIds = new Set(families.map((f) => f.id));
   // The Strom app gets no source of a sync ("edits in the Strom app"): its own tree cited back at it, one more each send,
   // cluttering its list of sources — the facts it alone stands for are leads (a note says so). Other programs get it.
   const syncs = strict ? new Set<string>() : new Set(tree.list<Input & { sync?: unknown }>("input").filter((i) => i.sync).map((i) => i.id));
@@ -453,7 +461,10 @@ export function exportGedcom(tree: Tree, opts: ExportOptions = {}): ExportResult
   const media = opts.for === "strom" ? opts.appMedia?.places : undefined;
   const sourceIds = new Set(sources.map((s) => s.id));
   /** One file of the app's tree at one of its places, as the app sent it (spec 108 §2/§3). */
-  const appObje = (level: number, item: TreeMediaItem, at: "person" | "family" | "event" | "source") => {
+  // the crops of the portraits (spec 168), to an app that reads them with its files
+  const appRecords = !strict && !opts.persons && !opts.hidden ? opts.appRecords : undefined;
+  const crops = appRecords && appRecords.crops !== false && media ? readAppCrops(tree) : undefined;
+  const appObje = (level: number, item: TreeMediaItem, at: "person" | "family" | "event" | "source", owner?: string) => {
     const rec = item.rec;
     const l = level + 1;
     const got = opts.appMedia!.fileOf(rec);
@@ -469,6 +480,9 @@ export function exportGedcom(tree: Tree, opts: ExportOptions = {}): ExportResult
       w.line(l, "_STROM_NAME", rec.name);
     } else w.line(l, "TITL", rec.name);
     if (item.first && at === "person") w.line(l, "_STROM_KIND", "photo");
+    // how the app crops the portrait, as it sent it: only with the same file the portrait is now
+    const crop = crops && item.first && at === "person" && owner ? cropFor(crops, owner, [rec.sha, rec.working?.sha]) : undefined;
+    if (crop) writeCrop(w, tree, l, crop, familyIds);
     // a couple's photo Y, its attachments N: a couple with attachments alone is read back with no photo (spec 108)
     if (at === "family") w.line(l, "_PRIM", item.first ? "Y" : "N");
     const note = [...rec.notes].reverse().find((n) => n.by === "user")?.text;
@@ -617,6 +631,9 @@ export function exportGedcom(tree: Tree, opts: ExportOptions = {}): ExportResult
     w.line(1, "_STROM_MARRIED_LAST", "Y");
     // the file says the bounds of a lineage the person set, all of them (none: none), for an app that keeps them
     if (opts.lines) w.line(1, "_STROM_LINES", "Y");
+    // the kinds of the app's own data the file carries (spec 168): an app that reads them merges them item by item
+    // (the crops: only once the app has sent them — before that its own would all be taken off at its first read, 168 D1)
+    if (appRecords) writeAppRecordsHead(w, tree, { crops: !!crops?.received });
     // the research's lines and the branches off them, for an app that shows the research in its table
     if (opts.table) {
       w.line(1, "_STROM_DIRECTIONS", "Y");
@@ -751,7 +768,7 @@ export function exportGedcom(tree: Tree, opts: ExportOptions = {}): ExportResult
     for (const n of p.notes) w.text(1, "NOTE", noteWhole(n));
     for (const d of [...nameQuotes, ...deferred]) w.text(1, "NOTE", d);
     story(p.story);
-    for (const m of media?.persons.get(p.id) ?? []) appObje(1, m, "person");
+    for (const m of media?.persons.get(p.id) ?? []) appObje(1, m, "person", p.id);
     if (opts.research && opts.for === "strom") known(p);
     const tr = opts.trace?.get(p.id);
     if (tr) traceLines(tr);
@@ -988,6 +1005,9 @@ export function exportGedcom(tree: Tree, opts: ExportOptions = {}): ExportResult
   // (core/housesync.ts writeHouses) — to an app that reads them (APP_READS_HOUSES), the lines of spec 170 only to one
   // that reads those (APP_READS_HOUSE_MORE); never in the file for other programs.
   if (!strict && opts.houses) writeHouses(w, tree, { more: opts.houses.more, ...(opts.persons ? { persons: opts.persons } : {}), ...(opts.hidden ? { hidden: opts.hidden } : {}) });
+
+  // The app's lists and views of the table (spec 168 U2), as it sent them, its references the research's now
+  if (appRecords) writeAppRecords(w, tree, { persons: personIds, families: familyIds });
 
   w.record("@U1@", "SUBM");
   w.line(1, "NAME", "Strom Research");

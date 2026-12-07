@@ -36,7 +36,7 @@ import { makeNote, makeNotes, splitText } from "../core/actions.ts";
 import { phrase } from "../core/phrases.ts";
 import { readJsonLines } from "../core/json.ts";
 import { goesAhead, lacksImages, rankTasks, waitsForArchive, waitsForDecision, type Ranked } from "../core/queue.ts";
-import { clockUp } from "../core/net.ts";
+import { clockUp, stamp } from "../core/net.ts";
 import type { Asleep } from "../core/leftalone.ts";
 import { joiningHypotheses, offTree } from "../core/kin.ts";
 import { aboutPeople } from "../core/directions.ts";
@@ -76,6 +76,11 @@ import { closeCoverage, coverageLine } from "../core/coverage.ts";
 import { loadSaves, storeSaves } from "../core/browser.ts";
 import { RETRY_KEPT, RETRY_MAX, retryOf, type RetryCache } from "../core/retry.ts";
 
+/** A stored time (ISO, UTC) as the clock on the wall shows it here, as the Strom app shows it ("2026-12-07 14:32"). */
+function localAt(iso: string): string {
+  const ms = Date.parse(iso);
+  return Number.isFinite(ms) ? stamp(ms) : iso.slice(0, 16).replace("T", " ");
+}
 
 function written(tree: Tree): string {
   return lines(...tree.written.map((o) => o.summary));
@@ -810,7 +815,7 @@ function auditData(a: TaskAudit): Record<string, unknown> {
 
 /** strom task show: how its wait is written, when strom finds it is not as it needs it — or the audit's fix of it. */
 function auditShown(tree: Tree, t: Task, a: TaskAudit): string | undefined {
-  const fixed = a.fixed ? `fixed by the audit ${a.fixed.at.slice(0, 16).replace("T", " ")}${a.fixed.made.length ? ` (${a.fixed.made.join(", ")} split off)` : ""} — undone by strom task audit ${t.id} --unfix` : undefined;
+  const fixed = a.fixed ? `fixed by the audit ${localAt(a.fixed.at)}${a.fixed.made.length ? ` (${a.fixed.made.join(", ")} split off)` : ""} — undone by strom task audit ${t.id} --unfix` : undefined;
   if (!a.findings.length) return fixed;
   if (a.kept) return lines(`audit  kept as it is (${a.kept.kinds.join(", ")}) by ${a.kept.by} ${a.kept.at.slice(0, 10)}`, fixed);
   return lines(`audit  ${auditLine(tree, a, t)}`, fixed);
@@ -2178,7 +2183,7 @@ register({
       // the line names its record already (… [P0002]): never twice
       const said = (b: (typeof plan.blocked)[number]) => (b.what.includes(`[${b.id}]`) ? b.what : `${b.id} ${b.what}`);
       return {
-        text: lines(head, ...plan.blocked.slice(0, 20).map((b) => `  ${said(b)}${by(b) ? ` — ${by(b)}` : ""}${b.at ? ` ${b.at.slice(0, 16).replace("T", " ")}` : ""}`)),
+        text: lines(head, ...plan.blocked.slice(0, 20).map((b) => `  ${said(b)}${by(b) ? ` — ${by(b)}` : ""}${b.at ? ` ${localAt(b.at)}` : ""}`)),
         data: { preview: plan },
       };
     }

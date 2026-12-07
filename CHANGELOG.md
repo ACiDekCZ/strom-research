@@ -7,17 +7,16 @@ The changes of each version in short. The full notes and the install lines are o
 
 ## 1.42.0
 
-*In preparation: the betas up to 1.42.0-beta.3. The section is complete with the release.*
+*In preparation: the betas up to 1.42.0-beta.4. The section is complete with the release.*
 
 - **Houses from the Strom app:** `strom intake` of the Strom app's family tree (GEDCOM or JSON) takes over the houses
   given to people there as the person's own entries; `strom sync` keeps them and gives them back — with houses joined
   into one and houses told apart, the person's point on the map and a location hidden. A renumbering to a house told
-  apart is not proposed again.
+  apart is not proposed again. The new details of a house reach the Strom app only from its version that reads them;
+  until then the file for the app carries the houses as before.
 - **Two windows of the app:** `strom sync` weighs what the app says of a house against the copy it was given: a window
   that changed nothing of a house never sets back what the person changed in another one. `strom house show` says who
   named the house (the person, an import), the houses joined with it and those told apart.
-- **Only what the app reads:** the new details of a house (told apart, the point on the map, the hidden location) go to
-  the Strom app only from its version that reads them; until then the file for the app carries the houses as before.
 - **History planned by the person:** `strom history plan` puts the history of a region, its years not looked through or
   a place into the queue — also first of it, or looked for again; with `experiments.historyMode planned` only what is
   planned is looked for. A task the person dropped is never raised again by itself; the Strom app plans and drops them
@@ -37,7 +36,9 @@ The changes of each version in short. The full notes and the install lines are o
   and whether it was written in the Strom app or in a terminal.
 - **Turned on from the Strom app:** a research the app shows as switched off is turned on right from it — also after
   `strom live stop`, when its bridge comes up at a new address that goes into the app's window.
-
+- **Medium reasoning effort recommended:** the setup and `strom config` suggest `medium` first, for reading the sources
+  too: in a test it read old handwriting as well as `high`, for about three quarters of the cost and two thirds of the
+  time. An effort already kept stays as it is.
 
 ## 1.41.0
 

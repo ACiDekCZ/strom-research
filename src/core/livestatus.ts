@@ -217,6 +217,8 @@ export class StatusKeeper {
   private readonly making = new Map<string, Promise<StatusMade>>();
   /** Made again at the next ask whatever the state says (a write of the app's, written by the bridge). */
   private stale = false;
+  /** The next ask waits for the new state (forget with wait). */
+  private mustWait = false;
   private times: MadeTimes = { count: 0 };
   ended = false;
 
@@ -230,9 +232,16 @@ export class StatusKeeper {
     return `${h}\n${oneLine(this.o.atWork?.() ?? "")}\n${this.o.stateNow()}`;
   }
 
-  /** What changed beside the state (the app wrote through the bridge): made again at the next ask. */
-  forget(): void {
+  /**
+   * What changed beside the state (the app wrote through the bridge): made again at the next ask. wait: a write the app
+   * checks at once in /status (the whole book's switch, its tasks set right — spec 105 U7): what was being made before
+   * it is not taken, and the next ask waits for the new state, never answered what was made before.
+   */
+  forget(wait = false): void {
     this.stale = true;
+    if (!wait) return;
+    this.making.clear();
+    this.mustWait = true;
   }
 
   /** How many times /status was made since the last ask of it, how long the last and the longest took (and from now on anew). */
@@ -256,6 +265,10 @@ export class StatusKeeper {
     if (had && had.key === key && !this.stale && age <= oldMs && (!had.watch || stampPaths(had.watch) === had.watchStamp)) return had;
     this.stale = false;
     const fresh = this.make(version, key);
+    if (this.mustWait) {
+      this.mustWait = false;
+      return fresh;
+    }
     // who is at work changed (a conversation began or ended): the state before would say what is no more
     if (!had || atWorkOf(had.key) !== atWorkOf(key)) return fresh;
     let timer: ReturnType<typeof setTimeout> | undefined;
