@@ -66,7 +66,7 @@ import { mendAll } from "./damaged.ts";
 import { APP_FROM, sentByApp } from "./originals.ts";
 import { inTree, servedWithMedia } from "./treemedia.ts";
 import { MediaReader, recordOfFile, storeRel, mimeOfForm, type MediaFact, type MediaResolve, type MediaUnreadable, type SMediaFile, type SMediaPlace } from "./appmedia.ts";
-import { cleanTitle, currentName, familiesAsPartner, formatName, foundTitles, gedcomTitledName, parseName, primaryName, sameName as sameWords, titledName } from "./people.ts";
+import { cleanTitle, closesCircle, currentName, familiesAsPartner, formatName, foundTitles, gedcomTitledName, parseName, primaryName, sameName as sameWords, titledName } from "./people.ts";
 import { canonicalize } from "./json.ts";
 import { askShorterNote, shorterAsked, shorterWaiting, SHORTER_ORIGIN } from "./shorternote.ts";
 import { appIdBlocks, entryOf, idsAdded, joinIds, livePerson, matchByIds, personIndex, withoutIds, type AddedIds, type IdBlock } from "./originalids.ts";
@@ -8218,9 +8218,23 @@ export function takeSide(tree: Tree, x: Conflict, side: "user" | "research", rea
     // the user's parents: the child moved to their family (made when the research has none of them)
     const { child, from, partners } = x.parents;
     const named = x.parents.to ? tree.get<Family>(x.parents.to) : undefined;
-    const to = named && !named.retracted ? named : addFamily(tree, { partners, children: [] });
+    const target = named && named.type === "family" && !named.retracted ? named : undefined;
+    // refused before anything is written (spec 174 U3 V3), each with its code for the Strom app: the child or a parent no
+    // longer in the research, a parent who is the child's descendant, the child moved meanwhile
+    const params = (family?: string, person?: string) => ({ id: x.id, child, ...(family ? { family } : {}), ...(person ? { person } : {}) });
+    const gone = [child, ...partners].find((id) => {
+      const p = tree.get<Person>(id);
+      return !p || p.type !== "person" || !!p.retracted || !!p.mergedInto;
+    });
+    if (gone) throw new UsageError(`${gone === child ? "the child" : "a parent"} of ${x.id} (${gone}) is no longer in the research`, { hint: `strom conflict show ${x.id}`, code: "parents.person-gone", params: params(target?.id, gone) });
+    const circle = closesCircle(tree, target?.partners ?? partners, child);
+    if (circle) throw new UsageError(`${circle} is a descendant of ${child}: as a parent of ${child} they would be their own ancestor`, { hint: `strom pedigree ${child}`, code: "family.own-ancestor", params: params(target?.id, circle) });
+    const old = tree.get<Family>(from);
+    const moved = !old || old.type !== "family" || !!old.retracted || !old.children.some((c) => c.person === child) || !!target?.children.some((c) => c.person === child) || !!target?.partners.includes(child);
+    if (moved) throw new UsageError(`${child} is no longer a child of ${from}, or already of ${target?.id ?? "the user's parents"}`, { hint: `strom family show ${from}`, code: "parents.moved", params: params(from) });
+    const to = target ?? addFamily(tree, { partners, children: [] });
     const done = moveChild(tree, child, from, to.id, `the user's parents (${x.id}): ${reason}`);
-    if (!done) throw new UsageError(`${child} is no longer a child of ${from}, or already of ${to.id}`, { hint: `strom family show ${from}` });
+    if (!done) throw new UsageError(`${child} is no longer a child of ${from}, or already of ${to.id}`, { hint: `strom family show ${from}`, code: "parents.moved", params: params(from) });
     return `${child} a child of ${to.id} (${partners.join(" & ")}), no longer of ${from}${done.retracted ? ` — ${from} retracted, nothing left in it` : ""}`;
   }
   if (side === "research" && x.fact === "PERSON" && x.taken === "user") {

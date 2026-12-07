@@ -228,7 +228,7 @@ function shape(
         x.taken = "research";
       } else {
         x.state = "open";
-        for (const k of ["resolution", "reasoning", "decidedBy", "decidedIn", "decidedAt", "taken"] as const) delete x[k];
+        for (const k of ["resolution", "reasoning", "decidedBy", "decidedIn", "decidedVia", "decidedAt", "taken"] as const) delete x[k];
       }
       records.set(x.id, x);
       done.push(it);

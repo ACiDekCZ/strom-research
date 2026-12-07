@@ -174,20 +174,38 @@ export function systemChoice(text: ChoiceText, env: Env, platform: NodeJS.Platfo
  * in. False when this computer cannot show one.
  */
 export function systemNotice(title: string, message: string, ok: string, env: Env, platform: NodeJS.Platform = process.platform): boolean {
-  if (env.STROM_NO_DIALOG === "1") return false;
-  const run = (cmd: string, args: string[]) =>
-    spawnSync(cmd, args, { encoding: "utf8", timeout: (WAIT_SECONDS + 10) * 1000, windowsHide: false, env: env as NodeJS.ProcessEnv });
-  if (platform === "darwin") {
-    const script = `display dialog ${appleString(message)} with title ${appleString(title)} buttons {${appleString(ok)}} default button ${appleString(ok)} with icon note giving up after ${WAIT_SECONDS}`;
-    return !run("osascript", ["-e", script]).error;
-  }
-  if (platform === "win32") {
-    const ps = `${WIN_OWNER}[void][System.Windows.Forms.MessageBox]::Show($f, ${psString(message)}, ${psString(title)}, 'OK', 'Information'); $f.Dispose()`;
-    const r = run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", ps]);
-    return !r.error && r.status === 0;
-  }
-  if (!env.DISPLAY && !env.WAYLAND_DISPLAY) return false;
-  if (which("zenity", env)) return !run("zenity", ["--info", "--title", title, "--text", message, "--timeout", String(WAIT_SECONDS)]).error;
-  if (which("kdialog", env)) return !run("kdialog", ["--title", title, "--msgbox", message]).error;
-  return false;
+  const c = noticeCommand(title, message, ok, env, platform);
+  if (!c) return false;
+  const r = spawnSync(c.cmd, c.args, { encoding: "utf8", timeout: (WAIT_SECONDS + 10) * 1000, windowsHide: false, env: env as NodeJS.ProcessEnv });
+  return !r.error && (platform !== "win32" || r.status === 0);
+}
+
+/**
+ * The command that shows a notice with one button (the system's own window: osascript, PowerShell, zenity or kdialog),
+ * gone by itself after `seconds` where the system can say so — none where no window can be shown (STROM_NO_DIALOG, a
+ * Linux without a display or a tool). Spawned without waiting by a server that must go on answering (the bridge's
+ * code to pair the Strom app here), killed when what it says no longer holds.
+ */
+export function noticeCommand(title: string, message: string, ok: string, env: Env, platform: NodeJS.Platform = process.platform, seconds: number = WAIT_SECONDS): { cmd: string; args: string[] } | undefined {
+  if (env.STROM_NO_DIALOG === "1") return undefined;
+  if (platform === "darwin") return { cmd: "osascript", args: ["-e", `display dialog ${appleString(message)} with title ${appleString(title)} buttons {${appleString(ok)}} default button ${appleString(ok)} with icon note giving up after ${seconds}`] };
+  if (platform === "win32") return { cmd: "powershell.exe", args: ["-NoProfile", "-NonInteractive", "-Command", `${WIN_OWNER}[void][System.Windows.Forms.MessageBox]::Show($f, ${psString(message)}, ${psString(title)}, 'OK', 'Information'); $f.Dispose()`] };
+  if (!env.DISPLAY && !env.WAYLAND_DISPLAY) return undefined;
+  if (which("zenity", env)) return { cmd: "zenity", args: ["--info", "--title", title, "--text", message, "--timeout", String(seconds)] };
+  if (which("kdialog", env)) return { cmd: "kdialog", args: ["--title", title, "--msgbox", message] };
+  return undefined;
+}
+
+/**
+ * A notice whose words reach the window by its standard input, never its arguments (anything running as the person
+ * may read a process's arguments: the code to pair the Strom app here is the window's alone) — osascript and
+ * PowerShell read their script there, zenity its text; none elsewhere (STROM_NO_DIALOG, no display, kdialog only).
+ */
+export function noticeByInput(title: string, message: string, ok: string, env: Env, platform: NodeJS.Platform = process.platform, seconds: number = WAIT_SECONDS): { cmd: string; args: string[]; input: string } | undefined {
+  if (env.STROM_NO_DIALOG === "1") return undefined;
+  if (platform === "darwin") return { cmd: "osascript", args: [], input: `display dialog ${appleString(message)} with title ${appleString(title)} buttons {${appleString(ok)}} default button ${appleString(ok)} with icon note giving up after ${seconds}\n` };
+  if (platform === "win32") return { cmd: "powershell.exe", args: ["-NoProfile", "-NonInteractive", "-Command", "-"], input: `${WIN_OWNER}[void][System.Windows.Forms.MessageBox]::Show($f, ${psString(message)}, ${psString(title)}, 'OK', 'Information'); $f.Dispose()\n` };
+  if (!env.DISPLAY && !env.WAYLAND_DISPLAY) return undefined;
+  if (which("zenity", env)) return { cmd: "zenity", args: ["--text-info", "--title", title, "--ok-label", ok, "--timeout", String(seconds)], input: `${message}\n` };
+  return undefined;
 }

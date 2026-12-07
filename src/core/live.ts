@@ -448,8 +448,21 @@
 //                          "retry"}: each of its items whose `retry` says can, returned to the agent at once in What
 //                          waits' order → {retried: [T…], group, head, parent}, none: {retried: []} and nothing written)
 //   GET <token>/group/<key>/note   the request texts of that place's tasks joined for one e-mail ({text, notes, tasks})
-//   POST <token>/conflict/<X…>   refused (403 decide.link): a conflict is the person's to decide in the terminal, through
-//                          the link conflict&do=decide — the bridge cannot tell the app from an agent on this computer
+//   POST <token>/conflict/<X…>   refused (403 decide.link, pair: "device/here"): a conflict is the person's to decide in
+//                          the terminal, through the link conflict&do=decide, or by the Strom app paired here (below) —
+//                          the token and an Origin are what any program on this computer may say
+//   POST <token>/device/here      the Strom app here asks to pair ({name?}; its pages alone): {pairId, secret, expiresAt,
+//                          tries} — a window of the system shows a code of six digits (in memory alone); 409 pair.asking
+//                          while one waits, 409 pair.no-window where none can be shown (the link stays)
+//   POST <token>/device/here/pair {pairId, proof, code, name?}: paired (kind computer, here: true) → its answer sealed
+//                          with K (sealPair); 403 pair.code {left}, 403 device.bad, 410 pair.expired (5 codes wrong)
+//   GET <token>/device/here       the Strom app paired here: {devices: [{id, name, kind, pairedAt, lastSeenAt}], asking}
+//   DELETE <token>/device/here/<dv_…>  one unpaired (the app's pages): the list as GET says it; 404 device.unknown
+//   POST <token>/device/x  the app's sealed request ({v,d,t,n,c} as a device's to its gateway; 401 device.unpaired for
+//                          a device of the home network): POST device/conflict/<X> {take, reasoning?},
+//                          device/hypothesis/<H> {variant, decision?, confirm?, was?} | {proposed} | {abandon} |
+//                          {keepOpen}, device/decide {items, note?} (at most 50, one commit each), device/rename {name},
+//                          device/unpair — written as the link confirmed in the terminal (--from-app); answered sealed
 //   GET <token>/adopt      a new research waits for a tree of the app: its mark, name, until when; transfer: true when
 //                          the tree comes from a browser the app cannot reach strom from; existing: true when it goes
 //                          into a research made before, its tree never came (POST /adopt hands it over)
@@ -1081,6 +1094,7 @@
 import { claudeLoginSeen, type LoginSeen } from "./claudedir.ts";
 import { factIn, factNow, settleVerify, verifyCounts } from "./verify.ts";
 import { settleNameStatus } from "./namestatusfix.ts";
+import { appDecidesHere } from "./stromapp.ts";
 import { browserState, treeBrowserArchives } from "./browserhelp.ts";
 import { browserFix, hideBrowserFix } from "./browserfix.ts";
 import { opsLogsOf } from "./opslog.ts";
@@ -1211,6 +1225,7 @@ import { handoffsNow } from "./handoffs.ts";
 import { autoTidy } from "./tidy.ts";
 import { askPhoneOn, endPhoneLater, pairCode, pairUrl, phoneConfig, phoneProbe, phoneRunning, phoneState, phoneSummary, phoneTestPortRefused, phoneTestYesHint, removePhone, restorePhone, revivePhone, stopPhone, type PairedPhone } from "./phone.ts";
 import { qrSvg } from "./qr.ts";
+import { hereRoutes } from "./live-here.ts";
 import { clientOfDevice, deviceEvents, deviceName, devicePairCode, devicePairNow, devicePairShown, devicePairUrl, deviceRows, devicesList, devicesOn, hostOf, removeDevice, renameDevice, restoreDevice, type Device, type DeviceRow } from "./devices.ts";
 import { deviceAppState, ensureDeviceApp, noteDeviceAppSource, deviceAppVersionKnown, noteDeviceAppVersion } from "./deviceapp.ts";
 import { localName } from "./device-gateway.ts";
@@ -2409,7 +2424,7 @@ const MEDIA_REF_UNKNOWN = "sync.media-ref-unknown";
 /** How many hashes POST /media/known takes at once. */
 export const MEDIA_KNOWN_MAX = 5000;
 
-export const BRIDGE_FEATURES = ["sync.again", "sync.undoneSince", "sync.takenBack", "sync.conflictEdit", "sync.since", "sync.ids", "family.noCouple", "family.alone", "adopt.transfer", "adopt.empty", "material.list", "person.titles", "media.codes", "hypothesis.links", "status.recent", "spend.readers", "hypothesis.intree", "archive.permission", "task.check", "waiting.groups", "waiting.sent", "waiting.note", "batch.kept", "live.end", "whats.new", "terminal.choice", "person.marriedSurname", "phone", "read.now", "read.sync", "excerpt.get", "log.sources", "material.assign", "material.thumb", "seal.foreign", "tree.state", "disk.full", "tree.notDownloaded", "sync.removed", "tree.kind", "experiments", "experiments.off", "experiments.link", "experiments.split", "history.events", "history.hide", "experiments.pace", "history.first", "history.regions", "history.hide.all", "history.skip", "history.map", "history.delete", "history.delete.restore", "stories.history", "history.place", "surnames.suggest", "surnames.read", "lineage.read", "duplicates.judge", "quality.dismiss", "quality.read", "person.primary", "fixes.list", "fixes.towns", "history.back", "places.identify", "places.answer", "places.undo", "tasks.offLine", "status.busy", "history.kinds", "history.align", "places.nameKinds", "directions.edit", "directions.order", "directions.found", "directions.people", "directions.places", "offLine.branches", "queue.own", "story.sources", "queue.page", "status.parts", "waiting.answer", "browser.state", "working.place", "working.family", "working.helps", "hypotheses.decide", "sources.confirm", "read.sourceTask", "read.sourceTask.unsure", "read.choose", "read.choices.now", "read.source", "read.sourceEntry", "read.blindText", "read.kinds", "read.variantKind", "read.readerState", "live.idle", "live.stop", "live.start", "sources.proposal", "sources.proposal.undo", "origin", "origin.ids", "origin.import", "verify", "verify.bulk", "facts.confirm", "verify.stop", "verify.seen", "ged.stale", "facts.confirm.value", "ged.etag", "ged.imagesByHash", "hypothesis.decide.link", "hypotheses.accept.link", "sources.fields", "sources.split", "queue.search", "queue.next", "work.link", "run.tasks", "queue.kind", "work.tasks", "verify.tryFirst", "event.share", "citations.order", "sync.notWritten.codes", "citations.main", "citations.remove", "books", "media.app", "material.links", "material.edit", "material.uses", "material.sort", "tasks.audit", "handoffs", "material.sourceOf", "material.left", "material.sameAs", "material.accepted", "material.decided", "material.sortRun", "material.delete", "inbox.aside", "source.retract", "material.trees", "census", "house", "house.material", "house.confirm", "house.import", "house.auto", "house.request", "house.chat", "house.look", "house.story", "house.located", "house.lookKnown", "house.storyState", "agent.login", "name-status", "task.holds", "archive.holds", "media.queued", "media.known", "intake.auto", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sync.mediaRef", "person.contact", "person.marriageOrder", "media.list", "media.list.source", "waiting.gain", "sort.confirm", "working.saving", "waiting.retry", "sort.confirm.app", "run.confirm", "finds", "finds.person", "glance", "people.search", "waiting.import", "waiting.sentDay", "waiting.persons", "material.houses", "health", "health.ai", "audit.decide", "diary", "diary.range", "diary.search", "log.since", "diary.houses", "working.sessionSince", "queue.state", "run.finish", "browser.fix", "books.whole", "books.fix", "inbox.zip", "ask", "find", "history.tasks", "history.plan", "history.drop.keep", "history.delete.bulk", "history.hide.bulk", "experiments.historyMode", "experiments.historyPlaces.on", "history.place.direct", "task.instruction", "task.undo", "app.records", "quality.house"] as const;
+export const BRIDGE_FEATURES = ["sync.again", "sync.undoneSince", "sync.takenBack", "sync.conflictEdit", "sync.since", "sync.ids", "family.noCouple", "family.alone", "adopt.transfer", "adopt.empty", "material.list", "person.titles", "media.codes", "hypothesis.links", "status.recent", "spend.readers", "hypothesis.intree", "archive.permission", "task.check", "waiting.groups", "waiting.sent", "waiting.note", "batch.kept", "live.end", "whats.new", "terminal.choice", "person.marriedSurname", "phone", "read.now", "read.sync", "excerpt.get", "log.sources", "material.assign", "material.thumb", "seal.foreign", "tree.state", "disk.full", "tree.notDownloaded", "sync.removed", "tree.kind", "experiments", "experiments.off", "experiments.link", "experiments.split", "history.events", "history.hide", "experiments.pace", "history.first", "history.regions", "history.hide.all", "history.skip", "history.map", "history.delete", "history.delete.restore", "stories.history", "history.place", "surnames.suggest", "surnames.read", "lineage.read", "duplicates.judge", "quality.dismiss", "quality.read", "person.primary", "fixes.list", "fixes.towns", "history.back", "places.identify", "places.answer", "places.undo", "tasks.offLine", "status.busy", "history.kinds", "history.align", "places.nameKinds", "directions.edit", "directions.order", "directions.found", "directions.people", "directions.places", "offLine.branches", "queue.own", "story.sources", "queue.page", "status.parts", "waiting.answer", "browser.state", "working.place", "working.family", "working.helps", "hypotheses.decide", "sources.confirm", "read.sourceTask", "read.sourceTask.unsure", "read.choose", "read.choices.now", "read.source", "read.sourceEntry", "read.blindText", "read.kinds", "read.variantKind", "read.readerState", "live.idle", "live.stop", "live.start", "sources.proposal", "sources.proposal.undo", "origin", "origin.ids", "origin.import", "verify", "verify.bulk", "facts.confirm", "verify.stop", "verify.seen", "ged.stale", "facts.confirm.value", "ged.etag", "ged.imagesByHash", "hypothesis.decide.link", "hypotheses.accept.link", "sources.fields", "sources.split", "queue.search", "queue.next", "work.link", "run.tasks", "queue.kind", "work.tasks", "verify.tryFirst", "event.share", "citations.order", "sync.notWritten.codes", "citations.main", "citations.remove", "books", "media.app", "material.links", "material.edit", "material.uses", "material.sort", "tasks.audit", "handoffs", "material.sourceOf", "material.left", "material.sameAs", "material.accepted", "material.decided", "material.sortRun", "material.delete", "inbox.aside", "source.retract", "material.trees", "census", "house", "house.material", "house.confirm", "house.import", "house.auto", "house.request", "house.chat", "house.look", "house.story", "house.located", "house.lookKnown", "house.storyState", "agent.login", "name-status", "task.holds", "archive.holds", "media.queued", "media.known", "intake.auto", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sync.mediaRef", "person.contact", "person.marriageOrder", "media.list", "media.list.source", "waiting.gain", "sort.confirm", "working.saving", "waiting.retry", "sort.confirm.app", "run.confirm", "finds", "finds.person", "glance", "people.search", "waiting.import", "waiting.sentDay", "waiting.persons", "material.houses", "health", "health.ai", "audit.decide", "diary", "diary.range", "diary.search", "log.since", "diary.houses", "working.sessionSince", "queue.state", "run.finish", "browser.fix", "books.whole", "books.fix", "inbox.zip", "ask", "find", "history.tasks", "history.plan", "history.drop.keep", "history.delete.bulk", "history.hide.bulk", "experiments.historyMode", "experiments.historyPlaces.on", "history.place.direct", "task.instruction", "task.undo", "app.records", "quality.house", "decide.here", "decide.parents", "decide.person", "decide.note", "decide.bulk", "decide.by", "hypothesis.stays", "hypothesis.wrote"] as const;
 
 /**
  * What only a research with its agent here does (accepts.read: none in an archive, nor where it waits for its agent);
@@ -3915,6 +3930,7 @@ export function status(root: string, env: Env, version?: string, seen?: Readings
       houseStories: appShowsHouseStory(settings, version),
       // the hypotheses, for an app that decides one by a pick (spec 074 V13): as the menu's What waits has them
       ...(appDecidesHypotheses(settings, version) ? { hypothesesApp: { open: settings.hypothesesDecide(tree.config) === "person" } } : {}),
+      ...(appDecidesHere(settings, version) ? { conflictsApp: true as const } : {}),
       scopes: all,
       // how each wait is written, checked (feature tasks.audit, spec 109 U2): `audit` on an item whose wait is not as
       // strom needs it — part of the item, so of the part's rev too
@@ -4964,6 +4980,21 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     return { ...said(lang, "ui.error.tree.not-downloaded", { n: String(files.length), first: files[0]! }), notDownloaded: files.length };
   };
 
+  // the Strom app paired on this computer (spec 174 U3): its pairing, its decisions sealed, the person's list of them —
+  // a decision held as any write of the app's (personWriting), its window of the code closed as the bridge ends
+  const here = hereRoutes({
+    root,
+    env,
+    note: (text) => noteLive(root, text),
+    track,
+    head: headHere,
+    busy: () => writing ?? (adopting ? "adopting" : personWriting),
+    hold: (what) => {
+      personWriting = what;
+    },
+  });
+  process.once("exit", () => here.stop());
+
   const answer = (req: http.IncomingMessage, res: http.ServerResponse) => {
     const [, t, what, sub, act, rest, tail, past] = (req.url ?? "").split("?")[0]!.split("/");
     // the app asking now and then (?poll=1) or by itself what is new keeps no bridge running; anything else does
@@ -4992,8 +5023,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     }
     if (req.method === "OPTIONS") {
       if (origin) {
-        // (DELETE: a device of the home network taken off, while their gateway is on)
-        res.setHeader("Access-Control-Allow-Methods", devicesOn(env) ? "GET, POST, PUT, DELETE" : "GET, POST, PUT");
+        // (DELETE: a device of the home network taken off, while their gateway is on; the Strom app paired here unpaired)
+        res.setHeader("Access-Control-Allow-Methods", devicesOn(env) || what === "device" ? "GET, POST, PUT, DELETE" : "GET, POST, PUT");
         res.setHeader("Access-Control-Allow-Headers", String(req.headers["access-control-request-headers"] ?? ""));
         if (req.headers["access-control-request-private-network"]) res.setHeader("Access-Control-Allow-Private-Network", "true");
         // the app asks every minute: its browser asks first only every ten
@@ -5058,6 +5089,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       writeFor(req, res, origin, conflictKeep());
       return;
     }
+    // the Strom app paired here: its pairing, its sealed requests (a decision of the person's own), the list of them
+    if (t === token && what === "device" && here.answer(req, res, origin, sub, act, rest)) return;
     if (req.method === "POST" && t === token && what === "conflict" && sub && !act) {
       // the bridge cannot tell the app from an agent on this computer (the secret is in the research's folder, an Origin
       // is a header any program sets): a conflict is the person's to decide, in the terminal its link opens — refused
@@ -5066,7 +5099,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       const id = decoded(sub).slice(0, 32);
       res
         .writeHead(403, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" })
-        .end(JSON.stringify(refusal(`a conflict is decided in the terminal, through the link strom-research://conflict?…&id=${id}&do=decide — not through the bridge`, "decide.link", { id })));
+        .end(JSON.stringify(here.decideLink(id)));
       return;
     }
     if (req.method === "POST" && t === token && what === "waiting" && sub && !act) {

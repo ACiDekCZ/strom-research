@@ -7,14 +7,14 @@ The changes of each version in short. The full notes and the install lines are o
 
 ## 1.42.0
 
-*In preparation: the betas up to 1.42.0-beta.4. The section is complete with the release.*
+*In preparation: the betas up to 1.42.0-beta.5. The section is complete with the release.*
 
 - **Houses from the Strom app:** `strom intake` of the Strom app's family tree (GEDCOM or JSON) takes over the houses
   given to people there as the person's own entries; `strom sync` keeps them and gives them back — with houses joined
   into one and houses told apart, the person's point on the map and a location hidden. A renumbering to a house told
   apart is not proposed again. The new details of a house reach the Strom app only from its version that reads them;
   until then the file for the app carries the houses as before.
-- **Two windows of the app:** `strom sync` weighs what the app says of a house against the copy it was given: a window
+  With two windows of the app, `strom sync` weighs what the app says of a house against the copy it was given: a window
   that changed nothing of a house never sets back what the person changed in another one. `strom house show` says who
   named the house (the person, an import), the houses joined with it and those told apart.
 - **History planned by the person:** `strom history plan` puts the history of a region, its years not looked through or
@@ -28,6 +28,10 @@ The changes of each version in short. The full notes and the install lines are o
 - **iCloud's Documents on a Mac:** a research in Documents kept by iCloud, its files only online, no longer keeps strom
   waiting in silence: a slow git is said after a few seconds and a git that only reads is stopped after two minutes,
   `strom doctor` says the folder is kept by iCloud, and the setup suggests a folder outside it.
+  An archive's limit used up for more than a quarter of an hour no longer stops the research either: `strom fetch`
+  says at once the ready command that fetches the images in the background, and the agent works on meanwhile.
+  Nothing waits for those images meanwhile, and `strom run` takes the task up again once they came.
+  A search of the archive's catalogue in a session no longer waits for its limit either.
 - **A task given in own words:** an instruction such as "process these files, add the people to the tree", with the
   files of the material it is about, from the Strom app or `strom task add "…" --instruction --material I…`. It goes
   right after the task at work, the agent works it only adding (nothing of the research is rewritten or taken off), and
@@ -39,6 +43,12 @@ The changes of each version in short. The full notes and the install lines are o
 - **Medium reasoning effort recommended:** the setup and `strom config` suggest `medium` first, for reading the sources
   too: in a test it read old handwriting as well as `high`, for about three quarters of the cost and two thirds of the
   time. An effort already kept stays as it is.
+- **Deciding in the Strom app on this computer:** the app can be paired with the research by a code that a window of the
+  system shows; then it decides a conflict of the person's edit by side (also of a child's parents and of a person
+  taken off), a hypothesis and several of them at once, each with its reason, without a terminal — written as
+  `strom conflict resolve` and `strom hypothesis decide` write them. What was decided meanwhile elsewhere is said, with
+  who decided it and when; a program with the bridge's address and no pairing decides nothing. `strom phone list` shows
+  the pairing and `strom phone remove dv_…` takes it back. It works from the Strom app's version that pairs so.
 
 ## 1.41.0
 

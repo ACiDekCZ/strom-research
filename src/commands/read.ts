@@ -38,7 +38,9 @@ import { claimStem, leaveReaderRoom, noReaderFor, readerAgent, readerAuthSaid, r
 import { ui } from "../cli/ui.ts";
 import { claudeLoginCommand } from "../core/claudedir.ts";
 import { noReaderHere, refusedBySandbox } from "../core/sandbox.ts";
-import { activeFetches } from "../core/fetching.ts";
+import { activeFetches, isRunWorker, lateImages } from "../core/fetching.ts";
+import { clockUp } from "../core/net.ts";
+import { EXIT, StromError } from "../core/errors.ts";
 import { finishOf } from "../core/clock.ts";
 import { VERSION } from "../core/tree.ts";
 
@@ -176,6 +178,23 @@ const FETCH_LOOK_MS = 1000;
 /** How often strom read --until-found looks into the reports of the readers at work for a find. */
 const FIND_LOOK_MS = 1000;
 
+/** Images that come only after the archive's limit, said for the agent: when, and what meanwhile — never a wait. */
+function lateSaid(book: string, late: { images: number[]; until: number }, run: boolean): string {
+  return `images ${runs(late.images)} of ${book} come only after ${clockUp(late.until)}: the fetch at work waits for the archive's limit until then (strom fetch --status) — meanwhile other work: what needs nothing more from the archive, or the next task${run ? ` — strom session close --continue --summary "…" --next "…" --reason "…": the run comes back to the task once the fetch ended` : ""}; read them once they are here: strom read ${book} --images ${runsArg(late.images)} …; no sleeping, no waiting for them`;
+}
+
+/** Nothing to read now: the images come only after the archive's limit — exit 7 at once (as strom fetch says "later"). */
+function lateError(book: string, late: { images: number[]; until: number }, run = false): StromError {
+  const said = lateSaid(book, late, run);
+  const cut = said.indexOf(" — meanwhile");
+  return new StromError(`nothing to read now: ${said.slice(0, cut)}`, {
+    exitCode: EXIT.later,
+    hint: said.slice(cut + 3),
+    code: "read.later",
+    details: { retryAt: new Date(Math.ceil(late.until / 60_000) * 60_000).toISOString(), images: late.images, recordset: book },
+  });
+}
+
 register({
   path: ["read"],
   summary: "Browse images with readers: batches of ≤10, each a clean context writing its report — you get the finds, compact",
@@ -195,7 +214,9 @@ register({
     "two halves, overlapping at the gutter — each page sharper (two views: a reader takes fewer images). Otherwise a\n" +
     "spread is read whole. --half both for halves anyway, --whole for one view.\n" +
     "A book strom fetch is fetching now can be read at once: readers begin on the images registered (a batch of\n" +
-    "10 at a time) and the rest is waited for; images the fetch ended before are said exactly, never read.\n" +
+    "10 at a time) and the rest is waited for; images the fetch ended before are said exactly, never read. Images\n" +
+    "that come only after the archive's limit (the fetch waits for it more than 15 min) are never waited for: read\n" +
+    "what is here, the rest said with the time they come after — nothing here yet: exit 7 at once, other work.\n" +
     "--until-found, for ONE particular entry (a baptism, a marriage): once a reader reports a find no more readers begin\n" +
     "(those at work finish); the images read are said exactly and only they are searched (--result partial), never\n" +
     "the whole range. Not for every entry of a place or a surname, nor where a namesake may come after the find.\n" +
@@ -244,6 +265,9 @@ register({
     const froms = new Map<string, ReadFrom>();
     // the images of the book a fetch at work is still to register (core/fetching.ts): read as they come
     let fetching: { book: RecordSet; asked: number[]; coming: number[] } | undefined;
+    // images only a fetch waiting for its archive longer than BACKGROUND_OFFER_MS brings: never waited for (1207 — a
+    // session stood in strom read for images coming after an archive's hourly cap), said with the time they come after
+    let afterLimit: { images: number[]; until: number } | undefined;
     if (args.length === 1 && /^[Bb]\d+$/.test(args[0]!)) {
       const b = requireRecord<RecordSet>(tree, args[0]!, "recordset");
       if (typeof imagesOpt !== "string") throw new UsageError("which images?", { hint: `--images 40-69 (strom media list --recordset ${b.id})` });
@@ -257,7 +281,11 @@ register({
       const nums = [...new Set(all.filter((m) => m.recordset === b.id && !m.part && m.image !== undefined && wanted.has(m.image)).map((m) => m.image!))];
       images = nums.sort((x, y) => x - y).map((n) => findImage(all, b.id, n)!);
       const coming = [...new Set(activeFetches(tree.root, b.id).flatMap((f) => f.images))].filter((n) => wanted.has(n) && !nums.includes(n)).sort((x, y) => x - y);
-      if (coming.length) fetching = { book: b, asked, coming };
+      afterLimit = lateImages(activeFetches(tree.root, b.id), coming);
+      const soon = afterLimit ? coming.filter((n) => !afterLimit!.images.includes(n)) : coming;
+      // nothing here to read and nothing else coming soon: said at once, exit 7 — other work meanwhile, never a wait
+      if (afterLimit && !nums.length && !soon.length) throw lateError(b.id, afterLimit, isRunWorker(ctx.env.STROM_WORKER));
+      if (soon.length) fetching = { book: b, asked, coming: soon };
       // Images only in parts (a half, a detail): readers read whole images. A book with a connector gets them through
       // it (the connector of its images fetched before), never by hand (N0285: "media add" in a run nobody watches).
       const inParts: number[] = [];
@@ -429,7 +457,12 @@ register({
       let ended = false;
       for (;;) {
         const live = activeFetches(tree.root, f.book.id);
-        const stillComing = new Set(live.flatMap((x) => x.images));
+        // a fetch that began to wait for its archive longer than BACKGROUND_OFFER_MS meanwhile: its images not waited
+        // for (said with the time they come after), the others as they come
+        const lateNow = lateImages(live, f.coming.filter((n) => !isPrepared(n)));
+        if (lateNow) afterLimit = { images: [...new Set([...(afterLimit?.images ?? []), ...lateNow.images])].sort((x, y) => x - y), until: Math.min(afterLimit?.until ?? Infinity, lateNow.until) };
+        const isLate = (n: number) => !!afterLimit?.images.includes(n);
+        const stillComing = new Set(live.flatMap((x) => x.images).filter((n) => !isLate(n)));
         const left = f.coming.filter((n) => stillComing.has(n) && !isPrepared(n));
         const registered = live.reduce((n, x) => n + x.registered, 0);
         // what the fetch registered since (once more after it ended): read afresh, prepared as the others
@@ -629,8 +662,10 @@ register({
     const skipped = foundBy !== undefined && !fetching ? groups.slice(results.length).flatMap((g) => g.map((p) => p.image ?? 0)) : [];
     if (skipped.length) prepared.splice(0, prepared.length, ...results.flatMap((r) => r.group));
     // of the images a fetch was to bring, those no reader read: the fetch ended before them, or the session finishes
-    const readNow = new Set(prepared.slice(0, taken).map((p) => p.image));
-    const notRead = fetching ? [...new Set([...fetching.coming, ...prepared.map((p) => p.image ?? 0)])].filter((n) => !readNow.has(n)).sort((x, y) => x - y) : skipped;
+    const readNow = new Set((fetching ? prepared.slice(0, taken) : prepared).map((p) => p.image));
+    // the images that come only after the archive's limit (lateImages): not read, said with the time — never waited for
+    const lateLeft = (afterLimit?.images ?? []).filter((n) => !readNow.has(n));
+    const notRead = fetching ? [...new Set([...fetching.coming, ...prepared.map((p) => p.image ?? 0), ...lateLeft])].filter((n) => !readNow.has(n)).sort((x, y) => x - y) : [...skipped, ...lateLeft].sort((x, y) => x - y);
     const notPrepared = fetching ? notRead.filter((n) => !prepared.some((p) => p.image === n)) : [];
     // registered after the last reader began (no reader takes them once one found it): here, only not read — never
     // said as not fetched, never fetched again
@@ -649,12 +684,13 @@ register({
     const route = fetching ? tree.list<Media>("media").find((m) => m.recordset === fetching!.book.id && !m.retracted && m.fetched)?.fetched : undefined;
     const stillFetched = fetching && unregistered.length ? new Set(activeFetches(tree.root, fetching.book.id).flatMap((f) => f.images)) : new Set<number>();
     const whyNot = (): string => {
-      const comingStill = unregistered.filter((n) => stillFetched.has(n));
-      const ended = unregistered.filter((n) => !stillFetched.has(n));
+      const comingStill = unregistered.filter((n) => stillFetched.has(n) && !lateLeft.includes(n));
+      const ended = unregistered.filter((n) => !stillFetched.has(n) && !lateLeft.includes(n));
       const said = [
         atFind ? `a reader found it, no more began (--until-found)` : undefined,
         registeredSince.length ? `${runs(registeredSince)} registered, not read` : undefined,
         comingStill.length ? `${runs(comingStill)} still being fetched (strom fetch --status)` : undefined,
+        lateLeft.length ? `${runs(lateLeft)} come only after ${clockUp(afterLimit!.until)} (the fetch waits for the archive's limit until then: strom fetch --status — other work meanwhile, no waiting for them)` : undefined,
         ended.length ? `the fetch ended before ${ended.length === notRead.length ? "they came" : `${runs(ended)} came`}${route ? ` (strom fetch ${route.connector} ${route.book} --images ${runsArg(ended)} --recordset ${fetching!.book.id})` : ""}` : undefined,
       ].filter(Boolean);
       return said.length ? said.join("; ") : "the session finishes";
@@ -662,6 +698,8 @@ register({
     const notReadSaid = notRead.length
       ? `NOT read: images ${runs(notRead)} — ${whyNot()}; read them ${atFind ? "if the find proves not to be the one" : "later"}: strom read ${book ?? "B…"} --images ${runsArg(notRead)} …; no negative of them`
       : undefined;
+    // nothing read, and what is not read comes only after the archive's limit: exit 7, as at once
+    if (fetching && !prepared.length && afterLimit && notRead.every((n) => lateLeft.includes(n))) throw lateError(fetching.book.id, { images: lateLeft, until: afterLimit.until }, isRunWorker(ctx.env.STROM_WORKER));
     if (fetching && !prepared.length) throw new UsageError(`no images ${runs(fetching.asked)} of ${fetching.book.id} read: ${notReadSaid ?? "none came"}`, { hint: route ? `strom fetch ${route.connector} ${route.book} --images ${runsArg(fetching.asked)} --recordset ${fetching.book.id}` : `strom media list --recordset ${fetching.book.id}` });
 
     // refused by the sandbox: the reports never begun go, the agent hears what it does instead

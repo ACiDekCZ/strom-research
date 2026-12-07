@@ -13,12 +13,13 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
-import { configDir, type Env } from "./paths.ts";
+import { configDir, testSettings, type Env } from "./paths.ts";
 import { readJsonIfExists, renameRetrying } from "./json.ts";
 import { withLock } from "./lock.ts";
 import { loadUserConfig } from "./config.ts";
 import { oneLineName } from "./text.ts";
 import { notePhone, phoneName } from "./phone.ts";
+import { installation } from "./self.ts";
 
 /** The version of the protocol, in the info of the key and at the head of every AAD. */
 export const DEVICE_PROTOCOL = "strom-device/1";
@@ -51,7 +52,10 @@ export const DEVICE_KINDS: readonly DeviceKind[] = ["phone", "tablet", "computer
  * A device paired (devices.json). `key`: K, base64url — the gateway's alone; never said to the bridge or the app.
  * `address`: the gateway's address the device asks at (http://<ip>:<port>, or http://<name>.local:<port> once moved).
  * `of`: the icon on the home screen of that device (iOS keeps an icon's storage apart: a key of its own) — one row with
- * it, renamed and unpaired with it.
+ * it, renamed and unpaired with it. `here`: the Strom app on this computer, paired with the bridge (127.0.0.1) to decide
+ * what is the person's own (spec 174 U3) — the bridge's alone: the gateway of the home network knows no such device, the
+ * bridge no other; on whatever devices.mode is. `test`: an app here paired by a test's stand-in of the window (hereTest)
+ * — never the app here of a bridge that is no such test.
  */
 export interface Device {
   id: string;
@@ -63,6 +67,8 @@ export interface Device {
   address: string;
   key: string;
   of?: string;
+  here?: true;
+  test?: true;
 }
 
 /** A device as the bridge may say it (devicesList): everything but its key. */
@@ -291,6 +297,8 @@ function readDevices(env: Env): Device[] {
         address: typeof r.address === "string" ? r.address : "",
         key: r.key as string,
         ...(typeof r.of === "string" && DEVICE_ID.test(r.of) && r.of !== r.id ? { of: r.of } : {}),
+        ...(r.here === true ? { here: true as const } : {}),
+        ...(r.here === true && r.test === true ? { test: true as const } : {}),
       },
     ];
   });
@@ -304,15 +312,58 @@ function withDevices<T>(env: Env, fn: (devices: Device[]) => T): T {
   return withLock(file(env, "devices.lock"), { owner: "the devices paired" }, () => fn(readDevices(env)));
 }
 
-/** The devices paired, without their keys (the bridge says these to the Strom app). */
+/** The devices of the home network paired, without their keys (the bridge says these to the Strom app). */
 export function devicesList(env: Env): DeviceShown[] {
-  return readDevices(env).map(({ key: _k, ...d }) => d);
+  return readDevices(env).flatMap(({ key: _k, ...d }) => (d.here ? [] : [d]));
 }
 
-/** The device of this id, with its key (the gateway's alone); none: not paired, or taken off since. */
+/** The Strom app paired on this computer (the bridge's), without their keys. */
+export function hereDevicesList(env: Env): DeviceShown[] {
+  return readDevices(env).flatMap(({ key: _k, ...d }) => (d.here ? [d] : []));
+}
+
+/** The device of the home network of this id, with its key (the gateway's alone); none: not paired, taken off since, or the app on this computer. */
 export function deviceById(env: Env, id: unknown): Device | undefined {
   if (typeof id !== "string" || !DEVICE_ID.test(id)) return undefined;
-  return readDevices(env).find((d) => d.id === id);
+  return readDevices(env).find((d) => d.id === id && !d.here);
+}
+
+/**
+ * A test of pairing the Strom app here (spec 174 U3): the code of the window written to a file (STROM_HERE_TEST_CODE)
+ * and an app paired so heard — only a test of the loopback (STROM_PHONE_TEST=loopback) run from strom's sources, with a
+ * settings folder of its own (testSettings): never an installed strom, never over the person's settings. A program
+ * with the bridge's token that starts a bridge of its own with these variables learns no code, and an app a test paired
+ * is never the app here of a bridge that is no such test.
+ */
+export function hereTest(env: Env): boolean {
+  return env.STROM_PHONE_TEST === "loopback" && testSettings(env) && installation().kind === "source";
+}
+
+/**
+ * The Strom app on this computer of this id, with its key (the bridge's alone); none for a device of the home network,
+ * none for an app a test paired (`test`) where this is no such test (hereTest).
+ */
+export function hereDeviceById(env: Env, id: unknown): Device | undefined {
+  if (typeof id !== "string" || !DEVICE_ID.test(id)) return undefined;
+  return readDevices(env).find((d) => d.id === id && d.here && (!d.test || hereTest(env)));
+}
+
+/**
+ * The Strom app on this computer paired (spec 174 U3): its K (from the secret the bridge gave the app's page and the
+ * code of the system's window the person typed), its name (the app's, else "Strom"). Its own row, kind computer.
+ */
+export function pairHere(env: Env, info: { key: Uint8Array; name?: unknown; test?: boolean }, clock: Clock = Date.now): Device {
+  const at = new Date(clock()).toISOString();
+  const d = withDevices(env, (devices): Device => {
+    let id: string;
+    do id = `dv_${[...crypto.randomBytes(16)].map((b) => "abcdefghijklmnopqrstuvwxyz234567"[b & 31]).join("")}`;
+    while (devices.some((x) => x.id === id));
+    const d: Device = { id, name: deviceName(info.name) || "Strom", kind: "computer", via: "app", pairedAt: at, lastSeenAt: at, address: "", key: b64url(info.key), here: true, ...(info.test ? { test: true as const } : {}) };
+    writeDevices(env, [...devices, d]);
+    return d;
+  });
+  notePhone(env, `the Strom app on this computer paired (${d.id})`);
+  return d;
 }
 
 /**
@@ -482,7 +533,8 @@ export function sawDevice(env: Env, device: Pick<Device, "id" | "lastSeenAt">, c
  * id from the computer (the bridge), none; asked by the icon itself (`fromIcon`), its device's row. An icon whose
  * device is gone is a row of its own.
  */
-function rowOf(devices: Device[], id: string, fromIcon: boolean): { root: Device; members: Device[] } | undefined {
+function rowOf(all: Device[], id: string, fromIcon: boolean, here = false): { root: Device; members: Device[] } | undefined {
+  const devices = all.filter((x) => !!x.here === here);
   const d = devices.find((x) => x.id === id);
   if (!d) return undefined;
   const parent = d.of ? devices.find((x) => x.id === d.of) : undefined;
@@ -495,11 +547,11 @@ function rowOf(devices: Device[], id: string, fromIcon: boolean): { root: Device
  * A device's row renamed (1–NAME_MAX characters, NFC): the device as it is now; none — no such row (an icon's id from
  * the computer, unless `fromIcon`), or no name left.
  */
-export function renameDevice(env: Env, id: string, name: unknown, opts: { fromIcon?: boolean } = {}): DeviceShown | undefined {
+export function renameDevice(env: Env, id: string, name: unknown, opts: { fromIcon?: boolean; here?: boolean } = {}): DeviceShown | undefined {
   const n = deviceName(name);
   if (!n) return undefined;
   return withDevices(env, (devices) => {
-    const row = rowOf(devices, id, !!opts.fromIcon);
+    const row = rowOf(devices, id, !!opts.fromIcon, !!opts.here);
     if (!row) return undefined;
     const ids = new Set(row.members.map((m) => m.id));
     const renamed = devices.map((d) => (ids.has(d.id) ? { ...d, name: n } : d));
@@ -514,9 +566,9 @@ export function renameDevice(env: Env, id: string, name: unknown, opts: { fromIc
  * (unpaired) — what was taken (the device first), to be put back in a moment. None: no such row (an icon's id from the
  * computer, unless `fromIcon`).
  */
-export function removeDevice(env: Env, id: string, opts: { fromIcon?: boolean } = {}): Device[] | undefined {
+export function removeDevice(env: Env, id: string, opts: { fromIcon?: boolean; here?: boolean } = {}): Device[] | undefined {
   const gone = withDevices(env, (devices) => {
-    const row = rowOf(devices, id, !!opts.fromIcon);
+    const row = rowOf(devices, id, !!opts.fromIcon, !!opts.here);
     if (!row) return undefined;
     const ids = new Set(row.members.map((m) => m.id));
     writeDevices(env, devices.filter((x) => !ids.has(x.id)));

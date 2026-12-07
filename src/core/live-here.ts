@@ -1,0 +1,278 @@
+// The bridge's part of the Strom app paired on this computer (spec 174 U3, V1 A): the pairing (POST <token>/device/here,
+// POST <token>/device/here/pair), the app's sealed requests (POST <token>/device/x — a decision of a conflict or a
+// hypothesis, several at once, the app's name, its unpairing) and the person's list of them (GET <token>/device/here,
+// DELETE <token>/device/here/<id>). A plain POST <token>/conflict/<X> stays refused (decide.link): the token and an
+// Origin are what any program here may say — the key of a pairing the person confirmed by the code of a window is not.
+
+import os from "node:os";
+import http from "node:http";
+import type { Env } from "./paths.ts";
+import { Tree } from "./tree.ts";
+import { ui } from "../cli/ui.ts";
+import { forApp, refusal, stromBy, type Receiver } from "./receive.ts";
+import { spawnRun } from "./warmwriter.ts";
+import {
+  hereDeviceById,
+  hereDevicesList,
+  keyOf,
+  NonceMemory,
+  openRequest,
+  pairHere,
+  parseRequestEnvelope,
+  removeDevice,
+  renameDevice,
+  responseOf,
+  sawDevice,
+  sealPair,
+  sealResponse,
+  wantsIdentity,
+  deviceName,
+  type DeviceRequest,
+} from "./devices.ts";
+import { HerePairing, HERE_TRIES } from "./herepair.ts";
+import { decideBulk, decideOne, type DecideAnswer, type DecideDefaults } from "./decide.ts";
+import type { ChildProcess } from "node:child_process";
+
+/** The most an envelope of the app here may be (a bulk of DECIDE_BULK_MAX decisions with their reasons, sealed). */
+const HERE_BODY_MAX = 256 * 1024;
+/** The most a pairing's body may be. */
+const PAIR_BODY_MAX = 4096;
+
+/** What the bridge lends: its tree, its busy writes, its log, its children, its head. */
+export interface HereBridge {
+  root: string;
+  env: Env;
+  note: (text: string) => void;
+  track: (child: ChildProcess) => void;
+  head: () => string;
+  /** Another write of the app's, a send or an adoption being written: why (none: free). */
+  busy: () => string | undefined;
+  /** The write of a decision held (a name) or let go (undefined): nothing else of the app's written meanwhile. */
+  hold: (what: string | undefined) => void;
+}
+
+type Json = Record<string, unknown>;
+
+function send(res: http.ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}): void {
+  if (!res.headersSent) res.writeHead(status, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...headers }).end(JSON.stringify(body));
+}
+
+function readBody(req: http.IncomingMessage, max: number, done: (text: string | "large") => void): void {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  let over = false;
+  req.on("data", (c: Buffer) => {
+    size += c.length;
+    if (size > max) over = true;
+    else chunks.push(c);
+  });
+  req.on("end", () => done(over ? "large" : Buffer.concat(chunks).toString("utf8")));
+}
+
+function parse(text: string): unknown {
+  try {
+    return text.trim() ? JSON.parse(text) : {};
+  } catch {
+    return undefined;
+  }
+}
+
+/** The bridge's routes of the app here: `answer` takes a request of them (true) or leaves it (false). */
+export function hereRoutes(b: HereBridge): { answer: (req: http.IncomingMessage, res: http.ServerResponse, origin: string | undefined, sub: string | undefined, act: string | undefined, rest: string | undefined) => boolean; decideLink: (id: string) => Json; stop: () => void } {
+  const pairing = new HerePairing(b.env);
+  const nonces = new NonceMemory();
+  const tree = () => Tree.open(b.root, b.env);
+  const lang = () => {
+    try {
+      return tree().lang;
+    } catch {
+      return "en";
+    }
+  };
+  /** A refusal in the research's language (error and text alike) with its code. */
+  const said = (key: Parameters<typeof ui>[1], code: string, values: Record<string, string> = {}, extra: Json = {}): Json => {
+    const text = ui(lang(), key, values);
+    return { error: text, code, text, ...(Object.keys(values).length ? { params: values } : {}), ...extra };
+  };
+
+  // ——— the pairing ———
+
+  const start = (req: http.IncomingMessage, res: http.ServerResponse) =>
+    readBody(req, PAIR_BODY_MAX, (text) => {
+      const body = text === "large" ? undefined : parse(text);
+      if (!body || typeof body !== "object" || Array.isArray(body)) return send(res, 400, refusal('the body: {"name"?: "…"}', "device.body"));
+      const name = deviceName((body as Json).name) || undefined;
+      const t = tree();
+      const got = pairing.start({ title: ui(t.lang, "ui.here.window.title"), message: (code) => ui(t.lang, "ui.here.window.message", { name: t.config.name ?? "", code }), ok: ui(t.lang, "ui.here.window.ok") }, name);
+      if (!got.ok) {
+        b.note(got.code === "pair.asking" ? "the Strom app here asked to pair while a pairing waits: refused" : "the Strom app here asked to pair: no window of the system to show its code");
+        return send(res, got.status, said(got.code === "pair.asking" ? "ui.here.refused.asking" : "ui.here.refused.noWindow", got.code));
+      }
+      b.note("the Strom app here asked to pair: its code shown in a window of the system");
+      send(res, 200, { pairId: got.pairId, secret: got.secret, expiresAt: got.expiresAt, tries: HERE_TRIES });
+    });
+
+  const finish = (req: http.IncomingMessage, res: http.ServerResponse) =>
+    readBody(req, PAIR_BODY_MAX, (text) => {
+      const body = text === "large" ? undefined : parse(text);
+      if (!body || typeof body !== "object" || Array.isArray(body)) return send(res, 400, refusal('the body: {"pairId", "proof", "code", "name"?}', "device.body"));
+      const r = body as Json;
+      const got = pairing.finish({ pairId: r.pairId, proof: r.proof, code: r.code });
+      if (!got.ok) {
+        if (got.code === "pair.code") return send(res, 403, said("ui.here.refused.code", "pair.code", { left: String(got.left ?? 0) }, { left: got.left ?? 0 }));
+        if (got.code === "device.bad") return send(res, 403, { code: "device.bad" });
+        b.note("a pairing of the Strom app here ended: its code expired or typed wrong too often");
+        return send(res, 410, said("ui.here.refused.expired", "pair.expired"));
+      }
+      const device = pairHere(b.env, { key: got.key, name: deviceName(r.name) || got.name, ...(got.test ? { test: true } : {}) });
+      b.note(`the Strom app here paired (${device.id})`);
+      const answer = { device: { id: device.id, name: device.name, kind: device.kind }, computer: { name: os.hostname() }, trees: [] };
+      send(res, 200, sealPair(got.key, String(r.pairId), answer));
+    });
+
+  // ——— the app's sealed requests ———
+
+  /** The reason the app gave none of: the words of the link (the terminal's, the same command). */
+  const defaults = (): DecideDefaults => {
+    const l = lang();
+    return {
+      conflict: (why) => ui(l, "ui.link.conflict.by", { why: why ?? ui(l, "ui.link.conflict.inApp") }),
+      hypothesis: (how) => (how.abandon ? ui(l, "ui.link.hypothesis.abandon.default") : ui(l, how.again ? "ui.link.hypothesis.repick.default" : "ui.link.hypothesis.pick.default", { variant: how.variant ?? "" })),
+    };
+  };
+
+  /** A strom of the person's for the app (no device named: the app on this computer), its answer as stromBy says it. */
+  const runner = (): ((argv: string[], reply: (status: number, said: Json) => void) => void) => {
+    const run = spawnRun(b.root, forApp(b.env, b.root), b.track);
+    const receiver: Receiver = { root: b.root, env: b.env, note: b.note, track: b.track, head: b.head, safely: (_q, _s, fn) => fn(), run };
+    return (argv, reply) => stromBy(receiver, argv, reply);
+  };
+
+  /** A decision (or several) written while nothing else of the app's writes; busy: 503 as any write of the app's. */
+  const writing = async (what: string, fn: () => Promise<DecideAnswer>): Promise<DecideAnswer> => {
+    const why = b.busy();
+    if (why) return [503, said("ui.here.refused.busy", "research.busy", {}, { retry: 5 }), { "Retry-After": "5" }];
+    b.hold(what);
+    try {
+      return await fn();
+    } finally {
+      b.hold(undefined);
+    }
+  };
+
+  const action = (r: DeviceRequest, deviceId: string): DecideAnswer | Promise<DecideAnswer> => {
+    const [first, ...rest] = r.p.split("/");
+    const parts = first === "device" ? rest : [];
+    const unknown: DecideAnswer = [404, refusal("no such action of the app here", "device.unknown-action", { action: r.p.slice(0, 80) })];
+    if (r.m !== "POST" || !parts.length) return unknown;
+    let body: unknown = {};
+    if (r.b !== undefined) body = r.b;
+    else if (r.b64 !== undefined) body = parse(Buffer.from(r.b64, "base64url").toString("utf8"));
+    if (!body || typeof body !== "object" || Array.isArray(body)) return [400, refusal("the body: a JSON object", "device.body")];
+    const json = body as Json;
+    const [what, raw, ...more] = parts;
+    if (what === "rename" && !raw) {
+      const name = deviceName(json.name);
+      if (!name) return [400, said("ui.here.refused.name", "device.name")];
+      const renamed = renameDevice(b.env, deviceId, name, { here: true });
+      if (!renamed) return [401, { code: "device.unpaired" }];
+      b.note(`the Strom app here (${deviceId}) renamed`);
+      return [200, { device: { id: renamed.id, name: renamed.name, kind: renamed.kind } }];
+    }
+    if (what === "unpair" && !raw) {
+      removeDevice(b.env, deviceId, { here: true });
+      nonces.forget(deviceId);
+      b.note(`the Strom app here (${deviceId}) unpaired itself`);
+      return [200, { unpaired: true }];
+    }
+    if (what === "decide" && !raw) return writing("decide", () => decideBulk(tree, runner(), json, defaults(), b.head));
+    if ((what === "conflict" || what === "hypothesis") && raw && !more.length) {
+      const kind = what === "conflict" ? "X" : "H";
+      const m = new RegExp(`^${kind}(\\d{1,9})$`, "iu").exec(raw);
+      if (!m) return [400, refusal(`the path names a record by its ID: ${kind}0001`, "device.id", { id: raw.slice(0, 40) })];
+      const id = `${kind}${m[1]!.padStart(4, "0")}`;
+      return writing(`decide ${id}`, () => decideOne(tree, runner(), kind, id, json, defaults()));
+    }
+    return unknown;
+  };
+
+  const sealed = (req: http.IncomingMessage, res: http.ServerResponse) =>
+    readBody(req, HERE_BODY_MAX, (text) => {
+      if (text === "large") return send(res, 413, { code: "device.large" });
+      const envelope = parseRequestEnvelope(parse(text));
+      if (!envelope) return send(res, 400, { code: "device.bad" });
+      // only the app paired here: a device of the home network is no device of the bridge's
+      const device = hereDeviceById(b.env, envelope.d);
+      if (!device) {
+        nonces.forget(envelope.d);
+        return send(res, 401, { code: "device.unpaired" });
+      }
+      const key = keyOf(device);
+      const r = openRequest(key, envelope);
+      if (!r) return send(res, 400, { code: "device.bad" });
+      const fresh = nonces.check(device.id, envelope.t, envelope.n, Date.now());
+      if (!fresh.ok) return send(res, 409, { code: "device.clock", now: fresh.now, replay: fresh.replay });
+      sawDevice(b.env, device);
+      const identity = wantsIdentity(r);
+      const reply = ([status, body, headers]: DecideAnswer) => send(res, 200, sealResponse(key, device.id, envelope.n, responseOf(status, { "Content-Type": "application/json; charset=utf-8", ...(headers ?? {}) }, Buffer.from(JSON.stringify(body)), { identity })));
+      const got = action(r, device.id);
+      if (Array.isArray(got)) return reply(got);
+      got.then(reply, (e: unknown) => {
+        b.note(`a request of the Strom app here failed: ${(e as Error).message}`);
+        reply([500, said("ui.here.refused.failed", "device.failed")]);
+      });
+    });
+
+  // ——— the person's list ———
+
+  const list = () => ({ devices: hereDevicesList(b.env).map((d) => ({ id: d.id, name: d.name, kind: d.kind, pairedAt: d.pairedAt, lastSeenAt: d.lastSeenAt })), asking: pairing.asking() });
+
+  const answer = (req: http.IncomingMessage, res: http.ServerResponse, origin: string | undefined, sub: string | undefined, act: string | undefined, rest: string | undefined): boolean => {
+    if (sub === "x" && !act && req.method === "POST") {
+      // sealed: its key is what it is, whatever its Origin says (the gateway's envelopes, the same)
+      sealed(req, res);
+      return true;
+    }
+    if (sub !== "here") return false;
+    if (req.method === "GET" && !act) {
+      req.resume();
+      send(res, 200, list());
+      return true;
+    }
+    // what pairs or unpairs: the app's pages alone (as any write of the app's)
+    if (!origin) {
+      req.resume();
+      send(res, 403, said("ui.here.refused.appOnly", "app.only"));
+      return true;
+    }
+    if (req.method === "POST" && !act) {
+      start(req, res);
+      return true;
+    }
+    if (req.method === "POST" && act === "pair" && !rest) {
+      finish(req, res);
+      return true;
+    }
+    if (req.method === "DELETE" && act && !rest) {
+      req.resume();
+      const gone = removeDevice(b.env, decodeURIComponent(act), { here: true });
+      if (!gone) {
+        send(res, 404, said("ui.here.refused.unknown", "device.unknown", { id: act.slice(0, 40) }));
+        return true;
+      }
+      nonces.forget(gone[0]!.id);
+      b.note(`the Strom app here (${gone[0]!.id}) unpaired`);
+      send(res, 200, list());
+      return true;
+    }
+    return false;
+  };
+
+  /**
+   * A plain decision of a conflict through the bridge refused (decide.link): the error the agent's (English, what to do
+   * instead), the text the person's (the research's language) — the app shows it.
+   */
+  const decideLink = (id: string): Json => ({ ...refusal(`a conflict is decided in the terminal, through the link strom-research://conflict?…&id=${id}&do=decide — or by the Strom app paired here (POST device/here, then device/x) — not through the bridge`, "decide.link", { id }), text: ui(lang(), "ui.here.refused.link", { id }), pair: "device/here" });
+
+  return { answer, decideLink, stop: () => pairing.drop() };
+}

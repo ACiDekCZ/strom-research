@@ -68,6 +68,7 @@ import { stromLauncher, unpinShim, writeShim } from "../core/self.ts";
 import { phrase } from "../core/phrases.ts";
 import { permissionWait } from "../core/archivewait.ts";
 import { markPaused, runAlive, runsAtWork } from "../core/workers.ts";
+import { activeFetches, type ActiveFetch } from "../core/fetching.ts";
 import { askRunStop, recordEnded, recordRunEnd, RUN_ID, runEndOf, runStateWriter, runStopAsked, type RunStop } from "../core/runstate.ts";
 import { enterRun, lineRunFilter, runsWithoutLines } from "../core/linerun.ts";
 import { DEFAULT_RUN_PARALLEL } from "../core/config.ts";
@@ -892,6 +893,8 @@ const RUN_GONE = "the run stopped before the session ended (interrupted, or the 
 
 /** The last sessions on a task that ended without a single research write, newest first. */
 function idleSessions(tree: Tree, taskId: string): number {
+  // the sessions whose fetch in the background is at work: their images come — nothing recorded yet is no failure (1207)
+  const fetching = new Set(activeFetches(tree.root).filter((f) => f.background && f.session).map((f) => f.session!));
   const sessions = tree
     .list<Session>("session")
     .filter((x) => x.task === taskId && x.state !== "open")
@@ -905,6 +908,8 @@ function idleSessions(tree: Tree, taskId: string): number {
     if ((x.metrics?.stromDenied ?? 0) > 0) continue;
     // cut off by the plan's limit: no failure of the agent (a run under a gate waits for it, K036)
     if (x.metrics?.limit) continue;
+    // it started a fetch in the background that is at work: its images still come (an archive's limit, 1207)
+    if (fetching.has(x.id)) continue;
     n++;
   }
   return n;
@@ -994,6 +999,9 @@ register(
     "get 5 minutes more to write down what they found and close (an unfinished task goes back to the queue); a task\n" +
     "that comes back twice in a row with nothing recorded is parked, and one strom was refused in (the agent's sandbox or\n" +
     "permissions) three sessions in a row — one such at a time, until a session records something; else the run stops.\n" +
+    "A task whose session started a fetch in the background (strom fetch --background: an archive's limit) is left\n" +
+    "while it fetches: the run works on other tasks, or waits for it when nothing else is left, then takes the task up\n" +
+    "again — after the sessions asked too (3 times at most); such a session is not one with nothing recorded.\n" +
     "--tasks <n> ends after n tasks settled — done, waiting for the user, parked or dropped after their session (a task\n" +
     "parked by the run as stuck too); a task given back to the queue (--continue, the time limit, an interruption) does\n" +
     "not count; at most 2×n sessions (then it stops: sessions). The gate is asked once, as with --max.\n" +
@@ -1292,6 +1300,42 @@ register(
         stopCode = "auth";
         stopValues = { command: claudeLoginCommand(runEnv) };
       }
+      // The fetches in the background this run's sessions started (of one task: `of`), at work now: the run never ends
+      // while one is at work and nothing else is left, nor takes their task up before it ended — it waits for it (an
+      // archive's limit: the images come after it), then the task again (1207: a run of one session ended at once,
+      // its fetch stopped with nothing, the task parked).
+      const ownFetches = (of?: string): ActiveFetch[] => activeFetches(root).filter((f) => f.background && f.worker === worker && f.task && (of === undefined || f.task === of));
+      // the task taken up again next, its fetch ended (or ending): FETCH_RESUMES_MAX at most beyond the sessions asked
+      let resume: string | undefined;
+      let resumes = 0;
+      /** Wait for the fetches (`of` a task, else any of this run's) to end: false when the run stops meanwhile (stopCode set). */
+      const waitFetches = async (of?: string): Promise<boolean> => {
+        const now = ownFetches(of);
+        if (!now.length) return true;
+        const until_ = Math.max(0, ...now.map((f) => f.waitUntil ?? 0));
+        const f = now[0]!;
+        const values = { task: f.task ?? "", book: f.recordset, n: f.registered, of: f.images.length, at: until_ > Date.now() ? ui(lang, "ui.run.fetch.until", { at: clockUp(until_) }) : "" };
+        out(ui(lang, "ui.run.fetch.wait", values));
+        // the fetch needs the network: the computer stays awake (keepAwake as at work)
+        if (until_ > Date.now()) markPaused(root, worker, { until: new Date(until_).toISOString(), reason: ui(lang, "ui.run.fetch.why", values) });
+        try {
+          while (ownFetches(of).length) {
+            lookStop();
+            if (stop.signal.aborted || finishing || stopAsked) {
+              stopCode = "user";
+              return false;
+            }
+            if (until && Date.now() > until) {
+              stopCode = "time";
+              return false;
+            }
+            await pause(FETCH_POLL_MS, stopWaits);
+          }
+        } finally {
+          markPaused(root, worker, undefined);
+        }
+        return true;
+      };
       for (let i = 0; i < (loggedOut ? 0 : max); i++) {
         lookStop();
         releaseTurn();
@@ -1350,13 +1394,18 @@ register(
         // the lines other runs hold (spec 126): a run of a line takes its line's work and shared work no run's line is;
         // a run of the whole queue leaves every line with a run of its own
         const lineOk = lineRunFilter(tree, line?.id, worker);
+        // the tasks whose fetch in the background (this run's) is at work: left until it ended
+        const fetchingFor = new Set(ownFetches().map((f) => f.task!));
         const freeOf = (busy: Set<string>) =>
           placesOnly
             ? tree.list<Task>("task").find((t) => t.origin === PLACES_IDENTIFY_ORIGIN && (t.state === "open" || t.state === "doing") && !busy.has(t.id))
-            : taskQueue(tree, { ...(research ? { research: research.id } : {}), strategy: ctx.settings.strategy(tree.config), ...(historyOnly ? { history: "only" as const } : RUN_TURNS) }).find((t) => !busy.has(t.id) && lineOk(t) && !onHeld(t) && !onWebFull(t));
+            : taskQueue(tree, { ...(research ? { research: research.id } : {}), strategy: ctx.settings.strategy(tree.config), ...(historyOnly ? { history: "only" as const } : RUN_TURNS) }).find((t) => !busy.has(t.id) && !fetchingFor.has(t.id) && lineOk(t) && !onHeld(t) && !onWebFull(t));
         const free = () => freeOf(others);
         let task: Task | undefined;
-        if (placesOnly) {
+        const resumed = resume ? tree.get<Task>(resume) : undefined;
+        resume = undefined;
+        if (resumed && (resumed.state === "open" || resumed.state === "doing") && !others.has(resumed.id)) task = resumed;
+        else if (placesOnly) {
           task = tree.list<Task>("task").find((t) => t.origin === PLACES_IDENTIFY_ORIGIN && (t.state === "open" || t.state === "doing") && !others.has(t.id));
           if (!task) {
             stopCode = "empty";
@@ -1379,6 +1428,12 @@ register(
         if (!task && research) {
           applyFrontier(tree, research);
           task = free();
+        }
+        if (!task && fetchingFor.size && !placesOnly) {
+          // nothing else now but tasks whose fetch in the background is at work: waited for, then the queue again
+          if (!(await waitFetches())) break;
+          i--; // this was no session
+          continue;
         }
         if (!task) {
           // Nothing now, but work whose archive is left alone for a while (it went silent, or asked to slow down): it
@@ -1476,6 +1531,14 @@ register(
           }
           stopCode = "empty";
           break;
+        }
+        // a task whose fetch in the background (this run's) is at work (taken up again, or named by the user): its
+        // session only once the fetch ended — then the turn again, everything read afresh
+        if (ownFetches(task.id).length) {
+          if (!(await waitFetches(task.id))) break;
+          resume = task.id;
+          i--; // this was no session
+          continue;
         }
         // The user's condition, between sessions only: go on, wait and ask again, or stop — in a run that goes on by
         // itself. Tasks the user started themselves: asked once, and the user decides when it would not start.
@@ -1954,6 +2017,17 @@ register(
           stopValues = { detail: truncate(result.text, 120) };
           break;
         }
+        // The task given back with its fetch in the background at work (the images come after an archive's limit), in
+        // the run's last session: the run waits for the fetch, then takes the task up again — FETCH_RESUMES_MAX times
+        // at most beyond the sessions asked; a run with more to do takes the task up again by its queue (1207)
+        const fetchedFor = ownFetches().map((f) => f.task!).filter((t) => after.get<Task>(t)?.state === "open");
+        const again = fetchedFor.includes(task.id) ? task.id : fetchedFor[0];
+        if (i + 1 >= max && resumes < FETCH_RESUMES_MAX && again) {
+          resumes++;
+          resume = again;
+          i--;
+          continue;
+        }
         // --tasks: n tasks settled — the run ends
         if (tasksN !== undefined) {
           if (settled.size >= tasksN) {
@@ -2172,6 +2246,13 @@ async function startAnyway(ctx: Context, name: string, reason: string, lang: str
 const ARCHIVE_POLL_MS = 1000;
 /** How often a run looks whether it was asked to stop (a file read: core/runstate.ts). */
 const STOP_POLL_MS = 1000;
+/** How often a run waiting for a fetch in the background of its own looks whether it ended (a file read). */
+const FETCH_POLL_MS = 2000;
+/**
+ * How many times a run takes a task up again once the fetch in the background its session started ended, beyond the
+ * sessions it was asked for (a run of one session whose task gave its images to an archive's limit, 1207).
+ */
+export const FETCH_RESUMES_MAX = 3;
 
 /** Wait, until the time or until the user stops the run. */
 

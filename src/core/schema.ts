@@ -272,6 +272,7 @@ export const SCHEMAS: Partial<Record<RecordType, Record<string, Spec>>> = {
     reasoning: S({ max: 2000 }),
     decidedBy: S({ enum: ["user", "agent"] }),
     decidedIn: S({ enum: ["app"] }),
+    decidedVia: { t: "object", of: { id: S({ req: true, max: 40 }), name: S({ max: 200 }) } },
     decidedAt: S(),
     leftToAgent: S(),
     taken: S({ enum: ["user", "research"] }),
@@ -311,6 +312,7 @@ export const SCHEMAS: Partial<Record<RecordType, Record<string, Spec>>> = {
     decidedAt: S(),
     // the person's decision through the Strom app's link; the decision a later one replaced (the app's _PREV)
     decidedIn: S({ enum: ["app"] }),
+    decidedVia: { t: "object", of: { id: S({ req: true, max: 40 }), name: S({ max: 200 }) } },
     previous: {
       t: "object",
       of: { state: S({ req: true, enum: ["decided", "abandoned"] }), chosen: S({ max: 20 }), decision: S({ max: 1000 }), at: S(), by: S({ req: true, enum: ["user", "agent"] }), in: S({ enum: ["app"] }) },

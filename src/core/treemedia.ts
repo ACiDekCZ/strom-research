@@ -191,11 +191,13 @@ function inputsOf(root: string): Input[] {
   return out;
 }
 
-const served = new Map<string, { key: string; index: Map<string, { file: string; mime: string }> }>();
+const served = new Map<string, { key: string; index: Map<string, { file: string; mime: string }>; pending: Input[] }>();
 
 /**
  * The bytes the bridge gives of the records in the tree by their hash (POST /images, GET /image/<sha>): what the app is
  * given of each (servedCopy) — nothing else of the shared store or the research. Made again when the material changes.
+ * A hash not in it: the records in the tree whose file was not there when it was made are looked at again (only those)
+ * — a file that came into the shared folder after the bridge started is given without a restart (found 7. 12.).
  */
 export function treeMediaFile(root: string, shared: string | undefined, sha: string): { file: string; mime: string } | undefined {
   const dir = path.join(root, "data", "inputs");
@@ -205,13 +207,24 @@ export function treeMediaFile(root: string, shared: string | undefined, sha: str
   let had = served.get(root);
   if (had?.key !== key) {
     const index = new Map<string, { file: string; mime: string }>();
+    const pending: Input[] = [];
     for (const rec of inputsOf(root)) {
       if (!inTree(rec)) continue;
       const copy = servedCopy(root, shared, rec);
       if (copy) index.set(copy.sha, { file: copy.file, mime: copy.mime });
+      else pending.push(rec);
     }
-    served.set(root, (had = { key, index }));
+    served.set(root, (had = { key, index, pending }));
   }
+  const hit = had.index.get(sha);
+  if (hit || !had.pending.length) return hit;
+  const still: Input[] = [];
+  for (const rec of had.pending) {
+    const copy = servedCopy(root, shared, rec);
+    if (copy) had.index.set(copy.sha, { file: copy.file, mime: copy.mime });
+    else still.push(rec);
+  }
+  had.pending = still;
   return had.index.get(sha);
 }
 

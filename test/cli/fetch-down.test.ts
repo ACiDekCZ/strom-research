@@ -35,7 +35,8 @@ test("fetch: an archive left alone after silence — exit 7 at once, the time ro
   assert.match(r.out, /stopped: 127\.0\.0\.1: no answer at .* — left alone until/);
   assert.ok(r.out.includes(`→ 127.0.0.1 is left alone until ${clockUp(at)} (it went silent, or asked to slow down — strom sends it nothing before then): try again at ${clockUp(at)}, not sooner`), r.out);
   // outside a session (the person at a terminal): other work; a session hears more (fetch-asked-again.test.ts)
-  assert.ok(r.out.includes(`next: other work until ${clockUp(at)} — no sleeping, no asking again sooner`), r.out);
+  // over 15 min: the next task named (outside a session no fetch in the background waits for it)
+  assert.ok(r.out.includes(`next: other work until ${clockUp(at)} (strom task next) — no sleeping, no asking again sooner`), r.out);
   assert.doesNotMatch(r.out, /limit is used up/);
   assert.equal(a.hits.filter((h) => h.startsWith("/img/")).length, 0, "nothing goes to the archive meanwhile");
   // --json: the time to try again, rounded up, and the host
@@ -52,11 +53,12 @@ test("fetch --background: an archive left alone longer than its wait — nothing
   await w.ok(["recordset", "add", "Týnec N 1784–1820", "--kinds", "baptism", "--url", `${a.base}/book/5359`]); // B0001
   await w.ok(["task", "add", "Křest Jana", "--level", "locate", "--where", "B1", "--why", "zkouška", "--done-when", "hotovo"]);
   await w.ok(["session", "start", "T1"]);
-  // in the foreground within a session: the way to let it wait is said
+  // in the foreground within a session: the way to let it wait is said — over 15 min the ready command (data.background)
   const soon = silentUntil(w, 20 * 60_000);
   const fg = await w.run(["fetch", "zkusebni", "5359", "--images", "1-2", "--recordset", "B1"]);
   assert.equal(fg.code, 7, fg.out + fg.err);
-  assert.match(fg.out, /or let it wait by itself: strom fetch zkusebni 5359 --images 1-2 --recordset B0001 --background/);
+  assert.match(fg.out, /next: start the fetch in the background now — strom fetch zkusebni 5359 --images 1-2 --recordset B0001 --background — it waits for 127\.0\.0\.1 by itself/);
+  assert.match(fg.out, /no sleeping, no waiting for it/);
   // longer than a fetch in the background waits: nothing started
   silentUntil(w, 50 * 60_000);
   const long = await w.run(["fetch", "zkusebni", "5359", "--images", "1-2", "--recordset", "B1", "--background"]);
@@ -71,7 +73,9 @@ test("fetch --background: an archive left alone longer than its wait — nothing
   const pid = Number(/pid (\d+)/.exec(bg.out)?.[1]);
   started.add(pid, FETCH, w.dirs());
   assert.match(bg.out, /fetching 2 images of B0001 \(images 1–2\) in the background/);
-  assert.ok(bg.out.includes(`127.0.0.1 is left alone until ${clockUp(at)} (it went silent, or asked to slow down): the fetch waits for it, then goes on by itself`), bg.out);
+  // 20 min: the images come only after it — never "read them as they come" (1207)
+  assert.ok(bg.out.includes(`the archive takes nothing before ${clockUp(at)} (127.0.0.1 is left alone: it went silent, or asked to slow down): the images come only after it — the fetch waits for it by itself`), bg.out);
+  assert.doesNotMatch(bg.out, /read them as they come/);
   await until("the fetch in the background waits for the archive", async () => /waits for the archive until (\d{4}-\d\d-\d\d )?\d\d:\d\d, then goes on by itself/.test((await w.ok(["fetch", "--status"])).out), { ms: 30_000 });
   assert.equal(a.hits.filter((h) => h.startsWith("/img/")).length, 0);
   // stopped while it waits: it ends at once, no timer keeps it

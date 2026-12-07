@@ -689,6 +689,8 @@ async function decideConflictHere(ctx: Context, run: Run, lang: string, root: st
   if (i === undefined) return;
   const why = await askWhy(ctx, lang);
   if (!why) return;
+  // decided meanwhile while asked here (the Strom app, a device — spec 174 U3 V6): said, nothing written
+  if (Tree.open(root, ctx.env).get<Conflict>(id)?.state !== "open") return void out(t("ui.waiting.gone"));
   if ((await run(["conflict", "resolve", id, `--take=${i === 0 ? "user" : "research"}`, `--reasoning=${t("ui.link.conflict.by", { why })}`], true)) !== 0) return;
   out(t("ui.link.conflict.done"));
 }

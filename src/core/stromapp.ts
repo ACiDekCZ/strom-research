@@ -1280,6 +1280,23 @@ export function appReadsAppRecords(settings: Settings, version: string | undefin
   return appFrom(settings, version, false, gate, beta);
 }
 
+/**
+ * The first Strom app that decides the conflicts of a child's parents (FAMC) and of a person removed on one side
+ * (PERSON) itself (spec 174 U3, the app's ZADANI_VYZKUM_rozhodnuti-v-aplikaci.md): the Strom GEDCOM gives such a
+ * conflict `_STROM_TAKE` with its sides, the child (`_STROM_CHILD`), each side's family and parents (`_STROM_FAM`,
+ * `_STROM_PARENT`), a person's side its effect (`_STROM_EFFECT keep|remove`) and the send that removed them
+ * (`_STROM_SENT`); /status `waiting` carries `take`, `fact`, `person` (and `sides`) on such a conflict. None yet: set by
+ * strom:je-venku-brany when that app is out. Beta and development copies from APP_DECIDES_HERE_BETA (undefined:
+ * today's). An app of unknown version: not (it would be offered a choice it cannot send).
+ */
+export const APP_DECIDES_HERE: string | undefined = undefined;
+export const APP_DECIDES_HERE_BETA: string | undefined = undefined;
+
+/** Does the Strom app of this version decide the conflicts of a child's parents and of a person removed itself? */
+export function appDecidesHere(settings: Settings, version: string | undefined, gate: string | undefined = APP_DECIDES_HERE, beta: string | undefined = APP_DECIDES_HERE_BETA): boolean {
+  return appFrom(settings, version, false, gate, beta);
+}
+
 /** Does the Strom app of this version read its houses (`_HOUSE`) back from a GEDCOM file? `unknown`: an app of no version. */
 export function appReadsHouses(settings: Settings, version: string | undefined, unknown: boolean, gate: string | undefined = APP_READS_HOUSES, beta: string | undefined = APP_READS_HOUSES_BETA): boolean {
   return appFrom(settings, version, unknown, gate, beta);

@@ -70,6 +70,41 @@ export function configDir(env: Env, platform: NodeJS.Platform = process.platform
   return path.join(xdg, "strom");
 }
 
+/**
+ * A test's own settings folder: an isolated strom (STROM_ISOLATED=1) whose STROM_CONFIG_DIR names a folder that is not
+ * the person's own — neither the default of this environment (HOME, XDG_CONFIG_HOME) nor the default of the system's
+ * account (its home as the system keeps it: HOME is anything a process sets), nor a link leading to either. A test's
+ * stand-ins that let a program past a window of the person (a code written to a file, an answer of a test) hold only
+ * here: STROM_ISOLATED alone changes no folder of settings (found by a check of spec 174: a program with the bridge's
+ * token started a bridge of its own over the person's settings and paired itself).
+ */
+export function testSettings(env: Env, platform: NodeJS.Platform = process.platform): boolean {
+  if (!isolated(env) || !env.STROM_CONFIG_DIR) return false;
+  const same = (p: string): string => {
+    let real = path.resolve(p);
+    try {
+      real = fs.realpathSync.native(real);
+    } catch {
+      // not there (yet): the path as it is said, its existing parent's real path
+      try {
+        real = path.join(fs.realpathSync.native(path.dirname(real)), path.basename(real));
+      } catch {
+        // nothing of it there
+      }
+    }
+    return platform === "darwin" || platform === "win32" ? real.toLowerCase() : real;
+  };
+  let account: string | undefined;
+  try {
+    account = os.userInfo().homedir || undefined;
+  } catch {
+    // an account the system names no home of
+  }
+  const { STROM_CONFIG_DIR: _own, ...rest } = env;
+  const persons = [configDir(rest, platform), ...(account ? [configDir({ HOME: account, USERPROFILE: account }, platform)] : [])].map(same);
+  return !persons.includes(same(env.STROM_CONFIG_DIR));
+}
+
 /** A folder of the XDG user dirs on Linux (XDG_DOCUMENTS_DIR, XDG_DESKTOP_DIR), if it is set. */
 function xdgUserDir(env: Env, key: string): string | undefined {
   const home = userHome(env);

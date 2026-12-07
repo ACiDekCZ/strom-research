@@ -36,7 +36,7 @@ import { aboutPeople, hypothesisPeople, scopes, type Scope } from "./directions.
 import { pickableInApp } from "./hypolinks.ts";
 import { lineOf, offLineView, type BranchView } from "./offline.ts";
 import { conflictTitle, displayName } from "./people.ts";
-import { conflictsToDecide } from "./conflicts.ts";
+import { conflictForApp, conflictsToDecide } from "./conflicts.ts";
 import { phrase } from "./phrases.ts";
 import { actsAsArchive } from "./state.ts";
 import { isDemo } from "./mode.ts";
@@ -223,6 +223,13 @@ export interface WaitingOptions {
   aside?: boolean;
   /** The open conflicts the person decides (the terminal; core/conflicts.ts conflictsToDecide). */
   conflicts?: boolean;
+  /**
+   * The open conflicts the person decides by side, for a Strom app that decides them itself (the bridge,
+   * APP_DECIDES_HERE; spec 174 U3): shown in the app too, each with `take`, `fact` ("value", NAME, SEX, NPFX, NSFX, FAMC,
+   * PERSON), `person` (for FAMC the child) and for PERSON `sides` {user, research}: keep|remove. One not decided by side
+   * stays the terminal's (with conflicts).
+   */
+  conflictsApp?: true;
   /** A connector's word that an archive allows more (the terminal). */
   milder?: boolean;
   /** The hypotheses an agent proposes how to decide: the person decides each (the terminal; strom hypothesis propose). */
@@ -745,14 +752,18 @@ export function waitingFor(tree: Tree, o: WaitingOptions = {}): Waiting[] {
           actions: [],
         },
       });
-  // the open conflicts the person decides: their own edits against the research, every one where no agent works
-  if (o.conflicts)
-    for (const c of conflictsToDecide(tree))
+  // the open conflicts the person decides: their own edits against the research, every one where no agent works — one
+  // decided by side shown in a Strom app that decides it (spec 174 U3: conflictsApp), with what it needs of it
+  if (o.conflicts || o.conflictsApp)
+    for (const c of conflictsToDecide(tree)) {
+      const app = o.conflictsApp ? conflictForApp(tree, c) : undefined;
+      if (!app && !o.conflicts) continue;
       out.push({
         conflict: c,
-        terminalOnly: true,
-        item: { id: c.id, what: conflictTitle(tree, c), on: "", at: c.created, kind: "conflict", section: "decide", group: { key: "conflicts", name: phrase(lang, "wait.group.conflicts"), kind: "other" }, phase: "todo", actions: [] },
+        ...(app ? {} : { terminalOnly: true as const }),
+        item: { id: c.id, what: conflictTitle(tree, c), on: "", at: c.created, kind: "conflict", section: "decide", group: { key: "conflicts", name: phrase(lang, "wait.group.conflicts"), kind: "other" }, phase: "todo", actions: [], ...app },
       });
+    }
   // the hypotheses an agent proposes how to decide: only the person decides one (an archive says nothing of an agent) —
   // then, where the person decides them (hypotheses.decide person), the open ones with no proposal they did not leave
   // open: after the proposals (priority below theirs), until an agent proposes how to decide one

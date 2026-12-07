@@ -7,14 +7,14 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
 
 ## 1.42.0
 
-*In Vorbereitung: die Betas bis 1.42.0-beta.4. Der Abschnitt ist mit dem Release vollständig.*
+*In Vorbereitung: die Betas bis 1.42.0-beta.5. Der Abschnitt ist mit dem Release vollständig.*
 
 - **Häuser aus der Strom-App:** `strom intake` eines Stammbaums der Strom-App (GEDCOM oder JSON) übernimmt die dort
   den Personen gegebenen Häuser als Angaben der Person; `strom sync` behält sie und gibt sie zurück – auch mit zu einem
   verbundenen und voneinander unterschiedenen Häusern, dem Punkt der Person auf der Karte und verborgener Lage. Eine
   Umnummerierung auf ein unterschiedenes Haus wird nicht erneut vorgeschlagen. Die neuen Angaben eines Hauses bekommt
   die Strom-App erst ab ihrer Version, die sie liest; bis dahin trägt die Datei für die App die Häuser wie bisher.
-- **Zwei Fenster der App:** `strom sync` wägt, was die App über ein Haus sagt, gegen die übergebene Kopie ab: ein
+  Bei zwei Fenstern der App wägt `strom sync`, was die App über ein Haus sagt, gegen die übergebene Kopie ab: ein
   Fenster, das an einem Haus nichts geändert hat, setzt nie zurück, was die Person in einem anderen geändert hat. `strom
   house show` sagt, wer das Haus benannt hat (die Person, ein Import), welche Häuser mit ihm verbunden und welche von
   ihm unterschieden sind.
@@ -32,6 +32,10 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   sind, lässt strom nicht mehr wortlos warten: ein langsames git wird nach einigen Sekunden gemeldet und ein nur lesendes
   git nach zwei Minuten gestoppt, `strom doctor` sagt, dass iCloud den Ordner verwaltet, und die Einrichtung schlägt
   einen Ordner außerhalb vor.
+  Auch ein für mehr als eine Viertelstunde ausgeschöpftes Limit eines Archivs hält die Forschung nicht mehr auf:
+  `strom fetch` nennt sofort den fertigen Befehl, der die Bilder im Hintergrund lädt, und der Agent arbeitet weiter.
+  Auf diese Bilder wird dabei nicht gewartet, und `strom run` nimmt die Aufgabe wieder auf, sobald sie da sind.
+  Auch eine Suche im Katalog des Archivs wartet in einer Sitzung nicht mehr auf sein Limit.
 - **Eine Aufgabe in eigenen Worten:** eine Anweisung wie „diese Dateien bearbeiten, die Personen im Baum ergänzen“,
   mit den Dateien des Materials, um die es geht, aus der Strom-App oder `strom task add "…" --instruction --material I…`.
   Sie kommt gleich nach der Aufgabe, an der gerade gearbeitet wird; der Agent ergänzt dabei nur (nichts der Forschung
@@ -44,6 +48,13 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
 - **Denkaufwand medium empfohlen:** die Einrichtung und `strom config` schlagen zuerst `medium` vor, auch für das Lesen
   der Quellen: im Test wurden alte Handschriften damit so gut gelesen wie mit `high`, für etwa drei Viertel der Kosten
   und zwei Drittel der Zeit. Ein schon gespeicherter Denkaufwand bleibt, wie er ist.
+- **Entscheiden in der Strom-App auf diesem Computer:** die App lässt sich mit einem Code, den ein Fenster des Systems
+  zeigt, mit der Forschung koppeln; dann entscheidet sie einen Widerspruch einer Änderung nach Seite (auch zu den Eltern
+  eines Kindes und zu einer entfernten Person), eine Hypothese und mehrere auf einmal, jeweils mit Begründung, ohne
+  Terminal – geschrieben wie `strom conflict resolve` und `strom hypothesis decide`. Was inzwischen anderswo entschieden
+  wurde, wird gesagt, auch von wem und wann; ein Programm mit der Adresse der Brücke ohne Kopplung entscheidet nichts.
+  `strom phone list` zeigt die Kopplung, `strom phone remove dv_…` hebt sie auf. Ab der Version der Strom-App, die so
+  koppelt.
 
 ## 1.41.0
 

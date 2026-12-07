@@ -68,3 +68,11 @@ test("a place looked up as agents type it (live run, 2026-11-25): place find|sea
   assert.equal(match.message, "--match is no option of strom place list: <filter> is its argument");
   assert.equal(match.hint, "strom place list <filter>");
 });
+
+test("a negative number after an option that takes a value is its value, never an option (--rotate -90, live run 7. 12.)", () => {
+  assert.equal(parseOptions(def("media", "view"), ["B1:3", "--rotate", "-90"]).values.rotate, "-90");
+  assert.equal(parseOptions(def("media", "view"), ["B1:3", "--rotate=-90"]).values.rotate, "-90");
+  // a word after "--" stays as typed; an option that takes no value is not given one
+  assert.deepEqual(parseOptions(def("media", "view"), ["B1:3", "--", "-90"]).positionals, ["B1:3", "-90"]);
+  assert.match(mistake(() => parseOptions(def("media", "view"), ["B1:3", "--grey", "-90"])).message, /-9|unknown option/);
+});

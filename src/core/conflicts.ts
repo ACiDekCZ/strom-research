@@ -51,21 +51,60 @@ export function claimOf(c: Conflict, side: "user" | "research"): Claim | undefin
   return c.claims.find((x) => sideOf(c, x) === side);
 }
 
-/** The kinds of fact a conflict of the user's edit is decided by side from the Strom app (phase 1: not a child's parents). */
+/** The kinds of fact a conflict of the user's edit is decided by side (a child's parents: spec 174 U3). */
 const BY_SIDE = new Set(["NAME", "SEX", "NPFX", "NSFX", "PERSON"]);
 
 /**
- * The two sides of a conflict of the user's edit the Strom app decides by side (the link conflict&do=decide&take=): a fact's value (date,
- * place, value — not its details or the people it names, which carry no edit), a name, a title before or after it, a
- * sex. None for a child's parents (FAMC), a conflict between sources, or one without both sides.
+ * The two sides of a conflict of the user's edit decided by side (the link conflict&do=decide&take=, strom conflict
+ * resolve --take): a fact's value (date, place, value — not its details or the people it names, which carry no edit), a
+ * name, a title before or after it, a sex, a person removed on one side, a child's parents (FAMC with the parents the user
+ * gave — what --take user writes; spec 174 U3: given to the Strom app only from APP_DECIDES_HERE). None for a conflict
+ * between sources, a child's parents the user named none of, or one without both sides.
  */
 export function sidesOf(c: Conflict): { user: Claim; research: Claim } | undefined {
-  if (!isEditConflict(c) || c.parents || c.fact === "FAMC") return undefined;
+  if (!isEditConflict(c)) return undefined;
+  if ((c.fact === "FAMC" || c.parents) && !c.parents?.partners.length) return undefined;
   // an agent's proposal (core/origin.ts), its retraction too: the value now against the one proposed
-  if (!c.edit && !c.proposal && !BY_SIDE.has(c.fact ?? "")) return undefined;
+  if (!c.edit && !c.proposal && !c.parents && !BY_SIDE.has(c.fact ?? "")) return undefined;
   const user = claimOf(c, "user");
   const research = claimOf(c, "research");
   return user && research ? { user, research } : undefined;
+}
+
+/**
+ * What taking a side of a person removed on one side (PERSON) does to the person (spec 174 U3 V5): kept or removed. The
+ * user's side "removed" (an older copy removed them, another edited them since): the user's removes, the research's
+ * keeps; the user's side "edited" (an earlier send removed them, this copy edited them): the user's keeps, the
+ * research's removes — as takeSide in core/sync.ts writes them. None for any other conflict.
+ */
+export function sideEffect(c: Conflict, side: "user" | "research"): "keep" | "remove" | undefined {
+  if (c.fact !== "PERSON" || !sidesOf(c)) return undefined;
+  const userRemoves = claimOf(c, "user")?.value === "removed";
+  return (side === "user") === userRemoves ? "remove" : "keep";
+}
+
+/** The facts of a conflict the Strom app is told by their tag; any other is a fact's value. */
+const TAGGED = new Set(["NAME", "SEX", "NPFX", "NSFX", "FAMC", "PERSON"]);
+
+/**
+ * What a Strom app that decides a conflict itself (APP_DECIDES_HERE, spec 174 U3) is told of it among what waits: that a
+ * side is taken, the fact ("value" for a fact's value), the person it is about (a child's parents: the child; a couple's
+ * fact: its first partner) and, for a person removed on one side, what each side does to them. None for one not decided
+ * by side.
+ */
+export function conflictForApp(tree: Tree, c: Conflict): { take: true; fact: string; person?: string; sides?: { user: "keep" | "remove"; research: "keep" | "remove" } } | undefined {
+  if (c.state !== "open" || !sidesOf(c)) return undefined;
+  const fact = TAGGED.has(c.fact ?? "") ? c.fact! : "value";
+  const family = c.subject.find((s) => s.startsWith("F"));
+  const person = c.parents?.child ?? c.subject.find((s) => s.startsWith("P")) ?? (family ? tree.get<Family>(family)?.partners[0] : undefined);
+  const user = sideEffect(c, "user");
+  const research = sideEffect(c, "research");
+  return { take: true, fact, ...(person ? { person } : {}), ...(user && research ? { sides: { user, research } } : {}) };
+}
+
+/** The send (I…) a person's side "removed I…" names (PERSON: the earlier send that removed them), else none. */
+export function sentOfSide(claim: Claim): string | undefined {
+  return /^removed (I\d+)$/u.exec(claim.value.trim())?.[1];
 }
 
 /**
@@ -76,9 +115,12 @@ export function sideText(tree: Tree, c: Conflict, claim: Claim): string {
   return claim.value.trim() === "" ? "" : claimText(tree, c, claim);
 }
 
-/** What the app is told of a conflict it decides by side: both sides' values, a sex also as M, F or U. */
-export function appSides(tree: Tree, c: Conflict): { take: true; sides: { user: string; research: string }; raw?: { user: string; research: string } } | undefined {
-  const s = c.state === "open" ? sidesOf(c) : undefined;
+/**
+ * What the app is told of a conflict it decides by side: both sides' values, a sex also as M, F or U. A child's parents
+ * (FAMC) only to an app that decides them (`decideHere`, APP_DECIDES_HERE): an older one is told nothing new.
+ */
+export function appSides(tree: Tree, c: Conflict, decideHere = false): { take: true; sides: { user: string; research: string }; raw?: { user: string; research: string } } | undefined {
+  const s = c.state === "open" && (decideHere || c.fact !== "FAMC") ? sidesOf(c) : undefined;
   if (!s) return undefined;
   return {
     take: true,

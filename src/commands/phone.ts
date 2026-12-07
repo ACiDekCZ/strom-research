@@ -7,7 +7,7 @@ import { lines, table } from "../cli/format.ts";
 import { ui } from "../cli/ui.ts";
 import { StromError } from "../core/errors.ts";
 import { configDir } from "../core/paths.ts";
-import { devicePairShown, devicePairUrl, devicesList, devicesOn } from "../core/devices.ts";
+import { devicePairShown, devicePairUrl, devicesList, devicesOn, hereDevicesList, isDeviceId, removeDevice } from "../core/devices.ts";
 import { pairCode, pairedPhones, pairUrl, phoneConfig, phoneLogFile, phoneProbeNow, phoneState, phoneTest, phoneTestOnCommand, phoneTestPortRefused, phoneWindowText, removePhone, servePhone, stopPhone, turnPhoneOn, type PhoneState } from "../core/phone.ts";
 import { qrTerminal } from "../core/qr.ts";
 
@@ -219,24 +219,33 @@ register(
       const seen = (at: string | null | undefined) => at?.slice(0, 16).replace("T", " ") ?? "";
       // the devices paired by the Strom app (an icon of a home screen goes with its device: one row), where their gateway is on
       const devices = devicesOn(ctx.env) ? devicesList(ctx.env).filter((d) => !d.of) : undefined;
+      // the Strom app paired on this computer to decide (spec 174 U3): whatever devices.mode is
+      const here = hereDevicesList(ctx.env);
       const rows = [
         ...s.phones.map((p) => [p.id, p.name, ...(devices ? [ui(lang, "ui.phone.kind.phone")] : []), p.pairedAt.slice(0, 10), seen(p.lastSeenAt), p.address, p.stale ? ui(lang, "ui.phone.stale") : ""]),
         ...(devices ?? []).map((d) => [d.id, d.name, ui(lang, `ui.phone.kind.${d.kind}`), d.pairedAt.slice(0, 10), seen(d.lastSeenAt), d.address, ""]),
+        ...here.map((d) => [d.id, d.name, ui(lang, "ui.phone.kind.here"), d.pairedAt.slice(0, 10), seen(d.lastSeenAt), "127.0.0.1", ""]),
       ];
       return {
         text: rows.length ? table(rows) : sayState(ctx, lang, "nophones"),
-        data: { phones: s.phones, ...(devices ? { devices } : {}) },
+        data: { phones: s.phones, ...(devices ? { devices } : {}), ...(here.length ? { here } : {}) },
       };
     },
   },
   {
     path: ["phone", "remove"],
-    summary: "Take a phone off the paired ones (it reaches the research no more until paired again)",
+    summary: "Take a phone or a device off the paired ones (it reaches the research no more until paired again)",
     group: "setup",
-    args: [{ name: "id", description: "the phone's ph_… (strom phone list)", required: true }],
+    args: [{ name: "id", description: "the phone's ph_… or the device's dv_… (strom phone list; the Strom app paired here too)", required: true }],
     examples: ["strom phone remove ph_k3m9q2xa"],
     run(ctx, { args }) {
       const id = args[0]!;
+      if (isDeviceId(id)) {
+        // the Strom app paired here (its decisions), else a device of the home network while their gateway is on
+        const gone = removeDevice(ctx.env, id, { here: true }) ?? (devicesOn(ctx.env) ? removeDevice(ctx.env, id) : undefined);
+        if (!gone) throw new StromError(`no paired device ${id}`, { hint: "strom phone list", code: "device.unknown", params: { id } });
+        return { text: ui(ctx.uiLang(), "ui.phone.removed", { name: gone[0]!.name || id }), data: { removed: id } };
+      }
       const gone = removePhone(ctx.env, id);
       if (!gone) throw new StromError(`no paired phone ${id}`, { hint: "strom phone list", code: "phone.unknown", params: { id } });
       return { text: ui(ctx.uiLang(), "ui.phone.removed", { name: gone.name || id }), data: { removed: id, phones: pairedPhones(ctx.env).map((p) => p.id) } };

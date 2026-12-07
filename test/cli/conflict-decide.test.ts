@@ -102,9 +102,11 @@ test("the Strom file: the conflicts the app decides by side — _STROM_TAKE, eac
   const decided = exportGedcom(Tree.open(w.cwd, w.env), { for: "strom", research: true, conflictSides: true }).text;
   assert.match(conflictOf(decided, "P0001", "X0002"), /^2 TYPE CHR\n2 TITL .*\n2 STAT decided\n2 VAL 3\. 3\. 1885, Kamenice\n3 SOUR @S0001@\n3 _STROM_SIDE research\n2 VAL 4\. 3\. 1885, Kamenice\n3 _STROM_SIDE user\n2 DECI 3\. 3\. 1885, Kamenice\n$/);
 
-  // a child's parents (FAMC) and a fact's detail or people: --take may, the app does not (phase 1)
+  // a child's parents (FAMC): by side where the user named parents (the app only from APP_DECIDES_HERE, spec 174 U3:
+  // conflict-decide-here-data.test.ts); none named, and a fact's detail or people: --take may, the app does not
   const famc = { type: "conflict", fact: "FAMC", subject: ["P0001"], claims: [{ value: "a", note: "the research: F0001" }, { value: "b", note: "the user's edit" }], parents: { child: "P0001", from: "F0001", partners: [] }, state: "open" } as unknown as Conflict;
   assert.equal(sidesOf(famc), undefined);
+  assert.equal(sidesOf({ ...famc, parents: { child: "P0001", from: "F0001", partners: ["P0002"] } } as Conflict)?.user.value, "b");
   const detail = { ...famc, fact: "CHR", parents: undefined } as unknown as Conflict;
   assert.equal(sidesOf(detail), undefined, "a detail's conflict has no edit");
   w.cleanup();
@@ -237,7 +239,9 @@ test("the bridge decides no conflict: POST /conflict with the secret and the app
       assert.equal(r.status, 403, r.body);
       const rb = JSON.parse(r.body);
       assert.equal(rb.code, "decide.link");
-      assert.match(rb.text, /conflict&do=decide|conflict\?…&id=/);
+      // the agent's words (the link) in the error, the person's in the text (the research's language: the app shows it)
+      assert.match(rb.error, /conflict&do=decide|conflict\?…&id=/);
+      assert.ok(rb.text.startsWith(x) && rb.text !== rb.error, rb.text);
     }
     // not the app's pages: the same
     assert.equal(JSON.parse((await decide("X2", JSON.stringify({ do: "decide", take: "user" }), { "Content-Type": "application/json" })).body).code, "decide.link");

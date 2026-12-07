@@ -7,14 +7,14 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
 
 ## 1.42.0
 
-*W przygotowaniu: bety do 1.42.0-beta.4. Sekcja będzie kompletna z wydaniem.*
+*W przygotowaniu: bety do 1.42.0-beta.5. Sekcja będzie kompletna z wydaniem.*
 
 - **Domy z aplikacji Strom:** `strom intake` drzewa z aplikacji Strom (GEDCOM lub JSON) przejmuje domy przypisane tam
   osobom jako dane od osoby; `strom sync` je zachowuje i oddaje – także z domami połączonymi w jeden i rozróżnionymi,
   punktem osoby na mapie i ukrytym położeniem. Przenumerowanie na dom rozróżniony nie jest ponownie proponowane. Nowe
   dane domu aplikacja Strom dostaje dopiero od swojej wersji, która je czyta; do tego czasu plik dla aplikacji niesie
   domy jak dotąd.
-- **Dwa okna aplikacji:** `strom sync` porównuje, co aplikacja mówi o domu, z kopią, którą otrzymała: okno, które w domu
+  Przy dwóch oknach aplikacji `strom sync` porównuje, co aplikacja mówi o domu, z kopią, którą otrzymała: okno, które w domu
   nic nie zmieniło, nigdy nie cofa tego, co osoba zmieniła w innym. `strom house show` mówi, kto nazwał dom (osoba,
   import), jakie domy są z nim połączone, a jakie od niego rozróżnione.
 - **Historia według planu osoby:** `strom history plan` dodaje do kolejki historię regionu, jego nieprzejrzane lata lub
@@ -28,6 +28,10 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
 - **Dokumenty w iCloud na Macu:** badanie w Dokumentach przechowywanych przez iCloud, których pliki są tylko online, nie
   każe już strom czekać bez słowa: wolny git jest zgłaszany po kilku sekundach, a git, który tylko czyta, zatrzymywany po
   dwóch minutach, `strom doctor` mówi, że folder przechowuje iCloud, a konfiguracja proponuje folder poza nim.
+  Także limit archiwum wyczerpany na dłużej niż kwadrans nie zatrzymuje już badania: `strom fetch` od razu podaje
+  gotowe polecenie, które pobierze skany w tle, a agent w tym czasie pracuje dalej. Na te skany nic w tym czasie nie
+  czeka, a `strom run` wraca do zadania, gdy dotrą.
+  Także wyszukiwanie w katalogu archiwum w sesji nie czeka już na jego limit.
 - **Zadanie własnymi słowami:** polecenie w rodzaju „opracować te pliki, uzupełnić osoby w drzewie” z plikami
   materiałów, których dotyczy, z aplikacji Strom albo `strom task add "…" --instruction --material I…`. Trafia zaraz po
   zadaniu, nad którym trwa praca, agent tylko uzupełnia (nic z badań nie jest nadpisywane ani usuwane), a `strom task
@@ -39,6 +43,12 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
 - **Zalecana głębokość rozumowania medium:** konfiguracja i `strom config` proponują najpierw `medium`, także do
   odczytu źródeł: w teście stare rękopisy były z nią odczytywane tak samo dobrze jak z `high`, za około trzy czwarte
   kosztu i dwie trzecie czasu. Już zapisana głębokość pozostaje bez zmian.
+- **Rozstrzyganie w aplikacji Strom na tym komputerze:** aplikację można sparować z badaniem kodem, który pokazuje okno
+  systemu; potem rozstrzyga sprzeczność zmiany według strony (także rodziców dziecka i usuniętej osoby), hipotezę i
+  kilka naraz, każde z uzasadnieniem, bez terminala – zapisane tak jak `strom conflict resolve` i
+  `strom hypothesis decide`. Co w międzyczasie rozstrzygnięto gdzie indziej, zostaje powiedziane, także kto i kiedy;
+  program z adresem mostu bez sparowania nie rozstrzyga niczego. `strom phone list` pokazuje sparowanie,
+  `strom phone remove dv_…` je cofa. Działa od wersji aplikacji Strom, która tak paruje.
 
 ## 1.41.0
 

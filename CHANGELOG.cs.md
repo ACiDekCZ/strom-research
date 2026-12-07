@@ -7,13 +7,13 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
 
 ## 1.42.0
 
-*Připravuje se: bety do 1.42.0-beta.4. Oddíl bude úplný s vydáním.*
+*Připravuje se: bety do 1.42.0-beta.5. Oddíl bude úplný s vydáním.*
 
 - **Domy z aplikace Strom:** `strom intake` rodokmenu z aplikace Strom (GEDCOM i JSON) převezme domy, které tam lidé
   dostali, jako údaje od člověka; `strom sync` je ponechá a vrátí – i se spojením domů v jeden a jejich odlišením, bodem
   člověka na mapě a skrytou polohou. Přečíslování na dům odlišený se znovu nenavrhuje. Nové údaje domu dostane aplikace
   Strom až od své verze, která je umí; do té doby nese soubor pro aplikaci domy jako dosud.
-- **Dvě okna aplikace:** `strom sync` porovná, co aplikace říká o domě, s kopií, kterou dostala: okno, které na domě nic
+  Ve dvou oknech aplikace `strom sync` porovná, co aplikace říká o domě, s kopií, kterou dostala: okno, které na domě nic
   nezměnilo, nikdy nevrátí, co člověk změnil v jiném. `strom house show` řekne, kdo dům pojmenoval (člověk, import),
   které domy jsou s ním spojené a které od něj odlišené.
 - **Dějiny podle plánu člověka:** `strom history plan` zařadí do fronty dějiny regionu, jeho neprohledané roky nebo
@@ -27,6 +27,9 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
 - **Dokumenty v iCloudu na Macu:** výzkum v Dokumentech, které uchovává iCloud a jejichž soubory jsou jen online, už
   nenechá strom čekat beze slova: pomalý git se po pár sekundách ohlásí a git, který jen čte, se po dvou minutách zastaví,
   `strom doctor` řekne, že složku uchovává iCloud, a nastavení navrhne složku mimo něj.
+  Ani limit archivu vyčerpaný na víc než čtvrt hodiny už výzkum nezastaví: `strom fetch` hned řekne hotový příkaz,
+  který snímky stáhne na pozadí, a agent mezitím pracuje dál. Na ty snímky se mezitím nečeká a `strom run` se k úkolu
+  vrátí, až dorazí. Ani hledání v katalogu archivu v sezení už na jeho limit nečeká.
 - **Úkol vlastními slovy:** pokyn jako „zpracovat tyto soubory, osoby doplnit do stromu“ se soubory materiálu, kterých
   se týká, z aplikace Strom nebo `strom task add "…" --instruction --material I…`; ve frontě jde hned za úkol, na kterém
   se pracuje, agent na něm jen doplňuje (nic z výzkumu se nepřepíše ani neodebere) a `strom task show` vypíše, co změnil.
@@ -37,6 +40,12 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
 - **Doporučená hloubka uvažování medium:** průvodce nastavením a `strom config` navrhují nejdřív `medium`, i pro čtení
   pramenů: v testu se s ní staré rukopisy četly stejně dobře jako s `high`, za zhruba tři čtvrtiny ceny a dvě třetiny
   času. Už uložená hloubka zůstává, jak je.
+- **Rozhodování v aplikaci Strom na tomto počítači:** aplikaci jde spárovat s výzkumem kódem, který ukáže okno systému;
+  potom rozhoduje rozpor úpravy podle strany (i rodičů dítěte a odebrané osoby), hypotézu i víc najednou, každé s
+  důvodem, bez terminálu – zapsané stejně jako `strom conflict resolve` a `strom hypothesis decide`. Co mezitím
+  rozhodl někdo jinde, se řekne i s tím, kdo a kdy; program s adresou mostu bez spárování nerozhodne nic.
+  `strom phone list` spárování ukáže a `strom phone remove dv_…` ho zruší. Funguje od verze aplikace Strom, která takto
+  páruje.
 
 ## 1.41.0
 

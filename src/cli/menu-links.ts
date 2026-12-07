@@ -944,12 +944,24 @@ export async function decideConflict(ctx: Context, run: Run, lang: string, root:
     const said = (await ctx.ask(t("ui.link.conflict.whyMaybe"))).trim();
     if (said === "0") return false;
     const why = said || t("ui.link.conflict.inApp");
+    // decided meanwhile (the Strom app, a device, another terminal — spec 174 U3 V6): said, nothing written
+    const decided = decidedMeanwhile(ctx, root, id);
+    if (decided !== undefined) return stop(ctx, t("ui.link.conflict.decided", { resolution: decided }));
     if ((await run(["conflict", "resolve", id, `--take=${take}`, "--from-app", `--reasoning=${t("ui.link.conflict.by", { why })}`], true)) !== 0) return false;
     out(ctx, t("ui.link.conflict.done"));
     return true;
   }
   if (!(await asks(ctx, lang, root, t("ui.link.what.conflict.decide", { title: c.title })))) return false;
   return pickClaim(ctx, run, lang, tree, c);
+}
+
+/**
+ * The decision of a conflict made while the person was asked here (read afresh: the Strom app, a device or another
+ * terminal decided it meanwhile), else none — the terminal then writes nothing (spec 174 U3 V6).
+ */
+function decidedMeanwhile(ctx: Context, root: string, id: string): string | undefined {
+  const now = Tree.open(root, ctx.env).get<Conflict>(id);
+  return now?.type === "conflict" && now.state === "resolved" ? (now.resolution ?? "") : undefined;
 }
 
 /**
@@ -1072,7 +1084,18 @@ async function hypothesisPicked(ctx: Context, run: Run, lang: string, root: stri
     const said = (await ctx.ask(t("ui.link.hypothesis.why", { reason: fallback }))).trim();
     return said === "0" ? undefined : said || fallback;
   };
+  // decided otherwise while the person was asked here (the Strom app, a device, another terminal — spec 174 U3 V6): said,
+  // nothing written
+  const meanwhile = (): string | undefined => {
+    const fresh = Tree.open(root, ctx.env);
+    const now = fresh.get<Hypothesis>(h.id);
+    const mark = (x: Hypothesis) => `${x.state}|${x.chosen ?? ""}|${x.decidedAt ?? ""}|${x.leftOpen ? "left" : ""}|${x.proposal?.at ?? ""}`;
+    if (!now || now.type !== "hypothesis" || mark(now) === mark(h)) return undefined;
+    return now.state === "open" ? t("ui.link.hypothesis.isOpen", { id: h.id }) : `${decidedLine(t, fresh, now, lang)} ${t("ui.link.hypothesis.nothing")}`;
+  };
   const decide = async (argv: string[], done: UIKey): Promise<boolean> => {
+    const changed = meanwhile();
+    if (changed) return stop(ctx, changed);
     if ((await run(["hypothesis", "decide", h.id, ...argv, "--from-app"], true)) !== 0) return false;
     out(ctx, [t(done, { id: h.id }), ...decisionOnTree(lang, root, ctx.env, h)].join("\n"));
     return true;
@@ -1106,6 +1129,8 @@ async function hypothesisPicked(ctx: Context, run: Run, lang: string, root: stri
     if (h.state !== "open") return stop(ctx, `${decidedLine(t, tree, h, lang)} ${t("ui.link.hypothesis.keepDecided")}`);
     if (!p && h.leftOpen) return stop(ctx, t("ui.link.hypothesis.leftAlready", { id: h.id }));
     if (!(await asks(ctx, lang, root, t(p ? "ui.link.what.hypothesis.keepProposal" : "ui.link.what.hypothesis.keep", { id: h.id })))) return false;
+    const changed = meanwhile();
+    if (changed) return stop(ctx, changed);
     if ((await run(["hypothesis", "decide", h.id, "--keep-open"], true)) !== 0) return false;
     out(ctx, t("ui.link.hypothesis.kept", { id: h.id }));
     return true;
@@ -1214,6 +1239,9 @@ export async function pickClaim(ctx: Context, run: Run, lang: string, tree: Tree
   // a side of a conflict of the user's edit picked: that side taken — the user's value written into the fact (found: the
   // value with its source named neither side, the conflict closed and nothing written)
   const side = i < c.claims.length ? sideOf(c, c.claims[i]!) : undefined;
+  // decided meanwhile (the Strom app, a device, another terminal — spec 174 U3 V6): said, nothing written
+  const decided = decidedMeanwhile(ctx, tree.root, id);
+  if (decided !== undefined) return stop(ctx, t("ui.link.conflict.decided", { resolution: decided }));
   if ((await run(["conflict", "resolve", id, `--resolution=${resolution}`, ...(side ? [`--take=${side}`] : []), `--reasoning=${t("ui.link.conflict.by", { why })}`], true)) !== 0) return false;
   out(ctx, t("ui.link.conflict.done"));
   return true;

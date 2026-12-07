@@ -256,14 +256,17 @@ test("a device decides as the person through the gateway: a conflict by side, a 
     assert.equal(typeof decided.data.parent, "string");
     const c = (await w.ok(["conflict", "show", conflict, "--json"])).json.conflict;
     assert.deepEqual([c.state, c.taken, c.decidedBy, c.decidedIn, c.reasoning], ["resolved", "user", "user", "app", "rozhodnuto na zařízení Telefon Lhotáků"]);
+    assert.deepEqual(c.decidedVia, ME, "the device that decided, on the record (spec 174 U3)");
     for (const o of viaOps(t1)) assert.deepEqual(o.via, ME, o.op);
     const gone = await act(`device/conflict/${conflict}`, { take: "research", reasoning: "Lhota – Лхота".normalize("NFD") });
     assert.deepEqual([gone.s, gone.data.code], [409, "conflict.gone"]);
+    assert.deepEqual([gone.data.decided.by, gone.data.decided.device, gone.data.decided.take], ["device", ME, "user"], "how it was decided (R4)");
 
     // hypotheses: a variant with its decision (NFC), none holds, the proposal not taken; decided again — gone
     const h1 = await act("device/hypothesis/H0001", { variant: "A", decision: "Křest uvádí otce Václava".normalize("NFD") });
     assert.equal(h1.s, 200, JSON.stringify(h1.data));
     assert.deepEqual([h1.data.hypothesis.state, h1.data.hypothesis.chosen, h1.data.hypothesis.decidedIn, h1.data.hypothesis.decision], ["decided", "A", "app", "Křest uvádí otce Václava"]);
+    assert.deepEqual(h1.data.hypothesis.decidedVia, ME);
     const h2 = await act("device/hypothesis/H0002", { abandon: true });
     assert.deepEqual([h2.s, h2.data.hypothesis.state, h2.data.hypothesis.decision], [200, "abandoned", "rozhodnuto na zařízení Telefon Lhotáků"]);
     const h3 = await act("device/hypothesis/H0003", { keepOpen: true });

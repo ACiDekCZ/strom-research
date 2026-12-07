@@ -34,6 +34,7 @@ import { settledClaim, leadingLabel } from "../core/labels.ts";
 import { sameFamily } from "../core/surnames.ts";
 import { changeLines } from "../core/changelog.ts";
 import { isAgent } from "../core/which.ts";
+import { viaDevice, viaTaken } from "../core/devicevia.ts";
 import { foldText } from "../core/text.ts";
 import { FIND_ORDER, findGroups, findInFiles, findRecords, findTypes, parseQuery, type FindHit } from "../core/find.ts";
 import { makeNote, makeNotes, splitText } from "../core/actions.ts";
@@ -224,7 +225,7 @@ function reopenHypothesis(ctx: Context, tree: Tree, h0: Hypothesis, o: { said: s
     (h) => {
       const previous = previousOf(h);
       const was = `earlier ${h.state}${agentDecided(h) ? " by the agent" : h.decidedIn === "app" ? " in the Strom app" : ""}${h.chosen ? ` for ${h.chosen}` : ""}: ${h.decision ?? ""} — opened again${inApp ? " in the Strom app" : ""}${reason ? `: ${reason}` : ""}`;
-      const { chosen: _c, decision: _d, decidedBy: _b, decidedByAgent: _a, decidedAt: _t, decidedIn: _i, leftOpen: _l, proposal: _p, previous: _was, wrote: _w, ...rest } = h;
+      const { chosen: _c, decision: _d, decidedBy: _b, decidedByAgent: _a, decidedAt: _t, decidedIn: _i, decidedVia: _v, leftOpen: _l, proposal: _p, previous: _was, wrote: _w, ...rest } = h;
       return { ...rest, state: "open" as const, ...(previous ? { previous } : {}), notes: [...h.notes, makeNote(tree, truncate(was, 480))] };
     },
     { op: "hypothesis.reopen", summary: `${id} reopened${inApp ? " in the Strom app" : ""}`, ...(reason ? { reason } : {}) },
@@ -764,6 +765,8 @@ register(
       // who decides: the user (in the Strom app through the bridge, or at a terminal), else an agent
       const by: "user" | "agent" = tree.actor === "user" ? "user" : "agent";
       const inApp = ctx.env.STROM_FOR_APP === "1" || (by === "user" && opts["from-app"] === true);
+      // decided on a device of the home network (the gateway names it): which, kept with the decision (spec 174 U3)
+      const via = inApp && viaTaken(ctx.env) ? viaDevice(ctx.env) : undefined;
       let did: string | undefined;
       let again: Conflict | undefined;
       const x = tree.withTreeLock(() => {
@@ -796,8 +799,8 @@ register(
           "conflict",
           (c) => {
             // decided (again): a mark of review of a source deleted goes (spec 117 K1.7)
-            const { taken: _t, decidedIn: _i, review: _r, ...rest } = c;
-            return { ...rest, state: "resolved", resolution, reasoning: String(opts.reasoning), decidedBy: by, ...(inApp ? { decidedIn: "app" as const } : {}), decidedAt: new Date().toISOString(), ...(side ? { taken: side } : {}), notes: [...c.notes, ...earlier, ...newer] };
+            const { taken: _t, decidedIn: _i, decidedVia: _v, review: _r, ...rest } = c;
+            return { ...rest, state: "resolved", resolution, reasoning: String(opts.reasoning), decidedBy: by, ...(inApp ? { decidedIn: "app" as const } : {}), ...(inApp && via ? { decidedVia: via } : {}), decidedAt: new Date().toISOString(), ...(side ? { taken: side } : {}), notes: [...c.notes, ...earlier, ...newer] };
           },
           {
             op: "conflict.resolve",
@@ -1217,6 +1220,8 @@ register(
       const who = tree.actor === "user" ? "agent" : tree.actor;
       // picked in the Strom app (its link, confirmed here): the person's own — never an agent's mark
       const inApp = !byAgent && opts["from-app"] === true;
+      // decided on a device of the home network (the gateway names it): which, kept with the decision (spec 174 U3)
+      const via = inApp && viaTaken(ctx.env) ? viaDevice(ctx.env) : undefined;
       // the person's decision is on the tree at once (spec 074 K1.5): what an earlier one of theirs wrote taken off first
       // (kept where other work stands on it — then it is the tree's own), the links of its variant written — never an
       // agent's (it records its decision itself, with its sources)
@@ -1232,11 +1237,11 @@ register(
           const notes = earlier ? [...h.notes, makeNote(tree, truncate(`earlier ${h.state}${agentDecided(h) ? " by the agent" : h.decidedIn === "app" ? " in the Strom app" : ""}: ${earlier}`, 480))] : h.notes;
           // the decision replaced, for the Strom app (_PREV); none of an open one — an earlier one opened again stays
           const previous = previousOf(h) ?? h.previous;
-          const { chosen: _was, proposal: _proposed, decidedBy: _by, decidedByAgent: _agent, leftOpen: _left, decidedIn: _in, previous: _prev, wrote: _wrote, ...rest } = h;
+          const { chosen: _was, proposal: _proposed, decidedBy: _by, decidedByAgent: _agent, leftOpen: _left, decidedIn: _in, decidedVia: _via, previous: _prev, wrote: _wrote, ...rest } = h;
           const state = abandon ? ("abandoned" as const) : ("decided" as const);
           // the person's decision takes the agent's mark off; an agent's never sets the person's (an older strom reads
           // a decision without it as the agent's, as before)
-          return { ...rest, state, decision, ...(chosen ? { chosen: chosen.label } : {}), ...(byAgent ? { decidedByAgent: who } : { decidedBy: "user" as const }), ...(inApp ? { decidedIn: "app" as const } : {}), decidedAt: now, ...(previous ? { previous } : {}), ...(wrote?.wrote.length ? { wrote: wrote.wrote } : {}), notes };
+          return { ...rest, state, decision, ...(chosen ? { chosen: chosen.label } : {}), ...(byAgent ? { decidedByAgent: who } : { decidedBy: "user" as const }), ...(inApp ? { decidedIn: "app" as const } : {}), ...(inApp && via ? { decidedVia: via } : {}), decidedAt: now, ...(previous ? { previous } : {}), ...(wrote?.wrote.length ? { wrote: wrote.wrote } : {}), notes };
         },
         { op: "hypothesis.decide", summary: `${id} ${abandon ? "abandoned" : "decided"}${chosen ? ` for ${chosen.label}` : ""}${reason ? " again" : ""}${asProposed ? " as proposed" : ""}${byAgent ? " by the agent" : ""}${inApp ? " in the Strom app" : ""}`, reason },
       );

@@ -57,7 +57,7 @@ import type { TableMarks, TableWait } from "../core/tablemarks.ts";
 import { readersOf } from "../core/review.ts";
 import { confirmedOn, factMark, markOf, nameMark } from "../core/readers.ts";
 import { nameEid } from "../core/namestatus.ts";
-import { sexRaw, sideText, sidesOf } from "../core/conflicts.ts";
+import { sentOfSide, sexRaw, sideEffect, sideText, sidesOf } from "../core/conflicts.ts";
 import { settledClaim } from "../core/labels.ts";
 import { humanTask } from "../cli/human.ts";
 import { parseYears } from "../core/years.ts";
@@ -241,6 +241,15 @@ export interface ExportOptions {
    * when the side's is (a title taken off), a sex also as 3 _STROM_RAW M|F|U.
    */
   conflictSides?: boolean;
+  /**
+   * With conflictSides, for an app that decides a child's parents and a person removed itself (APP_DECIDES_HERE, spec
+   * 174 U3): an open conflict of a child's parents (FAMC) by side too, 2 _STROM_TAKE Y and 2 _STROM_CHILD @P…@ under
+   * it, under each of its values 3 _STROM_FAM @F…@ (the research's family of the child; the user's parents' family when
+   * the research has one) and 3 _STROM_PARENT @P…@ per parent; under each value of an open conflict of a person removed
+   * on one side (PERSON) 3 _STROM_EFFECT keep|remove (what taking it does to the person) and, on the side that removes
+   * them naming the earlier send, 3 _STROM_SENT I…. Pointers only to records in the file.
+   */
+  decideHere?: boolean;
   /**
    * The Strom profile, for an app that opens a reading of a document from its source (APP_SHOWS_READINGS): a source
    * made of a reading confirmed in the app carries 1 _STROM_READING D… with 2 _STROM_ENTRY e….
@@ -1263,8 +1272,19 @@ export function exportGedcom(tree: Tree, opts: ExportOptions = {}): ExportResult
       if (c.review) w.line(2, "_STROM_REVIEW", c.review.why);
       const deleted = (id: string | undefined): id is string => !!id && deletedSource(tree.get<Source>(id));
       // a conflict of the user's edit the app decides by side (open: it may now), each value with its side
-      const sides = opts.conflictSides && opts.for === "strom" ? sidesOf(c) : undefined;
+      // a child's parents (FAMC) only to an app that decides them itself (spec 174 U3): an older one sees nothing new
+      const here = !!opts.decideHere && c.state === "open";
+      const sides = opts.conflictSides && opts.for === "strom" && (here || c.fact !== "FAMC") ? sidesOf(c) : undefined;
       if (sides && c.state === "open") w.line(2, "_STROM_TAKE", "Y");
+      // the child a conflict of its parents is about, and each side's family and parents (only records in the file)
+      const parents = here && sides && c.parents ? c.parents : undefined;
+      if (parents && personIds.has(parents.child)) w.line(2, "_STROM_CHILD", x(parents.child));
+      const sideFamily = (side: "user" | "research"): { family?: string; partners: string[] } => {
+        if (!parents) return { partners: [] };
+        const id = side === "research" ? parents.from : parents.to;
+        const f = id ? families.find((y) => y.id === id) : undefined;
+        return { ...(f ? { family: f.id } : {}), partners: side === "research" ? (tree.get<Family>(parents.from)?.partners ?? []) : parents.partners };
+      };
       for (const claim of c.claims) {
         const side = sides ? (claim === sides.user ? "user" : claim === sides.research ? "research" : undefined) : undefined;
         // in the research's language (found on Mac: "14 JAN 1931, Dolní Lhota, house 12" in the app's dialog); a side's
@@ -1280,6 +1300,18 @@ export function exportGedcom(tree: Tree, opts: ExportOptions = {}): ExportResult
         if (side) {
           w.line(3, "_STROM_SIDE", side);
           if (c.fact === "SEX") w.line(3, "_STROM_RAW", sexRaw(claim.value));
+          if (parents) {
+            const { family, partners } = sideFamily(side);
+            if (family) w.line(3, "_STROM_FAM", x(family));
+            for (const p of new Set(partners)) if (personIds.has(p)) w.line(3, "_STROM_PARENT", x(p));
+          }
+          // a person removed on one side: what the side does to them, the send that removed them
+          const effect = here ? sideEffect(c, side) : undefined;
+          if (effect) {
+            w.line(3, "_STROM_EFFECT", effect);
+            const sent = effect === "remove" ? sentOfSide(claim) : undefined;
+            if (sent) w.line(3, "_STROM_SENT", sent);
+          }
         }
       }
       if (c.state === "resolved" && c.resolution) {

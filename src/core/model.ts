@@ -1168,6 +1168,11 @@ export interface Conflict extends BaseRecord {
   /** The user decided it in the Strom app (its link with the side picked there). */
   decidedIn?: "app";
   /**
+   * The device of the home network the user decided it on (the Strom app there, spec 174 U3): its id and its name as
+   * it was. None: decided on this computer (or by an older strom).
+   */
+  decidedVia?: AppClient;
+  /**
    * A conflict of the user's edit the person left to the agent (the Strom app's "Leave it to the agent", strom conflict
    * leave): only then may an agent decide it — otherwise it is the person's alone.
    */
@@ -1232,6 +1237,8 @@ export interface Hypothesis extends BaseRecord {
    * hypothesis decide --from-app). Only the person's decision; the next one takes it off.
    */
   decidedIn?: "app";
+  /** The device of the home network the person decided it on (spec 174 U3); the next decision takes it off. */
+  decidedVia?: AppClient;
   /**
    * The decision before the last change (decided again, or opened again): for the Strom app (_PREV) — the notes keep
    * every earlier one in words.

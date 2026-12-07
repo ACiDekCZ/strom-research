@@ -50,7 +50,7 @@ const CHILDREN: Record<string, string[]> = {
   "INDI._STROM_IMPORT": ORIGINAL_ID_TAGS,
   "INDI._STROM_XID": ORIGINAL_ID_TAGS,
   "INDI._STROM_SEX_ORIGIN": ["_STROM_WAS"],
-  "INDI._STROM_CONFLICT": ["TYPE", "TITL", "STAT", "_STROM_KIND", "_STROM_TAKE", "_STROM_REVIEW", "VAL", "DECI"],
+  "INDI._STROM_CONFLICT": ["TYPE", "TITL", "STAT", "_STROM_KIND", "_STROM_TAKE", "_STROM_REVIEW", "_STROM_CHILD", "VAL", "DECI"],
   // who decided a hypothesis, why and when (APP_SHOWS_HYPOTHESIS_DECIDER: 2 _BY agent, 2 DECI, 2 _AT)
   // and for an app that decides one by a pick (APP_DECIDES_HYPOTHESES): 2 _PICK, 2 _PREV, 2 _REOPEN, 2 _PROP, 2 _LEFT
   "INDI._STROM_HYPO": ["TITL", "STAT", "_CHOSEN", "NOTE", "_VAR", "_BY", "DECI", "_AT", "_PICK", "_PREV", "_REOPEN", "_PROP", "_LEFT"],
@@ -69,7 +69,7 @@ const CHILDREN: Record<string, string[]> = {
   "_STROM_EDGE._JOIN": ["_VAR", "_ISLAND", "_HELD"],
   // a value of a conflict the app decides by side: its side, a sex as M, F or U
   // a value's or a decision's source the person deleted (spec 117): in place of its SOUR
-  _STROM_VALUE: ["SOUR", "_STROM_SIDE", "_STROM_RAW", "_STROM_RETRACTED"],
+  _STROM_VALUE: ["SOUR", "_STROM_SIDE", "_STROM_RAW", "_STROM_RETRACTED", "_STROM_FAM", "_STROM_PARENT", "_STROM_EFFECT", "_STROM_SENT"],
   "INDI.NAME": ["TYPE", "GIVN", "SURN", "NPFX", "NSFX", "NICK", "SPFX", "SOUR", "NOTE", "_STROM_PRIMARY", "_STROM_ORIGIN", "_STROM_WAS", "_STROM_STATUS", "_STROM_EID", "_STROM_CONFIRMED", "_STROM_VERIFY", "_STROM_CHECKED"],
   // a family tree's value changed since: its import, the part, the key to put it back
   _STROM_WAS: ["_STROM_IMPORT", "_PART", "_REF"],
@@ -133,6 +133,8 @@ const TEXT_TAGS = new Set(["_STROM_FOLIO", "_STROM_IMAGE", "_STROM_LOCATOR", "_O
 const EXTENSIONS = new Set([
   "_STORY", "_WITN", "_FREL", "_MREL", "_STROM_KIND", "_URL", "_STROM_TREE", "_STROM_HEAD", "_STROM_LINKS", "_STROM_CLIP",
   "_STROM_ASOF", "_SCHEME", "_STROM_CONFLICT", "_STROM_TAKE", "_STROM_SIDE", "_STROM_RAW", "_STROM_HYPO", "_STROM_SEARCHED", "_AT", "_BY",
+  // a conflict the app decides itself (spec 174 U3): the child, each side's family and parents, what it does to a person
+  "_STROM_CHILD", "_STROM_FAM", "_STROM_PARENT", "_STROM_EFFECT", "_STROM_SENT",
   // a conflict to be looked at again, the deleted source of a value or decision (spec 117)
   "_STROM_REVIEW", "_STROM_RETRACTED",
   // where the tree ends (_STROM_EDGE) and the families nothing links to it (_STROM_ISLAND), with their parts
