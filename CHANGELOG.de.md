@@ -7,7 +7,7 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
 
 ## 1.42.0
 
-*In Vorbereitung: die Betas bis 1.42.0-beta.5. Der Abschnitt ist mit dem Release vollständig.*
+*In Vorbereitung: die Betas bis 1.42.0-beta.6. Der Abschnitt ist mit dem Release vollständig.*
 
 - **Häuser aus der Strom-App:** `strom intake` eines Stammbaums der Strom-App (GEDCOM oder JSON) übernimmt die dort
   den Personen gegebenen Häuser als Angaben der Person; `strom sync` behält sie und gibt sie zurück – auch mit zu einem
@@ -47,7 +47,9 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   – auch nach `strom live stop`, wenn die Brücke unter einer neuen Adresse startet, die ins Fenster der App kommt.
 - **Denkaufwand medium empfohlen:** die Einrichtung und `strom config` schlagen zuerst `medium` vor, auch für das Lesen
   der Quellen: im Test wurden alte Handschriften damit so gut gelesen wie mit `high`, für etwa drei Viertel der Kosten
-  und zwei Drittel der Zeit. Ein schon gespeicherter Denkaufwand bleibt, wie er ist.
+  und zwei Drittel der Zeit. Ein schon gespeicherter Denkaufwand bleibt, wie er ist. Remote Control wird beschrieben,
+  wie es wirkt: nur in einem Gespräch (`strom chat`, `strom run --interactive`); `strom run`, bei dem der Agent allein
+  arbeitet, gibt es nicht mehr weiter, da eine solche Sitzung ohnehin nie auf dem Telefon erschien.
 - **Entscheiden in der Strom-App auf diesem Computer:** die App lässt sich mit einem Code, den ein Fenster des Systems
   zeigt, mit der Forschung koppeln; dann entscheidet sie einen Widerspruch einer Änderung nach Seite (auch zu den Eltern
   eines Kindes und zu einer entfernten Person), eine Hypothese und mehrere auf einmal, jeweils mit Begründung, ohne
@@ -55,6 +57,14 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   wurde, wird gesagt, auch von wem und wann; ein Programm mit der Adresse der Brücke ohne Kopplung entscheidet nichts.
   `strom phone list` zeigt die Kopplung, `strom phone remove dv_…` hebt sie auf. Ab der Version der Strom-App, die so
   koppelt.
+  Eine Seite, die der Agent nicht sieht, wird direkt in der
+  mit der Forschung gekoppelten App geprüft – funktioniert, nur dort anzusehen oder funktioniert nicht, mit einer
+  Notiz – auf diesem Computer und auf einem Gerät des Heimnetzes, geschrieben wie `strom task wake T… --check` (mit
+  dem Namen des Geräts). Inzwischen anderswo geändert: nichts wird geschrieben. Die App sieht auch, ob sie noch
+  gekoppelt ist, und kann die Kopplung selbst aufheben; eine beiseitegelegte Datei eines Buches zählt nicht mehr als
+  „nur im Terminal“, da auch die App sie beantwortet. Ein Konflikt um eine Person in „Was wartet“ nennt, um wen es
+  geht, und die Werte beider Seiten; eine Entscheidung ohne Begründung hat auf dem Computer und auf einem Gerät
+  denselben Satz.
 
 ## 1.41.0
 

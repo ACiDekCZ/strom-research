@@ -53,6 +53,7 @@ import { anyoneAtWork } from "../core/workers.ts";
 import { conflictsToDecide } from "../core/conflicts.ts";
 import { assertNotHeld, claimTask, othersAtWork, tookOverLine } from "../core/session.ts";
 import { isAgent } from "../core/which.ts";
+import { viaDevice } from "../core/devicevia.ts";
 import { currentSession } from "../core/session.ts";
 import { siteAskedSince, webDomain } from "../core/metrics.ts";
 import { permissionWait } from "../core/archivewait.ts";
@@ -436,7 +437,7 @@ function taskDetail(tree: Tree, t: Task): string {
     t.state === "waiting" && t.wait?.url ? `url    ${t.wait.url}` : undefined,
     t.state === "waiting" && t.wait?.book ? `book   ${t.wait.book} — the book to be searched` : undefined,
     // the person's own answers (only theirs: strom task wake --answer/--check), apart from the notes
-    ...(t.answers ?? []).map((a) => `person ${a.at.slice(0, 10)} answered${a.givenIn === "app" ? " in the Strom app" : ""}${a.check ? ` ${a.check}` : ""}${a.answer ? `: ${a.whole ?? a.answer}` : ""} (asked: ${truncate(a.asked, 80)})`),
+    ...(t.answers ?? []).map((a) => `person ${a.at.slice(0, 10)} answered${a.givenIn === "app" ? ` in the Strom app${a.device ? ` on the device ${a.device.name ?? a.device.id}` : ""}` : ""}${a.check ? ` ${a.check}` : ""}${a.answer ? `: ${a.whole ?? a.answer}` : ""} (asked: ${truncate(a.asked, 80)})`),
     // the files that came for what it waited for: only that they came (strom intake --answers, the Strom app)
     ...(t.files ?? []).map((f) => `file   ${f.at.slice(0, 10)} ${f.input} came (${f.by}; asked: ${truncate(f.asked, 80)})`),
   );
@@ -1562,6 +1563,9 @@ register(
       "task that waits for the user's check of a site comes back only with their answer.\n" +
       "The answer may come from the Strom app too (its What waits, through the bridge: POST /waiting/<T…> {\"do\":\n" +
       "\"answer\"}) — kept the same, marked as given in the app (via app); the bridge runs this then, never an agent.\n" +
+      "A check of a site only from the Strom app paired with the research (its sealed request device/check/<T…>, on this\n" +
+      "computer or a device of the home network through its gateway, the device named on the answer) — never through the\n" +
+      "bridge's token alone: POST /waiting/<T…> {\"do\": \"check\"} is refused (check.link).\n" +
       "--retry: the person returns waiting tasks to the agent from What waits (strom's menu, the Strom app: POST\n" +
       "/waiting/<T…> or /group/<key> {\"do\":\"retry\"}) — images of an archive only a browser reaches, once the cause is\n" +
       "gone (the browser held the downloads back, the agent's session ended, the agent's browser reaches the archive now,\n" +
@@ -1602,7 +1606,7 @@ register(
           code: "task.proposal.person",
           params: { task: id, source: seen.proposal.source },
         });
-      if (check && !seen.awaitsCheck) throw new UsageError(`${id} waits for no check of a site — --check answers strom task wait --check`, { hint: answer ? `strom task wake ${id} --answer "…"` : `strom task show ${id}` });
+      if (check && !seen.awaitsCheck) throw new UsageError(`${id} waits for no check of a site — --check answers strom task wait --check`, { hint: answer ? `strom task wake ${id} --answer "…"` : `strom task show ${id}`, code: "task.no-check", params: { task: id } });
       // a check of a site comes back with the person's answer only — never woken round it by an agent
       if (seen.state === "waiting" && seen.awaitsCheck && !check && (isAgent(ctx.env) || !ctx.interactive))
         throw new UsageError(`${id} waits for the person's check of ${seen.awaitsCheck.url} — only the person answers it (strom's menu, What waits; or strom task wake ${id} --check works|view|no in their own terminal)`, {
@@ -1623,6 +1627,7 @@ register(
       // the Strom app's, whose bridge runs this as the person's (never with an agent's marks)
       let via: PersonAnswer["via"];
       const fromApp = ctx.env.STROM_FOR_APP === "1" && !isAgent(ctx.env);
+      const device = fromApp ? viaDevice(ctx.env) : undefined;
       if (!fromApp && (answer || check)) {
         if (seen.state !== "waiting")
           throw new UsageError(`${id} does not wait for the user (it is ${seen.state}) — the answer is not needed there`, { hint: `strom task show ${id}` });
@@ -1658,6 +1663,8 @@ register(
                 at: now(),
                 ...(via ? { via } : {}),
                 ...(fromApp ? { givenIn: "app" as const } : {}),
+                // on a device of the home network (its gateway names it): which one (spec 175 K1.1)
+                ...(fromApp && device ? { device } : {}),
               }
             : undefined;
         // why it comes back (--reason, or --note as agents type it): kept with the change in the history

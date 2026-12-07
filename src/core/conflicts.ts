@@ -5,7 +5,8 @@ import type { AppClient, Conflict, Family, Person } from "./model.ts";
 import { ui, type UIKey } from "../cli/ui.ts";
 import { UsageError } from "./errors.ts";
 import type { Tree } from "./tree.ts";
-import { claimText } from "./people.ts";
+import { birthEvent, claimText, gedcomName, primaryName } from "./people.ts";
+import { dateYears } from "./gdate.ts";
 import { settledClaim } from "./labels.ts";
 import { actsAsArchive } from "./state.ts";
 import { PROPOSAL_NOW } from "./origin.ts";
@@ -89,17 +90,39 @@ const TAGGED = new Set(["NAME", "SEX", "NPFX", "NSFX", "FAMC", "PERSON"]);
 /**
  * What a Strom app that decides a conflict itself (APP_DECIDES_HERE, spec 174 U3) is told of it among what waits: that a
  * side is taken, the fact ("value" for a fact's value), the person it is about (a child's parents: the child; a couple's
- * fact: its first partner) and, for a person removed on one side, what each side does to them. None for one not decided
- * by side.
+ * fact: its first partner), for a person removed on one side what each side does to them, and (spec 175, N4) the two
+ * sides as the research says them (`values`, the Strom file's VAL) — a person's conflict also with whom it is about
+ * (`name`, `born`: their year of birth) where the file has them no more, and the send that removed them (`sent`).
+ * None for one not decided by side.
  */
-export function conflictForApp(tree: Tree, c: Conflict): { take: true; fact: string; person?: string; sides?: { user: "keep" | "remove"; research: "keep" | "remove" } } | undefined {
+export function conflictForApp(
+  tree: Tree,
+  c: Conflict,
+): { take: true; fact: string; person?: string; sides?: { user: "keep" | "remove"; research: "keep" | "remove" }; values?: { user: string; research: string }; name?: string; born?: number; sent?: string } | undefined {
   if (c.state !== "open" || !sidesOf(c)) return undefined;
   const fact = TAGGED.has(c.fact ?? "") ? c.fact! : "value";
   const family = c.subject.find((s) => s.startsWith("F"));
   const person = c.parents?.child ?? c.subject.find((s) => s.startsWith("P")) ?? (family ? tree.get<Family>(family)?.partners[0] : undefined);
   const user = sideEffect(c, "user");
   const research = sideEffect(c, "research");
-  return { take: true, fact, ...(person ? { person } : {}), ...(user && research ? { sides: { user, research } } : {}) };
+  const values = appSides(tree, c, true)?.sides;
+  // whom a person's conflict is about, as the research names them (the record kept when they were removed)
+  const p = fact === "PERSON" && person ? tree.get<Person>(person) : undefined;
+  const name = p?.type === "person" ? gedcomName(primaryName(p)).replace(/\//g, "").replace(/\s+/g, " ").trim() : "";
+  const years = p?.type === "person" ? dateYears(birthEvent(p)?.date ?? "") : [];
+  // removed by an earlier send (the research's side, as the Strom file's _STROM_SENT): the user's removal names none
+  const by = sidesOf(c);
+  const sent = fact === "PERSON" && by ? sentOfSide(by.research) : undefined;
+  return {
+    take: true,
+    fact,
+    ...(person ? { person } : {}),
+    ...(user && research ? { sides: { user, research } } : {}),
+    ...(values ? { values } : {}),
+    ...(name ? { name } : {}),
+    ...(years.length ? { born: Math.min(...years) } : {}),
+    ...(sent ? { sent } : {}),
+  };
 }
 
 /** The send (I…) a person's side "removed I…" names (PERSON: the earlier send that removed them), else none. */

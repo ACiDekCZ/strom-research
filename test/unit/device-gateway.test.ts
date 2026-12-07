@@ -158,7 +158,7 @@ test("/status as a device is told it: no folder of the computer, no agent's work
     for (const k of ["path", "treesRoot", "work", "agents", "links", "linkScheme", "browser"]) assert.ok(!(k in out), k);
     assert.ok(!text.includes(home), text);
     assert.doesNotMatch(text, /strom-research(-beta)?:/);
-    assert.deepEqual(out.device, { id: "dv_aaaaaaaaaaaaaaaa", name: "Telefon Lhotáků", kind: "phone", actions: ["device.rename", "device.unpair", "device.home", "conflict.decide", "hypothesis.decide", "sync.undo", "media.put", "agent.bridge"], others: 0 });
+    assert.deepEqual(out.device, { id: "dv_aaaaaaaaaaaaaaaa", name: "Telefon Lhotáků", kind: "phone", actions: ["device.rename", "device.unpair", "device.home", "conflict.decide", "hypothesis.decide", "decide.bulk", "waiting.check", "sync.undo", "media.put", "agent.bridge"], others: 0 });
     assert.deepEqual(out.books, { list: [{ title: "Matrika Lhota" }] });
     assert.deepEqual(out.said, ["čisté"]);
     assert.deepEqual((out.waiting as any[]).map((w) => [w.id, w.text, w.note]), [["T0001", "Napsat archivu v Lhotě", undefined], ["T0002", undefined, "Лхота — обычный текст"]]);
@@ -232,9 +232,9 @@ test("the computer's name on the network: the first part of its hostname as DNS 
   for (const [said, want] of [["lhota-pc", "lhota-pc.local"], ["Lhota-PC.local", "lhota-pc.local"], ["Počítač", null], ["Lhotův Mac", null], ["Лхота", null], ["", null], ["-lhota", null], ["lhota-", null], ["a".repeat(63), `${"a".repeat(63)}.local`], ["a".repeat(64), null]] as const)
     assert.equal(localName({ ...test, STROM_DEVICE_LOCAL_NAME: said }), want, said);
   // what a device may do with itself
-  assert.deepEqual(deviceActions({}, { host: "192.168.1.23:47811", local: "lhota-pc.local:47811" }), ["device.rename", "device.unpair", "device.home", "device.move", "conflict.decide", "hypothesis.decide", "sync.undo", "media.put", "agent.bridge"]);
-  assert.deepEqual(deviceActions({}, { host: "lhota-pc.local:47811", local: "lhota-pc.local:47811" }), ["device.rename", "device.unpair", "device.home", "conflict.decide", "hypothesis.decide", "sync.undo", "media.put", "agent.bridge"]);
-  assert.deepEqual(deviceActions({ of: "dv_aaaaaaaaaaaaaaaa" }, { host: "192.168.1.23:47811", local: null }), ["device.rename", "device.unpair", "conflict.decide", "hypothesis.decide", "sync.undo", "media.put", "agent.bridge"]);
+  assert.deepEqual(deviceActions({}, { host: "192.168.1.23:47811", local: "lhota-pc.local:47811" }), ["device.rename", "device.unpair", "device.home", "device.move", "conflict.decide", "hypothesis.decide", "decide.bulk", "waiting.check", "sync.undo", "media.put", "agent.bridge"]);
+  assert.deepEqual(deviceActions({}, { host: "lhota-pc.local:47811", local: "lhota-pc.local:47811" }), ["device.rename", "device.unpair", "device.home", "conflict.decide", "hypothesis.decide", "decide.bulk", "waiting.check", "sync.undo", "media.put", "agent.bridge"]);
+  assert.deepEqual(deviceActions({ of: "dv_aaaaaaaaaaaaaaaa" }, { host: "192.168.1.23:47811", local: null }), ["device.rename", "device.unpair", "conflict.decide", "hypothesis.decide", "decide.bulk", "waiting.check", "sync.undo", "media.put", "agent.bridge"]);
   // the agent started as the app on the computer starts it (spec 094 K3.15): only where the agent researches
   assert.deepEqual(deviceActions({}, { local: null, research: true }).slice(-3), ["media.put", "agent.start", "agent.bridge"]);
 });

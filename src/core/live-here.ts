@@ -1,6 +1,6 @@
 // The bridge's part of the Strom app paired on this computer (spec 174 U3, V1 A): the pairing (POST <token>/device/here,
 // POST <token>/device/here/pair), the app's sealed requests (POST <token>/device/x — a decision of a conflict or a
-// hypothesis, several at once, the app's name, its unpairing) and the person's list of them (GET <token>/device/here,
+// hypothesis, several at once, the answer to a check of a site, the app's own state, its name, its unpairing) and the person's list of them (GET <token>/device/here,
 // DELETE <token>/device/here/<id>). A plain POST <token>/conflict/<X> stays refused (decide.link): the token and an
 // Origin are what any program here may say — the key of a pairing the person confirmed by the code of a window is not.
 
@@ -30,7 +30,8 @@ import {
   type DeviceRequest,
 } from "./devices.ts";
 import { HerePairing, HERE_TRIES } from "./herepair.ts";
-import { decideBulk, decideOne, type DecideAnswer, type DecideDefaults } from "./decide.ts";
+import { checkOne, checkTaskId } from "./checkapp.ts";
+import { decideBulk, decideDefaults, decideOne, type DecideAnswer, type DecideDefaults } from "./decide.ts";
 import type { ChildProcess } from "node:child_process";
 
 /** The most an envelope of the app here may be (a bulk of DECIDE_BULK_MAX decisions with their reasons, sealed). */
@@ -133,13 +134,7 @@ export function hereRoutes(b: HereBridge): { answer: (req: http.IncomingMessage,
   // ——— the app's sealed requests ———
 
   /** The reason the app gave none of: the words of the link (the terminal's, the same command). */
-  const defaults = (): DecideDefaults => {
-    const l = lang();
-    return {
-      conflict: (why) => ui(l, "ui.link.conflict.by", { why: why ?? ui(l, "ui.link.conflict.inApp") }),
-      hypothesis: (how) => (how.abandon ? ui(l, "ui.link.hypothesis.abandon.default") : ui(l, how.again ? "ui.link.hypothesis.repick.default" : "ui.link.hypothesis.pick.default", { variant: how.variant ?? "" })),
-    };
-  };
+  const defaults = (): DecideDefaults => decideDefaults(lang());
 
   /** A strom of the person's for the app (no device named: the app on this computer), its answer as stromBy says it. */
   const runner = (): ((argv: string[], reply: (status: number, said: Json) => void) => void) => {
@@ -184,6 +179,18 @@ export function hereRoutes(b: HereBridge): { answer: (req: http.IncomingMessage,
       nonces.forget(deviceId);
       b.note(`the Strom app here (${deviceId}) unpaired itself`);
       return [200, { unpaired: true }];
+    }
+    // the app's own state here (spec 175 K4.1): paired while its key opens this (a key taken back: 401 before it)
+    if (what === "me" && !raw) {
+      const d = hereDeviceById(b.env, deviceId);
+      if (!d) return [401, { code: "device.unpaired" }];
+      return [200, { device: { id: d.id, name: d.name, kind: d.kind, pairedAt: d.pairedAt, lastSeenAt: d.lastSeenAt } }];
+    }
+    // the person's answer to a check of a site (spec 175 K1): as strom task wake T… --check in their terminal
+    if (what === "check" && raw && !more.length) {
+      const id = checkTaskId(raw);
+      if (!id) return [400, refusal("the path names a task by its ID: T0001", "device.id", { id: raw.slice(0, 40) })];
+      return writing(`check ${id}`, () => checkOne(tree, runner(), id, json));
     }
     if (what === "decide" && !raw) return writing("decide", () => decideBulk(tree, runner(), json, defaults(), b.head));
     if ((what === "conflict" || what === "hypothesis") && raw && !more.length) {

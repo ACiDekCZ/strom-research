@@ -176,8 +176,10 @@ export interface Waiting {
 /**
  * The options that add what only the terminal shows (the menu's What waits): the bridge never asks for them, so the
  * Strom app never shows them. Each item they add is marked `terminalOnly`; a new kind of the terminal's own goes here.
+ * (The files of a book set aside — `aside` — are no longer among them: the bridge gives them apart, /status books.aside,
+ * and the app decides them there — spec 175 K3.1. Never asked for in /status waiting: they would be there twice.)
  */
-export const TERMINAL_ONLY = ["sends", "tune", "aside", "conflicts", "milder", "hypotheses", "hypothesesOpen"] as const satisfies readonly (keyof WaitingOptions)[];
+export const TERMINAL_ONLY = ["sends", "tune", "conflicts", "milder", "hypotheses", "hypothesesOpen"] as const satisfies readonly (keyof WaitingOptions)[];
 
 /** Whether the Strom app shows a thing that waits too (its /status `waiting`): everything but the terminal's own. */
 export function inApp(w: Waiting): boolean {
@@ -219,7 +221,7 @@ export interface WaitingOptions {
   sends?: boolean;
   /** The questions about the reading of scans that are due (the terminal): the settings to ask them with. */
   tune?: Settings;
-  /** The files of the books' folders of the inbox set aside, not taken (the terminal; the app: /status books.aside). */
+  /** The files of the books' folders of the inbox set aside, not taken (the terminal; the app: /status books.aside — never here). */
   aside?: boolean;
   /** The open conflicts the person decides (the terminal; core/conflicts.ts conflictsToDecide). */
   conflicts?: boolean;
@@ -805,8 +807,8 @@ export function waitingFor(tree: Tree, o: WaitingOptions = {}): Waiting[] {
   if (o.aside && !actsAsArchive(tree))
     for (const a of asideFiles(tree, o.shared))
       out.push({
+        // shown by the Strom app too (its /status books.aside, POST /books/aside): not the terminal's own (spec 175 K3.1)
         aside: a,
-        terminalOnly: true,
         item: {
           id: `aside:${a.folder}/${a.file}`,
           what: ui(lang, a.kind === "same" ? "ui.waiting.aside.same" : "ui.waiting.aside.other", { file: a.name, book: a.recordset, image: a.image ?? "?", media: a.media }),

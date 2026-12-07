@@ -95,6 +95,13 @@ test("a device decides as the person through the gateway: a conflict by side, a 
     await w.ok(["hypothesis", "add", "Čí syn je Jan?", "--about", "P1", "--variant", "A: syn Václava", "--variant", "B: syn Jakuba"]); // H1
     await w.ok(["hypothesis", "add", "Kde se Jan narodil?", "--about", "P1", "--variant", "A: v Lhotě", "--variant", "B: jinde"]); // H2
     await w.ok(["hypothesis", "add", "Kdy se Jan oženil?", "--about", "P1", "--variant", "A: 1910", "--variant", "B: 1911"]); // H3
+    // a task that waits for the person's check of a site (spec 175 K1)
+    const agent = { env: { CLAUDECODE: "1" } };
+    await w.ok(["recordset", "add", "Lhota N 1784–1820", "--url", "https://refusing.example.org/book/1"]); // B0001
+    await w.ok(["task", "add", "Křest Jana Lhotáka", "--level", "locate", "--where", "B0001", "--why", "rodiče", "--done-when", "zápis"]); // T0001
+    await w.ok(["session", "start", "T0001"], agent);
+    await w.ok(["search", "add", "Křty Lhota 1784–1820", "--method", "web", "--result", "inconclusive", "--note", "refusing.example.org refused automated access; tried instead: the parish's copy"], agent);
+    await w.ok(["task", "wait", "T0001", "--check", "https://refusing.example.org/book/1", "--on", "Je kniha Lhota vidět i se snímky?"], agent);
     await w.ok(["config", "set", "devices.mode", "on"], { tty: true });
     fs.writeFileSync(path.join(w.env.STROM_CONFIG_DIR!, "phone.json"), JSON.stringify({ on: false, port: await freePort() }));
     const env = { STROM_ISOLATED: "1", STROM_PHONE_TEST_ANSWER: "yes", STROM_PHONE_TEST_ANSWER_MS: "200", STROM_DEVICE_APP_GATE: VERSION, STROM_DEVICE_LOCAL_NAME: "lhota-pc" };
@@ -152,7 +159,7 @@ test("a device decides as the person through the gateway: a conflict by side, a 
     const ME = { id: me.id, name: "Telefon Lhotáků" };
 
     // /status: what the device may do there
-    assert.deepEqual((await x(me, { m: "GET", p: "status" })).data.device.actions.slice(-6), ["conflict.decide", "hypothesis.decide", "sync.undo", "media.put", "agent.start", "agent.bridge"]);
+    assert.deepEqual((await x(me, { m: "GET", p: "status" })).data.device.actions.slice(-8), ["conflict.decide", "hypothesis.decide", "decide.bulk", "waiting.check", "sync.undo", "media.put", "agent.start", "agent.bridge"]);
 
     // a send of the device: whatever device it names in its file or a header, the device it is (its row's name)
     const gedText = await (async () => {
@@ -255,7 +262,8 @@ test("a device decides as the person through the gateway: a conflict by side, a 
     assert.equal(decided.data.head, head());
     assert.equal(typeof decided.data.parent, "string");
     const c = (await w.ok(["conflict", "show", conflict, "--json"])).json.conflict;
-    assert.deepEqual([c.state, c.taken, c.decidedBy, c.decidedIn, c.reasoning], ["resolved", "user", "user", "app", "rozhodnuto na zařízení Telefon Lhotáků"]);
+    // the default reason as on the computer, the device named (spec 175 N4)
+    assert.deepEqual([c.state, c.taken, c.decidedBy, c.decidedIn, c.reasoning], ["resolved", "user", "user", "app", "vybráno v aplikaci Strom na zařízení Telefon Lhotáků (rozhodnutí uživatele)"]);
     assert.deepEqual(c.decidedVia, ME, "the device that decided, on the record (spec 174 U3)");
     for (const o of viaOps(t1)) assert.deepEqual(o.via, ME, o.op);
     const gone = await act(`device/conflict/${conflict}`, { take: "research", reasoning: "Lhota – Лхота".normalize("NFD") });
@@ -268,13 +276,38 @@ test("a device decides as the person through the gateway: a conflict by side, a 
     assert.deepEqual([h1.data.hypothesis.state, h1.data.hypothesis.chosen, h1.data.hypothesis.decidedIn, h1.data.hypothesis.decision], ["decided", "A", "app", "Křest uvádí otce Václava"]);
     assert.deepEqual(h1.data.hypothesis.decidedVia, ME);
     const h2 = await act("device/hypothesis/H0002", { abandon: true });
-    assert.deepEqual([h2.s, h2.data.hypothesis.state, h2.data.hypothesis.decision], [200, "abandoned", "rozhodnuto na zařízení Telefon Lhotáků"]);
+    assert.deepEqual([h2.s, h2.data.hypothesis.state, h2.data.hypothesis.decision], [200, "abandoned", "neplatí žádná z variant – rozhodnuto v aplikaci Strom na zařízení Telefon Lhotáků"]);
     const h3 = await act("device/hypothesis/H0003", { keepOpen: true });
     assert.deepEqual([h3.s, h3.data.hypothesis.state, typeof h3.data.hypothesis.leftOpen], [200, "open", "string"]);
     const twice = await act("device/hypothesis/H0001", { variant: "B" });
     assert.deepEqual([twice.s, twice.data.code], [409, "hypothesis.gone"]);
     const abandonedAgain = await act("device/hypothesis/H0002", { keepOpen: true });
     assert.deepEqual([abandonedAgain.s, abandonedAgain.data.code], [409, "hypothesis.gone"]);
+
+    // a check of a site answered on the device (spec 175 K1): as the person's, the device on the answer and its operations
+    const checkRefused: [string, unknown, number, string][] = [
+      ["device/check/T0001", { check: "maybe" }, 400, "device.body"],
+      ["device/check/T0001", { check: "works", whom: "P1" }, 400, "device.body"],
+      ["device/check/X0001", { check: "works" }, 400, "device.id"],
+      ["device/check/T0001/again", { check: "works" }, 404, "device.unknown-action"],
+      ["device/check/T0099", { check: "works" }, 404, "waiting.none"],
+      ["device/check/T0001", { check: "works", expect: "2000-01-01T00:00:00.000Z" }, 409, "waiting.changed"],
+    ];
+    for (const [p, b, s, code] of checkRefused) {
+      const r = await act(p, b);
+      assert.deepEqual([r.s, r.data?.code], [s, code], `${p}: ${JSON.stringify(r.data)}`);
+    }
+    // the bridge's own route stays the computer's (its allowlist as before)
+    const plainCheck = await act("waiting/T0001", { do: "check", check: "works" });
+    assert.deepEqual([plainCheck.s, plainCheck.data.code], [403, "device.computer-only"]);
+    const tc = Date.now() - 1000;
+    const checked = await act("device/check/T0001", { check: "works", text: "Snímky Lhota jsou vidět".normalize("NFD") });
+    assert.equal(checked.s, 200, JSON.stringify(checked.data));
+    assert.deepEqual([checked.data.task, checked.data.check, checked.data.state, checked.data.head], ["T0001", "works", "open", head()]);
+    const answered = (await w.ok(["task", "show", "T0001", "--json"])).json.task.answers.at(-1);
+    assert.deepEqual([answered.check, answered.answer, answered.givenIn, answered.device], ["works", "Snímky Lhota jsou vidět", "app", ME]);
+    for (const o of viaOps(tc)) assert.deepEqual(o.via, ME, o.op);
+    assert.deepEqual([(await act("device/check/T0001", { check: "no" })).data.code], ["waiting.none"]);
 
     // the send taken back: its preview first (nothing written), then done; done already: said
     const t2 = head();

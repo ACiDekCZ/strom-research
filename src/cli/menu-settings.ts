@@ -154,12 +154,13 @@ export async function settingsMenu(ctx: Context, run: Run, lang: string, root: s
         });
       }
       if (!archive && claudeHere(ctx, tree)) {
-        // Claude Code may do it for its conversations itself (its own setting): what holds is said as it is.
+        // Claude Code may do it for its conversations itself (its own setting): what holds is said as it is — conversations
+        // only, never working alone (Claude Code has no Remote Control with --print, K069).
         const own = claudeRemoteAtStartup(ctx.env);
         const remote = ctx.settings.agentRemote();
         items.push({
           key: "7",
-          ...shaped(t("ui.settings.remote", { state: t(remote ? "ui.settings.remote.both" : own ? "ui.settings.remote.chats" : "ui.settings.off") }), { as: "value", to: t(remote ? "ui.switch.off" : "ui.switch.on") }),
+          ...shaped(t("ui.settings.remote", { state: t(remote || own ? "ui.settings.remote.chats" : "ui.settings.off") }), { as: "value", to: t(remote ? "ui.switch.off" : "ui.switch.on") }),
           act: async () => {
             ctx.io.stdout(t(own ? "ui.settings.remote.own" : "ui.settings.remote.about") + "\n");
             // on: the command asks the person's yes itself (Enter says no) — asked once

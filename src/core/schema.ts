@@ -234,7 +234,7 @@ export const SCHEMAS: Partial<Record<RecordType, Record<string, Spec>>> = {
     splitFrom: R("task"),
     auditFix: { t: "object", of: { at: S({ req: true }), by: S({ req: true }), givenIn: S({ enum: ["app"] }), before: { t: "any" }, made: { t: "strings", req: true }, after: { t: "any" } } },
     auditKept: { t: "object", of: { at: S({ req: true }), by: S({ req: true }), givenIn: S({ enum: ["app"] }), kinds: { t: "strings", req: true }, wait: S({ req: true, max: 64 }) } },
-    answers: { t: "array", of: { by: S({ req: true, enum: ["person"] }), asked: S({ req: true }), url: S({ max: 2000 }), check: S({ enum: CHECK_ANSWERS }), answer: S({ max: 500 }), at: S({ req: true }), via: S({ enum: ["terminal", "window"] }), givenIn: S({ enum: ["app"] }), whole: S({ max: 4000 }) } },
+    answers: { t: "array", of: { by: S({ req: true, enum: ["person"] }), asked: S({ req: true }), url: S({ max: 2000 }), check: S({ enum: CHECK_ANSWERS }), answer: S({ max: 500 }), at: S({ req: true }), via: S({ enum: ["terminal", "window"] }), givenIn: S({ enum: ["app"] }), device: { t: "object", of: { id: S({ req: true, max: 40 }), name: S({ max: 200 }) } }, whole: S({ max: 4000 }) } },
     files: { t: "array", of: { input: R(["input", "media"], true), by: S({ req: true, max: 100 }), asked: S({ req: true }), at: S({ req: true }) } },
     result: S({ max: 1000 }),
     produced: { t: "strings" },

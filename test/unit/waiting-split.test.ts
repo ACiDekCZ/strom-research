@@ -21,7 +21,14 @@ test("the split: all, only here in the terminal, waiting for a reply, the app's 
   assert.deepEqual(mixed.filter(inApp).map((w) => w.item.kind), ["letter", "images", "letter"]);
   assert.deepEqual(waitingSplit([]), { all: 0, here: 0, sent: 0, app: 0 });
   // the options the bridge never asks for: each kind of the terminal's own
-  assert.deepEqual([...TERMINAL_ONLY].sort(), ["aside", "conflicts", "hypotheses", "hypothesesOpen", "milder", "sends", "tune"]);
+  // (the files of a book set aside are the app's too — /status books.aside: spec 175 K3.1)
+  assert.deepEqual([...TERMINAL_ONLY].sort(), ["conflicts", "hypotheses", "hypothesesOpen", "milder", "sends", "tune"]);
+});
+
+test("spec 175 K3.1: the files of a book set aside count as the app's — the menu does not say them only here", () => {
+  const items = [thing("letter"), thing("aside"), thing("tune", "todo", true)];
+  assert.deepEqual(waitingSplit(items), { all: 3, here: 1, sent: 0, app: 2 });
+  assert.equal(waitingLine("cs", items), "Čeká: 3 (z toho 1 jen tady v terminálu)");
 });
 
 test("the line of the menu: what is only here and what waits for a reply said, each on its own, in every language; neither: as it was", () => {

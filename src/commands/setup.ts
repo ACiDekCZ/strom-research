@@ -2035,7 +2035,7 @@ async function setUserSetting(ctx: Context, key: string, value: string | number 
     );
   // Sessions steered from elsewhere (Remote Control): the user's decision alone — their yes in a terminal too.
   if (key === "agent.remote" && value === "on" && !s.agentRemote())
-    if (!(await ctx.requireHumanYes("Start the Claude Code sessions with Remote Control (followed and steered from claude.ai or a phone)?", "strom config set agent.remote on", "agent.remote", ui(ctx.uiLang(), "ui.consent.remote")))) return false;
+    if (!(await ctx.requireHumanYes("Start the conversations with Claude Code with Remote Control (followed and steered from claude.ai or a phone; working alone never)?", "strom config set agent.remote on", "agent.remote", ui(ctx.uiLang(), "ui.consent.remote")))) return false;
   // Asking before a connector runs is the user's safeguard: only they take it away — their yes in a terminal too.
   if (key === "connectors.consent" && value !== "on" && s.connectorsConsent())
     if (!(await ctx.requireHumanYes("Let connectors run without asking first?", `strom config set connectors.consent ${value ?? "off"}`, "connectors.consent", ui(ctx.uiLang(), "ui.consent.connectors.off")))) return false;

@@ -838,6 +838,8 @@ export interface PersonAnswer {
    * strom keeps it and reads the answer as the person's (a new value of via it would refuse).
    */
   givenIn?: "app";
+  /** The device of the home network it was given on (the Strom app there, through the gateway: spec 175 K1.1). */
+  device?: AppClient;
   /** The whole answer when it is longer than `answer` holds (500 characters: an older strom's limit), at most 4000. */
   whole?: string;
 }

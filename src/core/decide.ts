@@ -85,6 +85,22 @@ export interface DecideDefaults {
   hypothesis: (how: { variant?: string; abandon?: boolean; again: boolean }) => string;
 }
 
+/**
+ * The reasons a decision of the Strom app is written with where it gave none — the same shape on the computer and on a
+ * device of the home network (N4): a conflict's reason, given or not, said as the user's decision; the device named
+ * where it was decided on one.
+ */
+export function decideDefaults(lang: string, device?: { name?: string; id: string }): DecideDefaults {
+  const name = device ? device.name || device.id : undefined;
+  return {
+    conflict: (why) => ui(lang, "ui.link.conflict.by", { why: why ?? (name !== undefined ? ui(lang, "ui.link.conflict.inAppDevice", { name }) : ui(lang, "ui.link.conflict.inApp")) }),
+    hypothesis: (how) => {
+      if (name !== undefined) return how.abandon ? ui(lang, "ui.link.hypothesis.abandon.device", { name }) : ui(lang, how.again ? "ui.link.hypothesis.repick.device" : "ui.link.hypothesis.pick.device", { name, variant: how.variant ?? "" });
+      return how.abandon ? ui(lang, "ui.link.hypothesis.abandon.default") : ui(lang, how.again ? "ui.link.hypothesis.repick.default" : "ui.link.hypothesis.pick.default", { variant: how.variant ?? "" });
+    },
+  };
+}
+
 const bad = (tree: Tree, shape: string): { status: number; body: Record<string, unknown> } => ({ status: 400, body: { ...decideRefusal(tree, "ui.decide.refused.body", "device.body"), error: shape } });
 
 /**

@@ -122,7 +122,7 @@ export interface UserConfig {
   agentPermissions?: string;
   /** Where the user talks with the agent: its desktop app or the terminal (unset: the app when it is installed). */
   agentWhere?: string;
-  /** Claude Code sessions strom starts with Remote Control: on, off (default). */
+  /** Conversations with Claude Code strom starts with Remote Control: on, off (default); never working alone. */
   agentRemote?: string;
   agentBrowser?: string;
   /** Claude Code's own folder (agent.claudeConfigDir; CLAUDE_CONFIG_DIR wins). */
@@ -417,7 +417,7 @@ export const SETTINGS: SettingDef[] = [
   { key: "agent.permissions", env: "", tree: false, kind: "choice", choices: PERMISSION_LEVELS, description: "what the agent may do without asking you: ask (what the tree allows; anything else it asks), auto (default: what the tree allows; anything else the agent's own review decides, asking only when risky), full (everything but what the tree denies) — only you raise it" },
   { key: "agent.where", env: "STROM_AGENT_WHERE", tree: false, kind: "choice", choices: ["app", "terminal"], description: "where you talk with the agent: app (its desktop app — the easiest), terminal (its CLI) — unset: the app when it is installed" },
   { key: "agent.browser", env: "", tree: true, kind: "choice", choices: ["archives", "always"], description: "browser tools (Claude in Chrome) for the Claude Code sessions strom starts: archives (default) — only in a research whose connectors fetch through the browser, or with an archive only a person's browser goes to allowed “through the browser”, for their sites; always — in every session, for the sites of the research's archives (a conversation asks about others) — only you turn it on" },
-  { key: "agent.remote", env: "", tree: false, kind: "choice", choices: ["on", "off"], description: "the Claude Code sessions strom starts (strom run, strom chat in the terminal) with Remote Control: on — follow and steer them from claude.ai or the Claude app on your phone; off (default) — only you turn it on" },
+  { key: "agent.remote", env: "", tree: false, kind: "choice", choices: ["on", "off"], description: "the conversations with Claude Code strom starts in the terminal (strom chat) with Remote Control: on — follow and steer them from claude.ai or the Claude app on your phone; off (default) — only you turn it on. Never working alone (strom run): Claude Code has no Remote Control for a session nobody talks to" },
   { key: "agent.claudeConfigDir", env: "CLAUDE_CONFIG_DIR", tree: false, kind: "path", description: "Claude Code's own folder — its login (the subscription), settings and conversations — for every Claude Code strom starts (strom run, strom chat, the gate claude-usage) and what strom reads of it there; e.g. the folder of a second subscription. Unset: ~/.claude. The variable CLAUDE_CONFIG_DIR wins over it. Claude Code only" },
   // Read from the config files only (the user's or the tree's) — no variable: turning them on is the user's decision.
   { key: "agent.addons", env: "", tree: true, kind: "choice", choices: ["off", "on"], description: "the agent's personal add-ons (its skills, plugins, MCP servers, memory) when it works alone (strom run, the readers of strom read): off (default — it loads the research's tools only; the Strom app's connection and the browser work on) or on (as in a conversation, which loads them always) — Claude Code and Codex; Grok without what it takes in of the other agents (their skills, MCP servers, hooks) and its memory, its own skills and plugins kept (it has no switch for them); only you turn it on" },
@@ -1008,7 +1008,7 @@ export class Settings {
     return { dir: String(set.value), from: set.source === "env" ? "env" : "setting" };
   }
 
-  /** Claude Code sessions strom starts with Remote Control (agent.remote: on). */
+  /** Conversations with Claude Code strom starts with Remote Control (agent.remote: on); never working alone. */
   agentRemote(): boolean {
     return this.resolve("agent.remote")?.value === "on";
   }

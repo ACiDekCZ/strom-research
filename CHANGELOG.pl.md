@@ -7,7 +7,7 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
 
 ## 1.42.0
 
-*W przygotowaniu: bety do 1.42.0-beta.5. Sekcja będzie kompletna z wydaniem.*
+*W przygotowaniu: bety do 1.42.0-beta.6. Sekcja będzie kompletna z wydaniem.*
 
 - **Domy z aplikacji Strom:** `strom intake` drzewa z aplikacji Strom (GEDCOM lub JSON) przejmuje domy przypisane tam
   osobom jako dane od osoby; `strom sync` je zachowuje i oddaje – także z domami połączonymi w jeden i rozróżnionymi,
@@ -42,13 +42,22 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   `strom live stop`, gdy most startuje pod nowym adresem, który trafia do okna aplikacji.
 - **Zalecana głębokość rozumowania medium:** konfiguracja i `strom config` proponują najpierw `medium`, także do
   odczytu źródeł: w teście stare rękopisy były z nią odczytywane tak samo dobrze jak z `high`, za około trzy czwarte
-  kosztu i dwie trzecie czasu. Już zapisana głębokość pozostaje bez zmian.
+  kosztu i dwie trzecie czasu. Już zapisana głębokość pozostaje bez zmian. Remote Control jest opisane tak, jak działa:
+  tylko w rozmowie (`strom chat`, `strom run --interactive`); `strom run`, gdzie agent pracuje sam, już go nie
+  przekazuje, bo taka sesja i tak nigdy nie pojawiała się na telefonie.
 - **Rozstrzyganie w aplikacji Strom na tym komputerze:** aplikację można sparować z badaniem kodem, który pokazuje okno
   systemu; potem rozstrzyga sprzeczność zmiany według strony (także rodziców dziecka i usuniętej osoby), hipotezę i
   kilka naraz, każde z uzasadnieniem, bez terminala – zapisane tak jak `strom conflict resolve` i
   `strom hypothesis decide`. Co w międzyczasie rozstrzygnięto gdzie indziej, zostaje powiedziane, także kto i kiedy;
   program z adresem mostu bez sparowania nie rozstrzyga niczego. `strom phone list` pokazuje sparowanie,
   `strom phone remove dv_…` je cofa. Działa od wersji aplikacji Strom, która tak paruje.
+  Stronę, której agent nie widzi, sprawdza się wprost w
+  aplikacji sparowanej z badaniem – działa, tylko do oglądania albo nie działa, z notatką – na tym komputerze i na
+  urządzeniu sieci domowej; zapisane tak jak `strom task wake T… --check` (z nazwą urządzenia). Zmienione w
+  międzyczasie gdzie indziej: nic nie zostaje zapisane. Aplikacja widzi też, czy jest jeszcze sparowana, i może sama
+  cofnąć sparowanie; odłożony plik księgi nie jest już liczony jako „tylko w terminalu”, bo odpowiada na niego także
+  aplikacja. Konflikt o osobę w „Co czeka” mówi, o kogo chodzi, i wartości obu stron, a decyzja bez uzasadnienia ma na
+  komputerze i na urządzeniu to samo zdanie.
 
 ## 1.41.0
 

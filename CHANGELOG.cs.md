@@ -7,7 +7,7 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
 
 ## 1.42.0
 
-*Připravuje se: bety do 1.42.0-beta.5. Oddíl bude úplný s vydáním.*
+*Připravuje se: bety do 1.42.0-beta.6. Oddíl bude úplný s vydáním.*
 
 - **Domy z aplikace Strom:** `strom intake` rodokmenu z aplikace Strom (GEDCOM i JSON) převezme domy, které tam lidé
   dostali, jako údaje od člověka; `strom sync` je ponechá a vrátí – i se spojením domů v jeden a jejich odlišením, bodem
@@ -39,13 +39,21 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   kdy most naběhne na nové adrese a ta přijde do okna aplikace.
 - **Doporučená hloubka uvažování medium:** průvodce nastavením a `strom config` navrhují nejdřív `medium`, i pro čtení
   pramenů: v testu se s ní staré rukopisy četly stejně dobře jako s `high`, za zhruba tři čtvrtiny ceny a dvě třetiny
-  času. Už uložená hloubka zůstává, jak je.
+  času. Už uložená hloubka zůstává, jak je. Remote Control se popisuje tak, jak funguje: jen v rozhovoru
+  (`strom chat`, `strom run --interactive`); `strom run`, kde agent pracuje o samotě, ho už nepředává – takové sezení
+  se na telefonu stejně nikdy neukázalo.
 - **Rozhodování v aplikaci Strom na tomto počítači:** aplikaci jde spárovat s výzkumem kódem, který ukáže okno systému;
   potom rozhoduje rozpor úpravy podle strany (i rodičů dítěte a odebrané osoby), hypotézu i víc najednou, každé s
   důvodem, bez terminálu – zapsané stejně jako `strom conflict resolve` a `strom hypothesis decide`. Co mezitím
   rozhodl někdo jinde, se řekne i s tím, kdo a kdy; program s adresou mostu bez spárování nerozhodne nic.
   `strom phone list` spárování ukáže a `strom phone remove dv_…` ho zruší. Funguje od verze aplikace Strom, která takto
   páruje.
+  Stránku, kterou agent nevidí, člověk ověří přímo v aplikaci
+  spárované s výzkumem – funguje, jen k prohlížení nebo nefunguje, s poznámkou – na tomto počítači i na zařízení
+  domácí sítě; zapíše se jako `strom task wake T… --check` (i se jménem zařízení). Co se mezitím změnilo jinde, se
+  nezapíše. Aplikace také vidí, jestli je ještě spárovaná, a spárování může sama zrušit; odložený soubor knihy se už
+  nepočítá jako „jen v terminálu“, protože ho vyřídí i aplikace. Rozpor o osobě v Co čeká říká, o koho jde, i hodnoty
+  obou stran, a rozhodnutí bez důvodu má na počítači i na zařízení stejnou větu.
 
 ## 1.41.0
 

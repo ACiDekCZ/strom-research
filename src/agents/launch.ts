@@ -46,7 +46,7 @@ export interface LaunchOptions {
   chrome?: boolean;
   /** The conversation's name in the agent's list of sessions (Claude Code: --name). */
   name?: string | undefined;
-  /** Claude Code's Remote Control (agent.remote). */
+  /** Claude Code's Remote Control (agent.remote): a conversation only. */
   remote?: boolean;
   /** strom's environment: an isolated installation records nothing in the agents' own files (codexTrust, grokTrust). */
   env?: Env;

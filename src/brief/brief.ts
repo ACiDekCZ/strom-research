@@ -1136,7 +1136,7 @@ function personAnswers(tree: Tree, task: Task): string[] {
   const all = task.answers ?? [];
   if (!all.length) return [];
   const words = { works: "it works — the book and its images can be seen there", view: "only to be viewed there", no: "it does not work — nothing there" } as const;
-  const out = all.slice(-3).map((a) => `the person answered (${a.at.slice(0, 10)}${a.givenIn === "app" ? ", in the Strom app" : ""}; asked: ${a.asked}${a.url ? ` — ${a.url}` : ""}): ${[a.check ? words[a.check] : "", a.answer ? `"${a.whole ?? a.answer}"` : ""].filter(Boolean).join(" — ")}`);
+  const out = all.slice(-3).map((a) => `the person answered (${a.at.slice(0, 10)}${a.givenIn === "app" ? `, in the Strom app${a.device ? ` on the device ${a.device.name ?? a.device.id}` : ""}` : ""}; asked: ${a.asked}${a.url ? ` — ${a.url}` : ""}): ${[a.check ? words[a.check] : "", a.answer ? `"${a.whole ?? a.answer}"` : ""].filter(Boolean).join(" — ")}`);
   if (task.notes.length) out.push("(the notes are the research's own; only the lines above are the person's answers)");
   const last = all.at(-1)!;
   const set = task.where.find((w) => /^B\d{4,}$/.test(w) && tree.get<RecordSet>(w)) ?? "B…";

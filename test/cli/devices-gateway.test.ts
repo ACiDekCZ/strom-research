@@ -179,7 +179,7 @@ test("the gateway of the devices: paired through the bridge's code, the sealed t
     assert.equal(status.s, 200);
     assert.ok(status.data.features.includes("device.gateway"));
     assert.ok(!status.data.features.includes("device.phonePage"));
-    assert.deepEqual(status.data.device, { id: me.id, name: "Telefon Lhotáků", kind: "phone", actions: ["device.rename", "device.unpair", "device.home", "device.move", "conflict.decide", "hypothesis.decide", "sync.undo", "media.put", "agent.start", "agent.bridge"], others: 0 });
+    assert.deepEqual(status.data.device, { id: me.id, name: "Telefon Lhotáků", kind: "phone", actions: ["device.rename", "device.unpair", "device.home", "device.move", "conflict.decide", "hypothesis.decide", "decide.bulk", "waiting.check", "sync.undo", "media.put", "agent.start", "agent.bridge"], others: 0 });
     for (const k of ["work", "agents", "path", "treesRoot"]) assert.ok(!(k in status.data), k);
     assert.ok(!status.body!.toString("utf8").includes(w.home), "no folder of the computer");
     assert.doesNotMatch(status.body!.toString("utf8"), /strom-research(-[\p{L}\p{N}]+)?:/u);

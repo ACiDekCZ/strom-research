@@ -177,11 +177,22 @@ test("a person removed on one side: each side's effect for both shapes, the send
   assert.ok(sent, claimOf(one.x, "research")!.value);
   for (const [{ w, x }, sides] of [[one, { user: "keep", research: "remove" }], [two, { user: "remove", research: "keep" }]] as const) {
     const tree = Tree.open(w.cwd, w.env);
-    assert.deepEqual(conflictForApp(tree, x), { take: true, fact: "PERSON", person: "P0005", sides });
+    // spec 175 N4: whom it is about where the app's file has her no more, the send that removed her, the sides' texts
+    const gone = sides.research === "remove";
+    assert.deepEqual(conflictForApp(tree, x), {
+      take: true,
+      fact: "PERSON",
+      person: "P0005",
+      sides,
+      values: appSides(tree, x, true)!.sides,
+      name: "Eva Lhotová",
+      born: gone ? 1904 : 1903,
+      ...(gone ? { sent } : {}),
+    });
+    assert.match(conflictForApp(tree, x)!.values!.research, /\p{L}/u);
     const items = waitingFor(tree, { conflictsApp: true }).filter((i) => i.item.kind === "conflict");
     assert.deepEqual(items.map((i) => [i.item.id, i.item.fact, i.item.person, i.item.sides]), [[x.id, "PERSON", "P0005", sides]]);
     // removed by an earlier send: not in the file the app is given (only a sync's file of the removed has her)
-    const gone = sides.research === "remove";
     if (gone) assert.doesNotMatch(exportGedcom(tree, { for: "strom", research: true, conflictSides: true, decideHere: true }).text, /0 @P0005@ INDI/);
     const removedToo = gone ? { removed: new Set(["P0005"]) } : {};
     const here = exportGedcom(tree, { for: "strom", research: true, conflictSides: true, decideHere: true, ...removedToo }).text;

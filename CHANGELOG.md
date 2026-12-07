@@ -7,7 +7,7 @@ The changes of each version in short. The full notes and the install lines are o
 
 ## 1.42.0
 
-*In preparation: the betas up to 1.42.0-beta.5. The section is complete with the release.*
+*In preparation: the betas up to 1.42.0-beta.6. The section is complete with the release.*
 
 - **Houses from the Strom app:** `strom intake` of the Strom app's family tree (GEDCOM or JSON) takes over the houses
   given to people there as the person's own entries; `strom sync` keeps them and gives them back — with houses joined
@@ -42,13 +42,22 @@ The changes of each version in short. The full notes and the install lines are o
   `strom live stop`, when its bridge comes up at a new address that goes into the app's window.
 - **Medium reasoning effort recommended:** the setup and `strom config` suggest `medium` first, for reading the sources
   too: in a test it read old handwriting as well as `high`, for about three quarters of the cost and two thirds of the
-  time. An effort already kept stays as it is.
+  time. An effort already kept stays as it is. Remote Control is described as it works: in a conversation
+  (`strom chat`, `strom run --interactive`) only; `strom run` with the agent working alone no longer hands it on, as
+  such a session never showed on the phone anyway.
 - **Deciding in the Strom app on this computer:** the app can be paired with the research by a code that a window of the
   system shows; then it decides a conflict of the person's edit by side (also of a child's parents and of a person
   taken off), a hypothesis and several of them at once, each with its reason, without a terminal — written as
   `strom conflict resolve` and `strom hypothesis decide` write them. What was decided meanwhile elsewhere is said, with
   who decided it and when; a program with the bridge's address and no pairing decides nothing. `strom phone list` shows
   the pairing and `strom phone remove dv_…` takes it back. It works from the Strom app's version that pairs so.
+  A site the agent cannot see is checked by the person right in the
+  app paired with the research — works, only to be viewed there or does not work, with a note — on this computer and
+  on a device of the home network, written as `strom task wake T… --check` writes it (the device named). Changed
+  meanwhile elsewhere: nothing is written. The app also sees whether it is still paired and can unpair itself; a file
+  of a book set aside is no longer counted as only in the terminal, as the app answers it too. A person's conflict in
+  What waits says whom it is about and both sides' values, and a decision without a reason has the same sentence on
+  the computer and on a device.
 
 ## 1.41.0
 
