@@ -5,6 +5,17 @@ English · [Čeština](CHANGELOG.cs.md) · [Deutsch](CHANGELOG.de.md) · [Polski
 The changes of each version in short. The full notes and the install lines are on
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases).
 
+## 1.43.0
+
+- **Windows — strom from an agent's shell:** an agent on Windows runs strom from Git Bash where there is one; from
+  PowerShell or cmd a text goes through a file (`strom --args-file`), so no character of a quoted text is read as a
+  command. The research's guard refuses strom through cmd.exe with such characters and names the way through a file.
+- **Pairing the Strom app:** a window with the pairing code closed without the code no longer blocks the next attempt:
+  when the app asks again, a new code is shown in a new window.
+- **Windows — folders and files:** folders, files and the terminal window of a handover open without cmd.exe, so a name
+  with `%` or `&` opens just what it names; the terminal window stays open when strom ends, and with PowerShell locked
+  down the Explorer opens them.
+
 ## 1.42.0
 
 *2026-12-08 · goes with the Strom app 3.37.0.*

@@ -5,6 +5,17 @@
 Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou na
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases) (anglicky).
 
+## 1.43.0
+
+- **Windows – strom z prostředí agenta:** agent na Windows spouští strom z Git Bash, kde je; z PowerShellu nebo cmd jde
+  text přes soubor (`strom --args-file`), takže se žádný znak citovaného textu nečte jako příkaz. Hlídání výzkumu
+  odmítne strom přes cmd.exe s takovými znaky a řekne cestu přes soubor.
+- **Spárování aplikace Strom:** okno s kódem pro spárování zavřené bez kódu už neblokuje další pokus: když se aplikace
+  zeptá znovu, ukáže se nový kód v novém okně.
+- **Windows – složky a soubory:** složky, soubory a okno terminálu při předání se otevírají bez cmd.exe, takže název
+  s `%` nebo `&` otevře přesně to, co jmenuje; okno terminálu zůstane otevřené i po skončení stromu a při uzamčeném
+  PowerShellu je otevře Průzkumník.
+
 ## 1.42.0
 
 *8. 12. 2026 · patří k aplikaci Strom 3.37.0.*

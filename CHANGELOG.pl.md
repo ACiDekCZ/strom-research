@@ -5,6 +5,17 @@
 Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia instalacji są na
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases) (po angielsku).
 
+## 1.43.0
+
+- **Windows – strom z powłoki agenta:** agent w systemie Windows uruchamia strom z Git Bash, jeśli jest dostępny;
+  z PowerShell lub cmd tekst przechodzi przez plik (`strom --args-file`), więc żaden znak cytowanego tekstu nie jest
+  odczytywany jako polecenie. Kontrola badania odrzuca strom przez cmd.exe z takimi znakami i wskazuje drogę przez plik.
+- **Parowanie aplikacji Strom:** okno z kodem parowania zamknięte bez kodu nie blokuje już kolejnej próby: gdy
+  aplikacja zapyta ponownie, nowy kod pojawia się w nowym oknie.
+- **Windows – foldery i pliki:** foldery, pliki i okno terminala przy przekazaniu otwierają się bez cmd.exe, więc nazwa
+  z `%` lub `&` otwiera dokładnie to, co nazywa; okno terminala pozostaje otwarte po zakończeniu strom, a przy
+  zablokowanym PowerShell otwiera je Eksplorator.
+
 ## 1.42.0
 
 *8.12.2026 · współpracuje z aplikacją Strom 3.37.0.*

@@ -5,6 +5,18 @@
 Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Installationszeilen stehen bei
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases) (auf Englisch).
 
+## 1.43.0
+
+- **Windows – strom aus der Shell eines Agenten:** ein Agent unter Windows startet strom aus Git Bash, wo es eines gibt;
+  aus PowerShell oder cmd geht ein Text über eine Datei (`strom --args-file`), sodass kein Zeichen eines zitierten
+  Textes als Befehl gelesen wird. Die Prüfung der Forschung lehnt strom über cmd.exe mit solchen Zeichen ab und nennt
+  den Weg über eine Datei.
+- **Kopplung der Strom-App:** ein Fenster mit dem Kopplungscode, ohne den Code geschlossen, blockiert den nächsten
+  Versuch nicht mehr: fragt die App erneut, erscheint ein neuer Code in einem neuen Fenster.
+- **Windows – Ordner und Dateien:** Ordner, Dateien und das Terminalfenster einer Übergabe öffnen sich ohne cmd.exe,
+  sodass ein Name mit `%` oder `&` genau das öffnet, was er nennt; das Terminalfenster bleibt nach dem Ende von strom
+  offen, und bei gesperrter PowerShell öffnet sie der Explorer.
+
 ## 1.42.0
 
 *8.12.2026 · gehört zur Strom-App 3.37.0.*
