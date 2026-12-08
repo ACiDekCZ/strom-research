@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { World } from "../helpers.ts";
-import { OPEN_PATH_VAR, openCommand, windowsOpen } from "../../src/core/open.ts";
+import { OPEN_PATH_VAR, openCommand, startOpen, windowsExplorer, windowsOpen, type OpenCommand } from "../../src/core/open.ts";
 import { handoverCommand, openInNewTerminal } from "../../src/core/shortcut.ts";
 
 const NFD = "Lhota\u0301kovi"; // á decomposed
@@ -62,8 +62,11 @@ test("B079: the handover window on Windows: a new console without cmd.exe /c sta
   for (const p of PAYLOADS) {
     const c = handoverCommand(p);
     assertNoCmd(c, p, process.env.ComSpec ?? "cmd.exe");
-    // cmd.exe runs the .cmd in its new window with a fixed line: the path through its variable, expanded once, in quotes
-    assert.match(c.args[3]!, /\$i\.Arguments='\/d \/v:off \/s \/c '\+\$q\+\$q\+'%STROM_OPEN_PATH%'\+\$q\+\$q;/u);
+    // cmd.exe runs the .cmd in its new window with a fixed line: the path through its variable, expanded once, in
+    // quotes; /k: the window stays open when strom ends without an error, as with start before (B079 n2)
+    assert.match(c.args[3]!, /\$i\.Arguments='\/d \/v:off \/s \/k '\+\$q\+\$q\+'%STROM_OPEN_PATH%'\+\$q\+\$q;/u);
+    assert.doesNotMatch(c.args[3]!, /\/c /u, "never cmd /c: the window would close when strom ends");
+    assert.equal(c.fallback, undefined, "no explorer.exe for the .cmd: it would start it as cmd /c \"<its path>\"");
     assert.match(c.args[3]!, /UseShellExecute=\$true/u, "a console window of its own");
     assert.doesNotMatch(c.args[3]!, /\$env:STROM_OPEN_PATH=\$null/u, "the window needs it; the script clears it");
   }
@@ -98,5 +101,68 @@ test("B079: the handover .cmd in a folder with %, &, !, a comma, NFD and another
   assert.ok(lines.includes(`set "STROM_CONFIG_DIR=${doubled(path.join(cwd, "config"))}"`), "a setting's % doubled too");
   assert.ok(!lines.some((l) => /(?<!%)%PATH%(?!%)/u.test(l)), "no single %PATH% left for cmd.exe to expand");
   assert.ok(!lines.some((l) => l.startsWith(`set "${OPEN_PATH_VAR}=`) && l !== `set "${OPEN_PATH_VAR}="`), "its value never written");
+  w.cleanup();
+});
+
+test("B079 n2: a locked-down PowerShell (ConstrainedLanguage): explorer.exe opens it, the path its one argument as it is", () => {
+  const comSpec = "C:\\Windows\\system32\\cmd.exe";
+  const env = { ComSpec: comSpec, SystemRoot: "C:\\Windows", STROM_LANG: "cs" };
+  for (const p of PAYLOADS) {
+    const c = openCommand(p, env, "win32")!;
+    // any error of PowerShell's ends it with an error: then the fallback
+    assert.match(c.args[3]!, /^\$ErrorActionPreference='Stop';try\{.*\}catch\{exit 3\}$/u);
+    if (p.includes('"')) {
+      assert.equal(c.fallback, undefined, "a double quote is in no Windows path: nothing to quote it with");
+      continue;
+    }
+    const f = c.fallback!;
+    assert.equal(f.command, "C:\\Windows\\explorer.exe");
+    assert.equal(f.verbatim, true, "its own quotes, nothing escaped by Node");
+    assert.deepEqual(f.args, [`"${p}"`], "one argument, the path exactly (NFD stays NFD, % ! & , as they are)");
+    assert.equal(Buffer.compare(Buffer.from(f.args[0]!.slice(1, -1), "utf8"), Buffer.from(p, "utf8")), 0);
+    const program = path.win32.basename(f.command).toLowerCase();
+    assert.ok(!["cmd.exe", "cmd", "powershell.exe", "pwsh.exe"].includes(program), "no shell");
+    assert.notEqual(f.command, comSpec);
+    assert.equal(f.env[OPEN_PATH_VAR], undefined, "nothing opened inherits the variable");
+    assert.equal(f.env.STROM_LANG, "cs");
+    assert.equal(f.fallback, undefined);
+  }
+  // no backslash before the closing quote; a drive's root; what no path has
+  assert.deepEqual(windowsExplorer("C:\\Výzkumy\\Lho%PATH%tákovi\\", {})!.args, ['"C:\\Výzkumy\\Lho%PATH%tákovi"']);
+  assert.deepEqual(windowsExplorer("D:\\", {})!.args, ['"D:\\."']);
+  assert.equal(windowsExplorer("C:\\a\nb", {}), undefined);
+  assert.equal(windowsExplorer("", {}), undefined);
+  assert.equal(windowsExplorer("C:\\x", {})!.command, "explorer.exe", "no SystemRoot: by its name");
+  // links and other systems: no fallback
+  assert.equal(openCommand("https://example.org/", {}, "win32")!.fallback, undefined);
+  assert.equal(openCommand("/x", {}, "darwin")!.fallback, undefined);
+});
+
+/** A program that ends with this code (Node itself, nothing of the system's). */
+const ends = (code: number): OpenCommand => ({ command: process.execPath, args: ["-e", `process.exit(${code})`], env: process.env });
+
+function opened(c: OpenCommand): Promise<OpenCommand | undefined> {
+  return new Promise((resolve) => assert.equal(startOpen(c, resolve), true));
+}
+
+test("B079 n2: the fallback starts when the opener cannot start or ends with an error, never when it opened it", async () => {
+  const w = new World();
+  const payload = "Lho%PATH%tákovi & !x!, Лхота";
+  const out = path.join(w.dir, "got.txt");
+  const fallback: OpenCommand = { command: process.execPath, args: ["-e", "require('node:fs').writeFileSync(process.argv[1], process.argv[2])", out, payload], env: process.env };
+  // PowerShell ended with 3 (ConstrainedLanguage): the fallback opens it, its argument as given
+  assert.equal(await opened({ ...ends(3), fallback }), fallback);
+  assert.equal(fs.readFileSync(out, "utf8"), payload);
+  fs.rmSync(out);
+  // PowerShell not started at all (blocked, missing): the fallback
+  assert.equal(await opened({ command: path.join(w.dir, "no-powershell.exe"), args: [], env: process.env, fallback }), fallback);
+  assert.equal(fs.readFileSync(out, "utf8"), payload);
+  fs.rmSync(out);
+  // it opened it: no fallback
+  const first: OpenCommand = { ...ends(0), fallback };
+  assert.equal(await opened(first), first);
+  assert.equal(fs.existsSync(out), false, "nothing opened twice");
+  // neither could: none
+  assert.equal(await opened({ ...ends(1), fallback: ends(2) }), undefined);
   w.cleanup();
 });
