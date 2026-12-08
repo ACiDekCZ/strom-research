@@ -177,8 +177,18 @@ function partThrough(p: Part, shell: "ps" | "sh", s: Syntax, depth: number): boo
   return CMD_READS.test(rest) || [...rest].some((c, i) => dynamic(c, restKinds[i]!, s.shell));
 }
 
+/** strom named anywhere in a command, as a word (strom, strom.cmd, strom-beta, a path ending in it). */
+const STROM_WORD = /(?<![\p{L}\p{M}\p{N}_])strom(?![\p{L}\p{M}\p{N}_])/iu;
+/**
+ * What PowerShell or cmd could read as a line's end, a comment's or a block comment's edge: any control character but a
+ * line feed (a lone CR ends a line and a # comment in PowerShell, B079 round 2; a tab, NUL), U+0085, U+2028, U+2029, and
+ * any # (a comment, <# #>, strom<# #>). Beside strom, refused whatever a reading finds: no more readings to follow.
+ */
+const PS_NEVER = /[\p{Cc}\u2028\u2029#]/u;
+
 function through(command: string, shell: "ps" | "sh", depth: number): boolean {
   if (depth > 3) return true;
+  if (shell === "ps" && STROM_WORD.test(command) && PS_NEVER.test(command.replace(/\r?\n/gu, ""))) return true;
   if (shell === "ps" ? STROM_AT_START.test(command) && PS_UNSURE.test(command) : CMD_AT_START.test(command) && SH_UNSURE.test(command)) return true;
   return (shell === "ps" ? PS_READINGS : SH_READINGS).some((s) => partsOf(command, s).some((p) => partThrough(p, shell, s, depth)));
 }
@@ -213,7 +223,7 @@ export function cmdRefusal(): string {
   return (
     "strom: on Windows this strom runs through cmd.exe (strom.cmd), which reads % ! ^ & | < > in a command line as its own — " +
     "a text with them could run another program, past what you are allowed; a value the shell puts in only when it runs " +
-    "($x, $(…), (…), @x, a backtick) could hold them, so it is refused too. Run strom from Bash (Git Bash) where you have it; " +
+    "($x, $(…), (…), @x, a backtick) could hold them, so it is refused too, and so is a # (a comment) or a control character (a lone CR, a tab) beside strom. Run strom from Bash (Git Bash) where you have it; " +
     "else write the command line as you would type it (without the word strom) into a file of notes/ with your file tool, " +
     "and run: strom --args-file notes/<file>.txt (several writing commands at once: strom batch --file notes/<file>.txt)."
   );

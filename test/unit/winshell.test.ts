@@ -137,11 +137,57 @@ test("PowerShell's escapes and values put in when it runs: refused next to strom
     `strom session note "Anna (1890) – „Lhoták“ {Пётр} [李] @Lhota"`,
     `strom session note „Lhoták z Lhoty“`,
     "strom session note 'Lhoták $5 @ (1890) {x}'",
-    "strom person list # Lhoták, Пётр",
     "cd C:\\Users\\Lhoták\\Documents\\Strom\\Lhota; $x = Get-ChildItem notes; $x.Count",
     `Get-ChildItem "C:\\Users\\Lhoták\\Documents\\Strom" | ForEach-Object { $_.Name }`,
   ];
   for (const c of pass) assert.equal(ps(c), false, c);
+});
+
+test("PowerShell: a # or a control character beside strom is refused, whatever a reading finds (B079 round 2)", () => {
+  const ps = (c: string) => stromThroughCmd(c, true);
+  const deny = [
+    // a lone CR ends a line and a # comment in PowerShell: the pipe goes on to the next line, strom.cmd gets %…%&…
+    `strom person list | #c\rstrom session note "${INJ}"`,
+    `strom person list && #c\rstrom session note "${INJ}"`,
+    `#c\rstrom session note "${INJ}"`,
+    `#c\r.\\strom.cmd session note "${INJ}"`,
+    `strom person list | #c\rstrom session note "${INJ}" 2>&1`,
+    `strom person list\rstrom session note "${INJ}"`,
+    // block comments: PowerShell drops them, the next word is the command
+    `<# #> strom session note "${INJ}"`,
+    `<#\n#>strom session note "${INJ}"`,
+    `strom<# #> session note "${INJ}"`,
+    `strom.cmd<# x #> session note "Lhoták"`,
+    // any #, any other control character, the Unicode line and paragraph ends — quoted ones too
+    "strom person list # Lhoták, Пётр",
+    `strom session note "fol. #12"`,
+    "strom person list\t| Select-Object -First 5",
+    "strom session note \u0000x",
+    "strom session note x\u0085strom session note y",
+    `strom person list\u2028strom session note "${INJ}"`,
+    `strom person list\u2029strom session note "${INJ}"`,
+    "strom session note x\u001b[2J",
+    `Write-Output 1 #\rSTROM-beta session note "${INJ}"`,
+    `C:\\Users\\Lhoták\\AppData\\Local\\Programs\\Strom\\strom.cmd person list # x`,
+    // a shell around it reads the same
+    `powershell -c "strom person list | #c\rstrom session note '50%'"`,
+  ];
+  for (const c of deny) assert.equal(ps(c), true, JSON.stringify(c));
+  const pass = [
+    // a line feed, CRLF too, ends a line as every reading here knows
+    "cd C:\\Users\\Lhoták\\Documents\\Strom\\Lhota\r\nstrom person list",
+    "strom status --json\nstrom person list 2>&1",
+    // a # or a tab where strom is not
+    "Get-ChildItem notes # Lhoták, Пётр",
+    "Write-Output 'a\tb' <# x #>",
+    "Get-Content stromy.txt # stromy is another word",
+    // strom's own words, no # and no control character: as before
+    `strom session note "Anna (1890) – „Lhoták“ {Пётр} [李]"`,
+  ];
+  for (const c of pass) assert.equal(ps(c), false, JSON.stringify(c));
+  // Git Bash's own strom: a CR or a # is text or bash's comment there, as before
+  assert.equal(stromThroughCmd("strom person list # Lhoták", false), false);
+  assert.match(cmdRefusal(), /a # \(a comment\) or a control character/u);
 });
 
 test("Git Bash: strom.cmd or cmd /c through cmd.exe — its escapes, values and globs too; its own strom as typed (B079 N1)", () => {
