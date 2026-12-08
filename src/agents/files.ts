@@ -778,24 +778,65 @@ export const AGENT_FILES = ["AGENTS.md", "CLAUDE.md", path.join(".claude", "sett
  */
 export const MACHINE_AGENT_FILES = [path.join(".claude", "settings.json"), "opencode.json", path.join(".grok", "config.toml"), GROK_HOOKS, CODEX_RULES, CODEX_HOOKS, CODEX_CONFIG].map((p) => p.split(path.sep).join("/"));
 
+/** strom allowed from PowerShell, as a strom before 1.43.0 wrote it also where Claude Code has Git Bash (B079). */
+const STROM_FROM_POWERSHELL = "PowerShell(strom:*)";
+
+/** The deny rules that keep strom's settings from Claude Code (treeRules): one pair for each file there now. */
+function keptRules(tree: Tree): string[] {
+  return keptSettings(tree, new Settings(tree.env, {})).flatMap((k) => {
+    const at = k.folder ? `${permissionPath(k.path)}/**` : permissionPath(k.path);
+    return [`Read(${at})`, `Edit(${at})`];
+  });
+}
+
+/**
+ * Claude Code's settings of the tree as an older strom wrote them (B079 n3): strom's form (its JSON as strom writes it),
+ * the same as this strom's — the shell's hook with this or an older time limit — but for strom's own rules that changed
+ * since: PowerShell(strom:*), which a strom before 1.43.0 allowed also where Claude Code has Git Bash (on Windows `strom`
+ * from PowerShell is strom.cmd, run through cmd.exe), and the deny rules of strom's settings files made since it wrote
+ * them (the journal of commands, the key of reports: a pair for each file there at the time). A rule the person added
+ * or took out, any other change: not an older strom's.
+ */
+function olderClaudeSettings(cur: string, now: Record<string, unknown>, tree: Tree): boolean {
+  let was: unknown;
+  try {
+    was = JSON.parse(cur);
+  } catch {
+    return false;
+  }
+  if (!was || typeof was !== "object" || Array.isArray(was) || JSON.stringify(was, null, 2) + "\n" !== cur) return false;
+  const allowed = ((now.permissions as Partial<Rules> | undefined)?.allow ?? []) as string[];
+  const kept = new Set(keptRules(tree));
+  const strings = (v: unknown): v is string[] => Array.isArray(v) && v.every((r) => typeof r === "string");
+  const plain = (o: Record<string, unknown>): string | undefined => {
+    const p = o.permissions as Record<string, unknown> | undefined;
+    if (!p || !strings(p.allow) || !strings(p.deny)) return undefined;
+    const allow = p.allow.filter((r) => r !== STROM_FROM_POWERSHELL || allowed.includes(r));
+    return JSON.stringify({ ...o, permissions: { ...p, allow, deny: p.deny.filter((r) => !kept.has(r)) } });
+  };
+  const mine = plain(was as Record<string, unknown>);
+  return mine !== undefined && [JSON.stringify(now, null, 2) + "\n", ...olderShellHookTexts(now)].some((t) => plain(JSON.parse(t) as Record<string, unknown>) === mine);
+}
+
 /**
  * At the first run of a new strom: the agents' hooks of a research as this strom writes them — its Claude Code settings
  * and Grok's hooks, only where strom wrote them before (a research no agent worked in keeps none), committed once (K059:
  * the shell's hook got a longer time limit, a research gets it before its next conversation, not only when strom
- * starts one). Never an archive's (no agent there), never a dry run, never where strom may not write unasked (another
+ * starts one; B079 n3: strom no longer allowed from PowerShell where Claude Code has Git Bash, olderClaudeSettings). Never
+ * an archive's (no agent there), never a dry run, never where strom may not write unasked (another
  * computer's seal, something changed outside strom), and only a file exactly as an older strom wrote it and committed
  * (the same, the shell's hook with its older time limit; as git's last commit has it): one a person or another program
  * changed, committed or not, is left as it is — strom chat, run and agents sync write it as they always did. The files
  * committed.
  */
-export function settleAgentHooks(tree: Tree): string[] {
+export function settleAgentHooks(tree: Tree, platform: NodeJS.Platform = process.platform): string[] {
   if (tree.dryRun || !tree.key || isArchive(tree)) return [];
   const settings = (v: unknown) => JSON.stringify(v, null, 2) + "\n";
-  const claude = claudeSettings(tree);
+  const claude = claudeSettings(tree, platform);
   const grok = grokHooks(tree.root);
-  const files: [string, string, string[]][] = [
-    [path.join(".claude", "settings.json"), settings(claude), olderShellHookTexts(claude)],
-    [GROK_HOOKS, settings(grok), olderShellHookTexts(grok)],
+  const files: [string, string, (cur: string) => boolean][] = [
+    [path.join(".claude", "settings.json"), settings(claude), (cur) => olderShellHookTexts(claude).includes(cur) || olderClaudeSettings(cur, claude, tree)],
+    [GROK_HOOKS, settings(grok), (cur) => olderShellHookTexts(grok).includes(cur)],
   ];
   const stale = () =>
     files.filter(([rel, content, older]) => {
@@ -806,7 +847,7 @@ export function settleAgentHooks(tree: Tree): string[] {
         return false; // none here: strom never wrote it, nothing to bring up to date
       }
       // as an older strom wrote it, and as committed (an edit not committed yet is the person's)
-      return cur !== content && older.includes(cur) && showFile(tree.root, "HEAD", rel) === cur;
+      return cur !== content && older(cur) && showFile(tree.root, "HEAD", rel) === cur;
     });
   // as they should be (every first run after this one): the tree's lock never waited for — another strom may write long
   if (!stale().length) return [];

@@ -15,6 +15,8 @@ import { claudeShellHooks, grokShellHook, SHELL_HOOK_TIMEOUT_S } from "../../src
 import { DESKTOP_TERMINAL_MATCHER } from "../../src/core/desktopterminal.ts";
 import { commandLogFile, readCommands } from "../../src/core/cmdlog.ts";
 import { Tree, VERSION } from "../../src/core/tree.ts";
+import { claudeSettings, permissionPath, settleAgentHooks } from "../../src/agents/files.ts";
+import { configDir } from "../../src/core/paths.ts";
 
 const opts = { skip: !hasGit };
 
@@ -159,4 +161,58 @@ test("a slow hook is noted with its time (Node's start included) and strom error
   assert.equal(shown.length, 1);
   assert.equal(shown[0]!.cmd, "agents shell");
   assert.ok(shown[0]!.processMs! >= 12_000);
+});
+
+test("B079 n3: the first run after an update takes PowerShell(strom:*) out of a research where Claude Code has Git Bash (Windows), as 1.42 wrote it", opts, async () => {
+  const w = new World();
+  await w.withTree("Lhotákovi");
+  // Windows with Git Bash (Claude Code's own setting of it)
+  const bash = path.join(w.dir, "Git", "bin", "bash.exe");
+  fs.mkdirSync(path.dirname(bash), { recursive: true });
+  fs.writeFileSync(bash, "");
+  const env = { ...w.env, CLAUDE_CODE_GIT_BASH_PATH: bash };
+  const settings = path.join(w.cwd, ".claude", "settings.json");
+  type S = { permissions: { allow: string[]; deny: string[] } };
+  const now = claudeSettings(Tree.open(w.cwd, env), "win32") as unknown as S;
+  assert.equal(now.permissions.allow[0], "Bash(strom:*)");
+  assert.ok(!now.permissions.allow.includes("PowerShell(strom:*)"), "this strom: Bash's alone");
+  // as 1.42 wrote it at the research's start: PowerShell's too, and no rules yet for strom's files made later (the
+  // journal, the key of reports: a pair for each file there at the time)
+  const cfg = permissionPath(configDir(env));
+  const later = now.permissions.deny.filter((r) => r.includes(cfg));
+  assert.ok(later.length > 0, "strom's settings files kept from the agent");
+  const older = (extra?: string): string => {
+    const allow = ["Bash(strom:*)", "PowerShell(strom:*)", ...now.permissions.allow.slice(1), ...(extra ? [extra] : [])];
+    return JSON.stringify({ ...now, permissions: { ...now.permissions, allow, deny: now.permissions.deny.filter((r) => !later.includes(r)) } }, null, 2) + "\n";
+  };
+  const commit = (text: string) => {
+    fs.writeFileSync(settings, text);
+    const t = Tree.open(w.cwd, env);
+    t.withTreeLock(() => t.commit("Agent instructions: .claude/settings.json", [".claude/settings.json"]));
+  };
+
+  // a rule the person added beside it: left as it is
+  commit(older("Bash(ls Lhota:*)"));
+  const mine = fs.readFileSync(settings, "utf8");
+  assert.deepEqual(settleAgentHooks(Tree.open(w.cwd, env), "win32"), []);
+  assert.equal(fs.readFileSync(settings, "utf8"), mine);
+
+  // as 1.42 wrote it: as this strom writes it, in one commit
+  commit(older());
+  assert.deepEqual(settleAgentHooks(Tree.open(w.cwd, env), "win32"), [".claude/settings.json"]);
+  const got = readJsonFile(settings) as S;
+  assert.ok(!got.permissions.allow.includes("PowerShell(strom:*)"), "PowerShell's rule taken out");
+  assert.deepEqual(got, now, "the deny rules of strom's files there now too");
+  assert.match(log(w, "-1"), /^Agent hooks: \.claude\/settings\.json$/m);
+  assert.doesNotMatch(spawnSync("git", ["status", "--porcelain"], { cwd: w.cwd, encoding: "utf8" }).stdout, /settings\.json/, "committed");
+  // once
+  assert.deepEqual(settleAgentHooks(Tree.open(w.cwd, env), "win32"), []);
+  // macOS, Linux, Windows without Git Bash: PowerShell's rule is this strom's too, nothing taken out
+  commit(older());
+  const without = { ...w.env, CLAUDE_CODE_GIT_BASH_PATH: "", ProgramFiles: w.dir, "ProgramFiles(x86)": w.dir, PATH: "" };
+  if (process.platform !== "win32") {
+    settleAgentHooks(Tree.open(w.cwd, without), "win32");
+    assert.ok((readJsonFile(settings) as S).permissions.allow.includes("PowerShell(strom:*)"), "no Git Bash: kept");
+  }
+  w.cleanup();
 });
