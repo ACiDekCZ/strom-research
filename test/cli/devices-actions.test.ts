@@ -19,7 +19,7 @@ import { spawnSync } from "node:child_process";
 import { World, hasGit, until } from "../helpers.ts";
 import { deviceKey, fromB64url, openPair, openResponse, pairProof, responseBody, sealRequest, type DeviceRequest, type RequestEnvelope } from "../../src/core/devices.ts";
 
-const skip = !hasGit || process.platform === "win32";
+const skip = !hasGit;
 const VERSION = "3.99.0";
 
 function freePort(): Promise<number> {
@@ -159,7 +159,7 @@ test("a device decides as the person through the gateway: a conflict by side, a 
     const ME = { id: me.id, name: "Telefon Lhotáků" };
 
     // /status: what the device may do there
-    assert.deepEqual((await x(me, { m: "GET", p: "status" })).data.device.actions.slice(-8), ["conflict.decide", "hypothesis.decide", "decide.bulk", "waiting.check", "sync.undo", "media.put", "agent.start", "agent.bridge"]);
+    assert.deepEqual((await x(me, { m: "GET", p: "status" })).data.device.actions.slice(-9), ["conflict.decide", "conflict.claims", "hypothesis.decide", "decide.bulk", "waiting.check", "sync.undo", "media.put", "agent.start", "agent.bridge"]);
 
     // a send of the device: whatever device it names in its file or a header, the device it is (its row's name)
     const gedText = await (async () => {
@@ -202,7 +202,8 @@ test("a device decides as the person through the gateway: a conflict by side, a 
       [`device/conflict/${conflict}`, { take: "user", reasoning: 7 }, 400, "device.body"],
       [`device/conflict/${conflict}`, { take: "user", reasoning: "x".repeat(4100) }, 400, "device.body"],
       [`device/conflict/${conflict}`, { take: "user", leave: true }, 403, "device.computer-only"],
-      [`device/conflict/${conflict}`, { resolution: "1885" }, 403, "device.computer-only"],
+      [`device/conflict/${conflict}`, { resolution: "1885", reasoning: "x" }, 422, "conflict.by-side"],
+      [`device/conflict/${conflict}`, { claim: 1, reasoning: "x" }, 422, "conflict.by-side"],
       ["device/hypothesis/H0001", { reopen: true }, 403, "device.computer-only"],
       ["device/hypothesis/H0001", { variant: "C", newVariant: "C: syn Josefa" }, 403, "device.computer-only"],
       ["device/hypothesis/H0001", { support: "S0001" }, 403, "device.computer-only"],
@@ -269,6 +270,24 @@ test("a device decides as the person through the gateway: a conflict by side, a 
     const gone = await act(`device/conflict/${conflict}`, { take: "research", reasoning: "Lhota – Лхота".normalize("NFD") });
     assert.deepEqual([gone.s, gone.data.code], [409, "conflict.gone"]);
     assert.deepEqual([gone.data.decided.by, gone.data.decided.device, gone.data.decided.take], ["device", ME, "user"], "how it was decided (R4)");
+
+    // a conflict between sources on the device (spec 177): a claim picked, the person's reason — none made up for it
+    await w.ok(["conflict", "add", "Rok narození Jana Lhotáka", "--about", "P1", "--fact", "BIRT", "--claim", "S1: 1885", "--claim", "podle rodiny 1884"], agent);
+    const sources = (await w.ok(["conflict", "list", "--json"])).json.conflicts.find((x: { state: string }) => x.state === "open")?.id as string;
+    const tX = head();
+    const noWhy = await act(`device/conflict/${sources}`, { claim: 1 });
+    assert.deepEqual([noWhy.s, noWhy.data.code], [400, "conflict.needs-reasoning"]);
+    assert.equal(head(), tX);
+    const tY = Date.now() - 1000;
+    const claimed = await act(`device/conflict/${sources}`, { claim: 1, claims: 2, reasoning: "Křest je nejbližší narození".normalize("NFD") });
+    assert.equal(claimed.s, 200, JSON.stringify(claimed.data));
+    assert.deepEqual([claimed.data.resolution, claimed.data.claim], ["1885 (S0001)", 1]);
+    const cs = (await w.ok(["conflict", "show", sources, "--json"])).json.conflict;
+    assert.deepEqual([cs.state, cs.resolution, cs.reasoning, cs.decidedBy, cs.decidedIn], ["resolved", "1885 (S0001)", "Křest je nejbližší narození (rozhodnutí uživatele)", "user", "app"]);
+    assert.deepEqual(cs.decidedVia, ME);
+    for (const o of viaOps(tY).filter((o) => o.op !== "conflict.add")) assert.deepEqual(o.via, ME, o.op);
+    const late = await act(`device/conflict/${sources}`, { claim: 2, reasoning: "rodina" });
+    assert.deepEqual([late.s, late.data.code, late.data.decided.by], [409, "conflict.gone", "device"]);
 
     // hypotheses: a variant with its decision (NFC), none holds, the proposal not taken; decided again — gone
     const h1 = await act("device/hypothesis/H0001", { variant: "A", decision: "Křest uvádí otce Václava".normalize("NFD") });

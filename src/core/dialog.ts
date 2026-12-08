@@ -34,9 +34,18 @@ function appleString(s: string): string {
   return `"${s.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
 }
 
-/** PowerShell single-quoted string literal. */
-function psString(s: string): string {
-  return `'${s.replace(/'/g, "''")}'`;
+/**
+ * A PowerShell string as an expression on one line: single-quoted pieces, each line end said as [char]10 (CR too as
+ * [char]13) — never a literal over several lines: Windows PowerShell 5.1 reading its script from stdin (-Command -)
+ * reads it line by line and drops a statement left open at the end without a word, exit 0 (W142-N1, the window to pair
+ * the Strom app here never shown); its empty lines kept as they are.
+ */
+export function psString(s: string): string {
+  const pieces = s.split(/(\r\n|\n|\r)/u).map((part) => (part === "\r\n" ? "[char]13 + [char]10" : part === "\n" ? "[char]10" : part === "\r" ? "[char]13" : `'${part.replace(/['\u2018\u2019\u201A\u201B]/gu, "$&$&")}'`));
+  const used = pieces.filter((p) => p !== "''");
+  // a string from the first piece on: [char]10 + [char]10 alone would be a number
+  if (!used[0]?.startsWith("'")) used.unshift("''");
+  return used.length === 1 ? used[0]! : `(${used.join(" + ")})`;
 }
 
 /**
@@ -196,15 +205,31 @@ export function noticeCommand(title: string, message: string, ok: string, env: E
   return undefined;
 }
 
+/** What the window's PowerShell says once its window was shown and closed (never said: no window was shown). */
+export const NOTICE_CLOSED = "strom:notice-closed";
+
+/**
+ * The script of a notice for PowerShell's stdin (-Command -): one line — its words on it as expressions (psString) —
+ * ended by an empty line (what makes PowerShell 5.1 run what it read); NOTICE_CLOSED said only after the window was
+ * closed, nothing after an error (exit 1). Windows' MessageBox has one button of its own, OK in the system's language
+ * (it takes no other words): the button's word is never said in the message. `dry` (a test of the script itself):
+ * the message written out where the window would be.
+ */
+export function winNoticeScript(title: string, message: string, dry = false): string {
+  const show = dry ? "Write-Output $m" : `${WIN_OWNER}[void][System.Windows.Forms.MessageBox]::Show($f, $m, $t, 'OK', 'Information'); $f.Dispose()`;
+  return `try { $m = ${psString(message)}; $t = ${psString(title)}; ${show}; Write-Output '${NOTICE_CLOSED}' } catch { exit 1 }\n\n`;
+}
+
 /**
  * A notice whose words reach the window by its standard input, never its arguments (anything running as the person
  * may read a process's arguments: the code to pair the Strom app here is the window's alone) — osascript and
  * PowerShell read their script there, zenity its text; none elsewhere (STROM_NO_DIALOG, no display, kdialog only).
+ * `closed`: what its output says once the window was shown and closed (Windows) — its end without it: none was shown.
  */
-export function noticeByInput(title: string, message: string, ok: string, env: Env, platform: NodeJS.Platform = process.platform, seconds: number = WAIT_SECONDS): { cmd: string; args: string[]; input: string } | undefined {
+export function noticeByInput(title: string, message: string, ok: string, env: Env, platform: NodeJS.Platform = process.platform, seconds: number = WAIT_SECONDS): { cmd: string; args: string[]; input: string; closed?: string } | undefined {
   if (env.STROM_NO_DIALOG === "1") return undefined;
   if (platform === "darwin") return { cmd: "osascript", args: [], input: `display dialog ${appleString(message)} with title ${appleString(title)} buttons {${appleString(ok)}} default button ${appleString(ok)} with icon note giving up after ${seconds}\n` };
-  if (platform === "win32") return { cmd: "powershell.exe", args: ["-NoProfile", "-NonInteractive", "-Command", "-"], input: `${WIN_OWNER}[void][System.Windows.Forms.MessageBox]::Show($f, ${psString(message)}, ${psString(title)}, 'OK', 'Information'); $f.Dispose()\n` };
+  if (platform === "win32") return { cmd: "powershell.exe", args: ["-NoProfile", "-NonInteractive", "-Command", "-"], input: winNoticeScript(title, message), closed: NOTICE_CLOSED };
   if (!env.DISPLAY && !env.WAYLAND_DISPLAY) return undefined;
   if (which("zenity", env)) return { cmd: "zenity", args: ["--text-info", "--title", title, "--ok-label", ok, "--timeout", String(seconds)], input: `${message}\n` };
   return undefined;

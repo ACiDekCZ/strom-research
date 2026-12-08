@@ -7,7 +7,7 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
 
 ## 1.42.0
 
-*Připravuje se: bety do 1.42.0-beta.6. Oddíl bude úplný s vydáním.*
+*Připravuje se: bety do 1.42.0-beta.7. Oddíl bude úplný s vydáním.*
 
 - **Domy z aplikace Strom:** `strom intake` rodokmenu z aplikace Strom (GEDCOM i JSON) převezme domy, které tam lidé
   dostali, jako údaje od člověka; `strom sync` je ponechá a vrátí – i se spojením domů v jeden a jejich odlišením, bodem
@@ -41,13 +41,18 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   pramenů: v testu se s ní staré rukopisy četly stejně dobře jako s `high`, za zhruba tři čtvrtiny ceny a dvě třetiny
   času. Už uložená hloubka zůstává, jak je. Remote Control se popisuje tak, jak funguje: jen v rozhovoru
   (`strom chat`, `strom run --interactive`); `strom run`, kde agent pracuje o samotě, ho už nepředává – takové sezení
-  se na telefonu stejně nikdy neukázalo.
+  se na telefonu stejně nikdy neukázalo. Na Windows se agent nainstalovaný přes npm spouští přímo, jeho slova projdou,
+  jak jsou, a cmd.exe je nikdy nezmění.
 - **Rozhodování v aplikaci Strom na tomto počítači:** aplikaci jde spárovat s výzkumem kódem, který ukáže okno systému;
   potom rozhoduje rozpor úpravy podle strany (i rodičů dítěte a odebrané osoby), hypotézu i víc najednou, každé s
   důvodem, bez terminálu – zapsané stejně jako `strom conflict resolve` a `strom hypothesis decide`. Co mezitím
   rozhodl někdo jinde, se řekne i s tím, kdo a kdy; program s adresou mostu bez spárování nerozhodne nic.
   `strom phone list` spárování ukáže a `strom phone remove dv_…` ho zruší. Funguje od verze aplikace Strom, která takto
   páruje.
+  Rozpor pramenů se tam rozhoduje také, na tomto počítači i na spárovaném zařízení: výběrem tvrzení nebo vlastním
+  závěrem člověka, vždy s jeho důvodem a po jednom, zapsané stejně jako `strom conflict resolve`; údaj člověka se tím
+  nikdy nezmění a tvrzení změněná mezitím se ukážou, jak jsou teď. Na Windows se okno s kódem ke spárování ukáže i ve
+  Windows PowerShell 5.1 a okno, které nečekaně skončí, spárování hned ukončí místo deseti minut čekání.
   Stránku, kterou agent nevidí, člověk ověří přímo v aplikaci
   spárované s výzkumem – funguje, jen k prohlížení nebo nefunguje, s poznámkou – na tomto počítači i na zařízení
   domácí sítě; zapíše se jako `strom task wake T… --check` (i se jménem zařízení). Co se mezitím změnilo jinde, se

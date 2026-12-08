@@ -472,7 +472,7 @@ export function localName(env: Env): string | null {
  * `<name>.local:<port>`, or null; `research`: the agent researches in this tree.
  */
 export function deviceActions(device: Pick<Device, "of">, at: { host?: string; local: string | null; research?: boolean }): string[] {
-  return ["device.rename", "device.unpair", ...(device.of ? [] : ["device.home"]), ...(at.local && at.host && at.host !== at.local ? ["device.move"] : []), "conflict.decide", "hypothesis.decide", "decide.bulk", "waiting.check", "sync.undo", "media.put", ...(at.research ? ["agent.start"] : []), "agent.bridge"];
+  return ["device.rename", "device.unpair", ...(device.of ? [] : ["device.home"]), ...(at.local && at.host && at.host !== at.local ? ["device.move"] : []), "conflict.decide", "conflict.claims", "hypothesis.decide", "decide.bulk", "waiting.check", "sync.undo", "media.put", ...(at.research ? ["agent.start"] : []), "agent.bridge"];
 }
 
 /** The gate of the app for the devices in a test (STROM_DEVICE_APP_GATE; testHooks): never elsewhere (deviceapp.ts keeps it: its downloads go by it too). */

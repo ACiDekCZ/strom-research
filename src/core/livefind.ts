@@ -265,7 +265,9 @@ export class Finder {
       });
       w.postMessage({ id, ...job } satisfies FindJob);
     }).catch((e: Error) => {
-      // the thread failed or ended: worked out here (the answer matters more than the bridge's time)
+      // the thread failed or ended: worked out here (the answer matters more than the bridge's time) — not an ask
+      // stopped meanwhile: nobody waits for it (found on Windows, win142b6: a stopped ask answered all the same)
+      if (Atomics.load(stops, id % STOP_SLOTS) === id) return undefined;
       this.o.note(`/find not made on its thread (${e.message}): made on the bridge's`);
       this.here ??= new FindHeld();
       return this.here.answer(this.o.root, this.o.env, job);

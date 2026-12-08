@@ -29,28 +29,32 @@ test("strom find: groups by type, the field found in, a group cut at five with i
   fs.writeFileSync(path.join(w.cwd, "notes", "mlyn.md"), "Mlynář Lhoták\nstížnost na vodní právo, 1838\nmlýn a mlynář\n");
 
   const r = (await w.ok(["find", "mlynar"])).out;
-  assert.match(r, /^person · 2\n {2}P0001 +Josef Lhoták .* occupation: mlynář v Lhotě$/mu);
+  assert.match(r, /^osoby · 2\n {2}P0001 +Josef Lhoták .* occupation: mlynář v Lhotě$/mu);
   assert.match(r, /^ {2}P0002 +Anna Lhoták .* note: Dcera mlynáře z Lhoty, .*…$/mu, "a long note cut with an ellipsis");
-  assert.match(r, /^source · 1\n {2}S0001 +Matrika Lhota N 1880–1890 +transcript: Josephus Lhoták molitor/mu);
-  assert.match(r, /^3 found in 2 types · also in 1 file: strom grep mlynar$/mu);
+  assert.match(r, /^prameny · 1\n {2}S0001 +Matrika Lhota N 1880–1890 +transcript: Josephus Lhoták molitor/mu);
+  assert.match(r, /^nalezeno: 3 · 2 druhy · také v souborech: 1 soubor: strom grep mlynar$/mu);
   // the people first, the groups in their fixed order
-  assert.ok(r.indexOf("person ·") < r.indexOf("source ·"));
+  assert.ok(r.indexOf("osoby ·") < r.indexOf("prameny ·"));
 
   // more than five: five shown, the rest through its type
   const many = (await w.ok(["find", "lhotak", "--no-files"])).out;
-  assert.match(many, /^person · 7$/mu);
-  assert.match(many, /^ {2}… 2 more: strom find lhotak --type person$/mu);
+  assert.match(many, /^osoby · 7$/mu);
+  assert.match(many, /^ {2}… dalších 2: strom find lhotak --type person$/mu);
   assert.equal((many.match(/^ {2}P\d{4} /gmu) ?? []).length, 5);
-  assert.doesNotMatch(many, /also in/u, "--no-files: the files not looked at");
+  assert.doesNotMatch(many, /také v souborech/u, "--no-files: the files not looked at");
   // one type: all of it; several: comma-separated or repeated, each group cut as before
   const people = (await w.ok(["find", "lhotak", "--type", "person"])).out;
   assert.equal((people.match(/^ {2}P\d{4} /gmu) ?? []).length, 7);
-  assert.doesNotMatch(people, /more:/u);
+  assert.doesNotMatch(people, /dalších/u);
   const two = (await w.ok(["find", "lhotak", "--type", "person,source", "--no-files"])).out;
   assert.equal(two, (await w.ok(["find", "lhotak", "--type", "person", "--type", "source", "--no-files"])).out);
-  assert.match(two, /^source · 1$/mu);
-  assert.doesNotMatch(two, /^family ·/mu);
-  assert.match(two, /^8 found in 2 types$/mu);
+  assert.match(two, /^prameny · 1$/mu);
+  assert.doesNotMatch(two, /^rodiny ·/mu);
+  assert.match(two, /^nalezeno: 8 · 2 druhy$/mu);
+  // the groups and the counts in the research's language (P5, win142b6); in English as before
+  const en = (await w.ok(["find", "mlynar"], { env: { STROM_LANG: "en" } })).out;
+  assert.match(en, /^person · 2$/mu);
+  assert.match(en, /^3 found in 2 types · also in 1 file: strom grep mlynar$/mu);
   const bad = await w.run(["find", "lhotak", "--type", "person,people"]);
   assert.equal(bad.code, 2);
   assert.match(bad.err, /unknown type "people"[\s\S]*person, family, house/u);
@@ -68,8 +72,8 @@ test("strom find: groups by type, the field found in, a group cut at five with i
   assert.equal((await w.ok(["find", "mlynar", "--json", "--no-files"])).json.files, undefined);
 
   // nothing in the records, the text in the files
-  assert.equal((await w.ok(["find", "vodní právo"])).out.trim(), 'nothing found in the records · in 1 file: strom grep "vodní právo"');
-  assert.equal((await w.ok(["find", "mlynarka"])).out.trim(), "nothing found for: mlynarka");
+  assert.equal((await w.ok(["find", "vodní právo"])).out.trim(), 'v záznamech nic · v souborech: 1 soubor: strom grep "vodní právo"');
+  assert.equal((await w.ok(["find", "mlynarka"])).out.trim(), "nic nenalezeno: mlynarka");
   w.cleanup();
 });
 
@@ -91,8 +95,8 @@ test("strom find: a text in quotation marks found as written in one field; sever
 
   // several arguments: each its own groups and count, the rest said
   const r = (await w.ok(["find", '"mlýn vyhořel"', "lhota", "nikde", "--no-files"])).out;
-  assert.match(r, /^"mlýn vyhořel"\nperson · 1\n {2}P0001 [^\n]*\nsource · 1\n {2}S0001 [^\n]*\n2 found in 2 types\nlhota\n/mu);
-  assert.match(r, /^nothing found for: nikde$/mu);
+  assert.match(r, /^"mlýn vyhořel"\nosoby · 1\n {2}P0001 [^\n]*\nprameny · 1\n {2}S0001 [^\n]*\nnalezeno: 2 · 2 druhy\nlhota\n/mu);
+  assert.match(r, /^nic nenalezeno: nikde$/mu);
   const j = (await w.ok(["find", '"mlýn vyhořel"', "lhota", "nikde", "--json", "--no-files"])).json;
   assert.deepEqual(j.missing, ["nikde"]);
   assert.deepEqual(j.queries[0], { query: '"mlýn vyhořel"', total: 2, groups: [{ type: "person", total: 1 }, { type: "source", total: 1 }] });

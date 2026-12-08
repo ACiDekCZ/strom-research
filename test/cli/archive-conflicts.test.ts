@@ -136,6 +136,36 @@ test("the app's link decides a conflict in an archive and in a research waiting 
   }
 });
 
+// Found verifying spec 177 (2026-12-08, N1): the bridge's /status said no conflict of an archive in waiting — only the
+// sends asked about — so the app showed none in What waits; the terminal has them there (Milan's N1: as the terminal).
+test("the Strom app's /status in an archive and in a research waiting for its agent: the conflicts the app decides wait there (by side; a conflict between sources with its claims) — an app before the gate, or of no version, none", { ...opts, timeout: 120_000 }, async () => {
+  for (const how of ["archive", "waiting"] as const) {
+    const w = await world(how);
+    try {
+      const info = (await w.ok(["live", "start", "--json"], { env: { STROM_ISOLATED: "1", STROM_APP_URL: "https://beta.stromapp.info/run/" } })).json as { url: string };
+      const conflicts = async (version?: string) => {
+        const status = (await fetch(`${info.url}/status`, { headers: { Origin: "https://beta.stromapp.info", ...(version ? { "X-Strom-App-Version": version } : {}) } }).then((r) => r.json())) as { tree: { kind?: string }; waiting: Record<string, unknown>[] };
+        return status.waiting.filter((x) => x.kind === "conflict").map((x) => [x.id, x.take, x.claims, x.fact, x.person, x.section, x.group]);
+      };
+      const group = { key: "conflicts", name: "K rozhodnutí – rozpory", kind: "other" };
+      assert.deepEqual(await conflicts("3.37.0"), [
+        ["X0001", true, undefined, "value", "P0001", "decide", group],
+        ["X0002", undefined, 2, "BIRT", "P0001", "decide", group],
+      ], how);
+      // an app of no version: none (it would be offered what it cannot send)
+      assert.deepEqual(await conflicts(), [], how);
+      // nothing of an agent said with them
+      const status = await fetch(`${info.url}/status`, { headers: { Origin: "https://beta.stromapp.info", "X-Strom-App-Version": "3.37.0" } }).then((r) => r.text());
+      const items = (JSON.parse(status) as { waiting: Record<string, unknown>[] }).waiting.filter((x) => x.kind === "conflict");
+      assert.doesNotMatch(JSON.stringify(items), NO_AI, how);
+      await w.ok(["live", "stop"]);
+    } finally {
+      await w.run(["live", "stop"]).catch(() => undefined);
+      w.cleanup();
+    }
+  }
+});
+
 test("a decided conflict reads in the history as decided, with why — first, the fact it took back after it", opts, async () => {
   const w = await world("archive");
   const link = `strom-research://conflict?tree=${treeId(w.cwd)}&id=X0001&do=decide&take=user`;

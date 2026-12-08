@@ -125,9 +125,43 @@ export function conflictForApp(
   };
 }
 
+/**
+ * What a Strom app that decides a conflict between sources itself (APP_DECIDES_CLAIMS, spec 177) is told of an open one
+ * among what waits — where the terminal has it too (an archive, a research waiting for its agent: conflictsToDecide):
+ * how many claims it has (`claims`, the Strom file's VAL), the fact (its tag as the file's TYPE: EVEN for one named by
+ * its title) and the person it is about (a couple's fact: its first partner). None for one decided by side.
+ */
+export function claimsForApp(tree: Tree, c: Conflict): { claims: number; fact: string; person?: string } | undefined {
+  if (c.state !== "open" || isEditConflict(c)) return undefined;
+  const family = c.subject.find((s) => s.startsWith("F"));
+  const person = c.subject.find((s) => s.startsWith("P")) ?? (family ? tree.get<Family>(family)?.partners[0] : undefined);
+  return { claims: c.claims.length, fact: c.fact ?? "EVEN", ...(person ? { person } : {}) };
+}
+
 /** The send (I…) a person's side "removed I…" names (PERSON: the earlier send that removed them), else none. */
 export function sentOfSide(claim: Claim): string | undefined {
   return /^removed (I\d+)$/u.exec(claim.value.trim())?.[1];
+}
+
+/**
+ * The conclusion a claim of a conflict picked writes (the terminal's link and the Strom app alike, spec 177): the claim as
+ * a person reads it, with the source it rests on after it ("1847 (S0003)") — none: the claim alone.
+ */
+export function claimResolution(tree: Tree, c: Conflict, claim: Claim): string {
+  const source = settledClaim(tree, c, claim).source;
+  return `${claimText(tree, c, claim)}${source ? ` (${source})` : ""}`;
+}
+
+/**
+ * What the person said why, without what the link and the Strom app put around it ("{why} (the user's decision)", in
+ * the research's language or English): the Strom file's _STROM_WHY (spec 177 V4). Any other reasoning as it is.
+ */
+export function reasonWords(lang: string, reasoning: string): string {
+  for (const l of new Set([lang, "en"])) {
+    const [pre, post] = ui(l, "ui.link.conflict.by", { why: "\u0000" }).split("\u0000") as [string, string?];
+    if (post !== undefined && reasoning.length > pre.length + post.length && reasoning.startsWith(pre) && reasoning.endsWith(post)) return reasoning.slice(pre.length, reasoning.length - post.length).trim();
+  }
+  return reasoning;
 }
 
 /**

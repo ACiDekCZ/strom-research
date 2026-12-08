@@ -16,7 +16,7 @@ import path from "node:path";
 import { World, hasGit, until } from "../helpers.ts";
 import { b64url, deviceById, deviceKey, devicesList, fromB64url, hereDeviceById, openPair, openResponse, pairProof, responseBody, sealRequest, type DeviceRequest, type RequestEnvelope } from "../../src/core/devices.ts";
 
-const skip = !hasGit || process.platform === "win32";
+const skip = !hasGit;
 const APP = { Origin: "https://beta.stromapp.info", "Content-Type": "application/json" };
 
 type Answer = { status: number; text: string; json: Record<string, any> };

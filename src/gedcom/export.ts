@@ -55,9 +55,9 @@ import { treeEdges, type Edge, type Island } from "../core/edge.ts";
 import type { TracePerson } from "../core/extendedcut.ts";
 import type { TableMarks, TableWait } from "../core/tablemarks.ts";
 import { readersOf } from "../core/review.ts";
-import { confirmedOn, factMark, markOf, nameMark } from "../core/readers.ts";
+import { confirmedOn, factMark, localDayOf, markOf, nameMark } from "../core/readers.ts";
 import { nameEid } from "../core/namestatus.ts";
-import { sentOfSide, sexRaw, sideEffect, sideText, sidesOf } from "../core/conflicts.ts";
+import { reasonWords, sentOfSide, sexRaw, sideEffect, sideText, sidesOf } from "../core/conflicts.ts";
 import { settledClaim } from "../core/labels.ts";
 import { humanTask } from "../cli/human.ts";
 import { parseYears } from "../core/years.ts";
@@ -225,7 +225,8 @@ export interface ExportOptions {
   hypothesisLinks?: boolean;
   /**
    * The Strom profile, for an app that shows who decided a hypothesis (APP_SHOWS_HYPOTHESIS_DECIDER): under a decided or
-   * abandoned _STROM_HYPO, 2 _BY agent (an agent's decision only), 2 DECI and 2 _AT; an agent's decision sent always.
+   * abandoned _STROM_HYPO, 2 _BY agent (an agent's decision only), 2 DECI and 2 _AT (the day on this computer's calendar); an agent's
+   * decision sent always.
    */
   hypothesisDecider?: boolean;
   /**
@@ -250,6 +251,13 @@ export interface ExportOptions {
    * them naming the earlier send, 3 _STROM_SENT I…. Pointers only to records in the file.
    */
   decideHere?: boolean;
+  /**
+   * The Strom profile, for an app that decides a conflict between sources itself (APP_DECIDES_CLAIMS, spec 177): under
+   * the DECI of each decided conflict 3 _STROM_WHY (the reason in the person's words, without "(the user's decision)"),
+   * 3 _BY terminal | app | device | agent (none for a decision of an older strom that kept no one; never agent where
+   * `agent` is false: an archive), 3 _STROM_DEVICE <name> (decided on a device) and 3 _AT YYYY-MM-DD (the day on this computer's calendar).
+   */
+  decideClaims?: { agent: boolean };
   /**
    * The Strom profile, for an app that opens a reading of a document from its source (APP_SHOWS_READINGS): a source
    * made of a reading confirmed in the app carries 1 _STROM_READING D… with 2 _STROM_ENTRY e….
@@ -1319,6 +1327,18 @@ export function exportGedcom(tree: Tree, opts: ExportOptions = {}): ExportResult
         // the deleted sources the decision named or took the cited value of (the user's edit, an agent's proposal)
         const cites = [...(c.taken === "user" ? (c.edit?.cites ?? []) : []), ...(c.taken === "research" ? (c.proposal?.cites ?? []) : [])].map((x) => x.source);
         for (const id of new Set([...sourcesNamed(tree, `${c.resolution}\n${c.reasoning ?? ""}`), ...cites])) if (deleted(id)) w.line(3, "_STROM_RETRACTED", id);
+        // why, who and when (spec 177): the person's words, where it was decided — an archive says nothing of an agent
+        const claims = opts.decideClaims;
+        if (claims) {
+          const why = c.reasoning ? reasonWords(tree.lang, c.reasoning) : "";
+          if (why) w.text(3, "_STROM_WHY", why);
+          const by = c.decidedBy === "agent" ? (claims.agent ? "agent" : undefined) : c.decidedVia ? "device" : c.decidedIn === "app" ? "app" : c.decidedBy === "user" ? "terminal" : undefined;
+          if (by) w.line(3, "_BY", by);
+          const device = by === "device" ? (c.decidedVia?.name || c.decidedVia?.id) : undefined;
+          if (device) w.text(3, "_STROM_DEVICE", device);
+          // the day it was decided on this computer's calendar, as the person lived it (never the UTC day: after midnight the day before)
+          if (c.decidedAt && /^\d{4}-\d{2}-\d{2}/u.test(c.decidedAt)) w.line(3, "_AT", localDayOf(c.decidedAt));
+        }
       }
     }
     for (const { h } of research.hypotheses.filter((x) => x.people.includes(p.id))) {
@@ -1335,7 +1355,7 @@ export function exportGedcom(tree: Tree, opts: ExportOptions = {}): ExportResult
           if (!pick || pick.agent) w.line(2, "_BY", "agent");
         } else if (pick && h.decidedIn === "app") w.line(2, "_BY", "app");
         if (h.decision) w.text(2, "DECI", h.decision);
-        if (h.decidedAt && /^\d{4}-\d{2}-\d{2}/.test(h.decidedAt)) w.line(2, "_AT", h.decidedAt.slice(0, 10));
+        if (h.decidedAt && /^\d{4}-\d{2}-\d{2}/u.test(h.decidedAt)) w.line(2, "_AT", localDayOf(h.decidedAt));
       }
       if (pick) hypothesisPicks(h, pick.agent);
       w.text(2, "NOTE", h.variants.map((v) => `${v.label}: ${v.claim}`).join("\n"));
@@ -1372,7 +1392,7 @@ export function exportGedcom(tree: Tree, opts: ExportOptions = {}): ExportResult
       if (prev.by === "agent" && agent) w.line(3, "_BY", "agent");
       else if (prev.by === "user" && prev.in === "app") w.line(3, "_BY", "app");
       if (prev.decision) w.text(3, "DECI", prev.decision);
-      if (prev.at && /^\d{4}-\d{2}-\d{2}/.test(prev.at)) w.line(3, "_AT", prev.at.slice(0, 10));
+      if (prev.at && /^\d{4}-\d{2}-\d{2}/u.test(prev.at)) w.line(3, "_AT", localDayOf(prev.at));
     }
     // why it cannot be taken back: links an agent recorded (tree), or other work on what the decision wrote (work)
     const blocked = reopenBlock(tree, h);
@@ -1389,9 +1409,9 @@ export function exportGedcom(tree: Tree, opts: ExportOptions = {}): ExportResult
     if (p && agent) {
       w.line(2, "_PROP", p.abandon || !p.variant ? "none" : p.variant);
       if (p.decision) w.text(3, "DECI", p.decision);
-      if (/^\d{4}-\d{2}-\d{2}/.test(p.at)) w.line(3, "_AT", p.at.slice(0, 10));
+      if (/^\d{4}-\d{2}-\d{2}/u.test(p.at)) w.line(3, "_AT", localDayOf(p.at));
     }
-    if (h.leftOpen && /^\d{4}-\d{2}-\d{2}/.test(h.leftOpen)) w.line(2, "_LEFT", h.leftOpen.slice(0, 10));
+    if (h.leftOpen && /^\d{4}-\d{2}-\d{2}/u.test(h.leftOpen)) w.line(2, "_LEFT", localDayOf(h.leftOpen));
   }
 
   function variant(h: Hypothesis, v: HypothesisVariant): void {

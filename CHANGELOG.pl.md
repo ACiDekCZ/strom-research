@@ -7,7 +7,7 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
 
 ## 1.42.0
 
-*W przygotowaniu: bety do 1.42.0-beta.6. Sekcja będzie kompletna z wydaniem.*
+*W przygotowaniu: bety do 1.42.0-beta.7. Sekcja będzie kompletna z wydaniem.*
 
 - **Domy z aplikacji Strom:** `strom intake` drzewa z aplikacji Strom (GEDCOM lub JSON) przejmuje domy przypisane tam
   osobom jako dane od osoby; `strom sync` je zachowuje i oddaje – także z domami połączonymi w jeden i rozróżnionymi,
@@ -44,13 +44,19 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   odczytu źródeł: w teście stare rękopisy były z nią odczytywane tak samo dobrze jak z `high`, za około trzy czwarte
   kosztu i dwie trzecie czasu. Już zapisana głębokość pozostaje bez zmian. Remote Control jest opisane tak, jak działa:
   tylko w rozmowie (`strom chat`, `strom run --interactive`); `strom run`, gdzie agent pracuje sam, już go nie
-  przekazuje, bo taka sesja i tak nigdy nie pojawiała się na telefonie.
+  przekazuje, bo taka sesja i tak nigdy nie pojawiała się na telefonie. W Windows agent zainstalowany przez npm jest uruchamiany
+  bezpośrednio, jego słowa są przekazywane bez zmian i cmd.exe nigdy ich nie zmienia.
 - **Rozstrzyganie w aplikacji Strom na tym komputerze:** aplikację można sparować z badaniem kodem, który pokazuje okno
   systemu; potem rozstrzyga sprzeczność zmiany według strony (także rodziców dziecka i usuniętej osoby), hipotezę i
   kilka naraz, każde z uzasadnieniem, bez terminala – zapisane tak jak `strom conflict resolve` i
   `strom hypothesis decide`. Co w międzyczasie rozstrzygnięto gdzie indziej, zostaje powiedziane, także kto i kiedy;
   program z adresem mostu bez sparowania nie rozstrzyga niczego. `strom phone list` pokazuje sparowanie,
   `strom phone remove dv_…` je cofa. Działa od wersji aplikacji Strom, która tak paruje.
+  Rozstrzyga się tam także sprzeczność źródeł, na tym komputerze i na sparowanym urządzeniu: wyborem twierdzenia albo
+  własnym wnioskiem osoby, zawsze z jej uzasadnieniem i pojedynczo, zapisane tak jak `strom conflict resolve`; dana
+  osoby nigdy się przez to nie zmienia, a twierdzenia zmienione w międzyczasie są pokazane takie, jakie są teraz. W
+  Windows okno z kodem do sparowania pokazuje się także w Windows PowerShell 5.1, a okno, które nieoczekiwanie się
+  zamknie, od razu kończy parowanie zamiast dziesięciu minut czekania.
   Stronę, której agent nie widzi, sprawdza się wprost w
   aplikacji sparowanej z badaniem – działa, tylko do oglądania albo nie działa, z notatką – na tym komputerze i na
   urządzeniu sieci domowej; zapisane tak jak `strom task wake T… --check` (z nazwą urządzenia). Zmienione w

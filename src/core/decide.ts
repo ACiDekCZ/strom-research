@@ -1,4 +1,5 @@
-// What the Strom app decides of the person's own (spec 174 U3): a conflict of the user's edit by side, a hypothesis by
+// What the Strom app decides of the person's own (spec 174 U3): a conflict of the user's edit by side, a conflict
+// between sources by a claim or the person's own words with a reason (spec 177), a hypothesis by
 // a variant (none holds, as proposed, the proposal not taken), several at once — the same command and commit as the
 // link of the app confirmed in the terminal (strom conflict resolve --take --from-app, strom hypothesis decide
 // --from-app). Shared by the bridge for the app paired on this computer (device/x on 127.0.0.1) and the gateway of the
@@ -6,11 +7,13 @@
 // that stays, a person removed without a confirmation), how a decided record says who decided it, and what a decision
 // of a hypothesis wrote on the tree as the app reads it (wrote / notWritten with codes).
 
-import type { Conflict, Family, Hypothesis, HypothesisWrote, VariantLink } from "./model.ts";
+import type { Conflict, Family, Hypothesis, HypothesisWrote, Source, VariantLink } from "./model.ts";
 import type { Tree } from "./tree.ts";
 import { ui, type UIKey } from "../cli/ui.ts";
 import { actsAsArchive } from "./state.ts";
-import { isEditConflict, sideEffect } from "./conflicts.ts";
+import { claimResolution, isEditConflict, sideEffect } from "./conflicts.ts";
+import { claimText } from "./people.ts";
+import { settledClaim } from "./labels.ts";
 import { agentDecided, changeKeeps, whyNotWritten } from "./hypolinks.ts";
 import { humanDay } from "../cli/human.ts";
 
@@ -21,7 +24,7 @@ export const DECIDE_BULK_MAX = 50;
 
 /** The words of a body each decision takes (any other: only on the computer's terminal). */
 export const DECIDE_TAKES: Record<"X" | "H", readonly string[]> = {
-  X: ["take", "reasoning", "confirm"],
+  X: ["take", "reasoning", "confirm", "claim", "resolution", "claims", "was"],
   H: ["variant", "decision", "proposed", "abandon", "keepOpen", "confirm", "was"],
 };
 
@@ -75,7 +78,7 @@ export function decidedRefusal(tree: Tree, r: Conflict | Hypothesis): { status: 
 }
 
 /** A decision asked: the strom command to run, or why it is refused before one runs. */
-export type DecideAsk = { argv: string[]; kind: "X" | "H"; id: string } | { status: number; body: Record<string, unknown> };
+export type DecideAsk = { argv: string[]; kind: "X" | "H"; id: string; claim?: number } | { status: number; body: Record<string, unknown> };
 
 /** How the decision's reason is said when the app gave none (the computer's app: the link's words; a device: its name). */
 export interface DecideDefaults {
@@ -109,7 +112,10 @@ const bad = (tree: Tree, shape: string): { status: number; body: Record<string, 
  * conflict.no-edit), a person removed without "confirm": "remove" where it is asked (`removeNeedsConfirm`: the bulk).
  */
 export function conflictAsk(tree: Tree, id: string, body: Record<string, unknown>, defaults: DecideDefaults, opts: { removeNeedsConfirm?: boolean } = {}): DecideAsk {
-  const shape = 'the body: {"take": "user" | "research", "reasoning"?: "…", "confirm"?: "remove"}';
+  // a conflict between sources: a claim picked, or the person's own words (spec 177)
+  if (body.claim !== undefined || body.resolution !== undefined) return claimAsk(tree, id, body);
+  const shape = 'the body: {"take": "user" | "research", "reasoning"?: "…", "confirm"?: "remove"} | {"claim": 1…, "reasoning": "…", "claims"?, "was"?} | {"resolution": "…", "reasoning": "…", "claims"?}';
+  if (body.claims !== undefined || body.was !== undefined) return bad(tree, shape);
   const take = body.take;
   if (take !== "user" && take !== "research") return bad(tree, shape);
   const reasoning = decideText(body.reasoning);
@@ -122,6 +128,54 @@ export function conflictAsk(tree: Tree, id: string, body: Record<string, unknown
   if (opts.removeNeedsConfirm && sideEffect(c, take) === "remove" && body.confirm !== "remove")
     return { status: 409, body: decideRefusal(tree, "ui.decide.refused.removes", "conflict.removes", { id, person: c.subject[0] ?? "" }) };
   return { kind: "X", id, argv: ["conflict", "resolve", id, `--take=${take}`, "--from-app", `--reasoning=${defaults.conflict(reasoning)}`] };
+}
+
+/** The claims of a conflict as the Strom file gives them (VAL, its source in the file, a source deleted): a 409 conflict.changed. */
+export function claimsNow(tree: Tree, c: Conflict): Record<string, unknown>[] {
+  return c.claims.map((x) => {
+    const source = settledClaim(tree, c, x).source;
+    const s = source ? tree.get<Source>(source) : undefined;
+    const there = !!s && s.type === "source";
+    return { value: claimText(tree, c, x), ...(there && !s.retracted ? { source } : {}), ...(there && s.retracted ? { retracted: source } : {}) };
+  });
+}
+
+/** A text as the app and the research compare it: NFC, its spaces one. */
+const sameText = (a: string, b: string): boolean => a.normalize("NFC").replace(/\s+/gu, " ").trim() === b.normalize("NFC").replace(/\s+/gu, " ").trim();
+
+/**
+ * A conflict between sources decided in the Strom app (spec 177): a claim picked by its place among the file's VAL
+ * ({claim: 1…, reasoning, claims?, was?}) — the conclusion said as the terminal's link says it (claimResolution) — or the
+ * person's own words ({resolution, reasoning, claims?}): `conflict resolve X --resolution --from-app --reasoning`, the
+ * fact never changed. The reason is the person's, never a default (400 conflict.needs-reasoning). Refused before: no
+ * such conflict (404), decided meanwhile (409 conflict.decided), a conflict of the user's edit (422 conflict.by-side:
+ * a side is taken), the claims changed since the app showed them (409 conflict.changed, the claims now).
+ */
+function claimAsk(tree: Tree, id: string, body: Record<string, unknown>): DecideAsk {
+  const shape = 'the body: {"claim": 1…, "reasoning": "…", "claims"?: n, "was"?: "…"} | {"resolution": "…", "reasoning": "…", "claims"?: n}';
+  const extra = Object.keys(body).filter((k) => !["claim", "resolution", "reasoning", "claims", "was"].includes(k));
+  if (extra.length || (body.claim !== undefined) === (body.resolution !== undefined)) return bad(tree, shape);
+  const n = body.claim;
+  if (n !== undefined && (typeof n !== "number" || !Number.isInteger(n) || n < 1 || n > 1000)) return bad(tree, shape);
+  if (body.claims !== undefined && (typeof body.claims !== "number" || !Number.isInteger(body.claims) || body.claims < 0 || body.claims > 1000)) return bad(tree, shape);
+  if (body.was !== undefined && (n === undefined || typeof body.was !== "string" || [...body.was].length > DECIDE_TEXT_MAX)) return bad(tree, shape);
+  const own = decideText(body.resolution);
+  if (own === null) return bad(tree, `resolution: text of at most ${DECIDE_TEXT_MAX} characters`);
+  if (n === undefined && own === undefined) return { status: 400, body: decideRefusal(tree, "ui.decide.refused.needsResolution", "conflict.needs-resolution", { id }) };
+  const reasoning = decideText(body.reasoning);
+  if (reasoning === null) return bad(tree, `reasoning: text of at most ${DECIDE_TEXT_MAX} characters`);
+  const c = tree.get<Conflict>(id);
+  if (!c || c.type !== "conflict" || c.retracted) return { status: 404, body: decideRefusal(tree, "ui.decide.refused.none", "record.none", { id }) };
+  if (c.state === "resolved") return decidedRefusal(tree, c);
+  if (isEditConflict(c)) return { status: 422, body: decideRefusal(tree, "ui.decide.refused.bySide", "conflict.by-side", { id }) };
+  // the claims changed since the app showed them: how many, the one picked (its place, its words)
+  const picked = n !== undefined ? c.claims[n - 1] : undefined;
+  if ((body.claims !== undefined && body.claims !== c.claims.length) || (n !== undefined && !picked) || (picked && typeof body.was === "string" && !sameText(body.was, claimText(tree, c, picked))))
+    return { status: 409, body: decideRefusal(tree, "ui.decide.refused.changed", "conflict.changed", { id }, { claims: claimsNow(tree, c) }) };
+  // why: the person's own, said — no default for a conflict between sources (spec 177, the decision 2)
+  if (!reasoning) return { status: 400, body: decideRefusal(tree, "ui.decide.refused.needsReasoning", "conflict.needs-reasoning", { id }) };
+  const resolution = picked ? claimResolution(tree, c, picked) : own!;
+  return { kind: "X", id, argv: ["conflict", "resolve", id, `--resolution=${resolution}`, "--from-app", `--reasoning=${ui(tree.lang, "ui.link.conflict.by", { why: reasoning })}`], ...(n !== undefined ? { claim: n } : {}) };
 }
 
 /**
@@ -213,13 +267,14 @@ function parentsNow(tree: Tree, p: NonNullable<Conflict["parents"]>): string | u
  * The answer of a decision written, as the app reads it: decided, take or variant, the record's people, what a
  * hypothesis wrote — beside the command's own data (head and parent are the caller's).
  */
-export function decidedAnswer(tree: Tree, ask: { kind: "X" | "H"; id: string }, data: Record<string, unknown>): Record<string, unknown> {
+export function decidedAnswer(tree: Tree, ask: { kind: "X" | "H"; id: string; claim?: number }, data: Record<string, unknown>): Record<string, unknown> {
   if (ask.kind === "X") {
     const c = tree.get<Conflict>(ask.id);
     const person = c?.parents?.child ?? c?.subject.find((s) => /^P\d+$/u.test(s));
     // the family a child's parents went to: the one the research wrote (a new one of the pair, or `to`)
     const family = typeof data.family === "string" ? data.family : c?.parents ? (c.taken === "user" ? parentsNow(tree, c.parents) : c.parents.from) : c?.subject.find((s) => /^F\d+$/u.test(s));
-    return { ...data, decided: ask.id, ...(c?.taken ? { take: c.taken } : {}), ...(person ? { person } : {}), ...(family ? { family } : {}), ...(c?.parents ? { child: c.parents.child } : {}) };
+    // the conclusion as it was written (the app shows it before it reads the file again), the claim picked (spec 177)
+    return { ...data, decided: ask.id, ...(c?.resolution !== undefined ? { resolution: c.resolution } : {}), ...(ask.claim !== undefined ? { claim: ask.claim } : {}), ...(c?.taken ? { take: c.taken } : {}), ...(person ? { person } : {}), ...(family ? { family } : {}), ...(c?.parents ? { child: c.parents.child } : {}) };
   }
   const h = tree.get<Hypothesis>(ask.id);
   return { ...data, decided: ask.id, ...(h?.chosen ? { variant: h.chosen } : {}), ...(h ? { state: h.state } : {}), ...hypothesisWrote(tree, data) };
@@ -258,6 +313,8 @@ export function bulkItems(tree: Tree, body: Record<string, unknown>): BulkItem[]
     seen.add(id);
     const words = Object.keys(rest).find((k) => !DECIDE_TAKES[which.kind].includes(k));
     if (words !== undefined) return { status: 403, body: computerOnly(tree, which.kind, words) };
+    // a conflict between sources: one at a time, each with its own reason (spec 177)
+    if (which.kind === "X" && (rest.claim !== undefined || rest.resolution !== undefined)) return { status: 400, body: decideRefusal(tree, "ui.decide.refused.oneByOne", "decide.one-by-one", { id }) };
     // the bulk's note: the reason of each item that gives none
     const reasonKey = which.kind === "X" ? "reasoning" : "decision";
     out.push({ kind: which.kind, id, body: note !== undefined && rest[reasonKey] === undefined && rest.keepOpen === undefined && rest.proposed === undefined ? { ...rest, [reasonKey]: note } : rest });
@@ -284,7 +341,7 @@ export type DecideRun = (argv: string[], reply: (status: number, said: Record<st
 export type DecideAnswer = [number, Record<string, unknown>, Record<string, string>?];
 
 /** How a strom's answer of one decision becomes the app's (decided, what it wrote; refusals as the app reads them). */
-function answered(open: () => Tree, ask: { kind: "X" | "H"; id: string }, status: number, said: Record<string, unknown>): DecideAnswer {
+function answered(open: () => Tree, ask: { kind: "X" | "H"; id: string; claim?: number }, status: number, said: Record<string, unknown>): DecideAnswer {
   if (status === 503) return [503, said, { "Retry-After": String(said.retry ?? 5) }];
   const tree = open();
   if (status === 200) return [200, decidedAnswer(tree, ask, said)];

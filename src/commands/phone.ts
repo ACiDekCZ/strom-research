@@ -244,7 +244,7 @@ register(
         // the Strom app paired here (its decisions), else a device of the home network while their gateway is on
         const gone = removeDevice(ctx.env, id, { here: true }) ?? (devicesOn(ctx.env) ? removeDevice(ctx.env, id) : undefined);
         if (!gone) throw new StromError(`no paired device ${id}`, { hint: "strom phone list", code: "device.unknown", params: { id } });
-        return { text: ui(ctx.uiLang(), "ui.phone.removed", { name: gone[0]!.name || id }), data: { removed: id } };
+        return { text: ui(ctx.uiLang(), "ui.phone.removed.device", { name: gone[0]!.name || id }), data: { removed: id } };
       }
       const gone = removePhone(ctx.env, id);
       if (!gone) throw new StromError(`no paired phone ${id}`, { hint: "strom phone list", code: "phone.unknown", params: { id } });

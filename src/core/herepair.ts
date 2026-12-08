@@ -5,6 +5,8 @@
 // file, a log or an answer — an agent with the bridge's token starts a pairing of its own and never learns its code;
 // one pairing at a time (another asked meanwhile: pair.asking, the code in the window kept), five tries of the code,
 // PAIR_MS. Without a window (STROM_NO_DIALOG, a Linux with no display): pair.no-window — the link to the terminal stays.
+// A window that ended before it was shown (Windows: its PowerShell gone without saying it was closed, W142-N1): the
+// pairing gone at once, its finish and the next GET saying pair.no-window — never ten minutes of asking with no code.
 
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -56,12 +58,32 @@ export function codeShown(code: string): string {
 /** One pairing of the app here at a time, its code in memory alone. */
 export class HerePairing {
   private pending: Pending | undefined;
+  /** The pairing whose window was never shown (its pairId), until another one starts. */
+  private noWindow: string | undefined;
   private readonly env: Env;
+  private readonly onNoWindow: (() => void) | undefined;
+  private readonly notice: typeof noticeByInput;
   private readonly clock: Clock;
 
-  constructor(env: Env, clock: Clock = Date.now) {
+  /** `notice`: the window's command (a test's stand-in; noticeByInput otherwise). */
+  constructor(env: Env, clock: Clock = Date.now, o: { onNoWindow?: () => void; notice?: typeof noticeByInput } = {}) {
     this.env = env;
     this.clock = clock;
+    this.onNoWindow = o.onNoWindow;
+    this.notice = o.notice ?? noticeByInput;
+  }
+
+  /** Did the window of the last pairing never show (its PowerShell ended without it)? */
+  windowLost(): boolean {
+    return !this.pending && this.noWindow !== undefined;
+  }
+
+  /** The window of this pairing ended without being shown: the pairing gone, the app told so. */
+  private lost(p: Pending): void {
+    if (this.pending !== p) return;
+    this.drop();
+    this.noWindow = p.pairId;
+    this.onNoWindow?.();
   }
 
   /** Is a pairing waiting for its code now? */
@@ -98,8 +120,9 @@ export class HerePairing {
     if (this.pending) return { ok: false, status: 409, code: "pair.asking" };
     const test = testCodeFile(this.env);
     const seconds = Math.ceil(PAIR_MS / 1000);
-    const command = test ? undefined : noticeByInput(text.title, "", text.ok, this.env, process.platform, seconds);
+    const command = test ? undefined : this.notice(text.title, "", text.ok, this.env, process.platform, seconds);
     if (!test && !command) return { ok: false, status: 409, code: "pair.no-window" };
+    this.noWindow = undefined;
     const pairId = b64url(crypto.randomBytes(16));
     const secret = crypto.randomBytes(32);
     const code = String(crypto.randomInt(0, 1_000_000)).padStart(6, "0");
@@ -109,13 +132,25 @@ export class HerePairing {
       fs.writeFileSync(test, `${code}\n`, { mode: 0o600 });
     } else {
       // the message with the code by the window's input alone (a process's arguments anything of the person's may read)
-      const c = noticeByInput(text.title, text.message(codeShown(code)), text.ok, this.env, process.platform, seconds)!;
+      const c = this.notice(text.title, text.message(codeShown(code)), text.ok, this.env, process.platform, seconds)!;
       try {
-        const child = spawn(c.cmd, c.args, { stdio: ["pipe", "ignore", "ignore"], windowsHide: false, env: this.env as NodeJS.ProcessEnv });
+        const child = spawn(c.cmd, c.args, { stdio: ["pipe", c.closed ? "pipe" : "ignore", "ignore"], windowsHide: false, env: this.env as NodeJS.ProcessEnv });
         child.on("error", () => {
           // no window after all: the pairing cannot be finished — gone
-          if (this.pending === p) this.drop();
+          this.lost(p);
         });
+        if (c.closed) {
+          // its end without saying it was closed (an error, a script not run): it was never shown
+          let said = "";
+          child.stdout?.setEncoding("utf8");
+          child.stdout?.on("data", (d: string) => {
+            said += d;
+          });
+          child.on("close", () => {
+            if (!said.includes(c.closed!)) this.lost(p);
+          });
+          (child.stdout as unknown as { unref?: () => void } | null)?.unref?.();
+        }
         child.stdin?.on("error", () => {});
         child.stdin?.end(c.input);
         child.unref();
@@ -134,12 +169,13 @@ export class HerePairing {
 
   /**
    * The app's proof of K and the code the person typed: K and the name asked at the start — the pairing then gone. A
-   * pairId not waiting (none, another, expired, five codes wrong): pair.expired; a proof that does not hold: device.bad
+   * pairId whose window was never shown: pair.no-window; one not waiting (none, another, expired, five codes wrong): pair.expired; a proof that does not hold: device.bad
    * (the pairing holds); a code wrong: pair.code with the tries left (none left: gone, pair.expired).
    */
   finish(info: { pairId: unknown; proof: unknown; code: unknown }): { ok: true; key: Buffer; name?: string; test?: true } | HereRefused {
     this.expire();
     const p = this.pending;
+    if (!p && typeof info.pairId === "string" && info.pairId === this.noWindow) return { ok: false, status: 409, code: "pair.no-window" };
     if (!p || typeof info.pairId !== "string" || info.pairId !== p.pairId) return { ok: false, status: 410, code: "pair.expired" };
     if (!proofHolds(p.key, p.pairId, info.proof)) return { ok: false, status: 403, code: "device.bad" };
     const said = typeof info.code === "string" ? info.code.normalize("NFKC").replace(/[\s -]/gu, "") : "";

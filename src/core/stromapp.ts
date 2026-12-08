@@ -1297,6 +1297,23 @@ export function appDecidesHere(settings: Settings, version: string | undefined, 
   return appFrom(settings, version, false, gate, beta);
 }
 
+/**
+ * The first Strom app that decides a conflict between sources itself (spec 177, the app's
+ * ZADANI_VYZKUM_rozpor-pramenu.md): the Strom GEDCOM gives each decided conflict, under its DECI, the person's reason
+ * (`_STROM_WHY`, without "(the user's decision)"), who decided it (`_BY` terminal | app | device | agent — never agent
+ * in an archive) with the device's name (`_STROM_DEVICE`) and the day (`_AT`); /status `waiting` carries an open
+ * conflict between sources where the terminal has it (an archive, a research waiting for its agent) with `claims`,
+ * `fact`, `person`. None yet: set by strom:je-venku-brany when that app is out. Beta and development copies from
+ * APP_DECIDES_CLAIMS_BETA (undefined: today's). An app of unknown version: not (it would be offered a choice it cannot send).
+ */
+export const APP_DECIDES_CLAIMS: string | undefined = undefined;
+export const APP_DECIDES_CLAIMS_BETA: string | undefined = undefined;
+
+/** Does the Strom app of this version decide a conflict between sources itself (a claim, or its own words, with a reason)? */
+export function appDecidesClaims(settings: Settings, version: string | undefined, gate: string | undefined = APP_DECIDES_CLAIMS, beta: string | undefined = APP_DECIDES_CLAIMS_BETA): boolean {
+  return appFrom(settings, version, false, gate, beta);
+}
+
 /** Does the Strom app of this version read its houses (`_HOUSE`) back from a GEDCOM file? `unknown`: an app of no version. */
 export function appReadsHouses(settings: Settings, version: string | undefined, unknown: boolean, gate: string | undefined = APP_READS_HOUSES, beta: string | undefined = APP_READS_HOUSES_BETA): boolean {
   return appFrom(settings, version, unknown, gate, beta);

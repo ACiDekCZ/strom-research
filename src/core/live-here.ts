@@ -80,7 +80,7 @@ function parse(text: string): unknown {
 
 /** The bridge's routes of the app here: `answer` takes a request of them (true) or leaves it (false). */
 export function hereRoutes(b: HereBridge): { answer: (req: http.IncomingMessage, res: http.ServerResponse, origin: string | undefined, sub: string | undefined, act: string | undefined, rest: string | undefined) => boolean; decideLink: (id: string) => Json; stop: () => void } {
-  const pairing = new HerePairing(b.env);
+  const pairing = new HerePairing(b.env, Date.now, { onNoWindow: () => b.note("the window with the code of a pairing of the Strom app here was never shown: the pairing ended") });
   const nonces = new NonceMemory();
   const tree = () => Tree.open(b.root, b.env);
   const lang = () => {
@@ -122,6 +122,7 @@ export function hereRoutes(b: HereBridge): { answer: (req: http.IncomingMessage,
       if (!got.ok) {
         if (got.code === "pair.code") return send(res, 403, said("ui.here.refused.code", "pair.code", { left: String(got.left ?? 0) }, { left: got.left ?? 0 }));
         if (got.code === "device.bad") return send(res, 403, { code: "device.bad" });
+        if (got.code === "pair.no-window") return send(res, 409, said("ui.here.refused.noWindow", "pair.no-window"));
         b.note("a pairing of the Strom app here ended: its code expired or typed wrong too often");
         return send(res, 410, said("ui.here.refused.expired", "pair.expired"));
       }
@@ -232,7 +233,7 @@ export function hereRoutes(b: HereBridge): { answer: (req: http.IncomingMessage,
 
   // ——— the person's list ———
 
-  const list = () => ({ devices: hereDevicesList(b.env).map((d) => ({ id: d.id, name: d.name, kind: d.kind, pairedAt: d.pairedAt, lastSeenAt: d.lastSeenAt })), asking: pairing.asking() });
+  const list = () => ({ devices: hereDevicesList(b.env).map((d) => ({ id: d.id, name: d.name, kind: d.kind, pairedAt: d.pairedAt, lastSeenAt: d.lastSeenAt })), asking: pairing.asking(), ...(pairing.windowLost() ? { noWindow: true } : {}) });
 
   const answer = (req: http.IncomingMessage, res: http.ServerResponse, origin: string | undefined, sub: string | undefined, act: string | undefined, rest: string | undefined): boolean => {
     if (sub === "x" && !act && req.method === "POST") {

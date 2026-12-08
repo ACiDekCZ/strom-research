@@ -107,9 +107,10 @@ test("an ask nobody waits for is stopped, the index made all the same; the threa
       const left = finder.find({ ...ask("lhot"), head: head(w.cwd) });
       left.stop();
       const next = finder.find({ ...ask("lhotak"), head: head(w.cwd) });
-      assert.equal(await left.answer, undefined);
+      // (what the bridge's log got said too: a thread that failed — on Windows the stopped ask came back answered)
+      assert.equal(await left.answer, undefined, notes.join("\n"));
       assert.deepEqual(JSON.parse((await next.answer)!).hits.map((h: { id: string }) => h.id), ["P0001"]);
-      assert.equal(finder.running, true);
+      assert.equal(finder.running, true, notes.join("\n"));
       await new Promise((r) => setTimeout(r, 600));
       assert.equal(finder.running, false, "let go after its idle time");
       assert.deepEqual(JSON.parse((await finder.find({ ...ask("josef"), head: head(w.cwd) }).answer)!).total, 1, "a new thread");

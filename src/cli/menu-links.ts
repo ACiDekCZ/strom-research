@@ -51,7 +51,7 @@ import { chooseWay } from "./ways.ts";
 import { claimText, displayName } from "../core/people.ts";
 import { normId } from "../core/records.ts";
 import { settledClaim } from "../core/labels.ts";
-import { sentDevices, sideOf, sideText, sidesOf } from "../core/conflicts.ts";
+import { claimResolution, sentDevices, sideOf, sideText, sidesOf } from "../core/conflicts.ts";
 import { PROFILES } from "../agents/profiles.ts";
 import { isAgent } from "../core/which.ts";
 import { foldText, safeFolderName } from "../core/text.ts";
@@ -1229,7 +1229,7 @@ export async function pickClaim(ctx: Context, run: Run, lang: string, tree: Tree
   };
   const i = await ctx.choose(t("ui.link.conflict.pick"), [...c.claims.map((x) => ({ label: claim(x) })), { label: t("ui.link.conflict.other") }], back ? c.claims.length + 1 : 0, { back: back ?? t("ui.browse.back") });
   if (i === undefined) return false;
-  let resolution = i < c.claims.length ? `${claimText(tree, c, c.claims[i]!)}${sourceOf(c.claims[i]!) ? ` (${sourceOf(c.claims[i]!)})` : ""}` : "";
+  let resolution = i < c.claims.length ? claimResolution(tree, c, c.claims[i]!) : "";
   if (!resolution) {
     resolution = (await ctx.ask(t("ui.link.conflict.own"))).trim();
     if (!resolution || resolution === "0") return false;

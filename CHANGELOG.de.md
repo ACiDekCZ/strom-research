@@ -7,7 +7,7 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
 
 ## 1.42.0
 
-*In Vorbereitung: die Betas bis 1.42.0-beta.6. Der Abschnitt ist mit dem Release vollständig.*
+*In Vorbereitung: die Betas bis 1.42.0-beta.7. Der Abschnitt ist mit dem Release vollständig.*
 
 - **Häuser aus der Strom-App:** `strom intake` eines Stammbaums der Strom-App (GEDCOM oder JSON) übernimmt die dort
   den Personen gegebenen Häuser als Angaben der Person; `strom sync` behält sie und gibt sie zurück – auch mit zu einem
@@ -49,7 +49,8 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   der Quellen: im Test wurden alte Handschriften damit so gut gelesen wie mit `high`, für etwa drei Viertel der Kosten
   und zwei Drittel der Zeit. Ein schon gespeicherter Denkaufwand bleibt, wie er ist. Remote Control wird beschrieben,
   wie es wirkt: nur in einem Gespräch (`strom chat`, `strom run --interactive`); `strom run`, bei dem der Agent allein
-  arbeitet, gibt es nicht mehr weiter, da eine solche Sitzung ohnehin nie auf dem Telefon erschien.
+  arbeitet, gibt es nicht mehr weiter, da eine solche Sitzung ohnehin nie auf dem Telefon erschien. Unter Windows wird ein über npm installierter Agent direkt
+  gestartet, seine Worte unverändert übergeben, nie von cmd.exe verändert.
 - **Entscheiden in der Strom-App auf diesem Computer:** die App lässt sich mit einem Code, den ein Fenster des Systems
   zeigt, mit der Forschung koppeln; dann entscheidet sie einen Widerspruch einer Änderung nach Seite (auch zu den Eltern
   eines Kindes und zu einer entfernten Person), eine Hypothese und mehrere auf einmal, jeweils mit Begründung, ohne
@@ -57,6 +58,11 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   wurde, wird gesagt, auch von wem und wann; ein Programm mit der Adresse der Brücke ohne Kopplung entscheidet nichts.
   `strom phone list` zeigt die Kopplung, `strom phone remove dv_…` hebt sie auf. Ab der Version der Strom-App, die so
   koppelt.
+  Auch ein Widerspruch zwischen Quellen wird dort entschieden, auf diesem Computer und auf einem gekoppelten Gerät:
+  durch Wahl einer Aussage oder einen eigenen Schluss der Person, immer mit ihrer Begründung und einzeln, geschrieben
+  wie `strom conflict resolve`; die Angabe der Person ändert sich dadurch nie, und inzwischen geänderte Aussagen werden
+  so gezeigt, wie sie jetzt sind. Unter Windows erscheint das Fenster mit dem Code zum Koppeln auch mit Windows
+  PowerShell 5.1, und ein unerwartet beendetes Fenster beendet das Koppeln sofort statt nach zehn Minuten Warten.
   Eine Seite, die der Agent nicht sieht, wird direkt in der
   mit der Forschung gekoppelten App geprüft – funktioniert, nur dort anzusehen oder funktioniert nicht, mit einer
   Notiz – auf diesem Computer und auf einem Gerät des Heimnetzes, geschrieben wie `strom task wake T… --check` (mit

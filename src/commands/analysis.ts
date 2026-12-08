@@ -1474,6 +1474,8 @@ register(
       const queries = [...new Set(args.map((a) => a.trim()).filter(Boolean))];
       if (!queries.length) throw new UsageError("what to find?", { hint: 'strom find "čp. 12"' });
       const found = findRecords(tree, queries, asked.length ? types : FIND_ORDER);
+      // the groups and the counts in the research's language; the types in a command (--type person) as they are
+      const lang = tree.lang;
       const files = (q: string) => (opts["no-files"] ? { count: 0, lines: 0 } : findInFiles(tree.root, parseQuery(q).plain));
       const again = (q: string) => `strom find ${shellArg(q)}`;
       const grepCmd = (q: string) => `strom grep ${shellArg(parseQuery(q).plain)}`;
@@ -1486,17 +1488,17 @@ register(
       const answer = (q: string, hits: FindHit[], cmd: string) => {
         const groups = findGroups(hits);
         const inFiles = files(q);
-        const fileLine = inFiles.count ? `${counted(inFiles.count, "file")}: ${grepCmd(q)}` : undefined;
-        if (!hits.length) return { text: fileLine ? `nothing found in the records · in ${fileLine}` : undefined, groups, files: inFiles };
+        const fileLine = inFiles.count ? ui(lang, "ui.find.files", { count: inFiles.count, command: grepCmd(q) }) : undefined;
+        if (!hits.length) return { text: fileLine ? ui(lang, "ui.find.records.none", { files: fileLine }) : undefined, groups, files: inFiles };
         const shown = one ? page.items.filter((h) => hits.includes(h)) : hits;
         const text = lines(
           ...groups.map((g) => {
             const of = shown.filter((h) => h.type === g.type);
             const rows = one ? of : of.slice(0, FIND_SHOWN);
             const left = g.total - rows.length;
-            return lines(`${g.type} · ${g.total}`, ...rows.map(row), !one && left > 0 ? `  … ${left} more: ${cmd} --type ${g.type}` : undefined);
+            return lines(`${ui(lang, `ui.find.type.${g.type}` as UIKey)} · ${g.total}`, ...rows.map(row), !one && left > 0 ? ui(lang, "ui.find.more", { n: left, command: `${cmd} --type ${g.type}` }) : undefined);
           }),
-          `${hits.length} found in ${counted(groups.length, "type")}${fileLine ? ` · also in ${fileLine}` : ""}`,
+          `${ui(lang, "ui.find.summary", { n: hits.length, types: groups.length })}${fileLine ? ui(lang, "ui.find.also", { files: fileLine }) : ""}`,
         );
         return { text, groups, files: inFiles };
       };
@@ -1505,7 +1507,7 @@ register(
         const q = queries[0]!;
         const a = answer(q, found.hits, again(q));
         return {
-          text: lines(a.text ?? `nothing found for: ${q}`, one ? moreLine(page, `${again(q)} --type ${types[0]}`) || undefined : undefined),
+          text: lines(a.text ?? ui(lang, "ui.find.none", { q }), one ? moreLine(page, `${again(q)} --type ${types[0]}`) || undefined : undefined),
           data: { total: found.hits.length, hits: page.items, groups: a.groups, ...fileData(a.files) },
         };
       }
@@ -1514,7 +1516,7 @@ register(
         text: lines(
           ...answers.filter(({ a }) => a.text).map(({ q, a }) => lines(q, a.text)),
           found.missing.filter((q) => !answers.find((x) => x.q === q)!.a.text).length
-            ? `nothing found for: ${found.missing.filter((q) => !answers.find((x) => x.q === q)!.a.text).join(", ")}`
+            ? ui(lang, "ui.find.none", { q: found.missing.filter((q) => !answers.find((x) => x.q === q)!.a.text).join(", ") })
             : undefined,
           one ? moreLine(page, `strom find ${queries.map(shellArg).join(" ")} --type ${types[0]}`) || undefined : undefined,
         ),
