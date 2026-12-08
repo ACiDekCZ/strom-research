@@ -4213,6 +4213,8 @@
   "ui.error.fs.sandboxed.hint": "spustit příkaz mimo sandbox agenta, nebo pracovat ve složce výzkumu (i s jejími .git a .strom zapisovatelnými)",
   "ui.error.git.unwritable": "git nemůže zapisovat do výzkumu: {where}",
   "ui.error.git.unwritable.hint": "vybrat složku, do které lze zapisovat",
+  "ui.error.launcher.unsafe": "{program} je spouštěč .cmd/.bat, který spustí jen cmd.exe, a cmd.exe by % nebo konec řádku v této cestě četl jako svůj: {where} – nic se nespustilo",
+  "ui.error.launcher.unsafe.hint": "agenta nainstalovat jako program (.exe) nebo přes npm (jeho spouštěč strom spustí bez cmd.exe), nebo složku přejmenovat bez % v názvu",
   "ui.error.fs.folder": "místo souboru je zadaná složka: {path}",
   "ui.error.init.unwritable": "rodokmen nejde založit v {where}: zápis tam je odepřen – nic z něj tam nezůstalo",
   "ui.error.init.unwritable.hint": "vybrat složku, do které lze zapisovat",

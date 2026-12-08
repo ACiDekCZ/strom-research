@@ -4213,6 +4213,8 @@
   "ui.error.fs.sandboxed.hint": "den Befehl außerhalb der Sandbox des Agenten ausführen, oder im Ordner der Forschung arbeiten (auch dessen .git und .strom beschreibbar)",
   "ui.error.git.unwritable": "git kann nicht in die Forschung schreiben: {where}",
   "ui.error.git.unwritable.hint": "einen Ordner wählen, in den geschrieben werden darf",
+  "ui.error.launcher.unsafe": "{program} ist ein .cmd/.bat-Starter, den nur cmd.exe startet, und cmd.exe würde das % oder das Zeilenende in diesem Pfad als eigenes lesen: {where} – nichts wurde gestartet",
+  "ui.error.launcher.unsafe.hint": "den Agenten als Programm (.exe) oder über npm installieren (dessen Starter strom ohne cmd.exe startet), oder den Ordner ohne % im Namen umbenennen",
   "ui.error.fs.folder": "statt einer Datei wurde ein Ordner angegeben: {path}",
   "ui.error.init.unwritable": "der Stammbaum lässt sich in {where} nicht anlegen: das Schreiben dort wird verweigert – nichts davon ist dort geblieben",
   "ui.error.init.unwritable.hint": "einen Ordner wählen, in den geschrieben werden darf",

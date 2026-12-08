@@ -24,7 +24,10 @@ test("Windows: Yes the recommended one and the default, Cancel later (Esc); whic
   assert.equal(c.cmd, "powershell.exe");
   const ps = c.args.at(-1)!;
   assert.match(ps, /'YesNoCancel', 'Warning', 'Button1'/);
-  assert.match(ps, /Ano – Povolit pomalu · Ne – Jen ručně · Storno – Později/);
+  // its words in plain ASCII, every other character [char]0x… (W142-N3): said back, the words as they are
+  const said = ps.replace(/'([^']*)' \+ |\[char\](0x[0-9A-F]{4}|\d+) \+ /gu, (_, q: string | undefined, c: string | undefined) => (q !== undefined ? q : String.fromCharCode(Number(c)))).replace(/'([^']*)'\)/gu, "$1)");
+  assert.match(said, /Ano – Povolit pomalu · Ne – Jen ručně · Storno – Později/);
+  assert.ok([...ps].every((ch) => ch.charCodeAt(0) < 0x80), "plain ASCII");
 });
 
 test("Linux: zenity's OK (its default) the recommended one, later its cancel; kdialog's Yes", () => {

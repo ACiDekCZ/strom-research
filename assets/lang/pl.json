@@ -4213,6 +4213,8 @@
   "ui.error.fs.sandboxed.hint": "uruchomić polecenie poza sandboxem agenta albo pracować w folderze badania (z zapisywalnymi także jego .git i .strom)",
   "ui.error.git.unwritable": "git nie może zapisywać w badaniu: {where}",
   "ui.error.git.unwritable.hint": "wybrać folder, w którym można zapisywać",
+  "ui.error.launcher.unsafe": "{program} to plik uruchamiający .cmd/.bat, który uruchamia tylko cmd.exe, a cmd.exe odczytałby % lub koniec wiersza w tej ścieżce jako własne: {where} – nic nie zostało uruchomione",
+  "ui.error.launcher.unsafe.hint": "zainstalować agenta jako program (.exe) lub przez npm (jego plik uruchamiający strom uruchamia bez cmd.exe), albo zmienić nazwę folderu na nazwę bez %",
   "ui.error.fs.folder": "zamiast pliku podano folder: {path}",
   "ui.error.init.unwritable": "nie można założyć drzewa genealogicznego w {where}: zapis jest tam zablokowany – nic z niego tam nie zostało",
   "ui.error.init.unwritable.hint": "wybrać folder, w którym można zapisywać",

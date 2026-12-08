@@ -8,6 +8,7 @@
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { StromError } from "./errors.ts";
 import type { Env } from "./paths.ts";
 import { which } from "./which.ts";
 
@@ -21,11 +22,18 @@ export function cmdQuote(arg: string): string {
   return `"${arg.replace(/"/g, '""')}"`;
 }
 
-/** An argument no cmd.exe line can carry as it is (W142-N2): what it says and why. */
-export class LauncherArgError extends Error {
-  readonly code = "launcher.unsafe";
+/**
+ * An argument no cmd.exe line can carry as it is (W142-N2): what it says and why — to a person in the research's
+ * language (ui.error.launcher.unsafe; found on Windows: English under STROM_LANG=cs).
+ */
+export class LauncherArgError extends StromError {
   constructor(program: string, arg: string) {
-    super(`${program} is a .cmd/.bat launcher, which only cmd.exe starts, and cmd.exe would read the % or line end in this path as its own: ${arg.slice(0, 120)} — nothing was started; install the agent so that it is a program (.exe) or npm's own launcher (which strom starts without cmd.exe), or rename the folder`);
+    const where = arg.slice(0, 120);
+    super(`${program} is a .cmd/.bat launcher, which only cmd.exe starts, and cmd.exe would read the % or line end in this path as its own: ${where} — nothing was started`, {
+      code: "launcher.unsafe",
+      params: { program, where },
+      hint: "install the agent so that it is a program (.exe) or npm's own launcher (which strom starts without cmd.exe), or rename the folder so that its name has no %",
+    });
     this.name = "LauncherArgError";
   }
 }

@@ -7,7 +7,7 @@ The changes of each version in short. The full notes and the install lines are o
 
 ## 1.42.0
 
-*In preparation: the betas up to 1.42.0-beta.7. The section is complete with the release.*
+*In preparation: the betas up to 1.42.0-beta.8. The section is complete with the release.*
 
 - **Houses from the Strom app:** `strom intake` of the Strom app's family tree (GEDCOM or JSON) takes over the houses
   given to people there as the person's own entries; `strom sync` keeps them and gives them back — with houses joined
@@ -55,8 +55,8 @@ The changes of each version in short. The full notes and the install lines are o
   A conflict between sources is decided there too, on this computer and on a paired device: a claim picked or a
   conclusion of the person's own, always with the person's reason and one at a time, written as
   `strom conflict resolve` writes it; the person's fact is never changed by it, and claims changed meanwhile are shown
-  as they are now. On Windows the window with the pairing code shows with Windows PowerShell 5.1 as well, and a window
-  that ends unexpectedly ends the pairing at once instead of ten minutes of waiting.
+  as they are now. On Windows the window with the pairing code shows with Windows PowerShell 5.1 as well, its words readable in the
+  language of Windows, and a window that ends unexpectedly ends the pairing at once instead of ten minutes of waiting.
   A site the agent cannot see is checked by the person right in the
   app paired with the research — works, only to be viewed there or does not work, with a note — on this computer and
   on a device of the home network, written as `strom task wake T… --check` writes it (the device named). Changed

@@ -38,10 +38,15 @@ function appleString(s: string): string {
  * A PowerShell string as an expression on one line: single-quoted pieces, each line end said as [char]10 (CR too as
  * [char]13) — never a literal over several lines: Windows PowerShell 5.1 reading its script from stdin (-Command -)
  * reads it line by line and drops a statement left open at the end without a word, exit 0 (W142-N1, the window to pair
- * the Strom app here never shown); its empty lines kept as they are.
+ * the Strom app here never shown); its empty lines kept as they are. Plain ASCII only: every other character (each
+ * UTF-16 unit, a control one too) said as [char]0x… — PowerShell 5.1 decodes its stdin by the console's OEM code page
+ * (852 on a Czech Windows), so a UTF-8 word came out as "po─Ź├şta─Źi" (W142-N3); ASCII reads the same in every one.
  */
 export function psString(s: string): string {
-  const pieces = s.split(/(\r\n|\n|\r)/u).map((part) => (part === "\r\n" ? "[char]13 + [char]10" : part === "\n" ? "[char]10" : part === "\r" ? "[char]13" : `'${part.replace(/['\u2018\u2019\u201A\u201B]/gu, "$&$&")}'`));
+  const quoted = (run: string) => `'${run.replace(/'/gu, "''")}'`;
+  const chars = (run: string) => Array.from({ length: run.length }, (_, i) => `[char]0x${run.charCodeAt(i).toString(16).toUpperCase().padStart(4, "0")}`);
+  const said = (part: string) => part.split(/([^\x20-\x7E]+)/u).flatMap((run, i) => (i % 2 === 1 ? chars(run) : [quoted(run)]));
+  const pieces = s.split(/(\r\n|\n|\r)/u).flatMap((part) => (part === "\r\n" ? ["[char]13", "[char]10"] : part === "\n" ? ["[char]10"] : part === "\r" ? ["[char]13"] : said(part)));
   const used = pieces.filter((p) => p !== "''");
   // a string from the first piece on: [char]10 + [char]10 alone would be a number
   if (!used[0]?.startsWith("'")) used.unshift("''");
@@ -213,10 +218,11 @@ export const NOTICE_CLOSED = "strom:notice-closed";
  * ended by an empty line (what makes PowerShell 5.1 run what it read); NOTICE_CLOSED said only after the window was
  * closed, nothing after an error (exit 1). Windows' MessageBox has one button of its own, OK in the system's language
  * (it takes no other words): the button's word is never said in the message. `dry` (a test of the script itself):
- * the message written out where the window would be.
+ * the codes of the message's characters written out where the window would be (what PowerShell read, whatever the
+ * console's code pages).
  */
 export function winNoticeScript(title: string, message: string, dry = false): string {
-  const show = dry ? "Write-Output $m" : `${WIN_OWNER}[void][System.Windows.Forms.MessageBox]::Show($f, $m, $t, 'OK', 'Information'); $f.Dispose()`;
+  const show = dry ? "Write-Output ((@($m.ToCharArray()) | ForEach-Object { [int]$_ }) -join ',')" : `${WIN_OWNER}[void][System.Windows.Forms.MessageBox]::Show($f, $m, $t, 'OK', 'Information'); $f.Dispose()`;
   return `try { $m = ${psString(message)}; $t = ${psString(title)}; ${show}; Write-Output '${NOTICE_CLOSED}' } catch { exit 1 }\n\n`;
 }
 

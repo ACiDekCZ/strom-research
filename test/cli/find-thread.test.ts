@@ -101,6 +101,9 @@ test("an ask nobody waits for is stopped, the index made all the same; the threa
     assert.equal(held.lastIndex, "kept", "made for the ask stopped");
 
     const notes: string[] = [];
+    // the thread starts in the world's environment, as the bridge's in the person's — on Windows that one has TEMP, TMP
+    // and SystemRoot (found on Windows: os.tmpdir() "undefined\temp" in the thread, which ended before the ask)
+    if (process.platform === "win32") for (const k of ["TEMP", "TMP", "SystemRoot"]) if (process.env[k] && !w.env[k]) w.env[k] = process.env[k];
     const finder = new Finder({ root: w.cwd, env: w.env, note: (t) => notes.push(t), idleMs: 200 });
     try {
       // stopped before the thread takes it: nothing said back

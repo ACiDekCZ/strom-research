@@ -7,7 +7,7 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
 
 ## 1.42.0
 
-*W przygotowaniu: bety do 1.42.0-beta.7. Sekcja będzie kompletna z wydaniem.*
+*W przygotowaniu: bety do 1.42.0-beta.8. Sekcja będzie kompletna z wydaniem.*
 
 - **Domy z aplikacji Strom:** `strom intake` drzewa z aplikacji Strom (GEDCOM lub JSON) przejmuje domy przypisane tam
   osobom jako dane od osoby; `strom sync` je zachowuje i oddaje – także z domami połączonymi w jeden i rozróżnionymi,
@@ -55,7 +55,7 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   Rozstrzyga się tam także sprzeczność źródeł, na tym komputerze i na sparowanym urządzeniu: wyborem twierdzenia albo
   własnym wnioskiem osoby, zawsze z jej uzasadnieniem i pojedynczo, zapisane tak jak `strom conflict resolve`; dana
   osoby nigdy się przez to nie zmienia, a twierdzenia zmienione w międzyczasie są pokazane takie, jakie są teraz. W
-  Windows okno z kodem do sparowania pokazuje się także w Windows PowerShell 5.1, a okno, które nieoczekiwanie się
+  Windows okno z kodem do sparowania pokazuje się także w Windows PowerShell 5.1, jego słowa czytelnie w języku Windows, a okno, które nieoczekiwanie się
   zamknie, od razu kończy parowanie zamiast dziesięciu minut czekania.
   Stronę, której agent nie widzi, sprawdza się wprost w
   aplikacji sparowanej z badaniem – działa, tylko do oglądania albo nie działa, z notatką – na tym komputerze i na

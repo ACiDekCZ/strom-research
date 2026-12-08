@@ -7,7 +7,7 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
 
 ## 1.42.0
 
-*In Vorbereitung: die Betas bis 1.42.0-beta.7. Der Abschnitt ist mit dem Release vollständig.*
+*In Vorbereitung: die Betas bis 1.42.0-beta.8. Der Abschnitt ist mit dem Release vollständig.*
 
 - **Häuser aus der Strom-App:** `strom intake` eines Stammbaums der Strom-App (GEDCOM oder JSON) übernimmt die dort
   den Personen gegebenen Häuser als Angaben der Person; `strom sync` behält sie und gibt sie zurück – auch mit zu einem
@@ -62,7 +62,7 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   durch Wahl einer Aussage oder einen eigenen Schluss der Person, immer mit ihrer Begründung und einzeln, geschrieben
   wie `strom conflict resolve`; die Angabe der Person ändert sich dadurch nie, und inzwischen geänderte Aussagen werden
   so gezeigt, wie sie jetzt sind. Unter Windows erscheint das Fenster mit dem Code zum Koppeln auch mit Windows
-  PowerShell 5.1, und ein unerwartet beendetes Fenster beendet das Koppeln sofort statt nach zehn Minuten Warten.
+  PowerShell 5.1, seine Worte lesbar in der Sprache von Windows, und ein unerwartet beendetes Fenster beendet das Koppeln sofort statt nach zehn Minuten Warten.
   Eine Seite, die der Agent nicht sieht, wird direkt in der
   mit der Forschung gekoppelten App geprüft – funktioniert, nur dort anzusehen oder funktioniert nicht, mit einer
   Notiz – auf diesem Computer und auf einem Gerät des Heimnetzes, geschrieben wie `strom task wake T… --check` (mit

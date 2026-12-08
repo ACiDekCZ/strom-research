@@ -3849,6 +3849,8 @@ export const UI = {
   "ui.error.fs.sandboxed.hint": "run the command outside the agent's sandbox, or work in the research's folder (its .git and .strom writable too)",
   "ui.error.git.unwritable": "git cannot write into the research: {where}",
   "ui.error.git.unwritable.hint": "a folder with the right to write in it",
+  "ui.error.launcher.unsafe": "{program} is a .cmd/.bat launcher, which only cmd.exe starts, and cmd.exe would read the % or line end in this path as its own: {where} — nothing was started",
+  "ui.error.launcher.unsafe.hint": "the agent installed as a program (.exe) or through npm (its launcher strom starts without cmd.exe), or the folder renamed without % in its name",
   "ui.error.fs.folder": "a folder was given where a file is expected: {path}",
   "ui.error.init.unwritable": "the family tree could not be created in {where}: writing there is refused — nothing of it was left there",
   "ui.error.init.unwritable.hint": "a folder with the right to write in it",

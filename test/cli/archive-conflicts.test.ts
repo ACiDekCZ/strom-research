@@ -10,12 +10,19 @@ import fs from "node:fs";
 import path from "node:path";
 import { World, hasGit, readJsonFile } from "../helpers.ts";
 import type { Conflict } from "../../src/core/model.ts";
+import { which } from "../../src/core/which.ts";
 
-const opts = { skip: !hasGit || process.platform === "win32" };
+const opts = { skip: !hasGit };
 const NO_AI = /agent|\bAI\b|umělá inteligence|Claude|Codex|OpenCode|Grok|Antigravity|\bmodel|úkol|fronta/i;
 
+/**
+ * No agent on this computer: a PATH of node and git alone (and the system's own programs) — on Windows git's folder
+ * named, never /usr/bin, where it is not (found on Windows: "git is missing", the overview without its conflicts).
+ */
 function noAgent(w: World): void {
-  w.env.PATH = [path.dirname(process.execPath), "/usr/bin", "/bin"].join(path.delimiter);
+  const git = which("git", process.env);
+  const system = process.env.SystemRoot ?? process.env.SYSTEMROOT;
+  w.env.PATH = (process.platform === "win32" ? [path.dirname(process.execPath), ...(git ? [path.dirname(git)] : []), ...(system ? [path.join(system, "System32")] : [])] : [path.dirname(process.execPath), "/usr/bin", "/bin"]).join(path.delimiter);
 }
 
 const treeId = (root: string) => (readJsonFile(path.join(root, "strom.json")) as { id: string }).id;
