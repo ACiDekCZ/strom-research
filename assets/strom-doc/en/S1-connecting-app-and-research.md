@@ -82,7 +82,7 @@ updated.
 - **Controls:** terminal: `strom app`, `strom app --live`. App: **Research → Other actions → Research for this
   tree…**
 - **Since:** app 3.0.0, research 1.0.0
-- **Since research 1.30.0:** on macOS the research hands the address for the app installed from a Chromium browser
+- **From research 1.30.0:** on macOS the research hands the address for the app installed from a Chromium browser
   (Chrome, Edge…) to the browser already running, as its own second start would hand it over. No other program starts
   and no browser icon is added to the Dock. When the browser is not running or does not answer within 5 s, the
   research starts it as before.
@@ -379,6 +379,9 @@ state: on when the bridge answers, otherwise off. A bridge switched on runs unti
     research that takes the choice is running, the app shows the commands for the terminal instead of the choices.
   - Phones and tablets have no switch (the research runs on a computer). A copy of a tree from a research has the
     switch off in Manage trees; switching it on opens **Research for a copy of a tree** ([S1.10.1](#S1.10.1)).
+- **From app 3.37.0 and research 1.42.0:** the mark **Research off · Switch on** at windows that miss the research
+  switches the research on too ([S1.11](#S1.11)). After `strom live stop` in the terminal the bridge starts from the app
+  at a new address, and the address comes in a window of the app ([S1.11.3](#S1.11.3)).
 - **Controls:** app: the switch **Research on** in the research panel (a tree not followed live, and after following
   ended) and in **Manage trees** at the tree's row; the research panel when the research is not running: **Switch
   on**; **Settings** → **Research on this computer** → **Switch research off when idle**. Terminal: `strom live
@@ -460,3 +463,109 @@ the first start of the new version. The research keeps one tree; the others are 
 - **Since:** app 3.32.0
 
 <!-- zdroj: app:e4e3eeea src/tree-manager.ts repairSharedResearchTies (researchTiesRepaired, planSharedTieRepair, backupBeforeTieRepair 'pre-migration' bez čtení zamčeného šifrovaného, detachAsCopy, researchDetached) · src/research-owner.ts planSharedTieRepair (keeper: bez copyOf, nejstarší; jinak nejstarší kopie) · src/ui/research-detached-ui.ts showResearchDetached (jednou, sentAfterCopy pending/undo step, adoptTree) · strings.ts research.detached*, undoStep*, backups label pre-migration · dirigent:prace/_drobnosti/doc.md 134 bod 13 -->
+
+<a id="S1.11"></a>
+## S1.11 The mark Research off
+
+Where the research changes what a window shows and the research is not running now, a small mark **Research off ·
+Switch on** stands at the heading of the window or section. It says that the part from the research is missing because
+the research is not running; next to it (or in the text on hover) is one sentence saying what exactly is missing. On
+the computer with the research a click on **Switch on** switches it on and the window fills in in place, without
+opening it again.
+
+- **Limits:**
+  - the mark is only at a tree from a research. A tree without research, a copy of a tree from a research
+    ([S1.10](#S1.10)), a Strom archive, view mode, browsing, the sample tree and the other windows of the app do not
+    have it (the main window carries the mark);
+  - while the app does not know the bridge's answer (at start) the mark does not show; nor while switching off;
+  - research switched off by hand and research switched off when idle ([S1.9](#S1.9)) have the same mark;
+  - **Switch on** uses the same silent link as the switch **Research on** and shares its state with it: meanwhile the
+    mark says **Switching on…**, after 5 s **Waiting for the research**;
+  - when the research does not answer within 30 s, the mark says **The research did not switch on · Try again** and
+    under it is the line "If nothing happens, in the terminal, in the tree’s folder:" with the command
+    `strom live start` and **Copy**;
+  - after switching on the mark disappears, its place stays free until the window closes (the content does not jump)
+    and a screen reader says "Research on.";
+  - outputs (book, pages, HTML, Gift, export), a Strom archive and the terminal have no mark. The research overview
+    and the research panel have their own **Switch on** ([S4.1](S4-research-from-the-app.md#S4.1)).
+- **Controls:** app: the mark **Research off · Switch on** at the heading of a window; the switch **Research on**
+  ([S1.9](#S1.9)). Terminal: `strom live start`.
+- **Since:** app 3.37.0, research 1.42.0
+
+<!-- zdroj: app:6598fd29, 27abb3b9, bb85891d src/research-badge.ts researchBadgeKind (bez výzkumu, kopie, archiv, viewMode, bridgeless → žádná; answer null → žádná; pending starting/stopping; notStarted → failed; canStart → off/old) · src/ui/research-live-ui.ts researchLiveBadgeSlotHtml, startResearchLive (týž odkaz jako přepínač, START_CONFIRM_MS 30 s), researchCameUp (okna se doplní), rezervované místo, badgeAnnounce · strings.ts researchLive.badgeOff, badgeOn, badgeFailed, badgeRetry, startIfNothing, badgeAnnounce, busy.waitingResearch · CHANGELOG.cs.md 3.37.0 „Úkol pro agenta a vypnutý výzkum na první pohled“ · dirigent:spec/172 K1–K3, U4; ZADANI_UIX_vyzkum-vypnuty inventura K1.1, M1–M6 -->
+
+<a id="S1.11.1"></a>
+### S1.11.1 Where the mark is and what it says
+
+Each place has its sentence saying what is missing from the research. After switching on the window fills in by itself.
+
+| Window or section | Sentence at the mark |
+|---|---|
+| **Houses** | "The research shows which houses are researched once it runs." The chip of researched houses is greyed. |
+| a house's page | "The research shows the house’s result and its layers once it runs." |
+| map, layer of houses | "The research shows the houses’ points and states once it runs." |
+| **Places** (window, bubble and a place's menu) | "The research adds place states and look-ups once it runs." |
+| the places bar on the map | "Places can be looked up in the research once it runs." |
+| **History of places** | "News in the history, tasks and search settings show once the research runs." The header says only "Status as of …". |
+| person card, history of places | "The research completes the history of the person's places once it runs." Only when the device's copy of the history is missing or older. |
+| Tree check (choice and report) | "The research’s own checks complete once the research runs." After switching on only the research's checks complete, not the whole check again. |
+| **Possible duplicate person** ([A5.6](A5-tree-check.md#A5.6)) | "The research adds its assessment of the pairs once it runs." |
+| search in the tree | "Searching the tree only." (text on hover "Searching the tree only; the research is off."). After switching on the group **In the research** is added. |
+| **Materials** (window and a person's section) | "A fresh list from the research and its edits are possible once the research runs." and "Status as of …." |
+| sources, images from the research | "Missing images load once the research runs." Only when images are waiting. |
+| surname variants, suggestions from the research | "Suggestions from the research come once it runs; only the saved ones show now." |
+| **Table**, research columns | "The research columns show values from the last time the research ran." |
+| **Research for this tree…** | "Changes to the settings and live values work once the research runs." |
+| **Tree fixes** | "Fixes can be run once the research runs." **Open in the research** and **Undo in the research** do not show. |
+| **Read a document…** | "The document can be sent to the research once it runs." Pages can be added beforehand. |
+| portrait from a photo | "Photos from the research are available once the research runs." Only when photos are only in the research. |
+
+- **Limits:**
+  - the mark replaced the earlier sentences "The research is not running · state from …" (Materials), "The research is not
+    running now." (headers) and the button **Start the research** at a portrait from a photo; what stayed in the window
+    is only what is waiting (e.g. "Status as of …");
+  - search: the search bar shows the mark only from 3 characters of the query;
+  - on a computer in a narrow window (up to 640 px) the same holds as in a wide one.
+- **Controls:** app: the mark at the heading of a window or section
+- **Since:** app 3.37.0, research 1.42.0
+
+<!-- zdroj: app:bb85891d, d1f7500d, ce0951d3, 2223d1e2 strings.ts houses.researchOffWhy, house.researchOffWhy, mapLayerOffWhy, placesManager.researchOffWhy, map.barOffWhy, history.manageOffWhy, statusAsOf, stateOffline, treeHealth.researchOffWhy, duplicates.verdictsOffWhy, fulltext.treeOnly, researchOff, materials.researchOffWhy, staleAsOf, researchImages.researchOffWhy, surnameSuggest.researchOffWhy, table.res.offWhy, researchTreeSettings.offWhy, researchFixes.offWhy, readDocument.researchOffWhy, portrait.researchOffWhy · src/ui/portrait-picker-ui.ts:387 (researchOnly > 0) · src/ui/tree-health-ui.ts:610 · dirigent:spec/172 K1.1–K2.3; ZADANI_UIX_vyzkum-vypnuty inventura (19 míst), M1, M3, M4, M6 -->
+
+<a id="S1.11.2"></a>
+### S1.11.2 A phone, another computer and a research that cannot be switched on from the app
+
+Where the research cannot be switched on from this place, the mark says why and offers nothing.
+
+| Where | Mark |
+|---|---|
+| a research that cannot be switched on from the app | **Research off · How to switch on**: opens a line with the command `strom live start` and **Copy** |
+| a computer without the bridge address of this research | **Research is on another computer**; opens "It can only be switched on at the computer with the research." |
+| a paired phone or tablet, the research on the computer is not running | **Research on {computer} is off** |
+| a paired phone or tablet, the computer does not answer | "{computer} not reachable" |
+| the browser has not allowed access to programs on the computer | **Research state not visible** ("Research status not visible: the browser has not allowed access to programs on this computer.") |
+| a phone or tablet without pairing | **Research data are on the computer with the research** |
+
+- **Limits:** search on a phone, on another computer and on a device has no line about the research. On a paired
+  device the mark shows only with the connection to the computer ([S5.12](S5-phone.md#S5.12)).
+- **Controls:** app: the mark; terminal on the computer with the research: `strom live start`
+- **Since:** app 3.37.0, research 1.42.0
+
+<!-- zdroj: app:src/research-badge.ts researchBadgeKind (old: canStart false; elsewhere: !bridgeStored; deviceOff, deviceDown, denied, unpaired: !here) · strings.ts researchLive.badgeHow, badgeElsewhere, badgeElsewhereWhy, badgeDeviceOff, badgeDenied, badgeUnpaired, device.downShort, otherResearch.blockedSwitcher · dirigent:spec/172 K3, M2 -->
+
+<a id="S1.11.3"></a>
+### S1.11.3 Switching on after `strom live stop`
+
+`strom live stop` drops the bridge address on purpose: if a link with the key leaked, it stops being valid after the
+stop. Switching on from the app (the mark or the switch) therefore does not restore the old address. The research
+starts the bridge at a **new** address and hands it to the app in a window, just like `strom app --live`; the window
+passes the address to the main window and switching on finishes there.
+
+- **Limits:**
+  - an address that stays valid (end when idle, switching off with the switch in the app) does not change: the bridge
+    starts at the old address and no window opens;
+  - the new address is taken over also by a mark or a switch that waits for switching on, sooner than in 30 s.
+- **Controls:** app: **Switch on** at the mark, the switch **Research on**. Terminal: `strom live stop`,
+  `strom live start`, `strom app --live`.
+- **Since:** app 3.37.0, research 1.42.0
+
+<!-- zdroj: research:72ea02ae src/commands/links.ts:495 (liveAddressKept false → app --live, window: true) · src/core/live.ts · CHANGELOG.cs.md 1.42.0 „Zapnutí z aplikace Strom“ · app:7161805e e2e research-live-switch.spec.ts (okno s ?live= předá adresu, čekající přepínač ji převezme) · odpověď výzkumu k 173 „K 172: Zapnout po strom live stop“ -->

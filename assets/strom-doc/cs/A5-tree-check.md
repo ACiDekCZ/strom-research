@@ -5,8 +5,27 @@ Co aplikace ve stromu hlídá, s jakými prahy a co s nálezem jde udělat: opra
 nechat posoudit výzkumem. Popisuje aplikaci Strom 3.21.2 (a výzkum 1.25.2); co přibylo později, má u sebe číslo
 verze. **Kontrola stromu** se zprávou a AI kontrolami ([A5.1](#A5.1) až [A5.1.9](#A5.1.9)), kontroly domů
 ([A5.10](#A5.10)) a `strom health` se `strom audit` ([A5.9](#A5.9), [A5.9.1](#A5.9.1)) popisují aplikaci 3.33.0
-a výzkum 1.38.0.
+a výzkum 1.38.0, stejně jako výklad jednotlivých kontrol ([A5.11](#A5.11) až [A5.13](#A5.13)).
 Výzkum má vlastní kontrolu `strom check` ([R5](R5-conflicts.md)). Ta tu popsaná není, kromě míst, kde se obě shodují.
+
+**Co se při Kontrole stromu děje:**
+
+1. Volba **Kontrola stromu** určí rozsah: celý strom, linii, nebo osobu ([A5.1.2](#A5.1.2)). U stromu s běžícím
+   výzkumem nabídne i AI kontroly ([A5.1.6](#A5.1.6)).
+2. **Spustit kontrolu** (bez AI kontrol **Vytvořit zprávu**): aplikace hned spočítá kontrolu dat a zabudované
+   kontroly ([A5.11](#A5.11)), v prohlížeči, bez AI a zdarma.
+3. Zároveň se zeptá běžícího výzkumu na jeho řádky a kroky ([A5.12](#A5.12)). Výzkum je spočítá sám, bez agenta;
+   aplikace čeká nejvýš 4 s.
+4. Z obojího sestaví zprávu: souhrn, co brzdí růst stromu, doporučené kroky v pevném pořadí, chyby v datech a řádky
+   kontrol ([A5.1](#A5.1)).
+5. Se zaškrtnutými AI kontrolami pošle výzkumu jeden úkol na začátek fronty. Udělá ho agent výzkumu v příštím
+   sezení a čerpá přitom předplatné AI ([A5.13](#A5.13)). Nálezy se ve zprávě ukazují, jak přibývají.
+
+- **Co se ukládá:** zpráva v datech stromu: rozsah, počty, řádky kontrol a kroky. Strom drží novou zprávu a jednu
+  předchozí ([A5.1.5](#A5.1.5)). Seznam chyb v datech se neukládá; spočítá se při každém otevření zprávy znovu. AI
+  kontrola, její nálezy a rozhodnutí o nich jsou ve výzkumu (zpráva C…); zpráva v aplikaci na ni jen odkazuje.
+- **Co se nemění:** strom ani výzkum. Opravu dělá člověk, nebo agent až po přijetí nálezu jako úkol fronty
+  ([A5.1.8](#A5.1.8)).
 
 <a id="A5.1"></a>
 ## A5.1 Kontrola a její nálezy
@@ -138,7 +157,7 @@ Zabudované kontroly aplikace běží vždy. Každá má ve zprávě řádek; kd
 |---|---|---|
 | **Chyby v datech** | počty („… (bez „není chyba“)“), **Chyby v datech ›** | „3 chyby v datech“ · **Ukázat chyby**; jen chyby, ne nálezy k ověření a stopy |
 | **Úplnost a doklady** | „bez pramene 12 z 80 osob“, **Kvalita dat ›** | „12 osob bez pramene“ · **Ukázat ve stromu** |
-| **Struktura** | počet nepropojených částí, **Struktura ›** | „Nepropojené části: 2“ · **Rozdělit na rodiny** |
+| **Struktura** | „24 svazků · 2 nespojené části“, nebo „24 svazků. Všechny osoby jsou propojeny do jedné rodiny.“, **Kvalita dat ›** | „Nepropojené části: 2“ · **Rozdělit na rodiny** |
 | **Bezpečí dat** | „záloha do souboru 4. 2. 2025“, „do souboru zatím neuložený“, nebo „na tomto zařízení neznámé“ | „Strom není uložený do souboru 40 dní“ · **Uložit zálohu** |
 | **Pokrytí předků** | „od Jan Horák: praprarodiče známo 5 z 8“, „od Jan Horák: žádná známá generace bez mezery“, nebo „bez vybrané osoby“, **Předci ›** | „Prarodiče (Jan Horák): známo 3 z 4“ · **Ukázat předky** |
 | **Místa k určení** | počet míst bez polohy, nebo „všechna místa mají polohu“, **Místa ›** | „4 místa bez polohy“ · **Určit místa** |
@@ -157,6 +176,7 @@ Zabudované kontroly aplikace běží vždy. Každá má ve zprávě řádek; kd
     linie · konzistence výzkumu · osoby bez pramene · konce větví · materiály · předci · místa · nepropojené části.
     Kroky výzkumu popisuje [A5.1.4](#A5.1.4). Po dokončené AI kontrole může pořadí upravit AI ([A5.1.9](#A5.1.9)).
   - Ukáže se prvních 10 kroků, další za „a 4 další kroky ›“.
+- **Ovládání:** co která kontrola hledá a co s nálezem jde udělat: [A5.11](#A5.11).
 - **Platí od:** aplikace 3.33.0
 
 <!-- zdroj: app:988b0f86 src/tree-health.ts HEALTH_BACKUP_DAYS 30, HEALTH_STEPS_SHOWN 10, ANCESTOR_STEP_MAX_GEN 3, STEP_ORDER, buildBuiltinReport, healthSteps (errors jen report.errors.errors) · src/ui/tree-health-ui.ts healthFacts (fileCopyAt ?? createdAt, hasUnsavedChanges, isViewMode → null, ancestorGenerations, collectPlaces), rootOf (focus, defaultPersonId) · strings.ts health.src*, step*, link*, moreSteps · commit 2ecf9e43 · app:44031fb6 src/tree-health.ts healthScopeRoot (osoba, linie personIds[0]), src/ui/tree-health-ui.ts rootOf · app:63230199 src/tree-health.ts HEALTH_SOURCES houses, healthSourcesFor (count overlap + noTown, traces noLocation), src/ui/tree-health-ui.ts healthFacts houses (hasNumberedHouse, shown.issues), case 'houses' (linkErrors), strings.ts health.srcHouses, srcHousesOk, srcHousesValue · ověřeno na app:c10e7295 -->
@@ -182,7 +202,7 @@ při každé kontrole a čeká nejvýš 4 s.
 
 | Krok výzkumu | Proč | Tlačítko |
 |---|---|---|
-| „Linie Horákovi stojí“ | „Žádný úkol linie se nehýbe.“ | **Pustit agenta na linii**; má-li linie úkoly, které čekají, **Otevřít** |
+| „Linie Horákovi stojí“ | „Žádný úkol linie se nehýbe.“ | **Otevřít**: rozhovor s agentem linie; má-li linie úkoly, které čekají, **Čeká na vyřízení** linie |
 | „2 žádosti odeslané před víc než 30 dny bez odpovědi“ | „Odpověď mohla přijít poštou nebo e-mailem.“ | **Zapsat odpověď** |
 | „3 věci čekají na rozhodnutí“ | „Hypotézy, rozpory a importy, o kterých výzkum sám nerozhodne.“ | **Otevřít** |
 | „Fronta výzkumu je prázdná“ | „Agent nemá na čem pracovat.“ | **Otevřít výzkum** |
@@ -200,11 +220,13 @@ při každé kontrole a čeká nejvýš 4 s.
     strom (řádek má „celý strom“).
   - Archiv a ukázkový výzkum nemají linie, frontu, žádosti, ověření linií, konce větví ani čekání úkolů.
   - Bez řádků výzkumu řekne volba proč: „Vlastní kontroly výzkumu přinese novější Strom Výzkum.“ (výzkum to neumí),
-    „Vlastní kontroly výzkumu chybí: výzkum teď neběží.“, u stromu bez výzkumu „Další zabudované kontroly přidá
+    když výzkum neběží, značka **Výzkum vypnutý · Zapnout** s „Vlastní kontroly výzkumu doběhnou, až výzkum poběží.“
+    (od aplikace 3.37.0; po zapnutí doběhnou jen kontroly výzkumu, [S1.11](S1-connecting-app-and-research.md#S1.11)), u stromu bez výzkumu „Další zabudované kontroly přidá
     propojený Strom Výzkum.“
   - Když výzkum neběží, má krok výzkumu tlačítko vypnuté („Výzkum teď neběží.“). Po importu se výzkumu kontrola
     neposílá.
-- **Ovládání:** terminál `strom health` ([A5.9](#A5.9)); spojení s výzkumem [S1](S1-connecting-app-and-research.md).
+- **Ovládání:** terminál `strom health` ([A5.9](#A5.9)); spojení s výzkumem [S1](S1-connecting-app-and-research.md);
+  co který řádek hledá a co s nálezem jde udělat: [A5.12](#A5.12).
 - **Platí od:** aplikace 3.33.0 (výzkum 1.38.0)
 
 <!-- zdroj: app:988b0f86 src/research-health.ts HEALTH_FEATURE 'health', researchHealthRows (wholeTree fixes, material, consistency, growth), healthBuiltinScopeParam (import → null), HEALTH_BUILTIN_TIMEOUT_MS 4000, fetchResearchHealthBuiltin GET /health/builtin, parseResearchHealthBuiltin steps.slice(0, 10) · src/ui/tree-health-ui.ts healthResearchPart (none/off/old/ok), researchStepRow (actWork/actOpen…), researchOff · src/ui/tree-health-dialog-ui.ts builtinsMore, builtinsWhyOld, builtinsWhyOff · strings.ts health.srcConfirm…srcGrowth, stepLineStuck…stepMaterial, act* · research:d8742230, 3f541f54, 818a015b src/core/health.ts builtin, stepsOf (stuck = active && queued 0, queue-empty jen s aktivní linií, archive), SENT_OLD_DAYS 30, STEPS_MAX 10 · src/core/live.ts GET /health/builtin, BRIDGE_FEATURES health · CHANGELOG.cs.md 1.38.0 „Kontrola stromu“ -->
@@ -298,7 +320,8 @@ data a navrhuje opravy. Nic nemění bez přijetí. Čerpá předplatné.“ Za�
   - telefon, tablet nebo další počítač připojený k výzkumu přes síť: katalog je vidět zašedlý a nejde zaškrtnout,
     s větou „Spustit AI kontrolu a rozhodnout nálezy jde na počítači s výzkumem.“ ([S5.7](S5-phone.md#S5.7)).
 - **Ovládání:** **Zkontrolovat strom…**, **Zkontrolovat osobu…**, **Zkontrolovat linii…** ([A5.1.2](#A5.1.2)) ›
-  oddíl **AI kontroly** › **Spustit kontrolu** · terminál `strom health --ai` ([A5.9.1](#A5.9.1)).
+  oddíl **AI kontroly** › **Spustit kontrolu** · terminál `strom health --ai` ([A5.9.1](#A5.9.1)). Co která AI
+  kontrola hledá, kdo ji dělá a jak dlouho: [A5.13](#A5.13).
 - **Platí od:** aplikace 3.33.0 (výzkum 1.38.0)
 
 <!-- zdroj: app:33725830, 19ca7c42, c10e7295 src/research-health-ai.ts AUDIT_TYPES (G, A, B, C, D, H, I, L, E, F, J, K), HEALTH_AI_CATALOG (heavy E, F, J, K; L houses), healthAiOffered, healthAiRecommended, healthAiPickOf, researchRunsHealthAi (health + health.ai), healthRunScopeOf (person P…, line G…, import null), lastDoneRun, postHealthRun, postHealthDry · src/ui/tree-health-dialog-ui.ts healthDialogAiGate (ready, gated: researchDeviceAllows health-run), healthDialogAiRead, healthDialogEstimate (250 ms), healthDialogAiHtml (importAiNote, is-off, ai-rec, ai-none, aiChanged jen s lastDone, aiBigTree HEALTH_BIG_TREE 2000 nebo est.large), healthDialogEstimateHtml, healthDialogHtml (aiNoResearch, aiWhatIs, aiOff, aiPhone, aiOld, aiUpdate jen active), healthDialogWithAi · src/ui/tree-health-findings-ui.ts healthAiStart (health.running → běžící), healthAiSectionHtml (import, data-kai import → scope tree, aiChanged) · src/research-link.ts health-run na zařízení ne · strings.ts health.aiTitle, aiNote, aiRecommended, aiNone, aiHeavy, aiTypes, aiChanged, aiMinutes, aiEstimate, aiEstimateWait, estBuiltin, aiBigTree, startCheck, aiAskFailed, importAiNote, importAi · research:d8742230 src/core/health.ts AUDIT_CATALOG, estimate (per100, LARGE_SCOPE 2000), changedOf (lastAiReport, changedSince) · src/core/live.ts POST /health {ai, scope, changed, dry}, 409 health.running · dirigent:ZADANI_UIX_091 Dotazy D1 · CHANGELOG.cs.md 3.33.0 „Kontrola stromu“ -->
@@ -587,7 +610,8 @@ Výzkum posoudí jen osoby, které mají jeho číslo (P…). Rozhoduje první p
   - Dvojice **Dvě osoby** jdou stranou do řádku **Výzkum je rozlišil: n** a nepočítají se.
   - Verdikt, který přijde do otevřené skupiny, jen přidá štítek. Přeřadí se až při dalším otevření.
   - Pod skupinou je **Výzkum posuzuje…** nebo **Posouzeno výzkumem**. Neběží-li výzkum, který posuzoval při
-    posledním spojení: „Bez posouzení výzkumu – výzkum neběží.“ Výzkum, který posuzovat neumí, se nezmiňuje.
+    posledním spojení: značka **Výzkum vypnutý · Zapnout** s „Posouzení dvojic výzkumem doplní výzkum, až poběží.“
+    (od aplikace 3.37.0, [S1.11](S1-connecting-app-and-research.md#S1.11)). Výzkum, který posuzovat neumí, se nezmiňuje.
 - **Ovládání:** u verdiktu **Sloučit…** (sloučení osob) nebo **Načíst novou verzi** · terminál:
   `strom person compare P… P…`, pro mnoho dvojic `--pairs-from`. Spojení s výzkumem:
   [S1](S1-connecting-app-and-research.md).
@@ -631,6 +655,11 @@ osoby**.
     [A5.10](#A5.10)) drží číslo domu, ne osoby, a v seznamu ukazuje dům tak, jak je zapsaný teď. Výzkumu se
     neposílá. Značka u **Ruční pořadí sňatků neodpovídá datům** platí pro to pořadí sňatků; jiné ruční pořadí
     nález ukáže znovu.
+  - **Od aplikace 3.37.0 (výzkum 1.42.0):** značka u domu jde výzkumu podle čísla domu, bez osob. Značky domu,
+    které dřív zůstaly **Jen v aplikaci**, se pošlou znovu. Zařízení, které strom otevře z výzkumu, má značky osob
+    i domů jako počítač ([S5.18](S5-phone.md#S5.18)). Export **Ke sdílení s ostatními**
+    s režimem **Plná data** a celým stromem nese značky a soubor načtený zpět do Stromu je vrátí
+    ([S6.6](S6-tree-from-another-program.md#S6.6)); soubor z výzkumu je dál nenese.
 - **Ovládání:** v řádku nálezu **Není chyba** / **Jsou to dvě osoby**, 6 s nabídka **Vrátit**. Seznam
   **Označeno jako není chyba: n** pod nálezy (od aplikace 3.33.0 na konci **Chyby v datech** ve zprávě
   [A5.1](#A5.1)), u každé značky datum nebo **Označeno ve výzkumu**, tlačítko **Vrátit**
@@ -639,6 +668,7 @@ osoby**.
   agent.
 - **Platí od:** aplikace 3.17.0 (výzkum 1.22.0)
 
+<!-- zdroj: app:c34a8e7a src/quality-dismiss.ts QUALITY_HOUSE_FEATURE quality.house (persons [], subject = id domu), qualityReleaseHouseMarks · src/ged-lists.ts _STROM_NOTERR (noErrMarks, jen soubor) · src/ui/import-export.ts wholeFile · research:9e415881, 1d553cdc src/core/live.ts quality.house, src/core/apprecords.ts (_STROM_NOTERR projde, značky jen /quality) · dirigent:prace/1207-app-168-u4 (e2e e4562735: značka domu houseNoLocation až do dat zařízení) · spec/168 O1 -->
 <!-- zdroj: app:src/validation.ts:1415 qualityFinding (3.27.0: marriageUnder16 rok, recordedAgeMismatch field + rok) · src/ui/table-view/table-bubble.ts · src/quality-dismiss.ts:47 sanitizeQualityDismissed, :152 dismissalFor, :186 dismissBody, mergeResearchMarks, carryOverTreeDecisions, dismissalsWithin · src/quality-bridge.ts:74 dismissReply · src/ui/quality-ui.ts:155 flushQuality, :257 readQualityMarks · src/data.ts:1674 dismissQualityFinding · src/ui/tree-stats.ts:104 DISMISS_TOAST_MS (3.33.0: app:988b0f86 src/ui/tree-health-errors-ui.ts DISMISS_TOAST_MS, qualityDismissedHtml) · 3.33.0: app:63230199 src/ui/tree-health-errors-ui.ts qualityMarkWhat (houseNumbersOverlap, houseNoLocation: id domu · čísla, houseTitle), app:35ac39dd qualityMarkWhat (marriageOrderClash: pořadí jako klíč) · strings.ts treeManager.notAnError, twoPeople, dismissedRow, sentToResearch, waitingForResearch, appOnly, markedInResearch · research:src/commands/quality.ts PERSON · src/core/afterdeath.ts -->
 
 <a id="A5.8"></a>
@@ -787,3 +817,571 @@ Ve stromu s čísly domů ([S10.1](S10-houses.md#S10.1)) hledá kontrola dat tř
 - **Platí od:** aplikace 3.33.0
 
 <!-- zdroj: app:63230199 src/validation.ts checkHouses (collectHouses prázdné → nic, HOUSE_OVERLAP_YEARS 1, withResearchNumbers, overThreshold, data.houses location, research 'unknown' → nic, row.located !== false, houseNumberWithoutTown, placeFactLabel) · src/ui/house-state-ui.ts houseValidationResearch (null bez výzkumu nebo funkce house, 'unknown') · src/ui/tree-health-errors-ui.ts houseCheckRowExtra (openHouse numbers/map, canSplit !ro !isViewMode active !housesReadOnly, editHouseFact !ro), openHouseFromHealth, splitHouseFromHealth, qualityMarkWhat · src/__tests__/validation-houses.test.ts · strings.ts treeManager.valHouseNumbersOverlap, valHouseNumberNoTown, valHouseNoLocation, editHouseFact, houses.integration.overlapDetail, noTownSubject, noTownDetail, noLocationDetail, splitHouse, searchHouse · ověřeno na app:c10e7295 -->
+
+<a id="A5.11"></a>
+## A5.11 Co hledá která zabudovaná kontrola aplikace
+
+Sedm zabudovaných kontrol počítá aplikace sama v prohlížeči: bez AI, bez sítě a zdarma („Vždy zapnuté, bez AI,
+zdarma, hned.“). Běží při každé zprávě a vypnout nejdou. Každá má ve zprávě řádek ([A5.1.3](#A5.1.3)), a když něco
+najde, dá doporučený krok. Strom nemění; každý krok jen otevře místo, kde se věc opraví.
+
+| Kontrola | Rozsah | Krok | Výklad |
+|---|---|---|---|
+| **Chyby v datech** | osoby rozsahu | jen při chybě | [A5.11.1](#A5.11.1) |
+| **Úplnost a doklady** | osoby rozsahu | při 1 osobě bez pramene | [A5.11.2](#A5.11.2) |
+| **Struktura** | celý strom | při 2 částech a víc | [A5.11.3](#A5.11.3) |
+| **Bezpečí dat** | celý strom | od 30 dní bez zálohy a se změnami | [A5.11.4](#A5.11.4) |
+| **Pokrytí předků** | od jedné osoby | mezera do praprarodičů | [A5.11.5](#A5.11.5) |
+| **Místa k určení** | celý strom | při 1 místě bez polohy | [A5.11.6](#A5.11.6) |
+| **Domy** | celý strom | žádný | [A5.11.7](#A5.11.7) |
+
+- **Hranice:** rozsah **Linie** nebo **Osoba** zúží jen **Chyby v datech**, **Úplnost a doklady** a **Pokrytí
+  předků**. Ostatní kontroly počítají celý strom. Zástupné osoby nepočítá žádná z nich.
+- **Ovládání:** zpráva **Kontrola stromu** › **Zabudované kontroly**; řádek a krok mají každý své tlačítko.
+- **Platí od:** aplikace 3.33.0
+
+<!-- zdroj: app:5591f0d7 src/tree-health.ts HEALTH_SOURCES, healthSourcesFor (narrowing errors, evidence, ancestors), buildBuiltinReport, healthSteps · src/ui/tree-health-ui.ts healthFacts · src/ui/tree-health-dialog-ui.ts builtinsNote · strings.ts health.builtinsNote -->
+
+<a id="A5.11.1"></a>
+### A5.11.1 Chyby v datech
+
+Kontrola dat stromu: vazby, data a věk, prameny a import, stopy, duplicity a domy ([A5.2](#A5.2) až [A5.6](#A5.6),
+[A5.10](#A5.10)). Řádek sečte všechny její nálezy, krok dá jen při chybě.
+
+- **Co hledá:** pravidla a prahy v [A5.2](#A5.2) až [A5.6](#A5.6), například rodiče mladší 12 let nebo starší 80 let
+  při narození dítěte, život delší než 115 let, svatbu před narozením partnera. Spočítá se nad celým stromem a ukáže
+  se, co se týká osob rozsahu.
+- **Příklad:** Josef Horák se narodil 1862, jeho matka Marie Vlková zemřela 1860. Řádek „1 chyba (bez „není chyba“)“,
+  krok „1 chyba v datech“ se zdůvodněním **Dítě narozené po smrti matky**.
+- **Co s nálezem jde udělat:** opravit údaj u osoby, u některých nálezů **Opravit** jedním klikem
+  ([A5.1.1](#A5.1.1)), nebo nález označit **Není chyba** ([A5.7](#A5.7)). Označený nález se už nepočítá ani neukazuje,
+  dokud se značka nezruší.
+- **Hranice:**
+  - krok jen při chybě; nálezy k ověření a stopy krok nedají, zůstanou v **Chyby v datech**;
+  - zdůvodnění kroku jmenuje nejvýš 2 druhy prvních chyb;
+  - **Ukázat chyby** i **Chyby v datech ›** sjedou na oddíl **Chyby v datech** zprávy.
+- **Ve výzkumu:** výzkum má vlastní kontrolu `strom check` ([R5](R5-conflicts.md)); její výsledek je řádek
+  **Konzistence výzkumu** ([A5.12.9](#A5.12.9)).
+- **Ovládání:** zpráva › **Chyby v datech**; **Přehled stromu → Kvalita dat** ([A5.8](#A5.8)).
+- **Platí od:** aplikace 3.33.0
+
+<!-- zdroj: app:5591f0d7 src/ui/tree-health-ui.ts openTreeHealthReport (validateTreeData(data) při každém otevření), healthFacts (healthErrorsShown s osobami rozsahu, validationCounts), healthStepParts case 'errors' (kinds.slice(0, 2)), runHealthStep case 'errors' scrollTreeHealthTo · src/tree-health.ts healthSteps (errors jen report.errors.errors > 0) · strings.ts health.srcErrorsValue, stepErrors, stepErrorsAct, linkErrors · src/validation.ts -->
+
+<a id="A5.11.2"></a>
+### A5.11.2 Úplnost a doklady
+
+Počítá osoby, u kterých není žádný pramen.
+
+- **Co hledá:** osobu, která nemá citovaný pramen u sebe, u žádné své události ani u žádného svého svazku. Pramen
+  svatby tak dokládá oba partnery. Zástupné osoby se nepočítají.
+- **Příklad:** Anna Horáková má datum narození z rodinné paměti a žádnou citaci. Řádek „bez pramene 12 z 80 osob“,
+  krok „12 osob bez pramene“ („Osoby, u kterých není žádný pramen.“).
+- **Co s nálezem jde udělat:** **Ukázat ve stromu** zavře zprávu a zvýrazní ve stromu osoby bez pramene („Osoby bez
+  pramene: 12 osob“). Počet se přepočítá, jak prameny přibývají, a odtud se jde vrátit do zprávy. Pramen se přidá
+  citací ([A3.2](A3-evidence-in-the-app.md#A3.2)). **Není chyba** tu není.
+- **Hranice:** v rozsahu **Linie** nebo **Osoba** počítá jen osoby rozsahu. **Kvalita dat ›** otevře **Přehled
+  stromu** na oddílu **Kvalita dat** ([A5.8](#A5.8)).
+- **Ve výzkumu:** výzkum svoje osoby bez dokladu počítá v `strom check` a `strom health` („Kontrola dat“); AI kontrola
+  **Prameny** hledá i citace bez stránky nebo snímku ([A5.13.6](#A5.13.6)).
+- **Ovládání:** krok **Ukázat ve stromu**; řádek **Kvalita dat ›**.
+- **Platí od:** aplikace 3.33.0
+
+<!-- zdroj: app:5591f0d7 src/ui/tree-health-ui.ts healthFacts noSource (computeEvidenceGaps(data).noSource, osoby rozsahu, isPlaceholder), runHealthStep case 'noSource' (highlightGroup kind noSource, recount, returnTo openTreeHealthReport section steps), healthSourceRow case 'evidence' (link quality) · src/evidence.ts computeEvidenceGaps · strings.ts health.srcEvidenceValue, stepNoSource, stepNoSourceWhy, stepNoSourceAct, treeOverview.hlNoSource · research:1b3685e0 src/core/health.ts builtin check.unproven -->
+
+<a id="A5.11.3"></a>
+### A5.11.3 Struktura
+
+Zjistí, zda jsou všechny osoby stromu propojené do jedné rodiny.
+
+- **Co hledá:** skupiny osob, které spolu nejsou spojené rodiči, dětmi ani partnerstvím. Část je i jedna osoba bez
+  jediné vazby. Počítají se jen skupiny se skutečnou osobou.
+- **Příklad:** do stromu Horáků přibyla rodina sestry Marie Vlkové, ale nikdo ji nepřipojil. Řádek „24 svazků ·
+  2 nespojené části“, krok „Nepropojené části: 2“ („1 rodina bez spojení se zbytkem stromu.“), v **Co brzdí růst
+  stromu** „1 rodina není propojená se stromem“.
+- **Co s nálezem jde udělat:** chybějící vazbu doplnit u osoby, nebo **Rozdělit na rodiny** otevře **Rozdělit**
+  ([A14.4](A14-trees-and-structure.md#A14.4)) a samostatné rodiny jdou uložit jako samostatné stromy. **Není chyba**
+  tu není.
+- **Hranice:**
+  - počet v řádku a v názvu kroku zahrnuje i hlavní rodinu; zdůvodnění a **Co brzdí růst stromu** ji nepočítají;
+  - počítá vždy celý strom, i v rozsahu **Linie** nebo **Osoba**;
+  - **Struktura ›** v **Co brzdí růst stromu** sjede na **Zabudované kontroly**; **Kvalita dat ›** u řádku otevře
+    **Přehled stromu** na oddílu **Kvalita dat**.
+- **Ovládání:** krok **Rozdělit na rodiny**; řádek **Kvalita dat ›**.
+- **Platí od:** aplikace 3.33.0
+
+<!-- zdroj: app:5591f0d7 src/ui/tree-health-ui.ts healthFacts parts (findComponents(data).filter(c => c.count > 0)), healthStepParts case 'parts' (stepParts(count), stepPartsWhy(count - 1)), healthHoldsLines (holdsParts(count - 1), linkStructure → builtins), healthSourceRow case 'structure' (unions · qualityParts, allConnected, link quality), runHealthStep case 'parts' showSplitDialog · src/components.ts findComponents, describe (count = skutečné osoby) · src/tree-health.ts buildBuiltinReport (structure found při parts > 1) · strings.ts health.stepParts, stepPartsWhy, stepPartsAct, holdsParts, linkStructure, treeOverview.unions, qualityParts, allConnected -->
+
+<a id="A5.11.4"></a>
+### A5.11.4 Bezpečí dat
+
+Hlídá, kdy byl strom naposledy uložený celý do souboru. Strom v prohlížeči může zmizet s daty prohlížeče
+([S8.1](S8-where-the-data-are.md#S8.1)); soubor je záloha mimo něj.
+
+- **Co hledá:** dny od posledního uložení celého stromu do souboru, a když nikdy uložený nebyl, od jeho založení.
+  Krok dá od 30 dní, a jen když se strom od uložení změnil.
+- **Příklad:** strom Horáků byl naposledy uložený do souboru 4. 2. a od té doby v něm přibyly osoby. O 40 dní později
+  řádek „záloha do souboru 4. 2.“ a krok „Strom není uložený do souboru 40 dní“ („Záloha do souboru chrání před
+  ztrátou celého stromu.“).
+- **Co s nálezem jde udělat:** **Uložit zálohu** uloží celý strom do souboru: do souboru, se kterým je strom spojený,
+  se zapnutým šifrováním šifrovaně, jinak jako novou kopii. **Není chyba** tu není.
+- **Hranice:**
+  - strom bez změn od uložení krok nedá, ani po 30 dnech;
+  - v režimu prohlížení a v uloženém HTML je stav „na tomto zařízení neznámé“; strom ještě nikdy neuložený má „do
+    souboru zatím neuložený“;
+  - řádek nemá odkaz; uložení jde jen v otevřeném stromu, jiný strom se nejdřív otevře.
+- **Ovládání:** krok **Uložit zálohu**; ukazatel **Jen v prohlížeči** ([S8.4](S8-where-the-data-are.md#S8.4)).
+- **Platí od:** aplikace 3.33.0
+
+<!-- zdroj: app:5591f0d7 src/tree-health.ts HEALTH_BACKUP_DAYS 30, buildBuiltinReport safety (days >= 30 && unsaved) · src/ui/tree-health-ui.ts healthFacts backup (fileCopyAt ?? createdAt, hasUnsavedChanges, isViewMode → null), healthSourceRow case 'safety' (faint), runHealthStep case 'backup' (healthOpenTree, saveTreeCopy) · src/ui/file-copy-ui.ts saveTreeCopy (activeFileHandleName → saveActiveTreeToFile, isEncryptionEnabled → saveTreeCopyEncrypted, exportTreeJSON full ALL_CONTENT) · strings.ts health.stepBackup, stepBackupWhy, stepBackupAct, srcSafetySaved, srcSafetyNever, srcSafetyUnknown -->
+
+<a id="A5.11.5"></a>
+### A5.11.5 Pokrytí předků
+
+Najde nejbližší generaci předků jedné osoby, ve které někdo chybí.
+
+- **Co hledá:** po generacích (rodiče, prarodiče, praprarodiče, další) porovná známá místa předků s plným počtem 2, 4,
+  8 … Počítají se jen biologičtí rodiče, ne zástupné osoby. Předek, ke kterému vede víc cest, zaplní víc míst. První
+  generace, které místo chybí, je nález.
+- **Od koho:** v rozsahu **Osoba** od kontrolované osoby, v rozsahu **Linie** od výchozí osoby linie, jinak od osoby
+  v popředí otevřeného stromu a bez ní od výchozí osoby stromu.
+- **Příklad:** Jan Horák zná rodiče a tři ze čtyř prarodičů; otec Marie Vlkové chybí. Řádek „od Jan Horák: prarodiče
+  známo 3 z 4“, krok „Prarodiče (Jan Horák): známo 3 z 4“ („Nejbližší generace, ve které předci chybí.“).
+- **Co s nálezem jde udělat:** **Ukázat předky** i **Předci ›** otevřou **Přehled stromu** na předcích té osoby.
+  Chybějícího předka jde doplnit, nebo ho nechat hledat výzkum (konce větví, [A5.12.7](#A5.12.7)).
+- **Hranice:**
+  - krok jen do praprarodičů (3. generace); mezera dál jen v řádku;
+  - když je každá generace až po nejstaršího známého předka plná: „od Jan Horák: žádná známá generace bez mezery“;
+  - bez osoby „bez vybrané osoby“; osoba bez rodičů má „rodiče známo 0 z 2“.
+- **Ovládání:** krok **Ukázat předky**; řádek **Předci ›**.
+- **Platí od:** aplikace 3.33.0
+
+<!-- zdroj: app:5591f0d7 src/ui/tree-health-ui.ts healthFacts ancestors (ancestorGenerations, první g.filled < g.expected, jinak poslední plná, bez generací n 1 0 z 2), rootOf, healthSourceRow case 'ancestors' (srcAncestorsNone, srcAncestorsFull, srcAncestorsValue), runHealthSource ancestors (showTreeOverview section ancestors) · src/tree-overview.ts ancestorGenerations (bioParents, expected 2 ** n, filled po cestách, deepest), ancestorGenerationLabel · src/tree-health.ts ANCESTOR_STEP_MAX_GEN 3, healthScopeRoot · strings.ts health.stepAncestors, stepAncestorsWhy, stepAncestorsAct, linkAncestors, treeOverview.ancestorGeneration -->
+
+<a id="A5.11.6"></a>
+### A5.11.6 Místa k určení
+
+Počítá místa stromu, která ještě nemají polohu na mapě.
+
+- **Co hledá:** každé místo zapsané u narození, úmrtí, událostí osob, svateb, rozvodů a událostí svazků, které ve
+  stromu nemá polohu. Stejně zapsaná místa jsou jedno místo; velká a malá písmena, diakritika, tečky, čárky
+  a mezery nerozhodují.
+- **Příklad:** u křtů dětí Horákových je zapsaná „Dolní Lhota“, kterou mapa zatím nenašla. Řádek „4 místa bez polohy“,
+  krok „4 místa bez polohy“ („Místa bez polohy chybí na mapě.“).
+- **Co s nálezem jde udělat:** **Určit místa** i **Místa ›** otevřou okno **Místa** jen s místy bez polohy
+  ([A6.5.10](A6-views.md#A6.5.10)). Polohu jde vybrat na mapě, nechat najít mapou, nebo dohledat ve výzkumu
+  ([A6.5.2](A6-views.md#A6.5.2)). **Není chyba** tu není.
+- **Hranice:** počítá vždy celý strom. Okno **Místa** jde otevřít jen v otevřeném stromu, který jde upravovat.
+- **Ve výzkumu:** polohu, kterou výzkum zná, dostane místo z výzkumu ([R4.1](R4-places.md#R4.1)); AI kontrola
+  **Místa** hledá různě zapsaná místa ([A5.13.5](#A5.13.5)).
+- **Ovládání:** krok **Určit místa**; řádek **Místa ›**.
+- **Platí od:** aplikace 3.33.0
+
+<!-- zdroj: app:5591f0d7 src/ui/tree-health-ui.ts healthFacts placesUnplaced ([...collectPlaces(data).keys()].filter(k => !geos[k])), runHealthSource places (healthOpenTree, showPlacesManager unplaced), healthSourceRow case 'places' (r.active && found) · src/places.ts placeKey (NFD, lowercase, [.,;], mezery), forEachPlaceFact, collectPlaces · strings.ts health.stepPlaces, stepPlacesWhy, stepPlacesAct, srcPlacesOk, linkPlaces -->
+
+<a id="A5.11.7"></a>
+### A5.11.7 Domy
+
+Ve stromu s čísly domů sečte nálezy kontrol domů ([A5.10](#A5.10)).
+
+- **Co hledá:** **Čísla domu se překrývají v čase** a **Číslo domu bez obce** (k ověření), **Dům s historií bez
+  polohy** (stopa). Nálezy označené **Není chyba** se nepočítají.
+- **Příklad:** dům Horákových v Lhotě má čp. 9 (1820–1880) a čp. 16 (1872–1915). Řádek „1 k ověření“, nebo „každý
+  dům s historií má polohu“, když nic nenajde.
+- **Co s nálezem jde udělat:** **Chyby v datech ›** sjede na nálezy domů; u nich **Dům ›**, **Rozdělit dům…**,
+  **Upravit…** a **Není chyba** ([A5.10](#A5.10)).
+- **Hranice:** řádek má jen strom s aspoň jedním domem; krok nedává.
+- **Ve výzkumu:** výzkum domy vede sám ([S10](S10-houses.md)); AI kontrola **Domy** hledá v domech, co kontrola dat
+  nevidí ([A5.13.8](#A5.13.8)).
+- **Ovládání:** řádek **Chyby v datech ›**.
+- **Platí od:** aplikace 3.33.0
+
+<!-- zdroj: app:5591f0d7 src/ui/tree-health-ui.ts healthFacts houses (hasNumberedHouse, shown.issues houseNumbersOverlap, houseNumberNoTown, houseNoLocation), healthSourceRow case 'houses' (linkErrors) · src/tree-health.ts buildBuiltinReport houses (count overlap + noTown, traces noLocation), healthSteps (houses žádný krok) · strings.ts health.srcHouses, srcHousesOk, srcHousesValue -->
+
+<a id="A5.12"></a>
+## A5.12 Co hledají řádky výzkumu
+
+Řádky výzkumu ([A5.1.4](#A5.1.4)) počítá výzkum sám ze svých dat, bez agenta a bez AI, a nic přitom nemění. Jsou ve
+zprávě u stromu z výzkumu, který běží a umí to; jinak chybějí a volba řekne proč. Stejné údaje vypíše `strom health`
+([A5.9](#A5.9)).
+
+| Řádek | Nález, když | Rozsah | Výklad |
+|---|---|---|---|
+| **Jistota údajů z výzkumu** | čeká aspoň 1 údaj na ověření | rozsahu | [A5.12.1](#A5.12.1) |
+| **Čeká na vyřízení a audit úkolů** | stará žádost nebo úkol s nálezem auditu | rozsahu | [A5.12.2](#A5.12.2) |
+| **Linie a fronta** | linie stojí nebo je fronta prázdná | rozsahu | [A5.12.3](#A5.12.3) |
+| **Opravy Stromu** | čeká aspoň 1 oprava | celý strom | [A5.12.4](#A5.12.4) |
+| **Ověření proti originálům** | citace originálu bez stránky nebo snímku | rozsahu | [A5.12.5](#A5.12.5) |
+| **Rozhodnutí** | aspoň 1 věc čeká | rozsahu | [A5.12.6](#A5.12.6) |
+| **Konce větví** | konec větve bez hledání | rozsahu | [A5.12.7](#A5.12.7) |
+| **Materiály a dávky** | materiál nebo dávka bez osoby | celý strom | [A5.12.8](#A5.12.8) |
+| **Konzistence výzkumu** | `strom check` našel chybu | celý strom | [A5.12.9](#A5.12.9) |
+| **Růst stromu** | nikdy | celý strom | [A5.12.10](#A5.12.10) |
+
+- **Hranice:**
+  - Archiv Stromu a ukázkový výzkum nemají linie, frontu, žádosti, ověření, konce větví ani audit úkolů.
+  - Kroky výzkumu mají tlačítko jen v otevřeném stromu, když výzkum běží; jiný strom se nejdřív otevře.
+  - Výzkum pošle nejvýš 10 kroků v pořadí: konzistence výzkumu, linie, které stojí, staré žádosti, rozhodnutí,
+    prázdná fronta, opravy Stromu, ověření linií, konce větví, materiály.
+- **Ovládání:** zpráva › **Zabudované kontroly** a **Doporučené kroky**; terminál `strom health`.
+- **Platí od:** aplikace 3.33.0 (výzkum 1.38.0)
+
+<!-- zdroj: app:5591f0d7 src/research-health.ts researchHealthRows (found/ok, wholeTree) · research:1b3685e0 src/core/health.ts builtin (archive, lineOk, inScope), stepsOf (pořadí, STEPS_MAX 10) · src/core/live.ts GET /health/builtin -->
+
+<a id="A5.12.1"></a>
+### A5.12.1 Jistota údajů z výzkumu
+
+Počítá údaje, které výzkum převzal z indexu nebo opisu a které čekají na ověření proti originálu záznamu.
+
+- **Co hledá:** údaje v úkolech ověření, které ve výzkumu ještě čekají ([S7.6](S7-reliability-and-verification.md#S7.6)).
+  Ke každé linii s takovými údaji dá krok, linii s nejvíc údaji první.
+- **Příklad:** u linie Horákovi čeká 5 narození převzatých z indexu. Řádek „5 údajů k potvrzení“, krok „5 údajů
+  k ověření proti originálu · Horákovi“ („Údaje převzaté z indexů, ne z originálu záznamu.“).
+- **Co s nálezem jde udělat:** **Ověřit linii** otevře hromadné ověření údajů ([S7.5](S7-reliability-and-verification.md#S7.5)).
+  Ověření pak dělá agent ve frontě. **Není chyba** tu není.
+- **Ve výzkumu:** `strom verify bulk --scope line --of G… --dry-run`.
+- **Platí od:** aplikace 3.33.0 (výzkum 1.38.0)
+
+<!-- zdroj: app:5591f0d7 src/research-health.ts researchHealthRows confirm (verify.waiting) · src/ui/tree-health-ui.ts runHealthResearchStep verify → showVerifyBulkDialog · research:1b3685e0 src/core/health.ts builtin verify (verifyWaiting, byLine), stepsOf verify-line (facts sestupně) · src/commands/health.ts step verify-line → strom verify bulk · strings.ts health.srcConfirmValue, stepVerifyLine, stepVerifyLineWhy, actVerify -->
+
+<a id="A5.12.2"></a>
+### A5.12.2 Čeká na vyřízení a audit úkolů
+
+Hlídá žádosti, na které už dlouho nepřišla odpověď, a úkoly, které nečekají tak, jak výzkum potřebuje.
+
+- **Co hledá:** žádost do archivu nebo farnosti odeslanou před víc než 30 dny bez odpovědi, a úkoly s nálezem auditu
+  čekání (`strom task audit`, [R6.9](R6-awaiting-action.md#R6.9)).
+- **Příklad:** žádost o výpis z matriky Lhoty odešla před 45 dny. Řádek „1 žádost odeslaná před víc než 30 dny ·
+  0 úkolů s nálezem auditu“, krok „1 žádost odeslaná před víc než 30 dny bez odpovědi“ („Odpověď mohla přijít poštou
+  nebo e-mailem.“).
+- **Co s nálezem jde udělat:** **Zapsat odpověď** otevře **Čeká na vyřízení** výzkumu ([S4.4](S4-research-from-the-app.md#S4.4)),
+  kde se odpověď zapíše. Úkol s nálezem auditu jde opravit tamtéž ([S4.4.8](S4-research-from-the-app.md#S4.4.8)).
+  Krok dávají jen staré žádosti.
+- **Ve výzkumu:** `strom task list --state waiting`, `strom task audit`.
+- **Platí od:** aplikace 3.33.0 (výzkum 1.38.0)
+
+<!-- zdroj: app:5591f0d7 src/research-health.ts researchHealthRows waiting (sentOld + tasksAudit) · research:1b3685e0 src/core/health.ts SENT_OLD_DAYS 30 (days > 30), sentOld, tasksAudit (auditTasks), stepsOf sent-old · app:5591f0d7 src/ui/tree-health-ui.ts researchStepTarget (waiting, decide → waiting), runHealthResearchStep (openWaitingScope, openResearchOverview showWaiting) · strings.ts health.srcWaitingValue, stepSentOld, stepSentOldWhy, actAnswer -->
+
+<a id="A5.12.3"></a>
+### A5.12.3 Linie a fronta
+
+Ukazuje, zda agent má na čem pracovat.
+
+- **Co hledá:** aktivní linii bez jediného úkolu ve frontě (linie stojí) a prázdnou frontu, když je aspoň jedna linie
+  aktivní ([R2.2](R2-lines-and-queue.md#R2.2)). Vypíše i otevřené a odložené úkoly.
+- **Příklad:** linie Horákovi je aktivní, ale všechny její úkoly čekají na odpověď. Krok „Linie Horákovi stojí“
+  („Žádný úkol linie se nehýbe.“).
+- **Co s nálezem jde udělat:** u linie, která stojí, **Otevřít**: má-li linie úkoly, které čekají, otevře **Čeká na
+  vyřízení** té linie, jinak rozhovor s agentem linie. Agenta na linii jde pustit i z linie
+  ([S4.3.3](S4-research-from-the-app.md#S4.3.3)). U prázdné fronty **Otevřít výzkum** otevře výzkum v terminálu.
+- **Hranice:** v rozsahu **Linie** jen ta linie.
+- **Ve výzkumu:** `strom run --research G…`, `strom task list --research G… --state waiting`, `strom run`.
+- **Platí od:** aplikace 3.33.0 (výzkum 1.38.0)
+
+<!-- zdroj: app:5591f0d7 src/research-health.ts researchHealthRows lines · research:1b3685e0 src/core/health.ts builtin lines (stuck = active && queued 0, lineOk), queue (open, parked, empty), stepsOf line-stuck, queue-empty (jen s aktivní linií) · stepsOf line-stuck action (waiting?research= / work?research=) · app:5591f0d7 src/ui/tree-health-ui.ts researchStepTarget (work → chat, open → open), healthStepParts line-stuck (target.link === 'work' ? actWork : actOpen → vždy actOpen), queue-empty actResearch · strings.ts health.srcLinesValue, stepLineStuck, stepQueueEmpty, actOpen, actResearch -->
+
+<a id="A5.12.4"></a>
+### A5.12.4 Opravy Stromu
+
+Hromadné opravy dat, které výzkum nabízí po nové verzi Stromu: co dřívější verze ve výzkumu nechala a nová už dělá
+jinak.
+
+- **Co hledá:** opravy, o kterých se ještě nerozhodlo a které ve výzkumu něco najdou. Kroky jdou nejdřív u oprav,
+  které znovu nečtou skeny, pak podle počtu nalezeného.
+- **Příklad:** řádek „čeká 2“, krok „Čekají opravy Stromu (2)“ („Opravy dat stromu, které výzkum nabízí.“).
+- **Co s nálezem jde udělat:** **Spustit opravu** otevře okno **Opravy stromu**. Opravu jde provést, nechat beze změny,
+  nebo rozhodnout později; potvrzení i vrácení proběhne ve výzkumu.
+- **Hranice:** počítá vždy celý výzkum. Oprava, která čte znovu skeny, čerpá předplatné.
+- **Ve výzkumu:** `strom fixes show …`, `strom fixes run …`, `strom fixes decline …`, `strom fixes undo …`.
+- **Platí od:** aplikace 3.33.0 (výzkum 1.38.0)
+
+<!-- zdroj: app:5591f0d7 src/research-health.ts researchHealthRows fixes (wholeTree) · src/ui/tree-health-ui.ts runHealthResearchStep fixes → showResearchFixesDialog · src/ui/research-fixes-ui.ts · strings.ts research.fixes.title, intro · research:1b3685e0 src/core/health.ts builtin fixes (state pending && count > 0), stepsOf fix (paid až po zdarma, count sestupně) · src/commands/fixchecks.ts paid („readers read again“) · help: strom help fixes -->
+
+<a id="A5.12.5"></a>
+### A5.12.5 Ověření proti originálům
+
+Hlídá citace originálních pramenů, podle kterých se záznam nedá znovu najít.
+
+- **Co hledá:** citaci pramene ve formě originálu, která nemá stránku nebo snímek. Řádek počítá obojí zvlášť.
+- **Příklad:** křest Josefa Horáka cituje matriku Lhoty bez stránky. Řádek „1 citace bez stránky · 3 bez snímku“.
+- **Co s nálezem jde udělat:** doplnit stránku nebo snímek v citaci ([A3.2](A3-evidence-in-the-app.md#A3.2)). Krok
+  nedává; ověření linie dává [A5.12.1](#A5.12.1).
+- **Ve výzkumu:** `strom health` („Citace originálů: …“); AI kontrola **Prameny** ([A5.13.6](#A5.13.6)).
+- **Platí od:** aplikace 3.33.0 (výzkum 1.38.0)
+
+<!-- zdroj: app:5591f0d7 src/research-health.ts researchHealthRows originals (citations.noPage + noImage) · research:1b3685e0 src/core/health.ts builtin citations (jen form original) · assets/lang/cs.json ui.health.citations · strings.ts health.srcOriginalsValue -->
+
+<a id="A5.12.6"></a>
+### A5.12.6 Rozhodnutí
+
+Počítá, co ve výzkumu čeká na rozhodnutí člověka.
+
+- **Co hledá:** položky oddílu rozhodnutí v **Čeká na vyřízení**: hypotézy, rozpory a importy, o kterých výzkum sám
+  nerozhodne ([R6.3](R6-awaiting-action.md#R6.3)).
+- **Příklad:** dvě hypotézy o otci Marie Vlkové a jeden rozpor v datu svatby. Řádek „čeká 3“, krok „3 věci čekají na
+  rozhodnutí“.
+- **Co s nálezem jde udělat:** **Otevřít** otevře **Čeká na vyřízení** výzkumu, kde se rozhoduje
+  ([S4.4](S4-research-from-the-app.md#S4.4), [R10.3.1](R10-people-and-hypotheses.md#R10.3.1)).
+- **Ve výzkumu:** `strom status`.
+- **Platí od:** aplikace 3.33.0 (výzkum 1.38.0)
+
+<!-- zdroj: app:5591f0d7 src/research-health.ts researchHealthRows decide · research:1b3685e0 src/core/health.ts builtin decide (waitingFor section decide po druzích), stepsOf decide · strings.ts health.srcDecideValue, stepDecide, stepDecideWhy -->
+
+<a id="A5.12.7"></a>
+### A5.12.7 Konce větví
+
+Hledá osoby na konci větve, u kterých se ještě nehledalo a výzkum nemá naplánovaný další krok.
+
+- **Co hledá:** konec větve se stavem **Zatím nehledáno**, **Neznáme matriky místa** nebo **Neznámé místo narození**
+  a bez dalšího kroku ([S3.3](S3-what-the-research-knows.md#S3.3)), u osob rozsahu.
+- **Příklad:** otec Marie Vlkové chybí a jeho záznamy se nehledaly. Řádek „neprohledáno 6“, krok „6 konců větví bez
+  hledání“ („Osoby na konci větve, jejichž záznamy se zatím nehledaly.“).
+- **Co s nálezem jde udělat:** **Nová linie** otevře výzkum v terminálu ([S4.5](S4-research-from-the-app.md#S4.5)).
+  Linii pro konec větve jde založit i v aplikaci ([S4.3.1](S4-research-from-the-app.md#S4.3.1)). Kde hledat,
+  navrhne AI kontrola **Kde hledat dál** ([A5.13.1](#A5.13.1)).
+- **Ve výzkumu:** `strom edge`; `strom health` vypíše nejvýš 8 osob.
+- **Platí od:** aplikace 3.33.0 (výzkum 1.38.0)
+
+<!-- zdroj: app:5591f0d7 src/research-health.ts researchHealthRows edges · research:1b3685e0 src/core/health.ts builtin edgePeople (end unsearched, no-books, no-place, next none, inScope), EDGE_PEOPLE_MAX 50 · src/commands/health.ts edges.people.slice(0, 8) · stepsOf edge action open · app:5591f0d7 src/ui/tree-health-ui.ts researchStepTarget (open → odkaz open), healthStepParts edge actNewLine · strings.ts health.srcEdgesValue, stepEdge, stepEdgeWhy, actNewLine, tree end.unsearched, noBooks, noPlace -->
+
+<a id="A5.12.8"></a>
+### A5.12.8 Materiály a dávky
+
+Počítá materiál z aplikace nebo z telefonu, který ještě nikdo nezařadil k osobě.
+
+- **Co hledá:** soubory poslané z aplikace nebo telefonu ve stavu nový (ne vzaté zpět) a neroztříděné části dávek
+  ([R11.4](R11-material-from-the-user.md#R11.4)). Krok bere větší z obou čísel.
+- **Příklad:** čtyři fotky náhrobků Horákových poslané z telefonu. Řádek „0 neroztříděných v dávkách · 4 bez osoby“,
+  krok „4 materiály neroztříděno“ („Soubory a dávky bez osoby.“).
+- **Co s nálezem jde udělat:** **Otevřít Materiály** ([A3.5](A3-evidence-in-the-app.md#A3.5)) a zařadit, nebo nechat
+  roztřídit agenta.
+- **Hranice:** počítá vždy celý výzkum.
+- **Ve výzkumu:** `strom input list`.
+- **Platí od:** aplikace 3.33.0 (výzkum 1.38.0)
+
+<!-- zdroj: app:5591f0d7 src/research-health.ts researchHealthRows material (wholeTree) · research:1b3685e0 src/core/originals.ts materialWaiting (state new, ne retracted, from app/phone), src/core/health.ts batches, stepsOf material (max(unlinked, unsorted)) · strings.ts health.srcMaterialValue, stepMaterial, stepMaterialWhy, actMaterials -->
+
+<a id="A5.12.9"></a>
+### A5.12.9 Konzistence výzkumu
+
+Výsledek vlastní kontroly výzkumu `strom check` ([R5](R5-conflicts.md)).
+
+- **Co hledá:** záznamy výzkumu, které k sobě nesedí. Řádek vypíše chyby i upozornění; nálezem je jen při chybě.
+- **Příklad:** událost odkazuje na pramen, který ve výzkumu není. Řádek „1 chyba, 2 upozornění“, krok „Konzistence
+  výzkumu: 1 problém“ („Vlastní kontrola výzkumu našla záznamy, které k sobě nesedí.“).
+- **Co s nálezem jde udělat:** **Otevřít výzkum** otevře výzkum v terminálu; `strom check` vypíše, co a kde.
+- **Hranice:** počítá vždy celý výzkum. Krok je v pořadí výzkumu první.
+- **Platí od:** aplikace 3.33.0 (výzkum 1.38.0)
+
+<!-- zdroj: app:5591f0d7 src/research-health.ts researchHealthRows consistency (found jen !ok nebo errors > 0, wholeTree) · research:1b3685e0 src/core/health.ts checkPart (errors level error, warnings warn), stepsOf check první · strings.ts health.srcConsistencyValue, stepCheck, stepCheckWhy -->
+
+<a id="A5.12.10"></a>
+### A5.12.10 Růst stromu
+
+Ukazuje, co ve výzkumu přibylo za posledních 30 dní. Nikdy není nálezem a nedává krok.
+
+- **Příklad:** „za 30 dní +12 osob, +40 údajů, +9 pramenů“.
+- **Hranice:** počítá vždy celý výzkum.
+- **Ve výzkumu:** `strom health` („Přibylo za 30 dní: …“).
+- **Platí od:** aplikace 3.33.0 (výzkum 1.38.0)
+
+<!-- zdroj: app:5591f0d7 src/research-health.ts researchHealthRows growth (vždy ok, wholeTree) · research:1b3685e0 src/core/health.ts growthOf (days 30) · strings.ts health.srcGrowthValue -->
+
+<a id="A5.13"></a>
+## A5.13 Co dělá která AI kontrola
+
+AI kontroly ([A5.1.6](#A5.1.6)) dělá agent výzkumu. Čte data výzkumu a zapisuje jen nálezy s důkazem; o každém
+rozhoduje člověk ([A5.1.8](#A5.1.8)).
+
+- **Kdo a kdy:** **Spustit kontrolu** dá výzkumu jeden úkol na začátek fronty. Agenta nespustí: úkol udělá příští
+  sezení agenta, spuštěné v terminálu (`strom run`, [R7.1](R7-when-the-agent-works.md#R7.1)) nebo z aplikace přes
+  **Pracovat na frontě…** ([S4.2.3](S4-research-from-the-app.md#S4.2.3)). Práce agenta čerpá předplatné AI
+  ([R7.6](R7-when-the-agent-works.md#R7.6)).
+- **Jak dlouho:** odhad na 100 osob rozsahu je u každé kontroly níže; jedna kontrola zabere aspoň 3–5 min. Odhad
+  sezení dělí horní mez časem sezení (výchozí 60 min, [R7.2](R7-when-the-agent-works.md#R7.2)). Kontroly, které
+  sezení nestihne, dodělá další sezení; prošlé kontroly se neopakují.
+- **Po částech:** agent jde po kontrolách v pořadí G, A, B, C, D, H, I, L, E, F, J, K. Rozsah s víc než 200 osobami
+  prochází po liniích a osobách, nejstarší generace první. S **Jen to, co se změnilo od …** dostane jen záznamy
+  změněné od minulé AI kontroly stejného rozsahu.
+- **Co agent smí:** číst výzkum příkazy `strom` (osoby, rodiny, prameny, vyprávění, místa, domy, `strom find`,
+  `strom edge`, `strom check`). Zapsat smí jen nálezy, prošlé kontroly, souhrn a pořadí kroků.
+- **Co agent nesmí:** v sezení kontroly nic přidat, změnit, odvolat ani sloučit. Co vypadá špatně, je nález, ne
+  oprava. Hodnotu, kterou zapsal nebo potvrdil uživatel nebo která přišla z rodokmenu, jen navrhne (**jen návrh**).
+- **Nález:** jeden problém se záznamy a doslovným důkazem, co je špatně a návrh opravy jednou větou v jazyce výzkumu,
+  odhad 5–15 min. Za celý běh nejvýš 30 nálezů; G a A mají přednost. Odmítnutý nález agent znovu nezapíše.
+- **Výsledek:** **Nálezy AI** zprávy, **Přehled stromu → Kvalita dat**, terminál `strom health show C…` a `strom audit
+  list` ([A5.9.1](#A5.9.1)). Přijatý nález je úkol fronty; opravu pak dělá agent běžnými příkazy, s historií
+  a vratně.
+- **Hlídá kód:** nález jen v sezení úkolu kontroly, jen zadané kontroly, s důkazem; nejvýš 30; odmítnutý ani přijatý
+  nález znovu nevznikne; rozhodnout smí jen člověk.
+- **Jen metodika:** zákaz zapisovat do výzkumu v sezení kontroly, **jen návrh** u hodnot uživatele a rodokmenu, pořadí
+  kontrol a přednost G a A.
+- **Ovládání:** volba **Kontrola stromu** › **AI kontroly** · terminál `strom health --ai`, `strom audit`.
+- **Platí od:** aplikace 3.33.0 (výzkum 1.38.0)
+
+<!-- zdroj: research:1b3685e0 assets/method/audit.md (Rules: Read only, proof, --suggest-only, at most 30, G a A first, one finding one problem, dismissed; Reading the tree) · src/core/audit.ts AUDIT_MAX 30, startRun (task enrich, queueAt next, origin health:C…), addFinding (audit.no-run, audit.type, proof, audit.dismissed, audit.accepted, audit.limit), checked, decide · src/brief/audit.ts PEOPLE_NAMED 200, checkText (gone through, --minutes 5-15, --severity), peopleText (changedSince), dismissed.slice(-100), closing · src/core/health.ts AUDIT_ORDER, AUDIT_CATALOG per100, LEAST [3, 5], estimate (sessions = ceil(hi / run.minutes), DEFAULT_RUN_MINUTES 60) · src/core/live.ts POST /health · assets/lang/cs.json ui.health.ai.queued · app:5591f0d7 strings.ts health.aiNote -->
+
+<a id="A5.13.1"></a>
+### A5.13.1 G · Kde hledat dál
+
+U konců větví a linií, které stojí, navrhne konkrétní pramen pro místo a dobu.
+
+- **Co hledá:** podle jurisdikcí míst, knih výzkumu (`strom recordset list`), lekcí, dřívějších hledání a archivů,
+  které Strom zná, matriku, farnost, archiv, sčítání nebo pozemkovou knihu. Co výzkum neví (pro místo nezná matriku),
+  řekne, a zjistit to je návrh opravy.
+- **Příklad:** „Otec Marie Vlkové: narození kolem 1835 v Lhotě; Lhota patřila k farnosti Dolní Lhota, matrika N
+  1830–1850 je v knihách výzkumu. Návrh: prohledat ji.“
+- **Výchozí:** doporučená; asi 2–4 min na 100 osob.
+- **Ve výzkumu:** konce větví `strom edge` ([A5.12.7](#A5.12.7)); přijatý nález je úkol hledání.
+- **Platí od:** aplikace 3.33.0 (výzkum 1.38.0)
+
+<!-- zdroj: research:1b3685e0 assets/method/audit.md G · src/core/health.ts AUDIT_CATALOG G per100 [2, 4] · app:5591f0d7 src/research-health-ai.ts HEALTH_AI_CATALOG · strings.ts health.aiTypes.G -->
+
+<a id="A5.13.2"></a>
+### A5.13.2 A · Vyprávění a poznámky
+
+Porovná vyprávění a poznámky s údaji.
+
+- **Co hledá:** vyprávění, které nestojí na žádném údaji; vyprávění nebo poznámku, která říká něco jiného než údaje
+  (jiný rok, místo, partner); poznámku, která slibuje, co ve výzkumu není.
+- **Příklad:** vyprávění Jana Horáka říká „narodil se v Lhotě“, údaj narození má Dolní Lhotu.
+- **Výchozí:** doporučená; asi 1–3 min na 100 osob.
+- **Ve výzkumu:** `strom story show P…`; vyprávění drží své prameny ([R3.9](R3-verification-and-citation.md#R3.9)).
+- **Platí od:** aplikace 3.33.0 (výzkum 1.38.0)
+
+<!-- zdroj: research:1b3685e0 assets/method/audit.md A · src/core/health.ts AUDIT_CATALOG A per100 [1, 3] -->
+
+<a id="A5.13.3"></a>
+### A5.13.3 B · Hypotézy a rozpory
+
+Hledá otevřené otázky, které data už rozhodla.
+
+- **Co hledá:** otevřenou hypotézu nebo rozpor, který záznamy už rozhodují (nález jmenuje které); úkol, který čeká,
+  ač jeho cíl je splněný jinde.
+- **Příklad:** hypotéza „Marie Vlková je dcera Josefa Vlka“ je otevřená, ale nový zápis sňatku ho jmenuje jako otce.
+- **Výchozí:** doporučená; asi 1–2 min na 100 osob.
+- **Ve výzkumu:** rozhodnutí ([R6.3](R6-awaiting-action.md#R6.3)), hypotézy ([R10.3](R10-people-and-hypotheses.md#R10.3)),
+  rozpory ([R5](R5-conflicts.md)). Přijatý nález je úkol; hypotézu i pak rozhoduje člověk.
+- **Platí od:** aplikace 3.33.0 (výzkum 1.38.0)
+
+<!-- zdroj: research:1b3685e0 assets/method/audit.md B · src/core/health.ts AUDIT_CATALOG B per100 [1, 2] -->
+
+<a id="A5.13.4"></a>
+### A5.13.4 C · Nedokončený převod
+
+Hledá, co zůstalo napůl po převodu nebo importu.
+
+- **Co hledá:** záznamy převodu nebo importu, které jsou stále označené jako převzaté; soubory vstupů s částmi, které
+  nikdo neprošel; poznámky s čísly záznamů, které neexistují.
+- **Příklad:** v dávce fotek Horákových zůstaly 3 snímky neprojité.
+- **Výchozí:** doporučená; asi 0,5–1,5 min na 100 osob.
+- **Ve výzkumu:** `strom input list`; materiál a dávky ([R11.4](R11-material-from-the-user.md#R11.4)).
+- **Platí od:** aplikace 3.33.0 (výzkum 1.38.0)
+
+<!-- zdroj: research:1b3685e0 assets/method/audit.md C · src/core/health.ts AUDIT_CATALOG C per100 [0.5, 1.5] -->
+
+<a id="A5.13.5"></a>
+### A5.13.5 D · Místa
+
+Hledá místa, která nesedí.
+
+- **Co hledá:** jedno místo zapsané různě; místo zapsané v jiné farnosti nebo panství, než ukazují jeho záznamy.
+- **Příklad:** „Lhota“ a „Lhota u Dolní Lhoty“ u křtů téže rodiny jsou nejspíš jedno místo.
+- **Výchozí:** doporučená; asi 1–2 min na 100 osob.
+- **Ve výzkumu:** `strom place show`; místa výzkumu ([R4](R4-places.md)). Polohy na mapě počítá zabudovaná kontrola
+  **Místa k určení** ([A5.11.6](#A5.11.6)).
+- **Platí od:** aplikace 3.33.0 (výzkum 1.38.0)
+
+<!-- zdroj: research:1b3685e0 assets/method/audit.md D · src/core/health.ts AUDIT_CATALOG D per100 [1, 2] -->
+
+<a id="A5.13.6"></a>
+### A5.13.6 H · Prameny
+
+Prověří, čím jsou údaje doložené.
+
+- **Co hledá:** údaj bez pramene; citaci bez stránky nebo snímku; pramen z jiné farnosti, než je místo jeho události.
+- **Příklad:** úmrtí Jana Horáka v Lhotě cituje matriku jiné farnosti.
+- **Výchozí:** doporučená; asi 1–3 min na 100 osob.
+- **Ve výzkumu:** `strom source show S…`; citace bez stránky a snímku počítá i řádek **Ověření proti originálům**
+  ([A5.12.5](#A5.12.5)), osoby bez pramene kontrola **Úplnost a doklady** ([A5.11.2](#A5.11.2)).
+- **Platí od:** aplikace 3.33.0 (výzkum 1.38.0)
+
+<!-- zdroj: research:1b3685e0 assets/method/audit.md H · src/core/health.ts AUDIT_CATALOG H per100 [1, 3] -->
+
+<a id="A5.13.7"></a>
+### A5.13.7 I · Jména v rodu
+
+Hledá jména a příjmení zapsaná v rodu nejednotně.
+
+- **Co hledá:** varianty jména, ženské tvary, popis místo jména. Každý nález je jen návrh; hodnoty se nemění.
+- **Příklad:** „Horáková“ u jedné sestry a „Horák“ u druhé, z jedné rodiny.
+- **Výchozí:** doporučená; asi 0,5–1,5 min na 100 osob.
+- **Ve výzkumu:** jména osoby ([R10.5](R10-people-and-hypotheses.md#R10.5)); tvary příjmení stromu
+  ([A4.7](A4-surnames-and-families.md#A4.7)).
+- **Platí od:** aplikace 3.33.0 (výzkum 1.38.0)
+
+<!-- zdroj: research:1b3685e0 assets/method/audit.md I (--suggest-only) · src/core/health.ts AUDIT_CATALOG I per100 [0.5, 1.5] · app:5591f0d7 strings.ts health.aiTypes.I -->
+
+<a id="A5.13.8"></a>
+### A5.13.8 L · Domy
+
+Prověří domy výzkumu.
+
+- **Co hledá:** osobu v domě bez pramene; dům bez polohy; obyvatele domu, kteří se v něm překrývají v nemožné době.
+- **Příklad:** Josef Horák bydlí v Lhotě čp. 12 v letech 1850–1870 a žádný pramen to neříká.
+- **Výchozí:** doporučená, jen ve stromu s čísly domů; asi 1–2 min na 100 osob.
+- **Ve výzkumu:** `strom house show`; domy ([S10](S10-houses.md)); kontroly domů v aplikaci [A5.10](#A5.10).
+- **Platí od:** aplikace 3.33.0 (výzkum 1.38.0)
+
+<!-- zdroj: research:1b3685e0 assets/method/audit.md L (i „a house with no position“) · src/core/health.ts AUDIT_CATALOG L per100 [1, 2], houses · app:5591f0d7 src/research-health-ai.ts HEALTH_AI_CATALOG L houses · strings.ts health.aiTypes.L (bez domu bez polohy) -->
+
+<a id="A5.13.9"></a>
+### A5.13.9 E · Možné duplicity
+
+Hledá dvojice osob, které mohou být jedna osoba a které kontrola dat nevidí.
+
+- **Co hledá:** varianty jmen a latinské či německé tvary. Každou dvojici agent porovná `strom person compare`, než
+  zapíše nález.
+- **Příklad:** „Joannes Horak“ a „Jan Horák“ se stejným rokem narození a rodiči.
+- **Výchozí:** **náročné**, nezaškrtne se samo; asi 4–8 min na 100 osob.
+- **Ve výzkumu:** možné duplicity v aplikaci [A5.6](#A5.6); ztotožnění osob [R10](R10-people-and-hypotheses.md).
+- **Platí od:** aplikace 3.33.0 (výzkum 1.38.0)
+
+<!-- zdroj: research:1b3685e0 assets/method/audit.md E · src/core/health.ts AUDIT_CATALOG E heavy, per100 [4, 8] -->
+
+<a id="A5.13.10"></a>
+### A5.13.10 F · Citace proti přepisu
+
+Porovná údaj s přepisem citovaného záznamu.
+
+- **Co hledá:** údaj, jehož citovaný záznam podle přepisu mluví o jiné osobě nebo jiném roce. Se snímkem
+  nesrovnává; to je ověření ([S7](S7-reliability-and-verification.md)).
+- **Příklad:** narození Anny Horákové 1864 cituje zápis, jehož přepis zní na Annu Vlkovou 1846.
+- **Výchozí:** **náročné**, nezaškrtne se samo; asi 4–8 min na 100 osob.
+- **Platí od:** aplikace 3.33.0 (výzkum 1.38.0)
+
+<!-- zdroj: research:1b3685e0 assets/method/audit.md F · src/core/health.ts AUDIT_CATALOG F heavy, per100 [4, 8] -->
+
+<a id="A5.13.11"></a>
+### A5.13.11 J · Rodiny a mezery
+
+Hledá v rodinách, co naznačuje chybějící dítě nebo chybný zápis.
+
+- **Co hledá:** neobvyklou mezeru mezi křty dětí (dítě k dohledání); dva sourozence stejného jména bez úmrtí staršího;
+  sňatek po narození dětí bez legitimace.
+- **Příklad:** mezi křty dětí Jana Horáka a Marie Vlkové je mezera 1858–1866.
+- **Výchozí:** **náročné**, nezaškrtne se samo; asi 3–6 min na 100 osob.
+- **Platí od:** aplikace 3.33.0 (výzkum 1.38.0)
+
+<!-- zdroj: research:1b3685e0 assets/method/audit.md J · src/core/health.ts AUDIT_CATALOG J heavy, per100 [3, 6] -->
+
+<a id="A5.13.12"></a>
+### A5.13.12 K · Životopis a čas
+
+Hledá v textech, co odporuje životu osoby.
+
+- **Co hledá:** jen to, co říkají texty: svědka nebo kmotra zapsaného po jeho úmrtí, bydliště v přepisu proti údajům.
+- **Příklad:** Jan Horák je kmotrem v roce 1885, ale zemřel 1880.
+- **Výchozí:** **náročné**, nezaškrtne se samo; asi 3–6 min na 100 osob.
+- **Platí od:** aplikace 3.33.0 (výzkum 1.38.0)
+
+<!-- zdroj: research:1b3685e0 assets/method/audit.md K · src/core/health.ts AUDIT_CATALOG K heavy, per100 [3, 6] -->

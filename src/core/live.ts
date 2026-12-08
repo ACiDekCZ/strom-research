@@ -14,7 +14,9 @@
 //                          and noted with its time (core/claudedir.ts), only read here, never asked by the bridge; only
 //                          when the agent is Claude and one of them asked; none in an archive or the sample. ?poll=1: the app asking now and then — the bridge's idle time goes on.
 //                          Made once for a state of the research on a thread of its own (core/livestatus.ts) and
-//                          answered from it while the state lasts. ?parts=1 (feature status.parts): without the parts
+//                          answered from it while the state lasts; not made within 13 s with nothing to stand for it
+//                          (the first after the start, who is at work changed): 503 research.busy, Retry-After and
+//                          retry (seconds), the same for /status/<part> and /glance. ?parts=1 (feature status.parts): without the parts
 //                          that weigh (waiting; queue, queueMore, queueCounts; offLine; researches), with parts {name:
 //                          rev} instead — the same rev, the same part. Each of working (who is at work; the event
 //                          working too): the place record (L…) of the book the agent examines, when the research knows
@@ -455,13 +457,16 @@
 //                          the token and an Origin are what any program on this computer may say
 //   POST <token>/device/here      the Strom app here asks to pair ({name?}; its pages alone): {pairId, secret, expiresAt,
 //                          tries} — a window of the system shows a code of six digits (in memory alone); 409 pair.asking
-//                          while one waits, 409 pair.no-window where none can be shown (the link stays); a window
-//                          that ended unshown (Windows: its PowerShell gone without saying it closed) ends the pairing
+//                          while one waits with its window open, 409 pair.no-window where none can be shown (the link
+//                          stays); a window that ended unshown (Windows: its PowerShell gone without saying it closed)
+//                          ends the pairing; one whose window was closed holds its code until asked again: then gone
+//                          (its code refused), a new code in a new window (B079)
 //   POST <token>/device/here/pair {pairId, proof, code, name?}: paired (kind computer, here: true) → its answer sealed
 //                          with K (sealPair); 403 pair.code {left}, 403 device.bad, 410 pair.expired (5 codes wrong),
 //                          409 pair.no-window (its window was never shown)
 //   GET <token>/device/here       the Strom app paired here: {devices: [{id, name, kind, pairedAt, lastSeenAt}], asking,
-//                          noWindow?: true (the last pairing's window was never shown)}
+//                          noWindow?: true (the last pairing's window was never shown), windowClosed?: true (the
+//                          window of the pairing waiting was closed: asking again starts a new one)}
 //   DELETE <token>/device/here/<dv_…>  one unpaired (the app's pages): the list as GET says it; 404 device.unknown
 //   POST <token>/device/x  the app's sealed request ({v,d,t,n,c} as a device's to its gateway; 401 device.unpaired for
 //                          a device of the home network): POST device/conflict/<X> {take, reasoning?},
@@ -1140,7 +1145,8 @@ import { excerptLevel, excerptSizes, INPUT_MARK, LEVELS, turned } from "./excerp
 import { endWork, excerptAnswer, excerptOnThread, fixesOnThread, gedOnThread, gedSizeKnown, gedVariant, storedGed, storeGed, threadsStarted, tidyStoredGeds, widgetOnThread, type GedImages, type GedMade } from "./liveged.ts";
 import { IMAGE_MIME, IMAGE_SHA, imageFile, readImage } from "./liveimages.ts";
 import { markServedWithMedia, treeMediaFile } from "./treemedia.ts";
-import { isStatusPart, splitStatus, stampOne, stampPaths, StatusKeeper, STATUS_PARTS, type LogPeriod, type StatusMade, type StatusPart } from "./livestatus.ts";
+import { isStatusPart, splitStatus, stampOne, stampPaths, StatusBusy, StatusKeeper, STATUS_PARTS, type LogPeriod, type StatusMade, type StatusPart } from "./livestatus.ts";
+import { timed } from "./timing.ts";
 import { archivesFile } from "./terms.ts";
 import { keyFile } from "./seal.ts";
 import { claudeInChromeWatch } from "./browser.ts";
@@ -3858,11 +3864,11 @@ export function status(root: string, env: Env, version?: string, seen?: Readings
       phone: phoneSummaryNow(env),
     };
   }
-  const tree = Tree.open(root, env);
+  const tree = timed("open", () => Tree.open(root, env));
   const settings = new Settings(env, {});
   const newer = knownNewerVersion(settings, env);
-  const intake = lastIntake(root, tree);
-  const last = tip(root);
+  const intake = timed("intake", () => lastIntake(root, tree));
+  const last = timed("head", () => tip(root));
   const all = scopes(tree);
   // an archive, or a research waiting for its agent (none on this computer): nobody works on it — no agent, no
   // directions, nobody at work, nothing waiting for the person, no queue, nothing spent (Milan's decisions,
@@ -3871,16 +3877,16 @@ export function status(root: string, env: Env, version?: string, seen?: Readings
   // one (spec 143 K2.2), nothing of an agent offered: none named, no runs, no way to start one
   const demo = isDemo(tree.config);
   const archive = !demo && actsAsArchive(tree);
-  const order = archive ? undefined : rankedNow(tree, settings, last.head);
+  const order = archive ? undefined : timed("ranked", () => rankedNow(tree, settings, last.head));
   const ranked = order?.ranked ?? [];
   const next = ranked.map((r) => r.task);
-  const atWork = archive ? [] : working(root, tree, all);
+  const atWork = archive ? [] : timed("working", () => working(root, tree, all));
   // where the research is on this computer, and the agent that works on it (an archive: none)
   const agent = archive || demo ? undefined : settings.agent(tree.config).value;
   const where = settings.agentWhere();
   // the runs (spec 126, feature run.lines): their limit, the agents here, the lines' runs and which run takes each task —
   // none in an archive or a research waiting for its agent (runs[] and runsEnded[] are read at each ask: withHandoffs)
-  const runs = archive || demo ? undefined : runsNow(tree, settings, env);
+  const runs = archive || demo ? undefined : timed("runs", () => runsNow(tree, settings, env));
   const takers = runs?.taker;
   // a newer strom on disk than this bridge runs (it starts again with it in a moment): for the app to say so
   const disk = diskVersion(env);
@@ -3911,10 +3917,10 @@ export function status(root: string, env: Env, version?: string, seen?: Readings
     ...(last.at ? { headAt: last.at } : {}),
     // what the last 24 hours added (the app's "last 24 h"; /log gives only the last 500 commits): worked out in the
     // background, its own head said — none until it is ready
-    ...recentOf(root, env, last.head),
+    ...timed("recent", () => recentOf(root, env, last.head)),
     persons: tree.countLive("person"),
     families: tree.count("family"),
-    researches: archive ? [] : directions(tree, all, next, atWork.filter((w) => !w.paused).map((w) => w.research), foundNow(tree, all, last.head), runs),
+    researches: archive ? [] : timed("directions", () => directions(tree, all, next, atWork.filter((w) => !w.paused).map((w) => w.research), foundNow(tree, all, last.head), runs)),
     ...(runs ? { limits: runs.limits, agents: runs.agents } : {}),
     // what the app may do with the lines (directions.*): none in an archive or a research waiting for its agent
     ...(archive ? {} : { caps: capsOf(tree, settings) }),
@@ -3933,7 +3939,7 @@ export function status(root: string, env: Env, version?: string, seen?: Readings
     // (an archive: only a send asked about — the person's data, nothing of an agent)
     // (an archive, a research waiting for its agent: the sends asked about and the conflicts the person decides in the
     // app, as the terminal has them — spec 177 N1)
-    waiting: archive ? archiveWaiting(tree, {
+    waiting: timed("waiting", () => archive ? archiveWaiting(tree, {
       ...(appDecidesHere(settings, version) ? { conflictsApp: true as const } : {}),
       ...(appDecidesHere(settings, version) && appDecidesClaims(settings, version) ? { claimsApp: true as const } : {}),
     }).map((w) => w.item) : waitingFor(tree, {
@@ -3953,9 +3959,9 @@ export function status(root: string, env: Env, version?: string, seen?: Readings
       audit: true,
       // what helps most (feature waiting.gain, spec 105 K4.1): `gain` on an item whose dealing with grows the tree
       gain: true,
-    }).map((w) => w.item),
+    }).map((w) => w.item)),
     live: liveState(env),
-    links: links(env),
+    links: timed("links", () => links(env)),
     ...linkSchemeOf(env),
     // the experiments searched for this tree, and the fingerprint of what GET /history answers (only for a tree that has
     // anything of it, or with the experiment on: an older app reads nothing new)
@@ -3965,12 +3971,12 @@ export function status(root: string, env: Env, version?: string, seen?: Readings
     stories: { history: settings.storyHistory(tree.config) },
     // census records as a source (spec 106, feature census): always there — held 0 while on, in an archive and where
     // the research waits for its agent
-    census: censusStatus(tree, settings),
+    census: timed("census", () => censusStatus(tree, settings)),
     // the research of houses (spec 030, features house, house.auto): always there — on the setting as it holds here, the
     // houses counted by state (held: the tasks the setting off keeps aside), rev the fingerprint of the houses, their
     // tasks, their material and their municipalities' skeletons; auto and estimate once the tree's facts give a house,
     // layers where a map layer covers a municipality of one — an archive: on false, zeros, nothing more
-    houses: housesBridgeStatus(tree, settings, archive),
+    houses: timed("houses", () => housesBridgeStatus(tree, settings, archive)),
     // what the app sends gone through by the agent by itself (spec 130, feature intake.auto): off unless the person
     // turned it on — none in an archive or a research waiting for its agent (nothing is sorted there)
     ...(archive ? {} : { intake: { auto: settings.intakeAuto(tree.config) } }),
@@ -3982,43 +3988,43 @@ export function status(root: string, env: Env, version?: string, seen?: Readings
     ...(archive ? {} : { hypotheses: { decide: settings.hypothesesDecide(tree.config) } }),
     // the facts against their originals (spec 065, feature verify): what waits, what was verified or confirmed — none in
     // an archive or a research waiting for its agent (nobody verifies there)
-    ...(archive ? {} : { verify: verifyCounts(tree) }),
+    ...(archive ? {} : { verify: timed("verify", () => verifyCounts(tree)) }),
     // what became of each source's newest reading again that differs from its transcript (the app's source viewer,
     // core/sourceread.ts readAgainOf): none in an archive or a research waiting for its agent
-    ...(archive ? {} : { readAgain: readAgainAll(tree) }),
-    ...historyOfStatus(tree, settings, last.head, archive),
+    ...(archive ? {} : { readAgain: timed("readAgain", () => readAgainAll(tree)) }),
+    ...timed("history", () => historyOfStatus(tree, settings, last.head, archive)),
     // the fingerprint of what GET /quality answers (the person's "not an error")
-    quality: { rev: qualityRev(tree, last.head) },
+    quality: { rev: timed("quality", () => qualityRev(tree, last.head)) },
     // the tree check (spec 091 V4, feature health): its reports' fingerprint, the newest, a run's place in the queue
-    health: healthStatus(tree, settings, last.head, ranked, archive),
+    health: timed("health", () => healthStatus(tree, settings, last.head, ranked, archive)),
     // the fingerprint of every person's places among the lines (GET /directions/people places): none in an archive
-    ...(archive ? {} : { directions: { rev: directionsRevAt(tree, last.head) } }),
+    ...(archive ? {} : { directions: { rev: timed("directions rev", () => directionsRevAt(tree, last.head)) } }),
     // an archive: nobody works on it — its tasks put aside are no queue, nothing spent (Milan's decision, 2026-10-03)
-    ...(archive ? { queue: [], queueMore: 0 } : queue(tree, ranked, order?.parked ?? [], all, settings.offLine(tree.config), queueHolds(tree, settings, takers ?? (() => undefined)))),
+    ...(archive ? { queue: [], queueMore: 0 } : timed("queue", () => queue(tree, ranked, order?.parked ?? [], all, settings.offLine(tree.config), queueHolds(tree, settings, takers ?? (() => undefined))))),
     // how many tasks of the queue each line and branch has (the labels; the tasks themselves: GET /queue)
     queueCounts: queueCounts(ranked, order?.parked.length ?? 0, order?.rev, takers),
     // the work off the lines of a research of several (spec 038 K7): the tree's choice, the branches, which grow
-    ...(archive ? {} : offLineOf(tree, settings, all, ranked)),
+    ...(archive ? {} : timed("offLine", () => offLineOf(tree, settings, all, ranked))),
     // the books the tasks need (spec 105, feature books): those waited on, those offered to download — none in an
     // archive or a research waiting for its agent
-    ...(archive ? {} : { books: booksStatus(tree, settings) }),
+    ...(archive ? {} : { books: timed("books", () => booksStatus(tree, settings)) }),
     ...(newer ? { update: { version: newer } } : {}),
-    ...(archive ? {} : { spend: spendOf(root, tree) }),
+    ...(archive ? {} : { spend: timed("spend", () => spendOf(root, tree)) }),
     ...(intake ? { lastIntake: intake } : {}),
-    accepts: accepts(tree, settings, env, seen),
+    accepts: timed("accepts", () => accepts(tree, settings, env, seen)),
     // the documents the app asked to be read and the research's own readings: at work, and ended in the last week
-    ...(archive || !seen ? {} : { reads: statusReads(seen, settings.agent(tree.config).value) }),
+    ...(archive || !seen ? {} : { reads: timed("reads", () => statusReads(seen, settings.agent(tree.config).value)) }),
     // the app's sorts of its material queued or at work (live-sort.ts; what one proposed: GET /material/sort/<id>)
-    ...(archive ? {} : { sorts: statusSorts(root, tree.key) }),
+    ...(archive ? {} : { sorts: timed("sorts", () => statusSorts(root, tree.key)) }),
     // the agent's browser for archives only a person's browser goes to (spec 048 K5.3): ready (Claude Code with Claude
     // in Chrome), no extension (its address), or an agent whose browser strom does not keep — and the tree's archives
     // where it would help, with the person's permission "through the browser" or not (none in an archive)
-    ...(archive ? {} : { browser: browserStatus(tree, env, agent, settings.shared()?.value) }),
-    inbox: { trees: inboxTrees(root, env), material: materialWaiting(tree) },
-    sends: recentSends(root, tree),
-    batches: batchStatus(tree),
+    ...(archive ? {} : { browser: timed("browser", () => browserStatus(tree, env, agent, settings.shared()?.value)) }),
+    inbox: timed("inbox", () => ({ trees: inboxTrees(root, env), material: materialWaiting(tree) })),
+    sends: timed("sends", () => recentSends(root, tree)),
+    batches: timed("batches", () => batchStatus(tree)),
     // the phone connection, this computer's (an archive's too: the person sends photos into it)
-    phone: phoneSummaryNow(env),
+    phone: timed("phone", () => phoneSummaryNow(env)),
   };
 }
 
@@ -4069,11 +4075,11 @@ export function statusWatch(root: string, env: Env, made?: Record<string, unknow
  * made of and those always), so a change while it is worked out is seen at the next ask.
  */
 export function statusMade(root: string, env: Env, version: string | undefined, seen: ReadingsSeen | undefined, key: string, at: number, watched: { paths: string[] }): StatusMade {
-  const before = new Map([...watched.paths, ...statusWatch(root, env)].map((p) => [p, stampOne(p)]));
+  const before = timed("watch", () => new Map([...watched.paths, ...statusWatch(root, env)].map((p) => [p, stampOne(p)])));
   const made = status(root, env, version, seen);
-  const paths = statusWatch(root, env, made);
+  const paths = timed("watch", () => statusWatch(root, env, made));
   watched.paths = paths;
-  return splitStatus(made, key, at, { paths, stamp: stampPaths(paths, before) });
+  return timed("split", () => splitStatus(made, key, at, { paths, stamp: stampPaths(paths, before) }));
 }
 
 /**
@@ -4343,8 +4349,9 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       log?.head === h
         ? Promise.resolve(log.text)
         : keeper.log(h).then((text) => {
-            log = { head: h, text };
-            return text;
+            // (asked with nobody to leave: always worked out)
+            log = { head: h, text: text! };
+            return text!;
           }),
   );
   // what git said of each commit, kept: a new commit costs only itself (/log, the changes heard)
@@ -4352,6 +4359,12 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
 
   /** A request that failed: said to the app, written into the log — the bridge goes on. */
   const failed = (req: http.IncomingMessage, res: http.ServerResponse, e: unknown) => {
+    // /status not made in time (core/livestatus.ts, said in the log once by the keeper): busy, asked again in a while —
+    // the app takes it as busy, never as a research that does not answer
+    if (e instanceof StatusBusy) {
+      if (!res.headersSent && !req.destroyed) res.writeHead(503, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "Retry-After": String(e.retry) }).end(JSON.stringify({ ...refusal(e.message, "research.busy"), retry: e.retry }));
+      return;
+    }
     noteLive(root, `${req.method} ${masked(req.url)} failed: ${errorText(e)}`);
     try {
       // an answer begun (the events) is only ended
@@ -5769,7 +5782,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         const asked = logPeriodAsked(new URLSearchParams((req.url ?? "").split("?")[1] ?? ""));
         if ("error" in asked) res.writeHead(400, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(JSON.stringify(asked));
         // a period (feature log.since): worked out for each ask, on the thread
-        else if (asked.period) keeper.log(h, asked.period).then(answer, (e) => failed(req, res, e));
+        // a period nobody waits for any more (the app's patience over, its connection closed) never worked out
+        else if (asked.period) keeper.log(h, asked.period, () => req.destroyed || req.socket.destroyed).then((text) => text !== undefined && answer(text), (e) => failed(req, res, e));
         else if (log?.head === h) answer(log.text);
         else logs.ask(h).then(answer, (e) => failed(req, res, e));
       } else if (what === "tree.ged" || what === "images.ged") {
@@ -5788,7 +5802,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         giveImage(req, res, decoded(sub).toLowerCase()).catch((e) => failed(req, res, e));
       } else if (what === "events") {
         statusVersion = version;
-        keeper.get(version).then(
+        // its hello waited for whatever it takes (nothing to say meanwhile; the stream has no patience of its own)
+        keeper.get(version, { patient: true }).then(
           (made) => {
             if (req.destroyed) return;
             res.writeHead(200, { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-store", Connection: "keep-alive" });

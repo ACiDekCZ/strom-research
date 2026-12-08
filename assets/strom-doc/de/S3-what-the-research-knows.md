@@ -159,6 +159,15 @@ Quellenbetrachter öffnen. Was ein Widerspruch ist, wo er zu sehen ist und wie e
 - **Ab App 3.22.0:** ein durch eine Änderung in der App entstandener Widerspruch trägt den Text „Eine Änderung in
   der App weicht hier von der Forschung ab; entschieden wird in der Forschung.“ (bisher immer „Hier widersprechen
   sich die Quellen; entschieden wird in der Forschung.“).
+- **Ab App 3.37.0 (Forschung 1.42.0):** ein Widerspruch aus einer Änderung wird im Abschnitt direkt entschieden: die
+  Wahl einer Seite, eine freiwillige **Begründung** und **Senden** ([R5.6.3](R5-conflicts.md#R5.6.3)), auch bei den
+  Eltern eines Kindes und einer gelöschten Person ([R5.6.1](R5-conflicts.md#R5.6.1)). Eine nicht gekoppelte App
+  bietet **Koppeln und senden** an ([R5.6.2](R5-conflicts.md#R5.6.2)).
+- **Ab App 3.37.0 (Forschung 1.42.0):** ein Widerspruch zwischen Quellen wird im Abschnitt ebenfalls entschieden:
+  eine Angabe oder **Anderer Schluss**, eine verpflichtende **Begründung** und **Senden**; die übrigen Widersprüche
+  zwischen Quellen haben **Entscheiden** ([R5.6.6](R5-conflicts.md#R5.6.6)). Ein entschiedener Widerspruch mit
+  Begründung hat unter der Zeile „entschieden: …“ den Tag, den Ort der Entscheidung und die Begründung
+  ([R5.6.7](R5-conflicts.md#R5.6.7)).
 
 <!-- zdroj: app:src/ui/person-research-ui.ts showPersonResearchDialog (Rozpory), activeResearchNoAgent · research:src/gedcom/export.ts:760-805 · HEAD person-research-ui.ts conflictFromEdit, strings.ts conflict.editOnly · HEAD research-decide.ts conflictFromEdit -->
 
@@ -314,7 +323,15 @@ Die Karte einer Hypothese in **Was die Forschung weiß** lässt die Hypothese en
   und manche noch nicht. Bei der Suche in **Wartet auf Bearbeitung** oder **Was die Forschung weiß** heißt es
   **Gefundene mit Vorschlag auswählen (n)** und betrifft nur die Gefundenen
   ([S4.4.2](S4-research-from-the-app.md#S4.4.2), [S3.7.1](#S3.7.1)).
+- **Ab App 3.37.0 (Forschung 1.42.0):** eine gekoppelte App ([R5.6.2](R5-conflicts.md#R5.6.2)) öffnet das Terminal
+  nicht. Die Wahl (**Vorschlag des Agenten annehmen: …**, eine Version, **Keine Version trifft zu**, **Offen
+  lassen**) wird getroffen, eine freiwillige **Begründung** hinzugefügt, und **Senden** schreibt sie sofort; das
+  Ergebnis und was sofort im Stammbaum ist, sagt die Karte ([R10.3.3](R10-people-and-hypotheses.md#R10.3.3)).
+  Entscheiden geht auch auf einem gekoppelten Gerät. In **Wartet auf Bearbeitung** lassen sich mehrere Hypothesen
+  auswählen und ihre Vorschläge annehmen oder sie offen lassen, mit einer einzigen Wahl
+  ([R5.6.4](R5-conflicts.md#R5.6.4)). Eine nicht gekoppelte App bietet **Koppeln und senden** an.
 
+<!-- zdroj 3.37.0: app:3fdffb63, 59c1a428, 6f4029cf src/ui/hypothesis-decide-ui.ts · src/ui/decide-bulk-ui.ts · strings.ts research.hypoAcceptRow, conflict.send, reasonLabel, pairSend · CHANGELOG.cs.md 3.37.0 -->
 <!-- zdroj: app:src/research-hypothesis-pick.ts hypothesisPickable (pick | old | remote | readonly | merge; HYPOTHESIS_DECIDE_LINK_FEATURE), HYPOTHESIS_BIG_JOIN = 50, hypothesisLinkUrl, hypothesesAcceptUrl, hypothesisChoiceStays, hypothesisCannotReopen · src/ui/person-research-ui.ts (verze s Vybrat, Pro/Proti, Zdroje, návrh, Žádná verze neplatí, Nechat otevřenou, Změnit, Zrušit změnu, Vrátit na otevřenou, nejde vrátit → Rozhodnout ve výzkumu, hypoRemote, hypoMerge) · src/ui/hypothesis-wait-ui.ts, src/research-hypothesis-wait.ts (čekání, 10 min, Otevřít znovu, Zrušit čekání; Načíst / Později se zálohou) · src/ui/hypothesis-waiting-ui.ts (Co čeká: Rozhodnout, Přijmout návrh, Nechat otevřenou, Vybrat, Víc ›, Vybrat vše s návrhem, Přijmout návrhy (n), ≤ 50, Tady rozhoduje jen výzkum.) · src/ui/research-edge-ui.ts (bublina kraje, Vybrat) · strings.ts research.hypoPick, hypoPickAria, hypoNone, hypoLeave, hypoProposal, hypoAccept, hypoAcceptNone, hypoFor, hypoAgainst, hypoSources, hypoWait, hypoWaitAsk, hypoWaitLong, hypoWaitLongText, hypoWaitAgain, hypoWaitStop, hypoChangeReason, hypoDecidedToast, hypoElsewhere, hypoByApp, hypoLoadLater, hypoLoad, hypoChangeHere, hypoChangeCancel, hypoHoldsSince, hypoBefore, hypoReopen, hypoReopenLoss, hypoReopenNone, hypoCannotReopenWork, hypoStaysNote, hypoBig, hypoInTreeNote, hypoKeepsTree, hypoMerge, hypoRemote, hypoAcceptMany, hypoSelectAll, hypoOnlyResearch, hypoAcceptMax, hypoSelected, decide · commity b6cd39f2, 92383f57, 4ed3251a, 8d7f1597, 364df0cd · spec 074 · K1.6 (verze bez vazby): app 91b16655 research-hypothesis-pick.ts hypothesisVariantLinksNobody, hypothesisChoiceKeepsTree (otevřená, zrušená, dřív zvolená verze také bez vazby, _STAYS) · src/research-hypotheses.ts (čekací text + hypoKeepsTree) · src/research-hypothesis-waiting.ts plan.keepsTree, versions[].keepsTree · src/ui/hypothesis-waiting-ui.ts hwr-keeps, hwr-version-note · src/ui/hypothesis-wait-ui.ts researchHypothesisUnlinkOthers (ne u verze bez vazby) · research c769f2eb export.ts (rozhodnuté/zrušené pickableInApp s hypothesisPick) · karta: app 7a222325 src/research-hypothesis-card.ts variantNote (noLink jen když hypothesisChoiceKeepsTree → hypoKeepsTree; hypoNoLinkNote zrušen) · CHANGELOG.cs.md 3.27.0 · 3.28.0: app:cd0030b0 src/ui/hypothesis-waiting-ui.ts hypothesisAcceptHeadEl (input checkbox, indeterminate, aria-checked mixed; all → odznačí; null bez návrhu nebo acceptSelectionFull a ne vše) · src/section-search-filter.ts bulkBoxState · strings.ts research.hypoSelectAll, live.bulkSelectFound · spec 083 K2.2, D3 v ZADANI_UIX_hledani-v-prehledu -->
 
 <a id="S3.6"></a>

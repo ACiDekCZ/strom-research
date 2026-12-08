@@ -524,7 +524,7 @@ przeglądarką archiwum przybliżoną albo w pełnej rozdzielczości.
   Człowieka pyta tylko wtedy, gdy tego nie rozpozna, nigdy przez oczekiwanie zadania. Brief wymienia takie pliki przy
   księdze. Zadanie, które na nie czeka (rodzaj **inne**), można zwrócić agentowi
   ([R6.7.3](R6-awaiting-action.md#R6.7.3)).
-- **Od badań 1.40.0 (wpis ostrzej):**
+- **Od badania 1.40.0 (wpis ostrzej):**
   - `strom media save … --crop x,y,w,h` zapisuje tylko wpis: przeglądarka agenta przybliża przeglądarkę archiwum na to
     miejsce i zapisuje je tak ostro, jak ma je archiwum (najwyżej 2 400 px na dłuższym boku). Od razu zostaje
     zarejestrowane jako część skanu; nic nie jest odkładane ani potwierdzane. Miejsce podaje się w ułamkach
@@ -927,7 +927,7 @@ Kroki przy zadaniu, które czeka na skany archiwum, do którego agentowi nie wol
 ## R9.10 Przykłady
 
 Poziomy i ograniczenia pochodzą z listy archiwów badania 1.27.0, DigiArchiv SOA Třeboň z badania 1.28.0, BLHA
-z badania 1.35.0. Rodzina Horáków jest zmyślona.
+z badania 1.35.0, APERTUS i Arcinsys Niedersachsen z badania 1.42.0. Rodzina Horáków jest zmyślona.
 
 <a id="R9.10.1"></a>
 ### R9.10.1 Moravský zemský archiv (Acta Publica)
@@ -1044,6 +1044,44 @@ z badania 1.35.0. Rodzina Horáków jest zmyślona.
 - **Obowiązuje od:** badanie 1.35.0
 
 <!-- zdroj: research:465c54ea assets/archives.json blha-recherche.brandenburg.de (restricted, browserOnly, terms robots.txt, quoteFrom reply, replied 2026-11-18, robots Disallow / zrušeno odpovědí pro jednotlivé snímky, nejvýš 2 požadavky, imagesFrom blha-digi.brandenburg.de, scope: nikdy prohledávání databáze ani celá kniha, adresa prohlížeče snímek nejmenuje, citace „BLHA, Rep. 5KB Nr. <n>“; bez wholeBook), blha-digi.brandenburg.de (restricted, IIIF, po jednom), blha.brandenburg.de (unknown, pace 10 s) · src/core/net.ts HUMAN_PACE 10 s · src/commands/archives.ts paceFor · src/core/terms.ts allows (browserOnly + restricted) · src/core/books.ts downloadOf (bez údaje range) · CHANGELOG.cs.md 1.35.0 (BLHA podle odpovědi z 18. 11. 2026) · commit d013df1c -->
+
+<a id="R9.10.8"></a>
+### R9.10.8 APERTUS (Landesarchivverwaltung Rheinland-Pfalz)
+
+- Archiwum: dozwolone. Dotyczy ksiąg stanu cywilnego i skorowidzów imiennych, które archiwum udostępniło online
+  (księgi starsze niż 130 lat), na apertus.rlp.de.
+- Archiwum odpowiedziało 7.12.2026 (dosłowny cytat jest w liście): skany w APERTUS może otwierać każdy, zalecane jest
+  umiarkowane tempo; zapisać je na własnym komputerze i dać je przeczytać asystentowi AI wolno. Liczby tempa archiwum
+  nie podało, obowiązuje więc powolne domyślne tempo stromu, skan po skanie. Opublikować skany źródeł młodszych niż
+  150 lat można tylko za zgodą archiwum.
+- Zadanie: urodzenie Josefa Horáka w nadreńskiej księdze stanu cywilnego. Program pobierający pobiera potrzebne skany
+  w tempie archiwum, bez zgody; bez programu pobierającego agent go buduje ([R8.2](R8-reading-scans.md#R8.2)).
+- Księga: warunki pozwalają pobrać całą księgę ([R6.8.1](R6-awaiting-action.md#R6.8.1)).
+- Cytat: APERTUS ma trwały odnośnik tylko przy rekordzie, nigdy przy skanie. Każdy cytat skanu podaje więc trwały
+  odnośnik rekordu (`https://apertus.rlp.de/index.php?PLINK=1&ID=…`) i nazwę pliku skanu (`PStA_…`), tak jak podaje
+  odpowiedź archiwum.
+- **Obowiązuje od:** badanie 1.42.0 (odpowiedź archiwum)
+
+<!-- zdroj: research:3cca355f assets/archives.json apertus.rlp.de (allowed, quoteFrom reply, replied 2026-12-07, robots none (404), scope: matriky a rejstříky online (starší 130 let), po jednom mírným tempem (bez čísla: pomalé výchozí), uložení a čtení AI asistentem dovoleno, zveřejnění snímků mladších 150 let se souhlasem archivu, citace permalink záznamu + název souboru PStA_…; wholeBook allowed from terms) · CHANGELOG.cs.md 1.42.0 -->
+
+<a id="R9.10.9"></a>
+### R9.10.9 Arcinsys Niedersachsen und Bremen
+
+- Archiwum: poziom nieznany, czyli jak ograniczone ([R8.2](R8-reading-scans.md#R8.2)). Dotyczy pomocy archiwalnych
+  archiwów Dolnej Saksonii i Bremy oraz części ich materiałów zdigitalizowanych (bremeńskie księgi stanu cywilnego
+  1811–1875 i od 1874/76, tablice genealogiczne, rejestry paszportowe), po jednym rekordzie i skanie, w powolnym
+  domyślnym tempie stromu.
+- Niedersächsisches Landesarchiv odpowiedziało 1.12.2026 (dosłowny cytat jest w liście): jego materiały
+  zdigitalizowane są z reguły na licencji Public Domain Mark 1.0, można je bezpłatnie pobierać, dalej wykorzystywać
+  i przekazywać; katalog jest na licencji CC0 1.0. Licencja podana przy skanie (prawo autorskie lub inne) ma
+  pierwszeństwo. Ani tempa, ani automatycznego otwierania odpowiedź nie wspomina.
+- Odpowiedź dotyczy tylko Niedersächsisches Landesarchiv, nie skanów Staatsarchiv Bremen w tym samym Arcinsys; ich
+  licencja jest podana przy każdym skanie.
+- Cytat: zawsze sygnatura archiwalna (Archivsignatur), w internecie odnośnik z **Verlinken** przy opisie rekordu (dla
+  zarejestrowanych użytkowników Arcinsys).
+- **Obowiązuje od:** badanie 1.42.0 (odpowiedź archiwum)
+
+<!-- zdroj: research:3cca355f assets/archives.json arcinsys.niedersachsen.de (level unknown, quoteFrom reply, replied 2026-12-01, robots Sitemap only, scope: pomůcky a část digitalizátů Dolního Saska a Brém, po jednom, pomalé výchozí tempo; odpověď bez tempa a automatického otevírání; katalog CC0 1.0, snímky zpravidla Public Domain Mark 1.0, licence u snímku má přednost; citace signaturou, na internetu odkaz „Verlinken“; jen NLA, ne Staatsarchiv Bremen) · CHANGELOG.cs.md 1.42.0 -->
 
 <a id="R9.12"></a>
 ## R9.12 Spisy ludności jako źródło

@@ -645,7 +645,7 @@ In Claude Code with the Claude in Chrome extension, strom saves a run of images 
 in batches. The agent opens the first image's page once and repeats one short call. strom loads the page of each next
 image inside the archive's tab at the time it reserved for it ahead, and saves what the archive's image viewer shows.
 
-- **Guarded by code:**
+- **Enforced by the code:**
   - one call takes up to 120 images in Claude Code, else at most 10; the command refuses more. Batches, or one image
     at a time, strom decides, not the agent;
   - a book's first image in a session goes alone as a trial, until a saved image of that book came from the archive
@@ -925,7 +925,8 @@ The steps for a task that waits for images of an archive where the agent may not
 ## R9.10 Examples
 
 The levels and limits are from the list of archives of the research 1.27.0, DigiArchiv SOA Třeboň from the research
-1.28.0, BLHA from the research 1.35.0. The Horák family is made up.
+1.28.0, BLHA from the research 1.35.0, APERTUS and Arcinsys Niedersachsen from the research 1.42.0. The Horák family
+is made up.
 
 <a id="R9.10.1"></a>
 ### R9.10.1 Moravský zemský archiv (Acta Publica)
@@ -1046,6 +1047,43 @@ The levels and limits are from the list of archives of the research 1.27.0, Digi
 - **Since:** research 1.35.0
 
 <!-- zdroj: research:465c54ea assets/archives.json blha-recherche.brandenburg.de (restricted, browserOnly, terms robots.txt, quoteFrom reply, replied 2026-11-18, robots Disallow / zrušeno odpovědí pro jednotlivé snímky, nejvýš 2 požadavky, imagesFrom blha-digi.brandenburg.de, scope: nikdy prohledávání databáze ani celá kniha, adresa prohlížeče snímek nejmenuje, citace „BLHA, Rep. 5KB Nr. <n>“; bez wholeBook), blha-digi.brandenburg.de (restricted, IIIF, po jednom), blha.brandenburg.de (unknown, pace 10 s) · src/core/net.ts HUMAN_PACE 10 s · src/commands/archives.ts paceFor · src/core/terms.ts allows (browserOnly + restricted) · src/core/books.ts downloadOf (bez údaje range) · CHANGELOG.cs.md 1.35.0 (BLHA podle odpovědi z 18. 11. 2026) · commit d013df1c -->
+
+<a id="R9.10.8"></a>
+### R9.10.8 APERTUS (Landesarchivverwaltung Rheinland-Pfalz)
+
+- Archive: allowed. It concerns the civil registers and name indexes the archive has put online (registers older than
+  130 years), at apertus.rlp.de.
+- The archive replied on 7 December 2026 (the verbatim quote is in the list): anyone may open the images in APERTUS,
+  a moderate pace is recommended; saving them on one's own computer and letting the AI assistant read them is
+  allowed. The archive gave no number for the pace, so strom's slow default pace applies, image by image. Images of
+  sources younger than 150 years may be published only with the archive's consent.
+- Task: the birth of Josef Horák in a Rhineland civil register. The downloader downloads the images needed at the
+  archive's pace, without permission; without a downloader the agent builds one ([R8.2](R8-reading-scans.md#R8.2)).
+- Book: the terms allow downloading the whole book ([R6.8.1](R6-awaiting-action.md#R6.8.1)).
+- Citation: APERTUS has a permanent link only for a record, never for an image. Every citation of an image therefore
+  gives the record's permanent link (`https://apertus.rlp.de/index.php?PLINK=1&ID=…`) and the image's file name
+  (`PStA_…`), as the archive's reply states.
+- **Since:** research 1.42.0 (the archive's reply)
+
+<!-- zdroj: research:3cca355f assets/archives.json apertus.rlp.de (allowed, quoteFrom reply, replied 2026-12-07, robots none (404), scope: matriky a rejstříky online (starší 130 let), po jednom mírným tempem (bez čísla: pomalé výchozí), uložení a čtení AI asistentem dovoleno, zveřejnění snímků mladších 150 let se souhlasem archivu, citace permalink záznamu + název souboru PStA_…; wholeBook allowed from terms) · CHANGELOG.cs.md 1.42.0 -->
+
+<a id="R9.10.9"></a>
+### R9.10.9 Arcinsys Niedersachsen und Bremen
+
+- Archive: level unknown, so as restricted ([R8.2](R8-reading-scans.md#R8.2)). It concerns the finding aids of the
+  archives of Lower Saxony and Bremen and part of their digitised material (Bremen civil registers 1811–1875 and from
+  1874/76, genealogical tables, passport registers), one record and image at a time, at strom's slow default pace.
+- The Niedersächsisches Landesarchiv replied on 1 December 2026 (the verbatim quote is in the list): its digitised
+  material is as a rule under the Public Domain Mark 1.0 licence and may be downloaded free of charge, used further
+  and passed on; the catalogue is under CC0 1.0. A licence stated at an image (copyright or another right) takes
+  precedence. The reply mentions neither the pace nor automatic opening.
+- The reply applies only to the Niedersächsisches Landesarchiv, not to images of the Staatsarchiv Bremen in the same
+  Arcinsys; their licence is stated at each image.
+- Citation: always the archival reference (Archivsignatur), on the internet the link from **Verlinken** at the
+  record's description (for registered users of Arcinsys).
+- **Since:** research 1.42.0 (the archive's reply)
+
+<!-- zdroj: research:3cca355f assets/archives.json arcinsys.niedersachsen.de (level unknown, quoteFrom reply, replied 2026-12-01, robots Sitemap only, scope: pomůcky a část digitalizátů Dolního Saska a Brém, po jednom, pomalé výchozí tempo; odpověď bez tempa a automatického otevírání; katalog CC0 1.0, snímky zpravidla Public Domain Mark 1.0, licence u snímku má přednost; citace signaturou, na internetu odkaz „Verlinken“; jen NLA, ne Staatsarchiv Bremen) · CHANGELOG.cs.md 1.42.0 -->
 
 <a id="R9.12"></a>
 ## R9.12 Census records as a source

@@ -59,6 +59,7 @@ Každé téma vypíše všechny hodnoty, které někdo v rozsahu má, ne jen nej
 | | **Věk dožití**, **Věk při prvním sňatku**, **Věk při prvním dítěti** | osoby, po pětiletých skupinách | – |
 | | **Počet dětí na pár** | páry | – |
 | Čas | **Narození v čase** | osoby | **Seskupit** (**Po desetiletích** / **Po měsících**) |
+| Strom | **Doložení údajů** (od aplikace 3.37.0, [A13.7](#A13.7)) | údaje | **Údaj** (**Všechny**, **Jméno**, **Narození**, **Úmrtí**, **Sňatek**) |
 
 - **Hlídá kód:**
   - počítají se jen skutečné osoby, nikdy zástupné osoby, ani jako partneři nebo děti páru;
@@ -144,6 +145,8 @@ Klik na řádek tabulky („Ukázat 14 osob v Tabulce“) otevře Tabulku ([A6.7
   Při každém režimu kromě **Plných dat** počítá rozsah bez chráněných žijících a osobu rozsahu jmenuje podle režimu.
   Když rozsah žijící má, je pod popisem řádek „Žijící osoby nezapočteny: 3 · Iniciály + rok narození · výchozí
   z Nastavení“. Okno Statistik dál počítá všechny ([S11.4](S11-protecting-living-people.md#S11.4)).
+- **Od aplikace 3.37.0:** CSV tématu **Doložení údajů** má v prvním sloupci úroveň slovy („Potvrzeno – potvrdil
+  člověk“) a počet údajů tématu ([A13.7](#A13.7)).
 
 <!-- zdroj: 3.36.0: app:d484e066 src/ui/tree-stats-ui.ts exportTreeStatsCsv (SettingsManager.getOutputPrivacy, statsExport, note livingLeftOut, scopeDescText out.names) · strings.ts treeStats.export.livingLeftOut, privacy.originSettings · 64a62a22 OUTPUT_STEPS statsCsv (names) · dirigent:spec/151 C8, spec/166 K1.5 -->
 <!-- zdroj: app:f9722722 src/ui/tree-stats-ui.ts exportTreeStatsCsv, src/tree-stats.ts statsCsv (BOM, středník, Neuvedeno jen bez hledání, Celkem) · src/ui/tree-stats-ui.ts export (popisný řádek desc, hlavička head, none, total, toast) · strings.ts treeStats.export.btn, what, waiting, nothing, head, none, total, desc, search, toast, phone.exportAria -->
@@ -180,3 +183,31 @@ Téma **Domy** (skupina **Místa**, „Kdo žil ve kterém domě“) spočítá,
 - **Platí od:** aplikace 3.33.0
 
 <!-- zdroj: app:597a5e13 src/tree-stats.ts houseRows (group house|town, summary houses/withHistory/towns, order period.from, rank, town: osoba jednou, houses), isValueTopic (houses po domech podle hodnoty), STATS_GROUPS places …houses (bez domů vynechané) · src/ui/tree-stats-ui.ts houseStatsSentencesHtml (ds-sum2, odkaz jen r.active), houseRowTargetHtml (Dům ›, Domy obce ›, tabindex -1), housePeriodText, openTreeStatsHouse (openHouse / showTownHouses s návratem OVERLAY_ID), klávesy → ← ↑ ↓ Enter, CSV head + extra Období / Domy · app:e80dd3bc houseRowLabelHtml (obec zkrácená, číslo vidět; dřív uříznuté při 1440 px) · app:6919edc8 (telefon: odkaz v textu) · app:9398ed69 src/ui/tree-overview.ts overviewHouses, overviewHousesLineHtml (houses, houses-history → onlyHistory, house), openHousesFromOverview (strom napřed otevřít), treeOverviewStatsLink topic houses · src/ui/houses-ui.ts showHousesWindow onlyHistory · strings.ts treeStats.topics.houses, desc.houses, opt.group, byHouse, byTown, note.houses, note.housesTowns, houseKey, empty.houses; houses.integration.statsSummary, statsTownSummary, statsLongest, statsMarriedIn, statsByHouse, statsByTown, statsTownHouses, colPeriod, townHouses, searchHouse; treeOverview.housesTitle, housesCount, housesHistory, housesLongest; houses.onlyHistory · CHANGELOG.cs.md 3.33.0 „Domy v celém stromu“ · dirigent:spec/145 T9 -->
+
+<a id="A13.7"></a>
+## A13.7 Doložení údajů
+
+Téma **Doložení údajů** ve skupině **Strom** spočítá, kdo stojí za údaji osob v rozsahu: stejné úrovně a značky
+jako u údajů v kartě osoby, na stránce osoby a ve výstupech ([S7.11](S7-reliability-and-verification.md#S7.11)).
+
+- **Údaj:** **Všechny** (krátce **Vše**; jméno, narození, úmrtí a jejich události, ne pohlaví; sňatek,
+  rozvod a události páru, každý pár jednou), nebo jen **Jméno**, **Narození**, **Úmrtí**, **Sňatek**; u každé volby
+  počet údajů. Počítá se údaj s hodnotou; zástupné osoby ne.
+- **Nad tabulkou** věta „Ze 120 údajů má pramen 84 (70 %), 12 potvrdil člověk.“ „Má pramen“ znamená, že údaj
+  cituje pramen stromu.
+- **Řádky** jsou úrovně se značkou a slovy legendy („potvrdil člověk“, „doloženo AI ze záznamu, dva čtenáři
+  shodně“, …), sloupec **Kdo za údajem stojí**. Řádek „bez značky“ je slabší a poslední. Klik na řádek ukáže osoby
+  té úrovně v Tabulce ([A13.4](#A13.4)).
+- **Pod tabulkou** „Celkem 120 údajů · 45 osob · 2 otevřené rozpory“ a poznámka: „Úrovně a značky jsou stejné jako
+  u údajů v kartě osoby, na stránce osoby a ve výstupech. Údaj: jméno, narození, křest, úmrtí, pohřeb, sňatek,
+  rozvod, událost, povolání. Rozpor není úroveň; počítá se zvlášť.“
+- **Žijící:** téma vynechá žijící, které výstupy chrání podle **Nastavení** ([S11.3](S11-protecting-living-people.md#S11.3)),
+  i jejich páry; poznámka pak řekne „Žijící osoby nezapočteny: 3 · Iniciály + rok narození (jako ve výstupech)“.
+  S **Plnými daty** počítá všechny. Okno, CSV ([A13.5](#A13.5)) i tabulka v knize
+  ([S7.11.1](S7-reliability-and-verification.md#S7.11.1)) dávají stejná čísla.
+- **Telefon:** řádek má jen značku, volba **Údaj** je bez počtů.
+- **Hranice:** téma nemá hledání ani řazení. Strom bez údaje s hodnotou: „Nikdo ve stromu nemá údaj s hodnotou.“
+- **Ovládání:** okno **Statistiky** → skupina **Strom** → **Doložení údajů**; volba **Údaj** nad tabulkou.
+- **Platí od:** aplikace 3.37.0
+
+<!-- zdroj: app:e0d1cf56 src/tree-stats.ts STATS_GROUPS tree: reliability, reliabilityFactCounts, src/ui/tree-stats-ui.ts (rel: fact, sum, total, note; tools hidden; řádek do Tabulky; telefon jen pilulka) · app:464ff0e5 reliabilityScope (chránění podle Nastavení › výstupy, protectedLeft, rel.living), okno = CSV = kniha · src/reliability.ts reliabilityCounts · src/ui/fact-status.ts factMarkWords (CSV) · strings.ts treeStats.groups.tree, topics.reliability, rel.*, empty.reliability · dirigent:spec/167 §6 -->

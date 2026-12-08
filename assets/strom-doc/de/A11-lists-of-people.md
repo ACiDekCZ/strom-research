@@ -680,6 +680,10 @@ Tabelle (CSV).
 - Die Namen der Listen bleiben im Export auch mit Schutz lebender Personen.
 - **Grenzen:** GEDCOM trägt keine Listen, auch nicht beim ganzen Stammbaum. Die exportierte HTML-Seite zeigt Listen
   nur an und öffnet sie in der Tabelle.
+- **Ab App 3.37.0:** der GEDCOM-Export **Zum Teilen mit anderen** mit der Stufe **Alle Angaben** und dem ganzen
+  Stammbaum trägt die Listen ganz; eine zurück in Strom geladene Datei bringt sie zurück. Der Export einer Liste oder
+  eines Teils des Stammbaums, ein Export mit Schutz lebender Personen und **Zurück zu {program}** tragen sie weiterhin
+  nicht ([S6.6](S6-tree-from-another-program.md#S6.6)).
 - **Gilt seit:** App 3.30.0
 
 <!-- zdroj: app:src/ui/import-export.ts exportableLists (jen s osobami, podle jména), scope 'list' (neplatný seznam → tree), exportScopeList, exportPersonListJSON (exportFocusedJSON), GEDCOM podstrom (:389), option.disabled scopeWholeOnly · src/subtree.ts:153 subsetForSubtree · src/person-lists-data.ts subsetForSubtree (pevný zúžit, prázdný ven, automatický celý) · src/ui/table-view/table-ui.ts:3215 exportPersonListCsv (leadColumnsOf: # a Hotovo, shownColumns persons, tableCsvFileName) · src/ui/person-list-hooks.ts exportRows (jen seznam s osobami) · strings.ts exportMenu.scopeLabel, scopeList, listPick, backupListDesc, gedcomListDesc, scopeWholeOnly, scopeView, lists.menu.export, export.ged, export.csv · app:33fa6cd4 · dirigent:MILAN.md 35 (4) jména seznamů v exportu zůstávají · 3.33.0: app:bda4fd2c src/ui/table-view/table-ui.ts exportPersonListCsv (panel, Nastavení), strings.ts table.exportListTitle -->
@@ -697,6 +701,10 @@ und jede ihrer Änderungen ist ein Schritt **Rückgängig**.
   nur, wenn beide entfernt waren. Ab App 3.32.0 übernimmt die behaltene Person auch die Verweise eigener Regeln.
 - **Ein Stammbaum aus der Forschung** behält Listen und Angaben „hinzugefügt“ beim Laden einer neuen Version aus der
   Forschung, ab App 3.32.0 auch eigene Regeln, die Herkunft der Listen und die Änderungszeit der Personen.
+- **Ab App 3.37.0 (Forschung 1.42.0)** gehen Listen mit dem Senden in die Forschung, und die Forschung gibt sie in
+  jeder weiteren Version des Stammbaums zurück, deshalb hat sie auch ein Gerät
+  ([S2.2.4](S2-edits-from-the-app.md#S2.2.4), [S5.18](S5-phone.md#S5.18)). Beim Laden einer Version aus der Forschung werden Listen einzeln zusammengeführt: die
+  neuere Änderung gewinnt, ein Löschen gilt auch auf der anderen Seite, eine Liste, die in der Version fehlt, bleibt.
 - Ab App 3.32.0 (Datenversion 26) trägt eine Liste auch eine eigene Regel und ihre Herkunft (Vorlage), und eine
   Person die Zeit der letzten Änderung (für **Geändert im Zeitraum**).
   - Eine Liste mit eigener Regel hat auch die Personen gespeichert, die die Regel beim letzten Speichern fand; eine
@@ -710,4 +718,5 @@ und jede ihrer Änderungen ist ein Schritt **Rückgängig**.
 - **Gilt seit:** App 3.30.0; 3.32.0: eigene Regel, Herkunft der Liste und Änderungszeit der Person in den Daten
   (Datenversion 26)
 
+<!-- zdroj: app:0a1c0a22, c34a8e7a src/ged-lists.ts _STROM_LIST, mergeAppItems (_UPD, _DEL; chybějící nic nesmaže), src/data.ts personListsDeleted · src/ui/import-export.ts wholeFile · research:9e415881, 1d553cdc src/core/apprecords.ts lists.json · spec/168 K1.1, O4 -->
 <!-- zdroj: app:src/types.ts STROM_DATA_VERSION 22 (seznamy, addedAt; app:714a8ab2) · src/data.ts:436 sanitizePersonLists při načtení · src/person-lists-data.ts onPersonDeleted, onPersonsMerged, keepPersonListData · src/research-link.ts:1903 keepPersonListData · strings.ts lists.toast.personDeleted · src/tree-manager.ts isTreeNewer, src/data.ts isNewerData · app:714a8ab2 · ZADANI_DEV „Data a rozhraní“, §16a, §16b · 3.32.0: src/version.ts v26 (PersonList.custom, origin, customUnknown, Person.changedAt aditivně; vlastní pravidlo dynamic false s personIds), src/person-lists-data.ts sanitizeCustomRule (celé, nebo customUnknown), withCustomSnapshot, onPersonsMerged, keepPersonListData (custom, origin, changedAt), src/types.ts ListTemplate v nastavení · app:5b16c6fc, efc14cff · spec 136 K1.8 -->

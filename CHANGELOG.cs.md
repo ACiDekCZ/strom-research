@@ -5,14 +5,27 @@
 Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou na
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases) (anglicky).
 
+## 1.43.0
+
+*Připravuje se: bety do 1.43.0-beta.1. Oddíl bude úplný s vydáním.*
+
+- **Windows – strom z prostředí agenta:** agent na Windows spouští strom z Git Bash, kde je; z PowerShellu nebo cmd jde
+  text přes soubor (`strom --args-file`), takže se žádný znak citovaného textu nečte jako příkaz. Hlídání výzkumu
+  odmítne strom přes cmd.exe s takovými znaky a řekne cestu přes soubor.
+- **Spárování aplikace Strom:** okno s kódem pro spárování zavřené bez kódu už neblokuje další pokus: když se aplikace
+  zeptá znovu, ukáže se nový kód v novém okně.
+- **Windows – složky a soubory:** složky, soubory a okno terminálu při předání se otevírají bez cmd.exe, takže název
+  s `%` nebo `&` otevře přesně to, co jmenuje; okno terminálu zůstane otevřené i po skončení stromu a při uzamčeném
+  PowerShellu je otevře Průzkumník.
+
 ## 1.42.0
 
-*Připravuje se: bety do 1.42.0-beta.8. Oddíl bude úplný s vydáním.*
+*8. 12. 2026 · patří k aplikaci Strom 3.37.0.*
 
 - **Domy z aplikace Strom:** `strom intake` rodokmenu z aplikace Strom (GEDCOM i JSON) převezme domy, které tam lidé
   dostali, jako údaje od člověka; `strom sync` je ponechá a vrátí – i se spojením domů v jeden a jejich odlišením, bodem
   člověka na mapě a skrytou polohou. Přečíslování na dům odlišený se znovu nenavrhuje. Nové údaje domu dostane aplikace
-  Strom až od své verze, která je umí; do té doby nese soubor pro aplikaci domy jako dosud.
+  Strom od verze 3.37.0; starší dostane domy jako dosud.
   Ve dvou oknech aplikace `strom sync` porovná, co aplikace říká o domě, s kopií, kterou dostala: okno, které na domě nic
   nezměnilo, nikdy nevrátí, co člověk změnil v jiném. `strom house show` řekne, kdo dům pojmenoval (člověk, import),
   které domy jsou s ním spojené a které od něj odlišené.
@@ -36,7 +49,8 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   Jeho změny vrací jen člověk, celé najednou (`strom task undo`), a jen dokud na ně nic nenavázalo. Odmítnuté vrácení
   řekne každou změnu, která na ně navázala, v jazyce výzkumu a zda byla zapsána v aplikaci Strom, nebo v terminálu.
 - **Zapnutí z aplikace Strom:** výzkum, který aplikace ukazuje jako vypnutý, se zapne přímo z ní – i po `strom live stop`,
-  kdy most naběhne na nové adrese a ta přijde do okna aplikace.
+  kdy most naběhne na nové adrese a ta přijde do okna aplikace. Po startu mostu dostane aplikace stav velkého výzkumu
+  dřív, už nečeká za obdobími Deníku, o která si řekla předtím.
 - **Doporučená hloubka uvažování medium:** průvodce nastavením a `strom config` navrhují nejdřív `medium`, i pro čtení
   pramenů: v testu se s ní staré rukopisy četly stejně dobře jako s `high`, za zhruba tři čtvrtiny ceny a dvě třetiny
   času. Už uložená hloubka zůstává, jak je. Remote Control se popisuje tak, jak funguje: jen v rozhovoru
@@ -47,8 +61,7 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   potom rozhoduje rozpor úpravy podle strany (i rodičů dítěte a odebrané osoby), hypotézu i víc najednou, každé s
   důvodem, bez terminálu – zapsané stejně jako `strom conflict resolve` a `strom hypothesis decide`. Co mezitím
   rozhodl někdo jinde, se řekne i s tím, kdo a kdy; program s adresou mostu bez spárování nerozhodne nic.
-  `strom phone list` spárování ukáže a `strom phone remove dv_…` ho zruší. Funguje od verze aplikace Strom, která takto
-  páruje.
+  `strom phone list` spárování ukáže a `strom phone remove dv_…` ho zruší. Funguje od aplikace Strom 3.37.0.
   Rozpor pramenů se tam rozhoduje také, na tomto počítači i na spárovaném zařízení: výběrem tvrzení nebo vlastním
   závěrem člověka, vždy s jeho důvodem a po jednom, zapsané stejně jako `strom conflict resolve`; údaj člověka se tím
   nikdy nezmění a tvrzení změněná mezitím se ukážou, jak jsou teď. Na Windows se okno s kódem ke spárování ukáže i ve

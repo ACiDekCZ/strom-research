@@ -382,3 +382,30 @@ pilnuje u żadnego agenta i go nie poleca; nic w nim nie wyłącza ani nie włą
 - **Obowiązuje od:** badanie 1.29.0
 
 <!-- zdroj: research:src/agents/files.ts AGENTS.md „## When you have computer use“ (Never suggest turning it on; page tools, not pixels; strom in own command line; consents left to the person; archives' rules) · src/core/codexhook.ts computerUseOnly (sky.*) · assets/lang/cs.json ui.doc.desktop.claude, ui.doc.desktop.codex · CHANGELOG.cs.md 1.29.0 · dirigent:test/vysledek-063-pruzkum.md kolo 1 (úrovně aplikací: prohlížeče read, terminály click, ostatní full; Chat bez složky má shell v cloudu) · spec/063-computer-use-usnadnit K1.3 -->
+
+<a id="R12.11"></a>
+## R12.11 Głębokość rozumowania agenta: `model.effort`
+
+Głębokość rozumowania mówi, jak długo model agenta rozważa, zanim odpowie. Człowiek wybiera ją dla sesji, które
+uruchamia strom (samodzielna praca, rozmowa `strom chat`, czytanie źródeł), każdemu agentowi osobno. Bez wyboru
+obowiązuje ustawienie agenta. Zalecana jest **medium**.
+
+- **Pilnuje kod:**
+  - strom przekazuje głębokość agentowi tylko na tę jedną sesję, jego własnym przełącznikiem (Codex, Claude Code,
+    Antigravity, Grok Build). Ustawień agenta nigdy nie zmienia; przy Codexie tylko je odczytuje i podaje. OpenCode
+    własnej głębokości nie ma: wybiera się ją z modelem;
+  - `strom setup` i `strom config` proponują głębokości w kolejności **medium** (zalecana: w teście stare rękopisy
+    były odczytywane tak samo dobrze jak na high, za około trzy czwarte kosztu i dwie trzecie czasu), **high**,
+    **xhigh**, **low** i „Pozostaw własne ustawienie agenta …”. Już zapisana głębokość pozostaje bez zmian, a kreator
+    proponuje ją jako ustawienie wstępne;
+  - większa głębokość szybciej zużywa limity subskrypcji. Podnieść ją może tylko człowiek, także na jeden przebieg
+    samodzielnej pracy przełącznikiem agenta; obniżyć może każdy, także agent;
+  - wartość obowiązuje dla wszystkich badań na tym komputerze, z `--for-tree` tylko dla jednego drzewa; wartość
+    drzewa wygrywa;
+  - czytelnik dokumentu bez wyboru czyta agentem badania z tą głębokością; inny agent bez ustawionej głębokości czyta
+    z zalecaną ([R8.8.1](R8-reading-scans.md#R8.8.1)).
+- **Obsługa:** terminal: `strom setup` (krok z modelem i głębokością rozumowania), `strom config set model.effort
+  medium --agent claude`, `--for-tree`; `strom config unset model.effort` przywraca ustawienie agenta.
+- **Obowiązuje od:** badanie 1.14.0; **medium** zalecana od badania 1.42.0 (wcześniej **high**)
+
+<!-- zdroj: research:ab2c7b2c src/agents/effort.ts (EFFORTS: codex, claude, antigravity, grok; RECOMMENDED_EFFORT medium, dřív high; offeredEfforts medium, high, xhigh, low; raisesEffort; effortArgs -c model_reasoning_effort / --effort / --reasoning-effort; OpenCode varianta s modelem), src/cli/model-choice.ts chooseEffort (předvolba současná hodnota, jinak první), src/commands/setup.ts effortDecision (zvýšení jen člověk, ui.consent.effort), src/commands/session.ts runEffort (zvýšení pro běh jen člověk), src/core/config.ts model.effort (tree: true), src/core/readchoice.ts readerDefault · assets/lang/cs.json ui.effort.medium, high, xhigh, low, own, ask, ui.consent.effort · CHANGELOG.cs.md 1.42.0 „Doporučená hloubka uvažování medium“, 1.14.0 (model.effort) · release 1.14.0 = b1637165 -->

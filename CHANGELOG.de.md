@@ -5,15 +5,29 @@
 Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Installationszeilen stehen bei
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases) (auf Englisch).
 
+## 1.43.0
+
+*In Vorbereitung: die Betas bis 1.43.0-beta.1. Der Abschnitt ist mit dem Release vollständig.*
+
+- **Windows – strom aus der Shell eines Agenten:** ein Agent unter Windows startet strom aus Git Bash, wo es eines gibt;
+  aus PowerShell oder cmd geht ein Text über eine Datei (`strom --args-file`), sodass kein Zeichen eines zitierten
+  Textes als Befehl gelesen wird. Die Prüfung der Forschung lehnt strom über cmd.exe mit solchen Zeichen ab und nennt
+  den Weg über eine Datei.
+- **Kopplung der Strom-App:** ein Fenster mit dem Kopplungscode, ohne den Code geschlossen, blockiert den nächsten
+  Versuch nicht mehr: fragt die App erneut, erscheint ein neuer Code in einem neuen Fenster.
+- **Windows – Ordner und Dateien:** Ordner, Dateien und das Terminalfenster einer Übergabe öffnen sich ohne cmd.exe,
+  sodass ein Name mit `%` oder `&` genau das öffnet, was er nennt; das Terminalfenster bleibt nach dem Ende von strom
+  offen, und bei gesperrter PowerShell öffnet sie der Explorer.
+
 ## 1.42.0
 
-*In Vorbereitung: die Betas bis 1.42.0-beta.8. Der Abschnitt ist mit dem Release vollständig.*
+*8.12.2026 · gehört zur Strom-App 3.37.0.*
 
 - **Häuser aus der Strom-App:** `strom intake` eines Stammbaums der Strom-App (GEDCOM oder JSON) übernimmt die dort
   den Personen gegebenen Häuser als Angaben der Person; `strom sync` behält sie und gibt sie zurück – auch mit zu einem
   verbundenen und voneinander unterschiedenen Häusern, dem Punkt der Person auf der Karte und verborgener Lage. Eine
   Umnummerierung auf ein unterschiedenes Haus wird nicht erneut vorgeschlagen. Die neuen Angaben eines Hauses bekommt
-  die Strom-App erst ab ihrer Version, die sie liest; bis dahin trägt die Datei für die App die Häuser wie bisher.
+  die Strom-App ab 3.37.0; eine ältere bekommt die Häuser wie bisher.
   Bei zwei Fenstern der App wägt `strom sync`, was die App über ein Haus sagt, gegen die übergebene Kopie ab: ein
   Fenster, das an einem Haus nichts geändert hat, setzt nie zurück, was die Person in einem anderen geändert hat. `strom
   house show` sagt, wer das Haus benannt hat (die Person, ein Import), welche Häuser mit ihm verbunden und welche von
@@ -44,7 +58,9 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   nennt jede darauf aufbauende Änderung in der Sprache der Forschung und ob sie in der Strom-App oder in einem Terminal
   geschrieben wurde.
 - **Aus der Strom-App eingeschaltet:** eine Forschung, die die App als ausgeschaltet zeigt, wird direkt dort eingeschaltet
-  – auch nach `strom live stop`, wenn die Brücke unter einer neuen Adresse startet, die ins Fenster der App kommt.
+  – auch nach `strom live stop`, wenn die Brücke unter einer neuen Adresse startet, die ins Fenster der App kommt. Nach
+  dem Start der Brücke bekommt die App den Stand einer großen Forschung früher, ohne hinter den zuvor erfragten Zeiträumen
+  des Tagebuchs zu warten.
 - **Denkaufwand medium empfohlen:** die Einrichtung und `strom config` schlagen zuerst `medium` vor, auch für das Lesen
   der Quellen: im Test wurden alte Handschriften damit so gut gelesen wie mit `high`, für etwa drei Viertel der Kosten
   und zwei Drittel der Zeit. Ein schon gespeicherter Denkaufwand bleibt, wie er ist. Remote Control wird beschrieben,
@@ -56,8 +72,7 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   eines Kindes und zu einer entfernten Person), eine Hypothese und mehrere auf einmal, jeweils mit Begründung, ohne
   Terminal – geschrieben wie `strom conflict resolve` und `strom hypothesis decide`. Was inzwischen anderswo entschieden
   wurde, wird gesagt, auch von wem und wann; ein Programm mit der Adresse der Brücke ohne Kopplung entscheidet nichts.
-  `strom phone list` zeigt die Kopplung, `strom phone remove dv_…` hebt sie auf. Ab der Version der Strom-App, die so
-  koppelt.
+  `strom phone list` zeigt die Kopplung, `strom phone remove dv_…` hebt sie auf. Ab der Strom-App 3.37.0.
   Auch ein Widerspruch zwischen Quellen wird dort entschieden, auf diesem Computer und auf einem gekoppelten Gerät:
   durch Wahl einer Aussage oder einen eigenen Schluss der Person, immer mit ihrer Begründung und einzeln, geschrieben
   wie `strom conflict resolve`; die Angabe der Person ändert sich dadurch nie, und inzwischen geänderte Aussagen werden

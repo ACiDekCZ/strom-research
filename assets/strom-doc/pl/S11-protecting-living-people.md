@@ -145,6 +145,9 @@ Każdy wynik na zewnątrz oferuje te same tryby w tej samej kolejności.
     imienia na początku zdania liczy się jako imię. Przy **Pełne dane** teksty się nie zmieniają.
   - **Od badania 1.41.0** to samo dotyczy śladu badania w `strom export gedcom --person … --extended`
     ([S11.8.1](#S11.8.1)): pytań i wersji hipotez.
+  - **Od aplikacji 3.37.0** to samo dotyczy sprzeczności badania dotyczących zmarłych: tytułu, twierdzeń,
+    rozstrzygnięcia, powodu i nazwy urządzenia ([R5.6.7](R5-conflicts.md#R5.6.7)); numery chronionych osób znikają
+    ze sprzeczności. Dotyczy to także aplikacji prezentu.
 
 <!-- zdroj: app:61f9b492 src/privacy.ts PRIVACY_ORDER, privacyModeLabel, stripDetails, stripPartnershipDetails, applyLivingPrivacy (merges, house name, keepDeceasedSources) · fe52bfb2 applyOutputPrivacy (keepDeceasedSources: true všude) · src/ui/privacy-block.ts privacyBlockHtml, privacyDescText · strings.ts privacy.label, modeFull, modeInitials, modeMinimal, modeAnonymous, short, desc.*, deceasedStay, livingPerson · app:24f94c3e nápověda bloku a řádku Nastavení → S11 · dirigent:spec/151 K1.2, K1.4, Mimo rozsah (vyprávění) -->
 <!-- zdroj: 3.36.0: app:a9d624e0 src/privacy.ts stripPartnershipDetails (Iniciály: rok jen bez dvou chráněných žijících) · aaafe612 src/privacy.ts (účastník odkázaný na chráněnou žijící osobu: role a odkaz, bez jména a poznámky z matriky; omit → účastník pryč), src/ged-exporter.ts _WITN · CHANGELOG.cs.md 3.36.0 „Ochrana žijících ve všech výstupech“ · dirigent:spec/166 K1.1, B3 -->
@@ -273,6 +276,11 @@ Każdy wynik na zewnątrz ma blok **Ochrona osób żyjących** ([S11.2](#S11.2))
     (tytuł, notatka) nazywają osoby żyjące jak wynik, oprócz Pełnych danych ([S11.2](#S11.2));
   - **strony rodu wybranych osób** (lista, wybór, rodzina): gdy jest wśród nich chroniona osoba żyjąca, wstęp mówi
     „Strony osób żyjących nie są uwzględnione.” i te osoby nie mają strony.
+- **Od aplikacji 3.37.0:** chroniona osoba żyjąca i para z nią nie mają znacznika wiarygodności; wynik, który chroni
+  żyjących (eksport HTML, JSON i GEDCOM, strony, strona osoby, **Wyślij rodzinie**, prezent), pomija przy nich stany,
+  pochodzenie, potwierdzenia, weryfikacje i importy danych. Temat **Udokumentowanie danych** w Statystykach liczy je
+  jak wyniki: bez chronionych osób żyjących według Ustawień
+  ([S7.11.2](S7-reliability-and-verification.md#S7.11.2), [A13.7](A13-tree-statistics.md#A13.7)).
 - **Granice:** bez osób żyjących w wyniku wszystko idzie z pełnymi danymi i nie ma oznaczenia.
 - **Obowiązuje od:** aplikacja 3.33.0; **Pomiń żyjących** aplikacja 3.35.0; pakiet zmian z domami i listami,
   drukowanie widoku, Kontrola drzewa, CSV Statystyk, eksport Tabeli i teksty księgi aplikacja 3.36.0

@@ -79,15 +79,17 @@ function conflictOf(text: string, person: string, id: string): string {
   return new RegExp(`1 _STROM_CONFLICT ${id}\\n((?:[2-9].*\\n)*)`).exec(indi)?.[1] ?? "";
 }
 
-test("the gate: none yet for stromapp.info; a beta or development copy from its beta gate; unknown version never", opts, async () => {
+test("the gate: stromapp.info from 3.37.0; a beta or development copy from its beta gate; unknown version never", opts, async () => {
   const w = new World();
   await w.withTree();
   const prod = new Settings({ ...w.env, STROM_APP_URL: "https://stromapp.info/run/" }, {});
   const beta = new Settings({ ...w.env, STROM_APP_URL: "https://beta.stromapp.info/run/" }, {});
-  assert.equal(APP_DECIDES_HERE, undefined, "set by strom:je-venku-brany when the app is out");
-  assert.equal(APP_DECIDES_HERE_BETA, undefined);
-  assert.equal(appDecidesHere(prod, "9.0.0"), false);
-  assert.equal(appDecidesHere(beta, "3.40.0"), true, "a beta copy: today's");
+  assert.equal(APP_DECIDES_HERE, "3.37.0", "set by strom:je-venku-brany when the app was out");
+  assert.equal(APP_DECIDES_HERE_BETA, "3.37.0-beta.6");
+  assert.equal(appDecidesHere(prod, "3.37.0"), true);
+  assert.equal(appDecidesHere(prod, "3.36.0"), false);
+  assert.equal(appDecidesHere(beta, "3.37.0-beta.6"), true, "a beta copy from its beta gate");
+  assert.equal(appDecidesHere(beta, "3.37.0-beta.5"), false);
   assert.equal(appDecidesHere(prod, undefined), false);
   assert.equal(appDecidesHere(beta, undefined), false, "an app of no version: not");
   assert.deepEqual([appDecidesHere(prod, "3.40.0", "3.40.0"), appDecidesHere(prod, "3.39.9", "3.40.0"), appDecidesHere(beta, "3.40.0-beta.1", undefined, "3.40.0-beta.2")], [true, false, false]);
@@ -117,11 +119,13 @@ test("a child's parents: sides, the child, each side's family and parents only w
   assert.deepEqual(validateGedcom(here).filter((i) => i.level === "error"), []);
   // never to another program
   assert.doesNotMatch(exportGedcom(tree, { for: "standard", research: true, conflictSides: true, decideHere: true }).text, /_STROM_CHILD|_STROM_PARENT/);
-  // the person's export for the app: by its version and copy (a beta copy: the beta gate, none yet)
+  // the person's export for the app: by its version and copy (production from 3.37.0, a beta copy from 3.37.0-beta.6)
   const out = path.join(w.dir, "for-app.ged");
   await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", out], { env: { STROM_APP_URL: "https://beta.stromapp.info/run/", STROM_APP_VERSION: "3.40.0" } });
   assert.match(fs.readFileSync(out, "utf8"), /\n2 _STROM_CHILD @P0003@\n/);
-  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", out], { env: { STROM_APP_URL: "https://stromapp.info/run/", STROM_APP_VERSION: "3.40.0" } });
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", out], { env: { STROM_APP_URL: "https://stromapp.info/run/", STROM_APP_VERSION: "3.37.0" } });
+  assert.match(fs.readFileSync(out, "utf8"), /\n2 _STROM_CHILD @P0003@\n/);
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", out], { env: { STROM_APP_URL: "https://stromapp.info/run/", STROM_APP_VERSION: "3.36.0" } });
   assert.doesNotMatch(fs.readFileSync(out, "utf8"), /_STROM_CHILD/);
 
   // decided: nothing to take, nothing of its sides' families

@@ -15,6 +15,7 @@ import { Context, type IO } from "./context.ts";
 import { commands, match, type CommandDef, type Result } from "./registry.ts";
 import { asCommand, asCommandJson, counted, shellArg } from "./format.ts";
 import { groupHelpAs, helpAs } from "./help.ts";
+import { withArgsFile } from "./argsfile.ts";
 import { autoCommit } from "./commit.ts";
 import { takeOverOldSettings } from "../core/oldsettings.ts";
 import { assertIntact, settleNotesBack } from "../core/integrity.ts";
@@ -230,6 +231,13 @@ export async function main(argv: string[], io: IO, env: Env, cwd: string): Promi
 }
 
 async function mainOf(argv: string[], io: IO, env: Env, cwd: string): Promise<number> {
+  // the command line from a file (strom --args-file): its words in the option's place before anything reads them — no
+  // shell in between, which on Windows (strom.cmd through cmd.exe) would read % ! ^ & | < > of a text as its own (B079)
+  try {
+    argv = withArgsFile(argv, cwd, io.stdinText);
+  } catch (err) {
+    return printError(io, argv.includes("--json"), err, argv.includes("--debug"), undefined, env);
+  }
   const json = argv.includes("--json");
   const own = ownCommand(env);
   if (own) io = asOwnCommand(io, own, json, argv);

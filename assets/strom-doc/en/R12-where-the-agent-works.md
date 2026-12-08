@@ -376,3 +376,30 @@ agent and does not recommend it; it switches nothing in it off or on.
 - **Since:** research 1.29.0
 
 <!-- zdroj: research:src/agents/files.ts AGENTS.md „## When you have computer use“ (Never suggest turning it on; page tools, not pixels; strom in own command line; consents left to the person; archives' rules) · src/core/codexhook.ts computerUseOnly (sky.*) · src/cli/ui.ts ui.doc.desktop.claude, ui.doc.desktop.codex · CHANGELOG.md 1.29.0 · dirigent:test/vysledek-063-pruzkum.md kolo 1 (úrovně aplikací: prohlížeče read, terminály click, ostatní full; Chat bez složky má shell v cloudu) · spec/063-computer-use-usnadnit K1.3 -->
+
+<a id="R12.11"></a>
+## R12.11 The agent's reasoning effort: `model.effort`
+
+The reasoning effort says how long the agent's model thinks before it answers. A person chooses it for the sessions
+strom starts (work on its own, the conversation `strom chat`, reading sources), for each agent separately. Without
+a choice the agent's own settings hold. **medium** is recommended.
+
+- **Enforced by the code:**
+  - strom passes the effort to the agent for that one session only, by the agent's own switch (Codex, Claude Code,
+    Antigravity, Grok Build). It never changes the agent's settings; for Codex it only reads and says them. OpenCode
+    has no effort of its own: it is chosen with the model;
+  - `strom setup` and `strom config` offer the efforts in the order **medium** (recommended: in a test old handwriting
+    read as well as on high, for about three quarters of the cost and two thirds of the time), **high**, **xhigh**,
+    **low** and "Leave it to …'s own setting". An effort already stored stays as it is, and the setup offers it as the
+    preselected one;
+  - a higher effort uses up a plan's limits sooner. Only a person may raise it, also for one run of the agent's work
+    on its own by the agent's switch; anyone may lower it, the agent too;
+  - the value holds for all researches on this computer, with `--for-tree` for one tree only; the tree's value wins;
+  - a document reader without a choice reads with the research's agent at this effort; another agent with no effort
+    set reads with the recommended one ([R8.8.1](R8-reading-scans.md#R8.8.1)).
+- **Controls:** terminal: `strom setup` (the step with the model and reasoning effort), `strom config set
+  model.effort medium --agent claude`, `--for-tree`; `strom config unset model.effort` returns to the agent's
+  settings.
+- **Since:** research 1.14.0; **medium** recommended from research 1.42.0 (before **high**)
+
+<!-- zdroj: research:ab2c7b2c src/agents/effort.ts (EFFORTS: codex, claude, antigravity, grok; RECOMMENDED_EFFORT medium, dřív high; offeredEfforts medium, high, xhigh, low; raisesEffort; effortArgs -c model_reasoning_effort / --effort / --reasoning-effort; OpenCode varianta s modelem), src/cli/model-choice.ts chooseEffort (předvolba současná hodnota, jinak první), src/commands/setup.ts effortDecision (zvýšení jen člověk, ui.consent.effort), src/commands/session.ts runEffort (zvýšení pro běh jen člověk), src/core/config.ts model.effort (tree: true), src/core/readchoice.ts readerDefault · assets/lang/cs.json ui.effort.medium, high, xhigh, low, own, ask, ui.consent.effort · CHANGELOG.cs.md 1.42.0 „Doporučená hloubka uvažování medium“, 1.14.0 (model.effort) · release 1.14.0 = b1637165 -->

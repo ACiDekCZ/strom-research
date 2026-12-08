@@ -156,6 +156,9 @@ Jede Ausgabe nach außen bietet dieselben Stufen in derselben Reihenfolge.
     Namenswort am Satzanfang gilt als Name. Mit **Alle Angaben** ändern sich die Texte nicht.
   - **Ab Forschung 1.41.0** gilt dasselbe für die Spur der Forschung in `strom export gedcom --person … --extended`
     ([S11.8.1](#S11.8.1)): die Fragen und Versionen der Hypothesen.
+  - **Ab App 3.37.0** gilt dasselbe für die Widersprüche der Forschung bei Verstorbenen: der Titel, die Angaben, die
+    Entscheidung, die Begründung und der Name des Geräts ([R5.6.7](R5-conflicts.md#R5.6.7)); die Nummern geschützter
+    Personen verschwinden aus dem Widerspruch. Das betrifft auch die App im Geschenk.
 
 <!-- zdroj: app:61f9b492 src/privacy.ts PRIVACY_ORDER, privacyModeLabel, stripDetails, stripPartnershipDetails, applyLivingPrivacy (merges, house name, keepDeceasedSources) · fe52bfb2 applyOutputPrivacy (keepDeceasedSources: true všude) · src/ui/privacy-block.ts privacyBlockHtml, privacyDescText · strings.ts privacy.label, modeFull, modeInitials, modeMinimal, modeAnonymous, short, desc.*, deceasedStay, livingPerson · app:24f94c3e nápověda bloku a řádku Nastavení → S11 · dirigent:spec/151 K1.2, K1.4, Mimo rozsah (vyprávění) -->
 <!-- zdroj: 3.36.0: app:a9d624e0 src/privacy.ts stripPartnershipDetails (Iniciály: rok jen bez dvou chráněných žijících) · aaafe612 src/privacy.ts (účastník odkázaný na chráněnou žijící osobu: role a odkaz, bez jména a poznámky z matriky; omit → účastník pryč), src/ged-exporter.ts _WITN · CHANGELOG.cs.md 3.36.0 „Ochrana žijících ve všech výstupech“ · dirigent:spec/166 K1.1, B3 -->
@@ -294,6 +297,11 @@ Jede Ausgabe nach außen hat den Block **Schutz lebender Personen** ([S11.2](#S1
   - **Familienseiten ausgewählter Personen** (Liste, Auswahl, Familie): ist unter ihnen eine geschützte lebende
     Person, sagt die Einleitung „Seiten lebender Personen sind nicht enthalten.“, und diese Personen haben keine
     Seite.
+- **Ab App 3.37.0:** eine geschützte lebende Person und ein Paar mit ihr haben keine Marke der Verlässlichkeit; eine
+  Ausgabe, die Lebende schützt (Export HTML, JSON und GEDCOM, Seiten, Personenseite, **An Verwandte senden**,
+  Geschenk), lässt bei ihnen Status, Herkunft, Bestätigungen, Prüfungen und Importe der Angaben weg. Das Thema
+  **Belege der Angaben** in der Statistik zählt sie wie die Ausgaben: ohne die nach den Einstellungen geschützten
+  Lebenden ([S7.11.2](S7-reliability-and-verification.md#S7.11.2), [A13.7](A13-tree-statistics.md#A13.7)).
 - **Grenzen:** ohne Lebende in der Ausgabe geht alles mit allen Angaben, und es gibt keine Markierung.
 - **Gilt seit:** App 3.33.0; **Lebende weglassen** App 3.35.0; Änderungspaket mit Häusern und Listen, Drucken einer
   Ansicht, Stammbaum-Prüfung, CSV der Statistik, Export der Tabelle und Texte des Buchs App 3.36.0

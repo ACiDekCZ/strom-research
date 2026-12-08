@@ -147,7 +147,13 @@ rozpoczęte idzie przed wszystkimi.
   ([R6.7.3](R6-awaiting-action.md#R6.7.3)), dostaje miejsce jak zadanie **od razu** (klucz 2); kilka zwróconych naraz
   między sobą w kolejności kolejki. Strategia liczy mu tylko sesje od zwrotu, a klucz 7 go nie wstrzymuje, dopóki
   jest jego kolej.
+- **Od badania 1.38.0:** `strom task list --kind house` (domy).
+- **Od badania 1.42.0:** zadania z poleceniem człowieka ([R11.8](R11-material-from-the-user.md#R11.8)) tworzą jeden
+  blok w kluczu 2, przed pozostałymi zadaniami wybranymi **od razu**; wewnątrz bloku wcześniej wydane polecenie idzie
+  pierwsze. Miejsce z przodu trzyma, dopóki zadanie nie jest gotowe, także przez kilka sesji. Rodzaj pracy
+  `instruction` (`strom task list --kind instruction`).
 
+<!-- zdroj: 1.42.0: research:7520279b src/core/queue.ts ownTurn :119–121, instructed :433–435 (blok pokynů), src/core/taskkind.ts instruction · 1.38.0: research:cc83c7f4 taskkind.ts house · strom help task list -->
 <!-- zdroj: 1.36.0: research:7116bb60 src/core/taskkind.ts (TASK_KINDS, taskKind; census: research:c7b117cd), src/commands/task.ts list --kind, src/core/verify.ts verifyBulk try (priority 3, queueAt next) · CHANGELOG.cs.md 1.36.0 · research:src/core/queue.ts rankTasks (řazení :374-396), LEVEL_ORDER :52, linksFirst (hypolinks.ts:453), placesFirst · verze klíčů: git log -S na „a.blocked - b.blocked“ (v1.0.0), „a.story - b.story“ (v1.1.0), „a.first - b.first“ (v1.17.0), „a.hist - b.hist“ (v1.22.0), „a.offLine - b.offLine“ a placesFirst (v1.25.0) · 1.32.0: src/core/live.ts searchQueue, queueAsk (GET /queue?q=, q nikdy v logu mostu), funkce queue.search · CHANGELOG.cs.md 1.32.0 · 1.33.0: research:c50f80f5 task list --all (= --state all), strom help task list -->
 
 <a id="R2.2.1"></a>

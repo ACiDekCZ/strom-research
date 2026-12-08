@@ -366,7 +366,34 @@ and the app hides the action ("Only on the computer with the research.").
   a book's file set aside, the mode of a branch outside the lines, the history of a place, the agent's reading of
   a document and the tree's file sent to the research directly. With an older research none of this shows on
   a device.
+- **From research 1.42.0 (app 3.37.0):** the history of places from a device: hiding, deleting and restoring events,
+  also many at once, and the order, parking and cancelling of history tasks in the queue
+  ([S4.8](S4-research-from-the-app.md#S4.8)). Only on the computer: **Plan**, **Searching** and **Local history by
+  itself** ("Planning is possible only on the computer with the research.",
+  [S4.8.7](S4-research-from-the-app.md#S4.8.7)).
+  Tasks for the agent only to read: labels at materials, the **Queue**, **Finished tasks for the agent** and **What the
+  task changed**; giving a task or undoing its changes from a device is not possible
+  ([S4.9.5](S4-research-from-the-app.md#S4.9.5)). The mark **Research off** says on a device that the research on the
+  computer is not running or the computer does not answer, and offers nothing
+  ([S1.11.2](S1-connecting-app-and-research.md#S1.11.2)). Lists of people, table views and portrait crops go from
+  a device to the computer too, and the **Not an error** marks are on a device as on the computer ([S5.18](#S5.18)).
+- **From app 3.37.0 (research 1.42.0):** a conflict and a hypothesis are decided on a device as on the computer: the
+  choice, an optional **Reason** and **Send**, also a child's parents, a person deleted in one copy and several items
+  at once ([R5.6.3](R5-conflicts.md#R5.6.3), [R5.6.4](R5-conflicts.md#R5.6.4)). Without a reason, “decided on the
+  device …” is written. Reopening a hypothesis is possible only on the computer with the research. The phone's
+  screen **Research** still has no choice of a conflict's value ([S5.11](#S5.11)).
+- **From app 3.37.0 (research 1.42.0):** a conflict between sources is decided on a device with the card as on the
+  computer: a claim or **Another conclusion**, a required **Reason**, **Send** ([R5.6.6](R5-conflicts.md#R5.6.6)).
+  Only when the research's gate allows it; the record carries the device's name. With an older gate the card says
+  “Decided on the computer with the research or on a paired device.”
+- **From app 3.37.0 (research 1.42.0):** a check of a site can be answered from a device too, when the research's
+  gateway allows it; the answer carries the device's name ([R6.2.2](R6-awaiting-action.md#R6.2.2)). A device has no
+  pairing row in the research panel ([R5.6.2](R5-conflicts.md#R5.6.2)): a device is paired by the connection of
+  devices.
 
+<!-- zdroj 3.37.0 (ověření webu): research:5d187c35 src/core/device-gateway.ts (akce check, device.actions waiting.check), src/core/checkapp.ts (device jmenované) · app:5d40004f src/research-link.ts DEVICE_ALLOWS waiting-check: waiting.check · src/ui/here-pair-ui.ts herePairRowShown (inDeviceMode → ne) · dirigent:spec/175 K1.1 -->
+<!-- zdroj 3.37.0: app:research-decide.ts decideMode device (brána dovolí), decide.bulk v device.actions (jinak po jedné) · src/ui/device-decide-ui.ts · src/ui/phone-research-ui.ts phoneComputerOnlyNote conflict (beze změny) · research:src/core/device-gateway.ts device/conflict, device/hypothesis, device/decide · src/core/phrases.ts device.decided · reopen 403 device.computer-only -->
+<!-- zdroj 1.42.0: app:9ae66a9a, 90781add src/research-link.ts:324, :381 (history-plan, history-mode, history-places-self na zařízení false), :590 hide · strings.ts history.planOnComputer, searchSetDevice · dirigent:spec/171 K7, O-B -->
 <!-- zdroj: research:fd3172b6 src/core/device-allow.ts (houses request/confirm/material/story, POST houses = houses.auto odmítnuto; queue; runs/stop {finish}) · src/core/live.ts device.houses, queue.state, run.finish · app:a85c48b3 src/research-link.ts DEVICE_ALLOWS (houses-read … house-story s device.houses, run-finish, queue-state; houses-auto, offline-tree, waiting-file, waiting-import, waiting-fix, book-aside, branch-mode, history-place, media-send, read-document false) · src/house-bridge.ts · CHANGELOG.cs.md 3.35.0 „Zařízení“ · dirigent:spec/157 K1.1–K1.4, K2.2, K2.3, K3.3 -->
 <!-- zdroj: research:1.38.0 src/core/device-allow.ts (allowlist, 403 device.computer-only) · src/core/device-gateway.ts conflict.decide, hypothesis.decide · src/core/phrases.ts device.decided · app:3.33.0 src/research-link.ts DEVICE_ALLOWS · src/ui/device-mode-ui.ts · strings.ts device.onlyComputer, device.onlyComputerAll, device.notHere · dirigent:spec/094 K3.5 -->
 
@@ -499,3 +526,34 @@ encrypted.
 - **Since:** research 1.38.0, app 3.33.0
 
 <!-- zdroj: research:1.38.0 src/core/phone.ts privateIPv4, virtualInterface, remoteAllowed · src/core/devices.ts (HKDF-SHA256, HMAC, ChaCha20-Poly1305, devices.json 0600) · src/core/device-gateway.ts statusForDevice, GET /device/hello, 401 device.unpaired · app:3.33.0 src/device/device-crypto.ts · strings.ts device.connState · CHANGELOG 3.33.0, 1.38.0 -->
+
+<a id="S5.18"></a>
+## S5.18 Lists, views, portrait crops and Not an error marks on a device
+
+A device gets the tree from the research, and with it also what used to stay only in the app on the computer. Once
+the tree is open, the device has, as the computer does:
+
+- lists of people in **More → Lists of people** ([A11](A11-lists-of-people.md));
+- saved table views in the menu **View** ([A6.7.7](A6-views.md#A6.7.7));
+- a portrait cut from a photo: **Whole photo** shows the original and **Edit crop** changes the crop
+  ([A12.3](A12-portrait-and-couple-photo.md#A12.3));
+- the **Not an error** marks at people and at houses: the Tree check does not report the marked findings
+  ([A5.7](A5-tree-check.md#A5.7)).
+
+What changes on a device (a new list, an edited crop, a deleted view) goes with a send to the research, and the
+computer has it once it loads the next version from the research.
+
+- **Enforced by the code:**
+  - a device and the computer merge lists, views and crops one by one: the newer change wins, a deletion holds on
+    the other side too ([S2.2.4](S2-edits-from-the-app.md#S2.2.4));
+  - a version of the tree that does not carry these records (from an older research or for an older app) deletes
+    nothing on a device or on the computer; the device keeps what it had. A change not yet sent from a device
+    survives the loading of the next version too;
+  - the research gives back crops only after the first send of the tree from the app that carried crops;
+  - the **Not an error** marks do not go in the tree's file: a device takes them from the research separately, as
+    the computer does.
+- **Limits:** only with a research that stores these records and with an app it gives them back to. Otherwise a
+  device has only the lists, views and crops it made itself.
+- **Since:** app 3.37.0, research 1.42.0
+
+<!-- zdroj: app:0a1c0a22, c34a8e7a, 4017e647, e4562735 src/ged-lists.ts mergeAppItems (_UPD, _DEL, chybějící nic nesmaže, bez značky hlavičky dnešní keep*), src/research-link.ts carryOverMedia (_STROM_CROPS Y), APP_RECORDS_FEATURE · src/quality-dismiss.ts quality.house · e2e/app-records-real-bridge.spec.ts (zařízení 390×844: Whole photo, Crop, More → Lists of people, Table → pohled, Kontrola stromu bez nálezu, změna ze zařízení na počítač, starší tree.ged nic nesmaže) · strings.ts personPage.wholePhoto, labels.photoRecrop · research:9e415881 src/core/apprecords.ts, src/core/stromapp.ts appReadsAppRecords, 1d553cdc (_STROM_CROPS Y až po prvním odeslání) · CHANGELOG.cs.md 3.37.0 · dirigent:spec/168 K1.1, O1, O2 · prace/1207-app-168-u4 -->

@@ -76,12 +76,12 @@ export function sandboxHint(env: Env, where?: string, platform: NodeJS.Platform 
  * K031): Codex runs a command by its rules outside the sandbox only when it splits the PowerShell script into plain
  * words beginning with strom (`strom a; strom b` too) — `& strom`, a pipe, `Set-Location`, `cmd /c` and any argument
  * with a dash (–, U+2013) go into the sandbox or are refused, and quotes inside a quoted text are lost on the way.
- * A text that needs them goes through a file strom reads (strom batch --file: one command line each, any text kept —
- * no new option on each command). `q` quotes the code (a backtick in Markdown). Empty elsewhere than on Windows.
+ * A text that needs them goes through a file strom reads (strom --args-file, any command; strom batch --file, several
+ * writing commands — any text kept, no new option on each command). `q` quotes the code (a backtick in Markdown). Empty elsewhere than on Windows.
  */
 export function codexWindowsRule(q: string, platform: NodeJS.Platform = process.platform): string {
   return platform === "win32"
-    ? `Codex on Windows lets strom out of its sandbox only as plain words: strom first (never ${q}& strom${q}, ${q}cmd /c${q} or ${q}Set-Location${q} before it), in its texts a plain hyphen (1890-1900, never the dash –) and no quotes inside a quoted text — any of them sends the command into the sandbox, where strom cannot write. A text that needs them (a note, a history's text): its command line in a file of notes/, run by ${q}strom batch --file notes/<file>.txt${q}.`
+    ? `Codex on Windows lets strom out of its sandbox only as plain words: strom first (never ${q}& strom${q}, ${q}cmd /c${q} or ${q}Set-Location${q} before it), in its texts a plain hyphen (1890-1900, never the dash –) and no quotes inside a quoted text — any of them sends the command into the sandbox, where strom cannot write. A text that needs them, or holds any of % ! ^ & | < > (cmd.exe would read them, B079): its command line in a file of notes/, run by ${q}strom --args-file notes/<file>.txt${q} (several writing commands, a line each: ${q}strom batch --file notes/<file>.txt${q}).`
     : "";
 }
 

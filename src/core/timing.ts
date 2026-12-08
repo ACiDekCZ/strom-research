@@ -26,6 +26,8 @@ let since = performance.now();
 const steps = new Map<string, Step>();
 /** The steps running now, the innermost last: what a call of the disk is counted to. */
 const stack: { label: string; t0: number; inner: number }[] = [];
+/** Told of each step begun and ended (the bridge's thread of /status: what it is at, readable while it waits). */
+let watcher: ((steps: readonly string[]) => void) | undefined;
 
 const stepOf = (label: string): Step => {
   let s = steps.get(label);
@@ -95,6 +97,7 @@ export function noteSpawn(): void {
 
 function begin(label: string): void {
   stack.push({ label, t0: performance.now(), inner: 0 });
+  watcher?.(stack.map((s) => s.label));
 }
 
 function end(): void {
@@ -107,6 +110,15 @@ function end(): void {
   s.runs++;
   const outer = stack.at(-1);
   if (outer) outer.inner += ms;
+  watcher?.(stack.map((s) => s.label));
+}
+
+/**
+ * The steps running now told to `fn` at each step begun and ended, outermost first (none: told nothing more). For a
+ * thread whose work another thread reads while it waits (core/livestatus.ts: what /status waited for).
+ */
+export function watchSteps(fn: ((steps: readonly string[]) => void) | undefined): void {
+  watcher = fn;
 }
 
 /** A step measured (when measuring is on): its time and the calls of the disk it made. */

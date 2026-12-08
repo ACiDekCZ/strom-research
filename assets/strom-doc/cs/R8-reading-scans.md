@@ -145,7 +145,17 @@ nestahuje: ani příkazem, skriptem, ani svým prohlížečem.
   člověk). Aplikace: Čeká na vyřízení.
 - **Platí od:** výzkum 1.0.0 (stahování jen přes strom); úrovně podmínek a tempo člověka 1.14.0; snímek z dlaždic
   hlásí `strom connector test` od 1.30.0, `strom fetch` od 1.31.0
+- **Od výzkumu 1.42.0:** limit archivu vyčerpaný na víc než 15 minut práci nezastaví a agent na něj nečeká:
+  - `strom fetch` v sezení, kde snímky může stáhnout stahování na pozadí, čeká nejvýš 15 minut. Pak skončí s kódem 7
+    a dá hotový příkaz s `--background`, když archiv snímky dá do 30 minut: stahování na pozadí na archiv počká samo
+    a snímky zaregistruje, jak přijdou; agent mezitím dělá jinou práci (snímky, které už má, jinou knihu) nebo další
+    úkol. Kde stahování na pozadí nejde (cesta přes prohlížeč člověka, delší čekání), jiná práce a další úkol;
+  - hledání v katalogu (`--find`, `--list`) v otevřeném sezení také čeká nejvýš 15 minut, pak kód 7 a jiná práce;
+  - stahování mimo sezení čeká v popředí nejvýš 30 minut;
+  - čtení snímků, které přinese stahování na pozadí až po limitu: [R8.3.6](#R8.3.6); běh, který na takové stahování
+    čeká: [R7](R7-when-the-agent-works.md).
 
+<!-- zdroj 1.42.0: research:05728e55, 46344d8b src/core/fetching.ts BACKGROUND_OFFER_MS 15 min · src/commands/connectors.ts FETCH_WAIT_MS 30 min, limitWait (v sezení nebo kde jde pozadí: 15 min), later (exit 7, data.background s --background jen když archiv dá snímky do FETCH_WAIT_MS; jinak jiná práce a další úkol), backgroundFits · src/core/errors.ts EXIT.later 7 · assets/method/core.md (žádné čekání, jiná práce) · CHANGELOG.cs.md 1.42.0 -->
 <!-- zdroj: research:src/core/terms.ts:1-30 (úrovně), :52-59 LEVELS, WAYS · src/core/net.ts:39 DEFAULT_PACE, :45 HUMAN_PACE · assets/method/reading.md:44-49, :89-104 · assets/method/locate.md:15-21 · cs.json ui.archive.level.* · CHANGELOG.cs.md 1.14.0, 1.15.0 · research:773c475a src/commands/connectors.ts HEAVY_IMAGE = 10 · research:a7a9e196 src/commands/connectors.ts heavyFetch (jednou za běh, od 2. snímku, „this fetch goes on at that pace“, --stop B… na pozadí), src/core/fetching.ts HEAVY_IMAGE, BOOK_GUESS = 200, heavySaid (--status, brief), data heavy v --json · CHANGELOG.cs.md 1.31.0 -->
 
 <a id="R8.3"></a>
@@ -278,7 +288,14 @@ se kterým pracuje výzkum) s čistým kontextem. Dostane dávku pohledů a celo
   a nepočítají se jako marné.
 - **Proč:** rychlejší čtení; archiv dostane stejné žádosti ve stejném tempu.
 - **Platí od:** výzkum 1.15.0
+- **Od výzkumu 1.42.0:** snímky, které stahování na pozadí přinese až po limitu archivu za víc než 15 minut, `strom
+  read` nečeká. Snímky, které už tu jsou, přečte a o zbytku řekne, kdy přijdou; když tu žádný není, skončí hned
+  s kódem 7 (`read.later`) a časem, kdy snímky přijdou. Agent mezitím dělá jinou práci a snímky přečte, až dorazí.
+  `strom run` úkol, jehož stahování na pozadí ještě běží, neukončí ani neodloží: když nic jiného nezbývá, počká na
+  ně („⏸ čekání na stahování na pozadí pro T0388 (B0012: 12 z 40 snímků zde; limit archivu do 14:30) – úkol se
+  vrátí, až skončí (Ctrl-C běh ukončí)“) a pak úkol vezme znovu, nejvýš třikrát.
 
+<!-- zdroj 1.42.0: research:46344d8b src/commands/read.ts lateSaid, lateError (exit 7, read.later; jen když zde nic a nic brzy, jinak čte, co je zde) · src/core/fetching.ts (snímky po BACKGROUND_OFFER_MS) · src/commands/session.ts ownFetches, waitFetches, FETCH_RESUMES_MAX 3 · assets/lang/cs.json ui.run.fetch.wait, ui.run.fetch.until · CHANGELOG.cs.md 1.42.0 -->
 <!-- zdroj: research:src/commands/read.ts:195-196, :238-253, :411-456, :599-633 · CHANGELOG.cs.md 1.15.0 „Rychlejší čtení“ -->
 
 <a id="R8.3.7"></a>
@@ -486,6 +503,9 @@ Výsledek u každého čtení říká, kdo četl.
     (**rychlá**, **běžná**, **vyšší**, **nejvyšší**), jen z toho, co výzkum na tomto počítači nabízí. Výchozí je
     **podle nastavení agenta**; změna se zapamatuje pro další čtení (**Výchozí** vrátí nastavení výzkumu);
   - bez volby čte model výzkumu pro skeny (`model.vision`), nikdy levnějším modelem;
+  - důkladnost čtenáře bez volby: agent výzkumu čte s hloubkou uvažování z nastavení výzkumu (`model.effort`,
+    [R12.11](R12-where-the-agent-works.md#R12.11)), jinak podle nastavení agenta. Jiný agent, kterému člověk hloubku
+    nenastavil, čte s doporučenou hloubkou: od výzkumu 1.42.0 **běžná** (`medium`), dřív **vyšší** (`high`).
   - druhý čtenář čte naslepo, prvního čtení nevidí ([R3.5](R3-verification-and-citation.md#R3.5));
   - agent, který teď číst nemůže (přihlášení vypršelo, vyčerpaný limit), se nabídne s důvodem a čtenáře s ním nejde
     spustit. Model, který nainstalovaný Codex nezná, ukončí čtení jako selhání čtenáře s tímto důvodem.
@@ -499,6 +519,7 @@ Výsledek u každého čtení říká, kdo četl.
   (slepý čtenář), `--readers 2`.
 - **Platí od:** výzkum 1.29.0, aplikace 3.25.0
 
+<!-- zdroj: research:ab2c7b2c src/core/readchoice.ts readerDefault (said ?? RECOMMENDED_EFFORT jen u jiného agenta než výzkumu), src/agents/effort.ts RECOMMENDED_EFFORT medium (dřív high) · app:strings.ts read.thorough (low rychlá, medium běžná, high vyšší, xhigh nejvyšší) -->
 <!-- zdroj: app:6bd8609e src/strings.ts read.c1/c1Sub/c2/c2Sub/readersWhy, refine, readerN, colProgram, colModel, colThorough, thorough.*, bySettings, changed, reset, agentWhyAuth/agentWhyLimit, downRow, readBy, readerView, whoLine, whoSame · research:c2a690ea strom help document read (--agent/--model/--effort, --blind-agent/--blind-model/--blind-effort: „default model.vision — never weaker for handwriting“) · assets/lang/cs.json read.source.same · CHANGELOG.cs.md 1.29.0 · spec 059 K1.2, K2.1, K2.2, K6.6 -->
 
 <a id="R8.8.2"></a>

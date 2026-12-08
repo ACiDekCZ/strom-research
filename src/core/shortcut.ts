@@ -12,6 +12,7 @@ import { lastingLauncher } from "./self.ts";
 import { isAgentMark } from "./which.ts";
 import { assetPath } from "./assets.ts";
 import { macTerminal } from "./terminal.ts";
+import { OPEN_PATH_VAR, startOpen, windowsOpen, type OpenCommand } from "./open.ts";
 import { ui, type UIKey } from "../cli/ui.ts";
 
 /** Strom Research's icon, as each system takes it. */
@@ -92,6 +93,15 @@ export function createShortcut(name: string, env: Env, platform: NodeJS.Platform
 }
 
 /**
+ * Windows: how the handover's .cmd starts in a new console window — never cmd.exe /c start with its path, which cmd.exe
+ * would read as its own (B079: a research folder named Lho%PATH%tákovi, %CMDCMDLINE:~-1%&… runs a command). The path
+ * only in the child's environment (core/open.ts); the environment otherwise strom's own, as the window always had it.
+ */
+export function handoverCommand(file: string): OpenCommand {
+  return windowsOpen(file, process.env, "console");
+}
+
+/**
  * Run strom with these arguments in a new terminal window, in this folder — an
  * agent hands the research over to its own conversation (strom chat) without
  * starting one inside itself. strom's own settings from the environment go
@@ -124,7 +134,7 @@ export function openInNewTerminal(
   const scriptOnly = env.STROM_TERMINAL_TEST === "script" && env.STROM_ISOLATED === "1";
   if (env.STROM_NO_OPEN === "1" && !scriptOnly) return false;
   const { command, args } = lastingLauncher();
-  const skip = new Set(["STROM_WORKER", "STROM_SESSION", "STROM_IN_AGENT", "STROM_NONINTERACTIVE", "STROM_HANDOVER", "STROM_ADDONS"]);
+  const skip = new Set(["STROM_WORKER", "STROM_SESSION", "STROM_IN_AGENT", "STROM_NONINTERACTIVE", "STROM_HANDOVER", "STROM_ADDONS", OPEN_PATH_VAR]);
   const own = Object.entries(env).filter(([k, v]) => k.startsWith("STROM_") && !skip.has(k) && v !== undefined) as [string, string][];
   const marks = Object.keys(env).filter(isAgentMark);
   const dir = path.join(cwd, ".strom", "open");
@@ -139,16 +149,14 @@ export function openInNewTerminal(
   // the title without what a shell or a terminal reads as its own (quotes, controls, escapes)
   const title = opts.title?.replace(/[\p{Cc}\p{Cf}"'`$\\%^&|<>!]/gu, "").slice(0, 120);
   if (platform === "win32") {
-    // a .cmd reads %…% as a variable even in quotes (a link's name=, a folder with a %): each % doubled
+    // a .cmd reads %…% as a variable even in quotes (a link's name=, a folder with a %, a setting's value): each %
+    // doubled; the variable that brought the script's path (handoverCommand) cleared, so no strom there sees it
     const q = (a: string) => `"${a.replace(/"/g, '""').replace(/%/g, "%%")}"`;
     const file = path.join(dir, `strom-${stamp}.cmd`);
-    const lines = ["@echo off", "chcp 65001 >nul", ...(title ? [`title ${title}`] : []), ...marks.map((k) => `set "${k}="`), ...own.map(([k, v]) => `set "${k}=${v}"`), 'set "STROM_HANDOVER=1"', `cd /d ${q(cwd)}`, [command, ...args, ...argv].map(q).join(" "), "if errorlevel 1 pause", ""];
+    const lines = ["@echo off", "chcp 65001 >nul", ...(title ? [`title ${title}`] : []), ...[...marks, OPEN_PATH_VAR].map((k) => `set "${k}="`), ...own.map(([k, v]) => `set "${k}=${v.replace(/%/g, "%%")}"`), 'set "STROM_HANDOVER=1"', `cd /d ${q(cwd)}`, [command, ...args, ...argv].map(q).join(" "), "if errorlevel 1 pause", ""];
     fs.writeFileSync(file, lines.join("\r\n"));
     if (scriptOnly) return true;
-    const r = spawn(env.ComSpec ?? "cmd.exe", ["/d", "/c", "start", '""', file], { detached: true, stdio: "ignore", windowsHide: true });
-    r.on("error", () => undefined);
-    r.unref();
-    return true;
+    return startOpen(handoverCommand(file));
   }
   const q = (a: string) => `'${a.replace(/'/g, `'\\''`)}'`;
   const file = path.join(dir, `strom-${stamp}.command`);

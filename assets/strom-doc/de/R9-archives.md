@@ -997,7 +997,8 @@ Schritte bei einer Aufgabe, die auf Bilder eines Archivs wartet, wohin der Agent
 ## R9.10 Beispiele
 
 Stufen und Grenzen stammen aus der Liste der Archive der Forschung 1.27.0, DigiArchiv SOA Třeboň aus der Forschung
-1.28.0, BLHA aus der Forschung 1.35.0. Die Familie Horák ist erfunden.
+1.28.0, BLHA aus der Forschung 1.35.0, APERTUS und Arcinsys Niedersachsen aus der Forschung 1.42.0. Die Familie
+Horák ist erfunden.
 
 <a id="R9.10.1"></a>
 ### R9.10.1 Moravský zemský archiv (Acta Publica)
@@ -1121,6 +1122,46 @@ Stufen und Grenzen stammen aus der Liste der Archive der Forschung 1.27.0, DigiA
 - **Gilt seit:** Forschung 1.35.0
 
 <!-- zdroj: research:465c54ea assets/archives.json blha-recherche.brandenburg.de (restricted, browserOnly, terms robots.txt, quoteFrom reply, replied 2026-11-18, robots Disallow / zrušeno odpovědí pro jednotlivé snímky, nejvýš 2 požadavky, imagesFrom blha-digi.brandenburg.de, scope: nikdy prohledávání databáze ani celá kniha, adresa prohlížeče snímek nejmenuje, citace „BLHA, Rep. 5KB Nr. <n>“; bez wholeBook), blha-digi.brandenburg.de (restricted, IIIF, po jednom), blha.brandenburg.de (unknown, pace 10 s) · src/core/net.ts HUMAN_PACE 10 s · src/commands/archives.ts paceFor · src/core/terms.ts allows (browserOnly + restricted) · src/core/books.ts downloadOf (bez údaje range) · CHANGELOG.cs.md 1.35.0 (BLHA podle odpovědi z 18. 11. 2026) · commit d013df1c -->
+
+<a id="R9.10.8"></a>
+### R9.10.8 APERTUS (Landesarchivverwaltung Rheinland-Pfalz)
+
+- Archiv: erlaubt. Es betrifft die Personenstandsregister und Namensverzeichnisse, die das Archiv online gestellt hat
+  (Register älter als 130 Jahre), auf apertus.rlp.de.
+- Das Archiv hat am 7. 12. 2026 geantwortet (das wörtliche Zitat steht in der Liste): die Bilder in APERTUS darf jeder
+  öffnen, empfohlen wird ein mäßiges Tempo; sie auf dem eigenen Computer zu speichern und vom KI-Assistenten lesen zu
+  lassen, ist erlaubt. Eine Zahl für das Tempo hat das Archiv nicht genannt, daher gilt das langsame Standardtempo
+  von strom, Bild für Bild. Bilder von Quellen, die jünger als 150 Jahre sind, lassen sich nur mit Zustimmung des
+  Archivs veröffentlichen.
+- Aufgabe: die Geburt von Josef Horák in einem rheinischen Personenstandsregister. Der Downloader lädt die nötigen
+  Bilder im Tempo des Archivs, ohne Erlaubnis; ohne Downloader baut der Agent einen
+  ([R8.2](R8-reading-scans.md#R8.2)).
+- Buch: die Bedingungen erlauben, das ganze Buch herunterzuladen ([R6.8.1](R6-awaiting-action.md#R6.8.1)).
+- Zitation: APERTUS hat einen dauerhaften Link nur bei einem Eintrag, nie bei einem Bild. Jede Zitation eines Bilds
+  nennt daher den dauerhaften Link des Eintrags (`https://apertus.rlp.de/index.php?PLINK=1&ID=…`) und den Dateinamen
+  des Bilds (`PStA_…`), wie es die Antwort des Archivs angibt.
+- **Gilt seit:** Forschung 1.42.0 (Antwort des Archivs)
+
+<!-- zdroj: research:3cca355f assets/archives.json apertus.rlp.de (allowed, quoteFrom reply, replied 2026-12-07, robots none (404), scope: matriky a rejstříky online (starší 130 let), po jednom mírným tempem (bez čísla: pomalé výchozí), uložení a čtení AI asistentem dovoleno, zveřejnění snímků mladších 150 let se souhlasem archivu, citace permalink záznamu + název souboru PStA_…; wholeBook allowed from terms) · CHANGELOG.cs.md 1.42.0 -->
+
+<a id="R9.10.9"></a>
+### R9.10.9 Arcinsys Niedersachsen und Bremen
+
+- Archiv: Stufe unbekannt, also wie eingeschränkt ([R8.2](R8-reading-scans.md#R8.2)). Es betrifft die Findmittel der
+  niedersächsischen und bremischen Archive und einen Teil ihrer Digitalisate (bremische Personenstandsregister
+  1811–1875 und ab 1874/76, Stammtafeln, Passregister), einen Eintrag und ein Bild nach dem anderen, im langsamen
+  Standardtempo von strom.
+- Das Niedersächsische Landesarchiv hat am 1. 12. 2026 geantwortet (das wörtliche Zitat steht in der Liste): seine
+  Digitalisate stehen in der Regel unter der Lizenz Public Domain Mark 1.0 und dürfen kostenlos heruntergeladen,
+  weiterverwendet und weitergegeben werden; der Katalog steht unter CC0 1.0. Eine beim Bild angegebene Lizenz
+  (Urheberrecht oder ein anderes Recht) hat Vorrang. Tempo und automatisches Öffnen erwähnt die Antwort nicht.
+- Die Antwort gilt nur für das Niedersächsische Landesarchiv, nicht für die Bilder des Staatsarchivs Bremen im selben
+  Arcinsys; ihre Lizenz ist bei jedem Bild angegeben.
+- Zitation: immer die Archivsignatur, im Internet der Link aus **Verlinken** bei der Beschreibung des Eintrags (für
+  registrierte Nutzer von Arcinsys).
+- **Gilt seit:** Forschung 1.42.0 (Antwort des Archivs)
+
+<!-- zdroj: research:3cca355f assets/archives.json arcinsys.niedersachsen.de (level unknown, quoteFrom reply, replied 2026-12-01, robots Sitemap only, scope: pomůcky a část digitalizátů Dolního Saska a Brém, po jednom, pomalé výchozí tempo; odpověď bez tempa a automatického otevírání; katalog CC0 1.0, snímky zpravidla Public Domain Mark 1.0, licence u snímku má přednost; citace signaturou, na internetu odkaz „Verlinken“; jen NLA, ne Staatsarchiv Bremen) · CHANGELOG.cs.md 1.42.0 -->
 
 <a id="R9.12"></a>
 ## R9.12 Volkszählungen als Quelle

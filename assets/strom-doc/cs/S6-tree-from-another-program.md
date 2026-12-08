@@ -201,7 +201,17 @@ vrátit.
 - **Od aplikace 3.33.0:** zálohy jsou výstup pro sebe: plná data všech osob. Okno **Historie záloh** stromu
   s žijícími to řekne: „Obsahuje všechny údaje žijících osob – pro vlastní zálohu nebo přenos, ne ke sdílení.“
   ([S11.5](S11-protecting-living-people.md#S11.5)).
+- **Od aplikace 3.37.0:** velký strom (nad 20 000 osob nebo 40 MB) se v prohlížeči ukládá po částech; pod 15 000
+  osob a 30 MB zase vcelku. Než ho aplikace poprvé rozdělí, uloží zálohu **Před úpravou dat pro novou verzi**; když
+  zálohu uložit nejde, strom zůstane uložený vcelku. Strom uložený po částech starší verze aplikace nepřepíše
+  ([S1.6](S1-connecting-app-and-research.md#S1.6)).
+  **Správa stromů** › ⋯ › **Uložit jako jeden záznam…** („Pro starší verzi aplikace v tomto zařízení“), jen u stromu
+  uloženého po částech, ho uloží zase vcelku, aby ho otevřela i starší verze v tomto zařízení. Potvrzení řekne
+  velikost; nejdřív se uloží záloha a bez ní se nic nezapíše („… Zůstává po částech.“). Další změna v této verzi strom
+  uloží zase po částech.
 
+<!-- zdroj 3.37.0: app:d238a71b src/tree-manager.ts (joinParts: záloha, jinak nic), strings.ts treeManager.joinParts, joinPartsHint, joinPartsTitle, joinPartsMessage, joinPartsFailed · dirigent:spec/160 U3a, 337 -->
+<!-- zdroj 3.37.0: app:6c3399f0, 7a9dece3 src/tree-parts.ts (persons 20 000, bytes 40 MB, zpět pod 15 000 a 30 MB, partSize 2000), src/tree-manager.ts backupBeforeParts (createSnapshot 'pre-migration'; selže → jeden záznam), PARTS_DATA_VERSION 29 · strings.ts snapshots pre-migration · dirigent:spec/160 U3a -->
 <!-- zdroj: app:1c9b2392 src/snapshots.ts SnapshotReason pre-import, pre-merge · src/ui/import-export.ts:818, :940 snapshotNow('pre-import') · src/data.ts:892 · src/ui/merge-ui.ts:769 · src/ui/tree-actions.ts:196 · strings.ts snapshots.menu, title, autoLabel, autoHint, inBrowser, budgetNote, createNow, restore, download · 3.27.0: app:5721b016 src/snapshots.ts SnapshotReason pre-migration, src/tree-manager.ts joinQualityOnlySourcesOf, strings.ts pre-migration · 3.32.0: app:debf50cc src/data.ts:2047 backupBeforeMerge (bez ohledu na automatické zálohy, keepFor), snapshotNow pre-import/pre-merge vždy · src/snapshots.ts planRetention (keepFor se nesmaže), retention · src/merge/write.ts:231 · strings.ts snapshots.autoHint, mergeWizard.backupLine, retentionAsk, backupFailed, vsBackup · spec 134 K0.4 · app:e2a6d712 pre-merge-undo „Před odvoláním sloučení“ (134 N5) · e4e3eeea pre-migration před odpojením kopie · 3.33.0: app:11d35186 index.html:40323 snapshots-self, src/ui/snapshots-ui.ts:76 (jen se žijícími), strings.ts privacy.selfOnly -->
 
 <a id="S6.6"></a>
@@ -245,7 +255,13 @@ Export GEDCOM se nejdřív ptá, **K čemu soubor je**: **Zpět do {program}** (
   - **Zpět do {program}** je výstup pro sebe: blok ochrany nemá, plná data zůstávají a okno to řekne větou
     „Obsahuje všechny údaje žijících osob – pro vlastní zálohu nebo přenos, ne ke sdílení. Soubor obsahuje údaje
     N žijících osob. Patří jen do vlastního programu.“ ([S11.5](S11-protecting-living-people.md#S11.5)).
+- **Od aplikace 3.37.0:** **Ke sdílení s ostatními** s režimem **Plná data** a celým stromem nese i záznamy, které
+  má jen aplikace: seznamy osob, uložené pohledy tabulky, výřez portrétu z celé fotky a značky **Není chyba**
+  ([S2.2.4](S2-edits-from-the-app.md#S2.2.4)). Takový soubor načtený zpět do Stromu je vrátí. Nenese je **Zpět do
+  {program}**, soubor s chráněnými žijícími osobami, export jen části stromu nebo seznamu ani Dárek
+  ([A9.9.3](A9-using-the-app.md#A9.9.3)); cizí programy tyto značky Stromu nečtou.
 
+<!-- zdroj: app:42743a55 src/ui/import-export.ts wholeFile (privacy full, bez privacyMark, scoped, backTo, traceOf) → appRecords, noErrMarks · src/ged-exporter.ts appRecords && !privacy && !backTo, _STROM_CROP jen s photoSource · src/ged-lists.ts · dirigent:spec/168 O1, O2 -->
 <!-- zdroj: app:7cf409bd src/ged-exporter.ts backSourceRecordCount (sourceGroups: jeden záznam za skupinu) · src/ui/export-gedcom-ui.ts backSources → exportGed.sumSources · e2e/export-gedcom-back.spec.ts · app:1c9b2392 src/ged-exporter.ts backToXrefs (původní xref, ID řádky úrovně 1, REFN + TYPE {prog} xref, _XXX téhož programu, jinak _STROM_IMPORT / _STROM_XID) · src/ui/import-export.ts:267 keepDeceasedSources: true (jen GEDCOM) · strings.ts exportGed.* · 3.33.0: app:11d35186 src/ui/export-gedcom-ui.ts:196 export-back-living (privacy.selfOnly + exportGed.livingNote), fe52bfb2 src/privacy.ts applyOutputPrivacy, src/ui/encryption-ui.ts exportPresetPrivacy -->
 
 <a id="S6.7"></a>

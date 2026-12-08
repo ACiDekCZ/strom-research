@@ -15,6 +15,7 @@ import { treeHookCommand } from "./web.ts";
 import { DESKTOP_TERMINAL_MATCHER, DESKTOP_TERMINAL_TOOLS, desktopTerminalRefusal } from "./desktopterminal.ts";
 import type { Env } from "./paths.ts";
 import { helpCircumventRefusal, helpCircumvents, inHelp } from "./helpmode.ts";
+import { cmdRefusal, shellRunsCmd, stromThroughCmd } from "./winshell.ts";
 
 /** The bridge's notes in .strom (live.ts liveFile, lastFile). */
 export const BRIDGE_NOTES = ["live.json", "live-last.json"] as const;
@@ -164,9 +165,10 @@ export function bridgeRefusal(what: string): string {
 
 /**
  * Answer one call of a shell tool: a refusal when it reaches the bridge — in the desktop app's terminal also what the
- * tree's rules of Bash deny and the person's own commands of strom (core/desktopterminal.ts) —, else nothing.
+ * tree's rules of Bash deny and the person's own commands of strom (core/desktopterminal.ts) —, on Windows strom through
+ * cmd.exe with words it would read as its own (core/winshell.ts), else nothing.
  */
-export function answerShellEvent(ev: ShellEvent, o: { cwd: string; env?: Env }): { decision?: "deny"; reason?: string } {
+export function answerShellEvent(ev: ShellEvent, o: { cwd: string; env?: Env; platform?: NodeJS.Platform }): { decision?: "deny"; reason?: string } {
   const root = findTreeUpwards(ev.cwd && path.isAbsolute(ev.cwd) ? ev.cwd : o.cwd);
   if (!root) return {};
   // a command of the agent's shell is a sign of life of its session: its task stays held (core/holds.ts; at most once a minute)
@@ -178,6 +180,9 @@ export function answerShellEvent(ev: ShellEvent, o: { cwd: string; env?: Env }):
   // would take it off or run strom round it is refused (core/helpmode.ts)
   const round = inHelp(env) ? helpCircumvents(ev.command) : undefined;
   if (round) return { decision: "deny", reason: helpCircumventRefusal(round) };
+  // Windows: strom through cmd.exe (strom.cmd) with words cmd.exe reads as its own — a text that would run another
+  // program past the rule that allows strom alone (B079, core/winshell.ts); Git Bash's strom gets them as they are
+  if ((o.platform ?? process.platform) === "win32" && stromThroughCmd(ev.command, !!ev.terminal || shellRunsCmd(ev.tool))) return { decision: "deny", reason: cmdRefusal() };
   if (!ev.terminal) return {};
   const refused = desktopTerminalRefusal(root, ev.command, o.env ?? {});
   return refused ? { decision: "deny", reason: refused } : {};

@@ -80,12 +80,12 @@ test("a conflict between sources: the conclusion as the terminal writes it, the 
   Object.assign(w.env, clock.env);
   try {
     await lhotak(w);
-    // the gate: none yet in production, every beta copy, an app of no version not
-    assert.equal(APP_DECIDES_CLAIMS, undefined);
-    assert.equal(APP_DECIDES_CLAIMS_BETA, undefined);
+    // the gate: production from 3.37.0, a beta copy from 3.37.0-beta.8, an app of no version not
+    assert.equal(APP_DECIDES_CLAIMS, "3.37.0");
+    assert.equal(APP_DECIDES_CLAIMS_BETA, "3.37.0-beta.8");
     const prod = new Settings({ ...w.env, STROM_APP_URL: "https://stromapp.info/run/" }, {});
     const beta = new Settings({ ...w.env, STROM_APP_URL: "https://beta.stromapp.info/run/" }, {});
-    assert.deepEqual([appDecidesClaims(prod, "9.0.0"), appDecidesClaims(beta, "3.37.0"), appDecidesClaims(beta, undefined)], [false, true, false]);
+    assert.deepEqual([appDecidesClaims(prod, "3.37.0"), appDecidesClaims(prod, "3.36.0"), appDecidesClaims(beta, "3.37.0"), appDecidesClaims(beta, "3.37.0-beta.7"), appDecidesClaims(beta, undefined)], [true, false, true, false, false]);
     assert.deepEqual([appDecidesClaims(prod, "3.38.0", "3.38.0"), appDecidesClaims(prod, "3.37.9", "3.38.0"), appDecidesClaims(beta, "3.38.0-beta.1", undefined, "3.38.0-beta.2")], [true, false, false]);
     // a device names what it may do
     assert.ok(deviceActions({}, { local: null }).includes("conflict.claims"));
@@ -125,10 +125,11 @@ test("a conflict between sources: the conclusion as the terminal writes it, the 
     const t3 = Tree.open(w.cwd, w.env);
     assert.match(conflictOf(exportGedcom(t3, { ...opts, decideClaims: { agent: true } }).text, "P0001", "X0003"), /\n3 _STROM_WHY pozdější pramen\n3 _BY agent\n3 _AT /u);
     assert.doesNotMatch(conflictOf(exportGedcom(t3, { ...opts, decideClaims: { agent: false } }).text, "P0001", "X0003"), /_BY/u, "an archive says nothing of an agent");
-    // the bridge's /tree.ged: a beta copy of the app gets it, the production app not yet
-    const ged = (url: string) => buildGed({ root: w.cwd, env: { ...w.env, STROM_APP_URL: url }, head: headOf(w.cwd) ?? "", version: "3.37.0", links: [], budgetMs: 0 }).bytes.toString("utf8");
+    // the bridge's /tree.ged: a beta copy of the app and the production app from 3.37.0 get it, an older one not
+    const ged = (url: string, version = "3.37.0") => buildGed({ root: w.cwd, env: { ...w.env, STROM_APP_URL: url }, head: headOf(w.cwd) ?? "", version, links: [], budgetMs: 0 }).bytes.toString("utf8");
     assert.match(conflictOf(ged("https://beta.stromapp.info/run/"), "P0001", "X0001"), /\n3 _STROM_WHY Věk při úmrtí/u);
-    assert.doesNotMatch(ged("https://stromapp.info/run/"), /_STROM_WHY/u);
+    assert.match(conflictOf(ged("https://stromapp.info/run/"), "P0001", "X0001"), /\n3 _STROM_WHY Věk při úmrtí/u);
+    assert.doesNotMatch(ged("https://stromapp.info/run/", "3.36.0"), /_STROM_WHY/u);
     // a conflict still open
     await w.ok(["conflict", "add", "Křestní jméno Jana Lhotáka", "--about", "P1", "--claim", "S1: Jan", "--claim", "S2: Johann"], AGENT); // X4
 

@@ -119,6 +119,34 @@ nemění.
 
 <!-- zdroj: app:7e92c784 src/data.ts switchTree/loadStartupTree (switchSeq, id stromu spolu s daty), getDataFor(treeId), save() páruje id s daty · 92f9e978 DataManager.isSwitchingTo(treeId) (odkládá se jen poslání stromu, na který se přepíná; autoDue při odpovědi mostu) · bbcc2b17 src/research-foreign-send.ts foreignSendCheck (FOREIGN_SEND_MIN_BASE 10, FOREIGN_SEND_SHARE 0.1, čísla REFN P…), src/ui/research-sync-ui.ts (auto, ruční, odchod ze stránky) · 302a2d3d (bez navigator.locks bez zámku) · CHANGELOG.cs.md 3.29.0 „Přepnutí stromu“ · prace/1115-app-prepnuti-stromu, prace/1115-app-odeslani-pred-prepnutim · hláška ručního poslání: app:65e7cba0 strings.ts sync.foreignNotSent, sync.undoneForeignNotSent (jen ručně a Poslat znovu) -->
 
+<a id="S2.2.4"></a>
+### S2.2.4 Seznamy osob, pohledy tabulky a výřezy portrétů ve výzkumu
+
+Některé záznamy má jen aplikace: seznamy osob ([A11](A11-lists-of-people.md)), uložené pohledy tabulky
+([A6.7.7](A6-views.md#A6.7.7)) a výřez portrétu z celé fotky ([A12.3](A12-portrait-and-couple-photo.md#A12.3)).
+Aplikace je posílá s celým stromem i výzkumu, který je umí uložit. Výzkum je uloží tak, jak přišly, a vrátí je
+v každé další verzi stromu. Proto je má i zařízení, které strom otevře z výzkumu ([S5.18](S5-phone.md#S5.18)).
+
+- **Hlídá kód:**
+  - aplikace je pošle jen výzkumu, který řekne, že je ukládá. Starší výzkum dostane strom jako dřív, bez nich;
+  - výzkum je ukládá zvlášť od stromu a nečte je. Agent je nevidí: podklady, hledání, přehled ani historie výzkumu
+    seznam nejmenují. Převede v nich jen odkazy na osoby a rodiny na čísla výzkumu. Osoba, kterou výzkum nenajde,
+    ze seznamu vypadne; ve vlastním pravidle seznamu zůstane jako chybějící;
+  - výzkum je vrací jen verzi aplikace, o které ví, že je umí číst. Soubor pro jiný program, chráněný soubor a část
+    stromu je nenesou nikdy ([S6.6](S6-tree-from-another-program.md#S6.6));
+  - každý seznam a pohled se slučuje zvlášť: vyhraje novější změna. Smazání je značka, která vyhraje jako každá
+    jiná změna. Seznam, který v souboru chybí, se nemaže: starší soubor bez těchto záznamů nic neodebere;
+  - výřez portrétu vrací výzkum až po prvním poslání stromu, které výřezy neslo. Do té doby si aplikace nechá
+    vlastní;
+  - výzkum nevezme seznam ani pohled, který nejde přečíst, a seznam nebo pohled nad svůj limit: 256 KiB jednoho
+    záznamu, nejvýš 1000 seznamů a 200 pohledů na strom (i se značkami smazání). Takový záznam zůstane jen
+    v aplikaci a přehled změn ho jmenuje ([S2.5.1](#S2.5.1)).
+- **Značky Není chyba** ([A5.7](A5-tree-check.md#A5.7)) do souboru stromu nejdou. Výzkum je dostává zvlášť,
+  od výzkumu 1.42.0 i značky u domu, které osoby nemají.
+- **Platí od:** aplikace 3.37.0, výzkum 1.42.0
+
+<!-- zdroj: app:0a1c0a22, c34a8e7a, 4017e647 src/ged-lists.ts (hlavička _STROM_LISTS/_VIEWS/_CROPS/_NOTERRS, _STROM_LIST, _STROM_VIEW, _STROM_CROP pod OBJE, MAX_LISTS 1000, MAX_VIEWS 200, MAX_DATA_CHARS, mergeAppItems novější _UPD, _DEL, MISSING_PERSON_ID) · src/research-link.ts APP_RECORDS_FEATURE app.records, researchMediaOut · src/ged-exporter.ts:1274 appRecords jen bez privacy a backTo · src/quality-dismiss.ts QUALITY_HOUSE_FEATURE · research:9e415881 src/core/apprecords.ts (data/app/lists.json, views.json, crops.json; APP_LISTS_MAX 1000, APP_VIEWS_MAX 200, APP_DATA_MAX 256 KiB UTF-8; agent nevidí; _STROM_NOTERR projde, značky jen /quality; app.unreadable, app.tooLarge) · src/core/stromapp.ts appReadsAppRecords (brána APP_READS_APP_RECORDS) · src/gedcom/export.ts:186 · 1d553cdc (_STROM_CROPS Y až po první synchronizaci s výřezy, 168 D1) · src/core/live.ts:710 quality.house · CHANGELOG.cs.md 3.37.0 „Domy, seznamy a výzkum“ · dirigent:spec/168 K1.1, P2, O3–O5 · prace/1206-app-168-u3, 1207-app-168-u4, 1206-vyzkum-168-u2, 1207-vyzkum-168-d1 -->
+
 <a id="S2.3"></a>
 ## S2.3 Co výzkum s poslanými úpravami udělá
 
@@ -377,11 +405,15 @@ s důvodem jejími slovy.
 - Řádek nové citace, kterou výzkum nepřevzal, uvádí všechny citované prameny, které strom má, i pramen v aplikaci
   nový.
 - Pozdější stav výzkumu doplní tentýž seznam bez hlášky.
+- **Seznam osob a pohled tabulky** ([S2.2.4](#S2.2.4)), které výzkum nevzal, mají řádek „seznam osob“ nebo „pohled
+  tabulky“ · název a důvod: „výzkum ho nedokázal přečíst; zůstává jen tady v aplikaci“, nebo „přes limit výzkumu
+  (velikost nebo počet seznamů a pohledů); zůstává jen tady v aplikaci“. Platí od aplikace 3.37.0 s výzkumem 1.42.0.
 - **Hranice:** výzkum bez kódů se chová jako dřív: poslání, ze kterého nic nepřevzal, hlásí „Výzkum z tohoto
   poslání nic nového nepřevzal.“ Důvody u citací (první tři řádky tabulky) posílá výzkum jen aplikaci, která hlavní
   citaci čte; starší aplikace je nedostane.
-- **Platí od:** aplikace 3.29.0 s výzkumem 1.34.0
+- **Platí od:** aplikace 3.29.0 s výzkumem 1.34.0; seznamy osob a pohledy tabulky aplikace 3.37.0 s výzkumem 1.42.0
 
+<!-- zdroj: app:42743a55 src/ui/research-changes-ui.ts nwAppRecordRow · strings.ts sync.nw.app.unreadable, app.tooLarge, typeList, typeView · research:9e415881, 1d553cdc src/core/apprecords.ts notWritten app.unreadable, app.tooLarge -->
 <!-- zdroj: app:1e10a1dd src/ui/research-sync-ui.ts:1985-2005 (SYNC_NW_CODES_FEATURE, notTakenToast, nothingTakenToast), :2849 notTakenTitle · src/ui/research-changes-ui.ts nwReason, NW_TODAY_WHY · strings.ts sync.notTakenToast, notTakenTitle, nw.*, nwUnknown, nothingTakenToast · research:355df0a5 src/core/sync.ts notWritten codes, skipped codes, /status sends[].notWritten (nejvýš 50) · ZADANI_VYZKUM_hlavni-citace.md V4, V5 · spec 095 K3.4 · event.retracted: app:bcf456ee strings.ts sync.nw.event.retracted (notWritten i skipped), src/ui/research-changes-ui.ts nwRowParts more (cites) · research:4a5887dc src/core/sync.ts retractedDiff (code event.retracted: fact.uncite, fact.main, fact.cite s cites, fact.note, fact.detail, fact.confirm), cli/ui.ts + cs/de/pl.json ui.sync.do.event.retracted · prace/1115-vyzkum-095-retract -->
 
 <a id="S2.6"></a>

@@ -5,9 +5,31 @@ Was die App im Stammbaum überwacht, mit welchen Schwellen und was sich mit eine
 Fehler** markieren oder von der Forschung bewerten lassen. Beschrieben werden die Strom-App 3.21.2 (und die Forschung
 1.25.2); was später hinzukam, trägt seine Versionsnummer. Die **Stammbaum-Prüfung** mit ihrem Bericht und den
 KI-Prüfungen ([A5.1](#A5.1) bis [A5.1.9](#A5.1.9)), die Prüfungen der Häuser ([A5.10](#A5.10)) und `strom health` mit
-`strom audit` ([A5.9](#A5.9), [A5.9.1](#A5.9.1)) beschreiben die App 3.33.0 und die Forschung 1.38.0.
+`strom audit` ([A5.9](#A5.9), [A5.9.1](#A5.9.1)) beschreiben die App 3.33.0 und die Forschung 1.38.0, ebenso wie die
+Erläuterung der einzelnen Prüfungen ([A5.11](#A5.11) bis [A5.13](#A5.13)).
 Die Forschung hat eine eigene Prüfung `strom check` ([R5](R5-conflicts.md)). Sie ist hier nicht beschrieben, außer an
 den Stellen, an denen beide übereinstimmen.
+
+**Was bei der Stammbaum-Prüfung geschieht:**
+
+1. Die Wahl **Stammbaum-Prüfung** legt den Umfang fest: den ganzen Stammbaum, eine Richtung oder eine Person
+   ([A5.1.2](#A5.1.2)). Bei einem Stammbaum mit laufender Forschung bietet sie auch KI-Prüfungen an ([A5.1.6](#A5.1.6)).
+2. **Prüfung starten** (ohne KI-Prüfungen **Bericht erstellen**): die App berechnet sofort die Datenprüfung und die
+   eingebauten Prüfungen ([A5.11](#A5.11)), im Browser, ohne KI und kostenlos.
+3. Zugleich fragt sie die laufende Forschung nach deren Zeilen und Schritten ([A5.12](#A5.12)). Die Forschung berechnet
+   sie selbst, ohne Agenten; die App wartet höchstens 4 s.
+4. Aus beidem stellt sie den Bericht zusammen: Übersicht, was das Wachstum des Stammbaums bremst, empfohlene Schritte
+   in fester Reihenfolge, Fehler in den Daten und die Zeilen der Prüfungen ([A5.1](#A5.1)).
+5. Mit angekreuzten KI-Prüfungen schickt sie der Forschung eine Aufgabe an den Anfang der Warteschlange. Diese macht
+   der Agent der Forschung in seiner nächsten Sitzung und verbraucht dabei das KI-Abonnement ([A5.13](#A5.13)). Die
+   Befunde erscheinen im Bericht, sobald sie hinzukommen.
+
+- **Was gespeichert wird:** der Bericht in den Daten des Stammbaums: Umfang, Anzahlen, Zeilen der Prüfungen und
+  Schritte. Der Stammbaum hält den neuen Bericht und einen davor ([A5.1.5](#A5.1.5)). Die Liste der Fehler in den
+  Daten wird nicht gespeichert; sie wird bei jedem Öffnen des Berichts neu berechnet. Die KI-Prüfung, ihre Befunde und
+  die Entscheidungen darüber liegen in der Forschung (Bericht C…); der Bericht in der App verweist nur auf sie.
+- **Was sich nicht ändert:** weder der Stammbaum noch die Forschung. Die Korrektur macht ein Mensch, oder der Agent
+  erst nach Annahme eines Befunds als Aufgabe der Warteschlange ([A5.1.8](#A5.1.8)).
 
 <a id="A5.1"></a>
 ## A5.1 Die Prüfung und ihre Befunde
@@ -150,7 +172,7 @@ empfohlenen Schritt.
 |---|---|---|
 | **Fehler in den Daten** | Anzahlen („… (ohne „kein Fehler“)“), **Fehler in den Daten ›** | „3 Fehler in den Daten“ · **Fehler zeigen**; nur Fehler, keine Befunde zu prüfen und Hinweise |
 | **Vollständigkeit und Belege** | „ohne Quelle 12 von 80 Personen“, **Datenqualität ›** | „12 Personen ohne Quelle“ · **Im Stammbaum zeigen** |
-| **Struktur** | die Zahl der nicht verbundenen Teile, **Struktur ›** | „Nicht verbundene Teile: 2“ · **In Familien aufteilen** |
+| **Struktur** | „24 Verbindungen · 2 nicht verbundene Teile“ oder „24 Verbindungen. Alle Personen sind zu einer Familie verbunden.“, **Datenqualität ›** | „Nicht verbundene Teile: 2“ · **In Familien aufteilen** |
 | **Datensicherheit** | „Sicherungsdatei am 4.2.2025“, „noch nicht in einer Datei gespeichert“ oder „auf diesem Gerät unbekannt“ | „Der Stammbaum ist seit 40 Tagen nicht in einer Datei gespeichert“ · **Sicherung speichern** |
 | **Abdeckung der Vorfahren** | „ab Jan Horák: Urgroßeltern 5 von 8 bekannt“, „ab Jan Horák: keine bekannte Generation mit Lücke“ oder „keine Person gewählt“, **Vorfahren ›** | „Großeltern (Jan Horák): 3 von 4 bekannt“ · **Vorfahren zeigen** |
 | **Zu bestimmende Orte** | die Zahl der Orte ohne Lage oder „jeder Ort hat eine Lage“, **Orte ›** | „4 Orte ohne Lage“ · **Orte bestimmen** |
@@ -173,6 +195,7 @@ empfohlenen Schritt.
     der Forschung beschreibt [A5.1.4](#A5.1.4). Nach einer fertigen KI-Prüfung kann die KI die Reihenfolge ändern
     ([A5.1.9](#A5.1.9)).
   - Gezeigt werden die ersten 10 Schritte, weitere hinter „und 4 weitere Schritte ›“.
+- **Bedienung:** was jede Prüfung sucht und was sich mit einem Befund tun lässt: [A5.11](#A5.11).
 - **Gilt seit:** App 3.33.0
 
 <!-- zdroj: app:988b0f86 src/tree-health.ts HEALTH_BACKUP_DAYS 30, HEALTH_STEPS_SHOWN 10, ANCESTOR_STEP_MAX_GEN 3, STEP_ORDER, buildBuiltinReport, healthSteps (errors jen report.errors.errors) · src/ui/tree-health-ui.ts healthFacts (fileCopyAt ?? createdAt, hasUnsavedChanges, isViewMode → null, ancestorGenerations, collectPlaces), rootOf (focus, defaultPersonId) · strings.ts health.src*, step*, link*, moreSteps · commit 2ecf9e43 · app:44031fb6 src/tree-health.ts healthScopeRoot (osoba, linie personIds[0]), src/ui/tree-health-ui.ts rootOf · app:63230199 src/tree-health.ts HEALTH_SOURCES houses, healthSourcesFor (count overlap + noTown, traces noLocation), src/ui/tree-health-ui.ts healthFacts houses (hasNumberedHouse, shown.issues), case 'houses' (linkErrors), strings.ts health.srcHouses, srcHousesOk, srcHousesValue · ověřeno na app:c10e7295 -->
@@ -198,7 +221,7 @@ Schritte hinzu. Die App fragt sie bei jeder Prüfung danach und wartet höchsten
 
 | Schritt der Forschung | Warum | Schaltfläche |
 |---|---|---|
-| „Die Richtung Horákovi steht“ | „Keine Aufgabe der Richtung bewegt sich.“ | **Agent an der Richtung arbeiten lassen**; hat die Richtung wartende Aufgaben, **Öffnen** |
+| „Die Richtung Horákovi steht“ | „Keine Aufgabe der Richtung bewegt sich.“ | **Öffnen**: Gespräch mit dem Agenten der Richtung; hat die Richtung wartende Aufgaben, **Wartet auf Bearbeitung** der Richtung |
 | „2 Anfragen vor über 30 Tagen gesendet, ohne Antwort“ | „Eine Antwort kann per Post oder E-Mail gekommen sein.“ | **Antwort eintragen** |
 | „3 Sachen warten auf eine Entscheidung“ | „Hypothesen, Widersprüche und Importe, die die Forschung nicht allein entscheidet.“ | **Öffnen** |
 | „Die Warteschlange der Forschung ist leer“ | „Der Agent hat nichts zu tun.“ | **Forschung öffnen** |
@@ -218,13 +241,15 @@ Schritte hinzu. Die App fragt sie bei jeder Prüfung danach und wartet höchsten
   - Ein Archiv und die Beispielforschung haben keine Richtungen, Warteschlange, Anfragen, Abgleich von Richtungen,
     Enden der Zweige und kein Warten von Aufgaben.
   - Ohne Zeilen der Forschung sagt die Wahl, warum: „Die eigenen Prüfungen der Forschung kommen mit einer neueren
-    Strom-Forschung.“ (die Forschung kann es nicht), „Die eigenen Prüfungen der Forschung fehlen: Die Forschung läuft
-    gerade nicht.“, bei einem Stammbaum ohne Forschung „Weitere eingebaute Prüfungen kommen mit einem verbundenen
-    Strom Research.“
+    Strom-Forschung.“ (die Forschung kann es nicht), wenn die Forschung nicht läuft, die Markierung **Forschung aus ·
+    Einschalten** mit „Die eigenen Prüfungen der Forschung laufen, sobald die Forschung läuft.“ (ab App 3.37.0; nach
+    dem Einschalten laufen nur die Prüfungen der Forschung, [S1.11](S1-connecting-app-and-research.md#S1.11)), bei
+    einem Stammbaum ohne Forschung „Weitere eingebaute Prüfungen kommen mit einem verbundenen Strom Research.“
   - Läuft die Forschung nicht, ist die Schaltfläche eines Schritts der Forschung ausgeschaltet („Die Forschung läuft
     gerade nicht.“). Nach einem Import geht die Prüfung nicht an die Forschung.
 - **Bedienung:** Terminal `strom health` ([A5.9](#A5.9)); Verbindung mit der Forschung
-  [S1](S1-connecting-app-and-research.md).
+  [S1](S1-connecting-app-and-research.md); was jede Zeile sucht und was sich mit einem Befund tun lässt:
+  [A5.12](#A5.12).
 - **Gilt seit:** App 3.33.0 (Forschung 1.38.0)
 
 <!-- zdroj: app:988b0f86 src/research-health.ts HEALTH_FEATURE 'health', researchHealthRows (wholeTree fixes, material, consistency, growth), healthBuiltinScopeParam (import → null), HEALTH_BUILTIN_TIMEOUT_MS 4000, fetchResearchHealthBuiltin GET /health/builtin, parseResearchHealthBuiltin steps.slice(0, 10) · src/ui/tree-health-ui.ts healthResearchPart (none/off/old/ok), researchStepRow (actWork/actOpen…), researchOff · src/ui/tree-health-dialog-ui.ts builtinsMore, builtinsWhyOld, builtinsWhyOff · strings.ts health.srcConfirm…srcGrowth, stepLineStuck…stepMaterial, act* · research:d8742230, 3f541f54, 818a015b src/core/health.ts builtin, stepsOf (stuck = active && queued 0, queue-empty jen s aktivní linií, archive), SENT_OLD_DAYS 30, STEPS_MAX 10 · src/core/live.ts GET /health/builtin, BRIDGE_FEATURES health · CHANGELOG.cs.md 1.38.0 „Kontrola stromu“ -->
@@ -329,7 +354,8 @@ Warteschlange ([A5.1.7](#A5.1.7)). Die eingebauten Prüfungen laufen immer, und 
     ausgegraut zu sehen und lässt sich nicht ankreuzen, mit dem Satz „Eine KI-Prüfung starten und Befunde entscheiden
     geht am Computer mit der Forschung.“ ([S5.7](S5-phone.md#S5.7)).
 - **Bedienung:** **Stammbaum prüfen…**, **Person prüfen…**, **Richtung prüfen…** ([A5.1.2](#A5.1.2)) › Abschnitt
-  **KI-Prüfungen** › **Prüfung starten** · Terminal `strom health --ai` ([A5.9.1](#A5.9.1)).
+  **KI-Prüfungen** › **Prüfung starten** · Terminal `strom health --ai` ([A5.9.1](#A5.9.1)). Was jede KI-Prüfung
+  sucht, wer sie macht und wie lange: [A5.13](#A5.13).
 - **Gilt seit:** App 3.33.0 (Forschung 1.38.0)
 
 <!-- zdroj: app:33725830, 19ca7c42, c10e7295 src/research-health-ai.ts AUDIT_TYPES (G, A, B, C, D, H, I, L, E, F, J, K), HEALTH_AI_CATALOG (heavy E, F, J, K; L houses), healthAiOffered, healthAiRecommended, healthAiPickOf, researchRunsHealthAi (health + health.ai), healthRunScopeOf (person P…, line G…, import null), lastDoneRun, postHealthRun, postHealthDry · src/ui/tree-health-dialog-ui.ts healthDialogAiGate (ready, gated: researchDeviceAllows health-run), healthDialogAiRead, healthDialogEstimate (250 ms), healthDialogAiHtml (importAiNote, is-off, ai-rec, ai-none, aiChanged jen s lastDone, aiBigTree HEALTH_BIG_TREE 2000 nebo est.large), healthDialogEstimateHtml, healthDialogHtml (aiNoResearch, aiWhatIs, aiOff, aiPhone, aiOld, aiUpdate jen active), healthDialogWithAi · src/ui/tree-health-findings-ui.ts healthAiStart (health.running → běžící), healthAiSectionHtml (import, data-kai import → scope tree, aiChanged) · src/research-link.ts health-run na zařízení ne · strings.ts health.aiTitle, aiNote, aiRecommended, aiNone, aiHeavy, aiTypes, aiChanged, aiMinutes, aiEstimate, aiEstimateWait, estBuiltin, aiBigTree, startCheck, aiAskFailed, importAiNote, importAi · research:d8742230 src/core/health.ts AUDIT_CATALOG, estimate (per100, LARGE_SCOPE 2000), changedOf (lastAiReport, changedSince) · src/core/live.ts POST /health {ai, scope, changed, dry}, 409 health.running · dirigent:ZADANI_UIX_091 Dotazy D1 · CHANGELOG.cs.md 3.33.0 „Kontrola stromu“ -->
@@ -658,8 +684,9 @@ die erste Regel, die gilt:
   - Ein Urteil, das in eine offene Gruppe kommt, fügt nur ein Etikett hinzu. Neu eingeordnet wird erst beim nächsten
     Öffnen.
   - Unter der Gruppe steht **Die Forschung bewertet…** oder **Von der Forschung bewertet**. Läuft eine Forschung
-    nicht, die bei der letzten Verbindung bewertet hat: „Ohne Bewertung der Forschung – die Forschung läuft nicht.“
-    Eine Forschung, die nicht bewerten kann, wird nicht erwähnt.
+    nicht, die bei der letzten Verbindung bewertet hat: die Markierung **Forschung aus · Einschalten** mit „Die
+    Bewertung der Paare ergänzt die Forschung, sobald sie läuft.“ (ab App 3.37.0,
+    [S1.11](S1-connecting-app-and-research.md#S1.11)). Eine Forschung, die nicht bewerten kann, wird nicht erwähnt.
 - **Bedienung:** beim Urteil **Zusammenführen…** (Zusammenführen von Personen) oder **Neue Version laden** ·
   Terminal: `strom person compare P… P…`, für viele Paare `--pairs-from`. Verbindung mit der Forschung:
   [S1](S1-connecting-app-and-research.md).
@@ -712,15 +739,21 @@ Bei einer möglichen doppelten Person heißt die Schaltfläche **Zwei verschiede
     so, wie es jetzt geschrieben ist. An die Forschung geht sie nicht. Eine Markierung an **Von Hand gesetzte
     Reihenfolge der Ehen passt nicht zu den Daten** gilt für diese Reihenfolge der Ehen; eine andere von Hand gesetzte
     Reihenfolge zeigt den Befund wieder.
+  - **Ab App 3.37.0 (Forschung 1.42.0):** eine Markierung an einem Haus geht an die Forschung nach der Kennung des
+    Hauses, ohne Personen. Markierungen an Häusern, die früher **Nur in der App** blieben, werden erneut gesendet. Ein
+    Gerät, das den Stammbaum aus der Forschung öffnet, hat die Markierungen an Personen und Häusern wie der Computer
+    ([S5.18](S5-phone.md#S5.18)). Der Export **Zum Teilen mit anderen** mit der Stufe **Alle Angaben** und dem ganzen
+    Stammbaum trägt die Markierungen, und eine zurück in Strom geladene Datei bringt sie zurück
+    ([S6.6](S6-tree-from-another-program.md#S6.6)); eine Datei aus der Forschung trägt sie weiterhin nicht.
 - **Bedienung:** in der Zeile des Befunds **Kein Fehler** / **Zwei verschiedene Personen**, 6 s lang das Angebot
   **Rückgängig**. Die Liste **Als kein Fehler markiert: n** unter den Befunden (ab App 3.33.0 am Ende von **Fehler in
   den Daten** im Bericht [A5.1](#A5.1)), bei jeder Markierung das Datum oder
-
   **In der Forschung markiert**, Schaltfläche **Wiederherstellen** · Terminal: `strom quality list`,
   `strom quality dismiss possibleDuplicate P… P…`, `strom quality dismiss eventAfterDeath P… --subject 1861`,
   `strom quality undo …`. Die Markierung setzt nur der Mensch, nie der Agent.
 - **Gilt seit:** App 3.17.0 (Forschung 1.22.0)
 
+<!-- zdroj: app:c34a8e7a src/quality-dismiss.ts QUALITY_HOUSE_FEATURE quality.house (persons [], subject = id domu), qualityReleaseHouseMarks · src/ged-lists.ts _STROM_NOTERR (noErrMarks, jen soubor) · src/ui/import-export.ts wholeFile · research:9e415881, 1d553cdc src/core/live.ts quality.house, src/core/apprecords.ts (_STROM_NOTERR projde, značky jen /quality) · dirigent:prace/1207-app-168-u4 (e2e e4562735: značka domu houseNoLocation až do dat zařízení) · spec/168 O1 -->
 <!-- zdroj: app:src/validation.ts:1415 qualityFinding (3.27.0: marriageUnder16 rok, recordedAgeMismatch field + rok) · src/ui/table-view/table-bubble.ts · src/quality-dismiss.ts:47 sanitizeQualityDismissed, :152 dismissalFor, :186 dismissBody, mergeResearchMarks, carryOverTreeDecisions, dismissalsWithin · src/quality-bridge.ts:74 dismissReply · src/ui/quality-ui.ts:155 flushQuality, :257 readQualityMarks · src/data.ts:1674 dismissQualityFinding · src/ui/tree-stats.ts:104 DISMISS_TOAST_MS (3.33.0: app:988b0f86 src/ui/tree-health-errors-ui.ts DISMISS_TOAST_MS, qualityDismissedHtml) · 3.33.0: app:63230199 src/ui/tree-health-errors-ui.ts qualityMarkWhat (houseNumbersOverlap, houseNoLocation: id domu · čísla, houseTitle), app:35ac39dd qualityMarkWhat (marriageOrderClash: pořadí jako klíč) · strings.ts treeManager.notAnError, twoPeople, dismissedRow, sentToResearch, waitingForResearch, appOnly, markedInResearch · research:src/commands/quality.ts PERSON · src/core/afterdeath.ts -->
 
 <a id="A5.8"></a>
@@ -883,3 +916,630 @@ In einem Stammbaum mit Hausnummern ([S10.1](S10-houses.md#S10.1)) sucht die Date
 - **Gilt seit:** App 3.33.0
 
 <!-- zdroj: app:63230199 src/validation.ts checkHouses (collectHouses prázdné → nic, HOUSE_OVERLAP_YEARS 1, withResearchNumbers, overThreshold, data.houses location, research 'unknown' → nic, row.located !== false, houseNumberWithoutTown, placeFactLabel) · src/ui/house-state-ui.ts houseValidationResearch (null bez výzkumu nebo funkce house, 'unknown') · src/ui/tree-health-errors-ui.ts houseCheckRowExtra (openHouse numbers/map, canSplit !ro !isViewMode active !housesReadOnly, editHouseFact !ro), openHouseFromHealth, splitHouseFromHealth, qualityMarkWhat · src/__tests__/validation-houses.test.ts · strings.ts treeManager.valHouseNumbersOverlap, valHouseNumberNoTown, valHouseNoLocation, editHouseFact, houses.integration.overlapDetail, noTownSubject, noTownDetail, noLocationDetail, splitHouse, searchHouse · ověřeno na app:c10e7295 -->
+
+<a id="A5.11"></a>
+## A5.11 Was jede eingebaute Prüfung der App sucht
+
+Sieben eingebaute Prüfungen berechnet die App selbst im Browser: ohne KI, ohne Netz und kostenlos („Immer aktiv, ohne
+KI, kostenlos, sofort.“). Sie laufen bei jedem Bericht und lassen sich nicht ausschalten. Jede hat im Bericht eine
+Zeile ([A5.1.3](#A5.1.3)), und wenn sie etwas findet, gibt sie einen empfohlenen Schritt. Den Stammbaum ändert sie
+nicht; jeder Schritt öffnet nur die Stelle, an der sich die Sache korrigieren lässt.
+
+| Prüfung | Umfang | Schritt | Erläuterung |
+|---|---|---|---|
+| **Fehler in den Daten** | Personen des Umfangs | nur bei einem Fehler | [A5.11.1](#A5.11.1) |
+| **Vollständigkeit und Belege** | Personen des Umfangs | ab 1 Person ohne Quelle | [A5.11.2](#A5.11.2) |
+| **Struktur** | ganzer Stammbaum | ab 2 Teilen | [A5.11.3](#A5.11.3) |
+| **Datensicherheit** | ganzer Stammbaum | ab 30 Tagen ohne Sicherung und mit Änderungen | [A5.11.4](#A5.11.4) |
+| **Abdeckung der Vorfahren** | ab einer Person | Lücke bis zu den Urgroßeltern | [A5.11.5](#A5.11.5) |
+| **Zu bestimmende Orte** | ganzer Stammbaum | ab 1 Ort ohne Lage | [A5.11.6](#A5.11.6) |
+| **Häuser** | ganzer Stammbaum | keiner | [A5.11.7](#A5.11.7) |
+
+- **Grenzen:** der Umfang **Richtung** oder **Person** engt nur **Fehler in den Daten**, **Vollständigkeit und
+  Belege** und **Abdeckung der Vorfahren** ein. Die übrigen Prüfungen berechnen den ganzen Stammbaum.
+  Platzhalterpersonen zählt keine von ihnen.
+- **Bedienung:** Bericht **Stammbaum-Prüfung** › **Eingebaute Prüfungen**; Zeile und Schritt haben jeweils ihre
+  eigene Schaltfläche.
+- **Gilt seit:** App 3.33.0
+
+<!-- zdroj: app:5591f0d7 src/tree-health.ts HEALTH_SOURCES, healthSourcesFor (narrowing errors, evidence, ancestors), buildBuiltinReport, healthSteps · src/ui/tree-health-ui.ts healthFacts · src/ui/tree-health-dialog-ui.ts builtinsNote · strings.ts health.builtinsNote -->
+
+<a id="A5.11.1"></a>
+### A5.11.1 Fehler in den Daten
+
+Die Datenprüfung des Stammbaums: Verbindungen, Daten und Alter, Quellen und Import, Hinweise, Dubletten und Häuser
+([A5.2](#A5.2) bis [A5.6](#A5.6), [A5.10](#A5.10)). Die Zeile zählt alle ihre Befunde zusammen, einen Schritt gibt sie
+nur bei einem Fehler.
+
+- **Was sie sucht:** die Regeln und Schwellen in [A5.2](#A5.2) bis [A5.6](#A5.6), etwa Eltern unter 12 oder über
+  80 Jahren bei der Geburt des Kindes, ein Leben über 115 Jahre, eine Hochzeit vor der Geburt eines Partners.
+  Berechnet wird über den ganzen Stammbaum, gezeigt wird, was die Personen des Umfangs betrifft.
+- **Beispiel:** Josef Horák wurde 1862 geboren, seine Mutter Marie Vlková starb 1860. Die Zeile „1 Fehler (ohne
+  „kein Fehler“)“, der Schritt „1 Fehler in den Daten“ mit der Begründung **Kind nach dem Tod der Mutter geboren**.
+- **Was mit dem Befund geht:** die Angabe bei der Person korrigieren, bei manchen Befunden **Beheben** mit einem Klick
+  ([A5.1.1](#A5.1.1)), oder den Befund als **Kein Fehler** markieren ([A5.7](#A5.7)). Ein markierter Befund wird weder
+  gezählt noch gezeigt, bis die Markierung aufgehoben wird.
+- **Grenzen:**
+  - ein Schritt nur bei einem Fehler; Befunde zu prüfen und Hinweise geben keinen Schritt, sie bleiben in **Fehler in
+    den Daten**;
+  - die Begründung des Schritts nennt höchstens 2 Arten der ersten Fehler;
+  - **Fehler zeigen** und **Fehler in den Daten ›** springen zum Abschnitt **Fehler in den Daten** des Berichts.
+- **In der Forschung:** die Forschung hat eine eigene Prüfung `strom check` ([R5](R5-conflicts.md)); ihr Ergebnis ist
+  die Zeile **Konsistenz der Forschung** ([A5.12.9](#A5.12.9)).
+- **Bedienung:** Bericht › **Fehler in den Daten**; **Stammbaum-Überblick → Datenqualität** ([A5.8](#A5.8)).
+- **Gilt seit:** App 3.33.0
+
+<!-- zdroj: app:5591f0d7 src/ui/tree-health-ui.ts openTreeHealthReport (validateTreeData(data) při každém otevření), healthFacts (healthErrorsShown s osobami rozsahu, validationCounts), healthStepParts case 'errors' (kinds.slice(0, 2)), runHealthStep case 'errors' scrollTreeHealthTo · src/tree-health.ts healthSteps (errors jen report.errors.errors > 0) · strings.ts health.srcErrorsValue, stepErrors, stepErrorsAct, linkErrors · src/validation.ts -->
+
+<a id="A5.11.2"></a>
+### A5.11.2 Vollständigkeit und Belege
+
+Zählt Personen, bei denen es keine einzige Quelle gibt.
+
+- **Was sie sucht:** eine Person, die weder bei sich selbst noch bei einem ihrer Ereignisse noch bei einer ihrer
+  Partnerschaften eine zitierte Quelle hat. Die Quelle einer Hochzeit belegt so beide Partner. Platzhalterpersonen
+  zählen nicht.
+- **Beispiel:** Anna Horáková hat ein Geburtsdatum aus dem Familiengedächtnis und kein Zitat. Die Zeile „ohne Quelle
+  12 von 80 Personen“, der Schritt „12 Personen ohne Quelle“ („Personen ganz ohne Quelle.“).
+- **Was mit dem Befund geht:** **Im Stammbaum zeigen** schließt den Bericht und hebt im Stammbaum die Personen ohne
+  Quelle hervor („Personen ohne Quelle: 12 Personen“). Die Zahl wird neu berechnet, während Quellen hinzukommen, und
+  von dort geht es zurück zum Bericht. Eine Quelle kommt durch ein Zitat hinzu
+  ([A3.2](A3-evidence-in-the-app.md#A3.2)). **Kein Fehler** gibt es hier nicht.
+- **Grenzen:** im Umfang **Richtung** oder **Person** zählt sie nur die Personen des Umfangs. **Datenqualität ›**
+  öffnet den **Stammbaum-Überblick** beim Abschnitt **Datenqualität** ([A5.8](#A5.8)).
+- **In der Forschung:** die Forschung zählt ihre Personen ohne Beleg in `strom check` und `strom health`
+  („Datenprüfung“); die KI-Prüfung **Quellen** sucht auch Zitate ohne Seite oder Bild ([A5.13.6](#A5.13.6)).
+- **Bedienung:** Schritt **Im Stammbaum zeigen**; Zeile **Datenqualität ›**.
+- **Gilt seit:** App 3.33.0
+
+<!-- zdroj: app:5591f0d7 src/ui/tree-health-ui.ts healthFacts noSource (computeEvidenceGaps(data).noSource, osoby rozsahu, isPlaceholder), runHealthStep case 'noSource' (highlightGroup kind noSource, recount, returnTo openTreeHealthReport section steps), healthSourceRow case 'evidence' (link quality) · src/evidence.ts computeEvidenceGaps · strings.ts health.srcEvidenceValue, stepNoSource, stepNoSourceWhy, stepNoSourceAct, treeOverview.hlNoSource · research:1b3685e0 src/core/health.ts builtin check.unproven -->
+
+<a id="A5.11.3"></a>
+### A5.11.3 Struktur
+
+Stellt fest, ob alle Personen des Stammbaums zu einer Familie verbunden sind.
+
+- **Was sie sucht:** Gruppen von Personen, die weder über Eltern noch über Kinder noch über eine Partnerschaft
+  miteinander verbunden sind. Ein Teil ist auch eine einzelne Person ohne jede Verbindung. Gezählt werden nur Gruppen
+  mit einer echten Person.
+- **Beispiel:** in den Stammbaum der Horáks kam die Familie einer Schwester von Marie Vlková, aber niemand hat sie
+  angeschlossen. Die Zeile „24 Verbindungen · 2 nicht verbundene Teile“, der Schritt „Nicht verbundene Teile: 2“
+  („1 Familie ohne Verbindung zum übrigen Stammbaum.“), in **Was das Wachstum bremst** „1 Familie ist nicht mit dem
+  Stammbaum verbunden“.
+- **Was mit dem Befund geht:** die fehlende Verbindung bei der Person ergänzen, oder **In Familien aufteilen** öffnet
+  **Aufteilen** ([A14.4](A14-trees-and-structure.md#A14.4)), und eigenständige Familien lassen sich als eigene
+  Stammbäume speichern. **Kein Fehler** gibt es hier nicht.
+- **Grenzen:**
+  - die Zahl in der Zeile und im Titel des Schritts schließt die Hauptfamilie ein; die Begründung und **Was das
+    Wachstum bremst** zählen sie nicht;
+  - berechnet wird immer der ganze Stammbaum, auch im Umfang **Richtung** oder **Person**;
+  - **Struktur ›** in **Was das Wachstum bremst** springt zu **Eingebaute Prüfungen**; **Datenqualität ›** bei der
+    Zeile öffnet den **Stammbaum-Überblick** beim Abschnitt **Datenqualität**.
+- **Bedienung:** Schritt **In Familien aufteilen**; Zeile **Datenqualität ›**.
+- **Gilt seit:** App 3.33.0
+
+<!-- zdroj: app:5591f0d7 src/ui/tree-health-ui.ts healthFacts parts (findComponents(data).filter(c => c.count > 0)), healthStepParts case 'parts' (stepParts(count), stepPartsWhy(count - 1)), healthHoldsLines (holdsParts(count - 1), linkStructure → builtins), healthSourceRow case 'structure' (unions · qualityParts, allConnected, link quality), runHealthStep case 'parts' showSplitDialog · src/components.ts findComponents, describe (count = skutečné osoby) · src/tree-health.ts buildBuiltinReport (structure found při parts > 1) · strings.ts health.stepParts, stepPartsWhy, stepPartsAct, holdsParts, linkStructure, treeOverview.unions, qualityParts, allConnected -->
+
+<a id="A5.11.4"></a>
+### A5.11.4 Datensicherheit
+
+Überwacht, wann der Stammbaum zuletzt als Ganzes in eine Datei gespeichert wurde. Ein Stammbaum im Browser kann mit den
+Daten des Browsers verschwinden ([S8.1](S8-where-the-data-are.md#S8.1)); die Datei ist eine Sicherung außerhalb davon.
+
+- **Was sie sucht:** die Tage seit dem letzten Speichern des ganzen Stammbaums in eine Datei, und wenn er nie
+  gespeichert wurde, seit seinem Anlegen. Einen Schritt gibt sie ab 30 Tagen, und nur wenn sich der Stammbaum seit dem
+  Speichern geändert hat.
+- **Beispiel:** der Stammbaum der Horáks wurde zuletzt am 4.2. in eine Datei gespeichert, und seitdem kamen Personen
+  hinzu. 40 Tage später die Zeile „Sicherungsdatei am 4.2.“ und der Schritt „Der Stammbaum ist seit 40 Tagen nicht in
+  einer Datei gespeichert“ („Eine Sicherungsdatei schützt vor dem Verlust des ganzen Stammbaums.“).
+- **Was mit dem Befund geht:** **Sicherung speichern** speichert den ganzen Stammbaum in eine Datei: in die Datei, mit
+  der der Stammbaum verbunden ist, mit eingeschalteter Verschlüsselung verschlüsselt, sonst als neue Kopie. **Kein
+  Fehler** gibt es hier nicht.
+- **Grenzen:**
+  - ein Stammbaum ohne Änderungen seit dem Speichern gibt keinen Schritt, auch nicht nach 30 Tagen;
+  - im Ansichtsmodus und im gespeicherten HTML ist der Stand „auf diesem Gerät unbekannt“; ein noch nie gespeicherter
+    Stammbaum hat „noch nicht in einer Datei gespeichert“;
+  - die Zeile hat keinen Link; Speichern geht nur im geöffneten Stammbaum, ein anderer Stammbaum wird zuerst geöffnet.
+- **Bedienung:** Schritt **Sicherung speichern**; die Anzeige **Nur im Browser**
+  ([S8.4](S8-where-the-data-are.md#S8.4)).
+- **Gilt seit:** App 3.33.0
+
+<!-- zdroj: app:5591f0d7 src/tree-health.ts HEALTH_BACKUP_DAYS 30, buildBuiltinReport safety (days >= 30 && unsaved) · src/ui/tree-health-ui.ts healthFacts backup (fileCopyAt ?? createdAt, hasUnsavedChanges, isViewMode → null), healthSourceRow case 'safety' (faint), runHealthStep case 'backup' (healthOpenTree, saveTreeCopy) · src/ui/file-copy-ui.ts saveTreeCopy (activeFileHandleName → saveActiveTreeToFile, isEncryptionEnabled → saveTreeCopyEncrypted, exportTreeJSON full ALL_CONTENT) · strings.ts health.stepBackup, stepBackupWhy, stepBackupAct, srcSafetySaved, srcSafetyNever, srcSafetyUnknown -->
+
+<a id="A5.11.5"></a>
+### A5.11.5 Abdeckung der Vorfahren
+
+Findet die nächste Generation der Vorfahren einer Person, in der jemand fehlt.
+
+- **Was sie sucht:** Generation für Generation (Eltern, Großeltern, Urgroßeltern, weitere) vergleicht sie die bekannten
+  Plätze der Vorfahren mit der vollen Zahl 2, 4, 8 … Gezählt werden nur leibliche Eltern, keine Platzhalterpersonen.
+  Ein Vorfahr, zu dem mehrere Wege führen, füllt mehrere Plätze. Die erste Generation, der ein Platz fehlt, ist der
+  Befund.
+- **Ab wem:** im Umfang **Person** ab der geprüften Person, im Umfang **Richtung** ab der Startperson der Richtung,
+  sonst ab der Person im Fokus des geöffneten Stammbaums und ohne sie ab der Startperson des Stammbaums.
+- **Beispiel:** Jan Horák kennt seine Eltern und drei der vier Großeltern; der Vater von Marie Vlková fehlt. Die Zeile
+  „ab Jan Horák: Großeltern 3 von 4 bekannt“, der Schritt „Großeltern (Jan Horák): 3 von 4 bekannt“ („Die nächste
+  Generation, in der Vorfahren fehlen.“).
+- **Was mit dem Befund geht:** **Vorfahren zeigen** und **Vorfahren ›** öffnen den **Stammbaum-Überblick** bei den
+  Vorfahren dieser Person. Der fehlende Vorfahr lässt sich ergänzen oder von der Forschung suchen (Enden der Zweige,
+  [A5.12.7](#A5.12.7)).
+- **Grenzen:**
+  - ein Schritt nur bis zu den Urgroßeltern (3. Generation); eine Lücke weiter oben nur in der Zeile;
+  - wenn jede Generation bis zum ältesten bekannten Vorfahren voll ist: „ab Jan Horák: keine bekannte Generation mit
+    Lücke“;
+  - ohne Person „keine Person gewählt“; eine Person ohne Eltern hat „Eltern 0 von 2 bekannt“.
+- **Bedienung:** Schritt **Vorfahren zeigen**; Zeile **Vorfahren ›**.
+- **Gilt seit:** App 3.33.0
+
+<!-- zdroj: app:5591f0d7 src/ui/tree-health-ui.ts healthFacts ancestors (ancestorGenerations, první g.filled < g.expected, jinak poslední plná, bez generací n 1 0 z 2), rootOf, healthSourceRow case 'ancestors' (srcAncestorsNone, srcAncestorsFull, srcAncestorsValue), runHealthSource ancestors (showTreeOverview section ancestors) · src/tree-overview.ts ancestorGenerations (bioParents, expected 2 ** n, filled po cestách, deepest), ancestorGenerationLabel · src/tree-health.ts ANCESTOR_STEP_MAX_GEN 3, healthScopeRoot · strings.ts health.stepAncestors, stepAncestorsWhy, stepAncestorsAct, linkAncestors, treeOverview.ancestorGeneration -->
+
+<a id="A5.11.6"></a>
+### A5.11.6 Zu bestimmende Orte
+
+Zählt die Orte des Stammbaums, die noch keine Lage auf der Karte haben.
+
+- **Was sie sucht:** jeden Ort, der bei Geburt, Tod, Ereignissen von Personen, Hochzeiten, Scheidungen und Ereignissen
+  von Partnerschaften eingetragen ist und im Stammbaum keine Lage hat. Gleich geschriebene Orte sind ein Ort; Groß- und
+  Kleinschreibung, Diakritik, Punkte, Kommas und Leerzeichen spielen keine Rolle.
+- **Beispiel:** bei den Taufen der Kinder der Horáks steht „Dolní Lhota“, das die Karte noch nicht gefunden hat. Die
+  Zeile „4 Orte ohne Lage“, der Schritt „4 Orte ohne Lage“ („Orte ohne Position fehlen auf der Karte.“).
+- **Was mit dem Befund geht:** **Orte bestimmen** und **Orte ›** öffnen das Fenster **Orte** nur mit den Orten ohne
+  Lage ([A6.5.10](A6-views.md#A6.5.10)). Die Lage lässt sich auf der Karte wählen, von der Karte finden lassen oder in
+  der Forschung suchen ([A6.5.2](A6-views.md#A6.5.2)). **Kein Fehler** gibt es hier nicht.
+- **Grenzen:** berechnet wird immer der ganze Stammbaum. Das Fenster **Orte** öffnet sich nur im geöffneten
+  Stammbaum, der sich bearbeiten lässt.
+- **In der Forschung:** eine Lage, die die Forschung kennt, bekommt der Ort aus der Forschung
+  ([R4.1](R4-places.md#R4.1)); die KI-Prüfung **Orte** sucht verschieden geschriebene Orte ([A5.13.5](#A5.13.5)).
+- **Bedienung:** Schritt **Orte bestimmen**; Zeile **Orte ›**.
+- **Gilt seit:** App 3.33.0
+
+<!-- zdroj: app:5591f0d7 src/ui/tree-health-ui.ts healthFacts placesUnplaced ([...collectPlaces(data).keys()].filter(k => !geos[k])), runHealthSource places (healthOpenTree, showPlacesManager unplaced), healthSourceRow case 'places' (r.active && found) · src/places.ts placeKey (NFD, lowercase, [.,;], mezery), forEachPlaceFact, collectPlaces · strings.ts health.stepPlaces, stepPlacesWhy, stepPlacesAct, srcPlacesOk, linkPlaces -->
+
+<a id="A5.11.7"></a>
+### A5.11.7 Häuser
+
+In einem Stammbaum mit Hausnummern zählt sie die Befunde der Hausprüfungen zusammen ([A5.10](#A5.10)).
+
+- **Was sie sucht:** **Hausnummern überschneiden sich zeitlich** und **Hausnummer ohne Ort** (zu prüfen), **Haus mit
+  Geschichte ohne Lage** (Hinweis). Als **Kein Fehler** markierte Befunde zählen nicht.
+- **Beispiel:** das Haus der Horáks in Lhota hat čp. 9 (1820–1880) und čp. 16 (1872–1915). Die Zeile „1 zu prüfen“,
+  oder „jedes Haus mit Geschichte hat eine Lage“, wenn sie nichts findet.
+- **Was mit dem Befund geht:** **Fehler in den Daten ›** springt zu den Befunden an Häusern; dort **Haus ›**, **Haus
+  teilen…**, **Bearbeiten…** und **Kein Fehler** ([A5.10](#A5.10)).
+- **Grenzen:** die Zeile hat nur ein Stammbaum mit mindestens einem Haus; einen Schritt gibt sie nicht.
+- **In der Forschung:** die Forschung führt die Häuser selbst ([S10](S10-houses.md)); die KI-Prüfung **Häuser** sucht in
+  den Häusern, was die Datenprüfung nicht sieht ([A5.13.8](#A5.13.8)).
+- **Bedienung:** Zeile **Fehler in den Daten ›**.
+- **Gilt seit:** App 3.33.0
+
+<!-- zdroj: app:5591f0d7 src/ui/tree-health-ui.ts healthFacts houses (hasNumberedHouse, shown.issues houseNumbersOverlap, houseNumberNoTown, houseNoLocation), healthSourceRow case 'houses' (linkErrors) · src/tree-health.ts buildBuiltinReport houses (count overlap + noTown, traces noLocation), healthSteps (houses žádný krok) · strings.ts health.srcHouses, srcHousesOk, srcHousesValue -->
+
+<a id="A5.12"></a>
+## A5.12 Was die Zeilen der Forschung suchen
+
+Die Zeilen der Forschung ([A5.1.4](#A5.1.4)) berechnet die Forschung selbst aus ihren Daten, ohne Agenten und ohne KI,
+und ändert dabei nichts. Sie stehen im Bericht bei einem Stammbaum aus der Forschung, die läuft und es kann; sonst
+fehlen sie, und die Wahl sagt, warum. Dieselben Angaben gibt `strom health` aus ([A5.9](#A5.9)).
+
+| Zeile | Befund, wenn | Umfang | Erläuterung |
+|---|---|---|---|
+| **Sicherheit der Forschungsangaben** | mindestens 1 Angabe wartet auf den Abgleich | des Umfangs | [A5.12.1](#A5.12.1) |
+| **Ausstehend und Prüfung der Aufgaben** | eine alte Anfrage oder eine Aufgabe mit Prüfbefund | des Umfangs | [A5.12.2](#A5.12.2) |
+| **Richtungen und Warteschlange** | eine Richtung steht oder die Warteschlange ist leer | des Umfangs | [A5.12.3](#A5.12.3) |
+| **Strom-Korrekturen** | mindestens 1 Korrektur wartet | ganzer Stammbaum | [A5.12.4](#A5.12.4) |
+| **Abgleich mit Originalen** | Zitat eines Originals ohne Seite oder Bild | des Umfangs | [A5.12.5](#A5.12.5) |
+| **Entscheidungen** | mindestens 1 Sache wartet | des Umfangs | [A5.12.6](#A5.12.6) |
+| **Enden der Zweige** | ein Zweigende ohne Suche | des Umfangs | [A5.12.7](#A5.12.7) |
+| **Material und Stapel** | Material oder ein Stapel ohne Person | ganzer Stammbaum | [A5.12.8](#A5.12.8) |
+| **Konsistenz der Forschung** | `strom check` fand einen Fehler | ganzer Stammbaum | [A5.12.9](#A5.12.9) |
+| **Wachstum des Stammbaums** | nie | ganzer Stammbaum | [A5.12.10](#A5.12.10) |
+
+- **Grenzen:**
+  - Ein Strom-Archiv und die Beispielforschung haben keine Richtungen, Warteschlange, Anfragen, Abgleich, Enden der
+    Zweige und keine Prüfung der Aufgaben.
+  - Die Schritte der Forschung haben eine Schaltfläche nur im geöffneten Stammbaum, wenn die Forschung läuft; ein
+    anderer Stammbaum wird zuerst geöffnet.
+  - Die Forschung schickt höchstens 10 Schritte in der Reihenfolge: Konsistenz der Forschung, stehende Richtungen,
+    alte Anfragen, Entscheidungen, leere Warteschlange, Strom-Korrekturen, Abgleich der Richtungen, Enden der Zweige,
+    Materialien.
+- **Bedienung:** Bericht › **Eingebaute Prüfungen** und **Empfohlene Schritte**; Terminal `strom health`.
+- **Gilt seit:** App 3.33.0 (Forschung 1.38.0)
+
+<!-- zdroj: app:5591f0d7 src/research-health.ts researchHealthRows (found/ok, wholeTree) · research:1b3685e0 src/core/health.ts builtin (archive, lineOk, inScope), stepsOf (pořadí, STEPS_MAX 10) · src/core/live.ts GET /health/builtin -->
+
+<a id="A5.12.1"></a>
+### A5.12.1 Sicherheit der Forschungsangaben
+
+Zählt Angaben, die die Forschung aus einem Index oder einer Abschrift übernommen hat und die auf den Abgleich mit dem
+Originaleintrag warten.
+
+- **Was sie sucht:** Angaben in Aufgaben des Abgleichs, die in der Forschung noch warten
+  ([S7.6](S7-reliability-and-verification.md#S7.6)). Zu jeder Richtung mit solchen Angaben gibt sie einen Schritt, die
+  Richtung mit den meisten Angaben zuerst.
+- **Beispiel:** bei der Richtung Horákovi warten 5 aus einem Index übernommene Geburten. Die Zeile „5 Angaben zu
+  bestätigen“, der Schritt „5 Angaben mit dem Original abzugleichen · Horákovi“ („Angaben aus Indizes, nicht aus dem
+  Originaleintrag.“).
+- **Was mit dem Befund geht:** **Richtung abgleichen** öffnet den Sammelabgleich der Angaben
+  ([S7.5](S7-reliability-and-verification.md#S7.5)). Den Abgleich macht dann der Agent in der Warteschlange. **Kein
+  Fehler** gibt es hier nicht.
+- **In der Forschung:** `strom verify bulk --scope line --of G… --dry-run`.
+- **Gilt seit:** App 3.33.0 (Forschung 1.38.0)
+
+<!-- zdroj: app:5591f0d7 src/research-health.ts researchHealthRows confirm (verify.waiting) · src/ui/tree-health-ui.ts runHealthResearchStep verify → showVerifyBulkDialog · research:1b3685e0 src/core/health.ts builtin verify (verifyWaiting, byLine), stepsOf verify-line (facts sestupně) · src/commands/health.ts step verify-line → strom verify bulk · strings.ts health.srcConfirmValue, stepVerifyLine, stepVerifyLineWhy, actVerify -->
+
+<a id="A5.12.2"></a>
+### A5.12.2 Ausstehend und Prüfung der Aufgaben
+
+Überwacht Anfragen, auf die lange keine Antwort kam, und Aufgaben, die nicht so warten, wie die Forschung es braucht.
+
+- **Was sie sucht:** eine Anfrage an ein Archiv oder eine Pfarrei, die vor über 30 Tagen ohne Antwort gesendet wurde,
+  und Aufgaben mit einem Befund der Prüfung des Wartens (`strom task audit`, [R6.9](R6-awaiting-action.md#R6.9)).
+- **Beispiel:** die Anfrage nach einem Auszug aus der Matrik von Lhota ging vor 45 Tagen hinaus. Die Zeile „1 Anfrage
+  vor über 30 Tagen gesendet · 0 Aufgaben mit Prüfbefund“, der Schritt „1 Anfrage vor über 30 Tagen gesendet, ohne
+  Antwort“ („Eine Antwort kann per Post oder E-Mail gekommen sein.“).
+- **Was mit dem Befund geht:** **Antwort eintragen** öffnet **Wartet auf Bearbeitung** der Forschung
+  ([S4.4](S4-research-from-the-app.md#S4.4)), wo die Antwort eingetragen wird. Eine Aufgabe mit Prüfbefund lässt sich
+  ebendort korrigieren ([S4.4.8](S4-research-from-the-app.md#S4.4.8)). Einen Schritt geben nur alte Anfragen.
+- **In der Forschung:** `strom task list --state waiting`, `strom task audit`.
+- **Gilt seit:** App 3.33.0 (Forschung 1.38.0)
+
+<!-- zdroj: app:5591f0d7 src/research-health.ts researchHealthRows waiting (sentOld + tasksAudit) · research:1b3685e0 src/core/health.ts SENT_OLD_DAYS 30 (days > 30), sentOld, tasksAudit (auditTasks), stepsOf sent-old · app:5591f0d7 src/ui/tree-health-ui.ts researchStepTarget (waiting, decide → waiting), runHealthResearchStep (openWaitingScope, openResearchOverview showWaiting) · strings.ts health.srcWaitingValue, stepSentOld, stepSentOldWhy, actAnswer -->
+
+<a id="A5.12.3"></a>
+### A5.12.3 Richtungen und Warteschlange
+
+Zeigt, ob der Agent etwas zu tun hat.
+
+- **Was sie sucht:** eine aktive Richtung ohne eine einzige Aufgabe in der Warteschlange (die Richtung steht) und eine
+  leere Warteschlange, wenn mindestens eine Richtung aktiv ist ([R2.2](R2-lines-and-queue.md#R2.2)). Sie gibt auch
+  offene und zurückgestellte Aufgaben aus.
+- **Beispiel:** die Richtung Horákovi ist aktiv, aber alle ihre Aufgaben warten auf eine Antwort. Der Schritt „Die
+  Richtung Horákovi steht“ („Keine Aufgabe der Richtung bewegt sich.“).
+- **Was mit dem Befund geht:** bei einer stehenden Richtung **Öffnen**: hat die Richtung wartende Aufgaben, öffnet es
+  **Wartet auf Bearbeitung** dieser Richtung, sonst das Gespräch mit dem Agenten der Richtung. Den Agenten auf die
+  Richtung ansetzen lässt sich auch von der Richtung aus ([S4.3.3](S4-research-from-the-app.md#S4.3.3)). Bei leerer
+  Warteschlange öffnet **Forschung öffnen** die Forschung im Terminal.
+- **Grenzen:** im Umfang **Richtung** nur diese Richtung.
+- **In der Forschung:** `strom run --research G…`, `strom task list --research G… --state waiting`, `strom run`.
+- **Gilt seit:** App 3.33.0 (Forschung 1.38.0)
+
+<!-- zdroj: app:5591f0d7 src/research-health.ts researchHealthRows lines · research:1b3685e0 src/core/health.ts builtin lines (stuck = active && queued 0, lineOk), queue (open, parked, empty), stepsOf line-stuck, queue-empty (jen s aktivní linií) · stepsOf line-stuck action (waiting?research= / work?research=) · app:5591f0d7 src/ui/tree-health-ui.ts researchStepTarget (work → chat, open → open), healthStepParts line-stuck (target.link === 'work' ? actWork : actOpen → vždy actOpen), queue-empty actResearch · strings.ts health.srcLinesValue, stepLineStuck, stepQueueEmpty, actOpen, actResearch -->
+
+<a id="A5.12.4"></a>
+### A5.12.4 Strom-Korrekturen
+
+Sammelkorrekturen der Daten, die die Forschung nach einer neuen Version von Strom anbietet: was frühere Versionen in
+der Forschung hinterließen und die neue anders macht.
+
+- **Was sie sucht:** Korrekturen, über die noch nicht entschieden ist und die in der Forschung etwas finden. Die
+  Schritte kommen zuerst bei Korrekturen, die Scans nicht erneut lesen, dann nach der Zahl des Gefundenen.
+- **Beispiel:** die Zeile „2 warten“, der Schritt „2 Strom-Korrekturen warten“ („Korrekturen der Stammbaumdaten, die
+  die Forschung anbietet.“).
+- **Was mit dem Befund geht:** **Korrektur starten** öffnet das Fenster **Baumkorrekturen**. Eine Korrektur lässt sich
+  ausführen, unverändert belassen oder später entscheiden; Bestätigung und Rückgängigmachen geschehen in der Forschung.
+- **Grenzen:** berechnet wird immer die ganze Forschung. Eine Korrektur, die Scans erneut liest, verbraucht das
+  Abonnement.
+- **In der Forschung:** `strom fixes show …`, `strom fixes run …`, `strom fixes decline …`, `strom fixes undo …`.
+- **Gilt seit:** App 3.33.0 (Forschung 1.38.0)
+
+<!-- zdroj: app:5591f0d7 src/research-health.ts researchHealthRows fixes (wholeTree) · src/ui/tree-health-ui.ts runHealthResearchStep fixes → showResearchFixesDialog · src/ui/research-fixes-ui.ts · strings.ts research.fixes.title, intro · research:1b3685e0 src/core/health.ts builtin fixes (state pending && count > 0), stepsOf fix (paid až po zdarma, count sestupně) · src/commands/fixchecks.ts paid („readers read again“) · help: strom help fixes -->
+
+<a id="A5.12.5"></a>
+### A5.12.5 Abgleich mit Originalen
+
+Überwacht Zitate originaler Quellen, nach denen sich der Eintrag nicht wiederfinden lässt.
+
+- **Was sie sucht:** ein Zitat einer Quelle in der Form eines Originals, das keine Seite oder kein Bild hat. Die Zeile
+  zählt beides getrennt.
+- **Beispiel:** die Taufe von Josef Horák zitiert die Matrik von Lhota ohne Seite. Die Zeile „1 Zitat ohne Seite ·
+  3 ohne Bild“.
+- **Was mit dem Befund geht:** Seite oder Bild im Zitat ergänzen ([A3.2](A3-evidence-in-the-app.md#A3.2)). Einen
+  Schritt gibt sie nicht; den Abgleich einer Richtung gibt [A5.12.1](#A5.12.1).
+- **In der Forschung:** `strom health` („Zitate von Originalen: …“); KI-Prüfung **Quellen** ([A5.13.6](#A5.13.6)).
+- **Gilt seit:** App 3.33.0 (Forschung 1.38.0)
+
+<!-- zdroj: app:5591f0d7 src/research-health.ts researchHealthRows originals (citations.noPage + noImage) · research:1b3685e0 src/core/health.ts builtin citations (jen form original) · assets/lang/cs.json ui.health.citations · strings.ts health.srcOriginalsValue -->
+
+<a id="A5.12.6"></a>
+### A5.12.6 Entscheidungen
+
+Zählt, was in der Forschung auf die Entscheidung eines Menschen wartet.
+
+- **Was sie sucht:** Einträge des Abschnitts der Entscheidungen in **Wartet auf Bearbeitung**: Hypothesen,
+  Widersprüche und Importe, die die Forschung nicht allein entscheidet ([R6.3](R6-awaiting-action.md#R6.3)).
+- **Beispiel:** zwei Hypothesen über den Vater von Marie Vlková und ein Widerspruch im Datum einer Hochzeit. Die Zeile
+  „3 warten“, der Schritt „3 Sachen warten auf eine Entscheidung“.
+- **Was mit dem Befund geht:** **Öffnen** öffnet **Wartet auf Bearbeitung** der Forschung, wo entschieden wird
+  ([S4.4](S4-research-from-the-app.md#S4.4), [R10.3.1](R10-people-and-hypotheses.md#R10.3.1)).
+- **In der Forschung:** `strom status`.
+- **Gilt seit:** App 3.33.0 (Forschung 1.38.0)
+
+<!-- zdroj: app:5591f0d7 src/research-health.ts researchHealthRows decide · research:1b3685e0 src/core/health.ts builtin decide (waitingFor section decide po druzích), stepsOf decide · strings.ts health.srcDecideValue, stepDecide, stepDecideWhy -->
+
+<a id="A5.12.7"></a>
+### A5.12.7 Enden der Zweige
+
+Sucht Personen am Ende eines Zweigs, bei denen noch nicht gesucht wurde und für die die Forschung keinen nächsten
+Schritt geplant hat.
+
+- **Was sie sucht:** ein Zweigende mit dem Stand **Noch nicht gesucht**, **Keine bekannten Matriken des Ortes** oder
+  **Geburtsort unbekannt** und ohne nächsten Schritt ([S3.3](S3-what-the-research-knows.md#S3.3)), bei Personen des
+  Umfangs.
+- **Beispiel:** der Vater von Marie Vlková fehlt, und seine Einträge wurden nicht gesucht. Die Zeile „6 nicht
+  durchsucht“, der Schritt „6 Zweigenden nicht durchsucht“ („Personen am Ende eines Zweigs, deren Einträge noch nicht
+  gesucht wurden.“).
+- **Was mit dem Befund geht:** **Neue Richtung** öffnet die Forschung im Terminal
+  ([S4.5](S4-research-from-the-app.md#S4.5)). Eine Richtung für ein Zweigende lässt sich auch in der App anlegen
+  ([S4.3.1](S4-research-from-the-app.md#S4.3.1)). Wo zu suchen ist, schlägt die KI-Prüfung **Wo weitersuchen** vor
+  ([A5.13.1](#A5.13.1)).
+- **In der Forschung:** `strom edge`; `strom health` nennt höchstens 8 Personen.
+- **Gilt seit:** App 3.33.0 (Forschung 1.38.0)
+
+<!-- zdroj: app:5591f0d7 src/research-health.ts researchHealthRows edges · research:1b3685e0 src/core/health.ts builtin edgePeople (end unsearched, no-books, no-place, next none, inScope), EDGE_PEOPLE_MAX 50 · src/commands/health.ts edges.people.slice(0, 8) · stepsOf edge action open · app:5591f0d7 src/ui/tree-health-ui.ts researchStepTarget (open → odkaz open), healthStepParts edge actNewLine · strings.ts health.srcEdgesValue, stepEdge, stepEdgeWhy, actNewLine, tree end.unsearched, noBooks, noPlace -->
+
+<a id="A5.12.8"></a>
+### A5.12.8 Material und Stapel
+
+Zählt Material aus der App oder vom Telefon, das noch niemand einer Person zugeordnet hat.
+
+- **Was sie sucht:** aus der App oder vom Telefon gesendete Dateien im Stand neu (nicht zurückgezogen) und unsortierte
+  Teile von Stapeln ([R11.4](R11-material-from-the-user.md#R11.4)). Der Schritt nimmt die größere der beiden Zahlen.
+- **Beispiel:** vier Fotos von Grabsteinen der Horáks, vom Telefon gesendet. Die Zeile „0 unsortiert in Stapeln ·
+  4 ohne Person“, der Schritt „4 Materialien nicht sortiert“ („Dateien und Stapel ohne Person.“).
+- **Was mit dem Befund geht:** **Materialien öffnen** ([A3.5](A3-evidence-in-the-app.md#A3.5)) und zuordnen, oder
+  vom Agenten sortieren lassen.
+- **Grenzen:** berechnet wird immer die ganze Forschung.
+- **In der Forschung:** `strom input list`.
+- **Gilt seit:** App 3.33.0 (Forschung 1.38.0)
+
+<!-- zdroj: app:5591f0d7 src/research-health.ts researchHealthRows material (wholeTree) · research:1b3685e0 src/core/originals.ts materialWaiting (state new, ne retracted, from app/phone), src/core/health.ts batches, stepsOf material (max(unlinked, unsorted)) · strings.ts health.srcMaterialValue, stepMaterial, stepMaterialWhy, actMaterials -->
+
+<a id="A5.12.9"></a>
+### A5.12.9 Konsistenz der Forschung
+
+Das Ergebnis der eigenen Prüfung der Forschung `strom check` ([R5](R5-conflicts.md)).
+
+- **Was sie sucht:** Einträge der Forschung, die nicht zusammenpassen. Die Zeile gibt Fehler und Warnungen aus; ein
+  Befund ist es nur bei einem Fehler.
+- **Beispiel:** ein Ereignis verweist auf eine Quelle, die es in der Forschung nicht gibt. Die Zeile „1 Fehler,
+  2 Warnungen“, der Schritt „Konsistenz der Forschung: 1 Problem“ („Die eigene Prüfung der Forschung fand Einträge, die
+  nicht zusammenpassen.“).
+- **Was mit dem Befund geht:** **Forschung öffnen** öffnet die Forschung im Terminal; `strom check` gibt aus, was und
+  wo.
+- **Grenzen:** berechnet wird immer die ganze Forschung. In der Reihenfolge der Forschung ist der Schritt der erste.
+- **Gilt seit:** App 3.33.0 (Forschung 1.38.0)
+
+<!-- zdroj: app:5591f0d7 src/research-health.ts researchHealthRows consistency (found jen !ok nebo errors > 0, wholeTree) · research:1b3685e0 src/core/health.ts checkPart (errors level error, warnings warn), stepsOf check první · strings.ts health.srcConsistencyValue, stepCheck, stepCheckWhy -->
+
+<a id="A5.12.10"></a>
+### A5.12.10 Wachstum des Stammbaums
+
+Zeigt, was in der Forschung in den letzten 30 Tagen hinzukam. Es ist nie ein Befund und gibt keinen Schritt.
+
+- **Beispiel:** „in 30 Tagen +12 Personen, +40 Angaben, +9 Quellen“.
+- **Grenzen:** berechnet wird immer die ganze Forschung.
+- **In der Forschung:** `strom health` („In 30 Tagen hinzugekommen: …“).
+- **Gilt seit:** App 3.33.0 (Forschung 1.38.0)
+
+<!-- zdroj: app:5591f0d7 src/research-health.ts researchHealthRows growth (vždy ok, wholeTree) · research:1b3685e0 src/core/health.ts growthOf (days 30) · strings.ts health.srcGrowthValue -->
+
+<a id="A5.13"></a>
+## A5.13 Was jede KI-Prüfung tut
+
+Die KI-Prüfungen ([A5.1.6](#A5.1.6)) macht der Agent der Forschung. Er liest die Daten der Forschung und schreibt nur
+Befunde mit Beleg; über jeden entscheidet ein Mensch ([A5.1.8](#A5.1.8)).
+
+- **Wer und wann:** **Prüfung starten** gibt der Forschung eine Aufgabe am Anfang der Warteschlange. Den Agenten
+  startet es nicht: die Aufgabe macht die nächste Sitzung des Agenten, gestartet im Terminal (`strom run`,
+  [R7.1](R7-when-the-agent-works.md#R7.1)) oder aus der App über **An der Warteschlange arbeiten…**
+  ([S4.2.3](S4-research-from-the-app.md#S4.2.3)). Die Arbeit des Agenten verbraucht das KI-Abonnement
+  ([R7.6](R7-when-the-agent-works.md#R7.6)).
+- **Wie lange:** die Schätzung je 100 Personen des Umfangs steht bei jeder Prüfung unten; eine Prüfung dauert
+  mindestens 3–5 Min. Die Schätzung der Sitzungen teilt die obere Grenze durch die Zeit einer Sitzung (Vorgabe
+  60 Min., [R7.2](R7-when-the-agent-works.md#R7.2)). Prüfungen, die eine Sitzung nicht schafft, macht die nächste
+  Sitzung fertig; durchgegangene Prüfungen werden nicht wiederholt.
+- **In Teilen:** der Agent geht die Prüfungen in der Reihenfolge G, A, B, C, D, H, I, L, E, F, J, K durch. Einen
+  Umfang mit mehr als 200 Personen geht er nach Richtungen und Personen durch, die älteste Generation zuerst. Mit **Nur,
+  was sich seit … geändert hat** bekommt er nur die Einträge, die seit der letzten KI-Prüfung desselben Umfangs
+  geändert wurden.
+- **Was der Agent darf:** die Forschung mit `strom`-Befehlen lesen (Personen, Familien, Quellen, Erzählungen, Orte,
+  Häuser, `strom find`, `strom edge`, `strom check`). Schreiben darf er nur Befunde, durchgegangene Prüfungen, die
+  Übersicht und die Reihenfolge der Schritte.
+- **Was der Agent nicht darf:** in der Sitzung der Prüfung etwas hinzufügen, ändern, widerrufen oder zusammenführen.
+  Was falsch aussieht, ist ein Befund, keine Korrektur. Einen Wert, den der Benutzer eingetragen oder bestätigt hat
+  oder der aus einem Stammbaum kam, schlägt er nur vor (**nur ein Vorschlag**).
+- **Befund:** ein Problem mit den Einträgen und einem wörtlichen Beleg, was falsch ist, und ein Vorschlag zur
+  Korrektur in einem Satz in der Sprache der Forschung, Schätzung 5–15 Min. Im ganzen Lauf höchstens 30 Befunde; G und
+  A haben Vorrang. Einen abgelehnten Befund schreibt der Agent nicht erneut.
+- **Ergebnis:** **KI-Befunde** des Berichts, **Stammbaum-Überblick → Datenqualität**, Terminal `strom health show C…`
+  und `strom audit list` ([A5.9.1](#A5.9.1)). Ein angenommener Befund ist eine Aufgabe der Warteschlange; die Korrektur
+  macht dann der Agent mit den üblichen Befehlen, mit Verlauf und umkehrbar.
+- **Prüft der Code:** ein Befund nur in der Sitzung der Aufgabe der Prüfung, nur zu den beauftragten Prüfungen, mit
+  Beleg; höchstens 30; ein abgelehnter oder angenommener Befund entsteht nicht erneut; entscheiden darf nur ein Mensch.
+- **Nur Methodik:** das Verbot, in der Sitzung der Prüfung in die Forschung zu schreiben, **nur ein Vorschlag** bei
+  Werten des Benutzers und eines Stammbaums, die Reihenfolge der Prüfungen und der Vorrang von G und A.
+- **Bedienung:** Wahl **Stammbaum-Prüfung** › **KI-Prüfungen** · Terminal `strom health --ai`, `strom audit`.
+- **Gilt seit:** App 3.33.0 (Forschung 1.38.0)
+
+<!-- zdroj: research:1b3685e0 assets/method/audit.md (Rules: Read only, proof, --suggest-only, at most 30, G a A first, one finding one problem, dismissed; Reading the tree) · src/core/audit.ts AUDIT_MAX 30, startRun (task enrich, queueAt next, origin health:C…), addFinding (audit.no-run, audit.type, proof, audit.dismissed, audit.accepted, audit.limit), checked, decide · src/brief/audit.ts PEOPLE_NAMED 200, checkText (gone through, --minutes 5-15, --severity), peopleText (changedSince), dismissed.slice(-100), closing · src/core/health.ts AUDIT_ORDER, AUDIT_CATALOG per100, LEAST [3, 5], estimate (sessions = ceil(hi / run.minutes), DEFAULT_RUN_MINUTES 60) · src/core/live.ts POST /health · assets/lang/cs.json ui.health.ai.queued · app:5591f0d7 strings.ts health.aiNote -->
+
+<a id="A5.13.1"></a>
+### A5.13.1 G · Wo weitersuchen
+
+An Enden der Zweige und stehenden Richtungen schlägt sie eine konkrete Quelle für Ort und Zeit vor.
+
+- **Was sie sucht:** nach den Zuständigkeiten der Orte, den Büchern der Forschung (`strom recordset list`), den
+  Lektionen, früheren Suchen und den Archiven, die Strom kennt, ein Matrikenbuch, eine Pfarrei, ein Archiv, eine
+  Volkszählung oder ein Grundbuch. Was die Forschung nicht weiß (für den Ort kennt sie keine Matrik), sagt sie, und es
+  herauszufinden ist der Vorschlag zur Korrektur.
+- **Beispiel:** „Vater von Marie Vlková: Geburt um 1835 in Lhota; Lhota gehörte zur Pfarrei Dolní Lhota, die Matrik N
+  1830–1850 ist in den Büchern der Forschung. Vorschlag: sie durchsuchen.“
+- **Vorgabe:** empfohlen; etwa 2–4 Min. je 100 Personen.
+- **In der Forschung:** Enden der Zweige `strom edge` ([A5.12.7](#A5.12.7)); ein angenommener Befund ist eine Aufgabe
+  der Suche.
+- **Gilt seit:** App 3.33.0 (Forschung 1.38.0)
+
+<!-- zdroj: research:1b3685e0 assets/method/audit.md G · src/core/health.ts AUDIT_CATALOG G per100 [2, 4] · app:5591f0d7 src/research-health-ai.ts HEALTH_AI_CATALOG · strings.ts health.aiTypes.G -->
+
+<a id="A5.13.2"></a>
+### A5.13.2 A · Erzählungen und Notizen
+
+Vergleicht Erzählungen und Notizen mit den Angaben.
+
+- **Was sie sucht:** eine Erzählung, die auf keiner Angabe steht; eine Erzählung oder Notiz, die etwas anderes sagt als
+  die Angaben (ein anderes Jahr, einen anderen Ort, einen anderen Partner); eine Notiz, die verspricht, was es in der
+  Forschung nicht gibt.
+- **Beispiel:** die Erzählung von Jan Horák sagt „er wurde in Lhota geboren“, die Angabe der Geburt hat Dolní Lhota.
+- **Vorgabe:** empfohlen; etwa 1–3 Min. je 100 Personen.
+- **In der Forschung:** `strom story show P…`; eine Erzählung behält ihre Quellen
+  ([R3.9](R3-verification-and-citation.md#R3.9)).
+- **Gilt seit:** App 3.33.0 (Forschung 1.38.0)
+
+<!-- zdroj: research:1b3685e0 assets/method/audit.md A · src/core/health.ts AUDIT_CATALOG A per100 [1, 3] -->
+
+<a id="A5.13.3"></a>
+### A5.13.3 B · Hypothesen und Widersprüche
+
+Sucht offene Fragen, die die Daten schon entschieden haben.
+
+- **Was sie sucht:** eine offene Hypothese oder einen Widerspruch, den die Einträge schon entscheiden (der Befund
+  nennt, welche); eine Aufgabe, die wartet, obwohl ihr Ziel anderswo erfüllt ist.
+- **Beispiel:** die Hypothese „Marie Vlková ist die Tochter von Josef Vlk“ ist offen, aber ein neuer Eintrag der
+  Hochzeit nennt ihn als Vater.
+- **Vorgabe:** empfohlen; etwa 1–2 Min. je 100 Personen.
+- **In der Forschung:** Entscheidungen ([R6.3](R6-awaiting-action.md#R6.3)), Hypothesen
+  ([R10.3](R10-people-and-hypotheses.md#R10.3)), Widersprüche ([R5](R5-conflicts.md)). Ein angenommener Befund ist
+  eine Aufgabe; die Hypothese entscheidet auch dann ein Mensch.
+- **Gilt seit:** App 3.33.0 (Forschung 1.38.0)
+
+<!-- zdroj: research:1b3685e0 assets/method/audit.md B · src/core/health.ts AUDIT_CATALOG B per100 [1, 2] -->
+
+<a id="A5.13.4"></a>
+### A5.13.4 C · Unvollständige Übernahme
+
+Sucht, was nach einer Übernahme oder einem Import halb geblieben ist.
+
+- **Was sie sucht:** Einträge einer Übernahme oder eines Imports, die immer noch als übernommen markiert sind; Dateien
+  der Eingaben mit Teilen, die niemand durchgegangen ist; Notizen mit Nummern von Einträgen, die es nicht gibt.
+- **Beispiel:** in einem Stapel Fotos der Horáks sind 3 Bilder nicht durchgegangen geblieben.
+- **Vorgabe:** empfohlen; etwa 0,5–1,5 Min. je 100 Personen.
+- **In der Forschung:** `strom input list`; Material und Stapel ([R11.4](R11-material-from-the-user.md#R11.4)).
+- **Gilt seit:** App 3.33.0 (Forschung 1.38.0)
+
+<!-- zdroj: research:1b3685e0 assets/method/audit.md C · src/core/health.ts AUDIT_CATALOG C per100 [0.5, 1.5] -->
+
+<a id="A5.13.5"></a>
+### A5.13.5 D · Orte
+
+Sucht Orte, die nicht stimmen.
+
+- **Was sie sucht:** einen Ort, verschieden geschrieben; einen Ort, der in einer anderen Pfarrei oder Herrschaft
+  eingetragen ist, als seine Einträge zeigen.
+- **Beispiel:** „Lhota“ und „Lhota u Dolní Lhoty“ bei Taufen derselben Familie sind wohl ein Ort.
+- **Vorgabe:** empfohlen; etwa 1–2 Min. je 100 Personen.
+- **In der Forschung:** `strom place show`; Orte der Forschung ([R4](R4-places.md)). Lagen auf der Karte zählt die
+  eingebaute Prüfung **Zu bestimmende Orte** ([A5.11.6](#A5.11.6)).
+- **Gilt seit:** App 3.33.0 (Forschung 1.38.0)
+
+<!-- zdroj: research:1b3685e0 assets/method/audit.md D · src/core/health.ts AUDIT_CATALOG D per100 [1, 2] -->
+
+<a id="A5.13.6"></a>
+### A5.13.6 H · Quellen
+
+Prüft, womit die Angaben belegt sind.
+
+- **Was sie sucht:** eine Angabe ohne Quelle; ein Zitat ohne Seite oder Bild; eine Quelle aus einer anderen Pfarrei als
+  der Ort ihres Ereignisses.
+- **Beispiel:** der Tod von Jan Horák in Lhota zitiert die Matrik einer anderen Pfarrei.
+- **Vorgabe:** empfohlen; etwa 1–3 Min. je 100 Personen.
+- **In der Forschung:** `strom source show S…`; Zitate ohne Seite und Bild zählt auch die Zeile **Abgleich mit
+  Originalen** ([A5.12.5](#A5.12.5)), Personen ohne Quelle die Prüfung **Vollständigkeit und Belege**
+  ([A5.11.2](#A5.11.2)).
+- **Gilt seit:** App 3.33.0 (Forschung 1.38.0)
+
+<!-- zdroj: research:1b3685e0 assets/method/audit.md H · src/core/health.ts AUDIT_CATALOG H per100 [1, 3] -->
+
+<a id="A5.13.7"></a>
+### A5.13.7 I · Namen im Geschlecht
+
+Sucht Vor- und Nachnamen, die im Geschlecht uneinheitlich geschrieben sind.
+
+- **Was sie sucht:** Varianten eines Namens, weibliche Formen, eine Beschreibung statt eines Namens. Jeder Befund ist
+  nur ein Vorschlag; die Werte ändern sich nicht.
+- **Beispiel:** „Horáková“ bei einer Schwester und „Horák“ bei der anderen, aus einer Familie.
+- **Vorgabe:** empfohlen; etwa 0,5–1,5 Min. je 100 Personen.
+- **In der Forschung:** die Namen einer Person ([R10.5](R10-people-and-hypotheses.md#R10.5)); Namensschreibweisen des
+  Stammbaums ([A4.7](A4-surnames-and-families.md#A4.7)).
+- **Gilt seit:** App 3.33.0 (Forschung 1.38.0)
+
+<!-- zdroj: research:1b3685e0 assets/method/audit.md I (--suggest-only) · src/core/health.ts AUDIT_CATALOG I per100 [0.5, 1.5] · app:5591f0d7 strings.ts health.aiTypes.I -->
+
+<a id="A5.13.8"></a>
+### A5.13.8 L · Häuser
+
+Prüft die Häuser der Forschung.
+
+- **Was sie sucht:** eine Person im Haus ohne Quelle; ein Haus ohne Lage; Bewohner eines Hauses, die sich darin zu
+  einer unmöglichen Zeit überschneiden.
+- **Beispiel:** Josef Horák wohnt 1850–1870 in Lhota čp. 12, und keine Quelle sagt das.
+- **Vorgabe:** empfohlen, nur in einem Stammbaum mit Hausnummern; etwa 1–2 Min. je 100 Personen.
+- **In der Forschung:** `strom house show`; Häuser ([S10](S10-houses.md)); Prüfungen der Häuser in der App
+  [A5.10](#A5.10).
+- **Gilt seit:** App 3.33.0 (Forschung 1.38.0)
+
+<!-- zdroj: research:1b3685e0 assets/method/audit.md L (i „a house with no position“) · src/core/health.ts AUDIT_CATALOG L per100 [1, 2], houses · app:5591f0d7 src/research-health-ai.ts HEALTH_AI_CATALOG L houses · strings.ts health.aiTypes.L (bez domu bez polohy) -->
+
+<a id="A5.13.9"></a>
+### A5.13.9 E · Mögliche Dubletten
+
+Sucht Paare von Personen, die eine Person sein können und die die Datenprüfung nicht sieht.
+
+- **Was sie sucht:** Namensvarianten und lateinische oder deutsche Formen. Jedes Paar vergleicht der Agent mit
+  `strom person compare`, bevor er einen Befund schreibt.
+- **Beispiel:** „Joannes Horak“ und „Jan Horák“ mit demselben Geburtsjahr und denselben Eltern.
+- **Vorgabe:** **aufwendig**, wird nicht von selbst angekreuzt; etwa 4–8 Min. je 100 Personen.
+- **In der Forschung:** mögliche Dubletten in der App [A5.6](#A5.6); Identifizierung von Personen
+  [R10](R10-people-and-hypotheses.md).
+- **Gilt seit:** App 3.33.0 (Forschung 1.38.0)
+
+<!-- zdroj: research:1b3685e0 assets/method/audit.md E · src/core/health.ts AUDIT_CATALOG E heavy, per100 [4, 8] -->
+
+<a id="A5.13.10"></a>
+### A5.13.10 F · Zitat gegen Abschrift
+
+Vergleicht eine Angabe mit der Abschrift des zitierten Eintrags.
+
+- **Was sie sucht:** eine Angabe, deren zitierter Eintrag laut Abschrift von einer anderen Person oder einem anderen
+  Jahr spricht. Mit dem Bild vergleicht sie nicht; das ist der Abgleich
+  ([S7](S7-reliability-and-verification.md)).
+- **Beispiel:** die Geburt von Anna Horáková 1864 zitiert einen Eintrag, dessen Abschrift auf Anna Vlková 1846 lautet.
+- **Vorgabe:** **aufwendig**, wird nicht von selbst angekreuzt; etwa 4–8 Min. je 100 Personen.
+- **Gilt seit:** App 3.33.0 (Forschung 1.38.0)
+
+<!-- zdroj: research:1b3685e0 assets/method/audit.md F · src/core/health.ts AUDIT_CATALOG F heavy, per100 [4, 8] -->
+
+<a id="A5.13.11"></a>
+### A5.13.11 J · Familien und Lücken
+
+Sucht in Familien, was auf ein fehlendes Kind oder einen falschen Eintrag deutet.
+
+- **Was sie sucht:** eine ungewöhnliche Lücke zwischen den Taufen der Kinder (ein Kind zum Nachsuchen); zwei
+  Geschwister gleichen Namens ohne den Tod des älteren; eine Hochzeit nach der Geburt der Kinder ohne Legitimation.
+- **Beispiel:** zwischen den Taufen der Kinder von Jan Horák und Marie Vlková liegt eine Lücke 1858–1866.
+- **Vorgabe:** **aufwendig**, wird nicht von selbst angekreuzt; etwa 3–6 Min. je 100 Personen.
+- **Gilt seit:** App 3.33.0 (Forschung 1.38.0)
+
+<!-- zdroj: research:1b3685e0 assets/method/audit.md J · src/core/health.ts AUDIT_CATALOG J heavy, per100 [3, 6] -->
+
+<a id="A5.13.12"></a>
+### A5.13.12 K · Lebenslauf und Zeit
+
+Sucht in den Texten, was dem Leben einer Person widerspricht.
+
+- **Was sie sucht:** nur, was die Texte sagen: einen Zeugen oder Paten, der nach seinem Tod eingetragen ist, einen
+  Wohnort in der Abschrift gegen die Angaben.
+- **Beispiel:** Jan Horák ist 1885 Pate, starb aber 1880.
+- **Vorgabe:** **aufwendig**, wird nicht von selbst angekreuzt; etwa 3–6 Min. je 100 Personen.
+- **Gilt seit:** App 3.33.0 (Forschung 1.38.0)
+
+<!-- zdroj: research:1b3685e0 assets/method/audit.md K · src/core/health.ts AUDIT_CATALOG K heavy, per100 [3, 6] -->

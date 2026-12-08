@@ -214,7 +214,7 @@ test("the lines of spec 170: told apart, the person's point, left out, shown —
   const refused = await w.run(["house", "add", "number", sixteen.id, "--number", "čp. 9", "--proposed", "--text", "the same family"], AGENT);
   assert.notEqual(refused.code, 0, refused.out);
 
-  // given back to an app that reads the lines (APP_READS_HOUSE_MORE): as they came; to today's production app none
+  // given back to an app that reads the lines (APP_READS_HOUSE_MORE): as they came; to a production app before its 3.37.0 none
   const t = open(w);
   const given = exportGedcom(t, { for: "strom", houses: { more: true } }).text;
   const [h16] = houseRecords(given);
@@ -230,8 +230,10 @@ test("the lines of spec 170: told apart, the person's point, left out, shown —
     return { notSame: h.notSame, loc: h.loc, hideLoc: h.hideLoc, reveal: h.reveal };
   };
   assert.deepEqual(of(read, "dolni lhota|16"), of(came, "dolni lhota|16"));
-  assert.doesNotMatch(await forApp(w, "3.40.0"), /_NOTSAME|_LOC|_HIDE_LOC|_REVEAL/u);
-  assert.match(await forApp(w, "3.40.0", STROM_APP_BETA_URL), /^1 _NOTSAME dolni lhota\|9$/mu, "a beta copy reads them already");
+  assert.doesNotMatch(await forApp(w, "3.36.0"), /_NOTSAME|_LOC|_HIDE_LOC|_REVEAL/u);
+  assert.match(await forApp(w, "3.37.0"), /^1 _NOTSAME dolni lhota\|9$/mu, "production from its 3.37.0");
+  assert.match(await forApp(w, "3.37.0-beta.2", STROM_APP_BETA_URL), /^1 _NOTSAME dolni lhota\|9$/mu, "a beta copy from 3.37.0-beta.2");
+  assert.doesNotMatch(await forApp(w, "3.37.0-beta.1", STROM_APP_BETA_URL), /_NOTSAME/u);
   assert.doesNotMatch(exportGedcom(t, { for: "strom", houses: { more: false } }).text, /_NOTSAME|_LOC|_HIDE_LOC|_REVEAL/u);
   // a file that leaves the lines out takes nothing away
   const bare = path.join(w.dir, "bare.ged");

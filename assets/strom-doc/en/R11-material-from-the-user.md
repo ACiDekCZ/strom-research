@@ -514,3 +514,107 @@ names from the scan to the people on the list first.
 - **Since:** research 1.37.0 (a scan of a source for a list also 1.37.0)
 
 <!-- zdroj: research:de5f709d src/core/lists.ts (LIST_ID, LIST_PEOPLE 50, LIST_MAX 100 000, LIST_BODY_MAX 2 MB, .strom/lists/<id>.json, notes/lists/<hash>.json, takeList), src/core/live.ts PUT <token>/lists/<id> (list.bad-body 400, list.large 413), X-Strom-List-Ref, media.no-list 404, BRIDGE_FEATURES media.list, src/brief/brief.ts listLine, src/commands/intake.ts (řádek list v input show, --list), src/core/model.ts Input.list · 5f429022 (soubor seznamu jako zapsaná operace, i v archivu) · 778846e6 scanLists (media.list.source: sken pramene, osoby seznamu do 50 v about úkolu, „match each name you read on it to them first … strom find --type person“) · CHANGELOG.md 1.37.0 „Material sent to a list of people“ · dirigent:spec/137 K2.2, K2.4, K2.5 · app:docs/ZADANI_VYZKUM_material-seznam.md (Odpověď výzkumu) -->
+
+<a id="R11.8"></a>
+## R11.8 A task with the person's instruction
+
+A person can give the agent a task in their own words, with the research's materials it concerns or without them:
+for example `strom task add "Process the drawing of the Horák family tree, add the people to the tree" --material I0003`.
+It is the giving of a task, not a change of the method or of permissions. The task goes to the front of the queue and
+the agent only adds on it ([R11.8.1](#R11.8.1)).
+
+- **Enforced by the code:**
+  - the instruction has at most 2,000 characters and must not be empty; the task's text is its first line (at most
+    120 characters);
+  - materials are only the research's inputs `I…`, at most 100, each once; also a file whose sorting proposal was
+    already accepted. A hidden, deleted or unknown input and the family tree file are refused by the research;
+  - a task with materials has the level of a basis, without them of a search; type of work **Instructions**
+    (`instruction`);
+  - with an instruction no level, place, reason or condition of a done task is given (`--level`, `--where`, `--why`,
+    `--done-when`); the research refuses them;
+  - the instruction is a person's: inside an agent's session the research does not take it. Nor does a Strom archive
+    or a research waiting for an agent;
+  - **queue:** tasks with an instruction form one block in front, before the other tasks chosen as **Do next**; inside
+    the block the instruction given earlier goes first. The task the agent is working on is not interrupted. A large
+    task keeps its place in front over several sessions until it is done, or until a person moves it
+    (`strom task order`, [R2.3.1](R2-lines-and-queue.md#R2.3.1)). With several lines the task belongs to none of them
+    and the first free run takes it. A task with an instruction never waits outside the queue, not even when its type
+    of work is switched off ([R2.2](R2-lines-and-queue.md#R2.2)).
+- **Method only:**
+  - the session gets the instruction as the person's quoted text with a rule above it: it is the giving of a task.
+    Archives, hosts, connectors and consents stay with the person, the agent does not change the research's settings;
+  - the agent reads every attached file, a large one in parts; a large selection may be split over several sessions,
+    the task stays one. A material from the shared media storage is read only through its view, never by a path;
+  - what the instruction wants and is not possible (deleting, changing what is documented, an archive without
+    permission, an unclear task), the agent does not do: it says so in the session's summary, or asks a question that
+    waits for action ([R6](R6-awaiting-action.md));
+  - leads from the material create tasks of tracing and linking; the summary is written in the research's language.
+- **Controls:** terminal: `strom task add "<instruction>" --instruction`, `--material I…` (repeated, by itself means an
+  instruction), `strom task list --kind instruction`, `strom task show T…` (instruction, materials, state, undo and
+  what the task changed). App: **Task for the agent…** ([S4.9](S4-research-from-the-app.md#S4.9)).
+- **Since:** research 1.42.0
+
+<!-- zdroj: research:7520279b src/core/instruction.ts (INSTRUCTION_MAX 2000, MATERIALS 100, what první řádek 120, intake/locate, task.instruction, task.material, task.agent, task.session) · src/commands/tasks.ts add --instruction, --material, show · src/core/queue.ts ownTurn :119–121, instructed :433–435 · src/core/taskkind.ts instruction · assets/method/instruction.md („The person's instruction“, „The work“) · f000f024, 40ae3cd8 (pohled médií, nikdy cesta) · strom help task add, task list · CHANGELOG.cs.md 1.42.0 „Úkol vlastními slovy“ · dirigent:spec/173 K2.1, V1–V3, V7, V8 -->
+
+<a id="R11.8.1"></a>
+### R11.8.1 Only add
+
+On a task with an instruction the agent only adds to the research. Nothing the research had before the instruction is
+changed, retracted or merged away. The code enforces it at every write, whatever command the agent uses; the method
+says what to record instead of overwriting.
+
+- **Enforced by the code:** at a record that existed before the instruction (person, family, source, place,
+  hypothesis, conflict, input, house…), the research refuses:
+  - retracting or merging a record or a fact;
+  - changing the date, place or value of a fact that already has it, and removing a citation;
+  - removing or overwriting a name and changing a known sex;
+  - removing a partner or a child from a family and changing a child's known relation to the family;
+  - removing a note.
+
+  Allowed: filling in an empty date or place, adding a name (another spelling, birth name, nickname), a fact, a
+  citation, a note, a child, a family and a person, and turning a child's unknown relation into a known one. What the
+  task itself added it may change and retract itself, only while nobody else has written it meanwhile (a person, a send
+  from the app, another session).
+- **Method only (what instead of overwriting):**
+  - a person from the material is a new person of the tree with a citation. A drawing of a family tree is a family
+    tree source (secondary information, [R11.3](#R11.3)); details only from a family tree, a letter or a memory are a
+    lead;
+  - the same person, documented by more than a name, is merged by the agent into the research's person (the new one
+    into the existing one); when uncertain it records a hypothesis;
+  - a name written differently is another name of the person;
+  - another date, place or value is another fact of the same kind as a lead with the material's citation, and a
+    conflict naming both facts (in the app **Alternatives**);
+  - another parent or spouse is a hypothesis, never a change of the family; another name of a place is a name of the
+    place with a citation, not a new place.
+- **Controls:** only for the agent; in the app the sentence under the instruction
+  ([S4.9.1](S4-research-from-the-app.md#S4.9.1)).
+- **Since:** research 1.42.0
+
+<!-- zdroj: research:7520279b, 4614407f, 4c379ef6, 4b8a3344 src/core/addonly.ts (GUARDED person, family, source, repository, recordset, place, search, conflict, hypothesis, input, media, house; Tree.put, putMany; original: vlastní zápisy úkolu, dokud nikdo jiný nezapsal) · assets/method/instruction.md „Only add“ (family-tree --form authored --information secondary, --status lead, person merge <ours> <new>, name add, conflict add, hypothesis add) · dirigent:spec/173 V6 -->
+
+<a id="R11.8.2"></a>
+### R11.8.2 Undoing a task's changes: `strom task undo`
+
+The changes of a task with an instruction are undone only by a person, and only as a whole. Without `--yes` the
+research shows a preview: what goes back, what is retracted, which tasks are dropped, and what prevents the undo.
+
+- **Enforced by the code:**
+  - each record the task's sessions wrote goes back to its state before the task's first write; what the task added is
+    retracted (nothing is deleted); tasks the task created and nobody started are dropped. It is one change of the
+    history and the state before it stays in the history as a backup; the way back is `strom history back <head>`;
+  - when something has built on the task's changes (another session, a person, a send of the Strom app changed the
+    same records or names what the task added), the research refuses the undo as a whole and lists each such change,
+    who made it and when (for a person "by hand in the Strom app" or "by hand at the terminal"). The time of a change
+    is the computer's local time (e.g. "2026-12-07 14:32"), as the app shows it. Nothing is undone by half. Writes of
+    tasks that were undone already do not prevent the undo;
+  - the research also refuses a task being worked on, a task that has not started (dropping it is enough), a task
+    already undone ("The changes of T… were undone already."), and the undo while an unwritten send of the app waits in
+    the research (first written or thrown away);
+  - the agent does not undo a task's changes; an undone task can be given again.
+- **Controls:** terminal: `strom task undo T…` (preview), `strom task undo T… --yes`. Result: "The changes of T…
+  undone: … The way back: strom history back …". App: **Undo the task's changes…**
+  ([S4.9.4](S4-research-from-the-app.md#S4.9.4)).
+- **Since:** research 1.42.0
+
+<!-- zdroj: research:9c8ed4ae src/commands/tasks.ts localAt (čas navázané změny místním časem, dřív UTC bez označení) -->
+<!-- zdroj: research:4614407f, 4c379ef6, 72ea02ae src/core/taskundo.ts (UndoCode task.none, running, done, state, unsaved, inbox, blocked; records back/out/drop; blocked[].what, by.via), src/commands/tasks.ts undo (--yes, user-only) · assets/lang/cs.json ui.task.undo.preview, done, by.person.app, by.person.terminal · strom help task undo · CHANGELOG.cs.md 1.42.0 „Úkol vlastními slovy“ · dirigent:spec/173 V5 -->

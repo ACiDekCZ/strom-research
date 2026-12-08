@@ -17,7 +17,17 @@
 //     who is at work changed: the app asks once after the event `working` and believed the state before — a conversation
 //     ended with /exit stayed "at work" in the app, nothing asking again (found 2026-11-06), so that ask waits for the new;
 //   - the parts that weigh (what waits, the queue, the work off the lines, the lines) each with its rev: an app that
-//     says parts=1 is answered the rest and the revs, and asks a part (GET /status/<part>) only when its rev changed.
+//     says parts=1 is answered the rest and the revs, and asks a part (GET /status/<part>) only when its rev changed;
+//   - an ask with nothing to be answered meanwhile (the first after the start, who is at work changed, a write checked)
+//     waits at most STATUS_BUSY_MS, then is answered 503 research.busy with Retry-After (StatusBusy) — the app takes it
+//     as busy and asks again; the making goes on, the next ask has it. Found 2026-12-08: the first /status after the
+//     start took 327 s, the app said the research does not answer (its patience: 15 s, then "stuck" after three);
+//   - the thread's work is queued here, one job at a time, /status before /log (the app's periods of the Diary, each
+//     seconds on a large research, asked again after its patience: they stood before /status); a /log nobody waits
+//     for any more is dropped before it starts, the same /log asked twice made once;
+//   - a job that took longer than STATUS_SLOW_MS says in the bridge's log what it waited for: the thread busy with what
+//     (and how long), its steps and the disk's calls and the programs they made (core/timing.ts) — a lock waited for and
+//     git are steps of their own; an ask answered busy says what the thread is at that moment.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -142,8 +152,52 @@ export interface LogPeriod {
   since?: string;
   until?: string;
 }
-/** What it says back (/log: its JSON text). */
-export type StatusDone = { id: number; ok: true; made: StatusMade | string } | { id: number; ok: false; message: string; stack?: string };
+/** What it says back (/log: its JSON text); `took`: its steps as measured (core/timing.ts timingLine). */
+export type StatusDone = ({ id: number; ok: true; made: StatusMade | string } | { id: number; ok: false; message: string; stack?: string }) & { took?: string };
+
+/** The longest line of the thread's steps kept in the shared memory (UTF-8 bytes; longer: cut). */
+const STEPS_BYTES = 236;
+
+/**
+ * What the thread is at, in memory the bridge's thread reads while the thread works or waits (a lock, git: it can say
+ * nothing then): the steps running now, outermost first, since when, and since when the job runs.
+ */
+export class ThreadSteps {
+  readonly buffer: SharedArrayBuffer;
+  private readonly times: Float64Array;
+  private readonly length: Int32Array;
+  private readonly bytes: Uint8Array;
+
+  constructor(buffer: SharedArrayBuffer = new SharedArrayBuffer(16 + 4 + STEPS_BYTES)) {
+    this.buffer = buffer;
+    this.times = new Float64Array(buffer, 0, 2);
+    this.length = new Int32Array(buffer, 16, 1);
+    this.bytes = new Uint8Array(buffer, 20, STEPS_BYTES);
+  }
+
+  /** A job begun (its steps from now on). */
+  job(): void {
+    this.times[1] = Date.now();
+    this.steps([]);
+  }
+
+  /** The steps running now (the thread's). */
+  steps(steps: readonly string[]): void {
+    const text = new TextEncoder().encode(steps.join(" › "));
+    const n = Math.min(text.length, STEPS_BYTES);
+    this.bytes.set(text.subarray(0, n));
+    this.times[0] = Date.now();
+    Atomics.store(this.length, 0, n);
+  }
+
+  /** What the thread is at now (read on the bridge's thread): its steps, for how long, how long the job runs. */
+  read(now = Date.now()): { steps: string; forMs: number; jobMs: number } {
+    const n = Atomics.load(this.length, 0);
+    // a character cut at the end of the bytes is dropped
+    const steps = new TextDecoder().decode(this.bytes.slice(0, n)).replace(/\uFFFD+$/u, "");
+    return { steps, forMs: Math.max(0, now - this.times[0]!), jobMs: Math.max(0, now - this.times[1]!) };
+  }
+}
 
 /** Where the thread's code is: next to this file, the same kind (the sources run as .ts, the package as .js). */
 const WORKER = new URL(`./livestatus-worker${path.extname(fileURLToPath(import.meta.url))}`, import.meta.url);
@@ -156,6 +210,27 @@ const WORKER = new URL(`./livestatus-worker${path.extname(fileURLToPath(import.m
 export const STATUS_OLD_MS = 60 * 60_000;
 /** How long an ask waits for the new state when what was made is of another state (then: what was made). */
 export const STATUS_WAIT_MS = 1_500;
+/**
+ * How long an ask waits when nothing made can be answered meanwhile (the first, who is at work changed, a write
+ * checked): then 503 research.busy (StatusBusy) — well under the app's patience (15 s, strom-beta bridge-ask.ts
+ * BRIDGE_ANSWER_MS), so it is told busy, never left to say the research does not answer (STROM_LIVE_STATUS_BUSY_MS).
+ * 13 s, not less: an app that takes 503 as a research not running (3.37.0 drops the state it had) is told busy only
+ * where it would have given up anyway — a /status that took 10–13 s on a large research is answered as before.
+ */
+export const STATUS_BUSY_MS = 13_000;
+/** In how many seconds the app is to ask again when told busy (Retry-After). */
+export const STATUS_RETRY_S = 5;
+/** A job of the thread that took longer (from asked to made): the bridge's log says what it waited for (STROM_LIVE_STATUS_SLOW_MS). */
+export const STATUS_SLOW_MS = 15_000;
+
+/** /status not made in time (STATUS_BUSY_MS): answered 503 research.busy with Retry-After, the making goes on. */
+export class StatusBusy extends Error {
+  readonly retry: number;
+  constructor(retry = STATUS_RETRY_S) {
+    super("the research's state is being worked out: ask again in a while");
+    this.retry = retry;
+  }
+}
 
 export interface KeeperOpts {
   root: string;
@@ -194,6 +269,30 @@ function headAsync(root: string, git: string): Promise<string> {
   });
 }
 
+/** Seconds as the bridge's log says them. */
+function secs(ms: number): string {
+  return `${(ms / 1000).toFixed(1)} s`;
+}
+
+/** One job of the thread, queued here (one at a time on the thread, /status first). */
+interface ThreadJob {
+  kind: "status" | "log";
+  /** How the bridge's log names it (/status for app 3.37.0, /log of a period). */
+  what: string;
+  /** What is posted to the thread (made when it is sent: what the bridge knows then). */
+  message: (id: number) => StatusJob | LogJob;
+  /** The same /log asked again while queued: one job for them all. */
+  same?: string;
+  /** Whether those who asked are gone (a /log nobody waits for: dropped before it starts); none: never gone. */
+  gone?: (() => boolean)[];
+  queued: number;
+  /** What the thread worked on while it waited (for the log of a slow one). */
+  behind: ThreadJob["what"][];
+  promise: Promise<unknown>;
+  resolve: (v: any) => void;
+  reject: (e: Error) => void;
+}
+
 /** A part of the state written into its key on a line of its own. */
 function oneLine(text: string): string {
   return text.replace(/[\r\n]+/g, " ");
@@ -210,15 +309,22 @@ export class StatusKeeper {
   private worker: Worker | undefined;
   private broken = false;
   private seq = 0;
-  private readonly waiting = new Map<number, { resolve: (m: any) => void; reject: (e: Error) => void }>();
+  /** The jobs waiting for the thread, and the one it works on. */
+  private readonly queue: ThreadJob[] = [];
+  private running: (ThreadJob & { id: number; sent: number }) | undefined;
+  /** What the thread is at (shared with it). */
+  private readonly steps = new ThreadSteps();
+  /** The makings an ask was answered busy for, said once in the log. */
+  private readonly saidBusy = new WeakSet<Promise<StatusMade>>();
   /** What was made last, for each version of the app. */
   private readonly made = new Map<string, StatusMade>();
   /** What is being made, for each version and state. */
   private readonly making = new Map<string, Promise<StatusMade>>();
   /** Made again at the next ask whatever the state says (a write of the app's, written by the bridge). */
   private stale = false;
-  /** The next ask waits for the new state (forget with wait). */
+  /** The next ask waits for the new state (forget with wait) — until one is made after it. */
   private mustWait = false;
+  private waitRound = 0;
   private times: MadeTimes = { count: 0 };
   ended = false;
 
@@ -242,6 +348,7 @@ export class StatusKeeper {
     if (!wait) return;
     this.making.clear();
     this.mustWait = true;
+    this.waitRound++;
   }
 
   /** How many times /status was made since the last ask of it, how long the last and the longest took (and from now on anew). */
@@ -254,9 +361,11 @@ export class StatusKeeper {
   /**
    * /status for the app of that version: what was made for the state now while the files it was made of are as they
    * were (and it is younger than STATUS_OLD_MS), else made now — waited for at most STATUS_WAIT_MS when something was
-   * made before.
+   * made before, else at most STATUS_BUSY_MS (then StatusBusy: 503, the making goes on). patient: waited for whatever
+   * it takes (the events' hello, nothing to say meanwhile).
    */
-  async get(version: string | undefined): Promise<StatusMade> {
+  async get(version: string | undefined, opts: { patient?: boolean } = {}): Promise<StatusMade> {
+    const asked = Date.now();
     const v = version ?? "";
     const key = await this.keyNow();
     const had = this.made.get(v);
@@ -266,11 +375,16 @@ export class StatusKeeper {
     this.stale = false;
     const fresh = this.make(version, key);
     if (this.mustWait) {
-      this.mustWait = false;
-      return fresh;
+      // waited for until one is made (an ask told busy meanwhile leaves the next one waiting too)
+      const round = this.waitRound;
+      const over = () => {
+        if (this.waitRound === round) this.mustWait = false;
+      };
+      fresh.then(over, over);
+      return opts.patient ? fresh : this.bounded(fresh, version, asked, "a write checked");
     }
     // who is at work changed (a conversation began or ended): the state before would say what is no more
-    if (!had || atWorkOf(had.key) !== atWorkOf(key)) return fresh;
+    if (!had || atWorkOf(had.key) !== atWorkOf(key)) return opts.patient ? fresh : this.bounded(fresh, version, asked, had ? "who is at work changed" : "the first since the start");
     let timer: ReturnType<typeof setTimeout> | undefined;
     const late = new Promise<StatusMade>((resolve) => {
       timer = setTimeout(() => resolve(had), Number(this.o.env.STROM_LIVE_STATUS_WAIT_MS ?? STATUS_WAIT_MS));
@@ -280,6 +394,44 @@ export class StatusKeeper {
     } finally {
       clearTimeout(timer);
     }
+  }
+
+  /**
+   * The making waited for at most STATUS_BUSY_MS from the ask (else StatusBusy; nothing made before can stand for it):
+   * the log says once for each making what the thread was at.
+   */
+  private bounded(fresh: Promise<StatusMade>, version: string | undefined, asked: number, why: string): Promise<StatusMade> {
+    const ms = Math.max(0, Number(this.o.env.STROM_LIVE_STATUS_BUSY_MS ?? STATUS_BUSY_MS) - (Date.now() - asked));
+    return new Promise<StatusMade>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        if (!this.saidBusy.has(fresh)) {
+          this.saidBusy.add(fresh);
+          this.o.note(`/status${version ? ` for app ${version}` : ""} (${why}) not made in ${secs(Date.now() - asked)}: answered busy (503, again in ${STATUS_RETRY_S} s), still made — ${this.threadNow()}`);
+        }
+        reject(new StatusBusy());
+      }, ms);
+      fresh.then(
+        (m) => {
+          clearTimeout(timer);
+          resolve(m);
+        },
+        (e) => {
+          clearTimeout(timer);
+          reject(e);
+        },
+      );
+    });
+  }
+
+  /** What the thread is at now and what waits for it, for the bridge's log. */
+  private threadNow(): string {
+    const r = this.running;
+    if (!r) return this.queue.length ? `${this.queue.length} waiting for the thread` : "the thread idle";
+    const at = this.steps.read();
+    const doing = `the thread on ${r.what} for ${secs(Date.now() - r.sent)}${at.steps ? `, at ${at.steps} for ${secs(at.forMs)}` : ""}`;
+    // in the order they go: /status first
+    const then = [...this.queue.filter((j) => j.kind === "status"), ...this.queue.filter((j) => j.kind !== "status")];
+    return then.length ? `${doing}; then: ${summary(then)}` : doing;
   }
 
   /** Made before the app asks (a new commit heard): ready when it asks. */
@@ -331,41 +483,91 @@ export class StatusKeeper {
     return p;
   }
 
-  /** /log at a commit (its JSON text): on the thread, in turn with /status; here when it cannot be. */
-  log(head: string, period?: LogPeriod): Promise<string> {
+  /**
+   * /log at a commit (its JSON text): on the thread, in turn after /status; here when it cannot be. gone: whether the
+   * one who asked left (nobody waits for it any more: undefined, never worked out).
+   */
+  log(head: string, period?: LogPeriod, gone?: () => boolean): Promise<string | undefined> {
     const here = () => this.o.logHere!(head, period);
     if (this.broken || this.o.env.STROM_LIVE_STATUS_THREAD === "0") return Promise.resolve().then(here);
-    const w = this.thread();
-    const id = ++this.seq;
-    return new Promise<string>((resolve, reject) => {
-      this.waiting.set(id, { resolve, reject });
-      w.postMessage({ id, log: head, ...(period ? { period } : {}) } satisfies LogJob);
-    }).catch(here);
+    const same = `${head}\n${period?.since ?? ""}\n${period?.until ?? ""}`;
+    const queued = this.queue.find((j) => j.same === same);
+    if (queued) {
+      if (queued.gone) {
+        if (gone) queued.gone.push(gone);
+        else delete queued.gone;
+      }
+      return (queued.promise as Promise<string | undefined>).catch(here);
+    }
+    return this.enqueue<string | undefined>({ kind: "log", what: period ? "/log of a period" : "/log", same, ...(gone ? { gone: [gone] } : {}), message: (id) => ({ id, log: head, ...(period ? { period } : {}) }) }).catch(here);
   }
 
   private onThread(version: string | undefined, key: string): Promise<StatusMade> {
     if (this.broken || this.o.env.STROM_LIVE_STATUS_THREAD === "0") return Promise.resolve(this.o.inline(version, key));
-    const w = this.thread();
-    const id = ++this.seq;
-    return new Promise<StatusMade>((resolve, reject) => {
-      this.waiting.set(id, { resolve, reject });
-      w.postMessage({ id, version, key, known: this.o.known?.() } satisfies StatusJob);
+    return this.enqueue<StatusMade>({ kind: "status", what: `/status${version ? ` for app ${version}` : ""}`, message: (id) => ({ id, version, key, known: this.o.known?.() }) });
+  }
+
+  /** A job for the thread, queued: sent when the thread is free, /status before /log. */
+  private enqueue<T>(o: Pick<ThreadJob, "kind" | "what" | "message" | "same" | "gone">): Promise<T> {
+    let resolve!: (v: T) => void;
+    let reject!: (e: Error) => void;
+    const promise = new Promise<T>((ok, no) => {
+      resolve = ok;
+      reject = no;
     });
+    this.queue.push({ ...o, queued: Date.now(), behind: [], promise, resolve, reject });
+    this.pump();
+    return promise;
+  }
+
+  /** The next job sent to the thread when it is free: /status first; a /log nobody waits for dropped. */
+  private pump(): void {
+    while (!this.running && this.queue.length && !this.ended) {
+      const first = this.queue.findIndex((j) => j.kind === "status");
+      const [job] = this.queue.splice(first >= 0 ? first : 0, 1);
+      if (!job) return;
+      if (job.gone?.length && job.gone.every((g) => g())) {
+        job.resolve(undefined);
+        continue;
+      }
+      let w: Worker;
+      try {
+        w = this.thread();
+      } catch (e) {
+        job.reject(e as Error);
+        continue;
+      }
+      const id = ++this.seq;
+      this.running = { ...job, id, sent: Date.now() };
+      w.postMessage(job.message(id));
+    }
+  }
+
+  /** The thread's answer to the job it works on; the next one sent. */
+  private done(done: StatusDone): void {
+    const r = this.running;
+    if (!r || r.id !== done.id) return;
+    this.running = undefined;
+    for (const j of this.queue) j.behind.push(r.what);
+    const now = Date.now();
+    const slow = Number(this.o.env.STROM_LIVE_STATUS_SLOW_MS ?? STATUS_SLOW_MS);
+    if (now - r.queued > slow) {
+      const waited = r.sent - r.queued;
+      const behind = r.behind.length ? ` (on ${summary(r.behind.map((what) => ({ what })))})` : "";
+      this.o.note(`${r.what} took ${secs(now - r.queued)}: ${waited >= 1000 ? `waited ${secs(waited)} for the thread${behind}, ` : ""}made in ${secs(now - r.sent)}${done.took ? ` (${done.took})` : ""}`);
+    }
+    if (done.ok) r.resolve(done.made);
+    else r.reject(Object.assign(new Error(done.message), done.stack ? { stack: done.stack } : {}));
+    this.pump();
   }
 
   private thread(): Worker {
     if (this.worker) return this.worker;
     const env = Object.fromEntries(Object.entries(this.o.env).filter((e): e is [string, string] => typeof e[1] === "string"));
-    const w = new Worker(WORKER, { workerData: { root: this.o.root, env }, env });
+    const w = new Worker(WORKER, { workerData: { root: this.o.root, env, steps: this.steps.buffer }, env });
     // nothing to wait for once the bridge ends
     w.unref();
-    w.on("message", (done: StatusDone) => {
-      const asked = this.waiting.get(done.id);
-      if (!asked) return;
-      this.waiting.delete(done.id);
-      if (done.ok) asked.resolve(done.made);
-      else asked.reject(Object.assign(new Error(done.message), done.stack ? { stack: done.stack } : {}));
-    });
+    w.on("message", (done: StatusDone) => this.done(done));
     const gone = (why: string) => {
       if (this.worker === w) this.worker = undefined;
       // a thread that cannot start or dies: the next ones made here (once said)
@@ -373,12 +575,20 @@ export class StatusKeeper {
         this.broken = true;
         this.o.note(`the thread of /status ended (${why}): /status made on the bridge's thread`);
       }
-      for (const [, asked] of this.waiting) asked.reject(new Error(why));
-      this.waiting.clear();
+      const left = [...(this.running ? [this.running] : []), ...this.queue.splice(0)];
+      this.running = undefined;
+      for (const job of left) job.reject(new Error(why));
     };
     w.on("error", (e) => gone(e.message));
     w.on("exit", (code) => gone(`exit ${code}`));
     this.worker = w;
     return w;
   }
+}
+
+/** The jobs of the thread in short, for the bridge's log: "/log of a period ×3, /status for app 3.37.0". */
+function summary(jobs: readonly Pick<ThreadJob, "what">[]): string {
+  const count = new Map<string, number>();
+  for (const j of jobs) count.set(j.what, (count.get(j.what) ?? 0) + 1);
+  return [...count].map(([what, n]) => (n > 1 ? `${what} ×${n}` : what)).join(", ");
 }

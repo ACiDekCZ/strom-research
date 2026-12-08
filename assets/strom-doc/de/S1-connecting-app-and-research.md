@@ -86,7 +86,7 @@ wird derselbe aktualisiert.
 - **Bedienung:** Terminal: `strom app`, `strom app --live`. App: **Forschung → Weitere Aktionen → Forschung für
   diesen Stammbaum…**
 - **Gilt seit:** App 3.0.0, Forschung 1.0.0
-- **Seit Forschung 1.30.0:** unter macOS übergibt die Forschung die Adresse für die aus einem Chromium-Browser
+- **Ab Forschung 1.30.0:** unter macOS übergibt die Forschung die Adresse für die aus einem Chromium-Browser
   installierte App (Chrome, Edge…) dem schon laufenden Browser, so wie sie sein eigener zweiter Start übergeben würde.
   Kein weiteres Programm startet, und im Dock kommt kein Browser-Symbol hinzu. Läuft der Browser nicht oder antwortet
   er nicht innerhalb von 5 s, startet die Forschung ihn wie bisher.
@@ -403,6 +403,9 @@ Einstellung **Forschung bei Untätigkeit ausschalten** sagt.
   - Auf Telefon und Tablet gibt es keinen Schalter (die Forschung läuft auf einem Computer). Eine Kopie eines
     Stammbaums aus einer Forschung hat in Stammbäume verwalten den Schalter ausgeschaltet; sein Einschalten öffnet
     **Forschung für eine Kopie** ([S1.10.1](#S1.10.1)).
+- **Ab App 3.37.0 und Forschung 1.42.0:** die Forschung schaltet auch die Markierung **Forschung aus · Einschalten**
+  an Fenstern ein, denen die Forschung fehlt ([S1.11](#S1.11)). Nach `strom live stop` im Terminal startet die Brücke
+  aus der App an einer neuen Adresse, und diese kommt über ein Fenster der App ([S1.11.3](#S1.11.3)).
 - **Bedienung:** App: der Schalter **Forschung an** im Panel der Forschung (ein Stammbaum, der nicht live verfolgt
   wird, und nach dem Ende des Verfolgens) und in **Stammbäume verwalten** in der Zeile des Stammbaums; im Panel der
   Forschung, wenn die Forschung nicht läuft: **Einschalten**; **Einstellungen** → **Forschung auf diesem Computer** →
@@ -491,3 +494,115 @@ Forschung.
 - **Gilt seit:** App 3.32.0
 
 <!-- zdroj: app:e4e3eeea src/tree-manager.ts repairSharedResearchTies (researchTiesRepaired, planSharedTieRepair, backupBeforeTieRepair 'pre-migration' bez čtení zamčeného šifrovaného, detachAsCopy, researchDetached) · src/research-owner.ts planSharedTieRepair (keeper: bez copyOf, nejstarší; jinak nejstarší kopie) · src/ui/research-detached-ui.ts showResearchDetached (jednou, sentAfterCopy pending/undo step, adoptTree) · strings.ts research.detached*, undoStep*, backups label pre-migration · dirigent:prace/_drobnosti/doc.md 134 bod 13 -->
+
+<a id="S1.11"></a>
+## S1.11 Die Markierung Forschung aus
+
+Wo die Forschung ändert, was ein Fenster zeigt, und die Forschung gerade nicht läuft, steht an der Überschrift des
+Fensters oder Abschnitts eine kleine Markierung **Forschung aus · Einschalten**. Sie sagt, dass der Teil von der
+Forschung fehlt, weil die Forschung nicht läuft; neben ihr (oder im Text beim Darüberfahren) steht ein Satz, was
+genau fehlt. Am Computer mit der Forschung schaltet ein Klick auf **Einschalten** sie ein, und das Fenster ergänzt
+sich an Ort und Stelle, ohne erneutes Öffnen.
+
+- **Grenzen:**
+  - die Markierung gibt es nur bei einem Stammbaum aus einer Forschung. Sie fehlt bei einem Stammbaum ohne Forschung,
+    einer Kopie eines Stammbaums aus einer Forschung ([S1.10](#S1.10)), dem Strom-Archiv, im Ansichtsmodus, beim
+    Ansehen, beim Beispiel-Stammbaum und in weiteren Fenstern der App (die Markierung trägt das Hauptfenster);
+  - solange die App die Antwort der Brücke nicht kennt (beim Start), erscheint die Markierung nicht; beim Ausschalten
+    auch nicht;
+  - eine von Hand ausgeschaltete Forschung und eine wegen Untätigkeit ausgeschaltete Forschung ([S1.9](#S1.9)) haben
+    dieselbe Markierung;
+  - **Einschalten** verwendet denselben stillen Link wie der Schalter **Forschung an** und teilt mit ihm den Stand:
+    die Markierung sagt inzwischen **Wird eingeschaltet…**, nach 5 s **Wartet auf die Forschung**;
+  - antwortet die Forschung nicht innerhalb von 30 s, sagt die Markierung **Die Forschung hat sich nicht
+    eingeschaltet · Erneut versuchen**, und darunter steht die Zeile „Wenn nichts passiert, im Terminal, im Ordner
+    des Stammbaums:“ mit dem Befehl `strom live start` und **Kopieren**;
+  - nach dem Einschalten verschwindet die Markierung, ihr Platz bleibt bis zum Schließen des Fensters frei (der Inhalt
+    springt nicht), und der Bildschirmleser sagt „Forschung an.“;
+  - Ausgaben (Buch, Seiten, HTML, Geschenk, Export), das Strom-Archiv und das Terminal haben die Markierung nicht. Die
+    Forschungsübersicht und das Panel der Forschung haben ein eigenes **Einschalten**
+    ([S4.1](S4-research-from-the-app.md#S4.1)).
+- **Bedienung:** App: die Markierung **Forschung aus · Einschalten** an der Überschrift des Fensters; der Schalter
+  **Forschung an** ([S1.9](#S1.9)). Terminal: `strom live start`.
+- **Gilt seit:** App 3.37.0, Forschung 1.42.0
+
+<!-- zdroj: app:6598fd29, 27abb3b9, bb85891d src/research-badge.ts researchBadgeKind (bez výzkumu, kopie, archiv, viewMode, bridgeless → žádná; answer null → žádná; pending starting/stopping; notStarted → failed; canStart → off/old) · src/ui/research-live-ui.ts researchLiveBadgeSlotHtml, startResearchLive (týž odkaz jako přepínač, START_CONFIRM_MS 30 s), researchCameUp (okna se doplní), rezervované místo, badgeAnnounce · strings.ts researchLive.badgeOff, badgeOn, badgeFailed, badgeRetry, startIfNothing, badgeAnnounce, busy.waitingResearch · CHANGELOG.cs.md 3.37.0 „Úkol pro agenta a vypnutý výzkum na první pohled“ · dirigent:spec/172 K1–K3, U4; ZADANI_UIX_vyzkum-vypnuty inventura K1.1, M1–M6 -->
+
+<a id="S1.11.1"></a>
+### S1.11.1 Wo die Markierung steht und was sie sagt
+
+Jede Stelle hat ihren Satz, was von der Forschung fehlt. Nach dem Einschalten ergänzt sich das Fenster von selbst.
+
+| Fenster oder Abschnitt | Satz an der Markierung |
+|---|---|
+| **Häuser** | „Welche Häuser erforscht sind, zeigt die Forschung, sobald sie läuft.“ Der Chip der erforschten Häuser ist ausgegraut. |
+| Hausseite | „Das Ergebnis der Forschung zum Haus und seine Schichten zeigt die Forschung, sobald sie läuft.“ |
+| Karte, Ebene der Häuser | „Die Punkte der Häuser und ihren Stand zeigt die Forschung, sobald sie läuft.“ |
+| **Orte…** (Fenster, Blase und Menü des Ortes) | „Ortsstatus und Nachschlagen ergänzt die Forschung, sobald sie läuft.“ |
+| Leiste der Orte auf der Karte | „Orte in der Forschung nachschlagen geht, sobald sie läuft.“ |
+| **Geschichte der Orte** | „Neues in der Geschichte, Aufgaben und Sucheinstellungen zeigt die Forschung, sobald sie läuft.“ Der Kopf sagt nur „Stand vom …“. |
+| Personenkarte, Ortsgeschichte | „Die Ortsgeschichte der Person ergänzt die Forschung, sobald sie läuft.“ Nur wenn die Kopie der Geschichte auf dem Gerät fehlt oder älter ist. |
+| Prüfung des Stammbaums (Wahl und Bericht) | „Die eigenen Prüfungen der Forschung laufen, sobald die Forschung läuft.“ Nach dem Einschalten laufen nur die Prüfungen der Forschung, nicht die ganze Prüfung erneut. |
+| **Mögliche doppelte Person** ([A5.6](A5-tree-check.md#A5.6)) | „Die Bewertung der Paare ergänzt die Forschung, sobald sie läuft.“ |
+| Suche im Stammbaum | „Gesucht wird nur im Stammbaum.“ (Text beim Darüberfahren „Gesucht wird nur im Stammbaum; die Forschung ist aus.“). Nach dem Einschalten kommt die Gruppe **In der Forschung** hinzu. |
+| **Materialien** (Fenster und Abschnitt der Person) | „Eine frische Liste aus der Forschung und ihre Bearbeitung gehen, sobald die Forschung läuft.“ und „Stand vom ….“ |
+| Quellen, Bilder aus der Forschung | „Fehlende Bilder werden geladen, sobald die Forschung läuft.“ Nur wenn Bilder warten. |
+| Varianten des Nachnamens, Vorschläge aus der Forschung | „Vorschläge aus der Forschung kommen, sobald sie läuft; jetzt sind nur die gespeicherten zu sehen.“ |
+| **Tabelle**, Spalten der Forschung | „Die Forschungsspalten zeigen Werte aus der letzten Zeit, in der die Forschung lief.“ |
+| **Forschung für diesen Stammbaum…** | „Änderungen der Einstellungen und Live-Werte gehen, sobald die Forschung läuft.“ |
+| **Baumkorrekturen** | „Korrekturen lassen sich starten, sobald die Forschung läuft.“ **In der Forschung öffnen** und **In der Forschung rückgängig machen** erscheinen nicht. |
+| **Dokument lesen** | „Das Dokument kann an die Forschung gehen, sobald sie läuft.“ Seiten lassen sich vorher einfügen. |
+| Porträt aus einem Foto | „Fotos aus der Forschung sind verfügbar, sobald die Forschung läuft.“ Nur wenn Fotos nur in der Forschung sind. |
+
+- **Grenzen:**
+  - die Markierung ersetzte die früheren Sätze „Die Forschung läuft nicht · Stand vom …“ (Materialien), „Die Forschung
+    läuft gerade nicht.“ (Köpfe) und die Schaltfläche **Forschung starten** beim Porträt aus einem Foto; was im
+    Fenster blieb, ist nur das, was wartet (z. B. „Stand vom …“);
+  - Suche: die Suchleiste zeigt die Markierung erst ab 3 Zeichen der Anfrage;
+  - am Computer in einem schmalen Fenster (bis 640 px) gilt dasselbe wie in einem breiten.
+- **Bedienung:** App: die Markierung an der Überschrift des Fensters oder Abschnitts
+- **Gilt seit:** App 3.37.0, Forschung 1.42.0
+
+<!-- zdroj: app:bb85891d, d1f7500d, ce0951d3, 2223d1e2 strings.ts houses.researchOffWhy, house.researchOffWhy, mapLayerOffWhy, placesManager.researchOffWhy, map.barOffWhy, history.manageOffWhy, statusAsOf, stateOffline, treeHealth.researchOffWhy, duplicates.verdictsOffWhy, fulltext.treeOnly, researchOff, materials.researchOffWhy, staleAsOf, researchImages.researchOffWhy, surnameSuggest.researchOffWhy, table.res.offWhy, researchTreeSettings.offWhy, researchFixes.offWhy, readDocument.researchOffWhy, portrait.researchOffWhy · src/ui/portrait-picker-ui.ts:387 (researchOnly > 0) · src/ui/tree-health-ui.ts:610 · dirigent:spec/172 K1.1–K2.3; ZADANI_UIX_vyzkum-vypnuty inventura (19 míst), M1, M3, M4, M6 -->
+
+<a id="S1.11.2"></a>
+### S1.11.2 Telefon, ein anderer Computer und eine Forschung ohne Einschalten aus der App
+
+Wo sich die Forschung von dieser Stelle aus nicht einschalten lässt, sagt die Markierung warum und bietet nichts an.
+
+| Wo | Markierung |
+|---|---|
+| eine Forschung, die das Einschalten aus der App nicht kann | **Forschung aus · Wie einschalten**: klappt eine Zeile mit dem Befehl `strom live start` und **Kopieren** auf |
+| ein Computer ohne die Adresse der Brücke dieser Forschung | **Forschung ist auf einem anderen Computer**; klappt „Einschalten geht nur am Computer mit der Forschung.“ auf |
+| ein gekoppeltes Telefon oder Tablet, die Forschung auf dem Computer läuft nicht | **Forschung auf {Computer} ist aus** |
+| ein gekoppeltes Telefon oder Tablet, der Computer antwortet nicht | „{Computer} nicht erreichbar“ |
+| der Browser hat den Zugriff auf Programme auf dem Computer nicht erlaubt | **Forschungsstatus nicht sichtbar** („Forschungsstatus nicht sichtbar: Der Browser hat den Zugriff auf Programme auf diesem Computer nicht erlaubt.“) |
+| ein Telefon oder Tablet ohne Kopplung | **Forschungsdaten sind auf dem Computer mit der Forschung** |
+
+- **Grenzen:** die Suche auf dem Telefon, auf einem anderen Computer und auf einem Gerät hat keine Zeile zur
+  Forschung. Auf einem gekoppelten Gerät erscheint die Markierung erst mit der Verbindung zum Computer
+  ([S5.12](S5-phone.md#S5.12)).
+- **Bedienung:** App: die Markierung; Terminal am Computer mit der Forschung: `strom live start`
+- **Gilt seit:** App 3.37.0, Forschung 1.42.0
+
+<!-- zdroj: app:src/research-badge.ts researchBadgeKind (old: canStart false; elsewhere: !bridgeStored; deviceOff, deviceDown, denied, unpaired: !here) · strings.ts researchLive.badgeHow, badgeElsewhere, badgeElsewhereWhy, badgeDeviceOff, badgeDenied, badgeUnpaired, device.downShort, otherResearch.blockedSwitcher · dirigent:spec/172 K3, M2 -->
+
+<a id="S1.11.3"></a>
+### S1.11.3 Einschalten nach `strom live stop`
+
+`strom live stop` verwirft die Adresse der Brücke absichtlich: ist ein Link mit dem Schlüssel nach außen gelangt,
+gilt er nach dem Anhalten nicht mehr. Das Einschalten aus der App (Markierung oder Schalter) stellt die alte Adresse
+daher nicht wieder her. Die Forschung startet die Brücke an einer **neuen** Adresse und übergibt sie der App über ein
+Fenster, so wie `strom app --live`; das Fenster übergibt die Adresse dem Hauptfenster, und das Einschalten wird dort
+abgeschlossen.
+
+- **Grenzen:**
+  - eine Adresse, die weiter gilt (Ende wegen Untätigkeit, Ausschalten mit dem Schalter in der App), ändert sich
+    nicht: die Brücke startet an der alten Adresse, und kein Fenster öffnet sich;
+  - die neue Adresse übernimmt auch eine Markierung oder ein Schalter, die auf das Einschalten warten, wenn sie vor
+    Ablauf von 30 s kommt.
+- **Bedienung:** App: **Einschalten** an der Markierung, der Schalter **Forschung an**. Terminal: `strom live stop`,
+  `strom live start`, `strom app --live`.
+- **Gilt seit:** App 3.37.0, Forschung 1.42.0
+
+<!-- zdroj: research:72ea02ae src/commands/links.ts:495 (liveAddressKept false → app --live, window: true) · src/core/live.ts · CHANGELOG.cs.md 1.42.0 „Zapnutí z aplikace Strom“ · app:7161805e e2e research-live-switch.spec.ts (okno s ?live= předá adresu, čekající přepínač ji převezme) · odpověď výzkumu k 173 „K 172: Zapnout po strom live stop“ -->

@@ -134,6 +134,17 @@ Quellen.
     angeboten: „Die Personen der Auswahl haben keine Bilder oder Dokumente.“;
   - eine Person im Buch hat die Geschichte zu Lebzeiten ([A6.3.8](A6-views.md#A6.3.8)) und dieselben Angaben wie
     auf der Personenseite ([A7.4.2](#A7.4.2)).
+- **Ab App 3.37.0:** der Schalter **Verlässlichkeit der Angaben** („Bei den Angaben eine Marke, wer dahintersteht; die
+  Legende in der Einleitung. Standard aus den Einstellungen.“) steht mit **Notizen zu Personen** und **Daten für
+  Forschende** in der Zeile **Verlässlichkeit, Notizen und Forschungsdaten**. **Für die Familie** nimmt ihn aus den
+  Einstellungen, **Für Forschende** schaltet ihn ein; der Stand der Belege bei einer Angabe ist jetzt eine Marke.
+  **Daten für Forschende** sind die Widersprüche und der Abschnitt **Für Forschende** der Personenseite. Ein Buch mit
+  Verlässlichkeit hat nach dem **Inhalt** das Blatt **So liest man dieses Buch**
+  ([S7.11](S7-reliability-and-verification.md#S7.11), [S7.11.1](S7-reliability-and-verification.md#S7.11.1)).
+- **Ab App 3.37.0:** der Teil **Ahnenfächer** gleich nach dem **Stammbaum der Linie**: eine Seite mit dem halben
+  Ahnenfächer einer Person, standardmäßig ausgeschaltet ([A7.4.3](#A7.4.3)).
+
+<!-- zdroj 3.37.0: app:141fe900 src/book-options.ts reliability, applyBookPreset, bookPresetOf, src/book-memory.ts, src/ui/book-ui.ts · strings.ts book.dlg.reliability, reliabilityHint, research, researchHint, notesRow, notesSummary · dirigent:spec/167 §3 -->
 
 <!-- zdroj 3.36.0: app:5e23f5d3 src/book-options.ts (část materials, výchozí zapnutá), src/book-blocks.ts (mřížka po třech, PDF jménem, každá podrobnost, ne chráněná žijící) · strings.ts book.parts.materials, book.unavailable.materials · app:59891c98 · dirigent:spec/166 C33 -->
 <!-- zdroj: app:src/book-options.ts (části, předvolby, výchozí :55) · strings.ts book.dlg.kind, book.dlg.parts, book.dlg.preset, book.dlg.lang, book.parts, book.unavailable · CHANGELOG.cs.md 3.19.0, 3.21.0 · 3.33.0 vyprávění o domě: app:28099151 src/book.ts houseStoryForOutput, src/book-houses.ts (bez štítku), src/book-options.ts housesStoryWithLiving, bookHouseStoriesLiving, src/ui/book-ui.ts book-house-stories, strings.ts book.dlg.houseStoriesLiving, houseStoriesLivingHint · ochrana: app:355a550d src/ui/book-ui.ts:1262 (strom.book.{treeId}, jinak Nastavení), strings.ts book.coverProtected · přepínač: app:51223455 src/ui/book-ui.ts:485, :1264 houseMaps, strings.ts outputHouseLocation.housesSwitch -->
@@ -204,7 +215,8 @@ dasselbe wie die Personenseite ([A7.6](#A7.6)). Eine Familie auf den Seiten ist 
   - die Familien einer Stammlinie, einer Auswahl und eines Mitglieds und die Partner gehen in der Reihenfolge der Ehen
     ([A6.1.7](A6-views.md#A6.1.7));
   - eine Verbindung ohne Heirat ist eine Beziehung: die Ehen im Buch und **Weitere Familien** haben bei ihr ⚯, keine
-    Ringe.
+    Ringe. Ab App 3.37.0 beginnt eine Beziehung auf den Familienseiten und im Buch mit Worten („Beginn der Beziehung
+    1852“), nicht mit dem Zeichen ⚯, das sich in kleiner Schrift wie „oo“ las.
 - **Quellen:** die Hauptzitation einer Angabe hat ★ und die Verlässlichkeit wie auf der Personenseite
   ([A3.2.2](A3-evidence-in-the-app.md#A3.2.2)); die Familienseiten und die Seiten des Geschenks übernehmen den ★.
 - **Daten:** ein Jahr, das nicht sicher ist, bleibt mit seiner Unsicherheit geschrieben: „~1798“, „<1798“, „>1919“,
@@ -212,6 +224,8 @@ dasselbe wie die Personenseite ([A7.6](#A7.6)). Eine Familie auf den Seiten ist 
   „geboren ~1798“, Balken der Grafiken, Zeilen der Zeitleiste einer Stammlinie, **Weitere Familien**, Register und
   Karte der Orte, Umschlag des Geschenks). Ein ganzes Datum steht in Worten in der Sprache der Ausgabe („12. März
   1860“, „um 1880“). Das Alter bei einem Tod mit unsicherem Datum ist „etwa 62“ oder keines.
+- **Ab App 3.37.0:** Berufe und Wohnorte einer Person stehen im Buch nach dem Datum, nicht in der Reihenfolge der
+  Eingabe: „Knecht (1778), Weber (1790), Häusler (1797)“; ohne Datum am Ende.
 - **Namen** nach **Nachname anzeigen** und **Titel anzeigen** ([A4.6](A4-surnames-and-families.md#A4.6)).
 - **Grenzen:** eine geschützte lebende Person hat nichts davon (Formen des Namens, Beziehung des Kindes, Notizen,
   Paarfoto, Materialien, Geschichte) ([S11.2](S11-protecting-living-people.md#S11.2)).
@@ -219,7 +233,46 @@ dasselbe wie die Personenseite ([A7.6](#A7.6)). Eine Familie auf den Seiten ist 
   Seiten, Zeile **Personenseiten**; im Geschenk **Bucheinstellungen…** und **Seiteneinstellungen…** ([A7.9.3](#A7.9.3)).
 - **Gilt seit:** App 3.36.0
 
-<!-- zdroj: app:cc5dbd22 src/book-blocks.ts:608–611 (book-aka), src/family-pages-html.ts:1100, src/person-page.ts:1500 · strings.ts personPage.alsoKnown · app:3b9f2791, d45046d1 (dějiny, historyNoPlace) · app:4bc0a758 src/book-blocks.ts (kmotr, svědek v ose osoby) · app:592ef990 (Běžně: sčítání, vojsko, naturalizace, sdílené) · app:fe968c07 (vztah dítěte, poznámka sňatku, příčina úmrtí, fotka svazku, Rodina spolu s poznámkou) · app:ceab1338 (sčítání pod Rodina spolu v rodině většiny) · app:f08db634 · app:ca7b442f (⚯ ve sňatcích a Další rodiny) · app:57f056f5, 9d1067f8 (★ hlavní citace) · app:94e9ca05, b69a0ca9, c638b6a2 src/dates.ts shownYear, lifeYears, formatFlexDate · strings.ts familyPages.familyTogether, card.ageAbout · dirigent:spec/166 C19, C21, C25, C26, B-N1–B-N5, N1, O3, X2 -->
+<!-- zdroj: app:cc5dbd22 src/book-blocks.ts:608–611 (book-aka), src/family-pages-html.ts:1100, src/person-page.ts:1500 · strings.ts personPage.alsoKnown · app:3b9f2791, d45046d1 (dějiny, historyNoPlace) · app:4bc0a758 src/book-blocks.ts (kmotr, svědek v ose osoby) · app:592ef990 (Běžně: sčítání, vojsko, naturalizace, sdílené) · app:fe968c07 (vztah dítěte, poznámka sňatku, příčina úmrtí, fotka svazku, Rodina spolu s poznámkou) · app:ceab1338 (sčítání pod Rodina spolu v rodině většiny) · app:f08db634 · app:ca7b442f (⚯ ve sňatcích a Další rodiny) · 3.37.0: app:8ce89328 strings.ts unionStart „začátek vztahu“ · app:57f056f5, 9d1067f8 (★ hlavní citace) · app:94e9ca05, b69a0ca9, c638b6a2 src/dates.ts shownYear, lifeYears, formatFlexDate · strings.ts familyPages.familyTogether, card.ageAbout · dirigent:spec/166 C19, C21, C25, C26, B-N1–B-N5, N1, O3, X2 -->
+<!-- zdroj 3.37.0 (pořadí): app:e1f7574b src/book-blocks.ts (povolání a bydliště podle data, bez data na konci), src/person-page.ts (povolání) · src/__tests__/book-occupations-order.test.ts, person-page.test.ts · dirigent:tiket K068 (b), spec/176 -->
+
+<a id="A7.4.3"></a>
+### A7.4.3 Der Ahnenfächer im Buch und auf den Familienseiten
+
+Das Familienbuch kann eine Seite mit dem halben Ahnenfächer einer Person haben. Die Familienseiten haben den Fächer
+über der Tabelle der Seite **Vorfahren einer Person**.
+
+- **Buch:**
+  - der Teil **Ahnenfächer** steht in **Teile des Buchs** gleich nach dem **Stammbaum der Linie**; standardmäßig
+    ist er ausgeschaltet, und die Voreinstellungen ändern ihn nicht. **Generationen:** 4–6, Standard 5 („Halber Fächer
+    auf einer A4-Seite im Querformat.“); bei 6 hat der äußere Ring nur Namen;
+  - die Person in der Mitte: die Hauptperson des Buchs (**Vorfahren einer Person**, **Nachkommen einer Person**,
+    **Stammbaum einer Person**, **Familie einer Person**); die übrigen Bücher haben die Wahl **Person in der Mitte:**,
+    Standard ist die Person im Fokus. Ein Hausbuch hat keinen Fächer („Ein Hausbuch hat keinen Fächer: ein Haus hat
+    keine Person in der Mitte.“). Eine Person ohne bekannte Eltern: „… hat keine bekannten Eltern; der Fächer wird
+    nicht gedruckt.“;
+  - die Seite **Ahnenfächer – Name** steht nach dem **Inhalt** und dem Blatt **So liest man dieses Buch**, vor dem
+    ersten Kapitel, mit einem eigenen Eintrag im Inhalt; sie wird auf eine eigene A4-Seite im Querformat gedruckt,
+    Schrift mindestens 6 Punkt. Die Schätzung der Seiten zählt sie mit;
+  - die Farben immer nach Stammlinie mit der Legende der Stammlinien, Stil und Nummern der Vorfahren aus dem
+    Standardaussehen des Fächers in den Einstellungen ([A6.4.3](A6-views.md#A6.4.3)); Name und Jahre, ohne Porträts;
+  - der Fächer zeigt alle bekannten Vorfahren des Stammbaums, auch die ohne Kapitel im Buch. Im Fenster des Buchs
+    öffnet ein Segment mit Kapitel das Kapitel („Ein Tippen auf einen Vorfahren öffnet sein Kapitel.“), der Rahmen hat
+    die Lupe ＋ − ⛶; im Druck gibt es keine Links.
+- **Familienseiten:** die Seite **Vorfahren einer Person** hat ab 3 Generationen den Fächer über der Tabelle. Es gibt so
+  viele Ringe, wie die Seite Generationen und bekannte Vorfahren hat, höchstens 10; bei der Wahl aller Generationen in
+  einem Stammbaum, der tiefer als 10 ist, der Satz „Der Fächer zeigt höchstens 10 Generationen, weitere stehen in der
+  Tabelle darunter.“ (auch im Druck). Ein Segment führt zur Seite des Vorfahren; Lupe ＋ − ⛶.
+- **Grenzen:** Schutz lebender Personen wie im übrigen Teil der Ausgabe
+  ([S11.2](S11-protecting-living-people.md#S11.2)): eine geschützte lebende Person hat im Segment denselben Namen wie
+  im Text (**Initialen + Geburtsjahr** Initialen, **Nur Nachname** und **Namen ausblenden** „Lebende Person“);
+  **Lebende weglassen** lässt ihre Segmente leer (eine lebende Person in der Mitte ohne Namen in der Überschrift); die
+  Zeile mit den Zahlen zählt nur, was zu sehen ist.
+- **Bedienung:** Dialog des Buchs: **Teile des Buchs** → **Ahnenfächer**, **Generationen:**, **Person in der Mitte:**;
+  Geschenk: **Bucheinstellungen…** ([A7.9.3](#A7.9.3)); Familienseiten: Seite **Vorfahren einer Person**
+- **Gilt seit:** App 3.37.0
+
+<!-- zdroj: app:45b976a7, 3a879886, 10a33a96, ce887c72, 567256c0, 27fa5d5c, 009b2ab8, c126625a src/book-options.ts:36 BOOK_PART_KEYS (fan za tree), :45 OPTIONAL_PARTS, :51 fan vždy vypnutý, :54 generace 4–6 výchozí 5, :304 bookFanCenter (hlavní osoba, fanCenter, focusId), :332 dům bez vějíře · src/book.ts (stránka za Obsahem a Jak číst knihu, #book-fan, @page fan, písmo ≥ 6 pt, odhad +1) · src/family-pages-html.ts:558–640 ancestorsFanFor (FAN_MIN_GENERATIONS 3, FAN_MAX_GENERATIONS 10, rings = min(hloubka, 10, nejhlubší), capped, omitFanData, Žijící osoba), src/fan-chart.ts:54–55 · strings.ts book.parts.fan, book.fanTitle, fanTap, fanNoParents, fanNoParentsTree, book.unavailable.fanHouse, book.dlg.fanCenter, fanGens, fanHint, fanHint6, familyPages.ancFanCap · CHANGELOG.cs.md 3.37.0 „Vějíř předků v rodinné knize“ · dirigent:spec/169 §1–§7, ZADANI_DEV_vejir-v-knize -->
 
 <a id="A7.5"></a>
 ## A7.5 Familienseiten und Seiten des Stammbaums
@@ -252,6 +305,12 @@ Registern der Personen, Familien, Nachnamen und Orte.
   ([A7.4.1](#A7.4.1)). Jede Personenseite hat die Geschichte zu Lebzeiten ([A6.3.8](A6-views.md#A6.3.8)), wenn die
   Gruppe **Geschichte** in der Zeile **Personenseiten** eingeschaltet ist; vorher gehörte sie zum Abschnitt für Forschende.
   Person und Familie haben dieselben Angaben wie im Buch ([A7.4.2](#A7.4.2)).
+- **Ab App 3.37.0:** **Personenseiten** haben die Gruppe **Verlässlichkeit der Angaben** (wird gemerkt, Standard aus
+  den Einstellungen): bei den Angaben auf den Personenseiten eine Marke, die Legende **Was die Marken bedeuten** in
+  der Einleitung („Bei den Angaben auf den Personenseiten steht eine Marke, die zeigt, wer hinter dem Wert steht.“)
+  und ein Link auf sie in der Fußzeile der Personenseiten. Das Fenster **Familienseiten** in der App folgt der
+  Einstellung der Personenkarte ([S7.11](S7-reliability-and-verification.md#S7.11)).
+- **Ab App 3.37.0:** die Seite **Vorfahren einer Person** hat über der Tabelle den Ahnenfächer ([A7.4.3](#A7.4.3)).
 
 <!-- zdroj 3.36.0: app:3b9f2791 src/family-pages.ts (výzkumné dějiny ke každé stránce osoby, skupina history, ne vázané na research) · app:59891c98 src/ui/family-pages-ui.ts · strings.ts familyPages.groupsRow, familyPages.groups.history · dirigent:spec/166 N1, O7 -->
 <!-- zdroj: app:src/family-pages.ts · strings.ts familyPages.menuItem, familyPages.treePages, familyPages.treePagesAction, familyPages.indexTitle · spec 026 · CHANGELOG.cs.md 3.20.0, 3.21.0 · 3.33.0 vyprávění: app:28099151 src/family-pages.ts houseStoriesLiving, src/family-pages-html.ts setStoryHouses, coupleChapterHtml bez draftTag, src/house-page.ts storyLiving, src/ui/book-ui.ts syncPages book-house-stories, src/book-memory.ts PagesChoices.houseStoriesLiving · chráněná osoba bez stránky: src/family-pages.ts isProtectedPerson · 3.33.0 ochrana: app:355a550d src/ui/book-ui.ts, src/ui/family-pages-ui.ts windowPagesPrivacyPreset, setWindowPagesMode, strings.ts familyPages.privacyWarn, privacy.compactPrefix · 0ad8f5e9 windowPrintFooterCss · přepínač: app:51223455 -->
@@ -356,9 +415,26 @@ den Abschnitt **Für Forschende**.
   - die Lebensgrafik hat „nach der Trennung“ nach dem Ende einer Verbindung ohne Heirat, „nach der Scheidung“ nach
     einer Scheidung; beides ohne Schraffur. Die Schraffur und „Witwenschaft“ in der Legende gelten nur für die
     Witwenschaft.
+- **Ab App 3.37.0:**
+  - Karten, Etiketten und Beschriftungen der Verbindungen im Stammbaum auf der Personenseite und der Ahnenfächer
+    schreiben das Jahr wie die übrigen Ausgaben („~1775–1840“, „1802–1804 – <1850“, „⚭ ~1888“), nicht in Worten
+    („um 1775 – 1840“); der Fächer in der App behält die Worte;
+  - Witwenschaft gibt es nur nach einer Ehe: nach dem Tod eines Partners, mit dem die Person nicht verheiratet war,
+    hat die Lebensgrafik „nach dem Tod des Partners“ („nach dem Tod der Partnerin“), ohne Schraffur;
+  - Berufe stehen nach dem Datum, nicht in der Reihenfolge der Eingabe; ohne Datum am Ende. Ebenso das Buch, auch bei
+    Wohnorten ([A7.4.2](#A7.4.2)).
+- **Ab App 3.37.0:** bei Name, Geburt, Tod, Heirat und den Ereignissen des Lebenslaufs steht die Marke der
+  Verlässlichkeit, mit der Zeile zur Herkunft der Person und der Legende **Was die Marken bedeuten**; das Fenster folgt
+  **Einstellungen → Personenkarte → Verlässlichkeit bei Angaben in der Personenkarte**. **Als HTML speichern** hat die
+  Zeile **Verlässlichkeit der Angaben** (wird für den Stammbaum gemerkt, sonst aus den Einstellungen). Der Abschnitt
+  **Für Forschende** hat statt der Sicherheit der Angaben die Gruppe **Belege der Angaben** („Durch Quellen belegt: 12
+  von 20 Angaben“) ([S7.11](S7-reliability-and-verification.md#S7.11)).
 - **Bedienung:** Angebot der Personenkarte, **Personenseite**; auch aus dem Fächer; ab App 3.35.0 auch aus dem
   Personeneditor, erster Eintrag des Angebots ⋯ bei der Zeile **Stammlinie** ([A4.2](A4-surnames-and-families.md#A4.2)).
 - **Gilt seit:** App 3.18.0
+
+<!-- zdroj 3.37.0: app:59769ebc, ffcd00aa src/person-page.ts (karty, čipy a štítky svazků, vějíř předků: krátký tvar roku), d28f9c9d (bereaved „po smrti partnera“, bez šrafy) · strings.ts personPage.chart.bereaved · CHANGELOG.cs.md 3.37.0 „Jednotné výstupy“ -->
+<!-- zdroj 3.37.0: app:df3582fe src/person-page.ts (značky, řádek původu, legenda, research.certainty), src/ui/person-page-ui.ts:1541 reliability (getPersonPageExport, isOutputReliability) · strings.ts personPage.research.certainty, sourced, reliability.help · dirigent:spec/167 §2 -->
 
 <!-- zdroj: app:5cdc90b1, d57576c1 src/person-page.ts (vějíř: linie při ≥ 2 liniích, jinak pohlaví; oboustranný s ≤ 3 generacemi potomků u osoby s dětmi; přepínač tvaru a barev pamatovaný zařízením, uložená stránka bez přepínače) · strings.ts personPage.ancestors.titleTwo, metaTwo, shapeLabel, tapHintTwo · CHANGELOG.cs.md 3.35.0 „Vějíř“ · dirigent:spec/158 -->
 <!-- zdroj: 3.36.0: app:61e88f95 src/ui/person-page-ui.ts:1658 (rememberOutputPrivacy jen s living), :1552 defaultOutputPrivacy('personPage') · src/output-privacy.ts rememberedOutputPrivacy (IMPLICIT_DEFAULT, chosen) · 8073b997 src/output-privacy-default.ts · 4f704057 src/person-page.ts (protectResearchRefs hypotéz) · dirigent:spec/151 N11, C2; spec/166 K1.4 -->
@@ -394,6 +470,12 @@ Installation öffnet. **Als App exportieren** in **Alle Stammbäume exportieren*
   geltenden Werte. Jede Wahl von **Nachname anzeigen** oder **Titel anzeigen** in den Einstellungen hebt die Anzeige
   des Autors in allen Stammbäumen und in der geöffneten Datei auf: es gilt die Wahl des Lesenden. Eigene Stammbäume
   folgen den Einstellungen. Ältere Dateien folgen den Einstellungen.
+- **Ab App 3.37.0:** das Kästchen **Verlässlichkeit der Angaben** nach **Quellen & Zitate** (nur HTML, nicht das
+  schnelle Speichern; immer aus den Einstellungen). An: die Datei trägt die Marken und zeigt sie nach sich selbst,
+  nicht nach den Einstellungen dessen, der sie öffnet. Aus: Status, Herkunft, Bestätigungen, Prüfungen und Importe der
+  Angaben kommen nicht in die Datei; Werte und Zitate bleiben ([S7.11](S7-reliability-and-verification.md#S7.11)).
+
+<!-- zdroj 3.37.0: app:3ccfe6ca src/ui/encryption-ui.ts exportReliabilityOn, setupExportReliability, index.html export-content-reliability-row, src/privacy.ts applyReliability, obálka reliability {researchTree}, DataManager.fileReliability · dirigent:spec/167 §4 -->
 
 <!-- zdroj 3.36.0: app:c8d05006 obálka HTML names { surnameDisplay, titlesShown }, TreeMetadata.authorNames, src/person-name.ts setTreeNameDisplaySource · strings.ts settings.surnameDisplay, titles.settingLabel · dirigent:spec/166 C23 -->
 <!-- zdroj: app:strings.ts importExport.app, importExport.appDesc, importExport.exportAllApp, importExport.fromHtml, embeddedMode.* · src/ui/import-export.ts · 3.33.0: app:11d35186 src/ui/encryption-ui.ts exportPresetPrivacy (html: Nastavení), src/export.ts exportAllAsApp · 47500acc privacy · 51223455 src/ui/encryption-ui.ts setupExportHouseLocation, index.html export-house-location · 539a937f src/ui/encryption-ui.ts setupExportViewMode, readExportViewMode, src/export.ts exportApp, exportFocusAsApp, exportAllAsApp viewMode, strings.ts viewMode.exportSwitch, exportHint, banner -->
@@ -599,6 +681,16 @@ Die ZIP-Datei `Stammbaum – <Name> – <Jahr>.zip` enthält den Ordner `Stammba
   - die Seiten und das Buch des Geschenks haben die Geschichte zu Lebzeiten ([A6.3.8](A6-views.md#A6.3.8)) und die
     Seiten den ★ der Hauptzitation ([A7.4.2](#A7.4.2)); eine lebende Person, die das Paket schützt, hat keine
     Geschichte. Mit Fotos hat das Buch des Geschenks auch den Teil **Materialien** ([A7.4](#A7.4)).
+- **Ab App 3.37.0:** der Schalter **Verlässlichkeit der Angaben** („App, Seiten und Buch zeigen bei den Angaben, wer
+  dahintersteht; das Begleitblatt erklärt die Marken. Standard aus den Einstellungen.“) gilt für das ganze Paket; er
+  wird für die beschenkte Person gemerkt, ein Stapel hat einen Wert. An: App, Seiten und Buch haben Marken. Aus: kein
+  Teil hat Marken, und die Daten der App tragen keine Status, Herkunft, Bestätigungen, Prüfungen und Importe. Wer
+  geschützt ist oder wem das Paket die Quellen genommen hat, hat keine Marke
+  ([S7.11.2](S7-reliability-and-verification.md#S7.11.2)). GEDCOM und Fächer unverändert.
+- **Ab App 3.37.0:** das Buch des Geschenks kann den Teil **Ahnenfächer** mit der beschenkten Person in der Mitte haben
+  ([A7.4.3](#A7.4.3)); er ist ausgeschaltet, bis er in **Bucheinstellungen…** eingeschaltet wird.
+
+<!-- zdroj 3.37.0: app:001ec1a6 src/ui/gift-tree-ui.ts (krok 4 reliability), src/gift-memory.ts reliability, src/gift-package.ts · app:c87c1c87, b13eda85 src/gift-tree.ts giftSourcesTakenIds · strings.ts giftTree.pkg.reliability, reliabilityHint · dirigent:spec/167 §4 -->
 
 <!-- zdroj: app:src/gift-package.ts giftFileNames (složka, Začít zde, aplikace, stránky, kniha, vějíř na osobu u páru, Pro jiné programy/Rodokmen.ged), buildGiftPackage, estimateGiftSize · src/gift-tree.ts defaultGiftParts · src/filenames.ts unicodeFileName · strings.ts giftTree.files, giftTree.pkg.part, partsH, photosH, bookSettings, fanLook, zipH, zipNote, review.fileName · test/vysledek-1126-app-093.md (ZIP rozbalený ditto, macOS unzip) · dirigent:spec/093 K5.2, K5.3 · režim prohlížení: app:539a937f src/export.ts buildFocusAppBlob viewMode: true, src/ui/gift-tree-ui.ts review.appBrowse, dirigent:spec/153 K2.1 · 3.35.0: app:d51df223 src/ui/gift-tree-ui.ts gift-house-stories (treeHasHouses, pages nebo book; book.dlg.houseStoriesLiving, houseStoriesLivingHint), pagesSettings → showBookDialog(pages), src/gift-package.ts (settings.photos: bez webových obrázků domů a obcí a bez houseShots; bookHouseDefaults finishedHouses), src/gift-memory.ts houseStoriesLiving · strings.ts gift.pagesSettings · CHANGELOG.cs.md 3.35.0 · dirigent:spec/145 T8 -->
 <!-- zdroj 3.36.0: app:5d6819d1 (čekání na fotky, waiting, Zrušit, bez fotek nečeká) · app:c3ba656e src/family-pages.ts (fotky svazků v odhadu, ne s chráněným žijícím partnerem) · app:3b9f2791, 9d1067f8, 5e23f5d3 · strings.ts photos.waiting · dirigent:spec/166 B-N11, D-a, N1, O3, B-N5, C33 -->
@@ -625,6 +717,11 @@ Die ZIP-Datei `Stammbaum – <Name> – <Jahr>.zip` enthält den Ordner `Stammba
 - **Ab App 3.36.0:** mit dem erweiterten Ausschnitt und mit der App oder GEDCOM im Paket hat die Fußzeile den Satz
   „Familien außerhalb des Stammbaums sind nur in der App und im GEDCOM, für weitere Forschung“; **Der Stammbaum in
   Zahlen** zählt ohne sie ([A7.9.7](#A7.9.7)).
+- **Ab App 3.37.0:** mit eingeschalteter **Verlässlichkeit der Angaben** hat der Brief einen Abschnitt über die Marken
+  („Bei den Angaben in der App, auf den Seiten und im Buch steht eine kleine Marke, die zeigt, wer hinter dem Wert
+  steht.“) mit der Legende der Marken, die das Paket hat ([S7.11](S7-reliability-and-verification.md#S7.11)).
+
+<!-- zdroj 3.37.0: app:001ec1a6 src/gift-cover.ts (oddíl #znacky, outputLegendHtml) · strings.ts giftCover.marksLead · dirigent:spec/167 §4 -->
 
 <!-- zdroj: app:src/gift-cover.ts buildGiftCover, giftFacts, giftLetterTemplate, giftDefaultSalutation, giftMessage (všechny čtyři tokeny) · strings.ts giftTree.salutationToken, template.none, template.xmas, cover.*, letter.langH, langName, motif, salutationH, messageH, reinsert, dateH, numbersH, guide.signature · dirigent:prace/1126-app-093-darovat-rodokmen (rozhodnutí A3, B3b tisk A4) · dirigent:spec/093 K7.1–K7.4 -->
 

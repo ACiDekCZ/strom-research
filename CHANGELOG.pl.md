@@ -5,15 +5,27 @@
 Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia instalacji są na
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases) (po angielsku).
 
+## 1.43.0
+
+*W przygotowaniu: bety do 1.43.0-beta.1. Sekcja będzie kompletna z wydaniem.*
+
+- **Windows – strom z powłoki agenta:** agent w systemie Windows uruchamia strom z Git Bash, jeśli jest dostępny;
+  z PowerShell lub cmd tekst przechodzi przez plik (`strom --args-file`), więc żaden znak cytowanego tekstu nie jest
+  odczytywany jako polecenie. Kontrola badania odrzuca strom przez cmd.exe z takimi znakami i wskazuje drogę przez plik.
+- **Parowanie aplikacji Strom:** okno z kodem parowania zamknięte bez kodu nie blokuje już kolejnej próby: gdy
+  aplikacja zapyta ponownie, nowy kod pojawia się w nowym oknie.
+- **Windows – foldery i pliki:** foldery, pliki i okno terminala przy przekazaniu otwierają się bez cmd.exe, więc nazwa
+  z `%` lub `&` otwiera dokładnie to, co nazywa; okno terminala pozostaje otwarte po zakończeniu strom, a przy
+  zablokowanym PowerShell otwiera je Eksplorator.
+
 ## 1.42.0
 
-*W przygotowaniu: bety do 1.42.0-beta.8. Sekcja będzie kompletna z wydaniem.*
+*8.12.2026 · współpracuje z aplikacją Strom 3.37.0.*
 
 - **Domy z aplikacji Strom:** `strom intake` drzewa z aplikacji Strom (GEDCOM lub JSON) przejmuje domy przypisane tam
   osobom jako dane od osoby; `strom sync` je zachowuje i oddaje – także z domami połączonymi w jeden i rozróżnionymi,
   punktem osoby na mapie i ukrytym położeniem. Przenumerowanie na dom rozróżniony nie jest ponownie proponowane. Nowe
-  dane domu aplikacja Strom dostaje dopiero od swojej wersji, która je czyta; do tego czasu plik dla aplikacji niesie
-  domy jak dotąd.
+  dane domu aplikacja Strom dostaje od wersji 3.37.0; starsza dostaje domy jak dotąd.
   Przy dwóch oknach aplikacji `strom sync` porównuje, co aplikacja mówi o domu, z kopią, którą otrzymała: okno, które w domu
   nic nie zmieniło, nigdy nie cofa tego, co osoba zmieniła w innym. `strom house show` mówi, kto nazwał dom (osoba,
   import), jakie domy są z nim połączone, a jakie od niego rozróżnione.
@@ -39,7 +51,8 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   na nich nie zbudowano. Odmowa cofnięcia podaje każdą zmianę, która na nich bazuje, w języku badań i czy zapisano ją
   w aplikacji Strom, czy w terminalu.
 - **Włączenie z aplikacji Strom:** badania, które aplikacja pokazuje jako wyłączone, włącza się prosto z niej – także po
-  `strom live stop`, gdy most startuje pod nowym adresem, który trafia do okna aplikacji.
+  `strom live stop`, gdy most startuje pod nowym adresem, który trafia do okna aplikacji. Po starcie mostu aplikacja
+  dostaje stan dużego badania szybciej, już nie czekając za okresami Dziennika, o które zapytała wcześniej.
 - **Zalecana głębokość rozumowania medium:** konfiguracja i `strom config` proponują najpierw `medium`, także do
   odczytu źródeł: w teście stare rękopisy były z nią odczytywane tak samo dobrze jak z `high`, za około trzy czwarte
   kosztu i dwie trzecie czasu. Już zapisana głębokość pozostaje bez zmian. Remote Control jest opisane tak, jak działa:
@@ -51,7 +64,7 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   kilka naraz, każde z uzasadnieniem, bez terminala – zapisane tak jak `strom conflict resolve` i
   `strom hypothesis decide`. Co w międzyczasie rozstrzygnięto gdzie indziej, zostaje powiedziane, także kto i kiedy;
   program z adresem mostu bez sparowania nie rozstrzyga niczego. `strom phone list` pokazuje sparowanie,
-  `strom phone remove dv_…` je cofa. Działa od wersji aplikacji Strom, która tak paruje.
+  `strom phone remove dv_…` je cofa. Działa od aplikacji Strom 3.37.0.
   Rozstrzyga się tam także sprzeczność źródeł, na tym komputerze i na sparowanym urządzeniu: wyborem twierdzenia albo
   własnym wnioskiem osoby, zawsze z jej uzasadnieniem i pojedynczo, zapisane tak jak `strom conflict resolve`; dana
   osoby nigdy się przez to nie zmienia, a twierdzenia zmienione w międzyczasie są pokazane takie, jakie są teraz. W

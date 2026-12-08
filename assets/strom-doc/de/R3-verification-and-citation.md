@@ -223,12 +223,17 @@ gibt die Prüfung durch den Menschen.
   bestätigten Abschrift nach einer neuen Lesung **Zur Prüfung vormerken** ([R8.8.3](R8-reading-scans.md#R8.8.3)).
   Terminal: **Was wartet** → **Die vorgeschlagene Fassung** / **Die Abschrift, wie sie ist**;
   `strom source proposal S… --take proposal|keep|undo`.
+- **Ab App 3.37.0 (Forschung 1.42.0):** ein Vorschlag in **Wartet auf Bearbeitung** (auch im Fenster der Übersicht)
+  hat die Schaltfläche **An der Quelle entscheiden**: sie öffnet den Quellenbetrachter mit dem Block **Vorschlag des
+  Agenten zur Abschrift**, ohne Terminal. Nur in dem Stammbaum, der gerade der Forschung folgt, und nur, wenn die
+  Quelle im Stammbaum ist.
 - **Warum:** die Abschrift eines Menschen ist seine eigene Lesung des Eintrags. Grundsatz des Projekts: nichts vom
   Menschen Bestätigte wird überschrieben; ein neues Ergebnis, das abweicht, ist eine Aufgabe oder ein Vorschlag zur
   Entscheidung.
 - **Gilt seit:** Forschung 1.29.0, App 3.25.0
 
 <!-- zdroj: research:c2a690ea strom help source proposal (--take proposal|keep|undo, --task, --proposed) · src/core/waiting.ts:375-390 (kind transcript, group transcripts, choices proposal/keep, ne TERMINAL_ONLY) · src/core/sync.ts:3862 (app read = evidence || verified) · assets/lang/cs.json proposal.*, ui.proposal.*, wait.group.transcripts, read.source.why, read.source.done · CHANGELOG.cs.md 1.29.0 („Přepis, který uživatel přečetl nebo potvrdil, je uživatelův“) · commity 284605bf, 8803cd70 · dirigent:prace/1107-vyzkum-drobnosti-ukoly/karta.md Výsledek (Popis chování 4, 5) · app:6bd8609e strings.ts read.pTitle, pWhole, pAccept, pKeep, pUndo, pAccepted2, pKept2, pNote, tReview · src/ui/read-source-state-view.ts proposalHtml · spec 065 K2.3, spec 059 K3.2 -->
+<!-- zdroj 3.37.0: app:5d40004f src/ui/waiting-task-ui.ts waitingProposalButton (proposalSource, sezení neskončilo, aktivní strom, pramen ve stromu → showSourceViewer), src/ui/overview-window-view.ts:543 · src/research-link.ts waitingProposalSource (proposal.source S…) · strings.ts live.waitingTask.proposalOpen, proposalOpenHint · dirigent:spec/175 K2.1 -->
 
 <a id="R3.4.2"></a>
 ### R3.4.2 Überlappende Ausschnitte sind einer

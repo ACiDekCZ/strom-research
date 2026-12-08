@@ -209,11 +209,15 @@ człowieka.
   **Przyjmij propozycję**, **Zostaw dotychczasową**, **Cofnij**); przy transkrypcji potwierdzonej przez człowieka po
   nowym odczycie **Odłóż do oceny** ([R8.8.3](R8-reading-scans.md#R8.8.3)). Terminal: **Co czeka** → **Proponowane
   brzmienie** / **Transkrypcja bez zmian**; `strom source proposal S… --take proposal|keep|undo`.
+- **Od aplikacji 3.37.0 (badanie 1.42.0):** propozycja w **Czeka na załatwienie** (także w oknie Przeglądu) ma
+  przycisk **Zdecydować przy źródle**: otwiera podgląd źródła z blokiem **Propozycja agenta do transkrypcji**, bez
+  terminala. Tylko przy drzewie, które badanie właśnie śledzi, i tylko gdy źródło jest w drzewie.
 - **Dlaczego:** transkrypcja człowieka to jego własny odczyt aktu. Zasada projektu: nic potwierdzonego przez człowieka
   nie zostaje nadpisane; nowy wynik, który się różni, jest zadaniem albo propozycją do rozstrzygnięcia.
 - **Obowiązuje od:** badanie 1.29.0, aplikacja 3.25.0
 
 <!-- zdroj: research:c2a690ea strom help source proposal (--take proposal|keep|undo, --task, --proposed) · src/core/waiting.ts:375-390 (kind transcript, group transcripts, choices proposal/keep, ne TERMINAL_ONLY) · src/core/sync.ts:3862 (app read = evidence || verified) · assets/lang/cs.json proposal.*, ui.proposal.*, wait.group.transcripts, read.source.why, read.source.done · CHANGELOG.cs.md 1.29.0 („Přepis, který uživatel přečetl nebo potvrdil, je uživatelův“) · commity 284605bf, 8803cd70 · dirigent:prace/1107-vyzkum-drobnosti-ukoly/karta.md Výsledek (Popis chování 4, 5) · app:6bd8609e strings.ts read.pTitle, pWhole, pAccept, pKeep, pUndo, pAccepted2, pKept2, pNote, tReview · src/ui/read-source-state-view.ts proposalHtml · spec 065 K2.3, spec 059 K3.2 -->
+<!-- zdroj 3.37.0: app:5d40004f src/ui/waiting-task-ui.ts waitingProposalButton (proposalSource, sezení neskončilo, aktivní strom, pramen ve stromu → showSourceViewer), src/ui/overview-window-view.ts:543 · src/research-link.ts waitingProposalSource (proposal.source S…) · strings.ts live.waitingTask.proposalOpen, proposalOpenHint · dirigent:spec/175 K2.1 -->
 
 <a id="R3.4.2"></a>
 ### R3.4.2 Nakładające się wycinki są jednym

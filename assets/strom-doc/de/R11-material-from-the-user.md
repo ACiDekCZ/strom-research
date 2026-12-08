@@ -561,3 +561,119 @@ der Agent ordnet die Namen aus dem Scan zuerst den Personen der Liste zu.
 - **Gilt seit:** Forschung 1.37.0 (Scan einer Quelle zu einer Liste ebenfalls 1.37.0)
 
 <!-- zdroj: research:de5f709d src/core/lists.ts (LIST_ID, LIST_PEOPLE 50, LIST_MAX 100 000, LIST_BODY_MAX 2 MB, .strom/lists/<id>.json, notes/lists/<hash>.json, takeList), src/core/live.ts PUT <token>/lists/<id> (list.bad-body 400, list.large 413), X-Strom-List-Ref, media.no-list 404, BRIDGE_FEATURES media.list, src/brief/brief.ts listLine, src/commands/intake.ts (řádek list v input show, --list), src/core/model.ts Input.list · 5f429022 (soubor seznamu jako zapsaná operace, i v archivu) · 778846e6 scanLists (media.list.source: sken pramene, osoby seznamu do 50 v about úkolu, „match each name you read on it to them first … strom find --type person“) · CHANGELOG.md 1.37.0 „Material sent to a list of people“ · dirigent:spec/137 K2.2, K2.4, K2.5 · app:docs/ZADANI_VYZKUM_material-seznam.md (Odpověď výzkumu) -->
+
+<a id="R11.8"></a>
+## R11.8 Eine Aufgabe mit der Anweisung des Menschen
+
+Der Mensch kann dem Agenten eine Aufgabe in eigenen Worten geben, mit den Materialien der Forschung, die sie betrifft,
+oder ohne sie: zum Beispiel
+`strom task add "Die Zeichnung des Stammbaums der Horáks verarbeiten, die Personen im Stammbaum ergänzen" --material I0003`.
+Das ist der Auftrag einer Aufgabe, keine Änderung der Methode oder der Berechtigungen. Die Aufgabe kommt in der
+Warteschlange nach vorn, und der Agent ergänzt an ihr nur ([R11.8.1](#R11.8.1)).
+
+- **Prüft der Code:**
+  - die Anweisung hat höchstens 2 000 Zeichen und darf nicht leer sein; der Text der Aufgabe ist ihre erste Zeile
+    (höchstens 120 Zeichen);
+  - Materialien sind nur Materialeinträge der Forschung `I…`, höchstens 100, jeder einmal; auch eine Datei, deren
+    Sortiervorschlag schon übernommen wurde. Einen ausgeblendeten, gelöschten oder unbekannten Eintrag und eine
+    Stammbaumdatei lehnt die Forschung ab;
+  - eine Aufgabe mit Materialien hat die Ebene Unterlagen, ohne sie die Ebene Suche; die Art der Arbeit
+    **Anweisungen** (`instruction`);
+  - mit einer Anweisung werden Ebene, Ort, Grund und Bedingung der erledigten Aufgabe nicht angegeben (`--level`,
+    `--where`, `--why`, `--done-when`); die Forschung lehnt sie ab;
+  - die Anweisung gehört dem Menschen: innerhalb einer Sitzung des Agenten nimmt die Forschung sie nicht an. Auch das
+    Strom-Archiv und eine Forschung, die auf den Agenten wartet, nehmen sie nicht an;
+  - **Warteschlange:** Aufgaben mit Anweisung bilden einen Block vorn, vor den übrigen Aufgaben mit der Wahl
+    **sofort**; innerhalb des Blocks geht die früher gegebene Anweisung zuerst. Die Aufgabe, an der der Agent
+    arbeitet, wird nicht unterbrochen. Eine große Aufgabe hält den Platz vorn über mehrere Sitzungen, bis sie erledigt
+    ist oder bis der Mensch sie verschiebt (`strom task order`, [R2.3.1](R2-lines-and-queue.md#R2.3.1)). Bei mehreren
+    Linien gehört die Aufgabe keiner von ihnen, und der erste freie Lauf nimmt sie. Eine Aufgabe mit Anweisung
+    wartet nie außerhalb der Warteschlange, auch nicht, wenn ihre Art der Arbeit ausgeschaltet ist
+    ([R2.2](R2-lines-and-queue.md#R2.2)).
+- **Nur Methodik:**
+  - die Sitzung bekommt die Anweisung als zitierten Text des Menschen mit einer Regel darüber: es ist der Auftrag
+    einer Aufgabe. Archive, Websites, Konnektoren und Zustimmungen bleiben dem Menschen, die Einstellungen der
+    Forschung ändert der Agent nicht;
+  - jede angehängte Datei liest der Agent, eine große in Teilen; eine große Auswahl darf er auf mehrere Sitzungen
+    aufteilen, die Aufgabe bleibt eine. Material aus dem gemeinsamen Medienspeicher liest er nur über dessen Ansicht,
+    nie über einen Pfad;
+  - was die Anweisung will und nicht geht (löschen, Belegtes ändern, ein Archiv ohne Erlaubnis, ein unklarer
+    Auftrag), tut der Agent nicht: er sagt es in der Zusammenfassung der Sitzung oder stellt eine Frage, die auf
+    Bearbeitung wartet ([R6](R6-awaiting-action.md));
+  - Spuren aus dem Material legen Aufgaben zum Nachschlagen und Verknüpfen an; die Zusammenfassung schreibt er in der
+    Sprache der Forschung.
+- **Bedienung:** Terminal: `strom task add "<Anweisung>" --instruction`, `--material I…` (wiederholt, allein bedeutet
+  es eine Anweisung), `strom task list --kind instruction`, `strom task show T…` (Anweisung, Materialien, Zustand,
+  Rücknahme und was die Aufgabe geändert hat). App: **Aufgabe für den Agenten…**
+  ([S4.9](S4-research-from-the-app.md#S4.9)).
+- **Gilt seit:** Forschung 1.42.0
+
+<!-- zdroj: research:7520279b src/core/instruction.ts (INSTRUCTION_MAX 2000, MATERIALS 100, what první řádek 120, intake/locate, task.instruction, task.material, task.agent, task.session) · src/commands/tasks.ts add --instruction, --material, show · src/core/queue.ts ownTurn :119–121, instructed :433–435 · src/core/taskkind.ts instruction · assets/method/instruction.md („The person's instruction“, „The work“) · f000f024, 40ae3cd8 (pohled médií, nikdy cesta) · strom help task add, task list · CHANGELOG.cs.md 1.42.0 „Úkol vlastními slovy“ · dirigent:spec/173 K2.1, V1–V3, V7, V8 -->
+
+<a id="R11.8.1"></a>
+### R11.8.1 Nur ergänzen
+
+Der Agent fügt bei einer Aufgabe mit Anweisung der Forschung nur hinzu. Nichts, was die Forschung vor der Anweisung
+hatte, ändert er, zieht er zurück oder führt er weg. Das prüft der Code bei jedem Schreiben, welchen Befehl der Agent
+auch verwendet; die Methodik sagt, was statt des Überschreibens einzutragen ist.
+
+- **Prüft der Code:** bei einem Eintrag, der vor der Anweisung bestand (Person, Familie, Quelle, Ort, Hypothese,
+  Widerspruch, Materialeintrag, Haus…), lehnt die Forschung ab:
+  - das Zurückziehen oder Zusammenführen eines Eintrags oder einer Angabe;
+  - die Änderung von Datum, Ort oder Wert einer Angabe, die ihn schon hat, und das Entfernen eines Zitats;
+  - das Entfernen oder Überschreiben eines Namens und die Änderung eines bekannten Geschlechts;
+  - das Entfernen eines Partners oder Kindes aus einer Familie und die Änderung einer bekannten Beziehung des Kindes
+    zur Familie;
+  - das Entfernen einer Notiz.
+
+  Erlaubt ist: ein leeres Datum oder einen leeren Ort ergänzen, einen Namen hinzufügen (eine andere Schreibweise,
+  einen Geburtsnamen, einen Spitznamen), eine Angabe, ein Zitat, eine Notiz, ein Kind, eine Familie und eine Person
+  hinzufügen und aus einer unbekannten Beziehung des Kindes eine bekannte machen. Was die Aufgabe selbst hinzugefügt
+  hat, darf sie selbst ändern und auch zurückziehen, nur solange es inzwischen niemand anderes geschrieben hat (der
+  Mensch, ein Senden aus der App, eine andere Sitzung).
+- **Nur Methodik (statt Überschreiben):**
+  - eine Person aus dem Material ist eine neue Person des Stammbaums mit Zitat. Eine Zeichnung eines Stammbaums ist
+    eine Quelle der Art Stammbaum (Sekundärinformation, [R11.3](#R11.3)); Angaben nur aus einem Stammbaum, einem
+    Brief oder einer Erinnerung sind eine Spur;
+  - dieselbe Person, belegt durch mehr als den Namen, führt der Agent mit der Person der Forschung zusammen (die neue
+    in die bestehende); bei Unsicherheit trägt er eine Hypothese ein;
+  - ein anders geschriebener Name ist ein weiterer Name der Person;
+  - ein anderes Datum, ein anderer Ort oder Wert ist eine weitere Angabe derselben Art als Spur mit dem Zitat des
+    Materials und ein Widerspruch, der beide Angaben nennt (in der App **Alternativen**);
+  - ein anderer Elternteil oder Ehepartner ist eine Hypothese, nie eine Änderung der Familie; ein anderer Name eines
+    Ortes ist ein Name des Ortes mit Zitat, kein neuer Ort.
+- **Bedienung:** nur für den Agenten; in der App der Satz unter der Anweisung ([S4.9.1](S4-research-from-the-app.md#S4.9.1)).
+- **Gilt seit:** Forschung 1.42.0
+
+<!-- zdroj: research:7520279b, 4614407f, 4c379ef6, 4b8a3344 src/core/addonly.ts (GUARDED person, family, source, repository, recordset, place, search, conflict, hypothesis, input, media, house; Tree.put, putMany; original: vlastní zápisy úkolu, dokud nikdo jiný nezapsal) · assets/method/instruction.md „Only add“ (family-tree --form authored --information secondary, --status lead, person merge <ours> <new>, name add, conflict add, hypothesis add) · dirigent:spec/173 V6 -->
+
+<a id="R11.8.2"></a>
+### R11.8.2 Änderungen einer Aufgabe zurücknehmen: `strom task undo`
+
+Die Änderungen einer Aufgabe mit Anweisung nimmt nur der Mensch zurück, und nur ganz. Ohne `--yes` zeigt die
+Forschung eine Vorschau: was zurückkehrt, was zurückgezogen wird, welche Aufgaben verworfen werden und was der
+Rücknahme im Weg steht.
+
+- **Prüft der Code:**
+  - jeder Eintrag, den die Sitzungen der Aufgabe geschrieben haben, kehrt in den Stand vor dem ersten Schreiben der
+    Aufgabe zurück; was die Aufgabe hinzugefügt hat, wird zurückgezogen (nichts wird gelöscht); Aufgaben, die die
+    Aufgabe angelegt hat und die niemand begonnen hat, werden verworfen. Das ist eine Änderung der Historie, und der
+    Stand davor bleibt in der Historie als Sicherung; der Weg zurück ist `strom history back <head>`;
+  - hat etwas auf den Änderungen der Aufgabe aufgebaut (eine andere Sitzung, der Mensch, ein Senden aus der
+    Strom-App hat dieselben Einträge geändert oder nennt, was die Aufgabe hinzugefügt hat), lehnt die Forschung die
+    Rücknahme ganz ab und gibt jede solche Änderung aus, wer sie gemacht hat und wann (beim Menschen „von Hand in der
+    Strom-App“ oder „von Hand im Terminal“). Die Zeit der Änderung ist die Ortszeit des Computers (z. B.
+    „2026-12-07 14:32“), wie sie die App zeigt. Nichts wird halb zurückgenommen. Schreibvorgänge von Aufgaben, die
+    schon zurückgenommen wurden, stehen der Rücknahme nicht im Weg;
+  - die Forschung lehnt auch eine Aufgabe ab, an der gearbeitet wird, eine Aufgabe, die noch nicht begonnen hat (es
+    genügt, sie zu verwerfen), eine schon zurückgenommene Aufgabe („Die Änderungen von T… wurden schon
+    zurückgenommen.“) und die Rücknahme, wenn in der Forschung ein nicht geschriebenes Senden aus der App wartet
+    (zuerst schreiben oder verwerfen);
+  - der Agent nimmt die Änderungen einer Aufgabe nicht zurück; eine zurückgenommene Aufgabe lässt sich neu stellen.
+- **Bedienung:** Terminal: `strom task undo T…` (Vorschau), `strom task undo T… --yes`. Ergebnis: „Änderungen von T…
+  zurückgenommen: … Der Weg zurück: strom history back …“. App: **Änderungen der Aufgabe zurücknehmen…**
+  ([S4.9.4](S4-research-from-the-app.md#S4.9.4)).
+- **Gilt seit:** Forschung 1.42.0
+
+<!-- zdroj: research:9c8ed4ae src/commands/tasks.ts localAt (čas navázané změny místním časem, dřív UTC bez označení) -->
+<!-- zdroj: research:4614407f, 4c379ef6, 72ea02ae src/core/taskundo.ts (UndoCode task.none, running, done, state, unsaved, inbox, blocked; records back/out/drop; blocked[].what, by.via), src/commands/tasks.ts undo (--yes, user-only) · assets/lang/cs.json ui.task.undo.preview, done, by.person.app, by.person.terminal · strom help task undo · CHANGELOG.cs.md 1.42.0 „Úkol vlastními slovy“ · dirigent:spec/173 V5 -->

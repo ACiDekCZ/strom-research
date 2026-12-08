@@ -1257,23 +1257,21 @@ export const APP_READS_HOUSES_BETA: string | undefined = "3.33.0-beta.3";
 
 /**
  * The first Strom app that reads the lines spec 170 adds to its `_HOUSE` (the app's ZADANI_VYZKUM_dum-house.md):
- * _NOTSAME <key>, _LOC (LATI, LONG, _HOW manual|confirmed), _HIDE_LOC Y, _REVEAL <id>. None yet: set when that app is
- * out (strom:je-venku-brany); the research reads them from any app now. Beta and development copies from
- * APP_READS_HOUSE_MORE_BETA (undefined: today's).
+ * _NOTSAME <key>, _LOC (LATI, LONG, _HOW manual|confirmed), _HIDE_LOC Y, _REVEAL <id>. Its 3.37.0 (beta 3.37.0-beta.2); the
+ * research reads them from any app. Beta and development copies from APP_READS_HOUSE_MORE_BETA.
  */
-export const APP_READS_HOUSE_MORE: string | undefined = undefined;
-export const APP_READS_HOUSE_MORE_BETA: string | undefined = undefined;
+export const APP_READS_HOUSE_MORE: string | undefined = "3.37.0";
+export const APP_READS_HOUSE_MORE_BETA: string | undefined = "3.37.0-beta.2";
 
 /**
  * The first Strom app that reads back what only it keeps of its tree (spec 168 U3, the app's
  * ZADANI_VYZKUM_strom-na-zarizeni.md): its lists of people (`_STROM_LIST`), saved views of the table (`_STROM_VIEW`) and
  * the crop of a portrait (`_STROM_CROP`), with the header's `_STROM_LISTS`/`_STROM_VIEWS`/`_STROM_CROPS`
- * (core/apprecords.ts). None yet: set when that app is out (strom:je-venku-brany, spec 168 U5); the research takes them
- * from any app now (the bridge's feature `app.records`). Beta and development copies from APP_READS_APP_RECORDS_BETA
- * (undefined: today's). An app of unknown version: not (it would keep its own for nothing said).
+ * (core/apprecords.ts). Its 3.37.0 (beta 3.37.0-beta.5, spec 168 U5); the research takes them from any app (the
+ * bridge's feature `app.records`). Beta and development copies from APP_READS_APP_RECORDS_BETA. An app of unknown version: not (it would keep its own for nothing said).
  */
-export const APP_READS_APP_RECORDS: string | undefined = undefined;
-export const APP_READS_APP_RECORDS_BETA: string | undefined = undefined;
+export const APP_READS_APP_RECORDS: string | undefined = "3.37.0";
+export const APP_READS_APP_RECORDS_BETA: string | undefined = "3.37.0-beta.5";
 
 /** Does the Strom app of this version read its lists, views of the table and portraits' crops back from a GEDCOM file? */
 export function appReadsAppRecords(settings: Settings, version: string | undefined, gate: string | undefined = APP_READS_APP_RECORDS, beta: string | undefined = APP_READS_APP_RECORDS_BETA): boolean {
@@ -1285,12 +1283,11 @@ export function appReadsAppRecords(settings: Settings, version: string | undefin
  * (PERSON) itself (spec 174 U3, the app's ZADANI_VYZKUM_rozhodnuti-v-aplikaci.md): the Strom GEDCOM gives such a
  * conflict `_STROM_TAKE` with its sides, the child (`_STROM_CHILD`), each side's family and parents (`_STROM_FAM`,
  * `_STROM_PARENT`), a person's side its effect (`_STROM_EFFECT keep|remove`) and the send that removed them
- * (`_STROM_SENT`); /status `waiting` carries `take`, `fact`, `person` (and `sides`) on such a conflict. None yet: set by
- * strom:je-venku-brany when that app is out. Beta and development copies from APP_DECIDES_HERE_BETA (undefined:
- * today's). An app of unknown version: not (it would be offered a choice it cannot send).
+ * (`_STROM_SENT`); /status `waiting` carries `take`, `fact`, `person` (and `sides`) on such a conflict. Its 3.37.0 (beta
+ * 3.37.0-beta.6). Beta and development copies from APP_DECIDES_HERE_BETA. An app of unknown version: not (it would be offered a choice it cannot send).
  */
-export const APP_DECIDES_HERE: string | undefined = undefined;
-export const APP_DECIDES_HERE_BETA: string | undefined = undefined;
+export const APP_DECIDES_HERE: string | undefined = "3.37.0";
+export const APP_DECIDES_HERE_BETA: string | undefined = "3.37.0-beta.6";
 
 /** Does the Strom app of this version decide the conflicts of a child's parents and of a person removed itself? */
 export function appDecidesHere(settings: Settings, version: string | undefined, gate: string | undefined = APP_DECIDES_HERE, beta: string | undefined = APP_DECIDES_HERE_BETA): boolean {
@@ -1303,11 +1300,10 @@ export function appDecidesHere(settings: Settings, version: string | undefined, 
  * (`_STROM_WHY`, without "(the user's decision)"), who decided it (`_BY` terminal | app | device | agent — never agent
  * in an archive) with the device's name (`_STROM_DEVICE`) and the day (`_AT`); /status `waiting` carries an open
  * conflict between sources where the terminal has it (an archive, a research waiting for its agent) with `claims`,
- * `fact`, `person`. None yet: set by strom:je-venku-brany when that app is out. Beta and development copies from
- * APP_DECIDES_CLAIMS_BETA (undefined: today's). An app of unknown version: not (it would be offered a choice it cannot send).
+ * `fact`, `person`. Its 3.37.0 (beta 3.37.0-beta.8). Beta and development copies from APP_DECIDES_CLAIMS_BETA. An app of unknown version: not (it would be offered a choice it cannot send).
  */
-export const APP_DECIDES_CLAIMS: string | undefined = undefined;
-export const APP_DECIDES_CLAIMS_BETA: string | undefined = undefined;
+export const APP_DECIDES_CLAIMS: string | undefined = "3.37.0";
+export const APP_DECIDES_CLAIMS_BETA: string | undefined = "3.37.0-beta.8";
 
 /** Does the Strom app of this version decide a conflict between sources itself (a claim, or its own words, with a reason)? */
 export function appDecidesClaims(settings: Settings, version: string | undefined, gate: string | undefined = APP_DECIDES_CLAIMS, beta: string | undefined = APP_DECIDES_CLAIMS_BETA): boolean {

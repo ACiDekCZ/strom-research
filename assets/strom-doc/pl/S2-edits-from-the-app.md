@@ -128,6 +128,35 @@ w tym nie zmienia.
 
 <!-- zdroj: app:7e92c784 src/data.ts switchTree/loadStartupTree (switchSeq, id stromu spolu s daty), getDataFor(treeId), save() páruje id s daty · 92f9e978 DataManager.isSwitchingTo(treeId) (odkládá se jen poslání stromu, na který se přepíná; autoDue při odpovědi mostu) · bbcc2b17 src/research-foreign-send.ts foreignSendCheck (FOREIGN_SEND_MIN_BASE 10, FOREIGN_SEND_SHARE 0.1, čísla REFN P…), src/ui/research-sync-ui.ts (auto, ruční, odchod ze stránky) · 302a2d3d (bez navigator.locks bez zámku) · CHANGELOG.cs.md 3.29.0 „Přepnutí stromu“ · prace/1115-app-prepnuti-stromu, prace/1115-app-odeslani-pred-prepnutim · hláška ručního poslání: app:65e7cba0 strings.ts sync.foreignNotSent, sync.undoneForeignNotSent (jen ručně a Poslat znovu) -->
 
+<a id="S2.2.4"></a>
+### S2.2.4 Listy osób, widoki tabeli i kadry portretów w badaniu
+
+Niektóre zapisy ma tylko aplikacja: listy osób ([A11](A11-lists-of-people.md)), zapisane widoki tabeli
+([A6.7.7](A6-views.md#A6.7.7)) i kadr portretu z całego zdjęcia ([A12.3](A12-portrait-and-couple-photo.md#A12.3)).
+Aplikacja wysyła je z całym drzewem także do badania, które umie je zapisać. Badanie zapisuje je tak, jak przyszły,
+i zwraca w każdej kolejnej wersji drzewa. Dlatego ma je też urządzenie, które otwiera drzewo z badania
+([S5.18](S5-phone.md#S5.18)).
+
+- **Pilnuje kod:**
+  - aplikacja wysyła je tylko badaniu, które mówi, że je zapisuje. Starsze badanie dostaje drzewo jak dotąd, bez nich;
+  - badanie zapisuje je oddzielnie od drzewa i ich nie czyta. Agent ich nie widzi: materiały, wyszukiwanie, przegląd
+    ani historia badania listy nie wymieniają. Badanie zamienia w nich tylko odwołania do osób i rodzin na numery
+    badania. Osoba, której badanie nie znajdzie, wypada z listy; we własnej regule listy zostaje jako brakująca;
+  - badanie zwraca je tylko wersji aplikacji, o której wie, że umie je czytać. Plik dla innego programu, plik
+    z ochroną osób żyjących i część drzewa nie niosą ich nigdy ([S6.6](S6-tree-from-another-program.md#S6.6));
+  - każda lista i każdy widok są scalane osobno: wygrywa nowsza zmiana. Usunięcie to znacznik, który wygrywa jak każda
+    inna zmiana. Lista, której w pliku brakuje, nie jest usuwana: starszy plik bez tych zapisów niczego nie odbiera;
+  - kadr portretu badanie zwraca dopiero po pierwszym wysłaniu drzewa, które niosło kadry. Do tego czasu aplikacja
+    zachowuje własny;
+  - badanie nie przyjmuje listy ani widoku, których nie da się odczytać, ani listy lub widoku ponad swój limit:
+    256 KiB jednego zapisu, najwyżej 1000 list i 200 widoków na drzewo (także ze znacznikami usunięcia). Taki zapis
+    zostaje tylko w aplikacji, a przegląd zmian go wymienia ([S2.5.1](#S2.5.1)).
+- **Oznaczenia To nie błąd** ([A5.7](A5-tree-check.md#A5.7)) nie trafiają do pliku drzewa. Badanie dostaje je
+  oddzielnie, od badania 1.42.0 także oznaczenia przy domu, które osób nie mają.
+- **Obowiązuje od:** aplikacja 3.37.0, badanie 1.42.0
+
+<!-- zdroj: app:0a1c0a22, c34a8e7a, 4017e647 src/ged-lists.ts (hlavička _STROM_LISTS/_VIEWS/_CROPS/_NOTERRS, _STROM_LIST, _STROM_VIEW, _STROM_CROP pod OBJE, MAX_LISTS 1000, MAX_VIEWS 200, MAX_DATA_CHARS, mergeAppItems novější _UPD, _DEL, MISSING_PERSON_ID) · src/research-link.ts APP_RECORDS_FEATURE app.records, researchMediaOut · src/ged-exporter.ts:1274 appRecords jen bez privacy a backTo · src/quality-dismiss.ts QUALITY_HOUSE_FEATURE · research:9e415881 src/core/apprecords.ts (data/app/lists.json, views.json, crops.json; APP_LISTS_MAX 1000, APP_VIEWS_MAX 200, APP_DATA_MAX 256 KiB UTF-8; agent nevidí; _STROM_NOTERR projde, značky jen /quality; app.unreadable, app.tooLarge) · src/core/stromapp.ts appReadsAppRecords (brána APP_READS_APP_RECORDS) · src/gedcom/export.ts:186 · 1d553cdc (_STROM_CROPS Y až po první synchronizaci s výřezy, 168 D1) · src/core/live.ts:710 quality.house · CHANGELOG.cs.md 3.37.0 „Domy, seznamy a výzkum“ · dirigent:spec/168 K1.1, P2, O3–O5 · prace/1206-app-168-u3, 1207-app-168-u4, 1206-vyzkum-168-u2, 1207-vyzkum-168-d1 -->
+
 <a id="S2.3"></a>
 ## S2.3 Co badanie zrobi z wysłanymi zmianami
 
@@ -402,11 +431,16 @@ własny wiersz z powodem słowami aplikacji.
 - Wiersz nowego cytatu, którego badanie nie przyjęło, podaje wszystkie cytowane źródła, które drzewo ma, także
   źródło nowe w aplikacji.
 - Późniejszy stan badania uzupełnia tę samą listę bez komunikatu.
+- **Lista osób i widok tabeli** ([S2.2.4](#S2.2.4)), których badanie nie przyjęło, mają wiersz „lista osób” albo „widok
+  tabeli” · nazwa i powód: „badanie nie mogło tego odczytać; zostaje tylko tutaj w aplikacji” albo „ponad limit badania
+  (rozmiar lub liczba list i widoków); zostaje tylko tutaj w aplikacji”. Obowiązuje od aplikacji 3.37.0 z badaniem
+  1.42.0.
 - **Granice:** badanie bez kodów zachowuje się jak dotąd: wysłanie, z którego nic nie przyjęło, zgłasza „Badanie nie
   przejęło z tej wysyłki niczego nowego.” Powody przy cytatach (pierwsze trzy wiersze tabeli) badanie wysyła tylko
   aplikacji, która czyta cytat główny; starsza aplikacja ich nie dostanie.
-- **Obowiązuje od:** aplikacja 3.29.0 z badaniem 1.34.0
+- **Obowiązuje od:** aplikacja 3.29.0 z badaniem 1.34.0; listy osób i widoki tabeli aplikacja 3.37.0 z badaniem 1.42.0
 
+<!-- zdroj: app:42743a55 src/ui/research-changes-ui.ts nwAppRecordRow · strings.ts sync.nw.app.unreadable, app.tooLarge, typeList, typeView · research:9e415881, 1d553cdc src/core/apprecords.ts notWritten app.unreadable, app.tooLarge -->
 <!-- zdroj: app:1e10a1dd src/ui/research-sync-ui.ts:1985-2005 (SYNC_NW_CODES_FEATURE, notTakenToast, nothingTakenToast), :2849 notTakenTitle · src/ui/research-changes-ui.ts nwReason, NW_TODAY_WHY · strings.ts sync.notTakenToast, notTakenTitle, nw.*, nwUnknown, nothingTakenToast · research:355df0a5 src/core/sync.ts notWritten codes, skipped codes, /status sends[].notWritten (nejvýš 50) · ZADANI_VYZKUM_hlavni-citace.md V4, V5 · spec 095 K3.4 · event.retracted: app:bcf456ee strings.ts sync.nw.event.retracted (notWritten i skipped), src/ui/research-changes-ui.ts nwRowParts more (cites) · research:4a5887dc src/core/sync.ts retractedDiff (code event.retracted: fact.uncite, fact.main, fact.cite s cites, fact.note, fact.detail, fact.confirm), cli/ui.ts + cs/de/pl.json ui.sync.do.event.retracted · prace/1115-vyzkum-095-retract -->
 
 <a id="S2.6"></a>

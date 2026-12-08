@@ -4,15 +4,19 @@
 // words' line ends said as [char]10; a window that ends without saying it was closed was never shown: the pairing ends
 // at once (pair.no-window), never ten minutes of asking. PowerShell 5.1 decodes that stdin by the console's OEM code
 // page (852 on a Czech Windows), never UTF-8: the script is plain ASCII, every other character said as [char]0x…
-// (W142-N3, "po─Ź├şta─Źi" in the window).
+// (W142-N3, "po─Ź├şta─Źi" in the window). A window shown and closed keeps its pairing until the app asks again: then a
+// new code in a new window, the old code refused — never pair.asking with no window left to read the code in (B079).
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { NOTICE_CLOSED, noticeByInput, psString, winNoticeScript } from "../../src/core/dialog.ts";
+import http from "node:http";
 import { HerePairing } from "../../src/core/herepair.ts";
+import { hereRoutes } from "../../src/core/live-here.ts";
+import { deviceKey, fromB64url, pairProof } from "../../src/core/devices.ts";
 import { which } from "../../src/core/which.ts";
-import "../helpers.ts"; // run alone too: never the person's home and settings
+import { World, hasGit } from "../helpers.ts"; // run alone too: never the person's home and settings
 
 /** What PowerShell makes of psString's expression: its single-quoted pieces and [char]s (decimal or 0x…) joined. */
 function evalPs(expr: string): string {
@@ -131,4 +135,133 @@ test("a window shown and closed by the person keeps the pairing (its code may ha
   assert.equal(pairing.asking(), true);
   assert.equal(pairing.windowLost(), false);
   pairing.drop();
+});
+
+/** A stand-in window that records the code it was given (its message, "Kód: 123 456"), its end by `script`. */
+function recording(script: string, how: { closed?: string; closedAt0?: true } = { closed: NOTICE_CLOSED }) {
+  const codes: string[] = [];
+  const notice = (_t: string, message: string) => {
+    const m = /(\d{3}) (\d{3})/u.exec(message);
+    if (m) codes.push(`${m[1]}${m[2]}`);
+    return { cmd: process.execPath, args: ["-e", script], input: "x\n\n", ...how };
+  };
+  return { codes, notice };
+}
+
+const CLOSES = `process.stdin.resume(); process.stdin.on('end', () => { console.log(${JSON.stringify(NOTICE_CLOSED)}); process.exit(0) })`;
+const STAYS = "process.stdin.resume(); setInterval(() => {}, 1000)";
+
+/** The proof and the code of a pairing started (start's answer). */
+function proofOf(got: ReturnType<HerePairing["start"]>, code: string): { pairId: string; proof: string; code: string } {
+  assert.ok(got.ok);
+  const key = deviceKey(fromB64url(got.secret, 32)!, got.pairId);
+  return { pairId: got.pairId, proof: pairProof(key, got.pairId), code };
+}
+
+test("a window shown and closed: its code holds until the app asks again — then a new code in a new window, the old code refused (B079)", async () => {
+  const w = recording(CLOSES);
+  const pairing = new HerePairing({}, Date.now, { notice: w.notice });
+  const first = pairing.start(TEXT, "Počítač Lhotáků");
+  assert.equal(first.ok, true);
+  assert.equal(w.codes.length, 1);
+  assert.ok(await until(() => pairing.windowClosed()), "the window's close seen");
+  assert.equal(pairing.asking(), true, "the pairing holds after its window was closed");
+  assert.equal(pairing.windowLost(), false);
+  const again = pairing.start(TEXT, undefined);
+  assert.equal(again.ok, true, JSON.stringify(again));
+  assert.ok(again.ok && first.ok && again.pairId !== first.pairId);
+  assert.equal(again.ok && again.replaced, true);
+  assert.equal(w.codes.length, 2, "a new window with the new code");
+  assert.equal(pairing.windowClosed(), false, "the new window is open (until it says otherwise)");
+  // the old pairing's code: refused as any expired one, whatever code it says
+  assert.deepEqual(pairing.finish(proofOf(first, w.codes[0]!)), { ok: false, status: 410, code: "pair.expired" });
+  assert.deepEqual(pairing.finish(proofOf(first, w.codes[1]!)), { ok: false, status: 410, code: "pair.expired" });
+  // the new one pairs by its own code
+  const done = pairing.finish(proofOf(again, w.codes[1]!));
+  assert.equal(done.ok, true, JSON.stringify(done));
+  assert.equal(pairing.asking(), false);
+});
+
+test("a closed window's code still pairs while the app asks no other (B079)", async () => {
+  const w = recording(CLOSES);
+  const pairing = new HerePairing({}, Date.now, { notice: w.notice });
+  const got = pairing.start(TEXT, undefined);
+  assert.ok(await until(() => pairing.windowClosed()));
+  assert.equal(pairing.finish(proofOf(got, w.codes[0]!)).ok, true);
+  assert.equal(pairing.windowClosed(), false);
+});
+
+test("a window still open: asking again is pair.asking, its code kept (B079)", async () => {
+  const w = recording(STAYS);
+  const pairing = new HerePairing({}, Date.now, { notice: w.notice });
+  const got = pairing.start(TEXT, undefined);
+  assert.equal(got.ok, true);
+  await new Promise((r) => setTimeout(r, 1000));
+  assert.equal(pairing.windowClosed(), false);
+  assert.deepEqual(pairing.start(TEXT, undefined), { ok: false, status: 409, code: "pair.asking" });
+  assert.equal(w.codes.length, 1, "no second window over the first");
+  assert.equal(pairing.finish(proofOf(got, w.codes[0]!)).ok, true, "the code of the window open still pairs");
+});
+
+test("macOS and Linux: a window that ended 0 (its button) was closed — asked again, a new code; any other end changes nothing (B079)", async () => {
+  // the commands themselves: osascript and zenity say their close by their end alone
+  assert.equal(noticeByInput("Strom", MESSAGE, "Zavřít", {}, "darwin")!.closedAt0, true);
+  assert.equal(noticeByInput("Strom", MESSAGE, "Zavřít", {}, "win32")!.closedAt0, undefined);
+  const ended0 = recording("process.stdin.resume(); process.stdin.on('end', () => process.exit(0))", { closedAt0: true });
+  const pairing = new HerePairing({}, Date.now, { notice: ended0.notice });
+  const first = pairing.start(TEXT, undefined);
+  assert.ok(await until(() => pairing.windowClosed()));
+  assert.equal(pairing.windowLost(), false);
+  const again = pairing.start(TEXT, undefined);
+  assert.equal(again.ok, true, JSON.stringify(again));
+  assert.deepEqual(pairing.finish(proofOf(first, ended0.codes[0]!)), { ok: false, status: 410, code: "pair.expired" });
+  pairing.drop();
+  // ended 1 (zenity's window closed by Esc, or no window at all — not told apart): as before, pair.asking
+  const ended1 = recording("process.stdin.resume(); process.stdin.on('end', () => process.exit(1))", { closedAt0: true });
+  const other = new HerePairing({}, Date.now, { notice: ended1.notice });
+  assert.equal(other.start(TEXT, undefined).ok, true);
+  await new Promise((r) => setTimeout(r, 1500));
+  assert.equal(other.windowClosed(), false);
+  assert.equal(other.windowLost(), false);
+  assert.deepEqual(other.start(TEXT, undefined), { ok: false, status: 409, code: "pair.asking" });
+  other.drop();
+});
+
+test("GET device/here says windowClosed once the window of the pairing waiting was closed; POST device/here then starts again (B079)", { skip: !hasGit, timeout: 120_000 }, async () => {
+  const world = new World();
+  const w = recording(CLOSES);
+  let server: http.Server | undefined;
+  let stop = () => {};
+  try {
+    const root = await world.withTree("Lhotákovi");
+    const here = hereRoutes({ root, env: world.env, note: () => {}, track: () => {}, head: () => "", busy: () => undefined, hold: () => {}, notice: w.notice });
+    stop = here.stop;
+    server = http.createServer((req, res) => {
+      const [, , sub, act, rest] = (req.url ?? "").split("?")[0]!.split("/");
+      if (!here.answer(req, res, req.headers.origin, sub, act, rest)) res.writeHead(404).end();
+    });
+    server.listen(0, "127.0.0.1");
+    await new Promise((r) => server!.once("listening", r));
+    const base = `http://127.0.0.1:${(server.address() as { port: number }).port}/device/here`;
+    const ask = async (method: string, body?: string) => {
+      const r = await fetch(base, { method, ...(body !== undefined ? { body, headers: { Origin: "https://beta.stromapp.info", "Content-Type": "application/json" } } : {}) });
+      return { status: r.status, json: (await r.json()) as Record<string, unknown> };
+    };
+    const first = await ask("POST", "{}");
+    assert.equal(first.status, 200, JSON.stringify(first.json));
+    let listed = await ask("GET");
+    for (const end = Date.now() + 10_000; listed.json.windowClosed !== true && Date.now() < end; listed = await ask("GET")) await new Promise((r) => setTimeout(r, 50));
+    assert.equal(listed.json.windowClosed, true, JSON.stringify(listed.json));
+    assert.equal(listed.json.asking, true);
+    assert.equal(listed.json.noWindow, undefined);
+    const again = await ask("POST", "{}");
+    assert.equal(again.status, 200, JSON.stringify(again.json));
+    assert.notEqual(again.json.pairId, first.json.pairId);
+    assert.deepEqual(Object.keys(again.json).sort(), ["expiresAt", "pairId", "secret", "tries"], "the answer's shape as before");
+    assert.equal(w.codes.length, 2);
+  } finally {
+    stop();
+    server?.close();
+    world.cleanup();
+  }
 });

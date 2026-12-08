@@ -2,7 +2,7 @@
 // by the research for the app's other devices (spec 168 U2, §10 of the app's ZADANI_VYZKUM_strom-na-zarizeni.md;
 // core/apprecords.ts): taken at the takeover and with each send as they came, merged item by item (the later _UPD
 // wins, a deletion a mark, a missing item no deletion), a person the send brought referred to by the ID the research
-// gave them; given back only to an app that reads them (APP_READS_APP_RECORDS: a beta copy now, production none yet),
+// gave them; given back only to an app that reads them (APP_READS_APP_RECORDS: production from 3.37.0, a beta copy from 3.37.0-beta.5),
 // in the research and in an archive; never shown to an agent, never in a file for other programs, a protected file or
 // a part of the tree; no change counted, no task made.
 
@@ -143,8 +143,10 @@ for (const mode of ["research", "archive"] as const)
     await w.ok(["sync", back, "--apply"], PERSON);
     assert.equal(fs.readFileSync(path.join(w.cwd, APP_LISTS_FILE), "utf8"), listsBefore);
 
-    // production (the gate undefined), an app of no version, other programs, a protected file, a person's tree: none
-    for (const t of [await forApp(w, "3.50.0", STROM_APP_URL), await forApp(w, undefined), await forApp(w, "3.50.0", STROM_APP_BETA_URL, ["--living", "initials"])])
+    // production from its 3.37.0: the same
+    assert.match(await forApp(w, "3.37.0", STROM_APP_URL), /^1 _STROM_LISTS Y$/mu);
+    // production before it, an app of no version, other programs, a protected file, a person's tree: none
+    for (const t of [await forApp(w, "3.36.0", STROM_APP_URL), await forApp(w, undefined), await forApp(w, "3.50.0", STROM_APP_BETA_URL, ["--living", "initials"])])
       assert.doesNotMatch(t, /_STROM_LIST|_STROM_VIEW|_STROM_CROP/u);
     for (const args of [["--for", "standard"], ["--for", "strom", "--person", "P0002"]]) {
       const out = path.join(w.dir, `other-${args.join("")}.ged`);
@@ -171,7 +173,7 @@ test("spec 168 U2: a portrait's crop with its file kept and given back with the 
   const text = await forApp(w, "3.50.0");
   assert.match(text, /^1 _STROM_CROPS Y$/mu);
   assert.match(text, /^2 _STROM_KIND photo\n(?:2 .*\n)*?2 _STROM_CROP 0\.1,0\.2,0\.5,0\.6\n3 _STROM_SHA b{64}\n3 _FAM @F0001@\n3 _TURN 1\n3 _MIRROR Y$/mu, text);
-  assert.doesNotMatch(await forApp(w, "3.50.0", STROM_APP_URL), /_STROM_CROP/u);
+  assert.doesNotMatch(await forApp(w, "3.36.0", STROM_APP_URL), /_STROM_CROP/u);
   // a send without the header's mark and without a crop: kept
   fs.writeFileSync(send, withPortrait([], false));
   await w.ok(["sync", send, "--apply"], PERSON);
@@ -217,7 +219,7 @@ test("spec 168 D1: the header's _STROM_CROPS Y given back only once a send of th
   assert.match(text, /^1 _STROM_CROPS Y$/mu);
   assert.doesNotMatch(text, /_STROM_CROP /u);
   // never to production nor to other programs
-  assert.doesNotMatch(await forApp(w, "3.50.0", STROM_APP_URL), /_STROM_CROP/u);
+  assert.doesNotMatch(await forApp(w, "3.36.0", STROM_APP_URL), /_STROM_CROP/u);
   w.cleanup();
 });
 

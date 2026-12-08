@@ -173,8 +173,9 @@ sledování zůstane zapnuté. Vějíř se při tom nehýbe, jen označí, kde s
     Sídlo archivu to nikdy není;
   - kruh jednou pulzne, když sledování přejde na mapu. Mapa se posune jen tehdy, když je místo prvního sezení mimo
     výhled a mapa není pozastavená. Ruční posun mapy ji pozastaví (**Posun mapy pozastaven**) do **Zpět k agentovi**;
-  - místo bez polohy ukáže nahoře řádek „… – bez polohy na mapě“ s **Dohledat polohu** (u stromu s výzkumem
-    **Dohledat ve výzkumu**, [A6.5.2](A6-views.md#A6.5.2)); osoba bez místa „… – bez místa“;
+  - místo bez polohy ukáže nahoře řádek „… – bez polohy na mapě“ s **Otevřít v Místech** (do aplikace 3.37.0
+    **Dohledat polohu**) a na počítači s výzkumem **Dohledat ve výzkumu** ([A6.5.2](A6-views.md#A6.5.2)); osoba
+    bez místa „… – bez místa“;
   - legenda **Co značí zvýraznění** vysvětlí kruhy, stopu a dutou značku.
 - **Stopa sezení:** v Rodině, vějíři i na mapě slábnou osoby a místa, na kterých se pracovalo, podle stáří: nejvýš
   posledních 8 změn, žádná starší než 60 minut. Na mapě jsou to prázdné kruhy, místa jednoho sezení spojuje tečkovaná
@@ -823,8 +824,9 @@ S výzkumem, který u úkolů uvádí druh práce, má **Fronta** v Přehledu v�
 čip pro každý druh, který má ve frontě úkol, s počtem („Ověřování 12“). Druh určuje výzkum
 ([R2.2](R2-lines-and-queue.md#R2.2)).
 
-- **Druhy** v tomto pořadí: **Ověřování**, **Matriky**, **Sčítání lidu**, **Materiál**, **Místa**, **Zdroje mimo
-  matriky**, **Dotazy**, **Vyprávění**, **Dějiny**, **Ostatní**.
+- **Druhy** v tomto pořadí: **Ověřování**, **Pokyny**, **Matriky**, **Sčítání lidu**, **Materiál**, **Místa**,
+  **Zdroje mimo matriky**, **Dotazy**, **Vyprávění**, **Dějiny**, **Domy**, **Ostatní**. **Domy** jsou od aplikace
+  3.33.0 s výzkumem 1.38.0, **Pokyny** (úkoly s pokynem člověka, [S4.9](#S4.9)) od aplikace 3.37.0 s výzkumem 1.42.0.
 - **Hranice:**
   - vybraný čip zúží frontu na úkoly toho druhu a ukáže ×; druhé kliknutí výběr zruší („Ukázat všechny druhy
     úkolů“). Vybraný druh zůstane v řadě i s nulou, když jeho poslední úkol zmizí;
@@ -841,7 +843,7 @@ S výzkumem, který u úkolů uvádí druh práce, má **Fronta** v Přehledu v�
   **Ukázat ve frontě**. Terminál: `strom task list --kind verify` ([R2.2](R2-lines-and-queue.md#R2.2)).
 - **Platí od:** aplikace 3.31.0, výzkum 1.36.0
 
-<!-- zdroj: dirigent:spec/065-spolehlivost-a-znovu-overeni K7.4 · app:53ef9cbe src/ui/queue-kind-ui.ts (queueKindChips: jen druhy s úkolem v pevném pořadí, vybraný i s 0; queueKindRow aria-pressed, ×, taskKindClear; volba pro bridge.base) · src/research-link.ts QUEUE_KIND_FEATURE queue.kind, QUEUE_TASK_KINDS · src/research-queue-pages.ts (kind= s linií, větví a q) · src/ui/research-ui.ts queueSearchInKind, queueSearchNoneKind, queueSearchAllKinds · src/ui/verify-person-ui.ts verifyRowsHtml (pendingQueue, bez značky), showOverviewQueueKind('verify') · strings.ts live.taskKinds, taskKindLabel, taskKindClear, queueSearchFound, verify.pendingQueue · research:7116bb60 src/core/taskkind.ts, GET /queue?kind=, queueCounts.kind · CHANGELOG.cs.md 3.31.0 · sčítání: app:6edc7dc7 src/research-link.ts QUEUE_TASK_KINDS (census za records), CENSUS_FEATURE · src/research-queue-pages.ts queuePageQuery (kind=census jen s funkcí census, other + known=census) · strings.ts live.taskKinds.census · research:c7b117cd src/core/taskkind.ts (census, KINDS_065, kindMatches known) -->
+<!-- zdroj: dirigent:spec/065-spolehlivost-a-znovu-overeni K7.4 · app:53ef9cbe src/ui/queue-kind-ui.ts (queueKindChips: jen druhy s úkolem v pevném pořadí, vybraný i s 0; queueKindRow aria-pressed, ×, taskKindClear; volba pro bridge.base) · src/research-link.ts QUEUE_KIND_FEATURE queue.kind, QUEUE_TASK_KINDS · src/research-queue-pages.ts (kind= s linií, větví a q) · src/ui/research-ui.ts queueSearchInKind, queueSearchNoneKind, queueSearchAllKinds · src/ui/verify-person-ui.ts verifyRowsHtml (pendingQueue, bez značky), showOverviewQueueKind('verify') · strings.ts live.taskKinds, taskKindLabel, taskKindClear, queueSearchFound, verify.pendingQueue · research:7116bb60 src/core/taskkind.ts, GET /queue?kind=, queueCounts.kind · CHANGELOG.cs.md 3.31.0 · sčítání: app:6edc7dc7 src/research-link.ts QUEUE_TASK_KINDS (census za records), CENSUS_FEATURE · domy: app:8c0888c5 (v3.33.0) QUEUE_TASK_KINDS house, research:cc83c7f4 (1.38.0) taskkind.ts house · pokyny: app:ad159e8c…ffb56015 QUEUE_TASK_KINDS instruction za verify, strings.ts live.taskKinds.instruction, research:7520279b taskkind.ts instruction · src/research-queue-pages.ts queuePageQuery (kind=census jen s funkcí census, other + known=census) · strings.ts live.taskKinds.census · research:c7b117cd src/core/taskkind.ts (census, KINDS_065, kindMatches known) -->
 
 <a id="S4.3"></a>
 ## S4.3 Linie v aplikaci
@@ -1026,6 +1028,22 @@ a co jen ve výzkumu, říká [R6.5](R6-awaiting-action.md#R6.5).
   aplikace 3.26.0. Hypotézy od aplikace 3.27.0 s výzkumem 1.31.0. Více značek na kartičce od aplikace 3.27.0
   ([S4.4.1](#S4.4.1)).
 - **Od aplikace 3.28.0:** v **Přehledu výzkumu** má oddíl od 10 položek pole hledání ([S4.4.2](#S4.4.2)).
+- **Od aplikace 3.37.0 (výzkum 1.42.0):** s výzkumem, který je aplikaci posílá, jsou pod čipem **Rozhodnutí** také
+  rozpory z úprav. Spárovaná aplikace rozhodne rozpory i hypotézy přímo v řádku nebo víc najednou: zaškrtávátka,
+  **Vybrat vše v Rozporech** / **Vybrat vše v Hypotézách**, volba pro vybrané, nepovinný **Důvod** a **Rozhodnout**
+  ([R5.6.4](R5-conflicts.md#R5.6.4)).
+- **Od aplikace 3.37.0 (výzkum 1.42.0):** bez terminálu jde také:
+  - ověření webu: v otevřené položce **Co tam je?** se třemi volbami, **Poznámka pro výzkum (nepovinná)** a **Odeslat
+    odpověď** (nespárovaná aplikace **Spárovat a odeslat**), v panelu, v **Přehledu výzkumu**, v jeho samostatném
+    okně i na zařízení; po odeslání položka zmizí ([R6.2.2](R6-awaiting-action.md#R6.2.2));
+  - návrh znění přepisu: **Rozhodnout u zdroje** otevře prohlížeč pramene s návrhem
+    ([R3.4.1](R3-verification-and-citation.md#R3.4.1));
+  - u rozporu stojí strany („Z aplikace: … · Ve výzkumu: …“), u osoby, která už ve stromu není, její jméno a rok
+    narození ([R5.6.1](R5-conflicts.md#R5.6.1));
+  - rozpor mezi prameny (v Archivu Stromu a ve výzkumu, který čeká na agenta) s tvrzeními „… · …“ a „po jednom“
+    místo zaškrtávátka; klik otevře jeho kartu v **Co ví výzkum** ([R5.6.7](R5-conflicts.md#R5.6.7)).
+
+  Jen s výzkumem, který to umí; se starším zůstává odkaz do terminálu.
 - **Od aplikace 3.30.0:** v **Přehledu výzkumu** jde oddíl seřadit od nejnovějších nebo nejstarších položek
   ([S4.4.3](#S4.4.3)).
 - **Od aplikace 3.30.0 s výzkumem 1.35.0:** položky jdou seskupit podle knihy, s pořadím **Nejvíc úkolů**
@@ -1319,6 +1337,8 @@ do výzkumu, takže platí stejně jako v terminálu.
     („Opraveno: 2 úkoly“); když se úkoly mezitím změnily, náhled se načte znovu a řekne to. Pak **Vrátit opravu
     (N)** („Oprava je vrácená.“; úkol, který se od opravy změnil, zůstane, jak je);
   - Escape nebo **Zrušit** náhled zavře bez zápisu; během „Ukládá se do výzkumu…“ jsou tlačítka nedostupná;
+  - od výzkumu 1.42.0 ukáže skupina po volbě, opravě i vrácení opravy hned nový stav (volbu, počet úkolů
+    s opačným způsobem stažení, **Vrátit opravu**), nikdy stav z doby před zápisem;
   - jen na počítači s výzkumem: zařízení přepínač ani opravu nemá.
 - **Hranice:** jen s výzkumem, který knihy posílá; ne u Archivu Stromu ani u výzkumu, který čeká na agenta. Když se
   výzkum mezitím přepne na Archiv Stromu, skupina zmizí. **Celá kniha ke stažení** jen s výzkumem, který přepínač
@@ -1328,6 +1348,7 @@ do výzkumu, takže platí stejně jako v terminálu.
   [R6.8.5](R6-awaiting-action.md#R6.8.5).
 - **Platí od:** výzkum 1.35.0, aplikace 3.30.0; **Celá kniha ke stažení** výzkum 1.40.0, aplikace 3.35.0
 
+<!-- zdroj: research:90583779 src/core/livestatus.ts forget(wait) (po /books/whole a /books/fix čeká /status na nový stav), src/core/live.ts archive s fix a undoable · dirigent:spec/105 U7 -->
 <!-- zdroj: app:d3347e3f, 9e638576 src/ui/research-tree-settings-ui.ts (Celá kniha ke stažení, náhled opravy, Escape/Zrušit, razítko, Vrátit opravu), src/ui/books-setting-view.ts (segment, šipky), src/research-link.ts POST books/whole, books/fix, src/history-bridge.ts (books/whole a books/fix jen počítač), src/ui/research-overview-ui.ts (Stažení: …, Celá kniha) · strings.ts researchTree.whole.* (title, desc, yes, no, byTerms, terms, own, fixHint, fix, undo, changes, toWhole, toImages, now, after, remains, note, confirm, fixed, undone, undoChanged, changed), live.books.get, detailWhole, wholeHave · CHANGELOG.cs.md 3.35.0 „Celá kniha archivu“ -->
 <!-- zdroj: app:224a1358 src/ui/books-setting-view.ts (pole, (výchozí), Vrátit výchozí, přepínač) · src/ui/research-tree-settings-ui.ts showResearchTreeSettings group books, booksBody, překreslení mimo fokus · src/research-link.ts booksSettings, POST books (400 books.body, 409 directions.archive → skupina zmizí, 503 research.busy) · strings.ts researchTree.booksGroup, booksSum, minTasks*, sameBook*, resetDefault, booksOk, booksBusyErr, booksRetry · research:b1749433 src/core/live.ts POST /books · ZADANI_DEV_knihy-ukolu.md §4 -->
 
@@ -1825,7 +1846,16 @@ v terminálu výzkumu, i když to začne kliknutím v aplikaci.
 - **Od aplikace 3.28.0:** s výzkumem 1.32.0 jde o samostatnou práci agenta na frontě požádat z aplikace
   ([S4.2.3](#S4.2.3)). Spustí ji terminál výzkumu až po potvrzení ([R7.1.2](R7-when-the-agent-works.md#R7.1.2));
   podmínka a její nastavení zůstávají v terminálu.
+- **Od aplikace 3.37.0 (výzkum 1.42.0):** rozpory z úprav a hypotézy rozhodne aplikace spárovaná s výzkumem bez
+  terminálu; spárování potvrdí člověk kódem z okna výzkumu ([R5.6.2](R5-conflicts.md#R5.6.2)). Vrátit hypotézu na
+  otevřenou zůstává v terminálu. Rozpor mezi prameny rozhodne aplikace tvrzením nebo vlastním závěrem s důvodem
+  ([R5.6.6](R5-conflicts.md#R5.6.6)); se starším výzkumem zůstává v terminálu.
 
+- **Od aplikace 3.37.0 (výzkum 1.42.0):** bez terminálu také ověření webu ([R6.2.2](R6-awaiting-action.md#R6.2.2))
+  a návrh znění přepisu u pramene ([R3.4.1](R3-verification-and-citation.md#R3.4.1)). Spárování jde zapnout
+  i zrušit v panelu výzkumu ([R5.6.2](R5-conflicts.md#R5.6.2)).
+
+<!-- zdroj 3.37.0: app:982ba692, e45c6855 src/research-decide.ts decideMode · research:c8e74f30 src/core/live-here.ts · dirigent:spec/174 rozhodnutí 1, 5 · spec 175: app:5d40004f, research:5d187c35 -->
 <!-- zdroj: research:v1.25.2 src/core/links.ts (hlavička: nic se nezapíše bez slova člověka v terminálu) · src/core/live.ts (hlavička mostu) · app:v3.21.2 src/research-link.ts:66 · HEAD src/research-directions-write.ts · 3.28.0: app 9cf43b22 src/ui/queue-work-dialog.ts (aplikace nic nespouští, odkaz work) · spec 052 K6.2 (cesta terminál) -->
 
 <a id="S4.7"></a>
@@ -1869,3 +1899,318 @@ do skupin **Vyprávění** a **Domy** s „· včetně výzkumu“.
 - **Platí od:** aplikace 3.36.0, výzkum 1.41.0
 
 <!-- zdroj: app:cc8fc500 src/research-find.ts (FIND_TYPES, FIND_TIMEOUT_MS 4000, FIND_FIRST_TIMEOUT_MS 15000, FIND_DEBOUNCE_MS 300, FIND_LIMIT_LIST 20, FIND_LIMIT_PANEL 50, FIND_SUBS task/search/input/lesson/session/other, sortFindReply: TREE_TYPES a TREE_LETTERS nikdy, dům stromu story/timeline do Vyprávění a Domů) · src/ui/fulltext-research-ui.ts ftResearchBase (ne isBrowse, ne isBridgelessWindow, aktivní výzkum, researchBridgeUp, findFeature; zařízení v domácí síti ne), openFtResearchHit (dům → openHouse section story/timeline, úkol čekající → Čeká na vyřízení, úkol → Fronta, ostatní open&show, soubory open&grep) · src/fulltext/fulltext-research-rows.ts FT_RES_SUB_LIMIT 3, ftResNoteHtml (researchPending, researchFailed + busy.retry) · src/person-picker.ts renderFt (dotaz jen při ftQueryReady) · strings.ts search.ft.group.inres, res.*, inclResearch, researchPending, researchFailed, openInResearch, inQueue, files, busy.retry · research:f8f65d02, b38a5073, 7f516092 src/core/live.ts GET /find (q 1…200, limit 1…50 výchozí 20, bez odvolaných, archiv bez session/lesson/task, 503 research.busy, nezapisuje se, zařízení 403) · src/core/livefind.ts (vlastní vlákno, rejstřík pro commit, jen změněné záznamy, zastavené dotazy, FIND_IDLE_MS) · src/core/find.ts FIND_NOT_IN_ARCHIVE, matchQuery opts.live · CHANGELOG.cs.md výzkumu 1.41.0 „Aplikace hledá ve výzkumu“ · dirigent:spec/165 §7, U3 -->
+
+<a id="S4.8"></a>
+## S4.8 Dějiny míst z aplikace
+
+Okno **Dějiny míst** ukazuje, co výzkum našel o dějinách regionů a míst stromu, a spravuje to: skrýt, smazat,
+obnovit, naplánovat hledání a pořadí jeho úkolů ve frontě. Pravidla výzkumu: [R4.7](R4-places.md#R4.7).
+
+- **Hranice:**
+  - přepínač **Dějiny regionů** / **Dějiny míst**; záložky **Regiony**, **Místa**, **Skryté**, **Smazané**;
+  - událost dějin nejsou data stromu: skrytí ani smazání strom nemění;
+  - akce, kterou běžící výzkum neumí, se v okně neukáže;
+  - práci agenta (AI) mají jen **Naplánovat** a zapnutí **Dějiny míst samy**; ostatní akce jdou přes most
+    a nic neotevřou ([S4.5.1](#S4.5.1)).
+- **Ovládání:** aplikace: nabídka a legenda dějin na časové ose života osoby → **Spravovat dějiny míst ›**
+  ([A6.3](A6-views.md#A6.3)); mapa dějin → místo; **Dějiny: … ›** ve **Frontě** ([S4.8.3](#S4.8.3))
+- **Platí od:** aplikace 3.17.0 (okno, záložky, **Najít jako první**, **Nehledat u tohoto stromu**, **Přiřadit region**);
+  aplikace 3.37.0 s výzkumem 1.42.0 (detail místa, výběr, úkoly, **Hledání**)
+
+<!-- zdroj: app:31ff572d…2f7c4345 src/ui/history-manage-ui.ts openHistoryManage (tab regions/places/hidden/deleted, site:, region), src/ui/history-card-ui.ts:563, :580, :950 manageOpen, src/ui/history-map-ui.ts:502 · strings.ts history.manage, manageOpen, switchRegions, switchPlaces, tabRegions, tabPlaces, tabHidden, tabDeleted · features history.tasks, history.plan, history.drop.keep, history.delete.bulk, history.hide.bulk, experiments.historyMode, experiments.historyPlaces.on · CHANGELOG.cs.md 3.37.0 „Správa dějin míst“ · dirigent:spec/171 K1–K8, ZADANI_DEV_sprava-dejin-2 -->
+
+<a id="S4.8.1"></a>
+### S4.8.1 Detail místa
+
+Řádek místa otevře jeho detail: hlavička (regiony, počet osob a událostí), řádek **Dějiny místa a okolí:** se stavem
+(**nehledané**, **hotovo** s datem) a události místa ve skupinách podle původu.
+
+| Skupina | Co v ní je |
+|---|---|
+| **Dějiny místa a okolí** | události, které výzkum našel pro místo a okolí do 10 km |
+| **Dějiny regionu …** | události regionů, k nimž místo patří, s roky („… patří k regionu 1850–1918“) a odkazem **Celý region ›** |
+| **Z pramenů výzkumu** | místní nálezy z pramenů výzkumu u místa |
+
+- **Hranice:**
+  - filtr **Původ**: **všechny**, **dějiny místa a okolí**, **region …**, **z pramenů výzkumu**;
+  - smazání události regionu z detailu místa se ptá (**Smazat událost regionu?**): událost zmizí u všech míst
+    regionu a ze všech stromů na tomto počítači. Druhá volba je **Jen skrýt u místa …**;
+  - smazanou událost vrátí záložka **Smazané**.
+- **Ovládání:** aplikace: okno **Dějiny míst** → **Místa** → řádek místa
+- **Platí od:** aplikace 3.37.0, výzkum 1.42.0
+
+<!-- zdroj: app:31ff572d, 40a7bbc5, b8a79b3c src/ui/history-manage-ui.ts (site:<key>, skupiny podle původu) · strings.ts history.siteSub, siteMeta, siteOwnLine, siteStateNone, siteStateDone, groupPlace, groupRegion, groupLocal, groupRegionYears, wholeRegion, filterOrigin, originAll, originPlace, originRegion, originLocal, deleteRegionFromSiteTitle, deleteRegionFromSite, hideAtPlaceOnly · dirigent:spec/171 K1 -->
+
+<a id="S4.8.2"></a>
+### S4.8.2 Výběr víc událostí: skrýt, smazat, obnovit
+
+**Vybrat** v detailu regionu nebo místa, ve **Skrytých** a ve **Smazaných** přepne seznam na výběr.
+
+- **Výběr:** **Vybrat vše (n)**, s filtrem **Vybrat vše, co ukazuje filtr (n)**; **Vybráno n**, **Zrušit výběr**,
+  **Odznačit mimo filtr**; **Hotovo** výběr ukončí.
+- **Skrýt:** v detailu regionu **Skrýt v tomto stromu**, v detailu místa **Skrýt u místa …**, nebo **Skrýt…** s volbou
+  **U místa …** / **V celém tomto stromu**. Skrytí se neptá a jde vrátit (**Zobrazit znovu vybrané**).
+- **Smazat…** se ptá s počtem (**Smazat n událostí?**): události regionu jdou z katalogu regionu a zmizí ze všech stromů
+  na tomto počítači; místní události z pramenů jen v tomto stromu. Výzkum je znovu nehledá.
+- **Smazat vše u regionu…**: celý katalog regionu; dějiny regionu jdou později znovu naplánovat.
+  **Smazat vše u místa…**: dějiny místa a okolí a nálezy z pramenů; události regionů zůstanou (smazat je jde jen
+  vybráním, nebo skrýt u místa).
+- **Obnovit:** ve **Smazaných** **Obnovit vybrané** a **Obnovit vše (n)**.
+- **Hranice:**
+  - jedna akce zapíše celý výběr najednou (nejvýš 500 událostí, [R4.7.4](R4-places.md#R4.7.4));
+  - když část smazat nejde, aplikace řekne „Smazáno k z n; …“ a nesmazané zůstanou vybrané;
+  - výzkum neběží: skrytí se zapíše, až poběží (do té doby jen v tomto prohlížeči); smazat jde jen s běžícím
+    výzkumem ([S4.8.7](#S4.8.7)).
+- **Ovládání:** aplikace: **Vybrat** v detailu regionu a místa, ve **Skrytých** a **Smazaných**
+- **Platí od:** aplikace 3.37.0, výzkum 1.42.0
+
+<!-- zdroj: app:f3244345, 57e0f549 src/ui/history-manage-ui.ts (pick, jedno volání pro výběr) · strings.ts history.pick, pickDone, pickAll, pickAllShown, picked, pickClear, pickOutsideClear, pickHideTree, pickHidePlace, pickHide, pickHideAtPlace, pickHideWholeTree, pickDelete, deleteNTitle, deleteNBody, deleteNLocal, deleteAllRegion, deleteAllPlace, deleteAllRegionBody, deleteAllPlaceBody, deleteAllPlaceKeep, deletedPartly, pickNoBridge · research:65cf0c95 (nejvýš 500) · dirigent:spec/171 K2 -->
+
+<a id="S4.8.3"></a>
+### S4.8.3 Úkoly dějin v okně a ve Frontě
+
+Řádek regionu i místa ukáže úkol dějin ve frontě výzkumu: číslo (T…), druh (**hledání regionu**, **doplnění let**,
+**doplnění druhů**, **dějiny místa a okolí**) a stav.
+
+| Stav | Text v řádku |
+|---|---|
+| čeká ve frontě | **Na řadě · n. v pořadí** |
+| jako první | **Na řadě · příští sezení** |
+| odložený | **Odloženo do …** / **Odloženo** |
+| zrušený | **Úkol zrušen** |
+| hotový | datum s **naposledy** |
+
+- **Hranice:**
+  - víc úkolů u jednoho regionu: první v řádku, další jako „+n“; detail regionu má blok **Úkoly ve frontě · n**;
+  - hlavička okna shrne „Ve frontě n úkolů dějin · r běží“;
+  - klik na číslo úkolu (**Otevřít ve Frontě výzkumu**) zavře okno a otevře **Frontu** s tím úkolem;
+  - úkol dějin ve **Frontě** má cestu zpět, v řádku i v ⋯ úkolu: **Dějiny: … ›** (region), **Dějiny místa: … ›**
+    (místo), **Přiřazení míst ›**.
+- **Ovládání:** aplikace: okno **Dějiny míst**, **Fronta** ([S4.2](#S4.2))
+- **Platí od:** aplikace 3.37.0, výzkum 1.42.0
+
+<!-- zdroj: app:058020c1, 520ee55b, 6c48126f src/ui/history-manage-ui.ts:333–342 (cesta zpět), :1353 openQueueSearch · strings.ts history.taskTitle, taskPos, taskNextSession, taskParked, taskParkedNoDate, taskDropped, taskLast, taskWhat, tasksTitle, queueSummary, queueBackRegion, queueBackPlace, queueBackMapping · dirigent:spec/171 K3 -->
+
+<a id="S4.8.4"></a>
+### S4.8.4 Naplánovat a akce úkolu
+
+⋯ regionu nebo místa nabídne akce podle stavu jeho úkolu ([R4.7.2](R4-places.md#R4.7.2)).
+
+| Stav | Akce |
+|---|---|
+| bez úkolu | **Naplánovat** (AI, úkol na běžné místo ve frontě), **Naplánovat jako první** (AI, při nejbližším sezení výzkumu) |
+| čeká ve frontě | **Jako první**, **Odložit ›** (**Na týden**, **Na měsíc**, **Bez data**, **Důvod (nepovinný)**), **Zrušit úkol…** |
+| jako první | **Zpět na běžné místo** |
+| odložený | **Vrátit do fronty** |
+| běží | jen věta „Úkol právě běží: pořadí, odklad ani zrušení už nejdou.“ |
+| region nehledaný | **Znovu hledat** |
+
+- **Hranice:**
+  - region se naplánuje hned: oznámení s číslem úkolu a „zhruba za k sezení“ (pořadí ve frontě bez úkolů, na kterých
+    se právě pracuje) a **Vrátit**, které úkol hned zruší. Úkol, který přijde na řadu jako další (i **Naplánovat jako
+    první** za úkolem, který právě běží), oznámení řekne „při nejbližším sezení“. Totéž platí pro místo;
+  - místo se plánuje s potvrzením **Naplánovat dějiny místa … a okolí?**: okolí, odhad (jedno sezení, zhruba
+    minut, čerpá předplatné AI agenta výzkumu) a zaškrtnutí **Jako první**;
+  - **Zrušit úkol…** se ptá: výzkum úkol sám znovu nezaloží, region jde kdykoli naplánovat. Aby se region nehledal
+    vůbec, je v ⋯ **Nehledat u tohoto stromu**;
+  - místo bez regionu: „Dějiny místa jde naplánovat, až bude místo přiřazené k regionu.“; region, kde v jeho letech
+    nikdo ze stromu nežil: „… není co hledat.“; hotové hledání: „Hledání je už hotové.“ (znovu jen terminálem,
+    [R4.7.2](R4-places.md#R4.7.2));
+  - když úkol mezitím začal běžet, nabídka se zavře („Úkol … mezitím začal běžet; nabídka se zavřela.“).
+- **Ovládání:** aplikace: ⋯ v řádku regionu, místa a úkolu
+- **Platí od:** aplikace 3.37.0, výzkum 1.42.0
+
+<!-- zdroj: app:104ddd51 src/history-manage.ts planSessions(pos, atWork), tasksAtWork (status working) · strings.ts history.toastPlannedRegion, toastPlannedPlace (k 1: „při nejbližším sezení“), placesSelfNote -->
+<!-- zdroj: app:20c4be61, 2b93ed45, 2f7c4345 src/ui/history-manage-ui.ts (menu podle stavu, :1702 toastPlannedRegion s undo → setTaskState drop), src/ui/history-place-ui.ts:124–160 (planPlaceTitle, placeCost, planFirstCheck) · src/research-link.ts:4027 historyPlaceEstimate · strings.ts history.plan, planFirst, planHint, planFirstHint, taskNext, taskNextHint, taskDefault, taskPark, parkWeek, parkMonth, parkNoDate, parkReason, taskWake, taskCancel, cancelTaskBody, cancelTaskNot, taskRunning, toastPlannedRegion, undo, errUnlocated, errNobody, errTaskDone, taskChanged · ZADANI_DEV_sprava-dejin-2 (tabulka akcí podle stavu) · dirigent:spec/171 K4 -->
+
+<a id="S4.8.5"></a>
+### S4.8.5 Hledání: Automaticky, nebo Jen co naplánuji
+
+Rámeček **Hledání** v hlavičce okna shrne, jak výzkum dějiny hledá (např. „automaticky, občas · regiony i místa ·
+všech 9 druhů“), a po otevření ho mění ([R4.7.3](R4-places.md#R4.7.3)).
+
+- **Hledat:** **Automaticky** (výzkum hledá sám, podle frekvence) / **Jen co naplánuji** (výzkum nehledá nic, co tu
+  není naplánované; místa k regionům dál přiřazuje sám).
+- Po přepnutí na **Jen co naplánuji** aplikace řekne, kolik úkolů dějin zůstává ve frontě, s **Ukázat úkoly dějin ve
+  frontě**; hlavička pak říká „Výzkum hledá jen dějiny, které se tu naplánují.“
+- **Dějiny míst samy** se **Zapnout** (AI): „Výzkum sám vybírá místa s polohou na mapě, kde je nejvíc osob (nejvýš
+  3 rozpracovaná najednou), a hledá jejich dějiny a okolí. Místo se zrušeným úkolem sám znovu nevybere.“
+  ([R4.7.3](R4-places.md#R4.7.3), [R4.7.1](R4-places.md#R4.7.1)).
+- **Hranice:** nastavení hledání jde měnit jen na počítači s výzkumem; zapíše se hned do nastavení jen tohoto výzkumu
+  (`--for-tree`, [R4.7.3](R4-places.md#R4.7.3)).
+- **Ovládání:** aplikace: okno **Dějiny míst** → **Hledání**
+- **Platí od:** aplikace 3.37.0, výzkum 1.42.0
+
+<!-- zdroj: app:3cf4c20e, 3fe90110 src/ui/history-manage-ui.ts (searchSet) · strings.ts history.searchSet, setSumAuto, setSumPlanned, setSumBoth, setSumKinds, modeLabel, modeAuto, modePlanned, modeAutoNote, modePlannedNote, planOnlyQueued, planOnlyShow, switchPlacesSelf, placesSelfNote, switchOn, pacePlanned, managePlanned, searchSetDevice · research:84e429e7 src/core/live.ts:7572–7581 POST /experiments {historyMode}, {historyPlaces} → config set … --for-tree · dirigent:spec/171 K5 -->
+
+<a id="S4.8.6"></a>
+### S4.8.6 Dějiny místa v záložce Místa a na kartě osoby
+
+Každé místo má stav vlastních dějin: **Dějiny místa:** **nehledané**, **na řadě**, **jako první**, **hledá se**,
+**hotovo · n**, **nic doloženého**, **čeká**, **úkol zrušen**, **až po přiřazení regionu**.
+
+- **Záložka Místa:** filtr **Dějiny místa:** **všechna**, **nehledané (n)**, **naplánované (n)**, **hotové (n)**.
+  Dějiny místa a okolí se hledají u naplánovaných míst; samy jen se zapnutými **Dějinami míst samy**.
+- **Karta osoby:** řádek **Dějiny míst osoby:** s hotovými a naplánovanými místy osoby a jejich stavem, „k z n hotové
+  nebo ve frontě“ a odkazem **n místa bez dějin ›**. Ten otevře **Místa osoby bez dějin místa**, každé
+  s **Naplánovat dějiny místa…** (potvrzení s odhadem ceny, [S4.8.4](#S4.8.4)).
+- **Ovládání:** aplikace: okno **Dějiny míst** → **Místa**; karta osoby
+- **Platí od:** aplikace 3.37.0, výzkum 1.42.0
+
+<!-- zdroj: app:23636997, 93b7fd8b src/ui/history-manage-ui.ts (places filter), src/ui/history-card-ui.ts (personPlaces) · strings.ts history.placeLine, placeLineNone…placeLineUnlocated, placesHowNote, placesFilterLabel, placesFilterAll, placesFilterNone, placesFilterPlanned, placesFilterDone, personPlaces, personPlacesMissing, personPlacesShort, personPlacesMenu, planPlaceItem, planPlaceItemHint · dirigent:spec/171 K6 -->
+
+<a id="S4.8.7"></a>
+### S4.8.7 Zařízení, archiv, neběžící nebo starší výzkum
+
+- **Hranice:**
+  - na zařízení jde skrývat, mazat, obnovovat a měnit pořadí úkolů; **Naplánovat**, **Hledání** a **Dějiny míst
+    samy** jen na počítači („Naplánovat jde jen na počítači s výzkumem.“, [S5.12](S5-phone.md#S5.12));
+  - výzkum jako archiv: „Výzkum je archiv: dějiny se v něm nehledají ani neplánují. Skrývat a mazat jde.“;
+  - výzkum bez připojeného agenta: „Plánovat jde, až bude agent připojený.“; skrývat a mazat jde;
+  - výzkum neběží: okno ukáže poslední známý stav („Stav z …“) se značkou **Výzkum vypnutý · Zapnout**
+    ([S1.11](S1-connecting-app-and-research.md#S1.11)) a jde jen skrývat; skrytí se
+    zapíše, až výzkum poběží;
+  - starší výzkum, který hromadně mazat neumí: vybrané jde skrýt, smazat po jedné události v jejím ⋯; úkoly
+    a **Hledání** se neukážou.
+- **Ovládání:** aplikace: okno **Dějiny míst**
+- **Platí od:** aplikace 3.37.0, výzkum 1.42.0
+
+<!-- zdroj: app:90781add, a90ae34d src/research-link.ts:324, :381 (history-plan, history-mode, history-places-self na zařízení false), :590 hide · strings.ts history.planOnComputer, manageArchive, planWaitAgent, pickNoBridge, pickOlder, statusAsOf, manageNoBridge, manageNoBridgeNote · src/history-manage.ts:1333 · dirigent:spec/171 K7, K8, O-B -->
+
+<a id="S4.9"></a>
+## S4.9 Úkol pro agenta
+
+Agentovi výzkumu jde z aplikace zadat úkol vlastními slovy, s materiály, kterých se týká, nebo bez nich: například
+„Zpracovat kresbu rodokmenu Horáků, osoby doplnit do stromu“. Úkol jde ve frontě dopředu, agent na něm jen
+doplňuje a po skončení je vidět, co ve stromu změnil; jeho změny jde vrátit celé. Pravidla výzkumu: [R11.8](R11-material-from-the-user.md#R11.8).
+
+- **Hranice:**
+  - **Úkol pro agenta…** (značka AI, bez terminálu) je jen u výzkumu s připojeným agentem, který úkol s pokynem umí,
+    na počítači s výzkumem a u stromu, který jde upravovat. Nemá ho Archiv Stromu, výzkum, který čeká na agenta,
+    telefon a další zařízení, režim prohlížení a strom jen ke čtení. Šířka okna nerozhoduje;
+  - když výzkum neběží, je položka v Materiálech šedá („Úkol pro agenta jde zadat, když výzkum běží.“) a ve Frontě
+    chybí;
+  - aplikace nic nespouští: úkol vezme agent při nejbližší práci na frontě;
+  - se starším výzkumem se akce neukáže.
+- **Ovládání:** aplikace: okno **Materiály** → výběr → **Úkol pro agenta…** (v úzkém okně nebo když se nevejde,
+  v ⋯ lišty výběru jako první); detail materiálu → **Úkol pro agenta…**; **Přehled výzkumu** → **Fronta** → nadpis
+  → **Úkol pro agenta…** (když se nevejde, v ⋯ **Další akce fronty**), i u prázdné fronty. Samostatné okno Přehledu
+  otevře dialog v hlavním okně. Terminál: `strom task add "<pokyn>" --instruction` ([R11.8](R11-material-from-the-user.md#R11.8)).
+- **Platí od:** aplikace 3.37.0, výzkum 1.42.0
+
+<!-- zdroj: app:ad159e8c…ca76c362, ffb56015 src/ui/agent-task-ui.ts agentTaskGate (agent, onComputer, features task.instruction, researchDeviceAllows agent-task, ne isReadOnly; bridgeUp → on, jinak offRun), agentTaskSelWhy, src/ui/materials-window.ts (lišta výběru, ⋯), detail materiálu, research-overview-ui.ts (nadpis Fronty, headMore, queueEmpty) · strings.ts agentTask.act, offRun, headMore, queueEmpty, helpVersion · CHANGELOG.cs.md 3.37.0 „Úkol pro agenta a vypnutý výzkum na první pohled“ · research:7520279b src/core/live.ts POST /tasks, features task.instruction, task.undo · dirigent:spec/173 K1.1–K1.7 -->
+
+<a id="S4.9.1"></a>
+### S4.9.1 Dialog Úkol pro agenta
+
+Dialog **Úkol pro agenta** má pod nadpisem „Obecný úkol“ nebo „N materiálů přiloženo“, pole **Pokyn pro agenta**,
+přiložené materiály a větu, kam úkol ve frontě přijde.
+
+- **Pokyn:** povinný, nejvýš 2 000 znaků; počítadlo („1 736 / 2 000“) se ukáže od 1 600 znaků. Pod polem stojí:
+  „Agent údaje jen doplní: nic nepřepíše ani nesmaže, rozdílný údaj zapíše jako alternativu nebo hypotézu s citací.
+  Pokyn nemění, co výzkum smí.“
+- **Materiály:** **Přiložené materiály · N** s náhledy; × materiál z úkolu odebere. Najednou jde přiložit nejvýš
+  100 materiálů („Najednou jde přiložit nejvýš 100 materiálů.“). Přiložit jde i materiál, jehož návrh třídění už
+  byl přijat. Nepřiloží se a dialog to řekne:
+  - soubor, který je jen ve stromu („N souborů je jen ve stromu, k úkolu se nepřiloží.“);
+  - soubor rodokmenu („Soubor rodokmenu se nepřiloží.“);
+  - skrytý soubor („N skrytých souborů se nepřiloží.“).
+
+  Z Fronty se úkol zadává bez materiálů: „Materiály jde přiložit v okně Materiály: výběr › Úkol pro agenta…“.
+  Materiál, který výzkum mezitím skryl nebo smazal, výzkum odmítne; v dialogu zešedne.
+- **Kam úkol přijde:**
+  - agent pracuje: „Úkol přijde na řadu hned po úkolu, na kterém agent pracuje.“;
+  - agent nepracuje: „Úkol bude ve frontě první.“;
+  - čekají dřív zadané pokyny: „Úkol přijde na řadu po dříve zadaném pokynu, před ostatními úkoly ve frontě.“
+    (u více pokynů s jejich počtem).
+- Dál dialog říká „Co agent otevře, odchází k poskytovateli modelu.“ a „Čerpá předplatné nebo kredit.“; druhou
+  větu ne, když výzkum třídí bez dotazu ([R11.5.3](R11-material-from-the-user.md#R11.5.3)).
+- **Zadat úkol** (také Ctrl+Enter, ⌘+Enter). Escape s napsaným pokynem se zeptá „Zahodit pokyn?“ („Napsaný pokyn se
+  neuloží.“) s **Psát dál** a **Zahodit**. Když výzkum úkol odmítne, dialog ukáže jeho větu a pokyn zůstane.
+- **Po zadání** oznámení s **Ve frontě ›**:
+  - „Úkol zadán. Přijde na řadu hned po běžícím úkolu.“;
+  - „Úkol zadán. Přijde na řadu po dříve zadaných pokynech.“;
+  - „Úkol zadán. Agent ho vezme při nejbližší práci na frontě.“, kde to jde, s **Pracovat na frontě…**
+    ([S4.2.3](#S4.2.3)).
+
+  Když úkol skončí, oznámení řekne, co přibylo („Úkol pro agenta hotov: 4 osoby, 5 vztahů, 3 údaje.“), s **Zobrazit
+  změny** ([S4.9.3](#S4.9.3)).
+- **Ovládání:** aplikace: dialog **Úkol pro agenta**
+- **Platí od:** aplikace 3.37.0, výzkum 1.42.0
+
+<!-- zdroj: app:src/ui/agent-task-ui.ts agentTaskSplit (treeOnly, treeFile, hidden), agentTaskLeftNotes, agentTaskCountText (AGENT_TASK_COUNT_FROM 1600), agentTaskWhereText (whereAfter, whereBusy, whereIdle), agentTaskRefusalText, agentTaskRefusedIds (task.material), :287 sortAsksCost, :421 toastAfter/toastBusy/toastIdle + queueWork · src/agent-task-bridge.ts AGENT_TASK_MAX_MATERIALS 100 · src/research-link.ts TASK_INSTRUCTION_MAX 2000 · strings.ts agentTask.*, materials.agentSort.privacy, cost · research:7520279b src/core/instruction.ts (2 000 znaků, 100 materiálů, task.material) · dirigent:spec/173 K1.2–K1.4 -->
+
+<a id="S4.9.2"></a>
+### S4.9.2 Úkol ve Frontě a v Materiálech
+
+- **Fronta:** úkol s pokynem má štítek **Pokyn** a v řadě **Druh úkolu** čip **Pokyny** ([S4.2.4](#S4.2.4)). Druhý
+  řádek: počet materiálů a „Zadáno v aplikaci …“ nebo „Zadáno v terminálu …“. **Celý pokyn** rozbalí text pokynu
+  s náhledy materiálů (**Méně** ho sbalí); materiál, který už ve výzkumu není: „Materiál „…“ už ve výzkumu není.“
+  Úkol vpředu má štítek „jako další“ a ⋯ úkolu jako jiné úkoly ([S4.2.2](#S4.2.2)). Štítek **Pokyn** má úkol i v **Teď**.
+- **Hotové úkoly pro agenta (N):** pod frontou úkoly s pokynem, které skončily za posledních 14 dní, se stavem
+  a **Zobrazit změny**. Stavy: čeká, běží, hotovo, čeká na vyřízení, odloženo, zrušeno, nepovedlo se, změny vráceny.
+- **Deník:** sezení úkolu s pokynem má štítek **Pokyn** a **Zobrazit změny**.
+- **Materiály:** materiál přiložený k úkolu má na náhledu a v seznamu (jako první) štítek „Úkol agenta: čeká“
+  (běží, hotovo, vráceno, odloženo, zrušeno); u více úkolů jejich počet. Detail materiálu má řádek **Úkoly pro
+  agenta**: stav a čas, pokyn s **Celý pokyn**, u čekajícího úkolu **Vyřadit z fronty**, u skončeného **Zobrazit
+  změny**, u vráceného „Změny vráceny …“.
+- **Hranice:** úkoly souboru a hotové úkoly ukazuje aplikace za 14 dní; otevřené úkoly vždy.
+- **Ovládání:** aplikace: **Přehled výzkumu** → **Fronta**, **Deník**; okno **Materiály**. Terminál:
+  `strom task list --kind instruction`, `strom task show T…`.
+- **Platí od:** aplikace 3.37.0, výzkum 1.42.0
+
+<!-- zdroj: app:src/ui/agent-task-ui.ts (listAgentTasks days 14, showQueueTask), src/agent-task-bridge.ts:53 (GET /material tasks 14 dní), :368 listAgentTasks · src/research-link.ts QUEUE_TASK_KINDS instruction · strings.ts agentTask.kind, mats, madeApp, madeTerm, whole, less, gone, doneHead, st, showChanges, tag, tagSt, tagMore, tasksRow, dropQ, undoneAt, live.taskKinds.instruction · research:7520279b GET /tasks?days=1…90, /status queue[].instruction, GET /material tasks · dirigent:spec/173 K1.5, K1.6 -->
+
+<a id="S4.9.3"></a>
+### S4.9.3 Co úkol změnil
+
+**Zobrazit změny** otevře přehled **Co úkol změnil**: „Úkol pro agenta · skončil … · N změn“ a změny po skupinách.
+
+- **Skupiny** v tomto pořadí, prázdné se neukážou: **Přidané osoby**, **Přidané vztahy**, **Doplněné údaje
+  a události**, **Alternativy**, **Prameny**, **Hypotézy**, **Místa**, **Založené úkoly**. Osoba má štítek
+  **žijící**, údaj zapsaný jako stopa štítek **stopa**. Alternativa ukáže oba údaje: „stávající: … · z materiálu: …“.
+  Po 10 řádcích skupiny **Další (n) ▸**.
+- Pod přehledem: „Změny jsou ve výzkumu, strom je převezme při příští aktualizaci.“ Úkol bez změn: „Úkol skončil bez
+  změn ve stromu.“
+- Po vrácení: „Změny vráceny …. Přehled zůstává ke čtení.“
+- **Ovládání:** aplikace: **Zobrazit změny** ve **Frontě**, v **Hotových úkolech pro agenta**, v **Deníku**,
+  v detailu materiálu a v oznámení o konci úkolu. Terminál: `strom task show T…`.
+- **Platí od:** aplikace 3.37.0, výzkum 1.42.0
+
+<!-- zdroj: app:src/ui/agent-task-ui.ts (přehled změn, more po 10), src/agent-task-bridge.ts GET /tasks/<T…>/changes · strings.ts agentTask.chTitle, chSub, groups, living, lead, alt, pending, none, undoneTop, more · research:7520279b, 4614407f src/core/taskchanges.ts (groups persons, families, facts, sources, hypotheses, conflicts, places, tasks; prázdné vynechány) · dirigent:spec/173 K1.6 -->
+
+<a id="S4.9.4"></a>
+### S4.9.4 Vrátit změny úkolu
+
+**Vrátit změny úkolu…** v přehledu změn vrátí všechno, co úkol udělal, najednou. Nejdřív ukáže náhled.
+
+- **Náhled:** „Vrátit změny úkolu?“, „Vrátí se všechny změny, které úkol udělal:“ s počty a „Před vrácením výzkum
+  uloží zálohu.“; **Vrátit změny**. Po vrácení oznámení „Změny úkolu vráceny.“
+- **Navázané změny:** když na změny úkolu od té doby něco navázalo (jiné sezení, člověk, odeslání ze stromu změnilo
+  tytéž záznamy nebo jmenuje, co úkol přidal), náhled místo počtů ukáže „Na změny úkolu navázaly další“, nejvýš
+  5 takových změn (co a kdo: „v aplikaci“, „v terminálu“, „agent“, „odesláním ze stromu“) a „a další N“, pod nimi
+  „Proto se změny teď vrátit nedají. Půjde to, až se navázané změny vrátí nebo ručně upraví (v aplikaci Strom nebo
+  v terminálu).“ **Vrátit změny** je pak vypnuté; napůl se nevrací nic. Osobu, kterou strom zná, jmenuje změna
+  jménem, jak ho strom ukazuje, ne číslem výzkumu; osoba, kterou strom nezná, zůstane číslem.
+- **Hranice:**
+  - jen skončený úkol, který ještě vrácený nebyl, a jen na počítači s výzkumem (na zařízení: „Vrátit jde na počítači
+    s výzkumem.“); když výzkum neběží, je tlačítko šedé („Vrátit změny úkolu jde, když výzkum běží.“);
+  - vrácení vrácení aplikace nenabízí; jde v terminálu `strom history back <head>` ([R11.8.2](R11-material-from-the-user.md#R11.8.2));
+  - úkol, který ještě nezačal, nic nezapsal: stačí ho vyřadit z fronty.
+- **Ovládání:** aplikace: **Co úkol změnil** → **Vrátit změny úkolu…**. Terminál: `strom task undo T…`, `--yes`.
+- **Platí od:** aplikace 3.37.0, výzkum 1.42.0
+
+<!-- zdroj: app:0d0ed82a src/ui/agent-task-ui.ts agentTaskBlockedWhat ([P…]/P… → jméno osoby, neznámá zůstane), 4810b3b7 strings.ts agentTask.uDepNote · 556d5036 helpVersion odebráno -->
+<!-- zdroj: app:src/ui/agent-task-ui.ts agentTaskUndoGate (task.undo), náhled GET /tasks/<T…>/undo, blocked[] po 5 (uDepMore), by.via app/terminal, byAgent, bySend · strings.ts agentTask.undo, undoOff, undoPhone, uTitle, uLead, uBackup, uGo, uDepTitle, byApp, byTerminal, byAgent, bySend, uDepMore, uDepNote, uRunErr, toastUndone · research:4614407f, 4c379ef6, 72ea02ae src/core/taskundo.ts (task.undo.blocked, running, done, state, inbox, unsaved; blocked[].what, by.via) · dirigent:spec/173 K1.7, V5 -->
+
+<a id="S4.9.5"></a>
+### S4.9.5 Úkol pro agenta na zařízení
+
+Na telefonu a dalším spárovaném zařízení se úkoly pro agenta jen čtou: štítky u materiálů, řádky ve **Frontě**,
+**Hotové úkoly pro agenta** a přehled **Co úkol změnil**. Zadat úkol ani vrátit jeho změny tam nejde; most to
+zařízení odmítne.
+
+- **Ovládání:** zařízení: **Fronta**, **Materiály**, **Zobrazit změny**
+- **Platí od:** aplikace 3.37.0, výzkum 1.42.0
+
+<!-- zdroj: app:src/ui/agent-task-ui.ts agentTaskReadOn (i na zařízení, ne viewMode), agentTaskGate (researchDeviceAllows agent-task), undoPhone · research:7520279b, 5ab372d2 (GET /tasks… zařízení, POST /tasks a /undo jen počítač, device.computer-only) · dirigent:spec/173 K1.7, spec 157 -->

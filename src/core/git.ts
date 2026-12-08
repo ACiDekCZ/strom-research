@@ -11,7 +11,7 @@ import type { Env } from "./paths.ts";
 import { configDir, isolated, userHome } from "./paths.ts";
 import { installation } from "./self.ts";
 import { which } from "./which.ts";
-import { noteSpawn } from "./timing.ts";
+import { noteSpawn, timed } from "./timing.ts";
 import { waitingOnGit } from "./gitwait.ts";
 import { gitRefusedWhere, gitRefusedWords, gitUnwritable, refusedCode, writeRefusal } from "./writable.ts";
 
@@ -146,7 +146,8 @@ export function runGit(cwd: string, args: string[], input?: string, extraEnv: Re
   const t0 = PROFILE ? performance.now() : 0;
   noteSpawn();
   const limit = gitLimit(args, input);
-  const r = withStdin(input, (stdin) =>
+  // a step of its own while measured: what /status waited for (core/livestatus.ts)
+  const r = timed(`git ${args[0] ?? ""}`, () => withStdin(input, (stdin) =>
     waitingOnGit(() =>
       spawnSync(gitProgram() ?? "git", args, {
         cwd,
@@ -158,7 +159,7 @@ export function runGit(cwd: string, args: string[], input?: string, extraEnv: Re
         ...(limit ? { timeout: limit.ms, killSignal: "SIGKILL" as const } : {}),
       }),
     ),
-  );
+  ));
   if (r.error) {
     const code = (r.error as NodeJS.ErrnoException).code;
     if (code === "ENOENT") throw gitMissingError();

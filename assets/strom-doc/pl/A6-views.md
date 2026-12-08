@@ -174,9 +174,24 @@ i **Koło** zostawiają kartę jak dotąd.
   z drzewem. Podgląd w ustawieniach pokazuje wymiar karty („karta 236 × 96 px”).
 - **Obsługa:** **Ustawienia** → **Karta osoby** → **Zdjęcie na karcie** (między **Szczegóły kart** a podglądem):
   **Rozmiar** **Małe** · **Średnie** · **Duże**; **Kształt** **Koło** · **Zaokrąglony kwadrat**.
-- **Obowiązuje od:** aplikacja 3.29.0; 3.30.0: inicjały w rozmiarze zdjęcia
+- **Obowiązuje od:** aplikacja 3.29.0; 3.30.0: inicjały w rozmiarze zdjęcia; 3.37.0: **Zdjęcie** i **Położenie**
+- **Od aplikacji 3.37.0:** dwie kolejne opcje; domyślne **Ze zdjęciem** i **Obok imienia** zostawiają kartę jak dotąd:
+  - **Zdjęcie**: **Ze zdjęciem** · **Bez zdjęcia**. **Bez zdjęcia** usuwa zdjęcie i inicjały z karty **Normalne**,
+    **Szczegółowe**, **Metrykalne** i **Własne**; karta jest jak bez awatara, a znaczniki stoją jako kropka w rogu
+    karty, jak przy karcie **Kompaktowe**. Rozmiar, kształt i położenie są wyłączone, ale się zachowują. Zdanie pod
+    opcją: „Karty bez zdjęcia i inicjałów. Dotyczy drzewa, jego wydruku, eksportu obrazu i plakatu na tym
+    urządzeniu.” Edytor kadrowania portretu mówi wtedy „Karty w drzewie nie pokazują zdjęcia (Ustawienia → Karta
+    osoby).”;
+  - **Położenie**: **Obok imienia** · **Nad imieniem**. **Nad imieniem** umieszcza zdjęcie pośrodku nad imieniem:
+    karta **Normalne** jest węższa, 150 px, i wysoka na 106, 120 lub 152 px według rozmiaru zdjęcia (imię na więcej
+    niż dwa wiersze kartę wydłuża); **Szczegółowe**, **Metrykalne** i **Własne** mają w nagłówku zdjęcie, pod nim
+    imię;
+  - obie opcje obowiązują także w wydruku drzewa, eksporcie obrazu, plakacie i w zapisanym HTML drzewa
+    ([A7.7](A7-book-pages-and-export.md#A7.7)); zapisane drzewo bierze je tylko do czasu, aż czytający wybierze
+    własne. Zapisany wybór ze starszej wersji czyta się jako **Ze zdjęciem** i **Obok imienia**.
 
 <!-- zdroj: app:28480ea1 src/types.ts NORMAL_PHOTO_BOX (188×64/34, 200×64/48, 236×96/80), src/settings.ts (zařízení, výchozí small + circle), src/ui/card-fields-ui.ts, src/renderer.ts · b71d561a src/card-width.ts cardAvatarSize (30/44/72), výška Vlastní 70/98 + 17 na řádek · strings.ts cardDensity.photoTitle, photoSize, photoSmall, photoMedium, photoLarge, photoShape, photoCircle, photoRounded, photoCompact, size · CHANGELOG.cs.md 3.29.0 „Fotka na kartě“ · dirigent:test/vysledek-1115-app-096-fotka.md · spec 096 P1 · export: app:64ae50ca src/export-image.ts, src/renderer.ts (poster, PDF po listech; výchozí small + circle bajt po bajtu jako dřív), strings.ts cardDensity.photoScope · spec 096 P2 · 3.30.0: app:0bed2a88 src/types.ts NORMAL_PHOTO_BOX (avatar = fotka i iniciály), src/renderer.ts viewHasAvatar (dřív viewHasPhoto), src/card-width.ts normalCardTextWidth (126 px u každého avataru), avatarInitialsSize (avatar × 0,36: 17/29, 16/26), src/export-image.ts getPosterCardPhoto (každá karta s avatarem), strings.ts cardDensity.photoScope · e2e/card-photo.spec.ts, poster-card-photo.spec.ts · CHANGELOG.cs.md 3.30.0 „Fotka na kartě“ · spec 103 K2.1–K2.3 · dirigent:test/vysledek-1116-app-103-tabulka.md -->
+<!-- zdroj 3.37.0: app:9e6b9e74 src/layout-config.ts NORMAL_PHOTO_ABOVE_BOX (150 × 106/120/152), NORMAL_PHOTO_ABOVE_PAD · src/settings.ts (show, place; starší volba = s fotkou, vedle jména) · src/ui/card-fields-ui.ts · src/export-image.ts · src/ui/portrait-editor.ts:174 notOnCard · strings.ts cardDensity.photoShow, photoOn, photoOff, photoPlace, photoBeside, photoAbove, photoNone, portrait notOnCard · CHANGELOG.cs.md 3.37.0 „Rodiče na místě a fotka na kartě“ · dirigent:spec/176 K2.1–K2.3 -->
 
 <a id="A6.1.5"></a>
 ### A6.1.5 Oznaczenie linii
@@ -335,6 +350,27 @@ Bez ręcznej kolejności obowiązuje kolejność według dat ([A6.4](#A6.4), **O
 
 <!-- zdroj 3.36.0: app:6e910fd8 src/card-fields.ts cardMarriage (isPrimary, jinak unionsInOrder[0]) · app:f08db634 src/lineage.ts (unionsInOrder, sortByBirth přes inBirthOrder), src/book-blocks.ts, src/family-pages-html.ts, src/person-page.ts (partnersInMarriageOrder) · app:57e4ae9d src/csv-export.ts, src/gift-guide.ts (marriagesLatestFirst), src/gift-preview-model.ts, src/picker-distinguish.ts (marriagesLatestFirst), src/ui/person-read-ui.ts, src/ui/relationships-panel.ts · app:1de1446d src/csv-export.ts (pořadí nechráněného stromu) · dirigent:spec/166 C12–C17, N2–N6 -->
 <!-- zdroj: app:35ac39dd src/marriage-order.ts marriageOrder (manual: pořadí partnerships, jinak compareMarriages; standIns omit|last), marriagesInOrder, marriageOrderIndex, inMarriageOrder, marriagesLatestFirst, marriageOrderClash (jen ruční, klíč A > klíč B, bez data nikdy), marriageClashDetail, tidyMarriageOrderMark · src/data.ts setMarriageOrder, clearMarriageOrder (Zpět undo.marriageOrder, auditLog.updatedPerson 'Pořadí sňatků'; false jen ke čtení / zamčená osoba; Podle dat ponechá partnerships) · merge: ponechaná osoba drží pořadí, odebrané za ní, manual nepřebírá · extractSubtree (dárek, export části) · src/ui/relationships-panel.ts, src/ui/marriage-order-ui.ts (unionOrdinal, ↑ ↓ jen bez zámku a jen ke čtení, stateAuto/stateManual, byDates, clash s neuloženými daty, added, position) · src/person-page.ts personPage.marriageOrderLink (links==='app', editovatelná osoba, 2+ svazky), dialog dialogTitle (telefon list 44 px, 560 px), clashPage jen v okně · src/book-blocks.ts, src/family-pages-html.ts marriageOrder (do 3.32.0 podle roku), src/fan-chart.ts familiesOf · src/types.ts Person.marriageOrderManual, migrateData v28 · strings.ts marriageOrder.*, undo.marriageOrder · CHANGELOG.cs.md 3.33.0 „Pořadí sňatků“ · dirigent:spec/152 -->
+
+<a id="A6.1.8"></a>
+### A6.1.8 Rodzice na miejscu, gdy przodkowie są spokrewnieni przez kilka linii
+
+Gdy do osoby w centrum prowadzą syn i córka tych samych przodków (przodkowie są spokrewnieni przez kilka linii), widok
+Rodzina rysuje drugą linię jako potomków. Osoba wżeniona w tę linię stała wtedy bez rodziców, choć należą do widoku;
+pokazywało ich dopiero ustawienie jej w centrum. Od aplikacji 3.37.0 pokazuje ich zakładka „▸ rodzice” wprost na
+miejscu.
+
+- Karta takiej osoby ma zakładkę „▸ rodzice” jak przodek na krawędzi głębokości **Przodkowie** ([A6.1.3](#A6.1.3)).
+  Kliknięcie pokazuje nad kartą jej rodziców z ich rodziną i przodkami; drugie kliknięcie znów ich ukrywa.
+- Dymek zakładki wymienia rodziców, mówi, dlaczego ich brakuje („Tu nienarysowani: rodziny są spokrewnione przez kilka
+  linii.”), i proponuje jako drugą możliwość **Ustaw w centrum: …** („Nowy środek drzewa ze wszystkimi gałęziami.”).
+- **Granice:** osoba w centrum, głębokość i pozostałe karty zostają; dane ani zapisane widoki się nie zmieniają.
+  Pokazani rodzice obowiązują jak inne rodziny pokazane na miejscu: anuluje ich nowa osoba w centrum, inny widok lub
+  drzewo.
+- **Obsługa:** aplikacja, widok Rodzina: zakładka „▸ rodzice” na karcie osoby; w dymku **Ustaw w centrum: …**.
+- **Obowiązuje od:** aplikacja 3.37.0
+
+<!-- zdroj: app:4d52c0eb src/layout/pipeline/4-measure.ts parentsWithoutBlock, src/layout/pipeline/index.ts extraDepthFor, types.ts LayoutResult.parentsNotBuilt · src/renderer.ts depthEdge (ancestorDepthEdge + parentsNotBuilt), parentsTab bublina (parentsOtherLine, nestedFocusHtml) · strings.ts focus.parentsOtherLine, nestedFocusRow, nestedFocusHint · e2e/parents-tab.spec.ts · test/implex-inlaws.json · CHANGELOG.cs.md 3.37.0 „Rodiče na místě a fotka na kartě“ · dirigent:spec/176 K1.1–K1.3, tiket K068 (a) -->
+
 <a id="A6.2"></a>
 ## A6.2 Widok Potomkowie
 
@@ -376,6 +412,10 @@ Oś czasu pokazuje osoby widoku jako paski życia na osi lat.
 - **Od aplikacji 3.36.0:** osobę żyjącą (pasek do dziś) określa ta sama reguła co w wynikach
   ([S11.1](S11-protecting-living-people.md#S11.1)); ta sama reguła daje znak † na kartach ([A6.1](#A6.1)). Sekcja
   **Historia za życia** w szczegółach osoby ma tylko historię osoby ([A6.3.4](#A6.3.4), [A6.3.8](#A6.3.8)).
+- **Od aplikacji 3.37.0:** kolumna imion i nazwisk jest tak szeroka, jak potrzebują imiona i nazwiska; długie imię
+  i nazwisko najpierw się skraca (tytuły, imiona), potem przechodzi na dwa wiersze, a nazwisko nie zostaje ucięte. Na
+  ekranie dotykowym przytrzymany palec pokazuje całe imię i nazwisko. Plakat i druk także mają kolumnę według imion
+  i nazwisk ([A6.3.9](#A6.3.9)).
 - **Od aplikacji 3.30.0:** przy włączonym **Oznaczeniu linii** ([A6.1.5](#A6.1.5)) przed imieniem osoby stoi znak
   linii w wybranym kształcie (osoba w obu liniach dwa znaki, przy rodzicach tej samej płci 1 i 2); najechanie na znak
   podaje linię słowami. Pasek życia ma nadal kolor płci i nie jest podbarwiany. Plakat osi czasu rysuje znak tak samo.
@@ -640,7 +680,10 @@ syn Josef Horák”, „Zmarła córka Marie Horáková (2 lata)”, „Ślub �
   o krewnym „Związała się córka Marie Horáková”. Jego koniec to rozstanie.
 - **Obsługa:** bez ustawień; obowiązuje w języku aplikacji.
 - **Obowiązuje od:** aplikacja 3.36.0
+- **Od aplikacji 3.37.0:** wiek krewnego przy zgonie z niepewną datą to „(ok. 28)”, jak na stronach rodu; gdy daty
+  wieku nie dają („>1880”), żaden.
 
+<!-- zdroj 3.37.0: app:c4756970 src/chronology-kin.ts (ageReached, card.ageAbout místo ageBetween) -->
 <!-- zdroj: app:bec70eaa, 043aa3cf, d5146892 src/chronology-kin.ts kinWordFor (dítě, rodič, partnerTerm: married/divorced → manžel/manželka, jinak partner; ostatní findRelationship), familyRelTerm, twinNames, afterName (kinTwin, kinAge, shielded bez roku a věku), kinPointHtml, kinCoupleEventHtml, kinNamesHtml (vztah jen u příbuzných), fillKin (span.ev-rel, nezlomitelná mezera) · strings.ts personModal.kinBorn, kinDied, kinDiedBuried, kinBuried, kinMarried, kinDivorced, kinParted, kinAge, kinTwin, lifelineMarried, sectionLifeline · CHANGELOG.cs.md 3.36.0 „Vztah v chronologii“ · app:640827fa · dirigent:spec/164 §12, K1.7 -->
 <!-- zdroj: app:82793dbc src/chronology-kin.ts:236 (unmarried → kinPartnered), :241 (lifelinePartnership, lifelinePartnershipUnknown) · strings.ts personModal.kinPartnered, lifelinePartnership, lifelinePartnershipUnknown · dirigent:spec/166 D2 -->
 
@@ -696,6 +739,53 @@ osoby, w księdze, na stronach rodu i w prezencie.
 - **Obowiązuje od:** aplikacja 3.36.0
 
 <!-- zdroj: app:b7150631, b37cbd6a, 236607e3, 3b9f2791, d45046d1, 1a84d85b (ověřeno na cc8fc500) · src/history.ts residencePoints (RESIDENCE_KINDS, první křest za narození), LIVED_MARGIN 5, PRESENT_YEARS 30, HISTORY_EARLIEST_YEAR 1600, lifeEndYear, livedSpan, placesInYear, personLived (kraj ze všech míst v letech vazby), livedYearOf (jen v lo–hi), parentResidences (jen rodiče, každý do konce svého života), lifeBounds (lo = narození ?? první údaj), computePersonHistory (každá událost jednou), computeTimelineHistory, computeTimelineDetailHistory · src/events.ts:146 NOT_RESIDENCE_EVENT_TYPES · src/person-page.ts:772 (parents jen mimo chráněnou žijící), historyNoPlace · src/book-blocks.ts:629 historyMax 3 / 6 · src/ui/history-card-ui.ts:323 · src/ui/timeline-detail-ui.ts:631–634 · src/rod-timeline.ts buildRodTimeline (členové a manželé, bez rodičů, chráněná osoba se nepočítá) · strings.ts history.byParents, byParentsNote, stateNoPlace, timeline.detail.secHist, eventTypes.* · CHANGELOG.cs.md 3.36.0 „Dějiny za života“ · dirigent:spec/166 K2.6, N8, N9, D7 -->
+
+<a id="A6.3.9"></a>
+### A6.3.9 Kolumna imion i nazwisk
+
+Kolumna imion i nazwisk na lewo od osi jest tak szeroka, jak potrzebują imiona i nazwiska. Aplikacja mierzy je przed
+każdym rysowaniem w czcionce osi; gdy czcionka dopiero się wczytuje, po jej wczytaniu oblicza kolumnę ponownie. Do
+aplikacji 3.37.0 kolumna miała stałą szerokość (160 px, na telefonie 96 px), a długie imiona i nazwiska ucinała.
+
+- **Układ:** wszystkie wiersze mają w jednym rysowaniu tę samą wysokość.
+  - na komputerze imię i nazwisko oraz lata stoją w jednym wierszu, lata jako kolumna po prawej, gdy tak zmieszczą się
+    w całości wszystkie imiona i nazwiska;
+  - w przeciwnym razie każde imię i nazwisko ma swój wiersz, a pod nim małym pismem lata. Na telefonie lata są pod
+    imieniem i nazwiskiem zawsze; przy rodzinie osoby na osi stoi tam zamiast lat relacja i wspólny czas
+    ([A6.3.6](#A6.3.6));
+  - lata: „1705–1760”, osoba żyjąca „1950–”, nieznany koniec „1705–?”, bez roku urodzenia „† 1709”.
+- **Szerokość kolumny:** na komputerze od 160 px do ćwierci szerokości osi, przy czym ta górna granica wynosi zawsze
+  od 220 do 300 px; na telefonie od 96 px do jednej trzeciej szerokości osi; w druku od 160 do 300 px. Szczegóły osoby zabierają
+  swój panel przed pomiarem.
+- **Skracanie:** imię i nazwisko, które nie mieści się w kolumnie, skraca się w tej kolejności:
+  1. bez tytułów;
+  2. pierwsze imię w całości, kolejne jako inicjały („Josef V. Horák”);
+  3. wszystkie imiona jako inicjały („J. V. Horák”);
+  4. dwa wiersze: imiona nad nazwiskiem, potem pierwsze imię z inicjałami nad nazwiskiem, potem nazwisko złamane po
+     łączniku („Horáková-” / „Vlková”), na koniec inicjały nad nazwiskiem.
+
+  Nazwisko się nie skraca i łamie się tylko po łączniku. Wielokropek „…” pojawia się tylko tam, gdzie nie mieści się
+  żadna forma. Dwa wiersze imię i nazwisko dostaje tylko wtedy, gdy nie mieści się w jednym wierszu nawet skrócone;
+  wiersze całej osi są wtedy wyższe.
+- **To samo skrócenie:** dwie osoby, których imiona i nazwiska skróciłyby się do tej samej formy, zachowują imiona
+  w całości (w jednym wierszu albo nad nazwiskiem).
+- **Notka pod imieniem i nazwiskiem:** relacja i wspólny czas na telefonie nie poszerzają kolumny; co się nie mieści,
+  kończy się wielokropkiem. Lata pod imieniem i nazwiskiem kolumnę poszerzają.
+- **Otwarty wiersz:** w szczegółach na osi ([A6.3.4](#A6.3.4)) imię i nazwisko jest całe, zawinięte w kolumnie,
+  a wiersz jest tak wysoki, jak tego imię i nazwisko potrzebuje.
+- **Przytrzymanie palca:** na ekranie dotykowym palec przytrzymany pół sekundy na imieniu i nazwisku lub na pasku
+  pokazuje kartkę z całym imieniem i nazwiskiem, jak najechanie myszą. Ruch palca o więcej niż 10 px albo drugi palec
+  (szczypanie) anuluje przytrzymanie. Podniesienie palca ukrywa kartkę i nie otwiera szczegółów; krótkie stuknięcie
+  otwiera szczegóły jak wcześniej.
+- **Plakat:** kolumna imion i nazwisk ma szerokość najdłuższego pełnego imienia i nazwiska z latami i znakiem linii,
+  od 190 do 360 px; lata stoją jako kolumna po prawej. Wielokropek pojawia się dopiero powyżej 360 px. PDF w arkuszach
+  ma tę samą kolumnę co obraz.
+- **Druk** (druk przeglądarki, Ctrl+P): cała oś bez szczegółów, kolumna skraca się tak samo jak na ekranie.
+- **Obsługa:** aplikacja: widok **Oś czasu**; na ekranie dotykowym przytrzymanie palca na imieniu i nazwisku;
+  **Eksport plakatu**.
+- **Obowiązuje od:** aplikacja 3.37.0
+
+<!-- zdroj: app:e28aa5cb, fd34000e, 9acab771 src/timeline-names.ts timelineLabelBounds (print 160–300, narrow 96–w/3, jinak 160–min(300, max(220, w/4))), labelYears, nameVariants, twoLineVariants, surnameBreaks, planTimelineLabels (line/under/two, rowH 30/28, 44/40, stejný tvar → celé křestní jméno, ellipsize jen když nic nesedí, poznámka spec 164 sloupec nerozšiřuje), posterLabelW (190–360) · src/renderer.ts timelineNameMeasure, timelineFontsPending, beforeprint timelinePrinting · src/timeline-chart.ts timelineRowSub, plakát labelYears vpravo · src/ui/export-image-ui.ts timelinePosterGeometry(model, meta, branches) · src/ui/timeline-detail-ui.ts wireTimelineHold (HOLD_MS 500, HOLD_MOVE_PX 10, druhý prst, swallow click), timelineOpenRow labelW · v3.36.0 renderer LABEL_W 96/160 · CHANGELOG.cs.md 3.37.0 -->
 
 <a id="A6.4"></a>
 ## A6.4 Wachlarz
@@ -936,12 +1026,17 @@ Wysyła tylko nazwę miejsca tak, jak jest zapisana w drzewie, i tylko za zgodą
 badanie ([R4](R4-places.md)).
 
 - **Granice:**
-  - przed pierwszym wyszukiwaniem aplikacja pyta (**Odszukać współrzędne online?**). Wychodzą tylko nazwy miejsc,
-    żadne imiona, daty ani relacje. Najwyżej jedno zapytanie mniej więcej na sekundę;
+  - mapa szuka tylko na polecenie człowieka: przyciskiem **Znajdź N miejsc na mapie** na pasku stanu
+    ([A6.5.2](#A6.5.2)), **Spróbować ponownie** po błędzie albo przy jednym miejscu w oknie **Miejsca** i w menu
+    miejsca ([A6.5.10](#A6.5.10), [A6.5.12](#A6.5.12)). Otwarcie mapy ani okna **Miejsca** samo niczego nie szuka;
+  - przed pierwszym wyszukiwaniem aplikacja pyta (**Znaleźć miejsca na mapie online?**, przycisk **Znajdź na mapie**;
+    do aplikacji 3.37.0 **Odszukać współrzędne online?**). Wychodzą tylko nazwy miejsc, żadne imiona, daty ani relacje.
+    Najwyżej jedno zapytanie mniej więcej na sekundę;
   - współrzędne zapisują się w drzewie: każde miejsce wyszukuje się raz, a mapa działa potem także bez połączenia;
   - automatyczne wyszukiwanie bierze **pierwszy wynik** usługi dla zapisanej nazwy. Do aplikacji 3.23.0 nie
     rozróżniało przy tym miejscowości o tej samej nazwie: miejsce mogło więc trafić do miejscowości o tej samej nazwie
-    gdzie indziej. Położenie, które do drzewa nie pasuje, oznacza **Do sprawdzenia** ([R4.4.1](R4-places.md#R4.4.1));
+    gdzie indziej. Położenie, które do drzewa nie pasuje, oznacza **Podejrzane położenie** (do aplikacji 3.37.0
+    **Do sprawdzenia**, [R4.4.1](R4-places.md#R4.4.1));
   - tylko miejsce z numerem domu, którego usługa nie znalazła, wyszukuje się według miejscowości. Spośród miejscowości
     o tej nazwie wybiera się tę najbliższą innym miejscom drzewa („Miejscowość o tej nazwie występuje kilka razy;
     wybrano tę najbliższą innym miejscom drzewa.”); przy miejscu stoi **Położenie według miejscowości**;
@@ -966,7 +1061,17 @@ badanie ([R4](R4-places.md)).
 - **Obowiązuje od:** aplikacja 1.10.0; **Złe miejsce? Popraw** 1.10.1; **Wyczyść osierocone miejsca** 2.1.0; położenie
   według miejscowości 3.21.0; najbliższa miejscowość o tej samej nazwie przy każdym miejscu i liczba miejscowości
   w kontroli 3.24.0
+- **Od aplikacji 3.37.0:**
+  - położenie, które mapa znalazła sama, drzewo zapisuje ze źródłem **Mapa (OpenStreetMap)**, a mapa rysuje je
+    punktem konturowym, dopóki nikt go nie potwierdzi ([A6.5.9](#A6.5.9)). Do środka drzewa liczą się także położenia
+    **Wybrano z mapy**;
+  - miejsca, których mapa nie znalazła, drzewo zapamiętuje jako **Mapa nie znalazła** ([A6.5.11](#A6.5.11));
+  - po wyszukiwaniu komunikat mówi, ile miejsc mapa znalazła, ile spośród kilku miejscowości o tej samej nazwie i ilu
+    nie znalazła („Mapa znalazła 12 miejsc, 2 z nich spośród kilku miejscowości o tej samej nazwie. Nie znalazła:
+    3 miejsca.”). Gdy mapa czegoś nie znalazła albo wybierała spośród kilku miejscowości, proponuje **Sprawdź ›**:
+    otwiera okno **Miejsca** z chipem **Do decyzji**. W przeciwnym razie proponuje **Miejsca**.
 
+<!-- zdroj 3.37.0: app:721227fd, a53a05b6, 9bf77959 (ověřeno na 9acab771) src/ui/map-ui.ts startGeocoding (jen mapBarAction('geocode') a busy.retry), confirmGeocoding (consentTitle, consentConfirm, consentBody podle výzkumu), stampedGeo 'map', markPlacesMissed, geocodeDone (multi), geocodeCheck → filter decide · src/geocode.ts isPersonsGeo (hand, pick, keptAt) · src/ui/places-identify-ui.ts run · strings.ts map.consentTitle, consentConfirm, geocodeDone, geocodeCheck -->
 <!-- zdroj: app:src/geocode.ts hlavička, REQUEST_INTERVAL_MS=1100, geocodePlace (limit 1, parseGeocodeResponse první výsledek), geocodeTown/pickTownHit nearestTo (od v3.21.0), geocodePlaces townFallback · app:src/strings.ts map.consentTitle, consentBody, settingLabel, wrongSpot (v1.10.1), searchLabel, attachOnly, useForOthers, cleanOrphans (v2.1.0), nearestTown, byTown, doneWithMisses · FB podnět 2026-11-04 (stejnojmenná obec) · od 3.24.0: geocode.ts treeCenter (medián, PERSONS_CENTER_MIN=3), sameNamedTowns, pickPlaceHit (townChoices), buildGeocodeUrl limit · place-check.ts multi count · strings.ts checkMulti(n) · merge-executor test (ruční poloha zůstane) · commit 046967d -->
 
 <a id="A6.5.2"></a>
@@ -976,25 +1081,38 @@ Przy drzewie z badaniem pasek stanu mapy oferuje miejsca bez położenia do odsz
 ([R4.4](R4-places.md#R4.4)). Przycisk otwiera okno **Miejsca** z podglądem; do kolejki badania miejsca trafiają
 dopiero po **Dodaj do kolejki**.
 
+- **Pasek stanu:**
+  - dopóki mapa nie szukała wszystkich miejsc bez położenia w zakresie: „N miejsc na mapie, K bez położenia.”,
+    **⌖ Znajdź K miejsc na mapie**, przy drzewie z badaniem **Ustal w badaniu** i **Miejsca**. Pod przyciskami cichy
+    wiersz „Mapa szuka od razu i za darmo, badanie przy swoim uruchomieniu.”;
+  - gdy mapa już szukała wszystkich miejsc bez położenia ([A6.5.11](#A6.5.11)): „N miejsc na mapie · mapa nie
+    znalazła K”, przy drzewie z badaniem **Ustal w badaniu (n)** i „? N do potwierdzenia ›” (otwiera **Czeka**
+    w panelu badania), potem **Miejsca**. **Znajdź … na mapie** już tam nie ma;
+  - **Miejsca** jest na pasku zawsze, także gdy wszystko jest na mapie.
 - **Granice:**
-  - przed wyszukaniem na mapie jest na pasku obok wyszukiwania mapy **W badaniu**. Po wyszukaniu, gdy mapa części
-    miejsc nie znalazła, pasek pokazuje „N miejsc na mapie · mapa nie znalazła K” i **Odszukaj w badaniu (K)**,
-    ewentualnie „N do potwierdzenia ›” (otwiera **Czeka** w panelu badania);
-  - przycisk jest tylko przy drzewie z badaniem i tylko wtedy, gdy jest co odszukać: miejsce bez położenia albo
-    nieustalone, którego jeszcze nie ma w kolejce, nad którym się nie pracuje i które nie czeka na odpowiedź;
+  - **Ustal w badaniu** jest tylko przy drzewie z badaniem na komputerze, na którym badanie działa, i tylko wtedy, gdy
+    jest co ustalić: miejsce bez położenia (**Jeszcze nie szukano**, **Mapa nie znalazła**) albo **Badanie nie
+    ustaliło**, którego jeszcze nie ma w kolejce, nad którym się nie pracuje i które nie czeka na odpowiedź;
   - okno **Miejsca** pokazuje podgląd „Odszukaj w badaniu N miejsc poza mapą”. Przed **Dodaj do kolejki N miejsc**
     nic nie trafia do kolejki i żadne miejsce nie trafia tam dwa razy;
-  - gdy badanie działa na innym komputerze albo na telefonie, aplikacja zamiast okna mówi, gdzie odszukanie działa:
-    „Odszukać i sprawdzić można w badaniu na komputerze, na którym jest uruchomione. Stan miejsc przenosi się tutaj
-    razem z drzewem.”, na telefonie „Odszukać i sprawdzić można na komputerze z badaniem. Na pytania o miejsca można
-    odpowiedzieć także tutaj, w zakładce Czeka.” Starsze badanie: „Ta wersja badania jeszcze nie wyszukuje miejsc.”;
+  - na innym komputerze i na telefonie przycisku nie ma, a cichy wiersz mówi „Badanie ustala miejsca na komputerze, na
+    którym działa.”; w oknie bez otwartego okna głównego „Działania badania idą przez okno główne aplikacji; okno
+    główne nie jest teraz otwarte.”; przy starszym badaniu „Ta wersja badania jeszcze nie ustala miejsc; stan miejsc
+    z badania jest widoczny.”;
   - przy śledzeniu badania na mapie ([S4.1.3](S4-research-from-the-app.md#S4.1.3)) wiersz „… – bez położenia na
-    mapie” oferuje **Odszukaj w badaniu**: dodaje to jedno miejsce do kolejki od razu, bez podglądu; dodanie można
-    cofnąć w komunikacie.
-- **Obsługa:** aplikacja: mapa → pasek stanu → **W badaniu**, po wyszukaniu na mapie **Odszukaj w badaniu (K)** →
+    mapie” oferuje **Otwórz w Miejscach**, a na komputerze z badaniem **Ustal w badaniu**: dodaje to jedno miejsce do
+    kolejki od razu, bez podglądu; dodanie można cofnąć w komunikacie. Gdzie indziej jest pod wierszami ten sam cichy
+    wiersz co na pasku.
+- **Obsługa:** aplikacja: mapa → pasek stanu → **Ustal w badaniu**, po wyszukaniu na mapie **Ustal w badaniu (n)** →
   okno **Miejsca** → **Dodaj do kolejki N miejsc**.
 - **Obowiązuje od:** aplikacja 3.25.0
+- **Od aplikacji 3.37.0:** przycisk **W badaniu** nazywa się **Ustal w badaniu**, a wyszukiwanie mapą **Znajdź
+  K miejsc na mapie**; pasek ma cichy wiersz. Stan po wyszukiwaniu zostaje także po ponownym otwarciu drzewa, bo
+  drzewo pamięta, czego mapa nie znalazła. Na innym komputerze i na telefonie zamiast okna z wyjaśnieniem mówi to samo
+  cichy wiersz. Przy śledzeniu wiersz miejsca bez położenia proponuje **Otwórz w Miejscach** zamiast **Wyszukać
+  położenie**.
 
+<!-- zdroj 3.37.0: app:9bf77959, 43f85293 (ověřeno na 9acab771) src/place-actions.ts mapBarState (after = missingTried >= missing) · src/ui/map-ui.ts renderMapStatus (look jen stepAccess ok, stavy none/missed/undet; confirm jen po hledání; barSub, mapBarAwayLine), map-follow-ui.ts (map.locate, mapFollowAwayHtml) · strings.ts map.lookUp, missing, barSub, barSubAway, places.onMap.notFound, lookResearch, lookResearchShort, confirm; places.dialog.mainClosed, steps.old; map.locate (v3.36.0 „Dohledat polohu“) -->
 <!-- zdroj: app:src/ui/map-ui.ts (stavový pruh, lookResearch, lookable), src/ui/place-actions.ts, src/ui/places-research-ui.ts (bulkLook, bulkLookHead, bulkLookGo, nic dvakrát), src/ui/map-follow-ui.ts (noCoords + places.research.look, Undo) · strings.ts map.onMap.notFound, lookResearch, lookResearchShort, lookResearchTitle, confirm; places.dialog.elsewhere, phoneLine, oldResearch · CHANGELOG.cs.md 3.25.0 · commit 2246ca28 · spec 058 -->
 
 <a id="A6.5.3"></a>
@@ -1212,6 +1330,193 @@ Miejsce bez współrzędnych liczy się jako miejsce.
 - **Obowiązuje od:** aplikacja 3.31.0
 
 <!-- zdroj: app:src/places.ts personHasMapPlace (narození, úmrtí, události osoby, svazek start/end/události; místo bez souřadnic se počítá) · src/ui/map-ui.ts renderMapStatus (map-status-unplaced, ne při geocodingu, chybě, offline) · src/ui/map-scope-ui.ts (Tabulka v rozsahu výběru s filter noPlace) · src/ui/table-view/table-ui.ts openTableForSelection · src/ui/table-view/table-filter.ts CHIP_ORDER noPlace · strings.ts map.selUnplaced, selUnplacedLink, table.chip.noPlace, chipNoPlaceTitle · app:2a578474, 39020cf1 · ZADANI_DEV_vyber-osob §5 · spec 120 K1.4 -->
+
+<a id="A6.5.9"></a>
+### A6.5.9 Źródło położenia
+
+Każde położenie na mapie niesie informację, kto je wybrał. Według źródła aplikacja mówi, jak pewne jest położenie,
+i rysuje punkt pełny albo tylko konturowy.
+
+| Źródło (znak) | Kto wybrał położenie | Zdanie w **Dlaczego tutaj** |
+|---|---|---|
+| ◆ **Ustalone przez badanie {data}** | badanie z aktów ([R4.1](R4-places.md#R4.1)) | uzasadnienie badania |
+| ◆ **Rozstrzygnięto w badaniu {data}** | człowiek w odpowiedzi na pytanie badania ([R4.5](R4-places.md#R4.5)) | „Rozstrzygnął człowiek w badaniu; badanie go nie zmieni.” |
+| ✛ **Umieszczono ręcznie** | człowiek pod krzyżykiem na mapie | „Umieszczono na mapie {data}. Nic nie nadpisze położenia ustawionego ręcznie.” |
+| ⌖ **Wybrano z mapy** | człowiek z wyników wyszukiwania mapy | „Wybrano z wyników mapy {data}.” |
+| ⌖ **Mapa (OpenStreetMap)** | mapa sama według nazwy ([A6.5.1](#A6.5.1)) | „Mapa wybrała je sama według nazwy; nikt nie potwierdził.” |
+| ⇄ **Przejęto z innego źródła** | badanie przejęło położenie z innego źródła | – |
+| **Źródło położenia nieznane** (bez znaku) | nie jest zapisane, na przykład przy położeniu z wcześniejszej wersji aplikacji | „Starsze położenie: nie wiadomo, kto je wybrał; nikt nie potwierdził.” |
+
+- **Punkt pełny i konturowy:** położenie od badania albo od człowieka mapa rysuje jako punkt pełny. Położenie, które
+  wybrała sama mapa, i położenie bez źródła, którego nikt nie potwierdził, rysuje jako punkt konturowy, także
+  w **Migracji w czasie**. **Zachowaj** przy podejrzanym położeniu ([R4.4.1](R4-places.md#R4.4.1)) je potwierdza:
+  punkt jest pełny, a **Dlaczego tutaj** mówi „Pozostawione przez człowieka po sprawdzeniu.” Gdy położenie się
+  zmieni, potwierdzenie przestaje obowiązywać.
+- **Legenda** **Punkty na mapie** na pasku stanu: punkt pełny „potwierdzone położenie”, konturowy „wybrała sama
+  mapa”, punkt z **!** „podejrzane”. Pokazuje się tylko wtedy, gdy mapa pokazuje oba rodzaje punktów albo podejrzane
+  położenie.
+- **Dymek miejsca** na mapie ma plakietkę stanu i źródła, a przy każdym położeniu **Dlaczego tutaj ›**: kto wybrał
+  położenie i zdanie o pewności, przy położeniu od badania jego uzasadnienie. Przy podejrzanym położeniu jest powód
+  („Podejrzane położenie: …”) oraz **Zachowaj**, **Zmień położenie** i **Sprawdź w badaniu**. Na telefonie i na innym
+  komputerze niż ten, na którym działa badanie, zamiast ostatniego przycisku stoi „Sprawdzenie w badaniu działa na
+  komputerze z badaniem.”
+- **Granice:**
+  - źródło zapisuje się w drzewie razem z położeniem: mapa zapisuje **Mapa (OpenStreetMap)**, wybór z wyników
+    **Wybrano z mapy**, umieszczenie pod krzyżykiem **Umieszczono ręcznie**; źródło położenia od badania przychodzi
+    z jego zapisem;
+  - **Sprawdź w badaniu** nie jest proponowane przy położeniu od człowieka (**Umieszczono ręcznie**, **Wybrano
+    z mapy**, **Rozstrzygnięto w badaniu**);
+  - badanie dostaje tylko współrzędne, źródła położenia nie ([R4.3](R4-places.md#R4.3)).
+- **Obsługa:** aplikacja: mapa → punkt → **Dlaczego tutaj ›**, **Zachowaj**, **Zmień położenie**, **Sprawdź
+  w badaniu**; okno **Miejsca** → **Dlaczego tutaj** ([A6.5.10](#A6.5.10)); szczegóły osoby → znak źródła
+  ([A6.5.12](#A6.5.12)).
+- **Obowiązuje od:** aplikacja 3.37.0 (do aplikacji 3.37.0 **Dlaczego tutaj** było tylko przy położeniu od badania,
+  a wszystkie punkty były pełne)
+
+<!-- zdroj: app:721227fd, 0f9f5c38, 1f5c4013, a53a05b6, f987f2bb, abf369d6 (ověřeno na 9acab771) src/place-identity.ts PlaceOrigin, isPersonOrigin, isConfirmedLocation (map/unknown jen s keptAt = hash polohy), placeSureText, ORIGIN glyfy · src/types.ts PlaceGeo.origin · src/places-bridge.ts originOfBy (research/person→decided/adopted→other) · src/ui/map-ui.ts startGeocoding stampedGeo 'map', mapPointMarks, mapBarLegendHtml, bublina whyHere, phoneCheck · src/places-dialog.ts canCheck, hasWhyHere · strings.ts places.origin, places.sure, places.onMap.whyHere, checkMark, phoneCheck, map.legend* -->
+
+<a id="A6.5.10"></a>
+### A6.5.10 Okno Miejsca: stan i kto jest na kolei
+
+Okno **Miejsca** pokazuje przy każdym miejscu jego stan i to, kto jest na kolei. Położenia szukają trzy drogi, każda
+swoim słowem: **Znajdź** szuka mapa, **Ustal** badanie, **Umieść ręcznie** człowiek.
+
+- **U góry:** przełącznik zakresu (tylko otwarte z mapy, [A6.5.7](#A6.5.7)), kroki **Jak miejsce trafia na mapę**,
+  podsumowanie z chipami i działania zbiorcze. Kroki:
+  - ⌖ „Mapa (OpenStreetMap) szuka po nazwie – od razu, za darmo, wychodzi tylko nazwa.”;
+  - „Badanie – czego mapa nie znajdzie lub znajdzie kilka razy, ustali z zapisów (parafia, powiat, lata) podczas
+    swojego przebiegu.” (tylko przy drzewie z badaniem, z plakietką AI);
+  - ✛ „Człowiek – gdy nic nie pasuje, umieszcza miejsce ręcznie na mapie. Nic nie nadpisze położenia ustawionego
+    ręcznie.”; bez badania „Człowiek – czego mapa nie znajdzie lub znajdzie kilka razy, wybiera się z jej wyników
+    lub umieszcza ręcznie. …”;
+  - na innym komputerze i na telefonie uwaga „Ustalanie i sprawdzanie działa na komputerze, na którym działa badanie;
+    na pytania można odpowiedzieć także stąd, w zakładce Czeka.”, przy starszym badaniu „Ta wersja badania jeszcze nie
+    ustala miejsc; stan miejsc z badania jest widoczny.”
+- **Kroki zwinięte albo rozwinięte:** przy pierwszym otwarciu na urządzeniu rozwinięte; rozwinięte zawsze, gdy jakieś
+  miejsce czeka na wyszukanie (**Jeszcze nie szukano**, **Mapa nie znalazła**); zwinięte, gdy wszystko jest na mapie,
+  i na telefonie obróconym poziomo. Na telefonie rozwijają się tylko wtedy, gdy ktoś je tam wcześniej rozwinął.
+  W pozostałych przypadkach obowiązuje ostatni wybór; zapamiętuje się na urządzeniu.
+- **Grupy i chipy:**
+
+| Grupa (chip) | Stany | Zdanie pod nagłówkiem |
+|---|---|---|
+| **Czeka na decyzję** (**Do decyzji**) | **Mapa nie znalazła**, **Do potwierdzenia**, **Badanie nie ustaliło**, **Podejrzane położenie** | „Mapa ani badanie nie znalazły pewnego położenia. Decyduje człowiek.” |
+| **Nie szukano** | **Jeszcze nie szukano** | „Nikt jeszcze nie szukał.” |
+| **Czeka na badanie** (**W badaniu**) | **W kolejce badania**, **Badanie szuka…** | „Ruszy przy najbliższym przebiegu badania.” |
+| **Gotowe** | **Na mapie**, **Potwierdzone przez badanie {data}**, **Położenie według miejscowości {miejscowość}** | – |
+
+  - grupy idą w tej kolejności. Chipy idą w kolejności **Do decyzji**, **W badaniu**, **Nie szukano**, **Gotowe**;
+    chip **W badaniu** jest tylko przy drzewie z badaniem. Chip pokazuje się tylko z niezerową liczbą, **Gotowe**
+    zawsze;
+  - nagłówki grup z liczbą są tylko przy sortowaniu **Według stanu** (domyślnym). Nagłówek **Czeka na decyzję** ma
+    **Rozstrzygnij w zakładce Czeka (N) ›**, gdy są miejsca do potwierdzenia; nagłówek **Czeka na badanie** ma
+    **Uruchom teraz**, gdy jest kolejka, a badanie działa na tym komputerze. Grupa zapisów jednego miejsca układa się
+    według swojego najpilniejszego zapisu;
+  - stan **Na mapie** ma obok siebie źródło jako osobną plakietkę ([A6.5.9](#A6.5.9)).
+- **Działania przy miejscu według stanu:**
+
+| Stan | Działania |
+|---|---|
+| **Jeszcze nie szukano** | **Znajdź na mapie**, **Ustal w badaniu** |
+| **Mapa nie znalazła** | **Szukaj inaczej**, **Ustal w badaniu**, **Umieść ręcznie** |
+| **W kolejce badania** | **Usuń z kolejki** |
+| **Badanie szuka…** | żadne |
+| **Do potwierdzenia** | **Odpowiedz w zakładce Czeka ›** |
+| **Badanie nie ustaliło** | **Dlaczego tutaj**, **Ustal ponownie**, **Znajdź na mapie**, **Umieść ręcznie** |
+| **Podejrzane położenie** | **Zachowaj**, **Zmień położenie**, **Sprawdź w badaniu**, **Dlaczego tutaj** |
+| **Na mapie**, **Potwierdzone przez badanie**, **Położenie według miejscowości** | **Dlaczego tutaj**, **Zmień położenie**, **Sprawdź w badaniu**, **Usuń** (nie przy położeniu według miejscowości) |
+
+  Działania badania są tylko przy drzewie z badaniem. Przy miejscach **Gotowe** jest **Sprawdź w badaniu** tylko przy
+  położeniu, którego nie wybrał człowiek.
+- **Wyszukiwanie przy miejscu:** otwarcie okna na jednym miejscu (z mapy, menu miejsca, wyszukiwania w drzewie,
+  historii lub śledzenia) tylko otwiera jego wyszukiwanie; o mapę aplikacja pyta dopiero po **Znajdź na mapie**,
+  **Szukaj** albo z menu miejsca. Pod polem wyszukiwania: „⌖ Szuka mapa OpenStreetMap, tylko po nazwie. Po wyborze
+  położenie będzie „Wybrano z mapy”, zapis w drzewie się nie zmienia.”
+  - wybór wyniku zapisuje położenie ze źródłem **Wybrano z mapy**, tak samo miejscowość w pobliżu. Wynik
+    z ostrzeżeniem obowiązuje od razu jak **Zachowaj**;
+  - pusty wynik zapisuje **Mapa nie znalazła** ([A6.5.11](#A6.5.11)) i proponuje „Inne drogi, w tej kolejności:” mapę
+    inaczej (inną formę nazwy albo miejscowość w pobliżu), badanie i człowieka. Pod wynikami jest **Żaden nie
+    pasuje?**;
+  - **Umieść ręcznie**: „✛ Umieszcza człowiek: miejsce trafi pod krzyżyk pośrodku mapy.” Miejsce będzie
+    **Umieszczono ręcznie** i badanie go nie zmieni.
+- **Działania zbiorcze:** **Ustal wszystkie poza mapą (n)** i **Sprawdź wszystkie położenia (n)** (wcześniej
+  **Sprawdź wszystkie przypisania**, [R4.4](R4-places.md#R4.4)). Sprawdzenie pomija położenia, które wybrał człowiek,
+  a zbiorcze ustalanie bierze także miejsca **Mapa nie znalazła**.
+- **Obsługa:** aplikacja: mapa → **Miejsca**; **Sortowanie** → **Według stanu**; chipy **Do decyzji** · **W badaniu** ·
+  **Nie szukano** · **Gotowe**.
+- **Obowiązuje od:** aplikacja 3.37.0 (wcześniej okno zaczynało się zdaniem wstępnym, a stany nazywały się **Jeszcze
+  nie na mapie**, **Trwa wyszukiwanie…**, **Nieustalone** i **Do sprawdzenia**)
+- **Od aplikacji 3.37.0:** mała mapa przy podejrzanym położeniu (**Pokaż na mapie**) pokazuje położenie wśród
+  pozostałych miejsc drzewa w wycinku wokół miejsca, a nie całego drzewa (wcześniej wycinek wokół wszystkich miejsc
+  drzewa). W wycinku są miejsca drzewa do 60 km, a przy położeniu daleko od rodziny ([R4.4.1](R4-places.md#R4.4.1))
+  także miejsca rodziny, od których mierzy się odległość: najbliższe z nich i te, które nie są dalej niż dwukrotność
+  jego odległości. Gdy nic z tego nie ma, w wycinku jest najbliższe miejsce drzewa do 300 km, w przeciwnym razie samo
+  miejsce (wycinek około 40 km). Mapa nie przybliża się bardziej niż do poziomu 13; pozostałe miejsca drzewa są
+  narysowane tam, gdzie wypadną w wycinku.
+
+<!-- zdroj: app:82931802 src/place-find.ts checkMapFit, smallMapView, MINI_MAX_ZOOM 13 · src/place-check.ts farComparedPoints (místa rodiny nálezu „daleko“), PLACE_FAR_KM 60 · src/ui/places-find-ui.ts drawPlaceCheckMap · strings.ts places.find.showOnMap, hideMap · test src/__tests__/place-check-map.test.ts · 387db149 (malá mapa u polohy k prověření od 3.25.0) -->
+<!-- zdroj: app:1f5c4013, a53a05b6, f987f2bb, abf369d6, c8d6c28e, 3899773a, 9bf77959 (ověřeno na 9acab771) src/place-identity.ts placeTurn, PLACE_TURNS (decide, none, research, done), PLACE_CHIPS (decide, research, none, done), glyfy stavů · src/places-dialog.ts placeRowActions, canCheck, hasWhyHere, placesStepsOpen, DEFAULT_PLACES_SORT='state' · src/ui/places-manager-ui.ts (bez úvodní věty, kroky, nadpisy skupin jen při state, decide → waitingN, research → runNow) · src/ui/places-identify-ui.ts (run/data-run, searchWho, pick, byTown pick, prázdný výsledek → markPlacesMissed, emptyNext, noneFits, pinHead) · strings.ts places.state, places.dialog.chip, turn, turnSub, steps.*, findAgain, hand, searchWho, empty*, pinHead, research.checkAll, lookAll · v3.36.0 strings places.state -->
+
+<a id="A6.5.11"></a>
+### A6.5.11 Mapa nie znalazła
+
+Miejsce, którego mapa szukała i nie znalazła, drzewo zapamiętuje jako **Mapa nie znalazła**. Stan zostaje także po
+ponownym otwarciu drzewa, więc pasek stanu mapy i okno **Miejsca** pokazują stan po wyszukiwaniu.
+
+- **Kiedy się zapisuje:** po wyszukiwaniu z paska mapy dla każdego miejsca, którego mapa nie znalazła, i po pustym
+  wyniku wyszukiwania jednego miejsca w oknie **Miejsca**. Razem z miejscem zapisuje się data i wypróbowane formy
+  nazwy (najwyżej 5).
+- **Kiedy znika:** miejsce dostaje położenie (z mapy, wyborem, ręcznie albo od badania), miejsce zmienia nazwę albo
+  łączy się z innym. Przy ponownym wczytaniu drzewa z badania zostaje, poza miejscami, które badanie w międzyczasie
+  umieściło.
+- **Granice:**
+  - stan **Mapa nie znalazła** obowiązuje tylko przy miejscu, którego badanie nie ma w swoich zapisach; w przeciwnym
+    razie miejsce pokazuje stan badania;
+  - zapis jest tylko w drzewie: nie trafia do badania, nie ma kroku **Cofnij**, nie zapisuje się w historii zmian
+    i w trybie tylko do odczytu się nie zapisuje. Miejsce z położeniem się nie zapisuje. Drzewo trzyma najwyżej
+    50 000 takich miejsc;
+  - **Znajdź N miejsc na mapie** znika z paska, gdy mapa szukała już wszystkich miejsc bez położenia w zakresie
+    ([A6.5.2](#A6.5.2)). Dopóki jest wśród nich miejsce **Jeszcze nie szukano**, wyszukiwanie bierze wszystkie
+    miejsca bez położenia w zakresie, także te, których mapa wcześniej nie znalazła.
+- **Obsługa:** aplikacja: okno **Miejsca**, chip **Do decyzji**; przy miejscu **Szukaj inaczej**, **Ustal
+  w badaniu**, **Umieść ręcznie**.
+- **Obowiązuje od:** aplikacja 3.37.0
+
+<!-- zdroj: app:a53a05b6, 9bf77959 (ověřeno na 9acab771) src/types.ts StromData.placesMissed {at, q} · src/data.ts markPlacesMissed (bez Zpět, bez záznamu změn, mimo otisk, readOnly ignoruje, místa s polohou přeskočí), dropPlacesMissed (setPlaceGeos, přejmenování :3198, sjednocení :3229), sanitizePlacesMissed (50 000, 5 tvarů) · src/quality-dismiss.ts carryOverTreeDecisions · src/place-identity.ts (missed && !rec) · src/ui/map-ui.ts startGeocoding (markPlacesMissed), mapMissingPlaces (bez vyloučení missed), renderMapStatus missingTried · src/place-actions.ts mapBarState after · src/ui/places-identify-ui.ts prázdný výsledek -->
+
+<a id="A6.5.12"></a>
+### A6.5.12 Miejsce w szczegółach osoby
+
+W wydarzeniach osoby (szczegóły osoby, oś czasu życia) każde miejsce pokazuje, jak jest z jego położeniem, i proponuje
+krok, który jest na kolei.
+
+- **Miejsce bez położenia** ma małą plakietkę stanu (**Jeszcze nie szukano**, **Mapa nie znalazła**, **W kolejce
+  badania**…), która otwiera menu miejsca.
+- **Miejsce z położeniem** ma tylko przygaszony znak źródła (◆, ✛, ⌖, ⇄; nazwa źródła w podpowiedzi). Położenie bez
+  podanego źródła znaku nie ma. Podejrzane położenie ma przed znakiem przycisk **! Podejrzane**, który otwiera menu.
+  Nazwa miejsca z położeniem nadal otwiera mapę.
+- **Menu miejsca:** w nagłówku plakietka stanu i źródła (przy **Badanie nie ustaliło** także powód). Pozycje według
+  stanu:
+
+| Stan | Pozycje |
+|---|---|
+| **Jeszcze nie szukano**, **Mapa nie znalazła** | **Znajdź na mapie** (główna), **Ustal w badaniu**, **✛ Umieść ręcznie**, **Otwórz w Miejscach** |
+| **W kolejce badania** | **Usuń z kolejki**, **Otwórz w Miejscach** |
+| **Badanie szuka…** | **Otwórz w Miejscach** |
+| **Badanie nie ustaliło** | **Otwórz w Miejscach** (główna), **Ustal ponownie**, **Znajdź na mapie**, **Umieść ręcznie** |
+| **Podejrzane położenie** | **Pokaż na mapie**, **Zachowaj** (główna), **Zmień położenie**, **Sprawdź w badaniu**, **Otwórz w Miejscach** |
+
+  Na końcu menu jest dom, gdy miejsce go ma. Działania badania są tylko przy drzewie z badaniem na tym komputerze;
+  gdzie indziej jest pod pozycjami jedno zdanie, gdzie badanie ustala miejsca. **Sprawdź w badaniu** tylko przy
+  położeniu, którego nie wybrał człowiek. **Zachowaj** potwierdza „Położenie zachowano. Znacznik podejrzanego
+  położenia (!) wróci tylko wtedy, gdy położenie się zmieni.”
+- **Granice:** na telefonie menu otwiera się jako arkusz. W drzewie tylko do odczytu plakietka jest zwykła, a menu się
+  nie otwiera.
+- **Obsługa:** aplikacja: szczegóły osoby → **Wydarzenia** → plakietka stanu, **! Podejrzane** albo znak źródła przy
+  miejscu.
+- **Obowiązuje od:** aplikacja 3.37.0
+
+<!-- zdroj: app:d18e3f8d, b8a443ac, da29d24a (ověřeno na 9acab771) src/place-actions.ts (položky menu podle stavu) · src/ui/place-menu-ui.ts (hlavička se stavem a zdrojem, undet důvod, away věta, sheet na telefonu, dialog.kept) · src/ui/person-modal.ts (odznak stavu, značka zdroje s title, dCheck „! Podezřelé“, zamčený strom prostý odznak) · strings.ts places.dialog.dCheck, kept, map.locate -->
 
 <a id="A6.6"></a>
 ## A6.6 Wybór osób
@@ -1731,11 +2036,17 @@ sobie człowiek.
   i wpis w historii zmian. Idą z drzewem do kopii zapasowej (JSON), a przy wydzieleniu części drzewa także do nowego
   drzewa. GEDCOM ich nie niesie; drzewo z badania zachowuje je przy wczytaniu nowej wersji. Uszkodzony widok przy
   wczytaniu się pomija.
+- **Od aplikacji 3.37.0 (badanie 1.42.0):** widoki idą z wysłaniem do badania, badanie zwraca je w każdej kolejnej
+  wersji drzewa, a urządzenie ma je tak jak komputer ([S2.2.4](S2-edits-from-the-app.md#S2.2.4),
+  [S5.18](S5-phone.md#S5.18)). Przy wczytaniu wersji z badania widoki są scalane pojedynczo: wygrywa nowsza zmiana,
+  usunięcie obowiązuje także po drugiej stronie. GEDCOM niesie je tylko w eksporcie **Do udostępnienia innym**
+  w trybie **Pełne dane** z całym drzewem ([S6.6](S6-tree-from-another-program.md#S6.6)).
 - **Granice:** starsza aplikacja (od 3.19.0) otwiera drzewo zapisane aplikacją 3.27.0 tylko do odczytu i nigdy go nie
   zapisuje; po aktualizacji aplikacji drzewo można znowu zmieniać.
 - **Obsługa:** menu **Widok** na pasku tabeli (**Wbudowane**, **Własne**, **Zapisz jako nowy…**, **Zmień nazwę…**,
   **Usuń**).
 
+<!-- zdroj: app:0a1c0a22, c34a8e7a src/ged-lists.ts _STROM_VIEW, mergeAppItems (_UPD, _DEL), src/data.ts tableViewsDeleted · src/ui/import-export.ts wholeFile · research:9e415881, 1d553cdc src/core/apprecords.ts views.json · spec/168 K1.1, O4 -->
 <!-- zdroj: app:src/ui/table-view/table-views.ts BUILTIN_VIEWS (9: overview, births, marriages, deaths, sources, gaps, checks, events, allSources), defaultViewId (události → Všechny události, prameny → Všechny prameny), defaultViewId, viewFromState, viewChanged, uniqueViewName, customViews (podle jména), workStorageKey strom.table.{treeId}, readTableWork, writeTableWork · table-columns.ts výchozí sloupce pohledů (:683 Sňatky, DEFAULT_VIEWS.events, .sources) · src/table-views-data.ts sanitizeTableView, keepTableViews (verze z výzkumu ponechá pohledy) · src/data.ts:298 sanitizeTableViews při načtení, :1720 saveTableView, deleteTableView (krok zpět, historie změn) · src/subtree.ts:148 · src/types.ts STROM_DATA_VERSION 17, StromData.tableViews · src/tree-manager.ts:630 isTreeNewer, src/data.ts:649 isNewerData (jen ke čtení, od aplikace 3.19.0) · src/ui/research-ui.ts, conflict-decide-ui.ts keepTableViews · strings.ts table.view, views.*, viewName.* (events, allSources), changed, save, saveAs, discard, builtinNote, saveAsMenu, renameMenu, deleteMenu, builtinLocked, viewWhat, deleteConfirm · commity d19a5942, c2d48747, 8ca649ff · neuložené změny všech pohledů v pracovním stavu (localStorage) se sanitizací: commit b1cbe546 (T54 G9, varianta c) -->
 
 <a id="A6.7.8"></a>

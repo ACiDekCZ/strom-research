@@ -142,6 +142,14 @@ a jak se rozhoduje, popisuje [R5.6](R5-conflicts.md#R5.6). Rozhodnutí stranou z
 - **Platí od:** aplikace 3.4.0 s výzkumem 1.6.0
 - **Od aplikace 3.22.0:** rozpor vzniklý úpravou v aplikaci nese text „Úprava v aplikaci se tu liší od výzkumu;
   rozhoduje se ve výzkumu.“ (dosud vždy „Tady se rozcházejí prameny; rozhoduje se ve výzkumu.“).
+- **Od aplikace 3.37.0 (výzkum 1.42.0):** rozpor z úpravy se v oddílu rozhodne přímo: volba strany, nepovinný
+  **Důvod** a **Odeslat** ([R5.6.3](R5-conflicts.md#R5.6.3)), u rodičů dítěte a smazané osoby také
+  ([R5.6.1](R5-conflicts.md#R5.6.1)). Nespárovaná aplikace nabídne **Spárovat a odeslat**
+  ([R5.6.2](R5-conflicts.md#R5.6.2)).
+- **Od aplikace 3.37.0 (výzkum 1.42.0):** rozpor mezi prameny se v oddílu rozhodne také: tvrzení nebo **Jiný závěr**,
+  povinný **Důvod** a **Odeslat**; ostatní rozpory mezi prameny mají **Rozhodnout** ([R5.6.6](R5-conflicts.md#R5.6.6)).
+  Rozhodnutý rozpor s důvodem má pod řádkem „rozhodnuto: …“ den, kde se rozhodlo, a důvod
+  ([R5.6.7](R5-conflicts.md#R5.6.7)).
 
 <!-- zdroj: app:src/ui/person-research-ui.ts showPersonResearchDialog (Rozpory), activeResearchNoAgent · research:src/gedcom/export.ts:760-805 · HEAD person-research-ui.ts conflictFromEdit, strings.ts conflict.editOnly · HEAD research-decide.ts conflictFromEdit -->
 
@@ -271,7 +279,14 @@ nemění.
   všech vybraných; není, když je vybráno 50 a některé ještě vybrané nejsou. Při hledání v **Čeká na vyřízení** nebo
   **Co ví výzkum** se jmenuje **Vybrat nalezené s návrhem (n)** a týká se jen nalezených
   ([S4.4.2](S4-research-from-the-app.md#S4.4.2), [S3.7.1](#S3.7.1)).
+- **Od aplikace 3.37.0 (výzkum 1.42.0):** spárovaná aplikace ([R5.6.2](R5-conflicts.md#R5.6.2)) terminál
+  neotevírá. Volba (**Přijmout návrh agenta: …**, verze, **Žádná verze neplatí**, **Nechat otevřenou**) se vybere,
+  přidá se nepovinný **Důvod** a **Odeslat** ji zapíše hned; výsledek a co je ve stromu hned, řekne karta
+  ([R10.3.3](R10-people-and-hypotheses.md#R10.3.3)). Rozhodovat jde i na spárovaném zařízení. V **Čeká na
+  vyřízení** jde vybrat víc hypotéz a přijmout jejich návrhy, nebo je nechat otevřené, jednou volbou
+  ([R5.6.4](R5-conflicts.md#R5.6.4)). Nespárovaná aplikace nabídne **Spárovat a odeslat**.
 
+<!-- zdroj 3.37.0: app:3fdffb63, 59c1a428, 6f4029cf src/ui/hypothesis-decide-ui.ts · src/ui/decide-bulk-ui.ts · strings.ts research.hypoAcceptRow, conflict.send, reasonLabel, pairSend · CHANGELOG.cs.md 3.37.0 -->
 <!-- zdroj: app:src/research-hypothesis-pick.ts hypothesisPickable (pick | old | remote | readonly | merge; HYPOTHESIS_DECIDE_LINK_FEATURE), HYPOTHESIS_BIG_JOIN = 50, hypothesisLinkUrl, hypothesesAcceptUrl, hypothesisChoiceStays, hypothesisCannotReopen · src/ui/person-research-ui.ts (verze s Vybrat, Pro/Proti, Zdroje, návrh, Žádná verze neplatí, Nechat otevřenou, Změnit, Zrušit změnu, Vrátit na otevřenou, nejde vrátit → Rozhodnout ve výzkumu, hypoRemote, hypoMerge) · src/ui/hypothesis-wait-ui.ts, src/research-hypothesis-wait.ts (čekání, 10 min, Otevřít znovu, Zrušit čekání; Načíst / Později se zálohou) · src/ui/hypothesis-waiting-ui.ts (Co čeká: Rozhodnout, Přijmout návrh, Nechat otevřenou, Vybrat, Víc ›, Vybrat vše s návrhem, Přijmout návrhy (n), ≤ 50, Tady rozhoduje jen výzkum.) · src/ui/research-edge-ui.ts (bublina kraje, Vybrat) · strings.ts research.hypoPick, hypoPickAria, hypoNone, hypoLeave, hypoProposal, hypoAccept, hypoAcceptNone, hypoFor, hypoAgainst, hypoSources, hypoWait, hypoWaitAsk, hypoWaitLong, hypoWaitLongText, hypoWaitAgain, hypoWaitStop, hypoChangeReason, hypoDecidedToast, hypoElsewhere, hypoByApp, hypoLoadLater, hypoLoad, hypoChangeHere, hypoChangeCancel, hypoHoldsSince, hypoBefore, hypoReopen, hypoReopenLoss, hypoReopenNone, hypoCannotReopenWork, hypoStaysNote, hypoBig, hypoInTreeNote, hypoKeepsTree, hypoMerge, hypoRemote, hypoAcceptMany, hypoSelectAll, hypoOnlyResearch, hypoAcceptMax, hypoSelected, decide · commity b6cd39f2, 92383f57, 4ed3251a, 8d7f1597, 364df0cd · spec 074 · K1.6 (verze bez vazby): app 91b16655 research-hypothesis-pick.ts hypothesisVariantLinksNobody, hypothesisChoiceKeepsTree (otevřená, zrušená, dřív zvolená verze také bez vazby, _STAYS) · src/research-hypotheses.ts (čekací text + hypoKeepsTree) · src/research-hypothesis-waiting.ts plan.keepsTree, versions[].keepsTree · src/ui/hypothesis-waiting-ui.ts hwr-keeps, hwr-version-note · src/ui/hypothesis-wait-ui.ts researchHypothesisUnlinkOthers (ne u verze bez vazby) · research c769f2eb export.ts (rozhodnuté/zrušené pickableInApp s hypothesisPick) · karta: app 7a222325 src/research-hypothesis-card.ts variantNote (noLink jen když hypothesisChoiceKeepsTree → hypoKeepsTree; hypoNoLinkNote zrušen) · CHANGELOG.cs.md 3.27.0 · 3.28.0: app:cd0030b0 src/ui/hypothesis-waiting-ui.ts hypothesisAcceptHeadEl (input checkbox, indeterminate, aria-checked mixed; all → odznačí; null bez návrhu nebo acceptSelectionFull a ne vše) · src/section-search-filter.ts bulkBoxState · strings.ts research.hypoSelectAll, live.bulkSelectFound · spec 083 K2.2, D3 v ZADANI_UIX_hledani-v-prehledu -->
 
 <a id="S3.6"></a>

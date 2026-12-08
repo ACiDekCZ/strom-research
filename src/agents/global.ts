@@ -22,6 +22,7 @@ import type { Env } from "../core/paths.ts";
 import { configDir, isolated, userHome } from "../core/paths.ts";
 import { writeFileAtomic } from "../core/json.ts";
 import { installation } from "../core/self.ts";
+import { gitBash } from "../core/winshell.ts";
 import { agentAppUrl, appSite } from "../core/stromapp.ts";
 import { claudeConfigDir } from "../core/claudedir.ts";
 
@@ -120,14 +121,38 @@ export interface GlobalTarget {
  * The rules that let the agent run strom without asking, in its own settings' words.
  * Claude Code: `strom` on PATH, and the installer's command by its path — right after
  * the installer an agent calls it so, until a new terminal has it on PATH — for each of
- * its shells: Bash, and PowerShell on Windows (a Bash rule does not cover it). Narrow
+ * its shells: Bash, and PowerShell on Windows without Git Bash (a Bash rule does not cover it; allowRulesFor). Narrow
  * rules like these hold in its auto mode too, where broad ones are dropped.
  */
 function allowRules(agent: string): string[] {
+  return allowRulesFor(agent, installation().launchers ?? [], process.platform, process.platform === "win32" && !!gitBash(process.env));
+}
+
+/**
+ * allowRules for these launchers on this system. On Windows (B079, core/winshell.ts) a launcher .cmd runs through
+ * cmd.exe from any shell, Git Bash's too: Bash's rules name only `strom` and the sh launcher; PowerShell's (where
+ * `strom` is strom.cmd) only where Claude Code has no Git Bash — PowerShell its only shell there.
+ */
+export function allowRulesFor(agent: string, launchers: string[], platform: NodeJS.Platform, bash: boolean): string[] {
   if (agent === "antigravity") return ["command(strom)"];
-  const commands = ["strom", ...(installation().launchers ?? [])];
+  const win = platform === "win32";
+  const all = ["strom", ...launchers];
+  const viaBash = all.filter((c) => !(win && BATCH_FILE.test(c))).map((c) => `Bash(${c}:*)`);
   // Grok Build: one shell tool (its rules know no PowerShell)
-  return commands.flatMap((c) => (agent === "grok" ? [`Bash(${c}:*)`] : [`Bash(${c}:*)`, `PowerShell(${c}:*)`]));
+  if (agent === "grok" || (win && bash)) return viaBash;
+  return all.flatMap((c) => [...(win && BATCH_FILE.test(c) ? [] : [`Bash(${c}:*)`]), `PowerShell(${c}:*)`]);
+}
+
+const BATCH_FILE = /\.(?:cmd|bat)$/iu;
+
+/**
+ * A rule of strom's an older strom wrote that this computer no longer wants (Windows, B079): a PowerShell rule where
+ * Claude Code has Git Bash, a .cmd launcher's under Bash — taken out when strom allows itself again. Never one of
+ * another program's, nor of another system.
+ */
+function staleStromRule(agent: string, rule: string, wanted: string[], platform: NodeJS.Platform = process.platform): boolean {
+  if (platform !== "win32" || agent === "antigravity" || wanted.includes(rule) || !isStromRule(agent, rule)) return false;
+  return rule.startsWith("PowerShell(") || /\.(?:cmd|bat):\*\)$/iu.test(rule);
 }
 
 /**
@@ -330,7 +355,10 @@ function isObject(v: unknown): v is Record<string, unknown> {
 
 /** Is strom allowed in these settings (and, for OpenCode, its instructions named)? */
 function hasAllow(t: GlobalTarget, s: Record<string, unknown>): boolean {
-  if (t.agent !== "opencode") return allowRules(t.agent).every((r) => allowList(s).includes(r));
+  if (t.agent !== "opencode") {
+    const wanted = allowRules(t.agent);
+    return wanted.every((r) => allowList(s).includes(r)) && !allowList(s).some((r) => staleStromRule(t.agent, r, wanted));
+  }
   const bash = isObject(s.permission) ? s.permission.bash : undefined;
   const own = path.join(path.dirname(t.file), "strom.md");
   return isObject(bash) && bash[OPENCODE_STROM] === "allow" && Array.isArray(s.instructions) && s.instructions.includes(own);
@@ -355,8 +383,9 @@ function addAllow(t: GlobalTarget, s: Record<string, unknown>): JsonMade {
     if (!isObject(s.permissions)) made.push("permissions");
     const perms = isObject(s.permissions) ? s.permissions : {};
     if (!Array.isArray(perms.allow)) made.push("permissions.allow");
-    const have = allowList(s);
-    s.permissions = { ...perms, allow: [...have, ...allowRules(t.agent).filter((r) => !have.includes(r))] };
+    const wanted = allowRules(t.agent);
+    const have = allowList(s).filter((r) => !staleStromRule(t.agent, r, wanted));
+    s.permissions = { ...perms, allow: [...have, ...wanted.filter((r) => !have.includes(r))] };
     return { made };
   }
   if (!isObject(s.permission)) (typeof s.permission === "string" ? plain : made).push("permission");

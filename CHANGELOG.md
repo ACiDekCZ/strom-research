@@ -5,15 +5,28 @@ English · [Čeština](CHANGELOG.cs.md) · [Deutsch](CHANGELOG.de.md) · [Polski
 The changes of each version in short. The full notes and the install lines are on
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases).
 
+## 1.43.0
+
+*In preparation: the betas up to 1.43.0-beta.1. The section is complete with the release.*
+
+- **Windows — strom from an agent's shell:** an agent on Windows runs strom from Git Bash where there is one; from
+  PowerShell or cmd a text goes through a file (`strom --args-file`), so no character of a quoted text is read as a
+  command. The research's guard refuses strom through cmd.exe with such characters and names the way through a file.
+- **Pairing the Strom app:** a window with the pairing code closed without the code no longer blocks the next attempt:
+  when the app asks again, a new code is shown in a new window.
+- **Windows — folders and files:** folders, files and the terminal window of a handover open without cmd.exe, so a name
+  with `%` or `&` opens just what it names; the terminal window stays open when strom ends, and with PowerShell locked
+  down the Explorer opens them.
+
 ## 1.42.0
 
-*In preparation: the betas up to 1.42.0-beta.8. The section is complete with the release.*
+*2026-12-08 · goes with the Strom app 3.37.0.*
 
 - **Houses from the Strom app:** `strom intake` of the Strom app's family tree (GEDCOM or JSON) takes over the houses
   given to people there as the person's own entries; `strom sync` keeps them and gives them back — with houses joined
   into one and houses told apart, the person's point on the map and a location hidden. A renumbering to a house told
-  apart is not proposed again. The new details of a house reach the Strom app only from its version that reads them;
-  until then the file for the app carries the houses as before.
+  apart is not proposed again. The new details of a house reach the Strom app from its 3.37.0; an older one gets the
+  houses as before.
   With two windows of the app, `strom sync` weighs what the app says of a house against the copy it was given: a window
   that changed nothing of a house never sets back what the person changed in another one. `strom house show` says who
   named the house (the person, an import), the houses joined with it and those told apart.
@@ -39,7 +52,8 @@ The changes of each version in short. The full notes and the install lines are o
   and only while nothing built on them since. A refused undo says each change built on it in the research's language
   and whether it was written in the Strom app or in a terminal.
 - **Turned on from the Strom app:** a research the app shows as switched off is turned on right from it — also after
-  `strom live stop`, when its bridge comes up at a new address that goes into the app's window.
+  `strom live stop`, when its bridge comes up at a new address that goes into the app's window. After the bridge starts,
+  the state of a large research reaches the app sooner, no longer waiting behind the Diary's periods asked before it.
 - **Medium reasoning effort recommended:** the setup and `strom config` suggest `medium` first, for reading the sources
   too: in a test it read old handwriting as well as `high`, for about three quarters of the cost and two thirds of the
   time. An effort already kept stays as it is. Remote Control is described as it works: in a conversation
@@ -51,7 +65,7 @@ The changes of each version in short. The full notes and the install lines are o
   taken off), a hypothesis and several of them at once, each with its reason, without a terminal — written as
   `strom conflict resolve` and `strom hypothesis decide` write them. What was decided meanwhile elsewhere is said, with
   who decided it and when; a program with the bridge's address and no pairing decides nothing. `strom phone list` shows
-  the pairing and `strom phone remove dv_…` takes it back. It works from the Strom app's version that pairs so.
+  the pairing and `strom phone remove dv_…` takes it back. It works from the Strom app 3.37.0.
   A conflict between sources is decided there too, on this computer and on a paired device: a claim picked or a
   conclusion of the person's own, always with the person's reason and one at a time, written as
   `strom conflict resolve` writes it; the person's fact is never changed by it, and claims changed meanwhile are shown

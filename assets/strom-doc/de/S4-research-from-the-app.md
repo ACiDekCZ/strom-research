@@ -204,9 +204,9 @@ markiert nur, wo gearbeitet wird; die Karte zeigt den Ort der Arbeit mit einem R
   - der Ring pulsiert einmal, wenn das Folgen auf die Karte kommt. Die Karte verschiebt sich nur, wenn der Ort der
     ersten Sitzung außerhalb der Ansicht liegt und die Karte nicht pausiert ist. Verschieben von Hand pausiert sie
     (**Kartenschwenk pausiert**) bis **Zurück zum Agenten**;
-  - ein Ort ohne Position zeigt oben die Zeile „… – ohne Position auf der Karte“ mit **Position suchen** (bei einem
-    Stammbaum mit Forschung **In der Forschung suchen**, [A6.5.2](A6-views.md#A6.5.2)); eine Person ohne Ort „… – ohne
-    Ort“;
+  - ein Ort ohne Position zeigt oben die Zeile „… – ohne Position auf der Karte“ mit **In Orte öffnen** (bis App
+    3.37.0 **Position suchen**) und am Computer mit der Forschung **In der Forschung suchen**
+    ([A6.5.2](A6-views.md#A6.5.2)); eine Person ohne Ort „… – ohne Ort“;
   - die Legende **Bedeutung der Markierungen** erklärt die Ringe, die Spur und die hohle Markierung.
 - **Sitzungsspur:** in der Familie, im Fächer und auf der Karte verblassen die bearbeiteten Personen und Orte mit dem
   Alter: höchstens die letzten 8 Änderungen, keine älter als 60 Minuten. Auf der Karte sind es leere Ringe, die Orte
@@ -989,8 +989,10 @@ Forschungsübersicht unter den Chips der Richtungen eine Reihe **Aufgabenart**: 
 in der Warteschlange hat, mit der Anzahl („Prüfung 12“). Die Art bestimmt die Forschung
 ([R2.2](R2-lines-and-queue.md#R2.2)).
 
-- **Arten** in dieser Reihenfolge: **Prüfung**, **Kirchenbücher**, **Volkszählung**, **Material**, **Orte**,
-  **Quellen außer Kirchenbüchern**, **Anfragen**, **Erzählungen**, **Zeitgeschehen**, **Sonstiges**.
+- **Arten** in dieser Reihenfolge: **Prüfung**, **Anweisungen**, **Kirchenbücher**, **Volkszählung**, **Material**,
+  **Orte**, **Quellen außer Kirchenbüchern**, **Anfragen**, **Erzählungen**, **Zeitgeschehen**, **Häuser**,
+  **Sonstiges**. **Häuser** gibt es ab App 3.33.0 mit Forschung 1.38.0, **Anweisungen** (Aufgaben mit einer Anweisung
+  des Menschen, [S4.9](#S4.9)) ab App 3.37.0 mit Forschung 1.42.0.
 - **Grenzen:**
   - der gewählte Chip schränkt die Warteschlange auf Aufgaben dieser Art ein und zeigt ×; ein zweiter Klick hebt die
     Wahl auf („Alle Aufgabenarten zeigen“). Die gewählte Art bleibt auch mit null in der Reihe, wenn ihre letzte
@@ -1011,7 +1013,7 @@ in der Warteschlange hat, mit der Anzahl („Prüfung 12“). Die Art bestimmt d
   ([R2.2](R2-lines-and-queue.md#R2.2)).
 - **Gilt seit:** App 3.31.0, Forschung 1.36.0
 
-<!-- zdroj: dirigent:spec/065-spolehlivost-a-znovu-overeni K7.4 · app:53ef9cbe src/ui/queue-kind-ui.ts (queueKindChips: jen druhy s úkolem v pevném pořadí, vybraný i s 0; queueKindRow aria-pressed, ×, taskKindClear; volba pro bridge.base) · src/research-link.ts QUEUE_KIND_FEATURE queue.kind, QUEUE_TASK_KINDS · src/research-queue-pages.ts (kind= s linií, větví a q) · src/ui/research-ui.ts queueSearchInKind, queueSearchNoneKind, queueSearchAllKinds · src/ui/verify-person-ui.ts verifyRowsHtml (pendingQueue, bez značky), showOverviewQueueKind('verify') · strings.ts live.taskKinds, taskKindLabel, taskKindClear, queueSearchFound, verify.pendingQueue · research:7116bb60 src/core/taskkind.ts, GET /queue?kind=, queueCounts.kind · CHANGELOG.cs.md 3.31.0 · sčítání: app:6edc7dc7 src/research-link.ts QUEUE_TASK_KINDS (census za records), CENSUS_FEATURE · src/research-queue-pages.ts queuePageQuery (kind=census jen s funkcí census, other + known=census) · strings.ts live.taskKinds.census · research:c7b117cd src/core/taskkind.ts (census, KINDS_065, kindMatches known) -->
+<!-- zdroj: dirigent:spec/065-spolehlivost-a-znovu-overeni K7.4 · app:53ef9cbe src/ui/queue-kind-ui.ts (queueKindChips: jen druhy s úkolem v pevném pořadí, vybraný i s 0; queueKindRow aria-pressed, ×, taskKindClear; volba pro bridge.base) · src/research-link.ts QUEUE_KIND_FEATURE queue.kind, QUEUE_TASK_KINDS · src/research-queue-pages.ts (kind= s linií, větví a q) · src/ui/research-ui.ts queueSearchInKind, queueSearchNoneKind, queueSearchAllKinds · src/ui/verify-person-ui.ts verifyRowsHtml (pendingQueue, bez značky), showOverviewQueueKind('verify') · strings.ts live.taskKinds, taskKindLabel, taskKindClear, queueSearchFound, verify.pendingQueue · research:7116bb60 src/core/taskkind.ts, GET /queue?kind=, queueCounts.kind · CHANGELOG.cs.md 3.31.0 · sčítání: app:6edc7dc7 src/research-link.ts QUEUE_TASK_KINDS (census za records), CENSUS_FEATURE · domy: app:8c0888c5 (v3.33.0) QUEUE_TASK_KINDS house, research:cc83c7f4 (1.38.0) taskkind.ts house · pokyny: app:ad159e8c…ffb56015 QUEUE_TASK_KINDS instruction za verify, strings.ts live.taskKinds.instruction, research:7520279b taskkind.ts instruction · src/research-queue-pages.ts queuePageQuery (kind=census jen s funkcí census, other + known=census) · strings.ts live.taskKinds.census · research:c7b117cd src/core/taskkind.ts (census, KINDS_065, kindMatches known) -->
 
 <a id="S4.3"></a>
 ## S4.3 Linien in der App
@@ -1229,6 +1231,25 @@ erledigen lässt und was nur in der Forschung, sagt [R6.5](R6-awaiting-action.md
   seit App 3.26.0. Hypothesen seit App 3.27.0 mit Forschung 1.31.0. Mehrere Marken auf dem Kärtchen seit App 3.27.0
   ([S4.4.1](#S4.4.1)).
 - **Ab App 3.28.0:** in der **Forschungsübersicht** hat der Abschnitt ab 10 Einträgen ein Suchfeld ([S4.4.2](#S4.4.2)).
+- **Ab App 3.37.0 (Forschung 1.42.0):** mit einer Forschung, die sie der App sendet, stehen unter dem Chip
+  **Entscheidungen** auch Widersprüche aus Änderungen. Eine gekoppelte App entscheidet Widersprüche und Hypothesen
+  direkt in der Zeile oder mehrere auf einmal: Kontrollkästchen, **Alle Widersprüche auswählen** / **Alle
+  Hypothesen auswählen**, die Wahl für die Auswahl, eine freiwillige **Begründung** und **Entscheiden**
+  ([R5.6.4](R5-conflicts.md#R5.6.4)).
+- **Ab App 3.37.0 (Forschung 1.42.0):** ohne Terminal geht auch:
+  - die Prüfung einer Website: im geöffneten Eintrag **Was ist dort?** mit drei Wahlmöglichkeiten, **Notiz für die
+    Forschung (optional)** und **Antwort senden** (eine nicht gekoppelte App **Koppeln und senden**), im Panel, in der
+    **Forschungsübersicht**, in ihrem eigenen Fenster und auf einem Gerät; nach dem Senden verschwindet der Eintrag
+    ([R6.2.2](R6-awaiting-action.md#R6.2.2));
+  - die vorgeschlagene Fassung einer Abschrift: **An der Quelle entscheiden** öffnet den Quellenbetrachter mit dem
+    Vorschlag ([R3.4.1](R3-verification-and-citation.md#R3.4.1));
+  - bei einem Widerspruch stehen die Seiten („Aus der App: … · In der Forschung: …“), bei einer Person, die nicht mehr
+    im Stammbaum ist, ihr Name und Geburtsjahr ([R5.6.1](R5-conflicts.md#R5.6.1));
+  - ein Widerspruch zwischen Quellen (im Strom-Archiv und in einer Forschung, die auf ihren Agenten wartet) mit den
+    Angaben „… · …“ und „einzeln“ statt eines Kontrollkästchens; ein Klick öffnet seine Karte in **Was die Forschung
+    weiß** ([R5.6.7](R5-conflicts.md#R5.6.7)).
+
+  Nur mit einer Forschung, die das kann; mit einer älteren bleibt der Link ins Terminal.
 - **Ab App 3.30.0:** in der **Forschungsübersicht** lässt sich der Abschnitt von den neuesten oder den ältesten
   Einträgen an ordnen ([S4.4.3](#S4.4.3)).
 - **Ab App 3.30.0 mit Forschung 1.35.0:** die Einträge lassen sich nach Buch gruppieren, mit der Reihenfolge
@@ -1574,6 +1595,9 @@ Die Einstellungen der Bücher der Forschung ([R6.8.3](R6-awaiting-action.md#R6.8
     eine Aufgabe, die sich seit der Korrektur geändert hat, bleibt, wie sie ist);
   - Escape oder **Abbrechen** schließt die Vorschau ohne Schreiben; während „Wird in der Forschung gespeichert…“ sind
     die Schaltflächen nicht verfügbar;
+  - ab Forschung 1.42.0 zeigt die Gruppe nach der Wahl, der Korrektur und dem Zurücknehmen der Korrektur sofort den
+    neuen Stand (die Wahl, die Zahl der Aufgaben mit der anderen Art des Herunterladens, **Korrektur zurücknehmen**),
+    nie den Stand von vor dem Schreiben;
   - nur am Computer mit der Forschung: das Gerät hat weder den Schalter noch die Korrektur.
 - **Grenzen:** nur mit einer Forschung, die Bücher schickt; nicht im Strom-Archiv oder in einer Forschung, die auf
   einen Agenten wartet. Wird die Forschung inzwischen auf das Strom-Archiv umgestellt, verschwindet die Gruppe.
@@ -1583,6 +1607,7 @@ Die Einstellungen der Bücher der Forschung ([R6.8.3](R6-awaiting-action.md#R6.8
   [R6.8.3](R6-awaiting-action.md#R6.8.3), [R6.8.5](R6-awaiting-action.md#R6.8.5).
 - **Gilt seit:** Forschung 1.35.0, App 3.30.0; **Ganzes Buch zum Herunterladen** Forschung 1.40.0, App 3.35.0
 
+<!-- zdroj: research:90583779 src/core/livestatus.ts forget(wait) (po /books/whole a /books/fix čeká /status na nový stav), src/core/live.ts archive s fix a undoable · dirigent:spec/105 U7 -->
 <!-- zdroj: app:d3347e3f, 9e638576 src/ui/research-tree-settings-ui.ts (Celá kniha ke stažení, náhled opravy, Escape/Zrušit, razítko, Vrátit opravu), src/ui/books-setting-view.ts (segment, šipky), src/research-link.ts POST books/whole, books/fix, src/history-bridge.ts (books/whole a books/fix jen počítač), src/ui/research-overview-ui.ts (Stažení: …, Celá kniha) · strings.ts researchTree.whole.* (title, desc, yes, no, byTerms, terms, own, fixHint, fix, undo, changes, toWhole, toImages, now, after, remains, note, confirm, fixed, undone, undoChanged, changed), live.books.get, detailWhole, wholeHave · CHANGELOG.cs.md 3.35.0 „Celá kniha archivu“ -->
 <!-- zdroj: app:224a1358 src/ui/books-setting-view.ts (pole, (výchozí), Vrátit výchozí, přepínač) · src/ui/research-tree-settings-ui.ts showResearchTreeSettings group books, booksBody, překreslení mimo fokus · src/research-link.ts booksSettings, POST books (400 books.body, 409 directions.archive → skupina zmizí, 503 research.busy) · strings.ts researchTree.booksGroup, booksSum, minTasks*, sameBook*, resetDefault, booksOk, booksBusyErr, booksRetry · research:b1749433 src/core/live.ts POST /books · ZADANI_DEV_knihy-ukolu.md §4 -->
 
@@ -2163,7 +2188,18 @@ immer im Terminal der Forschung bestätigt, auch wenn es mit einem Klick in der 
 - **Ab App 3.28.0:** mit Forschung 1.32.0 lässt sich um selbstständige Arbeit des Agenten an der Warteschlange aus
   der App bitten ([S4.2.3](#S4.2.3)). Gestartet wird sie vom Terminal der Forschung erst nach der Bestätigung
   ([R7.1.2](R7-when-the-agent-works.md#R7.1.2)); die Bedingung und ihre Einstellung bleiben im Terminal.
+- **Ab App 3.37.0 (Forschung 1.42.0):** Widersprüche aus Änderungen und Hypothesen entscheidet eine mit der
+  Forschung gekoppelte App ohne Terminal; die Kopplung bestätigt der Mensch mit einem Code aus dem Fenster der
+  Forschung ([R5.6.2](R5-conflicts.md#R5.6.2)). Eine Hypothese wieder öffnen bleibt im Terminal. Einen Widerspruch
+  zwischen Quellen entscheidet die App durch eine Angabe oder einen eigenen Schluss mit Begründung
+  ([R5.6.6](R5-conflicts.md#R5.6.6)); mit einer älteren Forschung bleibt er im Terminal.
 
+- **Ab App 3.37.0 (Forschung 1.42.0):** ohne Terminal auch die Prüfung einer Website
+  ([R6.2.2](R6-awaiting-action.md#R6.2.2)) und die vorgeschlagene Fassung einer Abschrift bei der Quelle
+  ([R3.4.1](R3-verification-and-citation.md#R3.4.1)). Die Kopplung lässt sich auch im Forschungspanel einschalten und
+  aufheben ([R5.6.2](R5-conflicts.md#R5.6.2)).
+
+<!-- zdroj 3.37.0: app:982ba692, e45c6855 src/research-decide.ts decideMode · research:c8e74f30 src/core/live-here.ts · dirigent:spec/174 rozhodnutí 1, 5 · spec 175: app:5d40004f, research:5d187c35 -->
 <!-- zdroj: research:v1.25.2 src/core/links.ts (hlavička: nic se nezapíše bez slova člověka v terminálu) · src/core/live.ts (hlavička mostu) · app:v3.21.2 src/research-link.ts:66 · HEAD src/research-directions-write.ts · 3.28.0: app 9cf43b22 src/ui/queue-work-dialog.ts (aplikace nic nespouští, odkaz work) · spec 052 K6.2 (cesta terminál) -->
 
 <a id="S4.7"></a>
@@ -2217,3 +2253,366 @@ Gruppen des Stammbaums; Erzählungen und Geschichte eines Hauses, das der Stammb
 - **Gilt seit:** App 3.36.0, Forschung 1.41.0
 
 <!-- zdroj: app:cc8fc500 src/research-find.ts (FIND_TYPES, FIND_TIMEOUT_MS 4000, FIND_FIRST_TIMEOUT_MS 15000, FIND_DEBOUNCE_MS 300, FIND_LIMIT_LIST 20, FIND_LIMIT_PANEL 50, FIND_SUBS task/search/input/lesson/session/other, sortFindReply: TREE_TYPES a TREE_LETTERS nikdy, dům stromu story/timeline do Vyprávění a Domů) · src/ui/fulltext-research-ui.ts ftResearchBase (ne isBrowse, ne isBridgelessWindow, aktivní výzkum, researchBridgeUp, findFeature; zařízení v domácí síti ne), openFtResearchHit (dům → openHouse section story/timeline, úkol čekající → Čeká na vyřízení, úkol → Fronta, ostatní open&show, soubory open&grep) · src/fulltext/fulltext-research-rows.ts FT_RES_SUB_LIMIT 3, ftResNoteHtml (researchPending, researchFailed + busy.retry) · src/person-picker.ts renderFt (dotaz jen při ftQueryReady) · strings.ts search.ft.group.inres, res.*, inclResearch, researchPending, researchFailed, openInResearch, inQueue, files, busy.retry · research:f8f65d02, b38a5073, 7f516092 src/core/live.ts GET /find (q 1…200, limit 1…50 výchozí 20, bez odvolaných, archiv bez session/lesson/task, 503 research.busy, nezapisuje se, zařízení 403) · src/core/livefind.ts (vlastní vlákno, rejstřík pro commit, jen změněné záznamy, zastavené dotazy, FIND_IDLE_MS) · src/core/find.ts FIND_NOT_IN_ARCHIVE, matchQuery opts.live · CHANGELOG.cs.md výzkumu 1.41.0 „Aplikace hledá ve výzkumu“ · dirigent:spec/165 §7, U3 -->
+
+<a id="S4.8"></a>
+## S4.8 Geschichte der Orte aus der App
+
+Das Fenster **Geschichte der Orte** zeigt, was die Forschung über die Geschichte der Regionen und Orte des Stammbaums
+gefunden hat, und verwaltet es: ausblenden, löschen, wiederherstellen, die Suche planen und die Reihenfolge ihrer
+Aufgaben in der Warteschlange. Regeln der Forschung: [R4.7](R4-places.md#R4.7).
+
+- **Grenzen:**
+  - der Umschalter **Regionalgeschichte** / **Ortsgeschichte**; die Reiter **Regionen**, **Orte**, **Ausgeblendet**,
+    **Gelöscht**;
+  - ein Ereignis der Geschichte gehört nicht zu den Daten des Stammbaums: Ausblenden und Löschen ändern den Stammbaum
+    nicht;
+  - eine Aktion, die die laufende Forschung nicht beherrscht, erscheint im Fenster nicht;
+  - Arbeit des Agenten (KI) haben nur **Planen** und das Einschalten von **Ortsgeschichte von selbst**; die übrigen
+    Aktionen gehen über die Brücke und öffnen nichts ([S4.5.1](#S4.5.1)).
+- **Bedienung:** App: Menü und Legende der Geschichte auf der Zeitleiste des Lebens einer Person → **Geschichte der
+  Orte verwalten ›** ([A6.3](A6-views.md#A6.3)); Karte der Geschichte → Ort; **Geschichte: … ›** in der
+  **Warteschlange** ([S4.8.3](#S4.8.3))
+- **Gilt seit:** App 3.17.0 (Fenster, Reiter, **Als Erstes suchen**, **Für diesen Stammbaum nicht suchen**, **Region
+  zuordnen**); App 3.37.0 mit Forschung 1.42.0 (Detail des Ortes, Auswahl, Aufgaben, **Suche**)
+
+<!-- zdroj: app:31ff572d…2f7c4345 src/ui/history-manage-ui.ts openHistoryManage (tab regions/places/hidden/deleted, site:, region), src/ui/history-card-ui.ts:563, :580, :950 manageOpen, src/ui/history-map-ui.ts:502 · strings.ts history.manage, manageOpen, switchRegions, switchPlaces, tabRegions, tabPlaces, tabHidden, tabDeleted · features history.tasks, history.plan, history.drop.keep, history.delete.bulk, history.hide.bulk, experiments.historyMode, experiments.historyPlaces.on · CHANGELOG.cs.md 3.37.0 „Správa dějin míst“ · dirigent:spec/171 K1–K8, ZADANI_DEV_sprava-dejin-2 -->
+
+<a id="S4.8.1"></a>
+### S4.8.1 Detail eines Ortes
+
+Die Zeile eines Ortes öffnet sein Detail: den Kopf (Regionen, Zahl der Personen und Ereignisse), die Zeile
+**Ortsgeschichte und Umgebung:** mit dem Zustand (**noch nicht gesucht**, **erledigt** mit Datum) und die Ereignisse des
+Ortes in Gruppen nach Herkunft.
+
+| Gruppe | Was sie enthält |
+|---|---|
+| **Ortsgeschichte und Umgebung** | Ereignisse, die die Forschung für den Ort und die Umgebung bis 10 km gefunden hat |
+| **Geschichte der Region …** | Ereignisse der Regionen, zu denen der Ort gehört, mit Jahren („… gehört 1850–1918 zur Region“) und dem Link **Ganze Region ›** |
+| **Aus Forschungsquellen** | lokale Funde aus den Quellen der Forschung beim Ort |
+
+- **Grenzen:**
+  - der Filter **Herkunft**: **alle**, **Ortsgeschichte und Umgebung**, **Region …**, **aus Forschungsquellen**;
+  - das Löschen eines Ereignisses der Region aus dem Detail des Ortes fragt nach (**Ereignis der Region löschen?**):
+    das Ereignis verschwindet an allen Orten der Region und aus allen Stammbäumen auf diesem Computer. Die zweite Wahl
+    ist **Nur am Ort … ausblenden**;
+  - ein gelöschtes Ereignis holt der Reiter **Gelöscht** zurück.
+- **Bedienung:** App: Fenster **Geschichte der Orte** → **Orte** → Zeile des Ortes
+- **Gilt seit:** App 3.37.0, Forschung 1.42.0
+
+<!-- zdroj: app:31ff572d, 40a7bbc5, b8a79b3c src/ui/history-manage-ui.ts (site:<key>, skupiny podle původu) · strings.ts history.siteSub, siteMeta, siteOwnLine, siteStateNone, siteStateDone, groupPlace, groupRegion, groupLocal, groupRegionYears, wholeRegion, filterOrigin, originAll, originPlace, originRegion, originLocal, deleteRegionFromSiteTitle, deleteRegionFromSite, hideAtPlaceOnly · dirigent:spec/171 K1 -->
+
+<a id="S4.8.2"></a>
+### S4.8.2 Mehrere Ereignisse auswählen: ausblenden, löschen, wiederherstellen
+
+**Auswählen** im Detail einer Region oder eines Ortes, unter **Ausgeblendet** und unter **Gelöscht** schaltet die
+Liste auf Auswahl um.
+
+- **Auswahl:** **Alle auswählen (n)**, mit Filter **Alles auswählen, was der Filter zeigt (n)**; **n ausgewählt**,
+  **Auswahl aufheben**, **Außerhalb des Filters abwählen**; **Fertig** beendet die Auswahl.
+- **Ausblenden:** im Detail der Region **In diesem Stammbaum ausblenden**, im Detail des Ortes **Am Ort … ausblenden**,
+  oder **Ausblenden…** mit der Wahl **Am Ort …** / **Im ganzen Stammbaum**. Ausblenden fragt nicht und lässt sich
+  zurücknehmen (**Ausgewählte wieder anzeigen**).
+- **Löschen…** fragt mit der Zahl (**n Ereignisse löschen?**): Ereignisse der Region gehen aus dem Katalog der Region
+  und verschwinden aus allen Stammbäumen auf diesem Computer; lokale Ereignisse aus den Quellen nur in diesem
+  Stammbaum. Die Forschung sucht sie nicht wieder.
+- **Alles der Region löschen…**: der ganze Katalog der Region; die Geschichte der Region lässt sich später erneut
+  planen. **Alles am Ort löschen…**: die Ortsgeschichte und Umgebung und die Funde aus den Quellen; Ereignisse der
+  Regionen bleiben (löschen lassen sie sich nur durch Auswählen, oder am Ort ausblenden).
+- **Wiederherstellen:** unter **Gelöscht** **Ausgewählte wiederherstellen** und **Alle wiederherstellen (n)**.
+- **Grenzen:**
+  - eine Aktion schreibt die ganze Auswahl auf einmal (höchstens 500 Ereignisse, [R4.7.4](R4-places.md#R4.7.4));
+  - lässt sich ein Teil nicht löschen, sagt die App „k von n gelöscht; …“, und die nicht gelöschten bleiben
+    ausgewählt;
+  - die Forschung läuft nicht: Ausblenden wird gespeichert, sobald sie läuft (bis dahin nur in diesem Browser);
+    löschen lässt sich nur bei laufender Forschung ([S4.8.7](#S4.8.7)).
+- **Bedienung:** App: **Auswählen** im Detail der Region und des Ortes, unter **Ausgeblendet** und **Gelöscht**
+- **Gilt seit:** App 3.37.0, Forschung 1.42.0
+
+<!-- zdroj: app:f3244345, 57e0f549 src/ui/history-manage-ui.ts (pick, jedno volání pro výběr) · strings.ts history.pick, pickDone, pickAll, pickAllShown, picked, pickClear, pickOutsideClear, pickHideTree, pickHidePlace, pickHide, pickHideAtPlace, pickHideWholeTree, pickDelete, deleteNTitle, deleteNBody, deleteNLocal, deleteAllRegion, deleteAllPlace, deleteAllRegionBody, deleteAllPlaceBody, deleteAllPlaceKeep, deletedPartly, pickNoBridge · research:65cf0c95 (nejvýš 500) · dirigent:spec/171 K2 -->
+
+<a id="S4.8.3"></a>
+### S4.8.3 Geschichtsaufgaben im Fenster und in der Warteschlange
+
+Die Zeile einer Region und eines Ortes zeigt die Aufgabe zur Geschichte in der Warteschlange der Forschung: Nummer
+(T…), Art (**Suche der Region**, **Ergänzung der Jahre**, **Ergänzung der Arten**, **Ortsgeschichte und Umgebung**) und
+Zustand.
+
+| Zustand | Text in der Zeile |
+|---|---|
+| wartet in der Warteschlange | **Geplant · an n. Stelle** |
+| als Erstes | **Geplant · nächste Sitzung** |
+| zurückgestellt | **Zurückgestellt bis …** / **Zurückgestellt** |
+| abgebrochen | **Aufgabe abgebrochen** |
+| erledigt | Datum mit **zuletzt** |
+
+- **Grenzen:**
+  - mehrere Aufgaben bei einer Region: die erste in der Zeile, weitere als „+n“; das Detail der Region hat den Block
+    **Aufgaben in der Warteschlange · n**;
+  - der Kopf des Fensters fasst zusammen: „In der Warteschlange: n Aufgaben zur Geschichte · r laufen“;
+  - ein Klick auf die Nummer der Aufgabe (**In der Warteschlange der Forschung öffnen**) schließt das Fenster und öffnet
+    die **Warteschlange** mit dieser Aufgabe;
+  - eine Aufgabe zur Geschichte in der **Warteschlange** hat einen Weg zurück, in der Zeile und im ⋯ der Aufgabe:
+    **Geschichte: … ›** (Region), **Ortsgeschichte: … ›** (Ort), **Zuordnung der Orte ›**.
+- **Bedienung:** App: Fenster **Geschichte der Orte**, **Warteschlange** ([S4.2](#S4.2))
+- **Gilt seit:** App 3.37.0, Forschung 1.42.0
+
+<!-- zdroj: app:058020c1, 520ee55b, 6c48126f src/ui/history-manage-ui.ts:333–342 (cesta zpět), :1353 openQueueSearch · strings.ts history.taskTitle, taskPos, taskNextSession, taskParked, taskParkedNoDate, taskDropped, taskLast, taskWhat, tasksTitle, queueSummary, queueBackRegion, queueBackPlace, queueBackMapping · dirigent:spec/171 K3 -->
+
+<a id="S4.8.4"></a>
+### S4.8.4 Planen und die Aktionen einer Aufgabe
+
+Das ⋯ einer Region oder eines Ortes bietet Aktionen nach dem Zustand ihrer Aufgabe ([R4.7.2](R4-places.md#R4.7.2)).
+
+| Zustand | Aktionen |
+|---|---|
+| ohne Aufgabe | **Planen** (KI, eine Aufgabe an üblicher Stelle in der Warteschlange), **Als Erstes planen** (KI, in der nächsten Sitzung der Forschung) |
+| wartet in der Warteschlange | **Als Erstes**, **Zurückstellen ›** (**Für eine Woche**, **Für einen Monat**, **Ohne Datum**, **Grund (optional)**), **Aufgabe abbrechen…** |
+| als Erstes | **Zurück an die übliche Stelle** |
+| zurückgestellt | **Zurück in die Warteschlange** |
+| läuft | nur der Satz „Die Aufgabe läuft gerade: Reihenfolge, Zurückstellen oder Abbrechen gehen nicht mehr.“ |
+| Region nicht gesucht | **Wieder suchen** |
+
+- **Grenzen:**
+  - eine Region wird sofort geplant: eine Meldung mit der Nummer der Aufgabe und „in etwa k Sitzungen“ (Platz in der
+    Warteschlange ohne Aufgaben, an denen gerade gearbeitet wird) und **Rückgängig**, das die Aufgabe sofort abbricht.
+    Bei einer Aufgabe, die als nächste an die Reihe kommt (auch **Als Erstes planen** hinter einer gerade laufenden
+    Aufgabe), sagt die Meldung „in der nächsten Sitzung“. Dasselbe gilt für einen Ort;
+  - ein Ort wird mit der Bestätigung **Ortsgeschichte von … und Umgebung planen?** geplant: Umgebung, Schätzung (eine
+    Sitzung, etwa Minuten, verbraucht das Abo des KI-Agenten der Forschung) und das Häkchen **Als Erstes**;
+  - **Aufgabe abbrechen…** fragt nach: die Forschung legt die Aufgabe nicht von selbst wieder an, die Region lässt sich
+    jederzeit planen. Damit die Region gar nicht gesucht wird, gibt es im ⋯ **Für diesen Stammbaum nicht suchen**;
+  - ein Ort ohne Region: „Die Ortsgeschichte lässt sich planen, sobald der Ort einer Region zugeordnet ist.“; eine
+    Region, in der in ihren Jahren niemand aus dem Stammbaum lebte: „… Es gibt nichts zu suchen.“; eine erledigte
+    Suche: „Die Suche ist bereits erledigt.“ (erneut nur im Terminal, [R4.7.2](R4-places.md#R4.7.2));
+  - hat die Aufgabe inzwischen zu laufen begonnen, schließt sich das Menü („Die Aufgabe … hat inzwischen begonnen;
+    das Menü wurde geschlossen.“).
+- **Bedienung:** App: ⋯ in der Zeile der Region, des Ortes und der Aufgabe
+- **Gilt seit:** App 3.37.0, Forschung 1.42.0
+
+<!-- zdroj: app:104ddd51 src/history-manage.ts planSessions(pos, atWork), tasksAtWork (status working) · strings.ts history.toastPlannedRegion, toastPlannedPlace (k 1: „při nejbližším sezení“), placesSelfNote -->
+<!-- zdroj: app:20c4be61, 2b93ed45, 2f7c4345 src/ui/history-manage-ui.ts (menu podle stavu, :1702 toastPlannedRegion s undo → setTaskState drop), src/ui/history-place-ui.ts:124–160 (planPlaceTitle, placeCost, planFirstCheck) · src/research-link.ts:4027 historyPlaceEstimate · strings.ts history.plan, planFirst, planHint, planFirstHint, taskNext, taskNextHint, taskDefault, taskPark, parkWeek, parkMonth, parkNoDate, parkReason, taskWake, taskCancel, cancelTaskBody, cancelTaskNot, taskRunning, toastPlannedRegion, undo, errUnlocated, errNobody, errTaskDone, taskChanged · ZADANI_DEV_sprava-dejin-2 (tabulka akcí podle stavu) · dirigent:spec/171 K4 -->
+
+<a id="S4.8.5"></a>
+### S4.8.5 Suche: Automatisch oder Nur Geplantes
+
+Der Rahmen **Suche** im Kopf des Fensters fasst zusammen, wie die Forschung Geschichte sucht (z. B. „automatisch,
+gelegentlich · Regionen und Orte · alle 9 Arten“), und ändert es nach dem Öffnen ([R4.7.3](R4-places.md#R4.7.3)).
+
+- **Suchen:** **Automatisch** (die Forschung sucht selbst, nach der Häufigkeit) / **Nur Geplantes** (die Forschung
+  sucht nichts, was hier nicht geplant ist; Orte ordnet sie weiterhin selbst Regionen zu).
+- Nach dem Umschalten auf **Nur Geplantes** sagt die App, wie viele Aufgaben zur Geschichte in der Warteschlange
+  bleiben, mit **Aufgaben zur Geschichte in der Warteschlange zeigen**; der Kopf sagt dann „Die Forschung sucht nur die
+  hier geplante Geschichte.“
+- **Ortsgeschichte von selbst** wird mit **Einschalten** (KI) eingeschaltet: „Die Forschung wählt selbst die Orte mit
+  Position auf der Karte und den meisten Personen (höchstens 3 zugleich in Arbeit) und sucht ihre Geschichte und
+  Umgebung. Einen Ort mit abgebrochener Aufgabe wählt sie nicht von selbst erneut.“
+  ([R4.7.3](R4-places.md#R4.7.3), [R4.7.1](R4-places.md#R4.7.1)).
+- **Grenzen:** die Sucheinstellungen lassen sich nur auf dem Computer mit der Forschung ändern; sie werden sofort in die
+  Einstellungen nur dieser Forschung geschrieben (`--for-tree`, [R4.7.3](R4-places.md#R4.7.3)).
+- **Bedienung:** App: Fenster **Geschichte der Orte** → **Suche**
+- **Gilt seit:** App 3.37.0, Forschung 1.42.0
+
+<!-- zdroj: app:3cf4c20e, 3fe90110 src/ui/history-manage-ui.ts (searchSet) · strings.ts history.searchSet, setSumAuto, setSumPlanned, setSumBoth, setSumKinds, modeLabel, modeAuto, modePlanned, modeAutoNote, modePlannedNote, planOnlyQueued, planOnlyShow, switchPlacesSelf, placesSelfNote, switchOn, pacePlanned, managePlanned, searchSetDevice · research:84e429e7 src/core/live.ts:7572–7581 POST /experiments {historyMode}, {historyPlaces} → config set … --for-tree · dirigent:spec/171 K5 -->
+
+<a id="S4.8.6"></a>
+### S4.8.6 Ortsgeschichte im Reiter Orte und auf der Personenkarte
+
+Jeder Ort hat einen Zustand seiner eigenen Geschichte: **Ortsgeschichte:** **noch nicht gesucht**, **geplant**, **als
+Erstes**, **wird gesucht**, **erledigt · n**, **nichts belegt**, **wartet**, **Aufgabe abgebrochen**, **erst nach
+Zuordnung zu einer Region**.
+
+- **Reiter Orte:** der Filter **Ortsgeschichte:** **alle**, **noch nicht gesucht (n)**, **geplant (n)**, **erledigt
+  (n)**. Ortsgeschichte und Umgebung wird an geplanten Orten gesucht; von selbst nur mit eingeschalteter
+  **Ortsgeschichte von selbst**.
+- **Personenkarte:** die Zeile **Ortsgeschichte der Person:** mit den erledigten und geplanten Orten der Person und
+  ihrem Zustand, „k von n erledigt oder in der Warteschlange“ und dem Link **n Orte ohne Geschichte ›**. Er öffnet
+  **Orte der Person ohne Ortsgeschichte**, jeder mit **Ortsgeschichte planen…** (Bestätigung mit Kostenschätzung,
+  [S4.8.4](#S4.8.4)).
+- **Bedienung:** App: Fenster **Geschichte der Orte** → **Orte**; Personenkarte
+- **Gilt seit:** App 3.37.0, Forschung 1.42.0
+
+<!-- zdroj: app:23636997, 93b7fd8b src/ui/history-manage-ui.ts (places filter), src/ui/history-card-ui.ts (personPlaces) · strings.ts history.placeLine, placeLineNone…placeLineUnlocated, placesHowNote, placesFilterLabel, placesFilterAll, placesFilterNone, placesFilterPlanned, placesFilterDone, personPlaces, personPlacesMissing, personPlacesShort, personPlacesMenu, planPlaceItem, planPlaceItemHint · dirigent:spec/171 K6 -->
+
+<a id="S4.8.7"></a>
+### S4.8.7 Gerät, Archiv, eine nicht laufende oder ältere Forschung
+
+- **Grenzen:**
+  - auf einem Gerät lassen sich Ereignisse ausblenden, löschen, wiederherstellen und die Reihenfolge der Aufgaben
+    ändern; **Planen**, **Suche** und **Ortsgeschichte von selbst** nur am Computer („Planen geht nur auf dem Computer
+    mit der Forschung.“, [S5.12](S5-phone.md#S5.12));
+  - die Forschung als Archiv: „Die Forschung ist ein Archiv: Geschichte wird darin weder gesucht noch geplant.
+    Ausblenden und Löschen gehen.“;
+  - eine Forschung ohne verbundenen Agenten: „Planen geht, sobald der Agent verbunden ist.“; ausblenden und löschen
+    lässt sich;
+  - die Forschung läuft nicht: das Fenster zeigt den letzten bekannten Stand („Stand vom …“) mit der Markierung
+    **Forschung aus · Einschalten** ([S1.11](S1-connecting-app-and-research.md#S1.11)), und es lässt sich nur
+    ausblenden; das Ausblenden wird gespeichert, sobald die Forschung läuft;
+  - eine ältere Forschung, die nicht gesammelt löschen kann: die Auswahl lässt sich ausblenden, gelöscht wird einzeln
+    im ⋯ des Ereignisses; Aufgaben und **Suche** erscheinen nicht.
+- **Bedienung:** App: Fenster **Geschichte der Orte**
+- **Gilt seit:** App 3.37.0, Forschung 1.42.0
+
+<!-- zdroj: app:90781add, a90ae34d src/research-link.ts:324, :381 (history-plan, history-mode, history-places-self na zařízení false), :590 hide · strings.ts history.planOnComputer, manageArchive, planWaitAgent, pickNoBridge, pickOlder, statusAsOf, manageNoBridge, manageNoBridgeNote · src/history-manage.ts:1333 · dirigent:spec/171 K7, K8, O-B -->
+
+<a id="S4.9"></a>
+## S4.9 Aufgabe für den Agenten
+
+Dem Agenten der Forschung lässt sich aus der App eine Aufgabe in eigenen Worten geben, mit den Materialien, die sie
+betrifft, oder ohne sie: zum Beispiel „Die Zeichnung des Stammbaums der Horáks verarbeiten, die Personen im Stammbaum
+ergänzen“. Die Aufgabe kommt in der Warteschlange nach vorn, der Agent ergänzt an ihr nur, und nach dem Ende ist zu
+sehen, was sie im Stammbaum geändert hat; ihre Änderungen lassen sich als Ganzes zurücknehmen. Regeln der
+Forschung: [R11.8](R11-material-from-the-user.md#R11.8).
+
+- **Grenzen:**
+  - **Aufgabe für den Agenten…** (Marke KI, ohne Terminal) gibt es nur bei einer Forschung mit verbundenem Agenten,
+    die eine Aufgabe mit Anweisung kann, am Computer mit der Forschung und bei einem Stammbaum, der sich bearbeiten
+    lässt. Es fehlt im Strom-Archiv, bei einer Forschung, die auf den Agenten wartet, auf Telefon und weiteren
+    Geräten, im Ansichtsmodus und bei einem schreibgeschützten Stammbaum. Die Breite des Fensters entscheidet nicht;
+  - läuft die Forschung nicht, ist der Eintrag in Materialien grau („Eine Aufgabe für den Agenten lässt sich stellen,
+    wenn die Forschung läuft.“) und fehlt in der Warteschlange;
+  - die App startet nichts: die Aufgabe nimmt der Agent bei der nächsten Arbeit an der Warteschlange;
+  - mit einer älteren Forschung erscheint die Aktion nicht.
+- **Bedienung:** App: Fenster **Materialien** → Auswahl → **Aufgabe für den Agenten…** (in einem schmalen Fenster
+  oder wenn es nicht passt, im ⋯ der Leiste der Auswahl als Erstes); Details eines Materials → **Aufgabe für den
+  Agenten…**; **Forschungsübersicht** → **Warteschlange** → Überschrift → **Aufgabe für den Agenten…** (wenn es nicht
+  passt, im ⋯ **Weitere Aktionen der Warteschlange**), auch bei leerer Warteschlange. Ein eigenes Fenster der
+  Übersicht öffnet den Dialog im Hauptfenster. Terminal: `strom task add "<Anweisung>" --instruction`
+  ([R11.8](R11-material-from-the-user.md#R11.8)).
+- **Gilt seit:** App 3.37.0, Forschung 1.42.0
+
+<!-- zdroj: app:ad159e8c…ca76c362, ffb56015 src/ui/agent-task-ui.ts agentTaskGate (agent, onComputer, features task.instruction, researchDeviceAllows agent-task, ne isReadOnly; bridgeUp → on, jinak offRun), agentTaskSelWhy, src/ui/materials-window.ts (lišta výběru, ⋯), detail materiálu, research-overview-ui.ts (nadpis Fronty, headMore, queueEmpty) · strings.ts agentTask.act, offRun, headMore, queueEmpty, helpVersion · CHANGELOG.cs.md 3.37.0 „Úkol pro agenta a vypnutý výzkum na první pohled“ · research:7520279b src/core/live.ts POST /tasks, features task.instruction, task.undo · dirigent:spec/173 K1.1–K1.7 -->
+
+<a id="S4.9.1"></a>
+### S4.9.1 Der Dialog Aufgabe für den Agenten
+
+Der Dialog **Aufgabe für den Agenten** hat unter der Überschrift „Allgemeine Aufgabe“ oder „N Materialien
+angehängt“, das Feld **Anweisung für den Agenten**, die angehängten Materialien und einen Satz, wohin die Aufgabe in
+der Warteschlange kommt.
+
+- **Anweisung:** Pflicht, höchstens 2 000 Zeichen; der Zähler („1.736 / 2.000“) erscheint ab 1 600 Zeichen. Unter dem
+  Feld steht: „Der Agent ergänzt nur: Er überschreibt und löscht nichts, eine abweichende Angabe trägt er als
+  Alternative oder Hypothese mit Zitat ein. Die Anweisung ändert nicht, was die Forschung darf.“
+- **Materialien:** **Angehängte Materialien · N** mit Vorschauen; × nimmt ein Material aus der Aufgabe. Auf einmal
+  lassen sich höchstens 100 Materialien anhängen („Höchstens 100 Materialien lassen sich auf einmal anhängen.“).
+  Anhängen lässt sich auch ein Material, dessen Sortiervorschlag schon übernommen wurde. Nicht angehängt wird, und
+  der Dialog sagt es:
+  - eine Datei, die nur im Stammbaum ist („N Dateien sind nur im Stammbaum und werden nicht angehängt.“);
+  - die Stammbaumdatei („Die Stammbaumdatei wird nicht angehängt.“);
+  - eine ausgeblendete Datei („N ausgeblendete Dateien werden nicht angehängt.“).
+
+  Aus der Warteschlange wird die Aufgabe ohne Materialien gestellt: „Materialien lassen sich im Fenster Materialien
+  anhängen: Auswahl › Aufgabe für den Agenten…“. Ein Material, das die Forschung inzwischen ausgeblendet oder gelöscht
+  hat, lehnt die Forschung ab; im Dialog wird es grau.
+- **Wohin die Aufgabe kommt:**
+  - der Agent arbeitet: „Die Aufgabe kommt direkt nach der Aufgabe an die Reihe, an der der Agent gerade arbeitet.“;
+  - der Agent arbeitet nicht: „Die Aufgabe steht in der Warteschlange an erster Stelle.“;
+  - früher gegebene Anweisungen warten: „Die Aufgabe kommt nach der zuvor gegebenen Anweisung an die Reihe, vor den
+    übrigen Aufgaben der Warteschlange.“ (bei mehreren Anweisungen mit ihrer Zahl).
+- Weiter sagt der Dialog „Was der Agent öffnet, geht an den Modellanbieter.“ und „Nutzt das Abo oder Guthaben.“; den
+  zweiten Satz nicht, wenn die Forschung ohne Nachfrage sortiert
+  ([R11.5.3](R11-material-from-the-user.md#R11.5.3)).
+- **Aufgabe stellen** (auch Strg+Enter, ⌘+Enter). Escape mit geschriebener Anweisung fragt „Anweisung verwerfen?“
+  („Die geschriebene Anweisung wird nicht gespeichert.“) mit **Weiterschreiben** und **Verwerfen**. Lehnt die
+  Forschung die Aufgabe ab, zeigt der Dialog ihren Satz, und die Anweisung bleibt.
+- **Nach dem Stellen** eine Meldung mit **In der Warteschlange ›**:
+  - „Aufgabe gestellt. Die Aufgabe kommt direkt nach der laufenden an die Reihe.“;
+  - „Aufgabe gestellt. Die Aufgabe kommt nach den zuvor gegebenen Anweisungen an die Reihe.“;
+  - „Aufgabe gestellt. Der Agent nimmt sie bei der nächsten Arbeit an der Warteschlange.“, wo es geht, mit **An der
+    Warteschlange arbeiten…** ([S4.2.3](#S4.2.3)).
+
+  Wenn die Aufgabe endet, sagt eine Meldung, was hinzukam („Aufgabe für den Agenten erledigt: 4 Personen,
+  5 Beziehungen, 3 Angaben.“), mit **Änderungen anzeigen** ([S4.9.3](#S4.9.3)).
+- **Bedienung:** App: Dialog **Aufgabe für den Agenten**
+- **Gilt seit:** App 3.37.0, Forschung 1.42.0
+
+<!-- zdroj: app:src/ui/agent-task-ui.ts agentTaskSplit (treeOnly, treeFile, hidden), agentTaskLeftNotes, agentTaskCountText (AGENT_TASK_COUNT_FROM 1600), agentTaskWhereText (whereAfter, whereBusy, whereIdle), agentTaskRefusalText, agentTaskRefusedIds (task.material), :287 sortAsksCost, :421 toastAfter/toastBusy/toastIdle + queueWork · src/agent-task-bridge.ts AGENT_TASK_MAX_MATERIALS 100 · src/research-link.ts TASK_INSTRUCTION_MAX 2000 · strings.ts agentTask.*, materials.agentSort.privacy, cost · research:7520279b src/core/instruction.ts (2 000 znaků, 100 materiálů, task.material) · dirigent:spec/173 K1.2–K1.4 -->
+
+<a id="S4.9.2"></a>
+### S4.9.2 Die Aufgabe in der Warteschlange und in Materialien
+
+- **Warteschlange:** eine Aufgabe mit Anweisung hat das Etikett **Anweisung** und in der Reihe **Aufgabenart** den
+  Chip **Anweisungen** ([S4.2.4](#S4.2.4)). Zweite Zeile: die Zahl der Materialien und „In der App gestellt …“ oder
+  „Im Terminal gestellt …“. **Ganze Anweisung** klappt den Text der Anweisung mit Vorschauen der Materialien auf
+  (**Weniger** klappt ihn zu); ein Material, das nicht mehr in der Forschung ist: „Das Material „…“ ist nicht mehr in
+  der Forschung.“ Die Aufgabe vorn hat das Etikett „als Nächstes“ und das ⋯ der Aufgabe wie andere Aufgaben
+  ([S4.2.2](#S4.2.2)). Das Etikett **Anweisung** hat die Aufgabe auch in **Jetzt**.
+- **Erledigte Aufgaben für den Agenten (N):** unter der Warteschlange die Aufgaben mit Anweisung, die in den letzten
+  14 Tagen endeten, mit Zustand und **Änderungen anzeigen**. Zustände: wartet, läuft, erledigt, wartet auf Klärung,
+  zurückgestellt, abgebrochen, fehlgeschlagen, Änderungen zurückgenommen.
+- **Tagebuch:** eine Sitzung einer Aufgabe mit Anweisung hat das Etikett **Anweisung** und **Änderungen anzeigen**.
+- **Materialien:** ein an eine Aufgabe angehängtes Material hat auf der Vorschau und in der Liste (als erstes) das
+  Etikett „Agentenaufgabe: wartet“ (läuft, erledigt, zurückgenommen, zurückgestellt, abgebrochen); bei mehreren
+  Aufgaben ihre Zahl. Die Details des Materials haben die Zeile **Aufgaben für den Agenten**: Zustand und Zeit, die
+  Anweisung mit **Ganze Anweisung**, bei einer wartenden Aufgabe **Aus der Warteschlange nehmen**, bei einer beendeten
+  **Änderungen anzeigen**, bei einer zurückgenommenen „Änderungen am … zurückgenommen“.
+- **Grenzen:** die Aufgaben einer Datei und die erledigten Aufgaben zeigt die App für 14 Tage; offene Aufgaben immer.
+- **Bedienung:** App: **Forschungsübersicht** → **Warteschlange**, **Tagebuch**; Fenster **Materialien**. Terminal:
+  `strom task list --kind instruction`, `strom task show T…`.
+- **Gilt seit:** App 3.37.0, Forschung 1.42.0
+
+<!-- zdroj: app:src/ui/agent-task-ui.ts (listAgentTasks days 14, showQueueTask), src/agent-task-bridge.ts:53 (GET /material tasks 14 dní), :368 listAgentTasks · src/research-link.ts QUEUE_TASK_KINDS instruction · strings.ts agentTask.kind, mats, madeApp, madeTerm, whole, less, gone, doneHead, st, showChanges, tag, tagSt, tagMore, tasksRow, dropQ, undoneAt, live.taskKinds.instruction · research:7520279b GET /tasks?days=1…90, /status queue[].instruction, GET /material tasks · dirigent:spec/173 K1.5, K1.6 -->
+
+<a id="S4.9.3"></a>
+### S4.9.3 Was die Aufgabe geändert hat
+
+**Änderungen anzeigen** öffnet die Übersicht **Was die Aufgabe geändert hat**: „Aufgabe für den Agenten · beendet … ·
+N Änderungen“ und die Änderungen in Gruppen.
+
+- **Gruppen** in dieser Reihenfolge, leere erscheinen nicht: **Hinzugefügte Personen**, **Hinzugefügte Beziehungen**,
+  **Ergänzte Angaben und Ereignisse**, **Alternativen**, **Quellen**, **Hypothesen**, **Orte**, **Angelegte
+  Aufgaben**. Eine Person hat das Etikett **lebend**, eine als Spur eingetragene Angabe das Etikett **Spur**. Eine
+  Alternative zeigt beide Angaben: „bisher: … · aus dem Material: …“. Nach 10 Zeilen einer Gruppe **Weitere (n) ▸**.
+- Unter der Übersicht: „Die Änderungen sind in der Forschung, der Stammbaum übernimmt sie bei der nächsten
+  Aktualisierung.“ Eine Aufgabe ohne Änderungen: „Die Aufgabe endete ohne Änderungen im Stammbaum.“
+- Nach dem Zurücknehmen: „Änderungen … zurückgenommen. Die Übersicht bleibt lesbar.“
+- **Bedienung:** App: **Änderungen anzeigen** in der **Warteschlange**, in **Erledigte Aufgaben für den Agenten**, im
+  **Tagebuch**, in den Details des Materials und in der Meldung über das Ende der Aufgabe. Terminal:
+  `strom task show T…`.
+- **Gilt seit:** App 3.37.0, Forschung 1.42.0
+
+<!-- zdroj: app:src/ui/agent-task-ui.ts (přehled změn, more po 10), src/agent-task-bridge.ts GET /tasks/<T…>/changes · strings.ts agentTask.chTitle, chSub, groups, living, lead, alt, pending, none, undoneTop, more · research:7520279b, 4614407f src/core/taskchanges.ts (groups persons, families, facts, sources, hypotheses, conflicts, places, tasks; prázdné vynechány) · dirigent:spec/173 K1.6 -->
+
+<a id="S4.9.4"></a>
+### S4.9.4 Änderungen der Aufgabe zurücknehmen
+
+**Änderungen der Aufgabe zurücknehmen…** in der Übersicht der Änderungen nimmt alles, was die Aufgabe getan hat,
+auf einmal zurück. Zuerst zeigt es eine Vorschau.
+
+- **Vorschau:** „Änderungen der Aufgabe zurücknehmen?“, „Zurückgenommen werden alle Änderungen der Aufgabe:“
+  mit Zahlen und „Vorher legt die Forschung eine Sicherung an.“; **Zurücknehmen**. Danach die Meldung
+  „Änderungen der Aufgabe zurückgenommen.“
+- **Aufbauende Änderungen:** hat seitdem etwas auf den Änderungen der Aufgabe aufgebaut (eine andere Sitzung, der
+  Mensch, ein Senden aus dem Stammbaum hat dieselben Einträge geändert oder nennt, was die Aufgabe hinzugefügt hat),
+  zeigt die Vorschau statt der Zahlen „Auf den Änderungen bauen weitere auf“, höchstens 5 solche Änderungen (was und
+  wer: „in der App“, „im Terminal“, „Agent“, „aus dem Stammbaum gesendet“) und „und N weitere“, darunter „Deshalb
+  lassen sich die Änderungen jetzt nicht zurücknehmen. Das geht, sobald die aufbauenden Änderungen zurückgenommen
+  oder von Hand angepasst sind (in der Strom-App oder im Terminal).“ **Zurücknehmen** ist dann ausgeschaltet;
+  halb wird nichts zurückgenommen. Eine Person, die der Stammbaum kennt, nennt die Änderung mit ihrem Namen, wie
+  ihn der Stammbaum zeigt, nicht mit der Nummer der Forschung; eine Person, die der Stammbaum nicht kennt, bleibt
+  eine Nummer.
+- **Grenzen:**
+  - nur eine beendete Aufgabe, die noch nicht zurückgenommen wurde, und nur am Computer mit der Forschung (auf
+    einem Gerät: „Zurücknehmen geht am Computer mit der Forschung.“); läuft die Forschung nicht, ist die
+    Schaltfläche grau („Änderungen der Aufgabe lassen sich zurücknehmen, wenn die Forschung läuft.“);
+  - das Zurücknehmen des Zurücknehmens bietet die App nicht an; es geht im Terminal mit
+    `strom history back <head>` ([R11.8.2](R11-material-from-the-user.md#R11.8.2));
+  - eine Aufgabe, die noch nicht begonnen hat, hat nichts geschrieben: es genügt, sie aus der Warteschlange zu nehmen.
+- **Bedienung:** App: **Was die Aufgabe geändert hat** → **Änderungen der Aufgabe zurücknehmen…**. Terminal:
+  `strom task undo T…`, `--yes`.
+- **Gilt seit:** App 3.37.0, Forschung 1.42.0
+
+<!-- zdroj: app:0d0ed82a src/ui/agent-task-ui.ts agentTaskBlockedWhat ([P…]/P… → jméno osoby, neznámá zůstane), 4810b3b7 strings.ts agentTask.uDepNote · 556d5036 helpVersion odebráno -->
+<!-- zdroj: app:src/ui/agent-task-ui.ts agentTaskUndoGate (task.undo), náhled GET /tasks/<T…>/undo, blocked[] po 5 (uDepMore), by.via app/terminal, byAgent, bySend · strings.ts agentTask.undo, undoOff, undoPhone, uTitle, uLead, uBackup, uGo, uDepTitle, byApp, byTerminal, byAgent, bySend, uDepMore, uDepNote, uRunErr, toastUndone · research:4614407f, 4c379ef6, 72ea02ae src/core/taskundo.ts (task.undo.blocked, running, done, state, inbox, unsaved; blocked[].what, by.via) · dirigent:spec/173 K1.7, V5 -->
+
+<a id="S4.9.5"></a>
+### S4.9.5 Aufgabe für den Agenten auf einem Gerät
+
+Auf dem Telefon und einem weiteren gekoppelten Gerät werden Aufgaben für den Agenten nur gelesen: die Etiketten an
+Materialien, die Zeilen in der **Warteschlange**, **Erledigte Aufgaben für den Agenten** und die Übersicht **Was die
+Aufgabe geändert hat**. Eine Aufgabe stellen oder ihre Änderungen zurücknehmen geht dort nicht; die Brücke lehnt
+es vom Gerät ab.
+
+- **Bedienung:** Gerät: **Warteschlange**, **Materialien**, **Änderungen anzeigen**
+- **Gilt seit:** App 3.37.0, Forschung 1.42.0
+
+<!-- zdroj: app:src/ui/agent-task-ui.ts agentTaskReadOn (i na zařízení, ne viewMode), agentTaskGate (researchDeviceAllows agent-task), undoPhone · research:7520279b, 5ab372d2 (GET /tasks… zařízení, POST /tasks a /undo jen počítač, device.computer-only) · dirigent:spec/173 K1.7, spec 157 -->

@@ -37,7 +37,16 @@ The list is worked out from the research each time; nothing is written into it.
 - The page for the phone only reads: without the items for the terminal only, with stories, 20 items first, at most
   200 at once. It says **Decisions are made on the computer in the Research overview.**
 - **Since:** research 1.21.0. The page for the phone from 1.18.0, the remembered count in the menu from 1.22.0.
+- **From research 1.42.0 (app 3.37.0):** conflicts from edits also go to a Strom app that can decide them (paired
+  with the research, [R5.6.4](R5-conflicts.md#R5.6.4)); in the terminal they are then under **Also in the Strom app**.
+  The research sends them only to a version of the app it knows. In a Strom archive and in a research that waits for
+  its agent, an app that can do it also gets conflicts between sources; they are decided one by one
+  ([R5.6.7](R5-conflicts.md#R5.6.7)).
+- **From research 1.42.0:** files of a book set aside ([R9.5.1](R9-archives.md#R9.5.1)) do not count in the number
+  **only here in the terminal**; the Strom app deals with them at the book.
 
+<!-- zdroj 1.42.0 (odložené soubory): research:5d187c35 src/core/waiting.ts TERMINAL_ONLY bez aside, waitingFor aside bez terminalOnly (aplikace: /status books.aside) · dirigent:spec/175 K3.1 -->
+<!-- zdroj 1.42.0: research:c8e74f30, 11208e18 src/core/live.ts conflictsApp (rozpory v /status.waiting jen aplikaci, kterou zná: stromapp.ts APP_DECIDES_HERE) · src/core/waiting.ts:757 · app:6f4029cf src/research-waiting.ts waitingSection (conflict → decide) -->
 <!-- zdroj: research:src/core/waiting.ts:127 TERMINAL_ONLY, :139 waitingSplit, :149 waitingLine · src/cli/menu-waiting.ts:215-232 · src/core/waitkept.ts · src/core/phone-watch.ts WAITING_SHOWN, WAITING_ASKED · assets/lang/cs.json ui.waiting.split*, ui.wait.only.head, ui.phone.page.waiting.where -->
 
 <a id="R6.2"></a>
@@ -116,6 +125,23 @@ and its images can be seen**, **Only to be viewed there** or **It does not work*
 - **Controls:** terminal: `strom task wait T… --check <address> --on "<what>"`; in **What waits** **What is
   there?**, `strom task wake T… --check=works|view|no`.
 - **Since:** research 1.14.0
+- **From research 1.42.0 (app 3.37.0):** the answer can also be given in the Strom app paired with the research
+  ([R5.6.2](R5-conflicts.md#R5.6.2)), on the computer and on a device on the home network ([S5.12](S5-phone.md#S5.12)),
+  without the terminal:
+  - in the item **What is there?** the research's three choices, the field **Note for the research (optional)** and
+    **Send answer**; an app that is not paired has **Pair and send** and pairs first with the code from the window
+    **Strom**. The link to the page to check stays;
+  - the research writes the answer as `strom task wake T… --check=… --answer "…"` in the person's terminal: the answer
+    is at the task, saying it came from the Strom app (from a device also with its name), and the task goes back to
+    the queue (“Check saved, the task is back in the queue.”);
+  - an item that changed meanwhile elsewhere is not written: “T… changed meanwhile elsewhere. Nothing was written.”
+    A task that no longer waits: “T… waits for no answer now. Nothing was written.”;
+  - **Enforced by the code:** the answer goes only through the pairing. A request to the bridge with only its address
+    (the agent can have it too) is refused by the research: “T… is answered in the terminal through its link, or in
+    the Strom app paired on this computer. Nothing was written.”;
+  - with an older research the item keeps the link to the terminal.
+
+<!-- zdroj 1.42.0: research:5d187c35 src/core/checkapp.ts checkAsk (check works|view|no, text ≤ ANSWER_MAX, expect; 404 waiting.none, 409 waiting.changed, 409 waiting.no-check → argv task wake --check --answer --expect), src/core/live-here.ts device/check/<T>, src/core/device-gateway.ts (akce check, device.actions waiting.check), src/core/live.ts POST /waiting/T {do:check} → 403 check.link, features waiting.check · assets/lang/cs.json ui.check.refused.* · app:5d40004f src/ui/waiting-answer-form.ts (check: checkPick, checkNoteLabel, answerSend), src/ui/waiting-task-ui.ts waitingAnswerTexts (pairSend bez spárování), src/research-link.ts waiting-check (DEVICE_ALLOWS waiting.check) · strings.ts live.waitingTask.check*, conflict.pairSend · dirigent:spec/175 K1.1–K1.4 -->
 
 <!-- zdroj: research:src/commands/tasks.ts:439-470 checkUrl (task.check-search) · src/core/model.ts:510 CHECK_ANSWERS · src/core/waiting.ts:51-65 SECTION · src/cli/menu-waiting.ts:637 checkSite -->
 
@@ -235,6 +261,8 @@ decide**, see [R3.4.1](R3-verification-and-citation.md#R3.4.1)). Decisions come 
 - **Since:** research 1.28.0
 - **From research 1.29.0:** also open hypotheses without a proposal (**Decide**, **Leave it open**), **Change the
   decision** and the choice **Who decides the hypotheses**.
+- **From research 1.42.0 (app 3.37.0):** a paired app decides a hypothesis without the terminal, with an optional
+  reason, also several at once ([R10.3.3](R10-people-and-hypotheses.md#R10.3.3), [R5.6.4](R5-conflicts.md#R5.6.4)).
 
 <!-- zdroj: research:src/core/waiting.ts (kind hypothesis, section decide, DECIDE_RANK 0, open: priority -1 a hypothesesOpen jen při person, leftOpen, TERMINAL_ONLY hypotheses, actsAsArchive) · src/cli/menu-waiting.ts decideHypothesis (proposed / open / decided) · src/cli/menu-research.ts:532 · assets/lang/cs.json wait.group.hypotheses, ui.wait.hypothesis.proposed/accept/other/keep/decide/keepOpen/change/byAgent · CHANGELOG.cs.md 1.29.0 · src/cli/wizard.ts 5c (doporučení) · app:src/ui/person-research-ui.ts HYPOTHESES_OFFER_MIN -->
 
@@ -342,7 +370,15 @@ the computer.
   put right: in the app **Change the day it was sent**, in the terminal **Put right the day it was sent**
   ([R6.7](#R6.7)). In the app the list can be narrowed to one direction or one person
   ([S4.4](S4-research-from-the-app.md#S4.4)).
+- **From research 1.42.0 (app 3.37.0):** an app paired with the research decides conflicts from edits and hypotheses
+  by itself, without the terminal, one by one or several at once
+  ([R5.6.2](R5-conflicts.md#R5.6.2)–[R5.6.4](R5-conflicts.md#R5.6.4)). Reopening a hypothesis is still only possible
+  in the terminal.
+- **From research 1.42.0 (app 3.37.0):** a paired app also answers a check of a site ([R6.2.2](#R6.2.2)). A proposed
+  wording of a transcript opens from its row with the button **Decide at the source**: the source viewer with the
+  proposal in the app ([R3.4.1](R3-verification-and-citation.md#R3.4.1)), not the terminal.
 
+<!-- zdroj 1.42.0 (ověření webu, přepis): app:5d40004f src/ui/waiting-task-ui.ts waitingProposalButton (proposal.source → showSourceViewer), src/research-link.ts waitingProposalSource · strings.ts live.waitingTask.proposalOpen · research:5d187c35 · dirigent:spec/175 K1, K2.1 -->
 <!-- zdroj: research:src/core/live.ts:60-80 (POST /waiting, /group, PUT /media X-Strom-Task, POST /places/answer, /conflict 403), :2761 · src/core/waiting.ts:78-88 actionsOf · app:src/ui/research-overview-ui.ts · strings.ts:9972, :10078, :11953 · 1.38.0: research:fdfc1f26 src/core/live.ts POST /waiting {"do":"sent","at"}, /group (waiting.sentDay), src/cli/menu-waiting.ts ui.wait.a.redate · 1bc0d87c src/core/waiting.ts personsOf (waiting.persons) · app:6112d1eb src/research-waiting-write.ts waitingWrites (sentDay) · e4360924 src/research-waiting.ts WaitingScope, scopedWaiting -->
 
 <a id="R6.6"></a>
@@ -378,6 +414,9 @@ asks the person in a system window, or refuses the command.
 - **From research 1.38.0:** only a person also answers whether a send from the app came from a family tree
   (`strom sync as-import`, [S6.10.2](S6-tree-from-another-program.md#S6.10.2)) and requests the story of a house
   (`strom house story`, [S10.14.1](S10-houses.md#S10.14.1)).
+- **From research 1.42.0:** a person can also give the answer to a check of a site in the Strom app paired with the
+  research ([R6.2.2](#R6.2.2)); the person confirmed the pairing with the code from the research's window. The agent
+  cannot give it through the bridge: the research refuses a request with only the bridge's address.
 
 <!-- zdroj: research:src/commands/tasks.ts:897-970 (requireHuman :941, task.check-person :932) · src/commands/archives.ts:586-645 · src/commands/calibrate.ts:320 · src/commands/placeid.ts:343 person · assets/method/waiting.md, narrate.md:26-31 · src/cli/menu-waiting.ts:45 ANSWER_MAX · 1.26.0: userOnly u story approve/discard, offline answer, conflict leave, sync undo/discard (commity 4683a22d, 1189532f, 942c56f9), fixes.ts edit-decisions/woken-waits (person at the terminal) · 1.28.0: analysis.ts hypothesis decide (person), batch.ts def.person (commit 9b12256a) · 1.29.0: setup.ts syncDecisions hypotheses.decide (requireHuman), config.ts hypothesesDecide výchozí agent; strom help source reading („The person's alone … an agent never decides it“), strom help source proposal („Only the person decides it“) · 1.35.0: research:fb94435f src/commands/sync.ts sync note (person, agentMay s odpovědí), src/core/shorternote.ts decideShorterNote (shorter.person) · 1.38.0: research:src/cli/help.ts HUMAN_COMMANDS „sync as-import“, src/commands/sync.ts sync as-import person („never an agent“), src/commands/house.ts house story person, src/cli/main.ts:310 requireHuman -->
 
@@ -825,7 +864,7 @@ to leave as it is can be left.
     findings are among those the person left. Who gave it and where (terminal or app) is written. `--unkeep`
     (operation `task.audit-unkeep`) takes it back.
 - **Task history:** `strom task show T…` shows the line “audit  kept as it is …” or “fixed by the audit … (T… split
-  off) — undone by strom task audit T… --unfix”.
+  off) — undone by strom task audit T… --unfix”. From research 1.42.0 the time of the fix is the computer's local time.
 - **App:** the bridge gives at a waiting item the finding (`audit`: kinds, fix, stamp), the preview of the fix
   (`GET <token>/waiting/<T…>/fix`) and the write (`POST <token>/waiting/<T…>` with `do: fix|unfix|keep|unkeep` and
   `expect`), feature `tasks.audit`. This holds in a Strom archive too
@@ -834,6 +873,7 @@ to leave as it is can be left.
   `--dry-run`. App: **Fix**, **Undo** in the notice, **Leave as is**.
 - **Since:** research 1.35.0
 
+<!-- zdroj: research:9c8ed4ae src/commands/tasks.ts task show localAt (fixed by the audit místním časem) -->
 <!-- zdroj: research:61c95c53, 15312d00, 6775c199 src/core/taskaudit.ts fixOf (wait-images / wait-book, split, left book-unknown, jen neznámé → nic), applyAuditFix (atomicky, expect → audit.changed, bez změn audit.none, before, rozdělení textu, splitFrom, op task.audit-fix), takeWaiting, sealAuditFix, undoAuditFix (audit.changed, dropped + retracted, original přesně, snímky zůstanou, op task.audit-unfix), keepAudit (auditKept at, by, givenIn, kinds, wait; podmnožina druhů; op task.audit-keep / task.audit-unkeep) · src/commands/tasks.ts task audit (--fix, --unfix, --keep, --unkeep, --expect jen s fix/keep, audit.person-only, STROM_FOR_APP → by app), task show řádky audit · strom help task audit · app:docs/ZADANI_VYZKUM_kontrola-ukolu.md „Odpověď výzkumu (U2)“ (most, kódy 409/404/503/423/507, i v archivu) · dirigent:spec/109 K1.5 -->
 
 <a id="R6.9.2"></a>

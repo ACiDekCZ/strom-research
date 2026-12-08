@@ -398,3 +398,31 @@ strom überwacht sie bei keinem Agenten und empfiehlt sie nicht; es schaltet an 
 - **Gilt seit:** Forschung 1.29.0
 
 <!-- zdroj: research:src/agents/files.ts AGENTS.md „## When you have computer use“ (Never suggest turning it on; page tools, not pixels; strom in own command line; consents left to the person; archives' rules) · src/core/codexhook.ts computerUseOnly (sky.*) · assets/lang/cs.json ui.doc.desktop.claude, ui.doc.desktop.codex · CHANGELOG.cs.md 1.29.0 · dirigent:test/vysledek-063-pruzkum.md kolo 1 (úrovně aplikací: prohlížeče read, terminály click, ostatní full; Chat bez složky má shell v cloudu) · spec/063-computer-use-usnadnit K1.3 -->
+
+<a id="R12.11"></a>
+## R12.11 Der Denkaufwand des Agenten: `model.effort`
+
+Der Denkaufwand sagt, wie lange das Modell des Agenten nachdenkt, bevor es antwortet. Der Mensch wählt ihn für die
+Sitzungen, die strom startet (selbstständige Arbeit, das Gespräch `strom chat`, das Lesen der Quellen), für jeden
+Agenten einzeln. Ohne Wahl gilt die Einstellung des Agenten. Empfohlen ist **medium**.
+
+- **Prüft der Code:**
+  - strom gibt dem Agenten den Denkaufwand nur für diese eine Sitzung, über dessen eigenen Schalter (Codex, Claude
+    Code, Antigravity, Grok Build). Die Einstellung des Agenten ändert er nie; bei Codex liest er sie nur und nennt
+    sie. OpenCode hat keinen eigenen Denkaufwand: er wird mit dem Modell gewählt;
+  - `strom setup` und `strom config` bieten die Stufen in der Reihenfolge **medium** (empfohlen: im Test wurden alte
+    Handschriften so gut gelesen wie auf high, für etwa drei Viertel der Kosten und zwei Drittel der Zeit), **high**,
+    **xhigh**, **low** und „Der eigenen Einstellung von … überlassen“ an. Ein schon gespeicherter Denkaufwand bleibt,
+    wie er ist, und die Einrichtung bietet ihn als Voreinstellung an;
+  - ein höherer Denkaufwand verbraucht die Limits des Abonnements schneller. Erhöhen darf ihn nur ein Mensch, auch für
+    einen Lauf der selbstständigen Arbeit über den Schalter des Agenten; senken darf ihn jeder, auch der Agent;
+  - der Wert gilt für alle Forschungen auf diesem Computer, mit `--for-tree` nur für einen Stammbaum; der Wert des
+    Stammbaums gewinnt;
+  - der Leser eines Dokuments ohne Wahl liest mit dem Agenten der Forschung mit diesem Denkaufwand; ein anderer Agent
+    ohne eingestellten Denkaufwand liest mit dem empfohlenen ([R8.8.1](R8-reading-scans.md#R8.8.1)).
+- **Bedienung:** Terminal: `strom setup` (der Schritt mit Modell und Denkaufwand), `strom config set model.effort
+  medium --agent claude`, `--for-tree`; `strom config unset model.effort` stellt die Einstellung des Agenten wieder
+  her.
+- **Gilt seit:** Forschung 1.14.0; **medium** empfohlen ab Forschung 1.42.0 (früher **high**)
+
+<!-- zdroj: research:ab2c7b2c src/agents/effort.ts (EFFORTS: codex, claude, antigravity, grok; RECOMMENDED_EFFORT medium, dřív high; offeredEfforts medium, high, xhigh, low; raisesEffort; effortArgs -c model_reasoning_effort / --effort / --reasoning-effort; OpenCode varianta s modelem), src/cli/model-choice.ts chooseEffort (předvolba současná hodnota, jinak první), src/commands/setup.ts effortDecision (zvýšení jen člověk, ui.consent.effort), src/commands/session.ts runEffort (zvýšení pro běh jen člověk), src/core/config.ts model.effort (tree: true), src/core/readchoice.ts readerDefault · assets/lang/cs.json ui.effort.medium, high, xhigh, low, own, ask, ui.consent.effort · CHANGELOG.cs.md 1.42.0 „Doporučená hloubka uvažování medium“, 1.14.0 (model.effort) · release 1.14.0 = b1637165 -->

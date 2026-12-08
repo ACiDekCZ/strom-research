@@ -63,7 +63,20 @@ aus der App liegen im gemeinsamen Ordner, jede Datei einmal.
 - **Bedienung:** Terminal: `strom pack` (ein Paket als Sicherung oder zur Weitergabe), `strom unpack`, `strom trees
   remove` ([S8.6](#S8.6)); App: ⓘ **Wo die Dateien liegen** im Fenster **Materialien**.
 - **Gilt seit:** Forschung 1.0.0; Dateien des Stammbaums aus der App in der Forschung 1.35.0
+- **Ab Forschung 1.42.0:** ein Mac, dessen Dokumente iCloud hält (**Ordner „Schreibtisch“ & „Dokumente“**):
+  - `strom setup` schlägt statt der Dokumente den Ordner `~/Strom` außerhalb von iCloud vor und sagt warum: eine
+    Forschung in iCloud wartet auf jede in die Cloud ausgelagerte Datei, auch Minuten. Eine Forschung, die schon in
+    iCloud liegt, lässt Enter, wo sie ist; ein anderer Ordner verschiebt sie;
+  - `strom doctor` sagt, dass die Forschung in iCloud liegt, mit der Zahl der Dateien nur in der Cloud, und rät zum
+    Verschieben auf die Platte des Computers (`strom setup`). Strom selbst lädt nichts herunter;
+  - git, das nur liest, wird nach 2 Minuten mit dem Fehler gestoppt, dass sich der Ordner der Forschung langsam liest
+    (iCloud, eine andere Cloud, ein Netzlaufwerk) und nichts geändert wurde; git, das schreibt, wird nie
+    unterbrochen. Im Terminal eines Menschen nach 5 Sekunden die Zeile „es wird auf git gewartet…“.
 
+  Gilt nur für die Dokumente im Benutzerordner, die iCloud wirklich hält; ein anderer Ordner Dokumente in iCloud Drive
+  zählt nicht. Ein ausdrücklich angegebener Ordner (`STROM_DOCUMENTS`) ändert sich nicht.
+
+<!-- zdroj 1.42.0: research:cb6b0593, 1b3685e0 src/core/git.ts:42 GIT_READ_TIMEOUT_MS 2 min (jen čtecí příkazy), src/core/gitwait.ts:10 GIT_WAIT_NOTE_MS 5000 (jen terminál člověka) · assets/lang/cs.json ui.setup.home.icloud, ui.setup.home.icloud.was, ui.doc.place.cloud, ui.doc.place.cloud.fix.icloud, ui.git.waiting, ui.error.git.slow, ui.error.git.slow.hint · dirigent:K067 -->
 <!-- zdroj: research:src/core/paths.ts, src/core/config.ts (home, shared), src/core/media.ts sharedMediaPath (media/<sha[0:2]>/<sha[2:4]>/<sha><ext>) · app:strings.ts materials.whereTitle, whereArchiveResearch, whereEncryptedResearch, desktopOnlyResearch -->
 
 <a id="S8.3"></a>

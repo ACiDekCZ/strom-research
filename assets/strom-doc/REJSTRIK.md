@@ -114,7 +114,7 @@ konci. Všechny mají definice ve všech čtyřech jazycích.
 | pl | Historia miejsca (app) · Historia miejsc (app, zarządzanie) | Udokumentowane wydarzenia w miejscu i okolicy mniej więcej do 10 km. Szuka się ich tylko wtedy, gdy człowiek je włączy lub poprosi o miejsce. |
 
 - **Genealogicky:** místní dějiny (local history) jako kontext.
-- **Čísla:** [R4.7](cs/R4-places.md#R4.7), R4.6, [A6.3.3](cs/A6-views.md#A6.3.3), A7.5.1
+- **Čísla:** [R4.7](cs/R4-places.md#R4.7), R4.7.1–R4.7.4, R4.6, [S4.8](cs/S4-research-from-the-app.md#S4.8), [A6.3.3](cs/A6-views.md#A6.3.3), A7.5.1
 
 <a id="batch-of-images"></a>
 ### Dávka snímků
@@ -202,6 +202,18 @@ konci. Všechny mají definice ve všech čtyřech jazycích.
 | pl | kolejka | Otwarte zadania wszystkich trwających linii w kolejności, w jakiej bierze je agent. |
 
 - **Čísla:** [R2.2](cs/R2-lines-and-queue.md#R2.2), R2.2.1, R2.2.2, R2.2.3, R2.4
+
+<a id="reasoning-effort"></a>
+### Hloubka uvažování
+
+| Jazyk | Termín | Definice |
+|---|---|---|
+| cs | hloubka uvažování, `model.effort` (terminál) · Důkladnost čtenáře (aplikace) | Jak dlouho model agenta přemýšlí, než odpoví, v sezeních, která spouští strom. Doporučená je medium; vyšší rychleji spotřebuje limity předplatného a zvýšit ji smí jen člověk. |
+| en | reasoning effort, `model.effort` (terminal) · Thoroughness of a reader (app) | How long the agent's model thinks before it answers, in the sessions strom starts. Medium is recommended; a higher one uses up a plan's limits sooner, and only a person may raise it. |
+| de | Denkaufwand, `model.effort` (terminal) · Gründlichkeit des Lesers (app) | Wie lange das Modell des Agenten nachdenkt, bevor es antwortet, in den Sitzungen, die strom startet. Empfohlen ist medium; ein höherer verbraucht die Limits des Abonnements schneller, und erhöhen darf ihn nur ein Mensch. |
+| pl | głębokość rozumowania, `model.effort` (terminal) · Staranność czytelnika (aplikacja) | Jak długo model agenta się zastanawia, zanim odpowie, w sesjach, które uruchamia strom. Zalecana jest medium; większa szybciej zużywa limity subskrypcji i zwiększyć ją może tylko człowiek. |
+
+- **Čísla:** [R12.11](cs/R12-where-the-agent-works.md#R12.11), R8.8.1
 
 <a id="browser-only-archive"></a>
 ### Jen přes prohlížeč člověka
@@ -331,12 +343,12 @@ konci. Všechny mají definice ve všech čtyřech jazycích.
 
 | Jazyk | Termín | Definice |
 |---|---|---|
-| cs | nedohledáno (terminal) · Neurčeno (app) | Místo, které výzkum nedokázal jistě určit. Zůstane mimo mapu se zápisem, proč a co by rozhodlo. |
-| en | not located (terminal) · Not identified (app) | A place the research could not identify with certainty. It stays off the map with a note of why and what would decide. |
-| de | nicht gefunden (terminal) · Nicht bestimmt (app) | Ein Ort, den die Forschung nicht sicher bestimmen konnte. Er bleibt ohne Karte, mit einem Eintrag, warum und was entscheiden würde. |
-| pl | nie odnaleziono (terminal) · Nieustalone (app) | Miejsce, którego badanie nie zdołało pewnie ustalić. Zostaje poza mapą z zapisem, dlaczego i co by rozstrzygnęło. |
+| cs | nedohledáno (terminal) · Výzkum neurčil (app) | Místo, které výzkum nedokázal jistě určit. Zůstane mimo mapu se zápisem, proč a co by rozhodlo. |
+| en | not located (terminal) · Not identified by the research (app) | A place the research could not identify with certainty. It stays off the map with a note of why and what would decide. |
+| de | nicht gefunden (terminal) · Von der Forschung nicht bestimmt (app) | Ein Ort, den die Forschung nicht sicher bestimmen konnte. Er bleibt ohne Karte, mit einem Eintrag, warum und was entscheiden würde. |
+| pl | nie odnaleziono (terminal) · Badanie nie ustaliło (app) | Miejsce, którego badanie nie zdołało pewnie ustalić. Zostaje poza mapą z zapisem, dlaczego i co by rozstrzygnęło. |
 
-- **Čísla:** [R4.1](cs/R4-places.md#R4.1), R4.1.2
+- **Čísla:** [R4.1](cs/R4-places.md#R4.1), R4.1.2, A6.5.10
 
 <a id="negative-search"></a>
 ### Negativní hledání
@@ -519,7 +531,7 @@ konci. Všechny mají definice ve všech čtyřech jazycích.
 | pl | sprzeczność (`ui.wait.kind.conflict`, `research.conflicts` Sprzeczności) | Zapis, że źródła o jednej danej się nie zgadzają: co najmniej dwa twierdzenia ze źródłami, otwarty do rozstrzygnięcia z uzasadnieniem. |
 
 - **Genealogicky:** konflikt důkazů (conflicting evidence); jeho vyřešení je součástí GPS.
-- **Čísla:** [R5.1](cs/R5-conflicts.md#R5.1), R5.1.1, R5.3, R5.6, R3.10, S3.4, S3.4.1
+- **Čísla:** [R5.1](cs/R5-conflicts.md#R5.1), R5.1.1, R5.3, R5.6, R5.6.6, R5.6.7, R3.10, S3.4, S3.4.1
 
 <a id="location-conflict"></a>
 ### Rozpor polohy
@@ -553,9 +565,9 @@ konci. Všechny mají definice ve všech čtyřech jazycích.
 | cs | zadáno ručně (terminal) · Umístěno ručně (app) | Poloha, kterou určil člověk, včetně každé polohy z aplikace. Výzkum ji nemění, jen se zeptá při rozporu. |
 | en | put there by hand (terminal) · Placed by hand (app) | A position set by a person, including every position from the app. The research does not change it; it only asks when there is a conflict. |
 | de | von Hand eingetragen (terminal) · Von Hand gesetzt (app) | Eine Lage, die der Mensch bestimmt hat, einschließlich jeder Lage aus der App. Die Forschung ändert sie nicht, sie fragt nur bei einem Widerspruch. |
-| pl | wpisane ręcznie (terminal) · Umieszczone ręcznie (app) | Położenie, które ustalił człowiek, w tym każde położenie z aplikacji. Badanie go nie zmienia, tylko pyta przy sprzeczności. |
+| pl | wpisane ręcznie (terminal) · Umieszczono ręcznie (app) | Położenie, które ustalił człowiek, w tym każde położenie z aplikacji. Badanie go nie zmienia, tylko pyta przy sprzeczności. |
 
-- **Čísla:** [R4.3](cs/R4-places.md#R4.3), R4.5
+- **Čísla:** [R4.3](cs/R4-places.md#R4.3), R4.5, A6.5.9
 
 <a id="reading-tuning"></a>
 ### Samoladění čtení
@@ -984,7 +996,7 @@ Pojmy aplikace a jejího spojení s výzkumem, v abecedním pořadí.
 | de | Hausname | Der Name eines Hauses, den ein Mensch gegeben hat (höchstens 80 Zeichen). Die Forschung überschreibt ihn nicht; in GEDCOM steht er im Datensatz `_HOUSE`. |
 | pl | nazwa domu | Nazwa domu nadana przez człowieka (najwyżej 80 znaków). Badanie jej nie nadpisuje; do GEDCOM trafia w zapisie `_HOUSE`. |
 
-- **Čísla:** [S10.1.2](cs/S10-houses.md#S10.1.2), S10.11
+- **Čísla:** [S10.1.2](cs/S10-houses.md#S10.1.2), S10.11, S10.15
 
 <a id="to-check"></a>
 ### K ověření
@@ -1104,7 +1116,7 @@ Pojmy aplikace a jejího spojení s výzkumem, v abecedním pořadí.
 | de | Stammbaum-Prüfung · Stammbaum prüfen… · Fehler in den Daten | Ein Bericht über den ganzen Stammbaum, eine Richtung oder eine Person: Übersicht, was das Wachstum bremst, empfohlene Schritte und die Fehler in den Daten (Verbindungen, Daten, Alter, Quellen, Hinweise und Häuser), mit der Forschung auch ihre Zeilen und KI-Prüfungen. Sie ändert den Stammbaum nicht; die Korrektur macht ein Mensch. |
 | pl | Kontrola drzewa · Sprawdź drzewo… · Błędy w danych | Raport o całym drzewie, linii lub osobie: podsumowanie, co hamuje rozwój drzewa, zalecane kroki i błędy w danych (powiązania, daty, wiek, źródła, wskazówki i domy), z badaniem także jego wiersze i kontrole AI. Drzewa nie zmienia; poprawkę robi człowiek. |
 
-- **Čísla:** [A5.1](cs/A5-tree-check.md#A5.1), A5.1.1, A5.1.2, A5.1.3, A5.1.4, A5.1.5, A5.8, A5.9, A5.1.6, A5.1.7, A5.1.8, A5.1.9, A5.9.1, A5.10
+- **Čísla:** [A5.1](cs/A5-tree-check.md#A5.1), A5.1.1, A5.1.2, A5.1.3, A5.1.4, A5.1.5, A5.8, A5.9, A5.1.6, A5.1.7, A5.1.8, A5.1.9, A5.9.1, A5.10, A5.11, A5.12
 
 <a id="ai-checks"></a>
 ### AI kontroly · Nálezy AI
@@ -1116,7 +1128,7 @@ Pojmy aplikace a jejího spojení s výzkumem, v abecedním pořadí.
 | de | KI-Prüfungen · Prüfung starten · KI-Befunde · Annehmen · Ablehnen | Ein wählbarer Teil der Stammbaum-Prüfung bei einem Stammbaum mit laufender Forschung: der Agent der Forschung liest die Daten und schlägt Korrekturen vor; er ändert nichts. Ein Lauf schreibt höchstens 30 Befunde. Ein angenommener Befund wird eine Aufgabe in der Warteschlange der Forschung, ein abgelehnter wird nicht mehr gemeldet. Es entscheidet ein Mensch, in der App oder mit `strom audit`. |
 | pl | Kontrole AI · Rozpocznij kontrolę · Ustalenia AI · Akceptuj · Odrzuć | Wybierana część kontroli drzewa przy drzewie z działającym badaniem: agent badania czyta dane i proponuje poprawki; niczego nie zmienia. Jeden przebieg zapisuje najwyżej 30 ustaleń. Zaakceptowane ustalenie staje się zadaniem w kolejce badania, odrzucone nie jest już zgłaszane. Decyduje człowiek, w aplikacji lub przez `strom audit`. |
 
-- **Čísla:** [A5.1.6](cs/A5-tree-check.md#A5.1.6), A5.1.7, A5.1.8, A5.1.9, A5.9.1
+- **Čísla:** [A5.1.6](cs/A5-tree-check.md#A5.1.6), A5.1.7, A5.1.8, A5.1.9, A5.9.1, A5.13
 
 <a id="gedcom-conversion"></a>
 ### Konverze GEDCOM
@@ -1284,7 +1296,7 @@ Pojmy aplikace a jejího spojení s výzkumem, v abecedním pořadí.
 | de | Kein Fehler · Zwei verschiedene Personen (bei einer möglichen doppelten Person) (app) · `strom quality dismiss` (terminal) | Die Marke eines Menschen bei einem Befund der Prüfung. Der Befund wird dann nicht gemeldet, bis sich seine Personen oder sein Gegenstand ändern. Der Agent schreibt sie nie. |
 | pl | To nie błąd · To dwie różne osoby (przy możliwym duplikacie) (app) · `strom quality dismiss` (terminal) | Oznaczenie człowieka przy wyniku kontroli. Wynik nie jest potem zgłaszany, dopóki nie zmienią się jego osoby lub przedmiot. Agent nigdy go nie zapisuje. |
 
-- **Čísla:** [A5.7](cs/A5-tree-check.md#A5.7), A5.6
+- **Čísla:** [A5.7](cs/A5-tree-check.md#A5.7), A5.6, S5.18, S2.2.4
 
 <a id="unsupported-tags"></a>
 ### Nepodporováno
@@ -1416,7 +1428,7 @@ Pojmy aplikace a jejího spojení s výzkumem, v abecedním pořadí.
 | de | Porträt · Porträtausschnitt | Das Foto einer Person auf der Karte und der Personenseite: ein Quadrat von 256 px, im Editor aus dem ganzen Foto ausgeschnitten. Das ganze Foto bleibt als Anhang mit der Markierung **Porträt** bei der Person, sodass sich der Ausschnitt später ändern lässt; ein Porträt ohne es lässt sich nur innerhalb seines Quadrats ändern. |
 | pl | Portret · Kadrowanie portretu | Zdjęcie osoby na karcie i stronie osoby: kwadrat 256 px wykadrowany w edytorze z całego zdjęcia. Całe zdjęcie zostaje przy osobie jako załącznik z etykietą **Portret**, więc kadr można później zmienić; portret bez niego można zmieniać tylko w obrębie jego kwadratu. |
 
-- **Čísla:** [A12](cs/A12-portrait-and-couple-photo.md), A12.1, A12.1.1, A12.2, A12.3, A12.8
+- **Čísla:** [A12](cs/A12-portrait-and-couple-photo.md), A12.1, A12.1.1, A12.2, A12.3, A12.8, A12.7, S5.18, S2.2.4
 
 <a id="link-handoff"></a>
 ### Potvrzení odkazu
@@ -1680,7 +1692,7 @@ Pojmy aplikace a jejího spojení s výzkumem, v abecedním pořadí.
 | de | Gerät · `devices.mode` (Terminal) | Ein Telefon, ein Tablet oder ein weiterer Computer im selben Heimnetz; das Gerät öffnet die Forschung des Computers in der Strom-App, die ihm dieser Computer schickt. Es wird per QR-Code gekoppelt und hat einen eigenen Schlüssel; Zustimmungen und Einstellungen der Forschung bleiben auf dem Computer. |
 | pl | urządzenie · `devices.mode` (terminal) | Telefon, tablet lub kolejny komputer w tej samej sieci domowej, który otwiera badanie komputera w aplikacji Strom, przesłanej mu przez ten komputer. Paruje się kodem QR i ma własny klucz; zgody i ustawienia badania zostają na komputerze. |
 
-- **Čísla:** [S5.8](cs/S5-phone.md#S5.8), S5.9, S5.11, S5.12, S5.13, S5.14, S5.15, S5.16, S5.17
+- **Čísla:** [S5.8](cs/S5-phone.md#S5.8), S5.9, S5.11, S5.12, S5.13, S5.14, S5.15, S5.16, S5.17, S5.18
 
 <a id="view-mode"></a>
 ### Prohlížení · Režim prohlížení
@@ -1777,7 +1789,7 @@ Pojmy aplikace a jejího spojení s výzkumem, v abecedním pořadí.
 | de | Personenliste · fest · automatisch · Arbeitsliste | Ausgewählte Personen des Stammbaums unter einem Namen. Eine feste Liste hält ihre Personen und ändert sich von Hand; eine automatische Liste ist eine gespeicherte Regel (Stamm, Vorfahren, Nachkommen, Forschungslinie, Tabellenfilter, im Zeitraum hinzugefügt), deren Personen jedes Mal neu berechnet werden; eine Arbeitsliste ist eine feste Liste mit Abhaken des Erledigten. Sie dient als Umfang der Tabelle und im Export. |
 | pl | Lista osób · stała · automatyczna · robocza | Wybrane osoby drzewa pod jedną nazwą. Lista stała trzyma swoje osoby i zmienia się ręcznie; automatyczna to zapisana reguła (ród, przodkowie, potomkowie, linia badania, filtr tabeli, dodane w okresie), której osoby są za każdym razem wyliczane na nowo; robocza to lista stała z odhaczaniem gotowych. Służy jako zakres tabeli i w eksporcie. |
 
-- **Čísla:** [A11](cs/A11-lists-of-people.md), A11.1, A11.2, A11.3, A11.4, A11.5, A11.6, A11.7, A11.8, A11.9, A11.10, A6.7.19
+- **Čísla:** [A11](cs/A11-lists-of-people.md), A11.1, A11.2, A11.3, A11.4, A11.5, A11.6, A11.7, A11.8, A11.9, A11.10, A6.7.19, S2.2.4, S5.18
 
 <a id="archive-scans-family-photos"></a>
 ### Skeny z archivů, rodinné fotky a originály
@@ -1898,6 +1910,18 @@ Pojmy aplikace a jejího spojení s výzkumem, v abecedním pořadí.
 | pl | Sparowane telefony | Telefony, które zeskanowały kod QR z tego komputera i mogą otwierać stronę badania. Sparowanie obowiązuje do odłączenia, do zmiany adresu komputera, najwyżej 400 dni. |
 
 - **Čísla:** [S5.2](cs/S5-phone.md#S5.2), S5.6
+
+<a id="pair-and-send"></a>
+### Spárovat a odeslat
+
+| Jazyk | Termín | Definice |
+|---|---|---|
+| cs | Spárovat a odeslat · Spárovat (app) | Jednorázové spárování aplikace Strom s výzkumem na tomtéž počítači kódem z okna Strom Research. Teprve spárovaná aplikace rozhoduje rozpory a hypotézy sama, bez terminálu; zrušit ho jde v terminálu. |
+| en | Pair and send · Pair (app) | One-time pairing of the Strom app with the research on the same computer by a code from the Strom Research window. Only a paired app decides conflicts and hypotheses itself, without the terminal; it is removed at the terminal. |
+| de | Koppeln und senden · Koppeln (app) | Einmaliges Koppeln der Strom-App mit der Forschung auf demselben Computer durch einen Code aus dem Fenster von Strom Research. Erst eine gekoppelte App entscheidet Widersprüche und Hypothesen selbst, ohne Terminal; aufgehoben wird die Kopplung im Terminal. |
+| pl | Sparuj i wyślij · Sparuj (app) | Jednorazowe sparowanie aplikacji Strom z badaniem na tym samym komputerze kodem z okna Strom Research. Dopiero sparowana aplikacja sama rozstrzyga sprzeczności i hipotezy, bez terminala; usuwa się je w terminalu. |
+
+- **Čísla:** [R5.6.2](cs/R5-conflicts.md#R5.6.2), R5.6.3, R5.6.5
 
 <a id="join-into-one-event"></a>
 ### Spojit do jedné události
@@ -2079,6 +2103,18 @@ Pojmy aplikace a jejího spojení s výzkumem, v abecedním pořadí.
 
 - **Čísla:** [R6.9](cs/R6-awaiting-action.md#R6.9), R6.9.1, R6.9.2, [S4.4.8](cs/S4-research-from-the-app.md#S4.4.8), S4.4.9
 
+<a id="agent-task"></a>
+### Úkol pro agenta
+
+| Jazyk | Termín | Definice |
+|---|---|---|
+| cs | Úkol pro agenta (aplikace) · úkol s pokynem, `strom task add --instruction` (terminál) | Úkol, který člověk zadá agentovi výzkumu vlastními slovy, s materiály nebo bez nich. Jde ve frontě dopředu, agent na něm jen doplňuje a jeho změny jde vrátit jen celé, dokud na ně nic nenavázalo. |
+| en | Task for the agent (app) · task with an instruction, `strom task add --instruction` (terminal) | A task a person gives the research's agent in their own words, with materials or without. It goes to the front of the queue, the agent only adds on it, and its changes can be undone only as a whole while nothing has built on them. |
+| de | Aufgabe für den Agenten (App) · Aufgabe mit Anweisung, `strom task add --instruction` (Terminal) | Eine Aufgabe, die der Mensch dem Agenten der Forschung in eigenen Worten gibt, mit oder ohne Materialien. Sie kommt in der Warteschlange nach vorn, der Agent ergänzt an ihr nur, und ihre Änderungen lassen sich nur als Ganzes zurücknehmen, solange nichts auf ihnen aufbaut. |
+| pl | Zadanie dla agenta (aplikacja) · zadanie z poleceniem, `strom task add --instruction` (terminal) | Zadanie, które człowiek daje agentowi badania własnymi słowami, z materiałami lub bez. Idzie w kolejce na przód, agent przy nim tylko uzupełnia, a jego zmiany można cofnąć tylko w całości, dopóki nic na nich nie bazuje. |
+
+- **Čísla:** [S4.9](cs/S4-research-from-the-app.md#S4.9), S4.9.1–S4.9.5, [R11.8](cs/R11-material-from-the-user.md#R11.8), R11.8.1, R11.8.2, R2.2
+
 <a id="central-person"></a>
 ### Ústřední osoba
 
@@ -2201,6 +2237,91 @@ Pojmy aplikace a jejího spojení s výzkumem, v abecedním pořadí.
 
 - **Čísla:** [S10.3.4](cs/S10-houses.md#S10.3.4), S10.3.2
 
+<a id="location-source"></a>
+### Zdroj polohy
+
+| Jazyk | Termín | Definice |
+|---|---|---|
+| cs | Určil výzkum · Rozhodnuto ve výzkumu · Umístěno ručně · Vybráno z mapy · Mapa (OpenStreetMap) · Převzato odjinud · Zdroj polohy neuveden (app) | Kdo vybral polohu místa na mapě. Podle něj aplikace řekne, jak je poloha jistá, a nakreslí plný, nebo obrysový bod. Výzkum dostane jen souřadnice, zdroj ne. |
+| en | Identified by the research · Decided in the research · Placed by hand · Picked from the map · Map (OpenStreetMap) · Taken from elsewhere · Source of the location unknown (app) | Who picked a place's location on the map. By it the app says how sure the location is and draws a full or an outline point. The research gets only the coordinates, not the source. |
+| de | Von der Forschung bestimmt · In der Forschung entschieden · Von Hand gesetzt · Aus der Karte gewählt · Karte (OpenStreetMap) · Von anderswo übernommen · Herkunft der Position unbekannt (app) | Wer die Position eines Ortes auf der Karte gewählt hat. Danach sagt die App, wie sicher die Position ist, und zeichnet einen vollen oder einen umrissenen Punkt. Die Forschung bekommt nur die Koordinaten, die Herkunft nicht. |
+| pl | Ustalone przez badanie · Rozstrzygnięto w badaniu · Umieszczono ręcznie · Wybrano z mapy · Mapa (OpenStreetMap) · Przejęto z innego źródła · Źródło położenia nieznane (app) | Kto wybrał położenie miejsca na mapie. Według niego aplikacja mówi, jak pewne jest położenie, i rysuje punkt pełny albo konturowy. Badanie dostaje tylko współrzędne, źródła nie. |
+
+- **Čísla:** [A6.5.9](cs/A6-views.md#A6.5.9), A6.5.1, A6.5.12, R4.3
+
+<a id="suspicious-location"></a>
+### Podezřelá poloha
+
+| Jazyk | Termín | Definice |
+|---|---|---|
+| cs | Podezřelá poloha (app) | Poloha, která do stromu nesedí: leží daleko od ostatních míst rodiny, záznam výzkumu jmenuje jinou faru nebo okres, je to ulice nebo část obce, nebo mapa našla víc obcí toho jména. Aplikace na ní nic nemění; člověk ji ponechá, změní, nebo dá prověřit výzkumu. |
+| en | Suspicious location (app) | A location that does not fit the tree: it lies far from the family's other places, a research record names another parish or district, it is a street or part of a town, or the map found several towns of the name. The app changes nothing on it; a person keeps it, changes it or has the research check it. |
+| de | Verdächtige Position (app) | Eine Position, die nicht in den Stammbaum passt: Sie liegt weit von den anderen Orten der Familie, ein Eintrag der Forschung nennt eine andere Pfarrei oder einen anderen Bezirk, sie ist eine Straße oder ein Ortsteil, oder die Karte fand mehrere Orte dieses Namens. Die App ändert nichts daran; der Mensch behält sie, ändert sie oder lässt sie von der Forschung prüfen. |
+| pl | Podejrzane położenie (app) | Położenie, które nie pasuje do drzewa: leży daleko od innych miejsc rodziny, zapis badania wymienia inną parafię lub powiat, jest to ulica lub część miejscowości albo mapa znalazła kilka miejscowości o tej nazwie. Aplikacja nic w nim nie zmienia; człowiek je zostawia, zmienia albo zleca sprawdzenie badaniu. |
+
+- **Čísla:** [R4.4.1](cs/R4-places.md#R4.4.1), A6.5.9, A6.5.10, A6.5.12, R4.4
+
+<a id="not-found-by-the-map"></a>
+### Mapa nenašla
+
+| Jazyk | Termín | Definice |
+|---|---|---|
+| cs | Mapa nenašla (app) | Místo, které mapa hledala podle názvu a nenašla. Strom si to pamatuje i po novém otevření, do výzkumu to nejde. Zmizí, když místo dostane polohu, přejmenuje se nebo se sloučí. |
+| en | Not found by the map (app) | A place the map searched for by its name and did not find. The tree remembers it also after it is opened again; it does not go to the research. It disappears when the place gets a location, is renamed or merged. |
+| de | Von der Karte nicht gefunden (app) | Ein Ort, den die Karte nach seinem Namen gesucht und nicht gefunden hat. Der Stammbaum merkt es sich auch nach dem erneuten Öffnen; zur Forschung geht es nicht. Es verschwindet, wenn der Ort eine Position bekommt, umbenannt oder zusammengeführt wird. |
+| pl | Mapa nie znalazła (app) | Miejsce, którego mapa szukała po nazwie i nie znalazła. Drzewo pamięta to także po ponownym otwarciu; do badania to nie trafia. Znika, gdy miejsce dostanie położenie, zmieni nazwę albo zostanie scalone. |
+
+- **Čísla:** [A6.5.11](cs/A6-views.md#A6.5.11), A6.5.2, A6.5.10, R4.4
+
+<a id="fact-reliability-in-outputs"></a>
+### Spolehlivost údajů ve výstupech
+
+| Jazyk | Termín | Definice |
+|---|---|---|
+| cs | Spolehlivost údajů ve výstupech (Nastavení) · Spolehlivost údajů (přepínač výstupu) | Zda kniha, rodinné stránky, uložené HTML, stránka osoby a Dárek ukážou u údajů značku, kdo za hodnotou stojí, s legendou. Výchozí zapnuto; chráněná žijící osoba značku nemá. |
+| en | Fact reliability in outputs (Settings) · Fact reliability (output switch) | Whether the book, the family pages, the saved HTML, the person page and the Gift show at the facts a mark of who stands behind the value, with a legend. On by default; a protected living person has no mark. |
+| de | Verlässlichkeit der Angaben in Ausgaben (Einstellungen) · Verlässlichkeit der Angaben (Schalter der Ausgabe) | Ob Buch, Familienseiten, gespeichertes HTML, Personenseite und Geschenk bei den Angaben eine Marke zeigen, wer hinter dem Wert steht, mit Legende. Standardmäßig an; eine geschützte lebende Person hat keine Marke. |
+| pl | Wiarygodność danych w wynikach (Ustawienia) · Wiarygodność danych (przełącznik wyniku) | Czy książka, strony rodzinne, zapisany HTML, strona osoby i Prezent pokażą przy danych oznaczenie, kto stoi za wartością, z legendą. Domyślnie włączone; chroniona żyjąca osoba nie ma oznaczenia. |
+
+- **Genealogicky:** hodnocení důkazu u údaje (evidence analysis) ve výstupu.
+- **Čísla:** [S7.11](cs/S7-reliability-and-verification.md#S7.11), S7.11.1, S7.11.2, A7.4, A7.6, A7.7, A7.9.3
+
+<a id="backed-by-sources"></a>
+### Doloženo prameny
+
+| Jazyk | Termín | Definice |
+|---|---|---|
+| cs | Doloženo prameny · Bez pramene | Značka údaje ve stromu, který nezná svůj původ a má prameny: údaj cituje pramen stromu, nebo ne. Údaj s krokem ověření nebo potvrzení má značku toho kroku. |
+| en | Backed by sources · No source | The mark of a fact in a tree that does not know its origin and has sources: the fact cites a source of the tree, or not. A fact with a step of verification or confirmation has the mark of that step. |
+| de | Durch Quellen belegt · Ohne Quelle | Die Marke einer Angabe in einem Baum, der seine Herkunft nicht kennt und Quellen hat: die Angabe zitiert eine Quelle des Baums oder nicht. Eine Angabe mit einem Schritt der Prüfung oder Bestätigung hat die Marke dieses Schritts. |
+| pl | Udokumentowane źródłami · Bez źródła | Oznaczenie danej w drzewie, które nie zna swojego pochodzenia i ma źródła: dana cytuje źródło drzewa albo nie. Dana z krokiem weryfikacji lub potwierdzenia ma oznaczenie tego kroku. |
+
+- **Čísla:** [S7.1](cs/S7-reliability-and-verification.md#S7.1), S7.11, A13.7
+
+<a id="how-the-facts-are-backed"></a>
+### Doložení údajů
+
+| Jazyk | Termín | Definice |
+|---|---|---|
+| cs | Doložení údajů (Statistiky, stránka osoby) · Jak číst knihu (kniha) | Kolik údajů osob je na které úrovni spolehlivosti a kolik má pramen. Okno Statistik, CSV a tabulka v knize počítají stejně: bez chráněných žijících. |
+| en | How the facts are backed (Statistics, person page) · How to read this book (book) | How many facts of people are at which level of reliability and how many have a source. The Statistics window, the CSV and the table in the book count the same: without protected living people. |
+| de | Belege der Angaben (Statistik, Personenseite) · So liest man dieses Buch (Buch) | Wie viele Angaben von Personen auf welcher Stufe der Verlässlichkeit sind und wie viele eine Quelle haben. Das Fenster Statistik, die CSV und die Tabelle im Buch zählen gleich: ohne geschützte Lebende. |
+| pl | Udokumentowanie danych (Statystyki, strona osoby) · Jak czytać tę książkę (książka) | Ile danych osób jest na którym poziomie wiarygodności i ile ma źródło. Okno Statystyk, CSV i tabela w książce liczą tak samo: bez chronionych żyjących. |
+
+- **Čísla:** [A13.7](cs/A13-tree-statistics.md#A13.7), S7.11.1, A7.6
+
+<a id="another-house"></a>
+### Jiný dům
+
+| Jazyk | Termín | Definice |
+|---|---|---|
+| cs | Je to jiný dům… (aplikace) · Odlišeno člověkem (výzkum) | Slovo člověka, že dva zápisy nejsou tentýž dům (oddělení). Platí v aplikaci i ve výzkumu: výzkum takové domy nikdy nespojí a přečíslování mezi nimi nenavrhne. |
+| en | It is a different house… (app) · Told apart by the person (research) | A person's word that two entries are not the same house (separation). It holds in the app and in the research: the research never joins such houses and proposes no renumbering between them. |
+| de | Es ist ein anderes Haus… (App) · Von der Person unterschieden (Forschung) | Das Wort eines Menschen, dass zwei Einträge nicht dasselbe Haus sind (Trennung). Es gilt in der App und in der Forschung: die Forschung verbindet solche Häuser nie und schlägt keine Umnummerierung zwischen ihnen vor. |
+| pl | To inny dom… (aplikacja) · Rozróżnione przez osobę (badanie) | Słowo człowieka, że dwa zapisy nie są tym samym domem (rozdzielenie). Obowiązuje w aplikacji i w badaniu: badanie nigdy nie połączy takich domów i nie zaproponuje przenumerowania między nimi. |
+
+- **Čísla:** [S10.15](cs/S10-houses.md#S10.15), S10.1.2, S10.12
+
 <a id="house-story"></a>
 ### Vyprávění o domě
 
@@ -2272,6 +2393,18 @@ Pojmy aplikace a jejího spojení s výzkumem, v abecedním pořadí.
 | pl | Badanie nie przyjęło zmian | Badanie odrzuciło wysłanie w całości (rozmiar, inne badanie, cudze drzewo genealogiczne, puste drzewo). Zmiany zostają w aplikacji. |
 
 - **Čísla:** [S2.5](cs/S2-edits-from-the-app.md#S2.5)
+
+<a id="research-off-mark"></a>
+### Výzkum vypnutý (značka)
+
+| Jazyk | Termín | Definice |
+|---|---|---|
+| cs | Výzkum vypnutý · Zapnout | Značka u okna, kterému chybí část od výzkumu, protože výzkum neběží. Na počítači s výzkumem ho zapne a okno se doplní; kde to nejde, řekne proč. |
+| en | Research off · Switch on | A mark at a window that misses the part from the research because the research is not running. On the computer with the research it switches it on and the window fills in; where that is not possible, it says why. |
+| de | Forschung aus · Einschalten | Eine Markierung an einem Fenster, dem der Teil von der Forschung fehlt, weil die Forschung nicht läuft. Am Computer mit der Forschung schaltet sie sie ein und das Fenster ergänzt sich; wo das nicht geht, sagt sie warum. |
+| pl | Badanie wyłączone · Włącz | Znacznik przy oknie, któremu brakuje części z badania, bo badanie nie działa. Na komputerze z badaniem włącza je i okno się uzupełnia; gdzie się nie da, mówi dlaczego. |
+
+- **Čísla:** [S1.11](cs/S1-connecting-app-and-research.md#S1.11), S1.11.1, S1.11.2, S1.11.3, S1.9
 
 <a id="fan-appearance"></a>
 ### Vzhled vějíře

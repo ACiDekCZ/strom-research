@@ -125,7 +125,8 @@ Portrét si pamatuje, ze které fotky a jak byl vyříznutý. Celá fotka zůsta
   - **Vzhled výběru:** na počítači s myší v okně širším než 1024 px okénko u tlačítka; na dotyku a v okně do 1024 px
     list zespodu se jménem osoby, na telefonu na šířku panel vpravo. Zavře ho Escape, klik vedle a volba fotky.
   - **Stavy výběru:** když výzkum neběží, fotky jen ve výzkumu chybí a výběr řekne „Fotky z výzkumu (3) jsou
-    dostupné, když výzkum běží.“, na počítači s **Spustit výzkum**. Se starším výzkumem, bez výzkumu a na dotyku
+    dostupné, když výzkum běží.“ a pod ní značka **Výzkum vypnutý · Zapnout**
+    (od aplikace 3.37.0, dřív **Spustit výzkum**; [S1.11](S1-connecting-app-and-research.md#S1.11)). Se starším výzkumem, bez výzkumu a na dotyku
     nabízí jen fotky stromu, bez věty. Soubor stromu, který po otevření stromu ještě nepřišel
     ([S1.4.1](S1-connecting-app-and-research.md#S1.4.1)), se načítá a nejde zvolit; soubor, který nepřišel, ve
     výběru není. Zvolená fotka z výzkumu se načítá ve výběru („Načítá se fotka z výzkumu…“); když se nenačte, výběr
@@ -270,6 +271,10 @@ Originál portrétu a fotka svazku jsou fotky: jdou do exportu s fotkami a vypad
 - **Export GEDCOM** zapíše fotku svazku jako obyčejný obrázek rodiny (`1 OBJE` u `FAM`), bez vlastní značky Stromu.
   Výřez a propojení portrétu s originálem se nezapíšou; originál jde jako obyčejná příloha osoby. Export **Zpět do
   {program}** fotky nemá ([S6.6](S6-tree-from-another-program.md#S6.6)).
+  - **Od aplikace 3.37.0:** export **Ke sdílení s ostatními** s režimem **Plná data** a celým stromem zapíše
+    u portrétu i výřez a odkaz na originál, když soubor nese i originál (přílohu osoby nebo fotku svazku). Soubor
+    načtený zpět do Stromu propojení vrátí. Výzkum výřezy ukládá a vrací, takže zařízení umí ukázat **Celá fotka**
+    a výřez upravit ([S2.2.4](S2-edits-from-the-app.md#S2.2.4), [S5.18](S5-phone.md#S5.18)).
 - **Import GEDCOM:** první obrázek rodiny (přednost má obrázek označený `_PRIM`, `_PRIMARY` nebo `_PERSONALPHOTO`
   `Y`; zapsaný přímo u rodiny i odkazem na záznam média `@O1@`) se stane fotkou svazku, když je obsažený přímo
   v souboru. Ostatní obrázky rodiny se uchovají pro **Zpět do {program}** jako dřív; obrázek, který se stal fotkou
@@ -281,6 +286,7 @@ Originál portrétu a fotka svazku jsou fotky: jdou do exportu s fotkami a vypad
 - **Ovládání:** **Export** → **Obsah**, **Soukromí žijících osob**; **Import → Import GEDCOM**, souhrn importu.
 - **Platí od:** aplikace 3.30.0
 
+<!-- zdroj: app:0a1c0a22 src/ged-lists.ts gedcomCropLines (_STROM_CROP x,y,w,h; _STROM_SHA, _STROM_DATA, _FAM; _TURN, _ANGLE, _MIRROR; bez zdroje v souboru nic), portraitSourceOf · src/ged-exporter.ts _STROM_CROP jen s photoSource a appRecords · src/ui/import-export.ts wholeFile · spec/168 O2, O4 -->
 <!-- zdroj: app:50e49518 src/photo.ts stripPhotos (portrét, photoSource, zdrojová příloha i při exportu příloh, Partnership.photo*, výřez zápisu bez fromAttachmentId), src/attachments.ts stripAttachments + dropDanglingPortraitSources, src/privacy.ts (žijící: photoSource, přílohy; svazek se žijícím partnerem bez fotky), CONTENT_PRESETS (small, skeleton bez fotek; back bez médií) · app:68c232ad src/ged-exporter.ts:2089 Partnership.photo → 1 OBJE u FAM bez _STROM_KIND, photoSource se nezapisuje · src/ged-parser.ts první obrázek rodiny (_PRIM/_PRIMARY/_PERSONALPHOTO Y první, na místě i @O1@) → Partnership.photo jen jako bezpečná data URL, ostatní v extras pro Zpět do, vložený se nezapíše dvakrát · src/ged-media-attach.ts attachGedcomMediaFile (partnershipId: jen obrázek, jen svazek bez fotky, dropMediaLink) · strings.ts privacy.contentPhotos, contentAttachments, presetSmall, presetSkeleton · ZADANI_DEV „Data a rozhraní“, §6 -->
 
 <a id="A12.8"></a>
