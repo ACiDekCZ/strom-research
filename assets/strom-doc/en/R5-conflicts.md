@@ -113,6 +113,8 @@ conflicts. Every decision has a conclusion and a reasoning: which evidence outwe
   - conflicts from edits the agent decided earlier are opened again by the fix `strom fixes show|run|undo
     edit-decisions`. The agent's decision stays in the conflict's note, the facts do not change. Only a person runs
     the fix in the terminal; it is not in a Strom archive. Until it has run, `strom check` points such conflicts out.
+- **From research 1.42.0 (app 3.37.0):** a person decides a conflict between sources in the app too: a claim or an own
+  conclusion and a required reason, written as from the link ([R5.6.6](#R5.6.6)).
 
 <!-- zdroj: research:assets/method/recording.md:76-78 · src/commands/analysis.ts:515-598 conflict resolve (by :561, poznámka „earlier decided“ :572-573, zápis :581) · src/core/conflicts.ts:105-113 againAllowed conflict.decided · src/core/conflicts.ts:27 conflictsToDecide · src/cli/context.ts:577 actor · cs.json ui.link.conflict.by, ui.conflict.earlier.* · 1.26.0: src/commands/analysis.ts:525, :572 conflict.users, :625 conflict leave (commit 1189532f) · src/commands/fixes.ts edit-decisions, strom check agent-decided-edit (commit 740e1893) -->
 
@@ -216,7 +218,14 @@ confirmation and a reason.
     value** (in an archive **Take the Strom archive's value**), **Leave it open**.
 - **From research 1.36.0:** with **Starting the agent from the Strom app: without the question** **Leave it to the
   agent** starts without asking ([S4.5.5](S4-research-from-the-app.md#S4.5.5)).
+- **From app 3.37.0 (research 1.42.0):** a conflict from an edit is decided right in the app, without the terminal,
+  when the app is paired with the research ([R5.6.2](#R5.6.2)): the choice of a side, an optional **Reason** and
+  **Send** ([R5.6.3](#R5.6.3)), several conflicts at once in **Awaiting action** ([R5.6.4](#R5.6.4)). A conflict
+  between sources is decided in the app by a claim or an own conclusion with a required reason ([R5.6.6](#R5.6.6),
+  [R5.6.7](#R5.6.7)). The terminal stays when the research is not running, cannot show the window with the code, or it
+  is an older research ([R5.6.5](#R5.6.5)).
 
+<!-- zdroj 3.37.0: app:982ba692, e45c6855, 937e2914 src/research-decide.ts decideMode (here | pair | link | device | none) · CHANGELOG.cs.md 3.37.0 · research:c8e74f30, 5bff8324 CHANGELOG.cs.md 1.42.0 „Rozhodování v aplikaci Strom na tomto počítači“ · dirigent:spec/174 -->
 <!-- zdroj: research:src/core/waiting.ts:127 TERMINAL_ONLY, :443-449 · src/cli/menu-waiting.ts:486-513 decideConflictHere · src/cli/menu-links.ts:510-561 decideConflict, pickClaim · src/commands/links.ts:235-246 · src/core/live.ts:2063 decide.link · src/core/stromapp.ts APP_DECIDES_CONFLICTS="3.11.0" · app:v3.21.2 strings.ts research.knows, research.conflicts, research.conflictTag, research.decide, research.leaveToAgent, conflict.*, cardDensity.cardConflict · ui/person-research-ui.ts:139-150, :178-210 · ui/conflict-decide-ui.ts · research-decide.ts:55 canDecideInApp · 1.26.0: research:cs.json ui.wait.conflict.take.*, ui.link.conflict.whyMaybe, ui.link.conflict.inApp (commit 1189532f) · app:src/research-conflict-card.ts conflictCardView (agent u rozporu z úpravy) -->
 
 <a id="R5.6.1"></a>
@@ -239,6 +248,269 @@ the research.
   [S2.2.1](S2-edits-from-the-app.md#S2.2.1)) with the choice **Keep the edit from …** at each; the Research menu and
   the sentences under the choices speak of both edits. A send that named no browser is "an earlier send" / "the later
   send".
+- **From app 3.37.0 (research 1.42.0):**
+  - **a child's parents** can be decided by a side. The card shows the **Parents** of both sides (**In the app**,
+    **In the research**; a missing parent “unknown mother” / “unknown father”, a couple the research does not have
+    “a new couple the research does not have yet”). **Keep the parents from the app** moves the child in the research
+    to the parents from the app: into their family, and when the research does not have it, into a new family of the
+    couple. The original family is removed reversibly only when after the move it has no second parent, event, note
+    or other child; the citation of the child's link goes with the child. **Take the research's parents** writes
+    nothing in the research, and after loading the research's version the app shows the child with its parents from
+    the research;
+  - **a person deleted in one copy** (the sides **Edited** and **Deleted**): **Keep the person in the tree** or
+    **Delete the person**. The deletion is confirmed once more in the app; in the research it is reversible and the
+    decision can be changed the other way too;
+  - the app offers both only with a research that sends it these conflicts with their sides (the features
+    `decide.parents` and `decide.person` in the bridge's `/status`); otherwise **Decide in the research** stays;
+  - the research does not create a conflict about a partner: a partner added or removed in the app is written to the
+    research directly and can be undone like another send;
+  - in **Awaiting action** a conflict has the sides in the research's words ("From the app: … · In the research: …");
+    a person no longer in the app's tree has the name and the year of birth from the research ("Jan Horák (b. 1820)").
 
+<!-- zdroj 3.37.0: app:f90cc1b7, 8b98cb8d src/research-decide.ts DECIDE_FACTS (FAMC s decide.parents, PERSON s decide.person; nikdy FAMS, HUSB, WIFE), canDecideInApp · src/ui/conflict-decide-ui.ts · strings.ts conflict.parentsHead, keepParents, takeParents, parentUnknownMother, parentUnknownFather, newPair, moveInResearch, moveInApp, personHead, sideEdited, sideDeleted, keepPerson, deletePerson, deletePersonAsk · research:92d093d0, 7576afcb src/core/decide.ts (FAMC take user: rodina páru nebo nová, stará vyřazena vratně jen bez druhého rodiče, události, poznámky a dítěte; take research nic nezapíše; PERSON _STROM_EFFECT keep/remove, vratně) · ZADANI_VYZKUM_rozhodnuti-v-aplikaci odpověď V2, V4, V5 -->
+<!-- zdroj 3.37.0 (strany a osoba): research:5d187c35 src/core/conflicts.ts conflictForApp (values, u PERSON name, born, sent) · app:5d40004f src/research-link.ts waitingConflictPerson, values · strings.ts conflict.waitingSides, personBorn -->
 <!-- zdroj: 3.32.0: app:src/conflict-devices.ts conflictDeviceWords, deviceWords, conflictKeepWords · src/ui/conflict-decide-ui.ts:137-147, 224-303 researchConflictDevices · src/ui/conflict-panel-ui.ts:265 · strings.ts conflict.device, conflict.sideFrom, conflict.keepFrom, conflict.keepNoteFrom, conflict.takeNoteFrom · CHANGELOG.cs.md 3.32.0 Práce s výzkumem -->
 <!-- zdroj: research:src/core/conflicts.ts:48-62 BY_SIDE, sidesOf · app:v3.21.2 research-decide.ts:28-66 DECIDE_FACTS, canDecideInApp · ui/research-removed-ui.ts:97-125 · strings.ts conflict.person.* -->
+
+<a id="R5.6.2"></a>
+### R5.6.2 Pairing the app with the research
+
+For the app on the computer with the research to decide conflicts and hypotheses without the terminal, it is paired
+with the research once, with a code from a system window. A program that knows only the bridge's address decides
+nothing without the pairing; neither does the agent.
+
+- **Enforced by the code:**
+  - pairing starts only from the Strom app's pages. The research shows a system window **Strom** with
+    a six-digit code: “The Strom app on this computer asks to decide in the research … Code: … The code goes only into
+    the Strom app; if the app did not ask for it, this window is to be closed.” Only the research knows the code, in
+    memory;
+  - the code holds for 10 minutes and 5 tries. Only one pairing waits at a time;
+  - the paired app is recorded in the research as a device (in `strom phone list` the row “Strom app here”). It holds
+    only for the bridge on this computer, even when the connection of devices ([S5.1](S5-phone.md#S5.1)) is not
+    turned on;
+  - deciding goes only through the pairing. A plain request to the bridge with its address decides neither a conflict
+    nor a hypothesis.
+- **App:**
+  - after the research connects, it offers once “Conflicts and hypotheses can be decided right in the app once it is
+    paired with the research.” with **Pair** (not on a device and not in the sample tree). Otherwise the card of
+    a conflict or a hypothesis pairs with the button **Pair and send**: “Once on this computer: the research shows
+    a code in a window titled “Strom”, typed here. The choice and the reason are sent then.”;
+  - “Waiting for the research…”, then the field **Code from the “Strom” window** (“The research shows a code in
+    a window titled “Strom”; it goes here:”) and **Cancel**;
+  - a wrong code: “The code does not match. 2 tries left.”; after 10 minutes or the last try “The code expired.”;
+    when another pairing waits: “The research is already waiting for the code of another pairing. It works in
+    a moment.”; when the research cannot show the window: “The research cannot show a window with the code on this
+    computer; this is decided in the terminal.” with **Decide in the research**;
+  - after pairing “The app is paired with the research.” and the choice with the reason is sent straight away.
+- **State in the research panel:** with a research that tells the pairing's state, the research panel has a row under
+  the status: **Paired with the research** with **Unpair**, or **Not paired with the research** with **Pair** (bubble:
+  “Paired, conflicts, hypotheses and checks of sites are decided right in the app.”):
+  - **Pair** pairs the same way as **Pair and send**, with the code from the window **Strom**, only nothing is sent;
+  - **Unpair** cancels the pairing in the research and in the app (“The app is no longer paired with the
+    research.”);
+  - the app asks the research whether the pairing holds at most once in 5 minutes. A pairing cancelled in the terminal
+    shows as **Not paired with the research**; when the research does not answer, the pairing holds;
+  - the row is only on the computer: not on a device on the home network, in the sample tree or in the phone's strip.
+- **Revoking:** in the terminal `strom phone list` shows the pairing and `strom phone remove dv_…` cancels it. At the
+  next decision the app then says “The pairing with the research no longer holds; the decision was not sent.” and
+  offers to pair again. There is no separate choice of the research that would switch deciding from the app on: the
+  consent is the code copied from the research's window. With the paired app checks of sites can be answered too
+  ([R6.2.2](R6-awaiting-action.md#R6.2.2)).
+- **Limits:** only the app on the computer where the research runs. A phone, a tablet and another computer decide
+  through the connection of devices ([R5.6.3](#R5.6.3), [S5.12](S5-phone.md#S5.12)).
+- **Controls:** app: **Pair** in the notice and in the research panel, **Pair and send** on the card, **Unpair** in
+  the research panel; the system window **Strom** with the code. Terminal: `strom phone list`,
+  `strom phone remove dv_…`.
+- **Since:** app 3.37.0 with research 1.42.0
+
+<!-- zdroj: research:c8e74f30, 5bff8324 src/core/live-here.ts (POST device/here jen ze stránek aplikace, jinak 403 app.only; kód jen v paměti; device/here/pair; 10 min, 5 pokusů → 410 pair.expired; 409 pair.asking; 409 pair.no-window) · src/core/device-gateway.ts (kind computer, here: true, jen most na 127.0.0.1, nezávisle na devices.mode) · src/core/live.ts POST /conflict/X → 403 decide.link · assets/lang/cs.json ui.here.window.message, ui.phone.kind.here · help phone remove (dv_…) · app:982ba692, e45c6855 src/research-here.ts · src/ui/conflict-decide-ui.ts researchConflictFootHtml (pairSend, toTerminal při noWindow) · strings.ts conflict.pairOffer, pairOfferAction, pairSend, pairNote, pairAsking, pairCode, pairCodeLabel, pairWrong, pairExpired, pairNoWindow, pairBusy, pairLost, pairCancel, pairedToast · research-here.ts listHereDevices, removeHereDevice (bez UI) · dirigent:spec/174 rozhodnutí 1 -->
+<!-- zdroj panel: research:5d187c35 src/core/live-here.ts device/me (401 device.unpaired), features here.state · app:5d40004f src/ui/here-pair-ui.ts herePairRowShown (ne skončené sezení, telefon, zařízení, ukázka; jen here.state), HERE_STATE_RECHECK_MS 5 min, pairHereFromPanel, unpairHereFromPanel · src/research-here.ts hereState (401 → unpaired, jinak unknown a klíč drží), unpairHere · strings.ts conflict.herePaired, hereUnpaired, hereUnpair, hereUnpairedToast, hereHint, pairOfferAction · app:57de9ad9 pairNote, pairCode, pairCodeLabel „Strom“ · dirigent:spec/175 K4.1, K4.2 -->
+
+<a id="R5.6.3"></a>
+### R5.6.3 Deciding in the app: choice, Reason, Send
+
+A conflict is decided in the app in two steps: the choice of a side, then **Send**. The research writes it just as if
+a person had decided in the terminal. Hypotheses the same way ([R10.3.3](R10-people-and-hypotheses.md#R10.3.3)).
+
+- **The conflict card:** the choices **Keep the value from the app** and **Take the research's value** (for parents
+  and for a deleted person their own choices, [R5.6.1](#R5.6.1)); under them the field **Reason (optional)** (“e.g. the
+  baptism register names other parents”), at most 200 characters (a counter from 160), and **Send**.
+- **Enforced by the code:**
+  - the record is a person's decision, like `strom conflict resolve`. The reason stays with the decision in the
+    research with the addition “(the user's decision)”; without a reason “picked in the Strom app (the user's
+    decision)”;
+  - on a device (a phone, a tablet, another computer, [S5.12](S5-phone.md#S5.12)) deciding goes the same way. The
+    reason is written as it is; without a reason “decided on the device …” with the device's name;
+  - before its own write the terminal reads the conflict again; when the app decided it meanwhile, it says so and
+    writes nothing.
+- **After the decision:**
+  - **Keep the value from the app** does not change the tree in the app;
+  - taking over, parents, a person and a hypothesis: the app loads the research's version and saves a backup first.
+    When the research's version has other changes too, it asks (**Load**);
+  - a notice with **Show**; Ctrl+Z does not undo the decision.
+- **Controls:** app: **What the research knows** → **Conflicts**, in editing a person **conflict ›**, the conflict card
+  in the research panel; **Send**.
+- **Since:** app 3.37.0 with research 1.42.0
+
+<!-- zdroj: app:937e2914, 8b98cb8d, f90cc1b7 src/ui/conflict-decide-ui.ts (volba + Odeslat, důvod, výsledek, load verze) · src/ui/decide-reason.ts (NOTE_MAX 200, počítadlo od 160) · src/research-conflict-card.ts · strings.ts conflict.keepLink, takeLink, send, reasonLabel, reasonHint, show · research:92d093d0 src/core/decide.ts (conflict resolve --take --from-app --reasoning; DECIDE_TEXT_MAX 500; každá položka vlastní commit) · assets/lang/cs.json ui.link.conflict.by („{why} (rozhodnutí uživatele)“), why „vybráno v aplikaci Strom“, device.decided · terminál čte znovu před zápisem (odpověď V3) · dirigent:spec/174 rozhodnutí 2 -->
+
+<a id="R5.6.4"></a>
+### R5.6.4 Several conflicts or hypotheses at once
+
+In **Awaiting action** several conflicts or several hypotheses can be selected and decided with one choice.
+
+- **App:**
+  - a checkbox at each conflict and hypothesis, **Select all conflicts** / **Select all hypotheses**, “3 selected”,
+    **Clear selection**. Selecting works only within one group (“Only one group can be selected at a time: …”), at
+    most 50 (“At most 50 can be selected”);
+  - **Decision for the selected:** for conflicts **Keep from the app** or **Take from the research**, for hypotheses
+    **Accept the agent's proposals** or **Leave open**; hypotheses without a proposal are skipped (“2 of 5 have no
+    proposal and are skipped.”). One optional **Reason** for all, then **Decide**;
+  - when the choice deletes a person, the app asks once more (“Decide 3 conflicts?”) and says what happens (for
+    example “2 children move to other families, 1 person is deleted (Josef Horák)” and “A backup is saved first.”):
+    **Delete and decide** or **Back**;
+  - the progress “Writing to the research…”; at each item **Decided**, “Already decided (…)” or “Failed –” with
+    **Try again**; the summary “Decided 5 of 6 · 1 already decided elsewhere” and the notice “Conflicts decided: 5 of
+    6.”
+- **Enforced by the code:** the research takes at most 50 items at once and writes each separately, as a single
+  decision. An item that deletes a person it writes only with a confirmation of the deletion; otherwise it refuses
+  that item and writes the others.
+- **Limits:**
+  - an app that is not paired is paired before the first decision of several at once ([R5.6.2](#R5.6.2));
+  - conflicts are in **Awaiting action** (chip **Decisions**) only with a research that sends them to the app;
+    hypotheses as before ([S3.5.2](S3-what-the-research-knows.md#S3.5.2));
+  - on a device the selection goes as one request when the connection of devices can do that, otherwise item by
+    item;
+  - a conflict between sources is not part of the selection: in **Awaiting action** it has “one by one” instead of a
+    checkbox and the research does not write it in bulk ([R5.6.7](#R5.6.7)).
+- **Controls:** app: **Research overview** → **Awaiting action**, the checkboxes and the selection bar at the bottom
+  of the group.
+- **Since:** app 3.37.0 with research 1.42.0
+
+<!-- zdroj: app:6f4029cf, f730e1d5 src/ui/decide-bulk-ui.ts decideBatch (výběr jedné skupiny, ≤ 50, potvrzení jen když volba maže osobu, pair dialog, výsledek po položkách) · src/research-waiting.ts waitingSection (conflict → decide) · strings.ts conflict.decideSelectAll, decideSelected, decideClear, decideOneGroup, decideMax, decideKeep, decideTake, decideAcceptAll, decideLeaveAll, decideChoiceLabel, decideSkip, decideRun, decideWriting, decideItemDone, decideItemAlready, decideItemFailed, decideResult, decideBatchToast, decideConfirmTitle, decideConfirmDelete, decideConfirmBack, bulkChildrenTake, bulkRemoved, bulkBackup · research:11208e18 src/core/decide.ts device/decide (DECIDE_BULK_MAX 50, 400 decide.too-many; 409 conflict.removes bez confirm: remove) · src/core/live.ts /status.waiting conflictsApp · dirigent:spec/174 rozhodnutí 3, 4 -->
+
+<a id="R5.6.5"></a>
+### R5.6.5 When deciding in the app is not possible
+
+What the research does not accept, the app says at the conflict, with the reason; nothing is written.
+
+- **Refused by the research:**
+  - decided meanwhile elsewhere: “Already decided in the research: …” and in brackets who and when (“in the
+    terminal”, “in the app”, “on …”, “by the agent”);
+  - a conflict between sources is not decided by a side: in the app by a claim or an own conclusion
+    ([R5.6.6](#R5.6.6)), with an older research in the terminal;
+  - parents: “Not possible: the child's parents changed in the research meanwhile.”, “Not possible: the child would
+    be its own ancestor.”, “Not possible: one of the parents is no longer in the research.”;
+  - the research is writing right now, or another session holds the tree in the research: “The research is writing
+    right now. It works in a moment.” and **Try again**.
+- **The research not running or elsewhere:**
+  - the research is not running on this computer: “The research is not running; this is decided in the terminal.”;
+  - a browser on another computer and a device that cannot decide: “Decided on the computer with the research or on
+    a paired device.”;
+  - an older research: the choice opens the research's terminal as before ([R5.6](#R5.6)).
+- **Reason:** when someone decided elsewhere meanwhile, the app does not lose the reason typed: “The reason typed was
+  not sent: “…”” with **Copy the reason**.
+- **Since:** app 3.37.0 with research 1.42.0
+
+<!-- zdroj: app:f90cc1b7, 5a2ae6d0, 5c6f9c5e src/research-decide.ts (refused: unpaired, busy 409/503, locked 423, conflict.no-edit, conflict.refused reasonCode) · src/research-conflict-card.ts (busy a locked → decideBusy, retry) · src/ui/conflict-decide-ui.ts · strings.ts conflict.decidedElsewhereBy, decidedBy, notPossible, refused.parents.moved, family.own-ancestor, parents.person-gone, decideBusy, decideDown, decideAway, reasonNotSent, copyReason · research:src/core/decide.ts (404 record.none; 409 conflict.decided s decided {by, device, at}; 422 conflict.no-edit; 422 conflict.refused; 423; 503 research.busy) · assets/lang/cs.json ui.decide.refused.decided -->
+
+<a id="R5.6.6"></a>
+### R5.6.6 A conflict between sources in the app: claim, Another conclusion, Reason
+
+A conflict between sources can be decided in the app without the terminal: by picking the claim that holds, or by
+writing a conclusion, always with a reason. Deciding a conflict between sources does not change the person's fact; the
+research writes the conclusion and the reason.
+
+- **Where:**
+  - **What the research knows** → **Conflicts**: the first conflict that can be decided is open as a card with the
+    choices. The others have a table of claims with the sentence “The sources disagree here. Pick the claim that holds,
+    or write a conclusion.” and the button **Decide**, which opens the card in place;
+  - the mark **≠** on the person's card and **Awaiting action** open **What the research knows** at the card of that
+    conflict;
+  - the person page: at a conflict the button **Decide** instead of **Open in research**; it opens **What the
+    research knows** at the card of the conflict;
+  - **Leave it to the agent** stays beside it (not in a Strom archive).
+- **The card:**
+  - each claim is one choice, in the research's order: the text of the claim and its source under it. The source opens
+    in the app; a claim without a source has “no source”, a claim whose source was retracted in the research has
+    “source retracted” and the sentence “The source of this claim was retracted in the research.”, a source the file
+    does not have only its number (S…). A long claim is cut to 4 lines with **Full text** / **Less**;
+  - the last choice **Another conclusion** with a field for one's own words (“e.g. about 1812–1813; the exact date is not
+    recorded”);
+  - no choice is picked beforehand. Under the choices the sentence “The decision closes the conflict; the person's fact
+    stays as it is.”;
+  - the field **Reason** is required (“e.g. the age at marriage is usually more exact than at death”). The own
+    conclusion and the reason have at most 200 characters, a counter from 160;
+  - **Send** works once a choice is picked. Without a reason “A reason is needed.” stands under the field, without an
+    own conclusion “A conclusion is needed.”; nothing is sent. **Cancel** discards the choice and the written text;
+  - an app that is not paired has the button **Pair and send** instead of **Send** ([R5.6.2](#R5.6.2)).
+- **Enforced by the code:**
+  - the app offers the card only for an open conflict between sources (not from an edit, not an agent's proposal) of a
+    research person that has 2 to 20 claims, and only with a research that can do it (the features `decide.claims` and
+    `decide.here` in the link's `/status`);
+  - the app sends the position of the claim and its text as it showed them; the research builds the conclusion the
+    same way as the terminal: the text of the claim with the number of the source in brackets (“1813 (S…)”), without a
+    source only the text. An own conclusion is written as it is;
+  - it is written as a person's decision, like `strom conflict resolve X… --resolution "…" --reasoning "…"` from the
+    app's link: the reason with the addition “(the user's decision)”, with where it was decided recorded (the app, a
+    device with its name). The person's fact changes neither in the research nor in the app. The agent overrides
+    such a decision only under [R5.4](#R5.4);
+  - without a reason the research writes nothing and adds no default reason. A side for a conflict between sources,
+    or a claim for a conflict from an edit, the research does not take;
+  - a conflict between sources is decided one at a time, never in bulk ([R5.6.4](#R5.6.4)).
+- **Controls:** the app: **What the research knows** → **Conflicts** → **Decide**, a choice, **Reason**, **Send**; the
+  person page **Decide**. The terminal: `strom conflict resolve X… --resolution "…" --reasoning "…"`.
+- **Since:** app 3.37.0 with research 1.42.0
+
+<!-- zdroj 3.37.0: app:b6c4739d src/research-decide.ts canDecideInApp → canDecideClaimsInApp (open, ne conflictFromEdit, ne kind, researchConflictRef, researchPersonRef, 2 ≤ values ≤ CLAIMS_MAX 20, DECIDE_CLAIMS_FEATURE decide.claims + DECIDE_HERE_FEATURE), DEVICE_CONFLICT_CLAIMS_ACTION conflict.claims · src/ui/conflict-claims-ui.ts researchClaimsDialogOpening, researchClaimsFoldedHtml, researchClaimSourceHtml, researchClaimsCardHtml, researchClaimsMeasure, researchClaimsReady, researchClaimsBody · src/ui/conflict-decide-ui.ts researchConflictFootHtml · src/ui/decide-reason.ts (NOTE_MAX 200, REASON_COUNT_FROM 160) · src/person-page.ts researchItems (research:claims, decideClaims) · strings.ts conflict.claims*, claimOther*, reasonRequiredLabel, reasonNeeded, personPage.decideClaims · research:47e319a6 src/core/decide.ts claimAsk, src/commands/analysis.ts conflict resolve · docs/ZADANI_VYZKUM_rozpor-pramenu.md Odpověď výzkumu V1–V8 · dirigent:spec/177 K1.1–K1.3, K1.7, rozhodnutí 7. 12. 1–4, N2, N3; ZADANI_DEV_rozpor-pramenu D3 -->
+
+<a id="R5.6.7"></a>
+### R5.6.7 A conflict between sources after the decision and when it fails
+
+After sending, the card says what holds and why. When the research does not take the decision, nothing is written and
+the choice and the text stay in the card.
+
+- **After the decision:**
+  - the card has the tag **Decided**, the row **Valid** with the text of the claim and the title of the source (for an
+    own conclusion only its words), under it “Decided 8 Dec 2026 in the app · …” with the reason and “The person's fact
+    stayed as it was: …”;
+  - no notice is shown. The conflict stops being open and the mark **≠** is recounted at once. The app takes the
+    research's version without the notice of a newer version, because nothing changes in the tree. Ctrl+Z does not
+    undo the decision;
+  - after a while the card folds into the row of the decided conflict. Under the conclusion it shows the day, where it
+    was decided and the reason (“8 Dec 2026 in the app · …”; also “in the terminal”, “on …” (a device), “by the agent”). This holds
+    for every decided conflict the research sends a reason for.
+- **When it fails:**
+  - decided meanwhile elsewhere (the terminal, the agent, another window, a device): “Already decided in the research:
+    … (who, when).”, the row **Valid** with the research's conclusion and “The reason typed was not sent: “…””
+    with **Copy the reason**. A written own conclusion is not copied;
+  - the claims changed in the research meanwhile (another number, or another text of the one picked): the card shows the
+    claims as they are now and “The claims changed in the research meanwhile; the choice was cleared, the reason kept.”;
+  - the conflict is no longer in the research: “The conflict is no longer in the research.”;
+  - the research is writing right now: “The research is writing right now. It works in a moment.” and **Try
+    again**; a refusal with its reason: “Not possible: …”.
+- **Where deciding is not possible:**
+  - the research is not running on this computer: the table of claims, “The research is not running; this is
+    decided in the terminal.”, **Decide in the research** and **Leave it to the agent**;
+  - a browser on another computer, or a device that cannot decide: “Decided on the computer with the research
+    or on a paired device.”, without choices;
+  - an older research: as before “The sources disagree here; this is decided in the research.” with **Decide in the
+    research** ([R5.6](#R5.6)).
+- **Awaiting action:** a conflict between sources is there only where the terminal has it too: in a Strom archive and
+  in a research that waits for its agent. Not in a research with an agent; on the card and the person page it is
+  always decided. The row carries the person and the claims separated by “ · ”, “one by one” instead of a checkbox; a
+  click opens the card of the conflict.
+- **Devices:** a phone, a tablet and another computer decide with the same card when the research's gate allows it;
+  the record carries the device's name ([S5.12](S5-phone.md#S5.12)).
+- **The Strom file:** under the decision (`2 DECI`) of each decided conflict the research sends the app the reason in
+  the person's or the agent's words, without “(the user's decision)” (`3 _STROM_WHY`), who decided (`3 _BY`
+  `terminal`, `app`, `device`, `agent`; in a Strom archive never `agent`), the device's name (`3 _STROM_DEVICE`) and
+  the day of the decision by the computer's calendar (`3 _AT`). Only to an app that can decide a conflict between
+  sources. The app's protected outputs protect these texts ([S11.2](S11-protecting-living-people.md#S11.2)); the
+  research's protected file carries no conflicts at all.
+- **The terminal:** `strom conflict show X…` shows the conclusion (“decision”) and the reason (“why”) together with
+  “(the user's decision)”; where it was decided is said only by the output `--json` (`decidedIn`, for a device
+  `decidedVia`).
+- **Since:** app 3.37.0 with research 1.42.0
+
+<!-- zdroj 3.37.0: app:b6c4739d src/ui/conflict-claims-ui.ts researchClaimsAnswered, researchClaimsCardHtml (decidedTag, valid, claimsDecidedLine + claimsInApp, claimsFactKept, decidedElsewhereBy, reasonNotSent, copyReason, claimsChanged, claimsGone), researchClaimsFoldLater (DECIDED_CARD_MS) · src/ui/person-research-ui.ts researchConflictWhyHtml · researchClaimsFoldedHtml (decideDown, decideAway) · src/ui/research-overview-ui.ts (waitingClaims, claimsCount) · src/ui/decide-bulk-ui.ts (prs-nobox, claimsOneByOne) · a4e46310 src/gift-research-trace.ts protectResearchRefs (rozpory) · research:47e319a6, 8fa00a01 src/core/decide.ts, src/core/waiting.ts archiveWaiting, src/gedcom/export.ts DECI › _STROM_WHY, _BY, _STROM_DEVICE, _AT localDayOf, src/core/stromapp.ts APP_DECIDES_CLAIMS · src/commands/analysis.ts conflict show · dirigent:spec/177 K1.4–K1.6, N1, N4 -->

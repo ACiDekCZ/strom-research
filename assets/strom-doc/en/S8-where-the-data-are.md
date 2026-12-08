@@ -61,7 +61,20 @@ shared folder, each file once.
 - **Controls:** terminal: `strom pack` (a pack as a backup or for handing over), `strom unpack`, `strom trees remove`
   ([S8.6](#S8.6)); app: ⓘ **Where the files are** in the window **Materials**.
 - **Since:** research 1.0.0; the tree's files from the app in the research 1.35.0
+- **From research 1.42.0:** a Mac whose Documents iCloud keeps (**Desktop & Documents Folders**):
+  - `strom setup` suggests the folder `~/Strom` outside iCloud instead of Documents and says why: a research in iCloud
+    waits for each file evicted to the cloud, even minutes. A research already in iCloud stays where it is on Enter;
+    another folder moves it there;
+  - `strom doctor` says that the research lies in iCloud, with the number of files kept only in the cloud, and advises
+    moving it to the computer's disk (`strom setup`). strom itself downloads nothing;
+  - a git that only reads is stopped after 2 minutes with an error that the research's folder is slow to read (iCloud,
+    another cloud, a network drive) and that nothing changed; a git that writes is never stopped. In a person's
+    terminal after 5 seconds the line "waiting for git…".
 
+  This applies only to the Documents in the home folder that iCloud really keeps; another Documents folder in iCloud
+  Drive does not count. A folder given explicitly (`STROM_DOCUMENTS`) does not change.
+
+<!-- zdroj 1.42.0: research:cb6b0593, 1b3685e0 src/core/git.ts:42 GIT_READ_TIMEOUT_MS 2 min (jen čtecí příkazy), src/core/gitwait.ts:10 GIT_WAIT_NOTE_MS 5000 (jen terminál člověka) · assets/lang/cs.json ui.setup.home.icloud, ui.setup.home.icloud.was, ui.doc.place.cloud, ui.doc.place.cloud.fix.icloud, ui.git.waiting, ui.error.git.slow, ui.error.git.slow.hint · dirigent:K067 -->
 <!-- zdroj: research:src/core/paths.ts, src/core/config.ts (home, shared), src/core/media.ts sharedMediaPath (media/<sha[0:2]>/<sha[2:4]>/<sha><ext>) · app:strings.ts materials.whereTitle, whereArchiveResearch, whereEncryptedResearch, desktopOnlyResearch -->
 
 <a id="S8.3"></a>

@@ -303,9 +303,11 @@ test("a whole book's ZIP saved into a task's folder: unpacked and taken (the tas
   }
 });
 
-test("bridge: /status books.archives and each book's whole and get, POST /books/whole (the person's word), POST /books/fix preview, apply, undo; 400, 404, 409", opts, async () => {
+test("bridge: /status books.archives and each book's whole and get, POST /books/whole (the person's word), POST /books/fix preview, apply, undo; 400, 404, 409; /status right after each says it (105 U7)", opts, async () => {
   const w = await world();
-  Object.assign(w.env, { STROM_LOCK_WAIT_MS: "1500" });
+  // a /status asked while the research changes answered what was made before after 1 ms: a write of the whole book's
+  // switch or its tasks set right is said by the very next one all the same (spec 105 U7, the app's wish 1)
+  Object.assign(w.env, { STROM_LOCK_WAIT_MS: "1500", STROM_LIVE_STATUS_WAIT_MS: "1" });
   try {
     const url = ((await w.ok(["live", "start", "--json"])).json as { url: string }).url;
     const status = async () => (await request(`${url}/status?app=3.0.0`)).body;
@@ -325,6 +327,8 @@ test("bridge: /status books.archives and each book's whole and get, POST /books/
     const set = await request(`${url}/books/whole`, "POST", { archive: "B0001", have: false });
     assert.equal(set.status, 200, JSON.stringify(set.body));
     assert.deepEqual([set.body.changed, set.body.archive.have, set.body.archive.own.by, set.body.fix], [true, false, "app", 1]);
+    // the archive as /status carries it, its fix and undoable in it (the app's wish 2)
+    assert.deepEqual([set.body.archive.fix, set.body.archive.undoable], [1, 0]);
     s = await status();
     assert.deepEqual([s.books.archives[0].have, s.books.list.find((b: { id: string }) => b.id === "B0001").get], [false, "images"]);
 

@@ -28,7 +28,7 @@ co se týká celého stromu, je v liště a v menu **Akce**.
 | celá obrazovka (telefon a tablet) | **Více → Celá obrazovka**; na iPhonu v Safari **Více → Celá obrazovka…** | [A9.5](#A9.5) |
 | pohled nebo Přehled výzkumu v samostatném okně (na počítači) | ⧉ **Otevřít v novém okně** vedle přepínače pohledů; Ctrl+klik (macOS ⌘+klik) na záložku pohledu; ⧉ v liště Tabulky a v hlavičce Přehledu | [A6.8](A6-views.md#A6.8), [S4.1.6](S4-research-from-the-app.md#S4.1.6) |
 | podklad mapy | **Zobrazit mapu** u upozornění, že se podklad načítá z openstreetmap.org | [A9.4](#A9.4) |
-| místa mimo mapu | stavový pruh mapy → **Ve výzkumu**; ve výzkumu oddíl **Čeká na vyřízení** | [A6.5.2](A6-views.md#A6.5.2), [R4.5](R4-places.md#R4.5) |
+| místa mimo mapu | stavový pruh mapy → **⌖ Najít N míst na mapě**, **Dohledat ve výzkumu**, **Místa**; ve výzkumu oddíl **Čeká na vyřízení** | [A6.5.2](A6-views.md#A6.5.2), [A6.5.10](A6-views.md#A6.5.10), [R4.5](R4-places.md#R4.5) |
 | práce výzkumu | panel výzkumu, **⤢ Otevřít přehled**; menu **Výzkum → Přehled výzkumu** | [S4.1](S4-research-from-the-app.md#S4.1) |
 | co čeká na člověka | panel, oddíl **Čeká na vyřízení**; menu **Výzkum → Čeká na vyřízení** | [S4.4](S4-research-from-the-app.md#S4.4) |
 | sledování výzkumu | **Sledovat živě**; konec **Ukončit sledování** | [S1.4](S1-connecting-app-and-research.md#S1.4), [A9.3](#A9.3) |
@@ -469,7 +469,12 @@ Aplikace v dárku ([A7.9](A7-book-pages-and-export.md#A7.9)) se otevře v režim
   dialogu je vypnutý. **Darovat rodokmen…** přepínač nemá; v kroku **Náhled a vytvořit** stojí u aplikace „Aplikace
   se otevře v režimu prohlížení; úpravy jdou zapnout tlačítkem Upravovat.“
 - **Platí od:** aplikace 3.33.0
+- **Od aplikace 3.37.0:** značky spolehlivosti u údajů jsou i v režimu prohlížení; bublina značky je bez akcí.
+  Uložené HTML a aplikace z Dárku ukazují značky podle souboru, ne podle Nastavení obdarovaného; chráněná žijící
+  osoba značku nemá ([S7.11](S7-reliability-and-verification.md#S7.11),
+  [S7.11.2](S7-reliability-and-verification.md#S7.11.2)).
 
+<!-- zdroj 3.37.0: app:001ec1a6 (režim prohlížení: značky jako v úpravách, bublina bez akcí), app:3ccfe6ca DataManager.fileReliability, app:c87c1c87 DataManager.fileShielded · dirigent:spec/167 §4 -->
 <!-- zdroj: app:37a1d381 src/types.ts EmbeddedDataEnvelope.viewMode, src/data.ts handleEmbeddedData browseFromFile, importAllEmbeddedTrees keepBrowse · 539a937f src/export.ts buildFocusAppBlob (viewMode: true vždy), exportApp, exportFocusAsApp, exportAllAsApp viewMode · src/ui/encryption-ui.ts setupExportViewMode (jen html a ne quick, vždy aria-checked false), readExportViewMode · src/ui/import-export.ts · src/ui/gift-tree-ui.ts review.appBrowse (část app) · src/ui/share-ui.ts syncShareWelcomeBrowse · src/ui/app-mode.ts initViewMode (isBrowseFromFile → bez showViewModeBanner), stayWithFile (showExistingExportDialog), importAsNew · src/ui/browse-mode-ui.ts leaveBrowse, saveBrowseFileHere, showBrowseEditHint · index.html body.browse-mode.browse-file (#unsaved-copy-indicator, #file-link-indicator) · 2a20cbd5 tree-management.ts isSourcesMenuOffered + vw-file-row (Prameny i v souboru), bottom-sheet.ts showMoreMenuSheet sheet-stats (viewMode && browse), index.html body.view-mode.browse-file .vw-file-row · strings.ts viewMode.exportSwitch, exportHint, localOnly, offToastLocal, saveHere, goOnline, banner, share.welcomeBrowse, welcomeEdit, welcomeView, giftTree.review.appBrowse, viewMode.existingTitle · dirigent:spec/153 K2.1, K2.3 -->
 
 <a id="A9.10"></a>

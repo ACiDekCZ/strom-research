@@ -1,7 +1,7 @@
 // The model of the research, chosen by the person (the setup wizard, the menu's settings): for Claude Code Opus or
 // Sonnet, for the other agents the strong models of their own list (agents/models.ts) — the strongest suggested, a word
 // on what it costs, and always "leave it to the agent". Never chosen for the person. With the model its reasoning
-// effort, for the agents that take one (agents/effort.ts): high recommended. An alias (Claude Code's "opus", "sonnet",
+// effort, for the agents that take one (agents/effort.ts): medium recommended. An alias (Claude Code's "opus", "sonnet",
 // the agent's own) is offered with the model it last ran on where a research here saw it run ("Opus (now Opus 5.5)"),
 // never guessed; what is kept is the alias all the same, so a newer model of its line is taken by itself.
 
@@ -99,7 +99,7 @@ export function modelSaid(lang: string, agent: string, model: string | undefined
 }
 
 /**
- * Ask how deeply the agent reasons in the sessions strom starts (model.effort), for an agent that takes it: high
+ * Ask how deeply the agent reasons in the sessions strom starts (model.effort), for an agent that takes it: medium
  * recommended and suggested (Enter) unless one is chosen already, the agent's own setting always offered (with what it
  * says now: Codex's config.toml). `back` adds 0: nothing changed. Nothing asked of an agent without it.
  */

@@ -28,7 +28,7 @@ const ORIGINAL_ID_TAGS = ["_XREF", "_UID", "UID", "RIN", "EXID", "_FSFTID", "AFN
 
 /** Allowed child tags by parent context ("INDI", "INDI.BIRT", …). CONC/CONT are allowed under anything with text. */
 const CHILDREN: Record<string, string[]> = {
-  HEAD: ["SOUR", "DEST", "DATE", "SUBM", "SUBN", "FILE", "COPR", "GEDC", "CHAR", "LANG", "PLAC", "NOTE", "_STROM_TREE", "_STROM_HEAD", "_STROM_LINKS", "_STROM_ASOF", "_STROM_MODE", "_STROM_MARRIED_LAST", "_STROM_LINES", "_STROM_IMPORT", "_STROM_DIRECTIONS", "_STROM_DIRECTION", "_STROM_BRANCH", "_STROM_PRIVACY"],
+  HEAD: ["SOUR", "DEST", "DATE", "SUBM", "SUBN", "FILE", "COPR", "GEDC", "CHAR", "LANG", "PLAC", "NOTE", "_STROM_TREE", "_STROM_HEAD", "_STROM_LINKS", "_STROM_ASOF", "_STROM_MODE", "_STROM_MARRIED_LAST", "_STROM_LINES", "_STROM_IMPORT", "_STROM_DIRECTIONS", "_STROM_DIRECTION", "_STROM_BRANCH", "_STROM_PRIVACY", "_STROM_LISTS", "_STROM_VIEWS", "_STROM_CROPS"],
   // a file with the living protected (spec 151): its mode and how many of the living
   "HEAD._STROM_PRIVACY": ["_LIVING"],
   // the research's lines and the branches off them (the Strom profile, APP_SHOWS_RESEARCH_TABLE)
@@ -50,7 +50,7 @@ const CHILDREN: Record<string, string[]> = {
   "INDI._STROM_IMPORT": ORIGINAL_ID_TAGS,
   "INDI._STROM_XID": ORIGINAL_ID_TAGS,
   "INDI._STROM_SEX_ORIGIN": ["_STROM_WAS"],
-  "INDI._STROM_CONFLICT": ["TYPE", "TITL", "STAT", "_STROM_KIND", "_STROM_TAKE", "_STROM_REVIEW", "VAL", "DECI"],
+  "INDI._STROM_CONFLICT": ["TYPE", "TITL", "STAT", "_STROM_KIND", "_STROM_TAKE", "_STROM_REVIEW", "_STROM_CHILD", "VAL", "DECI"],
   // who decided a hypothesis, why and when (APP_SHOWS_HYPOTHESIS_DECIDER: 2 _BY agent, 2 DECI, 2 _AT)
   // and for an app that decides one by a pick (APP_DECIDES_HYPOTHESES): 2 _PICK, 2 _PREV, 2 _REOPEN, 2 _PROP, 2 _LEFT
   "INDI._STROM_HYPO": ["TITL", "STAT", "_CHOSEN", "NOTE", "_VAR", "_BY", "DECI", "_AT", "_PICK", "_PREV", "_REOPEN", "_PROP", "_LEFT"],
@@ -69,7 +69,7 @@ const CHILDREN: Record<string, string[]> = {
   "_STROM_EDGE._JOIN": ["_VAR", "_ISLAND", "_HELD"],
   // a value of a conflict the app decides by side: its side, a sex as M, F or U
   // a value's or a decision's source the person deleted (spec 117): in place of its SOUR
-  _STROM_VALUE: ["SOUR", "_STROM_SIDE", "_STROM_RAW", "_STROM_RETRACTED"],
+  _STROM_VALUE: ["SOUR", "_STROM_SIDE", "_STROM_RAW", "_STROM_RETRACTED", "_STROM_FAM", "_STROM_PARENT", "_STROM_EFFECT", "_STROM_SENT"],
   "INDI.NAME": ["TYPE", "GIVN", "SURN", "NPFX", "NSFX", "NICK", "SPFX", "SOUR", "NOTE", "_STROM_PRIMARY", "_STROM_ORIGIN", "_STROM_WAS", "_STROM_STATUS", "_STROM_EID", "_STROM_CONFIRMED", "_STROM_VERIFY", "_STROM_CHECKED"],
   // a family tree's value changed since: its import, the part, the key to put it back
   _STROM_WAS: ["_STROM_IMPORT", "_PART", "_REF"],
@@ -133,6 +133,8 @@ const TEXT_TAGS = new Set(["_STROM_FOLIO", "_STROM_IMAGE", "_STROM_LOCATOR", "_O
 const EXTENSIONS = new Set([
   "_STORY", "_WITN", "_FREL", "_MREL", "_STROM_KIND", "_URL", "_STROM_TREE", "_STROM_HEAD", "_STROM_LINKS", "_STROM_CLIP",
   "_STROM_ASOF", "_SCHEME", "_STROM_CONFLICT", "_STROM_TAKE", "_STROM_SIDE", "_STROM_RAW", "_STROM_HYPO", "_STROM_SEARCHED", "_AT", "_BY",
+  // a conflict the app decides itself (spec 174 U3): the child, each side's family and parents, what it does to a person
+  "_STROM_CHILD", "_STROM_FAM", "_STROM_PARENT", "_STROM_EFFECT", "_STROM_SENT",
   // a conflict to be looked at again, the deleted source of a value or decision (spec 117)
   "_STROM_REVIEW", "_STROM_RETRACTED",
   // where the tree ends (_STROM_EDGE) and the families nothing links to it (_STROM_ISLAND), with their parts
@@ -180,6 +182,8 @@ const EXTENSIONS = new Set([
   // the research in the app's table: its lines, the branches off them, each person's places, what waits outside, who it added
   "_STROM_DIRECTIONS", "_STROM_DIRECTION", "_STROM_BRANCH", "_FOCUS", "_VIA", "_NEAREST", "_DIRECTION", "_MODE", "_BRANCH",
   "_STROM_WAIT", "_ON", "_GROUP", "_KEY", "_SENT", "_PRIO", "_STROM_ADDED",
+  // what only the Strom app keeps of its tree (spec 168): its lists, views of the table, a portrait's crop, the header's marks
+  "_STROM_LIST", "_STROM_VIEW", "_STROM_ID", "_UPD", "_DATA", "_DEL", "_STROM_LISTS", "_DROP", "_STROM_VIEWS", "_STROM_CROPS", "_STROM_CROP",
 ]);
 
 /** Context of the children of the last tag in `anc` (the ancestors of a line). */
@@ -269,7 +273,10 @@ export function validateGedcom(text: string, opts: { strict?: boolean } = {}): G
     if (value && /^@[^@ ]+@$/.test(value) && tag !== "CONC" && tag !== "CONT" && tag !== "NOTE") {
       if (tag !== "_XREF") pointers.push({ xref: value, line: n, tag });
     }
-    else if (value && value.replace(/@@/g, "").includes("@") && !/^@#D[A-Z ]+@/.test(value))
+    // the app's list or view: its JSON written literally, as the app writes and reads it (core/apprecords.ts)
+    else if ((stack[0] === "_STROM_LIST" || stack[0] === "_STROM_VIEW") && (tag === "_DATA" || (tag === "CONC" && stack[1] === "_DATA"))) {
+      // as it came
+    } else if (value && value.replace(/@@/g, "").includes("@") && !/^@#D[A-Z ]+@/.test(value))
       add("error", n, `${tag}: a literal "@" must be written "@@" (otherwise readers take it for a pointer)`);
     if (tag === "AGE" && value !== undefined && !isGedcomAge(value)) add("error", n, `AGE "${value}" is not a GEDCOM age (27y, 27y 3m, <1y, INFANT, STILLBORN, CHILD)`);
     if (tag === "AGE" && stack[0] === "FAM" && level === 2) add("error", n, "AGE of a family event belongs under HUSB or WIFE");

@@ -209,11 +209,16 @@ only proposed to the person. Reading by an AI model is a proposal; certainty com
   side**, **Accept the proposal**, **Keep the current one**, **Undo**); for a transcription a person confirmed, after
   a new reading **Set aside for review** ([R8.8.3](R8-reading-scans.md#R8.8.3)). Terminal: **What waits** → **The
   proposed wording** / **The transcript as it is**; `strom source proposal S… --take proposal|keep|undo`.
+- **From app 3.37.0 (research 1.42.0):** a proposal in **Awaiting action** (also in the Overview window) has the
+  button **Decide at the source**: it opens the source viewer with the block **The agent’s proposal for the
+  transcript**, without the terminal. Only in the tree that follows the research right now, and only when the source
+  is in the tree.
 - **Why:** a person's transcription is their own reading of the record. The project's principle: nothing a person
   confirmed is overwritten; a new result that differs is a task or a proposal to decide.
 - **Since:** research 1.29.0, app 3.25.0
 
 <!-- zdroj: research:c2a690ea strom help source proposal (--take proposal|keep|undo, --task, --proposed) · src/core/waiting.ts:375-390 (kind transcript, group transcripts, choices proposal/keep, ne TERMINAL_ONLY) · src/core/sync.ts:3862 (app read = evidence || verified) · assets/lang/cs.json proposal.*, ui.proposal.*, wait.group.transcripts, read.source.why, read.source.done · CHANGELOG.cs.md 1.29.0 („Přepis, který uživatel přečetl nebo potvrdil, je uživatelův“) · commity 284605bf, 8803cd70 · dirigent:prace/1107-vyzkum-drobnosti-ukoly/karta.md Výsledek (Popis chování 4, 5) · app:6bd8609e strings.ts read.pTitle, pWhole, pAccept, pKeep, pUndo, pAccepted2, pKept2, pNote, tReview · src/ui/read-source-state-view.ts proposalHtml · spec 065 K2.3, spec 059 K3.2 -->
+<!-- zdroj 3.37.0: app:5d40004f src/ui/waiting-task-ui.ts waitingProposalButton (proposalSource, sezení neskončilo, aktivní strom, pramen ve stromu → showSourceViewer), src/ui/overview-window-view.ts:543 · src/research-link.ts waitingProposalSource (proposal.source S…) · strings.ts live.waitingTask.proposalOpen, proposalOpenHint · dirigent:spec/175 K2.1 -->
 
 <a id="R3.4.2"></a>
 ### R3.4.2 Overlapping clips are one

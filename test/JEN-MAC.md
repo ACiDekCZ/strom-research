@@ -5,9 +5,9 @@ A test that cannot run there is never removed or turned off quietly: it skips it
 the developer's folders still runs it (the whole `npm test` before a release). The workflow's step "Skipped here"
 lists what each shard skipped.
 
-On ubuntu-24.04: 43 tests skip (measured 2026-11-22; one more since spec 151). They are:
+On ubuntu-24.04: 44 tests skip (measured 2026-11-22; one more since spec 151, one more since K067). They are:
 
-## macOS itself (11)
+## macOS itself (12)
 
 | Test file | Tests | Why |
 |---|---|---|
@@ -16,6 +16,7 @@ On ubuntu-24.04: 43 tests skip (measured 2026-11-22; one more since spec 151). T
 | `test/cli/remove.test.ts` | 1 | the trash of a Mac (`~/.Trash`) |
 | `test/unit/readable.test.ts` | 1 | `sips` and PDFKit (`osascript`): a HEIC photo, a PDF of text |
 | `test/cli/links-bridge.test.ts` | 1 | links of another installation set up through the macOS app bundle |
+| `test/cli/setup-icloud.test.ts` | 1 | iCloud's Desktop & Documents Folders (`~/Library/Mobile Documents`): the setup's suggestion and doctor's warning (K067) |
 
 ## The Strom app's sources beside the repository (28)
 

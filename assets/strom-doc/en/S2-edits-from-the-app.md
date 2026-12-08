@@ -130,6 +130,37 @@ nothing about that.
 
 <!-- zdroj: app:7e92c784 src/data.ts switchTree/loadStartupTree (switchSeq, id stromu spolu s daty), getDataFor(treeId), save() páruje id s daty · 92f9e978 DataManager.isSwitchingTo(treeId) (odkládá se jen poslání stromu, na který se přepíná; autoDue při odpovědi mostu) · bbcc2b17 src/research-foreign-send.ts foreignSendCheck (FOREIGN_SEND_MIN_BASE 10, FOREIGN_SEND_SHARE 0.1, čísla REFN P…), src/ui/research-sync-ui.ts (auto, ruční, odchod ze stránky) · 302a2d3d (bez navigator.locks bez zámku) · CHANGELOG.cs.md 3.29.0 „Přepnutí stromu“ · prace/1115-app-prepnuti-stromu, prace/1115-app-odeslani-pred-prepnutim · hláška ručního poslání: app:65e7cba0 strings.ts sync.foreignNotSent, sync.undoneForeignNotSent (jen ručně a Poslat znovu) -->
 
+<a id="S2.2.4"></a>
+### S2.2.4 Lists of people, table views and portrait crops in the research
+
+Some records only the app has: lists of people ([A11](A11-lists-of-people.md)), saved table views
+([A6.7.7](A6-views.md#A6.7.7)) and a portrait's crop from a whole photo ([A12.3](A12-portrait-and-couple-photo.md#A12.3)).
+The app sends them with the whole tree also to a research that can store them. The research stores them as they came
+and gives them back in every next version of the tree. That is why a device that opens the tree from the research has
+them too ([S5.18](S5-phone.md#S5.18)).
+
+- **Enforced by the code:**
+  - the app sends them only to a research that says it stores them. An older research gets the tree as before, without
+    them;
+  - the research stores them apart from the tree and does not read them. The agent does not see them: the briefs,
+    search, overview and history of the research do not name a list. The research only turns their references to
+    people and families into research numbers. A person the research does not find drops out of a list; in a list's
+    custom rule it stays as missing;
+  - the research gives them back only to an app version it knows can read them. A file for another program,
+    a protected file and a part of the tree never carry them ([S6.6](S6-tree-from-another-program.md#S6.6));
+  - each list and view is merged on its own: the newer change wins. A deletion is a mark that wins like any other
+    change. A list missing from a file is not deleted: an older file without these records removes nothing;
+  - the research gives back portrait crops only after the first send of the tree that carried crops. Until then the
+    app keeps its own;
+  - the research does not take a list or view that cannot be read, nor a list or view over its limit: 256 KiB for one
+    record, at most 1000 lists and 200 views per tree (deletion marks included). Such a record stays only in the app
+    and the overview of changes names it ([S2.5.1](#S2.5.1)).
+- **Not an error marks** ([A5.7](A5-tree-check.md#A5.7)) do not go into the tree's file. The research gets them
+  separately, from research 1.42.0 also the marks at a house, which have no people.
+- **Since:** app 3.37.0, research 1.42.0
+
+<!-- zdroj: app:0a1c0a22, c34a8e7a, 4017e647 src/ged-lists.ts (hlavička _STROM_LISTS/_VIEWS/_CROPS/_NOTERRS, _STROM_LIST, _STROM_VIEW, _STROM_CROP pod OBJE, MAX_LISTS 1000, MAX_VIEWS 200, MAX_DATA_CHARS, mergeAppItems novější _UPD, _DEL, MISSING_PERSON_ID) · src/research-link.ts APP_RECORDS_FEATURE app.records, researchMediaOut · src/ged-exporter.ts:1274 appRecords jen bez privacy a backTo · src/quality-dismiss.ts QUALITY_HOUSE_FEATURE · research:9e415881 src/core/apprecords.ts (data/app/lists.json, views.json, crops.json; APP_LISTS_MAX 1000, APP_VIEWS_MAX 200, APP_DATA_MAX 256 KiB UTF-8; agent nevidí; _STROM_NOTERR projde, značky jen /quality; app.unreadable, app.tooLarge) · src/core/stromapp.ts appReadsAppRecords (brána APP_READS_APP_RECORDS) · src/gedcom/export.ts:186 · 1d553cdc (_STROM_CROPS Y až po první synchronizaci s výřezy, 168 D1) · src/core/live.ts:710 quality.house · CHANGELOG.cs.md 3.37.0 „Domy, seznamy a výzkum“ · dirigent:spec/168 K1.1, P2, O3–O5 · prace/1206-app-168-u3, 1207-app-168-u4, 1206-vyzkum-168-u2, 1207-vyzkum-168-d1 -->
+
 <a id="S2.3"></a>
 ## S2.3 What the research does with sent edits
 
@@ -412,11 +443,16 @@ such change, with the reason in the app's words.
 - The line of a new citation the research did not take names every cited source the tree has, a source new in the
   app too.
 - A later state of the research fills in the same list without a message.
+- **A list of people and a table view** ([S2.2.4](#S2.2.4)) the research did not take have a row "list of people" or
+  "table view" · name and the reason: "the research could not read it; it stays only here in the app", or "over the
+  research's limit (its size, or the number of lists and views); it stays only here in the app". Since app 3.37.0 with
+  research 1.42.0.
 - **Limits:** a research without codes behaves as before: a send it took nothing from reports “The research took
   nothing new from this send.” The reasons at citations (the first three rows of the table) the research sends only
   to an app that reads the main citation; an older app does not get them.
-- **Since:** app 3.29.0 with research 1.34.0
+- **Since:** app 3.29.0 with research 1.34.0; lists of people and table views app 3.37.0 with research 1.42.0
 
+<!-- zdroj: app:42743a55 src/ui/research-changes-ui.ts nwAppRecordRow · strings.ts sync.nw.app.unreadable, app.tooLarge, typeList, typeView · research:9e415881, 1d553cdc src/core/apprecords.ts notWritten app.unreadable, app.tooLarge -->
 <!-- zdroj: app:1e10a1dd src/ui/research-sync-ui.ts:1985-2005 (SYNC_NW_CODES_FEATURE, notTakenToast, nothingTakenToast), :2849 notTakenTitle · src/ui/research-changes-ui.ts nwReason, NW_TODAY_WHY · strings.ts sync.notTakenToast, notTakenTitle, nw.*, nwUnknown, nothingTakenToast · research:355df0a5 src/core/sync.ts notWritten codes, skipped codes, /status sends[].notWritten (nejvýš 50) · ZADANI_VYZKUM_hlavni-citace.md V4, V5 · spec 095 K3.4 · event.retracted: app:bcf456ee strings.ts sync.nw.event.retracted (notWritten i skipped), src/ui/research-changes-ui.ts nwRowParts more (cites) · research:4a5887dc src/core/sync.ts retractedDiff (code event.retracted: fact.uncite, fact.main, fact.cite s cites, fact.note, fact.detail, fact.confirm), cli/ui.ts + cs/de/pl.json ui.sync.do.event.retracted · prace/1115-vyzkum-095-retract -->
 
 <a id="S2.6"></a>

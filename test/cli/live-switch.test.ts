@@ -154,6 +154,53 @@ test("POST /live {do: stop}: ended as strom live stop, by the app, its address k
   }
 });
 
+test("turned on from the app after strom live stop at the terminal (1206 finding 4): the dropped secret never back, the new address into the app's window as strom app --live", opts, async () => {
+  const w = new World();
+  await w.withTree();
+  Object.assign(w.env, { STROM_LIVE_POLL_MS: "100" });
+  const info = (await w.ok(["live", "start", "--json"])).json as Info;
+  // a browser of the app here that says what it was asked to open
+  const apps = path.join(w.dir, "Applications");
+  const opened = path.join(w.dir, "opened.txt");
+  fs.mkdirSync(path.join(apps, "Google Chrome.app"), { recursive: true });
+  const logs = `#!/bin/sh\nprintf '%s\\n' "$@" >> '${opened}'\n`;
+  fs.writeFileSync(path.join(apps, "google-chrome"), logs, { mode: 0o755 });
+  // macOS opens it with the system's open (first on PATH here: the test's own), Linux runs the browser where a display is
+  const bin = path.join(w.dir, "bin");
+  fs.mkdirSync(bin);
+  fs.writeFileSync(path.join(bin, "open"), logs, { mode: 0o755 });
+  Object.assign(w.env, { STROM_NO_OPEN: "", STROM_APP_DIRS: apps, PATH: `${bin}${path.delimiter}${w.env.PATH ?? process.env.PATH ?? ""}`, DISPLAY: ":0" });
+  try {
+    // ended for good at the terminal: the address the app kept is dead
+    await w.ok(["live", "stop"]);
+    assert.equal(lastOf(w).token, undefined);
+    const id = readJsonFile(path.join(w.cwd, "strom.json")).id as string;
+    const on = (await w.ok(["link", "open", `strom-research://live?tree=${id}&do=start`, "--json"])).json;
+    assert.equal(on.done, true, JSON.stringify(on));
+    assert.equal(on.do, "start");
+    assert.equal(on.window, true, "the app cannot find a new address by itself: it is handed to it");
+    const now = (await w.ok(["live", "--json"])).json as Info & { running: boolean };
+    assert.equal(now.running, true);
+    assert.notEqual(now.token, info.token, "the dropped secret never comes back");
+    assert.notEqual((await ask(`${info.url}/status?poll=1`)).status, 200, "the old address stays dead");
+    await until("the app's window opened", () => fs.existsSync(opened));
+    assert.ok(fs.readFileSync(opened, "utf8").includes(encodeURIComponent(now.url)) || fs.readFileSync(opened, "utf8").includes(now.token), fs.readFileSync(opened, "utf8"));
+    // turned off in the app and on again: its address kept, quietly — no window
+    fs.rmSync(opened);
+    assert.equal((await post(`${now.url}/live`, { do: "stop" })).status, 202);
+    await until("the bridge ended", () => !alive(now.pid));
+    const quiet = (await w.ok(["link", "open", `strom-research://live?tree=${id}&do=start`, "--json"])).json;
+    assert.equal(quiet.done, true);
+    assert.equal(quiet.window, undefined);
+    assert.equal((await w.ok(["live", "--json"])).json.url, now.url);
+    assert.equal(fs.existsSync(opened), false, "no window");
+  } finally {
+    await w.run(["live", "stop"]);
+    delete w.env.STROM_APP_DIRS;
+    w.cleanup();
+  }
+});
+
 test("an end when idle and strom live stop are told apart in live-last.json (ended.kind): only the idle one comes back with work", opts, async () => {
   const w = new World();
   await w.withTree();

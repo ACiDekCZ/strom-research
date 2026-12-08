@@ -55,14 +55,16 @@ import { treeEdges, type Edge, type Island } from "../core/edge.ts";
 import type { TracePerson } from "../core/extendedcut.ts";
 import type { TableMarks, TableWait } from "../core/tablemarks.ts";
 import { readersOf } from "../core/review.ts";
-import { confirmedOn, factMark, markOf, nameMark } from "../core/readers.ts";
+import { confirmedOn, factMark, localDayOf, markOf, nameMark } from "../core/readers.ts";
 import { nameEid } from "../core/namestatus.ts";
-import { sexRaw, sideText, sidesOf } from "../core/conflicts.ts";
+import { reasonWords, sentOfSide, sexRaw, sideEffect, sideText, sidesOf } from "../core/conflicts.ts";
 import { settledClaim } from "../core/labels.ts";
 import { humanTask } from "../cli/human.ts";
 import { parseYears } from "../core/years.ts";
 import { sourcesNamed, storySources } from "../core/storykeep.ts";
 import { deletedSource } from "../core/sourceretract.ts";
+import { writeHouses, type HouseOut } from "../core/housesync.ts";
+import { cropFor, readAppCrops, writeAppRecords, writeAppRecordsHead, writeCrop, type AppRecordsOut } from "../core/apprecords.ts";
 
 export const GED_PROFILES = ["standard", "strom"] as const;
 export type GedProfile = (typeof GED_PROFILES)[number];
@@ -173,6 +175,17 @@ export interface ExportOptions {
   noCouple?: boolean;
   /** The user's order of a person's marriages by hand (spec 152): `1 _STROM_FAMS_ORDER MANUAL` — the Strom file, an app that keeps it (APP_KNOWS_FAMS_ORDER). */
   marriageOrder?: boolean;
+  /**
+   * What the person said of the houses (spec 170 K1.1): `0 @Hn@ _HOUSE` records — the Strom file, an app that reads them
+   * (APP_READS_HOUSES); `more`: _NOTSAME, _LOC, _HIDE_LOC, _REVEAL too (APP_READS_HOUSE_MORE).
+   */
+  houses?: HouseOut;
+  /**
+   * What only the Strom app keeps of its tree (spec 168 U2, core/apprecords.ts): its lists, views of the table and — with
+   * its files (appMedia), `crops` — each portrait's crop, as it sent them. Only the whole tree to an app that reads them
+   * (APP_READS_APP_RECORDS); never for other programs, a protected file or a part of the tree.
+   */
+  appRecords?: AppRecordsOut;
   /** The Strom profile, an app that shows it (APP_SHOWS_FACT_STATUS): how sure each fact is as 2 _STROM_STATUS, not as a note. */
   factStatus?: boolean;
   /**
@@ -212,7 +225,8 @@ export interface ExportOptions {
   hypothesisLinks?: boolean;
   /**
    * The Strom profile, for an app that shows who decided a hypothesis (APP_SHOWS_HYPOTHESIS_DECIDER): under a decided or
-   * abandoned _STROM_HYPO, 2 _BY agent (an agent's decision only), 2 DECI and 2 _AT; an agent's decision sent always.
+   * abandoned _STROM_HYPO, 2 _BY agent (an agent's decision only), 2 DECI and 2 _AT (the day on this computer's calendar); an agent's
+   * decision sent always.
    */
   hypothesisDecider?: boolean;
   /**
@@ -228,6 +242,22 @@ export interface ExportOptions {
    * when the side's is (a title taken off), a sex also as 3 _STROM_RAW M|F|U.
    */
   conflictSides?: boolean;
+  /**
+   * With conflictSides, for an app that decides a child's parents and a person removed itself (APP_DECIDES_HERE, spec
+   * 174 U3): an open conflict of a child's parents (FAMC) by side too, 2 _STROM_TAKE Y and 2 _STROM_CHILD @P…@ under
+   * it, under each of its values 3 _STROM_FAM @F…@ (the research's family of the child; the user's parents' family when
+   * the research has one) and 3 _STROM_PARENT @P…@ per parent; under each value of an open conflict of a person removed
+   * on one side (PERSON) 3 _STROM_EFFECT keep|remove (what taking it does to the person) and, on the side that removes
+   * them naming the earlier send, 3 _STROM_SENT I…. Pointers only to records in the file.
+   */
+  decideHere?: boolean;
+  /**
+   * The Strom profile, for an app that decides a conflict between sources itself (APP_DECIDES_CLAIMS, spec 177): under
+   * the DECI of each decided conflict 3 _STROM_WHY (the reason in the person's words, without "(the user's decision)"),
+   * 3 _BY terminal | app | device | agent (none for a decision of an older strom that kept no one; never agent where
+   * `agent` is false: an archive), 3 _STROM_DEVICE <name> (decided on a device) and 3 _AT YYYY-MM-DD (the day on this computer's calendar).
+   */
+  decideClaims?: { agent: boolean };
   /**
    * The Strom profile, for an app that opens a reading of a document from its source (APP_SHOWS_READINGS): a source
    * made of a reading confirmed in the app carries 1 _STROM_READING D… with 2 _STROM_ENTRY e….
@@ -433,6 +463,7 @@ export function exportGedcom(tree: Tree, opts: ExportOptions = {}): ExportResult
   if (at > 0) persons.unshift(...persons.splice(at, 1));
   const personIds = new Set(persons.map((p) => p.id));
   const families = familiesWritten(tree, personIds, opts.persons ? 1 : 0);
+  const familyIds = new Set(families.map((f) => f.id));
   // The Strom app gets no source of a sync ("edits in the Strom app"): its own tree cited back at it, one more each send,
   // cluttering its list of sources — the facts it alone stands for are leads (a note says so). Other programs get it.
   const syncs = strict ? new Set<string>() : new Set(tree.list<Input & { sync?: unknown }>("input").filter((i) => i.sync).map((i) => i.id));
@@ -447,7 +478,10 @@ export function exportGedcom(tree: Tree, opts: ExportOptions = {}): ExportResult
   const media = opts.for === "strom" ? opts.appMedia?.places : undefined;
   const sourceIds = new Set(sources.map((s) => s.id));
   /** One file of the app's tree at one of its places, as the app sent it (spec 108 §2/§3). */
-  const appObje = (level: number, item: TreeMediaItem, at: "person" | "family" | "event" | "source") => {
+  // the crops of the portraits (spec 168), to an app that reads them with its files
+  const appRecords = !strict && !opts.persons && !opts.hidden ? opts.appRecords : undefined;
+  const crops = appRecords && appRecords.crops !== false && media ? readAppCrops(tree) : undefined;
+  const appObje = (level: number, item: TreeMediaItem, at: "person" | "family" | "event" | "source", owner?: string) => {
     const rec = item.rec;
     const l = level + 1;
     const got = opts.appMedia!.fileOf(rec);
@@ -463,6 +497,9 @@ export function exportGedcom(tree: Tree, opts: ExportOptions = {}): ExportResult
       w.line(l, "_STROM_NAME", rec.name);
     } else w.line(l, "TITL", rec.name);
     if (item.first && at === "person") w.line(l, "_STROM_KIND", "photo");
+    // how the app crops the portrait, as it sent it: only with the same file the portrait is now
+    const crop = crops && item.first && at === "person" && owner ? cropFor(crops, owner, [rec.sha, rec.working?.sha]) : undefined;
+    if (crop) writeCrop(w, tree, l, crop, familyIds);
     // a couple's photo Y, its attachments N: a couple with attachments alone is read back with no photo (spec 108)
     if (at === "family") w.line(l, "_PRIM", item.first ? "Y" : "N");
     const note = [...rec.notes].reverse().find((n) => n.by === "user")?.text;
@@ -611,6 +648,9 @@ export function exportGedcom(tree: Tree, opts: ExportOptions = {}): ExportResult
     w.line(1, "_STROM_MARRIED_LAST", "Y");
     // the file says the bounds of a lineage the person set, all of them (none: none), for an app that keeps them
     if (opts.lines) w.line(1, "_STROM_LINES", "Y");
+    // the kinds of the app's own data the file carries (spec 168): an app that reads them merges them item by item
+    // (the crops: only once the app has sent them — before that its own would all be taken off at its first read, 168 D1)
+    if (appRecords) writeAppRecordsHead(w, tree, { crops: !!crops?.received });
     // the research's lines and the branches off them, for an app that shows the research in its table
     if (opts.table) {
       w.line(1, "_STROM_DIRECTIONS", "Y");
@@ -745,7 +785,7 @@ export function exportGedcom(tree: Tree, opts: ExportOptions = {}): ExportResult
     for (const n of p.notes) w.text(1, "NOTE", noteWhole(n));
     for (const d of [...nameQuotes, ...deferred]) w.text(1, "NOTE", d);
     story(p.story);
-    for (const m of media?.persons.get(p.id) ?? []) appObje(1, m, "person");
+    for (const m of media?.persons.get(p.id) ?? []) appObje(1, m, "person", p.id);
     if (opts.research && opts.for === "strom") known(p);
     const tr = opts.trace?.get(p.id);
     if (tr) traceLines(tr);
@@ -978,9 +1018,13 @@ export function exportGedcom(tree: Tree, opts: ExportOptions = {}): ExportResult
 
   if (placeOf) placeRecordsOut();
 
-  // The houses (spec 030): no `0 @Hn@ _HOUSE` is written yet. strom sync reads the app's (core/housesync.ts: the
-  // name after the family, the numbers in time, two houses joined), but the app keeps them only from its data version
-  // 27 — written back here only behind a gate of that version of the app (core/stromapp.ts), never before.
+  // The houses (spec 030 U4b, spec 170 K1.1): what the person said of them given back as the app's `0 @Hn@ _HOUSE`
+  // (core/housesync.ts writeHouses) — to an app that reads them (APP_READS_HOUSES), the lines of spec 170 only to one
+  // that reads those (APP_READS_HOUSE_MORE); never in the file for other programs.
+  if (!strict && opts.houses) writeHouses(w, tree, { more: opts.houses.more, ...(opts.persons ? { persons: opts.persons } : {}), ...(opts.hidden ? { hidden: opts.hidden } : {}) });
+
+  // The app's lists and views of the table (spec 168 U2), as it sent them, its references the research's now
+  if (appRecords) writeAppRecords(w, tree, { persons: personIds, families: familyIds });
 
   w.record("@U1@", "SUBM");
   w.line(1, "NAME", "Strom Research");
@@ -1236,8 +1280,19 @@ export function exportGedcom(tree: Tree, opts: ExportOptions = {}): ExportResult
       if (c.review) w.line(2, "_STROM_REVIEW", c.review.why);
       const deleted = (id: string | undefined): id is string => !!id && deletedSource(tree.get<Source>(id));
       // a conflict of the user's edit the app decides by side (open: it may now), each value with its side
-      const sides = opts.conflictSides && opts.for === "strom" ? sidesOf(c) : undefined;
+      // a child's parents (FAMC) only to an app that decides them itself (spec 174 U3): an older one sees nothing new
+      const here = !!opts.decideHere && c.state === "open";
+      const sides = opts.conflictSides && opts.for === "strom" && (here || c.fact !== "FAMC") ? sidesOf(c) : undefined;
       if (sides && c.state === "open") w.line(2, "_STROM_TAKE", "Y");
+      // the child a conflict of its parents is about, and each side's family and parents (only records in the file)
+      const parents = here && sides && c.parents ? c.parents : undefined;
+      if (parents && personIds.has(parents.child)) w.line(2, "_STROM_CHILD", x(parents.child));
+      const sideFamily = (side: "user" | "research"): { family?: string; partners: string[] } => {
+        if (!parents) return { partners: [] };
+        const id = side === "research" ? parents.from : parents.to;
+        const f = id ? families.find((y) => y.id === id) : undefined;
+        return { ...(f ? { family: f.id } : {}), partners: side === "research" ? (tree.get<Family>(parents.from)?.partners ?? []) : parents.partners };
+      };
       for (const claim of c.claims) {
         const side = sides ? (claim === sides.user ? "user" : claim === sides.research ? "research" : undefined) : undefined;
         // in the research's language (found on Mac: "14 JAN 1931, Dolní Lhota, house 12" in the app's dialog); a side's
@@ -1253,6 +1308,18 @@ export function exportGedcom(tree: Tree, opts: ExportOptions = {}): ExportResult
         if (side) {
           w.line(3, "_STROM_SIDE", side);
           if (c.fact === "SEX") w.line(3, "_STROM_RAW", sexRaw(claim.value));
+          if (parents) {
+            const { family, partners } = sideFamily(side);
+            if (family) w.line(3, "_STROM_FAM", x(family));
+            for (const p of new Set(partners)) if (personIds.has(p)) w.line(3, "_STROM_PARENT", x(p));
+          }
+          // a person removed on one side: what the side does to them, the send that removed them
+          const effect = here ? sideEffect(c, side) : undefined;
+          if (effect) {
+            w.line(3, "_STROM_EFFECT", effect);
+            const sent = effect === "remove" ? sentOfSide(claim) : undefined;
+            if (sent) w.line(3, "_STROM_SENT", sent);
+          }
         }
       }
       if (c.state === "resolved" && c.resolution) {
@@ -1260,6 +1327,18 @@ export function exportGedcom(tree: Tree, opts: ExportOptions = {}): ExportResult
         // the deleted sources the decision named or took the cited value of (the user's edit, an agent's proposal)
         const cites = [...(c.taken === "user" ? (c.edit?.cites ?? []) : []), ...(c.taken === "research" ? (c.proposal?.cites ?? []) : [])].map((x) => x.source);
         for (const id of new Set([...sourcesNamed(tree, `${c.resolution}\n${c.reasoning ?? ""}`), ...cites])) if (deleted(id)) w.line(3, "_STROM_RETRACTED", id);
+        // why, who and when (spec 177): the person's words, where it was decided — an archive says nothing of an agent
+        const claims = opts.decideClaims;
+        if (claims) {
+          const why = c.reasoning ? reasonWords(tree.lang, c.reasoning) : "";
+          if (why) w.text(3, "_STROM_WHY", why);
+          const by = c.decidedBy === "agent" ? (claims.agent ? "agent" : undefined) : c.decidedVia ? "device" : c.decidedIn === "app" ? "app" : c.decidedBy === "user" ? "terminal" : undefined;
+          if (by) w.line(3, "_BY", by);
+          const device = by === "device" ? (c.decidedVia?.name || c.decidedVia?.id) : undefined;
+          if (device) w.text(3, "_STROM_DEVICE", device);
+          // the day it was decided on this computer's calendar, as the person lived it (never the UTC day: after midnight the day before)
+          if (c.decidedAt && /^\d{4}-\d{2}-\d{2}/u.test(c.decidedAt)) w.line(3, "_AT", localDayOf(c.decidedAt));
+        }
       }
     }
     for (const { h } of research.hypotheses.filter((x) => x.people.includes(p.id))) {
@@ -1276,7 +1355,7 @@ export function exportGedcom(tree: Tree, opts: ExportOptions = {}): ExportResult
           if (!pick || pick.agent) w.line(2, "_BY", "agent");
         } else if (pick && h.decidedIn === "app") w.line(2, "_BY", "app");
         if (h.decision) w.text(2, "DECI", h.decision);
-        if (h.decidedAt && /^\d{4}-\d{2}-\d{2}/.test(h.decidedAt)) w.line(2, "_AT", h.decidedAt.slice(0, 10));
+        if (h.decidedAt && /^\d{4}-\d{2}-\d{2}/u.test(h.decidedAt)) w.line(2, "_AT", localDayOf(h.decidedAt));
       }
       if (pick) hypothesisPicks(h, pick.agent);
       w.text(2, "NOTE", h.variants.map((v) => `${v.label}: ${v.claim}`).join("\n"));
@@ -1313,7 +1392,7 @@ export function exportGedcom(tree: Tree, opts: ExportOptions = {}): ExportResult
       if (prev.by === "agent" && agent) w.line(3, "_BY", "agent");
       else if (prev.by === "user" && prev.in === "app") w.line(3, "_BY", "app");
       if (prev.decision) w.text(3, "DECI", prev.decision);
-      if (prev.at && /^\d{4}-\d{2}-\d{2}/.test(prev.at)) w.line(3, "_AT", prev.at.slice(0, 10));
+      if (prev.at && /^\d{4}-\d{2}-\d{2}/u.test(prev.at)) w.line(3, "_AT", localDayOf(prev.at));
     }
     // why it cannot be taken back: links an agent recorded (tree), or other work on what the decision wrote (work)
     const blocked = reopenBlock(tree, h);
@@ -1330,9 +1409,9 @@ export function exportGedcom(tree: Tree, opts: ExportOptions = {}): ExportResult
     if (p && agent) {
       w.line(2, "_PROP", p.abandon || !p.variant ? "none" : p.variant);
       if (p.decision) w.text(3, "DECI", p.decision);
-      if (/^\d{4}-\d{2}-\d{2}/.test(p.at)) w.line(3, "_AT", p.at.slice(0, 10));
+      if (/^\d{4}-\d{2}-\d{2}/u.test(p.at)) w.line(3, "_AT", localDayOf(p.at));
     }
-    if (h.leftOpen && /^\d{4}-\d{2}-\d{2}/.test(h.leftOpen)) w.line(2, "_LEFT", h.leftOpen.slice(0, 10));
+    if (h.leftOpen && /^\d{4}-\d{2}-\d{2}/u.test(h.leftOpen)) w.line(2, "_LEFT", localDayOf(h.leftOpen));
   }
 
   function variant(h: Hypothesis, v: HypothesisVariant): void {

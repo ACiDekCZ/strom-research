@@ -803,6 +803,14 @@ export function houseView(tree: Tree, row: HouseRow): Record<string, unknown> {
     const index = houseIndex(tree);
     out.same = same.map((x) => ({ id: x.id, key: keyOfHouse(tree, x, index) }));
   }
+  // the houses the person said are not this one (the app's _NOTSAME, spec 170), and the person's marks of its outputs
+  const apart = (h?.notSameAs ?? []).map((id) => tree.get<House>(id)).filter((x): x is House => !!x && !x.retracted);
+  if (apart.length) {
+    const index = houseIndex(tree);
+    out.notSame = apart.map((x) => ({ id: x.id, key: keyOfHouse(tree, x, index) }));
+  }
+  if (h?.hideLocation) out.hideLocation = true;
+  if (h?.reveal?.length) out.reveal = h.reveal;
   // the skeleton of its municipality (spec 030 part 2): what the house's research stands on
   const town = row.place.id ? townRecord(tree, row.place.id) : undefined;
   if (town)

@@ -5,6 +5,74 @@
 Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Installationszeilen stehen bei
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases) (auf Englisch).
 
+## 1.42.0
+
+*8.12.2026 · gehört zur Strom-App 3.37.0.*
+
+- **Häuser aus der Strom-App:** `strom intake` eines Stammbaums der Strom-App (GEDCOM oder JSON) übernimmt die dort
+  den Personen gegebenen Häuser als Angaben der Person; `strom sync` behält sie und gibt sie zurück – auch mit zu einem
+  verbundenen und voneinander unterschiedenen Häusern, dem Punkt der Person auf der Karte und verborgener Lage. Eine
+  Umnummerierung auf ein unterschiedenes Haus wird nicht erneut vorgeschlagen. Die neuen Angaben eines Hauses bekommt
+  die Strom-App ab 3.37.0; eine ältere bekommt die Häuser wie bisher.
+  Bei zwei Fenstern der App wägt `strom sync`, was die App über ein Haus sagt, gegen die übergebene Kopie ab: ein
+  Fenster, das an einem Haus nichts geändert hat, setzt nie zurück, was die Person in einem anderen geändert hat. `strom
+  house show` sagt, wer das Haus benannt hat (die Person, ein Import), welche Häuser mit ihm verbunden und welche von
+  ihm unterschieden sind.
+- **Geschichte nach Plan der Person:** `strom history plan` reiht die Geschichte einer Region, ihre nicht durchsuchten
+  Jahre oder eines Ortes in die Warteschlange ein – auch an ihren Anfang oder zur erneuten Suche; mit
+  `experiments.historyMode planned` wird nur Geplantes gesucht. Eine von der Person verworfene Aufgabe wird nie von
+  selbst wieder angelegt; auch die Strom-App plant und verwirft sie und zeigt bei Region und Ort ihre Aufgaben, die
+  verworfenen und die Stammbäume, in denen sie vorkommen.
+- **Viele Ereignisse auf einmal:** `strom history delete`, `restore`, `hide` und `show` nehmen mehrere Ereignisse, eine
+  ganze Region oder einen ganzen Ort (`--region`, `--place`, `restore --all`), auch aus der Strom-App; die Geschichte
+  eines Ortes aus der App wird sofort geplant, und die Geschichte aller Orte nach und nach lässt sich dort für eine
+  Forschung einschalten. Eine ganze Region oder ein ganzer Ort wird erst nach einer Frage gelöscht; ohne Terminal für
+  die Frage nur mit `--yes`.
+- **Dokumente in iCloud auf dem Mac:** eine Forschung in von iCloud verwalteten Dokumenten, deren Dateien nur online
+  sind, lässt strom nicht mehr wortlos warten: ein langsames git wird nach einigen Sekunden gemeldet und ein nur lesendes
+  git nach zwei Minuten gestoppt, `strom doctor` sagt, dass iCloud den Ordner verwaltet, und die Einrichtung schlägt
+  einen Ordner außerhalb vor.
+  Auch ein für mehr als eine Viertelstunde ausgeschöpftes Limit eines Archivs hält die Forschung nicht mehr auf:
+  `strom fetch` nennt sofort den fertigen Befehl, der die Bilder im Hintergrund lädt, und der Agent arbeitet weiter.
+  Auf diese Bilder wird dabei nicht gewartet, und `strom run` nimmt die Aufgabe wieder auf, sobald sie da sind.
+  Auch eine Suche im Katalog des Archivs wartet in einer Sitzung nicht mehr auf sein Limit.
+- **Eine Aufgabe in eigenen Worten:** eine Anweisung wie „diese Dateien bearbeiten, die Personen im Baum ergänzen“,
+  mit den Dateien des Materials, um die es geht, aus der Strom-App oder `strom task add "…" --instruction --material I…`.
+  Sie kommt gleich nach der Aufgabe, an der gerade gearbeitet wird; der Agent ergänzt dabei nur (nichts der Forschung
+  wird überschrieben oder entfernt), und `strom task show` listet, was sie geändert hat. Ihre Änderungen nimmt nur der
+  Mensch zurück, alle auf einmal (`strom task undo`), und nur solange nichts darauf aufbaut. Eine abgelehnte Rücknahme
+  nennt jede darauf aufbauende Änderung in der Sprache der Forschung und ob sie in der Strom-App oder in einem Terminal
+  geschrieben wurde.
+- **Aus der Strom-App eingeschaltet:** eine Forschung, die die App als ausgeschaltet zeigt, wird direkt dort eingeschaltet
+  – auch nach `strom live stop`, wenn die Brücke unter einer neuen Adresse startet, die ins Fenster der App kommt. Nach
+  dem Start der Brücke bekommt die App den Stand einer großen Forschung früher, ohne hinter den zuvor erfragten Zeiträumen
+  des Tagebuchs zu warten.
+- **Denkaufwand medium empfohlen:** die Einrichtung und `strom config` schlagen zuerst `medium` vor, auch für das Lesen
+  der Quellen: im Test wurden alte Handschriften damit so gut gelesen wie mit `high`, für etwa drei Viertel der Kosten
+  und zwei Drittel der Zeit. Ein schon gespeicherter Denkaufwand bleibt, wie er ist. Remote Control wird beschrieben,
+  wie es wirkt: nur in einem Gespräch (`strom chat`, `strom run --interactive`); `strom run`, bei dem der Agent allein
+  arbeitet, gibt es nicht mehr weiter, da eine solche Sitzung ohnehin nie auf dem Telefon erschien. Unter Windows wird ein über npm installierter Agent direkt
+  gestartet, seine Worte unverändert übergeben, nie von cmd.exe verändert.
+- **Entscheiden in der Strom-App auf diesem Computer:** die App lässt sich mit einem Code, den ein Fenster des Systems
+  zeigt, mit der Forschung koppeln; dann entscheidet sie einen Widerspruch einer Änderung nach Seite (auch zu den Eltern
+  eines Kindes und zu einer entfernten Person), eine Hypothese und mehrere auf einmal, jeweils mit Begründung, ohne
+  Terminal – geschrieben wie `strom conflict resolve` und `strom hypothesis decide`. Was inzwischen anderswo entschieden
+  wurde, wird gesagt, auch von wem und wann; ein Programm mit der Adresse der Brücke ohne Kopplung entscheidet nichts.
+  `strom phone list` zeigt die Kopplung, `strom phone remove dv_…` hebt sie auf. Ab der Strom-App 3.37.0.
+  Auch ein Widerspruch zwischen Quellen wird dort entschieden, auf diesem Computer und auf einem gekoppelten Gerät:
+  durch Wahl einer Aussage oder einen eigenen Schluss der Person, immer mit ihrer Begründung und einzeln, geschrieben
+  wie `strom conflict resolve`; die Angabe der Person ändert sich dadurch nie, und inzwischen geänderte Aussagen werden
+  so gezeigt, wie sie jetzt sind. Unter Windows erscheint das Fenster mit dem Code zum Koppeln auch mit Windows
+  PowerShell 5.1, seine Worte lesbar in der Sprache von Windows, und ein unerwartet beendetes Fenster beendet das Koppeln sofort statt nach zehn Minuten Warten.
+  Eine Seite, die der Agent nicht sieht, wird direkt in der
+  mit der Forschung gekoppelten App geprüft – funktioniert, nur dort anzusehen oder funktioniert nicht, mit einer
+  Notiz – auf diesem Computer und auf einem Gerät des Heimnetzes, geschrieben wie `strom task wake T… --check` (mit
+  dem Namen des Geräts). Inzwischen anderswo geändert: nichts wird geschrieben. Die App sieht auch, ob sie noch
+  gekoppelt ist, und kann die Kopplung selbst aufheben; eine beiseitegelegte Datei eines Buches zählt nicht mehr als
+  „nur im Terminal“, da auch die App sie beantwortet. Ein Konflikt um eine Person in „Was wartet“ nennt, um wen es
+  geht, und die Werte beider Seiten; eine Entscheidung ohne Begründung hat auf dem Computer und auf einem Gerät
+  denselben Satz.
+
 ## 1.41.0
 
 *4.12.2026 · gehört zur Strom-App 3.36.0.*

@@ -27,7 +27,7 @@ import { systemNotice } from "../core/dialog.ts";
 import { configDir, noLinks, type Env } from "../core/paths.ts";
 import { liveBook } from "../core/books.ts";
 import { inboxFolderFor } from "../core/media.ts";
-import { startLive } from "../core/live.ts";
+import { liveAddressKept, startLive } from "../core/live.ts";
 import { stateOf } from "../core/state.ts";
 import { isEditConflict } from "../core/conflicts.ts";
 import { fixCheck, quietCheck } from "./fixchecks.ts";
@@ -488,7 +488,13 @@ async function withoutTerminal(ctx: Context, link: TreeLink, root: string) {
   const run = await runnerOf(ctx)(root);
   if (link.action === "app") return { text: "", data: { done: (await run(["app"], true)) === 0, action: "app", tree: root } };
   // followed live: the bridge started (or the one running), its address into the app's window — strom app --live
-  if (link.action === "live" && link.do === "start") return { text: "", data: { done: startBridge(ctx, root), action: "live", do: "start", tree: root } };
+  if (link.action === "live" && link.do === "start") {
+    // the address the app kept died with strom live stop (its secret dropped, never taken back: it may have got out) or
+    // its --forget: the bridge comes up at a new one the app cannot find by itself — handed to it as strom app --live
+    // does, into the app's window, the one way a secret ever goes (1206 finding 4); else quietly at the address it had
+    if (!liveAddressKept(root)) return { text: "", data: { done: (await run(["app", "--live"], true)) === 0, action: "live", do: "start", tree: root, window: true } };
+    return { text: "", data: { done: startBridge(ctx, root), action: "live", do: "start", tree: root } };
+  }
   if (link.action === "live") return { text: "", data: { done: (await run(["app", "--live"], true)) === 0, action: "live", tree: root } };
   if (link.action !== "chat" && link.action !== "ask" && !(link.action === "conflict" && link.do === "agent")) return undefined;
   const tree = Tree.open(root, ctx.env);

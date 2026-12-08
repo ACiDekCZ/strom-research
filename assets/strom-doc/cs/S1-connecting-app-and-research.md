@@ -357,6 +357,9 @@ počítače, nebo podle nastavení **Vypnout výzkum po nečinnosti**.
     který volbu umí, aplikace místo voleb ukáže příkazy do terminálu.
   - Na telefonu a tabletu přepínač není (výzkum běží na počítači). Kopie stromu z výzkumu má ve Správě stromů
     přepínač vypnutý; jeho zapnutí otevře **Výzkum pro kopii stromu** ([S1.10.1](#S1.10.1)).
+- **Od aplikace 3.37.0 a výzkumu 1.42.0:** výzkum zapíná i značka **Výzkum vypnutý · Zapnout** u oken, kterým
+  výzkum chybí ([S1.11](#S1.11)). Po `strom live stop` z terminálu naběhne most z aplikace na nové adrese a ta přijde
+  oknem aplikace ([S1.11.3](#S1.11.3)).
 - **Ovládání:** aplikace: přepínač **Výzkum zapnutý** v panelu výzkumu (strom bez sledování živě a po skončení
   sledování) a ve **Správě stromů** u řádku stromu; panel výzkumu, když výzkum neběží: **Zapnout**; **Nastavení** →
   **Výzkum na tomto počítači** → **Vypnout výzkum po nečinnosti**. Terminál: `strom live start`, `strom live stop`,
@@ -432,3 +435,103 @@ spuštění nové verze jednou rozdělí. Výzkum si nechá jeden strom, ostatn�
 - **Platí od:** aplikace 3.32.0
 
 <!-- zdroj: app:e4e3eeea src/tree-manager.ts repairSharedResearchTies (researchTiesRepaired, planSharedTieRepair, backupBeforeTieRepair 'pre-migration' bez čtení zamčeného šifrovaného, detachAsCopy, researchDetached) · src/research-owner.ts planSharedTieRepair (keeper: bez copyOf, nejstarší; jinak nejstarší kopie) · src/ui/research-detached-ui.ts showResearchDetached (jednou, sentAfterCopy pending/undo step, adoptTree) · strings.ts research.detached*, undoStep*, backups label pre-migration · dirigent:prace/_drobnosti/doc.md 134 bod 13 -->
+
+<a id="S1.11"></a>
+## S1.11 Značka Výzkum vypnutý
+
+Kde výzkum mění, co okno ukazuje, a výzkum teď neběží, stojí u nadpisu okna nebo oddílu malá značka **Výzkum vypnutý ·
+Zapnout**. Říká, že část od výzkumu chybí, protože výzkum neběží; vedle ní (nebo v textu při najetí) je jedna věta,
+co přesně chybí. Na počítači s výzkumem ho klik na **Zapnout** zapne a okno se doplní na místě, bez znovuotevření.
+
+- **Hranice:**
+  - značka je jen u stromu z výzkumu. Nemá ji strom bez výzkumu, kopie stromu z výzkumu ([S1.10](#S1.10)), Archiv
+    Stromu, režim pohledu, prohlížení ani ukázkový strom, a další okna aplikace (značku nese hlavní okno);
+  - dokud aplikace nezná odpověď mostu (při startu), značka se neukáže; při vypínání také ne;
+  - výzkum vypnutý ručně i výzkum vypnutý nečinností ([S1.9](#S1.9)) mají stejnou značku;
+  - **Zapnout** použije stejný tichý odkaz jako přepínač **Výzkum zapnutý** a sdílí s ním stav: značka mezitím říká
+    **Zapíná se…**, po 5 s **Čeká na výzkum**;
+  - když výzkum do 30 s neodpoví, značka říká **Výzkum se nezapnul · Zkusit znovu** a pod ní stojí řádek „Když se
+    nic nestane, v terminálu ve složce stromu:“ s příkazem `strom live start` a **Kopírovat**;
+  - po zapnutí značka zmizí, její místo zůstane volné do zavření okna (obsah neposkočí) a čtečka obrazovky řekne
+    „Výzkum zapnutý.“;
+  - výstupy (kniha, stránky, HTML, Dárek, export), Archiv Stromu a terminál značku nemají. Přehled výzkumu
+    a panel výzkumu mají vlastní **Zapnout** ([S4.1](S4-research-from-the-app.md#S4.1)).
+- **Ovládání:** aplikace: značka **Výzkum vypnutý · Zapnout** u nadpisu okna; přepínač **Výzkum zapnutý**
+  ([S1.9](#S1.9)). Terminál: `strom live start`.
+- **Platí od:** aplikace 3.37.0, výzkum 1.42.0
+
+<!-- zdroj: app:6598fd29, 27abb3b9, bb85891d src/research-badge.ts researchBadgeKind (bez výzkumu, kopie, archiv, viewMode, bridgeless → žádná; answer null → žádná; pending starting/stopping; notStarted → failed; canStart → off/old) · src/ui/research-live-ui.ts researchLiveBadgeSlotHtml, startResearchLive (týž odkaz jako přepínač, START_CONFIRM_MS 30 s), researchCameUp (okna se doplní), rezervované místo, badgeAnnounce · strings.ts researchLive.badgeOff, badgeOn, badgeFailed, badgeRetry, startIfNothing, badgeAnnounce, busy.waitingResearch · CHANGELOG.cs.md 3.37.0 „Úkol pro agenta a vypnutý výzkum na první pohled“ · dirigent:spec/172 K1–K3, U4; ZADANI_UIX_vyzkum-vypnuty inventura K1.1, M1–M6 -->
+
+<a id="S1.11.1"></a>
+### S1.11.1 Kde značka je a co říká
+
+Každé místo má svou větu, co od výzkumu chybí. Po zapnutí se okno doplní samo.
+
+| Okno nebo oddíl | Věta u značky |
+|---|---|
+| **Domy** | „Stav prozkoumání domů ukáže výzkum, až poběží.“ Čip prozkoumaných domů je zašedlý. |
+| stránka domu | „Výsledek výzkumu domu a jeho vrstvy ukáže výzkum, až poběží.“ |
+| mapa, vrstva domů | „Body domů z výzkumu a jejich stav ukáže výzkum, až poběží.“ |
+| **Místa…** (okno, bublina a nabídka místa) | „Stavy míst a dohledání doplní výzkum, až poběží.“ |
+| lišta míst na mapě | „Dohledat místa ve výzkumu jde, až poběží.“ |
+| **Dějiny míst** | „Novinky v dějinách, úkoly a nastavení hledání ukáže výzkum, až poběží.“ Hlavička říká jen „Stav z …“. |
+| karta osoby, dějiny míst | „Dějiny míst osoby doplní výzkum, až poběží.“ Jen když kopie dějin v zařízení chybí nebo je starší. |
+| kontrola stromu (volba i zpráva) | „Vlastní kontroly výzkumu doběhnou, až výzkum poběží.“ Po zapnutí doběhnou jen kontroly výzkumu, ne celá kontrola znovu. |
+| **Možná duplicitní osoba** ([A5.6](A5-tree-check.md#A5.6)) | „Posouzení dvojic výzkumem doplní výzkum, až poběží.“ |
+| hledání ve stromu | „Hledá se jen ve stromu.“ (text při najetí „Hledá se jen ve stromu; výzkum je vypnutý.“). Po zapnutí přibude skupina **Ve výzkumu**. |
+| **Materiály** (okno i oddíl osoby) | „Čerstvý seznam z výzkumu a jeho úpravy jdou, až výzkum poběží.“ a „Stav z ….“ |
+| prameny, obrazy z výzkumu | „Chybějící obrazy se načtou, až výzkum poběží.“ Jen když obrazy čekají. |
+| varianty příjmení, návrhy z výzkumu | „Návrhy z výzkumu přijdou, až poběží; teď jsou vidět jen uložené.“ |
+| **Tabulka**, sloupce výzkumu | „Sloupce výzkumu ukazují hodnoty z poslední doby, kdy výzkum běžel.“ |
+| **Výzkum pro tento strom…** | „Změny nastavení a živé hodnoty jdou, až výzkum poběží.“ |
+| **Opravy stromu** | „Opravy jdou spustit, až výzkum poběží.“ **Otevřít** a **Vrátit** ve výzkumu se neukážou. |
+| **Přečíst dokument** | „Dokument jde výzkumu poslat, až poběží.“ Strany jde vložit předem. |
+| portrét z fotky | „Fotky z výzkumu jsou dostupné, až výzkum poběží.“ Jen když jsou fotky jen ve výzkumu. |
+
+- **Hranice:**
+  - značka nahradila dřívější věty „Výzkum neběží · stav z …“ (Materiály), „Výzkum teď neběží.“ (hlavičky)
+    a tlačítko **Spustit výzkum** u portrétu z fotky; co zůstalo v okně, je jen to, co čeká (např. „Stav z …“);
+  - hledání: lišta hledání ukáže značku až od 3 znaků dotazu;
+  - na počítači v úzkém okně (do 640 px) platí totéž jako v širokém.
+- **Ovládání:** aplikace: značka u nadpisu okna nebo oddílu
+- **Platí od:** aplikace 3.37.0, výzkum 1.42.0
+
+<!-- zdroj: app:bb85891d, d1f7500d, ce0951d3, 2223d1e2 strings.ts houses.researchOffWhy, house.researchOffWhy, mapLayerOffWhy, placesManager.researchOffWhy, map.barOffWhy, history.manageOffWhy, statusAsOf, stateOffline, treeHealth.researchOffWhy, duplicates.verdictsOffWhy, fulltext.treeOnly, researchOff, materials.researchOffWhy, staleAsOf, researchImages.researchOffWhy, surnameSuggest.researchOffWhy, table.res.offWhy, researchTreeSettings.offWhy, researchFixes.offWhy, readDocument.researchOffWhy, portrait.researchOffWhy · src/ui/portrait-picker-ui.ts:387 (researchOnly > 0) · src/ui/tree-health-ui.ts:610 · dirigent:spec/172 K1.1–K2.3; ZADANI_UIX_vyzkum-vypnuty inventura (19 míst), M1, M3, M4, M6 -->
+
+<a id="S1.11.2"></a>
+### S1.11.2 Telefon, jiný počítač a výzkum bez zapnutí z aplikace
+
+Kde výzkum z tohoto místa zapnout nejde, značka řekne proč a nic nenabízí.
+
+| Kde | Značka |
+|---|---|
+| výzkum, který zapnutí z aplikace neumí | **Výzkum vypnutý · Jak zapnout**: rozbalí řádek s příkazem `strom live start` a **Kopírovat** |
+| počítač bez adresy mostu tohoto výzkumu | **Výzkum je na jiném počítači**; rozbalí „Zapnout jde jen na počítači s výzkumem.“ |
+| spárovaný telefon nebo tablet, výzkum na počítači neběží | **Výzkum na počítači {počítač} je vypnutý** |
+| spárovaný telefon nebo tablet, počítač neodpovídá | „počítač {počítač} není dostupný“ |
+| prohlížeč nedovolil přístup k programům na počítači | **Stav výzkumu není vidět** („Stav výzkumů není vidět: prohlížeč nedovolil přístup k programům na tomto počítači.“) |
+| telefon nebo tablet bez spárování | **Údaje výzkumu jsou na počítači s výzkumem** |
+
+- **Hranice:** hledání na telefonu, na jiném počítači a na zařízení řádek o výzkumu nemá. Na spárovaném zařízení
+  se značka ukáže až se spojením s počítačem ([S5.12](S5-phone.md#S5.12)).
+- **Ovládání:** aplikace: značka; terminál na počítači s výzkumem: `strom live start`
+- **Platí od:** aplikace 3.37.0, výzkum 1.42.0
+
+<!-- zdroj: app:src/research-badge.ts researchBadgeKind (old: canStart false; elsewhere: !bridgeStored; deviceOff, deviceDown, denied, unpaired: !here) · strings.ts researchLive.badgeHow, badgeElsewhere, badgeElsewhereWhy, badgeDeviceOff, badgeDenied, badgeUnpaired, device.downShort, otherResearch.blockedSwitcher · dirigent:spec/172 K3, M2 -->
+
+<a id="S1.11.3"></a>
+### S1.11.3 Zapnutí po `strom live stop`
+
+`strom live stop` zahazuje adresu mostu schválně: unikl-li odkaz s klíčem, po zastavení přestane platit. Zapnutí
+z aplikace (značka nebo přepínač) proto starou adresu neobnoví. Výzkum spustí most na **nové** adrese a předá ji
+aplikaci oknem, stejně jako `strom app --live`; okno předá adresu hlavnímu oknu a zapnutí v něm doběhne.
+
+- **Hranice:**
+  - adresa, která platí dál (konec nečinností, vypnutí přepínačem v aplikaci), se nemění: most naběhne na staré adrese
+    a žádné okno se neotevře;
+  - novou adresu převezme i značka nebo přepínač, který na zapnutí čeká, dřív než za 30 s.
+- **Ovládání:** aplikace: **Zapnout** u značky, přepínač **Výzkum zapnutý**. Terminál: `strom live stop`,
+  `strom live start`, `strom app --live`.
+- **Platí od:** aplikace 3.37.0, výzkum 1.42.0
+
+<!-- zdroj: research:72ea02ae src/commands/links.ts:495 (liveAddressKept false → app --live, window: true) · src/core/live.ts · CHANGELOG.cs.md 1.42.0 „Zapnutí z aplikace Strom“ · app:7161805e e2e research-live-switch.spec.ts (okno s ?live= předá adresu, čekající přepínač ji převezme) · odpověď výzkumu k 173 „K 172: Zapnout po strom live stop“ -->

@@ -3,11 +3,12 @@
 // ancestors lived through (the experiment experiments.history, core/pastevents.ts). Behind its gate (hidden): runs
 // when named, shown nowhere until the Strom app shows the events. `strom history` alone stays what changed recently.
 
+import fs from "node:fs";
 import { register } from "../cli/registry.ts";
 import type { Context } from "../cli/context.ts";
 import { lines, shellArg, table } from "../cli/format.ts";
 import { ui } from "../cli/ui.ts";
-import { StromError, UsageError } from "../core/errors.ts";
+import { EXIT, StromError, UsageError } from "../core/errors.ts";
 import { listOpt, normId } from "../core/records.ts";
 import { refuseInArchive } from "../core/state.ts";
 import { dateYears } from "../core/gdate.ts";
@@ -65,10 +66,19 @@ import {
   inRegion,
   regionName,
   placeRecordOf,
+  BULK_EVENTS,
+  catalogTrees,
+  deleteEvents,
+  deletedEvents,
+  eventsToDelete,
+  hideEvents,
+  planRegion,
+  regionsOfTree,
 } from "../core/pastevents.ts";
 import {
   addPlaceEvent,
   askPlace,
+  planPlace,
   refusePlaceAsk,
   ensurePlaceCatalog,
   markPlaceDone,
@@ -786,6 +796,47 @@ register(
     },
   },
   {
+    path: ["history", "plan"],
+    summary: "Plan the history of a region, its years not looked through, or a place (the person's word): its task in the queue",
+    group: "history",
+    tree: true,
+    writes: true,
+    hidden: true,
+    person: "Plan this history?",
+    description:
+      "The task is made where none lives — also after the person dropped one (a dropped task is never raised again by itself),\n" +
+      "and while only what is planned is looked for (experiments.historyMode planned). A task that lives is kept. --gaps: a\n" +
+      "finished region's years not looked through; --first: first of the whole queue; --redo: a finished region or place looked\n" +
+      "for again (what was found stays). Refused with history.done when it is finished and --redo is not given, and with\n" +
+      "history.region for a place no region holds yet (planned once it is assigned one: strom history assign).",
+    options: [
+      { name: "region", type: "string", value: "<id>", description: "a region of the tree (strom history status)" },
+      { name: "place", type: "string", value: "<L…>", description: "a place record: the place and its surroundings" },
+      { name: "gaps", type: "boolean", description: "the region's years not looked through" },
+      { name: "first", type: "boolean", description: "first of the whole queue" },
+      { name: "redo", type: "boolean", description: "looked for again when finished" },
+      { name: "without-region", type: "boolean", description: "a place no region holds yet planned too (the place card's search, POST /history/place)", hidden: true },
+    ],
+    examples: ["strom history plan --region cz-bohemia", "strom history plan --region cz-bohemia --gaps", "strom history plan --place L0003 --first"],
+    refusesFirst(ctx, { opts }) {
+      planAsked(opts);
+    },
+    run(ctx, { opts }) {
+      const tree = ctx.tree();
+      const { region, place } = planAsked(opts);
+      const o = { first: opts.first === true, redo: opts.redo === true };
+      if (tree.dryRun) return { text: `would plan the history of ${region ?? place}`, data: { ...(region ? { region } : { place }) } };
+      const sh = ctx.settings.shared()?.value;
+      const out = region !== undefined ? planRegion(tree, sh, region, { ...o, gaps: opts.gaps === true }, ctx.settings) : planPlace(tree, sh, place!, { ...o, withoutRegion: opts["without-region"] === true }, ctx.settings);
+      const name = region !== undefined ? regionText(ctx, tree, region) : placeLabel(requirePlace(tree, place!), tree.lang);
+      const key = !out.planned ? "ui.history.plan.kept" : o.first ? "ui.history.plan.first" : "ui.history.plan.done";
+      return {
+        text: lines(ui(tree.lang, key, { what: name }), `${out.task}: strom run --task ${out.task} takes it now`),
+        data: { ...(region !== undefined ? { region } : { place }), task: out.task, planned: out.planned, what: out.what, first: o.first },
+      };
+    },
+  },
+  {
     path: ["history", "redo"],
     summary: "Look for a region's events again (the person's word): those found stay",
     group: "history",
@@ -801,8 +852,10 @@ register(
       if (!regionIdOk(id)) requireRegionId(id);
       if (tree.dryRun) return { text: `would look for the events of ${id} again`, data: { region: id } };
       const c = redoRegion(shared(ctx), id);
-      // its tasks at once: a task of its gaps waiting is done (the whole region is looked for), the region's raised
+      // its tasks at once: a task of its gaps waiting is done (the whole region is looked for), the region's raised —
+      // or, while only what is planned is looked for (experiments.historyMode planned), planned: the person's word is a plan
       raiseHistoryTasks(tree, ctx.settings.shared()?.value, ctx.settings);
+      if (ctx.settings.historyMode(tree.config) === "planned" && regionsOfTree(tree).includes(id)) planRegion(tree, ctx.settings.shared()?.value, id, {}, ctx.settings);
       raiseHouseTasks(tree, ctx.settings);
       return { text: ui(tree.lang, "ui.history.past.redo", { region: c.region.name[tree.lang] ?? c.region.name.en ?? id }), data: { region: id } };
     },
@@ -815,7 +868,7 @@ register(
     writes: true,
     hidden: true,
     person: "Look for the history of this region first?",
-    description: "The region's task comes first of the regions (after the places to map) at history's next turn (experiments.historyPace); strom run --task T… takes it now. Only while the history of the places is on.",
+    description: "The region's task comes first of the whole queue, as the queue's next (strom task order T… --default: back to its usual place); strom run --task T… takes it now. Only while the history of the places is on.",
     args: [{ name: "region", description: "the region (strom history status lists those of the tree)", required: true }],
     examples: ["strom history first cz-bohemia"],
     run(ctx, { args }) {
@@ -955,14 +1008,16 @@ register(
     writes: true,
     hidden: true,
     person: verb === "hide" ? "Hide this?" : "Show this again?",
-    args: [{ name: "event", description: "the event (none with --region)" }],
+    description: `Several events at once only --place or --tree (at most ${BULK_EVENTS}); an event not known is reported and the rest ${verb === "hide" ? "hidden" : "shown"}.`,
+    args: [{ name: "events", description: "the event, or several (none with --region)", variadic: true }],
     options: [
       { name: "place", type: "string" as const, value: "<place>", description: "at this place" },
-      { name: "person", type: "string" as const, value: "<P…>", description: "at this person" },
+      { name: "person", type: "string" as const, value: "<P…>", description: "at this person (one event)" },
       { name: "tree", type: "boolean" as const, description: "in the whole tree" },
       { name: "region", type: "string" as const, value: "<id>", description: "everything of this region (no event)" },
+      { name: "events-from", type: "string" as const, value: "<file|->", description: `the events from a file, one a line (- = stdin), at most ${BULK_EVENTS}` },
     ],
-    examples: [`strom history ${verb} cz-bohemia-0003 --place "Lhota"`, `strom history ${verb} cz-bohemia-0003 --tree`, `strom history ${verb} --region cz-bohemia`],
+    examples: [`strom history ${verb} cz-bohemia-0003 --place "Lhota"`, `strom history ${verb} cz-bohemia-0003 --tree`, `strom history ${verb} cz-bohemia-0003 cz-bohemia-0007 --tree`, `strom history ${verb} --region cz-bohemia`],
     // what it is given is checked before the person is asked (1114 A3: strom history show <event> to read one event put
     // the person's question first): a question whose yes is refused after it is never asked
     refusesFirst(ctx: Context, { args, opts }: { args: string[]; opts: Record<string, unknown> }) {
@@ -973,8 +1028,19 @@ register(
       const place = str(opts.place);
       const who = str(opts.person);
       const region = str(opts.region)?.trim();
+      const many = hideAsked(ctx, verb, args, opts);
+      if (many) {
+        const out = hideEvents(tree, ctx.settings.shared()?.value, many, place !== undefined ? { place } : { tree: true }, verb === "show");
+        const where = place ?? ui(tree.lang, "ui.history.past.where.tree");
+        return {
+          text: lines(
+            ui(tree.lang, !tree.written.length ? "ui.history.past.skip.same" : verb === "hide" ? "ui.history.past.bulk.hidden" : "ui.history.past.bulk.shown", { n: out.done.length, where }),
+            out.refused.length ? ui(tree.lang, "ui.history.past.bulk.refused", { events: out.refused.map((r) => `${r.event} (${r.code})`).join(", ") }) : undefined,
+          ),
+          data: { done: out.done, refused: out.refused, hidden: out.hidden },
+        };
+      }
       const event = args[0]?.trim() || undefined;
-      hideAsked(ctx, verb, args, opts);
       let person: string | undefined;
       if (who !== undefined) {
         try {
@@ -1002,27 +1068,93 @@ register(
     path: ["history", verb],
     summary:
       verb === "delete"
-        ? "Delete an event of history (the person's choice): a region's from every tree on this computer, a local one from this tree — never written again until restored"
-        : "Restore an event of history the person deleted",
+        ? "Delete events of history (the person's choice): one or several, or a region's or a place's whole — a region's from every tree on this computer, a local one from this tree — never written again until restored"
+        : "Restore events of history the person deleted: one or several, or all of them",
     group: "history" as const,
     tree: true,
     writes: true,
     hidden: true,
-    person: verb === "delete" ? "Delete this event?" : "Restore this event?",
+    person: verb === "delete" ? "Delete these events?" : "Restore these events?",
     description:
       verb === "delete"
-        ? "A region's event goes from its catalog, shared by every research on this computer; the research never writes it again (an event of the same kind and years only from a page at another address). A local event (L…) goes from this tree only. strom history restore brings it back; one the research took back (strom history retract) is not the person's."
-        : undefined,
-    args: [{ name: "event", description: "the event (a region's, a place's, or L… of the tree)", required: true }],
-    examples: [`strom history ${verb} cz-bohemia-0003`],
-    run(ctx: Context, { args }: { args: string[]; opts: Record<string, unknown> }) {
+        ? "A region's or a place's event goes from its catalog, shared by every research on this computer; the research never writes it again (an event of the same kind and years only from a page at another address), and a catalog emptied so is not looked for again (strom history plan --redo). A local event (L…) goes from this tree only. --region: every event of the region's catalog; --place: the place's own catalog (the place and its surroundings) and the tree's local events at it — never a region's event that falls on it. In the person's terminal the whole of a region or a place is asked with the number of events; without a terminal (a script) only with --yes, else nothing is deleted. strom history restore brings them back; one the research took back (strom history retract) is not the person's and is left as it is."
+        : "--all: every event the person deleted that this tree shows (strom history status: Deleted). One the research took back (strom history retract) is not the person's and is left as it is.",
+    args: [{ name: "events", description: "the events (a region's, a place's, or L… of the tree)", variadic: true }],
+    options: [
+      ...(verb === "delete"
+        ? [
+            { name: "region", type: "string" as const, value: "<id>", description: "every event of this region's catalog (every tree on this computer)" },
+            { name: "place", type: "string" as const, value: "<L…>", description: "the place's own catalog and the tree's local events at it" },
+          ]
+        : [{ name: "all", type: "boolean" as const, description: "every event the person deleted" }]),
+      { name: "events-from", type: "string" as const, value: "<file|->", description: `the events from a file, one a line (- = stdin), at most ${BULK_EVENTS}` },
+    ],
+    examples:
+      verb === "delete"
+        ? ["strom history delete cz-bohemia-0003", "strom history delete cz-bohemia-0003 cz-bohemia-0007", "strom history delete --region cz-bohemia", "strom history delete --place L0003"]
+        : ["strom history restore cz-bohemia-0003", "strom history restore cz-bohemia-0003 cz-bohemia-0007", "strom history restore --all"],
+    refusesFirst(ctx: Context, { args, opts }: { args: string[]; opts: Record<string, unknown> }) {
+      bulkAsked(ctx, verb, args, opts);
+    },
+    async run(ctx: Context, { args, opts }: { args: string[]; opts: Record<string, unknown> }) {
       const tree = ctx.tree();
-      const event = args[0]!.trim();
-      const local = /^L\d+$/u.test(event);
-      if (!local && tree.dryRun) return { text: `would ${verb} ${event}`, data: { event, scope: "region" } };
-      const out = deleteEvent(tree, local ? undefined : shared(ctx), event, verb === "restore");
-      const key = !out.changed ? "ui.history.past.skip.same" : verb === "restore" ? "ui.history.past.restored" : local ? "ui.history.past.deleted.local" : "ui.history.past.deleted.region";
-      return { text: ui(tree.lang, key, { event }), data: { event, scope: out.scope, deleted: out.deleted } };
+      const asked = bulkAsked(ctx, verb, args, opts);
+      // one event named: as it always was
+      if (asked.one !== undefined) {
+        const event = asked.one;
+        const local = /^L\d+$/u.test(event);
+        if (!local && tree.dryRun) return { text: `would ${verb} ${event}`, data: { event, scope: "region" } };
+        const out = deleteEvent(tree, local ? undefined : shared(ctx), event, verb === "restore");
+        const key = !out.changed ? "ui.history.past.skip.same" : verb === "restore" ? "ui.history.past.restored" : local ? "ui.history.past.deleted.local" : "ui.history.past.deleted.region";
+        return { text: ui(tree.lang, key, { event }), data: { event, scope: out.scope, deleted: out.deleted } };
+      }
+      const sh = ctx.settings.shared()?.value;
+      const region = str(opts.region)?.trim();
+      const place = str(opts.place)?.trim();
+      const ids =
+        region !== undefined
+          ? eventsToDelete(tree, sh, { region })
+          : place !== undefined
+            ? eventsToDelete(tree, sh, { place: normId(place, "place") })
+            : opts.all === true
+              ? deletedEvents(tree, sh).map((e) => e.event)
+              : asked.events;
+      const whole = region !== undefined || place !== undefined || opts.all === true;
+      const what = { ...(region !== undefined ? { region } : {}), ...(place !== undefined ? { place: normId(place, "place") } : {}), ...(opts.all === true ? { all: true } : {}) };
+      if (!ids.length) return { text: ui(tree.lang, "ui.history.past.bulk.none"), data: { ...what, done: [], refused: [], deleted: deletedEvents(tree, sh) } };
+      // the whole of a region or a place, or all back: asked in the person's terminal with the number (the app asked already)
+      if (whole && ctx.interactive && !ctx.yes && !isAgent(ctx.env)) {
+        const trees = catalogTrees(tree, ctx.settings);
+        const n = ids.length;
+        const q =
+          region !== undefined
+            ? ui(tree.lang, "ui.history.past.bulk.ask.region", { n, region: regionText(ctx, tree, region), trees: trees.region(region) })
+            : place !== undefined
+              ? ui(tree.lang, "ui.history.past.bulk.ask.place", { n, place: placeLabel(requirePlace(tree, normId(place, "place")), tree.lang) })
+              : ui(tree.lang, "ui.history.past.bulk.ask.all", { n });
+        if (!(await ctx.confirm(q, false))) return { text: ui(tree.lang, "ui.history.past.skip.same"), data: { ...what, done: [], refused: [], deleted: deletedEvents(tree, sh), asked: false } };
+      }
+      // the whole of a region or a place with nobody to ask (a script, a pipe, --json): deleted only with --yes, never
+      // at once without it (1206 finding 1); all back (restore --all) deletes nothing and goes on as it was
+      if (verb === "delete" && whole && !ctx.interactive && !ctx.yes && !isAgent(ctx.env) && !tree.dryRun) {
+        const set = `strom history delete ${region !== undefined ? `--region ${region}` : `--place ${normId(place!, "place")}`} --yes`;
+        throw new StromError(`${ids.length} events to delete at once: asked first, no terminal here to ask — nothing deleted`, {
+          exitCode: EXIT.needsInput,
+          code: "history.delete.yes",
+          params: { n: String(ids.length), set },
+          hint: set,
+        });
+      }
+      if (tree.dryRun) return { text: `would ${verb} ${ids.length} events`, data: { ...what, events: ids } };
+      const out = deleteEvents(tree, sh, ids, verb === "restore");
+      const n = out.changed.length;
+      return {
+        text: lines(
+          ui(tree.lang, !n ? "ui.history.past.skip.same" : verb === "restore" ? "ui.history.past.bulk.restored" : "ui.history.past.bulk.deleted", { n }),
+          out.refused.length ? ui(tree.lang, "ui.history.past.bulk.refused", { events: out.refused.map((r) => `${r.event} (${r.code})`).join(", ") }) : undefined,
+        ),
+        data: { ...what, done: out.done, refused: out.refused, deleted: out.deleted },
+      };
     },
   })),
   ...(["skip", "unskip"] as const).map((verb) => ({
@@ -1115,7 +1247,55 @@ register(
  * hidden (one of --place, --person, --tree), or a region alone; an event that is there, a person that is. An event
  * alone is what an agent types to read it: said how it is read (strom history list --event).
  */
-function hideAsked(ctx: Context, verb: "hide" | "show", args: string[], opts: Record<string, unknown>): void {
+/** What strom history plan is given: --region or --place, one of them (--gaps with --region only). */
+function planAsked(opts: Record<string, unknown>): { region?: string; place?: string } {
+  const region = str(opts.region)?.trim();
+  const place = str(opts.place)?.trim();
+  if ((region !== undefined) === (place !== undefined) || (opts.gaps === true && region === undefined))
+    throw new UsageError("strom history plan: --region <id> (with --gaps for its years not looked through) or --place <L…>", { code: "history.body", hint: "strom history status: the regions and places of the tree" });
+  if (region !== undefined) {
+    if (!regionIdOk(region)) requireRegionId(region);
+    return { region };
+  }
+  return { place: normId(place!, "place") };
+}
+
+/** The events named: the arguments and --events-from (a file, - stdin: the bridge's list), each once. */
+const stdinRead = new WeakMap<Context, string>();
+function eventsGiven(ctx: Context, args: string[], opts: Record<string, unknown>): string[] {
+  const from = str(opts["events-from"]);
+  // stdin is read once (refusesFirst and run both ask)
+  if (from === "-" && !stdinRead.has(ctx)) stdinRead.set(ctx, ctx.io.stdinText?.() ?? "");
+  const text = from === undefined ? "" : from === "-" ? stdinRead.get(ctx)! : fs.existsSync(ctx.resolvePath(from)) ? fs.readFileSync(ctx.resolvePath(from), "utf8") : undefined;
+  if (text === undefined) throw new UsageError(`there is no file ${from}`, { code: "history.body" });
+  return [...new Set([...args, ...text.split(/\r?\n/u)].map((x) => x.trim()).filter(Boolean))];
+}
+
+/**
+ * What strom history delete|restore is given, checked before the person is asked: events (one or several), or one of
+ * --region / --place (delete) or --all (restore) alone. `one`: a single event named as an argument (the old answer).
+ */
+function bulkAsked(ctx: Context, verb: "delete" | "restore", args: string[], opts: Record<string, unknown>): { one?: string; events: string[] } {
+  const events = eventsGiven(ctx, args, opts);
+  const wholes = [str(opts.region) !== undefined, str(opts.place) !== undefined, opts.all === true].filter(Boolean).length;
+  const shape = verb === "delete" ? "events, or --region <id> or --place <L…> alone" : "events, or --all alone";
+  if ((events.length > 0 ? 1 : 0) + wholes !== 1) throw new UsageError(`strom history ${verb}: ${shape}`, { code: "history.body", hint: "strom history list: the events, each with its ID" });
+  if (events.length > BULK_EVENTS) throw new UsageError(`at most ${BULK_EVENTS} events at once (${events.length} given)`, { code: "history.body" });
+  const r = str(opts.region)?.trim();
+  if (r !== undefined && !regionIdOk(r)) requireRegionId(r);
+  return { ...(events.length === 1 && args.length === 1 && opts["events-from"] === undefined ? { one: events[0] } : {}), events };
+}
+
+function hideAsked(ctx: Context, verb: "hide" | "show", args: string[], opts: Record<string, unknown>): string[] | undefined {
+  // several events (or a list): at a place or in the whole tree, each checked as it is written (hideEvents)
+  if (args.length > 1 || opts["events-from"] !== undefined) {
+    const events = eventsGiven(ctx, args, opts);
+    const at = [str(opts.place) !== undefined, !!opts.tree].filter(Boolean).length;
+    if (!events.length || at !== 1 || str(opts.person) !== undefined || str(opts.region) !== undefined)
+      throw new UsageError(`strom history ${verb}: several events with --place or --tree (one of them)`, { code: "history.body", hint: `strom history ${verb} <event> <event>… --place <place>|--tree` });
+    if (events.length > BULK_EVENTS) throw new UsageError(`at most ${BULK_EVENTS} events at once (${events.length} given)`, { code: "history.body" });
+    return events;
+  }
   const event = args[0]?.trim() || undefined;
   const region = str(opts.region)?.trim();
   const who = str(opts.person);
@@ -1126,7 +1306,7 @@ function hideAsked(ctx: Context, verb: "hide" | "show", args: string[], opts: Re
       code: "history.body",
       hint: `${read} — hiding and showing again is the person's: strom history ${verb} <event> --place <place>|--person <P…>|--tree`,
     });
-  if (event === undefined) return;
+  if (event === undefined) return undefined;
   const tree = ctx.tree();
   if (!eventExists(tree, ctx.settings.shared()?.value, event)) throw new UsageError(`there is no event ${event}`, { code: "history.event", params: { event }, hint: "strom history list: the events, each with its ID" });
   if (who !== undefined) {
@@ -1136,6 +1316,7 @@ function hideAsked(ctx: Context, verb: "hide" | "show", args: string[], opts: Re
       throw new UsageError(`there is no person ${who}`, { code: "history.person", params: { person: who } });
     }
   }
+  return undefined;
 }
 
 // ── strom history list: the events the research shows, readable in the terminal ──

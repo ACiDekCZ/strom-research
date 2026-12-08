@@ -17,6 +17,7 @@ import { sameFamily } from "../../src/core/surnames.ts";
 import { judgePairs } from "../../src/core/duplicates.ts";
 import { twoPeople, dismissalKey } from "../../src/core/quality.ts";
 import { researchProposals } from "../../src/commands/session.ts";
+import { changeLines } from "../../src/core/changelog.ts";
 import type { Research, Task } from "../../src/core/model.ts";
 
 const opts = { skip: !hasGit };
@@ -75,6 +76,17 @@ test("quality: a mark is the person's — the same mark twice changes nothing, i
   assert.equal(none.json.code, "person.no-match");
   assert.equal(none.json.params.person, "P0099");
   assert.equal((await w.run(["quality", "dismiss", "possibleDuplicate", "Jan", "--json"])).json.code, "quality.body");
+  // a finding of no people (a house's, spec 168 V5): its subject alone; none without one
+  const house = await w.ok(["quality", "dismiss", "houseNoLocation", "--subject", "dolní lhota|9".normalize("NFD"), "--json"]);
+  assert.deepEqual([house.json.changed, house.json.entry.persons, house.json.entry.subject], [true, [], "dolní lhota|9"]);
+  assert.equal((await w.ok(["quality", "dismiss", "houseNoLocation", "--subject", "dolní lhota|9", "--json"])).json.changed, false);
+  assert.equal((await w.run(["quality", "dismiss", "houseNoLocation", "--json"])).json.code, "quality.body");
+  assert.match(execFileSync("git", ["log", "-1", "--format=%s%n%b"], { cwd: w.cwd, encoding: "utf8" }), /not an error: houseNoLocation \(dolní lhota\|9\)/u);
+  // the history's line: what it is of, never an empty list of people
+  const t = Tree.open(w.cwd, w.env);
+  const said = changeLines(t, t.readOps().filter((o) => o.op === "quality.dismiss" && o.summary.includes("houseNoLocation")), "", "en");
+  assert.deepEqual(said.map((s) => s.text.includes("dolní lhota|9")), [true], JSON.stringify(said));
+  assert.equal((await w.ok(["quality", "undo", "houseNoLocation", "--subject", "dolní lhota|9", "--json"])).json.changed, true);
   // an agent never marks
   const agent = { env: { CLAUDECODE: "1" } };
   for (const args of [["quality", "dismiss", "possibleDuplicate", a, b], ["quality", "undo", "recurringGodparent", a, b, "--subject", "Václav Lhoták"]]) assert.equal((await w.run(args, agent)).code, 4, args.join(" "));
@@ -380,6 +392,12 @@ test("the bridge: POST /duplicates judges, POST /quality/dismiss marks as the ap
       assert.deepEqual([r.status, r.body.code], [400, "quality.body"], body);
     }
     assert.equal((await ask(`${info.url}/quality/dismiss`, { method: "POST", body: '{"kind": "x", "persons": ["P1"]}', origin: null })).status, 403, "only the Strom app");
+    // a finding of no people with its subject (a house's, spec 168 V5; feature quality.house)
+    assert.ok((await ask(`${info.url}/status`)).body.features.includes("quality.house"));
+    const h = await ask(`${info.url}/quality/dismiss`, { method: "POST", body: JSON.stringify({ kind: "houseNoLocation", persons: [], subject: "Лхота|9" }) });
+    assert.equal(h.status, 200, JSON.stringify(h.body));
+    assert.deepEqual((await ask(`${info.url}/quality`)).body.dismissed.find((x: any) => x.kind === "houseNoLocation"), { ...(await ask(`${info.url}/quality`)).body.dismissed.find((x: any) => x.kind === "houseNoLocation"), persons: [], subject: "Лхота|9", by: "app" });
+    await ask(`${info.url}/quality/dismiss`, { method: "POST", body: JSON.stringify({ kind: "houseNoLocation", persons: [], subject: "Лхота|9", do: "undo" }) });
     const undo = await ask(`${info.url}/quality/dismiss`, { method: "POST", body: JSON.stringify({ kind: "possibleDuplicate", persons: [a, b], do: "undo" }) });
     assert.equal(undo.status, 200);
     assert.deepEqual((await ask(`${info.url}/quality`)).body.dismissed, []);

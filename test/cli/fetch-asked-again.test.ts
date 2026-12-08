@@ -38,7 +38,7 @@ test("fetch: a session told once that an archive is left alone — the next step
   const first = await w.run(["fetch", "zkusebni", "5359", "--images", "1-2", "--recordset", "B1"]);
   assert.equal(first.code, 7, first.out + first.err);
   // what to do now, exactly: other work, or the task back to the queue — and that asking again is refused
-  assert.ok(first.out.includes(`next: work on what needs nothing from 127.0.0.1 (images here already, another book); the task needs it: back to the queue for later — strom session close --continue --summary "…" --next "…" — no sleeping, no fetch of 127.0.0.1 before ${clockUp(at)}: asked again in this session, strom refuses at once (exit 8)`), first.out);
+  assert.ok(first.out.includes(`next: work on what needs nothing from 127.0.0.1 (images here already, another book); the task needs it: back to the queue for later — strom session close --continue --summary "…" --next "…", then strom task next — no sleeping, no fetch of 127.0.0.1 before ${clockUp(at)}: asked again in this session, strom refuses at once (exit 8)`), first.out);
   const told = path.join(w.cwd, ".strom", "left-alone");
   assert.equal(fs.readdirSync(told).length, 1, "kept for the session");
   // asked again (other images too): refused before anything — no estimate, no request
@@ -81,7 +81,7 @@ test("fetch: asked again in another session, or outside a session — exit 7 as 
   for (let i = 0; i < 2; i++) {
     const r = await w.run(["fetch", "zkusebni", "5359", "--images", "1-2", "--recordset", "B1"]);
     assert.equal(r.code, 7, r.out + r.err);
-    assert.match(r.out, /next: other work until (\d{4}-\d\d-\d\d )?\d\d:\d\d — no sleeping, no asking again sooner/);
+    assert.match(r.out, /next: other work until (\d{4}-\d\d-\d\d )?\d\d:\d\d \(strom task next\) — no sleeping, no asking again sooner/);
     assert.doesNotMatch(r.out, /exit 8/);
   }
   assert.ok(!fs.existsSync(path.join(w.cwd, ".strom", "left-alone")), "nothing kept outside a session");

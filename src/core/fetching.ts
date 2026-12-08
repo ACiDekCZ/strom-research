@@ -44,6 +44,33 @@ export function heavySaid(h: FetchHeavy, stop?: string): string {
 /** A fetch nothing was heard of this long (no image, no wait for a limit it said) is taken for gone. */
 export const FETCH_SILENT_MS = 10 * 60_000;
 
+/**
+ * A wait for an archive (its limit used up, a host left alone) longer than this stops no agent: where a fetch in the
+ * background can wait for it, strom fetch in the foreground waits no longer than this and says the ready command of
+ * the fetch in the background (data.background) and other work meanwhile; where it cannot, other work — never a
+ * sleep. Found in a live run (7. 12.): an agent slept 25 minutes on an hourly cap, its session standing. strom read
+ * does not wait for images that only a fetch waiting for its archive longer than this brings (lateImages): the same
+ * session stood in strom read instead (1207).
+ */
+export const BACKGROUND_OFFER_MS = 15 * 60_000;
+
+/**
+ * Of `images`, those only fetches waiting for their archive longer than BACKGROUND_OFFER_MS bring (every fetch at work
+ * that asks for the image waits so), and the first time one of them frees — undefined when there are none. A reader
+ * waits for the others as they come; for these, never (they come after that time).
+ */
+export function lateImages(fetches: ActiveFetch[], images: readonly number[], now = Date.now()): { images: number[]; until: number } | undefined {
+  const late: number[] = [];
+  let until = Infinity;
+  for (const n of images) {
+    const by = fetches.filter((f) => f.images.includes(n));
+    if (!by.length || !by.every((f) => f.waitUntil !== undefined && f.waitUntil - now > BACKGROUND_OFFER_MS)) continue;
+    late.push(n);
+    until = Math.min(until, ...by.map((f) => f.waitUntil!));
+  }
+  return late.length ? { images: late, until } : undefined;
+}
+
 export interface ActiveFetch {
   pid: number;
   host: string;

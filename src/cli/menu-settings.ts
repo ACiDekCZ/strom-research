@@ -154,12 +154,13 @@ export async function settingsMenu(ctx: Context, run: Run, lang: string, root: s
         });
       }
       if (!archive && claudeHere(ctx, tree)) {
-        // Claude Code may do it for its conversations itself (its own setting): what holds is said as it is.
+        // Claude Code may do it for its conversations itself (its own setting): what holds is said as it is — conversations
+        // only, never working alone (Claude Code has no Remote Control with --print, K069).
         const own = claudeRemoteAtStartup(ctx.env);
         const remote = ctx.settings.agentRemote();
         items.push({
           key: "7",
-          ...shaped(t("ui.settings.remote", { state: t(remote ? "ui.settings.remote.both" : own ? "ui.settings.remote.chats" : "ui.settings.off") }), { as: "value", to: t(remote ? "ui.switch.off" : "ui.switch.on") }),
+          ...shaped(t("ui.settings.remote", { state: t(remote || own ? "ui.settings.remote.chats" : "ui.settings.off") }), { as: "value", to: t(remote ? "ui.switch.off" : "ui.switch.on") }),
           act: async () => {
             ctx.io.stdout(t(own ? "ui.settings.remote.own" : "ui.settings.remote.about") + "\n");
             // on: the command asks the person's yes itself (Enter says no) — asked once
@@ -820,6 +821,15 @@ async function historyMenu(ctx: Context, run: Run, lang: string, root: string | 
       },
     ];
     if (root) items.push({ key: "3", label: t("ui.history.menu.align"), act: async () => void (await run(["history", "align"])) });
+    // what the history looks for by itself (spec 171 O1): by itself, or only what is planned — for the research when it
+    // has a value of its own, else for this computer; by itself again is asked (it costs sessions)
+    const mode = ctx.settings.historyMode(tree);
+    const own = !!root && ctx.settings.resolve("experiments.historyMode", tree)?.source === "tree";
+    items.push({
+      key: "4",
+      label: t("ui.history.menu.mode", { state: t(`ui.history.mode.${mode}` as UIKey) }),
+      act: async () => void (await run(["config", "set", "experiments.historyMode", mode === "auto" ? "planned" : "auto", ...(own ? ["--for-tree"] : [])], true)),
+    });
     return { title: t("ui.history.menu.title"), items };
   });
 }

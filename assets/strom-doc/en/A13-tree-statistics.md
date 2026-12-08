@@ -60,6 +60,7 @@ the row **Not given**. The share is of the units with a value given.
 | | **Age at death**, **Age at first marriage**, **Age at first child** | people, in five-year groups | – |
 | | **Children per couple** | couples | – |
 | Time | **Births over time** | people | **Group** (**By decade** / **By month**) |
+| Tree | **How the facts are backed** (from app 3.37.0, [A13.7](#A13.7)) | facts | **Fact** (**All**, **Name**, **Birth**, **Death**, **Marriage**) |
 
 - **Enforced by the code:**
   - only real people are counted, never placeholder persons, not even as partners or children of a couple;
@@ -151,6 +152,8 @@ period and the search.
   without protected living people and names the scope's person by the mode. When the scope has living people, the
   line "Living people not counted: 3 · Initials + birth year · default from Settings" is under the description. The
   window Statistics still counts everyone ([S11.4](S11-protecting-living-people.md#S11.4)).
+- **From app 3.37.0:** the CSV of the topic **How the facts are backed** has the level in words in the first column
+  (“Confirmed – confirmed by a person”) and the number of facts of the topic ([A13.7](#A13.7)).
 
 <!-- zdroj: 3.36.0: app:d484e066 src/ui/tree-stats-ui.ts exportTreeStatsCsv (SettingsManager.getOutputPrivacy, statsExport, note livingLeftOut, scopeDescText out.names) · strings.ts treeStats.export.livingLeftOut, privacy.originSettings · 64a62a22 OUTPUT_STEPS statsCsv (names) · dirigent:spec/151 C8, spec/166 K1.5 -->
 <!-- zdroj: app:f9722722 src/ui/tree-stats-ui.ts exportTreeStatsCsv, src/tree-stats.ts statsCsv (BOM, středník, Neuvedeno jen bez hledání, Celkem) · src/ui/tree-stats-ui.ts export (popisný řádek desc, hlavička head, none, total, toast) · strings.ts treeStats.export.btn, what, waiting, nothing, head, none, total, desc, search, toast, phone.exportAria -->
@@ -189,3 +192,35 @@ tree with house numbers.
 - **Since:** app 3.33.0
 
 <!-- zdroj: app:597a5e13 src/tree-stats.ts houseRows (group house|town, summary houses/withHistory/towns, order period.from, rank, town: osoba jednou, houses), isValueTopic (houses po domech podle hodnoty), STATS_GROUPS places …houses (bez domů vynechané) · src/ui/tree-stats-ui.ts houseStatsSentencesHtml (ds-sum2, odkaz jen r.active), houseRowTargetHtml (Dům ›, Domy obce ›, tabindex -1), housePeriodText, openTreeStatsHouse (openHouse / showTownHouses s návratem OVERLAY_ID), klávesy → ← ↑ ↓ Enter, CSV head + extra Období / Domy · app:e80dd3bc houseRowLabelHtml (obec zkrácená, číslo vidět; dřív uříznuté při 1440 px) · app:6919edc8 (telefon: odkaz v textu) · app:9398ed69 src/ui/tree-overview.ts overviewHouses, overviewHousesLineHtml (houses, houses-history → onlyHistory, house), openHousesFromOverview (strom napřed otevřít), treeOverviewStatsLink topic houses · src/ui/houses-ui.ts showHousesWindow onlyHistory · strings.ts treeStats.topics.houses, desc.houses, opt.group, byHouse, byTown, note.houses, note.housesTowns, houseKey, empty.houses; houses.integration.statsSummary, statsTownSummary, statsLongest, statsMarriedIn, statsByHouse, statsByTown, statsTownHouses, colPeriod, townHouses, searchHouse; treeOverview.housesTitle, housesCount, housesHistory, housesLongest; houses.onlyHistory · CHANGELOG.cs.md 3.33.0 „Domy v celém stromu“ · dirigent:spec/145 T9 -->
+
+<a id="A13.7"></a>
+## A13.7 How the facts are backed
+
+The topic **How the facts are backed** in the group **Tree** counts who stands behind the facts of the people in the
+scope: the same levels and marks as at the facts in the person card, on the person page and in the outputs
+([S7.11](S7-reliability-and-verification.md#S7.11)).
+
+- **Fact:** **All** (name, birth, death and their events, not sex; marriage, divorce and the events of a couple, each
+  couple once), or only **Name**, **Birth**, **Death**, **Marriage**; each choice with the number of facts. A fact
+  with a value is counted; substitute persons are not.
+- **Above the table** the sentence “Of 120 facts, 84 have a source (70 %); a person confirmed 12.” “Has a source”
+  means the fact cites a source of the tree.
+- **Rows** are the levels with the mark and the words of the legend (“confirmed by a person”, “proven by AI from
+  a record, two readers agree”, …), the column **Who stands behind the fact**. The row “no mark” is fainter and last.
+  A click on a row shows the people of that level in the Table ([A13.4](#A13.4)).
+- **Below the table** “120 facts in total · 45 people · 2 open conflicts” and the note: “The levels and marks are the
+  same as at the facts in the person card, on the person page and in the outputs. A fact: name, birth, baptism,
+  death, burial, marriage, divorce, event, occupation. A conflict is not a level; it is counted apart.”
+- **The living:** the topic leaves out the living people the outputs protect by **Settings**
+  ([S11.3](S11-protecting-living-people.md#S11.3)), and their couples; the note then says “Living people not counted:
+  3 · Initials + birth year (as in the outputs)”. With **Full details** it counts everyone. The window, the CSV
+  ([A13.5](#A13.5)) and the table in the book ([S7.11.1](S7-reliability-and-verification.md#S7.11.1)) give the same
+  numbers.
+- **Phone:** a row has only the mark, the choice **Fact** is without counts.
+- **Limits:** the topic has no search or sorting. A tree without a fact with a value: “Nobody in the tree has a fact
+  with a value.”
+- **Controls:** the window **Statistics** → the group **Tree** → **How the facts are backed**; the choice **Fact**
+  above the table.
+- **Since:** app 3.37.0
+
+<!-- zdroj: app:e0d1cf56 src/tree-stats.ts STATS_GROUPS tree: reliability, reliabilityFactCounts, src/ui/tree-stats-ui.ts (rel: fact, sum, total, note; tools hidden; řádek do Tabulky; telefon jen pilulka) · app:464ff0e5 reliabilityScope (chránění podle Nastavení › výstupy, protectedLeft, rel.living), okno = CSV = kniha · src/reliability.ts reliabilityCounts · src/ui/fact-status.ts factMarkWords (CSV) · strings.ts treeStats.groups.tree, topics.reliability, rel.*, empty.reliability · dirigent:spec/167 §6 -->

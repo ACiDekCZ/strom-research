@@ -49,10 +49,10 @@ test("strom find --type person: every namesake, a variant before the name only i
 
     // without --type: five people as before (now the namesakes), the rest through --type, the other groups untouched
     const all = (await w.ok(["find", "Lhoták", "--no-files"])).out;
-    assert.match(all, /^person · 18$/mu);
+    assert.match(all, /^osoby · 18$/mu);
     assert.deepEqual((all.match(/^ {2}(P\d{4}) /gmu) ?? []).map((l) => l.trim()), named.slice(0, 5));
-    assert.match(all, /^ {2}… 13 more: strom find Lhoták --type person$/mu);
-    assert.match(all, /^source · 1\n {2}S0001 +Matrika Lhota N 1880–1890 +transcript: Josephus Lhoták molitor\.$/mu);
+    assert.match(all, /^ {2}… dalších 13: strom find Lhoták --type person$/mu);
+    assert.match(all, /^prameny · 1\n {2}S0001 +Matrika Lhota N 1880–1890 +transcript: Josephus Lhoták molitor\.$/mu);
 
     // only the order of the people changes: every other record keeps its place, the people are the same ones;
     // the bridge's GET /find keeps the order of the search itself

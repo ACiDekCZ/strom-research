@@ -20,13 +20,17 @@ export const EFFORTS: Record<string, readonly string[]> = {
 /** Every level any agent takes (a value of model.effort is checked against its agent's when the agent is known). */
 export const ALL_EFFORTS: readonly string[] = [...new Set(Object.values(EFFORTS).flat())];
 
-/** What strom recommends: old handwriting read with the best setting a session can afford (the plan's limit runs out sooner). */
-export const RECOMMENDED_EFFORT = "high";
+/**
+ * What strom recommends, for the sessions and for the readers of the sources alike: measured, Opus on medium read old
+ * handwriting as well as on high, for about three quarters of the cost and two thirds of the time. A value the person
+ * kept stays as it is.
+ */
+export const RECOMMENDED_EFFORT = "medium";
 
 /** The levels offered to a person, the recommended first. */
 export function offeredEfforts(agent: string): string[] {
   const own = EFFORTS[agent] ?? [];
-  return ["high", "xhigh", "medium", "low"].filter((e) => own.includes(e));
+  return ["medium", "high", "xhigh", "low"].filter((e) => own.includes(e));
 }
 
 /** Whether strom can set this agent's effort. */

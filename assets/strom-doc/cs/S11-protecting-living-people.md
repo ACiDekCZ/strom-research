@@ -137,6 +137,8 @@ Každý výstup ven nabízí stejné režimy ve stejném pořadí.
     bere jako jméno. S **Plnými daty** se texty nemění.
   - **Od výzkumu 1.41.0** platí totéž pro stopu výzkumu v `strom export gedcom --person … --extended`
     ([S11.8.1](#S11.8.1)): otázky a verze hypotéz.
+  - **Od aplikace 3.37.0** platí totéž pro rozpory výzkumu zemřelých: název, tvrzení, rozhodnutí, důvod a jméno
+    zařízení ([R5.6.7](R5-conflicts.md#R5.6.7)); čísla chráněných osob z rozporu zmizí. Týká se i aplikace Dárku.
 
 <!-- zdroj: app:61f9b492 src/privacy.ts PRIVACY_ORDER, privacyModeLabel, stripDetails, stripPartnershipDetails, applyLivingPrivacy (merges, house name, keepDeceasedSources) · fe52bfb2 applyOutputPrivacy (keepDeceasedSources: true všude) · src/ui/privacy-block.ts privacyBlockHtml, privacyDescText · strings.ts privacy.label, modeFull, modeInitials, modeMinimal, modeAnonymous, short, desc.*, deceasedStay, livingPerson · app:24f94c3e nápověda bloku a řádku Nastavení → S11 · dirigent:spec/151 K1.2, K1.4, Mimo rozsah (vyprávění) -->
 <!-- zdroj: 3.36.0: app:a9d624e0 src/privacy.ts stripPartnershipDetails (Iniciály: rok jen bez dvou chráněných žijících) · aaafe612 src/privacy.ts (účastník odkázaný na chráněnou žijící osobu: role a odkaz, bez jména a poznámky z matriky; omit → účastník pryč), src/ged-exporter.ts _WITN · CHANGELOG.cs.md 3.36.0 „Ochrana žijících ve všech výstupech“ · dirigent:spec/166 K1.1, B3 -->
@@ -257,6 +259,11 @@ Podrobnosti dialogů jsou u výstupů; tady jen to, co je u kterého jinak.
     žijící jako výstup, kromě Plných dat ([S11.2](#S11.2));
   - **stránky rodu vybraných osob** (seznam, výběr, rodina): když je mezi nimi chráněná žijící osoba, úvod řekne
     „Stránky žijících osob nejsou součástí.“ a tyto osoby stránku nemají.
+- **Od aplikace 3.37.0:** chráněná žijící osoba a pár s ní nemají značku spolehlivosti; výstup, který žijící chrání
+  (export HTML, JSON a GEDCOM, stránky, stránka osoby, **Poslat rodině**, Dárek), u nich vynechá stavy, původ,
+  potvrzení, ověření a importy údajů. Téma **Doložení údajů** ve Statistikách je počítá jako výstupy: bez chráněných
+  žijících podle Nastavení ([S7.11.2](S7-reliability-and-verification.md#S7.11.2),
+  [A13.7](A13-tree-statistics.md#A13.7)).
 - **Hranice:** bez žijících ve výstupu jde všechno s plnými daty a značky není.
 - **Platí od:** aplikace 3.33.0; **Vynechat žijící** aplikace 3.35.0; balíček změn s domy a seznamy, tisk pohledu,
   Kontrola stromu, CSV Statistik, export Tabulky a texty knihy aplikace 3.36.0

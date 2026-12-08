@@ -45,7 +45,7 @@ import { verifyWaitsMore } from "../cli/human.ts";
 import { appDirsInUse, checked, installUpdate, oldVersions, isNewer, knownNewerVersion, lastChannelOf, latestRelease, newerNode, newerVersion, setInstallChannel, updateChannel, UpdateHeld, whatsNewUrl, type Channel, type Updated } from "../core/update.ts";
 import { privateCopies, writesPrivately } from "../core/packaged.ts";
 import { moveToTrash } from "../core/trash.ts";
-import { configDir, defaultHome, desktopDir, downloadsFolder, expandHome, isolated, noLinks, ownCommand, type Env } from "../core/paths.ts";
+import { configDir, defaultHome, desktopDir, downloadsFolder, expandHome, isolated, noLinks, ownCommand, userHome, type Env } from "../core/paths.ts";
 import { claudeConfigDir, claudeLoggedIn, claudeLoginCommand } from "../core/claudedir.ts";
 import { backupBefore, backupSaid, lastBackupLine } from "../cli/backups.ts";
 import { BACKUP_SAID_DAYS, lastBackup, type BackupRecord } from "../core/backup.ts";
@@ -443,7 +443,9 @@ function diagnoseInto(
       const where = ctx.display(home.value);
       const detail = place.kind === "network" ? t("ui.doc.place.network", { where, what: place.what }) : t("ui.doc.place.cloud", { where, what: place.what });
       const online = place.online ? ` · ${t("ui.doc.place.online", { looked: place.looked, online: place.online })}` : "";
-      add("place", "warn", detail + online, t(place.kind === "network" && !place.online ? "ui.doc.place.network.fix" : "ui.doc.place.cloud.fix"));
+      // (iCloud on a Mac: Finder's own words, and a folder outside it — K067)
+      const fix = place.kind === "network" && !place.online ? "ui.doc.place.network.fix" : place.what === "iCloud" ? "ui.doc.place.cloud.fix.icloud" : "ui.doc.place.cloud.fix";
+      add("place", "warn", detail + online, t(fix, { folder: ctx.display(path.join(userHome(ctx.env), "Strom")) }));
     }
     // the trees' folder and the trees known elsewhere that lie there — what the home's line said already left out
     const treeFolders = [...new Set([ctx.settings.trees()?.value, ...trees.map((k) => k.root)].filter((p): p is string => inProgram(p)))];
@@ -1385,6 +1387,7 @@ function effective(ctx: Context, def: SettingDef, recordset?: string): { value: 
   if (def.key === "houses") return { value: "off", source: "default" };
   if (def.key === "intake.auto") return { value: "off", source: "default" };
   if (def.key === "experiments.historyPace") return { value: ctx.settings.historyPace(tree), source: "default" };
+  if (def.key === "experiments.historyMode") return { value: ctx.settings.historyMode(tree), source: "default" };
   if (def.key === "experiments.historyPlaces") return { value: "off", source: "default" };
   if (def.key === "history.kinds") return { value: "all", source: "default" };
   // unset: as experiments.history at the same layer (an older strom's one switch kept both)
@@ -1481,6 +1484,7 @@ function devicesDecision(ctx: Context, key: string, value: string | number | und
 function experimentsDecision(ctx: Context, key: string, value: string | number | undefined, scope: "tree" | "user"): void {
   if (key === "experiments.historyPace") return paceDecision(ctx, value, scope);
   if (key === "experiments.historyPlaces") return placesDecision(ctx, value, scope);
+  if (key === "experiments.historyMode") return modeDecision(ctx, value, scope);
   if (key === "history.kinds") return kindsDecision(ctx, value, scope);
   if (key !== "experiments.history" && key !== "experiments.placeHistory") return;
   const user = ctx.settings.config;
@@ -1511,21 +1515,37 @@ function experimentsDecision(ctx: Context, key: string, value: string | number |
  * each place a session of the agent; a tree's strom.json may only turn it off; off is anyone's.
  */
 function placesDecision(ctx: Context, value: string | number | undefined, scope: "tree" | "user"): void {
-  if (scope === "tree") {
-    if (value === "on")
-      throw new UsageError("experiments.historyPlaces is turned on in the user's own config only — a tree may only turn it off", {
-        hint: "the user, in their terminal: strom config set experiments.historyPlaces on; strom config unset experiments.historyPlaces --for-tree takes this tree's off away",
-      });
-    return;
-  }
   const { now, next } = layerChange(ctx, "experiments.historyPlaces", value, scope);
-  if (next === "on" && now !== "on")
-    ctx.requireHuman(
-      "Look for the history of each place with coordinates and its surroundings by itself (one session of the agent a place)?",
-      "strom config set experiments.historyPlaces on",
-      "experiments.historyPlaces",
-      ui(ctx.uiLang(), "ui.consent.history.places"),
-    );
+  if (next !== "on" || now === "on") return;
+  // the Strom app's switch (spec 171 O1): the bridge writes this tree's in the app's environment — the person's there
+  if (scope === "tree" && ctx.env.STROM_FOR_APP === "1" && !isAgent(ctx.env)) return;
+  const forTree = scope === "tree" ? " --for-tree" : "";
+  ctx.requireHuman(
+    scope === "tree"
+      ? "Look for the history of each place of this research with coordinates and its surroundings by itself (one session of the agent a place)?"
+      : "Look for the history of each place with coordinates and its surroundings by itself (one session of the agent a place)?",
+    `strom config set experiments.historyPlaces on${forTree}`,
+    "experiments.historyPlaces",
+    ui(ctx.uiLang(), "ui.consent.history.places"),
+  );
+}
+
+/**
+ * What the history looks for by itself (experiments.historyMode, spec 171 O1): planned is anyone's (it only looks for
+ * less); auto again — its tasks raised at the pace — the person's alone: their terminal, a window, or the Strom app (the
+ * bridge writes in the app's environment: the person's decision there). Compared in the reach of the layer written.
+ */
+function modeDecision(ctx: Context, value: string | number | undefined, scope: "tree" | "user"): void {
+  const { now, next } = layerChange(ctx, "experiments.historyMode", value, scope);
+  if ((next ?? "auto") !== "auto" || (now ?? "auto") === "auto") return;
+  if (ctx.env.STROM_FOR_APP === "1" && !isAgent(ctx.env)) return;
+  const forTree = scope === "tree" ? " --for-tree" : "";
+  ctx.requireHuman(
+    scope === "tree" ? "Let the history of this research look for its regions and places by itself again?" : "Let the history look for its regions and places by itself again, in every research on this computer?",
+    `strom config set experiments.historyMode auto${forTree}`,
+    "experiments.historyMode",
+    ui(ctx.uiLang(), scope === "tree" ? "ui.consent.history.mode.tree" : "ui.consent.history.mode"),
+  );
 }
 
 /**
@@ -2015,7 +2035,7 @@ async function setUserSetting(ctx: Context, key: string, value: string | number 
     );
   // Sessions steered from elsewhere (Remote Control): the user's decision alone — their yes in a terminal too.
   if (key === "agent.remote" && value === "on" && !s.agentRemote())
-    if (!(await ctx.requireHumanYes("Start the Claude Code sessions with Remote Control (followed and steered from claude.ai or a phone)?", "strom config set agent.remote on", "agent.remote", ui(ctx.uiLang(), "ui.consent.remote")))) return false;
+    if (!(await ctx.requireHumanYes("Start the conversations with Claude Code with Remote Control (followed and steered from claude.ai or a phone; working alone never)?", "strom config set agent.remote on", "agent.remote", ui(ctx.uiLang(), "ui.consent.remote")))) return false;
   // Asking before a connector runs is the user's safeguard: only they take it away — their yes in a terminal too.
   if (key === "connectors.consent" && value !== "on" && s.connectorsConsent())
     if (!(await ctx.requireHumanYes("Let connectors run without asking first?", `strom config set connectors.consent ${value ?? "off"}`, "connectors.consent", ui(ctx.uiLang(), "ui.consent.connectors.off")))) return false;
@@ -2222,7 +2242,7 @@ register(
         // the skill and permissions strom gives Claude Code live in its folder: taught there too
         if (def.key === "agent.claudeConfigDir") text += "\nClaude Code in that folder learns strom with: strom agents install";
       }
-      // with the model of the research its reasoning effort: a person at the terminal chooses it (high recommended),
+      // with the model of the research its reasoning effort: a person at the terminal chooses it (medium recommended),
       // anybody else is told how
       if (def.key === "model.lead" && forAgent && hasEffort(forAgent)) {
         const tree = treeSettings(ctx);
@@ -2236,7 +2256,7 @@ register(
             text += `\nmodel.effort = ${e.value ?? "(unset)"}${who}`;
             data.effort = e.value ?? null;
           }
-        } else if (!kept) text += `\nreasoning effort: the agent's own — strom config set model.effort ${RECOMMENDED_EFFORT}${opts["for-tree"] ? " --for-tree" : ""} (recommended: old handwriting read with the best setting; a plan's limit runs out sooner)`;
+        } else if (!kept) text += `\nreasoning effort: the agent's own — strom config set model.effort ${RECOMMENDED_EFFORT}${opts["for-tree"] ? " --for-tree" : ""} (recommended: in a test it read old handwriting as well as high, for about three quarters of the cost and two thirds of the time)`;
       }
       if (def.key === "history.kinds") {
         text += `\n${KINDS_ALIGN}`;

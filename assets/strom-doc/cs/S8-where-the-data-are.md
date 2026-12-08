@@ -55,7 +55,19 @@ a úkoly; skeny z archivů, originály a soubory stromu z aplikace jsou ve sdíl
 - **Ovládání:** terminál: `strom pack` (balík jako záloha nebo k předání), `strom unpack`, `strom trees remove`
   ([S8.6](#S8.6)); aplikace: ⓘ **Kde soubory jsou** v okně **Materiály**.
 - **Platí od:** výzkum 1.0.0; soubory stromu z aplikace ve výzkumu 1.35.0
+- **Od výzkumu 1.42.0:** Mac, jehož Dokumenty uchovává iCloud (**Složky Plocha a Dokumenty**):
+  - `strom setup` navrhne místo Dokumentů složku `~/Strom` mimo iCloud a řekne proč: výzkum v iCloudu čeká na každý
+    soubor odložený do cloudu, i minuty. Výzkum, který už v iCloudu je, nechá na Enter, kde je; jinou složku ho přesune;
+  - `strom doctor` řekne, že výzkum leží v iCloudu, s počtem souborů jen v cloudu, a poradí přesun na disk počítače
+    (`strom setup`). Strom sám nic nestahuje;
+  - git, který jen čte, se po 2 minutách zastaví s chybou, že se složka výzkumu čte pomalu (iCloud, jiný cloud, síťový
+    disk) a nic se nezměnilo; git, který zapisuje, se nepřeruší nikdy. V terminálu člověka po 5 sekundách řádek
+    „čeká se na git…“.
 
+  Platí jen pro Dokumenty v domovské složce, které iCloud opravdu uchovává; jiná složka Dokumenty v iCloud Drive se
+  nepočítá. Složka zadaná výslovně (`STROM_DOCUMENTS`) se nemění.
+
+<!-- zdroj 1.42.0: research:cb6b0593, 1b3685e0 src/core/git.ts:42 GIT_READ_TIMEOUT_MS 2 min (jen čtecí příkazy), src/core/gitwait.ts:10 GIT_WAIT_NOTE_MS 5000 (jen terminál člověka) · assets/lang/cs.json ui.setup.home.icloud, ui.setup.home.icloud.was, ui.doc.place.cloud, ui.doc.place.cloud.fix.icloud, ui.git.waiting, ui.error.git.slow, ui.error.git.slow.hint · dirigent:K067 -->
 <!-- zdroj: research:src/core/paths.ts, src/core/config.ts (home, shared), src/core/media.ts sharedMediaPath (media/<sha[0:2]>/<sha[2:4]>/<sha><ext>) · app:strings.ts materials.whereTitle, whereArchiveResearch, whereEncryptedResearch, desktopOnlyResearch -->
 
 <a id="S8.3"></a>

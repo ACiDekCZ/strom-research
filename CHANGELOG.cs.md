@@ -5,6 +5,61 @@
 Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou na
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases) (anglicky).
 
+## 1.42.0
+
+*8. 12. 2026 · patří k aplikaci Strom 3.37.0.*
+
+- **Domy z aplikace Strom:** `strom intake` rodokmenu z aplikace Strom (GEDCOM i JSON) převezme domy, které tam lidé
+  dostali, jako údaje od člověka; `strom sync` je ponechá a vrátí – i se spojením domů v jeden a jejich odlišením, bodem
+  člověka na mapě a skrytou polohou. Přečíslování na dům odlišený se znovu nenavrhuje. Nové údaje domu dostane aplikace
+  Strom od verze 3.37.0; starší dostane domy jako dosud.
+  Ve dvou oknech aplikace `strom sync` porovná, co aplikace říká o domě, s kopií, kterou dostala: okno, které na domě nic
+  nezměnilo, nikdy nevrátí, co člověk změnil v jiném. `strom house show` řekne, kdo dům pojmenoval (člověk, import),
+  které domy jsou s ním spojené a které od něj odlišené.
+- **Dějiny podle plánu člověka:** `strom history plan` zařadí do fronty dějiny regionu, jeho neprohledané roky nebo
+  místa – i na její začátek, nebo k novému hledání; s `experiments.historyMode planned` se hledá jen naplánované. Úkol,
+  který člověk zahodil, se sám znovu nezaloží; plánovat a zahazovat umí i aplikace Strom a u regionu a místa vidí jeho
+  úkoly, zahozené úkoly a rodokmeny, ve kterých je.
+- **Víc událostí najednou:** `strom history delete`, `restore`, `hide` a `show` berou víc událostí, celý region nebo
+  místo (`--region`, `--place`, `restore --all`), i z aplikace Strom; dějiny místa z aplikace se naplánují hned a dějiny
+  všech míst postupně tam jde zapnout pro jeden výzkum. Celý region nebo místo se smaže až po otázce; bez terminálu,
+  kde by se zeptat šlo, jen s `--yes`.
+- **Dokumenty v iCloudu na Macu:** výzkum v Dokumentech, které uchovává iCloud a jejichž soubory jsou jen online, už
+  nenechá strom čekat beze slova: pomalý git se po pár sekundách ohlásí a git, který jen čte, se po dvou minutách zastaví,
+  `strom doctor` řekne, že složku uchovává iCloud, a nastavení navrhne složku mimo něj.
+  Ani limit archivu vyčerpaný na víc než čtvrt hodiny už výzkum nezastaví: `strom fetch` hned řekne hotový příkaz,
+  který snímky stáhne na pozadí, a agent mezitím pracuje dál. Na ty snímky se mezitím nečeká a `strom run` se k úkolu
+  vrátí, až dorazí. Ani hledání v katalogu archivu v sezení už na jeho limit nečeká.
+- **Úkol vlastními slovy:** pokyn jako „zpracovat tyto soubory, osoby doplnit do stromu“ se soubory materiálu, kterých
+  se týká, z aplikace Strom nebo `strom task add "…" --instruction --material I…`; ve frontě jde hned za úkol, na kterém
+  se pracuje, agent na něm jen doplňuje (nic z výzkumu se nepřepíše ani neodebere) a `strom task show` vypíše, co změnil.
+  Jeho změny vrací jen člověk, celé najednou (`strom task undo`), a jen dokud na ně nic nenavázalo. Odmítnuté vrácení
+  řekne každou změnu, která na ně navázala, v jazyce výzkumu a zda byla zapsána v aplikaci Strom, nebo v terminálu.
+- **Zapnutí z aplikace Strom:** výzkum, který aplikace ukazuje jako vypnutý, se zapne přímo z ní – i po `strom live stop`,
+  kdy most naběhne na nové adrese a ta přijde do okna aplikace. Po startu mostu dostane aplikace stav velkého výzkumu
+  dřív, už nečeká za obdobími Deníku, o která si řekla předtím.
+- **Doporučená hloubka uvažování medium:** průvodce nastavením a `strom config` navrhují nejdřív `medium`, i pro čtení
+  pramenů: v testu se s ní staré rukopisy četly stejně dobře jako s `high`, za zhruba tři čtvrtiny ceny a dvě třetiny
+  času. Už uložená hloubka zůstává, jak je. Remote Control se popisuje tak, jak funguje: jen v rozhovoru
+  (`strom chat`, `strom run --interactive`); `strom run`, kde agent pracuje o samotě, ho už nepředává – takové sezení
+  se na telefonu stejně nikdy neukázalo. Na Windows se agent nainstalovaný přes npm spouští přímo, jeho slova projdou,
+  jak jsou, a cmd.exe je nikdy nezmění.
+- **Rozhodování v aplikaci Strom na tomto počítači:** aplikaci jde spárovat s výzkumem kódem, který ukáže okno systému;
+  potom rozhoduje rozpor úpravy podle strany (i rodičů dítěte a odebrané osoby), hypotézu i víc najednou, každé s
+  důvodem, bez terminálu – zapsané stejně jako `strom conflict resolve` a `strom hypothesis decide`. Co mezitím
+  rozhodl někdo jinde, se řekne i s tím, kdo a kdy; program s adresou mostu bez spárování nerozhodne nic.
+  `strom phone list` spárování ukáže a `strom phone remove dv_…` ho zruší. Funguje od aplikace Strom 3.37.0.
+  Rozpor pramenů se tam rozhoduje také, na tomto počítači i na spárovaném zařízení: výběrem tvrzení nebo vlastním
+  závěrem člověka, vždy s jeho důvodem a po jednom, zapsané stejně jako `strom conflict resolve`; údaj člověka se tím
+  nikdy nezmění a tvrzení změněná mezitím se ukážou, jak jsou teď. Na Windows se okno s kódem ke spárování ukáže i ve
+  Windows PowerShell 5.1, jeho slova čitelně v jazyce Windows, a okno, které nečekaně skončí, spárování hned ukončí místo deseti minut čekání.
+  Stránku, kterou agent nevidí, člověk ověří přímo v aplikaci
+  spárované s výzkumem – funguje, jen k prohlížení nebo nefunguje, s poznámkou – na tomto počítači i na zařízení
+  domácí sítě; zapíše se jako `strom task wake T… --check` (i se jménem zařízení). Co se mezitím změnilo jinde, se
+  nezapíše. Aplikace také vidí, jestli je ještě spárovaná, a spárování může sama zrušit; odložený soubor knihy se už
+  nepočítá jako „jen v terminálu“, protože ho vyřídí i aplikace. Rozpor o osobě v Co čeká říká, o koho jde, i hodnoty
+  obou stran, a rozhodnutí bez důvodu má na počítači i na zařízení stejnou větu.
+
 ## 1.41.0
 
 *4. 12. 2026 · patří k aplikaci Strom 3.36.0.*

@@ -5,6 +5,67 @@ English · [Čeština](CHANGELOG.cs.md) · [Deutsch](CHANGELOG.de.md) · [Polski
 The changes of each version in short. The full notes and the install lines are on
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases).
 
+## 1.42.0
+
+*2026-12-08 · goes with the Strom app 3.37.0.*
+
+- **Houses from the Strom app:** `strom intake` of the Strom app's family tree (GEDCOM or JSON) takes over the houses
+  given to people there as the person's own entries; `strom sync` keeps them and gives them back — with houses joined
+  into one and houses told apart, the person's point on the map and a location hidden. A renumbering to a house told
+  apart is not proposed again. The new details of a house reach the Strom app from its 3.37.0; an older one gets the
+  houses as before.
+  With two windows of the app, `strom sync` weighs what the app says of a house against the copy it was given: a window
+  that changed nothing of a house never sets back what the person changed in another one. `strom house show` says who
+  named the house (the person, an import), the houses joined with it and those told apart.
+- **History planned by the person:** `strom history plan` puts the history of a region, its years not looked through or
+  a place into the queue — also first of it, or looked for again; with `experiments.historyMode planned` only what is
+  planned is looked for. A task the person dropped is never raised again by itself; the Strom app plans and drops them
+  too, and sees at a region and a place its tasks, the dropped ones and the trees it is in.
+- **Many events at once:** `strom history delete`, `restore`, `hide` and `show` take several events, a region's or a
+  place's whole (`--region`, `--place`, `restore --all`), also from the Strom app; the place's history from the app is
+  planned at once, and its places by themselves can be turned on there for one research. A region's or a place's whole
+  is deleted only after a question; without a terminal to ask it, only with `--yes`.
+- **iCloud's Documents on a Mac:** a research in Documents kept by iCloud, its files only online, no longer keeps strom
+  waiting in silence: a slow git is said after a few seconds and a git that only reads is stopped after two minutes,
+  `strom doctor` says the folder is kept by iCloud, and the setup suggests a folder outside it.
+  An archive's limit used up for more than a quarter of an hour no longer stops the research either: `strom fetch`
+  says at once the ready command that fetches the images in the background, and the agent works on meanwhile.
+  Nothing waits for those images meanwhile, and `strom run` takes the task up again once they came.
+  A search of the archive's catalogue in a session no longer waits for its limit either.
+- **A task given in own words:** an instruction such as "process these files, add the people to the tree", with the
+  files of the material it is about, from the Strom app or `strom task add "…" --instruction --material I…`. It goes
+  right after the task at work, the agent works it only adding (nothing of the research is rewritten or taken off), and
+  `strom task show` lists what it changed. Its changes are undone as a whole only by the person (`strom task undo`),
+  and only while nothing built on them since. A refused undo says each change built on it in the research's language
+  and whether it was written in the Strom app or in a terminal.
+- **Turned on from the Strom app:** a research the app shows as switched off is turned on right from it — also after
+  `strom live stop`, when its bridge comes up at a new address that goes into the app's window. After the bridge starts,
+  the state of a large research reaches the app sooner, no longer waiting behind the Diary's periods asked before it.
+- **Medium reasoning effort recommended:** the setup and `strom config` suggest `medium` first, for reading the sources
+  too: in a test it read old handwriting as well as `high`, for about three quarters of the cost and two thirds of the
+  time. An effort already kept stays as it is. Remote Control is described as it works: in a conversation
+  (`strom chat`, `strom run --interactive`) only; `strom run` with the agent working alone no longer hands it on, as
+  such a session never showed on the phone anyway. On Windows an agent installed through npm is started directly, its
+  words passed as they are and never changed by cmd.exe.
+- **Deciding in the Strom app on this computer:** the app can be paired with the research by a code that a window of the
+  system shows; then it decides a conflict of the person's edit by side (also of a child's parents and of a person
+  taken off), a hypothesis and several of them at once, each with its reason, without a terminal — written as
+  `strom conflict resolve` and `strom hypothesis decide` write them. What was decided meanwhile elsewhere is said, with
+  who decided it and when; a program with the bridge's address and no pairing decides nothing. `strom phone list` shows
+  the pairing and `strom phone remove dv_…` takes it back. It works from the Strom app 3.37.0.
+  A conflict between sources is decided there too, on this computer and on a paired device: a claim picked or a
+  conclusion of the person's own, always with the person's reason and one at a time, written as
+  `strom conflict resolve` writes it; the person's fact is never changed by it, and claims changed meanwhile are shown
+  as they are now. On Windows the window with the pairing code shows with Windows PowerShell 5.1 as well, its words readable in the
+  language of Windows, and a window that ends unexpectedly ends the pairing at once instead of ten minutes of waiting.
+  A site the agent cannot see is checked by the person right in the
+  app paired with the research — works, only to be viewed there or does not work, with a note — on this computer and
+  on a device of the home network, written as `strom task wake T… --check` writes it (the device named). Changed
+  meanwhile elsewhere: nothing is written. The app also sees whether it is still paired and can unpair itself; a file
+  of a book set aside is no longer counted as only in the terminal, as the app answers it too. A person's conflict in
+  What waits says whom it is about and both sides' values, and a decision without a reason has the same sentence on
+  the computer and on a device.
+
 ## 1.41.0
 
 *2026-12-04 · goes with the Strom app 3.36.0.*

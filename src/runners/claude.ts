@@ -145,8 +145,9 @@ export function claudeArgs(opts: Pick<RunOptions, "interactive" | "kickoff" | "n
   // a reader never gets the browser, whatever Claude Code's own default is (its views and its report only)
   if (opts.reader && !opts.interactive) args.push("--no-chrome");
   else if (opts.chrome !== undefined) args.push(opts.chrome ? "--chrome" : "--no-chrome");
-  // named always: its value is optional, and a bare flag would take the next argument
-  if (opts.remote) args.push("--remote-control", opts.name ?? "Strom");
+  // named always: its value is optional, and a bare flag would take the next argument. A conversation only: with
+  // --print Claude Code takes the flag and the session never shows in Remote Control (K069, Claude Code 2.1.337)
+  if (opts.remote && opts.interactive) args.push("--remote-control", opts.name ?? "Strom");
   // working alone without the user's add-ons: no MCP servers of theirs (the browser's, --chrome, stays), the tools strom
   // uses — and so no skills either (no Skill tool). Never --setting-sources, --bare or --safe-mode: they drop the user's
   // model, effort and login, or the tree's own instructions.

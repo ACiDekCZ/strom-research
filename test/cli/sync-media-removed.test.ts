@@ -554,3 +554,50 @@ test("a file the app was given at its head with a place in the tree and a title:
   }
   w.cleanup();
 });
+
+test("a portrait given with its kind (3 TYPE photo): the app's send carries a portrait with no kind, title or note (it keeps none of them) — none taken off; a kind an earlier send took off so is put back (2. 12.)", opts, async () => {
+  const { w, url } = await started();
+  try {
+    const portrait = recordOf(w, sha(PORTRAIT));
+    assert.deepEqual(live(portrait), ["personPortrait:P0001"]);
+    const tree = Tree.open(w.cwd, w.env);
+    tree.withTreeLock(() => {
+      update<Input>(tree, portrait.id, "input", (x) => ({ ...x, materialKind: "photo" }), { op: "input.edit", summary: `${portrait.id} its kind` });
+      tree.commit("the portrait's kind");
+    });
+    const t = await given(w, url);
+    assert.match(t, /^3 TYPE photo$/mu, "given with its kind");
+    // the app writes its portrait back with the file alone: no TYPE
+    const back = t.replace(/^3 TYPE photo\n/gmu, "");
+    assert.notEqual(back, t);
+    const got = await send(url, back);
+    assert.ok(!(got.media ?? []).some((m) => m.kind === "media.edit" && m.record === portrait.id), JSON.stringify(got));
+    assert.equal((recordOf(w, sha(PORTRAIT)) as Titled).materialKind, "photo", "the kind stays");
+    assert.equal(clean(w), "", "committed");
+
+    // a research an earlier strom took the kind off so (the send's undo keeps it): the next send of the app puts it back
+    const input = got.input ?? "I9999";
+    const t2 = Tree.open(w.cwd, w.env);
+    t2.withTreeLock(() => {
+      const rec = t2.get<Input>(portrait.id)!;
+      const before = JSON.stringify({ materialKind: "photo", name: rec.name, sha: rec.sha });
+      update<Input>(t2, portrait.id, "input", (x) => {
+        const y = { ...x };
+        delete y.materialKind;
+        return y;
+      }, { op: "input.media", summary: `${portrait.id} its places in the Strom app's tree, as the app gave them` });
+      const sent = t2.list<Input & { sync?: { applied: { do: string; id: string; before?: string }[] } }>("input").find((r) => r.sync && r.id === input) ?? t2.list<Input & { sync?: { applied: { do: string; id: string; before?: string }[] } }>("input").find((r) => r.sync)!;
+      update<Input & { sync?: { applied: unknown[] } }>(t2, sent.id, "input", (x) => ({ ...x, sync: { ...x.sync!, applied: [...x.sync!.applied, { do: "input.media.edit", id: portrait.id, before }] } }), { op: "input.edit", summary: `${sent.id} as an earlier strom wrote it` });
+      t2.commit("the kind taken off by an earlier strom");
+    });
+    assert.equal((recordOf(w, sha(PORTRAIT)) as Titled).materialKind, undefined);
+    await send(url, since(back, (got as Answer & { intake?: string }).intake));
+    assert.equal((recordOf(w, sha(PORTRAIT)) as Titled).materialKind, "photo", "put back");
+    assert.equal(clean(w), "", "committed");
+    const ops = execFileSync("git", ["-C", w.cwd, "log", "-p", "-3", "--", "data/ops"], { encoding: "utf8" });
+    assert.match(ops, /the kind of the portrait/u);
+  } finally {
+    await w.ok(["live", "stop"]);
+  }
+  w.cleanup();
+});

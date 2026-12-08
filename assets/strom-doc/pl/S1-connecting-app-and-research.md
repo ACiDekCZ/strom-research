@@ -382,6 +382,9 @@ lub `strom live stop`, do wyłączenia komputera albo według ustawienia **Wył�
   - Na telefonie i tablecie przełącznika nie ma (badanie działa na komputerze). Kopia drzewa z badania ma
     w Zarządzaniu drzewami przełącznik wyłączony; jego włączenie otwiera **Badanie dla kopii drzewa**
     ([S1.10.1](#S1.10.1)).
+- **Od aplikacji 3.37.0 i badania 1.42.0:** badanie włącza także znacznik **Badanie wyłączone · Włącz** przy oknach,
+  którym brakuje badania ([S1.11](#S1.11)). Po `strom live stop` z terminala most uruchomiony z aplikacji wstaje pod
+  nowym adresem, a ten przychodzi oknem aplikacji ([S1.11.3](#S1.11.3)).
 - **Obsługa:** aplikacja: przełącznik **Badanie włączone** w panelu badania (drzewo nieśledzone na żywo i po
   zakończeniu śledzenia) i w **Zarządzanie drzewami** przy wierszu drzewa; panel badania, gdy badanie nie działa:
   **Włącz**; **Ustawienia** → **Badania na tym komputerze** → **Wyłączanie badania po bezczynności**. Terminal:
@@ -464,3 +467,107 @@ bez badania.
 - **Obowiązuje od:** aplikacja 3.32.0
 
 <!-- zdroj: app:e4e3eeea src/tree-manager.ts repairSharedResearchTies (researchTiesRepaired, planSharedTieRepair, backupBeforeTieRepair 'pre-migration' bez čtení zamčeného šifrovaného, detachAsCopy, researchDetached) · src/research-owner.ts planSharedTieRepair (keeper: bez copyOf, nejstarší; jinak nejstarší kopie) · src/ui/research-detached-ui.ts showResearchDetached (jednou, sentAfterCopy pending/undo step, adoptTree) · strings.ts research.detached*, undoStep*, backups label pre-migration · dirigent:prace/_drobnosti/doc.md 134 bod 13 -->
+
+<a id="S1.11"></a>
+## S1.11 Znacznik Badanie wyłączone
+
+Gdzie badanie zmienia to, co okno pokazuje, a badanie teraz nie działa, przy nagłówku okna lub sekcji stoi mały
+znacznik **Badanie wyłączone · Włącz**. Mówi, że brakuje części z badania, bo badanie nie działa; obok niego (albo
+w tekście po najechaniu) jest jedno zdanie, czego dokładnie brakuje. Na komputerze z badaniem kliknięcie **Włącz**
+włącza je, a okno uzupełnia się na miejscu, bez ponownego otwierania.
+
+- **Granice:**
+  - znacznik jest tylko przy drzewie z badania. Nie ma go drzewo bez badania, kopia drzewa z badania ([S1.10](#S1.10)),
+    Archiwum Strom, tryb przeglądania ani drzewo przykładowe, ani kolejne okna aplikacji (znacznik niesie okno
+    główne);
+  - dopóki aplikacja nie zna odpowiedzi mostu (przy starcie), znacznik się nie pokazuje; przy wyłączaniu także nie;
+  - badanie wyłączone ręcznie i badanie wyłączone po bezczynności ([S1.9](#S1.9)) mają ten sam znacznik;
+  - **Włącz** używa tego samego linku bez okna co przełącznik **Badanie włączone** i dzieli z nim stan: znacznik
+    w tym czasie mówi **Włącza się…**, po 5 s **Czeka na badanie**;
+  - gdy badanie nie odpowie w ciągu 30 s, znacznik mówi **Badanie się nie włączyło · Jeszcze raz**, a pod nim stoi
+    wiersz „Jeśli nic się nie stanie, w terminalu, w folderze drzewa:” z poleceniem `strom live start` i **Kopiuj**;
+  - po włączeniu znacznik znika, jego miejsce zostaje wolne do zamknięcia okna (treść nie podskoczy), a czytnik
+    ekranu mówi „Badanie włączone.”;
+  - wyniki (książka, strony rodzinne, HTML, Prezent, eksport), Archiwum Strom i terminal znacznika nie mają.
+    Przegląd badania i panel badania mają własne **Włącz** ([S4.1](S4-research-from-the-app.md#S4.1)).
+- **Obsługa:** aplikacja: znacznik **Badanie wyłączone · Włącz** przy nagłówku okna; przełącznik **Badanie włączone**
+  ([S1.9](#S1.9)). Terminal: `strom live start`.
+- **Obowiązuje od:** aplikacja 3.37.0, badanie 1.42.0
+
+<!-- zdroj: app:6598fd29, 27abb3b9, bb85891d src/research-badge.ts researchBadgeKind (bez výzkumu, kopie, archiv, viewMode, bridgeless → žádná; answer null → žádná; pending starting/stopping; notStarted → failed; canStart → off/old) · src/ui/research-live-ui.ts researchLiveBadgeSlotHtml, startResearchLive (týž odkaz jako přepínač, START_CONFIRM_MS 30 s), researchCameUp (okna se doplní), rezervované místo, badgeAnnounce · strings.ts researchLive.badgeOff, badgeOn, badgeFailed, badgeRetry, startIfNothing, badgeAnnounce, busy.waitingResearch · CHANGELOG.cs.md 3.37.0 „Úkol pro agenta a vypnutý výzkum na první pohled“ · dirigent:spec/172 K1–K3, U4; ZADANI_UIX_vyzkum-vypnuty inventura K1.1, M1–M6 -->
+
+<a id="S1.11.1"></a>
+### S1.11.1 Gdzie jest znacznik i co mówi
+
+Każde miejsce ma własne zdanie, czego z badania brakuje. Po włączeniu okno uzupełnia się samo.
+
+| Okno lub sekcja | Zdanie przy znaczniku |
+|---|---|
+| **Domy** | „Które domy są zbadane, pokaże badanie, gdy będzie działać.” Chip zbadanych domów jest wyszarzony. |
+| strona domu | „Wynik badania domu i jego warstwy pokaże badanie, gdy będzie działać.” |
+| mapa, warstwa domów | „Punkty domów z badania i ich stan pokaże badanie, gdy będzie działać.” |
+| **Miejsca…** (okno, dymek i menu miejsca) | „Stany miejsc i wyszukiwanie uzupełni badanie, gdy będzie działać.” |
+| pasek miejsc na mapie | „Wyszukać miejsca w badaniu można, gdy będzie działać.” |
+| **Historia miejsc** | „Nowości w historii, zadania i ustawienia wyszukiwania pokaże badanie, gdy będzie działać.” Nagłówek mówi tylko „Stan na …”. |
+| karta osoby, historia miejsc | „Historię miejsc osoby uzupełni badanie, gdy będzie działać.” Tylko gdy kopii historii w urządzeniu brakuje albo jest starsza. |
+| kontrola drzewa (wybór i raport) | „Własne kontrole badania wykonają się, gdy badanie będzie działać.” Po włączeniu wykonają się tylko kontrole badania, nie cała kontrola od nowa. |
+| **Możliwy duplikat osoby** ([A5.6](A5-tree-check.md#A5.6)) | „Ocenę par uzupełni badanie, gdy będzie działać.” |
+| wyszukiwanie w drzewie | „Wyszukiwanie tylko w drzewie.” (tekst po najechaniu „Wyszukiwanie tylko w drzewie; badanie jest wyłączone.”). Po włączeniu przybywa grupa **W badaniu**. |
+| **Materiały** (okno i sekcja osoby) | „Świeża lista z badania i jej edycja będą możliwe, gdy badanie będzie działać.” i „Stan z ….” |
+| źródła, obrazy z badania | „Brakujące obrazy zostaną wczytane, gdy badanie będzie działać.” Tylko gdy obrazy czekają. |
+| warianty nazwisk, propozycje z badania | „Propozycje z badania przyjdą, gdy będzie działać; teraz widać tylko zapisane.” |
+| **Tabela**, kolumny badania | „Kolumny badania pokazują wartości z ostatniego okresu, gdy badanie działało.” |
+| **Badanie dla tego drzewa…** | „Zmiany ustawień i wartości na żywo będą dostępne, gdy badanie zacznie działać.” |
+| **Poprawki drzewa** | „Poprawki można uruchomić, gdy badanie zacznie działać.” **Otwórz w badaniu** i **Cofnij w badaniu** się nie pokazują. |
+| **Odczyt dokumentu** | „Dokument można wysłać do badania, gdy będzie działać.” Strony można wstawić wcześniej. |
+| portret ze zdjęcia | „Zdjęcia z badania są dostępne, gdy badanie będzie działać.” Tylko gdy zdjęcia są tylko w badaniu. |
+
+- **Granice:**
+  - znacznik zastąpił wcześniejsze zdania „Badanie nie działa · stan z …” (Materiały), „Badanie teraz nie działa.”
+    (nagłówki) i przycisk **Uruchom badanie** przy portrecie ze zdjęcia; w oknie zostało tylko to, co czeka (np.
+    „Stan z …”);
+  - wyszukiwanie: pasek wyszukiwania pokazuje znacznik dopiero od 3 znaków zapytania;
+  - na komputerze w wąskim oknie (do 640 px) obowiązuje to samo co w szerokim.
+- **Obsługa:** aplikacja: znacznik przy nagłówku okna lub sekcji
+- **Obowiązuje od:** aplikacja 3.37.0, badanie 1.42.0
+
+<!-- zdroj: app:bb85891d, d1f7500d, ce0951d3, 2223d1e2 strings.ts houses.researchOffWhy, house.researchOffWhy, mapLayerOffWhy, placesManager.researchOffWhy, map.barOffWhy, history.manageOffWhy, statusAsOf, stateOffline, treeHealth.researchOffWhy, duplicates.verdictsOffWhy, fulltext.treeOnly, researchOff, materials.researchOffWhy, staleAsOf, researchImages.researchOffWhy, surnameSuggest.researchOffWhy, table.res.offWhy, researchTreeSettings.offWhy, researchFixes.offWhy, readDocument.researchOffWhy, portrait.researchOffWhy · src/ui/portrait-picker-ui.ts:387 (researchOnly > 0) · src/ui/tree-health-ui.ts:610 · dirigent:spec/172 K1.1–K2.3; ZADANI_UIX_vyzkum-vypnuty inventura (19 míst), M1, M3, M4, M6 -->
+
+<a id="S1.11.2"></a>
+### S1.11.2 Telefon, inny komputer i badanie bez włączania z aplikacji
+
+Gdzie badania nie da się włączyć z tego miejsca, znacznik mówi dlaczego i niczego nie oferuje.
+
+| Gdzie | Znacznik |
+|---|---|
+| badanie, które nie umie włączenia z aplikacji | **Badanie wyłączone · Jak włączyć**: rozwija wiersz z poleceniem `strom live start` i **Kopiuj** |
+| komputer bez adresu mostu tego badania | **Badanie jest na innym komputerze**; rozwija „Włączyć można tylko na komputerze z badaniem.” |
+| sparowany telefon lub tablet, badanie na komputerze nie działa | **Badanie na komputerze {komputer} jest wyłączone** |
+| sparowany telefon lub tablet, komputer nie odpowiada | „komputer {komputer} niedostępny” |
+| przeglądarka nie zezwoliła na dostęp do programów na komputerze | **Stan badania niewidoczny** („Stan badań nie jest widoczny: przeglądarka nie zezwoliła na dostęp do programów na tym komputerze.”) |
+| telefon lub tablet bez sparowania | **Dane badania są na komputerze z badaniem** |
+
+- **Granice:** wyszukiwanie na telefonie, na innym komputerze i na urządzeniu nie ma wiersza o badaniu. Na
+  sparowanym urządzeniu znacznik pokazuje się dopiero po połączeniu z komputerem ([S5.12](S5-phone.md#S5.12)).
+- **Obsługa:** aplikacja: znacznik; terminal na komputerze z badaniem: `strom live start`
+- **Obowiązuje od:** aplikacja 3.37.0, badanie 1.42.0
+
+<!-- zdroj: app:src/research-badge.ts researchBadgeKind (old: canStart false; elsewhere: !bridgeStored; deviceOff, deviceDown, denied, unpaired: !here) · strings.ts researchLive.badgeHow, badgeElsewhere, badgeElsewhereWhy, badgeDeviceOff, badgeDenied, badgeUnpaired, device.downShort, otherResearch.blockedSwitcher · dirigent:spec/172 K3, M2 -->
+
+<a id="S1.11.3"></a>
+### S1.11.3 Włączenie po `strom live stop`
+
+`strom live stop` celowo porzuca adres mostu: jeśli link z kluczem wyciekł, po zatrzymaniu przestaje obowiązywać.
+Włączenie z aplikacji (znacznik lub przełącznik) dlatego starego adresu nie przywraca. Badanie uruchamia most pod
+**nowym** adresem i przekazuje go aplikacji oknem, tak samo jak `strom app --live`; okno przekazuje adres oknu
+głównemu i włączenie się w nim kończy.
+
+- **Granice:**
+  - adres, który obowiązuje dalej (koniec po bezczynności, wyłączenie przełącznikiem w aplikacji), się nie zmienia:
+    most wstaje pod starym adresem i żadne okno się nie otwiera;
+  - nowy adres przejmuje też znacznik lub przełącznik, który czeka na włączenie, wcześniej niż po 30 s.
+- **Obsługa:** aplikacja: **Włącz** przy znaczniku, przełącznik **Badanie włączone**. Terminal: `strom live stop`,
+  `strom live start`, `strom app --live`.
+- **Obowiązuje od:** aplikacja 3.37.0, badanie 1.42.0
+
+<!-- zdroj: research:72ea02ae src/commands/links.ts:495 (liveAddressKept false → app --live, window: true) · src/core/live.ts · CHANGELOG.cs.md 1.42.0 „Zapnutí z aplikace Strom“ · app:7161805e e2e research-live-switch.spec.ts (okno s ?live= předá adresu, čekající přepínač ji převezme) · odpověď výzkumu k 173 „K 172: Zapnout po strom live stop“ -->

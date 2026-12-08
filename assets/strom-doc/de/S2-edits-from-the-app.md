@@ -137,6 +137,41 @@ anderen Stammbaum ändert daran nichts.
 
 <!-- zdroj: app:7e92c784 src/data.ts switchTree/loadStartupTree (switchSeq, id stromu spolu s daty), getDataFor(treeId), save() páruje id s daty · 92f9e978 DataManager.isSwitchingTo(treeId) (odkládá se jen poslání stromu, na který se přepíná; autoDue při odpovědi mostu) · bbcc2b17 src/research-foreign-send.ts foreignSendCheck (FOREIGN_SEND_MIN_BASE 10, FOREIGN_SEND_SHARE 0.1, čísla REFN P…), src/ui/research-sync-ui.ts (auto, ruční, odchod ze stránky) · 302a2d3d (bez navigator.locks bez zámku) · CHANGELOG.cs.md 3.29.0 „Přepnutí stromu“ · prace/1115-app-prepnuti-stromu, prace/1115-app-odeslani-pred-prepnutim · hláška ručního poslání: app:65e7cba0 strings.ts sync.foreignNotSent, sync.undoneForeignNotSent (jen ručně a Poslat znovu) -->
 
+<a id="S2.2.4"></a>
+### S2.2.4 Personenlisten, Tabellenansichten und Porträtausschnitte in der Forschung
+
+Manche Einträge hat nur die App: Personenlisten ([A11](A11-lists-of-people.md)), gespeicherte Tabellenansichten
+([A6.7.7](A6-views.md#A6.7.7)) und den Ausschnitt eines Porträts aus dem ganzen Foto
+([A12.3](A12-portrait-and-couple-photo.md#A12.3)). Die App sendet sie mit dem ganzen Stammbaum auch einer Forschung,
+die sie speichern kann. Die Forschung speichert sie so, wie sie kamen, und gibt sie in jeder weiteren Version des
+Stammbaums zurück. Deshalb hat sie auch ein Gerät, das den Stammbaum aus der Forschung öffnet
+([S5.18](S5-phone.md#S5.18)).
+
+- **Prüft der Code:**
+  - die App sendet sie nur einer Forschung, die sagt, dass sie sie speichert. Eine ältere Forschung bekommt den
+    Stammbaum wie bisher, ohne sie;
+  - die Forschung speichert sie getrennt vom Stammbaum und liest sie nicht. Der Agent sieht sie nicht: Unterlagen,
+    Suche, Übersicht und Verlauf der Forschung nennen keine Liste. Die Forschung setzt darin nur die Verweise auf
+    Personen und Familien in Nummern der Forschung um. Eine Person, die die Forschung nicht findet, fällt aus der Liste; in der
+    eigenen Regel einer Liste bleibt sie als fehlend;
+  - die Forschung gibt sie nur einer App-Version zurück, von der sie weiß, dass sie sie lesen kann. Eine Datei für ein
+    anderes Programm, eine geschützte Datei und ein Teil des Stammbaums tragen sie nie
+    ([S6.6](S6-tree-from-another-program.md#S6.6));
+  - jede Liste und Ansicht wird einzeln zusammengeführt: die neuere Änderung gewinnt. Ein Löschen ist eine
+    Markierung, die wie jede andere Änderung gewinnt. Eine Liste, die in der Datei fehlt, wird nicht gelöscht: eine
+    ältere Datei ohne diese Einträge entfernt nichts;
+  - den Ausschnitt eines Porträts gibt die Forschung erst nach dem ersten Senden des Stammbaums zurück, das
+    Ausschnitte trug. Bis dahin behält die App ihren eigenen;
+  - die Forschung nimmt keine Liste und keine Ansicht an, die sich nicht lesen lässt, und keine Liste oder Ansicht
+    über ihrer Grenze: 256 KiB eines Eintrags, höchstens 1000 Listen und 200 Ansichten je Stammbaum (auch mit den
+    Markierungen des Löschens). Ein solcher Eintrag bleibt nur in der App, und die Übersicht der Änderungen nennt ihn
+    ([S2.5.1](#S2.5.1)).
+- **Markierungen Kein Fehler** ([A5.7](A5-tree-check.md#A5.7)) gehen nicht in die Datei des Stammbaums. Die Forschung
+  bekommt sie getrennt, ab Forschung 1.42.0 auch die Markierungen an Häusern, die keine Personen haben.
+- **Gilt seit:** App 3.37.0, Forschung 1.42.0
+
+<!-- zdroj: app:0a1c0a22, c34a8e7a, 4017e647 src/ged-lists.ts (hlavička _STROM_LISTS/_VIEWS/_CROPS/_NOTERRS, _STROM_LIST, _STROM_VIEW, _STROM_CROP pod OBJE, MAX_LISTS 1000, MAX_VIEWS 200, MAX_DATA_CHARS, mergeAppItems novější _UPD, _DEL, MISSING_PERSON_ID) · src/research-link.ts APP_RECORDS_FEATURE app.records, researchMediaOut · src/ged-exporter.ts:1274 appRecords jen bez privacy a backTo · src/quality-dismiss.ts QUALITY_HOUSE_FEATURE · research:9e415881 src/core/apprecords.ts (data/app/lists.json, views.json, crops.json; APP_LISTS_MAX 1000, APP_VIEWS_MAX 200, APP_DATA_MAX 256 KiB UTF-8; agent nevidí; _STROM_NOTERR projde, značky jen /quality; app.unreadable, app.tooLarge) · src/core/stromapp.ts appReadsAppRecords (brána APP_READS_APP_RECORDS) · src/gedcom/export.ts:186 · 1d553cdc (_STROM_CROPS Y až po první synchronizaci s výřezy, 168 D1) · src/core/live.ts:710 quality.house · CHANGELOG.cs.md 3.37.0 „Domy, seznamy a výzkum“ · dirigent:spec/168 K1.1, P2, O3–O5 · prace/1206-app-168-u3, 1207-app-168-u4, 1206-vyzkum-168-u2, 1207-vyzkum-168-d1 -->
+
 <a id="S2.3"></a>
 ## S2.3 Was die Forschung mit gesendeten Änderungen tut
 
@@ -436,12 +471,18 @@ solchen Änderung eine eigene Zeile mit dem Grund in den Worten der App.
 - Die Zeile eines neuen Zitats, das die Forschung nicht übernommen hat, nennt alle zitierten Quellen, die der
   Stammbaum hat, auch eine in der App neue Quelle.
 - Ein späterer Stand der Forschung ergänzt dieselbe Liste ohne Meldung.
+- **Eine Personenliste und eine Tabellenansicht** ([S2.2.4](#S2.2.4)), die die Forschung nicht angenommen hat, haben
+  die Zeile „Personenliste“ oder „Tabellenansicht“ · Name und den Grund: „die Forschung konnte es nicht lesen; es
+  bleibt nur hier in der App“ oder „über der Grenze der Forschung (Größe oder Anzahl der Listen und Ansichten); es
+  bleibt nur hier in der App“. Gilt ab App 3.37.0 mit Forschung 1.42.0.
 - **Grenzen:** eine Forschung ohne Codes verhält sich wie bisher: eine Sendung, aus der sie nichts übernommen hat,
   meldet „Die Forschung hat aus dieser Sendung nichts Neues übernommen.“ Die Gründe bei Zitationen (die ersten drei
   Zeilen der Tabelle) sendet die Forschung nur einer App, die das Hauptzitat liest; eine ältere App bekommt sie
   nicht.
-- **Gilt seit:** App 3.29.0 mit Forschung 1.34.0
+- **Gilt seit:** App 3.29.0 mit Forschung 1.34.0; Personenlisten und Tabellenansichten App 3.37.0 mit Forschung
+  1.42.0
 
+<!-- zdroj: app:42743a55 src/ui/research-changes-ui.ts nwAppRecordRow · strings.ts sync.nw.app.unreadable, app.tooLarge, typeList, typeView · research:9e415881, 1d553cdc src/core/apprecords.ts notWritten app.unreadable, app.tooLarge -->
 <!-- zdroj: app:1e10a1dd src/ui/research-sync-ui.ts:1985-2005 (SYNC_NW_CODES_FEATURE, notTakenToast, nothingTakenToast), :2849 notTakenTitle · src/ui/research-changes-ui.ts nwReason, NW_TODAY_WHY · strings.ts sync.notTakenToast, notTakenTitle, nw.*, nwUnknown, nothingTakenToast · research:355df0a5 src/core/sync.ts notWritten codes, skipped codes, /status sends[].notWritten (nejvýš 50) · ZADANI_VYZKUM_hlavni-citace.md V4, V5 · spec 095 K3.4 · event.retracted: app:bcf456ee strings.ts sync.nw.event.retracted (notWritten i skipped), src/ui/research-changes-ui.ts nwRowParts more (cites) · research:4a5887dc src/core/sync.ts retractedDiff (code event.retracted: fact.uncite, fact.main, fact.cite s cites, fact.note, fact.detail, fact.confirm), cli/ui.ts + cs/de/pl.json ui.sync.do.event.retracted · prace/1115-vyzkum-095-retract -->
 
 <a id="S2.6"></a>

@@ -414,10 +414,33 @@ function withBareValues(defs: OptionDef[], rest: string[]): string[] {
   return out;
 }
 
+/**
+ * A negative number after an option that takes a value is its value ("--rotate -90", "-r -90"), never an option of its
+ * own: joined as "--rotate=-90" (Node's parser takes a word beginning with "-" for an option and refuses).
+ */
+function withNegativeValues(defs: OptionDef[], rest: string[]): string[] {
+  const takes = new Set(defs.filter((o) => o.type === "string").flatMap((o) => [`--${o.name}`, ...(o.short ? [`-${o.short}`] : [])]));
+  const out: string[] = [];
+  for (let i = 0; i < rest.length; i++) {
+    const a = rest[i]!;
+    if (a === "--") {
+      out.push(...rest.slice(i));
+      break;
+    }
+    const next = rest[i + 1];
+    if (takes.has(a) && next !== undefined && /^-[0-9]+(?:\.[0-9]+)?$/u.test(next)) {
+      // a long option "--rotate=-90", a short one with its value in the same word ("-r-90")
+      out.push(a.startsWith("--") ? `${a}=${next}` : `${a}${next}`);
+      i++;
+    } else out.push(a);
+  }
+  return out;
+}
+
 /** Parse options strictly; Node's messages are replaced by short ones with suggestions. */
 export function parseOptions(def: CommandDef, rest: string[], program = "strom"): { values: Input["opts"]; positionals: string[]; fix?: string; seq?: Typed[]; readAs?: string[] } {
   const defs: OptionDef[] = optionsOf(def);
-  const read = withReadAs(def, defs, withBareValues(defs, withOptionAliases(defs, rest)));
+  const read = withReadAs(def, defs, withBareValues(defs, withNegativeValues(defs, withOptionAliases(defs, rest))));
   rest = read.rest;
   const said = read.notes.length ? { readAs: read.notes } : {};
   const usage = usageOf(def, program);

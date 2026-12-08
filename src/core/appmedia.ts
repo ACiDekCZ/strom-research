@@ -13,6 +13,7 @@ import { MATERIAL_KINDS, type Input } from "./model.ts";
 import { sharedMediaPath } from "./media.ts";
 import { recordsBySha } from "./shaindex.ts";
 import type { Tree } from "./tree.ts";
+import type { AppCrop } from "./apprecords.ts";
 import { importDate } from "./import.ts";
 import { formatOf, imageSize } from "../image/index.ts";
 import { children, val, type GedNode } from "../gedcom/parse.ts";
@@ -62,6 +63,8 @@ export interface SMediaPlace {
   order: number;
   /** A person's portrait (_STROM_KIND photo). */
   portrait?: true;
+  /** How the app crops the portrait (2 _STROM_CROP, spec 168 U2: core/apprecords.ts), as it came. */
+  crop?: AppCrop;
   /** A couple's photo (the one marked _PRIM Y; where none of the family's files says _PRIM, its first image). */
   photo?: true;
   /** An event's: the fact as the file has it. */

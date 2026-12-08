@@ -190,9 +190,9 @@ the work with a ring.
   - the ring pulses once when following comes to the map. The map moves only when the place of the first session is
     out of view and the map is not paused. Moving the map by hand pauses it (**Map panning paused**) until **Back to
     the agent**;
-  - a place without a position shows a line at the top "… – no position on the map" with **Find position** (for a
-    tree with a research **Look up in the research**, [A6.5.2](A6-views.md#A6.5.2)); a person without a place "… – no
-    place";
+  - a place without a position shows a line at the top "… – no position on the map" with **Open in Places** (up to
+    app 3.37.0 **Find position**) and on the computer with the research **Look up in the research**
+    ([A6.5.2](A6-views.md#A6.5.2)); a person without a place "… – no place";
   - the legend **What the highlights mean** explains the rings, the trail and the hollow marker.
 - **Session trail:** in Family, the fan and on the map the people and places worked on fade with age: at most the last
   8 changes, none older than 60 minutes. On the map these are empty rings; a dotted line joins the places of one
@@ -913,8 +913,10 @@ With a research that gives the kind of work of its tasks, the **Queue** in the R
 type** under the direction chips: a chip for each type that has a task in the queue, with its count (“Verification
 12”). The type is set by the research ([R2.2](R2-lines-and-queue.md#R2.2)).
 
-- **Types** in this order: **Verification**, **Registers**, **Census**, **Material**, **Places**, **Beyond the
-  registers**, **Requests**, **Stories**, **History**, **Other**.
+- **Types** in this order: **Verification**, **Instructions**, **Registers**, **Census**, **Material**, **Places**,
+  **Beyond the registers**, **Requests**, **Stories**, **History**, **Houses**, **Other**. **Houses** since app 3.33.0
+  with research 1.38.0, **Instructions** (tasks with a person's instruction, [S4.9](#S4.9)) since app 3.37.0 with
+  research 1.42.0.
 - **Limits:**
   - the chosen chip narrows the queue to tasks of that type and shows ×; a second click clears the choice (“Show all
     task types”). The chosen type stays in the row even at zero when its last task goes;
@@ -932,7 +934,7 @@ type** under the direction chips: a chip for each type that has a task in the qu
   **Verifying** → **Show in the queue**. Terminal: `strom task list --kind verify` ([R2.2](R2-lines-and-queue.md#R2.2)).
 - **Since:** app 3.31.0, research 1.36.0
 
-<!-- zdroj: dirigent:spec/065-spolehlivost-a-znovu-overeni K7.4 · app:53ef9cbe src/ui/queue-kind-ui.ts (queueKindChips: jen druhy s úkolem v pevném pořadí, vybraný i s 0; queueKindRow aria-pressed, ×, taskKindClear; volba pro bridge.base) · src/research-link.ts QUEUE_KIND_FEATURE queue.kind, QUEUE_TASK_KINDS · src/research-queue-pages.ts (kind= s linií, větví a q) · src/ui/research-ui.ts queueSearchInKind, queueSearchNoneKind, queueSearchAllKinds · src/ui/verify-person-ui.ts verifyRowsHtml (pendingQueue, bez značky), showOverviewQueueKind('verify') · strings.ts live.taskKinds, taskKindLabel, taskKindClear, queueSearchFound, verify.pendingQueue · research:7116bb60 src/core/taskkind.ts, GET /queue?kind=, queueCounts.kind · CHANGELOG.cs.md 3.31.0 · sčítání: app:6edc7dc7 src/research-link.ts QUEUE_TASK_KINDS (census za records), CENSUS_FEATURE · src/research-queue-pages.ts queuePageQuery (kind=census jen s funkcí census, other + known=census) · strings.ts live.taskKinds.census · research:c7b117cd src/core/taskkind.ts (census, KINDS_065, kindMatches known) -->
+<!-- zdroj: dirigent:spec/065-spolehlivost-a-znovu-overeni K7.4 · app:53ef9cbe src/ui/queue-kind-ui.ts (queueKindChips: jen druhy s úkolem v pevném pořadí, vybraný i s 0; queueKindRow aria-pressed, ×, taskKindClear; volba pro bridge.base) · src/research-link.ts QUEUE_KIND_FEATURE queue.kind, QUEUE_TASK_KINDS · src/research-queue-pages.ts (kind= s linií, větví a q) · src/ui/research-ui.ts queueSearchInKind, queueSearchNoneKind, queueSearchAllKinds · src/ui/verify-person-ui.ts verifyRowsHtml (pendingQueue, bez značky), showOverviewQueueKind('verify') · strings.ts live.taskKinds, taskKindLabel, taskKindClear, queueSearchFound, verify.pendingQueue · research:7116bb60 src/core/taskkind.ts, GET /queue?kind=, queueCounts.kind · CHANGELOG.cs.md 3.31.0 · sčítání: app:6edc7dc7 src/research-link.ts QUEUE_TASK_KINDS (census za records), CENSUS_FEATURE · domy: app:8c0888c5 (v3.33.0) QUEUE_TASK_KINDS house, research:cc83c7f4 (1.38.0) taskkind.ts house · pokyny: app:ad159e8c…ffb56015 QUEUE_TASK_KINDS instruction za verify, strings.ts live.taskKinds.instruction, research:7520279b taskkind.ts instruction · src/research-queue-pages.ts queuePageQuery (kind=census jen s funkcí census, other + known=census) · strings.ts live.taskKinds.census · research:c7b117cd src/core/taskkind.ts (census, KINDS_065, kindMatches known) -->
 
 <a id="S4.3"></a>
 ## S4.3 Directions in the app
@@ -1141,6 +1143,23 @@ with in the app and what only in the research is said in [R6.5](R6-awaiting-acti
   this way since app 3.26.0. Hypotheses from app 3.27.0 with research 1.31.0. Several marks on a card from app 3.27.0
   ([S4.4.1](#S4.4.1)).
 - **From app 3.28.0:** in the **Research overview** the section has a search field from 10 items ([S4.4.2](#S4.4.2)).
+- **From app 3.37.0 (research 1.42.0):** with a research that sends them to the app, conflicts from edits are also
+  under the chip **Decisions**. A paired app decides conflicts and hypotheses right in the row or several at once:
+  checkboxes, **Select all conflicts** / **Select all hypotheses**, the choice for the selected, an optional
+  **Reason** and **Decide** ([R5.6.4](R5-conflicts.md#R5.6.4)).
+- **From app 3.37.0 (research 1.42.0):** without the terminal also:
+  - a check of a site: in the open item **What is there?** with three choices, **Note for the research (optional)** and
+    **Send answer** (an app that is not paired **Pair and send**), in the panel, in the **Research overview**, in its
+    separate window and on a device; after sending the item disappears ([R6.2.2](R6-awaiting-action.md#R6.2.2));
+  - a proposed wording of a transcript: **Decide at the source** opens the source viewer with the proposal
+    ([R3.4.1](R3-verification-and-citation.md#R3.4.1));
+  - a conflict has its sides ("From the app: … · In the research: …"), a person no longer in the tree has the name
+    and the year of birth ([R5.6.1](R5-conflicts.md#R5.6.1));
+  - a conflict between sources (in a Strom archive and in a research that waits for its agent) with the claims “… · …”
+    and “one by one” instead of a checkbox; a click opens its card in **What the research knows**
+    ([R5.6.7](R5-conflicts.md#R5.6.7)).
+
+  Only with a research that can do it; with an older one the link to the terminal stays.
 - **From app 3.30.0:** in the **Research overview** the section can be sorted from the newest or the oldest items
   ([S4.4.3](#S4.4.3)).
 - **From app 3.30.0 with research 1.35.0:** the items can be grouped by book, with the order **Most tasks** and the
@@ -1457,6 +1476,8 @@ through the bridge into the research, so they hold just as in the terminal.
     and says so. Then **Undo the fix (N)** ("The fix was undone."; a task that changed since the fix stays as it is);
   - Escape or **Cancel** closes the preview without writing; during "Saving to the research…" the buttons are
     unavailable;
+  - from research 1.42.0 the group shows the new state right after a choice, a fix and an undone fix (the choice, the
+    number of tasks with the opposite way of downloading, **Undo the fix**), never the state from before the write;
   - only on the computer with the research: a device has neither the switch nor the fix.
 - **Limits:** only with a research that sends books; not in a Strom archive or a research waiting for an agent. When
   the research meanwhile switches to a Strom archive, the group disappears. **Whole book to download** only with
@@ -1466,6 +1487,7 @@ through the bridge into the research, so they hold just as in the terminal.
   [R6.8.5](R6-awaiting-action.md#R6.8.5).
 - **Since:** research 1.35.0, app 3.30.0; **Whole book to download** research 1.40.0, app 3.35.0
 
+<!-- zdroj: research:90583779 src/core/livestatus.ts forget(wait) (po /books/whole a /books/fix čeká /status na nový stav), src/core/live.ts archive s fix a undoable · dirigent:spec/105 U7 -->
 <!-- zdroj: app:d3347e3f, 9e638576 src/ui/research-tree-settings-ui.ts (Celá kniha ke stažení, náhled opravy, Escape/Zrušit, razítko, Vrátit opravu), src/ui/books-setting-view.ts (segment, šipky), src/research-link.ts POST books/whole, books/fix, src/history-bridge.ts (books/whole a books/fix jen počítač), src/ui/research-overview-ui.ts (Stažení: …, Celá kniha) · strings.ts researchTree.whole.* (title, desc, yes, no, byTerms, terms, own, fixHint, fix, undo, changes, toWhole, toImages, now, after, remains, note, confirm, fixed, undone, undoChanged, changed), live.books.get, detailWhole, wholeHave · CHANGELOG.cs.md 3.35.0 „Celá kniha archivu“ -->
 <!-- zdroj: app:224a1358 src/ui/books-setting-view.ts (pole, (výchozí), Vrátit výchozí, přepínač) · src/ui/research-tree-settings-ui.ts showResearchTreeSettings group books, booksBody, překreslení mimo fokus · src/research-link.ts booksSettings, POST books (400 books.body, 409 directions.archive → skupina zmizí, 503 research.busy) · strings.ts researchTree.booksGroup, booksSum, minTasks*, sameBook*, resetDefault, booksOk, booksBusyErr, booksRetry · research:b1749433 src/core/live.ts POST /books · ZADANI_DEV_knihy-ukolu.md §4 -->
 
@@ -2022,7 +2044,18 @@ research's terminal, even when it starts with a click in the app.
 - **From app 3.28.0:** with research 1.32.0 the agent's work alone on the queue can be asked for from the app
   ([S4.2.3](#S4.2.3)). The research's terminal starts it only after confirmation
   ([R7.1.2](R7-when-the-agent-works.md#R7.1.2)); the condition and its settings stay in the terminal.
+- **From app 3.37.0 (research 1.42.0):** conflicts from edits and hypotheses are decided by an app paired with the
+  research without the terminal; a person confirms the pairing with a code from the research's window
+  ([R5.6.2](R5-conflicts.md#R5.6.2)). Reopening a hypothesis stays in the terminal. A conflict between sources is
+  decided by the app with a claim or an own conclusion and a reason ([R5.6.6](R5-conflicts.md#R5.6.6)); with an
+  older research it stays in the terminal.
 
+- **From app 3.37.0 (research 1.42.0):** without the terminal also a check of a site
+  ([R6.2.2](R6-awaiting-action.md#R6.2.2)) and a proposed wording of a transcript at the source
+  ([R3.4.1](R3-verification-and-citation.md#R3.4.1)). Pairing can be switched on and cancelled in the research panel
+  too ([R5.6.2](R5-conflicts.md#R5.6.2)).
+
+<!-- zdroj 3.37.0: app:982ba692, e45c6855 src/research-decide.ts decideMode · research:c8e74f30 src/core/live-here.ts · dirigent:spec/174 rozhodnutí 1, 5 · spec 175: app:5d40004f, research:5d187c35 -->
 <!-- zdroj: research:v1.25.2 src/core/links.ts (hlavička: nic se nezapíše bez slova člověka v terminálu) · src/core/live.ts (hlavička mostu) · app:v3.21.2 src/research-link.ts:66 · HEAD src/research-directions-write.ts · 3.28.0: app 9cf43b22 src/ui/queue-work-dialog.ts (aplikace nic nespouští, odkaz work) · spec 052 K6.2 (cesta terminál) -->
 
 <a id="S4.7"></a>
@@ -2072,3 +2105,338 @@ groups; stories and the history of a house the tree knows are added to the group
 - **Since:** app 3.36.0, research 1.41.0
 
 <!-- zdroj: app:cc8fc500 src/research-find.ts (FIND_TYPES, FIND_TIMEOUT_MS 4000, FIND_FIRST_TIMEOUT_MS 15000, FIND_DEBOUNCE_MS 300, FIND_LIMIT_LIST 20, FIND_LIMIT_PANEL 50, FIND_SUBS task/search/input/lesson/session/other, sortFindReply: TREE_TYPES a TREE_LETTERS nikdy, dům stromu story/timeline do Vyprávění a Domů) · src/ui/fulltext-research-ui.ts ftResearchBase (ne isBrowse, ne isBridgelessWindow, aktivní výzkum, researchBridgeUp, findFeature; zařízení v domácí síti ne), openFtResearchHit (dům → openHouse section story/timeline, úkol čekající → Čeká na vyřízení, úkol → Fronta, ostatní open&show, soubory open&grep) · src/fulltext/fulltext-research-rows.ts FT_RES_SUB_LIMIT 3, ftResNoteHtml (researchPending, researchFailed + busy.retry) · src/person-picker.ts renderFt (dotaz jen při ftQueryReady) · strings.ts search.ft.group.inres, res.*, inclResearch, researchPending, researchFailed, openInResearch, inQueue, files, busy.retry · research:f8f65d02, b38a5073, 7f516092 src/core/live.ts GET /find (q 1…200, limit 1…50 výchozí 20, bez odvolaných, archiv bez session/lesson/task, 503 research.busy, nezapisuje se, zařízení 403) · src/core/livefind.ts (vlastní vlákno, rejstřík pro commit, jen změněné záznamy, zastavené dotazy, FIND_IDLE_MS) · src/core/find.ts FIND_NOT_IN_ARCHIVE, matchQuery opts.live · CHANGELOG.cs.md výzkumu 1.41.0 „Aplikace hledá ve výzkumu“ · dirigent:spec/165 §7, U3 -->
+
+<a id="S4.8"></a>
+## S4.8 History of places from the app
+
+The window **History of places** shows what the research found about the history of the tree's regions and places,
+and manages it: hiding, deleting, restoring, planning a search and the order of its tasks in the queue. The research's
+rules: [R4.7](R4-places.md#R4.7).
+
+- **Limits:**
+  - the switch **Regional history** / **Local history**; the tabs **Regions**, **Places**, **Hidden**, **Deleted**;
+  - an event of history is not data of the tree: hiding or deleting does not change the tree;
+  - an action the running research cannot do is not shown in the window;
+  - only **Plan** and turning on **Local history by itself** are the agent's work (AI); the other actions go through the
+    bridge and open nothing ([S4.5.1](#S4.5.1)).
+- **Controls:** app: the history menu and legend on the person's life timeline → **Manage history of places ›**
+  ([A6.3](A6-views.md#A6.3)); the history map → a place; **History: … ›** in the **Queue** ([S4.8.3](#S4.8.3))
+- **Since:** app 3.17.0 (the window, the tabs, **Find first**, **Do not search for this tree**, **Assign region**);
+  app 3.37.0 with research 1.42.0 (a place's detail, selecting, tasks, **Searching**)
+
+<!-- zdroj: app:31ff572d…2f7c4345 src/ui/history-manage-ui.ts openHistoryManage (tab regions/places/hidden/deleted, site:, region), src/ui/history-card-ui.ts:563, :580, :950 manageOpen, src/ui/history-map-ui.ts:502 · strings.ts history.manage, manageOpen, switchRegions, switchPlaces, tabRegions, tabPlaces, tabHidden, tabDeleted · features history.tasks, history.plan, history.drop.keep, history.delete.bulk, history.hide.bulk, experiments.historyMode, experiments.historyPlaces.on · CHANGELOG.cs.md 3.37.0 „Správa dějin míst“ · dirigent:spec/171 K1–K8, ZADANI_DEV_sprava-dejin-2 -->
+
+<a id="S4.8.1"></a>
+### S4.8.1 A place's detail
+
+A place's row opens its detail: the head (regions, the number of people and events), the line **Local history and
+surroundings:** with its state (**not looked for**, **done** with a date) and the place's events in groups by origin.
+
+| Group | What is in it |
+|---|---|
+| **Local history and surroundings** | events the research found for the place and its surroundings up to 10 km |
+| **History of the region …** | events of the regions the place belongs to, with the years ("… belongs to the region 1850–1918") and the link **Whole region ›** |
+| **From the research's records** | local findings from the research's records at the place |
+
+- **Limits:**
+  - the filter **Origin**: **all**, **local history and surroundings**, **region …**, **from the research's records**;
+  - deleting a region's event from a place's detail asks (**Delete the region's event?**): the event disappears at all
+    places of the region and from every tree on this computer. The other choice is **Only hide at …**;
+  - a deleted event comes back from the tab **Deleted**.
+- **Controls:** app: the window **History of places** → **Places** → a place's row
+- **Since:** app 3.37.0, research 1.42.0
+
+<!-- zdroj: app:31ff572d, 40a7bbc5, b8a79b3c src/ui/history-manage-ui.ts (site:<key>, skupiny podle původu) · strings.ts history.siteSub, siteMeta, siteOwnLine, siteStateNone, siteStateDone, groupPlace, groupRegion, groupLocal, groupRegionYears, wholeRegion, filterOrigin, originAll, originPlace, originRegion, originLocal, deleteRegionFromSiteTitle, deleteRegionFromSite, hideAtPlaceOnly · dirigent:spec/171 K1 -->
+
+<a id="S4.8.2"></a>
+### S4.8.2 Selecting many events: hide, delete, restore
+
+**Select** in the detail of a region or a place, in **Hidden** and in **Deleted** switches the list to selecting.
+
+- **Selecting:** **Select all (n)**, with a filter **Select all the filter shows (n)**; **n selected**, **Clear
+  selection**, **Deselect outside the filter**; **Done** ends selecting.
+- **Hide:** in a region's detail **Hide in this tree**, in a place's detail **Hide at …**, or **Hide…** with the choice
+  **At …** / **In this whole tree**. Hiding does not ask and can be undone (**Show selected again**).
+- **Delete…** asks with the number (**Delete n events?**): a region's events leave the region's catalogue and disappear
+  from every tree on this computer; local events from records only in this tree. The research does not look for them
+  again.
+- **Delete everything of the region…**: the whole catalogue of the region; the region's history can be planned again
+  later. **Delete everything at the place…**: the local history and the findings from records; events of regions stay
+  (they can be deleted only by selecting them, or hidden at the place).
+- **Restore:** in **Deleted** **Restore selected** and **Restore all (n)**.
+- **Limits:**
+  - one action writes the whole selection at once (at most 500 events, [R4.7.4](R4-places.md#R4.7.4));
+  - when a part cannot be deleted, the app says "k of n deleted; …" and the rest stay selected;
+  - the research is not running: hiding is written when it runs (until then in this browser only); deleting needs the
+    running research ([S4.8.7](#S4.8.7)).
+- **Controls:** app: **Select** in the detail of a region and a place, in **Hidden** and **Deleted**
+- **Since:** app 3.37.0, research 1.42.0
+
+<!-- zdroj: app:f3244345, 57e0f549 src/ui/history-manage-ui.ts (pick, jedno volání pro výběr) · strings.ts history.pick, pickDone, pickAll, pickAllShown, picked, pickClear, pickOutsideClear, pickHideTree, pickHidePlace, pickHide, pickHideAtPlace, pickHideWholeTree, pickDelete, deleteNTitle, deleteNBody, deleteNLocal, deleteAllRegion, deleteAllPlace, deleteAllRegionBody, deleteAllPlaceBody, deleteAllPlaceKeep, deletedPartly, pickNoBridge · research:65cf0c95 (nejvýš 500) · dirigent:spec/171 K2 -->
+
+<a id="S4.8.3"></a>
+### S4.8.3 History tasks in the window and in the Queue
+
+The row of a region and of a place shows the history task in the research's queue: its number (T…), its kind
+(**region search**, **filling years**, **filling kinds**, **local history**) and its state.
+
+| State | Text in the row |
+|---|---|
+| waiting in the queue | **Up · nth in line** |
+| first | **Up · next session** |
+| parked | **Parked until …** / **Parked** |
+| cancelled | **Task cancelled** |
+| done | the date with **last known** |
+
+- **Limits:**
+  - several tasks at one region: the first in the row, the others as "+n"; a region's detail has the block **Tasks in
+    the queue · n**;
+  - the window's header sums up "n history tasks queued · r running";
+  - a click on the task number (**Open in the research's Queue**) closes the window and opens the **Queue** with that
+    task;
+  - a history task in the **Queue** has its way back, in its row and in the task's ⋯: **History: … ›** (a region),
+    **Local history: … ›** (a place), **Place mapping ›**.
+- **Controls:** app: the window **History of places**, the **Queue** ([S4.2](#S4.2))
+- **Since:** app 3.37.0, research 1.42.0
+
+<!-- zdroj: app:058020c1, 520ee55b, 6c48126f src/ui/history-manage-ui.ts:333–342 (cesta zpět), :1353 openQueueSearch · strings.ts history.taskTitle, taskPos, taskNextSession, taskParked, taskParkedNoDate, taskDropped, taskLast, taskWhat, tasksTitle, queueSummary, queueBackRegion, queueBackPlace, queueBackMapping · dirigent:spec/171 K3 -->
+
+<a id="S4.8.4"></a>
+### S4.8.4 Plan and the task's actions
+
+The ⋯ of a region or a place offers actions by the state of its task ([R4.7.2](R4-places.md#R4.7.2)).
+
+| State | Actions |
+|---|---|
+| no task | **Plan** (AI, a task in its usual place in the queue), **Plan first** (AI, at the next research session) |
+| waiting in the queue | **First**, **Park ›** (**For a week**, **For a month**, **No date**, **Reason (optional)**), **Cancel task…** |
+| first | **Back to its usual place** |
+| parked | **Back to the queue** |
+| running | only the sentence "The task is running: its order, parking or cancelling no longer apply." |
+| region not searched | **Search again** |
+
+- **Limits:**
+  - a region is planned at once: a notice with the task number and "in about k sessions" (the place in the queue
+    without the tasks being worked on right now) and **Undo**, which cancels the task at once. For a task that comes
+    next (also **Plan first** behind a task running right now) the notice says "at the next session". The same holds
+    for a place;
+  - a place is planned with the confirmation **Plan the local history of …?**: the surroundings, the estimate (one
+    session, about minutes, uses the subscription of the research's AI agent) and the box **First**;
+  - **Cancel task…** asks: the research does not raise the task again by itself, the region can be planned any time. So
+    that the region is not searched at all, its ⋯ has **Do not search for this tree**;
+  - a place without a region: "The local history can be planned once the place belongs to a region."; a region where
+    nobody of the tree lived in its years: "… there is nothing to look for."; a finished search: "The search is done
+    already." (again only from the terminal, [R4.7.2](R4-places.md#R4.7.2));
+  - when the task started running in the meantime, the menu closes ("Task … has started meanwhile; the menu closed.").
+- **Controls:** app: ⋯ in the row of a region, a place and a task
+- **Since:** app 3.37.0, research 1.42.0
+
+<!-- zdroj: app:104ddd51 src/history-manage.ts planSessions(pos, atWork), tasksAtWork (status working) · strings.ts history.toastPlannedRegion, toastPlannedPlace (k 1: „při nejbližším sezení“), placesSelfNote -->
+<!-- zdroj: app:20c4be61, 2b93ed45, 2f7c4345 src/ui/history-manage-ui.ts (menu podle stavu, :1702 toastPlannedRegion s undo → setTaskState drop), src/ui/history-place-ui.ts:124–160 (planPlaceTitle, placeCost, planFirstCheck) · src/research-link.ts:4027 historyPlaceEstimate · strings.ts history.plan, planFirst, planHint, planFirstHint, taskNext, taskNextHint, taskDefault, taskPark, parkWeek, parkMonth, parkNoDate, parkReason, taskWake, taskCancel, cancelTaskBody, cancelTaskNot, taskRunning, toastPlannedRegion, undo, errUnlocated, errNobody, errTaskDone, taskChanged · ZADANI_DEV_sprava-dejin-2 (tabulka akcí podle stavu) · dirigent:spec/171 K4 -->
+
+<a id="S4.8.5"></a>
+### S4.8.5 Searching: Automatically or Only what is planned
+
+The box **Searching** in the window's header sums up how the research looks for history (e.g. "automatically,
+sometimes · regions and places · all 9 kinds") and, opened, changes it ([R4.7.3](R4-places.md#R4.7.3)).
+
+- **Look for:** **Automatically** (the research looks by itself, by the frequency) / **Only what is planned** (the
+  research looks for nothing not planned here; it still maps places to regions by itself).
+- After switching to **Only what is planned** the app says how many history tasks stay in the queue, with **Show
+  history tasks in the queue**; the header then says "The research looks only for the history planned here."
+- **Local history by itself** with **Turn on** (AI): "The research picks by itself the places with a location on the
+  map and the most people (3 in progress at a time at most) and looks for their history and surroundings. A place
+  whose task was cancelled is not picked again by itself." ([R4.7.3](R4-places.md#R4.7.3),
+  [R4.7.1](R4-places.md#R4.7.1)).
+- **Limits:** the search settings change only on the computer with the research; they are written at once into the
+  settings of this research only (`--for-tree`, [R4.7.3](R4-places.md#R4.7.3)).
+- **Controls:** app: the window **History of places** → **Searching**
+- **Since:** app 3.37.0, research 1.42.0
+
+<!-- zdroj: app:3cf4c20e, 3fe90110 src/ui/history-manage-ui.ts (searchSet) · strings.ts history.searchSet, setSumAuto, setSumPlanned, setSumBoth, setSumKinds, modeLabel, modeAuto, modePlanned, modeAutoNote, modePlannedNote, planOnlyQueued, planOnlyShow, switchPlacesSelf, placesSelfNote, switchOn, pacePlanned, managePlanned, searchSetDevice · research:84e429e7 src/core/live.ts:7572–7581 POST /experiments {historyMode}, {historyPlaces} → config set … --for-tree · dirigent:spec/171 K5 -->
+
+<a id="S4.8.6"></a>
+### S4.8.6 Local history in the Places tab and on the person card
+
+Each place has the state of its own history: **Local history:** **not looked for**, **up**, **first**, **searching**,
+**done · n**, **nothing documented**, **waiting**, **task cancelled**, **once mapped to a region**.
+
+- **The Places tab:** the filter **Local history:** **all**, **not looked for (n)**, **planned (n)**, **done (n)**. Local
+  history is looked for at planned places; by itself only with **Local history by itself** on.
+- **The person card:** the row **The person's places:** with the person's done and planned places and their state,
+  "k of n done or queued" and the link **n places without history ›**. It opens **The person's places without local
+  history**, each with **Plan local history…** (confirmed with a cost estimate, [S4.8.4](#S4.8.4)).
+- **Controls:** app: the window **History of places** → **Places**; the person card
+- **Since:** app 3.37.0, research 1.42.0
+
+<!-- zdroj: app:23636997, 93b7fd8b src/ui/history-manage-ui.ts (places filter), src/ui/history-card-ui.ts (personPlaces) · strings.ts history.placeLine, placeLineNone…placeLineUnlocated, placesHowNote, placesFilterLabel, placesFilterAll, placesFilterNone, placesFilterPlanned, placesFilterDone, personPlaces, personPlacesMissing, personPlacesShort, personPlacesMenu, planPlaceItem, planPlaceItemHint · dirigent:spec/171 K6 -->
+
+<a id="S4.8.7"></a>
+### S4.8.7 A device, an archive, a research not running or older
+
+- **Limits:**
+  - on a device hiding, deleting, restoring and the order of tasks work; **Plan**, **Searching** and **Local history by
+    itself** only on the computer ("Planning is possible only on the computer with the research.",
+    [S5.12](S5-phone.md#S5.12));
+  - a research as an archive: "The research is an archive: history is neither searched nor planned in it. Hiding and
+    deleting work.";
+  - a research without a connected agent: "Planning works once the agent is connected."; hiding and deleting work;
+  - the research is not running: the window shows the last known state ("Status as of …") with the mark **Research
+    off · Switch on** ([S1.11](S1-connecting-app-and-research.md#S1.11)) and only hiding works; hiding is written once the research runs;
+  - an older research that cannot delete in bulk: the selection can be hidden, deleted one event at a time in its ⋯;
+    tasks and **Searching** are not shown.
+- **Controls:** app: the window **History of places**
+- **Since:** app 3.37.0, research 1.42.0
+
+<!-- zdroj: app:90781add, a90ae34d src/research-link.ts:324, :381 (history-plan, history-mode, history-places-self na zařízení false), :590 hide · strings.ts history.planOnComputer, manageArchive, planWaitAgent, pickNoBridge, pickOlder, statusAsOf, manageNoBridge, manageNoBridgeNote · src/history-manage.ts:1333 · dirigent:spec/171 K7, K8, O-B -->
+
+<a id="S4.9"></a>
+## S4.9 Task for the agent
+
+A task can be given to the research's agent from the app in one's own words, with the materials it concerns or without
+them: for example "Process the drawing of the Horák family tree, add the people to the tree". The task goes to the
+front of the queue, the agent only adds on it, and after it ends what it changed in the tree is visible; its changes
+can be undone as a whole. The research's rules: [R11.8](R11-material-from-the-user.md#R11.8).
+
+- **Limits:**
+  - **Task for the agent…** (AI mark, no terminal) is only at a research with a connected agent that can take a task
+    with an instruction, on the computer with the research and at a tree that can be edited. A Strom archive, a
+    research waiting for an agent, a phone and other devices, browsing and a read-only tree do not have it. The width
+    of the window does not matter;
+  - when the research is not running, the item in Materials is greyed ("A task for the agent can be given while the
+    research is running.") and missing in the Queue;
+  - the app starts nothing: the agent takes the task at the next work on the queue;
+  - with an older research the action does not show.
+- **Controls:** app: the window **Materials** → selection → **Task for the agent…** (in a narrow window or when it
+  does not fit, in the ⋯ of the selection bar as the first); a material's detail → **Task for the agent…**; **Research
+  overview** → **Queue** → heading → **Task for the agent…** (when it does not fit, in ⋯ **More queue actions**), also
+  at an empty queue. The separate window of the Overview opens the dialog in the main window. Terminal:
+  `strom task add "<instruction>" --instruction` ([R11.8](R11-material-from-the-user.md#R11.8)).
+- **Since:** app 3.37.0, research 1.42.0
+
+<!-- zdroj: app:ad159e8c…ca76c362, ffb56015 src/ui/agent-task-ui.ts agentTaskGate (agent, onComputer, features task.instruction, researchDeviceAllows agent-task, ne isReadOnly; bridgeUp → on, jinak offRun), agentTaskSelWhy, src/ui/materials-window.ts (lišta výběru, ⋯), detail materiálu, research-overview-ui.ts (nadpis Fronty, headMore, queueEmpty) · strings.ts agentTask.act, offRun, headMore, queueEmpty, helpVersion · CHANGELOG.cs.md 3.37.0 „Úkol pro agenta a vypnutý výzkum na první pohled“ · research:7520279b src/core/live.ts POST /tasks, features task.instruction, task.undo · dirigent:spec/173 K1.1–K1.7 -->
+
+<a id="S4.9.1"></a>
+### S4.9.1 The dialog Task for the agent
+
+The dialog **Task for the agent** has "General task" or "N materials attached" under the heading, the field
+**Instruction for the agent**, the attached materials and a sentence saying where in the queue the task comes.
+
+- **Instruction:** required, at most 2,000 characters; the counter ("1,736 / 2,000") shows from 1,600 characters. Under
+  the field: "The agent only adds: nothing is overwritten or deleted, a differing detail is recorded as an alternative
+  or a hypothesis with a citation. The instruction does not change what the research may do."
+- **Materials:** **Attached materials · N** with thumbnails; × removes a material from the task. At most 100 materials
+  can be attached at once ("At most 100 materials can be attached at once."). A material whose sorting proposal was
+  already accepted can be attached too. Not attached, and the dialog says so:
+  - a file that is only in the tree ("N files are only in the tree and are not attached.");
+  - the family tree file ("The family tree file is not attached.");
+  - a hidden file ("N hidden files are not attached.").
+
+  From the Queue a task is given without materials: "Materials are attached in the Materials window: selection › Task
+  for the agent…". A material the research has hidden or deleted meanwhile is refused by the research; in the dialog it
+  greys out.
+- **Where the task comes:**
+  - the agent is working: "The task comes right after the one the agent is working on.";
+  - the agent is not working: "The task will be first in the queue.";
+  - instructions given earlier are waiting: "The task comes after the instruction given earlier, before the other
+    tasks in the queue." (with their number for more instructions).
+- The dialog also says "What the agent opens goes to the model provider." and "Uses the subscription or credit."; not
+  the second sentence when the research sorts without asking ([R11.5.3](R11-material-from-the-user.md#R11.5.3)).
+- **Give the task** (also Ctrl+Enter, ⌘+Enter). Escape with an instruction written asks "Discard the instruction?"
+  ("The written instruction is not kept.") with **Keep writing** and **Discard**. When the research refuses the task,
+  the dialog shows its sentence and the instruction stays.
+- **After giving** a notice with **In the queue ›**:
+  - "Task given. It comes right after the running task.";
+  - "Task given. It comes after the instructions given earlier.";
+  - "Task given. The agent takes it at the next work on the queue.", where possible with **Work on the queue…**
+    ([S4.2.3](#S4.2.3)).
+
+  When the task ends, a notice says what was added ("Task for the agent done: 4 people, 5 relationships, 3 details.")
+  with **Show changes** ([S4.9.3](#S4.9.3)).
+- **Controls:** app: the dialog **Task for the agent**
+- **Since:** app 3.37.0, research 1.42.0
+
+<!-- zdroj: app:src/ui/agent-task-ui.ts agentTaskSplit (treeOnly, treeFile, hidden), agentTaskLeftNotes, agentTaskCountText (AGENT_TASK_COUNT_FROM 1600), agentTaskWhereText (whereAfter, whereBusy, whereIdle), agentTaskRefusalText, agentTaskRefusedIds (task.material), :287 sortAsksCost, :421 toastAfter/toastBusy/toastIdle + queueWork · src/agent-task-bridge.ts AGENT_TASK_MAX_MATERIALS 100 · src/research-link.ts TASK_INSTRUCTION_MAX 2000 · strings.ts agentTask.*, materials.agentSort.privacy, cost · research:7520279b src/core/instruction.ts (2 000 znaků, 100 materiálů, task.material) · dirigent:spec/173 K1.2–K1.4 -->
+
+<a id="S4.9.2"></a>
+### S4.9.2 The task in the Queue and in Materials
+
+- **Queue:** a task with an instruction has the label **Instruction** and in the row **Task type** the chip
+  **Instructions** ([S4.2.4](#S4.2.4)). Second line: the number of materials and "Given in the app …" or "Given in the
+  terminal …". **Whole instruction** opens the text of the instruction with thumbnails of the materials (**Less**
+  closes it); a material no longer in the research: "The material “…” is no longer in the research." A task in front
+  has the label "next" and the task's ⋯ like other tasks ([S4.2.2](#S4.2.2)). The task has the label **Instruction**
+  in **Now** too.
+- **Finished tasks for the agent (N):** under the queue the tasks with an instruction that ended in the last 14 days,
+  with their state and **Show changes**. States: waiting, running, done, waiting for an answer, set aside, dropped,
+  failed, changes undone.
+- **Diary:** a session of a task with an instruction has the label **Instruction** and **Show changes**.
+- **Materials:** a material attached to a task has on its thumbnail and in the list (as the first) the label "Agent
+  task: waiting" (running, done, undone, set aside, dropped); for more tasks their number. A material's detail has the
+  row **Tasks for the agent**: state and time, the instruction with **Whole instruction**, at a waiting task **Drop
+  from the queue**, at an ended one **Show changes**, at an undone one "Changes undone …".
+- **Limits:** a file's tasks and finished tasks are shown by the app for 14 days; open tasks always.
+- **Controls:** app: **Research overview** → **Queue**, **Diary**; the window **Materials**. Terminal:
+  `strom task list --kind instruction`, `strom task show T…`.
+- **Since:** app 3.37.0, research 1.42.0
+
+<!-- zdroj: app:src/ui/agent-task-ui.ts (listAgentTasks days 14, showQueueTask), src/agent-task-bridge.ts:53 (GET /material tasks 14 dní), :368 listAgentTasks · src/research-link.ts QUEUE_TASK_KINDS instruction · strings.ts agentTask.kind, mats, madeApp, madeTerm, whole, less, gone, doneHead, st, showChanges, tag, tagSt, tagMore, tasksRow, dropQ, undoneAt, live.taskKinds.instruction · research:7520279b GET /tasks?days=1…90, /status queue[].instruction, GET /material tasks · dirigent:spec/173 K1.5, K1.6 -->
+
+<a id="S4.9.3"></a>
+### S4.9.3 What the task changed
+
+**Show changes** opens the overview **What the task changed**: "Task for the agent · ended … · N changes" and the
+changes by groups.
+
+- **Groups** in this order, empty ones do not show: **Added people**, **Added relationships**, **Added details and
+  events**, **Alternatives**, **Sources**, **Hypotheses**, **Places**, **Tasks created**. A person has the label
+  **living**, a detail recorded as a lead the label **lead**. An alternative shows both details: "current: … · from the
+  material: …". After 10 rows of a group **More (n) ▸**.
+- Under the overview: "The changes are in the research; the tree takes them at the next update." A task without
+  changes: "The task ended without changes to the tree."
+- After undoing: "Changes undone …. The overview stays to read."
+- **Controls:** app: **Show changes** in the **Queue**, in **Finished tasks for the agent**, in the **Diary**, in a
+  material's detail and in the notice about the end of the task. Terminal: `strom task show T…`.
+- **Since:** app 3.37.0, research 1.42.0
+
+<!-- zdroj: app:src/ui/agent-task-ui.ts (přehled změn, more po 10), src/agent-task-bridge.ts GET /tasks/<T…>/changes · strings.ts agentTask.chTitle, chSub, groups, living, lead, alt, pending, none, undoneTop, more · research:7520279b, 4614407f src/core/taskchanges.ts (groups persons, families, facts, sources, hypotheses, conflicts, places, tasks; prázdné vynechány) · dirigent:spec/173 K1.6 -->
+
+<a id="S4.9.4"></a>
+### S4.9.4 Undo the task's changes
+
+**Undo the task's changes…** in the overview of changes undoes everything the task did at once. It shows a preview
+first.
+
+- **Preview:** "Undo the task's changes?", "All changes the task made are undone:" with counts and "The research saves
+  a backup before undoing."; **Undo changes**. After undoing the notice "The task's changes undone."
+- **Later changes:** when something has built on the task's changes since (another session, a person, a send from the
+  tree changed the same records or names what the task added), the preview shows instead of counts "Later changes
+  build on the task's changes", at most 5 such changes (what and by whom: "in the app", "in the terminal", "the agent",
+  "sent from the tree") and "and N more", under them "So the changes cannot be undone now. It becomes possible once
+  the later changes are undone or adjusted by hand (in the Strom app or at the terminal)." **Undo changes** is then
+  disabled; nothing is undone by half. A person the tree knows is named in a change by the name the tree shows, not by
+  the research number; a person the tree does not know stays a number.
+- **Limits:**
+  - only an ended task not undone yet, and only on the computer with the research (on a device: "Undoing is possible
+    on the computer with the research."); when the research is not running the button is greyed ("The task's changes
+    can be undone while the research is running.");
+  - the app does not offer undoing an undo; it works in the terminal `strom history back <head>`
+    ([R11.8.2](R11-material-from-the-user.md#R11.8.2));
+  - a task that has not started has written nothing: dropping it from the queue is enough.
+- **Controls:** app: **What the task changed** → **Undo the task's changes…**. Terminal: `strom task undo T…`, `--yes`.
+- **Since:** app 3.37.0, research 1.42.0
+
+<!-- zdroj: app:0d0ed82a src/ui/agent-task-ui.ts agentTaskBlockedWhat ([P…]/P… → jméno osoby, neznámá zůstane), 4810b3b7 strings.ts agentTask.uDepNote · 556d5036 helpVersion odebráno -->
+<!-- zdroj: app:src/ui/agent-task-ui.ts agentTaskUndoGate (task.undo), náhled GET /tasks/<T…>/undo, blocked[] po 5 (uDepMore), by.via app/terminal, byAgent, bySend · strings.ts agentTask.undo, undoOff, undoPhone, uTitle, uLead, uBackup, uGo, uDepTitle, byApp, byTerminal, byAgent, bySend, uDepMore, uDepNote, uRunErr, toastUndone · research:4614407f, 4c379ef6, 72ea02ae src/core/taskundo.ts (task.undo.blocked, running, done, state, inbox, unsaved; blocked[].what, by.via) · dirigent:spec/173 K1.7, V5 -->
+
+<a id="S4.9.5"></a>
+### S4.9.5 A task for the agent on a device
+
+On a phone and another paired device the tasks for the agent are only read: the labels at materials, rows in the
+**Queue**, **Finished tasks for the agent** and the overview **What the task changed**. Giving a task or undoing its
+changes is not possible there; the bridge refuses it to the device.
+
+- **Controls:** device: **Queue**, **Materials**, **Show changes**
+- **Since:** app 3.37.0, research 1.42.0
+
+<!-- zdroj: app:src/ui/agent-task-ui.ts agentTaskReadOn (i na zařízení, ne viewMode), agentTaskGate (researchDeviceAllows agent-task), undoPhone · research:7520279b, 5ab372d2 (GET /tasks… zařízení, POST /tasks a /undo jen počítač, device.computer-only) · dirigent:spec/173 K1.7, spec 157 -->

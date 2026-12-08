@@ -485,3 +485,96 @@ nejdřív s osobami seznamu.
 - **Platí od:** výzkum 1.37.0 (sken pramene k seznamu také 1.37.0)
 
 <!-- zdroj: research:de5f709d src/core/lists.ts (LIST_ID, LIST_PEOPLE 50, LIST_MAX 100 000, LIST_BODY_MAX 2 MB, .strom/lists/<id>.json, notes/lists/<hash>.json, takeList), src/core/live.ts PUT <token>/lists/<id> (list.bad-body 400, list.large 413), X-Strom-List-Ref, media.no-list 404, BRIDGE_FEATURES media.list, src/brief/brief.ts listLine, src/commands/intake.ts (řádek list v input show, --list), src/core/model.ts Input.list · 5f429022 (soubor seznamu jako zapsaná operace, i v archivu) · 778846e6 scanLists (media.list.source: sken pramene, osoby seznamu do 50 v about úkolu, „match each name you read on it to them first … strom find --type person“) · CHANGELOG.md 1.37.0 „Material sent to a list of people“ · dirigent:spec/137 K2.2, K2.4, K2.5 · app:docs/ZADANI_VYZKUM_material-seznam.md (Odpověď výzkumu) -->
+
+<a id="R11.8"></a>
+## R11.8 Úkol s pokynem člověka
+
+Člověk může agentovi zadat úkol vlastními slovy, s materiály výzkumu, kterých se týká, nebo bez nich: například
+`strom task add "Zpracovat kresbu rodokmenu Horáků, osoby doplnit do stromu" --material I0003`. Je to zadání úkolu,
+ne změna metody ani oprávnění. Úkol jde ve frontě dopředu a agent na něm jen doplňuje ([R11.8.1](#R11.8.1)).
+
+- **Hlídá kód:**
+  - pokyn má nejvýš 2 000 znaků a nesmí být prázdný; text úkolu je jeho první řádek (nejvýš 120 znaků);
+  - materiály jsou jen vstupy výzkumu `I…`, nejvýš 100, každý jednou; i soubor, jehož návrh třídění už byl přijat.
+    Skrytý, smazaný nebo neznámý vstup a soubor rodokmenu výzkum odmítne;
+  - úkol s materiály má úroveň podkladu, bez nich hledání; druh práce **Pokyny** (`instruction`);
+  - s pokynem se nezadává úroveň, místo, důvod ani podmínka hotového úkolu (`--level`, `--where`, `--why`,
+    `--done-when`); výzkum je odmítne;
+  - pokyn je člověka: uvnitř sezení agenta ho výzkum nepřijme. Nepřijme ho ani Archiv Stromu a výzkum, který čeká
+    na agenta;
+  - **fronta:** úkoly s pokynem tvoří jeden blok vpředu, před ostatními úkoly zvolenými **hned**; uvnitř bloku jde
+    dřív zadaný pokyn první. Úkol, na kterém agent pracuje, se nepřeruší. Velký úkol drží místo vpředu přes víc
+    sezení, dokud není hotový, nebo dokud ho člověk nepřesune (`strom task order`, [R2.3.1](R2-lines-and-queue.md#R2.3.1)).
+    S více liniemi úkol nepatří žádné z nich a vezme ho první volný běh. Úkol s pokynem nikdy nečeká mimo frontu,
+    ani když je jeho druh práce vypnutý ([R2.2](R2-lines-and-queue.md#R2.2)).
+- **Jen metodika:**
+  - pokyn dostane sezení jako citovaný text člověka s pravidlem nad ním: je to zadání úkolu. Archivy, hostitelé,
+    konektory a souhlasy zůstávají člověku, nastavení výzkumu agent nemění;
+  - každý přiložený soubor agent přečte, velký po částech; velký výběr smí rozdělit do víc sezení, úkol zůstává jeden.
+    Materiál ze sdíleného úložiště médií čte jen přes jeho pohled, nikdy cestou;
+  - co pokyn chce a nejde (mazat, měnit doložené, archiv bez povolení, nejasné zadání), agent neudělá: řekne to
+    v závěru sezení, nebo položí otázku, která čeká na vyřízení ([R6](R6-awaiting-action.md));
+  - stopy z materiálu založí úkoly dohledání a propojení; závěr píše v jazyce výzkumu.
+- **Ovládání:** terminál: `strom task add "<pokyn>" --instruction`, `--material I…` (opakovaně, sám znamená pokyn),
+  `strom task list --kind instruction`, `strom task show T…` (pokyn, materiály, stav, vrácení a co úkol změnil).
+  Aplikace: **Úkol pro agenta…** ([S4.9](S4-research-from-the-app.md#S4.9)).
+- **Platí od:** výzkum 1.42.0
+
+<!-- zdroj: research:7520279b src/core/instruction.ts (INSTRUCTION_MAX 2000, MATERIALS 100, what první řádek 120, intake/locate, task.instruction, task.material, task.agent, task.session) · src/commands/tasks.ts add --instruction, --material, show · src/core/queue.ts ownTurn :119–121, instructed :433–435 · src/core/taskkind.ts instruction · assets/method/instruction.md („The person's instruction“, „The work“) · f000f024, 40ae3cd8 (pohled médií, nikdy cesta) · strom help task add, task list · CHANGELOG.cs.md 1.42.0 „Úkol vlastními slovy“ · dirigent:spec/173 K2.1, V1–V3, V7, V8 -->
+
+<a id="R11.8.1"></a>
+### R11.8.1 Jen doplňovat
+
+Agent na úkolu s pokynem do výzkumu jen přidává. Nic, co výzkum měl před pokynem, nezmění, neodvolá ani nesloučí
+pryč. Hlídá to kód při každém zápisu, ať agent použije jakýkoli příkaz; metoda říká, co zapsat místo přepisu.
+
+- **Hlídá kód:** u záznamu, který existoval před pokynem (osoba, rodina, pramen, místo, hypotéza, rozpor, vstup,
+  dům…), výzkum odmítne:
+  - odvolání nebo sloučení záznamu či faktu;
+  - změnu data, místa nebo hodnoty faktu, který ji už má, a odebrání citace;
+  - odebrání nebo přepsání jména a změnu známého pohlaví;
+  - odebrání partnera nebo dítěte z rodiny a změnu známého vztahu dítěte k rodině;
+  - odebrání poznámky.
+
+  Smí: doplnit prázdné datum nebo místo, přidat jméno (jiný přepis, rodné jméno, přezdívku), fakt, citaci,
+  poznámku, dítě, rodinu a osobu a z neznámého vztahu dítěte udělat známý. Co úkol sám přidal, smí sám změnit
+  i odvolat, jen dokud to mezitím nezapsal nikdo jiný (člověk, odeslání z aplikace, jiné sezení).
+- **Jen metodika (co místo přepisu):**
+  - osoba z materiálu je nová osoba stromu s citací. Kresba rodokmenu je pramen rodokmenu (druhotná informace,
+    [R11.3](#R11.3)); údaje jen z rodokmenu, dopisu nebo vzpomínky jsou stopa;
+  - stejnou osobu, doloženou víc než jménem, agent sloučí do osoby výzkumu (nová do stávající); při nejistotě
+    zapíše hypotézu;
+  - jinak psané jméno je další jméno osoby;
+  - jiné datum, místo nebo hodnota je další fakt téhož druhu jako stopa s citací materiálu a rozpor, který oba
+    fakty jmenuje (v aplikaci **Alternativy**);
+  - jiný rodič nebo manžel je hypotéza, nikdy změna rodiny; jiný název místa je jméno místa s citací, ne nové místo.
+- **Ovládání:** jen pro agenta; v aplikaci věta pod pokynem ([S4.9.1](S4-research-from-the-app.md#S4.9.1)).
+- **Platí od:** výzkum 1.42.0
+
+<!-- zdroj: research:7520279b, 4614407f, 4c379ef6, 4b8a3344 src/core/addonly.ts (GUARDED person, family, source, repository, recordset, place, search, conflict, hypothesis, input, media, house; Tree.put, putMany; original: vlastní zápisy úkolu, dokud nikdo jiný nezapsal) · assets/method/instruction.md „Only add“ (family-tree --form authored --information secondary, --status lead, person merge <ours> <new>, name add, conflict add, hypothesis add) · dirigent:spec/173 V6 -->
+
+<a id="R11.8.2"></a>
+### R11.8.2 Vrácení změn úkolu: `strom task undo`
+
+Změny úkolu s pokynem vrací jen člověk, a jen celé. Bez `--yes` výzkum ukáže náhled: co se vrátí, co se odvolá,
+které úkoly se vyřadí, a co vrácení brání.
+
+- **Hlídá kód:**
+  - každý záznam, který zapsala sezení úkolu, se vrátí do stavu před prvním zápisem úkolu; co úkol přidal, se
+    odvolá (nic se nemaže); úkoly, které úkol založil a nikdo nezačal, se vyřadí. Je to jedna změna historie
+    a stav před ní zůstane v historii jako záloha; cesta zpět je `strom history back <head>`;
+  - když na změny úkolu něco navázalo (jiné sezení, člověk, odeslání z aplikace Strom změnilo tytéž záznamy nebo
+    jmenuje, co úkol přidal), výzkum vrácení odmítne celé a vypíše každou takovou změnu, kdo ji udělal a kdy
+    (u člověka „ručně v aplikaci Strom“ nebo „ručně v terminálu“). Čas změny je místní čas počítače (např.
+    „2026-12-07 14:32“), jak ho ukazuje aplikace. Nic se nevrátí napůl. Zápisy úkolů, které už byly vrácené, vrácení
+    nebrání;
+  - výzkum odmítne i úkol, na kterém se pracuje, úkol, který ještě nezačal (stačí ho vyřadit), už vrácený úkol
+    („Změny úkolu T… už byly vráceny.“), a vrácení, když ve výzkumu čeká nezapsané odeslání z aplikace (nejdřív ho
+    zapsat nebo zahodit);
+  - agent změny úkolu nevrací; vrácený úkol jde zadat znovu.
+- **Ovládání:** terminál: `strom task undo T…` (náhled), `strom task undo T… --yes`. Výsledek: „Změny úkolu T…
+  vráceny: … Cesta zpět: strom history back …“. Aplikace: **Vrátit změny úkolu…** ([S4.9.4](S4-research-from-the-app.md#S4.9.4)).
+- **Platí od:** výzkum 1.42.0
+
+<!-- zdroj: research:9c8ed4ae src/commands/tasks.ts localAt (čas navázané změny místním časem, dřív UTC bez označení) -->
+<!-- zdroj: research:4614407f, 4c379ef6, 72ea02ae src/core/taskundo.ts (UndoCode task.none, running, done, state, unsaved, inbox, blocked; records back/out/drop; blocked[].what, by.via), src/commands/tasks.ts undo (--yes, user-only) · assets/lang/cs.json ui.task.undo.preview, done, by.person.app, by.person.terminal · strom help task undo · CHANGELOG.cs.md 1.42.0 „Úkol vlastními slovy“ · dirigent:spec/173 V5 -->

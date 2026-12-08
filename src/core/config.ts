@@ -122,7 +122,7 @@ export interface UserConfig {
   agentPermissions?: string;
   /** Where the user talks with the agent: its desktop app or the terminal (unset: the app when it is installed). */
   agentWhere?: string;
-  /** Claude Code sessions strom starts with Remote Control: on, off (default). */
+  /** Conversations with Claude Code strom starts with Remote Control: on, off (default); never working alone. */
   agentRemote?: string;
   agentBrowser?: string;
   /** Claude Code's own folder (agent.claudeConfigDir; CLAUDE_CONFIG_DIR wins). */
@@ -135,6 +135,8 @@ export interface UserConfig {
   experimentsHistoryPace?: string;
   /** The history of the places with coordinates looked for by itself (core/placehistory.ts): on, off (default). */
   experimentsHistoryPlaces?: string;
+  /** What the history looks for by itself (core/pastevents.ts raiseHistoryTasks): auto (default) or planned. */
+  experimentsHistoryMode?: string;
   /** The history of the places and their surroundings at all (core/placehistory.ts): on, off; unset: as experimentsHistory. */
   experimentsPlaceHistory?: string;
   /** The kinds of the history's events looked for (core/eventkinds.ts): all (unset), none, "war,epidemic", "-economy,-law". */
@@ -273,6 +275,9 @@ export function parseDuration(raw: string): number | undefined {
 /** How often the experiment of history takes a session of strom run, from the most often (core/pastevents.ts historyTurn). */
 export const HISTORY_PACES = ["sometimes", "rare", "idle"] as const;
 export type HistoryPace = (typeof HISTORY_PACES)[number];
+/** What the history looks for by itself (experiments.historyMode, spec 171): auto (default) or planned — only what is planned. */
+export const HISTORY_MODES = ["auto", "planned"] as const;
+export type HistoryMode = (typeof HISTORY_MODES)[number];
 export const DEFAULT_HISTORY_PACE: HistoryPace = "sometimes";
 /** Readers of strom read at the same time: the default, and the most one research may set (each reader is an agent process). */
 export const DEFAULT_READ_PARALLEL = 5;
@@ -345,7 +350,7 @@ export const SETTINGS: SettingDef[] = [
   // (kept per agent beside its models; checked against the agent's own levels where the agent is known) — read from
   // the config files only (the user's or the tree's), no variable: a higher level uses up a plan's limits sooner, so
   // raising it is the user's decision (as agent.addons on)
-  { key: "model.effort", env: "", tree: true, kind: "model", description: "reasoning effort of the agent's model in the sessions strom starts (Codex, Claude Code, Antigravity, Grok): high recommended — old handwriting read with the best setting; a plan's limit runs out sooner. Unset: the agent's own settings (Codex: its config.toml); only you raise it" },
+  { key: "model.effort", env: "", tree: true, kind: "model", description: "reasoning effort of the agent's model in the sessions strom starts (Codex, Claude Code, Antigravity, Grok): medium recommended — in a test it read old handwriting as well as high, for about three quarters of the cost and two thirds of the time; a higher one uses up a plan's limit sooner. Unset: the agent's own settings (Codex: its config.toml); only you raise it" },
   { key: "brief.budget", env: "STROM_BRIEF_BUDGET", tree: true, kind: "number", description: `size of the brief in tokens (default ${DEFAULT_BUDGET})` },
   { key: "run.minutes", env: "STROM_RUN_MINUTES", tree: true, kind: "number", description: `time limit of one \`strom run\` session (default ${DEFAULT_RUN_MINUTES})` },
   // This computer's, from the config file only: more runs at once spend the agent's plan sooner — raised by the person
@@ -412,7 +417,7 @@ export const SETTINGS: SettingDef[] = [
   { key: "agent.permissions", env: "", tree: false, kind: "choice", choices: PERMISSION_LEVELS, description: "what the agent may do without asking you: ask (what the tree allows; anything else it asks), auto (default: what the tree allows; anything else the agent's own review decides, asking only when risky), full (everything but what the tree denies) — only you raise it" },
   { key: "agent.where", env: "STROM_AGENT_WHERE", tree: false, kind: "choice", choices: ["app", "terminal"], description: "where you talk with the agent: app (its desktop app — the easiest), terminal (its CLI) — unset: the app when it is installed" },
   { key: "agent.browser", env: "", tree: true, kind: "choice", choices: ["archives", "always"], description: "browser tools (Claude in Chrome) for the Claude Code sessions strom starts: archives (default) — only in a research whose connectors fetch through the browser, or with an archive only a person's browser goes to allowed “through the browser”, for their sites; always — in every session, for the sites of the research's archives (a conversation asks about others) — only you turn it on" },
-  { key: "agent.remote", env: "", tree: false, kind: "choice", choices: ["on", "off"], description: "the Claude Code sessions strom starts (strom run, strom chat in the terminal) with Remote Control: on — follow and steer them from claude.ai or the Claude app on your phone; off (default) — only you turn it on" },
+  { key: "agent.remote", env: "", tree: false, kind: "choice", choices: ["on", "off"], description: "the conversations with Claude Code strom starts in the terminal (strom chat) with Remote Control: on — follow and steer them from claude.ai or the Claude app on your phone; off (default) — only you turn it on. Never working alone (strom run): Claude Code has no Remote Control for a session nobody talks to" },
   { key: "agent.claudeConfigDir", env: "CLAUDE_CONFIG_DIR", tree: false, kind: "path", description: "Claude Code's own folder — its login (the subscription), settings and conversations — for every Claude Code strom starts (strom run, strom chat, the gate claude-usage) and what strom reads of it there; e.g. the folder of a second subscription. Unset: ~/.claude. The variable CLAUDE_CONFIG_DIR wins over it. Claude Code only" },
   // Read from the config files only (the user's or the tree's) — no variable: turning them on is the user's decision.
   { key: "agent.addons", env: "", tree: true, kind: "choice", choices: ["off", "on"], description: "the agent's personal add-ons (its skills, plugins, MCP servers, memory) when it works alone (strom run, the readers of strom read): off (default — it loads the research's tools only; the Strom app's connection and the browser work on) or on (as in a conversation, which loads them always) — Claude Code and Codex; Grok without what it takes in of the other agents (their skills, MCP servers, hooks) and its memory, its own skills and plugins kept (it has no switch for them); only you turn it on" },
@@ -425,7 +430,10 @@ export const SETTINGS: SettingDef[] = [
   { key: "history.kinds", env: "", tree: true, kind: "kinds", description: `the kinds of events the history looks for, in the regions (experiments.history) and at the places (experiments.placeHistory, with the events of the tree's own sources): all (default), none, the kinds looked for ("war,epidemic") or all but some ("all,-economy,-law"); the kinds: ${EVENT_KINDS.join(", ")} — only the person adds a kind, in their terminal, for every research on this computer or with --for-tree for one (a tree's own value wins both ways); what was found already stays until strom history align hides it` },
   // The places' own history by itself: the user's config turns it on (the person alone, in the terminal), a tree's
   // strom.json may only turn it off.
-  { key: "experiments.historyPlaces", env: "", tree: true, kind: "choice", choices: ["off", "on"], description: "the history of each place of the tree with coordinates and its surroundings, looked for by itself one place at a time at the pace of the history (experiments.historyPace), the places of the most people first, while experiments.placeHistory is on: on or off (unset: off) — only you turn it on; a tree may only turn it off" },
+  { key: "experiments.historyPlaces", env: "", tree: true, kind: "choice", choices: ["off", "on"], description: "the history of each place of the tree with coordinates and its surroundings, looked for by itself one place at a time at the pace of the history (experiments.historyPace), the places of the most people first, while experiments.placeHistory is on: on or off (unset: off) — only you turn it on, for every research on this computer or with --for-tree for one (a tree's own value wins both ways)" },
+  // What the history looks for by itself: the tree's strom.json both ways, else the user's config; planned is anyone's
+  // (it only spends less), auto again the person's alone (spec 171 O1).
+  { key: "experiments.historyMode", env: "", tree: true, kind: "choice", choices: HISTORY_MODES, description: "what the history looks for by itself: auto (default — the regions, their gaps and, with experiments.historyPlaces, the places, at the pace of the history) or planned (only what is planned: strom history plan, the Strom app's Plan; the places of the facts are still mapped to their regions) — planned is anyone's, auto again only yours, for every research on this computer or with --for-tree for one (a tree's own value wins both ways)" },
   // How often: the user's config, a tree's strom.json only less often; more often than before is the person's alone.
   { key: "experiments.historyPace", env: "", tree: true, kind: "choice", choices: HISTORY_PACES, description: "how often the history of the places takes a session when the agent works alone (strom run): sometimes (default — about every 5th session), rare (about every 10th) or idle (only when the family research has nothing to do); a region a session just worked at goes first — only you make it more often; a tree may only make it less often" },
   // Read from the config files only — no variable, no flag: the person alone turns it on (the menu's settings, the Strom
@@ -490,6 +498,7 @@ const FIELDS: Record<string, string> = {
   "experiments.history": "experimentsHistory",
   "experiments.historyPace": "experimentsHistoryPace",
   "experiments.historyPlaces": "experimentsHistoryPlaces",
+  "experiments.historyMode": "experimentsHistoryMode",
   "experiments.placeHistory": "experimentsPlaceHistory",
   "history.kinds": "historyKinds",
   "strom.app": "stromApp",
@@ -515,7 +524,7 @@ export const OTHER_ENV: { env: string; description: string }[] = [
   { env: "STROM_TREE", description: "the tree to work on (a folder or a tree name)" },
   { env: "STROM_CONFIG_DIR", description: "where the user config and seal keys live" },
   { env: "STROM_NONINTERACTIVE", description: "1 = never ask, fail with needs-input instead" },
-  { env: "STROM_DOCUMENTS", description: "the Documents folder, where strom suggests its home (default: the system's)" },
+  { env: "STROM_DOCUMENTS", description: "the Documents folder, where strom suggests its home (default: the system's; on a Mac whose Documents iCloud keeps, the home folder instead)" },
   { env: "STROM_APP", description: "set by the Strom app when it starts strom (or an agent for it): strom then knows the app is there" },
 ];
 
@@ -999,7 +1008,7 @@ export class Settings {
     return { dir: String(set.value), from: set.source === "env" ? "env" : "setting" };
   }
 
-  /** Claude Code sessions strom starts with Remote Control (agent.remote: on). */
+  /** Conversations with Claude Code strom starts with Remote Control (agent.remote: on); never working alone. */
   agentRemote(): boolean {
     return this.resolve("agent.remote")?.value === "on";
   }
@@ -1076,7 +1085,16 @@ export class Settings {
    * the places is on, only where the user's own config turns it on and the tree's strom.json does not turn it off.
    */
   historyPlacesAuto(tree?: TreeConfig): boolean {
-    return this.historyPlace(tree) && readStored(this.config, "experiments.historyPlaces", "") === "on" && readStored(tree, "experiments.historyPlaces", "") !== "off";
+    return this.historyPlace(tree) && (readStored(tree, "experiments.historyPlaces", "") ?? readStored(this.config, "experiments.historyPlaces", "")) === "on";
+  }
+
+  /**
+   * What the history looks for by itself (spec 171 O1): auto — what raiseHistoryTasks raises at the pace; planned — only
+   * what the person plans (strom history plan), the places still mapped. The tree's strom.json both ways, else the
+   * user's own config — never a variable or a flag. Unset: auto (a research of an older strom too).
+   */
+  historyMode(tree?: TreeConfig): HistoryMode {
+    return (readStored(tree, "experiments.historyMode", "") ?? readStored(this.config, "experiments.historyMode", "")) === "planned" ? "planned" : "auto";
   }
 
   /**

@@ -91,7 +91,10 @@ test("agent permissions use this computer's paths; PATH is replaced, not duplica
   assert.deepEqual(claudeArgs({ interactive: true, kickoff: "k", permissions: "full" }), ["k", "--permission-mode", "bypassPermissions"]);
   // Remote Control (agent.remote): always with a name — a bare flag would take the next argument
   assert.deepEqual(claudeArgs({ interactive: true, kickoff: "k", name: "Strom · Novákovi", remote: true }), ["k", "--permission-mode", "auto", "--name", "Strom · Novákovi", "--remote-control", "Strom · Novákovi"]);
-  assert.deepEqual(claudeArgs({ kickoff: "k", remote: true }).slice(-4), ["--remote-control", "Strom", ...NO_WAIT]);
+  assert.deepEqual(claudeArgs({ interactive: true, kickoff: "k", remote: true }).slice(-2), ["--remote-control", "Strom"]);
+  // a conversation only: with --print the session never shows in Remote Control (K069) — working alone is not handed it
+  for (const o of [{ kickoff: "k", remote: true }, { kickoff: "k", name: "Strom · Lhoták", remote: true }, { kickoff: "k", remote: true, reader: true }, { kickoff: "k", remote: true, clean: true }])
+    assert.ok(!claudeArgs(o).includes("--remote-control"), JSON.stringify(o));
   // ask: Claude Code's own mode — it asks about what the tree's permissions do not decide; headless never asks
   assert.deepEqual(claudeArgs({ interactive: true, kickoff: "k", permissions: "ask" }), ["k"]);
   assert.deepEqual(claudeArgs({ kickoff: "k", permissions: "ask" }).slice(4, 6), ["--permission-mode", "dontAsk"]);
@@ -204,14 +207,14 @@ test("find: several arguments are several searches, each answered", opts, async 
   await w.ok(["intake", "--text", "Děda byl mlynář v čp. 12"]);
   await w.ok(["note", "add", "P1", "Ve starém výzkumu značen jako OLD-7"]);
   const r = await w.ok(["find", "mlynar", "OLD-7", "OLD-8"]);
-  assert.match(r.out, /^mlynar\ninput · 1\n {2}I0001/m);
-  assert.match(r.out, /^OLD-7\nperson · 1\n {2}P0001 .* note: Ve starém výzkumu značen jako OLD-7$/mu);
-  assert.match(r.out, /nothing found for: OLD-8/);
+  assert.match(r.out, /^mlynar\npodklady · 1\n {2}I0001/m);
+  assert.match(r.out, /^OLD-7\nosoby · 1\n {2}P0001 .* note: Ve starém výzkumu značen jako OLD-7$/mu);
+  assert.match(r.out, /nic nenalezeno: OLD-8/);
   const j = (await w.ok(["find", "mlynar", "OLD-7", "OLD-8", "--json"])).json;
   assert.deepEqual(j.missing, ["OLD-8"]);
   assert.deepEqual(j.hits.map((h: any) => [h.query, h.id]).filter((x: any) => x[0] === "OLD-7"), [["OLD-7", "P0001"]]);
   assert.ok((await w.ok(["find", "mlynar čp", "--json"])).json.hits.some((h: any) => h.id === "I0001"), "one argument: all its words");
-  assert.equal((await w.ok(["find", "mlynar OLD-7"])).out.trim(), "nothing found for: mlynar OLD-7", "all its words, in one record");
+  assert.equal((await w.ok(["find", "mlynar OLD-7"])).out.trim(), "nic nenalezeno: mlynar OLD-7", "all its words, in one record");
   w.cleanup();
 });
 

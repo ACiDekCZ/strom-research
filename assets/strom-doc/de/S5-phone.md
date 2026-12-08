@@ -391,7 +391,37 @@ nicht darf, lehnt die Forschung ab, und die App blendet die Aktion aus („Nur a
   Prüfung des Stammbaums aus **Was wartet**, eine zurückgestellte Datei eines Buchs, der Modus eines Zweigs außerhalb
   der Linien, die Geschichte eines Ortes, das Lesen eines Dokuments durch den Agenten und die Datei des Stammbaums,
   direkt an die Forschung gesendet. Mit einer älteren Forschung erscheint davon nichts auf dem Gerät.
+- **Ab Forschung 1.42.0 (App 3.37.0):** die Geschichte der Orte vom Gerät aus: Ereignisse ausblenden, löschen und
+  wiederherstellen, auch mehrere auf einmal, und Reihenfolge, Zurückstellen und Abbrechen der Aufgaben zur Geschichte
+  in der Warteschlange ([S4.8](S4-research-from-the-app.md#S4.8)). Nur am Computer: **Planen**, **Suche** und
+  **Ortsgeschichte von selbst** („Planen geht nur auf dem Computer mit der Forschung.“,
+  [S4.8.7](S4-research-from-the-app.md#S4.8.7)).
+  Aufgaben für den Agenten nur zum Lesen: Etiketten an Materialien, **Warteschlange**, **Erledigte Aufgaben für den
+  Agenten** und **Was die Aufgabe geändert hat**; eine Aufgabe stellen oder ihre Änderungen zurücknehmen geht vom
+  Gerät aus nicht ([S4.9.5](S4-research-from-the-app.md#S4.9.5)). Die Markierung **Forschung aus** sagt auf einem
+  Gerät, dass die Forschung auf dem Computer nicht läuft oder der Computer nicht antwortet, und bietet nichts an
+  ([S1.11.2](S1-connecting-app-and-research.md#S1.11.2)). Personenlisten, Tabellenansichten und Porträtausschnitte
+  gehen auch vom Gerät auf den Computer, und die Markierungen **Kein Fehler** sind auf dem Gerät wie auf dem Computer
+  ([S5.18](#S5.18)).
+- **Ab App 3.37.0 (Forschung 1.42.0):** ein Widerspruch und eine Hypothese werden auf einem Gerät wie auf dem
+  Computer entschieden: die Wahl, eine freiwillige **Begründung** und **Senden**, auch die Eltern eines Kindes, eine
+  in einer Kopie gelöschte Person und mehrere Einträge auf einmal ([R5.6.3](R5-conflicts.md#R5.6.3),
+  [R5.6.4](R5-conflicts.md#R5.6.4)). Ohne Begründung wird „auf dem Gerät … entschieden“ erfasst. Eine Hypothese
+  wieder öffnen geht nur auf dem Computer mit der Forschung. Der Bildschirm **Forschung** auf dem Telefon hat die Wahl
+  des Werts eines Widerspruchs weiterhin nicht ([S5.11](#S5.11)).
+- **Ab App 3.37.0 (Forschung 1.42.0):** ein Widerspruch zwischen Quellen wird auf einem Gerät mit der Karte wie auf
+  dem Computer entschieden: eine Angabe oder **Anderer Schluss**, eine verpflichtende **Begründung**, **Senden**
+  ([R5.6.6](R5-conflicts.md#R5.6.6)). Nur wenn das Gateway der Forschung es erlaubt; der Eintrag trägt den Namen des
+  Geräts. Mit einem älteren Gateway sagt die Karte „Entschieden wird auf dem Computer mit der Forschung oder auf
+  einem gekoppelten Gerät.“
+- **Ab App 3.37.0 (Forschung 1.42.0):** eine Prüfung einer Website lässt sich auch von einem Gerät aus beantworten,
+  wenn das Gateway der Forschung es erlaubt; die Antwort trägt den Namen des Geräts
+  ([R6.2.2](R6-awaiting-action.md#R6.2.2)). Die Zeile der Kopplung im Forschungspanel
+  ([R5.6.2](R5-conflicts.md#R5.6.2)) hat ein Gerät nicht: ein Gerät koppelt die Verbindung mit Geräten.
 
+<!-- zdroj 3.37.0 (ověření webu): research:5d187c35 src/core/device-gateway.ts (akce check, device.actions waiting.check), src/core/checkapp.ts (device jmenované) · app:5d40004f src/research-link.ts DEVICE_ALLOWS waiting-check: waiting.check · src/ui/here-pair-ui.ts herePairRowShown (inDeviceMode → ne) · dirigent:spec/175 K1.1 -->
+<!-- zdroj 3.37.0: app:research-decide.ts decideMode device (brána dovolí), decide.bulk v device.actions (jinak po jedné) · src/ui/device-decide-ui.ts · src/ui/phone-research-ui.ts phoneComputerOnlyNote conflict (beze změny) · research:src/core/device-gateway.ts device/conflict, device/hypothesis, device/decide · src/core/phrases.ts device.decided · reopen 403 device.computer-only -->
+<!-- zdroj 1.42.0: app:9ae66a9a, 90781add src/research-link.ts:324, :381 (history-plan, history-mode, history-places-self na zařízení false), :590 hide · strings.ts history.planOnComputer, searchSetDevice · dirigent:spec/171 K7, O-B -->
 <!-- zdroj: research:fd3172b6 src/core/device-allow.ts (houses request/confirm/material/story, POST houses = houses.auto odmítnuto; queue; runs/stop {finish}) · src/core/live.ts device.houses, queue.state, run.finish · app:a85c48b3 src/research-link.ts DEVICE_ALLOWS (houses-read … house-story s device.houses, run-finish, queue-state; houses-auto, offline-tree, waiting-file, waiting-import, waiting-fix, book-aside, branch-mode, history-place, media-send, read-document false) · src/house-bridge.ts · CHANGELOG.cs.md 3.35.0 „Zařízení“ · dirigent:spec/157 K1.1–K1.4, K2.2, K2.3, K3.3 -->
 <!-- zdroj: research:1.38.0 src/core/device-allow.ts (allowlist, 403 device.computer-only) · src/core/device-gateway.ts conflict.decide, hypothesis.decide · src/core/phrases.ts device.decided · app:3.33.0 src/research-link.ts DEVICE_ALLOWS · src/ui/device-mode-ui.ts · strings.ts device.onlyComputer, device.onlyComputerAll, device.notHere · dirigent:spec/094 K3.5 -->
 
@@ -533,3 +563,35 @@ Computer ist verschlüsselt.
 - **Gilt seit:** Forschung 1.38.0, App 3.33.0
 
 <!-- zdroj: research:1.38.0 src/core/phone.ts privateIPv4, virtualInterface, remoteAllowed · src/core/devices.ts (HKDF-SHA256, HMAC, ChaCha20-Poly1305, devices.json 0600) · src/core/device-gateway.ts statusForDevice, GET /device/hello, 401 device.unpaired · app:3.33.0 src/device/device-crypto.ts · strings.ts device.connState · CHANGELOG 3.33.0, 1.38.0 -->
+
+<a id="S5.18"></a>
+## S5.18 Listen, Ansichten, Porträtausschnitte und Markierungen Kein Fehler auf einem Gerät
+
+Ein Gerät bekommt den Stammbaum von der Forschung und mit ihm auch das, was früher nur in der App auf dem Computer
+blieb. Nach dem Öffnen des Stammbaums ist auf dem Gerät wie auf dem Computer:
+
+- Personenlisten unter **Mehr → Personenlisten** ([A11](A11-lists-of-people.md));
+- gespeicherte Tabellenansichten im Menü **Ansicht** ([A6.7.7](A6-views.md#A6.7.7));
+- ein aus einem Foto ausgeschnittenes Porträt: **Ganzes Foto** zeigt das Original, und **Ausschnitt bearbeiten**
+  ändert den Ausschnitt ([A12.3](A12-portrait-and-couple-photo.md#A12.3));
+- Markierungen **Kein Fehler** an Personen und an Häusern: markierte Befunde meldet die Prüfung des Stammbaums nicht
+  ([A5.7](A5-tree-check.md#A5.7)).
+
+Was sich auf dem Gerät ändert (eine neue Liste, ein bearbeiteter Ausschnitt, eine gelöschte Ansicht), geht mit dem
+Senden in die Forschung, und der Computer hat es nach dem Laden der nächsten Version aus der Forschung.
+
+- **Prüft der Code:**
+  - Gerät und Computer führen Listen, Ansichten und Ausschnitte einzeln zusammen: die neuere Änderung gewinnt, ein
+    Löschen gilt auch auf der anderen Seite ([S2.2.4](S2-edits-from-the-app.md#S2.2.4));
+  - eine Version des Stammbaums, die diese Einträge nicht trägt (aus einer älteren Forschung oder für eine ältere
+    App), löscht weder auf dem Gerät noch auf dem Computer etwas; das Gerät behält, was es hatte. Eine nicht gesendete
+    Änderung auf dem Gerät übersteht auch das Laden der nächsten Version;
+  - Ausschnitte gibt die Forschung erst nach dem ersten Senden des Stammbaums aus der App zurück, das Ausschnitte
+    trug;
+  - Markierungen **Kein Fehler** gehen nicht in der Datei des Stammbaums: das Gerät bekommt sie von der Forschung
+    getrennt, wie der Computer.
+- **Grenzen:** nur mit einer Forschung, die diese Einträge speichert, und mit einer App, der die Forschung sie
+  zurückgibt. Sonst hat das Gerät nur die Listen, Ansichten und Ausschnitte, die es selbst erstellt hat.
+- **Gilt seit:** App 3.37.0, Forschung 1.42.0
+
+<!-- zdroj: app:0a1c0a22, c34a8e7a, 4017e647, e4562735 src/ged-lists.ts mergeAppItems (_UPD, _DEL, chybějící nic nesmaže, bez značky hlavičky dnešní keep*), src/research-link.ts carryOverMedia (_STROM_CROPS Y), APP_RECORDS_FEATURE · src/quality-dismiss.ts quality.house · e2e/app-records-real-bridge.spec.ts (zařízení 390×844: Whole photo, Crop, More → Lists of people, Table → pohled, Kontrola stromu bez nálezu, změna ze zařízení na počítač, starší tree.ged nic nesmaže) · strings.ts personPage.wholePhoto, labels.photoRecrop · research:9e415881 src/core/apprecords.ts, src/core/stromapp.ts appReadsAppRecords, 1d553cdc (_STROM_CROPS Y až po prvním odeslání) · CHANGELOG.cs.md 3.37.0 · dirigent:spec/168 K1.1, O1, O2 · prace/1207-app-168-u4 -->

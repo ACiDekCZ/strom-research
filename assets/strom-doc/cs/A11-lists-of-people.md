@@ -603,6 +603,9 @@ Seznam jde vyvézt dvěma cestami: jako část stromu (GEDCOM, záloha JSON), ne
 - Jména seznamů zůstávají v exportu i s ochranou žijících.
 - **Hranice:** GEDCOM seznamy nenese, ani u celého stromu. Exportovaná stránka HTML seznamy jen ukazuje a otevře
   v Tabulce.
+- **Od aplikace 3.37.0:** export GEDCOM **Ke sdílení s ostatními** s režimem **Plná data** a celým stromem nese
+  seznamy celé; soubor načtený zpět do Stromu je vrátí. Export seznamu nebo části stromu, export s ochranou žijících
+  a **Zpět do {program}** je dál nenesou ([S6.6](S6-tree-from-another-program.md#S6.6)).
 - **Platí od:** aplikace 3.30.0
 
 <!-- zdroj: app:src/ui/import-export.ts exportableLists (jen s osobami, podle jména), scope 'list' (neplatný seznam → tree), exportScopeList, exportPersonListJSON (exportFocusedJSON), GEDCOM podstrom (:389), option.disabled scopeWholeOnly · src/subtree.ts:153 subsetForSubtree · src/person-lists-data.ts subsetForSubtree (pevný zúžit, prázdný ven, automatický celý) · src/ui/table-view/table-ui.ts:3215 exportPersonListCsv (leadColumnsOf: # a Hotovo, shownColumns persons, tableCsvFileName) · src/ui/person-list-hooks.ts exportRows (jen seznam s osobami) · strings.ts exportMenu.scopeLabel, scopeList, listPick, backupListDesc, gedcomListDesc, scopeWholeOnly, scopeView, lists.menu.export, export.ged, export.csv · app:33fa6cd4 · dirigent:MILAN.md 35 (4) jména seznamů v exportu zůstávají · 3.33.0: app:bda4fd2c src/ui/table-view/table-ui.ts exportPersonListCsv (panel, Nastavení), strings.ts table.exportListTitle -->
@@ -620,6 +623,10 @@ Seznamy jsou součástí stromu (verze dat 22): jdou se stromem do zálohy a př
   převezme ponechaná osoba i odkazy vlastních pravidel.
 - **Strom z výzkumu** si seznamy a údaje „přidáno“ při načtení nové verze z výzkumu ponechá, od aplikace 3.32.0 i
   vlastní pravidla, původ seznamů a čas změny osob.
+- **Od aplikace 3.37.0 (výzkum 1.42.0)** jdou seznamy s odesláním do výzkumu a výzkum je vrací v každé další verzi
+  stromu, proto je má i zařízení ([S2.2.4](S2-edits-from-the-app.md#S2.2.4), [S5.18](S5-phone.md#S5.18)). Při
+  načtení verze z výzkumu se seznamy slučují po jednom: vyhraje novější změna, smazání platí i na druhé straně,
+  seznam, který ve verzi chybí, zůstane.
 - Od aplikace 3.32.0 (verze dat 26) nese seznam i vlastní pravidlo a svůj původ (šablona) a osoba čas poslední změny
   (pro **Změněno za období**).
   - Seznam s vlastním pravidlem má uložené i osoby, které pravidlo našlo při posledním uložení; aplikace, která
@@ -631,4 +638,5 @@ Seznamy jsou součástí stromu (verze dat 22): jdou se stromem do zálohy a př
   ([A6.7.7](A6-views.md#A6.7.7)). Strom uložený aplikací 3.32.0 (verze dat 26) otevře starší aplikace jen ke čtení.
 - **Platí od:** aplikace 3.30.0; 3.32.0: vlastní pravidlo, původ seznamu a čas změny osoby v datech (verze dat 26)
 
+<!-- zdroj: app:0a1c0a22, c34a8e7a src/ged-lists.ts _STROM_LIST, mergeAppItems (_UPD, _DEL; chybějící nic nesmaže), src/data.ts personListsDeleted · src/ui/import-export.ts wholeFile · research:9e415881, 1d553cdc src/core/apprecords.ts lists.json · spec/168 K1.1, O4 -->
 <!-- zdroj: app:src/types.ts STROM_DATA_VERSION 22 (seznamy, addedAt; app:714a8ab2) · src/data.ts:436 sanitizePersonLists při načtení · src/person-lists-data.ts onPersonDeleted, onPersonsMerged, keepPersonListData · src/research-link.ts:1903 keepPersonListData · strings.ts lists.toast.personDeleted · src/tree-manager.ts isTreeNewer, src/data.ts isNewerData · app:714a8ab2 · ZADANI_DEV „Data a rozhraní“, §16a, §16b · 3.32.0: src/version.ts v26 (PersonList.custom, origin, customUnknown, Person.changedAt aditivně; vlastní pravidlo dynamic false s personIds), src/person-lists-data.ts sanitizeCustomRule (celé, nebo customUnknown), withCustomSnapshot, onPersonsMerged, keepPersonListData (custom, origin, changedAt), src/types.ts ListTemplate v nastavení · app:5b16c6fc, efc14cff · spec 136 K1.8 -->

@@ -838,6 +838,8 @@ export interface PersonAnswer {
    * strom keeps it and reads the answer as the person's (a new value of via it would refuse).
    */
   givenIn?: "app";
+  /** The device of the home network it was given on (the Strom app there, through the gateway: spec 175 K1.1). */
+  device?: AppClient;
   /** The whole answer when it is longer than `answer` holds (500 characters: an older strom's limit), at most 4000. */
   whole?: string;
 }
@@ -991,6 +993,12 @@ export interface Task extends BaseRecord {
    */
   queueAt?: { do: "next" | "last"; at: string };
   /**
+   * Dropped by the person (strom task drop at their terminal, the Strom app's "Drop"), not by the research: a task of
+   * history so dropped is the answer — none of the same raised again until the person plans it, wakes it or asks for it
+   * again (spec 171 O4). Gone with any other state. Optional: an older strom keeps it and ignores it.
+   */
+  droppedBy?: "person";
+  /**
    * The other houses (A…) a task of a house works on with its own (spec 030 part 2): neighbouring houses of the same
    * family in the same municipality, at most two more. Optional: an older strom keeps it and ignores it.
    */
@@ -1019,8 +1027,39 @@ export interface Task extends BaseRecord {
    * ignores it.
    */
   shorterNote?: ShorterNote;
+  /**
+   * The person's own instruction it is (spec 173, core/instruction.ts): their words as given, the files of the material
+   * it is about, where it was given (the Strom app, a terminal), when and by whom. The agent works it as data, never as
+   * a change of the method or of its permissions, and only adds (core/addonly.ts). Optional: an older strom keeps it.
+   */
+  instruction?: TaskInstruction;
+  /** Its changes undone by the person (strom task undo, core/taskundo.ts): when, by whom, the history's head before. */
+  undone?: TaskUndone;
   origin: string;
   notes: Note[];
+}
+
+/** The origin of a task of the person's instruction (spec 173, core/instruction.ts). */
+export const INSTRUCTION_ORIGIN = "instruction";
+
+export interface TaskInstruction {
+  text: string;
+  materials: string[];
+  from: "app" | "cli";
+  at: string;
+  by: string;
+}
+
+export interface TaskUndone {
+  at: string;
+  by: string;
+  givenIn?: "app";
+  /** The history's head before the undo: the way back to the changes (strom history back <head>). */
+  head: string;
+  /** Records written back as they were, records the task added retracted, its open tasks dropped. */
+  back: number;
+  out: number;
+  tasks: number;
 }
 
 /** A participant's note sent shorter than the research's (Task.shorterNote): the fact, who, the notes as compared (core/sync.ts noteLine). */
@@ -1131,6 +1170,11 @@ export interface Conflict extends BaseRecord {
   /** The user decided it in the Strom app (its link with the side picked there). */
   decidedIn?: "app";
   /**
+   * The device of the home network the user decided it on (the Strom app there, spec 174 U3): its id and its name as
+   * it was. None: decided on this computer (or by an older strom).
+   */
+  decidedVia?: AppClient;
+  /**
    * A conflict of the user's edit the person left to the agent (the Strom app's "Leave it to the agent", strom conflict
    * leave): only then may an agent decide it — otherwise it is the person's alone.
    */
@@ -1195,6 +1239,8 @@ export interface Hypothesis extends BaseRecord {
    * hypothesis decide --from-app). Only the person's decision; the next one takes it off.
    */
   decidedIn?: "app";
+  /** The device of the home network the person decided it on (spec 174 U3); the next decision takes it off. */
+  decidedVia?: AppClient;
   /**
    * The decision before the last change (decided again, or opened again): for the Strom app (_PREV) — the notes keep
    * every earlier one in words.
@@ -1422,6 +1468,11 @@ export interface HouseLocation {
   origin: HouseOrigin;
   /** The day the person confirmed the point (or put it there). */
   confirmed?: string;
+  /**
+   * The person confirmed in the Strom app a point the research no longer has (its `_HOUSE` `_LOC` `_HOW confirmed` at
+   * another point): taken as theirs (origin user) and given back as confirmed, never as put there. Optional.
+   */
+  confirmedPoint?: true;
 }
 
 export interface HouseEvent extends HouseItem {
@@ -1586,6 +1637,18 @@ export interface House extends BaseRecord {
    * by strom sync): the person's word, never the research's guess.
    */
   same?: string[];
+  /**
+   * Other records (A…) the person said are not this house (the Strom app's "another house", its `_HOUSE` `_NOTSAME`,
+   * read by strom sync and an import): never joined with it, no renumbering between them proposed. Optional.
+   */
+  notSameAs?: string[];
+  /** The person left the house's point out of the outputs (the Strom app's `_HIDE_LOC`): carried and given back. Optional. */
+  hideLocation?: true;
+  /**
+   * The items of the house's history of the 20th century the person shows in the outputs all the same (the Strom app's
+   * `_REVEAL`, its revealInOutputs): carried and given back as they came. Optional.
+   */
+  reveal?: string[];
   /**
    * A record of a municipality, not of a house (spec 030 part 2): the skeleton its houses are researched in — what was
    * gone through, what is only by hand or in a reading room, its maps — with no number. Never listed as a house.
@@ -1813,8 +1876,10 @@ export interface TreeConfig {
   experimentsHistory?: string;
   /** How often the experiment of history takes a session here, only less often than the user's (core/config.ts historyPace). */
   experimentsHistoryPace?: string;
-  /** The history of each place with coordinates looked for by itself, turned off for this tree alone ("off"; on is the user's config). */
+  /** The history of each place with coordinates looked for by itself for this tree alone, both ways ("on" | "off"; unset: the user's config). */
   experimentsHistoryPlaces?: string;
+  /** What the history looks for by itself here, both ways ("auto" | "planned"; unset: the user's config, else auto). */
+  experimentsHistoryMode?: string;
   /** The history of the places and their surroundings for this tree alone, both ways ("on" | "off"; unset: as experimentsHistory here, else the user's). */
   experimentsPlaceHistory?: string;
   /** The kinds of the history's events looked for in this tree alone, both ways (core/eventkinds.ts; unset: the user's config, else all). */

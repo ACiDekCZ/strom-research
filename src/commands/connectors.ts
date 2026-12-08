@@ -103,7 +103,7 @@ import {
 import { registerImages, wakeWaiting } from "./media.ts";
 import { autoCommit } from "../cli/commit.ts";
 import type { CommandDef } from "../cli/registry.ts";
-import { activeFetches, askStop, BACKGROUND_ENV, backgroundLog, backgroundOf, BOOK_GUESS, endedFetches, FETCH_BATCH, FETCH_SILENT_MS, HEAVY_IMAGE, heavySaid, isRunWorker, markEnded, markFetch, processAlive, spanSaid, watchBackground, withRegistered, type ActiveFetch, type BackgroundOf, type EndedFetch, type FetchHeavy } from "../core/fetching.ts";
+import { activeFetches, askStop, BACKGROUND_ENV, BACKGROUND_OFFER_MS, backgroundLog, backgroundOf, BOOK_GUESS, endedFetches, FETCH_BATCH, FETCH_SILENT_MS, HEAVY_IMAGE, heavySaid, isRunWorker, markEnded, markFetch, processAlive, spanSaid, watchBackground, withRegistered, type ActiveFetch, type BackgroundOf, type EndedFetch, type FetchHeavy } from "../core/fetching.ts";
 import { finishAsked } from "../core/clock.ts";
 import { isLiveWorker } from "../core/workers.ts";
 import { stromLauncher } from "../core/self.ts";
@@ -486,10 +486,13 @@ function describeRun(r: RunReport, what: string): string {
  */
 export const FETCH_WAIT_MS = 30 * 60_000;
 
-function limitWait(ctx: Context): { waitMs: number; onWait: (w: { host: string; until: number; ms: number; why: WaitWhy }) => void } {
+/** A wait for an archive longer than this stops no agent (core/fetching.ts). */
+export { BACKGROUND_OFFER_MS };
+
+function limitWait(ctx: Context, cap = FETCH_WAIT_MS): { waitMs: number; onWait: (w: { host: string; until: number; ms: number; why: WaitWhy }) => void } {
   const deadline = deadlineOf(ctx.env);
   const left = deadline !== undefined ? deadline - Date.now() - REMIND_MS : Infinity;
-  const waitMs = Math.max(0, Math.min(FETCH_WAIT_MS, left));
+  const waitMs = Math.max(0, Math.min(FETCH_WAIT_MS, cap, left));
   return {
     waitMs,
     onWait: (w) =>
@@ -544,30 +547,70 @@ function measure(ctx: Context, c: Connector, meter: FetchMeter | undefined, rec:
 /**
  * A run that ended at a limit used up, or at a host left alone for a while (it went silent, asked to slow down): when
  * to try again (rounded up — never a minute too early), what to do meanwhile, and the exit code that says "later".
- * `background`: the command of a fetch in the background (it waits for a host that frees within FETCH_WAIT_MS).
+ * `background`: the command of a fetch in the background, given only where one can be started (backgroundFits) —
+ * within FETCH_WAIT_MS it waits for the host by itself. A wait of BACKGROUND_OFFER_MS or less: said as before.
+ * Longer: the fetch in the background offered as a ready command (data.background) when it waits that long, else
+ * other work (the next task) — never a sleep.
  * A host left alone, in a session: the next step said exactly (`next`, the text and --json) — the session is told
  * once, a fetch of it asking the host again before then ends at once (exit 8, core/leftalone.ts).
  */
-function later(r: RunReport, again: string, background?: string, o: { session?: boolean; run?: boolean } = {}): { line?: string; exitCode?: (typeof EXIT)["later"]; data?: { retryAt: string; leftAlone?: string; next?: string } } {
+function later(r: RunReport, again: string, background?: string, o: { session?: boolean; run?: boolean; waitMs?: number } = {}): { line?: string; exitCode?: (typeof EXIT)["later"]; data?: { retryAt: string; leftAlone?: string; next?: string; background?: string } } {
   if (r.later === undefined) return {};
   const at = clockUp(r.later);
   const retryAt = new Date(Math.ceil(r.later / 60_000) * 60_000).toISOString();
-  const soon = background && r.later - Date.now() <= FETCH_WAIT_MS ? `; or let it wait by itself: ${background} --background` : "";
-  if (!r.laterDown)
-    return {
-      line: `→ the archive's limit is used up: try again at ${at}, not sooner (${again})${soon}; meanwhile other work, or close the session for later (strom session close --continue) — no sleeping, no asking again sooner`,
-      exitCode: EXIT.later,
-      data: { retryAt },
-    };
+  const left = r.later - Date.now();
+  const long = left > BACKGROUND_OFFER_MS;
   const h = r.laterDown;
+  const what = h ?? "the archive";
+  // longer than BACKGROUND_OFFER_MS and a fetch in the background waits that long: offered, ready to run
+  const offer = long && background && left <= (o.waitMs ?? FETCH_WAIT_MS) ? `${background} --background` : undefined;
+  if (offer) {
+    const next = `start the fetch in the background now — ${offer} — it waits for ${what} by itself and registers the images as they come (strom fetch --status); meanwhile other work: what needs nothing more from ${what} (images here already, another book)${o.run ? `, or the next task — strom session close --continue --summary "…" --next "…" --reason "…" (the fetch goes on; the run comes back to the task once it ended)` : " — the fetch stops when this session closes"}; no sleeping, no waiting for it`;
+    return {
+      line: lines(h ? `→ ${h} is left alone until ${at} (${Math.ceil(left / 60_000)} min — it went silent, or asked to slow down; strom sends it nothing before then)` : `→ the archive's limit is used up until ${at} (${Math.ceil(left / 60_000)} min)`, `next: ${next}`),
+      exitCode: EXIT.later,
+      data: { retryAt, ...(h ? { leftAlone: h } : {}), next, background: offer },
+    };
+  }
+  const soon = !long && background && left <= FETCH_WAIT_MS ? `; or let it wait by itself: ${background} --background` : "";
+  // a long wait with no fetch in the background for it: other work, the next task named
+  const nextTask = long ? (o.session ? (o.run ? "" : ", then strom task next") : " (strom task next)") : "";
+  if (!h) {
+    const meanwhile = !long
+      ? "other work, or close the session for later (strom session close --continue)"
+      : o.session
+        ? `other work: what needs nothing from the archive, or the next task — strom session close --continue --summary "…" --next "…"${o.run ? ' --reason "…"' : ""}${nextTask}`
+        : `other work${nextTask}`;
+    return {
+      line: `→ the archive's limit is used up: try again at ${at}, not sooner (${again})${soon}; meanwhile ${meanwhile} — no sleeping, no asking again sooner`,
+      exitCode: EXIT.later,
+      data: { retryAt, ...(long ? { next: `${meanwhile} — no sleeping, no asking again before ${at}` } : {}) },
+    };
+  }
   const next = o.session
-    ? `work on what needs nothing from ${h} (images here already, another book); the task needs it: back to the queue for later — strom session close --continue --summary "…" --next "…"${o.run ? ' --reason "…"' : ""} — no sleeping, no fetch of ${h} before ${at}: asked again in this session, strom refuses at once (exit 8)`
-    : `other work until ${at} — no sleeping, no asking again sooner`;
+    ? `work on what needs nothing from ${h} (images here already, another book); the task needs it: back to the queue for later — strom session close --continue --summary "…" --next "…"${o.run ? ' --reason "…"' : ""}${nextTask} — no sleeping, no fetch of ${h} before ${at}: asked again in this session, strom refuses at once (exit 8)`
+    : `other work until ${at}${nextTask} — no sleeping, no asking again sooner`;
   return {
     line: lines(`→ ${h} is left alone until ${at} (it went silent, or asked to slow down — strom sends it nothing before then): try again at ${at}, not sooner (${again})${soon}`, `next: ${next}`),
     exitCode: EXIT.later,
     data: { retryAt, leftAlone: h, next },
   };
+}
+
+/**
+ * Can a fetch in the background be started for this request now (strom fetch --background would not refuse it): images
+ * of a book into a record set, straight through strom (not the person's browser), in an open session not asked to
+ * finish nor in its last minutes outside a run, from an archive whose terms allow automated access.
+ */
+function backgroundFits(ctx: Context, c: Connector, request: ConnectorRequest, recordset: string | undefined): boolean {
+  if (request.cmd !== "fetch" || !recordset || backgroundOf(ctx.env)) return false;
+  if (routeOf(ctx.env, c).via === "browser") return false;
+  const tree = ctx.tree();
+  const s = currentSession(tree, ctx.env);
+  if (!s || finishAsked(tree.root, s.id)) return false;
+  const deadline = deadlineOf(ctx.env);
+  if (!isRunWorker(ctx.env.STROM_WORKER) && deadline !== undefined && Date.now() > deadline - REMIND_MS) return false;
+  return !levelsOf(ctx, c, true).some((a) => a.level !== "allowed");
 }
 
 /**
@@ -1436,7 +1479,10 @@ register(
       "Every request goes through strom's limiter: one at a time, paced, capped per hour; a refusal (401/403)\n" +
       "stops the run and leaves the archive alone for a day. An archive's hourly cap used up: strom waits for it by\n" +
       "itself (up to 30 min, never into a session's last 10) and says until when — no need to sleep and ask again;\n" +
-      "longer, it ends with exit 7 and the time to try again. An archive that went silent (or asked twice to slow\n" +
+      "longer, it ends with exit 7 and the time to try again. Where a fetch with --background could wait instead (a\n" +
+      "session, images into a record set), it waits 15 min at most: a longer wait ends with exit 7 and the ready\n" +
+      "command with --background (data.background) — start it and work on meanwhile, never sleep; a wait over 15 min\n" +
+      "with no such fetch: other work (data.next, the next task). An archive that went silent (or asked twice to slow\n" +
       "down) is left alone for an hour (longer when it goes silent again): a fetch then ends at once with exit 7\n" +
       "and the time — other work meanwhile, or close the session with --continue; a fetch with --background waits\n" +
       "for it by itself when it frees within 30 min. A session is told so once: a fetch of it asking that archive\n" +
@@ -2775,16 +2821,43 @@ async function startBackground(ctx: Context, c: Connector, request: Extract<Conn
     return { text: lines(`the fetch in the background ended at once (exit ${exit})${said ? ":" : ""}`, said ? said.split("\n").map((l) => `  ${l}`).join("\n") : undefined, `its log: ${ctx.display(log)}`), data: { pid, exitCode: exit, log }, exitCode: exit === 0 ? 0 : exit ?? 1 };
   }
   const n = request.images.length;
+  // the archive takes no request for longer than BACKGROUND_OFFER_MS: the images come only after it — never "read them
+  // as they come" (a session stood in strom read for them, 1207); in a run the task comes back once the fetch ended
+  const free = archiveFreeAt(ctx, c);
+  const after = free !== undefined && free - (testHooks.now ?? Date.now)() > BACKGROUND_OFFER_MS ? free : undefined;
+  const run = isRunWorker(owner.worker);
   return {
     text: lines(
       `fetching ${counted(n, "image")} of ${recordset} (images ${runs(request.images)}) in the background — pid ${pid}, for ${owner.task ?? `session ${owner.session}`}`,
-      waits ? `  ${waits.host} is left alone until ${clockUp(waits.until)} (it went silent, or asked to slow down): the fetch waits for it, then goes on by itself — other work meanwhile, no asking again` : undefined,
-      `  read them as they come: strom read ${recordset} --images ${imagesArg(request.images)} · what came: strom fetch --status · stop it: strom fetch --stop ${recordset}`,
-      `  it stops when the session is asked to finish or closes${isRunWorker(owner.worker) ? " (in this run: when the run ends)" : ""}; what came stays registered`,
+      after
+        ? `  the archive takes nothing before ${clockUp(after)} (${waits && waits.until >= after ? `${waits.host} is left alone: it went silent, or asked to slow down` : "its limit used up"}): the images come only after it — the fetch waits for it by itself; strom read of them before then ends at once. Meanwhile other work: what needs nothing more from the archive${run ? `, or the next task — strom session close --continue --summary "…" --next "…" --reason "…": the run comes back to ${owner.task ?? "the task"} once the fetch ended` : " (the fetch stops when this session closes)"}; no sleeping, no waiting for them`
+        : waits
+          ? `  ${waits.host} is left alone until ${clockUp(waits.until)} (it went silent, or asked to slow down): the fetch waits for it, then goes on by itself — other work meanwhile, no asking again`
+          : undefined,
+      `  ${after ? "once they are here" : "read them as they come"}: strom read ${recordset} --images ${imagesArg(request.images)} · what came: strom fetch --status · stop it: strom fetch --stop ${recordset}`,
+      `  it stops when the session is asked to finish or closes${run ? " (in this run: when the run ends — the run waits for it when nothing else is left)" : ""}; what came stays registered`,
       owner.guessed ? `  for ${owner.task}: the one task this session worked on that names ${recordset}${currentSession(tree, ctx.env)?.task ? ` (the session's own: ${currentSession(tree, ctx.env)!.task})` : ""} — for another one: --task T…` : undefined,
     ),
-    data: { pid, recordset, images: request.images, session: owner.session, ...(owner.task ? { task: owner.task } : {}), log, ...(waits ? { waitsUntil: new Date(waits.until).toISOString() } : {}) },
+    data: { pid, recordset, images: request.images, session: owner.session, ...(owner.task ? { task: owner.task } : {}), log, ...(waits ? { waitsUntil: new Date(waits.until).toISOString() } : {}), ...(after ? { comesAfter: new Date(Math.ceil(after / 60_000) * 60_000).toISOString() } : {}) },
   };
+}
+
+/**
+ * When the archive of a connector takes a request again, as strom's own state of its hosts says it (an hourly cap used
+ * up, its own limit said, a host left alone) — undefined when it does now.
+ */
+function archiveFreeAt(ctx: Context, c: Connector): number | undefined {
+  const dir = netDir(ctx);
+  const now = (testHooks.now ?? Date.now)();
+  let at = 0;
+  for (const host of knownHosts(dir).filter((h) => hostAllowed(h, c.manifest.hosts))) {
+    const s = hostState(dir, host);
+    const near = capNear(s, paceAt(ctx, host, c), now);
+    if (near && near.left === 0) at = Math.max(at, near.free);
+    if (s.waitUntil && s.waitUntil > now) at = Math.max(at, s.waitUntil);
+    at = Math.max(at, leftAloneFor(s, now) ?? 0);
+  }
+  return at > now ? at : undefined;
 }
 
 /** The hosts of a connector left alone now for a while without a refusal (silence, "slow down"), and until when. */
@@ -2994,7 +3067,11 @@ async function fetchWith(ctx: Context, c: Connector, request: ConnectorRequest, 
   const pages = pagesOf(ctx, c);
   const meter = new FetchMeter();
   const count = imageCount(ctx, request.cmd === "fetch" ? request.images.length : 0);
-  const waits = limitWait(ctx);
+  // a fetch in the background could wait instead: the foreground waits no longer than BACKGROUND_OFFER_MS, then says it
+  const fits = !child && backgroundFits(ctx, c, request, recordset);
+  // nor does a session wait longer for anything else (a search of the catalogue, a book's page): the agent stood in it
+  // as in a sleep (1207) — exit 7, other work or the next task
+  const waits = limitWait(ctx, fits || (!child && !!currentSession(tree, ctx.env)) ? BACKGROUND_OFFER_MS : FETCH_WAIT_MS);
   const from = (f: string) => `connector ${c.name} · ${path.basename(f)}`;
   // the images of a book registered as they come, in batches: a reader of the book begins on the first ones
   const batches = request.cmd === "fetch" && recordset ? fetchBatches(ctx, c, request, recordset, from, child, forTask, workDir) : undefined;
@@ -3126,7 +3203,7 @@ async function fetchWith(ctx: Context, c: Connector, request: ConnectorRequest, 
       text = "no images fetched";
     }
     const inSession = !child && !!currentSession(tree, ctx.env);
-    const wait = later(r, again ? `${again} — what is here already is not fetched again` : "the same command", again && recordset && inSession ? again : undefined, { session: inSession, run: deadlineOf(ctx.env) !== undefined });
+    const wait = later(r, again ? `${again} — what is here already is not fetched again` : "the same command", again && recordset && inSession && fits ? again : undefined, { session: inSession, run: deadlineOf(ctx.env) !== undefined, waitMs: limitWait(ctx).waitMs });
     // images another strom was fetching: waited for once this one's are here (the foreground)
     const after = joined && !batches?.interrupted() && recordset ? await joinFetch(ctx, recordset, joined, `images ${runs(joined.images)} of ${recordset}: the other fetch`) : undefined;
     // the connector stopped with images left: no success — the output says which and how to go on (a refusal: its own advice, as before)
@@ -3359,7 +3436,11 @@ async function planBrowser(ctx: Context, c: Connector, request: Extract<Connecto
   measure(ctx, c, meter, { via: "browser", cmd: "locate", book: request.book, ...(recordset ? { rs: recordset } : {}), ...(part ? { img: request.image, part: request.region } : { asked: batch }) }, r);
   fs.rmSync(workDir, { recursive: true, force: true });
   if (r.needs) return planPages(ctx, c, r.needs, { cmd: "fetch", request: { ...request }, ...(recordset ? { recordset } : {}) }, `strom fetch ${c.name} (${request.cmd} of book ${request.book})`, describeRun(r, "locate"));
-  if (!r.located.length) return { text: lines(describeRun(r, "locate"), r.refused ? refusalAdvice(ctx, c, r.refused) : "no image located — nothing planned"), data: r, exitCode: 1 };
+  if (!r.located.length) {
+    // a limit used up while it located them: when, and other work meanwhile (no fetch in the background this way)
+    const wait = later(r, "the same command", undefined, { session: !!currentSession(tree, ctx.env), run: deadlineOf(ctx.env) !== undefined });
+    return { text: lines(describeRun(r, "locate"), r.refused ? refusalAdvice(ctx, c, r.refused) : "no image located — nothing planned", wait.line), data: { ...r, ...wait.data }, exitCode: wait.exitCode ?? 1 };
+  }
   // one site at a time: the script fetches from the page it runs on
   const first = new URL(r.located[0]!.src);
   // a viewer's images: all on the book's page the tab shows (its path), each its page n of the viewer
@@ -3373,7 +3454,9 @@ async function planBrowser(ctx: Context, c: Connector, request: Extract<Connecto
     times = reserveSlots(netDir(ctx), first.hostname, hp ? latchedPace(ctx.env, c, keyHost(c, first.hostname)) : c.manifest.policy.pace, here.length + 1, hp ? { human: hp } : {});
   } catch (err) {
     if (!(err instanceof NetError)) throw err;
-    return { text: lines(describeRun(r, "locate"), `nothing planned: ${err.message}`), data: r, exitCode: err.failure === "cap" && err.until !== undefined ? EXIT.later : 1 };
+    // the hourly cap used up: when, and other work meanwhile — the browser's way has no fetch in the background
+    const wait = err.failure === "cap" && err.until !== undefined ? later({ later: err.until } as RunReport, request.cmd === "fetch" ? `strom fetch ${c.name} ${shellArg(String(request.book))} --images ${imagesArg(request.images)}${recordset ? ` --recordset ${recordset}` : ""}` : "the same command", undefined, { session: !!currentSession(tree, ctx.env), run: deadlineOf(ctx.env) !== undefined }) : {};
+    return { text: lines(describeRun(r, "locate"), `nothing planned: ${err.message}`, wait.line), data: { ...r, ...wait.data }, exitCode: wait.exitCode ?? 1 };
   }
   // the times kept for the browser count in the host's hour as strom's own requests: near its cap, said
   const byHost = new Map([...meter.hosts].map(([h, l]) => [h, l.requests]));

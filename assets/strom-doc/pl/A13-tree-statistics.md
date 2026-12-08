@@ -60,6 +60,7 @@ w wierszu **Nie podano**. Udział liczy się z jednostek z podaną wartością.
 | | **Wiek w chwili zgonu**, **Wiek przy pierwszym ślubie**, **Wiek przy pierwszym dziecku** | osoby, w grupach pięcioletnich | – |
 | | **Liczba dzieci na parę** | pary | – |
 | Czas | **Urodzenia w czasie** | osoby | **Grupuj** (**Dziesięcioleciami** / **Miesiącami**) |
+| Drzewo | **Udokumentowanie danych** (od aplikacji 3.37.0, [A13.7](#A13.7)) | dane | **Dana** (**Wszystkie**, **Imię**, **Urodzenie**, **Zgon**, **Ślub**) |
 
 - **Pilnuje kod:**
   - liczą się tylko rzeczywiste osoby, nigdy osoby zastępcze, także nie jako partnerzy ani dzieci pary;
@@ -148,6 +149,8 @@ i wyszukiwaniem.
   chronionych osób żyjących i osobę zakresu nazywa według trybu. Gdy zakres ma osoby żyjące, pod opisem jest wiersz
   „Żyjące osoby niewliczone: 3 · Inicjały + rok urodzenia · domyślnie z Ustawień”. Okno Statystyki dalej liczy
   wszystkich ([S11.4](S11-protecting-living-people.md#S11.4)).
+- **Od aplikacji 3.37.0:** CSV tematu **Udokumentowanie danych** ma w pierwszej kolumnie poziom słowami („Potwierdzone
+  – potwierdzone przez człowieka”) i liczbę danych tematu ([A13.7](#A13.7)).
 
 <!-- zdroj: 3.36.0: app:d484e066 src/ui/tree-stats-ui.ts exportTreeStatsCsv (SettingsManager.getOutputPrivacy, statsExport, note livingLeftOut, scopeDescText out.names) · strings.ts treeStats.export.livingLeftOut, privacy.originSettings · 64a62a22 OUTPUT_STEPS statsCsv (names) · dirigent:spec/151 C8, spec/166 K1.5 -->
 <!-- zdroj: app:f9722722 src/ui/tree-stats-ui.ts exportTreeStatsCsv, src/tree-stats.ts statsCsv (BOM, středník, Neuvedeno jen bez hledání, Celkem) · src/ui/tree-stats-ui.ts export (popisný řádek desc, hlavička head, none, total, toast) · strings.ts treeStats.export.btn, what, waiting, nothing, head, none, total, desc, search, toast, phone.exportAria -->
@@ -187,3 +190,33 @@ Temat **Domy** (grupa **Miejsca**, „Kto mieszkał w którym domu”) liczy, il
 - **Obowiązuje od:** aplikacja 3.33.0
 
 <!-- zdroj: app:597a5e13 src/tree-stats.ts houseRows (group house|town, summary houses/withHistory/towns, order period.from, rank, town: osoba jednou, houses), isValueTopic (houses po domech podle hodnoty), STATS_GROUPS places …houses (bez domů vynechané) · src/ui/tree-stats-ui.ts houseStatsSentencesHtml (ds-sum2, odkaz jen r.active), houseRowTargetHtml (Dům ›, Domy obce ›, tabindex -1), housePeriodText, openTreeStatsHouse (openHouse / showTownHouses s návratem OVERLAY_ID), klávesy → ← ↑ ↓ Enter, CSV head + extra Období / Domy · app:e80dd3bc houseRowLabelHtml (obec zkrácená, číslo vidět; dřív uříznuté při 1440 px) · app:6919edc8 (telefon: odkaz v textu) · app:9398ed69 src/ui/tree-overview.ts overviewHouses, overviewHousesLineHtml (houses, houses-history → onlyHistory, house), openHousesFromOverview (strom napřed otevřít), treeOverviewStatsLink topic houses · src/ui/houses-ui.ts showHousesWindow onlyHistory · strings.ts treeStats.topics.houses, desc.houses, opt.group, byHouse, byTown, note.houses, note.housesTowns, houseKey, empty.houses; houses.integration.statsSummary, statsTownSummary, statsLongest, statsMarriedIn, statsByHouse, statsByTown, statsTownHouses, colPeriod, townHouses, searchHouse; treeOverview.housesTitle, housesCount, housesHistory, housesLongest; houses.onlyHistory · CHANGELOG.cs.md 3.33.0 „Domy v celém stromu“ · dirigent:spec/145 T9 -->
+
+<a id="A13.7"></a>
+## A13.7 Udokumentowanie danych
+
+Temat **Udokumentowanie danych** w grupie **Drzewo** liczy, kto stoi za danymi osób w zakresie: te same poziomy
+i znaczniki co przy danych w karcie osoby, na stronie osoby i w wynikach
+([S7.11](S7-reliability-and-verification.md#S7.11)).
+
+- **Dana:** **Wszystkie** (imię i nazwisko, urodzenie, zgon i ich wydarzenia, nie płeć; ślub, rozwód i wydarzenia
+  pary, każda para raz) albo tylko **Imię**, **Urodzenie**, **Zgon**, **Ślub**; przy każdym wyborze liczba danych.
+  Liczy się dana z wartością; osoby zastępcze nie.
+- **Nad tabelą** zdanie „Z 120 danych 84 mają źródło (70 %), 12 potwierdził człowiek.” „Ma źródło” oznacza, że dana
+  cytuje źródło drzewa.
+- **Wiersze** to poziomy ze znacznikiem i słowami legendy („potwierdzone przez człowieka”, „udokumentowane przez AI
+  z zapisu, dwóch czytelników zgodnie”, …), kolumna **Kto stoi za daną**. Wiersz „bez oznaczenia” jest słabszy
+  i ostatni. Kliknięcie wiersza pokazuje osoby tego poziomu w Tabeli ([A13.4](#A13.4)).
+- **Pod tabelą** „Razem 120 danych · 45 osób · 2 otwarte sprzeczności” i uwaga: „Poziomy i oznaczenia są takie same
+  jak przy danych w karcie osoby, na stronie osoby i w wynikach. Dana: imię, urodzenie, chrzest, zgon, pogrzeb, ślub,
+  rozwód, wydarzenie, zawód. Sprzeczność nie jest poziomem; liczy się osobno.”
+- **Żyjący:** temat pomija osoby żyjące, które wyniki chronią według **Ustawień**
+  ([S11.3](S11-protecting-living-people.md#S11.3)), i ich pary; uwaga mówi wtedy „Żyjące osoby niewliczone: 3 ·
+  Inicjały + rok urodzenia (jak w wynikach)”. Z **Pełnymi danymi** liczy wszystkich. Okno, CSV ([A13.5](#A13.5))
+  i tabela w księdze ([S7.11.1](S7-reliability-and-verification.md#S7.11.1)) dają te same liczby.
+- **Telefon:** wiersz ma tylko znacznik, wybór **Dana** jest bez liczb.
+- **Granice:** temat nie ma wyszukiwania ani sortowania. Drzewo bez danej z wartością: „Nikt w drzewie nie ma danej
+  z wartością.”
+- **Obsługa:** okno **Statystyki** → grupa **Drzewo** → **Udokumentowanie danych**; wybór **Dana** nad tabelą.
+- **Obowiązuje od:** aplikacja 3.37.0
+
+<!-- zdroj: app:e0d1cf56 src/tree-stats.ts STATS_GROUPS tree: reliability, reliabilityFactCounts, src/ui/tree-stats-ui.ts (rel: fact, sum, total, note; tools hidden; řádek do Tabulky; telefon jen pilulka) · app:464ff0e5 reliabilityScope (chránění podle Nastavení › výstupy, protectedLeft, rel.living), okno = CSV = kniha · src/reliability.ts reliabilityCounts · src/ui/fact-status.ts factMarkWords (CSV) · strings.ts treeStats.groups.tree, topics.reliability, rel.*, empty.reliability · dirigent:spec/167 §6 -->

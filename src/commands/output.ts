@@ -20,7 +20,7 @@ import { UsageError } from "../core/errors.ts";
 import { excerptSettings, planExcerpts, type ExcerptReport } from "../core/excerpt.ts";
 import { runGit, tracked } from "../core/git.ts";
 import { Settings } from "../core/config.ts";
-import { appKnowsArchive, appKnowsFamsOrder, appKnowsNoCouple, appShowsHypothesisDecider, appShowsHypothesisLinks, appShowsReadings, appShowsOmittedImages, appDecidesConflicts, appOpensLinks, appReadsTitles, appShowsCoupleEvents, appShowsEdges, appShowsSourceReads, appShowsFactStatus, appShowsStoryDrafts, appTurnsExcerpts, appReadsSurnameGroups, appReadsLines, appReadsPlaceRecords, appShowsOrigin, appShowsVerify, appConfirmsTranscripts, appReadsSourcesAgain, appShowsResearchTable, appDecidesHypotheses, appReadsSourceFields, appReadsMainCitation, appReadsNameStatus } from "../core/stromapp.ts";
+import { appDecidesClaims, appDecidesHere, appKnowsArchive, appKnowsFamsOrder, appReadsAppRecords, appReadsHouses, appReadsHouseMore, appKnowsNoCouple, appShowsHypothesisDecider, appShowsHypothesisLinks, appShowsReadings, appShowsOmittedImages, appDecidesConflicts, appOpensLinks, appReadsTitles, appShowsCoupleEvents, appShowsEdges, appShowsSourceReads, appShowsFactStatus, appShowsStoryDrafts, appTurnsExcerpts, appReadsSurnameGroups, appReadsLines, appReadsPlaceRecords, appShowsOrigin, appShowsVerify, appConfirmsTranscripts, appReadsSourcesAgain, appShowsResearchTable, appDecidesHypotheses, appReadsSourceFields, appReadsMainCitation, appReadsNameStatus } from "../core/stromapp.ts";
 import { tableMarks } from "../core/tablemarks.ts";
 import { surnamesForExport } from "../core/surnames.ts";
 import { actsAsArchive } from "../core/state.ts";
@@ -182,7 +182,12 @@ export function writeTreeGed(
   const turnsExcerpts = opts.for === "strom" && appTurnsExcerpts(new Settings(tree.env, {}), opts.stromVersion);
   const noCouple = opts.for === "strom" && appKnowsNoCouple(new Settings(tree.env, {}), opts.stromVersion);
   const marriageOrder = opts.for === "strom" && appKnowsFamsOrder(new Settings(tree.env, {}), opts.stromVersion, true);
+  // …and what the person said of the houses (spec 170), for an app that reads its _HOUSE (the lines of spec 170: one that reads them)
+  const houses = opts.for === "strom" && appReadsHouses(new Settings(tree.env, {}), opts.stromVersion, true) ? { more: appReadsHouseMore(new Settings(tree.env, {}), opts.stromVersion) } : undefined;
   const archive = opts.for === "strom" && appKnowsArchive(new Settings(tree.env, {}), opts.stromVersion);
+  // …and what only the app keeps of its tree (spec 168): the whole tree tied to the research alone — never a part, a
+  // person's family tree or a protected file; the portraits' crops with the app's files
+  const appRecords = tied && !persons && opts.for === "strom" && appReadsAppRecords(new Settings(tree.env, {}), opts.stromVersion) ? {} : undefined;
   const titles = opts.for === "strom" && appReadsTitles(new Settings(tree.env, {}), opts.stromVersion);
   // …and what each variant of a hypothesis would connect, for an app that shows it
   const hypothesisLinks = tied && opts.for === "strom" && appShowsHypothesisLinks(new Settings(tree.env, {}), opts.stromVersion);
@@ -192,6 +197,10 @@ export function writeTreeGed(
   const hypothesisPick = tied && opts.for === "strom" && appDecidesHypotheses(new Settings(tree.env, {}), opts.stromVersion) ? { agent: !actsAsArchive(tree) } : undefined;
   // …and the sides of a conflict of the user's edit, for an app that decides it
   const conflictSides = tied && opts.for === "strom" && appDecidesConflicts(new Settings(tree.env, {}), opts.stromVersion);
+  // …and a child's parents, a person removed on one side, for an app that decides them itself (spec 174 U3)
+  const decideHere = conflictSides && appDecidesHere(new Settings(tree.env, {}), opts.stromVersion);
+  // …and why, who and when each conflict was decided, for an app that decides a conflict between sources (spec 177)
+  const decideClaims = tied && opts.for === "strom" && appDecidesClaims(new Settings(tree.env, {}), opts.stromVersion) ? { agent: !actsAsArchive(tree) } : undefined;
   // …and the reading of a document each source is an entry of, for an app that opens it
   const readings = tied && opts.for === "strom" && appShowsReadings(new Settings(tree.env, {}), opts.stromVersion);
   // …and why a source has no image though the research has one, for an app that says so and asks for it
@@ -220,7 +229,7 @@ export function writeTreeGed(
   // images (excerpts.mb, counted on their own); beyond it by their name and hash alone, said — the file for any program none
   const mediaMb = set?.mb ?? new Settings(tree.env, {}).excerpts(tree.config).mb;
   const media = opts.for === "strom" && opts.images !== false ? inlineMedia(tree, shared, mediaMb * 1024 * 1024) : undefined;
-  const made = exportGedcom(tree, { for: opts.for, ...(hidden ? { hidden } : {}), ...(media ? { appMedia: media.appMedia } : {}), ...(surnameGroups ? { surnameGroups } : {}), ...(lines ? { lines } : {}), ...(placeRecords ? { placeRecords } : {}), ...(origins ? { origins } : {}), ...(verify ? { verify } : {}), ...(table ? { table } : {}), ...(sourceFields ? { sourceFields } : {}), ...(mainCitations ? { mainCitations } : {}), ...(nameStatus ? { nameStatus } : {}), stromVersion: opts.stromVersion, ...(persons ? { persons } : {}), ...(opts.person ? { main: opts.person.id, untied: true } : {}), ...(trace ? { trace } : {}), ...(images ? { excerpts: images.of } : {}), ...(clips ? { clips } : {}), ...(research ? { research } : {}), ...(edges ? { edges } : {}), ...(storyDrafts ? { storyDrafts } : {}), ...(coupleResi ? { coupleResi } : {}), ...(sourceReads ? { sourceReads } : {}), ...(confirms ? { confirms } : {}), ...(factStatus ? { factStatus } : {}), ...(archive ? { archive } : {}), ...(turnsExcerpts ? { turnsExcerpts } : {}), ...(noCouple ? { noCouple } : {}), ...(marriageOrder ? { marriageOrder } : {}), ...(titles ? { titles } : {}), ...(hypothesisLinks ? { hypothesisLinks } : {}), ...(hypothesisDecider ? { hypothesisDecider } : {}), ...(hypothesisPick ? { hypothesisPick } : {}), ...(conflictSides ? { conflictSides } : {}), ...(readings ? { readings } : {}), ...(original ? { original } : {}), ...(omitted ? { omitted: images.omitted } : {}) });
+  const made = exportGedcom(tree, { for: opts.for, ...(hidden ? { hidden } : {}), ...(media ? { appMedia: media.appMedia } : {}), ...(surnameGroups ? { surnameGroups } : {}), ...(lines ? { lines } : {}), ...(placeRecords ? { placeRecords } : {}), ...(origins ? { origins } : {}), ...(verify ? { verify } : {}), ...(table ? { table } : {}), ...(sourceFields ? { sourceFields } : {}), ...(mainCitations ? { mainCitations } : {}), ...(nameStatus ? { nameStatus } : {}), stromVersion: opts.stromVersion, ...(persons ? { persons } : {}), ...(opts.person ? { main: opts.person.id, untied: true } : {}), ...(trace ? { trace } : {}), ...(images ? { excerpts: images.of } : {}), ...(clips ? { clips } : {}), ...(research ? { research } : {}), ...(edges ? { edges } : {}), ...(storyDrafts ? { storyDrafts } : {}), ...(coupleResi ? { coupleResi } : {}), ...(sourceReads ? { sourceReads } : {}), ...(confirms ? { confirms } : {}), ...(factStatus ? { factStatus } : {}), ...(archive ? { archive } : {}), ...(turnsExcerpts ? { turnsExcerpts } : {}), ...(noCouple ? { noCouple } : {}), ...(marriageOrder ? { marriageOrder } : {}), ...(houses ? { houses } : {}), ...(appRecords ? { appRecords } : {}), ...(titles ? { titles } : {}), ...(hypothesisLinks ? { hypothesisLinks } : {}), ...(hypothesisDecider ? { hypothesisDecider } : {}), ...(hypothesisPick ? { hypothesisPick } : {}), ...(conflictSides ? { conflictSides } : {}), ...(decideHere ? { decideHere } : {}), ...(decideClaims ? { decideClaims } : {}), ...(readings ? { readings } : {}), ...(original ? { original } : {}), ...(omitted ? { omitted: images.omitted } : {}) });
   const shielded = guard ? protectGedcom(made.text, { mode: guard.mode, living: guard.living, livingLabel: labels(tree.lang)("livingPerson") }) : undefined;
   const result = shielded
     ? { ...made, text: shielded.text, stats: { ...made.stats, persons: made.stats.persons - shielded.left.persons, families: made.stats.families - shielded.left.families, events: made.stats.events - shielded.left.events, sources: made.stats.sources - shielded.left.sources } }

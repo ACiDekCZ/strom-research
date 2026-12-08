@@ -162,7 +162,21 @@ The agent never downloads by itself: not by a command, a script or its own brows
   only). App: Awaiting action.
 - **Since:** research 1.0.0 (downloading only through strom); the levels of terms and a person's pace 1.14.0;
   an image of tiles reported by `strom connector test` since 1.30.0, by `strom fetch` since 1.31.0
+- **From research 1.42.0:** an archive's limit used up for more than 15 minutes does not stop the work, and the agent
+  does not wait for it:
+  - `strom fetch` in a session where a download in the background can fetch the images waits at most 15 minutes. Then
+    it ends with code 7 and gives a ready command with `--background` when the archive gives the images within 30
+    minutes: the download in the background waits for the archive by itself and registers the images as they come;
+    meanwhile the agent does other work (images it already has, another book) or the next task. Where a download in
+    the background is not possible (the way through the person's browser, a longer wait), other work and the next
+    task;
+  - searching the catalogue (`--find`, `--list`) in an open session also waits at most 15 minutes, then code 7 and
+    other work;
+  - downloading outside a session waits in the foreground at most 30 minutes;
+  - reading images that a download in the background brings only after the limit: [R8.3.6](#R8.3.6); a run that waits
+    for such a download: [R7](R7-when-the-agent-works.md).
 
+<!-- zdroj 1.42.0: research:05728e55, 46344d8b src/core/fetching.ts BACKGROUND_OFFER_MS 15 min · src/commands/connectors.ts FETCH_WAIT_MS 30 min, limitWait (v sezení nebo kde jde pozadí: 15 min), later (exit 7, data.background s --background jen když archiv dá snímky do FETCH_WAIT_MS; jinak jiná práce a další úkol), backgroundFits · src/core/errors.ts EXIT.later 7 · assets/method/core.md (žádné čekání, jiná práce) · CHANGELOG.cs.md 1.42.0 -->
 <!-- zdroj: research:src/core/terms.ts:1-30 (úrovně), :52-59 LEVELS, WAYS · src/core/net.ts:39 DEFAULT_PACE, :45 HUMAN_PACE · assets/method/reading.md:44-49, :89-104 · assets/method/locate.md:15-21 · cs.json ui.archive.level.* · CHANGELOG.cs.md 1.14.0, 1.15.0 · research:773c475a src/commands/connectors.ts HEAVY_IMAGE = 10 · research:a7a9e196 src/commands/connectors.ts heavyFetch (jednou za běh, od 2. snímku, „this fetch goes on at that pace“, --stop B… na pozadí), src/core/fetching.ts HEAVY_IMAGE, BOOK_GUESS = 200, heavySaid (--status, brief), data heavy v --json · CHANGELOG.cs.md 1.31.0 -->
 
 <a id="R8.3"></a>
@@ -309,7 +323,15 @@ A reader writes its report as it goes, after each image, not at the end. For eac
   exactly; they are not read and do not count as fruitless.
 - **Why:** faster reading; the archive gets the same requests at the same pace.
 - **Since:** research 1.15.0
+- **From research 1.42.0:** `strom read` does not wait for images that a download in the background brings only after
+  an archive's limit of more than 15 minutes. It reads the images already here and says of the rest when they will
+  come; when none is here, it ends at once with code 7 (`read.later`) and the time when the images will come.
+  Meanwhile the agent does other work and reads the images once they arrive. `strom run` neither ends nor postpones a
+  task whose download in the background is still running: when nothing else is left, it waits for it ("⏸ waiting for
+  the fetch in the background of T0388 (B0012: 12 of 40 images here; the archive's limit until 14:30) — the task
+  comes back once it ended (Ctrl-C ends the run)") and then takes the task again, at most three times.
 
+<!-- zdroj 1.42.0: research:46344d8b src/commands/read.ts lateSaid, lateError (exit 7, read.later; jen když zde nic a nic brzy, jinak čte, co je zde) · src/core/fetching.ts (snímky po BACKGROUND_OFFER_MS) · src/commands/session.ts ownFetches, waitFetches, FETCH_RESUMES_MAX 3 · assets/lang/cs.json ui.run.fetch.wait, ui.run.fetch.until · CHANGELOG.cs.md 1.42.0 -->
 <!-- zdroj: research:src/commands/read.ts:195-196, :238-253, :411-456, :599-633 · CHANGELOG.cs.md 1.15.0 „Rychlejší čtení“ -->
 
 <a id="R8.3.7"></a>
@@ -534,6 +556,10 @@ the research's settings. The result says for each reading who read.
     offers. The default is **as the agent is set**; a change is kept for the next readings (**Default** returns the
     research's settings);
   - without a choice the research's model for scans reads (`model.vision`), never a cheaper model;
+  - a reader's thoroughness without a choice: the research's agent reads with the reasoning effort from the research's
+    settings (`model.effort`, [R12.11](R12-where-the-agent-works.md#R12.11)), otherwise by the agent's settings.
+    Another agent a person set no effort for reads with the recommended one: from research 1.42.0 **standard**
+    (`medium`), before **higher** (`high`).
   - the second reader reads blind and does not see the first reading ([R3.5](R3-verification-and-citation.md#R3.5));
   - an agent that cannot read now (sign-in expired, limit reached) is offered with the reason, and a reader with it
     cannot start. A model the installed Codex does not know ends the reading as a failure of the reader, with that
@@ -549,6 +575,7 @@ the research's settings. The result says for each reading who read.
   (the blind reader), `--readers 2`.
 - **Since:** research 1.29.0, app 3.25.0
 
+<!-- zdroj: research:ab2c7b2c src/core/readchoice.ts readerDefault (said ?? RECOMMENDED_EFFORT jen u jiného agenta než výzkumu), src/agents/effort.ts RECOMMENDED_EFFORT medium (dřív high) · app:strings.ts read.thorough (low rychlá, medium běžná, high vyšší, xhigh nejvyšší) -->
 <!-- zdroj: app:6bd8609e src/strings.ts read.c1/c1Sub/c2/c2Sub/readersWhy, refine, readerN, colProgram, colModel, colThorough, thorough.*, bySettings, changed, reset, agentWhyAuth/agentWhyLimit, downRow, readBy, readerView, whoLine, whoSame · research:c2a690ea strom help document read (--agent/--model/--effort, --blind-agent/--blind-model/--blind-effort: „default model.vision — never weaker for handwriting“) · assets/lang/cs.json read.source.same · CHANGELOG.cs.md 1.29.0 · spec 059 K1.2, K2.1, K2.2, K6.6 -->
 
 <a id="R8.8.2"></a>

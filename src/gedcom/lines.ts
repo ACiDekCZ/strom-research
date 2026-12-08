@@ -7,7 +7,7 @@
 export const MAX_LINE_BYTES = 255;
 
 /** Tags whose value may be a pointer (@X@) — everywhere else an "@" is text and is doubled. */
-const POINTER_TAGS = new Set(["FAMC", "FAMS", "HUSB", "WIFE", "CHIL", "SOUR", "REPO", "ASSO", "SUBM", "SUBN", "OBJE", "NOTE", "ALIA", "ANCI", "DESI", "_PERS", "_FAM", "_PAR", "_STROM_PLACE", "_STROM_IN", "_XREF", "_STROM_AT", "_SOUR"]);
+const POINTER_TAGS = new Set(["FAMC", "FAMS", "HUSB", "WIFE", "CHIL", "SOUR", "REPO", "ASSO", "SUBM", "SUBN", "OBJE", "NOTE", "ALIA", "ANCI", "DESI", "_PERS", "_FAM", "_PAR", "_STROM_PLACE", "_STROM_IN", "_XREF", "_STROM_AT", "_SOUR", "_SAME", "_STROM_CHILD", "_STROM_FAM", "_STROM_PARENT"]);
 
 /** GEDCOM 5.5.1 writes a literal "@" as "@@" (so "@I1@ BIRT" in a note is not a pointer). */
 export function escapeAt(tag: string, value: string): string {
@@ -83,6 +83,14 @@ export class GedWriter {
   line(level: number, tag: string, value?: string | number): void {
     const v = value === undefined || value === null ? "" : escapeAt(tag, lineValue(value));
     this.long(level, tag, v);
+  }
+
+  /**
+   * A value written literally — no "@" doubled (the Strom app's `_DATA`, read so: core/apprecords.ts) — on one line, its
+   * rest in CONC lines cut between two characters, never next to a space. It must hold no line break.
+   */
+  literal(level: number, tag: string, value: string): void {
+    this.long(level, tag, value);
   }
 
   /** An escaped value on its line, the rest of it in CONC lines at `conc` (below it; beside a CONT). */

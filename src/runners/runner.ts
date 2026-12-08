@@ -56,7 +56,7 @@ export interface RunOptions {
   agentsFile?: string;
   /** Browser tools (Claude in Chrome): on for connectors that fetch through the user's browser, off otherwise. */
   chrome?: boolean;
-  /** Claude Code's Remote Control: the session followed and steered from claude.ai or a phone (agent.remote). */
+  /** Claude Code's Remote Control: a conversation followed and steered from claude.ai or a phone (agent.remote); never working alone. */
   remote?: boolean;
   /**
    * Without the user's personal add-ons — skills, plugins, MCP servers, memory: a session nobody watches (strom run,

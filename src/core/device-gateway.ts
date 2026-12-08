@@ -31,6 +31,8 @@ import { dropDeviceUploads, dropUpload, readUpload, sweepUploads, uploadFiles, w
 import { headOf } from "./stamp.ts";
 import { isDiskFull } from "./errors.ts";
 import { phrase } from "./phrases.ts";
+import { checkOne, checkTaskId } from "./checkapp.ts";
+import { decideBulk, decideDefaults, decideOne, DECIDE_TAKES, type DecideAnswer, type DecideDefaults } from "./decide.ts";
 import { spawnRun } from "./warmwriter.ts";
 import { fromDeviceEnv } from "./deviceagent.ts";
 import { withoutAgentMarks } from "./which.ts";
@@ -83,10 +85,12 @@ export const PAIR_BODY_MAX = 4 * 1024;
 export const TUNNEL_BODY_MAX = 12 * 1024 * 1024;
 
 /** The words of a body each action of a record takes (a conflict X, a hypothesis H, a send's undo I). */
-const TAKES: Record<"X" | "H" | "I", string[]> = { X: ["take", "reasoning"], H: ["variant", "decision", "proposed", "abandon", "keepOpen"], I: ["dry"] };
+const TAKES: Record<"X" | "H" | "I", readonly string[]> = { X: DECIDE_TAKES.X, H: DECIDE_TAKES.H, I: ["dry"] };
 
 /** The most a body of a decision or an undo a device asks of the gateway may be (its JSON). */
 const ACTION_BODY_MAX = 4 * 1024;
+/** The most a body of several decisions at once may be (DECIDE_BULK_MAX of them with their reasons). */
+const BULK_BODY_MAX = 64 * 1024;
 
 /** A device's text (a reasoning, a decision, a variant): NFC, one of no control character, at most 500 — none: undefined, else null. */
 function deviceText(v: unknown): string | undefined | null {
@@ -468,7 +472,7 @@ export function localName(env: Env): string | null {
  * `<name>.local:<port>`, or null; `research`: the agent researches in this tree.
  */
 export function deviceActions(device: Pick<Device, "of">, at: { host?: string; local: string | null; research?: boolean }): string[] {
-  return ["device.rename", "device.unpair", ...(device.of ? [] : ["device.home"]), ...(at.local && at.host && at.host !== at.local ? ["device.move"] : []), "conflict.decide", "hypothesis.decide", "sync.undo", "media.put", ...(at.research ? ["agent.start"] : []), "agent.bridge"];
+  return ["device.rename", "device.unpair", ...(device.of ? [] : ["device.home"]), ...(at.local && at.host && at.host !== at.local ? ["device.move"] : []), "conflict.decide", "conflict.claims", "hypothesis.decide", "decide.bulk", "waiting.check", "sync.undo", "media.put", ...(at.research ? ["agent.start"] : []), "agent.bridge"];
 }
 
 /** The gate of the app for the devices in a test (STROM_DEVICE_APP_GATE; testHooks): never elsewhere (deviceapp.ts keeps it: its downloads go by it too). */
@@ -920,31 +924,14 @@ export function deviceGateway(env: Env, note: (text: string) => void): DeviceGat
       const code = deviceCode(env, device, "move");
       return [200, { url: `http://${local}/#move.${code.id}.${code.secret}`, expiresAt: code.expiresAt }];
     },
-    // a conflict of the person's edit decided on the device: a side taken (never left to an agent from there)
-    conflict: (a) =>
-      asPerson(a, "X", (id, body, said, decidedOn) => {
-        const take = body.take;
-        if (take !== "research" && take !== "user") return 'the body: {"take": "research" | "user", "reasoning"?: "…"}';
-        const reasoning = said(body.reasoning);
-        if (reasoning === null) return "reasoning: text of at most 500 characters";
-        return ["conflict", "resolve", id, `--take=${take}`, `--reasoning=${reasoning ?? decidedOn()}`];
-      }),
-    // a hypothesis decided on the device: a variant, none holds, as proposed, the proposal not taken — opening one again,
-    // its support, an objection, a new variant: on the computer alone
-    hypothesis: (a) =>
-      asPerson(a, "H", (id, body, said, decidedOn) => {
-        const keys = Object.keys(body);
-        const only = (k: string) => keys.length === 1 && body[k] === true;
-        if (only("proposed")) return ["hypothesis", "decide", id, "--proposed", "--from-app"];
-        if (only("keepOpen")) return ["hypothesis", "decide", id, "--keep-open", "--from-app"];
-        const decision = said(body.decision);
-        if (decision === null) return "decision: text of at most 500 characters";
-        if (body.abandon === true && keys.every((k) => k === "abandon" || k === "decision")) return ["hypothesis", "decide", id, "--abandon", `--decision=${decision ?? decidedOn()}`, "--from-app"];
-        const variant = said(body.variant);
-        if (variant === null || (variant === undefined && decision === undefined) || !keys.every((k) => k === "variant" || k === "decision"))
-          return 'the body: {"variant"?, "decision"?} | {"proposed": true} | {"abandon": true, "decision"?} | {"keepOpen": true}';
-        return ["hypothesis", "decide", id, ...(variant !== undefined ? [`--variant=${variant}`] : []), `--decision=${decision ?? decidedOn()}`, "--from-app"];
-      }),
+    // a conflict of the person's edit decided on the device: a side taken (never left to an agent from there); a
+    // hypothesis: a variant, none holds, as proposed, the proposal not taken — opening one again, its support, an
+    // objection, a new variant: on the computer alone; several at once (device/decide) — as the app here decides them
+    conflict: (a) => decideAs(a, "X"),
+    hypothesis: (a) => decideAs(a, "H"),
+    decide: (a) => decideAs(a, "bulk"),
+    // the person's answer to a check of a site on the device (spec 175 K1): as the app paired on the computer gives it
+    check: (a) => checkAs(a),
     // what a link of the app on the computer starts with the agent (spec 094 K3.15): the question before it asked here,
     // or the terminal opened on the computer — by a strom of its own in the tree's folder, the device from its pairing
     agent: (a) => agentByLink(a),
@@ -954,6 +941,71 @@ export function deviceGateway(env: Env, note: (text: string) => void): DeviceGat
         if (body.dry !== undefined && typeof body.dry !== "boolean") return 'the body: {} | {"dry": true}';
         return ["sync", "undo", id, ...(body.dry === true ? ["--dry-run"] : [])];
       }, "undo"),
+  };
+
+  /**
+   * A decision of the person's on the device (core/decide.ts, the same as the app paired on the computer decides): a
+   * conflict X, a hypothesis H by the path's record, several at once (bulk) — written by a strom of its own in the
+   * tree's folder, the device named (via). Decided meanwhile: 409 conflict.gone / hypothesis.gone as before, with how it
+   * was decided (decided: by, device, at).
+   */
+  const decideAs = (a: ActionAsk, kind: "X" | "H" | "bulk"): Promise<Answer> | Answer => {
+    let id = "";
+    if (kind !== "bulk") {
+      const [raw, ...more] = a.rest;
+      if (more.length) return [404, refusal("no such action of a device", "device.unknown-action", { action: a.rest.join("/").slice(0, 80) })];
+      const m = raw ? new RegExp(`^${kind}(\\d{1,9})$`, "i").exec(raw) : null;
+      if (!m) return [400, refusal(`the path names a record by its ID: ${kind}0001`, "device.id", { id: (raw ?? "").slice(0, 40) })];
+      id = `${kind}${m[1]!.padStart(4, "0")}`;
+    } else if (a.rest.length) return [404, refusal("no such action of a device", "device.unknown-action", { action: `decide/${a.rest.join("/")}`.slice(0, 80) })];
+    const max = kind === "bulk" ? BULK_BODY_MAX : ACTION_BODY_MAX;
+    if (a.bytes > max) return [400, refusal(`the body: JSON of at most ${max} bytes`, "device.body")];
+    if (a.bytes && a.body === undefined) return [400, refusal("the body: JSON", "device.body")];
+    const body = a.body === undefined ? {} : a.body;
+    if (!body || typeof body !== "object" || Array.isArray(body)) return [400, refusal("the body: a JSON object", "device.body")];
+    const tree = deviceTrees(env).known.find((t) => t.id === a.tree);
+    if (!tree) return [404, refusal("no such research on this computer", "tree.unknown", { tree: a.tree.slice(0, 80) })];
+    const via = clientOfDevice(env, a.device.id) ?? { id: a.device.id, name: a.device.name };
+    // the reason of a decision the device gave none, in the research's language: as the app on the computer says it, the device named (N4)
+    const defaults: DecideDefaults = decideDefaults(langOf(tree.root, env), via);
+    const run = spawnRun(tree.root, { ...forApp(env, tree.root), STROM_VIA_DEVICE: via.id, ...(via.name ? { STROM_VIA_DEVICE_NAME: via.name } : {}) }, () => {});
+    const receiver = { root: tree.root, env, note, track: () => {}, head: () => (headOf(tree.root) === "nohead" ? "" : headOf(tree.root)), safely: (_q: http.IncomingMessage, _s: http.ServerResponse, fn: () => void) => fn(), run };
+    const runner = (argv: string[], reply: (status: number, said: Record<string, unknown>) => void) => stromBy(receiver, argv, reply);
+    const open = () => Tree.open(tree.root, env);
+    // decided meanwhile: the gateway's code of it as it always was
+    const gone = (r: Record<string, unknown>): Record<string, unknown> => (r.code === "conflict.decided" ? { ...r, code: "conflict.gone" } : r.code === "hypothesis.decided" ? { ...r, code: "hypothesis.gone" } : r);
+    const done = ([status, said, headers]: DecideAnswer): Answer => {
+      if (status === 200) note(`${kind === "bulk" ? `${String(said.decided ?? 0)} decided at once` : `${id} decided`} by the device ${a.device.id}`);
+      const out = kind === "bulk" && Array.isArray(said.results) ? { ...said, results: (said.results as Record<string, unknown>[]).map(gone) } : gone(said);
+      return headers ? [status, out, headers] : [status, out];
+    };
+    const asked = kind === "bulk" ? decideBulk(open, runner, body, defaults, () => (headOf(tree.root) === "nohead" ? "" : headOf(tree.root))) : decideOne(open, runner, kind, id, body as Record<string, unknown>, defaults);
+    return asked.then(done);
+  };
+
+  /**
+   * The person's answer to a check of a site on the device (core/checkapp.ts): strom task wake T… --check by a strom of
+   * its own in the tree's folder, the device named on the answer and its operation (via).
+   */
+  const checkAs = (a: ActionAsk): Promise<Answer> | Answer => {
+    const [raw, ...more] = a.rest;
+    if (more.length) return [404, refusal("no such action of a device", "device.unknown-action", { action: `check/${a.rest.join("/")}`.slice(0, 80) })];
+    const id = checkTaskId(raw);
+    if (!id) return [400, refusal("the path names a task by its ID: T0001", "device.id", { id: (raw ?? "").slice(0, 40) })];
+    if (a.bytes > ACTION_BODY_MAX) return [400, refusal(`the body: JSON of at most ${ACTION_BODY_MAX} bytes`, "device.body")];
+    if (a.bytes && a.body === undefined) return [400, refusal("the body: JSON", "device.body")];
+    const body = a.body === undefined ? {} : a.body;
+    if (!body || typeof body !== "object" || Array.isArray(body)) return [400, refusal("the body: a JSON object", "device.body")];
+    const tree = deviceTrees(env).known.find((t) => t.id === a.tree);
+    if (!tree) return [404, refusal("no such research on this computer", "tree.unknown", { tree: a.tree.slice(0, 80) })];
+    const via = clientOfDevice(env, a.device.id) ?? { id: a.device.id, name: a.device.name };
+    const run = spawnRun(tree.root, { ...forApp(env, tree.root), STROM_VIA_DEVICE: via.id, ...(via.name ? { STROM_VIA_DEVICE_NAME: via.name } : {}) }, () => {});
+    const receiver = { root: tree.root, env, note, track: () => {}, head: () => (headOf(tree.root) === "nohead" ? "" : headOf(tree.root)), safely: (_q: http.IncomingMessage, _s: http.ServerResponse, fn: () => void) => fn(), run };
+    const runner = (argv: string[], reply: (status: number, said: Record<string, unknown>) => void) => stromBy(receiver, argv, reply);
+    return checkOne(() => Tree.open(tree.root, env), runner, id, body as Record<string, unknown>).then(([status, said, headers]) => {
+      if (status === 200) note(`${id} checked (${String((body as Record<string, unknown>).check)}) by the device ${a.device.id}`);
+      return headers ? [status, said, headers] : [status, said];
+    });
   };
 
   /**
@@ -1052,7 +1104,8 @@ export function deviceGateway(env: Env, note: (text: string) => void): DeviceGat
     const [first, ...rest] = r.p.slice("device/".length).split("/");
     const act = first ? actions[first] : undefined;
     // (an action of the record a path names takes its parts; the device's own ones none)
-    const ofRecord = first === "conflict" || first === "hypothesis" || first === "sync";
+    const ofRecord = first === "conflict" || first === "hypothesis" || first === "sync" || first === "check";
+    if (first === "decide" && r.m === "POST" && !rest.length) return actions.decide!({ ...a, rest, tree: r.tree });
     // what the gateway has of a file being sent (GET device/media/<sha>): the one action that reads
     if (first === "media" && r.m === "GET" && rest.length) return mediaKept(a.device, rest);
     if (!act || !Object.hasOwn(actions, first!) || r.m !== "POST" || (!ofRecord && rest.length) || (ofRecord && !rest.length)) return [404, refusal("no such action of a device", "device.unknown-action", { action: r.p.slice(0, 80) })];

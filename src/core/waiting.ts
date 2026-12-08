@@ -36,7 +36,7 @@ import { aboutPeople, hypothesisPeople, scopes, type Scope } from "./directions.
 import { pickableInApp } from "./hypolinks.ts";
 import { lineOf, offLineView, type BranchView } from "./offline.ts";
 import { conflictTitle, displayName } from "./people.ts";
-import { conflictsToDecide } from "./conflicts.ts";
+import { claimsForApp, conflictForApp, conflictsToDecide } from "./conflicts.ts";
 import { phrase } from "./phrases.ts";
 import { actsAsArchive } from "./state.ts";
 import { isDemo } from "./mode.ts";
@@ -176,8 +176,10 @@ export interface Waiting {
 /**
  * The options that add what only the terminal shows (the menu's What waits): the bridge never asks for them, so the
  * Strom app never shows them. Each item they add is marked `terminalOnly`; a new kind of the terminal's own goes here.
+ * (The files of a book set aside — `aside` — are no longer among them: the bridge gives them apart, /status books.aside,
+ * and the app decides them there — spec 175 K3.1. Never asked for in /status waiting: they would be there twice.)
  */
-export const TERMINAL_ONLY = ["sends", "tune", "aside", "conflicts", "milder", "hypotheses", "hypothesesOpen"] as const satisfies readonly (keyof WaitingOptions)[];
+export const TERMINAL_ONLY = ["sends", "tune", "conflicts", "milder", "hypotheses", "hypothesesOpen"] as const satisfies readonly (keyof WaitingOptions)[];
 
 /** Whether the Strom app shows a thing that waits too (its /status `waiting`): everything but the terminal's own. */
 export function inApp(w: Waiting): boolean {
@@ -219,10 +221,23 @@ export interface WaitingOptions {
   sends?: boolean;
   /** The questions about the reading of scans that are due (the terminal): the settings to ask them with. */
   tune?: Settings;
-  /** The files of the books' folders of the inbox set aside, not taken (the terminal; the app: /status books.aside). */
+  /** The files of the books' folders of the inbox set aside, not taken (the terminal; the app: /status books.aside — never here). */
   aside?: boolean;
   /** The open conflicts the person decides (the terminal; core/conflicts.ts conflictsToDecide). */
   conflicts?: boolean;
+  /**
+   * The open conflicts the person decides by side, for a Strom app that decides them itself (the bridge,
+   * APP_DECIDES_HERE; spec 174 U3): shown in the app too, each with `take`, `fact` ("value", NAME, SEX, NPFX, NSFX, FAMC,
+   * PERSON), `person` (for FAMC the child) and for PERSON `sides` {user, research}: keep|remove. One not decided by side
+   * stays the terminal's (with conflicts).
+   */
+  conflictsApp?: true;
+  /**
+   * With conflictsApp, for a Strom app that decides a conflict between sources itself (APP_DECIDES_CLAIMS, spec 177): an
+   * open one the person decides (where the terminal has it: an archive, a research waiting for its agent) shown in the
+   * app too, with `claims` (how many), `fact` and `person` — no `take`.
+   */
+  claimsApp?: true;
   /** A connector's word that an archive allows more (the terminal). */
   milder?: boolean;
   /** The hypotheses an agent proposes how to decide: the person decides each (the terminal; strom hypothesis propose). */
@@ -745,14 +760,9 @@ export function waitingFor(tree: Tree, o: WaitingOptions = {}): Waiting[] {
           actions: [],
         },
       });
-  // the open conflicts the person decides: their own edits against the research, every one where no agent works
-  if (o.conflicts)
-    for (const c of conflictsToDecide(tree))
-      out.push({
-        conflict: c,
-        terminalOnly: true,
-        item: { id: c.id, what: conflictTitle(tree, c), on: "", at: c.created, kind: "conflict", section: "decide", group: { key: "conflicts", name: phrase(lang, "wait.group.conflicts"), kind: "other" }, phase: "todo", actions: [] },
-      });
+  // the open conflicts the person decides: their own edits against the research, every one where no agent works — one
+  // decided by side shown in a Strom app that decides it (spec 174 U3: conflictsApp), with what it needs of it
+  if (o.conflicts || o.conflictsApp) out.push(...conflictItems(tree, o));
   // the hypotheses an agent proposes how to decide: only the person decides one (an archive says nothing of an agent) —
   // then, where the person decides them (hypotheses.decide person), the open ones with no proposal they did not leave
   // open: after the proposals (priority below theirs), until an agent proposes how to decide one
@@ -794,8 +804,8 @@ export function waitingFor(tree: Tree, o: WaitingOptions = {}): Waiting[] {
   if (o.aside && !actsAsArchive(tree))
     for (const a of asideFiles(tree, o.shared))
       out.push({
+        // shown by the Strom app too (its /status books.aside, POST /books/aside): not the terminal's own (spec 175 K3.1)
         aside: a,
-        terminalOnly: true,
         item: {
           id: `aside:${a.folder}/${a.file}`,
           what: ui(lang, a.kind === "same" ? "ui.waiting.aside.same" : "ui.waiting.aside.other", { file: a.name, book: a.recordset, image: a.image ?? "?", media: a.media }),
@@ -866,9 +876,31 @@ export function importWaiting(tree: Tree, id: string): Waiting | undefined {
   return ordered(importItems(tree, m[1]!.toUpperCase()))[0];
 }
 
-/** What waits in an archive for the Strom app (its /status): the sends asked about alone — the rest is none there. */
-export function archiveWaiting(tree: Tree): Waiting[] {
-  return ordered(importItems(tree));
+/**
+ * The open conflicts the person decides (core/conflicts.ts conflictsToDecide): with conflicts every one (one the app does
+ * not decide the terminal's alone), with conflictsApp those a Strom app decides, with what it needs of each.
+ */
+function conflictItems(tree: Tree, o: Pick<WaitingOptions, "conflicts" | "conflictsApp" | "claimsApp">): Unordered[] {
+  const out: Unordered[] = [];
+  for (const c of conflictsToDecide(tree)) {
+    const app = o.conflictsApp ? (conflictForApp(tree, c) ?? (o.claimsApp ? claimsForApp(tree, c) : undefined)) : undefined;
+    if (!app && !o.conflicts) continue;
+    out.push({
+      conflict: c,
+      ...(app ? {} : { terminalOnly: true as const }),
+      item: { id: c.id, what: conflictTitle(tree, c), on: "", at: c.created, kind: "conflict", section: "decide", group: { key: "conflicts", name: phrase(tree.lang, "wait.group.conflicts"), kind: "other" }, phase: "todo", actions: [], ...app },
+    });
+  }
+  return out;
+}
+
+/**
+ * What waits in an archive (a research waiting for its agent too) for the Strom app (its /status): the sends asked about
+ * and the open conflicts the person decides there, as the terminal has them (spec 177 N1) — those the app decides
+ * (conflictsApp: by side; with claimsApp a conflict between sources too); nothing of an agent, the rest is none there.
+ */
+export function archiveWaiting(tree: Tree, o: Pick<WaitingOptions, "conflictsApp" | "claimsApp"> = {}): Waiting[] {
+  return ordered([...importItems(tree), ...(o.conflictsApp ? conflictItems(tree, { conflictsApp: true, ...(o.claimsApp ? { claimsApp: true as const } : {}) }) : [])]);
 }
 
 /** The items of one place together, where its first stands. */

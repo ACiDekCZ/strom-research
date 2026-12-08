@@ -184,8 +184,9 @@ pokazuje miejsce pracy pierścieniem.
   - pierścień raz pulsuje, gdy śledzenie przejdzie na mapę. Mapa przesuwa się tylko wtedy, gdy miejsce pierwszej sesji
     jest poza widokiem, a mapa nie jest wstrzymana. Ręczne przesunięcie mapy ją wstrzymuje (**Przesuwanie mapy
     wstrzymane**) do **Powrót do agenta**;
-  - miejsce bez położenia pokazuje u góry wiersz „… – bez położenia na mapie” z **Wyszukać położenie** (przy drzewie
-    z badaniem **Odszukaj w badaniu**, [A6.5.2](A6-views.md#A6.5.2)); osoba bez miejsca „… – bez miejsca”;
+  - miejsce bez położenia pokazuje u góry wiersz „… – bez położenia na mapie” z **Otwórz w Miejscach** (do aplikacji
+    3.37.0 **Wyszukać położenie**), a na komputerze z badaniem **Ustal w badaniu** ([A6.5.2](A6-views.md#A6.5.2));
+    osoba bez miejsca „… – bez miejsca”;
   - legenda **Znaczenie wyróżnień** objaśnia pierścienie, ślad i pusty znacznik.
 - **Ślad sesji:** w Rodzinie, wachlarzu i na mapie osoby i miejsca, nad którymi się pracowało, bledną z wiekiem:
   najwyżej ostatnie 8 zmian, żadna starsza niż 60 minut. Na mapie to puste pierścienie, miejsca jednej sesji łączy
@@ -889,8 +890,10 @@ Przy badaniu, które przy zadaniach podaje rodzaj pracy, **Kolejka** w Przegląd
 **Rodzaj zadania**: chip dla każdego rodzaju, który ma zadanie w kolejce, z liczbą („Weryfikacja 12”). Rodzaj ustala
 badanie ([R2.2](R2-lines-and-queue.md#R2.2)).
 
-- **Rodzaje** w tej kolejności: **Weryfikacja**, **Metryki**, **Spis ludności**, **Materiał**, **Miejsca**, **Źródła
-  poza metrykami**, **Zapytania**, **Opowieści**, **Historia**, **Inne**.
+- **Rodzaje** w tej kolejności: **Weryfikacja**, **Polecenia**, **Metryki**, **Spis ludności**, **Materiał**,
+  **Miejsca**, **Źródła poza metrykami**, **Zapytania**, **Opowieści**, **Historia**, **Domy**, **Inne**. **Domy** są
+  od aplikacji 3.33.0 z badaniem 1.38.0, **Polecenia** (zadania z poleceniem człowieka, [S4.9](#S4.9)) od aplikacji
+  3.37.0 z badaniem 1.42.0.
 - **Granice:**
   - wybrany chip zawęża kolejkę do zadań tego rodzaju i pokazuje ×; drugie kliknięcie wybór anuluje („Pokaż wszystkie
     rodzaje zadań”). Wybrany rodzaj zostaje w rzędzie także z zerem, gdy zniknie jego ostatnie zadanie;
@@ -908,7 +911,7 @@ badanie ([R2.2](R2-lines-and-queue.md#R2.2)).
   **Weryfikacja** → **Pokaż w kolejce**. Terminal: `strom task list --kind verify` ([R2.2](R2-lines-and-queue.md#R2.2)).
 - **Obowiązuje od:** aplikacja 3.31.0, badanie 1.36.0
 
-<!-- zdroj: dirigent:spec/065-spolehlivost-a-znovu-overeni K7.4 · app:53ef9cbe src/ui/queue-kind-ui.ts (queueKindChips: jen druhy s úkolem v pevném pořadí, vybraný i s 0; queueKindRow aria-pressed, ×, taskKindClear; volba pro bridge.base) · src/research-link.ts QUEUE_KIND_FEATURE queue.kind, QUEUE_TASK_KINDS · src/research-queue-pages.ts (kind= s linií, větví a q) · src/ui/research-ui.ts queueSearchInKind, queueSearchNoneKind, queueSearchAllKinds · src/ui/verify-person-ui.ts verifyRowsHtml (pendingQueue, bez značky), showOverviewQueueKind('verify') · strings.ts live.taskKinds, taskKindLabel, taskKindClear, queueSearchFound, verify.pendingQueue · research:7116bb60 src/core/taskkind.ts, GET /queue?kind=, queueCounts.kind · CHANGELOG.cs.md 3.31.0 · sčítání: app:6edc7dc7 src/research-link.ts QUEUE_TASK_KINDS (census za records), CENSUS_FEATURE · src/research-queue-pages.ts queuePageQuery (kind=census jen s funkcí census, other + known=census) · strings.ts live.taskKinds.census · research:c7b117cd src/core/taskkind.ts (census, KINDS_065, kindMatches known) -->
+<!-- zdroj: dirigent:spec/065-spolehlivost-a-znovu-overeni K7.4 · app:53ef9cbe src/ui/queue-kind-ui.ts (queueKindChips: jen druhy s úkolem v pevném pořadí, vybraný i s 0; queueKindRow aria-pressed, ×, taskKindClear; volba pro bridge.base) · src/research-link.ts QUEUE_KIND_FEATURE queue.kind, QUEUE_TASK_KINDS · src/research-queue-pages.ts (kind= s linií, větví a q) · src/ui/research-ui.ts queueSearchInKind, queueSearchNoneKind, queueSearchAllKinds · src/ui/verify-person-ui.ts verifyRowsHtml (pendingQueue, bez značky), showOverviewQueueKind('verify') · strings.ts live.taskKinds, taskKindLabel, taskKindClear, queueSearchFound, verify.pendingQueue · research:7116bb60 src/core/taskkind.ts, GET /queue?kind=, queueCounts.kind · CHANGELOG.cs.md 3.31.0 · sčítání: app:6edc7dc7 src/research-link.ts QUEUE_TASK_KINDS (census za records), CENSUS_FEATURE · domy: app:8c0888c5 (v3.33.0) QUEUE_TASK_KINDS house, research:cc83c7f4 (1.38.0) taskkind.ts house · pokyny: app:ad159e8c…ffb56015 QUEUE_TASK_KINDS instruction za verify, strings.ts live.taskKinds.instruction, research:7520279b taskkind.ts instruction · src/research-queue-pages.ts queuePageQuery (kind=census jen s funkcí census, other + known=census) · strings.ts live.taskKinds.census · research:c7b117cd src/core/taskkind.ts (census, KINDS_065, kindMatches known) -->
 
 <a id="S4.3"></a>
 ## S4.3 Linie w aplikacji
@@ -1112,6 +1115,23 @@ w aplikacji, a co tylko w badaniu, mówi [R6.5](R6-awaiting-action.md#R6.5).
   działają tak od aplikacji 3.26.0. Hipotezy od aplikacji 3.27.0 z badaniem 1.31.0. Kilka oznaczeń na karcie od
   aplikacji 3.27.0 ([S4.4.1](#S4.4.1)).
 - **Od aplikacji 3.28.0:** w **Przeglądzie badania** sekcja ma od 10 pozycji pole wyszukiwania ([S4.4.2](#S4.4.2)).
+- **Od aplikacji 3.37.0 (badanie 1.42.0):** z badaniem, które je aplikacji wysyła, pod chipem **Decyzje** są także
+  sprzeczności ze zmian. Sparowana aplikacja rozstrzyga sprzeczności i hipotezy bezpośrednio w wierszu albo kilka
+  naraz: pola wyboru, **Zaznacz wszystkie sprzeczności** / **Zaznacz wszystkie hipotezy**, wybór dla zaznaczonych,
+  nieobowiązkowy **Powód** i **Rozstrzygnij** ([R5.6.4](R5-conflicts.md#R5.6.4)).
+- **Od aplikacji 3.37.0 (badanie 1.42.0):** bez terminala można także:
+  - sprawdzenie witryny: w otwartej pozycji **Co tam jest?** z trzema opcjami, **Notatka dla badania (opcjonalna)**
+    i **Wyślij odpowiedź** (niesparowana aplikacja **Sparuj i wyślij**), w panelu, w **Przeglądzie badania**, w jego
+    osobnym oknie i na urządzeniu; po wysłaniu pozycja znika ([R6.2.2](R6-awaiting-action.md#R6.2.2));
+  - propozycję brzmienia transkrypcji: **Zdecydować przy źródle** otwiera podgląd źródła z propozycją
+    ([R3.4.1](R3-verification-and-citation.md#R3.4.1));
+  - przy sprzeczności stoją strony („Z aplikacji: … · W badaniu: …”), przy osobie, której już nie ma w drzewie, jej
+    imię i nazwisko oraz rok urodzenia ([R5.6.1](R5-conflicts.md#R5.6.1));
+  - sprzeczność między źródłami (w Archiwum Strom i w badaniu, które czeka na swojego agenta) z twierdzeniami „… · …”
+    i „pojedynczo” zamiast pola wyboru; kliknięcie otwiera jej kartę w **Co wie badanie**
+    ([R5.6.7](R5-conflicts.md#R5.6.7)).
+
+  Tylko z badaniem, które to umie; przy starszym zostaje odnośnik do terminala.
 - **Od aplikacji 3.30.0:** w **Przeglądzie badania** sekcję można posortować od najnowszych albo najstarszych pozycji
   ([S4.4.3](#S4.4.3)).
 - **Od aplikacji 3.30.0 z badaniem 1.35.0:** pozycje można pogrupować według księgi, z kolejnością **Najwięcej zadań**
@@ -1432,6 +1452,8 @@ przez most do badania, więc obowiązują tak samo jak w terminalu.
     ponownie i to mówi. Potem **Cofnąć poprawkę (N)** („Poprawka została cofnięta.”; zadanie, które zmieniło się od
     poprawki, zostaje bez zmian);
   - Escape albo **Anuluj** zamyka podgląd bez zapisu; podczas „Zapisywanie w badaniu…” przyciski są niedostępne;
+  - od badania 1.42.0 grupa po wyborze, poprawce i cofnięciu poprawki od razu pokazuje nowy stan (wybór, liczbę zadań
+    z odwrotnym sposobem pobierania, **Cofnąć poprawkę**), nigdy stanu sprzed zapisu;
   - tylko na komputerze z badaniem: urządzenie nie ma ani przełącznika, ani poprawki.
 - **Granice:** tylko z badaniem, które wysyła księgi; nie w Archiwum Strom ani w badaniu, które czeka na agenta. Gdy
   badanie w międzyczasie przełączy się na Archiwum Strom, grupa znika. **Cała księga do pobrania** tylko z badaniem,
@@ -1441,6 +1463,7 @@ przez most do badania, więc obowiązują tak samo jak w terminalu.
   [R6.8.5](R6-awaiting-action.md#R6.8.5).
 - **Obowiązuje od:** badanie 1.35.0, aplikacja 3.30.0; **Cała księga do pobrania** badanie 1.40.0, aplikacja 3.35.0
 
+<!-- zdroj: research:90583779 src/core/livestatus.ts forget(wait) (po /books/whole a /books/fix čeká /status na nový stav), src/core/live.ts archive s fix a undoable · dirigent:spec/105 U7 -->
 <!-- zdroj: app:d3347e3f, 9e638576 src/ui/research-tree-settings-ui.ts (Celá kniha ke stažení, náhled opravy, Escape/Zrušit, razítko, Vrátit opravu), src/ui/books-setting-view.ts (segment, šipky), src/research-link.ts POST books/whole, books/fix, src/history-bridge.ts (books/whole a books/fix jen počítač), src/ui/research-overview-ui.ts (Stažení: …, Celá kniha) · strings.ts researchTree.whole.* (title, desc, yes, no, byTerms, terms, own, fixHint, fix, undo, changes, toWhole, toImages, now, after, remains, note, confirm, fixed, undone, undoChanged, changed), live.books.get, detailWhole, wholeHave · CHANGELOG.cs.md 3.35.0 „Celá kniha archivu“ -->
 <!-- zdroj: app:224a1358 src/ui/books-setting-view.ts (pole, (výchozí), Vrátit výchozí, přepínač) · src/ui/research-tree-settings-ui.ts showResearchTreeSettings group books, booksBody, překreslení mimo fokus · src/research-link.ts booksSettings, POST books (400 books.body, 409 directions.archive → skupina zmizí, 503 research.busy) · strings.ts researchTree.booksGroup, booksSum, minTasks*, sameBook*, resetDefault, booksOk, booksBusyErr, booksRetry · research:b1749433 src/core/live.ts POST /books · ZADANI_DEV_knihy-ukolu.md §4 -->
 
@@ -1988,7 +2011,18 @@ zawsze w terminalu badania, nawet gdy zaczyna się kliknięciem w aplikacji.
 - **Od aplikacji 3.28.0:** z badaniem 1.32.0 o samodzielną pracę agenta nad kolejką można poprosić z aplikacji
   ([S4.2.3](#S4.2.3)). Uruchamia ją terminal badania dopiero po potwierdzeniu
   ([R7.1.2](R7-when-the-agent-works.md#R7.1.2)); warunek i jego ustawienie zostają w terminalu.
+- **Od aplikacji 3.37.0 (badanie 1.42.0):** sprzeczności ze zmian i hipotezy rozstrzyga aplikacja sparowana
+  z badaniem bez terminala; sparowanie potwierdza człowiek kodem z okna badania ([R5.6.2](R5-conflicts.md#R5.6.2)).
+  Przywrócenie hipotezy jako otwartej zostaje w terminalu. Sprzeczność między źródłami rozstrzyga aplikacja
+  twierdzeniem albo własnym wnioskiem i powodem ([R5.6.6](R5-conflicts.md#R5.6.6)); przy starszym badaniu zostaje
+  w terminalu.
 
+- **Od aplikacji 3.37.0 (badanie 1.42.0):** bez terminala także sprawdzenie witryny
+  ([R6.2.2](R6-awaiting-action.md#R6.2.2)) i propozycja brzmienia transkrypcji przy źródle
+  ([R3.4.1](R3-verification-and-citation.md#R3.4.1)). Sparowanie można włączyć i usunąć w panelu badania
+  ([R5.6.2](R5-conflicts.md#R5.6.2)).
+
+<!-- zdroj 3.37.0: app:982ba692, e45c6855 src/research-decide.ts decideMode · research:c8e74f30 src/core/live-here.ts · dirigent:spec/174 rozhodnutí 1, 5 · spec 175: app:5d40004f, research:5d187c35 -->
 <!-- zdroj: research:v1.25.2 src/core/links.ts (hlavička: nic se nezapíše bez slova člověka v terminálu) · src/core/live.ts (hlavička mostu) · app:v3.21.2 src/research-link.ts:66 · HEAD src/research-directions-write.ts · 3.28.0: app 9cf43b22 src/ui/queue-work-dialog.ts (aplikace nic nespouští, odkaz work) · spec 052 K6.2 (cesta terminál) -->
 
 <a id="S4.7"></a>
@@ -2035,3 +2069,339 @@ drzewo zna, dochodzą do grup **Opowieści** i **Domy** z „· wraz z badaniami
 - **Obowiązuje od:** aplikacja 3.36.0, badanie 1.41.0
 
 <!-- zdroj: app:cc8fc500 src/research-find.ts (FIND_TYPES, FIND_TIMEOUT_MS 4000, FIND_FIRST_TIMEOUT_MS 15000, FIND_DEBOUNCE_MS 300, FIND_LIMIT_LIST 20, FIND_LIMIT_PANEL 50, FIND_SUBS task/search/input/lesson/session/other, sortFindReply: TREE_TYPES a TREE_LETTERS nikdy, dům stromu story/timeline do Vyprávění a Domů) · src/ui/fulltext-research-ui.ts ftResearchBase (ne isBrowse, ne isBridgelessWindow, aktivní výzkum, researchBridgeUp, findFeature; zařízení v domácí síti ne), openFtResearchHit (dům → openHouse section story/timeline, úkol čekající → Čeká na vyřízení, úkol → Fronta, ostatní open&show, soubory open&grep) · src/fulltext/fulltext-research-rows.ts FT_RES_SUB_LIMIT 3, ftResNoteHtml (researchPending, researchFailed + busy.retry) · src/person-picker.ts renderFt (dotaz jen při ftQueryReady) · strings.ts search.ft.group.inres, res.*, inclResearch, researchPending, researchFailed, openInResearch, inQueue, files, busy.retry · research:f8f65d02, b38a5073, 7f516092 src/core/live.ts GET /find (q 1…200, limit 1…50 výchozí 20, bez odvolaných, archiv bez session/lesson/task, 503 research.busy, nezapisuje se, zařízení 403) · src/core/livefind.ts (vlastní vlákno, rejstřík pro commit, jen změněné záznamy, zastavené dotazy, FIND_IDLE_MS) · src/core/find.ts FIND_NOT_IN_ARCHIVE, matchQuery opts.live · CHANGELOG.cs.md výzkumu 1.41.0 „Aplikace hledá ve výzkumu“ · dirigent:spec/165 §7, U3 -->
+
+<a id="S4.8"></a>
+## S4.8 Historia miejsc z aplikacji
+
+Okno **Historia miejsc** pokazuje, co badanie znalazło o historii regionów i miejsc drzewa, i tym zarządza: ukryć,
+usunąć, przywrócić, zaplanować wyszukiwanie i kolejność jego zadań w kolejce. Zasady badania:
+[R4.7](R4-places.md#R4.7).
+
+- **Granice:**
+  - przełącznik **Historia regionów** / **Historia miejsc**; zakładki **Regiony**, **Miejsca**, **Ukryte**,
+    **Usunięte**;
+  - wydarzenie historii to nie dane drzewa: ani ukrycie, ani usunięcie drzewa nie zmienia;
+  - działanie, którego działające badanie nie obsługuje, w oknie się nie pokazuje;
+  - pracę agenta (AI) mają tylko **Zaplanuj** i włączenie **Historii miejsc samej**; pozostałe działania idą przez most
+    i niczego nie otwierają ([S4.5.1](#S4.5.1)).
+- **Obsługa:** aplikacja: menu i legenda historii na osi czasu życia osoby → **Zarządzaj historią miejsc ›**
+  ([A6.3](A6-views.md#A6.3)); mapa historii → miejsce; **Historia: … ›** w **Kolejce** ([S4.8.3](#S4.8.3))
+- **Obowiązuje od:** aplikacja 3.17.0 (okno, zakładki, **Znajdź najpierw**, **Nie szukaj dla tego drzewa**,
+  **Przypisz region**); aplikacja 3.37.0 z badaniem 1.42.0 (szczegóły miejsca, wybór, zadania, **Wyszukiwanie**)
+
+<!-- zdroj: app:31ff572d…2f7c4345 src/ui/history-manage-ui.ts openHistoryManage (tab regions/places/hidden/deleted, site:, region), src/ui/history-card-ui.ts:563, :580, :950 manageOpen, src/ui/history-map-ui.ts:502 · strings.ts history.manage, manageOpen, switchRegions, switchPlaces, tabRegions, tabPlaces, tabHidden, tabDeleted · features history.tasks, history.plan, history.drop.keep, history.delete.bulk, history.hide.bulk, experiments.historyMode, experiments.historyPlaces.on · CHANGELOG.cs.md 3.37.0 „Správa dějin míst“ · dirigent:spec/171 K1–K8, ZADANI_DEV_sprava-dejin-2 -->
+
+<a id="S4.8.1"></a>
+### S4.8.1 Szczegóły miejsca
+
+Wiersz miejsca otwiera jego szczegóły: nagłówek (regiony, liczba osób i wydarzeń), wiersz **Historia miejsca
+i okolic:** ze stanem (**bez wyszukiwania**, **gotowe** z datą) i wydarzenia miejsca w grupach według pochodzenia.
+
+| Grupa | Co w niej jest |
+|---|---|
+| **Historia miejsca i okolic** | wydarzenia, które badanie znalazło dla miejsca i okolic do 10 km |
+| **Historia regionu …** | wydarzenia regionów, do których miejsce należy, z latami („… należy do regionu w latach 1850–1918”) i odnośnikiem **Cały region ›** |
+| **Ze źródeł badania** | lokalne znaleziska ze źródeł badania przy miejscu |
+
+- **Granice:**
+  - filtr **Pochodzenie**: **wszystkie**, **historia miejsca i okolic**, **region …**, **ze źródeł badania**;
+  - usunięcie wydarzenia regionu ze szczegółów miejsca pyta (**Usunąć wydarzenie regionu?**): wydarzenie znika przy
+    wszystkich miejscach regionu i ze wszystkich drzew na tym komputerze. Drugi wybór to **Tylko ukryj przy
+    miejscu …**;
+  - usunięte wydarzenie przywraca zakładka **Usunięte**.
+- **Obsługa:** aplikacja: okno **Historia miejsc** → **Miejsca** → wiersz miejsca
+- **Obowiązuje od:** aplikacja 3.37.0, badanie 1.42.0
+
+<!-- zdroj: app:31ff572d, 40a7bbc5, b8a79b3c src/ui/history-manage-ui.ts (site:<key>, skupiny podle původu) · strings.ts history.siteSub, siteMeta, siteOwnLine, siteStateNone, siteStateDone, groupPlace, groupRegion, groupLocal, groupRegionYears, wholeRegion, filterOrigin, originAll, originPlace, originRegion, originLocal, deleteRegionFromSiteTitle, deleteRegionFromSite, hideAtPlaceOnly · dirigent:spec/171 K1 -->
+
+<a id="S4.8.2"></a>
+### S4.8.2 Wybór wielu wydarzeń: ukryć, usunąć, przywrócić
+
+**Wybierz** w szczegółach regionu lub miejsca, w **Ukrytych** i w **Usuniętych** przełącza listę na wybór.
+
+- **Wybór:** **Wybierz wszystko (n)**, z filtrem **Wybierz wszystko, co pokazuje filtr (n)**; **Wybrano n**,
+  **Wyczyść wybór**, **Odznacz poza filtrem**; **Gotowe** kończy wybór.
+- **Ukryj:** w szczegółach regionu **Ukryj w tym drzewie**, w szczegółach miejsca **Ukryj przy miejscu …** albo
+  **Ukryj…** z wyborem **Przy miejscu …** / **W całym tym drzewie**. Ukrycie nie pyta i można je cofnąć (**Pokaż
+  ponownie wybrane**).
+- **Usuń…** pyta z liczbą (**Usunąć n wydarzeń?**): wydarzenia regionu idą z katalogu regionu i znikają ze wszystkich
+  drzew na tym komputerze; lokalne wydarzenia ze źródeł tylko w tym drzewie. Badanie nie szuka ich ponownie.
+- **Usuń wszystko z regionu…**: cały katalog regionu; historię regionu można później zaplanować ponownie.
+  **Usuń wszystko przy miejscu…**: historia miejsca i okolic oraz znaleziska ze źródeł; wydarzenia regionów zostają
+  (usunąć je można tylko przez wybranie albo ukryć przy miejscu).
+- **Przywróć:** w **Usuniętych** **Przywróć wybrane** i **Przywróć wszystko (n)**.
+- **Granice:**
+  - jedno działanie zapisuje cały wybór naraz (najwyżej 500 wydarzeń, [R4.7.4](R4-places.md#R4.7.4));
+  - gdy części nie da się usunąć, aplikacja mówi „Usunięto k z n; …”, a nieusunięte zostają wybrane;
+  - badanie nie działa: ukrycie zapisze się, gdy zacznie działać (do tego czasu tylko w tej przeglądarce); usuwać
+    można tylko przy działającym badaniu ([S4.8.7](#S4.8.7)).
+- **Obsługa:** aplikacja: **Wybierz** w szczegółach regionu i miejsca, w **Ukrytych** i **Usuniętych**
+- **Obowiązuje od:** aplikacja 3.37.0, badanie 1.42.0
+
+<!-- zdroj: app:f3244345, 57e0f549 src/ui/history-manage-ui.ts (pick, jedno volání pro výběr) · strings.ts history.pick, pickDone, pickAll, pickAllShown, picked, pickClear, pickOutsideClear, pickHideTree, pickHidePlace, pickHide, pickHideAtPlace, pickHideWholeTree, pickDelete, deleteNTitle, deleteNBody, deleteNLocal, deleteAllRegion, deleteAllPlace, deleteAllRegionBody, deleteAllPlaceBody, deleteAllPlaceKeep, deletedPartly, pickNoBridge · research:65cf0c95 (nejvýš 500) · dirigent:spec/171 K2 -->
+
+<a id="S4.8.3"></a>
+### S4.8.3 Zadania historii w oknie i w Kolejce
+
+Wiersz regionu i miejsca pokazuje zadanie historii w kolejce badania: numer (T…), rodzaj (**wyszukiwanie regionu**,
+**uzupełnianie lat**, **uzupełnianie rodzajów**, **historia miejsca i okolic**) i stan.
+
+| Stan | Tekst w wierszu |
+|---|---|
+| czeka w kolejce | **W kolejce · n. w kolejności** |
+| jako pierwsze | **W kolejce · następna sesja** |
+| odłożone | **Odłożono do …** / **Odłożono** |
+| anulowane | **Zadanie anulowane** |
+| gotowe | data z **ostatnio** |
+
+- **Granice:**
+  - kilka zadań przy jednym regionie: pierwsze w wierszu, kolejne jako „+n”; szczegóły regionu mają blok **Zadania
+    w kolejce · n**;
+  - nagłówek okna podsumowuje „W kolejce: n zadań historii · w toku: r”;
+  - kliknięcie numeru zadania (**Otwórz w Kolejce badania**) zamyka okno i otwiera **Kolejkę** z tym zadaniem;
+  - zadanie historii w **Kolejce** ma drogę z powrotem, w wierszu i w ⋯ zadania: **Historia: … ›** (region),
+    **Historia miejsca: … ›** (miejsce), **Przypisanie miejsc ›**.
+- **Obsługa:** aplikacja: okno **Historia miejsc**, **Kolejka** ([S4.2](#S4.2))
+- **Obowiązuje od:** aplikacja 3.37.0, badanie 1.42.0
+
+<!-- zdroj: app:058020c1, 520ee55b, 6c48126f src/ui/history-manage-ui.ts:333–342 (cesta zpět), :1353 openQueueSearch · strings.ts history.taskTitle, taskPos, taskNextSession, taskParked, taskParkedNoDate, taskDropped, taskLast, taskWhat, tasksTitle, queueSummary, queueBackRegion, queueBackPlace, queueBackMapping · dirigent:spec/171 K3 -->
+
+<a id="S4.8.4"></a>
+### S4.8.4 Zaplanować i działania zadania
+
+⋯ regionu lub miejsca oferuje działania według stanu jego zadania ([R4.7.2](R4-places.md#R4.7.2)).
+
+| Stan | Działania |
+|---|---|
+| bez zadania | **Zaplanuj** (AI, zadanie na zwykłym miejscu w kolejce), **Zaplanuj jako pierwsze** (AI, przy najbliższej sesji badania) |
+| czeka w kolejce | **Jako pierwsze**, **Odłóż ›** (**Na tydzień**, **Na miesiąc**, **Bez daty**, **Powód (opcjonalnie)**), **Anuluj zadanie…** |
+| jako pierwsze | **Z powrotem na zwykłe miejsce** |
+| odłożone | **Z powrotem do kolejki** |
+| trwa | tylko zdanie „Zadanie właśnie trwa: kolejności, odłożenia ani anulowania nie można już zmienić.” |
+| regionu się nie szuka | **Szukaj ponownie** |
+
+- **Granice:**
+  - region planuje się od razu: komunikat z numerem zadania i „mniej więcej za k sesji” (pozycja w kolejce bez zadań,
+    nad którymi właśnie trwa praca) oraz **Cofnij**, które zadanie od razu anuluje. Przy zadaniu, na które kolej
+    przyjdzie jako następne (także **Zaplanuj jako pierwsze** za zadaniem, które właśnie biegnie), komunikat mówi „przy
+    najbliższej sesji”. To samo dotyczy miejsca;
+  - miejsce planuje się z potwierdzeniem **Zaplanować historię miejsca … i okolic?**: okolice, szacunek (jedna sesja,
+    mniej więcej minuty, korzysta z subskrypcji agenta AI badania) i pole wyboru **Jako pierwsze**;
+  - **Anuluj zadanie…** pyta: badanie samo zadania ponownie nie założy, region można zaplanować w każdej chwili. Żeby
+    regionu nie szukać wcale, w ⋯ jest **Nie szukaj dla tego drzewa**;
+  - miejsce bez regionu: „Historię miejsca można zaplanować, gdy miejsce zostanie przypisane do regionu.”; region,
+    w którym w jego latach nikt z drzewa nie mieszkał: „… nie ma czego szukać.”; gotowe wyszukiwanie: „Wyszukiwanie
+    jest już gotowe.” (ponownie tylko z terminala, [R4.7.2](R4-places.md#R4.7.2));
+  - gdy zadanie w międzyczasie zaczęło trwać, menu się zamyka („Zadanie … w międzyczasie się rozpoczęło; menu zostało
+    zamknięte.”).
+- **Obsługa:** aplikacja: ⋯ w wierszu regionu, miejsca i zadania
+- **Obowiązuje od:** aplikacja 3.37.0, badanie 1.42.0
+
+<!-- zdroj: app:104ddd51 src/history-manage.ts planSessions(pos, atWork), tasksAtWork (status working) · strings.ts history.toastPlannedRegion, toastPlannedPlace (k 1: „při nejbližším sezení“), placesSelfNote -->
+<!-- zdroj: app:20c4be61, 2b93ed45, 2f7c4345 src/ui/history-manage-ui.ts (menu podle stavu, :1702 toastPlannedRegion s undo → setTaskState drop), src/ui/history-place-ui.ts:124–160 (planPlaceTitle, placeCost, planFirstCheck) · src/research-link.ts:4027 historyPlaceEstimate · strings.ts history.plan, planFirst, planHint, planFirstHint, taskNext, taskNextHint, taskDefault, taskPark, parkWeek, parkMonth, parkNoDate, parkReason, taskWake, taskCancel, cancelTaskBody, cancelTaskNot, taskRunning, toastPlannedRegion, undo, errUnlocated, errNobody, errTaskDone, taskChanged · ZADANI_DEV_sprava-dejin-2 (tabulka akcí podle stavu) · dirigent:spec/171 K4 -->
+
+<a id="S4.8.5"></a>
+### S4.8.5 Wyszukiwanie: Automatycznie czy Tylko zaplanowane
+
+Ramka **Wyszukiwanie** w nagłówku okna podsumowuje, jak badanie szuka historii (np. „automatycznie, czasem · regiony
+i miejsca · wszystkie 9 rodzajów”), a po otwarciu to zmienia ([R4.7.3](R4-places.md#R4.7.3)).
+
+- **Szukaj:** **Automatycznie** (badanie szuka samo, według częstotliwości) / **Tylko zaplanowane** (badanie nie szuka
+  niczego, czego tu nie zaplanowano; miejsca do regionów nadal przypisuje samo).
+- Po przełączeniu na **Tylko zaplanowane** aplikacja mówi, ile zadań historii zostaje w kolejce, z **Pokaż zadania
+  historii w kolejce**; nagłówek mówi potem „Badanie szuka tylko historii zaplanowanej tutaj.”
+- **Historia miejsc sama**, **Włącz** (AI): „Badanie samo wybiera miejsca z położeniem na mapie i największą liczbą
+  osób (najwyżej 3 w toku naraz) i szuka ich historii i okolic. Miejsca z anulowanym zadaniem samo ponownie nie
+  wybiera.” ([R4.7.3](R4-places.md#R4.7.3), [R4.7.1](R4-places.md#R4.7.1)).
+- **Granice:** ustawienia wyszukiwania można zmieniać tylko na komputerze z badaniem; zapisują się od razu do ustawień
+  tylko tego badania (`--for-tree`, [R4.7.3](R4-places.md#R4.7.3)).
+- **Obsługa:** aplikacja: okno **Historia miejsc** → **Wyszukiwanie**
+- **Obowiązuje od:** aplikacja 3.37.0, badanie 1.42.0
+
+<!-- zdroj: app:3cf4c20e, 3fe90110 src/ui/history-manage-ui.ts (searchSet) · strings.ts history.searchSet, setSumAuto, setSumPlanned, setSumBoth, setSumKinds, modeLabel, modeAuto, modePlanned, modeAutoNote, modePlannedNote, planOnlyQueued, planOnlyShow, switchPlacesSelf, placesSelfNote, switchOn, pacePlanned, managePlanned, searchSetDevice · research:84e429e7 src/core/live.ts:7572–7581 POST /experiments {historyMode}, {historyPlaces} → config set … --for-tree · dirigent:spec/171 K5 -->
+
+<a id="S4.8.6"></a>
+### S4.8.6 Historia miejsca w zakładce Miejsca i na karcie osoby
+
+Każde miejsce ma stan własnej historii: **Historia miejsca:** **bez wyszukiwania**, **w kolejce**, **jako pierwsza**,
+**trwa wyszukiwanie**, **gotowe · n**, **nic udokumentowanego**, **czeka**, **zadanie anulowane**, **po przypisaniu
+do regionu**.
+
+- **Zakładka Miejsca:** filtr **Historia miejsca:** **wszystkie**, **bez wyszukiwania (n)**, **zaplanowane (n)**,
+  **gotowe (n)**. Historii miejsca i okolic szuka się przy zaplanowanych miejscach; samodzielnie tylko z włączoną
+  **Historią miejsc samą**.
+- **Karta osoby:** wiersz **Historia miejsc osoby:** z gotowymi i zaplanowanymi miejscami osoby i ich stanem, „k z n
+  gotowe lub w kolejce” i odnośnikiem **n miejsc bez historii ›**. Otwiera on **Miejsca osoby bez historii miejsca**,
+  każde z **Zaplanuj historię miejsca…** (potwierdzenie z szacunkiem kosztu, [S4.8.4](#S4.8.4)).
+- **Obsługa:** aplikacja: okno **Historia miejsc** → **Miejsca**; karta osoby
+- **Obowiązuje od:** aplikacja 3.37.0, badanie 1.42.0
+
+<!-- zdroj: app:23636997, 93b7fd8b src/ui/history-manage-ui.ts (places filter), src/ui/history-card-ui.ts (personPlaces) · strings.ts history.placeLine, placeLineNone…placeLineUnlocated, placesHowNote, placesFilterLabel, placesFilterAll, placesFilterNone, placesFilterPlanned, placesFilterDone, personPlaces, personPlacesMissing, personPlacesShort, personPlacesMenu, planPlaceItem, planPlaceItemHint · dirigent:spec/171 K6 -->
+
+<a id="S4.8.7"></a>
+### S4.8.7 Urządzenie, archiwum, badanie niedziałające lub starsze
+
+- **Granice:**
+  - na urządzeniu można ukrywać, usuwać, przywracać i zmieniać kolejność zadań; **Zaplanuj**, **Wyszukiwanie**
+    i **Historia miejsc sama** tylko na komputerze („Planować można tylko na komputerze z badaniem.”,
+    [S5.12](S5-phone.md#S5.12));
+  - badanie jako archiwum: „Badanie jest archiwum: historii się w nim nie szuka ani nie planuje. Ukrywać i usuwać
+    można.”;
+  - badanie bez podłączonego agenta: „Planować będzie można, gdy agent zostanie podłączony.”; ukrywać i usuwać można;
+  - badanie nie działa: okno pokazuje ostatni znany stan („Stan na …”) ze znacznikiem **Badanie wyłączone · Włącz**
+    ([S1.11](S1-connecting-app-and-research.md#S1.11)) i można tylko ukrywać; ukrycie zapisze się, gdy badanie zacznie działać;
+  - starsze badanie, które nie usuwa zbiorczo: wybrane można ukryć, usuwać pojedynczo w ⋯ wydarzenia; zadania
+    i **Wyszukiwanie** się nie pokazują.
+- **Obsługa:** aplikacja: okno **Historia miejsc**
+- **Obowiązuje od:** aplikacja 3.37.0, badanie 1.42.0
+
+<!-- zdroj: app:90781add, a90ae34d src/research-link.ts:324, :381 (history-plan, history-mode, history-places-self na zařízení false), :590 hide · strings.ts history.planOnComputer, manageArchive, planWaitAgent, pickNoBridge, pickOlder, statusAsOf, manageNoBridge, manageNoBridgeNote · src/history-manage.ts:1333 · dirigent:spec/171 K7, K8, O-B -->
+
+<a id="S4.9"></a>
+## S4.9 Zadanie dla agenta
+
+Agentowi badania można z aplikacji zlecić zadanie własnymi słowami, z materiałami, których dotyczy, albo bez nich: na
+przykład „Opracować rysunek drzewa genealogicznego Horáków, osoby uzupełnić w drzewie”. Zadanie idzie w kolejce na
+przód, agent przy nim tylko uzupełnia, a po zakończeniu widać, co w drzewie zmienił; jego zmiany można cofnąć
+w całości. Zasady badania: [R11.8](R11-material-from-the-user.md#R11.8).
+
+- **Granice:**
+  - **Zadanie dla agenta…** (oznaczenie AI, bez terminala) jest tylko przy badaniu z podłączonym agentem, które umie
+    zadanie z poleceniem, na komputerze z badaniem i przy drzewie, które można edytować. Nie ma go Archiwum Strom,
+    badanie, które czeka na agenta, telefon i inne urządzenia, tryb przeglądania ani drzewo tylko do odczytu.
+    Szerokość okna nie decyduje;
+  - gdy badanie nie działa, pozycja w Materiałach jest wyszarzona („Zadanie dla agenta można zlecić, gdy badanie
+    działa.”), a w Kolejce jej nie ma;
+  - aplikacja niczego nie uruchamia: zadanie weźmie agent przy najbliższej pracy nad kolejką;
+  - ze starszym badaniem działanie się nie pokazuje.
+- **Obsługa:** aplikacja: okno **Materiały** → zaznaczenie → **Zadanie dla agenta…** (w wąskim oknie albo gdy się
+  nie mieści, w ⋯ paska zaznaczenia jako pierwsze); szczegóły materiału → **Zadanie dla agenta…**; **Przegląd
+  badania** → **Kolejka** → nagłówek → **Zadanie dla agenta…** (gdy się nie mieści, w ⋯ **Więcej działań kolejki**),
+  także przy pustej kolejce. Osobne okno Przeglądu otwiera okno zadania w oknie głównym. Terminal:
+  `strom task add "<polecenie>" --instruction` ([R11.8](R11-material-from-the-user.md#R11.8)).
+- **Obowiązuje od:** aplikacja 3.37.0, badanie 1.42.0
+
+<!-- zdroj: app:ad159e8c…ca76c362, ffb56015 src/ui/agent-task-ui.ts agentTaskGate (agent, onComputer, features task.instruction, researchDeviceAllows agent-task, ne isReadOnly; bridgeUp → on, jinak offRun), agentTaskSelWhy, src/ui/materials-window.ts (lišta výběru, ⋯), detail materiálu, research-overview-ui.ts (nadpis Fronty, headMore, queueEmpty) · strings.ts agentTask.act, offRun, headMore, queueEmpty, helpVersion · CHANGELOG.cs.md 3.37.0 „Úkol pro agenta a vypnutý výzkum na první pohled“ · research:7520279b src/core/live.ts POST /tasks, features task.instruction, task.undo · dirigent:spec/173 K1.1–K1.7 -->
+
+<a id="S4.9.1"></a>
+### S4.9.1 Okno Zadanie dla agenta
+
+Okno **Zadanie dla agenta** ma pod nagłówkiem „Zadanie ogólne” albo „N materiałów dołączonych”, pole **Polecenie dla
+agenta**, dołączone materiały i zdanie, gdzie zadanie trafi w kolejce.
+
+- **Polecenie:** obowiązkowe, najwyżej 2 000 znaków; licznik („1 736 / 2 000”) pokazuje się od 1 600 znaków. Pod polem
+  stoi: „Agent tylko uzupełnia: niczego nie nadpisuje ani nie usuwa, odmienną informację zapisuje jako alternatywę lub
+  hipotezę z cytatem. Polecenie nie zmienia uprawnień badania.”
+- **Materiały:** **Dołączone materiały · N** z podglądami; × usuwa materiał z zadania. Naraz można dołączyć najwyżej
+  100 materiałów („Naraz można dołączyć najwyżej 100 materiałów.”). Dołączyć można także materiał, którego propozycja
+  porządkowania została już przyjęta. Nie zostaje dołączony, a okno to mówi:
+  - plik, który jest tylko w drzewie („N plików jest tylko w drzewie i nie zostanie dołączonych.”);
+  - plik drzewa genealogicznego („Plik drzewa nie zostanie dołączony.”);
+  - ukryty plik („N ukrytych plików nie zostanie dołączonych.”).
+
+  Z Kolejki zadanie zleca się bez materiałów: „Materiały dołącza się w oknie Materiały: zaznaczenie › Zadanie dla
+  agenta…”. Materiał, który badanie w międzyczasie ukryło lub usunęło, badanie odrzuca; w oknie zostaje wyszarzony.
+- **Gdzie zadanie trafi:**
+  - agent pracuje: „Zadanie przyjdzie zaraz po tym, nad którym agent pracuje.”;
+  - agent nie pracuje: „Zadanie będzie pierwsze w kolejce.”;
+  - czekają wcześniej wydane polecenia: „Zadanie przyjdzie po wcześniej wydanym poleceniu, przed pozostałymi zadaniami
+    w kolejce.” (przy kilku poleceniach z ich liczbą).
+- Dalej okno mówi „To, co agent otworzy, trafia do dostawcy modelu.” i „Zużywa subskrypcję lub kredyt.”; drugiego
+  zdania nie, gdy badanie porządkuje bez pytania ([R11.5.3](R11-material-from-the-user.md#R11.5.3)).
+- **Zlecenie zadania** (także Ctrl+Enter, ⌘+Enter). Escape z napisanym poleceniem pyta „Odrzucić polecenie?”
+  („Napisane polecenie nie zostanie zachowane.”) z **Pisanie dalej** i **Odrzucenie**. Gdy badanie zadanie odrzuci,
+  okno pokazuje jego zdanie, a polecenie zostaje.
+- **Po zleceniu** powiadomienie z **W kolejce ›**:
+  - „Zadanie zlecone. Przyjdzie zaraz po bieżącym zadaniu.”;
+  - „Zadanie zlecone. Przyjdzie po wcześniej wydanych poleceniach.”;
+  - „Zadanie zlecone. Agent weźmie je przy najbliższej pracy nad kolejką.”, gdzie to możliwe, z **Praca nad
+    kolejką…** ([S4.2.3](#S4.2.3)).
+
+  Gdy zadanie się zakończy, powiadomienie mówi, co przybyło („Zadanie dla agenta gotowe: 4 osoby, 5 relacji,
+  3 dane.”), z **Zmiany zadania** ([S4.9.3](#S4.9.3)).
+- **Obsługa:** aplikacja: okno **Zadanie dla agenta**
+- **Obowiązuje od:** aplikacja 3.37.0, badanie 1.42.0
+
+<!-- zdroj: app:src/ui/agent-task-ui.ts agentTaskSplit (treeOnly, treeFile, hidden), agentTaskLeftNotes, agentTaskCountText (AGENT_TASK_COUNT_FROM 1600), agentTaskWhereText (whereAfter, whereBusy, whereIdle), agentTaskRefusalText, agentTaskRefusedIds (task.material), :287 sortAsksCost, :421 toastAfter/toastBusy/toastIdle + queueWork · src/agent-task-bridge.ts AGENT_TASK_MAX_MATERIALS 100 · src/research-link.ts TASK_INSTRUCTION_MAX 2000 · strings.ts agentTask.*, materials.agentSort.privacy, cost · research:7520279b src/core/instruction.ts (2 000 znaků, 100 materiálů, task.material) · dirigent:spec/173 K1.2–K1.4 -->
+
+<a id="S4.9.2"></a>
+### S4.9.2 Zadanie w Kolejce i w Materiałach
+
+- **Kolejka:** zadanie z poleceniem ma etykietę **Polecenie**, a w rzędzie **Rodzaj zadania** chip **Polecenia**
+  ([S4.2.4](#S4.2.4)). Drugi wiersz: liczba materiałów i „Zlecone w aplikacji …” albo „Zlecone w terminalu …”.
+  **Całe polecenie** rozwija tekst polecenia z podglądami materiałów (**Mniej** go zwija); materiał, którego nie ma
+  już w badaniu: „Materiału „…” nie ma już w badaniu.” Zadanie z przodu ma etykietę „jako następne” i ⋯ zadania jak
+  inne zadania ([S4.2.2](#S4.2.2)). Etykietę **Polecenie** ma zadanie także w **Teraz**.
+- **Zakończone zadania dla agenta (N):** pod kolejką zadania z poleceniem, które zakończyły się w ostatnich 14 dniach,
+  ze stanem i **Zmiany zadania**. Stany: czeka, trwa, gotowe, czeka na decyzję, odłożone, anulowane, nie powiodło się,
+  zmiany cofnięte.
+- **Dziennik:** sesja zadania z poleceniem ma etykietę **Polecenie** i **Zmiany zadania**.
+- **Materiały:** materiał dołączony do zadania ma na podglądzie i na liście (jako pierwszą) etykietę „Zadanie agenta:
+  czeka” (trwa, gotowe, cofnięte, odłożone, anulowane); przy kilku zadaniach ich liczbę. Szczegóły materiału mają
+  wiersz **Zadania dla agenta**: stan i czas, polecenie z **Całe polecenie**, przy czekającym zadaniu **Usunięcie
+  z kolejki**, przy zakończonym **Zmiany zadania**, przy cofniętym „Zmiany cofnięte …”.
+- **Granice:** zadania pliku i zakończone zadania aplikacja pokazuje z 14 dni; otwarte zadania zawsze.
+- **Obsługa:** aplikacja: **Przegląd badania** → **Kolejka**, **Dziennik**; okno **Materiały**. Terminal:
+  `strom task list --kind instruction`, `strom task show T…`.
+- **Obowiązuje od:** aplikacja 3.37.0, badanie 1.42.0
+
+<!-- zdroj: app:src/ui/agent-task-ui.ts (listAgentTasks days 14, showQueueTask), src/agent-task-bridge.ts:53 (GET /material tasks 14 dní), :368 listAgentTasks · src/research-link.ts QUEUE_TASK_KINDS instruction · strings.ts agentTask.kind, mats, madeApp, madeTerm, whole, less, gone, doneHead, st, showChanges, tag, tagSt, tagMore, tasksRow, dropQ, undoneAt, live.taskKinds.instruction · research:7520279b GET /tasks?days=1…90, /status queue[].instruction, GET /material tasks · dirigent:spec/173 K1.5, K1.6 -->
+
+<a id="S4.9.3"></a>
+### S4.9.3 Co zmieniło zadanie
+
+**Zmiany zadania** otwiera przegląd **Co zmieniło zadanie**: „Zadanie dla agenta · zakończone … · N zmian” i zmiany
+w grupach.
+
+- **Grupy** w tej kolejności, puste się nie pokazują: **Dodane osoby**, **Dodane relacje**, **Uzupełnione dane
+  i wydarzenia**, **Alternatywy**, **Źródła**, **Hipotezy**, **Miejsca**, **Utworzone zadania**. Osoba ma etykietę
+  **żyjąca**, dana zapisana jako wskazówka etykietę **trop**. Alternatywa pokazuje obie dane: „obecnie: … · z materiału:
+  …”. Po 10 wierszach grupy **Więcej (n) ▸**.
+- Pod przeglądem: „Zmiany są w badaniu; drzewo przejmie je przy następnej aktualizacji.” Zadanie bez zmian: „Zadanie
+  zakończyło się bez zmian w drzewie.”
+- Po cofnięciu: „Zmiany cofnięte …. Przegląd pozostaje do odczytu.”
+- **Obsługa:** aplikacja: **Zmiany zadania** w **Kolejce**, w **Zakończonych zadaniach dla agenta**, w **Dzienniku**,
+  w szczegółach materiału i w powiadomieniu o końcu zadania. Terminal: `strom task show T…`.
+- **Obowiązuje od:** aplikacja 3.37.0, badanie 1.42.0
+
+<!-- zdroj: app:src/ui/agent-task-ui.ts (přehled změn, more po 10), src/agent-task-bridge.ts GET /tasks/<T…>/changes · strings.ts agentTask.chTitle, chSub, groups, living, lead, alt, pending, none, undoneTop, more · research:7520279b, 4614407f src/core/taskchanges.ts (groups persons, families, facts, sources, hypotheses, conflicts, places, tasks; prázdné vynechány) · dirigent:spec/173 K1.6 -->
+
+<a id="S4.9.4"></a>
+### S4.9.4 Cofnięcie zmian zadania
+
+**Cofnięcie zmian zadania…** w przeglądzie zmian cofa naraz wszystko, co zadanie zrobiło. Najpierw pokazuje podgląd.
+
+- **Podgląd:** „Cofnąć zmiany zadania?”, „Cofnięte zostaną wszystkie zmiany zadania:” z liczbami i „Przed cofnięciem
+  badanie zapisze kopię zapasową.”; **Cofnięcie zmian**. Po cofnięciu powiadomienie „Zmiany zadania cofnięte.”
+- **Zmiany oparte na zadaniu:** gdy na zmianach zadania od tego czasu coś się oparło (inna sesja, człowiek, wysyłka
+  z drzewa zmieniły te same rekordy albo wymieniają to, co zadanie dodało), podgląd zamiast liczb pokazuje „Na zmianach
+  zadania oparły się kolejne”, najwyżej 5 takich zmian (co i kto: „w aplikacji”, „w terminalu”, „agent”, „wysłane
+  z drzewa”) i „i N kolejnych”, a pod nimi „Dlatego zmian nie da się teraz cofnąć. Będzie to możliwe po cofnięciu lub
+  ręcznym poprawieniu kolejnych zmian (w aplikacji Strom lub w terminalu).” **Cofnięcie zmian** jest wtedy wyłączone;
+  połowicznie nie wraca nic. Osobę, którą drzewo zna, zmiana wymienia z imienia i nazwiska tak, jak pokazuje je
+  drzewo, nie numerem badania; osoba, której drzewo nie zna, zostaje numerem.
+- **Granice:**
+  - tylko zakończone zadanie, które jeszcze nie zostało cofnięte, i tylko na komputerze z badaniem (na urządzeniu:
+    „Cofnięcie jest możliwe na komputerze z badaniem.”); gdy badanie nie działa, przycisk jest wyszarzony („Zmiany
+    zadania można cofnąć, gdy badanie działa.”);
+  - cofnięcia cofnięcia aplikacja nie oferuje; jest możliwe w terminalu `strom history back <head>`
+    ([R11.8.2](R11-material-from-the-user.md#R11.8.2));
+  - zadanie, które jeszcze się nie zaczęło, niczego nie zapisało: wystarczy usunąć je z kolejki.
+- **Obsługa:** aplikacja: **Co zmieniło zadanie** → **Cofnięcie zmian zadania…**. Terminal: `strom task undo T…`,
+  `--yes`.
+- **Obowiązuje od:** aplikacja 3.37.0, badanie 1.42.0
+
+<!-- zdroj: app:0d0ed82a src/ui/agent-task-ui.ts agentTaskBlockedWhat ([P…]/P… → jméno osoby, neznámá zůstane), 4810b3b7 strings.ts agentTask.uDepNote · 556d5036 helpVersion odebráno -->
+<!-- zdroj: app:src/ui/agent-task-ui.ts agentTaskUndoGate (task.undo), náhled GET /tasks/<T…>/undo, blocked[] po 5 (uDepMore), by.via app/terminal, byAgent, bySend · strings.ts agentTask.undo, undoOff, undoPhone, uTitle, uLead, uBackup, uGo, uDepTitle, byApp, byTerminal, byAgent, bySend, uDepMore, uDepNote, uRunErr, toastUndone · research:4614407f, 4c379ef6, 72ea02ae src/core/taskundo.ts (task.undo.blocked, running, done, state, inbox, unsaved; blocked[].what, by.via) · dirigent:spec/173 K1.7, V5 -->
+
+<a id="S4.9.5"></a>
+### S4.9.5 Zadanie dla agenta na urządzeniu
+
+Na telefonie i innym sparowanym urządzeniu zadania dla agenta można tylko czytać: etykiety przy materiałach, wiersze
+w **Kolejce**, **Zakończone zadania dla agenta** i przegląd **Co zmieniło zadanie**. Zlecić zadania ani cofnąć jego
+zmian tam nie można; most urządzeniu odmawia.
+
+- **Obsługa:** urządzenie: **Kolejka**, **Materiały**, **Zmiany zadania**
+- **Obowiązuje od:** aplikacja 3.37.0, badanie 1.42.0
+
+<!-- zdroj: app:src/ui/agent-task-ui.ts agentTaskReadOn (i na zařízení, ne viewMode), agentTaskGate (researchDeviceAllows agent-task), undoPhone · research:7520279b, 5ab372d2 (GET /tasks… zařízení, POST /tasks a /undo jen počítač, device.computer-only) · dirigent:spec/173 K1.7, spec 157 -->

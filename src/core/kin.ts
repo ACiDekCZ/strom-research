@@ -2,7 +2,7 @@
 // app opens on them), and how near anyone is to the people the research is
 // for (which entries get their image in the Strom app first).
 
-import type { Hypothesis, HypothesisVariant, Person, Research, Task } from "./model.ts";
+import { INSTRUCTION_ORIGIN, type Hypothesis, type HypothesisVariant, type Person, type Research, type Task } from "./model.ts";
 import type { Tree } from "./tree.ts";
 import { Settings } from "./config.ts";
 import { aboutPeople, hypothesisPeople, variantPeople } from "./directions.ts";
@@ -92,14 +92,14 @@ export function kinship(tree: Tree): Map<string, Kin> {
  * and hypotheses it names) is kin of the people the research is for. It waits out of the queue until the user asks
  * for it (a direction or a review of one of them makes them the research's) or a hypothesis that joins them to the
  * tree is decided and recorded. A task that tests that hypothesis names it (--about H…) or the person of the tree
- * it would join, and so is in the queue. The user's material (intake) and work at hand never wait; a tree with
+ * it would join, and so is in the queue. The user's material (intake), their instruction and work at hand never wait; a tree with
  * nobody to be for holds nothing.
  */
 export function offTree(tree: Tree): (t: Task) => boolean {
   const kin = kinship(tree);
   if (!kin.size) return () => false;
   return (t) => {
-    if (t.level === "intake" || t.state === "doing") return false;
+    if (t.level === "intake" || t.state === "doing" || t.origin === INSTRUCTION_ORIGIN) return false;
     const about = aboutPeople(tree, t.subject);
     return about.length > 0 && !about.some((p) => kin.has(p));
   };

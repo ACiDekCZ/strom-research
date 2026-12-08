@@ -304,7 +304,8 @@ test("B0374: another scan under a number taken already is set aside and asked (W
     assert.deepEqual(list.json.aside.map((a: { file: string; kind: string; image: number; media: string }) => [a.file, a.kind, a.image, a.media]), [[aside, "other", 3, kept.id]]);
     assert.deepEqual(asideFiles(Tree.open(w.cwd, w.env), shared).map((a) => a.file), [aside]);
     const asked = waitingFor(Tree.open(w.cwd, w.env), { shared, aside: true }).filter((x) => x.aside);
-    assert.deepEqual(asked.map((x) => [x.item.kind, x.item.section, x.terminalOnly]), [["aside", "decide", true]]);
+    // the app's too (its /status books.aside): not the terminal's own — the menu counts it as the app's (spec 175 K3.1)
+    assert.deepEqual(asked.map((x) => [x.item.kind, x.item.section, x.terminalOnly]), [["aside", "decide", undefined]]);
     assert.match(asked[0]!.item.what, new RegExp(`^3\\.jpg: jiný sken než snímek 3 knihy B0001 \\(${kept.id}\\)`, "u"));
     assert.equal(waitingFor(Tree.open(w.cwd, w.env), { shared }).filter((x) => x.aside).length, 0, "the app asks for none: /status books.aside");
     // a number taken already by another scan: refused, nothing done

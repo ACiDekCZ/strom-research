@@ -1727,8 +1727,10 @@ function viewSpec(opts: Record<string, unknown>): ViewSpec {
   };
   const half = opts.half as string | undefined;
   if (half && !["left", "right", "top", "bottom"].includes(half)) throw new UsageError(`invalid --half "${half}"`, { hint: "left, right, top or bottom" });
-  const rot = opts.rotate === undefined ? undefined : Number(opts.rotate);
-  if (rot !== undefined && ![90, 180, 270].includes(rot)) throw new UsageError("--rotate must be 90, 180 or 270");
+  // counter-clockwise as a negative angle (-90 = 270): what an agent types for "turn it left"
+  const given = opts.rotate === undefined ? undefined : Number(String(opts.rotate).trim());
+  const rot = given === undefined || !Number.isInteger(given) ? given : ((given % 360) + 360) % 360;
+  if (rot !== undefined && ![90, 180, 270].includes(rot)) throw new UsageError("--rotate must be 90, 180 or 270 (clockwise; -90, -180 or -270 counter-clockwise)");
   return {
     crop: opts.crop as string | undefined,
     half: half as ViewSpec["half"],
@@ -3299,7 +3301,7 @@ register(
       { name: "contrast", type: "boolean", description: "stretch faded ink (on the part shown)" },
       { name: "grey", type: "boolean", description: "greyscale" },
       { name: "grid", type: "boolean", description: "overlay a grid of tenths with labels, to point at a place" },
-      { name: "rotate", type: "string", value: "<deg>", description: "90, 180 or 270" },
+      { name: "rotate", type: "string", value: "<deg>", description: "90, 180 or 270 clockwise (-90 = 270)" },
       { name: "image", type: "string", multiple: true, value: "<n>", description: "image number(s) with a record set ID: 57, 57-60, 57..60" },
       { name: "page", type: "string", multiple: true, value: "<n>", description: "page(s) or folio(s), with a calibrated record set ID: 112, 112 113, 112-115" },
       { name: "png", type: "boolean", description: "lossless PNG instead of JPEG" },

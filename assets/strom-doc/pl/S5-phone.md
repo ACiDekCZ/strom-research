@@ -360,7 +360,33 @@ ukrywa działanie („Tylko na komputerze z badaniem.”).
   pliku badania albo zachowanie własnego, poprawka wyniku Kontroli drzewa z **Co czeka**, odłożony plik księgi, tryb
   gałęzi poza liniami, historia miejsca, czytanie dokumentu przez agenta i plik drzewa wysłany do badania
   bezpośrednio. Ze starszym badaniem nic z tego na urządzeniu się nie pokazuje.
+- **Od badania 1.42.0 (aplikacja 3.37.0):** historia miejsc z urządzenia: ukryć, usunąć i przywrócić wydarzenia, także
+  wiele naraz, oraz kolejność, odłożenie i anulowanie zadań historii w kolejce
+  ([S4.8](S4-research-from-the-app.md#S4.8)). Tylko na komputerze: **Zaplanuj**, **Wyszukiwanie** i **Historia miejsc
+  sama** („Planować można tylko na komputerze z badaniem.”, [S4.8.7](S4-research-from-the-app.md#S4.8.7)).
+  Zadania dla agenta tylko do odczytu: etykiety przy materiałach, **Kolejka**, **Zakończone zadania dla agenta** i **Co
+  zmieniło zadanie**; zlecić zadania ani cofnąć jego zmian z urządzenia nie można
+  ([S4.9.5](S4-research-from-the-app.md#S4.9.5)). Znacznik **Badanie wyłączone** mówi na urządzeniu, że badanie na
+  komputerze nie działa albo komputer nie odpowiada, i niczego nie oferuje
+  ([S1.11.2](S1-connecting-app-and-research.md#S1.11.2)). Listy osób, widoki tabeli i kadry portretów idą z urządzenia
+  także na komputer, a oznaczenia **To nie błąd** są na urządzeniu tak jak na komputerze ([S5.18](#S5.18)).
+- **Od aplikacji 3.37.0 (badanie 1.42.0):** sprzeczność i hipotezę rozstrzyga się na urządzeniu tak jak na
+  komputerze: wybór, nieobowiązkowy **Powód** i **Wyślij**, także rodzice dziecka, osoba usunięta w jednej kopii
+  i kilka pozycji naraz ([R5.6.3](R5-conflicts.md#R5.6.3), [R5.6.4](R5-conflicts.md#R5.6.4)). Bez powodu zapisuje się
+  „rozstrzygnięto na urządzeniu …”. Przywrócić hipotezę jako otwartą można tylko na komputerze z badaniem. Ekran
+  **Badanie** na telefonie nadal nie ma wyboru wartości sprzeczności ([S5.11](#S5.11)).
+- **Od aplikacji 3.37.0 (badanie 1.42.0):** sprzeczność między źródłami rozstrzyga się na urządzeniu tą samą kartą
+  co na komputerze: twierdzenie albo **Inny wniosek**, obowiązkowy **Powód**, **Wyślij**
+  ([R5.6.6](R5-conflicts.md#R5.6.6)). Tylko gdy pozwala na to bramka badania; zapis niesie nazwę urządzenia. Przy
+  starszej bramce karta mówi „Rozstrzyga się na komputerze z badaniem lub na sparowanym urządzeniu.”
+- **Od aplikacji 3.37.0 (badanie 1.42.0):** na sprawdzenie witryny można odpowiedzieć także z urządzenia, gdy
+  pozwala na to bramka badania; odpowiedź niesie nazwę urządzenia ([R6.2.2](R6-awaiting-action.md#R6.2.2)). Wiersza
+  sparowania w panelu badania ([R5.6.2](R5-conflicts.md#R5.6.2)) urządzenie nie ma: urządzenie paruje się przez
+  połączenie z urządzeniami.
 
+<!-- zdroj 3.37.0 (ověření webu): research:5d187c35 src/core/device-gateway.ts (akce check, device.actions waiting.check), src/core/checkapp.ts (device jmenované) · app:5d40004f src/research-link.ts DEVICE_ALLOWS waiting-check: waiting.check · src/ui/here-pair-ui.ts herePairRowShown (inDeviceMode → ne) · dirigent:spec/175 K1.1 -->
+<!-- zdroj 3.37.0: app:research-decide.ts decideMode device (brána dovolí), decide.bulk v device.actions (jinak po jedné) · src/ui/device-decide-ui.ts · src/ui/phone-research-ui.ts phoneComputerOnlyNote conflict (beze změny) · research:src/core/device-gateway.ts device/conflict, device/hypothesis, device/decide · src/core/phrases.ts device.decided · reopen 403 device.computer-only -->
+<!-- zdroj 1.42.0: app:9ae66a9a, 90781add src/research-link.ts:324, :381 (history-plan, history-mode, history-places-self na zařízení false), :590 hide · strings.ts history.planOnComputer, searchSetDevice · dirigent:spec/171 K7, O-B -->
 <!-- zdroj: research:fd3172b6 src/core/device-allow.ts (houses request/confirm/material/story, POST houses = houses.auto odmítnuto; queue; runs/stop {finish}) · src/core/live.ts device.houses, queue.state, run.finish · app:a85c48b3 src/research-link.ts DEVICE_ALLOWS (houses-read … house-story s device.houses, run-finish, queue-state; houses-auto, offline-tree, waiting-file, waiting-import, waiting-fix, book-aside, branch-mode, history-place, media-send, read-document false) · src/house-bridge.ts · CHANGELOG.cs.md 3.35.0 „Zařízení“ · dirigent:spec/157 K1.1–K1.4, K2.2, K2.3, K3.3 -->
 <!-- zdroj: research:1.38.0 src/core/device-allow.ts (allowlist, 403 device.computer-only) · src/core/device-gateway.ts conflict.decide, hypothesis.decide · src/core/phrases.ts device.decided · app:3.33.0 src/research-link.ts DEVICE_ALLOWS · src/ui/device-mode-ui.ts · strings.ts device.onlyComputer, device.onlyComputerAll, device.notHere · dirigent:spec/094 K3.5 -->
 
@@ -491,3 +517,33 @@ nie idzie przez internet. Każde urządzenie ma własny klucz i wszystko między
 - **Obowiązuje od:** badanie 1.38.0, aplikacja 3.33.0
 
 <!-- zdroj: research:1.38.0 src/core/phone.ts privateIPv4, virtualInterface, remoteAllowed · src/core/devices.ts (HKDF-SHA256, HMAC, ChaCha20-Poly1305, devices.json 0600) · src/core/device-gateway.ts statusForDevice, GET /device/hello, 401 device.unpaired · app:3.33.0 src/device/device-crypto.ts · strings.ts device.connState · CHANGELOG 3.33.0, 1.38.0 -->
+
+<a id="S5.18"></a>
+## S5.18 Listy, widoki, kadry portretów i znaczniki To nie błąd na urządzeniu
+
+Urządzenie dostaje drzewo od badania, a z nim także to, co wcześniej zostawało tylko w aplikacji na komputerze. Po
+otwarciu drzewa jest na urządzeniu tak jak na komputerze:
+
+- listy osób w **Więcej → Listy osób** ([A11](A11-lists-of-people.md));
+- zapisane widoki tabeli w menu **Widok** ([A6.7.7](A6-views.md#A6.7.7));
+- portret wykadrowany ze zdjęcia: **Całe zdjęcie** pokazuje oryginał, a **Edytuj kadr** zmienia kadr
+  ([A12.3](A12-portrait-and-couple-photo.md#A12.3));
+- oznaczenia **To nie błąd** przy osobach i przy domach: oznaczonych wyników Kontrola drzewa nie zgłasza
+  ([A5.7](A5-tree-check.md#A5.7)).
+
+Co zmieni się na urządzeniu (nowa lista, poprawiony kadr, usunięty widok), idzie z wysłaniem do badania, a komputer ma
+to po wczytaniu kolejnej wersji z badania.
+
+- **Pilnuje kod:**
+  - urządzenie i komputer scalają listy, widoki i kadry pojedynczo: wygrywa nowsza zmiana, usunięcie obowiązuje także
+    po drugiej stronie ([S2.2.4](S2-edits-from-the-app.md#S2.2.4));
+  - wersja drzewa, która tych zapisów nie niesie (ze starszego badania albo dla starszej aplikacji), niczego nie usuwa
+    ani na urządzeniu, ani na komputerze; urządzenie zachowuje to, co miało. Niewysłana zmiana na urządzeniu
+    przetrwa także wczytanie kolejnej wersji;
+  - kadry badanie zwraca dopiero po pierwszym wysłaniu drzewa z aplikacji, które niosło kadry;
+  - oznaczenia **To nie błąd** nie idą w pliku drzewa: urządzenie bierze je od badania oddzielnie, tak jak komputer.
+- **Granice:** tylko z badaniem, które te zapisy przechowuje, i z aplikacją, której badanie je zwraca. W przeciwnym
+  razie urządzenie ma tylko te listy, widoki i kadry, które samo utworzyło.
+- **Obowiązuje od:** aplikacja 3.37.0, badanie 1.42.0
+
+<!-- zdroj: app:0a1c0a22, c34a8e7a, 4017e647, e4562735 src/ged-lists.ts mergeAppItems (_UPD, _DEL, chybějící nic nesmaže, bez značky hlavičky dnešní keep*), src/research-link.ts carryOverMedia (_STROM_CROPS Y), APP_RECORDS_FEATURE · src/quality-dismiss.ts quality.house · e2e/app-records-real-bridge.spec.ts (zařízení 390×844: Whole photo, Crop, More → Lists of people, Table → pohled, Kontrola stromu bez nálezu, změna ze zařízení na počítač, starší tree.ged nic nesmaže) · strings.ts personPage.wholePhoto, labels.photoRecrop · research:9e415881 src/core/apprecords.ts, src/core/stromapp.ts appReadsAppRecords, 1d553cdc (_STROM_CROPS Y až po prvním odeslání) · CHANGELOG.cs.md 3.37.0 · dirigent:spec/168 K1.1, O1, O2 · prace/1207-app-168-u4 -->

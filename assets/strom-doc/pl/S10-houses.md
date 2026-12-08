@@ -16,6 +16,7 @@ jest w aplikacji w oknie **Domy** i na stronie domu, w księdze i na stronach ro
 | rozmowa o domu | **Omów z agentem** ([S10.9](#S10.9)) | `strom chat --house` |
 | opowieść o domu | ⋯ **Napisz opowieść o domu** ([S10.14](#S10.14)) | `strom house story` |
 | księga i strony | wybór **Dom**, rozdział **Domy** ([S10.10](#S10.10)) | – |
+| słowo człowieka o domu między aplikacją a badaniem | wysłanie do badania, GEDCOM ([S10.15](#S10.15)) | `strom sync`, `strom intake` |
 
 <!-- zdroj: dirigent:spec/030-historie-domu, spec/145-rozsireni-domu (T1, T2, T5, T6, T7) · app:src/houses.ts, src/ui/houses-ui.ts, src/house-page.ts · research:src/core/houses.ts, src/core/houseauto.ts, src/commands/house.ts, assets/method/house.md · CHANGELOG.cs.md aplikace 3.33.0, výzkum 1.38.0 „Historie domů“, „Výzkum domu“ -->
 
@@ -92,6 +93,9 @@ pokazywany w nawiasie („(dawniej 12)”). Zapisy sprzed potwierdzonej zmiany n
 - **Obowiązuje od:** aplikacja 3.33.0, badanie 1.38.0
 - **Od aplikacji 3.35.0:** okno **Domy** pokazuje „(dawniej …)” tylko przy numerze, który różni się od dzisiejszego.
   Numer, który badanie pisze bez ulicy („2” przy domu „Jalovcová 2”), to ten sam numer.
+- **Od aplikacji 3.37.0 i badania 1.42.0:** GEDCOM niesie także rozdzielenie, położenie, ręczne ukrycie położenia
+  i odkryte wydarzenia; badanie czyta je jako słowo człowieka, a oddzielonego domu z domem już nigdy nie połączy
+  ([S10.15](#S10.15)).
 
 <!-- zdroj: app:src/houses.ts withResearchNumbers · src/ui/houses-ui.ts merge, split (houses.splitSend jen s house.confirm) · DataManager.setHousesUserData (Zpět, záznam změn) · src/ui/house-page-ui.ts startHouseNameEdit (80 znaků) · 3.35.0: app:07f6de9e src/places.ts sameHouseNumber, src/houses.ts, src/houses-view.ts · src/ged-houses.ts keepHouses · strings.ts houses.was, merge, mergeNote, split, splitSend, farmName · research:src/core/houses.ts confirmHouse (HOUSE_CONFIRMS renumber, location, notSame), replaceHouseItem (house.confirmed) · src/commands/house.ts confirm (člověk, STROM_FOR_APP) · commit app 94ed2240 -->
 
@@ -320,6 +324,8 @@ wyniki chronią dalej ([S10.3.2](#S10.3.2)).
 - **Od aplikacji 3.35.0:** dom z ręcznie ukrytym położeniem nie przekazuje go ani w eksporcie JSON lub HTML z ochroną
   żyjących (każdy wybór ochrony poza pełnymi danymi), ani w **Wyślij rodzinie** i jego paczce zmian, także z pełnymi
   danymi. Kopia zapasowa i eksport pełnych danych dla siebie zachowują położenie.
+- **Od aplikacji 3.37.0 i badania 1.42.0:** ręczne ukrycie położenia i odkryte wydarzenia trafiają także do GEDCOM
+  i do badania; badanie je przechowuje i zwraca aplikacji, która umie je czytać ([S10.15](#S10.15)).
 
 <!-- zdroj: app:438de916 src/house-privacy.ts houseOutputFilter (do 3.33.0 před T10 location jen bez recentPeople; locationBy recent|manual; locationSure confirmed: user.location nebo research.location.confirmed), src/house-map-shot.ts (HOUSE_SHOT_TIMEOUT_MS 10 000, today = OSM dlaždice, vrstvy výzkumu jen HTML, ShotCache), src/ui/house-map-shots.ts (IndexedDB strom-map-shots, tilesAllowed: isMapTilesAcknowledged), src/book-houses.ts (figure, houseCoordsText, houseSureText), src/book-options.ts bookHouseMaps (výchozí zapnuto), src/book-memory.ts houseMaps, src/ui/book-ui.ts book-house-maps, src/types.ts HouseUserData.hideLocation (ne v ged-houses.ts) · strings.ts houses.page.map.outShown, outHidden, hideOut, showOut, sureConfirmed, sureAssumed, osmAttribution; book.dlg.houseMaps, houseMapsHint; book.houseChapterProtected; map.tilesNoticeOk · 3.35.0: app:2352da98 src/privacy.ts applyLivingPrivacy (mode !== 'full' || gift || options.shared → applyHouseLocations), applyOutputPrivacy opts.shared, src/export.ts share.shared, src/ui/share-ui.ts shared: true, src/__tests__/house-location-outputs.test.ts · dirigent:spec/145 T10 · dirigent:spec/145 T3 · prace/1127-app-145-vypraveni-poloha Výsledek · T10: app:51223455 src/house-privacy.ts houseOutputFilter (locationBy manual|output, HouseOutputChoice.location; „Not personal data“), src/settings.ts isOutputHouseLocation/setOutputHouseLocation (výchozí !== false), index.html output-house-location-setting, src/ui/book-ui.ts sw houseMaps outputHouseLocation.housesSwitch/housesSwitchHint (bookHouseMapsState shown; stránky: housesWithLocation u domů jako stránky; opts.houseMaps z book-memory, jinak isOutputHouseLocation), src/ui/gift-tree-ui.ts gift-house-location (jen dům s location a bez hideLocation, dataSwitchHint, giftRestart → Nastavení), src/gift-memory.ts houseLocations, src/ui/encryption-ui.ts setupExportHouseLocation (jen html, ne rychlý export; vždy z Nastavení), src/ui/house-page-ui.ts showHouseSaveDialog house-location · app:6ec8204e src/gift-package.ts houseShots (stránky a kniha daru, ne při houseLocations false; kniha houseMaps podle přepínače balíčku), src/ui/gift-tree-ui.ts giftHouseShots (vrstvy z houseStatus), src/book-css.ts (Otevřít jinde jen na obrazovce) · app:4c403da2 · src/house-map.ts HOUSE_SHOT_SWITCH_MAX 8, src/house-page-css.ts .hmap-sw (:has, bez skriptu) · strings.ts outputHouseLocation.*, houses.page.map.outShown, houses.hiddenSummary, book.houseChapterProtected · CHANGELOG.cs.md 3.33.0 -->
 
@@ -758,11 +764,12 @@ o nie poprosi.
 | kolejka i **Czeka na załatwienie** | zadania **Historia domu <numer>, <miejscowość>**, **Przejmij kwerendę domu <numer>**, **Szkielet miejscowości <miejscowość> dla domów**; **Strona domu ›**; pytanie domu z „Dom <numer> ›”; nowa wersja opowieści „Opowieść o domu <numer> czeka na zatwierdzenie” ([S10.14](#S10.14)) |
 | okno **Materiały** | **Połącz z…** → **Dom** dołącza plik badania do domu ([A3.5.4](A3-evidence-in-the-app.md#A3.5.4)); **Gdzie użyto** ma wiersz **Dom** z linkiem do strony domu ([A3.5.3](A3-evidence-in-the-app.md#A3.5.3)); filtr **Dom** i na stronie domu **Pokaż w Materiałach ›** ([A3.5.1](A3-evidence-in-the-app.md#A3.5.1)) |
 | opowieść osoby | w aplikacji link **Dom <numer> ›** do domu z zatwierdzoną opowieścią ([S10.14](#S10.14)); w księdze i na stronach rodu także do szkicu ([S10.14.2](#S10.14.2)) |
-| GEDCOM | zapis `_HOUSE` tylko dla domu z nazwą lub połączonego (miejscowość, numery z datą, nazwa, „ten sam dom”); rozdzielenie, położenie, ręczne ukrycie położenia i odkryte wydarzenia tylko w JSON; opowieści o domu GEDCOM nie przenosi |
+| GEDCOM | zapis `_HOUSE` tylko dla domu z nazwą lub połączonego (miejscowość, numery z datą, nazwa, „ten sam dom”); rozdzielenie, położenie, ręczne ukrycie położenia i odkryte wydarzenia tylko w JSON (od aplikacji 3.37.0 także w GEDCOM, [S10.15](#S10.15)); opowieści o domu GEDCOM nie przenosi |
 
 - **Badanie i `_HOUSE`:** `strom sync` czyta domy z GEDCOM aplikacji jako słowo człowieka: nazwę, brakujący numer
   i „ten sam dom”. Niczego nie usuwa; miejscowość, która nie jest miejscem badania, tylko zgłasza. Badanie nie zapisuje
-  `_HOUSE` do pliku.
+  `_HOUSE` do pliku; od badania 1.42.0 zapisuje go do pliku dla aplikacji i czyta także rozdzielenie, położenie,
+  ukrycie i odkryte wydarzenia ([S10.15](#S10.15)).
 - **Lista domów badania:** wiersz domu w `GET /houses` i `strom house list --json` ma w `summary` też `located`
   (badanie dało domowi położenie, także potwierdzony punkt człowieka) i `look` (wygląd domu jest znany); funkcje
   mostu `house.located` i `house.lookKnown`. Aplikacja bierze z nich „wygląd znany”
@@ -809,6 +816,13 @@ o nie poprosi.
 - **Granice:** przy szkielecie miejscowości (`--town`) tylko przejrzano, do ręcznego przejrzenia, nie wiadomo, tylko
   w czytelni, mapa, podsumowanie, obraz, nazwa terenowa; podsumowanie, obraz i nazwa terenowa tylko przy miejscowości.
 - **Obowiązuje od:** badanie 1.38.0
+- **Od badania 1.42.0:**
+  - `strom house show` przy nazwie domu mówi, kto ją nadał („nazwane przez osobę”, „nazwane przez import”), i ma
+    sekcje **Połączone przez osobę (ten sam dom)** i **Rozróżnione przez osobę (inny dom)** ([S10.15](#S10.15));
+  - `strom house add number --proposed` z numerem domu, który człowiek od tego domu oddzielił, badanie odrzuca:
+    człowiek powiedział, że to inny dom, i propozycji się już nie robi.
+
+<!-- zdroj 1.42.0: research:784474b3 src/commands/house.ts show (nameBy user|import, same, notSame), cs.json ui.house.nameBy.user, nameBy.import, same, notSame · research:8fbc7093 src/commands/house.ts add number --proposed (notSameAs, numbers[].notSame, appHouseKey → house.body) -->
 
 <!-- zdroj: research:762a82f2, 7b7548b9 src/core/houses.ts HouseRow story/look, HouseStoryState, HouseLookState, taskState (stateOf: doing → running, waiting, open → queued, parked/held → held), houseRows (příběhy jedním průchodem fronty), listRow (bez záznamu null), archiveRow (jen status) · src/core/live.ts GET /houses, BRIDGE_FEATURES house.storyState · app 56f6db78 houseStoryLookHtml (house.storyState) · research:100aee43 src/commands/house.ts house story · research:src/commands/house.ts list 152, show 181, sources 203, add 280/367, confirm 868, import 927, request 232 (hidden) · src/core/houses.ts findHouse 359 (house.unknown, house.ambiguous) · src/core/housenumberfix.ts, src/commands/fixes.ts 1106–1111, ui.fixes.house-numbers.name · cs.json ui.house.head · strom help house (přes guard) · commity 3c69f16c, bd81894a -->
 
@@ -934,3 +948,47 @@ badanie ustaliło o domu i jego miejscowości; niczego nie szuka od nowa. Tak ja
 - **Obowiązuje od:** aplikacja 3.33.0
 
 <!-- zdroj: app:3473602e src/house-privacy.ts houseStoryForOutput · app:d7f65e13 src/book-houses.ts (vyprávění před oddíly, prameny v poznámkách kapitoly) · app:3080a121 src/family-pages-html.ts setStoryHouses · research:src/core/housestory.ts houseStoryView people {id, died} · T8: app:45d99711 src/house-privacy.ts houseStoryForOutput (nová verze vedle final → final) · 1128: app:28099151 src/house-privacy.ts houseStoryForOutput (bez recent, osob bez úmrtí a skrytých položek; leaveOutLiving), houseStoryNamesLiving (personOfRef a ctx.living, osoba mimo strom ne), src/book-houses.ts (bez book-house-story-tag), src/house-page.ts storyHtml (štítek a Schválit jen c.app), shownStory (storyLiving), src/book.ts (opts.houseStoriesLiving), src/book-options.ts housesStoryWithLiving, bookHouseStoriesLiving (výchozí zapnuto), src/book-memory.ts houseStoriesLiving (kniha i PagesChoices), src/ui/book-ui.ts book-house-stories (kniha: parts.houses a chapterHouses; stránky: houses pages), readDialogHouses, src/family-pages-html.ts setStoryHouses (houseStoriesLiving) · strings.ts book.dlg.houseStoriesLiving, houseStoriesLivingHint · src/gift-package.ts (bez houseResearch) · dirigent:prace/1128-app-dum-vypraveni-ochrana Výsledek (dárek vyprávění domů nenese; osoba mimo strom bez úmrtí není žijící) · 3.33.0: app:a2df1910 src/gift-package.ts houseResearch (most, loadBookHouseResearch), houseShots s výsledky výzkumu (houseOutputFilter: user.location, jinak research.location), webPhotos a embedWeb podle Nastavení, houseStoriesLiving false · 3.35.0: app:d51df223 src/gift-package.ts (settings.photos: bez webových obrázků a výřezů; houseStoriesLiving z GiftSettings; kniha bookHouseDefaults finishedHouses), src/ui/gift-tree-ui.ts gift-house-stories (treeHasHouses, pages nebo book), pagesSettings, src/gift-memory.ts, src/__tests__/gift-houses-outputs.test.ts · CHANGELOG.cs.md 3.35.0 · dirigent:spec/145 T8 -->
+
+<a id="S10.15"></a>
+## S10.15 Domy między aplikacją a badaniem
+
+To, co człowiek powie o domu w aplikacji, jest jego słowem i trafia do badania i z powrotem: nazwa domu, numery,
+połączenie („ten sam dom”), rozdzielenie („to nie ten sam dom”), punkt na mapie, który wskazał lub potwierdził, ręczne
+ukrycie położenia w wynikach i wydarzenia odkryte dla wyników ([S10.1.2](#S10.1.2), [S10.3.4](#S10.3.4),
+[S10.3.2](#S10.3.2)).
+
+- **Aplikacja zapisuje:** GEDCOM aplikacji (własny plik i plik dla badania) ma zapis `_HOUSE` dla każdego domu,
+  o którym człowiek coś powiedział, także tylko o położeniu, ukryciu albo odkrytym wydarzeniu. Oddzielony dom zapisu
+  nie potrzebuje: wymienia go zapis domu. Plik dla innego programu, z którego drzewo przyszło, domów nie niesie.
+- **Aplikacja czyta** z pliku wszystko, co zapis niesie; plik bez nowych danych czyta się jak dotąd. Punkt bez
+  informacji, jak powstał, jest wpisany ręcznie; położenie tylko z szerokością albo tylko z długością nie jest
+  położeniem. Gdy jeden zapis dom łączy, a drugi rozdziela, wygrywa rozdzielenie. Wersja z badania bierze domy jako
+  słowo człowieka: położenie z pliku, oddzielone domy, ukrycie i odkryte wydarzenia dodaje; czego plik nie ma, nie
+  usuwa.
+- **Badanie czyta** domy aplikacji przy `strom sync` (GEDCOM i JSON aplikacji) i przy `strom intake` pliku aplikacji.
+  Zapisuje je jako słowo człowieka:
+  - wypis synchronizacji ma wiersze „{miejscowość} {dom}: to nie ten sam dom co {inny}”, „położenie na mapie
+    {punkt}”, „położenie nie pojawi się w wynikach” i „mimo to pojawi się w wynikach: {wydarzenia}”; dom, którego
+    badanie nie ma: „domu {inny} nie ma w badaniu” i „nic nie zostanie zapisane: domu nie ma w badaniu”;
+  - `strom intake` drzewa z aplikacji mówi „Domy, tak jak nazwano je w aplikacji, przejęte: {N}” i co się nie
+    zapisało („nie zapisano (takiej miejscowości lub domu nie ma w badaniu): …”). Miejscowość bez zapisu miejsca
+    w badaniu go dostaje, z nazwą, jak ją piszą dane.
+- **Dwa okna aplikacji:** `strom sync` waży to, co aplikacja mówi o domu (nazwa, numery, połączenie, rozdzielenie,
+  punkt, ukrycie, odkrycie), wobec stanu, który kopia dostała z badania, tak samo jak dane osób
+  ([S2.3](S2-edits-from-the-app.md#S2.3)). Okno, które w domu nic nie zmieniło, nie cofa tego, co człowiek zmienił
+  w innym oknie.
+- **Badanie zwraca** w pliku dla aplikacji `_HOUSE` ze słowem człowieka: nazwę, numery i połączenie aplikacji, która
+  czyta domy (od aplikacji 3.33.0); rozdzielenie, punkt, ukrycie i odkryte wydarzenia tylko aplikacji, która umie te
+  dane czytać. Starszej aplikacji ich nie wysyła. Plik badania dla innych programów domów nie niesie.
+- **Oddzielonego domu** badanie nigdy nie połączy z domem, od którego człowiek go oddzielił, i zmiany numeracji
+  między nimi już nie zaproponuje ([S10.12](#S10.12)).
+- **Brief osoby** dla agenta wypisuje domy osoby: zapis domu, co o nim powiedział człowiek (nazwa, inne numery,
+  połączenie, rozdzielenie, punkt), jak daleko jest badanie i jak dać domowi źródło (`strom house add
+  event|holder|resident … --source S…`). Słowa człowieka agent nie zmienia.
+- **Granice:** agent słowa człowieka o domu nie nadpisuje, nowa dana badania trafia obok ([S10.1.2](#S10.1.2)).
+- **Obsługa:** aplikacja: strona domu (⋯ **Połącz z innym domem…**, **To inny dom…**, **Nazwa domu…**, **Mapa** →
+  **Ukryj położenie w wynikach**, **Pokaż w wynikach**); wysłanie do badania; eksport GEDCOM. Terminal: `strom sync`,
+  `strom intake`, `strom house show`.
+- **Obowiązuje od:** aplikacja 3.37.0, badanie 1.42.0
+
+<!-- zdroj: app:50736636 src/ged-houses.ts (_NOTSAME, _LOC LATI/LONG/_HOW manual|confirmed, _HIDE_LOC Y, _REVEAL; saysSomething; oddělený dům bez záznamu; čtení: oddělení vyhraje nad spojením, _LOC bez _HOW = manual, půl polohy = žádná), src/ged-exporter.ts HOUSES (!options.backTo), src/houses.ts keepHouses (přidá, neubere) · research:8fbc7093 src/core/housesync.ts (gedHouses, jsonHouses, takeHouses, writeHouses), src/core/import.ts houses, src/commands/intake.ts ui.intake.houses, notWritten, src/core/sync.ts jsonHouses, src/core/stromapp.ts APP_READS_HOUSES 3.33.0, APP_READS_HOUSE_MORE (zatím nenastaveno), src/commands/output.ts (jen for strom), src/gedcom/export.ts (!strict), src/brief/brief.ts houseLines, src/core/model.ts House.notSameAs, hideLocation, reveal, confirmedPoint · research:bd32d508 appFrom (nenastavená brána zavřená) · research:784474b3 planHouses proti _STROM_HEAD, _SAME jako ukazatel · cs.json ui.sync.house.notSame, location, hideLocation, reveal, unknown, ui.sync.do.house.unknown · dirigent:spec/170 · app:docs/ZADANI_VYZKUM_dum-house.md -->

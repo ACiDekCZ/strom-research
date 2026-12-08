@@ -1283,10 +1283,12 @@
       "terms": "https://apertus.rlp.de/hilfe.php",
       "termsPage": "https://lav.rlp.de/geschichte-entdecken/familienforschung/personenstandsarchiv/digitalisierung",
       "termsPageSays": "Das Digitalisat ist jeweils mit dem entsprechenden Erschließungsdatensatz in APERTUS verknüpft und kann dort abgerufen und heruntergeladen werden.",
-      "quote": "Doch APERTUS bietet Ihnen noch mehr als nur Einsichtnahme: Sie können digital vorliegendes Archivgut hier nicht nur recherchieren, sondern einfach und bequem kostenlos downloaden.",
+      "quote": "Die Digitalisate dürfen in APERTUS von jedermann abgerufen werden. Es empfiehlt sich ein gemäßigtes Tempo. Die in APERTUS zur Verfügung gestellten Digitalisate dürfen auf dem eigenen Computer gespeichert und durch einen KI-Assistenten gelesen werden.",
+      "quoteFrom": "reply",
+      "replied": "2026-12-07",
       "robots": "none (404)",
-      "scope": "the civil registers and name indexes put online (registers older than 130 years), one image after another; publishing pictures of sources younger than 150 years needs the archive's approval",
-      "checked": "2026-11-04",
+      "scope": "the civil registers and name indexes put online (registers older than 130 years), one image after another at a moderate pace, as the archive's reply of 2026-12-07 asks (no number given: strom's slow default); saved on the person's computer and read by an AI assistant, as the reply allows; publishing pictures of sources younger than 150 years needs the archive's approval; APERTUS has a permanent link only for a record, never for an image: every citation of an image names the record's permalink (https://apertus.rlp.de/index.php?PLINK=1&ID=<uuid>) with the image's file name (PStA_…), as the archive's reply gives it",
+      "checked": "2026-12-07",
       "wholeBook": {
         "how": "allowed",
         "says": "Doch APERTUS bietet Ihnen noch mehr als nur Einsichtnahme: Sie können digital vorliegendes Archivgut hier nicht nur recherchieren, sondern einfach und bequem kostenlos downloaden.",
@@ -1554,9 +1556,12 @@
       "name": "Arcinsys Niedersachsen und Bremen (Niedersächsisches Landesarchiv, Staatsarchiv Bremen)",
       "level": "unknown",
       "terms": "https://www.arcinsys.niedersachsen.de/arcinsys/information.action",
+      "quote": "Digitalisate von Archivgut des Niedersächsischen Landesarchivs, die im Archivinformationssystem Arcinsys recherchierbar sind, stehen in der Regel unter der Lizenz Public Domain Mark 1.0. Sie sind frei von urheberrechtlichen Einschränkungen, dürfen kostenlos heruntergeladen, weiterverwendet und weitergegeben werden. Bei der Weiterverwertung sind die Archivsignaturen bzw. bei Weiterverwertung im Internet die Links anzugeben.",
+      "quoteFrom": "reply",
+      "replied": "2026-12-01",
       "robots": "Sitemap only (nothing closed; arcinsys.niedersachsen.de redirects to www.)",
-      "scope": "finding aids of Lower Saxony's and Bremen's archives and part of their digitised records (Bremen's civil registers 1811–1875 and from 1874/76, pedigree tables, passport registers): one record and one image at a time; no terms of use of its images found",
-      "checked": "2026-11-04"
+      "scope": "finding aids of Lower Saxony's and Bremen's archives and part of their digitised records (Bremen's civil registers 1811–1875 and from 1874/76, pedigree tables, passport registers): one record and one image at a time, at strom's slow default (the reply of the Niedersächsisches Landesarchiv of 2026-12-01 names no pace and does not speak of automated opening); its catalogue is CC0 1.0, its images as a rule Public Domain Mark 1.0 — downloaded, used and passed on freely; a licence shown at an image (copyright or other rights) comes first; every citation names the call number (Archivsignatur), on the internet the link of \"Verlinken\" at the record's description (for registered users of Arcinsys); the reply covers the Niedersächsisches Landesarchiv only — not the images of the Staatsarchiv Bremen in the same Arcinsys (their licence is shown at each image)",
+      "checked": "2026-12-01"
     },
     {
       "host": "arcinsys.schleswig-holstein.de",

@@ -8,7 +8,8 @@ dem Scan des Eintrags vergleicht und sie bestätigt (**Anhand des Scans bestäti
 einen Agenten gibt höchstens **Belegt**; die Bestätigung durch einen Menschen ist stärker, und der Agent ändert sie nie.
 Beschrieben werden die Strom-App 3.26.0 und die Forschung 1.30.0; Änderungen aus einer neueren Version tragen deren
 Nummer. Was nur mit der Brücke der Forschung geht und was auch ohne sie, fasst [S7.9](#S7.9) zusammen. Den Namen
-einer Person als Angabe beschreibt [S7.10](#S7.10).
+einer Person als Angabe beschreibt [S7.10](#S7.10). Die Marken auf der Personenseite, im Buch, auf den Familienseiten,
+im gespeicherten HTML und im Geschenk beschreibt [S7.11](#S7.11).
 
 <!-- zdroj: dirigent:spec/065-spolehlivost-a-znovu-overeni/spec.md · app:7b0471f8 CHANGELOG.cs.md 3.26.0 (Ověřit údaje, Jedna značka na kartičce) · research:6c6e7c3b CHANGELOG.cs.md 1.30.0 (ověření podle originálů) -->
 
@@ -51,7 +52,14 @@ Häkchen, Punkte und Rahmen, nie nur durch die Farbe.
 - **Bedienung:** Personenkarte → Marke bei der Angabe; Hilfe **Was die Marken bedeuten**. **Einstellungen →
   Personenkarte → Verlässlichkeit bei Angaben in der Personenkarte** (standardmäßig ein).
 - **Gilt seit:** App 3.26.0, Forschung 1.30.0
+- **Ab App 3.37.0:** ein Stammbaum, der die Herkunft seiner Angaben nicht kennt (ein Stammbaum ohne Forschung, die
+  die Herkunft überträgt, und ohne geladene Datei eines anderen Programms) und mindestens eine Quelle hat, zeigt bei
+  einer Angabe ohne Stufe eine Marke: **Mit Quellen belegt** (●●, „Durch Quellen belegt: die Angabe zitiert eine
+  Quelle“), wenn die Angabe eine Quelle des Stammbaums zitiert, sonst **Ohne Quelle**. Ein Stammbaum, der die
+  Herkunft kennt, lässt eine Angabe ohne Stufe ohne Marke. Dieselben Marken haben die Personenseite und die Ausgaben
+  ([S7.11](#S7.11)); eine geschützte lebende Person keine ([S7.11.2](#S7.11.2)).
 
+<!-- zdroj 3.37.0: app:5c3df607 src/reliability.ts outputFactMark (krok, jinak cited/none jen při treeHasSources a !treeKnowsOrigin), factIsCited, treeKnowsOrigin (originFeature nebo imports) · src/ui/fact-status.ts reliabilityLabel (cited = card.evTitle.full), glyphsHtml (cited dvě tečky) · strings.ts reliability.titleCited, none · dirigent:spec/167 §1 -->
 <!-- zdroj: app:7b0471f8 src/reliability.ts (RELIABILITY_ORDER, reliabilityStep: readers ≥ 2 → dvě tečky; noSource se z aplikace nekrmí, verifyLocalEvidence dává jen confirmedByHuman) · src/verify.ts factVerifyReaders (_STROM_CHECKED proven, readers) · src/ui/fact-status.ts titleProven2/titleProven1 · src/ui/status-tip.ts readersAgree · 3.27.0: app:dde0151a src/ui/status-tip.ts factSourcesModel, sourceSub(quality citace) · src/settings.ts display.reliabilityCard (ON) · index.html settings-group-card · strings.ts reliability.*, verify.reasonHead, verify.confirmedAt · app:669c08f0 src/reliability.ts userTreeOrigin (_STROM_ORIGIN tree → import, nikdy human), treeOriginWords, reliabilityOptionsOf (původ z dat stromu, ne z mostu) · research:94d75934 src/core/model.ts ValueOrigin.tree, src/core/import.ts (soubor aplikace Strom → user + tree) -->
 
 <a id="S7.2"></a>
@@ -479,3 +487,111 @@ die Forschung ([R10.5.2](R10-people-and-hypotheses.md#R10.5.2)).
 - **Gilt seit:** App 3.31.0, Forschung 1.36.0
 
 <!-- zdroj: app:58e76958 src/ged-parser.ts (_STROM_STATUS, _STROM_EID P….N, _STROM_CONFIRMED pod NAME), src/reliability.ts factStatusOf (name → nameStatus), src/ui/person-reliability-ui.ts:126-145 (marriedNameStatus inert, fact name:married; jméno u input-firstname a lastname-label, fromParts GIVN/SURN), src/ui/fact-status.ts:200-203 personMarksLayout originHistory · app:bb1c6f0a src/verify-ui-model.ts verifyFactKind NAME, factOffer (nameOk: features name-status, nebo offline s eid; jinak ve stromu výzkumu nic), PERSON_VERIFY_KINDS NAME, verifyTogetherKind (NAME ↔ BIRT/BAPM/CHR), src/verify.ts NAME_STATUS_FEATURE, researchNameRef · strings.ts verify.kinds.NAME, verify.together · app:837ca7a4 src/ui/verify-person-ui.ts:293-310 verifyCardTipActions nameAtPerson, src/renderer.ts refreshCardStatus, src/data.ts (married name přepsaný → bez stavu) · CHANGELOG.cs.md 3.31.0 „Stav jména“ · research:8b92b3ae features name-status, POST /facts/confirm a /verify s P….N · research:0bbd1d22 src/core/stromapp.ts APP_READS_NAME_STATUS · dirigent:spec/066 K6.3, K6.5 · app:docs/ZADANI_VYZKUM_stav-jmena.md Odpověď aplikace -->
+
+<a id="S7.11"></a>
+## S7.11 Verlässlichkeitsmarken in Ausgaben
+
+Dieselbe Marke wie in der Personenkarte ([S7.1](#S7.1)) hat eine Angabe auf der Personenseite, im Familienbuch, auf
+den Familienseiten, im gespeicherten HTML und im Geschenk. Die Marke sagt, wer hinter dem Wert steht. Die Regel ist für
+alle Orte eine: die Stufe der Angabe; in einem Stammbaum, der die Herkunft der Angaben nicht kennt und Quellen hat,
+**Mit Quellen belegt** oder **Ohne Quelle**; sonst keine Marke.
+
+- **Die Legende** **Was die Marken bedeuten** („Die Marke bei einer Angabe sagt, wer hinter dem Wert steht.“) zeigt
+  nur die Marken, die die Ausgabe hat:
+
+  | Marke | In der Legende |
+  |---|---|
+  | **Bestätigt** (✓) | von einem Menschen bestätigt |
+  | **Belegt** (●●) | von KI aus einem Eintrag belegt, zwei Leser übereinstimmend |
+  | **Belegt** (●○) | von KI aus einem Eintrag belegt, ein Leser |
+  | **Wahrscheinlich**, **Möglich**, **Hinweis** | von der Forschung noch nicht belegt (eine Zeile) |
+  | **Aus dem Stammbaum** (○○) | aus dem Stammbaum, ungeprüft |
+  | **Ohne Quelle** | ohne Quelle |
+  | **Mit Quellen belegt** (●●) | durch Quellen belegt |
+
+  Eine Ausgabe mit einem offenen Widerspruch hat dazu die Zeile „Widerspruch: die Quellen stimmen nicht überein; der
+  andere Wert und seine Quelle stehen bei der Angabe.“
+- **Wo die Marke steht:**
+  - **Personenseite** (Fenster und gespeicherte Datei): bei Name, Geburt, Tod, Heirat und den Ereignissen des
+    Lebenslaufs, am Wert; die Zeile zur Herkunft der Person und die Legende. Im Fenster der App ist die Marke eine
+    Schaltfläche mit Popup (im Ansichtsmodus ohne Aktionen), in der Ausgabe Text mit dem ganzen Satz in der
+    Beschriftung. Das Fenster folgt **Einstellungen → Personenkarte → Verlässlichkeit bei Angaben in der
+    Personenkarte**. Der Abschnitt **Für Forschende** hat die Gruppe **Belege der Angaben** („Durch Quellen belegt: 12
+    von 20 Angaben“), gezählt wie in den Ausgaben;
+  - **Familienbuch:** bei den Namen, bei jeder Zeile einer Angabe und bei der Heirat; das Blatt **So liest man dieses
+    Buch** ([S7.11.1](#S7.11.1));
+  - **Familienseiten:** auf den Personenseiten; die Legende in der Einleitung, die Fußzeile jeder Personenseite
+    verweist auf sie;
+  - **gespeichertes HTML** (**App mit den Daten**): die Datei trägt die Marken mit sich und zeigt sie nach sich selbst,
+    nicht nach den Einstellungen dessen, der sie öffnet ([A7.7](A7-book-pages-and-export.md#A7.7));
+  - **Geschenk:** App, Seiten und Buch des Pakets; **Hier beginnen** hat einen Abschnitt mit der Legende
+    ([A7.9.4](A7-book-pages-and-export.md#A7.9.4)).
+- **Den Schalter Verlässlichkeit der Angaben** hat jede Ausgabe:
+
+  | Ausgabe | Wo | Womit sie beginnt |
+  |---|---|---|
+  | Personenseite speichern | Zeile **Verlässlichkeit der Angaben** | zuletzt für diesen Stammbaum, sonst aus den Einstellungen |
+  | Familienbuch | Zeile **Verlässlichkeit, Notizen und Forschungsdaten** | **Für die Familie** aus den Einstellungen, **Für Forschende** an; wird für den Stammbaum gemerkt |
+  | Familienseiten und Seiten des Stammbaums | **Personenseiten** → **Verlässlichkeit der Angaben** | zuletzt, sonst aus den Einstellungen |
+  | **Export… › App mit den Daten (HTML)** | **Verlässlichkeit der Angaben** nach **Quellen & Zitate** (nur HTML, nicht das schnelle Speichern) | immer aus den Einstellungen |
+  | **Stammbaum verschenken** | Schritt **Inhalt des Pakets**, gilt für das ganze Paket | zuletzt für diese beschenkte Person, sonst aus den Einstellungen; ein Stapel hat einen Wert |
+
+- **Einstellungen:** **Einstellungen → Daten und Datenschutz → Verlässlichkeit der Angaben in Ausgaben**
+  (standardmäßig ein): „Buch, Familienseiten, gespeichertes HTML und Geschenk zeigen bei den Angaben, wer
+  dahintersteht. In jeder Ausgabe abschaltbar.“ Die Wahl in einer Ausgabe ändert die Einstellungen nicht.
+- **Aus:** die Ausgabe hat weder Marken noch Legende. Das gespeicherte HTML und die App im Geschenk schreiben dann
+  keine Status, Herkunft, Bestätigungen, Prüfungen und Importe der Angaben in die Datei; Werte und Zitate bleiben.
+- **Grenzen:** Poster, GEDCOM, das Kärtchen im Baum, der **Stammbaum-Überblick** und der Fächer ändern sich nicht.
+  Das Kärtchen steuert **Belege und Verlässlichkeit** ([S7.2](#S7.2)).
+- **Bedienung:** App: **Einstellungen → Daten und Datenschutz → Verlässlichkeit der Angaben in Ausgaben**; der
+  Schalter **Verlässlichkeit der Angaben** in der Ausgabe; **Einstellungen → Personenkarte → Verlässlichkeit bei
+  Angaben in der Personenkarte** für das Fenster der Personenseite.
+- **Gilt seit:** App 3.37.0
+
+<!-- zdroj: app:5c3df607 src/reliability.ts outputFactMark, personFactMarks, partnershipFactMarks · src/ui/fact-status.ts factMarkHtml (okno: button se status tip, out: span s title), outputLegendHtml (jen přítomné klíče, probable/possible/lead jeden řádek, conflict), FACT_MARK_KEYS · src/settings.ts isOutputReliability (!== false) · index.html output-reliability-setting (settings-group-data) · app:df3582fe src/person-page.ts (značka u jména, narození, úmrtí, sňatku, událostí; řádek původu, legenda), src/ui/person-page-ui.ts:1541 (saved?.reliability ?? Nastavení, getPersonPageExport) · app:141fe900 src/book-blocks.ts, src/book-options.ts:114–141 (Pro rodinu reliabilityDefault, Pro badatele true), src/book-memory.ts · app:3ccfe6ca src/family-pages.ts groups.reliability, src/family-pages-html.ts (legenda na úvodu, odkaz v patičce), src/ui/encryption-ui.ts exportReliabilityOn, setupExportReliability (jen html, ne quick), index.html export-content-reliability-row, privacy.ts applyReliability, DataManager.fileReliability · app:001ec1a6 src/ui/gift-tree-ui.ts (krok 4, giftTree.pkg.reliability), src/gift-memory.ts reliability, src/gift-cover.ts (#znacky), e2e browse-mode (bublina bez akcí) · strings.ts reliability.legend.*, legendIntro, help, outputReliability.setting, settingHint, label, book.dlg.reliability, notesRow, familyPages.groups.reliability, giftTree.pkg.reliability, personPage.research.certainty, sourced · SPEC.md 167 · dirigent:spec/167 §1–§4 -->
+
+<a id="S7.11.1"></a>
+### S7.11.1 Das Buch: So liest man dieses Buch
+
+Ein Buch mit eingeschalteter Verlässlichkeit hat nach dem **Inhalt** das Blatt **So liest man dieses Buch**: „Bei den
+Angaben steht eine kleine Marke, die zeigt, wer hinter dem Wert steht: ein Mensch, der ihn geprüft hat, die Forschung,
+die ihn aus einem Eintrag gelesen hat, oder der Stammbaum, aus dem er übernommen wurde.“, die Legende, den Satz „Die
+Verweise P1, P2… führen zur Quellenliste am Ende des Buches.“ und die Tabelle **Wie gut der Baum belegt ist**.
+
+- **Die Tabelle** hat die Spalten **Marke**, **Wer hinter der Angabe steht**, **Angaben**, **Anteil** und darüber den
+  Satz „Von 120 Angaben im Buch haben 84 eine Quelle (70 %), 12 hat ein Mensch bestätigt.“ Eine Angabe ohne Marke hat
+  die Zeile „ohne Marke“.
+- **Was gezählt wird:** jede Angabe mit Wert bei den Personen des Buchs: Name, Geburt, Tod und ihre Ereignisse (nicht
+  das Geschlecht); Heirat, Scheidung und Ereignisse des Paares, jedes Paar einmal. Platzhalterpersonen werden nicht
+  gezählt. „Eine Quelle haben“ heißt, dass die Angabe eine Quelle des Stammbaums zitiert. Dieselben Zahlen gibt das
+  Thema **Belege der Angaben** in der Statistik ([A13.7](A13-tree-statistics.md#A13.7)).
+- **Widerspruch:** ein offener Widerspruch der Forschung steht nach der Angabe als „◐ Widerspruch: {anderer Wert} in
+  P3“, mit den Marken oder mit **Daten für Forschende**.
+- **Grenzen:** das Blatt nimmt im Buch eine Seite mehr ein; ohne Verlässlichkeit ist es nicht im Buch.
+- **Bedienung:** **Buch und Seiten** → Zeile **Verlässlichkeit, Notizen und Forschungsdaten** → **Verlässlichkeit der
+  Angaben**.
+- **Gilt seit:** App 3.37.0
+
+<!-- zdroj: app:141fe900 src/book-blocks.ts (howto za obsahem, outputLegendHtml form dl, conflictMark: ctx.marks || ctx.research, bookConflictDot), src/book-options.ts:446 (+1 strana), :500 outline howto · src/reliability.ts reliabilityCounts (all: factsOf bez sex, páry jednou, zástupné ne, sourced = factIsCited, unmarked) · strings.ts book.howto, howtoIntro, howtoSources, proofH, proofSum, proofCols, evidence.conflict, reliability.legend.unmarked · dirigent:spec/167 §3, §6 -->
+
+<a id="S7.11.2"></a>
+### S7.11.2 Geschützte Lebende und Personen ohne Quellen in einer Ausgabe
+
+Eine geschützte lebende Person hat keine Marke, auch nicht **Ohne Quelle**: der Schutz hat ihr genommen, woraus die
+Marke entstünde. Dasselbe gilt für ein Paar mit ihr.
+
+- **Wo:** Buch, Familienseiten, Personenseite (Fenster und Datei), gespeichertes HTML, Geschenk und eine geöffnete
+  Datei, die Lebende schützt (Kärtchen, Popup, Personenseite im Fenster)
+  ([S11.4](S11-protecting-living-people.md#S11.4)).
+- **Was die Ausgabe nicht trägt:** jede Ausgabe, die Lebende schützt (Export HTML, JSON und GEDCOM, Familienseiten,
+  Personenseite, **An Verwandte senden**, Geschenk), lässt bei der geschützten Person und ihrem Paar Status, Herkunft,
+  Bestätigungen, Prüfungen und Importe der Angaben weg.
+- **Geschenk:** keine Marke hat, wem das Paket die Quellen genommen hat: übrige Lebende mit **Alle Angaben** (ihr Satz
+  trägt standardmäßig keine Quellen), eine Ausnahme oder ein Haushalt, deren Satz keine Quellen trägt, und eine
+  verstorbene Person, wenn ihr keine Quelle geblieben ist ([A7.9.2](A7-book-pages-and-export.md#A7.9.2)). Wer
+  vollständig samt Quellen gezeigt wird, hat Marken. Die App im Paket trägt die Liste solcher Personen mit sich.
+- **Die Zahlen** im Buch, in der Statistik und in ihrer CSV zählen geschützte Personen und ihre Paare nicht.
+- **Grenzen:** ein Export HTML mit **Alle Angaben** ändert sich nicht: Lebende haben darin Marken.
+- **Gilt seit:** App 3.37.0
+
+<!-- zdroj: app:464ff0e5 src/privacy.ts applyLivingPrivacy (namedAsLiving: forgetReliability), CardSignalContext.shielded, src/reliability.ts reliabilityScope · app:c87c1c87 src/reliability.ts OutputMarkOptions.shielded, markShielded (osoba i pár), DataManager.fileShielded, EmbeddedReliability.shielded · app:b13eda85 src/gift-tree.ts giftSourcesTakenIds, src/gift-package.ts · test gift-protected-living-marks-167, protected-living-reliability-167 · dirigent:spec/167 §4 · prace/1205-app-167-opravy, 1205-app-167-darek -->

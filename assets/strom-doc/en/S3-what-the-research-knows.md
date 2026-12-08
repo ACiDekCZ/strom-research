@@ -153,6 +153,14 @@ Deciding by a side from the app is described in [R5.6.1](R5-conflicts.md#R5.6.1)
 - **From app 3.22.0:** a conflict that arose from an edit in the app carries the text "An edit made in the app
   differs from the research here; this is decided in the research." (until now always "The sources disagree here;
   this is decided in the research.").
+- **From app 3.37.0 (research 1.42.0):** a conflict from an edit is decided right in the section: the choice of a
+  side, an optional **Reason** and **Send** ([R5.6.3](R5-conflicts.md#R5.6.3)), for a child's parents and a deleted
+  person too ([R5.6.1](R5-conflicts.md#R5.6.1)). An app that is not paired offers **Pair and send**
+  ([R5.6.2](R5-conflicts.md#R5.6.2)).
+- **From app 3.37.0 (research 1.42.0):** a conflict between sources is decided in the section too: a claim or
+  **Another conclusion**, a required **Reason** and **Send**; the other conflicts between sources have **Decide**
+  ([R5.6.6](R5-conflicts.md#R5.6.6)). A decided conflict with a reason has under the row “decided: …” the day, where it
+  was decided and the reason ([R5.6.7](R5-conflicts.md#R5.6.7)).
 
 <!-- zdroj: app:src/ui/person-research-ui.ts showPersonResearchDialog (Rozpory), activeResearchNoAgent · research:src/gedcom/export.ts:760-805 · HEAD person-research-ui.ts conflictFromEdit, strings.ts conflict.editOnly · HEAD research-decide.ts conflictFromEdit -->
 
@@ -288,7 +296,14 @@ until it is confirmed nothing changes in the app.
   It stays when all are selected; it is not there when 50 are selected and some are not selected yet. While searching
   in **Awaiting action** or **What the research knows** it is called **Select found with a proposal (n)** and applies
   only to those found ([S4.4.2](S4-research-from-the-app.md#S4.4.2), [S3.7.1](#S3.7.1)).
+- **From app 3.37.0 (research 1.42.0):** a paired app ([R5.6.2](R5-conflicts.md#R5.6.2)) does not open the
+  terminal. The choice (**Accept the agent's proposal: …**, a version, **No version holds**, **Leave open**) is
+  picked, an optional **Reason** is added and **Send** writes it at once; the card says the result and what is in the
+  tree at once ([R10.3.3](R10-people-and-hypotheses.md#R10.3.3)). Deciding works on a paired device too. In
+  **Awaiting action** several hypotheses can be selected and their proposals accepted, or they can be left open, with
+  one choice ([R5.6.4](R5-conflicts.md#R5.6.4)). An app that is not paired offers **Pair and send**.
 
+<!-- zdroj 3.37.0: app:3fdffb63, 59c1a428, 6f4029cf src/ui/hypothesis-decide-ui.ts · src/ui/decide-bulk-ui.ts · strings.ts research.hypoAcceptRow, conflict.send, reasonLabel, pairSend · CHANGELOG.cs.md 3.37.0 -->
 <!-- zdroj: app:src/research-hypothesis-pick.ts hypothesisPickable (pick | old | remote | readonly | merge; HYPOTHESIS_DECIDE_LINK_FEATURE), HYPOTHESIS_BIG_JOIN = 50, hypothesisLinkUrl, hypothesesAcceptUrl, hypothesisChoiceStays, hypothesisCannotReopen · src/ui/person-research-ui.ts (verze s Vybrat, Pro/Proti, Zdroje, návrh, Žádná verze neplatí, Nechat otevřenou, Změnit, Zrušit změnu, Vrátit na otevřenou, nejde vrátit → Rozhodnout ve výzkumu, hypoRemote, hypoMerge) · src/ui/hypothesis-wait-ui.ts, src/research-hypothesis-wait.ts (čekání, 10 min, Otevřít znovu, Zrušit čekání; Načíst / Později se zálohou) · src/ui/hypothesis-waiting-ui.ts (Co čeká: Rozhodnout, Přijmout návrh, Nechat otevřenou, Vybrat, Víc ›, Vybrat vše s návrhem, Přijmout návrhy (n), ≤ 50, Tady rozhoduje jen výzkum.) · src/ui/research-edge-ui.ts (bublina kraje, Vybrat) · strings.ts research.hypoPick, hypoPickAria, hypoNone, hypoLeave, hypoProposal, hypoAccept, hypoAcceptNone, hypoFor, hypoAgainst, hypoSources, hypoWait, hypoWaitAsk, hypoWaitLong, hypoWaitLongText, hypoWaitAgain, hypoWaitStop, hypoChangeReason, hypoDecidedToast, hypoElsewhere, hypoByApp, hypoLoadLater, hypoLoad, hypoChangeHere, hypoChangeCancel, hypoHoldsSince, hypoBefore, hypoReopen, hypoReopenLoss, hypoReopenNone, hypoCannotReopenWork, hypoStaysNote, hypoBig, hypoInTreeNote, hypoKeepsTree, hypoMerge, hypoRemote, hypoAcceptMany, hypoSelectAll, hypoOnlyResearch, hypoAcceptMax, hypoSelected, decide · commity b6cd39f2, 92383f57, 4ed3251a, 8d7f1597, 364df0cd · spec 074 · K1.6 (verze bez vazby): app 91b16655 research-hypothesis-pick.ts hypothesisVariantLinksNobody, hypothesisChoiceKeepsTree (otevřená, zrušená, dřív zvolená verze také bez vazby, _STAYS) · src/research-hypotheses.ts (čekací text + hypoKeepsTree) · src/research-hypothesis-waiting.ts plan.keepsTree, versions[].keepsTree · src/ui/hypothesis-waiting-ui.ts hwr-keeps, hwr-version-note · src/ui/hypothesis-wait-ui.ts researchHypothesisUnlinkOthers (ne u verze bez vazby) · research c769f2eb export.ts (rozhodnuté/zrušené pickableInApp s hypothesisPick) · karta: app 7a222325 src/research-hypothesis-card.ts variantNote (noLink jen když hypothesisChoiceKeepsTree → hypoKeepsTree; hypoNoLinkNote zrušen) · CHANGELOG.cs.md 3.27.0 · 3.28.0: app:cd0030b0 src/ui/hypothesis-waiting-ui.ts hypothesisAcceptHeadEl (input checkbox, indeterminate, aria-checked mixed; all → odznačí; null bez návrhu nebo acceptSelectionFull a ne vše) · src/section-search-filter.ts bulkBoxState · strings.ts research.hypoSelectAll, live.bulkSelectFound · spec 083 K2.2, D3 v ZADANI_UIX_hledani-v-prehledu -->
 
 <a id="S3.6"></a>

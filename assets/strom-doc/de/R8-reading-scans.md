@@ -166,7 +166,21 @@ Agent lädt selbst nie herunter: weder mit einem Befehl noch mit einem Skript no
   Mensch). App: Wartet auf Bearbeitung.
 - **Gilt seit:** Forschung 1.0.0 (Herunterladen nur über strom); Stufen der Bedingungen und Tempo eines Menschen 1.14.0; ein Bild aus Kacheln
   meldet `strom connector test` seit 1.30.0, `strom fetch` seit 1.31.0
+- **Ab Forschung 1.42.0:** ein für mehr als 15 Minuten ausgeschöpftes Limit eines Archivs hält die Arbeit nicht an,
+  und der Agent wartet nicht darauf:
+  - `strom fetch` wartet in einer Sitzung, in der die Bilder ein Herunterladen im Hintergrund holen kann, höchstens
+    15 Minuten. Dann endet es mit Code 7 und gibt einen fertigen Befehl mit `--background`, wenn das Archiv die Bilder
+    innerhalb von 30 Minuten gibt: das Herunterladen im Hintergrund wartet selbst auf das Archiv und registriert die
+    Bilder, wie sie kommen; der Agent macht inzwischen andere Arbeit (Bilder, die er schon hat, ein anderes Buch) oder
+    die nächste Aufgabe. Wo ein Herunterladen im Hintergrund nicht geht (der Weg über den Browser des Menschen, ein
+    längeres Warten), andere Arbeit und die nächste Aufgabe;
+  - die Suche im Katalog (`--find`, `--list`) wartet in einer offenen Sitzung ebenfalls höchstens 15 Minuten, dann
+    Code 7 und andere Arbeit;
+  - ein Herunterladen außerhalb einer Sitzung wartet im Vordergrund höchstens 30 Minuten;
+  - das Lesen von Bildern, die ein Herunterladen im Hintergrund erst nach dem Limit bringt: [R8.3.6](#R8.3.6); ein
+    Lauf, der auf ein solches Herunterladen wartet: [R7](R7-when-the-agent-works.md).
 
+<!-- zdroj 1.42.0: research:05728e55, 46344d8b src/core/fetching.ts BACKGROUND_OFFER_MS 15 min · src/commands/connectors.ts FETCH_WAIT_MS 30 min, limitWait (v sezení nebo kde jde pozadí: 15 min), later (exit 7, data.background s --background jen když archiv dá snímky do FETCH_WAIT_MS; jinak jiná práce a další úkol), backgroundFits · src/core/errors.ts EXIT.later 7 · assets/method/core.md (žádné čekání, jiná práce) · CHANGELOG.cs.md 1.42.0 -->
 <!-- zdroj: research:src/core/terms.ts:1-30 (úrovně), :52-59 LEVELS, WAYS · src/core/net.ts:39 DEFAULT_PACE, :45 HUMAN_PACE · assets/method/reading.md:44-49, :89-104 · assets/method/locate.md:15-21 · cs.json ui.archive.level.* · CHANGELOG.cs.md 1.14.0, 1.15.0 · research:773c475a src/commands/connectors.ts HEAVY_IMAGE = 10 · research:a7a9e196 src/commands/connectors.ts heavyFetch (jednou za běh, od 2. snímku, „this fetch goes on at that pace“, --stop B… na pozadí), src/core/fetching.ts HEAVY_IMAGE, BOOK_GUESS = 200, heavySaid (--status, brief), data heavy v --json · CHANGELOG.cs.md 1.31.0 -->
 
 <a id="R8.3"></a>
@@ -318,7 +332,16 @@ Der Leser schreibt den Bericht fortlaufend, nach jedem Bild, nicht am Ende. Für
   gebracht hat, gibt strom genau aus; sie werden nicht gelesen und zählen nicht als vergeblich.
 - **Warum:** schnelleres Lesen; das Archiv bekommt dieselben Anfragen im selben Tempo.
 - **Gilt seit:** Forschung 1.15.0
+- **Ab Forschung 1.42.0:** auf Bilder, die ein Herunterladen im Hintergrund erst nach einem Limit des Archivs von
+  mehr als 15 Minuten bringt, wartet `strom read` nicht. Die schon vorhandenen Bilder liest es und sagt zum Rest, wann
+  er kommt; ist keines da, endet es sofort mit Code 7 (`read.later`) und der Zeit, zu der die Bilder kommen. Der Agent
+  macht inzwischen andere Arbeit und liest die Bilder, wenn sie eintreffen. `strom run` beendet eine Aufgabe, deren
+  Herunterladen im Hintergrund noch läuft, nicht und stellt sie nicht zurück: bleibt nichts anderes, wartet es darauf
+  („⏸ Warten auf das Herunterladen im Hintergrund für T0388 (B0012: 12 von 40 Aufnahmen hier; Limit des Archivs bis
+  14:30) — die Aufgabe kommt zurück, sobald es endet (Strg-C beendet den Lauf)“) und nimmt die Aufgabe dann wieder
+  auf, höchstens dreimal.
 
+<!-- zdroj 1.42.0: research:46344d8b src/commands/read.ts lateSaid, lateError (exit 7, read.later; jen když zde nic a nic brzy, jinak čte, co je zde) · src/core/fetching.ts (snímky po BACKGROUND_OFFER_MS) · src/commands/session.ts ownFetches, waitFetches, FETCH_RESUMES_MAX 3 · assets/lang/cs.json ui.run.fetch.wait, ui.run.fetch.until · CHANGELOG.cs.md 1.42.0 -->
 <!-- zdroj: research:src/commands/read.ts:195-196, :238-253, :411-456, :599-633 · CHANGELOG.cs.md 1.15.0 „Rychlejší čtení“ -->
 
 <a id="R8.3.7"></a>
@@ -556,6 +579,10 @@ wird nach den Einstellungen der Forschung gelesen. Das Ergebnis sagt bei jeder L
     diesem Computer anbietet. Standard ist **laut Einstellungen des Agenten**; eine Änderung wird fürs nächste Lesen
     gemerkt (**Standard** stellt die Einstellungen der Forschung wieder her);
   - ohne Wahl liest das Modell der Forschung für Scans (`model.vision`), nie ein günstigeres Modell;
+  - Gründlichkeit des Lesers ohne Wahl: der Agent der Forschung liest mit dem Denkaufwand aus den Einstellungen der
+    Forschung (`model.effort`, [R12.11](R12-where-the-agent-works.md#R12.11)), sonst laut Einstellungen des Agenten.
+    Ein anderer Agent, dem der Mensch keinen Denkaufwand eingestellt hat, liest mit dem empfohlenen: ab Forschung
+    1.42.0 **normal** (`medium`), früher **höher** (`high`).
   - der zweite Leser liest blind und sieht die erste Lesung nicht ([R3.5](R3-verification-and-citation.md#R3.5));
   - ein Agent, der gerade nicht lesen kann (Anmeldung abgelaufen, Limit erreicht), wird mit dem Grund angeboten, und
     ein Leser mit ihm startet nicht. Ein Modell, das das installierte Codex nicht kennt, beendet das Lesen als Fehler
@@ -571,6 +598,7 @@ wird nach den Einstellungen der Forschung gelesen. Das Ergebnis sagt bei jeder L
   (der blinde Leser), `--readers 2`.
 - **Gilt seit:** Forschung 1.29.0, App 3.25.0
 
+<!-- zdroj: research:ab2c7b2c src/core/readchoice.ts readerDefault (said ?? RECOMMENDED_EFFORT jen u jiného agenta než výzkumu), src/agents/effort.ts RECOMMENDED_EFFORT medium (dřív high) · app:strings.ts read.thorough (low rychlá, medium běžná, high vyšší, xhigh nejvyšší) -->
 <!-- zdroj: app:6bd8609e src/strings.ts read.c1/c1Sub/c2/c2Sub/readersWhy, refine, readerN, colProgram, colModel, colThorough, thorough.*, bySettings, changed, reset, agentWhyAuth/agentWhyLimit, downRow, readBy, readerView, whoLine, whoSame · research:c2a690ea strom help document read (--agent/--model/--effort, --blind-agent/--blind-model/--blind-effort: „default model.vision — never weaker for handwriting“) · assets/lang/cs.json read.source.same · CHANGELOG.cs.md 1.29.0 · spec 059 K1.2, K2.1, K2.2, K6.6 -->
 
 <a id="R8.8.2"></a>

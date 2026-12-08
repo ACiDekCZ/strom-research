@@ -7,6 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { foldText, unfoldIndex } from "./text.ts";
 import { decodeGedcom } from "../gedcom/encoding.ts";
+import { withoutAppRecords } from "./apprecords.ts";
 
 /** The folders searched: the research's own text, as the agent may read it. */
 export const GREP_FOLDERS = ["inputs", "notes", "output"] as const;
@@ -198,7 +199,9 @@ function textFiles(targets: string[]): { files: string[]; tooBig: string[] } {
 /** A text file's text as strom grep reads it (a family tree of a Windows program in its code page by its letters). */
 export function readTextFile(file: string): string {
   // a family tree of a Windows program in its code page (1 CHAR ANSI) is searched by its letters
-  return /\.ged$/i.test(file) ? decodeGedcom(fs.readFileSync(file)).text : fs.readFileSync(file, "utf8");
+  // …and what only the Strom app keeps of its tree (spec 168: its lists, views, crops) left out — its lines empty, the
+  // numbers of the rest as they are: no agent reads them
+  return /\.ged$/i.test(file) ? withoutAppRecords(decodeGedcom(fs.readFileSync(file)).text) : fs.readFileSync(file, "utf8");
 }
 
 /**

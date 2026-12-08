@@ -6,7 +6,8 @@ U každého údaje aplikace ukazuje, jak spolehlivý je, a kartička ve stromu m
 vzniká až tím, že **člověk** sám porovná údaj se skenem záznamu a potvrdí ho (**Potvrdit podle skenu**, [S7.8](#S7.8)).
 Ověření agentem dá nejvýš **Doloženo**; potvrzení člověkem je silnější a agent ho nikdy nezmění. Kapitola popisuje
 aplikaci Strom 3.26.0 a výzkum 1.30.0; změny z novější verze mají u sebe její číslo. Co jde jen s mostem výzkumu
-a co i bez něj, shrnuje [S7.9](#S7.9). Jméno osoby jako údaj popisuje [S7.10](#S7.10).
+a co i bez něj, shrnuje [S7.9](#S7.9). Jméno osoby jako údaj popisuje [S7.10](#S7.10). Značky na stránce osoby,
+v knize, na rodinných stránkách, v uloženém HTML a v Dárku popisuje [S7.11](#S7.11).
 
 <!-- zdroj: dirigent:spec/065-spolehlivost-a-znovu-overeni/spec.md · app:7b0471f8 CHANGELOG.cs.md 3.26.0 (Ověřit údaje, Jedna značka na kartičce) · research:6c6e7c3b CHANGELOG.cs.md 1.30.0 (ověření podle originálů) -->
 
@@ -45,7 +46,13 @@ jiného programu a nikdo ho neověřil. Stupně se liší fajfkou, tečkami a r�
 - **Ovládání:** karta osoby → značka u údaje; nápověda **Co značky znamenají**. **Nastavení → Karta osoby →
   Spolehlivost u údajů v kartě osoby** (výchozí zapnuto).
 - **Platí od:** aplikace 3.26.0, výzkum 1.30.0
+- **Od aplikace 3.37.0:** strom, který nezná původ svých údajů (strom bez výzkumu, který původ přenáší, a bez
+  načteného souboru jiného programu), a má aspoň jeden pramen, ukáže u údaje bez stupně značku: **Doloženo prameny**
+  (●●, „Doloženo prameny: údaj má citaci pramene“), když údaj cituje pramen stromu, jinak **Bez pramene**. Strom,
+  který původ zná, nechá údaj bez stupně bez značky. Stejné značky má stránka osoby a výstupy
+  ([S7.11](#S7.11)); chráněná žijící osoba žádnou ([S7.11.2](#S7.11.2)).
 
+<!-- zdroj 3.37.0: app:5c3df607 src/reliability.ts outputFactMark (krok, jinak cited/none jen při treeHasSources a !treeKnowsOrigin), factIsCited, treeKnowsOrigin (originFeature nebo imports) · src/ui/fact-status.ts reliabilityLabel (cited = card.evTitle.full), glyphsHtml (cited dvě tečky) · strings.ts reliability.titleCited, none · dirigent:spec/167 §1 -->
 <!-- zdroj: app:7b0471f8 src/reliability.ts (RELIABILITY_ORDER, reliabilityStep: readers ≥ 2 → dvě tečky; noSource se z aplikace nekrmí, verifyLocalEvidence dává jen confirmedByHuman) · src/verify.ts factVerifyReaders (_STROM_CHECKED proven, readers) · src/ui/fact-status.ts titleProven2/titleProven1 · src/ui/status-tip.ts readersAgree · 3.27.0: app:dde0151a src/ui/status-tip.ts factSourcesModel, sourceSub(quality citace) · src/settings.ts display.reliabilityCard (ON) · index.html settings-group-card · strings.ts reliability.*, verify.reasonHead, verify.confirmedAt · app:669c08f0 src/reliability.ts userTreeOrigin (_STROM_ORIGIN tree → import, nikdy human), treeOriginWords, reliabilityOptionsOf (původ z dat stromu, ne z mostu) · research:94d75934 src/core/model.ts ValueOrigin.tree, src/core/import.ts (soubor aplikace Strom → user + tree) -->
 
 <a id="S7.2"></a>
@@ -421,3 +428,104 @@ Jméno osoby má značku jako narození nebo úmrtí: jak jisté je podle zápis
 - **Platí od:** aplikace 3.31.0, výzkum 1.36.0
 
 <!-- zdroj: app:58e76958 src/ged-parser.ts (_STROM_STATUS, _STROM_EID P….N, _STROM_CONFIRMED pod NAME), src/reliability.ts factStatusOf (name → nameStatus), src/ui/person-reliability-ui.ts:126-145 (marriedNameStatus inert, fact name:married; jméno u input-firstname a lastname-label, fromParts GIVN/SURN), src/ui/fact-status.ts:200-203 personMarksLayout originHistory · app:bb1c6f0a src/verify-ui-model.ts verifyFactKind NAME, factOffer (nameOk: features name-status, nebo offline s eid; jinak ve stromu výzkumu nic), PERSON_VERIFY_KINDS NAME, verifyTogetherKind (NAME ↔ BIRT/BAPM/CHR), src/verify.ts NAME_STATUS_FEATURE, researchNameRef · strings.ts verify.kinds.NAME, verify.together · app:837ca7a4 src/ui/verify-person-ui.ts:293-310 verifyCardTipActions nameAtPerson, src/renderer.ts refreshCardStatus, src/data.ts (married name přepsaný → bez stavu) · CHANGELOG.cs.md 3.31.0 „Stav jména“ · research:8b92b3ae features name-status, POST /facts/confirm a /verify s P….N · research:0bbd1d22 src/core/stromapp.ts APP_READS_NAME_STATUS · dirigent:spec/066 K6.3, K6.5 · app:docs/ZADANI_VYZKUM_stav-jmena.md Odpověď aplikace -->
+
+<a id="S7.11"></a>
+## S7.11 Značky spolehlivosti ve výstupech
+
+Stejnou značku jako v kartě osoby ([S7.1](#S7.1)) má údaj na stránce osoby, v knize rodu, na rodinných stránkách,
+v uloženém HTML a v Dárku. Značka říká, kdo za hodnotou stojí. Pravidlo je pro všechna místa jedno: stupeň údaje;
+ve stromu, který nezná původ údajů a má prameny, **Doloženo prameny** nebo **Bez pramene**; jinak žádná značka.
+
+- **Legenda** **Co značky znamenají** („Značka u údaje říká, kdo za hodnotou stojí.“) ukazuje jen značky, které
+  výstup má:
+
+  | Značka | V legendě |
+  |---|---|
+  | **Potvrzeno** (✓) | potvrdil člověk |
+  | **Doloženo** (●●) | doloženo AI ze záznamu, dva čtenáři shodně |
+  | **Doloženo** (●○) | doloženo AI ze záznamu, jeden čtenář |
+  | **Pravděpodobné**, **Možné**, **Vodítko** | výzkum zatím nedoložil (jeden řádek) |
+  | **Z rodokmenu** (○○) | z rodokmenu, neověřeno |
+  | **Bez pramene** | bez pramene |
+  | **Doloženo prameny** (●●) | doloženo prameny |
+
+  Výstup s otevřeným rozporem má navíc řádek „Rozpor: prameny se neshodují; u údaje stojí druhá hodnota a její
+  pramen.“
+- **Kde značka stojí:**
+  - **stránka osoby** (okno i uložený soubor): u jména, narození, úmrtí, sňatku a událostí časové osy, přilepená
+    k hodnotě; řádek původu osoby a legenda. V okně aplikace je značka tlačítko s bublinou (v režimu prohlížení
+    bez akcí), ve výstupu text s celou větou v popisku. Okno se řídí **Nastavení → Karta osoby → Spolehlivost
+    u údajů v kartě osoby**. Oddíl **Pro badatele** má skupinu **Doložení údajů** („Doloženo prameny: 12 z 20
+    údajů“), počítanou jako ve výstupech;
+  - **kniha rodu:** u jmen, u každého řádku údaje a u sňatku; list **Jak číst knihu** ([S7.11.1](#S7.11.1));
+  - **rodinné stránky:** na stránkách osob; legenda na úvodu, patička každé stránky osoby na ni odkazuje;
+  - **uložené HTML** (**Aplikace i s daty**): soubor nese značky s sebou a ukáže je podle sebe, ne podle Nastavení
+    toho, kdo ho otevře ([A7.7](A7-book-pages-and-export.md#A7.7));
+  - **Dárek:** aplikace, stránky a kniha balíčku; **Začít zde** má oddíl s legendou
+    ([A7.9.4](A7-book-pages-and-export.md#A7.9.4)).
+- **Přepínač Spolehlivost údajů** má každý výstup:
+
+  | Výstup | Kde | Odkud začíná |
+  |---|---|---|
+  | Uložit stránku osoby | řádek **Spolehlivost údajů** | naposledy pro tento strom, jinak z Nastavení |
+  | Kniha rodu | řádek **Spolehlivost, poznámky a údaje pro badatele** | **Pro rodinu** z Nastavení, **Pro badatele** zapnuto; pamatuje se pro strom |
+  | Stránky rodu a stránky stromu | **Stránky osob** → **Spolehlivost údajů** | naposledy, jinak z Nastavení |
+  | **Export… › Aplikace i s daty (HTML)** | **Spolehlivost údajů** za **Zdroje a citace** (jen HTML, ne rychlé uložení) | vždy z Nastavení |
+  | **Darovat rodokmen** | krok **Co v balíčku bude**, platí pro celý balíček | naposledy pro tohoto příjemce, jinak z Nastavení; dávka má jednu hodnotu |
+
+- **Nastavení:** **Nastavení → Data a soukromí → Spolehlivost údajů ve výstupech** (výchozí zapnuto): „Kniha, rodinné
+  stránky, uložené HTML a Dárek ukazují u údajů, kdo za nimi stojí. Ve výstupu se to dá vypnout.“ Volba ve výstupu
+  Nastavení nemění.
+- **Vypnuto:** výstup značky ani legendu nemá. Uložené HTML a aplikace v Dárku pak do souboru nezapíšou stavy,
+  původ, potvrzení, ověření ani importy údajů; hodnoty a citace zůstanou.
+- **Hranice:** plakát, GEDCOM, kartička ve stromu, **Přehled stromu** a vějíř se nemění. Kartičku řídí
+  **Doložení a spolehlivost** ([S7.2](#S7.2)).
+- **Ovládání:** aplikace: **Nastavení → Data a soukromí → Spolehlivost údajů ve výstupech**; přepínač
+  **Spolehlivost údajů** ve výstupu; **Nastavení → Karta osoby → Spolehlivost u údajů v kartě osoby** pro okno
+  stránky osoby.
+- **Platí od:** aplikace 3.37.0
+
+<!-- zdroj: app:5c3df607 src/reliability.ts outputFactMark, personFactMarks, partnershipFactMarks · src/ui/fact-status.ts factMarkHtml (okno: button se status tip, out: span s title), outputLegendHtml (jen přítomné klíče, probable/possible/lead jeden řádek, conflict), FACT_MARK_KEYS · src/settings.ts isOutputReliability (!== false) · index.html output-reliability-setting (settings-group-data) · app:df3582fe src/person-page.ts (značka u jména, narození, úmrtí, sňatku, událostí; řádek původu, legenda), src/ui/person-page-ui.ts:1541 (saved?.reliability ?? Nastavení, getPersonPageExport) · app:141fe900 src/book-blocks.ts, src/book-options.ts:114–141 (Pro rodinu reliabilityDefault, Pro badatele true), src/book-memory.ts · app:3ccfe6ca src/family-pages.ts groups.reliability, src/family-pages-html.ts (legenda na úvodu, odkaz v patičce), src/ui/encryption-ui.ts exportReliabilityOn, setupExportReliability (jen html, ne quick), index.html export-content-reliability-row, privacy.ts applyReliability, DataManager.fileReliability · app:001ec1a6 src/ui/gift-tree-ui.ts (krok 4, giftTree.pkg.reliability), src/gift-memory.ts reliability, src/gift-cover.ts (#znacky), e2e browse-mode (bublina bez akcí) · strings.ts reliability.legend.*, legendIntro, help, outputReliability.setting, settingHint, label, book.dlg.reliability, notesRow, familyPages.groups.reliability, giftTree.pkg.reliability, personPage.research.certainty, sourced · SPEC.md 167 · dirigent:spec/167 §1–§4 -->
+
+<a id="S7.11.1"></a>
+### S7.11.1 Kniha: Jak číst knihu
+
+Kniha se zapnutou spolehlivostí má za **Obsahem** list **Jak číst knihu**: „U údajů stojí malá značka. Říká, kdo za
+hodnotou stojí: člověk, který ji ověřil, výzkum, který ji přečetl ze záznamu, nebo rodokmen, ze kterého byla
+převzata.“, legendu, větu „Odkazy P1, P2… vedou do seznamu Prameny na konci knihy.“ a tabulku **Jak doložený je
+strom**.
+
+- **Tabulka** má sloupce **Značka**, **Kdo za údajem stojí**, **Údajů**, **Podíl** a nad sebou větu „Ze 120 údajů
+  v knize má pramen 84 (70 %), 12 potvrdil člověk.“ Údaj bez značky má řádek „bez značky“.
+- **Co se počítá:** každý údaj s hodnotou u osob knihy: jméno, narození, úmrtí a jejich události (ne pohlaví);
+  sňatek, rozvod a události páru, každý pár jednou. Zástupné osoby se nepočítají. „Má pramen“ znamená, že údaj
+  cituje pramen stromu. Stejná čísla dává téma **Doložení údajů** ve Statistikách
+  ([A13.7](A13-tree-statistics.md#A13.7)).
+- **Rozpor:** otevřený rozpor výzkumu stojí za údajem jako „◐ rozpor: {druhá hodnota} v P3“, se značkami nebo
+  s **Údaji pro badatele**.
+- **Hranice:** list zabere v knize jednu stranu navíc; bez spolehlivosti v knize není.
+- **Ovládání:** **Kniha a stránky** → řádek **Spolehlivost, poznámky a údaje pro badatele** → **Spolehlivost údajů**.
+- **Platí od:** aplikace 3.37.0
+
+<!-- zdroj: app:141fe900 src/book-blocks.ts (howto za obsahem, outputLegendHtml form dl, conflictMark: ctx.marks || ctx.research, bookConflictDot), src/book-options.ts:446 (+1 strana), :500 outline howto · src/reliability.ts reliabilityCounts (all: factsOf bez sex, páry jednou, zástupné ne, sourced = factIsCited, unmarked) · strings.ts book.howto, howtoIntro, howtoSources, proofH, proofSum, proofCols, evidence.conflict, reliability.legend.unmarked · dirigent:spec/167 §3, §6 -->
+
+<a id="S7.11.2"></a>
+### S7.11.2 Chránění žijící a lidé bez pramenů ve výstupu
+
+Chráněná žijící osoba značku nemá, ani **Bez pramene**: ochrana jí vzala to, z čeho by značka byla. Totéž platí pro
+pár s ní.
+
+- **Kde:** kniha, rodinné stránky, stránka osoby (okno i soubor), uložené HTML, Dárek a otevřený soubor, který žijící
+  chrání (kartička, bublina, stránka osoby v okně) ([S11.4](S11-protecting-living-people.md#S11.4)).
+- **Co výstup nenese:** každý výstup, který žijící chrání (export HTML, JSON a GEDCOM, rodinné stránky, stránka
+  osoby, **Poslat rodině**, Dárek), vynechá u chráněné osoby a jejího páru stavy, původ, potvrzení, ověření a importy
+  údajů.
+- **Dárek:** značku nemá nikdo, komu balíček vzal prameny: ostatní žijící s **Plnými daty** (jejich sada prameny ve
+  výchozím stavu nenese), výjimka nebo domácnost, jejichž sada prameny nenese, a zemřelý, když žádný jeho pramen
+  nezůstal ([A7.9.2](A7-book-pages-and-export.md#A7.9.2)). Kdo je ukázaný plně i s prameny, značky má. Aplikace
+  v balíčku nese seznam takových osob s sebou.
+- **Počty** v knize, ve Statistikách a v jejich CSV chráněné osoby ani jejich páry nepočítají.
+- **Hranice:** export HTML s **Plnými daty** se nemění: žijící v něm značky mají.
+- **Platí od:** aplikace 3.37.0
+
+<!-- zdroj: app:464ff0e5 src/privacy.ts applyLivingPrivacy (namedAsLiving: forgetReliability), CardSignalContext.shielded, src/reliability.ts reliabilityScope · app:c87c1c87 src/reliability.ts OutputMarkOptions.shielded, markShielded (osoba i pár), DataManager.fileShielded, EmbeddedReliability.shielded · app:b13eda85 src/gift-tree.ts giftSourcesTakenIds, src/gift-package.ts · test gift-protected-living-marks-167, protected-living-reliability-167 · dirigent:spec/167 §4 · prace/1205-app-167-opravy, 1205-app-167-darek -->

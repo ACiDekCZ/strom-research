@@ -38,6 +38,7 @@ import { fireHooks, HOOK_INTERFACE } from "../core/hooks.ts";
 import { prependPath } from "../runners/runner.ts";
 import { shimDir } from "../commands/session.ts";
 import { isAgent } from "../core/which.ts";
+import { sayGitWaiting } from "../core/gitwait.ts";
 import { ERROR_CODE, refuseInHelp, UNCLEAR_ERRORS } from "../core/helpmode.ts";
 import { noPermission } from "../core/writable.ts";
 import { completePath, pathOf, pathToRemember } from "../core/userpath.ts";
@@ -309,6 +310,9 @@ async function mainOf(argv: string[], io: IO, env: Env, cwd: string): Promise<nu
       .map((x) => `${x[0]!.toUpperCase()}${x.slice(1).padStart(4, "0")}`);
     ran = ctx;
     command = def.path.join(" ");
+    // a git that keeps the person waiting in their terminal is said after a few seconds (K067: a research in iCloud,
+    // git status minutes long, nothing said); never to an agent, in JSON or under a hook
+    if (io.tty && process.stderr.isTTY && !json && !isAgent(env) && env.STROM_SPAWNED !== "1" && v.hook !== true) sayGitWaiting(ui(ctx.uiLang(), "ui.git.waiting"));
     // What the user does in their own terminal (a login, the seal, a plugin installed): refused to an agent here, after
     // every option is read — the agents' rules match only what follows the command's name (strom --json seal adopt
     // passed Codex's), so they are a second layer and strom the first

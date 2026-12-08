@@ -81,6 +81,7 @@ export const SCHEMAS: Partial<Record<RecordType, Record<string, Spec>>> = {
         sources: HOUSE_SOURCES,
         origin: S({ req: true, enum: HOUSE_ORIGINS }),
         confirmed: S({ max: 40 }),
+        confirmedPoint: { t: "any" },
       },
     },
     timeline: { t: "array", req: true, of: { ...HOUSE_ITEM, date: HOUSE_DATE, kind: S({ req: true, enum: HOUSE_EVENT_KINDS }), text: S({ req: true, max: 1000 }), certainty: S({ req: true, enum: HOUSE_CERTAINTIES }), sources: HOUSE_SOURCES, material: R("input") } },
@@ -113,6 +114,10 @@ export const SCHEMAS: Partial<Record<RecordType, Record<string, Spec>>> = {
     byUser: { t: "any" },
     // other records of the same house the person joined in the app (A…)
     same: { t: "strings" },
+    // the records the person said are not this house (A…), the point left out of outputs, the items shown all the same
+    notSameAs: { t: "strings" },
+    hideLocation: { t: "any" },
+    reveal: { t: "strings" },
     // the story of the house (spec 145 T4): validate.ts checkStory, its facts the house's items and E…
     story: { t: "any" },
   },
@@ -229,18 +234,32 @@ export const SCHEMAS: Partial<Record<RecordType, Record<string, Spec>>> = {
     splitFrom: R("task"),
     auditFix: { t: "object", of: { at: S({ req: true }), by: S({ req: true }), givenIn: S({ enum: ["app"] }), before: { t: "any" }, made: { t: "strings", req: true }, after: { t: "any" } } },
     auditKept: { t: "object", of: { at: S({ req: true }), by: S({ req: true }), givenIn: S({ enum: ["app"] }), kinds: { t: "strings", req: true }, wait: S({ req: true, max: 64 }) } },
-    answers: { t: "array", of: { by: S({ req: true, enum: ["person"] }), asked: S({ req: true }), url: S({ max: 2000 }), check: S({ enum: CHECK_ANSWERS }), answer: S({ max: 500 }), at: S({ req: true }), via: S({ enum: ["terminal", "window"] }), givenIn: S({ enum: ["app"] }), whole: S({ max: 4000 }) } },
+    answers: { t: "array", of: { by: S({ req: true, enum: ["person"] }), asked: S({ req: true }), url: S({ max: 2000 }), check: S({ enum: CHECK_ANSWERS }), answer: S({ max: 500 }), at: S({ req: true }), via: S({ enum: ["terminal", "window"] }), givenIn: S({ enum: ["app"] }), device: { t: "object", of: { id: S({ req: true, max: 40 }), name: S({ max: 200 }) } }, whole: S({ max: 4000 }) } },
     files: { t: "array", of: { input: R(["input", "media"], true), by: S({ req: true, max: 100 }), asked: S({ req: true }), at: S({ req: true }) } },
     result: S({ max: 1000 }),
     produced: { t: "strings" },
     origin: S({ req: true }),
     helps: S({ max: 500 }),
     queueAt: { t: "object", of: { do: S({ req: true, enum: ["next", "last"] }), at: S({ req: true }) } },
+    droppedBy: S({ enum: ["person"] }),
     houses: { t: "refs", to: "house" },
     asked: S({ max: 40 }),
     retried: { t: "object", of: { at: S({ req: true }), by: S({ req: true, max: 100 }), givenIn: S({ enum: ["app"] }), times: { t: "strings" } } },
     kinds: { t: "strings" },
     proposal: { t: "object", of: { source: R("source", true), text: S({ req: true }), by: S({ req: true, max: 100 }), at: S({ req: true }), why: S({ max: 1000 }), reading: S({ max: 64 }) } },
+    instruction: { t: "object", of: { text: S({ req: true, max: 2000 }), materials: RS("input"), from: S({ req: true, enum: ["app", "cli"] }), at: S({ req: true, max: 40 }), by: S({ req: true, max: 100 }) } },
+    undone: {
+      t: "object",
+      of: {
+        at: S({ req: true, max: 40 }),
+        by: S({ req: true, max: 100 }),
+        givenIn: S({ enum: ["app"] }),
+        head: S({ req: true, max: 64 }),
+        back: { t: "number", req: true, int: true, min: 0 },
+        out: { t: "number", req: true, int: true, min: 0 },
+        tasks: { t: "number", req: true, int: true, min: 0 },
+      },
+    },
   },
   conflict: {
     title: S({ req: true, max: 200 }),
@@ -253,6 +272,7 @@ export const SCHEMAS: Partial<Record<RecordType, Record<string, Spec>>> = {
     reasoning: S({ max: 2000 }),
     decidedBy: S({ enum: ["user", "agent"] }),
     decidedIn: S({ enum: ["app"] }),
+    decidedVia: { t: "object", of: { id: S({ req: true, max: 40 }), name: S({ max: 200 }) } },
     decidedAt: S(),
     leftToAgent: S(),
     taken: S({ enum: ["user", "research"] }),
@@ -292,6 +312,7 @@ export const SCHEMAS: Partial<Record<RecordType, Record<string, Spec>>> = {
     decidedAt: S(),
     // the person's decision through the Strom app's link; the decision a later one replaced (the app's _PREV)
     decidedIn: S({ enum: ["app"] }),
+    decidedVia: { t: "object", of: { id: S({ req: true, max: 40 }), name: S({ max: 200 }) } },
     previous: {
       t: "object",
       of: { state: S({ req: true, enum: ["decided", "abandoned"] }), chosen: S({ max: 20 }), decision: S({ max: 1000 }), at: S(), by: S({ req: true, enum: ["user", "agent"] }), in: S({ enum: ["app"] }) },

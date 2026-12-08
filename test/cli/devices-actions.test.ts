@@ -19,7 +19,7 @@ import { spawnSync } from "node:child_process";
 import { World, hasGit, until } from "../helpers.ts";
 import { deviceKey, fromB64url, openPair, openResponse, pairProof, responseBody, sealRequest, type DeviceRequest, type RequestEnvelope } from "../../src/core/devices.ts";
 
-const skip = !hasGit || process.platform === "win32";
+const skip = !hasGit;
 const VERSION = "3.99.0";
 
 function freePort(): Promise<number> {
@@ -95,6 +95,13 @@ test("a device decides as the person through the gateway: a conflict by side, a 
     await w.ok(["hypothesis", "add", "Čí syn je Jan?", "--about", "P1", "--variant", "A: syn Václava", "--variant", "B: syn Jakuba"]); // H1
     await w.ok(["hypothesis", "add", "Kde se Jan narodil?", "--about", "P1", "--variant", "A: v Lhotě", "--variant", "B: jinde"]); // H2
     await w.ok(["hypothesis", "add", "Kdy se Jan oženil?", "--about", "P1", "--variant", "A: 1910", "--variant", "B: 1911"]); // H3
+    // a task that waits for the person's check of a site (spec 175 K1)
+    const agent = { env: { CLAUDECODE: "1" } };
+    await w.ok(["recordset", "add", "Lhota N 1784–1820", "--url", "https://refusing.example.org/book/1"]); // B0001
+    await w.ok(["task", "add", "Křest Jana Lhotáka", "--level", "locate", "--where", "B0001", "--why", "rodiče", "--done-when", "zápis"]); // T0001
+    await w.ok(["session", "start", "T0001"], agent);
+    await w.ok(["search", "add", "Křty Lhota 1784–1820", "--method", "web", "--result", "inconclusive", "--note", "refusing.example.org refused automated access; tried instead: the parish's copy"], agent);
+    await w.ok(["task", "wait", "T0001", "--check", "https://refusing.example.org/book/1", "--on", "Je kniha Lhota vidět i se snímky?"], agent);
     await w.ok(["config", "set", "devices.mode", "on"], { tty: true });
     fs.writeFileSync(path.join(w.env.STROM_CONFIG_DIR!, "phone.json"), JSON.stringify({ on: false, port: await freePort() }));
     const env = { STROM_ISOLATED: "1", STROM_PHONE_TEST_ANSWER: "yes", STROM_PHONE_TEST_ANSWER_MS: "200", STROM_DEVICE_APP_GATE: VERSION, STROM_DEVICE_LOCAL_NAME: "lhota-pc" };
@@ -152,7 +159,7 @@ test("a device decides as the person through the gateway: a conflict by side, a 
     const ME = { id: me.id, name: "Telefon Lhotáků" };
 
     // /status: what the device may do there
-    assert.deepEqual((await x(me, { m: "GET", p: "status" })).data.device.actions.slice(-6), ["conflict.decide", "hypothesis.decide", "sync.undo", "media.put", "agent.start", "agent.bridge"]);
+    assert.deepEqual((await x(me, { m: "GET", p: "status" })).data.device.actions.slice(-9), ["conflict.decide", "conflict.claims", "hypothesis.decide", "decide.bulk", "waiting.check", "sync.undo", "media.put", "agent.start", "agent.bridge"]);
 
     // a send of the device: whatever device it names in its file or a header, the device it is (its row's name)
     const gedText = await (async () => {
@@ -195,7 +202,8 @@ test("a device decides as the person through the gateway: a conflict by side, a 
       [`device/conflict/${conflict}`, { take: "user", reasoning: 7 }, 400, "device.body"],
       [`device/conflict/${conflict}`, { take: "user", reasoning: "x".repeat(4100) }, 400, "device.body"],
       [`device/conflict/${conflict}`, { take: "user", leave: true }, 403, "device.computer-only"],
-      [`device/conflict/${conflict}`, { resolution: "1885" }, 403, "device.computer-only"],
+      [`device/conflict/${conflict}`, { resolution: "1885", reasoning: "x" }, 422, "conflict.by-side"],
+      [`device/conflict/${conflict}`, { claim: 1, reasoning: "x" }, 422, "conflict.by-side"],
       ["device/hypothesis/H0001", { reopen: true }, 403, "device.computer-only"],
       ["device/hypothesis/H0001", { variant: "C", newVariant: "C: syn Josefa" }, 403, "device.computer-only"],
       ["device/hypothesis/H0001", { support: "S0001" }, 403, "device.computer-only"],
@@ -255,23 +263,70 @@ test("a device decides as the person through the gateway: a conflict by side, a 
     assert.equal(decided.data.head, head());
     assert.equal(typeof decided.data.parent, "string");
     const c = (await w.ok(["conflict", "show", conflict, "--json"])).json.conflict;
-    assert.deepEqual([c.state, c.taken, c.decidedBy, c.decidedIn, c.reasoning], ["resolved", "user", "user", "app", "rozhodnuto na zařízení Telefon Lhotáků"]);
+    // the default reason as on the computer, the device named (spec 175 N4)
+    assert.deepEqual([c.state, c.taken, c.decidedBy, c.decidedIn, c.reasoning], ["resolved", "user", "user", "app", "vybráno v aplikaci Strom na zařízení Telefon Lhotáků (rozhodnutí uživatele)"]);
+    assert.deepEqual(c.decidedVia, ME, "the device that decided, on the record (spec 174 U3)");
     for (const o of viaOps(t1)) assert.deepEqual(o.via, ME, o.op);
     const gone = await act(`device/conflict/${conflict}`, { take: "research", reasoning: "Lhota – Лхота".normalize("NFD") });
     assert.deepEqual([gone.s, gone.data.code], [409, "conflict.gone"]);
+    assert.deepEqual([gone.data.decided.by, gone.data.decided.device, gone.data.decided.take], ["device", ME, "user"], "how it was decided (R4)");
+
+    // a conflict between sources on the device (spec 177): a claim picked, the person's reason — none made up for it
+    await w.ok(["conflict", "add", "Rok narození Jana Lhotáka", "--about", "P1", "--fact", "BIRT", "--claim", "S1: 1885", "--claim", "podle rodiny 1884"], agent);
+    const sources = (await w.ok(["conflict", "list", "--json"])).json.conflicts.find((x: { state: string }) => x.state === "open")?.id as string;
+    const tX = head();
+    const noWhy = await act(`device/conflict/${sources}`, { claim: 1 });
+    assert.deepEqual([noWhy.s, noWhy.data.code], [400, "conflict.needs-reasoning"]);
+    assert.equal(head(), tX);
+    const tY = Date.now() - 1000;
+    const claimed = await act(`device/conflict/${sources}`, { claim: 1, claims: 2, reasoning: "Křest je nejbližší narození".normalize("NFD") });
+    assert.equal(claimed.s, 200, JSON.stringify(claimed.data));
+    assert.deepEqual([claimed.data.resolution, claimed.data.claim], ["1885 (S0001)", 1]);
+    const cs = (await w.ok(["conflict", "show", sources, "--json"])).json.conflict;
+    assert.deepEqual([cs.state, cs.resolution, cs.reasoning, cs.decidedBy, cs.decidedIn], ["resolved", "1885 (S0001)", "Křest je nejbližší narození (rozhodnutí uživatele)", "user", "app"]);
+    assert.deepEqual(cs.decidedVia, ME);
+    for (const o of viaOps(tY).filter((o) => o.op !== "conflict.add")) assert.deepEqual(o.via, ME, o.op);
+    const late = await act(`device/conflict/${sources}`, { claim: 2, reasoning: "rodina" });
+    assert.deepEqual([late.s, late.data.code, late.data.decided.by], [409, "conflict.gone", "device"]);
 
     // hypotheses: a variant with its decision (NFC), none holds, the proposal not taken; decided again — gone
     const h1 = await act("device/hypothesis/H0001", { variant: "A", decision: "Křest uvádí otce Václava".normalize("NFD") });
     assert.equal(h1.s, 200, JSON.stringify(h1.data));
     assert.deepEqual([h1.data.hypothesis.state, h1.data.hypothesis.chosen, h1.data.hypothesis.decidedIn, h1.data.hypothesis.decision], ["decided", "A", "app", "Křest uvádí otce Václava"]);
+    assert.deepEqual(h1.data.hypothesis.decidedVia, ME);
     const h2 = await act("device/hypothesis/H0002", { abandon: true });
-    assert.deepEqual([h2.s, h2.data.hypothesis.state, h2.data.hypothesis.decision], [200, "abandoned", "rozhodnuto na zařízení Telefon Lhotáků"]);
+    assert.deepEqual([h2.s, h2.data.hypothesis.state, h2.data.hypothesis.decision], [200, "abandoned", "neplatí žádná z variant – rozhodnuto v aplikaci Strom na zařízení Telefon Lhotáků"]);
     const h3 = await act("device/hypothesis/H0003", { keepOpen: true });
     assert.deepEqual([h3.s, h3.data.hypothesis.state, typeof h3.data.hypothesis.leftOpen], [200, "open", "string"]);
     const twice = await act("device/hypothesis/H0001", { variant: "B" });
     assert.deepEqual([twice.s, twice.data.code], [409, "hypothesis.gone"]);
     const abandonedAgain = await act("device/hypothesis/H0002", { keepOpen: true });
     assert.deepEqual([abandonedAgain.s, abandonedAgain.data.code], [409, "hypothesis.gone"]);
+
+    // a check of a site answered on the device (spec 175 K1): as the person's, the device on the answer and its operations
+    const checkRefused: [string, unknown, number, string][] = [
+      ["device/check/T0001", { check: "maybe" }, 400, "device.body"],
+      ["device/check/T0001", { check: "works", whom: "P1" }, 400, "device.body"],
+      ["device/check/X0001", { check: "works" }, 400, "device.id"],
+      ["device/check/T0001/again", { check: "works" }, 404, "device.unknown-action"],
+      ["device/check/T0099", { check: "works" }, 404, "waiting.none"],
+      ["device/check/T0001", { check: "works", expect: "2000-01-01T00:00:00.000Z" }, 409, "waiting.changed"],
+    ];
+    for (const [p, b, s, code] of checkRefused) {
+      const r = await act(p, b);
+      assert.deepEqual([r.s, r.data?.code], [s, code], `${p}: ${JSON.stringify(r.data)}`);
+    }
+    // the bridge's own route stays the computer's (its allowlist as before)
+    const plainCheck = await act("waiting/T0001", { do: "check", check: "works" });
+    assert.deepEqual([plainCheck.s, plainCheck.data.code], [403, "device.computer-only"]);
+    const tc = Date.now() - 1000;
+    const checked = await act("device/check/T0001", { check: "works", text: "Snímky Lhota jsou vidět".normalize("NFD") });
+    assert.equal(checked.s, 200, JSON.stringify(checked.data));
+    assert.deepEqual([checked.data.task, checked.data.check, checked.data.state, checked.data.head], ["T0001", "works", "open", head()]);
+    const answered = (await w.ok(["task", "show", "T0001", "--json"])).json.task.answers.at(-1);
+    assert.deepEqual([answered.check, answered.answer, answered.givenIn, answered.device], ["works", "Snímky Lhota jsou vidět", "app", ME]);
+    for (const o of viaOps(tc)) assert.deepEqual(o.via, ME, o.op);
+    assert.deepEqual([(await act("device/check/T0001", { check: "no" })).data.code], ["waiting.none"]);
 
     // the send taken back: its preview first (nothing written), then done; done already: said
     const t2 = head();

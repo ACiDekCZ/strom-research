@@ -126,6 +126,16 @@ Kniha rodu je kniha ke čtení od začátku: rodokmen, rodiny po generacích, vy
     obrázků a dokumentů se část nenabídne: „Lidé ve výběru nemají obrázky ani dokumenty.“;
   - osoba v knize má dějiny za života ([A6.3.8](A6-views.md#A6.3.8)) a stejné údaje jako na stránce osoby
     ([A7.4.2](#A7.4.2)).
+- **Od aplikace 3.37.0:** přepínač **Spolehlivost údajů** („U údajů značka, kdo za nimi stojí; legenda v úvodu.
+  Výchozí podle Nastavení.“) stojí s **Poznámkami osob** a **Údaji pro badatele** v řádku **Spolehlivost, poznámky
+  a údaje pro badatele**. **Pro rodinu** ho bere z Nastavení, **Pro badatele** ho zapne; stav doložení u údaje je
+  teď značka. **Údaje pro badatele** jsou rozpory a oddíl **Pro badatele** ze stránky osoby. Kniha se spolehlivostí
+  má za **Obsahem** list **Jak číst knihu** ([S7.11](S7-reliability-and-verification.md#S7.11),
+  [S7.11.1](S7-reliability-and-verification.md#S7.11.1)).
+- **Od aplikace 3.37.0:** část **Vějíř předků** hned za **Rodokmenem rodu**: stránka s polovinou vějíře předků jedné
+  osoby, ve výchozím stavu vypnutá ([A7.4.3](#A7.4.3)).
+
+<!-- zdroj 3.37.0: app:141fe900 src/book-options.ts reliability, applyBookPreset, bookPresetOf, src/book-memory.ts, src/ui/book-ui.ts · strings.ts book.dlg.reliability, reliabilityHint, research, researchHint, notesRow, notesSummary · dirigent:spec/167 §3 -->
 
 <!-- zdroj 3.36.0: app:5e23f5d3 src/book-options.ts (část materials, výchozí zapnutá), src/book-blocks.ts (mřížka po třech, PDF jménem, každá podrobnost, ne chráněná žijící) · strings.ts book.parts.materials, book.unavailable.materials · app:59891c98 · dirigent:spec/166 C33 -->
 <!-- zdroj: app:src/book-options.ts (části, předvolby, výchozí :55) · strings.ts book.dlg.kind, book.dlg.parts, book.dlg.preset, book.dlg.lang, book.parts, book.unavailable · CHANGELOG.cs.md 3.19.0, 3.21.0 · 3.33.0 vyprávění o domě: app:28099151 src/book.ts houseStoryForOutput, src/book-houses.ts (bez štítku), src/book-options.ts housesStoryWithLiving, bookHouseStoriesLiving, src/ui/book-ui.ts book-house-stories, strings.ts book.dlg.houseStoriesLiving, houseStoriesLivingHint · ochrana: app:355a550d src/ui/book-ui.ts:1262 (strom.book.{treeId}, jinak Nastavení), strings.ts book.coverProtected · přepínač: app:51223455 src/ui/book-ui.ts:485, :1264 houseMaps, strings.ts outputHouseLocation.housesSwitch -->
@@ -188,13 +198,17 @@ Kniha rodu, rodinné stránky a stránky a kniha dárku říkají o osobě a rod
     tvoří většinu domácnosti, i když v ní nejsou všichni; osoba mimo rodinu je jmenovaná celým jménem. Časové osy
     partnerů ho nemají;
   - rodiny rodu, výběru i člena a partneři jdou v pořadí sňatků ([A6.1.7](A6-views.md#A6.1.7));
-  - svazek bez sňatku je vztah: sňatky v knize a **Další rodiny** mají u něj ⚯, ne prstýnky.
+  - svazek bez sňatku je vztah: sňatky v knize a **Další rodiny** mají u něj ⚯, ne prstýnky. Od aplikace 3.37.0
+    začíná vztah na rodinných stránkách a v knize slovy („začátek vztahu 1852“), ne znakem ⚯, který se v drobném
+    písmu četl jako „oo“.
 - **Prameny:** hlavní citace údaje má ★ a spolehlivost jako na stránce osoby ([A3.2.2](A3-evidence-in-the-app.md#A3.2.2));
   rodinné stránky i stránky dárku ★ převezmou.
 - **Data:** rok, který není jistý, zůstává zapsaný se svou nejistotou: „~1798“, „<1798“, „>1919“, rozpětí „1850–1855“
   (roky života, sňatky, povolání, bydliště, záhlaví stromu, generace rodu „narozeni ~1798“, pruhy grafů, řádky
   časové osy rodu, **Další rodiny**, rejstřík a mapa obcí, obálka dárku). Celé datum je slovy v jazyce výstupu
   („12. 3. 1860“, „kolem 1880“). Věk u úmrtí s nejistým datem je „asi 62“, nebo žádný.
+- **Od aplikace 3.37.0:** povolání a bydliště osoby v knize jdou podle data, ne podle pořadí zápisu: „čeledín (1778),
+  tkadlec (1790), domkář (1797)“; bez data na konci.
 - **Jména** podle **Zobrazení příjmení** a **Zobrazovat tituly** ([A4.6](A4-surnames-and-families.md#A4.6)).
 - **Hranice:** chráněná žijící osoba nic z toho nemá (tvary jména, vztah dítěte, poznámky, fotku svazku, materiály,
   dějiny) ([S11.2](S11-protecting-living-people.md#S11.2)).
@@ -202,7 +216,41 @@ Kniha rodu, rodinné stránky a stránky a kniha dárku říkají o osobě a rod
   **Nastavení knihy…** a **Nastavení stránek…** ([A7.9.3](#A7.9.3)).
 - **Platí od:** aplikace 3.36.0
 
-<!-- zdroj: app:cc5dbd22 src/book-blocks.ts:608–611 (book-aka), src/family-pages-html.ts:1100, src/person-page.ts:1500 · strings.ts personPage.alsoKnown · app:3b9f2791, d45046d1 (dějiny, historyNoPlace) · app:4bc0a758 src/book-blocks.ts (kmotr, svědek v ose osoby) · app:592ef990 (Běžně: sčítání, vojsko, naturalizace, sdílené) · app:fe968c07 (vztah dítěte, poznámka sňatku, příčina úmrtí, fotka svazku, Rodina spolu s poznámkou) · app:ceab1338 (sčítání pod Rodina spolu v rodině většiny) · app:f08db634 · app:ca7b442f (⚯ ve sňatcích a Další rodiny) · app:57f056f5, 9d1067f8 (★ hlavní citace) · app:94e9ca05, b69a0ca9, c638b6a2 src/dates.ts shownYear, lifeYears, formatFlexDate · strings.ts familyPages.familyTogether, card.ageAbout · dirigent:spec/166 C19, C21, C25, C26, B-N1–B-N5, N1, O3, X2 -->
+<!-- zdroj: app:cc5dbd22 src/book-blocks.ts:608–611 (book-aka), src/family-pages-html.ts:1100, src/person-page.ts:1500 · strings.ts personPage.alsoKnown · app:3b9f2791, d45046d1 (dějiny, historyNoPlace) · app:4bc0a758 src/book-blocks.ts (kmotr, svědek v ose osoby) · app:592ef990 (Běžně: sčítání, vojsko, naturalizace, sdílené) · app:fe968c07 (vztah dítěte, poznámka sňatku, příčina úmrtí, fotka svazku, Rodina spolu s poznámkou) · app:ceab1338 (sčítání pod Rodina spolu v rodině většiny) · app:f08db634 · app:ca7b442f (⚯ ve sňatcích a Další rodiny) · 3.37.0: app:8ce89328 strings.ts unionStart „začátek vztahu“ · app:57f056f5, 9d1067f8 (★ hlavní citace) · app:94e9ca05, b69a0ca9, c638b6a2 src/dates.ts shownYear, lifeYears, formatFlexDate · strings.ts familyPages.familyTogether, card.ageAbout · dirigent:spec/166 C19, C21, C25, C26, B-N1–B-N5, N1, O3, X2 -->
+<!-- zdroj 3.37.0 (pořadí): app:e1f7574b src/book-blocks.ts (povolání a bydliště podle data, bez data na konci), src/person-page.ts (povolání) · src/__tests__/book-occupations-order.test.ts, person-page.test.ts · dirigent:tiket K068 (b), spec/176 -->
+
+<a id="A7.4.3"></a>
+### A7.4.3 Vějíř předků v knize a na rodinných stránkách
+
+Kniha rodu může mít stránku s polovinou vějíře předků jedné osoby. Rodinné stránky mají vějíř nad tabulkou stránky
+**Předci osoby**.
+
+- **Kniha:**
+  - část **Vějíř předků** je v **Částech knihy** hned za **Rodokmenem rodu**; ve výchozím stavu je vypnutá a předvolby
+    ji nemění. **Generací:** 4–6, výchozích 5 („Polovina vějíře na stránce A4 na šířku.“); při 6 má vnější prstenec
+    jen jména;
+  - osoba ve středu: hlavní osoba knihy (**Předci osoby**, **Potomci osoby**, **Rodokmen osoby**, **Rodina osoby**);
+    ostatní knihy mají volbu **Osoba ve středu:**, výchozí je osoba ve fokusu. Kniha domu vějíř nemá („Kniha domu
+    vějíř nemá: dům nemá jednu osobu ve středu.“). Osoba bez známých rodičů: „… nemá známé rodiče; vějíř se
+    nevytiskne.“;
+  - stránka **Vějíř předků – jméno** stojí za **Obsahem** a listem **Jak číst knihu**, před první kapitolou, s vlastní
+    položkou v obsahu; tiskne se na vlastní stránku A4 na šířku, písmo nejméně 6 bodů. Odhad stran ji počítá;
+  - barvy vždy podle rodu s legendou rodů, styl a čísla předků z výchozího vzhledu vějíře v Nastavení
+    ([A6.4.3](A6-views.md#A6.4.3)); jméno a roky, bez portrétů;
+  - vějíř ukazuje všechny známé předky stromu, i ty bez kapitoly v knize. V okně knihy výseč s kapitolou otevře
+    kapitolu („Klepnutí na předka otevře jeho kapitolu.“), rámeček má lupu ＋ − ⛶; v tisku odkazy nejsou.
+- **Rodinné stránky:** stránka **Předci osoby** má vějíř nad tabulkou od 3 generací. Prstenců je tolik, kolik generací
+  stránky a známých předků, nejvýš 10; u volby všech generací ve stromu hlubším než 10 věta „Vějíř ukazuje nejvýš 10
+  generací, další jsou v tabulce pod ním.“ (i v tisku). Výseč vede na stránku předka; lupa ＋ − ⛶.
+- **Hranice:** ochrana žijících jako ve zbytku výstupu ([S11.2](S11-protecting-living-people.md#S11.2)): chráněná žijící
+  osoba má ve výseči totéž jméno jako v textu (**Iniciály + rok narození** iniciály, **Jen příjmení** a **Skrýt jména**
+  „Žijící osoba“); **Vynechat žijící** nechá jejich výseče prázdné (žijící osoba ve středu bez jména v nadpisu); řádek
+  s počty počítá jen to, co je vidět.
+- **Ovládání:** dialog knihy: **Části knihy** → **Vějíř předků**, **Generací:**, **Osoba ve středu:**; dárek:
+  **Nastavení knihy…** ([A7.9.3](#A7.9.3)); rodinné stránky: stránka **Předci osoby**
+- **Platí od:** aplikace 3.37.0
+
+<!-- zdroj: app:45b976a7, 3a879886, 10a33a96, ce887c72, 567256c0, 27fa5d5c, 009b2ab8, c126625a src/book-options.ts:36 BOOK_PART_KEYS (fan za tree), :45 OPTIONAL_PARTS, :51 fan vždy vypnutý, :54 generace 4–6 výchozí 5, :304 bookFanCenter (hlavní osoba, fanCenter, focusId), :332 dům bez vějíře · src/book.ts (stránka za Obsahem a Jak číst knihu, #book-fan, @page fan, písmo ≥ 6 pt, odhad +1) · src/family-pages-html.ts:558–640 ancestorsFanFor (FAN_MIN_GENERATIONS 3, FAN_MAX_GENERATIONS 10, rings = min(hloubka, 10, nejhlubší), capped, omitFanData, Žijící osoba), src/fan-chart.ts:54–55 · strings.ts book.parts.fan, book.fanTitle, fanTap, fanNoParents, fanNoParentsTree, book.unavailable.fanHouse, book.dlg.fanCenter, fanGens, fanHint, fanHint6, familyPages.ancFanCap · CHANGELOG.cs.md 3.37.0 „Vějíř předků v rodinné knize“ · dirigent:spec/169 §1–§7, ZADANI_DEV_vejir-v-knize -->
 
 <a id="A7.5"></a>
 ## A7.5 Stránky rodu a stránky stromu
@@ -231,6 +279,11 @@ příjmení a obcí.
 - **Od aplikace 3.36.0:** stránky jdou udělat i z **Rodiny osoby** a ze **Seznamu osob** ([A7.4.1](#A7.4.1)). Každá
   stránka osoby má dějiny za života ([A6.3.8](A6-views.md#A6.3.8)), když je v řádku **Stránky osob** zapnutá skupina
   **Dějiny**; dřív patřily k oddílu pro badatele. Osoba a rodina mají stejné údaje jako v knize ([A7.4.2](#A7.4.2)).
+- **Od aplikace 3.37.0:** **Stránky osob** mají skupinu **Spolehlivost údajů** (pamatuje se, výchozí z Nastavení):
+  u údajů na stránkách osob značka, legenda **Co značky znamenají** na úvodu („U údajů na stránkách osob stojí
+  značka. Říká, kdo za hodnotou stojí.“) a odkaz na ni v patičce stránek osob. Okno **Stránky rodu** v aplikaci se
+  řídí nastavením karty osoby ([S7.11](S7-reliability-and-verification.md#S7.11)).
+- **Od aplikace 3.37.0:** stránka **Předci osoby** má nad tabulkou vějíř předků ([A7.4.3](#A7.4.3)).
 
 <!-- zdroj 3.36.0: app:3b9f2791 src/family-pages.ts (výzkumné dějiny ke každé stránce osoby, skupina history, ne vázané na research) · app:59891c98 src/ui/family-pages-ui.ts · strings.ts familyPages.groupsRow, familyPages.groups.history · dirigent:spec/166 N1, O7 -->
 
@@ -314,9 +367,25 @@ na mapě, osu života s dějinami, výřezy z matrik a prameny a oddíl **Pro ba
     vztahu“;
   - graf života má po konci svazku bez sňatku „po rozchodu“, po rozvodu „po rozvodu“; obojí bez šrafy. Šrafa
     a „vdovství“ v legendě jsou jen pro ovdovění.
+- **Od aplikace 3.37.0:**
+  - karty, štítky a popisky svazků rodokmenu na stránce osoby a vějíř předků píšou rok jako ostatní výstupy
+    („~1775–1840“, „1802–1804 – <1850“, „⚭ ~1888“), ne slovy („kolem 1775 – 1840“); vějíř v aplikaci slova
+    ponechává;
+  - vdovství je jen po sňatku: po smrti partnera, se kterým osoba sezdaná nebyla, má graf života „po smrti partnera“
+    („po smrti partnerky“), bez šrafy;
+  - povolání jdou podle data, ne podle pořadí zápisu; bez data na konci. Totéž kniha, i u bydliště
+    ([A7.4.2](#A7.4.2)).
+- **Od aplikace 3.37.0:** u jména, narození, úmrtí, sňatku a událostí časové osy stojí značka spolehlivosti,
+  s řádkem původu osoby a legendou **Co značky znamenají**; okno se řídí **Nastavení → Karta osoby → Spolehlivost
+  u údajů v kartě osoby**. **Uložit jako HTML** má řádek **Spolehlivost údajů** (pamatuje se pro strom, jinak
+  z Nastavení). Oddíl **Pro badatele** má místo jistoty údajů skupinu **Doložení údajů** („Doloženo prameny: 12
+  z 20 údajů“) ([S7.11](S7-reliability-and-verification.md#S7.11)).
 - **Ovládání:** nabídka karty osoby, **Stránka osoby**; také z vějíře; od aplikace 3.35.0 i z editoru osoby, první
   položka nabídky ⋯ u řádku **Rod** ([A4.2](A4-surnames-and-families.md#A4.2)).
 - **Platí od:** aplikace 3.18.0
+
+<!-- zdroj 3.37.0: app:59769ebc, ffcd00aa src/person-page.ts (karty, čipy a štítky svazků, vějíř předků: krátký tvar roku), d28f9c9d (bereaved „po smrti partnera“, bez šrafy) · strings.ts personPage.chart.bereaved · CHANGELOG.cs.md 3.37.0 „Jednotné výstupy“ -->
+<!-- zdroj 3.37.0: app:df3582fe src/person-page.ts (značky, řádek původu, legenda, research.certainty), src/ui/person-page-ui.ts:1541 reliability (getPersonPageExport, isOutputReliability) · strings.ts personPage.research.certainty, sourced, reliability.help · dirigent:spec/167 §2 -->
 
 <!-- zdroj: app:5cdc90b1, d57576c1 src/person-page.ts (vějíř: linie při ≥ 2 liniích, jinak pohlaví; oboustranný s ≤ 3 generacemi potomků u osoby s dětmi; přepínač tvaru a barev pamatovaný zařízením, uložená stránka bez přepínače) · strings.ts personPage.ancestors.titleTwo, metaTwo, shapeLabel, tapHintTwo · CHANGELOG.cs.md 3.35.0 „Vějíř“ · dirigent:spec/158 -->
 <!-- zdroj: 3.36.0: app:61e88f95 src/ui/person-page-ui.ts:1658 (rememberOutputPrivacy jen s living), :1552 defaultOutputPrivacy('personPage') · src/output-privacy.ts rememberedOutputPrivacy (IMPLICIT_DEFAULT, chosen) · 8073b997 src/output-privacy-default.ts · 4f704057 src/person-page.ts (protectResearchRefs hypotéz) · dirigent:spec/151 N11, C2; spec/166 K1.4 -->
@@ -347,6 +416,12 @@ instalace. **Exportovat jako aplikaci** v **Exportovat všechny stromy** dá vš
   to zachová. Nastavení ukazují platné hodnoty. Jakákoli volba **Zobrazení příjmení** nebo **Zobrazovat tituly**
   v Nastavení zobrazení autora zruší ve všech stromech i v otevřeném souboru: platí volba čtenáře. Vlastní stromy
   se řídí Nastavením. Starší soubory se řídí Nastavením.
+- **Od aplikace 3.37.0:** zaškrtávátko **Spolehlivost údajů** za **Zdroje a citace** (jen HTML, ne rychlé uložení;
+  vždy z Nastavení). Zapnuté: soubor nese značky a ukáže je podle sebe, ne podle Nastavení toho, kdo ho otevře.
+  Vypnuté: stavy, původ, potvrzení, ověření a importy údajů do souboru nejdou; hodnoty a citace zůstanou
+  ([S7.11](S7-reliability-and-verification.md#S7.11)).
+
+<!-- zdroj 3.37.0: app:3ccfe6ca src/ui/encryption-ui.ts exportReliabilityOn, setupExportReliability, index.html export-content-reliability-row, src/privacy.ts applyReliability, obálka reliability {researchTree}, DataManager.fileReliability · dirigent:spec/167 §4 -->
 
 <!-- zdroj 3.36.0: app:c8d05006 obálka HTML names { surnameDisplay, titlesShown }, TreeMetadata.authorNames, src/person-name.ts setTreeNameDisplaySource · strings.ts settings.surnameDisplay, titles.settingLabel · dirigent:spec/166 C23 -->
 <!-- zdroj: app:strings.ts importExport.app, importExport.appDesc, importExport.exportAllApp, importExport.fromHtml, embeddedMode.* · src/ui/import-export.ts · 3.33.0: app:11d35186 src/ui/encryption-ui.ts exportPresetPrivacy (html: Nastavení), src/export.ts exportAllAsApp · 47500acc privacy · 51223455 src/ui/encryption-ui.ts setupExportHouseLocation, index.html export-house-location · 539a937f src/ui/encryption-ui.ts setupExportViewMode, readExportViewMode, src/export.ts exportApp, exportFocusAsApp, exportAllAsApp viewMode, strings.ts viewMode.exportSwitch, exportHint, banner -->
@@ -531,6 +606,15 @@ ZIP `Rodokmen – <jméno> – <rok>.zip` má uvnitř složku `Rodokmen – <jm�
   - stránky a kniha dárku mají dějiny za života ([A6.3.8](A6-views.md#A6.3.8)) a stránky ★ hlavní citace
     ([A7.4.2](#A7.4.2)); žijící osoba, kterou balíček chrání, dějiny nemá. Kniha dárku má s fotkami i část
     **Materiály** ([A7.4](#A7.4)).
+- **Od aplikace 3.37.0:** přepínač **Spolehlivost údajů** („Aplikace, stránky a kniha ukazují u údajů, kdo za nimi
+  stojí; průvodní list značky vysvětlí. Výchozí podle Nastavení.“) platí pro celý balíček; pamatuje se pro příjemce,
+  dávka má jednu hodnotu. Zapnutý: aplikace, stránky a kniha mají značky. Vypnutý: žádná část značky nemá a data
+  aplikace nenesou stavy, původ, potvrzení, ověření ani importy. Kdo je chráněný nebo komu balíček vzal prameny,
+  značku nemá ([S7.11.2](S7-reliability-and-verification.md#S7.11.2)). GEDCOM a vějíř beze změny.
+- **Od aplikace 3.37.0:** kniha dárku může mít část **Vějíř předků** s obdarovaným ve středu
+  ([A7.4.3](#A7.4.3)); je vypnutá, dokud ji dárce v **Nastavení knihy…** nezapne.
+
+<!-- zdroj 3.37.0: app:001ec1a6 src/ui/gift-tree-ui.ts (krok 4 reliability), src/gift-memory.ts reliability, src/gift-package.ts · app:c87c1c87, b13eda85 src/gift-tree.ts giftSourcesTakenIds · strings.ts giftTree.pkg.reliability, reliabilityHint · dirigent:spec/167 §4 -->
 
 <!-- zdroj: app:src/gift-package.ts giftFileNames (složka, Začít zde, aplikace, stránky, kniha, vějíř na osobu u páru, Pro jiné programy/Rodokmen.ged), buildGiftPackage, estimateGiftSize · src/gift-tree.ts defaultGiftParts · src/filenames.ts unicodeFileName · strings.ts giftTree.files, giftTree.pkg.part, partsH, photosH, bookSettings, fanLook, zipH, zipNote, review.fileName · test/vysledek-1126-app-093.md (ZIP rozbalený ditto, macOS unzip) · dirigent:spec/093 K5.2, K5.3 · režim prohlížení: app:539a937f src/export.ts buildFocusAppBlob viewMode: true, src/ui/gift-tree-ui.ts review.appBrowse, dirigent:spec/153 K2.1 · 3.35.0: app:d51df223 src/ui/gift-tree-ui.ts gift-house-stories (treeHasHouses, pages nebo book; book.dlg.houseStoriesLiving, houseStoriesLivingHint), pagesSettings → showBookDialog(pages), src/gift-package.ts (settings.photos: bez webových obrázků domů a obcí a bez houseShots; bookHouseDefaults finishedHouses), src/gift-memory.ts houseStoriesLiving · strings.ts gift.pagesSettings · CHANGELOG.cs.md 3.35.0 · dirigent:spec/145 T8 -->
 
@@ -555,6 +639,11 @@ ZIP `Rodokmen – <jméno> – <rok>.zip` má uvnitř složku `Rodokmen – <jm�
 - **Od aplikace 3.36.0:** s rozšířeným výřezem a s aplikací nebo GEDCOM v balíčku má patička větu „rodiny mimo
   strom jsou jen v aplikaci a v GEDCOM, pro další výzkum“; **Rodokmen v číslech** je počítá bez nich
   ([A7.9.7](#A7.9.7)).
+- **Od aplikace 3.37.0:** se zapnutou **Spolehlivostí údajů** má list oddíl o značkách („U údajů v aplikaci, na
+  stránkách i v knize stojí malá značka: říká, kdo za hodnotou stojí.“) s legendou značek, které balíček má
+  ([S7.11](S7-reliability-and-verification.md#S7.11)).
+
+<!-- zdroj 3.37.0: app:001ec1a6 src/gift-cover.ts (oddíl #znacky, outputLegendHtml) · strings.ts giftCover.marksLead · dirigent:spec/167 §4 -->
 
 <!-- zdroj: app:src/gift-cover.ts buildGiftCover, giftFacts, giftLetterTemplate, giftDefaultSalutation, giftMessage (všechny čtyři tokeny) · strings.ts giftTree.salutationToken, template.none, template.xmas, cover.*, letter.langH, langName, motif, salutationH, messageH, reinsert, dateH, numbersH, guide.signature · dirigent:prace/1126-app-093-darovat-rodokmen (rozhodnutí A3, B3b tisk A4) · dirigent:spec/093 K7.1–K7.4 -->
 

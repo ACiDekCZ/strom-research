@@ -86,7 +86,7 @@ export function settleProposals(tree: Tree, owners?: Iterable<string>): Conflict
           "conflict",
           (x) => {
             // the person's own write settles it as theirs; strom's own pass, an agent's write: decided by nobody
-            const { decidedIn: _i, decidedBy: _b, ...rest } = x;
+            const { decidedIn: _i, decidedVia: _v, decidedBy: _b, ...rest } = x;
             return { ...rest, state: "resolved", ...(resolution ? { resolution } : {}), reasoning, ...(tree.personWrites ? { decidedBy: "user" as const } : {}), decidedAt: now(), taken: "research" };
           },
           { op: "conflict.settle", summary: `${c.id} settled: the value proposed holds now (${ref})`, targets: [...c.subject] },

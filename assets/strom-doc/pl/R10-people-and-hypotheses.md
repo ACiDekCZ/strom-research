@@ -249,7 +249,21 @@ Powiązania wybranej wersji są w drzewie od razu.
   ([S3.5.2](S3-what-the-research-knows.md#S3.5.2)). Terminal: odnośnik `strom-research://hypothesis?…` otworzy badanie
   z pytaniem; `strom hypothesis decide H… --reopen --reason "…"` przywróci rozstrzygnięcie jako otwarte.
 - **Obowiązuje od:** badanie 1.31.0 z aplikacją 3.27.0
+- **Od badania 1.42.0 (aplikacja 3.37.0):** ze sparowaną aplikacją ([R5.6.2](R5-conflicts.md#R5.6.2)) hipotezę
+  rozstrzyga się bez terminala, w dwóch krokach jak sprzeczność ([R5.6.3](R5-conflicts.md#R5.6.3)):
+  - opcje jedna pod drugą: **Przyjąć propozycję agenta: B – …**, wersje, **Żadna wersja nie obowiązuje** i **Pozostaw
+    otwartą**; pod wybraną nieobowiązkowy **Powód** (przy **Pozostaw otwartą** tylko „Nic nie zostanie zapisane;
+    hipoteza zniknie z „Czeka na załatwienie” i pozostanie otwarta.”), potem **Wyślij**;
+  - badanie zapisuje rozstrzygnięcie człowieka i powiązania wybranej wersji tak samo jak po potwierdzeniu
+    w terminalu. Aplikacja podaje wynik: „Rozstrzygnięto: B – ….” i „W drzewie od razu: Josef Horák jako dziecko
+    rodziny ….”, albo „Nie zapisano w drzewie: … (ma już rodziców z urodzenia w rodzinie …). Agent zapisze to przy
+    swojej następnej pracy.”;
+  - zmiana, przy której stare powiązanie zostaje, najpierw się zatrzymuje: „Stare powiązanie pozostanie w drzewie:
+    nowe nie zostanie zapisane, zapisze się tylko decyzja.” z **Mimo to zdecydować**;
+  - **Przywróć jako otwartą** nadal potwierdza terminal badania, tylko na komputerze z badaniem;
+  - kilka hipotez naraz: [R5.6.4](R5-conflicts.md#R5.6.4); na urządzeniu tak samo ([S5.12](S5-phone.md#S5.12)).
 
+<!-- zdroj 1.42.0: research:5bff8324, 92cd689d src/core/decide.ts device/hypothesis/H (decide | abandon | keep-open; _STAYS → 409 hypothesis.stays, confirm: stays; odpověď wrote/notWritten: merge, siblings, parents, ancestor, other; reopen 403 device.computer-only) · /status features hypothesis.stays, hypothesis.wrote · app:3fdffb63, 59c1a428 src/ui/hypothesis-decide-ui.ts · src/research-hypothesis-card.ts (reopen dál odkazem) · strings.ts research.hypoAcceptRow, hypoLeaveLine, hypoStaysWarn, hypoDecideAnyway, hypoResultDecided, hypoResultChild, hypoResultNotWritten, hypoNotWrittenWhy · dirigent:spec/174 rozhodnutí 5 -->
 <!-- zdroj: research:src/core/links.ts (hypothesis do=decide|abandon|keep-open|reopen, variant; hypotheses do=accept, ids ≤ 50) · assets/lang/cs.json ui.link.asks, ui.link.what.hypothesis.pick/repick, ui.link.hypothesis.why, pick.default, repick.default, isDecided, notInApp, joins, recorded, work, treeSame, ui.hypothesis.tree.now/off/notNow/stays, ui.hypothesis.why.parents/kept/ancestor/merge/siblings, ui.hypothesis.decided.links, ui.link.accept.list/skipped/skip.*/done · src/core/hypolinks.ts writeDecision, undoDecision, workOnLink (rodina vazby po zápisu, sloučení, nová rodina; ne vlastní údaje osob), reopenBlock (tree: vazby zvolené verze ve stromu, které rozhodnutí nezapsalo; work), changeKeeps, pickableInApp (každá vazba každé verze child nebo partners, i verze bez vazby; c769f2eb, spec 074 K1.6) · src/cli/menu-links.ts (treeSame: verze bez vazby a nic z dřívějšího zápisu ve stromu; menu-links.ts:784 recorded) · src/gedcom/export.ts (rozhodnuté a zrušené pickableInApp pro aplikaci s hypothesisPick) · app:strings.ts research.hypoCannotReopenTree · src/commands/analysis.ts hypothesis decide --from-app (rozhodnutí člověka, ne agenta), --reopen, decidedIn app · ui.link.go · src/core/live.ts /status features hypothesis.decide.link, hypotheses.accept.link · src/core/stromapp.ts APP_DECIDES_HYPOTHESES · assets/method/core.md (rozhodnutí člověka je ve stromu hned) · commity 7a8f4b53, 8e27fa5c, 06cca755, d4c6da07 · CHANGELOG.cs.md 1.31.0 „Hypotéza rozhodnutá v aplikaci Strom“ · spec 074 K1.5 -->
 
 <a id="R10.4"></a>

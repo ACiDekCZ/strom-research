@@ -183,6 +183,6 @@ test("find: a retracted name, a retracted note of a person or a family and the o
   assert.deepEqual(await found("Dvořáková"), ["P0001"]);
   assert.deepEqual(await found("Novotneho"), ["P0001"]);
   assert.deepEqual(await found("Горакова"), ["P0001"]);
-  assert.match((await w.ok(["find", "Horká"])).out, /^nothing found/);
+  assert.match((await w.ok(["find", "Horká"])).out, /^nic nenalezeno/);
   w.cleanup();
 });

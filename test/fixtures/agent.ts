@@ -205,6 +205,18 @@ if (mode === "fetch-wait") {
   strom("session", "close", "--continue", "--summary", "the images wait for the archive", "--next", "images 1-2", "--reason", "the images wait for the person's decision");
   process.exit(0);
 }
+if (mode === "fetch-background") {
+  // an archive's limit: its images fetched in the background, the task handed back; once they are here, read and done
+  const here = JSON.parse(strom("media", "list", "--recordset", "B1", "--json").stdout || "{}").total ?? 0;
+  if (here >= 2) {
+    if (task) strom("task", "done", task, "--result", `images here: ${here}`);
+    strom("session", "close", "--summary", "images read", "--next", "nothing");
+    process.exit(0);
+  }
+  strom("fetch", "zkusebni", "5359", "--images", "1-2", "--recordset", "B1", "--background");
+  strom("session", "close", "--continue", "--summary", "the images come after the archive's limit", "--next", "images 1-2", "--reason", "the images come only after the archive's limit");
+  process.exit(0);
+}
 if (mode === "echo" || mode === "limit-once") {
   // what the agent got: its arguments and the prompt on stdin
   const stdin = await new Promise<string>((resolve) => {

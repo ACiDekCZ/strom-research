@@ -187,9 +187,26 @@ Standardwerte **Klein** und **Kreis** lassen die Karte wie bisher.
   236 × 96 px“).
 - **Bedienung:** **Einstellungen** → **Personenkarte** → **Foto auf der Karte** (zwischen **Kartendetail** und der
   Vorschau): **Größe** **Klein** · **Mittel** · **Groß**; **Form** **Kreis** · **Abgerundetes Quadrat**.
-- **Gilt seit:** App 3.29.0; 3.30.0: Initialen in der Größe des Fotos
+- **Gilt seit:** App 3.29.0; 3.30.0: Initialen in der Größe des Fotos; 3.37.0: **Foto** und **Position**
+- **Ab App 3.37.0:** zwei weitere Einstellungen; die Vorgaben **Mit Foto** und **Neben dem Namen** lassen die Karte
+  wie bisher:
+  - **Foto**: **Mit Foto** · **Ohne Foto**. **Ohne Foto** nimmt Foto und Initialen von den Karten **Normal**,
+    **Detailliert**, **Matrikel** und **Eigene**; die Karte ist wie ohne Avatar, und die Marken stehen als Punkt in
+    der Ecke der Karte, wie bei der Karte **Kompakt**. Größe, Form und Position sind ausgeschaltet, bleiben aber
+    erhalten. Der Satz unter der Einstellung: „Karten ohne Foto und Initialen. Gilt für den Baum, seinen Druck,
+    Bildexport und Poster auf diesem Gerät.“ Der Editor des Porträtausschnitts sagt dann „Die Karten im Baum zeigen
+    kein Foto (Einstellungen → Personenkarte).“;
+  - **Position**: **Neben dem Namen** · **Über dem Namen**. **Über dem Namen** setzt das Foto mittig über den Namen:
+    die Karte **Normal** ist schmaler, 150 px, und je nach Größe des Fotos 106, 120 oder 152 px hoch (ein Name auf
+    mehr als zwei Zeilen verlängert die Karte); **Detailliert**, **Matrikel** und **Eigene** haben das Foto im Kopf,
+    den Namen darunter;
+  - beide Einstellungen gelten auch im Druck des Baums, im Bildexport, im Plakat und im gespeicherten HTML-Baum
+    ([A7.7](A7-book-pages-and-export.md#A7.7)); der gespeicherte Baum übernimmt sie nur, bis der Leser eine eigene
+    wählt. Eine gespeicherte Einstellung aus einer älteren Version wird als **Mit Foto** und **Neben dem Namen**
+    gelesen.
 
 <!-- zdroj: app:28480ea1 src/types.ts NORMAL_PHOTO_BOX (188×64/34, 200×64/48, 236×96/80), src/settings.ts (zařízení, výchozí small + circle), src/ui/card-fields-ui.ts, src/renderer.ts · b71d561a src/card-width.ts cardAvatarSize (30/44/72), výška Vlastní 70/98 + 17 na řádek · strings.ts cardDensity.photoTitle, photoSize, photoSmall, photoMedium, photoLarge, photoShape, photoCircle, photoRounded, photoCompact, size · CHANGELOG.cs.md 3.29.0 „Fotka na kartě“ · dirigent:test/vysledek-1115-app-096-fotka.md · spec 096 P1 · export: app:64ae50ca src/export-image.ts, src/renderer.ts (poster, PDF po listech; výchozí small + circle bajt po bajtu jako dřív), strings.ts cardDensity.photoScope · spec 096 P2 · 3.30.0: app:0bed2a88 src/types.ts NORMAL_PHOTO_BOX (avatar = fotka i iniciály), src/renderer.ts viewHasAvatar (dřív viewHasPhoto), src/card-width.ts normalCardTextWidth (126 px u každého avataru), avatarInitialsSize (avatar × 0,36: 17/29, 16/26), src/export-image.ts getPosterCardPhoto (každá karta s avatarem), strings.ts cardDensity.photoScope · e2e/card-photo.spec.ts, poster-card-photo.spec.ts · CHANGELOG.cs.md 3.30.0 „Fotka na kartě“ · spec 103 K2.1–K2.3 · dirigent:test/vysledek-1116-app-103-tabulka.md -->
+<!-- zdroj 3.37.0: app:9e6b9e74 src/layout-config.ts NORMAL_PHOTO_ABOVE_BOX (150 × 106/120/152), NORMAL_PHOTO_ABOVE_PAD · src/settings.ts (show, place; starší volba = s fotkou, vedle jména) · src/ui/card-fields-ui.ts · src/export-image.ts · src/ui/portrait-editor.ts:174 notOnCard · strings.ts cardDensity.photoShow, photoOn, photoOff, photoPlace, photoBeside, photoAbove, photoNone, portrait notOnCard · CHANGELOG.cs.md 3.37.0 „Rodiče na místě a fotka na kartě“ · dirigent:spec/176 K2.1–K2.3 -->
 
 <a id="A6.1.5"></a>
 ### A6.1.5 Linienmarkierung
@@ -362,6 +379,30 @@ Daten ([A6.4](#A6.4), **Ab App 3.27.0**).
 
 <!-- zdroj 3.36.0: app:6e910fd8 src/card-fields.ts cardMarriage (isPrimary, jinak unionsInOrder[0]) · app:f08db634 src/lineage.ts (unionsInOrder, sortByBirth přes inBirthOrder), src/book-blocks.ts, src/family-pages-html.ts, src/person-page.ts (partnersInMarriageOrder) · app:57e4ae9d src/csv-export.ts, src/gift-guide.ts (marriagesLatestFirst), src/gift-preview-model.ts, src/picker-distinguish.ts (marriagesLatestFirst), src/ui/person-read-ui.ts, src/ui/relationships-panel.ts · app:1de1446d src/csv-export.ts (pořadí nechráněného stromu) · dirigent:spec/166 C12–C17, N2–N6 -->
 <!-- zdroj: app:35ac39dd src/marriage-order.ts marriageOrder (manual: pořadí partnerships, jinak compareMarriages; standIns omit|last), marriagesInOrder, marriageOrderIndex, inMarriageOrder, marriagesLatestFirst, marriageOrderClash (jen ruční, klíč A > klíč B, bez data nikdy), marriageClashDetail, tidyMarriageOrderMark · src/data.ts setMarriageOrder, clearMarriageOrder (Zpět undo.marriageOrder, auditLog.updatedPerson 'Pořadí sňatků'; false jen ke čtení / zamčená osoba; Podle dat ponechá partnerships) · merge: ponechaná osoba drží pořadí, odebrané za ní, manual nepřebírá · extractSubtree (dárek, export části) · src/ui/relationships-panel.ts, src/ui/marriage-order-ui.ts (unionOrdinal, ↑ ↓ jen bez zámku a jen ke čtení, stateAuto/stateManual, byDates, clash s neuloženými daty, added, position) · src/person-page.ts personPage.marriageOrderLink (links==='app', editovatelná osoba, 2+ svazky), dialog dialogTitle (telefon list 44 px, 560 px), clashPage jen v okně · src/book-blocks.ts, src/family-pages-html.ts marriageOrder (do 3.32.0 podle roku), src/fan-chart.ts familiesOf · src/types.ts Person.marriageOrderManual, migrateData v28 · strings.ts marriageOrder.*, undo.marriageOrder · CHANGELOG.cs.md 3.33.0 „Pořadí sňatků“ · dirigent:spec/152 -->
+
+<a id="A6.1.8"></a>
+### A6.1.8 Eltern an Ort und Stelle, wenn Vorfahren über mehrere Linien verwandt sind
+
+Wenn zur zentralen Person ein Sohn und eine Tochter derselben Vorfahren führen (die Vorfahren sind über mehrere Linien
+verwandt), zeichnet die Ansicht Familie die zweite Linie als Nachkommen. Eine in diese Linie eingeheiratete Person
+stand dann ohne Eltern da, obwohl sie in die Ansicht gehören; gezeigt hat sie erst ein Fokus auf diese Person. Ab
+App 3.37.0 zeigt sie der Reiter „▸ Eltern“ direkt an Ort und Stelle.
+
+- Die Karte einer solchen Person hat den Reiter „▸ Eltern“ wie ein Vorfahr am Rand der Tiefe **Vorfahren**
+  ([A6.1.3](#A6.1.3)). Ein Klick zeigt über der Karte ihre Eltern mit deren Familie und Vorfahren; ein zweiter Klick
+  blendet sie wieder aus.
+- Die Blase des Reiters nennt die Eltern, sagt, warum sie fehlen („Hier nicht gezeichnet: Die Familien sind über
+  mehrere Linien verwandt.“), und bietet als zweiten Weg **Auf … fokussieren** an („Neue Mitte des Baums mit allen
+  Zweigen.“).
+- **Grenzen:** die zentrale Person, die Tiefe und die übrigen Karten bleiben; weder die Daten noch gespeicherte
+  Ansichten ändern sich. Die gezeigten Eltern gelten wie andere an Ort und Stelle gezeigte Familien: eine neue
+  zentrale Person, eine andere Ansicht oder ein anderer Stammbaum heben sie auf.
+- **Bedienung:** App, Ansicht Familie: der Reiter „▸ Eltern“ auf der Karte der Person; in der Blase **Auf …
+  fokussieren**.
+- **Gilt seit:** App 3.37.0
+
+<!-- zdroj: app:4d52c0eb src/layout/pipeline/4-measure.ts parentsWithoutBlock, src/layout/pipeline/index.ts extraDepthFor, types.ts LayoutResult.parentsNotBuilt · src/renderer.ts depthEdge (ancestorDepthEdge + parentsNotBuilt), parentsTab bublina (parentsOtherLine, nestedFocusHtml) · strings.ts focus.parentsOtherLine, nestedFocusRow, nestedFocusHint · e2e/parents-tab.spec.ts · test/implex-inlaws.json · CHANGELOG.cs.md 3.37.0 „Rodiče na místě a fotka na kartě“ · dirigent:spec/176 K1.1–K1.3, tiket K068 (a) -->
+
 <a id="A6.2"></a>
 ## A6.2 Ansicht Nachkommen
 
@@ -408,6 +449,10 @@ Die Zeitleiste zeigt die Personen der Ansicht als Lebensbalken auf einer Jahresa
   ([S11.1](S11-protecting-living-people.md#S11.1)); dieselbe Regel gibt das Zeichen † auf den Karten ([A6.1](#A6.1)).
   Der Abschnitt **Geschichte zu Lebzeiten** im Detail der Person hat nur die Geschichte der Person
   ([A6.3.4](#A6.3.4), [A6.3.8](#A6.3.8)).
+- **Ab App 3.37.0:** die Namensspalte ist so breit, wie die Namen es brauchen; ein langer Name wird zuerst gekürzt
+  (Titel, Vornamen), dann geht er auf zwei Zeilen, und der Nachname wird nicht abgeschnitten. Auf einem Touchscreen
+  zeigt ein gehaltener Finger den ganzen Namen. Poster und Druck haben die Spalte ebenfalls nach den Namen
+  ([A6.3.9](#A6.3.9)).
 - **Ab App 3.30.0:** mit eingeschalteter **Linienmarkierung** ([A6.1.5](#A6.1.5)) steht vor dem Namen der Person ein
   Linienzeichen in der gewählten Form (eine Person in beiden Linien zwei Zeichen, bei Eltern gleichen Geschlechts 1
   und 2); Überfahren des Zeichens nennt die Linie in Worten. Der Lebensbalken behält die Farbe des Geschlechts und
@@ -706,7 +751,10 @@ Anna Vlková“.
   ist eine Trennung.
 - **Bedienung:** ohne Einstellung; gilt in der Sprache der App.
 - **Gilt seit:** App 3.36.0
+- **Ab App 3.37.0:** das Alter eines Verwandten beim Tod mit unsicherem Datum ist „(etwa 28)“ wie auf den
+  Familienseiten; ergeben die Daten kein Alter („>1880“), keines.
 
+<!-- zdroj 3.37.0: app:c4756970 src/chronology-kin.ts (ageReached, card.ageAbout místo ageBetween) -->
 <!-- zdroj: app:bec70eaa, 043aa3cf, d5146892 src/chronology-kin.ts kinWordFor (dítě, rodič, partnerTerm: married/divorced → manžel/manželka, jinak partner; ostatní findRelationship), familyRelTerm, twinNames, afterName (kinTwin, kinAge, shielded bez roku a věku), kinPointHtml, kinCoupleEventHtml, kinNamesHtml (vztah jen u příbuzných), fillKin (span.ev-rel, nezlomitelná mezera) · strings.ts personModal.kinBorn, kinDied, kinDiedBuried, kinBuried, kinMarried, kinDivorced, kinParted, kinAge, kinTwin, lifelineMarried, sectionLifeline · CHANGELOG.cs.md 3.36.0 „Vztah v chronologii“ · app:640827fa · dirigent:spec/164 §12, K1.7 -->
 <!-- zdroj: app:82793dbc src/chronology-kin.ts:236 (unmarried → kinPartnered), :241 (lifelinePartnership, lifelinePartnershipUnknown) · strings.ts personModal.kinPartnered, lifelinePartnership, lifelinePartnershipUnknown · dirigent:spec/166 D2 -->
 
@@ -767,6 +815,53 @@ im Detail der Person in der Zeitleiste, auf der Personenseite, im Buch, auf den 
 - **Gilt seit:** App 3.36.0
 
 <!-- zdroj: app:b7150631, b37cbd6a, 236607e3, 3b9f2791, d45046d1, 1a84d85b (ověřeno na cc8fc500) · src/history.ts residencePoints (RESIDENCE_KINDS, první křest za narození), LIVED_MARGIN 5, PRESENT_YEARS 30, HISTORY_EARLIEST_YEAR 1600, lifeEndYear, livedSpan, placesInYear, personLived (kraj ze všech míst v letech vazby), livedYearOf (jen v lo–hi), parentResidences (jen rodiče, každý do konce svého života), lifeBounds (lo = narození ?? první údaj), computePersonHistory (každá událost jednou), computeTimelineHistory, computeTimelineDetailHistory · src/events.ts:146 NOT_RESIDENCE_EVENT_TYPES · src/person-page.ts:772 (parents jen mimo chráněnou žijící), historyNoPlace · src/book-blocks.ts:629 historyMax 3 / 6 · src/ui/history-card-ui.ts:323 · src/ui/timeline-detail-ui.ts:631–634 · src/rod-timeline.ts buildRodTimeline (členové a manželé, bez rodičů, chráněná osoba se nepočítá) · strings.ts history.byParents, byParentsNote, stateNoPlace, timeline.detail.secHist, eventTypes.* · CHANGELOG.cs.md 3.36.0 „Dějiny za života“ · dirigent:spec/166 K2.6, N8, N9, D7 -->
+
+<a id="A6.3.9"></a>
+### A6.3.9 Die Namensspalte
+
+Die Namensspalte links der Achse ist so breit, wie die Namen es brauchen. Die App misst die Namen vor jedem Zeichnen
+in der Schrift der Achse; wird die Schrift noch geladen, berechnet sie die Spalte nach dem Laden neu. Bis App 3.37.0
+hatte die Spalte eine feste Breite (160 px, auf dem Telefon 96 px) und schnitt lange Namen ab.
+
+- **Anordnung:** alle Zeilen haben in einem Zeichnen dieselbe Höhe.
+  - am Computer stehen Name und Jahre in einer Zeile, die Jahre als Spalte rechts, wenn so alle Namen ganz passen;
+  - sonst hat jeder Name seine eigene Zeile und darunter in kleiner Schrift die Jahre. Auf dem Telefon stehen die
+    Jahre immer unter dem Namen; bei der Familie einer Person auf der Achse stehen dort statt der Jahre die Beziehung
+    und die gemeinsame Zeit ([A6.3.6](#A6.3.6));
+  - Jahre: „1705–1760“, eine lebende Person „1950–“, ein unbekanntes Ende „1705–?“, ohne Geburtsjahr „† 1709“.
+- **Breite der Spalte:** am Computer von 160 px bis zu einem Viertel der Breite der Achse, wobei diese Obergrenze
+  immer zwischen 220 und 300 px liegt; auf dem Telefon von 96 px bis zu einem Drittel der Breite der Achse; im Druck
+  160 bis 300 px. Das Personendetail nimmt sich sein Feld vor dem Messen.
+- **Kürzen:** ein Name, der nicht in die Spalte passt, wird in dieser Reihenfolge gekürzt:
+  1. ohne Titel;
+  2. der erste Vorname ganz, die weiteren als Initialen („Josef V. Horák“);
+  3. alle Vornamen als Initialen („J. V. Horák“);
+  4. zwei Zeilen: die Vornamen über dem Nachnamen, dann der erste Vorname mit Initialen über dem Nachnamen, dann der
+     Nachname nach dem Bindestrich umbrochen („Horáková-“ / „Vlková“), zuletzt Initialen über dem Nachnamen.
+
+  Der Nachname wird nicht gekürzt und bricht nur nach einem Bindestrich um. Auslassungspunkte „…“ kommen nur dort, wo
+  keine Form passt. Zwei Zeilen bekommt ein Name nur, wenn er auch gekürzt nicht in eine Zeile passt; die Zeilen der
+  ganzen Achse sind dann höher.
+- **Gleiche Kürzung:** zwei Personen, deren Namen sich zur selben Form kürzen würden, behalten die Vornamen ganz (in
+  einer Zeile oder über dem Nachnamen).
+- **Notiz unter dem Namen:** Beziehung und gemeinsame Zeit auf dem Telefon verbreitern die Spalte nicht; was nicht
+  passt, endet mit Auslassungspunkten. Jahre unter dem Namen verbreitern die Spalte.
+- **Geöffnete Zeile:** im Detail auf der Achse ([A6.3.4](#A6.3.4)) ist der Name ganz, in der Spalte umbrochen, und die
+  Zeile ist so hoch, wie der Name es braucht.
+- **Finger halten:** auf einem Touchscreen zeigt ein eine halbe Sekunde auf einem Namen oder einer Linie gehaltener
+  Finger ein Kärtchen mit dem ganzen Namen, wie beim Überfahren mit der Maus. Eine Bewegung des Fingers um mehr als
+  10 px oder ein zweiter Finger (Zusammenziehen) bricht das Halten ab. Das Heben des Fingers blendet das Kärtchen aus
+  und öffnet das Detail nicht; ein kurzes Tippen öffnet das Detail wie früher.
+- **Poster:** die Namensspalte hat die Breite des längsten ganzen Namens mit Jahren und Linienzeichen, von 190 bis
+  360 px; die Jahre stehen als Spalte rechts. Auslassungspunkte kommen erst über 360 px. Das PDF in Blättern hat
+  dieselbe Spalte wie das Bild.
+- **Druck** (Druck des Browsers, Strg+P): die ganze Achse ohne Detail, die Spalte wird gleich gekürzt wie auf dem
+  Bildschirm.
+- **Bedienung:** App: Ansicht **Zeitleiste**; auf einem Touchscreen den Finger auf einem Namen halten; **Poster
+  exportieren**.
+- **Gilt seit:** App 3.37.0
+
+<!-- zdroj: app:e28aa5cb, fd34000e, 9acab771 src/timeline-names.ts timelineLabelBounds (print 160–300, narrow 96–w/3, jinak 160–min(300, max(220, w/4))), labelYears, nameVariants, twoLineVariants, surnameBreaks, planTimelineLabels (line/under/two, rowH 30/28, 44/40, stejný tvar → celé křestní jméno, ellipsize jen když nic nesedí, poznámka spec 164 sloupec nerozšiřuje), posterLabelW (190–360) · src/renderer.ts timelineNameMeasure, timelineFontsPending, beforeprint timelinePrinting · src/timeline-chart.ts timelineRowSub, plakát labelYears vpravo · src/ui/export-image-ui.ts timelinePosterGeometry(model, meta, branches) · src/ui/timeline-detail-ui.ts wireTimelineHold (HOLD_MS 500, HOLD_MOVE_PX 10, druhý prst, swallow click), timelineOpenRow labelW · v3.36.0 renderer LABEL_W 96/160 · CHANGELOG.cs.md 3.37.0 -->
 
 <a id="A6.4"></a>
 ## A6.4 Fächer
@@ -1027,13 +1122,19 @@ Im eigenen Stammbaum (ohne Forschung) schlägt die App die Lage der Orte selbst 
 Stammbaum aus der Forschung bestimmt die Forschung die Orte ([R4](R4-places.md)).
 
 - **Grenzen:**
-  - vor dem ersten Nachschlagen fragt die App (**Koordinaten online nachschlagen?**). Hinaus gehen nur Ortsnamen,
-    keine Namen von Personen, keine Daten und Beziehungen. Höchstens etwa eine Anfrage pro Sekunde;
+  - die Karte sucht nur auf Anweisung eines Menschen: mit der Schaltfläche **N Orte auf der Karte finden** in der
+    Statusleiste ([A6.5.2](#A6.5.2)), **Erneut versuchen** nach einem Fehler oder bei einem Ort im Fenster **Orte**
+    und im Menü des Ortes ([A6.5.10](#A6.5.10), [A6.5.12](#A6.5.12)). Das Öffnen der Karte oder des Fensters
+    **Orte** sucht selbst nichts;
+  - vor der ersten Suche fragt die App (**Orte online auf der Karte finden?**, Schaltfläche **Auf der Karte finden**;
+    bis App 3.37.0 **Koordinaten online nachschlagen?**). Hinaus gehen nur Ortsnamen, keine Namen von Personen, keine
+    Daten und Beziehungen. Höchstens etwa eine Anfrage pro Sekunde;
   - die Koordinaten werden im Stammbaum gespeichert: jeder Ort wird einmal nachgeschlagen, und die Karte funktioniert
     dann auch ohne Verbindung;
   - das automatische Nachschlagen nimmt das **erste Ergebnis** des Dienstes für den geschriebenen Namen. Bis App
     3.23.0 unterschied es dabei gleichnamige Gemeinden nicht: ein Ort konnte so in eine gleichnamige Gemeinde
-    anderswo fallen. Eine Lage, die nicht in den Stammbaum passt, markiert **Prüfen** ([R4.4.1](R4-places.md#R4.4.1));
+    anderswo fallen. Eine Lage, die nicht in den Stammbaum passt, markiert **Verdächtige Position** (bis App 3.37.0
+    **Prüfen**, [R4.4.1](R4-places.md#R4.4.1));
   - nur ein Ort mit Hausnummer, den der Dienst nicht gefunden hat, wird nach der Gemeinde nachgeschlagen. Von den
     Gemeinden dieses Namens wird die gewählt, die den übrigen Orten des Stammbaums am nächsten liegt („Mehrere Orte
     tragen diesen Namen; gewählt wurde der, der den übrigen Orten des Stammbaums am nächsten liegt.“); beim Ort steht
@@ -1062,7 +1163,19 @@ Stammbaum aus der Forschung bestimmt die Forschung die Orte ([R4](R4-places.md))
 - **Gilt seit:** App 1.10.0; **Falsche Stelle? Diesen Ort korrigieren** 1.10.1; **Verwaiste Orte bereinigen** 2.1.0;
   Lage nach dem Ort 3.21.0; die nächste gleichnamige Gemeinde bei jedem Ort und die Zahl der Gemeinden in der Prüfung
   3.24.0
+- **Ab App 3.37.0:**
+  - eine Position, die die Karte selbst gefunden hat, schreibt der Stammbaum mit der Herkunft **Karte
+    (OpenStreetMap)**, und die Karte zeichnet sie als umrissenen Punkt, bis jemand sie bestätigt
+    ([A6.5.9](#A6.5.9)). In die Mitte des Stammbaums zählen auch die Positionen **Aus der Karte gewählt**;
+  - Orte, die die Karte nicht gefunden hat, merkt sich der Stammbaum als **Von der Karte nicht gefunden**
+    ([A6.5.11](#A6.5.11));
+  - nach der Suche sagt eine Meldung, wie viele Orte die Karte gefunden hat, wie viele davon unter mehreren
+    gleichnamigen Orten und wie viele sie nicht gefunden hat („Die Karte hat 12 Orte gefunden, 2 davon unter mehreren
+    gleichnamigen Orten gewählt. 3 Orte hat sie nicht gefunden.“). Hat die Karte etwas nicht gefunden oder unter
+    mehreren Orten gewählt, bietet sie **Prüfen ›** an: es öffnet das Fenster **Orte** mit dem Chip **Zu
+    entscheiden**. Sonst bietet sie **Orte** an.
 
+<!-- zdroj 3.37.0: app:721227fd, a53a05b6, 9bf77959 (ověřeno na 9acab771) src/ui/map-ui.ts startGeocoding (jen mapBarAction('geocode') a busy.retry), confirmGeocoding (consentTitle, consentConfirm, consentBody podle výzkumu), stampedGeo 'map', markPlacesMissed, geocodeDone (multi), geocodeCheck → filter decide · src/geocode.ts isPersonsGeo (hand, pick, keptAt) · src/ui/places-identify-ui.ts run · strings.ts map.consentTitle, consentConfirm, geocodeDone, geocodeCheck -->
 <!-- zdroj: app:src/geocode.ts hlavička, REQUEST_INTERVAL_MS=1100, geocodePlace (limit 1, parseGeocodeResponse první výsledek), geocodeTown/pickTownHit nearestTo (od v3.21.0), geocodePlaces townFallback · app:src/strings.ts map.consentTitle, consentBody, settingLabel, wrongSpot (v1.10.1), searchLabel, attachOnly, useForOthers, cleanOrphans (v2.1.0), nearestTown, byTown, doneWithMisses · FB podnět 2026-11-04 (stejnojmenná obec) · od 3.24.0: geocode.ts treeCenter (medián, PERSONS_CENTER_MIN=3), sameNamedTowns, pickPlaceHit (townChoices), buildGeocodeUrl limit · place-check.ts multi count · strings.ts checkMulti(n) · merge-executor test (ruční poloha zůstane) · commit 046967d -->
 
 <a id="A6.5.2"></a>
@@ -1072,27 +1185,40 @@ Bei einem Stammbaum mit Forschung bietet die Statusleiste der Karte die Orte ohn
 ([R4.4](R4-places.md#R4.4)). Die Schaltfläche öffnet das Fenster **Orte** mit einer Vorschau; in die Warteschlange der
 Forschung kommen die Orte erst nach **Vormerken**.
 
+- **Statusleiste:**
+  - solange die Karte nicht alle Orte ohne Position im Bereich gesucht hat: „N Orte auf der Karte, K ohne Position.“,
+    **⌖ K Orte auf der Karte finden**, bei einem Stammbaum mit Forschung **In der Forschung suchen** und **Orte**.
+    Unter den Schaltflächen eine leise Zeile „Die Karte sucht sofort und kostenlos, die Forschung bei ihrem Lauf.“;
+  - wenn die Karte schon alle Orte ohne Position gesucht hat ([A6.5.11](#A6.5.11)): „N Orte auf der Karte · K nicht
+    gefunden“, bei einem Stammbaum mit Forschung **In der Forschung suchen (n)** und „? N zu bestätigen ›“ (öffnet
+    **Offen** im Forschungsbereich), dann **Orte**. **… auf der Karte finden** gibt es dort nicht mehr;
+  - **Orte** ist immer in der Leiste, auch wenn alles auf der Karte ist.
 - **Grenzen:**
-  - vor der Suche der Karte steht in der Leiste neben der Kartensuche **In der Forschung**. Nach der Suche, wenn die
-    Karte manche Orte nicht gefunden hat, zeigt die Leiste „N Orte auf der Karte · K nicht gefunden“ und **In der
-    Forschung suchen (K)**, gegebenenfalls „N zu bestätigen ›“ (öffnet **Offen** im Forschungsbereich);
-  - die Schaltfläche gibt es nur bei einem Stammbaum mit Forschung und nur, wenn es etwas zu suchen gibt: einen Ort
-    ohne Lage oder nicht bestimmt, der noch nicht in der Warteschlange ist, nicht bearbeitet wird und nicht auf eine
-    Antwort wartet;
+  - **In der Forschung suchen** gibt es nur bei einem Stammbaum mit Forschung am Computer, auf dem die Forschung
+    läuft, und nur, wenn es etwas zu suchen gibt: einen Ort ohne Position (**Noch nicht gesucht**, **Von der Karte
+    nicht gefunden**) oder **Von der Forschung nicht bestimmt**, der noch nicht in der Warteschlange ist, nicht
+    bearbeitet wird und nicht auf eine Antwort wartet;
   - das Fenster **Orte** zeigt die Vorschau „N Orte ohne Karte in der Forschung suchen“. Vor **N Orte vormerken** wird
     nichts vorgemerkt, und kein Ort wird doppelt vorgemerkt;
-  - läuft die Forschung auf einem anderen Computer, oder auf dem Telefon, sagt die App statt des Fensters, wo die
-    Suche geht: „Suchen und prüfen geht in der Forschung auf dem Computer, wo sie läuft. Der Stand der Orte kommt mit
-    dem Stammbaum hierher.“, auf dem Telefon „Suchen und prüfen geht am Computer mit der Forschung. Fragen zu Orten
-    lassen sich auch hier beantworten, in Offen.“ Ältere Forschung: „Diese Version der Forschung sucht noch keine
-    Orte.“;
+  - auf einem anderen Computer und auf dem Telefon gibt es die Schaltfläche nicht, und die leise Zeile sagt „Die
+    Forschung sucht auf dem Computer, auf dem sie läuft.“; in einem Fenster ohne geöffnetes Hauptfenster „Aktionen
+    der Forschung laufen über das Hauptfenster der App; das Hauptfenster ist gerade nicht geöffnet.“; mit einer
+    älteren Forschung „Diese Version der Forschung sucht noch keine Orte; der Stand der Orte aus der Forschung ist
+    sichtbar.“;
   - beim Verfolgen der Forschung auf der Karte ([S4.1.3](S4-research-from-the-app.md#S4.1.3)) bietet die Zeile „… –
-    ohne Position auf der Karte“ **In der Forschung suchen**: sie merkt diesen einen Ort sofort vor, ohne Vorschau;
-    das Vormerken lässt sich in der Meldung zurücknehmen.
-- **Bedienung:** App: Karte → Statusleiste → **In der Forschung**, nach der Kartensuche **In der Forschung suchen
-  (K)** → Fenster **Orte** → **N Orte vormerken**.
+    ohne Position auf der Karte“ **In Orte öffnen** und am Computer mit der Forschung **In der Forschung suchen**: sie
+    merkt diesen einen Ort sofort vor, ohne Vorschau; das Vormerken lässt sich in der Meldung zurücknehmen. Anderswo
+    steht unter den Zeilen dieselbe leise Zeile wie in der Leiste.
+- **Bedienung:** App: Karte → Statusleiste → **In der Forschung suchen**, nach der Suche der Karte **In der Forschung
+  suchen (n)** → Fenster **Orte** → **N Orte vormerken**.
 - **Gilt seit:** App 3.25.0
+- **Ab App 3.37.0:** die Schaltfläche **In der Forschung** heißt **In der Forschung suchen** und die Suche der Karte
+  **K Orte auf der Karte finden**; die Leiste hat eine leise Zeile. Der Stand nach der Suche bleibt auch nach
+  erneutem Öffnen des Stammbaums, weil sich der Stammbaum merkt, was die Karte nicht gefunden hat. Auf einem anderen
+  Computer und auf dem Telefon sagt dasselbe statt des erklärenden Fensters die leise Zeile. Beim Verfolgen bietet die
+  Zeile eines Ortes ohne Position **In Orte öffnen** statt **Position suchen**.
 
+<!-- zdroj 3.37.0: app:9bf77959, 43f85293 (ověřeno na 9acab771) src/place-actions.ts mapBarState (after = missingTried >= missing) · src/ui/map-ui.ts renderMapStatus (look jen stepAccess ok, stavy none/missed/undet; confirm jen po hledání; barSub, mapBarAwayLine), map-follow-ui.ts (map.locate, mapFollowAwayHtml) · strings.ts map.lookUp, missing, barSub, barSubAway, places.onMap.notFound, lookResearch, lookResearchShort, confirm; places.dialog.mainClosed, steps.old; map.locate (v3.36.0 „Dohledat polohu“) -->
 <!-- zdroj: app:src/ui/map-ui.ts (stavový pruh, lookResearch, lookable), src/ui/place-actions.ts, src/ui/places-research-ui.ts (bulkLook, bulkLookHead, bulkLookGo, nic dvakrát), src/ui/map-follow-ui.ts (noCoords + places.research.look, Undo) · strings.ts map.onMap.notFound, lookResearch, lookResearchShort, lookResearchTitle, confirm; places.dialog.elsewhere, phoneLine, oldResearch · CHANGELOG.cs.md 3.25.0 · commit 2246ca28 · spec 058 -->
 
 <a id="A6.5.3"></a>
@@ -1337,6 +1463,198 @@ weitere Ereignisse der Person und des Paares). Ein Ort ohne Koordinaten zählt a
 - **Gilt seit:** App 3.31.0
 
 <!-- zdroj: app:src/places.ts personHasMapPlace (narození, úmrtí, události osoby, svazek start/end/události; místo bez souřadnic se počítá) · src/ui/map-ui.ts renderMapStatus (map-status-unplaced, ne při geocodingu, chybě, offline) · src/ui/map-scope-ui.ts (Tabulka v rozsahu výběru s filter noPlace) · src/ui/table-view/table-ui.ts openTableForSelection · src/ui/table-view/table-filter.ts CHIP_ORDER noPlace · strings.ts map.selUnplaced, selUnplacedLink, table.chip.noPlace, chipNoPlaceTitle · app:2a578474, 39020cf1 · ZADANI_DEV_vyber-osob §5 · spec 120 K1.4 -->
+
+<a id="A6.5.9"></a>
+### A6.5.9 Herkunft der Position
+
+Jede Position auf der Karte trägt, wer sie gewählt hat. Nach der Herkunft sagt die App, wie sicher die Position ist,
+und zeichnet den Punkt gefüllt oder nur umrissen.
+
+| Herkunft (Zeichen) | Wer die Position gewählt hat | Satz in **Warum hier** |
+|---|---|---|
+| ◆ **Von der Forschung bestimmt {Datum}** | die Forschung aus den Einträgen ([R4.1](R4-places.md#R4.1)) | die Begründung der Forschung |
+| ◆ **In der Forschung entschieden {Datum}** | ein Mensch in der Antwort auf eine Frage der Forschung ([R4.5](R4-places.md#R4.5)) | „Ein Mensch hat es in der Forschung entschieden; die Forschung ändert es nicht.“ |
+| ✛ **Von Hand gesetzt** | ein Mensch unter dem Kreuz in der Karte | „Auf der Karte gesetzt am {Datum}. Nichts überschreibt eine Position von Hand.“ |
+| ⌖ **Aus der Karte gewählt** | ein Mensch aus den Suchergebnissen der Karte | „Aus den Ergebnissen der Karte gewählt am {Datum}.“ |
+| ⌖ **Karte (OpenStreetMap)** | die Karte selbst nach dem Namen ([A6.5.1](#A6.5.1)) | „Die Karte hat sie selbst nach dem Namen gewählt; niemand hat sie bestätigt.“ |
+| ⇄ **Von anderswo übernommen** | die Forschung hat die Position aus einer anderen Quelle übernommen | – |
+| **Herkunft der Position unbekannt** (ohne Zeichen) | nicht erfasst, etwa bei einer Position aus einer früheren Version der App | „Eine ältere Position: Es ist nicht bekannt, wer sie gewählt hat; niemand hat sie bestätigt.“ |
+
+- **Gefüllter und umrissener Punkt:** eine Position von der Forschung oder von einem Menschen zeichnet die Karte als
+  gefüllten Punkt. Eine Position, die die Karte selbst gewählt hat, und eine Position ohne Herkunft, die niemand
+  bestätigt hat, zeichnet sie als umrissenen Punkt, auch in der **Migration im Zeitverlauf**. **Beibehalten** bei
+  einer verdächtigen Position ([R4.4.1](R4-places.md#R4.4.1)) bestätigt sie: der Punkt ist gefüllt, und **Warum
+  hier** sagt „Nach der Prüfung von einem Menschen beibehalten.“ Ändert sich die Position, gilt die Bestätigung nicht
+  mehr.
+- **Legende** **Punkte auf der Karte** in der Statusleiste: ein gefüllter Punkt „bestätigte Position“, ein umrissener
+  „von der Karte selbst gewählt“, ein Punkt mit **!** „verdächtig“. Sie erscheint nur, wenn die Karte beide Arten von
+  Punkten oder eine verdächtige Position zeigt.
+- **Die Blase eines Ortes** auf der Karte hat das Abzeichen des Zustands und der Herkunft und bei jeder Position
+  **Warum hier ›**: wer die Position gewählt hat und den Satz zur Sicherheit, bei einer Position von der Forschung
+  deren Begründung. Bei einer verdächtigen Position steht der Grund („Verdächtige Position: …“) und **Beibehalten**,
+  **Position ändern** und **In der Forschung prüfen**. Auf dem Telefon und auf einem anderen Computer als dem, auf dem
+  die Forschung läuft, steht statt der letzten Schaltfläche „In der Forschung prüfen geht am Computer mit der
+  Forschung.“
+- **Grenzen:**
+  - die Herkunft wird mit der Position in den Stammbaum geschrieben: die Karte schreibt **Karte (OpenStreetMap)**, die
+    Wahl aus den Ergebnissen **Aus der Karte gewählt**, das Setzen unter dem Kreuz **Von Hand gesetzt**; die Herkunft
+    einer Position von der Forschung kommt mit ihrem Eintrag;
+  - **In der Forschung prüfen** wird bei einer Position von einem Menschen nicht angeboten (**Von Hand gesetzt**,
+    **Aus der Karte gewählt**, **In der Forschung entschieden**);
+  - die Forschung bekommt nur die Koordinaten, nicht die Herkunft der Position ([R4.3](R4-places.md#R4.3)).
+- **Bedienung:** App: Karte → Punkt → **Warum hier ›**, **Beibehalten**, **Position ändern**, **In der Forschung
+  prüfen**; Fenster **Orte** → **Warum hier** ([A6.5.10](#A6.5.10)); Personendetail → Zeichen der Herkunft
+  ([A6.5.12](#A6.5.12)).
+- **Gilt seit:** App 3.37.0 (bis App 3.37.0 gab es **Warum hier** nur bei einer Position von der Forschung, und alle
+  Punkte waren gefüllt)
+
+<!-- zdroj: app:721227fd, 0f9f5c38, 1f5c4013, a53a05b6, f987f2bb, abf369d6 (ověřeno na 9acab771) src/place-identity.ts PlaceOrigin, isPersonOrigin, isConfirmedLocation (map/unknown jen s keptAt = hash polohy), placeSureText, ORIGIN glyfy · src/types.ts PlaceGeo.origin · src/places-bridge.ts originOfBy (research/person→decided/adopted→other) · src/ui/map-ui.ts startGeocoding stampedGeo 'map', mapPointMarks, mapBarLegendHtml, bublina whyHere, phoneCheck · src/places-dialog.ts canCheck, hasWhyHere · strings.ts places.origin, places.sure, places.onMap.whyHere, checkMark, phoneCheck, map.legend* -->
+
+<a id="A6.5.10"></a>
+### A6.5.10 Fenster Orte: Zustand und wer an der Reihe ist
+
+Das Fenster **Orte** zeigt bei jedem Ort seinen Zustand und wer an der Reihe ist. Die Position suchen drei Wege, jeder
+mit seinem Wort: **Finden** sucht die Karte, **Suchen** die Forschung, **Von Hand setzen** ein Mensch.
+
+- **Oben:** der Umschalter des Bereichs (nur geöffnet aus der Karte, [A6.5.7](#A6.5.7)), die Schritte **Wie ein Ort auf
+  die Karte kommt**, eine Übersicht mit Chips und die Sammelaktionen. Die Schritte:
+  - ⌖ „Die Karte (OpenStreetMap) sucht nach dem Namen – sofort, kostenlos, nur der Name geht hinaus.“;
+  - „Forschung – was die Karte nicht oder mehrfach findet, bestimmt sie bei ihrem Lauf aus den Einträgen (Pfarre,
+    Bezirk, Jahre).“ (nur bei einem Stammbaum mit Forschung, mit dem Abzeichen KI);
+  - ✛ „Mensch – wo nichts passt, wird der Ort von Hand auf der Karte gesetzt. Nichts überschreibt eine Position von
+    Hand.“; ohne Forschung „Mensch – was die Karte nicht oder mehrfach findet, wird aus ihren Ergebnissen gewählt oder
+    von Hand gesetzt. …“;
+  - auf einem anderen Computer und auf dem Telefon der Hinweis „Suchen und prüfen geht am Computer, auf dem die
+    Forschung läuft; Fragen lassen sich auch hier beantworten, in Offen.“, mit einer älteren Forschung „Diese Version
+    der Forschung sucht noch keine Orte; der Stand der Orte aus der Forschung ist sichtbar.“
+- **Schritte eingeklappt oder aufgeklappt:** beim ersten Öffnen auf einem Gerät aufgeklappt; immer aufgeklappt, wenn
+  ein Ort auf die Suche wartet (**Noch nicht gesucht**, **Von der Karte nicht gefunden**); eingeklappt, wenn alles auf
+  der Karte ist, und auf einem quer gedrehten Telefon. Auf dem Telefon klappen sie nur auf, wenn sie dort jemand
+  früher aufgeklappt hat. Sonst gilt die letzte Wahl; sie wird auf dem Gerät gemerkt.
+- **Gruppen und Chips:**
+
+| Gruppe (Chip) | Zustände | Satz unter der Überschrift |
+|---|---|---|
+| **Wartet auf Entscheidung** (**Zu entscheiden**) | **Von der Karte nicht gefunden**, **Zu bestätigen**, **Von der Forschung nicht bestimmt**, **Verdächtige Position** | „Karte oder Forschung fanden keine sichere Position. Ein Mensch entscheidet.“ |
+| **Nicht gesucht** | **Noch nicht gesucht** | „Noch hat niemand gesucht.“ |
+| **Wartet auf die Forschung** (**Bei Forschung**) | **In der Warteschlange der Forschung**, **Die Forschung sucht…** | „Startet beim nächsten Lauf der Forschung.“ |
+| **Erledigt** | **Auf der Karte**, **Von der Forschung bestätigt {Datum}**, **Position nach dem Ort {Ort}** | – |
+
+  - die Gruppen gehen in dieser Reihenfolge. Die Chips gehen in der Reihenfolge **Zu entscheiden**, **Bei Forschung**,
+    **Nicht gesucht**, **Erledigt**; den Chip **Bei Forschung** gibt es nur bei einem Stammbaum mit Forschung. Ein
+    Chip erscheint nur mit einer Zahl über null, **Erledigt** immer;
+  - Gruppenüberschriften mit Zahl gibt es nur bei der Sortierung **Nach Stand** (Standard). Die Überschrift **Wartet
+    auf Entscheidung** hat **In Offen erledigen (N) ›**, wenn es Orte zu bestätigen gibt; die Überschrift **Wartet
+    auf die Forschung** hat **Jetzt starten**, wenn es eine Warteschlange gibt und die Forschung auf diesem Computer
+    läuft. Eine Gruppe von Einträgen eines Ortes wird nach ihrem dringendsten Eintrag eingeordnet;
+  - der Zustand **Auf der Karte** hat die Herkunft daneben als eigenes Abzeichen ([A6.5.9](#A6.5.9)).
+- **Aktionen beim Ort nach Zustand:**
+
+| Zustand | Aktionen |
+|---|---|
+| **Noch nicht gesucht** | **Auf der Karte finden**, **In der Forschung suchen** |
+| **Von der Karte nicht gefunden** | **Anders suchen**, **In der Forschung suchen**, **Von Hand setzen** |
+| **In der Warteschlange der Forschung** | **Aus der Warteschlange nehmen** |
+| **Die Forschung sucht…** | keine |
+| **Zu bestätigen** | **In Offen antworten ›** |
+| **Von der Forschung nicht bestimmt** | **Warum hier**, **Erneut suchen**, **Auf der Karte finden**, **Von Hand setzen** |
+| **Verdächtige Position** | **Beibehalten**, **Position ändern**, **In der Forschung prüfen**, **Warum hier** |
+| **Auf der Karte**, **Von der Forschung bestätigt**, **Position nach dem Ort …** | **Warum hier**, **Position ändern**, **In der Forschung prüfen**, **Entfernen** (nicht bei einer Position nach dem Ort) |
+
+  Aktionen der Forschung gibt es nur bei einem Stammbaum mit Forschung. Bei Orten **Erledigt** gibt es **In der
+  Forschung prüfen** nur bei einer Position, die kein Mensch gewählt hat.
+- **Suche bei einem Ort:** das Öffnen des Fensters bei einem Ort (aus der Karte, dem Menü des Ortes, der Suche im
+  Stammbaum, der Geschichte oder dem Verfolgen) öffnet nur seine Suche; nach der Karte fragt die App erst nach **Auf
+  der Karte finden**, **Suchen** oder aus dem Menü des Ortes. Unter dem Suchfeld: „⌖ Die Karte OpenStreetMap sucht nur
+  nach dem Namen. Nach der Wahl ist die Position „Aus der Karte gewählt“; der Eintrag im Stammbaum ändert sich
+  nicht.“
+  - die Wahl eines Ergebnisses schreibt die Position mit der Herkunft **Aus der Karte gewählt**, ebenso ein Ort, der
+    in der Nähe liegt. Ein Ergebnis mit Warnung gilt sofort als **Beibehalten**;
+  - ein leeres Ergebnis schreibt **Von der Karte nicht gefunden** ([A6.5.11](#A6.5.11)) und bietet „Weitere Wege, in
+    dieser Reihenfolge:“ die Karte anders (eine andere Form des Namens oder ein Ort in der Nähe), die Forschung und
+    einen Menschen. Unter den Ergebnissen steht **Keiner passt?**;
+  - **Von Hand setzen**: „✛ Ein Mensch setzt: Der Ort kommt unter das Kreuz in der Kartenmitte.“ Der Ort ist dann
+    **Von Hand gesetzt**, und die Forschung ändert ihn nicht.
+- **Sammelaktionen:** **Alle ohne Position suchen (n)** und **Alle Positionen prüfen (n)** (früher **Alle Zuordnungen
+  prüfen**, [R4.4](R4-places.md#R4.4)). Die Prüfung lässt Positionen aus, die ein Mensch gewählt hat, und die
+  Sammelsuche nimmt auch Orte **Von der Karte nicht gefunden**.
+- **Bedienung:** App: Karte → **Orte**; **Sortierung** → **Nach Stand**; Chips **Zu entscheiden** · **Bei Forschung**
+  · **Nicht gesucht** · **Erledigt**.
+- **Gilt seit:** App 3.37.0 (früher begann das Fenster mit einem einleitenden Satz, und die Zustände hießen **Noch
+  nicht auf der Karte**, **Wird gesucht…**, **Nicht bestimmt** und **Prüfen**)
+- **Ab App 3.37.0:** die kleine Karte bei einer verdächtigen Position (**Auf der Karte zeigen**) zeigt die Position
+  zwischen den übrigen Orten des Stammbaums in einem Ausschnitt um den Ort, nicht den ganzen Stammbaum (früher ein
+  Ausschnitt um alle Orte des Stammbaums). Im Ausschnitt sind die Orte des Stammbaums bis 60 km und bei einer Position
+  weit von der Familie ([R4.4.1](R4-places.md#R4.4.1)) auch die Orte der Familie, von denen aus die Entfernung
+  gemessen wird: der nächste von ihnen und die, die nicht weiter als das Doppelte seiner Entfernung liegen. Gibt es
+  nichts davon, ist im Ausschnitt der nächste Ort des Stammbaums bis 300 km, sonst der Ort allein (ein Ausschnitt von
+  etwa 40 km). Die Karte zoomt nicht weiter als bis Stufe 13; die übrigen Orte des Stammbaums sind eingezeichnet, wo
+  sie in den Ausschnitt fallen.
+
+<!-- zdroj: app:82931802 src/place-find.ts checkMapFit, smallMapView, MINI_MAX_ZOOM 13 · src/place-check.ts farComparedPoints (místa rodiny nálezu „daleko“), PLACE_FAR_KM 60 · src/ui/places-find-ui.ts drawPlaceCheckMap · strings.ts places.find.showOnMap, hideMap · test src/__tests__/place-check-map.test.ts · 387db149 (malá mapa u polohy k prověření od 3.25.0) -->
+<!-- zdroj: app:1f5c4013, a53a05b6, f987f2bb, abf369d6, c8d6c28e, 3899773a, 9bf77959 (ověřeno na 9acab771) src/place-identity.ts placeTurn, PLACE_TURNS (decide, none, research, done), PLACE_CHIPS (decide, research, none, done), glyfy stavů · src/places-dialog.ts placeRowActions, canCheck, hasWhyHere, placesStepsOpen, DEFAULT_PLACES_SORT='state' · src/ui/places-manager-ui.ts (bez úvodní věty, kroky, nadpisy skupin jen při state, decide → waitingN, research → runNow) · src/ui/places-identify-ui.ts (run/data-run, searchWho, pick, byTown pick, prázdný výsledek → markPlacesMissed, emptyNext, noneFits, pinHead) · strings.ts places.state, places.dialog.chip, turn, turnSub, steps.*, findAgain, hand, searchWho, empty*, pinHead, research.checkAll, lookAll · v3.36.0 strings places.state -->
+
+<a id="A6.5.11"></a>
+### A6.5.11 Von der Karte nicht gefunden
+
+Einen Ort, den die Karte gesucht und nicht gefunden hat, merkt sich der Stammbaum als **Von der Karte nicht
+gefunden**. Der Zustand bleibt auch nach erneutem Öffnen des Stammbaums, sodass die Statusleiste der Karte und das
+Fenster **Orte** den Stand nach der Suche zeigen.
+
+- **Wann er geschrieben wird:** nach der Suche aus der Leiste der Karte für jeden Ort, den die Karte nicht gefunden
+  hat, und nach einem leeren Ergebnis der Suche nach einem Ort im Fenster **Orte**. Mit dem Ort werden das Datum und
+  die versuchten Formen des Namens (höchstens 5) geschrieben.
+- **Wann er verschwindet:** der Ort bekommt eine Position (von der Karte, durch Wahl, von Hand oder von der
+  Forschung), der Ort wird umbenannt oder mit einem anderen zusammengelegt. Beim erneuten Laden des Stammbaums aus der
+  Forschung bleibt er, außer bei Orten, die die Forschung inzwischen gesetzt hat.
+- **Grenzen:**
+  - der Zustand **Von der Karte nicht gefunden** gilt nur bei einem Ort, den die Forschung nicht in ihren Einträgen
+    hat; sonst zeigt der Ort den Zustand der Forschung;
+  - der Eintrag ist nur im Stammbaum: er geht nicht an die Forschung, hat keinen Schritt **Rückgängig**, wird nicht in
+    den Änderungsverlauf geschrieben und im schreibgeschützten Modus nicht geschrieben. Ein Ort mit Position wird
+    nicht geschrieben. Der Stammbaum hält höchstens 50 000 solche Orte;
+  - **N Orte auf der Karte finden** verschwindet aus der Leiste, sobald die Karte alle Orte ohne Position im Bereich
+    gesucht hat ([A6.5.2](#A6.5.2)). Solange unter ihnen ein Ort **Noch nicht gesucht** ist, nimmt die Suche alle
+    Orte ohne Position im Bereich, auch die, die die Karte früher nicht gefunden hat.
+- **Bedienung:** App: Fenster **Orte**, Chip **Zu entscheiden**; beim Ort **Anders suchen**, **In der Forschung
+  suchen**, **Von Hand setzen**.
+- **Gilt seit:** App 3.37.0
+
+<!-- zdroj: app:a53a05b6, 9bf77959 (ověřeno na 9acab771) src/types.ts StromData.placesMissed {at, q} · src/data.ts markPlacesMissed (bez Zpět, bez záznamu změn, mimo otisk, readOnly ignoruje, místa s polohou přeskočí), dropPlacesMissed (setPlaceGeos, přejmenování :3198, sjednocení :3229), sanitizePlacesMissed (50 000, 5 tvarů) · src/quality-dismiss.ts carryOverTreeDecisions · src/place-identity.ts (missed && !rec) · src/ui/map-ui.ts startGeocoding (markPlacesMissed), mapMissingPlaces (bez vyloučení missed), renderMapStatus missingTried · src/place-actions.ts mapBarState after · src/ui/places-identify-ui.ts prázdný výsledek -->
+
+<a id="A6.5.12"></a>
+### A6.5.12 Ort im Personendetail
+
+In den Ereignissen einer Person (Personendetail, Lebenslauf) zeigt jeder Ort, wie es um seine Position steht, und
+bietet den Schritt an, der an der Reihe ist.
+
+- **Ein Ort ohne Position** hat ein kleines Abzeichen seines Zustands (**Noch nicht gesucht**, **Von der Karte nicht
+  gefunden**, **In der Warteschlange der Forschung**…), das das Menü des Ortes öffnet.
+- **Ein Ort mit Position** hat nur ein gedämpftes Zeichen seiner Herkunft (◆, ✛, ⌖, ⇄; der Name der Herkunft im
+  Tooltip). Eine Position ohne angegebene Herkunft hat kein Zeichen. Eine verdächtige Position hat vor dem Zeichen die
+  Schaltfläche **! Verdächtig**, die das Menü öffnet. Der Name eines Ortes mit Position öffnet weiter die Karte.
+- **Menü des Ortes:** im Kopf das Abzeichen des Zustands und der Herkunft (bei **Von der Forschung nicht bestimmt**
+  auch der Grund). Einträge nach Zustand:
+
+| Zustand | Einträge |
+|---|---|
+| **Noch nicht gesucht**, **Von der Karte nicht gefunden** | **Auf der Karte finden** (Haupteintrag), **In der Forschung suchen**, **✛ Von Hand setzen**, **In Orte öffnen** |
+| **In der Warteschlange der Forschung** | **Aus der Warteschlange nehmen**, **In Orte öffnen** |
+| **Die Forschung sucht…** | **In Orte öffnen** |
+| **Von der Forschung nicht bestimmt** | **In Orte öffnen** (Haupteintrag), **Erneut suchen**, **Auf der Karte finden**, **Von Hand setzen** |
+| **Verdächtige Position** | **Auf der Karte zeigen**, **Beibehalten** (Haupteintrag), **Position ändern**, **In der Forschung prüfen**, **In Orte öffnen** |
+
+  Am Ende des Menüs steht das Haus, wenn der Ort eines hat. Aktionen der Forschung gibt es nur bei einem Stammbaum mit
+  Forschung auf diesem Computer; anderswo sagt ein Satz unter den Einträgen, wo die Forschung sucht. **In der
+  Forschung prüfen** nur bei einer Position, die kein Mensch gewählt hat. **Beibehalten** bestätigt „Lage
+  beibehalten. Die Markierung „verdächtig“ (!) kommt nur zurück, wenn sich die Lage ändert.“
+- **Grenzen:** auf dem Telefon öffnet sich das Menü als Blatt. In einem schreibgeschützten Stammbaum ist das
+  Abzeichen schlicht, und das Menü öffnet sich nicht.
+- **Bedienung:** App: Personendetail → **Ereignisse** → Abzeichen des Zustands, **! Verdächtig** oder Zeichen der
+  Herkunft beim Ort.
+- **Gilt seit:** App 3.37.0
+
+<!-- zdroj: app:d18e3f8d, b8a443ac, da29d24a (ověřeno na 9acab771) src/place-actions.ts (položky menu podle stavu) · src/ui/place-menu-ui.ts (hlavička se stavem a zdrojem, undet důvod, away věta, sheet na telefonu, dialog.kept) · src/ui/person-modal.ts (odznak stavu, značka zdroje s title, dCheck „! Podezřelé“, zamčený strom prostý odznak) · strings.ts places.dialog.dCheck, kept, map.locate -->
 
 <a id="A6.6"></a>
 ## A6.6 Personenauswahl
@@ -1911,11 +2229,18 @@ Lesarten des Stammbaums; eine eigene Ansicht speichert der Mensch.
   einen Schritt zurück und einen Eintrag im Änderungsverlauf. Sie gehen mit dem Stammbaum in die Sicherung (JSON) und
   beim Abtrennen eines Teils des Stammbaums auch in den neuen Stammbaum. GEDCOM trägt sie nicht; ein Stammbaum aus der
   Forschung behält sie beim Laden einer neuen Version. Eine beschädigte Ansicht wird beim Laden ausgelassen.
+- **Ab App 3.37.0 (Forschung 1.42.0):** Ansichten gehen mit dem Senden in die Forschung, die Forschung gibt sie in
+  jeder weiteren Version des Stammbaums zurück, und ein Gerät hat sie wie der Computer
+  ([S2.2.4](S2-edits-from-the-app.md#S2.2.4), [S5.18](S5-phone.md#S5.18)). Beim Laden einer Version aus der
+  Forschung werden Ansichten einzeln zusammengeführt: die neuere Änderung gewinnt, ein Löschen gilt auch auf der
+  anderen Seite. GEDCOM trägt sie nur im Export **Zum Teilen mit anderen** mit der Stufe **Alle Angaben** und dem
+  ganzen Stammbaum ([S6.6](S6-tree-from-another-program.md#S6.6)).
 - **Grenzen:** eine ältere App (ab 3.19.0) öffnet einen von App 3.27.0 gespeicherten Stammbaum schreibgeschützt und
   speichert ihn nie; nach der Aktualisierung der App lässt sich der Stammbaum wieder ändern.
 - **Bedienung:** Menü **Ansicht** in der Leiste der Tabelle (**Vorgegeben**, **Eigene**, **Als neue speichern…**,
   **Umbenennen…**, **Löschen**).
 
+<!-- zdroj: app:0a1c0a22, c34a8e7a src/ged-lists.ts _STROM_VIEW, mergeAppItems (_UPD, _DEL), src/data.ts tableViewsDeleted · src/ui/import-export.ts wholeFile · research:9e415881, 1d553cdc src/core/apprecords.ts views.json · spec/168 K1.1, O4 -->
 <!-- zdroj: app:src/ui/table-view/table-views.ts BUILTIN_VIEWS (9: overview, births, marriages, deaths, sources, gaps, checks, events, allSources), defaultViewId (události → Všechny události, prameny → Všechny prameny), defaultViewId, viewFromState, viewChanged, uniqueViewName, customViews (podle jména), workStorageKey strom.table.{treeId}, readTableWork, writeTableWork · table-columns.ts výchozí sloupce pohledů (:683 Sňatky, DEFAULT_VIEWS.events, .sources) · src/table-views-data.ts sanitizeTableView, keepTableViews (verze z výzkumu ponechá pohledy) · src/data.ts:298 sanitizeTableViews při načtení, :1720 saveTableView, deleteTableView (krok zpět, historie změn) · src/subtree.ts:148 · src/types.ts STROM_DATA_VERSION 17, StromData.tableViews · src/tree-manager.ts:630 isTreeNewer, src/data.ts:649 isNewerData (jen ke čtení, od aplikace 3.19.0) · src/ui/research-ui.ts, conflict-decide-ui.ts keepTableViews · strings.ts table.view, views.*, viewName.* (events, allSources), changed, save, saveAs, discard, builtinNote, saveAsMenu, renameMenu, deleteMenu, builtinLocked, viewWhat, deleteConfirm · commity d19a5942, c2d48747, 8ca649ff · neuložené změny všech pohledů v pracovním stavu (localStorage) se sanitizací: commit b1cbe546 (T54 G9, varianta c) -->
 
 <a id="A6.7.8"></a>

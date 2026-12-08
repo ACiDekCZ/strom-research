@@ -8,6 +8,11 @@ export interface GedNode {
   value: string;
   line: number;
   children: GedNode[];
+  /**
+   * The value exactly as its lines wrote it (its CONC/CONT joined), where it differs from `value` ("@@" kept doubled):
+   * a value read literally (the Strom app's `_DATA`, core/apprecords.ts). None: the same as `value`.
+   */
+  raw?: string;
 }
 
 const LINE = /^\s*(\d{1,2})\s+(?:(@[^@\s]+@)\s+)?([A-Za-z0-9_]+)(?:\s(.*))?$/;
@@ -29,10 +34,13 @@ export function parseGedcomText(text: string): { records: GedNode[]; problems: s
     const value = /^@[^@\s]+@$/.test(rawValue) ? rawValue : rawValue.replace(/@@/g, "@");
     const node: GedNode = { level: Number(m[1]), tag: m[3]!.toUpperCase(), value, line: i + 1, children: [] };
     if (m[2]) node.xref = m[2];
+    if (rawValue !== value) node.raw = rawValue;
     if (node.tag === "CONC" || node.tag === "CONT") {
       const parent = stack[node.level - 1];
       if (!parent) return;
-      parent.value += (node.tag === "CONT" ? "\n" : "") + node.value;
+      const sep = node.tag === "CONT" ? "\n" : "";
+      if (parent.raw !== undefined || node.raw !== undefined) parent.raw = (parent.raw ?? parent.value) + sep + (node.raw ?? node.value);
+      parent.value += sep + node.value;
       // a line continued below its CONT (the Strom app wraps a long one: "2 CONT …" then "3 CONC …"): the same line
       // goes on — never lost
       stack.length = node.level;

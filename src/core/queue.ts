@@ -39,7 +39,7 @@
 // (verify:asked, verify:search) comes first (queueAt next), like strom task order next. One whose originals have no
 // image here waits for the download as any work that reads records.
 
-import type { OffLine, Research, Session, Strategy, Task } from "./model.ts";
+import { INSTRUCTION_ORIGIN, type OffLine, type Research, type Session, type Strategy, type Task } from "./model.ts";
 import { parentsOf } from "./people.ts";
 import { taskRecordsets } from "./frontier.ts";
 import { now, type Tree } from "./tree.ts";
@@ -116,6 +116,9 @@ export function ownTurn(t: Task, ended: Pick<Session, "task" | "ended" | "update
   const q = t.queueAt;
   if (!q) return undefined;
   if (q.do === "last") return "last";
+  // the person's instruction keeps its place at the front until it is done (several sessions of a large one), unless
+  // the person moved it (spec 173 V2)
+  if (t.origin === INSTRUCTION_ORIGIN && t.instruction && q.at === t.instruction.at) return "next";
   return ended.some((s) => s.task === t.id && (s.ended ?? s.updated) > q.at) ? undefined : "next";
 }
 
@@ -427,6 +430,10 @@ export function rankTasks(tree: Tree, tasks: Task[], strategy: Strategy = "balan
   // the latest chosen first)
   const bulkTry = (t: Task) => !forHistory(t) && isBulkTry(t) && own(t) === "next";
   const triesAt = open.filter(bulkTry).reduce((m, t) => (t.queueAt!.at > m ? t.queueAt!.at : m), "");
+  // the person's instructions (spec 173 V2): one block at the front too, at the time of the latest — within it the one
+  // given first first, so a later instruction goes after an earlier one and both before the rest
+  const instructed = (t: Task) => !forHistory(t) && t.origin === INSTRUCTION_ORIGIN && !!t.instruction && t.queueAt?.at === t.instruction.at && own(t) === "next";
+  const instructedAt = open.filter(instructed).reduce((m, t) => (t.queueAt!.at > m ? t.queueAt!.at : m), "");
   const rows = open.map((t) => {
     const hist = forHistory(t);
     const p = hist ? {} : placing(t);
@@ -454,7 +461,9 @@ export function rankTasks(tree: Tree, tasks: Task[], strategy: Strategy = "balan
     const first = linksFirst(t, tried);
     // the places the person asked to be identified (the app, a link, the terminal): on top of the research's queue
     const placesAsked = !first && placesFirst(t, () => (asked ??= personQueued(tree)));
-    const mine = hist ? undefined : own(t);
+    // the person's own turn holds for a task of history too (POST /queue/<T…> next, strom history plan --first, strom
+    // history first): next before the rest of the queue, as any task (spec 171 V2, 1206 finding N1)
+    const mine = own(t);
     const mode = hist ? undefined : modeOf(t);
     const ahead = t.id === forward;
     // off the lines: forward at its turn (occasional), after the lines' work (occasional, last), in its place (normal)
@@ -464,7 +473,7 @@ export function rankTasks(tree: Tree, tasks: Task[], strategy: Strategy = "balan
     const branch = p.branch ? ` (branch ${p.branch})` : "";
     const why = [
       t.state === "doing" ? "in progress" : undefined,
-      mine === "next" ? "the person's choice: next, once" : mine === "last" ? "the person's choice: at the end" : undefined,
+      mine === "next" ? (t.origin === INSTRUCTION_ORIGIN && t.instruction && t.queueAt?.at === t.instruction.at ? "the person's instruction: first, until done" : "the person's choice: next, once") : mine === "last" ? "the person's choice: at the end" : undefined,
       mode === "occasional"
         ? ahead
           ? `off the lines${branch}: its turn, ${sinceOff} sessions since the last one off them (queue.offLineShare ${share}; nearest to a line first)`
@@ -530,7 +539,7 @@ export function rankTasks(tree: Tree, tasks: Task[], strategy: Strategy = "balan
       ...(ahead || verifyNow ? { turn: true as const } : {}),
       ...(inBook ? { sameBook: sameBook!.book } : {}),
     };
-    return { task: t, why, storyTurn, extra, own: mine === "next" ? -1 : mine === "last" ? 1 : 0, nextAt: mine === "next" ? (bulkTry(t) ? triesAt : t.queueAt!.at) : "", tryAt: mine === "next" && bulkTry(t) ? t.queueAt!.at : "", offLine: offRank, doing: t.state === "doing" ? 0 : 1, hist: !hist ? 0 : t.id === turnTask ? -1 : 1, house: !hist && houseAutoTask(t) ? 1 : 0, horder: hist ? order(t) : 0, first: first || placesAsked ? 0 : 1, blocked: blocked ? 1 : 0, inBook: inBook ? 0 : 1, story: storyTurn ? 0 : forStory(t) ? 2 : 1, score, gen, lineRank: lineAt ?? working.length };
+    return { task: t, why, storyTurn, extra, own: mine === "next" ? -1 : mine === "last" ? 1 : 0, nextAt: mine === "next" ? (bulkTry(t) ? triesAt : instructed(t) ? instructedAt : t.queueAt!.at) : "", tryAt: mine === "next" && (bulkTry(t) || instructed(t)) ? t.queueAt!.at : "", offLine: offRank, doing: t.state === "doing" ? 0 : 1, hist: !hist ? 0 : t.id === turnTask ? -1 : 1, house: !hist && houseAutoTask(t) ? 1 : 0, horder: hist ? order(t) : 0, first: first || placesAsked ? 0 : 1, blocked: blocked ? 1 : 0, inBook: inBook ? 0 : 1, story: storyTurn ? 0 : forStory(t) ? 2 : 1, score, gen, lineRank: lineAt ?? working.length };
   });
   const cmp = (a: (typeof rows)[number], b: (typeof rows)[number]) =>
         a.doing - b.doing ||

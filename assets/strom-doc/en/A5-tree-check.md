@@ -5,9 +5,29 @@ What the app watches in a tree, with what thresholds, and what can be done with 
 error**, or let the research assess it. Describes the Strom app 3.21.2 (and the research 1.25.2); what came later
 carries its version number. The **Tree check** with its report and AI checks ([A5.1](#A5.1) to [A5.1.9](#A5.1.9)), the
 checks of houses ([A5.10](#A5.10)) and `strom health` with `strom audit` ([A5.9](#A5.9), [A5.9.1](#A5.9.1)) describe
-the app 3.33.0 and the research 1.38.0.
+the app 3.33.0 and the research 1.38.0, as does the explanation of each check ([A5.11](#A5.11) to [A5.13](#A5.13)).
 The research has its own check `strom check` ([R5](R5-conflicts.md)). It is not described here, except where the two
 agree.
+
+**What happens during the Tree check:**
+
+1. The choice **Tree check** sets the scope: the whole tree, a direction or a person ([A5.1.2](#A5.1.2)). For a tree
+   with the research running it offers the AI checks too ([A5.1.6](#A5.1.6)).
+2. **Start check** (without AI checks **Create report**): the app at once works out the data check and the built-in
+   checks ([A5.11](#A5.11)), in the browser, without AI and free.
+3. At the same time it asks the running research for its rows and steps ([A5.12](#A5.12)). The research works them
+   out itself, without an agent; the app waits at most 4 s.
+4. From both it puts together the report: the summary, what holds the tree back, the suggested steps in a fixed
+   order, the data issues and the rows of the checks ([A5.1](#A5.1)).
+5. With AI checks ticked it sends the research one task at the start of the queue. The research agent does it in its
+   next session and uses the AI subscription for it ([A5.13](#A5.13)). The findings show in the report as they come.
+
+- **What is stored:** the report in the tree's data: the scope, the counts, the rows of the checks and the steps. The
+  tree keeps the new report and one earlier one ([A5.1.5](#A5.1.5)). The list of data issues is not stored; it is
+  worked out again each time the report opens. The AI check, its findings and the decisions on them are in the
+  research (report C…); the report in the app only points to it.
+- **What does not change:** neither the tree nor the research. A fix is made by a person, or by the agent only after a
+  finding is accepted, as a task in the queue ([A5.1.8](#A5.1.8)).
 
 <a id="A5.1"></a>
 ## A5.1 The check and its findings
@@ -145,7 +165,7 @@ step.
 |---|---|---|
 | **Data issues** | counts ("… (without "not an error")"), **Data issues ›** | "3 errors in the data" · **Show errors**; errors only, not findings to check and leads |
 | **Completeness and evidence** | "without a source 12 of 80 people", **Data quality ›** | "12 people without a source" · **Show in tree** |
-| **Structure** | the number of unconnected parts, **Structure ›** | "Unconnected parts: 2" · **Split into families** |
+| **Structure** | "24 unions · 2 unconnected parts", or "24 unions. All people are connected into one family.", **Data quality ›** | "Unconnected parts: 2" · **Split into families** |
 | **Data safety** | "backup file 4 Feb 2025", "not saved to a file yet", or "unknown on this device" | "The tree has not been saved to a file for 40 days" · **Save a backup** |
 | **Ancestor coverage** | "from Jan Horák: great-grandparents 5 of 8 known", "from Jan Horák: no known generation has a gap", or "no person chosen", **Ancestors ›** | "Grandparents of Jan Horák: 3 of 4 known" · **Show ancestors** |
 | **Places to identify** | the number of places without a location, or "every place has a location", **Places ›** | "4 places without a location" · **Identify places** |
@@ -167,6 +187,7 @@ step.
     parts. The research's steps are in [A5.1.4](#A5.1.4). After a finished AI check the AI may change the order
     ([A5.1.9](#A5.1.9)).
   - The first 10 steps are shown, more behind "and 4 more steps ›".
+- **Controls:** what each check looks for and what can be done with a finding: [A5.11](#A5.11).
 - **Since:** app 3.33.0
 
 <!-- zdroj: app:988b0f86 src/tree-health.ts HEALTH_BACKUP_DAYS 30, HEALTH_STEPS_SHOWN 10, ANCESTOR_STEP_MAX_GEN 3, STEP_ORDER, buildBuiltinReport, healthSteps (errors jen report.errors.errors) · src/ui/tree-health-ui.ts healthFacts (fileCopyAt ?? createdAt, hasUnsavedChanges, isViewMode → null, ancestorGenerations, collectPlaces), rootOf (focus, defaultPersonId) · strings.ts health.src*, step*, link*, moreSteps · commit 2ecf9e43 · app:44031fb6 src/tree-health.ts healthScopeRoot (osoba, linie personIds[0]), src/ui/tree-health-ui.ts rootOf · app:63230199 src/tree-health.ts HEALTH_SOURCES houses, healthSourcesFor (count overlap + noTown, traces noLocation), src/ui/tree-health-ui.ts healthFacts houses (hasNumberedHouse, shown.issues), case 'houses' (linkErrors), strings.ts health.srcHouses, srcHousesOk, srcHousesValue · ověřeno na app:c10e7295 -->
@@ -192,7 +213,7 @@ The app asks it for them at every check and waits at most 4 s.
 
 | Research step | Why | Button |
 |---|---|---|
-| "Direction Horákovi is stuck" | "No task of the direction is moving." | **Work on the direction**; when the direction has tasks waiting, **Open** |
+| "Direction Horákovi is stuck" | "No task of the direction is moving." | **Open**: the conversation with the direction's agent; when the direction has tasks waiting, the direction's **Awaiting action** |
 | "2 requests sent over 30 days ago without an answer" | "An answer may have come by post or email." | **Record the answer** |
 | "3 items wait for a decision" | "Hypotheses, conflicts and imports the research does not decide alone." | **Open** |
 | "The research queue is empty" | "The agent has nothing to work on." | **Open the research** |
@@ -212,12 +233,14 @@ The app asks it for them at every check and waits at most 4 s.
   - An archive and the sample research have no directions, queue, requests, direction verification, branch ends or
     task waiting.
   - Without research rows the choice says why: "The research's own checks come with a newer Strom Research." (the
-    research cannot do it), "The research's own checks are missing: the research is not running now.", for a tree
-    without research "More built-in checks come with a linked Strom Research."
+    research cannot do it), when the research is not running the mark **Research off · Switch on** with "The research’s
+    own checks complete once the research runs." (since app 3.37.0; after switching on only the research's checks
+    complete, [S1.11](S1-connecting-app-and-research.md#S1.11)), for a tree without research "More built-in checks come with a linked Strom Research."
   - When the research is not running, a research step has its button disabled ("The research is not running now.").
     After an import the check is not sent to the research.
 - **Controls:** terminal `strom health` ([A5.9](#A5.9)); connecting with the research
-  [S1](S1-connecting-app-and-research.md).
+  [S1](S1-connecting-app-and-research.md); what each row looks for and what can be done with a finding:
+  [A5.12](#A5.12).
 - **Since:** app 3.33.0 (research 1.38.0)
 
 <!-- zdroj: app:988b0f86 src/research-health.ts HEALTH_FEATURE 'health', researchHealthRows (wholeTree fixes, material, consistency, growth), healthBuiltinScopeParam (import → null), HEALTH_BUILTIN_TIMEOUT_MS 4000, fetchResearchHealthBuiltin GET /health/builtin, parseResearchHealthBuiltin steps.slice(0, 10) · src/ui/tree-health-ui.ts healthResearchPart (none/off/old/ok), researchStepRow (actWork/actOpen…), researchOff · src/ui/tree-health-dialog-ui.ts builtinsMore, builtinsWhyOld, builtinsWhyOff · strings.ts health.srcConfirm…srcGrowth, stepLineStuck…stepMaterial, act* · research:d8742230, 3f541f54, 818a015b src/core/health.ts builtin, stepsOf (stuck = active && queued 0, queue-empty jen s aktivní linií, archive), SENT_OLD_DAYS 30, STEPS_MAX 10 · src/core/live.ts GET /health/builtin, BRIDGE_FEATURES health · CHANGELOG.cs.md 1.38.0 „Kontrola stromu“ -->
@@ -317,7 +340,8 @@ run, and at once.
     cannot be ticked, with the sentence "Running an AI check and deciding findings is possible on the computer with
     the research." ([S5.7](S5-phone.md#S5.7)).
 - **Controls:** **Check the tree…**, **Check this person…**, **Check the direction…** ([A5.1.2](#A5.1.2)) › section
-  **AI checks** › **Start check** · terminal `strom health --ai` ([A5.9.1](#A5.9.1)).
+  **AI checks** › **Start check** · terminal `strom health --ai` ([A5.9.1](#A5.9.1)). What each AI check looks
+  for, who does it and how long it takes: [A5.13](#A5.13).
 - **Since:** app 3.33.0 (research 1.38.0)
 
 <!-- zdroj: app:33725830, 19ca7c42, c10e7295 src/research-health-ai.ts AUDIT_TYPES (G, A, B, C, D, H, I, L, E, F, J, K), HEALTH_AI_CATALOG (heavy E, F, J, K; L houses), healthAiOffered, healthAiRecommended, healthAiPickOf, researchRunsHealthAi (health + health.ai), healthRunScopeOf (person P…, line G…, import null), lastDoneRun, postHealthRun, postHealthDry · src/ui/tree-health-dialog-ui.ts healthDialogAiGate (ready, gated: researchDeviceAllows health-run), healthDialogAiRead, healthDialogEstimate (250 ms), healthDialogAiHtml (importAiNote, is-off, ai-rec, ai-none, aiChanged jen s lastDone, aiBigTree HEALTH_BIG_TREE 2000 nebo est.large), healthDialogEstimateHtml, healthDialogHtml (aiNoResearch, aiWhatIs, aiOff, aiPhone, aiOld, aiUpdate jen active), healthDialogWithAi · src/ui/tree-health-findings-ui.ts healthAiStart (health.running → běžící), healthAiSectionHtml (import, data-kai import → scope tree, aiChanged) · src/research-link.ts health-run na zařízení ne · strings.ts health.aiTitle, aiNote, aiRecommended, aiNone, aiHeavy, aiTypes, aiChanged, aiMinutes, aiEstimate, aiEstimateWait, estBuiltin, aiBigTree, startCheck, aiAskFailed, importAiNote, importAi · research:d8742230 src/core/health.ts AUDIT_CATALOG, estimate (per100, LARGE_SCOPE 2000), changedOf (lastAiReport, changedSince) · src/core/live.ts POST /health {ai, scope, changed, dry}, 409 health.running · dirigent:ZADANI_UIX_091 Dotazy D1 · CHANGELOG.cs.md 3.33.0 „Kontrola stromu“ -->
@@ -625,7 +649,8 @@ wait for the answer. The research assesses only people who have its number (P…
   - Pairs **Two people** go aside into the row **Told apart by the research: n** and are not counted.
   - A verdict that arrives into an open group only adds a label. It is re-sorted at the next opening.
   - Under the group is **The research is assessing…** or **Assessed by the research**. When the research that assessed
-    at the last connection is not running: "Not assessed by the research – the research is not running." A research
+    at the last connection is not running: the mark **Research off · Switch on** with "The research adds its assessment
+    of the pairs once it runs." (since app 3.37.0, [S1.11](S1-connecting-app-and-research.md#S1.11)). A research
     that cannot assess is not mentioned.
 - **Controls:** at a verdict **Merge…** (merging people) or **Load the new version** · terminal:
   `strom person compare P… P…`, for many pairs `--pairs-from`. Connection with the research:
@@ -676,6 +701,12 @@ button is called **Two different people**.
     location**, [A5.10](#A5.10)) keeps the house's id, not people, and the list shows the house as it is written now.
     It is not sent to the research. A mark at **Marriage order set by hand does not match the dates** holds for that
     order of marriages; another order set by hand shows the finding again.
+  - **From app 3.37.0 (research 1.42.0):** a mark at a house goes to the research by the house number, without
+    people. Marks at houses that earlier stayed **In the app only** are sent again. A device that opens the tree
+    from the research has the marks of people and houses as the computer does ([S5.18](S5-phone.md#S5.18)). The
+    export **To share with others** with the mode **Full data** and the whole tree carries the marks, and the file
+    loaded back into Strom brings them back ([S6.6](S6-tree-from-another-program.md#S6.6)); the file from the
+    research still does not carry them.
 - **Controls:** in the row of a finding **Not an error** / **Two different people**, for 6 s the offer **Undo**. The
   list **Marked as not an error: n** under the findings (from app 3.33.0 at the end of **Data issues** in the report
   [A5.1](#A5.1)), at each mark a date or **Marked in the research**, the button
@@ -684,6 +715,7 @@ button is called **Two different people**.
   never the agent.
 - **Since:** app 3.17.0 (research 1.22.0)
 
+<!-- zdroj: app:c34a8e7a src/quality-dismiss.ts QUALITY_HOUSE_FEATURE quality.house (persons [], subject = id domu), qualityReleaseHouseMarks · src/ged-lists.ts _STROM_NOTERR (noErrMarks, jen soubor) · src/ui/import-export.ts wholeFile · research:9e415881, 1d553cdc src/core/live.ts quality.house, src/core/apprecords.ts (_STROM_NOTERR projde, značky jen /quality) · dirigent:prace/1207-app-168-u4 (e2e e4562735: značka domu houseNoLocation až do dat zařízení) · spec/168 O1 -->
 <!-- zdroj: app:src/validation.ts:1415 qualityFinding (3.27.0: marriageUnder16 rok, recordedAgeMismatch field + rok) · src/ui/table-view/table-bubble.ts · src/quality-dismiss.ts:47 sanitizeQualityDismissed, :152 dismissalFor, :186 dismissBody, mergeResearchMarks, carryOverTreeDecisions, dismissalsWithin · src/quality-bridge.ts:74 dismissReply · src/ui/quality-ui.ts:155 flushQuality, :257 readQualityMarks · src/data.ts:1674 dismissQualityFinding · src/ui/tree-stats.ts:104 DISMISS_TOAST_MS (3.33.0: app:988b0f86 src/ui/tree-health-errors-ui.ts DISMISS_TOAST_MS, qualityDismissedHtml) · 3.33.0: app:63230199 src/ui/tree-health-errors-ui.ts qualityMarkWhat (houseNumbersOverlap, houseNoLocation: id domu · čísla, houseTitle), app:35ac39dd qualityMarkWhat (marriageOrderClash: pořadí jako klíč) · strings.ts treeManager.notAnError, twoPeople, dismissedRow, sentToResearch, waitingForResearch, appOnly, markedInResearch · research:src/commands/quality.ts PERSON · src/core/afterdeath.ts -->
 
 <a id="A5.8"></a>
@@ -840,3 +872,606 @@ In a tree with house numbers ([S10.1](S10-houses.md#S10.1)) the data check looks
 - **Since:** app 3.33.0
 
 <!-- zdroj: app:63230199 src/validation.ts checkHouses (collectHouses prázdné → nic, HOUSE_OVERLAP_YEARS 1, withResearchNumbers, overThreshold, data.houses location, research 'unknown' → nic, row.located !== false, houseNumberWithoutTown, placeFactLabel) · src/ui/house-state-ui.ts houseValidationResearch (null bez výzkumu nebo funkce house, 'unknown') · src/ui/tree-health-errors-ui.ts houseCheckRowExtra (openHouse numbers/map, canSplit !ro !isViewMode active !housesReadOnly, editHouseFact !ro), openHouseFromHealth, splitHouseFromHealth, qualityMarkWhat · src/__tests__/validation-houses.test.ts · strings.ts treeManager.valHouseNumbersOverlap, valHouseNumberNoTown, valHouseNoLocation, editHouseFact, houses.integration.overlapDetail, noTownSubject, noTownDetail, noLocationDetail, splitHouse, searchHouse · ověřeno na app:c10e7295 -->
+
+<a id="A5.11"></a>
+## A5.11 What each built-in check of the app looks for
+
+The app works out the seven built-in checks itself in the browser: without AI, without the network and free ("Always
+on, no AI, free, instant."). They run with every report and cannot be turned off. Each has a row in the report
+([A5.1.3](#A5.1.3)), and when it finds something, it gives a suggested step. It does not change the tree; each step
+only opens the place where the thing is fixed.
+
+| Check | Scope | Step | Explanation |
+|---|---|---|---|
+| **Data issues** | people of the scope | only with an error | [A5.11.1](#A5.11.1) |
+| **Completeness and evidence** | people of the scope | with 1 person without a source | [A5.11.2](#A5.11.2) |
+| **Structure** | whole tree | with 2 parts or more | [A5.11.3](#A5.11.3) |
+| **Data safety** | whole tree | from 30 days without a backup and with changes | [A5.11.4](#A5.11.4) |
+| **Ancestor coverage** | from one person | a gap up to great-grandparents | [A5.11.5](#A5.11.5) |
+| **Places to identify** | whole tree | with 1 place without a location | [A5.11.6](#A5.11.6) |
+| **Houses** | whole tree | none | [A5.11.7](#A5.11.7) |
+
+- **Limits:** the scope **Direction** or **Person** narrows only **Data issues**, **Completeness and evidence** and
+  **Ancestor coverage**. The other checks count the whole tree. None of them counts placeholder people.
+- **Controls:** the report **Tree check** › **Built-in checks**; the row and the step each have their own button.
+- **Since:** app 3.33.0
+
+<!-- zdroj: app:5591f0d7 src/tree-health.ts HEALTH_SOURCES, healthSourcesFor (narrowing errors, evidence, ancestors), buildBuiltinReport, healthSteps · src/ui/tree-health-ui.ts healthFacts · src/ui/tree-health-dialog-ui.ts builtinsNote · strings.ts health.builtinsNote -->
+
+<a id="A5.11.1"></a>
+### A5.11.1 Data issues
+
+The tree's data check: links, dates and age, sources and import, leads, duplicates and houses ([A5.2](#A5.2) to
+[A5.6](#A5.6), [A5.10](#A5.10)). The row adds up all its findings; it gives a step only for an error.
+
+- **What it looks for:** the rules and thresholds in [A5.2](#A5.2) to [A5.6](#A5.6), for example parents younger than
+  12 or older than 80 at a child's birth, a life longer than 115 years, a marriage before a partner's birth. It is
+  worked out over the whole tree and shows what concerns the people of the scope.
+- **Example:** Josef Horák was born in 1862, his mother Marie Vlková died in 1860. The row "1 error (without "not an
+  error")", the step "1 error in the data" with the reason **Child born after the mother's death**.
+- **What can be done with it:** fix the fact at the person, for some findings **Fix** with one click
+  ([A5.1.1](#A5.1.1)), or mark the finding **Not an error** ([A5.7](#A5.7)). A marked finding is no longer counted or
+  shown until the mark is removed.
+- **Limits:**
+  - a step only for an error; findings to check and leads give no step, they stay in **Data issues**;
+  - the step's reason names at most 2 kinds of the first errors;
+  - **Show errors** and **Data issues ›** both scroll to the section **Data issues** of the report.
+- **In the research:** the research has its own check `strom check` ([R5](R5-conflicts.md)); its result is the row
+  **Research consistency** ([A5.12.9](#A5.12.9)).
+- **Controls:** the report › **Data issues**; **Tree overview → Data quality** ([A5.8](#A5.8)).
+- **Since:** app 3.33.0
+
+<!-- zdroj: app:5591f0d7 src/ui/tree-health-ui.ts openTreeHealthReport (validateTreeData(data) při každém otevření), healthFacts (healthErrorsShown s osobami rozsahu, validationCounts), healthStepParts case 'errors' (kinds.slice(0, 2)), runHealthStep case 'errors' scrollTreeHealthTo · src/tree-health.ts healthSteps (errors jen report.errors.errors > 0) · strings.ts health.srcErrorsValue, stepErrors, stepErrorsAct, linkErrors · src/validation.ts -->
+
+<a id="A5.11.2"></a>
+### A5.11.2 Completeness and evidence
+
+Counts the people with no source at all.
+
+- **What it looks for:** a person with no cited source on themselves, on any of their events or on any of their
+  unions. A marriage's source thus backs both partners. Placeholder people are not counted.
+- **Example:** Anna Horáková has a birth date from family memory and no citation. The row "without a source 12 of 80
+  people", the step "12 people without a source" ("People with no source at all.").
+- **What can be done with it:** **Show in tree** closes the report and highlights the people without a source in the
+  tree ("People without a source: 12 people"). The count is worked out again as sources are added, and from there it
+  is possible to go back to the report. A source is added with a citation ([A3.2](A3-evidence-in-the-app.md#A3.2)).
+  There is no **Not an error** here.
+- **Limits:** in the scope **Direction** or **Person** it counts only the people of the scope. **Data quality ›**
+  opens the **Tree overview** at the section **Data quality** ([A5.8](#A5.8)).
+- **In the research:** the research counts its people without evidence in `strom check` and `strom health` ("Data
+  check"); the AI check **Sources** also looks for citations without a page or image ([A5.13.6](#A5.13.6)).
+- **Controls:** the step **Show in tree**; the row **Data quality ›**.
+- **Since:** app 3.33.0
+
+<!-- zdroj: app:5591f0d7 src/ui/tree-health-ui.ts healthFacts noSource (computeEvidenceGaps(data).noSource, osoby rozsahu, isPlaceholder), runHealthStep case 'noSource' (highlightGroup kind noSource, recount, returnTo openTreeHealthReport section steps), healthSourceRow case 'evidence' (link quality) · src/evidence.ts computeEvidenceGaps · strings.ts health.srcEvidenceValue, stepNoSource, stepNoSourceWhy, stepNoSourceAct, treeOverview.hlNoSource · research:1b3685e0 src/core/health.ts builtin check.unproven -->
+
+<a id="A5.11.3"></a>
+### A5.11.3 Structure
+
+Finds out whether all the people of the tree are connected into one family.
+
+- **What it looks for:** groups of people not linked to each other by parents, children or partnership. A single
+  person without any link is a part too. Only groups with a real person count.
+- **Example:** the family of Marie Vlková's sister was added to the Horák tree, but nobody connected it. The row
+  "24 unions · 2 unconnected parts", the step "Unconnected parts: 2" ("1 family without a link to the rest of the
+  tree."), in **What holds the tree back** "1 family is not connected with the tree".
+- **What can be done with it:** add the missing link at a person, or **Split into families** opens **Split**
+  ([A14.4](A14-trees-and-structure.md#A14.4)) and the separate families can be saved as trees of their own. There is
+  no **Not an error** here.
+- **Limits:**
+  - the count in the row and in the step's title includes the main family; the reason and **What holds the tree
+    back** do not count it;
+  - it always counts the whole tree, in the scope **Direction** or **Person** too;
+  - **Structure ›** in **What holds the tree back** scrolls to **Built-in checks**; **Data quality ›** at the row
+    opens the **Tree overview** at the section **Data quality**.
+- **Controls:** the step **Split into families**; the row **Data quality ›**.
+- **Since:** app 3.33.0
+
+<!-- zdroj: app:5591f0d7 src/ui/tree-health-ui.ts healthFacts parts (findComponents(data).filter(c => c.count > 0)), healthStepParts case 'parts' (stepParts(count), stepPartsWhy(count - 1)), healthHoldsLines (holdsParts(count - 1), linkStructure → builtins), healthSourceRow case 'structure' (unions · qualityParts, allConnected, link quality), runHealthStep case 'parts' showSplitDialog · src/components.ts findComponents, describe (count = skutečné osoby) · src/tree-health.ts buildBuiltinReport (structure found při parts > 1) · strings.ts health.stepParts, stepPartsWhy, stepPartsAct, holdsParts, linkStructure, treeOverview.unions, qualityParts, allConnected -->
+
+<a id="A5.11.4"></a>
+### A5.11.4 Data safety
+
+Watches when the whole tree was last saved to a file. A tree in the browser can vanish with the browser's data
+([S8.1](S8-where-the-data-are.md#S8.1)); the file is a backup outside it.
+
+- **What it looks for:** the days since the whole tree was last saved to a file, and when it was never saved, since
+  it was created. It gives a step from 30 days, and only when the tree has changed since it was saved.
+- **Example:** the Horák tree was last saved to a file on 4 Feb and people have been added since. 40 days later the
+  row "backup file 4 Feb" and the step "The tree has not been saved to a file for 40 days" ("A backup file protects
+  against losing the whole tree.").
+- **What can be done with it:** **Save a backup** saves the whole tree to a file: to the file the tree is linked
+  with, encrypted with encryption on, otherwise as a new copy. There is no **Not an error** here.
+- **Limits:**
+  - a tree without changes since it was saved gives no step, not even after 30 days;
+  - in view mode and in a saved HTML the state is "unknown on this device"; a tree never saved yet has "not saved to
+    a file yet";
+  - the row has no link; saving works only in the open tree, another tree is opened first.
+- **Controls:** the step **Save a backup**; the indicator **Only in browser** ([S8.4](S8-where-the-data-are.md#S8.4)).
+- **Since:** app 3.33.0
+
+<!-- zdroj: app:5591f0d7 src/tree-health.ts HEALTH_BACKUP_DAYS 30, buildBuiltinReport safety (days >= 30 && unsaved) · src/ui/tree-health-ui.ts healthFacts backup (fileCopyAt ?? createdAt, hasUnsavedChanges, isViewMode → null), healthSourceRow case 'safety' (faint), runHealthStep case 'backup' (healthOpenTree, saveTreeCopy) · src/ui/file-copy-ui.ts saveTreeCopy (activeFileHandleName → saveActiveTreeToFile, isEncryptionEnabled → saveTreeCopyEncrypted, exportTreeJSON full ALL_CONTENT) · strings.ts health.stepBackup, stepBackupWhy, stepBackupAct, srcSafetySaved, srcSafetyNever, srcSafetyUnknown -->
+
+<a id="A5.11.5"></a>
+### A5.11.5 Ancestor coverage
+
+Finds the nearest generation of one person's ancestors in which someone is missing.
+
+- **What it looks for:** generation by generation (parents, grandparents, great-grandparents, further) it compares
+  the known places of the ancestors with the full number 2, 4, 8 … Only biological parents count, not placeholder
+  people. An ancestor reached by more than one path fills more places. The first generation with a place missing is
+  the finding.
+- **From whom:** in the scope **Person** from the person checked, in the scope **Direction** from the direction's
+  start person, otherwise from the person in the foreground of the open tree and without one from the tree's default
+  person.
+- **Example:** Jan Horák knows his parents and three of the four grandparents; Marie Vlková's father is missing. The
+  row "from Jan Horák: grandparents 3 of 4 known", the step "Grandparents of Jan Horák: 3 of 4 known" ("The nearest
+  generation with ancestors missing.").
+- **What can be done with it:** **Show ancestors** and **Ancestors ›** both open the **Tree overview** at that
+  person's ancestors. The missing ancestor can be added, or left for the research to look for (branch ends,
+  [A5.12.7](#A5.12.7)).
+- **Limits:**
+  - a step only up to great-grandparents (3rd generation); a gap further out only in the row;
+  - when each generation up to the oldest known ancestor is full: "from Jan Horák: no known generation has a gap";
+  - without a person "no person chosen"; a person without parents has "parents 0 of 2 known".
+- **Controls:** the step **Show ancestors**; the row **Ancestors ›**.
+- **Since:** app 3.33.0
+
+<!-- zdroj: app:5591f0d7 src/ui/tree-health-ui.ts healthFacts ancestors (ancestorGenerations, první g.filled < g.expected, jinak poslední plná, bez generací n 1 0 z 2), rootOf, healthSourceRow case 'ancestors' (srcAncestorsNone, srcAncestorsFull, srcAncestorsValue), runHealthSource ancestors (showTreeOverview section ancestors) · src/tree-overview.ts ancestorGenerations (bioParents, expected 2 ** n, filled po cestách, deepest), ancestorGenerationLabel · src/tree-health.ts ANCESTOR_STEP_MAX_GEN 3, healthScopeRoot · strings.ts health.stepAncestors, stepAncestorsWhy, stepAncestorsAct, linkAncestors, treeOverview.ancestorGeneration -->
+
+<a id="A5.11.6"></a>
+### A5.11.6 Places to identify
+
+Counts the places of the tree that do not have a location on the map yet.
+
+- **What it looks for:** each place written at births, deaths, people's events, marriages, divorces and union events
+  that has no location in the tree. Places written the same way are one place; capitals, diacritics, full stops,
+  commas and spaces do not matter.
+- **Example:** the baptisms of the Horák children have "Dolní Lhota", which the map has not found yet. The row
+  "4 places without a location", the step "4 places without a location" ("Places without a location are missing on
+  the map.").
+- **What can be done with it:** **Identify places** and **Places ›** both open the **Places** window with only the
+  places without a location ([A6.5.10](A6-views.md#A6.5.10)). The location can be picked on the map, found by the
+  map, or looked up in the research ([A6.5.2](A6-views.md#A6.5.2)). There is no **Not an error** here.
+- **Limits:** it always counts the whole tree. The **Places** window opens only in the open tree that can be edited.
+- **In the research:** a place gets the location the research knows from the research ([R4.1](R4-places.md#R4.1));
+  the AI check **Places** looks for places written differently ([A5.13.5](#A5.13.5)).
+- **Controls:** the step **Identify places**; the row **Places ›**.
+- **Since:** app 3.33.0
+
+<!-- zdroj: app:5591f0d7 src/ui/tree-health-ui.ts healthFacts placesUnplaced ([...collectPlaces(data).keys()].filter(k => !geos[k])), runHealthSource places (healthOpenTree, showPlacesManager unplaced), healthSourceRow case 'places' (r.active && found) · src/places.ts placeKey (NFD, lowercase, [.,;], mezery), forEachPlaceFact, collectPlaces · strings.ts health.stepPlaces, stepPlacesWhy, stepPlacesAct, srcPlacesOk, linkPlaces -->
+
+<a id="A5.11.7"></a>
+### A5.11.7 Houses
+
+In a tree with house numbers it adds up the findings of the house checks ([A5.10](#A5.10)).
+
+- **What it looks for:** **House numbers overlap in time** and **House number without a town** (to check), **House
+  with history without a location** (lead). Findings marked **Not an error** are not counted.
+- **Example:** the Horák house in Lhota has no. 9 (1820–1880) and no. 16 (1872–1915). The row "1 to check", or
+  "every house with history has a location" when it finds nothing.
+- **What can be done with it:** **Data issues ›** scrolls to the house findings; at them **House ›**, **Split the
+  house…**, **Edit…** and **Not an error** ([A5.10](#A5.10)).
+- **Limits:** only a tree with at least one house has the row; it gives no step.
+- **In the research:** the research keeps houses itself ([S10](S10-houses.md)); the AI check **Houses** looks in the
+  houses for what the data check does not see ([A5.13.8](#A5.13.8)).
+- **Controls:** the row **Data issues ›**.
+- **Since:** app 3.33.0
+
+<!-- zdroj: app:5591f0d7 src/ui/tree-health-ui.ts healthFacts houses (hasNumberedHouse, shown.issues houseNumbersOverlap, houseNumberNoTown, houseNoLocation), healthSourceRow case 'houses' (linkErrors) · src/tree-health.ts buildBuiltinReport houses (count overlap + noTown, traces noLocation), healthSteps (houses žádný krok) · strings.ts health.srcHouses, srcHousesOk, srcHousesValue -->
+
+<a id="A5.12"></a>
+## A5.12 What the research's rows look for
+
+The research works out its rows ([A5.1.4](#A5.1.4)) itself from its data, without an agent and without AI, and
+changes nothing while doing so. They are in the report for a tree from the research that is running and can do it;
+otherwise they are missing and the choice says why. `strom health` lists the same figures ([A5.9](#A5.9)).
+
+| Row | Finding when | Scope | Explanation |
+|---|---|---|---|
+| **Certainty of research facts** | at least 1 fact waits for verification | of the scope | [A5.12.1](#A5.12.1) |
+| **Awaiting action and task audit** | an old request or a task with an audit finding | of the scope | [A5.12.2](#A5.12.2) |
+| **Directions and queue** | a direction is stuck or the queue is empty | of the scope | [A5.12.3](#A5.12.3) |
+| **Strom fixes** | at least 1 fix waits | whole tree | [A5.12.4](#A5.12.4) |
+| **Verification against originals** | a citation of an original without a page or image | of the scope | [A5.12.5](#A5.12.5) |
+| **Decisions** | at least 1 item waits | of the scope | [A5.12.6](#A5.12.6) |
+| **Branch ends** | a branch end not searched | of the scope | [A5.12.7](#A5.12.7) |
+| **Material and batches** | a material or batch without a person | whole tree | [A5.12.8](#A5.12.8) |
+| **Research consistency** | `strom check` found an error | whole tree | [A5.12.9](#A5.12.9) |
+| **Tree growth** | never | whole tree | [A5.12.10](#A5.12.10) |
+
+- **Limits:**
+  - The Strom archive and the sample research have no directions, queue, requests, verification, branch ends or task
+    audit.
+  - Research steps have a button only in the open tree while the research is running; another tree is opened first.
+  - The research sends at most 10 steps, in this order: research consistency, stuck directions, old requests,
+    decisions, empty queue, Strom fixes, verification of directions, branch ends, materials.
+- **Controls:** the report › **Built-in checks** and **Suggested steps**; terminal `strom health`.
+- **Since:** app 3.33.0 (research 1.38.0)
+
+<!-- zdroj: app:5591f0d7 src/research-health.ts researchHealthRows (found/ok, wholeTree) · research:1b3685e0 src/core/health.ts builtin (archive, lineOk, inScope), stepsOf (pořadí, STEPS_MAX 10) · src/core/live.ts GET /health/builtin -->
+
+<a id="A5.12.1"></a>
+### A5.12.1 Certainty of research facts
+
+Counts the facts the research took over from an index or a copy and that wait for verification against the original
+record.
+
+- **What it looks for:** facts in verification tasks still waiting in the research
+  ([S7.6](S7-reliability-and-verification.md#S7.6)). It gives a step for each direction with such facts, the direction
+  with the most facts first.
+- **Example:** in the direction Horákovi 5 births taken from an index wait. The row "5 facts to confirm", the step
+  "5 facts to verify against originals · Horákovi" ("Facts taken from indexes, not from the original record.").
+- **What can be done with it:** **Verify the direction** opens the bulk verification of facts
+  ([S7.5](S7-reliability-and-verification.md#S7.5)). The agent then does the verification in the queue. There is no
+  **Not an error** here.
+- **In the research:** `strom verify bulk --scope line --of G… --dry-run`.
+- **Since:** app 3.33.0 (research 1.38.0)
+
+<!-- zdroj: app:5591f0d7 src/research-health.ts researchHealthRows confirm (verify.waiting) · src/ui/tree-health-ui.ts runHealthResearchStep verify → showVerifyBulkDialog · research:1b3685e0 src/core/health.ts builtin verify (verifyWaiting, byLine), stepsOf verify-line (facts sestupně) · src/commands/health.ts step verify-line → strom verify bulk · strings.ts health.srcConfirmValue, stepVerifyLine, stepVerifyLineWhy, actVerify -->
+
+<a id="A5.12.2"></a>
+### A5.12.2 Awaiting action and task audit
+
+Watches requests that have had no answer for a long time, and tasks that do not wait the way the research needs.
+
+- **What it looks for:** a request to an archive or parish sent more than 30 days ago without an answer, and tasks
+  with a finding of the waits audit (`strom task audit`, [R6.9](R6-awaiting-action.md#R6.9)).
+- **Example:** a request for an extract from the Lhota register went out 45 days ago. The row "1 request sent over
+  30 days ago · 0 tasks with an audit finding", the step "1 request sent over 30 days ago without an answer" ("An
+  answer may have come by post or email.").
+- **What can be done with it:** **Record the answer** opens the research's **Awaiting action**
+  ([S4.4](S4-research-from-the-app.md#S4.4)), where the answer is recorded. A task with an audit finding can be fixed
+  there too ([S4.4.8](S4-research-from-the-app.md#S4.4.8)). Only old requests give a step.
+- **In the research:** `strom task list --state waiting`, `strom task audit`.
+- **Since:** app 3.33.0 (research 1.38.0)
+
+<!-- zdroj: app:5591f0d7 src/research-health.ts researchHealthRows waiting (sentOld + tasksAudit) · research:1b3685e0 src/core/health.ts SENT_OLD_DAYS 30 (days > 30), sentOld, tasksAudit (auditTasks), stepsOf sent-old · app:5591f0d7 src/ui/tree-health-ui.ts researchStepTarget (waiting, decide → waiting), runHealthResearchStep (openWaitingScope, openResearchOverview showWaiting) · strings.ts health.srcWaitingValue, stepSentOld, stepSentOldWhy, actAnswer -->
+
+<a id="A5.12.3"></a>
+### A5.12.3 Directions and queue
+
+Shows whether the agent has something to work on.
+
+- **What it looks for:** an active direction without a single task in the queue (the direction is stuck) and an empty
+  queue when at least one direction is active ([R2.2](R2-lines-and-queue.md#R2.2)). It lists open and parked tasks
+  too.
+- **Example:** the direction Horákovi is active, but all its tasks wait for an answer. The step "Direction Horákovi is
+  stuck" ("No task of the direction is moving.").
+- **What can be done with it:** at a stuck direction **Open**: when the direction has tasks waiting, it opens that
+  direction's **Awaiting action**, otherwise the conversation with the direction's agent. An agent can be put on the
+  direction from the direction too ([S4.3.3](S4-research-from-the-app.md#S4.3.3)). With an empty queue **Open the
+  research** opens the research in the terminal.
+- **Limits:** in the scope **Direction** only that direction.
+- **In the research:** `strom run --research G…`, `strom task list --research G… --state waiting`, `strom run`.
+- **Since:** app 3.33.0 (research 1.38.0)
+
+<!-- zdroj: app:5591f0d7 src/research-health.ts researchHealthRows lines · research:1b3685e0 src/core/health.ts builtin lines (stuck = active && queued 0, lineOk), queue (open, parked, empty), stepsOf line-stuck, queue-empty (jen s aktivní linií) · stepsOf line-stuck action (waiting?research= / work?research=) · app:5591f0d7 src/ui/tree-health-ui.ts researchStepTarget (work → chat, open → open), healthStepParts line-stuck (target.link === 'work' ? actWork : actOpen → vždy actOpen), queue-empty actResearch · strings.ts health.srcLinesValue, stepLineStuck, stepQueueEmpty, actOpen, actResearch -->
+
+<a id="A5.12.4"></a>
+### A5.12.4 Strom fixes
+
+Bulk data fixes the research offers after a new version of Strom: what an earlier version left in the research and the
+new one does differently.
+
+- **What it looks for:** fixes not yet decided on that find something in the research. Steps come first for fixes that
+  do not read scans again, then by the number found.
+- **Example:** the row "2 waiting", the step "2 Strom fixes wait" ("Repairs the research offers for the tree's
+  data.").
+- **What can be done with it:** **Run the fix** opens the **Tree fixes** window. A fix can be run, left without a
+  change or decided later; confirming and undoing take place in the research.
+- **Limits:** it always counts the whole research. A fix that reads scans again uses the subscription.
+- **In the research:** `strom fixes show …`, `strom fixes run …`, `strom fixes decline …`, `strom fixes undo …`.
+- **Since:** app 3.33.0 (research 1.38.0)
+
+<!-- zdroj: app:5591f0d7 src/research-health.ts researchHealthRows fixes (wholeTree) · src/ui/tree-health-ui.ts runHealthResearchStep fixes → showResearchFixesDialog · src/ui/research-fixes-ui.ts · strings.ts research.fixes.title, intro · research:1b3685e0 src/core/health.ts builtin fixes (state pending && count > 0), stepsOf fix (paid až po zdarma, count sestupně) · src/commands/fixchecks.ts paid („readers read again“) · help: strom help fixes -->
+
+<a id="A5.12.5"></a>
+### A5.12.5 Verification against originals
+
+Watches citations of original sources by which the record cannot be found again.
+
+- **What it looks for:** a citation of a source in the form of an original that has no page or no image. The row
+  counts the two separately.
+- **Example:** Josef Horák's baptism cites the Lhota register without a page. The row "1 citation without a page ·
+  3 without an image".
+- **What can be done with it:** add the page or image in the citation ([A3.2](A3-evidence-in-the-app.md#A3.2)). It
+  gives no step; verification of a direction is given by [A5.12.1](#A5.12.1).
+- **In the research:** `strom health` ("Citations of originals: …"); the AI check **Sources** ([A5.13.6](#A5.13.6)).
+- **Since:** app 3.33.0 (research 1.38.0)
+
+<!-- zdroj: app:5591f0d7 src/research-health.ts researchHealthRows originals (citations.noPage + noImage) · research:1b3685e0 src/core/health.ts builtin citations (jen form original) · assets/lang/cs.json ui.health.citations · strings.ts health.srcOriginalsValue -->
+
+<a id="A5.12.6"></a>
+### A5.12.6 Decisions
+
+Counts what waits in the research for a person's decision.
+
+- **What it looks for:** the items of the decisions section in **Awaiting action**: hypotheses, conflicts and imports
+  the research does not decide alone ([R6.3](R6-awaiting-action.md#R6.3)).
+- **Example:** two hypotheses about Marie Vlková's father and one conflict in a marriage date. The row "3 waiting",
+  the step "3 items wait for a decision".
+- **What can be done with it:** **Open** opens the research's **Awaiting action**, where the decision is made
+  ([S4.4](S4-research-from-the-app.md#S4.4), [R10.3.1](R10-people-and-hypotheses.md#R10.3.1)).
+- **In the research:** `strom status`.
+- **Since:** app 3.33.0 (research 1.38.0)
+
+<!-- zdroj: app:5591f0d7 src/research-health.ts researchHealthRows decide · research:1b3685e0 src/core/health.ts builtin decide (waitingFor section decide po druzích), stepsOf decide · strings.ts health.srcDecideValue, stepDecide, stepDecideWhy -->
+
+<a id="A5.12.7"></a>
+### A5.12.7 Branch ends
+
+Looks for people at the end of a branch who have not been searched for yet and for whom the research has no next step
+planned.
+
+- **What it looks for:** a branch end in the state **Not searched yet**, **No known registers of the place** or
+  **Birthplace unknown** and without a next step ([S3.3](S3-what-the-research-knows.md#S3.3)), among the people of the
+  scope.
+- **Example:** Marie Vlková's father is missing and his records have not been looked for. The row "6 not searched",
+  the step "6 branch ends not searched" ("People at the end of a branch whose records have not been looked for.").
+- **What can be done with it:** **New direction** opens the research in the terminal
+  ([S4.5](S4-research-from-the-app.md#S4.5)). A direction for a branch end can be started in the app too
+  ([S4.3.1](S4-research-from-the-app.md#S4.3.1)). Where to search is suggested by the AI check **Where to search
+  next** ([A5.13.1](#A5.13.1)).
+- **In the research:** `strom edge`; `strom health` lists at most 8 people.
+- **Since:** app 3.33.0 (research 1.38.0)
+
+<!-- zdroj: app:5591f0d7 src/research-health.ts researchHealthRows edges · research:1b3685e0 src/core/health.ts builtin edgePeople (end unsearched, no-books, no-place, next none, inScope), EDGE_PEOPLE_MAX 50 · src/commands/health.ts edges.people.slice(0, 8) · stepsOf edge action open · app:5591f0d7 src/ui/tree-health-ui.ts researchStepTarget (open → odkaz open), healthStepParts edge actNewLine · strings.ts health.srcEdgesValue, stepEdge, stepEdgeWhy, actNewLine, tree end.unsearched, noBooks, noPlace -->
+
+<a id="A5.12.8"></a>
+### A5.12.8 Material and batches
+
+Counts material from the app or the phone that nobody has put with a person yet.
+
+- **What it looks for:** files sent from the app or the phone in the state new (not taken back) and unsorted parts of
+  batches ([R11.4](R11-material-from-the-user.md#R11.4)). The step takes the larger of the two numbers.
+- **Example:** four photos of the Horák gravestones sent from the phone. The row "0 unsorted in batches · 4 without a
+  person", the step "4 materials not sorted" ("Files and batches without a person.").
+- **What can be done with it:** **Open Materials** ([A3.5](A3-evidence-in-the-app.md#A3.5)) and sort them, or leave
+  the sorting to the agent.
+- **Limits:** it always counts the whole research.
+- **In the research:** `strom input list`.
+- **Since:** app 3.33.0 (research 1.38.0)
+
+<!-- zdroj: app:5591f0d7 src/research-health.ts researchHealthRows material (wholeTree) · research:1b3685e0 src/core/originals.ts materialWaiting (state new, ne retracted, from app/phone), src/core/health.ts batches, stepsOf material (max(unlinked, unsorted)) · strings.ts health.srcMaterialValue, stepMaterial, stepMaterialWhy, actMaterials -->
+
+<a id="A5.12.9"></a>
+### A5.12.9 Research consistency
+
+The result of the research's own check `strom check` ([R5](R5-conflicts.md)).
+
+- **What it looks for:** records of the research that do not fit together. The row lists errors and warnings; it is a
+  finding only with an error.
+- **Example:** an event points to a source that is not in the research. The row "1 error, 2 warnings", the step
+  "Research consistency: 1 problem" ("The research's own check found records that do not fit together.").
+- **What can be done with it:** **Open the research** opens the research in the terminal; `strom check` lists what
+  and where.
+- **Limits:** it always counts the whole research. The step is first in the research's order.
+- **Since:** app 3.33.0 (research 1.38.0)
+
+<!-- zdroj: app:5591f0d7 src/research-health.ts researchHealthRows consistency (found jen !ok nebo errors > 0, wholeTree) · research:1b3685e0 src/core/health.ts checkPart (errors level error, warnings warn), stepsOf check první · strings.ts health.srcConsistencyValue, stepCheck, stepCheckWhy -->
+
+<a id="A5.12.10"></a>
+### A5.12.10 Tree growth
+
+Shows what was added in the research in the last 30 days. It is never a finding and gives no step.
+
+- **Example:** "in 30 days +12 people, +40 facts, +9 sources".
+- **Limits:** it always counts the whole research.
+- **In the research:** `strom health` ("Grew in 30 days: …").
+- **Since:** app 3.33.0 (research 1.38.0)
+
+<!-- zdroj: app:5591f0d7 src/research-health.ts researchHealthRows growth (vždy ok, wholeTree) · research:1b3685e0 src/core/health.ts growthOf (days 30) · strings.ts health.srcGrowthValue -->
+
+<a id="A5.13"></a>
+## A5.13 What each AI check does
+
+The AI checks ([A5.1.6](#A5.1.6)) are done by the research agent. It reads the research's data and writes only
+findings with proof; a person decides on each one ([A5.1.8](#A5.1.8)).
+
+- **Who and when:** **Start check** gives the research one task at the start of the queue. It does not start the
+  agent: the task is done by the agent's next session, started in the terminal (`strom run`,
+  [R7.1](R7-when-the-agent-works.md#R7.1)) or from the app through **Work on the queue…**
+  ([S4.2.3](S4-research-from-the-app.md#S4.2.3)). The agent's work uses the AI subscription
+  ([R7.6](R7-when-the-agent-works.md#R7.6)).
+- **How long:** the estimate per 100 people of the scope is given with each check below; one check takes at least
+  3–5 min. The estimate of sessions divides the upper bound by the session's time (default 60 min,
+  [R7.2](R7-when-the-agent-works.md#R7.2)). Checks a session does not manage are finished by the next session; checks
+  gone through are not repeated.
+- **In parts:** the agent goes through the checks in the order G, A, B, C, D, H, I, L, E, F, J, K. A scope with more
+  than 200 people is gone through by directions and people, the oldest generation first. With **Only what changed
+  since …** it gets only the records changed since the last AI check of the same scope.
+- **What the agent may do:** read the research with `strom` commands (people, families, sources, stories, places,
+  houses, `strom find`, `strom edge`, `strom check`). It may write only findings, checks gone through, the summary and
+  the order of steps.
+- **What the agent may not do:** add, change, retract or merge anything in the check's session. What looks wrong is a
+  finding, not a fix. A value the user wrote or confirmed or that came from a family tree it only suggests
+  (**suggestion only**).
+- **Finding:** one problem with the records and literal proof, what is wrong and a suggested fix in one sentence in
+  the research's language, an estimate of 5–15 min. At most 30 findings for the whole run; G and A come first. The
+  agent does not write a dismissed finding again.
+- **Result:** **AI findings** of the report, **Tree overview → Data quality**, terminal `strom health show C…` and
+  `strom audit list` ([A5.9.1](#A5.9.1)). An accepted finding is a task in the queue; the agent then makes the fix
+  with ordinary commands, with history and undoable.
+- **Enforced by the code:** a finding only in the session of the check's task, only the checks asked for, with proof;
+  at most 30; neither a dismissed nor an accepted finding arises again; only a person may decide.
+- **Method only:** the ban on writing to the research in the check's session, **suggestion only** at values of the
+  user and of a family tree, the order of the checks and G and A first.
+- **Controls:** the choice **Tree check** › **AI checks** · terminal `strom health --ai`, `strom audit`.
+- **Since:** app 3.33.0 (research 1.38.0)
+
+<!-- zdroj: research:1b3685e0 assets/method/audit.md (Rules: Read only, proof, --suggest-only, at most 30, G a A first, one finding one problem, dismissed; Reading the tree) · src/core/audit.ts AUDIT_MAX 30, startRun (task enrich, queueAt next, origin health:C…), addFinding (audit.no-run, audit.type, proof, audit.dismissed, audit.accepted, audit.limit), checked, decide · src/brief/audit.ts PEOPLE_NAMED 200, checkText (gone through, --minutes 5-15, --severity), peopleText (changedSince), dismissed.slice(-100), closing · src/core/health.ts AUDIT_ORDER, AUDIT_CATALOG per100, LEAST [3, 5], estimate (sessions = ceil(hi / run.minutes), DEFAULT_RUN_MINUTES 60) · src/core/live.ts POST /health · assets/lang/cs.json ui.health.ai.queued · app:5591f0d7 strings.ts health.aiNote -->
+
+<a id="A5.13.1"></a>
+### A5.13.1 G · Where to search next
+
+At branch ends and stuck directions it suggests a concrete source for the place and time.
+
+- **What it looks for:** by the jurisdictions of places, the research's books (`strom recordset list`), lessons,
+  earlier searches and the archives Strom knows: a register, parish, archive, census or land register. What the
+  research does not know (it knows no register for a place) it says, and finding that out is the suggested fix.
+- **Example:** "Marie Vlková's father: born about 1835 in Lhota; Lhota belonged to the parish of Dolní Lhota, the
+  birth register 1830–1850 is in the research's books. Suggestion: search it."
+- **Default:** recommended; about 2–4 min per 100 people.
+- **In the research:** branch ends `strom edge` ([A5.12.7](#A5.12.7)); an accepted finding is a search task.
+- **Since:** app 3.33.0 (research 1.38.0)
+
+<!-- zdroj: research:1b3685e0 assets/method/audit.md G · src/core/health.ts AUDIT_CATALOG G per100 [2, 4] · app:5591f0d7 src/research-health-ai.ts HEALTH_AI_CATALOG · strings.ts health.aiTypes.G -->
+
+<a id="A5.13.2"></a>
+### A5.13.2 A · Stories and notes
+
+Compares stories and notes with the facts.
+
+- **What it looks for:** a story that rests on no fact; a story or note that says something other than the facts
+  (another year, place, partner); a note that promises what is not in the research.
+- **Example:** Jan Horák's story says "he was born in Lhota", the birth fact has Dolní Lhota.
+- **Default:** recommended; about 1–3 min per 100 people.
+- **In the research:** `strom story show P…`; a story keeps its sources ([R3.9](R3-verification-and-citation.md#R3.9)).
+- **Since:** app 3.33.0 (research 1.38.0)
+
+<!-- zdroj: research:1b3685e0 assets/method/audit.md A · src/core/health.ts AUDIT_CATALOG A per100 [1, 3] -->
+
+<a id="A5.13.3"></a>
+### A5.13.3 B · Hypotheses and conflicts
+
+Looks for open questions the data have already settled.
+
+- **What it looks for:** an open hypothesis or conflict the records already decide (the finding names which); a task
+  that waits although its goal has been met elsewhere.
+- **Example:** the hypothesis "Marie Vlková is the daughter of Josef Vlk" is open, but a new marriage record names him
+  as the father.
+- **Default:** recommended; about 1–2 min per 100 people.
+- **In the research:** decisions ([R6.3](R6-awaiting-action.md#R6.3)), hypotheses
+  ([R10.3](R10-people-and-hypotheses.md#R10.3)), conflicts ([R5](R5-conflicts.md)). An accepted finding is a task; a
+  person still decides the hypothesis.
+- **Since:** app 3.33.0 (research 1.38.0)
+
+<!-- zdroj: research:1b3685e0 assets/method/audit.md B · src/core/health.ts AUDIT_CATALOG B per100 [1, 2] -->
+
+<a id="A5.13.4"></a>
+### A5.13.4 C · Unfinished import
+
+Looks for what was left half done after a conversion or import.
+
+- **What it looks for:** records of a conversion or import still marked as taken over; input files with parts nobody
+  has gone through; notes with numbers of records that do not exist.
+- **Example:** 3 images in the batch of Horák photos were left unchecked.
+- **Default:** recommended; about 0.5–1.5 min per 100 people.
+- **In the research:** `strom input list`; material and batches ([R11.4](R11-material-from-the-user.md#R11.4)).
+- **Since:** app 3.33.0 (research 1.38.0)
+
+<!-- zdroj: research:1b3685e0 assets/method/audit.md C · src/core/health.ts AUDIT_CATALOG C per100 [0.5, 1.5] -->
+
+<a id="A5.13.5"></a>
+### A5.13.5 D · Places
+
+Looks for places that do not fit.
+
+- **What it looks for:** one place written in different ways; a place written in another parish or estate than its
+  records show.
+- **Example:** "Lhota" and "Lhota u Dolní Lhoty" at the baptisms of the same family are most likely one place.
+- **Default:** recommended; about 1–2 min per 100 people.
+- **In the research:** `strom place show L…`; the research's places ([R4](R4-places.md)). Locations on the map are
+  counted by the built-in check **Places to identify** ([A5.11.6](#A5.11.6)).
+- **Since:** app 3.33.0 (research 1.38.0)
+
+<!-- zdroj: research:1b3685e0 assets/method/audit.md D · src/core/health.ts AUDIT_CATALOG D per100 [1, 2] -->
+
+<a id="A5.13.6"></a>
+### A5.13.6 H · Sources
+
+Checks what backs the facts.
+
+- **What it looks for:** a fact without a source; a citation without a page or image; a source from another parish
+  than the place of its event.
+- **Example:** Jan Horák's death in Lhota cites the register of another parish.
+- **Default:** recommended; about 1–3 min per 100 people.
+- **In the research:** `strom source show S…`; citations without a page and image are also counted by the row
+  **Verification against originals** ([A5.12.5](#A5.12.5)), people without a source by the check **Completeness and
+  evidence** ([A5.11.2](#A5.11.2)).
+- **Since:** app 3.33.0 (research 1.38.0)
+
+<!-- zdroj: research:1b3685e0 assets/method/audit.md H · src/core/health.ts AUDIT_CATALOG H per100 [1, 3] -->
+
+<a id="A5.13.7"></a>
+### A5.13.7 I · Names in a family line
+
+Looks for given names and surnames written inconsistently in a family line.
+
+- **What it looks for:** variants of a name, female forms, a description instead of a name. Each finding is only a
+  suggestion; the values do not change.
+- **Example:** "Horáková" for one sister and "Horák" for the other, from one family.
+- **Default:** recommended; about 0.5–1.5 min per 100 people.
+- **In the research:** a person's names ([R10.5](R10-people-and-hypotheses.md#R10.5)); the tree's surname forms
+  ([A4.7](A4-surnames-and-families.md#A4.7)).
+- **Since:** app 3.33.0 (research 1.38.0)
+
+<!-- zdroj: research:1b3685e0 assets/method/audit.md I (--suggest-only) · src/core/health.ts AUDIT_CATALOG I per100 [0.5, 1.5] · app:5591f0d7 strings.ts health.aiTypes.I -->
+
+<a id="A5.13.8"></a>
+### A5.13.8 L · Houses
+
+Checks the research's houses.
+
+- **What it looks for:** a person in a house without a source; a house without a location; residents of a house who
+  overlap in it at an impossible time.
+- **Example:** Josef Horák lives in Lhota no. 12 in 1850–1870 and no source says so.
+- **Default:** recommended, only in a tree with house numbers; about 1–2 min per 100 people.
+- **In the research:** `strom house show H…`; houses ([S10](S10-houses.md)); house checks in the app [A5.10](#A5.10).
+- **Since:** app 3.33.0 (research 1.38.0)
+
+<!-- zdroj: research:1b3685e0 assets/method/audit.md L (i „a house with no position“) · src/core/health.ts AUDIT_CATALOG L per100 [1, 2], houses · app:5591f0d7 src/research-health-ai.ts HEALTH_AI_CATALOG L houses · strings.ts health.aiTypes.L (bez domu bez polohy) -->
+
+<a id="A5.13.9"></a>
+### A5.13.9 E · Possible duplicates
+
+Looks for pairs of people who may be one person and whom the data check does not see.
+
+- **What it looks for:** name variants and Latin or German forms. The agent compares each pair with `strom person
+  compare` before it writes a finding.
+- **Example:** "Joannes Horak" and "Jan Horák" with the same birth year and parents.
+- **Default:** **demanding**, not ticked by itself; about 4–8 min per 100 people.
+- **In the research:** possible duplicates in the app [A5.6](#A5.6); identifying people [R10](R10-people-and-hypotheses.md).
+- **Since:** app 3.33.0 (research 1.38.0)
+
+<!-- zdroj: research:1b3685e0 assets/method/audit.md E · src/core/health.ts AUDIT_CATALOG E heavy, per100 [4, 8] -->
+
+<a id="A5.13.10"></a>
+### A5.13.10 F · Citation against transcript
+
+Compares a fact with the transcript of the cited record.
+
+- **What it looks for:** a fact whose cited record, by its transcript, speaks of another person or another year. It
+  does not compare with the image; that is verification ([S7](S7-reliability-and-verification.md)).
+- **Example:** Anna Horáková's birth in 1864 cites an entry whose transcript reads Anna Vlková 1846.
+- **Default:** **demanding**, not ticked by itself; about 4–8 min per 100 people.
+- **Since:** app 3.33.0 (research 1.38.0)
+
+<!-- zdroj: research:1b3685e0 assets/method/audit.md F · src/core/health.ts AUDIT_CATALOG F heavy, per100 [4, 8] -->
+
+<a id="A5.13.11"></a>
+### A5.13.11 J · Families and gaps
+
+Looks in families for what suggests a missing child or a wrong record.
+
+- **What it looks for:** an unusual gap between children's baptisms (a child to look up); two siblings of the same
+  name without the elder one's death; a marriage after the children's births without legitimation.
+- **Example:** between the baptisms of the children of Jan Horák and Marie Vlková there is a gap 1858–1866.
+- **Default:** **demanding**, not ticked by itself; about 3–6 min per 100 people.
+- **Since:** app 3.33.0 (research 1.38.0)
+
+<!-- zdroj: research:1b3685e0 assets/method/audit.md J · src/core/health.ts AUDIT_CATALOG J heavy, per100 [3, 6] -->
+
+<a id="A5.13.12"></a>
+### A5.13.12 K · Life and time
+
+Looks in texts for what contradicts a person's life.
+
+- **What it looks for:** only what the texts say: a witness or godparent recorded after their death, a residence in
+  the transcript against the facts.
+- **Example:** Jan Horák is a godparent in 1885, but he died in 1880.
+- **Default:** **demanding**, not ticked by itself; about 3–6 min per 100 people.
+- **Since:** app 3.33.0 (research 1.38.0)
+
+<!-- zdroj: research:1b3685e0 assets/method/audit.md K · src/core/health.ts AUDIT_CATALOG K heavy, per100 [3, 6] -->

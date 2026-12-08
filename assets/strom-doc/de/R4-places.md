@@ -21,11 +21,15 @@ ein sicherer Ort.
   Forschung sucht vom Billigen zum Teureren: zuerst der Stammbaum und seine Quellen, dann die Regeln der Schreibung,
   das Web erst zuletzt. Zur Suche gehen nur die Namen von Orten, Pfarreien und Bezirken, nie Namen von Personen oder
   ihre Lebensdaten.
-- **Bedienung:** App: Zustand des Ortes **Noch nicht auf der Karte**, **In der Warteschlange**, **Wird gesucht…**,
-  **Zu bestätigen**, **Nicht bestimmt**, **Prüfen**; Herkunft der Lage **Von der Forschung bestimmt**; im Detail
-  **Warum hier**, **Was entscheiden würde**, **Quelle** · Terminal: `strom place identify`, `strom place propose`,
-  `strom place unlocated` (Befehle des Agenten)
+- **Bedienung:** App: Zustand des Ortes **Noch nicht gesucht**, **In der Warteschlange der Forschung**, **Die
+  Forschung sucht…**, **Zu bestätigen**, **Von der Forschung nicht bestimmt**, **Verdächtige Position**; Herkunft der
+  Position **Von der Forschung bestimmt**; im Detail **Warum hier**, **Was entscheiden würde**, **Quelle** ·
+  Terminal: `strom place identify`, `strom place propose`, `strom place unlocated` (Befehle des Agenten)
 - **Gilt seit:** Forschung 1.25.0, App 3.21.0
+- **Ab App 3.37.0:** die Zustände heißen **Noch nicht gesucht** (früher **Noch nicht auf der Karte**), **Die
+  Forschung sucht…** (**Wird gesucht…**), **Von der Forschung nicht bestimmt** (**Nicht bestimmt**) und **Verdächtige
+  Position** (**Prüfen**). Das Fenster **Orte** ordnet sie danach, wer an der Reihe ist
+  ([A6.5.10](A6-views.md#A6.5.10)).
 
 <!-- zdroj: research:src/commands/placeid.ts:80 identify, :124 unlocated (why/needs ≤300), :144 propose (candidate 1–3) · research:src/brief/places.ts (tři stupně, web až nakonec) · research:assets/lang/cs.json ui.link.places.private · app:src/strings.ts cs places (v3.21.2 :9897) -->
 
@@ -109,7 +113,13 @@ Bearbeitung mit der Frage **Widerspruch der Lage**.
   Lage ändert die Forschung nicht, bei Widerspruch fragt sie in Offen.“ · Terminal: Herkunft „von Hand eingetragen“;
   `strom place verify --ok|--undecided`, `strom place propose --conflict` (Befehle des Agenten)
 - **Gilt seit:** Forschung 1.25.0, App 3.21.0
+- **Ab App 3.37.0:** die App unterscheidet bei einer Position die Herkunft (**Von Hand gesetzt**, **Aus der Karte
+  gewählt**, **Karte (OpenStreetMap)** und weitere, [A6.5.9](A6-views.md#A6.5.9)) und merkt sich, was die Karte
+  nicht gefunden hat ([A6.5.11](A6-views.md#A6.5.11)). Die Forschung bekommt nur die Koordinaten: weder die Herkunft
+  der Position noch **Von der Karte nicht gefunden** gehen an sie, und darum bleibt für sie jede Position aus der App
+  eine Position von Hand, auch eine, die die Karte selbst gewählt hat.
 
+<!-- zdroj 3.37.0: app:da29d24a e2e/places-zero-send.spec.ts (zdroj a placesMissed nejsou změna pro výzkum) · src/research-changes.ts:533 (místa jen souřadnice) · src/data.ts markPlacesMissed (mimo otisk) -->
 <!-- zdroj: research:src/core/placeid.ts personsHand (:714), proposePlace kept → place.kept · research:src/commands/sources.ts place edit ~:976 (agent refused on personsHand) · research:src/core/sync.ts:3401 byPerson · research:assets/lang/cs.json ui.wait.place.by.person · app:src/strings.ts whoHand, pvHand -->
 
 <a id="R4.4"></a>
@@ -120,22 +130,32 @@ Die Forschung arbeitet die Warteschlange in Sitzungen nach Gebieten ab, wobei ei
 Quellen des Ortes ist.
 
 - **Grenzen:** höchstens 15 Orte je Sitzung, kleine Gebiete gehen zusammen. Voran gehen die Orte, bei denen die App
-  **Prüfen** meldet, dann nach der Zeit des Einreihens. Ein Einreihen umfasst höchstens 5000 Orte. Ein Ort, der schon
+  **Verdächtige Position** (bis App 3.37.0 **Prüfen**) meldet, dann nach der Zeit des Einreihens. Ein Einreihen umfasst höchstens 5000 Orte. Ein Ort, der schon
   auf der Karte ist, wird nur zur Überprüfung eingereiht. Ein Ort, an dem gerade eine Sitzung läuft, lässt sich weder
   einreihen noch herausnehmen. Die Schätzung der Dauer erscheint sofort, die Schätzung des Preises erst nach 3
   gemessenen Sitzungen. Die Aufgabe der vom Menschen eingereihten Orte ist kurze Arbeit, die voran geht (Schlüssel 5
   in [R2.2](R2-lines-and-queue.md#R2.2)). Die Aufgabe gehört zu keiner Linie und ist darum nie Arbeit außerhalb der
   Linien.
 - **Bedienung:** App: **In der Forschung suchen**, **In der Forschung prüfen**, **Aus der Warteschlange nehmen**,
-  **Jetzt starten**, **Alle Orte ohne Karte suchen (n)**, **Alle Zuordnungen prüfen (n)** · Terminal: Aufgabe „Die
+  **Jetzt starten**, **Alle ohne Position suchen (n)**, **Alle Positionen prüfen (n)** · Terminal: Aufgabe „Die
   Orte der Angaben in der Warteschlange bestimmen (n)“; `strom place queue [--all] [--check]`,
   `strom place unqueue [--all]`
 - **Gilt seit:** Forschung 1.25.0, App 3.21.0; Sitzungen nach Gebieten seit Forschung 1.25.2
+- **Ab App 3.37.0:**
+  - **Alle Zuordnungen prüfen (n)** heißt **Alle Positionen prüfen (n)** („Die Forschung prüft die Lagen,
+    verdächtige zuerst. Erst Vorschau.“). Die Prüfung lässt Positionen von einem Menschen aus: **Von Hand gesetzt**,
+    **Aus der Karte gewählt** und **In der Forschung entschieden** (früher nur die von Hand);
+  - **In der Forschung suchen** und **Alle ohne Position suchen** nehmen auch Orte **Von der Karte nicht gefunden**
+    ([A6.5.11](A6-views.md#A6.5.11));
+  - **In der Forschung suchen** und **In der Forschung prüfen** haben das Abzeichen KI (Arbeit des Agenten über die
+    Brücke), **Aus der Warteschlange nehmen** nicht. Auf dem Telefon gibt es diese Schritte nicht, nur die Antworten
+    in Offen.
 
 <!-- zdroj: research:src/core/placeid.ts BATCH_MAX=15 (:31), REQUEST_MAX=5000, BATCH_MINUTES, MEASURED_MIN=3, PLACE_FLAGS, queueOrder (:225), raisePlacesTask (priority 5, level enrich), placesFirst · research:src/core/queue.ts rankTasks first (v1.25.2 :142–280) · research:src/commands/placeid.ts:283 queue, :320 unqueue · app:src/place-check.ts PLACE_FAR_KM=60 -->
+<!-- zdroj 3.37.0: app:0f9f5c38, 1f5c4013 (ověřeno na 9acab771) src/research-link.ts (places-queue a places-check bridgeAgent, places-unqueue none, device zakázáno) · src/place-identity.ts bulk check bez hand/pick/decided, bulkLookPreview missed jako none · strings.ts places.research.checkAll, lookAll, menuCheckSub -->
 
 <a id="R4.4.1"></a>
-### R4.4.1 Wann die App Prüfen meldet
+### R4.4.1 Wann die App eine verdächtige Position meldet
 
 Die App markiert selbst, ohne die Forschung, eine Lage, die nicht in den Stammbaum passt. Sie ändert nichts an ihr.
 
@@ -143,9 +163,15 @@ Die App markiert selbst, ohne die Forschung, eine Lage, die nicht in den Stammba
   der Forschung nennt eine andere Pfarrei oder einen anderen Bezirk; die gefundene Beschreibung ist eine Straße oder
   ein Ortsteil; die Suche fand mehrere Gemeinden dieses Namens. Eine Lage mit der Antwort **Beibehalten** und eine
   von der Forschung bestätigte Lage werden nicht gemeldet, solange sie sich nicht bewegen.
+- **Bedienung:** App: Zustand **Verdächtige Position**, auf der Karte ein Punkt mit **!**, im Personendetail
+  **! Verdächtig**; **Beibehalten**, **Position ändern**, **In der Forschung prüfen** ([A6.5.9](A6-views.md#A6.5.9),
+  [A6.5.12](A6-views.md#A6.5.12)).
 - **Gilt seit:** App 3.21.0; Grenze 60 km seit App 3.21.1
+- **Ab App 3.37.0:** der Zustand heißt **Verdächtige Position** (früher **Prüfen**), auf der Karte „Verdächtige
+  Position: …“ mit dem Grund. Eine Straße oder einen Ortsteil und mehrere Gemeinden dieses Namens meldet die App auch
+  bei einer Position **Aus der Karte gewählt** nicht (früher nur bei einer Position von Hand).
 
-<!-- zdroj: app:src/place-check.ts:1–31 PLACE_FAR_KM=60, PLACE_YEARS=20 · app CHANGELOG.cs.md 3.21.1 -->
+<!-- zdroj: app:src/place-check.ts:1–31 PLACE_FAR_KM=60, PLACE_YEARS=20 · app CHANGELOG.cs.md 3.21.1 · 3.37.0: app:43f85293, d18e3f8d src/place-check.ts:300–304 (label a multi ne u hand ani pick) · strings.ts places.state.check, onMap.checkMark, dialog.dCheck -->
 
 <a id="R4.5"></a>
 ## R4.5 Fragen zu Orten in Wartet auf Bearbeitung
@@ -165,8 +191,8 @@ Arten von Fragen: **Wo liegt** (Kandidaten), **Widerspruch der Lage** (die Lage 
 - **Grenzen:** **Keiner davon** und **Weiß nicht** nimmt die Forschung nur bei der Frage **Wo liegt** an. Die Antwort
   wird nicht erfasst, wenn sich die Frage inzwischen geändert hat; die App erneuert dann Wartet auf Bearbeitung.
   **Alle Vorschläge übernehmen (n)** nimmt bei der Frage **Wo liegt** den Kandidaten A, beim Widerspruch der Lage
-  behält es die Lage. **Alle beibehalten (n)** behält die Lage bei Widersprüchen. Eine Sammelerledigung lässt Lagen
-  von Hand aus. Ein Schritt **Rückgängig** nimmt die ganze Sammelerledigung zurück. Die Reihenfolge der Fragen unter
+  behält es die Lage. **Alle beibehalten (n)** behält die Lage bei Widersprüchen. Eine Sammelübernahme lässt Lagen
+  von Hand aus; die gehen einzeln oder mit **Alle beibehalten**. Ein Schritt **Rückgängig** nimmt die ganze Sammelerledigung zurück. Die Reihenfolge der Fragen unter
   den übrigen Dingen in Wartet auf Bearbeitung beschreibt [R6](R6-awaiting-action.md).
 - **Bedienung:** App: Fenster **Wartet auf Bearbeitung · Orte**, Gruppe **Orte**, **Antworten**, **Nach Gebiet:** ·
   Terminal: **Was wartet → Orte zu bestimmen**; `strom place answer <L…> --take c1|c2|c3|keep|unknown|none|yes|no|first`
@@ -181,8 +207,18 @@ Arten von Fragen: **Wo liegt** (Kandidaten), **Widerspruch der Lage** (die Lage 
     es dort nur mit der Forschung 1.26.0 an. **Keiner davon** bleibt nur bei der Frage **Wo liegt**;
   - **Alle Vorschläge übernehmen (n)** (`--take first`) nimmt den Kandidaten A auch beim Widerspruch der Lage. Eine
     von Hand eingegebene Lage überschreibt es nie: einen solchen Widerspruch lässt es aus.
+- **Ab App 3.37.0:**
+  - bei der Frage **Wo liegt** steht „Die Forschung schlägt Kandidaten vor, es entscheidet ein Mensch.“, und die
+    Kandidaten haben das Abzeichen **◆ Vorschlag der Forschung**;
+  - beim **Widerspruch der Lage** steht die jetzige Position mit dem Zeichen ihrer Herkunft
+    ([A6.5.9](A6-views.md#A6.5.9)). Bei einer Position von einem Menschen zusätzlich „Die Forschung ändert keine von
+    Hand gesetzte Position, es entscheidet ein Mensch.“;
+  - **Alle Vorschläge übernehmen (n)** lässt in der App alle Positionen von einem Menschen aus: **Von Hand gesetzt**,
+    **Aus der Karte gewählt** und **In der Forschung entschieden** („Von einem Menschen gesetzte oder gewählte
+    Positionen (n) bleiben: die nur einzeln oder mit Alle beibehalten.“).
 
 <!-- zdroj: research:src/commands/placeid.ts:345 answer (person only) · research:src/core/placeid.ts PLACE_TAKES, answerOne ~:1195 · research:src/core/waiting.ts:395–420 (v1.25.2) wait.group.places · research:src/cli/menu-waiting.ts:523–560 · app:src/waiting-places.ts placeQuestionChoices :40, bulkAcceptable :140, bulkKeepable, placeAreas · app:src/strings.ts waiting.* · app CHANGELOG.cs.md 3.22.0 · 1.26.0: research:src/core/placeid.ts answerOne (first: locating.by person vynechá; unknown u conflict a form), cs.json ui.wait.place.unknown/none (commit fe59fb40) · app:src/waiting-places.ts PLACES_UNKNOWN_ALL_SINCE, ui/waiting-places-ui.ts:645 take first -->
+<!-- zdroj 3.37.0: app:9bf77959 (ověřeno na 9acab771) src/waiting-places.ts conflictOrigin (geoOrigin, originOfBy), isHandConflict (isPersonOrigin), bulkAcceptable · src/ui/waiting-places-ui.ts (who, candBadge, handNote, odznak zdroje) · strings.ts waiting.who, candBadge, handNote, places.research.pvHand -->
 
 <a id="R4.5.1"></a>
 ### R4.5.1 Rücknahme eines Schritts
@@ -233,5 +269,140 @@ der Mensch sie einschaltet. Die Forschung ordnet dazu die Orte Regionen der Gesc
   zu der der Ort gehörte) oder `--unlocated --why "…"`, `strom history list --event <id>` (ein Ereignis der
   Geschichte)
 - **Gilt seit:** Forschung 1.22.0; `history list --event` 1.33.0
+- **Ab Forschung 1.42.0:** Geschichte lässt sich als Aufgaben der Warteschlange planen ([R4.7.1](#R4.7.1),
+  [R4.7.2](#R4.7.2)), die Forschung kann nur Geplantes suchen ([R4.7.3](#R4.7.3)), und mehrere Ereignisse lassen sich
+  auf einmal löschen, wiederherstellen oder ausblenden ([R4.7.4](#R4.7.4)). Dasselbe aus der App: das Fenster
+  **Geschichte der Orte** ([S4.8](S4-research-from-the-app.md#S4.8)).
 
 <!-- zdroj: research:src/core/pastevents.ts PACE_EVERY (:2621), experiments.historyPace · research:src/core/placehistory.ts · research:src/commands/history.ts place, map --unlocated, adopt · research:assets/lang/cs.json ui.alone.title, ui.alone.history · app:src/strings.ts history.* (v3.21.2 :13121–13235) · CHANGELOG.cs.md 1.22.0 (l.229) · 1.33.0: research:926375ea history list --event · c50f80f5 history map bez --region (nápověda celého řádku) · strom help history map, history list -->
+
+<a id="R4.7.1"></a>
+### R4.7.1 Geschichtsaufgaben in der Warteschlange
+
+Geschichte wird in Aufgaben der Warteschlange der Forschung gesucht. Jede Aufgabe gehört zu einer Region oder einem
+Ort; die App zeigt bei Region und Ort ihre Aufgabe mit Nummer (T…) und Zustand.
+
+| Aufgabe | Was sie sucht | Wann sie von selbst entsteht |
+|---|---|---|
+| Suche der Region | die Geschichte der Region in den Jahren, in denen jemand aus dem Stammbaum in ihr lebte | bei eingeschalteter Geschichte der Regionen, wenn die Region noch nicht gesucht ist |
+| Ergänzung der Jahre | Jahre der Region, die die Suche noch nicht durchgegangen ist (der Stammbaum ist in weitere Jahre gewachsen) | bei einer erledigten Region, wenn Jahre hinzukommen |
+| Ergänzung der Arten | Arten von Ereignissen, die zur Suche hinzugekommen sind ([A6.3.2](A6-views.md#A6.3.2)) | nach dem Hinzufügen einer Art |
+| Ortsgeschichte und Umgebung | der Ort und die Umgebung bis etwa 10 km | nur mit **Ortsgeschichte von selbst** ([R4.7.3](#R4.7.3)) |
+| Zuordnung der Orte | die Orte der Angaben zu Regionen | immer, wenn es Orte ohne Region gibt |
+
+- **Grenzen:**
+  - eine Aufgabe zur Geschichte kommt nach der Häufigkeit der Geschichte an die Reihe (Schlüssel 3 in
+    [R2.2](R2-lines-and-queue.md#R2.2)): etwa jede 5. Sitzung, selten jede 10., oder nur, wenn keine andere Arbeit
+    übrig ist; eine Aufgabe **als Erstes** geht vor ([R4.7.2](#R4.7.2));
+  - eine Aufgabe, die ein Mensch abgebrochen hat, legt die Forschung nicht von selbst wieder an; die Region oder der
+    Ort wartet dann, bis ein Mensch sie plant, in die Warteschlange zurückholt oder um eine neue Suche bittet. Eine vom
+    Agenten abgebrochene Aufgabe hat dieses Gewicht nicht;
+  - **Ortsgeschichte von selbst** legt keine Aufgabe für einen Ort an, dessen letzte Aufgabe abgebrochen wurde (von
+    wem auch immer), bis ein Mensch erneut um den Ort bittet.
+- **Bedienung:** App: Zeile der Region und des Ortes im Fenster **Geschichte der Orte**
+  ([S4.8.3](S4-research-from-the-app.md#S4.8.3)), **Warteschlange** mit der Art **Zeitgeschehen**
+  ([S4.2.4](S4-research-from-the-app.md#S4.2.4)) · Terminal: `strom task list --kind history`, `strom history status`
+- **Gilt seit:** Forschung 1.42.0 (eine abgebrochene Aufgabe wird nicht von selbst angelegt; Aufgaben bei Region und
+  Ort in der App); Aufgaben zur Geschichte Forschung 1.22.0
+
+<!-- zdroj: research:65cf0c95 src/core/pastevents.ts raiseHistoryTasks (:3236 droppedBy person ≥ redo → nic), src/core/model.ts:998 Task.droppedBy, src/commands/tasks.ts:2071 (drop člověkem → droppedBy person), src/core/placehistory.ts raisePlaceTasks (:736 jen historyPlacesAuto a ne planned; dropped kýmkoli ≥ redo → nic), src/core/live.ts:3142 droppedOf · app:strings.ts history.taskWhat (hledání regionu, doplnění let, doplnění druhů, dějiny místa a okolí), queueBackMapping · CHANGELOG.cs.md výzkum 1.42.0 „Dějiny podle plánu člověka“ -->
+
+<a id="R4.7.2"></a>
+### R4.7.2 Planen, als Erstes, zurückstellen, abbrechen
+
+Die Suche nach der Geschichte einer Region oder eines Ortes lässt sich als Aufgabe planen. Die Aufgabe lässt sich dann
+wie andere Aufgaben der Warteschlange als Erstes stellen, zurückstellen oder abbrechen.
+
+- **Planen** reiht die Aufgabe an der üblichen Stelle der Warteschlange ein. Die Aufgabe entsteht auch dort, wo ein
+  Mensch sie früher abgebrochen hat, und auch dann, wenn die Forschung nur Geplantes sucht. Eine lebende Aufgabe
+  (wartet, läuft, zurückgestellt) bleibt, eine neue kommt nicht hinzu.
+- **Als Erstes** stellt die Aufgabe an den Anfang der ganzen Warteschlange, gleich hinter die Aufgabe, die gerade läuft
+  (mehrere Aufgaben als Erstes: die neueste zuerst); die nächste Sitzung nimmt sie. **Zurück an die übliche Stelle**
+  bringt sie zurück.
+- **Zurückstellen:** bis zu einem Datum oder ohne Datum, mit Grund oder ohne. **Zurück in die Warteschlange** holt sie
+  zurück.
+- **Aufgabe abbrechen** bricht nur diese Aufgabe ab: die Region oder der Ort bleibt und lässt sich jederzeit wieder
+  planen. **Nicht suchen** ist eine andere Wahl: die Region wird für den Stammbaum gar nicht gesucht, auch keine
+  Ergänzung der Jahre und Arten; Gefundenes bleibt.
+- **Grenzen:**
+  - eine erledigte Region oder ein erledigter Ort wird nur auf ausdrückliches Wort erneut gesucht (`--redo`);
+    Gefundenes bleibt. Ohne es lehnt die Forschung ab (App: „Die Suche ist bereits erledigt.“);
+  - ein Ort ohne Region lässt sich nicht planen: zuerst eine Region zuordnen (`strom history assign`). Die
+    Ortsgeschichte aus der Karte des Ortes in der App ([R4.7](#R4.7)) braucht keine Region;
+  - eine Aufgabe, die schon läuft, ändern Reihenfolge, Zurückstellen und Abbrechen nicht;
+  - Planen ist das Wort eines Menschen: der Agent gibt es nicht.
+- **Bedienung:** App: ⋯ der Region und des Ortes im Fenster **Geschichte der Orte**
+  ([S4.8.4](S4-research-from-the-app.md#S4.8.4)) · Terminal: `strom history plan --region <id>` (`--gaps`: nur nicht
+  durchsuchte Jahre), `strom history plan --place <L…>`, `--first` (als Erstes), `--redo` (Erledigtes erneut);
+  `strom history first <region>`; `strom task order <T…> --default` (zurück an die übliche Stelle),
+  `strom task park <T…>`, `strom task drop <T…>`, `strom task wake <T…>`
+- **Gilt seit:** Forschung 1.42.0; `strom history first` Forschung 1.22.0 (ab 1.42.0 als Erstes in der ganzen
+  Warteschlange)
+
+<!-- zdroj: research:65cf0c95 src/commands/history.ts plan (planRegion, planPlace; --region, --place, --gaps, --first, --redo), 73939b73 src/core/queue.ts (own next i pro úkoly dějin, víc next nejnovější první), askFirst, askPlace firstInQueue, planPlace bez regionu → history.region (nápověda strom history assign), skrytá --without-region jen pro POST /history/place · src/core/live.ts:7469 (úkol i po zrušení, i v planned) · strom help history plan, history first · app:strings.ts history.errTaskDone „Hledání je už hotové.“, taskRunning, taskCancelHint, skipHint · dirigent:spec/171 O4, O-E, prace/1206-vyzkum-171-n1n3 N1, N3 -->
+
+<a id="R4.7.3"></a>
+### R4.7.3 Was die Forschung selbst sucht: Automatisch oder Nur Geplantes
+
+Die Einstellung `experiments.historyMode` bestimmt, ob die Forschung Geschichte selbst sucht oder nur das, was ein
+Mensch plant.
+
+| Wahl | Was die Forschung sucht |
+|---|---|
+| **Automatisch** (`auto`, Standard) | Regionen, ihre nicht durchsuchten Jahre und Arten, mit **Ortsgeschichte von selbst** auch Orte, nach der Häufigkeit der Geschichte |
+| **Nur Geplantes** (`planned`) | nur geplante Aufgaben ([R4.7.2](#R4.7.2)); Orte ordnet sie weiterhin selbst Regionen zu |
+
+- **Ortsgeschichte von selbst** (`experiments.historyPlaces`): die Forschung wählt selbst die Orte mit den meisten
+  Personen des Stammbaums (nur Orte mit Position, höchstens 3 zugleich in Arbeit) und sucht ihre Geschichte und
+  Umgebung. Gilt nur bei der Wahl **Automatisch**.
+- **Grenzen:**
+  - das Umschalten auf **Nur Geplantes** bricht Aufgaben, die schon in der Warteschlange sind, nicht ab; abbrechen
+    lassen sie sich in der **Warteschlange**;
+  - geplante Aufgaben nehmen ihren Platz in der Warteschlange nach der Häufigkeit der Geschichte ein, außer einer
+    Aufgabe als Erstes;
+  - auf **Nur Geplantes** darf jeder umschalten (auch der Agent); zurück auf **Automatisch** und **Ortsgeschichte von
+    selbst** einschalten nur ein Mensch (die Suche verbraucht Sitzungen);
+  - die Einstellung gilt für alle Forschungen auf diesem Computer, mit `--for-tree` nur für einen Stammbaum; der Wert
+    des Stammbaums gewinnt.
+- **Bedienung:** App: **Suche ▾** im Fenster **Geschichte der Orte** ([S4.8.5](S4-research-from-the-app.md#S4.8.5)) ·
+  Terminal: **Einstellungen → Der Agent allein → Geschichte → Was gesucht wird**;
+  `strom config set experiments.historyMode planned`, `strom config set experiments.historyPlaces on`
+- **Gilt seit:** Forschung 1.42.0; `experiments.historyPlaces` Forschung 1.22.0
+
+<!-- zdroj: research:65cf0c95, 84e429e7 src/core/config.ts:278, :434–436 experiments.historyMode (auto | planned; planned je kohokoli, auto zpět jen člověka; --for-tree, hodnota stromu vyhrává), historyMode() :1096 · src/core/placehistory.ts:736 raisePlaceTasks (AUTO_OPEN, coords, řazení podle počtu osob) · src/core/live.ts:7563–7580 POST /experiments {historyMode} · research:assets/lang/cs.json ui.history.menu.mode „Co se hledá“, ui.history.mode.auto/planned, ui.consent.history.mode · app:strings.ts history.modeAutoNote, modePlannedNote, placesSelfNote (app:104ddd51: „s polohou na mapě … nejvýš 3 rozpracovaná najednou … Místo se zrušeným úkolem sám znovu nevybere.“), planOnlyQueued, pacePlanned · prace/1206-vyzkum-171-most „Jak vyzkoušet“ 3 (menu Dějiny [4] Co se hledá) -->
+
+<a id="R4.7.4"></a>
+### R4.7.4 Viele Ereignisse auf einmal löschen, wiederherstellen und ausblenden
+
+Ein Ereignis der Geschichte lässt sich einzeln und in ganzen Gruppen löschen, wiederherstellen, ausblenden und wieder
+anzeigen.
+
+| Befehl | Was er trifft |
+|---|---|
+| `strom history delete <Ereignis> …` | die gewählten Ereignisse (höchstens 500, auch aus der Datei `--events-from`) |
+| `strom history delete --region <id>` | alle Ereignisse des Katalogs der Region |
+| `strom history delete --place <L…>` | die Ortsgeschichte und Umgebung und die lokalen Ereignisse aus den Quellen beim Ort; ein Ereignis der Region nie |
+| `strom history restore <Ereignis> …`, `--all` | die gewählten oder alle Ereignisse, die ein Mensch gelöscht hat |
+| `strom history hide` / `show <Ereignisse> --tree` oder `--place <Ort>` | mehrere Ereignisse im ganzen Stammbaum oder beim Ort (höchstens 500) |
+| `strom history hide` / `show --region <id>` | alles aus der Region |
+
+- **Grenzen:**
+  - ein Ereignis einer Region oder eines Ortes wird aus dessen Katalog gelöscht, den jede Forschung auf diesem
+    Computer teilt: es verschwindet aus allen Stammbäumen. Ein lokales Ereignis aus den Quellen (L…) verschwindet nur
+    aus diesem Stammbaum;
+  - ein gelöschtes Ereignis schreibt die Forschung nicht wieder, bis ein Mensch es wiederherstellt; dieselbe Art und
+    dieselben Jahre nur von einer Seite unter einer anderen Adresse. Ein so geleerter Katalog wird nicht erneut
+    gesucht (neue Suche: `strom history plan --redo`);
+  - das Löschen einer ganzen Region oder eines ganzen Ortes fragt im Terminal eines Menschen mit der Zahl der
+    Ereignisse; ohne Terminal (Skript) nur mit `--yes`, sonst wird nichts gelöscht. Der Agent darf nicht löschen,
+    auch nicht mit `--yes`;
+  - `restore --all` stellt ohne Frage wieder her; Ausblenden fragt nicht (lässt sich zurücknehmen);
+  - ein Ereignis, das die Forschung zurückgenommen hat (`strom history retract`), ist nicht von einem Menschen
+    gelöscht: die Wiederherstellung lässt es, wie es ist;
+  - ein unbekanntes Ereignis in der Liste wird gemeldet, die übrigen werden ausgeführt.
+- **Bedienung:** App: **Auswählen** im Detail der Region und des Ortes, **Alles der Region löschen…**, **Alles am Ort
+  löschen…**, Reiter **Ausgeblendet** und **Gelöscht** ([S4.8.2](S4-research-from-the-app.md#S4.8.2)) · Terminal:
+  Befehle in der Tabelle
+- **Gilt seit:** Forschung 1.42.0; Löschen und Wiederherstellen einzelner Ereignisse Forschung 1.22.0
+
+<!-- zdroj: research:65cf0c95 src/commands/history.ts delete, restore, hide, show (--region, --place, --events-from, nejvýš 500, refuseDeleted), 8d378474 (bez TTY jen --yes, rc 3; agent rc 4; most posílá --yes sám; restore --all bez otázky; hide/show bez otázky) · strom help history delete, restore, hide, show · CHANGELOG.cs.md výzkum 1.42.0 „Víc událostí najednou“, 1.22.0 (smazaná událost se znovu nezapíše) -->

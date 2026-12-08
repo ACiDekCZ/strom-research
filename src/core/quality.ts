@@ -97,8 +97,9 @@ function entriesOf(v: unknown): Dismissal[] {
     const kind = kindOf(e.kind);
     if (!kind || !Array.isArray(e.persons)) continue;
     const persons = [...new Set(e.persons.map(personId).filter((p): p is string => !!p))].sort(byCodePoint);
-    if (!persons.length) continue;
     const subject = subjectOf(e.subject);
+    // a finding of no people (a house's: spec 168 V5) is known by its subject alone
+    if (!persons.length && (!subject || e.persons.length)) continue;
     const d: Dismissal = { kind, persons, ...(subject ? { subject } : {}), at: typeof e.at === "string" ? e.at : "", by: e.by === "app" ? "app" : "research" };
     out.set(dismissalKey(kind, persons, subject), d);
   }
@@ -143,10 +144,12 @@ export function personNow(tree: Tree, id: string): string {
  * (or took back): person.no-match with that ID.
  */
 export function askOf(tree: Tree, kind: unknown, persons: unknown, subject?: unknown): DismissAsk {
-  const shape = `a kind (1–${KIND_MAX} characters), 1–${PERSONS_MAX} people (P…) and a subject of at most ${SUBJECT_MAX} characters`;
+  const shape = `a kind (1–${KIND_MAX} characters), 0–${PERSONS_MAX} people (P…) and a subject of at most ${SUBJECT_MAX} characters (no people: the subject says what it is of)`;
   const k = kindOf(kind);
   if (!k) throw new UsageError(`the kind: ${shape}`, { code: "quality.body" });
-  if (!Array.isArray(persons) || !persons.length || persons.length > PERSONS_MAX) throw new UsageError(`the people: ${shape}`, { code: "quality.body" });
+  if (!Array.isArray(persons) || persons.length > PERSONS_MAX) throw new UsageError(`the people: ${shape}`, { code: "quality.body" });
+  // a finding of no people (a house's, its key the subject: spec 168 V5) only with its subject
+  if (!persons.length && !subjectOf(subject)) throw new UsageError(`the subject: ${shape}`, { code: "quality.body" });
   const ids: string[] = [];
   for (const raw of persons) {
     const id = personId(raw);
@@ -162,7 +165,7 @@ export function askOf(tree: Tree, kind: unknown, persons: unknown, subject?: unk
 
 /** What the history says of a mark. */
 export function markSaid(d: { kind: string; persons: string[]; subject?: string }): string {
-  return `${d.kind} ${d.persons.join(" ")}${d.subject ? ` (${d.subject})` : ""}`;
+  return `${d.kind}${d.persons.length ? ` ${d.persons.join(" ")}` : ""}${d.subject ? ` (${d.subject})` : ""}`;
 }
 
 function write(tree: Tree, next: Dismissal[], op: { op: string; summary: string }): void {

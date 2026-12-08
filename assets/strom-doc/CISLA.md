@@ -79,11 +79,15 @@ nenapsáno) · `neplatí od <verze>`.
 | R4.2.1 | R4-places.md | výzkum 1.25.0 | platí | Jak údaje zapisují místo | How facts write a place | Wie Angaben einen Ort schreiben | Jak dane zapisują miejsce |
 | R4.3 | R4-places.md | výzkum 1.25.0 | platí | Polohu zadanou člověkem výzkum nemění | The research does not change a position set by a person | Eine vom Menschen eingetragene Lage ändert die Forschung nicht | Położenia wprowadzonego przez człowieka badanie nie zmienia |
 | R4.4 | R4-places.md | výzkum 1.25.0 | platí | Fronta míst | The places queue | Warteschlange der Orte | Kolejka miejsc |
-| R4.4.1 | R4-places.md | aplikace 3.21.0 | platí | Kdy aplikace hlásí Ověřit | When the app reports Check | Wann die App Prüfen meldet | Kiedy aplikacja zgłasza Do sprawdzenia |
+| R4.4.1 | R4-places.md | aplikace 3.21.0 | platí | Kdy aplikace hlásí Podezřelou polohu | When the app reports a suspicious location | Wann die App eine verdächtige Position meldet | Kiedy aplikacja zgłasza Podejrzane położenie |
 | R4.5 | R4-places.md | výzkum 1.25.0 | platí | Otázky k místům v Čeká na vyřízení | Questions about places in Awaiting action | Fragen zu Orten in Wartet auf Bearbeitung | Pytania o miejsca w Czeka na załatwienie |
 | R4.5.1 | R4-places.md | výzkum 1.25.2 | platí | Vrácení kroku | Undoing a step | Rücknahme eines Schritts | Cofnięcie kroku |
 | R4.6 | R4-places.md | výzkum 1.24.0 | platí | Místa z jiných výzkumů na tomto počítači | Places from other researches on this computer | Orte aus anderen Forschungen auf diesem Computer | Miejsca z innych badań na tym komputerze |
 | R4.7 | R4-places.md | výzkum 1.22.0 | platí | Dějiny míst | Local history | Geschichte der Orte | Historia miejsc |
+| R4.7.1 | R4-places.md | výzkum 1.42.0 | platí | Úkoly dějin ve frontě | History tasks in the queue | Geschichtsaufgaben in der Warteschlange | Zadania historii w kolejce |
+| R4.7.2 | R4-places.md | výzkum 1.42.0 | platí | Naplánovat, jako první, odložit, zrušit | Plan, first, park, cancel | Planen, als Erstes, zurückstellen, abbrechen | Zaplanować, jako pierwsze, odłożyć, anulować |
+| R4.7.3 | R4-places.md | výzkum 1.42.0 | platí | Co výzkum hledá sám: Automaticky, nebo Jen co naplánuji | What the research looks for by itself: Automatically or Only what is planned | Was die Forschung selbst sucht: Automatisch oder Nur Geplantes | Czego badanie szuka samo: Automatycznie czy Tylko zaplanowane |
+| R4.7.4 | R4-places.md | výzkum 1.42.0 | platí | Smazat, obnovit a skrýt víc událostí najednou | Deleting, restoring and hiding many events at once | Viele Ereignisse auf einmal löschen, wiederherstellen und ausblenden | Usuwanie, przywracanie i ukrywanie wielu wydarzeń naraz |
 | R5 | R5-conflicts.md | výzkum 1.0.0 | platí | Rozpory | Conflicts | Widersprüche | Sprzeczności |
 | R5.1 | R5-conflicts.md | výzkum 1.0.0 | platí | Rozpor zapisuje, že se prameny neshodují | A conflict records that the sources disagree | Ein Widerspruch hält fest, dass die Quellen nicht übereinstimmen | Sprzeczność zapisuje, że źródła się nie zgadzają |
 | R5.1.1 | R5-conflicts.md | výzkum 1.0.0 | platí | Jiní rodiče znamenají dvě osoby, ne rozpor | Other parents mean two persons, not a conflict | Andere Eltern bedeuten zwei Personen, keinen Widerspruch | Inni rodzice oznaczają dwie osoby, nie sprzeczność |
@@ -95,6 +99,12 @@ nenapsáno) · `neplatí od <verze>`.
 | R5.5 | R5-conflicts.md | výzkum 1.10.0 | platí | Co agent nepřepíše | What the agent does not overwrite | Was der Agent nicht überschreibt | Czego agent nie nadpisze |
 | R5.6 | R5-conflicts.md | aplikace 3.4.0 | platí | Kde jsou rozpory vidět a kde se rozhodují | Where conflicts are seen and where they are decided | Wo Widersprüche zu sehen sind und wo sie entschieden werden | Gdzie widać sprzeczności i gdzie się je rozstrzyga |
 | R5.6.1 | R5-conflicts.md | aplikace 3.11.0 s výzkumem 1.14.0 | platí | Co jde rozhodnout stranou z aplikace | What can be decided by a side from the app | Was sich aus der App durch eine Seite entscheiden lässt | Co można rozstrzygnąć stroną z aplikacji |
+| R5.6.2 | R5-conflicts.md | aplikace 3.37.0 s výzkumem 1.42.0 | platí | Spárování aplikace s výzkumem | Pairing the app with the research | Die App mit der Forschung koppeln | Parowanie aplikacji z badaniem |
+| R5.6.3 | R5-conflicts.md | aplikace 3.37.0 s výzkumem 1.42.0 | platí | Rozhodnutí v aplikaci: volba, Důvod, Odeslat | Deciding in the app: choice, Reason, Send | Entscheiden in der App: Wahl, Begründung, Senden | Rozstrzygnięcie w aplikacji: wybór, Powód, Wyślij |
+| R5.6.4 | R5-conflicts.md | aplikace 3.37.0 s výzkumem 1.42.0 | platí | Víc rozporů nebo hypotéz najednou | Several conflicts or hypotheses at once | Mehrere Widersprüche oder Hypothesen auf einmal | Kilka sprzeczności lub hipotez naraz |
+| R5.6.5 | R5-conflicts.md | aplikace 3.37.0 s výzkumem 1.42.0 | platí | Když rozhodnutí v aplikaci nejde | When deciding in the app is not possible | Wenn die Entscheidung in der App nicht geht | Gdy rozstrzygnięcie w aplikacji nie jest możliwe |
+| R5.6.6 | R5-conflicts.md | aplikace 3.37.0 s výzkumem 1.42.0 | platí | Rozpor mezi prameny v aplikaci: tvrzení, Jiný závěr, Důvod | A conflict between sources in the app: claim, Another conclusion, Reason | Widerspruch zwischen Quellen in der App: Angabe, Anderer Schluss, Begründung | Sprzeczność między źródłami w aplikacji: twierdzenie, Inny wniosek, Powód |
+| R5.6.7 | R5-conflicts.md | aplikace 3.37.0 s výzkumem 1.42.0 | platí | Rozpor mezi prameny po rozhodnutí a když se nepovede | A conflict between sources after the decision and when it fails | Widerspruch zwischen Quellen nach der Entscheidung und wenn es nicht gelingt | Sprzeczność między źródłami po rozstrzygnięciu i gdy się nie uda |
 | R6 | R6-awaiting-action.md | výzkum 1.3.0 | platí | Čeká na vyřízení | Awaiting action | Wartet auf Bearbeitung | Czeka na załatwienie |
 | R6.1 | R6-awaiting-action.md | výzkum 1.3.0 | platí | Co čeká je jeden seznam | What waits is one list | Was wartet, ist eine einzige Liste | Co czeka to jedna lista |
 | R6.1.1 | R6-awaiting-action.md | výzkum 1.21.0 | platí | Počet a co je jen v terminálu | The count and what is only in the terminal | Die Zahl und was nur im Terminal ist | Liczba i co jest tylko w terminalu |
@@ -202,6 +212,8 @@ nenapsáno) · `neplatí od <verze>`.
 | R9.10.5 | R9-archives.md | výzkum 1.27.0 | koncept | Szukaj w Archiwach | Szukaj w Archiwach | Szukaj w Archiwach | Szukaj w Archiwach |
 | R9.10.6 | R9-archives.md | výzkum 1.28.0 | koncept | DigiArchiv SOA Třeboň | DigiArchiv SOA Třeboň | DigiArchiv SOA Třeboň | DigiArchiv SOA Třeboň |
 | R9.10.7 | R9-archives.md | výzkum 1.35.0 | platí | Brandenburgisches Landeshauptarchiv (BLHA) | Brandenburgisches Landeshauptarchiv (BLHA) | Brandenburgisches Landeshauptarchiv (BLHA) | Brandenburgisches Landeshauptarchiv (BLHA) |
+| R9.10.8 | R9-archives.md | výzkum 1.42.0 | platí | APERTUS (Landesarchivverwaltung Rheinland-Pfalz) | APERTUS (Landesarchivverwaltung Rheinland-Pfalz) | APERTUS (Landesarchivverwaltung Rheinland-Pfalz) | APERTUS (Landesarchivverwaltung Rheinland-Pfalz) |
+| R9.10.9 | R9-archives.md | výzkum 1.42.0 | platí | Arcinsys Niedersachsen und Bremen | Arcinsys Niedersachsen und Bremen | Arcinsys Niedersachsen und Bremen | Arcinsys Niedersachsen und Bremen |
 | R9.12 | R9-archives.md | výzkum 1.36.0, aplikace 3.31.0 | platí | Sčítání lidu jako pramen | Census records as a source | Volkszählungen als Quelle | Spisy ludności jako źródło |
 | R9.12.1 | R9-archives.md | výzkum 1.36.0 | platí | Návrh zapnout sčítání | Proposal to switch census records on | Vorschlag, Volkszählungen einzuschalten | Propozycja włączenia spisów ludności |
 | R9.12.2 | R9-archives.md | výzkum 1.36.0 | platí | Kdy a kde agent sčítání hledá | When and where the agent looks for census records | Wann und wo der Agent Volkszählungen sucht | Kiedy i gdzie agent szuka spisów ludności |
@@ -236,6 +248,9 @@ nenapsáno) · `neplatí od <verze>`.
 | R11.5.6 | R11-material-from-the-user.md | výzkum 1.35.0 | platí | Smazat natrvalo: `strom input delete` | Delete permanently: `strom input delete` | Endgültig löschen: `strom input delete` | Usuń trwale: `strom input delete` |
 | R11.6 | R11-material-from-the-user.md | výzkum 1.36.0 | platí | Poslané soubory projde agent jen po zapnutí | Sent files are gone through by the agent only once switched on | Gesendete Dateien geht der Agent erst nach dem Einschalten durch | Wysłane pliki agent przejrzy dopiero po włączeniu |
 | R11.7 | R11-material-from-the-user.md | výzkum 1.37.0 | platí | Materiál k seznamu osob | Material for a list of people | Material zu einer Personenliste | Materiał do listy osób |
+| R11.8 | R11-material-from-the-user.md | výzkum 1.42.0 | platí | Úkol s pokynem člověka | A task with the person's instruction | Eine Aufgabe mit der Anweisung des Menschen | Zadanie z poleceniem człowieka |
+| R11.8.1 | R11-material-from-the-user.md | výzkum 1.42.0 | platí | Jen doplňovat | Only add | Nur ergänzen | Tylko uzupełniać |
+| R11.8.2 | R11-material-from-the-user.md | výzkum 1.42.0 | platí | Vrácení změn úkolu: `strom task undo` | Undoing a task's changes: `strom task undo` | Änderungen einer Aufgabe zurücknehmen: `strom task undo` | Cofnięcie zmian zadania: `strom task undo` |
 | R12 | R12-where-the-agent-works.md | výzkum 1.29.0 | koncept | Kde agent pracuje a co strom hlídá | Where the agent works and what strom watches | Wo der Agent arbeitet und was strom überwacht | Gdzie agent pracuje i czego strom pilnuje |
 | R12.1 | R12-where-the-agent-works.md | výzkum 1.29.0 | koncept | Způsoby práce: tabulka | Ways of working: a table | Arten zu arbeiten: eine Tabelle | Sposoby pracy: tabela |
 | R12.2 | R12-where-the-agent-works.md | výzkum 1.29.0 | koncept | Prohlížeč v aplikaci Claude | The browser in the Claude app | Der Browser in der App Claude | Przeglądarka w aplikacji Claude |
@@ -248,6 +263,7 @@ nenapsáno) · `neplatí od <verze>`.
 | R12.8 | R12-where-the-agent-works.md | výzkum 1.4.0 | koncept | Grok Build | Grok Build | Grok Build | Grok Build |
 | R12.9 | R12-where-the-agent-works.md | výzkum 1.0.0 | koncept | OpenCode | OpenCode | OpenCode | OpenCode |
 | R12.10 | R12-where-the-agent-works.md | výzkum 1.29.0 | koncept | Ovládání počítače (computer use) | Computer use | Computersteuerung (Computer Use) | Sterowanie komputerem (computer use) |
+| R12.11 | R12-where-the-agent-works.md | výzkum 1.14.0 | platí | Hloubka uvažování agenta: `model.effort` | The agent's reasoning effort: `model.effort` | Der Denkaufwand des Agenten: `model.effort` | Głębokość rozumowania agenta: `model.effort` |
 | R13 | R13-reporting-a-problem.md | výzkum 1.30.0 | koncept | Nahlásit problém: `strom error` | Report a problem: `strom error` | Ein Problem melden: `strom error` | Zgłosić problem: `strom error` |
 | R13.1 | R13-reporting-a-problem.md | výzkum 1.30.0 | koncept | Jeden příkaz, jeden soubor | One command, one file | Ein Befehl, eine Datei | Jedno polecenie, jeden plik |
 | R13.2 | R13-reporting-a-problem.md | výzkum 1.30.0 | koncept | Co zpráva obsahuje a co ne | What the report holds and what not | Was der Bericht enthält und was nicht | Co zawiera raport, a czego nie |
@@ -359,6 +375,38 @@ nenapsáno) · `neplatí od <verze>`.
 | A5.9 | A5-tree-check.md | výzkum 1.38.0 | platí | `strom health` v terminálu | `strom health` in the terminal | `strom health` im Terminal | `strom health` w terminalu |
 | A5.9.1 | A5-tree-check.md | výzkum 1.38.0 | platí | AI kontroly v terminálu: `strom health --ai` a `strom audit` | AI checks in the terminal: `strom health --ai` and `strom audit` | KI-Prüfungen im Terminal: `strom health --ai` und `strom audit` | Kontrole AI w terminalu: `strom health --ai` i `strom audit` |
 | A5.10 | A5-tree-check.md | aplikace 3.33.0 | platí | Domy v kontrole | Houses in the check | Häuser in der Prüfung | Domy w kontroli |
+| A5.11 | A5-tree-check.md | aplikace 3.33.0 | platí | Co hledá která zabudovaná kontrola aplikace | What each built-in check of the app looks for | Was jede eingebaute Prüfung der App sucht | Czego szuka każda wbudowana kontrola aplikacji |
+| A5.11.1 | A5-tree-check.md | aplikace 3.33.0 | platí | Chyby v datech | Data issues | Fehler in den Daten | Błędy w danych |
+| A5.11.2 | A5-tree-check.md | aplikace 3.33.0 | platí | Úplnost a doklady | Completeness and evidence | Vollständigkeit und Belege | Kompletność i dowody |
+| A5.11.3 | A5-tree-check.md | aplikace 3.33.0 | platí | Struktura | Structure | Struktur | Struktura |
+| A5.11.4 | A5-tree-check.md | aplikace 3.33.0 | platí | Bezpečí dat | Data safety | Datensicherheit | Bezpieczeństwo danych |
+| A5.11.5 | A5-tree-check.md | aplikace 3.33.0 | platí | Pokrytí předků | Ancestor coverage | Abdeckung der Vorfahren | Pokrycie przodków |
+| A5.11.6 | A5-tree-check.md | aplikace 3.33.0 | platí | Místa k určení | Places to identify | Zu bestimmende Orte | Miejsca do określenia |
+| A5.11.7 | A5-tree-check.md | aplikace 3.33.0 | platí | Domy | Houses | Häuser | Domy |
+| A5.12 | A5-tree-check.md | aplikace 3.33.0, výzkum 1.38.0 | platí | Co hledají řádky výzkumu | What the research's rows look for | Was die Zeilen der Forschung suchen | Czego szukają wiersze badania |
+| A5.12.1 | A5-tree-check.md | aplikace 3.33.0, výzkum 1.38.0 | platí | Jistota údajů z výzkumu | Certainty of research facts | Sicherheit der Forschungsangaben | Pewność danych z badań |
+| A5.12.2 | A5-tree-check.md | aplikace 3.33.0, výzkum 1.38.0 | platí | Čeká na vyřízení a audit úkolů | Awaiting action and task audit | Ausstehend und Prüfung der Aufgaben | Oczekujące i audyt zadań |
+| A5.12.3 | A5-tree-check.md | aplikace 3.33.0, výzkum 1.38.0 | platí | Linie a fronta | Directions and queue | Richtungen und Warteschlange | Linie i kolejka |
+| A5.12.4 | A5-tree-check.md | aplikace 3.33.0, výzkum 1.38.0 | platí | Opravy Stromu | Strom fixes | Strom-Korrekturen | Poprawki Stromu |
+| A5.12.5 | A5-tree-check.md | aplikace 3.33.0, výzkum 1.38.0 | platí | Ověření proti originálům | Verification against originals | Abgleich mit Originalen | Weryfikacja z oryginałami |
+| A5.12.6 | A5-tree-check.md | aplikace 3.33.0, výzkum 1.38.0 | platí | Rozhodnutí | Decisions | Entscheidungen | Decyzje |
+| A5.12.7 | A5-tree-check.md | aplikace 3.33.0, výzkum 1.38.0 | platí | Konce větví | Branch ends | Enden der Zweige | Końce gałęzi |
+| A5.12.8 | A5-tree-check.md | aplikace 3.33.0, výzkum 1.38.0 | platí | Materiály a dávky | Material and batches | Material und Stapel | Materiały i partie |
+| A5.12.9 | A5-tree-check.md | aplikace 3.33.0, výzkum 1.38.0 | platí | Konzistence výzkumu | Research consistency | Konsistenz der Forschung | Spójność badań |
+| A5.12.10 | A5-tree-check.md | aplikace 3.33.0, výzkum 1.38.0 | platí | Růst stromu | Tree growth | Wachstum des Stammbaums | Wzrost drzewa |
+| A5.13 | A5-tree-check.md | aplikace 3.33.0, výzkum 1.38.0 | platí | Co dělá která AI kontrola | What each AI check does | Was jede KI-Prüfung tut | Co robi każda kontrola AI |
+| A5.13.1 | A5-tree-check.md | aplikace 3.33.0, výzkum 1.38.0 | platí | G · Kde hledat dál | G · Where to search next | G · Wo weitersuchen | G · Gdzie szukać dalej |
+| A5.13.2 | A5-tree-check.md | aplikace 3.33.0, výzkum 1.38.0 | platí | A · Vyprávění a poznámky | A · Stories and notes | A · Erzählungen und Notizen | A · Opowieści i notatki |
+| A5.13.3 | A5-tree-check.md | aplikace 3.33.0, výzkum 1.38.0 | platí | B · Hypotézy a rozpory | B · Hypotheses and conflicts | B · Hypothesen und Widersprüche | B · Hipotezy i sprzeczności |
+| A5.13.4 | A5-tree-check.md | aplikace 3.33.0, výzkum 1.38.0 | platí | C · Nedokončený převod | C · Unfinished import | C · Unvollständige Übernahme | C · Niedokończony import |
+| A5.13.5 | A5-tree-check.md | aplikace 3.33.0, výzkum 1.38.0 | platí | D · Místa | D · Places | D · Orte | D · Miejsca |
+| A5.13.6 | A5-tree-check.md | aplikace 3.33.0, výzkum 1.38.0 | platí | H · Prameny | H · Sources | H · Quellen | H · Źródła |
+| A5.13.7 | A5-tree-check.md | aplikace 3.33.0, výzkum 1.38.0 | platí | I · Jména v rodu | I · Names in a family line | I · Namen im Geschlecht | I · Nazwiska w rodzie |
+| A5.13.8 | A5-tree-check.md | aplikace 3.33.0, výzkum 1.38.0 | platí | L · Domy | L · Houses | L · Häuser | L · Domy |
+| A5.13.9 | A5-tree-check.md | aplikace 3.33.0, výzkum 1.38.0 | platí | E · Možné duplicity | E · Possible duplicates | E · Mögliche Dubletten | E · Możliwe duplikaty |
+| A5.13.10 | A5-tree-check.md | aplikace 3.33.0, výzkum 1.38.0 | platí | F · Citace proti přepisu | F · Citation against transcript | F · Zitat gegen Abschrift | F · Cytat a odpis |
+| A5.13.11 | A5-tree-check.md | aplikace 3.33.0, výzkum 1.38.0 | platí | J · Rodiny a mezery | J · Families and gaps | J · Familien und Lücken | J · Rodziny i luki |
+| A5.13.12 | A5-tree-check.md | aplikace 3.33.0, výzkum 1.38.0 | platí | K · Životopis a čas | K · Life and time | K · Lebenslauf und Zeit | K · Życiorys i czas |
 | A6 | A6-views.md | aplikace 1.0.0 | platí | Pohledy a výběr osob | Views and the choice of people | Ansichten und Auswahl der Personen | Widoki i wybór osób |
 | A6.1 | A6-views.md | aplikace 1.0.0 | platí | Okolí ústřední osoby v pohledu Rodina | The surroundings of the central person in the Family view | Umfeld der zentralen Person in der Ansicht Familie | Otoczenie osoby w centrum w widoku Rodzina |
 | A6.1.1 | A6-views.md | aplikace 1.0.0 | platí | Výchozí osoba a pohled | Default person and view | Standardperson und -ansicht | Domyślna osoba i widok |
@@ -368,6 +416,7 @@ nenapsáno) · `neplatí od <verze>`.
 | A6.1.5 | A6-views.md | aplikace 3.30.0 | koncept | Značení linií | Lineage markers | Linienmarkierung | Oznaczenie linii |
 | A6.1.6 | A6-views.md | aplikace 3.30.0 | platí | Zpět na výchozí osobu: ⌂ | Back to the default person: ⌂ | Zurück zur Standardperson: ⌂ | Powrót do osoby domyślnej: ⌂ |
 | A6.1.7 | A6-views.md | aplikace 3.33.0 | platí | Pořadí sňatků | Order of marriages | Reihenfolge der Ehen | Kolejność małżeństw |
+| A6.1.8 | A6-views.md | aplikace 3.37.0 | platí | Rodiče na místě, když jsou předci příbuzní přes víc větví | Parents in place where ancestors are related through more than one line | Eltern an Ort und Stelle, wenn Vorfahren über mehrere Linien verwandt sind | Rodzice na miejscu, gdy przodkowie są spokrewnieni przez kilka linii |
 | A6.2 | A6-views.md | aplikace 1.4.0 | platí | Pohled Potomci | The Descendants view | Ansicht Nachkommen | Widok Potomkowie |
 | A6.3 | A6-views.md | aplikace 1.5.0 | platí | Časová osa | Timeline | Zeitleiste | Oś czasu |
 | A6.3.1 | A6-views.md | aplikace 3.31.0 | platí | Řádek dějin přes celou osu | The history row across the whole timeline | Die Zeile der Geschichte über die ganze Zeitleiste | Wiersz historii przez całą oś |
@@ -378,6 +427,7 @@ nenapsáno) · `neplatí od <verze>`.
 | A6.3.6 | A6-views.md | aplikace 3.36.0 | platí | Rodina osoby na ose a společný čas | A person's family on the axis and the shared time | Die Familie einer Person auf der Achse und die gemeinsame Zeit | Rodzina osoby na osi i wspólny czas |
 | A6.3.7 | A6-views.md | aplikace 3.36.0 | platí | Vztah k osobě v chronologii | The relation to the person in the chronology | Die Beziehung zur Person in der Chronologie | Relacja z osobą w chronologii |
 | A6.3.8 | A6-views.md | aplikace 3.36.0 | platí | Dějiny za života osoby | A person's history during the life | Geschichte zu Lebzeiten einer Person | Historia za życia osoby |
+| A6.3.9 | A6-views.md | aplikace 3.37.0 | platí | Sloupec jmen | The column of names | Die Namensspalte | Kolumna imion i nazwisk |
 | A6.4 | A6-views.md | aplikace 1.8.0 | platí | Vějíř | Fan | Fächer | Wachlarz |
 | A6.4.1 | A6-views.md | aplikace 3.30.0 | platí | Barvy rodů a zvýraznění rodu | Family line colours and highlighting a family line | Stammlinienfarben und Hervorheben einer Stammlinie | Kolory rodów i wyróżnienie rodu |
 | A6.4.2 | A6-views.md | aplikace 3.31.0 | platí | Vzhled vějíře | Fan appearance | Darstellung des Fächers | Wygląd wachlarza |
@@ -391,6 +441,10 @@ nenapsáno) · `neplatí od <verze>`.
 | A6.5.6 | A6-views.md | aplikace 3.28.0 | platí | Přehrát cestu k osobě | Playing the path to a person | Den Weg zu einer Person abspielen | Odtwarzanie drogi do osoby |
 | A6.5.7 | A6-views.md | aplikace 3.31.0 | platí | Mapa s rozsahem Výběr | The map with the scope Selection | Die Karte mit dem Bereich Auswahl | Mapa z zakresem Wybór |
 | A6.5.8 | A6-views.md | aplikace 3.31.0 | platí | Osoby výběru bez místa | People of the selection without a place | Personen der Auswahl ohne Ort | Osoby z wyboru bez miejsca |
+| A6.5.9 | A6-views.md | aplikace 3.37.0 | platí | Zdroj polohy | The source of a location | Herkunft der Position | Źródło położenia |
+| A6.5.10 | A6-views.md | aplikace 3.37.0 | platí | Okno Místa: stav a co je na řadě | The Places window: the state and whose turn it is | Fenster Orte: Zustand und wer an der Reihe ist | Okno Miejsca: stan i kto jest na kolei |
+| A6.5.11 | A6-views.md | aplikace 3.37.0 | platí | Mapa nenašla | Not found by the map | Von der Karte nicht gefunden | Mapa nie znalazła |
+| A6.5.12 | A6-views.md | aplikace 3.37.0 | platí | Místo v detailu osoby | A place in the person's detail | Ort im Personendetail | Miejsce w szczegółach osoby |
 | A6.6 | A6-views.md | aplikace 3.21.0 | platí | Výběr osob | The selection of people | Personenauswahl | Wybór osób |
 | A6.6.1 | A6-views.md | aplikace 3.31.0 | platí | Nabídka Výběr ▾ | The menu Selection ▾ | Das Menü Auswahl ▾ | Menu Wybór ▾ |
 | A6.6.2 | A6-views.md | aplikace 3.31.0 | platí | Skrýt ostatní | Hide others | Andere ausblenden | Ukryj pozostałe |
@@ -433,6 +487,7 @@ nenapsáno) · `neplatí od <verze>`.
 | A7.4 | A7-book-pages-and-export.md | aplikace 3.19.0 | platí | Kniha rodu | Family book | Familienbuch | Księga rodu |
 | A7.4.1 | A7-book-pages-and-export.md | aplikace 3.19.0 | platí | Výběr osob do knihy a stránek | Choice of people for the book and the pages | Auswahl der Personen für Buch und Seiten | Wybór osób do księgi i stron |
 | A7.4.2 | A7-book-pages-and-export.md | aplikace 3.36.0 | platí | Osoba a rodina v knize, na stránkách a v dárku | The person and the family in the book, the pages and the gift | Person und Familie im Buch, auf den Seiten und im Geschenk | Osoba i rodzina w księdze, na stronach i w prezencie |
+| A7.4.3 | A7-book-pages-and-export.md | aplikace 3.37.0 | platí | Vějíř předků v knize a na rodinných stránkách | The ancestor fan in the book and on the family pages | Der Ahnenfächer im Buch und auf den Familienseiten | Wachlarz przodków w księdze i na stronach rodziny |
 | A7.5 | A7-book-pages-and-export.md | aplikace 3.20.0 | platí | Stránky rodu a stránky stromu | Family pages and tree pages | Familienseiten und Seiten des Stammbaums | Strony rodu i strony drzewa |
 | A7.5.1 | A7-book-pages-and-export.md | aplikace 3.31.0 | platí | Dějiny na časové ose rodu | History on the timeline of a line | Geschichte auf der Zeitleiste der Stammlinie | Historia na osi czasu rodu |
 | A7.6 | A7-book-pages-and-export.md | aplikace 3.18.0 | platí | Stránka osoby | Person page | Personenseite | Strona osoby |
@@ -533,6 +588,7 @@ nenapsáno) · `neplatí od <verze>`.
 | A13.4 | A13-tree-statistics.md | aplikace 3.32.0 | platí | Z hodnoty do Tabulky | From a value to the Table | Von einem Wert zur Tabelle | Od wartości do Tabeli |
 | A13.5 | A13-tree-statistics.md | aplikace 3.32.0 | platí | Export CSV | CSV export | CSV-Export | Eksport CSV |
 | A13.6 | A13-tree-statistics.md | aplikace 3.33.0 | platí | Domy | Houses | Häuser | Domy |
+| A13.7 | A13-tree-statistics.md | aplikace 3.37.0 | platí | Doložení údajů | How the facts are backed | Belege der Angaben | Udokumentowanie danych |
 | A14 | A14-trees-and-structure.md | aplikace 3.32.0 | platí | Správa stromů a změna struktury | Managing trees and changing the structure | Stammbäume verwalten und die Struktur ändern | Zarządzanie drzewami i zmiana struktury |
 | A14.1 | A14-trees-and-structure.md | aplikace 3.32.0 | platí | Správa stromů | Manage trees | Stammbäume verwalten | Zarządzanie drzewami |
 | A14.2 | A14-trees-and-structure.md | aplikace 3.32.0 | platí | Změnit strukturu… | Change structure… | Struktur ändern… | Zmień strukturę… |
@@ -556,12 +612,17 @@ nenapsáno) · `neplatí od <verze>`.
 | S1.10 | S1-connecting-app-and-research.md | aplikace 3.32.0 | platí | Jeden výzkum, jeden strom: kopie bez výzkumu | One research, one tree: a copy without research | Eine Forschung, ein Stammbaum: Kopie ohne Forschung | Jedno badanie, jedno drzewo: kopia bez badania |
 | S1.10.1 | S1-connecting-app-and-research.md | aplikace 3.32.0 | platí | Výzkum pro kopii stromu | Research for a copy of a tree | Forschung für eine Kopie | Badanie dla kopii drzewa |
 | S1.10.2 | S1-connecting-app-and-research.md | aplikace 3.32.0 | platí | Jednorázové odpojení stromů, které sdílely výzkum | One-time detaching of trees that shared a research | Einmaliges Trennen von Stammbäumen, die eine Forschung teilten | Jednorazowe odłączenie drzew, które dzieliły badanie |
+| S1.11 | S1-connecting-app-and-research.md | aplikace 3.37.0, výzkum 1.42.0 | platí | Značka Výzkum vypnutý | The mark Research off | Die Markierung Forschung aus | Znacznik Badanie wyłączone |
+| S1.11.1 | S1-connecting-app-and-research.md | aplikace 3.37.0, výzkum 1.42.0 | platí | Kde značka je a co říká | Where the mark is and what it says | Wo die Markierung steht und was sie sagt | Gdzie jest znacznik i co mówi |
+| S1.11.2 | S1-connecting-app-and-research.md | aplikace 3.37.0, výzkum 1.42.0 | platí | Telefon, jiný počítač a výzkum bez zapnutí z aplikace | A phone, another computer and a research that cannot be switched on from the app | Telefon, ein anderer Computer und eine Forschung ohne Einschalten aus der App | Telefon, inny komputer i badanie bez włączania z aplikacji |
+| S1.11.3 | S1-connecting-app-and-research.md | aplikace 3.37.0, výzkum 1.42.0 | platí | Zapnutí po `strom live stop` | Switching on after `strom live stop` | Einschalten nach `strom live stop` | Włączenie po `strom live stop` |
 | S2 | S2-edits-from-the-app.md | aplikace 3.0.0, výzkum 1.0.0 | platí | Úpravy z aplikace ve výzkumu | Edits from the app in the research | Änderungen aus der App in der Forschung | Zmiany z aplikacji w badaniu |
 | S2.1 | S2-edits-from-the-app.md | výzkum 1.0.0 | platí | Hlavní je strom v aplikaci | The tree in the app is the main one | Maßgeblich ist der Stammbaum in der App | Główne jest drzewo w aplikacji |
 | S2.2 | S2-edits-from-the-app.md | aplikace 3.9.0, výzkum 1.12.0 | platí | Kdy se úpravy posílají | When edits are sent | Wann Änderungen gesendet werden | Kiedy zmiany są wysyłane |
 | S2.2.1 | S2-edits-from-the-app.md | aplikace 3.14.0 | platí | Co se pošle | What will be sent | Was gesendet wird | Co zostanie wysłane |
 | S2.2.2 | S2-edits-from-the-app.md | aplikace 3.27.0, výzkum 1.31.0 | platí | Folium, snímek a signatura z aplikace | Folio, image and call number from the app | Folio, Bild und Signatur aus der App | Folio, skan i sygnatura z aplikacji |
 | S2.2.3 | S2-edits-from-the-app.md | aplikace 3.29.0 | koncept | Který strom se pošle | Which tree is sent | Welcher Stammbaum gesendet wird | Które drzewo zostaje wysłane |
+| S2.2.4 | S2-edits-from-the-app.md | aplikace 3.37.0, výzkum 1.42.0 | platí | Seznamy osob, pohledy tabulky a výřezy portrétů ve výzkumu | Lists of people, table views and portrait crops in the research | Personenlisten, Tabellenansichten und Porträtausschnitte in der Forschung | Listy osób, widoki tabeli i kadry portretów w badaniu |
 | S2.3 | S2-edits-from-the-app.md | výzkum 1.5.0 | platí | Co výzkum s poslanými úpravami udělá | What the research does with sent edits | Was die Forschung mit gesendeten Änderungen tut | Co badanie zrobi z wysłanymi zmianami |
 | S2.3.1 | S2-edits-from-the-app.md | aplikace 3.29.0, výzkum 1.34.0 | koncept | Hlavní citace a odebraná citace z aplikace | The main citation and a removed citation from the app | Hauptzitat und entferntes Zitat aus der App | Cytat główny i usunięty cytat z aplikacji |
 | S2.3.2 | S2-edits-from-the-app.md | výzkum 1.35.0 | platí | Poznámka účastníka z aplikace | A participant's note from the app | Notiz eines Beteiligten aus der App | Notatka uczestnika z aplikacji |
@@ -636,6 +697,20 @@ nenapsáno) · `neplatí od <verze>`.
 | S4.5.5 | S4-research-from-the-app.md | výzkum 1.36.0 | platí | Spouštění agenta z aplikace bez potvrzení | Starting the agent from the app without confirmation | Den Agenten aus der App ohne Bestätigung starten | Uruchamianie agenta z aplikacji bez potwierdzenia |
 | S4.6 | S4-research-from-the-app.md | aplikace 3.4.0 | platí | Co je jen v terminálu | What is only in the terminal | Was nur im Terminal geht | Co jest tylko w terminalu |
 | S4.7 | S4-research-from-the-app.md | aplikace 3.36.0, výzkum 1.41.0 | platí | Hledání ve výzkumu z aplikace | Searching the research from the app | Suche in der Forschung aus der App | Wyszukiwanie w badaniu z aplikacji |
+| S4.8 | S4-research-from-the-app.md | aplikace 3.17.0 | platí | Dějiny míst z aplikace | History of places from the app | Geschichte der Orte aus der App | Historia miejsc z aplikacji |
+| S4.8.1 | S4-research-from-the-app.md | aplikace 3.37.0, výzkum 1.42.0 | platí | Detail místa | A place's detail | Detail eines Ortes | Szczegóły miejsca |
+| S4.8.2 | S4-research-from-the-app.md | aplikace 3.37.0, výzkum 1.42.0 | platí | Výběr víc událostí: skrýt, smazat, obnovit | Selecting many events: hide, delete, restore | Mehrere Ereignisse auswählen: ausblenden, löschen, wiederherstellen | Wybór wielu wydarzeń: ukryć, usunąć, przywrócić |
+| S4.8.3 | S4-research-from-the-app.md | aplikace 3.37.0, výzkum 1.42.0 | platí | Úkoly dějin v okně a ve Frontě | History tasks in the window and in the Queue | Geschichtsaufgaben im Fenster und in der Warteschlange | Zadania historii w oknie i w Kolejce |
+| S4.8.4 | S4-research-from-the-app.md | aplikace 3.37.0, výzkum 1.42.0 | platí | Naplánovat a akce úkolu | Plan and the task's actions | Planen und die Aktionen einer Aufgabe | Zaplanować i działania zadania |
+| S4.8.5 | S4-research-from-the-app.md | aplikace 3.37.0, výzkum 1.42.0 | platí | Hledání: Automaticky, nebo Jen co naplánuji | Searching: Automatically or Only what is planned | Suche: Automatisch oder Nur Geplantes | Wyszukiwanie: Automatycznie czy Tylko zaplanowane |
+| S4.8.6 | S4-research-from-the-app.md | aplikace 3.37.0, výzkum 1.42.0 | platí | Dějiny místa v záložce Místa a na kartě osoby | Local history in the Places tab and on the person card | Ortsgeschichte im Reiter Orte und auf der Personenkarte | Historia miejsca w zakładce Miejsca i na karcie osoby |
+| S4.8.7 | S4-research-from-the-app.md | aplikace 3.37.0, výzkum 1.42.0 | platí | Zařízení, archiv, neběžící nebo starší výzkum | A device, an archive, a research not running or older | Gerät, Archiv, eine nicht laufende oder ältere Forschung | Urządzenie, archiwum, badanie niedziałające lub starsze |
+| S4.9 | S4-research-from-the-app.md | aplikace 3.37.0, výzkum 1.42.0 | platí | Úkol pro agenta | Task for the agent | Aufgabe für den Agenten | Zadanie dla agenta |
+| S4.9.1 | S4-research-from-the-app.md | aplikace 3.37.0, výzkum 1.42.0 | platí | Dialog Úkol pro agenta | The dialog Task for the agent | Der Dialog Aufgabe für den Agenten | Okno Zadanie dla agenta |
+| S4.9.2 | S4-research-from-the-app.md | aplikace 3.37.0, výzkum 1.42.0 | platí | Úkol ve Frontě a v Materiálech | The task in the Queue and in Materials | Die Aufgabe in der Warteschlange und in Materialien | Zadanie w Kolejce i w Materiałach |
+| S4.9.3 | S4-research-from-the-app.md | aplikace 3.37.0, výzkum 1.42.0 | platí | Co úkol změnil | What the task changed | Was die Aufgabe geändert hat | Co zmieniło zadanie |
+| S4.9.4 | S4-research-from-the-app.md | aplikace 3.37.0, výzkum 1.42.0 | platí | Vrátit změny úkolu | Undo the task's changes | Änderungen der Aufgabe zurücknehmen | Cofnięcie zmian zadania |
+| S4.9.5 | S4-research-from-the-app.md | aplikace 3.37.0, výzkum 1.42.0 | platí | Úkol pro agenta na zařízení | A task for the agent on a device | Aufgabe für den Agenten auf einem Gerät | Zadanie dla agenta na urządzeniu |
 | S5 | S5-phone.md | výzkum 1.18.0, aplikace 3.14.0 | platí | Výzkum z jiného zařízení | Research from another device | Forschung von einem anderen Gerät | Badanie z innego urządzenia |
 | S5.1 | S5-phone.md | výzkum 1.18.0, aplikace 3.14.0 | platí | Propojení s telefonem patří počítači a zapíná ho jen člověk | The phone connection belongs to the computer and only a person turns it on | Die Verbindung mit dem Telefon gehört dem Computer und nur ein Mensch schaltet sie ein | Połączenie z telefonem należy do komputera i włącza je tylko człowiek |
 | S5.2 | S5-phone.md | výzkum 1.18.0, aplikace 3.14.0 | platí | Telefon se spáruje QR kódem z počítače | The phone is paired with a QR code from the computer | Das Telefon wird mit einem QR-Code vom Computer gekoppelt | Telefon paruje się kodem QR z komputera |
@@ -655,6 +730,7 @@ nenapsáno) · `neplatí od <verze>`.
 | S5.15 | S5-phone.md | výzkum 1.38.0, aplikace 3.33.0 | platí | Když zařízení není v domácí síti nebo počítač neodpovídá | When the device is not on the home network or the computer does not answer | Wenn das Gerät nicht im Heimnetz ist oder der Computer nicht antwortet | Gdy urządzenie nie jest w sieci domowej lub komputer nie odpowiada |
 | S5.16 | S5-phone.md | výzkum 1.38.0, aplikace 3.33.0 | platí | Aplikace na zařízení je kopie z počítače s výzkumem | The app on a device is a copy from the computer with the research | Die App auf dem Gerät ist eine Kopie vom Computer mit der Forschung | Aplikacja na urządzeniu jest kopią z komputera z badaniem |
 | S5.17 | S5-phone.md | výzkum 1.38.0, aplikace 3.33.0 | platí | Vše zůstává v domácí síti a je šifrované | Everything stays on the home network and is encrypted | Alles bleibt im Heimnetz und ist verschlüsselt | Wszystko zostaje w sieci domowej i jest szyfrowane |
+| S5.18 | S5-phone.md | aplikace 3.37.0, výzkum 1.42.0 | platí | Seznamy, pohledy, výřezy portrétů a značky Není chyba na zařízení | Lists, views, portrait crops and Not an error marks on a device | Listen, Ansichten, Porträtausschnitte und Markierungen Kein Fehler auf einem Gerät | Listy, widoki, kadry portretów i znaczniki To nie błąd na urządzeniu |
 | S6 | S6-tree-from-another-program.md | výzkum 1.30.0, aplikace 3.26.0 | koncept | Strom z jiného programu | A tree from another program | Stammbaum aus einem anderen Programm | Drzewo z innego programu |
 | S6.1 | S6-tree-from-another-program.md | výzkum 1.30.0, aplikace 3.26.0 | koncept | Co se z rodokmenu načte a co se ztratí | What loads from a family tree and what is lost | Was aus einem Stammbaum geladen wird und was verloren geht | Co wczytuje się z drzewa, a co ginie |
 | S6.2 | S6-tree-from-another-program.md | výzkum 1.30.0, aplikace 3.26.0 | koncept | Značky spolehlivosti: odkud údaj je | Reliability marks: where a fact comes from | Zuverlässigkeitsmarken: woher eine Angabe stammt | Znaczniki wiarygodności: skąd pochodzi dana |
@@ -682,6 +758,9 @@ nenapsáno) · `neplatí od <verze>`.
 | S7.8 | S7-reliability-and-verification.md | výzkum 1.30.0, aplikace 3.26.0 | koncept | Potvrdit podle skenu: potvrzení člověkem | Confirm against the scan: confirmation by a person | Anhand des Scans bestätigen: Bestätigung durch einen Menschen | Potwierdź według skanu: potwierdzenie przez człowieka |
 | S7.9 | S7-reliability-and-verification.md | výzkum 1.30.0, aplikace 3.26.0 | koncept | Co jde s mostem a co bez něj | What works with the bridge and what without it | Was mit der Brücke geht und was ohne sie | Co działa z mostem, a co bez niego |
 | S7.10 | S7-reliability-and-verification.md | aplikace 3.31.0, výzkum 1.36.0 | koncept | Jméno jako údaj | The name as a fact | Der Name als Angabe | Imię i nazwisko jako dana |
+| S7.11 | S7-reliability-and-verification.md | aplikace 3.37.0 | platí | Značky spolehlivosti ve výstupech | Reliability marks in outputs | Verlässlichkeitsmarken in Ausgaben | Oznaczenia wiarygodności w wynikach |
+| S7.11.1 | S7-reliability-and-verification.md | aplikace 3.37.0 | platí | Kniha: Jak číst knihu | The book: How to read this book | Das Buch: So liest man dieses Buch | Książka: Jak czytać tę książkę |
+| S7.11.2 | S7-reliability-and-verification.md | aplikace 3.37.0 | platí | Chránění žijící a lidé bez pramenů ve výstupu | Protected living people and people without sources in an output | Geschützte Lebende und Personen ohne Quellen in einer Ausgabe | Chronieni żyjący i osoby bez źródeł w wyniku |
 | S8 | S8-where-the-data-are.md | aplikace 3.0.0, výzkum 1.0.0 | platí | Kde jsou data | Where the data are | Wo die Daten liegen | Gdzie są dane |
 | S8.1 | S8-where-the-data-are.md | aplikace 3.0.0 | platí | Co je jen v prohlížeči | What is only in the browser | Was nur im Browser liegt | Co jest tylko w przeglądarce |
 | S8.2 | S8-where-the-data-are.md | výzkum 1.0.0 | platí | Co je ve výzkumu a v Archivu Stromu | What is in the research and in the Strom archive | Was in der Forschung und im Strom-Archiv liegt | Co jest w badaniu i w Archiwum Strom |
@@ -727,6 +806,7 @@ nenapsáno) · `neplatí od <verze>`.
 | S10.14 | S10-houses.md | aplikace 3.33.0, výzkum 1.38.0 | platí | Vyprávění o domě | The story of a house | Die Erzählung über das Haus | Opowieść o domu |
 | S10.14.1 | S10-houses.md | výzkum 1.38.0, aplikace 3.33.0 | platí | Kdy vyprávění vznikne: samo a na požádání | When the story is written: by itself and on request | Wann die Erzählung entsteht: von selbst und auf Anfrage | Kiedy powstaje opowieść: sama i na żądanie |
 | S10.14.2 | S10-houses.md | aplikace 3.33.0 | platí | Vyprávění ve výstupech a ochrana lidí | The story in outputs and protecting people | Die Erzählung in Ausgaben und der Schutz von Personen | Opowieść w wynikach i ochrona osób |
+| S10.15 | S10-houses.md | aplikace 3.37.0, výzkum 1.42.0 | platí | Domy mezi aplikací a výzkumem | Houses between the app and the research | Häuser zwischen App und Forschung | Domy między aplikacją a badaniem |
 | S11 | S11-protecting-living-people.md | aplikace 3.33.0, výzkum 1.38.0 | platí | Ochrana žijících osob | Protecting living people | Schutz lebender Personen | Ochrona osób żyjących |
 | S11.1 | S11-protecting-living-people.md | aplikace 3.33.0, výzkum 1.38.0 | platí | Kdo je žijící osoba | Who is a living person | Wer eine lebende Person ist | Kto jest osobą żyjącą |
 | S11.2 | S11-protecting-living-people.md | aplikace 3.33.0, výzkum 1.38.0 | platí | Režimy ochrany | Protection modes | Schutzstufen | Tryby ochrony |

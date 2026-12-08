@@ -59,7 +59,20 @@ i zadania; skany z archiwów, oryginały i pliki drzewa z aplikacji są we wspó
 - **Obsługa:** terminal: `strom pack` (paczka jako kopia zapasowa lub do przekazania), `strom unpack`, `strom trees
   remove` ([S8.6](#S8.6)); aplikacja: ⓘ **Gdzie są pliki** w oknie **Materiały**.
 - **Obowiązuje od:** badanie 1.0.0; pliki drzewa z aplikacji w badaniu 1.35.0
+- **Od badania 1.42.0:** Mac, którego Dokumenty przechowuje iCloud (**Foldery Biurko i Dokumenty**):
+  - `strom setup` proponuje zamiast Dokumentów folder `~/Strom` poza iCloud i mówi dlaczego: badanie w iCloud czeka na
+    każdy plik przeniesiony do chmury, nawet minuty. Badanie, które już jest w iCloud, Enter zostawia tam, gdzie jest;
+    inny folder je przenosi;
+  - `strom doctor` mówi, że badanie leży w iCloud, z liczbą plików tylko w chmurze, i radzi przeniesienie na dysk
+    komputera (`strom setup`). Strom sam niczego nie pobiera;
+  - git, który tylko czyta, zatrzymuje się po 2 minutach z błędem, że folder badania czyta się powoli (iCloud, inna
+    chmura, dysk sieciowy) i nic się nie zmieniło; git, który zapisuje, nie jest przerywany nigdy. W terminalu
+    człowieka po 5 sekundach wiersz „czekanie na gita…”.
 
+  Dotyczy tylko Dokumentów w folderze domowym, które iCloud rzeczywiście przechowuje; inny folder Dokumenty w iCloud
+  Drive się nie liczy. Folder podany wprost (`STROM_DOCUMENTS`) się nie zmienia.
+
+<!-- zdroj 1.42.0: research:cb6b0593, 1b3685e0 src/core/git.ts:42 GIT_READ_TIMEOUT_MS 2 min (jen čtecí příkazy), src/core/gitwait.ts:10 GIT_WAIT_NOTE_MS 5000 (jen terminál člověka) · assets/lang/cs.json ui.setup.home.icloud, ui.setup.home.icloud.was, ui.doc.place.cloud, ui.doc.place.cloud.fix.icloud, ui.git.waiting, ui.error.git.slow, ui.error.git.slow.hint · dirigent:K067 -->
 <!-- zdroj: research:src/core/paths.ts, src/core/config.ts (home, shared), src/core/media.ts sharedMediaPath (media/<sha[0:2]>/<sha[2:4]>/<sha><ext>) · app:strings.ts materials.whereTitle, whereArchiveResearch, whereEncryptedResearch, desktopOnlyResearch -->
 
 <a id="S8.3"></a>

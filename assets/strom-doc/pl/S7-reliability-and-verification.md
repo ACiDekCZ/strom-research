@@ -7,7 +7,8 @@ Pewność powstaje jednak dopiero wtedy, gdy **człowiek** sam porówna daną ze
 według skanu**, [S7.8](#S7.8)). Weryfikacja przez agenta daje najwyżej **Udokumentowane**; potwierdzenie przez człowieka
 jest silniejsze i agent nigdy go nie zmienia. Rozdział opisuje aplikację Strom 3.26.0 i badanie 1.30.0; zmiany
 z nowszej wersji mają przy sobie jej numer. Co działa tylko z mostem badania, a co także bez niego, podsumowuje
-[S7.9](#S7.9). Imię i nazwisko osoby jako daną opisuje [S7.10](#S7.10).
+[S7.9](#S7.9). Imię i nazwisko osoby jako daną opisuje [S7.10](#S7.10). Znaczniki na stronie osoby, w księdze, na
+stronach rodzinnych, w zapisanym HTML i w prezencie opisuje [S7.11](#S7.11).
 
 <!-- zdroj: dirigent:spec/065-spolehlivost-a-znovu-overeni/spec.md · app:7b0471f8 CHANGELOG.cs.md 3.26.0 (Ověřit údaje, Jedna značka na kartičce) · research:6c6e7c3b CHANGELOG.cs.md 1.30.0 (ověření podle originálů) -->
 
@@ -49,7 +50,14 @@ kolorem.
 - **Obsługa:** karta osoby → znacznik przy danej; pomoc **Co oznaczają znaczniki**. **Ustawienia → Karta osoby →
   Wiarygodność przy danych w karcie osoby** (domyślnie włączone).
 - **Obowiązuje od:** aplikacja 3.26.0, badanie 1.30.0
+- **Od aplikacji 3.37.0:** drzewo, które nie zna pochodzenia swoich danych (drzewo bez badania, które pochodzenie
+  przenosi, i bez wczytanego pliku innego programu), a ma co najmniej jedno źródło, pokazuje przy danej bez stopnia
+  znacznik: **Udokumentowane źródłami** (●●, „Udokumentowane źródłami: dana ma cytat źródła”), gdy dana cytuje
+  źródło drzewa, w przeciwnym razie **Bez źródła**. Drzewo, które pochodzenie zna, zostawia daną bez stopnia bez
+  znacznika. Te same znaczniki ma strona osoby i wyniki ([S7.11](#S7.11)); chroniona osoba żyjąca żadnego
+  ([S7.11.2](#S7.11.2)).
 
+<!-- zdroj 3.37.0: app:5c3df607 src/reliability.ts outputFactMark (krok, jinak cited/none jen při treeHasSources a !treeKnowsOrigin), factIsCited, treeKnowsOrigin (originFeature nebo imports) · src/ui/fact-status.ts reliabilityLabel (cited = card.evTitle.full), glyphsHtml (cited dvě tečky) · strings.ts reliability.titleCited, none · dirigent:spec/167 §1 -->
 <!-- zdroj: app:7b0471f8 src/reliability.ts (RELIABILITY_ORDER, reliabilityStep: readers ≥ 2 → dvě tečky; noSource se z aplikace nekrmí, verifyLocalEvidence dává jen confirmedByHuman) · src/verify.ts factVerifyReaders (_STROM_CHECKED proven, readers) · src/ui/fact-status.ts titleProven2/titleProven1 · src/ui/status-tip.ts readersAgree · 3.27.0: app:dde0151a src/ui/status-tip.ts factSourcesModel, sourceSub(quality citace) · src/settings.ts display.reliabilityCard (ON) · index.html settings-group-card · strings.ts reliability.*, verify.reasonHead, verify.confirmedAt · app:669c08f0 src/reliability.ts userTreeOrigin (_STROM_ORIGIN tree → import, nikdy human), treeOriginWords, reliabilityOptionsOf (původ z dat stromu, ne z mostu) · research:94d75934 src/core/model.ts ValueOrigin.tree, src/core/import.ts (soubor aplikace Strom → user + tree) -->
 
 <a id="S7.2"></a>
@@ -457,3 +465,106 @@ potwierdził je człowiek. Można je zweryfikować i potwierdzić według skanu.
 - **Obowiązuje od:** aplikacja 3.31.0, badanie 1.36.0
 
 <!-- zdroj: app:58e76958 src/ged-parser.ts (_STROM_STATUS, _STROM_EID P….N, _STROM_CONFIRMED pod NAME), src/reliability.ts factStatusOf (name → nameStatus), src/ui/person-reliability-ui.ts:126-145 (marriedNameStatus inert, fact name:married; jméno u input-firstname a lastname-label, fromParts GIVN/SURN), src/ui/fact-status.ts:200-203 personMarksLayout originHistory · app:bb1c6f0a src/verify-ui-model.ts verifyFactKind NAME, factOffer (nameOk: features name-status, nebo offline s eid; jinak ve stromu výzkumu nic), PERSON_VERIFY_KINDS NAME, verifyTogetherKind (NAME ↔ BIRT/BAPM/CHR), src/verify.ts NAME_STATUS_FEATURE, researchNameRef · strings.ts verify.kinds.NAME, verify.together · app:837ca7a4 src/ui/verify-person-ui.ts:293-310 verifyCardTipActions nameAtPerson, src/renderer.ts refreshCardStatus, src/data.ts (married name přepsaný → bez stavu) · CHANGELOG.cs.md 3.31.0 „Stav jména“ · research:8b92b3ae features name-status, POST /facts/confirm a /verify s P….N · research:0bbd1d22 src/core/stromapp.ts APP_READS_NAME_STATUS · dirigent:spec/066 K6.3, K6.5 · app:docs/ZADANI_VYZKUM_stav-jmena.md Odpověď aplikace -->
+
+<a id="S7.11"></a>
+## S7.11 Oznaczenia wiarygodności w wynikach
+
+Ten sam znacznik co w karcie osoby ([S7.1](#S7.1)) ma dana na stronie osoby, w księdze rodu, na stronach rodzinnych,
+w zapisanym HTML i w prezencie. Znacznik mówi, kto stoi za wartością. Reguła jest dla wszystkich miejsc jedna: stopień
+danej; w drzewie, które nie zna pochodzenia danych i ma źródła, **Udokumentowane źródłami** albo **Bez źródła**;
+w przeciwnym razie żaden znacznik.
+
+- **Legenda** **Co oznaczają znaczniki** („Oznaczenie przy danej mówi, kto stoi za wartością.”) pokazuje tylko
+  znaczniki, które wynik ma:
+
+  | Znacznik | W legendzie |
+  |---|---|
+  | **Potwierdzone** (✓) | potwierdzone przez człowieka |
+  | **Udokumentowane** (●●) | udokumentowane przez AI z zapisu, dwóch czytelników zgodnie |
+  | **Udokumentowane** (●○) | udokumentowane przez AI z zapisu, jeden czytelnik |
+  | **Prawdopodobne**, **Możliwe**, **Wskazówka** | badanie jeszcze nie udokumentowało (jeden wiersz) |
+  | **Z drzewa** (○○) | z drzewa, niezweryfikowane |
+  | **Bez źródła** | bez źródła |
+  | **Udokumentowane źródłami** (●●) | udokumentowane źródłami |
+
+  Wynik z otwartą sprzecznością ma dodatkowo wiersz „Sprzeczność: źródła się nie zgadzają; przy danej stoi druga
+  wartość i jej źródło.”
+- **Gdzie stoi znacznik:**
+  - **strona osoby** (okno i zapisany plik): przy imieniu i nazwisku, urodzeniu, zgonie, ślubie i wydarzeniach osi
+    czasu, przyklejony do wartości; wiersz o pochodzeniu osoby i legenda. W oknie aplikacji znacznik jest przyciskiem
+    z dymkiem (w trybie przeglądania bez akcji), w wyniku tekstem z całym zdaniem w opisie. Okno idzie za
+    **Ustawienia → Karta osoby → Wiarygodność przy danych w karcie osoby**. Sekcja **Dla badaczy** ma grupę
+    **Udokumentowanie danych** („Potwierdzone źródłami: 12 z 20 informacji”), liczoną jak w wynikach;
+  - **księga rodu:** przy imionach i nazwiskach, przy każdym wierszu danej i przy ślubie; karta **Jak czytać tę
+    książkę** ([S7.11.1](#S7.11.1));
+  - **strony rodzinne:** na stronach osób; legenda na wstępie, stopka każdej strony osoby do niej odsyła;
+  - **zapisany HTML** (**Aplikacja z danymi**): plik niesie znaczniki ze sobą i pokazuje je według siebie, nie według
+    Ustawień tego, kto go otwiera ([A7.7](A7-book-pages-and-export.md#A7.7));
+  - **prezent:** aplikacja, strony i księga paczki; **Zacznij tutaj** ma sekcję z legendą
+    ([A7.9.4](A7-book-pages-and-export.md#A7.9.4)).
+- **Przełącznik Wiarygodność danych** ma każdy wynik:
+
+  | Wynik | Gdzie | Od czego zaczyna |
+  |---|---|---|
+  | Zapis strony osoby | wiersz **Wiarygodność danych** | ostatnio dla tego drzewa, w przeciwnym razie z Ustawień |
+  | Księga rodu | wiersz **Wiarygodność, notatki i dane dla badaczy** | **Dla rodziny** z Ustawień, **Dla badaczy** włączone; zapamiętywane dla drzewa |
+  | Strony rodu i strony drzewa | **Strony osób** → **Wiarygodność danych** | ostatnio, w przeciwnym razie z Ustawień |
+  | **Eksport… › Aplikacja z danymi (HTML)** | **Wiarygodność danych** za **Źródła i cytaty** (tylko HTML, nie przy szybkim zapisie) | zawsze z Ustawień |
+  | **Podarować rodowód…** | krok **Co będzie w paczce**, obowiązuje dla całej paczki | ostatnio dla tego obdarowanego, w przeciwnym razie z Ustawień; wiele paczek naraz ma jedną wartość |
+
+- **Ustawienia:** **Ustawienia → Dane i prywatność → Wiarygodność danych w wynikach** (domyślnie włączone): „Książka,
+  strony rodzinne, zapisany HTML i Prezent pokazują przy danych, kto za nimi stoi. W każdym wyniku można to
+  wyłączyć.” Wybór w wyniku Ustawień nie zmienia.
+- **Wyłączone:** wynik nie ma znaczników ani legendy. Zapisany HTML i aplikacja w prezencie nie zapisują wtedy do
+  pliku stanów, pochodzenia, potwierdzeń, weryfikacji ani importów danych; wartości i cytaty zostają.
+- **Granice:** plakat, GEDCOM, karta w drzewie, **Przegląd drzewa** i wachlarz się nie zmieniają. Kartą kieruje
+  **Udokumentowanie i wiarygodność** ([S7.2](#S7.2)).
+- **Obsługa:** aplikacja: **Ustawienia → Dane i prywatność → Wiarygodność danych w wynikach**; przełącznik
+  **Wiarygodność danych** w wyniku; **Ustawienia → Karta osoby → Wiarygodność przy danych w karcie osoby** dla okna
+  strony osoby.
+- **Obowiązuje od:** aplikacja 3.37.0
+
+<!-- zdroj: app:5c3df607 src/reliability.ts outputFactMark, personFactMarks, partnershipFactMarks · src/ui/fact-status.ts factMarkHtml (okno: button se status tip, out: span s title), outputLegendHtml (jen přítomné klíče, probable/possible/lead jeden řádek, conflict), FACT_MARK_KEYS · src/settings.ts isOutputReliability (!== false) · index.html output-reliability-setting (settings-group-data) · app:df3582fe src/person-page.ts (značka u jména, narození, úmrtí, sňatku, událostí; řádek původu, legenda), src/ui/person-page-ui.ts:1541 (saved?.reliability ?? Nastavení, getPersonPageExport) · app:141fe900 src/book-blocks.ts, src/book-options.ts:114–141 (Pro rodinu reliabilityDefault, Pro badatele true), src/book-memory.ts · app:3ccfe6ca src/family-pages.ts groups.reliability, src/family-pages-html.ts (legenda na úvodu, odkaz v patičce), src/ui/encryption-ui.ts exportReliabilityOn, setupExportReliability (jen html, ne quick), index.html export-content-reliability-row, privacy.ts applyReliability, DataManager.fileReliability · app:001ec1a6 src/ui/gift-tree-ui.ts (krok 4, giftTree.pkg.reliability), src/gift-memory.ts reliability, src/gift-cover.ts (#znacky), e2e browse-mode (bublina bez akcí) · strings.ts reliability.legend.*, legendIntro, help, outputReliability.setting, settingHint, label, book.dlg.reliability, notesRow, familyPages.groups.reliability, giftTree.pkg.reliability, personPage.research.certainty, sourced · SPEC.md 167 · dirigent:spec/167 §1–§4 -->
+
+<a id="S7.11.1"></a>
+### S7.11.1 Książka: Jak czytać tę książkę
+
+Księga z włączoną wiarygodnością ma za częścią **Spis treści** kartę **Jak czytać tę książkę**: „Przy danych stoi małe
+oznaczenie. Mówi, kto stoi za wartością: człowiek, który ją sprawdził, badanie, które odczytało ją z zapisu, albo
+drzewo, z którego ją przejęto.”, legendę, zdanie „Odnośniki P1, P2… prowadzą do listy Źródła na końcu książki.”
+i tabelę **Jak udokumentowane jest drzewo**.
+
+- **Tabela** ma kolumny **Oznaczenie**, **Kto stoi za daną**, **Danych**, **Udział**, a nad sobą zdanie „Z 120
+  danych w książce 84 mają źródło (70 %), 12 potwierdził człowiek.” Dana bez znacznika ma wiersz „bez oznaczenia”.
+- **Co się liczy:** każda dana z wartością u osób księgi: imię i nazwisko, urodzenie, zgon i ich wydarzenia (nie
+  płeć); ślub, rozwód i wydarzenia pary, każda para raz. Osób zastępczych się nie liczy. „Ma źródło” oznacza, że
+  dana cytuje źródło drzewa. Te same liczby daje temat **Udokumentowanie danych** w Statystykach
+  ([A13.7](A13-tree-statistics.md#A13.7)).
+- **Sprzeczność:** otwarta sprzeczność badania stoi za daną jako „◐ sprzeczność: {druga wartość} w P3”, ze
+  znacznikami albo z **Dane dla badaczy**.
+- **Granice:** karta zajmuje w księdze jedną stronę więcej; bez wiarygodności jej w księdze nie ma.
+- **Obsługa:** **Księga i strony** → wiersz **Wiarygodność, notatki i dane dla badaczy** → **Wiarygodność danych**.
+- **Obowiązuje od:** aplikacja 3.37.0
+
+<!-- zdroj: app:141fe900 src/book-blocks.ts (howto za obsahem, outputLegendHtml form dl, conflictMark: ctx.marks || ctx.research, bookConflictDot), src/book-options.ts:446 (+1 strana), :500 outline howto · src/reliability.ts reliabilityCounts (all: factsOf bez sex, páry jednou, zástupné ne, sourced = factIsCited, unmarked) · strings.ts book.howto, howtoIntro, howtoSources, proofH, proofSum, proofCols, evidence.conflict, reliability.legend.unmarked · dirigent:spec/167 §3, §6 -->
+
+<a id="S7.11.2"></a>
+### S7.11.2 Chronieni żyjący i osoby bez źródeł w wyniku
+
+Chroniona osoba żyjąca nie ma znacznika, nawet **Bez źródła**: ochrona zabrała jej to, z czego znacznik by powstał.
+To samo dotyczy pary z nią.
+
+- **Gdzie:** księga, strony rodzinne, strona osoby (okno i plik), zapisany HTML, prezent i otwarty plik, który chroni
+  żyjących (karta w drzewie, dymek, strona osoby w oknie) ([S11.4](S11-protecting-living-people.md#S11.4)).
+- **Czego wynik nie niesie:** każdy wynik, który chroni żyjących (eksport HTML, JSON i GEDCOM, strony rodzinne, strona
+  osoby, **Wyślij rodzinie**, prezent), pomija przy chronionej osobie i jej parze stany, pochodzenie, potwierdzenia,
+  weryfikacje i importy danych.
+- **Prezent:** znacznika nie ma nikt, komu paczka zabrała źródła: pozostali żyjący z **Pełnymi danymi** (ich zestaw
+  w stanie domyślnym nie niesie źródeł), wyjątek albo domownicy, których zestaw nie niesie źródeł, i zmarły, gdy nie
+  zostało żadne jego źródło ([A7.9.2](A7-book-pages-and-export.md#A7.9.2)). Kto jest pokazany w całości razem ze
+  źródłami, ma znaczniki. Aplikacja w paczce niesie listę takich osób ze sobą.
+- **Liczby** w księdze, w Statystykach i w ich CSV nie liczą chronionych osób ani ich par.
+- **Granice:** eksport HTML z **Pełnymi danymi** się nie zmienia: osoby żyjące mają w nim znaczniki.
+- **Obowiązuje od:** aplikacja 3.37.0
+
+<!-- zdroj: app:464ff0e5 src/privacy.ts applyLivingPrivacy (namedAsLiving: forgetReliability), CardSignalContext.shielded, src/reliability.ts reliabilityScope · app:c87c1c87 src/reliability.ts OutputMarkOptions.shielded, markShielded (osoba i pár), DataManager.fileShielded, EmbeddedReliability.shielded · app:b13eda85 src/gift-tree.ts giftSourcesTakenIds, src/gift-package.ts · test gift-protected-living-marks-167, protected-living-reliability-167 · dirigent:spec/167 §4 · prace/1205-app-167-opravy, 1205-app-167-darek -->

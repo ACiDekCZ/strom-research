@@ -227,7 +227,20 @@ sama nic nezapisuje: volba otevře terminál výzkumu, ten se jednou větou zept
   ([S3.5.2](S3-what-the-research-knows.md#S3.5.2)). Terminál: odkaz `strom-research://hypothesis?…` otevře výzkum
   s otázkou; `strom hypothesis decide H… --reopen --reason "…"` vrátí rozhodnutí na otevřenou.
 - **Platí od:** výzkum 1.31.0 s aplikací 3.27.0
+- **Od výzkumu 1.42.0 (aplikace 3.37.0):** se spárovanou aplikací ([R5.6.2](R5-conflicts.md#R5.6.2)) se hypotéza
+  rozhoduje bez terminálu, ve dvou krocích jako rozpor ([R5.6.3](R5-conflicts.md#R5.6.3)):
+  - volby pod sebou: **Přijmout návrh agenta: B – …**, verze, **Žádná verze neplatí** a **Nechat otevřenou**; pod
+    zvolenou nepovinný **Důvod** (u **Nechat otevřenou** jen „Nic se nezapíše; hypotéza zmizí z „Čeká na vyřízení“
+    a zůstane otevřená.“), pak **Odeslat**;
+  - výzkum zapíše rozhodnutí člověka a vazby zvolené verze stejně jako po potvrzení v terminálu. Aplikace řekne
+    výsledek: „Rozhodnuto: B – ….“ a „Ve stromu hned: Josef Horák jako dítě rodiny ….“, nebo
+    „Do stromu nezapsáno: … (už má rodiče narozením v rodině …). Zapíše agent při své příští práci.“;
+  - změna, při které stará vazba zůstane, se nejdřív zastaví: „Stará vazba zůstane ve stromu: nová se nezapíše,
+    zapíše se jen rozhodnutí.“ s **Přesto rozhodnout**;
+  - **Vrátit na otevřenou** dál potvrzuje terminál výzkumu, jen na počítači s výzkumem;
+  - víc hypotéz najednou: [R5.6.4](R5-conflicts.md#R5.6.4); na zařízení stejně ([S5.12](S5-phone.md#S5.12)).
 
+<!-- zdroj 1.42.0: research:5bff8324, 92cd689d src/core/decide.ts device/hypothesis/H (decide | abandon | keep-open; _STAYS → 409 hypothesis.stays, confirm: stays; odpověď wrote/notWritten: merge, siblings, parents, ancestor, other; reopen 403 device.computer-only) · /status features hypothesis.stays, hypothesis.wrote · app:3fdffb63, 59c1a428 src/ui/hypothesis-decide-ui.ts · src/research-hypothesis-card.ts (reopen dál odkazem) · strings.ts research.hypoAcceptRow, hypoLeaveLine, hypoStaysWarn, hypoDecideAnyway, hypoResultDecided, hypoResultChild, hypoResultNotWritten, hypoNotWrittenWhy · dirigent:spec/174 rozhodnutí 5 -->
 <!-- zdroj: research:src/core/links.ts (hypothesis do=decide|abandon|keep-open|reopen, variant; hypotheses do=accept, ids ≤ 50) · assets/lang/cs.json ui.link.asks, ui.link.what.hypothesis.pick/repick, ui.link.hypothesis.why, pick.default, repick.default, isDecided, notInApp, joins, recorded, work, treeSame, ui.hypothesis.tree.now/off/notNow/stays, ui.hypothesis.why.parents/kept/ancestor/merge/siblings, ui.hypothesis.decided.links, ui.link.accept.list/skipped/skip.*/done · src/core/hypolinks.ts writeDecision, undoDecision, workOnLink (rodina vazby po zápisu, sloučení, nová rodina; ne vlastní údaje osob), reopenBlock (tree: vazby zvolené verze ve stromu, které rozhodnutí nezapsalo; work), changeKeeps, pickableInApp (každá vazba každé verze child nebo partners, i verze bez vazby; c769f2eb, spec 074 K1.6) · src/cli/menu-links.ts (treeSame: verze bez vazby a nic z dřívějšího zápisu ve stromu; menu-links.ts:784 recorded) · src/gedcom/export.ts (rozhodnuté a zrušené pickableInApp pro aplikaci s hypothesisPick) · app:strings.ts research.hypoCannotReopenTree · src/commands/analysis.ts hypothesis decide --from-app (rozhodnutí člověka, ne agenta), --reopen, decidedIn app · ui.link.go · src/core/live.ts /status features hypothesis.decide.link, hypotheses.accept.link · src/core/stromapp.ts APP_DECIDES_HYPOTHESES · assets/method/core.md (rozhodnutí člověka je ve stromu hned) · commity 7a8f4b53, 8e27fa5c, 06cca755, d4c6da07 · CHANGELOG.cs.md 1.31.0 „Hypotéza rozhodnutá v aplikaci Strom“ · spec 074 K1.5 -->
 
 <a id="R10.4"></a>

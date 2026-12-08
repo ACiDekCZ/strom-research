@@ -105,6 +105,8 @@ závěr a zdůvodnění: který doklad převážil který.
   - rozpory z úprav, které agent rozhodl dřív, otevře znovu oprava `strom fixes show|run|undo edit-decisions`.
     Rozhodnutí agenta zůstane v poznámce rozporu, údaje se nezmění. Opravu spustí jen člověk v terminálu, v Archivu
     Stromu není. Dokud neproběhne, `strom check` na takové rozpory upozorní.
+- **Od výzkumu 1.42.0 (aplikace 3.37.0):** rozpor mezi prameny rozhodne člověk i v aplikaci: tvrzení nebo vlastní
+  závěr a povinný důvod, zapsané jako z odkazu ([R5.6.6](#R5.6.6)).
 
 <!-- zdroj: research:assets/method/recording.md:76-78 · src/commands/analysis.ts:515-598 conflict resolve (by :561, poznámka „earlier decided“ :572-573, zápis :581) · src/core/conflicts.ts:105-113 againAllowed conflict.decided · src/core/conflicts.ts:27 conflictsToDecide · src/cli/context.ts:577 actor · cs.json ui.link.conflict.by, ui.conflict.earlier.* · 1.26.0: src/commands/analysis.ts:525, :572 conflict.users, :625 conflict leave (commit 1189532f) · src/commands/fixes.ts edit-decisions, strom check agent-decided-edit (commit 740e1893) -->
 
@@ -200,7 +202,13 @@ kde výzkum běží. Aplikace otevře výzkum v terminálu a ten se zeptá na po
     **Převzít hodnotu Archivu Stromu**), **Nechat otevřený**.
 - **Od výzkumu 1.36.0:** při **Spouštění agenta z aplikace Strom: bez potvrzení** začne **Nechat na agentovi** bez
   dotazu ([S4.5.5](S4-research-from-the-app.md#S4.5.5)).
+- **Od aplikace 3.37.0 (výzkum 1.42.0):** rozpor z úpravy se rozhoduje přímo v aplikaci, bez terminálu, když je
+  aplikace s výzkumem spárovaná ([R5.6.2](#R5.6.2)): volba strany, nepovinný **Důvod** a **Odeslat**
+  ([R5.6.3](#R5.6.3)), víc rozporů najednou v **Čeká na vyřízení** ([R5.6.4](#R5.6.4)). Rozpor mezi prameny se
+  rozhoduje v aplikaci tvrzením nebo vlastním závěrem s povinným důvodem ([R5.6.6](#R5.6.6), [R5.6.7](#R5.6.7)).
+  Terminál zůstává, když výzkum neběží, okno s kódem ukázat nemůže, nebo jde o starší výzkum ([R5.6.5](#R5.6.5)).
 
+<!-- zdroj 3.37.0: app:982ba692, e45c6855, 937e2914 src/research-decide.ts decideMode (here | pair | link | device | none) · CHANGELOG.cs.md 3.37.0 · research:c8e74f30, 5bff8324 CHANGELOG.cs.md 1.42.0 „Rozhodování v aplikaci Strom na tomto počítači“ · dirigent:spec/174 -->
 <!-- zdroj: research:src/core/waiting.ts:127 TERMINAL_ONLY, :443-449 · src/cli/menu-waiting.ts:486-513 decideConflictHere · src/cli/menu-links.ts:510-561 decideConflict, pickClaim · src/commands/links.ts:235-246 · src/core/live.ts:2063 decide.link · src/core/stromapp.ts APP_DECIDES_CONFLICTS="3.11.0" · app:v3.21.2 strings.ts research.knows, research.conflicts, research.conflictTag, research.decide, research.leaveToAgent, conflict.*, cardDensity.cardConflict · ui/person-research-ui.ts:139-150, :178-210 · ui/conflict-decide-ui.ts · research-decide.ts:55 canDecideInApp · 1.26.0: research:cs.json ui.wait.conflict.take.*, ui.link.conflict.whyMaybe, ui.link.conflict.inApp (commit 1189532f) · app:src/research-conflict-card.ts conflictCardView (agent u rozporu z úpravy) -->
 
 <a id="R5.6.1"></a>
@@ -220,6 +228,241 @@ Volbu strany nabídne aplikace jen u otevřeného rozporu z úpravy, který má 
   tohoto prohlížeče** a **Úprava z Chrome · Mac** (jméno prohlížeče, který poslal, [S2.2.1](S2-edits-from-the-app.md#S2.2.1))
   s volbou **Ponechat úpravu z …** u každé; menu Výzkum i věty pod volbami mluví o obou úpravách. Poslání, které
   prohlížeč nejmenovalo, je „úprava z dřívějšího poslání“ / „pozdějšího poslání“.
+- **Od aplikace 3.37.0 (výzkum 1.42.0):**
+  - **rodiče dítěte** jdou rozhodnout stranou. Karta ukáže **Rodiče** obou stran (**V aplikaci**, **Ve výzkumu**;
+    chybějící rodič „neznámá matka“ / „neznámý otec“, pár, který výzkum nemá, „nový pár, výzkum ho ještě nemá“).
+    **Ponechat rodiče z aplikace** přesune dítě ve výzkumu k rodičům z aplikace: do jejich rodiny, a když ji výzkum
+    nemá, do nové rodiny páru. Původní rodina se vratně vyřadí, jen když po přesunu nemá druhého rodiče, událost,
+    poznámku ani jiné dítě; citace vazby dítěte jde s ním. **Převzít rodiče z výzkumu** ve výzkumu nic nezapíše
+    a aplikace po načtení verze výzkumu ukáže dítě u jeho rodičů z výzkumu;
+  - **osoba smazaná v jedné kopii** (strany **Upravena** a **Smazána**): **Ponechat osobu ve stromu** nebo **Osobu
+    smazat**. Smazání se v aplikaci ještě potvrzuje; ve výzkumu je vratné a rozhodnutí jde změnit i opačně;
+  - obojí nabízí aplikace jen s výzkumem, který jí tyto rozpory posílá se stranami (funkce `decide.parents`
+    a `decide.person` v `/status` mostu); jinak zůstává **Rozhodnout ve výzkumu**;
+  - rozpor o partnera výzkum nezakládá: partner přidaný nebo odebraný v aplikaci se do výzkumu zapíše přímo a vrátit
+    ho jde jako jiné poslání;
+  - v **Čeká na vyřízení** má rozpor strany slovy výzkumu („Z aplikace: … · Ve výzkumu: …“); osoba, která už ve stromu
+    aplikace není, má jméno a rok narození podle výzkumu („Jan Horák (nar. 1820)“).
 
+<!-- zdroj 3.37.0: app:f90cc1b7, 8b98cb8d src/research-decide.ts DECIDE_FACTS (FAMC s decide.parents, PERSON s decide.person; nikdy FAMS, HUSB, WIFE), canDecideInApp · src/ui/conflict-decide-ui.ts · strings.ts conflict.parentsHead, keepParents, takeParents, parentUnknownMother, parentUnknownFather, newPair, moveInResearch, moveInApp, personHead, sideEdited, sideDeleted, keepPerson, deletePerson, deletePersonAsk · research:92d093d0, 7576afcb src/core/decide.ts (FAMC take user: rodina páru nebo nová, stará vyřazena vratně jen bez druhého rodiče, události, poznámky a dítěte; take research nic nezapíše; PERSON _STROM_EFFECT keep/remove, vratně) · ZADANI_VYZKUM_rozhodnuti-v-aplikaci odpověď V2, V4, V5 -->
+<!-- zdroj 3.37.0 (strany a osoba): research:5d187c35 src/core/conflicts.ts conflictForApp (values, u PERSON name, born, sent) · app:5d40004f src/research-link.ts waitingConflictPerson, values · strings.ts conflict.waitingSides, personBorn -->
 <!-- zdroj: 3.32.0: app:src/conflict-devices.ts conflictDeviceWords, deviceWords, conflictKeepWords · src/ui/conflict-decide-ui.ts:137-147, 224-303 researchConflictDevices · src/ui/conflict-panel-ui.ts:265 · strings.ts conflict.device, conflict.sideFrom, conflict.keepFrom, conflict.keepNoteFrom, conflict.takeNoteFrom · CHANGELOG.cs.md 3.32.0 Práce s výzkumem -->
 <!-- zdroj: research:src/core/conflicts.ts:48-62 BY_SIDE, sidesOf · app:v3.21.2 research-decide.ts:28-66 DECIDE_FACTS, canDecideInApp · ui/research-removed-ui.ts:97-125 · strings.ts conflict.person.* -->
+
+<a id="R5.6.2"></a>
+### R5.6.2 Spárování aplikace s výzkumem
+
+Aby aplikace na počítači s výzkumem rozhodovala rozpory a hypotézy bez terminálu, spáruje se s výzkumem jednou,
+kódem z okna systému. Program, který zná jen adresu mostu, bez spárování nerozhodne nic; ani agent.
+
+- **Hlídá kód:**
+  - spárování začne jen ze stránek aplikace Strom. Výzkum ukáže okno systému **Strom** se šestimístným
+    kódem: „Aplikace Strom na tomto počítači žádá o rozhodování ve výzkumu … Kód: … Kód zadat jen v aplikaci Strom;
+    když o to aplikace nežádala, okno zavřít.“ Kód zná jen výzkum v paměti;
+  - kód platí 10 minut a na 5 pokusů. Najednou čeká jen jedno párování;
+  - spárovaná aplikace je ve výzkumu zapsaná jako zařízení (v `strom phone list` řádek „aplikace Strom zde“). Platí
+    jen pro most na tomto počítači, i když propojení se zařízeními ([S5.1](S5-phone.md#S5.1)) zapnuté není;
+  - rozhodnutí jde jen přes spárování. Obyčejná žádost na most s jeho adresou rozpor ani hypotézu nerozhodne.
+- **Aplikace:**
+  - po připojení výzkumu jednou nabídne „Rozpory a hypotézy jde rozhodovat přímo v aplikaci, když se jednou spáruje
+    s výzkumem.“ s **Spárovat** (ne na zařízení a ne v ukázce). Jinak spáruje karta rozporu nebo hypotézy tlačítkem
+    **Spárovat a odeslat**: „Jednou na tomto počítači: výzkum ukáže v okně s titulkem „Strom“ kód, ten se opíše sem.
+    Volba a důvod se pak odešlou.“;
+  - „Čeká se na výzkum…“, pak pole **Kód z okna „Strom“** („Výzkum ukázal v okně s titulkem „Strom“ kód; ten patří
+    sem:“) a **Zrušit**;
+  - špatný kód: „Kód nesedí. Zbývají 2 pokusy.“; po 10 minutách nebo posledním pokusu „Kód vypršel.“; čeká-li jiné
+    párování: „Výzkum už čeká na kód jiného spárování. Za chvíli to půjde.“; když výzkum okno ukázat nemůže:
+    „Výzkum na tomto počítači nemůže ukázat okno s kódem; rozhoduje se v terminálu.“ s **Rozhodnout ve výzkumu**;
+  - po spárování „Aplikace je spárovaná s výzkumem.“ a volba s důvodem se rovnou odešle.
+- **Stav v panelu výzkumu:** s výzkumem, který stav spárování říká, má panel výzkumu pod stavem řádek
+  **Spárováno s výzkumem** s **Zrušit spárování**, nebo **Nespárováno s výzkumem** se **Spárovat** (bublina: „Po
+  spárování jde rozpory, hypotézy a kontroly webů rozhodovat přímo v aplikaci.“):
+  - **Spárovat** spáruje stejně jako **Spárovat a odeslat**, kódem z okna **Strom**, jen se nic neodešle;
+  - **Zrušit spárování** spárování zruší ve výzkumu i v aplikaci („Aplikace už není spárovaná s výzkumem.“);
+  - aplikace se výzkumu ptá, zda spárování platí, nejvýš jednou za 5 minut. Spárování zrušené v terminálu ukáže jako
+    **Nespárováno s výzkumem**; když výzkum neodpoví, spárování drží;
+  - řádek je jen na počítači: ne na zařízení domácí sítě, v ukázce ani na pásu telefonu.
+- **Odvolání:** v terminálu `strom phone list` spárování ukáže a `strom phone remove dv_…` ho zruší. Aplikace pak při
+  dalším rozhodnutí řekne „Spárování s výzkumem už neplatí, rozhodnutí se neodeslalo.“ a nabídne spárovat znovu.
+  Zvláštní volba výzkumu, která by rozhodování z aplikace zapínala, není: souhlasem je kód opsaný z okna výzkumu.
+  Se spárovanou aplikací jde odpovídat i na ověření webu ([R6.2.2](R6-awaiting-action.md#R6.2.2)).
+- **Hranice:** jen aplikace na počítači, kde výzkum běží. Telefon, tablet a další počítač rozhodují přes propojení
+  se zařízeními ([R5.6.3](#R5.6.3), [S5.12](S5-phone.md#S5.12)).
+- **Ovládání:** aplikace: **Spárovat** v oznámení a v panelu výzkumu, **Spárovat a odeslat** na kartě, **Zrušit
+  spárování** v panelu výzkumu; okno systému **Strom** s kódem. Terminál: `strom phone list`, `strom phone remove dv_…`.
+- **Platí od:** aplikace 3.37.0 s výzkumem 1.42.0
+
+<!-- zdroj: research:c8e74f30, 5bff8324 src/core/live-here.ts (POST device/here jen ze stránek aplikace, jinak 403 app.only; kód jen v paměti; device/here/pair; 10 min, 5 pokusů → 410 pair.expired; 409 pair.asking; 409 pair.no-window) · src/core/device-gateway.ts (kind computer, here: true, jen most na 127.0.0.1, nezávisle na devices.mode) · src/core/live.ts POST /conflict/X → 403 decide.link · assets/lang/cs.json ui.here.window.message, ui.phone.kind.here · help phone remove (dv_…) · app:982ba692, e45c6855 src/research-here.ts · src/ui/conflict-decide-ui.ts researchConflictFootHtml (pairSend, toTerminal při noWindow) · strings.ts conflict.pairOffer, pairOfferAction, pairSend, pairNote, pairAsking, pairCode, pairCodeLabel, pairWrong, pairExpired, pairNoWindow, pairBusy, pairLost, pairCancel, pairedToast · research-here.ts listHereDevices, removeHereDevice (bez UI) · dirigent:spec/174 rozhodnutí 1 -->
+<!-- zdroj panel: research:5d187c35 src/core/live-here.ts device/me (401 device.unpaired), features here.state · app:5d40004f src/ui/here-pair-ui.ts herePairRowShown (ne skončené sezení, telefon, zařízení, ukázka; jen here.state), HERE_STATE_RECHECK_MS 5 min, pairHereFromPanel, unpairHereFromPanel · src/research-here.ts hereState (401 → unpaired, jinak unknown a klíč drží), unpairHere · strings.ts conflict.herePaired, hereUnpaired, hereUnpair, hereUnpairedToast, hereHint, pairOfferAction · app:57de9ad9 pairNote, pairCode, pairCodeLabel „Strom“ · dirigent:spec/175 K4.1, K4.2 -->
+
+<a id="R5.6.3"></a>
+### R5.6.3 Rozhodnutí v aplikaci: volba, Důvod, Odeslat
+
+Rozpor se v aplikaci rozhoduje ve dvou krocích: volba strany, pak **Odeslat**. Zapíše ho výzkum stejně, jako by
+rozhodl člověk v terminálu. Hypotézy stejně ([R10.3.3](R10-people-and-hypotheses.md#R10.3.3)).
+
+- **Karta rozporu:** volby **Ponechat hodnotu z aplikace** a **Převzít hodnotu výzkumu** (u rodičů a u smazané
+  osoby jejich volby, [R5.6.1](#R5.6.1)); pod nimi pole **Důvod (nepovinné)** („např. křestní matrika uvádí jiné
+  rodiče“), nejvýš 200 znaků (počítadlo od 160), a **Odeslat**.
+- **Hlídá kód:**
+  - zápis je rozhodnutí člověka jako `strom conflict resolve`. Důvod zůstane u rozhodnutí ve výzkumu s dovětkem
+    „(rozhodnutí uživatele)“; bez důvodu „vybráno v aplikaci Strom (rozhodnutí uživatele)“;
+  - na zařízení (telefon, tablet, další počítač, [S5.12](S5-phone.md#S5.12)) se rozhoduje stejně. Důvod se zapíše,
+    jak je; bez důvodu „rozhodnuto na zařízení …“ se jménem zařízení;
+  - terminál před vlastním zápisem rozpor přečte znovu; když ho mezitím rozhodla aplikace, řekne to a nic nezapíše.
+- **Po rozhodnutí:**
+  - **Ponechat hodnotu z aplikace** strom v aplikaci nemění;
+  - převzetí, rodiče, osoba a hypotéza: aplikace načte verzi výzkumu a předtím uloží zálohu. Má-li verze výzkumu
+    i jiné změny, zeptá se (**Načíst**);
+  - oznámení s **Ukázat**; Ctrl+Z rozhodnutí nevrací.
+- **Ovládání:** aplikace: **Co ví výzkum** → **Rozpory**, v úpravě osoby **rozpor ›**, karta rozporu v panelu výzkumu;
+  **Odeslat**.
+- **Platí od:** aplikace 3.37.0 s výzkumem 1.42.0
+
+<!-- zdroj: app:937e2914, 8b98cb8d, f90cc1b7 src/ui/conflict-decide-ui.ts (volba + Odeslat, důvod, výsledek, load verze) · src/ui/decide-reason.ts (NOTE_MAX 200, počítadlo od 160) · src/research-conflict-card.ts · strings.ts conflict.keepLink, takeLink, send, reasonLabel, reasonHint, show · research:92d093d0 src/core/decide.ts (conflict resolve --take --from-app --reasoning; DECIDE_TEXT_MAX 500; každá položka vlastní commit) · assets/lang/cs.json ui.link.conflict.by („{why} (rozhodnutí uživatele)“), why „vybráno v aplikaci Strom“, device.decided · terminál čte znovu před zápisem (odpověď V3) · dirigent:spec/174 rozhodnutí 2 -->
+
+<a id="R5.6.4"></a>
+### R5.6.4 Víc rozporů nebo hypotéz najednou
+
+V **Čeká na vyřízení** jde vybrat víc rozporů nebo víc hypotéz a rozhodnout je jednou volbou.
+
+- **Aplikace:**
+  - zaškrtávátko u každého rozporu a hypotézy, **Vybrat vše v Rozporech** / **Vybrat vše v Hypotézách**, „Vybráno 3“,
+    **Zrušit výběr**. Výběr jde jen v jedné skupině („Výběr jde jen v jedné skupině: …“), nejvýš 50 („Vybrat lze
+    nejvýš 50“);
+  - **Rozhodnutí pro vybrané:** u rozporů **Ponechat z aplikace** nebo **Převzít z výzkumu**, u hypotéz **Přijmout
+    návrhy agenta** nebo **Nechat otevřené**; hypotézy bez návrhu se vynechají („2 z 5 nemají návrh, vynechají
+    se.“). Jeden nepovinný **Důvod** pro všechny, pak **Rozhodnout**;
+  - když volba smaže osobu, aplikace se zeptá ještě jednou („Rozhodnout 3 rozpory?“) a řekne, co se stane (třeba
+    „2 děti se přesunou do jiné rodiny, 1 osoba se smaže (Josef Horák)“ a „Předtím se uloží záloha.“): **Smazat
+    a rozhodnout** nebo **Zpět**;
+  - průběh „Zapisuje se do výzkumu…“; u každé položky **Rozhodnuto**, „Už rozhodnuto (…)“ nebo „Nepodařilo se –“ se
+    **Zkusit znovu**; souhrn „Rozhodnuto 5 z 6 · 1 už rozhodnuto jinde“ a oznámení „Rozpory rozhodnuty: 5 z 6.“
+- **Hlídá kód:** výzkum vezme najednou nejvýš 50 položek a každou zapíše zvlášť, jako jednotlivé rozhodnutí. Položku,
+  která smaže osobu, zapíše jen s potvrzením smazání; jinak ji odmítne a ostatní zapíše.
+- **Hranice:**
+  - nespárovaná aplikace se před prvním hromadným rozhodnutím spáruje ([R5.6.2](#R5.6.2));
+  - rozpory jsou v **Čeká na vyřízení** (čip **Rozhodnutí**) jen s výzkumem, který je aplikaci posílá; hypotézy jako
+    dosud ([S3.5.2](S3-what-the-research-knows.md#S3.5.2));
+  - na zařízení odejde výběr jednou žádostí, když to propojení se zařízeními umí, jinak po jedné položce;
+  - rozpor mezi prameny do výběru nepatří: v **Čeká na vyřízení** má místo zaškrtávátka „po jednom“ a výzkum ho
+    hromadně nezapíše ([R5.6.7](#R5.6.7)).
+- **Ovládání:** aplikace: **Přehled výzkumu** → **Čeká na vyřízení**, zaškrtávátka a lišta výběru dole ve skupině.
+- **Platí od:** aplikace 3.37.0 s výzkumem 1.42.0
+
+<!-- zdroj: app:6f4029cf, f730e1d5 src/ui/decide-bulk-ui.ts decideBatch (výběr jedné skupiny, ≤ 50, potvrzení jen když volba maže osobu, pair dialog, výsledek po položkách) · src/research-waiting.ts waitingSection (conflict → decide) · strings.ts conflict.decideSelectAll, decideSelected, decideClear, decideOneGroup, decideMax, decideKeep, decideTake, decideAcceptAll, decideLeaveAll, decideChoiceLabel, decideSkip, decideRun, decideWriting, decideItemDone, decideItemAlready, decideItemFailed, decideResult, decideBatchToast, decideConfirmTitle, decideConfirmDelete, decideConfirmBack, bulkChildrenTake, bulkRemoved, bulkBackup · research:11208e18 src/core/decide.ts device/decide (DECIDE_BULK_MAX 50, 400 decide.too-many; 409 conflict.removes bez confirm: remove) · src/core/live.ts /status.waiting conflictsApp · dirigent:spec/174 rozhodnutí 3, 4 -->
+
+<a id="R5.6.5"></a>
+### R5.6.5 Když rozhodnutí v aplikaci nejde
+
+Co výzkum nepřijme, řekne aplikace u rozporu i s důvodem; nic se nezapíše.
+
+- **Odmítnutí výzkumem:**
+  - rozhodnuto mezitím jinde: „Ve výzkumu už rozhodnuto: …“ a v závorce kdo a kdy („v terminálu“, „v aplikaci“,
+    „na zařízení …“, „agentem“);
+  - rozpor mezi prameny se stranou nerozhoduje: v aplikaci tvrzením nebo vlastním závěrem ([R5.6.6](#R5.6.6)), se
+    starším výzkumem v terminálu;
+  - rodiče: „Nejde: rodiče dítěte se ve výzkumu mezitím změnili.“, „Nejde: dítě by bylo samo sobě předkem.“, „Nejde:
+    jeden z rodičů ve výzkumu už není.“;
+  - výzkum právě zapisuje, nebo strom ve výzkumu drží jiné sezení: „Výzkum právě zapisuje. Za chvíli to půjde.“
+    a **Zkusit znovu**.
+- **Výzkum neběží nebo je jinde:**
+  - výzkum na tomto počítači neběží: „Výzkum teď neběží; rozhoduje se v terminálu.“;
+  - prohlížeč na jiném počítači a zařízení, které rozhodovat nemůže: „Rozhoduje se na počítači s výzkumem nebo na
+    spárovaném zařízení.“;
+  - starší výzkum: volba otevře terminál výzkumu jako dosud ([R5.6](#R5.6)).
+- **Důvod:** když mezitím rozhodl někdo jinde, aplikace zadaný důvod neztratí: „Zadaný důvod se neodeslal: „…““
+  se **Zkopírovat důvod**.
+- **Platí od:** aplikace 3.37.0 s výzkumem 1.42.0
+
+<!-- zdroj: app:f90cc1b7, 5a2ae6d0, 5c6f9c5e src/research-decide.ts (refused: unpaired, busy 409/503, locked 423, conflict.no-edit, conflict.refused reasonCode) · src/research-conflict-card.ts (busy a locked → decideBusy, retry) · src/ui/conflict-decide-ui.ts · strings.ts conflict.decidedElsewhereBy, decidedBy, notPossible, refused.parents.moved, family.own-ancestor, parents.person-gone, decideBusy, decideDown, decideAway, reasonNotSent, copyReason · research:src/core/decide.ts (404 record.none; 409 conflict.decided s decided {by, device, at}; 422 conflict.no-edit; 422 conflict.refused; 423; 503 research.busy) · assets/lang/cs.json ui.decide.refused.decided -->
+
+<a id="R5.6.6"></a>
+### R5.6.6 Rozpor mezi prameny v aplikaci: tvrzení, Jiný závěr, Důvod
+
+Rozpor mezi prameny jde v aplikaci rozhodnout bez terminálu: vybrat tvrzení, které platí, nebo napsat vlastní
+závěr, a vždy připsat důvod. Rozhodnutí rozporu mezi prameny údaj osoby nemění; výzkum zapíše závěr a důvod.
+
+- **Kde:**
+  - **Co ví výzkum** → **Rozpory**: první rozpor, který jde rozhodnout, je otevřený jako karta s volbami. Ostatní
+    mají tabulku tvrzení s větou „Prameny se tu neshodnou. Vybrat, které tvrzení platí, nebo napsat vlastní závěr.“
+    a tlačítkem **Rozhodnout**, které kartu otevře na místě;
+  - značka **≠** na kartičce osoby a **Čeká na vyřízení** otevřou **Co ví výzkum** u karty toho rozporu;
+  - stránka osoby: u rozporu tlačítko **Rozhodnout** místo **Otevřít ve výzkumu**; otevře **Co ví výzkum** u karty
+    rozporu;
+  - **Nechat na agentovi** zůstává vedle (v Archivu Stromu ne).
+- **Karta:**
+  - každé tvrzení je jedna volba, v pořadí výzkumu: text tvrzení a pod ním pramen. Pramen se otevře v aplikaci;
+    tvrzení bez pramene má „bez pramene“, tvrzení s pramenem odvolaným ve výzkumu „pramen odvolán“ a větu „Pramen
+    tohoto tvrzení byl ve výzkumu odvolán.“, pramen, který soubor nemá, jen své číslo (S…). Dlouhé tvrzení je
+    zkrácené na 4 řádky s **Celé znění** / **Méně**;
+  - poslední volba **Jiný závěr** s polem pro vlastní slova („např. asi 1812–1813; přesné datum nedoloženo“);
+  - žádná volba není předem vybraná. Pod volbami věta „Rozhodnutí uzavře rozpor; údaj osoby zůstane, jak je.“;
+  - pole **Důvod** je povinné („např. věk při sňatku bývá přesnější než věk při úmrtí“). Vlastní závěr i důvod mají
+    nejvýš 200 znaků, počítadlo od 160;
+  - **Odeslat** jde po výběru volby. Chybí-li důvod, pod polem stojí „Doplnit důvod.“, chybí-li vlastní závěr,
+    „Doplnit závěr.“; nic se neodešle. **Zrušit** zahodí volbu i napsaný text;
+  - nespárovaná aplikace má místo **Odeslat** tlačítko **Spárovat a odeslat** ([R5.6.2](#R5.6.2)).
+- **Hlídá kód:**
+  - kartu aplikace nabídne jen u otevřeného rozporu mezi prameny (ne z úpravy, ne návrh agenta) osoby výzkumu, který
+    má 2 až 20 tvrzení, a jen s výzkumem, který to umí (funkce `decide.claims` a `decide.here` v `/status` mostu);
+  - aplikace pošle pořadí tvrzení a jeho text, jak ho ukázala; závěr složí výzkum stejně jako terminál: text
+    tvrzení a číslo pramene v závorce („1813 (S…)“), bez pramene jen text. Vlastní závěr se zapíše, jak je;
+  - zápis je rozhodnutí člověka jako `strom conflict resolve X… --resolution "…" --reasoning "…"` z odkazu
+    aplikace: důvod s dovětkem „(rozhodnutí uživatele)“, zapsané místo rozhodnutí (aplikace, zařízení se jménem).
+    Údaj osoby se nemění ani ve výzkumu, ani v aplikaci. Agent takové rozhodnutí přepíše jen podle
+    [R5.4](#R5.4);
+  - bez důvodu výzkum nezapíše nic a žádný výchozí důvod nedoplní. Stranu u rozporu mezi prameny ani tvrzení
+    u rozporu z úpravy výzkum nepřijme;
+  - rozpor mezi prameny se rozhoduje po jednom, nikdy hromadně ([R5.6.4](#R5.6.4)).
+- **Ovládání:** aplikace: **Co ví výzkum** → **Rozpory** → **Rozhodnout**, volba, **Důvod**, **Odeslat**; stránka osoby
+  **Rozhodnout**. Terminál: `strom conflict resolve X… --resolution "…" --reasoning "…"`.
+- **Platí od:** aplikace 3.37.0 s výzkumem 1.42.0
+
+<!-- zdroj 3.37.0: app:b6c4739d src/research-decide.ts canDecideClaimsInApp (open, ne conflictFromEdit, ne kind, researchConflictRef, researchPersonRef, 2 ≤ values ≤ CLAIMS_MAX 20, DECIDE_CLAIMS_FEATURE decide.claims + DECIDE_HERE_FEATURE), DEVICE_CONFLICT_CLAIMS_ACTION conflict.claims · src/ui/conflict-claims-ui.ts researchClaimsDialogOpening (první rozhodnutelný nebo vyžádaný), researchClaimsFoldedHtml (claimsLead, claimsOpen, Nechat na agentovi bez archivu), researchClaimSourceHtml (prs-src, retracted, missingSourceIds, claimNoSource), researchClaimsCardHtml (claimRetractedNote, claimOther, claimsKeep), researchClaimsMeasure (claimMore/claimLess, 4 řádky), researchClaimsReady (claimOtherNeeded, reasonNeeded), researchClaimsBody ({claim, claims, was, reasoning} | {resolution, reasoning, claims}) · src/ui/conflict-decide-ui.ts researchConflictFootHtml (claims: required, Zrušit prs-cancel, pairSend) · src/ui/decide-reason.ts (NOTE_MAX 200, REASON_COUNT_FROM 160, required) · src/person-page.ts researchItems (research:claims, decideClaims) · src/ui/person-page-ui.ts research:claims · strings.ts conflict.claims*, claimOther*, reasonRequiredLabel, reasonNeeded, personPage.decideClaims · research:47e319a6 src/core/decide.ts claimAsk (claimResolution jako pickClaim, --from-app, ui.link.conflict.by; conflict.needs-reasoning, conflict.by-side, conflict.no-edit; decide.one-by-one), src/commands/analysis.ts conflict resolve (decidedIn app, decidedVia) · docs/ZADANI_VYZKUM_rozpor-pramenu.md Odpověď výzkumu V1–V8 · dirigent:spec/177 K1.1–K1.3, K1.7, rozhodnutí 7. 12. 1–4, N2, N3; ZADANI_DEV_rozpor-pramenu D3 (věta o údaji osoby) -->
+
+<a id="R5.6.7"></a>
+### R5.6.7 Rozpor mezi prameny po rozhodnutí a když se nepovede
+
+Po odeslání karta řekne, co platí a proč. Když výzkum rozhodnutí nepřijme, nic se nezapíše a volba i text zůstanou
+v kartě.
+
+- **Po rozhodnutí:**
+  - karta má štítek **Rozhodnuto**, řádek **Platí** s textem tvrzení a názvem pramene (u vlastního závěru jen jeho
+    slova), pod ním „Rozhodnuto 8. 12. 2026 v aplikaci · …“ s důvodem a „Údaj osoby zůstal, jak byl: …“;
+  - oznámení se neukazuje. Rozpor přestane být otevřený a značka **≠** se přepočítá hned. Aplikace převezme verzi
+    výzkumu bez hlášení novější verze, protože se ve stromu nic nemění. Ctrl+Z rozhodnutí nevrací;
+  - po chvíli se karta sbalí do řádku rozhodnutého rozporu. Ten pod závěrem ukáže den, kde se rozhodlo, a důvod
+    („8. 12. 2026 v aplikaci · …“; dále „v terminálu“, „na zařízení …“, „agentem“). Platí to pro každý rozhodnutý
+    rozpor, o kterém výzkum důvod pošle.
+- **Když se nepovede:**
+  - rozhodnuto mezitím jinde (terminál, agent, jiné okno, zařízení): „Ve výzkumu už rozhodnuto: … (kdo, kdy).“,
+    řádek **Platí** se závěrem výzkumu a „Zadaný důvod se neodeslal: „…““ se **Zkopírovat důvod**. Napsaný vlastní
+    závěr se nekopíruje;
+  - tvrzení se ve výzkumu mezitím změnila (jiný počet nebo jiný text vybraného): karta ukáže tvrzení, jak jsou teď,
+    a „Tvrzení se ve výzkumu mezitím změnila; volba se zrušila, důvod zůstal.“;
+  - rozpor ve výzkumu už není: „Rozpor už ve výzkumu není.“;
+  - výzkum právě zapisuje: „Výzkum právě zapisuje. Za chvíli to půjde.“ a **Zkusit znovu**; odmítnutí s důvodem:
+    „Nejde: …“.
+- **Kde rozhodnout nejde:**
+  - výzkum na tomto počítači neběží: tabulka tvrzení, „Výzkum teď neběží; rozhoduje se v terminálu.“,
+    **Rozhodnout ve výzkumu** a **Nechat na agentovi**;
+  - prohlížeč na jiném počítači nebo zařízení, které rozhodovat nemůže: „Rozhoduje se na počítači s výzkumem nebo na
+    spárovaném zařízení.“, bez voleb;
+  - starší výzkum: jako dosud „Tady se rozcházejí prameny; rozhoduje se ve výzkumu.“ s **Rozhodnout ve výzkumu**
+    ([R5.6](#R5.6)).
+- **Čeká na vyřízení:** rozpor mezi prameny tam je jen tam, kde ho má i terminál: v Archivu Stromu a ve výzkumu,
+  který čeká na svého agenta. Ve výzkumu s agentem ne; na kartě a stránce osoby se rozhoduje vždy. Řádek nese osobu
+  a tvrzení oddělená „ · “, místo zaškrtávátka „po jednom“; klik otevře kartu rozporu.
+- **Zařízení:** telefon, tablet a další počítač rozhodují stejnou kartou, když to brána výzkumu dovolí; záznam nese
+  jméno zařízení ([S5.12](S5-phone.md#S5.12)).
+- **Soubor Strom:** pod rozhodnutím (`2 DECI`) každého rozhodnutého rozporu výzkum pošle aplikaci důvod slovy člověka
+  nebo agenta, bez „(rozhodnutí uživatele)“ (`3 _STROM_WHY`), kdo rozhodl (`3 _BY` `terminal`, `app`, `device`,
+  `agent`; v Archivu Stromu `agent` nikdy), jméno zařízení (`3 _STROM_DEVICE`) a den rozhodnutí podle kalendáře
+  počítače (`3 _AT`). Jen aplikaci, která rozpor mezi prameny umí rozhodnout. Chráněné výstupy aplikace tyto texty
+  chrání ([S11.2](S11-protecting-living-people.md#S11.2)); chráněný soubor výzkumu rozpory nenese vůbec.
+- **Terminál:** `strom conflict show X…` ukáže závěr („rozhodnutí“) a důvod („proč“) i s „(rozhodnutí uživatele)“;
+  kde se rozhodlo, říká jen výpis `--json` (`decidedIn`, u zařízení `decidedVia`).
+- **Platí od:** aplikace 3.37.0 s výzkumem 1.42.0
+
+<!-- zdroj 3.37.0: app:b6c4739d src/ui/conflict-claims-ui.ts researchClaimsAnswered (claimed, claimsElsewhere, gone, conflict.changed → changed, needs-reasoning, unpaired → pairLost, claimsError busy/locked/refused), researchClaimsCardHtml (decidedTag, valid, claimsDecidedLine + claimsInApp, claimsFactKept/Plain, decidedElsewhereBy, reasonNotSent, copyReason, claimsChanged, claimsGone), researchClaimsFoldLater (DECIDED_CARD_MS), researchConflictKeptLoad · src/ui/person-research-ui.ts researchConflictWhyHtml (claimsWhy, decidedBy terminal/app/device/agent, jen s why) · researchClaimsFoldedHtml (decideDown, decideAway) · src/ui/research-overview-ui.ts (waitingClaims, claimsCount) · src/ui/decide-bulk-ui.ts (prs-nobox, claimsOneByOne) · a4e46310 src/gift-research-trace.ts protectResearchRefs (rozpory) · research:47e319a6, 8fa00a01 src/core/decide.ts (409 conflict.decided, conflict.changed s claimsNow, 404 record.none, 400 decide.one-by-one), src/core/waiting.ts archiveWaiting (conflictsApp, claimsApp), src/gedcom/export.ts DECI › _STROM_WHY (reasonWords), _BY, _STROM_DEVICE, _AT localDayOf (opts.decideClaims), src/core/stromapp.ts APP_DECIDES_CLAIMS · src/commands/analysis.ts conflict show (ui.conflict.resolution, ui.conflict.reasoning, data.conflict) · dirigent:spec/177 K1.4–K1.6, N1, N4 -->

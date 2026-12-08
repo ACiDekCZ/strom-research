@@ -35,7 +35,15 @@ Seznam se pokaždé spočítá z výzkumu, nic se do něj nezapisuje.
 - Stránka pro telefon jen čte: bez položek jen pro terminál, s vyprávěním, napřed 20 položek, nejvýš 200 najednou.
   Píše **Rozhodnout jde na počítači v Přehledu výzkumu.**
 - **Platí od:** výzkum 1.21.0. Stránka pro telefon od 1.18.0, zapamatovaný počet v menu od 1.22.0.
+- **Od výzkumu 1.42.0 (aplikace 3.37.0):** rozpory z úprav dostane i aplikace Strom, která je umí rozhodnout
+  (spárovaná s výzkumem, [R5.6.4](R5-conflicts.md#R5.6.4)); v terminálu jsou pak pod **I v aplikaci Strom**. Výzkum je
+  posílá jen té verzi aplikace, kterou zná. V Archivu Stromu a ve výzkumu, který čeká na agenta, dostane aplikace,
+  která to umí, i rozpory mezi prameny; rozhodují se po jednom ([R5.6.7](R5-conflicts.md#R5.6.7)).
+- **Od výzkumu 1.42.0:** odložené soubory knihy ([R9.5.1](R9-archives.md#R9.5.1)) se do čísla **jen tady v terminálu**
+  nepočítají; aplikace Strom je vyřizuje u knihy.
 
+<!-- zdroj 1.42.0 (odložené soubory): research:5d187c35 src/core/waiting.ts TERMINAL_ONLY bez aside, waitingFor aside bez terminalOnly (aplikace: /status books.aside) · dirigent:spec/175 K3.1 -->
+<!-- zdroj 1.42.0: research:c8e74f30, 11208e18 src/core/live.ts conflictsApp (rozpory v /status.waiting jen aplikaci, kterou zná: stromapp.ts APP_DECIDES_HERE) · src/core/waiting.ts:757 · app:6f4029cf src/research-waiting.ts waitingSection (conflict → decide) -->
 <!-- zdroj: research:src/core/waiting.ts:127 TERMINAL_ONLY, :139 waitingSplit, :149 waitingLine · src/cli/menu-waiting.ts:215-232 · src/core/waitkept.ts · src/core/phone-watch.ts WAITING_SHOWN, WAITING_ASKED · assets/lang/cs.json ui.waiting.split*, ui.wait.only.head, ui.phone.page.waiting.where -->
 
 <a id="R6.2"></a>
@@ -107,6 +115,23 @@ vidět**, **Jen prohlížet** nebo **Nejde to**, s nepovinnou poznámkou.
 - **Ovládání:** terminál: `strom task wait T… --check <adresa> --on "<co>"`; v **Co čeká** **Co tam je?**,
   `strom task wake T… --check=works|view|no`.
 - **Platí od:** výzkum 1.14.0
+- **Od výzkumu 1.42.0 (aplikace 3.37.0):** odpověď jde dát i v aplikaci Strom spárované s výzkumem
+  ([R5.6.2](R5-conflicts.md#R5.6.2)), na počítači i na zařízení domácí sítě ([S5.12](S5-phone.md#S5.12)), bez
+  terminálu:
+  - v položce **Co tam je?** tři volby výzkumu, pole **Poznámka pro výzkum (nepovinná)** a **Odeslat odpověď**;
+    nespárovaná aplikace má **Spárovat a odeslat** a nejdřív se spáruje kódem z okna **Strom**. Odkaz na ověřovanou
+    stránku zůstává;
+  - výzkum odpověď zapíše jako `strom task wake T… --check=… --answer "…"` v terminálu člověka: odpověď je u úkolu
+    s tím, že přišla z aplikace Strom (ze zařízení i s jeho jménem), a úkol se vrátí do fronty („Kontrola uložena,
+    úkol je zpět ve frontě.“);
+  - položka, která se mezitím změnila jinde, se nezapíše: „T… se mezitím změnil jinde. Nic se nezapsalo.“ Úkol, který
+    už nečeká: „T… teď na žádnou odpověď nečeká. Nic se nezapsalo.“;
+  - **Hlídá kód:** odpověď jde jen přes spárování. Žádost na most jen s jeho adresou (může ji mít i agent) výzkum
+    odmítne: „T… se vyřizuje v terminálu přes svůj odkaz, nebo v aplikaci Strom spárované na tomto počítači. Nic se
+    nezapsalo.“;
+  - se starším výzkumem má položka dál odkaz do terminálu.
+
+<!-- zdroj 1.42.0: research:5d187c35 src/core/checkapp.ts checkAsk (check works|view|no, text ≤ ANSWER_MAX, expect; 404 waiting.none, 409 waiting.changed, 409 waiting.no-check → argv task wake --check --answer --expect), src/core/live-here.ts device/check/<T>, src/core/device-gateway.ts (akce check, device.actions waiting.check), src/core/live.ts POST /waiting/T {do:check} → 403 check.link, features waiting.check · assets/lang/cs.json ui.check.refused.* · app:5d40004f src/ui/waiting-answer-form.ts (check: checkPick, checkNoteLabel, answerSend), src/ui/waiting-task-ui.ts waitingAnswerTexts (pairSend bez spárování), src/research-link.ts waiting-check (DEVICE_ALLOWS waiting.check) · strings.ts live.waitingTask.check*, conflict.pairSend · dirigent:spec/175 K1.1–K1.4 -->
 
 <!-- zdroj: research:src/commands/tasks.ts:439-470 checkUrl (task.check-search) · src/core/model.ts:510 CHECK_ANSWERS · src/core/waiting.ts:51-65 SECTION · src/cli/menu-waiting.ts:637 checkSite -->
 
@@ -215,6 +240,8 @@ z aplikace, čtení snímků a návrh znění přepisu (skupina **K rozhodnutí 
 - **Platí od:** výzkum 1.28.0
 - **Od výzkumu 1.29.0:** i otevřené hypotézy bez návrhu (**Rozhodnout**, **Nechat otevřenou**), **Změnit
   rozhodnutí** a volba **Kdo rozhoduje hypotézy**.
+- **Od výzkumu 1.42.0 (aplikace 3.37.0):** spárovaná aplikace rozhodne hypotézu bez terminálu, s nepovinným důvodem,
+  i víc najednou ([R10.3.3](R10-people-and-hypotheses.md#R10.3.3), [R5.6.4](R5-conflicts.md#R5.6.4)).
 
 <!-- zdroj: research:src/core/waiting.ts (kind hypothesis, section decide, DECIDE_RANK 0, open: priority -1 a hypothesesOpen jen při person, leftOpen, TERMINAL_ONLY hypotheses, actsAsArchive) · src/cli/menu-waiting.ts decideHypothesis (proposed / open / decided) · src/cli/menu-research.ts:532 · assets/lang/cs.json wait.group.hypotheses, ui.wait.hypothesis.proposed/accept/other/keep/decide/keepOpen/change/byAgent · CHANGELOG.cs.md 1.29.0 · src/cli/wizard.ts 5c (doporučení) · app:src/ui/person-research-ui.ts HYPOTHESES_OFFER_MIN -->
 
@@ -310,7 +337,14 @@ souhlasy bere jen terminál; tlačítka, která je potřebují, otevřou termin�
 - **Od výzkumu 1.38.0 (aplikace 3.33.0):** **Odesláno** se zeptá na den odeslání a u odeslané položky jde den
   opravit: v aplikaci **Změnit datum odeslání**, v terminálu **Opravit datum odeslání** ([R6.7](#R6.7)). V aplikaci
   jde seznam zúžit na jednu linii nebo jednu osobu ([S4.4](S4-research-from-the-app.md#S4.4)).
+- **Od výzkumu 1.42.0 (aplikace 3.37.0):** rozpory z úprav a hypotézy rozhodne aplikace spárovaná s výzkumem sama,
+  bez terminálu, jednotlivě i víc najednou ([R5.6.2](R5-conflicts.md#R5.6.2)–[R5.6.4](R5-conflicts.md#R5.6.4)).
+  Vrátit hypotézu na otevřenou jde dál jen v terminálu.
+- **Od výzkumu 1.42.0 (aplikace 3.37.0):** spárovaná aplikace odpoví i na ověření webu ([R6.2.2](#R6.2.2)). Návrh
+  znění přepisu otevře z řádku tlačítko **Rozhodnout u zdroje**: prohlížeč pramene s návrhem v aplikaci
+  ([R3.4.1](R3-verification-and-citation.md#R3.4.1)), ne terminál.
 
+<!-- zdroj 1.42.0 (ověření webu, přepis): app:5d40004f src/ui/waiting-task-ui.ts waitingProposalButton (proposal.source → showSourceViewer), src/research-link.ts waitingProposalSource · strings.ts live.waitingTask.proposalOpen · research:5d187c35 · dirigent:spec/175 K1, K2.1 -->
 <!-- zdroj: research:src/core/live.ts:60-80 (POST /waiting, /group, PUT /media X-Strom-Task, POST /places/answer, /conflict 403), :2761 · src/core/waiting.ts:78-88 actionsOf · app:src/ui/research-overview-ui.ts · strings.ts:9972, :10078, :11953 · 1.38.0: research:fdfc1f26 src/core/live.ts POST /waiting {"do":"sent","at"}, /group (waiting.sentDay), src/cli/menu-waiting.ts ui.wait.a.redate · 1bc0d87c src/core/waiting.ts personsOf (waiting.persons) · app:6112d1eb src/research-waiting-write.ts waitingWrites (sentDay) · e4360924 src/research-waiting.ts WaitingScope, scopedWaiting -->
 
 <a id="R6.6"></a>
@@ -344,6 +378,9 @@ v systémovém okně, nebo příkaz odmítne.
 - **Od výzkumu 1.38.0:** jen člověk také odpoví, zda odeslání z aplikace přišlo z rodokmenu (`strom sync as-import`,
   [S6.10.2](S6-tree-from-another-program.md#S6.10.2)), a vyžádá vyprávění o domě (`strom house story`,
   [S10.14.1](S10-houses.md#S10.14.1)).
+- **Od výzkumu 1.42.0:** odpověď na ověření webu dá člověk i v aplikaci Strom spárované s výzkumem
+  ([R6.2.2](#R6.2.2)); spárování potvrdil kódem z okna výzkumu. Agent ji přes most nedá: žádost jen s adresou mostu
+  výzkum odmítne.
 
 <!-- zdroj: research:src/commands/tasks.ts:897-970 (requireHuman :941, task.check-person :932) · src/commands/archives.ts:586-645 · src/commands/calibrate.ts:320 · src/commands/placeid.ts:343 person · assets/method/waiting.md, narrate.md:26-31 · src/cli/menu-waiting.ts:45 ANSWER_MAX · 1.26.0: userOnly u story approve/discard, offline answer, conflict leave, sync undo/discard (commity 4683a22d, 1189532f, 942c56f9), fixes.ts edit-decisions/woken-waits (person at the terminal) · 1.28.0: analysis.ts hypothesis decide (person), batch.ts def.person (commit 9b12256a) · 1.29.0: setup.ts syncDecisions hypotheses.decide (requireHuman), config.ts hypothesesDecide výchozí agent; strom help source reading („The person's alone … an agent never decides it“), strom help source proposal („Only the person decides it“) · 1.35.0: research:fb94435f src/commands/sync.ts sync note (person, agentMay s odpovědí), src/core/shorternote.ts decideShorterNote (shorter.person) · 1.38.0: research:src/cli/help.ts HUMAN_COMMANDS „sync as-import“, src/commands/sync.ts sync as-import person („never an agent“), src/commands/house.ts house story person, src/cli/main.ts:310 requireHuman -->
 
@@ -761,7 +798,7 @@ nechat.
     člověk nechal. Zapíše se, kdo a kde to dal (terminál nebo aplikace). `--unkeep` (operace `task.audit-unkeep`) to
     vezme zpět.
 - **Historie úkolu:** `strom task show T…` ukáže řádek „audit  kept as it is …“ nebo „fixed by the audit … (T…
-  split off) — undone by strom task audit T… --unfix“.
+  split off) — undone by strom task audit T… --unfix“. Od výzkumu 1.42.0 je čas opravy místním časem počítače.
 - **Aplikace:** most dává u čekající položky nález (`audit`: druhy, oprava, razítko), náhled opravy
   (`GET <token>/waiting/<T…>/fix`) a zápis (`POST <token>/waiting/<T…>` s `do: fix|unfix|keep|unkeep`
   a `expect`), funkce `tasks.audit`. Platí i v Archivu Stromu
@@ -770,6 +807,7 @@ nechat.
   `--dry-run`. Aplikace: **Opravit**, **Vrátit** v oznámení, **Nechat, jak je**.
 - **Platí od:** výzkum 1.35.0
 
+<!-- zdroj: research:9c8ed4ae src/commands/tasks.ts task show localAt (fixed by the audit místním časem) -->
 <!-- zdroj: research:61c95c53, 15312d00, 6775c199 src/core/taskaudit.ts fixOf (wait-images / wait-book, split, left book-unknown, jen neznámé → nic), applyAuditFix (atomicky, expect → audit.changed, bez změn audit.none, before, rozdělení textu, splitFrom, op task.audit-fix), takeWaiting, sealAuditFix, undoAuditFix (audit.changed, dropped + retracted, original přesně, snímky zůstanou, op task.audit-unfix), keepAudit (auditKept at, by, givenIn, kinds, wait; podmnožina druhů; op task.audit-keep / task.audit-unkeep) · src/commands/tasks.ts task audit (--fix, --unfix, --keep, --unkeep, --expect jen s fix/keep, audit.person-only, STROM_FOR_APP → by app), task show řádky audit · strom help task audit · app:docs/ZADANI_VYZKUM_kontrola-ukolu.md „Odpověď výzkumu (U2)“ (most, kódy 409/404/503/423/507, i v archivu) · dirigent:spec/109 K1.5 -->
 
 <a id="R6.9.2"></a>

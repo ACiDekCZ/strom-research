@@ -5,6 +5,66 @@
 Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia instalacji są na
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases) (po angielsku).
 
+## 1.42.0
+
+*8.12.2026 · współpracuje z aplikacją Strom 3.37.0.*
+
+- **Domy z aplikacji Strom:** `strom intake` drzewa z aplikacji Strom (GEDCOM lub JSON) przejmuje domy przypisane tam
+  osobom jako dane od osoby; `strom sync` je zachowuje i oddaje – także z domami połączonymi w jeden i rozróżnionymi,
+  punktem osoby na mapie i ukrytym położeniem. Przenumerowanie na dom rozróżniony nie jest ponownie proponowane. Nowe
+  dane domu aplikacja Strom dostaje od wersji 3.37.0; starsza dostaje domy jak dotąd.
+  Przy dwóch oknach aplikacji `strom sync` porównuje, co aplikacja mówi o domu, z kopią, którą otrzymała: okno, które w domu
+  nic nie zmieniło, nigdy nie cofa tego, co osoba zmieniła w innym. `strom house show` mówi, kto nazwał dom (osoba,
+  import), jakie domy są z nim połączone, a jakie od niego rozróżnione.
+- **Historia według planu osoby:** `strom history plan` dodaje do kolejki historię regionu, jego nieprzejrzane lata lub
+  miejsca – także na jej początek albo do ponownego szukania; z `experiments.historyMode planned` szuka się tylko
+  zaplanowanego. Zadanie odrzucone przez osobę nigdy samo nie powstaje ponownie; aplikacja Strom też je planuje
+  i odrzuca, a przy regionie i miejscu widzi jego zadania, odrzucone zadania i drzewa, w których występuje.
+- **Wiele wydarzeń naraz:** `strom history delete`, `restore`, `hide` i `show` przyjmują kilka wydarzeń, cały region lub
+  miejsce (`--region`, `--place`, `restore --all`), także z aplikacji Strom; historia miejsca z aplikacji jest od razu
+  planowana, a historię wszystkich miejsc po kolei można tam włączyć dla jednego badania. Cały region lub miejsce jest
+  usuwane dopiero po pytaniu; bez terminala, w którym można zapytać, tylko z `--yes`.
+- **Dokumenty w iCloud na Macu:** badanie w Dokumentach przechowywanych przez iCloud, których pliki są tylko online, nie
+  każe już strom czekać bez słowa: wolny git jest zgłaszany po kilku sekundach, a git, który tylko czyta, zatrzymywany po
+  dwóch minutach, `strom doctor` mówi, że folder przechowuje iCloud, a konfiguracja proponuje folder poza nim.
+  Także limit archiwum wyczerpany na dłużej niż kwadrans nie zatrzymuje już badania: `strom fetch` od razu podaje
+  gotowe polecenie, które pobierze skany w tle, a agent w tym czasie pracuje dalej. Na te skany nic w tym czasie nie
+  czeka, a `strom run` wraca do zadania, gdy dotrą.
+  Także wyszukiwanie w katalogu archiwum w sesji nie czeka już na jego limit.
+- **Zadanie własnymi słowami:** polecenie w rodzaju „opracować te pliki, uzupełnić osoby w drzewie” z plikami
+  materiałów, których dotyczy, z aplikacji Strom albo `strom task add "…" --instruction --material I…`. Trafia zaraz po
+  zadaniu, nad którym trwa praca, agent tylko uzupełnia (nic z badań nie jest nadpisywane ani usuwane), a `strom task
+  show` wypisuje, co zmieniło. Jego zmiany cofa tylko człowiek, wszystkie naraz (`strom task undo`), i tylko dopóki nic
+  na nich nie zbudowano. Odmowa cofnięcia podaje każdą zmianę, która na nich bazuje, w języku badań i czy zapisano ją
+  w aplikacji Strom, czy w terminalu.
+- **Włączenie z aplikacji Strom:** badania, które aplikacja pokazuje jako wyłączone, włącza się prosto z niej – także po
+  `strom live stop`, gdy most startuje pod nowym adresem, który trafia do okna aplikacji. Po starcie mostu aplikacja
+  dostaje stan dużego badania szybciej, już nie czekając za okresami Dziennika, o które zapytała wcześniej.
+- **Zalecana głębokość rozumowania medium:** konfiguracja i `strom config` proponują najpierw `medium`, także do
+  odczytu źródeł: w teście stare rękopisy były z nią odczytywane tak samo dobrze jak z `high`, za około trzy czwarte
+  kosztu i dwie trzecie czasu. Już zapisana głębokość pozostaje bez zmian. Remote Control jest opisane tak, jak działa:
+  tylko w rozmowie (`strom chat`, `strom run --interactive`); `strom run`, gdzie agent pracuje sam, już go nie
+  przekazuje, bo taka sesja i tak nigdy nie pojawiała się na telefonie. W Windows agent zainstalowany przez npm jest uruchamiany
+  bezpośrednio, jego słowa są przekazywane bez zmian i cmd.exe nigdy ich nie zmienia.
+- **Rozstrzyganie w aplikacji Strom na tym komputerze:** aplikację można sparować z badaniem kodem, który pokazuje okno
+  systemu; potem rozstrzyga sprzeczność zmiany według strony (także rodziców dziecka i usuniętej osoby), hipotezę i
+  kilka naraz, każde z uzasadnieniem, bez terminala – zapisane tak jak `strom conflict resolve` i
+  `strom hypothesis decide`. Co w międzyczasie rozstrzygnięto gdzie indziej, zostaje powiedziane, także kto i kiedy;
+  program z adresem mostu bez sparowania nie rozstrzyga niczego. `strom phone list` pokazuje sparowanie,
+  `strom phone remove dv_…` je cofa. Działa od aplikacji Strom 3.37.0.
+  Rozstrzyga się tam także sprzeczność źródeł, na tym komputerze i na sparowanym urządzeniu: wyborem twierdzenia albo
+  własnym wnioskiem osoby, zawsze z jej uzasadnieniem i pojedynczo, zapisane tak jak `strom conflict resolve`; dana
+  osoby nigdy się przez to nie zmienia, a twierdzenia zmienione w międzyczasie są pokazane takie, jakie są teraz. W
+  Windows okno z kodem do sparowania pokazuje się także w Windows PowerShell 5.1, jego słowa czytelnie w języku Windows, a okno, które nieoczekiwanie się
+  zamknie, od razu kończy parowanie zamiast dziesięciu minut czekania.
+  Stronę, której agent nie widzi, sprawdza się wprost w
+  aplikacji sparowanej z badaniem – działa, tylko do oglądania albo nie działa, z notatką – na tym komputerze i na
+  urządzeniu sieci domowej; zapisane tak jak `strom task wake T… --check` (z nazwą urządzenia). Zmienione w
+  międzyczasie gdzie indziej: nic nie zostaje zapisane. Aplikacja widzi też, czy jest jeszcze sparowana, i może sama
+  cofnąć sparowanie; odłożony plik księgi nie jest już liczony jako „tylko w terminalu”, bo odpowiada na niego także
+  aplikacja. Konflikt o osobę w „Co czeka” mówi, o kogo chodzi, i wartości obu stron, a decyzja bez uzasadnienia ma na
+  komputerze i na urządzeniu to samo zdanie.
+
 ## 1.41.0
 
 *4.12.2026 · współpracuje z aplikacją Strom 3.36.0.*

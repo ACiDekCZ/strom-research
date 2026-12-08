@@ -34,6 +34,7 @@ import { settledClaim, leadingLabel } from "../core/labels.ts";
 import { sameFamily } from "../core/surnames.ts";
 import { changeLines } from "../core/changelog.ts";
 import { isAgent } from "../core/which.ts";
+import { viaDevice, viaTaken } from "../core/devicevia.ts";
 import { foldText } from "../core/text.ts";
 import { FIND_ORDER, findGroups, findInFiles, findRecords, findTypes, parseQuery, type FindHit } from "../core/find.ts";
 import { makeNote, makeNotes, splitText } from "../core/actions.ts";
@@ -224,7 +225,7 @@ function reopenHypothesis(ctx: Context, tree: Tree, h0: Hypothesis, o: { said: s
     (h) => {
       const previous = previousOf(h);
       const was = `earlier ${h.state}${agentDecided(h) ? " by the agent" : h.decidedIn === "app" ? " in the Strom app" : ""}${h.chosen ? ` for ${h.chosen}` : ""}: ${h.decision ?? ""} — opened again${inApp ? " in the Strom app" : ""}${reason ? `: ${reason}` : ""}`;
-      const { chosen: _c, decision: _d, decidedBy: _b, decidedByAgent: _a, decidedAt: _t, decidedIn: _i, leftOpen: _l, proposal: _p, previous: _was, wrote: _w, ...rest } = h;
+      const { chosen: _c, decision: _d, decidedBy: _b, decidedByAgent: _a, decidedAt: _t, decidedIn: _i, decidedVia: _v, leftOpen: _l, proposal: _p, previous: _was, wrote: _w, ...rest } = h;
       return { ...rest, state: "open" as const, ...(previous ? { previous } : {}), notes: [...h.notes, makeNote(tree, truncate(was, 480))] };
     },
     { op: "hypothesis.reopen", summary: `${id} reopened${inApp ? " in the Strom app" : ""}`, ...(reason ? { reason } : {}) },
@@ -764,6 +765,8 @@ register(
       // who decides: the user (in the Strom app through the bridge, or at a terminal), else an agent
       const by: "user" | "agent" = tree.actor === "user" ? "user" : "agent";
       const inApp = ctx.env.STROM_FOR_APP === "1" || (by === "user" && opts["from-app"] === true);
+      // decided on a device of the home network (the gateway names it): which, kept with the decision (spec 174 U3)
+      const via = inApp && viaTaken(ctx.env) ? viaDevice(ctx.env) : undefined;
       let did: string | undefined;
       let again: Conflict | undefined;
       const x = tree.withTreeLock(() => {
@@ -796,8 +799,8 @@ register(
           "conflict",
           (c) => {
             // decided (again): a mark of review of a source deleted goes (spec 117 K1.7)
-            const { taken: _t, decidedIn: _i, review: _r, ...rest } = c;
-            return { ...rest, state: "resolved", resolution, reasoning: String(opts.reasoning), decidedBy: by, ...(inApp ? { decidedIn: "app" as const } : {}), decidedAt: new Date().toISOString(), ...(side ? { taken: side } : {}), notes: [...c.notes, ...earlier, ...newer] };
+            const { taken: _t, decidedIn: _i, decidedVia: _v, review: _r, ...rest } = c;
+            return { ...rest, state: "resolved", resolution, reasoning: String(opts.reasoning), decidedBy: by, ...(inApp ? { decidedIn: "app" as const } : {}), ...(inApp && via ? { decidedVia: via } : {}), decidedAt: new Date().toISOString(), ...(side ? { taken: side } : {}), notes: [...c.notes, ...earlier, ...newer] };
           },
           {
             op: "conflict.resolve",
@@ -1217,6 +1220,8 @@ register(
       const who = tree.actor === "user" ? "agent" : tree.actor;
       // picked in the Strom app (its link, confirmed here): the person's own — never an agent's mark
       const inApp = !byAgent && opts["from-app"] === true;
+      // decided on a device of the home network (the gateway names it): which, kept with the decision (spec 174 U3)
+      const via = inApp && viaTaken(ctx.env) ? viaDevice(ctx.env) : undefined;
       // the person's decision is on the tree at once (spec 074 K1.5): what an earlier one of theirs wrote taken off first
       // (kept where other work stands on it — then it is the tree's own), the links of its variant written — never an
       // agent's (it records its decision itself, with its sources)
@@ -1232,11 +1237,11 @@ register(
           const notes = earlier ? [...h.notes, makeNote(tree, truncate(`earlier ${h.state}${agentDecided(h) ? " by the agent" : h.decidedIn === "app" ? " in the Strom app" : ""}: ${earlier}`, 480))] : h.notes;
           // the decision replaced, for the Strom app (_PREV); none of an open one — an earlier one opened again stays
           const previous = previousOf(h) ?? h.previous;
-          const { chosen: _was, proposal: _proposed, decidedBy: _by, decidedByAgent: _agent, leftOpen: _left, decidedIn: _in, previous: _prev, wrote: _wrote, ...rest } = h;
+          const { chosen: _was, proposal: _proposed, decidedBy: _by, decidedByAgent: _agent, leftOpen: _left, decidedIn: _in, decidedVia: _via, previous: _prev, wrote: _wrote, ...rest } = h;
           const state = abandon ? ("abandoned" as const) : ("decided" as const);
           // the person's decision takes the agent's mark off; an agent's never sets the person's (an older strom reads
           // a decision without it as the agent's, as before)
-          return { ...rest, state, decision, ...(chosen ? { chosen: chosen.label } : {}), ...(byAgent ? { decidedByAgent: who } : { decidedBy: "user" as const }), ...(inApp ? { decidedIn: "app" as const } : {}), decidedAt: now, ...(previous ? { previous } : {}), ...(wrote?.wrote.length ? { wrote: wrote.wrote } : {}), notes };
+          return { ...rest, state, decision, ...(chosen ? { chosen: chosen.label } : {}), ...(byAgent ? { decidedByAgent: who } : { decidedBy: "user" as const }), ...(inApp ? { decidedIn: "app" as const } : {}), ...(inApp && via ? { decidedVia: via } : {}), decidedAt: now, ...(previous ? { previous } : {}), ...(wrote?.wrote.length ? { wrote: wrote.wrote } : {}), notes };
         },
         { op: "hypothesis.decide", summary: `${id} ${abandon ? "abandoned" : "decided"}${chosen ? ` for ${chosen.label}` : ""}${reason ? " again" : ""}${asProposed ? " as proposed" : ""}${byAgent ? " by the agent" : ""}${inApp ? " in the Strom app" : ""}`, reason },
       );
@@ -1469,6 +1474,8 @@ register(
       const queries = [...new Set(args.map((a) => a.trim()).filter(Boolean))];
       if (!queries.length) throw new UsageError("what to find?", { hint: 'strom find "čp. 12"' });
       const found = findRecords(tree, queries, asked.length ? types : FIND_ORDER);
+      // the groups and the counts in the research's language; the types in a command (--type person) as they are
+      const lang = tree.lang;
       const files = (q: string) => (opts["no-files"] ? { count: 0, lines: 0 } : findInFiles(tree.root, parseQuery(q).plain));
       const again = (q: string) => `strom find ${shellArg(q)}`;
       const grepCmd = (q: string) => `strom grep ${shellArg(parseQuery(q).plain)}`;
@@ -1481,17 +1488,17 @@ register(
       const answer = (q: string, hits: FindHit[], cmd: string) => {
         const groups = findGroups(hits);
         const inFiles = files(q);
-        const fileLine = inFiles.count ? `${counted(inFiles.count, "file")}: ${grepCmd(q)}` : undefined;
-        if (!hits.length) return { text: fileLine ? `nothing found in the records · in ${fileLine}` : undefined, groups, files: inFiles };
+        const fileLine = inFiles.count ? ui(lang, "ui.find.files", { count: inFiles.count, command: grepCmd(q) }) : undefined;
+        if (!hits.length) return { text: fileLine ? ui(lang, "ui.find.records.none", { files: fileLine }) : undefined, groups, files: inFiles };
         const shown = one ? page.items.filter((h) => hits.includes(h)) : hits;
         const text = lines(
           ...groups.map((g) => {
             const of = shown.filter((h) => h.type === g.type);
             const rows = one ? of : of.slice(0, FIND_SHOWN);
             const left = g.total - rows.length;
-            return lines(`${g.type} · ${g.total}`, ...rows.map(row), !one && left > 0 ? `  … ${left} more: ${cmd} --type ${g.type}` : undefined);
+            return lines(`${ui(lang, `ui.find.type.${g.type}` as UIKey)} · ${g.total}`, ...rows.map(row), !one && left > 0 ? ui(lang, "ui.find.more", { n: left, command: `${cmd} --type ${g.type}` }) : undefined);
           }),
-          `${hits.length} found in ${counted(groups.length, "type")}${fileLine ? ` · also in ${fileLine}` : ""}`,
+          `${ui(lang, "ui.find.summary", { n: hits.length, types: groups.length })}${fileLine ? ui(lang, "ui.find.also", { files: fileLine }) : ""}`,
         );
         return { text, groups, files: inFiles };
       };
@@ -1500,7 +1507,7 @@ register(
         const q = queries[0]!;
         const a = answer(q, found.hits, again(q));
         return {
-          text: lines(a.text ?? `nothing found for: ${q}`, one ? moreLine(page, `${again(q)} --type ${types[0]}`) || undefined : undefined),
+          text: lines(a.text ?? ui(lang, "ui.find.none", { q }), one ? moreLine(page, `${again(q)} --type ${types[0]}`) || undefined : undefined),
           data: { total: found.hits.length, hits: page.items, groups: a.groups, ...fileData(a.files) },
         };
       }
@@ -1509,7 +1516,7 @@ register(
         text: lines(
           ...answers.filter(({ a }) => a.text).map(({ q, a }) => lines(q, a.text)),
           found.missing.filter((q) => !answers.find((x) => x.q === q)!.a.text).length
-            ? `nothing found for: ${found.missing.filter((q) => !answers.find((x) => x.q === q)!.a.text).join(", ")}`
+            ? ui(lang, "ui.find.none", { q: found.missing.filter((q) => !answers.find((x) => x.q === q)!.a.text).join(", ") })
             : undefined,
           one ? moreLine(page, `strom find ${queries.map(shellArg).join(" ")} --type ${types[0]}`) || undefined : undefined,
         ),

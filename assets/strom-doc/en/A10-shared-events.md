@@ -44,7 +44,7 @@ details are the same in all copies and an edit of any copy holds for all of them
     **Delete for all N people…** (the confirmation lists the people for whom the event disappears). Both can be
     undone with **Undo**.
 - **Since:** app 3.28.0
-- **Since research 1.36.0:** a census household recorded by the research ([R9.12.3](R9-archives.md#R9.12.3)) comes
+- **From research 1.36.0:** a census household recorded by the research ([R9.12.3](R9-archives.md#R9.12.3)) comes
   as one shared event **Census**. The role is the relation to the head as the research recorded it (head of
   household, wife, son…), each person has an age of their own and the people on the sheet off the tree are in the
   note. It shows at each of its people and on the **Timeline** ([A10.2](#A10.2), [A6.3](A6-views.md#A6.3)) (app

@@ -631,6 +631,10 @@ A list can be exported in two ways: as a part of the tree (GEDCOM, JSON backup) 
 - The names of lists stay in the export, also with living people protected.
 - **Limits:** GEDCOM does not carry lists, not even for the whole tree. An exported HTML page only shows the lists and
   opens them in the Table.
+- **From app 3.37.0:** the GEDCOM export **To share with others** with the mode **Full data** and the whole tree
+  carries the lists whole; the file loaded back into Strom brings them back. An export of a list or a part of the
+  tree, an export with living people protected and **Back to {program}** still do not carry them
+  ([S6.6](S6-tree-from-another-program.md#S6.6)).
 - **Since:** app 3.30.0
 
 <!-- zdroj: app:src/ui/import-export.ts exportableLists (jen s osobami, podle jména), scope 'list' (neplatný seznam → tree), exportScopeList, exportPersonListJSON (exportFocusedJSON), GEDCOM podstrom (:389), option.disabled scopeWholeOnly · src/subtree.ts:153 subsetForSubtree · src/person-lists-data.ts subsetForSubtree (pevný zúžit, prázdný ven, automatický celý) · src/ui/table-view/table-ui.ts:3215 exportPersonListCsv (leadColumnsOf: # a Hotovo, shownColumns persons, tableCsvFileName) · src/ui/person-list-hooks.ts exportRows (jen seznam s osobami) · strings.ts exportMenu.scopeLabel, scopeList, listPick, backupListDesc, gedcomListDesc, scopeWholeOnly, scopeView, lists.menu.export, export.ged, export.csv · app:33fa6cd4 · dirigent:MILAN.md 35 (4) jména seznamů v exportu zůstávají · 3.33.0: app:bda4fd2c src/ui/table-view/table-ui.ts exportPersonListCsv (panel, Nastavení), strings.ts table.exportListTitle -->
@@ -648,6 +652,10 @@ of them has an **Undo** step.
   app 3.32.0 the kept person also takes over the references of custom rules.
 - **A tree from the research** keeps its lists and the dates added when a new version is loaded from the research,
   from app 3.32.0 also the custom rules, the origins of lists and the change times of people.
+- **From app 3.37.0 (research 1.42.0)** lists go with a send to the research and the research gives them back in
+  every next version of the tree, so a device has them too ([S2.2.4](S2-edits-from-the-app.md#S2.2.4),
+  [S5.18](S5-phone.md#S5.18)). When a version from the research is loaded, lists are merged one by one: the newer
+  change wins, a deletion holds on the other side too, a list missing from the version stays.
 - From app 3.32.0 (data version 26) a list also carries a custom rule and its origin (a template), and a person the
   time of the last change (for **Changed in a period**).
   - A list with a custom rule also has the people the rule found at the last save stored; an app that does not know
@@ -660,4 +668,5 @@ of them has an **Undo** step.
 - **Since:** app 3.30.0; 3.32.0: custom rule, origin of a list and change time of a person in the data (data version
   26)
 
+<!-- zdroj: app:0a1c0a22, c34a8e7a src/ged-lists.ts _STROM_LIST, mergeAppItems (_UPD, _DEL; chybějící nic nesmaže), src/data.ts personListsDeleted · src/ui/import-export.ts wholeFile · research:9e415881, 1d553cdc src/core/apprecords.ts lists.json · spec/168 K1.1, O4 -->
 <!-- zdroj: app:src/types.ts STROM_DATA_VERSION 22 (seznamy, addedAt; app:714a8ab2) · src/data.ts:436 sanitizePersonLists při načtení · src/person-lists-data.ts onPersonDeleted, onPersonsMerged, keepPersonListData · src/research-link.ts:1903 keepPersonListData · strings.ts lists.toast.personDeleted · src/tree-manager.ts isTreeNewer, src/data.ts isNewerData · app:714a8ab2 · ZADANI_DEV „Data a rozhraní“, §16a, §16b · 3.32.0: src/version.ts v26 (PersonList.custom, origin, customUnknown, Person.changedAt aditivně; vlastní pravidlo dynamic false s personIds), src/person-lists-data.ts sanitizeCustomRule (celé, nebo customUnknown), withCustomSnapshot, onPersonsMerged, keepPersonListData (custom, origin, changedAt), src/types.ts ListTemplate v nastavení · app:5b16c6fc, efc14cff · spec 136 K1.8 -->

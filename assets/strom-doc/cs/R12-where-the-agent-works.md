@@ -358,3 +358,29 @@ u žádného agenta a nedoporučuje ho; nic v něm nevypíná ani nezapíná.
 - **Platí od:** výzkum 1.29.0
 
 <!-- zdroj: research:src/agents/files.ts AGENTS.md „## When you have computer use“ (Never suggest turning it on; page tools, not pixels; strom in own command line; consents left to the person; archives' rules) · src/core/codexhook.ts computerUseOnly (sky.*) · assets/lang/cs.json ui.doc.desktop.claude, ui.doc.desktop.codex · CHANGELOG.cs.md 1.29.0 · dirigent:test/vysledek-063-pruzkum.md kolo 1 (úrovně aplikací: prohlížeče read, terminály click, ostatní full; Chat bez složky má shell v cloudu) · spec/063-computer-use-usnadnit K1.3 -->
+
+<a id="R12.11"></a>
+## R12.11 Hloubka uvažování agenta: `model.effort`
+
+Hloubka uvažování říká, jak dlouho model agenta přemýšlí, než odpoví. Člověk ji volí pro sezení, která strom spouští
+(samostatná práce, rozhovor `strom chat`, čtení pramenů), každému agentovi zvlášť. Bez volby platí nastavení agenta.
+Doporučená je **medium**.
+
+- **Hlídá kód:**
+  - strom předá hloubku agentovi jen pro to jedno sezení, jeho vlastním přepínačem (Codex, Claude Code, Antigravity,
+    Grok Build). Nastavení agenta nikdy nemění; u Codexu ho jen přečte a řekne. OpenCode vlastní hloubku nemá:
+    volí se s modelem;
+  - `strom setup` a `strom config` nabízejí hloubky v pořadí **medium** (doporučeno: v testu se staré rukopisy četly
+    stejně dobře jako na high, za zhruba tři čtvrtiny ceny a dvě třetiny času), **high**, **xhigh**, **low**
+    a „Nechat na vlastním nastavení agenta …“. Už uložená hloubka zůstává, jak je, a průvodce ji nabídne jako
+    předvolbu;
+  - vyšší hloubka rychleji spotřebuje limity předplatného. Zvýšit ji smí jen člověk, i pro jeden běh samostatné
+    práce přepínačem agenta; snížit ji smí kdokoli, i agent;
+  - hodnota platí pro všechny výzkumy na tomto počítači, s `--for-tree` jen pro jeden strom; hodnota stromu vyhrává;
+  - čtenář dokumentu bez volby čte agentem výzkumu s touto hloubkou; jiný agent bez nastavené hloubky čte
+    s doporučenou ([R8.8.1](R8-reading-scans.md#R8.8.1)).
+- **Ovládání:** terminál: `strom setup` (krok s modelem a hloubkou uvažování), `strom config set model.effort medium
+  --agent claude`, `--for-tree`; `strom config unset model.effort` vrátí nastavení agenta.
+- **Platí od:** výzkum 1.14.0; **medium** doporučené od výzkumu 1.42.0 (dřív **high**)
+
+<!-- zdroj: research:ab2c7b2c src/agents/effort.ts (EFFORTS: codex, claude, antigravity, grok; RECOMMENDED_EFFORT medium, dřív high; offeredEfforts medium, high, xhigh, low; raisesEffort; effortArgs -c model_reasoning_effort / --effort / --reasoning-effort; OpenCode varianta s modelem), src/cli/model-choice.ts chooseEffort (předvolba současná hodnota, jinak první), src/commands/setup.ts effortDecision (zvýšení jen člověk, ui.consent.effort), src/commands/session.ts runEffort (zvýšení pro běh jen člověk), src/core/config.ts model.effort (tree: true), src/core/readchoice.ts readerDefault · assets/lang/cs.json ui.effort.medium, high, xhigh, low, own, ask, ui.consent.effort · CHANGELOG.cs.md 1.42.0 „Doporučená hloubka uvažování medium“, 1.14.0 (model.effort) · release 1.14.0 = b1637165 -->

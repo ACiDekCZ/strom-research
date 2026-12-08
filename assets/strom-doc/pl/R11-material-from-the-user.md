@@ -507,3 +507,106 @@ ze skanu najpierw do osób z listy.
 - **Obowiązuje od:** badanie 1.37.0 (skan źródła do listy również 1.37.0)
 
 <!-- zdroj: research:de5f709d src/core/lists.ts (LIST_ID, LIST_PEOPLE 50, LIST_MAX 100 000, LIST_BODY_MAX 2 MB, .strom/lists/<id>.json, notes/lists/<hash>.json, takeList), src/core/live.ts PUT <token>/lists/<id> (list.bad-body 400, list.large 413), X-Strom-List-Ref, media.no-list 404, BRIDGE_FEATURES media.list, src/brief/brief.ts listLine, src/commands/intake.ts (řádek list v input show, --list), src/core/model.ts Input.list · 5f429022 (soubor seznamu jako zapsaná operace, i v archivu) · 778846e6 scanLists (media.list.source: sken pramene, osoby seznamu do 50 v about úkolu, „match each name you read on it to them first … strom find --type person“) · CHANGELOG.md 1.37.0 „Material sent to a list of people“ · dirigent:spec/137 K2.2, K2.4, K2.5 · app:docs/ZADANI_VYZKUM_material-seznam.md (Odpověď výzkumu) -->
+
+<a id="R11.8"></a>
+## R11.8 Zadanie z poleceniem człowieka
+
+Człowiek może dać agentowi zadanie własnymi słowami, z materiałami badania, których dotyczy, albo bez nich: na
+przykład `strom task add "Opracować rysunek drzewa genealogicznego Horáków, osoby uzupełnić w drzewie" --material I0003`.
+To zlecenie zadania, nie zmiana metodyki ani uprawnień. Zadanie idzie w kolejce na przód, a agent przy nim tylko
+uzupełnia ([R11.8.1](#R11.8.1)).
+
+- **Pilnuje kod:**
+  - polecenie ma najwyżej 2 000 znaków i nie może być puste; tekst zadania to jego pierwszy wiersz (najwyżej 120 znaków);
+  - materiały to tylko wejścia badania `I…`, najwyżej 100, każde raz; także plik, którego propozycja porządkowania
+    została już przyjęta. Ukryte, usunięte lub nieznane wejście i plik drzewa genealogicznego badanie odrzuca;
+  - zadanie z materiałami ma poziom materiałów (`intake`), bez nich poziom szukania aktów (`locate`); rodzaj pracy
+    **Polecenia** (`instruction`);
+  - z poleceniem nie podaje się poziomu, miejsca, powodu ani warunku zakończenia zadania (`--level`, `--where`, `--why`,
+    `--done-when`); badanie je odrzuca;
+  - polecenie należy do człowieka: wewnątrz sesji agenta badanie go nie przyjmie. Nie przyjmie go też Archiwum Strom
+    ani badanie, które czeka na agenta;
+  - **kolejka:** zadania z poleceniem tworzą jeden blok z przodu, przed pozostałymi zadaniami wybranymi **od razu**;
+    wewnątrz bloku wcześniej wydane polecenie idzie pierwsze. Zadanie, nad którym agent pracuje, nie zostaje
+    przerwane. Duże zadanie trzyma miejsce z przodu przez kilka sesji, dopóki nie jest gotowe albo dopóki człowiek
+    go nie przesunie (`strom task order`, [R2.3.1](R2-lines-and-queue.md#R2.3.1)). Przy kilku liniach zadanie nie
+    należy do żadnej z nich i bierze je pierwszy wolny przebieg. Zadanie z poleceniem nigdy nie czeka poza kolejką,
+    także gdy jego rodzaj pracy jest wyłączony ([R2.2](R2-lines-and-queue.md#R2.2)).
+- **Tylko metodyka:**
+  - sesja dostaje polecenie jako cytowany tekst człowieka z zasadą nad nim: to zlecenie zadania. Archiwa, hosty,
+    konektory i zgody zostają przy człowieku, ustawień badania agent nie zmienia;
+  - każdy dołączony plik agent czyta, duży w częściach; duży wybór może podzielić na kilka sesji, zadanie zostaje
+    jedno. Materiał ze wspólnego magazynu mediów czyta tylko przez jego widok, nigdy przez ścieżkę;
+  - czego polecenie chce, a nie da się zrobić (usuwać, zmieniać udokumentowane, archiwum bez zgody, niejasne
+    zlecenie), agent nie robi: mówi to w podsumowaniu sesji albo zadaje pytanie, które czeka na załatwienie
+    ([R6](R6-awaiting-action.md));
+  - wskazówki z materiału zakładają zadania wyszukania i połączenia; podsumowanie pisze w języku badania.
+- **Obsługa:** terminal: `strom task add "<polecenie>" --instruction`, `--material I…` (wielokrotnie, samo oznacza
+  polecenie), `strom task list --kind instruction`, `strom task show T…` (polecenie, materiały, stan, cofnięcie i co
+  zadanie zmieniło). Aplikacja: **Zadanie dla agenta…** ([S4.9](S4-research-from-the-app.md#S4.9)).
+- **Obowiązuje od:** badanie 1.42.0
+
+<!-- zdroj: research:7520279b src/core/instruction.ts (INSTRUCTION_MAX 2000, MATERIALS 100, what první řádek 120, intake/locate, task.instruction, task.material, task.agent, task.session) · src/commands/tasks.ts add --instruction, --material, show · src/core/queue.ts ownTurn :119–121, instructed :433–435 · src/core/taskkind.ts instruction · assets/method/instruction.md („The person's instruction“, „The work“) · f000f024, 40ae3cd8 (pohled médií, nikdy cesta) · strom help task add, task list · CHANGELOG.cs.md 1.42.0 „Úkol vlastními slovy“ · dirigent:spec/173 K2.1, V1–V3, V7, V8 -->
+
+<a id="R11.8.1"></a>
+### R11.8.1 Tylko uzupełniać
+
+Agent przy zadaniu z poleceniem do badania tylko dodaje. Niczego, co badanie miało przed poleceniem, nie zmienia,
+nie wycofuje ani nie scala. Pilnuje tego kod przy każdym zapisie, jakiegokolwiek polecenia agent użyje; metodyka mówi,
+co zapisać zamiast nadpisania.
+
+- **Pilnuje kod:** przy rekordzie, który istniał przed poleceniem (osoba, rodzina, źródło, miejsce, hipoteza,
+  sprzeczność, wejście, dom…), badanie odrzuca:
+  - wycofanie lub scalenie rekordu albo faktu;
+  - zmianę daty, miejsca lub wartości faktu, który ją już ma, i usunięcie cytatu;
+  - usunięcie lub nadpisanie imienia i nazwiska oraz zmianę znanej płci;
+  - usunięcie partnera lub dziecka z rodziny i zmianę znanej relacji dziecka do rodziny;
+  - usunięcie notatki.
+
+  Może: uzupełnić pustą datę lub miejsce, dodać imię i nazwisko (inny zapis, nazwisko rodowe, przydomek), fakt, cytat,
+  notatkę, dziecko, rodzinę i osobę oraz z nieznanej relacji dziecka zrobić znaną. To, co zadanie samo dodało, może
+  samo zmienić i wycofać, tylko dopóki w międzyczasie nie zapisał tego nikt inny (człowiek, wysyłka z aplikacji, inna
+  sesja).
+- **Tylko metodyka (co zamiast nadpisania):**
+  - osoba z materiału to nowa osoba drzewa z cytatem. Rysunek drzewa genealogicznego to źródło rodzaju drzewo
+    genealogiczne (informacja wtórna, [R11.3](#R11.3)); dane tylko z drzewa genealogicznego, listu lub wspomnienia są
+    wskazówką;
+  - tę samą osobę, udokumentowaną czymś więcej niż imieniem i nazwiskiem, agent scala do osoby badania (nową do
+    istniejącej); przy niepewności zapisuje hipotezę;
+  - inaczej zapisane imię lub nazwisko to kolejne imię i nazwisko osoby;
+  - inna data, miejsce lub wartość to kolejny fakt tego samego rodzaju jako wskazówka z cytatem materiału
+    i sprzeczność, która wymienia oba fakty (w aplikacji **Alternatywy**);
+  - inny rodzic lub małżonek to hipoteza, nigdy zmiana rodziny; inna nazwa miejsca to nazwa miejsca z cytatem, nie
+    nowe miejsce.
+- **Obsługa:** tylko dla agenta; w aplikacji zdanie pod poleceniem ([S4.9.1](S4-research-from-the-app.md#S4.9.1)).
+- **Obowiązuje od:** badanie 1.42.0
+
+<!-- zdroj: research:7520279b, 4614407f, 4c379ef6, 4b8a3344 src/core/addonly.ts (GUARDED person, family, source, repository, recordset, place, search, conflict, hypothesis, input, media, house; Tree.put, putMany; original: vlastní zápisy úkolu, dokud nikdo jiný nezapsal) · assets/method/instruction.md „Only add“ (family-tree --form authored --information secondary, --status lead, person merge <ours> <new>, name add, conflict add, hypothesis add) · dirigent:spec/173 V6 -->
+
+<a id="R11.8.2"></a>
+### R11.8.2 Cofnięcie zmian zadania: `strom task undo`
+
+Zmiany zadania z poleceniem cofa tylko człowiek i tylko w całości. Bez `--yes` badanie pokazuje podgląd: co wróci,
+co zostanie wycofane, które zadania zostaną odrzucone i co cofnięciu przeszkadza.
+
+- **Pilnuje kod:**
+  - każdy rekord, który zapisały sesje zadania, wraca do stanu sprzed pierwszego zapisu zadania; to, co zadanie
+    dodało, zostaje wycofane (nic się nie usuwa); zadania, które zadanie założyło i których nikt nie zaczął, zostają
+    odrzucone. To jedna zmiana historii, a stan sprzed niej zostaje w historii jako kopia zapasowa; droga powrotna to
+    `strom history back <head>`;
+  - gdy na zmianach zadania coś się oparło (inna sesja, człowiek, wysyłka z aplikacji Strom zmieniły te same rekordy
+    albo wymieniają to, co zadanie dodało), badanie odrzuca cofnięcie w całości i wypisuje każdą taką zmianę, kto ją
+    zrobił i kiedy (u człowieka „ręcznie w aplikacji Strom” albo „ręcznie w terminalu”). Czas zmiany to czas lokalny
+    komputera (np. „2026-12-07 14:32”), tak jak pokazuje go aplikacja. Nic nie wraca połowicznie. Zapisy zadań, które
+    już zostały cofnięte, cofnięciu nie przeszkadzają;
+  - badanie odrzuca też zadanie, nad którym trwa praca, zadanie, które jeszcze się nie zaczęło (wystarczy je
+    odrzucić), zadanie już cofnięte („Zmiany zadania T… zostały już cofnięte.”) i cofnięcie, gdy w badaniu czeka
+    niezapisana wysyłka z aplikacji (najpierw trzeba ją zapisać albo odrzucić);
+  - agent zmian zadania nie cofa; cofnięte zadanie można zlecić ponownie.
+- **Obsługa:** terminal: `strom task undo T…` (podgląd), `strom task undo T… --yes`. Wynik: „Zmiany zadania T…
+  cofnięte: … Droga powrotna: strom history back …”. Aplikacja: **Cofnięcie zmian zadania…**
+  ([S4.9.4](S4-research-from-the-app.md#S4.9.4)).
+- **Obowiązuje od:** badanie 1.42.0
+
+<!-- zdroj: research:9c8ed4ae src/commands/tasks.ts localAt (čas navázané změny místním časem, dřív UTC bez označení) -->
+<!-- zdroj: research:4614407f, 4c379ef6, 72ea02ae src/core/taskundo.ts (UndoCode task.none, running, done, state, unsaved, inbox, blocked; records back/out/drop; blocked[].what, by.via), src/commands/tasks.ts undo (--yes, user-only) · assets/lang/cs.json ui.task.undo.preview, done, by.person.app, by.person.terminal · strom help task undo · CHANGELOG.cs.md 1.42.0 „Úkol vlastními slovy“ · dirigent:spec/173 V5 -->

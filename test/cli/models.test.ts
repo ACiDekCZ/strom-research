@@ -80,13 +80,13 @@ const config = (w: World) => readJsonFile(path.join(w.env.STROM_CONFIG_DIR!, "co
 test("the setup wizard: Antigravity's own list — the strong ones offered (Gemini Pro suggested, no Flash), kept for Antigravity; again: the one kept suggested, 0 keeps it", unix, async () => {
   const w = new World();
   fakes(w, { agy: listing(w, "agy", AGY, "models") });
-  // language, folder, model (Enter: the suggested one), its effort (Enter: high, recommended), stories, level, no shortcut
+  // language, folder, model (Enter: the suggested one), its effort (Enter: medium, recommended), stories, level, no shortcut
   const r = await w.ok(["setup"], { answers: ["en", "", "", "", "", "", "", "n"] });
-  assert.match(r.out, /How deeply should Antigravity CLI reason before it answers \(its reasoning effort\)\?\n {2}\[1\] {2}high — recommended: old handwriting read with the best setting; the plan's limit runs out sooner \(in a test it ran out after 18 minutes even on low\)\n {2}\[2\] {2}xhigh[^\n]*\n {2}\[3\] {2}medium\n {2}\[4\] {2}low[^\n]*\n {2}\[5\] {2}Leave it to Antigravity CLI's own setting\n\nChoice \(Enter = 1[^)]*\):/);
+  assert.match(r.out, /How deeply should Antigravity CLI reason before it answers \(its reasoning effort\)\?\n {2}\[1\] {2}medium — recommended: in a test old handwriting read as well as on high, for about three quarters of the cost and two thirds of the time\n {2}\[2\] {2}high — longer; in a test old handwriting read no better than on medium[^\n]*\n {2}\[3\] {2}xhigh[^\n]*\n {2}\[4\] {2}low[^\n]*\n {2}\[5\] {2}Leave it to Antigravity CLI's own setting\n\nChoice \(Enter = 1[^)]*\):/);
   assert.match(r.out, /Which model should do the research in Antigravity CLI\? The strongest read old handwriting best — they use up a subscription sooner or cost more\.\n {2}\[1\] {2}Gemini 3\.1 Pro \(High\) · gemini-3\.1-pro-high \(recommended\)\n {2}\[2\] {2}Claude Opus 4\.6 \(Thinking\) · claude-opus-4-6-thinking\n {2}\[3\] {2}Claude Sonnet 4\.6 \(Thinking\) · claude-sonnet-4-6\n {2}\[4\] {2}Leave it to the agent\n\nChoice \(Enter = 1[^)]*\):/);
   assert.doesNotMatch(r.out, /Flash|GPT-OSS/);
   assert.doesNotMatch(r.out, /choose its best model, not a fast or mini one/, "a model chosen: no word to choose one in the agent");
-  assert.deepEqual(config(w).models, { antigravity: { lead: "gemini-3.1-pro-high", effort: "high" } });
+  assert.deepEqual(config(w).models, { antigravity: { lead: "gemini-3.1-pro-high", effort: "medium" } });
   // again: Opus picked; then 0 keeps it
   await w.ok(["setup"], { answers: ["", "", "", "2", "0", "", "", "n"] });
   assert.equal(config(w).models.antigravity.lead, "claude-opus-4-6-thinking");
@@ -128,7 +128,7 @@ test("Claude Code's choice as it was: Opus, Sonnet or the agent's own — no lis
   fakes(w, { claude: `echo "$*" >> "${path.join(w.dir, "claude.calls")}"\nexit 0` });
   const r = await w.ok(["setup"], { answers: ["en", "", "", "2", "", "", "", "", "n"] });
   assert.match(r.out, /Which model should do the research\?\n {2}\[1\] {2}Opus — best at reading old handwriting \(recommended\)\n {2}\[2\] {2}Sonnet — faster; printed documents and everyday work\n {2}\[3\] {2}Leave it to the agent\n/);
-  assert.deepEqual(config(w).models, { claude: { lead: "sonnet", effort: "high" } });
+  assert.deepEqual(config(w).models, { claude: { lead: "sonnet", effort: "medium" } });
   assert.ok(!fs.existsSync(path.join(w.dir, "claude.calls")), "Claude Code not started to list anything");
   w.cleanup();
 });

@@ -7,7 +7,9 @@ part of the tree. Certainty, though, comes only when a **person** compares the f
 confirms it (**Confirm against the scan**, [S7.8](#S7.8)). Verification by the agent gives at most **Proven**; a
 person's confirmation is stronger and the agent never changes it. The chapter describes the Strom app 3.26.0 and the
 research 1.30.0; changes from a newer version carry its number. What works only with the research's bridge and what
-works without it is summed up in [S7.9](#S7.9). The name of a person as a fact is described in [S7.10](#S7.10).
+works without it is summed up in [S7.9](#S7.9). The name of a person as a fact is described in [S7.10](#S7.10). The
+marks on the person page, in the book, on the family pages, in the saved HTML and in the Gift are described in
+[S7.11](#S7.11).
 
 <!-- zdroj: dirigent:spec/065-spolehlivost-a-znovu-overeni/spec.md · app:7b0471f8 CHANGELOG.cs.md 3.26.0 (Ověřit údaje, Jedna značka na kartičce) · research:6c6e7c3b CHANGELOG.cs.md 1.30.0 (ověření podle originálů) -->
 
@@ -49,6 +51,14 @@ colour alone.
 - **Controls:** the person card → the mark at the fact; the help **What the marks mean**. **Settings → Person card →
   Reliability at facts in the person card** (on by default).
 - **Since:** app 3.26.0, research 1.30.0
+- **From app 3.37.0:** a tree that does not know the origin of its facts (a tree without a research that carries the
+  origin and without a loaded file of another program) and has at least one source shows a mark at a fact without
+  a degree: **Backed by sources** (●●, “Backed by sources: the fact cites a source”) when the fact cites a source of
+  the tree, otherwise **No source**. A tree that knows the origin leaves a fact without a degree without a mark. The
+  person page and the outputs have the same marks ([S7.11](#S7.11)); a protected living person has none
+  ([S7.11.2](#S7.11.2)).
+
+<!-- zdroj 3.37.0: app:5c3df607 src/reliability.ts outputFactMark (krok, jinak cited/none jen při treeHasSources a !treeKnowsOrigin), factIsCited, treeKnowsOrigin (originFeature nebo imports) · src/ui/fact-status.ts reliabilityLabel (cited = card.evTitle.full), glyphsHtml (cited dvě tečky) · strings.ts reliability.titleCited, none · dirigent:spec/167 §1 -->
 
 <!-- zdroj: app:7b0471f8 src/reliability.ts (RELIABILITY_ORDER, reliabilityStep: readers ≥ 2 → dvě tečky; noSource se z aplikace nekrmí, verifyLocalEvidence dává jen confirmedByHuman) · src/verify.ts factVerifyReaders (_STROM_CHECKED proven, readers) · src/ui/fact-status.ts titleProven2/titleProven1 · src/ui/status-tip.ts readersAgree · 3.27.0: app:dde0151a src/ui/status-tip.ts factSourcesModel, sourceSub(quality citace) · src/settings.ts display.reliabilityCard (ON) · index.html settings-group-card · strings.ts reliability.*, verify.reasonHead, verify.confirmedAt · app:669c08f0 src/reliability.ts userTreeOrigin (_STROM_ORIGIN tree → import, nikdy human), treeOriginWords, reliabilityOptionsOf (původ z dat stromu, ne z mostu) · research:94d75934 src/core/model.ts ValueOrigin.tree, src/core/import.ts (soubor aplikace Strom → user + tree) -->
 
@@ -462,3 +472,107 @@ person confirmed it. It can be verified and confirmed against the scan. The name
 - **Since:** app 3.31.0, research 1.36.0
 
 <!-- zdroj: app:58e76958 src/ged-parser.ts (_STROM_STATUS, _STROM_EID P….N, _STROM_CONFIRMED pod NAME), src/reliability.ts factStatusOf (name → nameStatus), src/ui/person-reliability-ui.ts:126-145 (marriedNameStatus inert, fact name:married; jméno u input-firstname a lastname-label, fromParts GIVN/SURN), src/ui/fact-status.ts:200-203 personMarksLayout originHistory · app:bb1c6f0a src/verify-ui-model.ts verifyFactKind NAME, factOffer (nameOk: features name-status, nebo offline s eid; jinak ve stromu výzkumu nic), PERSON_VERIFY_KINDS NAME, verifyTogetherKind (NAME ↔ BIRT/BAPM/CHR), src/verify.ts NAME_STATUS_FEATURE, researchNameRef · strings.ts verify.kinds.NAME, verify.together · app:837ca7a4 src/ui/verify-person-ui.ts:293-310 verifyCardTipActions nameAtPerson, src/renderer.ts refreshCardStatus, src/data.ts (married name přepsaný → bez stavu) · CHANGELOG.cs.md 3.31.0 „Stav jména“ · research:8b92b3ae features name-status, POST /facts/confirm a /verify s P….N · research:0bbd1d22 src/core/stromapp.ts APP_READS_NAME_STATUS · dirigent:spec/066 K6.3, K6.5 · app:docs/ZADANI_VYZKUM_stav-jmena.md Odpověď aplikace -->
+
+<a id="S7.11"></a>
+## S7.11 Reliability marks in outputs
+
+A fact has the same mark as in the person card ([S7.1](#S7.1)) on the person page, in the family book, on the family
+pages, in the saved HTML and in the Gift. The mark says who stands behind the value. The rule is one for all places:
+the fact's degree; in a tree that does not know the origin of its facts and has sources, **Backed by sources** or
+**No source**; otherwise no mark.
+
+- **The legend** **What the marks mean** (“The mark at a fact says who stands behind the value.”) shows only the
+  marks the output has:
+
+  | Mark | In the legend |
+  |---|---|
+  | **Confirmed** (✓) | confirmed by a person |
+  | **Proven** (●●) | proven by AI from a record, two readers agree |
+  | **Proven** (●○) | proven by AI from a record, one reader |
+  | **Probable**, **Possible**, **Lead** | not proven by the research yet (one row) |
+  | **From family tree** (○○) | from the family tree, unverified |
+  | **No source** | no source |
+  | **Backed by sources** (●●) | backed by sources |
+
+  An output with an open conflict has one more row: “Conflict: the sources disagree; the other value and its source
+  stand at the fact.”
+- **Where the mark stands:**
+  - **person page** (the window and the saved file): at the name, birth, death, marriage and the events of the
+    timeline, attached to the value; the person's origin row and the legend. In the app window the mark is a button
+    with a bubble (in view mode without actions), in an output text with the whole sentence in the tooltip. The window
+    follows **Settings → Person card → Reliability at facts in the person card**. The section **For researchers** has
+    the group **How the facts are backed** (“Backed by sources: 12 of 20 facts”), counted as in the outputs;
+  - **family book:** at the names, at each row of a fact and at the marriage; the sheet **How to read this book**
+    ([S7.11.1](#S7.11.1));
+  - **family pages:** on the person pages; the legend on the introduction, the footer of each person page links to it;
+  - **saved HTML** (**App with data**): the file carries the marks with it and shows them by itself, not by the
+    Settings of whoever opens it ([A7.7](A7-book-pages-and-export.md#A7.7));
+  - **Gift:** the app, the pages and the book of the package; **Start here** has a section with the legend
+    ([A7.9.4](A7-book-pages-and-export.md#A7.9.4)).
+- **The switch Fact reliability** is in every output:
+
+  | Output | Where | Where it starts |
+  |---|---|---|
+  | Save the person page | row **Fact reliability** | last time for this tree, otherwise from Settings |
+  | Family book | row **Reliability, notes and research data** | **For family** from Settings, **For researchers** on; remembered for the tree |
+  | Family pages and the tree's pages | **Person pages** → **Fact reliability** | last time, otherwise from Settings |
+  | **Export… › App with data (HTML)** | **Fact reliability** after **Sources & citations** (HTML only, not the quick save) | always from Settings |
+  | **Give a family tree** | step **What the package holds**, holds for the whole package | last time for this recipient, otherwise from Settings; a batch has one value |
+
+- **Setting:** **Settings → Data and privacy → Fact reliability in outputs** (on by default): “The book, family pages,
+  saved HTML and the Gift show who stands behind each fact. It can be switched off in each output.” The choice in an
+  output does not change Settings.
+- **Off:** the output has no marks and no legend. The saved HTML and the app in the Gift then do not write the
+  states, origin, confirmations, verifications or imports of facts into the file; the values and citations stay.
+- **Limits:** the poster, GEDCOM, the card in the tree, **Tree overview** and the fan do not change. The card is
+  governed by **Sources and reliability** ([S7.2](#S7.2)).
+- **Controls:** app: **Settings → Data and privacy → Fact reliability in outputs**; the switch **Fact reliability**
+  in the output; **Settings → Person card → Reliability at facts in the person card** for the person page window.
+- **Since:** app 3.37.0
+
+<!-- zdroj: app:5c3df607 src/reliability.ts outputFactMark, personFactMarks, partnershipFactMarks · src/ui/fact-status.ts factMarkHtml (okno: button se status tip, out: span s title), outputLegendHtml (jen přítomné klíče, probable/possible/lead jeden řádek, conflict), FACT_MARK_KEYS · src/settings.ts isOutputReliability (!== false) · index.html output-reliability-setting (settings-group-data) · app:df3582fe src/person-page.ts (značka u jména, narození, úmrtí, sňatku, událostí; řádek původu, legenda), src/ui/person-page-ui.ts:1541 (saved?.reliability ?? Nastavení, getPersonPageExport) · app:141fe900 src/book-blocks.ts, src/book-options.ts:114–141 (Pro rodinu reliabilityDefault, Pro badatele true), src/book-memory.ts · app:3ccfe6ca src/family-pages.ts groups.reliability, src/family-pages-html.ts (legenda na úvodu, odkaz v patičce), src/ui/encryption-ui.ts exportReliabilityOn, setupExportReliability (jen html, ne quick), index.html export-content-reliability-row, privacy.ts applyReliability, DataManager.fileReliability · app:001ec1a6 src/ui/gift-tree-ui.ts (krok 4, giftTree.pkg.reliability), src/gift-memory.ts reliability, src/gift-cover.ts (#znacky), e2e browse-mode (bublina bez akcí) · strings.ts reliability.legend.*, legendIntro, help, outputReliability.setting, settingHint, label, book.dlg.reliability, notesRow, familyPages.groups.reliability, giftTree.pkg.reliability, personPage.research.certainty, sourced · SPEC.md 167 · dirigent:spec/167 §1–§4 -->
+
+<a id="S7.11.1"></a>
+### S7.11.1 The book: How to read this book
+
+A book with reliability switched on has the sheet **How to read this book** after the **Contents**: “A small mark
+stands at the facts. It says who stands behind the value: a person who checked it, the research that read it from
+a record, or the family tree it was taken from.”, the legend, the sentence “References P1, P2… lead to the Sources
+list at the end of the book.” and the table **How well the tree is backed**.
+
+- **The table** has the columns **Mark**, **Who stands behind the fact**, **Facts**, **Share** and above it the
+  sentence “Of 120 facts in the book, 84 have a source (70 %); a person confirmed 12.” A fact without a mark has the
+  row “no mark”.
+- **What is counted:** every fact with a value of the people of the book: name, birth, death and their events (not
+  sex); marriage, divorce and the events of a couple, each couple once. Substitute persons are not counted. “Has
+  a source” means the fact cites a source of the tree. The topic **How the facts are backed** in Statistics gives
+  the same numbers ([A13.7](A13-tree-statistics.md#A13.7)).
+- **Conflict:** an open conflict of the research stands after the fact as “◐ conflict: {the other value} in P3”, with
+  the marks or with **Researcher data**.
+- **Limits:** the sheet takes one more page in the book; without reliability it is not in the book.
+- **Controls:** **Book and pages** → row **Reliability, notes and research data** → **Fact reliability**.
+- **Since:** app 3.37.0
+
+<!-- zdroj: app:141fe900 src/book-blocks.ts (howto za obsahem, outputLegendHtml form dl, conflictMark: ctx.marks || ctx.research, bookConflictDot), src/book-options.ts:446 (+1 strana), :500 outline howto · src/reliability.ts reliabilityCounts (all: factsOf bez sex, páry jednou, zástupné ne, sourced = factIsCited, unmarked) · strings.ts book.howto, howtoIntro, howtoSources, proofH, proofSum, proofCols, evidence.conflict, reliability.legend.unmarked · dirigent:spec/167 §3, §6 -->
+
+<a id="S7.11.2"></a>
+### S7.11.2 Protected living people and people without sources in an output
+
+A protected living person has no mark, not even **No source**: the protection took away what the mark would be made
+of. The same holds for a couple with that person.
+
+- **Where:** the book, the family pages, the person page (the window and the file), the saved HTML, the Gift and an
+  opened file that protects the living (the card, the bubble, the person page in the window)
+  ([S11.4](S11-protecting-living-people.md#S11.4)).
+- **What the output does not carry:** every output that protects the living (HTML, JSON and GEDCOM export, family
+  pages, the person page, **Send to a relative**, the Gift) leaves out the states, origin, confirmations,
+  verifications and imports of facts for a protected person and that person's couple.
+- **Gift:** nobody whose sources the package took away has a mark: the other living people with **Full details**
+  (their set does not carry sources by default), an exception or a household whose set does not carry sources, and
+  a deceased person when none of their sources is left ([A7.9.2](A7-book-pages-and-export.md#A7.9.2)). Whoever is
+  shown fully with sources has the marks. The app in the package carries the list of such people with it.
+- **Counts** in the book, in Statistics and in their CSV count neither the protected people nor their couples.
+- **Limits:** an HTML export with **Full details** does not change: the living have marks in it.
+- **Since:** app 3.37.0
+
+<!-- zdroj: app:464ff0e5 src/privacy.ts applyLivingPrivacy (namedAsLiving: forgetReliability), CardSignalContext.shielded, src/reliability.ts reliabilityScope · app:c87c1c87 src/reliability.ts OutputMarkOptions.shielded, markShielded (osoba i pár), DataManager.fileShielded, EmbeddedReliability.shielded · app:b13eda85 src/gift-tree.ts giftSourcesTakenIds, src/gift-package.ts · test gift-protected-living-marks-167, protected-living-reliability-167 · dirigent:spec/167 §4 · prace/1205-app-167-opravy, 1205-app-167-darek -->

@@ -851,7 +851,7 @@ Kroky u úkolu, který čeká na snímky archivu, kam agent nesmí:
 ## R9.10 Příklady
 
 Úrovně a meze jsou ze seznamu archivů výzkumu 1.27.0, DigiArchiv SOA Třeboň z výzkumu 1.28.0, BLHA z výzkumu
-1.35.0. Rodina Horákových je vymyšlená.
+1.35.0, APERTUS a Arcinsys Niedersachsen z výzkumu 1.42.0. Rodina Horákových je vymyšlená.
 
 <a id="R9.10.1"></a>
 ### R9.10.1 Moravský zemský archiv (Acta Publica)
@@ -959,6 +959,41 @@ Kroky u úkolu, který čeká na snímky archivu, kam agent nesmí:
 - **Platí od:** výzkum 1.35.0
 
 <!-- zdroj: research:465c54ea assets/archives.json blha-recherche.brandenburg.de (restricted, browserOnly, terms robots.txt, quoteFrom reply, replied 2026-11-18, robots Disallow / zrušeno odpovědí pro jednotlivé snímky, nejvýš 2 požadavky, imagesFrom blha-digi.brandenburg.de, scope: nikdy prohledávání databáze ani celá kniha, adresa prohlížeče snímek nejmenuje, citace „BLHA, Rep. 5KB Nr. <n>“; bez wholeBook), blha-digi.brandenburg.de (restricted, IIIF, po jednom), blha.brandenburg.de (unknown, pace 10 s) · src/core/net.ts HUMAN_PACE 10 s · src/commands/archives.ts paceFor · src/core/terms.ts allows (browserOnly + restricted) · src/core/books.ts downloadOf (bez údaje range) · CHANGELOG.cs.md 1.35.0 (BLHA podle odpovědi z 18. 11. 2026) · commit d013df1c -->
+
+<a id="R9.10.8"></a>
+### R9.10.8 APERTUS (Landesarchivverwaltung Rheinland-Pfalz)
+
+- Archiv: dovoleno. Týká se matrik civilního stavu a jmenných rejstříků, které archiv dal online (matriky starší
+  130 let), na apertus.rlp.de.
+- Archiv odpověděl 7. 12. 2026 (doslovná citace je v seznamu): snímky v APERTUS smí otevřít kdokoli, doporučuje se
+  mírné tempo; uložit je na vlastní počítač a nechat je číst AI asistenta je dovoleno. Číslo tempa archiv neuvedl,
+  platí tedy pomalé výchozí tempo stromu, snímek po snímku. Zveřejnit snímky pramenů mladších 150 let jde jen se
+  souhlasem archivu.
+- Úkol: narození Josefa Horáka v porýnské matrice civilního stavu. Stahovač stáhne potřebné snímky v tempu archivu,
+  bez svolení; bez stahovače ho agent postaví ([R8.2](R8-reading-scans.md#R8.2)).
+- Kniha: podmínky dovolují stáhnout celou knihu ([R6.8.1](R6-awaiting-action.md#R6.8.1)).
+- Citace: APERTUS má trvalý odkaz jen u záznamu, nikdy u snímku. Každá citace snímku proto uvádí trvalý odkaz záznamu
+  (`https://apertus.rlp.de/index.php?PLINK=1&ID=…`) a název souboru snímku (`PStA_…`), jak to uvádí odpověď archivu.
+- **Platí od:** výzkum 1.42.0 (odpověď archivu)
+
+<!-- zdroj: research:3cca355f assets/archives.json apertus.rlp.de (allowed, quoteFrom reply, replied 2026-12-07, robots none (404), scope: matriky a rejstříky online (starší 130 let), po jednom mírným tempem (bez čísla: pomalé výchozí), uložení a čtení AI asistentem dovoleno, zveřejnění snímků mladších 150 let se souhlasem archivu, citace permalink záznamu + název souboru PStA_…; wholeBook allowed from terms) · CHANGELOG.cs.md 1.42.0 -->
+
+<a id="R9.10.9"></a>
+### R9.10.9 Arcinsys Niedersachsen und Bremen
+
+- Archiv: úroveň neznámá, tedy jako omezeno ([R8.2](R8-reading-scans.md#R8.2)). Týká se archivních pomůcek
+  dolnosaských a brémských archivů a části jejich digitalizátů (brémské matriky civilního stavu 1811–1875 a od
+  1874/76, rodokmenové tabulky, pasové rejstříky), po jednom záznamu a snímku, pomalým výchozím tempem stromu.
+- Niedersächsisches Landesarchiv odpověděl 1. 12. 2026 (doslovná citace je v seznamu): jeho digitalizáty jsou zpravidla
+  pod licencí Public Domain Mark 1.0, smí se zdarma stáhnout, dál používat a předávat; katalog je pod CC0 1.0.
+  Licence uvedená u snímku (autorské nebo jiné právo) má přednost. Tempo ani automatické otevírání odpověď nezmiňuje.
+- Odpověď platí jen pro Niedersächsisches Landesarchiv, ne pro snímky Staatsarchiv Bremen ve stejném Arcinsys; jejich
+  licence je uvedená u každého snímku.
+- Citace: vždy archivní signatura (Archivsignatur), na internetu odkaz z **Verlinken** u popisu záznamu (pro
+  registrované uživatele Arcinsys).
+- **Platí od:** výzkum 1.42.0 (odpověď archivu)
+
+<!-- zdroj: research:3cca355f assets/archives.json arcinsys.niedersachsen.de (level unknown, quoteFrom reply, replied 2026-12-01, robots Sitemap only, scope: pomůcky a část digitalizátů Dolního Saska a Brém, po jednom, pomalé výchozí tempo; odpověď bez tempa a automatického otevírání; katalog CC0 1.0, snímky zpravidla Public Domain Mark 1.0, licence u snímku má přednost; citace signaturou, na internetu odkaz „Verlinken“; jen NLA, ne Staatsarchiv Bremen) · CHANGELOG.cs.md 1.42.0 -->
 
 <a id="R9.12"></a>
 ## R9.12 Sčítání lidu jako pramen

@@ -180,9 +180,23 @@ defaults **Small** and **Circle** leave the card as before.
   preview in the settings shows the card's size ("card 236 × 96 px").
 - **Controls:** **Settings** → **Person card** → **Photo on the card** (between **Card detail** and the preview):
   **Size** **Small** · **Medium** · **Large**; **Shape** **Circle** · **Rounded square**.
-- **Since:** app 3.29.0; 3.30.0: initials in the photo's size
+- **Since:** app 3.29.0; 3.30.0: initials in the photo's size; 3.37.0: **Photo** and **Place**
+- **From app 3.37.0:** two more options; the defaults **With photo** and **Beside the name** leave the card as before:
+  - **Photo**: **With photo** · **No photo**. **No photo** takes the photo and the initials off the cards **Normal**,
+    **Detailed**, **Register** and **Custom**; the card is as without an avatar and the marks stand as a dot in the
+    card's corner, as on the card **Compact**. Size, shape and place are off, but they are kept. The sentence under the
+    option: "Cards without a photo or initials. Applies to the tree, its print, image export and poster on this
+    device." The portrait crop editor then says "The tree's cards show no photo (Settings → Person card).";
+  - **Place**: **Beside the name** · **Above the name**. **Above the name** puts the photo in the middle above the
+    name: the card **Normal** is narrower, 150 px, and 106, 120 or 152 px tall by the photo's size (a name on more
+    than two lines makes the card longer); **Detailed**, **Register** and **Custom** have the photo in the header, the
+    name below it;
+  - both options also apply in the tree's print, the image export, the poster and the saved HTML tree
+    ([A7.7](A7-book-pages-and-export.md#A7.7)); the saved tree takes them only until the reader chooses their own. A
+    stored option from an older version is read as **With photo** and **Beside the name**.
 
 <!-- zdroj: app:28480ea1 src/types.ts NORMAL_PHOTO_BOX (188×64/34, 200×64/48, 236×96/80), src/settings.ts (zařízení, výchozí small + circle), src/ui/card-fields-ui.ts, src/renderer.ts · b71d561a src/card-width.ts cardAvatarSize (30/44/72), výška Vlastní 70/98 + 17 na řádek · strings.ts cardDensity.photoTitle, photoSize, photoSmall, photoMedium, photoLarge, photoShape, photoCircle, photoRounded, photoCompact, size · CHANGELOG.cs.md 3.29.0 „Fotka na kartě“ · dirigent:test/vysledek-1115-app-096-fotka.md · spec 096 P1 · export: app:64ae50ca src/export-image.ts, src/renderer.ts (poster, PDF po listech; výchozí small + circle bajt po bajtu jako dřív), strings.ts cardDensity.photoScope · spec 096 P2 · 3.30.0: app:0bed2a88 src/types.ts NORMAL_PHOTO_BOX (avatar = fotka i iniciály), src/renderer.ts viewHasAvatar (dřív viewHasPhoto), src/card-width.ts normalCardTextWidth (126 px u každého avataru), avatarInitialsSize (avatar × 0,36: 17/29, 16/26), src/export-image.ts getPosterCardPhoto (každá karta s avatarem), strings.ts cardDensity.photoScope · e2e/card-photo.spec.ts, poster-card-photo.spec.ts · CHANGELOG.cs.md 3.30.0 „Fotka na kartě“ · spec 103 K2.1–K2.3 · dirigent:test/vysledek-1116-app-103-tabulka.md -->
+<!-- zdroj 3.37.0: app:9e6b9e74 src/layout-config.ts NORMAL_PHOTO_ABOVE_BOX (150 × 106/120/152), NORMAL_PHOTO_ABOVE_PAD · src/settings.ts (show, place; starší volba = s fotkou, vedle jména) · src/ui/card-fields-ui.ts · src/export-image.ts · src/ui/portrait-editor.ts:174 notOnCard · strings.ts cardDensity.photoShow, photoOn, photoOff, photoPlace, photoBeside, photoAbove, photoNone, portrait notOnCard · CHANGELOG.cs.md 3.37.0 „Rodiče na místě a fotka na kartě“ · dirigent:spec/176 K2.1–K2.3 -->
 
 <a id="A6.1.5"></a>
 ### A6.1.5 Lineage markers
@@ -344,6 +358,28 @@ in another place of their own order. Without an order set by hand the order by t
 
 <!-- zdroj 3.36.0: app:6e910fd8 src/card-fields.ts cardMarriage (isPrimary, jinak unionsInOrder[0]) · app:f08db634 src/lineage.ts (unionsInOrder, sortByBirth přes inBirthOrder), src/book-blocks.ts, src/family-pages-html.ts, src/person-page.ts (partnersInMarriageOrder) · app:57e4ae9d src/csv-export.ts, src/gift-guide.ts (marriagesLatestFirst), src/gift-preview-model.ts, src/picker-distinguish.ts (marriagesLatestFirst), src/ui/person-read-ui.ts, src/ui/relationships-panel.ts · app:1de1446d src/csv-export.ts (pořadí nechráněného stromu) · dirigent:spec/166 C12–C17, N2–N6 -->
 <!-- zdroj: app:35ac39dd src/marriage-order.ts marriageOrder (manual: pořadí partnerships, jinak compareMarriages; standIns omit|last), marriagesInOrder, marriageOrderIndex, inMarriageOrder, marriagesLatestFirst, marriageOrderClash (jen ruční, klíč A > klíč B, bez data nikdy), marriageClashDetail, tidyMarriageOrderMark · src/data.ts setMarriageOrder, clearMarriageOrder (Zpět undo.marriageOrder, auditLog.updatedPerson 'Pořadí sňatků'; false jen ke čtení / zamčená osoba; Podle dat ponechá partnerships) · merge: ponechaná osoba drží pořadí, odebrané za ní, manual nepřebírá · extractSubtree (dárek, export části) · src/ui/relationships-panel.ts, src/ui/marriage-order-ui.ts (unionOrdinal, ↑ ↓ jen bez zámku a jen ke čtení, stateAuto/stateManual, byDates, clash s neuloženými daty, added, position) · src/person-page.ts personPage.marriageOrderLink (links==='app', editovatelná osoba, 2+ svazky), dialog dialogTitle (telefon list 44 px, 560 px), clashPage jen v okně · src/book-blocks.ts, src/family-pages-html.ts marriageOrder (do 3.32.0 podle roku), src/fan-chart.ts familiesOf · src/types.ts Person.marriageOrderManual, migrateData v28 · strings.ts marriageOrder.*, undo.marriageOrder · CHANGELOG.cs.md 3.33.0 „Pořadí sňatků“ · dirigent:spec/152 -->
+
+<a id="A6.1.8"></a>
+### A6.1.8 Parents in place where ancestors are related through more than one line
+
+When a son and a daughter of the same ancestors both lead to the central person (the ancestors are related through
+more than one line), the Family view draws the second line as descendants. A person married into this line then stood
+without parents, although the parents belong in the view; only a focus on that person showed them. From app 3.37.0 the tab
+"▸ parents" shows them right in place.
+
+- The card of such a person has the tab "▸ parents" like an ancestor at the edge of the depth **Ancestors**
+  ([A6.1.3](#A6.1.3)). A click shows the person's parents above the card with their family and ancestors; a second
+  click hides them again.
+- The tab's bubble names the parents, says why they are missing ("Not drawn here: the families are related through
+  more than one line.") and offers **Focus on …** as the other way ("A new centre of the tree with all its
+  branches.").
+- **Limits:** the central person, the depth and the other cards stay; neither the data nor the saved views change. The
+  parents shown count like other families shown in place: a new central person, another view or tree cancels them.
+- **Controls:** app, Family view: the tab "▸ parents" on the person's card; in the bubble **Focus on …**.
+- **Since:** app 3.37.0
+
+<!-- zdroj: app:4d52c0eb src/layout/pipeline/4-measure.ts parentsWithoutBlock, src/layout/pipeline/index.ts extraDepthFor, types.ts LayoutResult.parentsNotBuilt · src/renderer.ts depthEdge (ancestorDepthEdge + parentsNotBuilt), parentsTab bublina (parentsOtherLine, nestedFocusHtml) · strings.ts focus.parentsOtherLine, nestedFocusRow, nestedFocusHint · e2e/parents-tab.spec.ts · test/implex-inlaws.json · CHANGELOG.cs.md 3.37.0 „Rodiče na místě a fotka na kartě“ · dirigent:spec/176 K1.1–K1.3, tiket K068 (a) -->
+
 <a id="A6.2"></a>
 ## A6.2 The Descendants view
 
@@ -388,6 +424,9 @@ The Timeline shows the people of the view as life bars on an axis of years.
   ([S11.1](S11-protecting-living-people.md#S11.1)); the same rule gives the mark † on the cards ([A6.1](#A6.1)).
   The section **History during the life** in the person's detail has the person's history only ([A6.3.4](#A6.3.4),
   [A6.3.8](#A6.3.8)).
+- **From app 3.37.0:** the column of names is as wide as the names need; a long name is shortened first (titles,
+  given names), then goes onto two lines, and the surname is not cut off. On a touchscreen a held finger shows the
+  whole name. The poster and the print have the column by the names too ([A6.3.9](#A6.3.9)).
 - **From app 3.30.0:** with the **Lineage markers** on ([A6.1.5](#A6.1.5)) a lineage sign in the chosen shape stands
   before the person's name (a person in both lineages two signs, with parents of the same sex 1 and 2); hovering over
   the sign says the lineage in words. The life bar keeps the gender colour and is not tinted. The timeline poster
@@ -660,7 +699,10 @@ describes: "Son Josef Horák born", "Daughter Marie Horáková died (2 years)", 
   separation.
 - **Controls:** no setting; applies in the app's language.
 - **Since:** app 3.36.0
+- **From app 3.37.0:** a relative's age at death with an uncertain date is "(about 28)" as on the family pages; when
+  the dates give no age (">1880"), none.
 
+<!-- zdroj 3.37.0: app:c4756970 src/chronology-kin.ts (ageReached, card.ageAbout místo ageBetween) -->
 <!-- zdroj: app:bec70eaa, 043aa3cf, d5146892 src/chronology-kin.ts kinWordFor (dítě, rodič, partnerTerm: married/divorced → manžel/manželka, jinak partner; ostatní findRelationship), familyRelTerm, twinNames, afterName (kinTwin, kinAge, shielded bez roku a věku), kinPointHtml, kinCoupleEventHtml, kinNamesHtml (vztah jen u příbuzných), fillKin (span.ev-rel, nezlomitelná mezera) · strings.ts personModal.kinBorn, kinDied, kinDiedBuried, kinBuried, kinMarried, kinDivorced, kinParted, kinAge, kinTwin, lifelineMarried, sectionLifeline · CHANGELOG.cs.md 3.36.0 „Vztah v chronologii“ · app:640827fa · dirigent:spec/164 §12, K1.7 -->
 <!-- zdroj: app:82793dbc src/chronology-kin.ts:236 (unmarried → kinPartnered), :241 (lifelinePartnership, lifelinePartnershipUnknown) · strings.ts personModal.kinPartnered, lifelinePartnership, lifelinePartnershipUnknown · dirigent:spec/166 D2 -->
 
@@ -720,6 +762,52 @@ detail on the Timeline, on the person page, in the book, on the family pages and
 - **Since:** app 3.36.0
 
 <!-- zdroj: app:b7150631, b37cbd6a, 236607e3, 3b9f2791, d45046d1, 1a84d85b (ověřeno na cc8fc500) · src/history.ts residencePoints (RESIDENCE_KINDS, první křest za narození), LIVED_MARGIN 5, PRESENT_YEARS 30, HISTORY_EARLIEST_YEAR 1600, lifeEndYear, livedSpan, placesInYear, personLived (kraj ze všech míst v letech vazby), livedYearOf (jen v lo–hi), parentResidences (jen rodiče, každý do konce svého života), lifeBounds (lo = narození ?? první údaj), computePersonHistory (každá událost jednou), computeTimelineHistory, computeTimelineDetailHistory · src/events.ts:146 NOT_RESIDENCE_EVENT_TYPES · src/person-page.ts:772 (parents jen mimo chráněnou žijící), historyNoPlace · src/book-blocks.ts:629 historyMax 3 / 6 · src/ui/history-card-ui.ts:323 · src/ui/timeline-detail-ui.ts:631–634 · src/rod-timeline.ts buildRodTimeline (členové a manželé, bez rodičů, chráněná osoba se nepočítá) · strings.ts history.byParents, byParentsNote, stateNoPlace, timeline.detail.secHist, eventTypes.* · CHANGELOG.cs.md 3.36.0 „Dějiny za života“ · dirigent:spec/166 K2.6, N8, N9, D7 -->
+
+<a id="A6.3.9"></a>
+### A6.3.9 The column of names
+
+The column of names to the left of the axis is as wide as the names need. Before every drawing the app measures the
+names in the axis's font; when the font is still loading, it computes the column again once the font has loaded. Up
+to app 3.37.0 the column had a fixed width (160 px, on a phone 96 px) and cut long names off.
+
+- **Layout:** all rows have the same height in one drawing.
+  - on a computer the name and the years stand on one line, the years as a column on the right, when all names fit
+    whole that way;
+  - otherwise each name has its own line with the years in small type under it. On a phone the years are always
+    under the name; for a person's family on the axis the relation and the shared time stand there instead of the
+    years ([A6.3.6](#A6.3.6));
+  - years: "1705–1760", a living person "1950–", an unknown end "1705–?", without a year of birth "† 1709".
+- **Width of the column:** on a computer from 160 px up to a quarter of the axis's width, where this upper limit is
+  always between 220 and 300 px; on a phone from 96 px up to a third of the axis's width; in print 160 to 300 px. The
+  person's detail takes its panel before the measuring.
+- **Shortening:** a name that does not fit into the column is shortened in this order:
+  1. without titles;
+  2. the first given name whole, the others as initials ("Josef V. Horák");
+  3. all given names as initials ("J. V. Horák");
+  4. two lines: the given names above the surname, then the first given name with initials above the surname, then
+     the surname broken after a hyphen ("Horáková-" / "Vlková"), finally initials above the surname.
+
+  The surname is not shortened and breaks only after a hyphen. An ellipsis "…" comes only where no form fits. A name
+  gets two lines only when it does not fit on one line even shortened; the rows of the whole axis are then taller.
+- **The same shortening:** two people whose names would be shortened to the same form keep their given names whole
+  (on one line, or above the surname).
+- **A note under the name:** the relation and the shared time on a phone do not widen the column; what does not fit
+  ends with an ellipsis. Years under the name do widen the column.
+- **An open row:** in the detail on the axis ([A6.3.4](#A6.3.4)) the name is whole, wrapped in the column, and the row
+  is as tall as the name needs.
+- **Holding a finger:** on a touchscreen a finger held for half a second on a name or a line shows a small card with
+  the whole name, as hovering with the mouse does. Moving the finger more than 10 px or a second finger (a pinch)
+  cancels the hold. Lifting the finger hides the card and does not open the detail; a short tap opens the detail as
+  before.
+- **Poster:** the column of names has the width of the longest whole name with the years and the lineage sign, from
+  190 to 360 px; the years stand as a column on the right. An ellipsis comes only beyond 360 px. The PDF in sheets has
+  the same column as the image.
+- **Print** (the browser's print, Ctrl+P): the whole axis without the detail; the column is shortened the same way as
+  on the screen.
+- **Controls:** app: the view **Timeline**; on a touchscreen holding a finger on a name; **Export poster**.
+- **Since:** app 3.37.0
+
+<!-- zdroj: app:e28aa5cb, fd34000e, 9acab771 src/timeline-names.ts timelineLabelBounds (print 160–300, narrow 96–w/3, jinak 160–min(300, max(220, w/4))), labelYears, nameVariants, twoLineVariants, surnameBreaks, planTimelineLabels (line/under/two, rowH 30/28, 44/40, stejný tvar → celé křestní jméno, ellipsize jen když nic nesedí, poznámka spec 164 sloupec nerozšiřuje), posterLabelW (190–360) · src/renderer.ts timelineNameMeasure, timelineFontsPending, beforeprint timelinePrinting · src/timeline-chart.ts timelineRowSub, plakát labelYears vpravo · src/ui/export-image-ui.ts timelinePosterGeometry(model, meta, branches) · src/ui/timeline-detail-ui.ts wireTimelineHold (HOLD_MS 500, HOLD_MOVE_PX 10, druhý prst, swallow click), timelineOpenRow labelW · v3.36.0 renderer LABEL_W 96/160 · CHANGELOG.cs.md 3.37.0 -->
 
 <a id="A6.4"></a>
 ## A6.4 Fan
@@ -965,12 +1053,17 @@ service (Nominatim). It sends only the name of the place as it is written in the
 tree from the research, places are identified by the research ([R4](R4-places.md)).
 
 - **Limits:**
-  - before the first lookup the app asks (**Look up coordinates online?**). Only place names leave the app, no names
-    of people, dates or relations. At most one request about every second;
+  - the map searches only at a person's request: with the button **Find N places on the map** in the status bar
+    ([A6.5.2](#A6.5.2)), **Try again** after an error, or for one place in the **Places** window and in the place's
+    menu ([A6.5.10](#A6.5.10), [A6.5.12](#A6.5.12)). Opening the map or the **Places** window searches nothing by
+    itself;
+  - before the first search the app asks (**Find places on the map online?**, the button **Find on the map**; up to
+    app 3.37.0 **Look up coordinates online?**). Only place names leave the app, no names of people, dates or
+    relations. At most one request about every second;
   - the coordinates are saved into the tree: each place is looked up once, and the map then works offline too;
   - the automatic lookup takes the service's **first result** for the written name. Up to app 3.23.0 it did not tell
     apart towns of the same name: a place could thus land in a town of the same name elsewhere. A location that does
-    not fit the tree is marked **Check** ([R4.4.1](R4-places.md#R4.4.1));
+    not fit the tree is marked **Suspicious location** (up to app 3.37.0 **Check**, [R4.4.1](R4-places.md#R4.4.1));
   - only a place with a house number that the service did not find is looked up by its town. Of the towns of that
     name, the one nearest the tree's other places is chosen (“Several towns have this name; the one nearest the tree’s
     other places was chosen.”); the place shows **Located by the town of …**;
@@ -994,7 +1087,17 @@ tree from the research, places are identified by the research ([R4](R4-places.md
   service.
 - **Since:** app 1.10.0; **Wrong spot? Fix this place** 1.10.1; **Clean orphaned places** 2.1.0; the location by the
   town 3.21.0; the nearest town of the same name for every place and the number of towns in the check 3.24.0
+- **From app 3.37.0:**
+  - a location the map found by itself is written into the tree with the source **Map (OpenStreetMap)**, and the map
+    draws it as an outlined point until someone confirms it ([A6.5.9](#A6.5.9)). The centre of the tree counts the
+    locations **Picked from the map** too;
+  - the tree remembers the places the map did not find as **Not found by the map** ([A6.5.11](#A6.5.11));
+  - after a search a notice says how many places the map found, how many of them from several towns of the same
+    name and how many it did not find ("The map found 12 places, 2 of them from several towns of the same name. It
+    did not find 3 places."). When the map did not find something or chose from several towns, it offers
+    **Review ›**: it opens the **Places** window with the chip **To decide**. Otherwise it offers **Places**.
 
+<!-- zdroj 3.37.0: app:721227fd, a53a05b6, 9bf77959 (ověřeno na 9acab771) src/ui/map-ui.ts startGeocoding (jen mapBarAction('geocode') a busy.retry), confirmGeocoding (consentTitle, consentConfirm, consentBody podle výzkumu), stampedGeo 'map', markPlacesMissed, geocodeDone (multi), geocodeCheck → filter decide · src/geocode.ts isPersonsGeo (hand, pick, keptAt) · src/ui/places-identify-ui.ts run · strings.ts map.consentTitle, consentConfirm, geocodeDone, geocodeCheck -->
 <!-- zdroj: app:src/geocode.ts hlavička, REQUEST_INTERVAL_MS=1100, geocodePlace (limit 1, parseGeocodeResponse první výsledek), geocodeTown/pickTownHit nearestTo (od v3.21.0), geocodePlaces townFallback · app:src/strings.ts map.consentTitle, consentBody, settingLabel, wrongSpot (v1.10.1), searchLabel, attachOnly, useForOthers, cleanOrphans (v2.1.0), nearestTown, byTown, doneWithMisses · FB podnět 2026-11-04 (stejnojmenná obec) · od 3.24.0: geocode.ts treeCenter (medián, PERSONS_CENTER_MIN=3), sameNamedTowns, pickPlaceHit (townChoices), buildGeocodeUrl limit · place-check.ts multi count · strings.ts checkMulti(n) · merge-executor test (ruční poloha zůstane) · commit 046967d -->
 
 <a id="A6.5.2"></a>
@@ -1004,25 +1107,39 @@ For a tree with a research, the map's status bar offers the places without a loc
 ([R4.4](R4-places.md#R4.4)). The button opens the **Places** window with a preview; places go to the research's queue
 only after **Queue**.
 
+- **Status bar:**
+  - until the map has searched all places without a location in the scope: "N places on the map, K without a
+    location.", **⌖ Find K places on the map**, for a tree with a research **Look up in the research**, and
+    **Places**. Under the buttons a quiet line "The map searches at once and free, the research when it runs.";
+  - when the map has already searched all places without a location ([A6.5.11](#A6.5.11)): "N places on the map · K
+    not found by the map", for a tree with a research **Look up in the research (n)** and "? N to confirm ›" (opens
+    **Waiting** in the research panel), then **Places**. **Find … on the map** is no longer there;
+  - **Places** is always in the bar, even when everything is on the map.
 - **Limits:**
-  - before the map's lookup the bar has **In the research** beside the map's own lookup. After the lookup, when the
-    map did not find some places, the bar shows "N places on the map · K not found by the map" and **Look up in the
-    research (K)**, possibly "N to confirm ›" (opens **Waiting** in the research panel);
-  - the button is there only for a tree with a research and only when something can be looked up: a place without a
-    location or not identified that is not in the queue yet, not being worked on and not waiting for an answer;
+  - **Look up in the research** is there only for a tree with a research on the computer where the research runs,
+    and only when something can be looked up: a place without a location (**Not looked up yet**, **Not found by the
+    map**) or **Not identified by the research** that is not in the queue yet, not being worked on and not waiting
+    for an answer;
   - the **Places** window shows the preview "Look up N places not on the map in the research". Nothing is queued
     before **Queue N places**, and no place is queued twice;
-  - when the research runs on another computer, or on a phone, the app says instead of the window where the lookup
-    works: "Look up and check work in the research on the computer where it runs. Place states come here with the
-    tree.", on a phone "Look up and check work on the computer with the research. Questions about places can be
-    answered here too, in Waiting." An older research: "This version of the research does not look up places yet.";
+  - on another computer and on a phone the button is not there and the quiet line says "The research looks up on the
+    computer where it runs."; in a window without the main window open "Research actions go through the main window
+    of the app; the main window is not open now."; with an older research "This version of the research does not
+    look up places yet; the states of places from the research are shown.";
   - while following the research on the map ([S4.1.3](S4-research-from-the-app.md#S4.1.3)) the line "… – no position
-    on the map" offers **Look up in the research**: it queues that one place at once, without a preview; the queuing
-    can be undone in the notice.
-- **Controls:** app: the map → the status bar → **In the research**, after the map's lookup **Look up in the research
-  (K)** → the **Places** window → **Queue N places**.
+    on the map" offers **Open in Places** and on the computer with the research **Look up in the research**: it
+    queues that one place at once, without a preview; the queuing can be undone in the notice. Elsewhere the same
+    quiet line as in the bar stands under the lines.
+- **Controls:** app: the map → the status bar → **Look up in the research**, after the map's search **Look up in the
+  research (n)** → the **Places** window → **Queue N places**.
 - **Since:** app 3.25.0
+- **From app 3.37.0:** the button **In the research** is called **Look up in the research** and the map's lookup
+  **Find K places on the map**; the bar has a quiet line. The state after the search stays even after the tree is
+  opened again, because the tree remembers what the map did not find. On another computer and on a phone the quiet
+  line says the same instead of the explaining window. While following, the line of a place without a location
+  offers **Open in Places** instead of **Find position**.
 
+<!-- zdroj 3.37.0: app:9bf77959, 43f85293 (ověřeno na 9acab771) src/place-actions.ts mapBarState (after = missingTried >= missing) · src/ui/map-ui.ts renderMapStatus (look jen stepAccess ok, stavy none/missed/undet; confirm jen po hledání; barSub, mapBarAwayLine), map-follow-ui.ts (map.locate, mapFollowAwayHtml) · strings.ts map.lookUp, missing, barSub, barSubAway, places.onMap.notFound, lookResearch, lookResearchShort, confirm; places.dialog.mainClosed, steps.old; map.locate (v3.36.0 „Dohledat polohu“) -->
 <!-- zdroj: app:src/ui/map-ui.ts (stavový pruh, lookResearch, lookable), src/ui/place-actions.ts, src/ui/places-research-ui.ts (bulkLook, bulkLookHead, bulkLookGo, nic dvakrát), src/ui/map-follow-ui.ts (noCoords + places.research.look, Undo) · strings.ts map.onMap.notFound, lookResearch, lookResearchShort, lookResearchTitle, confirm; places.dialog.elsewhere, phoneLine, oldResearch · CHANGELOG.cs.md 3.25.0 · commit 2246ca28 · spec 058 -->
 
 <a id="A6.5.3"></a>
@@ -1257,6 +1374,192 @@ events of the person and of the couple). A place without coordinates counts as a
 - **Since:** app 3.31.0
 
 <!-- zdroj: app:src/places.ts personHasMapPlace (narození, úmrtí, události osoby, svazek start/end/události; místo bez souřadnic se počítá) · src/ui/map-ui.ts renderMapStatus (map-status-unplaced, ne při geocodingu, chybě, offline) · src/ui/map-scope-ui.ts (Tabulka v rozsahu výběru s filter noPlace) · src/ui/table-view/table-ui.ts openTableForSelection · src/ui/table-view/table-filter.ts CHIP_ORDER noPlace · strings.ts map.selUnplaced, selUnplacedLink, table.chip.noPlace, chipNoPlaceTitle · app:2a578474, 39020cf1 · ZADANI_DEV_vyber-osob §5 · spec 120 K1.4 -->
+
+<a id="A6.5.9"></a>
+### A6.5.9 The source of a location
+
+Every location on the map carries who picked it. By the source the app says how sure the location is, and draws the
+point filled, or only outlined.
+
+| Source (mark) | Who picked the location | The sentence in **Why here** |
+|---|---|---|
+| ◆ **Identified by the research {date}** | the research from the records ([R4.1](R4-places.md#R4.1)) | the research's reasoning |
+| ◆ **Decided in the research {date}** | a person in an answer to a question of the research ([R4.5](R4-places.md#R4.5)) | "A person decided it in the research; the research does not change it." |
+| ✛ **Placed by hand** | a person under the cross on the map | "Placed on the map on {date}. Nothing overwrites a location set by hand." |
+| ⌖ **Picked from the map** | a person from the map's search results | "Picked from the map's results on {date}." |
+| ⌖ **Map (OpenStreetMap)** | the map itself by the name ([A6.5.1](#A6.5.1)) | "The map picked it by itself by the name; nobody confirmed it." |
+| ⇄ **Taken from elsewhere** | the research took the location from another source | – |
+| **Source of the location unknown** (no mark) | not recorded, for example at a location from an earlier version of the app | "An older location: it is not known who picked it; nobody confirmed it." |
+
+- **Filled and outlined point:** the map draws a location from the research or from a person as a filled point. A
+  location the map picked by itself, and a location without a source that nobody has confirmed, it draws as an
+  outlined point, also in **Migration over time**. **Keep** at a suspicious location ([R4.4.1](R4-places.md#R4.4.1))
+  confirms it: the point is filled and **Why here** says "Kept by a person after the check." When the location
+  changes, the confirmation no longer holds.
+- **Legend** **Points on the map** in the status bar: a filled point "confirmed location", an outlined one "picked by
+  the map itself", a point with **!** "suspicious". It is shown only when the map shows both kinds of points or a
+  suspicious location.
+- **A place's bubble** on the map has the badge of the state and of the source, and at each location **Why here ›**:
+  who picked the location and the sentence of sureness, for a location from the research its reasoning. At a
+  suspicious location there is the reason ("Suspicious location: …") and **Keep**, **Change location** and **Check in
+  the research**. On a phone and on another computer than the one where the research runs, the last button is
+  replaced by "Check in the research works on the computer with the research."
+- **Limits:**
+  - the source is written into the tree with the location: the map writes **Map (OpenStreetMap)**, a pick from the
+    results **Picked from the map**, placing under the cross **Placed by hand**; the source of a location from the
+    research comes with its record;
+  - **Check in the research** is not offered at a location from a person (**Placed by hand**, **Picked from the
+    map**, **Decided in the research**);
+  - the research gets only the coordinates, not the source of the location ([R4.3](R4-places.md#R4.3)).
+- **Controls:** app: the map → a point → **Why here ›**, **Keep**, **Change location**, **Check in the research**; the
+  **Places** window → **Why here** ([A6.5.10](#A6.5.10)); the person's detail → the mark of the source
+  ([A6.5.12](#A6.5.12)).
+- **Since:** app 3.37.0 (up to app 3.37.0 **Why here** was only at a location from the research and all points were
+  filled)
+
+<!-- zdroj: app:721227fd, 0f9f5c38, 1f5c4013, a53a05b6, f987f2bb, abf369d6 (ověřeno na 9acab771) src/place-identity.ts PlaceOrigin, isPersonOrigin, isConfirmedLocation (map/unknown jen s keptAt = hash polohy), placeSureText, ORIGIN glyfy · src/types.ts PlaceGeo.origin · src/places-bridge.ts originOfBy (research/person→decided/adopted→other) · src/ui/map-ui.ts startGeocoding stampedGeo 'map', mapPointMarks, mapBarLegendHtml, bublina whyHere, phoneCheck · src/places-dialog.ts canCheck, hasWhyHere · strings.ts places.origin, places.sure, places.onMap.whyHere, checkMark, phoneCheck, map.legend* -->
+
+<a id="A6.5.10"></a>
+### A6.5.10 The Places window: the state and whose turn it is
+
+The **Places** window shows for each place its state and whose turn it is. Three ways look for a location, each with
+its own word: **Find** is the map's search, **Look up** the research's, **Place by hand** a person's.
+
+- **At the top:** the scope switch (only when opened from the map, [A6.5.7](#A6.5.7)), the steps **How a place gets
+  onto the map**, a summary with chips and the bulk actions. The steps:
+  - ⌖ "The map (OpenStreetMap) searches by name – at once, free, only the name goes out.";
+  - "The research – what the map does not find, or finds more than once, it identifies from the records (parish,
+    district, years) when it runs." (only for a tree with a research, with the AI badge);
+  - ✛ "A person – where nothing fits, places it by hand on the map. Nothing overwrites a location set by hand.";
+    without a research "A person – what the map does not find, or finds more than once, is picked from its results or
+    placed by hand. …";
+  - on another computer and on a phone the note "Look up and check work on the computer where the research runs;
+    questions can be answered from here too, in Waiting.", with an older research "This version of the research does
+    not look up places yet; the states of places from the research are shown."
+- **Steps collapsed or expanded:** expanded at the first opening on a device; always expanded when some place waits for
+  a search (**Not looked up yet**, **Not found by the map**); collapsed when everything is on the map, and on a phone
+  turned sideways. On a phone they expand only when someone expanded them there before. Otherwise the last choice
+  applies; it is remembered on the device.
+- **Groups and chips:**
+
+| Group (chip) | States | Sentence under the heading |
+|---|---|---|
+| **Waiting for a decision** (**To decide**) | **Not found by the map**, **To confirm**, **Not identified by the research**, **Suspicious location** | "The map or the research found no sure location. A person decides." |
+| **Not looked up** | **Not looked up yet** | "Nobody has looked yet." |
+| **Waiting for the research** (**At the research**) | **Queued in the research**, **The research is looking…** | "Starts at the next run of the research." |
+| **Done** | **On the map**, **Confirmed by the research {date}**, **Located by the town of {town}** | – |
+
+  - the groups go in this order. The chips go in the order **To decide**, **At the research**, **Not looked up**,
+    **Done**; the chip **At the research** is only for a tree with a research. A chip shows only with a non-zero
+    count, **Done** always;
+  - group headings with a count are there only with the sort **By state** (the default). The heading **Waiting for a
+    decision** has **Handle in Waiting (N) ›** when there are places to confirm; the heading **Waiting for the
+    research** has **Run now** when there is a queue and the research runs on this computer. A group of one place's
+    entries is sorted by its most urgent entry;
+  - the state **On the map** has the source beside it as a separate badge ([A6.5.9](#A6.5.9)).
+- **Actions at a place by state:**
+
+| State | Actions |
+|---|---|
+| **Not looked up yet** | **Find on the map**, **Look up in the research** |
+| **Not found by the map** | **Search differently**, **Look up in the research**, **Place by hand** |
+| **Queued in the research** | **Remove from the queue** |
+| **The research is looking…** | none |
+| **To confirm** | **Answer in Waiting ›** |
+| **Not identified by the research** | **Why here**, **Look up again**, **Find on the map**, **Place by hand** |
+| **Suspicious location** | **Keep**, **Change location**, **Check in the research**, **Why here** |
+| **On the map**, **Confirmed by the research**, **Located by the town of …** | **Why here**, **Change location**, **Check in the research**, **Remove** (not at a location by the town) |
+
+  The research's actions are only for a tree with a research. At places **Done**, **Check in the research** is only at
+  a location that a person did not pick.
+- **Search at a place:** opening the window at one place (from the map, the place's menu, the search of the tree, the
+  history or the following) only opens its search; the app asks about the map only after **Find on the map**,
+  **Search** or from the place's menu. Under the search field: "⌖ The OpenStreetMap map searches by the name only.
+  After a pick the location is “Picked from the map”; the entry in the tree does not change."
+  - picking a result writes the location with the source **Picked from the map**, and so does picking a town that is
+    nearby. A result with a warning counts at once as **Keep**;
+  - an empty result writes **Not found by the map** ([A6.5.11](#A6.5.11)) and offers "Other ways, in this order:" the
+    map differently (another form of the name, or a town nearby), the research and a person. Under the results is
+    **None fits?**;
+  - **Place by hand**: "✛ Placed by a person: the place goes under the cross in the middle of the map." The place will
+    be **Placed by hand** and the research does not change it.
+- **Bulk actions:** **Look up all off the map (n)** and **Check all locations (n)** ([R4.4](R4-places.md#R4.4)). The
+  check leaves out the locations a person picked, and the bulk lookup also takes places **Not found by the map**.
+- **Controls:** app: the map → **Places**; **Sort** → **By state**; the chips **To decide** · **At the research** ·
+  **Not looked up** · **Done**.
+- **Since:** app 3.37.0 (formerly the window began with an introductory sentence and the states were called **Not on
+  the map yet**, **Being looked up…**, **Not identified** and **Check**)
+- **From app 3.37.0:** the small map at a suspicious location (**Show on the map**) shows the location among the
+  tree's other places in a frame around the place, not the whole tree (formerly a frame around all the tree's places).
+  In the frame are the tree's places within 60 km and, for a location far from the family
+  ([R4.4.1](R4-places.md#R4.4.1)), also the family's places the distance is measured from: the nearest of them and
+  those no further than twice its distance. When there is none of these, the frame holds the nearest place of the tree
+  within 300 km, otherwise the place alone (a frame of about 40 km). The map zooms in no further than level 13; the
+  tree's other places are drawn wherever they fall in the frame.
+
+<!-- zdroj: app:82931802 src/place-find.ts checkMapFit, smallMapView, MINI_MAX_ZOOM 13 · src/place-check.ts farComparedPoints (místa rodiny nálezu „daleko“), PLACE_FAR_KM 60 · src/ui/places-find-ui.ts drawPlaceCheckMap · strings.ts places.find.showOnMap, hideMap · test src/__tests__/place-check-map.test.ts · 387db149 (malá mapa u polohy k prověření od 3.25.0) -->
+<!-- zdroj: app:1f5c4013, a53a05b6, f987f2bb, abf369d6, c8d6c28e, 3899773a, 9bf77959 (ověřeno na 9acab771) src/place-identity.ts placeTurn, PLACE_TURNS (decide, none, research, done), PLACE_CHIPS (decide, research, none, done), glyfy stavů · src/places-dialog.ts placeRowActions, canCheck, hasWhyHere, placesStepsOpen, DEFAULT_PLACES_SORT='state' · src/ui/places-manager-ui.ts (bez úvodní věty, kroky, nadpisy skupin jen při state, decide → waitingN, research → runNow) · src/ui/places-identify-ui.ts (run/data-run, searchWho, pick, byTown pick, prázdný výsledek → markPlacesMissed, emptyNext, noneFits, pinHead) · strings.ts places.state, places.dialog.chip, turn, turnSub, steps.*, findAgain, hand, searchWho, empty*, pinHead, research.checkAll, lookAll · v3.36.0 strings places.state -->
+
+<a id="A6.5.11"></a>
+### A6.5.11 Not found by the map
+
+A place the map searched for and did not find is remembered by the tree as **Not found by the map**. The state stays
+even after the tree is opened again, so the map's status bar and the **Places** window show the state after the
+search.
+
+- **When it is written:** after a search from the map's bar for each place the map did not find, and after an empty
+  result of the search for one place in the **Places** window. The date and the tried forms of the name (at most 5)
+  are written with the place.
+- **When it goes away:** the place gets a location (from the map, by a pick, by hand or from the research), or the
+  place is renamed or merged with another. When the tree is loaded again from the research it stays, except for the
+  places the research has placed meanwhile.
+- **Limits:**
+  - the state **Not found by the map** applies only to a place the research does not have in its records; otherwise
+    the place shows the research's state;
+  - the record is only in the tree: it does not go to the research, has no **Undo** step, is not written into the
+    history of changes and is not written in read-only mode. A place with a location is not written. The tree holds
+    at most 50 000 such places;
+  - **Find N places on the map** disappears from the bar once the map has searched all places without a location in
+    the scope ([A6.5.2](#A6.5.2)). While there is a place **Not looked up yet** among them, the search takes all
+    places without a location in the scope, also those the map did not find before.
+- **Controls:** app: the **Places** window, the chip **To decide**; at a place **Search differently**, **Look up in the
+  research**, **Place by hand**.
+- **Since:** app 3.37.0
+
+<!-- zdroj: app:a53a05b6, 9bf77959 (ověřeno na 9acab771) src/types.ts StromData.placesMissed {at, q} · src/data.ts markPlacesMissed (bez Zpět, bez záznamu změn, mimo otisk, readOnly ignoruje, místa s polohou přeskočí), dropPlacesMissed (setPlaceGeos, přejmenování :3198, sjednocení :3229), sanitizePlacesMissed (50 000, 5 tvarů) · src/quality-dismiss.ts carryOverTreeDecisions · src/place-identity.ts (missed && !rec) · src/ui/map-ui.ts startGeocoding (markPlacesMissed), mapMissingPlaces (bez vyloučení missed), renderMapStatus missingTried · src/place-actions.ts mapBarState after · src/ui/places-identify-ui.ts prázdný výsledek -->
+
+<a id="A6.5.12"></a>
+### A6.5.12 A place in the person's detail
+
+In a person's events (the person's detail, the life timeline) each place shows how it stands with its location and
+offers the step that is next.
+
+- **A place without a location** has a small badge of its state (**Not looked up yet**, **Not found by the map**,
+  **Queued in the research**…), which opens the place's menu.
+- **A place with a location** has only a muted mark of its source (◆, ✛, ⌖, ⇄; the name of the source in the
+  tooltip). A location without a stated source has no mark. A suspicious location has the button **! Suspicious**
+  before the mark, which opens the menu. The name of a place with a location still opens the map.
+- **The place's menu:** in the header the badge of the state and of the source (for **Not identified by the research**
+  also the reason). Items by state:
+
+| State | Items |
+|---|---|
+| **Not looked up yet**, **Not found by the map** | **Find on the map** (main), **Look up in the research**, **✛ Place by hand**, **Open in Places** |
+| **Queued in the research** | **Remove from the queue**, **Open in Places** |
+| **The research is looking…** | **Open in Places** |
+| **Not identified by the research** | **Open in Places** (main), **Look up again**, **Find on the map**, **Place by hand** |
+| **Suspicious location** | **Show on the map**, **Keep** (main), **Change location**, **Check in the research**, **Open in Places** |
+
+  At the end of the menu is the house, when the place has one. The research's actions are only for a tree with a
+  research on this computer; elsewhere one sentence under the items says where the research looks up. **Check in the
+  research** only at a location that a person did not pick. **Keep** confirms "Location kept. The suspicious mark (!)
+  comes back only if the location changes."
+- **Limits:** on a phone the menu opens as a sheet. In a read-only tree the badge is plain and the menu does not open.
+- **Controls:** app: the person's detail → **Events** → the state badge, **! Suspicious** or the mark of the source at
+  a place.
+- **Since:** app 3.37.0
+
+<!-- zdroj: app:d18e3f8d, b8a443ac, da29d24a (ověřeno na 9acab771) src/place-actions.ts (položky menu podle stavu) · src/ui/place-menu-ui.ts (hlavička se stavem a zdrojem, undet důvod, away věta, sheet na telefonu, dialog.kept) · src/ui/person-modal.ts (odznak stavu, značka zdroje s title, dCheck „! Podezřelé“, zamčený strom prostý odznak) · strings.ts places.dialog.dCheck, kept, map.locate -->
 
 <a id="A6.6"></a>
 ## A6.6 The selection of people
@@ -1800,11 +2103,17 @@ saves a custom view.
   in the change history. They go with the tree into the backup (JSON) and, when a part of the tree is separated, into
   the new tree too. GEDCOM does not carry them; a tree from the research keeps them when a new version is loaded.
   A damaged view is left out when loading.
+- **From app 3.37.0 (research 1.42.0):** views go with a send to the research, the research gives them back in every
+  next version of the tree and a device has them as the computer does ([S2.2.4](S2-edits-from-the-app.md#S2.2.4),
+  [S5.18](S5-phone.md#S5.18)). When a version from the research is loaded, views are merged one by one: the newer
+  change wins, a deletion holds on the other side too. GEDCOM carries them only in the export **To share with
+  others** with the mode **Full data** and the whole tree ([S6.6](S6-tree-from-another-program.md#S6.6)).
 - **Limits:** an older app (from 3.19.0) opens a tree saved by app 3.27.0 read-only and never saves it; after the app
   is updated the tree can be changed again.
 - **Controls:** the menu **View** in the table's bar (**Built-in**, **Custom**, **Save as new…**, **Rename…**,
   **Delete**).
 
+<!-- zdroj: app:0a1c0a22, c34a8e7a src/ged-lists.ts _STROM_VIEW, mergeAppItems (_UPD, _DEL), src/data.ts tableViewsDeleted · src/ui/import-export.ts wholeFile · research:9e415881, 1d553cdc src/core/apprecords.ts views.json · spec/168 K1.1, O4 -->
 <!-- zdroj: app:src/ui/table-view/table-views.ts BUILTIN_VIEWS (9: overview, births, marriages, deaths, sources, gaps, checks, events, allSources), defaultViewId (události → Všechny události, prameny → Všechny prameny), defaultViewId, viewFromState, viewChanged, uniqueViewName, customViews (podle jména), workStorageKey strom.table.{treeId}, readTableWork, writeTableWork · table-columns.ts výchozí sloupce pohledů (:683 Sňatky, DEFAULT_VIEWS.events, .sources) · src/table-views-data.ts sanitizeTableView, keepTableViews (verze z výzkumu ponechá pohledy) · src/data.ts:298 sanitizeTableViews při načtení, :1720 saveTableView, deleteTableView (krok zpět, historie změn) · src/subtree.ts:148 · src/types.ts STROM_DATA_VERSION 17, StromData.tableViews · src/tree-manager.ts:630 isTreeNewer, src/data.ts:649 isNewerData (jen ke čtení, od aplikace 3.19.0) · src/ui/research-ui.ts, conflict-decide-ui.ts keepTableViews · strings.ts table.view, views.*, viewName.* (events, allSources), changed, save, saveAs, discard, builtinNote, saveAsMenu, renameMenu, deleteMenu, builtinLocked, viewWhat, deleteConfirm · commity d19a5942, c2d48747, 8ca649ff · neuložené změny všech pohledů v pracovním stavu (localStorage) se sanitizací: commit b1cbe546 (T54 G9, varianta c) -->
 
 <a id="A6.7.8"></a>

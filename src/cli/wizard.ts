@@ -23,7 +23,7 @@ import { appCopyOfInstall, appOpensLinks, defaultAppUrl, noticeStromApp, researc
 import { openForUser } from "../core/open.ts";
 import { createShortcut } from "../core/shortcut.ts";
 import { appMarkFromInstall, linkFiles, linkHandlerState, linkOwner, linksTakeable, registerLinks, type Sys } from "../core/links.ts";
-import { configDir, desktopDir, isolated, noLinks } from "../core/paths.ts";
+import { configDir, desktopDir, documentsInIcloud, inIcloudKept, isolated, noLinks, userHome } from "../core/paths.ts";
 import { chooseHistory, ensureShared, historySuggested, markHistoryAsked, setTreeSetting } from "../commands/setup.ts";
 import { moveHome, planMove, planUseExisting, repointSettings, researchHome, sameFolder, useExistingHome, type UsePlan } from "../core/relocate.ts";
 import { StromError } from "../core/errors.ts";
@@ -98,6 +98,11 @@ async function wizardSteps(ctx: Context, opts: { research?: boolean }): Promise<
   const keep = first ? {} : { back: ui(lang, "ui.keep") };
   // 2. Where the research lives.
   const was = s.home()?.value;
+  // a Mac whose documents iCloud keeps (K067): the folder suggested lies outside them, and why is said; a research
+  // there already: said, with a folder outside to type (Enter keeps it where it is — the person's choice)
+  if (!was && documentsInIcloud(ctx.env) && !inIcloudKept(ctx.homeSuggestion(), ctx.env))
+    out(ui(lang, "ui.setup.home.icloud", { folder: ctx.display(ctx.homeSuggestion()) }));
+  else if (was && inIcloudKept(was, ctx.env)) out(ui(lang, "ui.setup.home.icloud.was", { folder: ctx.display(path.join(userHome(ctx.env), "Strom")) }));
   let home: string;
   for (;;) {
     // (the suggestion never inside strom's program folder: settings lying in its node/ suggest a folder beside it)
@@ -209,7 +214,7 @@ async function wizardSteps(ctx: Context, opts: { research?: boolean }): Promise<
     const { value } = await chooseModel(ctx, lang, agent, cfg.models?.[agent]?.lead, { first, ...keep });
     writeStored(cfg, "model.lead", agent, value);
     if (agent !== "claude" && value === undefined) out(ui(lang, "ui.setup.model.strong", { agent: PROFILES[agent]!.name }));
-    // 5a. its reasoning effort, for an agent that takes one (high recommended); 0 or no answer keeps what is
+    // 5a. its reasoning effort, for an agent that takes one (medium recommended); 0 or no answer keeps what is
     const effort = await chooseEffort(ctx, lang, agent, cfg.models?.[agent]?.effort, keep);
     if (effort?.picked) writeStored(cfg, "model.effort", agent, effort.value);
   }
@@ -361,7 +366,7 @@ export async function modelStep(ctx: Context, run: (argv: string[], quiet?: bool
   const scope = ["--agent", agent, ...(kept?.source === "tree" ? ["--for-tree"] : [])];
   // (--yes: its effort is asked below, not by config set)
   if (pick.value !== now) await run(pick.value ? ["config", "set", "model.lead", pick.value, ...scope, "--yes"] : ["config", "unset", "model.lead", ...scope], true);
-  // with the model its reasoning effort (an agent that takes one): high recommended, 0 changes nothing
+  // with the model its reasoning effort (an agent that takes one): medium recommended, 0 changes nothing
   const effortNow = ctx.settings.resolve("model.effort", tree, agent);
   const effort = await chooseEffort(ctx, lang, agent, effortNow ? String(effortNow.value) : undefined, back);
   if (!effort?.picked || effort.value === (effortNow ? String(effortNow.value) : undefined)) return;

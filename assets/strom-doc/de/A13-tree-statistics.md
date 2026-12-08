@@ -63,6 +63,7 @@ der Zeile **Nicht angegeben**. Der Anteil bezieht sich auf die Einheiten mit ang
 | | **Sterbealter**, **Alter bei der ersten Heirat**, **Alter beim ersten Kind** | Personen, in Fünfjahresgruppen | – |
 | | **Kinder pro Paar** | Paare | – |
 | Zeit | **Geburten im Lauf der Zeit** | Personen | **Gruppieren** (**Nach Jahrzehnten** / **Nach Monaten**) |
+| Baum | **Belege der Angaben** (ab App 3.37.0, [A13.7](#A13.7)) | Angaben | **Angabe** (**Alle**, **Name**, **Geburt**, **Tod**, **Heirat**) |
 
 - **Prüft der Code:**
   - gezählt werden nur echte Personen, nie Platzhalterpersonen, auch nicht als Partner oder Kinder eines Paares;
@@ -157,6 +158,8 @@ Optionen, Umfang, Zeitraum und Suche.
   geschützte Lebende und nennt die Person des Bereichs nach der Stufe. Hat der Bereich Lebende, steht unter der
   Beschreibung die Zeile „Lebende Personen nicht mitgezählt: 3 · Initialen + Geburtsjahr · Standard aus den
   Einstellungen“. Das Fenster Statistik zählt weiter alle ([S11.4](S11-protecting-living-people.md#S11.4)).
+- **Ab App 3.37.0:** die CSV des Themas **Belege der Angaben** hat in der ersten Spalte die Stufe in Worten
+  („Bestätigt – von einem Menschen bestätigt“) und die Zahl der Angaben des Themas ([A13.7](#A13.7)).
 
 <!-- zdroj: 3.36.0: app:d484e066 src/ui/tree-stats-ui.ts exportTreeStatsCsv (SettingsManager.getOutputPrivacy, statsExport, note livingLeftOut, scopeDescText out.names) · strings.ts treeStats.export.livingLeftOut, privacy.originSettings · 64a62a22 OUTPUT_STEPS statsCsv (names) · dirigent:spec/151 C8, spec/166 K1.5 -->
 <!-- zdroj: app:f9722722 src/ui/tree-stats-ui.ts exportTreeStatsCsv, src/tree-stats.ts statsCsv (BOM, středník, Neuvedeno jen bez hledání, Celkem) · src/ui/tree-stats-ui.ts export (popisný řádek desc, hlavička head, none, total, toast) · strings.ts treeStats.export.btn, what, waiting, nothing, head, none, total, desc, search, toast, phone.exportAria -->
@@ -199,3 +202,37 @@ es nur in einem Stammbaum mit Hausnummern.
 - **Gilt seit:** App 3.33.0
 
 <!-- zdroj: app:597a5e13 src/tree-stats.ts houseRows (group house|town, summary houses/withHistory/towns, order period.from, rank, town: osoba jednou, houses), isValueTopic (houses po domech podle hodnoty), STATS_GROUPS places …houses (bez domů vynechané) · src/ui/tree-stats-ui.ts houseStatsSentencesHtml (ds-sum2, odkaz jen r.active), houseRowTargetHtml (Dům ›, Domy obce ›, tabindex -1), housePeriodText, openTreeStatsHouse (openHouse / showTownHouses s návratem OVERLAY_ID), klávesy → ← ↑ ↓ Enter, CSV head + extra Období / Domy · app:e80dd3bc houseRowLabelHtml (obec zkrácená, číslo vidět; dřív uříznuté při 1440 px) · app:6919edc8 (telefon: odkaz v textu) · app:9398ed69 src/ui/tree-overview.ts overviewHouses, overviewHousesLineHtml (houses, houses-history → onlyHistory, house), openHousesFromOverview (strom napřed otevřít), treeOverviewStatsLink topic houses · src/ui/houses-ui.ts showHousesWindow onlyHistory · strings.ts treeStats.topics.houses, desc.houses, opt.group, byHouse, byTown, note.houses, note.housesTowns, houseKey, empty.houses; houses.integration.statsSummary, statsTownSummary, statsLongest, statsMarriedIn, statsByHouse, statsByTown, statsTownHouses, colPeriod, townHouses, searchHouse; treeOverview.housesTitle, housesCount, housesHistory, housesLongest; houses.onlyHistory · CHANGELOG.cs.md 3.33.0 „Domy v celém stromu“ · dirigent:spec/145 T9 -->
+
+<a id="A13.7"></a>
+## A13.7 Belege der Angaben
+
+Das Thema **Belege der Angaben** in der Gruppe **Baum** zählt, wer hinter den Angaben der Personen im Umfang steht:
+dieselben Stufen und Marken wie bei den Angaben in der Personenkarte, auf der Personenseite und in den Ausgaben
+([S7.11](S7-reliability-and-verification.md#S7.11)).
+
+- **Angabe:** **Alle** (Name, Geburt, Tod und ihre Ereignisse, nicht das Geschlecht; Heirat, Scheidung und Ereignisse
+  des Paares, jedes Paar einmal) oder nur **Name**, **Geburt**, **Tod**, **Heirat**; bei jeder Wahl die Zahl der
+  Angaben. Gezählt wird eine Angabe mit Wert; Platzhalterpersonen nicht.
+- **Über der Tabelle** der Satz „Von 120 Angaben haben 84 eine Quelle (70 %), 12 hat ein Mensch bestätigt.“ „Eine
+  Quelle haben“ heißt, dass die Angabe eine Quelle des Stammbaums zitiert.
+- **Zeilen** sind die Stufen mit der Marke und den Worten der Legende („von einem Menschen bestätigt“, „von KI aus
+  einem Eintrag belegt, zwei Leser übereinstimmend“, …), Spalte **Wer hinter der Angabe steht**. Die Zeile „ohne
+  Marke“ ist schwächer und steht zuletzt. Ein Klick auf eine Zeile zeigt die Personen dieser Stufe in der Tabelle
+  ([A13.4](#A13.4)).
+- **Unter der Tabelle** „Insgesamt 120 Angaben · 45 Personen · 2 offene Widersprüche“ und der Hinweis: „Stufen und
+  Marken sind dieselben wie bei den Angaben in der Personenkarte, auf der Personenseite und in den Ausgaben. Angabe:
+  Name, Geburt, Taufe, Tod, Begräbnis, Heirat, Scheidung, Ereignis, Beruf. Ein Widerspruch ist keine Stufe; er wird
+  gesondert gezählt.“
+- **Lebende:** das Thema lässt Lebende weg, die die Ausgaben nach den **Einstellungen** schützen
+  ([S11.3](S11-protecting-living-people.md#S11.3)), auch ihre Paare; der Hinweis sagt dann „Lebende Personen nicht
+  mitgezählt: 3 · Initialen + Geburtsjahr (wie in den Ausgaben)“. Mit **Alle Angaben** zählt es alle. Fenster, CSV
+  ([A13.5](#A13.5)) und die Tabelle im Buch ([S7.11.1](S7-reliability-and-verification.md#S7.11.1)) geben dieselben
+  Zahlen.
+- **Telefon:** die Zeile hat nur die Marke, die Wahl **Angabe** ist ohne Zahlen.
+- **Grenzen:** das Thema hat keine Suche und keine Sortierung. Ein Stammbaum ohne Angabe mit Wert: „Niemand im Baum
+  hat eine Angabe mit Wert.“
+- **Bedienung:** Fenster **Statistik** → Gruppe **Baum** → **Belege der Angaben**; die Wahl **Angabe** über der
+  Tabelle.
+- **Gilt seit:** App 3.37.0
+
+<!-- zdroj: app:e0d1cf56 src/tree-stats.ts STATS_GROUPS tree: reliability, reliabilityFactCounts, src/ui/tree-stats-ui.ts (rel: fact, sum, total, note; tools hidden; řádek do Tabulky; telefon jen pilulka) · app:464ff0e5 reliabilityScope (chránění podle Nastavení › výstupy, protectedLeft, rel.living), okno = CSV = kniha · src/reliability.ts reliabilityCounts · src/ui/fact-status.ts factMarkWords (CSV) · strings.ts treeStats.groups.tree, topics.reliability, rel.*, empty.reliability · dirigent:spec/167 §6 -->

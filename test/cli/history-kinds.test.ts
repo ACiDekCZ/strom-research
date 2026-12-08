@@ -303,3 +303,19 @@ test("the menu: the history's kinds, one number each — off for this computer's
     w.cleanup();
   }
 });
+
+test("the menu: what the history looks for — only what is planned at once, by itself again with the person's yes (spec 171 O1)", opts, async () => {
+  const w = await world();
+  try {
+    const config = () => readJsonFile(path.join(w.env.STROM_CONFIG_DIR!, "config.json"));
+    // 8 settings · 2 working alone · 4 history · 4 what is looked for · 0 · 0 · 0 · 0 quit
+    const r = await w.ok([], { tty: true, answers: ["8", "2", "4", "4", "0", "0", "0", "0"] });
+    assert.match(r.out, / \[4\] {2}Co se hledá {2,}samo, v tempu dějin\n/u);
+    assert.match(r.out, / \[4\] {2}Co se hledá {2,}jen co se naplánuje\n/u);
+    assert.equal(config().experimentsHistoryMode, "planned");
+    await w.ok([], { tty: true, answers: ["8", "2", "4", "4", "a", "0", "0", "0", "0"] });
+    assert.equal(config().experimentsHistoryMode, "auto");
+  } finally {
+    w.cleanup();
+  }
+});

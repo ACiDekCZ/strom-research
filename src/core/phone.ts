@@ -12,11 +12,11 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { execFile, spawn, spawnSync } from "node:child_process";
-import { configDir, type Env } from "./paths.ts";
+import { configDir, testSettings, type Env } from "./paths.ts";
 import { readJsonIfExists, writeJson } from "./json.ts";
 import { acquireLock, withLock } from "./lock.ts";
 import { canShowDialog, WAIT_SECONDS, yesNoCommand, type DialogText } from "./dialog.ts";
-import { diskVersion, lastingLauncher, stromLauncher } from "./self.ts";
+import { diskVersion, installation, lastingLauncher, stromLauncher } from "./self.ts";
 import { VERSION } from "./tree.ts";
 import { ui, UI, type UIKey } from "../cli/ui.ts";
 import { assetPath, readAsset } from "./assets.ts";
@@ -553,13 +553,15 @@ export function phoneWindowText(env: Env, lang: string): DialogText {
 
 /**
  * The window that asks the person: a window of the system, or — STROM_PHONE_TEST loopback|none with STROM_ISOLATED=1 and
- * STROM_PHONE_TEST_ANSWER yes|no|wait (tests: a stand-in that answers, never a window; what it turns on is a test's, on
- * the loopback alone, off for any strom that is no test's) — a process standing for one; never in a test of the network
+ * STROM_PHONE_TEST_ANSWER yes|no|wait (tests run from strom's sources with a settings folder of their own, testSettings —
+ * never over the person's settings: a stand-in that answers, never a window; what it turns on is a test's, on the
+ * loopback alone, off for any strom that is no test's) — a process standing for one; never in a test of the network
  * (lan: the person's window, or their terminal). None where no window can be shown.
  */
 function phoneDialog(env: Env, lang: string): { cmd: string; args: string[]; answer: (status: number | null, stdout: string) => boolean | undefined } | undefined {
   // never in a test of the network (lan): the person answers it (a real phone, the computer's network)
-  const test = (env.STROM_PHONE_TEST === "loopback" || env.STROM_PHONE_TEST === "none") && env.STROM_ISOLATED === "1" && env.STROM_PHONE_TEST_ANSWER;
+  // a settings folder of the test's own, from strom's sources (testSettings): never a yes of a test over the person's settings
+  const test = (env.STROM_PHONE_TEST === "loopback" || env.STROM_PHONE_TEST === "none") && testSettings(env) && installation().kind === "source" && env.STROM_PHONE_TEST_ANSWER;
   if (test === "yes" || test === "no" || test === "wait") {
     const ms = test === "wait" ? WAIT_SECONDS * 1000 : Number(env.STROM_PHONE_TEST_ANSWER_MS ?? 300);
     return { cmd: process.execPath, args: ["-e", `setTimeout(() => process.exit(${test === "yes" ? 0 : 1}), ${ms})`], answer: (status) => status === 0 };

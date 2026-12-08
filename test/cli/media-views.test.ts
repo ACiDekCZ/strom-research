@@ -251,3 +251,21 @@ test("the method and the agents' instructions ask for the views of a scan or a b
   assert.match(SELF_READING, /strom media view B0001:57-62 --half both` — open them together/);
   assert.match(PROFILES.claude!.instructions({}), /views of a scan \(or of a few\) in one call/);
 });
+
+test("media view --rotate: a negative angle turns counter-clockwise (-90 = 270), as --rotate -90 and --rotate=-90 (live run 7. 12.: refused as an option)", opts, async () => {
+  const w = await world();
+  const turned = async (...a: string[]) => {
+    // (two images: the views listed, the page turned the first)
+    const j = (await w.ok(["media", "view", "B1:3-4", ...a, "--json"])).json;
+    return { size: size(j.views[0].view), file: fs.readFileSync(j.views[0].view) };
+  };
+  const right = await turned("--rotate", "270");
+  assert.ok(right.size[0]! > right.size[1]!, `a portrait page turned is wide: ${right.size}`);
+  assert.deepEqual(await turned("--rotate", "-90"), right);
+  assert.deepEqual(await turned("--rotate=-90"), right);
+  assert.deepEqual((await turned("--rotate", "-180")).size, (await turned("--rotate", "180")).size);
+  const bad = await w.run(["media", "view", "B1:3", "--rotate", "-45"]);
+  assert.equal(bad.code, 2);
+  assert.match(bad.err, /--rotate must be 90, 180 or 270 \(clockwise; -90, -180 or -270 counter-clockwise\)/);
+  w.cleanup();
+});

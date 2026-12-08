@@ -39,7 +39,16 @@ nur dort erledigt wird. Die Liste wird jedes Mal aus der Forschung berechnet, in
 - Die Seite für das Telefon liest nur: ohne die Einträge nur für das Terminal, mit Erzählungen, zuerst 20 Einträge,
   höchstens 200 auf einmal. Sie schreibt **Entscheiden lässt sich am Computer in der Forschungsübersicht.**
 - **Gilt seit:** Forschung 1.21.0. Die Seite für das Telefon seit 1.18.0, die gemerkte Zahl im Menü seit 1.22.0.
+- **Ab Forschung 1.42.0 (App 3.37.0):** Widersprüche aus Änderungen bekommt auch die Strom-App, die sie entscheiden
+  kann (mit der Forschung gekoppelt, [R5.6.4](R5-conflicts.md#R5.6.4)); im Terminal stehen sie dann unter **Auch in
+  der Strom-App**. Die Forschung sendet sie nur der Version der App, die sie kennt. Im Strom-Archiv und in einer
+  Forschung, die auf ihren Agenten wartet, bekommt eine App, die das kann, auch Widersprüche zwischen Quellen; sie
+  werden einzeln entschieden ([R5.6.7](R5-conflicts.md#R5.6.7)).
+- **Ab Forschung 1.42.0:** zurückgelegte Dateien eines Buchs ([R9.5.1](R9-archives.md#R9.5.1)) zählen nicht in die
+  Zahl **nur hier im Terminal**; die Strom-App bearbeitet sie beim Buch.
 
+<!-- zdroj 1.42.0 (odložené soubory): research:5d187c35 src/core/waiting.ts TERMINAL_ONLY bez aside, waitingFor aside bez terminalOnly (aplikace: /status books.aside) · dirigent:spec/175 K3.1 -->
+<!-- zdroj 1.42.0: research:c8e74f30, 11208e18 src/core/live.ts conflictsApp (rozpory v /status.waiting jen aplikaci, kterou zná: stromapp.ts APP_DECIDES_HERE) · src/core/waiting.ts:757 · app:6f4029cf src/research-waiting.ts waitingSection (conflict → decide) -->
 <!-- zdroj: research:src/core/waiting.ts:127 TERMINAL_ONLY, :139 waitingSplit, :149 waitingLine · src/cli/menu-waiting.ts:215-232 · src/core/waitkept.ts · src/core/phone-watch.ts WAITING_SHOWN, WAITING_ASKED · assets/lang/cs.json ui.waiting.split*, ui.wait.only.head, ui.phone.page.waiting.where -->
 
 <a id="R6.2"></a>
@@ -123,6 +132,25 @@ freiwilligen Notiz.
 - **Bedienung:** Terminal: `strom task wait T… --check <Adresse> --on "<was>"`; in **Was wartet** **Was ist dort?**,
   `strom task wake T… --check=works|view|no`.
 - **Gilt seit:** Forschung 1.14.0
+- **Ab Forschung 1.42.0 (App 3.37.0):** die Antwort lässt sich auch in der mit der Forschung gekoppelten Strom-App
+  geben ([R5.6.2](R5-conflicts.md#R5.6.2)), am Computer und auf einem Gerät im Heimnetz
+  ([S5.12](S5-phone.md#S5.12)), ohne Terminal:
+  - im Eintrag **Was ist dort?** die drei Wahlmöglichkeiten der Forschung, das Feld **Notiz für die Forschung
+    (optional)** und **Antwort senden**; eine nicht gekoppelte App hat **Koppeln und senden** und koppelt zuerst mit
+    dem Code aus dem Fenster **Strom**. Der Link zur zu prüfenden Seite bleibt;
+  - die Forschung schreibt die Antwort als `strom task wake T… --check=… --answer "…"` im Terminal des Menschen: die
+    Antwort steht bei der Aufgabe mit dem Vermerk, dass sie aus der Strom-App kam (von einem Gerät auch mit seinem
+    Namen), und die Aufgabe kehrt in die Warteschlange zurück („Prüfung gespeichert, die Aufgabe ist wieder in der
+    Warteschlange.“);
+  - ein Eintrag, der sich inzwischen anderswo geändert hat, wird nicht geschrieben: „T… wurde inzwischen anderswo
+    geändert. Nichts wurde geschrieben.“ Eine Aufgabe, die nicht mehr wartet: „T… wartet jetzt auf keine Antwort.
+    Nichts wurde geschrieben.“;
+  - **Prüft der Code:** die Antwort geht nur über die Kopplung. Eine Anfrage an die Brücke nur mit ihrer Adresse (die
+    auch der Agent haben kann) lehnt die Forschung ab: „T… wird im Terminal über den eigenen Link beantwortet oder in
+    der auf diesem Computer gekoppelten Strom-App. Nichts wurde geschrieben.“;
+  - mit einer älteren Forschung hat der Eintrag weiterhin den Link ins Terminal.
+
+<!-- zdroj 1.42.0: research:5d187c35 src/core/checkapp.ts checkAsk (check works|view|no, text ≤ ANSWER_MAX, expect; 404 waiting.none, 409 waiting.changed, 409 waiting.no-check → argv task wake --check --answer --expect), src/core/live-here.ts device/check/<T>, src/core/device-gateway.ts (akce check, device.actions waiting.check), src/core/live.ts POST /waiting/T {do:check} → 403 check.link, features waiting.check · assets/lang/cs.json ui.check.refused.* · app:5d40004f src/ui/waiting-answer-form.ts (check: checkPick, checkNoteLabel, answerSend), src/ui/waiting-task-ui.ts waitingAnswerTexts (pairSend bez spárování), src/research-link.ts waiting-check (DEVICE_ALLOWS waiting.check) · strings.ts live.waitingTask.check*, conflict.pairSend · dirigent:spec/175 K1.1–K1.4 -->
 
 <!-- zdroj: research:src/commands/tasks.ts:439-470 checkUrl (task.check-search) · src/core/model.ts:510 CHECK_ANSWERS · src/core/waiting.ts:51-65 SECTION · src/cli/menu-waiting.ts:637 checkSite -->
 
@@ -246,6 +274,9 @@ zu entscheiden**, siehe [R3.4.1](R3-verification-and-citation.md#R3.4.1)). Entsc
 - **Gilt seit:** Forschung 1.28.0
 - **Ab Forschung 1.29.0:** auch offene Hypothesen ohne Vorschlag (**Entscheiden**, **Offen lassen**), **Entscheidung
   ändern** und die Wahl **Wer die Hypothesen entscheidet**.
+- **Ab Forschung 1.42.0 (App 3.37.0):** eine gekoppelte App entscheidet eine Hypothese ohne Terminal, mit einer
+  freiwilligen Begründung, auch mehrere auf einmal ([R10.3.3](R10-people-and-hypotheses.md#R10.3.3),
+  [R5.6.4](R5-conflicts.md#R5.6.4)).
 
 <!-- zdroj: research:src/core/waiting.ts (kind hypothesis, section decide, DECIDE_RANK 0, open: priority -1 a hypothesesOpen jen při person, leftOpen, TERMINAL_ONLY hypotheses, actsAsArchive) · src/cli/menu-waiting.ts decideHypothesis (proposed / open / decided) · src/cli/menu-research.ts:532 · assets/lang/cs.json wait.group.hypotheses, ui.wait.hypothesis.proposed/accept/other/keep/decide/keepOpen/change/byAgent · CHANGELOG.cs.md 1.29.0 · src/cli/wizard.ts 5c (doporučení) · app:src/ui/person-research-ui.ts HYPOTHESES_OFFER_MIN -->
 
@@ -356,7 +387,16 @@ brauchen, öffnen das Terminal der Forschung auf dem Computer.
   Eintrags lässt sich berichtigen: in der App **Versanddatum ändern**, im Terminal **Versanddatum berichtigen**
   ([R6.7](#R6.7)). In der App lässt sich die Liste auf eine Richtung oder eine Person eingrenzen
   ([S4.4](S4-research-from-the-app.md#S4.4)).
+- **Ab Forschung 1.42.0 (App 3.37.0):** Widersprüche aus Änderungen und Hypothesen entscheidet eine mit der Forschung
+  gekoppelte App selbst, ohne Terminal, einzeln und auch mehrere auf einmal
+  ([R5.6.2](R5-conflicts.md#R5.6.2)–[R5.6.4](R5-conflicts.md#R5.6.4)). Eine Hypothese wieder öffnen geht weiterhin nur
+  im Terminal.
+- **Ab Forschung 1.42.0 (App 3.37.0):** eine gekoppelte App beantwortet auch eine Prüfung einer Website
+  ([R6.2.2](#R6.2.2)). Eine vorgeschlagene Fassung einer Abschrift öffnet ihre Zeile mit der Schaltfläche **An der
+  Quelle entscheiden**: den Quellenbetrachter mit dem Vorschlag in der App
+  ([R3.4.1](R3-verification-and-citation.md#R3.4.1)), nicht das Terminal.
 
+<!-- zdroj 1.42.0 (ověření webu, přepis): app:5d40004f src/ui/waiting-task-ui.ts waitingProposalButton (proposal.source → showSourceViewer), src/research-link.ts waitingProposalSource · strings.ts live.waitingTask.proposalOpen · research:5d187c35 · dirigent:spec/175 K1, K2.1 -->
 <!-- zdroj: research:src/core/live.ts:60-80 (POST /waiting, /group, PUT /media X-Strom-Task, POST /places/answer, /conflict 403), :2761 · src/core/waiting.ts:78-88 actionsOf · app:src/ui/research-overview-ui.ts · strings.ts:9972, :10078, :11953 · 1.38.0: research:fdfc1f26 src/core/live.ts POST /waiting {"do":"sent","at"}, /group (waiting.sentDay), src/cli/menu-waiting.ts ui.wait.a.redate · 1bc0d87c src/core/waiting.ts personsOf (waiting.persons) · app:6112d1eb src/research-waiting-write.ts waitingWrites (sentDay) · e4360924 src/research-waiting.ts WaitingScope, scopedWaiting -->
 
 <a id="R6.6"></a>
@@ -395,6 +435,9 @@ startet, fragt die Forschung den Menschen in einem Systemfenster, oder sie lehnt
 - **Ab Forschung 1.38.0:** nur der Mensch antwortet auch, ob eine Sendung aus der App aus einem Stammbaum stammt
   (`strom sync as-import`, [S6.10.2](S6-tree-from-another-program.md#S6.10.2)), und fordert die Erzählung über das Haus
   an (`strom house story`, [S10.14.1](S10-houses.md#S10.14.1)).
+- **Ab Forschung 1.42.0:** die Antwort auf eine Prüfung einer Website gibt der Mensch auch in der mit der Forschung
+  gekoppelten Strom-App ([R6.2.2](#R6.2.2)); die Kopplung hat er mit dem Code aus dem Fenster der Forschung bestätigt.
+  Der Agent kann sie nicht über die Brücke geben: eine Anfrage nur mit der Adresse der Brücke lehnt die Forschung ab.
 
 <!-- zdroj: research:src/commands/tasks.ts:897-970 (requireHuman :941, task.check-person :932) · src/commands/archives.ts:586-645 · src/commands/calibrate.ts:320 · src/commands/placeid.ts:343 person · assets/method/waiting.md, narrate.md:26-31 · src/cli/menu-waiting.ts:45 ANSWER_MAX · 1.26.0: userOnly u story approve/discard, offline answer, conflict leave, sync undo/discard (commity 4683a22d, 1189532f, 942c56f9), fixes.ts edit-decisions/woken-waits (person at the terminal) · 1.28.0: analysis.ts hypothesis decide (person), batch.ts def.person (commit 9b12256a) · 1.29.0: setup.ts syncDecisions hypotheses.decide (requireHuman), config.ts hypothesesDecide výchozí agent; strom help source reading („The person's alone … an agent never decides it“), strom help source proposal („Only the person decides it“) · 1.35.0: research:fb94435f src/commands/sync.ts sync note (person, agentMay s odpovědí), src/core/shorternote.ts decideShorterNote (shorter.person) · 1.38.0: research:src/cli/help.ts HUMAN_COMMANDS „sync as-import“, src/commands/sync.ts sync as-import person („never an agent“), src/commands/house.ts house story person, src/cli/main.ts:310 requireHuman -->
 
@@ -874,7 +917,8 @@ hat. Was der Mensch so lassen will, wie es ist, kann er so lassen.
     Befunde unter denen sind, die der Mensch gelassen hat. Geschrieben wird, wer es gegeben hat und wo (Terminal oder
     App). `--unkeep` (Vorgang `task.audit-unkeep`) nimmt es zurück.
 - **Verlauf der Aufgabe:** `strom task show T…` zeigt die Zeile „audit  kept as it is …“ oder „fixed by the audit …
-  (T… split off) — undone by strom task audit T… --unfix“.
+  (T… split off) — undone by strom task audit T… --unfix“. Ab Forschung 1.42.0 ist die Zeit der Korrektur in
+  Ortszeit des Computers.
 - **App:** die Brücke gibt bei einem wartenden Eintrag den Befund (`audit`: Arten, Korrektur, Stempel), die Vorschau
   der Korrektur (`GET <token>/waiting/<T…>/fix`) und das Schreiben (`POST <token>/waiting/<T…>` mit
   `do: fix|unfix|keep|unkeep` und `expect`), Funktion `tasks.audit`. Das gilt auch im Strom-Archiv
@@ -883,6 +927,7 @@ hat. Was der Mensch so lassen will, wie es ist, kann er so lassen.
   `--dry-run`. App: **Korrigieren**, **Rückgängig** in der Meldung, **So lassen**.
 - **Gilt seit:** Forschung 1.35.0
 
+<!-- zdroj: research:9c8ed4ae src/commands/tasks.ts task show localAt (fixed by the audit místním časem) -->
 <!-- zdroj: research:61c95c53, 15312d00, 6775c199 src/core/taskaudit.ts fixOf (wait-images / wait-book, split, left book-unknown, jen neznámé → nic), applyAuditFix (atomicky, expect → audit.changed, bez změn audit.none, before, rozdělení textu, splitFrom, op task.audit-fix), takeWaiting, sealAuditFix, undoAuditFix (audit.changed, dropped + retracted, original přesně, snímky zůstanou, op task.audit-unfix), keepAudit (auditKept at, by, givenIn, kinds, wait; podmnožina druhů; op task.audit-keep / task.audit-unkeep) · src/commands/tasks.ts task audit (--fix, --unfix, --keep, --unkeep, --expect jen s fix/keep, audit.person-only, STROM_FOR_APP → by app), task show řádky audit · strom help task audit · app:docs/ZADANI_VYZKUM_kontrola-ukolu.md „Odpověď výzkumu (U2)“ (most, kódy 409/404/503/423/507, i v archivu) · dirigent:spec/109 K1.5 -->
 
 <a id="R6.9.2"></a>

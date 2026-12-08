@@ -8,6 +8,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { LockedError } from "./errors.ts";
+import { stepEnd, stepStart } from "./timing.ts";
 
 export interface LockInfo {
   pid: number;
@@ -307,6 +308,8 @@ export function acquireLock(file: string, opts: LockOptions): () => void {
   const aside = `${file}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
   fs.writeFileSync(aside, body);
   let unreadable: Unreadable | undefined;
+  // waited for (another holds it): a step of its own while measured (the bridge's log says what /status waited for)
+  let waiting = false;
   try {
     for (;;) {
       try {
@@ -355,9 +358,12 @@ export function acquireLock(file: string, opts: LockOptions): () => void {
           "wait for it to finish, or check `strom status`",
         );
       }
+      if (!waiting) stepStart(`lock ${path.basename(file)}`);
+      waiting = true;
       sleepSync(50);
     }
   } finally {
+    if (waiting) stepEnd();
     fs.rmSync(aside, { force: true });
   }
 }

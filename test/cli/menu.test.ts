@@ -124,7 +124,7 @@ test("the menu: the settings of this computer — the agent working alone, a hoo
   assert.match(r.out, /Strom › Nastavení \(na tomto počítači\)\n\n {2}\[1\] {2}Průvodce nastavením {2,}Jazyk, agent, model/);
   assert.match(r.out, /Samostatná práce agenta {2,}90 min na úkol · podmínka: Claude usage 12\n/);
   assert.match(r.out, /Zpráva do telefonu {2,}zapnuto/);
-  assert.match(r.out, / \[7\] {2}Remote Control v aplikaci Claude {2,}rozhovory i samostatná práce {2,}rozhovor s agentem i z mobilu {2,}→ vypnout\n/);
+  assert.match(r.out, / \[7\] {2}Remote Control v aplikaci Claude {2,}rozhovory ano, samostatná práce ne {2,}rozhovor s agentem i z mobilu {2,}→ vypnout\n/);
   assert.match(r.out, /Stahovače se ptají, než začnou {2,}zapnuto {2,}→ vypnout\n/);
   const c = config();
   assert.equal(c.runMinutes, 90);
@@ -432,11 +432,12 @@ test("Remote Control on in Claude Code itself: the settings say so, and what str
   w.env.CLAUDE_CONFIG_DIR = claudeDir;
   const r = await w.ok([], { tty: true, answers: ["8", "7", "n", "0", "0"] });
   assert.match(r.out, /Remote Control v aplikaci Claude {2,}rozhovory ano, samostatná práce ne {2,}rozhovor s agentem i z mobilu {2,}→ zapnout\n/);
-  assert.match(r.out, /Samostatnou práci agenta \(volba 2 v menu\) až po zapnutí i tohohle\./);
+  // working alone never: Claude Code has no Remote Control without a conversation (K069) — said, never promised
+  assert.match(r.out, /Samostatnou práci agenta ne – Claude Code to u ní nenabízí\./);
   // turned on by the setting's own question alone (Enter or n: nothing changes), never asked twice
   assert.equal(readJsonFile(path.join(w.env.STROM_CONFIG_DIR!, "config.json")).agentRemote, undefined);
   const on = await w.ok([], { tty: true, answers: ["8", "7", "a", "0", "0"] });
-  assert.match(on.out, /rozhovory ano, samostatná práce ne[\s\S]*Remote Control v aplikaci Claude {2,}rozhovory i samostatná práce {2,}rozhovor s agentem i z mobilu {2,}→ vypnout\n/);
+  assert.match(on.out, /rozhovory ano, samostatná práce ne[\s\S]*Remote Control v aplikaci Claude {2,}rozhovory ano, samostatná práce ne {2,}rozhovor s agentem i z mobilu {2,}→ vypnout\n/);
   assert.equal(readJsonFile(path.join(w.env.STROM_CONFIG_DIR!, "config.json")).agentRemote, "on");
   w.cleanup();
 });
