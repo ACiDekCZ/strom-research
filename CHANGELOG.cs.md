@@ -7,7 +7,7 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
 
 ## 1.43.0
 
-*Připravuje se: bety do 1.43.0-beta.1. Oddíl bude úplný s vydáním.*
+*Připravuje se: bety do 1.43.0-beta.2. Oddíl bude úplný s vydáním.*
 
 - **Windows – strom z prostředí agenta:** agent na Windows spouští strom z Git Bash, kde je; z PowerShellu nebo cmd jde
   text přes soubor (`strom --args-file`), takže se žádný znak citovaného textu nečte jako příkaz. Hlídání výzkumu

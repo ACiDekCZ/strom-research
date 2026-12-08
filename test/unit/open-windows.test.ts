@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { World } from "../helpers.ts";
-import { OPEN_PATH_VAR, openCommand, startOpen, windowsExplorer, windowsOpen, type OpenCommand } from "../../src/core/open.ts";
+import { OPENED, OPEN_PATH_VAR, openCommand, startOpen, windowsExplorer, windowsOpen, type OpenCommand } from "../../src/core/open.ts";
 import { handoverCommand, openInNewTerminal } from "../../src/core/shortcut.ts";
 
 const NFD = "Lhota\u0301kovi"; // á decomposed
@@ -69,6 +69,9 @@ test("B079: the handover window on Windows: a new console without cmd.exe /c sta
     assert.equal(c.fallback, undefined, "no explorer.exe for the .cmd: it would start it as cmd /c \"<its path>\"");
     assert.match(c.args[3]!, /UseShellExecute=\$true/u, "a console window of its own");
     assert.doesNotMatch(c.args[3]!, /\$env:STROM_OPEN_PATH=\$null/u, "the window needs it; the script clears it");
+    // B079 n3: said only once the shell has it, any error an end with 3; a child of strom's, not detached
+    assert.match(c.args[3]!, /^\$ErrorActionPreference='Stop';try\{.*\[void\]\[System\.Diagnostics\.Process\]::Start\(\$i\);'strom:shell-has-it'\}catch\{exit 3\}$/u);
+    assert.equal(c.confirm, OPENED);
   }
   assert.deepEqual(handoverCommand(PAYLOADS[1]!).args, windowsOpen("C:\\x.cmd", {}, "console").args);
 });
@@ -109,8 +112,9 @@ test("B079 n2: a locked-down PowerShell (ConstrainedLanguage): explorer.exe open
   const env = { ComSpec: comSpec, SystemRoot: "C:\\Windows", STROM_LANG: "cs" };
   for (const p of PAYLOADS) {
     const c = openCommand(p, env, "win32")!;
-    // any error of PowerShell's ends it with an error: then the fallback
-    assert.match(c.args[3]!, /^\$ErrorActionPreference='Stop';try\{.*\}catch\{exit 3\}$/u);
+    // any error of PowerShell's ends it with an error: then the fallback; OPENED said only once the shell has it (B079 n3)
+    assert.match(c.args[3]!, /^\$ErrorActionPreference='Stop';try\{.*\[void\]\[System\.Diagnostics\.Process\]::Start\(\$i\);'strom:shell-has-it'\}catch\{exit 3\}$/u);
+    assert.equal(c.confirm, OPENED, "its end with 0 alone is no proof");
     if (p.includes('"')) {
       assert.equal(c.fallback, undefined, "a double quote is in no Windows path: nothing to quote it with");
       continue;
@@ -164,5 +168,49 @@ test("B079 n2: the fallback starts when the opener cannot start or ends with an 
   assert.equal(fs.existsSync(out), false, "nothing opened twice");
   // neither could: none
   assert.equal(await opened({ ...ends(1), fallback: ends(2) }), undefined);
+  w.cleanup();
+});
+
+/** A program that says this and ends with 0 (Node itself). */
+const says = (text: string): OpenCommand => ({ command: process.execPath, args: ["-e", `process.stdout.write(${JSON.stringify(text)})`], env: process.env, confirm: OPENED });
+
+test("B079 n3: PowerShell's end with 0 without saying it opened it (its script never ran) is no opening: explorer.exe then", async () => {
+  const w = new World();
+  const out = path.join(w.dir, "got.txt");
+  const fallback: OpenCommand = { command: process.execPath, args: ["-e", "require('node:fs').writeFileSync(process.argv[1], 'x')", out], env: process.env };
+  // Windows 11, PowerShell started detached: exit 0, nothing said, nothing opened — the fallback
+  assert.equal(await opened({ ...says(""), fallback }), fallback);
+  assert.equal(fs.existsSync(out), true);
+  fs.rmSync(out);
+  // something else said (a profile's, an error's text) is no word of its opening
+  assert.equal(await opened({ ...says("strom:shell"), fallback }), fallback);
+  fs.rmSync(out);
+  // it said so: opened, the fallback never runs
+  const first: OpenCommand = { ...says(`${OPENED}\r\n`), fallback };
+  assert.equal(await opened(first), first);
+  assert.equal(fs.existsSync(out), false, "nothing opened twice");
+  // said so but ended with an error: the fallback
+  assert.equal(await opened({ command: process.execPath, args: ["-e", `process.stdout.write(${JSON.stringify(OPENED)}); process.exitCode = 3`], env: process.env, confirm: OPENED, fallback }), fallback);
+  fs.rmSync(out);
+  // the handover window (no fallback): none opened it
+  assert.equal(await opened(says("")), undefined);
+  const console: OpenCommand = says(OPENED);
+  assert.equal(await opened(console), console);
+  w.cleanup();
+});
+
+test("B079 n3: an opener that says it opened it starts as strom's own child (not detached); one that says nothing, detached", { skip: process.platform === "win32" ? "process groups: POSIX" : false }, async () => {
+  const w = new World();
+  const groups = (file: string) => `echo "$(ps -o pgid= -p $$) $(ps -o pgid= -p $PPID)" > '${file}'`;
+  const own = path.join(w.dir, "own.txt");
+  const confirmed: OpenCommand = { command: "/bin/sh", args: ["-c", `${groups(own)}; echo ${OPENED}`], env: process.env, confirm: OPENED };
+  assert.equal(await opened(confirmed), confirmed);
+  const [child, parent] = fs.readFileSync(own, "utf8").trim().split(/\s+/u);
+  assert.equal(child, parent, "in strom's process group: not detached");
+  const apart = path.join(w.dir, "apart.txt");
+  const detached: OpenCommand = { command: "/bin/sh", args: ["-c", groups(apart)], env: process.env };
+  assert.equal(await opened(detached), detached);
+  const [c2, p2] = fs.readFileSync(apart, "utf8").trim().split(/\s+/u);
+  assert.notEqual(c2, p2, "a group of its own: detached (macOS open, xdg-open, explorer.exe as before)");
   w.cleanup();
 });

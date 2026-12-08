@@ -7,7 +7,7 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
 
 ## 1.43.0
 
-*W przygotowaniu: bety do 1.43.0-beta.1. Sekcja będzie kompletna z wydaniem.*
+*W przygotowaniu: bety do 1.43.0-beta.2. Sekcja będzie kompletna z wydaniem.*
 
 - **Windows – strom z powłoki agenta:** agent w systemie Windows uruchamia strom z Git Bash, jeśli jest dostępny;
   z PowerShell lub cmd tekst przechodzi przez plik (`strom --args-file`), więc żaden znak cytowanego tekstu nie jest

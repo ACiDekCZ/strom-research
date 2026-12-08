@@ -7,7 +7,7 @@ The changes of each version in short. The full notes and the install lines are o
 
 ## 1.43.0
 
-*In preparation: the betas up to 1.43.0-beta.1. The section is complete with the release.*
+*In preparation: the betas up to 1.43.0-beta.2. The section is complete with the release.*
 
 - **Windows — strom from an agent's shell:** an agent on Windows runs strom from Git Bash where there is one; from
   PowerShell or cmd a text goes through a file (`strom --args-file`), so no character of a quoted text is read as a

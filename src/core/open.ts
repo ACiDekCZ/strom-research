@@ -14,6 +14,12 @@ export interface OpenCommand {
   verbatim?: boolean;
   /** What opens it when this one cannot be started or ends with an error (B079: a locked-down PowerShell). */
   fallback?: OpenCommand;
+  /**
+   * What its output says once it had it opened (Windows' PowerShell, B079 n3): an end without it — even with 0 — is an
+   * error, its script never ran to its end. Such an opener starts as strom's own child, never detached: Windows'
+   * PowerShell started detached (no console of its own) ended with 0 and opened nothing, the shell never asked.
+   */
+  confirm?: string;
 }
 
 /**
@@ -22,14 +28,17 @@ export interface OpenCommand {
  */
 export const OPEN_PATH_VAR = "STROM_OPEN_PATH";
 
+/** What Windows' PowerShell says once the shell has it (OpenCommand.confirm). */
+export const OPENED = "strom:shell-has-it";
+
 // PowerShell has the shell open it (ShellExecute, as a double-click: a folder in Explorer, a file in its program); the
 // path read from the child's environment as it is — .NET's Process.Start takes no wildcard ([ ] in a name) and no
 // command line (, in a name, which explorer.exe splits at) — and cleared before, so nothing opened inherits it. Any
 // error ends it with 3: PowerShell in ConstrainedLanguage (AppLocker, WDAC) creates no ProcessStartInfo, and then
-// explorer.exe opens it instead (windowsExplorer).
+// explorer.exe opens it instead (windowsExplorer). OPENED said only once the shell has it.
 const SHELL_OPEN =
   `$ErrorActionPreference='Stop';try{$i=New-Object System.Diagnostics.ProcessStartInfo;$i.FileName=$env:${OPEN_PATH_VAR};$env:${OPEN_PATH_VAR}=$null;` +
-  "$i.UseShellExecute=$true;[void][System.Diagnostics.Process]::Start($i)}catch{exit 3}";
+  `$i.UseShellExecute=$true;[void][System.Diagnostics.Process]::Start($i);'${OPENED}'}catch{exit 3}`;
 
 // A .cmd only cmd.exe runs, and the shell starts it as cmd /c "<its path>" — the path in cmd.exe's line again. So cmd.exe
 // in a new console window with a fixed line, the path only through its variable: cmd.exe expands a variable once (a %
@@ -37,8 +46,8 @@ const SHELL_OPEN =
 // script clears the variable itself (shortcut.ts). /k: the window stays open when strom ends, as it always did (start
 // ran a .cmd as cmd /K). No double quote in PowerShell's text: [char]34.
 const CONSOLE_OPEN =
-  "$i=New-Object System.Diagnostics.ProcessStartInfo;$i.FileName=[Environment]::SystemDirectory+'\\cmd.exe';$q=[char]34;" +
-  `$i.Arguments='/d /v:off /s /k '+$q+$q+'%${OPEN_PATH_VAR}%'+$q+$q;$i.UseShellExecute=$true;[void][System.Diagnostics.Process]::Start($i)`;
+  "$ErrorActionPreference='Stop';try{$i=New-Object System.Diagnostics.ProcessStartInfo;$i.FileName=[Environment]::SystemDirectory+'\\cmd.exe';$q=[char]34;" +
+  `$i.Arguments='/d /v:off /s /k '+$q+$q+'%${OPEN_PATH_VAR}%'+$q+$q;$i.UseShellExecute=$true;[void][System.Diagnostics.Process]::Start($i);'${OPENED}'}catch{exit 3}`;
 
 /**
  * explorer.exe with the path as its one argument, in its own quotes — no cmd.exe, no PowerShell, nothing that expands
@@ -69,6 +78,7 @@ export function windowsOpen(target: string, base: Env | NodeJS.ProcessEnv, how: 
     command: "powershell.exe",
     args: ["-NoProfile", "-NonInteractive", "-Command", how === "console" ? CONSOLE_OPEN : SHELL_OPEN],
     env: { ...(base as NodeJS.ProcessEnv), [OPEN_PATH_VAR]: target },
+    confirm: OPENED,
     ...(fallback ? { fallback } : {}),
   };
 }
@@ -88,9 +98,11 @@ export function openCommand(target: string, env: Env, platform: NodeJS.Platform 
 const FALLBACK_WAIT_MS = 15_000;
 
 /**
- * Start it detached, its window and errors its own; false when it could not be started at all. With a fallback, strom
- * waits for it to end (PowerShell ends as soon as the shell has it) and starts the fallback when it could not start or
- * ended with an error. `settled` (tests): which one opened it, or undefined when none could.
+ * Start it, its window and errors its own; false when it could not be started at all. Detached, unless its output is
+ * to say it opened it (`confirm`: Windows' PowerShell, a child of strom's — what it starts through the shell is not, and
+ * outlives strom). With a fallback or a confirm, strom waits for it to end (PowerShell ends as soon as the shell has it)
+ * and starts the fallback when it could not start, ended with an error or ended without saying it opened it. `settled`
+ * (tests): which one opened it, or undefined when none could.
  */
 export function startOpen(c: OpenCommand, settled?: (used: OpenCommand | undefined) => void): boolean {
   let done = false;
@@ -106,19 +118,35 @@ export function startOpen(c: OpenCommand, settled?: (used: OpenCommand | undefin
     if (!startOpen(c.fallback, settled)) settled?.(undefined);
   };
   try {
-    const child = spawn(c.command, c.args, { detached: true, stdio: "ignore", windowsHide: true, env: c.env, ...(c.verbatim ? { windowsVerbatimArguments: true } : {}) });
+    const child = spawn(c.command, c.args, {
+      detached: !c.confirm,
+      stdio: ["ignore", c.confirm ? "pipe" : "ignore", "ignore"],
+      windowsHide: true,
+      env: c.env,
+      ...(c.verbatim ? { windowsVerbatimArguments: true } : {}),
+    });
     child.on("error", fallBack);
-    if (!c.fallback && !settled) {
+    if (!c.fallback && !settled && !c.confirm) {
       child.unref();
       return true;
     }
-    child.on("exit", (code) => (code === 0 ? settle(c) : fallBack()));
+    let said = "";
+    child.stdout?.setEncoding("utf8");
+    child.stdout?.on("data", (d: string) => {
+      if (said.length < 4096) said += d;
+    });
     const timer = setTimeout(() => {
+      child.stdout?.destroy();
       child.unref();
       settle(c);
     }, FALLBACK_WAIT_MS);
     timer.unref();
-    child.on("exit", () => clearTimeout(timer));
+    // close: after its end and its output read
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      if (code === 0 && (!c.confirm || said.includes(c.confirm))) settle(c);
+      else fallBack();
+    });
     return true;
   } catch {
     if (!c.fallback) return false;

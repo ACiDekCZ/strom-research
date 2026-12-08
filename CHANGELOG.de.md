@@ -7,7 +7,7 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
 
 ## 1.43.0
 
-*In Vorbereitung: die Betas bis 1.43.0-beta.1. Der Abschnitt ist mit dem Release vollständig.*
+*In Vorbereitung: die Betas bis 1.43.0-beta.2. Der Abschnitt ist mit dem Release vollständig.*
 
 - **Windows – strom aus der Shell eines Agenten:** ein Agent unter Windows startet strom aus Git Bash, wo es eines gibt;
   aus PowerShell oder cmd geht ein Text über eine Datei (`strom --args-file`), sodass kein Zeichen eines zitierten
