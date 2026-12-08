@@ -30,6 +30,7 @@ import {
   type DeviceRequest,
 } from "./devices.ts";
 import { HerePairing, HERE_TRIES } from "./herepair.ts";
+import type { noticeByInput } from "./dialog.ts";
 import { checkOne, checkTaskId } from "./checkapp.ts";
 import { decideBulk, decideDefaults, decideOne, type DecideAnswer, type DecideDefaults } from "./decide.ts";
 import type { ChildProcess } from "node:child_process";
@@ -50,6 +51,8 @@ export interface HereBridge {
   busy: () => string | undefined;
   /** The write of a decision held (a name) or let go (undefined): nothing else of the app's written meanwhile. */
   hold: (what: string | undefined) => void;
+  /** The window with a pairing's code (a test's stand-in; noticeByInput otherwise). */
+  notice?: typeof noticeByInput;
 }
 
 type Json = Record<string, unknown>;
@@ -80,7 +83,7 @@ function parse(text: string): unknown {
 
 /** The bridge's routes of the app here: `answer` takes a request of them (true) or leaves it (false). */
 export function hereRoutes(b: HereBridge): { answer: (req: http.IncomingMessage, res: http.ServerResponse, origin: string | undefined, sub: string | undefined, act: string | undefined, rest: string | undefined) => boolean; decideLink: (id: string) => Json; stop: () => void } {
-  const pairing = new HerePairing(b.env, Date.now, { onNoWindow: () => b.note("the window with the code of a pairing of the Strom app here was never shown: the pairing ended") });
+  const pairing = new HerePairing(b.env, Date.now, { onNoWindow: () => b.note("the window with the code of a pairing of the Strom app here was never shown: the pairing ended"), ...(b.notice ? { notice: b.notice } : {}) });
   const nonces = new NonceMemory();
   const tree = () => Tree.open(b.root, b.env);
   const lang = () => {
@@ -109,7 +112,7 @@ export function hereRoutes(b: HereBridge): { answer: (req: http.IncomingMessage,
         b.note(got.code === "pair.asking" ? "the Strom app here asked to pair while a pairing waits: refused" : "the Strom app here asked to pair: no window of the system to show its code");
         return send(res, got.status, said(got.code === "pair.asking" ? "ui.here.refused.asking" : "ui.here.refused.noWindow", got.code));
       }
-      b.note("the Strom app here asked to pair: its code shown in a window of the system");
+      b.note(got.replaced ? "the Strom app here asked to pair again after the window of its code was closed: the pairing before ended, a new code shown in a window of the system" : "the Strom app here asked to pair: its code shown in a window of the system");
       send(res, 200, { pairId: got.pairId, secret: got.secret, expiresAt: got.expiresAt, tries: HERE_TRIES });
     });
 
@@ -233,7 +236,7 @@ export function hereRoutes(b: HereBridge): { answer: (req: http.IncomingMessage,
 
   // ——— the person's list ———
 
-  const list = () => ({ devices: hereDevicesList(b.env).map((d) => ({ id: d.id, name: d.name, kind: d.kind, pairedAt: d.pairedAt, lastSeenAt: d.lastSeenAt })), asking: pairing.asking(), ...(pairing.windowLost() ? { noWindow: true } : {}) });
+  const list = () => ({ devices: hereDevicesList(b.env).map((d) => ({ id: d.id, name: d.name, kind: d.kind, pairedAt: d.pairedAt, lastSeenAt: d.lastSeenAt })), asking: pairing.asking(), ...(pairing.windowLost() ? { noWindow: true } : {}), ...(pairing.windowClosed() ? { windowClosed: true } : {}) });
 
   const answer = (req: http.IncomingMessage, res: http.ServerResponse, origin: string | undefined, sub: string | undefined, act: string | undefined, rest: string | undefined): boolean => {
     if (sub === "x" && !act && req.method === "POST") {

@@ -457,13 +457,16 @@
 //                          the token and an Origin are what any program on this computer may say
 //   POST <token>/device/here      the Strom app here asks to pair ({name?}; its pages alone): {pairId, secret, expiresAt,
 //                          tries} — a window of the system shows a code of six digits (in memory alone); 409 pair.asking
-//                          while one waits, 409 pair.no-window where none can be shown (the link stays); a window
-//                          that ended unshown (Windows: its PowerShell gone without saying it closed) ends the pairing
+//                          while one waits with its window open, 409 pair.no-window where none can be shown (the link
+//                          stays); a window that ended unshown (Windows: its PowerShell gone without saying it closed)
+//                          ends the pairing; one whose window was closed holds its code until asked again: then gone
+//                          (its code refused), a new code in a new window (B079)
 //   POST <token>/device/here/pair {pairId, proof, code, name?}: paired (kind computer, here: true) → its answer sealed
 //                          with K (sealPair); 403 pair.code {left}, 403 device.bad, 410 pair.expired (5 codes wrong),
 //                          409 pair.no-window (its window was never shown)
 //   GET <token>/device/here       the Strom app paired here: {devices: [{id, name, kind, pairedAt, lastSeenAt}], asking,
-//                          noWindow?: true (the last pairing's window was never shown)}
+//                          noWindow?: true (the last pairing's window was never shown), windowClosed?: true (the
+//                          window of the pairing waiting was closed: asking again starts a new one)}
 //   DELETE <token>/device/here/<dv_…>  one unpaired (the app's pages): the list as GET says it; 404 device.unknown
 //   POST <token>/device/x  the app's sealed request ({v,d,t,n,c} as a device's to its gateway; 401 device.unpaired for
 //                          a device of the home network): POST device/conflict/<X> {take, reasoning?},
