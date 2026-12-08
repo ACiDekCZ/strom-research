@@ -38,8 +38,8 @@ test("Windows: a link's name in the terminal's .cmd keeps its % (cmd reads %…%
   const cwd = path.join(w.dir, "home");
   fs.mkdirSync(cwd, { recursive: true });
   const link = `strom-research://new?app=${token}&name=Rodina+Lhot%C3%A1k%C5%AF`;
-  // no cmd.exe here: the file is written, its start fails quietly
-  openInNewTerminal(["link", "open", link], cwd, { ...w.env, STROM_NO_OPEN: "", ComSpec: path.join(w.dir, "no-cmd.exe") }, "win32");
+  // the file written as it would be, nothing started (a test's script only)
+  openInNewTerminal(["link", "open", link], cwd, { ...w.env, STROM_ISOLATED: "1", STROM_TERMINAL_TEST: "script" }, "win32");
   const dir = path.join(cwd, ".strom", "open");
   const file = fs.readdirSync(dir).find((f) => f.endsWith(".cmd"))!;
   const text = fs.readFileSync(path.join(dir, file), "utf8");
