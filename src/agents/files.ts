@@ -28,6 +28,7 @@ import { claudeShellHooks, grokShellHook, olderShellHookTexts } from "../core/br
 import { claudeDelegateHooks } from "../core/delegate.ts";
 import { powershellUtf8Rule, putShim } from "../core/self.ts";
 import { codexWindowsRule } from "../core/writable.ts";
+import { gitBash, windowsShellRule } from "../core/winshell.ts";
 import { writableUnasked } from "../core/integrity.ts";
 import { showFile } from "../core/git.ts";
 
@@ -38,6 +39,7 @@ export function agentsMd(tree: Tree, platform: NodeJS.Platform = process.platfor
   // (Windows only: written on the computer the agent works on, as its other files)
   const ps = powershellUtf8Rule("`", platform);
   const codexWin = codexWindowsRule("`", platform);
+  const winShell = windowsShellRule("`", platform);
   // the Strom app's address as strom app opens it now (the beta its beta, strom.app.url where it says another)
   const app = agentAppUrl(tree.env);
   // who decides the hypotheses (hypotheses.decide — the user's; refreshed when a conversation or a run starts)
@@ -93,7 +95,7 @@ the researcher; \`strom\` is your only way to read and change the research.
 7. Run strom commands on their own — no pipes (\`| head\`, \`| grep\`), no
    redirection (\`2>&1\`), no \`cd\` before them: output is already short,
    listings take \`--limit\` and \`--page\`, and such commands may be refused by
-   your permissions (Codex's sandbox lets strom out only on its own).${ps ? `\n   ${ps}` : ""}${codexWin ? `\n   ${codexWin}` : ""}
+   your permissions (Codex's sandbox lets strom out only on its own).${winShell ? `\n   ${winShell}` : ""}${ps ? `\n   ${ps}` : ""}${codexWin ? `\n   ${codexWin}` : ""}
 8. Other agents may work on this tree too (Claude Code, Codex, Antigravity,
    OpenCode, Grok — the user's choice). \`strom\` shows who is working now; never take a task
    another one has started.
@@ -362,7 +364,7 @@ interface Rules {
  * File rules are Edit(…) only: Claude Code checks every file-editing tool against them (Write(…) rules
  * match nothing and are reported as a mistake); Grok's Edit covers Write as well.
  */
-function treeRules(tree: Tree, agent: "claude" | "grok"): Rules {
+function treeRules(tree: Tree, agent: "claude" | "grok", platform: NodeJS.Platform = process.platform): Rules {
   const settings = new Settings(tree.env, {});
   const shared = settings.shared()?.value;
   const claude = agent === "claude";
@@ -375,9 +377,13 @@ function treeRules(tree: Tree, agent: "claude" | "grok"): Rules {
   const downloads = at(settings.downloads());
   // A rule for each of Claude Code's shells: Bash, and PowerShell (on Windows) — a Bash rule does not cover it. Grok has one.
   const shell = (cmd: string) => (claude ? [`Bash(${cmd})`, `PowerShell(${cmd})`] : [`Bash(${cmd})`]);
+  // strom itself: on Windows from Git Bash, where strom gets each word as typed — from PowerShell `strom` is strom.cmd,
+  // run through cmd.exe (B079, core/winshell.ts), allowed there only where Claude Code has no Git Bash (PowerShell its
+  // only shell; the tree's shell hook refuses what cmd.exe would read as its own)
+  const stromShells = claude && platform === "win32" && gitBash(tree.env) ? ["Bash(strom:*)"] : shell("strom:*");
   return {
     allow: [
-      ...shell("strom:*"),
+      ...stromShells,
       "Read(inputs/**)",
       "Read(output/**)",
       "Read(notes/**)",
@@ -437,10 +443,10 @@ function grokHooks(root: string): Record<string, unknown> {
 }
 
 /** Permissions for Claude Code in this tree (paths of this computer). */
-export function claudeSettings(tree: Tree): Record<string, unknown> {
+export function claudeSettings(tree: Tree, platform: NodeJS.Platform = process.platform): Record<string, unknown> {
   const lead = new Settings(tree.env, {}).models("claude", tree.config).lead;
   return {
-    permissions: treeRules(tree, "claude"),
+    permissions: treeRules(tree, "claude", platform),
     // The user's model: the desktop app cannot be given one when it opens (the CLI is, with --model).
     ...(lead ? { model: lead } : {}),
     // Before each web fetch and search: recorded, counted and paced like strom's own requests (core/web.ts); before

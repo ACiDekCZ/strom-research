@@ -17,63 +17,12 @@ import { LABEL } from "../core/labels.ts";
 import { callMistake, checkArgs, parseOptions, resolveCommand, usageOf } from "../cli/execute.ts";
 import type { CommandDef } from "../cli/registry.ts";
 import { isAgent } from "../core/which.ts";
+import { tokenize, type Token } from "../cli/words.ts";
 
 export interface BatchLine {
   n: number;
   argv: string[];
   label?: string;
-}
-
-interface Token {
-  text: string;
-  quoted: boolean;
-}
-
-/** Shell-like words: "double" (with \" \\ escapes), 'single', backslash escapes, # comments. */
-function tokenize(line: string): Token[] {
-  const out: Token[] = [];
-  let cur = "";
-  let quoted = false;
-  let started = false;
-  let q: '"' | "'" | null = null;
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i]!;
-    if (q === "'") {
-      if (ch === "'") q = null;
-      else cur += ch;
-      continue;
-    }
-    if (q === '"') {
-      if (ch === "\\" && i + 1 < line.length && '"\\$`'.includes(line[i + 1]!)) cur += line[++i];
-      else if (ch === '"') q = null;
-      else cur += ch;
-      continue;
-    }
-    if (ch === "'" || ch === '"') {
-      q = ch;
-      quoted = true;
-      started = true;
-      continue;
-    }
-    if (ch === "\\" && i + 1 < line.length) {
-      cur += line[++i];
-      started = true;
-      continue;
-    }
-    if (/\s/.test(ch)) {
-      if (started) out.push({ text: cur, quoted });
-      cur = "";
-      quoted = false;
-      started = false;
-      continue;
-    }
-    if (ch === "#" && !started && out.length === 0) return out; // a comment line
-    cur += ch;
-    started = true;
-  }
-  if (q) throw new UsageError(`unclosed ${q === '"' ? "double" : "single"} quote`);
-  if (started) out.push({ text: cur, quoted });
-  return out;
 }
 
 /** Lines of a batch: blank lines and # comments skipped, "\" at the end continues a line. */
