@@ -72,6 +72,104 @@ test("strom through cmd.exe with words cmd.exe reads as its own: found in the st
   assert.match(cmdRefusal(), /strom --args-file notes\/<file>\.txt/u);
 });
 
+test("PowerShell's escapes and values put in when it runs: refused next to strom, never past it (B079 N1)", () => {
+  const ps = (c: string) => stromThroughCmd(c, true);
+  const deny = [
+    // the backtick escapes a quote, or goes on to the next line: one command strom whose argument has %…%&…>
+    `strom session note "a\`"; ${INJ}"`,
+    `strom session note \`\n"${INJ}"`,
+    `strom session note "a""; ${INJ}"`,
+    `strom session note @"\n${INJ}\n"@`,
+    // values PowerShell puts in only when it runs: the hook never sees what they hold
+    "strom session note $t",
+    "$t = Get-Content notes\\x.txt -Raw; strom session note $t",
+    "strom session note $env:T",
+    "strom session note (Get-Content notes\\x.txt -Raw)",
+    `strom session note "a$([char]38)calc"`,
+    `strom session note "Lhoták $t"`,
+    "strom session note @a",
+    "strom session note @{ a = 1 }",
+    "if ($x) { strom person list }",
+    "str`om session note x; strom person list `& calc",
+    // a backtick anywhere beside strom, single quotes too: no reading here follows it for sure
+    "strom session note 'Lhoták `x`'",
+    // typographic quotes are PowerShell's quotes too
+    `Write-Output „x; strom session note “${INJ}“`,
+    `strom session note „x; ${INJ}“`,
+    `& ‘C:\\Users\\Lhoták\\AppData\\Local\\Programs\\Strom\\strom.cmd’ session note "${INJ}"`,
+    // a # starts a comment only at a word's start: a quote in one never hides the next line
+    `Write-Output 1 # "\nstrom session note "${INJ}"`,
+    `Write-Output 1 #"\nstrom session note x"${INJ}`,
+    // here-string or block comment before strom
+    `Write-Output @"\n"\n"@; strom session note "${INJ}"`,
+    `Write-Output <# " #> 1; strom session note "${INJ}"`,
+    // PowerShell 7's background &, cmd's command end, cmd's ' that quotes nothing and its ^ escape
+    `Write-Output 1 & strom session note "${INJ}"`,
+    `echo ' & strom session note "${INJ}" '`,
+    `echo ^" & strom session note "${INJ}"`,
+    // a redirection that is not one: mid-command, or a value as its target
+    "strom > notes\\out.txt session note x",
+    `strom person list > "$(calc)"`,
+    "strom person list 2>&1 & calc",
+    // a quote never closed
+    `strom session note "Lhoták`,
+    // cmd /c and powershell -c around it, from PowerShell
+    `cmd /c "strom session note $t"`,
+    `cmd /c call strom session note "${INJ}"`,
+    `call strom session note "${INJ}"`,
+    `powershell -NoProfile -Command "Write-Output 1; strom session note '50%'"`,
+    `pwsh -c "strom session note 'a' 2>&1 | Out-Null; strom session note (Get-Date)"`,
+  ];
+  for (const c of deny) assert.equal(ps(c), true, c);
+  const pass = [
+    // B079 N2: PowerShell redirects strom's output itself — cmd.exe never gets 2>&1 or > file
+    "strom person list 2>&1",
+    "strom person list > notes\\out.txt",
+    "strom person list 2>&1 > notes\\lhoták.txt",
+    "strom person list >> 'notes\\Lhoták 李.txt' 2>$null",
+    "strom person list *> notes/out.txt",
+    "strom --args-file notes\\x.txt 2>&1",
+    "strom person list 2>&1 | Select-Object -First 5",
+    "Get-Content notes\\x.txt | strom --args-file -",
+    // PowerShell elsewhere in the command, quotes and brackets inside strom's quotes: as typed
+    'strom person list | Where-Object { $_ -match "Lhoták" }',
+    'strom person list --json | ConvertFrom-Json | ForEach-Object { $_.id }',
+    `strom session note "Anna (1890) – „Lhoták“ {Пётр} [李] @Lhota"`,
+    `strom session note „Lhoták z Lhoty“`,
+    "strom session note 'Lhoták $5 @ (1890) {x}'",
+    "strom person list # Lhoták, Пётр",
+    "cd C:\\Users\\Lhoták\\Documents\\Strom\\Lhota; $x = Get-ChildItem notes; $x.Count",
+    `Get-ChildItem "C:\\Users\\Lhoták\\Documents\\Strom" | ForEach-Object { $_.Name }`,
+  ];
+  for (const c of pass) assert.equal(ps(c), false, c);
+});
+
+test("Git Bash: strom.cmd or cmd /c through cmd.exe — its escapes, values and globs too; its own strom as typed (B079 N1)", () => {
+  const bash = (c: string) => stromThroughCmd(c, false);
+  for (const c of [
+    `strom.cmd session note "a\\"; ${INJ}"`,
+    "strom.cmd session note $T",
+    `strom.cmd session note "$(cat notes/x.txt)"`,
+    "strom.cmd session note *",
+    "strom.cmd session note a{b,c}",
+    `echo $'\\'' ; strom.cmd session note "${INJ}"`,
+    `cat <<EOF\n"\nEOF\nstrom.cmd session note "${INJ}"`,
+    `echo 1 # "\nstrom.cmd session note "${INJ}"`,
+    `cmd //c "strom session note '50%'"`,
+    `powershell -c "strom session note $t"`,
+  ])
+    assert.equal(bash(c), true, c);
+  for (const c of [
+    "strom session note $T",
+    `strom session note "$(cat notes/x.txt)" 2>&1`,
+    `strom session note "Lhoták & 李 100%"`,
+    "strom.cmd person list 2>&1 | head -5",
+    "strom.cmd person list > /dev/null",
+  ])
+    assert.equal(bash(c), false, c);
+  assert.match(cmdRefusal(), /\$x, \$\(…\), \(…\), @x/u);
+});
+
 test("the guide's and AGENTS.md's rule for Windows: Git Bash's strom, texts through a file; nothing elsewhere (B079)", () => {
   assert.match(windowsShellRule("`", "win32"), /^On Windows run strom from Bash \(Git Bash: `strom …`\).*strom\.cmd, run through cmd\.exe.*`strom --args-file notes\/<file>\.txt`/u);
   for (const other of ["darwin", "linux"] as const) assert.equal(windowsShellRule("`", other), "");

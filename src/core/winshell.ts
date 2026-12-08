@@ -47,58 +47,160 @@ const STROM_FIRST = stromFirst(String.raw`(?:\.cmd|\.exe|\.bat)?`);
 /** strom by a batch file's name (strom.cmd, strom-beta.bat): through cmd.exe from any shell, Git Bash's too. */
 const STROM_BATCH = stromFirst(String.raw`\.(?:cmd|bat)`);
 
-/** The parts of a command line between ; && || | and new lines outside quotes, each trimmed. */
-export function commandParts(command: string): string[] {
-  const parts: string[] = [];
-  let part = "";
-  let quote: string | undefined;
+// How a shell reads a command line, as far as it matters here: its quotes, its escape, where a command ends, comments.
+// The hook cannot know every shell's reading for sure (PowerShell 5.1 and 7, cmd, the desktop app's terminal), so it
+// reads a command each way one of them could and refuses when any reading finds strom with words cmd.exe would read as
+// its own (B079 N1: a reading that missed PowerShell's backtick let `strom note "a`"; …&…"` through).
+type Syntax = {
+  /** Characters that open and close a double-quoted (`dq`) or a single-quoted (`sq`) text; any of the kind closes. */
+  dq: string;
+  sq: string;
+  /** The escape character outside single quotes (in double ones too when `escInDq`): the next character is text. */
+  esc: string;
+  escInDq: boolean;
+  /** `;` ends a command (not in cmd). */
+  semi: boolean;
+  /** A lone & ends a command (PowerShell 7's and sh's background, cmd's command end) — never in `2>&1`. */
+  amp: boolean;
+  /** # at a word's start is a comment to the line's end. */
+  comments: boolean;
+  /** ( ) { } end a command (PowerShell's and sh's values and blocks; cmd's only in blocks, never in a command's words). */
+  groups: boolean;
+  /** Whose values strom gets only when the shell runs (`dynamic`). */
+  shell: "ps" | "sh" | "cmd";
+};
+
+const SMART_DQ = "“”„";
+const SMART_SQ = "‘’‚‛";
+const ps = (smart: boolean, comments: boolean, amp: boolean): Syntax => ({ dq: smart ? `"${SMART_DQ}` : '"', sq: smart ? `'${SMART_SQ}` : "'", esc: "`", escInDq: true, semi: true, amp, comments, groups: true, shell: "ps" });
+const sh = (comments: boolean, amp: boolean): Syntax => ({ dq: '"', sq: "'", esc: "\\", escInDq: true, semi: true, amp, comments, groups: true, shell: "sh" });
+const CMD: Syntax = { dq: '"', sq: "", esc: "^", escInDq: false, semi: false, amp: true, comments: false, groups: false, shell: "cmd" };
+const BOTH = [true, false];
+/** PowerShell (with and without its typographic quotes, comments, a lone &) and cmd: the shells of strom.cmd. */
+const PS_READINGS = [...BOTH.flatMap((smart) => BOTH.flatMap((comments) => BOTH.map((amp) => ps(smart, comments, amp)))), CMD];
+const SH_READINGS = BOTH.flatMap((comments) => BOTH.map((amp) => sh(comments, amp)));
+
+/** A command of a command line: its text, of each character whether it is outside quotes (o) or in double (d) or single (s) ones, what ended it, a quote left open. */
+type Part = { text: string; kinds: string; end?: string; open: boolean };
+
+function partsOf(command: string, s: Syntax): Part[] {
+  const parts: Part[] = [];
+  let text = "";
+  let kinds = "";
+  let quote: "d" | "s" | undefined;
+  const push = (end?: string) => {
+    const lead = text.length - text.trimStart().length;
+    const t = text.trim();
+    if (t) parts.push({ text: t, kinds: kinds.slice(lead, lead + t.length), ...(end ? { end } : {}), open: !!quote });
+    text = "";
+    kinds = "";
+  };
   for (let i = 0; i < command.length; i++) {
     const c = command[i]!;
-    if (quote) {
-      part += c;
-      if (c === quote) quote = undefined;
-    } else if (c === "'" || c === '"') {
-      quote = c;
-      part += c;
-    } else if (c === ";" || c === "\n" || c === "|" || (c === "&" && command[i + 1] === "&")) {
-      parts.push(part.trim());
-      part = "";
+    if (c === s.esc && quote !== "s" && (quote !== "d" || s.escInDq) && i + 1 < command.length) {
+      const k = quote ?? "o";
+      text += c + command[i + 1];
+      kinds += k + k;
+      i++;
+    } else if (quote) {
+      text += c;
+      kinds += quote;
+      if ((quote === "d" ? s.dq : s.sq).includes(c)) quote = undefined;
+    } else if (s.dq.includes(c) || (s.sq && s.sq.includes(c))) {
+      quote = s.dq.includes(c) ? "d" : "s";
+      text += c;
+      kinds += quote;
+    } else if (s.comments && c === "#" && (!text.trim() || /\s/u.test(text[text.length - 1]!))) {
+      while (i + 1 < command.length && command[i + 1] !== "\n") i++;
+    } else if (c === "\n" || (c === ";" && s.semi) || (s.groups && "(){}".includes(c))) push(c);
+    else if (c === "|" || (c === "&" && command[i + 1] === "&")) {
+      push(c);
       if (command[i + 1] === c) i++;
-    } else part += c;
+    } else if (c === "&" && s.amp && text[text.length - 1] !== ">") push(c);
+    else {
+      text += c;
+      kinds += "o";
+    }
   }
-  parts.push(part.trim());
-  return parts.filter(Boolean);
+  push();
+  return parts;
 }
 
-/** A part without the shell around it: PowerShell's call operator, `cmd /c`, `powershell -Command` (one level each). */
-function bare(part: string): { text: string; viaCmd: boolean } {
-  let c = part.trim();
-  let viaCmd = false;
-  for (let i = 0; i < 3; i++) {
-    const cmd = /^(?:"[^"]*?cmd(?:\.exe)?"|\S*?(?<![\p{L}\p{N}])cmd(?:\.exe)?)\s+(?:\/[a-z](?::\S*)?\s+)*?\/[ck]\s+(.*)$/isu.exec(c);
-    const ps = /^(?:"[^"]*?(?:powershell|pwsh)(?:\.exe)?"|\S*?(?:powershell|pwsh)(?:\.exe)?)\s(?:.*?\s)??-(?:command|c)\s+(.*)$/isu.exec(c);
-    const inner = cmd ? cmd[1]! : ps ? ps[1]! : undefined;
-    if (inner === undefined) break;
-    if (cmd) viaCmd = true;
-    c = inner.trim();
-    const quoted = /^(['"])(.*)\1$/su.exec(c);
-    if (quoted) c = quoted[2]!.trim();
+/** A redirection at a command's end, which the shell itself does and cmd.exe never gets: 2>&1, > file, 2>$null (B079 N2). */
+const REDIRECT_END = /\s(?:[1-6*]?>&[1-6]|[1-6*]?>>?[ \t]*(?:\$null|"[^"`$\n]*"|'[^'\n]*'|[^\s"'`$@(){}<>&|;%!^,]+))\s*$/iu;
+
+/** strom (or cmd, powershell) at a place a command starts, by any reading — what lets the readings below count. */
+const AT_START = String.raw`(?:^|[;|&(){}\n])\s*(?:&\s*|\.\s+)?(?:['"${SMART_DQ}${SMART_SQ}][^'"${SMART_DQ}${SMART_SQ}\n]*?[\\/]|['"${SMART_DQ}${SMART_SQ}]|[^\s'"${SMART_DQ}${SMART_SQ};|&]*[\\/])?`;
+const STROM_AT_START = new RegExp(String.raw`(?:${AT_START}|\s\/\/?[ck]\s+['"]?|\s-c(?:ommand)?\s+['"]?)strom(?:-[\p{L}\p{N}_.-]+?)?(?:\.(?:cmd|exe|bat))?(?:['"${SMART_DQ}${SMART_SQ}\s]|$)`, "iu");
+const CMD_AT_START = new RegExp(String.raw`${AT_START}(?:strom(?:-[\p{L}\p{N}_.-]+?)?\.(?:cmd|bat)|cmd|powershell|pwsh)(?:\.exe)?(?:['"\s]|$)`, "iu");
+/** What no reading here follows for sure — an escape, a value put in only when the command runs, a here-string, a block comment. */
+const PS_UNSURE = /`|\$\(|@["'“”„‘’‚‛]|<#/u;
+const SH_UNSURE = /`|\$\(|\$'|<<|<\(|>\(/u;
+
+/** One level of a shell around a command: `cmd /c …`, `powershell -Command …` (the text, its quotes off). */
+function shellAround(part: string): { shell: "cmd" | "ps"; text: string } | undefined {
+  const c = part.replace(/^(?:&\s*|\.\s+)/u, "");
+  const cmd = /^(?:"[^"]*?cmd(?:\.exe)?"|\S*?(?<![\p{L}\p{N}])cmd(?:\.exe)?)\s+(?:\/\/?[a-z](?::\S*)?\s+)*?\/\/?[ck]\s+(.*)$/isu.exec(c);
+  const pws = /^(?:"[^"]*?(?:powershell|pwsh)(?:\.exe)?"|\S*?(?:powershell|pwsh)(?:\.exe)?)\s(?:.*?\s)??-(?:command|c)\s+(.*)$/isu.exec(c);
+  const inner = cmd ? cmd[1]! : pws ? pws[1]! : undefined;
+  if (inner === undefined) return undefined;
+  const t = inner.trim();
+  const quoted = /^(['"])(.*)\1$/su.exec(t);
+  return { shell: cmd ? "cmd" : "ps", text: quoted ? quoted[2]!.trim() : t };
+}
+
+/** The words a shell gives strom only when it runs, or as other words (a glob, `~`), by the kind of quote they are in. */
+function dynamic(c: string, kind: string, shell: Syntax["shell"]): boolean {
+  if (kind === "s" || shell === "cmd") return false;
+  if (kind === "d") return c === "$" || c === "`";
+  return shell === "ps" ? "$`@".includes(c) : "$`*?[~".includes(c);
+}
+
+function partThrough(p: Part, shell: "ps" | "sh", s: Syntax, depth: number): boolean {
+  const around = shellAround(p.text);
+  if (around) return around.shell === "cmd" ? cmdThrough(around.text, depth + 1) : through(around.text, "ps", depth + 1);
+  const call = /^(?:&\s*|\.\s+|call\s+)/iu.exec(p.text)?.[0].length ?? 0;
+  let text = p.text.slice(call);
+  let kinds = p.kinds.slice(call);
+  // typographic quotes around strom's path as plain ones (one UTF-16 unit each: the kinds stay in place)
+  const name = (shell === "sh" ? STROM_BATCH : STROM_FIRST).exec(text.replace(/[“”„]/gu, '"').replace(/[‘’‚‛]/gu, "'"));
+  if (!name) return false;
+  // a quote left open, a value (…) or a block { } around or after it: refused
+  if (p.open || (p.end !== undefined && "(){}".includes(p.end))) return true;
+  for (let m = REDIRECT_END.exec(text); m; m = REDIRECT_END.exec(text)) {
+    if (m.index < name[0].length - 1 || kinds[m.index + m[0].indexOf(">")] !== "o") break;
+    text = text.slice(0, m.index).trimEnd();
+    kinds = kinds.slice(0, text.length);
   }
-  return { text: c.replace(/^&\s*/u, ""), viaCmd };
+  const rest = text.slice(name[0].length);
+  const restKinds = kinds.slice(name[0].length);
+  return CMD_READS.test(rest) || [...rest].some((c, i) => dynamic(c, restKinds[i]!, s.shell));
+}
+
+function through(command: string, shell: "ps" | "sh", depth: number): boolean {
+  if (depth > 3) return true;
+  if (shell === "ps" ? STROM_AT_START.test(command) && PS_UNSURE.test(command) : CMD_AT_START.test(command) && SH_UNSURE.test(command)) return true;
+  return (shell === "ps" ? PS_READINGS : SH_READINGS).some((s) => partsOf(command, s).some((p) => partThrough(p, shell, s, depth)));
+}
+
+/** The command cmd /c runs: strom first with anything cmd.exe or the shell before it reads as its own, or a command of it so. */
+function cmdThrough(command: string, depth: number): boolean {
+  const t = command.replace(/^(?:&\s*|call\s+)/iu, "");
+  const name = STROM_FIRST.exec(t);
+  if (name && /[%!^&|<>`$@(){}]/u.test(t.slice(name[0].length))) return true;
+  return through(command, "ps", depth);
 }
 
 /**
- * Whether a shell command runs strom through cmd.exe with words cmd.exe reads as its own (CMD_READS) — the strom part
- * of it, never another part (`strom person list | Select-Object -First 5` is fine). `viaCmd`: the shell itself starts
- * strom so (PowerShell, cmd, the terminal of Claude's desktop app on Windows); else only strom.cmd / cmd /c strom by name
- * count (Git Bash runs the sh script `strom`, but a .cmd through cmd.exe).
+ * Whether a shell command runs strom through cmd.exe with words cmd.exe reads as its own (CMD_READS) or with words the
+ * shell puts in only when it runs (PowerShell's $x, $(…), (…), @x, `; Git Bash's $x, globs) — the strom part of it,
+ * never another part (`strom person list | Select-Object -First 5` is fine), and never a redirection at its end, which
+ * the shell does itself (`strom person list 2>&1`). `viaCmd`: the shell itself starts strom so (PowerShell, cmd, the
+ * terminal of Claude's desktop app on Windows); else only strom.cmd / cmd /c strom by name count (Git Bash runs the sh
+ * script `strom`, but a .cmd through cmd.exe). Read every way the shell could (see Syntax): refused when any way finds it.
  */
 export function stromThroughCmd(command: string, viaCmd: boolean): boolean {
-  return commandParts(command).some((part) => {
-    const b = bare(part);
-    const strom = (viaCmd || b.viaCmd ? STROM_FIRST : STROM_BATCH).exec(b.text);
-    return !!strom && CMD_READS.test(b.text.slice(strom[0].length));
-  });
+  return through(command, viaCmd ? "ps" : "sh", 0);
 }
 
 /** The shell tools whose `strom` is strom.cmd on Windows: all but Bash (Claude Code's and Grok's — Git Bash there). */
@@ -110,7 +212,8 @@ export function shellRunsCmd(tool: string): boolean {
 export function cmdRefusal(): string {
   return (
     "strom: on Windows this strom runs through cmd.exe (strom.cmd), which reads % ! ^ & | < > in a command line as its own — " +
-    "a text with them could run another program, past what you are allowed. Run strom from Bash (Git Bash) where you have it; " +
+    "a text with them could run another program, past what you are allowed; a value the shell puts in only when it runs " +
+    "($x, $(…), (…), @x, a backtick) could hold them, so it is refused too. Run strom from Bash (Git Bash) where you have it; " +
     "else write the command line as you would type it (without the word strom) into a file of notes/ with your file tool, " +
     "and run: strom --args-file notes/<file>.txt (several writing commands at once: strom batch --file notes/<file>.txt)."
   );
