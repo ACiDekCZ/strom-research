@@ -28,6 +28,7 @@ import { cutDenied, DENIED_KEPT, DENIED_KEPT_CHARS } from "../core/report.ts";
 import { revivePhone } from "../core/phone.ts";
 import { buildBrief } from "../brief/brief.ts";
 import { sandboxOfRun } from "../core/sandbox.ts";
+import { readerRelay } from "./readers.ts";
 import { agentSettingsSaid, EFFORTS, effortInArgs, hasEffort, ownEffort, raisesEffort } from "../agents/effort.ts";
 import { agentSettingsLine } from "../cli/model-choice.ts";
 import { DEFAULT_BUDGET, DEFAULT_RUN_MINUTES, readStored, Settings, writeStored } from "../core/config.ts";
@@ -1868,7 +1869,8 @@ register(
         // the browser only for a session whose task may need it (a story, a letter, a book served directly: none) —
         // and then the brief says how it is used
         const sites = runnerId === "claude" ? briefBrowser(tree, ctx.settings.shared()?.value, session, task) : undefined;
-        const brief = buildBrief(tree, { task, session, budget, shared: ctx.settings.shared()?.value, deadline, browser: sites, sandbox: sandboxOfRun(runnerId, permissions) });
+        // (no "No readers" for Codex's sandbox: this strom starts the session's readers outside it, its relay below)
+        const brief = buildBrief(tree, { task, session, budget, shared: ctx.settings.shared()?.value, deadline, browser: sites });
         const briefFile = path.join(root, ".strom", "briefs", `${session.id}.md`);
         fs.mkdirSync(path.dirname(briefFile), { recursive: true });
         fs.writeFileSync(briefFile, brief.text);
@@ -1915,11 +1917,14 @@ register(
           askFinish(root, session.id, "user");
         }
         const runLog = path.join(root, ".strom", "runs", `${session.id}.log`);
+        // an agent in a sandbox that lets no agent start (Codex's below full): its readers started by this strom, outside
+        // it (core/relay.ts) — taken away with the session
+        const relay = readerRelay(sandboxOfRun(runnerId, permissions), root, session.id, env, runLog);
         let result = await runner.run({
           cwd: root,
           prompt,
           kickoff,
-          env,
+          env: relay ? { ...env, ...relay.env } : env,
           // Found again in the agent's list of sessions: the family, the line, the task.
           name: ["Strom", tree.config.name, line ? `${line.name} (${line.id})` : tree.get<Research>(task.research ?? research?.id ?? "")?.name, `${truncate(task.what, 50)} (${task.id})`].filter(Boolean).join(" · "),
           logFile: runLog,
@@ -1978,7 +1983,7 @@ register(
             out(ui(lang, "ui.run.cap.finish", { session: session.id, used, kind: ui(lang, `ui.run.limit.${hit.kind}` as UIKey) }));
           },
           signal: stop.signal,
-        });
+        }).finally(() => relay?.stop());
         atWorkOn = undefined;
         atWorkTask = undefined;
         runState.session(undefined);

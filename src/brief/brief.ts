@@ -66,7 +66,7 @@ import { bookTuned, hostTuned, readingOf, treeTuning, tuningOn, type TuneState }
 import { researchKey, viewModel, viewSizes } from "../core/viewsizes.ts";
 import { inWords, PROFILES } from "../agents/profiles.ts";
 import { ENRICH_PAGES, forStory, STORY_SOURCES_ORIGIN } from "../core/stories.ts";
-import { sandboxOf, WITHOUT_CLI, WITHOUT_READERS, type Sandbox } from "../core/sandbox.ts";
+import { readersSandbox, WITHOUT_CLI, WITHOUT_READERS, type Sandbox } from "../core/sandbox.ts";
 import { cliMissing } from "../core/agentcli.ts";
 import { WEB_SOFT } from "../core/metrics.ts";
 import { indexBriefLines } from "../core/indexfirst.ts";
@@ -1209,7 +1209,7 @@ export function buildBrief(
     shared?: string | undefined;
     deadline?: number | undefined;
     browser?: readonly string[] | undefined;
-    /** The sandbox the session works in, one that lets no reader start (strom run knows it before the agent starts; else the agent's marks). */
+    /** The sandbox the session works in, one that lets no reader start (strom run knows it before the agent starts — none with its relay; else the agent's marks without a relay). */
     sandbox?: Sandbox | undefined;
   },
 ): Brief {
@@ -1763,8 +1763,9 @@ export function buildBrief(
     });
 
   // 8a'. a sandbox that lets no reader start (Codex's below the level full): strom read cannot work here — what the
-  // method says of readers does not hold, and the commands leave it out (core/sandbox.ts)
-  const sandbox = opts.sandbox ?? sandboxOf(tree.env);
+  // method says of readers does not hold, and the commands leave it out (core/sandbox.ts) — unless the strom that started
+  // the session runs them outside it (its relay: core/relay.ts)
+  const sandbox = opts.sandbox ?? readersSandbox(tree.env);
   if (sandbox && kind !== METHOD_LINKS && kind !== "narrate" && kind !== "request")
     sections.push({
       name: "readers",

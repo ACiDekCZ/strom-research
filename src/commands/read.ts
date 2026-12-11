@@ -195,6 +195,9 @@ function lateError(book: string, late: { images: number[]; until: number }, run 
   });
 }
 
+/** The question of a blind reading given none: the entry whole, as written (strom read --blind). */
+export const BLIND_QUESTION = "Transcribe this entry completely, as written: names, dates, houses, relations, witnesses; mark what is uncertain with [?]";
+
 register({
   path: ["read"],
   summary: "Browse images with readers: batches of ≤10, each a clean context writing its report — you get the finds, compact",
@@ -222,13 +225,16 @@ register({
     "the whole range. Not for every entry of a place or a surname, nor where a namesake may come after the find.\n" +
     "It waits for its readers (often ten minutes or more): run it in the foreground and let it finish.\n" +
     "The readers are the agent's CLI (claude, codex, …): where only its desktop app is here, it refuses before anything\n" +
-    "is read or estimated (code agent.cli-missing) — Claude: read with this tree's subagent strom-scan-reader instead.",
+    "is read or estimated (code agent.cli-missing) — Claude: read with this tree's subagent strom-scan-reader instead.\n" +
+    "Inside Codex's sandbox (below the level full) no reader starts: in a session strom started (strom run, strom chat)\n" +
+    "the strom outside the sandbox starts them for you, as usual; elsewhere (Codex's desktop app) it refuses at once and\n" +
+    "names the command whole for the person to run in a terminal (code reader.sandboxed).",
   args: [{ name: "images", description: "a record set (with --images), or images: M… or B…:<image>", variadic: true, required: true }],
   options: [
     { name: "images", type: "string", value: "<list>", description: `image numbers of the record set, e.g. 40-69 or 5-19,21-39 (at most ${IMAGE_RANGE_MAX} in all)` },
     { name: "question", type: "string", value: "<text>", description: "what to look for, what counts as a find and what to write down (page numbers only, one surname's entries, one entry whole) — the whole question: readers know nothing else" },
     { name: "context", type: "string", value: "<text>", description: "what is known that helps recognise the family (names, house, years)" },
-    { name: "blind", type: "boolean", description: "blind reading: transcribe exactly, no expectations (for verification)" },
+    { name: "blind", type: "boolean", description: "blind reading: transcribe exactly, no expectations (for verification) — without --question: the entry transcribed whole, what is uncertain marked" },
     { name: "again", type: "string", value: "<reading>", hidden: true, description: "the earlier reading this one reads again (strom fixes run): said in its head, never offered by a fix again" },
     { name: "half", type: "string", value: "<side>", description: "left or right: only that page of each spread; both: each spread as its two halves" },
     { name: "whole", type: "boolean", description: "each image in one view, also a double page (cheaper; small script may be illegible)" },
@@ -254,8 +260,10 @@ register({
     refuseReadersWithoutCli(ctx, tree, "strom read");
     // a list copied with its spaces, split by the shell: one list again
     const { args, images: imagesOpt } = joinedImages(typed, opts.images);
-    const question = typeof opts.question === "string" ? opts.question.trim() : "";
-    if (!question) throw new UsageError("--question is required", { hint: "the whole question: what to look for, what counts as a find, which years and names" });
+    // a blind reading asks for the entry whole: its question may be left out (a person running the reading an agent's
+    // sandbox refused: 1211)
+    const question = typeof opts.question === "string" && opts.question.trim() ? opts.question.trim() : opts.blind ? BLIND_QUESTION : "";
+    if (!question) throw new UsageError("--question is required", { hint: "the whole question: what to look for, what counts as a find, which years and names (--blind alone: the entry transcribed whole)" });
     const all = tree.list<Media>("media");
     let images: Media[];
     let label: string;

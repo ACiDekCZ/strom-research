@@ -7,6 +7,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { configDir, userHome, type Env } from "../core/paths.ts";
 import { prependPath, spawnAgent } from "../runners/runner.ts";
+import { sandboxOfRun } from "../core/sandbox.ts";
+import type { Relay } from "../core/relay.ts";
+import { readerRelay } from "./readers.ts";
 import { register } from "../cli/registry.ts";
 import type { Context } from "../cli/context.ts";
 import { lines, numberIn, truncate } from "../cli/format.ts";
@@ -396,6 +399,7 @@ async function converse(ctx: Context, opts: Record<string, string | boolean | st
     let code: number;
     // present from here to the end, whatever fails between (else the app shows a conversation that never ends)
     let leave: (() => void) | undefined;
+    let relay: Relay | undefined;
     // the sign of life of the conversation's session while its agent lives (its task stays held: core/holds.ts)
     const beating = setInterval(() => beatHolds(tree.root, { STROM_WORKER: worker }, { force: true }), BEAT_MS);
     beating.unref();
@@ -412,12 +416,17 @@ async function converse(ctx: Context, opts: Record<string, string | boolean | st
       const path0 = prependPath(withoutAgentMarks(ctx.env), shimDir(tree, { pin: true }));
       const env: Record<string, string | undefined> = { ...(help ? prependPath(path0, helpShimDir(tree.root)) : path0), ...agentEnv, STROM_WORKER: worker, STROM_IN_AGENT: agent, ...(base.model ? { STROM_MODEL: base.model } : {}), ...(base.effort ? { STROM_MODEL_EFFORT: base.effort } : {}) };
       delete env.STROM_HANDOVER;
+      // Codex below full works in its sandbox, which lets no reader start: this strom starts them for it, outside it, while
+      // the conversation lasts (core/relay.ts) — never for a help conversation, which reads only
+      relay = help ? undefined : readerRelay(sandboxOfRun(agent, level), tree.root, worker, env);
+      const withRelay = relay ? { ...env, ...relay.env } : env;
       const started = Date.now();
-      code = await waitFor(spawnAgent(profile.command, args, { cwd: tree.root, env, stdio: "inherit" }));
+      code = await waitFor(spawnAgent(profile.command, args, { cwd: tree.root, env: withRelay, stdio: "inherit" }));
       // A Claude Code without the auto mode (an older one, or a plan without it) stops at once: go on in its own mode.
       if (code !== 0 && agent === "claude" && level === "auto" && Date.now() - started < 5000)
-        code = await waitFor(spawnAgent(profile.command, conversationArgs(agent, { ...base, level: "ask" }), { cwd: tree.root, env, stdio: "inherit" }));
+        code = await waitFor(spawnAgent(profile.command, conversationArgs(agent, { ...base, level: "ask" }), { cwd: tree.root, env: withRelay, stdio: "inherit" }));
     } finally {
+      await relay?.stop();
       clearInterval(beating);
       leave?.();
       unpinShim(tree.root);

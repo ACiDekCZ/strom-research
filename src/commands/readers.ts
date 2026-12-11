@@ -26,7 +26,11 @@ import { readerSlot, readerSlotWait } from "../core/machine.ts";
 import { recordReader, tokensOf, usageOpt } from "../core/metrics.ts";
 import { imageSizeOfFile } from "../image/index.ts";
 import { currentSession } from "../core/session.ts";
-import { noReaderHere, refusedBySandbox, sandboxOf } from "../core/sandbox.ts";
+import { noReaderHere, refusedBySandbox, sandboxOf, type Sandbox } from "../core/sandbox.ts";
+import { RELAYED_COMMANDS, relayDir, startRelay, type Relay } from "../core/relay.ts";
+import { resolveCommand } from "../cli/execute.ts";
+import { stromLauncher } from "../core/self.ts";
+import { appendLog } from "../runners/runner.ts";
 import { VERSION } from "../core/tree.ts";
 import { refuseInArchive } from "../core/state.ts";
 import { readProvider, type ReadBox, type ReadOutput, type ReadProvider } from "../core/readprovider.ts";
@@ -260,6 +264,38 @@ export function readerAuthSaid(ctx: Context, tree: Tree, agentId: string): strin
   const lang = readersLang(ctx, tree);
   if (agentId === "claude") return ui(lang, "ui.read.auth", { command: claudeLoginCommand(ctx.env) });
   return ui(lang, "ui.run.stop.auth", { command: AGENTS.find((a) => a.id === agentId)?.command ?? agentId });
+}
+
+/** Does the readers' relay run this command line? Only a command that starts readers (core/relay.ts). */
+export function relayAllows(argv: string[]): boolean {
+  try {
+    return RELAYED_COMMANDS.has(resolveCommand(argv).def.path.join(" "));
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The readers' relay of a session whose agent works in a sandbox that lets no agent start (`sandbox`: Codex's below
+ * the level full) — strom run's, strom chat's: the commands that start readers run by this strom, outside that sandbox
+ * (core/relay.ts). None without such a sandbox. `log`: the session's log, where each request is noted.
+ */
+export function readerRelay(sandbox: Sandbox | undefined, root: string, name: string, env: Env, log?: string): Relay | undefined {
+  if (!sandbox) return undefined;
+  try {
+    return startRelay(relayDir(root, name), {
+      root,
+      env,
+      allowed: relayAllows,
+      launcher: stromLauncher(),
+      onRequest: (argv) => {
+        if (log) appendLog(log, `[strom] readers outside ${sandbox.name}: strom ${argv.join(" ")}\n`);
+      },
+    });
+  } catch {
+    // no relay (its folder not made): the agent's strom refuses the readers with what to do instead, as before it
+    return undefined;
+  }
 }
 
 /** Inside a sandbox that lets no agent start (Codex's) no reader is started: said at once, with what to do instead. */
