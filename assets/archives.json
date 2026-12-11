@@ -165,16 +165,16 @@
     {
       "host": "katalog.ahmp.cz",
       "name": "Archiv hlavního města Prahy (Praga Publica)",
-      "level": "restricted",
-      "quoteFrom": "robots",
+      "level": "manual",
+      "quote": "Pokud badatel jednotlivý snímek sám otevře a uloží a následně jej zpracuje prostřednictvím nástroje běžícího na jeho vlastním počítači, nejde o automatizovaný přístup nástroje k Archivnímu katalogu. Takový způsob využití snímků proto z hlediska provozu Archivního katalogu nepředstavuje problém. … Archivní katalog není určen k automatizovanému získávání obsahu pomocí aplikací, skriptů, crawlerů, botů ani AI nástrojů, a to ani v případě, že by jednotlivé požadavky byly prováděny postupně a v pomalém tempu.",
+      "quoteFrom": "reply",
+      "replied": "2026-12-07",
       "browserOnly": true,
-      "terms": "https://katalog.ahmp.cz/robots.txt",
       "termsPage": "https://katalog.ahmp.cz/pragapublica/pages/podminky_uziti.jsp",
       "termsPageSays": "Text se připravuje.",
-      "quote": "User-agent: * / Disallow: /",
-      "robots": "User-agent: * · Disallow: /",
-      "scope": "the old catalogue, which points to the new one on digi.ahmp.cz (more records and images there); a person's browser only",
-      "checked": "2026-11-04"
+      "robots": "User-agent: * · Disallow: / (https://katalog.ahmp.cz/robots.txt)",
+      "scope": "the old catalogue, which points to the new one on digi.ahmp.cz (more records and images there); by hand only, as the new one (the archive's reply of 2026-12-07: no automated retrieval by applications, scripts, bots or AI tools, not even slowly) — the person opens and saves the image, the agent reads the saved file; cite the archive, the archival fonds, its inventory number, call number (signatura) or reference code, the record's title, where it is kept (its box or book), the image's order and the permanent link (permalink) shown under the chain icon in the Archivní katalog",
+      "checked": "2026-12-10"
     },
     {
       "host": "szukajwarchiwach.gov.pl",
@@ -843,16 +843,16 @@
     {
       "host": "digi.ahmp.cz",
       "name": "Archiv hlavního města Prahy (Archivní katalog, since 25 August 2026)",
-      "level": "restricted",
-      "quoteFrom": "robots",
+      "level": "manual",
+      "quote": "Pokud badatel jednotlivý snímek sám otevře a uloží a následně jej zpracuje prostřednictvím nástroje běžícího na jeho vlastním počítači, nejde o automatizovaný přístup nástroje k Archivnímu katalogu. Takový způsob využití snímků proto z hlediska provozu Archivního katalogu nepředstavuje problém. … Archivní katalog není určen k automatizovanému získávání obsahu pomocí aplikací, skriptů, crawlerů, botů ani AI nástrojů, a to ani v případě, že by jednotlivé požadavky byly prováděny postupně a v pomalém tempu.",
+      "quoteFrom": "reply",
+      "replied": "2026-12-07",
       "browserOnly": true,
-      "terms": "https://digi.ahmp.cz/robots.txt",
       "termsPage": "https://www.ahmp.cz/index.html?mid=87",
       "termsPageSays": "Zveřejnění archivního materiálu na internetu povolujeme jen v nízké kvalitě (delší strana nesmí přesáhnout 500 pixelů) a reprodukce musí být označeny vodoznakem Archivu hl. města Prahy. Toto využití musí být výslovně uvedeno ve výše uvedené Dohodě nebo je nutné uzavřít novou smlouvu pro tento účel.",
-      "quote": "User-agent: * / Disallow: /",
-      "robots": "User-agent: * · Disallow: / (and /pragapublica/ redirects to a bot check, /pragapublica/human/challenge)",
-      "scope": "a person's browser only: robots.txt keeps every robot off and the catalogue opens behind a bot check; the person opens and saves the image, the agent reads the saved file; images never published (online only 500 px with the archive's watermark, under an agreement)",
-      "checked": "2026-11-04",
+      "robots": "User-agent: * · Disallow: / (https://digi.ahmp.cz/robots.txt; and /pragapublica/ redirects to a bot check, /pragapublica/human/challenge)",
+      "scope": "by hand only: the archive's reply of 2026-12-07 (MHMP 1261111/2026) — a researcher may view and save single images for their own needs and have a tool on their own computer read an image they opened and saved themselves, but the catalogue is not for automated retrieval by applications, scripts, crawlers, bots or AI tools, not even one image at a time at a slow pace (software instead of a person's ordinary access) — so not through the agent's browser either: the person opens and saves the image, the agent reads the saved file; cite the archive, the archival fonds, its inventory number, call number (signatura) or reference code, the record's title, where it is kept (its box or book), the image's order and the permanent link (permalink) shown under the chain icon in the Archivní katalog; images never published (online only 500 px with the archive's watermark, under an agreement)",
+      "checked": "2026-12-10",
       "census": {
         "years": [
           1869,
@@ -1342,8 +1342,8 @@
       "imagesFrom": [
         "blha-digi.brandenburg.de"
       ],
-      "scope": "single images of its church-book duplicates (Rep. 5KB), CC-0, through a person's browser with the person's permission \"through the browser\" (its robots.txt keeps strom's own requests off the whole site; the archive's reply of 2026-11-18 lets single images be saved at a human pace and read by the AI assistant, at most two requests at once — never a search through its database, never a whole book); its viewer's address names no image (open the book's viewer, go to the image, save the one shown); cite \"BLHA, Rep. 5KB Nr. <n>\" (n the book's number in the signature \"5KB <n>\") with the image's number in the book",
-      "checked": "2026-11-18"
+      "scope": "single images of its church-book duplicates (Rep. 5KB), CC-0, through a person's browser with the person's permission \"through the browser\" (its robots.txt keeps strom's own requests off the whole site; the archive's reply of 2026-11-18 lets single images be saved at a human pace and read by the AI assistant, at most two requests at once — never a search through its database, never a whole book); its viewer's address names no image (open the book's viewer, go to the image, save the one shown); cite \"BLHA, Rep. 5KB Nr. <n>, Bild <k>\" (n the book's number in the signature \"5KB <n>\", k the image's number in the book) with the link to the archival unit (Verzeichnungseinheit) in blha-recherche.brandenburg.de, which carries the unit's permanent id — never an image's IIIF address as the source's link (the archive's reply of 2026-12-10: those addresses are probably not permanent; they serve the download only)",
+      "checked": "2026-12-10"
     },
     {
       "host": "blha-digi.brandenburg.de",
@@ -1354,8 +1354,8 @@
       "quoteFrom": "reply",
       "replied": "2026-11-18",
       "robots": "none (/robots.txt answers its web app's page)",
-      "scope": "the image server of blha-recherche.brandenburg.de (IIIF Image API 2 under /rest/public/image-server/<token>, the full image as …/full/<width>,/0/default.jpg); single images only, one request at a time, never a whole book (the archive's reply of 2026-11-18: at most two at once); cite \"BLHA, Rep. 5KB Nr. <n>\" with the image's number",
-      "checked": "2026-11-18"
+      "scope": "the image server of blha-recherche.brandenburg.de (IIIF Image API 2 under /rest/public/image-server/<token>, the full image as …/full/<width>,/0/default.jpg); single images only, one request at a time, never a whole book (the archive's reply of 2026-11-18: at most two at once); the endpoints (the unit's manifest once, then its images through IIIF) confirmed by the archive's reply of 2026-12-10, as a person's browser reaches them; an image's address here is for its download only — cite \"BLHA, Rep. 5KB Nr. <n>, Bild <k>\" (n the book's number in the signature \"5KB <n>\", k the image's number in the book) with the link to the archival unit (Verzeichnungseinheit) in blha-recherche.brandenburg.de, which carries the unit's permanent id — never an image's IIIF address as the source's link (the archive's reply of 2026-12-10: those addresses are probably not permanent; they serve the download only)",
+      "checked": "2026-12-10"
     },
     {
       "host": "archiv.sachsen.de",

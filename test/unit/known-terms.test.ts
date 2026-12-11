@@ -34,7 +34,7 @@ test("the list: each archive with its level, terms and the sentence quoted, the 
   assert.equal(level("photos.szukajwarchiwach.gov.pl"), "restricted");
   for (const h of ["aron.vychodoceskearchivy.cz", "imgx.vychodoceskearchivy.cz", "portal.nacr.cz", "data.matricula-online.eu", "kramerius.mzk.cz", "kramerius5.nkp.cz", "ndk.cz", "geneteka.genealodzy.pl", "metryki.genealodzy.pl", "skanoteka.genealodzy.pl", "polona.pl", "www.sbc.org.pl", "dir.icm.edu.pl"])
     assert.equal(level(h), "allowed", h);
-  for (const h of ["katalog.ahmp.cz", "www.mza.cz", "mza.cz", "images.soalitomerice.cz", "images.archives.cz", "digi.nacr.cz", "www.szukajwarchiwach.gov.pl", "swietogen.genbaza.pl", "www.basia.famula.pl", "www.metrikai.lt"]) {
+  for (const h of ["www.mza.cz", "mza.cz", "images.soalitomerice.cz", "images.archives.cz", "digi.nacr.cz", "www.szukajwarchiwach.gov.pl", "swietogen.genbaza.pl", "www.basia.famula.pl", "www.metrikai.lt"]) {
     assert.equal(level(h), "restricted", h);
     assert.equal(termsFor({}, h)?.browserOnly, true, h);
   }
@@ -43,6 +43,14 @@ test("the list: each archive with its level, terms and the sentence quoted, the 
   for (const h of ["digi.soalitomerice.cz", "digi.archives.cz", "digi2.archives.cz"]) {
     assert.equal(level(h), "manual", h);
     assert.equal(termsFor({}, h)?.browserOnly, true, h);
+  }
+  // AHMP's catalogues: by hand only after its reply of 2026-12-07 (no automated retrieval by tools, not even slowly), cited
+  // with the permalink under the chain icon
+  for (const h of ["digi.ahmp.cz", "katalog.ahmp.cz"]) {
+    assert.equal(level(h), "manual", h);
+    assert.deepEqual([termsFor({}, h)?.browserOnly, termsFor({}, h)?.quoteFrom, termsFor({}, h)?.replied, termsFor({}, h)?.checked], [true, "reply", "2026-12-07", "2026-12-10"], h);
+    assert.match(termsFor({}, h)?.quote ?? "", /ani v případě, že by jednotlivé požadavky byly prováděny postupně a v pomalém tempu/u, h);
+    assert.match(termsFor({}, h)?.scope ?? "", /permalink/u, h);
   }
   // Landesarchiv Berlin: its Impressum asks its consent for any use — restricted, not for a person's browser only
   for (const h of ["landesarchiv-berlin.de", "content.landesarchiv-berlin.de", "www.landesarchiv-berlin.de"]) {
@@ -137,10 +145,10 @@ test("a level of the list is confirmed: a new connector's allowed there needs no
   // the list stricter than the connector: the list holds
   assert.equal(level(connector("mza", ["www.mza.cz"], "allowed")).level, "restricted");
   assert.equal(level(connector("fs", ["www.familysearch.org"], "allowed")).level, "forbidden");
-  const ahmp = level(connector("ahmp", ["katalog.ahmp.cz"], "unknown"));
-  assert.equal(ahmp.level, "restricted");
-  assert.equal(ahmp.browserOnly?.by, "robots", "the list quotes its robots.txt: said as robots, not as terms");
-  assert.equal(allows(ahmp, "images").ok, false);
+  const lit = level(connector("lit", ["images.soalitomerice.cz"], "unknown"));
+  assert.equal(lit.level, "restricted");
+  assert.equal(lit.browserOnly?.by, "robots", "the list quotes its robots.txt: said as robots, not as terms");
+  assert.equal(allows(lit, "images").ok, false);
   // MZA (Acta Publica): only a person's browser — a permission "slowly" from before stays the person's word but takes no
   // image straight through strom any more; its images through the agent's browser only with "through the browser"
   const mza = level(connector("mza2", ["www.mza.cz"], "restricted"));
