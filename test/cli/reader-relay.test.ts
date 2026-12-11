@@ -10,9 +10,9 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { World, hasGit } from "../helpers.ts";
 import { fixedClock } from "../fixed-clock.ts";
-import { RELAY_ENV, relayAlive, relayCall, relayDir, startRelay } from "../../src/core/relay.ts";
-import { readerRelay } from "../../src/commands/readers.ts";
-import { sandboxOfRun } from "../../src/core/sandbox.ts";
+import { RELAY_ALIVE_MS, RELAY_ENV, relayAlive, relayCall, relayDir, startRelay } from "../../src/core/relay.ts";
+import { readerRelay, relayCheck } from "../../src/commands/readers.ts";
+import { personArg, sandboxOfRun } from "../../src/core/sandbox.ts";
 
 const opts = { skip: !hasGit };
 const unix = { skip: !hasGit || process.platform === "win32", timeout: 180_000 };
@@ -49,8 +49,8 @@ test("the relay: a request run outside, its output as it comes and its code; onl
     const dir = relayDir(w.dir, "N0001");
     // a stand-in strom: says its words and what of the environment it got, ends with 3
     const fake = path.join(w.dir, "fake-strom.mjs");
-    fs.writeFileSync(fake, `process.stdout.write("argv " + JSON.stringify(process.argv.slice(2)) + "\\n");\nprocess.stderr.write("relay " + (process.env.${RELAY_ENV} ?? "none") + " relayed " + process.env.STROM_RELAYED + " ěščř 𝄞\\n");\nprocess.exit(3);\n`);
-    const relay = startRelay(dir, { root: w.dir, env: { ...w.env, [RELAY_ENV]: "/elsewhere" }, allowed: (a) => a[0] === "read", launcher: { command: process.execPath, args: [fake] }, pollMs: 20 });
+    fs.writeFileSync(fake, `process.stdout.write("argv " + JSON.stringify(process.argv.slice(2)) + "\\n");\nprocess.stderr.write("relay " + (process.env.${RELAY_ENV} ?? "none") + " tree " + process.env.STROM_TREE + " ěščř 𝄞\\n");\nprocess.exit(3);\n`);
+    const relay = startRelay(dir, { root: w.dir, env: { ...w.env, [RELAY_ENV]: "/elsewhere" }, check: (a) => (a[0] === "read" ? { argv: a } : { refused: "only read here" }), launcher: { command: process.execPath, args: [fake] }, pollMs: 20 });
     const env = { ...w.env, ...relay.env };
     assert.equal(relayAlive(env), dir);
     let out = "";
@@ -59,12 +59,12 @@ test("the relay: a request run outside, its output as it comes and its code; onl
     const code = await relayCall(env, ["read", "B1:1", "--question", "Křest „Lhoták“ $HOME `x`"], w.dir, io, { pollMs: 20 });
     assert.equal(code, 3);
     assert.equal(out, `argv ${JSON.stringify(["read", "B1:1", "--question", "Křest „Lhoták“ $HOME `x`"])}\n`, "its words whole, no shell between");
-    assert.equal(err, "relay none relayed 1 ěščř 𝄞\n", "never a relay of its own; text in any script whole");
+    assert.equal(err, `relay none tree ${fs.realpathSync(w.dir)} ěščř 𝄞\n`, "never a relay of its own, its research pinned; text in any script whole");
     assert.equal(relay.served(), 1);
     // anything else: refused, never run
     out = err = "";
     assert.equal(await relayCall(env, ["task", "done", "T1"], w.dir, io, { pollMs: 20 }), 2);
-    assert.match(err, /runs only the commands that start readers/);
+    assert.equal(err, "the relay of this session refused it: only read here\n");
     assert.equal(out, "");
     assert.equal(relay.served(), 1);
     await relay.stop();
@@ -226,4 +226,183 @@ test("strom run with Codex below full: the task of a second reading (review --re
     w.cleanup();
     clock.stop();
   }
+});
+
+// 1211 N1, N2: the relay runs a command that starts readers over this session's research only — checked on the words
+// the strom started for it reads: never --args-file (it would read other words past the check), never --tree, --home,
+// --trees or --shared leading elsewhere, in any order of the words.
+test("the relay's check: --args-file refused anywhere, --tree elsewhere and --home/--trees/--shared refused, the readers' commands pass", opts, async () => {
+  const w = new World();
+  try {
+    const root = await w.withTree("Lhotákovi");
+    await w.ok(["init", "Jiní"]);
+    const other = w.treeDir("Jiní");
+    const check = relayCheck(root);
+    const refused = (argv: string[], why: RegExp) => {
+      const r = check(argv, root);
+      assert.ok("refused" in r, `refused: ${JSON.stringify(argv)}`);
+      assert.match(r.refused, why, JSON.stringify(argv));
+    };
+    const passes = (argv: string[], as = argv) => assert.deepEqual(check(argv, root), { argv: as }, JSON.stringify(argv));
+    const file = path.join(root, "notes", "x-args.txt");
+    for (const argv of [
+      ["--args-file", file, "read"],
+      ["read", "--args-file", file],
+      [`--args-file=${file}`, "read"],
+      ["read", "B1:1", "--blind", "--json", "--args-file", file],
+      ["--json", "--args-file", file, "clips"],
+      ["read", "B1:1", `--args-file=${file}`],
+    ])
+      refused(argv, /--args-file is read by the strom that asks/);
+    for (const o of ["tree", "home", "trees", "shared"]) {
+      const where = o === "tree" ? other : path.join(w.dir, "elsewhere");
+      for (const argv of [
+        [`--${o}`, where, "read", "B1:1", "--blind"],
+        ["read", `--${o}`, where, "B1:1", "--blind"],
+        ["read", "B1:1", "--blind", `--${o}=${where}`],
+        ["--json", "clips", `--${o}`, where],
+      ])
+        refused(argv, new RegExp(`--${o}: its readers read for this research only`, "u"));
+    }
+    refused(["read", "--tree", "Jiní", "B1:1"], /--tree:/u);
+    refused(["document", "read", "I1", "--home", other, "--trees", other], /--home, --trees:/u);
+    // not a command that starts readers, whatever the words around it
+    for (const argv of [["person", "add", "Relay /Lhoták/"], ["task", "done", "T1"], ["--version"], [], ["help", "read"], ["--tree", root, "person", "add", "X /Y/"], ["frobnicate"]])
+      refused(argv, /it runs only the commands that start readers/);
+    // the readers' commands pass: their own research named or not, options in any order
+    passes(["read", "B1:1", "--blind", "--question", "Přepiš zápis „Lhoták“ celý"]);
+    passes(["--json", "read", "B1:1", "--blind"]);
+    passes(["read", "--tree", root, "B1:1", "--blind"]);
+    passes(["read", "B1:1", `--tree=${path.join(root, ".")}`]);
+    passes(["read", "--tree", ".", "B1:1"]);
+    passes(["clips", "--recordset", "B1"]);
+    passes(["transcripts", "S1", "--agent", "codex"]);
+    passes(["media", "calibrate", "--estimate"]);
+    passes(["document", "read", "I1"]);
+    passes(["document", "again", "D1"]);
+    passes(["material", "sort", "I1", "I2"]);
+    passes(["read B1:1", "--blind"], ["read", "B1:1", "--blind"]);
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("through a live relay: --args-file and another research refused and said to the agent, nothing run or written there; its own research read", opts, async () => {
+  const clock = fixedClock();
+  const w = new World();
+  Object.assign(w.env, clock.env);
+  try {
+    await treeWithScans(w);
+    const root = w.cwd;
+    await w.ok(["init", "Jiní"]);
+    const other = w.treeDir("Jiní");
+    w.cwd = root;
+    const r = reader(w);
+    w.env.STROM_RUNNER_SCRIPT = r.file;
+    const relay = readerRelay(sandboxOfRun("codex", "auto"), root, "N0009", { ...w.env })!;
+    try {
+      const env = { ...w.env, ...relay.env };
+      let out = "";
+      let err = "";
+      const io = { stdout: (s: string) => void (out += s), stderr: (s: string) => void (err += s) };
+      // N1: the words of another command in a file, the request naming read after them
+      const file = path.join(root, "notes", "x-args.txt");
+      fs.writeFileSync(file, 'person add "Relay /Lhoták/" --born-place\n');
+      assert.equal(await relayCall(env, ["--args-file", file, "read"], root, io, { pollMs: 20 }), 2);
+      assert.match(err, /^the relay of this session refused it: --args-file is read by the strom that asks/);
+      assert.equal(out, "");
+      // N2: a reading of another research
+      err = "";
+      assert.equal(await relayCall(env, ["read", "--tree", other, "B1:1", "--blind", "--agent", "script"], root, io, { pollMs: 20 }), 2);
+      assert.match(err, /--tree: its readers read for this research only/);
+      assert.equal(relay.served(), 0, "nothing ran outside");
+      assert.ok(!fs.existsSync(r.starts), "no reader started");
+      assert.doesNotMatch((await w.ok(["person", "list"])).out, /Relay/);
+      assert.ok(!fs.existsSync(path.join(other, "notes", "readings")), "nothing read into the other research");
+      // the agent's own strom, inside the sandbox: the same refusal said, its exit code
+      const inside = { CODEX_SANDBOX: "seatbelt", CODEX_SANDBOX_NETWORK_DISABLED: "1", ...relay.env };
+      const elsewhere = await w.run(["read", "--tree", other, "B1:1", "--blind", "--agent", "script"], { env: inside });
+      assert.equal(elsewhere.code, 2);
+      assert.match(elsewhere.err, /--tree: its readers read for this research only .* strom read … without it/);
+      const viaFile = path.join(root, "notes", "y-args.txt");
+      fs.writeFileSync(viaFile, `read --args-file ${JSON.stringify(file)}\n`);
+      assert.notEqual((await w.run(["--args-file", viaFile], { env: inside })).code, 0, "an --args-file inside the file: never run");
+      assert.equal(relay.served(), 0);
+      // its own research, named or not: read outside the sandbox
+      const own = await w.run(["read", "--tree", root, "B1:1", "--blind", "--agent", "script"], { env: inside });
+      assert.equal(own.code, 0, own.err);
+      assert.equal(fs.readFileSync(r.starts, "utf8"), "x");
+      assert.equal(relay.served(), 1);
+    } finally {
+      await relay.stop();
+    }
+  } finally {
+    w.cleanup();
+    clock.stop();
+  }
+});
+
+test("the relay writes no file through a link its folder holds; a request nobody took is taken away with its strom gone", unix, async () => {
+  const w = new World();
+  try {
+    const root = path.join(w.dir, "research");
+    fs.mkdirSync(root);
+    const fake = path.join(w.dir, "fake-strom.mjs");
+    fs.writeFileSync(fake, `process.stdout.write("ran\\n");\n`);
+    const relay = startRelay(relayDir(root, "N0001"), { root, env: { ...w.env }, check: (a) => (a[0] === "read" ? { argv: a } : { refused: "only read" }), launcher: { command: process.execPath, args: [fake] }, pollMs: 20 });
+    const outside = path.join(w.dir, "outside.txt");
+    try {
+      for (const [id, argv] of [["a", ["read"]], ["b", ["task", "done", "T1"]]] as const) {
+        fs.writeFileSync(outside, "kept\n");
+        for (const k of ["out", "err"]) fs.symlinkSync(outside, path.join(relay.dir, `${k}-${id}.log`));
+        fs.writeFileSync(path.join(relay.dir, `req-${id}.json`), JSON.stringify({ argv, cwd: root }));
+        const done = path.join(relay.dir, `done-${id}.json`);
+        for (let i = 0; i < 400 && !fs.existsSync(done); i++) await new Promise((r) => setTimeout(r, 20));
+        assert.ok(fs.existsSync(done), id);
+        await new Promise((r) => setTimeout(r, 200));
+        assert.equal(fs.readFileSync(outside, "utf8"), "kept\n", `${id}: nothing written where a link led`);
+        assert.ok(!fs.lstatSync(path.join(relay.dir, `out-${id}.log`)).isSymbolicLink());
+      }
+      // the folder itself put elsewhere (a link in its place): no request taken any more
+      const moved = `${relay.dir}-moved`;
+      fs.renameSync(relay.dir, moved);
+      fs.symlinkSync(moved, relay.dir);
+      fs.writeFileSync(path.join(moved, "req-c.json"), JSON.stringify({ argv: ["read"], cwd: root }));
+      await new Promise((r) => setTimeout(r, 300));
+      assert.ok(fs.existsSync(path.join(moved, "req-c.json")), "not taken");
+      assert.equal(relay.served(), 1);
+    } finally {
+      await relay.stop();
+    }
+    // a relay that ends while a request waits (its last sign of life almost too old): the request taken away with the error
+    const gone = relayDir(root, "gone");
+    fs.mkdirSync(gone, { recursive: true });
+    fs.writeFileSync(path.join(gone, "relay.json"), JSON.stringify({ pid: 1, at: Date.now() - RELAY_ALIVE_MS + 300 }));
+    await assert.rejects(relayCall({ [RELAY_ENV]: gone }, ["read"], root, { stdout: () => {}, stderr: () => {} }, { pollMs: 50 }), /the strom that started this session is gone/);
+    assert.deepEqual(fs.readdirSync(gone), ["relay.json"], "no req-*.json left");
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("the command for the person, as a terminal of the system takes it: bash and zsh; Windows' PowerShell and cmd through strom.cmd", () => {
+  const q = 'Je to "Anna" a O\'Brien? cena $5 `x` 100% hotovo!';
+  assert.equal(personArg(q, "darwin"), '"Je to \\"Anna\\" a O\'Brien? cena \\$5 \\`x\\` 100% hotovo!"');
+  assert.equal(personArg(q, "linux"), personArg(q, "darwin"));
+  assert.equal(personArg(q, "win32"), '"Je to ＂Anna＂ a O\'Brien? cena ＄5 ｀x｀ 100％ hotovo！"');
+  // a line's end ends cmd.exe's command: a space; & | < > ^ in quotes are text
+  assert.equal(personArg("řádek 1\nřádek 2 & víc | <a> ^", "win32"), '"řádek 1 řádek 2 & víc | <a> ^"');
+  // a word without a space goes on unquoted from PowerShell: what cmd.exe would read in it too
+  assert.equal(personArg("a&b|c", "win32"), '"a＆b｜c"');
+  // plain words as they are; a list with commas quoted for PowerShell (its array), never for bash
+  for (const p of ["darwin", "win32"] as const) {
+    assert.equal(personArg("B1:3", p), "B1:3");
+    assert.equal(personArg("--blind", p), "--blind");
+    assert.equal(personArg("Lhoták", p), "Lhoták");
+    assert.equal(personArg("Lho\u0301tak", p), "Lho\u0301tak", "decomposed");
+    assert.equal(personArg("李明", p), "李明");
+  }
+  assert.equal(personArg("5-19,21-39", "darwin"), "5-19,21-39");
+  assert.equal(personArg("5-19,21-39", "win32"), '"5-19,21-39"');
+  assert.equal(personArg("C:\\Výzkum\\sken 1.jpg", "win32"), '"C:\\Výzkum\\sken 1.jpg"');
 });

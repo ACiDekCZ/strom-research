@@ -7,8 +7,11 @@
 // output written back as it comes and its exit code at its end. Files, never the network: Codex's sandbox may have
 // the network off (CODEX_SANDBOX_NETWORK_DISABLED), the research's folder it always writes. Decided by the variable
 // the outer strom gave, never by the sandbox's marks: on Linux and Windows its sandbox may mark nothing. The outer
-// strom runs only the commands that start readers, as any strom runs them — the agent gets nothing else outside its
-// sandbox, and its level stays the person's.
+// strom runs only the commands that start readers, over the session's research only, as any strom runs them — checked
+// on the words that strom reads (never --args-file, which would read others; never --tree, --home, --trees or --shared
+// leading elsewhere), its research pinned (STROM_TREE) — the agent gets nothing else outside its sandbox, and its level
+// stays the person's. Its sandbox writes the relay's folder: the strom outside writes there only files it makes itself,
+// never through a link put there.
 
 import { spawn, type ChildProcess } from "node:child_process";
 import crypto from "node:crypto";
@@ -31,7 +34,7 @@ export const RELAY_POLL_MS = 250;
 const BEAT_MS = 2000;
 /** A relay not heard of for this long is gone (its strom ended without taking it away). */
 export const RELAY_ALIVE_MS = 20_000;
-/** The most of one output stream a request keeps (a reading's output is a few kB; a runaway one is cut). */
+/** The most of one output stream read at one look (a reading's output is a few kB; more is read in more looks). */
 const OUTPUT_MAX = 8 * 1024 * 1024;
 
 /** The relay of a session's agent: a folder of the research, one per session or conversation. */
@@ -73,8 +76,12 @@ export interface RelayOptions {
   root: string;
   /** The environment the commands run with: the session's, as its agent got it (without the relay). */
   env: Env;
-  /** Is this command line one the relay runs? (the commands that start readers) */
-  allowed: (argv: string[]) => boolean;
+  /**
+   * The command line a request asks for, checked as the strom started for it would read it: what it runs (the words
+   * as that strom reads them: a command that starts readers over this research), or why it is refused. `cwd`: the
+   * request's folder, in the research.
+   */
+  check: (argv: string[], cwd: string) => { argv: string[] } | { refused: string };
   /** How the outer strom starts itself. */
   launcher: { command: string; args: string[] };
   /** A request taken, for the run's log. */
@@ -85,14 +92,35 @@ export interface RelayOptions {
 
 type Request = { argv?: unknown; cwd?: unknown };
 
+/** The folder itself, never what a link of that name leads to (its device and inode). */
+function folderId(dir: string): string | undefined {
+  try {
+    const st = fs.lstatSync(dir);
+    return st.isDirectory() && !st.isSymbolicLink() ? `${st.dev}:${st.ino}` : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * A file of the relay written anew: what was there of that name taken away first, then made — never opened through
+ * a link the agent put there (its sandbox writes this folder; the strom outside would write where the link leads).
+ */
+function freshFile(file: string): number {
+  fs.rmSync(file, { force: true });
+  return fs.openSync(file, "wx");
+}
+
 /** Open the relay of a session (strom run, strom chat): its folder made, its strom said alive until stop(). */
 export function startRelay(dir: string, opts: RelayOptions): Relay {
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(dir, { recursive: true });
-  const env: Env = { ...opts.env };
+  const root = realOf(opts.root);
+  // never a relay of its own; the research of the session, whatever a request says (its --tree is checked before)
+  const env: Env = { ...opts.env, STROM_TREE: root };
   delete env[RELAY_ENV];
-  // the strom started for a request knows it runs for one (its errors say so); never a relay of its own
-  env.STROM_RELAYED = "1";
+  // the folder made here: a request is taken only while it is still this folder (never one a link put in its place)
+  const own = folderId(dir);
   const children = new Set<ChildProcess>();
   let served = 0;
   let lastBeat = 0;
@@ -112,6 +140,7 @@ export function startRelay(dir: string, opts: RelayOptions): Relay {
     }
   };
   const take = (name: string) => {
+    if (!own || folderId(dir) !== own) return;
     const id = name.slice("req-".length, -".json".length);
     const taken = path.join(dir, `run-${id}.json`);
     try {
@@ -125,19 +154,29 @@ export function startRelay(dir: string, opts: RelayOptions): Relay {
     } catch {
       req = {};
     }
-    const argv = Array.isArray(req.argv) && req.argv.every((a) => typeof a === "string") ? (req.argv as string[]) : undefined;
-    const cwd = typeof req.cwd === "string" && inside(opts.root, req.cwd) && fs.existsSync(req.cwd) ? req.cwd : opts.root;
-    const errFile = path.join(dir, `err-${id}.log`);
-    if (!argv || !opts.allowed(argv)) {
-      fs.writeFileSync(errFile, `the relay of this session runs only the commands that start readers (${[...RELAYED_COMMANDS].map((c) => `strom ${c}`).join(", ")})\n`);
-      fs.writeFileSync(path.join(dir, `out-${id}.log`), "");
+    const asked = Array.isArray(req.argv) && req.argv.every((a) => typeof a === "string") ? (req.argv as string[]) : undefined;
+    const cwd = typeof req.cwd === "string" && inside(root, realOf(req.cwd)) && fs.existsSync(req.cwd) ? realOf(req.cwd) : root;
+    let out: number;
+    let err: number;
+    try {
+      out = freshFile(path.join(dir, `out-${id}.log`));
+      err = freshFile(path.join(dir, `err-${id}.log`));
+    } catch {
+      // a file of that name made again meanwhile (a link): nothing run, nothing written there
       finish(id, 2);
       return;
     }
+    const checked = asked ? opts.check(asked, cwd) : { refused: "the request names no command line (argv: a list of words)" };
+    if ("refused" in checked) {
+      fs.writeSync(err, `the relay of this session refused it: ${checked.refused}\n`);
+      fs.closeSync(out);
+      fs.closeSync(err);
+      finish(id, 2);
+      return;
+    }
+    const argv = checked.argv;
     served++;
     opts.onRequest?.(argv);
-    const out = fs.openSync(path.join(dir, `out-${id}.log`), "w");
-    const err = fs.openSync(errFile, "w");
     let child: ChildProcess;
     try {
       child = spawn(opts.launcher.command, [...opts.launcher.args, ...argv], {
@@ -236,6 +275,15 @@ function stopChild(c: ChildProcess): void {
   }
 }
 
+/** A folder as it is on the disk (its links followed); as given when it is not there. */
+function realOf(p: string): string {
+  try {
+    return fs.realpathSync(p);
+  } catch {
+    return path.resolve(p);
+  }
+}
+
 function inside(root: string, p: string): boolean {
   const rel = path.relative(path.resolve(root), path.resolve(p));
   return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
@@ -308,6 +356,8 @@ export async function relayCall(env: Env, argv: string[], cwd: string, io: Relay
       return typeof done.code === "number" ? done.code : 1;
     }
     if (!relayAlive(env)) {
+      // the request nobody took (or left) taken away with what came of it
+      for (const f of [files.out, files.err, files.done, path.join(dir, `req-${id}.json`), path.join(dir, `run-${id}.json`)]) fs.rmSync(f, { force: true });
       throw new StromError("the strom that started this session is gone: its readers cannot start for it", {
         hint: "what the readers wrote before it ended is kept (strom readings); in a new session the reading runs again",
         code: "reader.relay-gone",

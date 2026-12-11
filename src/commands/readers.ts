@@ -28,7 +28,8 @@ import { imageSizeOfFile } from "../image/index.ts";
 import { currentSession } from "../core/session.ts";
 import { noReaderHere, refusedBySandbox, sandboxOf, type Sandbox } from "../core/sandbox.ts";
 import { RELAYED_COMMANDS, relayDir, startRelay, type Relay } from "../core/relay.ts";
-import { resolveCommand } from "../cli/execute.ts";
+import { parseOptions, resolveCommand, splitPassthrough } from "../cli/execute.ts";
+import { ARGS_FILE } from "../cli/argsfile.ts";
 import { stromLauncher } from "../core/self.ts";
 import { appendLog } from "../runners/runner.ts";
 import { VERSION } from "../core/tree.ts";
@@ -266,12 +267,46 @@ export function readerAuthSaid(ctx: Context, tree: Tree, agentId: string): strin
   return ui(lang, "ui.run.stop.auth", { command: AGENTS.find((a) => a.id === agentId)?.command ?? agentId });
 }
 
-/** Does the readers' relay run this command line? Only a command that starts readers (core/relay.ts). */
-export function relayAllows(argv: string[]): boolean {
+/** The global options that lead a strom to another research or other folders: never through the relay. */
+const RELAY_ELSEWHERE = ["home", "trees", "shared"] as const;
+
+/**
+ * What the readers' relay of the research at `root` runs for a request (core/relay.ts): only a command that starts
+ * readers, over this research — checked on the words the strom started for it reads, as main reads them (1211 N1, N2).
+ * Never --args-file: that strom would read its words from the file, past this check (the agent's own strom has read
+ * the file before it asks, so a request never needs it). --tree only when it is this research.
+ */
+export function relayCheck(root: string): (argv: string[], cwd: string) => { argv: string[] } | { refused: string } {
+  const readers = [...RELAYED_COMMANDS].map((c) => `strom ${c}`).join(", ");
+  return (asked, cwd) => {
+    // (also --args-file=<file>, and after the command's words: main finds it anywhere before --)
+    if (asked.some((a) => a === `--${ARGS_FILE}` || a.startsWith(`--${ARGS_FILE}=`)))
+      return { refused: `--${ARGS_FILE} is read by the strom that asks; the relay takes the command's words themselves` };
+    // "strom 'read B1:3'" (one quoted word): read as main reads it
+    const argv = asked[0] && !asked[0].startsWith("-") && /\s/u.test(asked[0].trim()) ? [...asked[0].trim().split(/\s+/u), ...asked.slice(1)] : asked;
+    let values: Record<string, unknown>;
+    let command: string;
+    try {
+      const { def, rest } = resolveCommand(argv);
+      command = def.path.join(" ");
+      if (!RELAYED_COMMANDS.has(command)) return { refused: `it runs only the commands that start readers (${readers})` };
+      values = parseOptions(def, def.passthrough ? splitPassthrough(rest).rest : rest).values;
+    } catch {
+      return { refused: `it runs only the commands that start readers (${readers}), as strom reads them` };
+    }
+    const tree = typeof values.tree === "string" ? values.tree : undefined;
+    const elsewhere: string[] = [...(tree !== undefined && realOf(path.resolve(cwd, tree)) !== realOf(root) ? ["tree"] : []), ...RELAY_ELSEWHERE.filter((o) => values[o] !== undefined)];
+    if (elsewhere.length)
+      return { refused: `${elsewhere.map((o) => `--${o}`).join(", ")}: its readers read for this research only (${root}) — strom ${command} … without ${elsewhere.length > 1 ? "them" : "it"}` };
+    return { argv };
+  };
+}
+
+function realOf(p: string): string {
   try {
-    return RELAYED_COMMANDS.has(resolveCommand(argv).def.path.join(" "));
+    return fs.realpathSync(p);
   } catch {
-    return false;
+    return path.resolve(p);
   }
 }
 
@@ -286,7 +321,7 @@ export function readerRelay(sandbox: Sandbox | undefined, root: string, name: st
     return startRelay(relayDir(root, name), {
       root,
       env,
-      allowed: relayAllows,
+      check: relayCheck(root),
       launcher: stromLauncher(),
       onRequest: (argv) => {
         if (log) appendLog(log, `[strom] readers outside ${sandbox.name}: strom ${argv.join(" ")}\n`);

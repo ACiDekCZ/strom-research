@@ -70,14 +70,28 @@ export function noteCall(argv: string[]): void {
   typedCall = argv.filter((a) => a !== "--json");
 }
 
-/** An argument as typed in a shell (cli/format.ts shellArg: core does not reach the cli). */
-const typedArg = (a: string) => (/^[\p{L}\p{M}\p{N}._\/:@+,=-]+$/u.test(a) ? a : `"${a.replace(/["\\$`]/g, "\\$&")}"`);
+/** The full-width forms of what a Windows terminal would read as its own (as core/runsync.ts launcherArg): read the same. */
+const WIDE: Readonly<Record<string, string>> = { '"': "＂", $: "＄", "`": "｀", "%": "％", "!": "！", "&": "＆", "|": "｜", "<": "＜", ">": "＞", "^": "＾" };
+
+/**
+ * An argument as a person types it in a terminal of this system (cli/format.ts shellArg: core does not reach the cli).
+ * macOS, Linux: bash and zsh, in double quotes with " \ $ ` escaped. Windows: strom is strom.cmd, run through cmd.exe —
+ * from PowerShell (the terminal's default) or cmd; one form both take: in double quotes, with what either reads as its
+ * own ($ and ` PowerShell's in them, % and ! cmd.exe's even in them, the quote itself, a line's end) in its full-width
+ * form, which a reader reads the same; a word without a space PowerShell hands on unquoted, so & | < > ^ in it too.
+ */
+export function personArg(a: string, platform: NodeJS.Platform = process.platform): string {
+  if (platform !== "win32") return /^[\p{L}\p{M}\p{N}._\/:@+,=-]+$/u.test(a) ? a : `"${a.replace(/["\\$`]/g, "\\$&")}"`;
+  if (/^[\p{L}\p{M}\p{N}._\/:=-]+$/u.test(a)) return a;
+  const line = a.replace(/\r\n|\r|\n/gu, " ");
+  return `"${line.replace(/\s/u.test(line) ? /["$`%!]/gu : /["$`%!&|<>^]/gu, (c) => WIDE[c]!)}"`;
+}
 
 /** The command a person runs in a terminal outside the agent for the reading refused here: the one typed, whole. */
-export function readerCommandForPerson(command: string): string {
+export function readerCommandForPerson(command: string, platform: NodeJS.Platform = process.platform): string {
   const words = command.replace(/^strom /, "").split(" ");
   const typed = typedCall && words.every((w, i) => typedCall![i] === w) ? typedCall : undefined;
-  return typed ? `strom ${typed.map(typedArg).join(" ")}` : command;
+  return typed ? `strom ${typed.map((a) => personArg(a, platform)).join(" ")}` : command;
 }
 
 /** strom read and the other readers inside such a sandbox: said at once, with what to do instead. */
