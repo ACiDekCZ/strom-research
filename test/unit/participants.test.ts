@@ -88,8 +88,30 @@ test("a reading not sure of a word of the name stays in the name: [?], [ou?], (?
   assert.deepEqual(trailingNote("Jan Lhoták (?)"), { text: "Jan Lhoták (?)" });
   assert.deepEqual(splitName("Jan Lhot[?]ák, sedlák"), { name: "Jan Lhot[?]ák", note: "sedlák" });
   assert.deepEqual(splitName("Jan [Lhoták?] ex Lhota"), { name: "Jan [Lhoták?]", note: "ex Lhota" });
-  assert.deepEqual(splitName("Jan Lhoták(?) z Lhoty"), { name: "Jan Lhoták(?)", note: "z Lhoty" });
+  // "z Lhoty" right after the name: a village or a name of origin ("z Lobkovic") — cannot be told, left whole (1211)
+  assert.equal(splitName("Jan Lhoták(?) z Lhoty"), undefined);
+  assert.deepEqual(splitName("Jan Lhoták(?) z Lhoty č. 4"), { name: "Jan Lhoták(?)", note: "z Lhoty č. 4" });
   assert.deepEqual(splitName("P. Jan [?], kaplan z Lhoty č. 2"), { name: "P. Jan [?]", note: "kaplan z Lhoty č. 2" });
   assert.equal(longName("Jan Lhot[?]ák"), false);
   assert.equal(mixedName("Jan Lhoták(?)"), false);
+});
+
+test("a name of nobility or origin is the name's own: von, van, di stay in it; z, de, zu may be a place or a house — never set apart (7 December 2026)", () => {
+  // the name's own particles: kept in the name, the rest to the note as ever
+  assert.deepEqual(splitName("Johann von Lhota, Häusler"), { name: "Johann von Lhota", note: "Häusler" });
+  assert.deepEqual(splitName("Jan van der Lhota (kmotr)"), { name: "Jan van der Lhota", note: "kmotr" });
+  assert.deepEqual(splitName("Johann Georg von Lhota Häusler aus Lhota Nr. 12"), { name: "Johann Georg von Lhota", note: "Häusler aus Lhota Nr. 12" });
+  assert.deepEqual(splitName("Giovanni di Lhota, contadino"), { name: "Giovanni di Lhota", note: "contadino" });
+  // a word of place that may begin a name of nobility: cannot be told — left whole, never "Křestní" alone with "de Příjmení" in the note
+  for (const name of ["Matěj de Lhoták (kaplan)", "Matěj de Lhoták", "Jan z Lhoty, sedlák", "Jan ze Lhoty", "Johann zu Lhota", "Jan Lhoták z Lobkovic (kmotr)"]) {
+    assert.equal(splitName(name), undefined, name);
+    assert.equal(splitName(name.normalize("NFD")), undefined, `${name} (NFD)`);
+  }
+  // a house number after it: the place, as before
+  assert.deepEqual(splitName("Jan Lhoták z Lhoty 12 (strýc)"), { name: "Jan Lhoták", note: "z Lhoty 12; strýc" });
+  assert.deepEqual(splitName("Jan Lhoták ze Lhoty č. 12"), { name: "Jan Lhoták", note: "ze Lhoty č. 12" });
+  // a place's word that is never a name's (aus, ex, in): to the note, as before
+  assert.deepEqual(splitName("Johann Lhotak aus Lhota"), { name: "Johann Lhotak", note: "aus Lhota" });
+  // a sure particle not taken for a place by the check either
+  assert.equal(mixedName("Johann von Lhota"), false);
 });
