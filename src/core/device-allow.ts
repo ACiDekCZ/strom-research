@@ -214,8 +214,9 @@ function writeAllowed(what: string, sub: string | undefined, act: string | undef
       }
       return deny(sub === "preview" ? "directions.preview" : "directions");
     case "queue":
-      // a task's turn, put aside, given up, brought back (spec 157 K1.4) — the bridge checks each as the terminal does
-      return only(n === 2, "queue");
+      // a task's turn, put aside, given up, brought back (spec 157 K1.4), or many at once (spec 180 K1, POST /queue) —
+      // the bridge checks each as the terminal does
+      return only(n === 1 || n === 2, "queue");
     case "houses":
       // the history of a house asked for, the person's word on it, a memory or files given it, its story asked for (spec
       // 157 K1.2, K1.3); the history of the houses by itself on or off (POST houses) is a setting: the computer's

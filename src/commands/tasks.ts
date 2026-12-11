@@ -34,6 +34,7 @@ import { laterWords } from "../core/inboxwords.ts";
 import { resolveResearch } from "./research.ts";
 import { findEventOwner, makeNote, makeNotes, splitText } from "../core/actions.ts";
 import { takeBackAnswered } from "../core/takeback.ts";
+import { stateChanged } from "../core/queuebulk.ts";
 import { phrase } from "../core/phrases.ts";
 import { readJsonLines } from "../core/json.ts";
 import { goesAhead, lacksImages, rankTasks, waitsForArchive, waitsForDecision, type Ranked } from "../core/queue.ts";
@@ -522,32 +523,8 @@ function stateChange(tree: Tree, ref: string, state: Task["state"], fields: Part
   const id = normId(ref, "task");
   return update<Task>(tree, id, "task", (t) => {
     if (t.state === "done" && state !== "open") throw new UsageError(`${id} is already done`);
-    const next: Task = { ...t, state, ...fields, ...(notes.length ? { notes: [...t.notes, ...notes] } : {}) };
-    // a refusal park of strom run (parkedFor) goes with any change of the state
-    delete next.parkedFor;
-    if (state !== "dropped" || !fields.droppedBy) delete next.droppedBy;
-    if (state !== "parked") {
-      delete next.parkedUntil;
-      delete next.parkedReason;
-    } else if (reason) next.parkedReason = reason;
-    // the archive's decision it waited for goes with any change but the one that says it
-    if (!fields.awaitsPermission) delete next.awaitsPermission;
-    // the agent's browser it waited for goes with any change but the one that says it
-    if (!fields.awaitsBrowser) delete next.awaitsBrowser;
-    if (state !== "waiting") {
-      delete next.waitingOn;
-      delete next.awaits;
-      delete next.awaitsCheck;
-      delete next.wait;
-      delete next.sent;
-    } else {
-      // set waiting (again): what it waits for now, nothing of an earlier wait — a request sent went with it
-      if (!fields.awaits) delete next.awaits;
-      if (!fields.awaitsCheck) delete next.awaitsCheck;
-      if (!fields.wait) delete next.wait;
-      if (!fields.sent) delete next.sent;
-    }
-    return next;
+    // what belongs to the state it leaves goes with it (core/queuebulk.ts: the same for many at once)
+    return stateChanged({ ...t, ...(notes.length ? { notes: [...t.notes, ...notes] } : {}) }, state, fields, reason);
   }, { op: `task.${verb}`, summary: `${id} ${verb}${fields.result ? `: ${truncate(fields.result, 60)}` : ""}`, reason });
 }
 

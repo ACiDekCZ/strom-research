@@ -865,7 +865,11 @@
 //                          paged; + q (as searched, trimmed), match? {T…: id|person} (the rows of the page found by
 //                          their number alone), elsewhere? {id, state} (a task number out of the queue: done, waiting…).
 //                          A task number (T0123, t123, 123): that task first, then the texts holding the number; a
-//                          person's (P12): the tasks about them. What was searched is never written (live.log: q=…)
+//                          person's (P12): the tasks about them. What was searched is never written (live.log: q=…).
+//                          kind= and research= take several at once, by commas (feature queue.kinds: any of them;
+//                          research= at most 50 lines); own=next (feature queue.ownNext): only the tasks the person put
+//                          next. + counts {kind: {<kind>: n}, research: {G…: n}} (feature queue.kinds): how many tasks
+//                          each kind (line) has at every other filter asked — never at the kinds (lines) asked themselves
 //   GET <token>/find       the research searched as strom find --json searches (spec 165 U3, feature find):
 //                          ?q=<1…200 characters: words and "texts" as one argument of strom find>&type=<type>[,<type>…]
 //                          (core/find.ts FIND_ORDER; none: every type)&limit=<rows of each type, 1…50, default 20> —
@@ -1073,6 +1077,12 @@
 //                          the reason said in the research's language when none (at most 300 characters) — {task (as
 //                          queue[]; null when dropped), state, head, parent}; 409 queue.state {task, state}, 409
 //                          queue.permission {task, hosts} (put aside for the decision about an archive: the computer's)
+//   POST <token>/queue     many tasks at once (feature queue.bulk, spec 180 K1): {do: next|last|default|park|drop|wake,
+//                          tasks: [T…] (1…500), reason?, until?} | {do: restore, was: [{task, own?, at?}]} — strom task
+//                          bulk: one commit, one line of the history; next in the order of tasks[], all of them before
+//                          those put next before — {done: [{task, state, was ({} | {own, at}; park/drop/wake: {state})}],
+//                          skipped: [{task, code (queue.none|queue.doing|queue.state|queue.permission), state?, hosts?}],
+//                          head, parent} (nothing taken: nothing written, head = parent); 400 queue.body, 503 research.busy
 //   POST <token>/waiting/W-S-I…  {do: import|own} (feature waiting.import): import — strom sync as-import I… --apply (the
 //                          research backed up first; only values unchanged since the send and unconfirmed become the
 //                          family tree's ○○; back in the terminal: strom sync as-import I… --undo) {input, answer: import,
@@ -1154,7 +1164,8 @@ import { parseNameEid } from "./namestatus.ts";
 import { findEventOwner, sameDirection } from "./actions.ts";
 import { foundByLine, type Found } from "./found.ts";
 import { orderMode, orderNumbers, workOrder } from "./order.ts";
-import { phrase } from "./phrases.ts";
+import { phrase, type PhraseKey } from "./phrases.ts";
+import { BULK_DO, BULK_TASKS_MAX, bulkItems, type BulkDo } from "./queuebulk.ts";
 import { excerptLevel, excerptSizes, INPUT_MARK, LEVELS, turned } from "./excerpt.ts";
 import { endWork, excerptAnswer, excerptOnThread, fixesOnThread, gedOnThread, gedSizeKnown, gedVariant, storedGed, storeGed, threadsStarted, tidyStoredGeds, widgetOnThread, type GedImages, type GedMade } from "./liveged.ts";
 import { IMAGE_MIME, IMAGE_SHA, imageFile, readImage } from "./liveimages.ts";
@@ -2454,7 +2465,7 @@ const MEDIA_REF_UNKNOWN = "sync.media-ref-unknown";
 /** How many hashes POST /media/known takes at once. */
 export const MEDIA_KNOWN_MAX = 5000;
 
-export const BRIDGE_FEATURES = ["sync.again", "sync.undoneSince", "sync.takenBack", "sync.conflictEdit", "sync.since", "sync.ids", "family.noCouple", "family.alone", "adopt.transfer", "adopt.empty", "material.list", "person.titles", "media.codes", "hypothesis.links", "status.recent", "spend.readers", "hypothesis.intree", "archive.permission", "task.check", "waiting.groups", "waiting.sent", "waiting.note", "batch.kept", "live.end", "whats.new", "terminal.choice", "person.marriedSurname", "phone", "read.now", "read.sync", "excerpt.get", "log.sources", "material.assign", "material.thumb", "seal.foreign", "tree.state", "disk.full", "tree.notDownloaded", "sync.removed", "tree.kind", "experiments", "experiments.off", "experiments.link", "experiments.split", "history.events", "history.hide", "experiments.pace", "history.first", "history.regions", "history.hide.all", "history.skip", "history.map", "history.delete", "history.delete.restore", "stories.history", "history.place", "surnames.suggest", "surnames.read", "lineage.read", "duplicates.judge", "quality.dismiss", "quality.read", "person.primary", "fixes.list", "fixes.towns", "history.back", "places.identify", "places.answer", "places.undo", "tasks.offLine", "status.busy", "history.kinds", "history.align", "places.nameKinds", "directions.edit", "directions.order", "directions.found", "directions.people", "directions.places", "offLine.branches", "queue.own", "story.sources", "queue.page", "status.parts", "waiting.answer", "browser.state", "working.place", "working.family", "working.helps", "hypotheses.decide", "sources.confirm", "read.sourceTask", "read.sourceTask.unsure", "read.choose", "read.choices.now", "read.source", "read.sourceEntry", "read.blindText", "read.kinds", "read.variantKind", "read.readerState", "live.idle", "live.stop", "live.start", "sources.proposal", "sources.proposal.undo", "origin", "origin.ids", "origin.import", "verify", "verify.bulk", "facts.confirm", "verify.stop", "verify.seen", "ged.stale", "facts.confirm.value", "ged.etag", "ged.imagesByHash", "hypothesis.decide.link", "hypotheses.accept.link", "sources.fields", "sources.split", "queue.search", "queue.next", "work.link", "run.tasks", "queue.kind", "work.tasks", "verify.tryFirst", "event.share", "citations.order", "sync.notWritten.codes", "citations.main", "citations.remove", "books", "media.app", "material.links", "material.edit", "material.uses", "material.sort", "tasks.audit", "handoffs", "material.sourceOf", "material.left", "material.sameAs", "material.accepted", "material.decided", "material.sortRun", "material.delete", "inbox.aside", "source.retract", "material.trees", "census", "house", "house.material", "house.confirm", "house.import", "house.auto", "house.request", "house.chat", "house.look", "house.story", "house.located", "house.lookKnown", "house.storyState", "house.lookImage", "agent.login", "name-status", "task.holds", "archive.holds", "media.queued", "media.known", "intake.auto", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sync.mediaRef", "person.contact", "person.marriageOrder", "media.list", "media.list.source", "waiting.gain", "sort.confirm", "working.saving", "waiting.retry", "sort.confirm.app", "run.confirm", "finds", "finds.person", "glance", "people.search", "waiting.import", "waiting.sentDay", "waiting.persons", "material.houses", "health", "health.ai", "audit.decide", "diary", "diary.range", "diary.search", "log.since", "diary.houses", "working.sessionSince", "queue.state", "run.finish", "browser.fix", "books.whole", "books.fix", "inbox.zip", "ask", "find", "history.tasks", "history.plan", "history.drop.keep", "history.delete.bulk", "history.hide.bulk", "experiments.historyMode", "experiments.historyPlaces.on", "history.place.direct", "task.instruction", "task.undo", "app.records", "quality.house", "decide.here", "decide.parents", "decide.person", "decide.note", "decide.bulk", "decide.by", "decide.claims", "hypothesis.stays", "hypothesis.wrote", "waiting.check", "here.state", "ged.building"] as const;
+export const BRIDGE_FEATURES = ["sync.again", "sync.undoneSince", "sync.takenBack", "sync.conflictEdit", "sync.since", "sync.ids", "family.noCouple", "family.alone", "adopt.transfer", "adopt.empty", "material.list", "person.titles", "media.codes", "hypothesis.links", "status.recent", "spend.readers", "hypothesis.intree", "archive.permission", "task.check", "waiting.groups", "waiting.sent", "waiting.note", "batch.kept", "live.end", "whats.new", "terminal.choice", "person.marriedSurname", "phone", "read.now", "read.sync", "excerpt.get", "log.sources", "material.assign", "material.thumb", "seal.foreign", "tree.state", "disk.full", "tree.notDownloaded", "sync.removed", "tree.kind", "experiments", "experiments.off", "experiments.link", "experiments.split", "history.events", "history.hide", "experiments.pace", "history.first", "history.regions", "history.hide.all", "history.skip", "history.map", "history.delete", "history.delete.restore", "stories.history", "history.place", "surnames.suggest", "surnames.read", "lineage.read", "duplicates.judge", "quality.dismiss", "quality.read", "person.primary", "fixes.list", "fixes.towns", "history.back", "places.identify", "places.answer", "places.undo", "tasks.offLine", "status.busy", "history.kinds", "history.align", "places.nameKinds", "directions.edit", "directions.order", "directions.found", "directions.people", "directions.places", "offLine.branches", "queue.own", "story.sources", "queue.page", "status.parts", "waiting.answer", "browser.state", "working.place", "working.family", "working.helps", "hypotheses.decide", "sources.confirm", "read.sourceTask", "read.sourceTask.unsure", "read.choose", "read.choices.now", "read.source", "read.sourceEntry", "read.blindText", "read.kinds", "read.variantKind", "read.readerState", "live.idle", "live.stop", "live.start", "sources.proposal", "sources.proposal.undo", "origin", "origin.ids", "origin.import", "verify", "verify.bulk", "facts.confirm", "verify.stop", "verify.seen", "ged.stale", "facts.confirm.value", "ged.etag", "ged.imagesByHash", "hypothesis.decide.link", "hypotheses.accept.link", "sources.fields", "sources.split", "queue.search", "queue.next", "work.link", "run.tasks", "queue.kind", "work.tasks", "verify.tryFirst", "event.share", "citations.order", "sync.notWritten.codes", "citations.main", "citations.remove", "books", "media.app", "material.links", "material.edit", "material.uses", "material.sort", "tasks.audit", "handoffs", "material.sourceOf", "material.left", "material.sameAs", "material.accepted", "material.decided", "material.sortRun", "material.delete", "inbox.aside", "source.retract", "material.trees", "census", "house", "house.material", "house.confirm", "house.import", "house.auto", "house.request", "house.chat", "house.look", "house.story", "house.located", "house.lookKnown", "house.storyState", "house.lookImage", "agent.login", "name-status", "task.holds", "archive.holds", "media.queued", "media.known", "intake.auto", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sync.mediaRef", "person.contact", "person.marriageOrder", "media.list", "media.list.source", "waiting.gain", "sort.confirm", "working.saving", "waiting.retry", "sort.confirm.app", "run.confirm", "finds", "finds.person", "glance", "people.search", "waiting.import", "waiting.sentDay", "waiting.persons", "material.houses", "health", "health.ai", "audit.decide", "diary", "diary.range", "diary.search", "log.since", "diary.houses", "working.sessionSince", "queue.state", "queue.kinds", "queue.ownNext", "queue.bulk", "run.finish", "browser.fix", "books.whole", "books.fix", "inbox.zip", "ask", "find", "history.tasks", "history.plan", "history.drop.keep", "history.delete.bulk", "history.hide.bulk", "experiments.historyMode", "experiments.historyPlaces.on", "history.place.direct", "task.instruction", "task.undo", "app.records", "quality.house", "decide.here", "decide.parents", "decide.person", "decide.note", "decide.bulk", "decide.by", "decide.claims", "hypothesis.stays", "hypothesis.wrote", "waiting.check", "here.state", "ged.building"] as const;
 
 /**
  * What only a research with its agent here does (accepts.read: none in an archive, nor where it waits for its agent);
@@ -3410,23 +3421,29 @@ export interface QueueAsk {
   from: number;
   count: number;
   branch?: string;
-  research?: string;
+  /** Only the tasks of these lines (one, or several at once — feature queue.kinds: research=G1,G2). */
+  researches?: string[];
   state?: "next" | "parked";
-  /** Only the tasks of this kind (feature queue.kind, core/taskkind.ts). */
-  kind?: TaskKind;
+  /** Only the tasks of these kinds (feature queue.kind, core/taskkind.ts; several at once — feature queue.kinds). */
+  kinds?: TaskKind[];
+  /** Only the tasks the person put next (own=next, feature queue.ownNext): they stand first in the queue. */
+  own?: "next";
   /** With kind other: the kinds the app knows, kept out of other (feature census; else every kind past spec 065's is other). */
   known?: string[];
   /** What to find among them (feature queue.search): trimmed, 1…QUERY_MAX characters. */
   q?: string;
 }
 
+/** At most so many lines in GET /queue?research= (far more than a research has). */
+const QUEUE_LINES_MAX = 50;
+
 /** At most so many characters of what GET /queue?q= searches for. */
 export const QUERY_MAX = 100;
 
 /** The query of GET /queue read, or why it is none (400 queue.query). */
 export function queueAsk(q: URLSearchParams): QueueAsk | { bad: string } {
-  const shape = `?from=<0…>&count=<1…${QUEUE_PAGE_MAX}>&branch=B-P…&research=G…&state=next|parked&kind=${TASK_KINDS.join("|")}&known=<kind>[,<kind>…]&q=<1…${QUERY_MAX} characters> (each optional)`;
-  const known = new Set(["from", "count", "branch", "research", "state", "kind", "known", "q", "app", "poll"]);
+  const shape = `?from=<0…>&count=<1…${QUEUE_PAGE_MAX}>&branch=B-P…&research=G…[,G…]&state=next|parked&kind=<${TASK_KINDS.join("|")}>[,<kind>…]&known=<kind>[,<kind>…]&own=next&q=<1…${QUERY_MAX} characters> (each optional)`;
+  const known = new Set(["from", "count", "branch", "research", "state", "kind", "known", "own", "q", "app", "poll"]);
   for (const k of q.keys()) if (!known.has(k)) return { bad: `unknown ${k}: ${shape}` };
   const int = (k: string, dflt: number, min: number, max: number): number | undefined => {
     const v = q.get(k);
@@ -3445,29 +3462,46 @@ export function queueAsk(q: URLSearchParams): QueueAsk | { bad: string } {
     if (!key) return { bad: `branch=B-P…: ${shape}` };
     ask.branch = key;
   }
+  // one line or several (feature queue.kinds): any of them, each once
   const g = q.get("research");
   if (g !== null) {
-    const m = /^G(\d{1,9})$/iu.exec(g.trim());
-    if (!m) return { bad: `research=G…: ${shape}` };
-    ask.research = `G${m[1]!.padStart(4, "0")}`;
+    const ids: string[] = [];
+    for (const part of g.split(",")) {
+      const m = /^G(\d{1,9})$/iu.exec(part.trim());
+      if (!m) return { bad: `research=G…[,G…]: ${shape}` };
+      const id = `G${m[1]!.padStart(4, "0")}`;
+      if (!ids.includes(id)) ids.push(id);
+    }
+    if (ids.length > QUEUE_LINES_MAX) return { bad: `research=: at most ${QUEUE_LINES_MAX} lines: ${shape}` };
+    ask.researches = ids;
   }
   const st = q.get("state");
   if (st !== null) {
     if (st !== "next" && st !== "parked") return { bad: `state=next|parked: ${shape}` };
     ask.state = st;
   }
+  // one kind or several (feature queue.kinds): any of them, each once
   const kd = q.get("kind");
   if (kd !== null) {
-    const k = parseTaskKind(kd);
-    if (!k) return { bad: `kind=${TASK_KINDS.join("|")}: ${shape}` };
-    ask.kind = k;
+    const kinds: TaskKind[] = [];
+    for (const part of kd.split(",")) {
+      const k = parseTaskKind(part);
+      if (!k) return { bad: `kind=<${TASK_KINDS.join("|")}>[,<kind>…]: ${shape}` };
+      if (!kinds.includes(k)) kinds.push(k);
+    }
+    ask.kinds = kinds;
+  }
+  const own = q.get("own");
+  if (own !== null) {
+    if (own !== "next") return { bad: `own=next: ${shape}` };
+    ask.own = "next";
   }
   // the kinds the app knows (feature census): out of other; its shape checked always, its words only with kind=other
   const kn = q.get("known");
   if (kn !== null) {
     const words = parseKnownKinds(kn);
     if (!words) return { bad: `known=<kind>[,<kind>…] (at most 20, each a-z or .): ${shape}` };
-    if (ask.kind === "other") ask.known = words;
+    if (ask.kinds?.includes("other")) ask.known = words;
   }
   // what to find: never said back in a refusal (nor in the log — masked)
   const find = q.get("q");
@@ -3491,8 +3525,8 @@ export function queuePage(
   settings: Settings,
   ask: QueueAsk,
   h: string,
-): { items: QueueItem[]; total: number; from: number; next?: number; rev?: string; q?: string; match?: Record<string, "id" | "person">; elsewhere?: { id: string; state: Task["state"] } } {
-  if (actsAsArchive(tree)) return { items: [], total: 0, from: ask.from, ...(ask.q !== undefined ? { q: ask.q } : {}) };
+): { items: QueueItem[]; total: number; from: number; next?: number; rev?: string; counts: QueuePageCounts; q?: string; match?: Record<string, "id" | "person">; elsewhere?: { id: string; state: Task["state"] } } {
+  if (actsAsArchive(tree)) return { items: [], total: 0, from: ask.from, counts: { kind: {}, research: {} }, ...(ask.q !== undefined ? { q: ask.q } : {}) };
   const all = scopes(tree);
   const place = placer(tree, all);
   const offLine = settings.offLine(tree.config);
@@ -3503,18 +3537,37 @@ export function queuePage(
   const entries: Entry[] = [];
   for (const [i, r] of ranked.entries()) entries.push({ t: r.task, r, pos: i + 1, where: whereInQueue(place, offLine, file, r.task, r) });
   if (ask.state !== "next") for (const t of order.parked) entries.push({ t, where: whereInQueue(place, offLine, file, t) });
-  const left = entries.filter((e) => (!ask.branch || e.where.branch === ask.branch) && (!ask.research || e.where.research === ask.research) && (!ask.kind || kindMatches(taskKind(e.t), ask.kind, ask.known)));
-  // what the person searches for: among what the filters leave, in the order of the queue, then paged
-  const found = ask.q === undefined ? undefined : searchQueue(tree, order, left, ask.q);
-  const rows = found ? found.rows : left;
+  // what the person searches for: among the tasks of the branch and the state, in the order of the queue — the lines,
+  // the kinds and the person's next after it (each count below at every filter but its own), then paged
+  const based = entries.filter((e) => !ask.branch || e.where.branch === ask.branch);
+  const found = ask.q === undefined ? undefined : searchQueue(tree, order, based, ask.q);
+  const base = found ? found.rows : based;
+  const inLines = (e: Entry) => !ask.researches?.length || (!!e.where.research && ask.researches.includes(e.where.research));
+  const ofKinds = (e: Entry) => !ask.kinds?.length || ask.kinds.some((k) => kindMatches(taskKind(e.t), k, ask.known));
+  const mine = (e: Entry) => !ask.own || e.r?.own === "next";
+  const rows = base.filter((e) => inLines(e) && ofKinds(e) && mine(e));
+  // how many of each kind the other filters leave (and of each line), for the app's chips (feature queue.kinds): a kind
+  // chosen leaves the counts of the others as they are
+  const research: Record<string, number> = {};
+  for (const e of base) if (e.where.research && ofKinds(e) && mine(e)) research[e.where.research] = (research[e.where.research] ?? 0) + 1;
+  const counts: QueuePageCounts = { kind: kindCounts(base.filter((e) => inLines(e) && mine(e)).map((e) => e.t)), research };
   const page = rows.slice(ask.from, ask.from + ask.count);
   const holds = page.length ? queueHolds(tree, settings) : undefined;
   const items = page.map((e) => queueItem(tree, place, offLine, file, e.r ? "next" : "parked", e.t, e.r, e.pos, holds));
   const end = ask.from + page.length;
-  const answer = { items, total: rows.length, from: ask.from, ...(end < rows.length ? { next: end } : {}), rev: order.rev };
+  const answer = { items, total: rows.length, from: ask.from, ...(end < rows.length ? { next: end } : {}), rev: order.rev, counts };
   if (!found) return answer;
   const match = Object.fromEntries(page.flatMap((e) => (found.match.has(e.t.id) ? [[e.t.id, found.match.get(e.t.id)!]] : [])));
   return { ...answer, q: ask.q, ...(Object.keys(match).length ? { match } : {}), ...(found.elsewhere ? { elsewhere: found.elsewhere } : {}) };
+}
+
+/**
+ * How many tasks of the queue GET /queue's other filters leave, by kind and by line (feature queue.kinds): kind at the
+ * branch, the state, the lines, own and q asked — never the kinds asked; research at all of them but the lines.
+ */
+export interface QueuePageCounts {
+  kind: Partial<Record<TaskKind, number>>;
+  research: Record<string, number>;
 }
 
 /** A task number as the person types it (T0123, t123, 123): the whole query, nothing else. */
@@ -5267,8 +5320,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       writeFor(req, res, origin, sub ? offlineBranchWrite(decoded(sub)) : offlineTreeWrite());
       return;
     }
-    if (req.method === "POST" && t === token && what === "queue" && sub && !act) {
-      writeFor(req, res, origin, queueWrite(decoded(sub)));
+    if (req.method === "POST" && t === token && what === "queue" && !act) {
+      writeFor(req, res, origin, sub ? queueWrite(decoded(sub)) : queueBulkWrite());
       return;
     }
     if (req.method === "POST" && t === token && what === "group" && sub && !act) {
@@ -9237,6 +9290,71 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
           return { task: state && state !== "dropped" ? (queueTask(tree, new Settings(env, {}), id) ?? null) : null, state, head: h, parent: before };
         }
         return { task: queueTask(tree, new Settings(env, {}), id) ?? null, was, head: h, parent: before };
+      },
+      refused: (_tree, code, why, data) => offlineRefused(code, why, data),
+    };
+  };
+
+  /**
+   * Many tasks of the queue at once (POST /queue {"do": "next"|"last"|"default"|"park"|"drop"|"wake", "tasks": ["T…",
+   * …], "reason"?, "until"?} | {"do": "restore", "was": [{"task": "T…", "own"?: "next"|"last", "at"?: "<ISO>"}, …]};
+   * spec 180 K1, feature queue.bulk): strom task bulk — what POST /queue/<T…> does for one, for each, as one change (one
+   * commit, one line of the history); next in the order of tasks[], the first first, before the tasks put next before.
+   * {done: [{task, state, was}], skipped: [{task, code, state?, hosts?}], head, parent} — was: the turn before ({} or
+   * {own, at}, what restore takes back) or, for park/drop/wake, {state}; a task it does not take is skipped with the
+   * code POST /queue/<T…> gives for one (queue.none, queue.doing, queue.state, queue.permission), the rest written.
+   * 400 queue.body (more than BULK_TASKS_MAX, none, a body not known), 503 research.busy.
+   */
+  const queueBulkWrite = (): AppWrite => {
+    let before = "";
+    const shape = `the body: {"do": "next"|"last"|"default"|"park"|"drop"|"wake", "tasks": ["T…", …] (at most ${BULK_TASKS_MAX}), "reason"?: "…" (park, drop, wake), "until"?: "YYYY-MM-DD" (park)} | {"do": "restore", "was": [{"task": "T…", "own"?: "next"|"last", "at"?: "<ISO time>"}, …]}`;
+    const bad = (why?: string) => ({ code: 400, body: refusal(why ? `${why} — ${shape}` : shape, "queue.body") });
+    return {
+      what: "tasks of the queue changed at once",
+      codes: { badBody: "queue.body", busy: "research.busy", failed: "queue.failed" },
+      busyStatus: 503,
+      max: 128 * 1024,
+      ask(tree, body) {
+        const how = body.do;
+        if (typeof how !== "string" || !(BULK_DO as readonly string[]).includes(how)) return bad();
+        const state = how === "park" || how === "drop" || how === "wake";
+        const keys = how === "restore" ? ["do", "was"] : how === "park" ? ["do", "tasks", "reason", "until"] : state ? ["do", "tasks", "reason"] : ["do", "tasks"];
+        if (Object.keys(body).some((k) => !keys.includes(k))) return bad();
+        const reason = body.reason;
+        const until = body.until;
+        if ((reason !== undefined && (typeof reason !== "string" || [...reason].length > QUEUE_REASON_MAX)) || (until !== undefined && (typeof until !== "string" || !/^\d{4}-\d{2}-\d{2}$/u.test(until)))) return bad();
+        let words: string[];
+        if (how === "restore") {
+          const was = body.was;
+          if (!Array.isArray(was) || !was.length || was.length > BULK_TASKS_MAX) return bad();
+          words = [];
+          for (const w of was) {
+            if (!w || typeof w !== "object" || Array.isArray(w) || Object.keys(w).some((k) => k !== "task" && k !== "own" && k !== "at")) return bad();
+            const x = w as Record<string, unknown>;
+            if (typeof x.task !== "string" || !/^[Tt]\d{1,9}$/u.test(x.task)) return bad();
+            if (x.own === undefined && x.at === undefined) words.push(x.task);
+            else {
+              const r = restoredTurn(x.own, x.at);
+              if ("bad" in r) return bad(`${x.task.slice(0, 12)}: ${r.bad}`);
+              words.push(`${x.task}=${r.do}@${r.at}`);
+            }
+          }
+        } else {
+          const tasks = body.tasks;
+          if (!Array.isArray(tasks) || !tasks.length || tasks.length > BULK_TASKS_MAX || tasks.some((x) => typeof x !== "string" || !/^[Tt]\d{1,9}$/u.test(x))) return bad();
+          words = tasks as string[];
+        }
+        const items = bulkItems(how as BulkDo, words);
+        if ("bad" in items) return bad(items.bad);
+        if (actsAsArchive(tree)) return directionsArchive(tree);
+        before = headHere();
+        this.stdin = items.map((i) => (i.turn ? `${i.id}=${i.turn.do}@${i.turn.at}` : i.id)).join("\n");
+        // a change of state without the app's reason: said in the research's language, as for one task
+        const why = !state ? "" : typeof reason === "string" && reason.trim() ? reason.trim().normalize("NFC") : phrase(tree.lang, `queue.${how}.app` as PhraseKey);
+        return { args: ["task", "bulk", how, "--tasks-from", "-", ...(state ? ["--reason", why] : []), ...(how === "park" && typeof until === "string" ? ["--until", until] : [])] };
+      },
+      done(_tree, data, h) {
+        return { done: Array.isArray(data.done) ? data.done : [], skipped: Array.isArray(data.skipped) ? data.skipped : [], head: h, parent: before };
       },
       refused: (_tree, code, why, data) => offlineRefused(code, why, data),
     };
