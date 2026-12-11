@@ -816,6 +816,8 @@ export const UI = {
   "ui.run.back": "; {task} is back in the queue",
   "ui.run.start.session": "▶ {session} · {task} {what}",
   "ui.run.parked": "  · {task} parked: {n} sessions in a row recorded nothing",
+  "ui.run.end.fetch": "  · {task}: the fetch in the background brought nothing even after the task came back {n} times — what is being fetched and what ended: strom fetch --status",
+  "ui.run.end.idle": "  · parked, as {n} sessions in a row recorded nothing: {tasks} — what each needs: strom task show <ID>",
   "ui.run.parked.denied": "  · {task} parked: in {n} sessions in a row the agent's sandbox or permissions kept strom from the research — the other tasks go on; to look into: strom task show {task}",
   "ui.run.parked.denied.codex": "    Codex's sandbox: strom goes outside it only as a command of its own (no pipe, no cd, no shell around it: the research's rules in .codex/rules/strom.rules, renewed by strom agents sync), and on Windows .git stays closed inside it. Codex at the level without the sandbox, or another agent, is a choice in strom's settings",
   "ui.run.denied": "  · permissions refused {n}×: {what}",

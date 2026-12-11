@@ -826,6 +826,8 @@
   "ui.run.back": "; {task} je zpět ve frontě",
   "ui.run.start.session": "▶ {session} · {task} {what}",
   "ui.run.parked": "  · {task} odložen: {n} sezení za sebou nic nezapsalo",
+  "ui.run.end.fetch": "  · {task}: stahování na pozadí nepřineslo nic ani po {n} návratech úkolu – co se stahuje a co skončilo: strom fetch --status",
+  "ui.run.end.idle": "  · odloženo, protože {n} sezení za sebou nic nezapsalo: {tasks} – co každý potřebuje: strom task show <ID>",
   "ui.run.parked.denied": "  · {task} odložen: {n} sezení za sebou sandbox nebo oprávnění agenta nepustily strom k výzkumu – ostatní úkoly jdou dál; k prohlédnutí: strom task show {task}",
   "ui.run.parked.denied.codex": "    sandbox Codexu: mimo sandbox jde strom jen jako samostatný příkaz (bez roury, bez cd, bez shellu kolem: pravidla výzkumu v .codex/rules/strom.rules, obnoví je strom agents sync) a na Windows zůstává .git v sandboxu zavřený. Codex na úrovni bez sandboxu, nebo jiný agent, je volba v nastavení stromu",
   "ui.run.denied": "  · oprávnění odmítla {n}×: {what}",

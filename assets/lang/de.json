@@ -826,6 +826,8 @@
   "ui.run.back": "; {task} ist zurück in der Warteschlange",
   "ui.run.start.session": "▶ {session} · {task} {what}",
   "ui.run.parked": "  · {task} zurückgestellt: {n} Sitzungen hintereinander haben nichts erfasst",
+  "ui.run.end.fetch": "  · {task}: der Download im Hintergrund hat nichts gebracht, auch nachdem die Aufgabe {n}-mal zurückkam – was geladen wird und was endete: strom fetch --status",
+  "ui.run.end.idle": "  · zurückgestellt, da {n} Sitzungen hintereinander nichts erfasst haben: {tasks} – was jede braucht: strom task show <ID>",
   "ui.run.parked.denied": "  · {task} zurückgestellt: {n} Sitzungen hintereinander ließen die Sandbox oder die Berechtigungen des Agenten strom nicht an die Forschung – die anderen Aufgaben gehen weiter; zum Ansehen: strom task show {task}",
   "ui.run.parked.denied.codex": "    die Sandbox von Codex: außerhalb der Sandbox läuft strom nur als eigener Befehl (ohne Pipe, ohne cd, ohne Shell darum: die Regeln der Forschung in .codex/rules/strom.rules, erneuert mit strom agents sync), und unter Windows bleibt .git darin geschlossen. Codex auf der Stufe ohne Sandbox oder ein anderer Agent ist eine Wahl in den Einstellungen von strom",
   "ui.run.denied": "  · Berechtigungen verweigert {n}×: {what}",

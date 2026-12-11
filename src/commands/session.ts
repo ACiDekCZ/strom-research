@@ -1189,6 +1189,10 @@ register(
     };
     let stopCode: Stop = "done";
     let stopValues: Record<string, string | number> = {};
+    // what the run's end says besides why it stopped (1207 N1): the task whose fetch brought nothing after the run took
+    // it up again FETCH_RESUMES_MAX times, and the tasks parked as their sessions recorded nothing
+    let fetchGaveUp: string | undefined;
+    const parkedIdle: string[] = [];
     // Why the run stopped in the user's words.
     const reasonOf = (): string =>
       historyOnly && stopCode === "empty" ? ui(lang, "ui.run.stop.history") : placesOnly && stopCode === "empty" ? ui(lang, "ui.run.stop.places") : ui(lang, (stopCode === "model" && stopValues.agent === "codex" ? "ui.run.stop.model.codex" : `ui.run.stop.${stopCode}`) as UIKey, stopValues);
@@ -1967,6 +1971,7 @@ register(
             reason: why,
           });
           out(ui(lang, "ui.run.parked", { task: task.id, n: idle }));
+          if (!parkedIdle.includes(task.id)) parkedIdle.push(task.id);
         }
         between.step("frontier");
         if (research) applyFrontier(after, research);
@@ -2077,6 +2082,8 @@ register(
           i--;
           continue;
         }
+        // taken up again so many times, its fetch still at work with nothing yet: the run ends — said why, and where to look
+        if (i + 1 >= max && again && resumes >= FETCH_RESUMES_MAX) fetchGaveUp = again;
         // --tasks: n tasks settled — the run ends
         if (tasksN !== undefined) {
           if (settled.size >= tasksN) {
@@ -2133,8 +2140,13 @@ register(
     const waiting = waitingLines(Tree.open(root, runEnv), { shared: ctx.settings.shared()?.value, display: (p) => ctx.display(p) });
     const reason = reasonOf();
     return {
-      text: lines(ui(lang, "ui.run.summary", { n: report.length, reason }), waiting ? `\n${waiting}` : undefined),
-      data: { sessions: report, stopped: reason, stop: stopCode, ...(tasksN !== undefined ? { settled: [...settled] } : {}), ...(gate ? { gate: { name: gate.name, answers: gates } } : {}) },
+      text: lines(
+        ui(lang, "ui.run.summary", { n: report.length, reason }),
+        fetchGaveUp ? ui(lang, "ui.run.end.fetch", { task: fetchGaveUp, n: FETCH_RESUMES_MAX }) : undefined,
+        parkedIdle.length ? ui(lang, "ui.run.end.idle", { tasks: parkedIdle.join(", "), n: MAX_IDLE_SESSIONS }) : undefined,
+        waiting ? `\n${waiting}` : undefined,
+      ),
+      data: { sessions: report, stopped: reason, stop: stopCode, ...(fetchGaveUp ? { fetchGaveUp } : {}), ...(parkedIdle.length ? { parkedIdle } : {}), ...(tasksN !== undefined ? { settled: [...settled] } : {}), ...(gate ? { gate: { name: gate.name, answers: gates } } : {}) },
       exitCode: ["failed", "problems", "auth", "model", "denied", "denied.codex", "gate.error"].includes(stopCode) ? 1 : 0,
     };
   },

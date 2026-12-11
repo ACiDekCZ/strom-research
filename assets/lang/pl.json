@@ -826,6 +826,8 @@
   "ui.run.back": "; {task} jest z powrotem w kolejce",
   "ui.run.start.session": "▶ {session} · {task} {what}",
   "ui.run.parked": "  · {task} odłożone: {n, plural, one {# sesja z rzędu nic nie zapisała} few {# sesje z rzędu nic nie zapisały} many {# sesji z rzędu nic nie zapisało} other {# sesji z rzędu nic nie zapisało}}",
+  "ui.run.end.fetch": "  · {task}: pobieranie w tle nic nie przyniosło nawet po {n} powrotach zadania – co się pobiera i co się skończyło: strom fetch --status",
+  "ui.run.end.idle": "  · odłożone, bo {n, plural, one {# sesja z rzędu nic nie zapisała} few {# sesje z rzędu nic nie zapisały} many {# sesji z rzędu nic nie zapisało} other {# sesji z rzędu nic nie zapisało}}: {tasks} – czego każde potrzebuje: strom task show <ID>",
   "ui.run.parked.denied": "  · {task} odłożone: przez {n, plural, one {# sesję} few {# sesje} many {# sesji} other {# sesji}} z rzędu sandbox albo uprawnienia agenta nie dopuszczały strom do badań – pozostałe zadania idą dalej; do sprawdzenia: strom task show {task}",
   "ui.run.parked.denied.codex": "    sandbox Codexa: poza sandboxem strom działa tylko jako osobne polecenie (bez potoku, bez cd, bez powłoki wokół: reguły badań w .codex/rules/strom.rules, odnawia je strom agents sync), a w Windows .git pozostaje w nim zamknięty. Codex na poziomie bez sandboxu albo inny agent to wybór w ustawieniach strom",
   "ui.run.denied": "  · uprawnienia odmówiły {n}×: {what}",
