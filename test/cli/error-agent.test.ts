@@ -28,7 +28,8 @@ test("the guide, AGENTS.md and a conversation's brief: ask where, strom error --
   assert.match(agents, /A refusal of your own command[^]*?is no\s+failure of strom's/);
   assert.match(agents, /never send or open it, never copy its content\s+into the chat/);
   const brief = (await w.ok(["brief"])).out;
-  assert.match(brief, /- a problem with strom \(it failed, or the user asks — never your own refused command or a doctor's warning\): ask where, strom error --where chat\|terminal\|app --note "what failed", tell the ZIP's path; never send, open or copy it/);
+  // in short (the brief's budget): strom's failure or the user's report, never the agent's refused command — the rest in the guide and AGENTS.md
+  assert.match(brief, /- strom failed or the user asks \(not your refused command\): strom error --where <where> --note <what>; tell the ZIP path, never send or open it/);
   w.cleanup();
 });
 
