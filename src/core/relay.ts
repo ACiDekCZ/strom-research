@@ -156,13 +156,14 @@ export function startRelay(dir: string, opts: RelayOptions): Relay {
     }
     const asked = Array.isArray(req.argv) && req.argv.every((a) => typeof a === "string") ? (req.argv as string[]) : undefined;
     const cwd = typeof req.cwd === "string" && inside(root, realOf(req.cwd)) && fs.existsSync(req.cwd) ? realOf(req.cwd) : root;
-    let out: number;
+    let out: number | undefined;
     let err: number;
     try {
       out = freshFile(path.join(dir, `out-${id}.log`));
       err = freshFile(path.join(dir, `err-${id}.log`));
     } catch {
       // a file of that name made again meanwhile (a link): nothing run, nothing written there
+      if (out !== undefined) fs.closeSync(out);
       finish(id, 2);
       return;
     }
