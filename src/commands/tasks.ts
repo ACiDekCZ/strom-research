@@ -32,7 +32,8 @@ import { now, typeOfId, type Tree } from "../core/tree.ts";
 import { quietMinutes } from "../core/inboxsettle.ts";
 import { laterWords } from "../core/inboxwords.ts";
 import { resolveResearch } from "./research.ts";
-import { makeNote, makeNotes, splitText } from "../core/actions.ts";
+import { findEventOwner, makeNote, makeNotes, splitText } from "../core/actions.ts";
+import { takeBackAnswered } from "../core/takeback.ts";
 import { phrase } from "../core/phrases.ts";
 import { readJsonLines } from "../core/json.ts";
 import { goesAhead, lacksImages, rankTasks, waitsForArchive, waitsForDecision, type Ranked } from "../core/queue.ts";
@@ -774,6 +775,44 @@ function impersonal(tree: Tree, flag: string, text: string): string {
       { hint: `e.g. --on "reply of the registry office of <place> to the request of <date>", --on "images 40-45 of the baptisms to be saved from <link>"`, code: "task.addresses", params: { flag, word } },
     );
   return text.trim();
+}
+
+/**
+ * --take-back of strom task wait (D15b): the facts and records a task of the person's instruction asks their yes to take
+ * back — each one the research has and has not taken back, checked; undefined: none given. Only a task of an instruction
+ * asks (an ordinary one takes back with its reason), never with --images, --check or --browser.
+ */
+/** The records a task of an instruction may ask to take back: those of the research (core/addonly.ts holds them). */
+const TAKEN_BACK = new Set(["person", "family", "source", "repository", "recordset", "place", "search", "conflict", "hypothesis", "input", "media", "house"]);
+
+function takeBackAsked(tree: Tree, id: string, opts: Record<string, unknown>): string[] | undefined {
+  const ids = csvOpt(opts["take-back"]).map((x) => normId(x));
+  if (!ids.length) return undefined;
+  if (opts.images !== undefined || opts.check !== undefined || opts.browser !== undefined)
+    throw new UsageError("--take-back asks the person a question of its own — not with --images, --check or --browser", { hint: `strom task wait ${id} --take-back ${ids[0]} --on "…"` });
+  const task = requireRecord<Task>(tree, id, "task");
+  if (!isInstruction(task))
+    throw new UsageError(`${id} is not the person's instruction: it takes back with its reason (strom event retract E… --reason "…", strom person retract P… --reason "…") — no yes of the person's asked`, {
+      hint: "strom help event retract",
+      code: "task.take-back-ordinary",
+    });
+  for (const x of ids) {
+    if (x.startsWith("E")) {
+      let e;
+      try {
+        e = findEventOwner(tree, x).event;
+      } catch {
+        throw new UsageError(`--take-back: no fact ${x} in the research`, { hint: `strom person show <P…> (its facts with their E…)` });
+      }
+      if (e.retracted || e.status === "retracted") throw new UsageError(`--take-back: ${x} is taken back already`, { hint: `strom task wait ${id} --on "…"` });
+      continue;
+    }
+    const kind = typeOfId(x);
+    const r = kind && TAKEN_BACK.has(kind) ? (tree.get(x) as { retracted?: unknown; mergedInto?: string } | undefined) : undefined;
+    if (!r) throw new UsageError(`--take-back: no record ${x} in the research`, { hint: "a fact (E…) or a record (P…, F…, S…)" });
+    if (r.retracted || r.mergedInto) throw new UsageError(`--take-back: ${x} is taken back already`, { hint: `strom task wait ${id} --on "…"` });
+  }
+  return [...new Set(ids)];
 }
 
 /** What --kind, --to, --request, --url and --book say of a wait, checked; undefined: none given. */
@@ -1665,6 +1704,8 @@ register(
                 ...(fromApp ? { givenIn: "app" as const } : {}),
                 // on a device of the home network (its gateway names it): which one (spec 175 K1.1)
                 ...(fromApp && device ? { device } : {}),
+                // the wait asked to take back (--take-back): what the person's answer allows, theirs alone (D15b)
+                ...(before.wait?.takeBack?.length && answer ? { takeBack: takeBackAnswered(answer, before.wait.takeBack)! } : {}),
               }
             : undefined;
         // why it comes back (--reason, or --note as agents type it): kept with the change in the history
@@ -1719,6 +1760,11 @@ register(
       "it from What waits), or several connected and none of this computer (their names as list_connected_browsers gives\n" +
       "them, \"A|B\": the person answers which in What waits or the Strom app, kept for this computer as browser.name — the\n" +
       "briefs then name it for select_browser — and every task here that waited for it comes back). Never picked by you.\n" +
+      "--take-back <ID…>: a task of the person's instruction (it only adds: task.add-only) asks to take back these facts or\n" +
+      "records of the research (E…, P…, F…, S…) — --on says what looks wrong, for the person; strom adds that an answer yes\n" +
+      "lets this task take them back. The person answers (strom's menu, What waits; the Strom app): their yes lets the task's\n" +
+      "next session retract them (strom event retract, strom person retract …), nothing else; any other answer: they stay,\n" +
+      "said in the close, never asked again. An ordinary task takes back with its reason and asks nobody.\n" +
       "Set waiting again, it waits for that alone: what was said of an earlier wait, and that it was sent, go.",
     args: [{ name: "task", description: "task ID", required: true }],
     options: [
@@ -1727,6 +1773,7 @@ register(
       { name: "images", type: "string", value: "<B…:n-m>", multiple: true, description: "the images of one book the user saves by hand, numbered as the portal's viewer counts them (B0001:40-69, B0001:9,12); again, more of the same book — another book's images: a task of its own (one book per task)" },
       { name: "again", type: "boolean", description: "with --images: those registered already are waited for as a sharper copy (counted missing until it comes) — so by itself when every image asked for is registered" },
       { name: "check", type: "string", value: "<URL>", description: "a site for the user to check (one strom may not read): only after another way was tried and the blocked way recorded (strom search add)" },
+      { name: "take-back", type: "string", value: "<E…|P…|F…>", multiple: true, description: "a task of the person's instruction: the facts or records it asks the person's yes to take back (comma-separated or repeated)" },
       { name: "browser", type: "string", value: "none|\"<name>|<name>\"", description: "the agent's browser: none connected (back by itself once it opens a page here), or the browsers connected, none of this computer, by their names — the person chooses one (kept for this computer); strom writes --on itself" },
       // --images and --check say the kind themselves: --kind is for a wait of neither
       ...WAIT_OPTIONS.map((o) => (o.name === "kind" ? { ...o, description: `${o.description} — not with --images or --check: they say the kind themselves` } : o)),
@@ -1738,6 +1785,7 @@ register(
       'strom task wait T0002 --check https://archive.example.org/book/5359 --on "whether the baptisms of 1784-1820 are there, with their images"',
       "strom task wait T0002 --browser none",
       'strom task wait T0002 --browser "Chrome (office)|Chrome (laptop)"',
+      'strom task wait T0002 --take-back E0012 --on "E0012: a column of the form, not an occupation"',
     ],
     run(ctx, { args, opts }) {
       const tree = ctx.tree();
@@ -1753,14 +1801,18 @@ register(
         awaitsBrowser = { ...(names.length ? { names } : {}), since: now() };
       }
       if (!opts.on && !awaitsBrowser) throw new UsageError("--on is required", { hint: 'e.g. --on "reply of the archive to the request of 21 Sep"' });
-      const on = awaitsBrowser ? browserWaitSaid(tree.lang, awaitsBrowser.names) : impersonal(tree, "--on", String(opts.on));
+      const takeBack = takeBackAsked(tree, normId(args[0]!, "task"), opts);
+      const said = awaitsBrowser ? browserWaitSaid(tree.lang, awaitsBrowser.names) : impersonal(tree, "--on", String(opts.on));
+      // what a yes to it does, said to the person in the research language (D15b)
+      const on = takeBack ? `${said} ${phrase(tree.lang, "wait.takeback", { ids: takeBack.join(", ") })}` : said;
       let awaits: Task["awaits"];
       let awaitsCheck: Task["awaitsCheck"];
       let b: RecordSet | undefined;
       let registeredAsked: number[] = [];
       if (opts.again && opts.images === undefined) throw new UsageError("--again goes with --images: the images registered already whose sharper copy is waited for", { hint: `strom task wait ${args[0]} --images B…:<n> --again --on "…"` });
       if (opts.check !== undefined && opts.images !== undefined) throw new UsageError("--check or --images, not both: the check first; the images by hand after the user's answer");
-      const wait = waitOptions(tree, normId(args[0]!, "task"), opts, { images: opts.images !== undefined, check: opts.check !== undefined });
+      const given = waitOptions(tree, normId(args[0]!, "task"), opts, { images: opts.images !== undefined, check: opts.check !== undefined });
+      const wait = takeBack ? { kind: "other" as const, ...given, takeBack } : given;
       if (opts.check !== undefined) awaitsCheck = { url: checkUrl(ctx, tree, normId(args[0]!, "task"), String(opts.check)), ask: on };
       if (opts.images !== undefined) {
         // --images again, or a comma before another ID ("B0001:50-52,B0002:3"): the same book's images joined, as a comma

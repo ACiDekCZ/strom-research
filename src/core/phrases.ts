@@ -23,6 +23,7 @@ export const PHRASES = {
   "wait.get.whole.zip.login": " as one ZIP file, after logging in to the archive",
   "wait.get.whole.login": ", after logging in to the archive",
   "wait.get.images": "Save image by image (a book at once cannot be downloaded from this archive now): the images {images} of {book}, each under its own number, into the folder {folder} of the inbox.",
+  "wait.takeback": "Taking back {ids} in this task only with a yes in the answer (any other answer: it stays as it is).",
   "import.source": "Family tree {what}",
   "import.trace.question": "Join of the family off the tree to {who} (hypothesis {id} of the file)",
   "import.trace.yes": "the family belongs to the tree there",

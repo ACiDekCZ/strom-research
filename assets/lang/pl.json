@@ -11,6 +11,7 @@
   "wait.get.whole.zip.login": " jako jeden plik ZIP, po zalogowaniu w archiwum",
   "wait.get.whole.login": ", po zalogowaniu w archiwum",
   "wait.get.images": "Zapisywać skan po skanie (księgi naraz nie da się teraz pobrać z tego archiwum): skany {images} z {book}, każdy pod swoim numerem, do folderu {folder} w skrzynce.",
+  "wait.takeback": "Wycofanie {ids} w tym zadaniu tylko z odpowiedzią „tak” (każda inna odpowiedź: zostaje bez zmian).",
   "import.source": "Drzewo genealogiczne {what}",
   "import.trace.question": "Połączenie rodziny spoza drzewa z {who} (hipoteza {id} pliku)",
   "import.trace.yes": "rodzina należy tam do drzewa",

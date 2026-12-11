@@ -11,6 +11,7 @@
   "wait.get.whole.zip.login": " als eine ZIP-Datei, nach der Anmeldung im Archiv",
   "wait.get.whole.login": ", nach der Anmeldung im Archiv",
   "wait.get.images": "Bild für Bild speichern (ein Buch auf einmal lässt sich aus diesem Archiv jetzt nicht herunterladen): die Bilder {images} von {book}, jedes unter seiner Nummer, in den Ordner {folder} des Eingangs.",
+  "wait.takeback": "Zurückziehen von {ids} in dieser Aufgabe nur mit „ja“ in der Antwort (jede andere Antwort: es bleibt, wie es ist).",
   "import.source": "Stammbaum {what}",
   "import.trace.question": "Verbindung der Familie außerhalb des Stammbaums zu {who} (Hypothese {id} der Datei)",
   "import.trace.yes": "die Familie gehört dort in den Stammbaum",

@@ -1,0 +1,15 @@
+{
+  "about": "Words of a person's answer to a question strom asked for them (strom task wait --take-back: may this record be taken back in this task?). An answer confirms when it holds a word of yes and none of no — compared folded (no accents, lower case) by whole words; anything else (no word of either, both) confirms nothing and the record stays. By language: cs, en, de, pl; a word of another language is added under its code.",
+  "yes": {
+    "cs": ["ano", "jo", "jj", "potvrzuji", "potvrzuju", "potvrzeno", "souhlasím", "souhlas", "odvolej", "odvolejte", "odvolat", "odvolávej", "smaž", "smazat", "ok", "dobře", "můžeš"],
+    "en": ["yes", "yeah", "yep", "confirm", "confirmed", "confirming", "agree", "agreed", "ok", "okay", "retract", "remove", "approved", "approve"],
+    "de": ["ja", "bestätige", "bestätigt", "einverstanden", "zurückziehen", "entfernen", "ok", "okay", "genehmigt"],
+    "pl": ["tak", "potwierdzam", "potwierdzone", "zgoda", "zgadzam", "wycofaj", "usuń", "ok", "dobrze"]
+  },
+  "no": {
+    "cs": ["ne", "nikoli", "nesouhlasím", "nepotvrzuji", "nepotvrzuju", "neodvolávej", "neodvolávejte", "neodvolávat", "neodvolej", "nemaž", "nemazat", "nech", "nechat", "nechte", "ponech", "ponechat", "ponechte", "počkej", "počkat", "zatím"],
+    "en": ["no", "nope", "not", "don", "dont", "never", "keep", "leave", "wait"],
+    "de": ["nein", "nicht", "kein", "keine", "niemals", "behalten", "lassen", "warten"],
+    "pl": ["nie", "zostaw", "pozostaw", "zostawić", "czekaj", "nigdy"]
+  }
+}

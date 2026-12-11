@@ -11,6 +11,7 @@
   "wait.get.whole.zip.login": " jako jeden soubor ZIP, po přihlášení do archivu",
   "wait.get.whole.login": ", po přihlášení do archivu",
   "wait.get.images": "Ukládat po snímcích (knihu najednou teď z tohoto archivu stáhnout nejde): snímky {images} knihy {book}, každý pod svým číslem, do složky {folder} ve schránce.",
+  "wait.takeback": "Odvolání {ids} v tomto úkolu jen s odpovědí „ano“ (jiná odpověď: zůstává, jak je).",
   "import.source": "Rodokmen {what}",
   "import.trace.question": "Napojení rodiny mimo strom na {who} (hypotéza {id} souboru)",
   "import.trace.yes": "rodina tam do stromu patří",
