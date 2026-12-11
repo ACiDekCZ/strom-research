@@ -63,7 +63,7 @@ export function decideRefusal(tree: Tree, key: UIKey, code: string, values: Reco
 }
 
 /** "in the terminal", "in the Strom app", "on the device …" — an archive never says an agent. */
-function bySaid(tree: Tree, r: Conflict | Hypothesis): string {
+export function bySaid(tree: Tree, r: Conflict | Hypothesis): string {
   const who = decidedWho(r);
   if (who.by === "agent") return ui(tree.lang, actsAsArchive(tree) ? "ui.decide.by.research" : "ui.decide.by.agent");
   if (who.by === "device") return ui(tree.lang, "ui.decide.by.device", { name: who.device?.name ?? who.device?.id ?? "" });
