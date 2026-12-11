@@ -144,7 +144,12 @@ kterou strom vypsal.
 
 - **Hlídá kód:** údaje osob přidá agent jen s `--yes-data`, které smí dát jen po výslovném souhlasu člověka
   ([R13.5](#R13.5)).
+- **Hlídá kód:** `strom error` spuštěný agentem bez `--note` nic nevytvoří a řekne, co poznámka obsahuje (příkaz,
+  hlášku stromu, slova člověka).
 - **Jen metodika:** agent soubor nikdy neposílá, neotvírá ani nepřepisuje jeho obsah do rozhovoru.
-- **Platí od:** výzkum 1.30.0
+- **Jen metodika:** agent zprávu nabídne jen tehdy, když selhal sám strom (pád, nečekaná chyba, hláška, která říká
+  problém nahlásit), nebo když o ni člověk požádá – nikdy kvůli vlastnímu příkazu, který strom odmítl, ani kvůli
+  varování `strom doctor`.
+- **Platí od:** výzkum 1.30.0; poznámka a kdy zprávu nabídnout od výzkumu 1.43.0
 
-<!-- zdroj: research:6c6e7c3b src/commands/guide.ts:371-378 (A PROBLEM WITH STROM) · CHANGELOG.cs.md 1.30.0 -->
+<!-- zdroj: research:6c6e7c3b src/commands/guide.ts:371-378 (A PROBLEM WITH STROM) · CHANGELOG.cs.md 1.30.0 · research:5445e8e1 src/commands/error.ts (error.note.agent), src/agents/files.ts, src/brief/brief.ts -->

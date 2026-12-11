@@ -157,7 +157,12 @@ nennt er den Pfad zur Datei und die Adresse, die strom ausgegeben hat.
 
 - **Prüft der Code:** Daten von Personen fügt der Agent nur mit `--yes-data` hinzu, das er nur nach ausdrücklicher
   Zustimmung des Menschen angeben darf ([R13.5](#R13.5)).
+- **Prüft der Code:** `strom error`, von einem Agenten ohne `--note` gestartet, erstellt nichts und sagt, was die
+  Notiz enthält (den Befehl, die Meldung von strom, die Worte des Menschen).
 - **Nur Methodik:** der Agent schickt die Datei nie, öffnet sie nicht und überträgt ihren Inhalt nicht ins Gespräch.
-- **Gilt seit:** Forschung 1.30.0
+- **Nur Methodik:** der Agent bietet eine Meldung nur an, wenn strom selbst versagt hat (ein Absturz, ein unerwarteter
+  Fehler, eine Meldung, die sagt, es zu melden) oder der Mensch darum bittet – nie wegen eines eigenen Befehls, den
+  strom abgelehnt hat, und nie wegen einer Warnung von `strom doctor`.
+- **Gilt seit:** Forschung 1.30.0; die Notiz und wann eine Meldung angeboten wird seit Forschung 1.43.0
 
-<!-- zdroj: research:6c6e7c3b src/commands/guide.ts:371-378 (A PROBLEM WITH STROM) · CHANGELOG.cs.md 1.30.0 -->
+<!-- zdroj: research:6c6e7c3b src/commands/guide.ts:371-378 (A PROBLEM WITH STROM) · CHANGELOG.cs.md 1.30.0 · research:5445e8e1 src/commands/error.ts (error.note.agent), src/agents/files.ts, src/brief/brief.ts -->

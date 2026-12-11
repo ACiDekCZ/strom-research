@@ -148,7 +148,12 @@ który strom wypisał.
 
 - **Pilnuje kod:** dane osób agent dodaje tylko z `--yes-data`, które może podać tylko po wyraźnej zgodzie człowieka
   ([R13.5](#R13.5)).
+- **Pilnuje kod:** `strom error` uruchomione przez agenta bez `--note` niczego nie tworzy i mówi, co zawiera notatka
+  (polecenie, komunikat strom, słowa człowieka).
 - **Tylko metodyka:** agent nigdy nie wysyła pliku, nie otwiera go ani nie przepisuje jego zawartości do rozmowy.
-- **Obowiązuje od:** badanie 1.30.0
+- **Tylko metodyka:** agent proponuje zgłoszenie tylko wtedy, gdy zawiódł sam strom (awaria, nieoczekiwany błąd,
+  komunikat, który każe problem zgłosić), albo gdy człowiek o nie poprosi – nigdy z powodu własnego polecenia, które
+  strom odrzucił, ani z powodu ostrzeżenia `strom doctor`.
+- **Obowiązuje od:** badanie 1.30.0; notatka i kiedy proponować zgłoszenie od badania 1.43.0
 
-<!-- zdroj: research:6c6e7c3b src/commands/guide.ts:371-378 (A PROBLEM WITH STROM) · CHANGELOG.cs.md 1.30.0 -->
+<!-- zdroj: research:6c6e7c3b src/commands/guide.ts:371-378 (A PROBLEM WITH STROM) · CHANGELOG.cs.md 1.30.0 · research:5445e8e1 src/commands/error.ts (error.note.agent), src/agents/files.ts, src/brief/brief.ts -->

@@ -151,7 +151,12 @@ Then it tells the path of the file and the address strom printed.
 
 - **Enforced by the code:** the agent adds people's data only with `--yes-data`, which it may give only after the
   person's explicit consent ([R13.5](#R13.5)).
+- **Enforced by the code:** `strom error` run by an agent without `--note` makes nothing and says what the note holds
+  (the command, strom's message, the person's words).
 - **Method only:** the agent never sends or opens the file and never copies its content into the conversation.
-- **Since:** research 1.30.0
+- **Method only:** the agent offers a report only when strom itself failed (a crash, an unexpected error, a message
+  that says to report it) or the person asks for one — never for its own command strom refused or for a warning of
+  `strom doctor`.
+- **Since:** research 1.30.0; the note and when to offer it since research 1.43.0
 
-<!-- zdroj: research:6c6e7c3b src/commands/guide.ts:371-378 (A PROBLEM WITH STROM) · CHANGELOG.cs.md 1.30.0 -->
+<!-- zdroj: research:6c6e7c3b src/commands/guide.ts:371-378 (A PROBLEM WITH STROM) · CHANGELOG.cs.md 1.30.0 · research:5445e8e1 src/commands/error.ts (error.note.agent), src/agents/files.ts, src/brief/brief.ts -->
