@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { configDir } from "../../src/core/paths.ts";
 import { World, hasGit, until } from "../helpers.ts";
 import { encodeImage } from "../../src/image/index.ts";
 import { isTextFile, keptProposals, loadSort, parseSortReport, sortForApp, textOfFile, unproposedOf, SORT_TEXT_FILE_MAX } from "../../src/core/sort.ts";
@@ -211,6 +212,8 @@ test("a sort of eleven files: the texts read as text, filesDone while at work, a
   const copy = fs.readFileSync(mdLine![1]!, "utf8");
   assert.equal(copy, note.normalize("NFC"), "the copy its reader reads: the text in NFC");
   assert.match(fs.readFileSync(path.join(path.dirname(mdLine![1]!), `${txt}.txt`), "utf8"), /\[strom: only the first 20000 characters of this file are given here\]\n$/u);
-  // the readers' own folders cleared as they ended: the desk alone stays
-  assert.deepEqual(fs.readdirSync(path.join(w.home, "shared", "cache", "readers")), ["desk"]);
+  // the readers' own folders cleared as they ended: the desk alone stays, in strom's own folder — never in the shared
+  // one an agent's sandbox writes (1212)
+  assert.deepEqual(fs.readdirSync(path.join(configDir(w.env), "readers")), ["desk"]);
+  assert.ok(!fs.existsSync(path.join(w.home, "shared", "cache", "readers", "desk")));
 });

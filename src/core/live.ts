@@ -1262,7 +1262,7 @@ import { foldText } from "./text.ts";
 import { knownNewerVersion, updateChannel } from "./update.ts";
 import { whatsNew } from "./whatsnew.ts";
 import type { SyncInput } from "./sync.ts";
-import { gitProgram, runGit } from "./git.ts";
+import { gitEnv, gitProgram, runGit } from "./git.ts";
 import { onRecentWorkedOut, RECENT_HOURS, recentChanges, recentKept, recentNow, recentTakeOver, type Recent } from "./recent.ts";
 import { findsForApp, treeFinds } from "./phone-finds.ts";
 import { diaryAsked } from "./diary.ts";
@@ -2349,13 +2349,13 @@ function writeLive(root: string, info: LiveInfo): void {
 }
 
 function head(root: string): string {
-  const r = spawnSync(gitProgram() ?? "git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8", windowsHide: true });
+  const r = spawnSync(gitProgram() ?? "git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8", env: gitEnv(), windowsHide: true });
   return r.status === 0 ? r.stdout.trim() : "";
 }
 
 /** The last commit and when it was made (the app: "changed 5 min ago"). */
 function tip(root: string): { head: string; at?: string } {
-  const r = spawnSync(gitProgram() ?? "git", ["log", "-1", "--format=%H%x1f%cI"], { cwd: root, encoding: "utf8", windowsHide: true });
+  const r = spawnSync(gitProgram() ?? "git", ["log", "-1", "--format=%H%x1f%cI"], { cwd: root, encoding: "utf8", env: gitEnv(), windowsHide: true });
   const [head = "", at = ""] = r.status === 0 ? r.stdout.trim().split("\x1f") : [];
   return { head, ...(at ? { at } : {}) };
 }
@@ -2367,7 +2367,7 @@ function saved(subject: string, body: string): string[] {
 }
 
 function subjects(root: string, from: string, to: string): string[] {
-  const r = spawnSync(gitProgram() ?? "git", ["log", "--format=%x1e%s%x1f%b", from ? `${from}..${to}` : "-1", to], { cwd: root, encoding: "utf8", windowsHide: true });
+  const r = spawnSync(gitProgram() ?? "git", ["log", "--format=%x1e%s%x1f%b", from ? `${from}..${to}` : "-1", to], { cwd: root, encoding: "utf8", env: gitEnv(), windowsHide: true });
   if (r.status !== 0) return [];
   const commits = r.stdout.split("\x1e").slice(1).reverse();
   return commits.flatMap((c) => {

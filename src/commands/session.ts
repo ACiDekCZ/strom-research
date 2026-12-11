@@ -1920,7 +1920,7 @@ register(
         const runLog = path.join(root, ".strom", "runs", `${session.id}.log`);
         // an agent in a sandbox that lets no agent start (Codex's below full): its readers started by this strom, outside
         // it (core/relay.ts) — taken away with the session
-        const relay = readerRelay(sandboxOfRun(runnerId, permissions), root, session.id, env, runLog);
+        const relay = readerRelay(sandboxOfRun(runnerId, permissions), root, session.id, env, ctx.settings.shared()?.value, runLog);
         let result = await runner.run({
           cwd: root,
           prompt,

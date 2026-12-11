@@ -83,14 +83,29 @@ export const GROK_CLEAN: Readonly<Record<string, string>> = {
 };
 
 /**
+ * A reader's Grok, whatever the add-ons: no hook and no MCP server of the other agents' configs it takes in (Claude
+ * Code's, Cursor's, Codex's) — a reader starts outside every sandbox and the folder it works in is no project of
+ * anyone's (1212, N3). Its folder is not trusted (grokTrust); Grok 1.0.62 still names a .grok/config.toml there in
+ * `grok inspect`: the folder is strom's own and emptied before each reader (commands/readers.ts readerDesk).
+ */
+export const GROK_READER: Readonly<Record<string, string>> = {
+  GROK_CLAUDE_MCPS_ENABLED: "0",
+  GROK_CURSOR_MCPS_ENABLED: "0",
+  GROK_CODEX_MCPS_ENABLED: "0",
+  GROK_CLAUDE_HOOKS_ENABLED: "0",
+  GROK_CURSOR_HOOKS_ENABLED: "0",
+  GROK_CODEX_HOOKS_ENABLED: "0",
+};
+
+/**
  * An isolated installation's Grok, in a conversation too: Claude Code's skills not taken in — strom's skill for Claude
  * Code there is another installation's (core/paths.ts). (Its skill in ~/.grok/skills has no switch: GROK_CLEAN.)
  */
 export const GROK_ISOLATED: Readonly<Record<string, string>> = { GROK_CLAUDE_SKILLS_ENABLED: "0" };
 
-/** What strom sets in Grok's environment: its folder trust (grokTrust), an isolated installation's, a clean run's. */
+/** What strom sets in Grok's environment: its folder trust (grokTrust), an isolated installation's, a clean run's, a reader's. */
 export function grokOwnEnv(env: Env, o: { reader?: boolean | undefined; clean?: boolean | undefined } = {}): Record<string, string> {
-  return { ...grokTrust(env, o.reader).env, ...(isolated(env) ? GROK_ISOLATED : {}), ...(o.clean ? GROK_CLEAN : {}) };
+  return { ...grokTrust(env, o.reader).env, ...(isolated(env) ? GROK_ISOLATED : {}), ...(o.clean ? GROK_CLEAN : {}), ...(o.reader ? GROK_READER : {}) };
 }
 
 /**

@@ -39,7 +39,7 @@ import { fireHooks, HOOK_INTERFACE } from "../core/hooks.ts";
 import { prependPath } from "../runners/runner.ts";
 import { shimDir } from "../commands/session.ts";
 import { isAgent } from "../core/which.ts";
-import { relayCall, relayedCommand } from "../core/relay.ts";
+import { RELAYED_ENV, relayCall, relayedCommand } from "../core/relay.ts";
 import { noteCall } from "../core/sandbox.ts";
 import { sayGitWaiting } from "../core/gitwait.ts";
 import { ERROR_CODE, refuseInHelp, UNCLEAR_ERRORS } from "../core/helpmode.ts";
@@ -373,7 +373,9 @@ async function mainOf(argv: string[], io: IO, env: Env, cwd: string): Promise<nu
     }
     // What is saved into a research, the user's hooks are told of (in the background).
     Tree.onCommit = (tree, ops, commit) => {
-      if (!ctx.settings.config.hooks?.length || env.STROM_HOOK) return;
+      // (never by a strom a readers' relay started outside an agent's sandbox: a hook's code is in the shared folder,
+      // which that sandbox writes — core/relay.ts)
+      if (!ctx.settings.config.hooks?.length || env.STROM_HOOK || env[RELAYED_ENV]) return;
       // this strom on the hook's PATH: it reads more of what was saved (strom person card P0012)
       fireHooks(ctx.settings.shared()?.value, ctx.settings.config.hooks, prependPath(env, shimDir(tree)), {
         interface: HOOK_INTERFACE,

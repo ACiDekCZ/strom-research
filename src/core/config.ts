@@ -605,6 +605,7 @@ export function checkValue(def: SettingDef, raw: string, resolvePath: (p: string
     }
     case "model":
       if (!v) throw new UsageError("the model name is empty");
+      if (v.startsWith("-")) throw optionLikeModel(def.key, raw);
       if (def.key === "model.effort" && !ALL_EFFORTS.includes(v.toLowerCase())) throw new UsageError(`invalid ${def.key} "${raw}"`, { hint: `${RECOMMENDED_EFFORT} (recommended), ${ALL_EFFORTS.filter((e) => e !== RECOMMENDED_EFFORT).join(", ")}` });
       return def.key === "model.effort" ? v.toLowerCase() : v;
     case "choice": {
@@ -697,6 +698,13 @@ export function checkValue(def: SettingDef, raw: string, resolvePath: (p: string
       return def.key === "brief.budget" || def.key === "web.perHost" ? Math.max(1, Math.round(n)) : n;
     }
   }
+}
+
+/** A model that would be an option of the agent's command line (begins with "-"): refused, with how to clear it. */
+function optionLikeModel(key: string, value: string, inTree?: boolean): UsageError {
+  return new UsageError(`${key} "${value}" begins with "-": it would be an option of the agent's command line, never a model`, {
+    hint: `strom config unset ${key}${inTree ? " --for-tree" : ""} (or strom config set ${key} <model>)`,
+  });
 }
 
 /** Where a setting is stored in the user config or in strom.json. */
@@ -857,6 +865,9 @@ export class Settings {
     const out: Partial<Record<Tier, string>> = { ...(PROFILES[agent]?.models ?? {}) };
     for (const t of TIERS) {
       const r = this.resolve(`model.${t}`, tree, agent);
+      // goes on to the agent's command line (a session's, a reader's outside every sandbox): never as an option of it,
+      // wherever it was written (the research's strom.json is written by an agent's sandbox too: 1212)
+      if (r && String(r.value).trimStart().startsWith("-")) throw optionLikeModel(`model.${t}`, String(r.value), r.source === "tree");
       if (r) out[t] = String(r.value);
     }
     // Handwriting never with a weaker model than the research's: an agent with no reader of its own (all but Claude

@@ -303,6 +303,9 @@ export function parseReport(text: string): Finding[] {
  */
 export function readerSettings(views: string[], report: string, toPermission: (p: string) => string): Record<string, unknown> {
   return {
+    // no hook runs in a reader, whoever put one where (the user's own included: a reader needs none) — a reader starts
+    // outside every sandbox, a hook in a folder an agent wrote would run there (1212, N3)
+    disableAllHooks: true,
     permissions: {
       allow: [...views.map((v) => `Read(${toPermission(v)})`), `Read(${toPermission(report)})`, `Write(${toPermission(report)})`, `Edit(${toPermission(report)})`],
       deny: ["Bash", "WebFetch", "WebSearch"],

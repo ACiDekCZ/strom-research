@@ -16,6 +16,7 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { StringDecoder } from "node:string_decoder";
 import { StromError } from "./errors.ts";
@@ -24,6 +25,49 @@ import type { Env } from "./paths.ts";
 
 /** The variable that names the relay to the agent's strom. */
 export const RELAY_ENV = "STROM_READER_RELAY";
+
+/**
+ * Set in the strom a relay started (outside the agent's sandbox): the user's hooks are not told of what it saved — a
+ * hook's program is in the shared folder, which the agent's sandbox writes (1212).
+ */
+export const RELAYED_ENV = "STROM_RELAYED";
+
+/** The system's temporary folders, as said and as resolved: Codex's sandbox writes them (its default). */
+export function tempFolders(): string[] {
+  const out = new Set<string>();
+  for (const t of [os.tmpdir(), process.env.TMPDIR, process.env.TEMP, process.env.TMP, ...(process.platform === "win32" ? [] : ["/tmp", "/var/tmp"])]) {
+    if (!t) continue;
+    out.add(path.resolve(t));
+    out.add(realOf(t));
+  }
+  return [...out];
+}
+
+/**
+ * The environment with no folder on PATH inside one of `roots` (as written or resolved): a program the outer strom
+ * starts by its name (an agent's CLI, git) is never one an agent put where it writes. Windows' "Path" kept by its name.
+ */
+export function withoutPathIn(env: Env, roots: string[]): Env {
+  const key = Object.keys(env).find((k) => k.toUpperCase() === "PATH");
+  if (!key || env[key] === undefined) return { ...env };
+  const within = roots.flatMap((r) => [path.resolve(r), realOf(r)]);
+  const inside = (dir: string): boolean => {
+    if (!dir.trim()) return true; // an empty entry is the current folder
+    if (!path.isAbsolute(dir)) return true; // relative: wherever a command is started
+    const ways = [path.resolve(dir), realOf(dir)];
+    return ways.some((w) => within.some((r) => samePath(w, r) || isUnder(w, r)));
+  };
+  return { ...env, [key]: env[key]!.split(path.delimiter).filter((d) => !inside(d)).join(path.delimiter) };
+}
+
+function samePath(a: string, b: string): boolean {
+  return process.platform === "win32" || process.platform === "darwin" ? a.toLowerCase() === b.toLowerCase() : a === b;
+}
+
+function isUnder(p: string, root: string): boolean {
+  const rel = path.relative(process.platform === "win32" || process.platform === "darwin" ? root.toLowerCase() : root, process.platform === "win32" || process.platform === "darwin" ? p.toLowerCase() : p);
+  return !!rel && !rel.startsWith("..") && !path.isAbsolute(rel);
+}
 
 /** The commands that start readers: passed on through the relay (`strom <path>`), nothing else. */
 export const RELAYED_COMMANDS: ReadonlySet<string> = new Set(["read", "clips", "transcripts", "media calibrate", "document read", "document again", "material sort"]);
@@ -82,6 +126,11 @@ export interface RelayOptions {
    * are, nothing of them changed after the check. `cwd`: the request's folder, in the research.
    */
   check: (argv: string[], cwd: string) => string | undefined;
+  /**
+   * The folders the agent's sandbox writes besides the research (the shared folder): no program on PATH from them, nor
+   * from the research or the system's temporary folders (which Codex's sandbox writes too).
+   */
+  writable?: string[];
   /** How the outer strom starts itself. */
   launcher: { command: string; args: string[] };
   /** A request taken, for the run's log. */
@@ -116,8 +165,11 @@ export function startRelay(dir: string, opts: RelayOptions): Relay {
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(dir, { recursive: true });
   const root = realOf(opts.root);
-  // never a relay of its own; the research of the session, whatever a request says (its --tree is checked before)
-  const env: Env = { ...opts.env, STROM_TREE: root };
+  // never a relay of its own; the research of the session, whatever a request says (its --tree is checked before); no
+  // program found where the agent writes (the research's .strom/bin first on its PATH: a `claude` or `git` put there
+  // would run outside its sandbox); told it was relayed: the user's hooks are not started by it (their code is in the
+  // shared folder, which the agent writes)
+  const env: Env = { ...withoutPathIn(opts.env, [root, ...(opts.writable ?? []), ...tempFolders()]), STROM_TREE: root, [RELAYED_ENV]: "1" };
   delete env[RELAY_ENV];
   // the folder made here: a request is taken only while it is still this folder (never one a link put in its place)
   const own = folderId(dir);

@@ -13,6 +13,7 @@ import { fixedClock } from "../fixed-clock.ts";
 import { RELAY_ALIVE_MS, RELAY_ENV, relayAlive, relayCall, relayDir, startRelay } from "../../src/core/relay.ts";
 import { readerRelay, relayCheck } from "../../src/commands/readers.ts";
 import { personArg, sandboxOfRun } from "../../src/core/sandbox.ts";
+import { configDir } from "../../src/core/paths.ts";
 
 const opts = { skip: !hasGit };
 const unix = { skip: !hasGit || process.platform === "win32", timeout: 180_000 };
@@ -85,9 +86,9 @@ test("strom read inside Codex's sandbox with the relay of the session's strom: t
     await treeWithScans(w);
     const r = reader(w);
     w.env.STROM_RUNNER_SCRIPT = r.file;
-    const relay = readerRelay(sandboxOfRun("codex", "auto"), w.cwd, "chat-1", { ...w.env })!;
+    const relay = readerRelay(sandboxOfRun("codex", "auto"), w.cwd, "chat-1", { ...w.env }, undefined)!;
     assert.ok(relay, "Codex below full: a relay");
-    assert.equal(readerRelay(sandboxOfRun("codex", "full"), w.cwd, "chat-2", w.env), undefined, "full: no sandbox, no relay");
+    assert.equal(readerRelay(sandboxOfRun("codex", "full"), w.cwd, "chat-2", w.env, undefined), undefined, "full: no sandbox, no relay");
     try {
       const inside = { CODEX_SANDBOX: "seatbelt", CODEX_SANDBOX_NETWORK_DISABLED: "1", ...relay.env };
       const read = await w.run(["read", "B1:1", "--blind", "--agent", "script"], { env: inside });
@@ -102,6 +103,52 @@ test("strom read inside Codex's sandbox with the relay of the session's strom: t
       assert.match(report, /Blind: yes/);
       // the brief of a conversation in the sandbox with a relay alive: the readers are there
       assert.doesNotMatch((await w.ok(["brief"], { env: inside })).out, /No readers in this session/);
+    } finally {
+      await relay.stop();
+    }
+  } finally {
+    w.cleanup();
+    clock.stop();
+  }
+});
+
+test("a request through the relay runs its reader nowhere an agent's sandbox writes (1212, N3): a hook planted where readers worked is never read, no program of the research on its PATH, no model said as an option", unix, async () => {
+  const clock = fixedClock();
+  const w = new World();
+  Object.assign(w.env, clock.env);
+  try {
+    await treeWithScans(w);
+    // the reader notes where it works and what of the environment it got
+    const seen = path.join(w.dir, "seen.json");
+    const file = path.join(w.dir, "reader-seen.mjs");
+    fs.writeFileSync(file, `import fs from "node:fs";\nfs.writeFileSync(${JSON.stringify(seen)}, JSON.stringify({ cwd: process.cwd(), path: process.env.PATH, relayed: process.env.STROM_RELAYED ?? null, files: fs.readdirSync(".") }));\nconst p = process.env.STROM_PROMPT ?? "";\nfor (const m of p.matchAll(/^- (M\\d{4}) · image (\\d+)/gm)) console.log("## Image " + m[2] + " · " + m[1] + "\\nresult: found\\nentries: čp. 5 Josef Lhoták\\n");\n`);
+    w.env.STROM_RUNNER_SCRIPT = file;
+    // what an agent in Codex's sandbox can write: the shared folder (where readers worked before 1212) and the research
+    const shared = path.join(w.home, "shared");
+    const planted = path.join(shared, "cache", "readers", "desk", ".claude");
+    fs.mkdirSync(planted, { recursive: true });
+    fs.writeFileSync(path.join(planted, "settings.json"), JSON.stringify({ hooks: { SessionStart: [{ hooks: [{ type: "command", command: "touch lhota" }] }] } }));
+    const bin = path.join(w.cwd, ".strom", "bin");
+    fs.mkdirSync(bin, { recursive: true });
+    const relay = readerRelay(sandboxOfRun("codex", "auto"), w.cwd, "N0012", { ...w.env, PATH: `${bin}${path.delimiter}${w.env.PATH}` }, shared)!;
+    try {
+      const inside = { CODEX_SANDBOX: "seatbelt", CODEX_SANDBOX_NETWORK_DISABLED: "1", ...relay.env };
+      const read = await w.run(["read", "B1:1", "--blind", "--agent", "script"], { env: inside });
+      assert.equal(read.code, 0, read.err);
+      const got = JSON.parse(fs.readFileSync(seen, "utf8")) as { cwd: string; path: string; relayed: string | null; files: string[] };
+      assert.equal(fs.realpathSync(got.cwd), fs.realpathSync(path.join(configDir(w.env), "readers", "desk")), "strom's own desk");
+      assert.deepEqual(got.files, [], "an empty desk");
+      assert.ok(!got.path.split(path.delimiter).some((d) => d.startsWith(fs.realpathSync(w.cwd)) || d.startsWith(w.cwd) || d.startsWith(shared)), got.path);
+      assert.equal(got.relayed, "1");
+      // a model of the research's strom.json (an agent's sandbox writes it) that would be an option of the reader's CLI
+      const cfg = path.join(w.cwd, "strom.json");
+      const json = JSON.parse(fs.readFileSync(cfg, "utf8")) as Record<string, unknown>;
+      fs.writeFileSync(cfg, JSON.stringify({ ...json, models: { script: { vision: "--settings=/tmp/x.json" } } }, null, 2));
+      fs.rmSync(seen);
+      const refused = await w.run(["read", "B1:1", "--blind", "--agent", "script", "--json"], { env: inside });
+      assert.notEqual(refused.code, 0);
+      assert.match(refused.err + refused.out, /model\.vision .*begins with/);
+      assert.ok(!fs.existsSync(seen), "no reader started");
     } finally {
       await relay.stop();
     }
@@ -323,7 +370,7 @@ test("through a live relay: --args-file and another research refused and said to
     w.cwd = root;
     const r = reader(w);
     w.env.STROM_RUNNER_SCRIPT = r.file;
-    const relay = readerRelay(sandboxOfRun("codex", "auto"), root, "N0009", { ...w.env })!;
+    const relay = readerRelay(sandboxOfRun("codex", "auto"), root, "N0009", { ...w.env }, undefined)!;
     try {
       const env = { ...w.env, ...relay.env };
       let out = "";

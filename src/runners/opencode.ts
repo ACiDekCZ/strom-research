@@ -21,6 +21,12 @@ export const OPENCODE_WEB = { page: ["webfetch"], search: ["websearch"] } as con
 
 /** OpenCode's agent of a reader, given for its run alone (OPENCODE_CONFIG_CONTENT): no tree's config is where it works. */
 export const OPENCODE_READER_AGENT = "strom-reader";
+/**
+ * A reader reads no project's config (opencode.json, .opencode/ — its plugins are code: checked with 2.0.15, a plugin
+ * of .opencode/plugin in the folder it worked in ran) — it starts outside every sandbox and the folder it works in is
+ * no project of anyone's (1212, N3); its own rules come with its run (OPENCODE_CONFIG_CONTENT).
+ */
+export const OPENCODE_READER_ENV = { OPENCODE_DISABLE_PROJECT_CONFIG: "1" } as const;
 /** A reader's message: its task comes on stdin, joined with it. */
 const READER_KICKOFF = "Your task is above: open the pages it names and write your report as it says.";
 
@@ -105,7 +111,7 @@ export const opencodeRunner: Runner = {
   run(opts: RunOptions): Promise<RunResult> {
     // a reader: its own agent and rules, given for this run (no tree's opencode.json where it works)
     const reader = opts.readerFiles;
-    const env = reader ? { ...opts.env, OPENCODE_CONFIG_CONTENT: JSON.stringify(opencodeReaderConfig(reader)) } : opts.env;
+    const env = reader ? { ...opts.env, ...OPENCODE_READER_ENV, OPENCODE_CONFIG_CONTENT: JSON.stringify(opencodeReaderConfig(reader)) } : opts.env;
     const args = reader ? opencodeReaderArgs(opts) : opencodeArgs({ ...opts, kickoff: "Your brief is above. Work only through `strom` in this folder, as it says." });
     const tokens = { input: 0, output: 0, cacheRead: 0 };
     let main: string | undefined;

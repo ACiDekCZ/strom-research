@@ -36,6 +36,7 @@ import { fileURLToPath } from "node:url";
 import { execFile } from "node:child_process";
 import { Worker } from "node:worker_threads";
 import type { Env } from "./paths.ts";
+import { gitEnv } from "./git.ts";
 
 /** The parts of /status that weigh, each with the fields of /status it carries (GET /status/<part>, feature status.parts). */
 export const STATUS_PARTS = {
@@ -272,7 +273,7 @@ export interface MadeTimes {
 /** The commit the research is at: asked of git without holding the bridge (another process). */
 function headAsync(root: string, git: string): Promise<string> {
   return new Promise((resolve) => {
-    execFile(git, ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8", windowsHide: true, timeout: 10_000 }, (err, out) => resolve(err ? "" : String(out).trim()));
+    execFile(git, ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8", env: gitEnv(), windowsHide: true, timeout: 10_000 }, (err, out) => resolve(err ? "" : String(out).trim()));
   });
 }
 

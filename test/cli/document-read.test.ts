@@ -428,7 +428,9 @@ test("strom document cancel: the reader stops, the reading is cancelled, what it
       id = f.replace(/\.json$/, "");
       return readers(dir).length === 1 && JSON.parse(fs.readFileSync(path.join(reads, f), "utf8")).state === "reading";
     }, { ms: 30_000 });
-    const during = (await w.ok(["document", "show", id, "--json"])).json;
+    // what the reader wrote so far: mirrored from its draft (in its own room, 1212) into the report as it goes
+    let during = (await w.ok(["document", "show", id, "--json"])).json;
+    await until("the reader's entry in its report", async () => (during = (await w.ok(["document", "show", id, "--json"])).json).entries.length === 1, { ms: 15_000 });
     assert.equal(during.state, "reading");
     assert.equal(during.entries.length, 1);
     const c = await w.ok(["document", "cancel", id, "--json"]);

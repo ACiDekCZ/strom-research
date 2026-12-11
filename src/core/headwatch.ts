@@ -7,7 +7,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { execFile } from "node:child_process";
-import { gitProgram } from "./git.ts";
+import { gitEnv, gitProgram } from "./git.ts";
 
 /** How long the commit is taken as the files say it without asking git (a change a stat cannot see: at most so late). */
 export const HEAD_CHECK_MS = 30_000;
@@ -114,7 +114,7 @@ export class HeadWatch {
     const at = this.clock();
     this.gits++;
     const asking = new Promise<Tip>((resolve) => {
-      execFile(this.git, ["log", "-1", "--format=%H%x1f%cI"], { cwd: this.root, encoding: "utf8", windowsHide: true, timeout: 10_000 }, (err, out) => {
+      execFile(this.git, ["log", "-1", "--format=%H%x1f%cI"], { cwd: this.root, encoding: "utf8", env: gitEnv(), windowsHide: true, timeout: 10_000 }, (err, out) => {
         const [head = "", when = ""] = err ? [] : String(out).trim().split("\x1f");
         resolve({ head, ...(when ? { at: when } : {}) });
       });

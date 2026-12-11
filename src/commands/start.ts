@@ -418,7 +418,7 @@ async function converse(ctx: Context, opts: Record<string, string | boolean | st
       delete env.STROM_HANDOVER;
       // Codex below full works in its sandbox, which lets no reader start: this strom starts them for it, outside it, while
       // the conversation lasts (core/relay.ts) — never for a help conversation, which reads only
-      relay = help ? undefined : readerRelay(sandboxOfRun(agent, level), tree.root, worker, env);
+      relay = help ? undefined : readerRelay(sandboxOfRun(agent, level), tree.root, worker, env, shared);
       const withRelay = relay ? { ...env, ...relay.env } : env;
       const started = Date.now();
       code = await waitFor(spawnAgent(profile.command, args, { cwd: tree.root, env: withRelay, stdio: "inherit" }));

@@ -148,9 +148,13 @@ export function claudeArgs(opts: Pick<RunOptions, "interactive" | "kickoff" | "n
   // named always: its value is optional, and a bare flag would take the next argument. A conversation only: with
   // --print Claude Code takes the flag and the session never shows in Remote Control (K069, Claude Code 2.1.337)
   if (opts.remote && opts.interactive) args.push("--remote-control", opts.name ?? "Strom");
+  // A reader reads the user's settings alone (their model, effort, login): never a project's or a folder's — it starts
+  // outside every sandbox, and the folder it works in is no project of anyone's (1212, N3: a hook in .claude/ of the
+  // folder readers worked in, run outside Codex's sandbox). Its own settings (--settings) turn every hook off.
+  if (opts.reader && !opts.interactive) args.push("--setting-sources", "user");
   // working alone without the user's add-ons: no MCP servers of theirs (the browser's, --chrome, stays), the tools strom
-  // uses — and so no skills either (no Skill tool). Never --setting-sources, --bare or --safe-mode: they drop the user's
-  // model, effort and login, or the tree's own instructions.
+  // uses — and so no skills either (no Skill tool). Never --setting-sources (but a reader's, above), --bare or
+  // --safe-mode for a session: they drop the user's model, effort and login, or the tree's own instructions.
   if (opts.clean && !opts.interactive) args.push("--strict-mcp-config", "--tools", cleanTools(opts.reader).join(","));
   // nobody watches: nothing that waits for a person (a reader has neither tool)
   if (!opts.interactive && !opts.reader) args.push("--disallowedTools", RUN_DISALLOWED.join(","));

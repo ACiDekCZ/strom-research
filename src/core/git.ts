@@ -30,6 +30,132 @@ const GIT_ENV = {
   LC_ALL: "C",
 };
 
+/**
+ * What git runs of a research's own settings, never, for any strom (1212): a research's .git is written by an agent's
+ * sandbox (Codex's below full: every change strom makes is a commit), while strom runs git outside it — the strom that
+ * started the agent, its readers' relay, the bridge, the person's own strom later. So a hook of .git/hooks (or the
+ * folder core.hooksPath names), a core.fsmonitor program, a signing program are never started: set on git's command
+ * line (GIT_CONFIG_COUNT, git 2.31 or newer), which a repository's own config never overrides. strom commits with
+ * git's plumbing and needs none of them. What else of a repository's config would run a program is refused before git
+ * starts (unsafeGitSettings).
+ */
+export const GIT_SAFE: ReadonlyArray<readonly [string, string]> = [
+  ["core.hooksPath", "/dev/null"],
+  ["core.fsmonitor", "false"],
+  ["commit.gpgSign", "false"],
+  ["tag.gpgSign", "false"],
+  ["log.showSignature", "false"],
+];
+
+/** The environment strom runs git with: its own (GIT_ENV) and GIT_SAFE after whatever the environment set on git's command line. */
+export function gitEnv(base: Env = process.env): Record<string, string | undefined> {
+  const before = Number(base.GIT_CONFIG_COUNT);
+  const n = Number.isInteger(before) && before > 0 ? before : 0;
+  const out: Record<string, string | undefined> = { ...base, ...GIT_ENV };
+  GIT_SAFE.forEach(([key, value], i) => {
+    out[`GIT_CONFIG_KEY_${n + i}`] = key;
+    out[`GIT_CONFIG_VALUE_${n + i}`] = value;
+  });
+  out.GIT_CONFIG_COUNT = String(n + GIT_SAFE.length);
+  return out;
+}
+
+/**
+ * The keys of a repository's config that make git run a program or read another file, which GIT_SAFE cannot set aside
+ * (a driver is named by the research's own .gitattributes): an include, a filter, a diff or merge driver, an external
+ * diff, a hook of git's config, another worktree. Names as `git config --name-only` gives them (lower case but a
+ * subsection).
+ */
+const UNSAFE_GIT_KEYS: readonly RegExp[] = [/^include\./u, /^includeif\./u, /^filter\..+\.(?:clean|smudge|process)$/u, /^diff\..+\.(?:textconv|command)$/u, /^diff\.external$/u, /^merge\..+\.driver$/u, /^hook\./u, /^core\.worktree$/u];
+/** Words one of those keys holds: a config with none of them is read no further (most are git init's few lines). */
+const UNSAFE_GIT_WORDS = ["include", "filter", "diff", "merge", "hook", "worktree"];
+
+const gitDirs = new Map<string, string | undefined>();
+const settingsSeen = new Map<string, { stamp: string; key: string | undefined }>();
+
+/** The git folder of the repository `cwd` is in (a .git folder, or the one a .git file names), if any. */
+function gitDirOf(cwd: string): string | undefined {
+  const start = path.resolve(cwd);
+  if (gitDirs.has(start)) return gitDirs.get(start);
+  let found: string | undefined;
+  for (let dir = start; ; dir = path.dirname(dir)) {
+    const dot = path.join(dir, ".git");
+    try {
+      const st = fs.statSync(dot);
+      if (st.isDirectory()) found = dot;
+      else if (st.isFile()) {
+        const m = /^gitdir:\s*(.+?)\s*$/mu.exec(fs.readFileSync(dot, "utf8"));
+        if (m) found = path.resolve(dir, m[1]!);
+      }
+    } catch {
+      // none here
+    }
+    if (found || path.dirname(dir) === dir) break;
+  }
+  if (found) gitDirs.set(start, found); // none is looked for again: git init makes one
+  return found;
+}
+
+/** The config files git reads of a repository: its git folder's and, for a linked worktree, the common one's. */
+function gitConfigFiles(gitDir: string): string[] {
+  const dirs = [gitDir];
+  try {
+    dirs.push(path.resolve(gitDir, fs.readFileSync(path.join(gitDir, "commondir"), "utf8").trim()));
+  } catch {
+    // not a linked worktree
+  }
+  return [...new Set(dirs.flatMap((d) => [path.join(d, "config"), path.join(d, "config.worktree")]))];
+}
+
+/**
+ * A key of the repository `cwd` is in that would make git run a program (UNSAFE_GIT_KEYS), and its file — or undefined.
+ * Each file read again only when it changed.
+ */
+export function unsafeGitSettings(cwd: string): { key: string; file: string } | undefined {
+  const gitDir = gitDirOf(cwd);
+  if (!gitDir) return undefined;
+  for (const file of gitConfigFiles(gitDir)) {
+    let st: fs.Stats;
+    try {
+      st = fs.statSync(file);
+    } catch {
+      continue;
+    }
+    const stamp = `${st.mtimeMs}:${st.size}:${st.ino}`;
+    let seen = settingsSeen.get(file);
+    if (!seen || seen.stamp !== stamp) {
+      let key: string | undefined;
+      let text = "";
+      try {
+        text = fs.readFileSync(file, "utf8").toLowerCase();
+      } catch {
+        text = "";
+      }
+      if (UNSAFE_GIT_WORDS.some((w) => text.includes(w))) {
+        // git's own reading of the file (never its includes: --file reads none), never a parser of strom's own
+        const r = spawnSync(gitProgram() ?? "git", ["config", "--file", file, "--name-only", "--list"], { encoding: "utf8", env: gitEnv(), windowsHide: true, timeout: GIT_READ_TIMEOUT_MS });
+        const names = r.status === 0 ? r.stdout.split(/\r?\n/u).filter(Boolean) : [];
+        key = r.status === 0 ? names.find((n) => UNSAFE_GIT_KEYS.some((re) => re.test(n.toLowerCase()))) : "(the file git could not read)";
+      }
+      seen = { stamp, key };
+      settingsSeen.set(file, seen);
+    }
+    if (seen.key) return { key: seen.key, file };
+  }
+  return undefined;
+}
+
+/** Refused before git starts in a repository whose own config would make it run a program (unsafeGitSettings). */
+export function refuseUnsafeGit(cwd: string): void {
+  const bad = unsafeGitSettings(cwd);
+  if (!bad) return;
+  throw new StromError(`the research's git settings (${bad.file}) have ${bad.key}, which makes git run a program or read another file — strom runs no git over them (a research's .git may be written by an agent's sandbox)`, {
+    code: "git.unsafe-settings",
+    hint: `unless it was set there on purpose, remove it: git config --file "${bad.file}" --unset-all ${bad.key}`,
+    details: { file: bad.file, key: bad.key },
+  });
+}
+
 const PROFILE = process.env.STROM_PROFILE === "1";
 
 /** How long a git that reads what strom gives it (commit-tree, cat-file --batch) may take: it never holds the tree's lock for good. */
@@ -146,6 +272,7 @@ export function gitSlowError(cmd: string, cwd: string, ms: number): StromError {
 export function runGit(cwd: string, args: string[], input?: string, extraEnv: Record<string, string> = {}): GitResult {
   const t0 = PROFILE ? performance.now() : 0;
   noteSpawn();
+  refuseUnsafeGit(cwd);
   const limit = gitLimit(args, input);
   // a step of its own while measured: what /status waited for (core/livestatus.ts)
   const r = timed(`git ${args[0] ?? ""}`, () => withStdin(input, (stdin) =>
@@ -154,7 +281,7 @@ export function runGit(cwd: string, args: string[], input?: string, extraEnv: Re
         cwd,
         stdio: [stdin, "pipe", "pipe"],
         encoding: "utf8",
-        env: { ...process.env, ...GIT_ENV, ...extraEnv },
+        env: { ...gitEnv(), ...extraEnv },
         maxBuffer: 256 * 1024 * 1024,
         windowsHide: true,
         ...(limit ? { timeout: limit.ms, killSignal: "SIGKILL" as const } : {}),
@@ -192,10 +319,12 @@ function gitInterrupted(args: string[], r: GitResult): StromError | undefined {
  */
 export function runGitLater(cwd: string, args: string[], timeoutMs = 60_000): Promise<GitResult> {
   return new Promise((resolve) => {
+    const bad = unsafeGitSettings(cwd);
+    if (bad) return resolve({ status: 1, stdout: "", stderr: `the research's git settings (${bad.file}) have ${bad.key}: strom runs no git over them` });
     execFile(
       gitProgram() ?? "git",
       args,
-      { cwd, encoding: "utf8", env: { ...process.env, ...GIT_ENV }, maxBuffer: 64 * 1024 * 1024, timeout: timeoutMs, killSignal: "SIGKILL", windowsHide: true },
+      { cwd, encoding: "utf8", env: gitEnv(), maxBuffer: 64 * 1024 * 1024, timeout: timeoutMs, killSignal: "SIGKILL", windowsHide: true },
       (err, stdout, stderr) => resolve({ status: err ? (typeof err.code === "number" ? err.code : 1) : 0, stdout: stdout ?? "", stderr: stderr || (err ? err.message : "") }),
     );
   });
@@ -577,11 +706,12 @@ export function showFiles(dir: string, rev: string, files: string[]): Map<string
   const out = new Map<string, string | undefined>();
   if (files.length === 0) return out;
   const args = ["cat-file", "--batch"];
+  refuseUnsafeGit(dir);
   const r = withStdin(files.map((f) => `${rev}:${f.replace(/\\/g, "/")}`).join("\n") + "\n", (stdin) =>
     spawnSync(gitProgram() ?? "git", args, {
       cwd: dir,
       stdio: [stdin, "pipe", "pipe"],
-      env: { ...process.env, ...GIT_ENV },
+      env: gitEnv(),
       maxBuffer: 1024 * 1024 * 1024,
       windowsHide: true,
       timeout: GIT_INPUT_TIMEOUT_MS,

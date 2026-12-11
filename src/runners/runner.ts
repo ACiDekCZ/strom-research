@@ -409,7 +409,30 @@ export function recoverDelays(env: Env): number[] {
 
 export function appendLog(file: string, chunk: string): void {
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.appendFileSync(file, chunk);
+  // never through a link at its name: the log is in the research, which an agent's sandbox writes, and the strom
+  // writing it may run outside that sandbox (a reader's, by the relay: 1212) — a link there is taken away first
+  const c = fs.constants;
+  const nofollow = c.O_NOFOLLOW ?? 0;
+  if (!nofollow) {
+    try {
+      if (fs.lstatSync(file).isSymbolicLink()) fs.rmSync(file, { force: true });
+    } catch {
+      // none yet
+    }
+  }
+  let fd: number;
+  try {
+    fd = fs.openSync(file, c.O_WRONLY | c.O_APPEND | c.O_CREAT | nofollow, 0o644);
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== "ELOOP") throw e;
+    fs.rmSync(file, { force: true });
+    fd = fs.openSync(file, c.O_WRONLY | c.O_APPEND | c.O_CREAT | c.O_EXCL | nofollow, 0o644);
+  }
+  try {
+    fs.writeSync(fd, chunk);
+  } finally {
+    fs.closeSync(fd);
+  }
 }
 
 /**
