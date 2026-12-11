@@ -698,8 +698,8 @@ test("the Strom app's two copies against a stable and a beta strom (the beta a s
         // diary.search: test/cli/diary-data.test.ts, diary.houses with them, spec 145 T11: test/cli/diary-houses.test.ts; ask, Strom's
         // help, likewise, spec 099: test/cli/ask.test.ts; agent.login likewise: test/cli/claude-login.test.ts; history.plan,
         // history.place.direct, experiments.historyMode and experiments.historyPlaces.on likewise, spec 171:
-        // test/cli/history-plan.test.ts)
-        const gated = new Set(["agent.login", "origin.ids", "citations.main", "citations.remove", "material.sort", "material.decided", "name-status", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sort.confirm", "sort.confirm.app", "run.confirm", "finds", "finds.person", "house.import", "house.request", "house.chat", "house.story", "health.ai", "audit.decide", "diary", "diary.range", "diary.search", "diary.houses", "ask", "history.plan", "history.place.direct", "experiments.historyMode", "experiments.historyPlaces.on"]);
+        // test/cli/history-plan.test.ts; run.choose and settings.agent likewise, spec 181: test/cli/run-choose.test.ts)
+        const gated = new Set(["agent.login", "run.choose", "settings.agent", "origin.ids", "citations.main", "citations.remove", "material.sort", "material.decided", "name-status", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sort.confirm", "sort.confirm.app", "run.confirm", "finds", "finds.person", "house.import", "house.request", "house.chat", "house.story", "health.ai", "audit.decide", "diary", "diary.range", "diary.search", "diary.houses", "ask", "history.plan", "history.place.direct", "experiments.historyMode", "experiments.historyPlaces.on"]);
         const noIds = (l: readonly string[]) => l.filter((f) => !gated.has(f));
         // the devices of the home network by devices.mode, on by default (spec 094 K3.11): test/cli/devices-quiet.test.ts
         const device = (f: string) => f.startsWith("device.");
