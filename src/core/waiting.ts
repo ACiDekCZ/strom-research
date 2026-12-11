@@ -22,6 +22,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { CHECK_ANSWERS, type Conflict, type Family, type House, type Hypothesis, type Person, type Place, type RecordSet, type Repository, type Task } from "./model.ts";
 import type { Tree } from "./tree.ts";
+import { takeBackWait } from "./takeback.ts";
 import { SENDABLE, firstUrlIn, institutionGroup, sentDay, taskUrlOf, repoAtHost, waitGroupOf, waitKindOf, waitPhaseOf, type WaitGroup, type WaitKind, type WaitPhase } from "./waitkind.ts";
 import { archiveQuestions, archiveWaitingItems, levelWords } from "./archiveasks.ts";
 import type { PendingQuestion } from "./terms.ts";
@@ -591,6 +592,8 @@ export function waitingFor(tree: Tree, o: WaitingOptions = {}): Waiting[] {
         ...(url ? { url } : {}),
         // a check of a site only the person sees: the answers (given in the terminal its link opens: task&do=check)
         ...(kind === "check" ? { choices: [...CHECK_ANSWERS] } : {}),
+        // a task of an instruction asks to take back facts or records (feature task.takeBack): which, the Yes and No words
+        ...((tb) => (tb ? { wait: tb } : {}))(takeBackWait(t, tree.lang)),
         ...(note ? { note } : {}),
         ...(to ? { to } : {}),
         ...(inbox ? { inbox: inboxJson(tree, t, inbox) } : {}),

@@ -31,6 +31,34 @@ function answerWords(): { yes: Set<string>; no: Set<string> } {
   return lists;
 }
 
+/**
+ * The words the Strom app's buttons answer with (Yes, No to a wait that asked to take back — feature task.takeBack):
+ * the first of the research's language in assets/terms/answers.json, else English. Either is read as the terminal's.
+ */
+export function takeBackWords(lang: string): { yes: string; no: string } {
+  let file: { yes?: Record<string, unknown>; no?: Record<string, unknown> } = {};
+  try {
+    file = JSON.parse(readAsset("terms", "answers.json") ?? "{}") as typeof file;
+  } catch {
+    file = {};
+  }
+  const first = (by: Record<string, unknown> | undefined, fallback: string) => {
+    const l = by?.[lang.toLowerCase().split(/[-_]/u)[0]!] ?? by?.en;
+    return Array.isArray(l) && typeof l[0] === "string" ? l[0] : fallback;
+  };
+  return { yes: first(file.yes, "yes"), no: first(file.no, "no") };
+}
+
+/**
+ * A wait that asks the person to let the task take back facts or records (Task.wait.takeBack), as the Strom app shows
+ * it (its waiting item, GET /tasks/<T…>): the IDs, and the words its Yes and No send as the answer (POST
+ * /waiting/<T…> {"do": "answer", "answer": "<yes|no>"}). None when the task does not wait for that.
+ */
+export function takeBackWait(t: Pick<Task, "state" | "wait">, lang: string): { takeBack: string[]; yes: string; no: string } | undefined {
+  if (t.state !== "waiting" || !t.wait?.takeBack?.length) return undefined;
+  return { takeBack: [...t.wait.takeBack], ...takeBackWords(lang) };
+}
+
 /** The IDs a text names (E0012, p12 → P0012): a letter and its number standing as a word of their own. */
 export function idsNamed(text: string): string[] {
   const out = new Set<string>();

@@ -6,9 +6,10 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import http from "node:http";
 import { World, hasGit } from "../helpers.ts";
 import { Tree } from "../../src/core/tree.ts";
-import { answerAllows, idsNamed } from "../../src/core/takeback.ts";
+import { answerAllows, idsNamed, takeBackWords } from "../../src/core/takeback.ts";
 import type { Person, Task } from "../../src/core/model.ts";
 
 const opts = { skip: !hasGit, timeout: 240_000 };
@@ -115,6 +116,64 @@ test("an answer that is no yes allows nothing (the person's no, in the Strom app
     await w.ok(["event", "retract", "E3", "--reason", "omyl podle pokynu"], { env: AGENT });
     assert.equal(fact(w, "E0003").status, "retracted");
   } finally {
+    w.cleanup();
+  }
+});
+
+test("the words of the Strom app's Yes and No: the research's language, else English; each read as a yes and a no", () => {
+  assert.deepEqual(takeBackWords("cs"), { yes: "ano", no: "ne" });
+  assert.deepEqual(takeBackWords("de-AT"), { yes: "ja", no: "nein" });
+  assert.deepEqual(takeBackWords("pl"), { yes: "tak", no: "nie" });
+  assert.deepEqual(takeBackWords("uk"), { yes: "yes", no: "no" });
+  for (const lang of ["cs", "en", "de", "pl", "uk"]) {
+    const { yes, no } = takeBackWords(lang);
+    assert.deepEqual(answerAllows(yes, ["E0003"]), ["E0003"], lang);
+    assert.deepEqual(answerAllows(no, ["E0003"]), [], lang);
+  }
+});
+
+const APP = "https://beta.stromapp.info";
+function request(url: string, method = "GET", body?: unknown): Promise<{ status: number; body: any }> {
+  return new Promise((resolve, reject) => {
+    const data = body === undefined ? undefined : Buffer.from(JSON.stringify(body), "utf8");
+    const req = http.request(url, { agent: false, method, headers: { Origin: APP, ...(data ? { "Content-Type": "text/plain;charset=UTF-8", "Content-Length": String(data.length) } : {}) } }, (res) => {
+      let text = "";
+      res.setEncoding("utf8");
+      res.on("data", (d) => (text += d));
+      res.on("end", () => resolve({ status: res.statusCode ?? 0, body: JSON.parse(text) }));
+    });
+    req.on("error", reject);
+    req.end(data);
+  });
+}
+
+test("bridge: the wait to take back carried where the app reads it (/status waiting, GET /tasks/<T…>) with the Yes and No words; the app's Yes read as the terminal's (feature task.takeBack)", { ...opts, skip: opts.skip || process.platform === "win32" }, async () => {
+  const w = await setUp();
+  try {
+    const t = (await w.ok(["task", "add", "Projít povolání Václava Lhotáka", "--instruction", "--json"])).json.task as Task;
+    await w.ok(["session", "start", t.id], { env: AGENT });
+    await w.ok(["task", "wait", t.id, "--take-back", "E3,E2", "--on", "E0003 (kovář) a E0002 (rolník) podle pokynu omyl."], { env: AGENT });
+    await w.ok(["session", "close", "--summary", "čeká", "--next", "x"], { env: AGENT });
+    const url = ((await w.ok(["live", "start", "--json"])).json as { url: string }).url;
+    const s = (await request(`${url}/status?app=3.30.0`)).body;
+    assert.ok(s.features.includes("task.takeBack"));
+    const item = (s.waiting as { id: string; wait?: unknown; actions: string[] }[]).find((x) => x.id === t.id);
+    assert.deepEqual(item?.wait, { takeBack: ["E0003", "E0002"], yes: "ano", no: "ne" }, JSON.stringify(s.waiting));
+    assert.ok(item!.actions.includes("answer"));
+    const detail = (await request(`${url}/tasks/${t.id}`)).body;
+    assert.deepEqual(detail.wait, { takeBack: ["E0003", "E0002"], yes: "ano", no: "ne" });
+    assert.equal(detail.takeBack, undefined, "nothing answered yet");
+    // the app's Yes: the word it was given, read as the terminal reads it
+    const yes = await request(`${url}/waiting/${t.id}`, "POST", { do: "answer", text: item!.wait && (item!.wait as { yes: string }).yes });
+    assert.equal(yes.status, 200, JSON.stringify(yes.body));
+    const a = task(w, t.id).answers!.at(-1)!;
+    assert.deepEqual([a.givenIn, a.answer, a.takeBack], ["app", "ano", { asked: ["E0003", "E0002"], allowed: ["E0003", "E0002"] }]);
+    const after = (await request(`${url}/tasks/${t.id}`)).body;
+    assert.equal(after.wait, undefined, "it waits no more");
+    assert.deepEqual(after.takeBack, { asked: ["E0003", "E0002"], allowed: ["E0003", "E0002"] });
+    assert.ok(!((await request(`${url}/status?app=3.30.0`)).body.waiting as { id: string }[]).some((x) => x.id === t.id));
+  } finally {
+    await w.run(["live", "stop"]);
     w.cleanup();
   }
 });
