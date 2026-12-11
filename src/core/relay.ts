@@ -77,11 +77,11 @@ export interface RelayOptions {
   /** The environment the commands run with: the session's, as its agent got it (without the relay). */
   env: Env;
   /**
-   * The command line a request asks for, checked as the strom started for it would read it: what it runs (the words
-   * as that strom reads them: a command that starts readers over this research), or why it is refused. `cwd`: the
-   * request's folder, in the research.
+   * The command line a request asks for, checked as the strom started for it reads it: why it is refused, or undefined
+   * (a command that starts readers over this research). What is checked is what runs: the request's words as they
+   * are, nothing of them changed after the check. `cwd`: the request's folder, in the research.
    */
-  check: (argv: string[], cwd: string) => { argv: string[] } | { refused: string };
+  check: (argv: string[], cwd: string) => string | undefined;
   /** How the outer strom starts itself. */
   launcher: { command: string; args: string[] };
   /** A request taken, for the run's log. */
@@ -167,15 +167,16 @@ export function startRelay(dir: string, opts: RelayOptions): Relay {
       finish(id, 2);
       return;
     }
-    const checked = asked ? opts.check(asked, cwd) : { refused: "the request names no command line (argv: a list of words)" };
-    if ("refused" in checked) {
-      fs.writeSync(err, `the relay of this session refused it: ${checked.refused}\n`);
+    // the words checked are the words run: nothing between this check and the strom started for them
+    const refused = asked ? opts.check(asked, cwd) : "the request names no command line (argv: a list of words)";
+    if (refused !== undefined || !asked) {
+      fs.writeSync(err, `the relay of this session refused it: ${refused}\n`);
       fs.closeSync(out);
       fs.closeSync(err);
       finish(id, 2);
       return;
     }
-    const argv = checked.argv;
+    const argv = asked;
     served++;
     opts.onRequest?.(argv);
     let child: ChildProcess;

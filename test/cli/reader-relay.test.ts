@@ -50,7 +50,7 @@ test("the relay: a request run outside, its output as it comes and its code; onl
     // a stand-in strom: says its words and what of the environment it got, ends with 3
     const fake = path.join(w.dir, "fake-strom.mjs");
     fs.writeFileSync(fake, `process.stdout.write("argv " + JSON.stringify(process.argv.slice(2)) + "\\n");\nprocess.stderr.write("relay " + (process.env.${RELAY_ENV} ?? "none") + " tree " + process.env.STROM_TREE + " ěščř 𝄞\\n");\nprocess.exit(3);\n`);
-    const relay = startRelay(dir, { root: w.dir, env: { ...w.env, [RELAY_ENV]: "/elsewhere" }, check: (a) => (a[0] === "read" ? { argv: a } : { refused: "only read here" }), launcher: { command: process.execPath, args: [fake] }, pollMs: 20 });
+    const relay = startRelay(dir, { root: w.dir, env: { ...w.env, [RELAY_ENV]: "/elsewhere" }, check: (a) => (a[0] === "read" ? undefined : "only read here"), launcher: { command: process.execPath, args: [fake] }, pollMs: 20 });
     const env = { ...w.env, ...relay.env };
     assert.equal(relayAlive(env), dir);
     let out = "";
@@ -240,10 +240,10 @@ test("the relay's check: --args-file refused anywhere, --tree elsewhere and --ho
     const check = relayCheck(root);
     const refused = (argv: string[], why: RegExp) => {
       const r = check(argv, root);
-      assert.ok("refused" in r, `refused: ${JSON.stringify(argv)}`);
-      assert.match(r.refused, why, JSON.stringify(argv));
+      assert.ok(r !== undefined, `refused: ${JSON.stringify(argv)}`);
+      assert.match(r, why, JSON.stringify(argv));
     };
-    const passes = (argv: string[], as = argv) => assert.deepEqual(check(argv, root), { argv: as }, JSON.stringify(argv));
+    const passes = (argv: string[]) => assert.equal(check(argv, root), undefined, JSON.stringify(argv));
     const file = path.join(root, "notes", "x-args.txt");
     for (const argv of [
       ["--args-file", file, "read"],
@@ -254,6 +254,29 @@ test("the relay's check: --args-file refused anywhere, --tree elsewhere and --ho
       ["read", "B1:1", `--args-file=${file}`],
     ])
       refused(argv, /--args-file is read by the strom that asks/);
+    // N1b: a first word holding spaces is never split — the words checked are the words run; --args-file inside it is
+    // refused with the rest of it, also with another research named in the file's words or around them
+    for (const argv of [
+      [` --args-file ${file} read`],
+      [`--args-file ${file} read`],
+      [`read --args-file ${file}`],
+      [`read --args-file=${file}`],
+      [`read B1:1 --args-file ${file}`, "--json"],
+      [`read --args-file ${file}`, "--tree", other],
+      [`read --tree ${other} --args-file ${file}`],
+      ["\tread\u00a0B1:1"],
+      ["read B1:1", "--blind"],
+      [" read"],
+    ])
+      refused(argv, /--args-file is read by the strom that asks|each word of the command line its own/);
+    refused([`read --args-file ${file}`], /each word of the command line its own/);
+    // a model goes on to the reader's command line: never an option of its agent
+    for (const argv of [
+      ["read", "B1:1", "--model=--dangerously-skip-permissions"],
+      ["read", "B1:1", "--model=-c"],
+      ["document", "read", "I1", "--readers", "2", "--blind-model", " --add-dir=/"],
+    ])
+      refused(argv, /a model's name, never an option of the reader's agent/);
     for (const o of ["tree", "home", "trees", "shared"]) {
       const where = o === "tree" ? other : path.join(w.dir, "elsewhere");
       for (const argv of [
@@ -281,7 +304,8 @@ test("the relay's check: --args-file refused anywhere, --tree elsewhere and --ho
     passes(["document", "read", "I1"]);
     passes(["document", "again", "D1"]);
     passes(["material", "sort", "I1", "I2"]);
-    passes(["read B1:1", "--blind"], ["read", "B1:1", "--blind"]);
+    passes(["read", "B1:1", "--model", "gpt-5.5", "--question", "a dash -x inside"]);
+    passes(["document", "read", "I1", "--readers", "2", "--blind-model", ""]);
   } finally {
     w.cleanup();
   }
@@ -315,6 +339,15 @@ test("through a live relay: --args-file and another research refused and said to
       err = "";
       assert.equal(await relayCall(env, ["read", "--tree", other, "B1:1", "--blind", "--agent", "script"], root, io, { pollMs: 20 }), 2);
       assert.match(err, /--tree: its readers read for this research only/);
+      // N1b: --args-file inside one word of the request (a space first, or after the command): never split, refused —
+      // also where the file's words name another research
+      const toOther = path.join(root, "notes", "z-args.txt");
+      fs.writeFileSync(toOther, `--tree ${JSON.stringify(other)} B1:1 --blind --question q --json --agent script\n`);
+      for (const argv of [[` --args-file ${file} read`], [`--args-file ${file} read`], [`read --args-file ${toOther}`], [`read --args-file=${toOther}`], [`read --args-file ${toOther}`, "--tree", other]]) {
+        err = "";
+        assert.equal(await relayCall(env, argv, root, io, { pollMs: 20 }), 2, JSON.stringify(argv));
+        assert.match(err, /refused it: (--args-file is read by the strom that asks|each word of the command line its own)/, JSON.stringify(argv));
+      }
       assert.equal(relay.served(), 0, "nothing ran outside");
       assert.ok(!fs.existsSync(r.starts), "no reader started");
       assert.doesNotMatch((await w.ok(["person", "list"])).out, /Relay/);
@@ -349,7 +382,7 @@ test("the relay writes no file through a link its folder holds; a request nobody
     fs.mkdirSync(root);
     const fake = path.join(w.dir, "fake-strom.mjs");
     fs.writeFileSync(fake, `process.stdout.write("ran\\n");\n`);
-    const relay = startRelay(relayDir(root, "N0001"), { root, env: { ...w.env }, check: (a) => (a[0] === "read" ? { argv: a } : { refused: "only read" }), launcher: { command: process.execPath, args: [fake] }, pollMs: 20 });
+    const relay = startRelay(relayDir(root, "N0001"), { root, env: { ...w.env }, check: (a) => (a[0] === "read" ? undefined : "only read"), launcher: { command: process.execPath, args: [fake] }, pollMs: 20 });
     const outside = path.join(w.dir, "outside.txt");
     try {
       for (const [id, argv] of [["a", ["read"]], ["b", ["task", "done", "T1"]]] as const) {

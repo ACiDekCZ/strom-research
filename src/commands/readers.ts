@@ -270,35 +270,43 @@ export function readerAuthSaid(ctx: Context, tree: Tree, agentId: string): strin
 /** The global options that lead a strom to another research or other folders: never through the relay. */
 const RELAY_ELSEWHERE = ["home", "trees", "shared"] as const;
 
+/** The options whose value goes on to a reader's own command line (the model it is started with). */
+const RELAY_TO_READER = ["model", "blind-model"] as const;
+
 /**
- * What the readers' relay of the research at `root` runs for a request (core/relay.ts): only a command that starts
- * readers, over this research — checked on the words the strom started for it reads, as main reads them (1211 N1, N2).
- * Never --args-file: that strom would read its words from the file, past this check (the agent's own strom has read
- * the file before it asks, so a request never needs it). --tree only when it is this research.
+ * Why the readers' relay of the research at `root` refuses a request (core/relay.ts), or undefined: run it. It runs
+ * only a command that starts readers, over this research — checked on the very words the strom started for it gets,
+ * as its main reads them (1211 N1, N1b, N2): nothing of them changed between this check and that strom.
+ * - never --args-file, in any word: that strom would read its words from the file, past this check (the agent's own
+ *   strom has read the file before it asks, so a request never holds it)
+ * - never a first word with a space in it: main would read "read --args-file f" or " --args-file f read" (one quoted
+ *   word) as several words, other than the ones checked (the agent's own strom has split it before it asks)
+ * - --tree only when it is this research; never --home, --trees or --shared
+ * - never a model that begins with "-": it goes on to the reader's command line, where it would be an option of its
+ *   agent, outside the sandbox
  */
-export function relayCheck(root: string): (argv: string[], cwd: string) => { argv: string[] } | { refused: string } {
+export function relayCheck(root: string): (argv: string[], cwd: string) => string | undefined {
   const readers = [...RELAYED_COMMANDS].map((c) => `strom ${c}`).join(", ");
-  return (asked, cwd) => {
+  return (argv, cwd) => {
     // (also --args-file=<file>, and after the command's words: main finds it anywhere before --)
-    if (asked.some((a) => a === `--${ARGS_FILE}` || a.startsWith(`--${ARGS_FILE}=`)))
-      return { refused: `--${ARGS_FILE} is read by the strom that asks; the relay takes the command's words themselves` };
-    // "strom 'read B1:3'" (one quoted word): read as main reads it
-    const argv = asked[0] && !asked[0].startsWith("-") && /\s/u.test(asked[0].trim()) ? [...asked[0].trim().split(/\s+/u), ...asked.slice(1)] : asked;
+    if (argv.some((a) => a === `--${ARGS_FILE}` || a.startsWith(`--${ARGS_FILE}=`))) return `--${ARGS_FILE} is read by the strom that asks; the relay takes the command's words themselves`;
+    if (argv[0] !== undefined && /\s/u.test(argv[0])) return `each word of the command line its own (the first holds a space: ${JSON.stringify(argv[0])}) — the relay runs the words as given, never split`;
     let values: Record<string, unknown>;
     let command: string;
     try {
       const { def, rest } = resolveCommand(argv);
       command = def.path.join(" ");
-      if (!RELAYED_COMMANDS.has(command)) return { refused: `it runs only the commands that start readers (${readers})` };
+      if (!RELAYED_COMMANDS.has(command)) return `it runs only the commands that start readers (${readers})`;
       values = parseOptions(def, def.passthrough ? splitPassthrough(rest).rest : rest).values;
     } catch {
-      return { refused: `it runs only the commands that start readers (${readers}), as strom reads them` };
+      return `it runs only the commands that start readers (${readers}), as strom reads them`;
     }
     const tree = typeof values.tree === "string" ? values.tree : undefined;
     const elsewhere: string[] = [...(tree !== undefined && realOf(path.resolve(cwd, tree)) !== realOf(root) ? ["tree"] : []), ...RELAY_ELSEWHERE.filter((o) => values[o] !== undefined)];
-    if (elsewhere.length)
-      return { refused: `${elsewhere.map((o) => `--${o}`).join(", ")}: its readers read for this research only (${root}) — strom ${command} … without ${elsewhere.length > 1 ? "them" : "it"}` };
-    return { argv };
+    if (elsewhere.length) return `${elsewhere.map((o) => `--${o}`).join(", ")}: its readers read for this research only (${root}) — strom ${command} … without ${elsewhere.length > 1 ? "them" : "it"}`;
+    const optionLike = RELAY_TO_READER.filter((o) => typeof values[o] === "string" && (values[o] as string).trimStart().startsWith("-"));
+    if (optionLike.length) return `${optionLike.map((o) => `--${o}`).join(", ")}: a model's name, never an option of the reader's agent`;
+    return undefined;
   };
 }
 
