@@ -131,6 +131,11 @@ test("/status of a line's run and the whole queue's: runs[], working[].run, rese
     assert.equal(lw.session, lr.session);
     assert.match(lw.sessionSince, /^\d{4}-\d\d-\d\dT/u);
     assert.ok(lw.sessionSince >= lw.since, JSON.stringify(lw));
+    // the same for the phone (GET /glance, 1211): now[].sessionSince, runs[].sessions as /status says them
+    const glance = (await request(`${info.url}/glance`)).body;
+    const gn = (glance.now as any[]).find((x) => x.run === lineRun);
+    assert.equal(gn?.sessionSince, lw.sessionSince, JSON.stringify(glance.now));
+    assert.equal((glance.runs as any[]).find((r) => r.id === lineRun)?.sessions, 0, JSON.stringify(glance.runs));
     // the lines: G0001 held by its run; the limit 3, two at work
     const lines = Object.fromEntries(s.researches.map((r: any) => [r.id, r]));
     assert.equal(lines.G0001.run, lineRun);

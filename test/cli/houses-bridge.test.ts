@@ -187,8 +187,18 @@ test("the bridge's houses: status, the list and one house, the kind house in the
     const row16 = ((await request(`${url}/houses`)).body.houses as Record<string, any>[]).find((h) => h.key === "belokamen|16")!;
     assert.deepEqual([row16.summary.located, row16.summary.look], [true, true]);
     assert.deepEqual(row16.look, { status: "known" });
+    // an image of the look its page shows (a licence, an http(s) address; feature house.lookImage, 1211): none yet; the
+    // municipality's picture is not the house's
+    assert.ok(status.features.includes("house.lookImage"));
+    assert.equal(row16.summary.lookImage, false);
+    await w.ok(["house", "add", "picture", "--town", b16.place.id, "--url", "https://example.org/navs.jpg", "--license", "CC BY 4.0", "--shows", "náves od jihu"], AGENT);
+    const townOnly = ((await request(`${url}/houses`)).body.houses as Record<string, any>[]).find((h) => h.key === "belokamen|16")!;
+    assert.equal(townOnly.summary.lookImage, false, "the municipality's picture: not the house's look");
+    await w.ok(["house", "add", "look", b16.id, "--text", "přízemní chalupa", "--certainty", "guess", "--image", "https://example.org/chalupa.jpg", "--license", "CC BY 4.0"], AGENT);
+    const pictured = ((await request(`${url}/houses`)).body.houses as Record<string, any>[]).find((h) => h.key === "belokamen|16")!;
+    assert.deepEqual([pictured.summary.look, pictured.summary.lookImage], [true, true], JSON.stringify(pictured.summary));
     const row9 = ((await request(`${url}/houses`)).body.houses as Record<string, any>[]).find((h) => h.key === "lhota|9")!;
-    assert.deepEqual([row9.summary.located, row9.summary.look], [false, false]);
+    assert.deepEqual([row9.summary.located, row9.summary.look, row9.summary.lookImage], [false, false, false]);
     for (const [body, code, why] of [
       [{ house: "belokamen|16", what: "maybe" }, 400, "house.body"],
       [{ house: "belokamen|16", what: "location", lat: 49.6 }, 400, "house.body"],
