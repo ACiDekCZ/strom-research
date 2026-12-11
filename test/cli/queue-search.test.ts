@@ -133,7 +133,8 @@ test("bridge: GET /queue?q= — a task number beyond 300, done (elsewhere), a pe
     // a task number far behind the window and the app's 300 rows: that task first, its place said, found by its number
     const far = next[305]!;
     assert.equal(far.pos, 306);
-    for (const typed of [far.id, far.id.toLowerCase(), String(Number(far.id.slice(1))), `T00${far.id.slice(1)}`]) {
+    const atPos = (n: number) => whole.items.find((x) => x.pos === n)!;
+    for (const typed of [far.id, far.id.toLowerCase(), `T00${far.id.slice(1)}`]) {
       const r = await get(`${url}/queue?${q(typed)}`);
       assert.equal(r.status, 200, typed);
       assert.deepEqual([r.body.items[0].id, r.body.items[0].pos, r.body.match], [far.id, 306, { [far.id]: "id" }], typed);
@@ -141,17 +142,37 @@ test("bridge: GET /queue?q= — a task number beyond 300, done (elsewhere), a pe
       assert.equal(r.body.elsewhere, undefined);
       assert.deepEqual(r.body.items[0], far, "the same row as the queue's page");
     }
-    // 123: T0123 first, then the texts holding the number in the order of the queue (never a task by its ID alone)
+    // the number alone: the task at that place of the queue first (queue.searchPos), then the task of that number
+    const bare = await get(`${url}/queue?${q(String(Number(far.id.slice(1))))}`);
+    const placed = atPos(Number(far.id.slice(1)));
+    if (placed.id === far.id) assert.deepEqual([bare.body.items[0].id, bare.body.match], [far.id, { [far.id]: "pos" }]);
+    else {
+      assert.deepEqual(bare.body.items.slice(0, 2).map((x: Item) => x.id), [placed.id, far.id]);
+      assert.deepEqual(bare.body.match, { [placed.id]: "pos", [far.id]: "id" });
+    }
+    assert.deepEqual(bare.body.items[0], placed, "the same row as the queue's page");
+    // #306: the task at that place alone (the texts holding "#306": none), whatever its number
+    for (const typed of ["#306", "# 306", "#0306"]) {
+      const r = await get(`${url}/queue?${q(typed)}`);
+      assert.deepEqual([r.body.items.map((x: Item) => x.id), r.body.match], [[far.id], { [far.id]: "pos" }], typed);
+    }
+    assert.deepEqual((await get(`${url}/queue?${q("#99999")}`)).body.total, 0, "no such place: nothing");
+    // with the filters: the place is the whole queue's, found only when they leave the task there
+    const parkedFar = await get(`${url}/queue?state=parked&${q("#306")}`);
+    assert.equal(parkedFar.body.total, 0);
+    // 123: the task at 123 first, T0123, then the texts holding the number in the order of the queue (never a task by its ID alone)
     const n = await pages(url, q(" 123 "));
     assert.equal(n.last.q, "123", "trimmed");
-    assert.equal(n.items[0]!.id, "T0123");
-    assert.ok(n.items.slice(1).length >= 2);
-    assert.ok(n.items.slice(1).every((x) => x.text.includes("123")), JSON.stringify(n.items.map((x) => x.text)));
+    const p123 = atPos(123);
+    assert.deepEqual(n.items.slice(0, 2).map((x) => x.id), p123.id === "T0123" ? ["T0123", n.items[1]!.id] : [p123.id, "T0123"]);
+    const texts = n.items.filter((x) => x.id !== p123.id && x.id !== "T0123");
+    assert.ok(texts.length >= 2);
+    assert.ok(texts.every((x) => x.text.includes("123")), JSON.stringify(n.items.map((x) => x.text)));
     assert.ok(n.items.some((x) => x.text === "Dům č. 123 v Lhotě"));
     const at = new Map(whole.items.map((x, i) => [x.id, i]));
-    const rest = n.items.slice(1).map((x) => at.get(x.id)!);
+    const rest = texts.map((x) => at.get(x.id)!);
     assert.deepEqual(rest, [...rest].sort((a, b) => a - b), "in the order of the queue");
-    assert.deepEqual((await get(`${url}/queue?${q("123")}`)).body.match, { T0123: "id" }, "the text's rows: no match");
+    assert.deepEqual((await get(`${url}/queue?${q("123")}`)).body.match, p123.id === "T0123" ? { T0123: "pos" } : { [p123.id]: "pos", T0123: "id" }, "the text's rows: no match");
     // done: out of the queue — said apart; the texts with the number still found
     const done = await get(`${url}/queue?${q("t5")}`);
     assert.deepEqual(done.body.elsewhere, { id: "T0005", state: "done" });
@@ -192,8 +213,9 @@ test("bridge: GET /queue?q= — a task number beyond 300, done (elsewhere), a pe
       assert.deepEqual([...ids].sort(), inB1, typed);
     }
     const n159 = (await pages(url, q("159"))).items.map((x) => x.id);
-    assert.deepEqual([...n159].sort(), ["T0159", ...inB1, "T0160"].sort(), "the number: T0159 first, Matrika 159 (T0160) and the call number");
-    assert.equal(n159[0], "T0159");
+    const p159 = atPos(159).id;
+    assert.deepEqual([...n159].sort(), [...new Set([p159, "T0159", ...inB1, "T0160"])].sort(), "the number: the task at 159, T0159, Matrika 159 (T0160) and the call number");
+    assert.deepEqual(n159.slice(0, 2), p159 === "T0159" ? ["T0159", n159[1]] : [p159, "T0159"]);
     // the line's name is no text of a task: the chips filter by it
     assert.equal((await get(`${url}/queue?${q("Předci Marie")}`)).body.total, 0);
 

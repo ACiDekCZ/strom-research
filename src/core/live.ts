@@ -865,10 +865,13 @@
 //                          only the tasks the filters leave that hold every word of it, with any accent or none — in
 //                          the task's text, its people's names, its record sets (title, call number, archive, places),
 //                          its ID and its people's; never its line or branch — still in the order of the queue, then
-//                          paged; + q (as searched, trimmed), match? {T…: id|person} (the rows of the page found by
+//                          paged; + q (as searched, trimmed), match? {T…: id|person|pos} (the rows of the page found by
 //                          their number alone), elsewhere? {id, state} (a task number out of the queue: done, waiting…).
 //                          A task number (T0123, t123, 123): that task first, then the texts holding the number; a
 //                          person's (P12): the tasks about them. What was searched is never written (live.log: q=…).
+//                          A place in the queue (feature queue.searchPos): 12 or #12 (%23 in the address) — the task at
+//                          that pos of the whole queue first of all (match pos; when the other filters leave it), then
+//                          as before (12: T0012, then the texts)
 //                          kind= and research= take several at once, by commas (feature queue.kinds: any of them;
 //                          research= at most 50 lines); own=next (feature queue.ownNext): only the tasks the person put
 //                          next. + counts {kind: {<kind>: n}, research: {G…: n}} (feature queue.kinds): how many tasks
@@ -2473,7 +2476,7 @@ const MEDIA_REF_UNKNOWN = "sync.media-ref-unknown";
 /** How many hashes POST /media/known takes at once. */
 export const MEDIA_KNOWN_MAX = 5000;
 
-export const BRIDGE_FEATURES = ["sync.again", "sync.undoneSince", "sync.takenBack", "sync.conflictEdit", "sync.since", "sync.ids", "family.noCouple", "family.alone", "adopt.transfer", "adopt.empty", "material.list", "person.titles", "media.codes", "hypothesis.links", "status.recent", "spend.readers", "hypothesis.intree", "archive.permission", "task.check", "waiting.groups", "waiting.sent", "waiting.note", "batch.kept", "live.end", "whats.new", "terminal.choice", "person.marriedSurname", "phone", "read.now", "read.sync", "excerpt.get", "log.sources", "material.assign", "material.thumb", "seal.foreign", "tree.state", "disk.full", "tree.notDownloaded", "sync.removed", "tree.kind", "experiments", "experiments.off", "experiments.link", "experiments.split", "history.events", "history.hide", "experiments.pace", "history.first", "history.regions", "history.hide.all", "history.skip", "history.map", "history.delete", "history.delete.restore", "stories.history", "history.place", "surnames.suggest", "surnames.read", "lineage.read", "duplicates.judge", "quality.dismiss", "quality.read", "person.primary", "fixes.list", "fixes.towns", "history.back", "places.identify", "places.answer", "places.undo", "tasks.offLine", "status.busy", "history.kinds", "history.align", "places.nameKinds", "directions.edit", "directions.order", "directions.found", "directions.people", "directions.places", "offLine.branches", "queue.own", "story.sources", "queue.page", "status.parts", "waiting.answer", "browser.state", "working.place", "working.family", "working.helps", "hypotheses.decide", "sources.confirm", "read.sourceTask", "read.sourceTask.unsure", "read.choose", "read.choices.now", "read.source", "read.sourceEntry", "read.blindText", "read.kinds", "read.variantKind", "read.readerState", "live.idle", "live.stop", "live.start", "sources.proposal", "sources.proposal.undo", "origin", "origin.ids", "origin.import", "verify", "verify.bulk", "facts.confirm", "verify.stop", "verify.seen", "ged.stale", "facts.confirm.value", "ged.etag", "ged.imagesByHash", "hypothesis.decide.link", "hypotheses.accept.link", "sources.fields", "sources.split", "queue.search", "queue.next", "work.link", "run.tasks", "queue.kind", "work.tasks", "verify.tryFirst", "event.share", "citations.order", "sync.notWritten.codes", "citations.main", "citations.remove", "books", "media.app", "material.links", "material.edit", "material.uses", "material.sort", "tasks.audit", "handoffs", "material.sourceOf", "material.left", "material.sameAs", "material.accepted", "material.decided", "material.sortRun", "material.delete", "inbox.aside", "source.retract", "material.trees", "census", "house", "house.material", "house.confirm", "house.import", "house.auto", "house.request", "house.chat", "house.look", "house.story", "house.located", "house.lookKnown", "house.storyState", "house.lookImage", "agent.login", "name-status", "task.holds", "archive.holds", "media.queued", "media.known", "intake.auto", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sync.mediaRef", "person.contact", "person.marriageOrder", "media.list", "media.list.source", "waiting.gain", "sort.confirm", "working.saving", "waiting.retry", "sort.confirm.app", "run.confirm", "finds", "finds.person", "glance", "people.search", "waiting.import", "waiting.sentDay", "waiting.persons", "material.houses", "health", "health.ai", "audit.decide", "diary", "diary.range", "diary.search", "log.since", "diary.houses", "working.sessionSince", "queue.state", "queue.kinds", "queue.ownNext", "queue.bulk", "task.takeBack", "run.finish", "browser.fix", "books.whole", "books.fix", "inbox.zip", "ask", "find", "history.tasks", "history.plan", "history.drop.keep", "history.delete.bulk", "history.hide.bulk", "experiments.historyMode", "experiments.historyPlaces.on", "history.place.direct", "task.instruction", "task.undo", "app.records", "quality.house", "decide.here", "decide.parents", "decide.person", "decide.note", "decide.bulk", "decide.by", "decide.claims", "hypothesis.stays", "hypothesis.wrote", "waiting.check", "here.state", "ged.building"] as const;
+export const BRIDGE_FEATURES = ["sync.again", "sync.undoneSince", "sync.takenBack", "sync.conflictEdit", "sync.since", "sync.ids", "family.noCouple", "family.alone", "adopt.transfer", "adopt.empty", "material.list", "person.titles", "media.codes", "hypothesis.links", "status.recent", "spend.readers", "hypothesis.intree", "archive.permission", "task.check", "waiting.groups", "waiting.sent", "waiting.note", "batch.kept", "live.end", "whats.new", "terminal.choice", "person.marriedSurname", "phone", "read.now", "read.sync", "excerpt.get", "log.sources", "material.assign", "material.thumb", "seal.foreign", "tree.state", "disk.full", "tree.notDownloaded", "sync.removed", "tree.kind", "experiments", "experiments.off", "experiments.link", "experiments.split", "history.events", "history.hide", "experiments.pace", "history.first", "history.regions", "history.hide.all", "history.skip", "history.map", "history.delete", "history.delete.restore", "stories.history", "history.place", "surnames.suggest", "surnames.read", "lineage.read", "duplicates.judge", "quality.dismiss", "quality.read", "person.primary", "fixes.list", "fixes.towns", "history.back", "places.identify", "places.answer", "places.undo", "tasks.offLine", "status.busy", "history.kinds", "history.align", "places.nameKinds", "directions.edit", "directions.order", "directions.found", "directions.people", "directions.places", "offLine.branches", "queue.own", "story.sources", "queue.page", "status.parts", "waiting.answer", "browser.state", "working.place", "working.family", "working.helps", "hypotheses.decide", "sources.confirm", "read.sourceTask", "read.sourceTask.unsure", "read.choose", "read.choices.now", "read.source", "read.sourceEntry", "read.blindText", "read.kinds", "read.variantKind", "read.readerState", "live.idle", "live.stop", "live.start", "sources.proposal", "sources.proposal.undo", "origin", "origin.ids", "origin.import", "verify", "verify.bulk", "facts.confirm", "verify.stop", "verify.seen", "ged.stale", "facts.confirm.value", "ged.etag", "ged.imagesByHash", "hypothesis.decide.link", "hypotheses.accept.link", "sources.fields", "sources.split", "queue.search", "queue.next", "work.link", "run.tasks", "queue.kind", "work.tasks", "verify.tryFirst", "event.share", "citations.order", "sync.notWritten.codes", "citations.main", "citations.remove", "books", "media.app", "material.links", "material.edit", "material.uses", "material.sort", "tasks.audit", "handoffs", "material.sourceOf", "material.left", "material.sameAs", "material.accepted", "material.decided", "material.sortRun", "material.delete", "inbox.aside", "source.retract", "material.trees", "census", "house", "house.material", "house.confirm", "house.import", "house.auto", "house.request", "house.chat", "house.look", "house.story", "house.located", "house.lookKnown", "house.storyState", "house.lookImage", "agent.login", "name-status", "task.holds", "archive.holds", "media.queued", "media.known", "intake.auto", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sync.mediaRef", "person.contact", "person.marriageOrder", "media.list", "media.list.source", "waiting.gain", "sort.confirm", "working.saving", "waiting.retry", "sort.confirm.app", "run.confirm", "finds", "finds.person", "glance", "people.search", "waiting.import", "waiting.sentDay", "waiting.persons", "material.houses", "health", "health.ai", "audit.decide", "diary", "diary.range", "diary.search", "log.since", "diary.houses", "working.sessionSince", "queue.state", "queue.kinds", "queue.ownNext", "queue.bulk", "queue.searchPos", "task.takeBack", "run.finish", "browser.fix", "books.whole", "books.fix", "inbox.zip", "ask", "find", "history.tasks", "history.plan", "history.drop.keep", "history.delete.bulk", "history.hide.bulk", "experiments.historyMode", "experiments.historyPlaces.on", "history.place.direct", "task.instruction", "task.undo", "app.records", "quality.house", "decide.here", "decide.parents", "decide.person", "decide.note", "decide.bulk", "decide.by", "decide.claims", "hypothesis.stays", "hypothesis.wrote", "waiting.check", "here.state", "ged.building"] as const;
 
 /**
  * What only a research with its agent here does (accepts.read: none in an archive, nor where it waits for its agent);
@@ -3533,7 +3536,7 @@ export function queuePage(
   settings: Settings,
   ask: QueueAsk,
   h: string,
-): { items: QueueItem[]; total: number; from: number; next?: number; rev?: string; counts: QueuePageCounts; q?: string; match?: Record<string, "id" | "person">; elsewhere?: { id: string; state: Task["state"] } } {
+): { items: QueueItem[]; total: number; from: number; next?: number; rev?: string; counts: QueuePageCounts; q?: string; match?: Record<string, "id" | "person" | "pos">; elsewhere?: { id: string; state: Task["state"] } } {
   if (actsAsArchive(tree)) return { items: [], total: 0, from: ask.from, counts: { kind: {}, research: {} }, ...(ask.q !== undefined ? { q: ask.q } : {}) };
   const all = scopes(tree);
   const place = placer(tree, all);
@@ -3580,6 +3583,8 @@ export interface QueuePageCounts {
 
 /** A task number as the person types it (T0123, t123, 123): the whole query, nothing else. */
 const TASK_NUMBER = /^[Tt]?0*(\d{1,9})$/u;
+/** A place in the queue as the app shows it at a task (#12): the whole query. */
+const QUEUE_POSITION = /^#\s*0*(\d{1,9})$/u;
 /** A person's number (P12, p0012): the whole query. */
 const PERSON_NUMBER = /^[Pp]0*(\d{1,9})$/u;
 
@@ -3659,10 +3664,13 @@ function haysOf(tree: Tree, key: string): (t: Task) => TaskHay {
  * the task's text, its people's names, its record sets, archives and places, its ID and its people's), in the order of
  * the queue — nothing ranked by the match. A task number (T0123, t123, 123): that task first (match "id"), then those
  * whose text holds the number; one out of the queue (done, dropped, waiting…) is said apart (elsewhere), one that is
- * not, nothing. A person's number (P12): the tasks about that person (match "person"), never by their text.
+ * not, nothing. A person's number (P12): the tasks about that person (match "person"), never by their text. A place
+ * in the queue (feature queue.searchPos): a bare number (12) or #12 — the task at that place of the whole queue (pos, as
+ * the app shows it at the task; when the other filters leave it) first of all (match "pos"), then as before: 12 the
+ * task T0012 and the texts holding 12, #12 the texts holding it.
  */
-function searchQueue<E extends { t: Task }>(tree: Tree, order: { ranked: Ranked[]; parked: Task[]; key: string }, left: E[], q: string): { rows: E[]; match: Map<string, "id" | "person">; elsewhere?: { id: string; state: Task["state"] } } {
-  const match = new Map<string, "id" | "person">();
+function searchQueue<E extends { t: Task; pos?: number }>(tree: Tree, order: { ranked: Ranked[]; parked: Task[]; key: string }, left: E[], q: string): { rows: E[]; match: Map<string, "id" | "person" | "pos">; elsewhere?: { id: string; state: Task["state"] } } {
+  const match = new Map<string, "id" | "person" | "pos">();
   const hay = haysOf(tree, order.key);
   const person = PERSON_NUMBER.exec(q);
   if (person) {
@@ -3673,13 +3681,18 @@ function searchQueue<E extends { t: Task }>(tree: Tree, order: { ranked: Ranked[
   }
   const words = searchFold(q).split(" ").filter(Boolean);
   const holds = (field: string) => words.length > 0 && words.every((w) => field.includes(w));
-  const task = TASK_NUMBER.exec(q);
-  if (!task) return { rows: left.filter((e) => holds(`${hay(e.t).text}\u0001${hay(e.t).ids}`)), match };
+  // a place in the queue: #12, or a bare 12 (the number the app shows at a task) — that task first
+  const place = QUEUE_POSITION.exec(q) ?? (/^\d+$/u.test(q) ? TASK_NUMBER.exec(q) : null);
+  const atPlace = place ? left.find((e) => e.pos === Number(place[1])) : undefined;
+  if (atPlace) match.set(atPlace.t.id, "pos");
+  const first = atPlace ? [atPlace] : [];
+  const task = q.startsWith("#") ? null : TASK_NUMBER.exec(q);
+  if (!task) return { rows: [...first, ...left.filter((e) => e !== atPlace && holds(`${hay(e.t).text}\u0001${hay(e.t).ids}`))], match };
   const id = `T${String(Number(task[1])).padStart(4, "0")}`;
   const exact = left.find((e) => e.t.id === id);
-  if (exact) match.set(id, "id");
+  if (exact && exact !== atPlace) match.set(id, "id");
   // the number in the text of others (an ID of one task is no text of another: T1234 is not found for 123)
-  const rows = [...(exact ? [exact] : []), ...left.filter((e) => e.t.id !== id && holds(hay(e.t).text))];
+  const rows = [...first, ...(exact && exact !== atPlace ? [exact] : []), ...left.filter((e) => e !== atPlace && e.t.id !== id && holds(hay(e.t).text))];
   const inQueue = order.ranked.some((r) => r.task.id === id) || order.parked.some((t) => t.id === id);
   const t = inQueue ? undefined : tree.get<Task>(id);
   const elsewhere = t?.type === "task" && !t.retracted ? { id, state: effectiveState(t, now().slice(0, 10)) } : undefined;
