@@ -4459,6 +4459,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     inline: (version, key) => statusMade(root, env, version, reads.seen, key, Date.now(), watchedHere),
     logHere: (h, p) => JSON.stringify(p ? histories.period(Tree.open(root, env), h, p) : { entries: histories.log(Tree.open(root, env), h) }),
     note: (text) => noteLive(root, text),
+    // what was made last, for the bridge started after this one: its first /status answered at once (K071)
+    kept: { file: path.join(root, ".strom", "cache", "live-status.json"), stamp: `${VERSION}\n${root}` },
   });
   // GET /find on a thread of its own, its index kept while the app searches (core/livefind.ts)
   const finder = new Finder({ root, env, note: (text) => noteLive(root, text) });
@@ -4735,7 +4737,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
           sayGed?.({ building: false, ...gedLast });
           madeFor.set(made, variant);
           // how long it took, said in the log (K071: minutes on a large research, nothing said of it)
-          if (made.made) noteLive(root, `the tree's file for app ${version ?? "?"} (images ${images}${media ? ", the app's files" : ""}) made in ${secs(performance.now() - asked)} (built ${secs(made.made.ms)}): ${made.made.records} records, ${made.made.images} images${made.made.later ? `, ${made.made.later} sources' images left for later` : ""}, ${(made.bytes.length / 1048576).toFixed(1)} MB`);
+          if (made.made) noteLive(root, `the tree's file for app ${version ?? "?"} (images ${images}${media ? ", the app's files" : ""}) made in ${secs(performance.now() - asked)} (built ${secs(made.made.ms)}${made.made.imagesMs !== undefined ? `, its images ${secs(made.made.imagesMs)}` : ""}): ${made.made.records} records, ${made.made.images} images${made.made.later ? `, ${made.made.later} sources' images left for later` : ""}, ${(made.bytes.length / 1048576).toFixed(1)} MB`);
           // kept on disk with its images left for later too (K071: a large research made again at each start of the
           // bridge, half a minute, for the same head): given again without an ETag, its images made the next time the
           // tree changes or as the app asks for them (/excerpt) — never all of them meanwhile, unasked

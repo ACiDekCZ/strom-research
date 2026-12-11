@@ -134,6 +134,8 @@ interface StoredRecords {
   records: Media[];
   /** Each record's file as it was when it was read (fileKey), by its name: read again only when it is another now. */
   files: Record<string, string>;
+  /** An older strom's copy of the folder as it is now (olderCopy): its records stand by their names alone. */
+  older?: true;
 }
 
 const RECORDS_FORMAT = 2;
@@ -168,10 +170,14 @@ export function imageRecordsOf(root: string, dir: string, make: boolean): Media[
     try {
       const kept = readJsonIfExists<StoredRecords>(file);
       if (kept && kept.v === RECORDS_FORMAT && Array.isArray(kept.records) && kept.files && typeof kept.files === "object") stored = kept;
+      // a copy an older strom kept (format 1: no file of its records said) of the folder exactly as it is now: its
+      // records stand as they did for that strom, each file's key taken now — the first tree for the app after an
+      // update read tens of thousands of records again for it (K071)
+      else if (kept) stored = olderCopy(kept, before);
     } catch {
       // unreadable: read again below
     }
-    if (stored && sameStamp(stored.stamp, before) && stored.records.length === before.count) return stored.records;
+    if (stored && !stored.older && sameStamp(stored.stamp, before) && stored.records.length === before.count) return stored.records;
   }
   const { records, files } = readRecords(dir, stored);
   const after = stampOf(dir);
@@ -184,6 +190,17 @@ export function imageRecordsOf(root: string, dir: string, make: boolean): Media[
     }
   }
   return records;
+}
+
+/**
+ * The image records an older strom kept (format 1, without their files' keys) while the folder is exactly as it was
+ * then (its stamp, settled): the same records with each file's key as it is now — the folder's stamp, which format 1
+ * went by alone, says no file of it was written since.
+ */
+function olderCopy(kept: { v?: unknown; stamp?: Stamp; records?: unknown }, before: Stamp): StoredRecords | undefined {
+  if (kept.v !== 1 || !kept.stamp || !sameStamp(kept.stamp, before) || !Array.isArray(kept.records) || kept.records.length !== before.count) return undefined;
+  if (Date.now() - Number(BigInt(before.mtimeNs) / 1_000_000n) < STABLE_MS) return undefined;
+  return { v: RECORDS_FORMAT, stamp: before, records: kept.records as Media[], files: {}, older: true };
 }
 
 /** A file as it is now: another one, or the same one written again, is another key (its inode, times and size). */
@@ -220,9 +237,9 @@ function readRecords(dir: string, stored: StoredRecords | undefined): { records:
       continue; // gone meanwhile
     }
     const old = kept.get(f);
-    if (old && stored!.files[f] === key) {
+    if (old && (stored!.older || stored!.files[f] === key)) {
       records.push(old);
-      files[f] = key;
+      if (settled || !stored!.older) files[f] = key;
       continue;
     }
     let rec: Media;

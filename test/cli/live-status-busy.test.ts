@@ -6,6 +6,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import http from "node:http";
 import { World, bridgeLogSince, hasGit, until } from "../helpers.ts";
 
@@ -87,6 +88,68 @@ test("/status goes before the /log of the Diary asked before it: the thread's jo
     // made before the periods that waited: answered before the last of them (in their turn it would come after them all)
     const last = Math.max(...logs.map((l) => l.end));
     assert.ok(status.end < last, `/status answered ${Math.round(last - status.end)} ms after the last period`);
+  } finally {
+    await w.run(["live", "stop"]);
+    w.cleanup();
+  }
+});
+
+test("a bridge started again answers its first /status at once from what the one before made (K071), made anew meanwhile; ended, nothing made on its own thread", opts, async () => {
+  const w = new World();
+  try {
+    await w.withTree("Lhotákovi");
+    await w.ok(["person", "add", "Matěj /Lhoták/", "--sex", "M", "--born", "1850"]);
+    const started = Date.now();
+    let info = (await w.ok(["live", "start", "--json"])).json as Info;
+    const made = await get(`${info.url}/status?poll=1`);
+    assert.equal(made.code, 200, made.body);
+    // kept for the next bridge (written after it was made)
+    const kept = `${w.cwd}/.strom/cache/live-status.json`;
+    await until("/status kept", () => fs.existsSync(kept), { ms: 10_000 });
+    await w.ok(["live", "stop"]);
+
+    // started again, each making of /status held 4 s (a long research), told busy after 1 s: never busy, never waited
+    const pause = 4000;
+    info = (await w.ok(["live", "start", "--json"], { env: { STROM_TEST_STATUS_MS: String(pause), STROM_LIVE_STATUS_BUSY_MS: "1000" } })).json as Info;
+    const first = await get(`${info.url}/status?poll=1`);
+    assert.equal(first.code, 200, first.body);
+    assert.ok(first.ms < pause * 0.5, `the first /status waited ${Math.round(first.ms)} ms of the making's ${pause} ms`);
+    const said = JSON.parse(first.body) as { persons: number; tree: { name: string } };
+    assert.equal(said.persons, 1);
+    assert.equal(said.tree.name, "Lhotákovi");
+    // what was made before answers once: the research changed, the next asks tell it (made anew on the thread)
+    await w.ok(["person", "add", "Anna /Lhotáková/", "--sex", "F", "--born", "1852"]);
+    let got: Got = first;
+    await until("/status made anew", async () => {
+      got = await get(`${info.url}/status?poll=1`);
+      return got.code === 200 && (JSON.parse(got.body) as { persons: number }).persons === 2;
+    }, { ms: 30_000 });
+    // ended while it makes (the research changed again): nothing made on the bridge's own thread instead
+    await w.ok(["person", "add", "Jan /Lhota/", "--sex", "M", "--born", "1878"]);
+    await get(`${info.url}/status?poll=1`);
+    await w.ok(["live", "stop"]);
+    const log = bridgeLogSince(w.cwd, started - 1000).join("\n");
+    assert.doesNotMatch(log, /made on the bridge's/u);
+  } finally {
+    await w.run(["live", "stop"]);
+    w.cleanup();
+  }
+});
+
+test("what a bridge kept is not believed of another strom or another research, nor whole when damaged", opts, async () => {
+  const w = new World();
+  try {
+    await w.withTree("Lhotákovi");
+    await w.ok(["person", "add", "Matěj /Lhoták/", "--sex", "M", "--born", "1850"]);
+    const kept = `${w.cwd}/.strom/cache/live-status.json`;
+    fs.mkdirSync(`${w.cwd}/.strom/cache`, { recursive: true });
+    for (const text of [JSON.stringify({ stamp: "0.0.1\nelsewhere", made: { "": { key: "x", at: 1, full: "{}", lite: "{}", parts: {} } } }), "{"]) {
+      fs.writeFileSync(kept, text);
+      const info = (await w.ok(["live", "start", "--json"], { env: { STROM_TEST_STATUS_MS: "3000", STROM_LIVE_STATUS_BUSY_MS: "500" } })).json as Info;
+      const first = await get(`${info.url}/status?poll=1`);
+      assert.equal(first.code, 503, "nothing to stand for it: made as for a first bridge");
+      await w.ok(["live", "stop"]);
+    }
   } finally {
     await w.run(["live", "stop"]);
     w.cleanup();

@@ -109,7 +109,7 @@ test("a tree for the app being made: /ged.state says so at once, the event ged a
     // the log: what the making took and made; the cost line with the inbox's looks
     await until("the cost line", () => bridgeLogSince(w.cwd, started - 1000).some((l) => /cost of \d+ min/u.test(l)), { ms: 30_000, state: () => bridgeLogSince(w.cwd, started - 1000).slice(-15).join("\n") });
     const log = bridgeLogSince(w.cwd, started - 1000).join("\n");
-    assert.match(log, /the tree's file for app 3\.37\.1 \(images ref\) made in [\d.]+ s \(built [\d.]+ s\): \d+ records, \d+ images, [\d.]+ MB/u);
+    assert.match(log, /the tree's file for app 3\.37\.1 \(images ref\) made in [\d.]+ s \(built [\d.]+ s, its images [\d.]+ s\): \d+ records, \d+ images, [\d.]+ MB/u);
     assert.match(log, /cost of \d+ min: [^\n]*; inbox looked at \d+× \(\d+ ms[^\n]*\d+ folder scans, \d+ kept\)/u);
   } finally {
     events?.end();

@@ -3,6 +3,7 @@
 
 import { parentPort, workerData } from "node:worker_threads";
 import { keepScans } from "./inboxscan.ts";
+import { keepReads } from "./json.ts";
 import { buildGed, excerptAnswer, fixesHere, widgetHere, type Done, type Job } from "./liveged.ts";
 
 async function run(job: Job): Promise<{ done: Done; move: ArrayBuffer[] }> {
@@ -27,6 +28,8 @@ async function run(job: Job): Promise<{ done: Done; move: ArrayBuffer[] }> {
 const given = workerData as Job | { stays: true };
 // the inbox's folders looked at once while they are as they were (core/inboxscan.ts, K071): the widget's What waits
 keepScans(process.env);
+// the research's files read again only where they changed: each tree for the app reads them all (core/json.ts, K071)
+keepReads();
 if ("stays" in given) {
   // one job at a time, as they come (the bridge sends the next once this one is said)
   parentPort!.on("message", (m: { id: number; job: Job }) => {

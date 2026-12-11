@@ -1,6 +1,6 @@
 // The bridge's one thread that stays (core/liveged.ts, K063): the jobs one after another on the same thread (none
 // started anew, strom's code not loaded again each time); a job that comes while it works on a thread of its own; an
-// idle thread never holds the process (a test, a strom ending).
+// idle thread never holds the process (a test, a strom ending). The tree for the app on one that stays of its own.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -24,6 +24,13 @@ test("jobs one after another on the one thread that stays; two at once: one more
     assert.equal(liveged.threadsStarted - before, 3);
     await assert.rejects(liveged.widgetOnThread(ask));
     assert.equal(liveged.threadsStarted - before, 3, "back on the one that stays");
+    // the tree for the app on a thread that stays of its own (K071: never behind the widget's overview of the same
+    // commit, nor a thread of its own reading the whole research again for it)
+    const ged = { root: ask.root, env: ask.env, head: "", version: "3.40.0", links: [], budgetMs: 0 };
+    for (let i = 0; i < 3; i++) await assert.rejects(liveged.gedOnThread(ged), /not a Strom tree/u);
+    assert.equal(liveged.threadsStarted - before, 4, "the tree's: one thread of its own, staying");
+    await Promise.allSettled([liveged.gedOnThread(ged), liveged.widgetOnThread(ask)]);
+    assert.equal(liveged.threadsStarted - before, 4, "the tree and the widget at once: each on its own that stays");
   } finally {
     liveged.endWork();
     fs.rmSync(dir, { recursive: true, force: true });

@@ -49,7 +49,7 @@ export interface GedMade {
   /** A file with its images by reference: the hashes of the images it names (each kept: core/liveimages.ts). */
   images?: string[];
   /** What making it took (a file made now, not one kept): the bridge's log (K071). */
-  made?: { ms: number; records: number; images: number; later: number };
+  made?: { ms: number; records: number; images: number; later: number; imagesMs?: number };
 }
 
 /** What the file is made for: the tree, its head now, the app's version, the links this computer takes (said to an app that opens them). */
@@ -237,7 +237,7 @@ export function buildGed(ask: GedAsk): GedMade {
   // what came after the new images, for the next one's time
   const ended = performance.now();
   if (images) lastTailMs = ended - afterImages;
-  const made = { ms: Math.round(ended - started), records, images: images?.report.excerpts ?? 0, later: images?.report.later.length ?? 0 };
+  const made = { ms: Math.round(ended - started), records, images: images?.report.excerpts ?? 0, later: images?.report.later.length ?? 0, ...(images ? { imagesMs: Math.round(afterImages - started) } : {}) };
   return { head: h, version: version ?? "", links: offered.join(" "), bytes, left, ...(imageRef ? { images: [...named].sort() } : {}), made };
 }
 
@@ -511,18 +511,24 @@ const WORKER = new URL(`./liveged-worker${path.extname(fileURLToPath(import.meta
 const running = new Set<Worker>();
 
 /**
- * The bridge's thread that stays (K063: a new thread for each job loaded strom's code anew each time — a CPU's second
- * or two, every minute with the widget): one job at a time on it; a job that comes while it works, or for other
- * settings (env), on a thread of its own as before. It fails or ends: the jobs on it fail, the next one starts another.
+ * The bridge's threads that stay (K063: a new thread for each job loaded strom's code anew each time — a CPU's second
+ * or two, every minute with the widget): one for the tree for the app, one for the rest (the widget, the fixes, the
+ * excerpts) — the tree after a commit came while the widget's overview of the same commit was made, on a thread of its
+ * own that read the whole research anew (K071: what a thread that stays read before is read again only where it
+ * changed, core/json.ts keepReads). One job at a time on each; a job that comes while it works, or for other settings
+ * (env), on a thread of its own as before. It fails or ends: the jobs on it fail, the next one starts another.
  */
 type Staying = { w: Worker; env: string; busy: boolean; next: number; waiting: Map<number, { resolve: (d: Done & { ok: true }) => void; reject: (e: Error) => void }> };
-let stays: Staying | undefined;
+type Lane = "ged" | "other";
+const stays = new Map<Lane, Staying>();
+
+const laneOf = (job: Job): Lane => (job.job === "ged" ? "ged" : "other");
 
 /** Every thread at work ended (the bridge ends: nothing it made is wanted any more). */
 export function endWork(): void {
   for (const w of running) void w.terminate();
   running.clear();
-  stays = undefined;
+  stays.clear();
 }
 
 /** How many threads were started for jobs (the bridge's log, tests). */
@@ -532,11 +538,13 @@ function envOf(job: Job): Record<string, string> {
   return Object.fromEntries(Object.entries(job.ask.env).filter((e): e is [string, string] => typeof e[1] === "string"));
 }
 
-/** The thread that stays, started when there is none (none: it is busy, or made for other settings). */
+/** The job's thread that stays, started when there is none (none: it is busy, or made for other settings). */
 function stayingFor(job: Job): Staying | undefined {
   const env = envOf(job);
   const sig = JSON.stringify(env);
-  if (stays) return stays.env === sig && !stays.busy ? stays : undefined;
+  const lane = laneOf(job);
+  const had = stays.get(lane);
+  if (had) return had.env === sig && !had.busy ? had : undefined;
   const w = new Worker(WORKER, { workerData: { stays: true }, env });
   threadsStarted++;
   running.add(w);
@@ -544,7 +552,7 @@ function stayingFor(job: Job): Staying | undefined {
   const fail = (e: Error) => {
     for (const p of s.waiting.values()) p.reject(e);
     s.waiting.clear();
-    if (stays === s) stays = undefined;
+    if (stays.get(lane) === s) stays.delete(lane);
   };
   w.on("message", (m: { id: number; done: Done }) => {
     const p = s.waiting.get(m.id);
@@ -563,7 +571,7 @@ function stayingFor(job: Job): Staying | undefined {
   });
   // nothing to wait for while it has no job (after its listeners: one added later holds the process again)
   w.unref();
-  stays = s;
+  stays.set(lane, s);
   return s;
 }
 
