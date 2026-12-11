@@ -378,8 +378,10 @@ mniejszej liczby zapytań do archiwum.
   się tylko niepewnymi miejscami: bliższy widok może czytać dokładniej, nawet gdy niepewnych miejsc nie ubywa.
 - **Obowiązuje od:** badanie 1.14.0
 - **Od badania 1.29.0:** `strom doctor` przy droższej zmianie mówi, dlaczego zaleca ją zostawić.
+- **Od badania 1.43.0:** kilka zespołów droższych od zmian wprowadzonych przez strom to w `strom doctor` jeden wiersz
+  (ile, o ile na skan, zalecane zachowanie); każdy zespół z drogą z powrotem w `strom media calibrate --report`.
 
-<!-- zdroj: research:src/core/tune.ts:1-21 (A1–A7) · src/core/readstats.ts:88-99 TUNING smallest, backAfterDays · src/core/config.ts:337 tune.auto · src/commands/calibrate.ts:394-420 · assets/lang/cs.json ui.doc.tuneworse, ui.doc.tuneworse.a, ui.doc.tuneworse.b (důvod od commitu 9bd14e84, 1.29.0) -->
+<!-- zdroj: research:src/core/tune.ts:1-21 (A1–A7) · src/core/readstats.ts:88-99 TUNING smallest, backAfterDays · src/core/config.ts:337 tune.auto · src/commands/calibrate.ts:394-420 · assets/lang/cs.json ui.doc.tuneworse, ui.doc.tuneworse.a, ui.doc.tuneworse.b (důvod od commitu 9bd14e84, 1.29.0), ui.doc.tuneworse.many, ui.tune.dearer (src/cli/tunereset.ts dearerText, dearerLines; 1.43.0) -->
 
 <a id="R8.5"></a>
 ## R8.5 Własny odczyt głównego agenta

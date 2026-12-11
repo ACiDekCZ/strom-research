@@ -343,8 +343,10 @@ strom měří, jak čtení skenů probíhá, a podle toho sám mění, jak se č
   i když nejistých míst neubude.
 - **Platí od:** výzkum 1.14.0
 - **Od výzkumu 1.29.0:** `strom doctor` u dražší změny říká, proč ji doporučí ponechat.
+- **Od výzkumu 1.43.0:** víc sad dražších od změn stromu je v `strom doctor` jedním řádkem (kolik, o kolik na sken,
+  doporučeno ponechat); každá sada s cestou zpět v `strom media calibrate --report`.
 
-<!-- zdroj: research:src/core/tune.ts:1-21 (A1–A7) · src/core/readstats.ts:88-99 TUNING smallest, backAfterDays · src/core/config.ts:337 tune.auto · src/commands/calibrate.ts:394-420 · assets/lang/cs.json ui.doc.tuneworse, ui.doc.tuneworse.a, ui.doc.tuneworse.b (důvod od commitu 9bd14e84, 1.29.0) -->
+<!-- zdroj: research:src/core/tune.ts:1-21 (A1–A7) · src/core/readstats.ts:88-99 TUNING smallest, backAfterDays · src/core/config.ts:337 tune.auto · src/commands/calibrate.ts:394-420 · assets/lang/cs.json ui.doc.tuneworse, ui.doc.tuneworse.a, ui.doc.tuneworse.b (důvod od commitu 9bd14e84, 1.29.0), ui.doc.tuneworse.many, ui.tune.dearer (src/cli/tunereset.ts dearerText, dearerLines; 1.43.0) -->
 
 <a id="R8.5"></a>
 ## R8.5 Vlastní čtení hlavního agenta
