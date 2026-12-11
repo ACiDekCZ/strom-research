@@ -351,12 +351,13 @@ export function looksLikeLimit(text: string): { limit: boolean; resumeAt?: strin
 }
 
 /**
- * Whether an agent that failed said it does not take its model (Codex: HTTP 400 "the model is not supported", OpenCode:
- * 410 "model … no longer available", "unknown model", model_not_found) — any agent's words, never a guess on a failure
- * that names no model.
+ * Whether an agent that failed said it does not take its model (Claude Code: "There's an issue with the selected model
+ * (…). It may not exist or you may not have access to it.", Codex: HTTP 400 "the model is not supported", OpenCode:
+ * 410 "model … no longer available", "Model not found: …", ProviderModelNotFoundError, "unknown model", model_not_found)
+ * — any agent's words, never a guess on a failure that names no model.
  */
 export function looksLikeModelRejected(text: string): boolean {
-  return /\bmodels?\b[^\n]{0,80}?\b(?:not supported|unsupported|not available|no longer (?:available|supported|served)|not found|does not exist|doesn't exist|not valid|invalid|deprecated|retired|gone)\b|\b(?:unsupported|unknown|invalid) model\b|model_not_found|model[_ ]not[_ ]supported/i.test(text);
+  return /\bmodels?\b[^\n]{0,80}?\b(?:not supported|unsupported|not available|no longer (?:available|supported|served)|not found|(?:does|may) not exist|doesn't exist|not valid|invalid|deprecated|retired|gone)\b|\b(?:unsupported|unknown|invalid) model\b|issue with the selected model\b|model_not_found|ModelNotFound|model[_ ]not[_ ]supported/i.test(text);
 }
 
 /** The error codes of a connection that failed on the way and may well work again a few seconds later. */
