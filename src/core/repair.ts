@@ -18,7 +18,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import * as git from "./git.ts";
-import { hasErrors, type Finding } from "./check.ts";
+import type { Finding } from "./check.ts";
 import { lastSealed, notDownloaded, notDownloadedError, REPAIR_IN_TERMINAL_HINT, SEALED_PATHS, settleLeftovers, snapshot, verifyFast, verifyFull, type Integrity } from "./integrity.ts";
 import { guard } from "./guard.ts";
 import { GIT_DAMAGED, isCloudCopy } from "./accept.ts";
@@ -299,7 +299,7 @@ export function finishLeftWork(tree: Tree): LeftWork {
   let snap: ReturnType<typeof snapshot>;
   try {
     snap = snapshot(tree);
-    if (!snap.changes.length || hasErrors([...verifyFast(tree, snap).findings, ...guard(tree, snap)])) return { lock, files: 0, unstaged: 0 };
+    if (!snap.changes.length || [...verifyFast(tree, snap).findings, ...guard(tree, snap)].some((f) => f.level === "error")) return { lock, files: 0, unstaged: 0 };
   } catch {
     // git cannot read its history: strom repair says what it can do
     return { lock, files: 0, unstaged: 0 };
