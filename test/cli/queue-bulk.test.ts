@@ -220,7 +220,7 @@ test("restore of a change of state (N1 of 180's check): drop [open, put aside] �
     // its was: the state it was given back from, so the change of the change can be undone again
     assert.deepEqual(undo.body.done.map((d: { state: string; was: unknown }) => [d.state, d.was]), [["open", { state: "dropped", by: "person" }], ["parked", { state: "dropped", by: "person" }], ["parked", { state: "dropped", by: "person" }]]);
     const log = (await request(`${url}/log`)).body.entries as { head: string; text: string[] }[];
-    assert.equal(log.find((e) => e.head === undo.body.head)?.text.length, 1, JSON.stringify(log[0]));
+    assert.deepEqual(log.find((e) => e.head === undo.body.head)?.text, ["Vráceno, jak bylo: 3 úkoly"], JSON.stringify(log[0]));
     // at work: skipped; a state no change of state leaves, a reason with another state: refused or skipped
     await w.ok(["task", "start", "T3"]);
     const doing = await request(`${url}/queue`, "POST", { do: "restore", was: [{ task: "T3", state: "parked" }] });

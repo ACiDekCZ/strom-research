@@ -356,6 +356,7 @@ export const PHRASES = {
   "log.task.bulk.last": "{n, plural, one {# task} other {# tasks}} at the end of the queue",
   "log.task.bulk.default": "{n, plural, one {# task} other {# tasks}} back in the queue's own order",
   "log.task.bulk.restore": "{n, plural, one {# task} other {# tasks}} in the queue's order as before",
+  "log.task.bulk.back": "Back as before: {n, plural, one {# task} other {# tasks}}",
   "log.task.bulk.park": "Put aside: {n, plural, one {# task} other {# tasks}}",
   "log.task.bulk.drop": "Dropped: {n, plural, one {# task} other {# tasks}}",
   "log.task.bulk.wake": "Back in the queue: {n, plural, one {# task} other {# tasks}}",

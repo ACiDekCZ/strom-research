@@ -185,7 +185,7 @@ export function stateChanged(t: Task, state: Task["state"], fields: Partial<Task
 const FROM: Record<"park" | "drop" | "wake", Task["state"][]> = { park: ["open"], drop: ["open", "parked"], wake: ["parked", "dropped"] };
 
 /** How a line of the history says a bulk change (its summary begins so; core/changelog.ts folds it into one line). */
-export const BULK_SUMMARY = /^bulk (next|last|default|restore|park|drop|wake): (\d+) /u;
+export const BULK_SUMMARY = /^bulk (next|last|default|restore|back|park|drop|wake): (\d+) /u;
 
 /**
  * The bulk change written, as one operation (one commit): the tasks it took, those it skipped and why. With `person`
@@ -294,7 +294,9 @@ export function bulkQueue(
       wake: "back in the queue",
     };
     const named = ids.length > 12 ? `${ids.slice(0, 12).join(", ")} …` : ids.join(", ");
-    tree.putMany(changed, [], { op, targets: ids, summary: `bulk ${how}: ${ids.length} tasks ${said[how]} (${named})`, ...(opts.reason?.trim() && !order ? { reason: opts.reason.trim() } : {}) });
+    // states given back: said so (not "their turn as it was")
+    const back = op === "task.restore";
+    tree.putMany(changed, [], { op, targets: ids, summary: back ? `bulk back: ${ids.length} tasks back as they were, the person's choice (${named})` : `bulk ${how}: ${ids.length} tasks ${said[how]} (${named})`, ...(opts.reason?.trim() && !order ? { reason: opts.reason.trim() } : {}) });
     return { done, skipped };
   });
 }
