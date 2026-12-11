@@ -270,7 +270,7 @@ function headAsync(root: string, git: string): Promise<string> {
 }
 
 /** Seconds as the bridge's log says them. */
-function secs(ms: number): string {
+export function secs(ms: number): string {
   return `${(ms / 1000).toFixed(1)} s`;
 }
 

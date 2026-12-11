@@ -156,6 +156,12 @@
 //                          3 _ROLE the person's role as written), under a fact of a person or a family a role at
 //                          another's event (2 _STROM_ROLE <role>, 3 _STROM_AT @…@ only of this file, 4 TYPE its tag) —
 //                          feature event.share: read by strom intake and strom sync, kept and given back as they came
+//   GET <token>/ged.state  whether a tree for the app is being made (feature ged.building, K071: a large research takes
+//                          minutes): {building: false} or {building: true, phase: waiting (an ask waits for the commits
+//                          to stop) | making, since (ISO), ms (so far), head?, images? (ref | data), media?} — and the last
+//                          one made, {last: {head, images, ms, at}}; answered at once, never waiting for /status or the
+//                          making. An app whose /tree.ged has not come yet does not give up while it says building. The
+//                          event ged on /events says the same as a making starts and ends ({building, …}).
 //   GET <token>/image/<sha256>   one image the file names by reference: the JPEG (a file of the app's tree, media=app:
 //                          its working copy from the shared store, of its type), Cache-Control private, a year, immutable,
 //                          ETag its hash (If-None-Match: 304); never made because it is asked for — 404 image.unknown
@@ -1145,7 +1151,7 @@ import { excerptLevel, excerptSizes, INPUT_MARK, LEVELS, turned } from "./excerp
 import { endWork, excerptAnswer, excerptOnThread, fixesOnThread, gedOnThread, gedSizeKnown, gedVariant, storedGed, storeGed, threadsStarted, tidyStoredGeds, widgetOnThread, type GedImages, type GedMade } from "./liveged.ts";
 import { IMAGE_MIME, IMAGE_SHA, imageFile, readImage } from "./liveimages.ts";
 import { markServedWithMedia, treeMediaFile } from "./treemedia.ts";
-import { isStatusPart, splitStatus, stampOne, stampPaths, StatusBusy, StatusKeeper, STATUS_PARTS, type LogPeriod, type StatusMade, type StatusPart } from "./livestatus.ts";
+import { isStatusPart, secs, splitStatus, stampOne, stampPaths, StatusBusy, StatusKeeper, STATUS_PARTS, type LogPeriod, type StatusMade, type StatusPart } from "./livestatus.ts";
 import { timed } from "./timing.ts";
 import { archivesFile } from "./terms.ts";
 import { keyFile } from "./seal.ts";
@@ -1246,6 +1252,7 @@ import { deviceAppState, ensureDeviceApp, noteDeviceAppSource, deviceAppVersionK
 import { localName } from "./device-gateway.ts";
 import { diskVersion, lastingLauncher, stromLauncher } from "./self.ts";
 import { watchInbox } from "./inboxwatch.ts";
+import { keepScans } from "./inboxscan.ts";
 import { warmWriter } from "./warmwriter.ts";
 import { mediaQueue } from "./livequeue.ts";
 import { batchQueued, cleanQueued, queuedShas, queueTag } from "./mediaqueue.ts";
@@ -2439,7 +2446,7 @@ const MEDIA_REF_UNKNOWN = "sync.media-ref-unknown";
 /** How many hashes POST /media/known takes at once. */
 export const MEDIA_KNOWN_MAX = 5000;
 
-export const BRIDGE_FEATURES = ["sync.again", "sync.undoneSince", "sync.takenBack", "sync.conflictEdit", "sync.since", "sync.ids", "family.noCouple", "family.alone", "adopt.transfer", "adopt.empty", "material.list", "person.titles", "media.codes", "hypothesis.links", "status.recent", "spend.readers", "hypothesis.intree", "archive.permission", "task.check", "waiting.groups", "waiting.sent", "waiting.note", "batch.kept", "live.end", "whats.new", "terminal.choice", "person.marriedSurname", "phone", "read.now", "read.sync", "excerpt.get", "log.sources", "material.assign", "material.thumb", "seal.foreign", "tree.state", "disk.full", "tree.notDownloaded", "sync.removed", "tree.kind", "experiments", "experiments.off", "experiments.link", "experiments.split", "history.events", "history.hide", "experiments.pace", "history.first", "history.regions", "history.hide.all", "history.skip", "history.map", "history.delete", "history.delete.restore", "stories.history", "history.place", "surnames.suggest", "surnames.read", "lineage.read", "duplicates.judge", "quality.dismiss", "quality.read", "person.primary", "fixes.list", "fixes.towns", "history.back", "places.identify", "places.answer", "places.undo", "tasks.offLine", "status.busy", "history.kinds", "history.align", "places.nameKinds", "directions.edit", "directions.order", "directions.found", "directions.people", "directions.places", "offLine.branches", "queue.own", "story.sources", "queue.page", "status.parts", "waiting.answer", "browser.state", "working.place", "working.family", "working.helps", "hypotheses.decide", "sources.confirm", "read.sourceTask", "read.sourceTask.unsure", "read.choose", "read.choices.now", "read.source", "read.sourceEntry", "read.blindText", "read.kinds", "read.variantKind", "read.readerState", "live.idle", "live.stop", "live.start", "sources.proposal", "sources.proposal.undo", "origin", "origin.ids", "origin.import", "verify", "verify.bulk", "facts.confirm", "verify.stop", "verify.seen", "ged.stale", "facts.confirm.value", "ged.etag", "ged.imagesByHash", "hypothesis.decide.link", "hypotheses.accept.link", "sources.fields", "sources.split", "queue.search", "queue.next", "work.link", "run.tasks", "queue.kind", "work.tasks", "verify.tryFirst", "event.share", "citations.order", "sync.notWritten.codes", "citations.main", "citations.remove", "books", "media.app", "material.links", "material.edit", "material.uses", "material.sort", "tasks.audit", "handoffs", "material.sourceOf", "material.left", "material.sameAs", "material.accepted", "material.decided", "material.sortRun", "material.delete", "inbox.aside", "source.retract", "material.trees", "census", "house", "house.material", "house.confirm", "house.import", "house.auto", "house.request", "house.chat", "house.look", "house.story", "house.located", "house.lookKnown", "house.storyState", "agent.login", "name-status", "task.holds", "archive.holds", "media.queued", "media.known", "intake.auto", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sync.mediaRef", "person.contact", "person.marriageOrder", "media.list", "media.list.source", "waiting.gain", "sort.confirm", "working.saving", "waiting.retry", "sort.confirm.app", "run.confirm", "finds", "finds.person", "glance", "people.search", "waiting.import", "waiting.sentDay", "waiting.persons", "material.houses", "health", "health.ai", "audit.decide", "diary", "diary.range", "diary.search", "log.since", "diary.houses", "working.sessionSince", "queue.state", "run.finish", "browser.fix", "books.whole", "books.fix", "inbox.zip", "ask", "find", "history.tasks", "history.plan", "history.drop.keep", "history.delete.bulk", "history.hide.bulk", "experiments.historyMode", "experiments.historyPlaces.on", "history.place.direct", "task.instruction", "task.undo", "app.records", "quality.house", "decide.here", "decide.parents", "decide.person", "decide.note", "decide.bulk", "decide.by", "decide.claims", "hypothesis.stays", "hypothesis.wrote", "waiting.check", "here.state"] as const;
+export const BRIDGE_FEATURES = ["sync.again", "sync.undoneSince", "sync.takenBack", "sync.conflictEdit", "sync.since", "sync.ids", "family.noCouple", "family.alone", "adopt.transfer", "adopt.empty", "material.list", "person.titles", "media.codes", "hypothesis.links", "status.recent", "spend.readers", "hypothesis.intree", "archive.permission", "task.check", "waiting.groups", "waiting.sent", "waiting.note", "batch.kept", "live.end", "whats.new", "terminal.choice", "person.marriedSurname", "phone", "read.now", "read.sync", "excerpt.get", "log.sources", "material.assign", "material.thumb", "seal.foreign", "tree.state", "disk.full", "tree.notDownloaded", "sync.removed", "tree.kind", "experiments", "experiments.off", "experiments.link", "experiments.split", "history.events", "history.hide", "experiments.pace", "history.first", "history.regions", "history.hide.all", "history.skip", "history.map", "history.delete", "history.delete.restore", "stories.history", "history.place", "surnames.suggest", "surnames.read", "lineage.read", "duplicates.judge", "quality.dismiss", "quality.read", "person.primary", "fixes.list", "fixes.towns", "history.back", "places.identify", "places.answer", "places.undo", "tasks.offLine", "status.busy", "history.kinds", "history.align", "places.nameKinds", "directions.edit", "directions.order", "directions.found", "directions.people", "directions.places", "offLine.branches", "queue.own", "story.sources", "queue.page", "status.parts", "waiting.answer", "browser.state", "working.place", "working.family", "working.helps", "hypotheses.decide", "sources.confirm", "read.sourceTask", "read.sourceTask.unsure", "read.choose", "read.choices.now", "read.source", "read.sourceEntry", "read.blindText", "read.kinds", "read.variantKind", "read.readerState", "live.idle", "live.stop", "live.start", "sources.proposal", "sources.proposal.undo", "origin", "origin.ids", "origin.import", "verify", "verify.bulk", "facts.confirm", "verify.stop", "verify.seen", "ged.stale", "facts.confirm.value", "ged.etag", "ged.imagesByHash", "hypothesis.decide.link", "hypotheses.accept.link", "sources.fields", "sources.split", "queue.search", "queue.next", "work.link", "run.tasks", "queue.kind", "work.tasks", "verify.tryFirst", "event.share", "citations.order", "sync.notWritten.codes", "citations.main", "citations.remove", "books", "media.app", "material.links", "material.edit", "material.uses", "material.sort", "tasks.audit", "handoffs", "material.sourceOf", "material.left", "material.sameAs", "material.accepted", "material.decided", "material.sortRun", "material.delete", "inbox.aside", "source.retract", "material.trees", "census", "house", "house.material", "house.confirm", "house.import", "house.auto", "house.request", "house.chat", "house.look", "house.story", "house.located", "house.lookKnown", "house.storyState", "agent.login", "name-status", "task.holds", "archive.holds", "media.queued", "media.known", "intake.auto", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sync.mediaRef", "person.contact", "person.marriageOrder", "media.list", "media.list.source", "waiting.gain", "sort.confirm", "working.saving", "waiting.retry", "sort.confirm.app", "run.confirm", "finds", "finds.person", "glance", "people.search", "waiting.import", "waiting.sentDay", "waiting.persons", "material.houses", "health", "health.ai", "audit.decide", "diary", "diary.range", "diary.search", "log.since", "diary.houses", "working.sessionSince", "queue.state", "run.finish", "browser.fix", "books.whole", "books.fix", "inbox.zip", "ask", "find", "history.tasks", "history.plan", "history.drop.keep", "history.delete.bulk", "history.hide.bulk", "experiments.historyMode", "experiments.historyPlaces.on", "history.place.direct", "task.instruction", "task.undo", "app.records", "quality.house", "decide.here", "decide.parents", "decide.person", "decide.note", "decide.bulk", "decide.by", "decide.claims", "hypothesis.stays", "hypothesis.wrote", "waiting.check", "here.state", "ged.building"] as const;
 
 /**
  * What only a research with its agent here does (accepts.read: none in an archive, nor where it waits for its agent);
@@ -4334,6 +4341,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     env.STROM_LIVE_GED_FOR !== undefined ? { version: env.STROM_LIVE_GED_FOR || undefined, ...(env.STROM_LIVE_GED_IMAGES === "ref" ? { images: "ref" as const } : {}), ...(env.STROM_LIVE_GED_MEDIA === "app" ? { media: true } : {}) } : undefined;
   // a change told once the tree that goes with it is made (sayChange: set once the bridge listens)
   let sayChange: ((from: string, to: string) => void) | undefined;
+  // …and a tree for the app being made, and made (the event ged, feature ged.building)
+  let sayGed: ((what: object) => void) | undefined;
   // the files kept on disk written one after another
   let storing: Promise<void> = Promise.resolve();
   /** The excerpts the tree's file of that head leaves out, though the research has them (the same for every app): /excerpts. */
@@ -4616,7 +4625,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
   };
   // the variant each file made is of (its ETag is told by its head and variant)
   const madeFor = new WeakMap<GedMade, string>();
-  /** The ETag of a file made: none for one with images left for later (made again with them next time). */
+  /** The ETag of a file made: none for one with images left for later (the app never keeps it as whole: made again when the tree changes). */
   const gedTagOf = (made: GedMade): string | undefined => {
     const variant = madeFor.get(made);
     return variant === undefined || made.left.sources.some((x) => x.omitted.why === "later") ? undefined : gedTag(made.head, variant);
@@ -4654,12 +4663,39 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
   };
   // the file being made now and what for (one at a time: the requests for the same wait for it together)
   let making: { key: string; done: Promise<GedMade> } | undefined;
+  // what is being made for the app and the last one made (GET /ged.state, the event ged; feature ged.building, K071):
+  // the asks of /tree.ged not answered yet, the making now
+  let gedAsks = 0;
+  let gedAskedAt: number | undefined;
+  let gedNow: { since: number; head: string; images: GedImages; media: boolean } | undefined;
+  let gedLast: { head: string; images: GedImages; ms: number; at: string } | undefined;
+  /** What GET /ged.state answers: a tree for the app being made (or an ask waiting for the commits to stop), the last one made. */
+  const gedState = () => {
+    const last = gedLast ? { last: gedLast } : {};
+    if (gedNow) return { building: true, phase: "making", since: new Date(gedNow.since).toISOString(), ms: Date.now() - gedNow.since, head: gedNow.head, images: gedNow.images, ...(gedNow.media ? { media: true } : {}), ...last };
+    if (gedAsks > 0 && gedAskedAt !== undefined) return { building: true, phase: "waiting", since: new Date(gedAskedAt).toISOString(), ms: Date.now() - gedAskedAt, ...last };
+    return { building: false, ...last };
+  };
+  /** An ask of /tree.ged counted until it is answered (or its connection closes). */
+  const gedAsked = (res: http.ServerResponse) => {
+    if (gedAsks++ === 0) gedAskedAt = Date.now();
+    let done = false;
+    const end = () => {
+      if (done) return;
+      done = true;
+      if (--gedAsks === 0) gedAskedAt = undefined;
+    };
+    res.once("close", end);
+    res.once("finish", end);
+  };
   /**
    * The tree for the app made for its head and variant, when it is not made yet: kept on disk from before (a bridge
    * started again, a research that did not change), else made on a thread of its own (core/liveged.ts), the bridge
-   * answering everything else meanwhile, and kept on disk — but a file with images left for later (the time to make
-   * them ran out), made again next time.
+   * answering everything else meanwhile, and kept on disk — a file with images left for later (the time to make them
+   * ran out) too, given without an ETag until the tree changes.
    */
+  // the time new images are made for (STROM_LIVE_IMAGES_MS: tests, a file with its images left for later)
+  const imagesMs = Number(env.STROM_LIVE_IMAGES_MS ?? LIVE_IMAGES_MS);
   const makeGed = async (version: string | undefined, images: GedImages = "data", media = false): Promise<GedMade> => {
     for (;;) {
       const h = headHere();
@@ -4683,10 +4719,27 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
             madeFor.set(stored, variant);
             return stored;
           }
-          const made = await gedOnThread({ root, env, head: h, version, links: offered, budgetMs: LIVE_IMAGES_MS, ...(images === "ref" ? { images } : {}), ...(media ? { media } : {}) });
+          const asked = performance.now();
+          gedNow = { since: Date.now(), head: h, images, media };
+          sayGed?.({ building: true, phase: "making", since: new Date(gedNow.since).toISOString(), head: h, images, ...(media ? { media: true } : {}) });
+          let made: GedMade;
+          try {
+            made = await gedOnThread({ root, env, head: h, version, links: offered, budgetMs: imagesMs, ...(images === "ref" ? { images } : {}), ...(media ? { media } : {}) });
+          } catch (e) {
+            gedNow = undefined;
+            sayGed?.({ building: false, head: h, images, failed: true });
+            throw e;
+          }
+          gedNow = undefined;
+          gedLast = { head: made.head, images, ms: Math.round(performance.now() - asked), at: new Date().toISOString() };
+          sayGed?.({ building: false, ...gedLast });
           madeFor.set(made, variant);
-          if (made.head === h && !made.left.sources.some((x) => x.omitted.why === "later"))
-            storing = storing.then(() => storeGed(root, variant, made)).catch((e) => noteLive(root, `the tree's file not kept on disk: ${errorText(e)}`));
+          // how long it took, said in the log (K071: minutes on a large research, nothing said of it)
+          if (made.made) noteLive(root, `the tree's file for app ${version ?? "?"} (images ${images}${media ? ", the app's files" : ""}) made in ${secs(performance.now() - asked)} (built ${secs(made.made.ms)}): ${made.made.records} records, ${made.made.images} images${made.made.later ? `, ${made.made.later} sources' images left for later` : ""}, ${(made.bytes.length / 1048576).toFixed(1)} MB`);
+          // kept on disk with its images left for later too (K071: a large research made again at each start of the
+          // bridge, half a minute, for the same head): given again without an ETag, its images made the next time the
+          // tree changes or as the app asks for them (/excerpt) — never all of them meanwhile, unasked
+          if (made.head === h) storing = storing.then(() => storeGed(root, variant, made)).catch((e) => noteLive(root, `the tree's file not kept on disk: ${errorText(e)}`));
           return made;
         };
         const now = { key, done: job() };
@@ -5794,10 +5847,15 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         gedFollow = { version, images, ...(media ? { media } : {}) };
         // the app has the tree of the head now (its ETag, feature ged.etag): 304 at once, nothing made
         if (gedUnchanged(req, res, version, images, media)) return;
+        // waiting for its answer (GET /ged.state, feature ged.building)
+        gedAsked(res);
         // the last one made at once, the new one told by an event (feature ged.stale)
         if (new URLSearchParams((req.url ?? "").split("?")[1] ?? "").get("stale") === "1") giveStale(req, res, version, images, media).catch((e) => failed(req, res, e));
         // made when the commits stop coming (an agent's commands one after another): once for them all
         else afterQuiet(() => giveGed(req, res, version, images, media).catch((e) => failed(req, res, e)));
+      } else if (what === "ged.state" && !sub) {
+        // a tree for the app being made (feature ged.building): at once, nothing made or waited for
+        res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(JSON.stringify(gedState()));
       } else if (what === "image" && sub && !act) {
         giveImage(req, res, decoded(sub).toLowerCase()).catch((e) => failed(req, res, e));
       } else if (what === "events") {
@@ -10516,6 +10574,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       const send = (event: string, data: unknown) => {
         for (const s of streams) s.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
       };
+      sayGed = (what) => safe("the event ged", () => send("ged", what));
       // a tree given older than the research (?stale=1) and the one of its head made since: the change from the older
       sayChange = (from, to) =>
         safe("a change", () => {
@@ -10667,6 +10726,9 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       };
       // the folders of the shared inbox tasks wait on (core/inboxwatch.ts): images the person saves there taken as they
       // come — a strom of the bridge's, as the person — and a task they complete back in the queue
+      // the inbox's folders looked at once while they are as they were (K071: a whole book saved there, its files
+      // stated five times at each look, held a core on Windows)
+      keepScans(env);
       const inbox = watchInbox({
         root,
         env,
@@ -10786,7 +10848,9 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         const wt = widget?.takeTimes?.() ?? { count: 0 };
         const ms = (t: { count: number; lastMs?: number; maxMs?: number }) => (t.count ? ` (last ${t.lastMs} ms, longest ${t.maxMs} ms)` : "");
         const threads = threadsStarted - costThreads;
-        noteLive(root, `cost of ${Math.round((at - costAt) / 60_000)} min: CPU ${share.toFixed(2)} % (user ${Math.round(cpu.user / 1000)} ms, system ${Math.round(cpu.system / 1000)} ms); /status made ${st.count}×${ms(st)}; widget made ${wt.count}×${ms(wt)}; git asked of the commit ${headWatch.gits - costGits}×; ${counted(threads, "thread")} started`);
+        // …and the inbox's folders looked at (K071: on Windows a whole core went there, the line said nothing of it)
+        const ib = inbox.takeTimes();
+        noteLive(root, `cost of ${Math.round((at - costAt) / 60_000)} min: CPU ${share.toFixed(2)} % (user ${Math.round(cpu.user / 1000)} ms, system ${Math.round(cpu.system / 1000)} ms); /status made ${st.count}×${ms(st)}; widget made ${wt.count}×${ms(wt)}; git asked of the commit ${headWatch.gits - costGits}×; ${counted(threads, "thread")} started; inbox looked at ${ib.count}× (${ib.totalMs} ms${ib.count ? `, longest ${ib.maxMs} ms` : ""}; ${ib.scanned} folder scans, ${ib.kept} kept)`);
         costAt = at;
         costCpu = process.cpuUsage();
         costGits = headWatch.gits;

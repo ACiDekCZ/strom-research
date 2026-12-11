@@ -14,12 +14,13 @@ import http from "node:http";
 import zlib from "node:zlib";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { hasGit, type World } from "../helpers.ts";
+import { bridgeLogSince, hasGit, until, type World } from "../helpers.ts";
 import { world, stromRepo, tsx } from "./excerpts.helpers.ts";
 import { imageSize } from "../../src/image/index.ts";
 import { validateGedcom } from "../../src/gedcom/validate.ts";
 import { BRIDGE_FEATURES, IMAGES_AT_ONCE } from "../../src/core/live.ts";
 import { imageFile, imageStoreDir, putImage, readImage, sweepImages } from "../../src/core/liveimages.ts";
+import { gedStoreDir } from "../../src/core/liveged.ts";
 
 const opts = { skip: !hasGit || process.platform === "win32", timeout: 240_000 };
 const APP = "https://beta.stromapp.info";
@@ -209,6 +210,44 @@ test("the file by reference names the same images as the whole file, byte for by
     const added = refsIn((await ask(`${info.url}/tree.ged?images=ref`)).text).map((r) => r.sha);
     assert.deepEqual(added.filter((s) => !all.includes(s)).length, 1);
     assert.ok(all.every((s) => added.includes(s)));
+  } finally {
+    await w.run(["live", "stop"]);
+    w.cleanup();
+  }
+});
+
+test("a file with its images left for later is kept on disk: a bridge started again gives it at once, still without an ETag, nothing made again; a commit makes it with its images and an ETag (K071)", opts, async () => {
+  const w = await research();
+  // no time to make an image: every excerpt left for later
+  const info = (await w.ok(["live", "start", "--json"], { env: { STROM_LIVE_IMAGES_MS: "0" } })).json as { url: string };
+  try {
+    const first = await ask(`${info.url}/tree.ged?images=ref`);
+    assert.equal(first.status, 200);
+    assert.equal(first.headers.etag, undefined, "not whole: no ETag");
+    // (one image made before the time is looked at)
+    assert.ok(refsIn(first.text).length < 3);
+    await until("kept on disk", () => fs.existsSync(gedStoreDir(w.cwd)) && fs.readdirSync(gedStoreDir(w.cwd)).some((f) => f.endsWith(".ged")));
+    const made = () => bridgeLogSince(w.cwd, 0).filter((l) => /the tree's file for app .* made in/u.test(l)).length;
+    assert.equal(made(), 1);
+    assert.ok(bridgeLogSince(w.cwd, 0).some((l) => /\d+ sources' images left for later/u.test(l)), "the log says what was left");
+
+    // started again: the same file from the disk, nothing made, still no ETag; what it leaves out still told
+    await w.ok(["live", "stop"]);
+    const again = (await w.ok(["live", "start", "--json"], { env: { STROM_LIVE_IMAGES_MS: "0" } })).json as { url: string };
+    const kept = await ask(`${again.url}/tree.ged?images=ref`);
+    assert.deepEqual([kept.status, kept.headers.etag, kept.text], [200, undefined, first.text]);
+    assert.equal(made(), 1, "nothing made again");
+    const left = JSON.parse((await ask(`${again.url}/excerpts?missing=1`)).text) as { count: number };
+    assert.ok(left.count >= 1);
+
+    // with time for its images, a commit: the file with them, whole, with an ETag
+    await w.ok(["live", "stop"]);
+    const whole = (await w.ok(["live", "start", "--json"])).json as { url: string };
+    await w.ok(["person", "add", "Anna /Lhotová/", "--sex", "F"]);
+    const after = await ask(`${whole.url}/tree.ged?images=ref`);
+    assert.equal(after.status, 200);
+    assert.equal(refsIn(after.text).length, 3);
+    assert.ok(after.headers.etag);
   } finally {
     await w.run(["live", "stop"]);
     w.cleanup();

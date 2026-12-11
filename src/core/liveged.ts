@@ -48,6 +48,8 @@ export interface GedMade {
   left: { head: string; level: string; sources: LeftOut[] };
   /** A file with its images by reference: the hashes of the images it names (each kept: core/liveimages.ts). */
   images?: string[];
+  /** What making it took (a file made now, not one kept): the bridge's log (K071). */
+  made?: { ms: number; records: number; images: number; later: number };
 }
 
 /** What the file is made for: the tree, its head now, the app's version, the links this computer takes (said to an app that opens them). */
@@ -84,66 +86,119 @@ export interface Answer {
   body: unknown;
 }
 
+/**
+ * What a version of the app reads of the tree's file: the gates of core/stromapp.ts (each the first version of the app
+ * that reads a part). The file is made by these, never by the version itself — two versions that read the same get the
+ * same file, its ETag and its copy kept on disk (K071: a new version of the app no longer makes a large tree again).
+ */
+export function gedGates(settings: Settings, version: string | undefined) {
+  return {
+    opens: appOpensLinks(settings, version),
+    edges: appShowsEdges(settings, version),
+    storyDrafts: appShowsStoryDrafts(settings, version),
+    coupleResi: appShowsCoupleEvents(settings, version),
+    sourceReads: appShowsSourceReads(settings, version),
+    confirms: appConfirmsTranscripts(settings, version),
+    factStatus: appShowsFactStatus(settings, version),
+    archive: appKnowsArchive(settings, version),
+    turnsExcerpts: appTurnsExcerpts(settings, version),
+    noCouple: appKnowsNoCouple(settings, version),
+    marriageOrder: appKnowsFamsOrder(settings, version, true),
+    houses: appReadsHouses(settings, version, true),
+    houseMore: appReadsHouseMore(settings, version),
+    appRecords: appReadsAppRecords(settings, version),
+    titles: appReadsTitles(settings, version),
+    hypothesisLinks: appShowsHypothesisLinks(settings, version),
+    hypothesisDecider: appShowsHypothesisDecider(settings, version),
+    hypothesisPick: appDecidesHypotheses(settings, version),
+    conflictSides: appDecidesConflicts(settings, version),
+    decideHere: appDecidesHere(settings, version),
+    decideClaims: appDecidesClaims(settings, version),
+    readings: appShowsReadings(settings, version),
+    readsAgain: appReadsSourcesAgain(settings, version),
+    omitted: appShowsOmittedImages(settings, version),
+    surnameGroups: appReadsSurnameGroups(settings, version),
+    lines: appReadsLines(settings, version),
+    placeRecords: appReadsPlaceRecords(settings, version),
+    origins: appShowsOrigin(settings, version),
+    verify: appShowsVerify(settings, version),
+    table: appShowsResearchTable(settings, version),
+    sourceFields: appReadsSourceFields(settings, version),
+    nameStatus: appReadsNameStatus(settings, version),
+    mainCitations: appReadsMainCitation(settings, version),
+  };
+}
+
+/** The gates of a version of the app as one short key (the names of those open, in their order). */
+export function gedGatesKey(settings: Settings, version: string | undefined): string {
+  return Object.entries(gedGates(settings, version))
+    .filter(([, open]) => open)
+    .map(([name]) => name)
+    .join(" ");
+}
+
 /** The tree for the app at a head, for a version of the app (made where it is called: on a thread of its own in the bridge). */
 export function buildGed(ask: GedAsk): GedMade {
+  const started = performance.now();
   const { root, env, head: h, version } = ask;
   const tree = Tree.open(root, env);
   const settings = new Settings(env, {});
   // the images from the cache; new ones made for a while at most (the rest the next time the tree changes)
   const set = excerptSettings(tree);
   const images = set ? planExcerpts(tree, set.shared, { quality: set.quality, for: set.for, maxBytes: set.mb * 1024 * 1024, budgetMs: ask.budgetMs }) : undefined;
-  // an app that opens strom-research:// links: each excerpt's mark, and the links this computer takes
-  const opens = appOpensLinks(settings, version);
+  // what this version of the app reads (the gates of core/stromapp.ts): the file is made by them, not by the version
+  const g = gedGates(settings, version);
+  const opens = g.opens;
   // …and where the tree ends, for an app that shows it
-  const edges = appShowsEdges(settings, version);
-  const storyDrafts = appShowsStoryDrafts(settings, version);
-  const coupleResi = appShowsCoupleEvents(settings, version);
-  const sourceReads = appShowsSourceReads(settings, version);
-  const confirms = sourceReads && appConfirmsTranscripts(settings, version);
-  const factStatus = appShowsFactStatus(settings, version);
-  const archive = appKnowsArchive(settings, version);
-  const turnsExcerpts = appTurnsExcerpts(settings, version);
-  const noCouple = appKnowsNoCouple(settings, version);
+  const edges = g.edges;
+  const storyDrafts = g.storyDrafts;
+  const coupleResi = g.coupleResi;
+  const sourceReads = g.sourceReads;
+  const confirms = sourceReads && g.confirms;
+  const factStatus = g.factStatus;
+  const archive = g.archive;
+  const turnsExcerpts = g.turnsExcerpts;
+  const noCouple = g.noCouple;
   // the order of a person's marriages by hand (spec 152): to an app of unknown version too, an older one skips the line
-  const marriageOrder = appKnowsFamsOrder(settings, version, true);
+  const marriageOrder = g.marriageOrder;
   // what the person said of the houses (spec 170): to an app that reads its _HOUSE, of unknown version too; the lines
   // of spec 170 only to one that reads them
-  const houses = appReadsHouses(settings, version, true) ? { more: appReadsHouseMore(settings, version) } : undefined;
+  const houses = g.houses ? { more: g.houseMore } : undefined;
   // …and what only the app keeps of its tree (spec 168): its lists and views, the portraits' crops with its files
-  const appRecords = appReadsAppRecords(settings, version) ? {} : undefined;
-  const titles = appReadsTitles(settings, version);
-  const hypothesisLinks = appShowsHypothesisLinks(settings, version);
-  const hypothesisDecider = appShowsHypothesisDecider(settings, version);
+  const appRecords = g.appRecords ? {} : undefined;
+  const titles = g.titles;
+  const hypothesisLinks = g.hypothesisLinks;
+  const hypothesisDecider = g.hypothesisDecider;
   // what a pick of a hypothesis in the app needs (spec 074): the agent's proposal never where no agent works
-  const hypothesisPick = appDecidesHypotheses(settings, version) ? { agent: !actsAsArchive(tree) } : undefined;
-  const conflictSides = appDecidesConflicts(settings, version);
+  const hypothesisPick = g.hypothesisPick ? { agent: !actsAsArchive(tree) } : undefined;
+  const conflictSides = g.conflictSides;
   // …and a child's parents, a person removed on one side, for an app that decides them itself (spec 174 U3)
-  const decideHere = conflictSides && appDecidesHere(settings, version);
+  const decideHere = conflictSides && g.decideHere;
   // …and why, who and when each conflict was decided, for an app that decides a conflict between sources (spec 177)
-  const decideClaims = appDecidesClaims(settings, version) ? { agent: !actsAsArchive(tree) } : undefined;
-  const readings = appShowsReadings(settings, version);
+  const decideClaims = g.decideClaims ? { agent: !actsAsArchive(tree) } : undefined;
+  const readings = g.readings;
   // …and which sources can be read again from their original here, for an app that offers it (never in an archive)
   const shared = settings.shared()?.value;
-  const original = appReadsSourcesAgain(settings, version) && !actsAsArchive(tree) ? (s: Source) => readsAgain(tree, shared, s) : undefined;
+  const original = g.readsAgain && !actsAsArchive(tree) ? (s: Source) => readsAgain(tree, shared, s) : undefined;
   // …and why a source has no image though the research has one, for an app that says so and asks for it
-  const omitted = !!images && appShowsOmittedImages(settings, version);
+  const omitted = !!images && g.omitted;
   // …and the groups of surname forms and the suggestions rejected, for an app that reads them (strom sync takes them back)
-  const surnameGroups = appReadsSurnameGroups(settings, version) ? surnamesForExport(tree) : undefined;
+  const surnameGroups = g.surnameGroups ? surnamesForExport(tree) : undefined;
   // …and the bounds of a lineage the person set, for an app that keeps them (strom sync takes them back)
-  const lines = appReadsLines(settings, version) ? lineMarks(tree) : undefined;
+  const lines = g.lines ? lineMarks(tree) : undefined;
   // …and the research's place records with each fact's place pointing to its record, for an app that reads them
-  const placeRecords = appReadsPlaceRecords(settings, version);
+  const placeRecords = g.placeRecords;
   // …and where each value came from (an import, the user, the research), for an app that shows it (spec 066)
-  const origins = appShowsOrigin(settings, version);
+  const origins = g.origins;
   // …and the verification of facts against their originals, for an app that shows it (spec 065)
-  const verify = appShowsVerify(settings, version) ? verifyMarks(tree) : undefined;
+  const verify = g.verify ? verifyMarks(tree) : undefined;
   // …and the research in its table: each person's places among the lines, what waits outside, who it added
-  const table = appShowsResearchTable(settings, version) ? tableMarks(tree) : undefined;
+  const table = g.table ? tableMarks(tree) : undefined;
   // …and each source's location field by field (folio, image, the rest), for an app that reads them
-  const sourceFields = appReadsSourceFields(settings, version);
+  const sourceFields = g.sourceFields;
   // …and the user's main citation of a fact with the events each source records, for an app that reads them (spec 095)
-  const nameStatus = appReadsNameStatus(settings, version);
-  const mainCitations = appReadsMainCitation(settings, version);
+  const nameStatus = g.nameStatus;
+  const mainCitations = g.mainCitations;
   const left = {
     head: h,
     level: set?.quality ?? LEVELS[1]!.name,
@@ -162,7 +217,11 @@ export function buildGed(ask: GedAsk): GedMade {
   // its bytes in a buffer of their own: handed to the bridge's thread without a copy
   const bytes = Buffer.from(new ArrayBuffer(Buffer.byteLength(text)));
   bytes.write(text);
-  return { head: h, version: version ?? "", links: offered.join(" "), bytes, left, ...(imageRef ? { images: [...named].sort() } : {}) };
+  // what it took: its records (each line of level 0 but the head and the end) and images, those left for later
+  let records = 0;
+  for (let i = text.indexOf("\n0 @"); i >= 0; i = text.indexOf("\n0 @", i + 4)) records++;
+  const made = { ms: Math.round(performance.now() - started), records, images: images?.report.excerpts ?? 0, later: images?.report.later.length ?? 0 };
+  return { head: h, version: version ?? "", links: offered.join(" "), bytes, left, ...(imageRef ? { images: [...named].sort() } : {}), made };
 }
 
 /**
@@ -191,7 +250,7 @@ export function gedVariant(root: string, env: Env, version: string | undefined, 
   const tree = Tree.open(root, env);
   const settings = new Settings(env, {});
   // the images by reference: a variant of its own (its own ETag); the file with them in it as before (its ETag kept)
-  return JSON.stringify({ strom: VERSION, app: version ?? "", links, excerpts: settings.excerpts(tree.config), shared: settings.shared()?.value ?? "", scheme: linkScheme(env), copy: stromAppUrl(settings), archive: actsAsArchive(tree), ...(images === "ref" ? { images } : {}), ...(media ? { media: "app" } : {}) });
+  return JSON.stringify({ strom: VERSION, app: gedGatesKey(settings, version), links, excerpts: settings.excerpts(tree.config), shared: settings.shared()?.value ?? "", scheme: linkScheme(env), copy: stromAppUrl(settings), archive: actsAsArchive(tree), ...(images === "ref" ? { images } : {}), ...(media ? { media: "app" } : {}) });
 }
 
 /**
