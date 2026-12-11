@@ -570,6 +570,13 @@ export function changeLines(tree: Tree, ops: Op[], subject: string, lang: string
       say(phrase(lang, o.op === "contact.fix" ? "log.contact.fix" : "log.contact.unfix", { n }));
       continue;
     }
+    // the occupations of children that were a form's column withdrawn by strom's fix, or put back
+    // (quality/child-occupations.json)
+    if (o.op === "childocc.fix" || o.op === "childocc.unfix") {
+      const n = /: (\d+) in /u.exec(o.summary)?.[1] ?? String(o.targets.length);
+      say(phrase(lang, o.op === "childocc.fix" ? "log.childocc.fix" : "log.childocc.unfix", { n }));
+      continue;
+    }
     // the house numbers of facts set right by strom's fix (a marker taken off, a note's number the house), or put back
     // (quality/house-numbers.json)
     if (o.op === "housenumber.fix" || o.op === "housenumber.unfix") {

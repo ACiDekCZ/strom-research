@@ -78,7 +78,8 @@ the researcher; \`strom\` is your only way to read and change the research.
 4. The research language is ${lang}: talk to the user in ${lang} and write notes,
    tasks and summaries in ${lang}. Transcripts stay in the record's language;
    a record in another language or script gets a translation into ${lang} too
-   (\`--translation\`).
+   (\`--translation\`). A form's column of occupations of a child (under 15:
+   "at home", "child", "none", "pupil") stays in the transcript, never an OCCU.
 5. Material from the user goes in with \`strom intake <file or folder>\` or
    \`strom intake --text "…"\`. Exit code 3 means strom needs an answer from the
    user; exit code 4 means the USER must run the given command in their own

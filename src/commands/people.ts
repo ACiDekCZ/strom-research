@@ -36,6 +36,7 @@ import {
 import { resolveResearch } from "./research.ts";
 import { alignCopies } from "../core/household.ts";
 import { religionFactFor } from "../core/religion.ts";
+import { CHILD_YEARS, childOccupation, factDate } from "../core/childoccupation.ts";
 import { editNote, notesOf, restoreName, restoreNote, retractName, retractNote } from "../core/retractions.ts";
 import { DEATH_AFTER_YEARS, unprovenPeople, type UnprovenKind } from "../core/review.ts";
 import { foldText } from "../core/text.ts";
@@ -915,6 +916,8 @@ register(
       // one faith is one fact: another record of it is one more citation of the fact there (a changed faith is a new one)
       const again = religion && String(opts.value ?? "").trim() ? tree.withTreeLock(() => religionAgain(tree, owner, opts, citations)) : undefined;
       if (again) return again;
+      // a form's column of occupations of a child (at home, child, none, pupil): no occupation — its transcript holds it
+      if (owner.startsWith("P") && eventKind(args[1]!) === "OCCU" && !tree.personWrites) refuseChildOccupation(tree, owner, opts, citations);
       const r = addEvent(tree, owner, {
         kind: args[1]!,
         date: opts.date as string | undefined,
@@ -1179,6 +1182,9 @@ register(
         const before = findEventOwner(tree, id).event;
         const changed = factChanges(before, parts);
         if (cite) checkCited(tree, cite);
+        // a child's column of occupations made the value of an occupation: no occupation (D15a)
+        if (!tree.personWrites && owner.type === "person" && before.kind === "OCCU" && typeof opts.value === "string")
+          refuseChildOccupation(tree, owner.id, { value: opts.value, ...(parts.date !== undefined ? { date: parts.date || undefined } : { date: before.date }) }, [...before.citations, ...(cite ? [cite] : [])]);
         // the person (their terminal, the Strom app): theirs from now on
         if (tree.personWrites) return editEvent(tree, id, { ...parts, ...rest, mark: (b, n) => personChangedFact(tree, b, n, cite ? [cite] : []) }, reason);
         // confirmed by the person against the scan (spec 065): its status theirs, its value a proposal as the user's
@@ -1405,6 +1411,28 @@ function unprovenList(ctx: Context, tree: Tree, people: Person[], gens: Map<stri
       })),
     },
   };
+}
+
+/**
+ * What the occupation column of a form says of a child (D15a): at home, child, none, pupil — of a person certainly under
+ * 15 at the date of the fact (its own, else its record's) and the birth known, never a fact OCCU; the words stay in the
+ * record's transcript. An age not known, or an adult's value ("a woman in the household"): written as given.
+ */
+function refuseChildOccupation(tree: Tree, owner: string, opts: Record<string, unknown>, citations: Citation[]): void {
+  const p = tree.get<Person>(owner);
+  const value = typeof opts.value === "string" ? opts.value : undefined;
+  const date = typeof opts.date === "string" && opts.date.trim() ? parseDate(opts.date) : undefined;
+  const age = p && p.type === "person" ? childOccupation(tree, p, { kind: "OCCU", value, date, citations }) : undefined;
+  if (age === undefined) return;
+  const at = factDate(tree, date, citations) ?? "";
+  throw new UsageError(
+    `${owner} is ${age} at ${at}: "${value}" in a column of occupations says no occupation of a child under ${CHILD_YEARS} — nothing written`,
+    {
+      code: "event.child-occupation",
+      params: { person: owner, value: value ?? "", age: String(age), date: at },
+      hint: "leave it in the record's transcript, as the record writes it (strom source show S…); an occupation the person had later goes on with its own record",
+    },
+  );
 }
 
 /**
