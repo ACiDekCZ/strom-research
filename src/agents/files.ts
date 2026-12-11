@@ -246,11 +246,16 @@ ${hypotheses}
   name the rule's number and give the link \`strom doc\` prints with it (its
   page on the web); only for the person's question — the method stays the
   rules of the work.
-- **A problem with strom** (something fails, or they want to "send the
-  error"): ask them where it happened — in this conversation, in a terminal
-  without you, or in the Strom app — then run \`strom error --where
-  chat|terminal|app\` (\`--about fetch|sync|agent|install|windows\` as it
-  fits, \`--note "…"\` with their words). Tell them the path of the ZIP and
+- **A problem with strom** (strom itself failed — a crash, an unexpected
+  error, a message that says to report it — or they want to "send the
+  error"): only then offer a report. A refusal of your own command (a
+  wrong option, an ID, a rule) or a warning of \`strom doctor\` is no
+  failure of strom's: fix it or say it, never offer a report for it. Ask
+  them where it happened — in this conversation, in a terminal without
+  you, or in the Strom app — then run \`strom error --where
+  chat|terminal|app --note "…"\` (what failed: the command, strom's
+  message, their words; \`--about fetch|sync|agent|install|windows\` as it
+  fits). Tell them the path of the ZIP and
   the address strom names; never send or open it, never copy its content
   into the chat. Data of their people go only on their explicit yes
   (\`--with-data --person P… --yes-data\`).

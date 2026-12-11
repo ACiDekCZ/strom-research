@@ -83,7 +83,7 @@ test("nothing in the research is written: its files, their times and git as they
   const config = path.join(w.env.STROM_CONFIG_DIR!, "config.json");
   const before = { files: snapshot(root), status: gitStatus(root), commits: gitCount(root), config: fs.readFileSync(config, "utf8") };
   await w.ok(["error", "--yes", "--about", "fetch", "--about", "sync", "--about", "agent", "--about", "install"]);
-  await w.ok(["error", "--yes", "--json"], { env: { CLAUDECODE: "1", CLAUDE_CODE_SESSION_ID: "s-9" } });
+  await w.ok(["error", "--yes", "--json", "--note", "strom person show failed"], { env: { CLAUDECODE: "1", CLAUDE_CODE_SESSION_ID: "s-9" } });
   assert.deepEqual(changed(before.files, snapshot(root)), []);
   assert.equal(gitStatus(root), before.status);
   assert.equal(gitCount(root), before.commits);
@@ -165,7 +165,7 @@ test("under an agent: the commands of its own session (K3.3), and where the prob
   await w.ok(["person", "add", "Vojtěch /Lhoták/", "--sex", "M"], { env: agent });
   await w.run(["person", "show", "P9999"], { env: agent });
   await w.ok(["person", "list", "--limit", "3"], { env: agent });
-  const r = await w.ok(["error", "--yes", "--json"], { env: agent });
+  const r = await w.ok(["error", "--yes", "--json", "--note", "strom person show P9999 — no such person"], { env: agent });
   assert.equal(r.json.where, "unknown");
   assert.match(r.json.next, /^Ask the user where the problem happened/);
   assert.match(r.json.next, /--where chat\|terminal\|app/);
@@ -190,6 +190,21 @@ test("under an agent: the commands of its own session (K3.3), and where the prob
   const about = await w.run(["error", "--yes", "--about", "gedcom"], { env: agent });
   assert.equal(about.code, 2);
   assert.match(about.err, /--about takes fetch, sync, agent, install, windows/);
+  // an agent's report with no note: refused with what it takes and when a report is for (K070), nothing made
+  const zips = () => fs.readdirSync(path.join(w.env.HOME!, "Downloads")).filter((f) => f.endsWith(".zip")).length;
+  const before = zips();
+  for (const note of [[], ["--note", "  "]]) {
+    const bare = await w.run(["error", "--yes", "--where", "chat", ...note], { env: agent });
+    assert.equal(bare.code, 2, bare.err);
+    assert.match(bare.err, /an agent's report says what failed: --note with the command, strom's message and the user's words/);
+    assert.match(bare.err, /strom error --where chat --note "<the command> — <strom's message> — <the user's words>"/);
+    assert.match(bare.err, /only when strom itself failed[^]*a refusal of your own command or a warning of strom doctor is no failure of strom's/);
+  }
+  assert.equal(zips(), before, "no report made");
+  // a person at a terminal: no note needed, as ever
+  const person = await w.ok(["error", "--yes", "--where", "terminal", "--json"]);
+  assert.equal(person.json.where, "terminal");
+  assert.equal(zips(), before + 1);
   w.cleanup();
 });
 

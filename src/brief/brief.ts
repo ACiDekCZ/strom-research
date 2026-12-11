@@ -1837,7 +1837,7 @@ export function buildBrief(
         : "",
       // a problem with strom the user reports (spec 070 K3.1): the report, never its content in the chat
       // in short (the brief's budget): the whole in the guide and AGENTS.md
-      alone ? "" : "- a problem with strom reported: ask where it happened, strom error --where chat|terminal|app, tell the ZIP's path; never send, open or copy it",
+      alone ? "" : "- a problem with strom (it failed, or the user asks — never your own refused command or a doctor's warning): ask where, strom error --where chat|terminal|app --note \"what failed\", tell the ZIP's path; never send, open or copy it",
       "- a command you need: strom help <command> (short, with examples) — the full guide: strom guide",
     ].filter(Boolean).join("\n"),
   });
