@@ -11,6 +11,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { World, hasGit } from "../helpers.ts";
+import { fixedClock } from "../fixed-clock.ts";
 
 async function world(t: TestContext): Promise<World> {
   const w = new World();
@@ -161,23 +162,33 @@ test("a sealed record truly deleted is still said, staged or not — never taken
   assert.match(fs.readFileSync(rec, "utf8"), /Jan/u);
 });
 
-test("a git that ended mid-way left its index.lock: strom repair takes a stale one away, a fresh one stays", { skip: !hasGit }, async (t) => {
+test("a git that ended mid-way left its index.lock: strom repair takes a stale one away, a fresh one stays; a write takes a stale one away itself (K072)", { skip: !hasGit }, async (t) => {
+  const clock = fixedClock();
+  t.after(clock.stop);
   const w = await world(t);
+  Object.assign(w.env, clock.env);
   const lock = path.join(w.cwd, ".git", "index.lock");
+  const age = (min: number) => {
+    const at = new Date(Date.now() - min * 60_000);
+    fs.utimesSync(lock, at, at);
+  };
   fs.writeFileSync(lock, "");
+  age(0);
   // a moment old: some git may be at work — left where it is
   let r = await w.run(["repair", "--json"]);
   assert.ok(fs.existsSync(lock));
   assert.notEqual(r.json?.lock, true);
-  // an hour old: no git holds its index that long
-  const old = new Date(Date.now() - 60 * 60_000);
-  fs.utimesSync(lock, old, old);
   const write = await w.run(["person", "add", "Marie /Lhotáková/", "--sex", "F"]);
   assert.notEqual(write.code, 0);
-  assert.match(write.err, /strom repair/u, write.err);
+  assert.doesNotMatch(write.err, /strom repair/u, write.err);
+  // an hour old: no git holds its index that long
+  age(60);
   r = await w.ok(["repair", "--json"]);
   assert.equal(r.json.lock, true);
   assert.equal(fs.existsSync(lock), false);
+  fs.writeFileSync(lock, "");
+  age(60);
   await w.ok(["person", "add", "Marie /Lhotáková/", "--sex", "F"]);
+  assert.equal(fs.existsSync(lock), false);
   assert.equal(status(w), "");
 });

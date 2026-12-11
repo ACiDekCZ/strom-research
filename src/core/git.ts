@@ -14,6 +14,7 @@ import { which } from "./which.ts";
 import { noteSpawn, timed } from "./timing.ts";
 import { waitingOnGit } from "./gitwait.ts";
 import { gitRefusedWhere, gitRefusedWords, gitUnwritable, refusedCode, writeRefusal } from "./writable.ts";
+import { gitAtWork } from "./gitprocs.ts";
 
 export interface GitResult {
   status: number;
@@ -201,9 +202,9 @@ export function runGitLater(cwd: string, args: string[], timeoutMs = 60_000): Pr
 }
 
 /** A git that failed: interrupted, refused writing into the research (git.unwritable), or its own words. */
-function gitFailed(cwd: string, args: string[], r: GitResult, what = `git ${args[0]}`): StromError {
+function gitFailed(cwd: string, args: string[], r: GitResult, what = `git ${args[0]}`, kept?: LockKept): StromError {
   const said = r.stderr.trim() || r.stdout.trim();
-  return gitInterrupted(args, r) ?? (gitRefusedWords(said) ? gitUnwritable(gitRefusedWhere(cwd, said), said) : indexLocked(said) ? indexLockedError(what, said) : new StromError(`${what} failed: ${said}`));
+  return gitInterrupted(args, r) ?? (gitRefusedWords(said) ? gitUnwritable(gitRefusedWhere(cwd, said), said) : indexLocked(said) ? indexLockedError(what, said, kept) : new StromError(`${what} failed: ${said}`));
 }
 
 /** git refused because its index is locked ("Unable to create '…/index.lock': File exists"). */
@@ -211,21 +212,39 @@ function indexLocked(said: string): boolean {
   return /index\.lock['"]?: File exists/u.test(said);
 }
 
+/** Said by a git that failed: its error, else its output. */
+const saidBy = (r: GitResult) => r.stderr.trim() || r.stdout.trim();
+
 /**
- * git's index locked: another git at work in the research, or the lock a git that ended mid-way left (killed with the
- * command that ran it). Never "remove the file manually" for a person: strom repair takes a stale one away.
+ * git's index locked, and the lock kept (freeLeftIndexLock): a git still at work, or a lock younger than
+ * STALE_INDEX_LOCK_MS — one a git that ended mid-way left strom takes away by itself once it is that old (K072: never
+ * strom repair for it, which returned the research to its sealed state as well; never "remove the file manually").
  */
-function indexLockedError(what: string, said: string): StromError {
+function indexLockedError(what: string, said: string, kept?: LockKept): StromError {
+  const working = kept === "at-work" || kept === "held";
   return new StromError(`${what} failed: git's index is locked (.git/index.lock) — another git is at work in the research, or one that ended mid-way left its lock`, {
-    hint: "strom repair   (takes away a lock no git has held for 10 minutes; then run the command again)",
+    hint: working
+      ? "run the command again once the other git has ended   (another strom, or a program working with git; a lock no git holds any more strom takes away by itself)"
+      : `run the command again in a few minutes   (a lock no git holds strom takes away by itself once it is ${STALE_INDEX_LOCK_MS / 60_000} minutes old)`,
     code: "git.index-locked",
+    ...(working ? { hintCode: "git.index-locked.at-work" } : {}),
     details: [said],
   });
 }
 
+/**
+ * A git that writes: refused for a lock of git's index a git that ended mid-way left (freeLeftIndexLock), the lock taken
+ * away and the git run once more (K072).
+ */
 function git(cwd: string, args: string[], input?: string): string {
-  const r = runGit(cwd, args, input);
-  if (r.status !== 0) throw gitFailed(cwd, args, r);
+  let r = runGit(cwd, args, input);
+  let kept: LockKept | undefined;
+  if (r.status !== 0 && !r.signal && indexLocked(saidBy(r))) {
+    const left = freeLeftIndexLock(cwd);
+    if (left.freed) r = runGit(cwd, args, input);
+    else kept = left.kept;
+  }
+  if (r.status !== 0) throw gitFailed(cwd, args, r, undefined, kept);
   return r.stdout;
 }
 
@@ -625,8 +644,10 @@ export function unstage(dir: string, paths: string[]): string | undefined {
   let said: string | undefined;
   for (const part of pathParts(paths.map((p) => p.replace(/\\/g, "/")))) {
     try {
-      const r = runGit(dir, ["reset", "-q", "--", ...part]);
-      if (r.status !== 0) said ??= r.stderr.trim() || r.stdout.trim() || `git reset ended with ${r.status}`;
+      let r = runGit(dir, ["reset", "-q", "--", ...part]);
+      // a lock a git that ended mid-way left: taken away, git reset once more (K072)
+      if (r.status !== 0 && !r.signal && indexLocked(saidBy(r)) && freeLeftIndexLock(dir).freed) r = runGit(dir, ["reset", "-q", "--", ...part]);
+      if (r.status !== 0) said ??= saidBy(r) || `git reset ended with ${r.status}`;
     } catch (e) {
       said ??= (e as Error).message;
     }
@@ -650,6 +671,39 @@ export function staleIndexLock(dir: string, now = Date.now()): string | undefine
   } catch {
     return undefined;
   }
+}
+
+/** Why a lock of git's index stays: young (younger than STALE_INDEX_LOCK_MS), a git at work, or held open by a program. */
+export type LockKept = "young" | "at-work" | "held";
+
+/**
+ * Take away a lock of git's index a git that ended mid-way left (K072: killed with the command that ran it — a closed
+ * window, an agent's limit on a long command — every write after it refused): only the lock, never another file of
+ * .git; only one STALE_INDEX_LOCK_MS old (git holds its index for a moment while it writes it); never while a git is
+ * at work in the research, as far as the system says (gitAtWork; where it cannot say, the lock's age alone). On Windows
+ * a lock a live git holds open is not removed either (held). Nothing of the research is lost: the lock holds no work, git's
+ * index stays as it was before the git that left it. `atWork` stands in for the table of processes (tests).
+ */
+export function freeLeftIndexLock(dir: string, o: { now?: number; atWork?: (root: string) => boolean | undefined } = {}): { freed?: string; kept?: LockKept } {
+  const lock = indexLock(dir);
+  let st: fs.Stats;
+  try {
+    st = fs.statSync(lock);
+  } catch {
+    return {};
+  }
+  if (!st.isFile()) return { kept: "held" };
+  if ((o.now ?? Date.now()) - st.mtimeMs < STALE_INDEX_LOCK_MS) return { kept: "young" };
+  if ((o.atWork ?? gitAtWork)(dir) === true) return { kept: "at-work" };
+  try {
+    // the same lock as was looked at (never one a git made meanwhile)
+    const now = fs.statSync(lock);
+    if (now.mtimeMs !== st.mtimeMs || now.size !== st.size || now.ino !== st.ino) return { kept: "young" };
+    fs.unlinkSync(lock);
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === "ENOENT" ? { freed: lock } : { kept: "held" };
+  }
+  return { freed: lock };
 }
 
 /** File content at a revision, or undefined if it did not exist there. */

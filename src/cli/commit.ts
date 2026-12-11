@@ -2,6 +2,7 @@
 // every change is committed by strom, behind the check + guard gate.
 
 import { hasErrors } from "../core/check.ts";
+import { freeLeftIndexLock } from "../core/git.ts";
 import { giveNotesBack, guard } from "../core/guard.ts";
 import { snapshot, verifyFast } from "../core/integrity.ts";
 import { isArchive } from "../core/mode.ts";
@@ -10,14 +11,17 @@ import type { Context } from "./context.ts";
 import type { CommandDef } from "./registry.ts";
 import { counted } from "./format.ts";
 
-export function commitMessage(summaries: string[], command: string, via?: AppClient): string {
+export function commitMessage(summaries: string[], command: string, via?: AppClient, note?: string): string {
   const unique = [...new Set(summaries)];
   const subject = unique.length === 1 ? unique[0]! : `${command}: ${unique.length} changes`;
-  const body = unique.length > 1 ? "\n\n" + unique.map((s) => `- ${s}`).join("\n") : "";
+  const body = (unique.length > 1 ? "\n\n" + unique.map((s) => `- ${s}`).join("\n") : "") + (note ? `\n\n${note}` : "");
   // the device of the Strom app whose send it is (spec 094): one line after the rest, the format otherwise as it was
   const device = via ? `\n\nVia: ${via.name ?? via.id} (${via.id})` : "";
   return subject + body + device;
 }
+
+/** A commit's word that it took away a lock of git's index left by a git that ended mid-way (K072), and committed its work. */
+export const LOCK_FREED_NOTE = "A lock of git's index a git that ended mid-way left taken away; the sealed work its write left uncommitted committed with this.";
 
 export interface NotCommitted {
   message: string;
@@ -55,7 +59,16 @@ export function autoCommit(ctx: Context, def: CommandDef): NotCommitted | undefi
         problems: errors.map((f) => ({ ...(f.id ? { id: f.id } : {}), ...(f.file ? { file: f.file } : {}), message: f.message })),
       };
     }
-    const message = commitMessage((gave ? tree.uncommitted() : ops).map((o) => o.summary), `strom ${def.path.join(" ")}`, ops.find((o) => o.via)?.via);
+    // a lock of git's index a git that ended mid-way left (K072: a commit killed with the command that ran it): taken
+    // away, and what strom sealed and that write never committed taken with this commit — the check above found every
+    // change sealed — never left for strom repair, which would return it to the sealed state
+    const freed = !!freeLeftIndexLock(tree.root).freed;
+    const message = commitMessage(
+      (gave ? tree.uncommitted() : ops).map((o) => o.summary),
+      `strom ${def.path.join(" ")}`,
+      ops.find((o) => o.via)?.via,
+      freed ? LOCK_FREED_NOTE : undefined,
+    );
     // Only the files this command wrote, plus the free-form folders the agent
     // may edit — `git add` then never has to scan the whole data/ tree.
     const written = new Set<string>(["data/_counters.json"]);
@@ -69,6 +82,7 @@ export function autoCommit(ctx: Context, def: CommandDef): NotCommitted | undefi
     for (const f of fast.sealedBefore ?? []) written.add(f);
     // and a write whose commit never came (its log untouched for long, its process gone): its log and files with it
     for (const f of fast.leftBehind ?? []) written.add(f);
+    if (freed) for (const c of snap.changes) written.add(c.path);
     // an archive: no agent edits its free-form folders — a person's own file in notes/ is theirs, never swept into a
     // commit of something else (found on Windows: strom mode committed a file of the user's) — nor by the switch itself
     const free = isArchive(tree) || def.path[0] === "mode" ? ["inputs", "output"] : ["notes", "tools", "inputs", "output"];
