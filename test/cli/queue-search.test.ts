@@ -123,9 +123,9 @@ test("bridge: GET /queue?q= — a task number beyond 300, done (elsewhere), a pe
     const s = (await get(`${url}/status?app=3.24.0`)).body;
     assert.ok(s.features.includes("queue.search"));
 
-    // without q: as before, byte for byte the same before and after a search
+    // without q: as before (+ counts, feature queue.kinds), byte for byte the same before and after a search
     const plain = await get(`${url}/queue?from=0&count=50`);
-    assert.deepEqual(Object.keys(plain.body), ["items", "total", "from", "next", "rev", "head"]);
+    assert.deepEqual(Object.keys(plain.body), ["items", "total", "from", "next", "rev", "counts", "head"]);
     const whole = await pages(url, "", 100);
     const next = whole.items.filter((x) => x.state === "next");
     assert.equal(whole.total, 337, "338 tasks, T0005 done");
