@@ -6,6 +6,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { World, hasGit } from "../helpers.ts";
 import { recentNow } from "../../src/core/recent.ts";
 import { fixedClock } from "../fixed-clock.ts";
@@ -61,5 +64,32 @@ test("a quiet research: the last 24 hours kept until its oldest commit leaves th
   } finally {
     clock.stop();
     w.cleanup();
+  }
+});
+
+test("the last 24 hours the bridge before this one worked out: taken only for the very commit and while still fresh there — else worked out anew, never said for another commit (K071)", async () => {
+  const { recentTakeOver } = await import("../../src/core/recent.ts");
+  const clock = fixedClock();
+  const roots = new Map<string, string>();
+  try {
+    const now = Date.now();
+    const value = (head: string, atMs: number) => ({ hours: 24, since: new Date(atMs - 24 * 3_600_000).toISOString(), from: null, head, at: new Date(atMs).toISOString(), commits: 1, persons: { added: 1, ids: ["P1"] }, sources: { added: 0, ids: [] } });
+    // a folder of its own each (no git there: nothing worked out, the value taken or nothing)
+    const root = (n: string) => roots.get(n) ?? (roots.set(n, fs.mkdtempSync(path.join(os.tmpdir(), `strom-recent-${n}-`))), roots.get(n)!);
+    recentTakeOver(root("same"), { value: value("aaa", now - 60_000), leaves: null });
+    assert.equal(recentNow(root("same"), {}, "aaa", now)?.head, "aaa", "the same commit, a minute old: said at once");
+    recentTakeOver(root("other"), { value: value("aaa", now - 60_000), leaves: null });
+    assert.equal(recentNow(root("other"), {}, "bbb", now), undefined, "another commit: never said for it");
+    recentTakeOver(root("old"), { value: value("aaa", now - 2 * 3_600_000), leaves: null });
+    assert.equal(recentNow(root("old"), {}, "aaa", now), undefined, "worked out two hours ago: no longer fresh");
+    recentTakeOver(root("left"), { value: value("aaa", now - 40 * 60_000), leaves: now - 60_000 });
+    assert.equal(recentNow(root("left"), {}, "aaa", now), undefined, "its oldest commit left the window (and half an hour went by)");
+    for (const bad of [null, {}, { value: { head: "aaa" } }, { value: value("aaa", now), leaves: "x" }]) {
+      recentTakeOver(root("bad"), bad);
+      assert.equal(recentNow(root("bad"), {}, "aaa", now), undefined, JSON.stringify(bad));
+    }
+  } finally {
+    clock.stop();
+    for (const r of roots.values()) fs.rmSync(r, { recursive: true, force: true });
   }
 });

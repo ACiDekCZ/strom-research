@@ -106,6 +106,15 @@ test("a bridge started again answers its first /status at once from what the one
     // kept for the next bridge (written after it was made)
     const kept = `${w.cwd}/.strom/live-status.json`;
     await until("/status kept", () => fs.existsSync(kept), { ms: 10_000 });
+    // the last 24 hours, worked out after the first /status was answered, kept with it (written again once worked out)
+    const recentKept = () => {
+      try {
+        return (JSON.parse(fs.readFileSync(kept, "utf8")) as { more?: { recent?: { value?: { head?: string } } | null } }).more?.recent?.value;
+      } catch {
+        return undefined;
+      }
+    };
+    await until("the last 24 hours kept", () => !!recentKept(), { ms: 10_000 });
     await w.ok(["live", "stop"]);
 
     // started again, each making of /status held 4 s (a long research), told busy after 1 s: never busy, never waited
@@ -114,9 +123,12 @@ test("a bridge started again answers its first /status at once from what the one
     const first = await get(`${info.url}/status?poll=1`);
     assert.equal(first.code, 200, first.body);
     assert.ok(first.ms < pause * 0.5, `the first /status waited ${Math.round(first.ms)} ms of the making's ${pause} ms`);
-    const said = JSON.parse(first.body) as { persons: number; tree: { name: string } };
+    const said = JSON.parse(first.body) as { persons: number; tree: { name: string }; head: string; recent?: { head: string; persons: { added: number } } };
     assert.equal(said.persons, 1);
     assert.equal(said.tree.name, "Lhotákovi");
+    // the last 24 hours said at once too, of the very commit (found 11 December 2026: missing in 7 restarts of 9)
+    assert.equal(said.recent?.head, said.head, first.body.slice(0, 400));
+    assert.equal(said.recent?.persons.added, 1);
     // the research changed: made anew (what the bridge before made is never said for another state)
     await w.ok(["person", "add", "Anna /Lhotáková/", "--sex", "F", "--born", "1852"]);
     let got: Got = first;

@@ -259,7 +259,7 @@ export interface KeeperOpts {
    * research's folder): a bridge started again answers its first ask with it at once while the research is exactly as
    * it was (K071); none: not kept.
    */
-  kept?: { file: string; stamp: string };
+  kept?: { file: string; stamp: string; more?: { give: () => unknown; take: (stored: unknown) => void } };
 }
 
 /** How long /status took to be made, for the bridge's log (K063: the next report has numbers without asking). */
@@ -356,18 +356,25 @@ export class StatusKeeper {
   private loadKept(): void {
     const k = this.o.kept;
     if (!k) return;
-    let stored: { stamp?: unknown; made?: Record<string, StatusMade> };
+    let stored: { stamp?: unknown; made?: Record<string, StatusMade>; more?: unknown };
     try {
       stored = JSON.parse(fs.readFileSync(k.file, "utf8")) as typeof stored;
     } catch {
       return; // none yet, or not whole: made as for a first bridge
     }
     if (stored.stamp !== k.stamp || !stored.made || typeof stored.made !== "object") return;
+    // what the bridge keeps beside (the last 24 hours): its own to check
+    if (k.more && "more" in stored) k.more.take((stored as { more?: unknown }).more);
     for (const [v, m] of Object.entries(stored.made)) {
       if (!m || typeof m.key !== "string" || typeof m.at !== "number" || typeof m.full !== "string" || typeof m.lite !== "string" || !m.parts || typeof m.parts !== "object") continue;
       this.made.set(v, m);
       this.before.add(m);
     }
+  }
+
+  /** What the bridge keeps beside changed (KeeperOpts.kept.more): written again with what was made last. */
+  keepAgain(): void {
+    if (this.made.size) this.storeKept();
   }
 
   /** What was made last kept on disk for the next bridge (written whole; one write at a time, the last one wins). */
@@ -383,7 +390,7 @@ export class StatusKeeper {
     const part = `${k.file}.${process.pid}.part`;
     void fs.promises
       .mkdir(path.dirname(k.file), { recursive: true })
-      .then(() => fs.promises.writeFile(part, JSON.stringify({ stamp: k.stamp, made })))
+      .then(() => fs.promises.writeFile(part, JSON.stringify({ stamp: k.stamp, made, ...(k.more ? { more: k.more.give() ?? null } : {}) })))
       .then(() => fs.promises.rename(part, k.file))
       .catch(() => fs.promises.rm(part, { force: true }).catch(() => undefined))
       .finally(() => {

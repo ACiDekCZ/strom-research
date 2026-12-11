@@ -1223,7 +1223,7 @@ import { knownNewerVersion, updateChannel } from "./update.ts";
 import { whatsNew } from "./whatsnew.ts";
 import type { SyncInput } from "./sync.ts";
 import { gitProgram, runGit } from "./git.ts";
-import { RECENT_HOURS, recentChanges, recentNow, type Recent } from "./recent.ts";
+import { onRecentWorkedOut, RECENT_HOURS, recentChanges, recentKept, recentNow, recentTakeOver, type Recent } from "./recent.ts";
 import { findsForApp, treeFinds } from "./phone-finds.ts";
 import { diaryAsked } from "./diary.ts";
 import { diarySearchAsked } from "./diarysearch.ts";
@@ -4460,8 +4460,10 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     logHere: (h, p) => JSON.stringify(p ? histories.period(Tree.open(root, env), h, p) : { entries: histories.log(Tree.open(root, env), h) }),
     note: (text) => noteLive(root, text),
     // what was made last, for the bridge started after this one: its first /status answered at once (K071)
-    kept: { file: path.join(root, ".strom", "live-status.json"), stamp: `${VERSION}\n${root}` },
+    // with the last 24 hours worked out last: the first /status after a start says them too (K071)
+    kept: { file: path.join(root, ".strom", "live-status.json"), stamp: `${VERSION}\n${root}`, more: { give: () => ({ recent: recentKept(root) ?? null }), take: (m) => recentTakeOver(root, (m as { recent?: unknown } | null)?.recent) } },
   });
+  onRecentWorkedOut(root, () => keeper.keepAgain());
   // GET /find on a thread of its own, its index kept while the app searches (core/livefind.ts)
   const finder = new Finder({ root, env, note: (text) => noteLive(root, text) });
   // What /status says that moves by itself and no file of the research tells (K063: never made again for it): set anew
