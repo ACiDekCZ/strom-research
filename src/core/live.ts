@@ -389,7 +389,10 @@
 //                          media.no-family {family} for a couple the research has not got; the place in the tree
 //                          (familyPhoto) a send gives it
 //                          X-Strom-Task: T… — a file for what a waiting task waits for: an input of its people
-//                          handed to it, the task back in the queue (strom media original --task); for a task that
+//                          handed to it, the task back in the queue (strom media original --task) — one the research
+//                          has as an image already (a scan of a book, an image of a source: the same SHA-256) is no
+//                          answer: 200 {known: M…, task, state: "waiting", held: {media, recordset?, title?, image?,
+//                          page?, sources?, since}, text (the research's language)}, the task waits on (1211); for a task that
 //                          waits for images of a book (accepts.media.taskImages) an image of it, X-Strom-Image: its
 //                          number (else the name's, else the order of those missing; a task that does not know
 //                          which images: the book's next free number, its waiting item's inbox.next), X-Strom-Replace:
