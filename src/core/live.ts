@@ -4460,7 +4460,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     logHere: (h, p) => JSON.stringify(p ? histories.period(Tree.open(root, env), h, p) : { entries: histories.log(Tree.open(root, env), h) }),
     note: (text) => noteLive(root, text),
     // what was made last, for the bridge started after this one: its first /status answered at once (K071)
-    kept: { file: path.join(root, ".strom", "cache", "live-status.json"), stamp: `${VERSION}\n${root}` },
+    kept: { file: path.join(root, ".strom", "live-status.json"), stamp: `${VERSION}\n${root}` },
   });
   // GET /find on a thread of its own, its index kept while the app searches (core/livefind.ts)
   const finder = new Finder({ root, env, note: (text) => noteLive(root, text) });

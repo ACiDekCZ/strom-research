@@ -254,8 +254,10 @@ export interface KeeperOpts {
   /** The commit now, as the bridge follows it (core/headwatch.ts: git only once its files changed); else git asked. */
   head?: () => Promise<string>;
   /**
-   * Where what was made last is kept for the next bridge (.strom/cache), and what it must have been made by (this strom,
-   * this research's folder): a bridge started again answers its first ask with it at once (K071), none: not kept.
+   * Where what was made last is kept for the next bridge (.strom/live-status.json, the bridge's own file as live.json:
+   * written in a research a newer strom keeps untouched too), and what it must have been made by (this strom, this
+   * research's folder): a bridge started again answers its first ask with it at once while the research is exactly as
+   * it was (K071); none: not kept.
    */
   kept?: { file: string; stamp: string };
 }
@@ -308,11 +310,6 @@ function atWorkOf(key: string): string {
   return key.split("\n")[1] ?? "";
 }
 
-/** The commit of a state's key (keyNow: its first line). */
-function headOf(key: string): string {
-  return key.split("\n")[0] ?? "";
-}
-
 /** How many versions of the app what was made is kept on disk for (the newest). */
 const KEPT_VERSIONS = 3;
 
@@ -342,10 +339,9 @@ export class StatusKeeper {
   ended = false;
 
   /**
-   * What the bridge before this one made last (KeeperOpts.kept), each answered once at the first ask for its version —
-   * made anew meanwhile — while who is at work is the same as then and the commit is, or it is younger than
-   * STATUS_OLD_MS: a bridge started again was answered busy (503) twice and 34.6 s later on a long research, its thread
-   * reading the whole research again before anything could be said (K071).
+   * What the bridge before this one made last (KeeperOpts.kept), taken at the first ask for its version while the
+   * research is exactly as it was then: a bridge started again was answered busy (503) twice and 34.6 s later on a long
+   * research, its thread reading the whole research again to say what the one before had said (K071).
    */
   private readonly before = new WeakSet<StatusMade>();
   private storing = false;
@@ -435,19 +431,18 @@ export class StatusKeeper {
     const v = version ?? "";
     const key = await this.keyNow();
     let had = this.made.get(v);
+    const oldMs = Number(this.o.env.STROM_LIVE_STATUS_OLD_MS ?? STATUS_OLD_MS);
     if (had && this.before.has(had)) {
-      // what the bridge before this one made: answered at once, made anew meanwhile — while who is at work is the same
-      // (else: what is no more) and it is of the commit now or younger than STATUS_OLD_MS; else as if none were made
+      // what the bridge before this one made: taken as this one's own while it is of the state now exactly (the same
+      // commit, who is at work and settings, its files as they were, younger than STATUS_OLD_MS); else as if none were
+      // made — never an older state said for the one now
       this.before.delete(had);
-      if (atWorkOf(had.key) === atWorkOf(key) && (headOf(had.key) === headOf(key) || Date.now() - had.at <= Number(this.o.env.STROM_LIVE_STATUS_OLD_MS ?? STATUS_OLD_MS))) {
-        this.make(version, key).catch(() => undefined);
-        return had;
+      if (had.key !== key || Date.now() - had.at > oldMs || (had.watch && stampPaths(had.watch) !== had.watchStamp)) {
+        this.made.delete(v);
+        had = undefined;
       }
-      this.made.delete(v);
-      had = undefined;
     }
     const age = had ? Date.now() - had.at : Infinity;
-    const oldMs = Number(this.o.env.STROM_LIVE_STATUS_OLD_MS ?? STATUS_OLD_MS);
     if (had && had.key === key && !this.stale && age <= oldMs && (!had.watch || stampPaths(had.watch) === had.watchStamp)) return had;
     this.stale = false;
     const fresh = this.make(version, key);

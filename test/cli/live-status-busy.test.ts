@@ -94,7 +94,7 @@ test("/status goes before the /log of the Diary asked before it: the thread's jo
   }
 });
 
-test("a bridge started again answers its first /status at once from what the one before made (K071), made anew meanwhile; ended, nothing made on its own thread", opts, async () => {
+test("a bridge started again answers its first /status at once from what the one before made of the research as it is (K071); changed, made anew; ended, nothing made on its own thread", opts, async () => {
   const w = new World();
   try {
     await w.withTree("Lhotákovi");
@@ -104,7 +104,7 @@ test("a bridge started again answers its first /status at once from what the one
     const made = await get(`${info.url}/status?poll=1`);
     assert.equal(made.code, 200, made.body);
     // kept for the next bridge (written after it was made)
-    const kept = `${w.cwd}/.strom/cache/live-status.json`;
+    const kept = `${w.cwd}/.strom/live-status.json`;
     await until("/status kept", () => fs.existsSync(kept), { ms: 10_000 });
     await w.ok(["live", "stop"]);
 
@@ -117,7 +117,7 @@ test("a bridge started again answers its first /status at once from what the one
     const said = JSON.parse(first.body) as { persons: number; tree: { name: string } };
     assert.equal(said.persons, 1);
     assert.equal(said.tree.name, "Lhotákovi");
-    // what was made before answers once: the research changed, the next asks tell it (made anew on the thread)
+    // the research changed: made anew (what the bridge before made is never said for another state)
     await w.ok(["person", "add", "Anna /Lhotáková/", "--sex", "F", "--born", "1852"]);
     let got: Got = first;
     await until("/status made anew", async () => {
@@ -130,6 +130,13 @@ test("a bridge started again answers its first /status at once from what the one
     await w.ok(["live", "stop"]);
     const log = bridgeLogSince(w.cwd, started - 1000).join("\n");
     assert.doesNotMatch(log, /made on the bridge's/u);
+
+    // the research changed since what was kept was made (Jan came after it): never said for it, made as for a first bridge
+    info = (await w.ok(["live", "start", "--json"], { env: { STROM_TEST_STATUS_MS: String(pause), STROM_LIVE_STATUS_BUSY_MS: "1000" } })).json as Info;
+    const changed = await get(`${info.url}/status?poll=1`);
+    assert.equal(changed.code, 503, changed.body);
+    await until("/status made", async () => (got = await get(`${info.url}/status?poll=1`)).code === 200, { ms: 30_000 });
+    assert.equal((JSON.parse(got.body) as { persons: number }).persons, 3);
   } finally {
     await w.run(["live", "stop"]);
     w.cleanup();
@@ -141,8 +148,8 @@ test("what a bridge kept is not believed of another strom or another research, n
   try {
     await w.withTree("Lhotákovi");
     await w.ok(["person", "add", "Matěj /Lhoták/", "--sex", "M", "--born", "1850"]);
-    const kept = `${w.cwd}/.strom/cache/live-status.json`;
-    fs.mkdirSync(`${w.cwd}/.strom/cache`, { recursive: true });
+    const kept = `${w.cwd}/.strom/live-status.json`;
+    fs.mkdirSync(`${w.cwd}/.strom`, { recursive: true });
     for (const text of [JSON.stringify({ stamp: "0.0.1\nelsewhere", made: { "": { key: "x", at: 1, full: "{}", lite: "{}", parts: {} } } }), "{"]) {
       fs.writeFileSync(kept, text);
       const info = (await w.ok(["live", "start", "--json"], { env: { STROM_TEST_STATUS_MS: "3000", STROM_LIVE_STATUS_BUSY_MS: "500" } })).json as Info;
