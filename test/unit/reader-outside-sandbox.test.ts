@@ -58,7 +58,7 @@ test("the readers' desk and rooms: in strom's own folder (never the shared one a
   }
 });
 
-test("a reader of each agent reads no project config of the folder it works in: Claude Code the user's settings alone and no hook, Codex the folder untrusted, OpenCode no project config, Grok no other agent's hooks or MCP servers", () => {
+test("a reader of each agent reads no project config of the folder it works in: Claude Code the user's settings alone and no hook, Codex the folder untrusted, OpenCode no project config, Grok no other agent's hooks", () => {
   const desk = path.join(path.parse(process.cwd()).root, "lhota-desk");
   const claude = claudeArgs({ kickoff: "", reader: true, settingsFile: "/x/reader-settings.json" });
   const at = claude.indexOf("--setting-sources");
@@ -74,7 +74,10 @@ test("a reader of each agent reads no project config of the folder it works in: 
   }
   assert.equal(OPENCODE_READER_ENV.OPENCODE_DISABLE_PROJECT_CONFIG, "1");
   const grok = grokOwnEnv({}, { reader: true });
-  for (const k of ["GROK_CLAUDE_HOOKS_ENABLED", "GROK_CURSOR_HOOKS_ENABLED", "GROK_CODEX_HOOKS_ENABLED", "GROK_CLAUDE_MCPS_ENABLED", "GROK_CURSOR_MCPS_ENABLED", "GROK_CODEX_MCPS_ENABLED"]) assert.equal(grok[k], "0", k);
+  for (const k of ["GROK_CLAUDE_HOOKS_ENABLED", "GROK_CURSOR_HOOKS_ENABLED", "GROK_CODEX_HOOKS_ENABLED"]) assert.equal(grok[k], "0", k);
+  // the user's MCP servers: theirs to choose (agent.addons), off only in a clean run
+  assert.equal(grok.GROK_CLAUDE_MCPS_ENABLED, undefined);
+  assert.equal(grokOwnEnv({}, { reader: true, clean: true }).GROK_CLAUDE_MCPS_ENABLED, "0");
   assert.equal(grokOwnEnv({}, {}).GROK_CODEX_HOOKS_ENABLED, undefined, "a session of Grok: its own settings");
 });
 

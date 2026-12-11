@@ -83,15 +83,13 @@ export const GROK_CLEAN: Readonly<Record<string, string>> = {
 };
 
 /**
- * A reader's Grok, whatever the add-ons: no hook and no MCP server of the other agents' configs it takes in (Claude
- * Code's, Cursor's, Codex's) — a reader starts outside every sandbox and the folder it works in is no project of
- * anyone's (1212, N3). Its folder is not trusted (grokTrust); Grok 1.0.62 still names a .grok/config.toml there in
- * `grok inspect`: the folder is strom's own and emptied before each reader (commands/readers.ts readerDesk).
+ * A reader's Grok, whatever the add-ons: no hook of the other agents' configs it takes in (Claude Code's, Cursor's,
+ * Codex's) — a reader starts outside every sandbox and runs no hook (a Claude Code reader neither: disableAllHooks)
+ * (1212, N3). Their MCP servers stay the person's choice (agent.addons, GROK_CLEAN). Its folder is not trusted
+ * (grokTrust); Grok 1.0.62 still names a .grok/config.toml there in `grok inspect`: the folder is strom's own and
+ * emptied before each reader (commands/readers.ts readerDesk).
  */
 export const GROK_READER: Readonly<Record<string, string>> = {
-  GROK_CLAUDE_MCPS_ENABLED: "0",
-  GROK_CURSOR_MCPS_ENABLED: "0",
-  GROK_CODEX_MCPS_ENABLED: "0",
   GROK_CLAUDE_HOOKS_ENABLED: "0",
   GROK_CURSOR_HOOKS_ENABLED: "0",
   GROK_CODEX_HOOKS_ENABLED: "0",
