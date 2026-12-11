@@ -15,7 +15,7 @@ import type { Context } from "../cli/context.ts";
 import { counted, lines, moreLine, paginate, table, truncate } from "../cli/format.ts";
 import { readingsLine, readingsOf } from "../core/readsync.ts";
 import { notFound, UsageError } from "../core/errors.ts";
-import type { Family, Input, MediaLink, Name, Person, Research, Task } from "../core/model.ts";
+import type { Family, Input, Media, MediaLink, Name, Person, Research, Task } from "../core/model.ts";
 import { collectFiles, fileSha256, inMediaStore, inputPath, inputView, MAX_IN_TREE, mimeOf, storeShared } from "../core/media.ts";
 import { create, normId, requireRecord, update } from "../core/records.ts";
 import { findHouse, recordOf } from "../core/houses.ts";
@@ -150,9 +150,26 @@ function materialLines(tree: Tree, before: Map<string, string[]>, batch?: string
   return out;
 }
 
+/** The images of books that keep a file's content, as the research names them: "B0002:12" (else the image's ID). */
+function bookImagesSaid(tree: Tree, ids: string[]): string {
+  return ids
+    .map((id) => {
+      const m = tree.get<Media>(id);
+      return m?.recordset ? `${m.recordset}${m.image !== undefined ? `:${m.image}` : ""}` : id;
+    })
+    .join(", ");
+}
+
 /** What deleting a file would take, in the research language (strom input delete --dry-run). */
-function deleteWould(lang: string, i: DeleteImpact): string {
-  const bytes = i.keptWhy === "sameAs" ? ui(lang, "ui.input.delete.bytes.sameAs", { same: (i.sameAs ?? []).join(", ") }) : i.keptWhy === "otherResearch" ? ui(lang, "ui.input.delete.bytes.otherResearch") : ui(lang, "ui.input.delete.bytes.deleted");
+function deleteWould(tree: Tree, lang: string, i: DeleteImpact): string {
+  const bytes =
+    i.keptWhy === "sameAs"
+      ? ui(lang, "ui.input.delete.bytes.sameAs", { same: (i.sameAs ?? []).join(", ") })
+      : i.keptWhy === "bookImage"
+        ? ui(lang, "ui.input.delete.bytes.bookImage", { images: bookImagesSaid(tree, i.bookImages ?? []) })
+        : i.keptWhy === "otherResearch"
+          ? ui(lang, "ui.input.delete.bytes.otherResearch")
+          : ui(lang, "ui.input.delete.bytes.deleted");
   return ui(lang, "ui.input.delete.would", { id: i.id, name: i.name, sources: String(i.sources.length), excerpts: String(i.excerpts), tasks: String(i.tasks.length), links: String(i.links), bytes });
 }
 
@@ -672,9 +689,10 @@ register(
       `Of each file given (at most ${DELETE_MOST_FILES}): its record is taken back, its places in the Strom app's tree with it; a\n` +
       "source made of it keeps its text and citations, only its link to the file goes; a task holding it lets it go (given\n" +
       "up when none of its files is left). Its bytes (the original, its working copy, its previews) go only when no other\n" +
-      "file of the research and no other research on this computer has the same content — then the images of sources of\n" +
-      "that content and their excerpts go too (a source loses the image, never its text). All or nothing: a file the\n" +
-      "research does not have, and nothing is written. --dry-run says all of it, file by file (--json: impacts). Without\n" +
+      "file of the research, no image of a book of the research (a scan registered for a record set: bookImage) and no\n" +
+      "other research on this computer has the same content — then the images of sources of that content and their\n" +
+      "excerpts go too (a source loses the image, never its text). All or nothing: a file the research does not have,\n" +
+      "and nothing is written. --dry-run says all of it, file by file (--json: impacts). Without\n" +
       "it the person says yes in their own terminal (Enter says no), else in a window of the system; nobody to ask: exit\n" +
       "4. An agent never runs it, nor offers to run it for the person. It cannot be undone in the Strom app: a file stays\n" +
       "only in a backup (strom backup) or a pack made before. Many files: --files-from <file> (one ID a line; - = stdin).\n" +
@@ -703,7 +721,7 @@ register(
       const sourceImpacts = deleteSourceImpacts(tree, given);
       const sources = sourceImpacts.map((s) => s.id);
       const both = sources.length ? { sources, impacts: sourceImpacts } : undefined;
-      if (ctx.dryRun) return { text: lines(...sourceImpacts.map((s) => wouldLine(lang, s)), ...impacts.map((i) => deleteWould(lang, i))), data: { files, impacts, ...(both ? { retractSources: sources, sourceImpacts } : {}) } };
+      if (ctx.dryRun) return { text: lines(...sourceImpacts.map((s) => wouldLine(lang, s)), ...impacts.map((i) => deleteWould(tree, lang, i))), data: { files, impacts, ...(both ? { retractSources: sources, sourceImpacts } : {}) } };
       // a family tree's file with a source standing: never without it
       refuseLiveSources(impacts, sources);
       if (typeof opts.confirm === "string") {
@@ -742,6 +760,7 @@ register(
         else out.push(ui(lang, "ui.input.delete.task.without", { task: id, files: had.filter((f) => !t?.where.includes(f)).join(", ") }));
       }
       return { text: lines(...out), data: got };
+        else if (i.keptWhy === "bookImage") out.push(ui(lang, "ui.input.delete.kept.bookImage", { id: i.id, images: bookImagesSaid(tree, i.bookImages ?? []) }));
     },
   },
   {

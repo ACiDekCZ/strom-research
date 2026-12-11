@@ -290,7 +290,8 @@
 //   POST <token>/material/delete   files of the material deleted for good (spec 102 K1.17, V3, feature
 //                          material.delete), the person's in the app's dialog, in two steps: {files: [I…] (1–500), dryRun: true} → {files, dryRun: true, impacts:
 //                          [{id, name, sha, sources: [{id, title, via: input|excerpt|media, citedCount}], excerpts, people,
-//                          links, tasks, bytes: deleted|kept, keptWhy?: sameAs|otherResearch, sameAs?}], confirm} (nothing
+//                          links, tasks, bytes: deleted|kept, keptWhy?: sameAs|bookImage|otherResearch, sameAs?,
+//                          bookImages? (the scans of books [M…] that keep the bytes, 1211)}], confirm} (nothing
 //                          written; confirm: signed by the bridge with the seal key over the files and the impacts, 15
 //                          minutes); {files, confirm} → strom input delete: {files, deleted, impacts, head}. Impacts
 //                          changed since: 409 material.delete-changed {impacts}; no confirm that holds: 400 material.body;
