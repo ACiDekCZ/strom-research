@@ -266,6 +266,7 @@
   "ui.effort.now": "{value} (zvoleno teď)",
   "ui.effort.line": "{agent}: model {model}, hloubka uvažování {effort}",
   "ui.effort.strom": "{value} (nastavení strom)",
+  "ui.effort.run": "{value} (jen tento běh)",
   "ui.effort.args": "{value} (vlastní přepínač tohoto běhu)",
   "ui.effort.config": "{value} – z {file}",
   "ui.effort.profile": "{value} – z {file}, profil {profile}",

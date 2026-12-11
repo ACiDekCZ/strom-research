@@ -1187,7 +1187,8 @@ register(
     }
     const effort = effortAsked !== undefined ? effortAsked || undefined : effortSet;
     // what the sessions run with, and from where (Codex: its config.toml where strom sets nothing) — said, never changed
-    const said = agentSettingsSaid(ctx.env, runnerId, { model: models.lead, effort, extraArgs: extra });
+    // (--model/--effort said as this run's alone, never as strom's setting: nothing of them is kept)
+    const said = agentSettingsSaid(ctx.env, runnerId, { model: models.lead, effort, extraArgs: extra, thisRun: { model: typeof opts.model === "string" && opts.model.trim() !== "", effort: Boolean(effortAsked) } });
     // a higher effort for this run alone, by the agent's own switch after --: the person's decision, as the setting is
     const runEffort = effortInArgs(runnerId, extra);
     if (runEffort && isAgent(ctx.env) && raisesEffort(runEffort, effort, ownEffort(ctx.env, runnerId))) {

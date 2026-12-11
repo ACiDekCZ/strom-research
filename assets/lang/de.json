@@ -266,6 +266,7 @@
   "ui.effort.now": "{value} (jetzt gewählt)",
   "ui.effort.line": "{agent}: Modell {model}, Denkaufwand {effort}",
   "ui.effort.strom": "{value} (Einstellung von strom)",
+  "ui.effort.run": "{value} (nur dieser Lauf)",
   "ui.effort.args": "{value} (eigener Schalter dieses Laufs)",
   "ui.effort.config": "{value} – aus {file}",
   "ui.effort.profile": "{value} – aus {file}, Profil {profile}",

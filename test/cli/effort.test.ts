@@ -74,6 +74,31 @@ test("strom run with Codex: unset, its config.toml's effort said and recorded; s
   w.cleanup();
 });
 
+test("strom run --model/--effort: said in the terminal and the session's log as this run's alone, never as strom's setting; the setting's still said as strom's (1212)", { ...opts, skip: opts.skip || process.platform === "win32" }, async () => {
+  const w = await world();
+  const codex = fakeCodex(w, "");
+  await w.ok(["config", "set", "model.effort", "high", "--agent", "codex"], { tty: true });
+  for (const who of ["Lhotáka", "Lhoty"]) await w.ok(["task", "add", `Křest ${who}`, "--level", "link", "--where", "B1", "--why", "rodiče", "--done-when", "zápis", "--about", "P1"]);
+
+  const chosen = await w.run(["run", "--agent", "codex", "--task", "T1", "--model", "gpt-model-x", "--effort", "low"]);
+  assert.match(chosen.out, /Codex: model gpt-model-x \(jen tento běh\), hloubka uvažování low \(jen tento běh\)/u, chosen.out);
+  assert.doesNotMatch(chosen.out, /nastavení strom/u);
+  const argv = lastArgv(codex.argv);
+  assert.ok(argv.includes('model_reasoning_effort="low"') && argv.includes("gpt-model-x"), argv.join(" "));
+  assert.match(fs.readFileSync(path.join(w.cwd, ".strom", "runs", "N0001.log"), "utf8"), /^strom: Codex: model gpt-model-x \(this run alone\), reasoning effort low \(this run alone\)\n/);
+  const head = JSON.parse(fs.readFileSync(path.join(w.cwd, ".strom", "metrics", "usage", "N0001.jsonl"), "utf8").split("\n")[0]!);
+  assert.deepEqual([head.effort, head.effortFrom], ["low", "run"]);
+  // nothing of it kept
+  assert.equal((await w.ok(["config", "get", "model.effort", "--agent", "codex", "--json"])).json.value, "high");
+  assert.equal((await w.run(["config", "get", "model.lead", "--agent", "codex", "--json"])).out.includes("gpt-model-x"), false);
+
+  // the setting: still strom's
+  const kept = await w.run(["run", "--agent", "codex", "--task", "T2"]);
+  assert.match(kept.out, /hloubka uvažování high \(nastavení strom\)/u, kept.out);
+  assert.match(fs.readFileSync(path.join(w.cwd, ".strom", "runs", "N0002.log"), "utf8"), /reasoning effort high \(strom's setting\)\n/);
+  w.cleanup();
+});
+
 test("model.effort is raised by the person alone (a higher effort uses up the plan's limits sooner); lowering it is anyone's, no variable sets it", { ...opts, skip: opts.skip || process.platform === "win32" }, async () => {
   const w = await world();
   const codex = fakeCodex(w, 'model_reasoning_effort = "medium"\n');

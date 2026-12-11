@@ -266,6 +266,7 @@
   "ui.effort.now": "{value} (wybrane teraz)",
   "ui.effort.line": "{agent}: model {model}, głębokość rozumowania {effort}",
   "ui.effort.strom": "{value} (ustawienie strom)",
+  "ui.effort.run": "{value} (tylko ten przebieg)",
   "ui.effort.args": "{value} (własny przełącznik tego przebiegu)",
   "ui.effort.config": "{value} – z {file}",
   "ui.effort.profile": "{value} – z {file}, profil {profile}",

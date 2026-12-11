@@ -252,6 +252,7 @@ export const UI = {
   "ui.effort.now": "{value} (chosen now)",
   "ui.effort.line": "{agent}: model {model}, reasoning effort {effort}",
   "ui.effort.strom": "{value} (strom's setting)",
+  "ui.effort.run": "{value} (this run alone)",
   "ui.effort.args": "{value} (this run's own switch)",
   "ui.effort.config": "{value} — from {file}",
   "ui.effort.profile": "{value} — from {file}, profile {profile}",

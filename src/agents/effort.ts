@@ -204,8 +204,11 @@ export function codexModel(env: Env, model: string | undefined, extra: readonly 
   return own ?? codexConfigArg(extra, "model") ?? model ?? readCodexConfig(env, codexProfileArg(extra)).model;
 }
 
-/** Where a session's model or effort comes from: strom's setting, the agent's own settings, its own default. */
-export type EffortSource = "strom" | "args" | "config" | "profile" | "default";
+/**
+ * Where a session's model or effort comes from: strom's setting, strom run's --model/--effort for this run alone (never
+ * kept), the session's own switch after --, the agent's own settings, its own default.
+ */
+export type EffortSource = "strom" | "run" | "args" | "config" | "profile" | "default";
 
 /** What a session of this agent runs with, and from where (said in strom run, doctor and the run's log). */
 export interface AgentSettingsSaid {
@@ -220,11 +223,17 @@ export interface AgentSettingsSaid {
 }
 
 /**
- * The model and effort a session of `agent` runs with: strom's (the person's settings, passed as switches) first, a
- * session's own extra arguments, then the agent's own settings (Codex's config.toml), else the agent's own default.
+ * The model and effort a session of `agent` runs with: strom's (the person's settings, or strom run's --model/--effort
+ * for this run alone — `thisRun` says which —, passed as switches) first, a session's own extra arguments, then the
+ * agent's own settings (Codex's config.toml), else the agent's own default.
  */
-export function agentSettingsSaid(env: Env, agent: string, o: { model?: string | undefined; effort?: string | undefined; extraArgs?: readonly string[] | undefined }): AgentSettingsSaid {
-  const out: AgentSettingsSaid = { agent, modelFrom: o.model ? "strom" : "default", effortFrom: o.effort ? "strom" : "default", ...(o.model ? { model: o.model } : {}), ...(o.effort ? { effort: o.effort } : {}) };
+export function agentSettingsSaid(
+  env: Env,
+  agent: string,
+  o: { model?: string | undefined; effort?: string | undefined; extraArgs?: readonly string[] | undefined; thisRun?: { model?: boolean; effort?: boolean } | undefined },
+): AgentSettingsSaid {
+  const from = (value: string | undefined, run: boolean | undefined): EffortSource => (value ? (run ? "run" : "strom") : "default");
+  const out: AgentSettingsSaid = { agent, modelFrom: from(o.model, o.thisRun?.model), effortFrom: from(o.effort, o.thisRun?.effort), ...(o.model ? { model: o.model } : {}), ...(o.effort ? { effort: o.effort } : {}) };
   if (agent !== "codex") return out;
   const fromArgs = codexEffortArg(o.extraArgs);
   if (fromArgs) Object.assign(out, { effort: fromArgs, effortFrom: "args" });
