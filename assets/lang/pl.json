@@ -1836,6 +1836,7 @@
   "ui.help.more.archive": "Pomoc do jednego polecenia: strom help <polecenie> --human",
   "ui.help.source": "Kod źródłowy (GNU AGPL 3.0 lub nowsza): {url}",
   "ui.help.doc": "Jak działa Strom: strom doc · {site}",
+  "ui.help.learn": "Podstawy genealogii – przewodnik w sieci: {site}",
   "ui.docs.how": "Zasada: strom doc R2.3 · wyszukiwanie: strom doc <słowa>",
   "ui.docs.fallback": "Jak działa Strom nie jest napisane w języku {language}: po angielsku.",
   "ui.docs.chapter": "W tym rozdziale:",

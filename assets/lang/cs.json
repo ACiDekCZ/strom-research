@@ -1836,6 +1836,7 @@
   "ui.help.more.archive": "Nápověda k jednomu příkazu: strom help <příkaz> --human",
   "ui.help.source": "Zdrojový kód (GNU AGPL 3.0 nebo pozdější): {url}",
   "ui.help.doc": "Jak Strom funguje: strom doc · {site}",
+  "ui.help.learn": "Základy bádání – průvodce rodopisem na webu: {site}",
   "ui.docs.how": "Pravidlo: strom doc R2.3 · hledání: strom doc <slova>",
   "ui.docs.fallback": "Jak Strom funguje není napsáno v jazyce {language}: anglicky.",
   "ui.docs.chapter": "V této kapitole:",

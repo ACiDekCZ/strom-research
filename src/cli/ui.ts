@@ -1481,6 +1481,7 @@ export const UI = {
   "ui.help.more.archive": "Help for one command: strom help <command> --human",
   "ui.help.source": "Source code (GNU AGPL 3.0 or later): {url}",
   "ui.help.doc": "How Strom works: strom doc · {site}",
+  "ui.help.learn": "Genealogy basics – a guide to research on the web: {site}",
   "ui.docs.how": "A rule: strom doc R2.3 · a search: strom doc <words>",
   "ui.docs.fallback": "How Strom works is not written in {language}: shown in English.",
   "ui.docs.chapter": "In this chapter:",

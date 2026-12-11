@@ -1836,6 +1836,7 @@
   "ui.help.more.archive": "Hilfe zu einem Befehl: strom help <Befehl> --human",
   "ui.help.source": "Quellcode (GNU AGPL 3.0 oder später): {url}",
   "ui.help.doc": "Wie Strom funktioniert: strom doc · {site}",
+  "ui.help.learn": "Grundlagen der Ahnenforschung – Leitfaden im Web: {site}",
   "ui.docs.how": "Eine Regel: strom doc R2.3 · Suche: strom doc <Wörter>",
   "ui.docs.fallback": "Wie Strom funktioniert gibt es nicht auf {language}: auf Englisch.",
   "ui.docs.chapter": "In diesem Kapitel:",

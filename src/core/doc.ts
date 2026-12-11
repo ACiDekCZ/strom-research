@@ -85,6 +85,11 @@ export function docUrl(lang: DocLang, number?: string): string {
   return `${site}/${chapter}/${number === chapter ? "" : `#${number}`}`;
 }
 
+/** The guide Genealogy basics on the web (spec 101): English at /learn/, another language at /<lang>/learn/. */
+export function learnUrl(lang: DocLang): string {
+  return `${DOC_SITE}${lang === "en" ? "" : `/${lang}`}/learn/`;
+}
+
 /** The pinned commit (assets/strom-doc/PIN). */
 export function docPin(): string {
   return (readAsset(DOC_DIR, "PIN") ?? "").trim();
