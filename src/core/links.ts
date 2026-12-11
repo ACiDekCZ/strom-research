@@ -186,6 +186,10 @@ const SESSION = /^N\d{1,9}$/;
 const LINK_RUN = /^run-[A-Za-z0-9._-]{1,36}$/;
 const LINK_LINE = /^G\d{1,7}$/;
 const LINK_AGENT = /^[a-z0-9-]{1,32}$/;
+/** A model's id as a link and the bridge take it (the Strom app's modelId: "opus", "gpt-6-astra", "provider/model", "" = its own). */
+export const MODEL_ID = /^[A-Za-z0-9._:/@+\-[\]]{0,80}$/;
+/** An effort's word as a link and the bridge take it ("" = the agent's own). */
+export const EFFORT_ID = /^[a-z0-9-]{0,20}$/;
 /** A change of the research's history by its commit hash (the app's /log head, or its first 8 as strom history shows it). */
 const CHANGE = /^[0-9a-f]{7,40}$/;
 /** An archive's host, as a connector names it (www.example.org): letters, digits, hyphens and dots only. */
@@ -291,7 +295,7 @@ export type Link =
   | { action: "experiment"; tree: string; name: (typeof LINK_EXPERIMENTS)[number]; do: (typeof LINK_EXPERIMENT_DOS)[number] }
   | { action: "history"; tree: string; place: string; do: (typeof LINK_HISTORY_DOS)[number] }
   | { action: "places"; tree: string; do: (typeof LINK_PLACES_DOS)[number]; place?: string }
-  | { action: "work"; tree: string; do: (typeof LINK_WORK_DOS)[number]; n?: string; task?: string; research?: string; agent?: string }
+  | { action: "work"; tree: string; do: (typeof LINK_WORK_DOS)[number]; n?: string; task?: string; research?: string; agent?: string; model?: string; effort?: string }
   | { action: "fixes"; tree: string; id?: (typeof LINK_FIX_IDS)[number]; do?: (typeof LINK_FIX_DOS)[number] }
   | { action: "back"; tree: string; change?: string }
   | { action: "house"; tree: string; do: "import" }
@@ -517,19 +521,27 @@ function linkParts(text: string | undefined, scheme: string): Link {
       // at most three digits — never a text
       if (!q.has("do")) throw new LinkError("nothing to do named");
       const what = oneOf(q, "do", LINK_WORK_DOS);
-      // a run of one line (spec 126, feature run.lines): its ID as the app sends it; its agent (run.agents) only with it
+      // a run of one line (spec 126, feature run.lines): its ID as the app sends it
       const line = q.has("research") ? (q.get("research") ?? "") : undefined;
       if (line !== undefined && !LINK_LINE.test(line)) throw new LinkError("research is a line's ID, G…");
+      // what this run alone works with (spec 181, feature run.choose; with every kind of work): an agent's id, a model's
+      // id ("": the agent's own), an effort's word ("": the agent's own) — never a text; checked in the terminal against
+      // what the research offers, never kept
       const agent = q.has("agent") ? (q.get("agent") ?? "") : undefined;
-      if (agent !== undefined && (line === undefined || !LINK_AGENT.test(agent))) throw new LinkError("agent only with research, an agent's id");
-      const run = { ...(line ? { research: line } : {}), ...(agent ? { agent } : {}) };
+      if (agent !== undefined && !LINK_AGENT.test(agent)) throw new LinkError("agent is an agent's id");
+      const model = q.has("model") ? (q.get("model") ?? "") : undefined;
+      if (model !== undefined && !MODEL_ID.test(model)) throw new LinkError("model is a model's id");
+      const effort = q.has("effort") ? (q.get("effort") ?? "") : undefined;
+      if (effort !== undefined && !EFFORT_ID.test(effort)) throw new LinkError("effort is an effort's word");
+      const choice = { ...(agent ? { agent } : {}), ...(model !== undefined ? { model } : {}), ...(effort !== undefined ? { effort } : {}) };
+      const run = { ...(line ? { research: line } : {}), ...choice };
       if (q.has("task")) {
         if (line) throw new LinkError("task not with research");
         // the tasks named (feature work.tasks): only with do=tasks, never with n; IDs alone, at most LINK_WORK_MAX, each once
         if (what !== "tasks" || q.has("n")) throw new LinkError("task only with do=tasks, not with n");
         const ids = (q.get("task") ?? "").split(",").map((x) => x.trim().toUpperCase());
         if (!ids.length || ids.length > LINK_WORK_MAX || !ids.every((x) => TASK.test(x))) throw new LinkError(`task is 1–${LINK_WORK_MAX} task IDs, T…,T…`);
-        return { action, tree: id, do: what, task: [...new Set(ids)].join(",") };
+        return { action, tree: id, do: what, task: [...new Set(ids)].join(","), ...choice };
       }
       if (!q.has("n")) return { action, tree: id, do: what, ...run };
       if (what !== "tasks") throw new LinkError("n only with do=tasks");

@@ -28,9 +28,9 @@ import { cutDenied, DENIED_KEPT, DENIED_KEPT_CHARS } from "../core/report.ts";
 import { revivePhone } from "../core/phone.ts";
 import { buildBrief } from "../brief/brief.ts";
 import { sandboxOfRun } from "../core/sandbox.ts";
-import { agentSettingsSaid, effortInArgs, ownEffort, raisesEffort } from "../agents/effort.ts";
+import { agentSettingsSaid, EFFORTS, effortInArgs, hasEffort, ownEffort, raisesEffort } from "../agents/effort.ts";
 import { agentSettingsLine } from "../cli/model-choice.ts";
-import { DEFAULT_BUDGET, DEFAULT_RUN_MINUTES, Settings } from "../core/config.ts";
+import { DEFAULT_BUDGET, DEFAULT_RUN_MINUTES, readStored, Settings, writeStored } from "../core/config.ts";
 import { historyHeld, raiseHistoryTasks, regionOfTask, requireHistoryOn } from "../core/pastevents.ts";
 import { houseTaskDone, raiseHouseTasks } from "../core/houseauto.ts";
 import { houseHidden } from "../core/houses.ts";
@@ -53,6 +53,7 @@ import { auditLine, auditOf, audited, WAIT_CHECKLIST } from "../core/taskaudit.t
 import { syncAgentFiles } from "../agents/files.ts";
 import { claudeAgentsFile } from "../agents/scanreader.ts";
 import { setTreeSetting } from "./setup.ts";
+import { runDefault } from "../core/runchoice.ts";
 import { RUNNERS } from "../runners/index.ts";
 import { PROFILES } from "../agents/profiles.ts";
 import { AGENTS, detectAgent, isAgent, which, withoutAgentMarks } from "../core/which.ts";
@@ -782,23 +783,95 @@ register(
   },
   {
     path: ["agents", "use"],
-    summary: "Choose the agent: for you (default) or only for this tree (--for-tree)",
+    summary: "Choose the agent: for you (default) or only for this tree (--for-tree); its model and effort with it",
     group: "setup",
     args: [{ name: "agent", description: Object.keys(PROFILES).join(", "), required: true }],
-    options: [{ name: "for-tree", type: "boolean", description: "only for the current tree (saved in strom.json)" }],
-    examples: ["strom agents use codex", "strom agents use claude --for-tree"],
+    description:
+      "The agent of the research — strom run, strom chat and the readers — for every tree on this computer without one of\n" +
+      "its own (default), or only for this tree (--for-tree, saved in its strom.json). --clear-tree takes this tree's own\n" +
+      "agent away, with its own model and effort of the agent chosen (else the change would not show here). With --model\n" +
+      "and --effort the agent's model (model.lead) and reasoning effort (model.effort) are set with it, in the same place\n" +
+      '("": the agent\'s own); left out, each stays as the agent has it. A higher effort is the person\'s decision alone.\n' +
+      "The runs at work go on with their own agent.",
+    options: [
+      { name: "for-tree", type: "boolean", description: "only for the current tree (saved in strom.json)" },
+      { name: "clear-tree", type: "boolean", description: "for every tree, and this tree's own agent (and its model and effort of this agent) taken away" },
+      { name: "model", type: "string", value: "<model>", description: 'its model for the research (model.lead; "": the agent\'s own)' },
+      { name: "effort", type: "string", value: "<level>", description: 'its reasoning effort (model.effort; "": the agent\'s own)' },
+    ],
+    examples: ["strom agents use codex", "strom agents use claude --for-tree", "strom agents use codex --model gpt-6-astra --effort medium", "strom agents use claude --clear-tree"],
     run(ctx, { args, opts }) {
       const id = args[0]!.toLowerCase();
       if (!PROFILES[id]) throw new UsageError(`unknown agent "${id}"`, { hint: Object.keys(PROFILES).join(", ") });
-      if (opts["for-tree"]) setTreeSetting(ctx, "agent", id);
-      else {
+      const forTree = Boolean(opts["for-tree"]);
+      const clear = Boolean(opts["clear-tree"]);
+      if (forTree && clear) throw new UsageError("--for-tree or --clear-tree, not both", { hint: `strom agents use ${id} --for-tree` });
+      const model = typeof opts.model === "string" ? opts.model.trim() : undefined;
+      const effort = typeof opts.effort === "string" ? opts.effort.trim().toLowerCase() : undefined;
+      if (model && !/^[^\s"'`$\\]{1,120}$/u.test(model)) throw new UsageError(`invalid model "${model.slice(0, 60)}"`, { hint: "a model's id, e.g. opus, gpt-6-astra; \"\": the agent's own" });
+      if (effort) {
+        if (!hasEffort(id)) throw new UsageError(`${PROFILES[id]!.name} takes no reasoning effort of its own`, { hint: id === "opencode" ? "its variant goes with the model: --model <provider/model#high>" : '--effort ""' });
+        if (!EFFORTS[id]!.includes(effort)) throw new UsageError(`${PROFILES[id]!.name} takes no reasoning effort "${effort}"`, { hint: EFFORTS[id]!.join(", ") });
+      }
+      const tree = ctx.hasTree() ? ctx.tree() : undefined;
+      if (forTree && !tree) throw new UsageError("--for-tree: not in a research", { hint: `cd <research> && strom agents use ${id} --for-tree` });
+      // a higher effort uses up the plan's limits sooner: the person's alone (the Strom app on this computer is the person's)
+      if (effort !== undefined && hasEffort(id) && !(ctx.env.STROM_FOR_APP === "1" && !isAgent(ctx.env))) {
+        const now = (forTree ? readStored(tree!.config, "model.effort", id) : undefined) ?? readStored(ctx.settings.config, "model.effort", id);
+        if (raisesEffort(effort || undefined, now === undefined ? undefined : String(now), ownEffort(ctx.env, id))) {
+          const name = PROFILES[id]!.name;
+          const level = effort || (ownEffort(ctx.env, id) ?? ui(ctx.uiLang(), "ui.effort.default", { agent: name }));
+          ctx.requireHuman(`Let ${name}'s sessions reason at ${level} (a higher effort uses up the plan's limits sooner)?`, `strom agents use ${id}${forTree ? " --for-tree" : ""} --effort ${effort || '""'}`, "model.effort", ui(ctx.uiLang(), "ui.consent.effort", { agent: name, effort: level }));
+        }
+      }
+      const put = (store: Parameters<typeof writeStored>[0]) => {
+        if (model !== undefined) writeStored(store, "model.lead", id, model || undefined);
+        if (effort !== undefined && hasEffort(id)) writeStored(store, "model.effort", id, effort || undefined);
+      };
+      let cleared = false;
+      if (forTree) {
+        const t = tree!;
+        assertIntact(t);
+        t.updateConfig(
+          (c) => {
+            writeStored(c, "agent", "", id);
+            put(c);
+          },
+          { op: "config.set", summary: `tree setting agent = ${id}${model !== undefined ? `, model.lead = ${model || "(unset)"}` : ""}${effort !== undefined ? `, model.effort = ${effort || "(unset)"}` : ""}` },
+        );
+        const files = syncAgentFiles(t);
+        t.withTreeLock(() => t.commit(`Setting agent: ${id}`, [...new Set(["strom.json", ...t.opsFilesTouched(), ...files])]));
+        t.settle();
+      } else {
         ctx.settings.config.agent = id;
+        put(ctx.settings.config);
         ctx.settings.save();
+        // this tree's own values would hide the change here: taken away (the Strom app's "every tree")
+        const t = tree;
+        if (clear && t && (t.config.agent !== undefined || readStored(t.config, "model.lead", id) !== undefined || readStored(t.config, "model.effort", id) !== undefined)) {
+          assertIntact(t);
+          t.updateConfig(
+            (c) => {
+              writeStored(c, "agent", "", undefined);
+              writeStored(c, "model.lead", id, undefined);
+              writeStored(c, "model.effort", id, undefined);
+            },
+            { op: "config.set", summary: `tree setting agent removed (and model.lead, model.effort of ${id})` },
+          );
+          const files = syncAgentFiles(t);
+          t.withTreeLock(() => t.commit("Setting agent removed", [...new Set(["strom.json", ...t.opsFilesTouched(), ...files])]));
+          t.settle();
+          cleared = true;
+        }
       }
       const installed = which(PROFILES[id]!.command, ctx.env);
       const lang = ctx.uiLang();
-      const said = ui(lang, opts["for-tree"] ? "ui.agent.tree" : "ui.agent.default", { agent: PROFILES[id]!.name });
-      return { text: installed ? said : ui(lang, "ui.agent.missing", { said }), data: { agent: id, tree: Boolean(opts["for-tree"]) } };
+      const said = ui(lang, forTree ? "ui.agent.tree" : "ui.agent.default", { agent: PROFILES[id]!.name });
+      const with_ = [model !== undefined ? `model.lead = ${model || "(the agent's own)"}` : undefined, effort !== undefined ? `model.effort = ${effort || "(the agent's own)"}` : undefined].filter(Boolean).join(", ");
+      return {
+        text: lines(installed ? said : ui(lang, "ui.agent.missing", { said }), with_ || undefined),
+        data: { agent: id, tree: forTree, ...(model !== undefined ? { model } : {}), ...(effort !== undefined ? { effort } : {}), ...(cleared ? { cleared: true } : {}) },
+      };
     },
   },
 );
@@ -1064,10 +1137,11 @@ register(
     { name: "follow", type: "boolean", description: "open the Strom app to follow the work live when the first session starts (after the gate)" },
     { name: "minutes", type: "string", value: "<n>", description: `time limit of one session (default: run.minutes, ${DEFAULT_RUN_MINUTES})` },
     { name: "budget", type: "string", value: "<tokens>", description: `brief size (default: brief.budget, ${DEFAULT_BUDGET})` },
-    { name: "model", type: "string", value: "<model>", description: "model of the main agent (default: model.lead)" },
+    { name: "model", type: "string", value: "<model>", description: 'model of the main agent for this run (default: model.lead; "": the agent\'s own)' },
+    { name: "effort", type: "string", value: "<level>", description: 'reasoning effort of the agent for this run (default: model.effort; "": the agent\'s own) — never kept; a higher one only by you' },
     { name: "interactive", type: "boolean", description: "give the agent the terminal (you can talk to it)" },
   ],
-  examples: ["strom run", "strom run --tasks 5", "strom run --max 3 --until 23:00", "strom run --loop", "strom run --task T0003,T0007", "strom run --interactive", "strom run --agent codex", "strom run --minutes 30 -- --add-dir ~/Scans"],
+  examples: ["strom run", "strom run --tasks 5", "strom run --max 3 --until 23:00", "strom run --loop", "strom run --task T0003,T0007", "strom run --interactive", "strom run --agent codex", "strom run --agent codex --model gpt-6-astra --effort medium", "strom run --minutes 30 -- --add-dir ~/Scans"],
   run: async (ctx: Context, { opts, extra }) => {
     refuseInArchive(ctx.tree(), "strom run", ctx.settings.agent(ctx.tree().config).value);
     // the agent starts: what was put aside while the research waited for it back in the queue before a task is chosen
@@ -1089,8 +1163,28 @@ register(
     if (!runner)
       throw new UsageError(`no runner for agent "${runnerId}" yet`, { hint: `available: ${Object.keys(RUNNERS).filter((r) => r !== "script").join(", ")} — strom agents use claude` });
     const models = ctx.settings.models(runnerId, treeCfg);
+    // --model "" for this run alone: the agent's own model, whatever the settings say
+    if (opts.model === "") delete models.lead;
     // the reasoning effort the person chose for this agent (model.effort), passed as its own switch; none: its own settings
-    const effort = ctx.settings.effort(runnerId, treeCfg)?.value;
+    const effortSet = ctx.settings.effort(runnerId, treeCfg)?.value;
+    // --effort for this run alone (spec 181: the Strom app's choice when it starts the work), never kept; "": the agent's own
+    const effortAsked = typeof opts.effort === "string" ? opts.effort.trim().toLowerCase() : undefined;
+    if (effortAsked) {
+      const name = PROFILES[runnerId]?.name ?? runnerId;
+      if (!hasEffort(runnerId)) throw new UsageError(`${name} takes no reasoning effort of its own`, { code: "run.effort", hint: runnerId === "opencode" ? "its variant goes with the model: --model <provider/model#high>" : "leave --effort out" });
+      if (!EFFORTS[runnerId]!.includes(effortAsked)) throw new UsageError(`${name} takes no reasoning effort "${effortAsked}"`, { code: "run.effort", hint: EFFORTS[runnerId]!.join(", ") });
+      // above the setting: the person's decision, as the setting is
+      if (isAgent(ctx.env) && raisesEffort(effortAsked, effortSet, ownEffort(ctx.env, runnerId))) {
+        const lang = ctx.uiLang();
+        ctx.requireHuman(
+          `Start ${name} working alone with the reasoning effort ${effortAsked} for this run, above the setting (a higher effort uses up the plan's limits sooner)?`,
+          `strom run --effort ${effortAsked}`,
+          "model.effort",
+          ui(lang, "ui.consent.effort.run", { agent: name, effort: effortAsked, now: effortSet ?? ownEffort(ctx.env, runnerId) ?? ui(lang, "ui.effort.default", { agent: name }) }),
+        );
+      }
+    }
+    const effort = effortAsked !== undefined ? effortAsked || undefined : effortSet;
     // what the sessions run with, and from where (Codex: its config.toml where strom sets nothing) — said, never changed
     const said = agentSettingsSaid(ctx.env, runnerId, { model: models.lead, effort, extraArgs: extra });
     // a higher effort for this run alone, by the agent's own switch after --: the person's decision, as the setting is
@@ -1148,7 +1242,10 @@ register(
     const leave = enterRun(root, { worker, label: `${PROFILES[runnerId]?.name ?? runnerId} on its own`, version: VERSION, agent: runnerId, ...(line ? { research: line.id } : {}), max: ctx.settings.number("run.parallel", undefined, DEFAULT_RUN_PARALLEL) });
     const runSince = new Date().toISOString();
     // what the Strom app sees of the run (core/runstate.ts): its last step, its sessions, a stop asked of it
-    const runState = runStateWriter(root, worker, models.lead, fromDevice(ctx.env));
+    // what it works with, and whether that is another than the research's default (the Strom app says a one-off choice)
+    const dflt = runDefault(Tree.open(root, ctx.env), new Settings(ctx.env, {}));
+    const chosen = runnerId !== dflt.agent || (models.lead ?? "") !== dflt.model || (effort ?? "") !== dflt.effort;
+    const runState = runStateWriter(root, worker, models.lead, fromDevice(ctx.env), { effort: effort ?? "", ...(chosen ? { chosen } : {}) });
     // the sign of life of the run's session while its agent works (its task stays held: core/holds.ts)
     const beating = setInterval(() => beatHolds(root, { STROM_WORKER: worker }, { force: true }), BEAT_MS);
     beating.unref();
@@ -2106,7 +2203,7 @@ register(
       // the run's end, for the Strom app: why (runsEnded[]); its files go with its worker
       const endedAt = new Date().toISOString();
       const why = ended ? runEndOf(stopCode, !!stopAsked) : "error";
-      recordEnded(root, { id: worker, research: line?.id ?? null, agent: runnerId, since: runSince, ended: endedAt, why });
+      recordEnded(root, { id: worker, research: line?.id ?? null, agent: runnerId, since: runSince, ended: endedAt, why, ...(models.lead ? { model: models.lead } : {}), effort: effort ?? "" });
       // and as it stays in the research (.strom/runs/<run>.end.json): why, in strom run's code and words too
       let words: string | undefined;
       try {

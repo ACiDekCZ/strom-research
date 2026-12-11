@@ -24,6 +24,10 @@ export interface RunState {
   /** Its sessions done. */
   sessions: number;
   model?: string;
+  /** Its reasoning effort ("": the agent's own) — a run of an older strom says none. */
+  effort?: string;
+  /** It works with another agent, model or effort than the research's default (a one-off choice, spec 181). */
+  chosen?: true;
   /** The stop it was asked for and has seen. */
   stop?: RunStop;
   /** Its session at work now, and that session's task. */
@@ -34,7 +38,7 @@ export interface RunState {
 }
 
 /** Why a run ended, as the app is told (runsEnded[].why). */
-export type RunEnd = "done" | "stopped" | "limit" | "gate" | "time" | "archive" | "error";
+export type RunEnd = "done" | "stopped" | "limit" | "gate" | "time" | "archive" | "model" | "error";
 
 export interface EndedRun {
   id: string;
@@ -43,6 +47,9 @@ export interface EndedRun {
   since: string;
   ended: string;
   why: RunEnd;
+  /** What it worked with (spec 181): its model (none: the agent's own) and effort ("": the agent's own). */
+  model?: string;
+  effort?: string;
 }
 
 export const STEP_MAX = 200;
@@ -112,6 +119,8 @@ export function readRunState(root: string, id: string): RunState | undefined {
     ...(typeof s.step === "string" ? { step: shortStep(s.step) } : {}),
     sessions: Number.isInteger(s.sessions) && (s.sessions as number) >= 0 ? (s.sessions as number) : 0,
     ...(typeof s.model === "string" && s.model ? { model: s.model } : {}),
+    ...(typeof s.effort === "string" && /^[a-z0-9-]{0,20}$/u.test(s.effort) ? { effort: s.effort } : {}),
+    ...(s.chosen === true ? { chosen: true as const } : {}),
     ...(s.stop === "finish" || s.stop === "stop" ? { stop: s.stop } : {}),
     ...(typeof s.session === "string" && /^N\d+$/u.test(s.session) ? { session: s.session, ...(typeof s.task === "string" && /^T\d+$/u.test(s.task) ? { task: s.task } : {}) } : {}),
     ...(viaChecked(s.device) ? { device: viaChecked(s.device)! } : {}),
@@ -136,8 +145,8 @@ export function askRunStop(root: string, id: string, how: RunStop, by = "user"):
  * The run's own writer of its file: a step at most every WRITE_MS (the last one always written in the end), its
  * sessions and the stop it saw at once. `end` takes its files away.
  */
-export function runStateWriter(root: string, id: string, model?: string, device?: AppClient): { step(text: string): void; session(id: string | undefined, task?: string): void; sessions(n: number): void; stop(how: RunStop): void; end(): void } {
-  const state: RunState = { sessions: 0, ...(model ? { model } : {}), ...(device ? { device } : {}) };
+export function runStateWriter(root: string, id: string, model?: string, device?: AppClient, with_: { effort?: string; chosen?: true } = {}): { step(text: string): void; session(id: string | undefined, task?: string): void; sessions(n: number): void; stop(how: RunStop): void; end(): void } {
+  const state: RunState = { sessions: 0, ...(model ? { model } : {}), ...(with_.effort !== undefined ? { effort: with_.effort } : {}), ...(with_.chosen ? { chosen: true as const } : {}), ...(device ? { device } : {}) };
   let last = 0;
   let timer: NodeJS.Timeout | undefined;
   let ended = false;
@@ -202,6 +211,8 @@ export function runEndOf(stop: string, asked: boolean): RunEnd {
   if (stop === "gate" || stop === "gate.cap" || stop === "gate.declined") return "gate";
   if (stop === "time") return "time";
   if (stop === "archive") return "archive";
+  // the agent took not the model (it knows it not, or not now): the app offers the default again (spec 181)
+  if (stop === "model") return "model";
   return "error";
 }
 
@@ -210,7 +221,7 @@ function endedList(root: string): EndedRun[] {
   if (!Array.isArray(list)) return [];
   return list.filter(
     (e): e is EndedRun =>
-      !!e && typeof e === "object" && typeof e.id === "string" && RUN_ID.test(e.id) && (e.research === null || typeof e.research === "string") && typeof e.agent === "string" && typeof e.since === "string" && typeof e.ended === "string" && typeof e.why === "string",
+      !!e && typeof e === "object" && typeof e.id === "string" && RUN_ID.test(e.id) && (e.research === null || typeof e.research === "string") && typeof e.agent === "string" && typeof e.since === "string" && typeof e.ended === "string" && typeof e.why === "string" && (e.model === undefined || typeof e.model === "string") && (e.effort === undefined || typeof e.effort === "string"),
   );
 }
 

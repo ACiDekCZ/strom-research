@@ -200,6 +200,8 @@ const DENIED: [...Case, string][] = [
   ["POST", "settings/sort", { confirm: "ask", more: 1 }, "settings.sort"],
   ["POST", "settings/run", { confirm: "no" }, "settings.run"],
   ["POST", "settings/run", {}, "settings.run"],
+  // the default agent, its model and effort (spec 181): the computer's alone
+  ["POST", "settings/agent", { agent: "codex", for: "all" }, "settings.agent"],
   ["POST", "settings/other", { confirm: "ask" }, "settings"],
   ["POST", "adopt", {}, "adopt"],
   ["GET", "adopt", undefined, "adopt"],

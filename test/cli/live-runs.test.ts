@@ -290,7 +290,7 @@ test("POST /directions/preview, /directions with moveTasks (moved), /directions/
   }
 });
 
-test("the links work&research=G…[&agent=…] and finish&run=…: IDs and fixed values only; agent only with research", () => {
+test("the links work&research=G…[&agent=…] and finish&run=…: IDs and fixed values only (agent= also without a line since spec 181: test/cli/run-choose.test.ts)", () => {
   const id = "0b3f7c2e-5a41-4c8e-9d21-7e6f5a4b3c2d";
   assert.deepEqual(parseLink(`strom-research://work?tree=${id}&do=loop&research=G0002`), { action: "work", tree: id, do: "loop", research: "G0002" });
   assert.deepEqual(parseLink(`strom-research://work?tree=${id}&do=tasks&n=3&research=G0002&agent=codex`), { action: "work", tree: id, do: "tasks", n: "3", research: "G0002", agent: "codex" });
@@ -299,7 +299,6 @@ test("the links work&research=G…[&agent=…] and finish&run=…: IDs and fixed
   assert.deepEqual(parseLink(`strom-research://finish?tree=${id}&run=run-4242-k3x9`), { action: "finish", tree: id, run: "run-4242-k3x9" });
   assert.deepEqual(parseLink(`strom-research://finish?tree=${id}&session=N0004`), { action: "finish", tree: id, session: "N0004" });
   for (const bad of [
-    `strom-research://work?tree=${id}&do=loop&agent=codex`,
     `strom-research://work?tree=${id}&do=loop&research=`,
     `strom-research://work?tree=${id}&do=loop&research=g0002`,
     `strom-research://work?tree=${id}&do=loop&research=G12345678`,

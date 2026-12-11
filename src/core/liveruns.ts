@@ -14,6 +14,7 @@ import { agentsHere } from "./apps.ts";
 import { lineHolds, linesOfTasks } from "./linerun.ts";
 import { endedRuns, lineAgents, readRunState, runStopAsked, type EndedRun, type RunStop } from "./runstate.ts";
 import { liveWorkers, runsAtWork, type Worker } from "./workers.ts";
+import { runModelName } from "./runchoice.ts";
 
 export type { EndedRun };
 
@@ -23,6 +24,10 @@ export interface RunView {
   agent: string;
   agentName: string;
   model?: string;
+  /** The model as a person reads it, the effort ("": the agent's own), a one-off choice (spec 181, feature run.choose). */
+  modelName?: string;
+  effort?: string;
+  chosen?: true;
   since: string;
   state: "working" | "between" | "paused" | "finishing";
   paused?: { until: string; reason?: string; since?: string };
@@ -78,7 +83,9 @@ export function runsLive(root: string, fallbackAgent: () => string, text?: (task
         research: w.research ?? null,
         agent,
         agentName: PROFILES[agent]?.name ?? agent,
-        ...(state?.model ? { model: state.model } : {}),
+        ...(state?.model ? { model: state.model, modelName: runModelName(root, agent, state.model) } : {}),
+        ...(state?.effort !== undefined ? { effort: state.effort } : {}),
+        ...(state?.chosen ? { chosen: true as const } : {}),
         since: w.since,
         state: finishing ? "finishing" : paused ? "paused" : state?.session ? "working" : "between",
         ...(paused && !finishing ? { paused } : {}),

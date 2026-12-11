@@ -50,6 +50,12 @@
 //                          null with none set (the loop is not started then, n tasks are), and a session's minutes
 //                          (run.minutes). busy {sessions, runs} sees a run from its start, while it waits for its gate too.
 //                          confirm: ask|no (run.confirm, the person's): whether the terminal asks before the agent starts.
+//                          choices (feature run.choose, spec 181; core/runchoice.ts): {agents: [{id, name, ready, why?
+//                          (missing|cli|auth|limit), resets?, models: [{id ("": the agent's own), name, unsure?, now?,
+//                          nowName?}], catalogNewer?, efforts: [… ""], default: {model, effort}}] (every agent strom knows,
+//                          the research's first), default: {agent, model, effort} (strom run in this tree), own: {agent,
+//                          model, effort} (the tree's own values)} — what the link work may choose: &agent=&model=&effort=
+//                          with every kind of it (a fresh choice for that run alone, checked in the terminal, never kept)
 //                          Runs by line (spec 126; features run.lines, run.agents; none in an archive or a research
 //                          waiting for its agent): runs [{id (run-…), research (G…|null: the whole queue), agent,
 //                          agentName, model?, since, state: working|between|paused|finishing, paused? {until, reason
@@ -908,6 +914,14 @@
 //                          run.confirm no, only the Strom app on this computer (one line in live.log), else 403 run.raise
 //                          {command, reason: device|browser} — {run {confirm}} (as it holds already: nothing written);
 //                          400 run.body, 409 run.archive (+ reasonCode), 503 research.busy, 500 run.failed
+//   POST <token>/settings/agent  {agent, model?, effort?, for: "all" | "tree"} (spec 181, feature settings.agent): the
+//                          default agent, and its model.lead and model.effort (left out: kept; "": the agent's own) — for
+//                          every tree on this computer (the tree's own values of it taken away) or this tree only: strom
+//                          agents use <agent> --clear-tree | --for-tree [--model m] [--effort e] — {work: {choices}, head,
+//                          parent}; only the Strom app on this computer (else 403 settings.agent.device {reason: device |
+//                          browser}); 400 settings.agent.body, 400 settings.agent.with {field: agent|model|effort} (not
+//                          offered), 409 settings.agent.ready {why: missing|cli|auth} (a limit passes), 409
+//                          settings.agent.archive (+ reasonCode), 503 research.busy, 500 settings.agent.failed
 //   POST <token>/live      {idleMinutes: 0…10080}: strom config set live.idleMinutes (this computer's, every bridge takes
 //                          it; nothing committed) — {live: {idleMinutes, idleChoices}} as /status live says it (feature
 //                          live.idle) — or {do: "stop"}: 202 {stopping: true}, ended as strom live stop ends it (end
@@ -1298,6 +1312,7 @@ import { givenSentDay, SENDABLE, sentDay, waitKindOf, waitPhaseOf, type WaitKind
 import { auditOf } from "./taskaudit.ts";
 import { agentsHere } from "./apps.ts";
 import { runLimits, runsLive, runsNow, type EndedRun, type RunsNow, type RunView } from "./liveruns.ts";
+import { checkRunChoice, EFFORT_ID, MODEL_ID, runChoices, type RunChoices } from "./runchoice.ts";
 import { askRunStop, RUN_ID } from "./runstate.ts";
 import { runTakers } from "./linerun.ts";
 import { counted } from "../cli/format.ts";
@@ -1375,8 +1390,11 @@ function placeOk(v: unknown): v is string {
 }
 
 const APP_WRITES = new Set(["health", "audit", "sync", "adopt", "media", "lists", "batch", "waiting", "group", "material", "read", "history", "experiments", "quality", "places", "directions", "offline", "queue", "census", "intake", "houses", "tasks"]);
-/** A route of APP_WRITES, or a setting of the tree's own (settings/sort: its strom.json; settings/runs is this computer's). */
-const writesTree = (what: string | undefined, sub: string | undefined): boolean => APP_WRITES.has(what ?? "") || (what === "settings" && sub === "sort");
+/**
+ * A route of APP_WRITES, or a setting of the tree's own (settings/sort: its strom.json; settings/agent: its strom.json
+ * for this tree, or its own values taken away; settings/runs is this computer's).
+ */
+const writesTree = (what: string | undefined, sub: string | undefined): boolean => APP_WRITES.has(what ?? "") || (what === "settings" && (sub === "sort" || sub === "agent"));
 /** A file refused (its error's code): what the bridge says of it. */
 const REFUSED: Record<string, keyof typeof CODES> = {
   "tree.other-research": "ui.sync.bridge.other",
@@ -2476,13 +2494,13 @@ const MEDIA_REF_UNKNOWN = "sync.media-ref-unknown";
 /** How many hashes POST /media/known takes at once. */
 export const MEDIA_KNOWN_MAX = 5000;
 
-export const BRIDGE_FEATURES = ["sync.again", "sync.undoneSince", "sync.takenBack", "sync.conflictEdit", "sync.since", "sync.ids", "family.noCouple", "family.alone", "adopt.transfer", "adopt.empty", "material.list", "person.titles", "media.codes", "hypothesis.links", "status.recent", "spend.readers", "hypothesis.intree", "archive.permission", "task.check", "waiting.groups", "waiting.sent", "waiting.note", "batch.kept", "live.end", "whats.new", "terminal.choice", "person.marriedSurname", "phone", "read.now", "read.sync", "excerpt.get", "log.sources", "material.assign", "material.thumb", "seal.foreign", "tree.state", "disk.full", "tree.notDownloaded", "sync.removed", "tree.kind", "experiments", "experiments.off", "experiments.link", "experiments.split", "history.events", "history.hide", "experiments.pace", "history.first", "history.regions", "history.hide.all", "history.skip", "history.map", "history.delete", "history.delete.restore", "stories.history", "history.place", "surnames.suggest", "surnames.read", "lineage.read", "duplicates.judge", "quality.dismiss", "quality.read", "person.primary", "fixes.list", "fixes.towns", "history.back", "places.identify", "places.answer", "places.undo", "tasks.offLine", "status.busy", "history.kinds", "history.align", "places.nameKinds", "directions.edit", "directions.order", "directions.found", "directions.people", "directions.places", "offLine.branches", "queue.own", "story.sources", "queue.page", "status.parts", "waiting.answer", "browser.state", "working.place", "working.family", "working.helps", "hypotheses.decide", "sources.confirm", "read.sourceTask", "read.sourceTask.unsure", "read.choose", "read.choices.now", "read.source", "read.sourceEntry", "read.blindText", "read.kinds", "read.variantKind", "read.readerState", "live.idle", "live.stop", "live.start", "sources.proposal", "sources.proposal.undo", "origin", "origin.ids", "origin.import", "verify", "verify.bulk", "facts.confirm", "verify.stop", "verify.seen", "ged.stale", "facts.confirm.value", "ged.etag", "ged.imagesByHash", "hypothesis.decide.link", "hypotheses.accept.link", "sources.fields", "sources.split", "queue.search", "queue.next", "work.link", "run.tasks", "queue.kind", "work.tasks", "verify.tryFirst", "event.share", "citations.order", "sync.notWritten.codes", "citations.main", "citations.remove", "books", "media.app", "material.links", "material.edit", "material.uses", "material.sort", "tasks.audit", "handoffs", "material.sourceOf", "material.left", "material.sameAs", "material.accepted", "material.decided", "material.sortRun", "material.delete", "inbox.aside", "source.retract", "material.trees", "census", "house", "house.material", "house.confirm", "house.import", "house.auto", "house.request", "house.chat", "house.look", "house.story", "house.located", "house.lookKnown", "house.storyState", "house.lookImage", "agent.login", "name-status", "task.holds", "archive.holds", "media.queued", "media.known", "intake.auto", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sync.mediaRef", "person.contact", "person.marriageOrder", "media.list", "media.list.source", "waiting.gain", "sort.confirm", "working.saving", "waiting.retry", "sort.confirm.app", "run.confirm", "finds", "finds.person", "glance", "people.search", "waiting.import", "waiting.sentDay", "waiting.persons", "material.houses", "health", "health.ai", "audit.decide", "diary", "diary.range", "diary.search", "log.since", "diary.houses", "working.sessionSince", "queue.state", "queue.kinds", "queue.ownNext", "queue.bulk", "queue.searchPos", "task.takeBack", "run.finish", "browser.fix", "books.whole", "books.fix", "inbox.zip", "ask", "find", "history.tasks", "history.plan", "history.drop.keep", "history.delete.bulk", "history.hide.bulk", "experiments.historyMode", "experiments.historyPlaces.on", "history.place.direct", "task.instruction", "task.undo", "app.records", "quality.house", "decide.here", "decide.parents", "decide.person", "decide.note", "decide.bulk", "decide.by", "decide.claims", "hypothesis.stays", "hypothesis.wrote", "waiting.check", "here.state", "ged.building"] as const;
+export const BRIDGE_FEATURES = ["sync.again", "sync.undoneSince", "sync.takenBack", "sync.conflictEdit", "sync.since", "sync.ids", "family.noCouple", "family.alone", "adopt.transfer", "adopt.empty", "material.list", "person.titles", "media.codes", "hypothesis.links", "status.recent", "spend.readers", "hypothesis.intree", "archive.permission", "task.check", "waiting.groups", "waiting.sent", "waiting.note", "batch.kept", "live.end", "whats.new", "terminal.choice", "person.marriedSurname", "phone", "read.now", "read.sync", "excerpt.get", "log.sources", "material.assign", "material.thumb", "seal.foreign", "tree.state", "disk.full", "tree.notDownloaded", "sync.removed", "tree.kind", "experiments", "experiments.off", "experiments.link", "experiments.split", "history.events", "history.hide", "experiments.pace", "history.first", "history.regions", "history.hide.all", "history.skip", "history.map", "history.delete", "history.delete.restore", "stories.history", "history.place", "surnames.suggest", "surnames.read", "lineage.read", "duplicates.judge", "quality.dismiss", "quality.read", "person.primary", "fixes.list", "fixes.towns", "history.back", "places.identify", "places.answer", "places.undo", "tasks.offLine", "status.busy", "history.kinds", "history.align", "places.nameKinds", "directions.edit", "directions.order", "directions.found", "directions.people", "directions.places", "offLine.branches", "queue.own", "story.sources", "queue.page", "status.parts", "waiting.answer", "browser.state", "working.place", "working.family", "working.helps", "hypotheses.decide", "sources.confirm", "read.sourceTask", "read.sourceTask.unsure", "read.choose", "read.choices.now", "read.source", "read.sourceEntry", "read.blindText", "read.kinds", "read.variantKind", "read.readerState", "live.idle", "live.stop", "live.start", "sources.proposal", "sources.proposal.undo", "origin", "origin.ids", "origin.import", "verify", "verify.bulk", "facts.confirm", "verify.stop", "verify.seen", "ged.stale", "facts.confirm.value", "ged.etag", "ged.imagesByHash", "hypothesis.decide.link", "hypotheses.accept.link", "sources.fields", "sources.split", "queue.search", "queue.next", "work.link", "run.tasks", "queue.kind", "work.tasks", "verify.tryFirst", "event.share", "citations.order", "sync.notWritten.codes", "citations.main", "citations.remove", "books", "media.app", "material.links", "material.edit", "material.uses", "material.sort", "tasks.audit", "handoffs", "material.sourceOf", "material.left", "material.sameAs", "material.accepted", "material.decided", "material.sortRun", "material.delete", "inbox.aside", "source.retract", "material.trees", "census", "house", "house.material", "house.confirm", "house.import", "house.auto", "house.request", "house.chat", "house.look", "house.story", "house.located", "house.lookKnown", "house.storyState", "house.lookImage", "agent.login", "name-status", "task.holds", "archive.holds", "media.queued", "media.known", "intake.auto", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sync.mediaRef", "person.contact", "person.marriageOrder", "media.list", "media.list.source", "waiting.gain", "sort.confirm", "working.saving", "waiting.retry", "sort.confirm.app", "run.confirm", "finds", "finds.person", "glance", "people.search", "waiting.import", "waiting.sentDay", "waiting.persons", "material.houses", "health", "health.ai", "audit.decide", "diary", "diary.range", "diary.search", "log.since", "diary.houses", "working.sessionSince", "queue.state", "queue.kinds", "queue.ownNext", "queue.bulk", "queue.searchPos", "task.takeBack", "run.choose", "settings.agent", "run.finish", "browser.fix", "books.whole", "books.fix", "inbox.zip", "ask", "find", "history.tasks", "history.plan", "history.drop.keep", "history.delete.bulk", "history.hide.bulk", "experiments.historyMode", "experiments.historyPlaces.on", "history.place.direct", "task.instruction", "task.undo", "app.records", "quality.house", "decide.here", "decide.parents", "decide.person", "decide.note", "decide.bulk", "decide.by", "decide.claims", "hypothesis.stays", "hypothesis.wrote", "waiting.check", "here.state", "ged.building"] as const;
 
 /**
  * What only a research with its agent here does (accepts.read: none in an archive, nor where it waits for its agent);
  * finds: what an agent found, which an archive never says (GET finds answers none there).
  */
-const AGENT_FEATURES: ReadonlySet<string> = new Set(["agent.login", "material.sort", "material.decided", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sort.confirm", "sort.confirm.app", "run.confirm", "finds", "finds.person", "house.import", "house.request", "house.chat", "house.story", "health.ai", "audit.decide", "diary", "diary.range", "diary.search", "diary.houses", "ask", "history.plan", "history.place.direct", "experiments.historyMode", "experiments.historyPlaces.on"]);
+const AGENT_FEATURES: ReadonlySet<string> = new Set(["agent.login", "material.sort", "material.decided", "run.lines", "run.agents", "run.stop", "run.limit", "run.choose", "settings.agent", "directions.move", "sort.confirm", "sort.confirm.app", "run.confirm", "finds", "finds.person", "house.import", "house.request", "house.chat", "house.story", "health.ai", "audit.decide", "diary", "diary.range", "diary.search", "diary.houses", "ask", "history.plan", "history.place.direct", "experiments.historyMode", "experiments.historyPlaces.on"]);
 const withoutAgent = (features: readonly string[]): readonly string[] => features.filter((f) => !AGENT_FEATURES.has(f));
 /**
  * The sample research (strom demo, spec 143 K2.2): looked through as a research, but nothing that starts or offers an
@@ -2562,11 +2580,21 @@ function runTaskText(root: string, env: Env): (task: string) => string | undefin
   };
 }
 
-/** /status work: the gate the agent works alone under (its title and what it is given), none set null; a session's minutes. */
-function workOf(tree: Tree, settings: Settings): { gate: string | null; minutes: number; confirm: "ask" | "no" } {
+/**
+ * /status work: the gate the agent works alone under (its title and what it is given), none set null; a session's
+ * minutes; whether the terminal asks first; what a run may choose to work with (spec 181, feature run.choose).
+ */
+export function workOf(tree: Tree, settings: Settings, env: Env): { gate: string | null; minutes: number; confirm: "ask" | "no"; choices?: RunChoices } {
   const spec = settings.runGate();
+  let choices: RunChoices | undefined;
+  try {
+    choices = runChoices(tree, settings, env);
+  } catch {
+    // never a /status the less for it: the app offers no choice then
+    choices = undefined;
+  }
   // whether the terminal asks before the agent starts from the link work (run.confirm, the person's): the app says it (spec 126)
-  return { gate: spec ? gateLabel(settings.shared()?.value, spec) : null, minutes: settings.number("run.minutes", tree.config, DEFAULT_RUN_MINUTES), confirm: settings.runConfirm() };
+  return { gate: spec ? gateLabel(settings.shared()?.value, spec) : null, minutes: settings.number("run.minutes", tree.config, DEFAULT_RUN_MINUTES), confirm: settings.runConfirm(), ...(choices ? { choices } : {}) };
 }
 
 /** /status busy: how many sessions and runs work now. */
@@ -4020,7 +4048,7 @@ export function status(root: string, env: Env, version?: string, seen?: Readings
     ...(archive ? {} : { busy: busyOf(tree) }),
     // before the agent works on the queue alone (the link work): the person's gate (run.gate, as the settings name it;
     // none: the loop is not started, n tasks are) and a session's time — none in an archive or a research waiting for its agent
-    ...(archive || demo ? {} : { work: workOf(tree, settings) }),
+    ...(archive || demo ? {} : { work: workOf(tree, settings, env) }),
     // what waits for the person, ordered and grouped by the place where it is dealt with (core/waiting.ts): the tasks,
     // a new version of an approved story (for an app that shows it: the _DRAFT gate), an archive's images that wait for
     // the person's decision and the connectors taken over (none in an archive) — the person decides in the terminal a
@@ -5300,6 +5328,11 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     // the question before the agent starts from the app's links (spec 123 P2): the same, this computer's
     if (req.method === "POST" && t === token && what === "settings" && sub === "run" && !act) {
       writeFor(req, res, origin, runConfirmWrite(req));
+      return;
+    }
+    // the default agent, its model and effort (spec 181): only the app on this computer
+    if (req.method === "POST" && t === token && what === "settings" && sub === "agent" && !act) {
+      writeFor(req, res, origin, agentSettingsWrite(req));
       return;
     }
     // census records as a source (spec 106)
@@ -9195,6 +9228,61 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       },
       refused(tree, code, why) {
         if (code === "archive" || code === "agent.missing") return { code: 409, body: { ...refusal(why, "run.archive"), reasonCode: stateOf(tree) } };
+        return undefined;
+      },
+    };
+  };
+
+  /**
+   * The default agent, its model and its effort (POST /settings/agent {agent, model?, effort?, for: "all" | "tree"}; spec
+   * 181, feature settings.agent): what the terminal's settings do — strom agents use <agent> with --clear-tree (every
+   * tree on this computer: the tree's own values of it taken away, else the change would not show here) or --for-tree,
+   * and --model / --effort when asked ("": the agent's own). Checked against /status work.choices: an agent, model or
+   * effort not offered 400 settings.agent.with {field}; an agent not here, its desktop app alone or signed out 409
+   * settings.agent.ready {why} (its plan's limit passes: it is gone by the next run). Only the Strom app on this computer
+   * (a higher effort is the person's alone): 403 settings.agent.device {reason: device | browser}. The runs at work go
+   * on as they are. {work: {choices}, head, parent}.
+   */
+  const agentSettingsWrite = (req: http.IncomingMessage): AppWrite => {
+    let before = "";
+    let said = "";
+    const FIELDS = new Set(["agent", "model", "effort", "for"]);
+    return {
+      what: "the default agent",
+      codes: { badBody: "settings.agent.body", busy: "research.busy", failed: "settings.agent.failed" },
+      busyStatus: 503,
+      ask(tree, body) {
+        const bad = () => ({ code: 400, body: refusal(`the body: {"agent": id, "model"?: id, "effort"?: level, "for": "all" | "tree"}`, "settings.agent.body") });
+        if (Object.keys(body).some((k) => !FIELDS.has(k)) || typeof body.agent !== "string" || (body.for !== "all" && body.for !== "tree")) return bad();
+        if (body.model !== undefined && (typeof body.model !== "string" || !MODEL_ID.test(body.model))) return bad();
+        if (body.effort !== undefined && (typeof body.effort !== "string" || !EFFORT_ID.test(body.effort))) return bad();
+        if (actsAsArchive(tree)) return { code: 409, body: { ...refusal("nobody researches here: no agent to choose", "settings.agent.archive"), reasonCode: stateOf(tree) } };
+        const reason = lowersFrom(req);
+        const agent = body.agent;
+        const model = body.model as string | undefined;
+        const effort = body.effort as string | undefined;
+        const command = `strom agents use ${agent}${body.for === "tree" ? " --for-tree" : ""}${model !== undefined ? ` --model "${model}"` : ""}${effort !== undefined ? ` --effort "${effort}"` : ""}`;
+        if (reason) return { code: 403, body: { ...refusal(`the default agent only by the person, in the terminal or the Strom app on this computer: ${command}`, "settings.agent.device", { reason }), command, reason } };
+        const settings = new Settings(env, {});
+        const choices = runChoices(tree, settings, env);
+        // the agent chosen with its model and effort as it has them now (K1.3), or as asked
+        const checked = checkRunChoice(choices, { agent, model: model ?? choices.agents.find((a) => a.id === agent)?.default.model, effort: effort ?? choices.agents.find((a) => a.id === agent)?.default.effort }, (why) => why !== "limit");
+        if ("refused" in checked) {
+          const r = checked.refused;
+          if (r.held) return { code: 409, body: { ...refusal(r.why, "settings.agent.ready", { agent, why: r.held.why, ...(r.held.resets ? { resets: r.held.resets } : {}) }), why: r.held.why, ...(r.held.resets ? { resets: r.held.resets } : {}) } };
+          return { code: 400, body: { ...refusal(r.why, "settings.agent.with", { field: r.field }), field: r.field } };
+        }
+        before = headHere();
+        said = [checked.with.agent, model !== undefined ? model || "-" : undefined, effort !== undefined ? effort || "-" : undefined].filter((x) => x !== undefined).join(" · ");
+        return { args: ["agents", "use", agent, body.for === "tree" ? "--for-tree" : "--clear-tree", ...(model !== undefined ? [`--model=${model}`] : []), ...(effort !== undefined ? [`--effort=${effort}`] : [])] };
+      },
+      done(tree, _data, h) {
+        const now = Tree.open(tree.root, env);
+        noteLive(root, `the default agent set in the Strom app: ${said}`);
+        return { work: { choices: runChoices(now, new Settings(env, {}), env) }, head: h, parent: before };
+      },
+      refused(tree, code, why) {
+        if (code === "archive" || code === "agent.missing") return { code: 409, body: { ...refusal(why, "settings.agent.archive"), reasonCode: stateOf(tree) } };
         return undefined;
       },
     };
