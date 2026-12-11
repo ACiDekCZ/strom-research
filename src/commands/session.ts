@@ -78,6 +78,7 @@ import { guard } from "../core/guard.ts";
 import { hasErrors } from "../core/check.ts";
 import { autoTidy } from "../core/tidy.ts";
 import { Tree, VERSION } from "../core/tree.ts";
+import { Stretch } from "../core/timing.ts";
 import { agentBrowser, sessionBrowser, treeBrowserConnectors } from "../core/connector.ts";
 import { browserNote } from "./connectors.ts";
 import { reviewProposals } from "../core/review.ts";
@@ -1161,6 +1162,11 @@ register(
     const gateTrail: GateRecord[] = [];
     // The Strom app opened to follow the run (--follow): once, when its first session starts.
     let followed = false;
+    // What the time between one session's "■" and the next one's "▶" went to (before the first: since the run began),
+    // step by step, at the head of the next session's log; and what the time after a session's agent ended went to,
+    // in its own (K071: tens of seconds to minutes on a big research, nothing said what).
+    const between = new Stretch();
+    let firstSession = true;
     // Why the run stopped: a code for the exit status and for data, words for the user (their language — the run's
     // --lang or STROM_LANG before the tree's own, as for every command)
     const lang = ctx.settings.lang(Tree.open(root, runEnv).config).value;
@@ -1244,6 +1250,7 @@ register(
     // the sessions of runs gone, taken over before the first turn (their records get the session that takes the work over)
     const gone: Taken[] = [];
     try {
+      between.step("start");
       {
         const tree = Tree.open(root, runEnv);
         assertIntact(tree);
@@ -1259,6 +1266,7 @@ register(
           out(ui(lang, "ui.run.gone", { session: s.id, back: s.task ? ui(lang, "ui.run.back", { task: s.task }) : "" }));
         }
       }
+      between.step("agent setup");
       const bin = shimDir(Tree.open(root, runEnv), { pin: true });
       // How the agent is let work, said once: browser tools for whose sites, and a loosening the user chose.
       // Browser tools only for the archives this tree works with (the plugins folder is shared by every tree).
@@ -1347,23 +1355,32 @@ register(
           stopCode = "time";
           break;
         }
+        between.step("open");
         const tree = Tree.open(root, runEnv); // fresh: the agent wrote from other processes
         const research = researchOf(tree, opts.research);
+        between.step("taken over");
         // Other agents may be at work in this tree (conversations): never their tasks — the sessions whose holder gave
         // no sign of life for task.hold (or whose process ended) taken over first, their tasks free again (spec 127).
         const lapsed = takeOverLapsed(tree, runnerId);
         const tookOver = [...gone.splice(0), ...lapsed];
         for (const t of lapsed) if (t.task) out(ui(lang, t.reason === "dead" ? "ui.run.tookOver.dead" : "ui.run.tookOver", { session: t.session, task: t.task, minutes: t.minutes }));
         if (lapsed.length && tree.uncommitted().length) commitNow(tree, `${lapsed.map((t) => t.session).join(", ")} taken over: no sign of life`);
+        between.step("others");
         const others = othersAtWork(tree, tree.env, runnerId).tasks;
         // The tasks of history the experiment asks for (core/pastevents.ts), made before the queue is read.
         // (and the places another research on this computer maps so, taken: core/placeadopt.ts)
         // images the person saved for waiting tasks (the bridge not running): registered, the tasks they complete back
+        between.step("saved images");
         if (takeSaved(tree, ctx.settings.shared()?.value).length && tree.uncommitted().length) commitNow(tree, "Images saved for waiting tasks");
+        between.step("history tasks");
         raiseHistoryTasks(tree, ctx.settings.shared()?.value, ctx.settings);
+        between.step("house tasks");
         raiseHouseTasks(tree, ctx.settings);
+        between.step("places task");
         keepPlacesTask(tree);
+        between.step("commit");
         if (tree.uncommitted().length) commitNow(tree, "Tasks of the history of the places");
+        between.step("held archives");
         // Working alone: now and then a story's turn (in a conversation the user leads); the tasks of history after the
         // research, and now and then one of them first — how often is experiments.historyPace (core/pastevents.ts
         // historyTurn), or with --history those alone in their order; the gate, if any, decides whether a session starts at all.
@@ -1378,6 +1395,7 @@ register(
         };
         // the sites whose pages for the agents' web tools are used up on this computer (core/webfull.ts): the tasks whose
         // work goes there left for now — a session on one would be refused its first page and wait for nothing
+        between.step("web limits");
         const webFull = fullWebSites(tree, runShared);
         const webIn = webFull.size ? webFullInputs(tree, runShared) : undefined;
         const webOut = new Map<string, WebFull>();
@@ -1401,6 +1419,7 @@ register(
             ? tree.list<Task>("task").find((t) => t.origin === PLACES_IDENTIFY_ORIGIN && (t.state === "open" || t.state === "doing") && !busy.has(t.id))
             : taskQueue(tree, { ...(research ? { research: research.id } : {}), strategy: ctx.settings.strategy(tree.config), ...(historyOnly ? { history: "only" as const } : RUN_TURNS) }).find((t) => !busy.has(t.id) && !fetchingFor.has(t.id) && lineOk(t) && !onHeld(t) && !onWebFull(t));
         const free = () => freeOf(others);
+        between.step("queue");
         let task: Task | undefined;
         const resumed = resume ? tree.get<Task>(resume) : undefined;
         resume = undefined;
@@ -1426,9 +1445,11 @@ register(
           }
         } else task = free();
         if (!task && research) {
+          between.step("frontier");
           applyFrontier(tree, research);
           task = free();
         }
+        between.step("wait");
         if (!task && fetchingFor.size && !placesOnly) {
           // nothing else now but tasks whose fetch in the background is at work: waited for, then the queue again
           if (!(await waitFetches())) break;
@@ -1544,6 +1565,7 @@ register(
         // itself. Tasks the user started themselves: asked once, and the user decides when it would not start.
         // A gate with a cap (the user's own hard stop, its answer's "watch") is asked before every session, also of the
         // tasks the user started: there only its hard stop counts, and no "start anyway" goes past it.
+        between.step("gate");
         if (gate && (!gateAnswered || watch) && !retaken) turn = await gateTurn(runShared, runnerId, runEnv, worker, stop.signal);
         if (stop.signal.aborted) {
           stopCode = "user";
@@ -1666,6 +1688,7 @@ register(
             continue;
           } else noted("go");
         }
+        between.step("claim");
         let session: Session;
         try {
           // The queue is read outside the tree's lock (the gate waits outside it too): a run beside this one or a
@@ -1712,6 +1735,7 @@ register(
           continue;
         }
         retaken = false;
+        between.step("commit started");
         commitNow(tree, `${session.id} session started on ${task.id}`);
         // begun: the next run of this computer may ask its gate (the plan now counts this session)
         releaseTurn();
@@ -1726,6 +1750,7 @@ register(
           gateTrail.length = 0;
         }
         // the Strom app followed the research and its bridge ended without a word, or idle: on its address again
+        between.step("revive");
         reviveLive(root, ctx.env, { work: true });
         revivePhone(ctx.env);
         // The Strom app follows it from the first session on — not while the run still waits for its gate.
@@ -1738,6 +1763,7 @@ register(
         }
         // When the agent is stopped: it knows (the brief, strom's reminders near the end), and gets a few minutes more to write down what it found.
         const deadline = Date.now() + minutes * 60_000;
+        between.step("brief");
         // the browser only for a session whose task may need it (a story, a letter, a book served directly: none) —
         // and then the brief says how it is used
         const sites = runnerId === "claude" ? briefBrowser(tree, ctx.settings.shared()?.value, session, task) : undefined;
@@ -1752,6 +1778,13 @@ register(
           fs.mkdirSync(path.dirname(log), { recursive: true });
           fs.appendFileSync(log, `strom: ${runsWith}\n`);
         }
+        between.end();
+        try {
+          appendLog(path.join(root, ".strom", "runs", `${session.id}.log`), `[strom] ${firstSession ? "before the first session" : "between sessions"}: ${between.line()}\n`);
+        } catch {
+          // a log is no reason to stop the run
+        }
+        firstSession = false;
         out(`${ui(lang, "ui.run.start.session", { session: session.id, task: task.id, what: truncate(task.what, 70) })} · brief ~${brief.total} tokens`);
         runState.step(ui(lang, "ui.run.start.session", { session: session.id, task: task.id, what: truncate(task.what, 70) }).replace(/^[\s▶■·]+/u, ""));
         const prompt =
@@ -1849,8 +1882,11 @@ register(
         atWorkTask = undefined;
         runState.session(undefined);
         lastLimits = result.limits ?? lastLimits;
+        between.restart();
+        between.step("open");
         // Close what the agent left open, record the metrics, export, commit.
         const after = Tree.open(root, runEnv);
+        between.step("close");
         let s = after.get<Session>(session.id)!;
         // taken over meanwhile (its agent gave no sign of life for task.hold — stopped, the computer asleep): its work
         // stays, the run goes on with the next free task
@@ -1932,10 +1968,23 @@ register(
           });
           out(ui(lang, "ui.run.parked", { task: task.id, n: idle }));
         }
+        between.step("frontier");
         if (research) applyFrontier(after, research);
+        between.step("gedcom");
         const geds = writeGedcoms(ctx, after);
+        between.step("commit");
         const committed = commitNow(after, `${s.id} ${s.state}: ${truncate(s.summary ?? "", 60)} · ${geds.map((g) => after.relative(g.file)).join(", ")}`);
+        between.step("tidy");
         autoTidy(after);
+        between.end();
+        try {
+          appendLog(runLog, `\n[strom] after the session: ${between.line()}\n`);
+        } catch {
+          // a log is no reason to stop the run
+        }
+        // from "■" on: the time to the next session's "▶"
+        between.restart();
+        between.step("checks");
         // what it cost: the agent's own and its readers', both apart too
         const m = after.get<Session>(s.id)?.metrics ?? withReaders(result.metrics, s.metrics);
         const total = sessionCost(m);

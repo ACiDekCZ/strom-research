@@ -324,6 +324,12 @@ export function planExcerpts(
     persons?: Set<string> | undefined;
     /** Make new excerpts for at most this long (the made ones come from the cache): the rest the next export makes. */
     budgetMs?: number | undefined;
+    /**
+     * When the budget began (Date.now()), when not now: the tree for the app counts it from its own beginning — what it
+     * read before the excerpts (the records, the images' records) is of the same wait (K071: 38–58 s on a long research
+     * with a budget of 20 s for the excerpts alone).
+     */
+    since?: number | undefined;
   },
 ): { of: (s: Source) => Excerpt[]; left: (s: Source) => ExcerptLeft | undefined; omitted: (s: Source) => ExcerptOmitted | undefined; report: ExcerptReport } {
   const all = mediaRecords(tree);
@@ -350,7 +356,7 @@ export function planExcerpts(
 
   // at the quality asked for, from the scans
   let at = Math.max(0, LEVELS.findIndex((l) => l.name === opts.quality));
-  const started = Date.now();
+  const started = opts.since ?? Date.now();
   const late = () => opts.budgetMs !== undefined && Date.now() - started > opts.budgetMs;
   const render = (s: Source) => {
     const out: Excerpt[] = [];

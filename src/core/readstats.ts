@@ -1053,12 +1053,12 @@ export function computeUnits(tree: Tree, o: ComputeOptions): Unit[] {
   }
 
   // searches and transcripts of a session: the uncertain ones, the negatives, those on weak scans
-  const within = (s: Session, created: string, task?: string) => {
-    const t = time(created);
-    return t >= time(s.started) && t <= (s.ended ? time(s.ended) : now) && (!task || !s.task || task === s.task);
-  };
+  // (each session's times read once: tens of thousands of records against thousands of sessions — K071, a dozen
+  // seconds after each session of a run when each was read again for each record)
+  const spans = [...sessions.values()].map((s) => ({ s, from: time(s.started), to: s.ended ? time(s.ended) : now }));
   const sessionAt = (created: string, task?: string): Unit | undefined => {
-    for (const s of sessions.values()) if (within(s, created, task)) return sessionUnit(s.id, time(created));
+    const t = time(created);
+    for (const { s, from, to } of spans) if (t >= from && t <= to && (!task || !s.task || task === s.task)) return sessionUnit(s.id, t);
     return undefined;
   };
   for (const q of tree.list<Search>("search")) {

@@ -137,15 +137,29 @@ export function gedGatesKey(settings: Settings, version: string | undefined): st
     .join(" ");
 }
 
+/**
+ * How long the last tree for the app took on this thread after its new images (the file written out of the research):
+ * left out of the next one's time for new images, so the whole of it keeps to that time — the time of the images
+ * alone, the rest after it, made 26–58 s of a budget of 20 s on a long research (K071). None yet: a quarter of the time.
+ */
+let lastTailMs: number | undefined;
+
+/** The time for new images of the next tree for the app: what the last one took after them left out, half of it at least. */
+function imagesBudget(budgetMs: number): number {
+  return budgetMs > 0 ? Math.max(budgetMs / 2, budgetMs - (lastTailMs ?? budgetMs / 4)) : budgetMs;
+}
+
 /** The tree for the app at a head, for a version of the app (made where it is called: on a thread of its own in the bridge). */
 export function buildGed(ask: GedAsk): GedMade {
   const started = performance.now();
+  const since = Date.now();
   const { root, env, head: h, version } = ask;
   const tree = Tree.open(root, env);
   const settings = new Settings(env, {});
   // the images from the cache; new ones made for a while at most (the rest the next time the tree changes)
   const set = excerptSettings(tree);
-  const images = set ? planExcerpts(tree, set.shared, { quality: set.quality, for: set.for, maxBytes: set.mb * 1024 * 1024, budgetMs: ask.budgetMs }) : undefined;
+  const images = set ? planExcerpts(tree, set.shared, { quality: set.quality, for: set.for, maxBytes: set.mb * 1024 * 1024, budgetMs: imagesBudget(ask.budgetMs), since }) : undefined;
+  const afterImages = performance.now();
   // what this version of the app reads (the gates of core/stromapp.ts): the file is made by them, not by the version
   const g = gedGates(settings, version);
   const opens = g.opens;
@@ -220,7 +234,10 @@ export function buildGed(ask: GedAsk): GedMade {
   // what it took: its records (each line of level 0 but the head and the end) and images, those left for later
   let records = 0;
   for (let i = text.indexOf("\n0 @"); i >= 0; i = text.indexOf("\n0 @", i + 4)) records++;
-  const made = { ms: Math.round(performance.now() - started), records, images: images?.report.excerpts ?? 0, later: images?.report.later.length ?? 0 };
+  // what came after the new images, for the next one's time
+  const ended = performance.now();
+  if (images) lastTailMs = ended - afterImages;
+  const made = { ms: Math.round(ended - started), records, images: images?.report.excerpts ?? 0, later: images?.report.later.length ?? 0 };
   return { head: h, version: version ?? "", links: offered.join(" "), bytes, left, ...(imageRef ? { images: [...named].sort() } : {}), made };
 }
 

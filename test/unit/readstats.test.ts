@@ -767,3 +767,36 @@ test("N6: two readers of one reading each get the views they were given, under t
     done();
   }
 });
+
+// K071: each search and transcript looked for its session through every session, each session's times read again each
+// time — a dozen seconds after each session of a run on a long research. The budget: the times read about once each.
+test("the session of each search: the one it was made in (its task, or none said), each session's times read once — not once a search", () => {
+  const now = Date.parse("2026-10-10T12:00:00Z");
+  const S = 300;
+  const start = (i: number) => now - (S - i) * 600_000;
+  const sessions = Array.from({ length: S }, (_, i) => ({ id: `N${String(i + 1).padStart(4, "0")}`, type: "session", started: iso(start(i)), ended: iso(start(i) + 540_000), task: `T${i}`, model: "opus", agent: "claude" }));
+  const searches = sessions.flatMap((s, i) => [
+    { id: `Q${2 * i}`, type: "search", created: iso(start(i) + 60_000), task: s.task, recordsets: ["B0001"], result: "negative" },
+    { id: `Q${2 * i + 1}`, type: "search", created: iso(start(i) + 120_000), recordsets: ["B0001"], result: "found" },
+    // another task's search at the time of this session: not this session's
+    ...(i % 10 === 0 ? [{ id: `Q-${i}`, type: "search", created: iso(start(i) + 180_000), task: "T-other", recordsets: ["B0001"], result: "found" }] : []),
+  ]);
+  const { tree, done } = fakeTree({ session: sessions, search: searches });
+  const parse = Date.parse;
+  let parsed = 0;
+  Date.parse = (s: string) => (parsed++, parse(s));
+  try {
+    const units = computeUnits(tree, { guess: () => "claude opus", now });
+    const counted = parsed;
+    Date.parse = parse;
+    const of = new Map(units.filter((u) => u.kind === "session").map((u) => [u.id, u.books.B0001]));
+    for (const s of sessions) {
+      assert.equal(of.get(s.id)?.searches, 2, s.id);
+      assert.equal(of.get(s.id)?.negatives, 1, s.id);
+    }
+    assert.ok(counted <= 20 * (S + searches.length), `${counted} times read for ${S} sessions and ${searches.length} searches`);
+  } finally {
+    Date.parse = parse;
+    done();
+  }
+});

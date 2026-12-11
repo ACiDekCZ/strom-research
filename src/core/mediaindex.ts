@@ -16,7 +16,8 @@ import fs from "node:fs";
 import path from "node:path";
 import type { Media, RecordType } from "./model.ts";
 import { RECORD_TYPES } from "./model.ts";
-import { readJsonIfExists, writeFileAtomic } from "./json.ts";
+import { readJson, readJsonIfExists, writeFileAtomic, type HeldError } from "./json.ts";
+import { settledRecord } from "./validate.ts";
 import type { Tree } from "./tree.ts";
 
 export interface ImagesIndex {
@@ -113,7 +114,7 @@ function load(tree: Tree): ImagesIndex {
       // unreadable: made again below
     }
   }
-  const index = build(tree.list<Media>(TYPE));
+  const index = build(mediaRecords(tree));
   const after = stampOf(dir);
   if (after && before && sameStamp(before, after) && Date.now() - Number(BigInt(after.mtimeNs) / 1_000_000n) >= STABLE_MS) {
     try {
@@ -131,43 +132,111 @@ interface StoredRecords {
   v: number;
   stamp: Stamp;
   records: Media[];
+  /** Each record's file as it was when it was read (fileKey), by its name: read again only when it is another now. */
+  files: Record<string, string>;
 }
 
-const RECORDS_FORMAT = 1;
+const RECORDS_FORMAT = 2;
 
 export function recordsFile(tree: Tree): string {
   return path.join(tree.root, ".strom", "cache", "media.json");
 }
 
 /**
- * Every image record, as tree.list gives them — from one file while the images' folder is exactly as it was when it
- * was written (the stamp, as the index above): an export with the excerpts reads them all, tens of thousands of small
- * files on a long research (seconds each time the bridge makes the tree for the app; found 2026-11-09). What this
- * process holds or wrote itself: the records.
+ * Every image record, as tree.list gives them — from their kept copy (imageRecordsOf), made here when there is none yet
+ * (an export with the excerpts, the images index: found 2026-11-09). What this process holds or wrote itself: the records.
  */
 export function mediaRecords(tree: Tree): Media[] {
   if (tree.dryRun || tree.loaded(TYPE) || wroteImages(tree)) return tree.list<Media>(TYPE);
-  const dir = path.join(tree.dataDir, RECORD_TYPES[TYPE].dir);
+  return imageRecordsOf(tree.root, path.join(tree.dataDir, RECORD_TYPES[TYPE].dir), true);
+}
+
+/**
+ * The image records of a research's folder `dir` as tree.list reads them — from one file (.strom/cache/media.json) while
+ * the folder is exactly as it was when it was written (the stamp, as the index above), and when it is not, only the
+ * records whose file is not as it was then read again: tens of thousands of small files on a long research, read whole
+ * each time the bridge made the tree for the app (found 2026-11-09) and — the folder changed by each session that
+ * registered an image — after each session of a run, at its queue, its brief and its summary of the reading (K071).
+ * Called by tree.list (never in a dry run: its records exist only in memory), which keeps a copy only where there is
+ * one (`make` false: a command that only reads makes none — `strom error`), and by mediaRecords above, which makes it.
+ */
+export function imageRecordsOf(root: string, dir: string, make: boolean): Media[] {
+  const file = path.join(root, ".strom", "cache", "media.json");
   const before = stampOf(dir);
+  let stored: StoredRecords | undefined;
   if (before) {
     try {
-      const stored = readJsonIfExists<StoredRecords>(recordsFile(tree));
-      if (stored && stored.v === RECORDS_FORMAT && sameStamp(stored.stamp, before) && Array.isArray(stored.records) && stored.records.length === before.count) return stored.records;
+      const kept = readJsonIfExists<StoredRecords>(file);
+      if (kept && kept.v === RECORDS_FORMAT && Array.isArray(kept.records) && kept.files && typeof kept.files === "object") stored = kept;
     } catch {
       // unreadable: read again below
     }
+    if (stored && sameStamp(stored.stamp, before) && stored.records.length === before.count) return stored.records;
   }
-  const records = tree.list<Media>(TYPE);
+  const { records, files } = readRecords(dir, stored);
   const after = stampOf(dir);
-  if (after && before && sameStamp(before, after) && records.length === after.count && Date.now() - Number(BigInt(after.mtimeNs) / 1_000_000n) >= STABLE_MS) {
+  if ((make || fs.existsSync(file)) && after && before && sameStamp(before, after) && records.length === after.count && Date.now() - Number(BigInt(after.mtimeNs) / 1_000_000n) >= STABLE_MS) {
     try {
-      const stored: StoredRecords = { v: RECORDS_FORMAT, stamp: after, records };
-      writeFileAtomic(recordsFile(tree), JSON.stringify(stored));
+      const stored: StoredRecords = { v: RECORDS_FORMAT, stamp: after, records, files };
+      writeFileAtomic(file, JSON.stringify(stored));
     } catch {
       // a read-only folder: the file is only a help
     }
   }
   return records;
+}
+
+/** A file as it is now: another one, or the same one written again, is another key (its inode, times and size). */
+function fileKey(st: fs.BigIntStats): string {
+  return `${st.ino}:${st.mtimeNs}:${st.ctimeNs}:${st.size}`;
+}
+
+/**
+ * The records of the images' folder as tree.list reads them (by their file names in order, an unreadable one left out),
+ * those whose file is as it was when `stored` was written taken from it. A file changed less than STABLE_MS ago is read
+ * and not kept by its key (it may change again within the same tick of the clock).
+ */
+function readRecords(dir: string, stored: StoredRecords | undefined): { records: Media[]; files: Record<string, string> } {
+  const kept = new Map((stored?.records ?? []).map((m) => [`${m.id}.json`, m]));
+  const records: Media[] = [];
+  const files: Record<string, string> = {};
+  const now = Date.now();
+  let names: string[];
+  try {
+    names = fs.readdirSync(dir).sort();
+  } catch {
+    return { records, files };
+  }
+  for (const f of names) {
+    if (!f.endsWith(".json")) continue;
+    const file = path.join(dir, f);
+    let key: string;
+    let settled: boolean;
+    try {
+      const st = fs.statSync(file, { bigint: true });
+      key = fileKey(st);
+      settled = now - Number(st.mtimeNs / 1_000_000n) >= STABLE_MS;
+    } catch {
+      continue; // gone meanwhile
+    }
+    const old = kept.get(f);
+    if (old && stored!.files[f] === key) {
+      records.push(old);
+      files[f] = key;
+      continue;
+    }
+    let rec: Media;
+    try {
+      rec = settledRecord(readJson<Media>(file));
+    } catch (e) {
+      // one another program holds past the waits (Windows): as tree.list, no list without it
+      if ((e as HeldError).heldFile) throw e;
+      continue; // unreadable record: reported by `strom check`
+    }
+    records.push(rec);
+    if (settled) files[f] = key;
+  }
+  return { records, files };
 }
 
 function wroteImages(tree: Tree): boolean {
