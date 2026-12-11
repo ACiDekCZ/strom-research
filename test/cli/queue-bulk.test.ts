@@ -64,7 +64,13 @@ test("bulkItems: IDs as typed, each once in the order given; a turn only with re
   assert.deepEqual(bulkItems("next", ["T4", " t0002 ", "7", "T0004", ""]), [{ id: "T0004" }, { id: "T0002" }, { id: "T0007" }]);
   const at = "2026-12-01T10:00:00.000Z";
   assert.deepEqual(bulkItems("restore", [`T3=next@${at}`, "T5"], Date.parse("2026-12-11T12:00:00Z")), [{ id: "T0003", turn: { do: "next", at } }, { id: "T0005" }]);
-  for (const [how, words] of [["next", []], ["next", ["Ž1"]], ["next", [`T3=next@${at}`]], ["restore", ["T3=sideways@2026-12-01T10:00:00Z"]], ["park", Array.from({ length: 501 }, (_, i) => `T${i + 1}`)]] as const)
+  // a state as it was (a change of state's was, JSON): its date, reason (NFD in, NFC kept), who gave it up
+  assert.deepEqual(bulkItems("restore", ['{"task":"T2","state":"parked","until":"2031-05-01","reason":"čeká"}', '{"task":"T6","state":"dropped","by":"person"}', '{"task":"T7","state":"open","own":"last","at":"2026-12-01T10:00:00Z"}'], Date.parse("2026-12-11T12:00:00Z")), [
+    { id: "T0002", back: { state: "parked", until: "2031-05-01", reason: "čeká" } },
+    { id: "T0006", back: { state: "dropped", by: "person" } },
+    { id: "T0007", turn: { do: "last", at }, back: { state: "open" } },
+  ]);
+  for (const [how, words] of [["next", ['{"task":"T2","state":"open"}']], ["restore", ['{"task":"T2","state":"waiting"}']], ["restore", ["{not json"]], ["next", []], ["next", ["Ž1"]], ["next", [`T3=next@${at}`]], ["restore", ["T3=sideways@2026-12-01T10:00:00Z"]], ["park", Array.from({ length: 501 }, (_, i) => `T${i + 1}`)]] as const)
     assert.ok("bad" in (bulkItems(how, [...words]) as object), `${how} ${words.slice(0, 2).join(" ")}`);
 });
 
@@ -178,6 +184,60 @@ test("strom task bulk in the terminal: the same change, --tasks-from a list; par
     (await import("node:fs")).writeFileSync(list, "T3\nT4\n\nT3\n", "utf8");
     const p = await w.ok(["task", "bulk", "park", "--tasks-from", list, "--reason", "později", "--json"]);
     assert.deepEqual((p.json as { done: { task: string }[] }).done.map((d) => d.task), ["T0003", "T0004"]);
+  } finally {
+    await w.run(["live", "stop"]);
+  }
+});
+
+test("restore of a change of state (N1 of 180's check): drop [open, put aside] → restore was[] → states, dates and reasons as before, one commit and one line of the history; the terminal the same with JSON lines", opts, async () => {
+  const w = await world();
+  try {
+    await w.ok(["task", "park", "T2", "--reason", "čeká na digitalizaci matriky Lhota", "--until", "2031-05-01"]);
+    await w.ok(["task", "park", "T4", "--reason", "ждёт Лхоту"]);
+    const url = ((await w.ok(["live", "start", "--json"])).json as { url: string }).url;
+    const before = Tree.open(w.cwd, w.env);
+    const was = (id: string) => {
+      const t = before.get<Task>(id)!;
+      return [t.state, t.parkedUntil, t.parkedReason, t.droppedBy];
+    };
+    const kept = ["T0001", "T0002", "T0004"].map(was);
+    const drop = await request(`${url}/queue`, "POST", { do: "drop", tasks: ["T1", "T2", "T4"], reason: "kniha zničena" });
+    assert.equal(drop.status, 200, JSON.stringify(drop.body));
+    assert.deepEqual(drop.body.done.map((d: { was: unknown }) => d.was), [
+      { state: "open" },
+      { state: "parked", until: "2031-05-01", reason: "čeká na digitalizaci matriky Lhota" },
+      { state: "parked", reason: "ждёт Лхоту" },
+    ]);
+    const undo = await request(`${url}/queue`, "POST", { do: "restore", was: drop.body.done.map((d: { task: string; was: object }) => ({ task: d.task, ...d.was })) });
+    assert.equal(undo.status, 200, JSON.stringify(undo.body));
+    assert.deepEqual(undo.body.skipped, []);
+    assert.equal(commits(w, undo.body.parent, undo.body.head), 1, "one commit");
+    const after = Tree.open(w.cwd, w.env);
+    assert.deepEqual(["T0001", "T0002", "T0004"].map((id) => {
+      const t = after.get<Task>(id)!;
+      return [t.state, t.parkedUntil, t.parkedReason, t.droppedBy];
+    }), kept);
+    // its was: the state it was given back from, so the change of the change can be undone again
+    assert.deepEqual(undo.body.done.map((d: { state: string; was: unknown }) => [d.state, d.was]), [["open", { state: "dropped", by: "person" }], ["parked", { state: "dropped", by: "person" }], ["parked", { state: "dropped", by: "person" }]]);
+    const log = (await request(`${url}/log`)).body.entries as { head: string; text: string[] }[];
+    assert.equal(log.find((e) => e.head === undo.body.head)?.text.length, 1, JSON.stringify(log[0]));
+    // at work: skipped; a state no change of state leaves, a reason with another state: refused or skipped
+    await w.ok(["task", "start", "T3"]);
+    const doing = await request(`${url}/queue`, "POST", { do: "restore", was: [{ task: "T3", state: "parked" }] });
+    assert.deepEqual(doing.body.skipped, [{ task: "T0003", code: "queue.doing", state: "doing" }]);
+    for (const item of [{ task: "T1", state: "done" }, { task: "T1", state: "open", reason: "x" }, { task: "T1", state: "parked", until: "zítra" }, { task: "T1", state: "dropped", by: "agent" }, { task: "T1", until: "2031-05-01" }, { task: "T1", state: "parked", own: "next", at: "2026-12-01T10:00:00Z" }, { task: "T1", state: "parked", more: 1 }]) {
+      const r = await request(`${url}/queue`, "POST", { do: "restore", was: [item] });
+      assert.deepEqual([r.status, r.body.code], [400, "queue.body"], JSON.stringify(item));
+    }
+    await w.ok(["live", "stop"]);
+
+    // the terminal: the was of strom task bulk --json as JSON lines of --tasks-from
+    const d = (await w.ok(["task", "bulk", "drop", "T2", "T4", "--reason", "zničeno", "--json"])).json as { done: { task: string; was: object }[] };
+    const list = `${w.dir}/zpet.txt`;
+    (await import("node:fs")).writeFileSync(list, d.done.map((x) => JSON.stringify({ task: x.task, ...x.was })).join("\n"), "utf8");
+    await w.ok(["task", "bulk", "restore", "--tasks-from", list]);
+    const back = Tree.open(w.cwd, w.env);
+    assert.deepEqual(["T0002", "T0004"].map((id) => [back.get<Task>(id)!.state, back.get<Task>(id)!.parkedUntil, back.get<Task>(id)!.parkedReason]), [kept[1]!.slice(0, 3), kept[2]!.slice(0, 3)]);
   } finally {
     await w.run(["live", "stop"]);
   }

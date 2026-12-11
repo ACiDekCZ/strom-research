@@ -257,8 +257,9 @@ register(
       `task named (arguments, or --tasks-from: one a line, - = stdin), at most ${BULK_TASKS_MAX}, as one change: one\n` +
       "commit, one line of the history. next keeps the order given: the first named comes first, all of them before\n" +
       "the tasks put next before. restore: each T…=<next|last>@<time> as --json gave it in was (a bare T…: back to the\n" +
-      "queue's order) — the Strom app's one \"back\" for the whole change; a change of state is undone by its opposite\n" +
-      "(park → wake, drop → wake). park, drop and wake need --reason (park also --until). A task the change does not\n" +
+      "queue's order) — the Strom app's one \"back\" for the whole change; a change of state (park, drop, wake) undone\n" +
+      'exactly by a line {"task": "T…", "state": …, "until"?, "reason"?, "by"?} of --tasks-from: its was with the task\n' +
+      "(put aside again until its date, with its reason). park, drop and wake need --reason (park also --until). A task the change does not\n" +
       "take is skipped and said (skipped: queue.none, queue.doing, queue.state, queue.permission); the rest is written.",
     args: [
       { name: "do", description: BULK_DO.join(", "), required: true },

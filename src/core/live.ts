@@ -9410,13 +9410,14 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
    * spec 180 K1, feature queue.bulk): strom task bulk — what POST /queue/<T…> does for one, for each, as one change (one
    * commit, one line of the history); next in the order of tasks[], the first first, before the tasks put next before.
    * {done: [{task, state, was}], skipped: [{task, code, state?, hosts?}], head, parent} — was: the turn before ({} or
-   * {own, at}, what restore takes back) or, for park/drop/wake, {state}; a task it does not take is skipped with the
+   * {own, at}, what restore takes back) or, for park/drop/wake, {state, until?, reason?, by?} (put aside until, why,
+   * given up by the person: restore takes it back exactly, as was[] item {task, ...was}); a task it does not take is skipped with the
    * code POST /queue/<T…> gives for one (queue.none, queue.doing, queue.state, queue.permission), the rest written.
    * 400 queue.body (more than BULK_TASKS_MAX, none, a body not known), 503 research.busy.
    */
   const queueBulkWrite = (): AppWrite => {
     let before = "";
-    const shape = `the body: {"do": "next"|"last"|"default"|"park"|"drop"|"wake", "tasks": ["T…", …] (at most ${BULK_TASKS_MAX}), "reason"?: "…" (park, drop, wake), "until"?: "YYYY-MM-DD" (park)} | {"do": "restore", "was": [{"task": "T…", "own"?: "next"|"last", "at"?: "<ISO time>"}, …]}`;
+    const shape = `the body: {"do": "next"|"last"|"default"|"park"|"drop"|"wake", "tasks": ["T…", …] (at most ${BULK_TASKS_MAX}), "reason"?: "…" (park, drop, wake), "until"?: "YYYY-MM-DD" (park)} | {"do": "restore", "was": [{"task": "T…", "own"?: "next"|"last", "at"?: "<ISO time>"} | {"task": "T…", "state": "open"|"parked"|"dropped", "until"?: "YYYY-MM-DD", "reason"?: "…", "by"?: "person"}, …]}`;
     const bad = (why?: string) => ({ code: 400, body: refusal(why ? `${why} — ${shape}` : shape, "queue.body") });
     return {
       what: "tasks of the queue changed at once",
@@ -9438,10 +9439,13 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
           if (!Array.isArray(was) || !was.length || was.length > BULK_TASKS_MAX) return bad();
           words = [];
           for (const w of was) {
-            if (!w || typeof w !== "object" || Array.isArray(w) || Object.keys(w).some((k) => k !== "task" && k !== "own" && k !== "at")) return bad();
+            if (!w || typeof w !== "object" || Array.isArray(w) || Object.keys(w).some((k) => !["task", "own", "at", "state", "until", "reason", "by"].includes(k))) return bad();
             const x = w as Record<string, unknown>;
             if (typeof x.task !== "string" || !/^[Tt]\d{1,9}$/u.test(x.task)) return bad();
-            if (x.own === undefined && x.at === undefined) words.push(x.task);
+            // a state as a change of state's was gave it (N1 of 180's check: a task put aside back put aside, its date
+            // and reason with it): checked and written by strom task bulk restore, one JSON line each
+            if (x.state !== undefined || x.until !== undefined || x.reason !== undefined || x.by !== undefined) words.push(JSON.stringify(x));
+            else if (x.own === undefined && x.at === undefined) words.push(x.task);
             else {
               const r = restoredTurn(x.own, x.at);
               if ("bad" in r) return bad(`${x.task.slice(0, 12)}: ${r.bad}`);
@@ -9457,7 +9461,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         if ("bad" in items) return bad(items.bad);
         if (actsAsArchive(tree)) return directionsArchive(tree);
         before = headHere();
-        this.stdin = items.map((i) => (i.turn ? `${i.id}=${i.turn.do}@${i.turn.at}` : i.id)).join("\n");
+        this.stdin = items.map((i) => (i.back ? JSON.stringify({ task: i.id, ...i.back, ...(i.turn ? { own: i.turn.do, at: i.turn.at } : {}) }) : i.turn ? `${i.id}=${i.turn.do}@${i.turn.at}` : i.id)).join("\n");
         // a change of state without the app's reason: said in the research's language, as for one task
         const why = !state ? "" : typeof reason === "string" && reason.trim() ? reason.trim().normalize("NFC") : phrase(tree.lang, `queue.${how}.app` as PhraseKey);
         return { args: ["task", "bulk", how, "--tasks-from", "-", ...(state ? ["--reason", why] : []), ...(how === "park" && typeof until === "string" ? ["--until", until] : [])] };
