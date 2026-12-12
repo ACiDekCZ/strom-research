@@ -17,6 +17,7 @@ import type { Env } from "./paths.ts";
 import { BadZip, readEntry, readZip, type ZipEntry } from "./zip.ts";
 import { IMAGE_FILE_EXT } from "./media.ts";
 import { downloadsIn, unsettled } from "./inboxwait.ts";
+import { scannedNames, statOf } from "./inboxscan.ts";
 import { moveToTrash } from "./trash.ts";
 
 /** At most this many files in one ZIP of a book. */
@@ -55,20 +56,15 @@ export interface ZipRefused {
 export function zipsIn(dir: string): string[] {
   let names: string[];
   try {
-    names = fs.readdirSync(dir);
+    // (the bridge: from the folder's scan while it holds, core/inboxscan.ts)
+    names = scannedNames(dir) ?? fs.readdirSync(dir);
   } catch {
     return [];
   }
   return names
     .filter((n) => !n.startsWith(".") && /\.zip$/iu.test(n))
     .map((n) => path.join(dir, n))
-    .filter((f) => {
-      try {
-        return fs.statSync(f).isFile();
-      } catch {
-        return false;
-      }
-    })
+    .filter((f) => !!statOf(f)?.file)
     .sort();
 }
 

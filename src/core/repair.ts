@@ -19,7 +19,8 @@ import fs from "node:fs";
 import path from "node:path";
 import * as git from "./git.ts";
 import type { Finding } from "./check.ts";
-import { lastSealed, notDownloaded, notDownloadedError, REPAIR_IN_TERMINAL_HINT, SEALED_PATHS, verifyFast, verifyFull, type Integrity } from "./integrity.ts";
+import { lastSealed, notDownloaded, notDownloadedError, REPAIR_IN_TERMINAL_HINT, SEALED_PATHS, settleLeftovers, snapshot, verifyFast, verifyFull, type Integrity } from "./integrity.ts";
+import { guard } from "./guard.ts";
 import { GIT_DAMAGED, isCloudCopy } from "./accept.ts";
 import { RECORD_TYPES } from "./model.ts";
 import { fileSha, sha256 } from "./seal.ts";
@@ -271,6 +272,47 @@ export function lostOnRepair(tree: Tree): RepairPlan | undefined {
   }
 }
 
+export interface LeftWork {
+  /** A lock of git's index a git that ended mid-way left, taken away. */
+  lock: boolean;
+  /** The commit of the work strom sealed and a write left uncommitted, when there was any. */
+  commit?: string;
+  /** How many files that commit took. */
+  files: number;
+  /** Paths an interrupted write left in git's index alone (in no folder, never in the history), taken out of it. */
+  unstaged: number;
+}
+
+/** The message of the commit strom repair makes of sealed work a write left uncommitted. */
+export const LEFT_WORK_MESSAGE = "Work strom sealed that a write left uncommitted, committed\n\nIts commit had not come (its process ended mid-way, or git refused it); each file as its operation sealed it.";
+
+/**
+ * What strom repair does first, under the tree's lock (K072): a lock of git's index a git that ended mid-way left taken
+ * away (only it: git.freeLeftIndexLock), and what strom sealed and a write never committed (its commit refused by that
+ * lock, or its process gone) committed as it is — never returned to the sealed state as a change outside strom. Only
+ * when every change since the last commit is sealed (the check a write's commit passes: verifyFast and guard); else
+ * nothing is committed and strom repair decides the rest as before.
+ */
+export function finishLeftWork(tree: Tree): LeftWork {
+  const lock = !!git.freeLeftIndexLock(tree.root).freed;
+  if (tree.dryRun || !tree.key || !git.hasHead(tree.root)) return { lock, files: 0, unstaged: 0 };
+  let snap: ReturnType<typeof snapshot>;
+  try {
+    snap = snapshot(tree);
+    if (!snap.changes.length || [...verifyFast(tree, snap).findings, ...guard(tree, snap)].some((f) => f.level === "error")) return { lock, files: 0, unstaged: 0 };
+  } catch {
+    // git cannot read its history: strom repair says what it can do
+    return { lock, files: 0, unstaged: 0 };
+  }
+  // what an interrupted write left in git's index alone (no change of anybody's): out of it first, as before a write
+  const said = settleLeftovers(tree, snap);
+  if (said !== undefined) throw indexNotBack(said, snap.leftovers);
+  // a commit git refuses (its index locked by a git at work) stops strom repair: the sealed work is never returned to
+  // the sealed state for it
+  const commit = tree.commit(LEFT_WORK_MESSAGE, snap.changes.map((c) => c.path));
+  return { lock, ...(commit ? { commit } : {}), files: commit ? snap.changes.length : 0, unstaged: snap.leftovers.length };
+}
+
 export interface Repaired {
   restored: string[];
   quarantined: string[];
@@ -298,8 +340,7 @@ interface Manifest {
 export function applyRepair(tree: Tree, plan: RepairPlan, at = new Date()): Repaired {
   // a lock of git's index a git that ended mid-way left (killed with the command that ran it): no git holds it any
   // more — taken away, else nothing could be written again (a fresh one may be a git at work: left)
-  const stale = git.staleIndexLock(tree.root);
-  if (stale) fs.rmSync(stale, { force: true });
+  const stale = git.freeLeftIndexLock(tree.root).freed;
   const stamp = at.toISOString().replace(/[:.]/g, "-");
   const into = path.join(tree.root, ".strom", "quarantine", stamp);
   const manifest: Manifest = { from: plan.from, at: at.toISOString(), removed: [], restored: [] };
@@ -334,14 +375,18 @@ export function applyRepair(tree: Tree, plan: RepairPlan, at = new Date()): Repa
   // the folder as the sealed commit, HEAD: git's index as HEAD too (a commit above put it so already)
   else if (plan.staged.length) {
     const said = git.unstage(tree.root, plan.staged);
-    if (said !== undefined)
-      throw new StromError(`git could not put its index back to the sealed state: ${said}`, {
-        hint: "programs that may hold the research's folder closed (a sync tool, an antivirus scan, another git), then strom repair again",
-        code: "repair.index",
-        details: plan.staged.slice(0, 50),
-      });
+    if (said !== undefined) throw indexNotBack(said, plan.staged);
   }
   return { restored, quarantined, from: plan.from, resealed: !plan.headSealed, unstaged: plan.headSealed ? plan.staged.length : 0, lock: !!stale, ...(kept ? { stamp } : {}) };
+}
+
+/** git could not put its index back (held by another program, a git at work): strom repair stops, nothing else done. */
+function indexNotBack(said: string, paths: string[]): StromError {
+  return new StromError(`git could not put its index back to the sealed state: ${said}`, {
+    hint: "programs that may hold the research's folder closed (a sync tool, an antivirus scan, another git), then strom repair again",
+    code: "repair.index",
+    details: paths.slice(0, 50),
+  });
 }
 
 /** The plan as it decides what is done. */

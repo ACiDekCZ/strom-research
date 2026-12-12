@@ -195,3 +195,49 @@ export function timingLine(most = 8): string {
   };
   return [`total ${secs(r.ms)}`, ...shown.map(step)].join(" · ");
 }
+
+/**
+ * A stretch of a command's work told in a line of its own, measuring on or off: steps one after another, each until the
+ * next begins, their times summed by label (a step met again, after a wait or the queue read anew: added to). With
+ * --timing the same steps are measured as stepStart/stepEnd would. For `strom run`: what the time between "■" and "▶"
+ * went to (K071: tens of seconds to minutes on a big research, nothing said what).
+ */
+export class Stretch {
+  private t0 = performance.now();
+  private open: { label: string; t0: number } | undefined;
+  private readonly times = new Map<string, number>();
+
+  /** The step from now on (the one before ended). */
+  step(label: string): void {
+    this.end();
+    this.open = { label, t0: performance.now() };
+    stepStart(label);
+  }
+
+  /** The step at work ended (none: nothing). */
+  end(): void {
+    if (!this.open) return;
+    const { label, t0 } = this.open;
+    this.open = undefined;
+    this.times.set(label, (this.times.get(label) ?? 0) + performance.now() - t0);
+    stepEnd();
+  }
+
+  /** Measured anew from now on, what was measured forgotten. */
+  restart(): void {
+    this.end();
+    this.times.clear();
+    this.t0 = performance.now();
+  }
+
+  /** Its steps' times, ms, in the order they first began, and the whole since it (re)started. */
+  report(): { ms: number; steps: { label: string; ms: number }[] } {
+    return { ms: performance.now() - this.t0, steps: [...this.times].map(([label, ms]) => ({ label, ms })) };
+  }
+
+  /** "4.21 s · open 1.10 s · queue 2.00 s": the whole, then each step of 10 ms or more, in the order they began. */
+  line(): string {
+    const r = this.report();
+    return [secs(r.ms), ...r.steps.filter((s) => s.ms >= 10).map((s) => `${s.label} ${secs(s.ms)}`)].join(" · ");
+  }
+}

@@ -52,7 +52,7 @@ test("Codex's config.toml: the top level, the profile it selects (which wins), q
   fs.rmSync(none.dir, { recursive: true, force: true });
 });
 
-test("what a Codex session runs with, said: strom's setting, the run's own switch, config.toml, Codex's own default", () => {
+test("what a Codex session runs with, said: strom's setting, this run's --model/--effort, the run's own switch, config.toml, Codex's own default", () => {
   const { env, dir } = codexHome('model_reasoning_effort = "low"\n');
   try {
     // (as the person reads it, with "/" on every system: C:\…\config.toml on Windows)
@@ -63,6 +63,17 @@ test("what a Codex session runs with, said: strom's setting, the run's own switc
     assert.equal(agentSettingsLine("cs", unset, shown), "Codex: model výchozí nastavení agenta Codex, hloubka uvažování low – z ~/.codex/config.toml");
     const set = agentSettingsSaid(env, "codex", { model: "gpt-model-x", effort: "high" });
     assert.equal(agentSettingsLine("en", set, shown), "Codex: model gpt-model-x (strom's setting), reasoning effort high (strom's setting)");
+    // strom run --model/--effort: this run's alone, never said as strom's setting (nothing of them is kept)
+    const run = agentSettingsSaid(env, "codex", { model: "gpt-model-x", effort: "high", thisRun: { model: true, effort: true } });
+    assert.deepEqual([run.modelFrom, run.effortFrom], ["run", "run"]);
+    assert.equal(agentSettingsLine("en", run, shown), "Codex: model gpt-model-x (this run alone), reasoning effort high (this run alone)");
+    assert.equal(agentSettingsLine("cs", run, shown), "Codex: model gpt-model-x (jen tento běh), hloubka uvažování high (jen tento běh)");
+    const runEffort = agentSettingsSaid(env, "claude", { model: "opus", effort: "low", thisRun: { effort: true } });
+    assert.equal(agentSettingsLine("en", runEffort, shown), "Claude Code: model opus (strom's setting), reasoning effort low (this run alone)");
+    assert.equal(agentSettingsLine("de", runEffort, shown)?.endsWith("low (nur dieser Lauf)"), true);
+    assert.equal(agentSettingsLine("pl", runEffort, shown)?.endsWith("low (tylko ten przebieg)"), true);
+    // its switch after -- still wins over this run's --effort (Codex: the last -c holds)
+    assert.equal(agentSettingsSaid(env, "codex", { effort: "high", thisRun: { effort: true }, extraArgs: ["-c", "model_reasoning_effort=medium"] }).effortFrom, "args");
     const args = agentSettingsSaid(env, "codex", { effort: "high", extraArgs: ["-c", "model_reasoning_effort=medium"] });
     assert.deepEqual([args.effort, args.effortFrom], ["medium", "args"]);
     // another agent: said only when strom sets its effort (its own settings are not read)

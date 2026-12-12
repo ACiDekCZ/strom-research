@@ -18,7 +18,7 @@ import { convertedDir, readableFile } from "./readable.ts";
 import { Settings } from "./config.ts";
 import { excerptPage } from "./scanlink.ts";
 import { crop, resize, toGrey, upright, type RawImage } from "../image/image.ts";
-import { decodeImage, encodeImage, exifOrientation, imageSize } from "../image/index.ts";
+import { decodeImage, encodeImage, exifOrientation, formatOf, imageSize } from "../image/index.ts";
 
 /** How an excerpt is made: its longest side, its pixels at most, JPEG quality, grey or in colour. */
 export interface ExcerptLevel {
@@ -142,9 +142,14 @@ export function renderClip(
     if (size) return { media: m.id, from: src.id, jpeg, ...size, url, clip: clipMark(clip), ...orient };
   }
   if (cachedOnly) return LATER;
-  const img = decodeImage(fs.readFileSync(file));
-  const px = { x: Math.round(region.x * img.width), y: Math.round(region.y * img.height), w: Math.round(region.w * img.width), h: Math.round(region.h * img.height) };
-  const out = finish(crop(img, px.x, px.y, Math.max(1, Math.min(px.w, img.width - px.x)), Math.max(1, Math.min(px.h, img.height - px.y))), level);
+  const bytes = fs.readFileSync(file);
+  // a JPEG: only its part under the clip decoded (the same pixels, a fraction of the time: K071); else the whole cropped
+  const size = formatOf(bytes) === "jpeg" ? imageSize(bytes) : undefined;
+  const img = size ? undefined : decodeImage(bytes);
+  const { width, height } = size ?? img!;
+  const px = { x: Math.round(region.x * width), y: Math.round(region.y * height), w: Math.round(region.w * width), h: Math.round(region.h * height) };
+  const part = { x: px.x, y: px.y, w: Math.max(1, Math.min(px.w, width - px.x)), h: Math.max(1, Math.min(px.h, height - px.y)) };
+  const out = finish(img ? crop(img, part.x, part.y, part.w, part.h) : decodeImage(bytes, { region: part }), level);
   keep(cache, out.jpeg);
   return { media: m.id, from: src.id, ...out, url, clip: clipMark(clip), ...orient };
 }
@@ -203,8 +208,19 @@ export function renderInput(tree: Tree, id: string, level: ExcerptLevel = LEVELS
 }
 
 /** The same excerpt at a lower level, made from the excerpt itself (quick: no scan is opened again). */
-function lower(e: Excerpt, level: ExcerptLevel): Excerpt {
-  return { ...e, ...finish(decodeImage(e.jpeg), level) };
+function lower(tree: Tree, e: Excerpt, level: ExcerptLevel, cachedOnly = false): Excerpt | typeof LATER {
+  // kept by the excerpt it is made of: over the limit every export lowers them all again, minutes in a big research (K071)
+  const key = crypto.createHash("sha256").update(e.jpeg).update(JSON.stringify(level)).digest("hex").slice(0, 16);
+  const cache = path.join(tree.root, ".strom", "excerpts", `${e.from}-lower-${key}.jpg`);
+  if (fs.existsSync(cache)) {
+    const jpeg = fs.readFileSync(cache);
+    const size = imageSize(jpeg);
+    if (size) return { ...e, jpeg, ...size };
+  }
+  if (cachedOnly) return LATER;
+  const out = finish(decodeImage(e.jpeg), level);
+  keep(cache, out.jpeg);
+  return { ...e, ...out };
 }
 
 /** What an export with images took in, and what it left out. */
@@ -308,6 +324,12 @@ export function planExcerpts(
     persons?: Set<string> | undefined;
     /** Make new excerpts for at most this long (the made ones come from the cache): the rest the next export makes. */
     budgetMs?: number | undefined;
+    /**
+     * When the budget began (Date.now()), when not now: the tree for the app counts it from its own beginning — what it
+     * read before the excerpts (the records, the images' records) is of the same wait (K071: 38–58 s on a long research
+     * with a budget of 20 s for the excerpts alone).
+     */
+    since?: number | undefined;
   },
 ): { of: (s: Source) => Excerpt[]; left: (s: Source) => ExcerptLeft | undefined; omitted: (s: Source) => ExcerptOmitted | undefined; report: ExcerptReport } {
   const all = mediaRecords(tree);
@@ -334,7 +356,7 @@ export function planExcerpts(
 
   // at the quality asked for, from the scans
   let at = Math.max(0, LEVELS.findIndex((l) => l.name === opts.quality));
-  const started = Date.now();
+  const started = opts.since ?? Date.now();
   const late = () => opts.budgetMs !== undefined && Date.now() - started > opts.budgetMs;
   const render = (s: Source) => {
     const out: Excerpt[] = [];
@@ -368,7 +390,14 @@ export function planExcerpts(
   while (size(made) > opts.maxBytes && at < LEVELS.length - 1) {
     at++;
     const level = LEVELS[at]!;
-    made = made.map((x) => ({ source: x.source, excerpts: x.excerpts.map((e) => lower(e, level)) }));
+    made = made.map((x) => {
+      const smaller = x.excerpts.map((e) => lower(tree, e, level, late()));
+      if (!smaller.includes(LATER)) return { source: x.source, excerpts: smaller as Excerpt[] };
+      // no time left to make it smaller (the bridge's first file after the limit was passed): as one not made yet
+      report.later.push(x.source);
+      why.set(x.source, "later");
+      return { source: x.source, excerpts: [] as Excerpt[] };
+    });
   }
   report.level = LEVELS[at]!.name;
   // still over it: the farthest from the research go

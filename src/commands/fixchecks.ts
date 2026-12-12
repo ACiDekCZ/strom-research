@@ -52,6 +52,7 @@ import { CONTACT_RESIDENCES_SINCE, contactResidenceFixes, contactResidencesDone,
 import { HOUSE_NUMBERS_SINCE, houseNumberFixes, houseNumbersDone, type HouseNumberFix, type HouseNumberLeft } from "../core/housenumberfix.ts";
 import { BOOK_COUNTS_SINCE, bookCountFixes, bookCountsDone, type BookCountFix } from "../core/bookcountfix.ts";
 import { AGAIN_WAITS_SINCE, againWaitFixes, againWaitsDone, type AgainWaitFix } from "../core/againwaitfix.ts";
+import { CHILD_OCCUPATIONS_SINCE, childOccupationFixes, childOccupationsDone, type ChildOccupationFix, type ChildOccupationLeft } from "../core/childoccupationfix.ts";
 
 /** One earlier reading of one place, to be read again. */
 export interface FixItem {
@@ -104,11 +105,11 @@ export interface FixFindings {
   readings: number;
   /** A check that rewrites (participant-names, app-shapes, street-places, edit-decisions, woken-waits): what it would set
    * right, and how many it found it cannot. */
-  rewrites?: NameRewrite[] | ShapeFix[] | StreetFix[] | EditDecisionFix[] | WokenWaitFix[] | ReaderFix[] | ProvenFix[] | OriginMark[] | VerifyItem[] | NameStatusFix[] | ContactFix[] | HouseNumberFix[] | BookCountFix[] | AgainWaitFix[];
+  rewrites?: NameRewrite[] | ShapeFix[] | StreetFix[] | EditDecisionFix[] | WokenWaitFix[] | ReaderFix[] | ProvenFix[] | OriginMark[] | VerifyItem[] | NameStatusFix[] | ContactFix[] | HouseNumberFix[] | BookCountFix[] | AgainWaitFix[] | ChildOccupationFix[];
   unsplit?: number;
   /** What it found and leaves as it is, each with why (street-places: a fact whose house says another thing; edit-decisions:
    * the user's value taken, decided again on a new source; woken-waits: taken up since). */
-  left?: StreetLeft[] | EditDecisionLeft[] | WokenWaitLeft[] | ReaderKept[] | ProvenLeft[] | ContactLeft[] | HouseNumberLeft[];
+  left?: StreetLeft[] | EditDecisionLeft[] | WokenWaitLeft[] | ReaderKept[] | ProvenLeft[] | ContactLeft[] | HouseNumberLeft[] | ChildOccupationLeft[];
   /**
    * Municipalities with numbers alone after the name ("Lhota 16"), set right only once a person says for the whole
    * municipality that they are houses (street-places): counted in what waits.
@@ -1184,8 +1185,30 @@ export const AGAIN_WAITS: FixCheck = {
   applied: (tree) => againWaitsDone(tree).length,
 };
 
+/**
+ * Until 1.43.0 an agent reading a form could write the column of occupations of a child — "v domácnosti" (at home) of a
+ * six-year-old on a home certificate — as a fact OCCU, shown in the Strom app's card in the place of the occupation the
+ * person had later (D15a). Since then strom event add refuses it; those written before (core/childoccupationfix.ts: the
+ * value says no occupation, the person certainly under 15 at its date, the birth known) are withdrawn on a person's
+ * word alone, the reason naming the record whose transcript keeps the words — the person's own value and an imported
+ * family tree's left and said why. An agent's work: never in an archive.
+ */
+export const CHILD_OCCUPATIONS: FixCheck = {
+  id: "child-occupations",
+  since: CHILD_OCCUPATIONS_SINCE,
+  paid: false,
+  remedy: "rewrite",
+  unit: "fact",
+  agentWork: true,
+  detect: (tree) => {
+    const f = childOccupationFixes(tree);
+    return { items: [], exact: 0, estimated: 0, unjudged: 0, readings: 0, rewrites: f.fixes, unsplit: f.left.length, left: f.left };
+  },
+  applied: (tree) => childOccupationsDone(tree).length,
+};
+
 /** Every check strom knows, the oldest fix first. */
-export const FIX_CHECKS: readonly FixCheck[] = [BLIND_REDUCED, NEW_MODEL, PARTICIPANT_NAMES, APP_SHAPES, STREET_PLACES, EDIT_DECISIONS, WOKEN_WAITS, READERS, PROVEN_ORIGINALS, ORIGINS, VERIFY_ORIGINALS, NAME_STATUS, CONTACT_RESIDENCES, HOUSE_NUMBERS, BOOK_COUNTS, AGAIN_WAITS];
+export const FIX_CHECKS: readonly FixCheck[] = [BLIND_REDUCED, NEW_MODEL, PARTICIPANT_NAMES, APP_SHAPES, STREET_PLACES, EDIT_DECISIONS, WOKEN_WAITS, READERS, PROVEN_ORIGINALS, ORIGINS, VERIFY_ORIGINALS, NAME_STATUS, CONTACT_RESIDENCES, HOUSE_NUMBERS, BOOK_COUNTS, AGAIN_WAITS, CHILD_OCCUPATIONS];
 
 
 /**

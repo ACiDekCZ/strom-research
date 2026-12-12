@@ -7,7 +7,7 @@ The changes of each version in short. The full notes and the install lines are o
 
 ## 1.43.0
 
-*In preparation: the betas up to 1.43.0-beta.2. The section is complete with the release.*
+*In preparation: the betas up to 1.43.0-beta.3. The section is complete with the release.*
 
 - **Windows — strom from an agent's shell:** an agent on Windows runs strom from Git Bash where there is one; from
   PowerShell or cmd a text goes through a file (`strom --args-file`), so no character of a quoted text is read as a
@@ -17,6 +17,18 @@ The changes of each version in short. The full notes and the install lines are o
 - **Windows — folders and files:** folders, files and the terminal window of a handover open without cmd.exe, so a name
   with `%` or `&` opens just what it names; the terminal window stays open when strom ends, and with PowerShell locked
   down the Explorer opens them.
+- **The queue in the Strom app:** many tasks at once — next, last, back to the usual order, set aside, given up or woken,
+  and the change given back exactly as it was; the list filtered by several kinds and sources at once, and a task found
+  by its place in the queue (`12` or `#12`).
+- **Choosing the agent, model and effort:** the Strom app shows every agent with its models and efforts (and why one
+  cannot run here) and sets them for strom or for one research; `strom run --model` and `--effort` hold for that run
+  alone. A model the agent refuses stops the run, with the agent's own words.
+- **Readers under Codex:** readers of the scans start outside Codex's sandbox, so the blind second reading of a review
+  gets done without full permissions too.
+- **A large research:** the first state after the bridge starts and the tree for the app after a change come quicker;
+  a lock left by a git that ended midway is freed by the next write after 10 minutes, without `strom repair`.
+- **Safety:** readers and the strom they start read nothing an agent's sandbox wrote, and a research whose git settings
+  would run a program is refused, with the way to fix it.
 
 ## 1.42.0
 

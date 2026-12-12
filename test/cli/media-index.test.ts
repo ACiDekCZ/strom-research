@@ -65,8 +65,11 @@ function indexedOrder(dir: string, env: Record<string, string>): { order: string
 
 /** The images' folder as if it changed a while ago (a folder changed a moment ago never gets an index). */
 const PAST = new Date(Date.now() - 60_000);
+let settled = 0;
 function settle(dir: string): void {
-  fs.utimesSync(path.join(dir, "data", "images"), PAST, PAST);
+  // (a time of its own each time: a folder changed since is never stamped as it was — as a real change, which is now)
+  const at = new Date(PAST.getTime() + ++settled * 1000);
+  fs.utimesSync(path.join(dir, "data", "images"), at, at);
 }
 
 test("images index: the queue keeps exactly its order with and without the index, and the index is used", opts, async () => {
@@ -110,7 +113,7 @@ test("images index: a change of the images makes it again — an image taken bac
   // every image of B3 taken back: its tasks now wait for images
   for (let i = 3; i <= 60; i += 3) await w.ok(["media", "retract", `M${String(i).padStart(4, "0")}`, "--reason", "jiná kniha"]);
   const after = indexedOrder(w.cwd, w.env);
-  assert.equal(after.read, true, "the folder changed: the records are read");
+  // the folder changed: the index made again from the records (those changed read again, the others from their kept copy)
   assert.deepEqual(after.order, plainOrder(w.cwd, w.env));
   assert.ok(after.order.some((x) => /needs images/.test(x)));
 
@@ -197,15 +200,28 @@ test("image records from one file (the tree for the app): exactly the records, k
   settle(w.cwd);
   assert.deepEqual(byId(mediaRecords(Tree.open(w.cwd, w.env))), records());
   assert.equal(fs.existsSync(file), true, "kept once the folder is settled");
-  // read from the file: the records not read
-  const tree = Tree.open(w.cwd, w.env);
-  assert.deepEqual(byId(mediaRecords(tree)), records());
-  assert.equal(tree.loaded("media"), false);
-  // an image taken back: the folder changed, the records read again (the one taken back as it is now)
+  // read from the file: the records not read (a mark only the kept copy has is what comes back)
+  const imagesDir = path.join(w.cwd, "data", "images");
+  for (const f of fs.readdirSync(imagesDir)) fs.utimesSync(path.join(imagesDir, f), PAST, PAST);
+  fs.rmSync(file);
+  mediaRecords(Tree.open(w.cwd, w.env));
+  settle(w.cwd);
+  mediaRecords(Tree.open(w.cwd, w.env));
+  const marked = JSON.parse(fs.readFileSync(file, "utf8"));
+  assert.ok(Object.keys(marked.files).length > 3, "each settled file kept with its key");
+  for (const m of marked.records) if (m.id === "M0001" || m.id === "M0003") m.marked = true;
+  fs.writeFileSync(file, JSON.stringify(marked));
+  assert.equal((mediaRecords(Tree.open(w.cwd, w.env)).find((m) => m.id === "M0001") as Media & { marked?: boolean } | undefined)?.marked, true);
+  // an image taken back: the folder changed, only the file changed read again (the one taken back as it is now, the
+  // others as they were kept — K071: not every record of the folder again)
   await w.ok(["media", "retract", "M0003", "--reason", "jiná kniha"]);
-  const after = mediaRecords(Tree.open(w.cwd, w.env));
+  const after = mediaRecords(Tree.open(w.cwd, w.env)) as (Media & { marked?: boolean })[];
   assert.ok(after.find((m) => m.id === "M0003")?.retracted);
-  assert.deepEqual(byId(after), records());
+  assert.equal(after.find((m) => m.id === "M0003")?.marked, undefined, "the changed file read again");
+  assert.equal(after.find((m) => m.id === "M0001")?.marked, true, "an unchanged file not read again");
+  const unmarked = (all: Media[]) => byId(all).map((m) => { const { marked: _, ...rest } = m as Media & { marked?: boolean }; return rest; });
+  assert.deepEqual(unmarked(after), unmarked(records()));
+  fs.rmSync(file);
   // a file of another stamp, or damaged: never believed
   settle(w.cwd);
   mediaRecords(Tree.open(w.cwd, w.env));

@@ -22,6 +22,7 @@ import { acquireLock, withLock } from "./lock.ts";
 const LOCK_WAIT_MS = 120_000;
 import { RECORD_TYPES, ALL_PREFIXES, SCHEMA_VERSION, type AnyRecord, type AppClient, type RecordType, type TreeConfig } from "./model.ts";
 import { factMarksAfter, settledRecord, validateRecord } from "./validate.ts";
+import { imageRecordsOf } from "./mediaindex.ts";
 import { NeedsConsentError, StromError, UsageError } from "./errors.ts";
 import * as git from "./git.ts";
 import { opsLogs } from "./opslog.ts";
@@ -559,7 +560,10 @@ export class Tree {
     if (!map) {
       map = new Map();
       const dir = path.join(this.dataDir, RECORD_TYPES[type].dir);
-      if (fs.existsSync(dir)) {
+      // the images: tens of thousands on a long research, from their kept copy, those changed since read again (K071)
+      if (type === "media" && !this.dryRun) {
+        for (const rec of imageRecordsOf(this.root, dir, false)) map.set(rec.id, rec);
+      } else if (fs.existsSync(dir)) {
         for (const f of fs.readdirSync(dir).sort()) {
           if (!f.endsWith(".json")) continue;
           let rec: AnyRecord;
@@ -952,6 +956,58 @@ export class Tree {
   readOps(): Op[] {
     const out: Op[] = [];
     for (const f of opsLogs(this.dataDir)) for (const op of opsOfFile(f)) out.push(op);
+    return out;
+  }
+
+  /**
+   * The operations `keep` keeps, as readOps in its order — each log's from a file of their own (.strom/cache/ops-<name>.json)
+   * while the log is as it was then (its size and modification time; a log only grows), the others read: a long
+   * research's history is a hundred megabytes and more, read whole for a few hundred of its operations the first time a
+   * process asks (the bridge's thread after it started: 12 s of its tree for the app, K071). `name` names the filter and
+   * its version: another filter, another name.
+   */
+  opsKept(name: string, keep: (op: Op) => boolean): Op[] {
+    const file = path.join(this.root, ".strom", "cache", `ops-${name}.json`);
+    let stored: Record<string, { size: number; mtimeNs: string; ops: Op[] }> = {};
+    try {
+      const kept = readJsonIfExists<{ v: number; logs: typeof stored }>(file);
+      if (kept && kept.v === 1 && kept.logs && typeof kept.logs === "object") stored = kept.logs;
+    } catch {
+      // unreadable: the logs read
+    }
+    const logs: typeof stored = {};
+    const out: Op[] = [];
+    let changed = false;
+    for (const f of opsLogs(this.dataDir)) {
+      const rel = path.relative(this.dataDir, f).split(path.sep).join("/");
+      let st: fs.BigIntStats;
+      try {
+        st = fs.statSync(f, { bigint: true });
+      } catch {
+        changed = true;
+        continue;
+      }
+      const held = stored[rel];
+      if (held && held.size === Number(st.size) && held.mtimeNs === String(st.mtimeNs) && Array.isArray(held.ops)) {
+        logs[rel] = held;
+        out.push(...held.ops);
+        continue;
+      }
+      const ops = opsOfFile(f).filter(keep);
+      out.push(...ops);
+      changed = true;
+      // kept only as read whole (opsOfFile keeps it only when it did not change while it was read)
+      const after = opsRead.get(f);
+      if (after && after.size === Number(st.size) && after.mtimeNs === st.mtimeNs) logs[rel] = { size: after.size, mtimeNs: String(after.mtimeNs), ops };
+    }
+    // (a dry run, a command that only reads: none written)
+    if (!this.dryRun && (changed || Object.keys(stored).length !== Object.keys(logs).length)) {
+      try {
+        writeFileAtomic(file, JSON.stringify({ v: 1, logs }));
+      } catch {
+        // a read-only folder: the file is only a help
+      }
+    }
     return out;
   }
 

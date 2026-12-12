@@ -360,7 +360,7 @@ async function inTerminal(ctx: Context, link: TreeLink, at?: string) {
     case "work": {
       // the agent working on the queue alone: what starts shown here, started in this terminal only on the person's yes
       const { workRun } = await import("../cli/menu-links.ts");
-      return end(await workRun(ctx, run, treeLang, root, link.do, link.n === undefined ? undefined : Number(link.n), link.task?.split(","), link.research ? { research: link.research, ...(link.agent ? { agent: link.agent } : {}) } : undefined));
+      return end(await workRun(ctx, run, treeLang, root, link.do, link.n === undefined ? undefined : Number(link.n), link.task?.split(","), link.research ? { research: link.research } : undefined, { ...(link.agent ? { agent: link.agent } : {}), ...(link.model !== undefined ? { model: link.model } : {}), ...(link.effort !== undefined ? { effort: link.effort } : {}) }));
     }
     case "fixes": {
       // strom's fixes: shown here; set right or put back only on the person's word, asked by strom fixes itself

@@ -120,7 +120,23 @@ test("the Strom file carries the entries cut out of their scans by default; it s
   const tree = Tree.open(w.cwd, w.env);
   const later = planExcerpts(tree, path.join(w.home, "shared"), { quality: "normal", for: "all", maxBytes: 1e9, budgetMs: -1 });
   assert.deepEqual([later.report.excerpts, later.report.later], [0, ["S0001"]]);
-  assert.equal(planExcerpts(tree, path.join(w.home, "shared"), { quality: "normal", for: "all", maxBytes: 1e9 }).report.excerpts, 1);
+  const whole = planExcerpts(tree, path.join(w.home, "shared"), { quality: "normal", for: "all", maxBytes: 1e9 });
+  assert.equal(whole.report.excerpts, 1);
+  // over the limit: made smaller once and kept, never lowered again by every export of a big research (K071)
+  const fit = { quality: "normal" as const, for: "all" as const, maxBytes: whole.report.bytes - 1 };
+  const lowered = planExcerpts(tree, path.join(w.home, "shared"), fit);
+  assert.notEqual(lowered.report.level, "normal");
+  assert.equal(lowered.report.excerpts, 1);
+  const kept = fs.readdirSync(path.join(w.cwd, ".strom", "excerpts")).filter((f) => f.includes("-lower-"));
+  assert.ok(kept.length >= 1, "the smaller one kept");
+  const stamps = kept.map((f) => fs.statSync(path.join(w.cwd, ".strom", "excerpts", f)).mtimeMs);
+  const again = planExcerpts(tree, path.join(w.home, "shared"), fit);
+  assert.deepEqual(Buffer.from(again.of(tree.get("S0001")!)[0]!.jpeg), Buffer.from(lowered.of(tree.get("S0001")!)[0]!.jpeg), "the same image");
+  assert.deepEqual(kept.map((f) => fs.statSync(path.join(w.cwd, ".strom", "excerpts", f)).mtimeMs), stamps, "not made again");
+  // no time left to make it smaller (the bridge's budget): left for later as one not made yet, never past the budget
+  for (const f of kept) fs.rmSync(path.join(w.cwd, ".strom", "excerpts", f));
+  const late = planExcerpts(tree, path.join(w.home, "shared"), { ...fit, budgetMs: -1 });
+  assert.deepEqual([late.report.excerpts, late.report.later, late.left(tree.get("S0001")!)], [0, ["S0001"], "later"]);
   w.cleanup();
 });
 

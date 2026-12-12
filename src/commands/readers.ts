@@ -6,9 +6,9 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import type { Context } from "../cli/context.ts";
-import { UsageError } from "../core/errors.ts";
+import { StromError, UsageError } from "../core/errors.ts";
 import { requireAgentCli, requireClaudeLogin } from "../core/agentcli.ts";
 import { claudeLoginCommand } from "../core/claudedir.ts";
 import { AGENTS, isAgent, withoutAgentMarks } from "../core/which.ts";
@@ -20,13 +20,18 @@ import { permissionPath } from "../agents/files.ts";
 import { viewSizesFor } from "../core/viewsizes.ts";
 import type { Tree } from "../core/tree.ts";
 import type { Settings } from "../core/config.ts";
-import type { Env } from "../core/paths.ts";
+import { configDir, type Env } from "../core/paths.ts";
 import { deadlineOf, finishOf, refuseReadersWhenFinishing } from "../core/clock.ts";
 import { readerSlot, readerSlotWait } from "../core/machine.ts";
 import { recordReader, tokensOf, usageOpt } from "../core/metrics.ts";
 import { imageSizeOfFile } from "../image/index.ts";
 import { currentSession } from "../core/session.ts";
-import { noReaderHere, refusedBySandbox, sandboxOf } from "../core/sandbox.ts";
+import { noReaderHere, refusedBySandbox, sandboxOf, type Sandbox } from "../core/sandbox.ts";
+import { RELAYED_COMMANDS, relayDir, startRelay, type Relay } from "../core/relay.ts";
+import { parseOptions, resolveCommand, splitPassthrough } from "../cli/execute.ts";
+import { ARGS_FILE } from "../cli/argsfile.ts";
+import { stromLauncher } from "../core/self.ts";
+import { appendLog } from "../runners/runner.ts";
 import { VERSION } from "../core/tree.ts";
 import { refuseInArchive } from "../core/state.ts";
 import { readProvider, type ReadBox, type ReadOutput, type ReadProvider } from "../core/readprovider.ts";
@@ -87,39 +92,154 @@ export function readerAgentOf(settings: Settings, env: Env, tree: Tree): string 
 }
 
 /**
- * The one folder every reader works in: outside the tree (a reader must not pick up the researcher's instructions,
- * CLAUDE.md, AGENTS.md), empty, and the same for all of them — an agent records each folder it works in (its sessions,
- * Codex's and Grok's trust of it), so one folder for all readers, never one per reader. Each reader's own files
- * (its settings) stay in a folder of its own beside it.
+ * The readers' own folder of this computer, in strom's settings folder: a reader starts outside every sandbox (strom read
+ * in a person's terminal, a relay of an agent's sandbox, core/relay.ts), so nothing it reads as its agent's settings or
+ * code may be where an agent strom started writes — its research, the shared folder (Codex's sandbox writes both), the
+ * system's temporary folder (Codex's sandbox writes it too). The settings folder is none of them (found 12 Dec 2026,
+ * N3: Claude Code's settings with a hook put into a desk in <shared>, run outside Codex's sandbox by a relayed reader).
+ * Made by strom for its own use alone (0700), never a link.
  */
-export function readerDesk(shared: string): string {
-  const desk = path.join(shared, "cache", "readers", "desk");
-  fs.mkdirSync(desk, { recursive: true });
+export function readersHome(env: Env): string {
+  return ownFolder(path.join(configDir(env), "readers"));
+}
+
+/** A folder of strom's own: made, only the account's (0700), never a link or a file of that name (taken away first). */
+function ownFolder(dir: string): string {
+  try {
+    const st = fs.lstatSync(dir);
+    if (st.isSymbolicLink() || !st.isDirectory()) fs.rmSync(dir, { recursive: true, force: true });
+  } catch {
+    // not there yet
+  }
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  if (process.platform !== "win32") {
+    try {
+      fs.chmodSync(dir, 0o700);
+    } catch {
+      // as made
+    }
+  }
+  return dir;
+}
+
+/**
+ * The one folder every reader works in: outside the tree (a reader must not pick up the researcher's instructions,
+ * CLAUDE.md, AGENTS.md), outside every root an agent writes (readersHome), and the same for all of them — an agent
+ * records each folder it works in (its sessions), so one folder for all readers, never one per reader. Emptied as each
+ * reader starts: nothing a reader before it left there (an agent's project settings, instructions, plugins: a reader's
+ * question is the researcher's text) is read by the next. Each reader's own files (its settings) stay in a folder of
+ * its own beside it.
+ */
+export function readerDesk(env: Env): string {
+  const desk = ownFolder(path.join(readersHome(env), "desk"));
+  let names: string[] = [];
+  try {
+    names = fs.readdirSync(desk);
+  } catch {
+    // just made
+  }
+  for (const name of names) {
+    try {
+      fs.rmSync(path.join(desk, name), { recursive: true, force: true });
+    } catch {
+      // still held (Windows: a reader's process not ended yet) — the agents read no settings of it (readers' switches)
+    }
+  }
   return desk;
 }
 
 /** How long a reader's own folder left behind (its strom stopped before it cleared it) is kept. */
+/**
+ * A file of the research a reader's strom writes (a report, its lines), written anew: what was at its name taken away
+ * first and the file made, never written through a link — the research is written by an agent's sandbox, the strom of
+ * readers runs outside it (a relay's), so a link put there would lead its writing anywhere (1212). Its folder must be
+ * the research's own (no link out of it either).
+ */
+export function writeFresh(root: string, file: string, text: string): void {
+  const dir = path.dirname(file);
+  const real = (p: string) => {
+    try {
+      return fs.realpathSync(p);
+    } catch {
+      return path.resolve(p);
+    }
+  };
+  const rel = path.relative(real(root), real(dir));
+  if (rel.startsWith("..") || path.isAbsolute(rel)) {
+    throw new StromError(`${dir} leads out of the research (${real(dir)}): strom writes no reading there`, { code: "read.outside", hint: `remove the link at ${dir} (it is no folder of the research's)` });
+  }
+  // a file of its own beside it (never opened through a link), then put in its place: a link at its name is replaced
+  // itself, never written through; whoever reads the report meanwhile reads it whole
+  const temp = path.join(dir, `.${path.basename(file)}.${process.pid}.${randomBytes(4).toString("hex")}.part`);
+  try {
+    fs.writeFileSync(temp, text, { flag: "wx" });
+    fs.renameSync(temp, file);
+  } catch (e) {
+    fs.rmSync(temp, { force: true });
+    throw e;
+  }
+}
+
+/**
+ * A reader's draft mirrored into its report while it works (strom document show, the app, --until-found look at the
+ * report as it grows), written anew each time (writeFresh). stop() ends it; the caller writes the report last.
+ */
+export function mirrorDraft(root: string, draft: string, report: string, everyMs = DRAFT_MIRROR_MS): { stop(): void } {
+  let seen = "";
+  const timer = setInterval(() => {
+    try {
+      const st = fs.statSync(draft);
+      const now = `${st.size} ${st.mtimeMs}`;
+      if (now === seen) return;
+      seen = now;
+      writeFresh(root, report, fs.readFileSync(draft, "utf8"));
+    } catch {
+      // not there, or being written: the next time
+    }
+  }, everyMs);
+  timer.unref?.();
+  return { stop: () => clearInterval(timer) };
+}
+
+/** How often a reader's draft is mirrored into its report. */
+export const DRAFT_MIRROR_MS = 1000;
+
+/** What a reader wrote in its draft (its head, if it wrote none: the draft gone or unreadable). */
+export function readDraft(draft: string, head: string): string {
+  try {
+    return fs.readFileSync(draft, "utf8");
+  } catch {
+    return head;
+  }
+}
+
+/** A reader's draft of its report: in its own room (outside every root an agent writes), copied into the research as it ends. */
+export function draftOf(room: string, report: string): string {
+  return path.join(room, path.basename(report));
+}
+
 export const READER_ROOM_KEEP_MS = 2 * 24 * 3600_000;
 let roomsSwept = false;
 
 /**
- * A reader's own folder beside the desk (`<shared>/cache/readers/<research>-<name>`: its settings, its room), made
- * empty. The readers' cache is the computer's, a reading's name (its day, document, images, reader) only its research's:
- * the folder carries the research too (the hash of its folder) — two researches reading the same at once never clear
+ * A reader's own folder beside the desk (`readersHome/<research>-<name>`: its settings, its room), made empty. The
+ * readers' folder is the computer's, a reading's name (its day, document, images, reader) only its research's: the
+ * folder carries the research too (the hash of its folder) — two researches reading the same at once never clear
  * each other's (found in CI 2 Dec 2026: "two readings of two researches at once", reader-settings.json gone). The
  * first in a process clears the folders of readers that ended long ago (sweepReaderRooms: found 18 Nov 2026, ~3900 of
- * them never cleared); each is cleared as its reader ends (leaveReaderRoom).
+ * them never cleared) — also where an older strom kept them (`<shared>`/cache/readers); each is cleared as its reader
+ * ends (leaveReaderRoom).
  */
-export function readerRoomDir(shared: string, root: string, name: string): string {
-  const work = path.join(shared, "cache", "readers");
+export function readerRoomDir(env: Env, shared: string | undefined, root: string, name: string): string {
+  const work = readersHome(env);
   if (!roomsSwept) {
     roomsSwept = true;
     sweepReaderRooms(work);
+    if (shared) sweepReaderRooms(path.join(shared, "cache", "readers"));
   }
   const own = path.join(work, `${researchKey(root)}-${name}`);
   fs.rmSync(own, { recursive: true, force: true });
-  fs.mkdirSync(own, { recursive: true });
-  return own;
+  return ownFolder(own);
 }
 
 /** A research among the readers of the computer: the hash of its folder, short (a folder name stays short on Windows). */
@@ -262,6 +382,82 @@ export function readerAuthSaid(ctx: Context, tree: Tree, agentId: string): strin
   return ui(lang, "ui.run.stop.auth", { command: AGENTS.find((a) => a.id === agentId)?.command ?? agentId });
 }
 
+/** The global options that lead a strom to another research or other folders: never through the relay. */
+const RELAY_ELSEWHERE = ["home", "trees", "shared"] as const;
+
+/** The options whose value goes on to a reader's own command line (the model it is started with). */
+const RELAY_TO_READER = ["model", "blind-model"] as const;
+
+/**
+ * Why the readers' relay of the research at `root` refuses a request (core/relay.ts), or undefined: run it. It runs
+ * only a command that starts readers, over this research — checked on the very words the strom started for it gets,
+ * as its main reads them (1211 N1, N1b, N2): nothing of them changed between this check and that strom.
+ * - never --args-file, in any word: that strom would read its words from the file, past this check (the agent's own
+ *   strom has read the file before it asks, so a request never holds it)
+ * - never a first word with a space in it: main would read "read --args-file f" or " --args-file f read" (one quoted
+ *   word) as several words, other than the ones checked (the agent's own strom has split it before it asks)
+ * - --tree only when it is this research; never --home, --trees or --shared
+ * - never a model that begins with "-": it goes on to the reader's command line, where it would be an option of its
+ *   agent, outside the sandbox
+ */
+export function relayCheck(root: string): (argv: string[], cwd: string) => string | undefined {
+  const readers = [...RELAYED_COMMANDS].map((c) => `strom ${c}`).join(", ");
+  return (argv, cwd) => {
+    // (also --args-file=<file>, and after the command's words: main finds it anywhere before --)
+    if (argv.some((a) => a === `--${ARGS_FILE}` || a.startsWith(`--${ARGS_FILE}=`))) return `--${ARGS_FILE} is read by the strom that asks; the relay takes the command's words themselves`;
+    if (argv[0] !== undefined && /\s/u.test(argv[0])) return `each word of the command line its own (the first holds a space: ${JSON.stringify(argv[0])}) — the relay runs the words as given, never split`;
+    let values: Record<string, unknown>;
+    let command: string;
+    try {
+      const { def, rest } = resolveCommand(argv);
+      command = def.path.join(" ");
+      if (!RELAYED_COMMANDS.has(command)) return `it runs only the commands that start readers (${readers})`;
+      values = parseOptions(def, def.passthrough ? splitPassthrough(rest).rest : rest).values;
+    } catch {
+      return `it runs only the commands that start readers (${readers}), as strom reads them`;
+    }
+    const tree = typeof values.tree === "string" ? values.tree : undefined;
+    const elsewhere: string[] = [...(tree !== undefined && realOf(path.resolve(cwd, tree)) !== realOf(root) ? ["tree"] : []), ...RELAY_ELSEWHERE.filter((o) => values[o] !== undefined)];
+    if (elsewhere.length) return `${elsewhere.map((o) => `--${o}`).join(", ")}: its readers read for this research only (${root}) — strom ${command} … without ${elsewhere.length > 1 ? "them" : "it"}`;
+    const optionLike = RELAY_TO_READER.filter((o) => typeof values[o] === "string" && (values[o] as string).trimStart().startsWith("-"));
+    if (optionLike.length) return `${optionLike.map((o) => `--${o}`).join(", ")}: a model's name, never an option of the reader's agent`;
+    return undefined;
+  };
+}
+
+function realOf(p: string): string {
+  try {
+    return fs.realpathSync(p);
+  } catch {
+    return path.resolve(p);
+  }
+}
+
+/**
+ * The readers' relay of a session whose agent works in a sandbox that lets no agent start (`sandbox`: Codex's below
+ * the level full) — strom run's, strom chat's: the commands that start readers run by this strom, outside that sandbox
+ * (core/relay.ts). None without such a sandbox. `log`: the session's log, where each request is noted.
+ */
+export function readerRelay(sandbox: Sandbox | undefined, root: string, name: string, env: Env, shared: string | undefined, log?: string): Relay | undefined {
+  if (!sandbox) return undefined;
+  try {
+    return startRelay(relayDir(root, name), {
+      root,
+      env,
+      // what the agent's sandbox writes besides the research (Codex's: its .git, the shared folder)
+      ...(shared ? { writable: [shared] } : {}),
+      check: relayCheck(root),
+      launcher: stromLauncher(),
+      onRequest: (argv) => {
+        if (log) appendLog(log, `[strom] readers outside ${sandbox.name}: strom ${argv.join(" ")}\n`);
+      },
+    });
+  } catch {
+    // no relay (its folder not made): the agent's strom refuses the readers with what to do instead, as before it
+    return undefined;
+  }
+}
+
 /** Inside a sandbox that lets no agent start (Codex's) no reader is started: said at once, with what to do instead. */
 export function refuseReadersInSandbox(ctx: Context, command: string): void {
   const sb = sandboxOf(ctx.env);
@@ -314,26 +510,33 @@ export function readers(ctx: Context, tree: Tree, shared: string, kind: string, 
   };
   const readIn = async (name: string, views: string[], title: string, prompt: (report: string) => string, more: ReadMore = {}) => {
     const report = path.join(reportsDir, `${stem}-${name}.md`);
-    const own = readerRoomDir(shared, tree.root, `${stem}-${name}`);
+    const own = readerRoomDir(ctx.env, shared, tree.root, `${stem}-${name}`);
+    // the reader writes its draft in its own room, never into the research an agent's sandbox writes (a link there
+    // would lead a reader outside every sandbox to write anywhere): copied into the research as it ends (1212)
+    const draft = draftOf(own, report);
     const settingsFile = path.join(own, "reader-settings.json");
-    fs.writeFileSync(settingsFile, JSON.stringify(readerSettings(views, report, permissionPath), null, 2));
-    // the strom, agent and model that read, kept with the report (a later check of strom's knows them)
-    fs.writeFileSync(report, more.head ?? `# ${title}\nStrom: ${VERSION}\nAgent: ${agentId}\nModel: ${model ?? "default"}\n\n`);
-    const text = prompt(report);
+    fs.writeFileSync(settingsFile, JSON.stringify(readerSettings(views, draft, permissionPath), null, 2));
+    // the strom, agent and model that read, kept with the report (a later check of strom's knows them); the report
+    // made at once, its stem taken (claimStem)
+    const head = more.head ?? `# ${title}\nStrom: ${VERSION}\nAgent: ${agentId}\nModel: ${model ?? "default"}\n\n`;
+    writeFresh(tree.root, report, head);
+    fs.writeFileSync(draft, head);
+    const mirror = mirrorDraft(tree.root, draft, report);
+    const text = prompt(draft);
     // its time limit: by hand, else by its views and what the readers of this agent and model before it needed
     const limit = minutesSaid !== undefined ? { minutes: minutesSaid, from: "option" as const } : readerLimit(tree.root, sizes.key, views.length);
     if (limit.from === "learned") progress(`  ${name}: at most ${limit.minutes} min (earlier readers of this agent and model needed more)`);
     const startedAt = Date.now();
     const { STROM_SESSION: _s, ...env } = ctx.env;
     const r = await runner.run({
-      cwd: readerDesk(shared),
+      cwd: readerDesk(ctx.env),
       prompt: text,
       kickoff: text,
       // (not the marks of the agent that ran strom read: the reader is an agent of its own)
       env: { ...withoutAgentMarks(env), STROM_NONINTERACTIVE: "1", STROM_READER: "1" },
       settingsFile,
       reader: true,
-      readerFiles: { views, report, room: own },
+      readerFiles: { views, report: draft, room: own },
       // without the user's own add-ons (skills, plugins, MCP servers) unless they said otherwise
       ...(ctx.settings.agentAddons(tree.config) ? {} : { clean: true }),
       timeoutMs: limit.minutes * 60_000,
@@ -345,10 +548,13 @@ export function readers(ctx: Context, tree: Tree, shared: string, kind: string, 
       ...(effort ? { effort } : {}),
       ...(more.signal ? { signal: more.signal } : {}),
       ...usageOpt(tree, `${kind}-${stem}-${name}`, { agent: agentId, key: sizes.asked ?? sizes.key, ...(model ? { model } : {}), ...(effort ? { effort } : {}), reader: kind }),
-    });
+    }).finally(() => mirror.stop());
     const ranMs = Date.now() - startedAt;
-    // its own folder (settings, room) cleared as it ends
+    // its draft into the research, then its own folder (settings, room, draft) cleared as it ends
+    let written = readDraft(draft, head);
+    if (!/^##\s/m.test(written) && r.text.trim()) written += r.text.trim() + "\n";
     leaveReaderRoom(own);
+    writeFresh(tree.root, report, written);
     // the reader as it went, for the measure of the reading of scans (core/metrics.ts)
     recordReader(tree, ctx.env, {
       reader: `${kind}-${stem}-${name}`,
@@ -389,9 +595,7 @@ export function readers(ctx: Context, tree: Tree, shared: string, kind: string, 
       progress(`■ ${name}: ${readerAuthSaid(ctx, tree, agentId)}`);
     }
     if (r.outcome !== "ok") failed.push(`${name} (${r.outcome === "error" && refusedBySandbox(r.text) ? "no reader can start in this sandbox" : r.stalled ? ui(readersLang(ctx, tree), "ui.read.stalled") : r.outcome === "error" && r.modelRejected ? `${agentId === "codex" ? `the model ${model ?? "it reads with"} is not available in the Codex CLI installed here — update Codex: npm install -g @openai/codex@latest, or another model` : `${agentId} does not take the model ${model ?? "it reads with"} — another model`}` : r.outcome === "timeout" ? ui(readersLang(ctx, tree), "ui.read.failed.timeout", { minutes: limit.minutes }) : r.outcome})`);
-    const written = fs.readFileSync(report, "utf8");
-    if (!/^##\s/m.test(written) && r.text.trim()) fs.appendFileSync(report, r.text.trim() + "\n");
-    return { report, text: fs.readFileSync(report, "utf8"), outcome: r.outcome, ...(r.metrics.costUsd !== undefined ? { costUsd: r.metrics.costUsd } : {}), ...(r.metrics.costPartial ? { costPartial: true } : {}), ...(r.resumeAt ? { resumeAt: r.resumeAt } : {}), ...(r.outcome === "error" && r.modelRejected ? { modelRejected: true as const } : {}) };
+    return { report, text: written, outcome: r.outcome, ...(r.metrics.costUsd !== undefined ? { costUsd: r.metrics.costUsd } : {}), ...(r.metrics.costPartial ? { costPartial: true } : {}), ...(r.resumeAt ? { resumeAt: r.resumeAt } : {}), ...(r.outcome === "error" && r.modelRejected ? { modelRejected: true as const } : {}) };
   };
   return { agent: agentId, model, effort, viewMax: sizes.read, viewMin: sizes.min, viewLift: sizes.max, parallel, stem, reportsDir, read, cost: () => cost, runs: () => runs, partial: () => partial, failed, progress };
 }
@@ -462,8 +666,9 @@ function serviceReaders(ctx: Context, tree: Tree, shared: string, kind: string, 
   const failed: string[] = [];
   const read: Readers["read"] = async (name, views, title, _prompt, more = {}) => {
     const report = path.join(reportsDir, `${stem}-${name}.md`);
-    const work = readerRoomDir(shared, tree.root, `${stem}-${name}`);
-    fs.writeFileSync(report, more.head ?? `# ${title}\nStrom: ${VERSION}\nReader: ${p.id} (service)\n\n`);
+    const work = readerRoomDir(ctx.env, shared, tree.root, `${stem}-${name}`);
+    const head = more.head ?? `# ${title}\nStrom: ${VERSION}\nReader: ${p.id} (service)\n\n`;
+    writeFresh(tree.root, report, head);
     const pages: DocPageView[] = more.doc?.pages ?? views.map((v, i) => ({ n: i + 1, view: v }));
     const startedAt = Date.now();
     const stop = new AbortController();
@@ -531,8 +736,8 @@ function serviceReaders(ctx: Context, tree: Tree, shared: string, kind: string, 
     if (outcome === "ok" && stop.signal.aborted) outcome = more.signal?.aborted ? "stopped" : "timeout";
     const legible = !unreadable.length ? "yes" : entries.length ? "partly" : "no";
     const body = [`## Document\nlegible: ${legible}\n${legible !== "yes" ? `why: ${unreadable[0]}\n` : ""}`, ...entries, ...(outcome === "ok" ? [`done: ${entries.length} entries\n`] : [])].join("\n");
-    fs.appendFileSync(report, body);
-    if (kept.length) fs.writeFileSync(linesPathOf(report), JSON.stringify({ protocol: 1, provider: p.id, kind: "service", ...(said ?? model ? { model: said ?? model } : {}), pages: kept }, null, 2) + "\n");
+    writeFresh(tree.root, report, head + body);
+    if (kept.length) writeFresh(tree.root, linesPathOf(report), JSON.stringify({ protocol: 1, provider: p.id, kind: "service", ...(said ?? model ? { model: said ?? model } : {}), pages: kept }, null, 2) + "\n");
     const ranMs = Date.now() - startedAt;
     recordReader(tree, ctx.env, {
       reader: `${kind}-${stem}-${name}`,
@@ -562,7 +767,7 @@ function serviceReaders(ctx: Context, tree: Tree, shared: string, kind: string, 
     runs++;
     if (costPartial || (usd === undefined && credits === undefined)) partial = true;
     if (outcome !== "ok") failed.push(`${name} (${outcome === "timeout" ? ui(readersLang(ctx, tree), "ui.read.failed.timeout", { minutes }) : outcome}${why && outcome !== "timeout" ? `: ${why}` : ""})`);
-    return { report, text: fs.readFileSync(report, "utf8"), outcome, ...(usd !== undefined ? { costUsd: usd } : {}), ...(costPartial ? { costPartial: true } : {}), ...(credits !== undefined ? { credits } : {}), ...(resets ? { resumeAt: resets } : {}) };
+    return { report, text: head + body, outcome, ...(usd !== undefined ? { costUsd: usd } : {}), ...(costPartial ? { costPartial: true } : {}), ...(credits !== undefined ? { credits } : {}), ...(resets ? { resumeAt: resets } : {}) };
   };
   return { agent: p.id, kind: "service", model, effort: undefined, viewMax: p.maxSide ?? SERVICE_MAX_SIDE, viewMin: 1, viewLift: 0, parallel, stem, reportsDir, read, cost: () => cost, runs: () => runs, partial: () => partial, failed, progress };
 }

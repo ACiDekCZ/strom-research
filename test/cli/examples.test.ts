@@ -278,7 +278,10 @@ test("every example in the help runs", opts, async () => {
       // a task returned to the agent (task wake --retry): this world has no images the agent's browser could save — its
       // answer that the task is not returned
       const notReturned = def.path.join(" ") === "task wake" && argv.includes("--retry") && /not returned to the agent/.test(r.err + r.out);
-      if (r.code !== 0 && !notReturned && !(def.path.at(-1) === "revert" && /nothing to put back/.test(r.err + r.out))) failures.push(`${example}\n    → ${(r.err || r.out).trim().split("\n").slice(0, 2).join(" | ")}`);
+      // a wait asking the person's yes to take back (task wait --take-back): only a task of the person's instruction asks —
+      // this world's T0002 is none, its answer says so (run whole in test/cli/instruction-take-back.test.ts)
+      const notInstruction = def.path.join(" ") === "task wait" && argv.includes("--take-back") && /is not the person's instruction/.test(r.err + r.out);
+      if (r.code !== 0 && !notReturned && !notInstruction && !(def.path.at(-1) === "revert" && /nothing to put back/.test(r.err + r.out))) failures.push(`${example}\n    → ${(r.err || r.out).trim().split("\n").slice(0, 2).join(" | ")}`);
     }
   }
   assert.deepEqual(failures, []);

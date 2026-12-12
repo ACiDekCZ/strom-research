@@ -28,9 +28,10 @@ import { cutDenied, DENIED_KEPT, DENIED_KEPT_CHARS } from "../core/report.ts";
 import { revivePhone } from "../core/phone.ts";
 import { buildBrief } from "../brief/brief.ts";
 import { sandboxOfRun } from "../core/sandbox.ts";
-import { agentSettingsSaid, effortInArgs, ownEffort, raisesEffort } from "../agents/effort.ts";
+import { readerRelay } from "./readers.ts";
+import { agentSettingsSaid, EFFORTS, effortInArgs, hasEffort, ownEffort, raisesEffort } from "../agents/effort.ts";
 import { agentSettingsLine } from "../cli/model-choice.ts";
-import { DEFAULT_BUDGET, DEFAULT_RUN_MINUTES, Settings } from "../core/config.ts";
+import { DEFAULT_BUDGET, DEFAULT_RUN_MINUTES, readStored, Settings, writeStored } from "../core/config.ts";
 import { historyHeld, raiseHistoryTasks, regionOfTask, requireHistoryOn } from "../core/pastevents.ts";
 import { houseTaskDone, raiseHouseTasks } from "../core/houseauto.ts";
 import { houseHidden } from "../core/houses.ts";
@@ -53,6 +54,7 @@ import { auditLine, auditOf, audited, WAIT_CHECKLIST } from "../core/taskaudit.t
 import { syncAgentFiles } from "../agents/files.ts";
 import { claudeAgentsFile } from "../agents/scanreader.ts";
 import { setTreeSetting } from "./setup.ts";
+import { runDefault } from "../core/runchoice.ts";
 import { RUNNERS } from "../runners/index.ts";
 import { PROFILES } from "../agents/profiles.ts";
 import { AGENTS, detectAgent, isAgent, which, withoutAgentMarks } from "../core/which.ts";
@@ -78,6 +80,7 @@ import { guard } from "../core/guard.ts";
 import { hasErrors } from "../core/check.ts";
 import { autoTidy } from "../core/tidy.ts";
 import { Tree, VERSION } from "../core/tree.ts";
+import { Stretch } from "../core/timing.ts";
 import { agentBrowser, sessionBrowser, treeBrowserConnectors } from "../core/connector.ts";
 import { browserNote } from "./connectors.ts";
 import { reviewProposals } from "../core/review.ts";
@@ -781,23 +784,95 @@ register(
   },
   {
     path: ["agents", "use"],
-    summary: "Choose the agent: for you (default) or only for this tree (--for-tree)",
+    summary: "Choose the agent: for you (default) or only for this tree (--for-tree); its model and effort with it",
     group: "setup",
     args: [{ name: "agent", description: Object.keys(PROFILES).join(", "), required: true }],
-    options: [{ name: "for-tree", type: "boolean", description: "only for the current tree (saved in strom.json)" }],
-    examples: ["strom agents use codex", "strom agents use claude --for-tree"],
+    description:
+      "The agent of the research — strom run, strom chat and the readers — for every tree on this computer without one of\n" +
+      "its own (default), or only for this tree (--for-tree, saved in its strom.json). --clear-tree takes this tree's own\n" +
+      "agent away, with its own model and effort of the agent chosen (else the change would not show here). With --model\n" +
+      "and --effort the agent's model (model.lead) and reasoning effort (model.effort) are set with it, in the same place\n" +
+      '("": the agent\'s own); left out, each stays as the agent has it. A higher effort is the person\'s decision alone.\n' +
+      "The runs at work go on with their own agent.",
+    options: [
+      { name: "for-tree", type: "boolean", description: "only for the current tree (saved in strom.json)" },
+      { name: "clear-tree", type: "boolean", description: "for every tree, and this tree's own agent (and its model and effort of this agent) taken away" },
+      { name: "model", type: "string", value: "<model>", description: 'its model for the research (model.lead; "": the agent\'s own)' },
+      { name: "effort", type: "string", value: "<level>", description: 'its reasoning effort (model.effort; "": the agent\'s own)' },
+    ],
+    examples: ["strom agents use codex", "strom agents use claude --for-tree", "strom agents use codex --model gpt-6-astra --effort medium", "strom agents use claude --clear-tree"],
     run(ctx, { args, opts }) {
       const id = args[0]!.toLowerCase();
       if (!PROFILES[id]) throw new UsageError(`unknown agent "${id}"`, { hint: Object.keys(PROFILES).join(", ") });
-      if (opts["for-tree"]) setTreeSetting(ctx, "agent", id);
-      else {
+      const forTree = Boolean(opts["for-tree"]);
+      const clear = Boolean(opts["clear-tree"]);
+      if (forTree && clear) throw new UsageError("--for-tree or --clear-tree, not both", { hint: `strom agents use ${id} --for-tree` });
+      const model = typeof opts.model === "string" ? opts.model.trim() : undefined;
+      const effort = typeof opts.effort === "string" ? opts.effort.trim().toLowerCase() : undefined;
+      if (model && !/^[^\s"'`$\\]{1,120}$/u.test(model)) throw new UsageError(`invalid model "${model.slice(0, 60)}"`, { hint: "a model's id, e.g. opus, gpt-6-astra; \"\": the agent's own" });
+      if (effort) {
+        if (!hasEffort(id)) throw new UsageError(`${PROFILES[id]!.name} takes no reasoning effort of its own`, { hint: id === "opencode" ? "its variant goes with the model: --model <provider/model#high>" : '--effort ""' });
+        if (!EFFORTS[id]!.includes(effort)) throw new UsageError(`${PROFILES[id]!.name} takes no reasoning effort "${effort}"`, { hint: EFFORTS[id]!.join(", ") });
+      }
+      const tree = ctx.hasTree() ? ctx.tree() : undefined;
+      if (forTree && !tree) throw new UsageError("--for-tree: not in a research", { hint: `cd <research> && strom agents use ${id} --for-tree` });
+      // a higher effort uses up the plan's limits sooner: the person's alone (the Strom app on this computer is the person's)
+      if (effort !== undefined && hasEffort(id) && !(ctx.env.STROM_FOR_APP === "1" && !isAgent(ctx.env))) {
+        const now = (forTree ? readStored(tree!.config, "model.effort", id) : undefined) ?? readStored(ctx.settings.config, "model.effort", id);
+        if (raisesEffort(effort || undefined, now === undefined ? undefined : String(now), ownEffort(ctx.env, id))) {
+          const name = PROFILES[id]!.name;
+          const level = effort || (ownEffort(ctx.env, id) ?? ui(ctx.uiLang(), "ui.effort.default", { agent: name }));
+          ctx.requireHuman(`Let ${name}'s sessions reason at ${level} (a higher effort uses up the plan's limits sooner)?`, `strom agents use ${id}${forTree ? " --for-tree" : ""} --effort ${effort || '""'}`, "model.effort", ui(ctx.uiLang(), "ui.consent.effort", { agent: name, effort: level }));
+        }
+      }
+      const put = (store: Parameters<typeof writeStored>[0]) => {
+        if (model !== undefined) writeStored(store, "model.lead", id, model || undefined);
+        if (effort !== undefined && hasEffort(id)) writeStored(store, "model.effort", id, effort || undefined);
+      };
+      let cleared = false;
+      if (forTree) {
+        const t = tree!;
+        assertIntact(t);
+        t.updateConfig(
+          (c) => {
+            writeStored(c, "agent", "", id);
+            put(c);
+          },
+          { op: "config.set", summary: `tree setting agent = ${id}${model !== undefined ? `, model.lead = ${model || "(unset)"}` : ""}${effort !== undefined ? `, model.effort = ${effort || "(unset)"}` : ""}` },
+        );
+        const files = syncAgentFiles(t);
+        t.withTreeLock(() => t.commit(`Setting agent: ${id}`, [...new Set(["strom.json", ...t.opsFilesTouched(), ...files])]));
+        t.settle();
+      } else {
         ctx.settings.config.agent = id;
+        put(ctx.settings.config);
         ctx.settings.save();
+        // this tree's own values would hide the change here: taken away (the Strom app's "every tree")
+        const t = tree;
+        if (clear && t && (t.config.agent !== undefined || readStored(t.config, "model.lead", id) !== undefined || readStored(t.config, "model.effort", id) !== undefined)) {
+          assertIntact(t);
+          t.updateConfig(
+            (c) => {
+              writeStored(c, "agent", "", undefined);
+              writeStored(c, "model.lead", id, undefined);
+              writeStored(c, "model.effort", id, undefined);
+            },
+            { op: "config.set", summary: `tree setting agent removed (and model.lead, model.effort of ${id})` },
+          );
+          const files = syncAgentFiles(t);
+          t.withTreeLock(() => t.commit("Setting agent removed", [...new Set(["strom.json", ...t.opsFilesTouched(), ...files])]));
+          t.settle();
+          cleared = true;
+        }
       }
       const installed = which(PROFILES[id]!.command, ctx.env);
       const lang = ctx.uiLang();
-      const said = ui(lang, opts["for-tree"] ? "ui.agent.tree" : "ui.agent.default", { agent: PROFILES[id]!.name });
-      return { text: installed ? said : ui(lang, "ui.agent.missing", { said }), data: { agent: id, tree: Boolean(opts["for-tree"]) } };
+      const said = ui(lang, forTree ? "ui.agent.tree" : "ui.agent.default", { agent: PROFILES[id]!.name });
+      const with_ = [model !== undefined ? `model.lead = ${model || "(the agent's own)"}` : undefined, effort !== undefined ? `model.effort = ${effort || "(the agent's own)"}` : undefined].filter(Boolean).join(", ");
+      return {
+        text: lines(installed ? said : ui(lang, "ui.agent.missing", { said }), with_ || undefined),
+        data: { agent: id, tree: forTree, ...(model !== undefined ? { model } : {}), ...(effort !== undefined ? { effort } : {}), ...(cleared ? { cleared: true } : {}) },
+      };
     },
   },
 );
@@ -1063,10 +1138,11 @@ register(
     { name: "follow", type: "boolean", description: "open the Strom app to follow the work live when the first session starts (after the gate)" },
     { name: "minutes", type: "string", value: "<n>", description: `time limit of one session (default: run.minutes, ${DEFAULT_RUN_MINUTES})` },
     { name: "budget", type: "string", value: "<tokens>", description: `brief size (default: brief.budget, ${DEFAULT_BUDGET})` },
-    { name: "model", type: "string", value: "<model>", description: "model of the main agent (default: model.lead)" },
+    { name: "model", type: "string", value: "<model>", description: 'model of the main agent for this run (default: model.lead; "": the agent\'s own)' },
+    { name: "effort", type: "string", value: "<level>", description: 'reasoning effort of the agent for this run (default: model.effort; "": the agent\'s own) — never kept; a higher one only by you' },
     { name: "interactive", type: "boolean", description: "give the agent the terminal (you can talk to it)" },
   ],
-  examples: ["strom run", "strom run --tasks 5", "strom run --max 3 --until 23:00", "strom run --loop", "strom run --task T0003,T0007", "strom run --interactive", "strom run --agent codex", "strom run --minutes 30 -- --add-dir ~/Scans"],
+  examples: ["strom run", "strom run --tasks 5", "strom run --max 3 --until 23:00", "strom run --loop", "strom run --task T0003,T0007", "strom run --interactive", "strom run --agent codex", "strom run --agent codex --model gpt-6-astra --effort medium", "strom run --minutes 30 -- --add-dir ~/Scans"],
   run: async (ctx: Context, { opts, extra }) => {
     refuseInArchive(ctx.tree(), "strom run", ctx.settings.agent(ctx.tree().config).value);
     // the agent starts: what was put aside while the research waited for it back in the queue before a task is chosen
@@ -1088,10 +1164,31 @@ register(
     if (!runner)
       throw new UsageError(`no runner for agent "${runnerId}" yet`, { hint: `available: ${Object.keys(RUNNERS).filter((r) => r !== "script").join(", ")} — strom agents use claude` });
     const models = ctx.settings.models(runnerId, treeCfg);
+    // --model "" for this run alone: the agent's own model, whatever the settings say
+    if (opts.model === "") delete models.lead;
     // the reasoning effort the person chose for this agent (model.effort), passed as its own switch; none: its own settings
-    const effort = ctx.settings.effort(runnerId, treeCfg)?.value;
+    const effortSet = ctx.settings.effort(runnerId, treeCfg)?.value;
+    // --effort for this run alone (spec 181: the Strom app's choice when it starts the work), never kept; "": the agent's own
+    const effortAsked = typeof opts.effort === "string" ? opts.effort.trim().toLowerCase() : undefined;
+    if (effortAsked) {
+      const name = PROFILES[runnerId]?.name ?? runnerId;
+      if (!hasEffort(runnerId)) throw new UsageError(`${name} takes no reasoning effort of its own`, { code: "run.effort", hint: runnerId === "opencode" ? "its variant goes with the model: --model <provider/model#high>" : "leave --effort out" });
+      if (!EFFORTS[runnerId]!.includes(effortAsked)) throw new UsageError(`${name} takes no reasoning effort "${effortAsked}"`, { code: "run.effort", hint: EFFORTS[runnerId]!.join(", ") });
+      // above the setting: the person's decision, as the setting is
+      if (isAgent(ctx.env) && raisesEffort(effortAsked, effortSet, ownEffort(ctx.env, runnerId))) {
+        const lang = ctx.uiLang();
+        ctx.requireHuman(
+          `Start ${name} working alone with the reasoning effort ${effortAsked} for this run, above the setting (a higher effort uses up the plan's limits sooner)?`,
+          `strom run --effort ${effortAsked}`,
+          "model.effort",
+          ui(lang, "ui.consent.effort.run", { agent: name, effort: effortAsked, now: effortSet ?? ownEffort(ctx.env, runnerId) ?? ui(lang, "ui.effort.default", { agent: name }) }),
+        );
+      }
+    }
+    const effort = effortAsked !== undefined ? effortAsked || undefined : effortSet;
     // what the sessions run with, and from where (Codex: its config.toml where strom sets nothing) — said, never changed
-    const said = agentSettingsSaid(ctx.env, runnerId, { model: models.lead, effort, extraArgs: extra });
+    // (--model/--effort said as this run's alone, never as strom's setting: nothing of them is kept)
+    const said = agentSettingsSaid(ctx.env, runnerId, { model: models.lead, effort, extraArgs: extra, thisRun: { model: typeof opts.model === "string" && opts.model.trim() !== "", effort: Boolean(effortAsked) } });
     // a higher effort for this run alone, by the agent's own switch after --: the person's decision, as the setting is
     const runEffort = effortInArgs(runnerId, extra);
     if (runEffort && isAgent(ctx.env) && raisesEffort(runEffort, effort, ownEffort(ctx.env, runnerId))) {
@@ -1147,7 +1244,10 @@ register(
     const leave = enterRun(root, { worker, label: `${PROFILES[runnerId]?.name ?? runnerId} on its own`, version: VERSION, agent: runnerId, ...(line ? { research: line.id } : {}), max: ctx.settings.number("run.parallel", undefined, DEFAULT_RUN_PARALLEL) });
     const runSince = new Date().toISOString();
     // what the Strom app sees of the run (core/runstate.ts): its last step, its sessions, a stop asked of it
-    const runState = runStateWriter(root, worker, models.lead, fromDevice(ctx.env));
+    // what it works with, and whether that is another than the research's default (the Strom app says a one-off choice)
+    const dflt = runDefault(Tree.open(root, ctx.env), new Settings(ctx.env, {}));
+    const chosen = runnerId !== dflt.agent || (models.lead ?? "") !== dflt.model || (effort ?? "") !== dflt.effort;
+    const runState = runStateWriter(root, worker, models.lead, fromDevice(ctx.env), { effort: effort ?? "", ...(chosen ? { chosen } : {}) });
     // the sign of life of the run's session while its agent works (its task stays held: core/holds.ts)
     const beating = setInterval(() => beatHolds(root, { STROM_WORKER: worker }, { force: true }), BEAT_MS);
     beating.unref();
@@ -1161,6 +1261,11 @@ register(
     const gateTrail: GateRecord[] = [];
     // The Strom app opened to follow the run (--follow): once, when its first session starts.
     let followed = false;
+    // What the time between one session's "■" and the next one's "▶" went to (before the first: since the run began),
+    // step by step, at the head of the next session's log; and what the time after a session's agent ended went to,
+    // in its own (K071: tens of seconds to minutes on a big research, nothing said what).
+    const between = new Stretch();
+    let firstSession = true;
     // Why the run stopped: a code for the exit status and for data, words for the user (their language — the run's
     // --lang or STROM_LANG before the tree's own, as for every command)
     const lang = ctx.settings.lang(Tree.open(root, runEnv).config).value;
@@ -1183,6 +1288,10 @@ register(
     };
     let stopCode: Stop = "done";
     let stopValues: Record<string, string | number> = {};
+    // what the run's end says besides why it stopped (1207 N1): the task whose fetch brought nothing after the run took
+    // it up again FETCH_RESUMES_MAX times, and the tasks parked as their sessions recorded nothing
+    let fetchGaveUp: string | undefined;
+    const parkedIdle: string[] = [];
     // Why the run stopped in the user's words.
     const reasonOf = (): string =>
       historyOnly && stopCode === "empty" ? ui(lang, "ui.run.stop.history") : placesOnly && stopCode === "empty" ? ui(lang, "ui.run.stop.places") : ui(lang, (stopCode === "model" && stopValues.agent === "codex" ? "ui.run.stop.model.codex" : `ui.run.stop.${stopCode}`) as UIKey, stopValues);
@@ -1244,6 +1353,7 @@ register(
     // the sessions of runs gone, taken over before the first turn (their records get the session that takes the work over)
     const gone: Taken[] = [];
     try {
+      between.step("start");
       {
         const tree = Tree.open(root, runEnv);
         assertIntact(tree);
@@ -1259,6 +1369,7 @@ register(
           out(ui(lang, "ui.run.gone", { session: s.id, back: s.task ? ui(lang, "ui.run.back", { task: s.task }) : "" }));
         }
       }
+      between.step("agent setup");
       const bin = shimDir(Tree.open(root, runEnv), { pin: true });
       // How the agent is let work, said once: browser tools for whose sites, and a loosening the user chose.
       // Browser tools only for the archives this tree works with (the plugins folder is shared by every tree).
@@ -1347,23 +1458,32 @@ register(
           stopCode = "time";
           break;
         }
+        between.step("open");
         const tree = Tree.open(root, runEnv); // fresh: the agent wrote from other processes
         const research = researchOf(tree, opts.research);
+        between.step("taken over");
         // Other agents may be at work in this tree (conversations): never their tasks — the sessions whose holder gave
         // no sign of life for task.hold (or whose process ended) taken over first, their tasks free again (spec 127).
         const lapsed = takeOverLapsed(tree, runnerId);
         const tookOver = [...gone.splice(0), ...lapsed];
         for (const t of lapsed) if (t.task) out(ui(lang, t.reason === "dead" ? "ui.run.tookOver.dead" : "ui.run.tookOver", { session: t.session, task: t.task, minutes: t.minutes }));
         if (lapsed.length && tree.uncommitted().length) commitNow(tree, `${lapsed.map((t) => t.session).join(", ")} taken over: no sign of life`);
+        between.step("others");
         const others = othersAtWork(tree, tree.env, runnerId).tasks;
         // The tasks of history the experiment asks for (core/pastevents.ts), made before the queue is read.
         // (and the places another research on this computer maps so, taken: core/placeadopt.ts)
         // images the person saved for waiting tasks (the bridge not running): registered, the tasks they complete back
+        between.step("saved images");
         if (takeSaved(tree, ctx.settings.shared()?.value).length && tree.uncommitted().length) commitNow(tree, "Images saved for waiting tasks");
+        between.step("history tasks");
         raiseHistoryTasks(tree, ctx.settings.shared()?.value, ctx.settings);
+        between.step("house tasks");
         raiseHouseTasks(tree, ctx.settings);
+        between.step("places task");
         keepPlacesTask(tree);
+        between.step("commit");
         if (tree.uncommitted().length) commitNow(tree, "Tasks of the history of the places");
+        between.step("held archives");
         // Working alone: now and then a story's turn (in a conversation the user leads); the tasks of history after the
         // research, and now and then one of them first — how often is experiments.historyPace (core/pastevents.ts
         // historyTurn), or with --history those alone in their order; the gate, if any, decides whether a session starts at all.
@@ -1378,6 +1498,7 @@ register(
         };
         // the sites whose pages for the agents' web tools are used up on this computer (core/webfull.ts): the tasks whose
         // work goes there left for now — a session on one would be refused its first page and wait for nothing
+        between.step("web limits");
         const webFull = fullWebSites(tree, runShared);
         const webIn = webFull.size ? webFullInputs(tree, runShared) : undefined;
         const webOut = new Map<string, WebFull>();
@@ -1401,6 +1522,7 @@ register(
             ? tree.list<Task>("task").find((t) => t.origin === PLACES_IDENTIFY_ORIGIN && (t.state === "open" || t.state === "doing") && !busy.has(t.id))
             : taskQueue(tree, { ...(research ? { research: research.id } : {}), strategy: ctx.settings.strategy(tree.config), ...(historyOnly ? { history: "only" as const } : RUN_TURNS) }).find((t) => !busy.has(t.id) && !fetchingFor.has(t.id) && lineOk(t) && !onHeld(t) && !onWebFull(t));
         const free = () => freeOf(others);
+        between.step("queue");
         let task: Task | undefined;
         const resumed = resume ? tree.get<Task>(resume) : undefined;
         resume = undefined;
@@ -1426,9 +1548,11 @@ register(
           }
         } else task = free();
         if (!task && research) {
+          between.step("frontier");
           applyFrontier(tree, research);
           task = free();
         }
+        between.step("wait");
         if (!task && fetchingFor.size && !placesOnly) {
           // nothing else now but tasks whose fetch in the background is at work: waited for, then the queue again
           if (!(await waitFetches())) break;
@@ -1544,6 +1668,7 @@ register(
         // itself. Tasks the user started themselves: asked once, and the user decides when it would not start.
         // A gate with a cap (the user's own hard stop, its answer's "watch") is asked before every session, also of the
         // tasks the user started: there only its hard stop counts, and no "start anyway" goes past it.
+        between.step("gate");
         if (gate && (!gateAnswered || watch) && !retaken) turn = await gateTurn(runShared, runnerId, runEnv, worker, stop.signal);
         if (stop.signal.aborted) {
           stopCode = "user";
@@ -1666,6 +1791,7 @@ register(
             continue;
           } else noted("go");
         }
+        between.step("claim");
         let session: Session;
         try {
           // The queue is read outside the tree's lock (the gate waits outside it too): a run beside this one or a
@@ -1712,6 +1838,7 @@ register(
           continue;
         }
         retaken = false;
+        between.step("commit started");
         commitNow(tree, `${session.id} session started on ${task.id}`);
         // begun: the next run of this computer may ask its gate (the plan now counts this session)
         releaseTurn();
@@ -1726,6 +1853,7 @@ register(
           gateTrail.length = 0;
         }
         // the Strom app followed the research and its bridge ended without a word, or idle: on its address again
+        between.step("revive");
         reviveLive(root, ctx.env, { work: true });
         revivePhone(ctx.env);
         // The Strom app follows it from the first session on — not while the run still waits for its gate.
@@ -1738,10 +1866,12 @@ register(
         }
         // When the agent is stopped: it knows (the brief, strom's reminders near the end), and gets a few minutes more to write down what it found.
         const deadline = Date.now() + minutes * 60_000;
+        between.step("brief");
         // the browser only for a session whose task may need it (a story, a letter, a book served directly: none) —
         // and then the brief says how it is used
         const sites = runnerId === "claude" ? briefBrowser(tree, ctx.settings.shared()?.value, session, task) : undefined;
-        const brief = buildBrief(tree, { task, session, budget, shared: ctx.settings.shared()?.value, deadline, browser: sites, sandbox: sandboxOfRun(runnerId, permissions) });
+        // (no "No readers" for Codex's sandbox: this strom starts the session's readers outside it, its relay below)
+        const brief = buildBrief(tree, { task, session, budget, shared: ctx.settings.shared()?.value, deadline, browser: sites });
         const briefFile = path.join(root, ".strom", "briefs", `${session.id}.md`);
         fs.mkdirSync(path.dirname(briefFile), { recursive: true });
         fs.writeFileSync(briefFile, brief.text);
@@ -1752,6 +1882,13 @@ register(
           fs.mkdirSync(path.dirname(log), { recursive: true });
           fs.appendFileSync(log, `strom: ${runsWith}\n`);
         }
+        between.end();
+        try {
+          appendLog(path.join(root, ".strom", "runs", `${session.id}.log`), `[strom] ${firstSession ? "before the first session" : "between sessions"}: ${between.line()}\n`);
+        } catch {
+          // a log is no reason to stop the run
+        }
+        firstSession = false;
         out(`${ui(lang, "ui.run.start.session", { session: session.id, task: task.id, what: truncate(task.what, 70) })} · brief ~${brief.total} tokens`);
         runState.step(ui(lang, "ui.run.start.session", { session: session.id, task: task.id, what: truncate(task.what, 70) }).replace(/^[\s▶■·]+/u, ""));
         const prompt =
@@ -1781,11 +1918,14 @@ register(
           askFinish(root, session.id, "user");
         }
         const runLog = path.join(root, ".strom", "runs", `${session.id}.log`);
+        // an agent in a sandbox that lets no agent start (Codex's below full): its readers started by this strom, outside
+        // it (core/relay.ts) — taken away with the session
+        const relay = readerRelay(sandboxOfRun(runnerId, permissions), root, session.id, env, ctx.settings.shared()?.value, runLog);
         let result = await runner.run({
           cwd: root,
           prompt,
           kickoff,
-          env,
+          env: relay ? { ...env, ...relay.env } : env,
           // Found again in the agent's list of sessions: the family, the line, the task.
           name: ["Strom", tree.config.name, line ? `${line.name} (${line.id})` : tree.get<Research>(task.research ?? research?.id ?? "")?.name, `${truncate(task.what, 50)} (${task.id})`].filter(Boolean).join(" · "),
           logFile: runLog,
@@ -1844,13 +1984,16 @@ register(
             out(ui(lang, "ui.run.cap.finish", { session: session.id, used, kind: ui(lang, `ui.run.limit.${hit.kind}` as UIKey) }));
           },
           signal: stop.signal,
-        });
+        }).finally(() => relay?.stop());
         atWorkOn = undefined;
         atWorkTask = undefined;
         runState.session(undefined);
         lastLimits = result.limits ?? lastLimits;
+        between.restart();
+        between.step("open");
         // Close what the agent left open, record the metrics, export, commit.
         const after = Tree.open(root, runEnv);
+        between.step("close");
         let s = after.get<Session>(session.id)!;
         // taken over meanwhile (its agent gave no sign of life for task.hold — stopped, the computer asleep): its work
         // stays, the run goes on with the next free task
@@ -1931,11 +2074,25 @@ register(
             reason: why,
           });
           out(ui(lang, "ui.run.parked", { task: task.id, n: idle }));
+          if (!parkedIdle.includes(task.id)) parkedIdle.push(task.id);
         }
+        between.step("frontier");
         if (research) applyFrontier(after, research);
+        between.step("gedcom");
         const geds = writeGedcoms(ctx, after);
+        between.step("commit");
         const committed = commitNow(after, `${s.id} ${s.state}: ${truncate(s.summary ?? "", 60)} · ${geds.map((g) => after.relative(g.file)).join(", ")}`);
+        between.step("tidy");
         autoTidy(after);
+        between.end();
+        try {
+          appendLog(runLog, `\n[strom] after the session: ${between.line()}\n`);
+        } catch {
+          // a log is no reason to stop the run
+        }
+        // from "■" on: the time to the next session's "▶"
+        between.restart();
+        between.step("checks");
         // what it cost: the agent's own and its readers', both apart too
         const m = after.get<Session>(s.id)?.metrics ?? withReaders(result.metrics, s.metrics);
         const total = sessionCost(m);
@@ -2028,6 +2185,8 @@ register(
           i--;
           continue;
         }
+        // taken up again so many times, its fetch still at work with nothing yet: the run ends — said why, and where to look
+        if (i + 1 >= max && again && resumes >= FETCH_RESUMES_MAX) fetchGaveUp = again;
         // --tasks: n tasks settled — the run ends
         if (tasksN !== undefined) {
           if (settled.size >= tasksN) {
@@ -2050,7 +2209,7 @@ register(
       // the run's end, for the Strom app: why (runsEnded[]); its files go with its worker
       const endedAt = new Date().toISOString();
       const why = ended ? runEndOf(stopCode, !!stopAsked) : "error";
-      recordEnded(root, { id: worker, research: line?.id ?? null, agent: runnerId, since: runSince, ended: endedAt, why });
+      recordEnded(root, { id: worker, research: line?.id ?? null, agent: runnerId, since: runSince, ended: endedAt, why, ...(models.lead ? { model: models.lead } : {}), effort: effort ?? "" });
       // and as it stays in the research (.strom/runs/<run>.end.json): why, in strom run's code and words too
       let words: string | undefined;
       try {
@@ -2084,8 +2243,13 @@ register(
     const waiting = waitingLines(Tree.open(root, runEnv), { shared: ctx.settings.shared()?.value, display: (p) => ctx.display(p) });
     const reason = reasonOf();
     return {
-      text: lines(ui(lang, "ui.run.summary", { n: report.length, reason }), waiting ? `\n${waiting}` : undefined),
-      data: { sessions: report, stopped: reason, stop: stopCode, ...(tasksN !== undefined ? { settled: [...settled] } : {}), ...(gate ? { gate: { name: gate.name, answers: gates } } : {}) },
+      text: lines(
+        ui(lang, "ui.run.summary", { n: report.length, reason }),
+        fetchGaveUp ? ui(lang, "ui.run.end.fetch", { task: fetchGaveUp, n: FETCH_RESUMES_MAX }) : undefined,
+        parkedIdle.length ? ui(lang, "ui.run.end.idle", { tasks: parkedIdle.join(", "), n: MAX_IDLE_SESSIONS }) : undefined,
+        waiting ? `\n${waiting}` : undefined,
+      ),
+      data: { sessions: report, stopped: reason, stop: stopCode, ...(fetchGaveUp ? { fetchGaveUp } : {}), ...(parkedIdle.length ? { parkedIdle } : {}), ...(tasksN !== undefined ? { settled: [...settled] } : {}), ...(gate ? { gate: { name: gate.name, answers: gates } } : {}) },
       exitCode: ["failed", "problems", "auth", "model", "denied", "denied.codex", "gate.error"].includes(stopCode) ? 1 : 0,
     };
   },

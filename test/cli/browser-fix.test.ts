@@ -19,7 +19,7 @@ import { Tree } from "../../src/core/tree.ts";
 
 const opts = { skip: !hasGit };
 const BOOK = "https://www.mza.cz/actapublica/matrika/detail/1";
-const BOOK2 = "https://katalog.ahmp.cz/pragapublica/permalink?xid=1";
+const BOOK2 = "https://vademecum.soalitomerice.cz/vademecum/permalink?xid=1";
 const APP = "https://beta.stromapp.info";
 
 /** A research with one book of an archive only a person's browser goes to, and a task waiting for two of its images. */
@@ -149,11 +149,11 @@ test("the card hidden kept by the research: hidden for its step and archives, ba
     await w.ok(["task", "add", "Pohřeb Jan", "--level", "link", "--where", "B2", "--why", "a", "--done-when", "b"]); // T2
     await wait(w, "T2", "B2:5");
     const two = fixOf(tree, w)!;
-    assert.deepEqual([two.kind, two.archives.map((a) => a.host).sort(), two.images, two.tasks, two.dismissed], ["permit", ["katalog.ahmp.cz", "www.mza.cz"], 3, 2, undefined]);
+    assert.deepEqual([two.kind, two.archives.map((a) => a.host).sort(), two.images, two.tasks, two.dismissed], ["permit", ["vademecum.soalitomerice.cz", "www.mza.cz"], 3, 2, undefined]);
     hideBrowserFix(tree, two.key);
     assert.equal(fixOf(tree, w)!.dismissed, true);
     // one archive gone (its permission given): the hide still covers the rest
-    grantWay(w.env, ["katalog.ahmp.cz"], "browser", { by: "terminal" });
+    grantWay(w.env, ["vademecum.soalitomerice.cz"], "browser", { by: "terminal" });
     assert.deepEqual([fixOf(tree, w)!.archives.map((a) => a.host), fixOf(tree, w)!.dismissed], [["www.mza.cz"], true]);
     // shown again
     hideBrowserFix(tree, undefined);

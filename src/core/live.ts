@@ -50,6 +50,12 @@
 //                          null with none set (the loop is not started then, n tasks are), and a session's minutes
 //                          (run.minutes). busy {sessions, runs} sees a run from its start, while it waits for its gate too.
 //                          confirm: ask|no (run.confirm, the person's): whether the terminal asks before the agent starts.
+//                          choices (feature run.choose, spec 181; core/runchoice.ts): {agents: [{id, name, ready, why?
+//                          (missing|cli|auth|limit), resets?, models: [{id ("": the agent's own), name, unsure?, now?,
+//                          nowName?}], catalogNewer?, efforts: [… ""], default: {model, effort}}] (every agent strom knows,
+//                          the research's first), default: {agent, model, effort} (strom run in this tree), own: {agent,
+//                          model, effort} (the tree's own values)} — what the link work may choose: &agent=&model=&effort=
+//                          with every kind of it (a fresh choice for that run alone, checked in the terminal, never kept)
 //                          Runs by line (spec 126; features run.lines, run.agents; none in an archive or a research
 //                          waiting for its agent): runs [{id (run-…), research (G…|null: the whole queue), agent,
 //                          agentName, model?, since, state: working|between|paused|finishing, paused? {until, reason
@@ -156,6 +162,12 @@
 //                          3 _ROLE the person's role as written), under a fact of a person or a family a role at
 //                          another's event (2 _STROM_ROLE <role>, 3 _STROM_AT @…@ only of this file, 4 TYPE its tag) —
 //                          feature event.share: read by strom intake and strom sync, kept and given back as they came
+//   GET <token>/ged.state  whether a tree for the app is being made (feature ged.building, K071: a large research takes
+//                          minutes): {building: false} or {building: true, phase: waiting (an ask waits for the commits
+//                          to stop) | making, since (ISO), ms (so far), head?, images? (ref | data), media?} — and the last
+//                          one made, {last: {head, images, ms, at}}; answered at once, never waiting for /status or the
+//                          making. An app whose /tree.ged has not come yet does not give up while it says building. The
+//                          event ged on /events says the same as a making starts and ends ({building, …}).
 //   GET <token>/image/<sha256>   one image the file names by reference: the JPEG (a file of the app's tree, media=app:
 //                          its working copy from the shared store, of its type), Cache-Control private, a year, immutable,
 //                          ETag its hash (If-None-Match: 304); never made because it is asked for — 404 image.unknown
@@ -204,8 +216,10 @@
 //                          first partner) says `person` (P…) for "Show in the tree" (spec 094 D3; the phone's page: never)
 //   GET <token>/glance     the app's screen Research on a device before it has the tree (spec 094 K3.13, core/glance.ts;
 //                          feature glance): {head, headAt?, tree {id, name, lang, state, kind?, persons, families, ged?
-//                          {bytes, head}}, day? {persons, sources, saves, since}, now: [{since, paused?, line?, way, task?
-//                          {id, text}, person?, family?, run?}], runs: [{id, line, way, since, state, paused?, task?}],
+//                          {bytes, head}}, day? {persons, sources, saves, since}, now: [{since, sessionSince? (the start
+//                          of the session it works in now, as working[].sessionSince), paused?, line?, way, task? {id,
+//                          text}, person?, family?, run?}], runs: [{id, line, way, since, state, sessions (done, as
+//                          /status runs[].sessions), paused?, task?}],
 //                          lastWorked?, lines: [{id, n, name, direction, way, state, tasks, waiting, working, since, focus?,
 //                          reason?}], waiting {n, items: [{id, kind, section, phase, what, on?, at, sentAt?, sentDay?, group, person?, persons?,
 //                          line?, branch?, retry? {can, until?, says, n?}, hypothesis?, do: [answer|sent|unsent|retry|line|keep|never|decide]}]},
@@ -284,7 +298,8 @@
 //   POST <token>/material/delete   files of the material deleted for good (spec 102 K1.17, V3, feature
 //                          material.delete), the person's in the app's dialog, in two steps: {files: [I…] (1–500), dryRun: true} → {files, dryRun: true, impacts:
 //                          [{id, name, sha, sources: [{id, title, via: input|excerpt|media, citedCount}], excerpts, people,
-//                          links, tasks, bytes: deleted|kept, keptWhy?: sameAs|otherResearch, sameAs?}], confirm} (nothing
+//                          links, tasks, bytes: deleted|kept, keptWhy?: sameAs|bookImage|otherResearch, sameAs?,
+//                          bookImages? (the scans of books [M…] that keep the bytes, 1211)}], confirm} (nothing
 //                          written; confirm: signed by the bridge with the seal key over the files and the impacts, 15
 //                          minutes); {files, confirm} → strom input delete: {files, deleted, impacts, head}. Impacts
 //                          changed since: 409 material.delete-changed {impacts}; no confirm that holds: 400 material.body;
@@ -382,7 +397,10 @@
 //                          media.no-family {family} for a couple the research has not got; the place in the tree
 //                          (familyPhoto) a send gives it
 //                          X-Strom-Task: T… — a file for what a waiting task waits for: an input of its people
-//                          handed to it, the task back in the queue (strom media original --task); for a task that
+//                          handed to it, the task back in the queue (strom media original --task) — one the research
+//                          has as an image already (a scan of a book, an image of a source: the same SHA-256) is no
+//                          answer: 200 {known: M…, task, state: "waiting", held: {media, recordset?, title?, image?,
+//                          page?, sources?, since}, text (the research's language)}, the task waits on (1211); for a task that
 //                          waits for images of a book (accepts.media.taskImages) an image of it, X-Strom-Image: its
 //                          number (else the name's, else the order of those missing; a task that does not know
 //                          which images: the book's next free number, its waiting item's inbox.next), X-Strom-Replace:
@@ -758,7 +776,10 @@
 //                          GET /material's files tasks [{id, state, undone?}]
 //   GET <token>/tasks[?days=1…90]  the tasks of an instruction: open ones, ended ones of the last days (14) — {tasks: [{id,
 //                          taskKind, text, instruction, materials [{id, title?, gone?}], from, created, state, at, pos?,
-//                          undone? {at, head}, result?, sessions}]}; GET <token>/tasks/<T…> one of them (404 task.none);
+//                          undone? {at, head}, result?, wait? {takeBack: [ID…], yes, no} (waiting for the person's yes
+//                          to take back facts or records: the IDs, the words the app's Yes and No answer with — feature
+//                          task.takeBack; the same wait in /status waiting[]), takeBack? {asked, allowed} (the person's
+//                          answers so far), sessions}]}; GET <token>/tasks/<T…> one of them (404 task.none);
 //                          GET <token>/tasks/<T…>/changes what its sessions changed (core/taskchanges.ts: {task, state,
 //                          sessions, groups, text, summary?, commits, undone?}); 503 research.busy while written
 //   GET <token>/tasks/<T…>/undo  what undoing its changes would do (nothing written): {task, head, can, reasonCode?,
@@ -850,10 +871,17 @@
 //                          only the tasks the filters leave that hold every word of it, with any accent or none — in
 //                          the task's text, its people's names, its record sets (title, call number, archive, places),
 //                          its ID and its people's; never its line or branch — still in the order of the queue, then
-//                          paged; + q (as searched, trimmed), match? {T…: id|person} (the rows of the page found by
+//                          paged; + q (as searched, trimmed), match? {T…: id|person|pos} (the rows of the page found by
 //                          their number alone), elsewhere? {id, state} (a task number out of the queue: done, waiting…).
 //                          A task number (T0123, t123, 123): that task first, then the texts holding the number; a
-//                          person's (P12): the tasks about them. What was searched is never written (live.log: q=…)
+//                          person's (P12): the tasks about them. What was searched is never written (live.log: q=…).
+//                          A place in the queue (feature queue.searchPos): 12 or #12 (%23 in the address) — the task at
+//                          that pos of the whole queue first of all (match pos; when the other filters leave it), then
+//                          as before (12: T0012, then the texts)
+//                          kind= and research= take several at once, by commas (feature queue.kinds: any of them;
+//                          research= at most 50 lines); own=next (feature queue.ownNext): only the tasks the person put
+//                          next. + counts {kind: {<kind>: n}, research: {G…: n}} (feature queue.kinds): how many tasks
+//                          each kind (line) has at every other filter asked — never at the kinds (lines) asked themselves
 //   GET <token>/find       the research searched as strom find --json searches (spec 165 U3, feature find):
 //                          ?q=<1…200 characters: words and "texts" as one argument of strom find>&type=<type>[,<type>…]
 //                          (core/find.ts FIND_ORDER; none: every type)&limit=<rows of each type, 1…50, default 20> —
@@ -886,6 +914,14 @@
 //                          run.confirm no, only the Strom app on this computer (one line in live.log), else 403 run.raise
 //                          {command, reason: device|browser} — {run {confirm}} (as it holds already: nothing written);
 //                          400 run.body, 409 run.archive (+ reasonCode), 503 research.busy, 500 run.failed
+//   POST <token>/settings/agent  {agent, model?, effort?, for: "all" | "tree"} (spec 181, feature settings.agent): the
+//                          default agent, and its model.lead and model.effort (left out: kept; "": the agent's own) — for
+//                          every tree on this computer (the tree's own values of it taken away) or this tree only: strom
+//                          agents use <agent> --clear-tree | --for-tree [--model m] [--effort e] — {work: {choices}, head,
+//                          parent}; only the Strom app on this computer (else 403 settings.agent.device {reason: device |
+//                          browser}); 400 settings.agent.body, 400 settings.agent.with {field: agent|model|effort} (not
+//                          offered), 409 settings.agent.ready {why: missing|cli|auth} (a limit passes), 409
+//                          settings.agent.archive (+ reasonCode), 503 research.busy, 500 settings.agent.failed
 //   POST <token>/live      {idleMinutes: 0…10080}: strom config set live.idleMinutes (this computer's, every bridge takes
 //                          it; nothing committed) — {live: {idleMinutes, idleChoices}} as /status live says it (feature
 //                          live.idle) — or {do: "stop"}: 202 {stopping: true}, ended as strom live stop ends it (end
@@ -912,8 +948,10 @@
 //                          id?, name}, house, name?, numbers? [{number, from?, to?, certainty}], persons, years?, state
 //                          (none | queued | running | done | waiting | held), at?, task?, work? (takeover | house | town),
 //                          question? {id: T…, text}, summary {events, holders, residents, unknown, materials, passed, located,
-//                          look}}]} — located: the house on the map (features house.located), look: its look known
-//                          (house.lookKnown), both booleans (spec 145 T9); story {status: final | draft | null, task?
+//                          look, lookImage}}]} — located: the house on the map (features house.located), look: its look known
+//                          (house.lookKnown), both booleans (spec 145 T9); lookImage: the house's own look (not its
+//                          municipality's) has an image with a licence and an http(s) url, the one its page shows
+//                          (feature house.lookImage); story {status: final | draft | null, task?
 //                          {state}} — draft: a draft alone or a new version beside the approved one — and look {status:
 //                          known | unknown | null, task? {state}} — unknown: the research's or the person's word that it is
 //                          not known — their task only while alive, its state as the house's (queued | running | waiting
@@ -1059,6 +1097,12 @@
 //                          the reason said in the research's language when none (at most 300 characters) — {task (as
 //                          queue[]; null when dropped), state, head, parent}; 409 queue.state {task, state}, 409
 //                          queue.permission {task, hosts} (put aside for the decision about an archive: the computer's)
+//   POST <token>/queue     many tasks at once (feature queue.bulk, spec 180 K1): {do: next|last|default|park|drop|wake,
+//                          tasks: [T…] (1…500), reason?, until?} | {do: restore, was: [{task, own?, at?}]} — strom task
+//                          bulk: one commit, one line of the history; next in the order of tasks[], all of them before
+//                          those put next before — {done: [{task, state, was ({} | {own, at}; park/drop/wake: {state})}],
+//                          skipped: [{task, code (queue.none|queue.doing|queue.state|queue.permission), state?, hosts?}],
+//                          head, parent} (nothing taken: nothing written, head = parent); 400 queue.body, 503 research.busy
 //   POST <token>/waiting/W-S-I…  {do: import|own} (feature waiting.import): import — strom sync as-import I… --apply (the
 //                          research backed up first; only values unchanged since the send and unconfirmed become the
 //                          family tree's ○○; back in the terminal: strom sync as-import I… --undo) {input, answer: import,
@@ -1140,12 +1184,14 @@ import { parseNameEid } from "./namestatus.ts";
 import { findEventOwner, sameDirection } from "./actions.ts";
 import { foundByLine, type Found } from "./found.ts";
 import { orderMode, orderNumbers, workOrder } from "./order.ts";
-import { phrase } from "./phrases.ts";
+import { phrase, type PhraseKey } from "./phrases.ts";
+import { BULK_DO, BULK_TASKS_MAX, bulkItems, type BulkDo } from "./queuebulk.ts";
+import { takeBackOf, takeBackWait } from "./takeback.ts";
 import { excerptLevel, excerptSizes, INPUT_MARK, LEVELS, turned } from "./excerpt.ts";
 import { endWork, excerptAnswer, excerptOnThread, fixesOnThread, gedOnThread, gedSizeKnown, gedVariant, storedGed, storeGed, threadsStarted, tidyStoredGeds, widgetOnThread, type GedImages, type GedMade } from "./liveged.ts";
 import { IMAGE_MIME, IMAGE_SHA, imageFile, readImage } from "./liveimages.ts";
 import { markServedWithMedia, treeMediaFile } from "./treemedia.ts";
-import { isStatusPart, splitStatus, stampOne, stampPaths, StatusBusy, StatusKeeper, STATUS_PARTS, type LogPeriod, type StatusMade, type StatusPart } from "./livestatus.ts";
+import { isStatusPart, secs, splitStatus, stampOne, stampPaths, StatusBusy, StatusKeeper, STATUS_PARTS, type LogPeriod, type StatusMade, type StatusPart } from "./livestatus.ts";
 import { timed } from "./timing.ts";
 import { archivesFile } from "./terms.ts";
 import { keyFile } from "./seal.ts";
@@ -1216,8 +1262,8 @@ import { foldText } from "./text.ts";
 import { knownNewerVersion, updateChannel } from "./update.ts";
 import { whatsNew } from "./whatsnew.ts";
 import type { SyncInput } from "./sync.ts";
-import { gitProgram, runGit } from "./git.ts";
-import { RECENT_HOURS, recentChanges, recentNow, type Recent } from "./recent.ts";
+import { gitEnv, gitProgram, runGit, unsafeGitSettings } from "./git.ts";
+import { onRecentWorkedOut, RECENT_HOURS, recentChanges, recentKept, recentNow, recentTakeOver, type Recent } from "./recent.ts";
 import { findsForApp, treeFinds } from "./phone-finds.ts";
 import { diaryAsked } from "./diary.ts";
 import { diarySearchAsked } from "./diarysearch.ts";
@@ -1246,6 +1292,7 @@ import { deviceAppState, ensureDeviceApp, noteDeviceAppSource, deviceAppVersionK
 import { localName } from "./device-gateway.ts";
 import { diskVersion, lastingLauncher, stromLauncher } from "./self.ts";
 import { watchInbox } from "./inboxwatch.ts";
+import { keepScans } from "./inboxscan.ts";
 import { warmWriter } from "./warmwriter.ts";
 import { mediaQueue } from "./livequeue.ts";
 import { batchQueued, cleanQueued, queuedShas, queueTag } from "./mediaqueue.ts";
@@ -1265,6 +1312,7 @@ import { givenSentDay, SENDABLE, sentDay, waitKindOf, waitPhaseOf, type WaitKind
 import { auditOf } from "./taskaudit.ts";
 import { agentsHere } from "./apps.ts";
 import { runLimits, runsLive, runsNow, type EndedRun, type RunsNow, type RunView } from "./liveruns.ts";
+import { checkRunChoice, EFFORT_ID, MODEL_ID, runChoices, type RunChoices } from "./runchoice.ts";
 import { askRunStop, RUN_ID } from "./runstate.ts";
 import { runTakers } from "./linerun.ts";
 import { counted } from "../cli/format.ts";
@@ -1342,8 +1390,11 @@ function placeOk(v: unknown): v is string {
 }
 
 const APP_WRITES = new Set(["health", "audit", "sync", "adopt", "media", "lists", "batch", "waiting", "group", "material", "read", "history", "experiments", "quality", "places", "directions", "offline", "queue", "census", "intake", "houses", "tasks"]);
-/** A route of APP_WRITES, or a setting of the tree's own (settings/sort: its strom.json; settings/runs is this computer's). */
-const writesTree = (what: string | undefined, sub: string | undefined): boolean => APP_WRITES.has(what ?? "") || (what === "settings" && sub === "sort");
+/**
+ * A route of APP_WRITES, or a setting of the tree's own (settings/sort: its strom.json; settings/agent: its strom.json
+ * for this tree, or its own values taken away; settings/runs is this computer's).
+ */
+const writesTree = (what: string | undefined, sub: string | undefined): boolean => APP_WRITES.has(what ?? "") || (what === "settings" && (sub === "sort" || sub === "agent"));
 /** A file refused (its error's code): what the bridge says of it. */
 const REFUSED: Record<string, keyof typeof CODES> = {
   "tree.other-research": "ui.sync.bridge.other",
@@ -1441,6 +1492,10 @@ function instructionView(tree: Tree, t: Task, pos?: number): Record<string, unkn
     ...(pos ? { pos } : {}),
     ...(t.undone ? { undone: { at: t.undone.at, head: t.undone.head } } : {}),
     ...(t.result ? { result: t.result } : {}),
+    // waiting for the person's yes to take back facts or records (feature task.takeBack): which, the Yes and No words —
+    // and, once answered, what was asked and what the person's answers allowed (the last answer on each ID holds)
+    ...((tb) => (tb ? { wait: tb } : {}))(takeBackWait(t, tree.lang)),
+    ...((b) => (b.asked.size ? { takeBack: { asked: [...b.asked], allowed: [...b.allowed] } } : {}))(takeBackOf(t)),
     sessions: taskSessions(tree, t.id).map((x) => x.id),
   };
 }
@@ -2294,13 +2349,15 @@ function writeLive(root: string, info: LiveInfo): void {
 }
 
 function head(root: string): string {
-  const r = spawnSync(gitProgram() ?? "git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8", windowsHide: true });
+  if (unsafeGitSettings(root)) return "";
+  const r = spawnSync(gitProgram() ?? "git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8", env: gitEnv(), windowsHide: true });
   return r.status === 0 ? r.stdout.trim() : "";
 }
 
 /** The last commit and when it was made (the app: "changed 5 min ago"). */
 function tip(root: string): { head: string; at?: string } {
-  const r = spawnSync(gitProgram() ?? "git", ["log", "-1", "--format=%H%x1f%cI"], { cwd: root, encoding: "utf8", windowsHide: true });
+  if (unsafeGitSettings(root)) return { head: "" };
+  const r = spawnSync(gitProgram() ?? "git", ["log", "-1", "--format=%H%x1f%cI"], { cwd: root, encoding: "utf8", env: gitEnv(), windowsHide: true });
   const [head = "", at = ""] = r.status === 0 ? r.stdout.trim().split("\x1f") : [];
   return { head, ...(at ? { at } : {}) };
 }
@@ -2312,7 +2369,8 @@ function saved(subject: string, body: string): string[] {
 }
 
 function subjects(root: string, from: string, to: string): string[] {
-  const r = spawnSync(gitProgram() ?? "git", ["log", "--format=%x1e%s%x1f%b", from ? `${from}..${to}` : "-1", to], { cwd: root, encoding: "utf8", windowsHide: true });
+  if (unsafeGitSettings(root)) return [];
+  const r = spawnSync(gitProgram() ?? "git", ["log", "--format=%x1e%s%x1f%b", from ? `${from}..${to}` : "-1", to], { cwd: root, encoding: "utf8", env: gitEnv(), windowsHide: true });
   if (r.status !== 0) return [];
   const commits = r.stdout.split("\x1e").slice(1).reverse();
   return commits.flatMap((c) => {
@@ -2353,7 +2411,7 @@ export function logPeriodAsked(q: URLSearchParams): { period?: LogPeriod } | { e
 /** The operations each commit logged (data/ops/*.jsonl only grow: its added lines), in the order they were made. */
 function opsByCommit(root: string, range: string[]): Map<string, Op[]> {
   const out = new Map<string, Op[]>();
-  const r = runGit(root, ["log", ...range, "--format=%x1e%H", "-p", "--unified=0", "--no-color", "--no-ext-diff", "--", "data/ops/"]);
+  const r = runGit(root, ["log", ...range, "--format=%x1e%H", "-p", "--unified=0", "--no-color", "--no-ext-diff", "--no-textconv", "--", "data/ops/"]);
   if (r.status !== 0) return out;
   for (const c of r.stdout.split("\x1e").slice(1)) {
     const [hash = "", ...rest] = c.split("\n");
@@ -2439,13 +2497,13 @@ const MEDIA_REF_UNKNOWN = "sync.media-ref-unknown";
 /** How many hashes POST /media/known takes at once. */
 export const MEDIA_KNOWN_MAX = 5000;
 
-export const BRIDGE_FEATURES = ["sync.again", "sync.undoneSince", "sync.takenBack", "sync.conflictEdit", "sync.since", "sync.ids", "family.noCouple", "family.alone", "adopt.transfer", "adopt.empty", "material.list", "person.titles", "media.codes", "hypothesis.links", "status.recent", "spend.readers", "hypothesis.intree", "archive.permission", "task.check", "waiting.groups", "waiting.sent", "waiting.note", "batch.kept", "live.end", "whats.new", "terminal.choice", "person.marriedSurname", "phone", "read.now", "read.sync", "excerpt.get", "log.sources", "material.assign", "material.thumb", "seal.foreign", "tree.state", "disk.full", "tree.notDownloaded", "sync.removed", "tree.kind", "experiments", "experiments.off", "experiments.link", "experiments.split", "history.events", "history.hide", "experiments.pace", "history.first", "history.regions", "history.hide.all", "history.skip", "history.map", "history.delete", "history.delete.restore", "stories.history", "history.place", "surnames.suggest", "surnames.read", "lineage.read", "duplicates.judge", "quality.dismiss", "quality.read", "person.primary", "fixes.list", "fixes.towns", "history.back", "places.identify", "places.answer", "places.undo", "tasks.offLine", "status.busy", "history.kinds", "history.align", "places.nameKinds", "directions.edit", "directions.order", "directions.found", "directions.people", "directions.places", "offLine.branches", "queue.own", "story.sources", "queue.page", "status.parts", "waiting.answer", "browser.state", "working.place", "working.family", "working.helps", "hypotheses.decide", "sources.confirm", "read.sourceTask", "read.sourceTask.unsure", "read.choose", "read.choices.now", "read.source", "read.sourceEntry", "read.blindText", "read.kinds", "read.variantKind", "read.readerState", "live.idle", "live.stop", "live.start", "sources.proposal", "sources.proposal.undo", "origin", "origin.ids", "origin.import", "verify", "verify.bulk", "facts.confirm", "verify.stop", "verify.seen", "ged.stale", "facts.confirm.value", "ged.etag", "ged.imagesByHash", "hypothesis.decide.link", "hypotheses.accept.link", "sources.fields", "sources.split", "queue.search", "queue.next", "work.link", "run.tasks", "queue.kind", "work.tasks", "verify.tryFirst", "event.share", "citations.order", "sync.notWritten.codes", "citations.main", "citations.remove", "books", "media.app", "material.links", "material.edit", "material.uses", "material.sort", "tasks.audit", "handoffs", "material.sourceOf", "material.left", "material.sameAs", "material.accepted", "material.decided", "material.sortRun", "material.delete", "inbox.aside", "source.retract", "material.trees", "census", "house", "house.material", "house.confirm", "house.import", "house.auto", "house.request", "house.chat", "house.look", "house.story", "house.located", "house.lookKnown", "house.storyState", "agent.login", "name-status", "task.holds", "archive.holds", "media.queued", "media.known", "intake.auto", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sync.mediaRef", "person.contact", "person.marriageOrder", "media.list", "media.list.source", "waiting.gain", "sort.confirm", "working.saving", "waiting.retry", "sort.confirm.app", "run.confirm", "finds", "finds.person", "glance", "people.search", "waiting.import", "waiting.sentDay", "waiting.persons", "material.houses", "health", "health.ai", "audit.decide", "diary", "diary.range", "diary.search", "log.since", "diary.houses", "working.sessionSince", "queue.state", "run.finish", "browser.fix", "books.whole", "books.fix", "inbox.zip", "ask", "find", "history.tasks", "history.plan", "history.drop.keep", "history.delete.bulk", "history.hide.bulk", "experiments.historyMode", "experiments.historyPlaces.on", "history.place.direct", "task.instruction", "task.undo", "app.records", "quality.house", "decide.here", "decide.parents", "decide.person", "decide.note", "decide.bulk", "decide.by", "decide.claims", "hypothesis.stays", "hypothesis.wrote", "waiting.check", "here.state"] as const;
+export const BRIDGE_FEATURES = ["sync.again", "sync.undoneSince", "sync.takenBack", "sync.conflictEdit", "sync.since", "sync.ids", "family.noCouple", "family.alone", "adopt.transfer", "adopt.empty", "material.list", "person.titles", "media.codes", "hypothesis.links", "status.recent", "spend.readers", "hypothesis.intree", "archive.permission", "task.check", "waiting.groups", "waiting.sent", "waiting.note", "batch.kept", "live.end", "whats.new", "terminal.choice", "person.marriedSurname", "phone", "read.now", "read.sync", "excerpt.get", "log.sources", "material.assign", "material.thumb", "seal.foreign", "tree.state", "disk.full", "tree.notDownloaded", "sync.removed", "tree.kind", "experiments", "experiments.off", "experiments.link", "experiments.split", "history.events", "history.hide", "experiments.pace", "history.first", "history.regions", "history.hide.all", "history.skip", "history.map", "history.delete", "history.delete.restore", "stories.history", "history.place", "surnames.suggest", "surnames.read", "lineage.read", "duplicates.judge", "quality.dismiss", "quality.read", "person.primary", "fixes.list", "fixes.towns", "history.back", "places.identify", "places.answer", "places.undo", "tasks.offLine", "status.busy", "history.kinds", "history.align", "places.nameKinds", "directions.edit", "directions.order", "directions.found", "directions.people", "directions.places", "offLine.branches", "queue.own", "story.sources", "queue.page", "status.parts", "waiting.answer", "browser.state", "working.place", "working.family", "working.helps", "hypotheses.decide", "sources.confirm", "read.sourceTask", "read.sourceTask.unsure", "read.choose", "read.choices.now", "read.source", "read.sourceEntry", "read.blindText", "read.kinds", "read.variantKind", "read.readerState", "live.idle", "live.stop", "live.start", "sources.proposal", "sources.proposal.undo", "origin", "origin.ids", "origin.import", "verify", "verify.bulk", "facts.confirm", "verify.stop", "verify.seen", "ged.stale", "facts.confirm.value", "ged.etag", "ged.imagesByHash", "hypothesis.decide.link", "hypotheses.accept.link", "sources.fields", "sources.split", "queue.search", "queue.next", "work.link", "run.tasks", "queue.kind", "work.tasks", "verify.tryFirst", "event.share", "citations.order", "sync.notWritten.codes", "citations.main", "citations.remove", "books", "media.app", "material.links", "material.edit", "material.uses", "material.sort", "tasks.audit", "handoffs", "material.sourceOf", "material.left", "material.sameAs", "material.accepted", "material.decided", "material.sortRun", "material.delete", "inbox.aside", "source.retract", "material.trees", "census", "house", "house.material", "house.confirm", "house.import", "house.auto", "house.request", "house.chat", "house.look", "house.story", "house.located", "house.lookKnown", "house.storyState", "house.lookImage", "agent.login", "name-status", "task.holds", "archive.holds", "media.queued", "media.known", "intake.auto", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sync.mediaRef", "person.contact", "person.marriageOrder", "media.list", "media.list.source", "waiting.gain", "sort.confirm", "working.saving", "waiting.retry", "sort.confirm.app", "run.confirm", "finds", "finds.person", "glance", "people.search", "waiting.import", "waiting.sentDay", "waiting.persons", "material.houses", "health", "health.ai", "audit.decide", "diary", "diary.range", "diary.search", "log.since", "diary.houses", "working.sessionSince", "queue.state", "queue.kinds", "queue.ownNext", "queue.bulk", "queue.searchPos", "task.takeBack", "run.choose", "settings.agent", "run.finish", "browser.fix", "books.whole", "books.fix", "inbox.zip", "ask", "find", "history.tasks", "history.plan", "history.drop.keep", "history.delete.bulk", "history.hide.bulk", "experiments.historyMode", "experiments.historyPlaces.on", "history.place.direct", "task.instruction", "task.undo", "app.records", "quality.house", "decide.here", "decide.parents", "decide.person", "decide.note", "decide.bulk", "decide.by", "decide.claims", "hypothesis.stays", "hypothesis.wrote", "waiting.check", "here.state", "ged.building"] as const;
 
 /**
  * What only a research with its agent here does (accepts.read: none in an archive, nor where it waits for its agent);
  * finds: what an agent found, which an archive never says (GET finds answers none there).
  */
-const AGENT_FEATURES: ReadonlySet<string> = new Set(["agent.login", "material.sort", "material.decided", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sort.confirm", "sort.confirm.app", "run.confirm", "finds", "finds.person", "house.import", "house.request", "house.chat", "house.story", "health.ai", "audit.decide", "diary", "diary.range", "diary.search", "diary.houses", "ask", "history.plan", "history.place.direct", "experiments.historyMode", "experiments.historyPlaces.on"]);
+const AGENT_FEATURES: ReadonlySet<string> = new Set(["agent.login", "material.sort", "material.decided", "run.lines", "run.agents", "run.stop", "run.limit", "run.choose", "settings.agent", "directions.move", "sort.confirm", "sort.confirm.app", "run.confirm", "finds", "finds.person", "house.import", "house.request", "house.chat", "house.story", "health.ai", "audit.decide", "diary", "diary.range", "diary.search", "diary.houses", "ask", "history.plan", "history.place.direct", "experiments.historyMode", "experiments.historyPlaces.on"]);
 const withoutAgent = (features: readonly string[]): readonly string[] => features.filter((f) => !AGENT_FEATURES.has(f));
 /**
  * The sample research (strom demo, spec 143 K2.2): looked through as a research, but nothing that starts or offers an
@@ -2525,11 +2583,21 @@ function runTaskText(root: string, env: Env): (task: string) => string | undefin
   };
 }
 
-/** /status work: the gate the agent works alone under (its title and what it is given), none set null; a session's minutes. */
-function workOf(tree: Tree, settings: Settings): { gate: string | null; minutes: number; confirm: "ask" | "no" } {
+/**
+ * /status work: the gate the agent works alone under (its title and what it is given), none set null; a session's
+ * minutes; whether the terminal asks first; what a run may choose to work with (spec 181, feature run.choose).
+ */
+export function workOf(tree: Tree, settings: Settings, env: Env): { gate: string | null; minutes: number; confirm: "ask" | "no"; choices?: RunChoices } {
   const spec = settings.runGate();
+  let choices: RunChoices | undefined;
+  try {
+    choices = runChoices(tree, settings, env);
+  } catch {
+    // never a /status the less for it: the app offers no choice then
+    choices = undefined;
+  }
   // whether the terminal asks before the agent starts from the link work (run.confirm, the person's): the app says it (spec 126)
-  return { gate: spec ? gateLabel(settings.shared()?.value, spec) : null, minutes: settings.number("run.minutes", tree.config, DEFAULT_RUN_MINUTES), confirm: settings.runConfirm() };
+  return { gate: spec ? gateLabel(settings.shared()?.value, spec) : null, minutes: settings.number("run.minutes", tree.config, DEFAULT_RUN_MINUTES), confirm: settings.runConfirm(), ...(choices ? { choices } : {}) };
 }
 
 /** /status busy: how many sessions and runs work now. */
@@ -3395,23 +3463,29 @@ export interface QueueAsk {
   from: number;
   count: number;
   branch?: string;
-  research?: string;
+  /** Only the tasks of these lines (one, or several at once — feature queue.kinds: research=G1,G2). */
+  researches?: string[];
   state?: "next" | "parked";
-  /** Only the tasks of this kind (feature queue.kind, core/taskkind.ts). */
-  kind?: TaskKind;
+  /** Only the tasks of these kinds (feature queue.kind, core/taskkind.ts; several at once — feature queue.kinds). */
+  kinds?: TaskKind[];
+  /** Only the tasks the person put next (own=next, feature queue.ownNext): they stand first in the queue. */
+  own?: "next";
   /** With kind other: the kinds the app knows, kept out of other (feature census; else every kind past spec 065's is other). */
   known?: string[];
   /** What to find among them (feature queue.search): trimmed, 1…QUERY_MAX characters. */
   q?: string;
 }
 
+/** At most so many lines in GET /queue?research= (far more than a research has). */
+const QUEUE_LINES_MAX = 50;
+
 /** At most so many characters of what GET /queue?q= searches for. */
 export const QUERY_MAX = 100;
 
 /** The query of GET /queue read, or why it is none (400 queue.query). */
 export function queueAsk(q: URLSearchParams): QueueAsk | { bad: string } {
-  const shape = `?from=<0…>&count=<1…${QUEUE_PAGE_MAX}>&branch=B-P…&research=G…&state=next|parked&kind=${TASK_KINDS.join("|")}&known=<kind>[,<kind>…]&q=<1…${QUERY_MAX} characters> (each optional)`;
-  const known = new Set(["from", "count", "branch", "research", "state", "kind", "known", "q", "app", "poll"]);
+  const shape = `?from=<0…>&count=<1…${QUEUE_PAGE_MAX}>&branch=B-P…&research=G…[,G…]&state=next|parked&kind=<${TASK_KINDS.join("|")}>[,<kind>…]&known=<kind>[,<kind>…]&own=next&q=<1…${QUERY_MAX} characters> (each optional)`;
+  const known = new Set(["from", "count", "branch", "research", "state", "kind", "known", "own", "q", "app", "poll"]);
   for (const k of q.keys()) if (!known.has(k)) return { bad: `unknown ${k}: ${shape}` };
   const int = (k: string, dflt: number, min: number, max: number): number | undefined => {
     const v = q.get(k);
@@ -3430,29 +3504,46 @@ export function queueAsk(q: URLSearchParams): QueueAsk | { bad: string } {
     if (!key) return { bad: `branch=B-P…: ${shape}` };
     ask.branch = key;
   }
+  // one line or several (feature queue.kinds): any of them, each once
   const g = q.get("research");
   if (g !== null) {
-    const m = /^G(\d{1,9})$/iu.exec(g.trim());
-    if (!m) return { bad: `research=G…: ${shape}` };
-    ask.research = `G${m[1]!.padStart(4, "0")}`;
+    const ids: string[] = [];
+    for (const part of g.split(",")) {
+      const m = /^G(\d{1,9})$/iu.exec(part.trim());
+      if (!m) return { bad: `research=G…[,G…]: ${shape}` };
+      const id = `G${m[1]!.padStart(4, "0")}`;
+      if (!ids.includes(id)) ids.push(id);
+    }
+    if (ids.length > QUEUE_LINES_MAX) return { bad: `research=: at most ${QUEUE_LINES_MAX} lines: ${shape}` };
+    ask.researches = ids;
   }
   const st = q.get("state");
   if (st !== null) {
     if (st !== "next" && st !== "parked") return { bad: `state=next|parked: ${shape}` };
     ask.state = st;
   }
+  // one kind or several (feature queue.kinds): any of them, each once
   const kd = q.get("kind");
   if (kd !== null) {
-    const k = parseTaskKind(kd);
-    if (!k) return { bad: `kind=${TASK_KINDS.join("|")}: ${shape}` };
-    ask.kind = k;
+    const kinds: TaskKind[] = [];
+    for (const part of kd.split(",")) {
+      const k = parseTaskKind(part);
+      if (!k) return { bad: `kind=<${TASK_KINDS.join("|")}>[,<kind>…]: ${shape}` };
+      if (!kinds.includes(k)) kinds.push(k);
+    }
+    ask.kinds = kinds;
+  }
+  const own = q.get("own");
+  if (own !== null) {
+    if (own !== "next") return { bad: `own=next: ${shape}` };
+    ask.own = "next";
   }
   // the kinds the app knows (feature census): out of other; its shape checked always, its words only with kind=other
   const kn = q.get("known");
   if (kn !== null) {
     const words = parseKnownKinds(kn);
     if (!words) return { bad: `known=<kind>[,<kind>…] (at most 20, each a-z or .): ${shape}` };
-    if (ask.kind === "other") ask.known = words;
+    if (ask.kinds?.includes("other")) ask.known = words;
   }
   // what to find: never said back in a refusal (nor in the log — masked)
   const find = q.get("q");
@@ -3476,8 +3567,8 @@ export function queuePage(
   settings: Settings,
   ask: QueueAsk,
   h: string,
-): { items: QueueItem[]; total: number; from: number; next?: number; rev?: string; q?: string; match?: Record<string, "id" | "person">; elsewhere?: { id: string; state: Task["state"] } } {
-  if (actsAsArchive(tree)) return { items: [], total: 0, from: ask.from, ...(ask.q !== undefined ? { q: ask.q } : {}) };
+): { items: QueueItem[]; total: number; from: number; next?: number; rev?: string; counts: QueuePageCounts; q?: string; match?: Record<string, "id" | "person" | "pos">; elsewhere?: { id: string; state: Task["state"] } } {
+  if (actsAsArchive(tree)) return { items: [], total: 0, from: ask.from, counts: { kind: {}, research: {} }, ...(ask.q !== undefined ? { q: ask.q } : {}) };
   const all = scopes(tree);
   const place = placer(tree, all);
   const offLine = settings.offLine(tree.config);
@@ -3488,22 +3579,43 @@ export function queuePage(
   const entries: Entry[] = [];
   for (const [i, r] of ranked.entries()) entries.push({ t: r.task, r, pos: i + 1, where: whereInQueue(place, offLine, file, r.task, r) });
   if (ask.state !== "next") for (const t of order.parked) entries.push({ t, where: whereInQueue(place, offLine, file, t) });
-  const left = entries.filter((e) => (!ask.branch || e.where.branch === ask.branch) && (!ask.research || e.where.research === ask.research) && (!ask.kind || kindMatches(taskKind(e.t), ask.kind, ask.known)));
-  // what the person searches for: among what the filters leave, in the order of the queue, then paged
-  const found = ask.q === undefined ? undefined : searchQueue(tree, order, left, ask.q);
-  const rows = found ? found.rows : left;
+  // what the person searches for: among the tasks of the branch and the state, in the order of the queue — the lines,
+  // the kinds and the person's next after it (each count below at every filter but its own), then paged
+  const based = entries.filter((e) => !ask.branch || e.where.branch === ask.branch);
+  const found = ask.q === undefined ? undefined : searchQueue(tree, order, based, ask.q);
+  const base = found ? found.rows : based;
+  const inLines = (e: Entry) => !ask.researches?.length || (!!e.where.research && ask.researches.includes(e.where.research));
+  const ofKinds = (e: Entry) => !ask.kinds?.length || ask.kinds.some((k) => kindMatches(taskKind(e.t), k, ask.known));
+  const mine = (e: Entry) => !ask.own || e.r?.own === "next";
+  const rows = base.filter((e) => inLines(e) && ofKinds(e) && mine(e));
+  // how many of each kind the other filters leave (and of each line), for the app's chips (feature queue.kinds): a kind
+  // chosen leaves the counts of the others as they are
+  const research: Record<string, number> = {};
+  for (const e of base) if (e.where.research && ofKinds(e) && mine(e)) research[e.where.research] = (research[e.where.research] ?? 0) + 1;
+  const counts: QueuePageCounts = { kind: kindCounts(base.filter((e) => inLines(e) && mine(e)).map((e) => e.t)), research };
   const page = rows.slice(ask.from, ask.from + ask.count);
   const holds = page.length ? queueHolds(tree, settings) : undefined;
   const items = page.map((e) => queueItem(tree, place, offLine, file, e.r ? "next" : "parked", e.t, e.r, e.pos, holds));
   const end = ask.from + page.length;
-  const answer = { items, total: rows.length, from: ask.from, ...(end < rows.length ? { next: end } : {}), rev: order.rev };
+  const answer = { items, total: rows.length, from: ask.from, ...(end < rows.length ? { next: end } : {}), rev: order.rev, counts };
   if (!found) return answer;
   const match = Object.fromEntries(page.flatMap((e) => (found.match.has(e.t.id) ? [[e.t.id, found.match.get(e.t.id)!]] : [])));
   return { ...answer, q: ask.q, ...(Object.keys(match).length ? { match } : {}), ...(found.elsewhere ? { elsewhere: found.elsewhere } : {}) };
 }
 
+/**
+ * How many tasks of the queue GET /queue's other filters leave, by kind and by line (feature queue.kinds): kind at the
+ * branch, the state, the lines, own and q asked — never the kinds asked; research at all of them but the lines.
+ */
+export interface QueuePageCounts {
+  kind: Partial<Record<TaskKind, number>>;
+  research: Record<string, number>;
+}
+
 /** A task number as the person types it (T0123, t123, 123): the whole query, nothing else. */
 const TASK_NUMBER = /^[Tt]?0*(\d{1,9})$/u;
+/** A place in the queue as the app shows it at a task (#12): the whole query. */
+const QUEUE_POSITION = /^#\s*0*(\d{1,9})$/u;
 /** A person's number (P12, p0012): the whole query. */
 const PERSON_NUMBER = /^[Pp]0*(\d{1,9})$/u;
 
@@ -3583,10 +3695,13 @@ function haysOf(tree: Tree, key: string): (t: Task) => TaskHay {
  * the task's text, its people's names, its record sets, archives and places, its ID and its people's), in the order of
  * the queue — nothing ranked by the match. A task number (T0123, t123, 123): that task first (match "id"), then those
  * whose text holds the number; one out of the queue (done, dropped, waiting…) is said apart (elsewhere), one that is
- * not, nothing. A person's number (P12): the tasks about that person (match "person"), never by their text.
+ * not, nothing. A person's number (P12): the tasks about that person (match "person"), never by their text. A place
+ * in the queue (feature queue.searchPos): a bare number (12) or #12 — the task at that place of the whole queue (pos, as
+ * the app shows it at the task; when the other filters leave it) first of all (match "pos"), then as before: 12 the
+ * task T0012 and the texts holding 12, #12 the texts holding it.
  */
-function searchQueue<E extends { t: Task }>(tree: Tree, order: { ranked: Ranked[]; parked: Task[]; key: string }, left: E[], q: string): { rows: E[]; match: Map<string, "id" | "person">; elsewhere?: { id: string; state: Task["state"] } } {
-  const match = new Map<string, "id" | "person">();
+function searchQueue<E extends { t: Task; pos?: number }>(tree: Tree, order: { ranked: Ranked[]; parked: Task[]; key: string }, left: E[], q: string): { rows: E[]; match: Map<string, "id" | "person" | "pos">; elsewhere?: { id: string; state: Task["state"] } } {
+  const match = new Map<string, "id" | "person" | "pos">();
   const hay = haysOf(tree, order.key);
   const person = PERSON_NUMBER.exec(q);
   if (person) {
@@ -3597,13 +3712,18 @@ function searchQueue<E extends { t: Task }>(tree: Tree, order: { ranked: Ranked[
   }
   const words = searchFold(q).split(" ").filter(Boolean);
   const holds = (field: string) => words.length > 0 && words.every((w) => field.includes(w));
-  const task = TASK_NUMBER.exec(q);
-  if (!task) return { rows: left.filter((e) => holds(`${hay(e.t).text}\u0001${hay(e.t).ids}`)), match };
+  // a place in the queue: #12, or a bare 12 (the number the app shows at a task) — that task first
+  const place = QUEUE_POSITION.exec(q) ?? (/^\d+$/u.test(q) ? TASK_NUMBER.exec(q) : null);
+  const atPlace = place ? left.find((e) => e.pos === Number(place[1])) : undefined;
+  if (atPlace) match.set(atPlace.t.id, "pos");
+  const first = atPlace ? [atPlace] : [];
+  const task = q.startsWith("#") ? null : TASK_NUMBER.exec(q);
+  if (!task) return { rows: [...first, ...left.filter((e) => e !== atPlace && holds(`${hay(e.t).text}\u0001${hay(e.t).ids}`))], match };
   const id = `T${String(Number(task[1])).padStart(4, "0")}`;
   const exact = left.find((e) => e.t.id === id);
-  if (exact) match.set(id, "id");
+  if (exact && exact !== atPlace) match.set(id, "id");
   // the number in the text of others (an ID of one task is no text of another: T1234 is not found for 123)
-  const rows = [...(exact ? [exact] : []), ...left.filter((e) => e.t.id !== id && holds(hay(e.t).text))];
+  const rows = [...first, ...(exact && exact !== atPlace ? [exact] : []), ...left.filter((e) => e !== atPlace && e.t.id !== id && holds(hay(e.t).text))];
   const inQueue = order.ranked.some((r) => r.task.id === id) || order.parked.some((t) => t.id === id);
   const t = inQueue ? undefined : tree.get<Task>(id);
   const elsewhere = t?.type === "task" && !t.retracted ? { id, state: effectiveState(t, now().slice(0, 10)) } : undefined;
@@ -3931,7 +4051,7 @@ export function status(root: string, env: Env, version?: string, seen?: Readings
     ...(archive ? {} : { busy: busyOf(tree) }),
     // before the agent works on the queue alone (the link work): the person's gate (run.gate, as the settings name it;
     // none: the loop is not started, n tasks are) and a session's time — none in an archive or a research waiting for its agent
-    ...(archive || demo ? {} : { work: workOf(tree, settings) }),
+    ...(archive || demo ? {} : { work: workOf(tree, settings, env) }),
     // what waits for the person, ordered and grouped by the place where it is dealt with (core/waiting.ts): the tasks,
     // a new version of an approved story (for an app that shows it: the _DRAFT gate), an archive's images that wait for
     // the person's decision and the connectors taken over (none in an archive) — the person decides in the terminal a
@@ -4334,6 +4454,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     env.STROM_LIVE_GED_FOR !== undefined ? { version: env.STROM_LIVE_GED_FOR || undefined, ...(env.STROM_LIVE_GED_IMAGES === "ref" ? { images: "ref" as const } : {}), ...(env.STROM_LIVE_GED_MEDIA === "app" ? { media: true } : {}) } : undefined;
   // a change told once the tree that goes with it is made (sayChange: set once the bridge listens)
   let sayChange: ((from: string, to: string) => void) | undefined;
+  // …and a tree for the app being made, and made (the event ged, feature ged.building)
+  let sayGed: ((what: object) => void) | undefined;
   // the files kept on disk written one after another
   let storing: Promise<void> = Promise.resolve();
   /** The excerpts the tree's file of that head leaves out, though the research has them (the same for every app): /excerpts. */
@@ -4450,7 +4572,11 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     inline: (version, key) => statusMade(root, env, version, reads.seen, key, Date.now(), watchedHere),
     logHere: (h, p) => JSON.stringify(p ? histories.period(Tree.open(root, env), h, p) : { entries: histories.log(Tree.open(root, env), h) }),
     note: (text) => noteLive(root, text),
+    // what was made last, for the bridge started after this one: its first /status answered at once (K071)
+    // with the last 24 hours worked out last: the first /status after a start says them too (K071)
+    kept: { file: path.join(root, ".strom", "live-status.json"), stamp: `${VERSION}\n${root}`, more: { give: () => ({ recent: recentKept(root) ?? null }), take: (m) => recentTakeOver(root, (m as { recent?: unknown } | null)?.recent) } },
   });
+  onRecentWorkedOut(root, () => keeper.keepAgain());
   // GET /find on a thread of its own, its index kept while the app searches (core/livefind.ts)
   const finder = new Finder({ root, env, note: (text) => noteLive(root, text) });
   // What /status says that moves by itself and no file of the research tells (K063: never made again for it): set anew
@@ -4616,7 +4742,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
   };
   // the variant each file made is of (its ETag is told by its head and variant)
   const madeFor = new WeakMap<GedMade, string>();
-  /** The ETag of a file made: none for one with images left for later (made again with them next time). */
+  /** The ETag of a file made: none for one with images left for later (the app never keeps it as whole: made again when the tree changes). */
   const gedTagOf = (made: GedMade): string | undefined => {
     const variant = madeFor.get(made);
     return variant === undefined || made.left.sources.some((x) => x.omitted.why === "later") ? undefined : gedTag(made.head, variant);
@@ -4654,12 +4780,39 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
   };
   // the file being made now and what for (one at a time: the requests for the same wait for it together)
   let making: { key: string; done: Promise<GedMade> } | undefined;
+  // what is being made for the app and the last one made (GET /ged.state, the event ged; feature ged.building, K071):
+  // the asks of /tree.ged not answered yet, the making now
+  let gedAsks = 0;
+  let gedAskedAt: number | undefined;
+  let gedNow: { since: number; head: string; images: GedImages; media: boolean } | undefined;
+  let gedLast: { head: string; images: GedImages; ms: number; at: string } | undefined;
+  /** What GET /ged.state answers: a tree for the app being made (or an ask waiting for the commits to stop), the last one made. */
+  const gedState = () => {
+    const last = gedLast ? { last: gedLast } : {};
+    if (gedNow) return { building: true, phase: "making", since: new Date(gedNow.since).toISOString(), ms: Date.now() - gedNow.since, head: gedNow.head, images: gedNow.images, ...(gedNow.media ? { media: true } : {}), ...last };
+    if (gedAsks > 0 && gedAskedAt !== undefined) return { building: true, phase: "waiting", since: new Date(gedAskedAt).toISOString(), ms: Date.now() - gedAskedAt, ...last };
+    return { building: false, ...last };
+  };
+  /** An ask of /tree.ged counted until it is answered (or its connection closes). */
+  const gedAsked = (res: http.ServerResponse) => {
+    if (gedAsks++ === 0) gedAskedAt = Date.now();
+    let done = false;
+    const end = () => {
+      if (done) return;
+      done = true;
+      if (--gedAsks === 0) gedAskedAt = undefined;
+    };
+    res.once("close", end);
+    res.once("finish", end);
+  };
   /**
    * The tree for the app made for its head and variant, when it is not made yet: kept on disk from before (a bridge
    * started again, a research that did not change), else made on a thread of its own (core/liveged.ts), the bridge
-   * answering everything else meanwhile, and kept on disk — but a file with images left for later (the time to make
-   * them ran out), made again next time.
+   * answering everything else meanwhile, and kept on disk — a file with images left for later (the time to make them
+   * ran out) too, given without an ETag until the tree changes.
    */
+  // the time new images are made for (STROM_LIVE_IMAGES_MS: tests, a file with its images left for later)
+  const imagesMs = Number(env.STROM_LIVE_IMAGES_MS ?? LIVE_IMAGES_MS);
   const makeGed = async (version: string | undefined, images: GedImages = "data", media = false): Promise<GedMade> => {
     for (;;) {
       const h = headHere();
@@ -4683,10 +4836,27 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
             madeFor.set(stored, variant);
             return stored;
           }
-          const made = await gedOnThread({ root, env, head: h, version, links: offered, budgetMs: LIVE_IMAGES_MS, ...(images === "ref" ? { images } : {}), ...(media ? { media } : {}) });
+          const asked = performance.now();
+          gedNow = { since: Date.now(), head: h, images, media };
+          sayGed?.({ building: true, phase: "making", since: new Date(gedNow.since).toISOString(), head: h, images, ...(media ? { media: true } : {}) });
+          let made: GedMade;
+          try {
+            made = await gedOnThread({ root, env, head: h, version, links: offered, budgetMs: imagesMs, ...(images === "ref" ? { images } : {}), ...(media ? { media } : {}) });
+          } catch (e) {
+            gedNow = undefined;
+            sayGed?.({ building: false, head: h, images, failed: true });
+            throw e;
+          }
+          gedNow = undefined;
+          gedLast = { head: made.head, images, ms: Math.round(performance.now() - asked), at: new Date().toISOString() };
+          sayGed?.({ building: false, ...gedLast });
           madeFor.set(made, variant);
-          if (made.head === h && !made.left.sources.some((x) => x.omitted.why === "later"))
-            storing = storing.then(() => storeGed(root, variant, made)).catch((e) => noteLive(root, `the tree's file not kept on disk: ${errorText(e)}`));
+          // how long it took, said in the log (K071: minutes on a large research, nothing said of it)
+          if (made.made) noteLive(root, `the tree's file for app ${version ?? "?"} (images ${images}${media ? ", the app's files" : ""}) made in ${secs(performance.now() - asked)} (built ${secs(made.made.ms)}${made.made.imagesMs !== undefined ? `, its images ${secs(made.made.imagesMs)}` : ""}): ${made.made.records} records, ${made.made.images} images${made.made.later ? `, ${made.made.later} sources' images left for later` : ""}, ${(made.bytes.length / 1048576).toFixed(1)} MB`);
+          // kept on disk with its images left for later too (K071: a large research made again at each start of the
+          // bridge, half a minute, for the same head): given again without an ETag, its images made the next time the
+          // tree changes or as the app asks for them (/excerpt) — never all of them meanwhile, unasked
+          if (made.head === h) storing = storing.then(() => storeGed(root, variant, made)).catch((e) => noteLive(root, `the tree's file not kept on disk: ${errorText(e)}`));
           return made;
         };
         const now = { key, done: job() };
@@ -5163,6 +5333,11 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       writeFor(req, res, origin, runConfirmWrite(req));
       return;
     }
+    // the default agent, its model and effort (spec 181): only the app on this computer
+    if (req.method === "POST" && t === token && what === "settings" && sub === "agent" && !act) {
+      writeFor(req, res, origin, agentSettingsWrite(req));
+      return;
+    }
     // census records as a source (spec 106)
     if (req.method === "POST" && t === token && what === "houses" && (sub === "confirm" || sub === "material" || sub === "request" || sub === "story") && !act) {
       writeFor(req, res, origin, sub === "confirm" ? houseConfirmWrite() : sub === "material" ? houseMaterialWrite() : sub === "story" ? houseStoryWrite() : houseRequestWrite());
@@ -5202,8 +5377,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       writeFor(req, res, origin, sub ? offlineBranchWrite(decoded(sub)) : offlineTreeWrite());
       return;
     }
-    if (req.method === "POST" && t === token && what === "queue" && sub && !act) {
-      writeFor(req, res, origin, queueWrite(decoded(sub)));
+    if (req.method === "POST" && t === token && what === "queue" && !act) {
+      writeFor(req, res, origin, sub ? queueWrite(decoded(sub)) : queueBulkWrite());
       return;
     }
     if (req.method === "POST" && t === token && what === "group" && sub && !act) {
@@ -5794,10 +5969,15 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         gedFollow = { version, images, ...(media ? { media } : {}) };
         // the app has the tree of the head now (its ETag, feature ged.etag): 304 at once, nothing made
         if (gedUnchanged(req, res, version, images, media)) return;
+        // waiting for its answer (GET /ged.state, feature ged.building)
+        gedAsked(res);
         // the last one made at once, the new one told by an event (feature ged.stale)
         if (new URLSearchParams((req.url ?? "").split("?")[1] ?? "").get("stale") === "1") giveStale(req, res, version, images, media).catch((e) => failed(req, res, e));
         // made when the commits stop coming (an agent's commands one after another): once for them all
         else afterQuiet(() => giveGed(req, res, version, images, media).catch((e) => failed(req, res, e)));
+      } else if (what === "ged.state" && !sub) {
+        // a tree for the app being made (feature ged.building): at once, nothing made or waited for
+        res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(JSON.stringify(gedState()));
       } else if (what === "image" && sub && !act) {
         giveImage(req, res, decoded(sub).toLowerCase()).catch((e) => failed(req, res, e));
       } else if (what === "events") {
@@ -9056,6 +9236,61 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     };
   };
 
+  /**
+   * The default agent, its model and its effort (POST /settings/agent {agent, model?, effort?, for: "all" | "tree"}; spec
+   * 181, feature settings.agent): what the terminal's settings do — strom agents use <agent> with --clear-tree (every
+   * tree on this computer: the tree's own values of it taken away, else the change would not show here) or --for-tree,
+   * and --model / --effort when asked ("": the agent's own). Checked against /status work.choices: an agent, model or
+   * effort not offered 400 settings.agent.with {field}; an agent not here, its desktop app alone or signed out 409
+   * settings.agent.ready {why} (its plan's limit passes: it is gone by the next run). Only the Strom app on this computer
+   * (a higher effort is the person's alone): 403 settings.agent.device {reason: device | browser}. The runs at work go
+   * on as they are. {work: {choices}, head, parent}.
+   */
+  const agentSettingsWrite = (req: http.IncomingMessage): AppWrite => {
+    let before = "";
+    let said = "";
+    const FIELDS = new Set(["agent", "model", "effort", "for"]);
+    return {
+      what: "the default agent",
+      codes: { badBody: "settings.agent.body", busy: "research.busy", failed: "settings.agent.failed" },
+      busyStatus: 503,
+      ask(tree, body) {
+        const bad = () => ({ code: 400, body: refusal(`the body: {"agent": id, "model"?: id, "effort"?: level, "for": "all" | "tree"}`, "settings.agent.body") });
+        if (Object.keys(body).some((k) => !FIELDS.has(k)) || typeof body.agent !== "string" || (body.for !== "all" && body.for !== "tree")) return bad();
+        if (body.model !== undefined && (typeof body.model !== "string" || !MODEL_ID.test(body.model))) return bad();
+        if (body.effort !== undefined && (typeof body.effort !== "string" || !EFFORT_ID.test(body.effort))) return bad();
+        if (actsAsArchive(tree)) return { code: 409, body: { ...refusal("nobody researches here: no agent to choose", "settings.agent.archive"), reasonCode: stateOf(tree) } };
+        const reason = lowersFrom(req);
+        const agent = body.agent;
+        const model = body.model as string | undefined;
+        const effort = body.effort as string | undefined;
+        const command = `strom agents use ${agent}${body.for === "tree" ? " --for-tree" : ""}${model !== undefined ? ` --model "${model}"` : ""}${effort !== undefined ? ` --effort "${effort}"` : ""}`;
+        if (reason) return { code: 403, body: { ...refusal(`the default agent only by the person, in the terminal or the Strom app on this computer: ${command}`, "settings.agent.device", { reason }), command, reason } };
+        const settings = new Settings(env, {});
+        const choices = runChoices(tree, settings, env);
+        // the agent chosen with its model and effort as it has them now (K1.3), or as asked
+        const checked = checkRunChoice(choices, { agent, model: model ?? choices.agents.find((a) => a.id === agent)?.default.model, effort: effort ?? choices.agents.find((a) => a.id === agent)?.default.effort }, (why) => why !== "limit");
+        if ("refused" in checked) {
+          const r = checked.refused;
+          if (r.held) return { code: 409, body: { ...refusal(r.why, "settings.agent.ready", { agent, why: r.held.why, ...(r.held.resets ? { resets: r.held.resets } : {}) }), why: r.held.why, ...(r.held.resets ? { resets: r.held.resets } : {}) } };
+          return { code: 400, body: { ...refusal(r.why, "settings.agent.with", { field: r.field }), field: r.field } };
+        }
+        before = headHere();
+        said = [checked.with.agent, model !== undefined ? model || "-" : undefined, effort !== undefined ? effort || "-" : undefined].filter((x) => x !== undefined).join(" · ");
+        return { args: ["agents", "use", agent, body.for === "tree" ? "--for-tree" : "--clear-tree", ...(model !== undefined ? [`--model=${model}`] : []), ...(effort !== undefined ? [`--effort=${effort}`] : [])] };
+      },
+      done(tree, _data, h) {
+        const now = Tree.open(tree.root, env);
+        noteLive(root, `the default agent set in the Strom app: ${said}`);
+        return { work: { choices: runChoices(now, new Settings(env, {}), env) }, head: h, parent: before };
+      },
+      refused(tree, code, why) {
+        if (code === "archive" || code === "agent.missing") return { code: 409, body: { ...refusal(why, "settings.agent.archive"), reasonCode: stateOf(tree) } };
+        return undefined;
+      },
+    };
+  };
+
   const liveWrite = (): AppWrite => ({
     what: "the bridge's idle time",
     codes: { badBody: "live.body", busy: "research.busy", failed: "live.failed" },
@@ -9167,6 +9402,75 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
           return { task: state && state !== "dropped" ? (queueTask(tree, new Settings(env, {}), id) ?? null) : null, state, head: h, parent: before };
         }
         return { task: queueTask(tree, new Settings(env, {}), id) ?? null, was, head: h, parent: before };
+      },
+      refused: (_tree, code, why, data) => offlineRefused(code, why, data),
+    };
+  };
+
+  /**
+   * Many tasks of the queue at once (POST /queue {"do": "next"|"last"|"default"|"park"|"drop"|"wake", "tasks": ["T…",
+   * …], "reason"?, "until"?} | {"do": "restore", "was": [{"task": "T…", "own"?: "next"|"last", "at"?: "<ISO>"}, …]};
+   * spec 180 K1, feature queue.bulk): strom task bulk — what POST /queue/<T…> does for one, for each, as one change (one
+   * commit, one line of the history); next in the order of tasks[], the first first, before the tasks put next before.
+   * {done: [{task, state, was}], skipped: [{task, code, state?, hosts?}], head, parent} — was: the turn before ({} or
+   * {own, at}, what restore takes back) or, for park/drop/wake, {state, until?, reason?, by?} (put aside until, why,
+   * given up by the person: restore takes it back exactly, as was[] item {task, ...was}); a task it does not take is skipped with the
+   * code POST /queue/<T…> gives for one (queue.none, queue.doing, queue.state, queue.permission), the rest written.
+   * 400 queue.body (more than BULK_TASKS_MAX, none, a body not known), 503 research.busy.
+   */
+  const queueBulkWrite = (): AppWrite => {
+    let before = "";
+    const shape = `the body: {"do": "next"|"last"|"default"|"park"|"drop"|"wake", "tasks": ["T…", …] (at most ${BULK_TASKS_MAX}), "reason"?: "…" (park, drop, wake), "until"?: "YYYY-MM-DD" (park)} | {"do": "restore", "was": [{"task": "T…", "own"?: "next"|"last", "at"?: "<ISO time>"} | {"task": "T…", "state": "open"|"parked"|"dropped", "until"?: "YYYY-MM-DD", "reason"?: "…", "by"?: "person"}, …]}`;
+    const bad = (why?: string) => ({ code: 400, body: refusal(why ? `${why} — ${shape}` : shape, "queue.body") });
+    return {
+      what: "tasks of the queue changed at once",
+      codes: { badBody: "queue.body", busy: "research.busy", failed: "queue.failed" },
+      busyStatus: 503,
+      max: 128 * 1024,
+      ask(tree, body) {
+        const how = body.do;
+        if (typeof how !== "string" || !(BULK_DO as readonly string[]).includes(how)) return bad();
+        const state = how === "park" || how === "drop" || how === "wake";
+        const keys = how === "restore" ? ["do", "was"] : how === "park" ? ["do", "tasks", "reason", "until"] : state ? ["do", "tasks", "reason"] : ["do", "tasks"];
+        if (Object.keys(body).some((k) => !keys.includes(k))) return bad();
+        const reason = body.reason;
+        const until = body.until;
+        if ((reason !== undefined && (typeof reason !== "string" || [...reason].length > QUEUE_REASON_MAX)) || (until !== undefined && (typeof until !== "string" || !/^\d{4}-\d{2}-\d{2}$/u.test(until)))) return bad();
+        let words: string[];
+        if (how === "restore") {
+          const was = body.was;
+          if (!Array.isArray(was) || !was.length || was.length > BULK_TASKS_MAX) return bad();
+          words = [];
+          for (const w of was) {
+            if (!w || typeof w !== "object" || Array.isArray(w) || Object.keys(w).some((k) => !["task", "own", "at", "state", "until", "reason", "by"].includes(k))) return bad();
+            const x = w as Record<string, unknown>;
+            if (typeof x.task !== "string" || !/^[Tt]\d{1,9}$/u.test(x.task)) return bad();
+            // a state as a change of state's was gave it (N1 of 180's check: a task put aside back put aside, its date
+            // and reason with it): checked and written by strom task bulk restore, one JSON line each
+            if (x.state !== undefined || x.until !== undefined || x.reason !== undefined || x.by !== undefined) words.push(JSON.stringify(x));
+            else if (x.own === undefined && x.at === undefined) words.push(x.task);
+            else {
+              const r = restoredTurn(x.own, x.at);
+              if ("bad" in r) return bad(`${x.task.slice(0, 12)}: ${r.bad}`);
+              words.push(`${x.task}=${r.do}@${r.at}`);
+            }
+          }
+        } else {
+          const tasks = body.tasks;
+          if (!Array.isArray(tasks) || !tasks.length || tasks.length > BULK_TASKS_MAX || tasks.some((x) => typeof x !== "string" || !/^[Tt]\d{1,9}$/u.test(x))) return bad();
+          words = tasks as string[];
+        }
+        const items = bulkItems(how as BulkDo, words);
+        if ("bad" in items) return bad(items.bad);
+        if (actsAsArchive(tree)) return directionsArchive(tree);
+        before = headHere();
+        this.stdin = items.map((i) => (i.back ? JSON.stringify({ task: i.id, ...i.back, ...(i.turn ? { own: i.turn.do, at: i.turn.at } : {}) }) : i.turn ? `${i.id}=${i.turn.do}@${i.turn.at}` : i.id)).join("\n");
+        // a change of state without the app's reason: said in the research's language, as for one task
+        const why = !state ? "" : typeof reason === "string" && reason.trim() ? reason.trim().normalize("NFC") : phrase(tree.lang, `queue.${how}.app` as PhraseKey);
+        return { args: ["task", "bulk", how, "--tasks-from", "-", ...(state ? ["--reason", why] : []), ...(how === "park" && typeof until === "string" ? ["--until", until] : [])] };
+      },
+      done(_tree, data, h) {
+        return { done: Array.isArray(data.done) ? data.done : [], skipped: Array.isArray(data.skipped) ? data.skipped : [], head: h, parent: before };
       },
       refused: (_tree, code, why, data) => offlineRefused(code, why, data),
     };
@@ -10516,6 +10820,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       const send = (event: string, data: unknown) => {
         for (const s of streams) s.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
       };
+      sayGed = (what) => safe("the event ged", () => send("ged", what));
       // a tree given older than the research (?stale=1) and the one of its head made since: the change from the older
       sayChange = (from, to) =>
         safe("a change", () => {
@@ -10667,6 +10972,9 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       };
       // the folders of the shared inbox tasks wait on (core/inboxwatch.ts): images the person saves there taken as they
       // come — a strom of the bridge's, as the person — and a task they complete back in the queue
+      // the inbox's folders looked at once while they are as they were (K071: a whole book saved there, its files
+      // stated five times at each look, held a core on Windows)
+      keepScans(env);
       const inbox = watchInbox({
         root,
         env,
@@ -10786,7 +11094,9 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         const wt = widget?.takeTimes?.() ?? { count: 0 };
         const ms = (t: { count: number; lastMs?: number; maxMs?: number }) => (t.count ? ` (last ${t.lastMs} ms, longest ${t.maxMs} ms)` : "");
         const threads = threadsStarted - costThreads;
-        noteLive(root, `cost of ${Math.round((at - costAt) / 60_000)} min: CPU ${share.toFixed(2)} % (user ${Math.round(cpu.user / 1000)} ms, system ${Math.round(cpu.system / 1000)} ms); /status made ${st.count}×${ms(st)}; widget made ${wt.count}×${ms(wt)}; git asked of the commit ${headWatch.gits - costGits}×; ${counted(threads, "thread")} started`);
+        // …and the inbox's folders looked at (K071: on Windows a whole core went there, the line said nothing of it)
+        const ib = inbox.takeTimes();
+        noteLive(root, `cost of ${Math.round((at - costAt) / 60_000)} min: CPU ${share.toFixed(2)} % (user ${Math.round(cpu.user / 1000)} ms, system ${Math.round(cpu.system / 1000)} ms); /status made ${st.count}×${ms(st)}; widget made ${wt.count}×${ms(wt)}; git asked of the commit ${headWatch.gits - costGits}×; ${counted(threads, "thread")} started; inbox looked at ${ib.count}× (${ib.totalMs} ms${ib.count ? `, longest ${ib.maxMs} ms` : ""}; ${ib.scanned} folder scans, ${ib.kept} kept)`);
         costAt = at;
         costCpu = process.cpuUsage();
         costGits = headWatch.gits;

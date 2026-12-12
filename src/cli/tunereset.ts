@@ -9,7 +9,7 @@ import type { Context } from "./context.ts";
 import { lines, numberIn, table, truncate } from "./format.ts";
 import { ui, type UIKey } from "./ui.ts";
 import { loadRollup, TUNING } from "../core/readstats.ts";
-import { applyReset, researchHeld, resetItems, RESET_PARTS, type ResetItem, type ResetPart } from "../core/tunereset.ts";
+import { applyReset, researchHeld, resetItems, RESET_PARTS, type ResetItem, type ResetPart, type Worsening } from "../core/tunereset.ts";
 import { calibrationLabel, defaultViewSizes } from "../core/viewsizes.ts";
 import { splitKey } from "../core/tune.ts";
 import { readJsonIfExists } from "../core/json.ts";
@@ -193,4 +193,46 @@ export async function resetReading(ctx: Context, tree: Tree, r: ResetRequest): P
     text: lines(where === "window" ? listing : undefined, t("ui.tune.reset.done", { n: items.length, days: TUNING.heldDays }), tasksLine, othersLine),
     data: { ...data, reset: true, at: entry?.at },
   };
+}
+
+/** Where each set only dearer since strom's change is said, with its way back. */
+export const DEARER_DETAILS = "strom media calibrate --report";
+
+/** The figures of a worsening as the person's language writes them. */
+function worseValues(w: Worsening, lang: string): Record<string, string | number> {
+  const t = (key: UIKey, values: Record<string, string | number> = {}) => ui(lang, key, values);
+  const nf = (n: number, digits: number) => new Intl.NumberFormat(lang, { maximumFractionDigits: digits }).format(n);
+  const shown = (v: number) => (w.metric !== "M1" ? `${nf(Math.round(v * 100), 0)} %` : w.unit === "usd" ? `$${v < 1 ? v.toFixed(3) : v.toFixed(2)}` : nf(v, 0));
+  return {
+    scope: w.scope === "key" ? t("ui.tune.reset.scope.key") : w.scope.replace(/^book:/u, ""),
+    at: w.at.slice(0, 10),
+    what: ui(lang, `ui.tune.what.${w.what}` as UIKey) || w.what,
+    metric: t(`ui.tune.m.${w.metric}` as UIKey),
+    before: shown(w.before),
+    after: shown(w.after),
+    nb: w.nb,
+    na: w.na,
+    command: w.command,
+  };
+}
+
+/** A worsening as doctor says it, in the person's language. */
+export function worseText(w: Worsening, lang: string): string {
+  return ui(lang, w.kind === "accuracy" ? "ui.doc.tuneworse.a" : "ui.doc.tuneworse.b", worseValues(w, lang));
+}
+
+/** The sets only dearer since strom's changes, as doctor says them: one line — one set as it is, more with how many and by how much. */
+export function dearerText(ws: Worsening[], lang: string): string {
+  if (ws.length === 1) return worseText(ws[0]!, lang);
+  const ratios = ws.map((w) => (w.before > 0 ? w.after / w.before : 0)).filter((r) => r > 0);
+  const nf = (n: number) => new Intl.NumberFormat(lang, { maximumFractionDigits: 1 }).format(n);
+  const lo = Math.min(...ratios);
+  const hi = Math.max(...ratios);
+  const range = !ratios.length ? "–" : nf(lo) === nf(hi) ? nf(lo) : `${nf(lo)}–${nf(hi)}`;
+  return ui(lang, "ui.doc.tuneworse.many", { n: ws.length, range });
+}
+
+/** Each set only dearer since strom's change, for strom media calibrate --report: the figures and the way back. */
+export function dearerLines(ws: Worsening[], lang: string): string[] {
+  return ws.map((w) => ui(lang, "ui.tune.dearer.set", worseValues(w, lang)));
 }

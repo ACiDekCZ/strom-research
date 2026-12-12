@@ -142,11 +142,12 @@ test("a regular strom: Grok trusts the tree in the tree's folder; its readers, w
   assert.deepEqual([withAddons.claudeSkills, withAddons.claudeMcps, withAddons.memory], [null, null, null], "agent.addons on: as in a conversation");
   const codexReaders = calls(w, "codex").filter((c) => c.args[0] === "exec");
   assert.equal(codexReaders.length, 2);
-  assert.ok(codexReaders.every((c) => !c.args.some((a) => a.startsWith("projects="))), "a regular Codex as always");
-  // what the agents recorded: the tree once (Grok), the readers' one folder (Codex) — never a folder per reader
+  // its readers' folder said untrusted (1212, N3): no project config of it read, none recorded
+  assert.ok(codexReaders.every((c) => c.args.some((a) => a.startsWith("projects={") && a.includes('trust_level="untrusted"'))), "a Codex reader's folder untrusted");
+  // what the agents recorded: the tree once (Grok), no reader's folder (Codex: untrusted) — never a folder per reader
   const recorded = (file: string) => new Set([...fs.readFileSync(path.join(w.env.HOME!, file), "utf8").matchAll(/^\[\w+\.("[^"]*")\]$/gm)].map((m) => JSON.parse(m[1]!) as string));
   assert.deepEqual([...recorded(path.join(".grok", "trusted_folders.toml"))], [fs.realpathSync(root)]);
-  assert.equal(recorded(path.join(".codex", "config.toml")).size, 1);
+  assert.ok(!fs.existsSync(path.join(w.env.HOME!, ".codex", "config.toml")) || recorded(path.join(".codex", "config.toml")).size === 0, "no folder of a reader recorded as trusted");
   const desks = new Set([...readers, ...codexReaders].map((c) => c.cwd));
   assert.equal(desks.size, 1, `one folder for every reader: ${[...desks].join(", ")}`);
   const desk = [...desks][0]!;

@@ -65,6 +65,11 @@ creates, `@name` uses it later; a found search comes after the source it found
   written of them, a column's mark too (`RELI --value "katolické"`) — for the
   grandparents too ("daughter of Jan Novák, cottager in Týnec No. 7"), cited
   `--information secondary`. The next search identifies them by exactly these.
+- A form's column of occupations says nothing of a child: "at home" ("v
+  domácnosti", "im Haushalt"), "child", "none", "pupil" of someone under about
+  15 at the record's date stays in the transcript, never an `OCCU` (strom
+  refuses it when the birth is known) — the occupation is the one a later
+  record gives. An adult's "at home" is written as given.
 - Everyone the entry names in a role goes in `--with`: godparent, witness,
   midwife, officiant, informant, other — the name alone, what the entry says of
   them in closing parentheses: `--with "godparent:Jan Lhoták (sedlák, Lhota

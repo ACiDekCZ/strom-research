@@ -155,7 +155,7 @@ test("a slow hook is noted with its time (Node's start included) and strom error
   assert.deepEqual(noted[0]!.args, ["--hook"], "the command's words alone");
   assert.doesNotMatch(fs.readFileSync(commandLogFile(env), "utf8"), /Lhot|echo/, "nothing of the agent's command or the research");
 
-  const r = await w.ok(["error", "--yes", "--json"], { env: { CLAUDECODE: "1", CLAUDE_CODE_SESSION_ID: "s-k059" } });
+  const r = await w.ok(["error", "--yes", "--json", "--note", "strom was slow to answer"], { env: { CLAUDECODE: "1", CLAUDE_CODE_SESSION_ID: "s-k059" } });
   const got = JSON.parse(zipTexts(r.json.file)["report.json"]!);
   const shown = (got.areas.commands.commands as { cmd: string; hook?: boolean; processMs?: number }[]).filter((c) => c.hook);
   assert.equal(shown.length, 1);

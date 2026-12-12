@@ -204,7 +204,8 @@ function logFd(hook: Hook): number {
  * fails because of them. A hook's own writes (it may run strom) tell no hook again.
  */
 export function fireHooks(shared: string | undefined, names: string[] | undefined, env: Env, payload: Omit<HookPayload, "hook">): void {
-  if (!shared || !names?.length || !payload.events.length || env.STROM_HOOK) return;
+  // (nor by a strom a readers' relay started: core/relay.ts RELAYED_ENV)
+  if (!shared || !names?.length || !payload.events.length || env.STROM_HOOK || env.STROM_RELAYED) return;
   for (const name of names) {
     try {
       const hook = loadHook(shared, name);

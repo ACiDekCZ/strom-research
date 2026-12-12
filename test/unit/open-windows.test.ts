@@ -214,3 +214,18 @@ test("B079 n3: an opener that says it opened it starts as strom's own child (not
   assert.notEqual(c2, p2, "a group of its own: detached (macOS open, xdg-open, explorer.exe as before)");
   w.cleanup();
 });
+
+test("explorer.exe, the fallback, ends with 1 though it opened it: started is opened, said so to settled", async () => {
+  const explorer = windowsExplorer("C:\\Strom\\Lhotákovi, Лхота", { SystemRoot: "C:\\Windows" })!;
+  assert.equal(explorer.started, true);
+  // as explorer.exe: ends with 1 after opening it — opened, never none
+  const asExplorer: OpenCommand = { ...ends(1), started: true };
+  assert.equal(await opened(asExplorer), asExplorer);
+  // PowerShell failed, explorer.exe ended with 1: the fallback opened it
+  const fallback: OpenCommand = { ...ends(1), started: true };
+  assert.equal(await opened({ ...ends(3), fallback }), fallback);
+  // one that could not start at all opened nothing
+  const w = new World();
+  assert.equal(await opened({ command: path.join(w.dir, "no-explorer.exe"), args: [], env: process.env, started: true }), undefined);
+  w.cleanup();
+});

@@ -4,9 +4,10 @@
 //
 // The record of the file is taken back (retracted, "deleted"), its places in the app's tree with it ("removed"); a
 // source made of it keeps its text and citations, only its link to the file goes. The bytes go only when nothing else
-// keeps the same content: another file of this research (sameAs) or another research of this computer, which shares
-// the store of originals (otherResearch). Only then do the source images of the same content and their excerpts go too
-// (a source loses the image, never its text). What a task held lets the file go as when it is hidden. The history
+// keeps the same content: another file of this research (sameAs), an image of a book of the research (bookImage: a scan
+// registered for a record set — evidence of its own, never taken because a file of the material is the same, 1211 A1)
+// or another research of this computer, which shares the store of originals (otherResearch). Only then do the source
+// images of the same content and their excerpts go too (a source loses the image, never its text). What a task held lets the file go as when it is hidden. The history
 // (git) keeps the record; the bytes stay only in a backup or a pack made before.
 //
 // A family tree's file too (spec 117 K2.1–K2.3): deleted as the material is — unless a source made of it stands
@@ -50,10 +51,15 @@ export interface DeleteImpact {
   links: number;
   /** The tasks that hold it (narrowed, or given up when nothing else is left of them). */
   tasks: string[];
-  /** Whether its bytes go: kept when another file of the research (sameAs) or another research has the same content. */
+  /**
+   * Whether its bytes go: kept when another file of the research (sameAs), an image of a book of the research
+   * (bookImage) or another research has the same content.
+   */
   bytes: "deleted" | "kept";
-  keptWhy?: "sameAs" | "otherResearch";
+  keptWhy?: "sameAs" | "bookImage" | "otherResearch";
   sameAs?: string[];
+  /** The images of books (M…, registered for a record set) of the same content that keep it (keptWhy bookImage). */
+  bookImages?: string[];
   /** A family tree's file: the sources made of it that stand — it is deleted only with them (spec 117 K2.2). */
   blockedBy?: string[];
 }
@@ -184,7 +190,10 @@ function impactOf(tree: Tree, idx: Index, i: Input, asked: Set<string>, others: 
     .filter((t) => !t.retracted && ACTIVE.includes(t.state) && t.where.includes(i.id))
     .map((t) => t.id)
     .sort();
-  const keptWhy = sameAs.length ? "sameAs" : others(shas) ? "otherResearch" : undefined;
+  // an image of a book of the same content (a scan registered for a record set) is evidence of its own: a file of the
+  // material the same byte for byte never takes it with it, nor its excerpts — the bytes stay while it holds them
+  const bookImages = [...new Set(shas.flatMap((s) => idx.imagesBySha.get(s) ?? []).filter((m) => !!m.recordset).map((m) => m.id))].sort();
+  const keptWhy = sameAs.length ? "sameAs" : bookImages.length ? "bookImage" : others(shas) ? "otherResearch" : undefined;
   // a family tree's file a source standing was made of (source.input, input.source): never deleted without it (K2.2)
   const blockedBy = isTreeFile(i) ? idx.sources.filter((s) => s.input === i.id || i.source === s.id).map((s) => s.id).sort() : [];
   return {
@@ -199,6 +208,7 @@ function impactOf(tree: Tree, idx: Index, i: Input, asked: Set<string>, others: 
     bytes: keptWhy ? "kept" : "deleted",
     ...(keptWhy ? { keptWhy } : {}),
     ...(sameAs.length ? { sameAs } : {}),
+    ...(keptWhy === "bookImage" ? { bookImages } : {}),
     ...(blockedBy.length ? { blockedBy } : {}),
   };
 }

@@ -20,6 +20,11 @@ export interface OpenCommand {
    * PowerShell started detached (no console of its own) ended with 0 and opened nothing, the shell never asked.
    */
   confirm?: string;
+  /**
+   * Its end code says nothing (explorer.exe ends with 1 though it opened it): started is opened. Only an opener that
+   * could not start at all opened nothing.
+   */
+  started?: true;
 }
 
 /**
@@ -63,7 +68,7 @@ export function windowsExplorer(target: string, env: Env | NodeJS.ProcessEnv): O
   const own: NodeJS.ProcessEnv = { ...(env as NodeJS.ProcessEnv) };
   delete own[OPEN_PATH_VAR];
   const root = own.SystemRoot ?? own.SYSTEMROOT ?? own.windir;
-  return { command: root ? path.win32.join(root, "explorer.exe") : "explorer.exe", args: [`"${t}"`], env: own, verbatim: true };
+  return { command: root ? path.win32.join(root, "explorer.exe") : "explorer.exe", args: [`"${t}"`], env: own, verbatim: true, started: true };
 }
 
 /**
@@ -144,7 +149,7 @@ export function startOpen(c: OpenCommand, settled?: (used: OpenCommand | undefin
     // close: after its end and its output read
     child.on("close", (code) => {
       clearTimeout(timer);
-      if (code === 0 && (!c.confirm || said.includes(c.confirm))) settle(c);
+      if ((code === 0 || c.started) && (!c.confirm || said.includes(c.confirm))) settle(c);
       else fallBack();
     });
     return true;

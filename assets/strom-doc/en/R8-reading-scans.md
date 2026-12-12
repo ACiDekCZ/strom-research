@@ -381,8 +381,10 @@ fewer requests to the archive.
   view can read more precisely even when the uncertain places do not decrease.
 - **Since:** research 1.14.0
 - **From research 1.29.0:** `strom doctor` says for a dearer change why it recommends keeping it.
+- **From research 1.43.0:** more sets dearer since strom's changes are one line of `strom doctor` (how many, by how
+  much per scan, keeping them recommended); each set with its way back in `strom media calibrate --report`.
 
-<!-- zdroj: research:src/core/tune.ts:1-21 (A1–A7) · src/core/readstats.ts:88-99 TUNING smallest, backAfterDays · src/core/config.ts:337 tune.auto · src/commands/calibrate.ts:394-420 · assets/lang/cs.json ui.doc.tuneworse, ui.doc.tuneworse.a, ui.doc.tuneworse.b (důvod od commitu 9bd14e84, 1.29.0) -->
+<!-- zdroj: research:src/core/tune.ts:1-21 (A1–A7) · src/core/readstats.ts:88-99 TUNING smallest, backAfterDays · src/core/config.ts:337 tune.auto · src/commands/calibrate.ts:394-420 · assets/lang/cs.json ui.doc.tuneworse, ui.doc.tuneworse.a, ui.doc.tuneworse.b (důvod od commitu 9bd14e84, 1.29.0), ui.doc.tuneworse.many, ui.tune.dearer (src/cli/tunereset.ts dearerText, dearerLines; 1.43.0) -->
 
 <a id="R8.5"></a>
 ## R8.5 The main agent's own reading

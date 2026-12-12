@@ -211,6 +211,8 @@ A record (register entry, certificate) — the source first, then its facts:
   strom family add --partner P0002 --partner P0003 --child P0001    the baptism naming the parents proves the link
   strom event add P0001 CHR --date "25 JUN 1885" --cite S0001 --locator "fol. 12" --with "godparent:Marie Dvořáková" --status proven
   strom event add P0002 OCCU --value "rolník" --cite S0001
+  (a form's column of occupations of a child under 15 — "at home", "child", "none", "pupil" in any language — is no
+  occupation: it stays in the transcript, never an OCCU; strom refuses it. An adult's "at home" is written as given.)
   strom event add P0001 RELI --value "katolické" --date "25 JUN 1885" --cite S0001
 A religion only as the record writes it of that person (a mark in its column counts), dated by it — never from the
 parents, the parish, the book or the rite, nor from a word not read for sure; the same faith again cites the fact.
@@ -424,11 +426,15 @@ THE STROM APP — where the user sees the result
   just open it. A program they already use is fine too: output/tree.ged. They do not want it:
   never again.
 
-A PROBLEM WITH STROM (the user reports one, or wants to "send the error")
-  Ask the user where it happened — in this conversation, in a terminal without
-  you, or in the Strom app; never guess — then run strom error --where
-  chat|terminal|app (--about fetch|sync|agent|install|windows as it fits,
-  --note "their words"). Tell them the path of the ZIP and the address strom
+A PROBLEM WITH STROM (strom itself failed — a crash, an unexpected error, a message that says to
+report it — or the user reports one or wants to "send the error")
+  Only then offer a report. A refusal of your own command (a wrong option, an
+  ID, a rule) or a warning of strom doctor is no failure of strom's: fix it or
+  say it, never offer a report for it. Ask the user where it happened — in this
+  conversation, in a terminal without you, or in the Strom app; never guess —
+  then run strom error --where chat|terminal|app --note "what failed: the
+  command, strom's message, their words" (--about fetch|sync|agent|install|windows
+  as it fits). Tell them the path of the ZIP and the address strom
   names. Never send or open the ZIP, never copy its content into the chat.
   Data of people only on the user's explicit yes in the chat: --with-data
   --person P… (--family F…, --book B…) --yes-data.

@@ -384,7 +384,7 @@ and the app hides the action ("Only on the computer with the research.").
   screen **Research** still has no choice of a conflict's value ([S5.11](#S5.11)).
 - **From app 3.37.0 (research 1.42.0):** a conflict between sources is decided on a device with the card as on the
   computer: a claim or **Another conclusion**, a required **Reason**, **Send** ([R5.6.6](R5-conflicts.md#R5.6.6)).
-  Only when the research's gate allows it; the record carries the device's name. With an older gate the card says
+  Only when the research's gateway allows it; the record carries the device's name. With an older gateway the card says
   “Decided on the computer with the research or on a paired device.”
 - **From app 3.37.0 (research 1.42.0):** a check of a site can be answered from a device too, when the research's
   gateway allows it; the answer carries the device's name ([R6.2.2](R6-awaiting-action.md#R6.2.2)). A device has no

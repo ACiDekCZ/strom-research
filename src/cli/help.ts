@@ -6,7 +6,7 @@ import { table } from "./format.ts";
 import type { ShownAppUrl } from "../core/stromapp.ts";
 import { RENAMED, suggest } from "./execute.ts";
 import { UI, ui, type UIKey } from "./ui.ts";
-import { docLangOf, docUrl } from "../core/doc.ts";
+import { docLangOf, docUrl, learnUrl } from "../core/doc.ts";
 import { REPORT_TABLE_ARCHIVE } from "../core/report.ts";
 
 function optionRows(opts: OptionDef[]): string[][] {
@@ -322,7 +322,9 @@ function humanOverview(as: HelpAs): string {
   const more = ui(as.lang, as.archive ? "ui.help.more.archive" : "ui.help.more");
   // the last line: "How Strom works", the documentation carried with strom and its pages on the web (spec 051 K2.1)
   const doc = ui(as.lang, "ui.help.doc", { site: docUrl(docLangOf(as.lang).lang).replace(/^https:\/\//u, "") });
-  return [ui(as.lang, "ui.help.title"), "", table(rows), "", more, ui(as.lang, "ui.help.source", { url: SOURCE_URL }), doc].join("\n");
+  // the guide Genealogy basics on the web (spec 101 U6), in the help the menu's Help shows
+  const learn = ui(as.lang, "ui.help.learn", { site: learnUrl(docLangOf(as.lang).lang).replace(/^https:\/\//u, "") });
+  return [ui(as.lang, "ui.help.title"), "", table(rows), "", more, learn, ui(as.lang, "ui.help.source", { url: SOURCE_URL }), doc].join("\n");
 }
 
 function humanCommand(def: CommandDef, as: HelpAs): string {

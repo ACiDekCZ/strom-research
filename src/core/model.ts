@@ -842,6 +842,12 @@ export interface PersonAnswer {
   device?: AppClient;
   /** The whole answer when it is longer than `answer` holds (500 characters: an older strom's limit), at most 4000. */
   whole?: string;
+  /**
+   * The wait asked to take back facts or records of the research (a task of an instruction: Task.wait.takeBack): what it
+   * asked and what this answer allows (core/takeback.ts) — the task's sessions may take those back, nothing else.
+   * Optional: an older strom keeps it and ignores it.
+   */
+  takeBack?: { asked: string[]; allowed: string[] };
 }
 
 /** A file that came for what a task waited for (Task.files). */
@@ -938,7 +944,19 @@ export interface Task extends BaseRecord {
    * waitTarget). Optional, each: what a task waits for is otherwise read from its words (core/waitkind.ts); an older
    * strom keeps book and ignores it. Gone when it waits no more.
    */
-  wait?: { kind?: (typeof WAIT_KINDS)[number]; to?: string; note?: string; url?: string; book?: string };
+  wait?: {
+    kind?: (typeof WAIT_KINDS)[number];
+    to?: string;
+    note?: string;
+    url?: string;
+    book?: string;
+    /**
+     * A task of the person's instruction asks to take back these facts or records (E…, P…, F…; strom task wait
+     * --take-back): the person's yes lets its sessions take them back (core/takeback.ts). Optional: an older strom
+     * keeps it and ignores it.
+     */
+    takeBack?: string[];
+  };
   /**
    * The request it waits on went out (strom task sent): the letter mailed, the family asked — when, by whom. Not a
    * consent, not a wake: the task still waits. Gone when it waits no more, or is set waiting again.

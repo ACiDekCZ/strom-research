@@ -417,7 +417,7 @@ export const SETTINGS: SettingDef[] = [
   { key: "agent.permissions", env: "", tree: false, kind: "choice", choices: PERMISSION_LEVELS, description: "what the agent may do without asking you: ask (what the tree allows; anything else it asks), auto (default: what the tree allows; anything else the agent's own review decides, asking only when risky), full (everything but what the tree denies) — only you raise it" },
   { key: "agent.where", env: "STROM_AGENT_WHERE", tree: false, kind: "choice", choices: ["app", "terminal"], description: "where you talk with the agent: app (its desktop app — the easiest), terminal (its CLI) — unset: the app when it is installed" },
   { key: "agent.browser", env: "", tree: true, kind: "choice", choices: ["archives", "always"], description: "browser tools (Claude in Chrome) for the Claude Code sessions strom starts: archives (default) — only in a research whose connectors fetch through the browser, or with an archive only a person's browser goes to allowed “through the browser”, for their sites; always — in every session, for the sites of the research's archives (a conversation asks about others) — only you turn it on" },
-  { key: "agent.remote", env: "", tree: false, kind: "choice", choices: ["on", "off"], description: "the conversations with Claude Code strom starts in the terminal (strom chat) with Remote Control: on — follow and steer them from claude.ai or the Claude app on your phone; off (default) — only you turn it on. Never working alone (strom run): Claude Code has no Remote Control for a session nobody talks to" },
+  { key: "agent.remote", env: "", tree: false, kind: "choice", choices: ["on", "off"], description: "the conversations with Claude Code strom starts in the terminal (strom chat, strom run --interactive) with Remote Control: on — follow and steer them from claude.ai or the Claude app on your phone; off (default) — only you turn it on. Never working alone (strom run without --interactive): Claude Code has no Remote Control for a session nobody talks to" },
   { key: "agent.claudeConfigDir", env: "CLAUDE_CONFIG_DIR", tree: false, kind: "path", description: "Claude Code's own folder — its login (the subscription), settings and conversations — for every Claude Code strom starts (strom run, strom chat, the gate claude-usage) and what strom reads of it there; e.g. the folder of a second subscription. Unset: ~/.claude. The variable CLAUDE_CONFIG_DIR wins over it. Claude Code only" },
   // Read from the config files only (the user's or the tree's) — no variable: turning them on is the user's decision.
   { key: "agent.addons", env: "", tree: true, kind: "choice", choices: ["off", "on"], description: "the agent's personal add-ons (its skills, plugins, MCP servers, memory) when it works alone (strom run, the readers of strom read): off (default — it loads the research's tools only; the Strom app's connection and the browser work on) or on (as in a conversation, which loads them always) — Claude Code and Codex; Grok without what it takes in of the other agents (their skills, MCP servers, hooks) and its memory, its own skills and plugins kept (it has no switch for them); only you turn it on" },
@@ -605,6 +605,7 @@ export function checkValue(def: SettingDef, raw: string, resolvePath: (p: string
     }
     case "model":
       if (!v) throw new UsageError("the model name is empty");
+      if (v.startsWith("-")) throw optionLikeModel(def.key, raw);
       if (def.key === "model.effort" && !ALL_EFFORTS.includes(v.toLowerCase())) throw new UsageError(`invalid ${def.key} "${raw}"`, { hint: `${RECOMMENDED_EFFORT} (recommended), ${ALL_EFFORTS.filter((e) => e !== RECOMMENDED_EFFORT).join(", ")}` });
       return def.key === "model.effort" ? v.toLowerCase() : v;
     case "choice": {
@@ -697,6 +698,13 @@ export function checkValue(def: SettingDef, raw: string, resolvePath: (p: string
       return def.key === "brief.budget" || def.key === "web.perHost" ? Math.max(1, Math.round(n)) : n;
     }
   }
+}
+
+/** A model that would be an option of the agent's command line (begins with "-"): refused, with how to clear it. */
+function optionLikeModel(key: string, value: string, inTree?: boolean): UsageError {
+  return new UsageError(`${key} "${value}" begins with "-": it would be an option of the agent's command line, never a model`, {
+    hint: `strom config unset ${key}${inTree ? " --for-tree" : ""} (or strom config set ${key} <model>)`,
+  });
 }
 
 /** Where a setting is stored in the user config or in strom.json. */
@@ -857,6 +865,9 @@ export class Settings {
     const out: Partial<Record<Tier, string>> = { ...(PROFILES[agent]?.models ?? {}) };
     for (const t of TIERS) {
       const r = this.resolve(`model.${t}`, tree, agent);
+      // goes on to the agent's command line (a session's, a reader's outside every sandbox): never as an option of it,
+      // wherever it was written (the research's strom.json is written by an agent's sandbox too: 1212)
+      if (r && String(r.value).trimStart().startsWith("-")) throw optionLikeModel(`model.${t}`, String(r.value), r.source === "tree");
       if (r) out[t] = String(r.value);
     }
     // Handwriting never with a weaker model than the research's: an agent with no reader of its own (all but Claude

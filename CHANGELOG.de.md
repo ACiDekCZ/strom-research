@@ -7,7 +7,7 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
 
 ## 1.43.0
 
-*In Vorbereitung: die Betas bis 1.43.0-beta.2. Der Abschnitt ist mit dem Release vollständig.*
+*In Vorbereitung: die Betas bis 1.43.0-beta.3. Der Abschnitt ist mit dem Release vollständig.*
 
 - **Windows – strom aus der Shell eines Agenten:** ein Agent unter Windows startet strom aus Git Bash, wo es eines gibt;
   aus PowerShell oder cmd geht ein Text über eine Datei (`strom --args-file`), sodass kein Zeichen eines zitierten
@@ -18,6 +18,21 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
 - **Windows – Ordner und Dateien:** Ordner, Dateien und das Terminalfenster einer Übergabe öffnen sich ohne cmd.exe,
   sodass ein Name mit `%` oder `&` genau das öffnet, was er nennt; das Terminalfenster bleibt nach dem Ende von strom
   offen, und bei gesperrter PowerShell öffnet sie der Explorer.
+- **Die Warteschlange in der Strom-App:** viele Aufgaben auf einmal – als nächste, als letzte, zurück in die übliche
+  Reihenfolge, zurückgestellt, aufgegeben oder geweckt – und die Änderung genau so zurückgegeben, wie sie war; die Liste
+  nach mehreren Arten und Quellen zugleich gefiltert und eine Aufgabe über ihren Platz in der Warteschlange gefunden
+  (`12` oder `#12`).
+- **Wahl von Agent, Modell und Gründlichkeit:** die Strom-App zeigt jeden Agenten mit seinen Modellen und
+  Gründlichkeitsstufen (und warum einer hier nicht laufen kann) und stellt sie für strom oder für eine Forschung ein;
+  `strom run --model` und `--effort` gelten nur für diesen Lauf. Ein Modell, das der Agent ablehnt, hält den Lauf an,
+  mit den eigenen Worten des Agenten.
+- **Leser unter Codex:** die Leser der Scans starten außerhalb der Sandbox von Codex, sodass die blinde zweite Lesung
+  einer Prüfung auch ohne volle Rechte stattfindet.
+- **Eine große Forschung:** der erste Stand nach dem Start der Brücke und der Baum für die App nach einer Änderung kommen
+  schneller; eine Sperre, die ein mittendrin beendetes git hinterlassen hat, gibt der nächste Schreibvorgang nach
+  10 Minuten frei, ohne `strom repair`.
+- **Sicherheit:** die Leser und das strom, das sie starten, lesen nichts, was die Sandbox eines Agenten geschrieben hat,
+  und eine Forschung, deren git-Einstellungen ein Programm starten würden, wird abgelehnt, mit dem Weg zur Behebung.
 
 ## 1.42.0
 

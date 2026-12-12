@@ -127,8 +127,9 @@ function agentName(agent: string): string {
 
 /**
  * What a session of this agent runs with — its model and reasoning effort, and where each comes from (strom's setting,
- * the session's own switch, the agent's config file and profile, its own default): for Codex always (its config.toml
- * holds where strom sets nothing), for another agent only when strom sets its effort.
+ * strom run's --model/--effort for this run alone, the session's own switch, the agent's config file and profile, its
+ * own default): for Codex always (its config.toml holds where strom sets nothing), for another agent only when strom
+ * sets its effort.
  */
 export function agentSettingsLine(lang: string, s: AgentSettingsSaid, display: (p: string) => string): string | undefined {
   if (s.agent !== "codex" && s.effortFrom === "default") return undefined;
@@ -137,12 +138,10 @@ export function agentSettingsLine(lang: string, s: AgentSettingsSaid, display: (
   const part = (value: string | undefined, from: EffortSource): string =>
     value === undefined || from === "default"
       ? ui(lang, "ui.effort.default", { agent: name })
-      : from === "strom"
-        ? ui(lang, "ui.effort.strom", { value })
-        : from === "args"
-          ? ui(lang, "ui.effort.args", { value })
-          : from === "profile"
-            ? ui(lang, "ui.effort.profile", { value, file, profile: s.profile ?? "" })
-            : ui(lang, "ui.effort.config", { value, file });
+      : from === "strom" || from === "run" || from === "args"
+        ? ui(lang, `ui.effort.${from}`, { value })
+        : from === "profile"
+          ? ui(lang, "ui.effort.profile", { value, file, profile: s.profile ?? "" })
+          : ui(lang, "ui.effort.config", { value, file });
   return ui(lang, "ui.effort.line", { agent: name, model: part(s.model, s.modelFrom), effort: part(s.effort, s.effortFrom) });
 }

@@ -500,7 +500,7 @@ the choice and the text stay in the card.
   in a research that waits for its agent. Not in a research with an agent; on the card and the person page it is
   always decided. The row carries the person and the claims separated by “ · ”, “one by one” instead of a checkbox; a
   click opens the card of the conflict.
-- **Devices:** a phone, a tablet and another computer decide with the same card when the research's gate allows it;
+- **Devices:** a phone, a tablet and another computer decide with the same card when the research's gateway allows it;
   the record carries the device's name ([S5.12](S5-phone.md#S5.12)).
 - **The Strom file:** under the decision (`2 DECI`) of each decided conflict the research sends the app the reason in
   the person's or the agent's words, without “(the user's decision)” (`3 _STROM_WHY`), who decided (`3 _BY`

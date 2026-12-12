@@ -15,6 +15,9 @@ import { detectAgent } from "../core/which.ts";
 import { refuseInArchive } from "../core/state.ts";
 import { answerBranch, BRANCH_MODES, branchJson, branchKey, branchOf, offLineJson, offLineView, readOffline, setBranch, type BranchView } from "../core/offline.ts";
 import { ownTurn, restoredTurn, runOrder, turnWas } from "../core/queue.ts";
+import { BULK_DO, BULK_TASKS_MAX, bulkItems, bulkQueue, type BulkDo } from "../core/queuebulk.ts";
+import { isAgent } from "../core/which.ts";
+import fs from "node:fs";
 import { houseChain, houseWork } from "../core/houses.ts";
 import { resolveResearch } from "./research.ts";
 import { rankData } from "./tasks.ts";
@@ -241,6 +244,49 @@ register(
       );
       const b = behind();
       return { text: lines(...tree.written.map((o) => o.summary), b.text), data: { ...taskTurn(ctx, tree, t.id), was, ...b.data } };
+    },
+  },
+  {
+    path: ["task", "bulk"],
+    summary: "Many tasks of the queue at once, the user's: next, last, default, restore — or park, drop, wake",
+    group: "tasks",
+    tree: true,
+    writes: true,
+    description:
+      "What strom task order (next, last, default, restore) or strom task park|drop|wake does for one task, for each\n" +
+      `task named (arguments, or --tasks-from: one a line, - = stdin), at most ${BULK_TASKS_MAX}, as one change: one\n` +
+      "commit, one line of the history. next keeps the order given: the first named comes first, all of them before\n" +
+      "the tasks put next before. restore: each T…=<next|last>@<time> as --json gave it in was (a bare T…: back to the\n" +
+      "queue's order) — the Strom app's one \"back\" for the whole change; a change of state (park, drop, wake) undone\n" +
+      'exactly by a line {"task": "T…", "state": …, "until"?, "reason"?, "by"?} of --tasks-from: its was with the task\n' +
+      "(put aside again until its date, with its reason). park, drop and wake need --reason (park also --until). A task the change does not\n" +
+      "take is skipped and said (skipped: queue.none, queue.doing, queue.state, queue.permission); the rest is written.",
+    args: [
+      { name: "do", description: BULK_DO.join(", "), required: true },
+      { name: "task", description: "task IDs (restore: T…=<next|last>@<time>)", variadic: true },
+    ],
+    options: [
+      { name: "tasks-from", type: "string", value: "<file|->", description: `the tasks from a file, one a line (- = stdin), at most ${BULK_TASKS_MAX}` },
+      { name: "until", type: "string", value: "<YYYY-MM-DD>", description: "park: offer them again from this date on" },
+    ],
+    examples: ["strom task bulk next T0004 T0002 T0007", 'strom task bulk park T0003 T0005 --reason "waiting until the register is digitised"', "strom task bulk restore T0004 T0002"],
+    run(ctx, { args, opts }) {
+      const tree = ctx.tree();
+      refuse(ctx, tree, "strom task bulk");
+      const how = args[0]!;
+      if (!(BULK_DO as readonly string[]).includes(how)) throw new UsageError(`the change is one of ${BULK_DO.join(", ")} — not "${how}"`, { code: "queue.body" });
+      if (opts.until !== undefined && how !== "park") throw new UsageError("--until only with park", { code: "queue.body" });
+      const from = opts["tasks-from"] === undefined ? undefined : String(opts["tasks-from"]);
+      const text = from === undefined ? "" : from === "-" ? (ctx.io.stdinText?.() ?? "") : fs.existsSync(ctx.resolvePath(from)) ? fs.readFileSync(ctx.resolvePath(from), "utf8") : undefined;
+      if (text === undefined) throw new UsageError(`there is no file ${from}`, { code: "queue.body" });
+      const items = bulkItems(how as BulkDo, [...args.slice(1), ...text.split(/\r?\n/u)]);
+      if ("bad" in items) throw new UsageError(items.bad, { code: "queue.body", hint: "strom task bulk next T0004 T0002" });
+      const reason = typeof opts.reason === "string" ? opts.reason.normalize("NFC") : undefined;
+      // the person's drop (their terminal, the Strom app's bridge), never an agent's nor a session's (as strom task drop)
+      const person = !isAgent(ctx.env) && (!ctx.env.STROM_SESSION || ctx.env.STROM_FOR_APP === "1");
+      const r = bulkQueue(tree, how as BulkDo, items, { ...(reason ? { reason } : {}), ...(opts.until !== undefined ? { until: String(opts.until) } : {}), person });
+      const skippedText = r.skipped.map((x) => `${x.task} skipped: ${x.code}${x.state ? ` (${x.state})` : ""}`);
+      return { text: lines(...tree.written.map((o) => o.summary), ...(r.done.length ? [] : ["nothing to change"]), ...skippedText), data: { do: how, done: r.done, skipped: r.skipped } };
     },
   },
 );

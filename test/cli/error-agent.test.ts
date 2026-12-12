@@ -16,15 +16,20 @@ test("the guide, AGENTS.md and a conversation's brief: ask where, strom error --
   await w.ok(["person", "add", "Vojtěch /Lhoták/", "--sex", "M"]);
   const guide = (await w.ok(["guide"])).out;
   assert.match(guide, /A PROBLEM WITH STROM/);
-  assert.match(guide, /strom error --where\s+chat\|terminal\|app/);
+  assert.match(guide, /strom error --where\s+chat\|terminal\|app --note/);
+  // only when strom itself failed or the user asks: never for the agent's own refused command or a doctor's warning (K070)
+  assert.match(guide, /strom itself failed/);
+  assert.match(guide, /A refusal of your own command[^]*?or a warning of strom doctor is no failure of strom's/);
   assert.match(guide, /Never send or open the ZIP, never copy its content into the chat/);
   assert.match(guide, /--with-data\s+--person P… \(--family F…, --book B…\) --yes-data/);
   const agents = fs.readFileSync(path.join(w.cwd, "AGENTS.md"), "utf8");
   assert.match(agents, /\*\*A problem with strom\*\*/);
-  assert.match(agents, /`strom error --where\s+chat\|terminal\|app`/);
+  assert.match(agents, /`strom error --where\s+chat\|terminal\|app --note "…"`/);
+  assert.match(agents, /A refusal of your own command[^]*?is no\s+failure of strom's/);
   assert.match(agents, /never send or open it, never copy its content\s+into the chat/);
   const brief = (await w.ok(["brief"])).out;
-  assert.match(brief, /- a problem with strom reported: ask where it happened, strom error --where chat\|terminal\|app, tell the ZIP's path; never send, open or copy it/);
+  // in short (the brief's budget): strom's failure or the user's report, never the agent's refused command — the rest in the guide and AGENTS.md
+  assert.match(brief, /- strom failed or the user asks \(not your refused command\): strom error --where <where> --note <what>; tell the ZIP path, never send or open it/);
   w.cleanup();
 });
 

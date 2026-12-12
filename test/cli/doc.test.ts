@@ -165,6 +165,20 @@ test("a person's help ends with how Strom works, in each language", async () => 
   w.cleanup();
 });
 
+test("a person's help (the menu's Help) names the guide Genealogy basics on the web, in each language (spec 101 U6)", async () => {
+  const w = new World();
+  for (const [lang, line] of [
+    ["en", "Genealogy basics – a guide to research on the web: stromapp.info/learn/"],
+    ["cs", "Základy bádání – průvodce rodopisem na webu: stromapp.info/cs/learn/"],
+    ["de", "Grundlagen der Ahnenforschung – Leitfaden im Web: stromapp.info/de/learn/"],
+    ["pl", "Podstawy genealogii – przewodnik w sieci: stromapp.info/pl/learn/"],
+  ] as const) {
+    const lines = (await w.ok(["help", "--human"], { tty: true, env: { STROM_LANG: lang } })).out.trimEnd().split("\n");
+    assert.equal(lines.filter((l) => l === line).length, 1, `${lang}:\n${lines.join("\n")}`);
+  }
+  w.cleanup();
+});
+
 test("the agent's instructions point to the documentation for the person's questions", async () => {
   const w = new World();
   const tree = await w.withTree("Lhotákovi");

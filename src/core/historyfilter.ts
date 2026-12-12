@@ -136,11 +136,13 @@ function gitFiles(cwd: string, args: string[], stdin: string | undefined, stdout
   const inFd = stdin ? fs.openSync(stdin, "r") : undefined;
   const outFd = stdout ? fs.openSync(stdout, "w") : undefined;
   try {
+    const bad = git.unsafeGitSettings(cwd);
+    if (bad) return { status: 1, stderr: `the research's git settings (${bad.file}) have ${bad.key}: strom runs no git over them` };
     const r = spawnSync(git.gitProgram() ?? "git", args, {
       cwd,
       stdio: [inFd ?? "ignore", outFd ?? "ignore", "pipe"],
       encoding: "utf8",
-      env: { ...process.env, GIT_TERMINAL_PROMPT: "0", LC_ALL: "C" },
+      env: git.gitEnv(),
       maxBuffer: 64 * 1024 * 1024,
       windowsHide: true,
     });

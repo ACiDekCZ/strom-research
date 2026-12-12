@@ -131,6 +131,11 @@ test("/status of a line's run and the whole queue's: runs[], working[].run, rese
     assert.equal(lw.session, lr.session);
     assert.match(lw.sessionSince, /^\d{4}-\d\d-\d\dT/u);
     assert.ok(lw.sessionSince >= lw.since, JSON.stringify(lw));
+    // the same for the phone (GET /glance, 1211): now[].sessionSince, runs[].sessions as /status says them
+    const glance = (await request(`${info.url}/glance`)).body;
+    const gn = (glance.now as any[]).find((x) => x.run === lineRun);
+    assert.equal(gn?.sessionSince, lw.sessionSince, JSON.stringify(glance.now));
+    assert.equal((glance.runs as any[]).find((r) => r.id === lineRun)?.sessions, 0, JSON.stringify(glance.runs));
     // the lines: G0001 held by its run; the limit 3, two at work
     const lines = Object.fromEntries(s.researches.map((r: any) => [r.id, r]));
     assert.equal(lines.G0001.run, lineRun);
@@ -285,7 +290,7 @@ test("POST /directions/preview, /directions with moveTasks (moved), /directions/
   }
 });
 
-test("the links work&research=G…[&agent=…] and finish&run=…: IDs and fixed values only; agent only with research", () => {
+test("the links work&research=G…[&agent=…] and finish&run=…: IDs and fixed values only (agent= also without a line since spec 181: test/cli/run-choose.test.ts)", () => {
   const id = "0b3f7c2e-5a41-4c8e-9d21-7e6f5a4b3c2d";
   assert.deepEqual(parseLink(`strom-research://work?tree=${id}&do=loop&research=G0002`), { action: "work", tree: id, do: "loop", research: "G0002" });
   assert.deepEqual(parseLink(`strom-research://work?tree=${id}&do=tasks&n=3&research=G0002&agent=codex`), { action: "work", tree: id, do: "tasks", n: "3", research: "G0002", agent: "codex" });
@@ -294,7 +299,6 @@ test("the links work&research=G…[&agent=…] and finish&run=…: IDs and fixed
   assert.deepEqual(parseLink(`strom-research://finish?tree=${id}&run=run-4242-k3x9`), { action: "finish", tree: id, run: "run-4242-k3x9" });
   assert.deepEqual(parseLink(`strom-research://finish?tree=${id}&session=N0004`), { action: "finish", tree: id, session: "N0004" });
   for (const bad of [
-    `strom-research://work?tree=${id}&do=loop&agent=codex`,
     `strom-research://work?tree=${id}&do=loop&research=`,
     `strom-research://work?tree=${id}&do=loop&research=g0002`,
     `strom-research://work?tree=${id}&do=loop&research=G12345678`,

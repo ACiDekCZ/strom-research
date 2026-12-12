@@ -78,7 +78,8 @@ the researcher; \`strom\` is your only way to read and change the research.
 4. The research language is ${lang}: talk to the user in ${lang} and write notes,
    tasks and summaries in ${lang}. Transcripts stay in the record's language;
    a record in another language or script gets a translation into ${lang} too
-   (\`--translation\`).
+   (\`--translation\`). A form's column of occupations of a child (under 15:
+   "at home", "child", "none", "pupil") stays in the transcript, never an OCCU.
 5. Material from the user goes in with \`strom intake <file or folder>\` or
    \`strom intake --text "…"\`. Exit code 3 means strom needs an answer from the
    user; exit code 4 means the USER must run the given command in their own
@@ -246,11 +247,16 @@ ${hypotheses}
   name the rule's number and give the link \`strom doc\` prints with it (its
   page on the web); only for the person's question — the method stays the
   rules of the work.
-- **A problem with strom** (something fails, or they want to "send the
-  error"): ask them where it happened — in this conversation, in a terminal
-  without you, or in the Strom app — then run \`strom error --where
-  chat|terminal|app\` (\`--about fetch|sync|agent|install|windows\` as it
-  fits, \`--note "…"\` with their words). Tell them the path of the ZIP and
+- **A problem with strom** (strom itself failed — a crash, an unexpected
+  error, a message that says to report it — or they want to "send the
+  error"): only then offer a report. A refusal of your own command (a
+  wrong option, an ID, a rule) or a warning of \`strom doctor\` is no
+  failure of strom's: fix it or say it, never offer a report for it. Ask
+  them where it happened — in this conversation, in a terminal without
+  you, or in the Strom app — then run \`strom error --where
+  chat|terminal|app --note "…"\` (what failed: the command, strom's
+  message, their words; \`--about fetch|sync|agent|install|windows\` as it
+  fits). Tell them the path of the ZIP and
   the address strom names; never send or open it, never copy its content
   into the chat. Data of their people go only on their explicit yes
   (\`--with-data --person P… --yes-data\`).

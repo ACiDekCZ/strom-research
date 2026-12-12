@@ -10,8 +10,14 @@ import { ReadingsSeen } from "./live-read.ts";
 import { ThreadSteps, type LogJob, type StatusDone, type StatusJob } from "./livestatus.ts";
 import { restartTiming, startTiming, timed, timingLine, watchSteps } from "./timing.ts";
 import type { Env } from "./paths.ts";
+import { keepScans } from "./inboxscan.ts";
+import { keepReads } from "./json.ts";
 
 const { root, env, steps } = workerData as { root: string; env: Env; steps?: SharedArrayBuffer };
+// the inbox's folders looked at once while they are as they were (core/inboxscan.ts, K071)
+keepScans(env);
+// the research's files read again only where they changed: each /status reads thousands (core/json.ts, K071)
+keepReads();
 const seen = new ReadingsSeen(root, env);
 // what git said of the commits, kept: a /log asks it about the new ones only
 const histories = new HistoryCache(root);

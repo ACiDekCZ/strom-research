@@ -36,6 +36,7 @@ import { fileURLToPath } from "node:url";
 import { execFile } from "node:child_process";
 import { Worker } from "node:worker_threads";
 import type { Env } from "./paths.ts";
+import { gitEnv, unsafeGitSettings } from "./git.ts";
 
 /** The parts of /status that weigh, each with the fields of /status it carries (GET /status/<part>, feature status.parts). */
 export const STATUS_PARTS = {
@@ -253,6 +254,13 @@ export interface KeeperOpts {
   git?: string;
   /** The commit now, as the bridge follows it (core/headwatch.ts: git only once its files changed); else git asked. */
   head?: () => Promise<string>;
+  /**
+   * Where what was made last is kept for the next bridge (.strom/live-status.json, the bridge's own file as live.json:
+   * written in a research a newer strom keeps untouched too), and what it must have been made by (this strom, this
+   * research's folder): a bridge started again answers its first ask with it at once while the research is exactly as
+   * it was (K071); none: not kept.
+   */
+  kept?: { file: string; stamp: string; more?: { give: () => unknown; take: (stored: unknown) => void } };
 }
 
 /** How long /status took to be made, for the bridge's log (K063: the next report has numbers without asking). */
@@ -265,12 +273,13 @@ export interface MadeTimes {
 /** The commit the research is at: asked of git without holding the bridge (another process). */
 function headAsync(root: string, git: string): Promise<string> {
   return new Promise((resolve) => {
-    execFile(git, ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8", windowsHide: true, timeout: 10_000 }, (err, out) => resolve(err ? "" : String(out).trim()));
+    if (unsafeGitSettings(root)) return resolve("");
+    execFile(git, ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8", env: gitEnv(), windowsHide: true, timeout: 10_000 }, (err, out) => resolve(err ? "" : String(out).trim()));
   });
 }
 
 /** Seconds as the bridge's log says them. */
-function secs(ms: number): string {
+export function secs(ms: number): string {
   return `${(ms / 1000).toFixed(1)} s`;
 }
 
@@ -303,6 +312,9 @@ function atWorkOf(key: string): string {
   return key.split("\n")[1] ?? "";
 }
 
+/** How many versions of the app what was made is kept on disk for (the newest). */
+const KEPT_VERSIONS = 3;
+
 /** /status of one bridge: made on a thread, kept for its state, answered at once while that state lasts. */
 export class StatusKeeper {
   private readonly o: KeeperOpts;
@@ -328,8 +340,67 @@ export class StatusKeeper {
   private times: MadeTimes = { count: 0 };
   ended = false;
 
+  /**
+   * What the bridge before this one made last (KeeperOpts.kept), taken at the first ask for its version while the
+   * research is exactly as it was then: a bridge started again was answered busy (503) twice and 34.6 s later on a long
+   * research, its thread reading the whole research again to say what the one before had said (K071).
+   */
+  private readonly before = new WeakSet<StatusMade>();
+  private storing = false;
+  private storeAgain = false;
+
   constructor(o: KeeperOpts) {
     this.o = o;
+    this.loadKept();
+  }
+
+  /** What the bridge before this one kept on disk, made by this strom for this research: what was made last. */
+  private loadKept(): void {
+    const k = this.o.kept;
+    if (!k) return;
+    let stored: { stamp?: unknown; made?: Record<string, StatusMade>; more?: unknown };
+    try {
+      stored = JSON.parse(fs.readFileSync(k.file, "utf8")) as typeof stored;
+    } catch {
+      return; // none yet, or not whole: made as for a first bridge
+    }
+    if (stored.stamp !== k.stamp || !stored.made || typeof stored.made !== "object") return;
+    // what the bridge keeps beside (the last 24 hours): its own to check
+    if (k.more && "more" in stored) k.more.take((stored as { more?: unknown }).more);
+    for (const [v, m] of Object.entries(stored.made)) {
+      if (!m || typeof m.key !== "string" || typeof m.at !== "number" || typeof m.full !== "string" || typeof m.lite !== "string" || !m.parts || typeof m.parts !== "object") continue;
+      this.made.set(v, m);
+      this.before.add(m);
+    }
+  }
+
+  /** What the bridge keeps beside changed (KeeperOpts.kept.more): written again with what was made last. */
+  keepAgain(): void {
+    if (this.made.size) this.storeKept();
+  }
+
+  /** What was made last kept on disk for the next bridge (written whole; one write at a time, the last one wins). */
+  private storeKept(): void {
+    const k = this.o.kept;
+    if (!k || this.ended) return;
+    if (this.storing) {
+      this.storeAgain = true;
+      return;
+    }
+    this.storing = true;
+    const made = Object.fromEntries([...this.made].sort((a, b) => b[1].at - a[1].at).slice(0, KEPT_VERSIONS));
+    const part = `${k.file}.${process.pid}.part`;
+    void fs.promises
+      .mkdir(path.dirname(k.file), { recursive: true })
+      .then(() => fs.promises.writeFile(part, JSON.stringify({ stamp: k.stamp, made, ...(k.more ? { more: k.more.give() ?? null } : {}) })))
+      .then(() => fs.promises.rename(part, k.file))
+      .catch(() => fs.promises.rm(part, { force: true }).catch(() => undefined))
+      .finally(() => {
+        this.storing = false;
+        if (!this.storeAgain) return;
+        this.storeAgain = false;
+        this.storeKept();
+      });
   }
 
   /** The state of the research now: its commit, who is at work and what changes beside it (one line each). */
@@ -368,9 +439,19 @@ export class StatusKeeper {
     const asked = Date.now();
     const v = version ?? "";
     const key = await this.keyNow();
-    const had = this.made.get(v);
-    const age = had ? Date.now() - had.at : Infinity;
+    let had = this.made.get(v);
     const oldMs = Number(this.o.env.STROM_LIVE_STATUS_OLD_MS ?? STATUS_OLD_MS);
+    if (had && this.before.has(had)) {
+      // what the bridge before this one made: taken as this one's own while it is of the state now exactly (the same
+      // commit, who is at work and settings, its files as they were, younger than STATUS_OLD_MS); else as if none were
+      // made — never an older state said for the one now
+      this.before.delete(had);
+      if (had.key !== key || Date.now() - had.at > oldMs || (had.watch && stampPaths(had.watch) !== had.watchStamp)) {
+        this.made.delete(v);
+        had = undefined;
+      }
+    }
+    const age = had ? Date.now() - had.at : Infinity;
     if (had && had.key === key && !this.stale && age <= oldMs && (!had.watch || stampPaths(had.watch) === had.watchStamp)) return had;
     this.stale = false;
     const fresh = this.make(version, key);
@@ -467,6 +548,8 @@ export class StatusKeeper {
     const started = Date.now();
     const p = this.onThread(version, key)
       .catch((e: Error) => {
+        // the bridge ends (its thread ended under the making): nothing worked out any more
+        if (this.ended) throw e;
         // a thread that fails: worked out here, as before threads (the answer matters more than the bridge's time)
         this.o.note(`/status not made on its thread (${e.message}): made on the bridge's`);
         return this.o.inline(version, key);
@@ -475,7 +558,10 @@ export class StatusKeeper {
         const ms = Date.now() - started;
         this.times = { count: this.times.count + 1, lastMs: ms, maxMs: Math.max(this.times.maxMs ?? 0, ms) };
         const before = this.made.get(v);
-        if (!before || before.at <= m.at) this.made.set(v, m);
+        if (!before || before.at <= m.at) {
+          this.made.set(v, m);
+          this.storeKept();
+        }
         return m;
       })
       .finally(() => this.making.delete(id));

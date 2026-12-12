@@ -266,7 +266,18 @@ export function takeOriginal(tree: Tree, shared: string, file: string, sha: stri
   const known = knownOriginal(tree, shared, sha);
   const s = meta.source && !meta.batch ? tree.get<Source>(meta.source)! : undefined;
   if (known && (!s || known.kind !== "media" || s.media?.includes(known.id))) {
-    if (!tree.dryRun) fs.rmSync(file, { force: true });
+    // the same content the research has: the bytes it came with are its file — put back where the record says when it
+    // is not on this computer (a research handed over without its images), never dropped then
+    const lost = !!known.file && path.resolve(known.file).startsWith(path.resolve(shared) + path.sep) && !fs.existsSync(known.file);
+    if (!tree.dryRun && lost) {
+      fs.mkdirSync(path.dirname(known.file!), { recursive: true });
+      try {
+        retryingHeld(file, process.platform, () => fs.renameSync(file, known.file!));
+      } catch {
+        retryingHeld(file, process.platform, () => fs.copyFileSync(file, known.file!));
+        removeRetrying(file);
+      }
+    } else if (!tree.dryRun) fs.rmSync(file, { force: true });
     // an input of the people: what is said of it now is added (in a batch the batch's tasks see to it)
     if (known.kind === "input" && !meta.batch) {
       const a = amendInput(tree, known.id, { persons: meta.persons, note: meta.note, families: meta.families, list }, { again: !meta.task && !meta.read, auto: !!meta.auto });

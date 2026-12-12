@@ -18,6 +18,7 @@ import { Tree } from "./tree.ts";
 import { bookFolders, folderBusy, folderFiles, inboxWaits, SETTLE_MS } from "./inboxwait.ts";
 import { zipsIn } from "./inboxzip.ts";
 import { dueAfterQuiet, quietMs } from "./inboxsettle.ts";
+import { forgetScan, scanCounts, statOf } from "./inboxscan.ts";
 
 /** A take that failed (strom could not be started, it ended with an error) is tried again so late. */
 export const TAKE_AGAIN_MS = 5 * 60_000;
@@ -27,6 +28,11 @@ export interface InboxWatch {
   folders(): string[];
   /** Looked at now (tests; a poll does the same). */
   look(): void;
+  /**
+   * How many times it looked since the last ask and how long that took, the folders scanned and those given again as
+   * they were (core/inboxscan.ts) — the bridge's cost line (K071: a whole core went to it, the line did not say so).
+   */
+  takeTimes(): { count: number; lastMs?: number; maxMs?: number; totalMs: number; scanned: number; kept: number };
   end(): void;
 }
 
@@ -50,12 +56,9 @@ export interface InboxWatchOptions {
 function signature(files: string[]): string {
   return files
     .map((f) => {
-      try {
-        const st = fs.statSync(f);
-        return `${f}\u0000${st.size}\u0000${st.mtimeMs}`;
-      } catch {
-        return f;
-      }
+      // (from the folder's scan while it holds: core/inboxscan.ts)
+      const st = statOf(f);
+      return st ? `${f}\u0000${st.size}\u0000${st.mtimeMs}` : f;
     })
     .join("\n");
 }
@@ -78,8 +81,22 @@ export function watchInbox(o: InboxWatchOptions): InboxWatch {
   const schedule = (ms: number) => {
     if (ended) return;
     if (timer) clearTimeout(timer);
-    timer = setTimeout(check, ms);
+    timer = setTimeout(() => measured(check), ms);
     timer.unref?.();
+  };
+  // what its looks took (the cost line)
+  let times = { count: 0, lastMs: 0, maxMs: 0, totalMs: 0, made: scanCounts.made, given: scanCounts.given };
+  const measured = (f: () => void) => {
+    const t = performance.now();
+    try {
+      f();
+    } finally {
+      const ms = Math.round(performance.now() - t);
+      times.count++;
+      times.lastMs = ms;
+      times.maxMs = Math.max(times.maxMs, ms);
+      times.totalMs += ms;
+    }
   };
 
   /** The folders tasks wait on now, and those of the books tasks need (only those already made: rewatch). */
@@ -127,7 +144,11 @@ export function watchInbox(o: InboxWatchOptions): InboxWatch {
     for (const dir of want) {
       if (watchers.has(dir) || !fs.existsSync(dir)) continue;
       try {
-        const w = fs.watch(dir, { persistent: false }, () => schedule(settleMs + 250));
+        const w = fs.watch(dir, { persistent: false }, () => {
+          // what lies there is looked at anew (its scan kept no more)
+          forgetScan(dir);
+          schedule(settleMs + 250);
+        });
         w.on("error", () => {
           w.close();
           watchers.delete(dir);
@@ -191,10 +212,11 @@ export function watchInbox(o: InboxWatchOptions): InboxWatch {
     });
   }
 
-  const look = () => {
-    rewatch();
-    check();
-  };
+  const look = () =>
+    measured(() => {
+      rewatch();
+      check();
+    });
   const poll = setInterval(look, pollMs);
   poll.unref?.();
   look();
@@ -203,6 +225,11 @@ export function watchInbox(o: InboxWatchOptions): InboxWatch {
   return {
     folders: () => [...watchers.keys()],
     look,
+    takeTimes() {
+      const t = times;
+      times = { count: 0, lastMs: 0, maxMs: 0, totalMs: 0, made: scanCounts.made, given: scanCounts.given };
+      return { count: t.count, ...(t.count ? { lastMs: t.lastMs, maxMs: t.maxMs } : {}), totalMs: t.totalMs, scanned: scanCounts.made - t.made, kept: scanCounts.given - t.given };
+    },
     end() {
       ended = true;
       clearInterval(poll);

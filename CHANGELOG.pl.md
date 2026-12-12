@@ -7,7 +7,7 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
 
 ## 1.43.0
 
-*W przygotowaniu: bety do 1.43.0-beta.2. Sekcja będzie kompletna z wydaniem.*
+*W przygotowaniu: bety do 1.43.0-beta.3. Sekcja będzie kompletna z wydaniem.*
 
 - **Windows – strom z powłoki agenta:** agent w systemie Windows uruchamia strom z Git Bash, jeśli jest dostępny;
   z PowerShell lub cmd tekst przechodzi przez plik (`strom --args-file`), więc żaden znak cytowanego tekstu nie jest
@@ -17,6 +17,19 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
 - **Windows – foldery i pliki:** foldery, pliki i okno terminala przy przekazaniu otwierają się bez cmd.exe, więc nazwa
   z `%` lub `&` otwiera dokładnie to, co nazywa; okno terminala pozostaje otwarte po zakończeniu strom, a przy
   zablokowanym PowerShell otwiera je Eksplorator.
+- **Kolejka w aplikacji Strom:** wiele zadań naraz – następne, ostatnie, z powrotem do zwykłej kolejności, odłożone,
+  porzucone lub wybudzone – a zmiana cofnięta dokładnie tak, jak była; lista filtrowana według kilku rodzajów i źródeł
+  jednocześnie, a zadanie znalezione po swoim miejscu w kolejce (`12` lub `#12`).
+- **Wybór agenta, modelu i staranności:** aplikacja Strom pokazuje każdego agenta z jego modelami i poziomami
+  staranności (oraz dlaczego nie może tu działać) i ustawia je dla strom lub dla jednego badania; `strom run --model`
+  i `--effort` obowiązują tylko dla tego przebiegu. Model, którego agent odmówi, zatrzymuje przebieg, z własnymi słowami
+  agenta.
+- **Czytelnicy pod Codexem:** czytelnicy skanów uruchamiają się poza piaskownicą Codexa, więc ślepe drugie czytanie
+  przeglądu odbywa się także bez pełnych uprawnień.
+- **Duże badanie:** pierwszy stan po uruchomieniu mostu i drzewo dla aplikacji po zmianie przychodzą szybciej; blokadę
+  pozostawioną przez git przerwany w połowie zwalnia kolejny zapis po 10 minutach, bez `strom repair`.
+- **Bezpieczeństwo:** czytelnicy i strom, który uruchamiają, nie czytają niczego, co zapisała piaskownica agenta,
+  a badanie, którego ustawienia git uruchomiłyby program, zostaje odrzucone wraz ze sposobem naprawy.
 
 ## 1.42.0
 

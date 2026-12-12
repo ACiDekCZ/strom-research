@@ -7,7 +7,7 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
 
 ## 1.43.0
 
-*Připravuje se: bety do 1.43.0-beta.2. Oddíl bude úplný s vydáním.*
+*Připravuje se: bety do 1.43.0-beta.3. Oddíl bude úplný s vydáním.*
 
 - **Windows – strom z prostředí agenta:** agent na Windows spouští strom z Git Bash, kde je; z PowerShellu nebo cmd jde
   text přes soubor (`strom --args-file`), takže se žádný znak citovaného textu nečte jako příkaz. Hlídání výzkumu
@@ -17,6 +17,18 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
 - **Windows – složky a soubory:** složky, soubory a okno terminálu při předání se otevírají bez cmd.exe, takže název
   s `%` nebo `&` otevře přesně to, co jmenuje; okno terminálu zůstane otevřené i po skončení stromu a při uzamčeném
   PowerShellu je otevře Průzkumník.
+- **Fronta v aplikaci Strom:** mnoho úkolů najednou – další, poslední, zpět do běžného pořadí, odložit, vzdát nebo
+  probudit – a změna vrácená přesně, jak byla; seznam filtrovaný podle více druhů a zdrojů zároveň a úkol nalezený
+  podle svého místa ve frontě (`12` nebo `#12`).
+- **Volba agenta, modelu a důkladnosti:** aplikace Strom ukáže každého agenta s jeho modely a důkladnostmi (i proč
+  tu běžet nemůže) a nastaví je pro strom nebo pro jeden výzkum; `strom run --model` a `--effort` platí jen pro tento
+  běh. Model, který agent odmítne, běh zastaví, s vlastními slovy agenta.
+- **Čtenáři pod Codexem:** čtenáři skenů se spouštějí mimo sandbox Codexu, takže slepé druhé čtení při revizi proběhne
+  i bez plných oprávnění.
+- **Velký výzkum:** první stav po spuštění mostu a strom pro aplikaci po změně jsou rychlejší; zámek, který zanechal
+  git skončený v půli, uvolní další zápis po 10 minutách, bez `strom repair`.
+- **Bezpečnost:** čtenáři a strom, který spouštějí, nečtou nic, co zapsal sandbox agenta, a výzkum, jehož nastavení
+  gitu by spustilo program, je odmítnut i s cestou k nápravě.
 
 ## 1.42.0
 

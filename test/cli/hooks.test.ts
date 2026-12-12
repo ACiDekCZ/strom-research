@@ -83,6 +83,19 @@ test("a hook the user turned on is told of what was saved — in the background,
   w.cleanup();
 });
 
+test("a strom the readers' relay started tells no hook of what it saved: a hook's code is in the shared folder an agent's sandbox writes (1212)", opts, async () => {
+  const w = await world();
+  await w.ok(["hook", "on", "zapis"], { tty: true, answers: ["y"] });
+  // relayed (STROM_RELAYED, core/relay.ts): saved, the hook never started
+  await w.ok(["person", "add", "Marie /Lhotáková/", "--sex", "F"], { env: { STROM_RELAYED: "1" } });
+  await new Promise((r) => setTimeout(r, 700));
+  assert.ok(!fs.existsSync(path.join(w.hook, "got.jsonl")), "a relayed save starts no hook");
+  // the same save of the person's own strom: told
+  await w.ok(["person", "add", "Jan /Lhoták/", "--sex", "M"]);
+  assert.equal((await got(w, 1)).length, 1);
+  w.cleanup();
+});
+
 test("a hook is the user's: an agent neither turns it on nor off; a broken hook never breaks a save", opts, async () => {
   const w = await world();
   w.env.CLAUDECODE = "1";

@@ -1,5 +1,5 @@
 {
-  "about": "Words that tell a participant's name (godparent, witness, priest) from what a record says beside it. Compared folded (no accents, lower case). Words of describing and house written with a capital letter count only in the languages listed in nounsCapitalized: elsewhere a capitalized word may be a surname.",
+  "about": "Words that tell a participant's name (godparent, witness, priest) from what a record says beside it. Compared folded (no accents, lower case). Words of describing and house written with a capital letter count only in the languages listed in nounsCapitalized: elsewhere a capitalized word may be a surname. particles: the small words of a name of nobility or origin that are always part of the name (\"von\", \"van\", \"di\"): with the capitalized word after them they stay in the name; particlesAfter: the small words that may follow one (\"van der\", \"de la\"). particlesOrPlace: words of place that may as well begin a name of nobility (\"z Lhoty\" a village, \"z Lobkovic\" a house): before a capitalized word such a name is never set apart — unless a house number follows (\"z Lhoty 12\": the place).",
   "clergy": {
     "cs": ["farář", "kaplan", "děkan", "kněz", "p.", "páter", "administrátor", "vikář", "kooperátor", "arciděkan"],
     "de": ["pfarrer", "kaplan", "dechant", "pater", "kooperator", "vikar", "pfarradministrator", "kurat"],
@@ -35,5 +35,8 @@
     ]
   },
   "house": ["č.", "čp.", "č.p.", "č.d.", "čís.", "nr.", "no.", "nro.", "num.", "hnr.", "hausnr.", "dom", "domu", "n."],
+  "particles": ["von", "vom", "van", "ver", "ten", "ter", "di", "da", "du", "del", "della", "dei", "degli", "des", "dos"],
+  "particlesAfter": ["der", "den", "la", "le", "und"],
+  "particlesOrPlace": ["z", "ze", "de", "zu", "of"],
   "place": ["z", "ze", "v", "ve", "na", "u", "aus", "in", "zu", "bei", "ex", "w", "we", "of", "from", "de"]
 }

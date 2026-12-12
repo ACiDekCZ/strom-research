@@ -20,6 +20,7 @@ import { SCHEMA_VERSION, type AnyRecord, type AppClient, type Task, type TreeCon
 import { recordBeforeTask } from "../core/taskchanges.ts";
 import { settledRecord } from "../core/validate.ts";
 import { isInstruction } from "../core/instruction.ts";
+import { takeBackOf } from "../core/takeback.ts";
 import { canonicalize, readJsonIfExists } from "../core/json.ts";
 import { foldText } from "../core/text.ts";
 import { currentSession } from "../core/session.ts";
@@ -815,9 +816,12 @@ export class Context {
     const working = session?.task ? this.opened.get<Task>(session.task) : undefined;
     if (working && working.type === "task" && isInstruction(working)) {
       const tree = this.opened;
+      // what the person's answers to this task allow it to take back (strom task wait --take-back; D15b)
+      const back = takeBackOf(working);
       this.opened.addOnly = {
         task: working.id,
         since: working.instruction!.at,
+        ...(back.asked.size ? { asked: back.asked, allowed: back.allowed } : {}),
         original: (r) => {
           const was = recordBeforeTask(tree, working, r.type, r.id);
           try {

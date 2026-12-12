@@ -37,6 +37,7 @@ import { imagesIndex } from "./mediaindex.ts";
 import { runs } from "../cli/format.ts";
 import { entriesOf, sheetNamed, type Entries } from "./scannames.ts";
 import { settlesAt } from "./inboxsettle.ts";
+import { scanMemo, scannedFiles, scannedNames, statOf } from "./inboxscan.ts";
 import { loadSaves, type SaveRecord } from "./browser.ts";
 
 /** A file not written for this long has settled: it may be taken. */
@@ -122,9 +123,17 @@ export function awaitedMissing(tree: Tree, task: Task | string, want: readonly n
 
 /** The image files lying in a folder of the inbox, in their order (as a person sorts them: 2 before 10). */
 export function folderFiles(dir: string): string[] {
+  // (the bridge: worked out once for the folder's scan while it holds, a copy given — core/inboxscan.ts, K071)
+  return [...scanMemo(dir, "images", () => folderFilesNow(dir))];
+}
+
+function folderFilesNow(dir: string): string[] {
   let files: string[] = [];
   try {
-    if (fs.existsSync(dir)) files = collectFiles([dir]).filter((f) => IMAGE_FILE_EXT.has(path.extname(f).toLowerCase()));
+    // the bridge: from the folder's scan while it holds (core/inboxscan.ts, K071), else walked now
+    const scanned = scannedFiles(dir);
+    if (scanned) files = scanned.filter((f) => IMAGE_FILE_EXT.has(path.extname(f).toLowerCase()));
+    else if (fs.existsSync(dir)) files = collectFiles([dir]).filter((f) => IMAGE_FILE_EXT.has(path.extname(f).toLowerCase()));
   } catch {
     return [];
   }
@@ -134,12 +143,9 @@ export function folderFiles(dir: string): string[] {
 /** The files of a folder still being written (changed less than SETTLE_MS ago; empty, a browser's placeholder). */
 export function unsettled(files: string[], now = Date.now()): string[] {
   return files.filter((f) => {
-    try {
-      const st = fs.statSync(f);
-      return now - st.mtimeMs < SETTLE_MS || (st.size === 0 && now - st.mtimeMs < STALLED_MS);
-    } catch {
-      return true;
-    }
+    const st = statOf(f);
+    if (!st) return true;
+    return now - st.mtimeMs < SETTLE_MS || (st.size === 0 && now - st.mtimeMs < STALLED_MS);
   });
 }
 
@@ -156,7 +162,7 @@ export const STALLED_MS = 60_000;
 export function downloadsIn(dir: string, now = Date.now()): string[] {
   let names: string[];
   try {
-    names = fs.readdirSync(dir);
+    names = scannedNames(dir) ?? fs.readdirSync(dir);
   } catch {
     return [];
   }
@@ -164,9 +170,11 @@ export function downloadsIn(dir: string, now = Date.now()): string[] {
     if (!DOWNLOADING.test(name.normalize("NFC"))) return false;
     const p = path.join(dir, name);
     try {
-      let at = fs.statSync(p).mtimeMs;
+      const st = statOf(p);
+      if (!st) return false;
+      let at = st.mtimeMs;
       // a bundle (Safari): what is written is inside it
-      if (fs.statSync(p).isDirectory()) for (const f of collectFiles([p])) at = Math.max(at, fs.statSync(f).mtimeMs);
+      if (st.dir) for (const f of collectFiles([p])) at = Math.max(at, statOf(f)?.mtimeMs ?? at);
       return now - at < STALLED_MS;
     } catch {
       return false;
