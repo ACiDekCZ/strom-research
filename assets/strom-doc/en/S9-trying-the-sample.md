@@ -161,7 +161,11 @@ When the sample does not download or cannot be opened, the app says why in one w
 - **Controls:** app: **Open the small sample**, **Try again**, **Close**; the small sample also **New tree → Try the
   small sample** and the link **Try the small sample** at an empty tree.
 - **Since:** app 3.33.0 (the small sample since app 3.29.0 under the name **Try a sample tree**)
+- **From app 3.38.0:** the locations of the small sample's places are kept, as after **Keep**
+  ([A6.5.9](A6-views.md#A6.5.9)): neither the map nor the places report a suspicious location (**!**) at them, even
+  though the places of the emigrant family lie far from each other.
 
+<!-- zdroj 3.38.0: app:222c99ef src/demo-tree.ts (places keptAt: placeGeoHash) · src/__tests__/demo-places-no-check.test.ts · dirigent:prace/1210-app-ux-opravy O5 -->
 <!-- zdroj: app:src/ui/showcase-open-ui.ts showcaseErrorText, showShowcaseError (retry jen offline a server), createShowcaseTree, dropShowcaseTree · src/showcase-download.ts downloadShowcase, showcaseRoomNeeded (2×), showcaseRoomShort, showcaseFetchFailure · src/ui/import-export.ts loadDemoTree, openDemoTree (markDemoTree) · index.html demo.tryDemoSmall (Nový strom, prázdný stav) · strings.ts sample.errTitle, errOffline, errServer, errSpaceTitle, errSpace, errBrokenTitle, errBroken, errFormat, retry, openSmall, demo.treeName, demo.tryDemoSmall · app b831dcdd -->
 
 <a id="S9.4"></a>

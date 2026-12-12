@@ -14,6 +14,7 @@ import { which } from "./which.ts";
 import { noteSpawn, timed } from "./timing.ts";
 import { waitingOnGit } from "./gitwait.ts";
 import { gitRefusedWhere, gitRefusedWords, gitUnwritable, refusedCode, writeRefusal } from "./writable.ts";
+import { gitAtWork } from "./gitprocs.ts";
 
 export interface GitResult {
   status: number;
@@ -28,6 +29,196 @@ const GIT_ENV = {
   GIT_OPTIONAL_LOCKS: "0",
   LC_ALL: "C",
 };
+
+/**
+ * What git runs of a research's own settings, never, for any strom (1212): a research's .git is written by an agent's
+ * sandbox (Codex's below full: every change strom makes is a commit), while strom runs git outside it — the strom that
+ * started the agent, its readers' relay, the bridge, the person's own strom later. So a hook of .git/hooks (or the
+ * folder core.hooksPath names), a core.fsmonitor program, a signing program are never started: set on git's command
+ * line (GIT_CONFIG_COUNT, git 2.31 or newer), which a repository's own config never overrides. strom commits with
+ * git's plumbing and needs none of them. What else of a repository's config would run a program is refused before git
+ * starts (unsafeGitSettings).
+ */
+export const GIT_SAFE: ReadonlyArray<readonly [string, string]> = [
+  ["core.hooksPath", "/dev/null"],
+  ["core.fsmonitor", "false"],
+  ["commit.gpgSign", "false"],
+  ["tag.gpgSign", "false"],
+  ["log.showSignature", "false"],
+];
+
+/** The environment strom runs git with: its own (GIT_ENV) and GIT_SAFE after whatever the environment set on git's command line. */
+export function gitEnv(base: Env = process.env): Record<string, string | undefined> {
+  const before = Number(base.GIT_CONFIG_COUNT);
+  const n = Number.isInteger(before) && before > 0 ? before : 0;
+  const out: Record<string, string | undefined> = { ...base, ...GIT_ENV };
+  GIT_SAFE.forEach(([key, value], i) => {
+    out[`GIT_CONFIG_KEY_${n + i}`] = key;
+    out[`GIT_CONFIG_VALUE_${n + i}`] = value;
+  });
+  out.GIT_CONFIG_COUNT = String(n + GIT_SAFE.length);
+  return out;
+}
+
+/**
+ * The keys of a repository's config that make git run a program or read another file, which GIT_SAFE cannot set aside
+ * (a driver is named by the research's own .gitattributes): an include, a filter, a diff or merge driver, an external
+ * diff, a hook of git's config, another worktree. Names as `git config --name-only` gives them (lower case but a
+ * subsection).
+ */
+const UNSAFE_GIT_KEYS: readonly RegExp[] = [/^include\./u, /^includeif\./u, /^filter\..+\.(?:clean|smudge|process)$/u, /^diff\..+\.(?:textconv|command)$/u, /^diff\.external$/u, /^merge\..+\.driver$/u, /^hook\./u, /^core\.worktree$/u];
+/** Words one of those keys holds: a config with none of them is read no further (most are git init's few lines). */
+const UNSAFE_GIT_WORDS = ["include", "filter", "diff", "merge", "hook", "worktree"];
+
+/**
+ * What unsafeGitSettings found of a config's content (never of its stamp: an agent's sandbox writes a research's .git,
+ * and sets a file's times and size as it likes — N6, 1212). The content alone says what git would run of it.
+ */
+const settingsSeen = new Map<string, string | undefined>();
+const SETTINGS_SEEN_MAX = 64;
+/** A config larger than this is asked of git each time, never kept (a research's config is a few lines). */
+const SETTINGS_SEEN_BYTES = 64 * 1024;
+
+/** Whether `head` is a HEAD git takes (git's validate_headref): a link into refs/, "ref: refs/…", or a commit's hash. */
+function validHead(head: string): boolean {
+  try {
+    const st = fs.lstatSync(head);
+    if (st.isSymbolicLink()) return fs.readlinkSync(head).startsWith("refs/");
+    if (!st.isFile()) return false;
+    const text = fs.readFileSync(head, "latin1").slice(0, 256);
+    return /^ref:\s*refs\//u.test(text) || /^[0-9a-f]{40}/u.test(text);
+  } catch {
+    return false;
+  }
+}
+
+/** The common folder of a git folder: the one its commondir file names, else itself. */
+function commonDirOf(gitDir: string): string {
+  try {
+    const named = fs.readFileSync(path.join(gitDir, "commondir"), "utf8").replace(/[\r\n]+$/u, "");
+    return named ? path.resolve(gitDir, named) : gitDir;
+  } catch {
+    return gitDir;
+  }
+}
+
+/** Whether git surely takes `dir` as a git folder (git's is_git_directory: a valid HEAD, objects and refs it can enter). */
+function surelyGitDir(dir: string): boolean {
+  if (!validHead(path.join(dir, "HEAD"))) return false;
+  const common = commonDirOf(dir);
+  try {
+    fs.accessSync(path.join(common, "objects"), fs.constants.X_OK);
+    fs.accessSync(path.join(common, "refs"), fs.constants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Every git folder git may take for the repository `cwd` is in — looked for anew each time, as git looks for it (a
+ * .git folder; the folder a .git file names; the folder itself when it is one, bare), never kept: an agent's sandbox
+ * may swap .git for a file naming another folder, or make .git one git refuses so that the folder above it is taken
+ * (N6, 1212). More than git takes rather than fewer: the search goes up until a folder git surely takes.
+ */
+function gitDirsOf(cwd: string): string[] {
+  const found: string[] = [];
+  for (let dir = path.resolve(cwd); ; dir = path.dirname(dir)) {
+    const dot = path.join(dir, ".git");
+    let st: fs.Stats | undefined;
+    try {
+      st = fs.statSync(dot);
+    } catch {
+      st = undefined;
+    }
+    if (st?.isFile()) {
+      // git's gitfile: "gitdir: <path>" from its first byte, the line ends cut; anything else git refuses (it stops there)
+      let text = "";
+      try {
+        text = fs.readFileSync(dot, "utf8");
+      } catch {
+        // git refuses it
+      }
+      const named = text.startsWith("gitdir: ") ? text.slice(8).replace(/[\r\n]+$/u, "") : "";
+      if (named) found.push(path.resolve(dir, named));
+      return found;
+    }
+    if (st?.isDirectory()) {
+      found.push(dot);
+      if (surelyGitDir(dot)) return found;
+    }
+    // the folder itself, a bare repository
+    if (fs.existsSync(path.join(dir, "HEAD"))) {
+      found.push(dir);
+      if (surelyGitDir(dir)) return found;
+    }
+    if (path.dirname(dir) === dir) return found;
+  }
+}
+
+/** The config files git reads of a git folder: its own (config.worktree) and its common folder's. */
+function gitConfigFiles(gitDir: string): string[] {
+  const dirs = [gitDir, commonDirOf(gitDir)];
+  return [...new Set(dirs.flatMap((d) => [path.join(d, "config"), path.join(d, "config.worktree")]))];
+}
+
+/** The unsafe key (UNSAFE_GIT_KEYS) of a config's content, read by git itself from a copy of exactly that content. */
+function unsafeKeyOf(bytes: Buffer): string | undefined {
+  const text = bytes.toString("latin1").toLowerCase();
+  if (!UNSAFE_GIT_WORDS.some((w) => text.includes(w))) return undefined;
+  const content = bytes.toString("latin1");
+  if (settingsSeen.has(content)) return settingsSeen.get(content);
+  // git's own reading (never its includes: --file reads none), never a parser of strom's own — of a private copy, so
+  // what is checked is what was read, whatever is written into the research meanwhile
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "strom-gitcfg-"));
+  let key: string | undefined;
+  try {
+    const copy = path.join(dir, "config");
+    fs.writeFileSync(copy, bytes, { mode: 0o600 });
+    const r = spawnSync(gitProgram() ?? "git", ["config", "--file", copy, "--name-only", "--list"], { encoding: "utf8", env: gitEnv(), windowsHide: true, timeout: GIT_READ_TIMEOUT_MS });
+    const names = r.status === 0 ? r.stdout.split(/\r?\n/u).filter(Boolean) : [];
+    key = r.status === 0 ? names.find((n) => UNSAFE_GIT_KEYS.some((re) => re.test(n.toLowerCase()))) : "(the file git could not read)";
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+  if (content.length > SETTINGS_SEEN_BYTES) return key;
+  if (settingsSeen.size >= SETTINGS_SEEN_MAX) settingsSeen.delete(settingsSeen.keys().next().value!);
+  settingsSeen.set(content, key);
+  return key;
+}
+
+/**
+ * A key of the repository `cwd` is in that would make git run a program (UNSAFE_GIT_KEYS), and its file — or undefined.
+ * Looked at anew before every git (N6, 1212): the git folder found as git finds it, each config read whole; only what
+ * git said of a content already seen is kept (by the content itself). A bridge, strom run and a chat live long and run
+ * git after an agent worked: nothing they saw before it counts.
+ */
+export function unsafeGitSettings(cwd: string): { key: string; file: string } | undefined {
+  for (const gitDir of gitDirsOf(cwd))
+    for (const file of gitConfigFiles(gitDir)) {
+      let bytes: Buffer;
+      try {
+        bytes = fs.readFileSync(file);
+      } catch (e) {
+        if ((e as NodeJS.ErrnoException).code === "ENOENT" || (e as NodeJS.ErrnoException).code === "ENOTDIR") continue;
+        return { key: "(the file git could not read)", file };
+      }
+      const key = unsafeKeyOf(bytes);
+      if (key) return { key, file };
+    }
+  return undefined;
+}
+
+/** Refused before git starts in a repository whose own config would make it run a program (unsafeGitSettings). */
+export function refuseUnsafeGit(cwd: string): void {
+  const bad = unsafeGitSettings(cwd);
+  if (!bad) return;
+  throw new StromError(`the research's git settings (${bad.file}) have ${bad.key}, which makes git run a program or read another file — strom runs no git over them (a research's .git may be written by an agent's sandbox)`, {
+    code: "git.unsafe-settings",
+    hint: `unless it was set there on purpose, remove it: git config --file "${bad.file}" --unset-all ${bad.key}`,
+    details: { file: bad.file, key: bad.key },
+  });
+}
 
 const PROFILE = process.env.STROM_PROFILE === "1";
 
@@ -145,6 +336,7 @@ export function gitSlowError(cmd: string, cwd: string, ms: number): StromError {
 export function runGit(cwd: string, args: string[], input?: string, extraEnv: Record<string, string> = {}): GitResult {
   const t0 = PROFILE ? performance.now() : 0;
   noteSpawn();
+  refuseUnsafeGit(cwd);
   const limit = gitLimit(args, input);
   // a step of its own while measured: what /status waited for (core/livestatus.ts)
   const r = timed(`git ${args[0] ?? ""}`, () => withStdin(input, (stdin) =>
@@ -153,7 +345,7 @@ export function runGit(cwd: string, args: string[], input?: string, extraEnv: Re
         cwd,
         stdio: [stdin, "pipe", "pipe"],
         encoding: "utf8",
-        env: { ...process.env, ...GIT_ENV, ...extraEnv },
+        env: { ...gitEnv(), ...extraEnv },
         maxBuffer: 256 * 1024 * 1024,
         windowsHide: true,
         ...(limit ? { timeout: limit.ms, killSignal: "SIGKILL" as const } : {}),
@@ -191,19 +383,21 @@ function gitInterrupted(args: string[], r: GitResult): StromError | undefined {
  */
 export function runGitLater(cwd: string, args: string[], timeoutMs = 60_000): Promise<GitResult> {
   return new Promise((resolve) => {
+    const bad = unsafeGitSettings(cwd);
+    if (bad) return resolve({ status: 1, stdout: "", stderr: `the research's git settings (${bad.file}) have ${bad.key}: strom runs no git over them` });
     execFile(
       gitProgram() ?? "git",
       args,
-      { cwd, encoding: "utf8", env: { ...process.env, ...GIT_ENV }, maxBuffer: 64 * 1024 * 1024, timeout: timeoutMs, killSignal: "SIGKILL", windowsHide: true },
+      { cwd, encoding: "utf8", env: gitEnv(), maxBuffer: 64 * 1024 * 1024, timeout: timeoutMs, killSignal: "SIGKILL", windowsHide: true },
       (err, stdout, stderr) => resolve({ status: err ? (typeof err.code === "number" ? err.code : 1) : 0, stdout: stdout ?? "", stderr: stderr || (err ? err.message : "") }),
     );
   });
 }
 
 /** A git that failed: interrupted, refused writing into the research (git.unwritable), or its own words. */
-function gitFailed(cwd: string, args: string[], r: GitResult, what = `git ${args[0]}`): StromError {
+function gitFailed(cwd: string, args: string[], r: GitResult, what = `git ${args[0]}`, kept?: LockKept): StromError {
   const said = r.stderr.trim() || r.stdout.trim();
-  return gitInterrupted(args, r) ?? (gitRefusedWords(said) ? gitUnwritable(gitRefusedWhere(cwd, said), said) : indexLocked(said) ? indexLockedError(what, said) : new StromError(`${what} failed: ${said}`));
+  return gitInterrupted(args, r) ?? (gitRefusedWords(said) ? gitUnwritable(gitRefusedWhere(cwd, said), said) : indexLocked(said) ? indexLockedError(what, said, kept) : new StromError(`${what} failed: ${said}`));
 }
 
 /** git refused because its index is locked ("Unable to create '…/index.lock': File exists"). */
@@ -211,21 +405,39 @@ function indexLocked(said: string): boolean {
   return /index\.lock['"]?: File exists/u.test(said);
 }
 
+/** Said by a git that failed: its error, else its output. */
+const saidBy = (r: GitResult) => r.stderr.trim() || r.stdout.trim();
+
 /**
- * git's index locked: another git at work in the research, or the lock a git that ended mid-way left (killed with the
- * command that ran it). Never "remove the file manually" for a person: strom repair takes a stale one away.
+ * git's index locked, and the lock kept (freeLeftIndexLock): a git still at work, or a lock younger than
+ * STALE_INDEX_LOCK_MS — one a git that ended mid-way left strom takes away by itself once it is that old (K072: never
+ * strom repair for it, which returned the research to its sealed state as well; never "remove the file manually").
  */
-function indexLockedError(what: string, said: string): StromError {
+function indexLockedError(what: string, said: string, kept?: LockKept): StromError {
+  const working = kept === "at-work" || kept === "held";
   return new StromError(`${what} failed: git's index is locked (.git/index.lock) — another git is at work in the research, or one that ended mid-way left its lock`, {
-    hint: "strom repair   (takes away a lock no git has held for 10 minutes; then run the command again)",
+    hint: working
+      ? "run the command again once the other git has ended   (another strom, or a program working with git; a lock no git holds any more strom takes away by itself)"
+      : `run the command again in a few minutes   (a lock no git holds strom takes away by itself once it is ${STALE_INDEX_LOCK_MS / 60_000} minutes old)`,
     code: "git.index-locked",
+    ...(working ? { hintCode: "git.index-locked.at-work" } : {}),
     details: [said],
   });
 }
 
+/**
+ * A git that writes: refused for a lock of git's index a git that ended mid-way left (freeLeftIndexLock), the lock taken
+ * away and the git run once more (K072).
+ */
 function git(cwd: string, args: string[], input?: string): string {
-  const r = runGit(cwd, args, input);
-  if (r.status !== 0) throw gitFailed(cwd, args, r);
+  let r = runGit(cwd, args, input);
+  let kept: LockKept | undefined;
+  if (r.status !== 0 && !r.signal && indexLocked(saidBy(r))) {
+    const left = freeLeftIndexLock(cwd);
+    if (left.freed) r = runGit(cwd, args, input);
+    else kept = left.kept;
+  }
+  if (r.status !== 0) throw gitFailed(cwd, args, r, undefined, kept);
   return r.stdout;
 }
 
@@ -558,11 +770,12 @@ export function showFiles(dir: string, rev: string, files: string[]): Map<string
   const out = new Map<string, string | undefined>();
   if (files.length === 0) return out;
   const args = ["cat-file", "--batch"];
+  refuseUnsafeGit(dir);
   const r = withStdin(files.map((f) => `${rev}:${f.replace(/\\/g, "/")}`).join("\n") + "\n", (stdin) =>
     spawnSync(gitProgram() ?? "git", args, {
       cwd: dir,
       stdio: [stdin, "pipe", "pipe"],
-      env: { ...process.env, ...GIT_ENV },
+      env: gitEnv(),
       maxBuffer: 1024 * 1024 * 1024,
       windowsHide: true,
       timeout: GIT_INPUT_TIMEOUT_MS,
@@ -625,8 +838,10 @@ export function unstage(dir: string, paths: string[]): string | undefined {
   let said: string | undefined;
   for (const part of pathParts(paths.map((p) => p.replace(/\\/g, "/")))) {
     try {
-      const r = runGit(dir, ["reset", "-q", "--", ...part]);
-      if (r.status !== 0) said ??= r.stderr.trim() || r.stdout.trim() || `git reset ended with ${r.status}`;
+      let r = runGit(dir, ["reset", "-q", "--", ...part]);
+      // a lock a git that ended mid-way left: taken away, git reset once more (K072)
+      if (r.status !== 0 && !r.signal && indexLocked(saidBy(r)) && freeLeftIndexLock(dir).freed) r = runGit(dir, ["reset", "-q", "--", ...part]);
+      if (r.status !== 0) said ??= saidBy(r) || `git reset ended with ${r.status}`;
     } catch (e) {
       said ??= (e as Error).message;
     }
@@ -650,6 +865,39 @@ export function staleIndexLock(dir: string, now = Date.now()): string | undefine
   } catch {
     return undefined;
   }
+}
+
+/** Why a lock of git's index stays: young (younger than STALE_INDEX_LOCK_MS), a git at work, or held open by a program. */
+export type LockKept = "young" | "at-work" | "held";
+
+/**
+ * Take away a lock of git's index a git that ended mid-way left (K072: killed with the command that ran it — a closed
+ * window, an agent's limit on a long command — every write after it refused): only the lock, never another file of
+ * .git; only one STALE_INDEX_LOCK_MS old (git holds its index for a moment while it writes it); never while a git is
+ * at work in the research, as far as the system says (gitAtWork; where it cannot say, the lock's age alone). On Windows
+ * a lock a live git holds open is not removed either (held). Nothing of the research is lost: the lock holds no work, git's
+ * index stays as it was before the git that left it. `atWork` stands in for the table of processes (tests).
+ */
+export function freeLeftIndexLock(dir: string, o: { now?: number; atWork?: (root: string) => boolean | undefined } = {}): { freed?: string; kept?: LockKept } {
+  const lock = indexLock(dir);
+  let st: fs.Stats;
+  try {
+    st = fs.statSync(lock);
+  } catch {
+    return {};
+  }
+  if (!st.isFile()) return { kept: "held" };
+  if ((o.now ?? Date.now()) - st.mtimeMs < STALE_INDEX_LOCK_MS) return { kept: "young" };
+  if ((o.atWork ?? gitAtWork)(dir) === true) return { kept: "at-work" };
+  try {
+    // the same lock as was looked at (never one a git made meanwhile)
+    const now = fs.statSync(lock);
+    if (now.mtimeMs !== st.mtimeMs || now.size !== st.size || now.ino !== st.ino) return { kept: "young" };
+    fs.unlinkSync(lock);
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === "ENOENT" ? { freed: lock } : { kept: "held" };
+  }
+  return { freed: lock };
 }
 
 /** File content at a revision, or undefined if it did not exist there. */

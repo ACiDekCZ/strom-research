@@ -10,6 +10,7 @@ import type { Task } from "./model.ts";
 import type { Tree } from "./tree.ts";
 import { loadSaves } from "./browser.ts";
 import { imagesIndex } from "./mediaindex.ts";
+import { statOf } from "./inboxscan.ts";
 import { parseImageList } from "./media.ts";
 import { againPending, awaitedMissing, bookTimes, folderBusy, folderFiles, inboxWaits, numberFiles, registeredImages, type InboxWait } from "./inboxwait.ts";
 
@@ -42,12 +43,9 @@ function waitedSince(tree: Tree, ws: InboxWait[]): number {
 
 /** The time of a file or folder last changed (its content or its place: a file copied keeps its old time, not its ctime). */
 function touched(p: string): number {
-  try {
-    const st = fs.statSync(p);
-    return Math.max(st.mtimeMs, st.ctimeMs);
-  } catch {
-    return 0;
-  }
+  // (the bridge: from the folder's scan while it holds, core/inboxscan.ts)
+  const st = statOf(p);
+  return st ? Math.max(st.mtimeMs, st.ctimeMs) : 0;
 }
 
 /** The agent's own browser still saves for one of these tasks (strom media save, not taken yet): its saves' last time. */

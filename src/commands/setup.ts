@@ -77,7 +77,7 @@ import { raiseHouseTasks } from "../core/houseauto.ts";
 import { update } from "../core/records.ts";
 import { phrase } from "../core/phrases.ts";
 import { worsenings, type Worsening } from "../core/tunereset.ts";
-import { resetReading } from "../cli/tunereset.ts";
+import { dearerText, DEARER_DETAILS, resetReading, worseText } from "../cli/tunereset.ts";
 import { loadRollup, manyWeb, type Unit } from "../core/readstats.ts";
 import { WEB_PER_HOST, WEB_SOFT } from "../core/metrics.ts";
 import { isArchive } from "../core/mode.ts";
@@ -761,7 +761,11 @@ function diagnoseInto(
     // …and a change of strom's after which the reading got clearly worse (core/tunereset.ts): the readings less sure —
     // taken back by selfTune itself at once (A8), said here only where it could not be (another strom held the moment);
     // only dearer — kept, its way back said (strom doctor --fix: on the person's yes)
-    for (const w of tuneWorse(tr, ctx, tuned.rollup?.units)) add("tuneworse", w.kind === "accuracy" ? "warn" : "ok", worseText(w, lang), w.command, w.kind === "accuracy" ? "tune" : undefined);
+    const worse = tuneWorse(tr, ctx, tuned.rollup?.units);
+    for (const w of worse.filter((x) => x.kind === "accuracy")) add("tuneworse", "warn", worseText(w, lang), w.command, "tune");
+    // only dearer: one line however many sets (found on a real research: ten lines of the same), each set in --report
+    const dearer = worse.filter((x) => x.kind === "cost");
+    if (dearer.length) add("tuneworse", "ok", dearerText(dearer, lang), dearer.length === 1 ? dearer[0]!.command : DEARER_DETAILS);
     // a site an agent asked many pages of in one session with its own web tools, lately: a connector is the gentle way
     // (an archive: nobody works there, nothing said of an agent)
     // (past the soft threshold, where the hook advises the connector)
@@ -803,24 +807,6 @@ function tuneWorse(tree: Tree, ctx: Context, units?: Unit[]): Worsening[] {
   } catch {
     return [];
   }
-}
-
-/** A worsening as doctor says it, in the person's language. */
-function worseText(w: Worsening, lang: string): string {
-  const t = (key: UIKey, values: Record<string, string | number> = {}) => ui(lang, key, values);
-  const nf = (n: number, digits: number) => new Intl.NumberFormat(lang, { maximumFractionDigits: digits }).format(n);
-  const shown = (v: number) => (w.metric !== "M1" ? `${nf(Math.round(v * 100), 0)} %` : w.unit === "usd" ? `$${v < 1 ? v.toFixed(3) : v.toFixed(2)}` : nf(v, 0));
-  const values = {
-    scope: w.scope === "key" ? t("ui.tune.reset.scope.key") : w.scope.replace(/^book:/u, ""),
-    at: w.at.slice(0, 10),
-    what: ui(lang, `ui.tune.what.${w.what}` as UIKey) || w.what,
-    metric: t(`ui.tune.m.${w.metric}` as UIKey),
-    before: shown(w.before),
-    after: shown(w.after),
-    nb: w.nb,
-    na: w.na,
-  };
-  return t(w.kind === "accuracy" ? "ui.doc.tuneworse.a" : "ui.doc.tuneworse.b", values);
 }
 
 /** strom doctor --fix: each change after which the reading got less sure returned to the default — on the person's yes. */

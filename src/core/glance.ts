@@ -28,6 +28,8 @@ export type Way = "up" | "down" | "other";
 export interface GlanceNow {
   /** Since when the agent works there (its session, or its run between two). */
   since: string;
+  /** The start of the session it works in now (a run's since stays the run's start; feature working.sessionSince). */
+  sessionSince?: string;
   paused?: { until: string; reason?: string };
   /** The line it works on (G…) and the way of it; none: off the lines. */
   line?: string;
@@ -48,6 +50,8 @@ export interface GlanceRun {
   way: Way;
   since: string;
   state: RunView["state"];
+  /** How many sessions it has done (as /status runs[].sessions). */
+  sessions: number;
   paused?: { until: string; reason?: string };
   /** The task at work (T…), while a session works. */
   task?: string;
@@ -238,6 +242,7 @@ export function glanceOf(tree: Tree, from: GlanceFrom): Glance {
     const family = str(w.family);
     return {
       since: str(w.since) ?? "",
+      ...(str(w.sessionSince) ? { sessionSince: str(w.sessionSince)! } : {}),
       ...pausedOf(w.paused),
       ...(line ? { line } : {}),
       way: line ? (lineWay.get(line) ?? "other") : "other",
@@ -308,6 +313,7 @@ export function withRuns(g: Glance, runs: readonly RunView[]): Glance {
       way: r.research ? (way.get(r.research) ?? "other") : "other",
       since: r.since,
       state: r.state,
+      sessions: r.sessions,
       ...pausedOf(r.paused),
       ...(r.task ? { task: r.task } : {}),
       ...(r.device ? { device: { id: r.device.id, ...(r.device.name ? { name: r.device.name } : {}) } } : {}),

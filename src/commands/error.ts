@@ -173,6 +173,16 @@ async function makeReport(ctx: Context, opts: Record<string, unknown>): Promise<
     if (whereGiven !== undefined && !(REPORT_WHERE as readonly string[]).includes(whereGiven))
       throw new UsageError(`--where takes ${REPORT_WHERE.join(", ")}, not ${whereGiven}`, { hint: "strom error --where chat", code: "error.where", params: { value: whereGiven, values: REPORT_WHERE.join(", ") } });
 
+    // an agent's report says what failed (K070: a report an agent made with no note said nothing of what it took for an
+    // error, and none was found): refused before anything is read — a person at a terminal as ever
+    if (agent && !str(opts.note)?.trim())
+      throw new UsageError("an agent's report says what failed: --note with the command, strom's message and the user's words", {
+        hint:
+          'strom error --where chat --note "<the command> — <strom\'s message> — <the user\'s words>"\n' +
+          "only when strom itself failed (a crash, an unexpected error, a message that says to report it) or the user asked to send one; a refusal of your own command or a warning of strom doctor is no failure of strom's: fix it or say it, offer no report",
+        code: "error.note.agent",
+      });
+
     // the research: the one worked on, else (outside one) every one known — in numbers only
     let root: string | undefined;
     let rootError: string | undefined;

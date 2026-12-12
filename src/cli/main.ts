@@ -15,6 +15,7 @@ import { Context, type IO } from "./context.ts";
 import { commands, match, type CommandDef, type Result } from "./registry.ts";
 import { asCommand, asCommandJson, counted, shellArg } from "./format.ts";
 import { groupHelpAs, helpAs } from "./help.ts";
+import { withArgsFile } from "./argsfile.ts";
 import { autoCommit } from "./commit.ts";
 import { takeOverOldSettings } from "../core/oldsettings.ts";
 import { assertIntact, settleNotesBack } from "../core/integrity.ts";
@@ -38,6 +39,8 @@ import { fireHooks, HOOK_INTERFACE } from "../core/hooks.ts";
 import { prependPath } from "../runners/runner.ts";
 import { shimDir } from "../commands/session.ts";
 import { isAgent } from "../core/which.ts";
+import { RELAYED_ENV, relayCall, relayedCommand } from "../core/relay.ts";
+import { noteCall } from "../core/sandbox.ts";
 import { sayGitWaiting } from "../core/gitwait.ts";
 import { ERROR_CODE, refuseInHelp, UNCLEAR_ERRORS } from "../core/helpmode.ts";
 import { noPermission } from "../core/writable.ts";
@@ -230,6 +233,13 @@ export async function main(argv: string[], io: IO, env: Env, cwd: string): Promi
 }
 
 async function mainOf(argv: string[], io: IO, env: Env, cwd: string): Promise<number> {
+  // the command line from a file (strom --args-file): its words in the option's place before anything reads them — no
+  // shell in between, which on Windows (strom.cmd through cmd.exe) would read % ! ^ & | < > of a text as its own (B079)
+  try {
+    argv = withArgsFile(argv, cwd, io.stdinText);
+  } catch (err) {
+    return printError(io, argv.includes("--json"), err, argv.includes("--debug"), undefined, env);
+  }
   const json = argv.includes("--json");
   const own = ownCommand(env);
   if (own) io = asOwnCommand(io, own, json, argv);
@@ -323,6 +333,16 @@ async function mainOf(argv: string[], io: IO, env: Env, cwd: string): Promise<nu
       const said = (def.options ?? []).flatMap((o) => (v[o.name] === undefined || v[o.name] === false ? [] : o.type === "boolean" ? [`--${o.name}`] : [`--${o.name}`, String(v[o.name])]));
       ctx.requireHuman(def.person, ["strom", ...def.path, ...[...parsed.positionals, ...said].map(shellArg)].join(" "), def.path[0]!, undefined, { window: false });
     }
+    // the command as typed, for a refusal that gives it to the person whole (a reader refused by an agent's sandbox)
+    noteCall(argv);
+    // A command that starts readers, in a session whose agent works in a sandbox no agent starts from (Codex's below
+    // full): run by the strom that started the session, outside that sandbox — its output said here (core/relay.ts).
+    // No relay alive: it goes on here, and the sandbox refuses it with what to do instead.
+    // (the strom outside notes it in the journal of commands, never both)
+    if (relayedCommand(env, def.path.join(" "))) {
+      const code = await relayCall(env, argv, cwd, io);
+      if (code !== undefined) return code;
+    }
     // The PATH of the person's terminal remembered (never an agent's, a hook's, one strom started); a strom the system
     // started (a link from the Strom app, the bridge, the phone's server) gets what of it is missing — and so do the
     // agents and readers it starts (core/userpath.ts)
@@ -353,7 +373,9 @@ async function mainOf(argv: string[], io: IO, env: Env, cwd: string): Promise<nu
     }
     // What is saved into a research, the user's hooks are told of (in the background).
     Tree.onCommit = (tree, ops, commit) => {
-      if (!ctx.settings.config.hooks?.length || env.STROM_HOOK) return;
+      // (never by a strom a readers' relay started outside an agent's sandbox: a hook's code is in the shared folder,
+      // which that sandbox writes — core/relay.ts)
+      if (!ctx.settings.config.hooks?.length || env.STROM_HOOK || env[RELAYED_ENV]) return;
       // this strom on the hook's PATH: it reads more of what was saved (strom person card P0012)
       fireHooks(ctx.settings.shared()?.value, ctx.settings.config.hooks, prependPath(env, shimDir(tree)), {
         interface: HOOK_INTERFACE,

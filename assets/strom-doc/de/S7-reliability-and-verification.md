@@ -301,7 +301,14 @@ einer Person. Arbeitet die Forschung gerade nicht, bietet die App an, sie sofort
   Meldung → **Jetzt bearbeiten**. Terminal: `strom verify bulk --scope … --try N` („ein Versuch, vorn in der
   Warteschlange: die nächste Sitzung nimmt ihn“).
 - **Gilt seit:** App 3.31.0, Forschung 1.36.0
+- **Ab App 3.38.0 (Forschung 1.43.0):** **Jetzt bearbeiten** öffnet das Fenster zum Starten, eingeengt auf die
+  Aufgaben der Probe: der Titel mit ihrer Anzahl, ohne **Automatisch** und **Nur 5 Aufgaben**, **Als Erstes kommt** mit
+  ihrer ersten Aufgabe und **Weitere (n)**, der Block **Agent** mit der Wahl von Agent, Modell und Gründlichkeit für
+  diesen Lauf ([S4.2.3](S4-research-from-the-app.md#S4.2.3)) und **Starten** (Marke KI und Terminal). Erst das öffnet
+  das Terminal wie bisher. Mit einer älteren Forschung öffnet ein Klick das Terminal wie bisher. Auf einem Gerät ist
+  der Block **Agent** in einem Blatt, die Felder untereinander.
 
+<!-- zdroj: app:fb6f4fff src/ui/verify-person-ui.ts processNow → okno spuštění s tasks (nadpis s počtem, bez Automaticky a Jen N, Jako první přijde + Další, do=tasks&task= jen se změněnými poli), src/ui/research-ui.ts (bez run.choose jedno kliknutí), list zařízení (blok Agent, 3 pole 44 px pod sebou), Zkusit znovu stejný odkaz, okno Přehledu předá volbu hlavnímu · dirigent:spec/181 -->
 <!-- zdroj: dirigent:spec/065-spolehlivost-a-znovu-overeni K7.1–K7.3 · prace/1119-app-065-p7, 1119-research-065-p7-drobnosti · app:f19d34cb src/ui/verify-person-ui.ts (tryHead: verify.tryFirst → tryFirstSubHead; bulkNote(knowsTitle › section); showVerifyBulkStarted: BULK_PROCESS_MS 15 s, closable, activeResearchNoAgent, work do=tasks workTasks, researchLinkFlags) · src/research-verify.ts verifyBulkStartedKind (plain / next / head / process: working false, work.tasks, workTaskIds) · src/verify-ui-model.ts VERIFY_TRY_PEOPLE 5 · strings.ts verify.tryFirstSubHead, bulkNote, bulkStartedIdle, bulkStartedNext, bulkStartedHead, processNow, bulkStarted · research:7116bb60 src/core/verify.ts verifyBulk (try → priority 3, queueAt next, first), src/commands/verify.ts (working), src/cli/menu-links.ts workOn (jen open a nedržené, asks výchozí ne, run --task), src/core/links.ts (task= jen s do=tasks, 1–100) · cs.json ui.verify.bulk.first, ui.link.work.picked.head, ui.link.work.picked, ui.link.work.picked.gone, ui.link.work.picked.none · CHANGELOG.cs.md 1.36.0 (dvě zkoušky v pořadí zadání) -->
 
 <a id="S7.6"></a>

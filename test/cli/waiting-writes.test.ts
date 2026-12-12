@@ -15,7 +15,7 @@ import path from "node:path";
 import { World, hasGit, readJsonFile } from "../helpers.ts";
 import { Tree } from "../../src/core/tree.ts";
 import { history } from "../../src/core/live.ts";
-import type { Input, Task } from "../../src/core/model.ts";
+import type { Input, Media, Task } from "../../src/core/model.ts";
 import { get, post } from "./sync.helpers.ts";
 
 const opts = { skip: !hasGit };
@@ -348,6 +348,96 @@ test("the bridge: busy while a send is being written or another strom holds the 
     assert.equal((await task(w, "T5")).sent, undefined);
   } finally {
     fs.rmSync(lock, { force: true });
+    await w.ok(["live", "stop"]);
+    w.cleanup();
+  }
+});
+
+/** A book (B1) with its scan registered as image 7 (page 12 by its calibration): the scan's bytes. */
+async function bookScan(w: World): Promise<{ scan: Buffer; media: string; file: string }> {
+  await w.ok(["recordset", "add", "Matrika Lhota N 1880–1900", "--kinds", "baptism", "--places", "Lhota", "--years", "1880-1900"]);
+  await w.ok(["recordset", "calibrate", "B1", "--point", "7=12"]);
+  const scan = fs.readFileSync(path.join(fixtures, "s0001.jpg"));
+  const dir = path.join(w.dir, "skeny");
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, "7.jpg"), scan);
+  await w.ok(["media", "add", path.join(dir, "7.jpg"), "--recordset", "B1", "--image", "7"]);
+  const m = Tree.open(w.cwd, w.env).list<Media>("media").find((x) => x.sha === sha(scan))!;
+  return { scan, media: m.id, file: path.join(w.home, "shared", m.file) };
+}
+
+test("strom intake --answers: a file the research has as a scan of a book is no answer — the task waits on, where and since when said (cs, en, de, pl); the file kept as material (1211 D14)", opts, async () => {
+  const w = await world();
+  const { scan, media, file } = await bookScan(w);
+  const since = Tree.open(w.cwd, w.env).get<Media>(media)!.accessed!;
+  const dl = path.join(w.dir, "Stažené");
+  fs.mkdirSync(dl, { recursive: true });
+  const reply = path.join(dl, "opis křtu.jpg".normalize("NFD"));
+  fs.writeFileSync(reply, scan);
+  const before = await task(w, "T4");
+  const r = await w.ok(["intake", reply, "--answers", "T4", "--json"]);
+  assert.deepEqual([r.json.task, r.json.state, r.json.handed], ["T0004", "waiting", []]);
+  assert.deepEqual(r.json.held, [{ file: "opis křtu.jpg", media, recordset: "B0001", title: "Matrika Lhota N 1880–1900", image: 7, page: "12", since }]);
+  const t4 = await task(w, "T4");
+  assert.deepEqual([t4.state, t4.files, t4.waitingOn], ["waiting", undefined, before.waitingOn], "it waits on, nothing handed");
+  // the person's file is never lost: kept as material of the task's people (waiting in the material), the scan as it was
+  const input = r.json.inputs[0] as Input;
+  assert.equal(input.sha, sha(scan));
+  assert.deepEqual([input.persons, r.json.waiting], [["P0001"], [input.id]]);
+  assert.ok(fs.existsSync(path.join(w.cwd, input.file!)));
+  assert.ok(fs.existsSync(file));
+  assert.equal(Tree.open(w.cwd, w.env).get<Media>(media)!.retracted, undefined);
+  // said in the research's language, and in the others it may be in
+  const text = (await w.ok(["intake", reply, "--answers", "T4"])).out;
+  assert.match(text, new RegExp(`opis křtu\\.jpg: výzkum ho už má – strana 12 knihy B0001 \\(Matrika Lhota N 1880–1900, snímek 7\\), od ${since}\\. Za odpověď na T0004 se nepočítá: úkol čeká dál\\.`, "u"));
+  assert.equal((await task(w, "T4")).state, "waiting");
+  for (const [lang, said] of [
+    ["en", /the research has it already – page 12 of B0001 \(Matrika Lhota N 1880–1900, image 7\), since .+\. No answer to T0004: it waits on\./u],
+    ["de", /die Datei ist schon in der Forschung – Seite 12 von B0001 .+ Keine Antwort auf T0004: die Aufgabe wartet weiter\./u],
+    ["pl", /badanie już go ma – strona 12 księgi B0001 .+ Nie jest odpowiedzią na T0004: zadanie czeka dalej\./u],
+  ] as const)
+    assert.match((await w.ok(["intake", reply, "--answers", "T4"], { env: { STROM_LANG: lang } })).out, said);
+  // another file for it still wakes it: only the same content is no answer
+  const other = path.join(dl, "odpověď.pdf");
+  fs.writeFileSync(other, "%PDF-1.4\nOpis\n%%EOF\n");
+  const ok = await w.ok(["intake", reply, other, "--answers", "T4", "--json"]);
+  assert.deepEqual([ok.json.state, ok.json.held.length], ["open", 1]);
+  assert.deepEqual((await task(w, "T4")).files!.map((f) => f.input), [ok.json.handed[0]]);
+  assert.notEqual(ok.json.handed[0], input.id);
+  assert.match((await w.ok(["check"])).out, /^ok/);
+  w.cleanup();
+});
+
+test("the bridge: a file for a task (X-Strom-Task) the research has as a scan of a book is no answer — 200, the task waits on, held and text say where and since when; the scan's file put back where it was missing (1211 D14)", bridged, async () => {
+  const w = await world();
+  const { scan, media, file } = await bookScan(w);
+  const since = Tree.open(w.cwd, w.env).get<Media>(media)!.accessed!;
+  const info = (await w.ok(["live", "start", "--json"])).json;
+  try {
+    const send = (b: Buffer, h: Record<string, string>) => put(`${info.url}/media/${sha(b)}`, b, { ...app, ...h });
+    const head = Tree.open(w.cwd, w.env).list<Task>("task").map((t) => [t.id, t.state]);
+    const r = await send(scan, { "X-Strom-Task": "T0004", "X-Strom-Name": encodeURIComponent("opis křtu.jpg".normalize("NFD")) });
+    assert.equal(r.status, 200, r.body);
+    const rb = JSON.parse(r.body);
+    assert.deepEqual([rb.known, rb.task, rb.state, rb.handed], [media, "T0004", "waiting", undefined]);
+    assert.deepEqual(rb.held, { media, recordset: "B0001", title: "Matrika Lhota N 1880–1900", image: 7, page: "12", since });
+    assert.equal(rb.text, `opis křtu.jpg: výzkum ho už má – strana 12 knihy B0001 (Matrika Lhota N 1880–1900, snímek 7), od ${since}. Za odpověď na T0004 se nepočítá: úkol čeká dál.`);
+    const t4 = await task(w, "T4");
+    assert.deepEqual([t4.state, t4.files], ["waiting", undefined]);
+    assert.deepEqual(Tree.open(w.cwd, w.env).list<Task>("task").map((t) => [t.id, t.state]), head, "no task woken, none added");
+    // never lost: the scan's file the research had gone from this computer is the one sent now
+    fs.rmSync(file);
+    const back = await send(scan, { "X-Strom-Task": "T0004" });
+    assert.equal(back.status, 200, back.body);
+    assert.equal(JSON.parse(back.body).state, "waiting");
+    assert.ok(fs.existsSync(file), "the scan's file put back");
+    assert.equal(sha(fs.readFileSync(file)), sha(scan));
+    // another file for it is its answer as before
+    const png = fs.readFileSync(path.join(fixtures, "png-bw.png"));
+    const ok = await send(png, { "X-Strom-Task": "T0004" });
+    assert.deepEqual([ok.status, JSON.parse(ok.body).state, JSON.parse(ok.body).held], [200, "open", undefined]);
+    assert.match((await w.ok(["check"])).out, /^ok/);
+  } finally {
     await w.ok(["live", "stop"]);
     w.cleanup();
   }

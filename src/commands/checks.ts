@@ -11,7 +11,7 @@ import { check, SHARED_MISSING, sharedMissing, type Finding } from "../core/chec
 import { guard } from "../core/guard.ts";
 import { unprovenPeople } from "../core/review.ts";
 import { AFTER_REPAIR_HINT, NOT_DOWNLOADED, OTHER_KEY, otherKeyError, verifyFast, verifyFull } from "../core/integrity.ts";
-import { HISTORY_REVERTED, LOST_HINT, REPAIR_ASKS_ABOVE, applyRepair, applyUndo, historyLost, isRecordFile, planRepair, planUndo, quarantines, repairAsks, repairWay, sameRepair, type RepairPlan, type UndoPlan } from "../core/repair.ts";
+import { HISTORY_REVERTED, LOST_HINT, REPAIR_ASKS_ABOVE, applyRepair, finishLeftWork, applyUndo, historyLost, isRecordFile, planRepair, planUndo, quarantines, repairAsks, repairWay, sameRepair, type RepairPlan, type UndoPlan } from "../core/repair.ts";
 import { otherKeys } from "../core/seal.ts";
 import { adoptSeal, keysToUnite } from "../cli/seal.ts";
 import { NeedsConsentError, StromError, UsageError } from "../core/errors.ts";
@@ -179,6 +179,8 @@ register(
     group: "history",
     tree: true,
     description:
+      "First, work strom sealed that a write left uncommitted (its commit stopped: a git that ended mid-way, its lock of\n" +
+      "git's index left) is committed as it is, the lock taken away — never returned to the sealed state.\n" +
       "Edited records are restored, records created outside strom are removed; copies of everything\n" +
       "that was replaced are kept in .strom/quarantine/<stamp>/ (strom repair undo <stamp> puts them back). Commits made\n" +
       "with git directly are undone for data/.\n" +
@@ -193,6 +195,9 @@ register(
       // what a person meets here in the research's language, an agent in English
       const agent = isAgent(ctx.env);
       const lang = agent ? "en" : tree.lang;
+      // first only a lock of git's index a git that ended mid-way left, and the work strom sealed that its write never
+      // committed, committed as it is (K072): never returned to the sealed state below
+      const left = tree.withTreeLock(() => finishLeftWork(tree));
       const asked = planRepair(tree);
       const asks = repairAsks(asked);
       if (asks) {
@@ -214,7 +219,11 @@ register(
       const unite = !!tree.key && otherKeys(tree.env, tree.config.id, tree.key).length > 0 && keysToUnite(tree).length > 0;
       const next = unite ? ui(lang, "ui.repair.unite") : undefined;
       // what an interrupted write left (a stale lock of git's index, what it staged): said before the rest
-      const index = [...(r.lock ? [ui(lang, "ui.repair.lock")] : []), ...(r.unstaged ? [ui(lang, "ui.repair.index", { n: r.unstaged })] : [])];
+      const index = [
+        ...(r.lock || left.lock ? [ui(lang, "ui.repair.lock")] : []),
+        ...(left.commit ? [ui(lang, "ui.repair.left-work", { n: left.files })] : []),
+        ...(r.unstaged + left.unstaged ? [ui(lang, "ui.repair.index", { n: r.unstaged + left.unstaged })] : []),
+      ];
       const text =
         r.restored.length + r.quarantined.length === 0
           ? r.resealed
@@ -230,7 +239,11 @@ register(
               r.stamp ? ui(lang, "ui.repair.undo.how", { command: `strom repair undo ${r.stamp}` }) : undefined,
               after.length ? ui(lang, "ui.repair.still", { n: after.length }) : next,
             );
-      return { text, data: { ...r, ok: after.length === 0, ...(unite ? { unite: "strom seal adopt" } : {}) }, exitCode: after.length ? 1 : 0 };
+      return {
+        text,
+        data: { ...r, lock: r.lock || left.lock, unstaged: r.unstaged + left.unstaged, ...(left.commit ? { committed: { commit: left.commit, files: left.files } } : {}), ok: after.length === 0, ...(unite ? { unite: "strom seal adopt" } : {}) },
+        exitCode: after.length ? 1 : 0,
+      };
     },
   },
   {

@@ -53,6 +53,7 @@ import { normId } from "../core/records.ts";
 import { settledClaim } from "../core/labels.ts";
 import { claimResolution, sentDevices, sideOf, sideText, sidesOf } from "../core/conflicts.ts";
 import { PROFILES } from "../agents/profiles.ts";
+import { checkRunChoice, runChoices } from "../core/runchoice.ts";
 import { isAgent } from "../core/which.ts";
 import { foldText, safeFolderName } from "../core/text.ts";
 import { StromError } from "../core/errors.ts";
@@ -671,10 +672,13 @@ const WORK_LIST = 5;
  * link names (do=tasks&task=T…,T…: the app's "work on them now", spec 065 K7.2): those still open and held by nobody,
  * one session each in the link's order (strom run --task), the rest said left out; none left: nothing started.
  */
-export async function workRun(ctx: Context, run: Run, lang: string, root: string, what: (typeof LINK_WORK_DOS)[number], n?: number, picked?: string[], byLine?: { research: string; agent?: string }): Promise<boolean> {
+export async function workRun(ctx: Context, run: Run, lang: string, root: string, what: (typeof LINK_WORK_DOS)[number], n?: number, picked?: string[], byLine?: { research: string }, choice: WorkChoice = {}): Promise<boolean> {
   const t = translator(lang);
   const tree = Tree.open(root, ctx.env);
   const max = ctx.settings.number("run.parallel", undefined, DEFAULT_RUN_PARALLEL);
+  // what this run alone works with (spec 181): checked against what the research offers, said in one sentence, never kept
+  const chosen = workChoice(ctx, t, tree, choice);
+  if (chosen === false) return false;
   let line: Research | undefined;
   if (byLine) {
     // a run of one line (spec 126): the line, the agent the app chose, and a refusal (the limit of runs, the line held,
@@ -682,8 +686,7 @@ export async function workRun(ctx: Context, run: Run, lang: string, root: string
     const r = tree.get<Research>(byLine.research);
     if (!r || r.type !== "research" || r.retracted) return stop(ctx, t("ui.link.direction.none", { id: byLine.research }));
     if (r.state !== "active") return stop(ctx, t("ui.link.work.line.state", { name: r.name, state: t(r.state === "paused" ? "ui.link.work.line.paused" : "ui.link.work.line.done") }));
-    if (byLine.agent && !agentsHere(ctx.env).some((a) => a.id === byLine.agent && a.cli && PROFILES[a.id])) return stop(ctx, t("ui.link.work.agent", { agent: PROFILES[byLine.agent]?.name ?? byLine.agent }));
-    if (!byLine.agent && !(await agentCliHere(ctx, run, lang, tree))) return false;
+    if (!chosen && !(await agentCliHere(ctx, run, lang, tree))) return false;
     const refused = runRefusal(root, { research: r.id, max });
     if (refused?.code === "run.line.older") return stop(ctx, t("ui.link.work.older", { name: r.name }));
     if (refused?.code === "run.line.held") {
@@ -694,7 +697,7 @@ export async function workRun(ctx: Context, run: Run, lang: string, root: string
     line = r;
   } else {
     // its sessions are strom run's: the agent's CLI not here said before anything else
-    if (!(await agentCliHere(ctx, run, lang, tree))) return false;
+    if (!chosen && !(await agentCliHere(ctx, run, lang, tree))) return false;
     // a run of the whole queue or a session of none of the lines' runs at work already (the app's state may be older
     // than the click): nothing more started; the runs of lines beside it count only against the limit of runs
     const busy = busyIn(tree);
@@ -704,7 +707,7 @@ export async function workRun(ctx: Context, run: Run, lang: string, root: string
     if (runs > 0 || sessions.length) return stop(ctx, t("ui.link.work.busy", { runs, sessions: sessions.length }));
     if (runRefusal(root, { max })) return stop(ctx, t("ui.link.work.cap", { running: runsAtWork(root).length, max }));
   }
-  if (picked) return workOn(ctx, run, lang, root, tree, picked);
+  if (picked) return workOn(ctx, run, lang, root, tree, picked, chosen);
   // the queue as strom run takes it: a story now and then, history by its pace, the one put next first, without what
   // others hold — a line's run: its tasks only; the whole queue's: without the tasks of the lines with a run of their own
   const held = othersAtWork(tree, tree.env).tasks;
@@ -740,7 +743,7 @@ export async function workRun(ctx: Context, run: Run, lang: string, root: string
   const gate = spec ? gateLabel(ctx.settings.shared()?.value, spec) : undefined;
   const note = lines(
     line ? t("ui.run.line", { name: line.name, research: line.id }) : undefined,
-    line && byLine?.agent ? t("ui.link.work.agent.is", { agent: PROFILES[byLine.agent]?.name ?? byLine.agent }) : undefined,
+    chosen ? t("ui.link.work.with", { with: chosen.said }) : undefined,
     t("ui.run.next"),
     ...shown.map((x, k) => `  ${String(k + 1).padStart(2)}. ${truncate(humanTask(fresh, x.what, lang), 100)}${forStory(x) ? t("ui.run.story") : forHistory(x) ? t("ui.run.ofhistory") : ""}${lacksImages(fresh, x) ? t("ui.plan.images") : ""}`),
     queue.length > shown.length ? `      ${t("ui.plan.more", { n: queue.length - shown.length })}` : undefined,
@@ -752,12 +755,55 @@ export async function workRun(ctx: Context, run: Run, lang: string, root: string
   const said = tasks !== undefined ? t("ui.link.what.work.tasks", { n: tasks }) : t("ui.link.what.work.loop");
   if (!(await asksToStart(ctx, lang, root, said, note, false))) return false;
   out(ctx, t("ui.link.work.stop"));
-  const of = line ? ["--research", line.id, ...(byLine?.agent ? ["--agent", byLine.agent] : [])] : [];
+  const of = [...(line ? ["--research", line.id] : []), ...(chosen ? chosen.args : [])];
   return (await run(tasks !== undefined ? ["run", ...of, "--tasks", String(tasks)] : ["run", ...of, "--loop"])) === 0;
 }
 
+/** What a link work asks this run alone to work with (spec 181): each left out as by default. */
+export interface WorkChoice {
+  agent?: string;
+  model?: string;
+  effort?: string;
+}
+
+/** A choice the research offers: strom run's options for it, and what it is said as ("Codex · gpt-6-astra · medium"). */
+interface WorkChosen {
+  args: string[];
+  said: string;
+}
+
+/**
+ * The link's choice checked against what the research offers (core/runchoice.ts): undefined — none asked, or the same as
+ * the default (strom run as it is); false — refused in one sentence (an agent not here, not ready, a model or an effort
+ * it does not offer), nothing started.
+ */
+function workChoice(ctx: Context, t: ReturnType<typeof translator>, tree: Tree, choice: WorkChoice): WorkChosen | undefined | false {
+  if (choice.agent === undefined && choice.model === undefined && choice.effort === undefined) return undefined;
+  const choices = runChoices(tree, ctx.settings, ctx.env);
+  const checked = checkRunChoice(choices, choice);
+  if ("refused" in checked) {
+    const r = checked.refused;
+    const agent = PROFILES[r.agent ?? choice.agent ?? ""]?.name ?? r.agent ?? choice.agent ?? "";
+    if (r.held) {
+      const resets = r.held.resets ? new Date(r.held.resets).toLocaleString(tree.lang, { weekday: "short", hour: "2-digit", minute: "2-digit" }) : "–";
+      const why = ["missing", "cli", "auth", "limit"].includes(r.held.why) ? t(`ui.link.work.why.${r.held.why}` as UIKey, { at: resets }) : t("ui.link.work.why.other");
+      stop(ctx, t("ui.link.work.with.held", { agent, why }));
+    } else if (r.field === "model") stop(ctx, t("ui.link.work.with.model", { agent, model: choice.model || t("ui.link.work.own") }));
+    else if (r.field === "effort") stop(ctx, t("ui.link.work.with.effort", { agent, effort: choice.effort || t("ui.link.work.own") }));
+    else stop(ctx, t("ui.link.work.agent", { agent }));
+    return false;
+  }
+  if (!checked.chosen) return undefined;
+  const w = checked.with;
+  const a = choices.agents.find((x) => x.id === w.agent)!;
+  const model = a.models.find((m) => m.id === w.model);
+  const said = [a.name, w.model ? (model?.nowName ?? model?.name ?? w.model) : t("ui.link.work.own"), ...(a.efforts.length ? [w.effort || t("ui.link.work.own")] : [])].join(" · ");
+  // every field given: the run works with exactly what was checked (another agent's default model and effort too)
+  return { args: ["--agent", w.agent, `--model=${w.model}`, ...(a.efforts.length ? [`--effort=${w.effort}`] : [])], said };
+}
+
 /** The tasks a link names worked on now (workRun): one session each, in the link's order, on the person's yes. */
-async function workOn(ctx: Context, run: Run, lang: string, root: string, tree: Tree, ids: string[]): Promise<boolean> {
+async function workOn(ctx: Context, run: Run, lang: string, root: string, tree: Tree, ids: string[], chosen: WorkChosen | undefined): Promise<boolean> {
   const t = translator(lang);
   const held = othersAtWork(tree, tree.env).tasks;
   const named = [...new Set(ids.map((id) => normId(id, "task")))];
@@ -769,6 +815,7 @@ async function workOn(ctx: Context, run: Run, lang: string, root: string, tree: 
   const gate = spec ? gateLabel(ctx.settings.shared()?.value, spec) : undefined;
   const note = lines(
     open.length < named.length ? t("ui.link.work.picked.gone", { n: named.length - open.length }) : undefined,
+    chosen ? t("ui.link.work.with", { with: chosen.said }) : undefined,
     t("ui.link.work.picked.head"),
     ...shown.map((x, k) => `  ${String(k + 1).padStart(2)}. ${truncate(humanTask(tree, x.what, lang), 100)}${lacksImages(tree, x) ? t("ui.plan.images") : ""}`),
     open.length > shown.length ? `      ${t("ui.plan.more", { n: open.length - shown.length })}` : undefined,
@@ -779,7 +826,7 @@ async function workOn(ctx: Context, run: Run, lang: string, root: string, tree: 
   );
   if (!(await asksToStart(ctx, lang, root, t("ui.link.what.work.picked", { n: open.length }), note, false))) return false;
   out(ctx, t("ui.link.work.stop"));
-  return (await run(["run", "--task", open.map((x) => x.id).join(",")])) === 0;
+  return (await run(["run", ...(chosen ? chosen.args : []), "--task", open.map((x) => x.id).join(",")])) === 0;
 }
 
 /**

@@ -123,8 +123,67 @@ export function writeJson(file: string, value: unknown): void {
   writeFileAtomic(file, stringifyCanonical(value));
 }
 
+/**
+ * The files readJson read, kept by what their stat says (inode, modification and change time, size): a thread of the
+ * bridge that reads the whole research again and again (the tree for the app after each commit, /status) reads only
+ * the files that changed since — reading tens of thousands of small records took seconds each time even from the
+ * disk's cache, a stat of each a tenth of a second (K071: the tree for the app after a commit 31–37 s on a long
+ * research). Off unless a thread turns it on (keepReads); each read is parsed anew (no object shared between reads).
+ */
+let readsKept: Map<string, { key: string; bytes: Buffer }> | undefined;
+let readsKeptBytes = 0;
+let readsKeptMax = 0;
+/** A file changed this recently may change again within the same tick of its clock: read again, not kept. */
+const READ_STABLE_MS = 2000;
+
+/** Turn on keeping the files readJson reads (at most maxBytes of them, the least used go first). */
+export function keepReads(maxBytes = 160 * 1024 * 1024): void {
+  readsKept ??= new Map();
+  readsKeptMax = maxBytes;
+}
+
+/** How many reads were answered from what was kept, and how many read from the disk (tests). */
+export const readsCount = { kept: 0, read: 0 };
+
+function keyOf(st: fs.BigIntStats): string {
+  return `${st.ino}:${st.mtimeNs}:${st.ctimeNs}:${st.size}`;
+}
+
+function readKept(kept: Map<string, { key: string; bytes: Buffer }>, file: string): Buffer {
+  let st: fs.BigIntStats | undefined;
+  try {
+    st = fs.statSync(file, { bigint: true });
+  } catch {
+    st = undefined;
+  }
+  const had = kept.get(file);
+  if (had) {
+    kept.delete(file);
+    if (st && had.key === keyOf(st)) {
+      // the most recently used last: the first ones go when there is no more room
+      kept.set(file, had);
+      readsCount.kept++;
+      return had.bytes;
+    }
+    readsKeptBytes -= had.bytes.length;
+  }
+  readsCount.read++;
+  const bytes = readFileRetrying(file);
+  // kept by what it was before the read: a file written meanwhile (renamed over, or in place) is another the next time
+  // (its inode or its times; one written in the same tick of the clock as before is never kept: READ_STABLE_MS)
+  if (!st || bytes.length !== Number(st.size) || bytes.length > readsKeptMax / 8 || Date.now() - Number(st.mtimeNs / 1_000_000n) < READ_STABLE_MS) return bytes;
+  kept.set(file, { key: keyOf(st), bytes });
+  readsKeptBytes += bytes.length;
+  for (const [f, k] of kept) {
+    if (readsKeptBytes <= readsKeptMax) break;
+    kept.delete(f);
+    readsKeptBytes -= k.bytes.length;
+  }
+  return bytes;
+}
+
 export function readJson<T = unknown>(file: string): T {
-  const text = readFileRetrying(file).toString("utf8");
+  const text = (readsKept ? readKept(readsKept, file) : readFileRetrying(file)).toString("utf8");
   try {
     return JSON.parse(text) as T;
   } catch (err) {

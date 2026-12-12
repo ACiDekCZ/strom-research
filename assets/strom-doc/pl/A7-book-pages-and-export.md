@@ -11,7 +11,7 @@ z nowszej wersji mają przy sobie jej numer.
 | **Strony rodu**, **Strony drzewa** | połączony zestaw stron rodów, rodzin i osób ([A7.5](#A7.5)) |
 | **Strona osoby** | całe życie jednej osoby, do przeglądania, druku i zapisu jako HTML ([A7.6](#A7.6)) |
 | **Aplikacja z danymi (HTML)** | samodzielny plik z aplikacją i drzewem ([A7.7](#A7.7)) |
-| **Wyślij rodzinie** | jeden plik e-mailem do otwarcia, uzupełnienia i odesłania ([S11.4](S11-protecting-living-people.md#S11.4)) |
+| **Wyślij rodzinie** | jeden plik e-mailem do otwarcia, uzupełnienia i odesłania ([A7.10](#A7.10), ochrona [S11.4](S11-protecting-living-people.md#S11.4)) |
 | **Plakat** | bieżący widok jako SVG, PNG lub wielostronicowy PDF ([S11.4](S11-protecting-living-people.md#S11.4)) |
 | **Podarować rodowód** | paczka ZIP z rodowodem jednej osoby lub pary: list przewodni, aplikacja, strony, księga, wachlarz, GEDCOM ([A7.9](#A7.9)) |
 | **Kopia zapasowa danych (JSON)**, **GEDCOM**, **Tabela osób (CSV)** | dane do przywrócenia i dla innych programów ([A2](A2-loading-a-family-tree.md)); kopia zapasowa jest wynikiem dla siebie ([S11.5](S11-protecting-living-people.md#S11.5)); własne kolumny, filtr i sortowanie: eksport z widoku Tabela ([A6.7.9](A6-views.md#A6.7.9)) |
@@ -398,10 +398,16 @@ miejsca życia na mapie, oś życia z historią, wycinki z ksiąg metrykalnych i
   (zapamiętywany dla drzewa, w przeciwnym razie z Ustawień). Sekcja **Dla badaczy** ma zamiast pewności danych grupę
   **Udokumentowanie danych** („Potwierdzone źródłami: 12 z 20 informacji”)
   ([S7.11](S7-reliability-and-verification.md#S7.11)).
+- **Od aplikacji 3.38.0:** mapa **Miejsc życia** grupuje bliskie miejsca w skupiska według pól siatki: skupisko to
+  pigułka z liczbą, opisana największym miejscem „i okolice” (na komputerze z latami); długa nazwa skraca się na końcu
+  słowa, a etykiety mieszczą się w wycinku mapy. Kliknięcie znacznika lub skupiska wypisuje jego miejsca w panelu pod
+  mapą (**Wyczyść wybór**, **Pokaż na liście**), drugie kliknięcie wybór kasuje. Do druku i bez JavaScriptu pod mapą
+  stoi **Grupy na mapie** („Dolní Lhota i okolice (3): 1, 2, 5”). Tak samo na stronach rodu i w zapisanych plikach.
 - **Obsługa:** menu karty osoby, **Strona osoby**; także z wachlarza; od aplikacji 3.35.0 także z edytora osoby,
   pierwsza pozycja menu ⋯ przy wierszu **Ród** ([A4.2](A4-surnames-and-families.md#A4.2)).
 - **Obowiązuje od:** aplikacja 3.18.0
 
+<!-- zdroj: app:0984be37 src/person-page-map.ts (shluky po polích mřížky, pilulka s počtem, areaMore, panel výběru pickClear/pickShow, klíč keyTitle/keyItem), src/map-label-fit.ts, src/family-pages-html.ts · strings.ts personPage.map.* -->
 <!-- zdroj 3.37.0: app:59769ebc, ffcd00aa src/person-page.ts (karty, čipy a štítky svazků, vějíř předků: krátký tvar roku), d28f9c9d (bereaved „po smrti partnera“, bez šrafy) · strings.ts personPage.chart.bereaved · CHANGELOG.cs.md 3.37.0 „Jednotné výstupy“ -->
 <!-- zdroj 3.37.0: app:df3582fe src/person-page.ts (značky, řádek původu, legenda, research.certainty), src/ui/person-page-ui.ts:1541 reliability (getPersonPageExport, isOutputReliability) · strings.ts personPage.research.certainty, sourced, reliability.help · dirigent:spec/167 §2 -->
 
@@ -792,3 +798,116 @@ jak wcześniej.
 - **Obowiązuje od:** aplikacja 3.36.0
 
 <!-- zdroj: app:93007c71 src/gift-tree.ts GiftCut.extended, islandsOff, giftCutIds (bloodCutIds + islandFamiliesOf, jen included), islandFamiliesOf (edge.hypos joins/join přes refnIndex bez dvojích čísel; island.hypos join → osoba výřezu; rodina = ostrovní osoby přes rodiče, děti, partnery mimo výřez), giftTreeCut (kniha, stránky, vějíř, plakát), giftIslandCount, giftIslandsIn · src/privacy.ts stripResearchWork (hypotézy a ostrov zůstanou, úkoly, hledání, čekání pryč) · src/gift-research-trace.ts giftResearchTrace (NOTE head/variants/join/shown/island, _STROM_EDGE/_STROM_ISLAND jen s číslem v souboru, omitted) · src/gift-package.ts:499 (withRefs = rozšířený pro aplikaci a GEDCOM, treeRefs = giftTreeCut pro stránky, knihu, vějíř, list), :689 outsideTree (app || gedcom) · src/gift-cover.ts:524 C.outsideTree, giftFacts z data · src/ui/gift-tree-ui.ts giftExtendedChoice (jen islandAll > 0), giftIslandList, giftSetExtended (islandsOff zůstanou), menu O.menuRemove, previewModel offTree, giftSettingsRows outside.summary, shownJoinsOf · src/gift-memory.ts parseCut extended, islandsOff · src/gift-batch.ts giftOwnDiff · src/ui/import-export.ts exportPersonExtended (z paměti daru, setExportPersonExtended neukládá), exportPersonCut (bez islandsOff), exportScoped byBlood (CSV), bookFromExportDialog (selection gift), posterFromExportDialog, exportTargetTreeGedcom researchTrace · index.html export-person-ext (hidden bez výzkumu) · src/ged-parser.ts:4559 (_STROM_* jen se SOUR STROM_RESEARCH) · strings.ts giftTree.outside.*, giftTree.trace.*, giftTree.cover.outsideTree · dirigent:spec/163 K1.1–K1.6, K2.1, K2.2 · dirigent:prace/1202-app-163-rozsireny-vyrez, 1203-app-163-vyrez-opravy -->
+
+<a id="A7.10"></a>
+## A7.10 Wyślij rodzinie
+
+**Wyślij rodzinie** zapisuje drzewo (całe, gałąź, rodowód osoby albo listę osób) jako jeden plik HTML z aplikacją,
+który krewny otworzy w przeglądarce, uzupełni i odeśle. Ochronę osób żyjących w pliku opisuje
+[S11.4](S11-protecting-living-people.md#S11.4), scalanie odpowiedzi [A8.5.2](A8-merging-trees.md#A8.5.2).
+
+| Kto | Co można wysłać | Opis |
+|---|---|---|
+| właściciel drzewa | całe drzewo, gałąź, rodowód osoby, lista osób; **Tylko zmiany** do wcześniejszego udostępnienia | [A7.10.1](#A7.10.1) |
+| właściciel i krewny | zdjęcia zmniejszone, pełne albo żadne; rozmiar pliku z góry | [A7.10.2](#A7.10.2) |
+| krewny, który plik dostał | **Tylko zmiany** albo **Całe drzewo** z powrotem | [A7.10.3](#A7.10.3) |
+
+- **Obsługa:** aplikacja: **Eksport…** › **Wyślij rodzinie**; u krewnego pasek nad drzewem › **Odeślij plik**.
+- **Obowiązuje od:** aplikacja 1.6.0 (pakiet zmian 1.8.0); udostępnianie pod nazwą, zdjęcia i **Odeślij** aplikacja
+  3.38.0
+
+<!-- zdroj 3.38.0: app:d3d493ae, 36b8c870, 37685130, f3ed60e3 src/ui/share-ui.ts showShareDialog, renderShareChoices, renderShareBack · index.html share-modal · strings.ts share.dialogTitle, scopeLabel, collabSend, backTitle · CHANGELOG.cs.md 3.38.0 „Poslat rodině a zpět“ · dirigent:spec/179 K1.1–K5.3 · dirigent:prace/1210-app-179-poslat-rodine-2 -->
+
+<a id="A7.10.1"></a>
+### A7.10.1 Dla kogo i tylko zmiany
+
+Drzewo pamięta każde udostępnienie. Udostępnienie całego drzewa nie musi więc następnym razem iść znowu w całości:
+wystarczy plik ze zmianami od ostatniego pliku, który krewny dostał.
+
+- **Dla kogo** (opcjonalne): udostępnienie zostanie zapisane pod tą nazwą („Udostępnienie zostanie zapisane pod tą
+  nazwą; następnym razem da się wysłać tylko zmiany.”). Bez nazwy nazywa się według daty („Udostępnienie 3.12”).
+  Drzewo pamięta najwyżej 50 udostępnień, najstarsze odchodzi pierwsze.
+- **Co wysłać** ma pod opcjami całego drzewa, gałęzi i osoby grupę **Tylko zmiany od wcześniejszego udostępnienia**:
+  dla każdego udostępnienia wiersz „Tylko zmiany – Marie · 3.12 · Całe drzewo”. Udostępnienie, do którego da się
+  wysłać tylko cały plik, jest tam nieaktywne („Marie · 3.12 · tylko cały plik”).
+- **Kiedy idą tylko zmiany:** udostępnienie całego drzewa, którego stan (dane, jakie wyszły) jest zapisany na
+  urządzeniu i którego ochrona osób żyjących jest znana. Udostępnienie gałęzi, rodowodu osoby albo listy idzie tylko
+  w całości. Zapisany stan drzewo trzyma przy ostatnich 5 zapisanych plikach; udostępnienie ze starszym stanem idzie
+  tylko w całości („… nie da się wysłać tylko zmian, stan tego udostępnienia nie jest już zapisany. Zostanie wysłany
+  cały plik.”). Przy włączonym szyfrowaniu i zablokowanej sesji stan się nie zapisuje.
+- **Zdanie pod opcją:** „Od udostępnienia 3.12 zmieniło się: … (0,4 MB). Plik zostanie dodany do drzewa
+  z udostępnienia 3.12.”; gdy nic się nie zmieniło („Od udostępnienia 3.12 nic się nie zmieniło.”), przycisk zapisu
+  zostaje nieaktywny. Zmiany liczy się względem ostatniego pliku tego samego udostępnienia (pierwszego udostępnienia
+  albo ostatniego pliku ze zmianami).
+- **Ochrona:** plik ze zmianami idzie z tą samą ochroną co udostępnienie („Ta sama ochrona co przy udostępnieniu 3.12:
+  {tryb}. Nie wybiera się jej ponownie.”). Osoby dodane od udostępnienia idą chronione tak samo, nigdy w całości.
+- **Propozycja:** gdy wybrane jest całe drzewo, a w polu **Dla kogo** jest nazwa udostępnienia, do którego idą tylko
+  zmiany, okno proponuje „Marie: da się wysłać tylko zmiany od udostępnienia 3.12 (0,4 MB).” z przyciskiem **Wyślij
+  tylko zmiany**.
+- **Wcześniejsze udostępnienia (N):** lista udostępnień z datą, zakresem, ochroną i informacją, czy idą zmiany.
+  **Zmień nazwę** zmienia nazwę na miejscu (Enter albo wyjście z pola zapisuje nazwę, Esc ją przywraca). **Usuń wpis**
+  pyta: „Udostępnienie „Marie” zniknie z listy razem z zapisanym stanem; potem da się wysłać tylko cały plik.
+  Odpowiedź na jego plik nadal zostanie rozpoznana.”
+- **Plik** nazywa się `{drzewo}-{dla kogo}.strom-changes.json` (**Zapisz plik ze zmianami**) i nie ma hasła; pola
+  **Dla kogo** przy nim nie ma. Po zapisie kolejnym stanem udostępnienia jest drzewo, jakie wyszło w pliku.
+- **U krewnego:** plik ze zmianami dodaje się tylko do drzewa, które powstało z tego udostępnienia, i tylko raz;
+  otwarty ponownie mówi „Te zmiany już są w drzewie – nie ma czego przyjąć.” Plik innego udostępnienia tego samego
+  nadawcy otwiera okno **Te zmiany należą do innego udostępnienia** („Plik ze zmianami, który wysyła Marie, nawiązuje
+  do udostępnienia z 3.12, z którego to drzewo nie pochodzi. …”) tylko z przyciskiem zamknięcia. Osoba, którą krewny
+  sam dodał i która wraca do niego chroniona (inicjały, rok), uzupełnia tylko to, czego jego drzewo nie ma; jego
+  danych nie nadpisuje.
+- **Obsługa:** **Wyślij rodzinie**: **Dla kogo**, **Co wysłać**, **Wcześniejsze udostępnienia (N)** › **Zmień
+  nazwę**, **Usuń wpis**.
+- **Obowiązuje od:** aplikacja 3.38.0
+
+<!-- zdroj 3.38.0: app:d3d493ae, 36b8c870 src/ui/share-ui.ts renderShareChoices (optgroup changesGroup, changesFor, wholeOnly), renderShareEarlier, startShareRename (Enter/Escape/blur), deleteShareRecord, renderShareScopeSum (changesSince, changesNone → btn.disabled, noBaseline, suggestChanges), submitShareDialog recordShare (každé sdílení; bez jména unnamedShare) · src/tree-manager.ts recordShare (SHARED_EXPORT_IDS_KEPT 50), renameShare, deleteShare (sharedExportIds zůstává) · src/share-owner.ts listShareChoices (scope ≠ whole → jen celý; noBaseline; privacyUnknown), ownerChangePreview (buildProtectedChangePacket addedWhole: false; empty bez heldBack), ownerChangeFileName, advanceShareBaseline, findPacketTarget (otherShare), ownerPacketTaken · src/share-baselines.ts MAX_BASELINES_PER_TREE 5, enforceRetention, pruneShareBaselines, saveBaselineJson (šifrování zamčené → neuloží) · 12bbe53a src/share-diff.ts applyThreeWay mergeObject fill · strings.ts share.recipientLabel, recipientHint, unnamedShare, changesGroup, changesFor, wholeOnly, changesSince, changesNone, samePrivacyAs, suggestChanges, suggestChangesBtn, noBaseline, earlier, rename, deleteRecord, deleteRecordConfirm, recordMeta, saveChanges, shareDiff.alreadyApplied, otherShareTitle, otherShare · dirigent:spec/179 K3.1 -->
+
+<a id="A7.10.2"></a>
+### A7.10.2 Zdjęcia i rozmiar pliku
+
+Zdjęcia są w pliku najcięższe. Okno podaje rozmiar pliku, zanim go utworzy.
+
+- **Zdjęcia:** **Zmniejszone** (domyślnie), **Pełne**, **Bez zdjęć**. Zmniejszone: obraz, którego dłuższy bok ma
+  ponad 1600 px, trafia do pliku jako JPEG z dłuższym bokiem 1600 px; PDF i inne dokumenty idą bez zmian. Drzewo
+  właściciela się nie zmienia, zmniejsza się tylko kopia w pliku. Kadr portretu pasuje także do zmniejszonego zdjęcia.
+  Okno pamięta ostatni wybór.
+- **Rozmiar:** „Plik będzie miał około 12 MB (aplikacja …, dane i 85 zdjęć …).”; przy gałęzi, osobie i liście tylko
+  zdjęcia osób z wycinka („… Tylko zdjęcia osób z tego wycinka.”). W trakcie liczenia „Trwa liczenie rozmiaru…”.
+- **Ponad 20 MB:** „Plik ma około 27 MB, e-mail może go nie przenieść.” z przyciskami **Zmniejsz zdjęcia** (przy
+  pełnych zdjęciach) i **Bez zdjęć**, przy udostępnieniu, do którego idą tylko zmiany, także **Wyślij tylko zmiany**.
+  Plik można zapisać i tak.
+- **Plik ze zmianami** niesie tylko nowe i zmienione zdjęcia („Tylko nowe i zmienione zdjęcia: 3 zdjęcia,
+  zmniejszone.”), z **Bez zdjęć** żadnych („Nowe i zmienione zdjęcia nie trafią do pliku.”). Zmniejszona kopia
+  zdjęcia, które w drzewie się nie zmieniło, nie jest zmianą.
+- **Obsługa:** **Wyślij rodzinie** › **Zdjęcia**; u krewnego **Odeślij** tak samo.
+- **Obowiązuje od:** aplikacja 3.38.0
+
+<!-- zdroj 3.38.0: app:37685130, 12bbe53a src/share-photos.ts shrinkMediaForShare (ATTACHMENT_MAX_SIDE 1600, JPEG, shrunkFrom, PDF beze změny, strom beze změny), sharePacketMedia (jen nové a změněné; zmenšená kopie není změna), estimateShareData, SHARE_SIZE_WARN_BYTES 20 MB, shareSizeText · src/attachments.ts ATTACHMENT_MAX_SIDE · src/settings.ts getSharePhotos (výchozí small, poslední volba) · src/ui/share-ui.ts renderSharePhotos, onSharePhotosChange, showSharePacketPhotos, size line (sizeWarn + shrinkPhotos jen u full, noPhotos ne u none) · strings.ts share.photosLabel, photosSmall, photosFull, photosNone, sizeSummary, sizeScoped, sizeCounting, sizeWarn, shrinkPhotos, noPhotos, packetPhotos, packetPhotosNone, packetPhotosOff · dirigent:spec/179 K4.1 -->
+
+<a id="A7.10.3"></a>
+### A7.10.3 Odeślij
+
+Krewny, który plik dostał, odsyła go przyciskiem **Odeślij plik** w pasku nad drzewem. Okno **Odeślij: {nadawca}** ma
+dwie opcje i o ochronę nie pyta.
+
+| Opcja | Co wychodzi |
+|---|---|
+| **Tylko zmiany** (domyślnie) | plik ze zmianami od otrzymania; wiersz „Od otrzymania: 0,4 MB” |
+| **Całe drzewo (około 12 MB)** | całe drzewo jako jeden plik; „Tylko gdy zmian nie da się wysłać, np. dla starszej aplikacji po drugiej stronie.” |
+
+- **Zdanie na górze** mówi, co wychodzi: „Plik zawiera 2 nowe osoby, 1 zmieniona osoba i 3 zdjęcia (0,4 MB). Zostanie
+  dodany do drzewa, z którego przyszło udostępnienie.”; przy całym drzewie „Całe drzewo pójdzie jako jeden plik,
+  około 12 MB. Otworzy się także w starszej aplikacji; odesłany plik zostanie dodany do drzewa przez kreator
+  scalania.” Bez zmian: „Od otrzymania nic się nie zmieniło.” i przycisk zostaje nieaktywny.
+- **Ochrona:** nie wybiera się jej, a domyślna z Ustawień nie jest używana. Osoby żyjące, które udostępnienie
+  chroniło, zostają chronione jak w otrzymanym pliku; osoby dodane przez krewnego idą w całości. Gdy udostępnienie
+  chroniło osoby żyjące, okno to mówi: „Chronione żyjące osoby pozostają chronione jak w otrzymanym pliku; osoby
+  dodane tutaj idą w całości.” Dotyczy obu rodzajów pliku ([S11.4](S11-protecting-living-people.md#S11.4)).
+- **Zdjęcia** jak w [A7.10.2](#A7.10.2). Hasło można podać tylko przy całym drzewie; plik ze zmianami hasła nie ma.
+- **Bez stanu otrzymania** (drzewo ze starszej wersji, usunięty stan): „Nie znaleziono stanu, w jakim drzewo dotarło;
+  wysyłane jest całe drzewo.”
+- **Obsługa:** pasek nad drzewem › **Odeślij plik** › **Tylko zmiany** (**Zapisz plik ze zmianami**) / **Całe
+  drzewo**.
+- **Obowiązuje od:** aplikacja 3.38.0
+
+<!-- zdroj 3.38.0: app:f3ed60e3, 12bbe53a src/ui/share-ui.ts renderShareBack (backTitle, dlaždice changes/whole, fotky pod rozsahem), renderShareBackTexts (backSummary, backWholeSummary, backNothing → btn.disabled, backCounting), refreshShareScopeOption (bez baseline jen whole, backNoBaseline), submitShareDialog (keepFull addedSinceShare, heldBack) · src/share-owner.ts relativeBackPacket (ochrana sdílení, ne Nastavení; neznámá → data jak přišla, přidaní celí) · strings.ts share.collabSend, backTitle, backChanges, backChangesSize, backWhole, backWholeWhy, backSummary, backWholeSummary, backKeep, backNoBaseline, backNothing, backSave · dirigent:spec/179 K1.1–K1.3 -->

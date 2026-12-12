@@ -222,10 +222,13 @@ Jede Ausgabe nach außen hat den Block **Schutz lebender Personen** ([S11.2](#S1
   Ansicht, Liste, Stammbaum einer Person). Eine Wahl von Hand bleibt auch nach dem Wechsel des Formats
   ([A7.7](A7-book-pages-and-export.md#A7.7), [S6.6](S6-tree-from-another-program.md#S6.6)).
 - **An Verwandte senden:** der Standard aus den Einstellungen bei jedem Öffnen; die Lebenden werden im Umfang gezählt
-  (ganzer Stammbaum, Zweig, Person). Der Umfang **Nur die Änderungen seit dem letzten Teilen** hat keine Wahl: das
-  Änderungspaket geht mit demselben Schutz wie die ursprüngliche Freigabe („Änderungen werden mit demselben Schutz wie
-  die ursprüngliche Freigabe geteilt: {Stufe}.“). Ist der ursprüngliche Schutz nicht bekannt (Freigabe aus einer
-  älteren Version), gilt der Standard aus den Einstellungen, und der Dialog sagt das.
+  (ganzer Stammbaum, Zweig, Person). Eine Änderungsdatei hat keine Wahl: sie geht mit demselben Schutz wie die
+  Freigabe, zu der sie gehört ([A7.10.1](A7-book-pages-and-export.md#A7.10.1)).
+  - **Ab App 3.38.0:** eine Freigabe, deren Schutz nicht bekannt ist (Freigabe aus einer älteren Version), geht nur
+    ganz; der Standard aus den Einstellungen wird nicht als Schutz der Freigabe eingesetzt. Seit der Freigabe vom
+    Eigentümer hinzugefügte Personen gehen in der Änderungsdatei so geschützt wie in der Freigabe, nie vollständig.
+    Das Zurücksenden beim Familienmitglied wählt keinen Schutz: Lebende, die die Freigabe schützte, bleiben geschützt,
+    vom Familienmitglied hinzugefügte Personen gehen vollständig ([A7.10.3](A7-book-pages-and-export.md#A7.10.3)).
 - **Poster:** der Dialog **Als Poster exportieren** (SVG, PNG, Drucken / PDF). Die Lebenden werden unter den Personen
   des Posters gezählt. Das Zeichen † und die Farben der Linien kommen aus den geschützten Daten: † haben nur Personen,
   die die Regel [S11.1](#S11.1) für verstorben hält.
@@ -305,7 +308,17 @@ Jede Ausgabe nach außen hat den Block **Schutz lebender Personen** ([S11.2](#S1
 - **Grenzen:** ohne Lebende in der Ausgabe geht alles mit allen Angaben, und es gibt keine Markierung.
 - **Gilt seit:** App 3.33.0; **Lebende weglassen** App 3.35.0; Änderungspaket mit Häusern und Listen, Drucken einer
   Ansicht, Stammbaum-Prüfung, CSV der Statistik, Export der Tabelle und Texte des Buchs App 3.36.0
+- **Ab App 3.38.0:** der Schutz des Teilens gilt auch für das, was zurückkommt. In einer Antwort auf **An Verwandte
+  senden** sind die lebenden Personen des Stammbaums geschützt, wenn das Teilen sie schützte: sie überschreiben im
+  Stammbaum weder Namen noch Daten. Was das Familienmitglied bei geschützten Lebenden geändert hat, ist nicht im
+  Änderungspaket; das Paket trägt nur, bei wem und welche Angaben, ohne Werte, und Vorschau und Assistent zeigen sie
+  als nicht übernommen ([A8.5.2](A8-merging-trees.md#A8.5.2)). Dasselbe gilt für Häuser, die die Freigabe mit ihren
+  lebenden Bewohnern schützte: ihre Änderungen werden nicht übernommen, und Vorschau und Assistent nennen sie. Ist der
+  Schutz der Freigabe nicht bekannt (Freigabe aus einer älteren Version), überschreiben Namen aus Initialen und
+  gekürzte Daten von Personen, die in der Antwort geschützt aussehen, die Angaben des Stammbaums nicht.
 
+<!-- zdroj 3.38.0: app:24a07080 src/share-owner.ts listShareChoices (privacyUnknown → jen celý), ownerChangePreview (addedWhole false), relativeBackPacket · src/ui/share-ui.ts renderSharePrivacyBlock (samePrivacyAs, backKeep jen při privacy ≠ full), submitShareDialog keepFull addedSinceShare · src/share.ts looksProtected · strings.ts share.samePrivacyAs, backKeep (samePrivacy a privacyUnknown odstraněny) · dirigent:spec/179 K1.2, K3.1, K5.2, K5.3 -->
+<!-- zdroj 3.38.0: app:0001db69 src/share.ts replyProtectedIds · 7aeea9b2, 51dce35c src/share-diff.ts heldBack · strings.ts shareDiff.sectionHeldBack, heldBackNote · dirigent:prace/1210-app-ux-opravy C8, C9 -->
 <!-- zdroj: app:11d35186, fe52bfb2 src/ui/encryption-ui.ts exportPresetPrivacy, exportLivingCount, src/ui/import-export.ts:589 (applyLivingPrivacy, privacyMarkFor) · bda4fd2c src/ui/share-ui.ts (getBaselinePrivacy ?? Nastavení), strings.ts share.samePrivacy, share.privacyUnknown, share.scopeChanges · src/ui/export-image-ui.ts posterPrivacyMode, :475 (deceased = !living) · 355a550d src/ui/book-ui.ts, strings.ts book.coverProtected, familyPages.privacyWarn · src/ui/family-pages-ui.ts winPrivacy, windowSetLiving · src/ui/person-page-ui.ts pv-compact, strings.ts privacy.compactPrefix, windowLine, personPage.privacyWho · 0ad8f5e9 src/ui/privacy-block.ts windowPrintFooterCss, privacy.printProtected, printPage · 51223455 src/ui/house-page-ui.ts · fbc447a0 src/ui/table-view/table-privacy.ts protectTableExport (LIVING_KEPT, checks null), table-ui.ts exportPersonListCsv, strings.ts table.exportPrivacyWhat, exportListTitle · src/ui/gift-tree-ui.ts (PRIVACY_ORDER, privacyModeLabel) -->
 <!-- zdroj: 3.36.0: app:64a62a22 src/output-privacy.ts protectForOutput, OUTPUT_STEPS (sharePacket jako share, shared: ručně skrytá poloha domu nikdy; treeHealth z chráněného stromu) · 1e30adb1 src/share-diff.ts (domy, úpravy rodů, seznamy osob; nepovinná pole), src/output-privacy.ts protectTreeLists, strings.ts share.packet houses, lineageFixes, personLists · 8a478dca src/ui/view-print-ui.ts (isPrintShortcut, isPosterView: ne map a table, viewPrintProtected mode ≠ full a žijící, person-page-modal → printPersonPage, beforeprint print-living-note), strings.ts poster.printLiving, printLivingOther · de24f68d src/tree-health-file.ts healthLivingReplacements (namedAsLiving, textPrivacyMode), src/ui/tree-health-dialog-ui.ts healthPrivacyLineHtml, strings.ts health.outputsLine · d484e066 src/ui/tree-stats-ui.ts exportTreeStatsCsv (statsExport, SettingsManager.getOutputPrivacy), strings.ts treeStats.export.livingLeftOut · a7493cf5 src/ui/table-view/table-privacy.ts (sloupce výzkumu z chráněných dat) · 4f704057 src/book.ts bookTitlePage (titleData = chráněný strom), src/person-page.ts, src/family-pages.ts (protectResearchRefs) · dd03f315 strings.ts familyPages.selLivingNote · CHANGELOG.cs.md 3.36.0 „Ochrana žijících ve všech výstupech“ · dirigent:spec/166 K1.2, K1.3, K1.5, K1.6, C3, C7, C8 -->
 <!-- zdroj: app:a85c48b3 strings.ts book.coverOmitted, titleAncestorsOnly, titleDescendantsOnly, titleGiftOnly, omitNothing, personPage.omitLeft, giftTree.statShort.omit · src/book.ts:222 (žijící výchozí osoba: název bez jména), :237, :314 · src/person-page.ts:575 · src/gift-guide.ts:229 (omit: jen domácnost a výjimky, omitted) · src/house-page.ts:389 omitLiving · src/settings.ts:816 (omit jako výchozí) -->

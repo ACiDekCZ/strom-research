@@ -47,7 +47,17 @@ Die Ansicht Familie zeigt die zentrale Person in ihrer Familie, nicht den ganzen
   ganzes Datum steht in Worten in der Sprache der App („12. März 1860“, „um 1880“). Jede Person, die die Regel der
   Lebenden ([S11.1](S11-protecting-living-people.md#S11.1)) nicht für lebend hält, hat das Zeichen †, gleich wie in
   der Zeitleiste, in der Tabelle und in den Ausgaben; vorher galt es nach 120 Jahren.
+- **Ab App 3.38.0:** Jahre auf der Karte, von denen eines ein Zeitraum ist, tragen die Zeichen * und †:
+  „* 1925–1928 † 2001“, auf einer schmalen Karte gekürzt „*1650–55 †1720–25“. Die übrigen bleiben „1841 – 1922“,
+  „* 1958“ (lebend) und „1841 †“. Ein geschätztes Jahr schreibt die Karte in Worten wie der Änderungsverlauf: „um
+  1855“, „vor 1919“, „nach 1919“ (normale Karte, Jahre der ausführlichen Karte, Datumszeile der eigenen Karte in der
+  Form eines Jahres, auch das Bild des Stammbaums). In eine schmale Zeile kommen kurze Wörter („um 1855 – v. 1919“),
+  und reichen auch die nicht, wird die Zeile um ganze Daten gekürzt („um 1855 – …“): kein Wort bleibt ohne Jahr, und
+  mindestens ein Jahr bleibt. Personenlisten und Fächer schreiben weiter Zeichen („~1855“, „>1919“); ein Zeitraum
+  bleibt „1925–1928“.
 
+<!-- zdroj 3.38.0: app:1013bcd3 src/card-fields.ts CardYearForm, cardQualifiedYear, cardYear, cardDate, cardYearsCuts, cardYears · src/renderer.ts (cardYearsCuts u řádku let) · src/export-image.ts · src/fan-labels.ts beze změny (shownYear) · src/ui/person-lists-ui.ts, person-list-*.ts (form 'signs') · strings.ts card.dateWords · CHANGELOG.cs.md 3.38.0 · dirigent:prace/1210-app-178-p2 -->
+<!-- zdroj 3.38.0: app:2e1924eb src/card-fields.ts cardLifeYears, shortenYearRanges · src/renderer.ts metaYears · dirigent:prace/1210-app-ux-opravy Z9 -->
 <!-- zdroj 3.36.0: app:c638b6a2 src/dates.ts shownYear, lifeYears · src/card-fields.ts, src/fan-labels.ts, src/person-page.ts (formatFlexDate) · app:0231a5b6 src/privacy.ts presumedDeceasedSet (livingPersonIds, 110 let místo 120), src/renderer.ts:5343 · dirigent:spec/166 C18, C10, K2.8 -->
 <!-- zdroj: app:src/layout/pipeline/1-select-subgraph.ts selectSubgraph · src/layout/pipeline/index.ts:962 includeSpouseAncestors: false · src/renderer.ts:719 computeTreeLayout, setFocus (maxGenerations) · src/focus-depth.ts maxAncestorDepth, maxDescendantDepth · strings.ts focus.ancestorsLabel, focus.descendantsLabel · 3.33.0: app:1781fd61 src/layout/pipeline/placeholders.ts standInPartner(browse), dropLeafPlaceholders, a39839fe src/ui/context-menu.ts → person-read-ui.ts showPersonReadDetail -->
 
@@ -170,17 +180,17 @@ Standardwerte **Klein** und **Kreis** lassen die Karte wie bisher.
   Karte ohne Foto haben Größe und Form des Fotos (**Normal** 48 oder 80 px, im Kopf der Karte 44 oder 72 px) und eine
   entsprechende Schrift (17 und 29 px, im Kopf 16 und 26 px). Eine Ansicht hat größere Karten, sobald in ihr
   mindestens eine Karte mit Avatar ist (vorher nur mit Foto); eine Platzhalterperson hat keinen Avatar. Bildexport,
-  Plakat und sein PDF zeichnen die Initialen ebenso. **Klein** sieht aus wie bisher. Der Satz unter der Einstellung:
-  „Personen ohne Foto erhalten Initialen in derselben Größe. Gilt für den Baum, Bildexport und Plakat auf diesem
+  Poster und sein PDF zeichnen die Initialen ebenso. **Klein** sieht aus wie bisher. Der Satz unter der Einstellung:
+  „Personen ohne Foto erhalten Initialen in derselben Größe. Gilt für den Baum, Bildexport und Poster auf diesem
   Gerät.“
 - **Form:** **Kreis** oder **Abgerundetes Quadrat** (Rundung 12 px beim großen Foto, 5 px beim kleinen; ebenso die
   Initialen). Die Marken der Karte stehen in beiden Formen am Rand des Fotos.
-- **Export:** Bildexport, Plakat und sein PDF auf mehreren Blättern ([A7](A7-book-pages-and-export.md)) zeichnen die
+- **Export:** Bildexport, Poster und sein PDF auf mehreren Blättern ([A7](A7-book-pages-and-export.md)) zeichnen die
   Karten mit der gewählten Größe und Form des Fotos wie der Bildschirm: die Karte **Normal** hat ihre Größe vom
   Bildschirm, **Detailliert** und **Matrikel** haben das Foto links im Kopf. Ein für eine lebende Person
   verborgenes Foto lässt die Initialen auf der Karte. Eine Ausgabe, in der niemand ein Foto hat, und die Vorgabe
   **Klein** mit **Kreis** sehen aus wie bisher. Der Satz unter der Einstellung: „Gilt für den Baum, Bildexport und
-  Plakat auf diesem Gerät.“
+  Poster auf diesem Gerät.“
 - **Grenzen:** die Karte **Kompakt** hat kein Foto: die Zeile bleibt, die Optionen sind ausgeschaltet, und darunter
   steht „Die kompakte Karte hat kein Foto.“; die gewählte Größe bleibt erhalten. Die Einstellung gehört zum Gerät und
   wird nicht mit dem Stammbaum gespeichert. Die Vorschau in den Einstellungen zeigt die Größe der Karte („Karte
@@ -200,7 +210,7 @@ Standardwerte **Klein** und **Kreis** lassen die Karte wie bisher.
     die Karte **Normal** ist schmaler, 150 px, und je nach Größe des Fotos 106, 120 oder 152 px hoch (ein Name auf
     mehr als zwei Zeilen verlängert die Karte); **Detailliert**, **Matrikel** und **Eigene** haben das Foto im Kopf,
     den Namen darunter;
-  - beide Einstellungen gelten auch im Druck des Baums, im Bildexport, im Plakat und im gespeicherten HTML-Baum
+  - beide Einstellungen gelten auch im Druck des Baums, im Bildexport, im Poster und im gespeicherten HTML-Baum
     ([A7.7](A7-book-pages-and-export.md#A7.7)); der gespeicherte Baum übernimmt sie nur, bis der Leser eine eigene
     wählt. Eine gespeicherte Einstellung aus einer älteren Version wird als **Mit Foto** und **Neben dem Namen**
     gelesen.
@@ -257,7 +267,7 @@ ist **Bogen** am linken Rand der Karte.
   die Spalte **Linie** ([A6.7.2](#A6.7.2)); der Fächer in den Farben **Linien** ([A6.4](#A6.4)) und der Weg der
   Vorfahren auf der Karte ([A6.5.5](#A6.5.5)) haben dieselben Töne. Bei **Ohne Form** haben weder die Zeitleiste noch
   die Tabelle ein Zeichen.
-- **Export und Druck:** Bildexport und Plakat zeichnen die gewählte Form und die Tönung, immer in den hellen Farben.
+- **Export und Druck:** Bildexport und Poster zeichnen die gewählte Form und die Tönung, immer in den hellen Farben.
   Im Druck aus dem Browser haben alle Karten denselben grauen Rahmen; das Geschlecht zeigt der Ring am Foto oder an
   den Initialen, die Linie die Markierung. Die Markierung wird auch ohne Druck der Hintergründe gedruckt, die Tönung
   nicht (**Ohne Form** mit Tönung kennzeichnet im Druck nichts).
@@ -456,7 +466,7 @@ Die Zeitleiste zeigt die Personen der Ansicht als Lebensbalken auf einer Jahresa
 - **Ab App 3.30.0:** mit eingeschalteter **Linienmarkierung** ([A6.1.5](#A6.1.5)) steht vor dem Namen der Person ein
   Linienzeichen in der gewählten Form (eine Person in beiden Linien zwei Zeichen, bei Eltern gleichen Geschlechts 1
   und 2); Überfahren des Zeichens nennt die Linie in Worten. Der Lebensbalken behält die Farbe des Geschlechts und
-  wird nicht getönt. Das Plakat der Zeitleiste zeichnet das Zeichen ebenso. Bei **Ohne Form** gibt es kein Zeichen.
+  wird nicht getönt. Das Poster der Zeitleiste zeichnet das Zeichen ebenso. Bei **Ohne Form** gibt es kein Zeichen.
 
 <!-- zdroj: app:src/timeline.ts computeTimelineModel, :59 TimelineHistory · strings.ts timeline.omitted · CHANGELOG.cs.md 3.19.0 -->
 <!-- zdroj 3.36.0: app:0231a5b6 src/privacy.ts livingPersonIds (110 let, meze narození stromu), presumedDeceasedSet · app:b7150631 src/history.ts computeTimelineDetailHistory · dirigent:spec/166 C10, K2.8 -->
@@ -498,7 +508,7 @@ eines Landes oder einer Region, in dem oder der in seinem Jahr mindestens eine P
   **Zeitgeschehen im Lebenslauf** eingeschaltet und in der Zeitleiste der Personenkarte der Chip **Zeitgeschehen**.
   In den Einstellungen ausgeschaltete Herkünfte (**Regionalgeschichte**, **Ortsgeschichte**, **Aus
   Forschungsquellen**) werden nicht gezeichnet.
-- **Grenzen:** Die Zeile der Geschichte gibt es nur auf dem Bildschirm. Druck und Plakat der Zeitleiste zeichnen sie
+- **Grenzen:** Die Zeile der Geschichte gibt es nur auf dem Bildschirm. Druck und Poster der Zeitleiste zeichnen sie
   nicht.
 - **Bedienung:** App: Ansicht **Zeitleiste**, Zeile **Geschichte ▾** ([A6.3.2](#A6.3.2))
 - **Gilt seit:** App 3.31.0 (bis dahin die Zeile der Geschichte nur der zentralen Person)
@@ -554,7 +564,7 @@ Quellen direkt auf den Lebensbalken der Person, im Jahr des Ereignisses.
   gilt auch für sie.
 - **Grenzen:** Sind in den Einstellungen **Ortsgeschichte** und **Aus Forschungsquellen** beide aus, lässt sich die
   Option nicht einschalten. Ohne Ortsgeschichte auf der Zeitleiste schreibt die Option „Auf der Zeitleiste gibt es
-  keine Ortsgeschichte.“ Die Symbole gibt es nur auf dem Bildschirm; Druck und Plakat zeichnen sie nicht. Die
+  keine Ortsgeschichte.“ Die Symbole gibt es nur auf dem Bildschirm; Druck und Poster zeichnen sie nicht. Die
   Tastatur erreicht sie nicht (Tab).
 - **Bedienung:** App: **Geschichte ▾** → **Ortsgeschichte auf den Lebenslinien**
 - **Gilt seit:** App 3.31.0
@@ -598,7 +608,7 @@ Jahr und Alter unter dem Zeiger.
   12 Personen“.
 - **Ausschnitt der Jahre:** Ziehen auf dem Lineal über mindestens 10 ganze Jahre zeigt nur diese Jahre; Escape hebt
   ihn auf. Eine Bewegung unter 6 px (mit Berührung 10 px) ist ein Klick.
-- **Plakat:** nur bei gezoomter Achse bietet es **Zeitraum der Zeitleiste** an: **Ganze Zeitleiste** („Die ganze
+- **Poster:** nur bei gezoomter Achse bietet es **Zeitraum der Zeitleiste** an: **Ganze Zeitleiste** („Die ganze
   Zeitleiste aller Jahre; der Zoom am Bildschirm bleibt.“) oder **Nur Ausschnitt 1880–1914** („Nur die Jahre
   1880–1914, alle Zeilen des Umfangs.“). Es beginnt jedes Mal mit der ganzen Zeitleiste und merkt sich nichts.
 - **Überfahren** einer Zeile zeigt nach 300 ms die Karte der Person statt der Systembeschriftung.
@@ -715,7 +725,7 @@ Details setzen die Auswahl des Fensters **Familie: {Person}** ([A6.6.5](#A6.6.5)
   die Änderung meldet der Bildschirmleser („Familie: {Person} · Kreis 2 · 17 Personen“).
 - **× Auswahl Familie: {Person} aufheben** stellt die Auswahl und den Bereich der Achse wieder her, die vor **Auf der
   Achse zeigen** galten; gibt es keine (Auswahl gemerkt oder anderswo gewählt), hebt es die Auswahl auf.
-- **Grenzen:** Notizen, blasse Balken und die Linien der Geburt und des Todes gibt es nur auf dem Bildschirm, Plakat
+- **Grenzen:** Notizen, blasse Balken und die Linien der Geburt und des Todes gibt es nur auf dem Bildschirm, Poster
   und Druck zeichnen sie nicht. Das Löschen der Person, deren Familie die Auswahl ist, bringt die Achse auf den Bereich
   von vor **Auf der Achse zeigen** zurück.
 - **Bedienung:** App: Personendetail auf der Achse → Abschnitt **Familie** → **Auf der Achse zeigen**; **Weitere
@@ -963,9 +973,9 @@ Orangetöne, die Nachkommen (Form Beidseitig) Ocker.
 - **Telefon:** ein Tippen auf eine Zeile im Blatt der Legende hebt die Stammlinie hervor (oder hebt das auf) und
   schließt das Blatt. Der Farben-Chip zeigt dann statt der Punkte Muster und Namen der Stammlinie. **Tablet:** die
   Zeilen der Legende haben die Größe eines Bedienelements.
-- **Bild, Plakat und Druck:** die Hervorhebung wird übernommen (gestrichelter Umriss, die übrigen Füllungen heller),
+- **Bild, Poster und Druck:** die Hervorhebung wird übernommen (gestrichelter Umriss, die übrigen Füllungen heller),
   der Untertitel nennt „Stammlinie {Stammlinie} hervorgehoben“, wenn eine Person der Stammlinie gezeichnet ist. Die
-  Legende des Plakats ist nach Seiten, die hervorgehobene Stammlinie fett und unterstrichen. Die Etiketten der
+  Legende des Posters ist nach Seiten, die hervorgehobene Stammlinie fett und unterstrichen. Die Etiketten der
   Hervorhebung werden nicht gedruckt.
 - **Grenzen:** der Fächer auf der Seite der Person hat nur die Geschlechtsfarben.
 - **Bedienung:** **Farben** › **Stammlinien**; die Zeilen der Legende; im Menü des Sektors **Stammlinie {Stammlinie}
@@ -994,7 +1004,7 @@ schreibgeschützten Stammbaum, beim Verfolgen einer Forschung und in der gespeic
   - **Alle Stammlinien**: Farben wie in [A6.4.1](#A6.4.1);
   - **Hauptstammlinien**: „die 10 größten im Fächer farbig, die übrigen grau.“ Die Stammlinie der zentralen Person
     ist immer unter den Hauptstammlinien (sie ersetzt die zehnte). Die Legende hat eine graue Zeile **Weitere
-    Stammlinien (N)**, der Untertitel des Plakats „Farben der Hauptstammlinien“. Die Farben der Hauptstammlinien und
+    Stammlinien (N)**, der Untertitel des Posters „Farben der Hauptstammlinien“. Die Farben der Hauptstammlinien und
     das Gedächtnis der Farben ändern sich nicht.
 - **Text in den Segmenten:** **Name und Jahre** (Standard) · **Name, Daten und Orte** (Geburt und Tod mit Datum und
   Ort, vom Ort nur der Teil vor dem ersten Komma, zum Beispiel „* 22.11.1888 Kessenau“; nur wo es passt) · **Nur
@@ -1010,7 +1020,7 @@ schreibgeschützten Stammbaum, beim Verfolgen einer Forschung und in der gespeic
     für die aktuelle Arbeit ändern.“ Ein Fächer, der die Standarddarstellung zeigt, übernimmt eine Änderung in den
     Einstellungen sofort;
   - die **aktuelle** Darstellung aus dem Bereich gilt bis zum Schließen der App; das Neuladen der Seite behält sie;
-  - die **Darstellung der Ausgabe** (Plakat, Bild, Druck) wird nicht gespeichert ([A6.4.3](#A6.4.3)).
+  - die **Darstellung der Ausgabe** (Poster, Bild, Druck) wird nicht gespeichert ([A6.4.3](#A6.4.3)).
 
   Eine niedrigere Ebene überschreibt nie eine höhere, nur **Als Standard speichern**.
 <!-- zdroj 3.32.0: app:a938802d, bcdcab9e, f229be62 src/fan-chart.ts FAN_PORTRAIT_MIN_PX 32, portraitOf (každý prstenec předků i potomků, dPx < portraitMin → nic, fotka se pak ani nežádá; text výseče jako bez portrétu), opts.portrait jen pro výseče v pohledu, ne chráněná osoba · strings.ts fanLook.portraits, portraitsSub · CHANGELOG.cs.md 3.32.0 · dirigent:spec/118 K2.7, K2.8 -->
@@ -1033,7 +1043,7 @@ schreibgeschützten Stammbaum, beim Verfolgen einer Forschung und in der gespeic
     Vorrang.
   - Vergrößern zeigt die Porträts der äußeren Ringe; Fotos werden nur für Segmente geladen, die zu sehen sind und ein
     Porträt zeigen würden.
-  - Auf dem Plakat und im Druck hat ein Porträt auf dem Papier einen Durchmesser von mindestens 7 mm
+  - Auf dem Poster und im Druck hat ein Porträt auf dem Papier einen Durchmesser von mindestens 7 mm
     ([A6.4.3](#A6.4.3)).
 
 <!-- zdroj: app:53ad42f1 src/fan-look.ts (hlavička: tři úrovně, ne úprava stromu, další okno; FAN_LOOK_DEFAULT color/all/years/portraits false), storage-keys.ts FAN_STORAGE_KEYS, FAN_LOOK_SESSION_KEY · 2236bbd4 src/fan-rod-assign.ts (rodScope main: 10 největších, rod středu vždy), src/fan-colors.ts FAN_STYLES, FAN_PATTERNS (vl, hl, grid, dot, dot2, ring, plus, dash), palety světlá/tmavá/tisk · c2dc2520 src/fan-labels.ts (content years/places/names, místo před čárkou), src/fan-chart.ts portréty prstence 1–2, chránění žijící, text má přednost · 2e9d8ad0 Nastavení → Vějíř (index.html settings-group-fan, setFanDefaultLook; vějíř s výchozím vzhledem změnu převezme) · e07ed419 (stránka osoby) · strings.ts fan.look*, style*, scope*, content*, portraits*, lookDiffers, lookIsDefault, lookSaveDefault, lookResetDefault, lookSavedToast, defaultsDesc, textNote, legendOtherGrey, posterColorsMain · SPEC.md 1120-app-vejir-vzhled · spec 118 K1.1–K2.6 · CHANGELOG.cs.md 3.31.0 -->
@@ -1054,22 +1064,22 @@ Der Dialog **Als Poster exportieren** (Menü **Poster exportieren**: SVG, PNG, D
   Darstellung des Bildschirms.
 - **Bedienung:** **Poster exportieren** → **Darstellung des Posters**.
 - **Gilt seit:** App 3.31.0
-- **Ab App 3.32.0:** mit eingeschalteten **Porträts** zeichnen Plakat und Druck des Fächers (auch Strg+P aus der
+- **Ab App 3.32.0:** mit eingeschalteten **Porträts** zeichnen Poster und Druck des Fächers (auch Strg+P aus der
   Ansicht auf ein A4-Blatt quer) ein Porträt dort, wo es auf dem Papier einen Durchmesser von mindestens 7 mm hat;
   sonst gilt dasselbe wie auf dem Bildschirm ([A6.4.2](#A6.4.2)).
 - **Ab App 3.33.0:**
   - mit eingeschaltetem **Andere ausblenden** (nur bei der Auswahl **Vorfahren: {Person}**, [A6.6.2](#A6.6.2))
-    zeichnet das Plakat die Sektoren der Personen außerhalb der Auswahl als leere Umrisse an ihren Plätzen. Titel,
+    zeichnet das Poster die Sektoren der Personen außerhalb der Auswahl als leere Umrisse an ihren Plätzen. Titel,
     Untertitel und Legende (Großeltern, Familienlinien und ihre Zahlen) nennen und zählen nur die gezeichneten
-    Personen. Ohne **Andere ausblenden** ist das Plakat wie bisher;
+    Personen. Ohne **Andere ausblenden** ist das Poster wie bisher;
   - der Dialog **Als Poster exportieren** (jede Ansicht, nicht nur der Fächer) hat den Block **Schutz lebender
     Personen**. Er beginnt mit der Standardstufe aus den Einstellungen und hält die letzte Wahl, solange die Seite
     offen ist ([S11.3](S11-protecting-living-people.md#S11.3)). Karten, Fußzeile, das Zeichen † und die Zeichen des
     Stands kommen aus den geschützten Daten; die Vorschau des Fächers wird nach einer Änderung der Stufe neu
-    gezeichnet ([S11.4](S11-protecting-living-people.md#S11.4)). Vorher nannte das Plakat Lebende vollständig;
+    gezeichnet ([S11.4](S11-protecting-living-people.md#S11.4)). Vorher nannte das Poster Lebende vollständig;
   - **die SVG-Datei** (**Poster exportieren** → **SVG**) und der Ahnenfächer im Geschenk
     ([A7.9.3](A7-book-pages-and-export.md#A7.9.3)) nennen jeden Vorfahren, auch in einem Segment, in das der Name in
-    der kleinsten Druckschrift (6 pt) nicht passt: in kleinerer Schrift, bis zu einem Punkt des Plakats (0,26 mm), die
+    der kleinsten Druckschrift (6 pt) nicht passt: in kleinerer Schrift, bis zu einem Punkt des Posters (0,26 mm), die
     sich beim Vergrößern lesen lässt. Vorrang hat der Vorname mit dem Anfangsbuchstaben des Nachnamens, erst dann ein
     gekürzter Nachname oder die Initialen. Dasselbe gilt für das schmale Band eines Partners in der Form
     **Beidseitig**. Vorher blieben die äußeren Ringe eines Halbkreises mit zehn Generationen ohne Namen;
@@ -1078,7 +1088,7 @@ Der Dialog **Als Poster exportieren** (Menü **Poster exportieren**: SVG, PNG, D
   - die Namen entlang des Bogens in den ersten drei Ringen lesen auch ältere SVG-Betrachter (SVG 1.1).
 - **Ab App 3.35.0:** in der Form **Beidseitig** hat auch das Band eines Partners, das waagrecht oder für seinen Bogen
   zu schmal ist, einen Namen: entlang des Bogens oder, nach dem Vergrößern, entlang des Radius, gekürzt wie in den
-  übrigen Segmenten. Das gilt auf dem Bildschirm, im gespeicherten Fächer und auf dem Plakat.
+  übrigen Segmenten. Das gilt auf dem Bildschirm, im gespeicherten Fächer und auf dem Poster.
 
 <!-- zdroj 3.35.0: app:3cc07145 src/fan-chart.ts (pás partnera vedle vodorovného nebo úzkého: jméno po oblouku nebo po poloměru, žebříček zkrácení) · CHANGELOG.cs.md 3.35.0 „Vějíř“ -->
 
@@ -1770,7 +1780,7 @@ der Person.
   öffnen noch mit der Tastatur erreichen; die Sektoren der Auswahl und die Mitte bleiben, wo sie waren.
 - **Grenzen:** bei jeder anderen Auswahl hat der Fächer die Option nicht (die Auswahl wird nur hervorgehoben);
   **Andere ausblenden**, in Familie eingeschaltet, ändert dort nichts und bleibt eingeschaltet. Ausgaben (Bild,
-  Druck, Export) zeichnen die ganze Ansicht; ab App 3.33.0 außer dem Plakat des Fächers ([A6.4.3](#A6.4.3)).
+  Druck, Export) zeichnen die ganze Ansicht; ab App 3.33.0 außer dem Poster des Fächers ([A6.4.3](#A6.4.3)).
 - **Bedienung:** App: Etikett der Auswahl → **Andere ausblenden** (Kontrollkästchen); auf dem Telefon steht das
   Etikett in einer Zeile, und **Andere ausblenden** ist nur ein Kontrollkästchen ohne Text.
 - **Gilt seit:** App 3.31.0
@@ -1990,8 +2000,9 @@ Die Spalten stehen in Gruppen. Welche sichtbar sind und in welcher Reihenfolge, 
 - Die Spalten **Vorname**, **Ref.-Nummer**, **Offene Frage**, **⇄ In anderem Baum** und **Status der Person** sind
   standardmäßig ausgeblendet.
 - **Ab App 3.36.0:**
-  - in der Gruppe **Person** die Spalte **Andere Schreibweisen des Namens**, standardmäßig ausgeblendet: die anderen
-    Formen des Namens der Person (andere Schreibweise, Spitzname, Hofname), durch Kommas getrennt;
+  - in der Gruppe **Person** die Spalte **Andere Schreibweisen des Namens** (ab App 3.38.0 **Andere Namensformen**),
+    standardmäßig ausgeblendet: die anderen Formen des Namens der Person (andere Schreibweise, Spitzname, Hofname),
+    durch Kommas getrennt;
   - in der Gruppe **Eltern** die Spalten **Beziehung zum Vater** und **Beziehung zur Mutter**, standardmäßig
     ausgeblendet: die Art der Bindung an den Elternteil aus dem Personeneditor (**Leiblich**, **Adoptiv** …; ohne
     Eintrag **Leiblich**), ohne diesen Elternteil **Trifft nicht zu**.
@@ -2810,7 +2821,11 @@ die in der Tabelle weit voneinander entfernt sind.
 - **Bedienung:** Zeilenmenü (rechte Maustaste, Umschalt+F10) **Zeile anheften** / **Zeilen anheften (n)** / **Zeile
   lösen**; Chip **Angeheftete Zeilen (n)** mit ×.
 - **Gilt seit:** App 3.30.0
+- **Ab App 3.38.0:** in der Tabelle der Personen wählt Umschalt+Klick Zeilen aus ([A6.7.21](#A6.7.21)), nicht Text.
+  **Zeilen anheften (n)** und das Hinzufügen zu einer Liste bieten weiterhin nur Text an, der durch Ziehen über
+  mehrere Zeilen markiert ist; die Auswahl der Zeilen verwenden sie nicht.
 
+<!-- zdroj 3.38.0: app:e48cbcd3 src/ui/table-view/table-grid.ts (Shift+mousedown preventDefault, výběr řádků), table-ui.ts tableRowPinEntry a act.toListN dál z tableAreaRowKeys · CHANGELOG.cs.md 3.38.0 · dirigent:prace/1210-app-178-p2 -->
 <!-- zdroj: app:354e3675 src/ui/table-view/table-pins.ts PIN_MAX 10, TablePins (jeden strom a typ řádků; pohled, filtr, hledání je nechají; jen paměť okna, ne v pohledu), prune, ordered (pořadí do změny řazení, filtru, hledání, pohledu; D7 a), pinRanks · table-ui.ts tableRowPinEntry (ne isPhoneBar; many z tableAreaRowKeys, unpin, disabled + limit), tablePinnedLines (podřádky svazků jako v těle, D5 a; outside), showTableRowSheet (tablet), changeTablePins · table-grid.ts .tv-pinrows (role rowgroup, nejvýš třetina těla s vlastním posuvem), tv-outside · table-filterbar.ts štítek pinRow.chip s × (unpinAll; Zrušit filtry ukotvení nechá) · strings.ts table.pinRow.one, many, unpin, chip, unpinAll, zone, rowSr, limit; table.outsideFilter · e2e/table-view-pins.spec.ts · CHANGELOG.cs.md 3.30.0 „Odkazy v Tabulce“ · spec 103 K4.1–K4.4, D5, D7 · dirigent:test/vysledek-1116-app-103-odkazy-083-razeni.md -->
 
 <a id="A6.7.18"></a>
@@ -2952,6 +2967,45 @@ der Zeilen und lässt sich einklappen.
 - **Gilt seit:** App 3.30.0
 
 <!-- zdroj: app:src/ui/table-view/table-group.ts PERSON_KEYS, UNION_KEYS, EVENT_KEYS, offeredGroupKeys (lines jen s liniemi, done jen pracovní seznam), multiValued, groupRows (vzestupně, NO_VALUE_KEY poslední, řazení uvnitř, prázdné ne), noValueLabel (lists.earlier), groupKeysOfRow (skok otevře), groupedExportRows · table-export.ts:131 groupCol · table-views.ts:259, :273 view.group, groupingFits · table-ui.ts tableGroupOffer, tableExportGroups, setTableGroupBy, ⋯ Tabulky :3377, telefon :3423 · strings.ts table.groupBy, groupNone, grouped, groupsCollapse, groupsExpand, groupKey.*, groupNoValue, distinct, groupsN, groupCol · app:84331c31 · ZADANI_DEV §10, §11 · spec 084 K4.* -->
+
+<a id="A6.7.21"></a>
+### A6.7.21 Zeilen auswählen und Bei Ausgewählten ausfüllen
+
+In der Tabelle der Personen lassen sich mehrere Zeilen auswählen und mit einem Wert eine Spalte bei allen auf einmal
+ausfüllen, z. B. den Geburtsort bei Geschwistern aus einer Matrik.
+
+- **Zeilen auswählen:** Umschalt+Klick wählt die Zeilen ab der zuletzt angeklickten aus, Cmd+Klick (Strg+Klick)
+  fügt eine Zeile hinzu oder entfernt sie; auf dem Tablet dasselbe durch langes Drücken einer Zeile. Die erste
+  hinzugefügte Zeile lässt auch die bisherige Zeile ausgewählt. Ab zwei Zeilen zeigt die Statuszeile „3 ausgewählt“ ·
+  **Bei Ausgewählten ausfüllen…** · **Auswahl aufheben** (ausgewählt bleibt nur die aktive Zeile). Ohne Auswahl von
+  Zeilen zählt **Bei Ausgewählten ausfüllen** auch die Zeilen eines über mehrere Zeilen markierten Textes.
+- **Wo es sich öffnet:** die Statuszeile; das Zeilenmenü und das Panel der Zeile auf dem Tablet **Bei Ausgewählten
+  ausfüllen (n)…** (wählt die Spalte der angeklickten Zelle vor); **⋯** der Tabelle als erster Eintrag. Das Telefon
+  hat keine Auswahl von Zeilen: **⋯** › **Bei den Zeilen des Filters ausfüllen…** füllt alle Zeilen des Filters aus
+  („Alle Zeilen des Filters (12)“, ohne Filter „Alle angezeigten Zeilen (12)“), in einem Fenster über die ganze Höhe.
+- **Fenster:** **Spalte** (**Geburtsort**, **Sterbeort**, **Nachname**, **Geburtsname**, **Wohnort**, **Konfession**,
+  **Beruf**), **Wert** mit dem Angebot der Werte des Stammbaums (Orte, Nachnamen nach Häufigkeit, Konfessionen auch
+  die üblichen, Berufe) und **Welche Zellen**: **Nur leere** (vorgewählt) oder **Auch ausgefüllte überschreiben**.
+- **Vorschau vor dem Schreiben:** „Ändert sich bei 3 Personen“, dann Zeilen „Name: alt → neu“; gedämpft die, die sich
+  nicht ändern: „(unverändert)“, „(ausgefüllt, wird nicht überschrieben)“, „(mehrere Werte, bleibt unverändert)“
+  (eine Person mit mehreren Berufen, Wohnorten oder Konfessionen) und „(gesperrt, bleibt unverändert)“. Höchstens
+  100 Zeilen, dann „und n weitere“. Die Schaltfläche „Bei 3 Personen ausfüllen“ ist ohne Änderung inaktiv; Enter
+  füllt aus, Esc, × oder **Abbrechen** schließt.
+- **Schreiben:** jede Zelle wie ihre eigene Bearbeitung ([A6.7.15](#A6.7.15)): **Nachname** schreibt bei einer Person
+  mit Ehenamen diesen; **Wohnort** und **Konfession** schreiben das einzige Ereignis der Person, ohne es fügen sie
+  eines hinzu. Das ganze Ausfüllen ist ein Schritt **Rückgängig** („Geburtsort bei 3 Personen ausfüllen“); geänderte
+  Zeilen blinken, und die Auswahl bleibt. Im Fenster der Tabelle geht der Schritt in das Hauptfenster.
+- **Grenzen:**
+  - nur Zeilen **Personen**; die Auswahl wird nicht in der Ansicht gespeichert und geht nicht in ein neues Fenster
+    über; eine Zeile, die die Tabelle nicht mehr zeigt, fällt aus der Auswahl;
+  - nicht angeboten in einem schreibgeschützten Stammbaum, in einem Strom-Archiv und im Ansichtsmodus;
+  - **Zeilen anheften (n)** und das Hinzufügen zu einer Liste verwenden die Auswahl der Zeilen nicht
+    ([A6.7.17](#A6.7.17)).
+- **Bedienung:** App: Umschalt+Klick, Cmd/Strg+Klick, langes Drücken; **Bei Ausgewählten ausfüllen…**, **Bei
+  Ausgewählten ausfüllen (n)…**, **Bei den Zeilen des Filters ausfüllen…** (Telefon), **Auswahl aufheben**.
+- **Gilt seit:** App 3.38.0
+
+<!-- zdroj 3.38.0: app:e48cbcd3 src/ui/table-view/table-fill.ts FillStatus, fillPreview, fillCount, fillChanges, writeFill (runBatch undo.fill), table-state.ts (výběr řádků, kotva, jen p, prune), table-grid.ts (Shift+klik, Cmd/Ctrl+klik, dlouhé podržení 500 ms), table-bar.ts (selectedN, fillSelected, clearSelection), table-ui.ts (nabídka řádku fillSelectedN, ⋯ Tabulky, telefon fillFiltered, panel; tableAreaRowKeys; isReadOnly, archiv, prohlížení), table-edit.ts editChangeOf (příjmení → marriedSurname, bydliště a vyznání jedna událost) · strings.ts table.selectedN, fillSelected, fillSelectedN, fillFiltered, clearSelection, table.fill.*, undo.fill · CHANGELOG.cs.md 3.38.0 · dirigent:prace/1210-app-178-p2 -->
 
 <a id="A6.8"></a>
 ## A6.8 Ansicht in einem eigenen Fenster

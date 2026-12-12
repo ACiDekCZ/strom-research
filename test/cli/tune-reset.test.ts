@@ -314,7 +314,11 @@ test("strom doctor: worse after a change of strom's — readings less sure: take
   // (b) a book's bigger views: dearer, the readings no surer — keeping it recommended, no repair
   worse(w, root, { scope: "book", afterUnsure: 0, usdBefore: 0.1, usdAfter: 0.2 });
   const b = await w.run(["doctor"]);
-  assert.match(b.out, /✓ +po samoladění +B0003: dražší od změny stromu z \d{4}-\d\d-\d\d \(větší pohledy\) — \$0[.,]100 → \$0[.,]200 na sken \(60 skenů před, 36 po\), čtení o nic jistější; doporučeno ji ponechat: šla k přesnosti a jistota se měří jen podle nejistých míst – bližší pohled může číst přesněji, i když jich neubude; vrátit ji jde {2}→ strom media calibrate --reset --only sizes --recordset B0003/);
+  assert.match(b.out, /✓ +po samoladění +B0003: dražší od změny stromu z \d{4}-\d\d-\d\d \(větší pohledy\) — \$0[.,]100 → \$0[.,]200 na sken \(60 skenů před, 36 po\)\. Doporučeno ji ponechat: čte přesněji, což počet nejistých míst neukáže; vrátit ji jde {2}→ strom media calibrate --reset --only sizes --recordset B0003/);
+  assert.doesNotMatch(b.out, /o nic jistější/);
+  // each set with its way back in the report, under what is recommended (doctor says more sets in one line, 1211)
+  const rep = (await w.ok(["media", "calibrate", "--report"])).out;
+  assert.match(rep, /Dražší od změny stromu \(doporučeno ponechat[^\n]*\n {2}B0003: \$0[.,]100 → \$0[.,]200 na sken od \d{4}-\d\d-\d\d \(větší pohledy; skenů před 60, po 36\) · zpět: strom media calibrate --reset --only sizes --recordset B0003/, rep);
 
   // too few readings since a change: nothing said
   const few = Date.now() - 10 * DAY;
@@ -350,4 +354,20 @@ test("the reason a person reads: the research language, its numbers as the langu
   assert.equal(reasonText("pl", item({ source: "calibrated", sample: 6 })), "zmierzono na 6 znanych zapisach");
   // a language without a catalog reads English
   assert.equal(reasonText("uk", item({ source: "calibrated", sample: 6 })), "measured on 6 known records");
+});
+
+test("strom doctor: sets only dearer since strom's changes said in one line — how many, by how much per scan, keeping them recommended, where each is (1211)", async () => {
+  const { dearerText, DEARER_DETAILS } = await import("../../src/cli/tunereset.ts");
+  const w = (scope: string, before: number, after: number) =>
+    ({ id: `T${scope}`, key: KEY, scope, what: "views.size", part: "sizes", at: "2026-11-20T10:00:00Z", kind: "cost", metric: "M1", before, after, nb: 40, na: 30, unit: "usd", recommend: "keep", command: `strom media calibrate --reset --only sizes --recordset ${scope.slice(5)}` }) as never;
+  const three = [w("book:B0001", 0.1, 0.15), w("book:B0002", 0.1, 0.2), w("book:B0003", 0.1, 0.18)];
+  assert.equal(dearerText(three, "cs"), "3 sady dražší od změn stromu, 1,5–2× na sken. Doporučeno je ponechat: čtou přesněji, což počet nejistých míst neukáže. Každá sada a cesta zpět");
+  assert.equal(dearerText(three, "en"), "3 sets dearer since strom's changes, 1.5–2× per scan. Keeping them is recommended: they read more exactly, which the count of uncertain places does not show. Each set and its way back");
+  assert.match(dearerText(three, "de"), /^3 Bestände teurer seit Änderungen von strom, 1,5–2× je Scan\. Behalten empfohlen/);
+  assert.match(dearerText(three, "pl"), /^3 zespoły droższe od zmian wprowadzonych przez strom, 1,5–2× na skan\. Zalecane/);
+  // all the same: one figure, never "2–2"
+  assert.match(dearerText([w("book:B0001", 0.1, 0.2), w("book:B0002", 0.2, 0.4)], "cs"), /^2 sady dražší od změn stromu, 2× na sken\./);
+  // one set: as it is, with its own way back
+  assert.match(dearerText([three[0]!], "cs"), /^B0001: dražší od změny stromu z 2026-11-20/);
+  assert.equal(DEARER_DETAILS, "strom media calibrate --report");
 });

@@ -153,8 +153,8 @@ export function readersOf(tree: Tree): Map<string, Set<string>> {
     // the user's own reading of the transcript as it is now: typed by hand, confirmed in the app, kept by the fix
     if (userReading(s)) add(s.id, "user");
   }
-  for (const op of tree.readOps()) {
-    if (op.op !== "source.add" && op.op !== "source.edit") continue;
+  // (the writes of the sources from their own file: the history whole read only for its new logs — K071)
+  for (const op of tree.opsKept("source-writes-1", (o) => o.op === "source.add" || o.op === "source.edit")) {
     // a write of "user" is no reading of theirs once the readers are set right (before: as an older strom counted it)
     if (op.by === "user" && settled) continue;
     const who = op.by === "user" ? "user" : (model.get(op.by) ?? "unknown");

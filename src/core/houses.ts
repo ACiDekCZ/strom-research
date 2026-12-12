@@ -830,9 +830,10 @@ export function houseView(tree: Tree, row: HouseRow): Record<string, unknown> {
 /**
  * A house's summary for a list: how many of each; `located` — the research put the house on the map (its location, the
  * person's confirmed one too), `look` — its look is known (only that: the text is the house's, GET /houses/<ref>), spec
- * 145 T9, features house.located and house.lookKnown.
+ * 145 T9, features house.located and house.lookKnown; `lookImage` — the house's own look (never its municipality's) has an
+ * image the house's page shows: a licence and an http(s) address (feature house.lookImage, the app's A17).
  */
-export function houseSummary(row: HouseRow): { events: number; holders: number; residents: number; unknown: number; materials: number; passed: number; located: boolean; look: boolean } {
+export function houseSummary(row: HouseRow): { events: number; holders: number; residents: number; unknown: number; materials: number; passed: number; located: boolean; look: boolean; lookImage: boolean } {
   const h = row.record;
   return {
     events: h?.timeline.length ?? 0,
@@ -843,6 +844,7 @@ export function houseSummary(row: HouseRow): { events: number; holders: number; 
     passed: h?.passed.length ?? 0,
     located: !!h?.location,
     look: !!h?.look?.text,
+    lookImage: !!h?.look?.images?.some((i) => !!i.license?.trim() && /^https?:\/\/\S/iu.test(i.url ?? "")),
   };
 }
 

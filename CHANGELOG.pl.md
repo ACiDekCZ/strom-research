@@ -5,6 +5,32 @@
 Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia instalacji są na
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases) (po angielsku).
 
+## 1.43.0
+
+*12.12.2026 · współpracuje z aplikacją Strom 3.38.0.*
+
+- **Windows – strom z powłoki agenta:** agent w systemie Windows uruchamia strom z Git Bash, jeśli jest dostępny;
+  z PowerShell lub cmd tekst przechodzi przez plik (`strom --args-file`), więc żaden znak cytowanego tekstu nie jest
+  odczytywany jako polecenie. Kontrola badania odrzuca strom przez cmd.exe z takimi znakami i wskazuje drogę przez plik.
+- **Parowanie aplikacji Strom:** okno z kodem parowania zamknięte bez kodu nie blokuje już kolejnej próby: gdy
+  aplikacja zapyta ponownie, nowy kod pojawia się w nowym oknie.
+- **Windows – foldery i pliki:** foldery, pliki i okno terminala przy przekazaniu otwierają się bez cmd.exe, więc nazwa
+  z `%` lub `&` otwiera dokładnie to, co nazywa; okno terminala pozostaje otwarte po zakończeniu strom, a przy
+  zablokowanym PowerShell otwiera je Eksplorator.
+- **Kolejka w aplikacji Strom:** wiele zadań naraz – następne, ostatnie, z powrotem do zwykłej kolejności, odłożone,
+  porzucone lub wybudzone – a zmiana cofnięta dokładnie tak, jak była; lista filtrowana według kilku rodzajów i źródeł
+  jednocześnie, a zadanie znalezione po swoim miejscu w kolejce (`12` lub `#12`).
+- **Wybór agenta, modelu i staranności:** aplikacja Strom pokazuje każdego agenta z jego modelami i poziomami
+  staranności (oraz dlaczego nie może tu działać) i ustawia je dla strom lub dla jednego badania; `strom run --model`
+  i `--effort` obowiązują tylko dla tego przebiegu. Model, którego agent odmówi, zatrzymuje przebieg, z własnymi słowami
+  agenta.
+- **Czytelnicy pod Codexem:** czytelnicy skanów uruchamiają się poza piaskownicą Codexa, więc ślepe drugie czytanie
+  przeglądu odbywa się także bez pełnych uprawnień.
+- **Duże badanie:** pierwszy stan po uruchomieniu mostu i drzewo dla aplikacji po zmianie przychodzą szybciej; blokadę
+  pozostawioną przez git przerwany w połowie zwalnia kolejny zapis po 10 minutach, bez `strom repair`.
+- **Bezpieczeństwo:** czytelnicy i strom, który uruchamiają, nie czytają niczego, co zapisała piaskownica agenta,
+  a badanie, którego ustawienia git uruchomiłyby program, zostaje odrzucone wraz ze sposobem naprawy.
+
 ## 1.42.0
 
 *8.12.2026 · współpracuje z aplikacją Strom 3.37.0.*

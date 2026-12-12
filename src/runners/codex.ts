@@ -45,6 +45,21 @@ export function codexReaderWritable(files: NonNullable<RunOptions["readerFiles"]
  */
 export function codexTrust(env: Env, cwd: string): string[] {
   if (!isolated(env)) return [];
+  return codexFolders(cwd, "trusted");
+}
+
+/**
+ * A reader's folder untrusted for its run, whatever Codex's config says of it (`-c`, nothing written): Codex reads no
+ * project config, no MCP server of a folder it does not trust (checked with 0.177.1: a trusted folder's
+ * .codex/config.toml is read, "MCP commands outside the sandbox" included) — a reader starts outside every sandbox and
+ * the folder it works in is no project of anyone's (1212, N3).
+ */
+export function codexReaderTrust(cwd: string): string[] {
+  return codexFolders(cwd, "untrusted");
+}
+
+/** The folder Codex works in, as written and as the system resolves it (/tmp → /private/tmp), at one trust level. */
+function codexFolders(cwd: string, level: "trusted" | "untrusted"): string[] {
   let real = cwd;
   try {
     real = fs.realpathSync(cwd);
@@ -52,7 +67,7 @@ export function codexTrust(env: Env, cwd: string): string[] {
     // not there (yet): as written
   }
   const folders = [...new Set([path.resolve(cwd), real])];
-  return ["-c", `projects={${folders.map((f) => `${JSON.stringify(f)}={trust_level="trusted"}`).join(",")}}`];
+  return ["-c", `projects={${folders.map((f) => `${JSON.stringify(f)}={trust_level="${level}"}`).join(",")}}`];
 }
 
 /**
@@ -104,7 +119,7 @@ export function codexArgs(opts: Pick<RunOptions, "model" | "effort" | "extraArgs
     : opts.permissions === "full"
       ? ["--dangerously-bypass-approvals-and-sandbox"]
       : ["--sandbox", "workspace-write", "-c", "sandbox_workspace_write.network_access=true", ...codexWritable(opts.cwd, opts.shared)];
-  return ["exec", "--json", "--skip-git-repo-check", ...sandbox, ...codexTrust(opts.env ?? {}, opts.cwd), ...cleanArgs(opts), ...(opts.model ? ["--model", opts.model] : []), ...effortArgs("codex", opts.effort), ...(opts.extraArgs ?? []), "-"];
+  return ["exec", "--json", "--skip-git-repo-check", ...sandbox, ...(opts.readerFiles ? codexReaderTrust(opts.cwd) : codexTrust(opts.env ?? {}, opts.cwd)), ...cleanArgs(opts), ...(opts.model ? ["--model", opts.model] : []), ...effortArgs("codex", opts.effort), ...(opts.extraArgs ?? []), "-"];
 }
 
 /**
@@ -117,7 +132,7 @@ export function codexResumeArgs(id: string, opts: Pick<RunOptions, "model" | "ef
     : opts.permissions === "full"
       ? ["--dangerously-bypass-approvals-and-sandbox"]
       : ["-c", 'sandbox_mode="workspace-write"', "-c", "sandbox_workspace_write.network_access=true", ...codexWritable(opts.cwd, opts.shared)];
-  return ["exec", "resume", "--json", "--skip-git-repo-check", ...sandbox, ...codexTrust(opts.env ?? {}, opts.cwd), ...cleanArgs(opts), ...(opts.model ? ["--model", opts.model] : []), ...effortArgs("codex", opts.effort), id, "-"];
+  return ["exec", "resume", "--json", "--skip-git-repo-check", ...sandbox, ...(opts.readerFiles ? codexReaderTrust(opts.cwd) : codexTrust(opts.env ?? {}, opts.cwd)), ...cleanArgs(opts), ...(opts.model ? ["--model", opts.model] : []), ...effortArgs("codex", opts.effort), id, "-"];
 }
 
 /**

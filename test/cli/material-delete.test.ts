@@ -314,3 +314,60 @@ test("deleted from the Strom app: a dry run and its signed confirmation, 15 minu
   }
   w.cleanup();
 });
+
+test("deleted for good: a file of the material the same byte for byte as a scan of a book keeps it — the book's image, its excerpt and the bytes stay, only the material's record goes (1211 A1)", opts, async () => {
+  const w = new World();
+  await w.withTree("Lhotákovi");
+  await w.ok(["person", "add", "Jan /Lhoták/", "--sex", "M", "--born", "1890"]); // P1
+  await w.ok(["recordset", "add", "Matrika Lhota N 1880–1900", "--kinds", "baptism", "--places", "Lhota", "--years", "1880-1900"]); // B1
+  const shared = new Settings(w.env, {}).shared()!.value;
+  const scan = read("s0001.jpg");
+  // the book's scan registered as its image 7, a source citing it with an excerpt
+  const scans = path.join(w.dir, "skeny");
+  fs.mkdirSync(scans);
+  fs.writeFileSync(path.join(scans, "7.jpg"), scan);
+  await w.ok(["media", "add", path.join(scans, "7.jpg"), "--recordset", "B1", "--image", "7"]);
+  const tree = Tree.open(w.cwd, w.env);
+  const m = tree.list<Media>("media").find((x) => x.sha === sha(scan))!;
+  assert.equal(m.recordset, "B0001");
+  let s1 = "";
+  tree.withTreeLock(() => {
+    s1 = create<Source>(tree, "source", { kind: "baptism", title: "Křest Jana Lhotáka", information: "primary", form: "original", recordset: "B0001", media: [m.id], clips: [{ media: m.id, region: { x: 0.1, y: 0.1, w: 0.5, h: 0.2 } }] } as never, (x) => `+${x}`).id;
+    update<Person>(tree, "P0001", "person", (p) => ({ ...p, events: p.events.map((e, n) => (n === 0 ? { ...e, citations: [...e.citations, { source: s1 }] } : e)) }), { op: "person.edit", summary: "P0001 cites" });
+    tree.commit("the source of the test");
+  });
+  // the same scan brought again as the family's material, named in NFD
+  const given = path.join(w.dir, "dodáno");
+  fs.mkdirSync(given);
+  fs.writeFileSync(path.join(given, "Lhoták křest – kopie.jpg".normalize("NFD")), scan);
+  await w.ok(["intake", given]);
+  const input = Tree.open(w.cwd, w.env).list<Input>("input").find((i) => i.sha === sha(scan))!;
+  const stored = path.join(shared, m.file);
+  assert.ok(fs.existsSync(stored));
+
+  // said first: the bytes stay, kept by the book's image
+  const dry = (await w.ok(["input", "delete", input.id, "--dry-run", "--json"])).json;
+  const [x] = dry.impacts;
+  assert.deepEqual([x.bytes, x.keptWhy, x.bookImages, x.sameAs], ["kept", "bookImage", [m.id], undefined]);
+  assert.deepEqual(x.sources, [{ id: s1, title: "Křest Jana Lhotáka", via: "excerpt", citedCount: 1 }]);
+  assert.deepEqual(deleteImpacts(Tree.open(w.cwd, w.env), shared, [input.id]), dry.impacts, "the bridge's dry run says the same");
+  assert.match((await w.ok(["input", "delete", input.id, "--dry-run"])).out, /soubor zůstane na disku \(snímek knihy: B0001:7\)/u);
+
+  // done: the material's record goes, the book's image, its excerpt and its file stay
+  const done = await w.ok(["input", "delete", input.id, "--json"], { dialog: true });
+  assert.deepEqual(done.json.deleted, [input.id]);
+  assert.deepEqual(done.json.images, []);
+  assert.doesNotMatch(done.out, /retracted/u);
+  const now = Tree.open(w.cwd, w.env);
+  assert.equal(now.get<Input>(input.id)!.retracted?.reason, "deleted");
+  assert.equal(now.get<Media>(m.id)!.retracted, undefined, "the book's image stays");
+  const src = now.get<Source>(s1)!;
+  assert.deepEqual([src.media, src.clips?.length], [[m.id], 1]);
+  assert.ok(fs.existsSync(stored), "the scan's file in the shared store");
+  assert.equal((await w.ok(["check", "--json"])).json.ok, true);
+  // the terminal says why the file stays
+  const log = execFileSync("git", ["-C", w.cwd, "log", "-1", "--format=%B"], { encoding: "utf8" });
+  assert.match(log, /its content kept \(bookImage\)/u);
+  assert.doesNotMatch(log, /media\.retract|retracted: its file deleted/u);
+  w.cleanup();
+});

@@ -15,7 +15,7 @@ import type { Context } from "../cli/context.ts";
 import { counted, lines, moreLine, paginate, table, truncate } from "../cli/format.ts";
 import { readingsLine, readingsOf } from "../core/readsync.ts";
 import { notFound, UsageError } from "../core/errors.ts";
-import type { Family, Input, MediaLink, Name, Person, Research, Task } from "../core/model.ts";
+import type { Family, Input, Media, MediaLink, Name, Person, Research, Task } from "../core/model.ts";
 import { collectFiles, fileSha256, inMediaStore, inputPath, inputView, MAX_IN_TREE, mimeOf, storeShared } from "../core/media.ts";
 import { create, normId, requireRecord, update } from "../core/records.ts";
 import { findHouse, recordOf } from "../core/houses.ts";
@@ -41,7 +41,7 @@ import { actsAsArchive } from "../core/state.ts";
 import { appHasTree } from "../core/live.ts";
 import { isArchive } from "../core/mode.ts";
 import { decodingSaid, ui } from "../cli/ui.ts";
-import { fileBy, handFiles, taskForFile, taskPeople } from "../core/taskfiles.ts";
+import { fileBy, handFiles, heldImage, heldSaid, taskForFile, taskPeople, type HeldImage } from "../core/taskfiles.ts";
 import { isAgent } from "../core/which.ts";
 import { clientLabel, type SyncInput } from "../core/sync.ts";
 import { treeFilePrivacyOf } from "../gedcom/privacy.ts";
@@ -150,9 +150,26 @@ function materialLines(tree: Tree, before: Map<string, string[]>, batch?: string
   return out;
 }
 
+/** The images of books that keep a file's content, as the research names them: "B0002:12" (else the image's ID). */
+function bookImagesSaid(tree: Tree, ids: string[]): string {
+  return ids
+    .map((id) => {
+      const m = tree.get<Media>(id);
+      return m?.recordset ? `${m.recordset}${m.image !== undefined ? `:${m.image}` : ""}` : id;
+    })
+    .join(", ");
+}
+
 /** What deleting a file would take, in the research language (strom input delete --dry-run). */
-function deleteWould(lang: string, i: DeleteImpact): string {
-  const bytes = i.keptWhy === "sameAs" ? ui(lang, "ui.input.delete.bytes.sameAs", { same: (i.sameAs ?? []).join(", ") }) : i.keptWhy === "otherResearch" ? ui(lang, "ui.input.delete.bytes.otherResearch") : ui(lang, "ui.input.delete.bytes.deleted");
+function deleteWould(tree: Tree, lang: string, i: DeleteImpact): string {
+  const bytes =
+    i.keptWhy === "sameAs"
+      ? ui(lang, "ui.input.delete.bytes.sameAs", { same: (i.sameAs ?? []).join(", ") })
+      : i.keptWhy === "bookImage"
+        ? ui(lang, "ui.input.delete.bytes.bookImage", { images: bookImagesSaid(tree, i.bookImages ?? []) })
+        : i.keptWhy === "otherResearch"
+          ? ui(lang, "ui.input.delete.bytes.otherResearch")
+          : ui(lang, "ui.input.delete.bytes.deleted");
   return ui(lang, "ui.input.delete.would", { id: i.id, name: i.name, sources: String(i.sources.length), excerpts: String(i.excerpts), tasks: String(i.tasks.length), links: String(i.links), bytes });
 }
 
@@ -217,7 +234,9 @@ register(
       "the file protects comes in as a family off the tree, its hypothesis about it alone.\n" +
       "--answers T…: the files came for what that waiting task waits for (a reply, a document asked for): inputs of its\n" +
       "people, handed to the task, which goes back into the queue — no intake task of their own. Only that the files came\n" +
-      "is written, never words as the user's (their answer in words: strom task wake T… --answer).",
+      "is written, never words as the user's (their answer in words: strom task wake T… --answer). A file the research\n" +
+      "has as an image already (a scan of a book, an image of a source: the same content) is no answer: kept as material,\n" +
+      "the task waits on, and where the research has it and since when is said (--json: held).",
     args: [{ name: "paths", description: "files or folders", variadic: true }],
     options: [
       { name: "text", type: "string", value: "<text>", description: "what the user tells you, as an input of its own" },
@@ -284,14 +303,20 @@ register(
       let task: Task | undefined;
       /** The files that wait in the material unsorted (no --sort, intake.auto off). */
       const waits: string[] = [];
+      /** Files for the task the research has as images already: no answer to it (1211 D14). */
+      const heldFiles: ({ file: string } & HeldImage)[] = [];
       tree.withTreeLock(() => {
         for (const group of groups) {
         const plain: Input[] = [];
         for (const file of group.files) {
           const sha = fileSha256(file);
+          // a file the research has as an image already (a scan of a book, an image of a source): no answer to what the
+          // task waits for — kept as material all the same, said where the research has it and since when (1211 D14)
+          const held = forTask ? heldImage(tree, sha) : undefined;
+          if (held) heldFiles.push({ file: path.basename(file).normalize("NFC"), ...held });
           if (known.has(sha)) {
             skipped++;
-            if (forTask) handed.push(known.get(sha)!);
+            if (forTask && !held) handed.push(known.get(sha)!);
             // a family tree imported before strom read its married names (_MARNM): said how they come in
             const had = tree.get<Input>(known.get(sha)!);
             if (!quiet && had && !importedTree(had)) {
@@ -402,8 +427,8 @@ register(
             report.push(...decodingSaid(tree.lang, input.id, read).map((l) => `  ${l}`));
           }
           // A family tree gets its own review task; the other files of a folder share one — files for a task: none
-          if (forTask) handed.push(input.id);
-          else if (!sort) waits.push(input.id);
+          if (forTask && !held) handed.push(input.id);
+          else if (!sort || forTask) waits.push(input.id);
           else if (kind === "tree" || !group.folder) intakeTask(tree, input, research, imported, persons);
           else plain.push(input);
           added.push(input);
@@ -414,7 +439,7 @@ register(
           // the same content again: what is said of it now (the task's people, the note) added — no task of its own
           for (const id of handed.filter((h) => !added.some((i) => i.id === h)))
             if (id.startsWith("I")) amendInput(tree, id, { persons, note }, { again: false, app: false });
-          task = handFiles(tree, forTask.id, handed, fileBy(tree, ctx.env));
+          if (handed.length) task = handFiles(tree, forTask.id, handed, fileBy(tree, ctx.env));
         }
         if (typeof opts.text === "string" && opts.text.trim()) {
           const input = create<Input>(tree, "input", { name: truncate(opts.text, 60), text: opts.text.trim(), kind: "text", state: "new", from: "user", ...(persons.length ? { persons } : {}) }, (iid) => `+${iid} input text`);
@@ -435,6 +460,7 @@ register(
         !quiet && tasks ? `\n${ui(tree.lang, "ui.intake.tasks", { n: tasks })}` : undefined,
         !quiet && waits.length ? `\n${ui(tree.lang, "ui.intake.waits", { n: waits.length })}` : undefined,
         task ? ui(tree.lang, "ui.intake.handed", { task: task.id, inputs: [...new Set(handed)].join(", ") }) : undefined,
+        ...heldFiles.map(({ file, ...h }) => heldSaid(tree.lang, file, forTask!.id, h)),
       );
       return {
         text,
@@ -442,6 +468,8 @@ register(
           inputs: added.map((i) => ({ ...i, ...notes.get(i.id) })),
           skipped,
           ...(task ? { task: task.id, handed: [...new Set(handed)], state: task.state } : {}),
+          // what came for the task the research has as images already: the task waits on for it
+          ...(forTask && heldFiles.length ? { held: heldFiles, ...(task ? {} : { task: forTask.id, handed: [], state: tree.get<Task>(forTask.id)?.state ?? forTask.state }) } : {}),
           // what of the files goes through an agent (spec 130 K1.3): sorted (--sort or intake.auto), else they wait
           auto,
           sort: forTask ? false : sort,
@@ -672,9 +700,10 @@ register(
       `Of each file given (at most ${DELETE_MOST_FILES}): its record is taken back, its places in the Strom app's tree with it; a\n` +
       "source made of it keeps its text and citations, only its link to the file goes; a task holding it lets it go (given\n" +
       "up when none of its files is left). Its bytes (the original, its working copy, its previews) go only when no other\n" +
-      "file of the research and no other research on this computer has the same content — then the images of sources of\n" +
-      "that content and their excerpts go too (a source loses the image, never its text). All or nothing: a file the\n" +
-      "research does not have, and nothing is written. --dry-run says all of it, file by file (--json: impacts). Without\n" +
+      "file of the research, no image of a book of the research (a scan registered for a record set: bookImage) and no\n" +
+      "other research on this computer has the same content — then the images of sources of that content and their\n" +
+      "excerpts go too (a source loses the image, never its text). All or nothing: a file the research does not have,\n" +
+      "and nothing is written. --dry-run says all of it, file by file (--json: impacts). Without\n" +
       "it the person says yes in their own terminal (Enter says no), else in a window of the system; nobody to ask: exit\n" +
       "4. An agent never runs it, nor offers to run it for the person. It cannot be undone in the Strom app: a file stays\n" +
       "only in a backup (strom backup) or a pack made before. Many files: --files-from <file> (one ID a line; - = stdin).\n" +
@@ -703,7 +732,7 @@ register(
       const sourceImpacts = deleteSourceImpacts(tree, given);
       const sources = sourceImpacts.map((s) => s.id);
       const both = sources.length ? { sources, impacts: sourceImpacts } : undefined;
-      if (ctx.dryRun) return { text: lines(...sourceImpacts.map((s) => wouldLine(lang, s)), ...impacts.map((i) => deleteWould(lang, i))), data: { files, impacts, ...(both ? { retractSources: sources, sourceImpacts } : {}) } };
+      if (ctx.dryRun) return { text: lines(...sourceImpacts.map((s) => wouldLine(lang, s)), ...impacts.map((i) => deleteWould(tree, lang, i))), data: { files, impacts, ...(both ? { retractSources: sources, sourceImpacts } : {}) } };
       // a family tree's file with a source standing: never without it
       refuseLiveSources(impacts, sources);
       if (typeof opts.confirm === "string") {
@@ -731,6 +760,7 @@ register(
       for (const i of got.impacts) {
         out.push(ui(lang, "ui.input.deleted", { id: i.id, name: i.name }));
         if (i.keptWhy === "sameAs") out.push(ui(lang, "ui.input.delete.kept.sameAs", { id: i.id, same: (i.sameAs ?? []).join(", ") }));
+        else if (i.keptWhy === "bookImage") out.push(ui(lang, "ui.input.delete.kept.bookImage", { id: i.id, images: bookImagesSaid(tree, i.bookImages ?? []) }));
         else if (i.keptWhy === "otherResearch") out.push(ui(lang, "ui.input.delete.kept.otherResearch", { id: i.id }));
       }
       for (const u of got.unlinked) out.push(ui(lang, "ui.input.delete.source", { source: u.source, id: u.file }));

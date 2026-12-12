@@ -7,6 +7,10 @@
 // PAIR_MS. Without a window (STROM_NO_DIALOG, a Linux with no display): pair.no-window — the link to the terminal stays.
 // A window that ended before it was shown (Windows: its PowerShell gone without saying it was closed, W142-N1): the
 // pairing gone at once, its finish and the next GET saying pair.no-window — never ten minutes of asking with no code.
+// A window shown and closed (B079: Windows' mark NOTICE_CLOSED after its button; osascript and zenity ending 0 after
+// theirs) keeps its pairing — its code may be typed still — until the app asks again: then that pairing is gone (its
+// code refused as any other expired one) and a new one starts with a new code in a new window, never pair.asking with
+// no window left to read the code in. GET says it (windowClosed). A window still open: pair.asking as before.
 
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -36,6 +40,8 @@ interface Pending {
   test?: true;
   window?: ChildProcess;
   timer?: NodeJS.Timeout;
+  /** Its window shown and closed by the person (B079): the next pairing asked takes its place. */
+  closed?: true;
 }
 
 /** A refusal of a pairing (its HTTP status, its code, what it says in the research's language — the caller's words). */
@@ -86,6 +92,12 @@ export class HerePairing {
     this.onNoWindow?.();
   }
 
+  /** Is the window of the pairing waiting now shown and closed (its code still holds until the app asks again)? */
+  windowClosed(): boolean {
+    this.expire();
+    return !!this.pending?.closed;
+  }
+
   /** Is a pairing waiting for its code now? */
   asking(): boolean {
     this.expire();
@@ -113,15 +125,19 @@ export class HerePairing {
 
   /**
    * A pairing started: its pairId and secret for the page that asked, the code shown in a window of the system. Refused
-   * while another one waits (pair.asking: the code in the window kept), where no window can be shown (pair.no-window).
+   * while another one waits with its window open (pair.asking: the code in the window kept), where no window can be
+   * shown (pair.no-window). One waiting whose window was closed is gone and this one takes its place (`replaced`).
    */
-  start(text: HereWindowText, name: string | undefined): { ok: true; pairId: string; secret: string; expiresAt: string } | HereRefused {
+  start(text: HereWindowText, name: string | undefined): { ok: true; pairId: string; secret: string; expiresAt: string; replaced?: true } | HereRefused {
     this.expire();
-    if (this.pending) return { ok: false, status: 409, code: "pair.asking" };
+    if (this.pending && !this.pending.closed) return { ok: false, status: 409, code: "pair.asking" };
     const test = testCodeFile(this.env);
     const seconds = Math.ceil(PAIR_MS / 1000);
     const command = test ? undefined : this.notice(text.title, "", text.ok, this.env, process.platform, seconds);
     if (!test && !command) return { ok: false, status: 409, code: "pair.no-window" };
+    const replaced = !!this.pending;
+    // the one whose window was closed: gone, its code refused from now on
+    this.drop();
     this.noWindow = undefined;
     const pairId = b64url(crypto.randomBytes(16));
     const secret = crypto.randomBytes(32);
@@ -140,7 +156,7 @@ export class HerePairing {
           this.lost(p);
         });
         if (c.closed) {
-          // its end without saying it was closed (an error, a script not run): it was never shown
+          // its end without saying it was closed (an error, a script not run): it was never shown; said: shown and closed
           let said = "";
           child.stdout?.setEncoding("utf8");
           child.stdout?.on("data", (d: string) => {
@@ -148,8 +164,14 @@ export class HerePairing {
           });
           child.on("close", () => {
             if (!said.includes(c.closed!)) this.lost(p);
+            else if (this.pending === p) p.closed = true;
           });
           (child.stdout as unknown as { unref?: () => void } | null)?.unref?.();
+        } else if (c.closedAt0) {
+          // ended 0: shown and closed by its button; any other end cannot be told from a window never shown — as before
+          child.on("close", (status) => {
+            if (status === 0 && this.pending === p) p.closed = true;
+          });
         }
         child.stdin?.on("error", () => {});
         child.stdin?.end(c.input);
@@ -164,7 +186,7 @@ export class HerePairing {
     }, PAIR_MS);
     p.timer.unref?.();
     this.pending = p;
-    return { ok: true, pairId, secret: b64url(secret), expiresAt: new Date(expiresAt).toISOString() };
+    return { ok: true, pairId, secret: b64url(secret), expiresAt: new Date(expiresAt).toISOString(), ...(replaced ? { replaced: true as const } : {}) };
   }
 
   /**

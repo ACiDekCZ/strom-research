@@ -238,11 +238,12 @@ offered again.
 ### A4.6.1 Several marriages: the surname of the last marriage
 
 A person with more than one married name has as the **Married surname** the one of the last marriage, not the last one
-written. The other married names are in **Other spellings of the name**.
+written. The other married names are in **Other forms of the name** (up to app 3.38.0 **Other spellings of the
+name**).
 
 Marie Horáková has two marriages: in 1880 (husband Jan Vlk) and in 1900 (husband Josef Jaworski). The research wrote
 “Marie Jaworska” first, then “Marie Vlková”. The **Married surname** is Jaworska, “Marie Vlková” is in **Other
-spellings of the name**.
+forms of the name**.
 
 - **Limits:**
   - A marriage is a union that is or was a marriage (divorced too); a union without marriage (**Partners**,
@@ -252,7 +253,7 @@ spellings of the name**.
   - A surname belongs to the partner also in the feminine form (Vlk → Vlková, Jaworski → Jaworska), regardless of
     letter case and diacritics, even in a tree where the form rules ([A4.5](#A4.5)) give no feminine form.
   - A name that belongs to no partner comes only after them; when none belongs, the last one written applies.
-  - The married names not chosen stay in **Other spellings of the name**, with their own given names. Nothing is
+  - The married names not chosen stay in **Other forms of the name**, with their own given names. Nothing is
     deleted.
   - It applies when a tree is loaded from the research and when a GEDCOM file of another program is loaded (`NAME`
     with `TYPE married` and `_MARNM`). The research orders the married names in its file for the app by the same
@@ -276,7 +277,7 @@ spellings of the name**.
 ### A4.6.2 Changing the married surname by hand
 
 Changing the **Married surname** to another surname (in the person editor or in the table) is the user's choice: the
-earlier married surname stays in **Other spellings of the name** and the chosen one leaves them.
+earlier married surname stays in **Other forms of the name** and the chosen one leaves them.
 
 - **Limits:**
   - Correcting the spelling (the same surname, only the diacritics or the letter case differ) and clearing the field
@@ -311,8 +312,8 @@ search, merging people and family lines then take the forms as one name, also fo
 - **Limits:**
   - A group that overlaps with another is combined with it into one.
   - The tree remembers a removed form as a rejected pair.
-  - A form of a single person (a nickname, a name after a farm) belongs to **Other spellings of the name** at the
-    person, not to the tree's groups. Search ([A4.8](#A4.8)) and merging people compare these forms too; after a
+  - A form of a single person (a nickname, a house name) belongs to **Other forms of the name** at the person
+    ([A4.7.1](#A4.7.1); up to app 3.38.0 the field **Other spellings of the name**), not to the tree's groups. Search ([A4.8](#A4.8)) and merging people compare these forms too; after a
     merge the forms of both people stay, and the spelling that lost a name conflict is added to them.
   - **Suggest from the research** shows the research's suggestions on two levels: **Documented** and **By rules**,
     each with a reason and records. Nothing is joined without a confirmation (**Accept** / **Reject**, **Undo**).
@@ -326,6 +327,41 @@ search, merging people and family lines then take the forms as one name, also fo
 - **Since:** app 1.15.0 (suggestions from the research 3.17.0)
 
 <!-- zdroj: app:src/surnames.ts:291 addSurnameGroup · :329 removeSurnameForm · src/surname-suggest.ts:197 isRejected · :208 suggestionGroup · src/ui/surname-suggest-ui.ts:41 PAGE · src/ui/surnames-ui.ts · src/ui/tree-actions.ts:217 · strings.ts surnames.*, surnameSuggest.* · src/merge/matching.ts:197 writtenSurnames · src/merge/executor.ts:781 addLosingNameVariant, :951 nameVariants -->
+
+<a id="A4.7.1"></a>
+### A4.7.1 Other forms of the name and their kind
+
+Besides the name, a person can have other forms of it: a nickname, a house name, a Latin form from a parish register
+or another spelling. Each form has its kind. Search finds the person by any of them ([A4.8](#A4.8)).
+
+- **Kinds:** **Nickname**, **House name**, **Latin form**, **Other spelling**. Forms written before app 3.38.0 are
+  **Other spelling**; the tree is not rewritten for it.
+- **In the person editor:** the link **+ another form of the name** under the name (next to **+ married surname**)
+  adds a row with the kind **Nickname** preselected and the cursor in the form's field. Each form is a row of the part
+  **Other forms of the name**: kind, form and × (**Remove this form of the name**). The part is shown only when the
+  person has a form. An empty row is not saved; the same form a second time (ignoring case and spaces) is saved once.
+  At a locked person the forms are shown but do not change, and the link is missing.
+- **Limits:**
+  - The window **Merge people** ([A5.6.3](A5-tree-check.md#A5.6.3)), merging trees and a relative's reply to a shared
+    tree ([A8.5.2](A8-merging-trees.md#A8.5.2)) carry the forms with their kind. A form the kept person already has
+    keeps its kind; only **Other spelling** takes the kind from the other person.
+  - A form of the name not taken over when two people are merged is saved whole, as another spelling: from a conflict
+    of the surnames “Horák” × “Horak” at Jan Horák the form “Jan Horak” comes. The GEDCOM export then writes “Horak”
+    as the surname ([S6.6](S6-tree-from-another-program.md#S6.6)).
+  - Sharing with a relative carries the forms and their kinds; a living person whom the share protects has neither
+    forms nor kinds ([S11.4](S11-protecting-living-people.md#S11.4)).
+  - GEDCOM and the research: [S6.1](S6-tree-from-another-program.md#S6.1), [S6.6](S6-tree-from-another-program.md#S6.6).
+  - The Table's column shows the forms without their kind ([A6.7.2](A6-views.md#A6.7.2)). The Table's column, the
+    field of merging people, the help topic and the message after a merge are called **Other forms of the name** as
+    in the person editor; before, **Other spellings of the name**.
+- **Data:** the kind of a form is in the tree's data from data version 30. An older app opens such a tree read-only
+  and says why, so that a further save does not throw the forms' kinds away.
+- **Controls:** app: **Edit…** (the person editor) › **+ another form of the name**; before, the field **Other
+  spellings of the name** in the extended fields, forms separated by commas.
+- **Since:** app 3.38.0
+
+<!-- zdroj 3.38.0: app:b199ef10, 7acdf0a5 src/name-forms.ts NAME_FORM_CHOICES, nameFormKey, setNameForms, addNameForms (tvar, který into má, nechá svůj druh, jen other převezme), src/ui/name-forms-ui.ts (setup: nový řádek nickname, refresh, setReadOnly), index.html name-forms-more, name-forms, src/ui/person-modal.ts (input-name-variants pryč, applyAdvancedFieldVisibility bez name-variants-group), src/person-merge-defaults.ts namesNotTaken (celé jméno), src/person-merge-fill.ts addNameForms, src/merge/executor.ts mergePersonData addNameForms, src/share-diff.ts MAP_FIELDS nameFormKinds, src/privacy.ts stripDetails, src/version.ts STROM_DATA_VERSION 30 (komentář v30), src/data.ts announceNewerData, src/ui/app-mode.ts syncNewerDataState (jen ke čtení, storageSafety.newerReadOnly), src/help/topics.ts nameVariants → A4.7, src/name-search.ts (hledání i v nameVariants) · table-columns.ts aka · strings.ts personModal.addNameForm, personModal.nameForms.*, table.col.aka · CHANGELOG.cs.md 3.38.0 · dirigent:prace/1211-app-178-p3, 1211-app-178-p3-opravy -->
+<!-- zdroj: app:91d3fe40 strings.ts table.col.aka, merge pole a zpráva, téma nápovědy a nápověda nastavení: Jiné tvary jména (dřív Další tvary jména) -->
 
 <a id="A4.8"></a>
 ## A4.8 Searching and sorting names

@@ -2,11 +2,16 @@
 // message, its result said back with its id), or a thread of a job of its own (workerData: the job; it ends after it).
 
 import { parentPort, workerData } from "node:worker_threads";
+import { keepScans } from "./inboxscan.ts";
+import { keepReads } from "./json.ts";
 import { buildGed, excerptAnswer, fixesHere, widgetHere, type Done, type Job } from "./liveged.ts";
 
 async function run(job: Job): Promise<{ done: Done; move: ArrayBuffer[] }> {
   try {
     if (job.job === "ged") {
+      // (tests: a making that takes long — GET /ged.state says so meanwhile)
+      const pause = Number(job.ask.env.STROM_TEST_GED_MS);
+      if (pause > 0) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, pause);
       const made = buildGed(job.ask);
       // the file's bytes handed over, not copied (a buffer of its own: buildGed)
       return { done: { ok: true, made }, move: [made.bytes.buffer as ArrayBuffer] };
@@ -21,6 +26,10 @@ async function run(job: Job): Promise<{ done: Done; move: ArrayBuffer[] }> {
 }
 
 const given = workerData as Job | { stays: true };
+// the inbox's folders looked at once while they are as they were (core/inboxscan.ts, K071): the widget's What waits
+keepScans(process.env);
+// the research's files read again only where they changed: each tree for the app reads them all (core/json.ts, K071)
+keepReads();
 if ("stays" in given) {
   // one job at a time, as they come (the bridge sends the next once this one is said)
   parentPort!.on("message", (m: { id: number; job: Job }) => {

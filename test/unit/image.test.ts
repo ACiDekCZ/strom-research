@@ -59,6 +59,32 @@ test("JPEG decoded made smaller (1/2, 1/4, 1/8: a large scan looked at small, co
   assert.equal(decodeImage(read("png-grey.png"), { reduce: 8 }).width, decodePng(read("png-grey.png")).width);
 });
 
+test("JPEG decoded only in a part (an excerpt, K071): the very pixels a crop of the whole picture gives, of every kind of file, at its edges too", () => {
+  for (const name of ["base420", "base444", "grey", "prog420", "proggrey", "restart", "cmyk", "s0001"]) {
+    for (const reduce of [1, 2, 8] as const) {
+      const whole = decodeJpeg(read(`${name}.jpg`), { reduce });
+      const { width: W, height: H } = whole;
+      const parts = [
+        { x: 0, y: 0, w: W, h: H },
+        { x: 0, y: 0, w: Math.ceil(W / 3), h: Math.ceil(H / 5) },
+        { x: Math.floor(W / 3) + 1, y: Math.floor(H / 4) + 3, w: Math.ceil(W / 4) + 5, h: Math.ceil(H / 6) + 1 },
+        { x: W - 7, y: H - 5, w: 7, h: 5 },
+        { x: 17, y: 9, w: 1, h: 1 },
+        // larger than the picture: clamped
+        { x: Math.floor(W / 2), y: Math.floor(H / 2), w: W, h: H },
+      ];
+      for (const r of parts) {
+        const part = decodeJpeg(read(`${name}.jpg`), { reduce, region: r });
+        const w = Math.min(r.w, W - r.x);
+        const h = Math.min(r.h, H - r.y);
+        const cut = crop(whole, r.x, r.y, w, h);
+        assert.deepEqual([part.width, part.height, part.channels], [cut.width, cut.height, cut.channels], `${name} 1/${reduce} ${JSON.stringify(r)}`);
+        assert.equal(maxDiff(part.data, cut.data), 0, `${name} 1/${reduce} ${JSON.stringify(r)}`);
+      }
+    }
+  }
+});
+
 test("JPEG encoder: our files decode back close to the original, and the header says the size", () => {
   const img = decodeJpeg(read("base444.jpg"));
   const bytes = encodeJpeg(img, 92);

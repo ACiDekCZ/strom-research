@@ -43,7 +43,15 @@ jeden úkol. Běh spustí jedno nebo víc sezení za sebou; mezi nimi se může 
 - **Od výzkumu 1.36.0:** běh, kterému zbyly jen úkoly na omezeném archivu, který používá jiné sezení, počká nejvýš
   `archive.wait` a skončí **nic dalšího k práci – zbylé úkoly potřebují archiv …**
   ([R9.13](R9-archives.md#R9.13)).
+- **Od výzkumu 1.43.0:** běh skončí kvůli modelu (**Claude Code nepřijímá model … – zvolit jiný: …** s příkazem
+  pro výchozí model i pro jeden běh) i tehdy, když agent model odmítne svými slovy: Claude Code větou, že zvolený
+  model možná neexistuje nebo k němu není přístup, OpenCode „Model not found“. Dřív takové sezení skončilo jako
+  selhání agenta. Odmítnutí Codexu a starší hlášky OpenCode se poznávaly už dřív. Aplikace Strom u takového konce
+  nabídne **Spustit s výchozím** ([S4.1.8](S4-research-from-the-app.md#S4.1.8)); čtení snímků
+  ([R8](R8-reading-scans.md)) skončí jako odmítnutý model. Grok neznámý model sám nahradí svým výchozím a pracuje
+  dál; běh nekončí.
 
+<!-- zdroj: research:006d84be src/runners/runner.ts looksLikeModelRejected (Claude Code „There's an issue with the selected model (…)“, OpenCode „Model not found“, ProviderModelNotFoundError; Codex 400 a starší vzory dřív), test/cli/run-model.test.ts, src/core/live.ts runsEnded why model · cs.json ui.run.stop.model · dirigent:prace/1211-vyzkum-181-model-why (Grok 1.0.62 „Requested model not found, falling back to current default model“) -->
 <!-- zdroj: research:src/commands/session.ts:853 Stop, :1220-1268, :1277-1285 · cs.json ui.run.summary, ui.run.stop.*, ui.run.asleep.wait · CHANGELOG.cs.md 1.22.0 · 1.32.0: session.ts Stop tasks|sessions, cs.json ui.run.stop.tasks, ui.run.stop.sessions -->
 
 <a id="R7.1.2"></a>
@@ -75,7 +83,17 @@ jeden úkol. Běh spustí jedno nebo víc sezení za sebou; mezi nimi se může 
   ukáže „Tyto úkoly, v tomto pořadí:“ a „Každý úkol jedno sezení (N sezení), pak konec; co se nedokončí, vrátí se
   do fronty.“ Po **ano** spustí `strom run --task` s těmi úkoly v pořadí odkazu. Úkoly, které už nečekají (hotové,
   vzaté zpět nebo je má jiný), vynechá a řekne kolik; když nečeká žádný, nic se nespustí.
+- **Od výzkumu 1.43.0:** odkaz může u každé práce (fronta, vybrané úkoly, linie) jmenovat agenta, model a důkladnost
+  jen pro tento běh (`agent=`, `model=`, `effort=`; prázdná hodnota = výchozí agenta). Aplikace je posílá, jen když
+  se liší od výchozích ([S4.2.3](S4-research-from-the-app.md#S4.2.3)). Terminál je ověří proti tomu, co výzkum
+  na tomto počítači nabízí, a řekne je před spuštěním: „Poběží: Codex · gpt-6 · high (jen tento běh).“ Nikde se
+  neukládají; výchozí se mění jen v **Výzkumu u tohoto stromu** nebo `strom agents use` ([R12.11](R12-where-the-agent-works.md#R12.11)).
+  Co nejde, nespustí nic a řekne proč:
+  - „Codex teď pracovat nemůže: … Nic se nespustilo.“ (na tomto počítači není, chybí jeho program pro terminál, není
+    přihlášený, limit předplatného je vyčerpaný do …, není připravený);
+  - „Codex tu model … nenabízí. Nic se nespustilo.“, „Codex hloubku uvažování … nebere. Nic se nespustilo.“
 
+<!-- zdroj: research:198013dc src/core/links.ts work agent=, model=, effort= (LINK_AGENT, MODEL_ID, EFFORT_ID; u každého do i research=), src/cli/menu-links.ts workChoice (runChoices, checkRunChoice; held why missing, cli, auth, limit, other; nikdy neuloženo), src/core/runchoice.ts · cs.json ui.link.work.with, with.held, with.model, with.effort, why.* · research:e93b2fff „(jen tento běh)“ -->
 <!-- zdroj: 1.36.0: research:7116bb60 src/cli/menu-links.ts workOn, src/core/links.ts (task= jen s do=tasks, ne s n, 1–LINK_WORK_MAX) · cs.json ui.link.work.picked.* · research:src/cli/menu-links.ts workRun (WORK_LIST=5, agentCliHere, busyIn, taskQueue s RUN_TURNS, loop jen s run.gate, choose výchozí „Teď nic“, asks … false, run --tasks | --loop) · src/core/links.ts LINK_WORK_DOS, LINK_WORK_MAX=100, LINK_WORK_DEFAULT=5 · src/commands/links.ts case "work" · cs.json ui.link.work.*, ui.link.what.work.*, ui.run.next, ui.run.limit, ui.link.cost · CHANGELOG.cs.md 1.32.0 · spec 052 K6.2 (cesta terminál, most agenta nespouští) -->
 
 <a id="R7.2"></a>

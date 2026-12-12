@@ -140,6 +140,11 @@ House numbers changed in the past; records from before a confirmed renumbering a
   **Houses ›** in **Research for this tree**; **Houses in this town ›** in the **Places** window and in a house's
   bubble on the map (opens the window with the town chip); **‹ Houses** from the house page.
 - **Since:** app 3.33.0; tags of story and look 3.35.0
+- **From app 3.38.0 (research 1.43.0):** a small muted house stands at the house number when the house itself has
+  a picture of its look ([S10.7](#S10.7)); the label “Picture of the house's look”. The search finds a house also by
+  the house's code in the research (`a0043` and `A0043`). With an older research no mark and no search by the code.
+
+<!-- zdroj: app:b9a5ad6c src/ui/houses-ui.ts (summary.lookImage, house.lookImage; plný i jednoduchý řádek), strings.ts houses.lookImage · app:b8cfeb67 src/houses-view.ts (hledání podle id záznamu domu z GET /houses) -->
 
 <!-- zdroj: 3.35.0: app:56f6db78 src/ui/house-state-ui.ts houseStoryLookHtml (jedna značka na druh, task před status, waiting/held → queued, úkol podoby se stavem řádku queued bez druhé značky), src/house-bridge.ts rowWork (neznámá hodnota nic), src/research-link.ts house.storyState · strings.ts houses.st.story, storyDraft, storyQueued, storyRunning, look, lookUnknown, lookQueued, lookRunning · e2e/houses-research.spec.ts · CHANGELOG.cs.md 3.35.0 · dirigent:spec/145 T12 -->
 <!-- zdroj: app:src/ui/houses-ui.ts (lišta, obce, řádek, HOUSES_BATCH 40, openHouseRowMenu, akce výzkumu i pod prahem 96c78f0a) · src/houses-view.ts (hledání) · src/ui/tree-actions.ts housesRows (isActive && hasNumberedHouse, 0c97014e) · strings.ts houses.menu, intro, terms, searchPh, townOnly, onlyHistory, researchedOnly (169c35b0), sortLabel, sortNumber, sortOldest, sortPeople, sortResearched, count, townMeta, more, moreWhy, emptyHistory, emptyResearched, townHouses, pageItem · nález N3: okno i u adresy s ulicí a číslem -->
@@ -595,6 +600,11 @@ describes the building, or **no more automatically**.
 - **Since:** research 1.38.0, app 3.33.0
 - **Enforced by the code:** a look task only where there is more to find, picture licences, a single “no more
   automatically”.
+- **From app 3.38.0:** in **Field names** the names at this house stay on top in rows with kind and number; the other
+  field names of the town stand under “Field names of the town (12)” in one wrapped line in a smaller muted font,
+  separated by “ · ” and without kind. The same in the app, in the saved page and in print.
+
+<!-- zdroj: app:63a3b803 src/house-page.ts (pomístní jména domu nahoře, ostatní jedním řádkem), strings.ts houses.page.lookTownFieldNames -->
 
 <!-- zdroj: research:src/core/houseauto.ts houseTaskDone 334, createLookTask (asked bez top; 1.40.0 b6ca9b0b: queueAt next v místě historie, když historie byla vyžádaná jako další), houseTaskForMaterial 484 (house.look.material) · src/commands/house.ts look, look-check (--next material|picture|source|none, house.look.unknown), picture, field-name · cs.json ui.house.look, lookCheck, lookNext.*, pictures, fieldNames, house.look.what/why/done · assets/method/house.md house-look · app:src/house-page.ts sec.look, lookUnknown · strings.ts houses.st.queuedLook · commity research 8561e5b1, 202c0927, 9242429a, app 21584d89 · dirigent:spec/145 T1 · nález: úkol podoby vyžádaný, ale ne na vršek -->
 

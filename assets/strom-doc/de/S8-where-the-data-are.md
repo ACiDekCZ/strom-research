@@ -140,7 +140,17 @@ Stammbaum mit Forschung am Computer leuchtet sie nicht, wenn die Forschung alle 
   hinzugefügte Porträts, Paarfotos und Anhänge gibt es nur im Browser.“). Das gilt nur, wenn alle Stammbäume, die
   die Anzeige zählt, so sind. Bleibt auch eine Änderung länger als 10 Minuten ungesendet, sagt die Anzeige wieder
   **Nur im Browser**.
+- **Ab App 3.38.0:**
+  - der Hinweis „Änderungen an „{Name}“ gibt es nur in diesem Browser, der sie löschen kann. Den Stammbaum
+    regelmäßig in eine Datei speichern.“ erscheint in einem Fenster der App nur einmal. Er verschwindet mit der
+    nächsten Änderung oder beim Schließen; danach sagt es nur die Anzeige. Ein geschlossener Hinweis kommt erst bei
+    einer Bearbeitung einen Tag später wieder. Er erscheint nicht bei einem Stammbaum unter 10 Personen, mit
+    dauerhaftem Speicher des Browsers, im Ansichtsmodus und mit ausgeschaltetem **An das Speichern in eine Datei
+    erinnern**;
+  - das kurze **In Datei gespeichert** nach dem Erlöschen der Anzeige erscheint nur, wenn eine Datei die Änderungen
+    hält, nicht wenn der Browser den Speicher dauerhaft gemacht hat.
 
+<!-- zdroj 3.38.0: app:4735179f src/ui/file-copy-ui.ts (FILE_COPY_NOTICE_KEY v sessionStorage, upozornění zmizí při další změně), src/file-copy.ts shouldShowNotice (persistent, viewMode, enabled, FILE_COPY_NOTICE_MIN_PERSONS 10, FILE_COPY_NOTICE_PAUSE_MS 24 h) · c0ee42a7 src/ui/file-copy-ui.ts flashSavedToFile (unsavedTreeCount 0) · strings.ts fileCopy.notice, savedShort, settingLabel · dirigent:prace/1210-app-ux-opravy C1, Z17 -->
 <!-- zdroj: app:e434e730, a678b253 src/browser-media.ts browserMediaFingerprint, browserMediaSafe, archiveHoldsAppMedia · src/ui/research-sync-ui.ts researchHoldsTree, RESEARCH_HOLD_MS=10 min, researchArchiveHoldsMedia · src/tree-manager.ts noteFileCopy (export bez fotek), learnMediaFingerprints · src/ui/file-copy-ui.ts unsavedOutsideResearch · strings.ts fileCopy.indicatorShort, indicatorTitle · dirigent:spec/108-kde-se-co-uklada K1b.1, K2.6 · 3.31.0: app 110f4109 src/ui/research-sync-ui.ts researchHoldsTree → photos, src/file-copy.ts unsavedKind (všechny stromy photos), strings.ts fileCopy.photosShort, photosTitle, photosMoreHint, noticePhotos, copyPhotosSince, copyPhotosNever · SPEC.md 1120-app-108-diry -->
 
 <a id="S8.5"></a>

@@ -11,7 +11,7 @@ app 3.21.2; changes from a newer version carry its number.
 | **Family pages**, **Tree pages** | a linked set of pages of family lines, families and people ([A7.5](#A7.5)) |
 | **Person page** | the whole life of one person, to view, print and save as HTML ([A7.6](#A7.6)) |
 | **App with data (HTML)** | a standalone file with the app and the tree ([A7.7](#A7.7)) |
-| **Send to a relative** | one file by e-mail to open, complete and send back ([S11.4](S11-protecting-living-people.md#S11.4)) |
+| **Send to a relative** | one file by e-mail to open, complete and send back ([A7.10](#A7.10), protection [S11.4](S11-protecting-living-people.md#S11.4)) |
 | **Poster** | the current view as SVG, PNG or a multi-page PDF ([S11.4](S11-protecting-living-people.md#S11.4)) |
 | **Give a family tree** | a ZIP package with the family tree of one person or a couple: cover letter, app, pages, book, fan, GEDCOM ([A7.9](#A7.9)) |
 | **Data backup (JSON)**, **GEDCOM**, **Person table (CSV)** | data for restoring and for other programs ([A2](A2-loading-a-family-tree.md)); the backup is an output for oneself ([S11.5](S11-protecting-living-people.md#S11.5)); custom columns, filter and sort: the export from the Table view ([A6.7.9](A6-views.md#A6.7.9)) |
@@ -191,7 +191,7 @@ The family book is a book to read from the start: a family tree, families by gen
 The family book, the family pages and the gift's pages and book say about a person and a family the same as the
 person page ([A7.6](#A7.6)). A family on the pages is like the family's chapter in the book.
 
-- **Other spellings of the name** (another spelling, a nickname, the name after the farm) stand under the name:
+- **Other forms of the name** (another spelling, a nickname, the name after the farm) stand under the name:
   "also Jan, Johann".
 - **History during the life** of the person ([A6.3.8](A6-views.md#A6.3.8)): in the book the part **The times
   (history)**, on every person page of the family pages and in the gift the group **History**; a person whose parents
@@ -413,10 +413,17 @@ the places of the life on a map, a life axis with history, clippings from regist
   tree, otherwise from Settings). The section **For researchers** has the group **How the facts are backed** instead
   of the certainty of the facts (“Backed by sources: 12 of 20 facts”)
   ([S7.11](S7-reliability-and-verification.md#S7.11)).
+- **From app 3.38.0:** the map of the **Places of life** groups nearby places into clusters by the fields of a grid:
+  a cluster is a pill with a count, labelled by its biggest place and “area” (on a computer with the years); a long
+  name is shortened at the end of a word and the labels fit inside the map's frame. A click on a marker or a cluster
+  lists its places in a panel under the map (**Clear selection**, **Show in the list**), a second click clears the
+  selection. For print and without JavaScript **Groups on the map** stands under the map (“Dolní Lhota area (3): 1, 2,
+  5”). The same in the family pages and in saved files.
 - **Controls:** the menu of a person's card, **Person page**; also from the fan; from app 3.35.0 also from the person
   editor, the first item of the ⋯ menu at the row **Family line** ([A4.2](A4-surnames-and-families.md#A4.2)).
 - **Since:** app 3.18.0
 
+<!-- zdroj: app:0984be37 src/person-page-map.ts (shluky po polích mřížky, pilulka s počtem, areaMore, panel výběru pickClear/pickShow, klíč keyTitle/keyItem), src/map-label-fit.ts, src/family-pages-html.ts · strings.ts personPage.map.* -->
 <!-- zdroj 3.37.0: app:59769ebc, ffcd00aa src/person-page.ts (karty, čipy a štítky svazků, vějíř předků: krátký tvar roku), d28f9c9d (bereaved „po smrti partnera“, bez šrafy) · strings.ts personPage.chart.bereaved · CHANGELOG.cs.md 3.37.0 „Jednotné výstupy“ -->
 <!-- zdroj 3.37.0: app:df3582fe src/person-page.ts (značky, řádek původu, legenda, research.certainty), src/ui/person-page-ui.ts:1541 reliability (getPersonPageExport, isOutputReliability) · strings.ts personPage.research.certainty, sourced, reliability.help · dirigent:spec/167 §2 -->
 
@@ -820,3 +827,115 @@ as before.
 - **Since:** app 3.36.0
 
 <!-- zdroj: app:93007c71 src/gift-tree.ts GiftCut.extended, islandsOff, giftCutIds (bloodCutIds + islandFamiliesOf, jen included), islandFamiliesOf (edge.hypos joins/join přes refnIndex bez dvojích čísel; island.hypos join → osoba výřezu; rodina = ostrovní osoby přes rodiče, děti, partnery mimo výřez), giftTreeCut (kniha, stránky, vějíř, plakát), giftIslandCount, giftIslandsIn · src/privacy.ts stripResearchWork (hypotézy a ostrov zůstanou, úkoly, hledání, čekání pryč) · src/gift-research-trace.ts giftResearchTrace (NOTE head/variants/join/shown/island, _STROM_EDGE/_STROM_ISLAND jen s číslem v souboru, omitted) · src/gift-package.ts:499 (withRefs = rozšířený pro aplikaci a GEDCOM, treeRefs = giftTreeCut pro stránky, knihu, vějíř, list), :689 outsideTree (app || gedcom) · src/gift-cover.ts:524 C.outsideTree, giftFacts z data · src/ui/gift-tree-ui.ts giftExtendedChoice (jen islandAll > 0), giftIslandList, giftSetExtended (islandsOff zůstanou), menu O.menuRemove, previewModel offTree, giftSettingsRows outside.summary, shownJoinsOf · src/gift-memory.ts parseCut extended, islandsOff · src/gift-batch.ts giftOwnDiff · src/ui/import-export.ts exportPersonExtended (z paměti daru, setExportPersonExtended neukládá), exportPersonCut (bez islandsOff), exportScoped byBlood (CSV), bookFromExportDialog (selection gift), posterFromExportDialog, exportTargetTreeGedcom researchTrace · index.html export-person-ext (hidden bez výzkumu) · src/ged-parser.ts:4559 (_STROM_* jen se SOUR STROM_RESEARCH) · strings.ts giftTree.outside.*, giftTree.trace.*, giftTree.cover.outsideTree · dirigent:spec/163 K1.1–K1.6, K2.1, K2.2 · dirigent:prace/1202-app-163-rozsireny-vyrez, 1203-app-163-vyrez-opravy -->
+
+<a id="A7.10"></a>
+## A7.10 Send to a relative
+
+**Send to a relative** saves the tree (whole, a branch, a person's family tree or a list of people) as one HTML file
+with the app, which a relative opens in a browser, completes and sends back. The protection of the living in the file
+is described in [S11.4](S11-protecting-living-people.md#S11.4), merging the reply in [A8.5.2](A8-merging-trees.md#A8.5.2).
+
+| Who | What can be sent | Description |
+|---|---|---|
+| the tree's owner | the whole tree, a branch, a person's family tree, a list of people; **Only the changes** for an earlier share | [A7.10.1](#A7.10.1) |
+| the owner and the relative | photos smaller, full size or none; the file's size in advance | [A7.10.2](#A7.10.2) |
+| the relative who got the file | **Only the changes** or **The whole tree** back | [A7.10.3](#A7.10.3) |
+
+- **Controls:** app: **Export…** › **Send to a relative**; at the relative the bar above the tree › **Send the file
+  back**.
+- **Since:** app 1.6.0 (the change packet 1.8.0); shares under a name, photos and **Send back** app 3.38.0
+
+<!-- zdroj 3.38.0: app:d3d493ae, 36b8c870, 37685130, f3ed60e3 src/ui/share-ui.ts showShareDialog, renderShareChoices, renderShareBack · index.html share-modal · strings.ts share.dialogTitle, scopeLabel, collabSend, backTitle · CHANGELOG.cs.md 3.38.0 „Poslat rodině a zpět“ · dirigent:spec/179 K1.1–K5.3 · dirigent:prace/1210-app-179-poslat-rodine-2 -->
+
+<a id="A7.10.1"></a>
+### A7.10.1 Shared with, and only the changes
+
+The tree remembers every share. Sharing the whole tree then need not go whole again next time: a file with the changes
+since the last file the relative got is enough.
+
+- **Shared with** (optional): the share is kept under this name (“The share is kept under this name; next time only
+  the changes can be sent.”). Without a name it is called by the date (“Share of Dec 3”). The tree remembers at most
+  50 shares, the oldest leaves first.
+- **What to send** has, under the choices of the whole tree, a branch and a person, the group **Only the changes since
+  an earlier share**: for each share a row “Only the changes for Marie · Dec 3 · whole tree”. A share that can only
+  get the whole file is inactive there (“Marie · Dec 3 · whole file only”).
+- **When only the changes go:** a share of the whole tree whose state (the data as they left) is kept on the device
+  and whose protection of the living is known. A share of a branch, a person's family tree or a list goes only whole.
+  The kept state is held by the tree for the last 5 saved files; a share with an older state goes only whole (“Only the
+  changes cannot go to …: that share’s state is no longer kept. The whole file goes.”). With encryption switched on
+  and the session locked the state is not kept.
+- **The sentence under the choice:** “Changed since the share of Dec 3: … (0.4 MB). The file is added to the tree from
+  the share of Dec 3.”; when nothing has changed (“Nothing has changed since the share of Dec 3.”), the save button
+  stays inactive. The changes are counted against the last file of the same share (the first share or the last change
+  file).
+- **Protection:** the change file goes with the same protection as the share (“The same protection as the share of
+  Dec 3: {mode}. Not chosen again.”). People added since the share go protected the same way, never in full.
+- **The offer:** when the whole tree is chosen and the field **Shared with** holds the name of a share that can get
+  only the changes, the dialog offers “Only the changes since Dec 3 can go to Marie (0.4 MB).” with the button **Send
+  only the changes**.
+- **Earlier shares (N):** the list of shares with date, scope, protection and whether changes can go. **Rename**
+  changes the name in place (Enter or leaving the field saves the name, Esc restores it). **Delete record** asks: “The
+  share “Marie” leaves the list with its kept state; only the whole file can go after that. A reply to its file is
+  still recognised.”
+- **The file** is called `{tree}-{shared with}.strom-changes.json` (**Save the change file**) and has no password; the
+  field **Shared with** is not there for it. After saving, the share's next state is the tree as it left in the file.
+- **At the relative:** a change file is added only to the tree that came from this share, and only once; opened again
+  it says “These changes are already in the tree — nothing to apply.” A file of another share from the same sender
+  opens the window **These changes belong to another share** (“The change file from Marie follows the share of Dec 3,
+  which this tree does not come from. …”) with only a close button. A person the relative added themselves and that
+  comes back to them protected (initials, year) fills in only what their tree lacks; it does not overwrite their facts.
+- **Controls:** **Send to a relative**: **Shared with**, **What to send**, **Earlier shares (N)** › **Rename**,
+  **Delete record**.
+- **Since:** app 3.38.0
+
+<!-- zdroj 3.38.0: app:d3d493ae, 36b8c870 src/ui/share-ui.ts renderShareChoices (optgroup changesGroup, changesFor, wholeOnly), renderShareEarlier, startShareRename (Enter/Escape/blur), deleteShareRecord, renderShareScopeSum (changesSince, changesNone → btn.disabled, noBaseline, suggestChanges), submitShareDialog recordShare (každé sdílení; bez jména unnamedShare) · src/tree-manager.ts recordShare (SHARED_EXPORT_IDS_KEPT 50), renameShare, deleteShare (sharedExportIds zůstává) · src/share-owner.ts listShareChoices (scope ≠ whole → jen celý; noBaseline; privacyUnknown), ownerChangePreview (buildProtectedChangePacket addedWhole: false; empty bez heldBack), ownerChangeFileName, advanceShareBaseline, findPacketTarget (otherShare), ownerPacketTaken · src/share-baselines.ts MAX_BASELINES_PER_TREE 5, enforceRetention, pruneShareBaselines, saveBaselineJson (šifrování zamčené → neuloží) · 12bbe53a src/share-diff.ts applyThreeWay mergeObject fill · strings.ts share.recipientLabel, recipientHint, unnamedShare, changesGroup, changesFor, wholeOnly, changesSince, changesNone, samePrivacyAs, suggestChanges, suggestChangesBtn, noBaseline, earlier, rename, deleteRecord, deleteRecordConfirm, recordMeta, saveChanges, shareDiff.alreadyApplied, otherShareTitle, otherShare · dirigent:spec/179 K3.1 -->
+
+<a id="A7.10.2"></a>
+### A7.10.2 Photos and the file's size
+
+Photos are the heaviest part of the file. The dialog tells the file's size before it creates it.
+
+- **Photos:** **Smaller** (default), **Full size**, **No photos**. Smaller: a picture whose longer side is over 1600 px
+  goes into the file as a JPEG with the longer side 1600 px; PDF and other documents go as they are. The owner's tree
+  does not change, only the copy in the file is made smaller. A portrait's crop fits the smaller photo too. The dialog
+  remembers the last choice.
+- **Size:** “The file will be about 12 MB (app …, data and 85 photos …).”; for a branch, a person and a list only the
+  photos of the cut's people (“… Only photos of the people in this cut.”). While counting “Working out the size…”.
+- **Over 20 MB:** “The file is about 27 MB; e-mail may not carry it.” with the buttons **Make photos smaller** (at full
+  size photos) and **No photos**, for a share that can get only the changes also **Send only the changes**. The file
+  can be saved anyway.
+- **A change file** carries only new and changed photos (“Only new and changed photos: 3 photos, smaller.”), with **No
+  photos** none (“New and changed photos stay out of the file.”). A smaller copy of a photo that did not change in the
+  tree is not a change.
+- **Controls:** **Send to a relative** › **Photos**; at the relative **Send back** the same.
+- **Since:** app 3.38.0
+
+<!-- zdroj 3.38.0: app:37685130, 12bbe53a src/share-photos.ts shrinkMediaForShare (ATTACHMENT_MAX_SIDE 1600, JPEG, shrunkFrom, PDF beze změny, strom beze změny), sharePacketMedia (jen nové a změněné; zmenšená kopie není změna), estimateShareData, SHARE_SIZE_WARN_BYTES 20 MB, shareSizeText · src/attachments.ts ATTACHMENT_MAX_SIDE · src/settings.ts getSharePhotos (výchozí small, poslední volba) · src/ui/share-ui.ts renderSharePhotos, onSharePhotosChange, showSharePacketPhotos, size line (sizeWarn + shrinkPhotos jen u full, noPhotos ne u none) · strings.ts share.photosLabel, photosSmall, photosFull, photosNone, sizeSummary, sizeScoped, sizeCounting, sizeWarn, shrinkPhotos, noPhotos, packetPhotos, packetPhotosNone, packetPhotosOff · dirigent:spec/179 K4.1 -->
+
+<a id="A7.10.3"></a>
+### A7.10.3 Send back
+
+The relative who got the file returns it with the button **Send the file back** in the bar above the tree. The window
+**Send back: {sender}** has two choices and does not ask about protection.
+
+| Choice | What goes |
+|---|---|
+| **Only the changes** (default) | a file with the changes since it arrived; the row “Since it arrived: 0.4 MB” |
+| **The whole tree (about 12 MB)** | the whole tree as one file; “Only when the changes cannot be sent, e.g. for an older app on the other side.” |
+
+- **The sentence at the top** says what goes: “Sends 2 new people, 1 changed person and 3 photos (0.4 MB). The file is
+  added to the tree the share came from.”; for the whole tree “Sends the whole tree as one file, about 12 MB. It opens
+  in an older app too; the returned file is added to the tree through the merge guide.” Without changes: “Nothing has
+  changed since it arrived.” and the button stays inactive.
+- **Protection:** it is not chosen and the default from Settings is not used. The living people the share protected
+  stay protected as in the file that arrived; people added by the relative go in full. When the share protected the
+  living, the window says so: “Protected living people stay protected as in the file that arrived; people added here go
+  in full.” This holds for both kinds of file ([S11.4](S11-protecting-living-people.md#S11.4)).
+- **Photos** as in [A7.10.2](#A7.10.2). A password can be given only for the whole tree; a change file has no password.
+- **Without the state it arrived in** (a tree from an older version, a deleted state): “The state the tree arrived in
+  was not found; the whole tree goes.”
+- **Controls:** the bar above the tree › **Send the file back** › **Only the changes** (**Save the file with the
+  changes**) / **The whole tree**.
+- **Since:** app 3.38.0
+
+<!-- zdroj 3.38.0: app:f3ed60e3, 12bbe53a src/ui/share-ui.ts renderShareBack (backTitle, dlaždice changes/whole, fotky pod rozsahem), renderShareBackTexts (backSummary, backWholeSummary, backNothing → btn.disabled, backCounting), refreshShareScopeOption (bez baseline jen whole, backNoBaseline), submitShareDialog (keepFull addedSinceShare, heldBack) · src/share-owner.ts relativeBackPacket (ochrana sdílení, ne Nastavení; neznámá → data jak přišla, přidaní celí) · strings.ts share.collabSend, backTitle, backChanges, backChangesSize, backWhole, backWholeWhy, backSummary, backWholeSummary, backKeep, backNoBaseline, backNothing, backSave · dirigent:spec/179 K1.1–K1.3 -->

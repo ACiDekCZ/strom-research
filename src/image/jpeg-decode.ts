@@ -389,7 +389,15 @@ function idct(block: Float64Array, tmp: Float64Array, out: Uint8Array, outOff: n
 }
 
 /** Samples of one component, at its own resolution made smaller by `reduce` (padded to whole blocks). */
-function componentSamples(c: Component, quant: Int32Array, reduce: number): { data: Uint8Array; width: number } {
+/** The blocks of a component turned back (rows and columns of blocks, the end excluded); none: all of them. */
+interface BlockWindow {
+  row0: number;
+  row1: number;
+  col0: number;
+  col1: number;
+}
+
+function componentSamples(c: Component, quant: Int32Array, reduce: number, win?: BlockWindow): { data: Uint8Array; width: number } {
   const n = 8 / reduce;
   const width = c.stride * n;
   if (n === 1) {
@@ -408,13 +416,14 @@ function componentSamples(c: Component, quant: Int32Array, reduce: number): { da
   const block = new Float64Array(64);
   const tmp = new Float64Array(64);
   const blocks = c.coefs.length / 64;
-  for (let b = 0; b < blocks; b++) {
-    const off = b * 64;
-    for (let i = 0; i < 64; i++) block[i] = c.coefs[off + i]! * quant[i]!;
-    const row = Math.floor(b / c.stride);
-    const col = b % c.stride;
-    idct(block, tmp, out, row * n * width + col * n, width, n, T);
-  }
+  const rowsOf = blocks / c.stride;
+  const [row0, row1, col0, col1] = win ? [Math.max(0, win.row0), Math.min(rowsOf, win.row1), Math.max(0, win.col0), Math.min(c.stride, win.col1)] : [0, rowsOf, 0, c.stride];
+  for (let row = row0; row < row1; row++)
+    for (let col = col0; col < col1; col++) {
+      const off = (row * c.stride + col) * 64;
+      for (let i = 0; i < 64; i++) block[i] = c.coefs[off + i]! * quant[i]!;
+      idct(block, tmp, out, row * n * width + col * n, width, n, T);
+    }
   return { data: out, width };
 }
 
@@ -427,6 +436,12 @@ export interface JpegDecodeOptions {
    * the DC of each block is decoded). The size is the full one divided, rounded up.
    */
   reduce?: 1 | 2 | 4 | 8;
+  /**
+   * Only this part of the picture (pixels of the size decoded, `reduce` taken): the same pixels a crop of the whole
+   * picture gives, but only the blocks under it (and one round it, for the colour between samples) turned back from
+   * their frequencies — an excerpt of a large scan made in a fraction of the time (K071). Clamped to the picture.
+   */
+  region?: { x: number; y: number; w: number; h: number };
 }
 
 export function decodeJpeg(bytes: Uint8Array, o: JpegDecodeOptions = {}): RawImage {
@@ -567,10 +582,20 @@ export function decodeJpeg(bytes: Uint8Array, o: JpegDecodeOptions = {}): RawIma
   const { hmax, vmax, components } = frame;
   const width = Math.ceil(frame.width / reduce);
   const height = Math.ceil(frame.height / reduce);
+  // the part asked for (all of it when none), clamped to the picture
+  const rx = o.region ? Math.max(0, Math.min(width - 1, Math.floor(o.region.x))) : 0;
+  const ry = o.region ? Math.max(0, Math.min(height - 1, Math.floor(o.region.y))) : 0;
+  const rw = o.region ? Math.max(1, Math.min(width - rx, Math.floor(o.region.w))) : width;
+  const rh = o.region ? Math.max(1, Math.min(height - ry, Math.floor(o.region.h))) : height;
   const planes = components.map((c) => {
     const q = quant[c.tq];
     if (!q) throw new JpegError(`missing quantization table ${c.tq}`);
-    return { c, ...componentSamples(c, q, reduce) };
+    // the blocks under the part, in the component's own samples, and one more round them (the colour between samples)
+    const n = 8 / reduce;
+    const win = o.region
+      ? { row0: Math.floor((ry * c.v) / vmax / n) - 1, row1: Math.floor(((ry + rh) * c.v) / vmax / n) + 2, col0: Math.floor((rx * c.h) / hmax / n) - 1, col1: Math.floor(((rx + rw) * c.h) / hmax / n) + 2 }
+      : undefined;
+    return { c, ...componentSamples(c, q, reduce, win) };
   });
   // Subsampled components are interpolated between sample centres (libjpeg's
   // "fancy" upsampling), not repeated: no colour blocks along strokes.
@@ -592,15 +617,16 @@ export function decodeJpeg(bytes: Uint8Array, o: JpegDecodeOptions = {}): RawIma
     return (d[y0 * w + x0]! * (1 - tx) + d[y0 * w + x1]! * tx) * (1 - ty) + (d[y1 * w + x0]! * (1 - tx) + d[y1 * w + x1]! * tx) * ty;
   };
   if (components.length === 1) {
-    const out = new Uint8Array(width * height);
-    for (let y = 0; y < height; y++) out.set(planes[0]!.data.subarray(y * planes[0]!.width, y * planes[0]!.width + width), y * width);
-    return { width, height, channels: 1, data: out };
+    const out = new Uint8Array(rw * rh);
+    const pw = planes[0]!.width;
+    for (let y = 0; y < rh; y++) out.set(planes[0]!.data.subarray((ry + y) * pw + rx, (ry + y) * pw + rx + rw), y * rw);
+    return { width: rw, height: rh, channels: 1, data: out };
   }
-  const out = new Uint8Array(width * height * 3);
+  const out = new Uint8Array(rw * rh * 3);
   const transform = adobe !== undefined ? adobe !== 0 : jfif || components.length === 3;
-  for (let y = 0; y < height; y++)
-    for (let x = 0; x < width; x++) {
-      const o = (y * width + x) * 3;
+  for (let y = ry; y < ry + rh; y++)
+    for (let x = rx; x < rx + rw; x++) {
+      const o = ((y - ry) * rw + (x - rx)) * 3;
       let a = sample(0, x, y);
       let b = sample(1, x, y);
       let c = sample(2, x, y);
@@ -634,5 +660,5 @@ export function decodeJpeg(bytes: Uint8Array, o: JpegDecodeOptions = {}): RawIma
         out[o + 2] = c;
       }
     }
-  return { width, height, channels: 3, data: out };
+  return { width: rw, height: rh, channels: 3, data: out };
 }

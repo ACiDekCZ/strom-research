@@ -36,6 +36,19 @@ Was `strom verify` findet, bestimmt, welcher Weg weiterführt. Jeden startet ein
 - **Bedienung:** Terminal: `strom verify`, `strom check`, `strom repair`, `strom repair undo`, `strom seal adopt`,
   `strom seal accept`.
 - **Gilt seit:** Forschung 1.30.1; 1.31.0: Geschichte älter als die Forschung, Frage von `strom repair`, `strom repair undo`
+- **Ab Forschung 1.43.0:**
+  - eine Sperre der Geschichte (git), die nach einem mitten im Schreiben beendeten git geblieben ist, entfernt das
+    nächste Schreiben selbst, wenn sie 10 Minuten niemand hält und in der Forschung niemand arbeitet. Das Schreiben
+    läuft dann noch einmal, und versiegelte Arbeit, die das unterbrochene Schreiben nicht mehr in die Geschichte
+    speichern konnte, wird mit ihm gespeichert. `strom repair` gibt zuerst nur diese Sperre frei und speichert diese
+    Arbeit; nichts wird in den versiegelten Stand zurückgesetzt. Eine junge Sperre oder ein git, das noch arbeitet,
+    meldet strom mit dem Rat zu warten statt `strom repair`;
+  - git in der Forschung startet keinen Hook, keinen Dateiwächter (fsmonitor) und kein Programm zum Signieren aus dem
+    `.git` der Forschung. Eine Forschung, deren Einstellungen von git ein Programm starten oder eine andere Datei lesen
+    würden, lehnt strom ab, bevor git startet, mit dem Pfad zur Datei und dem Befehl, der die Einstellung entfernt
+    (das `.git` der Forschung kann die Sandbox des Agenten beschreiben).
+
+<!-- zdroj: research:efd3e123 src/core/git.ts (zámek indexu: 10 min, nikdo nepracuje; zápis znovu, zapečetěná práce commitnuta), src/commands/checks.ts repair (nejdřív jen zámek) · research:02097734 src/core/git.ts unsafeGitSettings, refuseUnsafeGit (git.unsafe-settings, hint git config --file … --unset-all), bez hooků, fsmonitor a podpisu -->
 
 <!-- zdroj: research:39c56a89 src/core/accept.ts ACCEPT_HINT, acceptWay (jen bez .git nebo s git.damaged; čitelná historie → nic, strom repair vrátí logy), GIT_DAMAGED, guardOrDamaged · src/commands/checks.ts check a verify (acceptWay nad verifyFull) · src/core/integrity.ts assertIntact, gitDamagedError (tree.git-damaged) · de.json ui.check.accept.hint, ui.error.tree.git-damaged(.hint) · strom help repair, strom help seal adopt · CHANGELOG.de.md 1.30.1 -->
 

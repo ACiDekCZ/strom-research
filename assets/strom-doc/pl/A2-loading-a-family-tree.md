@@ -220,15 +220,21 @@ JSON).
 - **Granice:**
   - ukośnik między dwoma latami (`1850/1851`) pole daty czyta jako okres od 1850 do 1851; import GEDCOM zostawia go
     tekstem (dwa lata jako alternatywa);
-  - tekstem zostaje: znak zapytania (`1850?`), nieznane cyfry (`18XX`), kwartał (`Q4/1850`), pora roku, „nebo”,
-    „cca po” i „cca před” oraz wartości słowne. Pole daty odrzuca je jako nieprawidłową datę; import zostawia je
-    w notatce „Data w zapisie: …” (`Cca po 1850` i `Cca podzim 1850` czyta jako „około 1850” z notatką);
+  - tekstem zostaje: znak zapytania (`1850?`; w polu daty od aplikacji 3.38.0 ok. 1850), nieznane cyfry (`18XX`),
+    kwartał (`Q4/1850`), pora roku, „nebo”, „cca po” i „cca před” oraz wartości słowne. Pole daty odrzuca je jako
+    nieprawidłową datę; import zostawia je w notatce „Data w zapisie: …” (`Cca po 1850` i `Cca podzim 1850` czyta
+    jako „około 1850” z notatką);
   - tekstem zostaje też data, która nie istnieje (`31/4/1850`), rok z pięcioma cyframi i zakres, którego początek
     jest po końcu;
   - drzewa zaimportowane wcześniej same się nie poprawią; poprawi je nowy import GEDCOM.
 - **Obsługa:** pole daty w formularzu; import GEDCOM ([A2.1](#A2.1)).
 - **Obowiązuje od:** aplikacja 3.27.0
+- **Od aplikacji 3.38.0:** pole daty czyta prostą datę ze znakiem zapytania („1926?”, „5.1926?”) jako „około” tej
+  daty i pod polem mówi „zostanie zapisane jako ok. 1926”. Znak zapytania przy dacie z innym słowem (`Cca 1850?`)
+  zostaje nieodczytany. Import GEDCOM zostawia znak zapytania tekstem z notatką jak dotąd
+  ([A9.11](A9-using-the-app.md#A9.11)).
 
+<!-- zdroj 3.38.0: app:edc722e4 src/dates.ts normalizeDateInput → questionMarkDate (jen prosté datum, ~datum; „Cca 1850?“ null), src/ui/date-field-check.ts, strings.ts dates.savedAsAbout · GEDCOM import beze změny (commit edc722e4) · dirigent:spec/178 §11 -->
 <!-- zdroj: app:src/dates.ts normalizeDateInput → normalizeDateForm ?? readWrittenForms (readDateWords, readHyphenRange: slovo „mezi“, „cca“ před rozsahem → rozmezí, začátek po konci → null), readWrittenDate (lomítkové datum, zaměnitelné ≤ 12 a různé → assumed), parseFlexDate → parseCanonical ?? readStoredText (text v datech čten v jazyce UI, nemění se), canonicalDate · src/date-words.ts isAboutWord, isBetweenWord · src/gedcom-date-read.ts readGedcomDate (readWrittenDate, lossy → poznámka gedcomDatePhrase) · src/ged-exporter.ts canonicalDate · strings.ts gedcomNotes.datePhrase · commit 7ed8123c · ověřeno voláním normalizeDateInput a parseGedcomDate v cs a en (10. 11.); lomítko: normalizeDateInput('1850/1851') → FROM 1850 TO 1851, '1850-11/1851' → FROM NOV 1850 TO 1851, 'mezi 1850-11/1851' → BET 1850 AND NOV 1851, parseGedcomDate('1850/1851') → text (dirigent:test/vysledek-1110-doc-tabulka-p2.md nález 1, sonda 10. 11. na app f34d41e1) · dirigent:prace/1110-app-tabulka-opravy/t42-tabulka.md (Pravidla opravy, Bez opravy, Rizika); vzory smyšlené -->
 
 <a id="A2.5"></a>

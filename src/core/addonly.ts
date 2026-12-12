@@ -12,6 +12,9 @@
 // anyone else wrote it since: what the person, a send of the app or another session wrote stays theirs). A different
 // value is another fact with its citation and a conflict (strom conflict add), another
 // parent or spouse a hypothesis (strom hypothesis add): the method's page of the instruction says so to the agent.
+// What looks wrong is taken back only on the person's yes to exactly that (D15b, core/takeback.ts): the task asks
+// (strom task wait T… --take-back <ID…>), their answer allows it — a fact or a record of before then retracted by the
+// task's sessions passes; nothing else of it (a value, a merge) does. Asked and not allowed: it stays, never asked again.
 // Pure: no records read here, the Tree gives both versions.
 
 import { UsageError } from "./errors.ts";
@@ -28,6 +31,9 @@ export interface AddOnly {
    * made of a record of before (a child they added to a family of before, a fact they filled) is theirs to change.
    */
   original?: (record: AnyRecord) => AnyRecord | undefined;
+  /** The facts and records the person's answers to this task allow it to take back (retract), and those it asked of them. */
+  allowed?: ReadonlySet<string>;
+  asked?: ReadonlySet<string>;
 }
 
 const FIELDS = ["date", "place", "value"] as const;
@@ -54,6 +60,13 @@ function refusal(prev: AnyRecord, what: string, guard: AddOnly, hint: string): U
   });
 }
 
+/** How a retraction of `id` may come about while working an instruction: the person's yes asked for, or what they said. */
+function takeBackHint(id: string, guard: AddOnly): string {
+  if (guard.asked?.has(id))
+    return `the person's answer did not allow taking ${id} back: it stays as it is — say so in the close (strom session close --done …); never asked again`;
+  return `only on the person's yes: strom task wait ${guard.task} --take-back ${id} --on "<what looks wrong, for the person, in the research language>" — their answer yes lets this task take ${id} back (nothing else), in its next session; meanwhile other work`;
+}
+
 const OTHER_VALUE = "a different value: add it as another fact with the material's citation (status lead) and a conflict naming both (strom conflict add); another parent or spouse: strom hypothesis add";
 
 /** A fact of before as it is now: removed, retracted, a value it had changed, a citation taken off — or nothing. */
@@ -65,12 +78,17 @@ function factTaken(before: Event, after: Event | undefined): string | undefined 
   return undefined;
 }
 
-function eventsTaken(before: Event[], after: Event[]): string | undefined {
+/** The first fact of before taken from, and whether it is its retraction (the fact kept, retracted) — or nothing. */
+function eventsTaken(before: Event[], after: Event[], guard: AddOnly): { what: string; id: string; retracted: boolean } | undefined {
   const now = new Map(after.map((e) => [e.id, e]));
   for (const e of before) {
     if (e.retracted) continue;
-    const taken = factTaken(e, now.get(e.id));
-    if (taken) return taken;
+    const next = now.get(e.id);
+    const retracted = !!next?.retracted;
+    // retracted on the person's yes to exactly it (strom task wait --take-back): the task may
+    if (retracted && guard.allowed?.has(e.id)) continue;
+    const taken = factTaken(e, next);
+    if (taken) return { what: taken, id: e.id, retracted };
   }
   return undefined;
 }
@@ -107,15 +125,19 @@ export function takesAway(prev: AnyRecord | undefined, next: AnyRecord, guard: A
   if (prev.created >= guard.since) return undefined;
   // a merge retracts the record merged away too: said as the merge it is, with the way to merge right
   if (next.mergedInto && !prev.mergedInto) return refusal(prev, "the record merged away", guard, "merge the other way: the research's person keeps, the new one goes into it (strom person merge <old> <new>), only with proof of more than the name");
-  if (next.retracted && !prev.retracted) return refusal(prev, "the whole record taken back", guard, "nothing of the research is taken back while working an instruction: say in the close what looks wrong (strom session close --done …)");
+  if (next.retracted && !prev.retracted) {
+    // the person's yes to taking exactly this back (strom task wait --take-back): the task may
+    if (guard.allowed?.has(prev.id)) return undefined;
+    return refusal(prev, "the whole record taken back", guard, takeBackHint(prev.id, guard));
+  }
   if (next.type === "person") {
     const p = prev as Person;
     const n = next as Person;
     const names = new Set(n.names.map(nameKey));
     if (p.names.some((x) => !names.has(nameKey(x)))) return refusal(p, "a name taken off or rewritten", guard, "add the other spelling as a name of its own (strom name add <P…> …), the one there stays");
     if (p.sex !== "U" && n.sex !== p.sex) return refusal(p, "the sex", guard, OTHER_VALUE);
-    const taken = eventsTaken(p.events, n.events);
-    if (taken) return refusal(p, taken, guard, OTHER_VALUE);
+    const taken = eventsTaken(p.events, n.events, guard);
+    if (taken) return refusal(p, taken.what, guard, taken.retracted ? takeBackHint(taken.id, guard) : OTHER_VALUE);
     if (notesTaken(p.notes, n.notes)) return refusal(p, "a note taken off", guard, "add a note of its own instead");
   }
   if (next.type === "family") {
@@ -126,8 +148,8 @@ export function takesAway(prev: AnyRecord | undefined, next: AnyRecord, guard: A
     if (p.children.some((c) => !kids.has(c.person))) return refusal(p, "a child taken off", guard, OTHER_VALUE);
     const child = relationChanged(p, n);
     if (child) return refusal(p, `the relation of the child ${child}`, guard, "another relation of the child (adopted, a stepchild, a foster child): a hypothesis with the material's citation (strom hypothesis add), the relation there stays");
-    const taken = eventsTaken(p.events, n.events);
-    if (taken) return refusal(p, taken, guard, OTHER_VALUE);
+    const taken = eventsTaken(p.events, n.events, guard);
+    if (taken) return refusal(p, taken.what, guard, taken.retracted ? takeBackHint(taken.id, guard) : OTHER_VALUE);
     const cites = new Set((n.citations ?? []).map(citeKey));
     if ((p.citations ?? []).some((c) => !cites.has(citeKey(c)))) return refusal(p, "a citation taken off", guard, "add the citation of the material beside it");
     if (notesTaken(p.notes, n.notes)) return refusal(p, "a note taken off", guard, "add a note of its own instead");

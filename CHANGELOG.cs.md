@@ -5,6 +5,31 @@
 Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou na
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases) (anglicky).
 
+## 1.43.0
+
+*12. 12. 2026 · patří k aplikaci Strom 3.38.0.*
+
+- **Windows – strom z prostředí agenta:** agent na Windows spouští strom z Git Bash, kde je; z PowerShellu nebo cmd jde
+  text přes soubor (`strom --args-file`), takže se žádný znak citovaného textu nečte jako příkaz. Hlídání výzkumu
+  odmítne strom přes cmd.exe s takovými znaky a řekne cestu přes soubor.
+- **Spárování aplikace Strom:** okno s kódem pro spárování zavřené bez kódu už neblokuje další pokus: když se aplikace
+  zeptá znovu, ukáže se nový kód v novém okně.
+- **Windows – složky a soubory:** složky, soubory a okno terminálu při předání se otevírají bez cmd.exe, takže název
+  s `%` nebo `&` otevře přesně to, co jmenuje; okno terminálu zůstane otevřené i po skončení stromu a při uzamčeném
+  PowerShellu je otevře Průzkumník.
+- **Fronta v aplikaci Strom:** mnoho úkolů najednou – další, poslední, zpět do běžného pořadí, odložit, vzdát nebo
+  probudit – a změna vrácená přesně, jak byla; seznam filtrovaný podle více druhů a zdrojů zároveň a úkol nalezený
+  podle svého místa ve frontě (`12` nebo `#12`).
+- **Volba agenta, modelu a důkladnosti:** aplikace Strom ukáže každého agenta s jeho modely a důkladnostmi (i proč
+  tu běžet nemůže) a nastaví je pro strom nebo pro jeden výzkum; `strom run --model` a `--effort` platí jen pro tento
+  běh. Model, který agent odmítne, běh zastaví, s vlastními slovy agenta.
+- **Čtenáři pod Codexem:** čtenáři skenů se spouštějí mimo sandbox Codexu, takže slepé druhé čtení při revizi proběhne
+  i bez plných oprávnění.
+- **Velký výzkum:** první stav po spuštění mostu a strom pro aplikaci po změně jsou rychlejší; zámek, který zanechal
+  git skončený v půli, uvolní další zápis po 10 minutách, bez `strom repair`.
+- **Bezpečnost:** čtenáři a strom, který spouštějí, nečtou nic, co zapsal sandbox agenta, a výzkum, jehož nastavení
+  gitu by spustilo program, je odmítnut i s cestou k nápravě.
+
 ## 1.42.0
 
 *8. 12. 2026 · patří k aplikaci Strom 3.37.0.*

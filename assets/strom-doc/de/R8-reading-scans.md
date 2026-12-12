@@ -209,6 +209,26 @@ Ansichten und die ganze Frage und schreibt nur seinen Bericht.
 - **Bedienung:** Terminal: `strom read B… --images 40-69 --question "…"`. Im Vordergrund starten und zu Ende laufen
   lassen (oft zehn Minuten und mehr).
 - **Gilt seit:** Forschung 1.0.0; leerer Ordner außerhalb der Forschung und `agent.addons` 1.14.0
+- **Ab Forschung 1.43.0:**
+  - die Leser arbeiten auch für Codex unter der Stufe `full` (in der Sandbox von Codex, in der sich kein anderer Agent
+    starten lässt). `strom run` und `strom chat` im Terminal öffnen mit einem solchen Codex ein Relais: das strom, das
+    der Agent in der Sandbox startet, übergibt den Befehl der Leser (`strom read`, `clips`, `transcripts`, `media
+    calibrate`, `document read`, `document again`, `material sort`) über eine Datei an das strom außerhalb der
+    Sandbox. Dieses startet denselben Befehl über derselben Forschung und gibt Ausgabe und Ergebnis zurück. Es geht nur
+    um Dateien, auch wenn die Sandbox das Netz abgeschaltet hat. Nichts anderes läuft außerhalb der Sandbox, und die
+    Stufe bleibt so, wie der Mensch sie gewählt hat ([R12.5](R12-where-the-agent-works.md#R12.5)). Die blinde zweite
+    Lesung `review --reread` findet so statt;
+  - ohne Relais (Codex in der App ChatGPT) lehnt `strom read` sofort ab und gibt den ganzen Befehl aus, den der
+    Mensch in seinem Terminal startet. Früher gingen die Leser unter der Sandbox nicht, und die Anweisungen an den
+    Agenten sagten, ohne sie zu lesen;
+  - der Leser und jedes über das Relais gestartete strom liest nur, was die Sandbox des Agenten nicht schreiben
+    konnte: den Arbeitsordner der Leser hat strom in einem eigenen privaten Ordner und leert ihn vor jedem Leser. Der
+    Leser von Claude Code nimmt nur die Einstellungen des Benutzers ohne Hooks, der Leser von Codex den Ordner als
+    nicht vertrauenswürdig, OpenCode ohne Einstellungen des Projekts, Grok ohne Hooks und MCP-Server anderer Agenten.
+    Ein Modell, das mit `-` beginnt, wird abgelehnt. Den Entwurf schreibt der Leser in seinem Raum, und in die
+    Forschung kommt er als Kopie, nie über einen Link.
+
+<!-- zdroj: research:1f7423ff src/core/relay.ts (RELAY_ENV STROM_READER_RELAY, .strom/relay/<sezení>, příkazy čtenářů, JSON soubor bez shellu, výstup a kód, bez --args-file, --tree, --home, --trees, --shared, STROM_TREE), src/core/sandbox.ts, src/commands/read.ts (bez relé odmítnutí s celým příkazem), src/brief WITHOUT_READERS · research:02097734 src/commands/readers.ts readerDesk (soukromá složka, vyprázdněná), src/core/reader.ts readerSettings (Claude Code bez hooků, Codex nedůvěřovaná složka, OpenCode bez projektu, Grok bez cizích hooků a MCP), model „-“ odmítnut, koncept přes kopii -->
 
 <!-- zdroj: research:src/core/reader.ts:1-9 · src/commands/read.ts:1-4, :183-200, :226, :304-309, :514-523 · src/commands/readers.ts:73-81 readerDesk, :128 refuseReadersInArchive · src/core/reader.ts:307-313 readerSettings · src/agents/profiles.ts:5, :147 · src/core/config.ts:314 agent.addons · assets/method/reading.md:51-68 -->
 

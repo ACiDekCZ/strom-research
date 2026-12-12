@@ -41,7 +41,15 @@ Pohled Rodina ukazuje ústřední osobu v její rodině, ne celý strom.
   („12. 3. 1860“, „kolem 1880“). Značku † má každá osoba, kterou pravidlo žijících
   ([S11.1](S11-protecting-living-people.md#S11.1)) nedrží žijící, stejně jako Časová osa, Tabulka a výstupy; dřív
   platila po 120 letech.
+- **Od aplikace 3.38.0:** roky na kartě, z nichž některý je rozmezí, nesou značky * a †: „* 1925–1928 † 2001“, na
+  úzké kartě zkráceně „*1650–55 †1720–25“. Ostatní zůstávají „1841 – 1922“, „* 1958“ (žijící) a „1841 †“.
+  Odhadnutý rok píše karta slovy jako Historie: „kolem 1855“, „před 1919“, „po 1919“ (běžná karta, roky podrobné
+  karty, řádek data vlastní karty v podobě roku, i obrázek stromu). Na úzký řádek jdou krátká slova („kol. 1855 – př.
+  1919“), a když nestačí ani ta, řádek se zkrátí po celých datech („kol. 1855 – …“): slovo nezůstane bez roku
+  a aspoň jeden rok zůstane. Seznamy osob a vějíř dál píšou značky („~1855“, „>1919“); rozmezí zůstává „1925–1928“.
 
+<!-- zdroj 3.38.0: app:1013bcd3 src/card-fields.ts CardYearForm, cardQualifiedYear, cardYear, cardDate, cardYearsCuts, cardYears · src/renderer.ts (cardYearsCuts u řádku let) · src/export-image.ts · src/fan-labels.ts beze změny (shownYear) · src/ui/person-lists-ui.ts, person-list-*.ts (form 'signs') · strings.ts card.dateWords · CHANGELOG.cs.md 3.38.0 · dirigent:prace/1210-app-178-p2 -->
+<!-- zdroj 3.38.0: app:2e1924eb src/card-fields.ts cardLifeYears, shortenYearRanges · src/renderer.ts metaYears · dirigent:prace/1210-app-ux-opravy Z9 -->
 <!-- zdroj 3.36.0: app:c638b6a2 src/dates.ts shownYear, lifeYears · src/card-fields.ts, src/fan-labels.ts, src/person-page.ts (formatFlexDate) · app:0231a5b6 src/privacy.ts presumedDeceasedSet (livingPersonIds, 110 let místo 120), src/renderer.ts:5343 · dirigent:spec/166 C18, C10, K2.8 -->
 <!-- zdroj: app:src/layout/pipeline/1-select-subgraph.ts selectSubgraph · src/layout/pipeline/index.ts:962 includeSpouseAncestors: false · src/renderer.ts:719 computeTreeLayout, setFocus (maxGenerations) · src/focus-depth.ts maxAncestorDepth, maxDescendantDepth · strings.ts focus.ancestorsLabel, focus.descendantsLabel · 3.33.0: app:1781fd61 src/layout/pipeline/placeholders.ts standInPartner(browse), dropLeafPlaceholders, a39839fe src/ui/context-menu.ts → person-read-ui.ts showPersonReadDetail -->
 
@@ -1696,8 +1704,8 @@ Sloupce jsou ve skupinách. Které jsou vidět a v jakém pořadí, je část po
   ([S7](S7-reliability-and-verification.md)).
 - Sloupce **Křestní jméno**, **Ref. číslo**, **Otevřená otázka**, **⇄ V jiném stromu** a **Stav osoby** jsou ve výchozím stavu skryté.
 - **Od aplikace 3.36.0:**
-  - ve skupině **Osoba** sloupec **Další tvary jména**, ve výchozím stavu skrytý: další tvary jména osoby (jiný
-    pravopis, přezdívka, jméno po statku) oddělené čárkou;
+  - ve skupině **Osoba** sloupec **Další tvary jména** (od aplikace 3.38.0 **Jiné tvary jména**), ve výchozím stavu
+    skrytý: další tvary jména osoby (jiný pravopis, přezdívka, jméno po statku) oddělené čárkou;
   - ve skupině **Rodiče** sloupce **Vztah k otci** a **Vztah k matce**, ve výchozím stavu skryté: druh vazby
     k rodiči z dialogu osoby (**Biologický**, **Adoptivní** …; bez zápisu **Biologický**), bez toho rodiče
     **Nevztahuje se**.
@@ -2399,7 +2407,10 @@ v tabulce daleko od sebe.
 - **Ovládání:** nabídka řádku (pravé tlačítko, Shift+F10) **Ukotvit řádek** / **Ukotvit řádky (n)** / **Uvolnit
   řádek**; štítek **Ukotvené řádky (n)** s ×.
 - **Platí od:** aplikace 3.30.0
+- **Od aplikace 3.38.0:** v tabulce Osoby vybírá Shift+klik řádky ([A6.7.21](#A6.7.21)), ne text. **Ukotvit řádky
+  (n)** a přidání do seznamu dál nabídne jen text vybraný přes víc řádků tažením; výběr řádků je nepoužije.
 
+<!-- zdroj 3.38.0: app:e48cbcd3 src/ui/table-view/table-grid.ts (Shift+mousedown preventDefault, výběr řádků), table-ui.ts tableRowPinEntry a act.toListN dál z tableAreaRowKeys · CHANGELOG.cs.md 3.38.0 · dirigent:prace/1210-app-178-p2 -->
 <!-- zdroj: app:354e3675 src/ui/table-view/table-pins.ts PIN_MAX 10, TablePins (jeden strom a typ řádků; pohled, filtr, hledání je nechají; jen paměť okna, ne v pohledu), prune, ordered (pořadí do změny řazení, filtru, hledání, pohledu; D7 a), pinRanks · table-ui.ts tableRowPinEntry (ne isPhoneBar; many z tableAreaRowKeys, unpin, disabled + limit), tablePinnedLines (podřádky svazků jako v těle, D5 a; outside), showTableRowSheet (tablet), changeTablePins · table-grid.ts .tv-pinrows (role rowgroup, nejvýš třetina těla s vlastním posuvem), tv-outside · table-filterbar.ts štítek pinRow.chip s × (unpinAll; Zrušit filtry ukotvení nechá) · strings.ts table.pinRow.one, many, unpin, chip, unpinAll, zone, rowSr, limit; table.outsideFilter · e2e/table-view-pins.spec.ts · CHANGELOG.cs.md 3.30.0 „Odkazy v Tabulce“ · spec 103 K4.1–K4.4, D5, D7 · dirigent:test/vysledek-1116-app-103-odkazy-083-razeni.md -->
 
 <a id="A6.7.18"></a>
@@ -2519,6 +2530,42 @@ seznamu; filtr, hledání a čipy pak platí uvnitř něj.
 - **Platí od:** aplikace 3.30.0
 
 <!-- zdroj: app:src/ui/table-view/table-group.ts PERSON_KEYS, UNION_KEYS, EVENT_KEYS, offeredGroupKeys (lines jen s liniemi, done jen pracovní seznam), multiValued, groupRows (vzestupně, NO_VALUE_KEY poslední, řazení uvnitř, prázdné ne), noValueLabel (lists.earlier), groupKeysOfRow (skok otevře), groupedExportRows · table-export.ts:131 groupCol · table-views.ts:259, :273 view.group, groupingFits · table-ui.ts tableGroupOffer, tableExportGroups, setTableGroupBy, ⋯ Tabulky :3377, telefon :3423 · strings.ts table.groupBy, groupNone, grouped, groupsCollapse, groupsExpand, groupKey.*, groupNoValue, distinct, groupsN, groupCol · app:84331c31 · ZADANI_DEV §10, §11 · spec 084 K4.* -->
+
+<a id="A6.7.21"></a>
+### A6.7.21 Výběr řádků a Vyplnit u vybraných
+
+V tabulce Osoby jde vybrat víc řádků a jedné hodnotou vyplnit jeden sloupec u všech najednou, např. místo narození
+u sourozenců z jedné matriky.
+
+- **Výběr řádků:** Shift+klik vybere řádky od posledního kliknutého, Cmd+klik (Ctrl+klik) přidá nebo odebere jeden
+  řádek; na tabletu totéž dlouhé podržení řádku. První přidaný řádek nechá vybraný i dosavadní řádek. Od dvou řádků
+  ukazuje stavový řádek „3 vybrané“ · **Vyplnit u vybraných…** · **Zrušit výběr** (vybraný zůstane jen aktivní
+  řádek). Bez výběru řádků počítá **Vyplnit u vybraných** i řádky textu vybraného přes víc řádků.
+- **Kde se otevře:** stavový řádek; nabídka řádku a panel řádku na tabletu **Vyplnit u vybraných (n)…** (předvybere
+  sloupec buňky, na kterou se kliklo); **⋯** Tabulky jako první položka. Telefon výběr řádků nemá: **⋯** › **Vyplnit
+  u řádků filtru…** vyplní všechny řádky filtru („Všechny řádky filtru (12)“, bez filtru „Všechny zobrazené řádky
+  (12)“), v okně přes celou výšku.
+- **Okno:** **Sloupec** (**Místo narození**, **Místo úmrtí**, **Příjmení**, **Rodné příjmení**, **Bydliště**,
+  **Vyznání**, **Povolání**), **Hodnota** s nabídkou hodnot stromu (místa, příjmení podle četnosti, vyznání i běžná,
+  povolání) a **Které buňky**: **Jen prázdné** (předvoleno) nebo **Přepsat i vyplněné**.
+- **Náhled před zápisem:** „Změní se u 3 osob“, pak řádky „jméno: staré → nové“; ztlumené ty, které se nezmění:
+  „(beze změny)“, „(vyplněno, nepřepíše se)“, „(víc hodnot, nezmění se)“ (osoba s víc povoláními, bydlišti nebo
+  vyznáními) a „(uzamčeno, nezmění se)“. Nejvýš 100 řádků, pak „a další (n)“. Tlačítko „Vyplnit u 3 osob“ je bez
+  změny vypnuté; Enter vyplní, Esc, × nebo **Zrušit** zavře.
+- **Zápis:** každá buňka jako její vlastní úprava ([A6.7.15](#A6.7.15)): **Příjmení** u osoby s příjmením po sňatku
+  zapíše to; **Bydliště** a **Vyznání** zapíšou jedinou událost osoby, bez ní ji přidají. Celé vyplnění je jeden krok
+  zpět („vyplnění místa narození u 3 osob“); změněné řádky bliknou a výběr zůstane. V okně Tabulky jde krok do
+  hlavního okna.
+- **Hranice:**
+  - jen řádky **Osoby**; výběr se neukládá do pohledu a nepřejde do nového okna; řádek, který tabulka přestane
+    ukazovat, z výběru vypadne;
+  - nenabízí se ve stromu jen ke čtení, v archivu výzkumu ani v režimu prohlížení;
+  - **Ukotvit řádky (n)** a přidání do seznamu výběr řádků nepoužijí ([A6.7.17](#A6.7.17)).
+- **Ovládání:** aplikace: Shift+klik, Cmd/Ctrl+klik, dlouhé podržení; **Vyplnit u vybraných…**, **Vyplnit u
+  vybraných (n)…**, **Vyplnit u řádků filtru…** (telefon), **Zrušit výběr**.
+- **Platí od:** aplikace 3.38.0
+
+<!-- zdroj 3.38.0: app:e48cbcd3 src/ui/table-view/table-fill.ts FillStatus, fillPreview, fillCount, fillChanges, writeFill (runBatch undo.fill), table-state.ts (výběr řádků, kotva, jen p, prune), table-grid.ts (Shift+klik, Cmd/Ctrl+klik, dlouhé podržení 500 ms), table-bar.ts (selectedN, fillSelected, clearSelection), table-ui.ts (nabídka řádku fillSelectedN, ⋯ Tabulky, telefon fillFiltered, panel; tableAreaRowKeys; isReadOnly, archiv, prohlížení), table-edit.ts editChangeOf (příjmení → marriedSurname, bydliště a vyznání jedna událost) · strings.ts table.selectedN, fillSelected, fillSelectedN, fillFiltered, clearSelection, table.fill.*, undo.fill · CHANGELOG.cs.md 3.38.0 · dirigent:prace/1210-app-178-p2 -->
 
 <a id="A6.8"></a>
 ## A6.8 Pohled v samostatném okně

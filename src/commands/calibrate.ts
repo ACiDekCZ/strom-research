@@ -33,8 +33,8 @@ import {
 } from "../core/viewsample.ts";
 import { calibrationKey, calibrationLabel, calibrationOf, defaultViewSizes, viewModel, type ViewCalibration } from "../core/viewsizes.ts";
 import { loadAliases, resolveKey, splitKey } from "../core/modelkey.ts";
-import { bookId, hostName, RESET_PARTS, type ResetPart } from "../core/tunereset.ts";
-import { resetReading, type ResetRequest } from "../cli/tunereset.ts";
+import { bookId, hostName, RESET_PARTS, worsenings, type ResetPart } from "../core/tunereset.ts";
+import { dearerLines, resetReading, type ResetRequest } from "../cli/tunereset.ts";
 import { BOOKS_SHOWN, groups, otherUnits, READING_DEFAULTS, refreshRollup, summarize, UNKNOWN_KEY, type BookSummary, type TunedItem } from "../core/readstats.ts";
 import { selfTune, tunedFor, tunedSaid, tuningOn, withTuning } from "../core/tune.ts";
 import { keepAnswer, tuneQuestions, weakNegativeTasks, type Question, type TuneAnswer } from "../core/tuneask.ts";
@@ -241,6 +241,13 @@ function report(ctx: Context, tree: Tree, askedKey: string, whoAsked: string): {
     }
   });
   const recLines = r.recommend.map((x) => t(`ui.tune.rec.${x.id}` as UIKey, { scope: scopeOf(x.scope), from: x.from ?? 0, to: x.to ?? 0 }));
+  // the sets only dearer since strom's change, each with its way back (strom doctor says them in one line, 1207)
+  let dearer: string[] = [];
+  try {
+    dearer = isArchive(tree) || !ctx.settings.tuneAuto() ? [] : dearerLines(worsenings(tree.root, ctx.settings.config, key, units).filter((w) => w.kind === "cost"), lang);
+  } catch {
+    dearer = [];
+  }
   const text = lines(
     t("ui.tune.title", { agent: label(group), days: r.window.days, since: r.since ?? "–" }),
     t("ui.tune.samples", { sessions: r.samples.sessions, readers: r.samples.readers, scans: r.samples.scans, views: r.samples.views }) + (r.samples.recovered ? ` · ${t("ui.tune.recovered", { n: r.samples.recovered })}` : ""),
@@ -257,6 +264,7 @@ function report(ctx: Context, tree: Tree, askedKey: string, whoAsked: string): {
     r.short.length ? t("ui.tune.short", { list: r.short.map((m) => t(`ui.tune.m.${m}` as UIKey)).join(", ") }) : undefined,
     f.text,
     recLines.length ? lines(t("ui.tune.recommend"), ...recLines) : undefined,
+    dearer.length ? lines(t("ui.tune.dearer"), ...dearer) : undefined,
     r.signals.some((s) => s.metric === "M8") ? t("ui.tune.cap") : undefined,
     asked.length ? t("ui.tune.q.waiting", { n: asked.length }) : undefined,
     othersLine,

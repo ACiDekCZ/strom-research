@@ -178,6 +178,23 @@ se kterým pracuje výzkum) s čistým kontextem. Dostane dávku pohledů a celo
 - **Ovládání:** terminál: `strom read B… --images 40-69 --question "…"`. Pustit v popředí a nechat doběhnout (často
   deset minut i víc).
 - **Platí od:** výzkum 1.0.0; prázdná složka mimo výzkum a `agent.addons` 1.14.0
+- **Od výzkumu 1.43.0:**
+  - čtenáři pracují i pro Codex pod úrovní `full` (v sandboxu Codexu, kde jiný agent nejde spustit). `strom run`
+    a `strom chat` v terminálu s takovým Codexem otevřou relé: strom, který agent spouští v sandboxu, předá příkaz
+    čtenářů (`strom read`, `clips`, `transcripts`, `media calibrate`, `document read`, `document again`,
+    `material sort`) souborem strom mimo sandbox. Ten stejný příkaz spustí nad tímtéž výzkumem a vrátí výstup
+    a výsledek. Jde jen o soubory, i když má sandbox vypnutou síť. Nic jiného mimo sandbox neběží a úroveň zůstává
+    taková, jakou zvolil člověk ([R12.5](R12-where-the-agent-works.md#R12.5)). Slepé druhé čtení `review --reread`
+    tak proběhne;
+  - bez relé (Codex v aplikaci ChatGPT) `strom read` hned odmítne a vypíše celý příkaz, který člověk spustí ve svém
+    terminálu. Dřív čtenáři pod sandboxem nešli a pokyny agentovi říkaly číst bez nich;
+  - čtenář a každý strom spuštěný relé čte jen to, co sandbox agenta zapsat nemohl: pracovní složku čtenářů má strom
+    ve vlastní soukromé složce a před každým čtenářem ji vyprázdní. Čtenář Claude Code bere jen nastavení uživatele
+    bez hooků, čtenář Codexu složku jako nedůvěryhodnou, OpenCode bez nastavení projektu, Grok bez hooků a serverů MCP
+    jiných agentů. Model začínající `-` se odmítne. Koncept čtenář píše ve svém pokoji a do výzkumu se přenese
+    kopií, nikdy přes odkaz.
+
+<!-- zdroj: research:1f7423ff src/core/relay.ts (RELAY_ENV STROM_READER_RELAY, .strom/relay/<sezení>, příkazy čtenářů, JSON soubor bez shellu, výstup a kód, bez --args-file, --tree, --home, --trees, --shared, STROM_TREE), src/core/sandbox.ts, src/commands/read.ts (bez relé odmítnutí s celým příkazem), src/brief WITHOUT_READERS · research:02097734 src/commands/readers.ts readerDesk (soukromá složka, vyprázdněná), src/core/reader.ts readerSettings (Claude Code bez hooků, Codex nedůvěřovaná složka, OpenCode bez projektu, Grok bez cizích hooků a MCP), model „-“ odmítnut, koncept přes kopii -->
 
 <!-- zdroj: research:src/core/reader.ts:1-9 · src/commands/read.ts:1-4, :183-200, :226, :304-309, :514-523 · src/commands/readers.ts:73-81 readerDesk, :128 refuseReadersInArchive · src/core/reader.ts:307-313 readerSettings · src/agents/profiles.ts:5, :147 · src/core/config.ts:314 agent.addons · assets/method/reading.md:51-68 -->
 

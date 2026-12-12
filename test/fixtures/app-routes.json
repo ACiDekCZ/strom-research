@@ -4,6 +4,7 @@
   {"method": "GET", "route": "status", "example": "status"},
   {"method": "GET", "route": "status/<part>", "example": "status/queue"},
   {"method": "GET", "route": "tree.ged", "example": "tree.ged"},
+  {"method": "GET", "route": "ged.state", "example": "ged.state"},
   {"method": "GET", "route": "events", "example": "events"},
   {"method": "GET", "route": "log", "example": "log"},
   {"method": "POST", "route": "images", "example": "images", "body": {"images": []}},

@@ -46,7 +46,16 @@ The Family view shows the central person within their family, not the whole tree
   out in words in the app's language ("12 March 1860", "about 1880"). Every person whom the rule of the living
   ([S11.1](S11-protecting-living-people.md#S11.1)) does not hold living has the mark †, the same as on the Timeline,
   in the Table and in the outputs; before, it applied after 120 years.
+- **From app 3.38.0:** years on a card of which one is a range carry the marks * and †: “* 1925–1928 † 2001”, on a
+  narrow card shortened “*1650–55 †1720–25”. The others stay “1841 – 1922”, “* 1958” (living) and “1841 †”.
+  An estimated year is written on a card in words as in History: “c. 1855”, “before 1919”, “after 1919” (the normal
+  card, the years of the detailed card, a custom card's date row in the form of a year, and the tree image). On a
+  narrow row the short words go (“c. 1855 – bef. 1919”), and when even those do not fit, the row is cut by whole dates
+  (“c. 1855 – …”): a word is never left without a year and at least one year stays. Person lists and the fan still
+  write the signs (“~1855”, “>1919”); a range stays “1925–1928”.
 
+<!-- zdroj 3.38.0: app:1013bcd3 src/card-fields.ts CardYearForm, cardQualifiedYear, cardYear, cardDate, cardYearsCuts, cardYears · src/renderer.ts (cardYearsCuts u řádku let) · src/export-image.ts · src/fan-labels.ts beze změny (shownYear) · src/ui/person-lists-ui.ts, person-list-*.ts (form 'signs') · strings.ts card.dateWords · CHANGELOG.cs.md 3.38.0 · dirigent:prace/1210-app-178-p2 -->
+<!-- zdroj 3.38.0: app:2e1924eb src/card-fields.ts cardLifeYears, shortenYearRanges · src/renderer.ts metaYears · dirigent:prace/1210-app-ux-opravy Z9 -->
 <!-- zdroj 3.36.0: app:c638b6a2 src/dates.ts shownYear, lifeYears · src/card-fields.ts, src/fan-labels.ts, src/person-page.ts (formatFlexDate) · app:0231a5b6 src/privacy.ts presumedDeceasedSet (livingPersonIds, 110 let místo 120), src/renderer.ts:5343 · dirigent:spec/166 C18, C10, K2.8 -->
 <!-- zdroj: app:src/layout/pipeline/1-select-subgraph.ts selectSubgraph · src/layout/pipeline/index.ts:962 includeSpouseAncestors: false · src/renderer.ts:719 computeTreeLayout, setFocus (maxGenerations) · src/focus-depth.ts maxAncestorDepth, maxDescendantDepth · strings.ts focus.ancestorsLabel, focus.descendantsLabel · 3.33.0: app:1781fd61 src/layout/pipeline/placeholders.ts standInPartner(browse), dropLeafPlaceholders, a39839fe src/ui/context-menu.ts → person-read-ui.ts showPersonReadDetail -->
 
@@ -1880,8 +1889,9 @@ The columns are in groups. Which are visible and in what order is part of the vi
 - The columns **First name**, **Ref. number**, **Open question**, **⇄ In another tree** and **Person status** are hidden by
   default.
 - **From app 3.36.0:**
-  - in the group **Person** the column **Other spellings of the name**, hidden by default: the person's other forms of
-    the name (another spelling, a nickname, the name after the farm) separated by commas;
+  - in the group **Person** the column **Other spellings of the name** (from app 3.38.0 **Other forms of the name**),
+    hidden by default: the person's other forms of the name (another spelling, a nickname, the name after the farm)
+    separated by commas;
   - in the group **Parents** the columns **Relationship to father** and **Relationship to mother**, hidden by default:
     the kind of the link to the parent from the person editor (**Biological**, **Adoptive** …; without a record
     **Biological**), without that parent **Does not apply**.
@@ -2638,7 +2648,11 @@ in the table.
 - **Controls:** the row menu (right button, Shift+F10) **Pin row** / **Pin rows (n)** / **Unpin row**; the chip
   **Pinned rows (n)** with ×.
 - **Since:** app 3.30.0
+- **From app 3.38.0:** in the People table Shift+click selects rows ([A6.7.21](#A6.7.21)), not text. **Pin rows (n)**
+  and adding to a list still offer only text selected across several rows by dragging; they do not use the row
+  selection.
 
+<!-- zdroj 3.38.0: app:e48cbcd3 src/ui/table-view/table-grid.ts (Shift+mousedown preventDefault, výběr řádků), table-ui.ts tableRowPinEntry a act.toListN dál z tableAreaRowKeys · CHANGELOG.cs.md 3.38.0 · dirigent:prace/1210-app-178-p2 -->
 <!-- zdroj: app:354e3675 src/ui/table-view/table-pins.ts PIN_MAX 10, TablePins (jeden strom a typ řádků; pohled, filtr, hledání je nechají; jen paměť okna, ne v pohledu), prune, ordered (pořadí do změny řazení, filtru, hledání, pohledu; D7 a), pinRanks · table-ui.ts tableRowPinEntry (ne isPhoneBar; many z tableAreaRowKeys, unpin, disabled + limit), tablePinnedLines (podřádky svazků jako v těle, D5 a; outside), showTableRowSheet (tablet), changeTablePins · table-grid.ts .tv-pinrows (role rowgroup, nejvýš třetina těla s vlastním posuvem), tv-outside · table-filterbar.ts štítek pinRow.chip s × (unpinAll; Zrušit filtry ukotvení nechá) · strings.ts table.pinRow.one, many, unpin, chip, unpinAll, zone, rowSr, limit; table.outsideFilter · e2e/table-view-pins.spec.ts · CHANGELOG.cs.md 3.30.0 „Odkazy v Tabulce“ · spec 103 K4.1–K4.4, D5, D7 · dirigent:test/vysledek-1116-app-103-odkazy-083-razeni.md -->
 
 <a id="A6.7.18"></a>
@@ -2766,6 +2780,44 @@ be collapsed.
 - **Since:** app 3.30.0
 
 <!-- zdroj: app:src/ui/table-view/table-group.ts PERSON_KEYS, UNION_KEYS, EVENT_KEYS, offeredGroupKeys (lines jen s liniemi, done jen pracovní seznam), multiValued, groupRows (vzestupně, NO_VALUE_KEY poslední, řazení uvnitř, prázdné ne), noValueLabel (lists.earlier), groupKeysOfRow (skok otevře), groupedExportRows · table-export.ts:131 groupCol · table-views.ts:259, :273 view.group, groupingFits · table-ui.ts tableGroupOffer, tableExportGroups, setTableGroupBy, ⋯ Tabulky :3377, telefon :3423 · strings.ts table.groupBy, groupNone, grouped, groupsCollapse, groupsExpand, groupKey.*, groupNoValue, distinct, groupsN, groupCol · app:84331c31 · ZADANI_DEV §10, §11 · spec 084 K4.* -->
+
+<a id="A6.7.21"></a>
+### A6.7.21 Selecting rows and Fill in for the selected
+
+In the People table several rows can be selected and one column filled in for all of them at once with one value,
+e.g. the birthplace for siblings from one parish register.
+
+- **Selecting rows:** Shift+click selects the rows from the last clicked one, Cmd+click (Ctrl+click) adds or removes
+  one row; on a tablet the same by holding a row long. The first added row keeps the current row selected too. From
+  two rows the status bar shows “3 selected” · **Fill in for the selected…** · **Clear selection** (only the active row
+  stays selected). Without a row selection **Fill in for the selected** also counts the rows of text selected across
+  several rows.
+- **Where it opens:** the status bar; the row menu and the row panel on a tablet **Fill in for the selected (n)…**
+  (preselects the column of the clicked cell); the Table's **⋯** as the first item. A phone has no row selection:
+  **⋯** › **Fill in for the rows of the filter…** fills all rows of the filter (“All rows of the filter (12)”, without
+  a filter “All rows shown (12)”), in a full-height window.
+- **The window:** **Column** (**Birthplace**, **Place of death**, **Surname**, **Birth surname**, **Residence**,
+  **Religion**, **Occupation**), **Value** with an offer of the tree's values (places, surnames by frequency,
+  religions and common ones too, occupations) and **Which cells**: **Only empty** (preselected) or **Overwrite filled
+  too**.
+- **Preview before writing:** “Changes for 3 people”, then rows “name: old → new”; dimmed those that do not change:
+  “(unchanged)”, “(filled, not overwritten)”, “(several values, not changed)” (a person with several occupations,
+  residences or religions) and “(locked, not changed)”. At most 100 rows, then “and n more”. The button “Fill in for 3
+  people” is off without a change; Enter fills in, Esc, × or **Cancel** closes.
+- **Writing:** each cell as its own edit ([A6.7.15](#A6.7.15)): **Surname** at a person with a married surname writes
+  that; **Residence** and **Religion** write the person's only event, without one they add it. The whole filling is one
+  undo step (“filling in the birthplace for 3 people”); the changed rows flash and the selection stays. In the Table's
+  window the step goes to the main window.
+- **Limits:**
+  - only **People** rows; the selection is not saved in the view and does not pass to a new window; a row the table
+    stops showing drops out of the selection;
+  - not offered in a read-only tree, in a research archive or in view mode;
+  - **Pin rows (n)** and adding to a list do not use the row selection ([A6.7.17](#A6.7.17)).
+- **Controls:** app: Shift+click, Cmd/Ctrl+click, holding long; **Fill in for the selected…**, **Fill in for the
+  selected (n)…**, **Fill in for the rows of the filter…** (phone), **Clear selection**.
+- **Since:** app 3.38.0
+
+<!-- zdroj 3.38.0: app:e48cbcd3 src/ui/table-view/table-fill.ts FillStatus, fillPreview, fillCount, fillChanges, writeFill (runBatch undo.fill), table-state.ts (výběr řádků, kotva, jen p, prune), table-grid.ts (Shift+klik, Cmd/Ctrl+klik, dlouhé podržení 500 ms), table-bar.ts (selectedN, fillSelected, clearSelection), table-ui.ts (nabídka řádku fillSelectedN, ⋯ Tabulky, telefon fillFiltered, panel; tableAreaRowKeys; isReadOnly, archiv, prohlížení), table-edit.ts editChangeOf (příjmení → marriedSurname, bydliště a vyznání jedna událost) · strings.ts table.selectedN, fillSelected, fillSelectedN, fillFiltered, clearSelection, table.fill.*, undo.fill · CHANGELOG.cs.md 3.38.0 · dirigent:prace/1210-app-178-p2 -->
 
 <a id="A6.8"></a>
 ## A6.8 A view in a separate window

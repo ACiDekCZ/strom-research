@@ -314,8 +314,9 @@ Nachricht erledigen lassen.
   **Sonstiges**. Feste Gruppen: **Geschichten**, **Downloader**, **Die Strom-App**, **Das Lesen der Scans**,
   **Widersprüche zu entscheiden**, **Orte zu bestimmen**, **Zweige außerhalb der Linien**.
 - **Bedienung:** App: **Zu erledigen** / **Wartet auf Antwort**, Filter **Nach Art zeigen** (**Entscheidungen**,
-  **Bilder**, **Archive und Ämter**, **Familie**, **Web**, **Sonstiges**) · Terminal: in **Was wartet** der
-  Buchstabe des Abschnitts, `?` schaltet auf **Wartet auf Antwort** um.
+  **Bilder**, **Briefe** (bis App 3.38.0 **Archive und Ämter**), **Familie**, **Web**, **Sonstiges**; ab App 3.38.0
+  mehrere auf einmal und mit Ort und Phase, [S4.4.16](S4-research-from-the-app.md#S4.4.16)) · Terminal: in **Was
+  wartet** der Buchstabe des Abschnitts, `?` schaltet auf **Wartet auf Antwort** um.
 - **Gilt seit:** Forschung 1.14.0
 - **Ab Forschung 1.35.0:** die Forschung sendet beim Eintrag auch sein Buch. Die App 3.30.0 kann die Einträge nach
   Buch gruppieren ([S4.4.4](S4-research-from-the-app.md#S4.4.4)); in **Was wartet** gibt es eine Übersicht der Bücher

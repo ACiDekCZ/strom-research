@@ -175,7 +175,23 @@ ke sňatku a ke společné události páru. Z citací aplikace počítá úrove�
   stejné knihy** převezme archiv, signaturu a odkaz; **Folium/strana**, **Snímek** a **Další umístění** zůstanou
   prázdné a kurzor stojí ve **Folium/strana**. **Jiná stránka** u pramene s poli převezme i signaturu. Starší pramen
   (umístění jedním textem) se chová jako dřív.
+- **Od aplikace 3.38.0:**
+  - **Jiná stránka** u pramene s poli vyplní **Snímek** dalším číslem („předchozí 48 + 1“; s × **Zrušit
+    předvyplnění**). Odkaz, který končí číslem předchozího snímku, jde s ním: „…/48“ → „…/49“, „…_048“ → „…_049“
+    („číslo snímku v adrese: 48 → 49“); stejně po přepsání nebo smazání snímku. **Folium/strana** zůstane prázdné
+    a pod ním stojí „předchozí: fol. 12“. Přepsaný snímek se už nepřepočítá;
+  - bez čísla snímku (snímek prázdný nebo ne číslo) **Jiná stránka** číslo snímku předchozího zápisu z odkazu
+    vynechá: z „…/48“, „?pg=48“ nebo „#page=48“. Odkaz, ve kterém číslo snímku není, zůstane, jak je;
+  - **výběr bez hledání** má vždy tři skupiny, žádný pramen dvakrát: **Naposledy použité** (nejvýš 5), **Z rodiny**
+    (prameny citované u rodičů, jejich sňatku, sourozenců, partnerů a dětí osoby, u které se cituje, s tím, u koho:
+    „u otce Josef Horák“, „u rodičů“) a **Ostatní** (podle názvu). S hledáním je seznam jeden, podle názvu;
+  - **zápis jiné osoby:** pramen, jehož název jmenuje celým jménem jinou osobu stromu („Narození – Josef Horák,
+    1851“ při citaci u Marie Horákové), má štítek „zápis jiné osoby“ a výběrem vznikne jeho **Jiná stránka**.
+    Ocitovat přímo ho jde malým odkazem **celý zápis** („Citovat přímo tento zápis“). Zápis sňatku, který jmenuje
+    i partnera osoby, zůstává jejím zápisem.
 
+<!-- zdroj 3.38.0: app:b48638f2 src/source-page.ts nextImage, imageNumberInUrl, urlForImage, makeOtherPage (image → odkaz s ním, jinak bookUrl) · src/source-picker-groups.ts familyCitations, pickerGroups (recent nejvýš 5, rodina, ostatní, nic dvakrát), namesAnotherPerson · src/ui/sources.ts renderSourcePickerList (bez podmínky > 8 pramenů), otherPage hints · strings.ts sources.fromFamily, others, otherPersonRecord, wholeRecord, wholeRecordTitle, citedAt, citedAtParents, citedRel, prevFolio, prevImagePlus, urlImage, prefillClear · dirigent:spec/178 §6, §8 · dirigent:prace/1210-app-178-p2 -->
+<!-- zdroj 3.38.0: app:0fbe7d4d src/source-page.ts bookUrl (cesta, parametr, kotva; bez snímku beze změny), src/ui/sources.ts otherPageFromPicker · src/__tests__/source-page.test.ts · dirigent:prace/1210-app-ux-opravy C3 -->
 <!-- zdroj: app:src/ui/sources.ts:1427 renderSourcePickerList, :322 sourceMatches, :1475 currentCitationSourceIds, :1505 noteRecentSource, :1526 otherPageFromPicker, :1554 createSourceFromPicker, :1569 suggestedSourceTitle, :1181 startSameBookEntry · src/settings.ts:12 RECENT_SOURCES_MAX · strings.ts sources.pickTitle/searchPlaceholder/recent/all/createNew/newTitleMarriage/otherPage/otherPageTitle/sameBook · 3.25.0: app:7327b758 src/source-page.ts sameBookReference (ENTRY_PART, DATE_PART, whole), src/ui/sources.ts:1217 (nepoznaný tvar označený) · CHANGELOG.cs.md 3.25.0 · dirigent:test/vysledek-1107-nejista-mista.md · 3.27.0: app:9732853b (další zápis s poli, Jiná stránka se signaturou), c3278633 sourcePlaceSearchText -->
 
 <a id="A3.2.2"></a>
@@ -248,6 +264,28 @@ a přílohami, ostatní údaje ho citují dál.
 - **Platí od:** aplikace 1.4.0 (× na štítku); pruh a hláška 3.29.0
 
 <!-- zdroj: app:192d53ec src/citation-bar.ts citeBar (gone, note = editable && removeNotTaken), unciteToast (unciteWarned jednou na strom v okně), citeBarHtml · src/citation-gates.ts citationRemoveTaken (feature citations.remove) · strings.ts sources.citeGone, uncitedToast, uncitedMainToast, uncitedSharedToast, sourceStays, uncitedNotTaken, uncitedNotTakenShort, unciteNote, undo.uncite · spec 095 §3 -->
+
+<a id="A3.2.4"></a>
+### A3.2.4 Stejná kniha i pro sourozence
+
+Sourozenci bývají zapsaní v téže matrice. Z pramene narození jedné osoby jde dát každému sourozenci vlastní pramen
+narození: jinou stránku téže knihy.
+
+- **Nabídka:** pod pramenem narození v úpravě osoby stojí **Stejná kniha i pro sourozence…** s počtem „2 z 3
+  sourozenců bez pramene narození“. Jen když aspoň jeden sourozenec pramen narození nemá. Sourozenci jsou děti
+  rodičů osoby (oba rodiče stejní, nebo jeden společný); zamčené osoby se nenabízejí.
+- **Okno Stejná kniha pro sourozence:** kniha (signatura a archiv), „Každý zaškrtnutý dostane vlastní pramen (jiná
+  stránka téže knihy) u svého narození.“ a sourozenci podle narození. Zaškrtnutí jsou ti bez pramene narození;
+  sourozenec s pramenem má „už má pramen narození“.
+- **Folium a snímek** se píšou u každého. **Snímek** je předvyplněný dalšími čísly („předchozí + 1“, „předchozí + 2“),
+  folium jen nápovědou („po fol. 12“). Bez folia se pramen uloží s poznámkou „doplnit stránku“.
+- **Přidat prameny (N)** dá každému zaškrtnutému vlastní pramen (archiv, signatura, odkaz s jeho snímkem,
+  spolehlivost a poznámka knihy) a ocituje ho u jeho narození. Celé je to jeden krok **Zpět** („prameny narození
+  pro 2 sourozence“). Úprava osoby pak řekne „Prameny narození přidány 2 sourozencům (Josef, Jan Horák).“
+- **Ovládání:** úprava osoby, **Narození** › pramen › **Stejná kniha i pro sourozence…**
+- **Platí od:** aplikace 3.38.0
+
+<!-- zdroj 3.38.0: app:0ce76e54 src/sibling-sources.ts (sourozenci z dětí rodičů, locked pryč, siblingSourceOffer, image + k, jména, makeSiblingSource s todoPage) · src/ui/sibling-sources.ts renderSiblingSourcesOffer (birthBook, editable, nezamčená osoba, without > 0), openSiblingSourcesDialog, přidání jedním krokem undo · strings.ts siblingSources.* · dirigent:spec/178 §7 · dirigent:prace/1210-app-178-p2 -->
 
 <a id="A3.3"></a>
 ## A3.3 Výřez zápisu
@@ -322,6 +360,25 @@ k prameni a k místu výřezu.
 - **Platí od:** aplikace 3.9.0
 
 <!-- zdroj: app:src/originals.ts:19-21 ORIGINALS_MAX_BYTES, ORIGINALS_QUOTA_SHARE, :60 originalsBudget · src/ui/originals-ui.ts:68 FULL_QUALITY_MAX_BYTES, :231 researchOriginalsLink, :241 prepareOriginal, :261 queueOriginal, :320 researchMediaAccepts, :358 fullQualityMode, :479 originalsQueueWarn · src/ui/research-tree-settings-ui.ts:232, :386 sendMedia · strings.ts media.*, mediaQueue.*, researchTree.originals/originalsDesc, research.fullQualityAppTitle -->
+
+<a id="A3.4.2"></a>
+### A3.4.2 Údaje přílohy hned po přidání
+
+Přidaná příloha se hned otevře k popisu, aby se nemusela hledat později.
+
+- **Rozbalený řádek:** titulek, druh (předvybraný „podle souboru“), poznámka a **+ datum**; **Přeskočit** (Esc) nechá
+  přílohu bez údajů, **Hotovo** (Enter) je uloží jako jeden krok **Zpět** („údaje přílohy {soubor}“). Víc souborů najednou se otevírá postupně, jeden po druhém.
+- **Kdo je na fotce?:** řádek přidaného obrázku jmenuje osoby, u kterých je, a **+ další osoby…** otevře **Připojit
+  k…** ([A3.5.4](#A3.5.4)).
+- **Portrét u uložené osoby** se zapíše hned po výběru, ne až s **Uložit**: jeden krok **Zpět** („portrét osoby
+  {jméno}“). **Zrušit** ho nechá, **Zpět** ho vrátí. Pod fotkou stojí „Portrét uložen“ a „jako příloha {soubor};
+  výřez jde změnit“ ([A12.2](A12-portrait-and-couple-photo.md#A12.2)).
+- **Fotka více osob:** výřez portrétu ze skupinové fotky začíná přiblížený 2×.
+- **Telefon:** osoba bez portrétu má v hlavičce úpravy kruh **Přidat fotku** se značkou fotoaparátu.
+- **Ovládání:** úprava osoby, **Přílohy** › **Přidat přílohu**; portrét v části fotky úpravy osoby.
+- **Platí od:** aplikace 3.38.0
+
+<!-- zdroj 3.38.0: app:9991fa34, 45c00518, ebf61e63 src/ui/attachments-ui.ts (otevřený řádek: titulek, druh podle souboru, poznámka, + datum, Přeskočit, Hotovo, Enter/Esc, víc souborů postupně, undo attachmentDetails), portrét uložené osoby hned (undo portrait, portraitSaved, portraitSavedAs), Kdo je na fotce (whoIsOnPhoto, morePeople → Připojit k…), výřez skupinové fotky 2×, telefon addPhoto · strings.ts attachments.skip, done, kindFromFile, addDate, whoIsOnPhoto, morePeople, familyOf, portraitSaved, portraitSavedAs, addPhoto, undo.attachmentDetails, undo.portrait · dirigent:spec/178 §13, §14 · dirigent:prace/1211-app-178-p3 -->
 
 <a id="A3.5"></a>
 ## A3.5 Materiály
@@ -500,6 +557,9 @@ Každý soubor ukazuje, kde je použit: osoby, portrét, svazek, události, pram
     soubory výzkumu;
   - připojit jde jen s běžícím mostem, ve stromu sledovaném živě ne;
   - zapisuje jen do výzkumu, strom se nemění.
+- **Od aplikace 3.38.0:** otevřené z přílohy osoby (**+ další osoby…**, [A3.4.2](#A3.4.2)) nabízí nejdřív rodinu
+  osoby ve skupině „Rodina: {jméno}“ (rodiče, partneři, děti, sourozenci), potom celý strom. Při hledání skupiny
+  nejsou.
 
 <!-- zdroj: app:a275d977 src/ui/material-attach-ui.ts openAttachDialog, MAX_PEOPLE=50, materialKeptByArchive, dup dialog · strings.ts materials.attach, attachTarget, coupleNote, archiveOnlyResearch, dupTitle, dupAttach, dupNew, dupLinkedToast, assignMax, noRefnTreeResearch · 3.31.0: app:9eee6b2c src/ui/material-attach-ui.ts attachFixedPeople (místo ve stromu nebo REFN ve výzkumu, u všech souborů), src/person-picker.ts fixedChips · strings.ts materials.attachAlready, noneChosen · dirigent:prace/1122-app-portret-dev · 3.32.0: app:6a3f1550 (1123-app-vyrez-pripojit) src/ui/material-uses-ui.ts canEditMedia(id, {exceptFollow:true}), isTreeLocked({exceptFollow}) · src/ui/material-attach-ui.ts:215 followedNote + endFollow · strings.ts materials.attachFollowed · dirigent:test/vysledek-1123-app-vyrez-pripojit.md B · 3.33.0: app:223a4272 src/ui/material-attach-ui.ts attachResearchAssign (REFN osob míst, soubory s file a ne tree, bez osob výzkumu researchPersonsOf), writeAssign s caps.assign a bridgeUp, materialErrorToast s opakováním · dirigent:spec/147 K3, prace/1127-app-147-materialy (Omezení: Zpět jen strom) · 3.33.0 Dům: app:7389ceb2 src/ui/material-attach-ui.ts (cíl house: houseResearchBridge, houseFeature house.material, soubory /^I\d{1,9}$/; collectHouses, houseMatches, MAX_SOURCES 60, houseNamedTitle; bridgeUp, ne sledovaný strom; POST /houses/material {house, files}; houseMaterialsChanged; houseMaterialError) · strings.ts materials.attachTarget.house, attachHousePh, attachNoHouses, houseAttachNote, attachedToast.house -->
 

@@ -207,7 +207,26 @@ berechnet die App die Belegstufe der Person ([R3.8.1](R3-verification-and-citati
   übernimmt **Weiterer Eintrag aus demselben Buch** Archiv, Signatur und Link; **Folio/Seite**, **Bild** und **Weitere
   Fundstelle** bleiben leer, und der Cursor steht in **Folio/Seite**. **Andere Seite** übernimmt bei einer Quelle mit
   Feldern auch die Signatur. Eine ältere Quelle (die Fundstelle als ein Text) verhält sich wie bisher.
+- **Ab App 3.38.0:**
+  - **Andere Seite** füllt bei einer Quelle mit Feldern **Bild** mit der nächsten Nummer („vorherige 48 + 1“; mit ×
+    **Vorausfüllung entfernen**). Ein Link, der mit der Nummer des vorigen Bildes endet, geht mit: „…/48“ → „…/49“,
+    „…_048“ → „…_049“ („Bildnummer in der Adresse: 48 → 49“); ebenso nach dem Überschreiben oder Löschen des Bildes.
+    **Folio/Seite** bleibt leer, und darunter steht „vorherige: fol. 12“. Ein überschriebenes Bild wird nicht mehr
+    neu berechnet;
+  - ohne Bildnummer (Bild leer oder keine Zahl) lässt **Andere Seite** die Bildnummer des vorigen Eintrags im Link
+    weg: aus „…/48“, „?pg=48“ oder „#page=48“. Ein Link ohne die Bildnummer bleibt, wie er ist;
+  - **Auswahl ohne Suche** hat immer drei Gruppen, keine Quelle zweimal: **Zuletzt verwendet** (höchstens 5), **Aus
+    der Familie** (Quellen, die bei den Eltern, ihrer Heirat, den Geschwistern, Partnern und Kindern der Person
+    zitiert sind, bei der zitiert wird, mit der Angabe, bei wem: „bei dem Vater Josef Horák“, „bei den Eltern“) und
+    **Weitere** (nach Titel). Mit Suche ist es eine einzige Liste, nach Titel;
+  - **Eintrag einer anderen Person:** eine Quelle, deren Titel mit vollem Namen eine andere Person des Stammbaums nennt
+    („Geburt – Josef Horák, 1851“ beim Zitieren bei Marie Horáková), hat das Etikett „Eintrag einer anderen Person“,
+    und die Auswahl legt ihre **Andere Seite** an. Direkt zitieren lässt sie sich mit dem kleinen Link **ganzer
+    Eintrag** („Genau diesen Eintrag zitieren“). Ein Heiratseintrag, der auch den Partner der Person nennt, bleibt ihr
+    Eintrag.
 
+<!-- zdroj 3.38.0: app:b48638f2 src/source-page.ts nextImage, imageNumberInUrl, urlForImage, makeOtherPage (image → odkaz s ním, jinak bookUrl) · src/source-picker-groups.ts familyCitations, pickerGroups (recent nejvýš 5, rodina, ostatní, nic dvakrát), namesAnotherPerson · src/ui/sources.ts renderSourcePickerList (bez podmínky > 8 pramenů), otherPage hints · strings.ts sources.fromFamily, others, otherPersonRecord, wholeRecord, wholeRecordTitle, citedAt, citedAtParents, citedRel, prevFolio, prevImagePlus, urlImage, prefillClear · dirigent:spec/178 §6, §8 · dirigent:prace/1210-app-178-p2 -->
+<!-- zdroj 3.38.0: app:0fbe7d4d src/source-page.ts bookUrl (cesta, parametr, kotva; bez snímku beze změny), src/ui/sources.ts otherPageFromPicker · src/__tests__/source-page.test.ts · dirigent:prace/1210-app-ux-opravy C3 -->
 <!-- zdroj: app:src/ui/sources.ts:1427 renderSourcePickerList, :322 sourceMatches, :1475 currentCitationSourceIds, :1505 noteRecentSource, :1526 otherPageFromPicker, :1554 createSourceFromPicker, :1569 suggestedSourceTitle, :1181 startSameBookEntry · src/settings.ts:12 RECENT_SOURCES_MAX · strings.ts sources.pickTitle/searchPlaceholder/recent/all/createNew/newTitleMarriage/otherPage/otherPageTitle/sameBook · 3.25.0: app:7327b758 src/source-page.ts sameBookReference (ENTRY_PART, DATE_PART, whole), src/ui/sources.ts:1217 (nepoznaný tvar označený) · CHANGELOG.cs.md 3.25.0 · dirigent:test/vysledek-1107-nejista-mista.md · 3.27.0: app:9732853b (další zápis s poli, Jiná stránka se signaturou), c3278633 sourcePlaceSearchText -->
 
 <a id="A3.2.2"></a>
@@ -292,6 +311,31 @@ Ausschnitten und Anhängen, und die übrigen Angaben zitieren sie weiter.
 - **Gilt seit:** App 1.4.0 (× am Etikett); Leiste und Meldung 3.29.0
 
 <!-- zdroj: app:192d53ec src/citation-bar.ts citeBar (gone, note = editable && removeNotTaken), unciteToast (unciteWarned jednou na strom v okně), citeBarHtml · src/citation-gates.ts citationRemoveTaken (feature citations.remove) · strings.ts sources.citeGone, uncitedToast, uncitedMainToast, uncitedSharedToast, sourceStays, uncitedNotTaken, uncitedNotTakenShort, unciteNote, undo.uncite · spec 095 §3 -->
+
+<a id="A3.2.4"></a>
+### A3.2.4 Dasselbe Buch auch für die Geschwister
+
+Geschwister stehen oft in derselben Matrik. Aus der Geburtsquelle einer Person lässt sich jedem Geschwisterkind eine
+eigene Geburtsquelle geben: eine andere Seite desselben Buches.
+
+- **Angebot:** unter der Geburtsquelle beim Bearbeiten der Person steht **Dasselbe Buch auch für die Geschwister…**
+  mit der Zahl „2 von 3 Geschwistern ohne Geburtsquelle“. Nur wenn mindestens einem Geschwisterkind die
+  Geburtsquelle fehlt. Geschwister sind die Kinder der Eltern der Person (beide Eltern gleich oder ein gemeinsamer);
+  gesperrte Personen werden nicht angeboten.
+- **Fenster Dasselbe Buch für die Geschwister:** das Buch (Signatur und Archiv), „Jedes angehakte Geschwisterkind
+  erhält eine eigene Quelle (eine andere Seite desselben Buches) bei seiner Geburt.“ und die Geschwister nach der
+  Geburt. Angehakt sind die ohne Geburtsquelle; ein Geschwisterkind mit Quelle hat „hat schon eine Geburtsquelle“.
+- **Folio und Bild** werden bei jedem geschrieben. **Bild** ist mit den nächsten Nummern vorausgefüllt („vorherige +
+  1“, „vorherige + 2“), das Folio nur mit einem Hinweis („nach fol. 12“). Ohne Folio wird die Quelle mit der Notiz
+  „Seite ergänzen“ gespeichert.
+- **Quellen hinzufügen (N)** gibt jedem angehakten Geschwisterkind eine eigene Quelle (Archiv, Signatur, Link mit
+  seinem Bild, Verlässlichkeit und Notiz des Buches) und zitiert sie bei seiner Geburt. Das Ganze ist ein Schritt
+  **Rückgängig** („Geburtsquellen für 2 Geschwister“). Das Bearbeiten der Person sagt dann „Geburtsquellen für 2
+  Geschwister hinzugefügt (Josef, Jan Horák).“
+- **Bedienung:** Bearbeiten der Person, **Geburt** › Quelle › **Dasselbe Buch auch für die Geschwister…**
+- **Gilt seit:** App 3.38.0
+
+<!-- zdroj 3.38.0: app:0ce76e54 src/sibling-sources.ts (sourozenci z dětí rodičů, locked pryč, siblingSourceOffer, image + k, jména, makeSiblingSource s todoPage) · src/ui/sibling-sources.ts renderSiblingSourcesOffer (birthBook, editable, nezamčená osoba, without > 0), openSiblingSourcesDialog, přidání jedním krokem undo · strings.ts siblingSources.* · dirigent:spec/178 §7 · dirigent:prace/1210-app-178-p2 -->
 
 <a id="A3.3"></a>
 ## A3.3 Ausschnitt des Eintrags
@@ -379,6 +423,29 @@ Stelle des Ausschnitts.
 - **Gilt seit:** App 3.9.0
 
 <!-- zdroj: app:src/originals.ts:19-21 ORIGINALS_MAX_BYTES, ORIGINALS_QUOTA_SHARE, :60 originalsBudget · src/ui/originals-ui.ts:68 FULL_QUALITY_MAX_BYTES, :231 researchOriginalsLink, :241 prepareOriginal, :261 queueOriginal, :320 researchMediaAccepts, :358 fullQualityMode, :479 originalsQueueWarn · src/ui/research-tree-settings-ui.ts:232, :386 sendMedia · strings.ts media.*, mediaQueue.*, researchTree.originals/originalsDesc, research.fullQualityAppTitle -->
+
+<a id="A3.4.2"></a>
+### A3.4.2 Angaben zum Anhang gleich nach dem Hinzufügen
+
+Ein hinzugefügter Anhang öffnet sich sofort zur Beschreibung, damit er nicht später gesucht werden muss.
+
+- **Aufgeklappte Zeile:** Titel, Art (vorgewählt „nach der Datei“), Notiz und **+ Datum**; **Überspringen** (Esc)
+  lässt den Anhang ohne Angaben, **Fertig** (Enter) speichert sie als einen Schritt **Rückgängig** („Angaben zum
+  Anhang {Datei}“). Mehrere Dateien auf einmal öffnen sich nacheinander, eine nach der anderen.
+- **Wer ist auf dem Foto?:** die Zeile eines hinzugefügten Bildes nennt die Personen, bei denen es ist, und **+
+  weitere Personen…** öffnet **Verknüpfen mit…** ([A3.5.4](#A3.5.4)).
+- **Porträt bei einer gespeicherten Person** wird gleich nach der Auswahl geschrieben, nicht erst mit **Speichern**:
+  ein Schritt **Rückgängig** („Porträt von {Name}“). **Abbrechen** lässt es, **Rückgängig** nimmt es zurück. Unter
+  dem Foto steht „Porträt gespeichert“ und „als Anhang {Datei}; der Ausschnitt lässt sich ändern“
+  ([A12.2](A12-portrait-and-couple-photo.md#A12.2)).
+- **Foto mehrerer Personen:** der Ausschnitt des Porträts aus einem Gruppenfoto beginnt 2× vergrößert.
+- **Telefon:** eine Person ohne Porträt hat im Kopf des Bearbeitens den Kreis **Foto hinzufügen** mit dem Zeichen
+  einer Kamera.
+- **Bedienung:** Bearbeiten der Person, **Anhänge** › **Anhang hinzufügen**; das Porträt im Fototeil des Bearbeitens
+  der Person.
+- **Gilt seit:** App 3.38.0
+
+<!-- zdroj 3.38.0: app:9991fa34, 45c00518, ebf61e63 src/ui/attachments-ui.ts (otevřený řádek: titulek, druh podle souboru, poznámka, + datum, Přeskočit, Hotovo, Enter/Esc, víc souborů postupně, undo attachmentDetails), portrét uložené osoby hned (undo portrait, portraitSaved, portraitSavedAs), Kdo je na fotce (whoIsOnPhoto, morePeople → Připojit k…), výřez skupinové fotky 2×, telefon addPhoto · strings.ts attachments.skip, done, kindFromFile, addDate, whoIsOnPhoto, morePeople, familyOf, portraitSaved, portraitSavedAs, addPhoto, undo.attachmentDetails, undo.portrait · dirigent:spec/178 §13, §14 · dirigent:prace/1211-app-178-p3 -->
 
 <a id="A3.5"></a>
 ## A3.5 Materialien
@@ -585,6 +652,9 @@ einem Schritt **Rückgängig**.
     alle gewählten Dateien Dateien der Forschung sind;
   - zuordnen geht nur bei laufender Brücke, nicht in einem live verfolgten Stammbaum;
   - es schreibt nur in die Forschung, der Stammbaum ändert sich nicht.
+- **Ab App 3.38.0:** aus dem Anhang einer Person geöffnet (**+ weitere Personen…**, [A3.4.2](#A3.4.2)) bietet es
+  zuerst die Familie der Person in der Gruppe „Familie: {Name}“ an (Eltern, Partner, Kinder, Geschwister), danach
+  den ganzen Stammbaum. Beim Suchen gibt es die Gruppen nicht.
 
 <!-- zdroj: app:a275d977 src/ui/material-attach-ui.ts openAttachDialog, MAX_PEOPLE=50, materialKeptByArchive, dup dialog · strings.ts materials.attach, attachTarget, coupleNote, archiveOnlyResearch, dupTitle, dupAttach, dupNew, dupLinkedToast, assignMax, noRefnTreeResearch · 3.31.0: app:9eee6b2c src/ui/material-attach-ui.ts attachFixedPeople (místo ve stromu nebo REFN ve výzkumu, u všech souborů), src/person-picker.ts fixedChips · strings.ts materials.attachAlready, noneChosen · dirigent:prace/1122-app-portret-dev · 3.32.0: app:6a3f1550 (1123-app-vyrez-pripojit) src/ui/material-uses-ui.ts canEditMedia(id, {exceptFollow:true}), isTreeLocked({exceptFollow}) · src/ui/material-attach-ui.ts:215 followedNote + endFollow · strings.ts materials.attachFollowed · dirigent:test/vysledek-1123-app-vyrez-pripojit.md B · 3.33.0: app:223a4272 src/ui/material-attach-ui.ts attachResearchAssign (REFN osob míst, soubory s file a ne tree, bez osob výzkumu researchPersonsOf), writeAssign s caps.assign a bridgeUp, materialErrorToast s opakováním · dirigent:spec/147 K3, prace/1127-app-147-materialy (Omezení: Zpět jen strom) · 3.33.0 Dům: app:7389ceb2 src/ui/material-attach-ui.ts (cíl house: houseResearchBridge, houseFeature house.material, soubory /^I\d{1,9}$/; collectHouses, houseMatches, MAX_SOURCES 60, houseNamedTitle; bridgeUp, ne sledovaný strom; POST /houses/material {house, files}; houseMaterialsChanged; houseMaterialError) · strings.ts materials.attachTarget.house, attachHousePh, attachNoHouses, houseAttachNote, attachedToast.house -->
 

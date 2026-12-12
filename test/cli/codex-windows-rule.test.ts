@@ -26,7 +26,7 @@ test("Codex on Windows: AGENTS.md, the guide and the sandbox's hint say what sen
     const tree = Tree.open(w.cwd, w.env);
     assert.match(agentsMd(tree, "win32"), RULE);
     assert.match(agentsMd(tree, "win32"), /never `& strom`, `cmd \/c` or `Set-Location` before it/u, "the code in backticks");
-    assert.match(agentsMd(tree, "win32"), /its command line in a file of notes\/, run by `strom batch --file notes\/<file>\.txt`/u, "a long text through a file");
+    assert.match(agentsMd(tree, "win32"), /its command line in a file of notes\/, run by `strom --args-file notes\/<file>\.txt` \(several writing commands, a line each: `strom batch --file notes\/<file>\.txt`\)/u, "a long text through a file");
     assert.match(guideText("en", "https://stromapp.info/", undefined, "win32"), /\n- Codex on Windows lets strom out of its sandbox/u);
     for (const other of ["darwin", "linux"] as const) {
       assert.doesNotMatch(agentsMd(tree, other), /Codex on Windows/u, other);

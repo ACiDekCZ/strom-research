@@ -153,7 +153,7 @@ Do drzewa nic się nie zapisuje, dopóki zapis nie zostanie potwierdzony w kroku
 | inne drzewo do otwartego drzewa | **Scalanie drzew** | **Zmień strukturę…** › **Z innego drzewa do tego drzewa…** ([A14.5](A14-trees-and-structure.md#A14.5)) |
 | plik GEDCOM lub drzewo Strom (`.json`) upuszczone na okno aplikacji | **Import drzewa** | przeciągnięcie pliku na okno; celem jest otwarte drzewo ([A8.5.1](#A8.5.1)) |
 | plik upuszczony na wiersz drzewa w Zarządzaniu drzewami, wiersz drzewa przeciągnięty na inny wiersz | **Import drzewa** / **Scalanie drzew** | Zarządzanie drzewami; celem jest drzewo wiersza, na który upuszczono ([A8.5.1](#A8.5.1)) |
-| zmiany wysłane z innego Stromu | **Otrzymane zmiany** | podgląd otrzymanych zmian → **Przejrzyj szczegółowo** |
+| zmiany wysłane z innego Stromu, odpowiedź na udostępnione drzewo | **Otrzymane zmiany** | podgląd otrzymanych zmian → **Przejrzyj szczegółowo**; okno odpowiedzi → **Przejrzyj i scal** ([A8.5.2](#A8.5.2)) |
 
 - **Kroki:** **Co z tym** ([A8.6](#A8.6)), **Kto jest kim** ([A8.7](#A8.7)), **Kogo dodać** ([A8.8](#A8.8)), **Kto
   ma rację** ([A8.9](#A8.9)), **Co się stanie** ([A8.10](#A8.10)), **Co się stało** ([A8.11](#A8.11)). Krok, który
@@ -222,6 +222,110 @@ drzewa w Zarządzaniu drzewami. Co się stanie, zależy od pliku i od miejsca, w
 
 <!-- zdroj: app:b907d506 src/drop-route.ts dropRoute (guide-ged, json, batch, refuse), jsonDropKind (tree / šifrovaný, app-file: záloha Exportovat vše a balíček změn, other), dragLooksLikeJson · strings.ts onlyGedcom, dropHint, unreadableJson · app:73ee4625 src/tree-drop.ts treeRowDrop (sám na sebe, jen ke čtení nic), treeRowFileRoute, počáteční cíl (blokovaný strom nevybrán, důvod na dlaždici kroku 1, keepAdd) · src/ui/tree-management.ts (čárkovaný řádek, dotyk nic, ⋯ zůstává) · strings.ts mergeWizard.dropOnTree · dirigent:spec/134 K10.2, K10.3 -->
 
+<a id="A8.5.2"></a>
+### A8.5.2 Odpowiedź na udostępnione drzewo
+
+Plik, który krewny odeśle na **Wyślij rodzinie** ([S11.4](S11-protecting-living-people.md#S11.4)), aplikacja
+rozpoznaje i proponuje scalić go do drzewa, z którego go udostępniono. Rozpoznaje cały odesłany plik i pakiet zmian
+(**Tylko zmiany od ostatniego udostępnienia**).
+
+- **Cały plik:** okno „{nadawca} odsyła udostępnione drzewo” z wiadomością nadawcy: „Ten plik jest odpowiedzią na
+  udostępnione drzewo „{drzewo}”. Scalić uzupełnione dane?” **Przejrzyj i scal** przełącza na to drzewo i otwiera
+  kreator **Otrzymane zmiany** ([A8.5](#A8.5)); **Importuj jako nowe drzewo** zakłada z pliku nowe drzewo; **Najpierw
+  podgląd** zamyka okno. Bez imienia nadawcy stoi „Ktoś z rodziny”.
+- **Pakiet zmian:** podgląd „{nadawca} przesyła zmiany” nad drzewem, z którego udostępniono. **Przyjmij zmiany**
+  zapisuje je jako jeden krok cofania, **Przejrzyj szczegółowo** prowadzi je przez kreator. Bez tego drzewa albo bez
+  zapisanej zawartości udostępnienia aplikacja mówi, że potrzebny jest cały plik. Pakiet otwarty ponownie: „Te zmiany
+  już są w drzewie – nie ma czego przyjąć.”
+- **Od aplikacji 3.38.0:**
+  - **także po kolejnym udostępnieniu:** drzewo pamięta każdy swój plik (ostatnich 50), nie tylko ostatni. Odpowiedź
+    na wcześniejsze udostępnienie i pakiet zmian do niego rozpoznaje się, nawet gdy drzewo w międzyczasie udostępniono
+    ponownie. Z udostępnień starszą wersją aplikacji drzewo zna tylko ostatni plik;
+  - **ta sama osoba:** osoba odpowiedzi łączy się w kreatorze z osobą drzewa, z której powstała, jako pierwsza i jest
+    w grupie **Ci sami** z powodem „Ta sama osoba udostępnionego drzewa” ([A8.7](#A8.7)). Tylko gdy obie są zastępcze
+    „?” albo żadna i płeć się nie wyklucza. Osoba dodana przez krewnego jest nowa i łączy się w pary jak każda inna;
+  - **chronione osoby żyjące:** gdy udostępnienie chroniło osoby żyjące (tryb inny niż **Pełne dane**,
+    [S11.2](S11-protecting-living-people.md#S11.2)), osoby żyjące drzewa są w odpowiedzi chronione jak w chronionym
+    pliku ([S11.6](S11-protecting-living-people.md#S11.6)): połączone nie nadpisują w drzewie imion, nazwisk ani dat,
+    inicjały nie zapisują się jako inna forma imienia, a rok urodzenia nie zastępuje daty. Dotyczy to całego pliku
+    i pakietu zmian. Po udostępnieniu z **Pełne dane** nie chroni się nikogo;
+  - **nieznana ochrona** (udostępnienie ze starszej wersji aplikacji, która trybu ochrony nie pamięta): chroni się
+    osoby żyjące drzewa, które w odpowiedzi wyglądają na chronione: imię tylko z inicjałów, puste albo „Osoba
+    żyjąca”, data urodzenia najwyżej rok i żadnego miejsca urodzenia ani zgonu. Okno odpowiedzi i krok 1 mówią to:
+    „Ochrona pierwotnego udostępnienia nie jest znana (starsza wersja); imiona z inicjałów i skrócone daty nie
+    nadpiszą danych drzewa.”;
+  - **nieprzejęte poprawki:** tego, co krewny zmienił u chronionych osób żyjących, w pliku nie ma (udostępnienie tego
+    nie zawierało). Pakiet zmian niesie, u kogo i które dane się zmieniły, nigdy wartości; powstaje, nawet gdy innych
+    zmian nie ma. Podgląd pakietu pokazuje je w części „Nie zostanie przejęte: chronione osoby żyjące” („Udostępnienie
+    chroniło osoby żyjące, dlatego tych zmian nie ma w pliku.”) w wierszach „{imię} — zmieniono: {dane}”, a taki
+    pakiet nie zgłasza, że zmiany już są w drzewie. W kreatorze pokazuje je krok 5 w grupie **Nie zostanie przejęte**
+    ([A8.10](#A8.10)); przy całym pliku według porównania z udostępnioną zawartością. Starsza aplikacja tę część
+    pakietu pomija;
+  - **chronione domy:** tak samo nie przejmuje się zmian domów, które udostępnienie chroniło razem z ich żyjącymi
+    mieszkańcami (nazwa, położenie). Podgląd pakietu ma je wtedy w części „Nie zostanie przejęte: chronione osoby
+    żyjące i domy” („Udostępnienie chroniło osoby żyjące i ich domy, dlatego tych zmian nie ma w pliku.”) z wierszem
+    domu „chroniony dom, zmieniono: Położenie”. Cały odesłany plik niesie to samo wyliczenie. Położenie domu, które
+    krewny ukrył, nie usuwa położenia w drzewie; przejmuje się tylko to, że jest ukryte;
+  - **okno odpowiedzi** liczy, co plik wnosi względem udostępnienia: „Plik odpowiada na udostępnienie „Horákowie”
+    (Marie, 3.12) i wnosi 2 nowe osoby i zmiany u 3 osób (data, miejsce); 1 informacja czeka na rozstrzygnięcie.” Do
+    kreatora prowadzi **Przejrzyj i scal**; **Importuj jako nowe drzewo** jest odnośnikiem pod nim;
+  - **poprawki u istniejących osób:** kreator zaczyna od zakresu **Zmiany z udostępnienia: nowe osoby i poprawki**
+    ([A8.5.3](#A8.5.3)). Podgląd pakietu ma część „Do rozstrzygnięcia: N” ([A8.5.3](#A8.5.3));
+  - **plik innego udostępnienia:** pakiet zmian, który nawiązuje do innego udostępnienia tego samego drzewa, nie
+    zostanie użyty ([A7.10.1](A7-book-pages-and-export.md#A7.10.1)).
+- **Granice:** odpowiedź rozpoznaje aplikacja na urządzeniu, na którym powstało udostępnienie: tam jest drzewo
+  i zapisana zawartość udostępnienia.
+- **Obsługa:** otwarcie odesłanego pliku albo import do aplikacji; okno odpowiedzi, podgląd pakietu zmian.
+- **Obowiązuje od:** aplikacja 1.6.0; pakiet zmian aplikacja 1.8.0
+
+<!-- zdroj 3.38.0: app:24a07080 src/share.ts replyProtectedIds (privacy null → looksProtected), looksProtected · src/ui/share-ui.ts replyProtection (balíček i celý soubor, replyUnknownPrivacy: privacy === null), replyCountsText, replyHeldHouses, importChangePacket (otherShare) · src/share-diff.ts heldBack domů, keepBackedDetails · strings.ts share.replyCounts, replyUnknownPrivacy, shareDiff.sectionHeldBackHouses, heldBackNoteHouses, heldHouse, sectionToDecide · CHANGELOG.cs.md 3.38.0 · dirigent:spec/179 K5.1–K5.3 · dirigent:prace/1210-app-179-poslat-rodine-2, 1210-app-179-opravy -->
+<!-- zdroj: app:a1418f4b (1.6.0), 60e374bc (1.8.0) · src/share.ts classifyShareFile, replyProtectedIds · src/ui/share-ui.ts maybeShowShareSurface, handleImportedShareEnvelope, showShareReplyDialog, shareReplyMerge (MergerUI.startMerge kind share, replyProtection), shareReplyImport, importChangePacket (treeNotFound, baselineMissing, alreadyApplied jen bez účinku a bez heldBack) · index.html share-reply-modal · strings.ts share.replyTitle, replyIntro, replyMerge, replyView, replyImport, unknownSender, shareDiff.previewTitle, accept, reviewDetail, treeNotFound, baselineMissing, alreadyApplied · 3.38.0: app:9096145a src/tree-manager.ts setLastExportId (sharedExportIds, SHARED_EXPORT_IDS_KEPT 50), findTreeBySharedExportId · 84c91a83 src/merge/matching.ts matchSharedTree (isPlaceholder, gendersCompatible, MERGED_BEFORE_SCORE), strings.ts merge.matchReasons.shared_tree · 0001db69 src/share.ts replyProtectedIds (privacy ≠ full, livingPersonIds), share-baselines getBaselinePrivacy · 7aeea9b2, 51dce35c src/share-diff.ts heldBack, src/ui/share-ui.ts replyProtection, strings.ts shareDiff.sectionHeldBack, heldBackNote, changedFields, mergeWizard.heldBackLabel, heldBackItem · CHANGELOG.cs.md 3.38.0 · dirigent:prace/1210-app-ux-opravy C4, C5, C8, C9 -->
+
+<a id="A8.5.3"></a>
+### A8.5.3 Poprawki krewnego u istniejących osób
+
+Przy odpowiedzi na udostępnione drzewo ([A8.5.2](#A8.5.2)), do której jest zapisany stan udostępnienia, kreator
+rozstrzyga według tego, co krewny względem udostępnienia zmienił. To, co krewny zostawił tak, jak dostał, się nie
+liczy; zmiany właściciela od udostępnienia zostają.
+
+- **Krok 1:** nad zakresami **a)**–**d)** stoi **Zmiany z udostępnienia: nowe osoby i poprawki** (domyślnie):
+  „Przejmuje to, co nie pogorszy danych drzewa; różniące się wartości rozstrzyga krok 4.” Pod nim liczby: „Względem
+  udostępnienia z 3.12 plik wnosi: 2 nowe osoby · poprawki u istniejących osób 3 (data, miejsce) · do rozstrzygnięcia
+  1 · drzewo nie przejmie 2 (chronione osoby żyjące i domy).” Na telefonie **a)**–**d)** są pod **Więcej możliwości**.
+- **Inny zakres:** przy **a)** i **d)** krok 1 ostrzega „Plik zmienia 4 informacje u istniejących osób; opcja a) ich
+  nie przejmie.”, przy **b)** „… opcja b) przejmie tylko puste dane.”
+
+| Dana, którą krewny zmienił, a drzewo ma inaczej | Domyślnie |
+|---|---|
+| dana, dla której drzewo ma powód: oznaczona „udokumentowane”, „potwierdzone” albo „z badań”, fakt w stanie udokumentowane lub prawdopodobne, cytowane źródło przy urodzeniu lub zgonie | do rozstrzygnięcia w kroku 4, obowiązuje drzewo |
+| imię, nazwisko, nazwisko po ślubie, tytuły, płeć | przejmuje się tylko uściślenie; inna wartość do rozstrzygnięcia w kroku 4 |
+| data, miejsce i pozostałe dane | przejmuje się poprawka krewnego |
+| portret | dodaje się obok portretu drzewa |
+| pusta dana drzewa | uzupełnia się |
+
+- **Krok 4** ma domyślną regułę **Dokładniejsze, jeśli nie przeczy** i notatkę „W odpowiedzi na udostępnienie
+  domyślna jest reguła „Dokładniejsze, jeśli nie przeczy”: przejmuje się to, co nie pogorszy danych drzewa.
+  Informacja, do której drzewo ma źródło lub potwierdzenie i która się różni, czeka tutaj.” ([A8.9](#A8.9)).
+- **Krok 5** ma grupy **Poprawki u istniejących osób** (każda przejęta poprawka jednym wierszem „Data urodzenia:
+  1950 → 12.3.1950”; przy osobie żyjącej tylko nazwa danej) i **Rozstrzygnięte w kroku 4** (różnice rozstrzygnięte
+  węższą regułą, wyborem wartości albo powodem drzewa, z podsumowaniem „obowiązuje drzewo 1 · obowiązuje plik 2”)
+  ([A8.10](#A8.10)).
+- **Pakiet zmian:** **Przyjmij zmiany** zapisuje poprawki według tej samej reguły. Dana imienia i nazwiska, płci albo
+  urodzenia i zgonu (daty i miejsca), dla której drzewo ma powód, a pakiet ją zmienia, zostaje według drzewa. Podgląd
+  pokazuje ją w części „Do rozstrzygnięcia: 1”: „Drzewo ma inną informację ze źródłem. „Przyjmij zmiany” zostawi ją
+  tak, jak jest w drzewie; wybrać można w „Przejrzyj szczegółowo”.” w wierszach „Data urodzenia: drzewo 12.3.1950,
+  zmiana 1950”; po przyjęciu „1 informacja pozostawiona według drzewa”.
+- **Zmniejszone zdjęcie:** zmniejszona kopia zdjęcia drzewa ([A7.10.2](A7-book-pages-and-export.md#A7.10.2)) nie
+  jest zmianą.
+- **Granice:** bez zapisanego stanu udostępnienia (udostępnienie ze starszej wersji aplikacji, usunięty wpis
+  udostępnienia) zakresu **Zmiany z udostępnienia** nie ma i kreator zaczyna jak przy innym pliku. Chronione osoby
+  żyjące i chronione domy nie zostaną przejęte ([A8.5.2](#A8.5.2)).
+- **Obsługa:** kreator **Otrzymane zmiany**: krok 1 **Co z osobą, która już jest w drzewie**, krok 4, krok 5;
+  podgląd pakietu zmian.
+- **Obowiązuje od:** aplikacja 3.38.0
+
+<!-- zdroj 3.38.0: app:24a07080 src/merge/plan-rules.ts SHARE_ASKED, treeBacks (protectionOf, factStatusOf proven/probable, factSourceIds narození/úmrtí), resolveShareField (photo both, walk, isRefinement), changedSinceShare (zmenšená kopie není změna), shareDifferences · src/merge/plan.ts keepUnchangedSinceShare · src/merge/wizard-ui.ts freshChoices (scope s, pravidlo all precise při baseline) · src/merge/steps/step1-what.ts scopeHtml (dlaždice s, shareCounts, scopeLoses, scopeBFills, moreOptions) · index.html .merge-s1-scopes.has-share (Další možnosti jen na úzké obrazovce) · src/merge/steps/step5-plan.ts shareGroups (gFixes, gDecided, decidedSum, living jen název) · src/share-diff.ts keepBackedDetails · src/ui/share-ui.ts toDecide (sectionToDecide, toDecideNote, toDecideRow), appliedKept · strings.ts mergeWizard.scopeS, scopeSDesc, shareCounts, shareHeldWhat, scopeLoses, scopeBFills, shareRuleNote, gFixes, gDecided, decidedSum, moreOptions · dirigent:spec/179 K5.1, K5.2 · dirigent:prace/1210-app-179-poslat-rodine-2, 1210-app-179-opravy -->
+
 <a id="A8.6"></a>
 ## A8.6 Krok 1: Co z tym
 
@@ -267,7 +371,12 @@ w drzewie.
   Krok 1 mówi „Plik jest chroniony ({tryb}): brakuje w nim danych N osób żyjących.”, przy **Dodaj do drzewa** także
   „Osoby żyjące zostaną dodane jako chronione (bez danych).” Chroniona osoba połączona z osobą drzewa nie nadpisuje
   jej imion, nazwisk ani dat. Nowe drzewo nazywa się „{plik} (kopia chroniona)”.
+- **Od aplikacji 3.38.0:** odpowiedź na udostępnione drzewo, przy którego udostępnieniu osoby żyjące były chronione,
+  ma osoby żyjące drzewa chronione tak samo, także bez oznaczenia chronionego pliku ([A8.5.2](#A8.5.2)). Odpowiedź
+  z zapisanym stanem udostępnienia ma nad **a)**–**d)** zakres **Zmiany z udostępnienia: nowe osoby i poprawki**
+  (domyślnie) z liczbami względem udostępnienia ([A8.5.3](#A8.5.3)).
 
+<!-- zdroj 3.38.0: app:0001db69 src/share.ts replyProtectedIds, src/ui/share-ui.ts replyProtection → startMerge protectedIds · dirigent:prace/1210-app-ux-opravy C9 -->
 <!-- zdroj: app:debf50cc src/merge/steps/step1-what.ts (mode, scope, notTaken, swap, repeat), src/merge/ui.ts repeatLine (isRepeatOf podle otisku souboru, importedBefore), src/merge/plan.ts:715–717 (d: updateOnly, a: joinedDetails none, b: empty) · strings.ts mergeWizard.modeNew, modeNewDesc, modeAdd, modeAddDesc, modeCompare, modeCompareDesc, modeJson, modeJsonDesc, btnJson, whichTree, existingWhat, scopeA–scopeD, scopeADesc–scopeDDesc, notTaken, notTakenNote, saveList, swap, repeat, blockLive, blockLiveAction, blockLocked, blockReadOnly, blockNewer · app:166fbffd, 5c4bcc0c (1123-134 bod 10: blokuje jen strom s běžícím sledováním, kopie stromu výzkumu jde; nabídka Vypnout sledování a sloučit sem) src/live-follow-block.ts · CHANGELOG.cs.md 3.32.0 („tentýž soubor sloučený znovu přidá jen osoby, které se minule vynechaly“) · spec 134 K0.7 · app:7b967fd8 strings.ts mergeWizard.repeatTree (134 N1 doplněk) · bcb2a0fa strings.ts research.copyOf, structure.mergeNoResearch · app:02165311 strings.ts mergeWizard.repeat, repeatTree (datum dřívějšího sloučení v závorce) · app:fcddfcab (Jen porovnat: otisk všech stromů, záloh a souborů před a po; writePlan/applyPlan plán porovnání odmítnou) src/merge/write.ts · app:ad0ea45a strings.ts mergeWizard.prefilledFrom · 3.33.0: app:47500acc, 0ad8f5e9 src/merge/ui.ts:233 (initialMode new bez cíle), :726 protectedIds, src/merge/plan.ts:306, :496, src/merge/write.ts:106 newTreeName, src/merge/steps/step1-what.ts merge-s1-protected, merge-s1-protected-merge, strings.ts privacy.importProtected, importProtectedMerge, protectedCopyName -->
 
 <a id="A8.6.1"></a>
@@ -344,7 +453,10 @@ jest zawsze widoczne i można je cofnąć.
   w kroku 4”.
 - **Granice:** przy **Nowe drzewo** krok zostaje pominięty: wszystkie osoby są nowe.
 - **Obowiązuje od:** aplikacja 3.32.0
+- **Od aplikacji 3.38.0:** w odpowiedzi na udostępnione drzewo osoba, która powstała z osoby drzewa, łączy się z nią
+  jako pierwsza: w **Ci sami** z powodem „Ta sama osoba udostępnionego drzewa” ([A8.5.2](#A8.5.2)).
 
+<!-- zdroj 3.38.0: app:84c91a83 src/merge/matching.ts matchSharedTree (MERGED_BEFORE_SCORE 100) · strings.ts merge.matchReasons.shared_tree · dirigent:prace/1210-app-ux-opravy C5 -->
 <!-- zdroj: app:debf50cc src/merge/steps/step2-who.ts pairRows (AUTO_CONFIRM_SCORE → same, jinak maybe), decisions, recalc, rest · src/merge/executor.ts AUTO_CONFIRM_SCORE = 80 · src/merge/wizard-steps.ts stepInfo (step2 skip newTree, person-pending blokuje) · strings.ts mergeWizard.grpMaybe, grpSame, grpNew, rows, whyYes, whyNo, decSame, decNew, decOther, decSkip, decKeys, keysHint, recalc, restLabel, restAdd, restSkip, restAddWarn, sameNote · spec 134 §4 · app:1046e99b (1123-134 N1, N3) strings.ts merge.matchReasons.merged_before, exact_name, exact_name_gender_birthdate, name_gender_birthyear · app:878f29b7, f6dc2c4f strings.ts mergeWizard.restOneByOne (134 N2: stejní rodiče, dítě, partner) · 0af3e450, 642b2d05 (dotaz 10: řádek ovládání, candidatesIn, importCol, recordsMore, recordsLess, pairsHide, pairsShow, zbytek v patě) · app:e1c98f45 (K10.5: otevření na první nerozhodnuté dvojici Možná stejní, jinak skupina naposled; K rozhodnutí N a · N k rozhodnutí jako tlačítka, jen nenapojené → krok 3, při 0 a po zápisu nic) strings.ts mergeWizard.cntPending, subPending · app:fd66ae63 (K10.6: partner spojené osoby se společnými spojenými dětmi, pod AUTO_CONFIRM_SCORE, pohlaví, jedno křestní jméno, iniciála či zkrácený tvar jen při podobném příjmení nebo příjmení po sňatku; slabší dvojice ustoupí; manžel potvrzený v kroku 2 přivede manželku) strings.ts merge.matchReasons.partner_shared_children · app:d6333eab strings.ts mergeWizard.joinedInStep4 · dirigent:spec/134 K10.5, K10.6 -->
 
 <a id="A8.8"></a>
@@ -400,6 +512,10 @@ Krok 4 rozstrzyga dane, które połączone osoby mają inaczej. Bez wyboru czło
 - **Granice:** przy zakresie **a)** i **b)** krok zostaje pominięty; gdy są sprzeczności powiązań, pokazuje tylko je.
   Przy **Nowe drzewo** zostaje pominięty zawsze.
 - **Obowiązuje od:** aplikacja 3.32.0
+- **Od aplikacji 3.38.0:** przy odpowiedzi na udostępnione drzewo z zakresem **Zmiany z udostępnienia** domyślna jest
+  reguła **Dokładniejsze, jeśli nie przeczy**, a krok pokazuje tylko to, co krewny względem udostępnienia zmienił.
+  Dana, dla której drzewo ma powód (źródło, potwierdzenie, stan faktu), oraz inne imię, nazwisko lub płeć czekają
+  tutaj na rozstrzygnięcie; do tego czasu obowiązuje drzewo ([A8.5.3](#A8.5.3)).
 
 <!-- zdroj: app:debf50cc src/merge/steps/step4-rules.ts (relOnly, s4SkippedTitle, protected), src/merge/plan.ts:438 relationConflicts, :534 (scope a), :542 (scope b jen prázdné) · src/merge/wizard-steps.ts step4 (newTree, scope a/b skip) · strings.ts mergeWizard.ruleAll, ruleOrder, rMine, rImport, rBoth, rPrecise, rEach, rDefault, importSays, kinds, protectedLine, protKinds, protTitle, protText, protAfter, relConf, relKinds, relAlways, keepMine, fromImport, both, loopNever, step4Skipped, s4SkippedTitle, relOnly · spec 134 §7, K0.3 · app:d6333eab (K10.7, K10.8: děti jednoho páru se stejným rozporem jeden řádek, počet řádků; Stejná osoba u třetího rodiče či druhého partnera, spojení jako rozhodnutí kroku 2, Zpět; ne jiné pohlaví, osoba spojená s jiným, smyčka, „?“) strings.ts mergeWizard.relChildren, samePerson, samePersonTitle, joinedSame, undoSame · dirigent:spec/134 K10.7, K10.8 -->
 
@@ -443,7 +559,14 @@ zestawienie.
 - **Obsługa:** przycisk „Dodaj N osób, zmień M danych”, z uzupełnionymi danymi „…, uzupełnij F”, przy nowym drzewie
   „Utwórz drzewo z N osobami”.
 - **Obowiązuje od:** aplikacja 3.32.0
+- **Od aplikacji 3.38.0:** przy odpowiedzi na udostępnione drzewo, przy którego udostępnieniu osoby żyjące były
+  chronione, **Nie zostanie przejęte** wymienia także poprawki chronionych osób żyjących: wiersz osoby „chroniona
+  osoba żyjąca, zmienione w odpowiedzi: {dane}”, w podsumowaniu „chronione osoby żyjące N”. Wartości nie ma w pliku,
+  więc nic z nich się nie zapisuje ([A8.5.2](#A8.5.2)). Tak samo wymienia chronione domy: „chroniony dom, zmienione
+  w odpowiedzi: Położenie”, w podsumowaniu „chronione domy N”. Z zakresem **Zmiany z udostępnienia** wyliczenie ma
+  też grupy **Poprawki u istniejących osób** i **Rozstrzygnięte w kroku 4** ([A8.5.3](#A8.5.3)).
 
+<!-- zdroj 3.38.0: app:7aeea9b2, 51dce35c src/merge/steps/step5-plan.ts (held, heldBackItem, heldBackLabel) · src/ui/share-ui.ts replyProtection · strings.ts mergeWizard.heldBackLabel, heldBackItem · dirigent:prace/1210-app-ux-opravy C8 -->
 <!-- zdroj: app:debf50cc src/merge/steps/step5-plan.ts (skupiny, retentionAsk, targetChanged), src/merge/write.ts (backupBeforeMerge keepFor, storageFull, badTotals, one undo step strings.undo.mergeTrees) · src/data.ts:2047 backupBeforeMerge (bez ohledu na automatické zálohy, keepFor mimo rotaci) · src/snapshots.ts planRetention (keepFor se nesmaže) · strings.ts mergeWizard.gNew, gJoined, gFields, gLinks, gSources, gPlaces, gMedia, gSkipped, gNotTaken, skipWhy, whereTo, writeInto, writeNew, writeNewDesc, backupLine, savePlan, btnWrite, btnNewTree, backupFailed, retentionAsk, keepBoth, dropOldest, targetChanged, replanned, writingSafe, badTotals · dirigent:test/vysledek-1123-scenare-app.md N1 (doplněná prázdná pole se v kroku 5 nepočítají) · spec 134 §8, K0.2, K0.4, K0.5 · app:235afcd5 (134 N4, S-N2, S-N1: gFills, btnWrite …, doplnit F, jeden počet párů a údajů) · 834ceab8 (134 S-N3: gSourcesJoined, sourcesJoinedSum, prameny zdroje se mezi sebou nespojují) · a2567f81 strings.ts mergeWizard.otherPhoto · app:fcddfcab (K10.1) src/merge/write.ts (plán compare se nezapíše), src/merge/plan-export.ts exportPlan (počty slovy cntTotal), src/merge/ui.ts savePlan (.txt a .json), src/merge/wizard-ui.ts primary (compare: savePlan, finishCompare) · app:ad0ea45a step5-plan.ts merge-s5-remember -->
 
 <a id="A8.11"></a>

@@ -328,21 +328,21 @@ test("task wake --answer is the person's: an agent's without a window — exit 4
   assert.deepEqual([t.state, t.answers.at(-1).check], ["open", "no"]);
   // the archive's file shows nothing of it: strom's list has robots-sourced quotes marked as robots
   const list = readJsonFile(assetPath("archives.json")) as { archives: { host: string; quoteFrom?: string }[] };
-  for (const h of ["katalog.ahmp.cz", "digi.soalitomerice.cz", "vademecum.soalitomerice.cz", "digi.archives.cz", "digi2.archives.cz"]) assert.equal(list.archives.find((a) => a.host === h)?.quoteFrom, "robots", h);
+  for (const h of ["images.soalitomerice.cz", "digi.soalitomerice.cz", "vademecum.soalitomerice.cz", "digi.archives.cz", "digi2.archives.cz"]) assert.equal(list.archives.find((a) => a.host === h)?.quoteFrom, "robots", h);
   w.cleanup();
 });
 
-test("an archive strom's list knows by its robots.txt (Praga Publica, Litoměřice, Opava): the person reads robots.txt with its address, never its terms — the window, What waits, the settings, the bridge", async () => {
+test("an archive strom's list knows by its robots.txt (Litoměřice, Opava): the person reads robots.txt with its address, never its terms — the window, What waits, the settings, the bridge", async () => {
   const { termsText, levelWords } = await import("../../src/core/archiveasks.ts");
   const { windowText } = await import("../../src/commands/archives.ts");
   const { archiveLevel } = await import("../../src/core/terms.ts");
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "strom robots "));
   const env = { STROM_CONFIG_DIR: path.join(dir, "config"), HOME: dir };
-  const a = archiveLevel(env, { url: "https://katalog.ahmp.cz/pragapublica/", readOnly: true });
-  assert.deepEqual([a.level, a.quoteBy, a.terms, a.quote], ["restricted", "robots", "https://katalog.ahmp.cz/robots.txt", "User-agent: * / Disallow: /"]);
+  const a = archiveLevel(env, { url: "https://images.soalitomerice.cz/iipsrv", readOnly: true });
+  assert.deepEqual([a.level, a.quoteBy, a.terms, a.quote], ["restricted", "robots", "https://images.soalitomerice.cz/robots.txt", "User-agent: * / Disallow: /"]);
   // What waits and the bridge's `on` (termsText), the settings' line (levelWords)
-  assert.equal(termsText("cs", env, a), "Jeho robots.txt: „User-agent: * / Disallow: /“ (https://katalog.ahmp.cz/robots.txt) – žádný automatický přístup jinak než přes prohlížeč člověka.");
-  assert.equal(termsText("de", env, a), "Seine robots.txt: „User-agent: * / Disallow: /“ (https://katalog.ahmp.cz/robots.txt) – kein automatischer Zugriff außer über den Browser eines Menschen.");
+  assert.equal(termsText("cs", env, a), "Jeho robots.txt: „User-agent: * / Disallow: /“ (https://images.soalitomerice.cz/robots.txt) – žádný automatický přístup jinak než přes prohlížeč člověka.");
+  assert.equal(termsText("de", env, a), "Seine robots.txt: „User-agent: * / Disallow: /“ (https://images.soalitomerice.cz/robots.txt) – kein automatischer Zugriff außer über den Browser eines Menschen.");
   assert.doesNotMatch(termsText("en", env, a), /Terms/);
   assert.equal(levelWords("cs", "restricted", true), "robots.txt nedovoluje automatický přístup – snímky jen přes prohlížeč, se svolením");
   // a question kept before (no quoteBy of its own): strom's list says it is robots.txt
@@ -350,7 +350,7 @@ test("an archive strom's list knows by its robots.txt (Praga Publica, Litoměři
   // the window: robots.txt with its address, then the browser's question
   const ctx = { uiLang: () => "cs", env, settings: { shared: () => undefined } } as unknown as Parameters<typeof windowText>[0];
   const text = windowText(ctx, a, "browser");
-  assert.match(text, /^Archiv hlavního města Prahy \(Praga Publica\) v robots\.txt nedovoluje automatický přístup \(https:\/\/katalog\.ahmp\.cz\/robots\.txt\)\.\n\nStahovat přes prohlížeč/);
+  assert.match(text, /^Státní oblastní archiv v Litoměřicích \(image server\) v robots\.txt nedovoluje automatický přístup \(https:\/\/images\.soalitomerice\.cz\/robots\.txt\)\.\n\nStahovat přes prohlížeč/);
   assert.doesNotMatch(text, /podmínk/i);
   fs.rmSync(dir, { recursive: true, force: true });
 });

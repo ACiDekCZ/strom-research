@@ -3,11 +3,20 @@
 // who handed it over, what it asked) and goes back into the queue — no intake task of its own; the agent reads the file
 // as the task's next step. Only that the file came is written, never words as the person's: an answer in words is the
 // person's alone (strom task wake --answer). The caller holds the tree lock and commits.
+//
+// A file the research has already as an image — a scan of a book, an image of a source, the same SHA-256 — is no answer
+// to what the task waits for (1211 D14): the task waits on, and the person hears where the research has it and since
+// when (heldImage, heldSaid). Their file is never lost: the content is the image's (the bridge), or the file stays
+// material (the terminal's strom intake --answers). The same page of the same book under other bytes is not told: a
+// file for a task names no book nor page (images a book waits for go through takeForTask, which tells it by number).
 
 import { UsageError } from "./errors.ts";
-import type { Person, Task, TaskFile } from "./model.ts";
+import type { Media, Person, RecordSet, Source, Task, TaskFile } from "./model.ts";
 import { normId, requireRecord, update } from "./records.ts";
 import { truncate } from "../cli/format.ts";
+import { ui } from "../cli/ui.ts";
+import { pageOf } from "./calibration.ts";
+import { recordsBySha } from "./shaindex.ts";
 import type { Tree } from "./tree.ts";
 
 /** Why a task takes no file now: it does not wait, or it waits for what only the person's word answers. */
@@ -69,4 +78,52 @@ export function handFiles(tree: Tree, ref: string, inputs: string[], by: string)
 /** Who hands a file over: the Strom app (what the bridge writes for it), else the tree's actor (the user, an agent, a session). */
 export function fileBy(tree: Tree, env: { STROM_FOR_APP?: string | undefined }): string {
   return env.STROM_FOR_APP === "1" ? "app" : tree.actor;
+}
+
+/** Where the research has a content as an image already: a scan of a book (its number, page), an image of sources. */
+export interface HeldImage {
+  media: string;
+  recordset?: string;
+  /** The book's title. */
+  title?: string;
+  image?: number;
+  /** The page on it: its own, else measured or computed from the book's calibration ("≈12"). */
+  page?: string;
+  /** The sources it is an image of (with an excerpt on it, or as their image). */
+  sources?: string[];
+  /** When the research got it: the day it was fetched or registered (YYYY-MM-DD). */
+  since: string;
+}
+
+/** The image of this content the research has (a scan of a book first), or none. */
+export function heldImage(tree: Tree, sha: string): HeldImage | undefined {
+  const all = recordsBySha<Media>(tree, "media", sha).filter((m) => !m.retracted);
+  const m = all.find((x) => !!x.recordset) ?? all[0];
+  if (!m) return undefined;
+  const book = m.recordset ? tree.get<RecordSet>(m.recordset) : undefined;
+  const page = m.page ?? (book && m.image !== undefined ? pageOf(book, m.image) : undefined);
+  const sources = tree
+    .list<Source>("source")
+    .filter((s) => !s.retracted && (s.media?.includes(m.id) || s.clips?.some((c) => c.media === m.id)))
+    .map((s) => s.id)
+    .sort();
+  return {
+    media: m.id,
+    ...(m.recordset ? { recordset: m.recordset } : {}),
+    ...(book?.title ? { title: book.title } : {}),
+    ...(m.image !== undefined ? { image: m.image } : {}),
+    ...(page ? { page } : {}),
+    ...(sources.length ? { sources } : {}),
+    since: (m.accessed ?? m.created).slice(0, 10),
+  };
+}
+
+/** What the person hears of a file for a task the research has as an image: where, since when, and that it waits on. */
+export function heldSaid(lang: string, name: string, task: string, h: HeldImage): string {
+  const where = h.recordset
+    ? ui(lang, h.page ? "ui.task.held.page" : "ui.task.held.book", { book: h.recordset, title: h.title ?? h.recordset, image: h.image !== undefined ? String(h.image) : "?", page: h.page ?? "" })
+    : h.sources?.length
+      ? ui(lang, "ui.task.held.source", { media: h.media, sources: h.sources.join(", ") })
+      : ui(lang, "ui.task.held.image", { media: h.media });
+  return ui(lang, "ui.task.held", { name, where, since: h.since, task });
 }

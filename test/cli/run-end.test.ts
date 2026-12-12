@@ -78,8 +78,9 @@ test("each stop code of strom run has its why, the same for .end.json and the br
     limit: "limit",
     gate: "gate", "gate.cap": "gate", "gate.declined": "gate",
     time: "time",
+    model: "model",
     archive: "archive",
-    problems: "error", denied: "error", "denied.codex": "error", auth: "error", model: "error", failed: "error", "gate.error": "error",
+    problems: "error", denied: "error", "denied.codex": "error", auth: "error", failed: "error", "gate.error": "error",
   };
   for (const [stop, why] of Object.entries(whys)) {
     assert.equal(runEndOf(stop, false), why, stop);

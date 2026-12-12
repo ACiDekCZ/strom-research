@@ -68,6 +68,7 @@ import { applyContactResidences, contactResidencesDone, undoContactResidences, t
 import { applyHouseNumbers, houseNumbersDone, undoHouseNumbers, type HouseNumberFix, type HouseNumberLeft } from "../core/housenumberfix.ts";
 import { applyBookCounts, bookCountsDone, undoBookCounts, type BookCountFix } from "../core/bookcountfix.ts";
 import { againWaitsDone, applyAgainWaits, undoAgainWaits, type AgainWaitFix } from "../core/againwaitfix.ts";
+import { applyChildOccupations, childOccupationsDone, undoChildOccupations, type ChildOccupationFix, type ChildOccupationLeft } from "../core/childoccupationfix.ts";
 import { townAnswers } from "../core/streets.ts";
 import { eventKey } from "../cli/human.ts";
 import type { TreeConfig } from "../core/model.ts";
@@ -474,6 +475,24 @@ const REWRITERS: Record<string, Rewriter> = {
     askUndo: "Put the waits of the tasks the fix set right back as they were?",
     fixed: (key, n, records) => `Fix ${key}: ${n === 1 ? "1 task saving images once more waits for every image its text names" : `${n} tasks saving images once more wait for every image their text names`}, in ${counted(records, "record")}`,
     undone: (key, n, left) => `Fix ${key}: undone, ${counted(n, "wait")} of tasks put back as they were${left ? `, ${left} changed since left` : ""}`,
+  },
+  "child-occupations": {
+    // one fact: whose, which, the column's words, the age then, the record whose transcript keeps them
+    example: (t, item) => {
+      const r = item as ChildOccupationFix;
+      return t(r.sources.length ? "ui.fixes.child-occupations.example" : "ui.fixes.child-occupations.example.none", { owner: r.owner, event: r.event, value: short(r.value), age: r.age, sources: r.sources.join(", ") });
+    },
+    left: (t, item) => {
+      const r = item as ChildOccupationLeft;
+      return t("ui.fixes.child-occupations.kept", { owner: r.owner, event: r.event, value: short(r.value), age: r.age, why: t(`ui.fixes.child-occupations.kept.${r.why}` as UIKey) });
+    },
+    apply: (tree, items, config) => applyChildOccupations(tree, items as ChildOccupationFix[], VERSION, config),
+    done: (tree) => childOccupationsDone(tree).length,
+    undo: (tree, config) => undoChildOccupations(tree, config),
+    ask: "Withdraw the occupations of children that are only a form's column (at home, child, none, pupil) — the words stay in the record's transcript?",
+    askUndo: "Put the occupations of children the fix withdrew back as they were?",
+    fixed: (key, n, records) => `Fix ${key}: ${counted(n, "column")} of occupations of children withdrawn, in ${counted(records, "record")}`,
+    undone: (key, n, left) => `Fix ${key}: undone, ${counted(n, "occupation")} of children put back as they were${left ? `, ${left} changed since left` : ""}`,
   },
 };
 
@@ -1121,8 +1140,14 @@ register(
       "registered for the book; set right by rules (free, never in an archive — an agent's work): its wait holds them all,\n" +
       "those whose new copy did not come since counted missing (awaits.again); strom fixes undo again-waits puts the waits\n" +
       "back as they were.\n" +
+      "child-occupations — a form's column of occupations of a child written as a fact OCCU before strom 1.43.0 (\"at home\",\n" +
+      "\"child\", \"none\", \"pupil\" in any language of strom's list, of a person certainly under 15 at its date — its own, else\n" +
+      "its record's — the birth known; since then strom event add refuses it). Withdrawn on the person's word alone (free,\n" +
+      "never in an archive — an agent's work), the reason naming the record whose transcript keeps the words; the person's\n" +
+      "own value, one confirmed against the scan and an imported family tree's are left and listed with why (--json: left);\n" +
+      "an adult's (\"a woman in the household\") is never found. strom fixes undo child-occupations puts them back.\n" +
       SET_RIGHT_HELP,
-    examples: ["strom fixes", "strom fixes show blind-reduced", "strom fixes show new-model", "strom fixes show participant-names", "strom fixes show app-shapes", "strom fixes show street-places", "strom fixes show edit-decisions", "strom fixes show woken-waits", "strom fixes show readers", "strom fixes show proven-originals", "strom fixes show origins", "strom fixes show verify-originals", "strom fixes show name-status", "strom fixes show contact-residences", "strom fixes show house-numbers", "strom fixes show book-counts", "strom fixes show again-waits", "strom fixes --json"],
+    examples: ["strom fixes", "strom fixes show blind-reduced", "strom fixes show new-model", "strom fixes show participant-names", "strom fixes show app-shapes", "strom fixes show street-places", "strom fixes show edit-decisions", "strom fixes show woken-waits", "strom fixes show readers", "strom fixes show proven-originals", "strom fixes show origins", "strom fixes show verify-originals", "strom fixes show name-status", "strom fixes show contact-residences", "strom fixes show house-numbers", "strom fixes show book-counts", "strom fixes show again-waits", "strom fixes show child-occupations", "strom fixes --json"],
     run: (ctx: Context) => {
       const tree = ctx.tree();
       const t: T = (key, values = {}) => ui(tree.lang, key, values);
@@ -1183,7 +1208,7 @@ register(
       "again, nor is a reading whose place was estimated once one of its places was read again.\n" +
       "participant-names, app-shapes, street-places, contact-residences, house-numbers and book-counts read nothing: set right as shown (strom fixes show <check>), all or none, in one\n" +
       "operation and one commit, free, also in an archive; strom fixes undo <check> puts it back. So do edit-decisions,\n" +
-      "woken-waits, again-waits and readers, never in an archive (an agent's work); readers, proven-originals, origins, verify-originals and name-status are set right by themselves once,\n" +
+      "woken-waits, again-waits, child-occupations and readers, never in an archive (an agent's work); readers, proven-originals, origins, verify-originals and name-status are set right by themselves once,\n" +
       "run again only after strom fixes undo or reopen.\n" +
       SET_RIGHT_HELP,
     args: [{ name: "check", description: "the check (default: each that waits)" }],
@@ -1287,7 +1312,7 @@ register(
   },
   {
     path: ["fixes", "undo"],
-    summary: "Put back what a check that rewrites set right (participant-names, app-shapes, street-places, edit-decisions, woken-waits, readers, proven-originals, origins, verify-originals, name-status, contact-residences, house-numbers, book-counts, again-waits): as it was before the fix (the person's own)",
+    summary: "Put back what a check that rewrites set right (participant-names, app-shapes, street-places, edit-decisions, woken-waits, readers, proven-originals, origins, verify-originals, name-status, contact-residences, house-numbers, book-counts, again-waits, child-occupations): as it was before the fix (the person's own)",
     group: "history",
     tree: true,
     person: "Putting a fix back is the person's own decision, at their own terminal: never done by an agent",
@@ -1299,12 +1324,13 @@ register(
       "(proven-originals); each mark of where a value came from taken off (origins); each task of verification nobody started\n" +
       "dropped (verify-originals); each name's status taken off (name-status); each residence of a contact back and the\n" +
       "e-mails the fix added taken off the contact (contact-residences); each fact's house as it was (house-numbers); each\n" +
-      "book's count of images taken off (book-counts); each task's wait of images as it was (again-waits) —\n" +
+      "book's count of images taken off (book-counts); each task's wait of images as it was (again-waits); each\n" +
+      "occupation of a child withdrawn back with its status (child-occupations) —\n" +
       "where it is still as the fix left it; one\n" +
       "changed since is left as it is and counted. One step of the history (one operation, one commit); the fix is then left as it is\n" +
-      "(strom fixes reopen asks again). Also in an archive (edit-decisions, woken-waits, readers, origins, verify-originals, name-status and again-waits not).",
+      "(strom fixes reopen asks again). Also in an archive (edit-decisions, woken-waits, readers, origins, verify-originals, name-status, again-waits and child-occupations not).",
     args: [{ name: "check", description: "the check, e.g. participant-names", required: true }],
-    examples: ["strom fixes undo participant-names", "strom fixes undo app-shapes", "strom fixes undo street-places", "strom fixes undo edit-decisions", "strom fixes undo readers", "strom fixes undo proven-originals", "strom fixes undo origins", "strom fixes undo verify-originals", "strom fixes undo name-status", "strom fixes undo contact-residences", "strom fixes undo house-numbers", "strom fixes undo book-counts", "strom fixes undo again-waits"],
+    examples: ["strom fixes undo participant-names", "strom fixes undo app-shapes", "strom fixes undo street-places", "strom fixes undo edit-decisions", "strom fixes undo readers", "strom fixes undo proven-originals", "strom fixes undo origins", "strom fixes undo verify-originals", "strom fixes undo name-status", "strom fixes undo contact-residences", "strom fixes undo house-numbers", "strom fixes undo book-counts", "strom fixes undo again-waits", "strom fixes undo child-occupations"],
     run: (ctx: Context, { args }) => {
       const tree = ctx.tree();
       const t: T = (key, values = {}) => ui(tree.lang, key, values);

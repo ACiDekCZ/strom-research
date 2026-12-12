@@ -28,6 +28,12 @@ before it is changed, retracted or merged away. strom refuses such a write
   naming both (`strom conflict add`). An empty date or place may be filled.
 - **Another parent or spouse**: a hypothesis, never a change of the family.
 - Citations, notes, children and partners are only added.
+- **A fact or a record that looks wrong** (a misreading, a column of a form
+  taken for a fact): taken back only on the person's yes to exactly it —
+  `strom task wait T… --take-back E… --on "<what looks wrong and why>"`. Their
+  answer comes back to this task: a yes lets its next session retract it
+  (`strom event retract E… --reason "…"`), nothing else; any other answer — it
+  stays, said in the close, never asked again.
 - **What this task added** stays its own to change: a person it made, a fact
   it added or filled, a child it added to a family of the research — its
   relation too, to one parent only (a stepchild: `strom family child F… P…`,

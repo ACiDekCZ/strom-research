@@ -20,6 +20,9 @@ interface TermsFile {
   describing: Record<string, string[]>;
   house: string[];
   place: string[];
+  particles: string[];
+  particlesAfter: string[];
+  particlesOrPlace: string[];
 }
 
 interface Terms {
@@ -30,6 +33,12 @@ interface Terms {
   any: Set<string>;
   house: Set<string>;
   place: Set<string>;
+  /** "von", "van", "di": a name's own small words before its capitalized one — always part of the name. */
+  particles: Set<string>;
+  /** "der", "la": small words that may follow one ("van der", "de la"). */
+  particlesAfter: Set<string>;
+  /** "z", "de", "zu": a place's word that may as well begin a name of nobility ("z Lhoty" × "z Lobkovic"). */
+  particlesOrPlace: Set<string>;
 }
 
 let terms: Terms | undefined;
@@ -52,6 +61,9 @@ export function participantTerms(): Terms {
     any: fold(langs.filter(([l]) => capital.has(l)).flatMap(([, ws]) => ws)),
     house: fold(f.house),
     place: fold(f.place),
+    particles: fold(f.particles),
+    particlesAfter: fold(f.particlesAfter),
+    particlesOrPlace: fold(f.particlesOrPlace),
   };
   return terms;
 }
@@ -100,6 +112,32 @@ function isDescribing(token: string): boolean {
 function isPlaceWord(token: string): boolean {
   const t = bare(token);
   return SMALL.test(t) && participantTerms().place.has(foldText(t));
+}
+
+/**
+ * Small words of a name before its capitalized word, from `at` ("Jan von Lhota", "Jan van der Lhota", "Jan de Lhota"):
+ * how many, and whether they are surely the name's own (particles: "von", "van", "di") or may as well be a place ("z",
+ * "de", "zu": "z Lhoty" a village, "z Lobkovic" a house). None: no such words there.
+ */
+function particlesAt(tokens: string[], at: number, nameToken: (t: string) => boolean): { count: number; sure: boolean } | undefined {
+  const { particles, particlesAfter, particlesOrPlace } = participantTerms();
+  let i = at;
+  let sure = true;
+  while (i < tokens.length) {
+    const t = bare(tokens[i]!);
+    if (!SMALL.test(t) || t !== tokens[i]) break;
+    const f = foldText(t);
+    if (!(particles.has(f) || particlesOrPlace.has(f) || (i > at && particlesAfter.has(f)))) break;
+    if (particlesOrPlace.has(f)) sure = false;
+    i++;
+  }
+  if (i === at || i >= tokens.length) return undefined;
+  const next = tokens[i]!.replace(/[,;]+$/u, "");
+  if (!nameToken(next) || isTitle(next)) return undefined;
+  // "z Lhoty 12", "z Lhoty č. 12": a house number after it — the place
+  const after = tokens[i + 1];
+  if (!sure && next === tokens[i] && after !== undefined && (DIGIT.test(after) || isHouse(after))) return undefined;
+  return { count: i - at, sure };
 }
 
 /** A role word written small at the start ("kmotr Jan …"): the role the participant has anyway. */
@@ -235,6 +273,15 @@ export function splitName(raw: string): { name: string; note?: string } | undefi
   let words = 0;
   let comma = false;
   while (i < tokens.length) {
+    // a name of nobility or origin ("Jan von Lhota", "Anna de Lhota"): its small words part of the name — unless they
+    // may as well say a place ("z Lhoty"): then it cannot be told for sure, the name never set apart (left whole)
+    const particle = words > 0 ? particlesAt(tokens, i, nameToken) : undefined;
+    if (particle) {
+      if (!particle.sure) return undefined;
+      run.push(...tokens.slice(i, i + particle.count));
+      i += particle.count;
+      continue;
+    }
     const t = tokens[i]!;
     const plain = t.replace(/[,;]+$/u, "");
     const title = isTitle(plain) && !isDescribing(plain) && words > 0;

@@ -304,9 +304,10 @@ wyszukiwanie, scalanie osób i rody traktują wtedy formy jako jedno nazwisko, t
 - **Granice:**
   - Grupa, która nakłada się na inną, łączy się z nią w jedną.
   - Usuniętą formę drzewo pamięta jako odrzuconą parę.
-  - Forma jednej osoby (przydomek, nazwisko od gospodarstwa) należy do **Inne formy imienia i nazwiska** przy osobie,
-    nie do grup drzewa. Wyszukiwanie ([A4.8](#A4.8)) i scalanie osób porównują także te formy; po scaleniu zostają
-    formy obu osób, a dochodzi do nich zapis, który przegrał w sporze o nazwisko.
+  - Forma jednej osoby (przydomek, nazwa od gospodarstwa) należy do **Inne formy imienia i nazwiska** przy osobie
+    ([A4.7.1](#A4.7.1); do aplikacji 3.38.0 jedno pole tekstowe o tej nazwie), nie do grup drzewa. Wyszukiwanie
+    ([A4.8](#A4.8)) i scalanie osób porównują także te formy; po scaleniu zostają formy obu osób, a dochodzi do nich
+    zapis, który przegrał w sporze o nazwisko.
   - **Zaproponuj z badania** pokazuje propozycje badania na dwóch poziomach: **Udokumentowane** i **Według reguł**,
     każda z powodem i dowodami. Nic się nie połączy bez potwierdzenia (**Przyjmij** / **Odrzuć**, **Cofnij**).
   - Propozycji się nie pokazuje, gdy są odrzucone, już leżą w jednej grupie albo połączyłyby dwie grupy. Pokazuje się
@@ -320,6 +321,41 @@ wyszukiwanie, scalanie osób i rody traktują wtedy formy jako jedno nazwisko, t
 - **Obowiązuje od:** aplikacja 1.15.0 (propozycje z badania 3.17.0)
 
 <!-- zdroj: app:src/surnames.ts:291 addSurnameGroup · :329 removeSurnameForm · src/surname-suggest.ts:197 isRejected · :208 suggestionGroup · src/ui/surname-suggest-ui.ts:41 PAGE · src/ui/surnames-ui.ts · src/ui/tree-actions.ts:217 · strings.ts surnames.*, surnameSuggest.* · src/merge/matching.ts:197 writtenSurnames · src/merge/executor.ts:781 addLosingNameVariant, :951 nameVariants -->
+
+<a id="A4.7.1"></a>
+### A4.7.1 Inne formy imienia i nazwiska i ich rodzaj
+
+Osoba może mieć obok swojego imienia i nazwiska inne formy: przezwisko, nazwę od gospodarstwa, łacińską formę
+z księgi metrykalnej albo inną pisownię. Każda forma ma swój rodzaj. Wyszukiwanie znajduje osobę według każdej z nich
+([A4.8](#A4.8)).
+
+- **Rodzaje:** **Przezwisko**, **Nazwa od gospodarstwa**, **Forma łacińska**, **Inna pisownia**. Formy zapisane przed
+  aplikacją 3.38.0 są **Inna pisownia**; drzewo nie jest z tego powodu przepisywane.
+- **W edytorze osoby:** odnośnik **+ inna forma imienia lub nazwiska** pod imieniem (obok **+ nazwisko po ślubie**) dodaje wiersz
+  z wstępnie wybranym rodzajem **Przezwisko** i kursorem w polu formy. Każda forma to wiersz części **Inne formy
+  imienia i nazwiska**: rodzaj, forma i × (**Usuń formę imienia**). Część jest widoczna tylko wtedy, gdy osoba jakąś
+  formę ma. Pusty wiersz się nie zapisuje, ta sama forma drugi raz (bez względu na wielkość liter i spacje) zapisuje
+  się raz. Przy zablokowanej osobie formy są widoczne, ale się nie zmieniają, a odnośnika brak.
+- **Granice:**
+  - Okno **Scalanie osób** ([A5.6.3](A5-tree-check.md#A5.6.3)), scalanie drzew i odpowiedź krewnego na udostępnione
+    drzewo ([A8.5.2](A8-merging-trees.md#A8.5.2)) przenoszą formy z ich rodzajem. Forma, którą zachowana osoba już
+    ma, zachowuje swój rodzaj; tylko **Inna pisownia** dostaje rodzaj od drugiej osoby.
+  - Forma imienia i nazwiska, która przy scaleniu dwóch osób nie zostanie przejęta, zapisuje się cała, jako inna
+    pisownia: ze sporu o nazwisko „Horák” × „Horak” u Jana Horáka powstaje forma „Jan Horak”. Eksport GEDCOM zapisze
+    wtedy „Horak” jako nazwisko ([S6.6](S6-tree-from-another-program.md#S6.6)).
+  - Udostępnienie krewnemu niesie formy i ich rodzaje; osoba żyjąca, którą udostępnienie chroni, nie ma form ani
+    rodzajów ([S11.4](S11-protecting-living-people.md#S11.4)).
+  - GEDCOM i badanie: [S6.1](S6-tree-from-another-program.md#S6.1), [S6.6](S6-tree-from-another-program.md#S6.6).
+  - Kolumna Tabeli pokazuje formy bez rodzaju ([A6.7.2](A6-views.md#A6.7.2)). Kolumna Tabeli, pole scalania osób,
+    temat pomocy i komunikat po scaleniu nazywają się **Inne formy imienia i nazwiska** jak w edytorze osoby.
+- **Dane:** rodzaj formy jest w danych drzewa od wersji danych 30. Starsza aplikacja otworzy takie drzewo tylko do
+  odczytu i powie dlaczego, żeby kolejnym zapisem nie odrzuciła rodzajów form.
+- **Obsługa:** aplikacja: **Edytuj…** (edytor osoby) › **+ inna forma imienia lub nazwiska**; wcześniej pole **Inne
+  formy imienia i nazwiska** w rozszerzonych polach, formy oddzielone przecinkiem.
+- **Obowiązuje od:** aplikacja 3.38.0
+
+<!-- zdroj 3.38.0: app:b199ef10, 7acdf0a5 src/name-forms.ts NAME_FORM_CHOICES, nameFormKey, setNameForms, addNameForms (tvar, který into má, nechá svůj druh, jen other převezme), src/ui/name-forms-ui.ts (setup: nový řádek nickname, refresh, setReadOnly), index.html name-forms-more, name-forms, src/ui/person-modal.ts (input-name-variants pryč, applyAdvancedFieldVisibility bez name-variants-group), src/person-merge-defaults.ts namesNotTaken (celé jméno), src/person-merge-fill.ts addNameForms, src/merge/executor.ts mergePersonData addNameForms, src/share-diff.ts MAP_FIELDS nameFormKinds, src/privacy.ts stripDetails, src/version.ts STROM_DATA_VERSION 30 (komentář v30), src/data.ts announceNewerData, src/ui/app-mode.ts syncNewerDataState (jen ke čtení, storageSafety.newerReadOnly), src/help/topics.ts nameVariants → A4.7, src/name-search.ts (hledání i v nameVariants) · table-columns.ts aka · strings.ts personModal.addNameForm, personModal.nameForms.*, table.col.aka · CHANGELOG.cs.md 3.38.0 · dirigent:prace/1211-app-178-p3, 1211-app-178-p3-opravy -->
+<!-- zdroj: app:91d3fe40 strings.ts table.col.aka, merge pole a zpráva, téma nápovědy a nápověda nastavení: Jiné tvary jména (dřív Další tvary jména) -->
 
 <a id="A4.8"></a>
 ## A4.8 Wyszukiwanie i sortowanie imion i nazwisk

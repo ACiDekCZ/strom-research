@@ -300,7 +300,9 @@ message.
   address → the office → the server → **Other**. Fixed groups: **Stories**, **Downloaders**, **The Strom app**,
   **The reading of scans**, **Conflicts to decide**, **Places to identify**, **Branches off the lines**.
 - **Controls:** app: **To do** / **Awaiting a reply**, the filter **Show by kind** (**Decisions**, **Images**,
-  **Archives and offices**, **Family**, **Web**, **Other**) · terminal: in **What waits** the section's letter,
+  **Letters** (up to app 3.38.0 **Archives and offices**), **Family**, **Web**, **Other**; from app 3.38.0 several
+  at once and with place and phase, [S4.4.16](S4-research-from-the-app.md#S4.4.16)) · terminal: in **What waits**
+  the section's letter,
   `?` switches to **Waiting for a reply**.
 - **Since:** research 1.14.0
 - **From research 1.35.0:** the research sends with an item also its book. The app 3.30.0 can group the items by book

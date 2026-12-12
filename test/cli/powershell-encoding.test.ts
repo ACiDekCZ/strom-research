@@ -26,7 +26,9 @@ test("on Windows the agent hears how to keep strom's output in PowerShell 5.1 wh
   }
   const codex = win.split("\n").find((l) => l.startsWith("   Codex on Windows lets strom out of its sandbox"));
   assert.ok(codex, "Codex's rule on Windows (K031)");
-  assert.equal(agentsMd(tree, "linux"), win.replace(`\n${line}`, "").replace(`\n${codex}`, ""), "nothing else differs");
+  const gitBash = win.split("\n").find((l) => l.startsWith("   On Windows run strom from Bash (Git Bash"));
+  assert.ok(gitBash, "strom from Git Bash, texts through a file (B079)");
+  assert.equal(agentsMd(tree, "linux"), win.replace(`\n${line}`, "").replace(`\n${codex}`, "").replace(`\n${gitBash}`, ""), "nothing else differs");
   const guide = guideText("en", "https://stromapp.info/", undefined, "win32");
   assert.match(guide, /\n- In Windows PowerShell 5\.1, set \[Console\]::OutputEncoding = \[System\.Text\.UTF8Encoding\]::new\(\) before keeping strom's output/);
   w.cleanup();

@@ -134,7 +134,16 @@ the computer it is not lit when the research holds all its edits.
   and the dialog **Where the data is** ("The research holds the tree, but portraits, couples’ photos and attachments
   added since then are only in the browser."). This holds only when all the trees the indicator counts are like
   that. When an edit also stays unsent for longer than 10 minutes, the indicator says **Only in browser** again.
+- **From app 3.38.0:**
+  - the notice “Changes to “{name}” are only in this browser, which may clear them. Save the tree to a file now and
+    then.” shows only once in one window of the app. It goes away with the next change or when closed; after that
+    only the indicator says it. A closed notice comes back only at an edit a day later. It does not show for a tree
+    under 10 people, with the browser's persistent storage, in view mode and with **Remind me to save to a file**
+    turned off;
+  - the short **Saved to file** after the indicator goes out shows only when a file holds the edits, not when the
+    browser has made the storage persistent.
 
+<!-- zdroj 3.38.0: app:4735179f src/ui/file-copy-ui.ts (FILE_COPY_NOTICE_KEY v sessionStorage, upozornění zmizí při další změně), src/file-copy.ts shouldShowNotice (persistent, viewMode, enabled, FILE_COPY_NOTICE_MIN_PERSONS 10, FILE_COPY_NOTICE_PAUSE_MS 24 h) · c0ee42a7 src/ui/file-copy-ui.ts flashSavedToFile (unsavedTreeCount 0) · strings.ts fileCopy.notice, savedShort, settingLabel · dirigent:prace/1210-app-ux-opravy C1, Z17 -->
 <!-- zdroj: app:e434e730, a678b253 src/browser-media.ts browserMediaFingerprint, browserMediaSafe, archiveHoldsAppMedia · src/ui/research-sync-ui.ts researchHoldsTree, RESEARCH_HOLD_MS=10 min, researchArchiveHoldsMedia · src/tree-manager.ts noteFileCopy (export bez fotek), learnMediaFingerprints · src/ui/file-copy-ui.ts unsavedOutsideResearch · strings.ts fileCopy.indicatorShort, indicatorTitle · dirigent:spec/108-kde-se-co-uklada K1b.1, K2.6 · 3.31.0: app 110f4109 src/ui/research-sync-ui.ts researchHoldsTree → photos, src/file-copy.ts unsavedKind (všechny stromy photos), strings.ts fileCopy.photosShort, photosTitle, photosMoreHint, noticePhotos, copyPhotosSince, copyPhotosNever · SPEC.md 1120-app-108-diry -->
 
 <a id="S8.5"></a>

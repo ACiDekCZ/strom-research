@@ -188,7 +188,21 @@ währenddessen schreibgeschützt, damit sich eine Änderung in der App nicht mit
     geschah (neuer Stand des Stammbaums, wer arbeitet, das Tagebuch);
   - ein kürzeres Verbergen ändert nichts. Gilt nur für die Brücke auf diesem Computer; die Verbindung über ein Gerät
     ([S5](S5-phone.md)) bleibt unverändert.
+- **Ab App 3.38.0 (Forschung 1.43.0):** das Laden einer Version aus der Forschung wartet, solange die Forschung den
+  Stammbaum für die App zusammenstellt (eine große Forschung kann dafür länger als 2 Minuten brauchen):
+  - das Limit von 120 s zählt nur die Stille: die App fragt alle 5 s nach dem Stand des Zusammenstellens, und jeder
+    empfangene Teil der Datei zählt als Antwort. Nach 120 s Stille fragt die App von selbst noch einmal; dann sagt sie
+    „Die Forschung hat sich 120 s lang nicht gemeldet, auch beim zweiten Versuch nicht.“ mit **Erneut versuchen**;
+  - inzwischen sagen die Meldung und der Zustand der Schaltfläche „Die Forschung stellt den Stammbaum noch zusammen“;
+  - gilt für das Laden von Hand, das Laden nach dem Senden, das Live-Verfolgen, einen Link, der das Verfolgen öffnet
+    (Stille der Forschung mit **Erneut versuchen**, nicht die Frage des Browsers nach dem lokalen Netzwerk), **Live
+    verfolgen** in der Meldung „Wieder verbunden“, das eigene Fenster der Übersicht und **Erneut versuchen** bei den
+    Fotos der Forschung. Früher endete jedes davon nach festen 120 s, auch wenn die Forschung arbeitete;
+  - den Stand des Zusammenstellens gibt die Forschung nur der App auf diesem Computer; ein Gerät ([S5](S5-phone.md))
+    wartet wie bisher. Die Forschung 1.43.0 bereitet auch den ersten Stand und den Stammbaum für die App nach dem
+    Start der Brücke schneller vor.
 
+<!-- zdroj: app:2428dc13, 8ddd9c39, 444a719c src/research-tree-file.ts (ged.building: GET ged.state každých 5 s, každá část souboru se počítá; ticho 120 s, druhý pokus, treeSilent), src/ui/research-ui.ts (načtení ručně, po odeslání, sledování, ?live=, Znovu připojeno, okno Přehledu, Zkusit znovu fotek) · strings.ts research.treeBuilding, treeSilent · research:717ae0b5, 18f707ee src/core/live.ts BRIDGE_FEATURES ged.building, GET ged.state (jen počítač), rychlejší první /status a strom pro aplikaci · K071 -->
 <!-- zdroj: app:src/ui/research-ui.ts startLiveFollow :2376 (opts.auto), researchReconnectOnly · strings.ts live.followLive, live.followingTree, live.followStarted, live.followMoved, live.liveEndedArchive, live.liveEndedNoAgent · CHANGELOG.cs.md 3.13.1 · spec 011 · app:669c08f0 src/research-tree-file.ts (ged.stale → tree.ged?stale=1, treeFileState preparing; ged.etag → If-None-Match jen u stromu přesně z toho souboru, 304 = strom zůstává), src/ui/research-ui.ts livePreparing, strings.ts research.newerPreparing · research:94d75934 src/core/liveged.ts (strom pro aplikaci jednou pro stav a variantu, na disku i po restartu mostu), src/core/live.ts (change až s hotovým stromem; ETag u tree.ged) · CHANGELOG.cs.md 1.30.0 · režim prohlížení: app:37371241 src/ui/research-ui.ts (isBrowse → live-panel pryč, syncLiveFollow dál), live-follow-ui.ts liveFollowButton, src/data.ts (ukládání zdroje přes isFrozen) -->
 <!-- zdroj: 3.35.0: app:967d1ba9 src/ui/research-ui.ts HIDDEN_PARK_MS 5 min, parkLive, liveHiddenBack (connectLiveEvents, hello a /log doplní), parksWhenHidden (jen most na tomto počítači) · app:2f3dc11b src/windows/satellite.ts SEEN_SAY_MS 30 s, window-bus.ts seen, window-registry.ts dropEntry, research-ui.ts liveSeenCheck, watchSatellitesSeen · e2e/live-hidden-park.spec.ts, live-hidden-park-windows.spec.ts · CHANGELOG.cs.md 3.35.0 „Přehled výzkumu“ · K063 -->
 

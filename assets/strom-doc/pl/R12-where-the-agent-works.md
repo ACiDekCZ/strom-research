@@ -48,6 +48,9 @@ hook agenta to odrzuci), a co jest tylko **zasadą metodyki**. Czego nie sprawdz
   **hooki Codexa (Codex w terminalu)**).
 - **Obowiązuje od:** badanie 1.29.0
 - **Od badania 1.30.0:** wiersz aplikacji ChatGPT: jej przeglądarki strom nie pilnuje ([R12.5.1](#R12.5.1)).
+- **Od badania 1.43.0:** w Windows agent uruchamia strom z Git Bash, gdzie jest, a tekst przekazuje plikiem
+  (`strom --args-file`). Hook stromu w Claude Code, Grok Build i w terminalu aplikacji Claude odrzuci strom przez
+  cmd.exe ze znakami, które cmd.exe czyta jako swoje ([R12.12](#R12.12)).
 
 <!-- zdroj: research:src/core/apps.ts DESKTOP_APPS (claude://code/new, codex://new; mac Claude.app, Codex.app, ChatGPT.app) · src/commands/start.ts:156-217 strom chat (where app|terminal, ui.chat.app.open) · src/core/config.ts:311 agent.where, :316 agent.addons · src/agents/files.ts codexRules · src/core/agentcli.ts · src/cli/main.ts:290 (def.person && isAgent) · src/core/which.ts detectAgent · src/commands/setup.ts:556-558 doctor codexhooks (ui.doc.codexhooks; ui.doc.codexhooks.terminal jen při chatgptApp) · assets/lang/pl.json ui.doc.where, ui.doc.cli, ui.doc.browser, ui.doc.desktop · test/vysledek-desktop-chrome.md (Trust workspace, odkaz jen předvyplní zprávu) -->
 
@@ -97,6 +100,8 @@ Aplikacja Claude ma też własny terminal. Polecenia w nim obowiązują tak samo
   przenosi.
 - **Obsługa:** nic: obowiązuje samo w badaniu.
 - **Obowiązuje od:** badanie 1.29.0
+- **Od badania 1.43.0:** w Windows hook terminalu aplikacji odrzuci też strom ze znakami, które cmd.exe czyta jako
+  swoje, i poda drogę przez plik ([R12.12](#R12.12)).
 
 <!-- zdroj: research:src/core/desktopterminal.ts desktopTerminalRefusal · src/core/bridgeguard.ts · src/agents/files.ts (CLAUDE.md: use Bash for strom commands … never its terminal) · test/vysledek-1106-vyzkum-062-desktop.md bod 4 · test/vysledek-062-u4-desktop.md krok 4, kroky 5–6 · CHANGELOG.pl.md 1.29.0 -->
 
@@ -214,6 +219,13 @@ i nie wywołuje żadnego hooka stroma ([R12.5.1](#R12.5.1)).
   i skany zapisuje człowiek. `strom doctor` powie to wierszem **przeglądarka Codexa (terminal)**. Brief agenta
   z rozszerzeniem Claude in Chrome wymienia przeglądarkę Codexu w terminalu z potwierdzonym hookiem i skillem jako
   drogę stroma.
+- **Od badania 1.43.0:** w Windows instrukcje w `AGENTS.md` prowadzą Codex do przekazania tekstu plikiem
+  (`strom --args-file`); hooka przed poleceniem Codex nie ma ([R12.12](#R12.12)).
+- **Od badania 1.43.0:** poniżej poziomu `full` (w sandboksie Codexu) strom uruchamia czytelników skanów poza
+  sandboksem przez przekaźnik, który otwierają `strom run` i `strom chat` w terminalu
+  ([R8.3](R8-reading-scans.md#R8.3)). Poza sandboksem działają tylko polecenia czytelników nad tym samym badaniem;
+  poziom Codexu się nie zmienia. W aplikacji ChatGPT przekaźnika nie ma: `strom read` wypisuje polecenie do terminala
+  człowieka.
 
 <!-- zdroj: research:8e0271ca src/core/codexhook.ts codexBrowserSkill (CODEX_BROWSER_PLUGINS chrome, browser; [plugins."…"] enabled v config.toml; plugins/cache/<marketplace>/<plugin>/<verze>/skills/*/SKILL.md; skill|no-skill|off; Codex 0.167.0 z aplikace ChatGPT: prázdné skills/), src/core/browserhelp.ts browserKept (trusted && skill), src/commands/setup.ts codexbrowser (jen trusted, ne chatgptApp; codex.browser.no-skill warn s strom doc R12.5, codex.browser.off ok; assets/lang/pl.json ui.doc.codexbrowser.*), src/brief/brief.ts browserRules · research:src/core/browserhelp.ts browserKept (KEPT_WHEN_CONFIRMED codex, codexHookState trusted, od v1.29.0 53dba68d; codexInChatgptApp od v1.30.0; STROM_ADDONS off od bfe05b33), browserState, agentBrowserAdvice (Codex: nástroj js, skript media save v kartě = práce přes strom, e3a84892) · src/agents/global.ts bod 8 (e3a84892) · src/agents/files.ts AGENTS.md bod 10 · src/commands/archives.ts net web --check (browserAdviceFor, browserKept) · src/commands/media.ts saveGate browserKept · src/commands/setup.ts doctor browserState · src/commands/session.ts STROM_ADDONS · research:src/agents/files.ts codexRules (allow strom; forbidden login, seal, connector add/remove, git; „read once the folder is trusted“), CODEX_HOOKS v AGENT_FILES · src/core/codexhook.ts (CODEX_BROWSER_TOOL mcp__node_repl__js, CODEX_HOOK_MATCHER, answerCodexEvent: codeUrls → answerChromeEvent navigate, >1 archiv deny, ask → deny, reachesBridge, loopback, page tool = poslední puštěný host, UNWATCHED + UNWATCHED_HINT jednou za sezení, computerUseOnly sky.* → nic; codexHookState trusted|modified|untrusted|disabled|off|folder|missing jen z config.toml) · src/commands/web.ts (unwatched v strom net web) · src/runners/codex.ts CODEX_CLEAN, codexBrowserOff · src/core/browserhelp.ts GUARDED_BROWSER_AGENTS = claude, codex (codex jen s potvrzeným hookem) · src/core/agentcli.ts cliMissing · src/core/apps.ts codex (Codex.app, ChatGPT.app) · assets/lang/cs.json ui.doc.codexhooks.*, ui.doc.codexhooks.missing (bez varování od commitu 9bd14e84), ui.doc.desktop.codex · CHANGELOG.cs.md 1.27.0, 1.29.0 · dirigent:prace/1106-vyzkum-062-codex/karta.md Výsledek · research:v1.30.0 src/core/codexhook.ts CODEX_HOOK_MATCHER ^mcp__[a-z0-9_]+_repl__js$, createBrowserTab; src/core/browserhelp.ts KEPT_WHEN_CONFIRMED, codexInChatgptApp -->
 
@@ -292,6 +304,8 @@ rozmowy (nie zna odnośnika, który by ją otworzył): `strom chat` z Antigravit
   którego wolno tylko przeglądarce człowieka ([R9.4.2](R9-archives.md#R9.4.2)).
 - **Obsługa:** terminal: `strom agents use antigravity`, `strom chat`, `strom setup`.
 - **Obowiązuje od:** badanie 1.0.0; kontynuacja po odrzuconym poleceniu od 1.14.0
+- **Od badania 1.43.0:** w Windows instrukcje w `AGENTS.md` prowadzą Antigravity do przekazania tekstu plikiem
+  (`strom --args-file`); reguła `command(strom)` się nie zmienia ([R12.12](#R12.12)).
 
 <!-- zdroj: research:src/core/apps.ts (Antigravity: no known link, strom talks to it in the terminal) · src/core/apps.ts whereToTalk · src/agents/global.ts allowRules command(strom) · src/commands/setup.ts installGlobal · src/agents/launch.ts antigravity (--mode accept-edits, --dangerously-skip-permissions) · src/runners/antigravity.ts (headless: what would ask is refused; AGY_GO_ON = 2; ANTIGRAVITY_WEB) · src/core/metrics.ts webOpt (from: stream) · src/core/bridgeguard.ts (agent without hooks: Codex, OpenCode, Antigravity) · src/core/browserhelp.ts GUARDED_BROWSER_AGENTS · src/agents/files.ts AGENTS.md body 10, syncAgentFiles (žádný soubor Antigravity) · git tagy v1.0.0, v1.14.0 -->
 
@@ -323,6 +337,8 @@ z Grokiem jest zawsze w terminalu.
 - **Obsługa:** terminal: `strom agents use grok`, `strom chat`, `strom config set agent.addons on|off`.
 - **Obowiązuje od:** badanie 1.4.0; hooki sieci i samodzielny bieg bez osobistych dodatków od 1.14.0; hook przed
   poleceniem od 1.27.0
+- **Od badania 1.43.0:** w Windows hook przed poleceniem odrzuci strom przez cmd.exe ze znakami, które cmd.exe
+  czyta jako swoje, i poda drogę przez plik ([R12.12](#R12.12)).
 
 <!-- zdroj: research:src/agents/files.ts treeRules(grok), grokConfig, GROK_RULES, grokHooks, GROK_HOOKS · src/core/web.ts grokWebHooks (web_fetch|web_search) · src/core/bridgeguard.ts grokShellHook (run_terminal_command|bash|shell) · src/runners/grok.ts grokTrust (--trust), GROK_CLEAN, dontAsk, --always-approve · src/agents/launch.ts grok · src/core/browserhelp.ts GUARDED_BROWSER_AGENTS · git tagy v1.4.0, v1.14.0, v1.27.0 -->
 
@@ -353,6 +369,8 @@ i przygotowaną wiadomością. Model aplikacja bierze z `opencode.json` badania.
   ([R9.4.2](R9-archives.md#R9.4.2)).
 - **Obsługa:** terminal: `strom agents use opencode`, `strom chat`, `strom chat --where app|terminal`.
 - **Obowiązuje od:** badanie 1.0.0; agent `strom-run` od 1.4.0
+- **Od badania 1.43.0:** w Windows instrukcje w `AGENTS.md` prowadzą OpenCode do przekazania tekstu plikiem
+  (`strom --args-file`); hooka przed poleceniem OpenCode nie ma ([R12.12](#R12.12)).
 
 <!-- zdroj: research:src/agents/files.ts opencodeConfig (bash strom * allow, login/seal/connector add|remove deny, git deny; read data/.git deny; edit notes allow; webfetch/websearch allow), OPENCODE_RUN_AGENT, refused (ask → deny) · src/core/apps.ts opencode (OpenCode.app, opencode://new?cwd=…&q=…) · src/commands/start.ts strom chat (model z opencode.json) · src/agents/launch.ts opencode (--auto) · src/core/agentcli.ts agentCliMissing · src/runners/opencode.ts OPENCODE_WEB · src/runners/runner.ts clean (jen Claude Code, Codex; Grok GROK_CLEAN) · git tagy v1.0.0, v1.4.0 -->
 
@@ -407,5 +425,69 @@ obowiązuje ustawienie agenta. Zalecana jest **medium**.
 - **Obsługa:** terminal: `strom setup` (krok z modelem i głębokością rozumowania), `strom config set model.effort
   medium --agent claude`, `--for-tree`; `strom config unset model.effort` przywraca ustawienie agenta.
 - **Obowiązuje od:** badanie 1.14.0; **medium** zalecana od badania 1.42.0 (wcześniej **high**)
+- **Od badania 1.43.0:**
+  - `strom run --effort <głębokość>` dotyczy tylko tego przebiegu i nigdzie się nie zapisuje (wyższą niż ustawiona
+    tylko człowiek); `strom run --agent codex --model … --effort …` wybiera agenta, model i głębokość jednego
+    przebiegu;
+  - `strom agents use <agent> --model … --effort …` wybiera domyślnego agenta razem z modelem (`model.lead`)
+    i głębokością (`model.effort`) w tym samym miejscu: dla wszystkich drzew na tym komputerze, z `--for-tree` tylko
+    dla tego drzewa. `--clear-tree` odbiera drzewu własnego agenta razem z jego modelem i głębokością. Pusta wartość
+    (`""`) = ustawienie agenta; pominięta zostaje bez zmian. Przebiegi, które już pracują, kontynuują ze swoim agentem;
+  - to samo ustawia aplikacja Strom w **Badanie dla tego drzewa** ([S4.4.17](S4-research-from-the-app.md#S4.4.17)),
+    tylko na komputerze z badaniem; jeden przebieg inaczej w oknie uruchomienia
+    ([S4.2.3](S4-research-from-the-app.md#S4.2.3), [R7.1.2](R7-when-the-agent-works.md#R7.1.2)).
 
 <!-- zdroj: research:ab2c7b2c src/agents/effort.ts (EFFORTS: codex, claude, antigravity, grok; RECOMMENDED_EFFORT medium, dřív high; offeredEfforts medium, high, xhigh, low; raisesEffort; effortArgs -c model_reasoning_effort / --effort / --reasoning-effort; OpenCode varianta s modelem), src/cli/model-choice.ts chooseEffort (předvolba současná hodnota, jinak první), src/commands/setup.ts effortDecision (zvýšení jen člověk, ui.consent.effort), src/commands/session.ts runEffort (zvýšení pro běh jen člověk), src/core/config.ts model.effort (tree: true), src/core/readchoice.ts readerDefault · assets/lang/cs.json ui.effort.medium, high, xhigh, low, own, ask, ui.consent.effort · CHANGELOG.cs.md 1.42.0 „Doporučená hloubka uvažování medium“, 1.14.0 (model.effort) · release 1.14.0 = b1637165 -->
+<!-- zdroj: research:198013dc src/commands/session.ts agents use (--model, --effort, --for-tree, --clear-tree; zvýšení jen člověk; běžící běhy pokračují), src/commands/session.ts run --effort (nikdy neuloženo), src/core/live.ts POST <token>/settings/agent, src/core/runchoice.ts · strom help agents use, strom help run -->
+
+<a id="R12.12"></a>
+## R12.12 strom z wiersza poleceń agenta w Windows
+
+W Windows badanie ma dwa polecenia: `strom` dla Git Bash i `strom.cmd` dla PowerShell i cmd. `strom.cmd` działa przez
+cmd.exe, które znaki `% ! ^ & | < >` w wierszu poleceń czyta jako swoje (zmienna, koniec polecenia, przekierowanie).
+Tekst, który agent przekazuje jako argument (notatka, powód, cytat ze strony), mógłby więc uruchomić inny program,
+z pominięciem reguły, która agentowi pozwala tylko na `strom`. Dlatego agent w Windows wywołuje strom z Git Bash,
+a tekst przekazuje plikiem.
+
+- **Pilnuje kod:**
+  - reguły Claude Code w badaniu i reguły użytkownika (`strom agents install`): gdzie Claude Code ma Git Bash, tylko
+    `Bash(strom:*)`, żadnej reguły dla PowerShell ani dla `strom.cmd`; starsze reguły stromu dla PowerShell zostaną
+    zastąpione. strom szuka Git Bash w kolejności Claude Code: `CLAUDE_CODE_GIT_BASH_PATH`, Git w Program Files, git
+    na ścieżce (PATH). Bez Git Bash zostaje `PowerShell(strom:*)`: PowerShell jest tam jedynym wierszem poleceń Claude
+    Code i chroni go hook;
+  - badanie, któremu wersja 1.42.0 zapisała w `.claude/settings.json` regułę `PowerShell(strom:*)`, poprawi pierwsze
+    uruchomienie nowej wersji na komputerze, gdzie Claude Code ma Git Bash (commit „Agent hooks:
+    .claude/settings.json”). Plik, w którym człowiek regułę dodał lub usunął, albo który ma niezacommitowaną zmianę,
+    zostaje;
+  - hook stromu przed poleceniem (Claude Code, Grok Build, terminal aplikacji Claude) odrzuci polecenie, które
+    uruchamia strom przez cmd.exe (w PowerShell lub cmd; `strom.cmd` lub `cmd /c` z nazwy, także z Git Bash), gdy
+    część ze stromem zawiera:
+    - znak, który cmd.exe czyta jako swój (`% ! ^ & | < >`);
+    - wartość, którą wiersz poleceń wstawi dopiero przy uruchomieniu (`$x`, `$(…)`, `(…)`, `@x`, odwrotny apostrof;
+      w pojedynczych cudzysłowach PowerShell `$` i `@` obowiązują dosłownie);
+    - w PowerShell lub cmd `#` (komentarz) albo znak sterujący (samotny CR, tabulator) gdziekolwiek obok słowa strom.
+
+    Polecenie jest czytane na wszystkie sposoby, jak mógłby je czytać PowerShell, cmd i Git Bash; zostanie odrzucone,
+    gdy znajdzie je tak którykolwiek z nich. Odmowa poda agentowi drogę przez plik;
+  - przejdzie: `strom` z Git Bash, inna część polecenia (`strom person list | Select-Object -First 5`)
+    i przekierowanie na końcu polecenia (`strom person list 2>&1`, `> notes\out.txt`);
+  - `strom --args-file <plik>` (opcja globalna każdego polecenia, `-` = standardowe wejście) weźmie wiersz poleceń
+    z pliku, bez wiersza poleceń systemu pomiędzy. Plik w UTF-8 (BOM zostanie pominięty) lub w UTF-16 z BOM
+    (`Out-File` PowerShell 5.1); inne kodowanie odrzuci („not UTF-8 text”), zanim przekręciłby litery. Początkowe
+    słowo `strom` zostanie pominięte. Kilka poleceń zapisujących naraz: `strom batch --file`.
+- **Granice:**
+  - Codex, OpenCode i Antigravity nie mają hooka przed poleceniem, a ich wierszem poleceń w Windows jest PowerShell:
+    prowadzi je tylko instrukcja w `AGENTS.md`. Reguły Codexu (`strom` i `strom.cmd`) zostają, inaczej Codex
+    w Windows w ogóle nie uruchomiłby stromu;
+  - hook odrzuci też nieszkodliwe polecenie z takim znakiem (`strom session note "fol. #12"`); agent wyśle je plikiem;
+  - macOS i Linux bez zmian.
+- **Tylko metodyka:** instrukcje w `AGENTS.md` i `strom guide` w Windows: strom z Git Bash, gdzie jest; z PowerShell
+  lub cmd zapisać wiersz poleceń (bez słowa strom) własnym narzędziem agenta do pliku w `notes/` i uruchomić
+  `strom --args-file notes/<plik>.txt`.
+- **Dlaczego:** cmd.exe czyta wiersz poleceń, zanim `strom.cmd` zacznie; wewnątrz `.cmd` nie da się tego naprawić.
+  Pliku zapisanego narzędziem agenta żaden wiersz poleceń nie czyta, więc tekst dotrze do stromu taki, jaki jest.
+- **Obsługa:** terminal: `strom --args-file <plik|->`, `strom batch --file`, `strom agents install claude`. Claude
+  Code: zmienna `CLAUDE_CODE_GIT_BASH_PATH`.
+- **Obowiązuje od:** badanie 1.43.0
+
+<!-- zdroj: research:172ebf7a src/cli/argsfile.ts (UTF-8 bez BOM, UTF-16 s BOM, jinak „not UTF-8 text“; OWN_NAME vynechá úvodní strom; --args-file ne uvnitř), src/cli/main.ts, registry.ts (globální volba) · src/core/winshell.ts gitBash (CLAUDE_CODE_GIT_BASH_PATH, Program Files\Git\bin\bash.exe, git na PATH), CMD_READS, stromThroughCmd, shellRunsCmd (vše kromě Bash), cmdRefusal, windowsShellRule · src/core/bridgeguard.ts answerShellEvent (win32, ev.terminal || shellRunsCmd) · src/agents/global.ts allowRulesFor (Grok jen Bash; win32 s Git Bash jen Bash; .cmd nikdy pod Bash), staleStromRule · src/agents/files.ts (AGENTS.md winShell; .claude/settings.json Bash(strom:*) s Git Bash) · src/commands/guide.ts winShell · 0bce6e66 winshell.ts varianty výkladu PS/cmd/Git Bash, $ ` @ ( ) { }, přesměrování na konci · 6acc7833 # a řídicí znaky v PS a cmd · 00a11a91 settleAgentHooks (1.42 PowerShell(strom:*) → Bash s Git Bash, normalizované porovnání, cizí pravidlo nechá) · CHANGELOG.cs.md 1.43.0 · dirigent:prace/1208-vyzkum-b079-win, -n1, -n2, -n3 -->

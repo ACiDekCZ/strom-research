@@ -1,0 +1,9 @@
+{
+  "about": "What the occupation column of a form or a register says of a child, or of nobody's work: at home, child, none, pupil. Of a person under 15 at the date of the record it is no occupation — it stays in the record's transcript, never a fact OCCU (strom event add refuses it; strom fixes child-occupations finds those written before). Of an adult it is a value like any other (a woman \"in the household\" stays). Compared folded (no accents, lower case) by whole words from the start of the value: \"v dom.\" is the form \"v dom\", \"žák obecné školy\" the form \"žák\". By language: cs, en, de, pl; a form of another language is added under its code.",
+  "forms": {
+    "cs": ["v domácnosti", "při domácnosti", "domácnost", "v dom", "doma", "u rodičů", "při rodičích", "dítě", "dítko", "děcko", "nezletilý", "nezletilá", "nezl", "bez povolání", "bez zaměstnání", "bez", "žádné", "nemá", "žák", "žákyně", "žačka", "školák", "školačka", "škol", "školou povinný", "školou povinná", "student", "studentka", "stud"],
+    "en": ["at home", "home duties", "household", "child", "infant", "minor", "none", "nil", "no occupation", "without occupation", "scholar", "pupil", "schoolboy", "schoolgirl", "school child", "at school", "student"],
+    "de": ["im Haushalt", "im Hause", "Haushalt", "zu Hause", "daheim", "bei den Eltern", "Kind", "minderjährig", "ohne Beruf", "ohne", "keiner", "keine", "kein", "Schüler", "Schülerin", "Schulkind", "Student", "Studentin"],
+    "pl": ["w domu", "przy domu", "przy rodzicach", "gospodarstwo domowe", "w gospodarstwie domowym", "dziecko", "nieletni", "nieletnia", "bez zawodu", "bez zajęcia", "brak", "uczeń", "uczennica", "student", "studentka"]
+  }
+}

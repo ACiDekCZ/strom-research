@@ -76,6 +76,7 @@ haben
   house-numbers · Hausnummern auf zwei Arten geschrieben — nichts gefunden
   book-counts · Ganz heruntergeladene Bücher ohne Anzahl der Bilder — nichts gefunden
   again-waits · Aufgaben, die Bilder erneut speichern und auf weniger warten — nichts gefunden
+  child-occupations · Berufe von Kindern, die nur eine Spalte des Formulars sind — nichts gefunden
 Mit Enter zurück zum Menü. 
 
 -----

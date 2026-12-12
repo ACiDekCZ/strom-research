@@ -277,7 +277,8 @@ skupiny drží pohromadě na místě své první položky, aby šly vyřídit je
   **Příběhy**, **Stahovače**, **Aplikace Strom**, **Čtení snímků**, **K rozhodnutí – rozpory**,
   **Místa ke ztotožnění**, **Větve mimo linie**.
 - **Ovládání:** aplikace: **K vyřízení** / **Čeká na odpověď**, filtr **Ukázat podle druhu** (**Rozhodnutí**,
-  **Snímky**, **Archivy a úřady**, **Rodina**, **Web**, **Jiné**) · terminál: v **Co čeká** písmeno oddílu,
+  **Snímky**, **Dopisy** (do aplikace 3.38.0 **Archivy a úřady**), **Rodina**, **Web**, **Jiné**; od aplikace 3.38.0
+  po více a s místem a fází, [S4.4.16](S4-research-from-the-app.md#S4.4.16)) · terminál: v **Co čeká** písmeno oddílu,
   `?` přepne na **Čeká na odpověď**.
 - **Platí od:** výzkum 1.14.0
 - **Od výzkumu 1.35.0:** výzkum u položky posílá i její knihu. Aplikace 3.30.0 umí položky seskupit podle knihy

@@ -35,7 +35,7 @@ import { knownOriginal, parseRegion, takeOriginal } from "../core/originals.ts";
 import { workingCopyOf } from "../core/material.ts";
 import { makeThumb, THUMB_SIZES } from "../core/thumbs.ts";
 import { batchPath } from "../core/batches.ts";
-import { fileBy, handFiles, taskForFile, taskPeople } from "../core/taskfiles.ts";
+import { fileBy, handFiles, heldImage, heldSaid, taskForFile, taskPeople } from "../core/taskfiles.ts";
 import { againPending, awaitedMissing, askedNow, bookFolders, bookTimes, folderFiles, handedImages, inboxState, inboxWaitOf, inboxWaits, numberBookFiles, numberFiles, numbersForTask, registeredImages, type Numbered, SETTLE_MS, unsettled, webWaitBook, DOWNLOADING, folderBusy, STALLED_MS, asideFiles, type AsideFile, type InboxWait } from "../core/inboxwait.ts";
 import { formatOf } from "../image/index.ts";
 import { pdfScans } from "../image/pdf.ts";
@@ -3483,7 +3483,9 @@ register({
     "--batch: one file of a batch (its path in it with --path): an input with no task of its own — the batch's tasks come\n" +
     "when it is closed (strom input batch done). --zip: a ZIP of a batch, unpacked file by file (a ZIP in it is only said).\n" +
     "--task: the file came for what that waiting task waits for (X-Strom-Task): an input of its people handed to it, the\n" +
-    "task back in the queue, no intake task (strom intake --answers). A task waiting for images of a book takes them as\n" +
+    "task back in the queue, no intake task (strom intake --answers). A file the research has as an image already (a\n" +
+    "scan of a book, an image of a source: the same SHA-256) is no answer: the task waits on, held says where the research\n" +
+    "has it and since when (text: in the research's language). A task waiting for images of a book takes them as\n" +
     "images: numbered by --image (X-Strom-Image), else the name, else the order of those missing when as many came\n" +
     "(else refused: waiting.image-unknown, a number it does not ask for waiting.image-unwanted), put into its folder of\n" +
     "the shared inbox and registered from there; back in the queue once all it asked for are there (a site with a book,\n" +
@@ -3551,9 +3553,14 @@ register({
       persons.push(...taskPeople(tree, task));
       const got = tree.withTreeLock(() => {
         const one = takeOriginal(tree, shared, file, sha, { name, persons: [...new Set(persons)], note: typeof opts.note === "string" ? opts.note : undefined, task: true });
+        // the same file as an image the research has (a scan of a book, an image of a source — the same SHA-256): no
+        // answer to what the task waits for, it waits on; where the research has it and since when said (1211 D14)
+        const held = one.known && !one.input ? heldImage(tree, sha) : undefined;
+        if (held) return { ...one, task: task.id, state: task.state, held, text: heldSaid(tree.lang, name.normalize("NFC"), task.id, held) };
         const t = handFiles(tree, task.id, [one.input ?? one.known!], fileBy(tree, ctx.env));
         return { ...one, task: t.id, handed: one.input ?? one.known!, state: t.state };
       });
+      if ("held" in got && got.held) return { text: got.text, data: got };
       return { text: lines(...tree.written.map((o) => o.summary)), data: got };
     }
     const got = tree.withTreeLock(() => {

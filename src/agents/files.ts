@@ -28,6 +28,7 @@ import { claudeShellHooks, grokShellHook, olderShellHookTexts } from "../core/br
 import { claudeDelegateHooks } from "../core/delegate.ts";
 import { powershellUtf8Rule, putShim } from "../core/self.ts";
 import { codexWindowsRule } from "../core/writable.ts";
+import { gitBash, windowsShellRule } from "../core/winshell.ts";
 import { writableUnasked } from "../core/integrity.ts";
 import { showFile } from "../core/git.ts";
 
@@ -38,6 +39,7 @@ export function agentsMd(tree: Tree, platform: NodeJS.Platform = process.platfor
   // (Windows only: written on the computer the agent works on, as its other files)
   const ps = powershellUtf8Rule("`", platform);
   const codexWin = codexWindowsRule("`", platform);
+  const winShell = windowsShellRule("`", platform);
   // the Strom app's address as strom app opens it now (the beta its beta, strom.app.url where it says another)
   const app = agentAppUrl(tree.env);
   // who decides the hypotheses (hypotheses.decide — the user's; refreshed when a conversation or a run starts)
@@ -76,7 +78,8 @@ the researcher; \`strom\` is your only way to read and change the research.
 4. The research language is ${lang}: talk to the user in ${lang} and write notes,
    tasks and summaries in ${lang}. Transcripts stay in the record's language;
    a record in another language or script gets a translation into ${lang} too
-   (\`--translation\`).
+   (\`--translation\`). A form's column of occupations of a child (under 15:
+   "at home", "child", "none", "pupil") stays in the transcript, never an OCCU.
 5. Material from the user goes in with \`strom intake <file or folder>\` or
    \`strom intake --text "…"\`. Exit code 3 means strom needs an answer from the
    user; exit code 4 means the USER must run the given command in their own
@@ -93,7 +96,7 @@ the researcher; \`strom\` is your only way to read and change the research.
 7. Run strom commands on their own — no pipes (\`| head\`, \`| grep\`), no
    redirection (\`2>&1\`), no \`cd\` before them: output is already short,
    listings take \`--limit\` and \`--page\`, and such commands may be refused by
-   your permissions (Codex's sandbox lets strom out only on its own).${ps ? `\n   ${ps}` : ""}${codexWin ? `\n   ${codexWin}` : ""}
+   your permissions (Codex's sandbox lets strom out only on its own).${winShell ? `\n   ${winShell}` : ""}${ps ? `\n   ${ps}` : ""}${codexWin ? `\n   ${codexWin}` : ""}
 8. Other agents may work on this tree too (Claude Code, Codex, Antigravity,
    OpenCode, Grok — the user's choice). \`strom\` shows who is working now; never take a task
    another one has started.
@@ -244,11 +247,16 @@ ${hypotheses}
   name the rule's number and give the link \`strom doc\` prints with it (its
   page on the web); only for the person's question — the method stays the
   rules of the work.
-- **A problem with strom** (something fails, or they want to "send the
-  error"): ask them where it happened — in this conversation, in a terminal
-  without you, or in the Strom app — then run \`strom error --where
-  chat|terminal|app\` (\`--about fetch|sync|agent|install|windows\` as it
-  fits, \`--note "…"\` with their words). Tell them the path of the ZIP and
+- **A problem with strom** (strom itself failed — a crash, an unexpected
+  error, a message that says to report it — or they want to "send the
+  error"): only then offer a report. A refusal of your own command (a
+  wrong option, an ID, a rule) or a warning of \`strom doctor\` is no
+  failure of strom's: fix it or say it, never offer a report for it. Ask
+  them where it happened — in this conversation, in a terminal without
+  you, or in the Strom app — then run \`strom error --where
+  chat|terminal|app --note "…"\` (what failed: the command, strom's
+  message, their words; \`--about fetch|sync|agent|install|windows\` as it
+  fits). Tell them the path of the ZIP and
   the address strom names; never send or open it, never copy its content
   into the chat. Data of their people go only on their explicit yes
   (\`--with-data --person P… --yes-data\`).
@@ -362,7 +370,7 @@ interface Rules {
  * File rules are Edit(…) only: Claude Code checks every file-editing tool against them (Write(…) rules
  * match nothing and are reported as a mistake); Grok's Edit covers Write as well.
  */
-function treeRules(tree: Tree, agent: "claude" | "grok"): Rules {
+function treeRules(tree: Tree, agent: "claude" | "grok", platform: NodeJS.Platform = process.platform): Rules {
   const settings = new Settings(tree.env, {});
   const shared = settings.shared()?.value;
   const claude = agent === "claude";
@@ -375,9 +383,13 @@ function treeRules(tree: Tree, agent: "claude" | "grok"): Rules {
   const downloads = at(settings.downloads());
   // A rule for each of Claude Code's shells: Bash, and PowerShell (on Windows) — a Bash rule does not cover it. Grok has one.
   const shell = (cmd: string) => (claude ? [`Bash(${cmd})`, `PowerShell(${cmd})`] : [`Bash(${cmd})`]);
+  // strom itself: on Windows from Git Bash, where strom gets each word as typed — from PowerShell `strom` is strom.cmd,
+  // run through cmd.exe (B079, core/winshell.ts), allowed there only where Claude Code has no Git Bash (PowerShell its
+  // only shell; the tree's shell hook refuses what cmd.exe would read as its own)
+  const stromShells = claude && platform === "win32" && gitBash(tree.env) ? ["Bash(strom:*)"] : shell("strom:*");
   return {
     allow: [
-      ...shell("strom:*"),
+      ...stromShells,
       "Read(inputs/**)",
       "Read(output/**)",
       "Read(notes/**)",
@@ -437,10 +449,10 @@ function grokHooks(root: string): Record<string, unknown> {
 }
 
 /** Permissions for Claude Code in this tree (paths of this computer). */
-export function claudeSettings(tree: Tree): Record<string, unknown> {
+export function claudeSettings(tree: Tree, platform: NodeJS.Platform = process.platform): Record<string, unknown> {
   const lead = new Settings(tree.env, {}).models("claude", tree.config).lead;
   return {
-    permissions: treeRules(tree, "claude"),
+    permissions: treeRules(tree, "claude", platform),
     // The user's model: the desktop app cannot be given one when it opens (the CLI is, with --model).
     ...(lead ? { model: lead } : {}),
     // Before each web fetch and search: recorded, counted and paced like strom's own requests (core/web.ts); before
@@ -772,24 +784,65 @@ export const AGENT_FILES = ["AGENTS.md", "CLAUDE.md", path.join(".claude", "sett
  */
 export const MACHINE_AGENT_FILES = [path.join(".claude", "settings.json"), "opencode.json", path.join(".grok", "config.toml"), GROK_HOOKS, CODEX_RULES, CODEX_HOOKS, CODEX_CONFIG].map((p) => p.split(path.sep).join("/"));
 
+/** strom allowed from PowerShell, as a strom before 1.43.0 wrote it also where Claude Code has Git Bash (B079). */
+const STROM_FROM_POWERSHELL = "PowerShell(strom:*)";
+
+/** The deny rules that keep strom's settings from Claude Code (treeRules): one pair for each file there now. */
+function keptRules(tree: Tree): string[] {
+  return keptSettings(tree, new Settings(tree.env, {})).flatMap((k) => {
+    const at = k.folder ? `${permissionPath(k.path)}/**` : permissionPath(k.path);
+    return [`Read(${at})`, `Edit(${at})`];
+  });
+}
+
+/**
+ * Claude Code's settings of the tree as an older strom wrote them (B079 n3): strom's form (its JSON as strom writes it),
+ * the same as this strom's — the shell's hook with this or an older time limit — but for strom's own rules that changed
+ * since: PowerShell(strom:*), which a strom before 1.43.0 allowed also where Claude Code has Git Bash (on Windows `strom`
+ * from PowerShell is strom.cmd, run through cmd.exe), and the deny rules of strom's settings files made since it wrote
+ * them (the journal of commands, the key of reports: a pair for each file there at the time). A rule the person added
+ * or took out, any other change: not an older strom's.
+ */
+function olderClaudeSettings(cur: string, now: Record<string, unknown>, tree: Tree): boolean {
+  let was: unknown;
+  try {
+    was = JSON.parse(cur);
+  } catch {
+    return false;
+  }
+  if (!was || typeof was !== "object" || Array.isArray(was) || JSON.stringify(was, null, 2) + "\n" !== cur) return false;
+  const allowed = ((now.permissions as Partial<Rules> | undefined)?.allow ?? []) as string[];
+  const kept = new Set(keptRules(tree));
+  const strings = (v: unknown): v is string[] => Array.isArray(v) && v.every((r) => typeof r === "string");
+  const plain = (o: Record<string, unknown>): string | undefined => {
+    const p = o.permissions as Record<string, unknown> | undefined;
+    if (!p || !strings(p.allow) || !strings(p.deny)) return undefined;
+    const allow = p.allow.filter((r) => r !== STROM_FROM_POWERSHELL || allowed.includes(r));
+    return JSON.stringify({ ...o, permissions: { ...p, allow, deny: p.deny.filter((r) => !kept.has(r)) } });
+  };
+  const mine = plain(was as Record<string, unknown>);
+  return mine !== undefined && [JSON.stringify(now, null, 2) + "\n", ...olderShellHookTexts(now)].some((t) => plain(JSON.parse(t) as Record<string, unknown>) === mine);
+}
+
 /**
  * At the first run of a new strom: the agents' hooks of a research as this strom writes them — its Claude Code settings
  * and Grok's hooks, only where strom wrote them before (a research no agent worked in keeps none), committed once (K059:
  * the shell's hook got a longer time limit, a research gets it before its next conversation, not only when strom
- * starts one). Never an archive's (no agent there), never a dry run, never where strom may not write unasked (another
+ * starts one; B079 n3: strom no longer allowed from PowerShell where Claude Code has Git Bash, olderClaudeSettings). Never
+ * an archive's (no agent there), never a dry run, never where strom may not write unasked (another
  * computer's seal, something changed outside strom), and only a file exactly as an older strom wrote it and committed
  * (the same, the shell's hook with its older time limit; as git's last commit has it): one a person or another program
  * changed, committed or not, is left as it is — strom chat, run and agents sync write it as they always did. The files
  * committed.
  */
-export function settleAgentHooks(tree: Tree): string[] {
+export function settleAgentHooks(tree: Tree, platform: NodeJS.Platform = process.platform): string[] {
   if (tree.dryRun || !tree.key || isArchive(tree)) return [];
   const settings = (v: unknown) => JSON.stringify(v, null, 2) + "\n";
-  const claude = claudeSettings(tree);
+  const claude = claudeSettings(tree, platform);
   const grok = grokHooks(tree.root);
-  const files: [string, string, string[]][] = [
-    [path.join(".claude", "settings.json"), settings(claude), olderShellHookTexts(claude)],
-    [GROK_HOOKS, settings(grok), olderShellHookTexts(grok)],
+  const files: [string, string, (cur: string) => boolean][] = [
+    [path.join(".claude", "settings.json"), settings(claude), (cur) => olderShellHookTexts(claude).includes(cur) || olderClaudeSettings(cur, claude, tree)],
+    [GROK_HOOKS, settings(grok), (cur) => olderShellHookTexts(grok).includes(cur)],
   ];
   const stale = () =>
     files.filter(([rel, content, older]) => {
@@ -800,7 +853,7 @@ export function settleAgentHooks(tree: Tree): string[] {
         return false; // none here: strom never wrote it, nothing to bring up to date
       }
       // as an older strom wrote it, and as committed (an edit not committed yet is the person's)
-      return cur !== content && older.includes(cur) && showFile(tree.root, "HEAD", rel) === cur;
+      return cur !== content && older(cur) && showFile(tree.root, "HEAD", rel) === cur;
     });
   // as they should be (every first run after this one): the tree's lock never waited for — another strom may write long
   if (!stale().length) return [];

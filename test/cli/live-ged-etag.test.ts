@@ -100,6 +100,11 @@ test("the tree's ETag: 304 with no body while head and variant stay — nothing 
     assert.equal(other.status, 200);
     assert.notEqual(other.headers.etag, tag);
     assert.equal((await ask(`${info.url}/tree.ged?app=3.0.0`, { "If-None-Match": String(other.headers.etag) })).status, 304);
+    // …but two versions that read the same (every gate open): one file, one ETag — a newer app makes nothing again (K071)
+    const newer = await ask(`${info.url}/tree.ged?app=99.0.0`);
+    assert.equal(newer.status, 200);
+    const newest99 = await ask(`${info.url}/tree.ged?app=99.1.0`, { "If-None-Match": String(newer.headers.etag) });
+    assert.deepEqual([newest99.status, newest99.headers.etag], [304, newer.headers.etag]);
 
     // a commit: the tree again with another ETag
     await w.ok(["person", "add", "Marie /Kroutilová/", "--sex", "F"]);

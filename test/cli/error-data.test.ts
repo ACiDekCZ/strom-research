@@ -54,7 +54,7 @@ test("--person, --family, --book only with --with-data; --with-data names what i
 
 test("an agent without --yes-data is refused with the command for the user; nothing made (K1.7)", opts, async () => {
   const { w, downloads } = await dataWorld();
-  const r = await w.run(["error", "--with-data", "--person", "P1", "--about", "fetch", "--where", "chat", "--json"], { env: agent });
+  const r = await w.run(["error", "--with-data", "--person", "P1", "--about", "fetch", "--where", "chat", "--note", "the download stopped", "--json"], { env: agent });
   assert.equal(r.code, 4, r.out + r.err);
   assert.match(r.out + r.err, /--yes-data/);
   assert.match(r.out + r.err, /strom error --with-data --person P0001 --about fetch/);
@@ -68,7 +68,7 @@ test("an agent without --yes-data is refused with the command for the user; noth
 
 test("with --yes-data only what was named goes in, as it is: data.json, the README lists it, report.json keeps IDs only (K1.7)", opts, async () => {
   const { w } = await dataWorld();
-  const r = await w.ok(["error", "--with-data", "--person", "p1", "--family", "F1", "--book", "B1", "--yes-data", "--where", "chat", "--json"], { env: agent });
+  const r = await w.ok(["error", "--with-data", "--person", "p1", "--family", "F1", "--book", "B1", "--yes-data", "--where", "chat", "--note", "the download stopped", "--json"], { env: agent });
   assert.deepEqual(r.json.withData.map((d: { id: string }) => d.id), ["P0001", "F0001", "B0001"]);
   const texts = zipTexts(r.json.file);
   const data = JSON.parse(texts["data.json"]!);

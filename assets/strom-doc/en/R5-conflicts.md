@@ -322,7 +322,17 @@ nothing without the pairing; neither does the agent.
   the research panel; the system window **Strom** with the code. Terminal: `strom phone list`,
   `strom phone remove dv_…`.
 - **Since:** app 3.37.0 with research 1.42.0
+- **From research 1.43.0:** the window **Strom** closed without typing the code no longer blocks the next pairing.
+  Its code holds until the app asks again (**Pair**, **Pair and send**). Then the research ends that pairing and shows
+  a new code in a new window; the app reports the old code as “The code expired.”. “The research is already waiting
+  for the code of another pairing. It works in a moment.” stays only while the window is open. On Linux the research
+  does not notice a window closed with Esc or its cross: a further attempt there gets the same sentence until the
+  code expires.
+- **From app 3.38.0:** the code can be typed into the field **Code from the “Strom” window** on the card of
+  a conflict or a hypothesis with the space too, as the window shows it (“939 712”); the space does not count.
 
+<!-- zdroj: 1.43.0: research:4f859b72 src/core/herepair.ts (zavřené okno → další POST device/here ukončí párování, 410 pair.expired pro starý kód, nový kód, 200; otevřené okno 409 pair.asking), src/core/dialog.ts (Windows značka strom:notice-closed, macOS osascript 0, Linux zenity 0; Esc/X zenity 1 = okno neukázáno), src/core/live-here.ts windowClosed v GET device/here, live.log „asked to pair again after the window of its code was closed“ · CHANGELOG.cs.md 1.43.0 „Spárování aplikace Strom“ · app:src/research-here.ts (200 → kód, 410 → pairExpired) · dirigent:prace/1208-vyzkum-b079-win bod 2 -->
+<!-- zdroj: 3.38.0: app:3474a84f src/ui/conflict-decide-ui.ts, src/ui/hypothesis-decide-ui.ts (pole kódu maxlength 7, pattern [0-9 ]*, nečíslice se při kontrole zahodí) · e2e/research-conflict-decide-pair.spec.ts · CHANGELOG.cs.md 3.38.0 „Kód párování s mezerou“ -->
 <!-- zdroj: research:c8e74f30, 5bff8324 src/core/live-here.ts (POST device/here jen ze stránek aplikace, jinak 403 app.only; kód jen v paměti; device/here/pair; 10 min, 5 pokusů → 410 pair.expired; 409 pair.asking; 409 pair.no-window) · src/core/device-gateway.ts (kind computer, here: true, jen most na 127.0.0.1, nezávisle na devices.mode) · src/core/live.ts POST /conflict/X → 403 decide.link · assets/lang/cs.json ui.here.window.message, ui.phone.kind.here · help phone remove (dv_…) · app:982ba692, e45c6855 src/research-here.ts · src/ui/conflict-decide-ui.ts researchConflictFootHtml (pairSend, toTerminal při noWindow) · strings.ts conflict.pairOffer, pairOfferAction, pairSend, pairNote, pairAsking, pairCode, pairCodeLabel, pairWrong, pairExpired, pairNoWindow, pairBusy, pairLost, pairCancel, pairedToast · research-here.ts listHereDevices, removeHereDevice (bez UI) · dirigent:spec/174 rozhodnutí 1 -->
 <!-- zdroj panel: research:5d187c35 src/core/live-here.ts device/me (401 device.unpaired), features here.state · app:5d40004f src/ui/here-pair-ui.ts herePairRowShown (ne skončené sezení, telefon, zařízení, ukázka; jen here.state), HERE_STATE_RECHECK_MS 5 min, pairHereFromPanel, unpairHereFromPanel · src/research-here.ts hereState (401 → unpaired, jinak unknown a klíč drží), unpairHere · strings.ts conflict.herePaired, hereUnpaired, hereUnpair, hereUnpairedToast, hereHint, pairOfferAction · app:57de9ad9 pairNote, pairCode, pairCodeLabel „Strom“ · dirigent:spec/175 K4.1, K4.2 -->
 
@@ -512,5 +522,8 @@ the choice and the text stay in the card.
   “(the user's decision)”; where it was decided is said only by the output `--json` (`decidedIn`, for a device
   `decidedVia`).
 - **Since:** app 3.37.0 with research 1.42.0
+- **From app 3.38.0:** a card decided on a paired device names the device instead of “in the app”: “Decided
+  8 Dec 2026 on the device … · …”; without a name “on another device”.
 
 <!-- zdroj 3.37.0: app:b6c4739d src/ui/conflict-claims-ui.ts researchClaimsAnswered, researchClaimsCardHtml (decidedTag, valid, claimsDecidedLine + claimsInApp, claimsFactKept, decidedElsewhereBy, reasonNotSent, copyReason, claimsChanged, claimsGone), researchClaimsFoldLater (DECIDED_CARD_MS) · src/ui/person-research-ui.ts researchConflictWhyHtml · researchClaimsFoldedHtml (decideDown, decideAway) · src/ui/research-overview-ui.ts (waitingClaims, claimsCount) · src/ui/decide-bulk-ui.ts (prs-nobox, claimsOneByOne) · a4e46310 src/gift-research-trace.ts protectResearchRefs (rozpory) · research:47e319a6, 8fa00a01 src/core/decide.ts, src/core/waiting.ts archiveWaiting, src/gedcom/export.ts DECI › _STROM_WHY, _BY, _STROM_DEVICE, _AT localDayOf, src/core/stromapp.ts APP_DECIDES_CLAIMS · src/commands/analysis.ts conflict show · dirigent:spec/177 K1.4–K1.6, N1, N4 -->
+<!-- zdroj: 3.38.0: app:d19fd91a src/ui/conflict-claims-ui.ts claimsDecidedWhere (inDeviceMode → strings.conflict.claimsOnDevice(pairingNow().name), jinak claimsInApp) · strings.ts conflict.claimsOnDevice · src/__tests__/research-conflict-claims.test.ts · CHANGELOG.cs.md 3.38.0 „Rozpory pramenů na telefonu“ · dirigent:spec/177 -->

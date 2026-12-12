@@ -62,6 +62,24 @@ test("strom run: a task handed back twice without anything recorded is parked", 
   assert.deepEqual(r.sessions.map((s: any) => s.task), ["T0001", "T0001", "T0002"]);
   const t = readJsonFile(path.join(w.cwd, "data", "tasks", "T0001.json"));
   assert.equal(t.state, "parked");
+  // the run's end says it, not only "stopped: done" (1207 N1): why, and where to look
+  assert.deepEqual(r.parkedIdle, ["T0001"]);
+  w.cleanup();
+});
+
+test("strom run: the end says the tasks parked as their sessions recorded nothing, with where to look (cs, en)", opts, async () => {
+  const w = await world();
+  await w.ok(["task", "add", "Křest Lhotáka", "--level", "locate", "--where", "Lhota", "--why", "a", "--done-when", "b", "--about", "P1", "--priority", "5"]);
+  w.env.STROM_RUNNER_SCRIPT = agent;
+  w.env.AGENT_MODE = "idle";
+  w.env.STROM_LANG = "cs";
+  const r = await w.ok(["run", "--agent", "script", "--max", "2"]);
+  assert.match(r.out, /^ {2}· odloženo, protože 2 sezení za sebou nic nezapsalo: T0001 – co každý potřebuje: strom task show <ID>$/m, r.out);
+  const id = (await w.ok(["task", "add", "Křest Lhotové", "--level", "locate", "--where", "Lhota", "--why", "a", "--done-when", "b", "--about", "P1", "--priority", "5", "--json"])).json.task.id;
+  w.env.STROM_LANG = "en";
+  const e = await w.ok(["run", "--agent", "script", "--max", "2"]);
+  assert.match(e.out, new RegExp(`^ {2}· parked, as 2 sessions in a row recorded nothing: ${id} — what each needs: strom task show <ID>$`, "m"), e.out);
+  assert.doesNotMatch(e.out, /strom fetch --status/, "no fetch: nothing said of one");
   w.cleanup();
 });
 

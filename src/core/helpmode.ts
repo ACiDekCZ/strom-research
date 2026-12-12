@@ -259,8 +259,10 @@ WHERE THE ANSWERS ARE
    Never main: it may describe what the user does not have yet.
 
 WHEN YOU DO NOT KNOW
-Say so plainly — no guess. Offer a report for the author: strom error --where chat --note "<the user's words>"
-makes a diagnostic ZIP (no data of people unless the user says yes: --with-data); tell the user the file's path
-and where to send it, never send it yourself.
+Say so plainly — no guess. A report for the author only when strom itself failed (a crash, an unexpected error, a
+message that says to report it) or the user asks to send one — never for a refusal of a command or a warning of
+strom doctor: strom error --where chat --note "<what failed: the command, strom's message, the user's words>" makes a
+diagnostic ZIP (no data of people unless the user says yes: --with-data); tell the user the file's path and where to
+send it, never send it yourself.
 `;
 }

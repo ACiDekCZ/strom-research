@@ -108,6 +108,46 @@ async function recentWorkedOut(root: string, env: Env, hours: number, now: numbe
 }
 
 const kept = new Map<string, { value?: Recent; leaves?: number; asking?: boolean }>();
+/** What the bridge before this one had worked out last (recentTakeOver), taken only while it holds for the commit now. */
+const before = new Map<string, { value: Recent; leaves: number }>();
+/** Told each time a summary was worked out anew (the bridge keeps it for the next bridge: recentKept). */
+const workedOut = new Map<string, () => void>();
+
+/** When a summary worked out at `at` is worked out again (the same commit): the oldest commit leaving, the bounds. */
+function nextAfter(value: Recent, leaves: number): number {
+  const at = Date.parse(value.at);
+  return Math.min(Math.max(leaves, at + RECENT_SOONEST_MS), at + RECENT_AGAIN_MS);
+}
+
+/**
+ * What this bridge worked out last, for the bridge started after it (kept beside its last /status, K071): its first
+ * /status says the last 24 hours at once, not only at the ask after it (found 11 December 2026: 7 restarts of 9).
+ */
+export function recentKept(root: string): { value: Recent; leaves: number | null } | undefined {
+  const k = kept.get(root);
+  if (!k?.value) return undefined;
+  return { value: k.value, leaves: Number.isFinite(k.leaves) ? (k.leaves as number) : null };
+}
+
+/**
+ * What the bridge before this one worked out (recentKept), taken over while nothing is worked out here yet: used only
+ * for the very commit it was worked out at and only while it would still be fresh in the bridge that worked it out —
+ * never an older summary said for the commit now. Anything else in the file: ignored.
+ */
+export function recentTakeOver(root: string, stored: unknown): void {
+  const s = stored as { value?: Partial<Recent>; leaves?: unknown } | undefined;
+  const v = s?.value;
+  if (!v || typeof v.head !== "string" || !v.head || typeof v.at !== "string" || !Number.isFinite(Date.parse(v.at)) || typeof v.since !== "string") return;
+  if (typeof v.hours !== "number" || typeof v.commits !== "number" || !v.persons || !v.sources || !(v.from === null || typeof v.from === "string")) return;
+  const leaves = typeof s.leaves === "number" ? s.leaves : s.leaves === null ? Infinity : undefined;
+  if (leaves === undefined) return;
+  before.set(root, { value: v as Recent, leaves });
+}
+
+/** Told (once a summary is worked out anew here) so the bridge keeps it for the next bridge. */
+export function onRecentWorkedOut(root: string, told: () => void): void {
+  workedOut.set(root, told);
+}
 
 /**
  * The summary of the last 24 hours for /status, never waited for: what was worked out last (its head says at which
@@ -116,9 +156,16 @@ const kept = new Map<string, { value?: Recent; leaves?: number; asking?: boolean
 export function recentNow(root: string, env: Env, head: string, now = Date.now()): Recent | undefined {
   let k = kept.get(root);
   if (!k) kept.set(root, (k = {}));
-  const at = k.value ? Date.parse(k.value.at) : 0;
-  const next = Math.min(Math.max(k.leaves ?? 0, at + RECENT_SOONEST_MS), at + RECENT_AGAIN_MS);
-  const fresh = k.value && k.value.head === head && now < next;
+  const b = before.get(root);
+  if (b) {
+    before.delete(root);
+    // the bridge before this one's: for the same commit and still fresh, as it would have been there
+    if (!k.value && b.value.head === head && now < nextAfter(b.value, b.leaves)) {
+      k.value = b.value;
+      k.leaves = b.leaves;
+    }
+  }
+  const fresh = k.value && k.value.head === head && now < nextAfter(k.value, k.leaves ?? 0);
   if (!fresh && !k.asking && head) {
     k.asking = true;
     const entry = k;
@@ -128,6 +175,7 @@ export function recentNow(root: string, env: Env, head: string, now = Date.now()
           if (!v) return;
           entry.value = v.recent;
           entry.leaves = v.leaves;
+          workedOut.get(root)?.();
         },
         () => {
           // git failed this time: asked again at the next /status

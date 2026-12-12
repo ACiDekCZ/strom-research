@@ -190,7 +190,24 @@ osoby, do ślubu i do wspólnego zdarzenia pary. Z cytatów aplikacja liczy pozi
   **Kolejny zapis z tej samej księgi** przejmuje archiwum, sygnaturę i odnośnik; **Folio/strona**, **Skan** i **Dalsza
   lokalizacja** zostają puste, a kursor stoi w **Folio/strona**. **Inna strona** przy źródle z polami przejmuje także
   sygnaturę. Starsze źródło (lokalizacja jednym tekstem) zachowuje się jak dotąd.
+- **Od aplikacji 3.38.0:**
+  - **Inna strona** przy źródle z polami wypełnia **Skan** kolejnym numerem („poprzedni 48 + 1”; z × **Usuń wstępne
+    wypełnienie**). Odnośnik, który kończy się numerem poprzedniego skanu, idzie razem z nim: „…/48” → „…/49”,
+    „…_048” → „…_049” („numer skanu w adresie: 48 → 49”); tak samo po nadpisaniu lub usunięciu skanu.
+    **Folio/strona** zostaje puste, a pod nim stoi „poprzednio: fol. 12”. Nadpisany skan nie jest już przeliczany;
+  - bez numeru skanu (skan pusty albo niebędący liczbą) **Inna strona** pomija w odnośniku numer skanu poprzedniego
+    zapisu: z „…/48”, „?pg=48” albo „#page=48”. Odnośnik, w którym numeru skanu nie ma, zostaje bez zmian;
+  - **wybór bez wyszukiwania** ma zawsze trzy grupy, żadne źródło dwa razy: **Ostatnio używane** (najwyżej 5), **Z
+    rodziny** (źródła cytowane przy rodzicach, ich ślubie, rodzeństwie, partnerach i dzieciach osoby, przy której się
+    cytuje, z informacją, przy kim: „u ojca Josef Horák”, „u rodziców”) i **Pozostałe** (według tytułu).
+    Z wyszukiwaniem lista jest jedna, według tytułu;
+  - **wpis innej osoby:** źródło, którego tytuł wymienia pełnym imieniem i nazwiskiem inną osobę z drzewa
+    („Urodzenie – Josef Horák, 1851” przy cytowaniu u Marie Horákovej), ma etykietę „wpis innej osoby”, a wybranie go
+    tworzy z niego **Inną stronę**. Zacytować je bezpośrednio można małym odnośnikiem **cały wpis** („Zacytuj właśnie
+    ten wpis”). Wpis ślubu, który wymienia także partnera osoby, pozostaje jej wpisem.
 
+<!-- zdroj 3.38.0: app:b48638f2 src/source-page.ts nextImage, imageNumberInUrl, urlForImage, makeOtherPage (image → odkaz s ním, jinak bookUrl) · src/source-picker-groups.ts familyCitations, pickerGroups (recent nejvýš 5, rodina, ostatní, nic dvakrát), namesAnotherPerson · src/ui/sources.ts renderSourcePickerList (bez podmínky > 8 pramenů), otherPage hints · strings.ts sources.fromFamily, others, otherPersonRecord, wholeRecord, wholeRecordTitle, citedAt, citedAtParents, citedRel, prevFolio, prevImagePlus, urlImage, prefillClear · dirigent:spec/178 §6, §8 · dirigent:prace/1210-app-178-p2 -->
+<!-- zdroj 3.38.0: app:0fbe7d4d src/source-page.ts bookUrl (cesta, parametr, kotva; bez snímku beze změny), src/ui/sources.ts otherPageFromPicker · src/__tests__/source-page.test.ts · dirigent:prace/1210-app-ux-opravy C3 -->
 <!-- zdroj: app:src/ui/sources.ts:1427 renderSourcePickerList, :322 sourceMatches, :1475 currentCitationSourceIds, :1505 noteRecentSource, :1526 otherPageFromPicker, :1554 createSourceFromPicker, :1569 suggestedSourceTitle, :1181 startSameBookEntry · src/settings.ts:12 RECENT_SOURCES_MAX · strings.ts sources.pickTitle/searchPlaceholder/recent/all/createNew/newTitleMarriage/otherPage/otherPageTitle/sameBook · 3.25.0: app:7327b758 src/source-page.ts sameBookReference (ENTRY_PART, DATE_PART, whole), src/ui/sources.ts:1217 (nepoznaný tvar označený) · CHANGELOG.cs.md 3.25.0 · dirigent:test/vysledek-1107-nejista-mista.md · 3.27.0: app:9732853b (další zápis s poli, Jiná stránka se signaturou), c3278633 sourcePlaceSearchText -->
 
 <a id="A3.2.2"></a>
@@ -268,6 +285,31 @@ i załącznikami, pozostałe dane cytują je dalej.
 - **Obowiązuje od:** aplikacja 1.4.0 (× na etykiecie); pasek i komunikat 3.29.0
 
 <!-- zdroj: app:192d53ec src/citation-bar.ts citeBar (gone, note = editable && removeNotTaken), unciteToast (unciteWarned jednou na strom v okně), citeBarHtml · src/citation-gates.ts citationRemoveTaken (feature citations.remove) · strings.ts sources.citeGone, uncitedToast, uncitedMainToast, uncitedSharedToast, sourceStays, uncitedNotTaken, uncitedNotTakenShort, unciteNote, undo.uncite · spec 095 §3 -->
+
+<a id="A3.2.4"></a>
+### A3.2.4 Ta sama księga także dla rodzeństwa
+
+Rodzeństwo bywa zapisane w tej samej księdze metrykalnej. Ze źródła urodzenia jednej osoby można dać każdemu
+z rodzeństwa własne źródło urodzenia: inną stronę tej samej księgi.
+
+- **Propozycja:** pod źródłem urodzenia w edycji osoby stoi **Ta sama księga także dla rodzeństwa…** z liczbą „2 z 3
+  osób z rodzeństwa bez źródła urodzenia”. Tylko gdy co najmniej jedna osoba z rodzeństwa źródła urodzenia nie ma.
+  Rodzeństwo to dzieci rodziców osoby (oboje rodzice ci sami albo jeden wspólny); osób zablokowanych się nie
+  proponuje.
+- **Okno Ta sama księga dla rodzeństwa:** księga (sygnatura i archiwum), „Każda zaznaczona osoba dostaje własne
+  źródło (inną stronę tej samej księgi) przy swoim urodzeniu.” i rodzeństwo według urodzenia. Zaznaczone są osoby
+  bez źródła urodzenia; osoba ze źródłem ma „ma już źródło urodzenia”.
+- **Folio i skan** wpisuje się przy każdej osobie. **Skan** jest wstępnie wypełniony kolejnymi numerami („poprzedni
+  + 1”, „poprzedni + 2”), folio tylko podpowiedzią („po fol. 12”). Bez folio źródło zostanie zapisane z notatką
+  „uzupełnić stronę”.
+- **Dodaj źródła (N)** daje każdej zaznaczonej osobie własne źródło (archiwum, sygnatura, odnośnik z jej skanem,
+  wiarygodność i notatka księgi) i cytuje je przy jej urodzeniu. Całość to jeden krok **Cofnij** („źródła urodzenia
+  dla 2 osób z rodzeństwa”). Edycja osoby powie potem „Źródła urodzenia dodane dla 2 osób z rodzeństwa (Josef, Jan
+  Horák).”
+- **Obsługa:** edycja osoby, **Urodzenie** › źródło › **Ta sama księga także dla rodzeństwa…**
+- **Obowiązuje od:** aplikacja 3.38.0
+
+<!-- zdroj 3.38.0: app:0ce76e54 src/sibling-sources.ts (sourozenci z dětí rodičů, locked pryč, siblingSourceOffer, image + k, jména, makeSiblingSource s todoPage) · src/ui/sibling-sources.ts renderSiblingSourcesOffer (birthBook, editable, nezamčená osoba, without > 0), openSiblingSourcesDialog, přidání jedním krokem undo · strings.ts siblingSources.* · dirigent:spec/178 §7 · dirigent:prace/1210-app-178-p2 -->
 
 <a id="A3.3"></a>
 ## A3.3 Wycinek zapisu
@@ -348,6 +390,26 @@ ewentualnie przy źródle i miejscu wycinka.
 - **Obowiązuje od:** aplikacja 3.9.0
 
 <!-- zdroj: app:src/originals.ts:19-21 ORIGINALS_MAX_BYTES, ORIGINALS_QUOTA_SHARE, :60 originalsBudget · src/ui/originals-ui.ts:68 FULL_QUALITY_MAX_BYTES, :231 researchOriginalsLink, :241 prepareOriginal, :261 queueOriginal, :320 researchMediaAccepts, :358 fullQualityMode, :479 originalsQueueWarn · src/ui/research-tree-settings-ui.ts:232, :386 sendMedia · strings.ts media.*, mediaQueue.*, researchTree.originals/originalsDesc, research.fullQualityAppTitle -->
+
+<a id="A3.4.2"></a>
+### A3.4.2 Dane załącznika zaraz po dodaniu
+
+Dodany załącznik od razu otwiera się do opisu, żeby nie trzeba było go szukać później.
+
+- **Rozwinięty wiersz:** tytuł, rodzaj (wstępnie wybrany „według pliku”), notatka i **+ data**; **Pomiń** (Esc)
+  zostawia załącznik bez danych, **Gotowe** (Enter) zapisuje je jako jeden krok **Cofnij** („dane załącznika
+  {plik}”). Kilka plików naraz otwiera się kolejno, jeden po drugim.
+- **Kto jest na zdjęciu?:** wiersz dodanego obrazu wymienia osoby, przy których jest, a **+ kolejne osoby…** otwiera
+  **Połącz z…** ([A3.5.4](#A3.5.4)).
+- **Portret przy zapisanej osobie** zapisuje się od razu po wyborze, nie dopiero z **Zapisz**: jeden krok **Cofnij**
+  („portret osoby {imię}”). **Anuluj** go zostawia, **Cofnij** go cofa. Pod zdjęciem stoi „Portret zapisany” i „jako
+  załącznik {plik}; kadr można zmienić” ([A12.2](A12-portrait-and-couple-photo.md#A12.2)).
+- **Zdjęcie kilku osób:** kadr portretu ze zdjęcia grupowego zaczyna się powiększony 2×.
+- **Telefon:** osoba bez portretu ma w nagłówku edycji koło **Dodaj zdjęcie** ze znakiem aparatu.
+- **Obsługa:** edycja osoby, **Załączniki** › **Dodaj załącznik**; portret w części zdjęcia edycji osoby.
+- **Obowiązuje od:** aplikacja 3.38.0
+
+<!-- zdroj 3.38.0: app:9991fa34, 45c00518, ebf61e63 src/ui/attachments-ui.ts (otevřený řádek: titulek, druh podle souboru, poznámka, + datum, Přeskočit, Hotovo, Enter/Esc, víc souborů postupně, undo attachmentDetails), portrét uložené osoby hned (undo portrait, portraitSaved, portraitSavedAs), Kdo je na fotce (whoIsOnPhoto, morePeople → Připojit k…), výřez skupinové fotky 2×, telefon addPhoto · strings.ts attachments.skip, done, kindFromFile, addDate, whoIsOnPhoto, morePeople, familyOf, portraitSaved, portraitSavedAs, addPhoto, undo.attachmentDetails, undo.portrait · dirigent:spec/178 §13, §14 · dirigent:prace/1211-app-178-p3 -->
 
 <a id="A3.5"></a>
 ## A3.5 Materiały
@@ -533,6 +595,9 @@ Każdy wiersz to odnośnik do osoby lub źródła.
     plikami badania;
   - dołączyć można tylko przy działającym moście, nie w drzewie śledzonym na żywo;
   - zapisuje tylko do badania, drzewo się nie zmienia.
+- **Od aplikacji 3.38.0:** otwarte z załącznika osoby (**+ kolejne osoby…**, [A3.4.2](#A3.4.2)) proponuje najpierw
+  rodzinę osoby w grupie „Rodzina: {imię}” (rodzice, partnerzy, dzieci, rodzeństwo), potem całe drzewo. Przy
+  wyszukiwaniu grup nie ma.
 
 <!-- zdroj: app:a275d977 src/ui/material-attach-ui.ts openAttachDialog, MAX_PEOPLE=50, materialKeptByArchive, dup dialog · strings.ts materials.attach, attachTarget, coupleNote, archiveOnlyResearch, dupTitle, dupAttach, dupNew, dupLinkedToast, assignMax, noRefnTreeResearch · 3.31.0: app:9eee6b2c src/ui/material-attach-ui.ts attachFixedPeople (místo ve stromu nebo REFN ve výzkumu, u všech souborů), src/person-picker.ts fixedChips · strings.ts materials.attachAlready, noneChosen · dirigent:prace/1122-app-portret-dev · 3.32.0: app:6a3f1550 (1123-app-vyrez-pripojit) src/ui/material-uses-ui.ts canEditMedia(id, {exceptFollow:true}), isTreeLocked({exceptFollow}) · src/ui/material-attach-ui.ts:215 followedNote + endFollow · strings.ts materials.attachFollowed · dirigent:test/vysledek-1123-app-vyrez-pripojit.md B · 3.33.0: app:223a4272 src/ui/material-attach-ui.ts attachResearchAssign (REFN osob míst, soubory s file a ne tree, bez osob výzkumu researchPersonsOf), writeAssign s caps.assign a bridgeUp, materialErrorToast s opakováním · dirigent:spec/147 K3, prace/1127-app-147-materialy (Omezení: Zpět jen strom) · 3.33.0 Dům: app:7389ceb2 src/ui/material-attach-ui.ts (cíl house: houseResearchBridge, houseFeature house.material, soubory /^I\d{1,9}$/; collectHouses, houseMatches, MAX_SOURCES 60, houseNamedTitle; bridgeUp, ne sledovaný strom; POST /houses/material {house, files}; houseMaterialsChanged; houseMaterialError) · strings.ts materials.attachTarget.house, attachHousePh, attachNoHouses, houseAttachNote, attachedToast.house -->
 

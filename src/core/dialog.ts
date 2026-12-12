@@ -231,12 +231,15 @@ export function winNoticeScript(title: string, message: string, dry = false): st
  * may read a process's arguments: the code to pair the Strom app here is the window's alone) — osascript and
  * PowerShell read their script there, zenity its text; none elsewhere (STROM_NO_DIALOG, no display, kdialog only).
  * `closed`: what its output says once the window was shown and closed (Windows) — its end without it: none was shown.
+ * `closedAt0`: its end with status 0 says the window was shown and closed by its button (osascript after its button or
+ * at the end of its time; zenity after its OK) — any other end says nothing (zenity's window closed by Esc or its X ends
+ * 1, as zenity does when it cannot show one).
  */
-export function noticeByInput(title: string, message: string, ok: string, env: Env, platform: NodeJS.Platform = process.platform, seconds: number = WAIT_SECONDS): { cmd: string; args: string[]; input: string; closed?: string } | undefined {
+export function noticeByInput(title: string, message: string, ok: string, env: Env, platform: NodeJS.Platform = process.platform, seconds: number = WAIT_SECONDS): { cmd: string; args: string[]; input: string; closed?: string; closedAt0?: true } | undefined {
   if (env.STROM_NO_DIALOG === "1") return undefined;
-  if (platform === "darwin") return { cmd: "osascript", args: [], input: `display dialog ${appleString(message)} with title ${appleString(title)} buttons {${appleString(ok)}} default button ${appleString(ok)} with icon note giving up after ${seconds}\n` };
+  if (platform === "darwin") return { cmd: "osascript", args: [], input: `display dialog ${appleString(message)} with title ${appleString(title)} buttons {${appleString(ok)}} default button ${appleString(ok)} with icon note giving up after ${seconds}\n`, closedAt0: true };
   if (platform === "win32") return { cmd: "powershell.exe", args: ["-NoProfile", "-NonInteractive", "-Command", "-"], input: winNoticeScript(title, message), closed: NOTICE_CLOSED };
   if (!env.DISPLAY && !env.WAYLAND_DISPLAY) return undefined;
-  if (which("zenity", env)) return { cmd: "zenity", args: ["--text-info", "--title", title, "--ok-label", ok, "--timeout", String(seconds)], input: `${message}\n` };
+  if (which("zenity", env)) return { cmd: "zenity", args: ["--text-info", "--title", title, "--ok-label", ok, "--timeout", String(seconds)], input: `${message}\n`, closedAt0: true };
   return undefined;
 }

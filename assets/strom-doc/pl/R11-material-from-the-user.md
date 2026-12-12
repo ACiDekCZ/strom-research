@@ -580,6 +580,8 @@ co zapisać zamiast nadpisania.
     nowe miejsce.
 - **Obsługa:** tylko dla agenta; w aplikacji zdanie pod poleceniem ([S4.9.1](S4-research-from-the-app.md#S4.9.1)).
 - **Obowiązuje od:** badanie 1.42.0
+- **Od badania 1.43.0:** fakt lub rekord, który wygląda na błędny, zadanie może wycofać, gdy człowiek powiedział
+  na to tak ([R11.8.3](#R11.8.3)).
 
 <!-- zdroj: research:7520279b, 4614407f, 4c379ef6, 4b8a3344 src/core/addonly.ts (GUARDED person, family, source, repository, recordset, place, search, conflict, hypothesis, input, media, house; Tree.put, putMany; original: vlastní zápisy úkolu, dokud nikdo jiný nezapsal) · assets/method/instruction.md „Only add“ (family-tree --form authored --information secondary, --status lead, person merge <ours> <new>, name add, conflict add, hypothesis add) · dirigent:spec/173 V6 -->
 
@@ -610,3 +612,29 @@ co zostanie wycofane, które zadania zostaną odrzucone i co cofnięciu przeszka
 
 <!-- zdroj: research:9c8ed4ae src/commands/tasks.ts localAt (čas navázané změny místním časem, dřív UTC bez označení) -->
 <!-- zdroj: research:4614407f, 4c379ef6, 72ea02ae src/core/taskundo.ts (UndoCode task.none, running, done, state, unsaved, inbox, blocked; records back/out/drop; blocked[].what, by.via), src/commands/tasks.ts undo (--yes, user-only) · assets/lang/cs.json ui.task.undo.preview, done, by.person.app, by.person.terminal · strom help task undo · CHANGELOG.cs.md 1.42.0 „Úkol vlastními slovy“ · dirigent:spec/173 V5 -->
+
+<a id="R11.8.3"></a>
+### R11.8.3 Wycofanie tylko na „tak” człowieka
+
+Zadanie z poleceniem tylko uzupełnia ([R11.8.1](#R11.8.1)). Fakt lub rekord, który badanie miało i który wygląda na
+błędny (źle odczytane imię, kolumna formularza wzięta za fakt), może wycofać tylko wtedy, gdy człowiek na pytanie
+tego zadania powiedział tak właśnie w tej sprawie.
+
+- **Pilnuje kod:**
+  - agent pyta `strom task wait T… --take-back E… --on "<co wygląda na błędne i dlaczego>"`; zadanie czeka na
+    odpowiedź człowieka. Odpowiada tylko człowiek: w menu `strom` albo w aplikacji przez most
+    ([S4.9.6](S4-research-from-the-app.md#S4.9.6)), nigdy agent;
+  - tak to odpowiedź ze słowem tak i bez słowa nie, w dowolnym języku z listy badania. Gdy odpowiedź wymienia
+    niektóre z ID, pozwala tylko na nie; w przeciwnym razie na wszystkie, o które zadanie pytało;
+  - każda inna lub niejasna odpowiedź nie pozwala na nic: rekord zostaje, zadanie mówi to w podsumowaniu i więcej nie
+    pyta;
+  - to, na co odpowiedź pozwoliła, kolejna sesja zadania może tylko wycofać (nic się nie usuwa); nie inną wartość,
+    scalenie ani nic innego. Pilnuje tego ta sama kontrola zapisu co w [R11.8.1](#R11.8.1);
+  - **Co zmieniło zadanie** mówi, na co odpowiedź pozwoliła, a na co nie.
+- **Tylko metodyka:** agent pyta tylko o to, co wygląda na błędne; w międzyczasie pracuje dalej. Wycofanie zapisuje
+  `strom event retract E… --reason "…"`.
+- **Obsługa:** terminal: **Co czeka**, odpowiedź na zadanie; aplikacja: **Tak, wycofać** / **Nie, zostawić**
+  ([S4.9.6](S4-research-from-the-app.md#S4.9.6)).
+- **Obowiązuje od:** badanie 1.43.0
+
+<!-- zdroj: research:5dea253d, fbbdd9e8 src/core/takeback.ts (answerWords z assets/terms/answers.json, ano bez slova ne, jmenovaná ID, jinak nic, never asked again), src/core/addonly.ts AddOnly.allowed, asked, takeBackHint, src/cli task wait --take-back, src/core/taskchanges.ts takeBack · assets/method/instruction.md „A fact or a record that looks wrong“ · dirigent:prace/1211-vyzkum-* (D15b, T2759) -->

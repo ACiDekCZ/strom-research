@@ -135,6 +135,11 @@ domów w przeszłości się zmieniały; zapisy sprzed potwierdzonej zmiany numer
   Miejscami); **Domy ›** w **Badanie dla drzewa**; **Domy w miejscowości ›** w oknie **Miejsca** i w dymku domu na
   mapie (otwiera okno z chipem miejscowości); **‹ Domy** ze strony domu.
 - **Obowiązuje od:** aplikacja 3.33.0; etykiety opowieści i wyglądu 3.35.0
+- **Od aplikacji 3.38.0 (badanie 1.43.0):** przy numerze domu stoi mały przygaszony domek, gdy dom sam ma obraz
+  swojego wyglądu ([S10.7](#S10.7)); etykieta „Obraz wyglądu domu”. Wyszukiwanie znajduje dom także po kodzie domu
+  w badaniu (`a0043` i `A0043`). Ze starszym badaniem bez znacznika i bez wyszukiwania po kodzie.
+
+<!-- zdroj: app:b9a5ad6c src/ui/houses-ui.ts (summary.lookImage, house.lookImage; plný i jednoduchý řádek), strings.ts houses.lookImage · app:b8cfeb67 src/houses-view.ts (hledání podle id záznamu domu z GET /houses) -->
 
 <!-- zdroj: 3.35.0: app:56f6db78 src/ui/house-state-ui.ts houseStoryLookHtml (jedna značka na druh, task před status, waiting/held → queued, úkol podoby se stavem řádku queued bez druhé značky), src/house-bridge.ts rowWork (neznámá hodnota nic), src/research-link.ts house.storyState · strings.ts houses.st.story, storyDraft, storyQueued, storyRunning, look, lookUnknown, lookQueued, lookRunning · e2e/houses-research.spec.ts · CHANGELOG.cs.md 3.35.0 · dirigent:spec/145 T12 -->
 <!-- zdroj: app:src/ui/houses-ui.ts (lišta, obce, řádek, HOUSES_BATCH 40, openHouseRowMenu, akce výzkumu i pod prahem 96c78f0a) · src/houses-view.ts (hledání) · src/ui/tree-actions.ts housesRows (isActive && hasNumberedHouse, 0c97014e) · strings.ts houses.menu, intro, terms, searchPh, townOnly, onlyHistory, researchedOnly (169c35b0), sortLabel, sortNumber, sortOldest, sortPeople, sortResearched, count, townMeta, more, moreWhy, emptyHistory, emptyResearched, townHouses, pageItem · nález N3: okno i u adresy s ulicí a číslem -->
@@ -582,6 +587,12 @@ budynek, albo **automatycznie nic więcej**.
 - **Obowiązuje od:** badanie 1.38.0, aplikacja 3.33.0
 - **Pilnuje kod:** zadanie wyglądu tylko tam, gdzie jest co znaleźć, licencje obrazów, jedno „automatycznie więcej się
   nie da”.
+- **Od aplikacji 3.38.0:** w **Nazwach terenowych** nazwy przy tym domu zostają na górze w wierszach z rodzajem
+  i numerem; pozostałe nazwy terenowe miejscowości stoją pod „Nazwy terenowe miejscowości (12)” w jednym zawiniętym
+  wierszu mniejszym przygaszonym pismem, oddzielone „ · ” i bez rodzaju. Tak samo w aplikacji, w zapisanej stronie
+  i w druku.
+
+<!-- zdroj: app:63a3b803 src/house-page.ts (pomístní jména domu nahoře, ostatní jedním řádkem), strings.ts houses.page.lookTownFieldNames -->
 
 <!-- zdroj: research:src/core/houseauto.ts houseTaskDone 334, createLookTask (asked bez top; 1.40.0 b6ca9b0b: queueAt next v místě historie, když historie byla vyžádaná jako další), houseTaskForMaterial 484 (house.look.material) · src/commands/house.ts look, look-check (--next material|picture|source|none, house.look.unknown), picture, field-name · cs.json ui.house.look, lookCheck, lookNext.*, pictures, fieldNames, house.look.what/why/done · assets/method/house.md house-look · app:src/house-page.ts sec.look, lookUnknown · strings.ts houses.st.queuedLook · commity research 8561e5b1, 202c0927, 9242429a, app 21584d89 · dirigent:spec/145 T1 · nález: úkol podoby vyžádaný, ale ne na vršek -->
 

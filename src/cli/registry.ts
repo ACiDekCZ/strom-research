@@ -164,6 +164,12 @@ export const GLOBAL_OPTIONS: OptionDef[] = [
   { name: "timing", type: "boolean", description: "say how long each step took and how much of the disk it read (stderr; also STROM_TIMING=1): the line to send when strom is slow" },
   { name: "version", type: "boolean", description: "print the version of strom" },
   { name: "help", type: "boolean", short: "h", description: "help for a command" },
+  {
+    name: "args-file",
+    type: "string",
+    value: "<file|->",
+    description: "read the command line from this file (- for stdin), no shell in between: texts with any character, e.g. on Windows where strom.cmd runs through cmd.exe",
+  },
 ];
 
 export const WRITE_OPTIONS: OptionDef[] = [

@@ -111,7 +111,7 @@ function installed(env: Env): string[] {
  * starts an agent's CLI to list them): Codex's catalog for the account it keeps beside its config, its strong ones;
  * else the strong ones strom knows (agents/models.ts).
  */
-function offeredModels(id: string, env: Env): (ModelOption & { kept?: true })[] {
+export function offeredModels(id: string, env: Env): (ModelOption & { kept?: true })[] {
   if (id === "codex") {
     try {
       const strong = strongModels(parseCodex(fs.readFileSync(path.join(env.CODEX_HOME || path.join(userHome(env), ".codex"), "models_cache.json"), "utf8")));
@@ -124,7 +124,7 @@ function offeredModels(id: string, env: Env): (ModelOption & { kept?: true })[] 
 }
 
 /** A model's name as said beside its id (its own name, never translated): Claude Code's aliases as words. */
-function modelName(agent: string, id: string, offered: ModelOption[]): string {
+export function modelName(agent: string, id: string, offered: ModelOption[]): string {
   const label = offered.find((m) => m.id === id)?.label;
   if (label) return label;
   return agent === "claude" && /^\p{Ll}+$/u.test(id) ? id[0]!.toUpperCase() + id.slice(1) : id;

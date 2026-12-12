@@ -167,7 +167,11 @@ okna jest **Otwórz mały przykład**. Otwarte drzewo się nie zmienia.
 - **Obsługa:** aplikacja: **Otwórz mały przykład**, **Spróbuj ponownie**, **Zamknij**; mały przykład także przez
   **Nowe drzewo → Wypróbuj mały przykład** i link **Wypróbuj mały przykład** przy pustym drzewie.
 - **Obowiązuje od:** aplikacja 3.33.0 (mały przykład od aplikacji 3.29.0 pod nazwą **Wypróbuj drzewo przykładowe**)
+- **Od aplikacji 3.38.0:** położenia miejsc małego przykładu są zachowane jak po **Zachowaj**
+  ([A6.5.9](A6-views.md#A6.5.9)): ani mapa, ani miejsca nie zgłaszają przy nich podejrzanego położenia (**!**), nawet
+  gdy miejsca rodziny emigrantów leżą daleko od siebie.
 
+<!-- zdroj 3.38.0: app:222c99ef src/demo-tree.ts (places keptAt: placeGeoHash) · src/__tests__/demo-places-no-check.test.ts · dirigent:prace/1210-app-ux-opravy O5 -->
 <!-- zdroj: app:src/ui/showcase-open-ui.ts showcaseErrorText, showShowcaseError (retry jen offline a server), createShowcaseTree, dropShowcaseTree · src/showcase-download.ts downloadShowcase, showcaseRoomNeeded (2×), showcaseRoomShort, showcaseFetchFailure · src/ui/import-export.ts loadDemoTree, openDemoTree (markDemoTree) · index.html demo.tryDemoSmall (Nový strom, prázdný stav) · strings.ts sample.errTitle, errOffline, errServer, errSpaceTitle, errSpace, errBrokenTitle, errBroken, errFormat, retry, openSmall, demo.treeName, demo.tryDemoSmall · app b831dcdd -->
 
 <a id="S9.4"></a>

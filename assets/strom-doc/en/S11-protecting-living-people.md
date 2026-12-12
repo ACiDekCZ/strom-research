@@ -212,10 +212,13 @@ Every output going out has the block **Protecting living people** ([S11.2](#S11.
   family tree). A choice made by hand stays after switching the format ([A7.7](A7-book-pages-and-export.md#A7.7),
   [S6.6](S6-tree-from-another-program.md#S6.6)).
 - **Send to a relative:** the default from Settings at each opening; the living are counted within the scope (whole
-  tree, branch, person). The scope **Only the changes since the last share** has no choice: the change packet goes
-  with the same protection as the original share ("Changes are shared with the same protection as the original
-  share: {mode}."). When the original protection is not known (a share from an older version), the default from
-  Settings is used and the dialog says so.
+  tree, branch, person). A change file has no choice: it goes with the same protection as the share it belongs to
+  ([A7.10.1](A7-book-pages-and-export.md#A7.10.1)).
+  - **From app 3.38.0:** a share whose protection is not known (a share from an older version) goes only whole; the
+    default from Settings is not put in place of the share's protection. People added by the owner since the share
+    go in the change file protected the same way as in the share, never in full. **Send back** at the relative does
+    not choose the protection: the living people the share protected stay protected, people added by the relative
+    go in full ([A7.10.3](A7-book-pages-and-export.md#A7.10.3)).
 - **Poster:** the dialog **Export as poster** (SVG, PNG, Print / PDF). The living are counted among the people of the
   poster. The mark † and the colours of family lines come from the protected data: only people the rule
   [S11.1](#S11.1) holds deceased have †.
@@ -291,7 +294,17 @@ Every output going out has the block **Protecting living people** ([S11.2](#S11.
 - **Limits:** without living people in the output everything goes with full details and there is no mark.
 - **Since:** app 3.33.0; **Leave out the living** app 3.35.0; the change packet with houses and lists, printing a
   view, the Tree check, the CSV of Statistics, the Table's export and the book's texts app 3.36.0
+- **From app 3.38.0:** the protection of a share also holds for what comes back. In a reply to **Send to a relative**
+  the tree's living people are protected when the share protected them: they do not overwrite names or dates in the
+  tree. What the relative changed at protected living people is not in the change packet; the packet carries only at
+  whom and which details, without values, and the preview and the guide show them as not taken over
+  ([A8.5.2](A8-merging-trees.md#A8.5.2)). The same holds for houses the share protected with their living residents:
+  their changes are not taken over and the preview and the guide name them. When the share's protection is not known
+  (a share from an older version), names from initials and shortened dates of people who look protected in the reply
+  do not overwrite the tree's details.
 
+<!-- zdroj 3.38.0: app:24a07080 src/share-owner.ts listShareChoices (privacyUnknown → jen celý), ownerChangePreview (addedWhole false), relativeBackPacket · src/ui/share-ui.ts renderSharePrivacyBlock (samePrivacyAs, backKeep jen při privacy ≠ full), submitShareDialog keepFull addedSinceShare · src/share.ts looksProtected · strings.ts share.samePrivacyAs, backKeep (samePrivacy a privacyUnknown odstraněny) · dirigent:spec/179 K1.2, K3.1, K5.2, K5.3 -->
+<!-- zdroj 3.38.0: app:0001db69 src/share.ts replyProtectedIds · 7aeea9b2, 51dce35c src/share-diff.ts heldBack · strings.ts shareDiff.sectionHeldBack, heldBackNote · dirigent:prace/1210-app-ux-opravy C8, C9 -->
 <!-- zdroj: app:11d35186, fe52bfb2 src/ui/encryption-ui.ts exportPresetPrivacy, exportLivingCount, src/ui/import-export.ts:589 (applyLivingPrivacy, privacyMarkFor) · bda4fd2c src/ui/share-ui.ts (getBaselinePrivacy ?? Nastavení), strings.ts share.samePrivacy, share.privacyUnknown, share.scopeChanges · src/ui/export-image-ui.ts posterPrivacyMode, :475 (deceased = !living) · 355a550d src/ui/book-ui.ts, strings.ts book.coverProtected, familyPages.privacyWarn · src/ui/family-pages-ui.ts winPrivacy, windowSetLiving · src/ui/person-page-ui.ts pv-compact, strings.ts privacy.compactPrefix, windowLine, personPage.privacyWho · 0ad8f5e9 src/ui/privacy-block.ts windowPrintFooterCss, privacy.printProtected, printPage · 51223455 src/ui/house-page-ui.ts · fbc447a0 src/ui/table-view/table-privacy.ts protectTableExport (LIVING_KEPT, checks null), table-ui.ts exportPersonListCsv, strings.ts table.exportPrivacyWhat, exportListTitle · src/ui/gift-tree-ui.ts (PRIVACY_ORDER, privacyModeLabel) -->
 <!-- zdroj: 3.36.0: app:64a62a22 src/output-privacy.ts protectForOutput, OUTPUT_STEPS (sharePacket jako share, shared: ručně skrytá poloha domu nikdy; treeHealth z chráněného stromu) · 1e30adb1 src/share-diff.ts (domy, úpravy rodů, seznamy osob; nepovinná pole), src/output-privacy.ts protectTreeLists, strings.ts share.packet houses, lineageFixes, personLists · 8a478dca src/ui/view-print-ui.ts (isPrintShortcut, isPosterView: ne map a table, viewPrintProtected mode ≠ full a žijící, person-page-modal → printPersonPage, beforeprint print-living-note), strings.ts poster.printLiving, printLivingOther · de24f68d src/tree-health-file.ts healthLivingReplacements (namedAsLiving, textPrivacyMode), src/ui/tree-health-dialog-ui.ts healthPrivacyLineHtml, strings.ts health.outputsLine · d484e066 src/ui/tree-stats-ui.ts exportTreeStatsCsv (statsExport, SettingsManager.getOutputPrivacy), strings.ts treeStats.export.livingLeftOut · a7493cf5 src/ui/table-view/table-privacy.ts (sloupce výzkumu z chráněných dat) · 4f704057 src/book.ts bookTitlePage (titleData = chráněný strom), src/person-page.ts, src/family-pages.ts (protectResearchRefs) · dd03f315 strings.ts familyPages.selLivingNote · CHANGELOG.cs.md 3.36.0 „Ochrana žijících ve všech výstupech“ · dirigent:spec/166 K1.2, K1.3, K1.5, K1.6, C3, C7, C8 -->
 <!-- zdroj: app:a85c48b3 strings.ts book.coverOmitted, titleAncestorsOnly, titleDescendantsOnly, titleGiftOnly, omitNothing, personPage.omitLeft, giftTree.statShort.omit · src/book.ts:222 (žijící výchozí osoba: název bez jména), :237, :314 · src/person-page.ts:575 · src/gift-guide.ts:229 (omit: jen domácnost a výjimky, omitted) · src/house-page.ts:389 omitLiving · src/settings.ts:816 (omit jako výchozí) -->

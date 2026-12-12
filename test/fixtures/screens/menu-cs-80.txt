@@ -78,6 +78,8 @@ Opravy: co v tomto výzkumu zanechaly dřívější verze stromu nebo dřívěj�
   book-counts · Knihy stažené celé bez počtu snímků — nic nenalezeno
   again-waits · Úkoly ukládající snímky znovu, které čekají na méně — nic
                 nenalezeno
+  child-occupations · Povolání dětí, která jsou jen sloupcem formuláře — nic
+                      nenalezeno
 Enter vrátí do nabídky. 
 
 -----

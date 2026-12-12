@@ -198,6 +198,25 @@ swój raport.
 - **Obsługa:** terminal: `strom read B… --images 40-69 --question "…"`. Uruchomić na pierwszym planie i pozwolić mu
   dobiec do końca (często dziesięć minut i dłużej).
 - **Obowiązuje od:** badanie 1.0.0; pusty folder poza badaniem i `agent.addons` 1.14.0
+- **Od badania 1.43.0:**
+  - czytelnicy pracują także dla Codexu poniżej poziomu `full` (w sandboksie Codexu, gdzie innego agenta nie da się
+    uruchomić). `strom run` i `strom chat` w terminalu z takim Codexem otwierają przekaźnik: strom, którego agent
+    uruchamia w sandboksie, przekazuje polecenie czytelników (`strom read`, `clips`, `transcripts`, `media calibrate`,
+    `document read`, `document again`, `material sort`) plikiem do stroma poza sandboksem. Ten uruchamia to samo
+    polecenie nad tym samym badaniem i zwraca wyjście i wynik. Idzie to tylko przez pliki, nawet gdy sandbox ma
+    wyłączoną sieć. Nic innego poza sandboksem nie działa, a poziom zostaje taki, jaki wybrał człowiek
+    ([R12.5](R12-where-the-agent-works.md#R12.5)). Ślepy drugi odczyt `review --reread` się więc odbędzie;
+  - bez przekaźnika (Codex w aplikacji ChatGPT) `strom read` od razu odmawia i wypisuje całe polecenie, które człowiek
+    uruchomi w swoim terminalu. Wcześniej czytelnicy w sandboksie nie działali, a instrukcje kazały agentowi czytać
+    bez nich;
+  - czytelnik i każdy strom uruchomiony przez przekaźnik czyta tylko to, czego sandbox agenta nie mógł zapisać:
+    folder roboczy czytelników strom trzyma we własnym prywatnym folderze i przed każdym czytelnikiem go opróżnia.
+    Czytelnik Claude Code bierze tylko ustawienia użytkownika bez hooków, czytelnik Codexu traktuje folder jako
+    niezaufany, OpenCode działa bez ustawień projektu, Grok bez hooków i serwerów MCP innych agentów. Model
+    zaczynający się od `-` jest odrzucany. Szkic czytelnik pisze w swoim pokoju, a do badania przenosi się go kopią,
+    nigdy przez dowiązanie.
+
+<!-- zdroj: research:1f7423ff src/core/relay.ts (RELAY_ENV STROM_READER_RELAY, .strom/relay/<sezení>, příkazy čtenářů, JSON soubor bez shellu, výstup a kód, bez --args-file, --tree, --home, --trees, --shared, STROM_TREE), src/core/sandbox.ts, src/commands/read.ts (bez relé odmítnutí s celým příkazem), src/brief WITHOUT_READERS · research:02097734 src/commands/readers.ts readerDesk (soukromá složka, vyprázdněná), src/core/reader.ts readerSettings (Claude Code bez hooků, Codex nedůvěřovaná složka, OpenCode bez projektu, Grok bez cizích hooků a MCP), model „-“ odmítnut, koncept přes kopii -->
 
 <!-- zdroj: research:src/core/reader.ts:1-9 · src/commands/read.ts:1-4, :183-200, :226, :304-309, :514-523 · src/commands/readers.ts:73-81 readerDesk, :128 refuseReadersInArchive · src/core/reader.ts:307-313 readerSettings · src/agents/profiles.ts:5, :147 · src/core/config.ts:314 agent.addons · assets/method/reading.md:51-68 -->
 

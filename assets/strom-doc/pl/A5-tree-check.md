@@ -626,7 +626,11 @@ osoby**.
 - **Obowiązuje od:** aplikacja 1.9.9; lata z chrztu i zgonu 3.17.0
 - Scalenie dwóch osób jednego drzewa to coś innego niż scalenie dwóch drzew albo import drzewa genealogicznego do
   drzewa ([A8](A8-merging-trees.md)): to prowadzi kreator i można je cofnąć ([A8.12](A8-merging-trees.md#A8.12)).
+- **Od aplikacji 3.38.0:** w oknie **Scalanie osób** dawny **Podgląd** nazywa się **Porównaj krewnych**: pokazuje obok
+  siebie otoczenie obu osób w drzewie. Różniące się daty stoją w oknie jako data („10.8.1851”, „ok. 1850”), nie
+  w zapisanej postaci. Co okno wybiera wstępnie i co scalenie przenosi: [A5.6.3](#A5.6.3).
 
+<!-- zdroj 3.38.0: app:f012451c index.html person-merge-compare-btn, src/ui/merge-ui.ts previewPersonMerge (TreeCompare.showComparison), shownConflictValue (formatFlexDate) · strings.ts personMerge.compareSurroundings · dirigent:prace/1210-app-ux-opravy O5 -->
 <!-- zdroj: app:src/validation.ts:1084 birthYears, :1127 checkPossibleDuplicates STAND_IN_YEARS_SLACK · strings.ts treeManager.valGroupPossibleDuplicate, twoPeople · odkaz na A8: spec 134 (dokumentace „A5.6 odkaz“) -->
 
 <a id="A5.6.1"></a>
@@ -668,8 +672,64 @@ inaczej niż [A5.6](#A5.6): wynikiem podobieństwa jak przy scalaniu, nigdy z ni
 - **Obsługa:** **Przejdź do osoby**, **Użyj istniejącej** · wyłączenie **Ustawienia → Powiadomienia → Podpowiedzi
   duplikatów**.
 - **Obowiązuje od:** aplikacja 1.4.0
+- **Od aplikacji 3.38.0:** w oknie **Dodawanie dziecka** ostrzeżenie mówi też, że podobna osoba jest już dzieckiem
+  osoby: „{imię (*rok)} jest już dzieckiem tej pary.” albo „… jest już dzieckiem osoby {rodzic}.”
+  ([A9.11](A9-using-the-app.md#A9.11)).
+- **Od aplikacji 3.38.0:**
+  - każda podobna osoba ma też **To ta sama osoba – nie dodawać**: w oknie **Dodawanie …** za **Użyj istniejącej**,
+    w edytorze nowej osoby przed **Przejdź do osoby**. Zamyka formularz bez zapisu i bez pytania o niezapisane
+    zmiany; drzewo pokazuje istniejącą osobę w centrum i ją wyróżnia;
+  - nowa osoba zapisana, mimo że ostrzeżenie pokazywało podobną osobę, dostaje w powiadomieniu z **Cofnij** także
+    **Scal z Jan Horák…** (pierwsza osoba ostrzeżenia). Otwiera **Scalanie osób** z obiema osobami; którą zachować,
+    wybiera wstępnie okno ([A5.6.3](#A5.6.3)). Dotyczy edytora nowej osoby i okna **Dodawanie …**; po **Dodaj
+    i kolejne dziecko** i **Dodaj i kolejne rodzeństwo** (okno zostaje otwarte) się nie pojawia.
 
+<!-- zdroj 3.38.0: app:445ac752 src/ui/duplicate-suggest.ts renderDuplicateSuggest (buttons: person notAdd + main, relation main + notAdd; shownCandidate = results[0]), notAddSuggestedPerson (forceCloseModal / closeRelationModal, setFocus, centerOnPerson, highlightPerson), offerDuplicateMerge (addUndoToastAction), src/ui/misc.ts addUndoToastAction, src/ui/person-modal.ts (createdFirstId), src/ui/relation-modal.ts (keepOpen return před offerDuplicateMerge; jen batchOpen = nová osoba) · strings.ts duplicates.notAdd, duplicates.mergeWith · CHANGELOG.cs.md 3.38.0 · dirigent:prace/1210-app-178-p1 -->
+<!-- zdroj 3.38.0: app:471774be src/ui/duplicate-suggest.ts alreadyChildNotes (druhý rodič z rel-other-parent-select) · strings.ts duplicates.alreadyChildOfCouple, alreadyChildOf · dirigent:prace/1210-app-ux-opravy Z12 -->
 <!-- zdroj: app:src/ui/duplicate-suggest.ts:22 MAX_SUGGESTIONS, :75 runDuplicateCheck · findSimilarPersons SIMILAR_PERSON_THRESHOLD · strings.ts duplicateSuggest.settingLabel, useExisting -->
+
+<a id="A5.6.3"></a>
+### A5.6.3 Scalanie osób
+
+Okno **Scalanie osób** łączy dwie osoby jednego drzewa w jedną. Wybiera wstępnie, którą osobę zachować i która dana
+w sporze obowiązuje; człowiek może to zmienić. Dana, którą ma tylko jedna osoba, nie ginie.
+
+- **Którą zachować:** w **Zachowaj** stoi osoba z większą liczbą danych i powiązań (wypełnione dane, opowieść, formy
+  imienia i nazwiska, e-maile, rodzice, partnerzy, dzieci, wydarzenia, cytowane źródła, zdjęcia i dokumenty); przy
+  remisie osoba, z której okno otwarto. Gdy okno zachowuje tę drugą, pod **Zachowaj** stoi „więcej danych i powiązań
+  · otwarto dla: Jan Horak”. **Zamień** (⇄) zachowuje drugą osobę i przelicza wstępne wybory sporów. Inna osoba
+  wybrana w **Scal z** ustawia wstępne wybory od nowa: zachowuje się osoba z większą liczbą danych, przy remisie ta
+  w **Zachowaj**.
+- **Bez drugiej osoby:** okno otwarte tylko dla jednej osoby wypełnia w **Scal z** najbardziej podobną osobę drzewa
+  z notatką „najbardziej podobna osoba – można wybrać inną”. Nie proponuje osoby zastępczej ani rodziców czy dzieci
+  osoby; bez wystarczająco podobnej osoby pole zostaje puste.
+- **Co się stanie:** zdanie okna, np. „Osoba Jan Horak zostanie włączona do osoby Jan Horák. Powiązania, źródła
+  i zdjęcia zostaną przeniesione.”
+- **Spory:** tylko imię, nazwisko, data i miejsce urodzenia oraz data i miejsce zgonu, gdy mają je obie osoby i się
+  różnią. Przy każdym **Zachowaj** albo **Użyj z drugiej**; wstępnie wybrana opcja niesie powód. Rozstrzyga
+  pierwsze, co obowiązuje:
+  1. imię i nazwisko, dane urodzenia i zgonu: dana jednej osoby jest potwierdzona (ręcznie, przez badanie albo stan
+     udokumentowane lub prawdopodobne) albo ma cytowane źródło, a dana drugiej nic z tego: ta dana, „potwierdzone”
+     albo „ma źródło”;
+  2. daty: dokładniejsza data (dzień, potem miesiąc, potem rok, potem szacunek albo przedział): „dokładniejsze”;
+  3. imię i nazwisko: osoby z większą liczbą danych: „więcej danych”;
+  4. w przeciwnym razie **Zachowaj** bez powodu.
+- **Forma, która nie zostanie przejęta:** pod sporem o imię lub nazwisko stoi np. „Zapis Jan Horak zostanie zachowany
+  jako inna forma imienia lub nazwiska.” Forma trafia do innych form imienia i nazwiska cała (nieprzejęte nazwisko
+  z wynikowym imieniem i odwrotnie) jako **Inna pisownia** ([A4.7.1](A4-surnames-and-families.md#A4.7.1)); nie
+  zapisuje się, gdy osoba już ją ma albo gdy równa się wynikowemu imieniu i nazwisku.
+- **Luki się uzupełniają:** pusta dana zachowanej osoby przejmuje wartość drugiej: imię (także zamiast „?”),
+  nazwisko, płeć zamiast nieznanej, data, miejsce, adres i wiek przy urodzeniu i zgonie, przyczyna zgonu, tytuły,
+  pytanie, zmarł(a), numer badania (REFN) z typem, opowieść (nie łączy się), portret z kadrem i datą, stan danej
+  z przejętą wartością i ręczne potwierdzenie takiej danej, postać daty z pliku GEDCOM. Łączą się e-maile, inne formy
+  imienia i nazwiska z rodzajem, dalsi rodzice i oznaczenia innego programu, każde raz. Nie zależy to od tego, którą
+  osobę okno zachowuje.
+- **Obsługa:** aplikacja: menu osoby › **Więcej** › **Scal z…**; edytor osoby **Scal z…**; przy werdykcie badania
+  **Scal…** ([A5.6.1](#A5.6.1)); po zapisie nowej osoby **Scal z Jan Horák…** ([A5.6.2](#A5.6.2)). W oknie
+  **Zachowaj**, **Scal z**, ⇄ **Zamień**, **Porównaj krewnych** ([A5.6](#A5.6)), **Scal osoby**.
+- **Obowiązuje od:** aplikacja 3.38.0
+
+<!-- zdroj 3.38.0: app:445ac752 src/person-merge-defaults.ts personRichness, defaultKeep, backing (factConfirmation, researchConfirmation, STRONG_STATUS proven/probable → confirmed; factIsCited → source), datePrecision, defaultConflictChoice, namesNotTaken, src/ui/merge-ui.ts showPersonMergeDialog (bestDuplicateOf), setPersonMergePair, swapPersonMerge, updatePersonMergeHints, updatePersonMergeVariantNotes, updatePersonMergePreview (personMerge.into, why jen u předvybrané volby), detectFieldConflicts, src/merge/matching.ts bestDuplicateOf (SIMILAR_PERSON_THRESHOLD, bez zástupných, rodičů a dětí) · app:35b79ab8 src/person-merge-fill.ts fillMergeGaps (TEXT_GAPS, STATUS_OF, gedcomDates, isDeceased, refn, emails, addNameForms, story, photo, alsoChildOf, gedcomExtra, potvrzení) · src/ui/context-menu.ts, person-modal.ts btn-merge, duplicate-verdicts-ui.ts, duplicate-suggest.ts offerDuplicateMerge · strings.ts personMerge.* · CHANGELOG.cs.md 3.38.0 · dirigent:prace/1210-app-178-p1, 1210-app-178-p2, 1211-app-178-p3 -->
 
 <a id="A5.7"></a>
 ## A5.7 To nie błąd

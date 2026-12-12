@@ -59,6 +59,8 @@ const RARE: Record<string, string[]> = {
   grep: ["regex", "files"],
   // what a waiting task waits for is said when it is set waiting (task wait); edit fills it for an older one
   "task edit": ["on", "kind", "to", "request", "url"],
+  // --take-back: a task of the person's instruction only — its brief says it (brief.ts instructionLines)
+  "task wait": ["take-back"],
 };
 /** Where a source is cited — written once as +cite, the same in every command that takes all of it. */
 const CITE = ["cite", "locator", "quote", "information"];
