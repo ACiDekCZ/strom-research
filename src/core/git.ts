@@ -70,78 +70,142 @@ const UNSAFE_GIT_KEYS: readonly RegExp[] = [/^include\./u, /^includeif\./u, /^fi
 /** Words one of those keys holds: a config with none of them is read no further (most are git init's few lines). */
 const UNSAFE_GIT_WORDS = ["include", "filter", "diff", "merge", "hook", "worktree"];
 
-const gitDirs = new Map<string, string | undefined>();
-const settingsSeen = new Map<string, { stamp: string; key: string | undefined }>();
+/**
+ * What unsafeGitSettings found of a config's content (never of its stamp: an agent's sandbox writes a research's .git,
+ * and sets a file's times and size as it likes — N6, 1212). The content alone says what git would run of it.
+ */
+const settingsSeen = new Map<string, string | undefined>();
+const SETTINGS_SEEN_MAX = 64;
+/** A config larger than this is asked of git each time, never kept (a research's config is a few lines). */
+const SETTINGS_SEEN_BYTES = 64 * 1024;
 
-/** The git folder of the repository `cwd` is in (a .git folder, or the one a .git file names), if any. */
-function gitDirOf(cwd: string): string | undefined {
-  const start = path.resolve(cwd);
-  if (gitDirs.has(start)) return gitDirs.get(start);
-  let found: string | undefined;
-  for (let dir = start; ; dir = path.dirname(dir)) {
-    const dot = path.join(dir, ".git");
-    try {
-      const st = fs.statSync(dot);
-      if (st.isDirectory()) found = dot;
-      else if (st.isFile()) {
-        const m = /^gitdir:\s*(.+?)\s*$/mu.exec(fs.readFileSync(dot, "utf8"));
-        if (m) found = path.resolve(dir, m[1]!);
-      }
-    } catch {
-      // none here
-    }
-    if (found || path.dirname(dir) === dir) break;
+/** Whether `head` is a HEAD git takes (git's validate_headref): a link into refs/, "ref: refs/…", or a commit's hash. */
+function validHead(head: string): boolean {
+  try {
+    const st = fs.lstatSync(head);
+    if (st.isSymbolicLink()) return fs.readlinkSync(head).startsWith("refs/");
+    if (!st.isFile()) return false;
+    const text = fs.readFileSync(head, "latin1").slice(0, 256);
+    return /^ref:\s*refs\//u.test(text) || /^[0-9a-f]{40}/u.test(text);
+  } catch {
+    return false;
   }
-  if (found) gitDirs.set(start, found); // none is looked for again: git init makes one
-  return found;
 }
 
-/** The config files git reads of a repository: its git folder's and, for a linked worktree, the common one's. */
-function gitConfigFiles(gitDir: string): string[] {
-  const dirs = [gitDir];
+/** The common folder of a git folder: the one its commondir file names, else itself. */
+function commonDirOf(gitDir: string): string {
   try {
-    dirs.push(path.resolve(gitDir, fs.readFileSync(path.join(gitDir, "commondir"), "utf8").trim()));
+    const named = fs.readFileSync(path.join(gitDir, "commondir"), "utf8").replace(/[\r\n]+$/u, "");
+    return named ? path.resolve(gitDir, named) : gitDir;
   } catch {
-    // not a linked worktree
+    return gitDir;
   }
+}
+
+/** Whether git surely takes `dir` as a git folder (git's is_git_directory: a valid HEAD, objects and refs it can enter). */
+function surelyGitDir(dir: string): boolean {
+  if (!validHead(path.join(dir, "HEAD"))) return false;
+  const common = commonDirOf(dir);
+  try {
+    fs.accessSync(path.join(common, "objects"), fs.constants.X_OK);
+    fs.accessSync(path.join(common, "refs"), fs.constants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Every git folder git may take for the repository `cwd` is in — looked for anew each time, as git looks for it (a
+ * .git folder; the folder a .git file names; the folder itself when it is one, bare), never kept: an agent's sandbox
+ * may swap .git for a file naming another folder, or make .git one git refuses so that the folder above it is taken
+ * (N6, 1212). More than git takes rather than fewer: the search goes up until a folder git surely takes.
+ */
+function gitDirsOf(cwd: string): string[] {
+  const found: string[] = [];
+  for (let dir = path.resolve(cwd); ; dir = path.dirname(dir)) {
+    const dot = path.join(dir, ".git");
+    let st: fs.Stats | undefined;
+    try {
+      st = fs.statSync(dot);
+    } catch {
+      st = undefined;
+    }
+    if (st?.isFile()) {
+      // git's gitfile: "gitdir: <path>" from its first byte, the line ends cut; anything else git refuses (it stops there)
+      let text = "";
+      try {
+        text = fs.readFileSync(dot, "utf8");
+      } catch {
+        // git refuses it
+      }
+      const named = text.startsWith("gitdir: ") ? text.slice(8).replace(/[\r\n]+$/u, "") : "";
+      if (named) found.push(path.resolve(dir, named));
+      return found;
+    }
+    if (st?.isDirectory()) {
+      found.push(dot);
+      if (surelyGitDir(dot)) return found;
+    }
+    // the folder itself, a bare repository
+    if (fs.existsSync(path.join(dir, "HEAD"))) {
+      found.push(dir);
+      if (surelyGitDir(dir)) return found;
+    }
+    if (path.dirname(dir) === dir) return found;
+  }
+}
+
+/** The config files git reads of a git folder: its own (config.worktree) and its common folder's. */
+function gitConfigFiles(gitDir: string): string[] {
+  const dirs = [gitDir, commonDirOf(gitDir)];
   return [...new Set(dirs.flatMap((d) => [path.join(d, "config"), path.join(d, "config.worktree")]))];
+}
+
+/** The unsafe key (UNSAFE_GIT_KEYS) of a config's content, read by git itself from a copy of exactly that content. */
+function unsafeKeyOf(bytes: Buffer): string | undefined {
+  const text = bytes.toString("latin1").toLowerCase();
+  if (!UNSAFE_GIT_WORDS.some((w) => text.includes(w))) return undefined;
+  const content = bytes.toString("latin1");
+  if (settingsSeen.has(content)) return settingsSeen.get(content);
+  // git's own reading (never its includes: --file reads none), never a parser of strom's own — of a private copy, so
+  // what is checked is what was read, whatever is written into the research meanwhile
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "strom-gitcfg-"));
+  let key: string | undefined;
+  try {
+    const copy = path.join(dir, "config");
+    fs.writeFileSync(copy, bytes, { mode: 0o600 });
+    const r = spawnSync(gitProgram() ?? "git", ["config", "--file", copy, "--name-only", "--list"], { encoding: "utf8", env: gitEnv(), windowsHide: true, timeout: GIT_READ_TIMEOUT_MS });
+    const names = r.status === 0 ? r.stdout.split(/\r?\n/u).filter(Boolean) : [];
+    key = r.status === 0 ? names.find((n) => UNSAFE_GIT_KEYS.some((re) => re.test(n.toLowerCase()))) : "(the file git could not read)";
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+  if (content.length > SETTINGS_SEEN_BYTES) return key;
+  if (settingsSeen.size >= SETTINGS_SEEN_MAX) settingsSeen.delete(settingsSeen.keys().next().value!);
+  settingsSeen.set(content, key);
+  return key;
 }
 
 /**
  * A key of the repository `cwd` is in that would make git run a program (UNSAFE_GIT_KEYS), and its file — or undefined.
- * Each file read again only when it changed.
+ * Looked at anew before every git (N6, 1212): the git folder found as git finds it, each config read whole; only what
+ * git said of a content already seen is kept (by the content itself). A bridge, strom run and a chat live long and run
+ * git after an agent worked: nothing they saw before it counts.
  */
 export function unsafeGitSettings(cwd: string): { key: string; file: string } | undefined {
-  const gitDir = gitDirOf(cwd);
-  if (!gitDir) return undefined;
-  for (const file of gitConfigFiles(gitDir)) {
-    let st: fs.Stats;
-    try {
-      st = fs.statSync(file);
-    } catch {
-      continue;
-    }
-    const stamp = `${st.mtimeMs}:${st.size}:${st.ino}`;
-    let seen = settingsSeen.get(file);
-    if (!seen || seen.stamp !== stamp) {
-      let key: string | undefined;
-      let text = "";
+  for (const gitDir of gitDirsOf(cwd))
+    for (const file of gitConfigFiles(gitDir)) {
+      let bytes: Buffer;
       try {
-        text = fs.readFileSync(file, "utf8").toLowerCase();
-      } catch {
-        text = "";
+        bytes = fs.readFileSync(file);
+      } catch (e) {
+        if ((e as NodeJS.ErrnoException).code === "ENOENT" || (e as NodeJS.ErrnoException).code === "ENOTDIR") continue;
+        return { key: "(the file git could not read)", file };
       }
-      if (UNSAFE_GIT_WORDS.some((w) => text.includes(w))) {
-        // git's own reading of the file (never its includes: --file reads none), never a parser of strom's own
-        const r = spawnSync(gitProgram() ?? "git", ["config", "--file", file, "--name-only", "--list"], { encoding: "utf8", env: gitEnv(), windowsHide: true, timeout: GIT_READ_TIMEOUT_MS });
-        const names = r.status === 0 ? r.stdout.split(/\r?\n/u).filter(Boolean) : [];
-        key = r.status === 0 ? names.find((n) => UNSAFE_GIT_KEYS.some((re) => re.test(n.toLowerCase()))) : "(the file git could not read)";
-      }
-      seen = { stamp, key };
-      settingsSeen.set(file, seen);
+      const key = unsafeKeyOf(bytes);
+      if (key) return { key, file };
     }
-    if (seen.key) return { key: seen.key, file };
-  }
   return undefined;
 }
 

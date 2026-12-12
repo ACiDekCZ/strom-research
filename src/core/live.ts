@@ -1262,7 +1262,7 @@ import { foldText } from "./text.ts";
 import { knownNewerVersion, updateChannel } from "./update.ts";
 import { whatsNew } from "./whatsnew.ts";
 import type { SyncInput } from "./sync.ts";
-import { gitEnv, gitProgram, runGit } from "./git.ts";
+import { gitEnv, gitProgram, runGit, unsafeGitSettings } from "./git.ts";
 import { onRecentWorkedOut, RECENT_HOURS, recentChanges, recentKept, recentNow, recentTakeOver, type Recent } from "./recent.ts";
 import { findsForApp, treeFinds } from "./phone-finds.ts";
 import { diaryAsked } from "./diary.ts";
@@ -2349,12 +2349,14 @@ function writeLive(root: string, info: LiveInfo): void {
 }
 
 function head(root: string): string {
+  if (unsafeGitSettings(root)) return "";
   const r = spawnSync(gitProgram() ?? "git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8", env: gitEnv(), windowsHide: true });
   return r.status === 0 ? r.stdout.trim() : "";
 }
 
 /** The last commit and when it was made (the app: "changed 5 min ago"). */
 function tip(root: string): { head: string; at?: string } {
+  if (unsafeGitSettings(root)) return { head: "" };
   const r = spawnSync(gitProgram() ?? "git", ["log", "-1", "--format=%H%x1f%cI"], { cwd: root, encoding: "utf8", env: gitEnv(), windowsHide: true });
   const [head = "", at = ""] = r.status === 0 ? r.stdout.trim().split("\x1f") : [];
   return { head, ...(at ? { at } : {}) };
@@ -2367,6 +2369,7 @@ function saved(subject: string, body: string): string[] {
 }
 
 function subjects(root: string, from: string, to: string): string[] {
+  if (unsafeGitSettings(root)) return [];
   const r = spawnSync(gitProgram() ?? "git", ["log", "--format=%x1e%s%x1f%b", from ? `${from}..${to}` : "-1", to], { cwd: root, encoding: "utf8", env: gitEnv(), windowsHide: true });
   if (r.status !== 0) return [];
   const commits = r.stdout.split("\x1e").slice(1).reverse();
@@ -2408,7 +2411,7 @@ export function logPeriodAsked(q: URLSearchParams): { period?: LogPeriod } | { e
 /** The operations each commit logged (data/ops/*.jsonl only grow: its added lines), in the order they were made. */
 function opsByCommit(root: string, range: string[]): Map<string, Op[]> {
   const out = new Map<string, Op[]>();
-  const r = runGit(root, ["log", ...range, "--format=%x1e%H", "-p", "--unified=0", "--no-color", "--no-ext-diff", "--", "data/ops/"]);
+  const r = runGit(root, ["log", ...range, "--format=%x1e%H", "-p", "--unified=0", "--no-color", "--no-ext-diff", "--no-textconv", "--", "data/ops/"]);
   if (r.status !== 0) return out;
   for (const c of r.stdout.split("\x1e").slice(1)) {
     const [hash = "", ...rest] = c.split("\n");
