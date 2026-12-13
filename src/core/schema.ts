@@ -92,7 +92,7 @@ export const SCHEMAS: Partial<Record<RecordType, Record<string, Spec>>> = {
       of: {
         text: S({ req: true, max: 2000 }),
         certainty: S({ req: true, enum: HOUSE_CERTAINTIES }),
-        images: { t: "array", of: { url: S({ max: 2000 }), license: S({ max: 200 }), credit: S({ max: 300 }), file: R("input") } },
+        images: { t: "array", of: { url: S({ max: 2000 }), license: S({ max: 200 }), credit: S({ max: 300 }), file: R("input"), sha: S({ max: 64 }), mime: S({ max: 100 }), house: { t: "any" }, taken: { t: "any" }, at: S({ max: 40 }) } },
         origin: S({ req: true, enum: HOUSE_ORIGINS }),
       },
     },
@@ -244,6 +244,7 @@ export const SCHEMAS: Partial<Record<RecordType, Record<string, Spec>>> = {
     droppedBy: S({ enum: ["person"] }),
     houses: { t: "refs", to: "house" },
     asked: S({ max: 40 }),
+    lookDo: S({ enum: ["picture"] }),
     retried: { t: "object", of: { at: S({ req: true }), by: S({ req: true, max: 100 }), givenIn: S({ enum: ["app"] }), times: { t: "strings" } } },
     kinds: { t: "strings" },
     proposal: { t: "object", of: { source: R("source", true), text: S({ req: true }), by: S({ req: true, max: 100 }), at: S({ req: true }), why: S({ max: 1000 }), reading: S({ max: 64 }) } },

@@ -305,6 +305,8 @@ export interface HouseStoryState {
 export interface HouseLookState {
   status: "known" | "unknown" | null;
   task?: { state: HouseTaskState };
+  /** Its live task only takes its pictures in (spec 145 T14, feature house.takePicture): strom house picture. */
+  picture?: true;
 }
 
 function today(): string {
@@ -395,7 +397,11 @@ export function houseRows(tree: Tree, opts: { town?: string; index?: HouseIndex;
     if (h) {
       row.story = { status: h.story ? (h.story.draft ? "draft" : h.story.status) : null, ...taskState(storyTasks.get(h.id) ?? [], day, () => false) };
       const known = h.look?.text ? "known" : (h.unknown ?? []).some((u) => u.about === "look") ? "unknown" : null;
-      row.look = { status: known, ...taskState(mine.filter((t) => houseWork(t) === "look"), day, held) };
+      const lookTasks = mine.filter((t) => houseWork(t) === "look");
+      const lookTask = taskState(lookTasks, day, held);
+      // its task alive only takes its pictures in (spec 145 T14)
+      const picture = !!lookTask.task && lookTasks.some((t) => t.lookDo === "picture" && !t.retracted && t.state !== "done" && t.state !== "dropped");
+      row.look = { status: known, ...lookTask, ...(picture ? { picture: true as const } : {}) };
     }
   }
   const town = opts.town;
@@ -792,6 +798,8 @@ export function houseView(tree: Tree, row: HouseRow): Record<string, unknown> {
     archiveOnly: h?.archiveOnly ?? [],
     materials,
     ...(h?.sensitive?.length ? { sensitive: h.sensitive } : {}),
+    // as its row in the list (spec 145 T14: summary.picture, lookImage)
+    summary: houseSummary({ ...row, ...(h ? { record: h } : {}) }),
   };
   // its story (spec 145 T4): the text, approved or a draft, a new version beside it, its task — the app shows it, keeps
   // the living out of what it shares (house-privacy) by its people
@@ -827,14 +835,23 @@ export function houseView(tree: Tree, row: HouseRow): Record<string, unknown> {
   return out;
 }
 
+/** The picture of the house itself the research took into its materials (spec 145 T14): the first of its look's. */
+export function housePicture(h: House | undefined): { file: string; sha: string; at: string } | undefined {
+  const i = h?.look?.images?.find((x) => x.house === true && !!x.file);
+  return i?.file ? { file: i.file, sha: i.sha ?? "", at: i.at ?? "" } : undefined;
+}
+
 /**
  * A house's summary for a list: how many of each; `located` — the research put the house on the map (its location, the
  * person's confirmed one too), `look` — its look is known (only that: the text is the house's, GET /houses/<ref>), spec
- * 145 T9, features house.located and house.lookKnown; `lookImage` — the house's own look (never its municipality's) has an
- * image the house's page shows: a licence and an http(s) address (feature house.lookImage, the app's A17).
+ * 145 T9, features house.located and house.lookKnown; `picture` — the picture of the house itself taken into the
+ * research's materials (spec 145 T14, feature house.picture: the first image of its look with house true and a file),
+ * none when there is no such; `lookImage` — that there is one (feature house.lookImage, the app's A17; since T14 for
+ * every app: a link or an overview alone no more).
  */
-export function houseSummary(row: HouseRow): { events: number; holders: number; residents: number; unknown: number; materials: number; passed: number; located: boolean; look: boolean; lookImage: boolean } {
+export function houseSummary(row: HouseRow): { events: number; holders: number; residents: number; unknown: number; materials: number; passed: number; located: boolean; look: boolean; lookImage: boolean; picture?: { file: string; sha: string; at: string } } {
   const h = row.record;
+  const picture = housePicture(h);
   return {
     events: h?.timeline.length ?? 0,
     holders: h?.holders.length ?? 0,
@@ -844,7 +861,8 @@ export function houseSummary(row: HouseRow): { events: number; holders: number; 
     passed: h?.passed.length ?? 0,
     located: !!h?.location,
     look: !!h?.look?.text,
-    lookImage: !!h?.look?.images?.some((i) => !!i.license?.trim() && /^https?:\/\/\S/iu.test(i.url ?? "")),
+    lookImage: !!picture,
+    ...(picture ? { picture } : {}),
   };
 }
 

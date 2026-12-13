@@ -1937,6 +1937,8 @@ export const UI = {
   "ui.house.kept": "Nothing asked.",
   "ui.house.story.ask": "Write the story of the house {house} from what its research found?",
   "ui.house.story.asked": "The story of the house {house} comes first, at the next session of the research.",
+  "ui.house.picture.ask": "Take the pictures of the house {house} into the research's materials?",
+  "ui.house.picture.asked": "Taking in the pictures of the house {house} comes first, at the next session of the research.",
   "ui.history.past.redo": "The events of {region} will be looked for again (those found stay).",
   "ui.history.past.where.tree": "in the whole tree",
   "ui.history.past.region.hidden": "Hidden: everything of {region}",

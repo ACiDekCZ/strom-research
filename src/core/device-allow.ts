@@ -219,8 +219,9 @@ function writeAllowed(what: string, sub: string | undefined, act: string | undef
       return only(n === 1 || n === 2, "queue");
     case "houses":
       // the history of a house asked for, the person's word on it, a memory or files given it, its story asked for (spec
-      // 157 K1.2, K1.3); the history of the houses by itself on or off (POST houses) is a setting: the computer's
-      if (n === 2 && (sub === "request" || sub === "confirm" || sub === "material" || sub === "story")) return undefined;
+      // 157 K1.2, K1.3), its pictures asked to be taken in (spec 145 T14, as its story); the history of the houses by
+      // itself on or off (POST houses) is a setting: the computer's
+      if (n === 2 && (sub === "request" || sub === "confirm" || sub === "material" || sub === "story" || sub === "picture")) return undefined;
       return deny(n === 1 ? "houses.auto" : "houses");
     case "runs":
       // a run asked to stop, or to finish now (spec 157 K3.3: {finish: true})

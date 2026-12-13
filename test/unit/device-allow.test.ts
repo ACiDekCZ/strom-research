@@ -134,6 +134,8 @@ const ALLOWED: Case[] = [
   ["POST", "houses/confirm", { house: "A12", what: "notSame" }],
   ["POST", "houses/material", { house: "A12", memory: { text: "…" } }],
   ["POST", "houses/story", { house: "A12" }],
+  // its pictures asked to be taken in (spec 145 T14): as its story
+  ["POST", "houses/picture", { house: "A12" }],
   // a task put aside, given up, brought back (spec 157 K1.4)
   ["POST", "queue/T0007", { do: "park" }],
   ["POST", "queue/T0007", { do: "drop" }],

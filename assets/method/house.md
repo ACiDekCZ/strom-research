@@ -132,6 +132,23 @@ its point — and write what it says:
 
     house add look A0001 --text "<a brick farmhouse with a barn, its gable to the green>" --certainty medium --image https://example.org/photo --license "CC BY 4.0"
 
+**A picture of the house itself** (it alone, or the main thing in it): strom
+takes it into the research's materials — give its page and the address of its
+file, and strom fetches the file itself (one request, at the host's pace).
+Take the scaled version where the source offers one (a larger preview of the
+file, about 2560 px), never the full size for nothing;
+its credit and licence as the source gives them. A picture that shows the
+house among others (the green, a street): only its link, `--overview`. The
+brief lists the addresses of its look not taken in yet:
+
+    house add look-picture A0001 --url https://example.org/wiki/File:Lhota_9.jpg --file https://example.org/thumb/Lhota_9.jpg/2560px-Lhota_9.jpg --credit "<author>" --license "CC BY-SA 4.0"
+    house add look-picture A0001 --url https://example.org/green --overview
+
+A task that only takes the pictures in (the brief says so: the person asked)
+does only that — nothing else of its look. A picture strom could not take in
+(it says why), and none to take: once, with why —
+`house add look-check A0001 --next none --text "<why not taken in>"`.
+
 What more of it can only be found by hand: `house add unknown A0001 --look
 --text "…"` and `house add manual A0001 …` (the indication sketch: the
 cadastral area, the sheet, the parcel, its link). Nothing else of the house.
@@ -143,7 +160,8 @@ cadastral area, the sheet, the parcel, its link). Nothing else of the house.
   robots.txt and terms as strom enforces them (`strom net web --check <url>`).
   A site whose terms forbid AI by name: only a link by hand
   (`strom house add manual A0001`), never read. Nothing logged into, bought,
-  ordered or sent. Downloads only under a free licence, else the link.
+  ordered or sent. Downloads only under a free licence, else the link — a
+  picture of the house itself only through `house add look-picture`.
 - **Out only the municipality, the house number, its coordinates and the names
   of people who died more than a hundred years ago.** Today's holders and
   residents are never looked for nor written; an event of the 20th century

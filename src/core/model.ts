@@ -1034,6 +1034,11 @@ export interface Task extends BaseRecord {
    */
   asked?: string;
   /**
+   * A look task of a house that only takes its pictures in (spec 145 T14; strom house picture, the Strom app's POST
+   * /houses/picture): picture. Optional: an older strom keeps it and ignores it.
+   */
+  lookDo?: "picture";
+  /**
    * The person returned it to the agent from What waits (strom task wake --retry: the menu, the Strom app) — images its
    * archive's browser held back, or that the agent's browser reaches now: the last time (at), by whom, given in the app,
    * and the last times (at most 5, ISO) — the queue counts only the sessions after it, at most RETRY_MAX returns a day
@@ -1534,7 +1539,13 @@ export interface HouseResident extends HouseItem {
 export interface HouseLook {
   text: string;
   certainty: HouseCertainty;
-  images?: { url?: string; license?: string; credit?: string; file?: string }[];
+  /**
+   * Pictures of its look (spec 145 T14): a link (url, under a free licence); a picture taken into the research's materials
+   * by strom itself (strom house add look-picture): file (I…), sha, mime, house true, taken true, at, url the picture's
+   * page; an overview that shows the house among others (house false, a link only). An item without house is an older
+   * link nobody has taken. Optional fields: an older strom keeps them and ignores them.
+   */
+  images?: { url?: string; license?: string; credit?: string; file?: string; sha?: string; mime?: string; house?: boolean; taken?: true; at?: string }[];
   origin: HouseOrigin;
 }
 
