@@ -286,7 +286,10 @@ test("every example in the help runs", opts, async () => {
       // the person's answer set right or taken back (task answer): this world holds none waiting for the agent — its
       // answer says so (run whole in test/cli/waiting-answer-edit.test.ts)
       const noAnswer = def.path.join(" ") === "task answer" && /holds no answer of the person/.test(r.err + r.out);
-      if (r.code !== 0 && !notReturned && !notInstruction && !noAnswer && !(def.path.at(-1) === "revert" && /nothing to put back/.test(r.err + r.out))) failures.push(`${example}\n    → ${(r.err || r.out).trim().split("\n").slice(0, 2).join(" | ")}`);
+      // a suggested line closed or reopened (research suggest S-… --close|--reopen): this world's tree suggests none — its
+      // answer says so (run whole in test/cli/directions-suggest.test.ts)
+      const noSuggestion = def.path.join(" ") === "research suggest" && /is not suggested now|is not closed/.test(r.err + r.out);
+      if (r.code !== 0 && !notReturned && !notInstruction && !noAnswer && !noSuggestion && !(def.path.at(-1) === "revert" && /nothing to put back/.test(r.err + r.out))) failures.push(`${example}\n    → ${(r.err || r.out).trim().split("\n").slice(0, 2).join(" | ")}`);
     }
   }
   assert.deepEqual(failures, []);

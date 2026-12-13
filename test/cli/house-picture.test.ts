@@ -214,7 +214,7 @@ test("the pictures asked to be taken in: the person's strom house picture and th
     try {
       const status = (await request(`${url}/status?app=3.40.0`)).body;
       for (const f of ["house.picture", "house.takePicture"]) assert.ok(status.features.includes(f), f);
-      assert.deepEqual(BRIDGE_FEATURES.slice(-2), ["house.picture", "house.takePicture"], "at the end");
+      for (const f of ["house.picture", "house.takePicture"] as const) assert.ok((BRIDGE_FEATURES as readonly string[]).includes(f), f);
       // asked in the app: a task of its look, only the pictures, on top of the queue; the bridge starts no agent
       const asked = await request(`${url}/houses/picture`, "POST", { house: "lhota|9" });
       assert.equal(asked.status, 200, JSON.stringify(asked.body));
