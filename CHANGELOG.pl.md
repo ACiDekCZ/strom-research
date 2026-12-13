@@ -5,6 +5,22 @@
 Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia instalacji są na
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases) (po angielsku).
 
+## 1.44.0
+
+- **Odpowiedzi z aplikacji Strom:** odpowiedź napisana w aplikacji Strom na zadanie, które na nią czeka (pytanie do
+  rodziny, doprecyzowanie, na co zadanie czeka), trafia w kolejce na pierwsze miejsce, a zadanie pokazuje ją jako
+  udzieloną; dopóki agent jej nie przejmie, można ją poprawić albo wycofać.
+- **Proponowane linie:** badanie proponuje nowe linie na podstawie samego drzewa – przodków bez rodziców, którzy nie są
+  jeszcze w żadnej linii, oraz gałąź, która urosła poza wszystkimi liniami (`strom research suggest`). Zamknięta
+  propozycja wraca tylko wtedy, gdy jej gałąź naprawdę urosła; aplikacja Strom pokazuje propozycje w Liniach.
+- **Sprawdzenie drzewa obok trwającego badania:** sprawdzenie drzewa uruchomione od razu rusza obok przebiegów, które
+  już pracują, jeśli pozwala na to limit jednoczesnych przebiegów; sprawdzenie oddane niedokończone przy limicie czasu
+  jest kontynuowane w tym samym przebiegu, najwyżej do swojej szacunkowej liczby sesji i jednej więcej.
+- **Zdjęcie domu:** obraz, który pokazuje właśnie ten dom, zostaje przejęty do materiałów domu w badaniu wraz z autorem,
+  licencją i odnośnikiem do pierwotnego źródła (`strom house add look-picture`); widok całej wsi pozostaje odnośnikiem.
+  Obrazy domów znalezione wcześniej są przejmowane na życzenie (`strom house picture`), a aplikacja Strom robi z nich
+  portret domu.
+
 ## 1.43.0
 
 *12.12.2026 · współpracuje z aplikacją Strom 3.38.0.*

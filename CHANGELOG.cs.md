@@ -5,6 +5,21 @@
 Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou na
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases) (anglicky).
 
+## 1.44.0
+
+- **Odpovědi z aplikace Strom:** odpověď napsaná v aplikaci Strom k úkolu, který na ni čeká (dotaz rodině, upřesnění,
+  na co úkol čeká), jde ve frontě jako první a úkol ji ukazuje jako odpovězenou; dokud ji agent nezpracuje, jde opravit
+  nebo vzít zpět.
+- **Navržené linie:** výzkum navrhuje nové linie podle samotného stromu – předky bez rodičů, kteří ještě nejsou v žádné
+  linii, a větev, která narostla mimo všechny linie (`strom research suggest`). Zavřený návrh se vrátí, jen když jeho
+  větev opravdu narostla; aplikace Strom ukazuje návrhy v Liniích.
+- **Kontrola stromu vedle běžícího výzkumu:** kontrola stromu spuštěná hned se rozběhne vedle běhů, které už pracují,
+  když to dovolí limit souběžných běhů; kontrola vrácená nedokončená při časovém limitu pokračuje v témže běhu, nejvýš
+  do svého odhadu a ještě jedné session.
+- **Obrázek domu:** obrázek, který ukazuje přímo ten dům, se převezme do materiálů domu ve výzkumu s autorem, licencí
+  a odkazem na původní zdroj (`strom house add look-picture`); pohled na celou ves zůstává odkazem. Obrázky domů
+  nalezené dřív se převezmou na vyžádání (`strom house picture`) a aplikace Strom z nich udělá portrét domu.
+
 ## 1.43.0
 
 *12. 12. 2026 · patří k aplikaci Strom 3.38.0.*
