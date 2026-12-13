@@ -11,7 +11,7 @@ z novější verze mají u sebe její číslo.
 | **Stránky rodu**, **Stránky stromu** | propojený soubor stránek rodů, rodin a osob ([A7.5](#A7.5)) |
 | **Stránka osoby** | celý život jedné osoby, k prohlížení, tisku a uložení jako HTML ([A7.6](#A7.6)) |
 | **Aplikace i s daty (HTML)** | samostatný soubor s aplikací a stromem ([A7.7](#A7.7)) |
-| **Poslat rodině** | jeden soubor e-mailem k otevření, doplnění a poslání zpět ([S11.4](S11-protecting-living-people.md#S11.4)) |
+| **Poslat rodině** | jeden soubor e-mailem k otevření, doplnění a poslání zpět ([A7.10](#A7.10), ochrana [S11.4](S11-protecting-living-people.md#S11.4)) |
 | **Plakát** | aktuální pohled jako SVG, PNG nebo vícestránkové PDF ([S11.4](S11-protecting-living-people.md#S11.4)) |
 | **Darovat rodokmen** | balíček ZIP s rodokmenem jedné osoby nebo páru: průvodní list, aplikace, stránky, kniha, vějíř, GEDCOM ([A7.9](#A7.9)) |
 | **Záloha dat (JSON)**, **GEDCOM**, **Tabulka osob (CSV)** | data pro obnovení a pro jiné programy ([A2](A2-loading-a-family-tree.md)); záloha je výstup pro sebe ([S11.5](S11-protecting-living-people.md#S11.5)); vlastní sloupce, filtr a řazení: export z pohledu Tabulka ([A6.7.9](A6-views.md#A6.7.9)) |
@@ -182,7 +182,7 @@ Kniha rodu je kniha ke čtení od začátku: rodokmen, rodiny po generacích, vy
 Kniha rodu, rodinné stránky a stránky a kniha dárku říkají o osobě a rodině totéž co stránka osoby
 ([A7.6](#A7.6)). Rodina na stránkách je jako kapitola rodiny v knize.
 
-- **Další tvary jména** (jiný pravopis, přezdívka, jméno po statku) stojí pod jménem: „též Jan, Johann“.
+- **Jiné tvary jména** (jiný pravopis, přezdívka, jméno po statku) stojí pod jménem: „též Jan, Johann“.
 - **Dějiny za života** osoby ([A6.3.8](A6-views.md#A6.3.8)): v knize část **Doba (dějiny)**, na každé stránce osoby
   rodinných stránek a v dárku skupina **Dějiny**; osoba ani rodiče bez místa s rokem mají jen větu pod časovou osou.
 - **Časová osa osoby** v knize má i účast na cizí události (kmotr, svědek, [A10.5](A10-shared-events.md#A10.5)), jako
@@ -380,10 +380,16 @@ na mapě, osu života s dějinami, výřezy z matrik a prameny a oddíl **Pro ba
   u údajů v kartě osoby**. **Uložit jako HTML** má řádek **Spolehlivost údajů** (pamatuje se pro strom, jinak
   z Nastavení). Oddíl **Pro badatele** má místo jistoty údajů skupinu **Doložení údajů** („Doloženo prameny: 12
   z 20 údajů“) ([S7.11](S7-reliability-and-verification.md#S7.11)).
+- **Od aplikace 3.38.0:** mapa **Míst života** seskupí blízká místa do shluků podle polí mřížky: shluk je pilulka
+  s počtem, popsaná největším místem „a okolí“ (na počítači s roky); dlouhý název se zkrátí na konci slova a popisky
+  se vejdou do výřezu mapy. Klik na značku nebo shluk vypíše jeho místa v panelu pod mapou (**Zrušit výběr**,
+  **Ukázat v seznamu**), druhý klik výběr zruší. Pro tisk a bez JavaScriptu stojí pod mapou **Shluky na mapě**
+  („Dolní Lhota a okolí (3): 1, 2, 5“). Stejně ve stránkách rodu a v uložených souborech.
 - **Ovládání:** nabídka karty osoby, **Stránka osoby**; také z vějíře; od aplikace 3.35.0 i z editoru osoby, první
   položka nabídky ⋯ u řádku **Rod** ([A4.2](A4-surnames-and-families.md#A4.2)).
 - **Platí od:** aplikace 3.18.0
 
+<!-- zdroj: app:0984be37 src/person-page-map.ts (shluky po polích mřížky, pilulka s počtem, areaMore, panel výběru pickClear/pickShow, klíč keyTitle/keyItem), src/map-label-fit.ts, src/family-pages-html.ts · strings.ts personPage.map.* -->
 <!-- zdroj 3.37.0: app:59769ebc, ffcd00aa src/person-page.ts (karty, čipy a štítky svazků, vějíř předků: krátký tvar roku), d28f9c9d (bereaved „po smrti partnera“, bez šrafy) · strings.ts personPage.chart.bereaved · CHANGELOG.cs.md 3.37.0 „Jednotné výstupy“ -->
 <!-- zdroj 3.37.0: app:df3582fe src/person-page.ts (značky, řádek původu, legenda, research.certainty), src/ui/person-page-ui.ts:1541 reliability (getPersonPageExport, isOutputReliability) · strings.ts personPage.research.certainty, sourced, reliability.help · dirigent:spec/167 §2 -->
 
@@ -759,3 +765,108 @@ toho, kdo bude ve výzkumu pokračovat. Výchozí je vypnutá; bez ní je výře
 - **Platí od:** aplikace 3.36.0
 
 <!-- zdroj: app:93007c71 src/gift-tree.ts GiftCut.extended, islandsOff, giftCutIds (bloodCutIds + islandFamiliesOf, jen included), islandFamiliesOf (edge.hypos joins/join přes refnIndex bez dvojích čísel; island.hypos join → osoba výřezu; rodina = ostrovní osoby přes rodiče, děti, partnery mimo výřez), giftTreeCut (kniha, stránky, vějíř, plakát), giftIslandCount, giftIslandsIn · src/privacy.ts stripResearchWork (hypotézy a ostrov zůstanou, úkoly, hledání, čekání pryč) · src/gift-research-trace.ts giftResearchTrace (NOTE head/variants/join/shown/island, _STROM_EDGE/_STROM_ISLAND jen s číslem v souboru, omitted) · src/gift-package.ts:499 (withRefs = rozšířený pro aplikaci a GEDCOM, treeRefs = giftTreeCut pro stránky, knihu, vějíř, list), :689 outsideTree (app || gedcom) · src/gift-cover.ts:524 C.outsideTree, giftFacts z data · src/ui/gift-tree-ui.ts giftExtendedChoice (jen islandAll > 0), giftIslandList, giftSetExtended (islandsOff zůstanou), menu O.menuRemove, previewModel offTree, giftSettingsRows outside.summary, shownJoinsOf · src/gift-memory.ts parseCut extended, islandsOff · src/gift-batch.ts giftOwnDiff · src/ui/import-export.ts exportPersonExtended (z paměti daru, setExportPersonExtended neukládá), exportPersonCut (bez islandsOff), exportScoped byBlood (CSV), bookFromExportDialog (selection gift), posterFromExportDialog, exportTargetTreeGedcom researchTrace · index.html export-person-ext (hidden bez výzkumu) · src/ged-parser.ts:4559 (_STROM_* jen se SOUR STROM_RESEARCH) · strings.ts giftTree.outside.*, giftTree.trace.*, giftTree.cover.outsideTree · dirigent:spec/163 K1.1–K1.6, K2.1, K2.2 · dirigent:prace/1202-app-163-rozsireny-vyrez, 1203-app-163-vyrez-opravy -->
+
+<a id="A7.10"></a>
+## A7.10 Poslat rodině
+
+**Poslat rodině** uloží strom (celý, větev, rodokmen osoby nebo seznam osob) jako jeden soubor HTML s aplikací,
+který příbuzný otevře v prohlížeči, doplní a pošle zpět. Ochranu žijících v souboru popisuje
+[S11.4](S11-protecting-living-people.md#S11.4), sloučení odpovědi [A8.5.2](A8-merging-trees.md#A8.5.2).
+
+| Kdo | Co jde poslat | Popis |
+|---|---|---|
+| vlastník stromu | celý strom, větev, rodokmen osoby, seznam osob; **Jen změny** pro dřívější sdílení | [A7.10.1](#A7.10.1) |
+| vlastník i příbuzný | fotky zmenšené, plné nebo žádné; velikost souboru předem | [A7.10.2](#A7.10.2) |
+| příbuzný, který soubor dostal | **Jen změny** nebo **Celý strom** zpět | [A7.10.3](#A7.10.3) |
+
+- **Ovládání:** aplikace: **Export…** › **Poslat rodině**; u příbuzného lišta nad stromem › **Poslat soubor zpět**.
+- **Platí od:** aplikace 1.6.0 (balíček změn 1.8.0); sdílení pod jménem, fotky a **Poslat zpět** aplikace 3.38.0
+
+<!-- zdroj 3.38.0: app:d3d493ae, 36b8c870, 37685130, f3ed60e3 src/ui/share-ui.ts showShareDialog, renderShareChoices, renderShareBack · index.html share-modal · strings.ts share.dialogTitle, scopeLabel, collabSend, backTitle · CHANGELOG.cs.md 3.38.0 „Poslat rodině a zpět“ · dirigent:spec/179 K1.1–K5.3 · dirigent:prace/1210-app-179-poslat-rodine-2 -->
+
+<a id="A7.10.1"></a>
+### A7.10.1 Pro koho a jen změny
+
+Každé sdílení si strom pamatuje. Sdílení celého stromu pak příště nemusí jít znovu celé: stačí soubor se změnami
+od posledního souboru, který příbuzný dostal.
+
+- **Pro koho** (volitelné): sdílení se uloží pod tímto jménem („Sdílení se uloží pod tímto jménem; příště půjde poslat
+  jen změny.“). Bez jména se jmenuje podle data („Sdílení 3. 12.“). Strom si pamatuje nejvýš 50 sdílení, nejstarší
+  odchází první.
+- **Co poslat** má pod volbami celého stromu, větve a osoby skupinu **Jen změny od předchozího sdílení**: pro každé
+  sdílení řádek „Jen změny – Marie · 3. 12. · celý strom“. Sdílení, kterému jde jen celý soubor, je tam neaktivní
+  („Marie · 3. 12. · jen celý soubor“).
+- **Kdy jdou jen změny:** sdílení celého stromu, jehož stav (data, jak odešla) je v zařízení uložený a jehož ochrana
+  žijících je známá. Sdílení větve, rodokmenu osoby nebo seznamu jde jen celé. Uložený stav drží strom u posledních
+  5 uložených souborů; sdílení se starším stavem jde jen celé („… jen změny poslat nejde, stav toho sdílení už není
+  uložený. Pošle se celý soubor.“). Se zapnutým šifrováním a zamčenou relací se stav neuloží.
+- **Věta pod volbou:** „Od sdílení 3. 12. se změnilo: … (0,4 MB). Soubor se přidá do stromu ze sdílení 3. 12.“;
+  když se nic nezměnilo („Od sdílení 3. 12. se nic nezměnilo.“), tlačítko uložení zůstane neaktivní. Změny se počítají
+  proti poslednímu souboru téhož sdílení (prvnímu sdílení nebo poslednímu souboru se změnami).
+- **Ochrana:** soubor se změnami jde se stejnou ochranou jako sdílení („Stejná ochrana jako při sdílení 3. 12.:
+  {režim}. Nevolí se znovu.“). Osoby přidané od sdílení jdou chráněné stejně, nikdy celé.
+- **Nabídka:** když je zvolený celý strom a v poli **Pro koho** je jméno sdílení, kterému jdou jen změny, dialog
+  nabídne „Marie: jde poslat jen změny od sdílení 3. 12. (0,4 MB).“ s tlačítkem **Poslat jen změny**.
+- **Předchozí sdílení (N):** seznam sdílení s datem, rozsahem, ochranou a tím, jestli jdou změny. **Přejmenovat**
+  změní jméno na místě (Enter nebo odchod z pole jméno uloží, Esc ho vrátí). **Smazat záznam** se zeptá: „Sdílení
+  „Marie“ zmizí ze seznamu i s uloženým stavem; pak půjde poslat jen celý soubor. Odpověď na jeho soubor se pozná
+  i dál.“
+- **Soubor** se jmenuje `{strom}-{pro koho}.strom-changes.json` (**Uložit soubor se změnami**) a nemá heslo; pole
+  **Pro koho** u něj není. Po uložení je dalším stavem sdílení strom, jak v souboru odešel.
+- **U příbuzného:** soubor se změnami se přidá jen do stromu, který vznikl z tohoto sdílení, a jen jednou; otevřený
+  znovu řekne „Tyto změny už ve stromu jsou — není co přijmout.“ Soubor jiného sdílení téhož odesílatele otevře okno
+  **Tyto změny patří k jinému sdílení** („Soubor se změnami, který posílá Marie, navazuje na sdílení z 3. 12., ze
+  kterého tento strom nepochází. …“) jen s tlačítkem zavřít. Osoba, kterou příbuzný sám přidal a která se k němu vrací
+  chráněná (iniciály, rok), doplní jen to, co jeho strom nemá; jeho údaje nepřepíše.
+- **Ovládání:** **Poslat rodině**: **Pro koho**, **Co poslat**, **Předchozí sdílení (N)** › **Přejmenovat**,
+  **Smazat záznam**.
+- **Platí od:** aplikace 3.38.0
+
+<!-- zdroj 3.38.0: app:d3d493ae, 36b8c870 src/ui/share-ui.ts renderShareChoices (optgroup changesGroup, changesFor, wholeOnly), renderShareEarlier, startShareRename (Enter/Escape/blur), deleteShareRecord, renderShareScopeSum (changesSince, changesNone → btn.disabled, noBaseline, suggestChanges), submitShareDialog recordShare (každé sdílení; bez jména unnamedShare) · src/tree-manager.ts recordShare (SHARED_EXPORT_IDS_KEPT 50), renameShare, deleteShare (sharedExportIds zůstává) · src/share-owner.ts listShareChoices (scope ≠ whole → jen celý; noBaseline; privacyUnknown), ownerChangePreview (buildProtectedChangePacket addedWhole: false; empty bez heldBack), ownerChangeFileName, advanceShareBaseline, findPacketTarget (otherShare), ownerPacketTaken · src/share-baselines.ts MAX_BASELINES_PER_TREE 5, enforceRetention, pruneShareBaselines, saveBaselineJson (šifrování zamčené → neuloží) · 12bbe53a src/share-diff.ts applyThreeWay mergeObject fill · strings.ts share.recipientLabel, recipientHint, unnamedShare, changesGroup, changesFor, wholeOnly, changesSince, changesNone, samePrivacyAs, suggestChanges, suggestChangesBtn, noBaseline, earlier, rename, deleteRecord, deleteRecordConfirm, recordMeta, saveChanges, shareDiff.alreadyApplied, otherShareTitle, otherShare · dirigent:spec/179 K3.1 -->
+
+<a id="A7.10.2"></a>
+### A7.10.2 Fotky a velikost souboru
+
+Fotky jsou v souboru nejtěžší. Dialog řekne velikost souboru ještě předtím, než ho vytvoří.
+
+- **Fotky:** **Zmenšené** (výchozí), **Plné**, **Bez fotek**. Zmenšené: obrázek, jehož delší strana je nad 1600 px,
+  jde do souboru jako JPEG s delší stranou 1600 px; PDF a jiné dokumenty jdou, jak jsou. Strom vlastníka se nemění,
+  zmenšuje se jen kopie v souboru. Výřez portrétu sedí i na zmenšené fotce. Dialog si pamatuje poslední volbu.
+- **Velikost:** „Soubor bude mít asi 12 MB (aplikace …, data a 85 fotek …).“; u větve, osoby a seznamu jen fotky
+  osob výřezu („… Jen fotky osob tohoto výřezu.“). Během počítání „Velikost se počítá…“.
+- **Nad 20 MB:** „Soubor má asi 27 MB, e-mail ho nemusí přenést.“ s tlačítky **Zmenšit fotky** (u plných fotek)
+  a **Bez fotek**, u sdílení, kterému jdou jen změny, i **Poslat jen změny**. Soubor jde uložit i tak.
+- **Soubor se změnami** nese jen nové a změněné fotky („Fotky jen nové a změněné: 3 fotky, zmenšené.“), s **Bez fotek**
+  žádné („Nové a změněné fotky do souboru nepůjdou.“). Zmenšená kopie fotky, která se ve stromu nezměnila, není změna.
+- **Ovládání:** **Poslat rodině** › **Fotky**; u příbuzného **Poslat zpět** stejně.
+- **Platí od:** aplikace 3.38.0
+
+<!-- zdroj 3.38.0: app:37685130, 12bbe53a src/share-photos.ts shrinkMediaForShare (ATTACHMENT_MAX_SIDE 1600, JPEG, shrunkFrom, PDF beze změny, strom beze změny), sharePacketMedia (jen nové a změněné; zmenšená kopie není změna), estimateShareData, SHARE_SIZE_WARN_BYTES 20 MB, shareSizeText · src/attachments.ts ATTACHMENT_MAX_SIDE · src/settings.ts getSharePhotos (výchozí small, poslední volba) · src/ui/share-ui.ts renderSharePhotos, onSharePhotosChange, showSharePacketPhotos, size line (sizeWarn + shrinkPhotos jen u full, noPhotos ne u none) · strings.ts share.photosLabel, photosSmall, photosFull, photosNone, sizeSummary, sizeScoped, sizeCounting, sizeWarn, shrinkPhotos, noPhotos, packetPhotos, packetPhotosNone, packetPhotosOff · dirigent:spec/179 K4.1 -->
+
+<a id="A7.10.3"></a>
+### A7.10.3 Poslat zpět
+
+Příbuzný, který soubor dostal, ho vrací tlačítkem **Poslat soubor zpět** v liště nad stromem. Okno **Poslat zpět:
+{odesílatel}** má dvě volby a na ochranu se neptá.
+
+| Volba | Co odejde |
+|---|---|
+| **Jen změny** (výchozí) | soubor se změnami od doručení; řádek „Od doručení: 0,4 MB“ |
+| **Celý strom (asi 12 MB)** | celý strom jako jeden soubor; „Jen když se změny nedají poslat, např. pro starší aplikaci na druhé straně.“ |
+
+- **Věta nahoře** řekne, co odejde: „Pošle se 2 nové osoby, 1 upravená osoba a 3 fotky (0,4 MB). Soubor se přidá ke
+  stromu, ze kterého sdílení přišlo.“; u celého stromu „Pošle se celý strom jako jeden soubor, asi 12 MB. Otevře se
+  i ve starší aplikaci; vrácený soubor se ke stromu přidá přes průvodce sloučením.“ Bez změn: „Od doručení se nic
+  nezměnilo.“ a tlačítko zůstane neaktivní.
+- **Ochrana:** nevolí se a výchozí z Nastavení se nepoužije. Žijící, které sdílení chránilo, zůstávají chránění jako
+  v doručeném souboru; osoby přidané příbuzným jdou celé. Když sdílení žijící chránilo, okno to řekne: „Chránění žijící
+  zůstávají chránění jako v doručeném souboru; osoby přidané tady jdou celé.“ Platí pro oba druhy souboru
+  ([S11.4](S11-protecting-living-people.md#S11.4)).
+- **Fotky** jako [A7.10.2](#A7.10.2). Heslo jde zadat jen u celého stromu; soubor se změnami heslo nemá.
+- **Bez stavu doručení** (strom ze starší verze, smazaný stav): „Stav, ve kterém strom přišel, se nenašel; pošle se
+  celý strom.“
+- **Ovládání:** lišta nad stromem › **Poslat soubor zpět** › **Jen změny** (**Uložit soubor se změnami**) / **Celý
+  strom**.
+- **Platí od:** aplikace 3.38.0
+
+<!-- zdroj 3.38.0: app:f3ed60e3, 12bbe53a src/ui/share-ui.ts renderShareBack (backTitle, dlaždice changes/whole, fotky pod rozsahem), renderShareBackTexts (backSummary, backWholeSummary, backNothing → btn.disabled, backCounting), refreshShareScopeOption (bez baseline jen whole, backNoBaseline), submitShareDialog (keepFull addedSinceShare, heldBack) · src/share-owner.ts relativeBackPacket (ochrana sdílení, ne Nastavení; neznámá → data jak přišla, přidaní celí) · strings.ts share.collabSend, backTitle, backChanges, backChangesSize, backWhole, backWholeWhy, backSummary, backWholeSummary, backKeep, backNoBaseline, backNothing, backSave · dirigent:spec/179 K1.1–K1.3 -->

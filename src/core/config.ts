@@ -104,6 +104,8 @@ export interface UserConfig {
   queueSuggestLines?: string;
   queueSuggestTasks?: number;
   queueSuggestPersons?: number;
+  /** Days after which a closed suggestion of a line may come back (queue.suggestAgainDays; spec 183). */
+  queueSuggestAgainDays?: number;
   /** The books most tasks need (spec 105): how many tasks a book needs to be offered to download (books.minTasks). */
   booksMinTasks?: number;
   /** The people one send of the Strom app adds from which What waits asks whether they came of a family tree (sync.importAsk; 0 never). */
@@ -318,6 +320,9 @@ export const OFF_LINE_SHARE = 10;
 /** A line proposed for a branch off the lines from so many open tasks, or so many people (queue.suggestTasks, queue.suggestPersons). */
 export const SUGGEST_TASKS = 10;
 export const SUGGEST_PERSONS = 5;
+/** A suggestion of a new line closed by the person (or a branch kept off the lines) comes back no sooner than after so many days (queue.suggestAgainDays; spec 183). */
+export const SUGGEST_AGAIN_DAYS = 30;
+export const SUGGEST_AGAIN_DAYS_MAX = 365;
 /** A book is offered to download by hand once so many tasks need it (books.minTasks; spec 105). */
 export const BOOKS_MIN_TASKS = 5;
 /** books.minTasks at most (a whole number). */
@@ -384,6 +389,7 @@ export const SETTINGS: SettingDef[] = [
   { key: "queue.offLineShare", env: "", tree: true, kind: "number", description: `with queue.offLine occasional: one task off the lines in so many sessions (default ${OFF_LINE_SHARE}, a whole number from 2)` },
   { key: "queue.suggestLines", env: "", tree: true, kind: "choice", choices: ["yes", "no"], description: "a line proposed for a branch off the lines that grows (What waits for you, the Strom app): yes (default), no" },
   { key: "queue.suggestTasks", env: "", tree: true, kind: "number", description: `the open tasks of a branch off the lines from which a line is proposed for it (default ${SUGGEST_TASKS}; again only at twice as many after an answer)` },
+  { key: "queue.suggestAgainDays", env: "", tree: true, kind: "number", description: `days after which a suggestion of a new line the person closed (an end of the tree no line covers, a branch kept off the lines) may come back — and only once it grew to twice as much or reached further: default ${SUGGEST_AGAIN_DAYS}, a whole number from 1 to ${SUGGEST_AGAIN_DAYS_MAX}` },
   { key: "queue.sameBook", env: "", tree: true, kind: "choice", choices: ["no", "yes"], description: "after a session in a book that is on disk, the next task of the same book first (at most 5 sessions in a row in one book; the person's own turn, the lines and the work off the lines still go first): no (default — the agent is only told which other tasks need the book) or yes" },
   { key: "search.ageMargin", env: "", tree: true, kind: "number", description: `years either side of a date estimated from an age (ABT 1761: born about 1761 by the age at death) that the images searched should cover: the agent is told when they do not (search add, session close, task done), never refused — default ${AGE_MARGIN}, a whole number from 1 to ${AGE_MARGIN_MAX}; more for older books, where ages were given loosely` },
   { key: "books.minTasks", env: "", tree: true, kind: "number", description: `how many tasks a book needs to be offered to download by hand (strom task books, the Strom app's "Speed up by downloading"): default ${BOOKS_MIN_TASKS}, a whole number from 1 to ${BOOKS_MIN_TASKS_MAX}` },
@@ -481,6 +487,7 @@ const FIELDS: Record<string, string> = {
   "queue.suggestLines": "queueSuggestLines",
   "queue.suggestTasks": "queueSuggestTasks",
   "queue.suggestPersons": "queueSuggestPersons",
+  "queue.suggestAgainDays": "queueSuggestAgainDays",
   "queue.sameBook": "queueSameBook",
   "books.minTasks": "booksMinTasks",
   "sync.importAsk": "syncImportAsk",
@@ -689,6 +696,8 @@ export function checkValue(def: SettingDef, raw: string, resolvePath: (p: string
       if (!Number.isFinite(n) || n <= 0) throw new UsageError(`${def.key} must be a positive number`);
       if (def.key === "queue.offLineShare" && (!Number.isInteger(n) || n < 2)) throw new UsageError(`${def.key} is a whole number from 2`, { hint: `one task off the lines in so many sessions — strom config set queue.offLineShare ${OFF_LINE_SHARE}` });
       if ((def.key === "queue.suggestTasks" || def.key === "queue.suggestPersons") && !Number.isInteger(n)) throw new UsageError(`${def.key} is a whole number from 1`);
+      if (def.key === "queue.suggestAgainDays" && (!Number.isInteger(n) || n > SUGGEST_AGAIN_DAYS_MAX))
+        throw new UsageError(`${def.key} is a whole number of days from 1 to ${SUGGEST_AGAIN_DAYS_MAX}`, { hint: `days before a closed suggestion of a line may come back — strom config set queue.suggestAgainDays ${SUGGEST_AGAIN_DAYS} --for-tree` });
       if (def.key === "books.minTasks" && (!Number.isInteger(n) || n > BOOKS_MIN_TASKS_MAX))
         throw new UsageError(`${def.key} is a whole number from 1 to ${BOOKS_MIN_TASKS_MAX}`, { hint: `the tasks a book needs to be offered to download — strom config set books.minTasks ${BOOKS_MIN_TASKS} --for-tree` });
       if (def.key === "browser.tileWait" && (!Number.isInteger(n) || n < TILE_WAIT_MIN_S || n > TILE_WAIT_MAX_S))
@@ -958,12 +967,13 @@ export class Settings {
   }
 
   /** A line proposed for a branch off the lines that grows (queue.suggestLines, yes by default), and from what size. */
-  suggestLines(tree?: TreeConfig): { on: boolean; tasks: number; persons: number } {
+  suggestLines(tree?: TreeConfig): { on: boolean; tasks: number; persons: number; againDays: number } {
     const whole = (key: string, fallback: number) => {
       const n = Number(this.resolve(key, tree)?.value ?? fallback);
       return Number.isInteger(n) && n >= 1 ? n : fallback;
     };
-    return { on: this.resolve("queue.suggestLines", tree)?.value !== "no", tasks: whole("queue.suggestTasks", SUGGEST_TASKS), persons: whole("queue.suggestPersons", SUGGEST_PERSONS) };
+    const days = whole("queue.suggestAgainDays", SUGGEST_AGAIN_DAYS);
+    return { on: this.resolve("queue.suggestLines", tree)?.value !== "no", tasks: whole("queue.suggestTasks", SUGGEST_TASKS), persons: whole("queue.suggestPersons", SUGGEST_PERSONS), againDays: days > SUGGEST_AGAIN_DAYS_MAX ? SUGGEST_AGAIN_DAYS : days };
   }
 
   /** How many tasks a book needs to be offered to download by hand (books.minTasks, a whole number from 1; spec 105). */

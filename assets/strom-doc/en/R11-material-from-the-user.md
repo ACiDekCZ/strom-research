@@ -589,6 +589,8 @@ says what to record instead of overwriting.
 - **Controls:** only for the agent; in the app the sentence under the instruction
   ([S4.9.1](S4-research-from-the-app.md#S4.9.1)).
 - **Since:** research 1.42.0
+- **From research 1.43.0:** a fact or a record that looks wrong may be retracted by the task when the person said yes
+  to it ([R11.8.3](#R11.8.3)).
 
 <!-- zdroj: research:7520279b, 4614407f, 4c379ef6, 4b8a3344 src/core/addonly.ts (GUARDED person, family, source, repository, recordset, place, search, conflict, hypothesis, input, media, house; Tree.put, putMany; original: vlastní zápisy úkolu, dokud nikdo jiný nezapsal) · assets/method/instruction.md „Only add“ (family-tree --form authored --information secondary, --status lead, person merge <ours> <new>, name add, conflict add, hypothesis add) · dirigent:spec/173 V6 -->
 
@@ -618,3 +620,29 @@ research shows a preview: what goes back, what is retracted, which tasks are dro
 
 <!-- zdroj: research:9c8ed4ae src/commands/tasks.ts localAt (čas navázané změny místním časem, dřív UTC bez označení) -->
 <!-- zdroj: research:4614407f, 4c379ef6, 72ea02ae src/core/taskundo.ts (UndoCode task.none, running, done, state, unsaved, inbox, blocked; records back/out/drop; blocked[].what, by.via), src/commands/tasks.ts undo (--yes, user-only) · assets/lang/cs.json ui.task.undo.preview, done, by.person.app, by.person.terminal · strom help task undo · CHANGELOG.cs.md 1.42.0 „Úkol vlastními slovy“ · dirigent:spec/173 V5 -->
+
+<a id="R11.8.3"></a>
+### R11.8.3 Taking back only on the person's yes
+
+A task with an instruction only adds ([R11.8.1](#R11.8.1)). A fact or a record the research had that looks wrong
+(a misread name, a column of a form taken for a fact) may be retracted by it only when the person said yes to exactly
+that, in answer to this task's question.
+
+- **Enforced by the code:**
+  - the agent asks `strom task wait T… --take-back E… --on "<what looks wrong and why>"`; the task waits for the
+    person's answer. Only a person answers: in the `strom` menu or in the app through the bridge
+    ([S4.9.6](S4-research-from-the-app.md#S4.9.6)), never the agent;
+  - a yes is an answer with the word yes and without the word no, in any language of the research's list. When the
+    answer names some of the IDs, it allows only those; otherwise all the task asked about;
+  - any other or unclear answer allows nothing: the record stays, the task says so in its summary and does not ask
+    again;
+  - what is allowed the task's next session may only retract (nothing is deleted); not another value, a merge or
+    anything else. The same check of writes as in [R11.8.1](#R11.8.1) enforces it;
+  - **What the task changed** says what the answer allowed and what not.
+- **Method only:** the agent asks only about what looks wrong; meanwhile it works on. It records the retraction with
+  `strom event retract E… --reason "…"`.
+- **Controls:** terminal: **What waits**, the answer to the task; app: **Yes, take back** / **No, keep**
+  ([S4.9.6](S4-research-from-the-app.md#S4.9.6)).
+- **Since:** research 1.43.0
+
+<!-- zdroj: research:5dea253d, fbbdd9e8 src/core/takeback.ts (answerWords z assets/terms/answers.json, ano bez slova ne, jmenovaná ID, jinak nic, never asked again), src/core/addonly.ts AddOnly.allowed, asked, takeBackHint, src/cli task wait --take-back, src/core/taskchanges.ts takeBack · assets/method/instruction.md „A fact or a record that looks wrong“ · dirigent:prace/1211-vyzkum-* (D15b, T2759) -->

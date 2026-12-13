@@ -109,7 +109,7 @@ const BRIDGE_MS = 120_000;
  * X-Strom-Read (reading it is an agent's paid work) is the computer's; any other is refused.
  */
 const MEDIA_HEADERS: ReadonlyMap<string, string> = new Map(
-  ["X-Strom-Name", "X-Strom-Note", "X-Strom-Person", "X-Strom-Family", "X-Strom-Source", "X-Strom-Region", "X-Strom-Batch", "X-Strom-Path", "X-Strom-Zip", "X-Strom-Task", "X-Strom-Image", "X-Strom-Replace", "X-Strom-List-Ref", "Prefer"].map((h) => [h.toLowerCase(), h]),
+  ["X-Strom-Name", "X-Strom-Note", "X-Strom-Person", "X-Strom-Family", "X-Strom-Source", "X-Strom-Region", "X-Strom-Batch", "X-Strom-Path", "X-Strom-Zip", "X-Strom-Task", "X-Strom-Image", "X-Strom-Replace", "X-Strom-Answer-Follows", "X-Strom-List-Ref", "Prefer"].map((h) => [h.toLowerCase(), h]),
 );
 /** A value of a header of a file's meta block: at most so many characters. */
 const MEDIA_HEADER_MAX = 2048;
@@ -472,7 +472,7 @@ export function localName(env: Env): string | null {
  * `<name>.local:<port>`, or null; `research`: the agent researches in this tree.
  */
 export function deviceActions(device: Pick<Device, "of">, at: { host?: string; local: string | null; research?: boolean }): string[] {
-  return ["device.rename", "device.unpair", ...(device.of ? [] : ["device.home"]), ...(at.local && at.host && at.host !== at.local ? ["device.move"] : []), "conflict.decide", "conflict.claims", "hypothesis.decide", "decide.bulk", "waiting.check", "sync.undo", "media.put", ...(at.research ? ["agent.start"] : []), "agent.bridge"];
+  return ["device.rename", "device.unpair", ...(device.of ? [] : ["device.home"]), ...(at.local && at.host && at.host !== at.local ? ["device.move"] : []), "conflict.decide", "conflict.claims", "hypothesis.decide", "decide.bulk", "waiting.check", "waiting.answer.edit", "sync.undo", "media.put", ...(at.research ? ["agent.start"] : []), "agent.bridge"];
 }
 
 /** The gate of the app for the devices in a test (STROM_DEVICE_APP_GATE; testHooks): never elsewhere (deviceapp.ts keeps it: its downloads go by it too). */

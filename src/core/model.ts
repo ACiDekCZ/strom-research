@@ -848,6 +848,13 @@ export interface PersonAnswer {
    * Optional: an older strom keeps it and ignores it.
    */
   takeBack?: { asked: string[]; allowed: string[] };
+  /**
+   * What the task waited for when the answer came (spec 185, core/answered.ts): its wait as it was, when it last changed
+   * before (`at`), and whether the answer put it ahead in the queue — the person takes the answer back with it (strom
+   * task answer --undo) while no session has taken the task. None on a check of a site's answer, an archive's decision, a
+   * choice of the agent's browser or an answer to a task woken by its file: those are not taken back. Optional: an older strom keeps it.
+   */
+  waited?: { waitingOn?: string; wait?: Task["wait"]; awaits?: Task["awaits"]; sent?: Task["sent"]; at: string; ahead?: true };
 }
 
 /** A file that came for what a task waited for (Task.files). */
@@ -1026,6 +1033,11 @@ export interface Task extends BaseRecord {
    * kind of work is switched off. Optional: an older strom keeps it and ignores it.
    */
   asked?: string;
+  /**
+   * A look task of a house that only takes its pictures in (spec 145 T14; strom house picture, the Strom app's POST
+   * /houses/picture): picture. Optional: an older strom keeps it and ignores it.
+   */
+  lookDo?: "picture";
   /**
    * The person returned it to the agent from What waits (strom task wake --retry: the menu, the Strom app) — images its
    * archive's browser held back, or that the agent's browser reaches now: the last time (at), by whom, given in the app,
@@ -1527,7 +1539,13 @@ export interface HouseResident extends HouseItem {
 export interface HouseLook {
   text: string;
   certainty: HouseCertainty;
-  images?: { url?: string; license?: string; credit?: string; file?: string }[];
+  /**
+   * Pictures of its look (spec 145 T14): a link (url, under a free licence); a picture taken into the research's materials
+   * by strom itself (strom house add look-picture): file (I…), sha, mime, house true, taken true, at, url the picture's
+   * page; an overview that shows the house among others (house false, a link only). An item without house is an older
+   * link nobody has taken. Optional fields: an older strom keeps them and ignores them.
+   */
+  images?: { url?: string; license?: string; credit?: string; file?: string; sha?: string; mime?: string; house?: boolean; taken?: true; at?: string }[];
   origin: HouseOrigin;
 }
 
@@ -1880,6 +1898,8 @@ export interface TreeConfig {
   /** The tasks and the people of a branch from which a line is proposed for it. */
   queueSuggestTasks?: number;
   queueSuggestPersons?: number;
+  /** Days after which a closed suggestion of a line may come back (queue.suggestAgainDays; spec 183). */
+  queueSuggestAgainDays?: number;
   /** The tasks a book needs to be offered to download by hand (books.minTasks; spec 105). */
   booksMinTasks?: number;
   /** The people one send of the Strom app adds from which What waits asks whether they came of a family tree (sync.importAsk; 1127). */

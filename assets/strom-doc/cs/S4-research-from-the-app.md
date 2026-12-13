@@ -464,6 +464,18 @@ výzkumu** jeden blok na každý běh: běh celé fronty i běh každé linie zv
 - **Ovládání:** aplikace: **Přehled výzkumu → Teď**; pilulka **Sleduje se:** ve stromu. Terminál:
   `strom run stop <run-…> [--finish]`.
 - **Platí od:** aplikace 3.31.0 (výzkum 1.36.0); **Ukončit hned** aplikace 3.35.0 (výzkum 1.40.0)
+- **Od aplikace 3.38.0 (výzkum 1.43.0):**
+  - čas „od“ v řádku agenta je začátek sezení, které právě pracuje; začátek běhu stojí vedle s počtem jeho sezení
+    („běh od 09:51 · 62 sezení“), v panelu, v **Teď**, u linie i na telefonu. Starší výzkum říká jen začátek běhu;
+  - blok běhu říká agenta, model a důkladnost („Codex · gpt-6 · vyšší“; na telefonu bez důkladnosti, celé v popisku
+    řádku). Běh spuštěný s jednorázovou volbou ([S4.2.3](#S4.2.3)) má štítek **jednorázově** („Spuštěno jinak než
+    výchozí (…).“). Starší výzkum říká jen agenta;
+  - běh, který skončil, protože agent model nepřijal ([R7.1.1](R7-when-the-agent-works.md#R7.1.1)), říká „Běh skončil:
+    Codex nezná model gpt-6 nebo ho teď nepustí.“ se **Spustit s výchozím** (značka AI a terminál). To otevře
+    spuštění téhož rozsahu (celá fronta, nebo linie) s výchozím agentem a modelem, nikdy nespustí hned; na spárovaném
+    telefonu není.
+
+<!-- zdroj: app:9eac48c2 src/research-runs-text.ts (working[].sessionSince, runs[].sessions), strings.ts live.runSince · app:ff308d09 src/research-runs-text.ts runWithText (agent · model · důkladnost; telefon bez důkladnosti, title), runOnceTag + runOnceTitle, src/ui/research-overview-ui.ts runEndedModel + runWithDefault (why model, stejný rozsah, nikdy hned) · strings.ts live.runOnceTag, runOnceTitle, runEndedModel, runWithDefault · research:198013dc, 006d84be src/core/live.ts runs[].modelName, effort, chosen, runsEnded[].why model -->
 
 <!-- zdroj: app:a85c48b3 src/ui/research-overview-ui.ts overviewEndNowButton (finishable, finishing+stop), finishRunNow, runEndsOnText · src/research-runs-write.ts · src/research-link.ts run-finish, RUN_FINISH_FEATURE · src/ui/phone-research-ui.ts · strings.ts live.runEndNow, runEndNowHint, runEndNowAsk, runEndNowText, runEndNowKeep, runStopsAfter, runEndsNow · research:fd3172b6 src/core/live.ts POST runs/stop {finish: true} (run.finish) · src/core/liveruns.ts stop, taskText · dirigent:spec/157 K3.3 -->
 <!-- zdroj: 3.32.0: app:f09e9722 src/research-runs-text.ts runsWaitingText (stateAgentsWaitingAny, když některý běh nečeká na limit) · app:4de0835a src/research-runs.ts (run.lines, RUN_ENDED_MS 60 s, orderRuns obecný první a linie v pořadí, runCount, noteEndedRuns jen v paměti) · src/ui/research-overview-ui.ts vykreslení bloku (runStateWorking/Starting/Limit/Archive/Waiting/WaitingUntil/Browser/Download/Finishing/Ended, runBrowserNote, runSkips, runFinishesThen, runEndedText jen limit|error, runAfterStop), overviewRunActions (Ukázat ve stromu; Sledovat tento běh jen ≥ 2 běhy a sledování, ne telefon; Zastavit s run.stop u working|waiting, ne telefon; Dokončit a skončit finish?run= u working a čekání na prohlížeč nebo stahování) · src/ui/live-follow-ui.ts pilulka followRunPill, followRunMenu, followOff · strings.ts live.nowAgents, stateAgents, stateAgentsWaiting, runWhole, run*, followRun* · app:docs/ZADANI_DEV_beh-po-liniich.md §3, §4, §7, Kolo 2 C2 · dirigent:spec/126 K2.1, K2.2, K2.5, prace/1121-app-126-linie, 1122-app-126-kolo2 · research: /status runs[], runsEnded[] (POST runs/stop) -->
@@ -572,8 +584,11 @@ když období nekončí dneškem. Filtry pod ním zúží každý ze čtyř pohl
 - **Ovládání:** aplikace: **Přehled výzkumu → Deník**, řádek období a filtry; v okně Přehledu totéž
   ([S4.1.6](#S4.1.6)).
 - **Platí od:** aplikace 3.34.0 (výzkum 1.39.0)
+- **Od aplikace 3.38.0:** v pohledu **Změny** počítá druh **Domy** i změny, které jmenují dům, například vyprávění
+  o domě; to zůstává i pod **Vyprávění**. Klik na **Domy** je ukáže.
 
 <!-- zdroj: app:53d6d993 src/research-diary.ts (periodDays, periodReads po 31 dnech, DIARY_RANGE_MAX 92, shiftPeriod, periodLast, diaryPeriodLabel), src/live-last-followed.ts (strom-live-last-followed, nejvýš 200 stromů) · app:eb2b238d, 28b9dd11, 3ac66c2c src/ui/research-diary-ui.ts (řádek období, live.diary.period, periodItem, prevPeriod/nextPeriod, backToday, periodTooLong, periodLast, periodEmpty, changesSince; appendDiaryControls: čipy linií lineFilter jen ≥ 2, druhy DIARY_KINDS více najednou, prázdný --empty, Archiv nebo místo placeArchives/Books/Places po 30, placeSearch nad 12, personOnly/personShow, pilulka ×, clearFilters, filtersNone; diaryFilterCounts) · src/ui/research-diary-range.ts (rangeNote, rangeError, rangeShow, rangeCancel) · app:239481ab (diary.range jedním dotazem, odmítnuté po dnech, brief nikdy) · app:d1bec16e src/research-period-log.ts (/log?since=&until=, cut, LOG_PERIOD_PAGES 6, znovu po pohybu hlavy) · strings.ts live.diary.* · e2e/research-diary-period.spec.ts · CHANGELOG.cs.md 3.34.0 · dirigent:spec/142 §19, §20, D4 -->
+<!-- zdroj: 3.38.0: app:a572fddd src/research-diary-found.ts (změna nese domy, které jmenuje: značka [A…] nebo záznam vyprávění „Story: A…“; druh houses je drží vedle vlastního druhu, čip počítá, co klik ukáže; K5.7) · e2e/research-diary.spec.ts · CHANGELOG.cs.md 3.38.0 „Domy v deníku výzkumu“ -->
 
 <a id="S4.1.11"></a>
 ### S4.1.11 Deník: hledání a výchozí pohled
@@ -697,6 +712,11 @@ fronta zůstává ve výzkumu.
   jsou její úkoly očíslované v jejím pořadí a nad nimi „Na této linii pracuje vlastní agent (Claude, od 10:42). Celá
   fronta ji přeskakuje.“ Práce mimo linie, větve a dějiny zůstávají běhu celé fronty.
   Na telefonu je **Fronta** stejná.
+- **Od aplikace 3.38.0 (výzkum 1.43.0):** pod čipy linií stojí řádek **Filtr ▾** s druhy úkolů a stavem
+  ([S4.2.4](#S4.2.4)); s **Vybrat** jde změnit pořadí nebo stav více úkolů najednou a vrátit to jedním **Zpět**
+  ([S4.2.5](#S4.2.5)); hledání najde úkol i podle místa ve frontě ([S4.2.1](#S4.2.1)). Agenta, model a důkladnost
+  pro jeden běh nabízí okno **Pracovat na frontě** ([S4.2.3](#S4.2.3)); řádek vlastního běhu linie a věta filtru
+  linie říkají agenta i model.
 
 <!-- zdroj: app:a85c48b3 src/ui/research-offline-ui.ts changeTaskState, taskStateRefusedText (queue.doing, queue.state, queue.none, queue.permission), taskStateOffered · src/research-directions-write.ts QUEUE_STATE_FEATURE · strings.ts live.taskStateToast, taskStateDoing, taskStateWas, taskStatePermission, dirUndo · research:fd3172b6 src/core/live.ts queueWrite {do: park|drop|wake} · dirigent:spec/157 K1.4 -->
 <!-- zdroj: app:v3.21.2 src/ui/research-ui.ts:308 queueNoteText, :3373 appendQueueSection · research-overview-ui.ts:311 (20) · strings.ts research.queue, research.park/drop/wake, research.queueMore, research.queueOffLast, research.queueOffNever, research.queueHelps · HEAD src/research-queue-pages.ts:19 QUEUE_PAGE, :28 QUEUE_ROWS_CAP · src/ui/research-ui.ts:3884 taskDoNext/taskDoLast · strings.ts live.taskDoing, live.queueLoadMore, live.queueCapNote, live.branchQueueChip, live.branchQueueChipClear · 3.27.0: app 2ee3718d (queue[].kind ze /status i ze stránek fronty, jiná hodnota zahozena) strings.ts live.queueKind · research 5f48cdaf src/core/queue.ts RUN_TURNS, runOrder (most /status queue[], GET /queue, menu před strom run), kind story|history · 3.28.0: app 4ad34832 src/ui/research-ui.ts appendQueueSection (counted: queueTitleCount místo summary, když je pole nebo akce záhlaví) · spec 052 · 3.31.0 spec 127: app:f89b5166 src/research-holds.ts heldByText, archiveHeldText, queueHoldText (linie vynechána), src/ui/research-ui.ts queueHoldNote · strings.ts live.heldByTask, archiveHeld, archiveHolderOther, archiveHolderFetch, archiveHolderOwn, archiveHolderSession, archiveHeldWaiting · app:docs/ZADANI_VYZKUM_rezervace.md Odpověď aplikace -->
@@ -736,6 +756,12 @@ načtenými stránkami; aplikace mu pošle jen hledaný text ([R2.2](R2-lines-an
   **Hledat ve frontě…**: otevře Přehled, rozbalí **Frontu** jen do jeho zavření (uložená volba oddílu se nemění) a dá
   kurzor do pole. Na telefonu, kde je z panelu pruh, odkaz není.
 - **Platí od:** aplikace 3.28.0 (výzkum 1.32.0)
+- **Od aplikace 3.38.0 (výzkum 1.43.0):** pole říká **Hledat text, ID, osobu nebo pořadí…**. Samotné číslo (`12`)
+  nebo číslo s mřížkou (`#12`) dá jako první úkol na 12. místě celé fronty, i při filtru linie, druhu nebo stavu
+  ([S4.2.4](#S4.2.4)); jeho místo ve frontě je zvýrazněné jako shoda. Za ním `12` najde jako dřív úkol `T0012`
+  a úkoly s číslem v textu, `#12` jen úkoly, které mají v textu „#12“. Se starším výzkumem pole hledá jako dřív.
+
+<!-- zdroj: app:541558fc src/ui/queue-search-ui.ts (queue.searchPos → queueSearchPhPos, zvýraznění pos), strings.ts live.queueSearchPhPos · research:e7b9840a src/core/live.ts searchQueue (q=12 | %2312: úkol na místě 12 první, match pos), BRIDGE_FEATURES queue.searchPos -->
 
 <!-- zdroj: app:4ad34832 (8a10387e) src/ui/queue-search-ui.ts QUEUE_SEARCH_PAUSE_MS 300, queueSearchOffered (queue.search, queuePaged, queue/queueMore/queueCounts next+parked), resetQueueSearch (zavření Přehledu), Escape · src/research-queue-pages.ts QUEUE_QUERY_MAX 100, QUEUE_PAGE 50, QUEUE_ROWS_CAP 300, QUEUE_ELSEWHERE_STATES · src/ui/research-ui.ts appendQueueSection (searchable jen v Přehledu, ne při sbalení), appendQueueSearchResult (štítek + q, queueSearchBusy/Err, dirRetry), řádek výsledku (live-queue-num „–“, research-queue__match id/person, queueTagDeferred), live-queue-search-link (canExpandLivePanel) · src/ui/research-overview-ui.ts openQueueSearch (unfoldOverviewSection queue do zavření) · strings.ts live.queueSearch*, queueState, queueTagDeferred, queueTitleCount, dirRetry · research 1.32.0 src/core/live.ts searchQueue (TASK_NUMBER, PERSON_NUMBER, každé slovo v jednom poli, pořadí fronty, elsewhere) · spec 052 K1.1–K1.7 · ZADANI_DEV_fronta-hledani §1, §2; D1 (bez řádku pole) · app:08268b9f strings.ts live.queueSearchInDir, queueSearchNoneDir, queueSearchAllDirs (linie) · app:3c2fde77 okno Přehledu (queue-list) · spec 052 K1.1 -->
 
@@ -814,8 +840,22 @@ předplatné AI.
   - dialog ukazuje frontu bez úkolů linií s vlastním během a pod úkolem **Jako první přijde** „Přeskočí linii
     Předci Jana Horáka (pracuje na ní vlastní agent).“; když už nějaký běh pracuje, i „Teď už pracuje 1 agent.
     Čerpání předplatného se sčítá.“
+- **Od aplikace 3.38.0 (výzkum 1.43.0):** okno má blok **Agent**, sbalený na výchozího agenta, model a důkladnost
+  z nastavení výzkumu („Claude Code · podle nastavení agenta (výchozí)“, [S4.4.17](#S4.4.17)):
+  - **Změnit** rozbalí výběry **Agent**, **Model** a **Důkladnost** pod sebou. Jiný agent přinese svůj výchozí model
+    a důkladnost; agent bez volby důkladnosti řádek **Důkladnost** nemá. Důkladnosti jdou od nejnižší („rychlá“,
+    „běžná“, „vyšší“, „nejvyšší“), poslední je „podle nastavení agenta“. U Codexu staršího, než model potřebuje, stojí
+    „Nainstalovaný Codex je starší, tento model nemusí znát.“ s příkazem pro aktualizaci; spustit jde dál;
+  - jiná volba než výchozí platí jen pro tento běh: „Jen pro tento běh; výchozí se nemění.“, se štítkem
+    **jednorázově**; **Výchozí** volbu vrátí. Odkaz do terminálu nese jen to, co se od výchozího liší, a terminál
+    to řekne před spuštěním ([R7.1.2](R7-when-the-agent-works.md#R7.1.2));
+  - agenti, kteří tu teď nejdou, jsou nepřístupní s důvodem. Když nejde výchozí: „Výchozí Codex teď nejde: …
+    Vybrán Claude Code.“ Když vybraný agent přestane jít při otevřeném okně, **Otevřít terminál** čeká s větou
+    „Codex teď nejde: … Jde zvolit jiného agenta.“; když nejde žádný: „Žádný agent teď nejde, běh nejde spustit.“;
+  - se starším výzkumem je okno jako dřív.
 
 <!-- zdroj: app:9cf43b22, 34accb13 (8a10387e) src/ui/queue-work-dialog.ts queueWorkOffer (live, ne phone/sheet, ne noAgent, linkAvailable work, work.link; busy sessions|runs → 'busy'), queueWorkHead (queue-work-busy → showOverviewNowFinish), queueWorkCounted (run.tasks), queueWorkFirst (own next, pos 1), queueWorkSessionLine, WORK_TASKS_DEFAULT 5, noGate (work.gate === null) · src/research-link.ts WORK_TASKS_MIN/MAX, WORK_LINK_FEATURE, RUN_TASKS_FEATURE · src/ui/research-ui.ts queueHeadAction (jen rozbalená Fronta) · src/ui/research-overview-ui.ts showOverviewNowFinish · strings.ts live.queueWork*, queueWorkingLink · spec 052 K6.1, K6.2, K6.4, K6.6 · ZADANI_DEV_fronta-hledani §5; D6 (řádek sezení i bez brány) · 3.29.0: app:a0a66d45 Teď nabízí Pracovat na frontě… (bez práce agenta a běhu; okno přehledu; fokus zpět) · 3c8f4128 src/ui/queue-work-dialog.ts Další (n) (pořadí: ruční další, místo ve frontě; bez odložených a mimo linie, které se neberou; queue.page; zbytek, Přehled výzkumu ›; sbalené při otevření) · strings.ts live.queueWorkMore, queueWorkLess, queueWorkByQueue, queueWorkByQueueHint, queueWorkRest, queueWorkRestUnknown, queueWorkOverview, queueTagNext · 3.30.0: app:574e7ef9 src/ui/queue-start.ts (QUEUE_START_MS 30 s, důkaz handoff nebo sezení/běh, silent → queueNotStarted, proven bez sezení zmizí potichu) · src/ui/research-overview-ui.ts (live-now-starting, terminalSilent) · strings.ts busy.queueStarting, queueStartingSub, queueNotStarted, terminalSilent -->
+<!-- zdroj: app:48f56205, 212fdb4d src/ui/queue-work-dialog.ts (run-with-view jen s run.choose a work.choices; starší výzkum: lineRunAgent/lineRunAgentKept), src/ui/run-with-view.ts (runChange, runReset, runOnce, runOnceTag, runAgentDown, runDefaultDown, runNoAgent; oldCodex + CODEX_UPDATE), src/run-choices.ts RUN_CHOOSE_FEATURE, sortEfforts (none < minimal < low < medium < high < xhigh < max, '' podle nastavení agenta) · strings.ts live.lineRunAgent, lineRunAgentDefault, runChange, runReset, runOnce, runOnceTag, runAgentDown, runDefaultDown, runNoAgent, read.thorough, read.bySettings, read.oldCodex, queueWorkOpenTerm · research:198013dc src/core/live.ts /status work.choices, odkaz work agent=, model=, effort= · dirigent:spec/181 -->
 
 <a id="S4.2.4"></a>
 ### S4.2.4 Fronta podle druhu úkolu
@@ -842,6 +882,72 @@ S výzkumem, který u úkolů uvádí druh práce, má **Fronta** v Přehledu v�
 - **Ovládání:** aplikace: **Přehled výzkumu** → **Fronta** → řada **Druh úkolu**; Co ví výzkum › **Ověřování** →
   **Ukázat ve frontě**. Terminál: `strom task list --kind verify` ([R2.2](R2-lines-and-queue.md#R2.2)).
 - **Platí od:** aplikace 3.31.0, výzkum 1.36.0
+- **Od aplikace 3.38.0 (výzkum 1.43.0):** řada čipů **Druh úkolu** není. Pod čipy linií stojí řádek **Filtr ▾**
+  (s vybranými hodnotami „Filtr · 2“), který otevře **Filtr fronty**:
+  - skupina **Druh úkolu** (druhy výše, s počty) a skupina **Stav**: **Jako další** (úkoly označené jako další,
+    [S4.2.2](#S4.2.2)) a **Odložené**. Uvnitř skupiny platí „nebo“, mezi skupinami a s linií „a“;
+  - s výzkumem 1.43.0 jde vybrat více druhů a více linií najednou (čipy linií jsou pak přepínače). Se starším
+    výzkumem jen jeden druh a jedna linie; skupina druhů má v nadpisu „jeden najednou“;
+  - vybrané hodnoty stojí vedle **Filtr ▾** se × („Odebrat z filtru: Matriky“) a **Zrušit filtr**. Štítky v řádku
+    úkolu (druh, **jako další**, linie) jsou tlačítka: klepnutí („Filtrovat: Matriky“) hodnotu přidá do filtru;
+  - když filtru nic neodpovídá: „Žádný úkol neodpovídá filtru.“ se **Zrušit filtr**. Filtr se skládá s hledáním
+    ([S4.2.1](#S4.2.1)) a s výběrem ([S4.2.5](#S4.2.5));
+  - filtr přežije obnovení fronty a platí i v samostatném okně Přehledu (to má vlastní); skončí zavřením Přehledu
+    nebo koncem sledování a nikam se neukládá;
+  - na telefonu je **Filtr fronty** spodní list i s liniemi, s **Hotovo** a **Ukázat 12 úkolů**;
+  - **Ukázat ve frontě** z **Ověřování** a z Dějin otevře Frontu s filtrem na ten druh.
+
+<!-- zdroj: app:56f75413 src/ui/queue-filter-ui.ts (Filtr ▾, popover/list, druhy + Stav own=next / parked, queue.kinds: více druhů a linií z counts, bez něj jeden; tagFilter u štítků řádku; queueFilterEmpty; bridge.base, okno Přehledu vlastní; konec zavřením Přehledu nebo sledování), src/research-queue-pages.ts (kind=a,b research=a,b own=next) · strings.ts live.queueFilter, queueFilterCount, queueFilterClear, queueFilterEmpty, queueFilterOne, queueFilterDialog, queueFilterLines, queueFilterState, queueStateNext, queueStateParked, queueFilterShow, queueFilterDone, queueFilterRemove, tagFilter · research:c46f167c src/core/live.ts GET /queue kind= a research= čárkou, counts, own=next; BRIDGE_FEATURES queue.kinds, queue.ownNext · dirigent:spec/180 K3 -->
+
+<a id="S4.2.5"></a>
+### S4.2.5 Více úkolů najednou a jedno Zpět
+
+Ve **Frontě** v **Přehledu výzkumu** jde vybrat více úkolů a změnit jejich pořadí nebo stav najednou, bez terminálu.
+Celou změnu vrátí jedno **Zpět**.
+
+- **Výběr:**
+  - **Vybrat** v řádku filtru ([S4.2.4](#S4.2.4)) dá před každý úkol zaškrtávátko a změní se na **Hotovo**, které
+    výběr ukončí. Úkol, na kterém agent pracuje nebo který drží jiné sezení, vybrat nejde;
+  - Shift vybere rozsah v pořadí, jak úkoly stojí na obrazovce; mezerník zaškrtne, ↑ a ↓ přejdou na další řádek;
+  - **Vybrat vše (n)**, s filtrem **Vybrat vše, co ukazuje filtr (n)**, vybere zobrazené úkoly. **Vybrat všech 640**
+    načte další stránky fronty, nejvýš 300 úkolů: „Vybráno prvních 300 ze 640.“, nebo „Vybrány jsou načtené úkoly
+    (120 ze 640).“;
+  - vybrané úkoly zůstanou vybrané i po změně filtru: lišta řekne „z toho 2 mimo filtr“ s **Odznačit mimo filtr**.
+- **Lišta pod seznamem:** počet vybraných, **Zrušit výběr** a akce v pevném pořadí, každá s počtem úkolů, kterých se
+  týká: **Udělat jako další**, **Na konec**, **Vrátit výchozí**, **Vrátit do fronty** (jen s odloženým úkolem
+  ve výběru), **Odložit**, **Vzdát…**. Akce, které se netýká žádného vybraného úkolu, je nepřístupná a pod lištou
+  stojí proč: „Z 5 vybraných: 2 už je jako další, 1 je odložený (jen Vrátit do fronty a Vzdát), 1 právě zpracovává
+  agent.“ **Vzdát…** se zeptá „Vzdát 5 úkolů?“ („Úkoly zmizí z fronty. Vrátit je jde hned přes Zpět.“). Výzkum,
+  který odložení a vzdání přes most neumí: „Odložit a Vzdát tento výzkum přes most neumí; po jednom přes ⋯.“
+- **Zápis:**
+  - s výzkumem 1.43.0 jedna změna výzkumu pro všechny úkoly, v pořadí seznamu ([R2.3.1](R2-lines-and-queue.md#R2.3.1));
+    **Udělat jako další** dá vybrané před dřív označené jako další, v pořadí, jak stály. Se starším výzkumem aplikace
+    zapisuje úkol po úkolu (jako další od posledního k prvnímu, aby pořadí zůstalo) a čeká, když je výzkum
+    zaneprázdněný; lišta říká „Ukládá se 3 z 12…“ se **Zastavit**;
+  - úkol, na kterém mezitím začal pracovat agent, se přeskočí;
+  - konec řekne jedna bublina: „12 úkolů jako další“, „… na konci fronty“, „… vráceno výchozí pořadí“,
+    „… odloženo“, „… vyřazeno z fronty“, „… zpět ve frontě“, případně s „2 přeskočeno: agent na nich pracuje“ nebo
+    „1 nešly“;
+  - úkoly, které se nezapsaly, zůstanou vybrané s důvodem u řádku: „10 hotovo, 2 se nezapsaly – důvod je u řádku.
+    Výběr drží jen je.“ Když most přestane odpovídat: „Zapsáno 4 z 12, pak most výzkumu přestal odpovídat. Zbylé
+    zůstávají označené.“ se **Zkusit znovu**.
+- **Zpět:** jedno **Zpět** v bublině vrátí každému úkolu jeho místo i stav, jak byly (odložený i s datem a důvodem).
+  Se starším výzkumem vrací aplikace úkol po úkolu opačnou akcí (odložený úkol se vrátí bez data). Průběh: „Vrací se…
+  3 z 12“, konec **Vráceno**, nebo „Vráceno 10 z 12 · 2 nešly“. Jiná změna úkolu z jeho **⋯** poslední **Zpět** zruší.
+- **Telefon:** dlouhý stisk úkolu (půl sekundy, bez posunu prstu) zahájí výběr s ním; **Vybrat** zůstává. Lišta je
+  dole s hlavní akcí (**Udělat jako další**, jinak první akce, která něco mění) a **Další ▾**: spodní list s počtem
+  vybraných a ostatními akcemi; nepřístupné jsou šedé s důvodem, **Vzdát…** v barvě nebezpečí. Na telefonu
+  na šířku je lišta jeden řádek.
+- **Hranice:**
+  - výběr přežije obnovení fronty; úkol, který z fronty zmizel, z výběru vypadne. Skončí **Hotovo**, zavřením
+    Přehledu nebo koncem sledování;
+  - samostatné okno Přehledu ([S4.1.6](#S4.1.6)) má vlastní výběr a zapisuje přes hlavní okno;
+  - v ukázce je **Vybrat** nepřístupné.
+- **Ovládání:** aplikace: **Přehled výzkumu → Fronta → Vybrat**. Terminál: `strom task bulk next|last|default|park|
+  drop|wake T… T…`, `strom task bulk restore` ([R2.3.1](R2-lines-and-queue.md#R2.3.1)).
+- **Platí od:** aplikace 3.38.0; jedna změna a jedno vrácení s výzkumem 1.43.0
+
+<!-- zdroj: app:20d0e97d, fd0ce865, c2f20d88 src/ui/queue-pick-ui.ts (Vybrat/Hotovo, Shift rozsah, mezerník, ↑/↓, pickAll/pickAllShown, queuePickAll do 300, queuePickOutside + pickOutsideClear, actLabel pořadí, bulkWhy*, bulkNoState, bulkDropTitle/Text, runQueueBulkWrites, bulkSaving + bulkStop, bulkDone, bulkSkipped*, bulkFailed, bulkPartial, bulkBridgeLost + dirRetry, Zpět undoQueueBulkWrites bulkReverting/Reverted/RevertedPart; dlouhý stisk 500 ms, pohyb > 8 px, Další ▾ list), src/research-queue-bulk.ts QUEUE_BULK_FEATURE (POST /queue {do, tasks[]} po 500; restore {was}) · strings.ts history.pick, pickDone, pickAll, pickAllShown, picked, pickClear, pickOutsideClear, history.taskWake, live.queuePick*, bulk* · research:c46f167c src/commands/tasks.ts task bulk, src/core/live.ts POST /queue (jeden commit), BRIDGE_FEATURES queue.bulk · 04c655e5 restore {state, until?, reason?, by?} · dirigent:spec/180 K1.1–K1.6 -->
 
 <!-- zdroj: dirigent:spec/065-spolehlivost-a-znovu-overeni K7.4 · app:53ef9cbe src/ui/queue-kind-ui.ts (queueKindChips: jen druhy s úkolem v pevném pořadí, vybraný i s 0; queueKindRow aria-pressed, ×, taskKindClear; volba pro bridge.base) · src/research-link.ts QUEUE_KIND_FEATURE queue.kind, QUEUE_TASK_KINDS · src/research-queue-pages.ts (kind= s linií, větví a q) · src/ui/research-ui.ts queueSearchInKind, queueSearchNoneKind, queueSearchAllKinds · src/ui/verify-person-ui.ts verifyRowsHtml (pendingQueue, bez značky), showOverviewQueueKind('verify') · strings.ts live.taskKinds, taskKindLabel, taskKindClear, queueSearchFound, verify.pendingQueue · research:7116bb60 src/core/taskkind.ts, GET /queue?kind=, queueCounts.kind · CHANGELOG.cs.md 3.31.0 · sčítání: app:6edc7dc7 src/research-link.ts QUEUE_TASK_KINDS (census za records), CENSUS_FEATURE · domy: app:8c0888c5 (v3.33.0) QUEUE_TASK_KINDS house, research:cc83c7f4 (1.38.0) taskkind.ts house · pokyny: app:ad159e8c…ffb56015 QUEUE_TASK_KINDS instruction za verify, strings.ts live.taskKinds.instruction, research:7520279b taskkind.ts instruction · src/research-queue-pages.ts queuePageQuery (kind=census jen s funkcí census, other + known=census) · strings.ts live.taskKinds.census · research:c7b117cd src/core/taskkind.ts (census, KINDS_065, kindMatches known) -->
 
@@ -995,6 +1101,11 @@ spustí ([R7.10.4](R7-when-the-agent-works.md#R7.10.4)). Práce agenta čerpá p
   všechny na snímky „Linie stojí: 3 úkoly čekají na snímky ›“. V detailu linie je to odkaz do **Čeká na vyřízení**
   zúženého na tu linii ([S4.4](#S4.4)); v nabídce **⋯** stojí jako důvod u nepřístupné položky. V úzkém okně a na
   telefonu (přehled jako list) detail tuto akci nemá.
+- **Od aplikace 3.38.0 (výzkum 1.43.0):** blok **Agent** v dialogu je stejný jako v **Pracovat na frontě**
+  ([S4.2.3](#S4.2.3)): výchozí agent, model a důkladnost výzkumu, **Změnit** jen pro tento běh. U linie se nic
+  nepamatuje; věta „Volba se pamatuje u této linie.“ není. Řádek a detail linie s během říkají agenta i model
+  („● Agent pracuje: Codex · gpt-6 · od 10:42“), detail i štítek **jednorázově**. Se starším výzkumem je dialog jako
+  dřív.
 
 <!-- zdroj: app:e4360924 src/ui/research-directions-ui.ts lineRunOffer (block empty + scopedWaiting kind line → held s waiting; waitingForImages → lineRunStandsImages), lineRunControl (odkaz research-direction__run-waiting → openWaitingScope) · strings.ts live.lineRunStands, lineRunStandsImages · e2e/live-runs.spec.ts -->
 <!-- zdroj: app:4de0835a src/ui/research-directions-ui.ts (managedDirectionDetail blok běhu, openManagedDirectionMenu položka před dirWork, managedDirectionMeta lineRunWorkingMeta + lineRunInNow, lineRunWhy) · src/research-runs.ts lineRunBlock (ended, running, canStart/why z mostu, paused > empty > limit), atRunLimit · src/ui/queue-work-dialog.ts showLineRunDialog, syncLineRunDialog (lineRunKicker, lineRunAgent, lineRunAgentDefault, lineRunAgentKept, lineRunAutoHint, lineRunRest, runsAddUp, lineRunStart, lineRunConfirm) · beginRunWork (work?research=G&agent=), lineRunStarting, lineRunStartingSub, lineRunNotStarted · strings.ts live.lineRun*, runsLimitReached, runsSettingsLink, dirWorkHint · app:docs/ZADANI_DEV_beh-po-liniich.md §1, §2, Kolo 2 B · dirigent:spec/126 K2.1, K2.2, K2.4, K2.7, K2.8 · research: researches[].run/canStart/why/agent, agents[] -->
@@ -1082,7 +1193,38 @@ a co jen ve výzkumu, říká [R6.5](R6-awaiting-action.md#R6.5).
   - tlačítko na stránce osoby je jen v aplikaci a jen při sledování výzkumu živě. Zavře stránku a otevře přehled
     s položkami osoby v obou fázích;
   - se starším výzkumem (bez linie a lidí u položek) vše jako dřív.
+- **Od aplikace 3.38.0:** značka **!** a **Odpovědět · N čeká** ukážou, co u osoby čeká, nejdřív v aplikaci.
+  Terminál výzkumu otevře až tlačítko v řádku položky, klik na **!** nikdy:
+  - jedna položka, kterou aplikace vyřídí sama (návrh znění přepisu, otázka k místu, nová verze vyprávění, soubor
+    odložený z knihy …), otevře svou odpověď jako dřív;
+  - ostatní jde do **Přehledu výzkumu**, kdykoli přehled výzkum ukázat umí: výzkum se sleduje živě, přehled je
+    otevřený i bez sledování, nebo most výzkumu odpovídá (přehled se otevře bez sledování, [S4.1.5](#S4.1.5));
+  - jedna položka, na kterou se odpovídá jen v terminálu výzkumu: **Přehled výzkumu** se otevře u té položky v oddílu
+    **Čeká na vyřízení**. Položka je zvýrazněná, otevřená s celým textem a blokem **Čeká na** a posunutá do zorného
+    pole; výběr druhu, hledání nebo zúžení, které by ji skryly, se zruší. Terminál otevře až **Odpovědět** v jejím
+    řádku se značkou terminálu ([S4.5.1](#S4.5.1)). Dřív se terminál otevřel rovnou;
+  - víc položek: **Přehled výzkumu** se zúží na osobu štítkem „Osoba: Jan Horák ✕“. Místa i obě fáze (**K vyřízení**
+    a **Čeká na odpověď**) jsou rozbalené a zvýrazněné jsou všechny položky osoby, i úkoly o více osobách. U osoby,
+    kterou výzkum nezná, se otevře panel jako dřív;
+  - otázku k rostoucí větvi rozhodnou tlačítka v přehledu i bez sledování; zapíše ji most výzkumu
+    ([S4.3.2](#S4.3.2));
+  - když přehled výzkum ukázat neumí (most neodpovídá a přehled není otevřený), otevře se panel se zvýrazněnými
+    řádky osoby jako dřív. Zvýrazněný řádek položky pro terminál má **Odpovědět** se značkou terminálu, kde jde
+    odkaz do výzkumu otevřít;
+  - stejně se chová nabídka osoby, na dotykovém zařízení **Čeká na vyřízení · N ›**, telefon i značka v dalším
+    okně aplikace. Je-li **Přehled výzkumu** nebo oddíl **Čeká na vyřízení** v samostatném okně, položky se ukážou
+    a zvýrazní tam ([S4.1.6](#S4.1.6), [S4.1.12](#S4.1.12)).
+- **Od aplikace 3.38.0 (výzkum 1.43.0):**
+  - tlačítko „Čeká na vyřízení · 2 ›“ na stránce osoby je i bez sledování, když most výzkumu na tomto počítači
+    odpovídá: otevře přehled zúžený na osobu. Most, který nikdy neodpověděl, tlačítko nedá;
+  - čipy oddílů jdou vybrat po více a pod nimi je řádek **Filtr ▾** s místem a fází ([S4.4.16](#S4.4.16)); čip
+    **Archivy a úřady** se jmenuje **Dopisy**;
+  - úkol, který chce vzít zpět fakt nebo záznam, má nad polem odpovědi **Ano, vrátit zpět** a **Ne, nechat**
+    ([S4.9.6](#S4.9.6)).
 
+<!-- zdroj: app:7cbdb386 src/person-page.ts waitingOpen (i bez sledování, researchBridgeUp), src/ui/person-page-ui.ts (openWaitingScope person) -->
+<!-- zdroj: 3.38.0 (1209): app:5fd52189 src/ui/research-ui.ts showPersonWaitingItems (live, jinak overviewDrawsResearch: viewing nebo researchBridgeUp; jinak showPersonWaiting) · src/ui/research-overview-ui.ts openWaitingScope (sledovaný, jinak overviewViewing; neotevřený → openResearchOverview; group: i phase: pryč), sectionPartOpen fáze při scope person · src/research-waiting.ts waitingGroupOpenByDefault(person) · src/ui/research-offline-ui.ts answerGrowingBranch, changeBranchMode, showBranchTasks přes researchSession · app:74110722 src/research-device.ts noteResearchWaiting (personIds), src/ui/overview-window-view.ts setWindowWaitingFocus (extras.waitingFocus) · strings.ts live.waitingPhaseTodo, waitingPhaseSent · e2e/card-waiting-answer.spec.ts · CHANGELOG.cs.md 3.38.0 · dirigent:prace/1209-app-drobnosti-338, 338b -->
+<!-- zdroj: 3.38.0: app:43112f04 src/ui/card-signals-ui.ts answerPersonWaiting (jedna položka bez terminal → go; jinak showPersonWaitingItems) · src/ui/waiting-task-ui.ts waitingAnswerAction → { go, terminal } (is-terminal akce řádku; answerResearchTask terminal kromě researchTaskAnswersInApp: import, houseStory s domem) · src/ui/research-ui.ts showPersonWaitingItems (živé sezení stromu, ne prohlížení; 1 položka → showOverviewWaitingItem; víc → openWaitingScope person jen s researchPersonRef, jinak showPersonWaiting), panel: Odpovědět s researchLinkMark('task') i u waitingFocusIds · src/ui/research-overview-ui.ts showOverviewWaitingItem (okno Přehledu nebo okno sekce → revealWaitingInWindows), revealOverviewWaitingItem (filtr, hledání, scope pryč; detail; scrollIntoView) · src/ui/context-menu.ts signal-waiting-list · src/ui/sat-research-main.ts · e2e/card-waiting-answer.spec.ts · CHANGELOG.cs.md 3.38.0 · dirigent:prace/1208-app-znacka-ceka -->
 <!-- zdroj: app:e4360924 src/research-waiting.ts WaitingScope (line/person), waitingInScope, scopedWaiting, waitingNames (person + personIds) · src/ui/research-overview-ui.ts štítek waitingScopeLine/waitingScopePerson, waitingScopeClear, waitingScopeNone (scope před druhy, fázemi, místy a hledáním) · src/ui/overview-window-ui.ts, overview-window-view.ts (okno se ptá hlavního) · src/ui/research-ui.ts researchCardInfo, todoWaiting (person a personIds jednou) · src/ui/person-page-ui.ts (research:waiting → closePersonPage, openWaitingScope kind person) · src/person-page.ts waitingOpen (jen groups.research, c.app) · src/research-link.ts persons · strings.ts live.waitingScope*, personPage waitingOpen · e2e/card-waiting-answer.spec.ts · research:1bc0d87c src/core/waiting.ts personsOf (subject, pořadí, bez duplicit; mergedInto, retracted vynechán; bez nich pole chybí), src/core/live.ts BRIDGE_FEATURES waiting.persons · app:6112d1eb (den odeslání) -->
 <!-- zdroj: app:7d7c0783 src/ui/research-overview-ui.ts overviewWaitingGroupHead, overviewWaitingBookHead (pás .research-overview__waiting-grouphead, akce skupiny v pásu, ul.is-grouped; bez skupin a Bez knihy bez linky), src/ui/waiting-order-ui.ts groupTitleMoreEl (strop GROUP_TITLE_LINES 3, telefon, panel a úzký sloupec 4; víc/méně stav title:<skupina>, stopPropagation), src/ui/research-ui.ts (panel: pás, víc, is-grouped), appendWaitingWebHost, strings.ts live.titleMore, titleLess, waitingWebHostAria · app:1176f465 overviewWaitingRow (text celý v řádku, detail ho neopakuje), overviewWaitingOnBox (waitsOnUser → bez bloku; appendLinkedText; waitingOnMoreEl 10 / na šířku 3 řádky; waitingToLabel Adresát), strings.ts live.waitingOnLabel, waitingToLabel · app:96b35bbd src/research-link.ts sanitizeWaiting MAX_WAITING_ON 1500, panel .live-waiting-on 2 řádky + title · CHANGELOG.cs.md 3.30.0 · dirigent:prace/1117-app-knihy-zahlavi, 1117-app-cekana-cely-text · app:docs/ZADANI_DEV_knihy-zahlavi.md §1–§3 -->
 
@@ -1146,8 +1288,8 @@ výzkum neběží (položky, které výzkum naposled řekl, [S4.1.5](#S4.1.5)), 
   a oe (`grosshof` najde „Großhof“). Slovo s 5 a více znaky najde i slova, která začínají jako ono bez posledního
   znaku (`bialy` najde „Białe“).
 - **Hranice:**
-  - čipy druhu (**Rozhodnutí**, **Snímky**, **Archivy a úřady**…) ukazují počet nalezených; druh bez shody je
-    čárkovaný a jde dál zvolit. Hledá se ve zvoleném druhu;
+  - čipy druhu (**Rozhodnutí**, **Snímky**, **Dopisy**…; do aplikace 3.38.0 **Archivy a úřady**) ukazují počet
+    nalezených; druh bez shody je čárkovaný a jde dál zvolit. Hledá se ve zvolených druzích;
   - nad seznamem „Nalezeno 12 z 40“ (z položek zvoleného druhu). Bez výsledku **Nic nenalezeno.**, ve zvoleném
     druhu „V druhu Snímky nic nenalezeno.“ s **Hledat ve všech druzích**, a **Zrušit hledání**;
   - fáze (**K vyřízení**, **Čeká na odpověď**) a skupiny se shodou se rozbalí, bez shody se neukážou. Co se během
@@ -1652,6 +1794,67 @@ nastavení tohoto počítače `run.confirm` ([S4.5.5](#S4.5.5)) z aplikace. Vypn
 - **Platí od:** aplikace 3.32.0 (výzkum 1.37.0)
 
 <!-- zdroj: app:e02c706d src/ui/research-tree-settings-ui.ts runConfirm (RUN_CONFIRM_FEATURE, /status.work.confirm, ne bez agenta), renderResearchIntakeRow (fieldset runConfirmSection), switchResearchConfirm (vypnout hned; zapnout showConfirm runConfirmAskText/Title, confirmSwitchOn; Zrušit nic), setResearchRunConfirm (raise → raiseNote sortConfirmRaise + příkaz; archive → řádek pryč; bez mostu storiesBridgeDown) · src/history-bridge.ts postBridgeRunConfirm · strings.ts history.runConfirmSection, runConfirmTitle, runConfirmDesc, runConfirmAskTitle, runConfirmAskText, confirmSwitchOn, sortConfirmRaise · research:ce89202a src/core/live.ts POST /settings/run (ask: config unset run.confirm; no: jen fetch prohlížeče na tomto počítači, jinak 403 run.raise {command: strom config set run.confirm no}; 409 run.archive), noteLive ui.live.unasked.run · BRIDGE_FEATURES run.confirm · dirigent:spec/123 P2 K2.1–K2.6 -->
+
+<a id="S4.4.16"></a>
+### S4.4.16 Filtr v Čeká na vyřízení
+
+Oddíl **Čeká na vyřízení** v **Přehledu výzkumu** jde zúžit jako Fronta ([S4.2.4](#S4.2.4)): podle oddílu, místa
+a fáze. Filtruje aplikace sama v položkách, které už má.
+
+- **Oddíly:** čipy **Rozhodnutí**, **Snímky**, **Dopisy**, **Rodina**, **Web**, **Jiné** jsou přepínače; vybrat jde
+  více najednou (položka jednoho z nich, „nebo“). **Vše** výběr zruší. Výběr oddílů se pamatuje na tomto zařízení
+  jako dřív.
+- **Filtr ▾:** pod čipy stojí řádek s pořadím vlevo ([S4.4.3](#S4.4.3)) a **Filtr ▾**, který nabídne:
+  - **Místo**: archiv, úřad nebo jiné místo, pod kterým položky stojí ve skupinách, s počty;
+  - **Fáze**: **K vyřízení** a **Čeká na odpověď**.
+
+  Uvnitř skupiny platí „nebo“, mezi skupinami a s oddíly „a“. Skupina s jedinou hodnotou se nenabízí. Vybrané
+  hodnoty stojí v řádku se × a **Zrušit filtr**. Na telefonu je filtr spodní list **Filtr: Čeká na vyřízení**
+  s **Ukázat 5 položek**.
+- **Hranice:**
+  - když filtru nic neodpovídá: „Nic, co čeká, neodpovídá filtru.“ se **Zrušit filtr**;
+  - **Urychlit stažením** ([S4.4.5](#S4.4.5)) je jen bez vybraného místa a fáze;
+  - druh u řádku položky je slovo čipu (**Dopisy** i u jednoho dopisu) a klepnutím přidá svůj oddíl do výběru;
+  - místo a fáze přežijí obnovení přehledu a platí i v samostatném okně Přehledu; skončí zavřením Přehledu nebo
+    koncem sledování a nikam se neukládají. Zúžení na linii nebo osobu ([S4.4](#S4.4)) a hledání
+    ([S4.4.2](#S4.4.2)) se s filtrem skládají.
+- **Ovládání:** aplikace: **Přehled výzkumu → Čeká na vyřízení**, čipy oddílů a **Filtr ▾**.
+- **Platí od:** aplikace 3.38.0
+
+<!-- zdroj: app:5e62cf6f src/ui/waiting-filter-ui.ts (WAITING_FILTER_KEY strom-live-overview-waiting-filter, seznam oddílů; místo a fáze pro bridge.base, konec zavřením Přehledu nebo sledování, neukládají se), src/research-waiting.ts waitingSectionsOf, narrowWaiting, waitingPlaceTags (jen dvě a více hodnot), waitingPhase · strings.ts live.waitingChips (letter Dopisy), waitingKinds, waitingPlace, waitingPhase, waitingFilterDialog, waitingFilterEmpty, waitingFilterShow, queueFilter, queueFilterClear · dirigent:spec/180 K2.1–K2.3 -->
+
+<a id="S4.4.17"></a>
+### S4.4.17 Výzkum u stromu › Agent, model a důkladnost
+
+V okně **Výzkum u tohoto stromu…** jde zvolit výchozího agenta, model a důkladnost, se kterými výzkum pracuje:
+samostatná práce, běhy linií, rozhovor i práce spuštěná z aplikace. Zapisuje se hned přes most, bez terminálu
+([R12.11](R12-where-the-agent-works.md#R12.11)).
+
+- **Řádky:** pod řádkem **Agent** výběry **Model** a **Důkladnost**:
+  - **Agent** je výběr jen se dvěma a více agenty, které výzkum na tomto počítači zná; jinak zůstává textem. Agent,
+    který tu nejde, je nepřístupný s důvodem („není na tomto počítači“, „jen aplikace, bez příkazové řádky“, „teď
+    nejde“). Výchozí agent, který teď nejde, zůstane vybraný s větou „Výchozí Codex teď nejde: … Běhy z aplikace
+    nabídnou jiného agenta.“;
+  - **Model** a **Důkladnost** nabízí výzkum pro zvoleného agenta; důkladnosti od nejnižší („rychlá“, „běžná“,
+    „vyšší“, „nejvyšší“), poslední „podle nastavení agenta“. Agent bez volby důkladnosti řádek **Důkladnost** nemá.
+    Jiný agent přinese svůj model a důkladnost;
+  - přepínač **Jen pro tento strom** (zapnutý, když má strom vlastní hodnotu) s větou „Platí pro všechny stromy
+    na tomto počítači a pro další běhy z aplikace i z terminálu. Co už běží, doběhne beze změny.“, zapnutý „Platí
+    jen pro tento strom, ostatní stromy mají svoje výchozí. Co už běží, doběhne beze změny.“
+- **Hranice:**
+  - každá změna se zapíše hned; během zápisu jsou výběry zamčené, potom „Uloženo: …“. Odmítnutí vrátí původní hodnotu
+    s důvodem pod ní; zaneprázdněný výzkum nabídne **Zkusit znovu**. Bez mostu jsou výběry nepřístupné;
+  - zapisovat smí jen aplikace na počítači s výzkumem. Na zařízení ([S5](S5-phone.md)) jsou řádky textem
+    s větou „Výchozího agenta, model a důkladnost jde změnit na počítači …“;
+  - vyšší důkladnost čerpá předplatné rychleji; volí ji jen člověk ([R12.11](R12-where-the-agent-works.md#R12.11));
+  - volba pro jeden běh je v okně spuštění, výchozí nemění ([S4.2.3](#S4.2.3));
+  - se starším výzkumem okno ukazuje agenta textem jako dřív.
+- **Ovládání:** aplikace: **Výzkum → Další → Výzkum u tohoto stromu…**, řádky **Agent**, **Model**, **Důkladnost**,
+  **Jen pro tento strom**. Terminál: `strom agents use <agent> --model … --effort … [--for-tree]`
+  ([R12.11](R12-where-the-agent-works.md#R12.11)).
+- **Platí od:** aplikace 3.38.0 (výzkum 1.43.0)
+
+<!-- zdroj: app:e49ea768, 795d1b55, 212fdb4d src/ui/research-tree-settings-ui.ts renderResearchAgentRows (agentSelect jen se 2+ agenty, model a effort výběry, bez effort řádku, scope přepínač; zařízení: text + agentOnPc), pickResearchAgentDefault, setResearchAgentDefault (POST settings/agent, zamčeno, agentSaved, odmítnutí zpět s důvodem, busy → dirRetry), src/ui/agent-default-view.ts · strings.ts install.agentRowLabel, read.colModel, read.colThorough, read.thorough, read.bySettings, research.agentForTree, agentScopeAll, agentScopeTree, agentWhyMissing, agentWhyCli, agentWhyOther, agentDefaultDown, agentSaved, agentOnPc · research:198013dc src/core/live.ts POST <token>/settings/agent {agent, model?, effort?, for: all|tree} (jen aplikace v prohlížeči na tomto počítači; zařízení 403), /status work.choices · dirigent:spec/181 -->
 
 <a id="S4.5"></a>
 ## S4.5 Akce, které otevřou výzkum
@@ -2158,8 +2361,11 @@ přiložené materiály a větu, kam úkol ve frontě přijde.
 - **Ovládání:** aplikace: **Přehled výzkumu** → **Fronta**, **Deník**; okno **Materiály**. Terminál:
   `strom task list --kind instruction`, `strom task show T…`.
 - **Platí od:** aplikace 3.37.0, výzkum 1.42.0
+- **Od aplikace 3.38.0:** v seznamu Materiálů stojí štítek úkolu agenta ve sloupci **Osoby** na vlastním řádku nad
+  osobami; stav je vždy celý, v úzkém okně se zkracuje jen začátek štítku.
 
 <!-- zdroj: app:src/ui/agent-task-ui.ts (listAgentTasks days 14, showQueueTask), src/agent-task-bridge.ts:53 (GET /material tasks 14 dní), :368 listAgentTasks · src/research-link.ts QUEUE_TASK_KINDS instruction · strings.ts agentTask.kind, mats, madeApp, madeTerm, whole, less, gone, doneHead, st, showChanges, tag, tagSt, tagMore, tasksRow, dropQ, undoneAt, live.taskKinds.instruction · research:7520279b GET /tasks?days=1…90, /status queue[].instruction, GET /material tasks · dirigent:spec/173 K1.5, K1.6 -->
+<!-- zdroj: 3.38.0: app:6ba7d597 src/ui/materials-window.ts (řádek seznamu: mw-li-persons, štítek úkolu na vlastním řádku, stav celý, zkracuje se jen úvod) · strings.ts materials colPersons · e2e/agent-task-dialog.spec.ts „The task tag in a list row“ · CHANGELOG.cs.md 3.38.0 „Materiály jako seznam“ -->
 
 <a id="S4.9.3"></a>
 ### S4.9.3 Co úkol změnil
@@ -2214,3 +2420,28 @@ zařízení odmítne.
 - **Platí od:** aplikace 3.37.0, výzkum 1.42.0
 
 <!-- zdroj: app:src/ui/agent-task-ui.ts agentTaskReadOn (i na zařízení, ne viewMode), agentTaskGate (researchDeviceAllows agent-task), undoPhone · research:7520279b, 5ab372d2 (GET /tasks… zařízení, POST /tasks a /undo jen počítač, device.computer-only) · dirigent:spec/173 K1.7, spec 157 -->
+
+<a id="S4.9.6"></a>
+### S4.9.6 Ano / Ne: vzít zpět fakt nebo záznam
+
+Úkol s pokynem člověka jen doplňuje ([R11.8.1](R11-material-from-the-user.md#R11.8.1)). Když mu něco ve výzkumu
+připadá špatně (špatně přečtené jméno, sloupec formuláře vzatý za fakt), zeptá se, jestli to smí vzít zpět
+([R11.8.3](R11-material-from-the-user.md#R11.8.3)). Otázka čeká v **Čeká na vyřízení** jako jiné otázky úkolu.
+
+- **Odpověď:** nad polem odpovědi stojí „Úkol chce vrátit zpět: E0012, P0047“ a dvě tlačítka:
+  - **Ano, vrátit zpět** pošle jako odpověď slovo výzkumu pro ano („ano“ v jazyce výzkumu), stejně jako napsaná
+    odpověď;
+  - **Ne, nechat** pošle slovo pro ne.
+
+  Pole zůstává: odpověď jde napsat i vlastními slovy. Taková otázka se odpovídá v aplikaci, i když se úkoly toho
+  druhu jinak odpovídají v terminálu výzkumu.
+- **Kde:** **Přehled výzkumu**, dialog malého panelu, list na telefonu a zařízení (jeho Přehled; obrazovka **Výzkum**
+  na zařízení, jakmile výzkum položku do ní posílá).
+- **Po odpovědi:** přehled **Co úkol změnil** ([S4.9.3](#S4.9.3)) říká „Dovoleno vrátit zpět: E0012“ nebo „Nedovoleno
+  vrátit zpět: E0012“.
+- **Hranice:** úkol bez takové otázky a starší výzkum: odpověď jako dřív, bez tlačítek.
+- **Ovládání:** aplikace: **Čeká na vyřízení**, položka úkolu → **Ano, vrátit zpět** / **Ne, nechat**. Terminál:
+  **Co čeká**, odpověď na úkol.
+- **Platí od:** aplikace 3.38.0 (výzkum 1.43.0)
+
+<!-- zdroj: app:74a931f5 src/ui/waiting-task-ui.ts (task.takeBack: takeBackAsks, takeBackYes/No posílají wait.yes/wait.no přes POST waiting/<T…> {do: answer}; pole zůstává; odpovídá se v aplikaci i u druhu z terminálu), src/ui/agent-task-changes-ui.ts takeBackAllowed/takeBackRefused · strings.ts live.waitingTask.takeBackAsks, takeBackYes, takeBackNo, agentTask.takeBackAllowed, takeBackRefused · research:5dea253d, fbbdd9e8 src/core/takeback.ts takeBackWords (první slovo assets/terms/answers.json v jazyce výzkumu), takeBackWait, src/core/live.ts /status waiting[].wait, GET /tasks/<T…> wait, takeBack {asked, allowed}, BRIDGE_FEATURES task.takeBack -->

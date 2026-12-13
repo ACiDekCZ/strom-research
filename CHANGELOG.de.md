@@ -5,9 +5,28 @@
 Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Installationszeilen stehen bei
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases) (auf Englisch).
 
+## 1.44.0
+
+*In Vorbereitung: die Betas bis 1.44.0-beta.1. Der Abschnitt ist mit dem Release vollständig.*
+
+- **Antworten aus der Strom-App:** eine in der Strom-App geschriebene Antwort auf eine Aufgabe, die auf eine wartet
+  (eine Frage an die Familie, eine Präzisierung, worauf eine Aufgabe wartet), steht in der Warteschlange zuerst, und die
+  Aufgabe zeigt sie als beantwortet; bis der Agent sie aufnimmt, lässt sich die Antwort berichtigen oder zurücknehmen.
+- **Vorgeschlagene Linien:** die Forschung schlägt neue Linien aus dem Stammbaum selbst vor – Vorfahren ohne Eltern,
+  die noch in keiner Linie sind, und einen Zweig, der außerhalb aller Linien gewachsen ist (`strom research suggest`).
+  Ein geschlossener Vorschlag kommt nur wieder, wenn sein Zweig wirklich gewachsen ist; die Strom-App zeigt die
+  Vorschläge in ihren Linien.
+- **Eine Prüfung des Stammbaums neben laufender Forschung:** eine sofort gestartete Prüfung des Stammbaums läuft neben
+  den Läufen, die schon arbeiten, wenn die Grenze gleichzeitiger Läufe es erlaubt; eine beim Zeitlimit unfertig
+  zurückgegebene Prüfung geht im selben Lauf weiter, höchstens bis zu ihrer Schätzung und einer Sitzung mehr.
+- **Ein Bild des Hauses:** ein Bild, das genau dieses Haus zeigt, wird mit Urheber, Lizenz und einem Link zur
+  ursprünglichen Quelle in die Materialien des Hauses in der Forschung übernommen (`strom house add look-picture`); eine
+  Ansicht des ganzen Dorfes bleibt ein Link. Früher gefundene Bilder von Häusern werden auf Wunsch übernommen
+  (`strom house picture`), und die Strom-App macht daraus das Porträt des Hauses.
+
 ## 1.43.0
 
-*In Vorbereitung: die Betas bis 1.43.0-beta.3. Der Abschnitt ist mit dem Release vollständig.*
+*12.12.2026 · gehört zur Strom-App 3.38.0.*
 
 - **Windows – strom aus der Shell eines Agenten:** ein Agent unter Windows startet strom aus Git Bash, wo es eines gibt;
   aus PowerShell oder cmd geht ein Text über eine Datei (`strom --args-file`), sodass kein Zeichen eines zitierten

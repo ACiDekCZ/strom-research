@@ -44,7 +44,16 @@ Widok Rodzina pokazuje osobę w centrum w jej rodzinie, nie całe drzewo.
   słowami w języku aplikacji („12 marca 1860”, „ok. 1880”). Każda osoba, której reguła żyjących
   ([S11.1](S11-protecting-living-people.md#S11.1)) nie uznaje za żyjącą, ma znak †, tak samo jak na Osi czasu,
   w Tabeli i w wynikach; wcześniej obowiązywał po 120 latach.
+- **Od aplikacji 3.38.0:** lata na karcie, z których któryś jest przedziałem, mają znaki * i †: „* 1925–1928 † 2001”,
+  na wąskiej karcie skrótowo „*1650–55 †1720–25”. Pozostałe zostają „1841 – 1922”, „* 1958” (żyjący) i „1841 †”.
+  Rok szacunkowy karta pisze słowami jak Historia: „ok. 1855”, „przed 1919”, „po 1919” (zwykła karta, lata
+  szczegółowej karty, wiersz daty własnej karty w postaci roku, także obraz drzewa). Gdy wiersz jest wąski, a nie
+  mieszczą się nawet te słowa, wiersz skraca się o całe daty („ok. 1855 – …”): słowo nie zostanie bez roku i co
+  najmniej jeden rok zostanie. Listy osób i wachlarz nadal piszą znaki („~1855”, „>1919”); przedział zostaje
+  „1925–1928”.
 
+<!-- zdroj 3.38.0: app:1013bcd3 src/card-fields.ts CardYearForm, cardQualifiedYear, cardYear, cardDate, cardYearsCuts, cardYears · src/renderer.ts (cardYearsCuts u řádku let) · src/export-image.ts · src/fan-labels.ts beze změny (shownYear) · src/ui/person-lists-ui.ts, person-list-*.ts (form 'signs') · strings.ts card.dateWords · CHANGELOG.cs.md 3.38.0 · dirigent:prace/1210-app-178-p2 -->
+<!-- zdroj 3.38.0: app:2e1924eb src/card-fields.ts cardLifeYears, shortenYearRanges · src/renderer.ts metaYears · dirigent:prace/1210-app-ux-opravy Z9 -->
 <!-- zdroj 3.36.0: app:c638b6a2 src/dates.ts shownYear, lifeYears · src/card-fields.ts, src/fan-labels.ts, src/person-page.ts (formatFlexDate) · app:0231a5b6 src/privacy.ts presumedDeceasedSet (livingPersonIds, 110 let místo 120), src/renderer.ts:5343 · dirigent:spec/166 C18, C10, K2.8 -->
 <!-- zdroj: app:src/layout/pipeline/1-select-subgraph.ts selectSubgraph · src/layout/pipeline/index.ts:962 includeSpouseAncestors: false · src/renderer.ts:719 computeTreeLayout, setFocus (maxGenerations) · src/focus-depth.ts maxAncestorDepth, maxDescendantDepth · strings.ts focus.ancestorsLabel, focus.descendantsLabel · 3.33.0: app:1781fd61 src/layout/pipeline/placeholders.ts standInPartner(browse), dropLeafPlaceholders, a39839fe src/ui/context-menu.ts → person-read-ui.ts showPersonReadDetail -->
 
@@ -2565,6 +2574,11 @@ w tabeli daleko od siebie.
 - **Obsługa:** menu wiersza (prawy przycisk, Shift+F10) **Przypnij wiersz** / **Przypnij wiersze (n)** / **Odepnij
   wiersz**; chip **Przypięte wiersze (n)** z ×.
 - **Obowiązuje od:** aplikacja 3.30.0
+- **Od aplikacji 3.38.0:** w tabeli Osoby Shift+kliknięcie zaznacza wiersze ([A6.7.21](#A6.7.21)), nie tekst.
+  **Przypnij wiersze (n)** i dodanie do listy nadal proponuje tylko tekst zaznaczony przez kilka wierszy
+  przeciąganiem; zaznaczenie wierszy ich nie używa.
+
+<!-- zdroj 3.38.0: app:e48cbcd3 src/ui/table-view/table-grid.ts (Shift+mousedown preventDefault, výběr řádků), table-ui.ts tableRowPinEntry a act.toListN dál z tableAreaRowKeys · CHANGELOG.cs.md 3.38.0 · dirigent:prace/1210-app-178-p2 -->
 
 <!-- zdroj: app:354e3675 src/ui/table-view/table-pins.ts PIN_MAX 10, TablePins (jeden strom a typ řádků; pohled, filtr, hledání je nechají; jen paměť okna, ne v pohledu), prune, ordered (pořadí do změny řazení, filtru, hledání, pohledu; D7 a), pinRanks · table-ui.ts tableRowPinEntry (ne isPhoneBar; many z tableAreaRowKeys, unpin, disabled + limit), tablePinnedLines (podřádky svazků jako v těle, D5 a; outside), showTableRowSheet (tablet), changeTablePins · table-grid.ts .tv-pinrows (role rowgroup, nejvýš třetina těla s vlastním posuvem), tv-outside · table-filterbar.ts štítek pinRow.chip s × (unpinAll; Zrušit filtry ukotvení nechá) · strings.ts table.pinRow.one, many, unpin, chip, unpinAll, zone, rowSr, limit; table.outsideFilter · e2e/table-view-pins.spec.ts · CHANGELOG.cs.md 3.30.0 „Odkazy v Tabulce“ · spec 103 K4.1–K4.4, D5, D7 · dirigent:test/vysledek-1116-app-103-odkazy-083-razeni.md -->
 
@@ -2690,6 +2704,46 @@ ją zwinąć.
 - **Obowiązuje od:** aplikacja 3.30.0
 
 <!-- zdroj: app:src/ui/table-view/table-group.ts PERSON_KEYS, UNION_KEYS, EVENT_KEYS, offeredGroupKeys (lines jen s liniemi, done jen pracovní seznam), multiValued, groupRows (vzestupně, NO_VALUE_KEY poslední, řazení uvnitř, prázdné ne), noValueLabel (lists.earlier), groupKeysOfRow (skok otevře), groupedExportRows · table-export.ts:131 groupCol · table-views.ts:259, :273 view.group, groupingFits · table-ui.ts tableGroupOffer, tableExportGroups, setTableGroupBy, ⋯ Tabulky :3377, telefon :3423 · strings.ts table.groupBy, groupNone, grouped, groupsCollapse, groupsExpand, groupKey.*, groupNoValue, distinct, groupsN, groupCol · app:84331c31 · ZADANI_DEV §10, §11 · spec 084 K4.* -->
+
+<a id="A6.7.21"></a>
+### A6.7.21 Zaznaczanie wierszy i Wypełnij u zaznaczonych
+
+W tabeli Osoby można zaznaczyć kilka wierszy i jedną wartością wypełnić jedną kolumnę u wszystkich naraz, np. miejsce
+urodzenia u rodzeństwa z jednej księgi metrykalnej.
+
+- **Zaznaczanie wierszy:** Shift+kliknięcie zaznacza wiersze od ostatnio klikniętego, Cmd+kliknięcie
+  (Ctrl+kliknięcie) dodaje albo usuwa jeden wiersz; na tablecie to samo robi długie przytrzymanie wiersza. Pierwszy
+  dodany wiersz zostawia zaznaczony także dotychczasowy wiersz. Od dwóch wierszy pasek stanu pokazuje
+  „3 zaznaczone” · **Wypełnij u zaznaczonych…** · **Wyczyść zaznaczenie** (zaznaczony zostaje tylko aktywny
+  wiersz). Bez zaznaczenia wierszy **Wypełnij u zaznaczonych** liczy także wiersze tekstu zaznaczonego przez kilka
+  wierszy.
+- **Gdzie się otwiera:** pasek stanu; menu wiersza i panel wiersza na tablecie **Wypełnij u zaznaczonych (n)…**
+  (wybiera wstępnie kolumnę klikniętej komórki); **⋯** Tabeli jako pierwsza pozycja. Telefon nie ma zaznaczania
+  wierszy: **⋯** › **Wypełnij w wierszach filtra…** wypełnia wszystkie wiersze filtra („Wszystkie wiersze filtra
+  (12)”, bez filtra „Wszystkie wyświetlone wiersze (12)”), w oknie na całą wysokość.
+- **Okno:** **Kolumna** (**Miejsce urodzenia**, **Miejsce zgonu**, **Nazwisko**, **Nazwisko rodowe**, **Miejsce
+  zamieszkania**, **Wyznanie**, **Zawód**), **Wartość** z propozycjami wartości drzewa (miejsca, nazwiska według
+  częstości, wyznania także zwykłe, zawody) i **Które komórki**: **Tylko puste** (wybrane wstępnie) albo **Nadpisz
+  też wypełnione**.
+- **Podgląd przed zapisem:** „Zmieni się u 3 osób”, potem wiersze „imię i nazwisko: stare → nowe”; przygaszone te,
+  które się nie zmienią: „(bez zmian)”, „(wypełnione, nie zostanie nadpisane)”, „(kilka wartości, bez zmiany)”
+  (osoba z kilkoma zawodami, miejscami zamieszkania lub wyznaniami) i „(zablokowane, bez zmiany)”. Najwyżej 100
+  wierszy, potem „i n więcej”. Przycisk „Wypełnij u 3 osób” bez zmiany jest wyłączony; Enter wypełnia, Esc, ×
+  albo **Anuluj** zamyka.
+- **Zapis:** każda komórka jak jej własna edycja ([A6.7.15](#A6.7.15)): **Nazwisko** u osoby z nazwiskiem po ślubie
+  zapisuje to nazwisko; **Miejsce zamieszkania** i **Wyznanie** zapisują jedyne wydarzenie osoby, a bez niego je
+  dodają. Całe wypełnienie to jeden krok cofania („wypełnienie miejsca urodzenia u 3 osób”); zmienione wiersze
+  mrugną, a zaznaczenie zostaje. W oknie Tabeli krok trafia do głównego okna.
+- **Granice:**
+  - tylko wiersze **Osoby**; zaznaczenie nie zapisuje się w widoku i nie przechodzi do nowego okna; wiersz, którego
+    tabela przestanie pokazywać, wypada z zaznaczenia;
+  - nie jest proponowane w drzewie tylko do odczytu, w archiwum badania ani w trybie przeglądania;
+  - **Przypnij wiersze (n)** i dodanie do listy nie używają zaznaczenia wierszy ([A6.7.17](#A6.7.17)).
+- **Obsługa:** aplikacja: Shift+kliknięcie, Cmd/Ctrl+kliknięcie, długie przytrzymanie; **Wypełnij u zaznaczonych…**,
+  **Wypełnij u zaznaczonych (n)…**, **Wypełnij w wierszach filtra…** (telefon), **Wyczyść zaznaczenie**.
+- **Obowiązuje od:** aplikacja 3.38.0
+
+<!-- zdroj 3.38.0: app:e48cbcd3 src/ui/table-view/table-fill.ts FillStatus, fillPreview, fillCount, fillChanges, writeFill (runBatch undo.fill), table-state.ts (výběr řádků, kotva, jen p, prune), table-grid.ts (Shift+klik, Cmd/Ctrl+klik, dlouhé podržení 500 ms), table-bar.ts (selectedN, fillSelected, clearSelection), table-ui.ts (nabídka řádku fillSelectedN, ⋯ Tabulky, telefon fillFiltered, panel; tableAreaRowKeys; isReadOnly, archiv, prohlížení), table-edit.ts editChangeOf (příjmení → marriedSurname, bydliště a vyznání jedna událost) · strings.ts table.selectedN, fillSelected, fillSelectedN, fillFiltered, clearSelection, table.fill.*, undo.fill · CHANGELOG.cs.md 3.38.0 · dirigent:prace/1210-app-178-p2 -->
 
 <a id="A6.8"></a>
 ## A6.8 Widok w osobnym oknie

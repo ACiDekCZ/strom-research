@@ -33,6 +33,17 @@ Co `strom verify` najde, určuje, kterou cestou se jde dál. Každou z nich spou
 - **Ovládání:** terminál: `strom verify`, `strom check`, `strom repair`, `strom repair undo`, `strom seal adopt`,
   `strom seal accept`.
 - **Platí od:** výzkum 1.30.1; 1.31.0: historie starší než výzkum, otázka `strom repair`, `strom repair undo`
+- **Od výzkumu 1.43.0:**
+  - zámek historie (git), který zůstal po gitu ukončeném v půli zápisu, odstraní další zápis sám, když ho 10 minut
+    nikdo nedrží a ve výzkumu nikdo nepracuje. Zápis pak proběhne znovu a zapečetěná práce, kterou přerušený zápis
+    nestihl uložit do historie, se uloží s ním. `strom repair` nejdřív uvolní jen ten zámek a uloží tu práci; nic
+    nevrací do zapečetěného stavu. Mladý zámek nebo git, který ještě pracuje, strom řekne s radou počkat místo
+    `strom repair`;
+  - git ve výzkumu nespustí žádný hook, hlídač souborů (fsmonitor) ani program pro podpis z `.git` výzkumu. Výzkum,
+    jehož nastavení gitu by spustilo program nebo četlo jiný soubor, strom odmítne dřív, než git spustí, s cestou
+    k souboru a příkazem, kterým se nastavení odebere (`.git` výzkumu může zapsat sandbox agenta).
+
+<!-- zdroj: research:efd3e123 src/core/git.ts (zámek indexu: 10 min, nikdo nepracuje; zápis znovu, zapečetěná práce commitnuta), src/commands/checks.ts repair (nejdřív jen zámek) · research:02097734 src/core/git.ts unsafeGitSettings, refuseUnsafeGit (git.unsafe-settings, hint git config --file … --unset-all), bez hooků, fsmonitor a podpisu -->
 
 <!-- zdroj: research:39c56a89 src/core/accept.ts ACCEPT_HINT, acceptWay (jen bez .git nebo s git.damaged; čitelná historie → nic, strom repair vrátí logy), GIT_DAMAGED, guardOrDamaged · src/commands/checks.ts check a verify (acceptWay nad verifyFull) · src/core/integrity.ts assertIntact, gitDamagedError (tree.git-damaged) · cs.json ui.check.accept.hint, ui.error.tree.git-damaged(.hint) · strom help repair, strom help seal adopt · CHANGELOG.cs.md 1.30.1 -->
 

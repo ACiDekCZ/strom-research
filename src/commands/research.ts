@@ -24,6 +24,9 @@ import { detectAgent, isAgent } from "../core/which.ts";
 import { actsAsArchive, refuseInArchive } from "../core/state.ts";
 import { costPartial, sessionCost } from "../core/session.ts";
 import { gather, gatherable, ungather } from "../core/gather.ts";
+import { closedSuggestions, closeSuggestion, suggestKey, suggestNow, SuggestNone, type ClosedSuggestion, type SuggestItem } from "../core/suggest.ts";
+import { headOf } from "../core/stamp.ts";
+import { humanDay } from "../cli/human.ts";
 
 function int(v: unknown, name: string): number | undefined {
   if (v === undefined) return undefined;
@@ -105,6 +108,7 @@ register(
       { name: "branch", type: "string", value: "<B-…>", description: "a line for a branch off the lines (strom offline list): its tasks go with the new line" },
       { name: "move-tasks", type: "boolean", description: "inside a wider line: move its open tasks about this line's people only here" },
       { name: "keep-tasks", type: "boolean", description: "inside a wider line: leave its tasks there, nothing asked" },
+      { name: "suggestion", type: "string", value: "<S-…>", description: "started from a suggestion of a line (strom research suggest): said in the history only" },
     ],
     examples: [
       'strom research new "Předci Jana Nováka" --new-person "Jan /Novák/" --sex M --born "ABT 1905" --born-place "Týnec nad Labem"',
@@ -140,6 +144,8 @@ register(
         question: opts.question as string | undefined,
         priority: int(opts.priority, "priority"),
         note: opts.note as string | undefined,
+        // the suggestion it came from: its key as strom writes it, else nothing (a stale or unknown one never refuses)
+        suggestion: typeof opts.suggestion === "string" ? suggestKey(opts.suggestion) : undefined,
       });
       // the branch goes with the new line; the proposal answered
       if (branch) answerBranch(tree, branch, "create", r.id);
@@ -489,7 +495,86 @@ register(
       };
     },
   },
+  {
+    path: ["research", "suggest"],
+    summary: "Lines the research suggests now (open ends of the ancestors, branches that grew); --close or --reopen one (the person's)",
+    group: "research",
+    tree: true,
+    writes: true,
+    // the list reads only: anybody's; closing and opening again are the person's
+    writesWith: ({ opts }) => !!opts.close || !!opts.reopen,
+    person: "Closing a suggested line or offering it again is the user's own: the Strom app, or the user's terminal — never an agent",
+    agentMay: { when: "without --close and --reopen (the list)", check: (_ctx, { opts }) => !opts.close && !opts.reopen },
+    description:
+      "Worked out by rules from the tree as it is (no agent, nothing written): ends — ancestors of the main person and\n" +
+      "their partners (up to 10 generations) without known parents whom no active line covers, one suggestion per part\n" +
+      "of the pedigree no line covers (two ends at least, or two tasks a line would get at once); branch — a branch off\n" +
+      "the lines that grew (the same as What waits proposes). At most 3 of a kind, 5 in all, the nearest to the main\n" +
+      "person first. A closed one comes back once, after queue.suggestAgainDays days (30) and only when it grew to\n" +
+      "twice as much or reached a higher generation. A line from one: strom research new … --person <its person>\n" +
+      "--direction <its direction> --suggestion S-… (--branch B-… for a branch). None in an archive, nor with\n" +
+      "queue.suggestLines no.",
+    args: [{ name: "suggestion", description: "S-A-P… or S-B-P… (with --close or --reopen)" }],
+    options: [
+      { name: "closed", type: "boolean", description: "the suggestions closed (newest first) instead" },
+      { name: "close", type: "boolean", description: "close the suggestion (the person's)" },
+      { name: "reopen", type: "boolean", description: "offer a closed suggestion again (the person's)" },
+    ],
+    examples: ["strom research suggest", "strom research suggest --closed --json", "strom research suggest S-A-P0007 --close", "strom research suggest S-A-P0007 --reopen"],
+    run(ctx, { args, opts }) {
+      const tree = ctx.tree();
+      const t = (key: UIKey, values: Record<string, string | number> = {}) => ui(tree.lang, key, values);
+      const write = opts.close ? "close" : opts.reopen ? "reopen" : undefined;
+      if (opts.close && opts.reopen) throw new UsageError("give at most one of --close or --reopen", { code: "suggest.body" });
+      if (write && !args[0]) throw new UsageError(`--${write} needs the suggestion: S-A-P… or S-B-P…`, { hint: "strom research suggest", code: "suggest.body" });
+      if (!write && args[0]) throw new UsageError("a suggestion is given with --close or --reopen", { hint: `strom research suggest ${args[0]} --close`, code: "suggest.body" });
+      const off = actsAsArchive(tree) || !ctx.settings.suggestLines(tree.config).on;
+      if (write) {
+        refuseLines(ctx, tree, `strom research suggest --${write}`);
+        if (!ctx.settings.suggestLines(tree.config).on) throw new UsageError("no line is suggested: queue.suggestLines is no", { hint: "strom config set queue.suggestLines yes --for-tree", code: "suggest.none" });
+        if (!suggestKey(args[0])) throw new UsageError(`not a suggestion: ${args[0]} (S-A-P… or S-B-P…)`, { hint: "strom research suggest", code: "suggest.body" });
+        let id: string;
+        try {
+          id = closeSuggestion(tree, ctx.settings, args[0]!, write);
+        } catch (e) {
+          if (e instanceof SuggestNone)
+            throw new UsageError(e.message, { hint: write === "close" ? "strom research suggest" : "strom research suggest --closed", code: "suggest.none", params: { suggestion: String(args[0]) } });
+          throw e;
+        }
+        const now = suggestNow(tree, ctx.settings, headOf(tree.root));
+        const p = tree.get<Person>(id.slice(4));
+        return { text: lines(t(write === "close" ? "ui.suggest.closed.done" : "ui.suggest.reopened", { name: p ? displayName(p) : id })), data: { suggestion: id, suggest: now } };
+      }
+      if (opts.closed) {
+        const closed = off ? [] : closedSuggestions(tree, ctx.settings);
+        return {
+          text: closed.length ? table(closed.map((c) => [c.id, closedLine(tree, c)])) : t("ui.suggest.closed.none"),
+          data: { closed, head: headOf(tree.root) },
+        };
+      }
+      if (off) return { text: t(actsAsArchive(tree) ? "ui.suggest.none" : "ui.suggest.off"), data: { suggest: null } };
+      const now = suggestNow(tree, ctx.settings, headOf(tree.root));
+      return {
+        text: lines(
+          ...(now.items.length ? [table(now.items.map((i) => [i.id, itemLine(tree, i)]))] : [t("ui.suggest.none")]),
+          ...(now.closed ? [t("ui.suggest.closed.count", { n: now.closed })] : []),
+        ),
+        data: { suggest: now },
+      };
+    },
+  },
 );
+
+/** A suggestion as a person reads it, in the research's language. */
+function itemLine(tree: Tree, i: SuggestItem): string {
+  const back = i.back ? ` ${ui(tree.lang, "ui.suggest.back", { when: humanDay(i.back.at, tree.lang) })}` : "";
+  if ("ends" in i.why) return ui(tree.lang, "ui.suggest.ends", { name: i.name, ends: i.why.ends, from: i.why.gens[0], to: i.why.gens[1], tasks: i.estimate?.tasks ?? 0 }) + back;
+  return ui(tree.lang, "ui.suggest.branch", { name: i.name, tasks: i.why.tasks, persons: i.why.persons }) + back;
+}
+
+function closedLine(tree: Tree, c: ClosedSuggestion): string {
+  return ui(tree.lang, "ui.suggest.closed.line", { name: c.name, when: humanDay(c.at, tree.lang) });
+}
 
 /** People without a record in one review at a time. */
 export const UNPROVEN_BATCH = 10;

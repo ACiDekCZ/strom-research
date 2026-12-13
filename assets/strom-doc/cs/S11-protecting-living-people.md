@@ -197,9 +197,11 @@ Podrobnosti dialogů jsou u výstupů; tady jen to, co je u kterého jinak.
   rodokmen osoby). Ruční volba zůstane i po přepnutí formátu ([A7.7](A7-book-pages-and-export.md#A7.7),
   [S6.6](S6-tree-from-another-program.md#S6.6)).
 - **Poslat rodině:** výchozí z Nastavení při každém otevření; žijící se počítají v rozsahu (celý strom, větev,
-  osoba). Rozsah **Jen změny od posledního sdílení** volbu nemá: balíček změn jde se stejnou ochranou jako původní
-  sdílení („Změny se sdílejí se stejnou ochranou jako původní sdílení: {režim}.“). Když původní ochrana známá není
-  (sdílení ze starší verze), použije výchozí z Nastavení a řekne to.
+  osoba). Soubor se změnami volbu nemá: jde se stejnou ochranou jako sdílení, ke kterému patří ([A7.10.1](A7-book-pages-and-export.md#A7.10.1)).
+  - **Od aplikace 3.38.0:** sdílení, jehož ochrana není známá (sdílení ze starší verze), jde jen celé; výchozí
+    z Nastavení se za ochranu sdílení nedosazuje. Osoby přidané vlastníkem od sdílení jdou v souboru se změnami
+    chráněné stejně jako ve sdílení, nikdy celé. **Poslat zpět** u příbuzného ochranu nevolí: žijící, které sdílení
+    chránilo, zůstávají chránění, osoby přidané příbuzným jdou celé ([A7.10.3](A7-book-pages-and-export.md#A7.10.3)).
 - **Plakát:** dialog **Export jako plakát** (SVG, PNG, Tisk / PDF). Žijící se počítají mezi osobami plakátu.
   Značka † a barvy linií jdou z chráněných dat: † mají jen osoby, které pravidlo [S11.1](#S11.1) má za zemřelé.
 - **Kniha rodu** a **Propojené stránky:** žijící se počítají v celém stromu. Obálka chráněné knihy řekne „Údaje
@@ -267,7 +269,16 @@ Podrobnosti dialogů jsou u výstupů; tady jen to, co je u kterého jinak.
 - **Hranice:** bez žijících ve výstupu jde všechno s plnými daty a značky není.
 - **Platí od:** aplikace 3.33.0; **Vynechat žijící** aplikace 3.35.0; balíček změn s domy a seznamy, tisk pohledu,
   Kontrola stromu, CSV Statistik, export Tabulky a texty knihy aplikace 3.36.0
+- **Od aplikace 3.38.0:** ochrana sdílení platí i pro to, co se vrátí. V odpovědi na **Poslat rodině** jsou žijící
+  osoby stromu chráněné, když je chránilo sdílení: nepřepíší ve stromu jména ani data. Co příbuzný u chráněných
+  žijících změnil, v balíčku změn není; balíček nese jen u koho a které údaje, bez hodnot, a náhled i průvodce to
+  ukážou jako nepřevzaté ([A8.5.2](A8-merging-trees.md#A8.5.2)). Totéž platí pro domy, které sdílení chránilo
+  s jejich žijícími obyvateli: jejich změny se nepřevezmou a náhled i průvodce je jmenují. Když ochrana sdílení známá
+  není (sdílení ze starší verze), jména z iniciál a zkrácená data osob, které v odpovědi vypadají jako chráněné,
+  nepřepíšou údaje stromu.
 
+<!-- zdroj 3.38.0: app:24a07080 src/share-owner.ts listShareChoices (privacyUnknown → jen celý), ownerChangePreview (addedWhole false), relativeBackPacket · src/ui/share-ui.ts renderSharePrivacyBlock (samePrivacyAs, backKeep jen při privacy ≠ full), submitShareDialog keepFull addedSinceShare · src/share.ts looksProtected · strings.ts share.samePrivacyAs, backKeep (samePrivacy a privacyUnknown odstraněny) · dirigent:spec/179 K1.2, K3.1, K5.2, K5.3 -->
+<!-- zdroj 3.38.0: app:0001db69 src/share.ts replyProtectedIds · 7aeea9b2, 51dce35c src/share-diff.ts heldBack · strings.ts shareDiff.sectionHeldBack, heldBackNote · dirigent:prace/1210-app-ux-opravy C8, C9 -->
 <!-- zdroj: app:11d35186, fe52bfb2 src/ui/encryption-ui.ts exportPresetPrivacy, exportLivingCount, src/ui/import-export.ts:589 (applyLivingPrivacy, privacyMarkFor) · bda4fd2c src/ui/share-ui.ts (getBaselinePrivacy ?? Nastavení), strings.ts share.samePrivacy, share.privacyUnknown, share.scopeChanges · src/ui/export-image-ui.ts posterPrivacyMode, :475 (deceased = !living) · 355a550d src/ui/book-ui.ts, strings.ts book.coverProtected, familyPages.privacyWarn · src/ui/family-pages-ui.ts winPrivacy, windowSetLiving · src/ui/person-page-ui.ts pv-compact, strings.ts privacy.compactPrefix, windowLine, personPage.privacyWho · 0ad8f5e9 src/ui/privacy-block.ts windowPrintFooterCss, privacy.printProtected, printPage · 51223455 src/ui/house-page-ui.ts · fbc447a0 src/ui/table-view/table-privacy.ts protectTableExport (LIVING_KEPT, checks null), table-ui.ts exportPersonListCsv, strings.ts table.exportPrivacyWhat, exportListTitle · src/ui/gift-tree-ui.ts (PRIVACY_ORDER, privacyModeLabel) -->
 <!-- zdroj: 3.36.0: app:64a62a22 src/output-privacy.ts protectForOutput, OUTPUT_STEPS (sharePacket jako share, shared: ručně skrytá poloha domu nikdy; treeHealth z chráněného stromu) · 1e30adb1 src/share-diff.ts (domy, úpravy rodů, seznamy osob; nepovinná pole), src/output-privacy.ts protectTreeLists, strings.ts share.packet houses, lineageFixes, personLists · 8a478dca src/ui/view-print-ui.ts (isPrintShortcut, isPosterView: ne map a table, viewPrintProtected mode ≠ full a žijící, person-page-modal → printPersonPage, beforeprint print-living-note), strings.ts poster.printLiving, printLivingOther · de24f68d src/tree-health-file.ts healthLivingReplacements (namedAsLiving, textPrivacyMode), src/ui/tree-health-dialog-ui.ts healthPrivacyLineHtml, strings.ts health.outputsLine · d484e066 src/ui/tree-stats-ui.ts exportTreeStatsCsv (statsExport, SettingsManager.getOutputPrivacy), strings.ts treeStats.export.livingLeftOut · a7493cf5 src/ui/table-view/table-privacy.ts (sloupce výzkumu z chráněných dat) · 4f704057 src/book.ts bookTitlePage (titleData = chráněný strom), src/person-page.ts, src/family-pages.ts (protectResearchRefs) · dd03f315 strings.ts familyPages.selLivingNote · CHANGELOG.cs.md 3.36.0 „Ochrana žijících ve všech výstupech“ · dirigent:spec/166 K1.2, K1.3, K1.5, K1.6, C3, C7, C8 -->
 <!-- zdroj: app:a85c48b3 strings.ts book.coverOmitted, titleAncestorsOnly, titleDescendantsOnly, titleGiftOnly, omitNothing, personPage.omitLeft, giftTree.statShort.omit · src/book.ts:222 (žijící výchozí osoba: název bez jména), :237, :314 · src/person-page.ts:575 · src/gift-guide.ts:229 (omit: jen domácnost a výjimky, omitted) · src/house-page.ts:389 omitLiving · src/settings.ts:816 (omit jako výchozí) -->

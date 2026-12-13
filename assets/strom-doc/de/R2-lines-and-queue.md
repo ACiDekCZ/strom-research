@@ -299,7 +299,19 @@ Aufgabe (**sofort** / **ans Ende**). Die engere Wahl gewinnt: die Aufgabe vor de
   `strom task order T… --restore next@<Zeit>` (oder `last@<Zeit>`) setzt die Wahl der Aufgabe genau so zurück, wie sie
   war: die Zeit ist die, die die vorige Änderung in `--json` (`was`) gab, höchstens 30 Tage alt und nicht später als
   jetzt.
+- **Ab Forschung 1.43.0:** `strom task bulk next|last|default|park|drop|wake T… T…` tut dasselbe für mehrere Aufgaben
+  auf einmal (höchstens 500, auch aus der Datei `--tasks-from`, eine Aufgabe pro Zeile) als eine Änderung der
+  Forschung: ein Eintrag in der Geschichte, eine Zeile im Tagebuch („12 Aufgaben als Nächstes in der Warteschlange“,
+  „Zurückgestellt: 3 Aufgaben“). `next` stellt die Aufgaben in der angegebenen Reihenfolge vor die Aufgaben, die
+  früher **sofort** gewählt wurden. Eine Aufgabe, die die Änderung nicht annimmt (der Agent arbeitet an ihr, sie ist
+  nicht in der Warteschlange, sie ist in einem Zustand, in dem die Aktion nicht geht), wird übersprungen und genannt;
+  die übrigen werden geschrieben. `park`, `drop` und `wake` brauchen `--reason`, `--dry-run` zeigt nur, was sich
+  ändern würde. `strom task bulk restore` setzt die ganze Änderung zurück, wie sie war: die Reihenfolge aus `was` und
+  den Zustand über die Zeile von `--tasks-from` (eine zurückgestellte Aufgabe samt Datum und Grund). Ein
+  Zurückstellen wegen einer Entscheidung über ein Archiv lässt sich so nicht zurücksetzen. App: **Auswählen** in der
+  Warteschlange ([S4.2.5](S4-research-from-the-app.md#S4.2.5)).
 
+<!-- zdroj: research:c46f167c, 04c655e5, fedce252 src/commands/tasks.ts task bulk (next|last|default|restore|park|drop|wake, nejvýš 500, --tasks-from, --dry-run, --reason; skipped queue.none, queue.doing, queue.state, queue.permission), src/core/live.ts POST /queue {do, tasks[]} a {do: restore, was[]} (jeden commit, jeden řádek Deníku) · assets/lang/cs.json (Deník: „N úkolů jako další“, „Odloženo: N úkolů“, „Vráceno, jak bylo: N úkolů“) · help task bulk -->
 <!-- zdroj: research:src/commands/offline.ts:101 offline set (BRANCH_MODES), :171 task order (next once, queue.doing) · quality/offline.json · 1.32.0: src/core/queue.ts rankTasks (b.nextAt před a.nextAt: naposledy zvolený první; doing první), turnWas, restoredTurn, RESTORE_DAYS=30 · src/commands/offline.ts task order --restore, was · src/core/live.ts POST /queue/<T…> was, {do: restore} · CHANGELOG.cs.md 1.32.0 · spec 052 K5.3, K5.4 -->
 
 <a id="R2.3.2"></a>

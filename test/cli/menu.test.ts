@@ -357,7 +357,8 @@ test("the menu: what waits for the person — what to do for each, the folder fo
   const t1 = (await w.ok(["task", "show", "T1", "--json"])).json.task;
   assert.equal(t1.state, "open");
   // the person's answer: a record of its own, with what it asked — never a note
-  assert.deepEqual({ ...t1.answers.at(-1), at: undefined }, { by: "person", asked: "V badatelně archivu najít knihu narozených pro Týnec a poslat odkaz na ni.", answer: "https://archive.example.org/book/77", at: undefined, via: "terminal" });
+  // waited: what it waited for, kept to take the answer back (spec 185)
+  assert.deepEqual({ ...t1.answers.at(-1), at: undefined, waited: undefined }, { by: "person", asked: "V badatelně archivu najít knihu narozených pro Týnec a poslat odkaz na ni.", answer: "https://archive.example.org/book/77", at: undefined, via: "terminal", waited: undefined });
   assert.equal(t1.notes.length, 0);
   // what is left: the images only
   assert.match(r.out, /\nStrom › Co čeká\n {2}k vyřízení 1\n {2}Druh: {2}\[s\] snímky 1\n\n {2}\[1\] {2}archive\.example\.org {2}1 {2}Křest Jana\n/);

@@ -130,6 +130,11 @@ se slovníčkem (grunt, chalupník, výměnek, podruh, čeleď, čp.).
   **Domy ›** ve **Výzkum u stromu**; **Domy obce ›** v okně **Místa** a v bublině domu na mapě (otevře okno
   s čipem obce); **‹ Domy** ze stránky domu.
 - **Platí od:** aplikace 3.33.0; značky vyprávění a podoby 3.35.0
+- **Od aplikace 3.38.0 (výzkum 1.43.0):** u čísla domu stojí malý tlumený domeček, když má dům sám obrázek své podoby
+  ([S10.7](#S10.7)); popisek „Obrázek podoby domu“. Hledání najde dům i podle kódu domu ve výzkumu (`a0043`
+  i `A0043`). Se starším výzkumem bez značky a bez hledání podle kódu.
+
+<!-- zdroj: app:b9a5ad6c src/ui/houses-ui.ts (summary.lookImage, house.lookImage; plný i jednoduchý řádek), strings.ts houses.lookImage · app:b8cfeb67 src/houses-view.ts (hledání podle id záznamu domu z GET /houses) -->
 
 <!-- zdroj: 3.35.0: app:56f6db78 src/ui/house-state-ui.ts houseStoryLookHtml (jedna značka na druh, task před status, waiting/held → queued, úkol podoby se stavem řádku queued bez druhé značky), src/house-bridge.ts rowWork (neznámá hodnota nic), src/research-link.ts house.storyState · strings.ts houses.st.story, storyDraft, storyQueued, storyRunning, look, lookUnknown, lookQueued, lookRunning · e2e/houses-research.spec.ts · CHANGELOG.cs.md 3.35.0 · dirigent:spec/145 T12 -->
 <!-- zdroj: app:src/ui/houses-ui.ts (lišta, obce, řádek, HOUSES_BATCH 40, openHouseRowMenu, akce výzkumu i pod prahem 96c78f0a) · src/houses-view.ts (hledání) · src/ui/tree-actions.ts housesRows (isActive && hasNumberedHouse, 0c97014e) · strings.ts houses.menu, intro, terms, searchPh, townOnly, onlyHistory, researchedOnly (169c35b0), sortLabel, sortNumber, sortOldest, sortPeople, sortResearched, count, townMeta, more, moreWhy, emptyHistory, emptyResearched, townHouses, pageItem · nález N3: okno i u adresy s ulicí a číslem -->
@@ -553,6 +558,11 @@ obce**, na kterém dům nejspíš je, **pramen v ruce**, který stavení popisuj
   o podobě**, **Obrázky**, **Pomístní jména**), nastavení [S10.5.1](#S10.5.1).
 - **Platí od:** výzkum 1.38.0, aplikace 3.33.0
 - **Hlídá kód:** úkol podoby jen kde je co dohledat, licence obrázků, jedno „víc automaticky nejde“.
+- **Od aplikace 3.38.0:** v **Pomístních jménech** zůstávají jména u tohoto domu nahoře v řádcích s druhem
+  a číslem; ostatní pomístní jména obce stojí pod „Pomístní jména obce (12)“ v jednom zalomeném řádku menším
+  tlumeným písmem, oddělená „ · “ a bez druhu. Stejně v aplikaci, v uložené stránce i v tisku.
+
+<!-- zdroj: app:63a3b803 src/house-page.ts (pomístní jména domu nahoře, ostatní jedním řádkem), strings.ts houses.page.lookTownFieldNames -->
 
 <!-- zdroj: research:src/core/houseauto.ts houseTaskDone 334, createLookTask (asked bez top; 1.40.0 b6ca9b0b: queueAt next v místě historie, když historie byla vyžádaná jako další), houseTaskForMaterial 484 (house.look.material) · src/commands/house.ts look, look-check (--next material|picture|source|none, house.look.unknown), picture, field-name · cs.json ui.house.look, lookCheck, lookNext.*, pictures, fieldNames, house.look.what/why/done · assets/method/house.md house-look · app:src/house-page.ts sec.look, lookUnknown · strings.ts houses.st.queuedLook · commity research 8561e5b1, 202c0927, 9242429a, app 21584d89 · dirigent:spec/145 T1 · nález: úkol podoby vyžádaný, ale ne na vršek -->
 

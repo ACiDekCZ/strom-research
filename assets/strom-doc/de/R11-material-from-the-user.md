@@ -644,6 +644,8 @@ auch verwendet; die Methodik sagt, was statt des Überschreibens einzutragen ist
     Ortes ist ein Name des Ortes mit Zitat, kein neuer Ort.
 - **Bedienung:** nur für den Agenten; in der App der Satz unter der Anweisung ([S4.9.1](S4-research-from-the-app.md#S4.9.1)).
 - **Gilt seit:** Forschung 1.42.0
+- **Ab Forschung 1.43.0:** eine Angabe oder einen Eintrag, der falsch aussieht, darf die Aufgabe zurückziehen, wenn
+  der Mensch dazu Ja gesagt hat ([R11.8.3](#R11.8.3)).
 
 <!-- zdroj: research:7520279b, 4614407f, 4c379ef6, 4b8a3344 src/core/addonly.ts (GUARDED person, family, source, repository, recordset, place, search, conflict, hypothesis, input, media, house; Tree.put, putMany; original: vlastní zápisy úkolu, dokud nikdo jiný nezapsal) · assets/method/instruction.md „Only add“ (family-tree --form authored --information secondary, --status lead, person merge <ours> <new>, name add, conflict add, hypothesis add) · dirigent:spec/173 V6 -->
 
@@ -677,3 +679,30 @@ Rücknahme im Weg steht.
 
 <!-- zdroj: research:9c8ed4ae src/commands/tasks.ts localAt (čas navázané změny místním časem, dřív UTC bez označení) -->
 <!-- zdroj: research:4614407f, 4c379ef6, 72ea02ae src/core/taskundo.ts (UndoCode task.none, running, done, state, unsaved, inbox, blocked; records back/out/drop; blocked[].what, by.via), src/commands/tasks.ts undo (--yes, user-only) · assets/lang/cs.json ui.task.undo.preview, done, by.person.app, by.person.terminal · strom help task undo · CHANGELOG.cs.md 1.42.0 „Úkol vlastními slovy“ · dirigent:spec/173 V5 -->
+
+<a id="R11.8.3"></a>
+### R11.8.3 Zurücknehmen nur auf das Ja des Menschen
+
+Eine Aufgabe mit Anweisung ergänzt nur ([R11.8.1](#R11.8.1)). Eine Angabe oder einen Eintrag, den die Forschung hatte
+und der falsch aussieht (ein falsch gelesener Name, eine Spalte eines Formulars, die als Angabe genommen wurde), darf
+sie nur dann zurückziehen, wenn der Mensch auf die Frage dieser Aufgabe genau dazu Ja gesagt hat.
+
+- **Prüft der Code:**
+  - der Agent fragt `strom task wait T… --take-back E… --on "<was falsch aussieht und warum>"`; die Aufgabe wartet
+    auf die Antwort des Menschen. Es antwortet nur der Mensch: im Menü `strom` oder in der App über die Brücke
+    ([S4.9.6](S4-research-from-the-app.md#S4.9.6)), nie der Agent;
+  - Ja ist eine Antwort mit dem Wort Ja und ohne das Wort Nein, in jeder Sprache aus der Liste der Forschung. Nennt
+    die Antwort einige der IDs, erlaubt sie nur diese; sonst alle, nach denen die Aufgabe gefragt hat;
+  - jede andere oder unklare Antwort erlaubt nichts: der Eintrag bleibt, die Aufgabe sagt es im Abschluss und fragt
+    nicht noch einmal;
+  - das Erlaubte darf eine weitere Sitzung der Aufgabe nur zurückziehen (nichts wird gelöscht); einen anderen Wert,
+    ein Zusammenführen oder sonst etwas nicht. Das prüft dieselbe Kontrolle beim Schreiben wie bei
+    [R11.8.1](#R11.8.1);
+  - **Was die Aufgabe geändert hat** sagt, was die Antwort erlaubt hat und was nicht.
+- **Nur Methodik:** der Agent fragt nur nach dem, was falsch aussieht; inzwischen arbeitet er weiter. Das Zurückziehen
+  schreibt er mit `strom event retract E… --reason "…"`.
+- **Bedienung:** Terminal: **Was wartet**, Antwort auf die Aufgabe; App: **Ja, zurücknehmen** / **Nein, behalten**
+  ([S4.9.6](S4-research-from-the-app.md#S4.9.6)).
+- **Gilt seit:** Forschung 1.43.0
+
+<!-- zdroj: research:5dea253d, fbbdd9e8 src/core/takeback.ts (answerWords z assets/terms/answers.json, ano bez slova ne, jmenovaná ID, jinak nic, never asked again), src/core/addonly.ts AddOnly.allowed, asked, takeBackHint, src/cli task wait --take-back, src/core/taskchanges.ts takeBack · assets/method/instruction.md „A fact or a record that looks wrong“ · dirigent:prace/1211-vyzkum-* (D15b, T2759) -->

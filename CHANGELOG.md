@@ -5,9 +5,27 @@ English · [Čeština](CHANGELOG.cs.md) · [Deutsch](CHANGELOG.de.md) · [Polski
 The changes of each version in short. The full notes and the install lines are on
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases).
 
+## 1.44.0
+
+*In preparation: the betas up to 1.44.0-beta.1. The section is complete with the release.*
+
+- **Answers from the Strom app:** an answer written in the Strom app to a task that waits for one (a question to the
+  family, a clarification, what a task waits for) goes first in the queue, and the task shows it as answered; until the
+  agent takes it up, the answer can be set right or taken back.
+- **Suggested lines:** the research suggests new lines from the tree itself — ancestors without parents in no line yet,
+  and a branch that grew outside every line (`strom research suggest`). A suggestion closed comes back only when its
+  branch has really grown; the Strom app shows the suggestions in its Lines.
+- **A tree check beside a research at work:** a check of the tree asked for now starts beside the runs already at work
+  when the limit of runs at once allows it; a check given back unfinished at the time limit is taken up again in the
+  same run, up to its estimate and one session more.
+- **A picture of the house:** a picture that shows the house itself is taken into the house's materials in the
+  research, with its author, license and a link to its source (`strom house add look-picture`); a view of a whole
+  village stays a link. Pictures of houses found before are taken in on request (`strom house picture`), and the
+  Strom app makes the house's portrait from them.
+
 ## 1.43.0
 
-*In preparation: the betas up to 1.43.0-beta.3. The section is complete with the release.*
+*2026-12-12 · goes with the Strom app 3.38.0.*
 
 - **Windows — strom from an agent's shell:** an agent on Windows runs strom from Git Bash where there is one; from
   PowerShell or cmd a text goes through a file (`strom --args-file`), so no character of a quoted text is read as a

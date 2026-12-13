@@ -36,7 +36,7 @@ const SETTING_ON_OFF: Record<string, Record<string, "on" | "off">> = {
 };
 
 /** The settings of a research said with their number. */
-const SETTING_NUMBERS = new Set(["brief.budget", "run.minutes", "read.parallel", "web.perHost", "queue.offLineShare", "queue.suggestTasks", "search.ageMargin", "books.minTasks", "queue.suggestPersons", "excerpts.mb", "sync.importAsk"]);
+const SETTING_NUMBERS = new Set(["brief.budget", "run.minutes", "read.parallel", "web.perHost", "queue.offLineShare", "queue.suggestTasks", "search.ageMargin", "books.minTasks", "queue.suggestPersons", "queue.suggestAgainDays", "excerpts.mb", "sync.importAsk"]);
 
 /**
  * A setting of the research changed (the summary strom config set writes: "tree setting <key> = <value>", "tree setting
@@ -80,6 +80,9 @@ const SAID: Record<string, PhraseKey> = {
   "task.undo": "log.task.undo",
   "task.wait": "log.task.wait",
   "task.wake": "log.task.wake",
+  "task.answer": "log.task.answer",
+  "task.answer.edit": "log.task.answer.edit",
+  "task.answer.undo": "log.task.answer.undo",
   "task.edit": "log.task.edit",
   "task.sent": "log.task.sent",
   "task.unsent": "log.task.unsent",
@@ -551,6 +554,11 @@ export function changeLines(tree: Tree, ops: Op[], subject: string, lang: string
       say(phrase(lang, o.op === "offline.set" ? "log.offline.set" : "log.offline.answer", { who: who(o.targets[0]) }));
       continue;
     }
+    // a suggestion of a new line closed by the person, or opened again (quality/suggest.json, quality/offline.json; spec 183)
+    if (o.op === "suggest.close" || o.op === "suggest.reopen") {
+      say(phrase(lang, o.op === "suggest.close" ? "log.suggest.close" : "log.suggest.reopen", { who: who(o.targets[0]) }));
+      continue;
+    }
     // the names of participants set apart from their notes by strom's fix, or put back (quality/participant-names.json)
     if (o.op === "participant.fix" || o.op === "participant.unfix") {
       const n = /: (\d+) in /u.exec(o.summary)?.[1] ?? String(o.targets.length);
@@ -677,7 +685,7 @@ export function changeLines(tree: Tree, ops: Op[], subject: string, lang: string
     }
     // a file that came for a task: only that it came, never words as the person's
     if (o.op === "task.file") {
-      say(phrase(lang, "log.task.file", { name: name(first), inputs: o.targets.slice(1).join(", ") }));
+      say(phrase(lang, / — waits for its answer$/u.test(o.summary) ? "log.task.file.follows" : "log.task.file", { name: name(first), inputs: o.targets.slice(1).join(", ") }));
       continue;
     }
     // a source the person deleted (spec 117 R9), and put back: its title and ID, the citations and stories it took

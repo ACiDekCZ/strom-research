@@ -52,7 +52,8 @@ import {
 import { ImportQuestions, planImport, writeImport, type ImportQuestion } from "../core/houseimport.ts";
 import { create, listOpt, normId, update } from "../core/records.ts";
 import { isAgent } from "../core/which.ts";
-import { askHouse, HOUSE_GROUP_MAX, houseAskEstimate, houseTaskForMaterial } from "../core/houseauto.ts";
+import { askHouse, askHousePicture, HOUSE_GROUP_MAX, houseAskEstimate, houseTaskForMaterial } from "../core/houseauto.ts";
+import { fetchHousePicture, HOUSE_PICTURE_MAX, pictureInput, putLookImage } from "../core/housepicture.ts";
 import { mapLayer, mapLayers } from "../core/maplayers.ts";
 import { rankTasks } from "../core/queue.ts";
 import { actsAsArchive } from "../core/state.ts";
@@ -167,8 +168,9 @@ register(
       "person), held (put aside), done.",
       "--json: each house's summary counts its events, holders, residents, unknown, materials and passed; summary.located",
       "is true when the research put the house on the map (its location, the person's confirmed one too), summary.look when",
-      "its look is known (the text itself: strom house show), summary.lookImage when the house's own look (not its",
-      "municipality's) has an image with a licence and an http(s) url — the one its page shows.",
+      "its look is known (the text itself: strom house show), summary.picture {file, sha, at} the picture of the house itself",
+      "taken into the research's materials (strom house add look-picture; none without one), summary.lookImage when there",
+      "is such a picture (a link or an overview alone is none).",
     ].join("\n"),
     options: [{ name: "town", type: "string", value: "<L…|name>", description: "only the houses of this municipality (its place record)" }],
     examples: ["strom house list", "strom house list --town L0001 --json"],
@@ -330,6 +332,45 @@ register(
     },
   },
   {
+    path: ["house", "picture"],
+    summary: "Ask for the pictures of a house to be taken in (the person's word): a task of its look that only takes them, first of all",
+    group: "sources",
+    tree: true,
+    writes: true,
+    hidden: true,
+    person: "Take the pictures of this house into the research's materials?",
+    description: [
+      "The pictures of the house itself at the addresses its look names, taken into the research's materials (strom house",
+      "add look-picture: strom fetches each file): a task of its look that does only that, first at the next session of",
+      "strom run. One such task alive: given back (made false). Refused: a house with no address of a picture of it to take",
+      "(house.picture.none; an overview is no picture of it), one whose picture is taken in already (house.picture.has).",
+      "The person's: in a terminal it asks (--yes: no question); without one --yes is needed.",
+    ].join("\n"),
+    args: [{ name: "house", description: "A…, its key (town|number), or its municipality and number", required: true, variadic: true }],
+    examples: ["strom house picture A0001", "strom house picture A0001 --yes"],
+    refusesFirst(ctx) {
+      if (actsAsArchive(ctx.tree())) throw new UsageError("an archive writes nothing: its research is the person's alone", { code: "house.archive" });
+    },
+    async run(ctx, { args }) {
+      const tree = ctx.tree();
+      const ref = args.join(" ");
+      const row = findHouse(tree, ref, houseRows(tree, { on: true }));
+      const lang = tree.lang;
+      const label = `${row.place.name} ${row.house}`;
+      if (!ctx.yes) {
+        if (!ctx.interactive)
+          throw new NeedsInputError([{ key: "house.picture", kind: "consent", question: ui(lang, "ui.house.picture.ask", { house: label }), set: ["strom house picture", ...args.map(shellWord), "--yes"].join(" ") }]);
+        if (!(await ctx.confirm(ui(lang, "ui.house.picture.ask", { house: label }), false))) return { text: ui(lang, "ui.house.kept"), data: { house: row.id ?? row.key, asked: false } };
+      }
+      if (tree.dryRun) return { text: `would ask for the pictures of the house ${row.id ?? row.key} to be taken in`, data: { house: row.id ?? row.key, asked: false } };
+      const out = askHousePicture(tree, ref);
+      return {
+        text: lines(...tree.written.map((o) => o.summary), ui(lang, "ui.house.picture.asked", { house: label }), `${out.task}: strom run takes it next (now: strom run --task ${out.task})`),
+        data: { ...out, asked: true },
+      };
+    },
+  },
+  {
     path: ["house", "add"],
     summary: "Make a house record of a municipality and a number (the person's: listed although nobody of the tree lived there)",
     group: "sources",
@@ -339,7 +380,7 @@ register(
       "Makes the research's record of a house (A…). The municipality is its place record (L…) or the one place of that",
       "name; the number as written (\"16\", \"Dlouhá 12\", \"13/2\"). A municipality of two or more words in quotes.",
       "What the research finds of a house is written by the item commands: strom house add event|holder|resident|",
-      "number|location|passed|manual|unknown|archive-only|look|map|material|name <house> … (a municipality's skeleton: --town, and summary) — a house of the tree's facts",
+      "number|location|passed|manual|unknown|archive-only|look|look-picture|map|material|name <house> … (a municipality's skeleton: --town, and summary) — a house of the tree's facts",
       "gets its record by the first of them.",
     ].join("\n"),
     args: [
@@ -483,6 +524,78 @@ const SPAN: OptionDef[] = [
   { name: "since", type: "string", value: "<year>", description: "from when (a year, a year and month: 1858, 1868-05)", max: 40 },
   { name: "until", type: "string", value: "<year>", description: "until when", max: 40 },
 ];
+
+/**
+ * A picture of the house itself taken into the research's materials (spec 145 T14): strom fetches its file itself, one
+ * polite request outside the tree's lock, then writes the material and the look's image under it; an overview (the
+ * house among others) only its link. The house's look first (house add look).
+ */
+function lookPicture(): CommandDef {
+  return {
+    path: ["house", "add", "look-picture"],
+    summary: "Take a picture of the house itself into the research's materials (strom fetches its file), or write an overview's link",
+    group: "sources",
+    tree: true,
+    writes: true,
+    lock: "sections",
+    description: [
+      "A picture of the house itself, at its page on the web (--url: the picture's page, its source; --file: the address",
+      "of its file): strom fetches the file itself — one request at the host's pace, its robots.txt kept, https only, a",
+      `picture only (JPEG, PNG, WebP, GIF, TIFF), at most ${HOUSE_PICTURE_MAX / 1024 / 1024} MB — and keeps it as a material of the house (a photo, titled`,
+      "with its host in the research language) and as an image of its look (house true, taken true). The scaled version",
+      "where the source offers one (a larger preview of the file, about 2560 px), never more than needed. The licence",
+      "and the credit are written as the source gives them; they never decide whether it is taken. The same page again:",
+      "its image replaced, never two. --overview: a picture that shows the house among others (the green, a street) —",
+      "only its link (house false), nothing fetched. The house's look first: strom house add look. A file strom cannot",
+      "take in: its link only (--overview), or what it shows in the look's words.",
+    ].join("\n"),
+    args: [{ name: "house", description: "A…, its key (town|number), or its municipality and number", required: true, variadic: true }],
+    options: [
+      { name: "url", type: "string", value: "<address>", description: "the picture's page (its source)" },
+      { name: "file", type: "string", value: "<address>", description: "the address of its file, fetched by strom (https)" },
+      { name: "overview", type: "boolean", description: "an overview that shows the house among others: only its link, nothing fetched" },
+      { name: "credit", type: "string", value: "<text>", description: "whose it is, as the source says", max: 300 },
+      { name: "license", type: "string", value: "<licence>", description: "its licence, as the source says", max: 200 },
+    ],
+    examples: [
+      'strom house add look-picture A0001 --url https://example.org/wiki/File:Lhota_9.jpg --file https://example.org/thumb/Lhota_9.jpg/2560px-Lhota_9.jpg --credit "<author>" --license "CC BY-SA 4.0"',
+      "strom house add look-picture A0001 --url https://example.org/green --overview",
+    ],
+    async run(ctx, { args, opts }) {
+      const tree = ctx.tree();
+      const page = text(opts.url, "url", 2000);
+      if (!/^https?:\/\/\S/iu.test(page)) throw new UsageError(`"${page.slice(0, 200)}" is no web address`, { code: "house.body" });
+      const overview = opts.overview === true;
+      const fileUrl = opt(opts.file);
+      if (overview === !!fileUrl) throw new UsageError("either --file <the address of its file> or --overview", { code: "house.body", hint: "strom help house add look-picture" });
+      const credit = opt(opts.credit)?.slice(0, 300);
+      const license = opt(opts.license)?.slice(0, 200);
+      const row = findHouse(tree, args.join(" "));
+      const noLook = () => new UsageError(`the house ${row.id ?? row.key} has no look written yet — its pictures go with its look`, { code: "house.body", hint: `strom house add look ${row.id ?? shellWord(row.key)} --text "<what it looked like>" --certainty …` });
+      if (!row.id || !tree.get<House>(row.id)?.look) throw noLook();
+      const id = row.id;
+      const shared = ctx.settings.shared()?.value;
+      if (!overview && !shared) throw new UsageError("no shared folder is set — strom keeps the pace of each host there", { code: "house.picture", hint: "strom setup" });
+      if (tree.dryRun) return { text: overview ? `would write the overview ${page} to ${id}` : `would take the picture ${fileUrl} into the materials of ${id}`, data: { house: id } };
+      const fetched = overview ? undefined : await fetchHousePicture(fileUrl!, shared!, ctx.env);
+      const input = tree.withTreeLock(() => {
+        const h = tree.get<House>(id);
+        if (!h?.look) throw noLook();
+        if (!fetched) {
+          putLookImage(tree, id, { url: page, ...(credit ? { credit } : {}), ...(license ? { license } : {}), house: false }, "look");
+          return undefined;
+        }
+        const i = pictureInput(tree, h, fetched, shared!);
+        putLookImage(tree, id, { file: i.id, sha: fetched.sha, mime: fetched.mime, house: true, url: page, ...(credit ? { credit } : {}), ...(license ? { license } : {}), at: now(), taken: true }, "look");
+        return i;
+      });
+      return {
+        text: lines(...tree.written.map((o) => o.summary), input ? `${input.id}: the picture of ${id} taken in (${fetched!.mime}, ${Math.max(1, Math.round(fetched!.bytes.length / 1024))} kB)` : `${id}: an overview's link`),
+        data: { house: id, ...(input ? { input: input.id } : {}), view: houseView(tree, findHouse(tree, id)) },
+      };
+    },
+  };
+}
 
 register(
   itemCommand(
@@ -726,10 +839,21 @@ register(
         if (!/^https?:\/\//iu.test(x)) throw new UsageError(`"${x}" is neither an address nor a material I…`, { code: "house.body" });
         return { url: x, ...(opt(opts.license) ? { license: opt(opts.license)! } : {}), ...(opt(opts.credit) ? { credit: opt(opts.credit)! } : {}) };
       });
-      setHouse(tree, h.id, (x) => void (x.look = { text: text(opts.text, "text", 2000), certainty: certainty(opts), ...(images.length ? { images } : {}), origin: originOf(ctx, tree, opts).origin }), "look");
+      setHouse(
+        tree,
+        h.id,
+        (x) => {
+          // the pictures taken in and the overviews (look-picture, spec 145 T14) stay: a new text never loses them
+          const kept = (x.look?.images ?? []).filter((i) => i.house !== undefined);
+          const all = [...kept, ...images.filter((i) => !("url" in i) || !kept.some((k) => k.url === i.url))];
+          x.look = { text: text(opts.text, "text", 2000), certainty: certainty(opts), ...(all.length ? { images: all } : {}), origin: originOf(ctx, tree, opts).origin };
+        },
+        "look",
+      );
       return { what: "look" };
     },
   ),
+  lookPicture(),
   itemCommand(
     "look-check",
     "At the end of a house's research: whether its look has more to find — a task of its look follows where it has",

@@ -34,6 +34,18 @@ What `strom verify` finds decides which way to go on. A person runs each of them
 - **Controls:** terminal: `strom verify`, `strom check`, `strom repair`, `strom repair undo`, `strom seal adopt`,
   `strom seal accept`.
 - **Since:** research 1.30.1; 1.31.0: a history older than the research, the question of `strom repair`, `strom repair undo`
+- **From research 1.43.0:**
+  - a lock of the history (git) left behind by a git ended halfway through a write is removed by the next write
+    itself, when nobody has held it for 10 minutes and nobody works in the research. The write then runs again and
+    sealed work that the interrupted write did not manage to save into the history is saved with it. `strom repair`
+    first releases only that lock and saves that work; it returns nothing to the sealed state. At a young lock or
+    a git still at work strom says so, with the advice to wait instead of `strom repair`;
+  - git in the research starts no hook, file watcher (fsmonitor) or signing program from the research's `.git`.
+    A research whose git settings would start a program or read another file is refused by strom before git starts,
+    with the path to the file and the command that removes the setting (the research's `.git` can be written by the
+    agent's sandbox).
+
+<!-- zdroj: research:efd3e123 src/core/git.ts (zámek indexu: 10 min, nikdo nepracuje; zápis znovu, zapečetěná práce commitnuta), src/commands/checks.ts repair (nejdřív jen zámek) · research:02097734 src/core/git.ts unsafeGitSettings, refuseUnsafeGit (git.unsafe-settings, hint git config --file … --unset-all), bez hooků, fsmonitor a podpisu -->
 
 <!-- zdroj: research:39c56a89 src/core/accept.ts ACCEPT_HINT, acceptWay (jen bez .git nebo s git.damaged; čitelná historie → nic, strom repair vrátí logy), GIT_DAMAGED, guardOrDamaged · src/commands/checks.ts check a verify (acceptWay nad verifyFull) · src/core/integrity.ts assertIntact, gitDamagedError (tree.git-damaged) · src/cli/ui.ts ui.check.accept.hint, ui.error.tree.git-damaged(.hint) · strom help repair, strom help seal adopt · CHANGELOG.md 1.30.1 -->
 

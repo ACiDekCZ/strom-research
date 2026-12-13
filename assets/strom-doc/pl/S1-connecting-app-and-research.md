@@ -178,7 +178,20 @@ odczytu, aby zmiana w aplikacji nie spotkała się z pracą agenta.
     stało (nowy stan drzewa, kto pracuje, dziennik);
   - krótsze ukrycie niczego nie zmienia. Dotyczy tylko mostu na tym komputerze; połączenie przez urządzenie
     ([S5](S5-phone.md)) bez zmian.
+- **Od aplikacji 3.38.0 (badanie 1.43.0):** wczytanie wersji z badania czeka, dopóki badanie składa drzewo dla
+  aplikacji (duże badanie może potrzebować więcej niż 2 minut):
+  - limit 120 s liczy tylko ciszę: aplikacja pyta o stan składania co 5 s, a każda otrzymana część pliku liczy się
+    jako odpowiedź. Po 120 s ciszy aplikacja sama pyta jeszcze raz; potem mówi „Badanie nie odezwało się przez 120 s,
+    także przy drugiej próbie.” ze **Spróbuj ponownie**;
+  - w tym czasie powiadomienie i stan przycisku mówią „Badanie wciąż składa drzewo”;
+  - dotyczy ręcznego wczytania, wczytania po wysłaniu, śledzenia na żywo, linku, który otwiera śledzenie (cisza
+    badania dostaje **Spróbuj ponownie**, nie pytanie przeglądarki o sieć lokalną), **Śledź na żywo** w powiadomieniu
+    „Połączono ponownie”, osobnego okna Przeglądu i **Spróbuj ponownie** przy zdjęciach badania. Wcześniej każde z nich
+    kończyło się po stałych 120 s, nawet gdy badanie pracowało;
+  - stan składania badanie podaje tylko aplikacji na tym komputerze; urządzenie ([S5](S5-phone.md)) czeka jak
+    wcześniej. Badanie 1.43.0 przygotowuje też szybciej pierwszy stan i drzewo dla aplikacji po uruchomieniu mostu.
 
+<!-- zdroj: app:2428dc13, 8ddd9c39, 444a719c src/research-tree-file.ts (ged.building: GET ged.state každých 5 s, každá část souboru se počítá; ticho 120 s, druhý pokus, treeSilent), src/ui/research-ui.ts (načtení ručně, po odeslání, sledování, ?live=, Znovu připojeno, okno Přehledu, Zkusit znovu fotek) · strings.ts research.treeBuilding, treeSilent · research:717ae0b5, 18f707ee src/core/live.ts BRIDGE_FEATURES ged.building, GET ged.state (jen počítač), rychlejší první /status a strom pro aplikaci · K071 -->
 <!-- zdroj: app:src/ui/research-ui.ts startLiveFollow :2376 (opts.auto), researchReconnectOnly · strings.ts live.followLive, live.followingTree, live.followStarted, live.followMoved, live.liveEndedArchive, live.liveEndedNoAgent · CHANGELOG.cs.md 3.13.1 · spec 011 · app:669c08f0 src/research-tree-file.ts (ged.stale → tree.ged?stale=1, treeFileState preparing; ged.etag → If-None-Match jen u stromu přesně z toho souboru, 304 = strom zůstává), src/ui/research-ui.ts livePreparing, strings.ts research.newerPreparing · research:94d75934 src/core/liveged.ts (strom pro aplikaci jednou pro stav a variantu, na disku i po restartu mostu), src/core/live.ts (change až s hotovým stromem; ETag u tree.ged) · CHANGELOG.cs.md 1.30.0 · režim prohlížení: app:37371241 src/ui/research-ui.ts (isBrowse → live-panel pryč, syncLiveFollow dál), live-follow-ui.ts liveFollowButton, src/data.ts (ukládání zdroje přes isFrozen) -->
 <!-- zdroj: 3.35.0: app:967d1ba9 src/ui/research-ui.ts HIDDEN_PARK_MS 5 min, parkLive, liveHiddenBack (connectLiveEvents, hello a /log doplní), parksWhenHidden (jen most na tomto počítači) · app:2f3dc11b src/windows/satellite.ts SEEN_SAY_MS 30 s, window-bus.ts seen, window-registry.ts dropEntry, research-ui.ts liveSeenCheck, watchSatellitesSeen · e2e/live-hidden-park.spec.ts, live-hidden-park-windows.spec.ts · CHANGELOG.cs.md 3.35.0 „Přehled výzkumu“ · K063 -->
 

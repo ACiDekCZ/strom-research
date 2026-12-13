@@ -260,7 +260,16 @@ konec**). Užší volba vyhrává: úkol před větví, větev před výzkumem.
   první zvolený. Úkol, na kterém agent pracuje, zůstává první. `strom task order T… --restore next@<čas>` (nebo
   `last@<čas>`) vrátí volbu úkolu přesně, jak byla: čas je ten, který dala předchozí změna v `--json` (`was`),
   nejvýš 30 dní starý a ne pozdější než teď.
+- **Od výzkumu 1.43.0:** `strom task bulk next|last|default|park|drop|wake T… T…` udělá totéž pro více úkolů najednou
+  (nejvýš 500, i ze souboru `--tasks-from`, jeden úkol na řádek) jako jednu změnu výzkumu: jeden zápis do historie,
+  jeden řádek Deníku („12 úkolů jako další“, „Odloženo: 3 úkoly“). `next` dá úkoly v zadaném pořadí před úkoly
+  dřív zvolené **hned**. Úkol, který změnu nevezme (agent na něm pracuje, není ve frontě, je ve stavu, kde akce
+  nejde), se přeskočí a řekne; ostatní se zapíšou. `park`, `drop` a `wake` potřebují `--reason`, `--dry-run`
+  jen ukáže, co by se změnilo. `strom task bulk restore` vrátí celou změnu, jak byla: pořadí z `was` a stav
+  řádkem `--tasks-from` (odložený úkol i s datem a důvodem). Odložení kvůli rozhodnutí o archivu tím vrátit nejde.
+  Aplikace: **Vybrat** ve Frontě ([S4.2.5](S4-research-from-the-app.md#S4.2.5)).
 
+<!-- zdroj: research:c46f167c, 04c655e5, fedce252 src/commands/tasks.ts task bulk (next|last|default|restore|park|drop|wake, nejvýš 500, --tasks-from, --dry-run, --reason; skipped queue.none, queue.doing, queue.state, queue.permission), src/core/live.ts POST /queue {do, tasks[]} a {do: restore, was[]} (jeden commit, jeden řádek Deníku) · assets/lang/cs.json (Deník: „N úkolů jako další“, „Odloženo: N úkolů“, „Vráceno, jak bylo: N úkolů“) · help task bulk -->
 <!-- zdroj: research:src/commands/offline.ts:101 offline set (BRANCH_MODES), :171 task order (next once, queue.doing) · quality/offline.json · 1.32.0: src/core/queue.ts rankTasks (b.nextAt před a.nextAt: naposledy zvolený první; doing první), turnWas, restoredTurn, RESTORE_DAYS=30 · src/commands/offline.ts task order --restore, was · src/core/live.ts POST /queue/<T…> was, {do: restore} · CHANGELOG.cs.md 1.32.0 · spec 052 K5.3, K5.4 -->
 
 <a id="R2.3.2"></a>

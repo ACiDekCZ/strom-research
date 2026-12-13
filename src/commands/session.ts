@@ -51,6 +51,7 @@ import { fullWebSites, webFullInputs, webFullOfTask, type WebFull } from "../cor
 import { resolveResearch } from "./research.ts";
 import { writeGedcoms } from "./output.ts";
 import { auditLine, auditOf, audited, WAIT_CHECKLIST } from "../core/taskaudit.ts";
+import { checkSessions } from "../core/audit.ts";
 import { syncAgentFiles } from "../agents/files.ts";
 import { claudeAgentsFile } from "../agents/scanreader.ts";
 import { setTreeSetting } from "./setup.ts";
@@ -1081,7 +1082,9 @@ register(
     "parked by the run as stuck too); a task given back to the queue (--continue, the time limit, an interruption) does\n" +
     "not count; at most 2×n sessions (then it stops: sessions). The gate is asked once, as with --max.\n" +
     "--task picks the tasks (one session each, in that order;\n" +
-    "one done or held by another agent meanwhile is left out). --loop: session after session for as long as there\n" +
+    "one done or held by another agent meanwhile is left out). A tree check's task (strom health --ai) given back\n" +
+    "unfinished is taken up again at once, up to its estimated sessions and one more (not one stopped: strom health\n" +
+    "stop). --loop: session after session for as long as there\n" +
     "is work. A gate (setting run.gate, or --gate; plugins/gates/<name>) is asked before each session of --loop and\n" +
     "--until: go on, wait (the run waits and asks again) or stop — the user's condition, e.g. the subscription's room\n" +
     "(strom gate list). Tasks started otherwise (one, --max, --task) are the user's choice: the gate is asked once,\n" +
@@ -2187,6 +2190,19 @@ register(
         }
         // taken up again so many times, its fetch still at work with nothing yet: the run ends — said why, and where to look
         if (i + 1 >= max && again && resumes >= FETCH_RESUMES_MAX) fetchGaveUp = again;
+        // A tree check the user named (--task T, the Strom app's "now", spec 184 K3a) given back unfinished (the time
+        // limit, --continue): taken up again at once, up to its estimate's sessions and one more in this run — not one
+        // done, stopped (strom health stop) or put aside; held by another run meanwhile: left out, as any task named
+        const named = task.id;
+        if (picked.includes(named)) {
+          const t = after.get<Task>(named);
+          const most = t && (t.state === "open" || t.state === "doing") ? checkSessions(after, t) : undefined;
+          if (most !== undefined && report.filter((r) => r.task === named).length < most) {
+            resume = named;
+            i--;
+            continue;
+          }
+        }
         // --tasks: n tasks settled — the run ends
         if (tasksN !== undefined) {
           if (settled.size >= tasksN) {

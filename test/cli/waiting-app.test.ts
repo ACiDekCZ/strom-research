@@ -133,9 +133,9 @@ test("V1: the person's answer from the app — the task back as by strom task wa
     const given = t3.answers!.at(-1)! as { answer: string; givenIn?: string; whole?: string };
     assert.deepEqual([given.answer, given.givenIn, given.whole], [text.normalize("NFC"), "app", undefined]);
     assert.match((await w.ok(["task", "show", "T3"])).out, /in the Strom app/);
-    // again: it waits no more
+    // again: it waits no more — answered already, not taken up yet: the first answer holds, the second sees it (spec 185)
     const twice = await answer("T0003", { do: "answer", text });
-    assert.deepEqual([twice.status, JSON.parse(twice.body).code], [404, "waiting.none"]);
+    assert.deepEqual([twice.status, JSON.parse(twice.body).code, JSON.parse(twice.body).answer.text], [409, "waiting.answered", text.normalize("NFC")]);
     // a check of a site: its answers are the terminal's
     const check = await answer("T0004", { do: "answer", text });
     assert.deepEqual([check.status, JSON.parse(check.body).code, JSON.parse(check.body).params], [409, "waiting.no-answer", { id: "T0004", kind: "check" }]);

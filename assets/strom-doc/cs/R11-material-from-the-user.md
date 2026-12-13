@@ -550,6 +550,8 @@ pryč. Hlídá to kód při každém zápisu, ať agent použije jakýkoli pří
   - jiný rodič nebo manžel je hypotéza, nikdy změna rodiny; jiný název místa je jméno místa s citací, ne nové místo.
 - **Ovládání:** jen pro agenta; v aplikaci věta pod pokynem ([S4.9.1](S4-research-from-the-app.md#S4.9.1)).
 - **Platí od:** výzkum 1.42.0
+- **Od výzkumu 1.43.0:** fakt nebo záznam, který vypadá špatně, smí úkol odvolat, když na to člověk řekl ano
+  ([R11.8.3](#R11.8.3)).
 
 <!-- zdroj: research:7520279b, 4614407f, 4c379ef6, 4b8a3344 src/core/addonly.ts (GUARDED person, family, source, repository, recordset, place, search, conflict, hypothesis, input, media, house; Tree.put, putMany; original: vlastní zápisy úkolu, dokud nikdo jiný nezapsal) · assets/method/instruction.md „Only add“ (family-tree --form authored --information secondary, --status lead, person merge <ours> <new>, name add, conflict add, hypothesis add) · dirigent:spec/173 V6 -->
 
@@ -578,3 +580,28 @@ které úkoly se vyřadí, a co vrácení brání.
 
 <!-- zdroj: research:9c8ed4ae src/commands/tasks.ts localAt (čas navázané změny místním časem, dřív UTC bez označení) -->
 <!-- zdroj: research:4614407f, 4c379ef6, 72ea02ae src/core/taskundo.ts (UndoCode task.none, running, done, state, unsaved, inbox, blocked; records back/out/drop; blocked[].what, by.via), src/commands/tasks.ts undo (--yes, user-only) · assets/lang/cs.json ui.task.undo.preview, done, by.person.app, by.person.terminal · strom help task undo · CHANGELOG.cs.md 1.42.0 „Úkol vlastními slovy“ · dirigent:spec/173 V5 -->
+
+<a id="R11.8.3"></a>
+### R11.8.3 Vzít zpět jen na ano člověka
+
+Úkol s pokynem jen doplňuje ([R11.8.1](#R11.8.1)). Fakt nebo záznam, který výzkum měl a který vypadá špatně (špatně
+přečtené jméno, sloupec formuláře vzatý za fakt), smí odvolat jen tehdy, když člověk na otázku tohoto úkolu řekl ano
+právě k němu.
+
+- **Hlídá kód:**
+  - agent se zeptá `strom task wait T… --take-back E… --on "<co vypadá špatně a proč>"`; úkol čeká na odpověď
+    člověka. Odpovídá jen člověk: v menu `strom` nebo v aplikaci přes most ([S4.9.6](S4-research-from-the-app.md#S4.9.6)),
+    nikdy agent;
+  - ano je odpověď se slovem ano a bez slova ne, v kterémkoli jazyce ze seznamu výzkumu. Když odpověď jmenuje
+    některá z ID, dovolí jen ta; jinak všechna, na která se úkol ptal;
+  - jakákoli jiná nebo nejasná odpověď nedovolí nic: záznam zůstává, úkol to řekne v závěru a znovu se neptá;
+  - dovolené smí další sezení úkolu jen odvolat (nic se nemaže); jinou hodnotu, sloučení ani nic dalšího ne. Hlídá
+    to stejná kontrola zápisu jako [R11.8.1](#R11.8.1);
+  - **Co úkol změnil** říká, co odpověď dovolila a co ne.
+- **Jen metodika:** agent se ptá jen na to, co vypadá špatně; mezitím pracuje dál. Odvolání zapíše
+  `strom event retract E… --reason "…"`.
+- **Ovládání:** terminál: **Co čeká**, odpověď na úkol; aplikace: **Ano, vrátit zpět** / **Ne, nechat**
+  ([S4.9.6](S4-research-from-the-app.md#S4.9.6)).
+- **Platí od:** výzkum 1.43.0
+
+<!-- zdroj: research:5dea253d, fbbdd9e8 src/core/takeback.ts (answerWords z assets/terms/answers.json, ano bez slova ne, jmenovaná ID, jinak nic, never asked again), src/core/addonly.ts AddOnly.allowed, asked, takeBackHint, src/cli task wait --take-back, src/core/taskchanges.ts takeBack · assets/method/instruction.md „A fact or a record that looks wrong“ · dirigent:prace/1211-vyzkum-* (D15b, T2759) -->

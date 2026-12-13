@@ -49,7 +49,16 @@ kann er eine Bedingung fragen ([R7.4](#R7.4)).
 - **Ab Forschung 1.36.0:** ein Lauf, dem nur Aufgaben in einem eingeschränkten Archiv geblieben sind, das eine andere
   Sitzung nutzt, wartet höchstens `archive.wait` und endet mit **nichts weiter zu tun – die übrigen Aufgaben brauchen
   das Archiv …** ([R9.13](R9-archives.md#R9.13)).
+- **Ab Forschung 1.43.0:** ein Lauf endet wegen des Modells (**Claude Code nimmt das Modell … nicht an – ein anderes
+  wählen: …** mit dem Befehl für das Standardmodell und für einen einzelnen Lauf) auch dann, wenn der Agent das Modell
+  mit eigenen Worten ablehnt: Claude Code mit dem Satz, dass das gewählte Modell vielleicht nicht existiert oder kein
+  Zugriff darauf besteht, OpenCode „Model not found“. Früher endete eine solche Sitzung als Versagen des Agenten. Die
+  Ablehnung von Codex und ältere Meldungen von OpenCode wurden schon früher erkannt. Die App Strom bietet bei einem
+  solchen Ende **Mit dem Standard starten** an ([S4.1.8](S4-research-from-the-app.md#S4.1.8)); das Lesen der Scans
+  ([R8](R8-reading-scans.md)) endet als abgelehntes Modell. Grok ersetzt ein unbekanntes Modell selbst durch sein
+  Standardmodell und arbeitet weiter; der Lauf endet nicht.
 
+<!-- zdroj: research:006d84be src/runners/runner.ts looksLikeModelRejected (Claude Code „There's an issue with the selected model (…)“, OpenCode „Model not found“, ProviderModelNotFoundError; Codex 400 a starší vzory dřív), test/cli/run-model.test.ts, src/core/live.ts runsEnded why model · cs.json ui.run.stop.model · dirigent:prace/1211-vyzkum-181-model-why (Grok 1.0.62 „Requested model not found, falling back to current default model“) -->
 <!-- zdroj: research:src/commands/session.ts:853 Stop, :1220-1268, :1277-1285 · cs.json ui.run.summary, ui.run.stop.*, ui.run.asleep.wait · CHANGELOG.cs.md 1.22.0 · 1.32.0: session.ts Stop tasks|sessions, cs.json ui.run.stop.tasks, ui.run.stop.sessions -->
 
 <a id="R7.1.2"></a>
@@ -85,7 +94,19 @@ kann er eine Bedingung fragen ([R7.4](#R7.4)).
   Nach einem Ja startet es `strom run --task` mit diesen Aufgaben in der Reihenfolge des Links. Aufgaben, die nicht mehr
   warten (erledigt, zurückgenommen oder von einem anderen gehalten), lässt es aus und sagt, wie viele; wartet keine,
   startet nichts.
+- **Ab Forschung 1.43.0:** der Link kann bei jeder Arbeit (Warteschlange, gewählte Aufgaben, Linie) Agent, Modell und
+  Gründlichkeit nur für diesen Lauf nennen (`agent=`, `model=`, `effort=`; ein leerer Wert = der Standard des
+  Agenten). Die App schickt sie nur, wenn sie sich vom Standard unterscheiden
+  ([S4.2.3](S4-research-from-the-app.md#S4.2.3)). Das Terminal prüft sie gegen das, was die Forschung auf diesem
+  Computer anbietet, und nennt sie vor dem Start: „Läuft mit: Codex · gpt-6 · high (nur dieser Lauf).“ Gespeichert
+  werden sie nirgends; den Standard ändern nur **Forschung für diesen Stammbaum** oder `strom agents use`
+  ([R12.11](R12-where-the-agent-works.md#R12.11)). Was nicht geht, startet nichts und sagt warum:
+  - „Codex kann gerade nicht arbeiten: … Nichts wurde gestartet.“ (nicht auf diesem Computer, sein Programm für das
+    Terminal fehlt, nicht angemeldet, das Limit des Abos ist bis … aufgebraucht, nicht bereit);
+  - „Codex bietet das Modell … hier nicht an. Nichts wurde gestartet.“, „Codex kennt den Denkaufwand … nicht. Nichts
+    wurde gestartet.“
 
+<!-- zdroj: research:198013dc src/core/links.ts work agent=, model=, effort= (LINK_AGENT, MODEL_ID, EFFORT_ID; u každého do i research=), src/cli/menu-links.ts workChoice (runChoices, checkRunChoice; held why missing, cli, auth, limit, other; nikdy neuloženo), src/core/runchoice.ts · cs.json ui.link.work.with, with.held, with.model, with.effort, why.* · research:e93b2fff „(jen tento běh)“ -->
 <!-- zdroj: 1.36.0: research:7116bb60 src/cli/menu-links.ts workOn, src/core/links.ts (task= jen s do=tasks, ne s n, 1–LINK_WORK_MAX) · cs.json ui.link.work.picked.* · research:src/cli/menu-links.ts workRun (WORK_LIST=5, agentCliHere, busyIn, taskQueue s RUN_TURNS, loop jen s run.gate, choose výchozí „Teď nic“, asks … false, run --tasks | --loop) · src/core/links.ts LINK_WORK_DOS, LINK_WORK_MAX=100, LINK_WORK_DEFAULT=5 · src/commands/links.ts case "work" · cs.json ui.link.work.*, ui.link.what.work.*, ui.run.next, ui.run.limit, ui.link.cost · CHANGELOG.cs.md 1.32.0 · spec 052 K6.2 (cesta terminál, most agenta nespouští) -->
 
 <a id="R7.2"></a>

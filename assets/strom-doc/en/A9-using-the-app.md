@@ -3,7 +3,8 @@
 
 Where things are in the Strom app, what the controls are called and what stays with a person. It applies the same
 to a person, to a screen reader and to an agent that reads the page with a browser's tools. It describes the Strom
-app 3.25.0 and the research 1.29.0; the search of the tree ([A9.10](#A9.10)) the app 3.36.0 and the research 1.41.0.
+app 3.25.0 and the research 1.29.0; the search of the tree ([A9.10](#A9.10)) the app 3.36.0 and the research 1.41.0;
+entering people ([A9.11](#A9.11) to [A9.13](#A9.13)) the app 3.38.0.
 
 <!-- zdroj: dirigent:spec/063-computer-use-usnadnit K1.1, K1.3, K1.4, K1.5 · test/vysledek-063-pruzkum.md kolo 2 (A1–A7) · app:CHANGELOG.cs.md 3.25.0 -->
 
@@ -214,6 +215,9 @@ not. A second click meanwhile starts nothing again.
   notices, menu items, links and icons, writes to the research ([A9.7.2](#A9.7.2)), calculations and files
   ([A9.7.3](#A9.7.3)). Up to 3.29.0 some places had a wheel of their own, others nothing, and an element at work was
   dimmed.
+- **From app 3.38.0 (research 1.43.0):** when a version is loaded from the research, the limit of 120 s counts only
+  the research's silence; while the research is putting the tree together, the loading waits
+  ([S1.4](S1-connecting-app-and-research.md#S1.4)).
 
 <!-- zdroj: app:2d01dffd, 7b69dba9, 574e7ef9, 6ee5a7f7, f63cc742, 3f841191, 1473151c, d2bdabac, c02df469, 6093a386, 58539c82 src/ui/busy.ts (runBusy: zámek 0 ms aria-disabled, BUSY_SHOW_MS 120, BUSY_MIN_MS 300, BUSY_DONE_MS 2000, šířka v jedné buňce .bl, bez ztlumení, konec věta .busy-msg + retry, prvek pryč → toast, BUSY_TIMEOUTS bridge 15 s, write 30 s, tree 120 s, terminal 10 s, queueWork 30 s, network 10 s, local bez limitu; reducedMotion tři tečky) · strings.ts busy.generic, sending, openingResearch, done.written, done.saved, retry · CHANGELOG.cs.md 3.30.0 „Tlačítka, která čekají“ · app:docs/ZADANI_DEV_tlacitka-cekani.md §1, §10, §13.1 (fáze 0–1) · dirigent:prace/1118-app-tlacitka-a · fáze 2–4: app:79a05311 (00fd19b6..2e1ec36f, 727f2fa7) src/ui/busy.ts trailsSpinner (a, .link, menuitem: kolečko za textem), iconOnly (kolečko místo ikony), rowOf (§4: stav na řádku), toastWhenGone, MutationObserver přenos stavu na překreslený prvek (727f2fa7, dřív kontrola co 400 ms); 00852929 jediné .busy-spin, ztlumení pracujících pryč; ZADANI_DEV §4, §5, §10.1, §11.1 · BUSY_TIMEOUTS.satellite 10 s a busy.mainWindowSilent v kódu jsou, ale žádné místo je nepoužívá: nepopsáno (nález) · dirigent:prace/1118-app-tlacitka-b, 1118-app-tlacitka-n1 -->
 
@@ -348,6 +352,9 @@ The keys of the app's main window on a computer. On a Mac ⌘ holds instead of C
 | + or =; −; 0 | zoom in; zoom out; default zoom | outside a text field | – |
 | H | focus the default person | Family, Descendants, Fan; outside a text field and an open menu | [A6.1.6](A6-views.md#A6.1.6) |
 | ⌘1 (Mac), Ctrl+1 (Windows, Linux) | the same as H, also from a text field | only when the browser passes it to the app | [A6.1.6](A6-views.md#A6.1.6) |
+| Enter on a card | editing the person | a card with focus; in view mode and in a read-only copy the person menu | [A9.14](#A9.14) |
+| Space, the menu key, Shift+F10 on a card | the person menu | a card with focus | [A9.14](#A9.14) |
+| Shift+Enter in the search results | editing the highlighted person | **Search the tree…** | [A9.14](#A9.14) |
 
 - **Limits:**
   - with a dialog open only Esc and the dialog's keys hold;
@@ -358,8 +365,9 @@ The keys of the app's main window on a computer. On a Mac ⌘ holds instead of C
   - the Table, the windows and the dialogs have keys of their own, at their rules (for example
     [A6.7.15](A6-views.md#A6.7.15), [A11](A11-lists-of-people.md)).
 - **Controls:** the keyboard; the app has no overview of the keys, the tooltip of ⌂ names its key.
-- **Since:** app 3.30.0 (the overview; each key holds since the version in its rule, H and ⌘1 / Ctrl+1 since 3.30.0); 3.36.0: Ctrl+F and / into the field **Search the tree…**
+- **Since:** app 3.30.0 (the overview; each key holds since the version in its rule, H and ⌘1 / Ctrl+1 since 3.30.0); 3.36.0: Ctrl+F and / into the field **Search the tree…**; 3.38.0: Enter, Space, the menu key and Shift+F10 on a card, Shift+Enter in the search results
 
+<!-- zdroj 3.38.0: app:e63f16f7 src/renderer.ts klávesy karty (Enter úprava, Space, ContextMenu, Shift+F10 nabídka; režim prohlížení a kopie jen ke čtení Enter nabídka), strings.ts tooltipFoot · 7f9e656b src/ui/misc.ts toolbarSearchPicker (tužka edit, Shift+Enter) -->
 <!-- zdroj: 3.36.0: app:cc8fc500 src/ui/misc.ts:1551, :1589 (toolbarSearchPicker), strings.ts search.placeholderTree, shortcutAriaTree -->
 <!-- zdroj: app:401eaca4 src/ui/misc.ts keydown (Esc a dialogStack; dialog otevřený → return; Alt+←/→ goBack/goForward, v Tabulce ne; Ctrl/⌘+F a „/“ toolbarSearchPicker.focusInput; ⌘S / Ctrl+S saveTreeCopy, ne isViewMode/isLocked; defaultFocusKey H a mod1 + defaultFocusKeyHeld; typing → return; Ctrl/⌘+Z, Shift+Z, Y; Delete/Backspace confirmDelete jen family/descendants, ne isReadOnly, ne isPersonLocked; + = − 0 ZoomPan) · app:b6df0770 spec 111 §6, §8 (přehled v aplikaci ne) · 3.33.0: app:33079eb9 src/ui/misc.ts Delete/Backspace isBrowse → guardEdit, performUndo, performRedo guardEdit -->
 
@@ -403,6 +411,7 @@ outputs by protecting living people ([S11](S11-protecting-living-people.md)).
   ([A7.6](A7-book-pages-and-export.md#A7.6)).
 
 <!-- zdroj 3.36.0: app:e6a827c5 src/renderer.ts (značka stavu v režimu prohlížení, aria), index.html (tisk), src/ui/status-tip.ts (bez akcí výzkumu), src/ui/person-sources-ui.ts, src/ui/sources.ts (štítky spolehlivosti) · dirigent:spec/166 C11 -->
+
 <!-- zdroj: app:37a1d381 src/ui/browse-mode-ui.ts (guardEdit, noticeBrowseBlocked NOTICE_GAP_MS 5000, syncBrowseState body.browse-mode), src/data.ts isBrowse, isReadOnly (isFrozen || isBrowse), beginMutation odmítá, saveData a sledování výzkumu přes isFrozen; index.html body.browse-mode (edit-only, toolbar-buttons, research-menu-wrap, add-btn, rel-link-icon, lock-icon, card-status-mark, card-signal*, card-agent*, card-done, bottom-bar-fab) · 33079eb9 klávesy a upuštění (misc.ts keydown guardEdit, research-ui.ts initFileDrop) · 1781fd61 src/layout/pipeline/placeholders.ts (bez „?“ kromě fokusu a „?“ s vybraným dítětem), renderer.ts (velikost karet beze změny) · ae207f3a tree-health-dialog-ui.ts (guardEdit check), tree-overview.ts BROWSE_HIDDEN focus, quality · 9f7f3641 src/ui/browse-screens-ui.ts (beforeprint view-mode-print) · tree-management.ts updateTreeSwitcher (jen stromy) · strings.ts viewMode.blocked, viewMode.edit, viewMode.browseDesc · CHANGELOG.cs.md 3.33.0 „Darovat rodokmen a Prohlížení“ · dirigent:spec/153 K1.1–K1.5 -->
 
 <a id="A9.9.1"></a>
@@ -436,6 +445,7 @@ In place of editing there are things to read.
   by birth ([A6.1.7](A6-views.md#A6.1.7)).
 
 <!-- zdroj 3.36.0: app:e6a827c5 · app:57e4ae9d src/ui/person-read-ui.ts (partnersInMarriageOrder, inBirthOrder) · dirigent:spec/166 C11, N5, C17 -->
+
 <!-- zdroj: app:a39839fe src/ui/person-read-ui.ts (showPersonReadDetail, personReadHeadHtml, storyLead STORY_LEAD_MAX 220, familyHtml, detailAsSheet MQ_MOBILE/MQ_PHONE_LANDSCAPE), src/ui/context-menu.ts getPersonMenuActions větev isBrowse (focus, story, sources, materials, relationship, research-knows, inPlace, rodRows), showContextMenu → showPersonReadDetail, bottom-sheet.ts showPersonBottomSheet(read), keyboard-access.ts, fan-view.ts · 73ab67d1 src/person-page.ts ctx.browse (bez differs, waiting, health, researchItems), person-page-ui.ts (Darovat ve vlastní aplikaci) · 73ab67d1, dbc7bdbe src/ui/sources.ts, person-sources-ui.ts (bez Najít pramen, štítků spolehlivosti, citační lišty), čtečka vyprávění bez schválení a porovnání · 37371241 src/ui/person-research-ui.ts (bez akcí), research-actions-ui.ts, research-ui.ts (sledování běží, bez live-panel), index.html #actions-browse-follow, viewMode.follows · ae207f3a + e8557654 src/ui/table-view/table-columns.ts checkColumn (checks, rel, *Comp), columnKept, table-ui.ts (bez Úplnosti, Pokrytí, uložení pravidla; úprava řádku → detail) · 9f7f3641 tree-management.ts syncBrowseActionsMenu (Výročí · Seznamy · Materiály · Prameny) · 2a20cbd5 isSourcesMenuOffered (i soubor v režimu, vw-file-row) · 42682773 sources.ts sourcesReadOnly (isReadOnly: bez tužky, koše, Přidat pramen, obrázků z výzkumu, řádku rozdělení), showAddSourceModal/showEditSourceModal canEditSources, index.html body.browse-mode #research-menu-row, #actions-tree-wrap, #actions-export-reminder; houses-ui.ts, materials-window.ts, map-ui.ts, story-compare-ui.ts · index.html #vw-empty viewMode.empty, body.browse-mode #settings-modal (research-edge-settings, view-links-settings, history-*, settings-group-research-live, -follow, settings-experiments, merge-rules-row, encryption-toggle, audit-log-toggle, suggest-duplicates-toggle) · 539a937f + 8d026704 bottom-sheet.ts showMoreMenuSheet (browse, readTree, sheet-stats, sheet-browse-follow) · strings.ts viewMode.readMore, personPage.menu, contextMenu.*, treeOverview sekce focus, quality, table skupiny checks, rel · dirigent:spec/153 K1.1–K1.4 -->
 
 <a id="A9.9.2"></a>
@@ -618,3 +628,185 @@ next result can be opened.
 - **Since:** app 3.36.0
 
 <!-- zdroj: app:cc8fc500 src/ui/fulltext-reveal.ts (hlavička: osoba fokus / Upravit na poli, vyprávění markFound, poznámka v editoru vlastníka, pramen editor nebo prohlížeč, materiál, výzkum v Co ví výzkum, místo, linie a seznam; kde strom nejde měnit: stránka osoby, prohlížeč pramene; FT_FLASH_MS 2500) · src/ui/search.ts openFtHit · strings.ts search.ft.edit · dirigent:spec/165 §5 -->
+
+<a id="A9.11"></a>
+## A9.11 Add a parent, partner, child or sibling
+
+The dialog **Add parent**, **Add partner**, **Add child** and **Add sibling** (from the person menu, from the card and
+from the window **Relationships: {name}**) writes a new person, or links a person who is already in the tree (**Link
+existing person**).
+
+- **Closing with details filled in:** ×, **Cancel** and Esc ask as when editing a person: **Unsaved changes**
+  (“Person details have unsaved changes.”) with **Stay**, **Discard changes** and **Add** (when linking, **Link**).
+  What counts is the given name, surname, date and place of birth and death, the ticked death and, when linking, the
+  chosen person; the prefilled sex and the other parent do not. Esc while the question is open returns to the dialog.
+  With nothing filled in, the dialog closes at once.
+- **Enter** moves to the next field: given name, surname, sex, date and place of birth, date and place of death. In
+  the last visible field it adds the person. A phone keyboard has “next” on the Enter key, in the last field “done”.
+- **Sex:** the switch **Male** / **Female** / **Unknown**. Until someone chooses it, it is set by the given name and
+  beside it stands “guessed from the given name”, or “can't tell from the given name” (a name of both sexes, a name
+  outside the app's list of names). The first word of the name decides. An own choice ends the guess. The sex is
+  guessed only when entering by hand (the dialogs **Add…**, editing a new person), never on import, in the research,
+  in the Table or at a saved person. The tree's first person has under the sex “The sex helps suggest a partner and a
+  married surname.”
+- **Prefilled surname and birthplace** by the family, with a note under the field saying where they come from:
+
+  | Who | Surname | Birthplace |
+  |---|---|---|
+  | child | the father's, without him the mother's, in the form for the child's sex (“from the father, feminine form”) | the place of the parents' marriage, otherwise the birthplace of the youngest sibling |
+  | father | the child's (“from the child”) | – |
+  | sibling | the person's (“from the sibling”) | as for a child |
+  | mother, partner | not prefilled; the field is **Surname at birth** | – |
+
+  × **Clear the suggested value** empties the field for good; a rewritten value is not prefilled again. Prefilling
+  alone is not an unsaved change.
+- **Link existing person** is a text link in the dialog's footer.
+- **Add and another child** / **Add and another sibling** (also Ctrl+Enter, on a Mac ⌘+Enter): the person is saved
+  as an own step of **Undo** and the dialog stays open with the surname, place and other parent; at the top stands
+  “Added: …”. On a phone the main button is at the top, under it side by side **Add and another child**
+  (**Add and another sibling**), the link **Link existing person** and **Cancel**.
+- **Twin of the previous child** (only **Add child**) takes over the date and place of birth of the previous child:
+  the child added in the same dialog, otherwise the couple's last born child with a birth date. Switched off, it
+  restores what was in the fields.
+- **Add partner:** the row **Marriage** (**Date of marriage**, **Place of marriage**) is written to the union. When the
+  person has marriages without an end, the dialog asks about at most two: “Previous marriage: {name} – how did it
+  end?” with the choices **Death** (preselected by the partner's date of death; the marriage stays and the partner is
+  marked deceased), **Divorce** (the union will be divorced) and **Unknown** (nothing changes); “optional – nothing
+  changes without a choice”. Further such marriages: “more open marriages in Manage relationships”. The whole adding
+  is one step of **Undo** (“adding partner {name}”).
+- **Places:** the place of birth and of death offers the tree's places.
+- **Link existing person** searches for the name already typed, and the cursor stands in the search.
+- **Add child:** a similar person who is already a child of the person is told above the offer of similar people:
+  “{name (*year)} is already a child of this couple.” when they are also a child of the chosen other parent, otherwise
+  “{name (*year)} is already a child of {parent}.” ([A5.6.2](A5-tree-check.md#A5.6.2)).
+- **Date** in all date fields (editing a person, the dialog Add…, an event, a union, a source) has one hint: “Exact,
+  year or estimate: 15 May 1880 · about 1880 · before 1900 · 1880–1885”, in the field as an example “15 May 1880 ·
+  about 1880 · before 1900 · 1880–1885”. An unreadable date is not saved.
+- **Checking the date under the field** (editing a person, **Add…**, the guide **Add family**, events, a union, a
+  source): after a pause in typing (about 0.6 s) or when leaving the field, what is wrong stands in place of the hint:
+  “31 February does not exist (at most 29 days).”, “Month 13 does not exist.”, “The date can't be read; e.g. 15 May
+  1880, about 1880, before 1900.” **Save** with such a field does not open a window: it focuses the first such field
+  and unfolds the folded part around it. A date with a question mark (“1926?”) is saved as about 1926 and under the
+  field stands “will be saved as about 1926”; the GEDCOM import does not change. On a phone the dialog with a date
+  field fits above the keyboard.
+- **An empty form** adds nobody (**Add**, **Add and another child** or Ctrl+Enter, on a Mac ⌘+Enter): the dialog stays
+  open, above the buttons stands “Nothing to add – a name is needed first” and the cursor goes to the name. The
+  sentence disappears as soon as something is typed or chosen. A prefilled surname and place left over after **Add
+  and another child** and a guessed sex do not count as filling in. Before, an empty form added a person without
+  a name (“?”); the second parent “?” at **Add child** stays.
+- **Controls:** app: the person menu, the card, the window **Relationships: {name}** › **+ Add …**; in the dialog
+  **Add and another child**, **Twin of the previous child**, **Marriage**.
+- **Since:** app 3.38.0
+
+<!-- zdroj 3.38.0: app:771806f1 src/ui/gender-guess.ts (ruční zadání: Přidat… a nová osoba; ne import, výzkum, Tabulka, uložená osoba), src/given-name-gender.ts guessGender (první slovo), strings.ts guessed, notGuessed, firstGenderHint · b95f438d src/ui/relation-prefill.ts prefillSurname, prefillBirthPlace (sňatek rodičů, nejmladší sourozenec), clearPrefill, fromFather … fromSiblingNamed · 77ba9a6d src/ui/relation-modal.ts addMore (Ctrl/⌘+Enter, vlastní krok undo, Přidáno), twinSource (přidané v dialogu, jinak naposledy narozené dítě páru s datem), MAX_PREV_UNIONS 2, openMarriages, Sňatek ke svazku, undo addPartner · edc722e4 src/ui/date-field-check.ts (600 ms, opuštění pole, Uložit zaměří a rozbalí, 1926? → kolem), strings.ts dates.noSuchDay, noSuchMonth, unreadable, savedAsAbout · dirigent:spec/178 §2, §3, §5, §11 · dirigent:prace/1210-app-178-p1 -->
+<!-- zdroj: app:315dc241 src/ui/relation-modal.ts (prázdný formulář: nic nepřidá, dialog zůstane; předvyplnění a odhad pohlaví se nepočítají), strings.ts relationModal.nothingToAdd · dirigent:prace/1211-app-drobnosti-338b5 T3 (důsledek: „?“ rodič/partner prázdným formulářem už ne, „?“ druhý rodič u Přidat dítě dál) -->
+<!-- zdroj: app:b49b0497 src/ui/relation-modal.ts hasRelationModalChanges (rel-firstname … rel-deathplace, rel-is-deceased, v propojení relationPicker), requestCloseRelationModal (showUnsavedEditorDialog, linkButton / buttons.add), src/ui/misc.ts (Esc: otevřený dotaz → zůstat) · strings.ts personModal.unsavedMessage, relationships.unsavedTitle, unsavedStay, unsavedDiscard · app:b2717260 (Enter a enterkeyhint next/done, nextVisible) · 63ad717d (places-datalist u místa narození a úmrtí) · 471774be src/ui/relation-modal.ts (relationPicker.search napsaného jména), src/ui/duplicate-suggest.ts alreadyChildNotes, strings.ts duplicates.alreadyChildOfCouple, alreadyChildOf · 46671b2b strings.ts personModal.dateHint, placeholders.flexDate, personModal.invalidDate · src/ui/context-menu.ts, relationships-panel.ts, renderer.ts addRelation · strings.ts relationModal.addParent, addPartner, addChild, addSibling, linkExisting · CHANGELOG.cs.md 3.38.0 · dirigent:prace/1210-app-ux-opravy C2, Z2, Z7, Z9, Z12 -->
+
+<a id="A9.12"></a>
+## A9.12 The Add family guide
+
+The guide **Add family** writes around one person at once the parents, a partner, siblings and children. The surname
+a row offers comes from the person's family line.
+
+- **Surname, until someone types one:**
+  - **Mother** and **Partner** have no surname prefilled; for the mother and a female partner the empty field shows
+    **Surname at birth**;
+  - **Father** and **Sibling** have the family line's surname: the person's surname, for a woman its masculine form
+    by the tree's rules (Horáková → Horák, [A4.5](A4-surnames-and-families.md#A4.5));
+  - **Child** has the father's surname: of the couple's man (the person, or the partner with a surname filled in),
+    otherwise the family line's;
+  - a woman gets the feminine form by the tree's rules (Horák → Horáková); a tree without feminine forms leaves the
+    surname as it is;
+  - changing the sex in a row recalculates the form; a typed surname is no longer overwritten.
+- **Example in the year fields:** “Born, e.g. about 1950”, for the partner “Wedding, e.g. 1975”.
+- **Enter** moves to the next field; in the last field it adds the family.
+- **Sex** is a narrow switch **M** / **F** / **?** (the whole word in the tooltip and for a screen reader). At a
+  sibling, child and partner of unknown sex it is guessed by the given name as in [A9.11](#A9.11); under the row stands
+  “sex guessed from the given name”, possibly “ · feminine form of the surname”.
+- **Siblings' birthplace** and **Children's birthplace:** one field for all new siblings and one for all new children,
+  prefilled with the person's birthplace (“from {name}”, × **Clear the suggested value**); it is written to each new
+  person.
+- **Where the surnames come from:** once under the part with the person: “Surnames from Josef Horák (women in the
+  feminine form); the mother and a female partner by surname at birth.” Each suggested surname says in its tooltip
+  whose it is.
+- **Phone and tablet:** the sex switch fills the left column and the row's × stands beside its heading.
+- **Controls:** app: **Add family…** (the person menu, a button in the toolbar).
+- **Since:** app 3.38.0
+
+<!-- zdroj 3.38.0: app:ec41f1f7 src/ui/family-wizard.ts (segment M/Ž/?, guessGender u sourozence, dítěte a partnera neznámého pohlaví, genderGuessed, feminineSurname, placeSiblings, placeChildren s fromPerson a ×, surnameNote, Enter v posledním poli přidá) · strings.ts familyWizard.genderShort, genderGuessed, feminineSurname, placeSiblings, placeChildren, fromPerson, surnameNote · dirigent:spec/178 §2, §4 · dirigent:prace/1210-app-178-p1 -->
+<!-- zdroj: app:8b537def src/ui/family-wizard.ts wizardFamilySurname (masculineFormIn), wizardSurnameFor (mother, partner ''; child: muž páru), refreshWizardSurnames (birthSurname u matky a partnerky, autoLast, existingId), feminineFormIn · strings.ts familyWizard.birthSurname, roles · 46671b2b strings.ts familyWizard.year, weddingYear · b2717260 src/ui/family-wizard.ts (Enter → další pole, v posledním blur) · strings.ts familyWizard.menu, title, save · dirigent:prace/1210-app-ux-opravy C7, Z7, Z9 -->
+
+<a id="A9.13"></a>
+## A9.13 Editing a person, relationships and Undo
+
+What editing a person and the window **Relationships: {name}** say before something changes, and how the change
+history names people.
+
+- **Sex of a person with a partner:** changing male ↔ female when editing a person shows before saving “{name} has a
+  partner: the relationships change their names with the sex too (husband ↔ wife, father ↔ mother).” (more partners:
+  “has N partners”).
+- **Residence:** under the field **Residence** is the link **+ address, since when**: it opens the last residence
+  event, where the house and the date are written; without one, a new residence event with the place from the field.
+  A person not yet saved and a locked person have no link.
+- **Denomination:** the event field **Denomination** offers the tree's values (the most frequent first) and common
+  ones (Roman Catholic, Lutheran, Reformed, Greek Catholic, Orthodox, Jewish), at most 8, narrowed by what is typed.
+- **The field Religion in editing a person** beside occupation and residence writes one religion event (the first in
+  time); further religion events it names under the field (“and 2 more in the events”). It offers the same values.
+  The part's hint: “Stored as occupation, residence and religion events; the trade shows on the card in the detailed
+  density.”
+- **The event type** is chosen from a list with the field **Search event types…**: a type is found by its name and
+  by the words of its kind in all the app's languages (“náboženství”, “faith”, “Konfession”, “wyznanie” find
+  religion); the word that matched stands dimmed beside it. Nothing: “No event type matches”. On a touch screen the
+  system's choice stays.
+- **Reassign…** (a child's parent) sorts the candidates into groups: **Partners of the other parent** (partners of the
+  parent who stays, with the marriage “∞ Josef Horák 1886”), **Fitting age** (born 15 to 50 years before the child),
+  **Others** and finally, dimmed, those born after the child. Without the child's birth year only the partners of the
+  other parent are told apart.
+- **Move to another couple…** (in the heading **Parents** of the relationships window) moves the child to both people
+  of another couple: at the top “{child} – now with the couple {a} + {b}.”, **Search couples**, **Nearby** (the
+  parents' other unions, the unions of their siblings and of the grandparents), **Other couples** (by the year of
+  marriage), at a couple “∞ 1886 · 3 children”. It does not offer a couple with the child itself or its descendant,
+  with a placeholder “?” or with a locked person. Without a couple “No other couple in the tree.” **Move** is one step
+  of **Undo** (“moving {child} from {couple} to {couple}”) and the window says “{child} moved from the couple X to the
+  couple Y.”
+- **Sources and attachments:** the sources of the whole person are in the part “Other sources for the person (beyond
+  single facts)”. An empty part says how many citations are at the facts: “The sources of the birth, death and
+  events are with those entries above (N).”
+- **Photo and notes:** the summary of the folded part counts a photo right after choosing or removing it, before
+  saving.
+- **Removing a partner with children:** the couple's children stay with both parents and the window says so above
+  the buttons: “The couple's child stays with both parents.” / “The couple's children (N) stay with both parents.”
+  For a union with a photo it stands already in the confirmation. A locked person gets a message in the same place.
+- **Undo and the change history** name a person with the birth year in words as in the text: “(* before 1930)”,
+  “(* about 1957)”, “(*1925–1928)”, a period “from 1871 to 1882”; not the stored marks “<1930” or “1925..1928”. The
+  step **Reassign…** names the whole relinking: “relinking {child} from {parent} to {parent}”.
+- **Controls:** app: **Edit…** (editing a person: **Religion**, the event type); **Manage relationships** (the window
+  **Relationships: {name}**: **Remove**, **Reassign…**, **Move to another couple…**); **Undo** (Ctrl/Cmd+Z), **Change
+  history**.
+- **Since:** app 3.38.0
+
+<!-- zdroj 3.38.0: app:1013bcd3 src/ui/person-modal.ts pole Vyznání (religionField, religionMore, originHint), výběr typu události s hledáním (typeSearch, keywords všech jazyků, typeSearchNone; dotyk nativní výběr) · af949e72 src/relink-candidates.ts reassignGrouping (FIT_AGE_MIN 15, FIT_AGE_MAX 50, bornAfter), moveCouples (barred potomci, „?“, zamčení; near: svazky rodičů, sourozenců rodičů, prarodičů; other podle roku), src/data.ts přesun k páru, src/person-picker.ts skupiny · strings.ts relationships.reassignGroups, moveToPair, movePair.*, undo.moveToCouple · dirigent:spec/178 §9, §15 · dirigent:prace/1211-app-178-p3 -->
+<!-- zdroj: app:d5a08279, f263f5f9 src/ui/person-modal.ts updateGenderChangeNote (uložená osoba, partneři bez „?“, muž ↔ žena), src/ui/relationships-panel.ts (unionChildrenStay: s fotkou v potvrzení, jinak setRelationshipsNote; removeLocked) · strings.ts personModal.genderChangeNote, relationships.unionChildrenStay, removeLocked · app:092a3005 src/ui/person-modal.ts openResidenceEvent (latestQuickEvent, showAddEventModal s místem; skryté u nové a zamčené), src/ui/person-events.ts renderEventValueOffer (religion, max 8) · strings.ts personModal.residenceMore, events.religionCommon, valueOffer · app:c33a5a9f src/ui/sources.ts (emptyFactsAbove), src/ui/person-modal.ts updatePhotoNotesSummary · strings.ts sources.personOtherTitle, emptyFactsAbove, personModal.sectionSources, sectionPhotoNotes · app:2e1924eb src/dates.ts readableYear, src/data.ts auditPersonName · 61b8b339 src/data.ts reassignParentChild, strings.ts undo.reassignParent · CHANGELOG.cs.md 3.38.0 · dirigent:prace/1210-app-ux-opravy O4, Z15, P4, Z9 -->
+
+<a id="A9.14"></a>
+## A9.14 A person just added shows
+
+A person who has just been added shows in the tree; people can be opened from the keyboard and from the search.
+
+- **After adding** (the dialogs **Add…**, the guide **Add family**, a new person from editing a person, closing **Add
+  and another** with the last person added) the new person's card lights up for two seconds. When it is off screen,
+  the view moves to it. A grandparent beyond the set depth of ancestors raises the depth by one. A person without
+  relatives becomes the central person. With reduced motion the card does not light up.
+- **Show:** the notice with **Undo** after adding has **Show** before it: the view shows the added people again.
+- **+ Family:** the card of a person without parents, partner and children has **+ Family** on its bottom edge, which
+  opens the guide **Add family** ([A9.12](#A9.12)). On a phone it is 28 px high and takes a tap on an area of 44 × 44 px.
+- **The keyboard on a card:** Enter opens editing the person; Space, the menu key and Shift+F10 the person menu. In
+  view mode and in a read-only copy Enter opens the menu. The card's tooltip ends with “Click opens the menu · Enter
+  edits”.
+- **Search:** every person's row in the results of **Search the tree…** has a pencil “Edit {name}” (always shown; on
+  touch and on a phone 44 px) that opens editing the person at once; Shift+Enter on the highlighted row does the same
+  ([A9.10](#A9.10)).
+- **Controls:** app: the card, **Show** in the notice, **+ Family**, the pencil in the search results.
+- **Since:** app 3.38.0
+
+<!-- zdroj 3.38.0: app:a6e3576e src/ui/reveal.ts (rozsvícení 2 s, posun pohledu, hloubka předků +1, osoba sama fokus, prefers-reduced-motion), undo pill Ukázat (strings.ts undo.show) · e63f16f7, e5b77638 src/renderer.ts klávesy karty, + Rodina (addFamily, 28 px, 44 × 44 px), tooltipFoot · 7f9e656b src/ui/misc.ts toolbarSearchPicker (edit, editTitle, Shift+Enter) · e2e/reveal-new-person.spec.ts · dirigent:spec/178 §12 · dirigent:prace/1211-app-178-p3 -->

@@ -184,7 +184,11 @@ Hauptwahl des Fensters ist **Kleines Beispiel öffnen**. Der offene Stammbaum ä
   Stammbaum.
 - **Gilt seit:** App 3.33.0 (das kleine Beispiel seit App 3.29.0 unter dem Namen **Beispiel-Stammbaum
   ausprobieren**)
+- **Ab App 3.38.0:** die Positionen der Orte des kleinen Beispiels sind beibehalten wie nach **Beibehalten**
+  ([A6.5.9](A6-views.md#A6.5.9)): weder die Karte noch die Orte melden bei ihnen eine verdächtige Position (**!**),
+  auch wenn die Orte der Auswandererfamilie weit voneinander liegen.
 
+<!-- zdroj 3.38.0: app:222c99ef src/demo-tree.ts (places keptAt: placeGeoHash) · src/__tests__/demo-places-no-check.test.ts · dirigent:prace/1210-app-ux-opravy O5 -->
 <!-- zdroj: app:src/ui/showcase-open-ui.ts showcaseErrorText, showShowcaseError (retry jen offline a server), createShowcaseTree, dropShowcaseTree · src/showcase-download.ts downloadShowcase, showcaseRoomNeeded (2×), showcaseRoomShort, showcaseFetchFailure · src/ui/import-export.ts loadDemoTree, openDemoTree (markDemoTree) · index.html demo.tryDemoSmall (Nový strom, prázdný stav) · strings.ts sample.errTitle, errOffline, errServer, errSpaceTitle, errSpace, errBrokenTitle, errBroken, errFormat, retry, openSmall, demo.treeName, demo.tryDemoSmall · app b831dcdd -->
 
 <a id="S9.4"></a>

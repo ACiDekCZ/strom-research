@@ -159,7 +159,11 @@ ukázku**. Otevřený strom se nezmění.
 - **Ovládání:** aplikace: **Otevřít malou ukázku**, **Zkusit znovu**, **Zavřít**; malá ukázka také **Nový strom →
   Vyzkoušet malou ukázku** a odkaz **Vyzkoušet malou ukázku** u prázdného stromu.
 - **Platí od:** aplikace 3.33.0 (malá ukázka od aplikace 3.29.0 pod názvem **Vyzkoušet ukázkový strom**)
+- **Od aplikace 3.38.0:** polohy míst malé ukázky jsou ponechané, jako po **Ponechat**
+  ([A6.5.9](A6-views.md#A6.5.9)): mapa ani místa u nich podezřelou polohu (**!**) nehlásí, i když místa rodiny
+  vystěhovalců leží daleko od sebe.
 
+<!-- zdroj 3.38.0: app:222c99ef src/demo-tree.ts (places keptAt: placeGeoHash) · src/__tests__/demo-places-no-check.test.ts · dirigent:prace/1210-app-ux-opravy O5 -->
 <!-- zdroj: app:src/ui/showcase-open-ui.ts showcaseErrorText, showShowcaseError (retry jen offline a server), createShowcaseTree, dropShowcaseTree · src/showcase-download.ts downloadShowcase, showcaseRoomNeeded (2×), showcaseRoomShort, showcaseFetchFailure · src/ui/import-export.ts loadDemoTree, openDemoTree (markDemoTree) · index.html demo.tryDemoSmall (Nový strom, prázdný stav) · strings.ts sample.errTitle, errOffline, errServer, errSpaceTitle, errSpace, errBrokenTitle, errBroken, errFormat, retry, openSmall, demo.treeName, demo.tryDemoSmall · app b831dcdd -->
 
 <a id="S9.4"></a>

@@ -104,6 +104,15 @@ export function runLimits(root: string, settings: Settings): RunsNow["limits"] {
   return { maxRuns: settings.number("run.parallel", undefined, DEFAULT_RUN_PARALLEL), running: runsAtWork(root).length, cap: RUN_PARALLEL_MAX };
 }
 
+/**
+ * Whether a run may start now beside the runs at work (spec 184 K3a, feature health.now: the Strom app's "now" of a
+ * tree check): {now: {can, why: "limit" when run.parallel runs work}, working: the runs at work (0: nothing works)}.
+ */
+export function runNow(limits: RunsNow["limits"]): { now: { can: boolean; why?: "limit" }; working: number } {
+  const can = limits.running < limits.maxRuns;
+  return { now: can ? { can } : { can, why: "limit" }, working: limits.running };
+}
+
 /** The runs' limit, the agents here and the lines' runs, for a /status (never in an archive or a research waiting for its agent). */
 export function runsNow(tree: Tree, settings: Settings, env: Env): RunsNow {
   const root = tree.root;

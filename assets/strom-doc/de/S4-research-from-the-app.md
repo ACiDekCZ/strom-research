@@ -547,6 +547,21 @@ jeder Richtung einzeln. Jeder Lauf lässt sich einzeln verfolgen und anhalten.
 - **Bedienung:** App: **Forschungsübersicht → Jetzt**; Marke **Verfolgt:** im Stammbaum. Terminal:
   `strom run stop <run-…> [--finish]`.
 - **Gilt seit:** App 3.31.0 (Forschung 1.36.0); **Sofort beenden** App 3.35.0 (Forschung 1.40.0)
+- **Ab App 3.38.0 (Forschung 1.43.0):**
+  - die Zeit „seit“ in der Zeile des Agenten ist der Beginn der Sitzung, die gerade arbeitet; der Beginn des Laufs
+    steht daneben mit der Anzahl seiner Sitzungen („Lauf seit 09:51 · 62 Sitzungen“), im Panel, in **Jetzt**, bei der
+    Richtung und auf dem Telefon. Eine ältere Forschung nennt nur den Beginn des Laufs;
+  - der Block des Laufs nennt Agent, Modell und Gründlichkeit („Codex · gpt-6 · höher“; auf dem Telefon ohne
+    Gründlichkeit, ganz in der Beschriftung der Zeile). Ein Lauf, der mit einer einmaligen Wahl gestartet wurde
+    ([S4.2.3](#S4.2.3)), hat das Etikett **einmalig** („Anders als der Standard gestartet (…).“). Eine ältere
+    Forschung nennt nur den Agenten;
+  - ein Lauf, der endete, weil der Agent das Modell nicht angenommen hat
+    ([R7.1.1](R7-when-the-agent-works.md#R7.1.1)), sagt „Der Lauf endete: Codex kennt das Modell gpt-6 nicht oder
+    lässt es gerade nicht zu.“ mit **Mit dem Standard starten** (Marke KI und Terminal). Das öffnet den Start
+    desselben Umfangs (ganze Warteschlange oder Richtung) mit dem Standard-Agenten und -Modell, startet nie sofort;
+    auf dem gekoppelten Telefon gibt es das nicht.
+
+<!-- zdroj: app:9eac48c2 src/research-runs-text.ts (working[].sessionSince, runs[].sessions), strings.ts live.runSince · app:ff308d09 src/research-runs-text.ts runWithText (agent · model · důkladnost; telefon bez důkladnosti, title), runOnceTag + runOnceTitle, src/ui/research-overview-ui.ts runEndedModel + runWithDefault (why model, stejný rozsah, nikdy hned) · strings.ts live.runOnceTag, runOnceTitle, runEndedModel, runWithDefault · research:198013dc, 006d84be src/core/live.ts runs[].modelName, effort, chosen, runsEnded[].why model -->
 
 <!-- zdroj: app:a85c48b3 src/ui/research-overview-ui.ts overviewEndNowButton (finishable, finishing+stop), finishRunNow, runEndsOnText · src/research-runs-write.ts · src/research-link.ts run-finish, RUN_FINISH_FEATURE · src/ui/phone-research-ui.ts · strings.ts live.runEndNow, runEndNowHint, runEndNowAsk, runEndNowText, runEndNowKeep, runStopsAfter, runEndsNow · research:fd3172b6 src/core/live.ts POST runs/stop {finish: true} (run.finish) · src/core/liveruns.ts stop, taskText · dirigent:spec/157 K3.3 -->
 <!-- zdroj: 3.32.0: app:f09e9722 src/research-runs-text.ts runsWaitingText (stateAgentsWaitingAny, když některý běh nečeká na limit) · app:4de0835a src/research-runs.ts (run.lines, RUN_ENDED_MS 60 s, orderRuns obecný první a linie v pořadí, runCount, noteEndedRuns jen v paměti) · src/ui/research-overview-ui.ts vykreslení bloku (runStateWorking/Starting/Limit/Archive/Waiting/WaitingUntil/Browser/Download/Finishing/Ended, runBrowserNote, runSkips, runFinishesThen, runEndedText jen limit|error, runAfterStop), overviewRunActions (Ukázat ve stromu; Sledovat tento běh jen ≥ 2 běhy a sledování, ne telefon; Zastavit s run.stop u working|waiting, ne telefon; Dokončit a skončit finish?run= u working a čekání na prohlížeč nebo stahování) · src/ui/live-follow-ui.ts pilulka followRunPill, followRunMenu, followOff · strings.ts live.nowAgents, stateAgents, stateAgentsWaiting, runWhole, run*, followRun* · app:docs/ZADANI_DEV_beh-po-liniich.md §3, §4, §7, Kolo 2 C2 · dirigent:spec/126 K2.1, K2.2, K2.5, prace/1121-app-126-linie, 1122-app-126-kolo2 · research: /status runs[], runsEnded[] (POST runs/stop) -->
@@ -679,8 +694,11 @@ beschränken jede der vier Ansichten.
 - **Bedienung:** App: **Forschungsübersicht → Tagebuch**, die Zeile des Zeitraums und die Filter; dasselbe im
   Fenster der Übersicht ([S4.1.6](#S4.1.6)).
 - **Gilt seit:** App 3.34.0 (Forschung 1.39.0)
+- **Ab App 3.38.0:** in der Ansicht **Änderungen** zählt die Art **Häuser** auch die Änderungen, die ein Haus nennen,
+  etwa eine Erzählung über ein Haus; sie bleibt auch unter **Erzählungen**. Ein Klick auf **Häuser** zeigt sie.
 
 <!-- zdroj: app:53d6d993 src/research-diary.ts (periodDays, periodReads po 31 dnech, DIARY_RANGE_MAX 92, shiftPeriod, periodLast, diaryPeriodLabel), src/live-last-followed.ts (strom-live-last-followed, nejvýš 200 stromů) · app:eb2b238d, 28b9dd11, 3ac66c2c src/ui/research-diary-ui.ts (řádek období, live.diary.period, periodItem, prevPeriod/nextPeriod, backToday, periodTooLong, periodLast, periodEmpty, changesSince; appendDiaryControls: čipy linií lineFilter jen ≥ 2, druhy DIARY_KINDS více najednou, prázdný --empty, Archiv nebo místo placeArchives/Books/Places po 30, placeSearch nad 12, personOnly/personShow, pilulka ×, clearFilters, filtersNone; diaryFilterCounts) · src/ui/research-diary-range.ts (rangeNote, rangeError, rangeShow, rangeCancel) · app:239481ab (diary.range jedním dotazem, odmítnuté po dnech, brief nikdy) · app:d1bec16e src/research-period-log.ts (/log?since=&until=, cut, LOG_PERIOD_PAGES 6, znovu po pohybu hlavy) · strings.ts live.diary.* · e2e/research-diary-period.spec.ts · CHANGELOG.cs.md 3.34.0 · dirigent:spec/142 §19, §20, D4 -->
+<!-- zdroj: 3.38.0: app:a572fddd src/research-diary-found.ts (změna nese domy, které jmenuje: značka [A…] nebo záznam vyprávění „Story: A…“; druh houses je drží vedle vlastního druhu, čip počítá, co klik ukáže; K5.7) · e2e/research-diary.spec.ts · CHANGELOG.cs.md 3.38.0 „Domy v deníku výzkumu“ -->
 
 <a id="S4.1.11"></a>
 ### S4.1.11 Tagebuch: Suche und Standardansicht
@@ -834,6 +852,12 @@ Die App zeigt den Anfang der Warteschlange der Forschung in der Reihenfolge, in 
   Reihenfolge nummeriert, und über ihnen steht „An dieser Richtung arbeitet ein eigener Agent (Claude, seit 10:42).
   Die ganze Warteschlange überspringt sie.“ Die Arbeit außerhalb der Richtungen, die Zweige und die Ortsgeschichte
   bleiben beim Lauf der ganzen Warteschlange. Auf dem Telefon ist die **Warteschlange** gleich.
+- **Ab App 3.38.0 (Forschung 1.43.0):** unter den Chips der Richtungen steht die Zeile **Filter ▾** mit den Arten der
+  Aufgaben und dem Status ([S4.2.4](#S4.2.4)); mit **Auswählen** lassen sich Reihenfolge oder Zustand mehrerer
+  Aufgaben auf einmal ändern und mit einem **Rückgängig** zurücknehmen ([S4.2.5](#S4.2.5)); die Suche findet eine
+  Aufgabe auch nach ihrem Platz in der Warteschlange ([S4.2.1](#S4.2.1)). Agent, Modell und Gründlichkeit für einen
+  Lauf bietet das Fenster **An der Warteschlange arbeiten** an ([S4.2.3](#S4.2.3)); die Zeile des eigenen Laufs einer
+  Richtung und der Satz des Filters einer Richtung nennen Agent und Modell.
 
 <!-- zdroj: app:a85c48b3 src/ui/research-offline-ui.ts changeTaskState, taskStateRefusedText (queue.doing, queue.state, queue.none, queue.permission), taskStateOffered · src/research-directions-write.ts QUEUE_STATE_FEATURE · strings.ts live.taskStateToast, taskStateDoing, taskStateWas, taskStatePermission, dirUndo · research:fd3172b6 src/core/live.ts queueWrite {do: park|drop|wake} · dirigent:spec/157 K1.4 -->
 <!-- zdroj: app:v3.21.2 src/ui/research-ui.ts:308 queueNoteText, :3373 appendQueueSection · research-overview-ui.ts:311 (20) · strings.ts research.queue, research.park/drop/wake, research.queueMore, research.queueOffLast, research.queueOffNever, research.queueHelps · HEAD src/research-queue-pages.ts:19 QUEUE_PAGE, :28 QUEUE_ROWS_CAP · src/ui/research-ui.ts:3884 taskDoNext/taskDoLast · strings.ts live.taskDoing, live.queueLoadMore, live.queueCapNote, live.branchQueueChip, live.branchQueueChipClear · 3.27.0: app 2ee3718d (queue[].kind ze /status i ze stránek fronty, jiná hodnota zahozena) strings.ts live.queueKind · research 5f48cdaf src/core/queue.ts RUN_TURNS, runOrder (most /status queue[], GET /queue, menu před strom run), kind story|history · 3.28.0: app 4ad34832 src/ui/research-ui.ts appendQueueSection (counted: queueTitleCount místo summary, když je pole nebo akce záhlaví) · spec 052 · 3.31.0 spec 127: app:f89b5166 src/research-holds.ts heldByText, archiveHeldText, queueHoldText (linie vynechána), src/ui/research-ui.ts queueHoldNote · strings.ts live.heldByTask, archiveHeld, archiveHolderOther, archiveHolderFetch, archiveHolderOwn, archiveHolderSession, archiveHeldWaiting · app:docs/ZADANI_VYZKUM_rezervace.md Odpověď aplikace -->
@@ -882,6 +906,13 @@ Text ([R2.2](R2-lines-and-queue.md#R2.2)).
   Schließen auf (die gespeicherte Wahl des Abschnitts ändert sich nicht) und setzt den Cursor ins Feld. Auf dem
   Telefon, wo das Panel ein Streifen ist, gibt es den Link nicht.
 - **Gilt seit:** App 3.28.0 (Forschung 1.32.0)
+- **Ab App 3.38.0 (Forschung 1.43.0):** das Feld sagt **Text, ID, Person oder Platz suchen…**. Eine bloße Zahl (`12`)
+  oder eine Zahl mit Raute (`#12`) bringt als erste die Aufgabe auf dem 12. Platz der ganzen Warteschlange, auch beim
+  Filter einer Richtung, einer Art oder eines Status ([S4.2.4](#S4.2.4)); ihr Platz in der Warteschlange ist als
+  Treffer hervorgehoben. Danach findet `12` wie bisher die Aufgabe `T0012` und Aufgaben mit der Zahl im Text, `#12`
+  nur Aufgaben, die „#12“ im Text haben. Mit einer älteren Forschung sucht das Feld wie bisher.
+
+<!-- zdroj: app:541558fc src/ui/queue-search-ui.ts (queue.searchPos → queueSearchPhPos, zvýraznění pos), strings.ts live.queueSearchPhPos · research:e7b9840a src/core/live.ts searchQueue (q=12 | %2312: úkol na místě 12 první, match pos), BRIDGE_FEATURES queue.searchPos -->
 
 <!-- zdroj: app:4ad34832 (8a10387e) src/ui/queue-search-ui.ts QUEUE_SEARCH_PAUSE_MS 300, queueSearchOffered (queue.search, queuePaged, queue/queueMore/queueCounts next+parked), resetQueueSearch (zavření Přehledu), Escape · src/research-queue-pages.ts QUEUE_QUERY_MAX 100, QUEUE_PAGE 50, QUEUE_ROWS_CAP 300, QUEUE_ELSEWHERE_STATES · src/ui/research-ui.ts appendQueueSection (searchable jen v Přehledu, ne při sbalení), appendQueueSearchResult (štítek + q, queueSearchBusy/Err, dirRetry), řádek výsledku (live-queue-num „–“, research-queue__match id/person, queueTagDeferred), live-queue-search-link (canExpandLivePanel) · src/ui/research-overview-ui.ts openQueueSearch (unfoldOverviewSection queue do zavření) · strings.ts live.queueSearch*, queueState, queueTagDeferred, queueTitleCount, dirRetry · research 1.32.0 src/core/live.ts searchQueue (TASK_NUMBER, PERSON_NUMBER, každé slovo v jednom poli, pořadí fronty, elsewhere) · spec 052 K1.1–K1.7 · ZADANI_DEV_fronta-hledani §1, §2; D1 (bez řádku pole) · app:08268b9f strings.ts live.queueSearchInDir, queueSearchNoneDir, queueSearchAllDirs (linie) · app:3c2fde77 okno Přehledu (queue-list) · spec 052 K1.1 -->
 
@@ -978,8 +1009,26 @@ Aus der App lässt sich um selbstständige Arbeit des Agenten an der Warteschlan
   - der Dialog zeigt die Warteschlange ohne die Aufgaben der Richtungen mit eigenem Lauf, und unter der Aufgabe von
     **Als Erstes kommt** „Überspringt die Richtung Vorfahren von Jan Horák (ein eigener Agent arbeitet daran).“; wenn
     schon ein Lauf arbeitet, auch „Es arbeitet bereits 1 Agent. Die Abo-Nutzung summiert sich.“
+- **Ab App 3.38.0 (Forschung 1.43.0):** das Fenster hat den Block **Agent**, zugeklappt auf den Standard-Agenten,
+  das Modell und die Gründlichkeit aus den Einstellungen der Forschung („Claude Code · laut Einstellungen des Agenten
+  (Standard)“, [S4.4.17](#S4.4.17)):
+  - **Ändern** klappt die Auswahlen **Agent**, **Modell** und **Gründlichkeit** untereinander auf. Ein anderer Agent
+    bringt sein Standardmodell und seine Gründlichkeit mit; ein Agent ohne Wahl der Gründlichkeit hat die Zeile
+    **Gründlichkeit** nicht. Die Gründlichkeiten gehen von der niedrigsten („schnell“, „normal“, „höher“, „am
+    höchsten“), die letzte ist „laut Einstellungen des Agenten“. Bei einem Codex, der älter ist, als das Modell
+    braucht, steht „Das installierte Codex ist älter und kennt dieses Modell vielleicht nicht.“ mit dem Befehl zum
+    Aktualisieren; starten lässt sich weiterhin;
+  - eine andere Wahl als der Standard gilt nur für diesen Lauf: „Nur für diesen Lauf; der Standard bleibt.“, mit dem
+    Etikett **einmalig**; **Standard** setzt die Wahl zurück. Der Link ins Terminal trägt nur, was sich vom Standard
+    unterscheidet, und das Terminal sagt es vor dem Start ([R7.1.2](R7-when-the-agent-works.md#R7.1.2));
+  - Agenten, die hier gerade nicht gehen, sind nicht verfügbar, mit Grund. Wenn der Standard nicht geht: „Der
+    Standard Codex geht gerade nicht: … Claude Code ist gewählt.“ Hört der gewählte Agent bei offenem Fenster auf zu
+    gehen, wartet **Terminal öffnen** mit dem Satz „Codex geht gerade nicht: … Ein anderer Agent lässt sich wählen.“;
+    wenn keiner geht: „Gerade ist kein Agent verfügbar; der Lauf startet nicht.“;
+  - mit einer älteren Forschung ist das Fenster wie bisher.
 
 <!-- zdroj: app:9cf43b22, 34accb13 (8a10387e) src/ui/queue-work-dialog.ts queueWorkOffer (live, ne phone/sheet, ne noAgent, linkAvailable work, work.link; busy sessions|runs → 'busy'), queueWorkHead (queue-work-busy → showOverviewNowFinish), queueWorkCounted (run.tasks), queueWorkFirst (own next, pos 1), queueWorkSessionLine, WORK_TASKS_DEFAULT 5, noGate (work.gate === null) · src/research-link.ts WORK_TASKS_MIN/MAX, WORK_LINK_FEATURE, RUN_TASKS_FEATURE · src/ui/research-ui.ts queueHeadAction (jen rozbalená Fronta) · src/ui/research-overview-ui.ts showOverviewNowFinish · strings.ts live.queueWork*, queueWorkingLink · spec 052 K6.1, K6.2, K6.4, K6.6 · ZADANI_DEV_fronta-hledani §5; D6 (řádek sezení i bez brány) · 3.29.0: app:a0a66d45 Teď nabízí Pracovat na frontě… (bez práce agenta a běhu; okno přehledu; fokus zpět) · 3c8f4128 src/ui/queue-work-dialog.ts Další (n) (pořadí: ruční další, místo ve frontě; bez odložených a mimo linie, které se neberou; queue.page; zbytek, Přehled výzkumu ›; sbalené při otevření) · strings.ts live.queueWorkMore, queueWorkLess, queueWorkByQueue, queueWorkByQueueHint, queueWorkRest, queueWorkRestUnknown, queueWorkOverview, queueTagNext · 3.30.0: app:574e7ef9 src/ui/queue-start.ts (QUEUE_START_MS 30 s, důkaz handoff nebo sezení/běh, silent → queueNotStarted, proven bez sezení zmizí potichu) · src/ui/research-overview-ui.ts (live-now-starting, terminalSilent) · strings.ts busy.queueStarting, queueStartingSub, queueNotStarted, terminalSilent -->
+<!-- zdroj: app:48f56205, 212fdb4d src/ui/queue-work-dialog.ts (run-with-view jen s run.choose a work.choices; starší výzkum: lineRunAgent/lineRunAgentKept), src/ui/run-with-view.ts (runChange, runReset, runOnce, runOnceTag, runAgentDown, runDefaultDown, runNoAgent; oldCodex + CODEX_UPDATE), src/run-choices.ts RUN_CHOOSE_FEATURE, sortEfforts (none < minimal < low < medium < high < xhigh < max, '' podle nastavení agenta) · strings.ts live.lineRunAgent, lineRunAgentDefault, runChange, runReset, runOnce, runOnceTag, runAgentDown, runDefaultDown, runNoAgent, read.thorough, read.bySettings, read.oldCodex, queueWorkOpenTerm · research:198013dc src/core/live.ts /status work.choices, odkaz work agent=, model=, effort= · dirigent:spec/181 -->
 
 <a id="S4.2.4"></a>
 ### S4.2.4 Warteschlange nach Aufgabenart
@@ -1012,6 +1061,89 @@ in der Warteschlange hat, mit der Anzahl („Prüfung 12“). Die Art bestimmt d
   **Prüfung** → **In der Warteschlange zeigen**. Terminal: `strom task list --kind verify`
   ([R2.2](R2-lines-and-queue.md#R2.2)).
 - **Gilt seit:** App 3.31.0, Forschung 1.36.0
+- **Ab App 3.38.0 (Forschung 1.43.0):** die Reihe der Chips **Aufgabenart** gibt es nicht. Unter den Chips der
+  Richtungen steht die Zeile **Filter ▾** (mit gewählten Werten „Filter · 2“), die den **Filter der Warteschlange**
+  öffnet:
+  - die Gruppe **Aufgabenart** (die Arten oben, mit Anzahlen) und die Gruppe **Status**: **Als Nächstes** (als
+    nächste markierte Aufgaben, [S4.2.2](#S4.2.2)) und **Zurückgestellt**. Innerhalb einer Gruppe gilt „oder“,
+    zwischen den Gruppen und mit der Richtung „und“;
+  - mit Forschung 1.43.0 lassen sich mehrere Arten und mehrere Richtungen auf einmal wählen (die Chips der Richtungen
+    sind dann Schalter). Mit einer älteren Forschung nur eine Art und eine Richtung; die Gruppe der Arten hat in der
+    Überschrift „jeweils einer“;
+  - die gewählten Werte stehen neben **Filter ▾** mit × („Aus dem Filter entfernen: Kirchenbücher“) und **Filter
+    aufheben**. Die Etiketten in der Zeile einer Aufgabe (Art, **als Nächstes**, Richtung) sind Schaltflächen: ein
+    Tippen („Filtern: Kirchenbücher“) fügt den Wert dem Filter hinzu;
+  - wenn nichts zum Filter passt: „Keine Aufgabe passt zum Filter.“ mit **Filter aufheben**. Der Filter verbindet
+    sich mit der Suche ([S4.2.1](#S4.2.1)) und mit der Auswahl ([S4.2.5](#S4.2.5));
+  - der Filter übersteht das Erneuern der Warteschlange und gilt auch im eigenen Fenster der Übersicht (das hat einen
+    eigenen); er endet mit dem Schließen der Übersicht oder dem Ende des Verfolgens und wird nirgends gespeichert;
+  - auf dem Telefon ist der **Filter der Warteschlange** ein Blatt am unteren Rand, auch mit den Richtungen, mit
+    **Fertig** und **12 Aufgaben zeigen**;
+  - **In der Warteschlange zeigen** aus **Prüfung** und aus der Geschichte öffnet die Warteschlange mit dem Filter
+    auf diese Art.
+
+<!-- zdroj: app:56f75413 src/ui/queue-filter-ui.ts (Filtr ▾, popover/list, druhy + Stav own=next / parked, queue.kinds: více druhů a linií z counts, bez něj jeden; tagFilter u štítků řádku; queueFilterEmpty; bridge.base, okno Přehledu vlastní; konec zavřením Přehledu nebo sledování), src/research-queue-pages.ts (kind=a,b research=a,b own=next) · strings.ts live.queueFilter, queueFilterCount, queueFilterClear, queueFilterEmpty, queueFilterOne, queueFilterDialog, queueFilterLines, queueFilterState, queueStateNext, queueStateParked, queueFilterShow, queueFilterDone, queueFilterRemove, tagFilter · research:c46f167c src/core/live.ts GET /queue kind= a research= čárkou, counts, own=next; BRIDGE_FEATURES queue.kinds, queue.ownNext · dirigent:spec/180 K3 -->
+
+<a id="S4.2.5"></a>
+### S4.2.5 Mehrere Aufgaben auf einmal und ein Rückgängig
+
+In der **Warteschlange** in der **Forschungsübersicht** lassen sich mehrere Aufgaben auswählen und ihre Reihenfolge
+oder ihr Zustand auf einmal ändern, ohne Terminal. Die ganze Änderung nimmt ein **Rückgängig** zurück.
+
+- **Auswahl:**
+  - **Auswählen** in der Zeile des Filters ([S4.2.4](#S4.2.4)) setzt vor jede Aufgabe ein Kästchen und wird zu
+    **Fertig**, das die Auswahl beendet. Eine Aufgabe, an der der Agent arbeitet oder die eine andere Sitzung hält,
+    lässt sich nicht auswählen;
+  - Umschalt wählt einen Bereich in der Reihenfolge, in der die Aufgaben auf dem Bildschirm stehen; die Leertaste
+    kreuzt an, ↑ und ↓ gehen zur nächsten Zeile;
+  - **Alle auswählen (n)**, mit Filter **Alles auswählen, was der Filter zeigt (n)**, wählt die angezeigten Aufgaben.
+    **Alle 640 auswählen** lädt weitere Seiten der Warteschlange, höchstens 300 Aufgaben: „Die ersten 300 von 640 sind
+    ausgewählt.“ oder „Die geladenen Aufgaben sind ausgewählt (120 von 640).“;
+  - ausgewählte Aufgaben bleiben auch nach einer Änderung des Filters ausgewählt: die Leiste sagt „davon 2 außerhalb
+    des Filters“ mit **Außerhalb des Filters abwählen**.
+- **Leiste unter der Liste:** die Anzahl der ausgewählten, **Auswahl aufheben** und die Aktionen in fester
+  Reihenfolge, jede mit der Anzahl der Aufgaben, die sie betrifft: **Als Nächstes erledigen**, **Ans Ende**,
+  **Standard wiederherstellen**, **Zurück in die Warteschlange** (nur mit einer zurückgestellten Aufgabe in der
+  Auswahl), **Zurückstellen**, **Aufgeben…**. Eine Aktion, die keine ausgewählte Aufgabe betrifft, ist nicht
+  verfügbar, und unter der Leiste steht warum: „Von 5 ausgewählten: 2 ist schon als Nächstes dran, 1 zurückgestellt
+  (nur Zurück in die Warteschlange und Aufgeben), an 1 arbeitet gerade ein Agent.“ **Aufgeben…** fragt „5 Aufgaben
+  aufgeben?“ („Die Aufgaben verlassen die Warteschlange. „Rückgängig“ holt sie zurück.“). Eine Forschung, die
+  Zurückstellen und Aufgeben über die Brücke nicht kann: „Zurückstellen und Aufgeben kann diese Forschung nicht über
+  die Brücke; einzeln über ⋯.“
+- **Schreiben:**
+  - mit Forschung 1.43.0 eine Änderung der Forschung für alle Aufgaben, in der Reihenfolge der Liste
+    ([R2.3.1](R2-lines-and-queue.md#R2.3.1)); **Als Nächstes erledigen** stellt die ausgewählten vor die früher als
+    nächste markierten, in der Reihenfolge, in der sie standen. Mit einer älteren Forschung schreibt die App Aufgabe
+    für Aufgabe (als nächste von der letzten zur ersten, damit die Reihenfolge bleibt) und wartet, wenn die
+    Forschung beschäftigt ist; die Leiste sagt „Wird gespeichert: 3 von 12…“ mit **Anhalten**;
+  - eine Aufgabe, an der inzwischen ein Agent zu arbeiten begonnen hat, wird übersprungen;
+  - das Ende sagt eine Meldung: „12 Aufgaben als Nächstes“, „… am Ende“, „… wieder in Standardreihenfolge“,
+    „… zurückgestellt“, „… aufgegeben“, „… wieder in der Warteschlange“, gegebenenfalls mit „2 übersprungen: ein Agent
+    arbeitet daran“ oder „1 nicht möglich“;
+  - Aufgaben, die nicht geschrieben wurden, bleiben ausgewählt, mit dem Grund bei der Zeile: „10 erledigt, 2 nicht
+    gespeichert – der Grund steht in der Zeile. Nur diese bleiben ausgewählt.“ Wenn die Brücke nicht mehr antwortet:
+    „4 von 12 gespeichert, dann antwortete die Brücke der Forschung nicht mehr. Der Rest bleibt ausgewählt.“ mit
+    **Erneut versuchen**.
+- **Rückgängig:** ein **Rückgängig** in der Meldung gibt jeder Aufgabe ihren Platz und Zustand zurück, wie sie waren
+  (eine zurückgestellte samt Datum und Grund). Mit einer älteren Forschung nimmt die App Aufgabe für Aufgabe mit der
+  umgekehrten Aktion zurück (eine zurückgestellte Aufgabe kommt ohne Datum zurück). Fortschritt: „Wird rückgängig
+  gemacht… 3 von 12“, Ende **Rückgängig gemacht** oder „10 von 12 rückgängig · 2 nicht möglich“. Eine andere Änderung
+  einer Aufgabe über ihr **⋯** hebt das letzte **Rückgängig** auf.
+- **Telefon:** langes Drücken auf eine Aufgabe (eine halbe Sekunde, ohne den Finger zu bewegen) beginnt die Auswahl
+  mit ihr; **Auswählen** bleibt. Die Leiste ist unten, mit der Hauptaktion (**Als Nächstes erledigen**, sonst die
+  erste Aktion, die etwas ändert) und **Weitere ▾**: ein Blatt am unteren Rand mit der Anzahl der ausgewählten und den
+  übrigen Aktionen; nicht verfügbare sind grau mit Grund, **Aufgeben…** in der Farbe der Gefahr. Auf dem Telefon im
+  Querformat ist die Leiste eine Zeile.
+- **Grenzen:**
+  - die Auswahl übersteht das Erneuern der Warteschlange; eine Aufgabe, die aus der Warteschlange verschwunden ist,
+    fällt aus der Auswahl. Sie endet mit **Fertig**, dem Schließen der Übersicht oder dem Ende des Verfolgens;
+  - das eigene Fenster der Übersicht ([S4.1.6](#S4.1.6)) hat eine eigene Auswahl und schreibt über das Hauptfenster;
+  - im Beispiel ist **Auswählen** nicht verfügbar.
+- **Bedienung:** App: **Forschungsübersicht → Warteschlange → Auswählen**. Terminal: `strom task bulk next|last|default|park|
+  drop|wake T… T…`, `strom task bulk restore` ([R2.3.1](R2-lines-and-queue.md#R2.3.1)).
+- **Gilt seit:** App 3.38.0; eine Änderung und ein Rückgängig mit Forschung 1.43.0
+
+<!-- zdroj: app:20d0e97d, fd0ce865, c2f20d88 src/ui/queue-pick-ui.ts (Vybrat/Hotovo, Shift rozsah, mezerník, ↑/↓, pickAll/pickAllShown, queuePickAll do 300, queuePickOutside + pickOutsideClear, actLabel pořadí, bulkWhy*, bulkNoState, bulkDropTitle/Text, runQueueBulkWrites, bulkSaving + bulkStop, bulkDone, bulkSkipped*, bulkFailed, bulkPartial, bulkBridgeLost + dirRetry, Zpět undoQueueBulkWrites bulkReverting/Reverted/RevertedPart; dlouhý stisk 500 ms, pohyb > 8 px, Další ▾ list), src/research-queue-bulk.ts QUEUE_BULK_FEATURE (POST /queue {do, tasks[]} po 500; restore {was}) · strings.ts history.pick, pickDone, pickAll, pickAllShown, picked, pickClear, pickOutsideClear, history.taskWake, live.queuePick*, bulk* · research:c46f167c src/commands/tasks.ts task bulk, src/core/live.ts POST /queue (jeden commit), BRIDGE_FEATURES queue.bulk · 04c655e5 restore {state, until?, reason?, by?} · dirigent:spec/180 K1.1–K1.6 -->
 
 <!-- zdroj: dirigent:spec/065-spolehlivost-a-znovu-overeni K7.4 · app:53ef9cbe src/ui/queue-kind-ui.ts (queueKindChips: jen druhy s úkolem v pevném pořadí, vybraný i s 0; queueKindRow aria-pressed, ×, taskKindClear; volba pro bridge.base) · src/research-link.ts QUEUE_KIND_FEATURE queue.kind, QUEUE_TASK_KINDS · src/research-queue-pages.ts (kind= s linií, větví a q) · src/ui/research-ui.ts queueSearchInKind, queueSearchNoneKind, queueSearchAllKinds · src/ui/verify-person-ui.ts verifyRowsHtml (pendingQueue, bez značky), showOverviewQueueKind('verify') · strings.ts live.taskKinds, taskKindLabel, taskKindClear, queueSearchFound, verify.pendingQueue · research:7116bb60 src/core/taskkind.ts, GET /queue?kind=, queueCounts.kind · CHANGELOG.cs.md 3.31.0 · sčítání: app:6edc7dc7 src/research-link.ts QUEUE_TASK_KINDS (census za records), CENSUS_FEATURE · domy: app:8c0888c5 (v3.33.0) QUEUE_TASK_KINDS house, research:cc83c7f4 (1.38.0) taskkind.ts house · pokyny: app:ad159e8c…ffb56015 QUEUE_TASK_KINDS instruction za verify, strings.ts live.taskKinds.instruction, research:7520279b taskkind.ts instruction · src/research-queue-pages.ts queuePageQuery (kind=census jen s funkcí census, other + known=census) · strings.ts live.taskKinds.census · research:c7b117cd src/core/taskkind.ts (census, KINDS_065, kindMatches known) -->
 
@@ -1195,6 +1327,11 @@ Agenten verbraucht das KI-Abonnement.
   Detail der Richtung ist das ein Link in **Wartet auf Bearbeitung**, eingegrenzt auf diese Richtung ([S4.4](#S4.4));
   im Menü **⋯** steht es als Grund beim nicht verfügbaren Eintrag. Im schmalen Fenster und auf dem Telefon (die
   Übersicht als Blatt) hat das Detail diese Aktion nicht.
+- **Ab App 3.38.0 (Forschung 1.43.0):** der Block **Agent** im Dialog ist derselbe wie in **An der Warteschlange
+  arbeiten** ([S4.2.3](#S4.2.3)): Standard-Agent, Modell und Gründlichkeit der Forschung, **Ändern** nur für diesen
+  Lauf. Bei der Richtung wird nichts gespeichert; den Satz „Die Wahl bleibt für diese Richtung gespeichert.“ gibt es
+  nicht. Zeile und Detail einer Richtung mit Lauf nennen Agent und Modell („● Agent arbeitet: Codex · gpt-6 · seit
+  10:42“), das Detail auch das Etikett **einmalig**. Mit einer älteren Forschung ist der Dialog wie bisher.
 
 <!-- zdroj: app:e4360924 src/ui/research-directions-ui.ts lineRunOffer (block empty + scopedWaiting kind line → held s waiting; waitingForImages → lineRunStandsImages), lineRunControl (odkaz research-direction__run-waiting → openWaitingScope) · strings.ts live.lineRunStands, lineRunStandsImages · e2e/live-runs.spec.ts -->
 <!-- zdroj: app:4de0835a src/ui/research-directions-ui.ts (managedDirectionDetail blok běhu, openManagedDirectionMenu položka před dirWork, managedDirectionMeta lineRunWorkingMeta + lineRunInNow, lineRunWhy) · src/research-runs.ts lineRunBlock (ended, running, canStart/why z mostu, paused > empty > limit), atRunLimit · src/ui/queue-work-dialog.ts showLineRunDialog, syncLineRunDialog (lineRunKicker, lineRunAgent, lineRunAgentDefault, lineRunAgentKept, lineRunAutoHint, lineRunRest, runsAddUp, lineRunStart, lineRunConfirm) · beginRunWork (work?research=G&agent=), lineRunStarting, lineRunStartingSub, lineRunNotStarted · strings.ts live.lineRun*, runsLimitReached, runsSettingsLink, dirWorkHint · app:docs/ZADANI_DEV_beh-po-liniich.md §1, §2, Kolo 2 B · dirigent:spec/126 K2.1, K2.2, K2.4, K2.7, K2.8 · research: researches[].run/canStart/why/agent, agents[] -->
@@ -1295,7 +1432,45 @@ erledigen lässt und was nur in der Forschung, sagt [R6.5](R6-awaiting-action.md
   - die Schaltfläche auf der Personenseite gibt es nur in der App und nur, während die Forschung live verfolgt wird.
     Sie schließt die Seite und öffnet die Übersicht mit den Einträgen der Person in beiden Phasen;
   - mit einer älteren Forschung (ohne Richtung und Personen bei den Einträgen) alles wie bisher.
+- **Ab App 3.38.0:** die Marke **!** und **Antworten · N wartend** zeigen zuerst in der App, was bei der Person
+  wartet. Das Terminal der Forschung öffnet erst die Schaltfläche in der Zeile des Eintrags, nie ein Klick auf **!**:
+  - ein Eintrag, den die App selbst erledigt (ein Vorschlag für den Wortlaut einer Transkription, eine Frage zu einem
+    Ort, eine neue Version einer Erzählung, eine aus einem Buch zurückgelegte Datei …), öffnet seine Antwort wie
+    bisher;
+  - alles andere geht in die **Forschungsübersicht**, wann immer die Übersicht die Forschung zeigen kann: die
+    Forschung wird live verfolgt, die Übersicht ist auch ohne Verfolgen offen, oder die Brücke der Forschung antwortet
+    (die Übersicht öffnet sich ohne Verfolgen, [S4.1.5](#S4.1.5));
+  - ein Eintrag, auf den nur im Terminal der Forschung geantwortet wird: die **Forschungsübersicht** öffnet sich bei
+    diesem Eintrag im Abschnitt **Wartet auf Bearbeitung**. Der Eintrag ist hervorgehoben, mit seinem ganzen Text und
+    dem Block **Wartet auf** geöffnet und in den Sichtbereich gerollt; eine Wahl der Art, eine Suche oder eine
+    Eingrenzung, die ihn verbergen würde, wird aufgehoben. Das Terminal öffnet erst **Antworten** in seiner Zeile mit
+    dem Zeichen Terminal ([S4.5.1](#S4.5.1)). Bisher öffnete sich das Terminal sofort;
+  - mehrere Einträge: die **Forschungsübersicht** wird mit dem Schild „Person: Jan Horák ✕“ auf die Person
+    eingegrenzt. Die Orte und beide Phasen (**Zu erledigen** und **Wartet auf Antwort**) sind aufgeklappt, und alle
+    Einträge der Person sind hervorgehoben, auch Aufgaben zu mehreren Personen. Bei einer Person, die die Forschung
+    nicht kennt, öffnet sich das Panel wie bisher;
+  - eine Frage zu einem wachsenden Zweig entscheiden die Schaltflächen in der Übersicht auch ohne Verfolgen; die
+    Brücke der Forschung schreibt sie ([S4.3.2](#S4.3.2));
+  - wo die Übersicht die Forschung nicht zeigen kann (die Brücke antwortet nicht und die Übersicht ist nicht offen),
+    öffnet sich das Panel mit den hervorgehobenen Zeilen der Person wie bisher. Eine hervorgehobene Zeile eines
+    Eintrags für das Terminal hat **Antworten** mit dem Zeichen Terminal, wo sich ein Link in die Forschung öffnen
+    lässt;
+  - ebenso verhalten sich das Menü der Person, **Wartet auf Erledigung · N ›** auf einem Touch-Gerät, das Telefon
+    und die Marke in einem weiteren Fenster der App. Sind die **Forschungsübersicht** oder der Abschnitt **Wartet auf
+    Bearbeitung** in einem eigenen Fenster, werden die Einträge dort gezeigt und hervorgehoben ([S4.1.6](#S4.1.6),
+    [S4.1.12](#S4.1.12)).
+- **Ab App 3.38.0 (Forschung 1.43.0):**
+  - die Schaltfläche „Wartet auf Bearbeitung · 2 ›“ auf der Seite einer Person gibt es auch ohne Verfolgen, wenn die
+    Brücke der Forschung auf diesem Computer antwortet: sie öffnet die Übersicht, eingegrenzt auf die Person. Eine
+    Brücke, die nie geantwortet hat, gibt die Schaltfläche nicht;
+  - die Chips der Abschnitte lassen sich zu mehreren wählen, und darunter steht die Zeile **Filter ▾** mit Ort und
+    Phase ([S4.4.16](#S4.4.16)); der Chip **Archive und Ämter** heißt **Briefe**;
+  - eine Aufgabe, die eine Tatsache oder einen Datensatz zurücknehmen möchte, hat über dem Feld der Antwort **Ja,
+    zurücknehmen** und **Nein, behalten** ([S4.9.6](#S4.9.6)).
 
+<!-- zdroj: app:7cbdb386 src/person-page.ts waitingOpen (i bez sledování, researchBridgeUp), src/ui/person-page-ui.ts (openWaitingScope person) -->
+<!-- zdroj: 3.38.0 (1209): app:5fd52189 src/ui/research-ui.ts showPersonWaitingItems (live, jinak overviewDrawsResearch: viewing nebo researchBridgeUp; jinak showPersonWaiting) · src/ui/research-overview-ui.ts openWaitingScope (sledovaný, jinak overviewViewing; neotevřený → openResearchOverview; group: i phase: pryč), sectionPartOpen fáze při scope person · src/research-waiting.ts waitingGroupOpenByDefault(person) · src/ui/research-offline-ui.ts answerGrowingBranch, changeBranchMode, showBranchTasks přes researchSession · app:74110722 src/research-device.ts noteResearchWaiting (personIds), src/ui/overview-window-view.ts setWindowWaitingFocus (extras.waitingFocus) · strings.ts live.waitingPhaseTodo, waitingPhaseSent · e2e/card-waiting-answer.spec.ts · CHANGELOG.cs.md 3.38.0 · dirigent:prace/1209-app-drobnosti-338, 338b -->
+<!-- zdroj: 3.38.0: app:43112f04 src/ui/card-signals-ui.ts answerPersonWaiting (jedna položka bez terminal → go; jinak showPersonWaitingItems) · src/ui/waiting-task-ui.ts waitingAnswerAction → { go, terminal } (is-terminal akce řádku; answerResearchTask terminal kromě researchTaskAnswersInApp: import, houseStory s domem) · src/ui/research-ui.ts showPersonWaitingItems (živé sezení stromu, ne prohlížení; 1 položka → showOverviewWaitingItem; víc → openWaitingScope person jen s researchPersonRef, jinak showPersonWaiting), panel: Odpovědět s researchLinkMark('task') i u waitingFocusIds · src/ui/research-overview-ui.ts showOverviewWaitingItem (okno Přehledu nebo okno sekce → revealWaitingInWindows), revealOverviewWaitingItem (filtr, hledání, scope pryč; detail; scrollIntoView) · src/ui/context-menu.ts signal-waiting-list · src/ui/sat-research-main.ts · e2e/card-waiting-answer.spec.ts · CHANGELOG.cs.md 3.38.0 · dirigent:prace/1208-app-znacka-ceka -->
 <!-- zdroj: app:e4360924 src/research-waiting.ts WaitingScope (line/person), waitingInScope, scopedWaiting, waitingNames (person + personIds) · src/ui/research-overview-ui.ts štítek waitingScopeLine/waitingScopePerson, waitingScopeClear, waitingScopeNone (scope před druhy, fázemi, místy a hledáním) · src/ui/overview-window-ui.ts, overview-window-view.ts (okno se ptá hlavního) · src/ui/research-ui.ts researchCardInfo, todoWaiting (person a personIds jednou) · src/ui/person-page-ui.ts (research:waiting → closePersonPage, openWaitingScope kind person) · src/person-page.ts waitingOpen (jen groups.research, c.app) · src/research-link.ts persons · strings.ts live.waitingScope*, personPage waitingOpen · e2e/card-waiting-answer.spec.ts · research:1bc0d87c src/core/waiting.ts personsOf (subject, pořadí, bez duplicit; mergedInto, retracted vynechán; bez nich pole chybí), src/core/live.ts BRIDGE_FEATURES waiting.persons · app:6112d1eb (den odeslání) -->
 <!-- zdroj: app:7d7c0783 src/ui/research-overview-ui.ts overviewWaitingGroupHead, overviewWaitingBookHead (pás .research-overview__waiting-grouphead, akce skupiny v pásu, ul.is-grouped; bez skupin a Bez knihy bez linky), src/ui/waiting-order-ui.ts groupTitleMoreEl (strop GROUP_TITLE_LINES 3, telefon, panel a úzký sloupec 4; víc/méně stav title:<skupina>, stopPropagation), src/ui/research-ui.ts (panel: pás, víc, is-grouped), appendWaitingWebHost, strings.ts live.titleMore, titleLess, waitingWebHostAria · app:1176f465 overviewWaitingRow (text celý v řádku, detail ho neopakuje), overviewWaitingOnBox (waitsOnUser → bez bloku; appendLinkedText; waitingOnMoreEl 10 / na šířku 3 řádky; waitingToLabel Adresát), strings.ts live.waitingOnLabel, waitingToLabel · app:96b35bbd src/research-link.ts sanitizeWaiting MAX_WAITING_ON 1500, panel .live-waiting-on 2 řádky + title · CHANGELOG.cs.md 3.30.0 · dirigent:prace/1117-app-knihy-zahlavi, 1117-app-cekana-cely-text · app:docs/ZADANI_DEV_knihy-zahlavi.md §1–§3 -->
 
@@ -1370,8 +1545,9 @@ gesagt hat, [S4.1.5](#S4.1.5)), und im Fenster der Übersicht ([S4.1.6](#S4.1.6)
   und œ werden auch als ss, l, d, o, ae und oe gefunden (`grosshof` findet „Großhof“). Ein Wort mit 5 und mehr
   Zeichen findet auch Wörter, die wie es ohne das letzte Zeichen beginnen (`bialy` findet „Białe“).
 - **Grenzen:**
-  - die Chips der Arten (**Entscheidungen**, **Bilder**, **Archive und Ämter**…) zeigen die Zahl der Gefundenen;
-    eine Art ohne Treffer ist gestrichelt und lässt sich weiter wählen. Gesucht wird in der gewählten Art;
+  - die Chips der Arten (**Entscheidungen**, **Bilder**, **Briefe**…; bis App 3.38.0 **Archive und Ämter**) zeigen
+    die Zahl der Gefundenen; eine Art ohne Treffer ist gestrichelt und lässt sich weiter wählen. Gesucht wird in den
+    gewählten Arten;
   - über der Liste „12 von 40 gefunden“ (aus den Einträgen der gewählten Art). Ohne Ergebnis **Nichts gefunden.**,
     in einer gewählten Art „In der Art Bilder nichts gefunden.“ mit **In allen Arten suchen**, und **Suche
     aufheben**;
@@ -1968,6 +2144,75 @@ Ausschalten lässt er sich sofort, einschalten nach einer Bestätigung.
 
 <!-- zdroj: app:e02c706d src/ui/research-tree-settings-ui.ts runConfirm (RUN_CONFIRM_FEATURE, /status.work.confirm, ne bez agenta), renderResearchIntakeRow (fieldset runConfirmSection), switchResearchConfirm (vypnout hned; zapnout showConfirm runConfirmAskText/Title, confirmSwitchOn; Zrušit nic), setResearchRunConfirm (raise → raiseNote sortConfirmRaise + příkaz; archive → řádek pryč; bez mostu storiesBridgeDown) · src/history-bridge.ts postBridgeRunConfirm · strings.ts history.runConfirmSection, runConfirmTitle, runConfirmDesc, runConfirmAskTitle, runConfirmAskText, confirmSwitchOn, sortConfirmRaise · research:ce89202a src/core/live.ts POST /settings/run (ask: config unset run.confirm; no: jen fetch prohlížeče na tomto počítači, jinak 403 run.raise {command: strom config set run.confirm no}; 409 run.archive), noteLive ui.live.unasked.run · BRIDGE_FEATURES run.confirm · dirigent:spec/123 P2 K2.1–K2.6 -->
 
+<a id="S4.4.16"></a>
+### S4.4.16 Der Filter in Wartet auf Bearbeitung
+
+Der Abschnitt **Wartet auf Bearbeitung** in der **Forschungsübersicht** lässt sich wie die Warteschlange
+([S4.2.4](#S4.2.4)) eingrenzen: nach Abschnitt, Ort und Phase. Die App filtert selbst in den Einträgen, die sie schon
+hat.
+
+- **Abschnitte:** die Chips **Entscheidungen**, **Bilder**, **Briefe**, **Familie**, **Web**, **Sonstiges** sind
+  Schalter; mehrere lassen sich auf einmal wählen (ein Eintrag eines von ihnen, „oder“). **Alle** hebt die Wahl auf.
+  Die Wahl der Abschnitte bleibt wie bisher auf diesem Gerät gespeichert.
+- **Filter ▾:** unter den Chips steht eine Zeile mit der Reihenfolge links ([S4.4.3](#S4.4.3)) und **Filter ▾**, der
+  anbietet:
+  - **Ort**: Archiv, Amt oder anderer Ort, unter dem die Einträge in Gruppen stehen, mit Anzahlen;
+  - **Phase**: **Zu erledigen** und **Wartet auf Antwort**.
+
+  Innerhalb einer Gruppe gilt „oder“, zwischen den Gruppen und mit den Abschnitten „und“. Eine Gruppe mit nur einem
+  Wert wird nicht angeboten. Die gewählten Werte stehen in der Zeile mit × und **Filter aufheben**. Auf dem Telefon ist
+  der Filter ein Blatt am unteren Rand **Filter: Wartet auf Bearbeitung** mit **5 Einträge zeigen**.
+- **Grenzen:**
+  - wenn nichts zum Filter passt: „Nichts Ausstehendes passt zum Filter.“ mit **Filter aufheben**;
+  - **Schneller durch Herunterladen** ([S4.4.5](#S4.4.5)) gibt es nur ohne gewählten Ort und ohne gewählte Phase;
+  - die Art in der Zeile eines Eintrags ist das Wort des Chips (**Briefe** auch bei einem einzigen Brief), und ein
+    Tippen fügt ihren Abschnitt der Wahl hinzu;
+  - Ort und Phase überstehen das Erneuern der Übersicht und gelten auch im eigenen Fenster der Übersicht; sie enden mit
+    dem Schließen der Übersicht oder dem Ende des Verfolgens und werden nirgends gespeichert. Die Eingrenzung auf eine
+    Richtung oder Person ([S4.4](#S4.4)) und die Suche ([S4.4.2](#S4.4.2)) verbinden sich mit dem Filter.
+- **Bedienung:** App: **Forschungsübersicht → Wartet auf Bearbeitung**, Chips der Abschnitte und **Filter ▾**.
+- **Gilt seit:** App 3.38.0
+
+<!-- zdroj: app:5e62cf6f src/ui/waiting-filter-ui.ts (WAITING_FILTER_KEY strom-live-overview-waiting-filter, seznam oddílů; místo a fáze pro bridge.base, konec zavřením Přehledu nebo sledování, neukládají se), src/research-waiting.ts waitingSectionsOf, narrowWaiting, waitingPlaceTags (jen dvě a více hodnot), waitingPhase · strings.ts live.waitingChips (letter Dopisy), waitingKinds, waitingPlace, waitingPhase, waitingFilterDialog, waitingFilterEmpty, waitingFilterShow, queueFilter, queueFilterClear · dirigent:spec/180 K2.1–K2.3 -->
+
+<a id="S4.4.17"></a>
+### S4.4.17 Forschung für diesen Stammbaum › Agent, Modell und Gründlichkeit
+
+Im Fenster **Forschung für diesen Stammbaum…** lassen sich der Standard-Agent, das Modell und die Gründlichkeit wählen,
+mit denen die Forschung arbeitet: selbstständige Arbeit, Läufe von Richtungen, Gespräch und aus der App gestartete
+Arbeit. Geschrieben wird sofort über die Brücke, ohne Terminal ([R12.11](R12-where-the-agent-works.md#R12.11)).
+
+- **Zeilen:** unter der Zeile **Agent** die Auswahlen **Modell** und **Gründlichkeit**:
+  - **Agent** ist eine Auswahl nur bei zwei und mehr Agenten, die die Forschung auf diesem Computer kennt; sonst
+    bleibt er Text. Ein Agent, der hier nicht geht, ist nicht verfügbar, mit Grund („nicht auf diesem Computer“, „nur
+    Desktop-App, keine Kommandozeile“, „gerade nicht verfügbar“). Ein Standard-Agent, der gerade nicht geht, bleibt
+    gewählt, mit dem Satz „Der Standard Codex geht gerade nicht: … Läufe aus der App bieten einen anderen Agenten
+    an.“;
+  - **Modell** und **Gründlichkeit** bietet die Forschung für den gewählten Agenten an; die Gründlichkeiten von der
+    niedrigsten („schnell“, „normal“, „höher“, „am höchsten“), die letzte „laut Einstellungen des Agenten“. Ein Agent
+    ohne Wahl der Gründlichkeit hat die Zeile **Gründlichkeit** nicht. Ein anderer Agent bringt sein Modell und seine
+    Gründlichkeit mit;
+  - der Schalter **Nur für diesen Stammbaum** (eingeschaltet, wenn der Stammbaum einen eigenen Wert hat) mit dem Satz
+    „Gilt für alle Stammbäume auf diesem Computer und für die nächsten Läufe aus der App und dem Terminal. Laufende
+    Läufe enden unverändert.“, eingeschaltet „Gilt nur für diesen Stammbaum; andere behalten ihren Standard. Laufende
+    Läufe enden unverändert.“
+- **Grenzen:**
+  - jede Änderung wird sofort geschrieben; während des Schreibens sind die Auswahlen gesperrt, danach „Gespeichert:
+    …“. Eine Ablehnung stellt den früheren Wert wieder her, mit dem Grund darunter; eine beschäftigte Forschung bietet
+    **Erneut versuchen** an. Ohne Brücke sind die Auswahlen nicht verfügbar;
+  - schreiben darf nur die App auf dem Computer mit der Forschung. Auf einem Gerät ([S5](S5-phone.md)) sind die Zeilen
+    Text mit dem Satz „Standard-Agent, Modell und Gründlichkeit lassen sich auf … ändern.“;
+  - eine höhere Gründlichkeit verbraucht das Abonnement schneller; wählen darf sie nur der Mensch
+    ([R12.11](R12-where-the-agent-works.md#R12.11));
+  - die Wahl für einen Lauf ist im Fenster des Starts und ändert den Standard nicht ([S4.2.3](#S4.2.3));
+  - mit einer älteren Forschung zeigt das Fenster den Agenten wie bisher als Text.
+- **Bedienung:** App: **Forschung → Weitere Aktionen → Forschung für diesen Stammbaum…**, Zeilen **Agent**,
+  **Modell**, **Gründlichkeit**, **Nur für diesen Stammbaum**. Terminal: `strom agents use <agent> --model …
+  --effort … [--for-tree]` ([R12.11](R12-where-the-agent-works.md#R12.11)).
+- **Gilt seit:** App 3.38.0 (Forschung 1.43.0)
+
+<!-- zdroj: app:e49ea768, 795d1b55, 212fdb4d src/ui/research-tree-settings-ui.ts renderResearchAgentRows (agentSelect jen se 2+ agenty, model a effort výběry, bez effort řádku, scope přepínač; zařízení: text + agentOnPc), pickResearchAgentDefault, setResearchAgentDefault (POST settings/agent, zamčeno, agentSaved, odmítnutí zpět s důvodem, busy → dirRetry), src/ui/agent-default-view.ts · strings.ts install.agentRowLabel, read.colModel, read.colThorough, read.thorough, read.bySettings, research.agentForTree, agentScopeAll, agentScopeTree, agentWhyMissing, agentWhyCli, agentWhyOther, agentDefaultDown, agentSaved, agentOnPc · research:198013dc src/core/live.ts POST <token>/settings/agent {agent, model?, effort?, for: all|tree} (jen aplikace v prohlížeči na tomto počítači; zařízení 403), /status work.choices · dirigent:spec/181 -->
+
 <a id="S4.5"></a>
 ## S4.5 Aktionen, die die Forschung öffnen
 
@@ -2549,8 +2794,12 @@ der Warteschlange kommt.
 - **Bedienung:** App: **Forschungsübersicht** → **Warteschlange**, **Tagebuch**; Fenster **Materialien**. Terminal:
   `strom task list --kind instruction`, `strom task show T…`.
 - **Gilt seit:** App 3.37.0, Forschung 1.42.0
+- **Ab App 3.38.0:** in der Liste der Materialien steht das Etikett der Agentenaufgabe in der Spalte **Personen** in
+  einer eigenen Zeile über den Personen; der Zustand ist immer ganz, in einem schmalen Fenster wird nur der Anfang des
+  Etiketts gekürzt.
 
 <!-- zdroj: app:src/ui/agent-task-ui.ts (listAgentTasks days 14, showQueueTask), src/agent-task-bridge.ts:53 (GET /material tasks 14 dní), :368 listAgentTasks · src/research-link.ts QUEUE_TASK_KINDS instruction · strings.ts agentTask.kind, mats, madeApp, madeTerm, whole, less, gone, doneHead, st, showChanges, tag, tagSt, tagMore, tasksRow, dropQ, undoneAt, live.taskKinds.instruction · research:7520279b GET /tasks?days=1…90, /status queue[].instruction, GET /material tasks · dirigent:spec/173 K1.5, K1.6 -->
+<!-- zdroj: 3.38.0: app:6ba7d597 src/ui/materials-window.ts (řádek seznamu: mw-li-persons, štítek úkolu na vlastním řádku, stav celý, zkracuje se jen úvod) · strings.ts materials colPersons · e2e/agent-task-dialog.spec.ts „The task tag in a list row“ · CHANGELOG.cs.md 3.38.0 „Materiály jako seznam“ -->
 
 <a id="S4.9.3"></a>
 ### S4.9.3 Was die Aufgabe geändert hat
@@ -2616,3 +2865,31 @@ es vom Gerät ab.
 - **Gilt seit:** App 3.37.0, Forschung 1.42.0
 
 <!-- zdroj: app:src/ui/agent-task-ui.ts agentTaskReadOn (i na zařízení, ne viewMode), agentTaskGate (researchDeviceAllows agent-task), undoPhone · research:7520279b, 5ab372d2 (GET /tasks… zařízení, POST /tasks a /undo jen počítač, device.computer-only) · dirigent:spec/173 K1.7, spec 157 -->
+
+<a id="S4.9.6"></a>
+### S4.9.6 Ja / Nein: eine Tatsache oder einen Datensatz zurücknehmen
+
+Eine Aufgabe mit einer Anweisung des Menschen ergänzt nur ([R11.8.1](R11-material-from-the-user.md#R11.8.1)). Wenn ihr
+etwas in der Forschung falsch vorkommt (ein falsch gelesener Name, eine Spalte eines Formulars, die als Tatsache
+genommen wurde), fragt sie, ob sie es zurücknehmen darf ([R11.8.3](R11-material-from-the-user.md#R11.8.3)). Die Frage
+wartet in **Wartet auf Bearbeitung** wie andere Fragen der Aufgabe.
+
+- **Antwort:** über dem Feld der Antwort stehen „Die Aufgabe möchte zurücknehmen: E0012, P0047“ und zwei
+  Schaltflächen:
+  - **Ja, zurücknehmen** schickt als Antwort das Wort der Forschung für Ja („ja“ in der Sprache der Forschung), genauso
+    wie eine geschriebene Antwort;
+  - **Nein, behalten** schickt das Wort für Nein.
+
+  Das Feld bleibt: die Antwort lässt sich auch mit eigenen Worten schreiben. Eine solche Frage wird in der App
+  beantwortet, auch wenn Aufgaben dieser Art sonst im Terminal der Forschung beantwortet werden.
+- **Wo:** **Forschungsübersicht**, Dialog des kleinen Panels, Blatt auf dem Telefon und auf einem Gerät (seine
+  Übersicht; der Bildschirm **Forschung** auf dem Gerät, sobald die Forschung den Eintrag dorthin schickt).
+- **Nach der Antwort:** die Übersicht **Was die Aufgabe geändert hat** ([S4.9.3](#S4.9.3)) sagt „Zurücknehmen erlaubt:
+  E0012“ oder „Zurücknehmen nicht erlaubt: E0012“.
+- **Grenzen:** eine Aufgabe ohne eine solche Frage und eine ältere Forschung: die Antwort wie bisher, ohne
+  Schaltflächen.
+- **Bedienung:** App: **Wartet auf Bearbeitung**, Eintrag der Aufgabe → **Ja, zurücknehmen** / **Nein, behalten**.
+  Terminal: **Was wartet**, Antwort auf die Aufgabe.
+- **Gilt seit:** App 3.38.0 (Forschung 1.43.0)
+
+<!-- zdroj: app:74a931f5 src/ui/waiting-task-ui.ts (task.takeBack: takeBackAsks, takeBackYes/No posílají wait.yes/wait.no přes POST waiting/<T…> {do: answer}; pole zůstává; odpovídá se v aplikaci i u druhu z terminálu), src/ui/agent-task-changes-ui.ts takeBackAllowed/takeBackRefused · strings.ts live.waitingTask.takeBackAsks, takeBackYes, takeBackNo, agentTask.takeBackAllowed, takeBackRefused · research:5dea253d, fbbdd9e8 src/core/takeback.ts takeBackWords (první slovo assets/terms/answers.json v jazyce výzkumu), takeBackWait, src/core/live.ts /status waiting[].wait, GET /tasks/<T…> wait, takeBack {asked, allowed}, BRIDGE_FEATURES task.takeBack -->

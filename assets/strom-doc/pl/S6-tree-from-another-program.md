@@ -43,7 +43,20 @@ program nadał ludziom i rodzinom. Czego nie przejmie, policzy i pokaże w podsu
 - **Od aplikacji 3.30.0:** zdjęcie rodziny nie jest już tylko liczone: pierwszy obraz rodziny zawarty w pliku jest
   w drzewie zdjęciem pary, a zdjęcie rodziny wskazane ścieżką aplikacja proponuje podłączyć wśród związków
   ([A12.7](A12-portrait-and-couple-photo.md#A12.7)).
+- **Od aplikacji 3.38.0:**
+  - dalsze imiona i nazwiska osoby wczytują się jako inne formy imienia i nazwiska z rodzajem
+    ([A4.7.1](A4-surnames-and-families.md#A4.7.1)): `NAME` ze znacznikiem Stromu `_STROM_NAME_KIND` (`nickname`,
+    `house`, `latin`) dostaje ten rodzaj, `NAME` z `TYPE nickname` innego programu jest przezwiskiem, pozostałe formy
+    są **Inna pisownia**;
+  - `NICK` (pod dowolnym `NAME` i bezpośrednio przy osobie) czyta się jako listę przezwisk oddzielonych przecinkiem:
+    „Pepa, Pepík” to dwa przezwiska. `NICK`, który tylko wymienia przezwiska zapisane także jako `NAME`, ani `NICK`,
+    który w całości jest jedną taką formą (przezwisko z przecinkiem), się nie dzieli. Przezwisko zapisane w `NICK`
+    i jako `NAME` to jedna forma, przezwisko;
+  - daty ze znakiem zapytania („1850?”) import GEDCOM nadal nie czyta jako daty: zostaje zapisany tekst w notatce
+    „Data w zapisie: 1850?” ([A2.4.1](A2-loading-a-family-tree.md#A2.4.1)). Tylko pole daty w aplikacji czyta
+    „1850?” jako „ok. 1850”.
 
+<!-- zdroj 3.38.0: app:b199ef10, 7acdf0a5 src/ged-parser.ts (KNOWN_INDI_TAGS NICK, 1 NICK a 2 NICK → indi.nicks, TYPE nickname|nick → variantNameKinds, NAME_KIND_TAG → nameKindFromGedcom, convertToStromSteps: setNameForms, přezdívka z NICK i NAME jeden tvar), src/gedcom-names.ts NAME_KIND_TAG, nameKindFromGedcom, src/name-forms.ts nicknamesOfNick · app:edc722e4 src/dates.ts questionMarkDate (jen normalizeDateInput), src/__tests__/dates-written-forms.test.ts (parseGedcomDate('1850?') '' , gedcomDatePhrase '1850?') · CHANGELOG.cs.md 3.38.0 · dirigent:prace/1211-app-178-p3, 1211-app-178-p3-opravy, 1210-app-178-p2 -->
 <!-- zdroj: app:1c9b2392 src/ged-parser.ts (původní ID, OBJE přes odkazy, _XXX úrovně 1, výřezy MyHeritage evidenční), docs/GEDCOM-IMPORT.md (kódování) · strings.ts gedcom.keptTags, encodingLabel, encodingSample, attachMedia · dirigent:prace/1108-app-066-u8/karta.md Výsledek (f9735c6a, d2551dbc, 281e19e1; FAM se podle ID nepárují; fotka rodiny přes OBJE jen spočítaná) · prace/1108-app-066-u1u2 · research:v1.30.0 src/core/import.ts candidates, notTaken · 3.30.0: app:68c232ad ged-parser.ts první obrázek rodiny → Partnership.photo, ExternalMediaRef.partnershipId -->
 
 <a id="S6.2"></a>
@@ -277,7 +290,21 @@ programu**) albo **Do udostępnienia innym**. Według tego chroni osoby żyjące
   ([S2.2.4](S2-edits-from-the-app.md#S2.2.4)). Taki plik wczytany z powrotem do Stromu je przywraca. Nie niosą ich
   **Z powrotem do {program}**, plik z chronionymi osobami żyjącymi, eksport tylko części drzewa lub listy ani Prezent
   ([A9.9.3](A9-using-the-app.md#A9.9.3)); obce programy tych znaczników Stromu nie czytają.
+- **Od aplikacji 3.38.0:** inne formy imienia i nazwiska ([A4.7.1](A4-surnames-and-families.md#A4.7.1)) trafiają
+  do GEDCOM z rodzajem:
+  - każda forma to kolejne `1 NAME` z `2 TYPE aka`; przezwisko, nazwa od gospodarstwa i forma łacińska dodatkowo
+    z `2 _STROM_NAME_KIND nickname`, `house` albo `latin`, inna pisownia bez znacznika;
+  - wszystkie przezwiska stoją jeszcze w jednym `2 NICK` pod głównym imieniem i nazwiskiem, oddzielone przecinkiem
+    („Pepa, Pepík”);
+  - przezwisko i nazwa od gospodarstwa idą tak, jak są zapisane. W formie łacińskiej i innej pisowni nazwisko trafia
+    między ukośniki, gdy forma kończy się nazwiskiem osoby (rodowym albo po ślubie) albo gdy zaczyna się imieniem
+    osoby: „Joannes Horák” → `Joannes /Horák/`, „Jan Horak” (forma nieprzejęta przy scaleniu) → `Jan /Horak/`.
+    Forma, która ukośnik już ma albo nie spełnia żadnego z tych warunków, idzie bez zmian;
+  - badanie formy przechowuje, rodzaju nie. Gdy drzewo wraca z badania, forma bez rodzaju dostaje rodzaj, który
+    miała w aplikacji (ta sama osoba według numeru badania, ta sama forma). Rodzaj nadany formie przez badanie
+    obowiązuje; forma, którą badanie usunęło, znika.
 
+<!-- zdroj 3.38.0: app:b199ef10, 7acdf0a5 src/ged-exporter.ts (nameFormsOf: 2 NICK nicks.join(', ') pod hlavním NAME; každý tvar 1 NAME + 2 TYPE aka + 2 _STROM_NAME_KIND mimo other; houseName a nickname asWritten, jinak gedcomFormName: příjmení osoby (lastName, marriedSurname) na konci, křestní (firstName, marriedFirstName) na začátku, s lomítkem beze změny), src/gedcom-names.ts nameKindToGedcom, src/research-link.ts keepNameFormKinds (uniqueRefns, { ...was, ...p }, tidyNameFormKinds), src/ui/research-ui.ts, src/ui/conflict-decide-ui.ts keepNameFormKinds · research:00a11a91 src/core/model.ts NAME_KINDS (birth, married, religious, alias: druh přezdívka, chalupa, latina není) · CHANGELOG.cs.md 3.38.0 · dirigent:prace/1211-app-178-p3, 1211-app-178-p3-opravy (N1: výzkum NICK ani druh nedrží) -->
 <!-- zdroj: app:42743a55 src/ui/import-export.ts wholeFile (privacy full, bez privacyMark, scoped, backTo, traceOf) → appRecords, noErrMarks · src/ged-exporter.ts appRecords && !privacy && !backTo, _STROM_CROP jen s photoSource · src/ged-lists.ts · dirigent:spec/168 O1, O2 -->
 <!-- zdroj: app:7cf409bd src/ged-exporter.ts backSourceRecordCount (sourceGroups: jeden záznam za skupinu) · src/ui/export-gedcom-ui.ts backSources → exportGed.sumSources · e2e/export-gedcom-back.spec.ts · app:1c9b2392 src/ged-exporter.ts backToXrefs (původní xref, ID řádky úrovně 1, REFN + TYPE {prog} xref, _XXX téhož programu, jinak _STROM_IMPORT / _STROM_XID) · src/ui/import-export.ts:267 keepDeceasedSources: true (jen GEDCOM) · strings.ts exportGed.* · 3.33.0: app:11d35186 src/ui/export-gedcom-ui.ts:196 export-back-living (privacy.selfOnly + exportGed.livingNote), fe52bfb2 src/privacy.ts applyOutputPrivacy, src/ui/encryption-ui.ts exportPresetPrivacy -->
 

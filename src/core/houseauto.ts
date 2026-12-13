@@ -257,8 +257,11 @@ function createHouseTask(tree: Tree, records: House[], place: Place, asked?: str
   );
 }
 
-/** A house's look after its research (spec 145 T1), with its neighbouring houses: why it follows said in its task. */
-function createLookTask(tree: Tree, records: House[], place: Place, why: string, asked?: string, next?: string): Task {
+/**
+ * A house's look after its research (spec 145 T1), with its neighbouring houses: why it follows said in its task. One
+ * that only takes the house's pictures in (spec 145 T14, picture): its own words, lookDo picture.
+ */
+function createLookTask(tree: Tree, records: House[], place: Place, why: string, asked?: string, next?: string, picture = false): Task {
   const lang = tree.lang;
   const town = placeName(place);
   const [first, ...more] = records;
@@ -271,18 +274,54 @@ function createLookTask(tree: Tree, records: House[], place: Place, why: string,
       priority: 1,
       subject: records.map((h) => h.id),
       state: "open",
-      what: phrase(lang, "house.look.what", { house: label }).slice(0, 200),
+      what: phrase(lang, picture ? "house.look.picture.what" : "house.look.what", { house: label }).slice(0, 200),
       where: [phrase(lang, "house.look.where", { house: label })],
-      why: phrase(lang, "house.look.why", { why }).slice(0, 1000),
-      doneWhen: phrase(lang, "house.look.done", { id: records.map((h) => h.id).join(", ") }).slice(0, 500),
+      why: (picture ? phrase(lang, "house.look.picture.why") : phrase(lang, "house.look.why", { why })).slice(0, 1000),
+      doneWhen: phrase(lang, picture ? "house.look.picture.done" : "house.look.done", { id: records.map((h) => h.id).join(", ") }).slice(0, 500),
       origin: houseLookOrigin(first!.id),
+      ...(picture ? { lookDo: "picture" as const } : {}),
       ...(more.length ? { houses: more.map((h) => h.id) } : {}),
       ...(asked ? { asked } : {}),
       // after a history of the house the person asked for next (spec 145 T11): "next" too, in its place — right after it
       ...(next ? { queueAt: { do: "next" as const, at: next } } : {}),
     },
-    (id) => `+${id} task "look of the house ${first!.id}${more.length ? ` with ${more.map((h) => h.id).join(", ")}` : ""}" (houses)`,
+    (id) => `+${id} task "${picture ? "pictures" : "look"} of the house ${first!.id}${more.length ? ` with ${more.map((h) => h.id).join(", ")}` : ""}" (houses)`,
   );
+}
+
+/** The pictures of a house's look not taken in yet (spec 145 T14): an address, not an overview, no file. */
+export function picturesToTake(h: House | undefined): { url: string; credit?: string; license?: string }[] {
+  return (h?.look?.images ?? []).filter((i): i is typeof i & { url: string } => !!i.url && i.house !== false && !i.file).map((i) => ({ url: i.url, ...(i.credit ? { credit: i.credit } : {}), ...(i.license ? { license: i.license } : {}) }));
+}
+
+/**
+ * The person asks for the pictures of a house to be taken in (strom house picture, the bridge's POST /houses/picture,
+ * spec 145 T14): a task of its look that only takes them in, on top of the queue; one such alive is returned (made
+ * false). Refused: a house without a picture's address to take (house.picture.none), one with its picture taken already
+ * (house.picture.has). Inside the lock.
+ */
+export function askHousePicture(tree: Tree, ref: string): { task: string; house: string; made: boolean } {
+  if (actsAsArchive(tree)) throw new UsageError("an archive writes nothing", { code: "house.archive" });
+  return tree.withTreeLock(() => {
+    const row = findHouse(tree, ref, houseRows(tree, { on: true }));
+    const h = row.id ? tree.get<House>(row.id) : undefined;
+    const place = h ? tree.get<Place>(h.place) : undefined;
+    if (h && !h.town && h.look?.images?.some((i) => i.house === true && !!i.file))
+      throw new UsageError(`the picture of the house ${h.id} is taken in already`, { code: "house.picture.has", hint: `strom house show ${h.id}` });
+    if (!h || h.town || !place || !picturesToTake(h).length)
+      throw new UsageError(`the house ${row.id ?? row.key} has no address of a picture of it to take in`, { code: "house.picture.none", hint: `its look first: strom house request ${row.id ?? `"${row.key}"`}` });
+    const at = new Date().toISOString();
+    const live = tree.list<Task>("task").find((t) => !t.retracted && t.lookDo === "picture" && houseWork(t) === "look" && housesOfTask(t).includes(h.id) && LIVE.has(t.state));
+    const task = live ?? createLookTask(tree, [h], place, "", at, undefined, true);
+    const moved = update<Task>(
+      tree,
+      task.id,
+      "task",
+      (x) => ({ ...x, ...(x.state === "parked" ? { state: "open" as const } : {}), queueAt: { do: "next" as const, at }, asked: at }),
+      { op: "task.order", summary: `${task.id} asked by the person: next` },
+    );
+    return { task: moved.id, house: h.id, made: !live };
+  });
 }
 
 /** The searches and pages a session needs at least for its list of sources to count as gone through (spec 145 T5). */
@@ -567,6 +606,10 @@ export function houseBrief(tree: Tree, t: Task): string | undefined {
     // its look so far, and why a task of its look follows the research (spec 145 T1)
     if (work === "look") {
       if (h?.look) out.push(`  its look so far: ${h.look.text} [${h.look.certainty}]${h.look.images?.length ? ` (${h.look.images.length} picture(s))` : ""}`);
+      // the pictures of it at an address, not taken in yet (spec 145 T14): strom house add look-picture
+      const take = picturesToTake(h);
+      if (take.length) out.push(`  pictures of it to take in (strom house add look-picture ${h!.id} --url <address> --file <its file> | --overview): ${take.map((i) => `<${i.url}>${i.credit ? ` ${i.credit}` : ""}${i.license ? ` [${i.license}]` : ""}`).join("; ")}`);
+      if (t.lookDo === "picture") out.push(`  this task only takes the pictures of the house in (the person asked): nothing else of its look`);
       if (h?.lookCheck) out.push(`  why its look is researched further (${h.lookCheck.next}): ${h.lookCheck.text}`);
     }
     for (const i of row.materials.map((m) => tree.get<Input>(m)).filter((x): x is Input => !!x))

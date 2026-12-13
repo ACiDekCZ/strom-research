@@ -300,7 +300,9 @@ wiadomością.
   **Opowieści**, **Programy pobierające**, **Aplikacja Strom**, **Odczyt skanów**, **Do rozstrzygnięcia –
   sprzeczności**, **Miejsca do identyfikacji**, **Gałęzie poza liniami**.
 - **Obsługa:** aplikacja: **Do załatwienia** / **Czeka na odpowiedź**, filtr **Pokaż według rodzaju** (**Decyzje**,
-  **Obrazy**, **Archiwa i urzędy**, **Rodzina**, **Internet**, **Inne**) · terminal: w **Co czeka** litera sekcji,
+  **Obrazy**, **Listy** (do aplikacji 3.38.0 **Archiwa i urzędy**), **Rodzina**, **Internet**, **Inne**; od
+  aplikacji 3.38.0 po kilka naraz i z miejscem i etapem, [S4.4.16](S4-research-from-the-app.md#S4.4.16)) · terminal:
+  w **Co czeka** litera sekcji,
   `?` przełącza na **Czeka na odpowiedź**.
 - **Obowiązuje od:** badanie 1.14.0
 - **Od badania 1.35.0:** badanie przy pozycji wysyła także jej księgę. Aplikacja 3.30.0 umie pogrupować pozycje według

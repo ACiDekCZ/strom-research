@@ -152,6 +152,12 @@ Hausnummer).
   (nach Orte); **Häuser ›** in **Forschung für diesen Stammbaum**; **Häuser im Ort ›** im Fenster **Orte** und in der
   Sprechblase eines Hauses auf der Karte (öffnet das Fenster mit dem Ortschip); **‹ Häuser** von der Hausseite.
 - **Gilt seit:** App 3.33.0; Marken für Erzählung und Aussehen 3.35.0
+- **Ab App 3.38.0 (Forschung 1.43.0):** bei der Hausnummer steht ein kleines gedämpftes Häuschen, wenn das Haus selbst
+  ein Bild seines Aussehens hat ([S10.7](#S10.7)); Beschriftung „Bild vom Aussehen des Hauses“. Die Suche findet ein
+  Haus auch nach dem Code des Hauses in der Forschung (`a0043` und `A0043`). Mit einer älteren Forschung ohne Marke und
+  ohne Suche nach dem Code.
+
+<!-- zdroj: app:b9a5ad6c src/ui/houses-ui.ts (summary.lookImage, house.lookImage; plný i jednoduchý řádek), strings.ts houses.lookImage · app:b8cfeb67 src/houses-view.ts (hledání podle id záznamu domu z GET /houses) -->
 
 <!-- zdroj: 3.35.0: app:56f6db78 src/ui/house-state-ui.ts houseStoryLookHtml (jedna značka na druh, task před status, waiting/held → queued, úkol podoby se stavem řádku queued bez druhé značky), src/house-bridge.ts rowWork (neznámá hodnota nic), src/research-link.ts house.storyState · strings.ts houses.st.story, storyDraft, storyQueued, storyRunning, look, lookUnknown, lookQueued, lookRunning · e2e/houses-research.spec.ts · CHANGELOG.cs.md 3.35.0 · dirigent:spec/145 T12 -->
 <!-- zdroj: app:src/ui/houses-ui.ts (lišta, obce, řádek, HOUSES_BATCH 40, openHouseRowMenu, akce výzkumu i pod prahem 96c78f0a) · src/houses-view.ts (hledání) · src/ui/tree-actions.ts housesRows (isActive && hasNumberedHouse, 0c97014e) · strings.ts houses.menu, intro, terms, searchPh, townOnly, onlyHistory, researchedOnly (169c35b0), sortLabel, sortNumber, sortOldest, sortPeople, sortResearched, count, townMeta, more, moreWhy, emptyHistory, emptyResearched, townHouses, pageItem · nález N3: okno i u adresy s ulicí a číslem -->
@@ -635,6 +641,11 @@ vorliegende Quelle**, die das Gebäude beschreibt, oder **automatisch nicht mehr
 - **Gilt seit:** Forschung 1.38.0, App 3.33.0
 - **Prüft der Code:** Aufgabe zum Aussehen nur, wo es etwas zu finden gibt, Lizenzen der Bilder, ein einziges
   „automatisch nicht mehr“.
+- **Ab App 3.38.0:** in den **Flurnamen** bleiben die Namen bei diesem Haus oben in Zeilen mit Art und Nummer; die
+  übrigen Flurnamen des Ortes stehen unter „Flurnamen des Ortes (12)“ in einer umbrochenen Zeile in kleinerer
+  gedämpfter Schrift, getrennt durch „ · “ und ohne Art. Ebenso in der App, in der gespeicherten Seite und im Druck.
+
+<!-- zdroj: app:63a3b803 src/house-page.ts (pomístní jména domu nahoře, ostatní jedním řádkem), strings.ts houses.page.lookTownFieldNames -->
 
 <!-- zdroj: research:src/core/houseauto.ts houseTaskDone 334, createLookTask (asked bez top; 1.40.0 b6ca9b0b: queueAt next v místě historie, když historie byla vyžádaná jako další), houseTaskForMaterial 484 (house.look.material) · src/commands/house.ts look, look-check (--next material|picture|source|none, house.look.unknown), picture, field-name · cs.json ui.house.look, lookCheck, lookNext.*, pictures, fieldNames, house.look.what/why/done · assets/method/house.md house-look · app:src/house-page.ts sec.look, lookUnknown · strings.ts houses.st.queuedLook · commity research 8561e5b1, 202c0927, 9242429a, app 21584d89 · dirigent:spec/145 T1 · nález: úkol podoby vyžádaný, ale ne na vršek -->
 

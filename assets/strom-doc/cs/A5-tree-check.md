@@ -586,7 +586,11 @@ Porovnává se bez velikosti písmen a diakritiky. Nález je ve **Stopy** ve sku
 - **Platí od:** aplikace 1.9.9; roky z křtu a úmrtí 3.17.0
 - Sloučení dvou osob jednoho stromu je jiná věc než sloučení dvou stromů nebo import rodokmenu do stromu
   ([A8](A8-merging-trees.md)): to vede průvodce a jde odvolat ([A8.12](A8-merging-trees.md#A8.12)).
+- **Od aplikace 3.38.0:** v okně **Sloučit osoby** se dřívější **Náhled** jmenuje **Porovnat okolí**: ukáže vedle
+  sebe okolí obou osob ve stromu. Rozdílná data v okně stojí jako datum („10. 8. 1851“, „kolem 1850“), ne
+  v uloženém tvaru. Co okno předvybere a co sloučení přenese: [A5.6.3](#A5.6.3).
 
+<!-- zdroj 3.38.0: app:f012451c index.html person-merge-compare-btn, src/ui/merge-ui.ts previewPersonMerge (TreeCompare.showComparison), shownConflictValue (formatFlexDate) · strings.ts personMerge.compareSurroundings · dirigent:prace/1210-app-ux-opravy O5 -->
 <!-- zdroj: app:src/validation.ts:1084 birthYears, :1127 checkPossibleDuplicates STAND_IN_YEARS_SLACK · strings.ts treeManager.valGroupPossibleDuplicate, twoPeople · odkaz na A8: spec 134 (dokumentace „A5.6 odkaz“) -->
 
 <a id="A5.6.1"></a>
@@ -627,8 +631,58 @@ Při zadávání nové osoby ukáže aplikace nejvýš 3 podobné osoby („Podo
 - **Ovládání:** **Přejít na osobu**, **Použít existující** · vypnutí **Nastavení → Upozornění → Našeptávání
   duplicit**.
 - **Platí od:** aplikace 1.4.0
+- **Od aplikace 3.38.0:** u **Přidat dítě** řekne upozornění i to, že podobná osoba už je dítětem osoby: „{jméno
+  (*rok)} už je dítětem této dvojice.“, nebo „… už je dítětem osoby {rodič}.“ ([A9.11](A9-using-the-app.md#A9.11)).
+- **Od aplikace 3.38.0:**
+  - každá podobná osoba má i **Je to tatáž osoba – nepřidávat**: v dialogu **Přidat …** za **Použít existující**,
+    v editoru nové osoby před **Přejít na osobu**. Zavře formulář bez uložení a bez dotazu na neuložené změny;
+    strom ukáže existující osobu na středu a zvýrazní ji;
+  - nová osoba uložená, i když upozornění ukazovalo podobnou osobu, dostane v oznámení s **Vrátit** i **Sloučit
+    s Jan Horák…** (první osoba upozornění). Otevře **Sloučit osoby** s oběma osobami; kterou ponechat, předvybere
+    okno ([A5.6.3](#A5.6.3)). Platí pro editor nové osoby a dialog **Přidat …**; po **Přidat a další dítě**
+    a **Přidat a dalšího sourozence** (dialog zůstává otevřený) se nenabízí.
 
+<!-- zdroj 3.38.0: app:445ac752 src/ui/duplicate-suggest.ts renderDuplicateSuggest (buttons: person notAdd + main, relation main + notAdd; shownCandidate = results[0]), notAddSuggestedPerson (forceCloseModal / closeRelationModal, setFocus, centerOnPerson, highlightPerson), offerDuplicateMerge (addUndoToastAction), src/ui/misc.ts addUndoToastAction, src/ui/person-modal.ts (createdFirstId), src/ui/relation-modal.ts (keepOpen return před offerDuplicateMerge; jen batchOpen = nová osoba) · strings.ts duplicates.notAdd, duplicates.mergeWith · CHANGELOG.cs.md 3.38.0 · dirigent:prace/1210-app-178-p1 -->
+<!-- zdroj 3.38.0: app:471774be src/ui/duplicate-suggest.ts alreadyChildNotes (druhý rodič z rel-other-parent-select) · strings.ts duplicates.alreadyChildOfCouple, alreadyChildOf · dirigent:prace/1210-app-ux-opravy Z12 -->
 <!-- zdroj: app:src/ui/duplicate-suggest.ts:22 MAX_SUGGESTIONS, :75 runDuplicateCheck · findSimilarPersons SIMILAR_PERSON_THRESHOLD · strings.ts duplicateSuggest.settingLabel, useExisting -->
+
+<a id="A5.6.3"></a>
+### A5.6.3 Sloučit osoby
+
+Okno **Sloučit osoby** spojí dvě osoby jednoho stromu do jedné. Předvybere, kterou osobu ponechat a který údaj ve
+sporu platí; člověk to může změnit. Údaj, který má jen jedna osoba, se neztratí.
+
+- **Kterou ponechat:** v **Ponechat** stojí osoba s víc údaji a vazbami (vyplněné údaje, příběh, tvary jména,
+  e-maily, rodiče, partneři, děti, události, citované prameny, fotky a dokumenty); při shodě osoba, ze které se okno
+  otevřelo. Když okno ponechá tu druhou, stojí pod **Ponechat** „víc údajů a vazeb · otevřeno z Jan Horak“. **Prohodit**
+  (⇄) ponechá druhou osobu a předvolby sporů spočítá znovu. Jiná osoba vybraná v **Sloučit s** předvolby nastaví
+  znovu: ponechá se osoba s víc údaji, při shodě ta v **Ponechat**.
+- **Bez druhé osoby:** okno otevřené jen pro jednu osobu předvyplní v **Sloučit s** nejpodobnější osobu stromu
+  s poznámkou „nejpodobnější osoba – jde vybrat jinou“. Nenabídne zástupnou osobu, rodiče ani děti osoby; bez
+  dost podobné osoby zůstane pole prázdné.
+- **Co se stane:** věta okna, např. „Jan Horak se sloučí do Jan Horák. Vazby, prameny a fotky se přenesou.“
+- **Spory:** jen křestní jméno, příjmení, datum a místo narození a datum a místo úmrtí, když je mají obě osoby
+  a liší se. U každého **Ponechat** nebo **Použít z druhé**; předvybraná volba nese důvod. Rozhoduje první, co
+  platí:
+  1. jméno, údaje narození a úmrtí: údaj jedné osoby je potvrzený (ručně, výzkumem, nebo stav prokázáno či
+     pravděpodobné) nebo má citovaný pramen a údaj druhé nic z toho: ten údaj, „potvrzeno“ nebo „má pramen“;
+  2. data: přesnější datum (den, pak měsíc, pak rok, pak odhad nebo rozmezí): „přesnější“;
+  3. jméno a příjmení: osoby s víc údaji: „víc údajů“;
+  4. jinak **Ponechat** bez důvodu.
+- **Tvar, který se nepřevezme:** pod sporem o jméno stojí např. „Jan Horak se uloží jako další tvar jména.“ Tvar
+  jde do jiných tvarů jména celý (nepřevzaté příjmení s výsledným křestním jménem a naopak) jako **Jiný zápis**
+  ([A4.7.1](A4-surnames-and-families.md#A4.7.1)); neuloží se, když ho osoba už má nebo se rovná výslednému jménu.
+- **Mezery se doplní:** prázdný údaj ponechané osoby převezme hodnotu druhé: křestní jméno (i místo „?“), příjmení,
+  pohlaví místo neznámého, datum, místo, adresa a věk narození a úmrtí, příčina úmrtí, tituly, otázka, zemřel(a),
+  číslo výzkumu (REFN) s typem, příběh (nespojuje se), portrét s výřezem a datem, stav údaje s převzatou hodnotou
+  i ruční potvrzení takového údaje, tvar data ze souboru GEDCOM. Spojí se e-maily, jiné tvary jména s druhem, další
+  rodiče a značky jiného programu, každé jednou. Na tom, kterou osobu okno ponechá, to nezáleží.
+- **Ovládání:** aplikace: menu osoby › **Další** › **Sloučit s…**; editor osoby **Sloučit s…**; u verdiktu výzkumu
+  **Sloučit…** ([A5.6.1](#A5.6.1)); po uložení nové osoby **Sloučit s Jan Horák…** ([A5.6.2](#A5.6.2)). V okně
+  **Ponechat**, **Sloučit s**, ⇄ **Prohodit**, **Porovnat okolí** ([A5.6](#A5.6)), **Sloučit osoby**.
+- **Platí od:** aplikace 3.38.0
+
+<!-- zdroj 3.38.0: app:445ac752 src/person-merge-defaults.ts personRichness, defaultKeep, backing (factConfirmation, researchConfirmation, STRONG_STATUS proven/probable → confirmed; factIsCited → source), datePrecision, defaultConflictChoice, namesNotTaken, src/ui/merge-ui.ts showPersonMergeDialog (bestDuplicateOf), setPersonMergePair, swapPersonMerge, updatePersonMergeHints, updatePersonMergeVariantNotes, updatePersonMergePreview (personMerge.into, why jen u předvybrané volby), detectFieldConflicts, src/merge/matching.ts bestDuplicateOf (SIMILAR_PERSON_THRESHOLD, bez zástupných, rodičů a dětí) · app:35b79ab8 src/person-merge-fill.ts fillMergeGaps (TEXT_GAPS, STATUS_OF, gedcomDates, isDeceased, refn, emails, addNameForms, story, photo, alsoChildOf, gedcomExtra, potvrzení) · src/ui/context-menu.ts, person-modal.ts btn-merge, duplicate-verdicts-ui.ts, duplicate-suggest.ts offerDuplicateMerge · strings.ts personMerge.* · CHANGELOG.cs.md 3.38.0 · dirigent:prace/1210-app-178-p1, 1210-app-178-p2, 1211-app-178-p3 -->
 
 <a id="A5.7"></a>
 ## A5.7 Není chyba

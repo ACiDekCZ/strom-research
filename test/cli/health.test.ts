@@ -264,7 +264,8 @@ test("health: the bridge â€” features, /status.health, GET /health, /health/<Câ€
     info = (await w.ok(["live", "start", "--json"])).json;
     const st = (await ask(`${info.url}/status`)).body;
     assert.ok(st.features.includes("health"));
-    for (const f of ["health.ai", "audit.decide"]) assert.ok(!st.features.includes(f), f);
+    for (const f of ["health.ai", "health.now", "audit.decide"]) assert.ok(!st.features.includes(f), f);
+    assert.deepEqual([st.health.now, st.health.working], [undefined, undefined], "nothing of the runs in an archive");
     assert.equal(st.health.last.id, "C0003");
     assert.deepEqual((await ask(`${info.url}/health`)).body.reports.map((r: any) => r.id), ["C0003"]);
     assert.equal((await ask(`${info.url}/health/C0002`)).status, 404);

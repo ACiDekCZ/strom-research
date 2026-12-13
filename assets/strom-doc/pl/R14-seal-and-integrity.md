@@ -34,6 +34,17 @@ To, co znajdzie `strom verify`, decyduje, którą drogą iść dalej. Każdą ur
 - **Obsługa:** terminal: `strom verify`, `strom check`, `strom repair`, `strom repair undo`, `strom seal adopt`,
   `strom seal accept`.
 - **Obowiązuje od:** badanie 1.30.1; 1.31.0: historia starsza niż badanie, pytanie `strom repair`, `strom repair undo`
+- **Od badania 1.43.0:**
+  - blokadę historii (git), która została po gicie przerwanym w połowie zapisu, usuwa sam kolejny zapis, gdy przez 10
+    minut nikt jej nie trzyma i nikt w badaniu nie pracuje. Zapis odbywa się wtedy ponownie, a zapieczętowana praca,
+    której przerwany zapis nie zdążył zapisać do historii, zapisuje się razem z nim. `strom repair` najpierw zwalnia
+    tylko tę blokadę i zapisuje tę pracę; niczego nie przywraca do stanu zapieczętowanego. Młodą blokadę lub gita,
+    który jeszcze pracuje, strom zgłasza z radą, by zaczekać zamiast `strom repair`;
+  - git w badaniu nie uruchamia żadnego hooka, obserwatora plików (fsmonitor) ani programu do podpisu z `.git`
+    badania. Badanie, którego ustawienia gita uruchomiłyby program lub czytały inny plik, strom odrzuca, zanim git
+    ruszy, ze ścieżką do pliku i poleceniem, które ustawienie usuwa (`.git` badania może zapisać sandbox agenta).
+
+<!-- zdroj: research:efd3e123 src/core/git.ts (zámek indexu: 10 min, nikdo nepracuje; zápis znovu, zapečetěná práce commitnuta), src/commands/checks.ts repair (nejdřív jen zámek) · research:02097734 src/core/git.ts unsafeGitSettings, refuseUnsafeGit (git.unsafe-settings, hint git config --file … --unset-all), bez hooků, fsmonitor a podpisu -->
 
 <!-- zdroj: research:39c56a89 src/core/accept.ts ACCEPT_HINT, acceptWay (jen bez .git nebo s git.damaged; čitelná historie → nic, strom repair vrátí logy), GIT_DAMAGED, guardOrDamaged · src/commands/checks.ts check a verify (acceptWay nad verifyFull) · src/core/integrity.ts assertIntact, gitDamagedError (tree.git-damaged) · pl.json ui.check.accept.hint, ui.error.tree.git-damaged(.hint) · strom help repair, strom help seal adopt · CHANGELOG.pl.md 1.30.1 -->
 

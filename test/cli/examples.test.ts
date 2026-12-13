@@ -61,6 +61,8 @@ async function seeded(): Promise<World> {
   await w.ok(["house", "add", "L0001", "12"]); // A0001: house show|add …
   // e1 of A0001, the research's own, taken over on S0002 unread (house add event --replaces e1)
   await w.ok(["house", "add", "event", "A0001", "--kind", "fire", "--date", "1905-11", "--text", "převzato ze staršího výzkumu", "--certainty", "guess", "--source", "S0002"], { env: { CLAUDECODE: "1" } });
+  // its look, written (house add look-picture: a picture of the house goes with its look)
+  await w.ok(["house", "add", "look", "A0001", "--text", "přízemní stavení štítem do návsi", "--certainty", "guess"], { env: { CLAUDECODE: "1" } });
   await w.ok(["event", "add", "P0003", "RESI", "--date", "1897", "--place", "Lhota", "--house", "16"]); // the house "lhota|16" of the facts
   await w.ok(["event", "add", "P0002", "RESI", "--date", "1899", "--place", "Týnec nad Labem", "--house", "16"]); // the house "L0001 16" of the facts (house add L0001 16: its record)
   // family trees coming back from the Strom app (strom sync): its GEDCOM, its JSON, one taken in already (I0002, to undo)
@@ -263,7 +265,7 @@ test("every example in the help runs", opts, async () => {
       // --with-data): in their terminal — this test's own settings (R8)
       const withData = def.path.join(" ") === "error" && argv.includes("--with-data");
       const person = (def.path.join(" ") === "task wake" && argv.some((a) => a === "--answer" || a === "--check")) || def.path.join(" ") === "phone qr" || withData ||
-        ["fixes run", "fixes decline", "fixes reopen", "source reading", "event main", "event revert", "person revert", "sync note", "material sort"].includes(def.path.join(" "));
+        ["fixes run", "fixes decline", "fixes reopen", "source reading", "event main", "event revert", "person revert", "sync note", "material sort", "task answer"].includes(def.path.join(" "));
       // putting back a family tree's value (the person's): this world imported none — its answer that nothing is to put back
       // a reading again asked about at the person's terminal (no --take): left undecided (0)
       // a report with the data of people: where the problem happened (the default), yes to the data, yes to make it
@@ -281,7 +283,13 @@ test("every example in the help runs", opts, async () => {
       // a wait asking the person's yes to take back (task wait --take-back): only a task of the person's instruction asks —
       // this world's T0002 is none, its answer says so (run whole in test/cli/instruction-take-back.test.ts)
       const notInstruction = def.path.join(" ") === "task wait" && argv.includes("--take-back") && /is not the person's instruction/.test(r.err + r.out);
-      if (r.code !== 0 && !notReturned && !notInstruction && !(def.path.at(-1) === "revert" && /nothing to put back/.test(r.err + r.out))) failures.push(`${example}\n    → ${(r.err || r.out).trim().split("\n").slice(0, 2).join(" | ")}`);
+      // the person's answer set right or taken back (task answer): this world holds none waiting for the agent — its
+      // answer says so (run whole in test/cli/waiting-answer-edit.test.ts)
+      const noAnswer = def.path.join(" ") === "task answer" && /holds no answer of the person/.test(r.err + r.out);
+      // a suggested line closed or reopened (research suggest S-… --close|--reopen): this world's tree suggests none — its
+      // answer says so (run whole in test/cli/directions-suggest.test.ts)
+      const noSuggestion = def.path.join(" ") === "research suggest" && /is not suggested now|is not closed/.test(r.err + r.out);
+      if (r.code !== 0 && !notReturned && !notInstruction && !noAnswer && !noSuggestion && !(def.path.at(-1) === "revert" && /nothing to put back/.test(r.err + r.out))) failures.push(`${example}\n    → ${(r.err || r.out).trim().split("\n").slice(0, 2).join(" | ")}`);
     }
   }
   assert.deepEqual(failures, []);

@@ -276,7 +276,17 @@ end**) can have their own choice. The narrower choice wins: the task before the 
   the top); before, the first chosen. The task the agent is working on stays first. `strom task order T… --restore
   next@<time>` (or `last@<time>`) puts the task's choice back exactly as it was: the time is the one the previous
   change gave in `--json` (`was`), at most 30 days old and not later than now.
+- **From research 1.43.0:** `strom task bulk next|last|default|park|drop|wake T… T…` does the same for several tasks
+  at once (at most 500, also from a file `--tasks-from`, one task per line) as one change of the research: one write
+  into the history, one row of the **Diary** (“12 tasks next in the queue”, “Put aside: 3 tasks”). `next` puts the
+  tasks in the given order before the tasks chosen **Do next** earlier. A task that does not take the change (the
+  agent is working on it, it is not in the queue, it is in a state where the action is not possible) is skipped and
+  said; the others are written. `park`, `drop` and `wake` need `--reason`, `--dry-run` only shows what would change.
+  `strom task bulk restore` puts the whole change back as it was: the order from `was` and the state by a row of
+  `--tasks-from` (a parked task with its date and reason too). Parking because of a decision about an archive cannot
+  be put back this way. App: **Select** in the Queue ([S4.2.5](S4-research-from-the-app.md#S4.2.5)).
 
+<!-- zdroj: research:c46f167c, 04c655e5, fedce252 src/commands/tasks.ts task bulk (next|last|default|restore|park|drop|wake, nejvýš 500, --tasks-from, --dry-run, --reason; skipped queue.none, queue.doing, queue.state, queue.permission), src/core/live.ts POST /queue {do, tasks[]} a {do: restore, was[]} (jeden commit, jeden řádek Deníku) · assets/lang/cs.json (Deník: „N úkolů jako další“, „Odloženo: N úkolů“, „Vráceno, jak bylo: N úkolů“) · help task bulk -->
 <!-- zdroj: research:src/commands/offline.ts:101 offline set (BRANCH_MODES), :171 task order (next once, queue.doing) · quality/offline.json · 1.32.0: src/core/queue.ts rankTasks (b.nextAt před a.nextAt: naposledy zvolený první; doing první), turnWas, restoredTurn, RESTORE_DAYS=30 · src/commands/offline.ts task order --restore, was · src/core/live.ts POST /queue/<T…> was, {do: restore} · CHANGELOG.cs.md 1.32.0 · spec 052 K5.3, K5.4 -->
 
 <a id="R2.3.2"></a>

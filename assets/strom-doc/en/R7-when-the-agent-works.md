@@ -45,7 +45,15 @@ session is one task. A run starts one or more sessions in a row; between them it
 - **From research 1.36.0:** a run left only with tasks on a restricted archive that another session uses waits at
   most `archive.wait` and ends with **nothing else to do — the tasks left need the archive …**
   ([R9.13](R9-archives.md#R9.13)).
+- **From research 1.43.0:** a run ends because of the model (**Claude Code does not take the model … — another one:
+  …** with the command for the default model and for one run) also when the agent refuses the model in its own words:
+  Claude Code with a sentence that the chosen model may not exist or there is no access to it, OpenCode “Model not
+  found”. Before, such a session ended as a failure of the agent. Codex's refusal and older messages of OpenCode were
+  recognised before already. The Strom app offers **Start with the default** at such an end
+  ([S4.1.8](S4-research-from-the-app.md#S4.1.8)); reading scans ([R8](R8-reading-scans.md)) ends as a refused model.
+  Grok replaces an unknown model with its default by itself and works on; the run does not end.
 
+<!-- zdroj: research:006d84be src/runners/runner.ts looksLikeModelRejected (Claude Code „There's an issue with the selected model (…)“, OpenCode „Model not found“, ProviderModelNotFoundError; Codex 400 a starší vzory dřív), test/cli/run-model.test.ts, src/core/live.ts runsEnded why model · cs.json ui.run.stop.model · dirigent:prace/1211-vyzkum-181-model-why (Grok 1.0.62 „Requested model not found, falling back to current default model“) -->
 <!-- zdroj: research:src/commands/session.ts:853 Stop, :1220-1268, :1277-1285 · cs.json ui.run.summary, ui.run.stop.*, ui.run.asleep.wait · CHANGELOG.cs.md 1.22.0 · 1.32.0: session.ts Stop tasks|sessions, cs.json ui.run.stop.tasks, ui.run.stop.sessions -->
 
 <a id="R7.1.2"></a>
@@ -80,7 +88,19 @@ session is one task. A run starts one or more sessions in a row; between them it
   not finished goes back to the queue.” After a yes it starts `strom run --task` with those tasks in the link's
   order. Tasks that no longer wait (done, taken back or held by another) are left out and their number said; when
   none waits, nothing starts.
+- **From research 1.43.0:** for each kind of work (the queue, chosen tasks, a direction) the link can name the
+  agent, model and thoroughness for this run only (`agent=`, `model=`, `effort=`; an empty value = the agent's
+  default). The app sends them only when they differ from the defaults ([S4.2.3](S4-research-from-the-app.md#S4.2.3)).
+  The terminal checks them against what the research offers on this computer and says them before starting: “Runs
+  with: Codex · gpt-6 · high (this run alone).” They are stored nowhere; the default changes only in **Research for
+  this tree** or with `strom agents use` ([R12.11](R12-where-the-agent-works.md#R12.11)). What is not possible starts
+  nothing and says why:
+  - “Codex cannot work now: … Nothing was started.” (it is not on this computer, its program for the terminal is
+    missing, it is not logged in, the plan's limit is used up until …, it is not ready);
+  - “Codex does not offer the model … here. Nothing was started.”, “Codex takes no reasoning effort … . Nothing was
+    started.”
 
+<!-- zdroj: research:198013dc src/core/links.ts work agent=, model=, effort= (LINK_AGENT, MODEL_ID, EFFORT_ID; u každého do i research=), src/cli/menu-links.ts workChoice (runChoices, checkRunChoice; held why missing, cli, auth, limit, other; nikdy neuloženo), src/core/runchoice.ts · cs.json ui.link.work.with, with.held, with.model, with.effort, why.* · research:e93b2fff „(jen tento běh)“ -->
 <!-- zdroj: 1.36.0: research:7116bb60 src/cli/menu-links.ts workOn, src/core/links.ts (task= jen s do=tasks, ne s n, 1–LINK_WORK_MAX) · cs.json ui.link.work.picked.* · research:src/cli/menu-links.ts workRun (WORK_LIST=5, agentCliHere, busyIn, taskQueue s RUN_TURNS, loop jen s run.gate, choose výchozí „Teď nic“, asks … false, run --tasks | --loop) · src/core/links.ts LINK_WORK_DOS, LINK_WORK_MAX=100, LINK_WORK_DEFAULT=5 · src/commands/links.ts case "work" · cs.json ui.link.work.*, ui.link.what.work.*, ui.run.next, ui.run.limit, ui.link.cost · CHANGELOG.cs.md 1.32.0 · spec 052 K6.2 (cesta terminál, most agenta nespouští) -->
 
 <a id="R7.2"></a>

@@ -11,7 +11,7 @@ Beschrieben wird die App 3.21.2; Änderungen aus einer neueren Version tragen de
 | **Familienseiten**, **Seiten des Stammbaums** | ein verknüpfter Satz von Seiten der Stammlinien, Familien und Personen ([A7.5](#A7.5)) |
 | **Personenseite** | das ganze Leben einer Person, zum Ansehen, Drucken und Speichern als HTML ([A7.6](#A7.6)) |
 | **App mit den Daten (HTML)** | eine eigenständige Datei mit der App und dem Stammbaum ([A7.7](#A7.7)) |
-| **An Verwandte senden** | eine Datei per E-Mail zum Öffnen, Ergänzen und Zurücksenden ([S11.4](S11-protecting-living-people.md#S11.4)) |
+| **An Verwandte senden** | eine Datei per E-Mail zum Öffnen, Ergänzen und Zurücksenden ([A7.10](#A7.10), Schutz [S11.4](S11-protecting-living-people.md#S11.4)) |
 | **Poster** | die aktuelle Ansicht als SVG, PNG oder mehrseitiges PDF ([S11.4](S11-protecting-living-people.md#S11.4)) |
 | **Stammbaum verschenken** | ein ZIP-Paket mit dem Stammbaum einer Person oder eines Paares: Begleitbrief, App, Seiten, Buch, Fächer, GEDCOM ([A7.9](#A7.9)) |
 | **Datensicherung (JSON)**, **GEDCOM**, **Personentabelle (CSV)** | Daten zum Wiederherstellen und für andere Programme ([A2](A2-loading-a-family-tree.md)); die Sicherung ist eine Ausgabe für sich selbst ([S11.5](S11-protecting-living-people.md#S11.5)); eigene Spalten, Filter und Sortierung: Export aus der Ansicht Tabelle ([A6.7.9](A6-views.md#A6.7.9)) |
@@ -194,8 +194,7 @@ Quellen.
 Das Familienbuch, die Familienseiten und die Seiten und das Buch des Geschenks sagen über eine Person und eine Familie
 dasselbe wie die Personenseite ([A7.6](#A7.6)). Eine Familie auf den Seiten ist wie das Kapitel der Familie im Buch.
 
-- **Andere Schreibweisen des Namens** (andere Schreibweise, Spitzname, Hofname) stehen unter dem Namen: „auch Jan,
-  Johann“.
+- **Andere Namensformen** (andere Schreibweise, Spitzname, Hofname) stehen unter dem Namen: „auch Jan, Johann“.
 - **Geschichte zu Lebzeiten** der Person ([A6.3.8](A6-views.md#A6.3.8)): im Buch der Teil **Die Zeit (Geschichte)**,
   auf jeder Personenseite der Familienseiten und im Geschenk die Gruppe **Geschichte**; eine Person, deren Eltern
   ebenfalls keinen Ort mit Jahr haben, hat nur den Satz unter der Zeitleiste.
@@ -429,10 +428,18 @@ den Abschnitt **Für Forschende**.
   Zeile **Verlässlichkeit der Angaben** (wird für den Stammbaum gemerkt, sonst aus den Einstellungen). Der Abschnitt
   **Für Forschende** hat statt der Sicherheit der Angaben die Gruppe **Belege der Angaben** („Durch Quellen belegt: 12
   von 20 Angaben“) ([S7.11](S7-reliability-and-verification.md#S7.11)).
+- **Ab App 3.38.0:** die Karte der **Lebensorte** fasst nahe Orte nach den Feldern eines Rasters zu Gruppen zusammen:
+  eine Gruppe ist eine Pille mit der Anzahl, beschriftet mit dem größten Ort „und Umgebung“ (am Computer mit Jahren);
+  ein langer Name wird am Wortende gekürzt, und die Beschriftungen passen in den Kartenausschnitt. Ein Klick auf eine
+  Marke oder eine Gruppe listet ihre Orte in einem Feld unter der Karte auf (**Auswahl aufheben**, **In der Liste
+  zeigen**), ein zweiter Klick hebt die Auswahl auf. Für den Druck und ohne JavaScript stehen unter der Karte
+  **Gruppen auf der Karte** („Dolní Lhota und Umgebung (3): 1, 2, 5“). Ebenso in den Familienseiten und in
+  gespeicherten Dateien.
 - **Bedienung:** Angebot der Personenkarte, **Personenseite**; auch aus dem Fächer; ab App 3.35.0 auch aus dem
   Personeneditor, erster Eintrag des Angebots ⋯ bei der Zeile **Stammlinie** ([A4.2](A4-surnames-and-families.md#A4.2)).
 - **Gilt seit:** App 3.18.0
 
+<!-- zdroj: app:0984be37 src/person-page-map.ts (shluky po polích mřížky, pilulka s počtem, areaMore, panel výběru pickClear/pickShow, klíč keyTitle/keyItem), src/map-label-fit.ts, src/family-pages-html.ts · strings.ts personPage.map.* -->
 <!-- zdroj 3.37.0: app:59769ebc, ffcd00aa src/person-page.ts (karty, čipy a štítky svazků, vějíř předků: krátký tvar roku), d28f9c9d (bereaved „po smrti partnera“, bez šrafy) · strings.ts personPage.chart.bereaved · CHANGELOG.cs.md 3.37.0 „Jednotné výstupy“ -->
 <!-- zdroj 3.37.0: app:df3582fe src/person-page.ts (značky, řádek původu, legenda, research.certainty), src/ui/person-page-ui.ts:1541 reliability (getPersonPageExport, isOutputReliability) · strings.ts personPage.research.certainty, sourced, reliability.help · dirigent:spec/167 §2 -->
 
@@ -853,3 +860,127 @@ Forschung fortsetzen wird. Standardmäßig ist sie aus; ohne sie ist der Ausschn
 - **Gilt seit:** App 3.36.0
 
 <!-- zdroj: app:93007c71 src/gift-tree.ts GiftCut.extended, islandsOff, giftCutIds (bloodCutIds + islandFamiliesOf, jen included), islandFamiliesOf (edge.hypos joins/join přes refnIndex bez dvojích čísel; island.hypos join → osoba výřezu; rodina = ostrovní osoby přes rodiče, děti, partnery mimo výřez), giftTreeCut (kniha, stránky, vějíř, plakát), giftIslandCount, giftIslandsIn · src/privacy.ts stripResearchWork (hypotézy a ostrov zůstanou, úkoly, hledání, čekání pryč) · src/gift-research-trace.ts giftResearchTrace (NOTE head/variants/join/shown/island, _STROM_EDGE/_STROM_ISLAND jen s číslem v souboru, omitted) · src/gift-package.ts:499 (withRefs = rozšířený pro aplikaci a GEDCOM, treeRefs = giftTreeCut pro stránky, knihu, vějíř, list), :689 outsideTree (app || gedcom) · src/gift-cover.ts:524 C.outsideTree, giftFacts z data · src/ui/gift-tree-ui.ts giftExtendedChoice (jen islandAll > 0), giftIslandList, giftSetExtended (islandsOff zůstanou), menu O.menuRemove, previewModel offTree, giftSettingsRows outside.summary, shownJoinsOf · src/gift-memory.ts parseCut extended, islandsOff · src/gift-batch.ts giftOwnDiff · src/ui/import-export.ts exportPersonExtended (z paměti daru, setExportPersonExtended neukládá), exportPersonCut (bez islandsOff), exportScoped byBlood (CSV), bookFromExportDialog (selection gift), posterFromExportDialog, exportTargetTreeGedcom researchTrace · index.html export-person-ext (hidden bez výzkumu) · src/ged-parser.ts:4559 (_STROM_* jen se SOUR STROM_RESEARCH) · strings.ts giftTree.outside.*, giftTree.trace.*, giftTree.cover.outsideTree · dirigent:spec/163 K1.1–K1.6, K2.1, K2.2 · dirigent:prace/1202-app-163-rozsireny-vyrez, 1203-app-163-vyrez-opravy -->
+
+<a id="A7.10"></a>
+## A7.10 An Verwandte senden
+
+**An Verwandte senden** speichert den Stammbaum (ganz, einen Zweig, den Stammbaum einer Person oder eine Liste von
+Personen) als eine HTML-Datei mit der App, die ein Familienmitglied im Browser öffnet, ergänzt und zurücksendet. Den
+Schutz der Lebenden in der Datei beschreibt [S11.4](S11-protecting-living-people.md#S11.4), das Zusammenführen der
+Antwort [A8.5.2](A8-merging-trees.md#A8.5.2).
+
+| Wer | Was sich senden lässt | Beschreibung |
+|---|---|---|
+| Eigentümer des Stammbaums | ganzer Stammbaum, Zweig, Stammbaum einer Person, Liste von Personen; **Nur die Änderungen** für eine frühere Freigabe | [A7.10.1](#A7.10.1) |
+| Eigentümer und Familienmitglied | Fotos verkleinert, in voller Größe oder keine; Dateigröße vorab | [A7.10.2](#A7.10.2) |
+| Familienmitglied, das die Datei erhalten hat | **Nur die Änderungen** oder **Der ganze Stammbaum** zurück | [A7.10.3](#A7.10.3) |
+
+- **Bedienung:** App: **Export…** › **An Verwandte senden**; beim Familienmitglied die Leiste über dem Stammbaum ›
+  **Die Datei zurücksenden**.
+- **Gilt seit:** App 1.6.0 (Änderungspaket 1.8.0); Freigabe unter einem Namen, Fotos und Zurücksenden App 3.38.0
+
+<!-- zdroj 3.38.0: app:d3d493ae, 36b8c870, 37685130, f3ed60e3 src/ui/share-ui.ts showShareDialog, renderShareChoices, renderShareBack · index.html share-modal · strings.ts share.dialogTitle, scopeLabel, collabSend, backTitle · CHANGELOG.cs.md 3.38.0 „Poslat rodině a zpět“ · dirigent:spec/179 K1.1–K5.3 · dirigent:prace/1210-app-179-poslat-rodine-2 -->
+
+<a id="A7.10.1"></a>
+### A7.10.1 Geteilt mit und nur die Änderungen
+
+Jede Freigabe merkt sich der Stammbaum. Die Freigabe des ganzen Stammbaums muss dann beim nächsten Mal nicht wieder
+ganz gehen: es genügt eine Datei mit den Änderungen seit der letzten Datei, die das Familienmitglied erhalten hat.
+
+- **Geteilt mit** (freiwillig): die Freigabe wird unter diesem Namen gespeichert („Die Freigabe wird unter diesem
+  Namen gespeichert; beim nächsten Mal lassen sich nur die Änderungen senden.“). Ohne Namen heißt sie nach dem Datum
+  („Freigabe vom 3.12.“). Der Stammbaum merkt sich höchstens 50 Freigaben, die älteste geht zuerst.
+- **Was gesendet wird** hat unter den Möglichkeiten ganzer Stammbaum, Zweig und Person die Gruppe **Nur die Änderungen
+  seit einer früheren Freigabe**: für jede Freigabe eine Zeile „Nur die Änderungen für Marie · 3.12. · Der ganze
+  Stammbaum“. Eine Freigabe, für die nur die ganze Datei geht, ist dort inaktiv („Marie · 3.12. · nur die ganze
+  Datei“).
+- **Wann nur die Änderungen gehen:** bei einer Freigabe des ganzen Stammbaums, deren Stand (die Daten, wie sie
+  hinausgingen) im Gerät gespeichert ist und deren Schutz der Lebenden bekannt ist. Die Freigabe eines Zweigs, des
+  Stammbaums einer Person oder einer Liste geht nur ganz. Den gespeicherten Stand hält der Stammbaum für die letzten
+  5 gespeicherten Dateien; eine Freigabe mit älterem Stand geht nur ganz („… lassen sich nicht nur die Änderungen
+  senden: Der Stand dieser Freigabe ist nicht mehr gespeichert. Die ganze Datei wird gesendet.“). Bei eingeschalteter
+  Verschlüsselung und gesperrter Sitzung wird der Stand nicht gespeichert.
+- **Satz unter der Auswahl:** „Seit der Freigabe vom 3.12. geändert: … (0,4 MB). Die Datei kommt in den Stammbaum
+  aus der Freigabe vom 3.12.“; hat sich nichts geändert („Seit der Freigabe vom 3.12. hat sich nichts geändert.“),
+  bleibt die Schaltfläche zum Speichern inaktiv. Die Änderungen werden gegen die letzte Datei derselben Freigabe
+  berechnet (die erste Freigabe oder die letzte Datei mit Änderungen).
+- **Schutz:** die Änderungsdatei geht mit demselben Schutz wie die Freigabe („Derselbe Schutz wie bei der Freigabe
+  vom 3.12.: {Stufe}. Wird nicht neu gewählt.“). Seit der Freigabe hinzugefügte Personen gehen ebenso geschützt,
+  nie vollständig.
+- **Angebot:** ist der ganze Stammbaum gewählt und steht im Feld **Geteilt mit** der Name einer Freigabe, für die nur
+  die Änderungen gehen, bietet der Dialog „An Marie lassen sich nur die Änderungen seit 3.12. senden (0,4 MB).“ mit
+  der Schaltfläche **Nur die Änderungen senden** an.
+- **Frühere Freigaben (N):** die Liste der Freigaben mit Datum, Umfang, Schutz und der Angabe, ob die Änderungen
+  gehen. **Umbenennen** ändert den Namen an Ort und Stelle (Enter oder Verlassen des Feldes speichert den Namen, Esc
+  nimmt ihn zurück). **Eintrag löschen** fragt nach: „Die Freigabe „Marie“ verschwindet mit ihrem gespeicherten Stand
+  aus der Liste; danach lässt sich nur die ganze Datei senden. Eine Antwort auf ihre Datei wird weiterhin erkannt.“
+- **Datei** heißt `{Stammbaum}-{Geteilt mit}.strom-changes.json` (**Änderungsdatei speichern**) und hat kein
+  Passwort; das Feld **Geteilt mit** gibt es dabei nicht. Nach dem Speichern ist der nächste Stand der Freigabe der
+  Stammbaum, wie er in der Datei hinausging.
+- **Beim Familienmitglied:** die Änderungsdatei kommt nur in den Stammbaum, der aus dieser Freigabe entstand, und nur
+  einmal; erneut geöffnet sagt sie „Diese Änderungen sind bereits im Stammbaum — nichts zu übernehmen.“ Die Datei
+  einer anderen Freigabe desselben Absenders öffnet das Fenster **Diese Änderungen gehören zu einer anderen Freigabe**
+  („Die Änderungsdatei von Marie schließt an die Freigabe vom 3.12. an, aus der dieser Stammbaum nicht stammt. …“)
+  nur mit einer Schaltfläche zum Schließen. Eine Person, die das Familienmitglied selbst hinzugefügt hat und die
+  geschützt (Initialen, Jahr) zu ihm zurückkommt, ergänzt nur, was sein Stammbaum nicht hat; seine Angaben
+  überschreibt sie nicht.
+- **Bedienung:** **An Verwandte senden**: **Geteilt mit**, **Was gesendet wird**, **Frühere Freigaben (N)** ›
+  **Umbenennen**, **Eintrag löschen**.
+- **Gilt seit:** App 3.38.0
+
+<!-- zdroj 3.38.0: app:d3d493ae, 36b8c870 src/ui/share-ui.ts renderShareChoices (optgroup changesGroup, changesFor, wholeOnly), renderShareEarlier, startShareRename (Enter/Escape/blur), deleteShareRecord, renderShareScopeSum (changesSince, changesNone → btn.disabled, noBaseline, suggestChanges), submitShareDialog recordShare (každé sdílení; bez jména unnamedShare) · src/tree-manager.ts recordShare (SHARED_EXPORT_IDS_KEPT 50), renameShare, deleteShare (sharedExportIds zůstává) · src/share-owner.ts listShareChoices (scope ≠ whole → jen celý; noBaseline; privacyUnknown), ownerChangePreview (buildProtectedChangePacket addedWhole: false; empty bez heldBack), ownerChangeFileName, advanceShareBaseline, findPacketTarget (otherShare), ownerPacketTaken · src/share-baselines.ts MAX_BASELINES_PER_TREE 5, enforceRetention, pruneShareBaselines, saveBaselineJson (šifrování zamčené → neuloží) · 12bbe53a src/share-diff.ts applyThreeWay mergeObject fill · strings.ts share.recipientLabel, recipientHint, unnamedShare, changesGroup, changesFor, wholeOnly, changesSince, changesNone, samePrivacyAs, suggestChanges, suggestChangesBtn, noBaseline, earlier, rename, deleteRecord, deleteRecordConfirm, recordMeta, saveChanges, shareDiff.alreadyApplied, otherShareTitle, otherShare · dirigent:spec/179 K3.1 -->
+
+<a id="A7.10.2"></a>
+### A7.10.2 Fotos und Dateigröße
+
+Fotos sind das Schwerste in der Datei. Der Dialog nennt die Dateigröße, noch bevor er die Datei erstellt.
+
+- **Fotos:** **Verkleinert** (Standard), **Volle Größe**, **Ohne Fotos**. Verkleinert: ein Bild, dessen längere
+  Seite über 1600 px liegt, kommt als JPEG mit einer längeren Seite von 1600 px in die Datei; PDF und andere
+  Dokumente gehen, wie sie sind. Der Stammbaum des Eigentümers ändert sich nicht, verkleinert wird nur die Kopie in
+  der Datei. Der Ausschnitt des Porträts passt auch auf das verkleinerte Foto. Der Dialog merkt sich die letzte Wahl.
+- **Größe:** „Die Datei wird etwa 12 MB groß (App …, Daten und 85 Fotos …).“; bei Zweig, Person und Liste nur die
+  Fotos der Personen des Ausschnitts („… Nur Fotos der Personen dieses Ausschnitts.“). Während der Berechnung „Die
+  Größe wird ermittelt…“.
+- **Über 20 MB:** „Die Datei hat etwa 27 MB; per E-Mail kommt sie womöglich nicht an.“ mit den Schaltflächen **Fotos
+  verkleinern** (bei Fotos in voller Größe) und **Ohne Fotos**, bei einer Freigabe, für die nur die Änderungen gehen,
+  auch **Nur die Änderungen senden**. Speichern lässt sich die Datei trotzdem.
+- **Die Änderungsdatei** trägt nur neue und geänderte Fotos („Nur neue und geänderte Fotos: 3 Fotos, verkleinert.“),
+  mit **Ohne Fotos** keine („Neue und geänderte Fotos kommen nicht in die Datei.“). Die verkleinerte Kopie eines
+  Fotos, das sich im Stammbaum nicht geändert hat, ist keine Änderung.
+- **Bedienung:** **An Verwandte senden** › **Fotos**; beim Familienmitglied beim Zurücksenden ebenso.
+- **Gilt seit:** App 3.38.0
+
+<!-- zdroj 3.38.0: app:37685130, 12bbe53a src/share-photos.ts shrinkMediaForShare (ATTACHMENT_MAX_SIDE 1600, JPEG, shrunkFrom, PDF beze změny, strom beze změny), sharePacketMedia (jen nové a změněné; zmenšená kopie není změna), estimateShareData, SHARE_SIZE_WARN_BYTES 20 MB, shareSizeText · src/attachments.ts ATTACHMENT_MAX_SIDE · src/settings.ts getSharePhotos (výchozí small, poslední volba) · src/ui/share-ui.ts renderSharePhotos, onSharePhotosChange, showSharePacketPhotos, size line (sizeWarn + shrinkPhotos jen u full, noPhotos ne u none) · strings.ts share.photosLabel, photosSmall, photosFull, photosNone, sizeSummary, sizeScoped, sizeCounting, sizeWarn, shrinkPhotos, noPhotos, packetPhotos, packetPhotosNone, packetPhotosOff · dirigent:spec/179 K4.1 -->
+
+<a id="A7.10.3"></a>
+### A7.10.3 Zurücksenden
+
+Ein Familienmitglied, das die Datei erhalten hat, sendet sie mit der Schaltfläche **Die Datei zurücksenden** in der
+Leiste über dem Stammbaum zurück. Das Fenster **Zurücksenden: {Absender}** hat zwei Möglichkeiten und fragt nicht
+nach dem Schutz.
+
+| Möglichkeit | Was hinausgeht |
+|---|---|
+| **Nur die Änderungen** (Standard) | eine Änderungsdatei seit dem Eingang; die Zeile „Seit dem Eingang: 0,4 MB“ |
+| **Der ganze Stammbaum (etwa 12 MB)** | der ganze Stammbaum als eine Datei; „Nur wenn sich die Änderungen nicht senden lassen, z. B. für eine ältere App auf der anderen Seite.“ |
+
+- **Der Satz oben** sagt, was hinausgeht: „Die Datei enthält 2 neue Personen, 1 geänderte Person und 3 Fotos
+  (0,4 MB) und kommt in den Stammbaum, aus dem die Freigabe stammt.“; beim ganzen Stammbaum „Der ganze Stammbaum geht
+  als eine Datei, etwa 12 MB. Die Datei öffnet sich auch in einer älteren App; die zurückgesendete Datei kommt über
+  den Zusammenführungs-Assistenten in den Stammbaum.“ Ohne Änderungen: „Seit dem Eingang hat sich nichts geändert.“,
+  und die Schaltfläche bleibt inaktiv.
+- **Schutz:** wird nicht gewählt, und der Standard aus den **Einstellungen** gilt nicht. Lebende, die die Freigabe
+  schützte, bleiben geschützt wie in der erhaltenen Datei; vom Familienmitglied hinzugefügte Personen gehen
+  vollständig. Schützte die Freigabe Lebende, sagt es das Fenster: „Geschützte lebende Personen bleiben geschützt wie
+  in der erhaltenen Datei; hier hinzugefügte Personen gehen vollständig mit.“ Gilt für beide Arten der Datei
+  ([S11.4](S11-protecting-living-people.md#S11.4)).
+- **Fotos** wie in [A7.10.2](#A7.10.2). Ein Passwort lässt sich nur beim ganzen Stammbaum eingeben; die
+  Änderungsdatei hat kein Passwort.
+- **Ohne den Stand des Eingangs** (Stammbaum aus einer älteren Version, gelöschter Stand): „Der Stand, in dem der
+  Stammbaum ankam, wurde nicht gefunden; der ganze Stammbaum geht mit.“
+- **Bedienung:** Leiste über dem Stammbaum › **Die Datei zurücksenden** › **Nur die Änderungen** (**Datei mit den
+  Änderungen speichern**) / **Der ganze Stammbaum**.
+- **Gilt seit:** App 3.38.0
+
+<!-- zdroj 3.38.0: app:f3ed60e3, 12bbe53a src/ui/share-ui.ts renderShareBack (backTitle, dlaždice changes/whole, fotky pod rozsahem), renderShareBackTexts (backSummary, backWholeSummary, backNothing → btn.disabled, backCounting), refreshShareScopeOption (bez baseline jen whole, backNoBaseline), submitShareDialog (keepFull addedSinceShare, heldBack) · src/share-owner.ts relativeBackPacket (ochrana sdílení, ne Nastavení; neznámá → data jak přišla, přidaní celí) · strings.ts share.collabSend, backTitle, backChanges, backChangesSize, backWhole, backWholeWhy, backSummary, backWholeSummary, backKeep, backNoBaseline, backNothing, backSave · dirigent:spec/179 K1.1–K1.3 -->

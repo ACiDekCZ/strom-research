@@ -657,7 +657,12 @@ Jahren geboren sind. Verglichen wird ohne Groß- und Kleinschreibung und ohne Di
 - Das Zusammenführen zweier Personen eines Stammbaums ist etwas anderes als das Zusammenführen zweier Stammbäume
   oder der Import eines Stammbaums in einen Stammbaum ([A8](A8-merging-trees.md)): das führt ein Assistent, und es
   lässt sich zurücknehmen ([A8.12](A8-merging-trees.md#A8.12)).
+- **Ab App 3.38.0:** im Fenster **Personen zusammenführen** heißt die frühere Schaltfläche **Vorschau** jetzt
+  **Verwandte vergleichen**: sie zeigt die Verwandten beider Personen im Stammbaum nebeneinander. Abweichende Daten
+  stehen im Fenster als Datum („10.8.1851“, „um 1850“), nicht in der gespeicherten Form. Was das Fenster vorwählt
+  und was das Zusammenführen überträgt: [A5.6.3](#A5.6.3).
 
+<!-- zdroj 3.38.0: app:f012451c index.html person-merge-compare-btn, src/ui/merge-ui.ts previewPersonMerge (TreeCompare.showComparison), shownConflictValue (formatFlexDate) · strings.ts personMerge.compareSurroundings · dirigent:prace/1210-app-ux-opravy O5 -->
 <!-- zdroj: app:src/validation.ts:1084 birthYears, :1127 checkPossibleDuplicates STAND_IN_YEARS_SLACK · strings.ts treeManager.valGroupPossibleDuplicate, twoPeople · odkaz na A8: spec 134 (dokumentace „A5.6 odkaz“) -->
 
 <a id="A5.6.1"></a>
@@ -703,8 +708,70 @@ unvereinbarem Geschlecht.
 - **Bedienung:** **Zur Person**, **Vorhandene verwenden** · ausschalten mit **Einstellungen → Hinweise →
   Duplikat-Vorschläge**.
 - **Gilt seit:** App 1.4.0
+- **Ab App 3.38.0:** bei **Kind hinzufügen** sagt der Hinweis auch, dass eine ähnliche Person schon ein Kind der
+  Person ist: „{Name (*Jahr)} ist bereits ein Kind dieses Paares.“ oder „… ist bereits ein Kind von {Elternteil}.“
+  ([A9.11](A9-using-the-app.md#A9.11)).
+- **Ab App 3.38.0:**
+  - jede ähnliche Person hat auch **Dieselbe Person – nicht hinzufügen**: im Dialog **… hinzufügen** nach **Vorhandene
+    verwenden**, beim Bearbeiten einer neuen Person vor **Zur Person**. Es schließt das Formular ohne Speichern und
+    ohne Frage nach ungespeicherten Änderungen; der Stammbaum zeigt die vorhandene Person in der Mitte und hebt sie
+    hervor;
+  - eine neue Person, die gespeichert wird, obwohl der Hinweis eine ähnliche Person zeigte, bekommt in der Meldung
+    mit **Rückgängig** auch **Mit Jan Horák zusammenführen…** (die erste Person des Hinweises). Es öffnet **Personen
+    zusammenführen** mit beiden Personen; welche behalten wird, wählt das Fenster vor ([A5.6.3](#A5.6.3)). Gilt für
+    das Bearbeiten einer neuen Person und den Dialog **… hinzufügen**; nach **Hinzufügen und weiteres Kind** und
+    **Hinzufügen und weiteres Geschwister** (der Dialog bleibt offen) wird es nicht angeboten.
 
+<!-- zdroj 3.38.0: app:445ac752 src/ui/duplicate-suggest.ts renderDuplicateSuggest (buttons: person notAdd + main, relation main + notAdd; shownCandidate = results[0]), notAddSuggestedPerson (forceCloseModal / closeRelationModal, setFocus, centerOnPerson, highlightPerson), offerDuplicateMerge (addUndoToastAction), src/ui/misc.ts addUndoToastAction, src/ui/person-modal.ts (createdFirstId), src/ui/relation-modal.ts (keepOpen return před offerDuplicateMerge; jen batchOpen = nová osoba) · strings.ts duplicates.notAdd, duplicates.mergeWith · CHANGELOG.cs.md 3.38.0 · dirigent:prace/1210-app-178-p1 -->
+<!-- zdroj 3.38.0: app:471774be src/ui/duplicate-suggest.ts alreadyChildNotes (druhý rodič z rel-other-parent-select) · strings.ts duplicates.alreadyChildOfCouple, alreadyChildOf · dirigent:prace/1210-app-ux-opravy Z12 -->
 <!-- zdroj: app:src/ui/duplicate-suggest.ts:22 MAX_SUGGESTIONS, :75 runDuplicateCheck · findSimilarPersons SIMILAR_PERSON_THRESHOLD · strings.ts duplicateSuggest.settingLabel, useExisting -->
+
+<a id="A5.6.3"></a>
+### A5.6.3 Personen zusammenführen
+
+Das Fenster **Personen zusammenführen** verbindet zwei Personen eines Stammbaums zu einer. Es wählt vor, welche
+Person behalten wird und welche Angabe im Konflikt gilt; der Mensch kann das ändern. Eine Angabe, die nur eine Person
+hat, geht nicht verloren.
+
+- **Welche behalten wird:** in **Behalten** steht die Person mit mehr Angaben und Verbindungen (ausgefüllte Angaben,
+  Erzählung, Namensformen, E-Mails, Eltern, Partner, Kinder, Ereignisse, zitierte Quellen, Fotos und Dokumente); bei
+  Gleichstand die Person, von der aus das Fenster geöffnet wurde. Behält das Fenster die andere, steht unter
+  **Behalten** „mehr Angaben und Verbindungen · geöffnet von Jan Horak“. **Tauschen** (⇄) behält die andere Person
+  und berechnet die Vorwahlen der Konflikte neu. Eine andere in **Zusammenführen mit** gewählte Person setzt die
+  Vorwahlen neu: behalten wird die Person mit mehr Angaben, bei Gleichstand die in **Behalten**.
+- **Ohne zweite Person:** ein nur für eine Person geöffnetes Fenster füllt in **Zusammenführen mit** die ähnlichste
+  Person des Stammbaums vor, mit der Notiz „ähnlichste Person – eine andere kann gewählt werden“. Es bietet keine
+  Platzhalterperson und weder Eltern noch Kinder der Person an; ohne ausreichend ähnliche Person bleibt das Feld leer.
+- **Was geschieht:** der Satz des Fensters, z. B. „Jan Horak wird in Jan Horák übernommen. Verbindungen, Quellen und
+  Fotos werden übertragen.“
+- **Konflikte:** nur Vorname, Nachname, Datum und Ort der Geburt und Datum und Ort des Todes, wenn beide Personen sie
+  haben und sie sich unterscheiden. Bei jedem **Behalten** oder **Vom anderen übernehmen**; die vorgewählte
+  Möglichkeit trägt einen Grund. Es entscheidet das Erste, was zutrifft:
+  1. Name, Angaben zu Geburt und Tod: die Angabe einer Person ist bestätigt (von Hand, durch die Forschung oder im
+     Stand **Belegt** oder **Wahrscheinlich**) oder hat eine zitierte Quelle, und die Angabe der anderen nichts davon:
+     diese Angabe, „bestätigt“ oder „hat eine Quelle“;
+  2. Daten: das genauere Datum (Tag, dann Monat, dann Jahr, dann Schätzung oder Zeitspanne): „genauer“;
+  3. Vorname und Nachname: die der Person mit mehr Angaben: „mehr Angaben“;
+  4. sonst **Behalten** ohne Grund.
+- **Eine Form, die nicht übernommen wird:** unter dem Konflikt um den Namen steht z. B. „Jan Horak wird als weitere
+  Form des Namens gespeichert.“ Die Form kommt ganz zu den anderen Namensformen (der nicht übernommene Nachname mit
+  dem resultierenden Vornamen und umgekehrt) als **Andere Schreibweise**
+  ([A4.7.1](A4-surnames-and-families.md#A4.7.1)); sie wird nicht gespeichert, wenn die Person sie schon hat oder sie
+  dem resultierenden Namen gleicht.
+- **Lücken werden ergänzt:** eine leere Angabe der behaltenen Person übernimmt den Wert der anderen: Vorname (auch
+  statt „?“), Nachname, Geschlecht statt unbekannt, Datum, Ort, Adresse und Alter bei Geburt und Tod, Todesursache,
+  Titel, Frage, verstorben, Nummer der Forschung (REFN) mit Typ, Erzählung (wird nicht verbunden), Porträt mit
+  Ausschnitt und Datum, Stand der Angabe mit dem übernommenen Wert und auch die Bestätigung von Hand einer solchen
+  Angabe, die Form des Datums aus der GEDCOM-Datei. Verbunden werden E-Mails, andere Namensformen mit ihrer Art,
+  weitere Eltern und Kennzeichen eines anderen Programms, jedes einmal. Welche Person das Fenster behält, spielt
+  dabei keine Rolle.
+- **Bedienung:** App: Menü der Person › **Mehr** › **Zusammenführen mit…**; Bearbeiten der Person **Zusammenführen
+  mit…**; beim Urteil der Forschung **Zusammenführen…** ([A5.6.1](#A5.6.1)); nach dem Speichern einer neuen Person
+  **Mit Jan Horák zusammenführen…** ([A5.6.2](#A5.6.2)). Im Fenster **Behalten**, **Zusammenführen mit**, ⇄
+  **Tauschen**, **Verwandte vergleichen** ([A5.6](#A5.6)), **Personen zusammenführen**.
+- **Gilt seit:** App 3.38.0
+
+<!-- zdroj 3.38.0: app:445ac752 src/person-merge-defaults.ts personRichness, defaultKeep, backing (factConfirmation, researchConfirmation, STRONG_STATUS proven/probable → confirmed; factIsCited → source), datePrecision, defaultConflictChoice, namesNotTaken, src/ui/merge-ui.ts showPersonMergeDialog (bestDuplicateOf), setPersonMergePair, swapPersonMerge, updatePersonMergeHints, updatePersonMergeVariantNotes, updatePersonMergePreview (personMerge.into, why jen u předvybrané volby), detectFieldConflicts, src/merge/matching.ts bestDuplicateOf (SIMILAR_PERSON_THRESHOLD, bez zástupných, rodičů a dětí) · app:35b79ab8 src/person-merge-fill.ts fillMergeGaps (TEXT_GAPS, STATUS_OF, gedcomDates, isDeceased, refn, emails, addNameForms, story, photo, alsoChildOf, gedcomExtra, potvrzení) · src/ui/context-menu.ts, person-modal.ts btn-merge, duplicate-verdicts-ui.ts, duplicate-suggest.ts offerDuplicateMerge · strings.ts personMerge.* · CHANGELOG.cs.md 3.38.0 · dirigent:prace/1210-app-178-p1, 1210-app-178-p2, 1211-app-178-p3 -->
 
 <a id="A5.7"></a>
 ## A5.7 Kein Fehler

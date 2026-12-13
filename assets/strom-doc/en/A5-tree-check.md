@@ -625,7 +625,12 @@ person**.
 - **Since:** app 1.9.9; years from baptism and death 3.17.0
 - Merging two people of one tree is a different thing from merging two trees or importing a family tree into a
   tree ([A8](A8-merging-trees.md)): that is led by a guide and can be undone ([A8.12](A8-merging-trees.md#A8.12)).
+- **From app 3.38.0:** in the window **Merge people** the former **Preview** is called **Compare relatives**: it shows
+  the relatives of both people in the tree side by side. Differing dates in the window stand as a date (“10 Aug 1851”,
+  “about 1850”), not in the stored form. What the window preselects and what the merge carries over:
+  [A5.6.3](#A5.6.3).
 
+<!-- zdroj 3.38.0: app:f012451c index.html person-merge-compare-btn, src/ui/merge-ui.ts previewPersonMerge (TreeCompare.showComparison), shownConflictValue (formatFlexDate) · strings.ts personMerge.compareSurroundings · dirigent:prace/1210-app-ux-opravy O5 -->
 <!-- zdroj: app:src/validation.ts:1084 birthYears, :1127 checkPossibleDuplicates STAND_IN_YEARS_SLACK · strings.ts treeManager.valGroupPossibleDuplicate, twoPeople · odkaz na A8: spec 134 (dokumentace „A5.6 odkaz“) -->
 
 <a id="A5.6.1"></a>
@@ -667,8 +672,63 @@ differently from [A5.6](#A5.6): by a similarity score as in merging, never with 
 - **Controls:** **Go to person**, **Use existing** · turned off by **Settings → Notifications → Duplicate
   suggestions**.
 - **Since:** app 1.4.0
+- **From app 3.38.0:** at **Add child** the warning also says that a similar person is already a child of the person:
+  “{name (*year)} is already a child of this couple.”, or “… is already a child of {parent}.”
+  ([A9.11](A9-using-the-app.md#A9.11)).
+- **From app 3.38.0:**
+  - each similar person also has **It’s the same person – don’t add**: in the dialog **Add …** after **Use
+    existing**, in the editor of a new person before **Go to person**. It closes the form without saving and without
+    asking about unsaved changes; the tree shows the existing person in the centre and highlights them;
+  - a new person saved although the warning showed a similar person gets, in the notice with **Undo**, also **Merge
+    with Jan Horák…** (the first person of the warning). It opens **Merge people** with both people; which one to keep
+    the window preselects ([A5.6.3](#A5.6.3)). This holds for the editor of a new person and the dialog **Add …**;
+    after **Add and another child** and **Add and another sibling** (the dialog stays open) it is not offered.
 
+<!-- zdroj 3.38.0: app:445ac752 src/ui/duplicate-suggest.ts renderDuplicateSuggest (buttons: person notAdd + main, relation main + notAdd; shownCandidate = results[0]), notAddSuggestedPerson (forceCloseModal / closeRelationModal, setFocus, centerOnPerson, highlightPerson), offerDuplicateMerge (addUndoToastAction), src/ui/misc.ts addUndoToastAction, src/ui/person-modal.ts (createdFirstId), src/ui/relation-modal.ts (keepOpen return před offerDuplicateMerge; jen batchOpen = nová osoba) · strings.ts duplicates.notAdd, duplicates.mergeWith · CHANGELOG.cs.md 3.38.0 · dirigent:prace/1210-app-178-p1 -->
+<!-- zdroj 3.38.0: app:471774be src/ui/duplicate-suggest.ts alreadyChildNotes (druhý rodič z rel-other-parent-select) · strings.ts duplicates.alreadyChildOfCouple, alreadyChildOf · dirigent:prace/1210-app-ux-opravy Z12 -->
 <!-- zdroj: app:src/ui/duplicate-suggest.ts:22 MAX_SUGGESTIONS, :75 runDuplicateCheck · findSimilarPersons SIMILAR_PERSON_THRESHOLD · strings.ts duplicateSuggest.settingLabel, useExisting -->
+
+<a id="A5.6.3"></a>
+### A5.6.3 Merge people
+
+The window **Merge people** joins two people of one tree into one. It preselects which person to keep and which fact
+applies in a conflict; the user can change it. A fact only one of the people has is not lost.
+
+- **Which one to keep:** **Keep** holds the person with more data and links (filled facts, story, forms of the name,
+  e-mails, parents, partners, children, events, cited sources, photos and documents); on a tie the person from which
+  the window was opened. When the window keeps the other one, under **Keep** stands “more data and links · opened
+  from Jan Horak”. **Swap** (⇄) keeps the other person and computes the conflicts' defaults again. Another person
+  chosen in **Merge with** sets the defaults again: the person with more data is kept, on a tie the one in **Keep**.
+- **Without a second person:** a window opened for one person only fills **Merge with** with the most similar person
+  of the tree, with the note “most similar person – another can be picked”. It does not offer a stand-in person, nor
+  the person's parents or children; without a similar enough person the field stays empty.
+- **What happens:** the window's sentence, e.g. “Jan Horak will be merged into Jan Horák. Links, sources and photos
+  move over.”
+- **Conflicts:** only the given name, surname, date and place of birth and date and place of death, when both people
+  have them and they differ. Each has **Keep** or **Use from other**; the preselected choice carries a reason. The
+  first that applies decides:
+  1. name, facts of birth and death: the fact of one person is confirmed (by hand, by the research, or the status
+     proven or probable) or has a cited source and the other's fact none of these: that fact, “confirmed” or “has a
+     source”;
+  2. dates: the more precise date (day, then month, then year, then an estimate or a range): “more precise”;
+  3. given name and surname: the person with more data: “more data”;
+  4. otherwise **Keep** without a reason.
+- **A form not taken over:** under a conflict of the name stands e.g. “Jan Horak will be kept as another form of the
+  name.” The form goes whole to the other forms of the name (the surname not taken over with the resulting given name
+  and vice versa) as **Other spelling** ([A4.7.1](A4-surnames-and-families.md#A4.7.1)); it is not saved when the person
+  already has it or it equals the resulting name.
+- **Gaps are filled:** an empty fact of the kept person takes the other's value: given name (also instead of “?”),
+  surname, sex instead of unknown, date, place, address and age of birth and death, cause of death, titles, question,
+  deceased, the research number (REFN) with its type, story (not joined), portrait with its crop and date, the status
+  of a fact with the value taken over and also the manual confirmation of such a fact, the date as written in a GEDCOM
+  file. E-mails, other forms of the name with their kind, further parents and tags of another program are joined, each
+  once. It does not matter which person the window keeps.
+- **Controls:** app: the person menu › **More** › **Merge with…**; the person editor **Merge with…**; at a verdict of
+  the research **Merge…** ([A5.6.1](#A5.6.1)); after saving a new person **Merge with Jan Horák…** ([A5.6.2](#A5.6.2)).
+  In the window **Keep**, **Merge with**, ⇄ **Swap**, **Compare relatives** ([A5.6](#A5.6)), **Merge people**.
+- **Since:** app 3.38.0
+
+<!-- zdroj 3.38.0: app:445ac752 src/person-merge-defaults.ts personRichness, defaultKeep, backing (factConfirmation, researchConfirmation, STRONG_STATUS proven/probable → confirmed; factIsCited → source), datePrecision, defaultConflictChoice, namesNotTaken, src/ui/merge-ui.ts showPersonMergeDialog (bestDuplicateOf), setPersonMergePair, swapPersonMerge, updatePersonMergeHints, updatePersonMergeVariantNotes, updatePersonMergePreview (personMerge.into, why jen u předvybrané volby), detectFieldConflicts, src/merge/matching.ts bestDuplicateOf (SIMILAR_PERSON_THRESHOLD, bez zástupných, rodičů a dětí) · app:35b79ab8 src/person-merge-fill.ts fillMergeGaps (TEXT_GAPS, STATUS_OF, gedcomDates, isDeceased, refn, emails, addNameForms, story, photo, alsoChildOf, gedcomExtra, potvrzení) · src/ui/context-menu.ts, person-modal.ts btn-merge, duplicate-verdicts-ui.ts, duplicate-suggest.ts offerDuplicateMerge · strings.ts personMerge.* · CHANGELOG.cs.md 3.38.0 · dirigent:prace/1210-app-178-p1, 1210-app-178-p2, 1211-app-178-p3 -->
 
 <a id="A5.7"></a>
 ## A5.7 Not an error

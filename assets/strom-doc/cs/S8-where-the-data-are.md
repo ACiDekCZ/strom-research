@@ -123,7 +123,15 @@ počítači nesvítí, když výzkum drží všechny jeho úpravy.
   („Výzkum drží strom, ale portréty, fotky svazků a přílohy přidané od té doby jsou jen v prohlížeči.“). Platí to,
   jen když jsou takové všechny stromy, které ukazatel počítá. Zůstane-li neposlaná i úprava déle než 10 minut,
   ukazatel říká znovu **Jen v prohlížeči**.
+- **Od aplikace 3.38.0:**
+  - upozornění „Změny ve stromu „{název}“ jsou jen v tomto prohlížeči, který je může smazat. Je dobré strom
+    průběžně ukládat do souboru.“ se v jednom okně aplikace ukáže jen jednou. Zmizí s další změnou nebo zavřením;
+    pak to říká jen ukazatel. Zavřené se vrátí až u úpravy o den později. Neukáže se u stromu pod 10 osob,
+    s trvalým úložištěm prohlížeče, v režimu prohlížení a s vypnutým **Připomínat uložení do souboru**;
+  - krátké **Uloženo v souboru** po zhasnutí ukazatele se ukáže, jen když úpravy drží soubor, ne když prohlížeč
+    úložiště udělal trvalým.
 
+<!-- zdroj 3.38.0: app:4735179f src/ui/file-copy-ui.ts (FILE_COPY_NOTICE_KEY v sessionStorage, upozornění zmizí při další změně), src/file-copy.ts shouldShowNotice (persistent, viewMode, enabled, FILE_COPY_NOTICE_MIN_PERSONS 10, FILE_COPY_NOTICE_PAUSE_MS 24 h) · c0ee42a7 src/ui/file-copy-ui.ts flashSavedToFile (unsavedTreeCount 0) · strings.ts fileCopy.notice, savedShort, settingLabel · dirigent:prace/1210-app-ux-opravy C1, Z17 -->
 <!-- zdroj: app:e434e730, a678b253 src/browser-media.ts browserMediaFingerprint, browserMediaSafe, archiveHoldsAppMedia · src/ui/research-sync-ui.ts researchHoldsTree, RESEARCH_HOLD_MS=10 min, researchArchiveHoldsMedia · src/tree-manager.ts noteFileCopy (export bez fotek), learnMediaFingerprints · src/ui/file-copy-ui.ts unsavedOutsideResearch · strings.ts fileCopy.indicatorShort, indicatorTitle · dirigent:spec/108-kde-se-co-uklada K1b.1, K2.6 · 3.31.0: app 110f4109 src/ui/research-sync-ui.ts researchHoldsTree → photos, src/file-copy.ts unsavedKind (všechny stromy photos), strings.ts fileCopy.photosShort, photosTitle, photosMoreHint, noticePhotos, copyPhotosSince, copyPhotosNever · SPEC.md 1120-app-108-diry -->
 
 <a id="S8.5"></a>

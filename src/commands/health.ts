@@ -314,6 +314,7 @@ register(
         changed: !!opts.changed,
         ...(changed.since ? { since: changed.since } : {}),
         builtin: b as unknown as Record<string, unknown>,
+        sessions: est.total.sessions,
         words: {
           what: (id) => phrase(lang, "health.what", { id, checks: ai.join(", ") }),
           why: changed.report ? phrase(lang, "health.why.changed", { checks: checksWords(lang, ai), scope: where, since: changed.report }) : phrase(lang, "health.why", { checks: checksWords(lang, ai), scope: where }),

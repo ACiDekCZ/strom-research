@@ -210,10 +210,13 @@ Każdy wynik na zewnątrz ma blok **Ochrona osób żyjących** ([S11.2](#S11.2))
   lista, rodowód osoby). Wybór ręczny zostaje także po zmianie formatu ([A7.7](A7-book-pages-and-export.md#A7.7),
   [S6.6](S6-tree-from-another-program.md#S6.6)).
 - **Wyślij rodzinie:** tryb domyślny z Ustawień przy każdym otwarciu; osoby żyjące liczy się w zakresie (całe drzewo,
-  gałąź, osoba). Zakres **Tylko zmiany od ostatniego udostępnienia** nie ma wyboru: paczka zmian idzie z tą samą
-  ochroną co pierwotne udostępnienie („Zmiany są udostępniane z tą samą ochroną co pierwotne udostępnienie:
-  {tryb}.”). Gdy pierwotna ochrona nie jest znana (udostępnienie ze starszej wersji), obowiązuje tryb domyślny
-  z Ustawień i okno to mówi.
+  gałąź, osoba). Plik ze zmianami nie ma wyboru: idzie z tą samą ochroną co udostępnienie, do którego należy
+  ([A7.10.1](A7-book-pages-and-export.md#A7.10.1)).
+  - **Od aplikacji 3.38.0:** udostępnienie, którego ochrona nie jest znana (udostępnienie ze starszej wersji), idzie
+    tylko w całości; tryb domyślny z Ustawień nie jest podstawiany za ochronę udostępnienia. Osoby dodane przez
+    właściciela od udostępnienia idą w pliku ze zmianami chronione tak samo jak w udostępnieniu, nigdy w całości.
+    **Odeślij** u krewnego nie wybiera ochrony: osoby żyjące, które udostępnienie chroniło, zostają chronione, osoby
+    dodane przez krewnego idą w całości ([A7.10.3](A7-book-pages-and-export.md#A7.10.3)).
 - **Plakat:** okno **Eksport jako plakat** (SVG, PNG, Drukuj / PDF). Osoby żyjące liczy się wśród osób plakatu. Znak
   † i kolory linii rodowych pochodzą z chronionych danych: † mają tylko osoby, które reguła [S11.1](#S11.1) uważa za
   zmarłe.
@@ -284,7 +287,16 @@ Każdy wynik na zewnątrz ma blok **Ochrona osób żyjących** ([S11.2](#S11.2))
 - **Granice:** bez osób żyjących w wyniku wszystko idzie z pełnymi danymi i nie ma oznaczenia.
 - **Obowiązuje od:** aplikacja 3.33.0; **Pomiń żyjących** aplikacja 3.35.0; pakiet zmian z domami i listami,
   drukowanie widoku, Kontrola drzewa, CSV Statystyk, eksport Tabeli i teksty księgi aplikacja 3.36.0
+- **Od aplikacji 3.38.0:** ochrona udostępnienia obowiązuje też dla tego, co wraca. W odpowiedzi na **Wyślij rodzinie**
+  osoby żyjące drzewa są chronione, gdy chroniło je udostępnienie: nie nadpisują w drzewie imion, nazwisk ani dat.
+  Tego, co krewny zmienił u chronionych osób żyjących, w pakiecie zmian nie ma; pakiet niesie tylko, u kogo i które
+  dane, bez wartości, a podgląd i kreator pokazują to jako nieprzejęte ([A8.5.2](A8-merging-trees.md#A8.5.2)). To
+  samo dotyczy domów, które udostępnienie chroniło razem z ich żyjącymi mieszkańcami: ich zmiany nie zostaną przejęte,
+  a podgląd i kreator je wymieniają. Gdy ochrona udostępnienia nie jest znana (udostępnienie ze starszej wersji),
+  imiona z inicjałów i skrócone daty osób, które w odpowiedzi wyglądają na chronione, nie nadpiszą danych drzewa.
 
+<!-- zdroj 3.38.0: app:24a07080 src/share-owner.ts listShareChoices (privacyUnknown → jen celý), ownerChangePreview (addedWhole false), relativeBackPacket · src/ui/share-ui.ts renderSharePrivacyBlock (samePrivacyAs, backKeep jen při privacy ≠ full), submitShareDialog keepFull addedSinceShare · src/share.ts looksProtected · strings.ts share.samePrivacyAs, backKeep (samePrivacy a privacyUnknown odstraněny) · dirigent:spec/179 K1.2, K3.1, K5.2, K5.3 -->
+<!-- zdroj 3.38.0: app:0001db69 src/share.ts replyProtectedIds · 7aeea9b2, 51dce35c src/share-diff.ts heldBack · strings.ts shareDiff.sectionHeldBack, heldBackNote · dirigent:prace/1210-app-ux-opravy C8, C9 -->
 <!-- zdroj: app:11d35186, fe52bfb2 src/ui/encryption-ui.ts exportPresetPrivacy, exportLivingCount, src/ui/import-export.ts:589 (applyLivingPrivacy, privacyMarkFor) · bda4fd2c src/ui/share-ui.ts (getBaselinePrivacy ?? Nastavení), strings.ts share.samePrivacy, share.privacyUnknown, share.scopeChanges · src/ui/export-image-ui.ts posterPrivacyMode, :475 (deceased = !living) · 355a550d src/ui/book-ui.ts, strings.ts book.coverProtected, familyPages.privacyWarn · src/ui/family-pages-ui.ts winPrivacy, windowSetLiving · src/ui/person-page-ui.ts pv-compact, strings.ts privacy.compactPrefix, windowLine, personPage.privacyWho · 0ad8f5e9 src/ui/privacy-block.ts windowPrintFooterCss, privacy.printProtected, printPage · 51223455 src/ui/house-page-ui.ts · fbc447a0 src/ui/table-view/table-privacy.ts protectTableExport (LIVING_KEPT, checks null), table-ui.ts exportPersonListCsv, strings.ts table.exportPrivacyWhat, exportListTitle · src/ui/gift-tree-ui.ts (PRIVACY_ORDER, privacyModeLabel) -->
 <!-- zdroj: 3.36.0: app:64a62a22 src/output-privacy.ts protectForOutput, OUTPUT_STEPS (sharePacket jako share, shared: ručně skrytá poloha domu nikdy; treeHealth z chráněného stromu) · 1e30adb1 src/share-diff.ts (domy, úpravy rodů, seznamy osob; nepovinná pole), src/output-privacy.ts protectTreeLists, strings.ts share.packet houses, lineageFixes, personLists · 8a478dca src/ui/view-print-ui.ts (isPrintShortcut, isPosterView: ne map a table, viewPrintProtected mode ≠ full a žijící, person-page-modal → printPersonPage, beforeprint print-living-note), strings.ts poster.printLiving, printLivingOther · de24f68d src/tree-health-file.ts healthLivingReplacements (namedAsLiving, textPrivacyMode), src/ui/tree-health-dialog-ui.ts healthPrivacyLineHtml, strings.ts health.outputsLine · d484e066 src/ui/tree-stats-ui.ts exportTreeStatsCsv (statsExport, SettingsManager.getOutputPrivacy), strings.ts treeStats.export.livingLeftOut · a7493cf5 src/ui/table-view/table-privacy.ts (sloupce výzkumu z chráněných dat) · 4f704057 src/book.ts bookTitlePage (titleData = chráněný strom), src/person-page.ts, src/family-pages.ts (protectResearchRefs) · dd03f315 strings.ts familyPages.selLivingNote · CHANGELOG.cs.md 3.36.0 „Ochrana žijících ve všech výstupech“ · dirigent:spec/166 K1.2, K1.3, K1.5, K1.6, C3, C7, C8 -->
 <!-- zdroj: app:a85c48b3 strings.ts book.coverOmitted, titleAncestorsOnly, titleDescendantsOnly, titleGiftOnly, omitNothing, personPage.omitLeft, giftTree.statShort.omit · src/book.ts:222 (žijící výchozí osoba: název bez jména), :237, :314 · src/person-page.ts:575 · src/gift-guide.ts:229 (omit: jen domácnost a výjimky, omitted) · src/house-page.ts:389 omitLiving · src/settings.ts:816 (omit jako výchozí) -->

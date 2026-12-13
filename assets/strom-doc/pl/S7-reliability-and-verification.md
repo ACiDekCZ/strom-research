@@ -287,7 +287,14 @@ badanie akurat nie pracuje, aplikacja proponuje przetworzyć ją od razu.
   komunikat → **Przetwórz teraz**. Terminal: `strom verify bulk --scope … --try N` („próba, na początku kolejki:
   weźmie ją następna sesja”).
 - **Obowiązuje od:** aplikacja 3.31.0, badanie 1.36.0
+- **Od aplikacji 3.38.0 (badanie 1.43.0):** **Przetwórz teraz** otwiera okno uruchomienia zawężone do zadań próby:
+  nagłówek z ich liczbą, bez **Automatycznie** i **Tylko 5 zadań**, **Jako pierwsze** z ich pierwszym zadaniem
+  i **Kolejne (n)**, blok **Agent** z wyborem agenta, modelu i dokładności dla tego przebiegu
+  ([S4.2.3](S4-research-from-the-app.md#S4.2.3)) i **Uruchom** (oznaczenie AI i terminal). Dopiero to otwiera terminal
+  jak dotąd. Ze starszym badaniem terminal otwiera jedno kliknięcie jak dotąd. Na urządzeniu blok **Agent** jest
+  w arkuszu, pola jedno pod drugim.
 
+<!-- zdroj: app:fb6f4fff src/ui/verify-person-ui.ts processNow → okno spuštění s tasks (nadpis s počtem, bez Automaticky a Jen N, Jako první přijde + Další, do=tasks&task= jen se změněnými poli), src/ui/research-ui.ts (bez run.choose jedno kliknutí), list zařízení (blok Agent, 3 pole 44 px pod sebou), Zkusit znovu stejný odkaz, okno Přehledu předá volbu hlavnímu · dirigent:spec/181 -->
 <!-- zdroj: dirigent:spec/065-spolehlivost-a-znovu-overeni K7.1–K7.3 · prace/1119-app-065-p7, 1119-research-065-p7-drobnosti · app:f19d34cb src/ui/verify-person-ui.ts (tryHead: verify.tryFirst → tryFirstSubHead; bulkNote(knowsTitle › section); showVerifyBulkStarted: BULK_PROCESS_MS 15 s, closable, activeResearchNoAgent, work do=tasks workTasks, researchLinkFlags) · src/research-verify.ts verifyBulkStartedKind (plain / next / head / process: working false, work.tasks, workTaskIds) · src/verify-ui-model.ts VERIFY_TRY_PEOPLE 5 · strings.ts verify.tryFirstSubHead, bulkNote, bulkStartedIdle, bulkStartedNext, bulkStartedHead, processNow, bulkStarted · research:7116bb60 src/core/verify.ts verifyBulk (try → priority 3, queueAt next, first), src/commands/verify.ts (working), src/cli/menu-links.ts workOn (jen open a nedržené, asks výchozí ne, run --task), src/core/links.ts (task= jen s do=tasks, 1–100) · cs.json ui.verify.bulk.first, ui.link.work.picked.head, ui.link.work.picked, ui.link.work.picked.gone, ui.link.work.picked.none · CHANGELOG.cs.md 1.36.0 (dvě zkoušky v pořadí zadání) -->
 
 <a id="S7.6"></a>
