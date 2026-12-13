@@ -256,6 +256,14 @@ const TO_COME: [string, string, unknown][] = [
   // the card of the step for the agent's browser hidden, shown again (spec 156 K3.3): a device's too
   ["POST", "browser/fix", { key: "permit:archive.example.org" }],
   ["POST", "browser/fix", { do: "show" }],
+  // the suggestions of new lines and those closed (spec 183): shown on a device too
+  ["GET", "directions/suggest", undefined],
+];
+
+/** What the app does not call yet, the computer's alone: a suggestion of a new line closed or offered again (spec 183). */
+const TO_COME_COMPUTER: [string, string, unknown, string][] = [
+  ["POST", "directions/suggest/S-A-P0007", { do: "close" }, "directions.suggest"],
+  ["POST", "directions/suggest/S-B-P0012", { do: "reopen" }, "directions.suggest"],
 ];
 
 test("the app's routes at one commit of its sources", () => {
@@ -294,4 +302,12 @@ test("every route of the app has a decision for a device, and the gateway keeps 
 
 test("what the app does not call yet: a device's (the browser card hidden)", () => {
   for (const [m, p, b] of TO_COME) assert.ok(deviceAllows(m, p, b).ok, `${m} ${p} ${JSON.stringify(b)}`);
+});
+
+test("what the app does not call yet, the computer's: a suggestion of a line closed or offered again (spec 183)", () => {
+  for (const [m, p, b, action] of TO_COME_COMPUTER) {
+    const allowed = deviceAllows(m, p, b);
+    assert.ok(!allowed.ok, `${m} ${p}: refused on a device`);
+    assert.equal((allowed as { action: string }).action, action);
+  }
 });

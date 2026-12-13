@@ -36,7 +36,7 @@ const SETTING_ON_OFF: Record<string, Record<string, "on" | "off">> = {
 };
 
 /** The settings of a research said with their number. */
-const SETTING_NUMBERS = new Set(["brief.budget", "run.minutes", "read.parallel", "web.perHost", "queue.offLineShare", "queue.suggestTasks", "search.ageMargin", "books.minTasks", "queue.suggestPersons", "excerpts.mb", "sync.importAsk"]);
+const SETTING_NUMBERS = new Set(["brief.budget", "run.minutes", "read.parallel", "web.perHost", "queue.offLineShare", "queue.suggestTasks", "search.ageMargin", "books.minTasks", "queue.suggestPersons", "queue.suggestAgainDays", "excerpts.mb", "sync.importAsk"]);
 
 /**
  * A setting of the research changed (the summary strom config set writes: "tree setting <key> = <value>", "tree setting
@@ -552,6 +552,11 @@ export function changeLines(tree: Tree, ops: Op[], subject: string, lang: string
     // the person's choice for a branch off the lines, or an answer to a line proposed for it (quality/offline.json)
     if (o.op === "offline.set" || o.op === "offline.answer") {
       say(phrase(lang, o.op === "offline.set" ? "log.offline.set" : "log.offline.answer", { who: who(o.targets[0]) }));
+      continue;
+    }
+    // a suggestion of a new line closed by the person, or opened again (quality/suggest.json, quality/offline.json; spec 183)
+    if (o.op === "suggest.close" || o.op === "suggest.reopen") {
+      say(phrase(lang, o.op === "suggest.close" ? "log.suggest.close" : "log.suggest.reopen", { who: who(o.targets[0]) }));
       continue;
     }
     // the names of participants set apart from their notes by strom's fix, or put back (quality/participant-names.json)

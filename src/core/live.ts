@@ -833,11 +833,26 @@
 //                          G… for note) — {direction, head, parent}, the line last in the order of work; its tasks come
 //                          with the next run. name missing: made in the research's language. branch (B-P…): strom research
 //                          new --branch — the branch goes with the new line, its proposal answered (404 offline.none: no
-//                          such branch now, nothing made).
+//                          such branch now, nothing made). suggestion (S-…; feature directions.suggest): the suggestion it
+//                          came from, said in the record of the operation only (unknown or stale: never refused).
 //                          400 directions.body, 404 directions.person, 409 directions.exists {existing {id, name, state}}
 //                          (the same person and kind — a question: the same question — in any state). moveTasks:
 //                          true|false (feature directions.move): --move-tasks | --keep-tasks, the tasks of the wider
 //                          lines it is inside about its people only (open or waiting, no line paused) — moved: n more
+//   GET <token>/directions/suggest  the suggestions of new lines now (spec 183, feature directions.suggest; core/suggest.ts):
+//                          as /status suggest; ?closed=1 those the person closed that would be valid now, the newest
+//                          first: {closed: [{id, type, person, direction, name, at, why (the numbers when closed)}], head}.
+//                          /status suggest {at, head, rev (sha1 of items, 12), items: [≤ 5, ≤ 3 a type: {id: S-A-P…, type:
+//                          ends, person, direction: ancestors, name, why {ends, gens [from, to]}, people [≤ 5], estimate
+//                          {tasks}, back? {at, by: ends|gen, was, now}} | {id: S-B-P…, type: branch, person, direction:
+//                          ancestors|descendants, name, branch, waiting: W-B-P…, why {tasks, persons, nearest?}, back? {at,
+//                          by: tasks|persons, was, now}}], closed: n, againDays} — kept by the head, the day and the
+//                          settings (not worked out for every /status); none in an archive, a research waiting for its
+//                          agent, or with queue.suggestLines no. 409 directions.archive, 503 research.busy (+ Retry-After)
+//   POST <token>/directions/suggest/<S-…>  {do: close|reopen}: strom research suggest S-… --close|--reopen — {suggest,
+//                          head, parent}; a branch closed is its answer keep (W-B-P… goes too), reopen forgets the closing.
+//                          400 suggest.body, 404 suggest.none (close: not suggested now; reopen: not closed, or not valid
+//                          now). Never a device's (403 device.computer-only)
 //   POST <token>/directions/preview  the same body: nothing written — {ok, inside: [the wider lines it would be inside],
 //                          move: how many of their tasks would move} (move 0: nothing to ask; feature directions.move)
 //   POST <token>/directions/<G…>/gather/undo  strom research gather G… --undo: the line's last taking given back —
@@ -1208,6 +1223,7 @@ import { effectiveDirection, scopes, type Scope } from "./directions.ts";
 import { gatherPreview, lastGather } from "./gather.ts";
 import { linePeople } from "./frontier.ts";
 import { BRANCH_MODES, branchJson, branchKey, branchModeOf, branchOf, lineOf, OFFLINE_FILE, offLineJson, offLineView, placer, readOffline, type BranchView, type OfflineFile, type OffLineView, type Placed } from "./offline.ts";
+import { closedSuggestions, suggestKey, suggestNow, type SuggestNow } from "./suggest.ts";
 import { directionsOf, directionsRev, placesJson } from "./tablemarks.ts";
 import { ancestorGenerations, displayName, peopleFound, primaryName } from "./people.ts";
 import { parseNameEid } from "./namestatus.ts";
@@ -2558,7 +2574,7 @@ const MEDIA_REF_UNKNOWN = "sync.media-ref-unknown";
 /** How many hashes POST /media/known takes at once. */
 export const MEDIA_KNOWN_MAX = 5000;
 
-export const BRIDGE_FEATURES = ["sync.again", "sync.undoneSince", "sync.takenBack", "sync.conflictEdit", "sync.since", "sync.ids", "family.noCouple", "family.alone", "adopt.transfer", "adopt.empty", "material.list", "person.titles", "media.codes", "hypothesis.links", "status.recent", "spend.readers", "hypothesis.intree", "archive.permission", "task.check", "waiting.groups", "waiting.sent", "waiting.note", "batch.kept", "live.end", "whats.new", "terminal.choice", "person.marriedSurname", "phone", "read.now", "read.sync", "excerpt.get", "log.sources", "material.assign", "material.thumb", "seal.foreign", "tree.state", "disk.full", "tree.notDownloaded", "sync.removed", "tree.kind", "experiments", "experiments.off", "experiments.link", "experiments.split", "history.events", "history.hide", "experiments.pace", "history.first", "history.regions", "history.hide.all", "history.skip", "history.map", "history.delete", "history.delete.restore", "stories.history", "history.place", "surnames.suggest", "surnames.read", "lineage.read", "duplicates.judge", "quality.dismiss", "quality.read", "person.primary", "fixes.list", "fixes.towns", "history.back", "places.identify", "places.answer", "places.undo", "tasks.offLine", "status.busy", "history.kinds", "history.align", "places.nameKinds", "directions.edit", "directions.order", "directions.found", "directions.people", "directions.places", "offLine.branches", "queue.own", "story.sources", "queue.page", "status.parts", "waiting.answer", "waiting.answer.edit", "browser.state", "working.place", "working.family", "working.helps", "hypotheses.decide", "sources.confirm", "read.sourceTask", "read.sourceTask.unsure", "read.choose", "read.choices.now", "read.source", "read.sourceEntry", "read.blindText", "read.kinds", "read.variantKind", "read.readerState", "live.idle", "live.stop", "live.start", "sources.proposal", "sources.proposal.undo", "origin", "origin.ids", "origin.import", "verify", "verify.bulk", "facts.confirm", "verify.stop", "verify.seen", "ged.stale", "facts.confirm.value", "ged.etag", "ged.imagesByHash", "hypothesis.decide.link", "hypotheses.accept.link", "sources.fields", "sources.split", "queue.search", "queue.next", "work.link", "run.tasks", "queue.kind", "work.tasks", "verify.tryFirst", "event.share", "citations.order", "sync.notWritten.codes", "citations.main", "citations.remove", "books", "media.app", "material.links", "material.edit", "material.uses", "material.sort", "tasks.audit", "handoffs", "material.sourceOf", "material.left", "material.sameAs", "material.accepted", "material.decided", "material.sortRun", "material.delete", "inbox.aside", "source.retract", "material.trees", "census", "house", "house.material", "house.confirm", "house.import", "house.auto", "house.request", "house.chat", "house.look", "house.story", "house.located", "house.lookKnown", "house.storyState", "house.lookImage", "agent.login", "name-status", "task.holds", "archive.holds", "media.queued", "media.known", "intake.auto", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sync.mediaRef", "person.contact", "person.marriageOrder", "media.list", "media.list.source", "waiting.gain", "sort.confirm", "working.saving", "waiting.retry", "sort.confirm.app", "run.confirm", "finds", "finds.person", "glance", "people.search", "waiting.import", "waiting.sentDay", "waiting.persons", "material.houses", "health", "health.ai", "audit.decide", "diary", "diary.range", "diary.search", "log.since", "diary.houses", "working.sessionSince", "queue.state", "queue.kinds", "queue.ownNext", "queue.bulk", "queue.searchPos", "task.takeBack", "run.choose", "settings.agent", "run.finish", "browser.fix", "books.whole", "books.fix", "inbox.zip", "ask", "find", "history.tasks", "history.plan", "history.drop.keep", "history.delete.bulk", "history.hide.bulk", "experiments.historyMode", "experiments.historyPlaces.on", "history.place.direct", "task.instruction", "task.undo", "app.records", "quality.house", "decide.here", "decide.parents", "decide.person", "decide.note", "decide.bulk", "decide.by", "decide.claims", "hypothesis.stays", "hypothesis.wrote", "waiting.check", "here.state", "ged.building", "house.picture", "house.takePicture"] as const;
+export const BRIDGE_FEATURES = ["sync.again", "sync.undoneSince", "sync.takenBack", "sync.conflictEdit", "sync.since", "sync.ids", "family.noCouple", "family.alone", "adopt.transfer", "adopt.empty", "material.list", "person.titles", "media.codes", "hypothesis.links", "status.recent", "spend.readers", "hypothesis.intree", "archive.permission", "task.check", "waiting.groups", "waiting.sent", "waiting.note", "batch.kept", "live.end", "whats.new", "terminal.choice", "person.marriedSurname", "phone", "read.now", "read.sync", "excerpt.get", "log.sources", "material.assign", "material.thumb", "seal.foreign", "tree.state", "disk.full", "tree.notDownloaded", "sync.removed", "tree.kind", "experiments", "experiments.off", "experiments.link", "experiments.split", "history.events", "history.hide", "experiments.pace", "history.first", "history.regions", "history.hide.all", "history.skip", "history.map", "history.delete", "history.delete.restore", "stories.history", "history.place", "surnames.suggest", "surnames.read", "lineage.read", "duplicates.judge", "quality.dismiss", "quality.read", "person.primary", "fixes.list", "fixes.towns", "history.back", "places.identify", "places.answer", "places.undo", "tasks.offLine", "status.busy", "history.kinds", "history.align", "places.nameKinds", "directions.edit", "directions.order", "directions.found", "directions.people", "directions.places", "offLine.branches", "queue.own", "story.sources", "queue.page", "status.parts", "waiting.answer", "waiting.answer.edit", "browser.state", "working.place", "working.family", "working.helps", "hypotheses.decide", "sources.confirm", "read.sourceTask", "read.sourceTask.unsure", "read.choose", "read.choices.now", "read.source", "read.sourceEntry", "read.blindText", "read.kinds", "read.variantKind", "read.readerState", "live.idle", "live.stop", "live.start", "sources.proposal", "sources.proposal.undo", "origin", "origin.ids", "origin.import", "verify", "verify.bulk", "facts.confirm", "verify.stop", "verify.seen", "ged.stale", "facts.confirm.value", "ged.etag", "ged.imagesByHash", "hypothesis.decide.link", "hypotheses.accept.link", "sources.fields", "sources.split", "queue.search", "queue.next", "work.link", "run.tasks", "queue.kind", "work.tasks", "verify.tryFirst", "event.share", "citations.order", "sync.notWritten.codes", "citations.main", "citations.remove", "books", "media.app", "material.links", "material.edit", "material.uses", "material.sort", "tasks.audit", "handoffs", "material.sourceOf", "material.left", "material.sameAs", "material.accepted", "material.decided", "material.sortRun", "material.delete", "inbox.aside", "source.retract", "material.trees", "census", "house", "house.material", "house.confirm", "house.import", "house.auto", "house.request", "house.chat", "house.look", "house.story", "house.located", "house.lookKnown", "house.storyState", "house.lookImage", "agent.login", "name-status", "task.holds", "archive.holds", "media.queued", "media.known", "intake.auto", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sync.mediaRef", "person.contact", "person.marriageOrder", "media.list", "media.list.source", "waiting.gain", "sort.confirm", "working.saving", "waiting.retry", "sort.confirm.app", "run.confirm", "finds", "finds.person", "glance", "people.search", "waiting.import", "waiting.sentDay", "waiting.persons", "material.houses", "health", "health.ai", "audit.decide", "diary", "diary.range", "diary.search", "log.since", "diary.houses", "working.sessionSince", "queue.state", "queue.kinds", "queue.ownNext", "queue.bulk", "queue.searchPos", "task.takeBack", "run.choose", "settings.agent", "run.finish", "browser.fix", "books.whole", "books.fix", "inbox.zip", "ask", "find", "history.tasks", "history.plan", "history.drop.keep", "history.delete.bulk", "history.hide.bulk", "experiments.historyMode", "experiments.historyPlaces.on", "history.place.direct", "task.instruction", "task.undo", "app.records", "quality.house", "decide.here", "decide.parents", "decide.person", "decide.note", "decide.bulk", "decide.by", "decide.claims", "hypothesis.stays", "hypothesis.wrote", "waiting.check", "here.state", "ged.building", "house.picture", "house.takePicture", "directions.suggest"] as const;
 
 /**
  * What only a research with its agent here does (accepts.read: none in an archive, nor where it waits for its agent);
@@ -3133,6 +3149,32 @@ function directionsRevAt(tree: Tree, h: string): string {
   const rev = directionsRev(directionsOf(tree));
   if (h) directionsRevs.set(tree.root, { head: h, rev });
   return rev;
+}
+
+/** The suggestions of new lines of each research (spec 183 V4): worked out once a head, a day and the settings. */
+const suggestKept = new Map<string, { key: string; value: SuggestNow }>();
+
+/** The suggestions of new lines now (undefined with queue.suggestLines no), kept until the head, the day or the settings change. */
+function suggestCached(tree: Tree, settings: Settings, h: string): SuggestNow | undefined {
+  const s = settings.suggestLines(tree.config);
+  if (!s.on) return undefined;
+  let config = "";
+  try {
+    config = String(fs.statSync(configFile(tree.env)).mtimeMs);
+  } catch {
+    config = "-";
+  }
+  const key = [h, now().slice(0, 10), JSON.stringify(s), settings.offLine(tree.config), settings.mainPerson(tree.config) ?? "", config].join("|");
+  const had = suggestKept.get(tree.root);
+  if (h && had && had.key === key) return had.value;
+  const value = suggestNow(tree, settings, h);
+  if (h) suggestKept.set(tree.root, { key, value });
+  return value;
+}
+
+function suggestStatus(tree: Tree, settings: Settings, h: string): { suggest?: SuggestNow } {
+  const value = suggestCached(tree, settings, h);
+  return value ? { suggest: value } : {};
 }
 
 /** What the app may do with the lines here (/status caps): nothing in an archive or a research waiting for its agent. */
@@ -4198,6 +4240,9 @@ export function status(root: string, env: Env, version?: string, seen?: Readings
     queueCounts: queueCounts(ranked, order?.parked.length ?? 0, order?.rev, takers),
     // the work off the lines of a research of several (spec 038 K7): the tree's choice, the branches, which grow
     ...(archive ? {} : timed("offLine", () => offLineOf(tree, settings, all, ranked))),
+    // the suggestions of new lines (spec 183): kept by the head, the day and the settings — none in an archive, a
+    // research waiting for its agent, or with queue.suggestLines no
+    ...(archive ? {} : timed("suggest", () => suggestStatus(tree, settings, last.head))),
     // the books the tasks need (spec 105, feature books): those waited on, those offered to download — none in an
     // archive or a research waiting for its agent
     ...(archive ? {} : { books: timed("books", () => booksStatus(tree, settings)) }),
@@ -5564,6 +5609,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     if (req.method === "POST" && t === token && what === "directions" && !rest) {
       const id = sub ? decoded(sub).toUpperCase() : undefined;
       if (!sub && !act) writeFor(req, res, origin, directionNew());
+      else if (sub === "suggest") writeFor(req, res, origin, suggestWrite(act ? decoded(act) : ""));
       else if (sub === "order" && !act) writeFor(req, res, origin, directionsOrder());
       else if (sub === "preview" && !act) writeFor(req, res, origin, directionPreview());
       else if (id && /^G\d{1,9}$/.test(id) && !act) writeFor(req, res, origin, directionEdit(id));
@@ -5780,6 +5826,18 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
           if (h) directionsRevs.set(root, { head: h, rev });
           res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(JSON.stringify({ people: directionPeople(tree, all), places: placesJson(d.places), lines: d.lines, branches: d.branches, rev, head: h }));
         }
+      } else if (what === "directions" && sub === "suggest" && !act) {
+        // the suggestions of new lines (spec 183): those now, or ?closed=1 those the person closed — never while written
+        const json = (code: number, body: unknown, retry?: number) => res.writeHead(code, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...(retry ? { "Retry-After": String(retry) } : {}) }).end(JSON.stringify(body));
+        const holder = liveHolder(path.join(root, ".strom", "tree.lock"));
+        const tree = Tree.open(root, env);
+        const q = new URLSearchParams((req.url ?? "").split("?")[1] ?? "");
+        const settings = new Settings(env, {});
+        const h = headHere();
+        if (writing || adopting || personWriting || (holder && !(holder.pid === process.pid && holder.host === os.hostname()))) json(503, { ...refusal("the research is being written: ask again in a while", "research.busy"), retry: 5 }, 5);
+        else if (actsAsArchive(tree)) json(409, directionsArchive(tree).body);
+        else if (q.get("closed") === "1") json(200, { closed: settings.suggestLines(tree.config).on ? closedSuggestions(tree, settings) : [], head: h });
+        else json(200, suggestCached(tree, settings, h) ?? null);
       } else if (what === "offline" && sub && !act) {
         // one branch off the lines and all its open tasks (also those not taken): never in an archive, never while written
         const json = (code: number, body: unknown, retry?: number) => res.writeHead(code, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...(retry ? { "Retry-After": String(retry) } : {}) }).end(JSON.stringify(body));
@@ -8435,7 +8493,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
    */
   /** The body of a new line checked (POST /directions and its preview): what is wrong as the answer, else the person. */
   const newLineOf = (tree: Tree, body: Record<string, unknown>): { code: number; body: Record<string, unknown> } | { p: Person; key?: string } => {
-    const known = ["person", "direction", "name", "question", "limits", "note", "branch", "moveTasks"];
+    const known = ["person", "direction", "name", "question", "limits", "note", "branch", "moveTasks", "suggestion"];
     if (Object.keys(body).some((k) => !known.includes(k))) return badDirection(`the body: ${known.join(", ")}`);
     const { person, direction, name, question, limits, note, branch, moveTasks } = body;
     if (typeof person !== "string" || !/^P\d{1,9}$/i.test(person)) return badDirection("person: the ID of a person (P…)");
@@ -8446,6 +8504,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     if (badLimits) return badDirection(badLimits);
     if (note !== undefined && !textOk(note, 20_000)) return badDirection("note: a text of at most 20000 characters");
     if (moveTasks !== undefined && typeof moveTasks !== "boolean") return badDirection("moveTasks: true or false");
+    // the suggestion it came from (spec 183): into the record of the operation only — unknown or stale never refuses
+    if (body.suggestion !== undefined && (typeof body.suggestion !== "string" || body.suggestion.length > 40)) return badDirection("suggestion: S-A-P… or S-B-P…");
     const key = branch === undefined ? undefined : branchKey(branch);
     if (branch !== undefined && (typeof branch !== "string" || branch.length > 40 || !key)) return badDirection("branch: B-P…");
     if (actsAsArchive(tree)) return directionsArchive(tree);
@@ -8523,6 +8583,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         if ("code" in ok) return ok;
         const { p, key } = ok;
         const { direction, name, question, limits, note, moveTasks } = body as { direction: string; name?: string; question?: string; limits?: unknown; note?: string; moveTasks?: boolean };
+        const suggestion = suggestKey(body.suggestion);
         withMove = moveTasks !== undefined;
         before = headHere();
         const l = (limits ?? {}) as { generations?: number; before?: number };
@@ -8535,6 +8596,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
             ...(l.generations ? ["--generations", String(l.generations)] : []),
             ...(l.before ? ["--before", String(l.before)] : []),
             ...(key ? ["--branch", key] : []),
+            ...(suggestion ? ["--suggestion", suggestion] : []),
             // the tasks of the wider lines it is inside about its people only (spec 126 K2.15): the app asked the person
             ...(moveTasks === true ? ["--move-tasks"] : moveTasks === false ? ["--keep-tasks"] : []),
             "--", title,
@@ -8555,6 +8617,36 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         return { direction: directionNow(tree, id) ?? null, ...moved, head: h, parent: before };
       },
       refused(_tree, code, why, data) {
+        return directionRefused(code, why, data);
+      },
+    };
+  };
+
+  /**
+   * A suggestion of a new line closed or offered again (POST /directions/suggest/<S-…>, spec 183): strom research suggest
+   * S-… --close|--reopen — {suggest (as /status suggest), head, parent}; 404 suggest.none when it is not suggested now
+   * (close) or not closed (reopen).
+   */
+  const suggestWrite = (raw: string): AppWrite => {
+    let before = "";
+    return {
+      what: `the suggestion ${raw.slice(0, 40)}`,
+      codes: { badBody: "suggest.body", busy: "research.busy", failed: "suggest.failed" },
+      busyStatus: 503,
+      ask(tree, body) {
+        if (Object.keys(body).some((k) => k !== "do") || (body.do !== "close" && body.do !== "reopen")) return { code: 400, body: refusal(`the body: {"do": "close"|"reopen"}`, "suggest.body") };
+        if (actsAsArchive(tree)) return directionsArchive(tree);
+        const key = suggestKey(raw);
+        if (!key || !new Settings(env, {}).suggestLines(tree.config).on) return { code: 404, body: refusal(`no suggestion ${raw.slice(0, 40)}`, "suggest.none", { id: raw.slice(0, 40) }) };
+        before = headHere();
+        return { args: ["research", "suggest", key, body.do === "close" ? "--close" : "--reopen"] };
+      },
+      done(tree, _data, h) {
+        return { suggest: suggestCached(tree, new Settings(env, {}), h), head: h, parent: before };
+      },
+      refused(_tree, code, why, data) {
+        if (code === "suggest.none") return { code: 404, body: refusalOf(why, data, code) };
+        if (code === "suggest.body") return { code: 400, body: refusal(why, code) };
         return directionRefused(code, why, data);
       },
     };

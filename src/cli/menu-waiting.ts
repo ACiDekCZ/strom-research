@@ -927,7 +927,7 @@ async function decideBranch(ctx: Context, run: Run, lang: string, root: string, 
     return startDirection(ctx, run, lang, root, kinds[k]!, ["--person", b.person], name, question, b.id);
   }
   if ((await run(["offline", "answer", b.id, i === 2 ? "keep" : "never"], true)) !== 0) return;
-  out(t(i === 2 ? "ui.wait.branch.done.keep" : "ui.wait.branch.done.never"));
+  out(i === 2 ? t("ui.wait.branch.done.keep", { days: ctx.settings.suggestLines(tree.config).againDays }) : t("ui.wait.branch.done.never"));
 }
 
 /**

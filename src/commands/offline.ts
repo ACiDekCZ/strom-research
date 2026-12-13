@@ -151,8 +151,8 @@ register(
     person: "The answer for a branch that grows is the user's own: the Strom app, or strom → What waits — never an agent",
     description:
       "The user's answer to What waits (a branch off the lines grew): line — its tasks help the nearest line (or\n" +
-      "--line G…); keep — as it is (proposed again only at twice the size); never — not researched. A new line for\n" +
-      "it: strom research new … --person <its person> --branch B-….",
+      "--line G…); keep — as it is (proposed again only at twice the size, after queue.suggestAgainDays days); never\n" +
+      "— not researched. A new line for it: strom research new … --person <its person> --branch B-….",
     args: [
       { name: "branch", description: "B-<person ID>", required: true },
       { name: "answer", description: "line, keep or never", required: true },

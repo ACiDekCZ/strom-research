@@ -733,7 +733,7 @@ async function offLineMenu(ctx: Context, run: Run, lang: string, root: string | 
           label: t(mode === "never" ? "ui.offline.suggest.idle" : "ui.offline.suggest", { state: t(suggest.on ? "ui.settings.on" : "ui.settings.off") }),
           act: async () => {
             // with never nothing off the lines is taken: no branch grows into the queue, nothing proposed — said so
-            out(mode === "never" ? t("ui.offline.suggest.never") : t("ui.offline.suggest.about", { tasks: suggest.tasks, persons: suggest.persons }));
+            out(mode === "never" ? t("ui.offline.suggest.never") : t("ui.offline.suggest.about", { tasks: suggest.tasks, persons: suggest.persons, days: suggest.againDays }));
             if (!(await ctx.confirm(t(suggest.on ? "ui.offline.suggest.off" : "ui.offline.suggest.on"), false))) return;
             await run(["config", "set", "queue.suggestLines", suggest.on ? "no" : "yes", ...(own("queue.suggestLines", tree) ? ["--for-tree"] : [])], true);
           },

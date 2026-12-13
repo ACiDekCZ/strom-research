@@ -389,6 +389,8 @@ export interface BranchView extends Branch {
   own: boolean;
   /** It grows: a line is proposed for it (What waits, core/waiting.ts). */
   grows?: true;
+  /** The person kept it off the lines (answered keep) and it would be proposed but for that: a closed suggestion (core/suggest.ts). */
+  kept?: true;
 }
 
 /** The research's work off the lines as a whole (undefined: fewer than two lines). */
@@ -441,7 +443,9 @@ export function offLineView(tree: Tree, settings: Settings, all: Scope[] = scope
     if (!ts.length && !own) continue;
     known.add(b.person);
     const v: BranchView = { ...b, tasks: ts, mode: own?.mode ?? mode, ...(own?.mode === "line" && own.line ? { line: own.line } : {}), own: !!own };
-    if (grows(v, file, mode, suggest)) v.grows = true;
+    const g = grows(v, file, mode, suggest);
+    if (g === true) v.grows = true;
+    else if (g === "kept") v.kept = true;
     views.push(v);
   }
   const dist = (b: BranchView) => found.of.get(b.person)?.dist ?? NEAREST_STEPS + 1;
@@ -449,17 +453,29 @@ export function offLineView(tree: Tree, settings: Settings, all: Scope[] = scope
   return { mode, own: settings.resolve("queue.offLine", tree.config) !== undefined, share: settings.offLineShare(tree.config), suggest: suggest.on, tasks: off, queued, ownTasks: tasks.filter((t) => t.queueAt).length, branches: views };
 }
 
+/** Whole days from a time (ISO) until now; a time not read: as long ago as can be. */
+export function daysSince(at: string | undefined, now = Date.now()): number {
+  const t = at ? Date.parse(at) : NaN;
+  return Number.isFinite(t) ? (now - t) / 86_400_000 : Infinity;
+}
+
 /**
  * Whether a line is proposed for a branch (K7.0 d): its choice is the tree's, the person wants lines proposed, the tree
  * takes work off the lines, and it reached queue.suggestTasks tasks or queue.suggestPersons people — after an answer
- * only twice as many as then. Computed when read: nothing is written until the person answers.
+ * only twice as many as then; after keep also no sooner than queue.suggestAgainDays days after it (spec 183 V5).
+ * "kept": it would be proposed but for the person's keep (a closed suggestion). Computed when read: nothing is written
+ * until the person answers.
  */
-function grows(b: BranchView, file: OfflineFile, mode: OffLine, s: { on: boolean; tasks: number; persons: number }): boolean {
+function grows(b: BranchView, file: OfflineFile, mode: OffLine, s: { on: boolean; tasks: number; persons: number; againDays: number }): boolean | "kept" {
   if (b.own || !s.on || mode === "never") return false;
   const a = file.answers[b.person];
   const tasks = b.tasks.length;
   const persons = b.persons.length;
-  return tasks >= Math.max(s.tasks, a ? 2 * a.tasks : 0) || persons >= Math.max(s.persons, a ? 2 * a.persons : 0);
+  const reached = tasks >= s.tasks || persons >= s.persons;
+  const doubled = tasks >= Math.max(s.tasks, a ? 2 * a.tasks : 0) || persons >= Math.max(s.persons, a ? 2 * a.persons : 0);
+  if (a?.do !== "keep") return doubled;
+  if (doubled && daysSince(a.at) >= s.againDays) return true;
+  return reached ? "kept" : false;
 }
 
 /** One branch of the research by its key (undefined: none, or no branch now). */

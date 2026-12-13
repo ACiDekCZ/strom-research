@@ -103,7 +103,8 @@ function readAllowed(what: string, sub: string | undefined, act: string | undefi
       // its list, what a material is used for, a sort asked (K3.15) — never the list of the sorts
       return n === 1 || (n === 3 && sub !== "sort" && act === "uses") || (n === 3 && sub === "sort");
     case "directions":
-      return n === 2 && sub === "people";
+      // who is in which line; the suggestions of new lines and those closed (spec 183: shown only)
+      return n === 2 && (sub === "people" || sub === "suggest");
     case "history":
       return n === 1 || (n === 2 && sub === "align");
     case "sources":
@@ -212,7 +213,8 @@ function writeAllowed(what: string, sub: string | undefined, act: string | undef
         if (n === 3 && act === "state") return undefined;
         if (n === 4 && act === "gather" && rest === "undo") return undefined;
       }
-      return deny(sub === "preview" ? "directions.preview" : "directions");
+      // a suggestion of a new line closed or offered again (spec 183): the computer's
+      return deny(sub === "preview" ? "directions.preview" : sub === "suggest" ? "directions.suggest" : "directions");
     case "queue":
       // a task's turn, put aside, given up, brought back (spec 157 K1.4), or many at once (spec 180 K1, POST /queue) —
       // the bridge checks each as the terminal does

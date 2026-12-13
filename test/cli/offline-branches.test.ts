@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { World, hasGit } from "../helpers.ts";
+import { fixedClock } from "../fixed-clock.ts";
 
 const opts = { skip: !hasGit };
 
@@ -246,7 +247,9 @@ test("the default: unset is occasional; last set explicitly stays — for the tr
   w.cleanup();
 });
 
-test("a branch that grows: a line proposed (What waits), again only at twice the size; off with suggestLines no or never", opts, async () => {
+test("a branch that grows: a line proposed (What waits), again only at twice the size and after queue.suggestAgainDays (spec 183 V5); off with suggestLines no or never", opts, async () => {
+  const at = new Date(2026, 10, 18, 12, 0, 0).getTime();
+  const clock = fixedClock(at);
   const w = await world();
   await w.ok(["config", "set", "queue.suggestTasks", "2", "--for-tree"]);
   await w.ok(["config", "set", "queue.suggestPersons", "9", "--for-tree"]);
@@ -273,7 +276,9 @@ test("a branch that grows: a line proposed (What waits), again only at twice the
   await task(w, "Křest Жофии", ["P8"]);
   assert.equal(await grows(), false, "3 < 2 × 2");
   await task(w, "Smrt Anny", ["P4"]);
-  assert.equal(await grows(), true, "twice the size at the answer");
+  assert.equal(await grows(), false, "twice the size at the answer, but not 30 days after it");
+  const later = fixedClock(at + 31 * 86_400_000);
+  assert.equal(await grows(), true, "twice the size at the answer and 30 days after it");
   await w.ok(["config", "set", "queue.suggestLines", "no", "--for-tree"]);
   assert.equal(await grows(), false);
   await w.ok(["config", "unset", "queue.suggestLines", "--for-tree"]);
@@ -287,6 +292,8 @@ test("a branch that grows: a line proposed (What waits), again only at twice the
   assert.equal((await offline(w)).branches.find((x: { id: string }) => x.id === "B-P0004").mode, "never");
   assert.notEqual((await w.run(["offline", "answer", "B-P0004", "maybe"])).code, 0);
   w.cleanup();
+  later.stop();
+  clock.stop();
 });
 
 test("a line for a branch: research new --branch adds the branch to the new line and answers the proposal", opts, async () => {

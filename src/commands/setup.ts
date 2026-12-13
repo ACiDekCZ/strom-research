@@ -1283,6 +1283,7 @@ const FALLBACKS: Record<string, (s: Context["settings"], tree: TreeConfig | unde
   "books.minTasks": (s, tree) => String(s.booksMinTasks(tree)),
   "search.ageMargin": (s, tree) => String(s.ageMargin(tree)),
   "queue.suggestPersons": (s, tree) => String(s.suggestLines(tree).persons),
+  "queue.suggestAgainDays": (s, tree) => String(s.suggestLines(tree).againDays),
   "gedcom.for": () => "both",
   // unset, a file going out has the living as initials (spec 166 K1.7) and the files of output/ all their details: said
   // both, never "full" alone (a reader of the value alone would think --out gives everything)

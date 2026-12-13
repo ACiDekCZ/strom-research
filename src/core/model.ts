@@ -1898,6 +1898,8 @@ export interface TreeConfig {
   /** The tasks and the people of a branch from which a line is proposed for it. */
   queueSuggestTasks?: number;
   queueSuggestPersons?: number;
+  /** Days after which a closed suggestion of a line may come back (queue.suggestAgainDays; spec 183). */
+  queueSuggestAgainDays?: number;
   /** The tasks a book needs to be offered to download by hand (books.minTasks; spec 105). */
   booksMinTasks?: number;
   /** The people one send of the Strom app adds from which What waits asks whether they came of a family tree (sync.importAsk; 1127). */
