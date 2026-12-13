@@ -848,6 +848,13 @@ export interface PersonAnswer {
    * Optional: an older strom keeps it and ignores it.
    */
   takeBack?: { asked: string[]; allowed: string[] };
+  /**
+   * What the task waited for when the answer came (spec 185, core/answered.ts): its wait as it was, when it last changed
+   * before (`at`), and whether the answer put it ahead in the queue — the person takes the answer back with it (strom
+   * task answer --undo) while no session has taken the task. None on a check of a site's answer, an archive's decision, a
+   * choice of the agent's browser or an answer to a task woken by its file: those are not taken back. Optional: an older strom keeps it.
+   */
+  waited?: { waitingOn?: string; wait?: Task["wait"]; awaits?: Task["awaits"]; sent?: Task["sent"]; at: string; ahead?: true };
 }
 
 /** A file that came for what a task waited for (Task.files). */

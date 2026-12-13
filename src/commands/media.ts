@@ -3491,6 +3491,9 @@ register({
     "the shared inbox and registered from there; back in the queue once all it asked for are there (a site with a book,\n" +
     "which images not known: it waits on for the person's answer). Another scan at a number taken: refused\n" +
     "(waiting.image-exists) unless --replace (X-Strom-Replace: 1). A PDF: page by page.\n" +
+    "--answer-follows (X-Strom-Answer-Follows: 1): the app's text for the task comes right after its file — the file is\n" +
+    "handed to the task and the task waits on for the answer (follows: true); a task waiting for images of a book takes\n" +
+    "them as without it.\n" +
     "--read: the file came to be read at once (the app's \"Read a document\", X-Strom-Read): an input, no intake task —\n" +
     "the reading is what it is for (strom document read).\n" +
     "Material of the family on this computer goes in with strom intake.",
@@ -3509,6 +3512,7 @@ register({
     { name: "task", type: "string", value: "<T…>", description: "the waiting task it came for: handed to it, the task back in the queue (images of a book it waits for: into its folder of the inbox, registered)" },
     { name: "image", type: "string", value: "<n>", description: "with --task: the image's number in the book (a PDF: of its first page, the next pages after it)" },
     { name: "replace", type: "boolean", description: "with --task: another scan at that number replaces the one there (withdrawn and kept, never deleted)" },
+    { name: "answer-follows", type: "boolean", description: "with --task: the person's text for the task comes after the file — the task waits on for it" },
     { name: "phone", type: "boolean", description: "sent from a paired phone (its server runs it): material of a phone's batch" },
     { name: "read", type: "boolean", description: "sent to be read at once (strom document read): an input with no intake task" },
     { name: "list", type: "string", value: "<id>", description: "the list of people the app sent it to (the bridge keeps it, PUT lists/<id>): kept on the input, up to 50 of its people its people too" },
@@ -3535,6 +3539,7 @@ register({
     const image = opts.image !== undefined ? Number(opts.image) : undefined;
     if (image !== undefined && (!Number.isInteger(image) || image < 1 || image > 999_999)) throw new UsageError("--image is the image's number in the book (1 or more)", { code: "media.bad-header", params: { header: "X-Strom-Image" } });
     if ((image !== undefined || opts.replace) && forTask === undefined) throw new UsageError("--image and --replace go with --task (images a task waits for)");
+    if (opts["answer-follows"] && forTask === undefined) throw new UsageError("--answer-follows goes with --task (its answer comes after the file)", { code: "media.bad-header", params: { header: "X-Strom-Answer-Follows" } });
     if (forTask !== undefined) {
       const task = taskForFile(tree, forTask);
       // images of a book the task waits for: into its folder of the inbox, registered from there (never material)
@@ -3557,8 +3562,10 @@ register({
         // answer to what the task waits for, it waits on; where the research has it and since when said (1211 D14)
         const held = one.known && !one.input ? heldImage(tree, sha) : undefined;
         if (held) return { ...one, task: task.id, state: task.state, held, text: heldSaid(tree.lang, name.normalize("NFC"), task.id, held) };
-        const t = handFiles(tree, task.id, [one.input ?? one.known!], fileBy(tree, ctx.env));
-        return { ...one, task: t.id, handed: one.input ?? one.known!, state: t.state };
+        // its answer follows (spec 185 V4): the task waits on for the text that comes right after the file
+        const follows = opts["answer-follows"] === true && task.state === "waiting";
+        const t = handFiles(tree, task.id, [one.input ?? one.known!], fileBy(tree, ctx.env), follows ? { wake: false } : {});
+        return { ...one, task: t.id, handed: one.input ?? one.known!, state: t.state, ...(follows ? { follows: true } : {}) };
       });
       if ("held" in got && got.held) return { text: got.text, data: got };
       return { text: lines(...tree.written.map((o) => o.summary)), data: got };

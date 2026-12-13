@@ -56,7 +56,7 @@ export function taskPeople(tree: Tree, task: Task): string[] {
  * looks (its where), and the task back in the queue — what it waited for, and that its request was sent, go with the
  * wait (as on any wake).
  */
-export function handFiles(tree: Tree, ref: string, inputs: string[], by: string): Task {
+export function handFiles(tree: Tree, ref: string, inputs: string[], by: string, how: { wake?: boolean } = {}): Task {
   const before = taskForFile(tree, ref);
   const ids = [...new Set(inputs)];
   if (!ids.length) throw new UsageError("no file came for the task");
@@ -68,10 +68,12 @@ export function handFiles(tree: Tree, ref: string, inputs: string[], by: string)
     before.id,
     "task",
     (t) => {
+      // its answer follows (the Strom app's file before its text, spec 185 V4): the file kept, the task waits for the answer
+      if (how.wake === false) return { ...t, where: [...new Set([...t.where, ...ids])], files: [...(t.files ?? []), ...files] };
       const { waitingOn: _o, awaits: _a, awaitsCheck: _c, awaitsPermission: _p, wait: _w, sent: _s, parkedUntil: _u, parkedReason: _r, ...rest } = t;
       return { ...rest, state: "open", where: [...new Set([...t.where, ...ids])], files: [...(t.files ?? []), ...files] };
     },
-    { op: "task.file", summary: `${before.id} file ${ids.join(", ")} came (${by}) — back in the queue`, targets: ids },
+    { op: "task.file", summary: `${before.id} file ${ids.join(", ")} came (${by}) — ${how.wake === false ? "waits for its answer" : "back in the queue"}`, targets: ids },
   );
 }
 

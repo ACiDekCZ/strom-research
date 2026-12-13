@@ -79,6 +79,10 @@ const ALLOWED: Case[] = [
   ["POST", "waiting/T0007", { do: "sent" }],
   ["POST", "waiting/T0007", { do: "unsent" }],
   ["POST", "waiting/T0007", { do: "answer", text: "Lhota" }],
+  ["POST", "waiting/T0007", { do: "answer", text: "Lhota", first: true }],
+  // the person's answer set right or taken back while no session took it (spec 185)
+  ["POST", "tasks/T0007/answer", { do: "edit", text: "Lhota", expect: "2026-12-13T10:00:00.000Z" }],
+  ["POST", "tasks/T0007/answer", { do: "undo", expect: "2026-12-13T10:00:00.000Z" }],
   ["POST", "waiting/T0007", { do: "retry" }],
   ["POST", "waiting/W-B-3", { do: "keep" }],
   ["POST", "group/place%3ALhota", { do: "sent" }],
@@ -215,6 +219,10 @@ const DENIED: [...Case, string][] = [
   ["POST", "directions/preview", {}, "directions.preview"],
   // a wait answered otherwise than the person in the app does
   ["POST", "waiting/T0007", { do: "fix" }, "waiting.fix"],
+  // of tasks a device sets right or takes back the person's answer alone (spec 185): an instruction and its undoing are the computer's
+  ["POST", "tasks", { text: "Lhota" }, "tasks"],
+  ["POST", "tasks/T0007/undo", { confirm: true }, "tasks.undo"],
+  ["POST", "tasks/T0007/answer/x", {}, "tasks"],
   ["POST", "waiting/T0007", {}, "waiting.do"],
   ["POST", "waiting/W-B-3", { do: "sent" }, "waiting.branch"],
   // files go by PUT /device/media; the stream of events is the gateway's own

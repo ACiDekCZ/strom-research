@@ -236,6 +236,8 @@ function writeAllowed(what: string, sub: string | undefined, act: string | undef
       // the default agent, model and effort (spec 181): the person's on the computer, as every setting
       return deny(sub === "sort" ? "settings.sort" : sub === "agent" ? "settings.agent" : "settings");
     case "tasks":
+      // the person's answer to a task set right or taken back while no session took it: as answering, anyone's (spec 185)
+      if (n === 3 && act === "answer") return undefined;
       // an instruction given, its changes undone: the person's on the computer (spec 173)
       return deny(n === 3 && act === "undo" ? "tasks.undo" : "tasks");
     case "health":

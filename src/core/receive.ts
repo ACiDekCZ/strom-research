@@ -143,6 +143,8 @@ export interface Incoming {
   /** For a task waiting for images of a book: the image's number (X-Strom-Image), and another scan there replaced. */
   image?: number | undefined;
   replace?: boolean;
+  /** X-Strom-Answer-Follows: 1 — the person's text for the task comes right after the file (spec 185 V4). */
+  follows?: boolean;
   /** From a paired phone. */
   phone?: boolean;
   /** To be read at once (X-Strom-Read): an input with no intake task. */
@@ -349,6 +351,7 @@ export function receiveOriginal(r: Receiver, req: http.IncomingMessage, res: htt
         ...(f.task ? ["--task", f.task] : []),
         ...(f.task && f.image !== undefined ? ["--image", String(f.image)] : []),
         ...(f.task && f.replace ? ["--replace"] : []),
+        ...(f.task && f.follows ? ["--answer-follows"] : []),
         ...(f.read ? ["--read"] : []),
         "--json",
       ];

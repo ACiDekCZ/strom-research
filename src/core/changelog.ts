@@ -80,6 +80,9 @@ const SAID: Record<string, PhraseKey> = {
   "task.undo": "log.task.undo",
   "task.wait": "log.task.wait",
   "task.wake": "log.task.wake",
+  "task.answer": "log.task.answer",
+  "task.answer.edit": "log.task.answer.edit",
+  "task.answer.undo": "log.task.answer.undo",
   "task.edit": "log.task.edit",
   "task.sent": "log.task.sent",
   "task.unsent": "log.task.unsent",
@@ -677,7 +680,7 @@ export function changeLines(tree: Tree, ops: Op[], subject: string, lang: string
     }
     // a file that came for a task: only that it came, never words as the person's
     if (o.op === "task.file") {
-      say(phrase(lang, "log.task.file", { name: name(first), inputs: o.targets.slice(1).join(", ") }));
+      say(phrase(lang, / — waits for its answer$/u.test(o.summary) ? "log.task.file.follows" : "log.task.file", { name: name(first), inputs: o.targets.slice(1).join(", ") }));
       continue;
     }
     // a source the person deleted (spec 117 R9), and put back: its title and ID, the citations and stories it took

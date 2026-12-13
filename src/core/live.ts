@@ -404,7 +404,11 @@
 //                          waits for images of a book (accepts.media.taskImages) an image of it, X-Strom-Image: its
 //                          number (else the name's, else the order of those missing; a task that does not know
 //                          which images: the book's next free number, its waiting item's inbox.next), X-Strom-Replace:
-//                          1 another scan there replaced — put into its folder of the inbox and registered from there
+//                          1 another scan there replaced — put into its folder of the inbox and registered from there;
+//                          X-Strom-Answer-Follows: 1 (with X-Strom-Task, feature waiting.answer.edit, spec 185): the
+//                          person's text comes right after the file — handed to the task, which waits on for it
+//                          ({…, state: "waiting", follows: true}; the answer then with the expect it had before the
+//                          file); ignored for a task waiting for images of a book
 //                          Prefer: respond-async (feature media.queued; a batch's file or a person's or couple's
 //                          material — never with X-Strom-Task, -Read, -Source): its kind and its end checked at once
 //                          (415 media.type, 422 media.cut-short …), then queued (core/mediaqueue.ts: the bytes in the
@@ -441,7 +445,11 @@
 //                          400 waiting.bad-body ("at" with unsent)
 //                          {"do": "answer", "text", "expect"?}: the person's answer (strom task wake --answer), kept
 //                          as theirs given in the app, the task back in the queue (feature waiting.answer) — an agent
-//                          here is kept off the bridge's address by its hooks (core/bridgeguard.ts)
+//                          here is kept off the bridge's address by its hooks (core/bridgeguard.ts); "first": true
+//                          (feature waiting.answer.edit, spec 185) first in the queue once answered (--first) →
+//                          {task, state, answered, pos?, head}; a task answered already and not taken up yet: 409
+//                          waiting.answered {id, answer {text, cut?, at, givenIn, device?}}; a task the app's own file
+//                          woke within 10 min (no answer, no session since): the text added to it as it is
 //                          A wait not written as strom needs it (feature tasks.audit, spec 109 U2, core/taskaudit.ts;
 //                          /status waiting items carry `audit` {kinds, fix: whole|part|none, stamp} while it is so and
 //                          the person did not keep it as it is): {"do": "fix", "expect"?: stamp} = strom task audit T…
@@ -788,6 +796,13 @@
 //   POST <token>/tasks/<T…>/undo  {confirm: true}: strom task undo T… --yes, the person's — {undone {back, out, tasks},
 //                          backup {head, at}, head, parent}; 404 task.none, 409 task.undo.blocked {blocked} | running |
 //                          done | state | inbox | unsaved (feature task.undo). Devices read /tasks; both POSTs are the computer's
+//   POST <token>/tasks/<T…>/answer  {"do": "edit", "text", "expect": answered.at} | {"do": "undo", "expect"}: the person's
+//                          answer set right or taken back while no session took the task (spec 185, feature
+//                          waiting.answer.edit; strom task answer) → {task, state: open, answered} | {task, state:
+//                          waiting, waitingOn}, head, parent; 400 answer.body, 404 task.none | answer.none, 409
+//                          answer.taken {id, session} | answer.changed {id, at} | answer.no-undo {id} — a device's too.
+//                          `answered` {at, text (200 characters at most, whole), cut?, givenIn app|terminal, device?,
+//                          by: person, undo} on /status queue[], GET /queue, POST /queue/<T…> and GET /tasks/<T…>
 //   GET <token>/quality    what the person marked no error (quality/dismissed.json): {rev, dismissed}; read in an archive
 //                          too (feature quality.read). /status: quality.rev; the event quality {rev} when the file changed
 //   GET <token>/health     the tree check's reports (spec 091, core/audit.ts): {rev, reports: [{id C…, at, scope, ai,
@@ -1217,6 +1232,7 @@ import { settleSharperWaits } from "./sharperwaitfix.ts";
 import { settleNotes } from "./notefix.ts";
 import { PROFILES } from "../agents/profiles.ts";
 import { ui, type UIKey } from "../cli/ui.ts";
+import { answeredOf, fileAnswerable, sessionStarts, type Answered, type SessionStarts } from "./answered.ts";
 import { DISK_FULL, EXIT, isDiskFull, StromError, UsageError } from "./errors.ts";
 import { acquireLock, liveHolder } from "./lock.ts";
 import { checkAsked, checkEdit, material, MATERIAL_MOST_EDIT, MATERIAL_MOST_FILES, MATERIAL_MOST_PEOPLE, materialUses, peopleOf, workingCopyBySha, workingCopyOf } from "./material.ts";
@@ -1460,15 +1476,41 @@ const TASK_SAID: Record<string, UIKey> = {
   "task.undo.state": "ui.task.refused.state",
   "task.undo.inbox": "ui.task.refused.inbox",
   "task.undo.unsaved": "ui.task.refused.unsaved",
+  // a second answer to a task answered already (spec 185 2.4)
+  "waiting.answered": "ui.task.refused.answer.given",
+  // a body that is no JSON object of POST tasks/<T…>/answer (its other refusals: answerRefusal)
+  "answer.body": "ui.task.refused.answer.body",
 };
+
+/** The refusals of the person's answer set right or taken back (POST tasks/<T…>/answer, spec 185): their sentences. */
+const ANSWER_SAID: Record<string, UIKey> = {
+  "answer.body": "ui.task.refused.answer.body",
+  "task.none": "ui.task.refused.answer.task",
+  "answer.none": "ui.task.refused.answer.none",
+  "answer.taken": "ui.task.refused.answer.taken",
+  "answer.changed": "ui.task.refused.answer.changed",
+  "answer.no-undo": "ui.task.refused.answer.noUndo",
+};
+/** Refusals said already in the research's language (taskSaid leaves them as they are). */
+const SAID_HERE = new WeakSet<object>();
+
+/** A refusal of the person's answer set right or taken back, in the research's language (`error`, `text`), English never lost: the code. */
+function answerRefusal(tree: Tree, why: string, code: string, params: Record<string, string> = {}): Record<string, unknown> {
+  const key = ANSWER_SAID[code];
+  const text = key ? ui(tree.lang, key, { max: String(ANSWER_MAX) }) : why;
+  const body = { error: text, code, text, ...(Object.keys(params).length ? { params } : {}) };
+  SAID_HERE.add(body);
+  return body;
+}
 
 /** A refusal of a task (task.*) as the bridge answers it: the sentence in the research's language, its params as given. Any other answer as it is. */
 function taskSaid(tree: Tree, body: Record<string, unknown>, given?: unknown): Record<string, unknown> {
+  if (SAID_HERE.has(body)) return body;
   const key = TASK_SAID[typeof body.code === "string" ? body.code : ""];
   if (!key) return body;
   const params: Record<string, string> = {};
   for (const from of [given, body.params]) if (from && typeof from === "object") for (const [k, v] of Object.entries(from)) if (typeof v === "string" || typeof v === "number") params[k] ??= String(v);
-  const text = ui(tree.lang, key, { max: params.max ?? "2000", ids: params.ids ?? "", count: params.count ?? "" });
+  const text = ui(tree.lang, key, { max: params.max ?? (body.code === "answer.body" ? String(ANSWER_MAX) : "2000"), ids: params.ids ?? "", count: params.count ?? "" });
   return { ...body, error: text, text, ...(Object.keys(params).length ? { params } : {}) };
 }
 
@@ -1497,6 +1539,7 @@ function instructionView(tree: Tree, t: Task, pos?: number): Record<string, unkn
     ...((tb) => (tb ? { wait: tb } : {}))(takeBackWait(t, tree.lang)),
     ...((b) => (b.asked.size ? { takeBack: { asked: [...b.asked], allowed: [...b.allowed] } } : {}))(takeBackOf(t)),
     sessions: taskSessions(tree, t.id).map((x) => x.id),
+    ...answeredPart(tree, t),
   };
 }
 
@@ -1548,7 +1591,8 @@ function instructionView(tree: Tree, t: Task, pos?: number): Record<string, unkn
  *   of a book; `media.bad-header` 400 {header: X-Strom-Image | X-Strom-Replace}
  *
  * A request marked sent (POST /waiting/<T…>, /group/<key>): 200 {sent | unsent: [the tasks it marked], head, task?,
- * phase?, group?}; the person's answer (POST /waiting/<T…> {"do": "answer"}): 200 {task, state: "open", head, parent};
+ * phase?, group?}; the person's answer (POST /waiting/<T…> {"do": "answer"}): 200 {task, state: "open", answered?, pos?,
+ * head, parent};
  * returned to the agent (waiting.retry: POST /waiting/<T…> {"do": "retry"}: 200 {task, state: "open", head, parent};
  * POST /group/<key> {"do": "retry"}: 200 {retried: [T…], group, head, parent}); else
  * - `app.only` 403; `waiting.bad-body` 400 — no JSON {"do": "sent" | "unsent" | "answer" | "retry" | "fix" | "unfix" |
@@ -1558,7 +1602,9 @@ function instructionView(tree: Tree, t: Task, pos?: number): Record<string, unkn
  *   check, an archive's permission, images only the person saves); `retry.limit` 409 {id, until} — returned 3 times
  *   within a day, again from `until`; `waiting.changed` 409 {id, at}
  * - an answer: `waiting.changed` 409 {id, at} — the task waits for something else since the item's `at` the app sent
- *   as "expect" (nothing written); `waiting.no-answer` 409 {id, kind} — answered in the terminal (a check of a site)
+ *   as "expect" (nothing written; changed only by the app's files sent with X-Strom-Answer-Follows: taken); `waiting.no-answer`
+ *   409 {id, kind} — answered in the terminal (a check of a site); `waiting.answered` 409 {id, answer} — answered already,
+ *   not taken up by the agent yet (spec 185)
  * - the audit's fix and keeping (tasks.audit): `waiting.changed` 409 {id, at} — the task changed since the stamp sent as
  *   "expect"; `audit.none` 409 {id} — nothing found (fix, keep), no fix to undo (unfix), not kept (unkeep);
  *   `audit.changed` 409 {id, changed} and `changed` [T…] — unfix: tasks of the fix changed since, nothing undone
@@ -2497,7 +2543,7 @@ const MEDIA_REF_UNKNOWN = "sync.media-ref-unknown";
 /** How many hashes POST /media/known takes at once. */
 export const MEDIA_KNOWN_MAX = 5000;
 
-export const BRIDGE_FEATURES = ["sync.again", "sync.undoneSince", "sync.takenBack", "sync.conflictEdit", "sync.since", "sync.ids", "family.noCouple", "family.alone", "adopt.transfer", "adopt.empty", "material.list", "person.titles", "media.codes", "hypothesis.links", "status.recent", "spend.readers", "hypothesis.intree", "archive.permission", "task.check", "waiting.groups", "waiting.sent", "waiting.note", "batch.kept", "live.end", "whats.new", "terminal.choice", "person.marriedSurname", "phone", "read.now", "read.sync", "excerpt.get", "log.sources", "material.assign", "material.thumb", "seal.foreign", "tree.state", "disk.full", "tree.notDownloaded", "sync.removed", "tree.kind", "experiments", "experiments.off", "experiments.link", "experiments.split", "history.events", "history.hide", "experiments.pace", "history.first", "history.regions", "history.hide.all", "history.skip", "history.map", "history.delete", "history.delete.restore", "stories.history", "history.place", "surnames.suggest", "surnames.read", "lineage.read", "duplicates.judge", "quality.dismiss", "quality.read", "person.primary", "fixes.list", "fixes.towns", "history.back", "places.identify", "places.answer", "places.undo", "tasks.offLine", "status.busy", "history.kinds", "history.align", "places.nameKinds", "directions.edit", "directions.order", "directions.found", "directions.people", "directions.places", "offLine.branches", "queue.own", "story.sources", "queue.page", "status.parts", "waiting.answer", "browser.state", "working.place", "working.family", "working.helps", "hypotheses.decide", "sources.confirm", "read.sourceTask", "read.sourceTask.unsure", "read.choose", "read.choices.now", "read.source", "read.sourceEntry", "read.blindText", "read.kinds", "read.variantKind", "read.readerState", "live.idle", "live.stop", "live.start", "sources.proposal", "sources.proposal.undo", "origin", "origin.ids", "origin.import", "verify", "verify.bulk", "facts.confirm", "verify.stop", "verify.seen", "ged.stale", "facts.confirm.value", "ged.etag", "ged.imagesByHash", "hypothesis.decide.link", "hypotheses.accept.link", "sources.fields", "sources.split", "queue.search", "queue.next", "work.link", "run.tasks", "queue.kind", "work.tasks", "verify.tryFirst", "event.share", "citations.order", "sync.notWritten.codes", "citations.main", "citations.remove", "books", "media.app", "material.links", "material.edit", "material.uses", "material.sort", "tasks.audit", "handoffs", "material.sourceOf", "material.left", "material.sameAs", "material.accepted", "material.decided", "material.sortRun", "material.delete", "inbox.aside", "source.retract", "material.trees", "census", "house", "house.material", "house.confirm", "house.import", "house.auto", "house.request", "house.chat", "house.look", "house.story", "house.located", "house.lookKnown", "house.storyState", "house.lookImage", "agent.login", "name-status", "task.holds", "archive.holds", "media.queued", "media.known", "intake.auto", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sync.mediaRef", "person.contact", "person.marriageOrder", "media.list", "media.list.source", "waiting.gain", "sort.confirm", "working.saving", "waiting.retry", "sort.confirm.app", "run.confirm", "finds", "finds.person", "glance", "people.search", "waiting.import", "waiting.sentDay", "waiting.persons", "material.houses", "health", "health.ai", "audit.decide", "diary", "diary.range", "diary.search", "log.since", "diary.houses", "working.sessionSince", "queue.state", "queue.kinds", "queue.ownNext", "queue.bulk", "queue.searchPos", "task.takeBack", "run.choose", "settings.agent", "run.finish", "browser.fix", "books.whole", "books.fix", "inbox.zip", "ask", "find", "history.tasks", "history.plan", "history.drop.keep", "history.delete.bulk", "history.hide.bulk", "experiments.historyMode", "experiments.historyPlaces.on", "history.place.direct", "task.instruction", "task.undo", "app.records", "quality.house", "decide.here", "decide.parents", "decide.person", "decide.note", "decide.bulk", "decide.by", "decide.claims", "hypothesis.stays", "hypothesis.wrote", "waiting.check", "here.state", "ged.building"] as const;
+export const BRIDGE_FEATURES = ["sync.again", "sync.undoneSince", "sync.takenBack", "sync.conflictEdit", "sync.since", "sync.ids", "family.noCouple", "family.alone", "adopt.transfer", "adopt.empty", "material.list", "person.titles", "media.codes", "hypothesis.links", "status.recent", "spend.readers", "hypothesis.intree", "archive.permission", "task.check", "waiting.groups", "waiting.sent", "waiting.note", "batch.kept", "live.end", "whats.new", "terminal.choice", "person.marriedSurname", "phone", "read.now", "read.sync", "excerpt.get", "log.sources", "material.assign", "material.thumb", "seal.foreign", "tree.state", "disk.full", "tree.notDownloaded", "sync.removed", "tree.kind", "experiments", "experiments.off", "experiments.link", "experiments.split", "history.events", "history.hide", "experiments.pace", "history.first", "history.regions", "history.hide.all", "history.skip", "history.map", "history.delete", "history.delete.restore", "stories.history", "history.place", "surnames.suggest", "surnames.read", "lineage.read", "duplicates.judge", "quality.dismiss", "quality.read", "person.primary", "fixes.list", "fixes.towns", "history.back", "places.identify", "places.answer", "places.undo", "tasks.offLine", "status.busy", "history.kinds", "history.align", "places.nameKinds", "directions.edit", "directions.order", "directions.found", "directions.people", "directions.places", "offLine.branches", "queue.own", "story.sources", "queue.page", "status.parts", "waiting.answer", "waiting.answer.edit", "browser.state", "working.place", "working.family", "working.helps", "hypotheses.decide", "sources.confirm", "read.sourceTask", "read.sourceTask.unsure", "read.choose", "read.choices.now", "read.source", "read.sourceEntry", "read.blindText", "read.kinds", "read.variantKind", "read.readerState", "live.idle", "live.stop", "live.start", "sources.proposal", "sources.proposal.undo", "origin", "origin.ids", "origin.import", "verify", "verify.bulk", "facts.confirm", "verify.stop", "verify.seen", "ged.stale", "facts.confirm.value", "ged.etag", "ged.imagesByHash", "hypothesis.decide.link", "hypotheses.accept.link", "sources.fields", "sources.split", "queue.search", "queue.next", "work.link", "run.tasks", "queue.kind", "work.tasks", "verify.tryFirst", "event.share", "citations.order", "sync.notWritten.codes", "citations.main", "citations.remove", "books", "media.app", "material.links", "material.edit", "material.uses", "material.sort", "tasks.audit", "handoffs", "material.sourceOf", "material.left", "material.sameAs", "material.accepted", "material.decided", "material.sortRun", "material.delete", "inbox.aside", "source.retract", "material.trees", "census", "house", "house.material", "house.confirm", "house.import", "house.auto", "house.request", "house.chat", "house.look", "house.story", "house.located", "house.lookKnown", "house.storyState", "house.lookImage", "agent.login", "name-status", "task.holds", "archive.holds", "media.queued", "media.known", "intake.auto", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sync.mediaRef", "person.contact", "person.marriageOrder", "media.list", "media.list.source", "waiting.gain", "sort.confirm", "working.saving", "waiting.retry", "sort.confirm.app", "run.confirm", "finds", "finds.person", "glance", "people.search", "waiting.import", "waiting.sentDay", "waiting.persons", "material.houses", "health", "health.ai", "audit.decide", "diary", "diary.range", "diary.search", "log.since", "diary.houses", "working.sessionSince", "queue.state", "queue.kinds", "queue.ownNext", "queue.bulk", "queue.searchPos", "task.takeBack", "run.choose", "settings.agent", "run.finish", "browser.fix", "books.whole", "books.fix", "inbox.zip", "ask", "find", "history.tasks", "history.plan", "history.drop.keep", "history.delete.bulk", "history.hide.bulk", "experiments.historyMode", "experiments.historyPlaces.on", "history.place.direct", "task.instruction", "task.undo", "app.records", "quality.house", "decide.here", "decide.parents", "decide.person", "decide.note", "decide.bulk", "decide.by", "decide.claims", "hypothesis.stays", "hypothesis.wrote", "waiting.check", "here.state", "ged.building"] as const;
 
 /**
  * What only a research with its agent here does (accepts.read: none in an archive, nor where it waits for its agent);
@@ -3222,6 +3268,8 @@ interface QueueItem {
   history?: HistoryLink & { key?: string };
   /** A task of the person's own instruction (spec 173, feature task.instruction): its words whole, its files, where it was given. */
   instruction?: { text: string; materials: string[]; from: "app" | "cli" };
+  /** The person's answer waiting for the agent's next session (spec 185, feature waiting.answer.edit; core/answered.ts). */
+  answered?: Answered;
 }
 
 /** The holds of the tasks and the archives held now, worked out once for the items of a queue. */
@@ -3259,7 +3307,17 @@ function whereInQueue(place: (t: Task) => Placed, offLine: OffLine, file: Offlin
 
 /** One task as the queue has it: ranked (in the queue: its place, its why, its own turn), else as it stands among the lines alone. */
 function queueItem(tree: Tree, place: (t: Task) => Placed, offLine: OffLine, file: OfflineFile, state: "next" | "parked", t: Task, r?: Ranked, pos?: number, holds?: QueueHolds): QueueItem {
-  return { id: t.id, text: humanTask(tree, t.what, tree.lang), state, ...(pos ? { pos } : {}), ...personOf(t), ...whereInQueue(place, offLine, file, t, r), ...(r?.own ? { own: r.own } : {}), ...(r?.reason ? { why: r.reason } : {}), ...(forStory(t) ? { kind: "story" as const } : forHistory(t) ? { kind: "history" as const } : {}), taskKind: taskKind(t), ...housePart(tree, t), ...bookPart(tree, t), ...(r?.sameBook ? { sameBook: r.sameBook } : {}), ...holdPart(tree, t, holds), ...historyPart(tree, t), ...(isInstruction(t) ? { instruction: { text: t.instruction!.text, materials: t.instruction!.materials, from: t.instruction!.from } } : {}) };
+  return { id: t.id, text: humanTask(tree, t.what, tree.lang), state, ...(pos ? { pos } : {}), ...personOf(t), ...whereInQueue(place, offLine, file, t, r), ...(r?.own ? { own: r.own } : {}), ...(r?.reason ? { why: r.reason } : {}), ...(forStory(t) ? { kind: "story" as const } : forHistory(t) ? { kind: "history" as const } : {}), taskKind: taskKind(t), ...housePart(tree, t), ...bookPart(tree, t), ...(r?.sameBook ? { sameBook: r.sameBook } : {}), ...holdPart(tree, t, holds), ...historyPart(tree, t), ...(isInstruction(t) ? { instruction: { text: t.instruction!.text, materials: t.instruction!.materials, from: t.instruction!.from } } : {}), ...answeredPart(tree, t) };
+}
+
+/** The latest session on each task, read once for a tree's state (the items' `answered`). */
+const startsOf = new WeakMap<Tree, SessionStarts>();
+function answeredPart(tree: Tree, t: Task): { answered?: Answered } {
+  if (!t.answers?.length) return {};
+  let m = startsOf.get(tree);
+  if (!m) startsOf.set(tree, (m = sessionStarts(tree)));
+  const a = answeredOf(tree, t, m);
+  return a ? { answered: a } : {};
 }
 
 /** The keys of the places of the facts by their place record (L…), read once for a tree's state: a place's task linked to GET /history's places. */
@@ -5522,6 +5580,11 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       writeFor(req, res, origin, instructionUndo(sub));
       return;
     }
+    // the person's answer to a task set right or taken back while no session took it (spec 185) — anyone's, as answering
+    if (req.method === "POST" && t === token && what === "tasks" && sub && act === "answer" && !rest) {
+      writeFor(req, res, origin, answerWrite(sub));
+      return;
+    }
     if (req.method === "POST" && t === token && what === "places" && sub === "run" && !act) {
       // identifying places spends the agent's sessions: never started here, only by the link (the person's yes)
       writeFor(req, res, origin, placesRunRefused());
@@ -6532,6 +6595,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     let forTask: string | undefined;
     let image: number | undefined;
     let replace = false;
+    let follows = false;
     let read = false;
     const zip = header("x-strom-zip") === "1";
     // what it is for checked on the bridge's tree to read from (written by a strom of its own)
@@ -6577,6 +6641,12 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       if (again !== undefined && again !== "1") throw new Error("X-Strom-Replace: 1 — another scan at that image number replaces the one there");
       if (again && !task) throw new Error("X-Strom-Replace: with X-Strom-Task");
       replace = again === "1";
+      // its answer comes right after the file (spec 185 V4): the task waits on for it, the file handed to it
+      at = "X-Strom-Answer-Follows";
+      const then = header("x-strom-answer-follows")?.trim();
+      if (then !== undefined && then !== "1") throw new Error("X-Strom-Answer-Follows: 1 — the person's text for the task comes right after the file");
+      if (then && !task) throw new Error("X-Strom-Answer-Follows: with X-Strom-Task");
+      follows = then === "1";
       at = "X-Strom-Read";
       const toRead = header("x-strom-read")?.trim();
       if (toRead !== undefined && toRead !== "1") throw new Error("X-Strom-Read: 1 — the file is to be read at once (POST /read)");
@@ -6610,7 +6680,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     // whose answer says what became of it
     const later = /(?:^|[,;\s])respond-async(?:$|[,;\s])/i.test(header("prefer") ?? "") && !forTask && !read && !meta.source && !region;
     const app = header("x-strom-app-version");
-    receiveOriginal(receiverOf(req), req, res, { sha, name, note, persons: meta.persons, ...(meta.families ? { families: meta.families } : {}), ...(list ? { list } : {}), source: meta.source, region, batch, where, zip, task: forTask, ...(image !== undefined ? { image } : {}), ...(replace ? { replace } : {}), ...(read ? { read } : {}), ...(later ? { async: { origin, ...(app ? { app } : {}) } } : {}) });
+    receiveOriginal(receiverOf(req), req, res, { sha, name, note, persons: meta.persons, ...(meta.families ? { families: meta.families } : {}), ...(list ? { list } : {}), source: meta.source, region, batch, where, zip, task: forTask, ...(image !== undefined ? { image } : {}), ...(replace ? { replace } : {}), ...(follows ? { follows } : {}), ...(read ? { read } : {}), ...(later ? { async: { origin, ...(app ? { app } : {}) } } : {}) });
   };
 
   /**
@@ -7554,6 +7624,47 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         const blocked = (data.details as { blocked?: unknown } | undefined)?.blocked;
         return { code: 409, body: { ...refusal(why, code, params), ...(code === "task.undo.blocked" ? { blocked: Array.isArray(blocked) ? blocked : [] } : {}) } };
       }
+      return undefined;
+    },
+  });
+
+  /**
+   * The person's answer set right or taken back while no session has taken the task (spec 185 2.3, feature
+   * waiting.answer.edit: POST /tasks/<T…>/answer {"do": "edit", "text", "expect"} | {"do": "undo", "expect"}): strom task
+   * answer T… --edit=… | --undo, --expect=<answered.at>. Answered {task, state: "open", answered, head, parent} | {task,
+   * state: "waiting", waitingOn, head, parent}. Refused (text in the research's language): 400 answer.body, 404 task.none |
+   * answer.none, 409 answer.taken {id, session} | answer.changed {id, at} | answer.no-undo {id}, 423 locked, 503
+   * research.busy (+ Retry-After).
+   */
+  const answerWrite = (raw: string): AppWrite => ({
+    what: "an answer set right or taken back",
+    codes: { badBody: "answer.body", busy: "research.busy", failed: "answer.failed" },
+    busyStatus: 503,
+    // an answer of up to 4000 characters, each up to 4 bytes, in JSON's escapes
+    max: 64 * 1024,
+    ask(tree, body) {
+      const bad = () => ({ code: 400, body: answerRefusal(tree, `the body: {"do": "edit", "text": "<1–${ANSWER_MAX} characters>", "expect": "<answered.at>"} | {"do": "undo", "expect": "<answered.at>"}`, "answer.body", { max: String(ANSWER_MAX) }) });
+      if (Object.keys(body).some((k) => !["do", "text", "expect"].includes(k)) || (body.do !== "edit" && body.do !== "undo") || typeof body.expect !== "string" || !body.expect.trim()) return bad();
+      const text = typeof body.text === "string" ? body.text.normalize("NFC").trim() : "";
+      if (body.do === "edit" ? !text || text.includes("\0") || [...text].length > ANSWER_MAX : body.text !== undefined) return bad();
+      const id = /^T\d{1,9}$/iu.test(raw) ? `T${raw.slice(1).padStart(4, "0")}` : "";
+      const t = id ? tree.get<Task>(id) : undefined;
+      if (!t || t.type !== "task" || t.retracted) return { code: 404, body: answerRefusal(tree, `no task ${raw.slice(0, 20)}`, "task.none", { task: raw.slice(0, 20) }) };
+      return { args: ["task", "answer", t.id, ...(body.do === "edit" ? [`--edit=${text}`] : ["--undo"]), `--expect=${body.expect.trim()}`] };
+    },
+    done(_tree, data, head) {
+      const t = data.task as Task | undefined;
+      return { task: t?.id ?? null, state: data.state ?? t?.state ?? null, ...(data.answered ? { answered: data.answered } : {}), ...(data.waitingOn ? { waitingOn: data.waitingOn } : {}), head };
+    },
+    refused(tree, code, why, data) {
+      const p = (data.params ?? {}) as Record<string, unknown>;
+      const str = (k: string) => (typeof p[k] === "string" ? (p[k] as string) : "");
+      if (code === "task.none") return { code: 404, body: answerRefusal(tree, why, code, { task: str("task") }) };
+      if (code === "answer.none") return { code: 404, body: answerRefusal(tree, why, code, { id: str("id") }) };
+      if (code === "answer.taken") return { code: 409, body: answerRefusal(tree, why, code, { id: str("id"), session: str("session") }) };
+      if (code === "answer.changed") return { code: 409, body: answerRefusal(tree, why, code, { id: str("id"), at: str("at") }) };
+      if (code === "answer.no-undo") return { code: 409, body: answerRefusal(tree, why, code, { id: str("id") }) };
+      if (code === "answer.body") return { code: 400, body: answerRefusal(tree, why, code, { max: String(ANSWER_MAX) }) };
       return undefined;
     },
   });
@@ -10411,11 +10522,31 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     if (!text || text.includes("\0") || [...text].length > ANSWER_MAX)
       return { code: 400, body: refusal(`the body: JSON {"do": "answer", "text": "<the answer, 1–${ANSWER_MAX} characters>", "expect"?: "<the item's at>"}`, "waiting.bad-body") };
     if (body.expect !== undefined && typeof body.expect !== "string") return { code: 400, body: refusal(`the body: "expect" is the item's at`, "waiting.bad-body") };
+    if (body.first !== undefined && body.first !== true) return { code: 400, body: refusal(`the body: "first" is true (first in the queue once answered) or none`, "waiting.bad-body") };
+    const first = body.first === true ? ["--first"] : [];
     const t = /^T\d+$/.test(id) ? tree.get<Task>(id) : undefined;
+    if (t && t.type === "task" && !t.retracted && t.state !== "waiting") {
+      const starts = sessionStarts(tree);
+      // the app's text after its own file woke the task a moment before (today's app: the files, then the text — spec
+      // 185 V4): added to it as it is, its expect not checked (the item's at before the file)
+      if (fileAnswerable(tree, t, Date.now(), starts)) return { args: ["task", "wake", id, `--answer=${text}`, "--after-file", ...first] };
+      // answered already and not taken up yet: the first answer holds, the second sees it (spec 185 2.4)
+      const a = answeredOf(tree, t, starts);
+      if (a) return { code: 409, body: { ...refusal(`${id} has an answer already, not taken up by the agent yet (${a.at}) — set it right instead (POST tasks/${id}/answer {"do": "edit"})`, "waiting.answered", { id }), answer: { text: a.text, ...(a.cut ? { cut: true } : {}), at: a.at, givenIn: a.givenIn, ...(a.device ? { device: a.device } : {}) } } };
+    }
     if (!t || t.type !== "task" || t.retracted || t.state !== "waiting") return { code: 404, body: refusal(`${id} is no task that waits`, "waiting.none", { id }) };
-    if (typeof body.expect === "string" && body.expect !== t.updated) return { code: 409, body: refusal(`${id} waits for something else since (${t.updated}) — nothing written`, "waiting.changed", { id, at: t.updated }) };
+    // changed since only by files of the app (sent with X-Strom-Answer-Follows before the text): the item's at the app saw
+    if (typeof body.expect === "string" && body.expect !== t.updated && !onlyAppFiles(t, body.expect)) return { code: 409, body: refusal(`${id} waits for something else since (${t.updated}) — nothing written`, "waiting.changed", { id, at: t.updated }) };
     if (!answersInApp(t)) return { code: 409, body: refusal(`${id} is answered in the terminal (kind ${waitKindOf(t)})`, "waiting.no-answer", { id, kind: waitKindOf(t) }) };
-    return { args: ["task", "wake", id, `--answer=${text}`, `--expect=${t.updated}`] };
+    return { args: ["task", "wake", id, `--answer=${text}`, `--expect=${t.updated}`, ...first] };
+  };
+  /** A waiting task changed since `expect` only by files of the Strom app (its last change one of them, within 5 s). */
+  const onlyAppFiles = (t: Task, expect: string): boolean => {
+    const since = (t.files ?? []).filter((f) => f.by === "app" && f.at >= expect);
+    const last = since.at(-1);
+    if (!last) return false;
+    const gap = Date.parse(t.updated) - Date.parse(last.at);
+    return gap >= 0 && gap <= 5000;
   };
   /**
    * POST /waiting/<T…> {"do": "retry", "expect"?} (feature waiting.retry, spec 089): strom task wake T… --retry, the
@@ -10522,7 +10653,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       },
       done(tree, data, head) {
         const t = tree.get<Task>(id);
-        if (said === "answer" || said === "retry") return { task: id, state: t?.state ?? "open", head };
+        if (said === "answer") return { task: id, state: t?.state ?? "open", ...(data.answered ? { answered: data.answered } : {}), ...(typeof data.pos === "number" ? { pos: data.pos } : {}), head };
+        if (said === "retry") return { task: id, state: t?.state ?? "open", head };
         const strings = (x: unknown) => (Array.isArray(x) ? x.map(String) : []);
         if (said === "fix") return { task: id, tasks: strings(data.tasks), woke: strings(data.woke), head };
         if (said === "unfix") return { task: id, tasks: strings(data.tasks), head };
