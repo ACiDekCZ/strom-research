@@ -92,6 +92,8 @@ export interface HealthReport {
   order?: { kind: string; subject?: string; why: Said }[];
   /** The person asked it to stop (POST /health/stop, strom health stop): when. */
   stopped?: string;
+  /** What it was estimated to take when asked (sessions): strom run --task takes its task up again up to one more (spec 184 K3a). */
+  estimate?: { sessions: number };
   lang: string;
 }
 
@@ -373,7 +375,7 @@ export interface RunTaskWords {
  * A run of the AI checks asked for (strom health --ai, POST /health): its report and its task, first in the queue (the
  * person asked: queueAt next). Refused while a run of the same scope is not ended (health.running).
  */
-export function startRun(tree: Tree, o: { scope: HealthScope; ai: AuditType[]; changed?: boolean; since?: string; builtin?: Record<string, unknown>; words: RunTaskWords }): { report: HealthReport; task: Task } {
+export function startRun(tree: Tree, o: { scope: HealthScope; ai: AuditType[]; changed?: boolean; since?: string; builtin?: Record<string, unknown>; sessions?: number; words: RunTaskWords }): { report: HealthReport; task: Task } {
   return tree.withTreeLock(() => {
     const running = liveRun(tree, o.scope);
     if (running) throw new UsageError(`a tree check of this scope is not done yet: ${running.id} (task ${running.task})`, { code: "health.running", params: { id: running.id, task: running.task ?? "" }, hint: "strom health show " + running.id });
@@ -410,6 +412,7 @@ export function startRun(tree: Tree, o: { scope: HealthScope; ai: AuditType[]; c
       ...(head ? { head } : {}),
       task: task.id,
       ...(o.builtin ? { builtin: o.builtin } : {}),
+      ...(o.sessions ? { estimate: { sessions: o.sessions } } : {}),
       checked: [],
       findings: [],
       lang: tree.lang,
@@ -417,6 +420,21 @@ export function startRun(tree: Tree, o: { scope: HealthScope; ai: AuditType[]; c
     writeReport(tree, report, "health.run", `tree check ${id} asked: ${o.ai.join(",")} (${scopeText(o.scope)}), task ${task.id}`);
     return { report, task };
   });
+}
+
+/** Without an estimate in its report (one asked before strom kept it): the sessions strom run --task gives a check's task. */
+export const CHECK_SESSIONS_UNKNOWN = 2;
+
+/**
+ * The most sessions one strom run --task T gives the task of an AI check (spec 184 K3a): its estimate and one more
+ * (none kept: CHECK_SESSIONS_UNKNOWN); undefined when T is no check's task, or its check was stopped.
+ */
+export function checkSessions(tree: Tree, t: Pick<Task, "origin"> | undefined): number | undefined {
+  const id = reportOfTask(t);
+  const r = id ? readReport(tree, id) : undefined;
+  if (!r || r.stopped) return undefined;
+  const n = r.estimate?.sessions;
+  return typeof n === "number" && Number.isInteger(n) && n > 0 ? n + 1 : CHECK_SESSIONS_UNKNOWN;
 }
 
 /** The report of the session at work (its task an AI check's), or why not (audit.no-run). */

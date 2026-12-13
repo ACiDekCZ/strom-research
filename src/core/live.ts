@@ -811,11 +811,15 @@
 //                          first, at most 10; GET <token>/health/<C…> {report (+ builtin), findings}, 404 health.unknown;
 //                          GET <token>/health/builtin[?scope=tree|line:G…|person:P…] {builtin} (core/health.ts), 400
 //                          health.scope; read in an archive too (its built-in reports alone), 503 research.busy while
-//                          written (feature health). /status: health {rev, last?, before?, left?}
+//                          written (feature health). /status: health {rev, last?, before?, left?, now?, working?}
 //   POST <token>/health    {ai: [A–L], scope?, changed?, dry?}: strom health --ai, a task first in the queue — {id, task,
-//                          estimate, head, parent} | dry {estimate, head, parent}; 400 health.body | health.scope, 409
-//                          health.archive | health.running {id, task}; POST <token>/health/stop {id?}: strom health stop
-//                          — {ok, id, state}, 404 health.none (feature health.ai)
+//                          estimate, head, parent, now, working} | dry {estimate, head, parent}; 400 health.body |
+//                          health.scope, 409 health.archive | health.running {id, task, now, working}; POST
+//                          <token>/health/stop {id?}: strom health stop — {ok, id, state}, 404 health.none (feature
+//                          health.ai). now {can, why?: "limit" (run.parallel runs at work)}: may a run take the check up
+//                          now (work?do=tasks&task=T: strom run --task T, which takes a check given back unfinished up
+//                          again, up to its estimated sessions and one more); working: the runs at work (0: nothing
+//                          works) — in /status.health too, never in an archive (feature health.now, spec 184 K3a)
 //   POST <token>/audit/<id>  {do: accept|dismiss|undo, expect?}: strom audit accept|dismiss|undo by "app" — {finding,
 //                          rev}; POST <token>/audit {ids, do, expect?} {findings, rev} (one commit); 400 audit.body, 404
 //                          audit.unknown, 409 audit.started | health.rev {rev} (feature audit.decide). Never a device's
@@ -1358,7 +1362,7 @@ import { fileRefused } from "./taskfiles.ts";
 import { givenSentDay, SENDABLE, sentDay, waitKindOf, waitPhaseOf, type WaitKind } from "./waitkind.ts";
 import { auditOf } from "./taskaudit.ts";
 import { agentsHere } from "./apps.ts";
-import { runLimits, runsLive, runsNow, type EndedRun, type RunsNow, type RunView } from "./liveruns.ts";
+import { runLimits, runsLive, runsNow, runNow, type EndedRun, type RunsNow, type RunView } from "./liveruns.ts";
 import { checkRunChoice, EFFORT_ID, MODEL_ID, runChoices, type RunChoices } from "./runchoice.ts";
 import { askRunStop, RUN_ID } from "./runstate.ts";
 import { runTakers } from "./linerun.ts";
@@ -2574,13 +2578,13 @@ const MEDIA_REF_UNKNOWN = "sync.media-ref-unknown";
 /** How many hashes POST /media/known takes at once. */
 export const MEDIA_KNOWN_MAX = 5000;
 
-export const BRIDGE_FEATURES = ["sync.again", "sync.undoneSince", "sync.takenBack", "sync.conflictEdit", "sync.since", "sync.ids", "family.noCouple", "family.alone", "adopt.transfer", "adopt.empty", "material.list", "person.titles", "media.codes", "hypothesis.links", "status.recent", "spend.readers", "hypothesis.intree", "archive.permission", "task.check", "waiting.groups", "waiting.sent", "waiting.note", "batch.kept", "live.end", "whats.new", "terminal.choice", "person.marriedSurname", "phone", "read.now", "read.sync", "excerpt.get", "log.sources", "material.assign", "material.thumb", "seal.foreign", "tree.state", "disk.full", "tree.notDownloaded", "sync.removed", "tree.kind", "experiments", "experiments.off", "experiments.link", "experiments.split", "history.events", "history.hide", "experiments.pace", "history.first", "history.regions", "history.hide.all", "history.skip", "history.map", "history.delete", "history.delete.restore", "stories.history", "history.place", "surnames.suggest", "surnames.read", "lineage.read", "duplicates.judge", "quality.dismiss", "quality.read", "person.primary", "fixes.list", "fixes.towns", "history.back", "places.identify", "places.answer", "places.undo", "tasks.offLine", "status.busy", "history.kinds", "history.align", "places.nameKinds", "directions.edit", "directions.order", "directions.found", "directions.people", "directions.places", "offLine.branches", "queue.own", "story.sources", "queue.page", "status.parts", "waiting.answer", "waiting.answer.edit", "browser.state", "working.place", "working.family", "working.helps", "hypotheses.decide", "sources.confirm", "read.sourceTask", "read.sourceTask.unsure", "read.choose", "read.choices.now", "read.source", "read.sourceEntry", "read.blindText", "read.kinds", "read.variantKind", "read.readerState", "live.idle", "live.stop", "live.start", "sources.proposal", "sources.proposal.undo", "origin", "origin.ids", "origin.import", "verify", "verify.bulk", "facts.confirm", "verify.stop", "verify.seen", "ged.stale", "facts.confirm.value", "ged.etag", "ged.imagesByHash", "hypothesis.decide.link", "hypotheses.accept.link", "sources.fields", "sources.split", "queue.search", "queue.next", "work.link", "run.tasks", "queue.kind", "work.tasks", "verify.tryFirst", "event.share", "citations.order", "sync.notWritten.codes", "citations.main", "citations.remove", "books", "media.app", "material.links", "material.edit", "material.uses", "material.sort", "tasks.audit", "handoffs", "material.sourceOf", "material.left", "material.sameAs", "material.accepted", "material.decided", "material.sortRun", "material.delete", "inbox.aside", "source.retract", "material.trees", "census", "house", "house.material", "house.confirm", "house.import", "house.auto", "house.request", "house.chat", "house.look", "house.story", "house.located", "house.lookKnown", "house.storyState", "house.lookImage", "agent.login", "name-status", "task.holds", "archive.holds", "media.queued", "media.known", "intake.auto", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sync.mediaRef", "person.contact", "person.marriageOrder", "media.list", "media.list.source", "waiting.gain", "sort.confirm", "working.saving", "waiting.retry", "sort.confirm.app", "run.confirm", "finds", "finds.person", "glance", "people.search", "waiting.import", "waiting.sentDay", "waiting.persons", "material.houses", "health", "health.ai", "audit.decide", "diary", "diary.range", "diary.search", "log.since", "diary.houses", "working.sessionSince", "queue.state", "queue.kinds", "queue.ownNext", "queue.bulk", "queue.searchPos", "task.takeBack", "run.choose", "settings.agent", "run.finish", "browser.fix", "books.whole", "books.fix", "inbox.zip", "ask", "find", "history.tasks", "history.plan", "history.drop.keep", "history.delete.bulk", "history.hide.bulk", "experiments.historyMode", "experiments.historyPlaces.on", "history.place.direct", "task.instruction", "task.undo", "app.records", "quality.house", "decide.here", "decide.parents", "decide.person", "decide.note", "decide.bulk", "decide.by", "decide.claims", "hypothesis.stays", "hypothesis.wrote", "waiting.check", "here.state", "ged.building", "house.picture", "house.takePicture", "directions.suggest"] as const;
+export const BRIDGE_FEATURES = ["sync.again", "sync.undoneSince", "sync.takenBack", "sync.conflictEdit", "sync.since", "sync.ids", "family.noCouple", "family.alone", "adopt.transfer", "adopt.empty", "material.list", "person.titles", "media.codes", "hypothesis.links", "status.recent", "spend.readers", "hypothesis.intree", "archive.permission", "task.check", "waiting.groups", "waiting.sent", "waiting.note", "batch.kept", "live.end", "whats.new", "terminal.choice", "person.marriedSurname", "phone", "read.now", "read.sync", "excerpt.get", "log.sources", "material.assign", "material.thumb", "seal.foreign", "tree.state", "disk.full", "tree.notDownloaded", "sync.removed", "tree.kind", "experiments", "experiments.off", "experiments.link", "experiments.split", "history.events", "history.hide", "experiments.pace", "history.first", "history.regions", "history.hide.all", "history.skip", "history.map", "history.delete", "history.delete.restore", "stories.history", "history.place", "surnames.suggest", "surnames.read", "lineage.read", "duplicates.judge", "quality.dismiss", "quality.read", "person.primary", "fixes.list", "fixes.towns", "history.back", "places.identify", "places.answer", "places.undo", "tasks.offLine", "status.busy", "history.kinds", "history.align", "places.nameKinds", "directions.edit", "directions.order", "directions.found", "directions.people", "directions.places", "offLine.branches", "queue.own", "story.sources", "queue.page", "status.parts", "waiting.answer", "waiting.answer.edit", "browser.state", "working.place", "working.family", "working.helps", "hypotheses.decide", "sources.confirm", "read.sourceTask", "read.sourceTask.unsure", "read.choose", "read.choices.now", "read.source", "read.sourceEntry", "read.blindText", "read.kinds", "read.variantKind", "read.readerState", "live.idle", "live.stop", "live.start", "sources.proposal", "sources.proposal.undo", "origin", "origin.ids", "origin.import", "verify", "verify.bulk", "facts.confirm", "verify.stop", "verify.seen", "ged.stale", "facts.confirm.value", "ged.etag", "ged.imagesByHash", "hypothesis.decide.link", "hypotheses.accept.link", "sources.fields", "sources.split", "queue.search", "queue.next", "work.link", "run.tasks", "queue.kind", "work.tasks", "verify.tryFirst", "event.share", "citations.order", "sync.notWritten.codes", "citations.main", "citations.remove", "books", "media.app", "material.links", "material.edit", "material.uses", "material.sort", "tasks.audit", "handoffs", "material.sourceOf", "material.left", "material.sameAs", "material.accepted", "material.decided", "material.sortRun", "material.delete", "inbox.aside", "source.retract", "material.trees", "census", "house", "house.material", "house.confirm", "house.import", "house.auto", "house.request", "house.chat", "house.look", "house.story", "house.located", "house.lookKnown", "house.storyState", "house.lookImage", "agent.login", "name-status", "task.holds", "archive.holds", "media.queued", "media.known", "intake.auto", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sync.mediaRef", "person.contact", "person.marriageOrder", "media.list", "media.list.source", "waiting.gain", "sort.confirm", "working.saving", "waiting.retry", "sort.confirm.app", "run.confirm", "finds", "finds.person", "glance", "people.search", "waiting.import", "waiting.sentDay", "waiting.persons", "material.houses", "health", "health.ai", "audit.decide", "diary", "diary.range", "diary.search", "log.since", "diary.houses", "working.sessionSince", "queue.state", "queue.kinds", "queue.ownNext", "queue.bulk", "queue.searchPos", "task.takeBack", "run.choose", "settings.agent", "run.finish", "browser.fix", "books.whole", "books.fix", "inbox.zip", "ask", "find", "history.tasks", "history.plan", "history.drop.keep", "history.delete.bulk", "history.hide.bulk", "experiments.historyMode", "experiments.historyPlaces.on", "history.place.direct", "task.instruction", "task.undo", "app.records", "quality.house", "decide.here", "decide.parents", "decide.person", "decide.note", "decide.bulk", "decide.by", "decide.claims", "hypothesis.stays", "hypothesis.wrote", "waiting.check", "here.state", "ged.building", "house.picture", "house.takePicture", "directions.suggest", "health.now"] as const;
 
 /**
  * What only a research with its agent here does (accepts.read: none in an archive, nor where it waits for its agent);
  * finds: what an agent found, which an archive never says (GET finds answers none there).
  */
-const AGENT_FEATURES: ReadonlySet<string> = new Set(["agent.login", "material.sort", "material.decided", "run.lines", "run.agents", "run.stop", "run.limit", "run.choose", "settings.agent", "directions.move", "sort.confirm", "sort.confirm.app", "run.confirm", "finds", "finds.person", "house.import", "house.request", "house.chat", "house.story", "house.takePicture", "health.ai", "audit.decide", "diary", "diary.range", "diary.search", "diary.houses", "ask", "history.plan", "history.place.direct", "experiments.historyMode", "experiments.historyPlaces.on"]);
+const AGENT_FEATURES: ReadonlySet<string> = new Set(["agent.login", "material.sort", "material.decided", "run.lines", "run.agents", "run.stop", "run.limit", "run.choose", "settings.agent", "directions.move", "sort.confirm", "sort.confirm.app", "run.confirm", "finds", "finds.person", "house.import", "house.request", "house.chat", "house.story", "house.takePicture", "health.ai", "health.now", "audit.decide", "diary", "diary.range", "diary.search", "diary.houses", "ask", "history.plan", "history.place.direct", "experiments.historyMode", "experiments.historyPlaces.on"]);
 const withoutAgent = (features: readonly string[]): readonly string[] => features.filter((f) => !AGENT_FEATURES.has(f));
 /**
  * The sample research (strom demo, spec 143 K2.2): looked through as a research, but nothing that starts or offers an
@@ -4231,7 +4235,8 @@ export function status(root: string, env: Env, version?: string, seen?: Readings
     // the fingerprint of what GET /quality answers (the person's "not an error")
     quality: { rev: timed("quality", () => qualityRev(tree, last.head)) },
     // the tree check (spec 091 V4, feature health): its reports' fingerprint, the newest, a run's place in the queue
-    health: timed("health", () => healthStatus(tree, settings, last.head, ranked, archive)),
+    // with whether a run may take a check up now beside those at work (feature health.now): none in an archive
+    health: timed("health", () => ({ ...healthStatus(tree, settings, last.head, ranked, archive), ...(runs ? runNow(runs.limits) : {}) })),
     // the fingerprint of every person's places among the lines (GET /directions/people places): none in an archive
     ...(archive ? {} : { directions: { rev: timed("directions rev", () => directionsRevAt(tree, last.head)) } }),
     // an archive: nobody works on it — its tasks put aside are no queue, nothing spent (Milan's decision, 2026-10-03)
@@ -7797,8 +7802,9 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
   /**
    * The AI checks of the tree check asked (POST /health {ai: ["G", …], scope?, changed?, dry?}, spec 091, feature
    * health.ai): strom health --ai, a task first in the queue (the next session does it; no terminal). dry: what it
-   * would take, nothing written ({estimate}); else {id, task, head, parent}. 400 health.body | health.scope, 409
-   * health.archive | health.running {id, task}, 503 research.busy.
+   * would take, nothing written ({estimate}); else {id, task, head, parent, now {can, why?: "limit"}, working} (feature
+   * health.now: may a run start it now — strom run --task T — and how many runs work). 400 health.body | health.scope,
+   * 409 health.archive | health.running {id, task, now, working}, 503 research.busy.
    */
   const healthWrite = (): AppWrite => {
     let before = "";
@@ -7825,7 +7831,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       },
       done(_tree, data, h) {
         if (dry) return { estimate: data.estimate, ...(data.changed ? { changed: data.changed } : {}), head: before, parent: before };
-        return { id: data.id, task: data.task, estimate: data.estimate, head: h, parent: before };
+        // whether a run may start it now beside those at work (feature health.now): the app's "now" or "after"
+        return { id: data.id, task: data.task, estimate: data.estimate, head: h, parent: before, ...runNow(runLimits(root, new Settings(env, {}))) };
       },
       refused(_tree, code, why, data) {
         if (code === "health.body" || code === "health.scope") return bad(why, code);
@@ -7834,7 +7841,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
           const p = (data.params ?? {}) as Record<string, string>;
           const id = p.id ?? /C\d{4,}/u.exec(why)?.[0];
           const task = p.task ?? /T\d{4,}/u.exec(why)?.[0];
-          return { code: 409, body: { ...refusal(why, code), ...(id ? { id } : {}), ...(task ? { task } : {}) } };
+          return { code: 409, body: { ...refusal(why, code), ...(id ? { id } : {}), ...(task ? { task } : {}), ...runNow(runLimits(root, new Settings(env, {}))) } };
         }
         return undefined;
       },
