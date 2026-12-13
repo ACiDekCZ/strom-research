@@ -157,6 +157,13 @@ const DEVICE = [
   "GET tasks/<task>",
   "GET tasks/<task>/changes",
   "GET tasks/<task>/undo",
+  // the person's answer to a task set right or taken back while no session took it (spec 185)
+  "POST tasks/<task>/answer {\"do\":\"edit\"}",
+  "POST tasks/<task>/answer {\"do\":\"undo\"}",
+  // the pictures of a house asked to be taken in (spec 145 T14)
+  "POST houses/picture {}",
+  // the suggestions of new lines and those closed (spec 183)
+  "GET directions/suggest",
 ];
 // only on the computer: a setting, a consent, the bridge and the phone themselves, what is decided at the computer alone
 const COMPUTER = [
@@ -226,6 +233,14 @@ const COMPUTER = [
   "POST history/plan {}",
   "POST tasks {\"instruction\":\"x\"}",
   "POST tasks/<task>/undo {\"confirm\":true}",
+  // a suggestion of a new line closed or offered again (spec 183)
+  "POST directions/suggest/<suggestion> {\"do\":\"close\"}",
+  "POST directions/suggest/<suggestion> {\"do\":\"reopen\"}",
+  // the Strom app paired here, on the computer itself
+  "GET device/here",
+  "POST device/here {}",
+  "POST device/here/pair {}",
+  "DELETE device/here/<device> {}",
 ];
 // the gateway's own: the device's actions in the tunnel, its pairing, the tunnel itself
 const GATEWAY = [
@@ -256,12 +271,10 @@ const TO_COME: [string, string, unknown][] = [
   // the card of the step for the agent's browser hidden, shown again (spec 156 K3.3): a device's too
   ["POST", "browser/fix", { key: "permit:archive.example.org" }],
   ["POST", "browser/fix", { do: "show" }],
-  // the suggestions of new lines and those closed (spec 183): shown on a device too
-  ["GET", "directions/suggest", undefined],
 ];
 
-/** What the app does not call yet, the computer's alone: a suggestion of a new line closed or offered again (spec 183). */
-const TO_COME_COMPUTER: [string, string, unknown, string][] = [
+/** The computer's alone, with the action a device's refusal names: a suggestion of a new line closed or offered again (spec 183). */
+const COMPUTER_ACTION: [string, string, unknown, string][] = [
   ["POST", "directions/suggest/S-A-P0007", { do: "close" }, "directions.suggest"],
   ["POST", "directions/suggest/S-B-P0012", { do: "reopen" }, "directions.suggest"],
 ];
@@ -304,8 +317,8 @@ test("what the app does not call yet: a device's (the browser card hidden)", () 
   for (const [m, p, b] of TO_COME) assert.ok(deviceAllows(m, p, b).ok, `${m} ${p} ${JSON.stringify(b)}`);
 });
 
-test("what the app does not call yet, the computer's: a suggestion of a line closed or offered again (spec 183)", () => {
-  for (const [m, p, b, action] of TO_COME_COMPUTER) {
+test("the computer's, the action named: a suggestion of a line closed or offered again (spec 183)", () => {
+  for (const [m, p, b, action] of COMPUTER_ACTION) {
     const allowed = deviceAllows(m, p, b);
     assert.ok(!allowed.ok, `${m} ${p}: refused on a device`);
     assert.equal((allowed as { action: string }).action, action);
