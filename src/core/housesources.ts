@@ -12,7 +12,8 @@ export interface HouseSourceItem {
   id: string;
   what: string;
   where?: string;
-  by: "agent" | "hand";
+  /** strom: strom asks the service itself (spec 145 T15), the agent only picks from what it found. */
+  by: "agent" | "hand" | "strom";
 }
 
 /** The parts of the list: a municipality's skeleton, each house, a special house besides, a house's look. */
@@ -66,7 +67,7 @@ export function sourcesFor(place: Place | undefined, part: SourcePart, src: Hous
   return [...(besides && general.length ? [{ items: general }] : []), ...regions.map((r) => ({ region: r.name, items: r[part]! }))];
 }
 
-const itemLine = (x: HouseSourceItem) => `  - ${x.by === "hand" ? "by hand: " : ""}${x.what}${x.where ? ` — ${x.where}` : ""}`;
+const itemLine = (x: HouseSourceItem) => `  - ${x.by === "hand" ? "by hand: " : x.by === "strom" ? "asked by strom: " : ""}${x.what}${x.where ? ` — ${x.where}` : ""}`;
 
 /**
  * The list a session is given (the brief): the skeleton's for a municipality's task, each house's and a special house's

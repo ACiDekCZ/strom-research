@@ -1648,6 +1648,9 @@ register(
           hint: "go on with other work; the task comes back with their answer",
           code: "task.check-person",
         });
+      // a snapshot only a person takes (a street panorama, spec 145 T15): never woken by an agent, never its work
+      if (seen.state === "waiting" && seen.wait?.human && isAgent(ctx.env))
+        throw new UsageError(`${id} is the person's work by hand (${seen.what}) — no agent wakes it nor does it`, { hint: "go on with other work", code: "task.human" });
       if (answer && [...answer].length > ANSWER_MAX) throw new UsageError(`the answer is ${[...answer].length} characters (at most ${ANSWER_MAX})`, { code: "task.answer-long", params: { max: String(ANSWER_MAX) } });
       const first = opts.first === true;
       if (first && (!answer || check)) throw new UsageError("--first goes with --answer: the answered task first in the queue", { hint: `strom task wake ${id} --answer "…" --first`, code: "task.first" });

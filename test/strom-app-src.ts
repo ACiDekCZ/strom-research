@@ -3,8 +3,8 @@
 // elsewhere (CI): the test that needs it is skipped.
 //
 // The app's sources are TypeScript for its bundler: imports end in .js, and types are imported without "type"
-// (its bundler drops them). Read here with the types stripped (node:module), a .js import found as its .ts, and
-// each name imported that its module has no value of left out.
+// (its bundler drops them). Read here with the types stripped (node:module; a constructor's parameter properties written
+// out first where that is not enough), a .js import found as its .ts, and each name imported that its module has no value of left out.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -17,6 +17,38 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 export function appSrc(): string | undefined {
   const dir = process.env.STROM_APP_SRC ?? path.resolve(here, "..", "..", "strom-beta", "src");
   return fs.existsSync(path.join(dir, "ged-houses.ts")) ? dir : undefined;
+}
+
+/** An app file as JavaScript: its types stripped; a constructor's parameter properties (its bundler compiles them,
+ *  research-image-refs.ts) written out first where stripping alone refuses them. */
+function jsOf(src: string): string {
+  try {
+    return stripTypeScriptTypes(src);
+  } catch (e) {
+    if ((e as { code?: string }).code !== "ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX") throw e;
+    return stripTypeScriptTypes(parameterProperties(src));
+  }
+}
+
+const NAME = "[\\p{L}\\p{N}_$]+";
+
+/** constructor(a: T, readonly b = 1) { super(a); } → constructor(a: T, b = 1) { super(a); this.b = b; } */
+function parameterProperties(src: string): string {
+  const head = /constructor\(([^()]*)\)\s*\{/gu;
+  const modifiers = new RegExp(`(^|,)(\\s*)(?:(?:public|private|protected|readonly|override)\\s+)+(${NAME})`, "gu");
+  let out = "";
+  let from = 0;
+  for (let m = head.exec(src); m; m = head.exec(src)) {
+    const names: string[] = [];
+    const params = m[1]!.replace(modifiers, (_all, sep: string, sp: string, name: string) => (names.push(name), `${sep}${sp}${name}`));
+    if (!names.length) continue;
+    const end = m.index + m[0].length;
+    // after super(…); where the body begins with it, else first
+    const call = /^\s*super\([^;]*\);/u.exec(src.slice(end))?.[0] ?? "";
+    out += `${src.slice(from, m.index)}constructor(${params}) {${call} ${names.map((n) => `this.${n} = ${n};`).join(" ")}`;
+    from = end + call.length;
+  }
+  return out + src.slice(from);
 }
 
 const valuesOf = new Map<string, Set<string>>();
@@ -67,7 +99,7 @@ export async function appModule<T>(file: string): Promise<T | undefined> {
             .filter((n) => n && !n.startsWith("type ") && have.has(n.split(/\s+as\s+/u)[0]!.trim()));
           return keep.length ? `import { ${keep.join(", ")} } from '${from}'` : `import '${from}'`;
         });
-        return { format: "module", source: stripTypeScriptTypes(src), shortCircuit: true };
+        return { format: "module", source: jsOf(src), shortCircuit: true };
       },
     });
   }

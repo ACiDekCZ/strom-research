@@ -386,3 +386,22 @@ test("the list: the Martin-Opitz-Bibliothek by its reply — a tool one page at 
   assert.match(a.scope ?? "", /resolver\/<id>/u, "the permalink to cite");
   assert.match(a.scope ?? "", /online unter: Martin-Opitz-Bibliothek, <PURL> \(abgerufen am DD\.MM\.YYYY\)/u);
 });
+
+test("the list: GOV by CompGen's reply (2026-12-13) — Mini-GOV recommended, said in its scope; the level as before, the quote still its public terms, never automated use", () => {
+  const list = readPack(assetPath("archives.json"));
+  const a = list.find((x) => x.host === "gov.genealogy.net");
+  assert.ok(a);
+  // a recommendation in a reply is no public terms: the level, the browser only and the quote stay as they were
+  assert.deepEqual([a.level, a.browserOnly, a.automatedUse, a.quoteFrom], ["restricted", true, undefined, undefined]);
+  assert.equal(a.terms, "https://www.compgen.de/impressum/");
+  assert.match(a.quote ?? "", /nur für den privaten, nicht kommerziellen Gebrauch/u);
+  assert.equal(a.replied, undefined, "the reply names no public terms the quote follows");
+  assert.match(a.scope ?? "", /Mini-GOV \(https:\/\/www\.genealogy\.net\/gov\/minigov\/, under CC BY-ND 4\.0/u);
+  assert.match(a.scope ?? "", /reply of 2026-12-13/u);
+  assert.match(a.scope ?? "", /neither it nor the web service is used automatically/u);
+  assert.equal(a.checked, "2026-12-13");
+  // what strom gives: images only with the person's permission, nothing straight through strom
+  const level = archiveLevel(settings(), { url: "https://gov.genealogy.net/item/show/LHOTA_X", readOnly: true });
+  assert.equal(level.level, "restricted");
+  assert.equal(allows(level, "catalogue").ok, false, "only a person's browser goes there");
+});

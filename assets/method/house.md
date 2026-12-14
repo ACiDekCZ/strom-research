@@ -136,13 +136,42 @@ its point — and write what it says:
 takes it into the research's materials — give its page and the address of its
 file, and strom fetches the file itself (one request, at the host's pace).
 Take the scaled version where the source offers one (a larger preview of the
-file, about 2560 px), never the full size for nothing;
+file, about 1920 px — where a site serves only its standard widths, the
+nearest of them), never the full size for nothing;
 its credit and licence as the source gives them. A picture that shows the
 house among others (the green, a street): only its link, `--overview`. The
 brief lists the addresses of its look not taken in yet:
 
-    house add look-picture A0001 --url https://example.org/wiki/File:Lhota_9.jpg --file https://example.org/thumb/Lhota_9.jpg/2560px-Lhota_9.jpg --credit "<author>" --license "CC BY-SA 4.0"
+    house add look-picture A0001 --url https://example.org/wiki/File:Lhota_9.jpg --file https://example.org/thumb/Lhota_9.jpg/1920px-Lhota_9.jpg --credit "<author>" --license "CC BY-SA 4.0"
     house add look-picture A0001 --url https://example.org/green --overview
+
+**Looking for a picture of the house** (the regular look, and a task that only
+looks for it — the brief says so: the person asked): strom asks the services
+itself, in this order, and lists what it found; never these services through
+the web tools:
+
+    house candidates A0001
+
+1. a free media collection near the house's point and its municipality's
+   category,
+2. the items of an open knowledge base near it with an image (a listed
+   building),
+3. old free pictures of the municipality (where strom knows such a library).
+
+Pick the one that surely shows this house (its number in its name or category,
+the nearest, what its look says) and take it in as above, with the file
+candidates gives. None of them shows it: a view from above, cut by strom at
+its point (only where candidates says it can; never instead of a picture of
+the house itself):
+
+    house add look-map A0001
+
+Where the person allows pictures for private use (candidates says so), any
+picture of the house on the web may be taken in with `--private` (no
+licence); a site that keeps automated tools off: its link only. A street
+panorama is never taken by a tool: a snapshot of it is the person's own, by
+hand. A task that only looks for a picture does only that — its look first,
+short, if it has none.
 
 A task that only takes the pictures in (the brief says so: the person asked)
 does only that — nothing else of its look. A picture strom could not take in

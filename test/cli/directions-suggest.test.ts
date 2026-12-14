@@ -13,6 +13,7 @@ import { fixedClock } from "../fixed-clock.ts";
 import { deviceAllows } from "../../src/core/device-allow.ts";
 import { Tree } from "../../src/core/tree.ts";
 import { changeLines } from "../../src/core/changelog.ts";
+import { status as statusNow } from "../../src/core/live.ts";
 
 const skip = !hasGit;
 const bridgeSkip = !hasGit || process.platform === "win32";
@@ -250,6 +251,31 @@ test("research suggest: a closed suggestion is back after 30 days and at twice t
     await w.ok(["config", "set", "queue.suggestLines", "no", "--for-tree"]);
     assert.equal((await w.ok(["research", "suggest", "--json"])).json.suggest, null);
     assert.equal((await w.run(["research", "suggest", "S-A-P0002", "--close", "--json"])).json.code, "suggest.none");
+  } finally {
+    clock.stop();
+    w.cleanup();
+  }
+});
+
+test("/status.suggest.at: the moment of the state it is said with, never when the suggestions were worked out — a kept one too", { skip }, async () => {
+  const w = new World();
+  const clock = fixedClock(AT);
+  Object.assign(w.env, clock.env);
+  try {
+    await family(w);
+    await w.ok(["research", "new", "Předci Josefa", "--person", "P2"]);
+    const env = { ...process.env, ...w.env } as Record<string, string>;
+    // the state asked a while before it is worked out (the bridge's thread busy): its moment, not the work's
+    const asked = Date.now() - 5_000;
+    const first = statusNow(w.cwd, env, undefined, undefined, asked) as { head: string; suggest: { at: string; head: string; items: Item[] } };
+    assert.equal(first.suggest.at, new Date(asked).toISOString());
+    assert.equal(first.suggest.head, first.head);
+    assert.ok(first.suggest.items.length, "a suggestion now");
+    // kept for the same head: the next state's moment, not the first one's
+    const later = asked + 60_000;
+    const second = statusNow(w.cwd, env, undefined, undefined, later) as { suggest: { at: string; items: Item[] } };
+    assert.equal(second.suggest.at, new Date(later).toISOString());
+    assert.deepEqual(second.suggest.items, first.suggest.items);
   } finally {
     clock.stop();
     w.cleanup();

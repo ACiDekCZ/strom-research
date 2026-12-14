@@ -138,9 +138,10 @@ test("a picture of the house taken in: fetched by strom, a material of the house
     assert.deepEqual(h.look!.images, [{ file: input.id, sha: input.sha, mime: "image/jpeg", house: true, url: page, credit: "Ратибор Лхотак", license: "all rights reserved", at: h.look!.images![0]!.at, taken: true }]);
     assert.equal(h.look!.images![0]!.at!.slice(0, 10), "2026-11-18");
     assert.deepEqual(validateRecord(h as never), []);
-    // the list's summary and the house whole: picture {file, sha, at}, lookImage
+    // the list's summary and the house whole: picture {file, sha, at, kind}, lookImage (kind in the terminal always; to the
+    // Strom app by its gate, spec 145 T15: test/cli/house-find.test.ts)
     row = (await w.ok(["house", "list", "--json"])).json.houses.find((x: any) => x.id === h9);
-    assert.deepEqual(row.summary.picture, { file: input.id, sha: input.sha, at: h.look!.images![0]!.at });
+    assert.deepEqual(row.summary.picture, { file: input.id, sha: input.sha, at: h.look!.images![0]!.at, kind: "photo" });
     assert.equal(row.summary.lookImage, true);
     const view = (await w.ok(["house", "show", h9, "--json"])).json;
     assert.deepEqual(view.house?.summary?.picture ?? view.summary?.picture, row.summary.picture);
@@ -279,4 +280,33 @@ test("the device's decision: POST houses/picture as houses/story (the person's w
   const story = deviceAllows("POST", "houses/story", { house: "A12" });
   assert.deepEqual(deviceAllows("POST", "houses/picture", { house: "A12" }), { ...story, path: "houses/picture" });
   assert.equal(story.ok, true);
+});
+
+// 1214 (Milan at a research): a task that only took a house's picture in left it — another task waited for the decision
+// about images of the same site (a record set's book), and the agent read it as a ban. strom fetches such a picture
+// itself, one polite request; the question holds the books' images only: the brief says so.
+test("a task of the pictures of a house: a question about a site's images waiting for the person holds none of the house's pictures there — said in its brief", opts, async () => {
+  const clock = fixedClock();
+  const w = new World();
+  Object.assign(w.env, clock.env);
+  try {
+    const { h9 } = await village(w);
+    await w.ok(["house", "add", "look", h9, "--text", "chalupa", "--certainty", "guess", "--image", "https://commons.example.org/wiki/Lhota_9.jpg", "--license", "CC0"], AGENT);
+    await w.ok(["house", "picture", h9, "--yes"]);
+    const [t] = pictureTasks(w, h9);
+    assert.ok(t);
+    assert.doesNotMatch(houseBrief(open(w), t!)!, /a question about the images of/u, "nothing waits: nothing said");
+    // a question about the images of the same site (its image server), as a fetch of a book there leaves it
+    const file = path.join(w.env.STROM_CONFIG_DIR!, "archives.json");
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify({ archives: {}, pending: [{ kind: "permission", key: "permission:upload.example.org", at: "2026-11-01T10:00:00.000Z", host: "upload.example.org", title: "Lhotský archiv", level: "restricted", way: "slow", choices: ["slow", "manual"], tries: 1 }] }));
+    const brief = houseBrief(open(w), t!)!;
+    assert.match(brief, /a question about the images of upload\.example\.org waits for the person: it holds the record sets' images \(strom fetch\) and the tasks that wait on it — never these pictures; take them in with strom house add look-picture/u);
+    // a question about another site: nothing said
+    fs.writeFileSync(file, JSON.stringify({ archives: {}, pending: [{ kind: "permission", key: "permission:archiv.lhota.example.net", at: "2026-11-01T10:00:00.000Z", host: "archiv.lhota.example.net", level: "restricted", way: "slow", choices: ["slow"], tries: 1 }] }));
+    assert.doesNotMatch(houseBrief(open(w), t!)!, /a question about the images of/u);
+  } finally {
+    w.cleanup();
+    clock.stop();
+  }
 });

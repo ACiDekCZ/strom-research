@@ -963,6 +963,12 @@ export interface Task extends BaseRecord {
      * keeps it and ignores it.
      */
     takeBack?: string[];
+    /**
+     * Only a person does it (spec 145 T15: a snapshot of a street panorama, whose services' terms let no tool take it):
+     * strom run never takes it, the agent nor its browser opens it, nobody returns it to the agent. Optional: an older
+     * strom keeps it (a waiting task it never takes anyway).
+     */
+    human?: true;
   };
   /**
    * The request it waits on went out (strom task sent): the letter mailed, the family asked — when, by whom. Not a
@@ -1038,6 +1044,18 @@ export interface Task extends BaseRecord {
    * /houses/picture): picture. Optional: an older strom keeps it and ignores it.
    */
   lookDo?: "picture";
+  /**
+   * A look task of a house that looks for a picture of it (spec 145 T15; strom house picture --find, the Strom app's POST
+   * /houses/picture {find: true}): the steps of strom house candidates — Wikimedia Commons by its point, the monuments of
+   * Wikidata, old free pictures, a view from the map — and nothing else of its look. Optional: an older strom keeps it
+   * and does it as a task of its look.
+   */
+  lookFind?: true;
+  /**
+   * The house's point the person has in the Strom app only (its POST /houses/picture points): where this task looks for
+   * its picture — never written into the house (that is POST /houses/confirm). Optional: an older strom keeps it.
+   */
+  lookPoint?: { lat: number; lon: number };
   /**
    * The person returned it to the agent from What waits (strom task wake --retry: the menu, the Strom app) — images its
    * archive's browser held back, or that the agent's browser reaches now: the last time (at), by whom, given in the app,
@@ -1545,7 +1563,24 @@ export interface HouseLook {
    * page; an overview that shows the house among others (house false, a link only). An item without house is an older
    * link nobody has taken. Optional fields: an older strom keeps them and ignores them.
    */
-  images?: { url?: string; license?: string; credit?: string; file?: string; sha?: string; mime?: string; house?: boolean; taken?: true; at?: string }[];
+  images?: {
+    url?: string;
+    license?: string;
+    credit?: string;
+    file?: string;
+    sha?: string;
+    mime?: string;
+    house?: boolean;
+    taken?: true;
+    at?: string;
+    /**
+     * What the picture is (spec 145 T15): map — a cut of a map service at the house's point (strom house add look-map, the
+     * orthophoto), its credit and licence the service's; none (or photo) — a photo, a postcard, a drawing of the house.
+     */
+    kind?: "photo" | "map";
+    /** Taken in for private use, its licence unknown (houses.privatePictures on; spec 145 T15): no licence, only its source. */
+    private?: true;
+  }[];
   origin: HouseOrigin;
 }
 
@@ -1659,6 +1694,11 @@ export interface House extends BaseRecord {
   look?: HouseLook;
   /** The look check of the house's last research (spec 145 T1). */
   lookCheck?: HouseLookCheck;
+  /**
+   * The last search for a picture of the house (spec 145 T15, a task with lookFind closed): when, whether a picture of it
+   * was taken in by then (found), the agent's word why none (text), the task. Optional.
+   */
+  pictureSearch?: { at: string; found: boolean; text?: string; task?: string };
   maps: HouseMap[];
   passed: HousePassed[];
   manual: HouseManual[];

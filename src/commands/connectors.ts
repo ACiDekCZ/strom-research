@@ -113,7 +113,7 @@ import { now } from "../core/tree.ts";
 import { FetchMeter, metricsDir, recordFetch, requestsPerImage, webDomain } from "../core/metrics.ts";
 import { siteConnector } from "../core/web.ts";
 import { allows, forgetConnector, grantWay, keyHost, latchedPace, liftRefusal, loadArchives, pendingQuestions, termsFor, termsOpen, type ArchiveLevel } from "../core/terms.ts";
-import { setHosts, waitsOnHost } from "../core/archivewait.ts";
+import { onHost, permissionQuestions, setHosts, stillAsked, waitsOnHost, wakeSettledAll } from "../core/archivewait.ts";
 import { waysOffered } from "../core/archiveasks.ts";
 import { archivesOverview, browserOnlyRefusal, checkEnvironment, gateArchive, levelsOf, levelText, NeedsPermissionError, permissionText, robotsPermits, syncTrees, taskHere, verdictKeeper } from "./archives.ts";
 import { currentSession, lifeOf, othersAtWork } from "../core/session.ts";
@@ -272,6 +272,36 @@ function fetchedImages(root: string, name: string): number {
       // an unreadable record names nothing
     }
   return n;
+}
+
+/**
+ * What a connector allowed (or running without a consent) says of the work waiting on its archives: the tasks a decision
+ * nobody asks any more held back come back, in every research here; and the questions about an archive's images that
+ * still wait — the archive's terms, never a consent: the person's own answer (strom allow archive), named.
+ */
+function afterConsent(ctx: Context, c: Connector): { text: string[]; data: { woken?: { tree: string; tasks: string[] }[]; asked?: { host: string; title?: string }[] } } {
+  if (ctx.dryRun) return { text: [], data: {} };
+  let here: string | undefined;
+  try {
+    here = ctx.locateTree();
+  } catch {
+    here = undefined;
+  }
+  const roots = [...new Set([...(here ? [here] : []), ...ctx.knownTrees().map((k) => k.root)])];
+  const woken = wakeSettledAll(ctx.env, roots, ctx.settings.shared()?.value);
+  const hosts = [...new Set(c.manifest.hosts.map(bareHost))];
+  const asked = permissionQuestions(ctx.env).filter((q) => hosts.some((h) => onHost(q.host!, h)) && stillAsked(ctx.env, q.host!));
+  const text = [
+    ...woken.map((w) => `back in the queue in "${w.name}": ${w.woken.join(", ")} — the decision they waited for is asked no more`),
+    ...asked.map((q) => `the images of ${q.title ?? q.host} (${q.host}) wait for the person's decision on the archive's terms, not for a consent: strom allow archive ${q.host} --way slow|browser|manual (strom's menu: the archives) — the person's, never an agent's`),
+  ];
+  return {
+    text,
+    data: {
+      ...(woken.length ? { woken: woken.map((w) => ({ tree: w.name, tasks: w.woken })) } : {}),
+      ...(asked.length ? { asked: asked.map((q) => ({ host: q.host!, ...(q.title ? { title: q.title } : {}) })) } : {}),
+    },
+  };
 }
 
 function shared(ctx: Context): string {
@@ -1617,11 +1647,13 @@ register(
       const name = args[0]!;
       if (!opts.revoke && !consentRequired(ctx.env)) {
         const c = findConnector(shared(ctx), name);
-        if (!lockedCode(c))
+        if (!lockedCode(c)) {
+          const after = afterConsent(ctx, c);
           return {
-            text: `consents are off: connector ${name} runs without asking — paced by strom, only to ${c.manifest.hosts.join(", ")}\nto be asked first: strom config set connectors.consent on`,
-            data: { name, allowed: true, consents: "off" },
+            text: lines(`consents are off: connector ${name} runs without asking — paced by strom, only to ${c.manifest.hosts.join(", ")}\nto be asked first: strom config set connectors.consent on`, ...after.text),
+            data: { name, allowed: true, consents: "off", ...after.data },
           };
+        }
       }
       const how = ctx.requireHuman(
         `${opts.revoke ? "Take back" : "Allow"} connector ${name}?`,
@@ -1638,12 +1670,16 @@ register(
       }
       const c = findConnector(shared(ctx), name);
       const before = missingConsents(ctx.env, c);
-      if (!before.code && !before.hosts.length) return { text: `connector ${name} is allowed already, with its hosts ${c.manifest.hosts.map(bareHost).join(", ")}`, data: { name, allowed: true } };
+      if (!before.code && !before.hosts.length) {
+        const after = afterConsent(ctx, c);
+        return { text: lines(`connector ${name} is allowed already, with its hosts ${c.manifest.hosts.map(bareHost).join(", ")}`, ...after.text), data: { name, allowed: true, ...after.data } };
+      }
       const r = await askConnector(ctx, c, ctx.display(c.dir), how === "window");
       if (!r.allowed) return { text: "not allowed — nothing changed", data: { name, allowed: false } };
+      const after = afterConsent(ctx, c);
       return {
-        text: lines(`connector ${name} allowed`, r.missing.length ? `hosts not allowed: ${r.missing.join(", ")} — it cannot reach them` : `hosts allowed: ${r.hosts.join(", ")}`),
-        data: { name, allowed: true, hosts: r.hosts, missing: r.missing },
+        text: lines(`connector ${name} allowed`, r.missing.length ? `hosts not allowed: ${r.missing.join(", ")} — it cannot reach them` : `hosts allowed: ${r.hosts.join(", ")}`, ...after.text),
+        data: { name, allowed: true, hosts: r.hosts, missing: r.missing, ...after.data },
       };
     },
   },

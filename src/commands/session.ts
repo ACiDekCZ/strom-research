@@ -69,7 +69,7 @@ import { openUnclear } from "./readings.ts";
 import { OWN_GROUP } from "../runners/runner.ts";
 import { stromLauncher, unpinShim, writeShim } from "../core/self.ts";
 import { phrase } from "../core/phrases.ts";
-import { permissionWait } from "../core/archivewait.ts";
+import { permissionWait, wakeSettled } from "../core/archivewait.ts";
 import { markPaused, runAlive, runsAtWork } from "../core/workers.ts";
 import { activeFetches, type ActiveFetch } from "../core/fetching.ts";
 import { askRunStop, recordEnded, recordRunEnd, RUN_ID, runEndOf, runStateWriter, runStopAsked, type RunStop } from "../core/runstate.ts";
@@ -257,6 +257,8 @@ register(
       settleWaiting(tree, true);
       // a task whose images the agent's browser was saving when its session ended: back in the queue, saved anew (1130)
       resumeStopped(ctx, tree);
+      // a task that waited for a decision about an archive's images no question asks any more: back in the queue
+      wakeSettled(tree, ctx.settings.shared()?.value);
       const research = researchOf(tree, opts.research);
       // images the person saved for waiting tasks while no bridge ran: taken first, a task they complete back in the queue
       const taken = takeSaved(tree, ctx.settings.shared()?.value);
@@ -1152,6 +1154,9 @@ register(
     if (!ctx.dryRun) settleWaiting(ctx.tree(), true);
     // a task whose images the agent's browser was saving when its session ended (a run stopped by hand): back in the queue
     if (!ctx.dryRun) resumeStopped(ctx, ctx.tree());
+    // a task that waited for a decision about an archive's images no question asks any more (decided while the research
+    // was busy, the question gone another way): back in the queue before a task is chosen
+    if (!ctx.dryRun) wakeSettled(ctx.tree(), ctx.settings.shared()?.value);
     // the agent's CLI not here (its desktop app alone): said before anything is asked (core/agentcli.ts)
     requireAgentCli(ctx.settings.agent(ctx.tree().config).value, ctx.env, "strom run");
     ctx.confirmElsewhere(

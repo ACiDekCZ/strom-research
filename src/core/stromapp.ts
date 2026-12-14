@@ -1339,3 +1339,18 @@ export function appShowsHouseStory(settings: Settings, version?: string, gate: s
   if (!v) return false;
   return isAppVersion(v) && compareVersions(v, gate) >= 0;
 }
+
+/**
+ * The Strom app reads the kinds of a house's pictures (spec 145 T15, the app's ZADANI_VYZKUM_145-domy.md, its
+ * 3.39.0-beta.2): look.images[].kind (photo | map) and private, summary.picture's kind and private. An app before: no
+ * picture for private use at all (nor its material), a view from the map in look.images only — never its
+ * summary.picture. Set by "Strom X.Y.Z je venku" (strom:je-venku-brany); beta and development copies from
+ * APP_SHOWS_PICTURE_KIND_BETA. An app of unknown version: not (it would show a picture for private use as any other).
+ */
+export const APP_SHOWS_PICTURE_KIND: string | undefined = undefined;
+export const APP_SHOWS_PICTURE_KIND_BETA: string | undefined = "3.39.0-beta.2";
+
+/** Does the Strom app of this version read the kinds of a house's pictures (map, private)? */
+export function appShowsPictureKind(settings: Settings, version: string | undefined, gate: string | undefined = APP_SHOWS_PICTURE_KIND, beta: string | undefined = APP_SHOWS_PICTURE_KIND_BETA): boolean {
+  return appFrom(settings, version, false, gate, beta);
+}

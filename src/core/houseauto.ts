@@ -38,6 +38,8 @@ import { Settings } from "./config.ts";
 import { actsAsArchive } from "./state.ts";
 import { phrase } from "./phrases.ts";
 import { foldText } from "./text.ts";
+import { onHost, permissionQuestions } from "./archivewait.ts";
+import { questionHosts } from "./terms.ts";
 import { now, type Tree } from "./tree.ts";
 import { unreadClaimLine, unreadWebClaims } from "./houseunread.ts";
 
@@ -132,7 +134,16 @@ function measured(tree: Tree, pick: (t: Task) => boolean): { minutes: number; us
 export function houseEstimate(
   tree: Tree,
   auto: { houses: AutoHouse[]; towns: string[] } = houseAuto(tree),
-): { houses: number; towns: number; minutes: number; usd?: number; measured: boolean; perHouse: { minutes: number; usd?: number }; perTown: { minutes: number; usd?: number } } {
+): {
+  houses: number;
+  towns: number;
+  minutes: number;
+  usd?: number;
+  measured: boolean;
+  perHouse: { minutes: number; usd?: number };
+  perTown: { minutes: number; usd?: number };
+  perPicture: { minutes: number; usd?: number; measured: boolean };
+} {
   const houses = auto.houses.filter((h) => h.state !== "done").length;
   const towns = auto.towns.filter((id) => !townRecord(tree, id)?.done).length;
   const house = measured(tree, (t) => houseWork(t) === "house");
@@ -141,7 +152,10 @@ export function houseEstimate(
   const perTown = town ? { minutes: town.minutes, usd: town.usd } : { minutes: TOWN_MINUTES };
   const minutes = towns * perTown.minutes + houses * perHouse.minutes;
   const usd = (houses === 0 || house) && (towns === 0 || town) && (houses || towns) ? Math.round(((house?.usd ?? 0) * houses + (town?.usd ?? 0) * towns) * 100) / 100 : undefined;
-  return { houses, towns, minutes, ...(usd !== undefined ? { usd } : {}), measured: !!house, perHouse, perTown };
+  // a search for a house's picture (spec 145 T15 V3): what such sessions took here, else PICTURE_MINUTES and no price
+  const picture = measured(tree, (t) => !!t.lookFind);
+  const perPicture = picture ? { minutes: picture.minutes, usd: picture.usd, measured: true } : { minutes: PICTURE_MINUTES, measured: false };
+  return { houses, towns, minutes, ...(usd !== undefined ? { usd } : {}), measured: !!house, perHouse, perTown, perPicture };
 }
 
 /**
@@ -157,7 +171,8 @@ export function housesBridgeStatus(tree: Tree, settings: Settings, archive: bool
   const base = housesStatus(tree, archive, on, rows);
   if (archive) return base;
   // the look of the houses (spec 145 T1): a task of its look after a house's research, the person's switch (houses.look)
-  const out: Record<string, unknown> = { ...base, look: settings.housesLook(tree.config) };
+  // pictures of a house for private use (spec 145 T15 V7): the person's switch (houses.privatePictures)
+  const out: Record<string, unknown> = { ...base, look: settings.housesLook(tree.config), privatePictures: settings.privatePictures(tree.config) };
   if (rows.some((r) => r.tree?.persons.size)) {
     const auto = houseAuto(tree, rows);
     out.auto = { houses: auto.houses.length, towns: auto.towns.length };
@@ -261,7 +276,7 @@ function createHouseTask(tree: Tree, records: House[], place: Place, asked?: str
  * A house's look after its research (spec 145 T1), with its neighbouring houses: why it follows said in its task. One
  * that only takes the house's pictures in (spec 145 T14, picture): its own words, lookDo picture.
  */
-function createLookTask(tree: Tree, records: House[], place: Place, why: string, asked?: string, next?: string, picture = false): Task {
+function createLookTask(tree: Tree, records: House[], place: Place, why: string, asked?: string, next?: string, picture = false, find?: { point?: { lat: number; lon: number } }): Task {
   const lang = tree.lang;
   const town = placeName(place);
   const [first, ...more] = records;
@@ -274,18 +289,19 @@ function createLookTask(tree: Tree, records: House[], place: Place, why: string,
       priority: 1,
       subject: records.map((h) => h.id),
       state: "open",
-      what: phrase(lang, picture ? "house.look.picture.what" : "house.look.what", { house: label }).slice(0, 200),
+      what: phrase(lang, find ? "house.look.find.what" : picture ? "house.look.picture.what" : "house.look.what", { house: label }).slice(0, 200),
       where: [phrase(lang, "house.look.where", { house: label })],
-      why: (picture ? phrase(lang, "house.look.picture.why") : phrase(lang, "house.look.why", { why })).slice(0, 1000),
-      doneWhen: phrase(lang, picture ? "house.look.picture.done" : "house.look.done", { id: records.map((h) => h.id).join(", ") }).slice(0, 500),
+      why: (find ? phrase(lang, "house.look.find.why") : picture ? phrase(lang, "house.look.picture.why") : phrase(lang, "house.look.why", { why })).slice(0, 1000),
+      doneWhen: phrase(lang, find ? "house.look.find.done" : picture ? "house.look.picture.done" : "house.look.done", { id: records.map((h) => h.id).join(", ") }).slice(0, 500),
       origin: houseLookOrigin(first!.id),
       ...(picture ? { lookDo: "picture" as const } : {}),
+      ...(find ? { lookFind: true as const, ...(find.point ? { lookPoint: find.point } : {}) } : {}),
       ...(more.length ? { houses: more.map((h) => h.id) } : {}),
       ...(asked ? { asked } : {}),
       // after a history of the house the person asked for next (spec 145 T11): "next" too, in its place — right after it
       ...(next ? { queueAt: { do: "next" as const, at: next } } : {}),
     },
-    (id) => `+${id} task "${picture ? "pictures" : "look"} of the house ${first!.id}${more.length ? ` with ${more.map((h) => h.id).join(", ")}` : ""}" (houses)`,
+    (id) => `+${id} task "${find ? "a picture" : picture ? "pictures" : "look"} of the house ${first!.id}${more.length ? ` with ${more.map((h) => h.id).join(", ")}` : ""}" (houses)`,
   );
 }
 
@@ -324,6 +340,202 @@ export function askHousePicture(tree: Tree, ref: string): { task: string; house:
   });
 }
 
+/** A search for a house's picture before any is measured here (minutes; spec 145 T15 V3). */
+export const PICTURE_MINUTES = 10;
+
+/** At most so many houses in one ask for their pictures to be looked for (spec 145 T15 V2: over it refused whole). */
+export const HOUSE_FIND_MAX = 100;
+
+/** A taken picture of the house itself — a photo, a postcard, a drawing (a view from the map is none). */
+export const housePhotoTaken = (h: House | undefined): boolean => !!h?.look?.images?.some((i) => i.house === true && !!i.file && i.kind !== "map");
+
+/**
+ * The person asks for a picture of houses to be looked for (strom house picture --find, the bridge's POST /houses/picture
+ * {find: true}; spec 145 T15): one task of each house's look that only looks for its picture (lookFind) — strom asks the
+ * open services (strom house candidates), the agent picks and takes one in, else a view from the map —, all of them on
+ * top of the queue in the order asked. One such task alive: returned (made false), its point renewed where one is given.
+ * Skipped, the others go on: a house with a picture of it taken in already (house.picture.has; a view from the map is
+ * none), a municipality's record (house.town), a house strom cannot find (house.unknown). points: the person's point of
+ * a house in the Strom app only — where its task looks, never written into the house. Inside the lock.
+ */
+export function askHousePictureFind(
+  tree: Tree,
+  refs: string[],
+  points: Record<string, { lat: number; lon: number }> = {},
+): { tasks: { house: string; task: string; made: boolean }[]; skipped: { house: string; reasonCode: string }[] } {
+  if (actsAsArchive(tree)) throw new UsageError("an archive writes nothing", { code: "house.archive" });
+  if (refs.length > HOUSE_FIND_MAX) throw new UsageError(`at most ${HOUSE_FIND_MAX} houses at once (${refs.length} asked)`, { code: "house.picture.many" });
+  return tree.withTreeLock(() => {
+    const rows = houseRows(tree, { on: true });
+    const base = Date.now();
+    const tasks: { house: string; task: string; made: boolean }[] = [];
+    const skipped: { house: string; reasonCode: string }[] = [];
+    const seen = new Set<string>();
+    for (const [i, ref] of refs.entries()) {
+      let row: HouseRow;
+      try {
+        row = findHouse(tree, ref, rows);
+      } catch {
+        skipped.push({ house: ref, reasonCode: "house.unknown" });
+        continue;
+      }
+      let h: House;
+      try {
+        h = recordOf(tree, row);
+      } catch {
+        skipped.push({ house: row.id ?? row.key, reasonCode: "house.town" });
+        continue;
+      }
+      if (seen.has(h.id)) continue;
+      seen.add(h.id);
+      const place = tree.get<Place>(h.place);
+      if (h.town || !place) {
+        skipped.push({ house: h.id, reasonCode: "house.town" });
+        continue;
+      }
+      if (housePhotoTaken(h)) {
+        skipped.push({ house: h.id, reasonCode: "house.picture.has" });
+        continue;
+      }
+      const p = points[h.id] ?? points[ref] ?? (row.id ? undefined : points[row.key]);
+      const point = p && Number.isFinite(p.lat) && Number.isFinite(p.lon) && Math.abs(p.lat) <= 90 && Math.abs(p.lon) <= 180 ? { lat: p.lat, lon: p.lon } : undefined;
+      // the first asked goes first: the newest "next" leads the queue
+      const at = new Date(base + (refs.length - i)).toISOString();
+      const live = tree.list<Task>("task").find((t) => !t.retracted && t.lookFind && houseWork(t) === "look" && housesOfTask(t).includes(h.id) && LIVE.has(t.state));
+      const task = live ?? createLookTask(tree, [h], place, "", at, undefined, false, { ...(point ? { point } : {}) });
+      const moved = update<Task>(
+        tree,
+        task.id,
+        "task",
+        (x) => ({ ...x, ...(x.state === "parked" ? { state: "open" as const } : {}), ...(point ? { lookPoint: point } : {}), queueAt: { do: "next" as const, at }, asked: at }),
+        { op: "task.order", summary: `${task.id} asked by the person: next` },
+      );
+      tasks.push({ house: h.id, task: moved.id, made: !live });
+    }
+    return { tasks, skipped };
+  });
+}
+
+/**
+ * What a search for a house's picture closed with (spec 145 T15, a task with lookFind done): House.pictureSearch — when,
+ * whether a picture of it (a photo or a view from the map) was taken in by its sessions, the agent's word why none (its
+ * look check written in them). Inside the lock.
+ */
+function recordPictureSearch(tree: Tree, t: Task): void {
+  if (!t.lookFind) return;
+  const since = tree.list<Session>("session").filter((s) => s.task === t.id).map((s) => s.started).sort()[0] ?? t.created;
+  for (const id of housesOfTask(t)) {
+    const h = tree.get<House>(id);
+    if (!h || h.retracted) continue;
+    const found = !!h.look?.images?.some((i) => i.house === true && !!i.file && (i.at ?? "") >= since);
+    const text = !found && h.lookCheck && h.lookCheck.at >= since ? h.lookCheck.text : undefined;
+    setHouse(tree, id, (x) => {
+      x.pictureSearch = { at: now(), found, ...(text ? { text: text.slice(0, 1000) } : {}), task: t.id };
+    }, `${id}: its picture looked for (${found ? "found" : "none"})`);
+  }
+}
+
+/** The origin of a task by hand of a house's street panorama (spec 145 T15): no task of a house's research (forHouse). */
+export const PANORAMA_PREFIX = "manual:panorama:";
+export const panoramaTask = (t: Task): boolean => typeof t.origin === "string" && t.origin.startsWith(PANORAMA_PREFIX);
+
+/**
+ * The address of a street panorama at a house (spec 145 T15): the official address of Google Maps' panorama at its point
+ * (the person's in the Strom app, else the house's own); no point: a search of the map for its municipality and number.
+ * Only opened by the person — never fetched, never by an agent.
+ */
+export function panoramaUrl(tree: Tree, h: House, point?: { lat: number; lon: number }): string {
+  const p = point ?? (h.location && Number.isFinite(h.location.lat) && Number.isFinite(h.location.lon) ? h.location : undefined);
+  if (p) return `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${p.lat.toFixed(6)},${p.lon.toFixed(6)}`;
+  const place = tree.get<Place>(h.place);
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${place ? placeName(place) : ""} ${h.house}`.trim())}`;
+}
+
+/**
+ * A snapshot of the street panorama at houses, by hand (strom house manual --panorama, the bridge's POST /houses/manual
+ * {what: "panorama"}; spec 145 T15 V9): one waiting task a house — what waits for the person alone (wait.human: strom run
+ * never takes it, no agent wakes it), the panorama's address to open; one alive is returned (made false). done: the
+ * person inserted the snapshot — the houses' such tasks closed (closed: their IDs; none alive: none, never an error).
+ * Skipped as with the search for a picture. Inside the lock.
+ */
+export function houseManualPanorama(
+  tree: Tree,
+  refs: string[],
+  opts: { points?: Record<string, { lat: number; lon: number }>; done?: boolean } = {},
+): { tasks: { house: string; task: string; made: boolean }[]; skipped: { house: string; reasonCode: string }[]; closed: string[] } {
+  if (actsAsArchive(tree)) throw new UsageError("an archive writes nothing", { code: "house.archive" });
+  if (refs.length > HOUSE_FIND_MAX) throw new UsageError(`at most ${HOUSE_FIND_MAX} houses at once (${refs.length} asked)`, { code: "house.picture.many" });
+  return tree.withTreeLock(() => {
+    const rows = houseRows(tree, { on: true });
+    const lang = tree.lang;
+    const tasks: { house: string; task: string; made: boolean }[] = [];
+    const skipped: { house: string; reasonCode: string }[] = [];
+    const closed: string[] = [];
+    const seen = new Set<string>();
+    for (const ref of refs) {
+      let row: HouseRow;
+      try {
+        row = findHouse(tree, ref, rows);
+      } catch {
+        skipped.push({ house: ref, reasonCode: "house.unknown" });
+        continue;
+      }
+      const live = (id: string) => tree.list<Task>("task").filter((t) => !t.retracted && panoramaTask(t) && t.origin === `${PANORAMA_PREFIX}${id}` && LIVE.has(t.state));
+      if (opts.done) {
+        // closed only where one is alive: nothing made for a snapshot already inserted
+        for (const t of row.id ? live(row.id) : []) {
+          update<Task>(tree, t.id, "task", (x) => ({ ...x, state: "done" as const, result: phrase(lang, "house.panorama.taken").slice(0, 1000) }), { op: "task.done", summary: `${t.id} done: the snapshot of the panorama inserted (the person)` });
+          closed.push(t.id);
+        }
+        continue;
+      }
+      let h: House;
+      try {
+        h = recordOf(tree, row);
+      } catch {
+        skipped.push({ house: row.id ?? row.key, reasonCode: "house.town" });
+        continue;
+      }
+      if (seen.has(h.id)) continue;
+      seen.add(h.id);
+      const place = tree.get<Place>(h.place);
+      if (h.town || !place) {
+        skipped.push({ house: h.id, reasonCode: "house.town" });
+        continue;
+      }
+      const had = live(h.id)[0];
+      if (had) {
+        tasks.push({ house: h.id, task: had.id, made: false });
+        continue;
+      }
+      const p = opts.points?.[h.id] ?? opts.points?.[ref];
+      const point = p && Number.isFinite(p.lat) && Number.isFinite(p.lon) && Math.abs(p.lat) <= 90 && Math.abs(p.lon) <= 180 ? { lat: p.lat, lon: p.lon } : undefined;
+      const label = `${placeName(place)} ${h.house}${h.name ? ` (${h.name})` : ""}`;
+      const t = create<Task>(
+        tree,
+        "task",
+        {
+          level: HOUSE_LEVEL,
+          priority: 3,
+          subject: [h.id],
+          state: "waiting",
+          what: phrase(lang, "house.panorama.what", { house: label }).slice(0, 200),
+          where: [h.id],
+          why: phrase(lang, "house.panorama.why").slice(0, 1000),
+          doneWhen: phrase(lang, "house.panorama.note").slice(0, 500),
+          waitingOn: phrase(lang, "house.panorama.note").slice(0, 500),
+          wait: { kind: "web", url: panoramaUrl(tree, h, point), note: phrase(lang, "house.panorama.note").slice(0, 500), human: true },
+          origin: `${PANORAMA_PREFIX}${h.id}`,
+          asked: new Date().toISOString(),
+        } as never,
+        (id) => `+${id} task by hand: a snapshot of the street panorama at ${h.id} (the person's)`,
+      );
+      tasks.push({ house: h.id, task: t.id, made: true });
+    }
+    return { tasks, skipped, closed };
+  });
+}
+
 /** The searches and pages a session needs at least for its list of sources to count as gone through (spec 145 T5). */
 export const HOUSE_CHECK_MIN = 3;
 /** The agents whose searches and pages strom sees (their hooks): where the list is measured. */
@@ -338,6 +550,15 @@ const MEASURED_AGENTS = new Set(["claude", "grok"]);
  */
 export function houseDoneLacks(tree: Tree, t: Task, settings: Settings = new Settings(tree.env, {})): string[] {
   const work = houseWork(t);
+  if (work === "look" && t.lookFind) {
+    // a search for its picture (spec 145 T15): one taken in, or the agent's word why none
+    const since = tree.list<Session>("session").filter((s) => s.task === t.id).map((s) => s.started).sort()[0] ?? t.created;
+    return housesOfTask(t).flatMap((id) => {
+      const h = tree.get<House>(id);
+      const taken = h?.look?.images?.some((i) => i.house === true && !!i.file && (i.at ?? "") >= since);
+      return taken || (h?.lookCheck && h.lookCheck.at >= since) ? [] : [`${id}: a picture of it taken in (strom house candidates ${id}, then strom house add look-picture ${id} --url … --file … or strom house add look-map ${id}) or why none — strom house add look-check ${id} --next none --text "<why>"`];
+    });
+  }
   if (work !== "house" && work !== "town") return [];
   const sessions = tree.list<Session>("session").filter((s) => s.task === t.id);
   const since = sessions.map((s) => s.started.slice(0, 10)).sort()[0] ?? "";
@@ -375,6 +596,7 @@ export function houseDoneLacks(tree: Tree, t: Task, settings: Settings = new Set
  */
 export function houseTaskDone(tree: Tree, t: Task, settings: Settings = new Settings(tree.env, {})): string | undefined {
   markTownDone(tree, t);
+  if (t.lookFind && !tree.dryRun) tree.withTreeLock(() => recordPictureSearch(tree, t));
   if (houseWork(t) !== "house" || tree.dryRun || actsAsArchive(tree) || !settings.housesLook(tree.config)) return undefined;
   return tree.withTreeLock(() => {
     const tasks = tree.list<Task>("task").filter(forHouse);
@@ -560,6 +782,27 @@ export function houseTaskForMaterial(tree: Tree, houseId: string, settings: Sett
  * their years and facts there, the municipality's skeleton, what was gone through and what is only by hand, its
  * material, the neighbouring houses of the task.
  */
+/**
+ * The steps of a search for a house's picture (spec 145 T15), in their order: strom asks the services itself, the agent
+ * picks. With pictures for private use on (houses.privatePictures), one step more: any picture of the house on the web.
+ */
+function findLines(h: House, t: Task, privatePictures: boolean): string[] {
+  return [
+    `  this task looks for a picture of the house itself (the person asked): nothing else of its look`,
+    ...(h.look ? [] : [`  its look first, short (what is known of it, else "not known yet", --certainty guess): strom house add look ${h.id} --text "…" --certainty …`]),
+    ...(t.lookPoint ? [`  where: the person's point ${t.lookPoint.lat}, ${t.lookPoint.lon} (strom house candidates uses it)`] : []),
+    `  1–3: strom house candidates ${h.id} — strom asks Wikimedia Commons near the house and its municipality's category, the items of Wikidata near it with an image, old free pictures of the municipality; never these services through the web tools`,
+    `  pick the one that shows this house (its number in the name or its category, the nearest, its look); none surely of it: none taken`,
+    `  take it in: strom house add look-picture ${h.id} --url <its page> --file <its file, as candidates gives it> --credit "<author>" --license "<licence>"`,
+    `  4, only when none of 1–3 shows it: a view from above — strom house add look-map ${h.id} (strom cuts the orthophoto at its point; candidates says whether it can)`,
+    ...(privatePictures
+      ? [`  5, the person allows pictures for private use: any picture of the house on the web (a search, a page of the municipality, an estate agent's page) — strom house add look-picture ${h.id} --url <its page> --file <its file> --private (no --license); a site whose robots.txt or terms keep automated tools off: its link only (--overview)`]
+      : [`  only under a free licence: a picture without one — its link only (strom house add look-picture ${h.id} --url <its page> --overview)`]),
+    `  a street panorama (its services let no tool take a picture) never: the person's own, by hand`,
+    `  nothing found: strom house add look-check ${h.id} --next none --text "<what was looked through>"`,
+  ];
+}
+
 export function houseBrief(tree: Tree, t: Task): string | undefined {
   const story = houseStoryOf(t);
   if (story) return houseStoryBrief(tree, story);
@@ -609,7 +852,13 @@ export function houseBrief(tree: Tree, t: Task): string | undefined {
       // the pictures of it at an address, not taken in yet (spec 145 T14): strom house add look-picture
       const take = picturesToTake(h);
       if (take.length) out.push(`  pictures of it to take in (strom house add look-picture ${h!.id} --url <address> --file <its file> | --overview): ${take.map((i) => `<${i.url}>${i.credit ? ` ${i.credit}` : ""}${i.license ? ` [${i.license}]` : ""}`).join("; ")}`);
+      // a question about an archive's images waiting for the person on their site (a record set's, another task's wait)
+      // holds none of them: strom fetches such a picture itself, one polite request (1214: an agent took another task's
+      // wait for a ban and left the picture)
+      const asked = take.length ? askedOn(tree, take.map((i) => i.url)) : [];
+      if (asked.length) out.push(`  a question about the images of ${asked.join(", ")} waits for the person: it holds the record sets' images (strom fetch) and the tasks that wait on it — never these pictures; take them in with strom house add look-picture`);
       if (t.lookDo === "picture") out.push(`  this task only takes the pictures of the house in (the person asked): nothing else of its look`);
+      if (t.lookFind && h) out.push(...findLines(h, t, new Settings(tree.env, {}).privatePictures(tree.config)));
       if (h?.lookCheck) out.push(`  why its look is researched further (${h.lookCheck.next}): ${h.lookCheck.text}`);
     }
     for (const i of row.materials.map((m) => tree.get<Input>(m)).filter((x): x is Input => !!x))
@@ -623,6 +872,23 @@ export function houseBrief(tree: Tree, t: Task): string | undefined {
   }
   out.push(...sourceChecklist(tree, first?.place.id, work));
   return out.join("\n");
+}
+
+/** The hosts of addresses on whose site a question about an archive's images waits for the person (its own host each). */
+function askedOn(tree: Tree, urls: string[]): string[] {
+  const qs = permissionQuestions(tree.env);
+  if (!qs.length) return [];
+  const out = new Set<string>();
+  for (const u of urls) {
+    let host: string;
+    try {
+      host = new URL(u).hostname.toLowerCase();
+    } catch {
+      continue;
+    }
+    for (const q of qs) if (questionHosts(q).some((h) => onHost(host, h))) out.add(q.host!);
+  }
+  return [...out];
 }
 
 /**

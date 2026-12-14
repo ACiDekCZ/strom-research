@@ -409,6 +409,34 @@
       ]
     },
     {
+      "host": "commons.wikimedia.org",
+      "name": "Wikimedia Commons (its Action API)",
+      "level": "allowed",
+      "terms": "https://wikitech.wikimedia.org/wiki/Robot_policy",
+      "quote": "Action API rules … If unauthenticated, keep the concurrency of your requests to 1 at a time, and below 5 requests per second overall",
+      "automatedUse": true,
+      "robots": "User-agent: * · Disallow: /w/ (its Action API /w/api.php too; no AI agent named)",
+      "disallow": [
+        "/w/index.php"
+      ],
+      "scope": "only its Action API (/w/api.php), asked by strom itself, never by the agent's web tools: the files near a house's point (geosearch) and a municipality's category with their licences, for a house's picture (strom house candidates, spec 145 T15) — one request at a time, at least 2 s apart, maxlag=5, a busy answer (cirrussearch-too-busy, maxlag) waited for; strom's User-Agent with its project's address (its User-Agent policy). Each file under its own licence (its file page); its scaled files only in the standard widths (1280, 1920, 3840 px)",
+      "checked": "2026-12-14"
+    },
+    {
+      "host": "www.wikidata.org",
+      "name": "Wikidata (its Action API)",
+      "level": "allowed",
+      "terms": "https://wikitech.wikimedia.org/wiki/Robot_policy",
+      "quote": "Action API rules … If unauthenticated, keep the concurrency of your requests to 1 at a time, and below 5 requests per second overall",
+      "automatedUse": true,
+      "robots": "User-agent: * · Disallow: /w/ (its Action API /w/api.php too; no AI agent named); query.wikidata.org: Disallow: /sparql",
+      "disallow": [
+        "/w/index.php"
+      ],
+      "scope": "only its Action API (/w/api.php), asked by strom itself: the items near a house's point (geosearch) and their labels and images (P18, a file of Wikimedia Commons under its own licence), for a house's picture (strom house candidates, spec 145 T15) — one request at a time, at least 2 s apart; never its SPARQL service. Its items are CC0",
+      "checked": "2026-12-14"
+    },
+    {
       "host": "kramerius5.nkp.cz",
       "name": "Národní knihovna ČR (Kramerius)",
       "level": "allowed",
@@ -627,7 +655,7 @@
         "/archiv/",
         "/arcgis4/rest/services/Archiv/"
       ],
-      "scope": "the RÚIAN map service (/arcgis/rest/services/RUIAN/MapServer: a house's address point, building, cadastral area, municipality — one query at a time, credited \"ČÚZK – on-line\") and the orthophoto's viewing service (/arcgis1/services/ORTOFOTO/MapServer/WMSServer, its GetCapabilities read 2026-11-26: a map layer the Strom app draws over a house's place, assets/maplayers.json, credited \"© ČÚZK\"); never the Archiv application or its map images of the archive (old cadastral maps are no open data: \"s výjimkou leteckých měřických snímků a archiválií\", copies sold) — a person looks at them in the browser",
+      "scope": "the RÚIAN map service (/arcgis/rest/services/RUIAN/MapServer: a house's address point, building, cadastral area, municipality — one query at a time, credited \"ČÚZK – on-line\") and the orthophoto's viewing service (/arcgis1/services/ORTOFOTO/MapServer/WMSServer, its GetCapabilities read 2026-11-26: a map layer the Strom app draws over a house's place, assets/maplayers.json, credited \"ČÚZK – on-line\" as its terms of the network services ask; a cut of it as a house's view from the map, strom house add look-map: one request for one house); never the Archiv application or its map images of the archive (old cadastral maps are no open data: \"s výjimkou leteckých měřických snímků a archiválií\", copies sold) — a person looks at them in the browser",
       "checked": "2026-11-03"
     },
     {
@@ -1074,8 +1102,8 @@
       "terms": "https://www.compgen.de/impressum/",
       "quote": "Downloads und Kopien dieser Seite sind nur für den privaten, nicht kommerziellen Gebrauch gestattet.",
       "robots": "User-agent: * · Disallow: /item/editQuicktext/, /item/history/, /item/geoJson/, /kml/, /search/distanceSearch/ … · User-agent: GPTBot · Disallow: / · User-agent: Amazonbot · Disallow: /",
-      "scope": "a historical gazetteer (places, parishes, jurisdictions over time): its robots.txt keeps AI agents off by name — the person looks a place up in their own browser, the agent reads what was saved; private, non-commercial use",
-      "checked": "2026-11-04"
+      "scope": "a historical gazetteer (places, parishes, jurisdictions over time): its robots.txt keeps AI agents off by name — the person looks a place up in their own browser, the agent reads what was saved; private, non-commercial use. Its GOV working group recommends Mini-GOV (https://www.genealogy.net/gov/minigov/, under CC BY-ND 4.0: credit given, nothing derived) instead of the web service (the society's written reply of 2026-12-13 — a recommendation, not public terms): what Mini-GOV holds and allows is not read yet (its pages are behind a browser check), so neither it nor the web service is used automatically",
+      "checked": "2026-12-13"
     },
     {
       "host": "adressbuecher.genealogy.net",
