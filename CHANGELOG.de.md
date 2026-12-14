@@ -21,6 +21,13 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   ursprünglichen Quelle in die Materialien des Hauses in der Forschung übernommen (`strom house add look-picture`); eine
   Ansicht des ganzen Dorfes bleibt ein Link. Früher gefundene Bilder von Häusern werden auf Wunsch übernommen
   (`strom house picture`), und die Strom-App macht daraus das Porträt des Hauses.
+- **Suche nach einem Bild des Hauses:** strom sucht Bilder jedes Hauses in freien Quellen in seiner Nähe – in der freien
+  Mediensammlung, unter den denkmalgeschützten Bauten der Wissensdatenbank, in alten freien Bildern seiner Gemeinde – und
+  fügt eine aus dem Orthofoto geschnittene Ansicht hinzu; ein Haus ohne Bild bekommt eine Aufgabe, eines zu suchen, und
+  eine Panorama-Aufnahme wartet als Aufgabe für einen Menschen. Ein Bild ohne freie Lizenz wird nur übernommen, wo die
+  Forschung es erlaubt, und nur für den privaten Gebrauch.
+- **Ein freigegebenes Warten auf die Frage eines Archivs:** eine Aufgabe, die auf Aufnahmen eines Archivs wartet, nach
+  denen keine Frage mehr fragt, kommt in die Warteschlange zurück.
 
 ## 1.43.0
 

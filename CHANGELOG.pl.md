@@ -20,6 +20,12 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   licencją i odnośnikiem do pierwotnego źródła (`strom house add look-picture`); widok całej wsi pozostaje odnośnikiem.
   Obrazy domów znalezione wcześniej są przejmowane na życzenie (`strom house picture`), a aplikacja Strom robi z nich
   portret domu.
+- **Szukanie zdjęcia domu:** strom szuka obrazów każdego domu w wolnych źródłach w jego okolicy – w wolnej kolekcji
+  mediów, wśród zabytkowych budynków bazy wiedzy, w starych wolnych obrazach jego gminy – i dodaje widok wycięty
+  z ortofotomapy; dom bez obrazu dostaje zadanie, by go odszukać, a zdjęcie z panoramy czeka jako zadanie dla człowieka.
+  Obraz bez wolnej licencji zostaje przejęty tylko tam, gdzie badanie na to pozwala, i tylko do użytku prywatnego.
+- **Zwolnione czekanie na pytanie archiwum:** zadanie czekające na skany archiwum, o które nie pyta już żadne pytanie,
+  wraca do kolejki.
 
 ## 1.43.0
 

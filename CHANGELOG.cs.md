@@ -19,6 +19,12 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
 - **Obrázek domu:** obrázek, který ukazuje přímo ten dům, se převezme do materiálů domu ve výzkumu s autorem, licencí
   a odkazem na původní zdroj (`strom house add look-picture`); pohled na celou ves zůstává odkazem. Obrázky domů
   nalezené dřív se převezmou na vyžádání (`strom house picture`) a aplikace Strom z nich udělá portrét domu.
+- **Hledání obrázku domu:** strom hledá obrázky každého domu ve volných zdrojích v jeho okolí – ve svobodné sbírce
+  médií, mezi památkově chráněnými stavbami znalostní báze a ve starých volných obrázcích jeho obce – a přidá pohled
+  vyříznutý z ortofotomapy; dům bez obrázku dostane úkol obrázek dohledat a snímek z panoramatu čeká jako úkol pro
+  člověka. Obrázek bez volné licence se převezme jen tam, kde to výzkum dovolí, a jen pro soukromé použití.
+- **Uvolněné čekání na dotaz archivu:** úkol čekající na snímky archivu, na které se už žádný dotaz neptá, se vrátí do
+  fronty.
 
 ## 1.43.0
 

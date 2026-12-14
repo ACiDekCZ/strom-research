@@ -20,6 +20,12 @@ The changes of each version in short. The full notes and the install lines are o
   research, with its author, license and a link to its source (`strom house add look-picture`); a view of a whole
   village stays a link. Pictures of houses found before are taken in on request (`strom house picture`), and the
   Strom app makes the house's portrait from them.
+- **Looking for a picture of the house:** strom looks for pictures of each house in free sources near it — the free
+  media collection, listed buildings of the knowledge base, old free pictures of its municipality — and adds a view cut
+  from the orthophoto map; a house without a picture gets a task to look for one, and a panorama snapshot waits as a
+  task for a person. A picture without a free license is taken in only where the research allows it, for private use.
+- **A wait for an archive's question set free:** a task waiting for an archive's images that no question asks any more
+  comes back to the queue.
 
 ## 1.43.0
 
