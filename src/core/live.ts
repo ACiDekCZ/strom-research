@@ -846,7 +846,7 @@
 //   GET <token>/directions/suggest  the suggestions of new lines now (spec 183, feature directions.suggest; core/suggest.ts):
 //                          as /status suggest; ?closed=1 those the person closed that would be valid now, the newest
 //                          first: {closed: [{id, type, person, direction, name, at, why (the numbers when closed)}], head}.
-//                          /status suggest {at, head, rev (sha1 of items, 12), items: [≤ 5, ≤ 3 a type: {id: S-A-P…, type:
+//                          /status suggest {at (the moment of the state: the ask), head, rev (sha1 of items, 12), items: [≤ 5, ≤ 3 a type: {id: S-A-P…, type:
 //                          ends, person, direction: ancestors, name, why {ends, gens [from, to]}, people [≤ 5], estimate
 //                          {tasks}, back? {at, by: ends|gen, was, now}} | {id: S-B-P…, type: branch, person, direction:
 //                          ancestors|descendants, name, branch, waiting: W-B-P…, why {tasks, persons, nearest?}, back? {at,
@@ -3189,8 +3189,12 @@ function directionsRevAt(tree: Tree, h: string): string {
 /** The suggestions of new lines of each research (spec 183 V4): worked out once a head, a day and the settings. */
 const suggestKept = new Map<string, { key: string; value: SuggestNow }>();
 
-/** The suggestions of new lines now (undefined with queue.suggestLines no), kept until the head, the day or the settings change. */
-function suggestCached(tree: Tree, settings: Settings, h: string): SuggestNow | undefined {
+/**
+ * The suggestions of new lines now (undefined with queue.suggestLines no), kept until the head, the day or the settings
+ * change — their `at` the moment of the state they are said with (the ask of /status or of GET /directions/suggest),
+ * never when they were worked out (a fraction of a second later, or a kept one's earlier ask).
+ */
+function suggestCached(tree: Tree, settings: Settings, h: string, at: string): SuggestNow | undefined {
   const s = settings.suggestLines(tree.config);
   if (!s.on) return undefined;
   let config = "";
@@ -3201,14 +3205,14 @@ function suggestCached(tree: Tree, settings: Settings, h: string): SuggestNow | 
   }
   const key = [h, now().slice(0, 10), JSON.stringify(s), settings.offLine(tree.config), settings.mainPerson(tree.config) ?? "", config].join("|");
   const had = suggestKept.get(tree.root);
-  if (h && had && had.key === key) return had.value;
+  if (h && had && had.key === key) return { ...had.value, at };
   const value = suggestNow(tree, settings, h);
   if (h) suggestKept.set(tree.root, { key, value });
-  return value;
+  return { ...value, at };
 }
 
-function suggestStatus(tree: Tree, settings: Settings, h: string): { suggest?: SuggestNow } {
-  const value = suggestCached(tree, settings, h);
+function suggestStatus(tree: Tree, settings: Settings, h: string, at: string): { suggest?: SuggestNow } {
+  const value = suggestCached(tree, settings, h, at);
   return value ? { suggest: value } : {};
 }
 
@@ -4115,7 +4119,8 @@ function treesRootOf(env: Env, settings: Settings = new Settings(env, {})): { tr
  * /status worked out (on the bridge's thread of /status, core/livestatus.ts: it reads the whole research — never on the
  * bridge's own thread, which answers everything else meanwhile).
  */
-export function status(root: string, env: Env, version?: string, seen?: ReadingsSeen): Record<string, unknown> {
+/** `asked`: the moment of the state (ms; the ask of /status, default now) — what is said "at" it carries it. */
+export function status(root: string, env: Env, version?: string, seen?: ReadingsSeen, asked: number = Date.now()): Record<string, unknown> {
   // a research a newer strom wrote (a beta's, this strom back on the releases): said, never opened
   const refused = newerTree(root, env);
   if (refused) {
@@ -4278,7 +4283,7 @@ export function status(root: string, env: Env, version?: string, seen?: Readings
     ...(archive ? {} : timed("offLine", () => offLineOf(tree, settings, all, ranked))),
     // the suggestions of new lines (spec 183): kept by the head, the day and the settings — none in an archive, a
     // research waiting for its agent, or with queue.suggestLines no
-    ...(archive ? {} : timed("suggest", () => suggestStatus(tree, settings, last.head))),
+    ...(archive ? {} : timed("suggest", () => suggestStatus(tree, settings, last.head, new Date(asked).toISOString()))),
     // the books the tasks need (spec 105, feature books): those waited on, those offered to download — none in an
     // archive or a research waiting for its agent
     ...(archive ? {} : { books: timed("books", () => booksStatus(tree, settings)) }),
@@ -4350,7 +4355,7 @@ export function statusWatch(root: string, env: Env, made?: Record<string, unknow
  */
 export function statusMade(root: string, env: Env, version: string | undefined, seen: ReadingsSeen | undefined, key: string, at: number, watched: { paths: string[] }): StatusMade {
   const before = timed("watch", () => new Map([...watched.paths, ...statusWatch(root, env)].map((p) => [p, stampOne(p)])));
-  const made = status(root, env, version, seen);
+  const made = status(root, env, version, seen, at);
   const paths = timed("watch", () => statusWatch(root, env, made));
   watched.paths = paths;
   return timed("split", () => splitStatus(made, key, at, { paths, stamp: stampPaths(paths, before) }));
@@ -5869,6 +5874,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         }
       } else if (what === "directions" && sub === "suggest" && !act) {
         // the suggestions of new lines (spec 183): those now, or ?closed=1 those the person closed — never while written
+        const asked = now();
         const json = (code: number, body: unknown, retry?: number) => res.writeHead(code, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...(retry ? { "Retry-After": String(retry) } : {}) }).end(JSON.stringify(body));
         const holder = liveHolder(path.join(root, ".strom", "tree.lock"));
         const tree = Tree.open(root, env);
@@ -5878,7 +5884,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         if (writing || adopting || personWriting || (holder && !(holder.pid === process.pid && holder.host === os.hostname()))) json(503, { ...refusal("the research is being written: ask again in a while", "research.busy"), retry: 5 }, 5);
         else if (actsAsArchive(tree)) json(409, directionsArchive(tree).body);
         else if (q.get("closed") === "1") json(200, { closed: settings.suggestLines(tree.config).on ? closedSuggestions(tree, settings) : [], head: h });
-        else json(200, suggestCached(tree, settings, h) ?? null);
+        else json(200, suggestCached(tree, settings, h, asked) ?? null);
       } else if (what === "offline" && sub && !act) {
         // one branch off the lines and all its open tasks (also those not taken): never in an archive, never while written
         const json = (code: number, body: unknown, retry?: number) => res.writeHead(code, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...(retry ? { "Retry-After": String(retry) } : {}) }).end(JSON.stringify(body));
@@ -8687,7 +8693,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         return { args: ["research", "suggest", key, body.do === "close" ? "--close" : "--reopen"] };
       },
       done(tree, _data, h) {
-        return { suggest: suggestCached(tree, new Settings(env, {}), h), head: h, parent: before };
+        // the state after the write: its moment now
+        return { suggest: suggestCached(tree, new Settings(env, {}), h, now()), head: h, parent: before };
       },
       refused(_tree, code, why, data) {
         if (code === "suggest.none") return { code: 404, body: refusalOf(why, data, code) };
