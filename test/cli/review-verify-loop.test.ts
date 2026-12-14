@@ -24,8 +24,8 @@ async function world(): Promise<World> {
   for (const f of ["s0001.jpg", "s0002.jpg"]) fs.copyFileSync(path.join(fixtures, f), path.join(scans, f));
   await w.ok(["media", "add", scans, "--recordset", "B1"]); // M1, M2
   // his residence on one reading of the entry: probable
-  await w.ok(["source", "add", "Křest dcery Vojtěcha Lhotáka 1706", "--kind", "baptism", "--recordset", "B1", "--media", "B1:1", "--information", "primary", "--transcript", "Wogtiech Lhotak z Podhra[?]dí"]); // S1
-  await w.ok(["event", "add", "P1", "RESI", "--date", "1706", "--place", "Podhradí", "--cite", "S1"]); // E1, probable
+  await w.ok(["source", "add", "Křest dcery Vojtěcha Lhotáka 1708", "--kind", "baptism", "--recordset", "B1", "--media", "B1:1", "--information", "primary", "--transcript", "Wogtiech Lhotak z Zálho[?]tí"]); // S1
+  await w.ok(["event", "add", "P1", "RESI", "--date", "1708", "--place", "Zálhotí", "--cite", "S1"]); // E1, probable
   return w;
 }
 
@@ -58,7 +58,7 @@ test("a check of a single reading that ended without agreement is the second rea
 
   // the blind reading did not agree: the fact stays probable, the reason written
   await session(w, "gpt-test-1", task, async () => {
-    await w.ok(["verify", "done", "E0001", "--kept", "--reason", "Slepé čtení: z Podhra[?]y — jen část slova; zůstává pravděpodobné."]);
+    await w.ok(["verify", "done", "E0001", "--kept", "--reason", "Slepé čtení: z Zálho[?]tí — jen část slova; zůstává pravděpodobné."]);
     await w.ok(["task", "done", task, "--result", "E0001 stays probable"]);
   });
   assert.equal(readJsonFile(path.join(w.cwd, "data", "persons", "P0001.json")).events[0].status, "probable");
@@ -68,11 +68,11 @@ test("a check of a single reading that ended without agreement is the second rea
   assert.doesNotMatch(again.out, /rest on one reading/);
 
   // a fact verified without agreement on another task (the sweep's, the agent's own): its second reading is written too
-  await w.ok(["source", "add", "Oddavky Vojtěcha Lhotáka 1717", "--kind", "marriage", "--recordset", "B1", "--media", "B1:2", "--information", "primary", "--transcript", "Wogtiech Lhotak z Podhradj"]); // S2
-  await w.ok(["event", "add", "P1", "RESI", "--date", "1717", "--place", "Podhradí", "--cite", "S2"]); // E2, probable
-  const other = (await w.ok(["task", "add", "Bydliště 1717", "--level", "verify", "--where", "B1", "--why", "jedno čtení", "--done-when", "ověřeno", "--about", "P1", "--json"])).json.task.id as string;
+  await w.ok(["source", "add", "Oddavky Vojtěcha Lhotáka 1719", "--kind", "marriage", "--recordset", "B1", "--media", "B1:2", "--information", "primary", "--transcript", "Wogtiech Lhotak z Zálhotj"]); // S2
+  await w.ok(["event", "add", "P1", "RESI", "--date", "1719", "--place", "Zálhotí", "--cite", "S2"]); // E2, probable
+  const other = (await w.ok(["task", "add", "Bydliště 1719", "--level", "verify", "--where", "B1", "--why", "jedno čtení", "--done-when", "ověřeno", "--about", "P1", "--json"])).json.task.id as string;
   await session(w, "gpt-test-1", other, async () => {
-    await w.ok(["verify", "done", "E0002", "--kept", "--reason", "Slepé čtení: Podhrad[?] — nejisté."]);
+    await w.ok(["verify", "done", "E0002", "--kept", "--reason", "Slepé čtení: Zálhot[?] — nejisté."]);
     await w.ok(["task", "done", other, "--result", "E0002 stays probable"]);
   });
   assert.doesNotMatch((await w.ok(["review", "P1"])).out, /rest on one reading/);
@@ -85,8 +85,8 @@ test("a second reading with the model that read the record blind in a check alre
   // an older model read a record and wrote a fact proven on it
   await w.ok(["task", "add", "Povolání Vojtěcha", "--level", "enrich", "--where", "B1", "--why", "chybí", "--done-when", "zapsáno", "--about", "P1"]); // T1
   await session(w, "claude-sonnet-4-5", "T1", async () => {
-    await w.ok(["source", "add", "Soupis 1720", "--kind", "census", "--recordset", "B1", "--media", "B1:2", "--information", "primary", "--transcript", "Wogtiech Lhotak, chalupník"]); // S2
-    await w.ok(["event", "add", "P1", "OCCU", "--value", "chalupník", "--date", "1720", "--cite", "S2", "--status", "proven"]); // E2
+    await w.ok(["source", "add", "Soupis 1722", "--kind", "census", "--recordset", "B1", "--media", "B1:2", "--information", "primary", "--transcript", "Wogtiech Lhotak, chalupník"]); // S2
+    await w.ok(["event", "add", "P1", "OCCU", "--value", "chalupník", "--date", "1722", "--cite", "S2", "--status", "proven"]); // E2
     await w.ok(["task", "done", "T1", "--result", "zapsáno"]);
   });
   await w.ok(["config", "set", "model.vision", "gpt-test-1"]);
