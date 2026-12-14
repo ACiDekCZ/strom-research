@@ -2,7 +2,8 @@
 // run, looks only by its street and number in its municipality's categories of Wikimedia Commons (housefind.ts,
 // commons-address) — nothing found: the task is done "not found – the house's location missing" with no session of an
 // agent; something found: the agent picks. A search made by an older strom, for a house never located: where it stands
-// looked for first (one task a municipality). The network outside the tree's lock, a few houses a time.
+// looked for first (one task a municipality, in the turn of its searches: never ahead of the person's order). The
+// network outside the tree's lock, a few houses a time.
 
 import { houseChain, houseWork, housesOfTask, setHouse } from "./houses.ts";
 import { locateHouses } from "./houseauto.ts";
@@ -60,8 +61,8 @@ export async function houseAddressStep(tree: Tree, opts: { shared: string; env: 
   const never = due.filter((t) => housesOfTask(t).some(unasked));
   if (never.length) {
     const houses = [...new Map(never.flatMap((t) => housesOfTask(t)).filter(unasked).map((id) => [id, tree.get<House>(id)!])).values()];
-    const at = now();
-    out.locate = tree.withTreeLock(() => locateHouses(tree, houses, at)).map((x) => x.task);
+    // in the turn of the searches it serves, never asked now (1214 N1): the person's order holds
+    out.locate = tree.withTreeLock(() => locateHouses(tree, houses, { searches: never })).map((x) => x.task);
   }
   const memo = new Map<string, unknown>();
   for (const t of due.filter((x) => !never.includes(x)).slice(0, opts.max ?? ADDRESS_STEP_MAX)) {

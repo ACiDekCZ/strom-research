@@ -17,8 +17,9 @@ import { World, hasGit } from "../helpers.ts";
 import { fixedClock } from "../fixed-clock.ts";
 import { Tree } from "../../src/core/tree.ts";
 import { testHooks } from "../../src/core/net.ts";
-import { houseChain, houseOrigin, houseRows, houseWork, housesOfTask } from "../../src/core/houses.ts";
-import { houseBrief, houseDoneLacks } from "../../src/core/houseauto.ts";
+import { houseChain, houseLookOrigin, houseOrigin, houseRows, houseWork, housesOfTask } from "../../src/core/houses.ts";
+import { houseBrief, houseDoneLacks, inheritedTurn, locateHouses } from "../../src/core/houseauto.ts";
+import { runOrder } from "../../src/core/queue.ts";
 import { ADDRESS_RETRY_MS, addressDue, houseAddressStep } from "../../src/core/houselocate.ts";
 import { houseAddresses, houseLocated, namesStreet } from "../../src/core/housefind.ts";
 import { update } from "../../src/core/records.ts";
@@ -301,6 +302,75 @@ test("a search for a picture made by an older strom (a house never located, no t
     const after = await houseAddressStep(open(w), { shared: path.join(w.dir, "shared"), env: w.env, privatePictures: false });
     assert.deepEqual(after.locate, []);
     assert.equal(after.closed.length, 1, "Lhotka has no category: nothing found, done");
+  } finally {
+    srv.close();
+    w.cleanup();
+    clock.stop();
+  }
+});
+
+test("a task finding where houses stand made for searches of an older strom takes their turn (1214 N1): at the end where the person put them, asked when they were, never next by itself — what the person asked since goes first; one task's done each house apart (N2); a search of a house with no point lists nothing at its point (N3)", opts, async () => {
+  const clock = fixedClock();
+  const w = new World();
+  Object.assign(w.env, clock.env);
+  const srv = await commons();
+  try {
+    await towns(w, srv.base);
+    await w.ok(["house", "picture", "--find", "--yes", "--", "A0001", "A0002", "A0005"]);
+    // as an older strom left them: no task finding where they stand; the person put Lhota's searches at the end
+    const t1 = open(w);
+    t1.withTreeLock(() => {
+      for (const t of t1.list<Task>("task").filter((x) => x.lookLocate)) update<Task>(t1, t.id, "task", (x) => ({ ...x, retracted: { at: x.created, reason: "test" } }), { op: "task.edit", summary: "test" });
+      for (const id of ["A0001", "A0002"]) update<Task>(t1, findOf(w, id)[0]!.id, "task", (x) => ({ ...x, queueAt: { do: "last", at: x.asked! } }), { op: "task.order", summary: "test: last" });
+    });
+    const searched = findOf(w, "A0001")[0]!;
+    const lhotkaSearch = findOf(w, "A0005")[0]!;
+    // the person asks for the picture of a house with a sure point since: next
+    await w.ok(["house", "picture", "--find", "--yes", "--", "A0003"]);
+    const sure = findOf(w, "A0003")[0]!;
+    const step = await houseAddressStep(open(w), { shared: path.join(w.dir, "shared"), env: w.env, privatePictures: false });
+    assert.equal(step.locate.length, 2);
+    const lhota = locateOf(w, "A0001")[0]!;
+    assert.deepEqual(housesOfTask(lhota), ["A0001", "A0002"]);
+    assert.deepEqual(lhota.queueAt, { do: "last", at: searched.asked }, "at the end, as its searches");
+    assert.equal(lhota.asked, searched.asked, "asked when its searches were, never now");
+    assert.match(lhota.why, /^Obrázek domu hledaný dřív/u);
+    assert.doesNotMatch(lhota.why, /Vyžádáno/u);
+    const lhotka = locateOf(w, "A0005")[0]!;
+    assert.deepEqual(lhotka.queueAt, lhotkaSearch.queueAt, "next as its search, at its time");
+    // what the person asked since goes first; Lhota's at the end
+    const order = runOrder(open(w)).map((r) => r.task.id);
+    assert.equal(order[0], sure.id, order.join(" "));
+    assert.ok(order.indexOf(lhotka.id) < order.indexOf(lhota.id));
+    // N2: one command a house, never one for all
+    assert.match(lhota.doneWhen, /^pro každý dům zvlášť \(A0001, A0002\): .*strom house add location <dům> --lat .*strom house add location <dům> --none/u);
+    assert.doesNotMatch(lhota.doneWhen, /location A0001, A0002/u);
+    assert.match(lhotka.doneWhen, /^bod domu .*strom house add location A0005 --lat .*location A0005 --none/u);
+    // one alive joined for a search of a house more: raised only to that search's turn (next at its time), asked kept
+    await w.ok(["house", "add", "L0001", "40"]); // A0006
+    const at = new Date().toISOString();
+    const t2 = open(w);
+    const lone = { id: "T9999", origin: houseLookOrigin("A0006"), subject: ["A0006"], lookFind: true, state: "open", asked: at, queueAt: { do: "next", at } } as unknown as Task;
+    assert.deepEqual(inheritedTurn(t2, [lone, searched]), { asked: at, queueAt: { do: "next", at } });
+    const two = findOf(w, "A0002")[0]!;
+    const latest = (a: string, b: string) => (a > b ? a : b);
+    assert.deepEqual(inheritedTurn(t2, [two, searched]), { asked: latest(two.asked!, searched.asked!), queueAt: { do: "last", at: latest(two.queueAt!.at, searched.queueAt!.at) } }, "all at the end: at the end");
+    assert.deepEqual(inheritedTurn(t2, [two, { ...searched, queueAt: undefined }]), { asked: latest(two.asked!, searched.asked!) }, "one with no turn: none");
+    const joined = t2.withTreeLock(() => locateHouses(t2, [t2.get<House>("A0006")!], { searches: [lone] }));
+    assert.deepEqual(joined, [{ task: lhota.id, houses: ["A0006"], made: false }]);
+    const raised = open(w).get<Task>(lhota.id)!;
+    assert.deepEqual(raised.queueAt, { do: "next", at });
+    assert.equal(raised.asked, searched.asked);
+    assert.match(raised.doneWhen, /\(A0001, A0002, A0006\)/u);
+    // N3: a search of a house with no point: the sources at its point left out; one with its point: listed
+    const unplacedBrief = houseBrief(open(w), searched)!;
+    assert.match(unplacedBrief, /Sources to go through/u);
+    assert.match(unplacedBrief, /indication sketch/u);
+    assert.doesNotMatch(unplacedBrief, /150 m|aerial photo|orthophoto|Wikidata/u);
+    const placedBrief = houseBrief(open(w), sure)!;
+    assert.match(placedBrief, /within 150 m of the house's point/u);
+    assert.match(placedBrief, /old aerial photo at the house's point/u);
+    assert.match(placedBrief, /orthophoto of ČÚZK cut at the house's point/u);
   } finally {
     srv.close();
     w.cleanup();

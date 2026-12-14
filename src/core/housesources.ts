@@ -14,6 +14,8 @@ export interface HouseSourceItem {
   where?: string;
   /** strom: strom asks the service itself (spec 145 T15), the agent only picks from what it found. */
   by: "agent" | "hand" | "strom";
+  /** It looks at the house's point: left out of a search for a picture of a house with no point good enough (spec 145 T17). */
+  point?: true;
 }
 
 /** The parts of the list: a municipality's skeleton, each house, a special house besides, a house's look. */
@@ -71,9 +73,11 @@ const itemLine = (x: HouseSourceItem) => `  - ${x.by === "hand" ? "by hand: " : 
 
 /**
  * The list a session is given (the brief): the skeleton's for a municipality's task, each house's and a special house's
- * for a house's research, the look's for a house's look — with how it is gone through, never into the house.
+ * for a house's research, the look's for a house's look — with how it is gone through, never into the house. A search for
+ * the picture of a house whose point is not known (unplaced): none of those at the house's point (1214 N3) — strom looks
+ * only by its street and number then.
  */
-export function sourceChecklist(tree: Tree, placeId: string | undefined, work: "town" | "house" | "look"): string[] {
+export function sourceChecklist(tree: Tree, placeId: string | undefined, work: "town" | "house" | "look", opts: { unplaced?: boolean } = {}): string[] {
   const place = placeId ? tree.get<Place>(placeId) : undefined;
   const parts: { part: SourcePart; head?: string }[] =
     work === "town" ? [{ part: "town" }] : work === "house" ? [{ part: "house" }, { part: "special", head: "a special house (a mill, an inn, a smithy, a parish, a school) besides" }] : [{ part: "look" }];
@@ -83,8 +87,10 @@ export function sourceChecklist(tree: Tree, placeId: string | undefined, work: "
     if (!groups.length) continue;
     if (head) out.push(`  ${head}:`);
     for (const g of groups) {
+      const items = opts.unplaced ? g.items.filter((x) => x.point !== true) : g.items;
+      if (!items.length) continue;
       if (g.region) out.push(`  ${g.region}:`);
-      out.push(...g.items.map(itemLine));
+      out.push(...items.map(itemLine));
     }
   }
   if (!out.length) return [];
