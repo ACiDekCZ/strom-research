@@ -30,7 +30,7 @@ import type { Tree } from "../core/tree.ts";
 import { amendInput, checkOriginalMeta, sentByApp } from "../core/originals.ts";
 import { batchStatus, closeBatch, listBatches, readBatch } from "../core/batches.ts";
 import { HIDE_REASONS, MATERIAL_KINDS, SORT_KINDS, type Source } from "../core/model.ts";
-import { assignMaterial, declinedOf, editMaterial, hideMaterial, MATERIAL_MOST_EDIT, MATERIAL_TITLE_MAX, materialPersons, unhideMaterial } from "../core/material.ts";
+import { assignMaterial, declinedOf, editMaterial, hideMaterial, MATERIAL_MOST_EDIT, MATERIAL_TITLE_MAX, materialPersons, placedAt, placedLine, unhideMaterial } from "../core/material.ts";
 import { checkDeleteConfirm, checkRetractWith, DELETE_MOST_FILES, deleteImpacts, deleteMaterial, deleteSourceImpacts, refuseLiveSources, type DeleteImpact } from "../core/materialdelete.ts";
 import { RETRACT_MOST } from "../core/sourceretract.ts";
 import { wouldLine } from "./sourceretract.ts";
@@ -511,6 +511,7 @@ register(
       // the file gone (the shared folder not brought along, deleted by hand): said, never shown as if it were there
       const missing = !!abs && !fs.existsSync(abs);
       const tasks = tree.list<Task>("task").filter((t) => t.where.includes(i.id));
+      const placed = placedAt(tree, i);
       const text = lines(
         `${i.id} ${i.name}  [${i.kind} · ${deleted ? `deleted for good ${deleted.slice(0, 10)}` : i.state}]`,
         deleted ? "file   none: deleted for good by the person (the same content brought again is new material)" : undefined,
@@ -518,7 +519,8 @@ register(
         i.from ? `from   ${i.from}` : undefined,
         clientOf(i) ? `device ${clientLabel(clientOf(i)!)} (${clientOf(i)!.id})` : undefined,
         i.batch ? `batch  ${i.batch}${i.path ? ` · ${i.path}` : ""}` : undefined,
-        i.persons?.length ? `of     ${i.persons.join(", ")}` : undefined,
+        (i.persons ?? []).some((p) => !placed.some((x) => x.person === p)) ? `of     ${i.persons!.join(", ")}` : undefined,
+        placed.length ? `who    ${placedLine(placed)!.replace(/^who it is of: /u, "")}` : undefined,
         i.list ? `list   "${i.list.name}" · ${i.list.count} ${i.list.count === 1 ? "person" : "people"}${i.list.missing ? ` (${i.list.missing} more not in the research)` : ""}${i.list.rule ? ` · rule: ${i.list.rule}` : ""} · ${path.join(tree.root, ...i.list.file.split("/"))}` : undefined,
         i.sorted ? `sorted ${i.sorted.as}${i.sorted.source ? ` → ${i.sorted.source}` : ""}${i.sorted.reason ? ` (${i.sorted.reason})` : ""}` : undefined,
         i.mime ? `type   ${i.mime}${i.size !== undefined ? ` · ${Math.round(i.size / 1024)} kB` : ""}` : undefined,
@@ -534,7 +536,7 @@ register(
             : `\nread the file (a big image: strom media view ${i.id} --grid, then --crop), then record what it says: strom source add … --input ${i.id}`
           : undefined,
       );
-      return { text, data: { input: i, path: abs, ...(deleted ? { deleted } : {}), ...(missing ? { missing: true } : {}), tasks: tasks.map((t) => t.id), ...(i.read?.length ? { readings: readingsOf(tree, i) } : {}) } };
+      return { text, data: { input: i, path: abs, ...(placed.length ? { placed } : {}), ...(deleted ? { deleted } : {}), ...(missing ? { missing: true } : {}), tasks: tasks.map((t) => t.id), ...(i.read?.length ? { readings: readingsOf(tree, i) } : {}) } };
     },
   },
   {

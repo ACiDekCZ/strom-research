@@ -168,6 +168,10 @@ conversation opened anywhere, a bot on its own server)
   "I will then…"). Say its kind (--kind letter|family|web|other) and, when known, whom it waits on (--to),
   the request's text saved in notes/ (--request notes/<file>.md), the site (--url); strom task sent T…
   once the user says the request went out (the task still waits for the reply).
+  A file the person put at someone themselves (their portrait, attached to a person in the Strom app, sent
+  for one person) is of that person: who it shows is never a task nor a question to the family — at most
+  one confirming it, where a caption or a name on it says otherwise (strom input show, the brief, strom
+  task add and strom task wait name such a file: "who it is of").
   Images the user saves by hand: --images B…:<numbers> (or --kind web --book B… while the numbers are still to be
   found), one book per task, the book a record set of the research first (strom recordset add) — never the images
   named in words alone: strom task wait refuses that (task.wait-images) with the exact commands; strom task audit

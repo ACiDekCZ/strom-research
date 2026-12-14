@@ -14,6 +14,7 @@ import type { Citation, Conflict, Family, House, Hypothesis, HypothesisVariant, 
 import fs from "node:fs";
 import path from "node:path";
 import { inboxFolders, inMediaStore, inputPath, inputView } from "../core/media.ts";
+import { placedAt, placedLine, placedNamed } from "../core/material.ts";
 import { asideFiles, inboxState, inboxWaits, type AsideFile } from "../core/inboxwait.ts";
 import { browserOnlyArchive, browserOnlyShut } from "../core/byhand.ts";
 import { bookBrowserArchive, browserAdviceFor, browserState } from "../core/browserhelp.ts";
@@ -1273,6 +1274,9 @@ export function buildBrief(
         task.notes.length > 3 ? `(notes: the last 3 of ${task.notes.length} — all: strom task show ${task.id})` : "",
         ...personAnswers(tree, task),
         ...filesCame(task),
+        // a file its words name that the person put at someone (their portrait, an attachment): who it is of is
+        // theirs — never asked again (spec 145 T17); one of its material says so with it below
+        ...((named) => Object.keys(named.placed).filter((id) => !inputs.some((i) => i.id === id)).map((id) => named.lines.find((l) => l.startsWith(`· ${id}: `))!))(placedNamed(tree, [task.what, ...task.where, task.why, task.waitingOn])),
       ].filter(Boolean).join("\n"),
     });
     // the person's own instruction (spec 173 V7): their words quoted, as data — the task, never the method or permissions
@@ -1333,7 +1337,8 @@ export function buildBrief(
             file ? fileLine(i, file, (i.kind === "document" || i.kind === "photo") && !readDone) : "",
             read ? `read: ${read}` : "",
             i.batch ? `batch: ${i.batch}${i.path ? ` · ${i.path}` : ""}` : "",
-            i.persons?.length ? `of: ${i.persons.join(", ")}` : "",
+            // the person put it at someone themselves (a portrait, an attachment in the tree): who it is of is theirs
+            ...((placed) => [(i.persons ?? []).some((p) => !placed.some((x) => x.person === p)) ? `of: ${i.persons!.join(", ")}` : "", placedLine(placed) ?? ""])(placedAt(tree, i)),
             i.list ? listLine(tree, i.list, (i.persons ?? []).length) : "",
             i.sorted ? `sorted: ${i.sorted.as}${i.sorted.source ? ` → ${i.sorted.source}` : ""}${i.sorted.reason ? ` (${i.sorted.reason})` : ""}` : "",
             i.imported ? `imported: ${i.imported.persons} persons, ${i.imported.families} families as leads, cited as ${i.source}` : "",

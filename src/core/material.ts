@@ -536,6 +536,63 @@ export function declinedOf(tree: Tree, i: Input): Set<string> {
   return new Set((i.declined ?? []).map((d) => live(tree, d.person)));
 }
 
+/** How the person put a file at one person themselves: as their portrait, attached to them in the tree, sent for them alone. */
+export type Placed = { person: string; as: "portrait" | "attachment" | "sent" };
+const PLACED_RANK: Record<Placed["as"], number> = { portrait: 0, attachment: 1, sent: 2 };
+
+/**
+ * Who a file is of as the person put it themselves (spec 145 T17, 12. 12.: a family's question asked who was on a
+ * photo the person had attached to that very person): their portrait of someone, a place of it at someone in the tree
+ * (the Strom app's attachment of a person or of their event), the one person it was sent for. Never what a reader or
+ * an agent proposed (Input.sorted), nor a person taken off it, retracted, or one of a list it was sent for; a picture
+ * alone (an image: a photo, a scan).
+ */
+export function placedAt(tree: Tree, i: Input): Placed[] {
+  // a picture alone (a photo, a scan): who a text is of is never a question of who is on it
+  if (i.retracted || !(i.mime ?? i.working?.mime ?? "").toLowerCase().startsWith("image/")) return [];
+  const declined = declinedOf(tree, i);
+  const out = new Map<string, Placed["as"]>();
+  const add = (ref: string, as: Placed["as"]) => {
+    const p = live(tree, ref);
+    const r = tree.get<Person>(p);
+    if (!r || r.type !== "person" || r.retracted || declined.has(p)) return;
+    const had = out.get(p);
+    if (!had || PLACED_RANK[as] < PLACED_RANK[had]) out.set(p, as);
+  };
+  for (const l of i.links ?? []) {
+    if (l.retracted) continue;
+    if (l.type === "personPortrait") add(l.ref, "portrait");
+    else if (l.type === "person" || (l.type === "event" && l.ref.startsWith("P"))) add(l.ref, "attachment");
+  }
+  if (i.persons?.length === 1 && !i.list) add(i.persons[0]!, "sent");
+  return [...out].map(([person, as]) => ({ person, as }));
+}
+
+/** What the agent is told of a file the person put at someone: who it is of is theirs — never asked, at most confirmed. */
+export function placedLine(placed: Placed[]): string | undefined {
+  if (!placed.length) return undefined;
+  const how = placed.map((p) => (p.as === "portrait" ? `${p.person}'s portrait` : p.as === "attachment" ? `attached to ${p.person} in the person's tree` : `sent for ${p.person}`));
+  const who = placed.map((p) => p.person).join(", ");
+  return `who it is of: ${how.join("; ")} (the person put it so) — taken from there: never a task or a question to the family to find out who it is or whether it is ${who}; a doubt (a caption or a name on it saying otherwise) at most a question confirming it is ${who}; of others on it (a group) who they are may be asked`;
+}
+
+/** The files of the material a task's words name (I… in its what, where, why, what it waits for) the person put at someone. */
+export function placedNamed(tree: Tree, texts: (string | undefined)[]): { lines: string[]; placed: Record<string, Placed[]> } {
+  const ids = new Set<string>();
+  for (const t of texts) for (const m of (t ?? "").matchAll(/(?<![\p{L}\p{M}\p{N}])I\d+(?![\p{L}\p{M}\p{N}])/gu)) ids.add(m[0]);
+  const placed: Record<string, Placed[]> = {};
+  const out: string[] = [];
+  for (const id of ids) {
+    const i = tree.get<Input>(id);
+    if (!i || i.type !== "input") continue;
+    const p = placedAt(tree, i);
+    if (!p.length) continue;
+    placed[id] = p;
+    out.push(`· ${id}: ${placedLine(p)}`);
+  }
+  return { lines: out, placed };
+}
+
 export interface AssignAsk {
   /** The files (I…), or a whole batch (its mark). */
   files?: string[];
