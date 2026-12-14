@@ -554,6 +554,7 @@ export const UI = {
   "ui.why.running": "strom run is working (session {id}) — let it finish, or Ctrl-C in its window",
   "ui.why.open.human": "session {id} is open — an agent is working, or it stopped without closing",
   "ui.why.open.agent": "session {id} is open{on} — continue, then close it",
+  "ui.o.insession": "inside the session its brief guides the work (strom brief once more when lost); strom alone between tasks, never before each command",
   "ui.why.research": "the tree has no research yet",
   "ui.why.waiting": "the research waits for an answer — see \"waiting\" above",
   "ui.why.intake": "record first what the user knows (then tasks follow from it)",

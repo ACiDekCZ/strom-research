@@ -577,6 +577,7 @@
   "ui.why.running": "strom run právě pracuje (sezení {id}) – nechat ho doběhnout, nebo Ctrl-C v jeho okně",
   "ui.why.open.human": "sezení {id} je otevřené – agent pracuje, nebo skončil bez zavření",
   "ui.why.open.agent": "sezení {id} je otevřené{on} – pokračuj a pak ho zavři",
+  "ui.o.insession": "v sezení vede práci jeho brief (strom brief znovu, když se ztratí nit); samotný strom jen mezi úkoly, nikdy před každým příkazem",
   "ui.why.research": "rodokmen zatím nemá žádný výzkum",
   "ui.why.waiting": "výzkum čeká na odpověď – viz „čeká“ výše",
   "ui.why.intake": "nejdřív zapiš, co uživatel ví (úkoly z toho vzejdou)",

@@ -577,6 +577,7 @@
   "ui.why.running": "strom run arbeitet gerade (Sitzung {id}) – fertig laufen lassen, oder Strg-C in seinem Fenster",
   "ui.why.open.human": "Sitzung {id} ist offen – ein Agent arbeitet, oder er hat aufgehört, ohne sie zu schließen",
   "ui.why.open.agent": "Sitzung {id} ist offen{on} – mach weiter und schließe sie dann",
+  "ui.o.insession": "in der Sitzung leitet ihr Brief die Arbeit (strom brief noch einmal, wenn der Faden verloren ist); strom allein nur zwischen Aufgaben, nie vor jedem Befehl",
   "ui.why.research": "der Stammbaum hat noch keine Forschung",
   "ui.why.waiting": "die Forschung wartet auf eine Antwort – siehe „wartet“ oben",
   "ui.why.intake": "zuerst erfassen, was der Benutzer weiß (daraus ergeben sich die Aufgaben)",

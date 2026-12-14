@@ -577,6 +577,7 @@
   "ui.why.running": "strom run właśnie pracuje (sesja {id}) – pozwolić mu dokończyć albo Ctrl-C w jego oknie",
   "ui.why.open.human": "sesja {id} jest otwarta – agent pracuje albo zakończył bez zamknięcia",
   "ui.why.open.agent": "sesja {id} jest otwarta{on} – kontynuować, a potem ją zamknąć",
+  "ui.o.insession": "w sesji pracą kieruje jej brief (strom brief jeszcze raz, gdy wątek się zgubi); samo strom tylko między zadaniami, nigdy przed każdym poleceniem",
   "ui.why.research": "drzewo nie ma jeszcze żadnego badania",
   "ui.why.waiting": "badanie czeka na odpowiedź – zob. „czeka” wyżej",
   "ui.why.intake": "najpierw zapisać, co wie użytkownik (zadania z tego wynikną)",

@@ -54,6 +54,8 @@ import { claudeHere } from "../cli/menu-parts.ts";
 
 interface Orientation {
   version: string;
+  /** The session strom gave this agent (STROM_SESSION), open: the text is short — its brief guides the work. */
+  inSession?: string;
   home?: string;
   trees: { name: string; root: string; lang: string }[];
   /** Family trees seen here before and gone from their folders since (moved?): said, never another opened in their place. */
@@ -223,6 +225,8 @@ function orientation(ctx: Context): Orientation {
     const active = researches.find((r) => r.state === "active") ?? researches[0]!;
     base.next = { why: t("ui.why.frontier"), command: `strom frontier --research ${active.id}` };
   }
+  // the session strom gave this agent (strom run, its environment): said short, in its place
+  if (!human && open && ctx.env.STROM_SESSION === open.id && base.next.command === "strom brief") base.inSession = open.id;
   return base;
 }
 
@@ -244,6 +248,17 @@ register(
       // an archive: nothing of an agent or AI (Milan's decision, 2026-10-03) — what the agent is told of stories,
       // questions and readings again is research
       const archive = ctx.hasTree() && actsAsArchive(ctx.tree());
+      // an agent inside the session strom gave it (STROM_SESSION, still open): where it is, in three lines — its brief
+      // guides the work. The whole orientation each time cost ~2–3k tokens a call (1214: Codex ran it before every
+      // command, ~400–800k tokens of input a session); --json keeps it whole.
+      if (o.inSession) {
+        const label = t("ui.o.next");
+        const w = label.length + 2;
+        return {
+          text: lines(t("ui.o.title", { version: o.version }), "", `${label.padEnd(w)}${o.next.command}`, `${" ".repeat(w)}(${o.next.why})`, `${" ".repeat(w)}${t("ui.o.insession")}`),
+          data: o,
+        };
+      }
       const disk = ctx.hasTree() ? tidyPlan(ctx.tree()) : undefined;
       const check = o.tree ? `${o.tree.errors ? t("ui.o.errors", { n: o.tree.errors }) : t("ui.o.ok")}${o.tree.warnings ? `, ${t("ui.o.warnings", { n: o.tree.warnings })}` : ""}` : "";
       const text = lines(

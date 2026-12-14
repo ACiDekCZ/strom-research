@@ -148,7 +148,8 @@ GETTING STARTED (once)
 
 THE WORK, STEP BY STEP (every agent — also one strom did not start: a
 conversation opened anywhere, a bot on its own server)
-  strom                                where things stand and the next step — run it before each step
+  strom                                where things stand and the next step — at the start and between tasks;
+                                       inside a session its brief guides you (never before each command)
   strom session start                  the next task of the queue (or: strom session start T0003, the one
                                        the user chose): its brief — the task, what is known, the method
   … work on that task only; record every finding at once …
