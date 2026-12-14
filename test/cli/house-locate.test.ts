@@ -388,19 +388,19 @@ test("where a house stands from its street (14 Dec): the street's renaming in th
   const srv = await commons();
   try {
     await towns(w, srv.base);
-    for (const no of ["Dlouhé ulice 20", "Panská 8".normalize("NFD"), "Krátká 5", "Dlouhá 3"]) await w.ok(["house", "add", "L0001", no]); // A0006–A0009
+    for (const no of ["Dlouhé ulice 20", "Lhotecká 8".normalize("NFD"), "Krátká 5", "Dlouhá 3"]) await w.ok(["house", "add", "L0001", no]); // A0006–A0009
     await w.ok(["house", "add", "location", "A0006", "--lat", "49.8141", "--lon", "15.4351", "--how", "old-map", "--certainty", "high", "--url", "https://example.org/plan-1930"], AGENT);
     await w.ok(["house", "add", "location", "A0007", "--none", "--text", "adresář 1930 prošel: číslo nenalezeno"], AGENT);
     await w.ok(["house", "add", "location", "A0008", "--lat", "49.8101", "--lon", "15.4301", "--how", "cadastre", "--certainty", "high"], AGENT);
     // the street's renaming into the municipality's skeleton: its name, what of it, where it is written — each needed
     assert.equal((await w.run(["house", "add", "street", "--town", "L0001", "--name", "Dlouhá", "--url", "https://example.org/ulice"], AGENT)).code, 2, "what of it");
-    assert.equal((await w.run(["house", "add", "street", "--town", "L0001", "--name", "Dlouhá", "--was", "Panská"], AGENT)).code, 2, "where it is written");
-    assert.equal((await w.run(["house", "add", "street", "A0001", "--name", "Dlouhá", "--was", "Panská"], AGENT)).code, 2, "only the skeleton's");
-    await w.ok(["house", "add", "street", "--town", "L0001", "--name", "Dlouhá", "--was", "Panská".normalize("NFD"), "--since", "1946", "--url", "https://example.org/ulice"], AGENT);
+    assert.equal((await w.run(["house", "add", "street", "--town", "L0001", "--name", "Dlouhá", "--was", "Lhotecká"], AGENT)).code, 2, "where it is written");
+    assert.equal((await w.run(["house", "add", "street", "A0001", "--name", "Dlouhá", "--was", "Lhotecká"], AGENT)).code, 2, "only the skeleton's");
+    await w.ok(["house", "add", "street", "--town", "L0001", "--name", "Dlouhá", "--was", "Lhotecká".normalize("NFD"), "--since", "1946", "--url", "https://example.org/ulice"], AGENT);
     const rec = open(w).list<House>("house").find((h) => h.town && h.place === "L0001")!;
-    assert.deepEqual(rec.streets?.map(({ id, name, was, from, url }) => ({ id, name, was, from, url })), [{ id: "s1", name: "Dlouhá", was: "Panská", from: "1946", url: "https://example.org/ulice" }]);
+    assert.deepEqual(rec.streets?.map(({ id, name, was, from, url }) => ({ id, name, was, from, url })), [{ id: "s1", name: "Dlouhá", was: "Lhotecká", from: "1946", url: "https://example.org/ulice" }]);
     assert.equal(validateRecord(rec).length, 0, JSON.stringify(validateRecord(rec)));
-    assert.match((await w.ok(["house", "show", "--town", "L0001"])).out, /Ulice \(přejmenování, přečíslování\)\n {2}s1 Panská → Dlouhá \(1946\) https:\/\/example\.org\/ulice/u);
+    assert.match((await w.ok(["house", "show", "--town", "L0001"])).out, /Ulice \(přejmenování, přečíslování\)\n {2}s1 Lhotecká → Dlouhá \(1946\) https:\/\/example\.org\/ulice/u);
     // asked: the task finding where they stand — by their streets, the street's renaming and its houses in the brief
     const asked = (await w.ok(["house", "picture", "--find", "--yes", "--json", "--", "A0001", "A0009", "A0002"])).json;
     assert.deepEqual(asked.locate.map((l: any) => l.houses), [["A0002", "A0009", "A0001"]]);
@@ -409,9 +409,9 @@ test("where a house stands from its street (14 Dec): the street's renaming in th
     assert.match(brief, /the houses by their streets, a street at once .*: A0002, A0009, A0001/u);
     const of = (id: string) => brief.slice(brief.indexOf(`## The house ${id}`)).split("\n## ")[0]!;
     const twelve = of("A0001");
-    assert.match(twelve, /its street in the municipality's skeleton, first: Panská → Dlouhá \(1946\) <https:\/\/example\.org\/ulice>/u);
+    assert.match(twelve, /its street in the municipality's skeleton, first: Lhotecká → Dlouhá \(1946\) <https:\/\/example\.org\/ulice>/u);
     assert.match(twelve, /the same street, located: Dlouhé ulice 20 \(A0006\) 49\.8141, 15\.4351 \[high, old-map\] ← <https:\/\/example\.org\/plan-1930>/u);
-    assert.match(twelve, /the same street, not found .*: Panská 8 \(A0007\) \d{4}-\d{2}-\d{2} — adresář 1930 prošel: číslo nenalezeno/u, "the old name's house: the same street");
+    assert.match(twelve, /the same street, not found .*: Lhotecká 8 \(A0007\) \d{4}-\d{2}-\d{2} — adresář 1930 prošel: číslo nenalezeno/u, "the old name's house: the same street");
     assert.match(twelve, /a point told from the neighbours' numbers alone is a guess \(--certainty guess\): never a point for its picture/u);
     assert.doesNotMatch(twelve, /Krátká|A0008|\(A0003\)/u, "another street's, the houses of numbers alone: none");
     assert.ok(twelve.indexOf("its street in the municipality's skeleton") < twelve.indexOf("look it up by its address"), "first");
@@ -437,7 +437,7 @@ test("where a house stands from its street (14 Dec): the street's renaming in th
     assert.deepEqual(renewed.locate.map((l: any) => l.houses), [["A0001"]], "the house of numbers alone: nothing new of its own");
     const second = houseBrief(open(w), locateOf(w, "A0001")[0]!)!;
     assert.match(second, /not found \d{4}-\d{2}-\d{2}: adresáře a plán prošly — look with what is known since \(below\), never what was looked through again/u);
-    assert.match(second, /Panská 8 \(A0007\) 49\.8139, 15\.4349 \[medium, cadastre\]/u);
+    assert.match(second, /Lhotecká 8 \(A0007\) 49\.8139, 15\.4349 \[medium, cadastre\]/u);
     // a map of the municipality since: something new for its houses of numbers alone too
     await w.ok(["house", "add", "map", "--town", "L0001", "--kind", "cadastre", "--url", "https://example.org/katastr"], AGENT);
     assert.deepEqual((await w.ok(["house", "picture", "--find", "--yes", "--json", "--", "A0002"])).json.locate.map((l: any) => l.houses), [["A0002"]]);

@@ -573,7 +573,7 @@ export function townView(tree: Tree, place: Place, rec: House | undefined = town
 }
 
 /**
- * A street of a municipality's skeleton in one line, in no language of its own (spec 145 T17): "Panská → Dlouhá (1946);
+ * A street of a municipality's skeleton in one line, in no language of its own (spec 145 T17): "Lhotecká → Dlouhá (1946);
  * the renumbering", its text after.
  */
 export function streetText(s: Pick<HouseStreet, "name" | "was" | "from" | "renumbered" | "text">): string {
