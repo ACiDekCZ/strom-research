@@ -3894,6 +3894,8 @@ export const UI = {
   "ui.error.fs.sandboxed.hint": "run the command outside the agent's sandbox, or work in the research's folder (its .git and .strom writable too)",
   "ui.error.git.unwritable": "git cannot write into the research: {where}",
   "ui.error.git.unwritable.hint": "a folder with the right to write in it",
+  "ui.error.git.unsafe-settings": "the research's git settings ({file}) have {key}, which would make git run a program or read another file — strom runs no git over them (a research's .git may be written by an agent's sandbox)",
+  "ui.error.git.unsafe-settings.hint": "unless it was set there on purpose, it is removed with: git config --file \"{file}\" --unset-all {key}",
   "ui.error.launcher.unsafe": "{program} is a .cmd/.bat launcher, which only cmd.exe starts, and cmd.exe would read the % or line end in this path as its own: {where} — nothing was started",
   "ui.error.launcher.unsafe.hint": "the agent installed as a program (.exe) or through npm (its launcher strom starts without cmd.exe), or the folder renamed without % in its name",
   "ui.error.fs.folder": "a folder was given where a file is expected: {path}",

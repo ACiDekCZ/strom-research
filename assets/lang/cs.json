@@ -4298,6 +4298,8 @@
   "ui.error.fs.sandboxed.hint": "spustit příkaz mimo sandbox agenta, nebo pracovat ve složce výzkumu (i s jejími .git a .strom zapisovatelnými)",
   "ui.error.git.unwritable": "git nemůže zapisovat do výzkumu: {where}",
   "ui.error.git.unwritable.hint": "vybrat složku, do které lze zapisovat",
+  "ui.error.git.unsafe-settings": "nastavení gitu výzkumu ({file}) obsahuje {key}, kvůli kterému by git spustil program nebo četl jiný soubor – strom nad ním git nespustí (.git výzkumu mohl zapsat sandbox agenta)",
+  "ui.error.git.unsafe-settings.hint": "pokud tam nebylo nastavené záměrně, odstranit: git config --file \"{file}\" --unset-all {key}",
   "ui.error.launcher.unsafe": "{program} je spouštěč .cmd/.bat, který spustí jen cmd.exe, a cmd.exe by % nebo konec řádku v této cestě četl jako svůj: {where} – nic se nespustilo",
   "ui.error.launcher.unsafe.hint": "agenta nainstalovat jako program (.exe) nebo přes npm (jeho spouštěč strom spustí bez cmd.exe), nebo složku přejmenovat bez % v názvu",
   "ui.error.fs.folder": "místo souboru je zadaná složka: {path}",

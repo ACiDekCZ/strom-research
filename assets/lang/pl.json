@@ -4298,6 +4298,8 @@
   "ui.error.fs.sandboxed.hint": "uruchomić polecenie poza sandboxem agenta albo pracować w folderze badania (z zapisywalnymi także jego .git i .strom)",
   "ui.error.git.unwritable": "git nie może zapisywać w badaniu: {where}",
   "ui.error.git.unwritable.hint": "wybrać folder, w którym można zapisywać",
+  "ui.error.git.unsafe-settings": "ustawienia gita badania ({file}) zawierają {key}, przez co git uruchomiłby program lub odczytał inny plik – strom nie uruchamia nad nimi gita (.git badania mógł zapisać sandbox agenta)",
+  "ui.error.git.unsafe-settings.hint": "jeśli nie ustawiono tego celowo, usunąć: git config --file \"{file}\" --unset-all {key}",
   "ui.error.launcher.unsafe": "{program} to plik uruchamiający .cmd/.bat, który uruchamia tylko cmd.exe, a cmd.exe odczytałby % lub koniec wiersza w tej ścieżce jako własne: {where} – nic nie zostało uruchomione",
   "ui.error.launcher.unsafe.hint": "zainstalować agenta jako program (.exe) lub przez npm (jego plik uruchamiający strom uruchamia bez cmd.exe), albo zmienić nazwę folderu na nazwę bez %",
   "ui.error.fs.folder": "zamiast pliku podano folder: {path}",
