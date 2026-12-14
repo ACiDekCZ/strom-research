@@ -28,6 +28,16 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   Forschung es erlaubt, und nur für den privaten Gebrauch.
 - **Ein freigegebenes Warten auf die Frage eines Archivs:** eine Aufgabe, die auf Aufnahmen eines Archivs wartet, nach
   denen keine Frage mehr fragt, kommt in die Warteschlange zurück.
+- **Wo das Haus steht:** ein Bild eines Hauses wird erst gesucht, wenn bekannt ist, wo das Haus steht; die Häuser
+  einer Gemeinde bekommen eine Aufgabe, ihre Lage zu bestimmen, mit Adressbüchern, Plänen, Kataster und alten Karten,
+  den schon verorteten Häusern derselben Straße und den Umbenennungen und Umnummerierungen von Straßen der Gemeinde
+  (`strom house add street`). Ein Haus, dessen Lage sich nicht bestimmen lässt, wird so eingetragen
+  (`strom house add location --none`), und die Suche nach seinem Bild endet ohne Sitzung eines Agenten, bis sich
+  etwas Neues findet.
+- **Kleinere Korrekturen:** der Agent verlangt in seiner Sitzung nicht mehr vor jedem Befehl die ganze Übersicht;
+  Git-Einstellungen einer Forschung, die ein Programm starten würden, werden mit Erklärung abgelehnt; bei einem einer
+  Person zugeordneten Foto wird nicht mehr erneut gefragt, wen es zeigt; eine berichtigte Antwort ohne den erwarteten
+  Wert sagt, was fehlt.
 
 ## 1.43.0
 

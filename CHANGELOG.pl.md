@@ -26,6 +26,14 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   Obraz bez wolnej licencji zostaje przejęty tylko tam, gdzie badanie na to pozwala, i tylko do użytku prywatnego.
 - **Zwolnione czekanie na pytanie archiwum:** zadanie czekające na skany archiwum, o które nie pyta już żadne pytanie,
   wraca do kolejki.
+- **Gdzie stoi dom:** obrazu domu szuka się dopiero wtedy, gdy wiadomo, gdzie dom stoi; domy jednej gminy dostają
+  jedno zadanie ustalenia położenia, z księgami adresowymi, planami, katastrem i starymi mapami, z domami tej samej
+  ulicy, które mają już położenie, oraz ze zmianami nazw i numeracji ulic w gminie (`strom house add street`). Dom,
+  którego położenia nie da się ustalić, zostaje tak zapisany (`strom house add location --none`), a szukanie jego
+  obrazu kończy się bez sesji agenta, dopóki nie znajdzie się coś nowego.
+- **Drobne poprawki:** agent w swojej sesji nie wymaga już całego przeglądu przed każdym poleceniem; ustawienia gita
+  badania, które uruchomiłyby program, są odrzucane z wyjaśnieniem; przy zdjęciu przypisanym do osoby nie ustala się
+  już ponownie, kogo pokazuje; poprawiona odpowiedź bez oczekiwanej wartości mówi, czego brakuje.
 
 ## 1.43.0
 
