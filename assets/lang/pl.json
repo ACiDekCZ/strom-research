@@ -89,7 +89,7 @@
   "house.look.material": "po badaniu domu dodano do niego materiał",
   "house.look.picture.what": "Przejęcie obrazów domu {house}",
   "house.look.picture.why": "Zamówione: obrazy samego domu z adresów w jego wyglądzie przejąć do materiałów badania – nic więcej z jego wyglądu",
-  "house.look.picture.done": "każdy obraz samego domu przejęty (strom house add look-picture {id} --url <adres> --file <jego plik>), widok ogólny tylko jako link (--overview); co nie dało się przejąć, jest wpisane z powodem (strom house add look-check {id} --next none --text \"…\")",
+  "house.look.picture.done": "każdy obraz samego domu przejęty (strom house add look-picture {id} --url <adres> --file <jego plik>), widok ogólny tylko jako link (--overview); czego nie dało się przejąć, jest wpisane z powodem (strom house add look-check {id} --next none --text \"…\")",
   "house.picture.title": "Obraz domu ({host})",
   "house.look.find.what": "Odszukanie zdjęcia domu {house}",
   "house.look.find.why": "Zamówione: zdjęcie samego domu – co strom znajdzie do niego w otwartych serwisach, to, które go pokazuje, przejąć do materiałów badania, inaczej widok z mapy – nic więcej z jego wyglądu",
