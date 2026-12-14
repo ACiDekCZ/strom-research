@@ -600,7 +600,8 @@ async function findPictures(ctx: Context, args: string[], opts: Record<string, u
   // not found before, nothing new since (spec 145 T17, 14 Dec): not looked for again — no task, no session
   const stale = out.tasks.flatMap((t) => {
     const h = tree.get<House>(t.house);
-    const day = h && !out.locate.some((l) => l.houses.includes(h.id)) ? locateNothingNew(tree, h) : undefined;
+    // the person's point given with it (the Strom app's pin): its picture looked for there
+    const day = h && !tree.get<Task>(t.task)?.lookPoint && !out.locate.some((l) => l.houses.includes(h.id)) ? locateNothingNew(tree, h) : undefined;
     return day ? [`${t.house}: where it stands not found ${day}, nothing new since — not looked for again (its picture by its street and number only, no session)`] : [];
   });
   return {

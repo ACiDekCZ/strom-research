@@ -429,6 +429,8 @@ test("where a house stands from its street (14 Dec): the street's renaming in th
     assert.deepEqual(again.json.locate, []);
     const said = await w.ok(["house", "picture", "--find", "--yes", "--", "A0001"]);
     assert.match(said.out, /A0001: where it stands not found \d{4}-\d{2}-\d{2}, nothing new since — not looked for again/u);
+    const pinned = await w.ok(["house", "picture", "--find", "--yes", "--points", JSON.stringify({ A0009: { lat: 49.8138, lon: 15.4348 } }), "--", "A0009"]);
+    assert.doesNotMatch(pinned.out, /nothing new since/u, "the person's pin: looked for there");
     assert.doesNotMatch(houseBrief(open(w), { origin: houseOrigin("A0001") } as Task)!, /where it stands, first/u);
     // something new of its street: a house of it located since — looked for again, the not found said with what is new
     await w.ok(["house", "add", "location", "A0007", "--lat", "49.8139", "--lon", "15.4349", "--how", "cadastre", "--certainty", "medium"], AGENT);
