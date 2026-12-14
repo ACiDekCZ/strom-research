@@ -20,6 +20,7 @@ import { loadState } from "./document.ts";
 import { readersSettled, userReading } from "./readers.ts";
 import type { Tree } from "./tree.ts";
 import { parseYears } from "./years.ts";
+import { originalCites } from "./verifyfacts.ts";
 
 export type ReviewProposal = Omit<Task, "id" | "type" | "created" | "updated" | "notes" | "state">;
 
@@ -221,11 +222,29 @@ function entriesOf(tree: Tree, p: Person): string[] {
   return [...out];
 }
 
-/** Facts that rest on one reading of an image: probable, from a record strom has the image of. */
+/**
+ * A fact's second reading is written already: verified against its originals (strom verify done — a blind reading
+ * that agreed, or kept as it is with the reason: no agreement), those it cites now all looked at then. Read again
+ * only with a new original cited (as the sweep: core/verify.ts).
+ */
+function verifiedAlready(tree: Tree, event: Event): boolean {
+  const cites = event.verified?.cites;
+  return !!cites && originalCites(tree, event).every((s) => cites.includes(s));
+}
+
+/** Facts that rest on one reading of an image: probable, from a record strom has the image of — not verified already, nor confirmed by the person. */
 function singleReadings(tree: Tree, p: Person): string[] {
   return factsOf(tree, p)
-    .filter(({ event }) => event.status === "probable" && event.citations.some((c) => tree.get<Source>(c.source)?.media?.length))
+    .filter(({ event }) => event.status === "probable" && !event.confirmed && !verifiedAlready(tree, event) && event.citations.some((c) => tree.get<Source>(c.source)?.media?.length))
     .map(({ event }) => event.id);
+}
+
+/**
+ * The facts a task of the review took up: its where — and the facts its text names, as strom wrote them (a task of
+ * an older strom whose where an agent pointed at a book lost them there: never proposed again all the same).
+ */
+function factsTaken(t: Task): string[] {
+  return [...t.where, ...(t.what.match(/E\p{N}{4,}/gu) ?? [])];
 }
 
 /**
@@ -244,12 +263,16 @@ function rereadFor(t: Task, model: string): boolean {
  */
 export function rereadsTaken(tree: Tree, model: string): { facts: Set<string>; read: Set<string>; tasks: Task[] } {
   const tasks = tree.list<Task>("task").filter((t) => t.origin === reviewOrigin("reread") && rereadFor(t, model));
-  const facts = new Set(tasks.flatMap((t) => t.where));
+  const facts = new Set(tasks.flatMap(factsTaken));
   const read = new Set<string>();
-  const done = new Set(tasks.filter((t) => t.state === "done").flatMap((t) => t.where));
-  if (done.size)
-    for (const o of [...tree.list<Person>("person"), ...tree.list<Family>("family")])
-      for (const e of o.events) if (done.has(e.id)) for (const c of e.citations) read.add(c.source);
+  const done = new Set(tasks.filter((t) => t.state === "done").flatMap(factsTaken));
+  for (const o of [...tree.list<Person>("person"), ...tree.list<Family>("family")])
+    for (const e of o.events) {
+      if (done.has(e.id)) for (const c of e.citations) read.add(c.source);
+      // a fact verified in a session of `model` (strom verify done): its originals read again blind by `model` then —
+      // a second reading by the same model would be the same reading
+      else if (e.verified?.model && sameModel(e.verified.model, model)) for (const s of e.verified.cites) read.add(s);
+    }
   return { facts, read, tasks };
 }
 
@@ -290,7 +313,7 @@ export function reviewProposals(tree: Tree, research: Research): ReviewProposal[
   const readers = reread ? readersOf(tree) : undefined;
   const again = reread ? rereadsTaken(tree, reread) : undefined;
   // facts whose check of a single reading is done (or dropped): read again with the model all the same
-  const verified = new Set(tasks.filter((t) => t.origin === reviewOrigin("verify") && CLOSED.has(t.state)).flatMap((t) => t.where));
+  const verified = new Set(tasks.filter((t) => t.origin === reviewOrigin("verify") && CLOSED.has(t.state)).flatMap(factsTaken));
   const out: ReviewProposal[] = [];
   for (const [id] of researchPeople(tree, research)) {
     const p = tree.get<Person>(id);
@@ -301,7 +324,7 @@ export function reviewProposals(tree: Tree, research: Research): ReviewProposal[
       const kindOf = kind === "reread" && again ? again.tasks : tasks.filter((t) => t.origin === reviewOrigin(kind));
       // one at a time; what a task of this kind took up — for anyone: a marriage is the couple's — is not proposed again
       if (kindOf.some((t) => t.subject.includes(id) && OPEN.has(t.state))) return;
-      const taken = new Set([...kindOf.flatMap((t) => t.where), ...out.filter((o) => o.origin === reviewOrigin(kind)).flatMap((o) => o.where)]);
+      const taken = new Set([...kindOf.flatMap(factsTaken), ...out.filter((o) => o.origin === reviewOrigin(kind)).flatMap((o) => o.where)]);
       const fresh = found.filter((x) => !taken.has(x));
       if (!fresh.length) return;
       const batch = fresh.slice(0, REVIEW_BATCH);

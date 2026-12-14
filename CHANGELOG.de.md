@@ -7,7 +7,7 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
 
 ## 1.44.0
 
-*In Vorbereitung: die Betas bis 1.44.0-beta.3. Der Abschnitt ist mit dem Release vollständig.*
+*In Vorbereitung: die Betas bis 1.44.0-beta.4. Der Abschnitt ist mit dem Release vollständig.*
 
 - **Antworten aus der Strom-App:** eine in der Strom-App geschriebene Antwort auf eine Aufgabe, die auf eine wartet
   (eine Frage an die Familie, eine Präzisierung, worauf eine Aufgabe wartet), steht in der Warteschlange zuerst, und die
@@ -39,7 +39,9 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
 - **Kleinere Korrekturen:** der Agent verlangt in seiner Sitzung nicht mehr vor jedem Befehl die ganze Übersicht;
   Git-Einstellungen einer Forschung, die ein Programm starten würden, werden mit Erklärung abgelehnt; bei einem einer
   Person zugeordneten Foto wird nicht mehr erneut gefragt, wen es zeigt; eine berichtigte Antwort ohne den erwarteten
-  Wert sagt, was fehlt.
+  Wert sagt, was fehlt; eine an ihren Originalen geprüfte Angabe wird nur dann erneut zur Prüfung vorgeschlagen, wenn
+  ein neues Original dazukommt, und eine zweite Lesung wird nicht mit einem Modell angeboten, das ihre Einträge schon
+  gelesen hat.
 
 ## 1.43.0
 

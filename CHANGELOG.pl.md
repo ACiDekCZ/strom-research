@@ -7,7 +7,7 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
 
 ## 1.44.0
 
-*W przygotowaniu: bety do 1.44.0-beta.3. Sekcja będzie kompletna z wydaniem.*
+*W przygotowaniu: bety do 1.44.0-beta.4. Sekcja będzie kompletna z wydaniem.*
 
 - **Odpowiedzi z aplikacji Strom:** odpowiedź napisana w aplikacji Strom na zadanie, które na nią czeka (pytanie do
   rodziny, doprecyzowanie, na co zadanie czeka), trafia w kolejce na pierwsze miejsce, a zadanie pokazuje ją jako
@@ -35,7 +35,9 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   obrazu kończy się bez sesji agenta, dopóki nie znajdzie się coś nowego.
 - **Drobne poprawki:** agent w swojej sesji nie wymaga już całego przeglądu przed każdym poleceniem; ustawienia gita
   badania, które uruchomiłyby program, są odrzucane z wyjaśnieniem; przy zdjęciu przypisanym do osoby nie ustala się
-  już ponownie, kogo pokazuje; poprawiona odpowiedź bez oczekiwanej wartości mówi, czego brakuje.
+  już ponownie, kogo pokazuje; poprawiona odpowiedź bez oczekiwanej wartości mówi, czego brakuje; dana sprawdzona
+  z oryginałami jest ponownie proponowana do sprawdzenia tylko wtedy, gdy dojdzie nowy oryginał, a ponowne odczytanie
+  nie jest proponowane modelem, który jej wpisy już czytał.
 
 ## 1.43.0
 

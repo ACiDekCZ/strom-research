@@ -7,7 +7,7 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
 
 ## 1.44.0
 
-*Připravuje se: bety do 1.44.0-beta.3. Oddíl bude úplný s vydáním.*
+*Připravuje se: bety do 1.44.0-beta.4. Oddíl bude úplný s vydáním.*
 
 - **Odpovědi z aplikace Strom:** odpověď napsaná v aplikaci Strom k úkolu, který na ni čeká (dotaz rodině, upřesnění,
   na co úkol čeká), jde ve frontě jako první a úkol ji ukazuje jako odpovězenou; dokud ji agent nezpracuje, jde opravit
@@ -34,7 +34,8 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   něco nového.
 - **Drobné opravy:** agent si ve své session už nevyžaduje celý přehled před každým příkazem; nastavení gitu výzkumu,
   která by spustila program, se odmítnou s vysvětlením; u fotky přiřazené k osobě se už znovu nezjišťuje, koho
-  ukazuje; oprava odpovědi bez očekávané hodnoty řekne, co chybí.
+  ukazuje; oprava odpovědi bez očekávané hodnoty řekne, co chybí; údaj ověřený proti originálům se k ověření znovu
+  nabídne, jen když přibude nový originál, a „přečíst znovu“ se nenabídne modelem, který jeho zápisy už četl.
 
 ## 1.43.0
 
