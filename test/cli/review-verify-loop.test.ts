@@ -43,7 +43,7 @@ test("a check of a single reading that ended without agreement is the second rea
   const r = await w.ok(["review", "P1"]);
   const check = /T(\d+) verify · Check the facts of Vojtěch Lhoták[^\n]* that rest on one reading: E0001/.exec(r.out);
   assert.ok(check, r.out);
-  const task = `T${check[1]}`;
+  const task = `T${check[1]!}`;
 
   // the brief names the book of its fact — never a guess to point the task at
   const brief = (await w.ok(["brief", task])).out;
@@ -53,7 +53,7 @@ test("a check of a single reading that ended without agreement is the second rea
   const edit = await w.run(["task", "edit", task, "--where", "B1"]);
   assert.equal(edit.code, 2);
   assert.match(edit.err, /is about the facts E0001: its --where are those facts, not a book — E0001 would be lost/);
-  assert.deepEqual(readJsonFile(path.join(w.cwd, "data", "tasks", `T${check[1].padStart(4, "0")}.json`)).where, ["E0001"]);
+  assert.deepEqual(readJsonFile(path.join(w.cwd, "data", "tasks", `T${check[1]!.padStart(4, "0")}.json`)).where, ["E0001"]);
   await w.ok(["task", "edit", task, "--where", "E0001", "--where", "B1"]);
 
   // the blind reading did not agree: the fact stays probable, the reason written
