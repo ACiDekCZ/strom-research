@@ -1102,8 +1102,8 @@
       "terms": "https://www.compgen.de/impressum/",
       "quote": "Downloads und Kopien dieser Seite sind nur für den privaten, nicht kommerziellen Gebrauch gestattet.",
       "robots": "User-agent: * · Disallow: /item/editQuicktext/, /item/history/, /item/geoJson/, /kml/, /search/distanceSearch/ … · User-agent: GPTBot · Disallow: / · User-agent: Amazonbot · Disallow: /",
-      "scope": "a historical gazetteer (places, parishes, jurisdictions over time): its robots.txt keeps AI agents off by name — the person looks a place up in their own browser, the agent reads what was saved; private, non-commercial use",
-      "checked": "2026-11-04"
+      "scope": "a historical gazetteer (places, parishes, jurisdictions over time): its robots.txt keeps AI agents off by name — the person looks a place up in their own browser, the agent reads what was saved; private, non-commercial use. Its GOV working group recommends Mini-GOV (https://www.genealogy.net/gov/minigov/, under CC BY-ND 4.0: credit given, nothing derived) instead of the web service (the society's written reply of 2026-12-13 — a recommendation, not public terms): what Mini-GOV holds and allows is not read yet (its pages are behind a browser check), so neither it nor the web service is used automatically",
+      "checked": "2026-12-13"
     },
     {
       "host": "adressbuecher.genealogy.net",
