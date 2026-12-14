@@ -34,7 +34,9 @@ The changes of each version in short. The full notes and the install lines are o
   something new is found.
 - **Smaller fixes:** the agent no longer asks for the whole orientation before each command in its session; a
   research's git settings that would run a program are refused and explained; a picture put at a person is never
-  asked about again as to whom it shows; an answer set right without its expected value says what is missing.
+  asked about again as to whom it shows; an answer set right without its expected value says what is missing; a fact
+  checked against its originals is proposed for a check again only when a new original is cited, and a second reading
+  is not offered with a model that has read its records already.
 
 ## 1.43.0
 

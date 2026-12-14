@@ -37,7 +37,9 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
 - **Kleinere Korrekturen:** der Agent verlangt in seiner Sitzung nicht mehr vor jedem Befehl die ganze Übersicht;
   Git-Einstellungen einer Forschung, die ein Programm starten würden, werden mit Erklärung abgelehnt; bei einem einer
   Person zugeordneten Foto wird nicht mehr erneut gefragt, wen es zeigt; eine berichtigte Antwort ohne den erwarteten
-  Wert sagt, was fehlt.
+  Wert sagt, was fehlt; eine an ihren Originalen geprüfte Angabe wird nur dann erneut zur Prüfung vorgeschlagen, wenn
+  ein neues Original dazukommt, und eine zweite Lesung wird nicht mit einem Modell angeboten, das ihre Einträge schon
+  gelesen hat.
 
 ## 1.43.0
 
