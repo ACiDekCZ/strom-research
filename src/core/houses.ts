@@ -111,22 +111,29 @@ export function houseAutoTask(t: Pick<Task, "origin" | "asked">): boolean {
  * a task (open or at work), none for any other.
  */
 export function houseChain(tree: Tree, day: string = today()): (t: Task) => Task[] {
-  let live: { towns: Map<string, Task[]>; houses: Map<string, Task[]> } | undefined;
+  let live: { towns: Map<string, Task[]>; houses: Map<string, Task[]>; locate: Map<string, Task[]> } | undefined;
   const add = (m: Map<string, Task[]>, k: string, t: Task) => m.set(k, [...(m.get(k) ?? []), t]);
   const ahead = () => {
     if (live) return live;
-    live = { towns: new Map(), houses: new Map() };
+    live = { towns: new Map(), houses: new Map(), locate: new Map() };
     for (const x of tree.list<Task>("task")) {
       if (!forHouse(x) || x.retracted || !["open", "doing"].includes(effectiveState(x, day))) continue;
       const work = houseWork(x);
       if (work === "town") add(live.towns, townOfTask(x)!, x);
       else if (work === "house") for (const h of housesOfTask(x)) add(live.houses, h, x);
+      else if (work === "look" && x.lookLocate) for (const h of housesOfTask(x)) add(live.locate, h, x);
     }
     return live;
   };
   return (t) => {
     const work = houseWork(t);
-    const of = work === "house" ? housesOfTask(t).flatMap((h) => ahead().towns.get(tree.get<House>(h)?.place ?? "") ?? []) : work === "look" ? housesOfTask(t).flatMap((h) => ahead().houses.get(h) ?? []) : [];
+    // a search for a house's picture after where it stands is found (spec 145 T17)
+    const of =
+      work === "house"
+        ? housesOfTask(t).flatMap((h) => ahead().towns.get(tree.get<House>(h)?.place ?? "") ?? [])
+        : work === "look"
+          ? housesOfTask(t).flatMap((h) => [...(ahead().houses.get(h) ?? []), ...(t.lookFind ? (ahead().locate.get(h) ?? []) : [])])
+          : [];
     return [...new Map(of.filter((x) => x.id !== t.id).map((x) => [x.id, x])).values()];
   };
 }
@@ -399,7 +406,9 @@ export function houseRows(tree: Tree, opts: { town?: string; index?: HouseIndex;
     if (h) {
       row.story = { status: h.story ? (h.story.draft ? "draft" : h.story.status) : null, ...taskState(storyTasks.get(h.id) ?? [], day, () => false) };
       const known = h.look?.text ? "known" : (h.unknown ?? []).some((u) => u.about === "look") ? "unknown" : null;
-      const lookTasks = mine.filter((t) => houseWork(t) === "look");
+      // a task finding where it stands (spec 145 T17) only for the search of its picture it is done for: its state then
+      const finding = mine.some((t) => houseWork(t) === "look" && t.lookFind && !t.retracted && t.state !== "done" && t.state !== "dropped");
+      const lookTasks = mine.filter((t) => houseWork(t) === "look" && (!t.lookLocate || finding));
       const lookTask = taskState(lookTasks, day, held);
       // its task alive only takes its pictures in (spec 145 T14)
       const picture = !!lookTask.task && lookTasks.some((t) => t.lookDo === "picture" && !t.retracted && t.state !== "done" && t.state !== "dropped");

@@ -38,6 +38,7 @@ import {
   findTown,
   freeLicence,
   houseRows,
+  housesOfTask,
   houseSources,
   houseView,
   houseWork,
@@ -597,6 +598,8 @@ async function findPictures(ctx: Context, args: string[], opts: Record<string, u
       ...tree.written.map((o) => o.summary),
       ...out.tasks.map((t) => `${t.house}: ${t.task}${t.made ? "" : " (alive already)"} — strom run takes it`),
       ...out.skipped.map((s) => `${s.house}: skipped (${s.reasonCode})`),
+      // where they stand first (spec 145 T17): the searches of their pictures wait for it
+      ...out.locate.map((l) => `${l.houses.join(", ")}: where ${l.houses.length === 1 ? "it stands" : "they stand"} first — ${l.task}${l.made ? "" : " (alive already)"}; the search for the picture waits for it`),
       out.tasks.length ? ui(lang, "ui.house.find.asked", { count: String(out.tasks.length) }) : "",
     ),
     data: { ...out, asked: true },
@@ -966,16 +969,36 @@ register(
       { name: "how", type: "string", value: "<how>", description: HOUSE_LOCATION_HOWS.join(", ") },
       CERTAINTY,
       ...SOURCE_OPTIONS,
+      { name: "none", type: "boolean", description: "where it stands was looked for and not found: why (--text) — written as not known of it; a search for its picture asks no more" },
+      { name: "text", type: "string", value: "<text>", description: "with --none: why not found, what was looked through (in the research language)", max: 1000 },
     ],
-    ["strom house add location A0001 --lat 49.61 --lon 15.12 --how today-number --certainty high --url https://example.org/map"],
+    [
+      "strom house add location A0001 --lat 49.61 --lon 15.12 --how today-number --certainty high --url https://example.org/map",
+      'strom house add location A0001 --none --text "<address books and the cadastre looked through: the number not found>"',
+    ],
     (ctx, tree, h, opts) => {
+      if (h.location?.confirmed) throw new UsageError(`the person confirmed the point of ${h.id}: it stays`, { code: "house.confirmed", hint: `strom house show ${h.id}` });
+      // the task finding where it stands (spec 145 T17), where one is alive: the search said done in it
+      const task = tree.list<Task>("task").find((t) => !t.retracted && t.lookLocate && housesOfTask(t).includes(h.id) && !["done", "dropped"].includes(t.state))?.id;
+      const at = now();
+      if (opts.none === true) {
+        if (opts.lat !== undefined || opts.lon !== undefined) throw new UsageError("either a point (--lat --lon) or --none", { code: "house.body" });
+        const why = text(opts.text, "text", 1000);
+        const { id } = addHouseItem(tree, h.id, "unknown", { text: phrase(tree.lang, "house.locate.none", { why }).slice(0, 1000), origin: originOf(ctx, tree, opts).origin }, "not known");
+        setHouse(tree, h.id, (x) => void (x.locationSearch = { at, found: false, text: why, ...(task ? { task } : {}) }), "where it stands not found");
+        return { id, what: "where it stands not found" };
+      }
       const lat = Number(opts.lat);
       const lon = Number(opts.lon);
       if (opts.lat === undefined || opts.lon === undefined || !Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180)
-        throw new UsageError("--lat (±90) and --lon (±180) in degrees", { code: "house.body" });
-      if (h.location?.confirmed) throw new UsageError(`the person confirmed the point of ${h.id}: it stays`, { code: "house.confirmed", hint: `strom house show ${h.id}` });
+        throw new UsageError("--lat (±90) and --lon (±180) in degrees, or --none --text \"<why not found>\"", { code: "house.body" });
       const s = sources(tree, opts);
-      setHouse(tree, h.id, (x) => void (x.location = { lat, lon, how: oneOf(opts.how ?? "other", HOUSE_LOCATION_HOWS, "how"), certainty: certainty(opts), origin: originOf(ctx, tree, opts).origin, ...(s ? { sources: s } : {}) }), `point ${lat} ${lon}`);
+      const origin = originOf(ctx, tree, opts).origin;
+      const sure = certainty(opts);
+      setHouse(tree, h.id, (x) => {
+        x.location = { lat, lon, how: oneOf(opts.how ?? "other", HOUSE_LOCATION_HOWS, "how"), certainty: sure, origin, ...(s ? { sources: s } : {}) };
+        x.locationSearch = { at, found: origin === "user" || sure !== "guess", ...(task ? { task } : {}) };
+      }, `point ${lat} ${lon}`);
       return { what: `point ${lat}, ${lon}` };
     },
   ),

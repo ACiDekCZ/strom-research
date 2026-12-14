@@ -2917,6 +2917,7 @@ export const UI = {
   "ui.run.skip.held": "  · {task} left out: another agent is working on it",
   "ui.run.skip.archive": "  · {task} left out: the archive {site} restricts automated access and another session uses it now",
   "ui.run.skip.web": "  · {task} left for now: the pages of {site} for this computer are used up until {at}",
+  "ui.run.house.noplace": "  · a picture of a house with no location not found ({tasks}): done with no session",
   "ui.run.tookOver": "  · session {session} taken over (no sign of life for {minutes, plural, one {# minute} other {# minutes}}); its task {task} is back in the queue",
   "ui.run.tookOver.dead": "  · session {session} taken over (its process had ended); its task {task} is back in the queue",
   "ui.run.lost": "  · session {session} was taken over by session {by}; on to the next free task",

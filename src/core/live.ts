@@ -1103,7 +1103,10 @@
 //                          of each house's look that only looks for its picture (lookFind: strom asks Wikimedia Commons,
 //                          Wikidata and old free pictures itself, the agent picks one, else a view from the map), on top
 //                          of the queue in their order, no agent started — {tasks [{house, task, made}], skipped [{house,
-//                          reasonCode: house.picture.has | house.town | house.unknown}], head, parent}; points: the
+//                          reasonCode: house.picture.has | house.town | house.unknown}], locate [{task, houses, made}],
+//                          head, parent}; locate (spec 145 T17): the tasks finding first where houses with no point of
+//                          their own good enough (none, a guess) stand, one a municipality — their searches wait for
+//                          them (the house's look state queued meanwhile); a house given a point needs none; points: the
 //                          person's point of a house in the app, where its task looks, never written into the house. One
 //                          house (house) with a photo of it taken in: 400 house.body reasonCode house.picture.has (a view
 //                          from the map is none); more than 100: 400 reasonCode house.picture.many. /status

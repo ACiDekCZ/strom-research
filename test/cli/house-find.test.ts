@@ -266,11 +266,13 @@ test("the candidates: Commons near the house (busy once, waited for) and its mun
     assert.match(text, /\[1\] commons-near: Lhota čp\. 9\.jpg — 13 m, its number, CC BY-SA 4\.0/u);
     assert.match(text, /CC BY-NC 4\.0 \(not free\)/u);
     assert.match(text, new RegExp(`strom house add look-map ${h9}`, "u"));
-    // a house with no point of its own: no Commons near it, Wikidata from its municipality's, no map
+    // a house with no point of its own (spec 145 T17): only its street and number in its municipality's categories —
+    // nothing near its municipality's point (Wikidata, Commons), no old pictures of the municipality, no map
     const far = (await w.ok(["house", "candidates", h14, "--json"], AGENT)).json;
-    assert.deepEqual(far.steps.map((s: any) => s.state), ["skipped", "skipped", "done", "done", "skipped"]);
+    assert.deepEqual(far.steps.map((s: any) => s.step), ["commons-near", "commons-address", "wikidata", "old-pictures", "map"]);
+    assert.deepEqual(far.steps.map((s: any) => s.state), ["skipped", "none", "skipped", "skipped", "skipped"]);
     assert.equal(far.map.can, false);
-    assert.ok(srv.asked.some((a) => a.includes("gsradius=1500")), "Wikidata around the municipality");
+    assert.ok(!srv.asked.some((a) => a.includes("gsradius=1500")), "nothing around the municipality's point");
     // every request polite: robots.txt asked first, nothing of upload.wikimedia.org fetched by candidates
     assert.ok((srv.hits["/robots.txt"] ?? 0) >= 1);
     assert.ok(!srv.asked.some((a) => a.includes("upload.wikimedia.org")));
