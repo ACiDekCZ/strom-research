@@ -138,9 +138,10 @@ test("a picture of the house taken in: fetched by strom, a material of the house
     assert.deepEqual(h.look!.images, [{ file: input.id, sha: input.sha, mime: "image/jpeg", house: true, url: page, credit: "Ратибор Лхотак", license: "all rights reserved", at: h.look!.images![0]!.at, taken: true }]);
     assert.equal(h.look!.images![0]!.at!.slice(0, 10), "2026-11-18");
     assert.deepEqual(validateRecord(h as never), []);
-    // the list's summary and the house whole: picture {file, sha, at}, lookImage
+    // the list's summary and the house whole: picture {file, sha, at, kind}, lookImage (kind in the terminal always; to the
+    // Strom app by its gate, spec 145 T15: test/cli/house-find.test.ts)
     row = (await w.ok(["house", "list", "--json"])).json.houses.find((x: any) => x.id === h9);
-    assert.deepEqual(row.summary.picture, { file: input.id, sha: input.sha, at: h.look!.images![0]!.at });
+    assert.deepEqual(row.summary.picture, { file: input.id, sha: input.sha, at: h.look!.images![0]!.at, kind: "photo" });
     assert.equal(row.summary.lookImage, true);
     const view = (await w.ok(["house", "show", h9, "--json"])).json;
     assert.deepEqual(view.house?.summary?.picture ?? view.summary?.picture, row.summary.picture);

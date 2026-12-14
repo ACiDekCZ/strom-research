@@ -993,7 +993,12 @@
 //                          word that it is not known; picture: its live task only takes its pictures in (strom house
 //                          picture, feature house.takePicture) — their task only while alive, its state as the house's (queued | running | waiting
 //                          | held); a house of the tree's facts alone both null; an archive no task (feature
-//                          house.storyState, spec 145 T12)
+//                          house.storyState, spec 145 T12); look.find true: its live task looks for its picture (strom
+//                          house picture --find, feature house.findPicture, spec 145 T15). summary.picture since T15 for an
+//                          app from APP_SHOWS_PICTURE_KIND (feature house.pictureKind): the first of a photo under a free
+//                          licence, a photo for private use, a view from the map, with kind (photo | map) and private?
+//                          true; an app before it: only a photo not for private use, no kind. summary.pictureSearch? {at,
+//                          found, text?}: the last search for its picture (a task of it done; text: why none was found)
 //                          — the houses with a record, a task or a material (none only of the tree's facts); read in an
 //                          archive too; 503 research.busy (+ Retry-After). rev: the fingerprint of the houses, their
 //                          tasks, their material and their municipalities' skeletons (core/houses.ts housesRev), as
@@ -1003,8 +1008,12 @@
 //                          numbers, location?, timeline, holders, residents, look? {text, certainty, images? [{url?,
 //                          license?, credit?, file?, sha?, mime?, house?, taken?, at?}], origin} (images: a link; a
 //                          picture taken in by the research — file I…, sha, mime, house true, taken true, at, url its
-//                          page; an overview — house false, a link only; spec 145 T14), maps?, passed, manual, unknown,
-//                          archiveOnly, materials [{id: I…, kind: own-research | file | memory, title, at, file?}],
+//                          page; an overview — house false, a link only; spec 145 T14; kind? map: a view from the map cut
+//                          at its point by strom house add look-map, its credit and licence the service's, private? true:
+//                          taken in for private use, no licence — spec 145 T15, both only for an app from
+//                          APP_SHOWS_PICTURE_KIND: an app before it gets no image for private use, nor its material),
+//                          maps?, passed, manual, unknown, archiveOnly, materials [{id: I…, kind: own-research | file |
+//                          memory, title, at, file?, sha?, mime? (with a file: spec 145 T15 V6)}],
 //                          summary (as the list's row), sensitive?, same? [{id: A…, key}] (records of the same house the person joined in the
 //                          app: its _HOUSE _SAME, read by POST /sync), town? {id, text?, passed, manual, archiveOnly,
 //                          maps} (its municipality's skeleton), rev} — every item with its id (n…, e…, h…, r…, p…, o…, u…, a…, m…), a maps[]
@@ -1089,6 +1098,28 @@
 //                          house.archive (+ reasonCode), 423 locked, 503 research.busy (+ Retry-After), 507 disk.full,
 //                          500 house.failed. The research takes a picture in by strom house add look-picture (the file
 //                          fetched by strom itself, politely): a material of the house (kind photo) and its look's image.
+//                          {house | houses: [<key|A…>, …], find: true, points?: {"A…": {lat, lon}}}: a picture of houses
+//                          looked for (spec 145 T15, feature house.findPicture) — strom house picture --find --yes: a task
+//                          of each house's look that only looks for its picture (lookFind: strom asks Wikimedia Commons,
+//                          Wikidata and old free pictures itself, the agent picks one, else a view from the map), on top
+//                          of the queue in their order, no agent started — {tasks [{house, task, made}], skipped [{house,
+//                          reasonCode: house.picture.has | house.town | house.unknown}], head, parent}; points: the
+//                          person's point of a house in the app, where its task looks, never written into the house. One
+//                          house (house) with a photo of it taken in: 400 house.body reasonCode house.picture.has (a view
+//                          from the map is none); more than 100: 400 reasonCode house.picture.many. /status
+//                          houses.estimate.perPicture {minutes, usd?, measured}: what one such search takes here.
+//   POST <token>/houses/manual  {house | houses, what: "panorama", done?: true, points?}: a snapshot of the street
+//                          panorama at houses by hand (spec 145 T15, feature house.manualTask) — strom house manual
+//                          --panorama --yes: one waiting task a house for the person alone (wait {kind: web, url: the
+//                          panorama's official address at its point, human: true}; strom run never takes it, no agent
+//                          wakes it, nothing downloaded) — {tasks [{house, task, made}], skipped, closed [], head,
+//                          parent}; done true (the snapshot inserted): the houses' such tasks closed, closed [T…] — none
+//                          alive: 200, closed [] (never an error). 400 house.body, 409 house.archive, 503 research.busy.
+//   POST <token>/settings/pictures  {"private": true|false} (exactly; spec 145 T15, feature settings.privatePictures):
+//                          pictures of a house for private use — strom config set houses.privatePictures on|off
+//                          --for-tree, the person's decision in the app (an agent never turns it on) — {private, head,
+//                          parent (head when the value holds already)}; /status houses.privatePictures. A paired device:
+//                          403 settings.pictures. 400 settings.body, 409 settings.archive (+ reasonCode).
 //   POST <token>/intake    {"auto": true|false} (exactly): what the app sends gone through by the agent by itself — a
 //                          batch once whole, a file of no batch as it comes, the same file again with more said of it, a
 //                          file shown again (spec 130 K1.3) — strom config set intake.auto on|off --for-tree, the person's decision
@@ -1201,7 +1232,7 @@
 import { claudeLoginSeen, type LoginSeen } from "./claudedir.ts";
 import { factIn, factNow, settleVerify, verifyCounts } from "./verify.ts";
 import { settleNameStatus } from "./namestatusfix.ts";
-import { appDecidesClaims, appDecidesHere } from "./stromapp.ts";
+import { appDecidesClaims, appDecidesHere, appShowsPictureKind } from "./stromapp.ts";
 import { browserState, treeBrowserArchives } from "./browserhelp.ts";
 import { browserFix, hideBrowserFix } from "./browserfix.ts";
 import { opsLogsOf } from "./opslog.ts";
@@ -1256,7 +1287,7 @@ import { kindCounts, kindMatches, parseKnownKinds, parseTaskKind, TASK_KINDS, ta
 import { findAsk } from "./find.ts";
 import { Finder } from "./livefind.ts";
 import { archiveRow, forHouse, houseByRef, houseIndex, houseKeyOfTask, houseRows, housesRev, houseView, listRow, researchHouses, type HouseIndex, type HouseRow } from "./houses.ts";
-import { HOUSE_GROUP_MAX, houseAskEstimate, houseEstimate, housesBridgeStatus, picturesToTake } from "./houseauto.ts";
+import { HOUSE_FIND_MAX, HOUSE_GROUP_MAX, houseAskEstimate, houseEstimate, housePhotoTaken, housesBridgeStatus, picturesToTake } from "./houseauto.ts";
 import { factMark, nameMark, transcriptMark } from "./readers.ts";
 import { quiet, raiseHypothesisLinkTasks, settleHypothesisLinks } from "./hypolinks.ts";
 import { settleReaders } from "./readerfix.ts";
@@ -1445,7 +1476,7 @@ const APP_WRITES = new Set(["health", "audit", "sync", "adopt", "media", "lists"
  * A route of APP_WRITES, or a setting of the tree's own (settings/sort: its strom.json; settings/agent: its strom.json
  * for this tree, or its own values taken away; settings/runs is this computer's).
  */
-const writesTree = (what: string | undefined, sub: string | undefined): boolean => APP_WRITES.has(what ?? "") || (what === "settings" && (sub === "sort" || sub === "agent"));
+const writesTree = (what: string | undefined, sub: string | undefined): boolean => APP_WRITES.has(what ?? "") || (what === "settings" && (sub === "sort" || sub === "agent" || sub === "pictures"));
 /** A file refused (its error's code): what the bridge says of it. */
 const REFUSED: Record<string, keyof typeof CODES> = {
   "tree.other-research": "ui.sync.bridge.other",
@@ -2578,13 +2609,13 @@ const MEDIA_REF_UNKNOWN = "sync.media-ref-unknown";
 /** How many hashes POST /media/known takes at once. */
 export const MEDIA_KNOWN_MAX = 5000;
 
-export const BRIDGE_FEATURES = ["sync.again", "sync.undoneSince", "sync.takenBack", "sync.conflictEdit", "sync.since", "sync.ids", "family.noCouple", "family.alone", "adopt.transfer", "adopt.empty", "material.list", "person.titles", "media.codes", "hypothesis.links", "status.recent", "spend.readers", "hypothesis.intree", "archive.permission", "task.check", "waiting.groups", "waiting.sent", "waiting.note", "batch.kept", "live.end", "whats.new", "terminal.choice", "person.marriedSurname", "phone", "read.now", "read.sync", "excerpt.get", "log.sources", "material.assign", "material.thumb", "seal.foreign", "tree.state", "disk.full", "tree.notDownloaded", "sync.removed", "tree.kind", "experiments", "experiments.off", "experiments.link", "experiments.split", "history.events", "history.hide", "experiments.pace", "history.first", "history.regions", "history.hide.all", "history.skip", "history.map", "history.delete", "history.delete.restore", "stories.history", "history.place", "surnames.suggest", "surnames.read", "lineage.read", "duplicates.judge", "quality.dismiss", "quality.read", "person.primary", "fixes.list", "fixes.towns", "history.back", "places.identify", "places.answer", "places.undo", "tasks.offLine", "status.busy", "history.kinds", "history.align", "places.nameKinds", "directions.edit", "directions.order", "directions.found", "directions.people", "directions.places", "offLine.branches", "queue.own", "story.sources", "queue.page", "status.parts", "waiting.answer", "waiting.answer.edit", "browser.state", "working.place", "working.family", "working.helps", "hypotheses.decide", "sources.confirm", "read.sourceTask", "read.sourceTask.unsure", "read.choose", "read.choices.now", "read.source", "read.sourceEntry", "read.blindText", "read.kinds", "read.variantKind", "read.readerState", "live.idle", "live.stop", "live.start", "sources.proposal", "sources.proposal.undo", "origin", "origin.ids", "origin.import", "verify", "verify.bulk", "facts.confirm", "verify.stop", "verify.seen", "ged.stale", "facts.confirm.value", "ged.etag", "ged.imagesByHash", "hypothesis.decide.link", "hypotheses.accept.link", "sources.fields", "sources.split", "queue.search", "queue.next", "work.link", "run.tasks", "queue.kind", "work.tasks", "verify.tryFirst", "event.share", "citations.order", "sync.notWritten.codes", "citations.main", "citations.remove", "books", "media.app", "material.links", "material.edit", "material.uses", "material.sort", "tasks.audit", "handoffs", "material.sourceOf", "material.left", "material.sameAs", "material.accepted", "material.decided", "material.sortRun", "material.delete", "inbox.aside", "source.retract", "material.trees", "census", "house", "house.material", "house.confirm", "house.import", "house.auto", "house.request", "house.chat", "house.look", "house.story", "house.located", "house.lookKnown", "house.storyState", "house.lookImage", "agent.login", "name-status", "task.holds", "archive.holds", "media.queued", "media.known", "intake.auto", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sync.mediaRef", "person.contact", "person.marriageOrder", "media.list", "media.list.source", "waiting.gain", "sort.confirm", "working.saving", "waiting.retry", "sort.confirm.app", "run.confirm", "finds", "finds.person", "glance", "people.search", "waiting.import", "waiting.sentDay", "waiting.persons", "material.houses", "health", "health.ai", "audit.decide", "diary", "diary.range", "diary.search", "log.since", "diary.houses", "working.sessionSince", "queue.state", "queue.kinds", "queue.ownNext", "queue.bulk", "queue.searchPos", "task.takeBack", "run.choose", "settings.agent", "run.finish", "browser.fix", "books.whole", "books.fix", "inbox.zip", "ask", "find", "history.tasks", "history.plan", "history.drop.keep", "history.delete.bulk", "history.hide.bulk", "experiments.historyMode", "experiments.historyPlaces.on", "history.place.direct", "task.instruction", "task.undo", "app.records", "quality.house", "decide.here", "decide.parents", "decide.person", "decide.note", "decide.bulk", "decide.by", "decide.claims", "hypothesis.stays", "hypothesis.wrote", "waiting.check", "here.state", "ged.building", "house.picture", "house.takePicture", "directions.suggest", "health.now"] as const;
+export const BRIDGE_FEATURES = ["sync.again", "sync.undoneSince", "sync.takenBack", "sync.conflictEdit", "sync.since", "sync.ids", "family.noCouple", "family.alone", "adopt.transfer", "adopt.empty", "material.list", "person.titles", "media.codes", "hypothesis.links", "status.recent", "spend.readers", "hypothesis.intree", "archive.permission", "task.check", "waiting.groups", "waiting.sent", "waiting.note", "batch.kept", "live.end", "whats.new", "terminal.choice", "person.marriedSurname", "phone", "read.now", "read.sync", "excerpt.get", "log.sources", "material.assign", "material.thumb", "seal.foreign", "tree.state", "disk.full", "tree.notDownloaded", "sync.removed", "tree.kind", "experiments", "experiments.off", "experiments.link", "experiments.split", "history.events", "history.hide", "experiments.pace", "history.first", "history.regions", "history.hide.all", "history.skip", "history.map", "history.delete", "history.delete.restore", "stories.history", "history.place", "surnames.suggest", "surnames.read", "lineage.read", "duplicates.judge", "quality.dismiss", "quality.read", "person.primary", "fixes.list", "fixes.towns", "history.back", "places.identify", "places.answer", "places.undo", "tasks.offLine", "status.busy", "history.kinds", "history.align", "places.nameKinds", "directions.edit", "directions.order", "directions.found", "directions.people", "directions.places", "offLine.branches", "queue.own", "story.sources", "queue.page", "status.parts", "waiting.answer", "waiting.answer.edit", "browser.state", "working.place", "working.family", "working.helps", "hypotheses.decide", "sources.confirm", "read.sourceTask", "read.sourceTask.unsure", "read.choose", "read.choices.now", "read.source", "read.sourceEntry", "read.blindText", "read.kinds", "read.variantKind", "read.readerState", "live.idle", "live.stop", "live.start", "sources.proposal", "sources.proposal.undo", "origin", "origin.ids", "origin.import", "verify", "verify.bulk", "facts.confirm", "verify.stop", "verify.seen", "ged.stale", "facts.confirm.value", "ged.etag", "ged.imagesByHash", "hypothesis.decide.link", "hypotheses.accept.link", "sources.fields", "sources.split", "queue.search", "queue.next", "work.link", "run.tasks", "queue.kind", "work.tasks", "verify.tryFirst", "event.share", "citations.order", "sync.notWritten.codes", "citations.main", "citations.remove", "books", "media.app", "material.links", "material.edit", "material.uses", "material.sort", "tasks.audit", "handoffs", "material.sourceOf", "material.left", "material.sameAs", "material.accepted", "material.decided", "material.sortRun", "material.delete", "inbox.aside", "source.retract", "material.trees", "census", "house", "house.material", "house.confirm", "house.import", "house.auto", "house.request", "house.chat", "house.look", "house.story", "house.located", "house.lookKnown", "house.storyState", "house.lookImage", "agent.login", "name-status", "task.holds", "archive.holds", "media.queued", "media.known", "intake.auto", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sync.mediaRef", "person.contact", "person.marriageOrder", "media.list", "media.list.source", "waiting.gain", "sort.confirm", "working.saving", "waiting.retry", "sort.confirm.app", "run.confirm", "finds", "finds.person", "glance", "people.search", "waiting.import", "waiting.sentDay", "waiting.persons", "material.houses", "health", "health.ai", "audit.decide", "diary", "diary.range", "diary.search", "log.since", "diary.houses", "working.sessionSince", "queue.state", "queue.kinds", "queue.ownNext", "queue.bulk", "queue.searchPos", "task.takeBack", "run.choose", "settings.agent", "run.finish", "browser.fix", "books.whole", "books.fix", "inbox.zip", "ask", "find", "history.tasks", "history.plan", "history.drop.keep", "history.delete.bulk", "history.hide.bulk", "experiments.historyMode", "experiments.historyPlaces.on", "history.place.direct", "task.instruction", "task.undo", "app.records", "quality.house", "decide.here", "decide.parents", "decide.person", "decide.note", "decide.bulk", "decide.by", "decide.claims", "hypothesis.stays", "hypothesis.wrote", "waiting.check", "here.state", "ged.building", "house.picture", "house.takePicture", "directions.suggest", "health.now", "house.findPicture", "house.pictureKind", "settings.privatePictures", "house.manualTask"] as const;
 
 /**
  * What only a research with its agent here does (accepts.read: none in an archive, nor where it waits for its agent);
  * finds: what an agent found, which an archive never says (GET finds answers none there).
  */
-const AGENT_FEATURES: ReadonlySet<string> = new Set(["agent.login", "material.sort", "material.decided", "run.lines", "run.agents", "run.stop", "run.limit", "run.choose", "settings.agent", "directions.move", "sort.confirm", "sort.confirm.app", "run.confirm", "finds", "finds.person", "house.import", "house.request", "house.chat", "house.story", "house.takePicture", "health.ai", "health.now", "audit.decide", "diary", "diary.range", "diary.search", "diary.houses", "ask", "history.plan", "history.place.direct", "experiments.historyMode", "experiments.historyPlaces.on"]);
+const AGENT_FEATURES: ReadonlySet<string> = new Set(["agent.login", "material.sort", "material.decided", "run.lines", "run.agents", "run.stop", "run.limit", "run.choose", "settings.agent", "directions.move", "sort.confirm", "sort.confirm.app", "run.confirm", "finds", "finds.person", "house.import", "house.request", "house.chat", "house.story", "house.takePicture", "house.findPicture", "health.ai", "health.now", "audit.decide", "diary", "diary.range", "diary.search", "diary.houses", "ask", "history.plan", "history.place.direct", "experiments.historyMode", "experiments.historyPlaces.on"]);
 const withoutAgent = (features: readonly string[]): readonly string[] => features.filter((f) => !AGENT_FEATURES.has(f));
 /**
  * The sample research (strom demo, spec 143 K2.2): looked through as a research, but nothing that starts or offers an
@@ -5461,9 +5492,14 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       writeFor(req, res, origin, agentSettingsWrite(req));
       return;
     }
+    // pictures of a house for private use (spec 145 T15 V7): the tree's setting, the person's in the app
+    if (req.method === "POST" && t === token && what === "settings" && sub === "pictures" && !act) {
+      writeFor(req, res, origin, picturesSettingWrite());
+      return;
+    }
     // census records as a source (spec 106)
-    if (req.method === "POST" && t === token && what === "houses" && (sub === "confirm" || sub === "material" || sub === "request" || sub === "story" || sub === "picture") && !act) {
-      writeFor(req, res, origin, sub === "confirm" ? houseConfirmWrite() : sub === "material" ? houseMaterialWrite() : sub === "story" ? houseStoryWrite() : sub === "picture" ? housePictureWrite() : houseRequestWrite());
+    if (req.method === "POST" && t === token && what === "houses" && (sub === "confirm" || sub === "material" || sub === "request" || sub === "story" || sub === "picture" || sub === "manual") && !act) {
+      writeFor(req, res, origin, sub === "confirm" ? houseConfirmWrite() : sub === "material" ? houseMaterialWrite() : sub === "story" ? houseStoryWrite() : sub === "picture" ? housePictureWrite() : sub === "manual" ? houseManualWrite() : houseRequestWrite());
       return;
     }
     // the history of the houses by itself (spec 030 part 2, feature house.auto)
@@ -5957,7 +5993,9 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
           const rev = housesRev(tree, all);
           // an archive: its houses, never a state of a research or a task (nobody researches there)
           const rows = actsAsArchive(tree) ? all.map(archiveRow) : all;
-          if (!sub) json(200, { rev, houses: researchHouses(rows).map(listRow) });
+          // the kinds of its pictures (map, private: spec 145 T15) only to an app that reads them
+          const kinds = { pictureKinds: appShowsPictureKind(new Settings(env, {}), appVersionOf(req, new Settings(env, {}))) };
+          if (!sub) json(200, { rev, houses: researchHouses(rows).map((r) => listRow(r, kinds)) });
           else {
             const ref = decoded(sub);
             let row;
@@ -5967,7 +6005,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
               row = undefined;
             }
             if (!row) json(404, refusal(`no house "${ref.slice(0, 80)}" in this research`, "house.unknown"));
-            else json(200, { ...houseView(tree, row), rev });
+            else json(200, { ...houseView(tree, row, kinds), rev });
           }
         }
       } else if (what === "fixes" && !sub) {
@@ -6919,7 +6957,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
      * The answer once written (the command's --json data, the research's head after it). With a second command
      * (then): its data, the first command's in `first`.
      */
-    done(tree: Tree, data: Record<string, unknown>, head: string): Record<string, unknown>;
+    done(tree: Tree, data: Record<string, unknown>, head: string, req: http.IncomingMessage): Record<string, unknown>;
     /** The command's refusal (its --json code, and all it said) as the app is told it; none: 500 `waiting.failed`. */
     refused(tree: Tree, code: string, why: string, data: Record<string, unknown>): { code: number; body: Record<string, unknown> } | undefined;
     /** What goes to the command's stdin (a long list of IDs: never a command line too long for Windows). */
@@ -7024,7 +7062,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
             const c = committed(data, () => headHere());
             // two commands: the head before the first one is what the app goes back to
             const parent = first ? first.parent : c.parent;
-            return reply(200, { ...how.done(now, first ? { ...c.data, first: first.data } : c.data, c.head), ...(parent !== undefined ? { parent } : {}) });
+            return reply(200, { ...how.done(now, first ? { ...c.data, first: first.data } : c.data, c.head, req), ...(parent !== undefined ? { parent } : {}) });
           }
           const why = String(data.message ?? err.trim().split("\n").find((l) => l.startsWith("error:"))?.slice(6).trim() ?? `exit ${code}`);
           noteLive(root, `${how.what} was not written (exit ${code}): ${why}`);
@@ -8936,9 +8974,11 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     }
   };
   /** A house whole as GET /houses/<key> gives it (its rev with it), after a write. */
-  const houseAnswer = (tree: Tree, ref: string): Record<string, unknown> => {
+  const houseAnswer = (tree: Tree, ref: string, req?: http.IncomingMessage): Record<string, unknown> => {
     const rows = houseRows(tree);
-    return { ...houseView(tree, houseByRef(tree, ref, rows)), rev: housesRev(tree, rows) };
+    // the kinds of its pictures (spec 145 T15) only to an app that reads them
+    const pictureKinds = !!req && appShowsPictureKind(new Settings(env, {}), appVersionOf(req, new Settings(env, {})));
+    return { ...houseView(tree, houseByRef(tree, ref, rows), { pictureKinds }), rev: housesRev(tree, rows) };
   };
   /** A house's write refused by its command: as GET /houses says a house, the body's codes 400, an archive 409. */
   const houseRefused = (tree: Tree, code: string, why: string): { code: number; body: Record<string, unknown> } | undefined => {
@@ -9061,9 +9101,9 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         before = headHere();
         return { args: ["house", "story", "--yes", "--", row.id] };
       },
-      done(tree, data, h) {
+      done(tree, data, h, req) {
         const now = Tree.open(tree.root, env);
-        return { house: houseAnswer(now, String(data.house)), task: data.task, made: data.made === true, head: h, parent: before };
+        return { house: houseAnswer(now, String(data.house), req), task: data.task, made: data.made === true, head: h, parent: before };
       },
       refused: houseRefused,
     };
@@ -9078,11 +9118,18 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
    */
   const housePictureWrite = (): AppWrite => {
     let before = "";
+    let find = false;
     return {
       what: "the pictures of a house asked to be taken in",
       codes: HOUSE_WRITE_CODES,
       busyStatus: 503,
+      // up to HOUSE_FIND_MAX houses with their points
+      max: 32768,
       ask(tree, body) {
+        if (body.find !== undefined) {
+          find = true;
+          return pictureFindAsk(tree, body, (b) => (before = b));
+        }
         if (Object.keys(body).some((k) => k !== "house")) return { code: 400, body: refusal(`the body: {"house": "<its key or A…>"}`, "house.body") };
         const row = houseOfBody(tree, body);
         if ("code" in row) return row;
@@ -9093,11 +9140,118 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         before = headHere();
         return { args: ["house", "picture", "--yes", "--", h.id] };
       },
-      done(tree, data, h) {
+      done(tree, data, h, req) {
+        if (find) return { tasks: data.tasks ?? [], skipped: data.skipped ?? [], head: h, parent: before };
         const now = Tree.open(tree.root, env);
-        return { house: houseAnswer(now, String(data.house)), task: data.task, made: data.made === true, head: h, parent: before };
+        return { house: houseAnswer(now, String(data.house), req), task: data.task, made: data.made === true, head: h, parent: before };
       },
       refused: houseRefused,
+    };
+  };
+
+  /** The houses of a body (house: one, houses: several, as A… or keys) and the person's points of them, checked. */
+  const housesOfBody = (body: Record<string, unknown>): { houses: string[]; points: Record<string, { lat: number; lon: number }> } | { code: number; body: Record<string, unknown> } => {
+    const bad = (why: string, reasonCode?: string) => ({ code: 400, body: { ...refusal(why, "house.body"), ...(reasonCode ? { reasonCode } : {}) } });
+    if ((body.house === undefined) === (body.houses === undefined)) return bad(`one of "house": "<its key or A…>" or "houses": ["A…", …]`);
+    const list = body.houses !== undefined ? body.houses : [body.house];
+    if (!Array.isArray(list) || !list.length || list.some((x) => typeof x !== "string" || !x.trim() || x.length > 300 || /[\u0000-\u001f\u007f]/u.test(x))) return bad(`houses: their keys or A… (text)`);
+    if (list.length > HOUSE_FIND_MAX) return bad(`at most ${HOUSE_FIND_MAX} houses at once (${list.length})`, "house.picture.many");
+    const points: Record<string, { lat: number; lon: number }> = {};
+    if (body.points !== undefined) {
+      if (!body.points || typeof body.points !== "object" || Array.isArray(body.points)) return bad(`points: {"A…": {"lat": …, "lon": …}}`);
+      for (const [k, p] of Object.entries(body.points as Record<string, unknown>)) {
+        const q = p as { lat?: unknown; lon?: unknown } | null;
+        if (!q || typeof q.lat !== "number" || typeof q.lon !== "number" || !Number.isFinite(q.lat) || !Number.isFinite(q.lon) || Math.abs(q.lat) > 90 || Math.abs(q.lon) > 180)
+          return bad(`points.${k.slice(0, 40)}: {"lat": a number, "lon": a number} on the Earth`);
+        points[k.normalize("NFC")] = { lat: q.lat, lon: q.lon };
+      }
+    }
+    return { houses: (list as string[]).map((x) => x.normalize("NFC").trim()), points };
+  };
+
+  /**
+   * A picture of houses asked to be looked for, in the app (POST /houses/picture {house | houses, find: true, points?};
+   * spec 145 T15 V1–V3, feature house.findPicture): strom house picture --find --yes — a task of each house's look that
+   * only looks for its picture, all of them on top of the queue in their order, no agent started: {tasks: [{house, task,
+   * made}], skipped: [{house, reasonCode}], head, parent}. One house (house) with a photo of it taken in already: 400
+   * house.body reasonCode house.picture.has (several: skipped); more than HOUSE_FIND_MAX: 400 reasonCode house.picture.many.
+   */
+  const pictureFindAsk = (tree: Tree, body: Record<string, unknown>, setBefore: (b: string) => void): { args: string[] } | { code: number; body: Record<string, unknown> } => {
+    if (body.find !== true) return { code: 400, body: refusal(`find: true`, "house.body") };
+    if (Object.keys(body).some((k) => k !== "house" && k !== "houses" && k !== "find" && k !== "points")) return { code: 400, body: refusal(`the body: {"house" | "houses", "find": true, "points"?}`, "house.body") };
+    const asked = housesOfBody(body);
+    if ("code" in asked) return asked;
+    if (actsAsArchive(tree)) return houseArchive(tree);
+    if (body.house !== undefined) {
+      const row = houseOfBody(tree, body);
+      if ("code" in row) return row;
+      const h = row.id ? tree.get<House>(row.id) : undefined;
+      if (housePhotoTaken(h)) return { code: 400, body: { ...refusal(`the picture of the house ${h!.id} is taken in already`, "house.body"), reasonCode: "house.picture.has" } };
+    }
+    setBefore(headHere());
+    return { args: ["house", "picture", "--find", "--yes", ...(Object.keys(asked.points).length ? ["--points", JSON.stringify(asked.points)] : []), "--", ...asked.houses] };
+  };
+
+  /**
+   * A snapshot of the street panorama at houses asked for by hand, in the app (POST /houses/manual {house | houses, what:
+   * "panorama", done?, points?}; spec 145 T15 V9–V10, feature house.manualTask): strom house manual --panorama --yes —
+   * one waiting task a house for the person alone (wait.kind web, its url the panorama's, wait.human true), never an
+   * agent's: {tasks: [{house, task, made}], skipped: [{house, reasonCode}], closed: [], head, parent}. done true: the
+   * snapshot inserted — the houses' such tasks closed, {tasks: [], skipped, closed: [T…], head, parent}; none alive: 200,
+   * closed [] (never an error).
+   */
+  const houseManualWrite = (): AppWrite => {
+    let before = "";
+    return {
+      what: "a snapshot of the street panorama by hand",
+      codes: HOUSE_WRITE_CODES,
+      busyStatus: 503,
+      max: 32768,
+      ask(tree, body) {
+        if (Object.keys(body).some((k) => k !== "house" && k !== "houses" && k !== "what" && k !== "done" && k !== "points") || body.what !== "panorama")
+          return { code: 400, body: refusal(`the body: {"house" | "houses", "what": "panorama", "done"?: true, "points"?}`, "house.body") };
+        if (body.done !== undefined && typeof body.done !== "boolean") return { code: 400, body: refusal(`done: true or false`, "house.body") };
+        const asked = housesOfBody(body);
+        if ("code" in asked) return asked;
+        if (actsAsArchive(tree)) return houseArchive(tree);
+        before = headHere();
+        return { args: ["house", "manual", "--panorama", "--yes", ...(body.done === true ? ["--done"] : []), ...(Object.keys(asked.points).length ? ["--points", JSON.stringify(asked.points)] : []), "--", ...asked.houses] };
+      },
+      done(_tree, data, h) {
+        return { tasks: data.tasks ?? [], skipped: data.skipped ?? [], closed: data.closed ?? [], head: h, parent: before };
+      },
+      refused: houseRefused,
+    };
+  };
+
+  /**
+   * Pictures of a house for private use (POST /settings/pictures {"private": true|false}, exactly; spec 145 T15 V7,
+   * feature settings.privatePictures): strom config set houses.privatePictures on|off --for-tree, in the app's
+   * environment — the person's decision there (the app asks them first). As it is already: 200, nothing written, head =
+   * parent. {private, head, parent}. 400 settings.body; not in an archive (409 settings.archive, reasonCode: its state).
+   */
+  const picturesSettingWrite = (): AppWrite => {
+    let before = "";
+    return {
+      what: "pictures of a house for private use",
+      codes: { badBody: "settings.body", busy: "research.busy", failed: "settings.failed" },
+      busyStatus: 503,
+      ask(tree, body) {
+        const keys = Object.keys(body);
+        if (keys.length !== 1 || keys[0] !== "private" || typeof body.private !== "boolean") return { code: 400, body: refusal(`the body: {"private": true} or {"private": false}`, "settings.body") };
+        if (actsAsArchive(tree)) return { code: 409, body: { ...refusal("nobody researches here: no picture is looked for", "settings.archive"), reasonCode: stateOf(tree) } };
+        before = headHere();
+        if (new Settings(env, {}).privatePictures(tree.config) === body.private) return { code: 200, body: { private: body.private, head: before, parent: before } };
+        return { args: ["config", "set", "houses.privatePictures", body.private ? "on" : "off", "--for-tree"] };
+      },
+      done(tree, _data, h) {
+        const now = Tree.open(tree.root, env);
+        return { private: new Settings(env, {}).privatePictures(now.config), head: h, parent: before };
+      },
+      refused(tree, code, why) {
+        if (code === "archive" || code === "agent.missing") return { code: 409, body: { ...refusal(why, "settings.archive"), reasonCode: stateOf(tree) } };
+        return undefined;
+      },
     };
   };
 
@@ -9134,8 +9288,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
           ],
         };
       },
-      done(tree, _data, h) {
-        return { house: houseAnswer(Tree.open(tree.root, env), id), head: h };
+      done(tree, _data, h, req) {
+        return { house: houseAnswer(Tree.open(tree.root, env), id, req), head: h };
       },
       refused: houseRefused,
     };
@@ -9188,9 +9342,9 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         if (typeof name === "string") return { args: named(ref) };
         return { args: material! };
       },
-      done(tree, data, h) {
+      done(tree, data, h, req) {
         const id = typeof data.house === "string" ? data.house : ref;
-        return { house: houseAnswer(Tree.open(tree.root, env), id), head: h };
+        return { house: houseAnswer(Tree.open(tree.root, env), id, req), head: h };
       },
       refused: houseRefused,
     };

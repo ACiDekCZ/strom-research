@@ -1292,6 +1292,7 @@ const FALLBACKS: Record<string, (s: Context["settings"], tree: TreeConfig | unde
   "stories.sources": () => "yes",
   "stories.history": () => "yes",
   "houses.look": () => "on",
+  "houses.privatePictures": () => "off",
   "sync.edits": () => "conflict",
   "sync.review": () => "off",
   "read.sourceTask": () => "ask",
@@ -1796,6 +1797,26 @@ function intakeDecision(ctx: Context, key: string, value: string | number | unde
 }
 
 /**
+ * Pictures of a house for private use (spec 145 T15, houses.privatePictures on): turned on by the person alone — their
+ * terminal, the menu, a window of the system the agent can neither see nor click, or the Strom app (the bridge writes in
+ * the app's environment: the person's decision there, no window); an agent never turns it on (what it takes in would go
+ * beyond a free licence). Off is anyone's.
+ */
+function privatePicturesDecision(ctx: Context, key: string, value: string | number | undefined, scope: "tree" | "user"): void {
+  if (key !== "houses.privatePictures") return;
+  const { now, next } = layerChange(ctx, key, value, scope);
+  if (next !== "on" || now === "on") return;
+  if (ctx.env.STROM_FOR_APP === "1" && !isAgent(ctx.env)) return;
+  const forTree = scope === "tree" ? " --for-tree" : "";
+  ctx.requireHuman(
+    scope === "tree" ? "Take in pictures of a house without a free licence too in this research, for private use?" : "Take in pictures of a house without a free licence too, for private use, in every research on this computer?",
+    `strom config set houses.privatePictures on${forTree}`,
+    "houses.privatePictures",
+    ui(ctx.uiLang(), scope === "tree" ? "ui.consent.pictures.tree" : "ui.consent.pictures"),
+  );
+}
+
+/**
  * A sort of the material without the question about its paid readings (sort.confirm no, spec 102 U8): a standing yes
  * to what the readers spend — turned on by the person alone, their yes in a terminal too (a window where an agent asks),
  * or their switch in the Strom app on this computer (the bridge; never a device of the home network nor an agent: 403
@@ -1841,6 +1862,7 @@ export function setTreeSetting(ctx: Context, key: string, value: string | number
   censusDecision(ctx, key, value, "tree");
   housesDecision(ctx, key, value, "tree");
   intakeDecision(ctx, key, value, "tree");
+  privatePicturesDecision(ctx, key, value, "tree");
   addonsDecision(ctx, key, value, "tree");
   experimentsDecision(ctx, key, value, "tree");
   browserDecision(ctx, key, value, "tree");
@@ -1985,6 +2007,7 @@ async function setUserSetting(ctx: Context, key: string, value: string | number 
   censusDecision(ctx, key, value, "user");
   housesDecision(ctx, key, value, "user");
   intakeDecision(ctx, key, value, "user");
+  privatePicturesDecision(ctx, key, value, "user");
   if (!(await sortDecision(ctx, key, value, "user"))) return false;
   const pace = await askPace(ctx, key, value);
   browserDecision(ctx, key, value, "user");

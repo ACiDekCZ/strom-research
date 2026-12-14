@@ -289,7 +289,10 @@ test("every example in the help runs", opts, async () => {
       // a suggested line closed or reopened (research suggest S-… --close|--reopen): this world's tree suggests none — its
       // answer says so (run whole in test/cli/directions-suggest.test.ts)
       const noSuggestion = def.path.join(" ") === "research suggest" && /is not suggested now|is not closed/.test(r.err + r.out);
-      if (r.code !== 0 && !notReturned && !notInstruction && !noAnswer && !noSuggestion && !(def.path.at(-1) === "revert" && /nothing to put back/.test(r.err + r.out))) failures.push(`${example}\n    → ${(r.err || r.out).trim().split("\n").slice(0, 2).join(" | ")}`);
+      // a view from the map (house add look-map): this world's houses have no point of their own — its answer says so (run
+      // whole in test/cli/house-find.test.ts)
+      const noPoint = def.path.join(" ") === "house add look-map" && /has no point of its own/.test(r.err + r.out);
+      if (r.code !== 0 && !notReturned && !notInstruction && !noAnswer && !noSuggestion && !noPoint && !(def.path.at(-1) === "revert" && /nothing to put back/.test(r.err + r.out))) failures.push(`${example}\n    → ${(r.err || r.out).trim().split("\n").slice(0, 2).join(" | ")}`);
     }
   }
   assert.deepEqual(failures, []);

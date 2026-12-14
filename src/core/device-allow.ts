@@ -221,9 +221,9 @@ function writeAllowed(what: string, sub: string | undefined, act: string | undef
       return only(n === 1 || n === 2, "queue");
     case "houses":
       // the history of a house asked for, the person's word on it, a memory or files given it, its story asked for (spec
-      // 157 K1.2, K1.3), its pictures asked to be taken in (spec 145 T14, as its story); the history of the houses by
-      // itself on or off (POST houses) is a setting: the computer's
-      if (n === 2 && (sub === "request" || sub === "confirm" || sub === "material" || sub === "story" || sub === "picture")) return undefined;
+      // 157 K1.2, K1.3), its pictures asked to be taken in or looked for (spec 145 T14, T15 V4, as its story), a snapshot of
+      // its street panorama by hand (T15); the history of the houses by itself on or off (POST houses) is a setting: the computer's
+      if (n === 2 && (sub === "request" || sub === "confirm" || sub === "material" || sub === "story" || sub === "picture" || sub === "manual")) return undefined;
       return deny(n === 1 ? "houses.auto" : "houses");
     case "runs":
       // a run asked to stop, or to finish now (spec 157 K3.3: {finish: true})
@@ -237,7 +237,8 @@ function writeAllowed(what: string, sub: string | undefined, act: string | undef
       // a question asked again (sort.confirm, run.confirm: ask) is anyone's; taken away only on the computer (spec 123 P2)
       if (n === 2 && (sub === "sort" || sub === "run")) return only(body?.confirm === "ask" && Object.keys(body).length === 1, `settings.${sub}`);
       // the default agent, model and effort (spec 181): the person's on the computer, as every setting
-      return deny(sub === "sort" ? "settings.sort" : sub === "agent" ? "settings.agent" : "settings");
+      // pictures for private use (spec 145 T15 V4, V7): the person's on the computer, as every setting
+      return deny(sub === "sort" ? "settings.sort" : sub === "agent" ? "settings.agent" : sub === "pictures" ? "settings.pictures" : "settings");
     case "tasks":
       // the person's answer to a task set right or taken back while no session took it: as answering, anyone's (spec 185)
       if (n === 3 && act === "answer") return undefined;

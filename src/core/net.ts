@@ -149,7 +149,8 @@ const TIMEOUT_MS = 60_000;
 /** Attempts per request: a busy server (5xx) a few, "slow down" (429) and silence only one more. */
 const ATTEMPTS = { busy: 3, slowDown: 2, silent: 2 };
 
-export const USER_AGENT = `strom-research/${VERSION} (genealogy research; one request at a time, paced)`;
+/** Who asks: strom with its version and its project's address (a site's operators reach its author there, Wikimedia's User-Agent policy). */
+export const USER_AGENT = `strom-research/${VERSION} (+https://github.com/ACiDekCZ/strom-research; genealogy research; one request at a time, paced)`;
 
 export type NetFailure = "host" | "refused" | "blocked" | "cap" | "http" | "silent" | "robots";
 

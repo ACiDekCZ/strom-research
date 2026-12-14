@@ -116,7 +116,7 @@ export async function fetchHousePicture(url: string, shared: string, env: NodeJS
  * new one — inputs/I…-<name> (larger than MAX_IN_TREE: the shared store, media:…), kind photo, titled in the research
  * language with its host, processed.
  */
-export function pictureInput(tree: Tree, h: House, p: FetchedPicture, shared: string): Input {
+export function pictureInput(tree: Tree, h: House, p: FetchedPicture, shared: string, title?: string): Input {
   const had = tree.list<Input>("input").find((i) => i.sha === p.sha && i.retracted?.reason !== "deleted");
   if (had)
     return (had.houses ?? []).includes(h.id)
@@ -153,7 +153,7 @@ export function pictureInput(tree: Tree, h: House, p: FetchedPicture, shared: st
       kind: "photo",
       state: "processed",
       houses: [h.id],
-      title: phrase(tree.lang, "house.picture.title", { host: p.host }).slice(0, 300),
+      title: (title ?? phrase(tree.lang, "house.picture.title", { host: p.host })).slice(0, 300),
     },
     (iid) => `+${iid} input photo "${p.name.slice(0, 50)}" of ${h.id}`,
   );
