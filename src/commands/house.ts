@@ -23,6 +23,7 @@ import {
   type House,
   type HouseCertainty,
   type HouseOrigin,
+  type HouseStreet,
   type Input,
   type Place,
   type Task,
@@ -38,18 +39,21 @@ import {
   findTown,
   freeLicence,
   houseRows,
+  housesOfTask,
   houseSources,
   houseView,
   houseWork,
   listRow,
   recordOf,
   setHouse,
+  streetText,
   townRecordOf,
   townView,
   type HouseConfirm,
   type HouseRow,
 } from "../core/houses.ts";
 import { ImportQuestions, planImport, writeImport, type ImportQuestion } from "../core/houseimport.ts";
+import { locateBasis, locateNothingNew } from "../core/housestreet.ts";
 import { create, listOpt, normId, update } from "../core/records.ts";
 import { isAgent } from "../core/which.ts";
 import { askHouse, askHousePicture, askHousePictureFind, HOUSE_FIND_MAX, HOUSE_GROUP_MAX, houseAskEstimate, houseManualPanorama, houseTaskForMaterial } from "../core/houseauto.ts";
@@ -107,6 +111,7 @@ function townText(tree: Tree, v: Record<string, unknown>): string {
     part("ui.house.passed", list<{ id: string; what: string; url?: string }>("passed").map((x) => `${x.id} ${x.what}${x.url ? ` ${x.url}` : ""}`)),
     part("ui.house.manual", list<{ id: string; what: string; url?: string }>("manual").map((x) => `${x.id} ${x.what}${x.url ? ` ${x.url}` : ""}`)),
     part("ui.house.fieldNames", list<{ id: string; name: string; kind?: string; house?: string; lat?: number; lon?: number }>("fieldNames").map((x) => `${x.id} ${x.name}${x.kind ? ` (${x.kind})` : ""}${x.house ? ` · ${x.house}` : ""}${x.lat !== undefined ? ` · ${x.lat}, ${x.lon}` : ""}`)),
+    part("ui.house.streets", list<HouseStreet>("streets").map((x) => `${x.id} ${streetText(x)}${x.url ? ` ${x.url}` : ""}`)),
     part("ui.house.pictures", list<{ id: string; url: string; license: string; shows: string }>("pictures").map((x) => `${x.id} ${x.shows} · ${x.license} ${x.url}`)),
     part("ui.house.unknown", list<{ id: string; text: string }>("unknown").map((x) => `${x.id} ${x.text}`)),
     part("ui.house.archiveOnly", list<{ id: string; archive: string; fond?: string; signature?: string }>("archiveOnly").map((a) => `${a.id} ${[a.archive, a.fond, a.signature].filter(Boolean).join(", ")}`)),
@@ -592,11 +597,21 @@ async function findPictures(ctx: Context, args: string[], opts: Record<string, u
   }
   if (tree.dryRun) return { text: `would ask for a picture of ${refs.length} house(s) to be looked for`, data: { tasks: [], skipped: [], asked: false } };
   const out = askHousePictureFind(tree, refs, points);
+  // not found before, nothing new since (spec 145 T17, 14 Dec): not looked for again — no task, no session
+  const stale = out.tasks.flatMap((t) => {
+    const h = tree.get<House>(t.house);
+    // the person's point given with it (the Strom app's pin): its picture looked for there
+    const day = h && !tree.get<Task>(t.task)?.lookPoint && !out.locate.some((l) => l.houses.includes(h.id)) ? locateNothingNew(tree, h) : undefined;
+    return day ? [`${t.house}: where it stands not found ${day}, nothing new since — not looked for again (its picture by its street and number only, no session)`] : [];
+  });
   return {
     text: lines(
       ...tree.written.map((o) => o.summary),
       ...out.tasks.map((t) => `${t.house}: ${t.task}${t.made ? "" : " (alive already)"} — strom run takes it`),
       ...out.skipped.map((s) => `${s.house}: skipped (${s.reasonCode})`),
+      // where they stand first (spec 145 T17): the searches of their pictures wait for it
+      ...out.locate.map((l) => `${l.houses.join(", ")}: where ${l.houses.length === 1 ? "it stands" : "they stand"} first — ${l.task}${l.made ? "" : " (alive already)"}; the search for the picture waits for it`),
+      ...stale,
       out.tasks.length ? ui(lang, "ui.house.find.asked", { count: String(out.tasks.length) }) : "",
     ),
     data: { ...out, asked: true },
@@ -623,9 +638,9 @@ type ItemRun = (ctx: Context, tree: Tree, h: House, opts: Record<string, unknown
  * What a municipality's skeleton holds (spec 030 part 2: its record of the houses' research, no number): what was gone
  * through, what is only by hand, what is not known, what is only in a reading room, its maps, its summary.
  */
-const TOWN_KINDS = new Set(["passed", "manual", "unknown", "archive-only", "map", "summary", "picture", "field-name"]);
-/** What only a municipality's skeleton holds (--town, no house): its summary, its pictures, its field names (spec 145). */
-const TOWN_ONLY = new Set(["summary", "picture", "field-name"]);
+const TOWN_KINDS = new Set(["passed", "manual", "unknown", "archive-only", "map", "summary", "picture", "field-name", "street"]);
+/** What only a municipality's skeleton holds (--town, no house): its summary, its pictures, its field names, its streets (spec 145). */
+const TOWN_ONLY = new Set(["summary", "picture", "field-name", "street"]);
 const TOWN_OPTION: OptionDef = { name: "town", type: "string", value: "<L…|name>", description: "the municipality's skeleton instead of a house (what its houses' research stands on: no house argument)" };
 
 function itemCommand(kind: string, summary: string, options: OptionDef[], examples: string[], run: ItemRun, description?: string): CommandDef {
@@ -966,16 +981,38 @@ register(
       { name: "how", type: "string", value: "<how>", description: HOUSE_LOCATION_HOWS.join(", ") },
       CERTAINTY,
       ...SOURCE_OPTIONS,
+      { name: "none", type: "boolean", description: "where it stands was looked for and not found: why (--text) — written as not known of it; a search for its picture asks no more" },
+      { name: "text", type: "string", value: "<text>", description: "with --none: why not found, what was looked through (in the research language)", max: 1000 },
     ],
-    ["strom house add location A0001 --lat 49.61 --lon 15.12 --how today-number --certainty high --url https://example.org/map"],
+    [
+      "strom house add location A0001 --lat 49.61 --lon 15.12 --how today-number --certainty high --url https://example.org/map",
+      'strom house add location A0001 --none --text "<address books and the cadastre looked through: the number not found>"',
+    ],
     (ctx, tree, h, opts) => {
+      if (h.location?.confirmed) throw new UsageError(`the person confirmed the point of ${h.id}: it stays`, { code: "house.confirmed", hint: `strom house show ${h.id}` });
+      // the task finding where it stands (spec 145 T17), where one is alive: the search said done in it
+      const task = tree.list<Task>("task").find((t) => !t.retracted && t.lookLocate && housesOfTask(t).includes(h.id) && !["done", "dropped"].includes(t.state))?.id;
+      const at = now();
+      if (opts.none === true) {
+        if (opts.lat !== undefined || opts.lon !== undefined) throw new UsageError("either a point (--lat --lon) or --none", { code: "house.body" });
+        const why = text(opts.text, "text", 1000);
+        const { id } = addHouseItem(tree, h.id, "unknown", { text: phrase(tree.lang, "house.locate.none", { why }).slice(0, 1000), origin: originOf(ctx, tree, opts).origin }, "not known");
+        // what it was looked for from (spec 145 T17, 14 Dec): looked for again only when something new is known since
+        const basis = locateBasis(tree, h);
+        setHouse(tree, h.id, (x) => void (x.locationSearch = { at, found: false, text: why, ...(task ? { task } : {}), basis }), "where it stands not found");
+        return { id, what: "where it stands not found" };
+      }
       const lat = Number(opts.lat);
       const lon = Number(opts.lon);
       if (opts.lat === undefined || opts.lon === undefined || !Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180)
-        throw new UsageError("--lat (±90) and --lon (±180) in degrees", { code: "house.body" });
-      if (h.location?.confirmed) throw new UsageError(`the person confirmed the point of ${h.id}: it stays`, { code: "house.confirmed", hint: `strom house show ${h.id}` });
+        throw new UsageError("--lat (±90) and --lon (±180) in degrees, or --none --text \"<why not found>\"", { code: "house.body" });
       const s = sources(tree, opts);
-      setHouse(tree, h.id, (x) => void (x.location = { lat, lon, how: oneOf(opts.how ?? "other", HOUSE_LOCATION_HOWS, "how"), certainty: certainty(opts), origin: originOf(ctx, tree, opts).origin, ...(s ? { sources: s } : {}) }), `point ${lat} ${lon}`);
+      const origin = originOf(ctx, tree, opts).origin;
+      const sure = certainty(opts);
+      setHouse(tree, h.id, (x) => {
+        x.location = { lat, lon, how: oneOf(opts.how ?? "other", HOUSE_LOCATION_HOWS, "how"), certainty: sure, origin, ...(s ? { sources: s } : {}) };
+        x.locationSearch = { at, found: origin === "user" || sure !== "guess", ...(task ? { task } : {}) };
+      }, `point ${lat} ${lon}`);
       return { what: `point ${lat}, ${lon}` };
     },
   ),
@@ -1185,6 +1222,46 @@ register(
         origin: originOf(ctx, tree, opts).origin,
       }, "field name");
       return { id, what: "field name" };
+    },
+  ),
+  itemCommand(
+    "street",
+    "Write a street's renaming or the renumbering of its houses into the municipality's skeleton: every house of the street is located with it",
+    [
+      { name: "name", type: "string", value: "<name>", description: "the street's name today (or its latest), as written", max: 200 },
+      { name: "was", type: "string", value: "<name>", description: "an earlier name of it (a renaming)", max: 200 },
+      { name: "since", type: "string", value: "<date>", description: "since when the name or the numbering holds", max: 40 },
+      { name: "renumbered", type: "string", value: "<text>", description: "how its houses were renumbered (when, old → new numbers), in the research language", max: 1000 },
+      { name: "text", type: "string", value: "<text>", description: "anything else of it that locates its houses", max: 1000 },
+      { name: "url", type: "string", value: "<address>", description: "where it is written" },
+      { name: "source", type: "string", value: "<S…>", description: "the source that says it" },
+    ],
+    [
+      'strom house add street --town L0001 --name "<the street today>" --was "<its earlier name>" --since 1946 --url https://example.org/streets',
+      'strom house add street --town L0001 --name "<the street>" --renumbered "<1950: the numbers along the street, old 12 → 34>" --source S0001',
+    ],
+    (ctx, tree, h, opts) => {
+      const name = text(opts.name, "name", 200);
+      const was = opt(opts.was);
+      const renumbered = opt(opts.renumbered);
+      const more = opt(opts.text);
+      if (!was && !renumbered && !more)
+        throw new UsageError("what of the street: --was (its earlier name), --renumbered or --text", { code: "house.body", hint: `strom house add street --town ${h.place} --name "${name}" --was "<its earlier name>" --url <where it is written>` });
+      if (opt(opts.url) && !/^https?:\/\//iu.test(opt(opts.url)!)) throw new UsageError(`"${opt(opts.url)}" is no web address`, { code: "house.body" });
+      const src = opt(opts.source) ? normId(opt(opts.source)!, "source") : undefined;
+      if (src && !tree.get(src)) throw new UsageError(`no source ${src}`, { code: "house.body" });
+      if (!src && !opt(opts.url)) throw new UsageError("where it is written: --source S… or --url", { code: "house.body", hint: `strom house add street --town ${h.place} --name "${name}" … --url <where it is written>` });
+      const { id } = addHouseItem(tree, h.id, "streets", {
+        name,
+        ...(was ? { was: was.slice(0, 200) } : {}),
+        ...(opt(opts.since) ? { from: opt(opts.since)!.slice(0, 40) } : {}),
+        ...(renumbered ? { renumbered: renumbered.slice(0, 1000) } : {}),
+        ...(more ? { text: more.slice(0, 1000) } : {}),
+        ...(opt(opts.url) ? { url: opt(opts.url)! } : {}),
+        ...(src ? { source: src } : {}),
+        origin: originOf(ctx, tree, opts).origin,
+      }, "street");
+      return { id, what: "street" };
     },
   ),
   itemCommand(

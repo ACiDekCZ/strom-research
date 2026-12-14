@@ -152,6 +152,24 @@ export function streetOfHouse(house: string): string {
 }
 
 /**
+ * A street's key to tell the same street however it is written (spec 145 T17): its name without its number and
+ * without the words of a street ("ul.", "náměstí", "Gasse"), each word folded and cut to its stem (its endings vary:
+ * "Dlouhá" and "Dlouhé ulice", "nám. Míru" and "náměstí Míru" are one street; "Nová" and "Novákova" two). "" for a
+ * house of numbers alone. The street's words stay where nothing else is left ("Náměstí").
+ */
+export function streetKey(text: string): string {
+  const name = streetOfHouse(text);
+  if (!name) return "";
+  const t = streetTerms();
+  const words = name.split(" ").filter(Boolean);
+  const own = words.filter((w) => !t.words.has(w) && !t.last.has(w) && !t.words.has(`${w}.`) && !t.words.has(w.replace(/\.$/u, "")));
+  return (own.length ? own : words)
+    .map((w) => w.replace(/\.$/u, ""))
+    .map((w) => ([...w].length <= 3 ? w : [...w].slice(0, Math.max(3, [...w].length - 2)).join("")))
+    .join(" ");
+}
+
+/**
  * The house of a fact whose place held `street`: the street (and its number) where the fact has no house, the street
  * before a house of numbers alone ("nám. Míru" and "5" are "nám. Míru 5"), the house as it is where it says the same
  * (or names the street with its number: "Dlouhá 88" beside "Dlouhá"); undefined where it says another thing.

@@ -5,6 +5,7 @@
 // closes what the agent left open, exports the GEDCOM and commits. Between
 // sessions not a single token is spent.
 
+import { houseAddressStep } from "../core/houselocate.ts";
 import { BEAT_MS, beatHolds, readTaken, type Taken } from "../core/holds.ts";
 import { floorLine, floorNotes, floorWhat, treeNames } from "../core/floor.ts";
 import { RUN_TURNS } from "../core/queue.ts";
@@ -1487,6 +1488,14 @@ register(
         raiseHistoryTasks(tree, ctx.settings.shared()?.value, ctx.settings);
         between.step("house tasks");
         raiseHouseTasks(tree, ctx.settings);
+        // a search for a house's picture with no point of the house: strom looks it up by its street and number itself;
+        // nothing found — done with no session (spec 145 T17). The network outside the lock, a few houses a time.
+        between.step("house pictures");
+        if (runShared) {
+          const addr = await houseAddressStep(tree, { shared: runShared, env: runEnv, privatePictures: ctx.settings.privatePictures(tree.config) });
+          if (addr.closed.length) out(ui(lang, "ui.run.house.noplace", { tasks: addr.closed.join(", ") }));
+          if (tree.uncommitted().length) commitNow(tree, "Pictures of houses looked up by their street and number");
+        }
         between.step("places task");
         keepPlacesTask(tree);
         between.step("commit");

@@ -62,6 +62,7 @@ import { siteAskedSince, webDomain } from "../core/metrics.ts";
 import { permissionWait } from "../core/archivewait.ts";
 import type { Repository } from "../core/model.ts";
 import { WAIT_KINDS } from "../core/model.ts";
+import { placedNamed } from "../core/material.ts";
 import { firstUrlIn, givenSentDay, SENDABLE, sentDay, sentOn, waitKindOf, waitState } from "../core/waitkind.ts";
 import { ownWaitNow, requestNote, requestPath, savedByAgentNow, waitingFor, waitOnNow } from "../core/waiting.ts";
 import { agentSaveWait } from "../core/ownsave.ts";
@@ -1002,16 +1003,19 @@ register(
       // A link without images can only wait for the user: say now what to download, while
       // it is known — not in a session spent finding out that there is nothing to read.
       const noImages = lacksImages(tree, t);
+      // a file the person put at someone themselves (their portrait, an attachment of theirs): who it is of is theirs
+      const placed = placedNamed(tree, [what, whatMore, ...t.where, t.why, typeof opts.note === "string" ? opts.note : undefined, ...t.subject]);
       return {
         text: lines(
           written(tree),
           held.line?.replace("T…", t.id),
+          ...placed.lines,
           ...similar.map((x) => `⚠ similar ${x.state} task ${x.id} "${truncate(x.what, 60)}" — if it is the same, keep one: strom task drop ${t.id} --reason "duplicate of ${x.id}" and strom task edit ${x.id} --where … --note "…"`),
           offTreeLine(tree, t),
           offLineLine(tree, t, ctx.settings.offLine(tree.config)),
           noImages ? `· no images for it here yet — if the user has to download them, say which now: strom task wait ${t.id} --images B…:<numbers> --on "<the book, its link, which images>"` : undefined,
         ),
-        data: { task: t, similar: similar.map((x) => x.id), needsImages: noImages, ...offLineData(tree, t, ctx.settings.offLine(tree.config)), ...(held.lowered ? { priorityLowered: held.lowered } : {}) },
+        data: { task: t, similar: similar.map((x) => x.id), needsImages: noImages, ...(placed.lines.length ? { placed: placed.placed } : {}), ...offLineData(tree, t, ctx.settings.offLine(tree.config)), ...(held.lowered ? { priorityLowered: held.lowered } : {}) },
       };
     },
   },
@@ -1998,16 +2002,21 @@ register(
         if (awaits?.again && b) refuseSharperWait(ctx, tree, id, b, parseImageList(awaits.again) ?? []);
       }
       const t = stateChange(tree, args[0]!, "waiting", { waitingOn: on, ...(awaitsBrowser ? { awaitsBrowser, wait: { ...wait, kind: "other" as const } } : wait ? { wait } : {}), ...(awaits ? { awaits } : {}), ...(awaitsCheck ? { awaitsCheck } : {}), ...decision, ...where }, undefined, "wait");
+      // a file the person put at someone themselves (their portrait, an attachment of theirs): who it is of is never
+      // what the person or the family is asked — at most confirmed (spec 145 T17, 12. 12.)
+      const placed = placedNamed(tree, [t.what, ...t.where, t.why, on, ...t.subject]);
+      const placedData = placed.lines.length ? { placed: placed.placed } : {};
       if (awaitsBrowser)
         return {
           text: lines(
             written(tree),
+            ...placed.lines,
             `waits  ${on}`,
             awaitsBrowser.names
               ? `the person answers which browser (strom's menu, What waits; the Strom app): kept for this computer, the task back with every other that waited for it — meanwhile other work, else close the session`
               : `comes back by itself once your browser opens a page in this research (or the person returns it from What waits) — meanwhile other work, else close the session; nothing of the person's is needed`,
           ),
-          data: { task: t },
+          data: { task: t, ...placedData },
         };
       // images the agent's browser was to save for it (strom media save) and never did: the agent's own wait replaces them —
       // the person's now, said in the agent's words, never hidden as the agent's work going on (R4)
@@ -2016,7 +2025,7 @@ register(
         const rest = saves.filter((r) => r.task !== t.id || r.taken !== undefined);
         if (rest.length < saves.length) storeSaves(tree.root, rest);
       }
-      if (awaitsCheck) return { text: lines(written(tree), `the user checks ${awaitsCheck.url} (strom's menu, What waits; the Strom app): the task comes back with their answer — meanwhile other work`), data: { task: t } };
+      if (awaitsCheck) return { text: lines(written(tree), ...placed.lines, `the user checks ${awaitsCheck.url} (strom's menu, What waits; the Strom app): the task comes back with their answer — meanwhile other work`), data: { task: t, ...placedData } };
       const s = ctx.settings.shared()?.value;
       // a site the person looks at for the one book the task works in: images of it saved into its folder bring it back
       const byBook = !awaits ? inboxWaitOf(tree, t) : undefined;
@@ -2026,13 +2035,14 @@ register(
         return {
           text: lines(
             written(tree),
+            ...placed.lines,
             `waits  ${waitSaid(tree, t)}`,
             sendable ? `once the user says the request went out: strom task sent ${t.id} — the task still waits for the reply` : `comes back with the user's answer (strom's menu, What waits; the Strom app)`,
             // a site the person looks at or checks, its book not known: the book to be searched, once there is one
             (kind === "web" || kind === "check") && !bookOfTask(tree, t) ? `the book the user is to search, once it is a record set (strom recordset add): strom task edit ${t.id} --book B… — the task then waits under it` : undefined,
             checkWaitLine(tree, t, s),
           ),
-          data: { task: t, ...waitState(tree, t) },
+          data: { task: t, ...waitState(tree, t), ...placedData },
         };
       }
       // the folder is there before the user looks for it
@@ -2044,18 +2054,20 @@ register(
         return {
           text: lines(
             written(tree),
+            ...placed.lines,
             `waits  ${waitSaid(tree, t)}`,
             `images of ${byBook!.recordset} the user saves into ${shown} (each named by its number as the viewer counts it, 40.jpg, or with it in the name, __0040.jpg) bring it back by themselves — as they are saved while the bridge runs, else at the next session's start; so does the user's answer`,
             `the numbers known: strom task wait ${t.id} --images ${byBook!.recordset}:<numbers> --on "…" — the user sees which images and what is missing`,
             checkWaitLine(tree, t, s),
           ),
-          data: { task: t, folder: dir, ...waitState(tree, t) },
+          data: { task: t, folder: dir, ...waitState(tree, t), ...placedData },
         };
       const again = parseImageList(awaits.again ?? "") ?? [];
       const savedAlready = registeredAsked.filter((n) => !again.includes(n));
       return {
         text: lines(
           written(tree),
+          ...placed.lines,
           again.length
             ? `image${again.length > 1 ? "s" : ""} ${awaits.again} of ${b!.id} registered already: waited for as a sharper copy — counted missing until one comes (the person's file under its number: the whole scan sharper, or a part of it zoomed in — taken as such, nothing to set aside or answer)`
             : undefined,
@@ -2066,7 +2078,7 @@ register(
           ((a) => (a ? `its archive only through a person's browser — ${agentBrowserAdvice(ctx.env, detectAgent(ctx.env) ?? ctx.settings.agent(tree.config).value, a, t.id, b!.id, false, tree.root)}` : undefined))(bookBrowserArchive(tree, b!.url, s)),
           checkWaitLine(tree, t, s),
         ),
-        data: { task: t, folder: dir },
+        data: { task: t, folder: dir, ...placedData },
       };
     },
   },

@@ -1103,7 +1103,10 @@
 //                          of each house's look that only looks for its picture (lookFind: strom asks Wikimedia Commons,
 //                          Wikidata and old free pictures itself, the agent picks one, else a view from the map), on top
 //                          of the queue in their order, no agent started — {tasks [{house, task, made}], skipped [{house,
-//                          reasonCode: house.picture.has | house.town | house.unknown}], head, parent}; points: the
+//                          reasonCode: house.picture.has | house.town | house.unknown}], locate [{task, houses, made}],
+//                          head, parent}; locate (spec 145 T17): the tasks finding first where houses with no point of
+//                          their own good enough (none, a guess) stand, one a municipality — their searches wait for
+//                          them (the house's look state queued meanwhile); a house given a point needs none; points: the
 //                          person's point of a house in the app, where its task looks, never written into the house. One
 //                          house (house) with a photo of it taken in: 400 house.body reasonCode house.picture.has (a view
 //                          from the map is none); more than 100: 400 reasonCode house.picture.many. /status
@@ -1561,8 +1564,8 @@ const ANSWER_SAID: Record<string, UIKey> = {
 const SAID_HERE = new WeakSet<object>();
 
 /** A refusal of the person's answer set right or taken back, in the research's language (`error`, `text`), English never lost: the code. */
-function answerRefusal(tree: Tree, why: string, code: string, params: Record<string, string> = {}): Record<string, unknown> {
-  const key = ANSWER_SAID[code];
+function answerRefusal(tree: Tree, why: string, code: string, params: Record<string, string> = {}, said?: UIKey): Record<string, unknown> {
+  const key = said ?? ANSWER_SAID[code];
   const text = key ? ui(tree.lang, key, { max: String(ANSWER_MAX) }) : why;
   const body = { error: text, code, text, ...(Object.keys(params).length ? { params } : {}) };
   SAID_HERE.add(body);
@@ -7766,9 +7769,12 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     max: 64 * 1024,
     ask(tree, body) {
       const bad = () => ({ code: 400, body: answerRefusal(tree, `the body: {"do": "edit", "text": "<1–${ANSWER_MAX} characters>", "expect": "<answered.at>"} | {"do": "undo", "expect": "<answered.at>"}`, "answer.body", { max: String(ANSWER_MAX) }) });
-      if (Object.keys(body).some((k) => !["do", "text", "expect"].includes(k)) || (body.do !== "edit" && body.do !== "undo") || typeof body.expect !== "string" || !body.expect.trim()) return bad();
+      if (Object.keys(body).some((k) => !["do", "text", "expect"].includes(k)) || (body.do !== "edit" && body.do !== "undo")) return bad();
       const text = typeof body.text === "string" ? body.text.normalize("NFC").trim() : "";
       if (body.do === "edit" ? !text || text.includes("\0") || [...text].length > ANSWER_MAX : body.text !== undefined) return bad();
+      // the body whole but the answer it applies to (N1, 1213): said so — the code as before, the app reads it
+      if (typeof body.expect !== "string" || !body.expect.trim())
+        return { code: 400, body: answerRefusal(tree, `"expect" is missing: the time of the answer it applies to (answered.at) — the body: {"do": "${body.do}", ${body.do === "edit" ? '"text": "…", ' : ""}"expect": "<answered.at>"}`, "answer.body", { max: String(ANSWER_MAX), missing: "expect" }, "ui.task.refused.answer.expect") };
       const id = /^T\d{1,9}$/iu.test(raw) ? `T${raw.slice(1).padStart(4, "0")}` : "";
       const t = id ? tree.get<Task>(id) : undefined;
       if (!t || t.type !== "task" || t.retracted) return { code: 404, body: answerRefusal(tree, `no task ${raw.slice(0, 20)}`, "task.none", { task: raw.slice(0, 20) }) };

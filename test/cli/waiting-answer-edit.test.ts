@@ -196,6 +196,19 @@ test("the bridge: answered on the queue's items, set right and taken back (POST 
     assert.deepEqual([bad.status, JSON.parse(bad.body).code], [400, "answer.body"]);
     assert.match(JSON.parse(bad.body).text, /Odpověď nebyla srozumitelná/u);
     assert.deepEqual([(await edit("T0002", { do: "edit", text: "x" })).status, (await edit("T0002", { do: "edit", text: "x", expect: okb.answered.at, more: 1 })).status], [400, 400]);
+    // N1 (1213): the body whole but its "expect" — said so, the code as before (the app reads it)
+    for (const body of [{ do: "edit", text: "x" }, { do: "undo" }, { do: "edit", text: "x", expect: " " }]) {
+      const r = await edit("T0002", body);
+      const rb = JSON.parse(r.body);
+      assert.deepEqual([r.status, rb.code, rb.params?.missing], [400, "answer.body", "expect"], JSON.stringify(body));
+      assert.match(rb.text, /^Odpověď nebyla srozumitelná: chybí „expect“/u, rb.text);
+    }
+    // anything else wrong with the body: the words as before, nothing of expect
+    for (const body of [{ do: "edit", text: "" }, { do: "edit" }, { do: "redo", text: "x" }]) {
+      const rb = JSON.parse((await edit("T0002", body)).body);
+      assert.deepEqual([rb.code, rb.params?.missing], ["answer.body", undefined], JSON.stringify(body));
+      assert.doesNotMatch(rb.text, /expect/u, rb.text);
+    }
     const none = await edit("T0099", { do: "undo", expect: okb.answered.at });
     assert.deepEqual([none.status, JSON.parse(none.body).code, JSON.parse(none.body).text], [404, "task.none", "Takový úkol ve výzkumu není."]);
     const changed = await edit("T0002", { do: "edit", text: "Oprava", expect: "2000-01-01T00:00:00.000Z" });

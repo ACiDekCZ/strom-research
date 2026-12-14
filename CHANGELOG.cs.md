@@ -7,7 +7,7 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
 
 ## 1.44.0
 
-*Připravuje se: bety do 1.44.0-beta.2. Oddíl bude úplný s vydáním.*
+*Připravuje se: bety do 1.44.0-beta.3. Oddíl bude úplný s vydáním.*
 
 - **Odpovědi z aplikace Strom:** odpověď napsaná v aplikaci Strom k úkolu, který na ni čeká (dotaz rodině, upřesnění,
   na co úkol čeká), jde ve frontě jako první a úkol ji ukazuje jako odpovězenou; dokud ji agent nezpracuje, jde opravit
@@ -27,6 +27,14 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   člověka. Obrázek bez volné licence se převezme jen tam, kde to výzkum dovolí, a jen pro soukromé použití.
 - **Uvolněné čekání na dotaz archivu:** úkol čekající na snímky archivu, na které se už žádný dotaz neptá, se vrátí do
   fronty.
+- **Kde dům stojí:** obrázek domu se hledá, až když je známo, kde dům stojí; domy jedné obce dostanou jeden úkol na
+  určení polohy s adresáři, plány, katastrem a starými mapami, s domy téže ulice, které už polohu mají, a
+  s přejmenováními a přečíslováními ulic v obci (`strom house add street`). Dům, jehož polohu nejde určit, se tak
+  zapíše (`strom house add location --none`) a hledání jeho obrázku se uzavře bez session agenta, dokud se nenajde
+  něco nového.
+- **Drobné opravy:** agent si ve své session už nevyžaduje celý přehled před každým příkazem; nastavení gitu výzkumu,
+  která by spustila program, se odmítnou s vysvětlením; u fotky přiřazené k osobě se už znovu nezjišťuje, koho
+  ukazuje; oprava odpovědi bez očekávané hodnoty řekne, co chybí.
 
 ## 1.43.0
 

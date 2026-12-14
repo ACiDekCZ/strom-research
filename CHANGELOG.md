@@ -7,7 +7,7 @@ The changes of each version in short. The full notes and the install lines are o
 
 ## 1.44.0
 
-*In preparation: the betas up to 1.44.0-beta.2. The section is complete with the release.*
+*In preparation: the betas up to 1.44.0-beta.3. The section is complete with the release.*
 
 - **Answers from the Strom app:** an answer written in the Strom app to a task that waits for one (a question to the
   family, a clarification, what a task waits for) goes first in the queue, and the task shows it as answered; until the
@@ -28,6 +28,15 @@ The changes of each version in short. The full notes and the install lines are o
   task for a person. A picture without a free license is taken in only where the research allows it, for private use.
 - **A wait for an archive's question set free:** a task waiting for an archive's images that no question asks any more
   comes back to the queue.
+- **Where the house stands:** a picture of a house is looked for only once it is known where the house stands; the
+  houses of one municipality get one task finding where they stand, with the address books, plans, cadastre and old
+  maps, the houses of the same street already located and the renamings and renumberings of streets in the
+  municipality (`strom house add street`). A house that cannot be located is written so
+  (`strom house add location --none`), and its search for a picture closes without an agent's session until
+  something new is found.
+- **Smaller fixes:** the agent no longer asks for the whole orientation before each command in its session; a
+  research's git settings that would run a program are refused and explained; a picture put at a person is never
+  asked about again as to whom it shows; an answer set right without its expected value says what is missing.
 
 ## 1.43.0
 

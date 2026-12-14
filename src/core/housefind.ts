@@ -45,7 +45,7 @@ const BUSY_WAIT_MS = 5000;
 /** The hosts strom asks (a test's loopback base in their place, STROM_TEST_FIND_BASE with STROM_TEST_HOSTS=1). */
 export const FIND_HOSTS = { commons: "commons.wikimedia.org", wikidata: "www.wikidata.org", kramerius: "api.kramerius.mzk.cz" } as const;
 
-export type FindStep = "commons-near" | "commons-category" | "wikidata" | "old-pictures" | "map";
+export type FindStep = "commons-near" | "commons-category" | "commons-address" | "wikidata" | "old-pictures" | "map";
 
 /** Where the house is looked for: the person's point given with the task, the house's own, else its municipality's. */
 export interface FindPoint {
@@ -117,6 +117,15 @@ export function mapPointOk(p: FindPoint | undefined): boolean {
   return !!p && p.from !== "town" && (!!p.person || p.certainty === "high" || p.certainty === "medium");
 }
 
+/**
+ * Whether a house stands somewhere good enough to look for its picture there (spec 145 T17): the person's point (given
+ * with the task, or the house's they put or confirmed), or the research's of medium certainty or more — never a guess,
+ * never its municipality's point.
+ */
+export function houseLocated(tree: Tree, h: House, point?: { lat: number; lon: number }): boolean {
+  return mapPointOk(findPoint(tree, h, point ? { lookPoint: point } : undefined));
+}
+
 /** The numbers of a house (its own and its earlier ones), each the digits it begins with ("13/2" → 13/2 and 13). */
 export function houseNumbers(h: House): string[] {
   const out = new Set<string>();
@@ -158,6 +167,8 @@ export function metres(a: { lat: number; lon: number }, b: { lat: number; lon: n
 interface Asker {
   shared: string;
   env: NodeJS.ProcessEnv;
+  /** Answers already had in this run (the same municipality's category for its houses): asked once. */
+  memo?: Map<string, any>;
 }
 
 /** The address of a host's path — a test's loopback base in its place (STROM_TEST_FIND_BASE, only with STROM_TEST_HOSTS=1). */
@@ -176,6 +187,13 @@ class Busy extends Error {}
 
 /** One polite request for JSON; a busy answer (HTTP 503, 429, or Wikimedia's cirrussearch-too-busy / maxlag) waited for, then Busy. */
 async function askJson(url: string, a: Asker): Promise<any> {
+  if (a.memo?.has(url)) return a.memo.get(url);
+  const body = await askJsonOnce(url, a);
+  a.memo?.set(url, body);
+  return body;
+}
+
+async function askJsonOnce(url: string, a: Asker): Promise<any> {
   const host = new URL(url).hostname;
   const sleep = testHooks.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   for (let tryNo = 0; ; tryNo++) {
@@ -287,24 +305,96 @@ export function townCategory(cats: string[], town: string): string | undefined {
 }
 
 /** Step 1, then: the municipality's category — its subcategories of the house's number, their files. */
-async function commonsCategory(a: Asker, category: string, p: FindPoint | undefined, numbers: string[]): Promise<Candidate[]> {
+async function commonsCategory(a: Asker, category: string, p: FindPoint | undefined, numbers: string[], from: Candidate["from"] = "commons-category", streets: string[] = []): Promise<Candidate[]> {
   const list = await askJson(findUrl(a.env, FIND_HOSTS.commons, `/w/api.php?${query({ action: "query", format: "json", formatversion: 2, list: "categorymembers", cmtitle: category, cmtype: "subcat|file", cmlimit: 100, maxlag: 5 })}`), a);
   const members: any[] = Array.isArray(list?.query?.categorymembers) ? list.query.categorymembers : [];
-  const subcats = members.map((m) => String(m?.title ?? "")).filter((t) => t.startsWith("Category:") && namesNumber(t.replace(/^Category:/u, ""), numbers)).slice(0, 2);
-  const files = members.map((m) => String(m?.title ?? "")).filter((t) => t.startsWith("File:") && namesNumber(t, numbers)).slice(0, 10);
+  // a house of a street: its number with its street, never another street's same number
+  const street = (t: string) => !streets.length || streets.some((x) => namesStreet(t, x));
+  const subcats = members.map((m) => String(m?.title ?? "")).filter((t) => t.startsWith("Category:") && namesNumber(t.replace(/^Category:/u, ""), numbers) && street(t)).slice(0, 2);
+  const files = members.map((m) => String(m?.title ?? "")).filter((t) => t.startsWith("File:") && namesNumber(t, numbers) && street(t)).slice(0, 10);
   const out: Candidate[] = [];
   for (const sub of subcats) {
     const body = await askJson(findUrl(a.env, FIND_HOSTS.commons, `/w/api.php?${query({ action: "query", format: "json", formatversion: 2, generator: "categorymembers", gcmtitle: sub, gcmtype: "file", gcmlimit: 20, ...IMAGEINFO, maxlag: 5 })}`), a);
     for (const pg of Array.isArray(body?.query?.pages) ? body.query.pages : []) {
-      const c = commonsFile(pg, 1, "commons-category", p, numbers, [sub]);
+      const c = commonsFile(pg, 1, from, p, numbers, [sub]);
       if (c) out.push({ ...c, number: true });
     }
   }
   if (files.length) {
     const body = await askJson(findUrl(a.env, FIND_HOSTS.commons, `/w/api.php?${query({ action: "query", format: "json", formatversion: 2, titles: files.join("|"), ...IMAGEINFO, maxlag: 5 })}`), a);
     for (const pg of Array.isArray(body?.query?.pages) ? body.query.pages : []) {
-      const c = commonsFile(pg, 1, "commons-category", p, numbers);
+      const c = commonsFile(pg, 1, from, p, numbers);
       if (c) out.push(c);
+    }
+  }
+  return out;
+}
+
+/** Words that only say "number" before a house's number ("čp. 12", "Nr. 5"): no street. */
+const NUMBER_WORDS = new Set(["cp", "c.p", "cislo", "popisne", "nr", "no", "num", "hausnummer", "nummer", "numer", "conscription"]);
+
+/** The addresses of a house with a street (spec 145 T17): its street and number of each number it had ("Dlouhá 12"). */
+export function houseAddresses(h: House): { street: string; number: string }[] {
+  const out = new Map<string, { street: string; number: string }>();
+  for (const label of [h.house, ...h.numbers.map((x) => x.number)]) {
+    const t = label.normalize("NFC");
+    const number = t.match(/\p{N}+(?:\/\p{N}+)?/u)?.[0];
+    if (!number) continue;
+    const words = t
+      .replace(/\p{N}+(?:\/\p{N}+)?/gu, " ")
+      .split(/[^\p{L}\p{M}.]+/u)
+      .map((w) => w.replace(/\.+$/u, ""))
+      .filter((w) => w.length >= 2 && !NUMBER_WORDS.has(foldText(w)));
+    const street = words.filter((w) => w.length >= 3 || words.length > 1).join(" ");
+    if (street.length < 3) continue;
+    out.set(`${foldText(street)} ${number}`, { street, number });
+  }
+  return [...out.values()];
+}
+
+/** Whether a text names a street: the stem of its longest word (its endings vary: "Dlouhá", "Dlouhé"). */
+export function namesStreet(text: string, street: string): boolean {
+  const word = street.split(/\s+/u).sort((x, y) => y.length - x.length)[0] ?? "";
+  const w = foldText(word);
+  const stem = w.slice(0, Math.max(4, w.length - 2));
+  return stem.length >= 3 && foldText(text).includes(stem);
+}
+
+/**
+ * The step of a house with no point of its own good enough (spec 145 T17): the municipality's category by its name, its
+ * subcategories and files of the house's number (and street); then Commons searched for each street and number with the
+ * municipality's name — only what names both. Never anything near a point: the municipality's point is not the house's.
+ */
+async function commonsAddress(a: Asker, town: string, h: House, numbers: string[]): Promise<Candidate[]> {
+  const out: Candidate[] = [];
+  const addresses = houseAddresses(h);
+  const streets = addresses.map((x) => x.street);
+  const api = (o: Record<string, string | number>) => findUrl(a.env, FIND_HOSTS.commons, `/w/api.php?${query({ action: "query", format: "json", formatversion: 2, ...o, maxlag: 5 })}`);
+  const info = await askJson(api({ titles: `Category:${town}`, prop: "categoryinfo", redirects: 1 }), a);
+  const page = Array.isArray(info?.query?.pages) ? info.query.pages[0] : undefined;
+  if (page && !page.missing && page.ns === 14 && typeof page.title === "string") out.push(...(await commonsCategory(a, page.title, undefined, numbers, "commons-address", streets)));
+  for (const ad of addresses.slice(0, 3)) {
+    const found = await askJson(api({ list: "search", srsearch: `"${ad.street.replace(/"/gu, "")}" ${ad.number} ${town.replace(/"/gu, "")}`, srnamespace: "6|14", srlimit: 20, srprop: "snippet" }), a);
+    const hits: any[] = Array.isArray(found?.query?.search) ? found.query.search : [];
+    const named = hits.filter((x) => {
+      const text = `${String(x?.title ?? "")} ${plainText(x?.snippet, 1000) ?? ""}`;
+      return namesNumber(text, [ad.number]) && namesStreet(text, ad.street);
+    });
+    const files = named.filter((x) => x.ns === 6).map((x) => String(x.title)).slice(0, 10);
+    const cats = named.filter((x) => x.ns === 14).map((x) => String(x.title)).slice(0, 2);
+    for (const sub of cats) {
+      const body = await askJson(api({ generator: "categorymembers", gcmtitle: sub, gcmtype: "file", gcmlimit: 20, ...IMAGEINFO }), a);
+      for (const pg of Array.isArray(body?.query?.pages) ? body.query.pages : []) {
+        const c = commonsFile(pg, 1, "commons-address", undefined, numbers, [sub]);
+        if (c) out.push({ ...c, number: true });
+      }
+    }
+    if (files.length) {
+      const body = await askJson(api({ titles: files.join("|"), ...IMAGEINFO }), a);
+      for (const pg of Array.isArray(body?.query?.pages) ? body.query.pages : []) {
+        const c = commonsFile(pg, 1, "commons-address", undefined, numbers);
+        if (c) out.push({ ...c, number: true });
+      }
     }
   }
   return out;
@@ -422,6 +512,9 @@ export function mapChance(p: FindPoint | undefined): FindReport["map"] {
  */
 export async function findCandidates(tree: Tree, h: House, a: Asker & { task?: Pick<Task, "lookPoint">; privatePictures: boolean }): Promise<FindReport> {
   const p = findPoint(tree, h, a.task);
+  // no point of the house good enough (none, its municipality's, a guess): only its street and number (spec 145 T17)
+  const located = mapPointOk(p);
+  const nowhere = "the house has no point of its own good enough (none, or a guess): what is near a point is not of it";
   const numbers = houseNumbers(h);
   const town = townName(tree, h);
   const steps: StepReport[] = [];
@@ -441,15 +534,16 @@ export async function findCandidates(tree: Tree, h: House, a: Asker & { task?: P
     }
   };
   let cats: string[] = [];
-  await run("commons-near", !p || p.from === "town" ? "the house has no point of its own" : undefined, async () => {
+  await run("commons-near", !located ? nowhere : undefined, async () => {
     const got = await commonsNear(a, p!, numbers);
     cats = got.cats;
     return got.files;
   });
   const category = townCategory(cats, town);
-  await run("commons-category", category ? undefined : "no category of the municipality among the files near the house", () => commonsCategory(a, category!, p, numbers));
-  await run("wikidata", p ? undefined : "neither the house nor its municipality has a point", () => wikidataNear(a, p!, numbers, tree.lang));
-  await run("old-pictures", !strommedSteps(p).has("old-pictures") ? "no service of old pictures strom asks for its region" : !town ? "its municipality has no name" : undefined, () => oldPictures(a, town, numbers));
+  if (located) await run("commons-category", category ? undefined : "no category of the municipality among the files near the house", () => commonsCategory(a, category!, p, numbers));
+  else await run("commons-address", !town ? "its municipality has no name" : !numbers.length ? "the house has no number" : undefined, () => commonsAddress(a, town, h, numbers));
+  await run("wikidata", !located ? nowhere : undefined, () => wikidataNear(a, p!, numbers, tree.lang));
+  await run("old-pictures", !located ? nowhere : !strommedSteps(p).has("old-pictures") ? "no service of old pictures strom asks for its region" : !town ? "its municipality has no name" : undefined, () => oldPictures(a, town, numbers));
   // one candidate a page: the first step's
   const seen = new Set<string>();
   const candidates = all

@@ -29,6 +29,7 @@ import {
   type HouseItem,
   type HouseOrigin,
   type HouseSource,
+  type HouseStreet,
   type HouseUnknown,
   type Input,
   type Person,
@@ -111,22 +112,29 @@ export function houseAutoTask(t: Pick<Task, "origin" | "asked">): boolean {
  * a task (open or at work), none for any other.
  */
 export function houseChain(tree: Tree, day: string = today()): (t: Task) => Task[] {
-  let live: { towns: Map<string, Task[]>; houses: Map<string, Task[]> } | undefined;
+  let live: { towns: Map<string, Task[]>; houses: Map<string, Task[]>; locate: Map<string, Task[]> } | undefined;
   const add = (m: Map<string, Task[]>, k: string, t: Task) => m.set(k, [...(m.get(k) ?? []), t]);
   const ahead = () => {
     if (live) return live;
-    live = { towns: new Map(), houses: new Map() };
+    live = { towns: new Map(), houses: new Map(), locate: new Map() };
     for (const x of tree.list<Task>("task")) {
       if (!forHouse(x) || x.retracted || !["open", "doing"].includes(effectiveState(x, day))) continue;
       const work = houseWork(x);
       if (work === "town") add(live.towns, townOfTask(x)!, x);
       else if (work === "house") for (const h of housesOfTask(x)) add(live.houses, h, x);
+      else if (work === "look" && x.lookLocate) for (const h of housesOfTask(x)) add(live.locate, h, x);
     }
     return live;
   };
   return (t) => {
     const work = houseWork(t);
-    const of = work === "house" ? housesOfTask(t).flatMap((h) => ahead().towns.get(tree.get<House>(h)?.place ?? "") ?? []) : work === "look" ? housesOfTask(t).flatMap((h) => ahead().houses.get(h) ?? []) : [];
+    // a search for a house's picture after where it stands is found (spec 145 T17)
+    const of =
+      work === "house"
+        ? housesOfTask(t).flatMap((h) => ahead().towns.get(tree.get<House>(h)?.place ?? "") ?? [])
+        : work === "look"
+          ? housesOfTask(t).flatMap((h) => [...(ahead().houses.get(h) ?? []), ...(t.lookFind ? (ahead().locate.get(h) ?? []) : [])])
+          : [];
     return [...new Map(of.filter((x) => x.id !== t.id).map((x) => [x.id, x])).values()];
   };
 }
@@ -399,7 +407,9 @@ export function houseRows(tree: Tree, opts: { town?: string; index?: HouseIndex;
     if (h) {
       row.story = { status: h.story ? (h.story.draft ? "draft" : h.story.status) : null, ...taskState(storyTasks.get(h.id) ?? [], day, () => false) };
       const known = h.look?.text ? "known" : (h.unknown ?? []).some((u) => u.about === "look") ? "unknown" : null;
-      const lookTasks = mine.filter((t) => houseWork(t) === "look");
+      // a task finding where it stands (spec 145 T17) only for the search of its picture it is done for: its state then
+      const finding = mine.some((t) => houseWork(t) === "look" && t.lookFind && !t.retracted && t.state !== "done" && t.state !== "dropped");
+      const lookTasks = mine.filter((t) => houseWork(t) === "look" && (!t.lookLocate || finding));
       const lookTask = taskState(lookTasks, day, held);
       // its task alive only takes its pictures in (spec 145 T14)
       const picture = !!lookTask.task && lookTasks.some((t) => t.lookDo === "picture" && !t.retracted && t.state !== "done" && t.state !== "dropped");
@@ -556,9 +566,18 @@ export function townView(tree: Tree, place: Place, rec: House | undefined = town
     unknown: rec?.unknown ?? [],
     pictures: rec?.pictures ?? [],
     fieldNames: rec?.fieldNames ?? [],
+    streets: rec?.streets ?? [],
     ...(rec?.done ? { done: rec.done } : {}),
     ...(live ? { task: live.id, state: live.state } : {}),
   };
+}
+
+/**
+ * A street of a municipality's skeleton in one line, in no language of its own (spec 145 T17): "Lhotecká → Dlouhá (1946);
+ * the renumbering", its text after.
+ */
+export function streetText(s: Pick<HouseStreet, "name" | "was" | "from" | "renumbered" | "text">): string {
+  return [`${s.was ? `${s.was} → ` : ""}${s.name}${s.from ? ` (${s.from})` : ""}`, s.renumbered, s.text].filter(Boolean).join("; ");
 }
 
 /** The lists of a house that hold items, and the letter of their IDs. */
@@ -575,6 +594,8 @@ export const HOUSE_ITEM_LETTERS = {
   // a municipality's (spec 145): its pictures and its field names
   pictures: "i",
   fieldNames: "f",
+  // its streets: renamings and renumberings (spec 145 T17)
+  streets: "s",
 } as const;
 export type HouseList = keyof typeof HOUSE_ITEM_LETTERS;
 
