@@ -11,7 +11,11 @@
 //     the host too;
 //   · every way the person decides (the menu, strom allow archive --way, the window of a fetch, a fetch that may go
 //     now) wakes, in every research here, the tasks that waited for that host — each tree under its own lock, the
-//     images saved by hand into a task's folder first (the research registers them, nothing fetched twice).
+//     images saved by hand into a task's folder first (the research registers them, nothing fetched twice);
+//   · a wait no question asks any more (decided while the research was busy, the question gone another way — the
+//     connector taken away, the person's "ask again", an older strom) comes back by itself when an agent starts on the
+//     research (strom run, strom session start) and at strom allow connector. Only the question of the archive's terms
+//     holds such a task — a connector's consent never does (consents off: nothing of it to wait for).
 
 import fs from "node:fs";
 import path from "node:path";
@@ -21,7 +25,8 @@ import { now, newerTree, Tree } from "./tree.ts";
 import { isArchive } from "./mode.ts";
 import { webDomain } from "./metrics.ts";
 import { collectFiles } from "./media.ts";
-import { loadArchives, pendingQuestions, type PendingQuestion } from "./terms.ts";
+import { loadArchives, pendingQuestions, questionHosts, type PendingQuestion } from "./terms.ts";
+import { writableUnasked } from "./integrity.ts";
 import { taskRecordsets } from "./frontier.ts";
 import { phrase } from "./phrases.ts";
 
@@ -70,6 +75,11 @@ export function heldOn(tree: Tree, t: Task, qs: PendingQuestion[]): PendingQuest
     found ??= q;
   }
   return found;
+}
+
+/** Do a host's images still wait for the person's decision: a question of it (or of its archive's hosts) waits, no way kept for it? */
+export function stillAsked(env: Env, host: string, qs: PendingQuestion[] = permissionQuestions(env)): boolean {
+  return undecided(env, host) && qs.some((q) => questionHosts(q).some((h) => onHost(host, h)));
 }
 
 /** Has the person decided nothing for the host yet (no way kept: slowly, browser, by hand)? */
@@ -227,6 +237,77 @@ export function wakeForArchive(env: Env, roots: string[], host: string, o: { sha
       if (r.woken.length || r.inbox.length || r.kept.length) out.push(r);
     } catch {
       // a tree busy or broken now: its tasks wait for the next decision or the person's wake
+    }
+  }
+  return out;
+}
+
+// ── a wait nobody asks any more ──────────────────────────────────────────────
+
+/**
+ * The tasks that wait for (or were put aside over) the person's decision about an archive's images when no question
+ * asks it any more — none of their hosts still asked. Not a check of a site (the person's own answer), not those whose
+ * images the person saves by hand (the way "by hand" kept for a host of theirs), nor those whose images lie in their
+ * folder already (the research registers them, they come back by themselves). None in an archive.
+ */
+export function settledWaits(tree: Tree, shared?: string): string[] {
+  if (isArchive(tree)) return [];
+  const waits = tree.list<Task>("task").filter((t) => (t.state === "waiting" || t.state === "parked") && !!t.awaitsPermission && !t.retracted && !(t.state === "waiting" && t.awaitsCheck));
+  if (!waits.length) return [];
+  const qs = permissionQuestions(tree.env);
+  let ways: Record<string, { way?: string }> = {};
+  try {
+    ways = loadArchives(tree.env).archives;
+  } catch {
+    // nothing kept: no host by hand
+  }
+  return waits
+    .filter((t) => {
+      const hosts = t.awaitsPermission!.hosts;
+      if (hosts.some((h) => stillAsked(tree.env, h, qs))) return false;
+      if (t.awaits && hosts.some((h) => ways[h]?.way === "manual")) return false;
+      return !savedInInbox(shared, t).length;
+    })
+    .map((t) => t.id);
+}
+
+/**
+ * The waits no question asks any more back in the queue (settledWaits) — under the tree's lock, committed. Nothing in a
+ * dry run, a tree not sealed here, or one a write cannot go to unasked now (the next start tries again).
+ */
+export function wakeSettled(tree: Tree, shared?: string): string[] {
+  if (tree.dryRun || !tree.key || isArchive(tree)) return [];
+  if (!settledWaits(tree, shared).length) return [];
+  const back: string[] = [];
+  try {
+    tree.atomically(() => {
+      if (!writableUnasked(tree)) return;
+      for (const id of settledWaits(tree, shared)) {
+        const t = tree.get<Task>(id)!;
+        const hosts = t.awaitsPermission!.hosts.join(", ");
+        const { waitingOn: _w, awaits: _a, awaitsPermission: _p, parkedUntil: _u, parkedReason: _r, wait: _k, sent: _s, ...rest } = t;
+        tree.put({ ...rest, state: "open", updated: now() } as Task, { op: "task.wake", targets: [id], summary: `${id} wake: no question about the images of ${hosts} waits for the person any more` });
+        back.push(id);
+      }
+      if (back.length) tree.commit(`Tasks back in the queue: the decision about an archive's images they waited for is asked no more (${back.join(", ")})`);
+    });
+  } catch {
+    return [];
+  }
+  return back;
+}
+
+/** wakeSettled in every research here (`roots`): an archive, a research a newer strom wrote, one strom cannot open now left as they are. */
+export function wakeSettledAll(env: Env, roots: string[], shared?: string): { root: string; name: string; woken: string[] }[] {
+  const out: { root: string; name: string; woken: string[] }[] = [];
+  for (const root of [...new Set(roots)]) {
+    try {
+      if (newerTree(root, env)) continue;
+      const tree = Tree.open(root, env);
+      const woken = wakeSettled(tree, shared);
+      if (woken.length) out.push({ root, name: tree.config.name, woken });
+    } catch {
+      // a tree busy or broken now: its tasks come back at the next start
     }
   }
   return out;

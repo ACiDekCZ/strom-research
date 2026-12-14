@@ -38,6 +38,8 @@ import { Settings } from "./config.ts";
 import { actsAsArchive } from "./state.ts";
 import { phrase } from "./phrases.ts";
 import { foldText } from "./text.ts";
+import { onHost, permissionQuestions } from "./archivewait.ts";
+import { questionHosts } from "./terms.ts";
 import { now, type Tree } from "./tree.ts";
 import { unreadClaimLine, unreadWebClaims } from "./houseunread.ts";
 
@@ -850,6 +852,11 @@ export function houseBrief(tree: Tree, t: Task): string | undefined {
       // the pictures of it at an address, not taken in yet (spec 145 T14): strom house add look-picture
       const take = picturesToTake(h);
       if (take.length) out.push(`  pictures of it to take in (strom house add look-picture ${h!.id} --url <address> --file <its file> | --overview): ${take.map((i) => `<${i.url}>${i.credit ? ` ${i.credit}` : ""}${i.license ? ` [${i.license}]` : ""}`).join("; ")}`);
+      // a question about an archive's images waiting for the person on their site (a record set's, another task's wait)
+      // holds none of them: strom fetches such a picture itself, one polite request (1214: an agent took another task's
+      // wait for a ban and left the picture)
+      const asked = take.length ? askedOn(tree, take.map((i) => i.url)) : [];
+      if (asked.length) out.push(`  a question about the images of ${asked.join(", ")} waits for the person: it holds the record sets' images (strom fetch) and the tasks that wait on it — never these pictures; take them in with strom house add look-picture`);
       if (t.lookDo === "picture") out.push(`  this task only takes the pictures of the house in (the person asked): nothing else of its look`);
       if (t.lookFind && h) out.push(...findLines(h, t, new Settings(tree.env, {}).privatePictures(tree.config)));
       if (h?.lookCheck) out.push(`  why its look is researched further (${h.lookCheck.next}): ${h.lookCheck.text}`);
@@ -865,6 +872,23 @@ export function houseBrief(tree: Tree, t: Task): string | undefined {
   }
   out.push(...sourceChecklist(tree, first?.place.id, work));
   return out.join("\n");
+}
+
+/** The hosts of addresses on whose site a question about an archive's images waits for the person (its own host each). */
+function askedOn(tree: Tree, urls: string[]): string[] {
+  const qs = permissionQuestions(tree.env);
+  if (!qs.length) return [];
+  const out = new Set<string>();
+  for (const u of urls) {
+    let host: string;
+    try {
+      host = new URL(u).hostname.toLowerCase();
+    } catch {
+      continue;
+    }
+    for (const q of qs) if (questionHosts(q).some((h) => onHost(host, h))) out.add(q.host!);
+  }
+  return [...out];
 }
 
 /**

@@ -1641,7 +1641,12 @@ export function buildBrief(
       name: "archive questions",
       first: true,
       pointer: "strom allow archive",
-      text: ["## Archives whose images wait for the person's decision (the person answers in strom's menu; work that needs them waits out of the queue)", ...waitingOn].join("\n"),
+      text: [
+        "## Archives whose images wait for the person's decision (the person answers in strom's menu; work that needs them waits out of the queue)",
+        ...waitingOn,
+        // a task of a house's look: the question holds the books' images, never a picture of the house strom fetches itself
+        ...(houseKind === "look" ? ["  (the images of these books only: a picture of the house is taken in with strom house add look-picture, whatever task waits here)"] : []),
+      ].join("\n"),
     });
 
   // 7b. what the user put in the shared inbox — scans or documents nobody registered yet
