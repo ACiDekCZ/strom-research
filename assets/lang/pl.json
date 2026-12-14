@@ -2061,6 +2061,7 @@
   "ui.task.refused.inbox": "Czeka niezapisana wysyłka z aplikacji Strom: najpierw ją zapisać lub odrzucić, potem cofnąć.",
   "ui.task.refused.unsaved": "Badania zawierają zmiany jeszcze niezapisane w historii: nic nie cofnięto.",
   "ui.task.refused.answer.body": "Odpowiedź była niezrozumiała: tekst od 1 do {max} znaków. Nic nie zapisano.",
+  "ui.task.refused.answer.expect": "Odpowiedź była niezrozumiała: brak „expect” – czasu odpowiedzi, której dotyczy zmiana (answered.at). Nic nie zapisano.",
   "ui.task.refused.answer.task": "Nie ma takiego zadania w tych badaniach.",
   "ui.task.refused.answer.none": "Zadanie nie ma odpowiedzi czekającej na agenta.",
   "ui.task.refused.answer.taken": "Agent już przejął odpowiedź: nie można jej poprawić ani cofnąć.",

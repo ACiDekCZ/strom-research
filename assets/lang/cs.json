@@ -2061,6 +2061,7 @@
   "ui.task.refused.inbox": "Čeká nezapsané odeslání z aplikace Strom: nejdřív ho zapsat nebo zahodit, potom vrátit.",
   "ui.task.refused.unsaved": "Výzkum má změny, které ještě nejsou v jeho historii: nic se nevrátilo.",
   "ui.task.refused.answer.body": "Odpověď nebyla srozumitelná: text o 1 až {max} znacích. Nic se nezapsalo.",
+  "ui.task.refused.answer.expect": "Odpověď nebyla srozumitelná: chybí „expect“ – čas odpovědi, ke které se změna vztahuje (answered.at). Nic se nezapsalo.",
   "ui.task.refused.answer.task": "Takový úkol ve výzkumu není.",
   "ui.task.refused.answer.none": "Úkol nemá odpověď čekající na agenta.",
   "ui.task.refused.answer.taken": "Agent už odpověď převzal: opravit ani vzít zpět ji už nejde.",

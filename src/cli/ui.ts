@@ -1914,6 +1914,7 @@ export const UI = {
   "ui.task.refused.inbox": "A send of the Strom app waits unwritten: first written or thrown away, then undone.",
   "ui.task.refused.unsaved": "The research holds changes not yet saved in its history: nothing undone.",
   "ui.task.refused.answer.body": "The answer was not understood: words of 1 to {max} characters. Nothing written.",
+  "ui.task.refused.answer.expect": "The answer was not understood: \"expect\" is missing — the time of the answer the change applies to (answered.at). Nothing written.",
   "ui.task.refused.answer.task": "No such task in this research.",
   "ui.task.refused.answer.none": "The task holds no answer waiting for the agent.",
   "ui.task.refused.answer.taken": "The agent has taken up the answer already: it can no longer be set right or taken back.",

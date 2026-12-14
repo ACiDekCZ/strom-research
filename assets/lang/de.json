@@ -2061,6 +2061,7 @@
   "ui.task.refused.inbox": "Eine Sendung der Strom-App wartet ungeschrieben: zuerst schreiben oder verwerfen, dann zurücknehmen.",
   "ui.task.refused.unsaved": "Die Forschung enthält Änderungen, die noch nicht in ihrer Geschichte gesichert sind: nichts zurückgenommen.",
   "ui.task.refused.answer.body": "Die Antwort war nicht verständlich: Text von 1 bis {max} Zeichen. Nichts geschrieben.",
+  "ui.task.refused.answer.expect": "Die Antwort war nicht verständlich: „expect“ fehlt – die Zeit der Antwort, auf die sich die Änderung bezieht (answered.at). Nichts geschrieben.",
   "ui.task.refused.answer.task": "Keine solche Aufgabe in dieser Forschung.",
   "ui.task.refused.answer.none": "Die Aufgabe hat keine Antwort, die auf den Agenten wartet.",
   "ui.task.refused.answer.taken": "Der Agent hat die Antwort schon übernommen: sie lässt sich weder berichtigen noch zurücknehmen.",
