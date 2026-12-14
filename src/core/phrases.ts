@@ -293,6 +293,7 @@ export const PHRASES = {
   "house.locate.done.each": "for each house apart ({ids}): its point with its source and certainty (strom house add location <house> --lat … --lon … --how … --certainty …), or why not found (strom house add location <house> --none --text \"…\")",
   "house.locate.none": "Where the house stands not found: {why}",
   "house.look.find.noplace": "not found – the house's location missing",
+  "house.look.find.nonew": "not found – the house's location missing (not found {day}, nothing new since)",
   "house.look.find.noplace.text": "No picture of the house by its street and number in the municipality's categories, and where it stands is not known: its picture is looked for at its point once it has one",
   "house.map.title": "View of the house from the map ({credit})",
   "house.panorama.what": "Snapshot of the street panorama at the house {house}",

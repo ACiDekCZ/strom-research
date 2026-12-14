@@ -55,6 +55,7 @@ names, jurisdictions) — only what it lacks. Then:
 
     house add summary --town L0001 --text "<lordship, parish, cadastral area, land registers; what the topography says>"
     house add field-name --town L0001 --name "<the mill below the village>" --kind mill --lat 49.61 --lon 15.12 --house 14 --url https://example.org/names
+    house add street --town L0001 --name "<the street today>" --was "<its earlier name>" --since 1946 --url https://example.org/streets
     house add picture --town L0001 --url https://example.org/green.jpg --license "CC BY-SA 4.0" --credit "<author>" --shows "<the green from the south, no. 9 readable>"
     house add map --town L0001 --kind cadastre --url https://example.org/sheet --manual --sheet "<sheets 2, 3: the village, the fields to the north>"
     house add manual --town L0001 --what "<the listed monuments of the municipality, with their numbers>" --url https://example.org/monuments
@@ -75,6 +76,11 @@ Pictures only under a free licence, each with its licence and what it shows
 
     house add location A0001 --lat 49.61 --lon 15.12 --how today-number --certainty high --url https://example.org/point
     house add number A0001 --number 9 --until 1850 --proposed --text "<the same family under no. 9 and no. 16>" --source S0001
+
+   A street's renaming or the renumbering of its houses, found at one house,
+   goes into the municipality's skeleton (`house add street --town L0001
+   --name "<today>" --was "<earlier>" | --renumbered "<old → new>"`): every
+   house of the street is located with it.
 
    **The house cannot be identified** (gone, a renumbering not sure): ask the
    person at once — `strom task wait T0001 --on "…"` and

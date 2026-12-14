@@ -289,6 +289,7 @@ export function diarySearch(tree: Tree, q: string, lang: string): DiarySearchRes
       ...h.maps.map((m) => m.label),
       ...(h.pictures ?? []).map((p) => p.shows),
       ...(h.fieldNames ?? []).map((f) => f.name),
+      ...(h.streets ?? []).flatMap((s) => [s.name, s.was, s.renumbered, s.text]),
     ];
     if (!has(...words)) continue;
     const found = diaryHouse(tree, h.id);

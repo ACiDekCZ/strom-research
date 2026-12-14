@@ -102,11 +102,15 @@ export const SCHEMAS: Partial<Record<RecordType, Record<string, Spec>>> = {
     unknown: { t: "array", req: true, of: { ...HOUSE_ITEM, text: S({ req: true, max: 1000 }), question: R("task"), about: S({ enum: ["look"] }) } },
     lookCheck: { t: "object", of: { next: S({ req: true, enum: HOUSE_LOOK_NEXT }), text: S({ req: true, max: 1000 }), task: R("task"), at: S({ req: true, max: 40 }), origin: S({ req: true, enum: HOUSE_ORIGINS }) } },
     pictureSearch: { t: "object", of: { at: S({ req: true, max: 40 }), found: { t: "any" }, text: S({ max: 1000 }), task: R("task") } },
-    locationSearch: { t: "object", of: { at: S({ req: true, max: 40 }), found: { t: "any" }, text: S({ max: 1000 }), task: R("task") } },
+    locationSearch: { t: "object", of: { at: S({ req: true, max: 40 }), found: { t: "any" }, text: S({ max: 1000 }), task: R("task"), basis: S({ max: 64 }) } },
     pictures: { t: "array", of: { ...HOUSE_ITEM, url: S({ req: true, max: 2000 }), license: S({ req: true, max: 200 }), credit: S({ max: 300 }), shows: S({ req: true, max: 1000 }) } },
     fieldNames: {
       t: "array",
       of: { ...HOUSE_ITEM, name: S({ req: true, max: 200 }), kind: S({ max: 100 }), lat: { t: "number", min: -90, max: 90 }, lon: { t: "number", min: -180, max: 180 }, house: S({ max: 100 }), url: S({ max: 2000 }), source: R("source") },
+    },
+    streets: {
+      t: "array",
+      of: { ...HOUSE_ITEM, name: S({ req: true, max: 200 }), was: S({ max: 200 }), from: S({ max: 40 }), renumbered: S({ max: 1000 }), text: S({ max: 1000 }), url: S({ max: 2000 }), source: R("source") },
     },
     archiveOnly: { t: "array", req: true, of: { ...HOUSE_ITEM, archive: S({ req: true, max: 300 }), fond: S({ max: 300 }), signature: S({ max: 200 }), what: S({ max: 1000 }), url: S({ max: 2000 }) } },
     town: { t: "any" },

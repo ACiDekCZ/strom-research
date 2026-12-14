@@ -7,6 +7,8 @@
 
 import { houseChain, houseWork, housesOfTask, setHouse } from "./houses.ts";
 import { locateHouses } from "./houseauto.ts";
+import { locateNothingNew } from "./housestreet.ts";
+import { humanDay } from "../cli/human.ts";
 import { findCandidates, houseLocated } from "./housefind.ts";
 import { effectiveState } from "./queue.ts";
 import { update } from "./records.ts";
@@ -80,7 +82,11 @@ export async function houseAddressStep(tree: Tree, opts: { shared: string; env: 
         update<Task>(tree, t.id, "task", (y) => ({ ...y, lookAddress: { at, failed: true } }), { op: "task.edit", summary: `${t.id}: the services did not answer — looked up again later` });
         out.failed.push(t.id);
       } else if (!report.candidates.length) {
-        update<Task>(tree, t.id, "task", (y) => ({ ...y, state: "done", result: phrase(tree.lang, "house.look.find.noplace"), lookAddress: { at, found: 0 } }), {
+        // where it stands not found before, nothing new since (spec 145 T17, 14 Dec): said so, short
+        const days = housesOfTask(t).map((id) => tree.get<House>(id)).map((y) => (y ? locateNothingNew(tree, y) : undefined));
+        const day = days.length && days.every(Boolean) ? days.sort().at(-1) : undefined;
+        const result = day ? phrase(tree.lang, "house.look.find.nonew", { day: humanDay(`${day}T12:00:00.000Z`, tree.lang) }) : phrase(tree.lang, "house.look.find.noplace");
+        update<Task>(tree, t.id, "task", (y) => ({ ...y, state: "done", result, lookAddress: { at, found: 0 } }), {
           op: "task.done",
           summary: `${t.id} done: no picture of ${h.id} by its street and number, where it stands not known (no session)`,
         });

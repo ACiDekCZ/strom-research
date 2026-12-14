@@ -96,6 +96,7 @@ export const UI = {
   "ui.house.maps": "Maps",
   "ui.house.pictures": "Pictures",
   "ui.house.fieldNames": "Field names",
+  "ui.house.streets": "Streets (renamings, renumberings)",
   "ui.house.lookCheck": "More of its look",
   "ui.house.lookNext.material": "material to read",
   "ui.house.lookNext.picture": "a picture of the municipality",

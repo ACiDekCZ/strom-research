@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { appHouseKey, appPlaceKey, bareNumber, compareHouses, houseRowKey, houseWith, numberedTown, numbersOnly, splitStreet, streetOfHouse } from "../../src/core/streets.ts";
+import { appHouseKey, appPlaceKey, bareNumber, compareHouses, houseRowKey, houseWith, numberedTown, numbersOnly, splitStreet, streetKey, streetOfHouse } from "../../src/core/streets.ts";
 import { ui } from "../../src/cli/ui.ts";
 import { foldText } from "../../src/core/text.ts";
 
@@ -102,6 +102,20 @@ test("streetOfHouse, numbersOnly: the street a house names, a house of numbers a
   assert.equal(numbersOnly("12a"), true);
   assert.equal(numbersOnly("Dlouhá 12"), false);
   assert.equal(numbersOnly(""), false);
+});
+
+test("streetKey (spec 145 T17): one street however written — its endings, its street's word, decomposed, any script; another street another key", () => {
+  assert.equal(streetKey("Dlouhá 12"), streetKey("Dlouhé ulice 20"));
+  assert.equal(streetKey("Dlouhá 12".normalize("NFD")), streetKey("Dlouhá"));
+  assert.equal(streetKey("nám. Míru 5"), streetKey("náměstí Míru"));
+  assert.equal(streetKey("Nová 3"), streetKey("Nové 4"));
+  assert.notEqual(streetKey("Nová 3"), streetKey("Novákova 3"));
+  assert.notEqual(streetKey("Dlouhá 12"), streetKey("Krátká 12"));
+  assert.equal(streetKey("ул. Ленина 5"), streetKey("улица Ленина 7"));
+  assert.notEqual(streetKey("ул. Ленина 5"), streetKey("ул. Пушкина 5"));
+  assert.notEqual(streetKey("Náměstí 4"), "", "the street's word alone stays");
+  assert.equal(streetKey("13"), "");
+  assert.equal(streetKey("č. p. 13"), "");
 });
 
 test("houseWith: the street where no house is, before a number alone, the house that names it kept; another one: none", () => {

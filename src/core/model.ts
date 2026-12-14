@@ -1674,6 +1674,24 @@ export interface HouseFieldName extends HouseItem {
   source?: string;
 }
 
+/**
+ * A street of a municipality as its skeleton knows it (spec 145 T17): its name today (or its latest), an earlier name,
+ * a renumbering of its houses, with its source — found at one house, it serves every house of the street.
+ */
+export interface HouseStreet extends HouseItem {
+  /** Its name today, or its latest one. */
+  name: string;
+  /** An earlier name of it (a renaming). */
+  was?: string;
+  /** Since when the name (or the numbering) holds, as written. */
+  from?: string;
+  /** How its houses were renumbered ("1950: the numbers along the street, old 12 → 34"). */
+  renumbered?: string;
+  text?: string;
+  url?: string;
+  source?: string;
+}
+
 /** What is only in an archive's reading room: the archive, the fonds, the call number. */
 export interface HouseArchiveOnly extends HouseItem {
   archive: string;
@@ -1717,7 +1735,7 @@ export interface House extends BaseRecord {
    * when, whether it found a point good enough (high or medium certainty), why none (text), the task. A search for its
    * picture does not ask for its location again after one. Optional.
    */
-  locationSearch?: { at: string; found: boolean; text?: string; task?: string };
+  locationSearch?: { at: string; found: boolean; text?: string; task?: string; basis?: string };
   maps: HouseMap[];
   passed: HousePassed[];
   manual: HouseManual[];
@@ -1755,6 +1773,8 @@ export interface House extends BaseRecord {
   pictures?: HousePicture[];
   /** A municipality's field names: mills, farms, solitudes with their points (spec 145 T5). Optional. */
   fieldNames?: HouseFieldName[];
+  /** A municipality's streets: their renamings and renumberings (spec 145 T17). Optional. */
+  streets?: HouseStreet[];
   /** The day the municipality's skeleton was done (its task closed done): no task of it is raised again. */
   done?: string;
   /**

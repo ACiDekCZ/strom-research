@@ -139,13 +139,14 @@ test("where a house stands, first: one task a municipality ahead of the searches
     await towns(w, srv.base);
     const asked = (await w.ok(["house", "picture", "--find", "--yes", "--json", "--", "A0001", "A0002", "A0003", "A0004", "A0005"])).json;
     assert.deepEqual(asked.tasks.map((t: any) => t.house), ["A0001", "A0002", "A0003", "A0004", "A0005"]);
-    // one task a municipality, for its houses with no point good enough (a guess is none); the sure one needs none
-    assert.deepEqual(asked.locate.map((l: any) => [l.houses, l.made]), [[["A0001", "A0002", "A0004"], true], [["A0005"], true]]);
+    // one task a municipality, for its houses with no point good enough (a guess is none); the sure one needs none —
+    // by their streets (14 Dec): numbers alone first, then a street's houses
+    assert.deepEqual(asked.locate.map((l: any) => [l.houses, l.made]), [[["A0004", "A0002", "A0001"], true], [["A0005"], true]]);
     assert.equal(locateOf(w, "A0003").length, 0);
     const lhota = locateOf(w, "A0001")[0]!;
     assert.equal(lhota.state, "open");
     assert.ok(lhota.asked && lhota.queueAt?.do === "next");
-    assert.match(lhota.what, /^Poloha domů: Lhota Dlouhá 12, 33, 14$/u);
+    assert.match(lhota.what, /^Poloha domů: Lhota 14, 33, Dlouhá 12$/u);
     assert.equal(validateRecord(lhota).length, 0, JSON.stringify(validateRecord(lhota)));
     // the search for a picture waits for it; the sure house's search for nothing; the locate task for nothing
     const tree = open(w);
@@ -161,7 +162,7 @@ test("where a house stands, first: one task a municipality ahead of the searches
     await w.ok(["house", "add", "L0001", "41"]);
     const again = (await w.ok(["house", "picture", "--find", "--yes", "--json", "--points", JSON.stringify({ A0007: { lat: 49.8127, lon: 15.4317 } }), "--", "A0001", "A0006", "A0007"])).json;
     assert.deepEqual(again.locate, [{ task: lhota.id, houses: ["A0006"], made: false }]);
-    assert.deepEqual(housesOfTask(locateOf(w, "A0001")[0]!), ["A0001", "A0002", "A0004", "A0006"]);
+    assert.deepEqual(housesOfTask(locateOf(w, "A0001")[0]!), ["A0004", "A0002", "A0001", "A0006"]);
     assert.equal(locateOf(w, "A0007").length, 0, "the person's point: located");
     // a guess written since (a house's research looked): looked for already — never a second time, strom looks by its address
     await w.ok(["house", "add", "L0002", "6"]);
@@ -232,7 +233,8 @@ test("no location after it: strom alone looks by the street and number in the mu
     assert.ok(run.json, run.out + run.err);
     const six = open(w).list<Task>("task").find((t) => t.lookFind && housesOfTask(t).includes("A0006"))!;
     assert.equal(six.state, "done");
-    assert.equal(six.result, "nenalezeno – chybí poloha");
+    // not found before, nothing new since (14 Dec): said so, short
+    assert.equal(six.result, "nenalezeno – chybí poloha (neurčena 18. 11., od té doby nic nového)");
     assert.deepEqual(six.lookAddress, { at: six.lookAddress!.at, found: 0 });
     assert.ok(!open(w).list<Session>("session").some((s) => s.task === six.id), "no session of an agent");
     assert.ok(!(run.json.sessions ?? []).some((s: { task: string }) => s.task === six.id));
@@ -302,6 +304,7 @@ test("a search for a picture made by an older strom (a house never located, no t
     const after = await houseAddressStep(open(w), { shared: path.join(w.dir, "shared"), env: w.env, privatePictures: false });
     assert.deepEqual(after.locate, []);
     assert.equal(after.closed.length, 1, "Lhotka has no category: nothing found, done");
+    assert.equal(open(w).get<Task>(after.closed[0]!)!.result, "nenalezeno – chybí poloha", "never looked for: no day");
   } finally {
     srv.close();
     w.cleanup();
@@ -331,7 +334,7 @@ test("a task finding where houses stand made for searches of an older strom take
     const step = await houseAddressStep(open(w), { shared: path.join(w.dir, "shared"), env: w.env, privatePictures: false });
     assert.equal(step.locate.length, 2);
     const lhota = locateOf(w, "A0001")[0]!;
-    assert.deepEqual(housesOfTask(lhota), ["A0001", "A0002"]);
+    assert.deepEqual(housesOfTask(lhota), ["A0002", "A0001"]);
     assert.deepEqual(lhota.queueAt, { do: "last", at: searched.asked }, "at the end, as its searches");
     assert.equal(lhota.asked, searched.asked, "asked when its searches were, never now");
     assert.match(lhota.why, /^Obrázek domu hledaný dřív/u);
@@ -343,8 +346,8 @@ test("a task finding where houses stand made for searches of an older strom take
     assert.equal(order[0], sure.id, order.join(" "));
     assert.ok(order.indexOf(lhotka.id) < order.indexOf(lhota.id));
     // N2: one command a house, never one for all
-    assert.match(lhota.doneWhen, /^pro každý dům zvlášť \(A0001, A0002\): .*strom house add location <dům> --lat .*strom house add location <dům> --none/u);
-    assert.doesNotMatch(lhota.doneWhen, /location A0001, A0002/u);
+    assert.match(lhota.doneWhen, /^pro každý dům zvlášť \(A0002, A0001\): .*strom house add location <dům> --lat .*strom house add location <dům> --none/u);
+    assert.doesNotMatch(lhota.doneWhen, /location A0002, A0001/u);
     assert.match(lhotka.doneWhen, /^bod domu .*strom house add location A0005 --lat .*location A0005 --none/u);
     // one alive joined for a search of a house more: raised only to that search's turn (next at its time), asked kept
     await w.ok(["house", "add", "L0001", "40"]); // A0006
@@ -361,7 +364,7 @@ test("a task finding where houses stand made for searches of an older strom take
     const raised = open(w).get<Task>(lhota.id)!;
     assert.deepEqual(raised.queueAt, { do: "next", at });
     assert.equal(raised.asked, searched.asked);
-    assert.match(raised.doneWhen, /\(A0001, A0002, A0006\)/u);
+    assert.match(raised.doneWhen, /\(A0002, A0001, A0006\)/u);
     // N3: a search of a house with no point: the sources at its point left out; one with its point: listed
     const unplacedBrief = houseBrief(open(w), searched)!;
     assert.match(unplacedBrief, /Sources to go through/u);
@@ -371,6 +374,77 @@ test("a task finding where houses stand made for searches of an older strom take
     assert.match(placedBrief, /within 150 m of the house's point/u);
     assert.match(placedBrief, /old aerial photo at the house's point/u);
     assert.match(placedBrief, /orthophoto of ČÚZK cut at the house's point/u);
+  } finally {
+    srv.close();
+    w.cleanup();
+    clock.stop();
+  }
+});
+
+test("where a house stands from its street (14 Dec): the street's renaming in the municipality's skeleton first, the houses of the street located (how, from what) or not (what was looked through), a guess from their numbers no point; the houses by their streets; not found and nothing new since — never looked for again (no task, no session), something new — again", opts, async () => {
+  const clock = fixedClock();
+  const w = new World();
+  Object.assign(w.env, clock.env);
+  const srv = await commons();
+  try {
+    await towns(w, srv.base);
+    for (const no of ["Dlouhé ulice 20", "Panská 8".normalize("NFD"), "Krátká 5", "Dlouhá 3"]) await w.ok(["house", "add", "L0001", no]); // A0006–A0009
+    await w.ok(["house", "add", "location", "A0006", "--lat", "49.8141", "--lon", "15.4351", "--how", "old-map", "--certainty", "high", "--url", "https://example.org/plan-1930"], AGENT);
+    await w.ok(["house", "add", "location", "A0007", "--none", "--text", "adresář 1930 prošel: číslo nenalezeno"], AGENT);
+    await w.ok(["house", "add", "location", "A0008", "--lat", "49.8101", "--lon", "15.4301", "--how", "cadastre", "--certainty", "high"], AGENT);
+    // the street's renaming into the municipality's skeleton: its name, what of it, where it is written — each needed
+    assert.equal((await w.run(["house", "add", "street", "--town", "L0001", "--name", "Dlouhá", "--url", "https://example.org/ulice"], AGENT)).code, 2, "what of it");
+    assert.equal((await w.run(["house", "add", "street", "--town", "L0001", "--name", "Dlouhá", "--was", "Panská"], AGENT)).code, 2, "where it is written");
+    assert.equal((await w.run(["house", "add", "street", "A0001", "--name", "Dlouhá", "--was", "Panská"], AGENT)).code, 2, "only the skeleton's");
+    await w.ok(["house", "add", "street", "--town", "L0001", "--name", "Dlouhá", "--was", "Panská".normalize("NFD"), "--since", "1946", "--url", "https://example.org/ulice"], AGENT);
+    const rec = open(w).list<House>("house").find((h) => h.town && h.place === "L0001")!;
+    assert.deepEqual(rec.streets?.map(({ id, name, was, from, url }) => ({ id, name, was, from, url })), [{ id: "s1", name: "Dlouhá", was: "Panská", from: "1946", url: "https://example.org/ulice" }]);
+    assert.equal(validateRecord(rec).length, 0, JSON.stringify(validateRecord(rec)));
+    assert.match((await w.ok(["house", "show", "--town", "L0001"])).out, /Ulice \(přejmenování, přečíslování\)\n {2}s1 Panská → Dlouhá \(1946\) https:\/\/example\.org\/ulice/u);
+    // asked: the task finding where they stand — by their streets, the street's renaming and its houses in the brief
+    const asked = (await w.ok(["house", "picture", "--find", "--yes", "--json", "--", "A0001", "A0009", "A0002"])).json;
+    assert.deepEqual(asked.locate.map((l: any) => l.houses), [["A0002", "A0009", "A0001"]]);
+    const locate = locateOf(w, "A0001")[0]!;
+    const brief = houseBrief(open(w), locate)!;
+    assert.match(brief, /the houses by their streets, a street at once .*: A0002, A0009, A0001/u);
+    const of = (id: string) => brief.slice(brief.indexOf(`## The house ${id}`)).split("\n## ")[0]!;
+    const twelve = of("A0001");
+    assert.match(twelve, /its street in the municipality's skeleton, first: Panská → Dlouhá \(1946\) <https:\/\/example\.org\/ulice>/u);
+    assert.match(twelve, /the same street, located: Dlouhé ulice 20 \(A0006\) 49\.8141, 15\.4351 \[high, old-map\] ← <https:\/\/example\.org\/plan-1930>/u);
+    assert.match(twelve, /the same street, not found .*: Panská 8 \(A0007\) \d{4}-\d{2}-\d{2} — adresář 1930 prošel: číslo nenalezeno/u, "the old name's house: the same street");
+    assert.match(twelve, /a point told from the neighbours' numbers alone is a guess \(--certainty guess\): never a point for its picture/u);
+    assert.doesNotMatch(twelve, /Krátká|A0008|\(A0003\)/u, "another street's, the houses of numbers alone: none");
+    assert.ok(twelve.indexOf("its street in the municipality's skeleton") < twelve.indexOf("look it up by its address"), "first");
+    assert.match(twelve, /renumbering of its houses found: into the municipality's skeleton, once for every house of the street — strom house add street --town L0001 /u);
+    // a house of numbers alone: the municipality's other houses of numbers alone (the sure 9; the guessed 14 no point)
+    const thirtyThree = of("A0002");
+    assert.match(thirtyThree, /the municipality's other houses of numbers alone, located: 9 \(A0003\) 49\.8125, 15\.4319 \[high, today-number\]/u);
+    assert.doesNotMatch(thirtyThree, /Dlouh|\(A0004\)|skeleton, first/u);
+    // not found, nothing new since: asked again — no task finding it, said so; its research does not look first either
+    for (const id of ["A0001", "A0002", "A0009"]) await w.ok(["house", "add", "location", id, "--none", "--text", "adresáře a plán prošly"], AGENT);
+    assert.match(house(w, "A0001").locationSearch!.basis!, /^[0-9a-f]{16}$/u);
+    const t1 = open(w);
+    t1.withTreeLock(() => update<Task>(t1, locate.id, "task", (x) => ({ ...x, state: "done", result: "hotovo" }), { op: "task.done", summary: "test" }));
+    const again = await w.ok(["house", "picture", "--find", "--yes", "--json", "--", "A0001", "A0002"]);
+    assert.deepEqual(again.json.locate, []);
+    const said = await w.ok(["house", "picture", "--find", "--yes", "--", "A0001"]);
+    assert.match(said.out, /A0001: where it stands not found \d{4}-\d{2}-\d{2}, nothing new since — not looked for again/u);
+    assert.doesNotMatch(houseBrief(open(w), { origin: houseOrigin("A0001") } as Task)!, /where it stands, first/u);
+    // something new of its street: a house of it located since — looked for again, the not found said with what is new
+    await w.ok(["house", "add", "location", "A0007", "--lat", "49.8139", "--lon", "15.4349", "--how", "cadastre", "--certainty", "medium"], AGENT);
+    assert.match(houseBrief(open(w), { origin: houseOrigin("A0001") } as Task)!, /where it stands, first/u);
+    const renewed = (await w.ok(["house", "picture", "--find", "--yes", "--json", "--", "A0001", "A0002"])).json;
+    assert.deepEqual(renewed.locate.map((l: any) => l.houses), [["A0001"]], "the house of numbers alone: nothing new of its own");
+    const second = houseBrief(open(w), locateOf(w, "A0001")[0]!)!;
+    assert.match(second, /not found \d{4}-\d{2}-\d{2}: adresáře a plán prošly — look with what is known since \(below\), never what was looked through again/u);
+    assert.match(second, /Panská 8 \(A0007\) 49\.8139, 15\.4349 \[medium, cadastre\]/u);
+    // a map of the municipality since: something new for its houses of numbers alone too
+    await w.ok(["house", "add", "map", "--town", "L0001", "--kind", "cadastre", "--url", "https://example.org/katastr"], AGENT);
+    assert.deepEqual((await w.ok(["house", "picture", "--find", "--yes", "--json", "--", "A0002"])).json.locate.map((l: any) => l.houses), [["A0002"]]);
+    // a guess (from the neighbours' numbers) is no point: the search for its picture still has none
+    await w.ok(["house", "add", "location", "A0009", "--lat", "49.8140", "--lon", "15.4350", "--how", "other", "--certainty", "guess"], AGENT);
+    assert.equal(houseLocated(open(w), house(w, "A0009")), false);
+    assert.equal(srv.asked.filter((a) => a.includes("/w/api.php")).length, 0, "nothing asked of the services by asking");
   } finally {
     srv.close();
     w.cleanup();

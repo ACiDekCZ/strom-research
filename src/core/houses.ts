@@ -29,6 +29,7 @@ import {
   type HouseItem,
   type HouseOrigin,
   type HouseSource,
+  type HouseStreet,
   type HouseUnknown,
   type Input,
   type Person,
@@ -565,9 +566,18 @@ export function townView(tree: Tree, place: Place, rec: House | undefined = town
     unknown: rec?.unknown ?? [],
     pictures: rec?.pictures ?? [],
     fieldNames: rec?.fieldNames ?? [],
+    streets: rec?.streets ?? [],
     ...(rec?.done ? { done: rec.done } : {}),
     ...(live ? { task: live.id, state: live.state } : {}),
   };
+}
+
+/**
+ * A street of a municipality's skeleton in one line, in no language of its own (spec 145 T17): "Panská → Dlouhá (1946);
+ * the renumbering", its text after.
+ */
+export function streetText(s: Pick<HouseStreet, "name" | "was" | "from" | "renumbered" | "text">): string {
+  return [`${s.was ? `${s.was} → ` : ""}${s.name}${s.from ? ` (${s.from})` : ""}`, s.renumbered, s.text].filter(Boolean).join("; ");
 }
 
 /** The lists of a house that hold items, and the letter of their IDs. */
@@ -584,6 +594,8 @@ export const HOUSE_ITEM_LETTERS = {
   // a municipality's (spec 145): its pictures and its field names
   pictures: "i",
   fieldNames: "f",
+  // its streets: renamings and renumberings (spec 145 T17)
+  streets: "s",
 } as const;
 export type HouseList = keyof typeof HOUSE_ITEM_LETTERS;
 
