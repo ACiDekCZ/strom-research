@@ -2,9 +2,9 @@
 // proven. For searching ancestors the next step is derivable, so strom
 // proposes the tasks itself instead of hoping an agent remembers to.
 
-import { readsOriginals, verifyRecordsets } from "./verifyfacts.ts";
+import { isCheckedId, readsOriginals, searchesRecord, taskItems, verifyRecordsets } from "./verifyfacts.ts";
 import { dateYears } from "./gdate.ts";
-import type { Person, Place, RecordSet, Research, Task } from "./model.ts";
+import type { Person, Place, RecordSet, Research, Source, Task } from "./model.ts";
 import { ancestorGenerations, birthEvent, descendantGenerations, displayName, familiesAsChild, familiesAsPartner, isBirthFamily, lifespan } from "./people.ts";
 import { foldText } from "./text.ts";
 import { phrase } from "./phrases.ts";
@@ -75,6 +75,20 @@ function candidateRecordsets(tree: Tree, place: string | undefined, year: number
   return recordsetsCovering(tree, place, year, RECORD_KINDS.BIRT!);
 }
 
+/** The books of what a task's facts cite: their originals', else any record of theirs. */
+function factRecordsets(tree: Tree, task: Task): RecordSet[] {
+  const originals = verifyRecordsets(tree, task);
+  if (originals.length) return originals;
+  const out = new Map<string, RecordSet>();
+  for (const { item } of taskItems(tree, task))
+    for (const c of item.citations) {
+      const s = tree.get<Source>(c.source);
+      const b = s?.type === "source" && s.recordset ? tree.get<RecordSet>(s.recordset) : undefined;
+      if (b?.type === "recordset") out.set(b.id, b);
+    }
+  return [...out.values()];
+}
+
 /**
  * The record sets a task works in: those in its `where`. A task written before
  * the books were known names none; then the ones its text mentions (B…), else
@@ -90,6 +104,9 @@ export function taskRecordsets(tree: Tree, task: Task): { sets: RecordSet[]; gue
   if (named.length) return { sets: named, guessed: false };
   // a verification against the originals: the books of the originals its facts cite (never guessed)
   if (readsOriginals(task)) return { sets: verifyRecordsets(tree, task), guessed: false };
+  // a task of facts (a review's check of a single reading, a second reading): the books its facts cite — its where are
+  // the facts, never to be replaced by a book (a check whose facts were lost was proposed again)
+  if (!searchesRecord(task) && task.where.some(isCheckedId)) return { sets: factRecordsets(tree, task), guessed: false };
   const text = [task.what, ...task.where, task.why, task.doneWhen, ...task.notes.map((n) => n.text)].join(" ");
   const mentioned = [...new Set(text.match(/\bB\d{4,}\b/g) ?? [])].map(get).filter((b): b is RecordSet => !!b);
   if (mentioned.length) return { sets: mentioned, guessed: true };

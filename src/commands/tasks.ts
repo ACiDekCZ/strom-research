@@ -21,6 +21,7 @@ import { register } from "../cli/registry.ts";
 import type { Context } from "../cli/context.ts";
 import { LIST_PAGE_MAX, lines, moreLine, paginate, runs, table, truncate } from "../cli/format.ts";
 import { UsageError } from "../core/errors.ts";
+import { isCheckedId } from "../core/verifyfacts.ts";
 import { ANSWER_MAX, CHECK_ANSWERS, TASK_LEVELS, type CheckAnswer, type PersonAnswer, type Input, type Lesson, type Note, type RecordSet, type Research, type Search, type OffLine, type Session, type Source, type Strategy, type Task } from "../core/model.ts";
 import { create, csvOpt, listOpt, normId, requireRecord, update } from "../core/records.ts";
 import { directionOf, ofResearch, scopes } from "../core/directions.ts";
@@ -1460,7 +1461,18 @@ register(
       const change: Partial<Task> = {};
       let held: ReturnType<typeof cappedPriority> | undefined;
       if (typeof opts.what === "string" && opts.what.trim()) change.what = opts.what.trim();
-      if (listOpt(opts.where).length) change.where = listOpt(opts.where).map((w) => (/^[Bb]\d+$/.test(w) ? requireRecord<RecordSet>(tree, w, "recordset").id : w));
+      if (listOpt(opts.where).length) {
+        change.where = listOpt(opts.where).map((w) => (/^[Bb]\d+$/.test(w) ? requireRecord<RecordSet>(tree, w, "recordset").id : w));
+        // a task of facts (a check, a second reading) holds them in its where: a book in their place loses them, and
+        // what was checked is proposed again
+        const facts = requireRecord<Task>(tree, id, "task").where.filter(isCheckedId);
+        const lost = facts.filter((f) => !change.where!.includes(f));
+        if (lost.length)
+          throw new UsageError(`${id} is about the facts ${facts.join(", ")}: its --where are those facts, not a book — ${lost.join(", ")} would be lost`, {
+            code: "task.where-facts",
+            hint: `the books of their records are in the brief (strom brief); the facts kept: strom task edit ${id} --where ${facts.join(" --where ")} (and --where B… besides), or a note: strom task edit ${id} --note "…"`,
+          });
+      }
       if (typeof opts.why === "string" && opts.why.trim()) change.why = opts.why.trim();
       if (typeof opts["done-when"] === "string" && opts["done-when"].trim()) change.doneWhen = opts["done-when"].trim();
       if (opts.priority !== undefined) {
