@@ -65,6 +65,14 @@ export function titleLinkWindow(env: Env, platform: NodeJS.Platform = process.pl
   return title;
 }
 /**
+ * Is this the console Windows opened for a link (strom link open in a terminal, on Windows, not a window strom opened
+ * itself — its script waits on an error by itself)? It closes with strom: what went wrong waits for Enter (K074).
+ */
+export function isLinkWindow(tty: boolean, env: Env, platform: NodeJS.Platform = process.platform): boolean {
+  return tty && platform === "win32" && env.STROM_HANDOVER !== "1";
+}
+
+/**
  * What the links strom understands do: send the edited tree back, open an excerpt in full, send the research
  * as it is now into the app's window, open the research's menu, a conversation with the agent (of one person),
  * a task (answered, put aside, given up, back in the queue), a person's review, a new direction from a person —

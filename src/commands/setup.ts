@@ -50,7 +50,9 @@ import { claudeConfigDir, claudeLoggedIn, claudeLoginCommand } from "../core/cla
 import { backupBefore, backupSaid, lastBackupLine } from "../cli/backups.ts";
 import { BACKUP_SAID_DAYS, lastBackup, type BackupRecord } from "../core/backup.ts";
 import { planMove, planUseExisting, researchHome, sameFolder, useExistingHome, type UsePlan } from "../core/relocate.ts";
-import { knownTreesIn } from "../core/tree.ts";
+import { findTreeUpwards, knownTreesIn } from "../core/tree.ts";
+import { treeKnown } from "../core/remember.ts";
+import { readJsonIfExists } from "../core/json.ts";
 import { parseArchivePace, parseBrowserPace } from "../core/terms.ts";
 import { BROWSER_PACE, HUMAN_PACE } from "../core/net.ts";
 import { appOpensLinks, appUrlSetting, researchUrl, stromAppUrl, stromAppState } from "../core/stromapp.ts";
@@ -450,8 +452,14 @@ function diagnoseInto(
     // the trees' folder and the trees known elsewhere that lie there — what the home's line said already left out
     const treeFolders = [...new Set([ctx.settings.trees()?.value, ...trees.map((k) => k.root)].filter((p): p is string => inProgram(p)))];
     const treesIn = treeFolders.filter((p) => !(homeIn && holdsPath(home.value, p)) && !treeFolders.some((o) => o !== p && holdsPath(o, p)));
+    // the research of this folder strom does not know (outside the trees' folder, never remembered): links of the Strom
+    // app do not find it — said, with what adds it (K074; its bridge or its menu remembers it too)
+    const here = findTreeUpwards(ctx.cwd);
+    const unknownHere = here && !treeKnown(ctx.settings, here) ? (readJsonIfExists<TreeConfig>(path.join(here, "strom.json"))?.name ?? path.basename(here)) : undefined;
+    const listed = trees.length ? trees.map((k) => said(k.name)).join(", ") : t("ui.doc.none");
     if (treesIn.length) add("trees", "warn", treesIn.map(program).join(" · "), "strom setup");
-    else add("trees", "ok", trees.length ? trees.map((k) => said(k.name)).join(", ") : t("ui.doc.none"));
+    else if (unknownHere !== undefined) add("trees", "warn", `${listed} · ${t("ui.doc.trees.unknown", { name: said(unknownHere) })}`, "strom trees use .");
+    else add("trees", "ok", listed);
     // the disk: what strom keeps beside each research (strom tidy frees it), the shared scans (only said)
     const named = new Set<string>();
     let beside = 0;

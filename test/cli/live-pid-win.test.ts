@@ -169,3 +169,50 @@ test("Windows, a bridge that ended without a word and Explorer has its number: a
     w.cleanup();
   }
 });
+
+test("Windows, a bridge's beat of a moment ago: strom live tells the bridge without asking the system — an old beat proves nothing, Windows asked as before", { skip: !hasGit }, async () => {
+  const w = new World();
+  await w.withTree();
+  const table = path.join(w.dir, "windows.json");
+  const beats = path.join(w.dir, "beats");
+  // (one beat a test long: what it writes into the beat stays as written)
+  const env = { STROM_TEST_WIN_PROCESS: table, STROM_TEST_BEAT_DIR: beats, STROM_TEST_BEAT_MS: "600000" };
+  // (strom runs in this process: what it reads of Windows and of the beats is read from this process's environment)
+  process.env.STROM_TEST_WIN_PROCESS = table;
+  process.env.STROM_TEST_BEAT_DIR = beats;
+  fs.writeFileSync(table, JSON.stringify({ fail: true }));
+  let info: Info | undefined;
+  try {
+    info = (await w.ok(["live", "start", "--json"], { env })).json as Info;
+    const file = path.join(beats, `${info.pid}.json`);
+    for (let i = 0; i < 200 && !fs.existsSync(file); i++) await new Promise((r) => setTimeout(r, 25));
+    const beat = JSON.parse(fs.readFileSync(file, "utf8")) as { pid: number; root: string; started: string; at: number };
+    assert.equal(beat.pid, info.pid);
+    assert.equal(beat.started, info.started);
+    assert.equal(beat.root, fs.realpathSync(w.cwd));
+    // Windows would say another program has the number now: never asked — the beat tells the bridge
+    fs.writeFileSync(table, JSON.stringify({ [info.pid]: EXPLORER }));
+    const running = await w.ok(["live", "--json"], { env });
+    assert.equal(running.json.running, true);
+    assert.equal(running.json.pid, info.pid);
+    // the bridge stopped beating long ago: the system asked, as K076
+    fs.writeFileSync(file, JSON.stringify({ ...beat, at: Date.now() - 60_000 }));
+    assert.equal((await w.ok(["live", "--json"], { env })).json.running, false);
+    // another tree's beat of that number, or of another start: no proof either
+    fs.writeFileSync(file, JSON.stringify({ ...beat, root: path.join(w.dir, "jinde"), at: Date.now() }));
+    assert.equal((await w.ok(["live", "--json"], { env })).json.running, false);
+    fs.writeFileSync(file, JSON.stringify({ ...beat, started: "2026-11-18T11:00:00.000Z", at: Date.now() }));
+    assert.equal((await w.ok(["live", "--json"], { env })).json.running, false);
+    // ended: its beat taken away (the system not to be asked: asked to end through its stop file)
+    fs.writeFileSync(table, JSON.stringify({ fail: true }));
+    await w.ok(["live", "stop", "--json"], { env });
+    for (let i = 0; i < 200 && fs.existsSync(file); i++) await new Promise((r) => setTimeout(r, 25));
+    assert.equal(fs.existsSync(file), false, "the beat gone with the bridge");
+  } finally {
+    await w.run(["live", "stop"], { env });
+    delete process.env.STROM_TEST_WIN_PROCESS;
+    delete process.env.STROM_TEST_BEAT_DIR;
+    if (info && alive(info.pid)) process.kill(info.pid, "SIGKILL");
+    w.cleanup();
+  }
+});

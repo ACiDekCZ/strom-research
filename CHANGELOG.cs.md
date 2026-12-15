@@ -7,7 +7,7 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
 
 ## 1.44.0
 
-*Připravuje se: bety do 1.44.0-beta.6. Oddíl bude úplný s vydáním.*
+*Připravuje se: bety do 1.44.0-beta.7. Oddíl bude úplný s vydáním.*
 
 - **Odpovědi z aplikace Strom:** odpověď napsaná v aplikaci Strom k úkolu, který na ni čeká (dotaz rodině, upřesnění,
   na co úkol čeká), jde ve frontě jako první a úkol ji ukazuje jako odpovězenou; dokud ji agent nezpracuje, jde opravit
@@ -39,7 +39,9 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   nový kontext po skončení session jmenuje linii výzkumu, aby se pokračovalo tou samou. Na Windows se most, jehož
   číslo procesu po restartu převzal jiný program, pozná a spustí znovu a `strom live stop` jiný program nikdy
   neukončí. Starý zámek gitu se uvolní i po skončeném gitu jiného programu. Vazba dítěte, kterou výzkum nezná, se po
-  načtení stromu z aplikace Strom už nehlásí jako nezapsaná změna.
+  načtení stromu z aplikace Strom už nehlásí jako nezapsaná změna. Odkaz z aplikace Strom najde i výzkum mimo složku
+  rodokmenů: strom si ho zapamatuje a `strom doctor` na dosud nezapamatovaný upozorní. Na Windows zůstane okno odkazu,
+  který skončí chybou, otevřené a `strom live` je rychlejší.
 
 ## 1.43.0
 

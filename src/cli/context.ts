@@ -125,6 +125,11 @@ export class Context {
    * question it comes to says what the terminal would do (DevicePreview) — never asked, never waited for.
    */
   devicePreview = false;
+  /**
+   * The console window Windows opened for a link of the Strom app (strom link open, K074): it closes with strom — what
+   * went wrong stays on the screen until Enter (cli/main.ts after an error, the link's own failures).
+   */
+  linkWindow = false;
   /** The device whose yes this terminal took instead of its question before the agent starts (spec 094 K3.15). */
   deviceYes: AppClient | undefined;
   /** The way to the screen shown now (Strom › Settings › Maintenance): pushed by within(). */

@@ -70,6 +70,7 @@ import { fixEnv, pendingCount, pendingFixes, quietCheck, refreshFixesSoon } from
 import { restartTiming, timed, timedAsync, timingOn } from "../core/timing.ts";
 import { researchStamp } from "../core/stamp.ts";
 import { timingSaid } from "./timing.ts";
+import { rememberTree } from "../core/remember.ts";
 
 
 /** Create a family tree and say so in the user's words (init itself talks to agents). */
@@ -85,6 +86,8 @@ async function createTree(ctx: Context, run: Run, lang: string, name: string): P
 const fromAppDone = new Set<string>();
 /** The trees whose bridge the menu brought back (one that ended without a word): once a process. */
 const revived = new Set<string>();
+/** The researches the menu made sure strom knows: once a process. */
+const remembered = new Set<string>();
 /** An installation over kept settings is looked over once a process. */
 let installSettled = false;
 
@@ -143,12 +146,18 @@ export async function runMenu(ctx: Context, run: Run): Promise<void> {
       toldNewer = true;
       ctx.io.stdout(`\n${t("ui.update.restart", { shortcut: shortcutName(lang) })}\n`);
     }
-    const known = timed("menu.trees", () => ctx.knownTrees());
+    let known = timed("menu.trees", () => ctx.knownTrees());
     let root: string | undefined;
     try {
       root = timed("menu.trees", () => ctx.locateTree());
     } catch {
       root = undefined;
+    }
+    // the research of this folder strom did not know (outside the trees' folder): remembered, so links of the Strom
+    // app find it (K074) — once a process; the tree worked on stays as it was
+    if (root && !remembered.has(root)) {
+      remembered.add(root);
+      if (rememberTree(ctx.settings, root)) known = ctx.knownTrees();
     }
 
     // seen here before, gone from their folders since (moved?): said — and no new tree asked for in their place

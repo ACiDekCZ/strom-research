@@ -12,7 +12,7 @@ import { ui, type UIKey } from "../cli/ui.ts";
 import { readJsonIfExists } from "../core/json.ts";
 import type { AppClient, Conflict, House, Person, Place, Research, Source, Task, TreeConfig } from "../core/model.ts";
 import { Tree } from "../core/tree.ts";
-import { LinkError, linkHandlerState, linkScheme, linkStateText, linkText, parseLink, registerLinks, titleLinkWindow, unregisterLinks, type Link, type TakenLink } from "../core/links.ts";
+import { isLinkWindow, LinkError, linkHandlerState, linkScheme, linkStateText, linkText, parseLink, registerLinks, titleLinkWindow, unregisterLinks, type Link, type TakenLink } from "../core/links.ts";
 import { noteHandoff } from "../core/handoffs.ts";
 import { displayName, lifespan } from "../core/people.ts";
 import { PROFILES } from "../agents/profiles.ts";
@@ -55,6 +55,18 @@ async function say(ctx: Context, key: UIKey, values: Record<string, string | num
   const text = ui(lang, key, values);
   if (!ctx.io.tty) systemNotice(ui(lang, "ui.dialog.title"), text, ui(lang, "ui.link.ok"), ctx.env);
   return { text, data: { done: false, ...data } };
+}
+
+/**
+ * What a link could not do, in the console Windows opened for it (ctx.linkWindow): said there and left on the screen
+ * until Enter — the window closes with strom, a sentence read in a blink is none (K074). Elsewhere as it was.
+ */
+async function held(ctx: Context, result: Result): Promise<Result> {
+  const done = (result.data as { done?: unknown } | undefined)?.done;
+  if (!ctx.linkWindow || done !== false || !result.text) return result;
+  ctx.io.stdout(`${result.text.replace(/\n+$/, "")}\n`);
+  await pause(ctx, ctx.uiLang(), "ui.enter.close");
+  return { ...result, text: "" };
 }
 
 /** The person's answer about links, kept: the question when the app opens is not asked again. */
@@ -243,7 +255,12 @@ async function inTerminal(ctx: Context, link: TreeLink, at?: string) {
         if (link.show) await run(["show", link.show]);
         else if (link.grep) await run(["grep", "--", parseQuery(link.grep).plain]);
       }
-      return { text: "", data: { done: (await run(link.action === "open" ? [] : link.action === "live" ? ["app", "--live"] : ["app"])) === 0, action: link.action, tree: root } };
+      {
+        const code = await run(link.action === "open" ? [] : link.action === "live" ? ["app", "--live"] : ["app"]);
+        // its error said above: left on the screen of the console Windows opened for the link (K074)
+        if (code !== 0 && ctx.linkWindow) await pause(ctx, treeLang, "ui.enter.close");
+        return { text: "", data: { done: code === 0, action: link.action, tree: root } };
+      }
     case "update":
     case "setup":
       return end((await run([link.action])) === 0);
@@ -894,11 +911,15 @@ register(
         link = parseLink(args[0], linkScheme(ctx.env));
       } catch (e) {
         if (!(e instanceof LinkError)) throw e;
-        return say(ctx, "ui.link.bad", {}, { why: e.message });
+        ctx.linkWindow = isLinkWindow(ctx.io.tty, ctx.env);
+        return held(ctx, await say(ctx, "ui.link.bad", {}, { why: e.message }));
       }
       // the app's id of the link (feature handoffs): in a terminal, it came up — said at once, before anything is asked;
       // with none, once what needs no terminal is done — a terminal opened for it says it itself
+      // the console Windows opened for the link (none strom opened: its script waits itself) closes with strom: what
+      // went wrong waits for Enter there (K074)
       if (ctx.io.tty) titleLinkWindow(ctx.env);
+      ctx.linkWindow = isLinkWindow(ctx.io.tty, ctx.env);
       const handoff = link.handoff && "tree" in link ? { id: link.handoff, tree: link.tree } : undefined;
       if (handoff && ctx.io.tty) noteTaken(ctx, handoff);
       // a terminal a device opened with the person's yes there (spec 094 K3.15): taken instead of the question before
@@ -907,7 +928,7 @@ register(
       const handed = { on: false };
       const result = await openLink(ctx, link, handed);
       if (handoff && !ctx.io.tty && !handed.on && (result.data as { done?: unknown } | undefined)?.done === true) noteTaken(ctx, handoff);
-      return result;
+      return held(ctx, result);
     },
   },
   {

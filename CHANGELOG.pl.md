@@ -7,7 +7,7 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
 
 ## 1.44.0
 
-*W przygotowaniu: bety do 1.44.0-beta.6. Sekcja będzie kompletna z wydaniem.*
+*W przygotowaniu: bety do 1.44.0-beta.7. Sekcja będzie kompletna z wydaniem.*
 
 - **Odpowiedzi z aplikacji Strom:** odpowiedź napisana w aplikacji Strom na zadanie, które na nią czeka (pytanie do
   rodziny, doprecyzowanie, na co zadanie czeka), trafia w kolejce na pierwsze miejsce, a zadanie pokazuje ją jako
@@ -41,7 +41,10 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   linię badania, aby kontynuować tę samą. W systemie Windows most, którego numer procesu po ponownym uruchomieniu
   przejął inny program, zostaje rozpoznany i uruchomiony ponownie, a `strom live stop` nigdy nie kończy innego
   programu. Stara blokada gita zostaje zwolniona także po zakończeniu gita innego programu. Więź dziecka, której badanie
-  nie zna, nie jest już zgłaszana jako niezapisana zmiana, gdy drzewo wraca z aplikacji Strom.
+  nie zna, nie jest już zgłaszana jako niezapisana zmiana, gdy drzewo wraca z aplikacji Strom. Link z aplikacji Strom
+  znajduje także badanie poza folderem drzew genealogicznych: strom je zapamiętuje, a `strom doctor` ostrzega przed
+  jeszcze niezapamiętanym. W systemie Windows okno linku, który kończy się błędem, pozostaje otwarte, a `strom live`
+  działa szybciej.
 
 ## 1.43.0
 

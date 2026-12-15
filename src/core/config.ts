@@ -41,7 +41,7 @@ export interface UserConfig {
   trees?: string;
   /** Default research language for new trees. */
   lang?: string;
-  /** Trees living outside the trees folder, remembered by `strom init <dir>`. */
+  /** Trees living outside the trees folder, remembered by `strom init <dir>`, `strom trees use` and the research's bridge or menu (K074). */
   extraTrees?: string[];
   /** The tree used when no other says which (`strom trees use`). */
   currentTree?: string;
@@ -1299,6 +1299,26 @@ export class Settings {
       const base = this.baseline as Record<string, unknown>;
       if (mine === undefined) delete base[key];
       else base[key] = structuredClone(mine);
+    } finally {
+      release();
+    }
+  }
+
+  /**
+   * A family tree's folder added to those remembered outside the trees' folder (extraTrees): onto the list as it is on
+   * disk now, under the lock — nothing else written, nothing taken out (K074).
+   */
+  addExtraTree(root: string): void {
+    const file = configFile(this.env);
+    const release = acquireLock(`${file}.lock`, { owner: "strom config", waitMs: 10_000, staleMs: 60_000 });
+    try {
+      const fresh = loadUserConfig(this.env);
+      const extra = fresh.extraTrees ?? [];
+      if (extra.includes(root)) return;
+      fresh.extraTrees = [...extra, root];
+      saveUserConfig(this.env, fresh);
+      this.config.extraTrees = [...fresh.extraTrees];
+      this.baseline.extraTrees = [...fresh.extraTrees];
     } finally {
       release();
     }

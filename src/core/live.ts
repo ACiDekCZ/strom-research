@@ -1366,6 +1366,7 @@ import { asideFiles, folderFiles } from "./inboxwait.ts";
 import { zipsIn } from "./inboxzip.ts";
 import { wholeData, wholeFixed, wholeFixPlan, wholeState } from "./wholebook.ts";
 import { gateLabel } from "./gate.ts";
+import { rememberTree } from "./remember.ts";
 import { LINK_SCHEME, linkActions, linkHandlerState, linkHandlerStateLater, linkScheme, linkText, type HandlerState } from "./links.ts";
 import { handoffsNow } from "./handoffs.ts";
 import { autoTidy } from "./tidy.ts";
@@ -1376,7 +1377,7 @@ import { clientOfDevice, deviceEvents, deviceName, devicePairCode, devicePairNow
 import { deviceAppState, ensureDeviceApp, noteDeviceAppSource, deviceAppVersionKnown, noteDeviceAppVersion } from "./deviceapp.ts";
 import { localName } from "./device-gateway.ts";
 import { diskVersion, lastingLauncher, stromLauncher } from "./self.ts";
-import { bridgeOnWindows } from "./winproc.ts";
+import { beatEvery, bridgeOnWindows, dropBeat, freshBeat, writeBeat } from "./winproc.ts";
 import { watchInbox } from "./inboxwatch.ts";
 import { keepScans } from "./inboxscan.ts";
 import { warmWriter } from "./warmwriter.ts";
@@ -1907,15 +1908,23 @@ function alive(pid: number): boolean {
  * another program runs under it, or one that started after the bridge did (`started`: the note's time); undefined when
  * that cannot be told (another system, the system not to be asked: as before). `fresh`: asked now, never a kept answer.
  */
-function bridgeProven(pid: number, started: unknown, o: { platform?: NodeJS.Platform; fresh?: boolean } = {}): boolean | undefined {
+function bridgeProven(pid: number, started: unknown, o: { platform?: NodeJS.Platform; fresh?: boolean; root?: string } = {}): boolean | undefined {
   if (pid === process.pid) return true;
+  // its beat of a moment ago (Windows): the bridge itself, the system not asked — never for what ends a process (fresh)
+  if (!o.fresh && o.root !== undefined && beatProves(pid, started, o.root)) return true;
   const ms = typeof started === "string" ? Date.parse(started) : Number.NaN;
   return bridgeOnWindows(pid, Number.isFinite(ms) ? ms : undefined, o);
 }
 
+/** The bridge's beat of a moment ago (core/winproc.ts) names this number, this start and this tree's folder. */
+function beatProves(pid: number, started: unknown, root: string): boolean {
+  const beat = freshBeat(pid);
+  return !!beat && typeof started === "string" && beat.started === started && sameFolder(beat.root, realRoot(root)) === true;
+}
+
 /** A note's process runs, and is no other program that got its number (Windows tells it: K076). */
-function noteAlive(pid: number, started: unknown): boolean {
-  return alive(pid) && bridgeProven(pid, started) !== false;
+function noteAlive(pid: number, started: unknown, root?: string): boolean {
+  return alive(pid) && bridgeProven(pid, started, root !== undefined ? { root } : {}) !== false;
 }
 
 /**
@@ -1940,7 +1949,7 @@ function dropForeignNote(root: string): void {
 export function liveRunning(root: string): LiveInfo | undefined {
   try {
     const { root: of, ...info } = JSON.parse(fs.readFileSync(liveFile(root), "utf8")) as LiveInfo & { root?: string };
-    if (info.pid && noteAlive(info.pid, info.started) && !foreignNote(root, { root: of, pid: info.pid, started: info.started })) return info;
+    if (info.pid && noteAlive(info.pid, info.started, root) && !foreignNote(root, { root: of, pid: info.pid, started: info.started })) return info;
   } catch {
     // none
   }
@@ -2056,7 +2065,7 @@ function dropLiveNote(root: string, pid: number): void {
   withLiveOwner(root, () => {
     try {
       const now = JSON.parse(fs.readFileSync(liveFile(root), "utf8")) as { pid?: unknown; started?: unknown };
-      if (now.pid === pid || typeof now.pid !== "number" || !noteAlive(now.pid, now.started)) fs.rmSync(liveFile(root), { force: true });
+      if (now.pid === pid || typeof now.pid !== "number" || !noteAlive(now.pid, now.started, root)) fs.rmSync(liveFile(root), { force: true });
     } catch {
       // none, or not readable: nobody's
       fs.rmSync(liveFile(root), { force: true });
@@ -2483,7 +2492,7 @@ function endedIdle(last: LiveLast): boolean {
  */
 export function reviveLive(root: string, env: Env, opts: { work?: boolean } = {}): LiveInfo | undefined {
   const last = readLast(root);
-  if (!last || noteAlive(last.pid, last.started) || liveRunning(root)) return undefined;
+  if (!last || noteAlive(last.pid, last.started, root) || liveRunning(root)) return undefined;
   if (last.ended) {
     if (!opts.work || !last.token || !endedIdle(last)) return undefined;
     try {
@@ -4524,6 +4533,13 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     noteLive(root, `another bridge of this tree runs already (${before}): this one (${process.pid}) ends`);
     endStarter(root, env, before);
     return Promise.resolve(before);
+  }
+  // a research strom does not know yet (its folder outside the trees' folder, or that folder itself): remembered among
+  // the family trees, so a link of the app the bridge says finds it (K074) — the tree worked on stays as it was
+  try {
+    if (rememberTree(new Settings(env, {}), root)) noteLive(root, "the research remembered among the family trees (strom trees): links of the Strom app find it");
+  } catch (e) {
+    noteLive(root, `the research not remembered among the family trees now: ${errorText(e)}`);
   }
   // the stroms it started that write (a send, an adoption, an original, a batch): never started again under them
   const kids = new Set<ChildProcess>();
@@ -11772,6 +11788,13 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       const keepAlive = setInterval(() => {
         for (const s of streams) s.write(": still here\n\n");
       }, 20_000);
+      // its beat (Windows): strom live, the menu, a session's start tell this bridge without asking the system (two
+      // seconds a question) — core/winproc.ts; elsewhere none
+      const beat = () => {
+        if (live) writeBeat({ pid: process.pid, root: realRoot(root), started: live.started }, env);
+      };
+      beat();
+      const beating = setInterval(beat, beatEvery(env));
       // asked to end (strom live stop, a newer bridge wanted): the same on every system — a signal on Windows ends the
       // process unheard, and the app following it would learn the end only when it gives up asking
       // — never in the middle of writing what the app sent (cut short, a send would be half taken, an original sent again):
@@ -11807,6 +11830,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         over = true;
         clearInterval(timer);
         clearInterval(keepAlive);
+        clearInterval(beating);
+        safe("the beat", () => dropBeat(process.pid, env));
         clearInterval(stopAsked);
         // what a thread makes for the app is wanted no more
         widgetEnds = true;
