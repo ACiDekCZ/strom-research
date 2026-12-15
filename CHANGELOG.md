@@ -32,6 +32,9 @@ The changes of each version in short. The full notes and the install lines are o
   municipality (`strom house add street`). A house that cannot be located is written so
   (`strom house add location --none`), and its search for a picture closes without an agent's session until
   something new is found.
+- **Edits from the Strom app kept:** a place or a value corrected in the Strom app in its capital and small letters
+  alone is written as an edit; a send from the Strom app no longer takes off the crops of portraits the app could not
+  hold, and the crops an earlier send took off are put back once by themselves after the update, with a backup first.
 - **Smaller fixes:** the agent no longer asks for the whole orientation before each command in its session; a
   research's git settings that would run a program are refused and explained; a picture put at a person is never
   asked about again as to whom it shows; an answer set right without its expected value says what is missing; a fact

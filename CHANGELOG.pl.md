@@ -31,6 +31,9 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   ulicy, które mają już położenie, oraz ze zmianami nazw i numeracji ulic w gminie (`strom house add street`). Dom,
   którego położenia nie da się ustalić, zostaje tak zapisany (`strom house add location --none`), a szukanie jego
   obrazu kończy się bez sesji agenta, dopóki nie znajdzie się coś nowego.
+- **Zmiany z aplikacji Strom zostają:** miejsce lub dana poprawione w aplikacji Strom tylko w wielkości liter zostają
+  zapisane jako zmiana; wysłanie z aplikacji Strom nie usuwa już wykadrowań portretów, których aplikacja nie mogła mieć,
+  a wykadrowania usunięte wcześniejszym wysłaniem wracają po aktualizacji jeden raz same, po wykonaniu kopii zapasowej.
 - **Drobne poprawki:** agent w swojej sesji nie wymaga już całego przeglądu przed każdym poleceniem; ustawienia gita
   badania, które uruchomiłyby program, są odrzucane z wyjaśnieniem; przy zdjęciu przypisanym do osoby nie ustala się
   już ponownie, kogo pokazuje; poprawiona odpowiedź bez oczekiwanej wartości mówi, czego brakuje; dana sprawdzona

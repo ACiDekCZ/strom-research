@@ -34,6 +34,10 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   (`strom house add street`). Ein Haus, dessen Lage sich nicht bestimmen lässt, wird so eingetragen
   (`strom house add location --none`), und die Suche nach seinem Bild endet ohne Sitzung eines Agenten, bis sich
   etwas Neues findet.
+- **Änderungen aus der Strom-App bleiben:** ein Ort oder eine Angabe, in der Strom-App nur in Groß- und
+  Kleinschreibung berichtigt, wird als Änderung geschrieben; ein Senden aus der Strom-App nimmt keine Zuschnitte von
+  Porträts mehr weg, die die App nicht haben konnte, und die von einem früheren Senden weggenommenen Zuschnitte kommen
+  nach dem Update einmal von selbst zurück, nach einer Sicherung.
 - **Kleinere Korrekturen:** der Agent verlangt in seiner Sitzung nicht mehr vor jedem Befehl die ganze Übersicht;
   Git-Einstellungen einer Forschung, die ein Programm starten würden, werden mit Erklärung abgelehnt; bei einem einer
   Person zugeordneten Foto wird nicht mehr erneut gefragt, wen es zeigt; eine berichtigte Antwort ohne den erwarteten
