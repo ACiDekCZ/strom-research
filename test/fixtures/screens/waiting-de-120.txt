@@ -95,7 +95,7 @@ Auswahl (Enter = 0 Zurück):
 Strom › Einstellungen › Wartung
 
   [1]  Installation prüfen
-  [2]  Speicherplatz          strom hält 1 kB neben der Forschung
+  [2]  Speicherplatz          strom hält <size> neben der Forschung
   [3]  Korrekturen von strom  1 wartet
   [5]  Was sichern            den ganzen Forschungsordner, oder packen
   [6]  Ein Problem melden     eine ZIP-Datei zum Versenden (nichts über die Menschen des Stammbaums)
