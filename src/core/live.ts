@@ -1376,6 +1376,7 @@ import { clientOfDevice, deviceEvents, deviceName, devicePairCode, devicePairNow
 import { deviceAppState, ensureDeviceApp, noteDeviceAppSource, deviceAppVersionKnown, noteDeviceAppVersion } from "./deviceapp.ts";
 import { localName } from "./device-gateway.ts";
 import { diskVersion, lastingLauncher, stromLauncher } from "./self.ts";
+import { bridgeOnWindows } from "./winproc.ts";
 import { watchInbox } from "./inboxwatch.ts";
 import { keepScans } from "./inboxscan.ts";
 import { warmWriter } from "./warmwriter.ts";
@@ -1794,9 +1795,9 @@ function bridgeElsewhere(pid: number, root: string): string | undefined {
  * following the original at its address). A note of an older strom names no folder: its process, while it is a bridge,
  * is asked where it runs. A folder named that is no longer there is not another one: the research was moved.
  */
-function foreignNote(root: string, note: { root?: unknown; pid?: unknown }): string | undefined {
+function foreignNote(root: string, note: { root?: unknown; pid?: unknown; started?: unknown }): string | undefined {
   if (typeof note.root === "string") return sameFolder(note.root, realRoot(root)) === false ? note.root : undefined;
-  if (typeof note.pid === "number" && note.pid !== process.pid && isBridge(note.pid)) return bridgeElsewhere(note.pid, root);
+  if (typeof note.pid === "number" && note.pid !== process.pid && isBridge(note.pid, process.platform, note.started)) return bridgeElsewhere(note.pid, root);
   return undefined;
 }
 
@@ -1901,11 +1902,45 @@ function alive(pid: number): boolean {
   }
 }
 
+/**
+ * Windows (K076): whether the process of a note's number is still the bridge the note names — false when the system says
+ * another program runs under it, or one that started after the bridge did (`started`: the note's time); undefined when
+ * that cannot be told (another system, the system not to be asked: as before). `fresh`: asked now, never a kept answer.
+ */
+function bridgeProven(pid: number, started: unknown, o: { platform?: NodeJS.Platform; fresh?: boolean } = {}): boolean | undefined {
+  if (pid === process.pid) return true;
+  const ms = typeof started === "string" ? Date.parse(started) : Number.NaN;
+  return bridgeOnWindows(pid, Number.isFinite(ms) ? ms : undefined, o);
+}
+
+/** A note's process runs, and is no other program that got its number (Windows tells it: K076). */
+function noteAlive(pid: number, started: unknown): boolean {
+  return alive(pid) && bridgeProven(pid, started) !== false;
+}
+
+/**
+ * live.json naming a process Windows says is another program's (the bridge ended with the computer, its number given to
+ * a program of the system after the next start, K076): the note removed, said in live.log — that process never asked to
+ * end nor sent a signal. A note of another folder (copied with the research) is never this tree's to remove.
+ */
+function dropForeignNote(root: string): void {
+  try {
+    const note = JSON.parse(fs.readFileSync(liveFile(root), "utf8")) as { pid?: unknown; started?: unknown; root?: unknown };
+    if (typeof note.pid !== "number" || note.pid === process.pid || !alive(note.pid)) return;
+    if (typeof note.root === "string" && sameFolder(note.root, realRoot(root)) === false) return;
+    if (bridgeProven(note.pid, note.started, { fresh: true }) !== false) return;
+    noteLive(root, `the process ${note.pid} live.json names is no bridge (another program got its number after the bridge ended): not ended, its note removed`);
+    dropLiveNote(root, note.pid);
+  } catch {
+    // none, or not readable
+  }
+}
+
 /** The bridge of this tree when it runs (never another folder's whose note came with a copy of the research). */
 export function liveRunning(root: string): LiveInfo | undefined {
   try {
     const { root: of, ...info } = JSON.parse(fs.readFileSync(liveFile(root), "utf8")) as LiveInfo & { root?: string };
-    if (info.pid && alive(info.pid) && !foreignNote(root, { root: of, pid: info.pid })) return info;
+    if (info.pid && noteAlive(info.pid, info.started) && !foreignNote(root, { root: of, pid: info.pid, started: info.started })) return info;
   } catch {
     // none
   }
@@ -1926,7 +1961,7 @@ function liveOwnerFile(root: string): string {
 /**
  * How long a claim counts by itself while its bridge is not in live.json yet (it starts: the tree settled, /status made
  * first, its port waited for): after it only a bridge live.json names holds the tree — a claim left by one ended without
- * a word is never another's process that got its number (Windows tells no bridge by its command).
+ * a word is never another's process that got its number (Windows, when it cannot be asked, tells no bridge by its command).
  */
 const CLAIM_FRESH_MS = 120_000;
 
@@ -1965,15 +2000,16 @@ function replacedBridge(env: Env): number | undefined {
 function rivalBridge(root: string, env: Env, ignore?: number): number | undefined {
   const replaces = replacedBridge(env);
   const named = liveRunning(root);
-  const other = (pid: unknown): pid is number => typeof pid === "number" && pid !== process.pid && pid !== replaces && pid !== ignore && isBridge(pid);
+  // (since: when its note says it began — a claim's time, live.json's start; a process started later is another one)
+  const other = (pid: unknown, since?: unknown): pid is number => typeof pid === "number" && pid !== process.pid && pid !== replaces && pid !== ignore && isBridge(pid, process.platform, since);
   try {
     const owner = JSON.parse(fs.readFileSync(liveOwnerFile(root), "utf8")) as { pid?: unknown; root?: unknown; at?: unknown };
     const fresh = named?.pid === owner.pid || Date.now() - Date.parse(String(owner.at)) < CLAIM_FRESH_MS;
-    if (fresh && other(owner.pid) && !foreignNote(root, owner)) return owner.pid;
+    if (fresh && other(owner.pid, owner.at) && !foreignNote(root, { ...owner, started: owner.at })) return owner.pid;
   } catch {
     // no claim: a bridge of an older strom, or none
   }
-  return named && other(named.pid) ? named.pid : undefined;
+  return named && other(named.pid, named.started) ? named.pid : undefined;
 }
 
 /** This bridge holds the tree now (under the owner lock). */
@@ -2019,8 +2055,8 @@ function dropOwner(root: string): void {
 function dropLiveNote(root: string, pid: number): void {
   withLiveOwner(root, () => {
     try {
-      const now = JSON.parse(fs.readFileSync(liveFile(root), "utf8")) as { pid?: unknown };
-      if (now.pid === pid || typeof now.pid !== "number" || !alive(now.pid)) fs.rmSync(liveFile(root), { force: true });
+      const now = JSON.parse(fs.readFileSync(liveFile(root), "utf8")) as { pid?: unknown; started?: unknown };
+      if (now.pid === pid || typeof now.pid !== "number" || !noteAlive(now.pid, now.started)) fs.rmSync(liveFile(root), { force: true });
     } catch {
       // none, or not readable: nobody's
       fs.rmSync(liveFile(root), { force: true });
@@ -2119,6 +2155,7 @@ export function notStartedWhy(root: string, since: number): { full: true } | { f
 }
 
 function startNow(root: string, env: Env, running: LiveInfo | undefined): LiveInfo | undefined {
+  if (!running) dropForeignNote(root);
   if (running) stopLive(root, `a bridge of strom ${VERSION} is wanted (this one: ${running.version ?? "older"})`, { back: true });
   // the one ended was handing over to the bridge of the strom on disk, which runs now (one started would be of that
   // strom too): that one is the tree's
@@ -2214,15 +2251,31 @@ export function forgetLive(root: string): void {
   noteLive(root, "its address forgotten (strom live stop --forget): the next bridge gets a new one");
 }
 
-/** Whether a process is a bridge of strom (its command says "live serve"): a number taken by another program is never stopped. */
-function isBridge(pid: number, platform: NodeJS.Platform = process.platform): boolean {
+/**
+ * Whether a process is a bridge of strom (its command says "live serve"): a number taken by another program is never
+ * stopped. Windows is asked what runs under the number (K076: its program, command line and start, against `started`,
+ * when its note says the bridge began); one that cannot be asked: taken for the bridge, as before. `fresh`: never a kept
+ * answer (what decides a process is ended).
+ */
+function isBridge(pid: number, platform: NodeJS.Platform = process.platform, started?: unknown, fresh = false): boolean {
+  return bridgeState(pid, platform, started, fresh) !== false;
+}
+
+/**
+ * Whether process `pid` is a bridge: false when not; "proven" when it is told for one (its command says live serve, or
+ * Windows said so); "unproven" on Windows when the system could not be asked (K076) — a live process of the number is
+ * taken for the bridge, as before, but never sent a signal: another program may have its number.
+ */
+function bridgeState(pid: number, platform: NodeJS.Platform, started: unknown, fresh: boolean): false | "proven" | "unproven" {
   if (!alive(pid)) return false;
-  if (platform === "win32") return true;
+  const proven = bridgeProven(pid, started, { platform, fresh });
+  if (proven !== undefined) return proven && "proven";
+  if (platform === "win32") return "unproven";
   const r = spawnSync("ps", ["-o", "stat=,command=", "-p", String(pid)], { encoding: "utf8", timeout: 10_000 });
   // ps not to be asked: the bridge's own note is what there is
-  if (r.error || r.status === null) return true;
+  if (r.error || r.status === null) return "proven";
   const out = (r.stdout ?? "").trim();
-  return !out.startsWith("Z") && /\blive\s+serve\b/.test(out);
+  return !out.startsWith("Z") && /\blive\s+serve\b/.test(out) && "proven";
 }
 
 /** Where a bridge is asked to end: the same way on every system (a signal on Windows ends a process without a word). */
@@ -2278,12 +2331,18 @@ function readStopAsk(root: string): StopAsk | undefined {
  * and when it does not end within a while ended for good (SIGKILL; on Windows a signal is that at once). A bridge that
  * says it writes what the app sent (a send, an original — cut short it would be lost or sent again) is waited for while
  * it says so, at most `writeMs` (STROM_LIVE_STOP_WRITE_MS, 30 s); only then a signal. How it ended: "stopped" as it
- * should, "killed" for good, "alive" when even that did not end it, "gone" when no bridge ran.
+ * should, "killed" for good, "alive" when even that did not end it, "gone" when no bridge ran. A process only asked
+ * (`askOnly`, or on Windows one the system could not say is the bridge — another program may have its number, K076:
+ * never a signal) that did not end: "unheard", left as it is.
  */
-export function endBridge(pid: number, root: string, opts: { waitMs?: number; askMs?: number; writeMs?: number; platform?: NodeJS.Platform; why?: string; back?: boolean; askOnly?: boolean } = {}): "stopped" | "killed" | "alive" | "gone" | "elsewhere" {
+export function endBridge(pid: number, root: string, opts: { waitMs?: number; askMs?: number; writeMs?: number; platform?: NodeJS.Platform; why?: string; back?: boolean; askOnly?: boolean; started?: string } = {}): "stopped" | "killed" | "alive" | "unheard" | "gone" | "elsewhere" {
   const platform = opts.platform ?? process.platform;
   const waitMs = opts.waitMs ?? 3000;
-  if (!isBridge(pid, platform)) return "gone";
+  // (started: when the note naming it says the bridge began — a process of that number started later is another program,
+  // never asked to end nor sent a signal: K076)
+  const state = bridgeState(pid, platform, opts.started, true);
+  if (!state) return "gone";
+  const askOnly = opts.askOnly || state === "unproven";
   // a bridge of another folder (a note copied with the research) is never ended for this tree
   if (bridgeElsewhere(pid, root)) return "elsewhere";
   // ended: no such process, or one that only waits for its parent to hear it ended (a zombie)
@@ -2323,9 +2382,11 @@ export function endBridge(pid: number, root: string, opts: { waitMs?: number; as
     }
     if (heard) {
       if (gone(waitMs + 1000)) return "stopped";
-    } else if (opts.askOnly) {
+      // (only asked: taken but not ended — still no signal)
+      if (askOnly) return "unheard";
+    } else if (askOnly) {
       // only asked (a process not to be told for a bridge by its command): one that did not hear is left as it is
-      return "alive";
+      return "unheard";
     } else {
       // not heard (a bridge of an older strom, one stuck): asked by a signal — on Windows that ends it at once, unheard
       const signal = platform === "win32" ? "SIGKILL" : "SIGTERM";
@@ -2351,15 +2412,21 @@ export function endBridge(pid: number, root: string, opts: { waitMs?: number; as
 
 /**
  * Stop the bridge of a tree (why: into its log; back: another bridge comes at its address at once — the app following it
- * goes on): how it went — "none" when none ran, "alive" when it could not be ended.
+ * goes on): how it went — "none" when none ran, "alive" when it could not be ended, "unheard" when it did not end when
+ * asked and the system could not say it is the bridge (Windows, K076: sent no signal, its note kept). (`platform`: a
+ * test telling it it runs on another system.)
  */
-export function stopLive(root: string, why = "strom live stop", opts: { back?: boolean } = {}): "none" | "stopped" | "killed" | "alive" {
+export function stopLive(root: string, why = "strom live stop", opts: { back?: boolean; platform?: NodeJS.Platform } = {}): "none" | "stopped" | "killed" | "alive" | "unheard" {
   const info = liveRunning(root);
-  if (!info) return "none";
+  if (!info) {
+    // its number another program's now (Windows, K076): that one left as it is, the note removed and said so
+    dropForeignNote(root);
+    return "none";
+  }
   noteLive(root, `stop asked: ${why}`);
   const last = readLast(root);
   if (last?.pid === info.pid) writeLast(root, { ...last, ended: { at: new Date().toISOString(), reason: why, kind: opts.back ? "restart" : "stopped" } });
-  const how = endBridge(info.pid, root, { why, back: opts.back ?? false });
+  const how = endBridge(info.pid, root, { why, back: opts.back ?? false, started: info.started, ...(opts.platform ? { platform: opts.platform } : {}) });
   if (how === "elsewhere") {
     noteLive(root, `a bridge of another folder (${info.pid}) is named in live.json: not ended, not this tree's`);
     fs.rmSync(liveFile(root), { force: true });
@@ -2370,6 +2437,12 @@ export function stopLive(root: string, why = "strom live stop", opts: { back?: b
     noteLive(root, `the bridge ${info.pid} could not be ended`);
     return "alive";
   }
+  if (how === "unheard") {
+    // (Windows not to be asked what runs under the number: the bridge, or a program that got its number — K076)
+    noteLive(root, `the process ${info.pid} live.json names did not end when asked, and the system could not say whether it is the bridge: sent no signal, its note kept`);
+    return "unheard";
+  }
+  if (how === "gone" && alive(info.pid)) noteLive(root, `the process ${info.pid} live.json names is no bridge (another program got its number after the bridge ended): not ended, its note removed`);
   // (the bridge it handed over to may have written its own note meanwhile: kept)
   dropLiveNote(root, info.pid);
   // no bridge of that number ran (it ended meanwhile, the number another program's): none was stopped
@@ -2410,7 +2483,7 @@ function endedIdle(last: LiveLast): boolean {
  */
 export function reviveLive(root: string, env: Env, opts: { work?: boolean } = {}): LiveInfo | undefined {
   const last = readLast(root);
-  if (!last || alive(last.pid) || liveRunning(root)) return undefined;
+  if (!last || noteAlive(last.pid, last.started) || liveRunning(root)) return undefined;
   if (last.ended) {
     if (!opts.work || !last.token || !endedIdle(last)) return undefined;
     try {
@@ -11112,7 +11185,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         // the bridge before this one still holds it (stuck, or ending just now): ended, its port taken again — the
         // app following the address goes on; a port another program holds: another one (the app needs ?live= again)
         const before = last && last.pid !== process.pid ? last.pid : undefined;
-        const ended = before && tries === 0 ? endBridge(before, root, { why: `a new bridge (${process.pid}) takes port ${wanted}`, back: true }) : "gone";
+        const ended = before && tries === 0 ? endBridge(before, root, { why: `a new bridge (${process.pid}) takes port ${wanted}`, back: true, started: last?.started }) : "gone";
         if (ended === "elsewhere") {
           // a bridge of another folder (its note copied with the research): never ended, never its address — a new one
           noteLive(root, `a bridge of another folder (${before}) holds port ${wanted}: not ended`);

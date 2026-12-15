@@ -6,15 +6,56 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { gitAtWork, parsePsGits, tasklistNamesGit, type Run } from "../../src/core/gitprocs.ts";
 import { freeLeftIndexLock, STALE_INDEX_LOCK_MS } from "../../src/core/git.ts";
 import { fixedClock } from "../fixed-clock.ts";
 
-test("ps of this user's processes: the PIDs of git, by name or path, never git's helpers or another user's", () => {
-  const ps = ["  101   501 /Library/Developer/CommandLineTools/usr/bin/git", "  102   501 git", "  103   501 git-remote-https", "  104     0 git", "  105   501 /usr/bin/node", "garbage"].join("\n");
+test("ps of this user's processes: the PIDs of git, by name or path, never git's helpers, another user's or a zombie", () => {
+  const ps = [
+    "  101   501 S    /Library/Developer/CommandLineTools/usr/bin/git",
+    "  102   501 R+   git",
+    "  103   501 S    git-remote-https",
+    "  104     0 Ss   git",
+    "  105   501 S    /usr/bin/node",
+    // an ended git its parent has not yet been told of (found on Linux CI under load)
+    "  106   501 Z    git",
+    "  107   501 Z+   /usr/bin/git",
+    "garbage",
+  ].join("\n");
   assert.deepEqual(parsePsGits(ps, 501), [101, 102]);
   assert.deepEqual(parsePsGits(ps), [101, 102, 104]);
+});
+
+test("a zombie git whose folder was the research is no git at work there (the real table of processes)", { skip: process.platform === "win32" }, async (t) => {
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "strom-zombie-ěš ")));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  // sh starts a short git and becomes a sleep that never waits for it: the git, ended, stays a zombie while sleep runs
+  const parent = spawn("sh", ["-c", "git --version >/dev/null 2>&1 & exec sleep 30"], { cwd: root, stdio: "ignore" });
+  t.after(() => parent.kill("SIGKILL"));
+  const zombie = async (): Promise<boolean> => {
+    for (let i = 0; i < 200; i++) {
+      const ps = spawnSync("ps", ["-A", "-o", "ppid=", "-o", "stat="], { encoding: "utf8" }).stdout ?? "";
+      // Linux keeps its name (git), macOS calls it <defunct>
+      if (ps.split("\n").some((l) => new RegExp(`^\\s*${parent.pid}\\s+Z`, "u").test(l))) return true;
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    return false;
+  };
+  if (!(await zombie())) return t.skip("no zombie seen in this system's table of processes");
+  if (gitAtWork(root) === undefined) return t.skip("this system's table of processes cannot be read");
+  assert.equal(gitAtWork(root), false);
+  // and its folder told by a stand-in table with the zombie left out: the state asked of the process itself
+  const real = spawnSync("ps", ["-A", "-o", "pid=", "-o", "ppid=", "-o", "stat="], { encoding: "utf8" }).stdout ?? "";
+  const zpid = Number(real.split("\n").find((l) => new RegExp(`^\\s*\\d+\\s+${parent.pid}\\s+Z`, "u").test(l))?.trim().split(/\s+/u)[0]);
+  assert.ok(zpid > 0, real);
+  const uid = typeof process.getuid === "function" ? process.getuid() : 0;
+  const run: Run = (cmd, args) => {
+    if (cmd === "ps" && args.includes("-A")) return { status: 0, stdout: `  ${zpid} ${uid} S git\n` };
+    if (cmd === "ps") return spawnSync(cmd, args, { encoding: "utf8" }) as { status: number | null; stdout: string };
+    return { status: 0, stdout: "" };
+  };
+  assert.equal(gitAtWork(root, process.platform, run), false);
 });
 
 test("tasklist of git.exe: a quoted image name is a git running; its words of nothing running (any language) are none", () => {
@@ -33,7 +74,7 @@ test("a git at work in the research: its folder or one inside it; a git elsewher
     const ended = spawnSync(process.execPath, ["-e", ""]).pid!;
     const [a, b] = [process.pid, ended];
     const table =
-      (cwds: Record<number, string>, ps = `  ${a} ${uid} git\n  ${b} ${uid} git\n`): Run =>
+      (cwds: Record<number, string>, ps = `  ${a} ${uid} S git\n  ${b} ${uid} S git\n`): Run =>
       (cmd) =>
         cmd === "ps" ? { status: 0, stdout: ps } : { status: 0, stdout: Object.entries(cwds).map(([pid, dir]) => `p${pid}\nfcwd\nn${dir}`).join("\n") };
     assert.equal(gitAtWork(root, "darwin", table({ [a]: other, [b]: other })), false);
@@ -43,7 +84,7 @@ test("a git at work in the research: its folder or one inside it; a git elsewher
     assert.equal(gitAtWork(root, "darwin", table({ [b]: other })), true);
     assert.equal(gitAtWork(root, "darwin", table({ [a]: other })), false);
     // no git at all
-    assert.equal(gitAtWork(root, "darwin", table({}, `  9 ${uid} node\n`)), false);
+    assert.equal(gitAtWork(root, "darwin", table({}, `  9 ${uid} S node\n`)), false);
     // the table not readable: not told
     assert.equal(gitAtWork(root, "darwin", () => ({ status: null, stdout: "" })), undefined);
     const win = (stdout: string, status: number | null = 0): Run => (cmd) => {

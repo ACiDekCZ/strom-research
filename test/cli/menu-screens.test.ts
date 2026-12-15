@@ -95,9 +95,13 @@ function screens(out: string): string[] {
   return all;
 }
 
-/** What changes from run to run: the version, dates, the folders of the test. */
+/**
+ * What changes from run to run: the version, dates, the folders of the test, and what strom keeps beside the research
+ * (its caches hold stamps of the computer's folders and files: 1 kB or 2 kB as the run goes, found under load).
+ */
 function steady(text: string, w: World): string {
   return text
+    .replace(/((?:drží|hält) )\d+(?:[,.]\d+)? (?:kB|MB)\b/gu, "$1<size>")
     .split(w.dir)
     .join("<dir>")
     .replace(/\b\d+\.\d+\.\d+(?:-beta\.\d+)?\b/gu, "X.Y.Z")

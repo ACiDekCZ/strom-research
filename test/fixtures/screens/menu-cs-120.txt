@@ -39,7 +39,7 @@ Volba (Enter = 0 Zpět):
 Strom › Nastavení › Údržba
 
   [1]  Kontrola instalace
-  [2]  Místo na disku    strom si vedle výzkumu drží 1 kB
+  [2]  Místo na disku    strom si vedle výzkumu drží <size>
   [3]  Opravy stromu
   [5]  Co zálohovat      celou složku výzkumu, nebo zabalit
   [6]  Nahlásit problém  jeden soubor ZIP k odeslání (nic o lidech z rodokmenu)

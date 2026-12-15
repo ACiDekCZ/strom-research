@@ -7,7 +7,7 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
 
 ## 1.44.0
 
-*In Vorbereitung: die Betas bis 1.44.0-beta.4. Der Abschnitt ist mit dem Release vollständig.*
+*In Vorbereitung: die Betas bis 1.44.0-beta.5. Der Abschnitt ist mit dem Release vollständig.*
 
 - **Antworten aus der Strom-App:** eine in der Strom-App geschriebene Antwort auf eine Aufgabe, die auf eine wartet
   (eine Frage an die Familie, eine Präzisierung, worauf eine Aufgabe wartet), steht in der Warteschlange zuerst, und die
@@ -41,7 +41,10 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   Person zugeordneten Foto wird nicht mehr erneut gefragt, wen es zeigt; eine berichtigte Antwort ohne den erwarteten
   Wert sagt, was fehlt; eine an ihren Originalen geprüfte Angabe wird nur dann erneut zur Prüfung vorgeschlagen, wenn
   ein neues Original dazukommt, und eine zweite Lesung wird nicht mit einem Modell angeboten, das ihre Einträge schon
-  gelesen hat.
+  gelesen hat. Der Rat für einen neuen Kontext am Ende einer Sitzung nennt die Linie der Forschung, damit dieselbe
+  weitergeht. Unter Windows wird eine Brücke, deren Prozessnummer nach einem Neustart ein anderes Programm übernommen
+  hat, erkannt und neu gestartet, und `strom live stop` beendet nie ein anderes Programm. Eine alte Git-Sperre wird
+  auch nach dem beendeten Git eines anderen Programms freigegeben.
 
 ## 1.43.0
 
