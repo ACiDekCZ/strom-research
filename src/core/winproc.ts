@@ -5,6 +5,8 @@
 // read, nothing ended. A system not to be asked is said as such (undefined): what strom did before goes on.
 
 import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { spawnSync } from "node:child_process";
 
 /** A process as Windows says it: its program (node.exe), its command line where it may be read, when it started (ms). */
@@ -100,6 +102,79 @@ function standIn(env: NodeJS.ProcessEnv): ((pid: number) => WinProcess | null | 
       return undefined;
     }
   };
+}
+
+/**
+ * A bridge on Windows says it is alive (its beat): its number, its folder, when it started, written every BEAT_MS into
+ * the computer's temporary folder (never the research's: a cloud's folder would send it again and again). A beat of a
+ * moment ago, of that number, folder and start, is the bridge itself — told without asking Windows, which takes it two
+ * seconds (found on Windows: strom live, the menu, a session's start). A beat no longer fresh (the bridge ended with the
+ * computer: its number another program's since) proves nothing: Windows is asked as before (K076).
+ */
+export interface Beat {
+  pid: number;
+  root: string;
+  started: string;
+  at: number;
+}
+
+export const BEAT_MS = 5000;
+/** How long a beat holds: three of them missed (a bridge busy a moment) — far less than any start of Windows. */
+export const BEAT_FRESH_MS = 15_000;
+
+/**
+ * Where the beats are: Windows' temporary folder; STROM_TEST_BEAT_DIR (the sources only) a test's own — on any system.
+ * A test of Windows' answers (STROM_TEST_WIN_PROCESS) without it: no beats, Windows asked as the test says.
+ */
+export function beatDir(env: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform): string | undefined {
+  const sources = import.meta.url.endsWith(".ts");
+  if (sources && env.STROM_TEST_BEAT_DIR) return env.STROM_TEST_BEAT_DIR;
+  if (sources && env.STROM_TEST_WIN_PROCESS) return undefined;
+  return platform === "win32" ? path.join(os.tmpdir(), "strom-live") : undefined;
+}
+
+/** How often the bridge beats: BEAT_MS; STROM_TEST_BEAT_MS (the sources only) a test's own. */
+export function beatEvery(env: NodeJS.ProcessEnv = process.env): number {
+  const every = import.meta.url.endsWith(".ts") ? Number(env.STROM_TEST_BEAT_MS) : NaN;
+  return Number.isFinite(every) && every > 0 ? every : BEAT_MS;
+}
+
+function beatFile(dir: string, pid: number): string {
+  return path.join(dir, `${Math.trunc(pid)}.json`);
+}
+
+/** The bridge's beat written (whole, never half read); none where there are no beats. Never fails the bridge. */
+export function writeBeat(beat: Omit<Beat, "at">, env: NodeJS.ProcessEnv, now = Date.now()): void {
+  const dir = beatDir(env);
+  if (!dir) return;
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    const file = beatFile(dir, beat.pid);
+    fs.writeFileSync(`${file}.tmp`, JSON.stringify({ ...beat, at: now }));
+    fs.renameSync(`${file}.tmp`, file);
+  } catch {
+    // no beat: Windows asked, as before
+  }
+}
+
+/** The bridge's beat taken away as it ends. */
+export function dropBeat(pid: number, env: NodeJS.ProcessEnv): void {
+  const dir = beatDir(env);
+  if (dir) fs.rmSync(beatFile(dir, pid), { force: true });
+}
+
+/** The beat of process `pid` when it is fresh (written in the last BEAT_FRESH_MS), else undefined. */
+export function freshBeat(pid: number, env: NodeJS.ProcessEnv = process.env, now = Date.now()): Beat | undefined {
+  const dir = beatDir(env);
+  if (!dir || !Number.isInteger(pid) || pid <= 0) return undefined;
+  try {
+    const b = JSON.parse(fs.readFileSync(beatFile(dir, pid), "utf8")) as Partial<Beat>;
+    if (b.pid !== pid || typeof b.root !== "string" || typeof b.started !== "string" || typeof b.at !== "number") return undefined;
+    // (a beat from the future: a clock set back — no proof)
+    return b.at <= now + START_SLACK_MS && now - b.at <= BEAT_FRESH_MS ? (b as Beat) : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** Answers kept a moment (liveRunning is asked often — K063): a query takes Windows a good part of a second. */

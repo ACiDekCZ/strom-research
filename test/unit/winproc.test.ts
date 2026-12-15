@@ -5,7 +5,10 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { askWindows, bridgeOnWindows, parseWinProcess, provesBridge, START_SLACK_MS, winProcessQuery, type WinRun } from "../../src/core/winproc.ts";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { askWindows, BEAT_FRESH_MS, beatDir, bridgeOnWindows, dropBeat, freshBeat, parseWinProcess, provesBridge, START_SLACK_MS, winProcessQuery, writeBeat, type WinRun } from "../../src/core/winproc.ts";
 
 const STARTED = Date.parse("2026-11-18T11:00:00.000Z");
 const BRIDGE = '"C:\\Users\\Lhoták\\AppData\\Local\\Programs\\Strom\\node\\node.exe" "C:\\Users\\Lhoták\\AppData\\Local\\Programs\\Strom\\app-1.43.0\\dist\\cli.js" live serve';
@@ -73,4 +76,43 @@ test("bridgeOnWindows: only on Windows; an answer kept a moment, a fresh one whe
   assert.equal(bridgeOnWindows(424203, STARTED, { platform: "win32", env: {}, exec: bridge }), true);
   assert.equal(bridgeOnWindows(424204, STARTED, { platform: "win32", env: {}, exec: () => ({ status: null, stdout: "" }) }), undefined, "not to be asked: as before");
   assert.equal(bridgeOnWindows(424205, STARTED, { platform: "win32", env: {}, exec: () => ({ status: 0, stdout: "null" }) }), false, "no process of that number");
+});
+
+test("a bridge's beat (Windows' temporary folder; a test's own on any system): fresh it tells the bridge, old, from the future or another's never", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "strom beat ěš "));
+  try {
+    const env = { STROM_TEST_BEAT_DIR: dir };
+    // where: Windows' temporary folder; none elsewhere, none in a test of Windows' answers without a folder of its own
+    assert.equal(beatDir({}, "win32"), path.join(os.tmpdir(), "strom-live"));
+    assert.equal(beatDir({}, "darwin"), undefined);
+    assert.equal(beatDir({}, "linux"), undefined);
+    assert.equal(beatDir({ STROM_TEST_WIN_PROCESS: "x.json" }, "win32"), undefined);
+    assert.equal(beatDir(env, "linux"), dir);
+    const now = Date.parse("2026-12-15T10:00:00.000Z");
+    const beat = { pid: 4242, root: "C:\\Users\\Lhoták\\Strom\\Lhotákovi", started: "2026-12-15T09:00:00.000Z" };
+    writeBeat(beat, env, now);
+    assert.deepEqual(freshBeat(4242, env, now + 1000), { ...beat, at: now });
+    assert.ok(freshBeat(4242, env, now + BEAT_FRESH_MS));
+    // missed for longer (the bridge ended with the computer): no proof
+    assert.equal(freshBeat(4242, env, now + BEAT_FRESH_MS + 1), undefined);
+    // from the future (a clock set back): none
+    assert.equal(freshBeat(4242, env, now - START_SLACK_MS - 1), undefined);
+    // another number's: none
+    assert.equal(freshBeat(4243, env, now), undefined);
+    fs.writeFileSync(path.join(dir, "4244.json"), JSON.stringify({ ...beat, pid: 4242, at: now }));
+    assert.equal(freshBeat(4244, env, now), undefined);
+    fs.writeFileSync(path.join(dir, "4245.json"), "{half");
+    assert.equal(freshBeat(4245, env, now), undefined);
+    // the bridge ended: its beat gone
+    dropBeat(4242, env);
+    assert.equal(freshBeat(4242, env, now), undefined);
+    assert.deepEqual(fs.readdirSync(dir).sort(), ["4244.json", "4245.json"]);
+    // no beats here (not Windows, no test's folder): nothing written
+    if (process.platform !== "win32") {
+      writeBeat(beat, {}, now);
+      assert.equal(freshBeat(4242, {}, now), undefined);
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
