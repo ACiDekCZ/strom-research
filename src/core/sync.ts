@@ -64,14 +64,14 @@ import { bestGrade, checkReading, readingGrade, readingResult, readingSource, su
 import { earlierNoteTexts } from "./retractions.ts";
 import { mendAll } from "./damaged.ts";
 import { APP_FROM, sentByApp } from "./originals.ts";
-import { inTree, servedWithMedia } from "./treemedia.ts";
+import { inTree, servedCopy, servedWithMedia } from "./treemedia.ts";
 import { MediaReader, recordOfFile, storeRel, mimeOfForm, type MediaFact, type MediaResolve, type MediaUnreadable, type SMediaFile, type SMediaPlace } from "./appmedia.ts";
 import { cleanTitle, closesCircle, currentName, familiesAsPartner, formatName, foundTitles, gedcomTitledName, parseName, primaryName, sameName as sameWords, titledName } from "./people.ts";
 import { canonicalize } from "./json.ts";
 import { askShorterNote, shorterAsked, shorterWaiting, SHORTER_ORIGIN } from "./shorternote.ts";
 import { appIdBlocks, entryOf, idsAdded, joinIds, livePerson, matchByIds, personIndex, withoutIds, type AddedIds, type IdBlock } from "./originalids.ts";
 import { recordsBySha } from "./shaindex.ts";
-import { cropOfObje, gedAppRecords, type AppItemLeft, type AppRecordsIn, type AppRefs, type PortraitIn } from "./apprecords.ts";
+import { APP_CROPS_FILE, cropOfObje, gedAppRecords, type AppCropKept, type AppItemLeft, type AppRecordsIn, type AppRefs, type PortraitIn } from "./apprecords.ts";
 import { applyHouseChange, gedHouses, givenHouses, jsonHouses, planHouses, undoHouseAdd, undoHouseEdit, type HouseChange, type SHouse } from "./housesync.ts";
 
 // ── snapshots ────────────────────────────────────────────────────────────────
@@ -6254,6 +6254,59 @@ export function appPortraitsOf(incoming: Snapshot, refs: AppRefs): PortraitIn[] 
     out.push({ person, file: place.file, ...(place.crop ? { crop: place.crop } : {}) });
   }
   return out;
+}
+
+/**
+ * Whether the app that sends could hold the research's crop of a person's portrait, so that its portrait coming without
+ * one is the person's removal (spec 168; found 15. 12.: a crop whose original the research gave by its name alone — its
+ * working copy not on this computer — the app cannot tie to its source and drops it, and its send took every crop off):
+ * the crop was the research's at the send's `_STROM_HEAD` (of the same file — one written since by another window or
+ * device the app was never given; no head: none), and its source is in the app's tree — the original or working copy
+ * (`_STROM_SHA`, `_STROM_DATA`) a record at the person the research gives as a file, or (`_FAM`) the couple's photo of a
+ * family of the person the research gives so. Anything else: the crop stays.
+ */
+export function appCropsGiven(tree: Tree, incoming: Snapshot, shared: string | undefined): (person: string, kept: AppCropKept) => boolean {
+  const head = incoming.head;
+  if (!head || !/^[0-9a-f]{7,64}$/iu.test(head)) return () => false;
+  let atHead: Record<string, AppCropKept> | null | undefined;
+  const cropAtHead = (person: string): AppCropKept | undefined => {
+    if (atHead === undefined) {
+      atHead = null;
+      try {
+        const text = git.showFile(tree.root, head, APP_CROPS_FILE);
+        const got = text ? (JSON.parse(text) as { crops?: Record<string, AppCropKept> }) : undefined;
+        if (got?.crops && typeof got.crops === "object") atHead = got.crops;
+      } catch {
+        atHead = null;
+      }
+    }
+    return atHead?.[person];
+  };
+  let records: Input[] | undefined;
+  const served = new Map<string, boolean>();
+  const given = (rec: Input) => {
+    if (!served.has(rec.id)) served.set(rec.id, !!servedCopy(tree.root, shared, rec));
+    return served.get(rec.id)!;
+  };
+  const at = (rec: Input, ref: string, types?: readonly string[]) => !rec.retracted && (rec.links ?? []).some((l) => !l.retracted && l.ref === ref && (!types || types.includes(l.type)));
+  return (person, kept) => {
+    const was = cropAtHead(person);
+    if (!was || was.file !== kept.file) return false;
+    records ??= tree.list<Input>("input");
+    for (const [tag, value] of kept.lines) {
+      const v = value.trim();
+      if (tag === "_STROM_SHA" || tag === "_STROM_DATA") {
+        const sha = v.toLowerCase();
+        if (records.some((r) => (r.sha?.toLowerCase() === sha || r.working?.sha.toLowerCase() === sha) && at(r, person) && given(r))) return true;
+      } else if (tag === "_FAM") {
+        const id = /^@(F\d+)@$/u.exec(v)?.[1];
+        const fam = id ? tree.get<Family>(id) : undefined;
+        if (!fam || fam.retracted || fam.mergedInto || !(fam.partners ?? []).includes(person)) continue;
+        if (records.some((r) => at(r, fam.id, ["familyPhoto"]) && given(r))) return true;
+      }
+    }
+    return false;
+  };
 }
 
 /**
