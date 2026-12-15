@@ -14,15 +14,20 @@ const run: Run = (cmd, args, timeoutMs) => {
   return { status: r.error ? null : r.status, stdout: r.stdout ?? "" };
 };
 
-/** `ps -A -o pid= -o uid= -o comm=` read into the PIDs of git of user `uid` (any user when undefined). */
+/**
+ * `ps -A -o pid= -o uid= -o stat= -o comm=` read into the PIDs of git of user `uid` (any user when undefined). A zombie
+ * (state Z: a git that has ended, its parent not yet told) is none: it holds no lock and works nowhere (found on Linux
+ * under load: the ended gits of other programs, their folder no longer readable, taken as at work in the research).
+ */
 export function parsePsGits(text: string, uid?: number): number[] {
   const out: number[] = [];
   for (const line of text.split(/\r?\n/u)) {
-    const m = /^\s*(\d+)\s+(\d+)\s+(.+?)\s*$/u.exec(line);
+    const m = /^\s*(\d+)\s+(\d+)\s+(\S+)\s+(.+?)\s*$/u.exec(line);
     if (!m) continue;
     if (uid !== undefined && Number(m[2]) !== uid) continue;
+    if (m[3]!.startsWith("Z")) continue;
     // macOS names the program by its path, Linux by its name
-    const name = m[3]!.split("/").at(-1)!;
+    const name = m[4]!.split("/").at(-1)!;
     if (name === "git") out.push(Number(m[1]));
   }
   return out;
@@ -55,14 +60,30 @@ function cwdsOf(pids: number[], platform: NodeJS.Platform, exec: Run): Map<numbe
   return out;
 }
 
-/** Does this process still run? (POSIX; a process of another user runs too: EPERM.) */
-function alive(pid: number): boolean {
+/**
+ * Does this process still run? (POSIX; a process of another user runs too: EPERM.) A zombie answers the signal too, so it
+ * is asked of its state: Linux /proc, elsewhere one ps of that process (only for a git whose folder was not said).
+ */
+function alive(pid: number, platform: NodeJS.Platform, exec: Run): boolean {
   try {
     process.kill(pid, 0);
-    return true;
   } catch (e) {
-    return (e as NodeJS.ErrnoException).code === "EPERM";
+    if ((e as NodeJS.ErrnoException).code !== "EPERM") return false;
   }
+  if (platform === "linux") {
+    try {
+      // "pid (comm) S …": the state after the last parenthesis (a program's name may hold one)
+      const stat = fs.readFileSync(`/proc/${pid}/stat`, "utf8");
+      const state = stat.slice(stat.lastIndexOf(")") + 1).trim()[0];
+      return state !== "Z" && state !== "X";
+    } catch {
+      return false;
+    }
+  }
+  const r = exec("ps", ["-o", "stat=", "-p", String(pid)], 5000);
+  if (r.status === null) return true;
+  const state = r.stdout.trim();
+  return state !== "" && !state.startsWith("Z");
 }
 
 function real(p: string): string {
@@ -91,17 +112,17 @@ export function gitAtWork(root: string, platform: NodeJS.Platform = process.plat
       if (r.status !== 0) return undefined;
       return tasklistNamesGit(r.stdout);
     }
-    const r = exec("ps", ["-A", "-o", "pid=", "-o", "uid=", "-o", "comm="], 5000);
+    const r = exec("ps", ["-A", "-o", "pid=", "-o", "uid=", "-o", "stat=", "-o", "comm="], 5000);
     if (r.status !== 0 || !r.stdout.trim()) return undefined;
     const pids = parsePsGits(r.stdout, typeof process.getuid === "function" ? process.getuid() : undefined);
     if (!pids.length) return false;
     const cwds = cwdsOf(pids, platform, exec);
     const here = real(root);
     // a git whose folder is not said: one still running is taken as at work in the research; one ended between the two
-    // looks (lsof says only those running — found under load: short gits of other folders) is none
+    // looks (lsof says only those running — found under load: short gits of other folders), a zombie included, is none
     return pids.some((pid) => {
       const dir = cwds.get(pid);
-      return dir === undefined ? alive(pid) : within(here, real(dir));
+      return dir === undefined ? alive(pid, platform, exec) : within(here, real(dir));
     });
   } catch {
     return undefined;
