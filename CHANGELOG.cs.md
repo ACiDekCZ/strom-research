@@ -33,7 +33,10 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
 - **Drobné opravy:** agent si ve své session už nevyžaduje celý přehled před každým příkazem; nastavení gitu výzkumu,
   která by spustila program, se odmítnou s vysvětlením; u fotky přiřazené k osobě se už znovu nezjišťuje, koho
   ukazuje; oprava odpovědi bez očekávané hodnoty řekne, co chybí; údaj ověřený proti originálům se k ověření znovu
-  nabídne, jen když přibude nový originál, a „přečíst znovu“ se nenabídne modelem, který jeho zápisy už četl.
+  nabídne, jen když přibude nový originál, a „přečíst znovu“ se nenabídne modelem, který jeho zápisy už četl. Rada pro
+  nový kontext po skončení session jmenuje linii výzkumu, aby se pokračovalo tou samou. Na Windows se most, jehož
+  číslo procesu po restartu převzal jiný program, pozná a spustí znovu a `strom live stop` jiný program nikdy
+  neukončí. Starý zámek gitu se uvolní i po skončeném gitu jiného programu.
 
 ## 1.43.0
 

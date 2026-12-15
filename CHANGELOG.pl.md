@@ -35,7 +35,10 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   badania, które uruchomiłyby program, są odrzucane z wyjaśnieniem; przy zdjęciu przypisanym do osoby nie ustala się
   już ponownie, kogo pokazuje; poprawiona odpowiedź bez oczekiwanej wartości mówi, czego brakuje; dana sprawdzona
   z oryginałami jest ponownie proponowana do sprawdzenia tylko wtedy, gdy dojdzie nowy oryginał, a ponowne odczytanie
-  nie jest proponowane modelem, który jej wpisy już czytał.
+  nie jest proponowane modelem, który jej wpisy już czytał. Rada dla nowego kontekstu po zakończeniu sesji podaje
+  linię badania, aby kontynuować tę samą. W systemie Windows most, którego numer procesu po ponownym uruchomieniu
+  przejął inny program, zostaje rozpoznany i uruchomiony ponownie, a `strom live stop` nigdy nie kończy innego
+  programu. Stara blokada gita zostaje zwolniona także po zakończeniu gita innego programu.
 
 ## 1.43.0
 

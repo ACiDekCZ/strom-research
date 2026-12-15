@@ -36,7 +36,10 @@ The changes of each version in short. The full notes and the install lines are o
   research's git settings that would run a program are refused and explained; a picture put at a person is never
   asked about again as to whom it shows; an answer set right without its expected value says what is missing; a fact
   checked against its originals is proposed for a check again only when a new original is cited, and a second reading
-  is not offered with a model that has read its records already.
+  is not offered with a model that has read its records already. At the end of a session, the advice for a fresh
+  context names the line of the research, so that the same one goes on. On Windows, a bridge whose process number
+  another program took after a restart is recognized and started again, and `strom live stop` never ends another
+  program. A stale git lock is freed also after another program's git has ended.
 
 ## 1.43.0
 
