@@ -38,7 +38,8 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   nie jest proponowane modelem, który jej wpisy już czytał. Rada dla nowego kontekstu po zakończeniu sesji podaje
   linię badania, aby kontynuować tę samą. W systemie Windows most, którego numer procesu po ponownym uruchomieniu
   przejął inny program, zostaje rozpoznany i uruchomiony ponownie, a `strom live stop` nigdy nie kończy innego
-  programu. Stara blokada gita zostaje zwolniona także po zakończeniu gita innego programu.
+  programu. Stara blokada gita zostaje zwolniona także po zakończeniu gita innego programu. Więź dziecka, której badanie
+  nie zna, nie jest już zgłaszana jako niezapisana zmiana, gdy drzewo wraca z aplikacji Strom.
 
 ## 1.43.0
 

@@ -42,7 +42,8 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   gelesen hat. Der Rat für einen neuen Kontext am Ende einer Sitzung nennt die Linie der Forschung, damit dieselbe
   weitergeht. Unter Windows wird eine Brücke, deren Prozessnummer nach einem Neustart ein anderes Programm übernommen
   hat, erkannt und neu gestartet, und `strom live stop` beendet nie ein anderes Programm. Eine alte Git-Sperre wird
-  auch nach dem beendeten Git eines anderen Programms freigegeben.
+  auch nach dem beendeten Git eines anderen Programms freigegeben. Eine Bindung eines Kindes, die die Forschung nicht
+  kennt, wird nicht mehr als nicht geschriebene Änderung gemeldet, wenn der Baum aus der Strom-App zurückkommt.
 
 ## 1.43.0
 
