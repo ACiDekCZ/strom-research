@@ -231,6 +231,7 @@
   "ui.ask.offer": "Erklärt auch der Agent als Hilfe zu Strom (er liest nur, ändert nichts): {command}",
   "ui.link.what.ask": "ein Gespräch mit dem Agenten ({agent}) als Hilfe zu Strom: er liest nur und erklärt, ändert nichts.",
   "ui.link.ask.question": "Die Frage aus der Strom-App: {question}",
+  "ui.chat.line.say": "Machen wir mit der Forschung {name} ({research}) weiter: führe `strom session start --research {research}` aus.",
   "ui.chat.task.say": "Nehmen wir uns die Aufgabe {task} vor: {what} Sie wartet auf: {on} ({group}). Führe `strom task show {task}` und `strom guide waiting` aus und führe mich Schritt für Schritt hindurch.",
   "ui.chat.task.more.say": "Dazu noch die anderen Aufgaben, die an derselben Stelle warten: {tasks} – führe `strom task show` auch für jede davon aus.",
   "ui.chat.task.open.say": "Gehen wir jetzt die Aufgabe {task} durch: {what} Führe `strom task show {task}` aus, übernimm sie (`strom session start {task}`) und führe mich Schritt für Schritt hindurch.",

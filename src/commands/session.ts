@@ -2499,10 +2499,17 @@ function freshContext(ctx: Context, tree: Tree, s: Session): string {
     // no views
   }
   const how = CLEAR[detectAgent(ctx.env) ?? ""];
+  const clear = how ? `typing ${how}` : "a new conversation";
+  // the session's research with tasks left: the user's words for the fresh context to go on with it (`strom` alone takes
+  // the next task of the whole queue, maybe of another research — K075)
+  const line = s.research ? tree.get<Research>(s.research) : undefined;
+  const goesOn = line?.state === "active" && taskQueue(tree, { research: line.id, strategy: ctx.settings.strategy(tree.config) }).length ? line : undefined;
   return lines(
     "",
     `next task: best in a fresh context${images ? ` — this session opened ${counted(images, "image")}, and they stay in yours` : ""}. Nothing is lost: strom keeps it all.`,
-    `  Suggest it to the user in a sentence: ${how ? `typing ${how}` : "a new conversation"}, then \`strom\` goes on. A long queue: suggest letting the agent`,
+    goesOn
+      ? `  Suggest it to the user in a sentence: ${clear}, then the research ${goesOn.name} (${goesOn.id}) goes on with their words "${ui(tree.lang, "ui.chat.line.say", { name: goesOn.name, research: goesOn.id })}" (\`strom\` alone: the next task of the whole queue). A long queue: suggest letting the agent`
+      : `  Suggest it to the user in a sentence: ${clear}, then \`strom\` goes on. A long queue: suggest letting the agent`,
     "  work on its own (strom's menu) — every task in a fresh session. If they would rather go on here, go on.",
   );
 }

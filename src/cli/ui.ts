@@ -195,6 +195,7 @@ export const UI = {
   "ui.ask.offer": "Explained also by the agent as Strom's help (it only reads, changes nothing): {command}",
   "ui.link.what.ask": "a conversation with the agent ({agent}) as Strom's help: it only reads and explains, changes nothing.",
   "ui.link.ask.question": "The question from the Strom app: {question}",
+  "ui.chat.line.say": "Let us go on with the research {name} ({research}): run `strom session start --research {research}`.",
   "ui.chat.task.say": "Let us take up task {task}: {what} It waits for: {on} ({group}). Run `strom task show {task}` and `strom guide waiting`, then lead me through it step by step.",
   "ui.chat.task.more.say": "Along with it, the other tasks waiting at the same place: {tasks} — run `strom task show` for each of them too.",
   "ui.chat.task.open.say": "Let us go through task {task} now: {what} Run `strom task show {task}`, take it up (`strom session start {task}`) and lead me through it step by step.",

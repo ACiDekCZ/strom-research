@@ -231,6 +231,7 @@
   "ui.ask.offer": "Vysvětlí i agent jako nápověda ke Stromu (jen čte, nic nemění): {command}",
   "ui.link.what.ask": "rozhovor s agentem ({agent}) jako nápověda ke Stromu: jen čte a vysvětluje, nic nemění.",
   "ui.link.ask.question": "Otázka z aplikace Strom: {question}",
+  "ui.chat.line.say": "Pokračujme ve výzkumu {name} ({research}): spusť `strom session start --research {research}`.",
   "ui.chat.task.say": "Pojďme na úkol {task}: {what} Čeká na: {on} ({group}). Spusť `strom task show {task}` a `strom guide waiting` a proveď mě tím krok za krokem.",
   "ui.chat.task.more.say": "K tomu ještě další úkoly, které čekají na stejném místě: {tasks} – spusť `strom task show` i pro každý z nich.",
   "ui.chat.task.open.say": "Pojďme teď projít úkol {task}: {what} Spusť `strom task show {task}`, vezmi si ho (`strom session start {task}`) a proveď mě jím krok za krokem.",
