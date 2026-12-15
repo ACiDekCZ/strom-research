@@ -125,3 +125,44 @@ test("the app's JSON: a child's ties to each parent (parentRelTypes) are read th
   ]);
   w.cleanup();
 });
+
+test("a tie the research does not know (unknown), beside a stepfather's: the app's birth it gives back is no change; a real change of it still taken (K1215)", opts, async () => {
+  const w = new World();
+  await w.withTree("Lhotákovi");
+  const first = path.join(w.dir, "first.ged");
+  const kids = [
+    ...indi(1, "Jan /Lhoták/", "M", ["1 FAMS @F1@"]),
+    ...indi(2, "Marie /Lhotáková/", "F", ["1 FAMS @F1@"]),
+    ...indi(3, "Petr /Lhoták/", "M", ["1 BIRT", "2 DATE 1905", "1 FAMC @F1@"]),
+    ...indi(4, "Eva /Lhotáková/", "F", ["1 BIRT", "2 DATE 1908", "1 FAMC @F1@"]),
+  ];
+  fs.writeFileSync(first, ged([...head0, ...kids, "0 @F1@ FAM", "1 HUSB @I1@", "1 WIFE @I2@", "1 CHIL @I3@", "1 CHIL @I4@"]));
+  await w.ok(["sync", first, "--apply", "--force"]);
+  // Petr: Jan's stepson, his tie to Marie unknown; Eva: unknown to both
+  await w.ok(["family", "edit", "F0001", "--child", "P0003", "--relation", "unknown", "--reason", "the record says neither"]);
+  await w.ok(["family", "edit", "F0001", "--child", "P0003", "--relation", "step", "--parent", "P0001", "--reason", "the baptism names Jan as stepfather"]);
+  await w.ok(["family", "edit", "F0001", "--child", "P0004", "--relation", "unknown", "--reason", "the record says neither"]);
+  const tied = [["F0001", "P0001+P0002", [["P0003", "unknown", { P0001: "step" }], ["P0004", "unknown"]]]];
+  assert.deepEqual(familiesOf(w), tied);
+  const out = path.join(w.dir, "app.ged");
+  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", out]);
+  assert.match(fs.readFileSync(out, "utf8"), /1 CHIL @P0003@\n2 _FREL Step\n2 _MREL Unknown\n/);
+  const id = JSON.parse(fs.readFileSync(path.join(w.cwd, "strom.json"), "utf8")).id as string;
+  const send = (fam: string[]) => {
+    const head = execFileSync("git", ["rev-parse", "HEAD"], { cwd: w.cwd, encoding: "utf8" }).trim();
+    const file = path.join(w.dir, `send-${fam.length}-${head.slice(0, 7)}.ged`);
+    fs.writeFileSync(file, ged([...head0, `1 _STROM_TREE ${id}`, `1 _STROM_HEAD ${head}`, ...refn([...kids, ...fam])]));
+    return file;
+  };
+  // the app has no word for unknown: it gives Petr back _FREL Step + _MREL Natural, Eva with nothing — no change, nothing said
+  const back = ["0 @F1@ FAM", "1 HUSB @I1@", "1 WIFE @I2@", "1 CHIL @I3@", "2 _FREL Step", "2 _MREL Natural", "1 CHIL @I4@"];
+  const r = (await w.ok(["sync", send(back), "--apply", "--json"])).json;
+  assert.deepEqual(r.changes, []);
+  assert.deepEqual(r.notWritten ?? [], []);
+  assert.deepEqual(familiesOf(w), tied);
+  // a real change still taken: Petr adopted by Marie in the app; the research's unknown of Eva kept beside a stepfather
+  const adopted = (await w.ok(["sync", send(["0 @F1@ FAM", "1 HUSB @I1@", "1 WIFE @I2@", "1 CHIL @I3@", "2 _FREL Step", "2 _MREL Adopted", "1 CHIL @I4@", "2 _FREL Step", "2 _MREL Natural"]), "--apply", "--json"])).json;
+  assert.deepEqual((adopted.changes as { kind: string; action: string }[]).map((c) => [c.kind, c.action]), [["child.relation", "add"], ["child.relation", "add"]]);
+  assert.deepEqual(familiesOf(w), [["F0001", "P0001+P0002", [["P0003", "step", { P0002: "adopted" }], ["P0004", "step", { P0002: "unknown" }]]]]);
+  w.cleanup();
+});

@@ -4534,14 +4534,21 @@ function planned(
       const theirs = Object.fromEntries(shared.map((p) => [p, tieOf(f, fileKey(c), f.partners[partners.indexOf(p)] ?? p)]));
       const mine = Object.fromEntries(shared.map((p) => [p, tieOf(o, c, p)]));
       const given = b?.children.includes(c) ? Object.fromEntries(shared.map((p) => [p, tieOf(b, c, p)])) : undefined;
-      const same = (x: Record<string, string>, y: Record<string, string>) => shared.every((p) => x[p] === y[p]);
+      // the app has no word for unknown: its birth (Natural, or nothing said) is the research's unknown given back, never
+      // a change (K1215: _MREL Unknown came back Natural, said not written at every send)
+      const tie = (t: string, x: string) => t === x || (t === "birth" && x === "unknown");
+      const same = (x: Record<string, string>, y: Record<string, string>) => shared.every((p) => tie(x[p]!, y[p]!));
       if (same(theirs, mine) || (given && same(theirs, given))) continue;
-      // only more said where the research says birth: the file's word; the user's edit of what was given: theirs; a tie
-      // the file no longer names (a copy of the app from an export that did not give it: PEDI step it never read) only said
-      const less = shared.some((p) => theirs[p] === "birth" && mine[p] !== "birth");
-      const adds = shared.every((p) => theirs[p] === mine[p] || mine[p] === "birth");
+      // only more said where the research says birth or unknown: the file's word; the user's edit of what was given:
+      // theirs; a tie the file no longer names (a copy of the app from an export that did not give it: PEDI step it never
+      // read) only said
+      const open = (x: string) => x === "birth" || x === "unknown";
+      const less = shared.some((p) => theirs[p] === "birth" && !open(mine[p]!));
+      const adds = shared.every((p) => tie(theirs[p]!, mine[p]!) || open(mine[p]!));
       const action = less ? "report" : adds ? "add" : given && same(given, mine) ? "correct" : "report";
-      push({ kind: "child.relation", action, family: fam.id, partners, child: c, person: c, name: incoming.persons.get(fileKey(c))?.names[0] ?? c, ties: { [c]: theirs }, text: shared.map((p) => `${p}:${theirs[p]}`).join(" ") });
+      // what is written: the file's word, the research's unknown kept where the app could only say birth
+      const word = Object.fromEntries(shared.map((p) => [p, tie(theirs[p]!, mine[p]!) ? mine[p]! : theirs[p]!]));
+      push({ kind: "child.relation", action, family: fam.id, partners, child: c, person: c, name: incoming.persons.get(fileKey(c))?.names[0] ?? c, ties: { [c]: word }, text: shared.map((p) => `${p}:${word[p]}`).join(" ") });
     }
     const both = [...new Set([...o.partners, ...partners])];
     factsDiff({ family: fam.id, partners: both }, f.facts, o.facts, b?.facts, true, f.cites);
@@ -6446,7 +6453,10 @@ function moveChild(tree: Tree, child: string, from: string, to: string, reason: 
 function tiedLink(partners: string[], link: ChildLink, by: Record<string, string>): ChildLink {
   const tie = (p: string): ChildRelation => {
     const r = by[p] as ChildRelation | undefined;
-    return r && CHILD_RELATIONS.includes(r) ? r : (link.relations?.[p] ?? link.relation);
+    const had = link.relations?.[p] ?? link.relation;
+    // the app's birth is all it can say of the research's unknown (it has no word for it): unknown kept (K1215)
+    if (r === "birth" && had === "unknown") return had;
+    return r && CHILD_RELATIONS.includes(r) ? r : had;
   };
   const each = partners.map(tie);
   if (!each.length) return link;

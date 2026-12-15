@@ -7,7 +7,7 @@ The changes of each version in short. The full notes and the install lines are o
 
 ## 1.44.0
 
-*In preparation: the betas up to 1.44.0-beta.5. The section is complete with the release.*
+*In preparation: the betas up to 1.44.0-beta.6. The section is complete with the release.*
 
 - **Answers from the Strom app:** an answer written in the Strom app to a task that waits for one (a question to the
   family, a clarification, what a task waits for) goes first in the queue, and the task shows it as answered; until the
@@ -41,7 +41,8 @@ The changes of each version in short. The full notes and the install lines are o
   is not offered with a model that has read its records already. At the end of a session, the advice for a fresh
   context names the line of the research, so that the same one goes on. On Windows, a bridge whose process number
   another program took after a restart is recognized and started again, and `strom live stop` never ends another
-  program. A stale git lock is freed also after another program's git has ended.
+  program. A stale git lock is freed also after another program's git has ended. A child's tie the research does not
+  know is no longer reported as a change not written when the tree comes back from the Strom app.
 
 ## 1.43.0
 
