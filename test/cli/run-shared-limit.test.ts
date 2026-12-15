@@ -11,6 +11,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawn } from "node:child_process";
 import { World, hasGit, readJsonFile } from "../helpers.ts";
+import { acquireLock } from "../../src/core/lock.ts";
+import { agentKey } from "../../src/core/machine.ts";
 
 const opts = { skip: !hasGit, timeout: 180_000 };
 const CLI = path.join(import.meta.dirname, "..", "..", "src", "cli.ts");
@@ -120,14 +122,21 @@ test("--loop under a gate: another run's limit is waited out (paused, its reason
   const { w, trees, shared } = await twoTrees();
   const g = gate(w, shared);
   await w.ok(["config", "set", "run.gate", "zkouska"], { tty: true, answers: ["y"] });
-  // another run of this computer met the limit a moment ago: it resets in 3 s
+  // the gate's turn held here: the run comes up and waits for it before it looks at the limit (a busy computer starts
+  // node and the run in more than the 3 s below — the limit had reset before the run looked, it never paused: found
+  // under load)
   fs.mkdirSync(path.join(shared, "agents"), { recursive: true });
+  const turn = acquireLock(path.join(shared, "agents", `gate-${agentKey("script", w.env)}.lock`), { owner: "test", waitMs: 0, staleMs: 600_000, maxAgeMs: 600_000, machine: true });
+  const child = strom(w, trees[1]!, ["run", "--agent", "script", "--loop", "--max", "1", "--json"], { AGENT_MODE: "echo" });
+  const workers = path.join(trees[1]!, ".strom", "workers");
+  const noted = (end: string) => (fs.existsSync(workers) ? fs.readdirSync(workers).filter((f) => f.startsWith("run-") && f.endsWith(end)) : []);
+  await until(() => noted(".json").length === 1, 180_000);
+  // another run of this computer met the limit a moment ago: it resets in 3 s; the turn let go
   const resets = Date.now() + 3000;
   fs.writeFileSync(path.join(shared, "agents", "limit-script.json"), JSON.stringify({ until: new Date(resets).toISOString(), since: new Date().toISOString(), by: "run-1-Lhoták", agent: "script" }));
-  const child = strom(w, trees[1]!, ["run", "--agent", "script", "--loop", "--max", "1", "--json"], { AGENT_MODE: "echo" });
+  turn();
   // paused while it waits, the reason the limit (the Strom app hears it)
-  const workers = path.join(trees[1]!, ".strom", "workers");
-  const paused = () => (fs.existsSync(workers) ? fs.readdirSync(workers).filter((f) => f.endsWith(".paused")) : []);
+  const paused = () => noted(".paused");
   await until(() => paused().length === 1, 30_000);
   assert.equal(JSON.parse(fs.readFileSync(path.join(workers, paused()[0]!), "utf8")).reason, "limit plánu agenta se vyčerpal – práce pokračuje po jeho obnově");
   const r = await child;
