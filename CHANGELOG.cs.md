@@ -23,8 +23,6 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   médií, mezi památkově chráněnými stavbami znalostní báze a ve starých volných obrázcích jeho obce – a přidá pohled
   vyříznutý z ortofotomapy; dům bez obrázku dostane úkol obrázek dohledat a snímek z panoramatu čeká jako úkol pro
   člověka. Obrázek bez volné licence se převezme jen tam, kde to výzkum dovolí, a jen pro soukromé použití.
-- **Uvolněné čekání na dotaz archivu:** úkol čekající na snímky archivu, na které se už žádný dotaz neptá, se vrátí do
-  fronty.
 - **Kde dům stojí:** obrázek domu se hledá, až když je známo, kde dům stojí; domy jedné obce dostanou jeden úkol na
   určení polohy s adresáři, plány, katastrem a starými mapami, s domy téže ulice, které už polohu mají, a
   s přejmenováními a přečíslováními ulic v obci (`strom house add street`). Dům, jehož polohu nejde určit, se tak
@@ -43,6 +41,7 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   načtení stromu z aplikace Strom už nehlásí jako nezapsaná změna. Odkaz z aplikace Strom najde i výzkum mimo složku
   rodokmenů: strom si ho zapamatuje a `strom doctor` na dosud nezapamatovaný upozorní. Na Windows zůstane okno odkazu,
   který skončí chybou, otevřené a `strom live` je rychlejší.
+  Úkol čekající na snímky archivu, na které se už žádný dotaz neptá, se vrátí do fronty.
 
 ## 1.43.0
 

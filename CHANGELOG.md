@@ -24,8 +24,6 @@ The changes of each version in short. The full notes and the install lines are o
   media collection, listed buildings of the knowledge base, old free pictures of its municipality — and adds a view cut
   from the orthophoto map; a house without a picture gets a task to look for one, and a panorama snapshot waits as a
   task for a person. A picture without a free license is taken in only where the research allows it, for private use.
-- **A wait for an archive's question set free:** a task waiting for an archive's images that no question asks any more
-  comes back to the queue.
 - **Where the house stands:** a picture of a house is looked for only once it is known where the house stands; the
   houses of one municipality get one task finding where they stand, with the address books, plans, cadastre and old
   maps, the houses of the same street already located and the renamings and renumberings of streets in the
@@ -46,6 +44,7 @@ The changes of each version in short. The full notes and the install lines are o
   know is no longer reported as a change not written when the tree comes back from the Strom app. A link of the Strom
   app finds also a research outside the folder of family trees: strom remembers it, and `strom doctor` warns of one
   not remembered yet. On Windows, the window of a link that ends with an error stays open, and `strom live` is faster.
+  A task waiting for an archive's images that no question asks any more comes back to the queue.
 
 ## 1.43.0
 

@@ -26,8 +26,6 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   fügt eine aus dem Orthofoto geschnittene Ansicht hinzu; ein Haus ohne Bild bekommt eine Aufgabe, eines zu suchen, und
   eine Panorama-Aufnahme wartet als Aufgabe für einen Menschen. Ein Bild ohne freie Lizenz wird nur übernommen, wo die
   Forschung es erlaubt, und nur für den privaten Gebrauch.
-- **Ein freigegebenes Warten auf die Frage eines Archivs:** eine Aufgabe, die auf Aufnahmen eines Archivs wartet, nach
-  denen keine Frage mehr fragt, kommt in die Warteschlange zurück.
 - **Wo das Haus steht:** ein Bild eines Hauses wird erst gesucht, wenn bekannt ist, wo das Haus steht; die Häuser
   einer Gemeinde bekommen eine Aufgabe, ihre Lage zu bestimmen, mit Adressbüchern, Plänen, Kataster und alten Karten,
   den schon verorteten Häusern derselben Straße und den Umbenennungen und Umnummerierungen von Straßen der Gemeinde
@@ -51,6 +49,8 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   Link der Strom-App findet auch eine Forschung außerhalb des Ordners der Stammbäume: strom merkt sie sich, und
   `strom doctor` weist auf eine noch nicht gemerkte hin. Unter Windows bleibt das Fenster eines Links, der mit einem
   Fehler endet, offen, und `strom live` ist schneller.
+  Eine Aufgabe, die auf Aufnahmen eines Archivs wartet, nach denen keine Frage mehr fragt, kommt in die
+  Warteschlange zurück.
 
 ## 1.43.0
 
