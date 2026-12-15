@@ -7,7 +7,7 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
 
 ## 1.44.0
 
-*W przygotowaniu: bety do 1.44.0-beta.7. Sekcja będzie kompletna z wydaniem.*
+*W przygotowaniu: bety do 1.44.0-beta.8. Sekcja będzie kompletna z wydaniem.*
 
 - **Odpowiedzi z aplikacji Strom:** odpowiedź napisana w aplikacji Strom na zadanie, które na nią czeka (pytanie do
   rodziny, doprecyzowanie, na co zadanie czeka), trafia w kolejce na pierwsze miejsce, a zadanie pokazuje ją jako
@@ -26,13 +26,14 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   mediów, wśród zabytkowych budynków bazy wiedzy, w starych wolnych obrazach jego gminy – i dodaje widok wycięty
   z ortofotomapy; dom bez obrazu dostaje zadanie, by go odszukać, a zdjęcie z panoramy czeka jako zadanie dla człowieka.
   Obraz bez wolnej licencji zostaje przejęty tylko tam, gdzie badanie na to pozwala, i tylko do użytku prywatnego.
-- **Zwolnione czekanie na pytanie archiwum:** zadanie czekające na skany archiwum, o które nie pyta już żadne pytanie,
-  wraca do kolejki.
 - **Gdzie stoi dom:** obrazu domu szuka się dopiero wtedy, gdy wiadomo, gdzie dom stoi; domy jednej gminy dostają
   jedno zadanie ustalenia położenia, z księgami adresowymi, planami, katastrem i starymi mapami, z domami tej samej
   ulicy, które mają już położenie, oraz ze zmianami nazw i numeracji ulic w gminie (`strom house add street`). Dom,
   którego położenia nie da się ustalić, zostaje tak zapisany (`strom house add location --none`), a szukanie jego
   obrazu kończy się bez sesji agenta, dopóki nie znajdzie się coś nowego.
+- **Zmiany z aplikacji Strom zostają:** miejsce lub dana poprawione w aplikacji Strom tylko w wielkości liter zostają
+  zapisane jako zmiana; wysłanie z aplikacji Strom nie usuwa już wykadrowań portretów, których aplikacja nie mogła mieć,
+  a wykadrowania usunięte wcześniejszym wysłaniem wracają po aktualizacji jeden raz same, po wykonaniu kopii zapasowej.
 - **Drobne poprawki:** agent w swojej sesji nie wymaga już całego przeglądu przed każdym poleceniem; ustawienia gita
   badania, które uruchomiłyby program, są odrzucane z wyjaśnieniem; przy zdjęciu przypisanym do osoby nie ustala się
   już ponownie, kogo pokazuje; poprawiona odpowiedź bez oczekiwanej wartości mówi, czego brakuje; dana sprawdzona
@@ -45,6 +46,7 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   znajduje także badanie poza folderem drzew genealogicznych: strom je zapamiętuje, a `strom doctor` ostrzega przed
   jeszcze niezapamiętanym. W systemie Windows okno linku, który kończy się błędem, pozostaje otwarte, a `strom live`
   działa szybciej.
+  Zadanie czekające na skany archiwum, o które nie pyta już żadne pytanie, wraca do kolejki.
 
 ## 1.43.0
 

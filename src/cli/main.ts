@@ -32,6 +32,7 @@ import { settleProven } from "../core/provenfix.ts";
 import { settleHeldProposals, settleOrigins } from "../core/originfix.ts";
 import { settleClips } from "../core/clipmerge.ts";
 import { settleSharperWaits } from "../core/sharperwaitfix.ts";
+import { settleCropsBack } from "../core/cropfix.ts";
 import { settleNotes } from "../core/notefix.ts";
 import { liveRunning, reviveLive, startLive } from "../core/live.ts";
 import { revivePhone } from "../core/phone.ts";
@@ -551,6 +552,14 @@ async function mainOf(argv: string[], io: IO, env: Env, cwd: string): Promise<nu
           if (done?.backup) io.stderr(`${backupSaid(ctx, done.backup)}\n`);
         } catch {
           // another computer's seal, a tree at work: its bridge's start sets them right
+        }
+        // …and the crops of the portraits a send of the Strom app took off all at once, the app having kept none of them
+        // (1215): put back once, of the same portrait, where the person has none since (one commit, backed up first)
+        try {
+          const done = settleCropsBack(Tree.open(k.root, env), last ? { from: last } : {});
+          if (done?.backup) io.stderr(`${backupSaid(ctx, done.backup)}\n`);
+        } catch {
+          // another computer's seal, a tree at work: its bridge's start puts them back
         }
         // …and the agents' hooks this strom writes (their time limits, K059): in the research's settings before its next
         // conversation, also one opened in the agent's app without strom (once, one commit)

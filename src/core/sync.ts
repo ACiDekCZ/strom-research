@@ -64,14 +64,14 @@ import { bestGrade, checkReading, readingGrade, readingResult, readingSource, su
 import { earlierNoteTexts } from "./retractions.ts";
 import { mendAll } from "./damaged.ts";
 import { APP_FROM, sentByApp } from "./originals.ts";
-import { inTree, servedWithMedia } from "./treemedia.ts";
+import { inTree, servedCopy, servedWithMedia } from "./treemedia.ts";
 import { MediaReader, recordOfFile, storeRel, mimeOfForm, type MediaFact, type MediaResolve, type MediaUnreadable, type SMediaFile, type SMediaPlace } from "./appmedia.ts";
 import { cleanTitle, closesCircle, currentName, familiesAsPartner, formatName, foundTitles, gedcomTitledName, parseName, primaryName, sameName as sameWords, titledName } from "./people.ts";
 import { canonicalize } from "./json.ts";
 import { askShorterNote, shorterAsked, shorterWaiting, SHORTER_ORIGIN } from "./shorternote.ts";
 import { appIdBlocks, entryOf, idsAdded, joinIds, livePerson, matchByIds, personIndex, withoutIds, type AddedIds, type IdBlock } from "./originalids.ts";
 import { recordsBySha } from "./shaindex.ts";
-import { cropOfObje, gedAppRecords, type AppItemLeft, type AppRecordsIn, type AppRefs, type PortraitIn } from "./apprecords.ts";
+import { APP_CROPS_FILE, cropOfObje, gedAppRecords, type AppCropKept, type AppItemLeft, type AppRecordsIn, type AppRefs, type PortraitIn } from "./apprecords.ts";
 import { applyHouseChange, gedHouses, givenHouses, jsonHouses, planHouses, undoHouseAdd, undoHouseEdit, type HouseChange, type SHouse } from "./housesync.ts";
 
 // ── snapshots ────────────────────────────────────────────────────────────────
@@ -414,6 +414,8 @@ const OUR_SOURCE = /^S\d{4,}$/;
 const fold = (s: string | undefined) => (s ? foldText(s).replace(/\s+/g, " ").trim() : "");
 /** Lower case, accents kept: "Dvořak" is not "Dvořák" — a corrected accent is an edit. */
 const exact = (s: string | undefined) => (s ? s.normalize("NFC").toLocaleLowerCase().replace(/\s+/g, " ").trim() : "");
+/** As exact, the case kept: a place or a value whose case alone the user changed (K1215) — never a key of a pairing. */
+const cased = (s: string | undefined) => (s ? s.normalize("NFC").replace(/\s+/g, " ").trim() : "");
 /** Christening and baptism are one fact here, as in the import. */
 /** A kind for a comparison: a christening is a baptism; a graduation the Strom app keeps as education (it reads GRAD so, 1130). */
 const kindOf = (k: string) => (k === "CHR" ? "BAPM" : k === "GRAD" ? "EDUC" : k);
@@ -3202,6 +3204,11 @@ export interface Change {
   uncited?: string[];
   /** fact.changed: what of the research's fact the user took off in the app, the fact kept (B-1). */
   off?: ("date" | "place" | "value")[];
+  /**
+   * fact.changed: the user changed only the case of the place or the value in the app ("děčín" → "Děčín", K1215): the
+   * research's fact paired as it is (factKey ignores case), only its text written — its ID, citations, status and origin kept.
+   */
+  cased?: ("place" | "value")[];
   /** source.new: the reading of a document it says it is an entry of (_STROM_READING), as checked — not ok: the app's own source. */
   reading?: { id: string; ok: boolean; entry?: string; code?: ReadingRefusal; edited?: true };
   /** surname.*: a group of a surname's forms or a rejection the user decided in the app, as it changes the research's (core/surnames.ts). */
@@ -3897,6 +3904,25 @@ function planned(
       }
       return undefined;
     };
+    /**
+     * The case alone of the place or the value of the research's fact as the file has it (`o`) the user changed in the app
+     * ("děčín" → "Děčín", K1215): the facts pair regardless of case (factKey), so the edit is found here — only against
+     * what the app was given (the research's text as given, the file's another; without a base nothing: an older copy,
+     * another program), never where the research changed it since. Written as another edit of the app's (a lead
+     * corrected, a record's fact as edits say), only the text: its ID, citations, status and origin kept.
+     */
+    const caseDiff = (f: SFact, o: SFact) => {
+      if (!was || !o.id) return;
+      const given = givenOf(o);
+      if (!given) return;
+      const parts = (["place", "value"] as const).filter((k) => cased(f[k]) !== cased(o[k]) && exact(f[k]) === exact(o[k]) && cased(o[k]) === cased(given[k]) && !!cased(f[k]));
+      if (!parts.length) return;
+      const e = eventById(tree, o.id);
+      if (!e || e.retracted) return;
+      const action = recordBacked(tree, e) ? edits : "correct";
+      if (action === "conflict" && openConflict(tree, owner.person ?? owner.family, f)) return;
+      push({ kind: "fact.changed", action, ...owner, fact: f, was: o, cased: [...parts] });
+    };
     // the facts of a main citation the research has not as the file has them (spec 095 K3.4): said, unless one comes new
     const mainsOff: SFact[] = [];
     for (const f of inc) {
@@ -3928,6 +3954,7 @@ function planned(
         if (fresh.length) push({ kind: "fact.cite", action: "add", ...owner, fact: { ...f, cites: fresh }, was: paired, reads: fresh.some((c) => reads(c.source)) });
         mainDiff(f, paired);
         unciteDiff(f, paired);
+        if (sure) caseDiff(f, paired);
         if (mates.some((x) => sameDetails(f, x)) || was?.some((x) => factKey(x) === k && sameDetails(f, x))) continue;
         const o = mates.find((x) => !inc.some((i) => factKey(i) === k && sameDetails(i, x))) ?? mates[0]!;
         const b = was?.find((x) => factKey(x) === k && (!x.id || x.id === o.id));
@@ -6230,6 +6257,59 @@ export function appPortraitsOf(incoming: Snapshot, refs: AppRefs): PortraitIn[] 
 }
 
 /**
+ * Whether the app that sends could hold the research's crop of a person's portrait, so that its portrait coming without
+ * one is the person's removal (spec 168; found 15. 12.: a crop whose original the research gave by its name alone — its
+ * working copy not on this computer — the app cannot tie to its source and drops it, and its send took every crop off):
+ * the crop was the research's at the send's `_STROM_HEAD` (of the same file — one written since by another window or
+ * device the app was never given; no head: none), and its source is in the app's tree — the original or working copy
+ * (`_STROM_SHA`, `_STROM_DATA`) a record at the person the research gives as a file, or (`_FAM`) the couple's photo of a
+ * family of the person the research gives so. Anything else: the crop stays.
+ */
+export function appCropsGiven(tree: Tree, incoming: Snapshot, shared: string | undefined): (person: string, kept: AppCropKept) => boolean {
+  const head = incoming.head;
+  if (!head || !/^[0-9a-f]{7,64}$/iu.test(head)) return () => false;
+  let atHead: Record<string, AppCropKept> | null | undefined;
+  const cropAtHead = (person: string): AppCropKept | undefined => {
+    if (atHead === undefined) {
+      atHead = null;
+      try {
+        const text = git.showFile(tree.root, head, APP_CROPS_FILE);
+        const got = text ? (JSON.parse(text) as { crops?: Record<string, AppCropKept> }) : undefined;
+        if (got?.crops && typeof got.crops === "object") atHead = got.crops;
+      } catch {
+        atHead = null;
+      }
+    }
+    return atHead?.[person];
+  };
+  let records: Input[] | undefined;
+  const served = new Map<string, boolean>();
+  const given = (rec: Input) => {
+    if (!served.has(rec.id)) served.set(rec.id, !!servedCopy(tree.root, shared, rec));
+    return served.get(rec.id)!;
+  };
+  const at = (rec: Input, ref: string, types?: readonly string[]) => !rec.retracted && (rec.links ?? []).some((l) => !l.retracted && l.ref === ref && (!types || types.includes(l.type)));
+  return (person, kept) => {
+    const was = cropAtHead(person);
+    if (!was || was.file !== kept.file) return false;
+    records ??= tree.list<Input>("input");
+    for (const [tag, value] of kept.lines) {
+      const v = value.trim();
+      if (tag === "_STROM_SHA" || tag === "_STROM_DATA") {
+        const sha = v.toLowerCase();
+        if (records.some((r) => (r.sha?.toLowerCase() === sha || r.working?.sha.toLowerCase() === sha) && at(r, person) && given(r))) return true;
+      } else if (tag === "_FAM") {
+        const id = /^@(F\d+)@$/u.exec(v)?.[1];
+        const fam = id ? tree.get<Family>(id) : undefined;
+        if (!fam || fam.retracted || fam.mergedInto || !(fam.partners ?? []).includes(person)) continue;
+        if (records.some((r) => at(r, fam.id, ["familyPhoto"]) && given(r))) return true;
+      }
+    }
+    return false;
+  };
+}
+
+/**
  * The kind of a portrait a send of the app took off before 1.43 (found 2. 12.: the app keeps none of a portrait, its
  * send without `3 TYPE` was read as the user's removal): put back as the send's undo keeps it — only of a record that is
  * a person's portrait alone and has no kind now. One logged operation; the IDs of the records put back.
@@ -6891,6 +6971,13 @@ export function applySync(
             if (c.fact.confirmed !== undefined && person) confirmFact(event.id, true, c.fact.confirmed);
             toVerify(owner, citations);
             toCheck(owner, gr);
+          } else if (c.cased?.length && (c.action === "correct" || c.action === "user")) {
+            // the case alone of its place or value the user changed (K1215): only the text — its ID, citations, status and
+            // origin kept; not the person's sync: proposed as another change of a value of the user's or an import's
+            const change = Object.fromEntries(c.cased.map((k) => [k, c.fact![k] ?? ""])) as Partial<Record<FactPart, string>>;
+            if (!factChanges(mine, change).length || proposedFact(c, mine, change)) break;
+            editEvent(tree, mine.id, change, `corrected in ${reason}`);
+            applied.push({ do: "event.edit", id: mine.id, before: { kind: mine.kind, ...(mine.date ? { date: mine.date } : {}), ...(mine.place ? { place: mine.place } : {}), ...(mine.value ? { value: mine.value } : {}), prior: { ...(mine.origin ? { origin: mine.origin } : {}), ...(mine.was ? { was: mine.was } : {}) } }, after: factNow(tree, mine) });
           } else if (c.action === "refine") {
             // the record's fact stays as it is proven; what the user added to it cites their tree (or the sources they gave)
             const parts = [c.fact.date !== mine.date ? "DATE" : "", exact(c.fact.place) !== exact(mine.place) ? "PLAC" : "", exact(c.fact.value) !== exact(mine.value) ? "value" : ""].filter(Boolean);

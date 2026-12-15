@@ -1298,6 +1298,7 @@ import { settleProven } from "./provenfix.ts";
 import { settleHeldProposals, settleOrigins } from "./originfix.ts";
 import { settleClips } from "./clipmerge.ts";
 import { settleSharperWaits } from "./sharperwaitfix.ts";
+import { settleCropsBack } from "./cropfix.ts";
 import { settleNotes } from "./notefix.ts";
 import { PROFILES } from "../agents/profiles.ts";
 import { ui, type UIKey } from "../cli/ui.ts";
@@ -4645,6 +4646,13 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     if (done) noteLive(root, `waits for images registered already: ${counted(done.again.length, "task")} waiting for a sharper copy${done.again.length ? ` (${done.again.join(", ")})` : ""}, ${counted(done.woken.length, "task")} back in the queue${done.woken.length ? ` (${done.woken.join(", ")})` : ""}${done.backup ? `; backed up first: ${done.backup.path}` : ""}`);
   } catch (e) {
     noteLive(root, `the waits for images registered already not set right now: ${errorText(e)}`);
+  }
+  // the crops of the portraits a send of the Strom app took off all at once (1215): put back once
+  try {
+    const done = settleCropsBack(Tree.open(root, env));
+    if (done) noteLive(root, `crops of the portraits put back that a send of the app took off all at once: ${counted(done.persons.length, "person")} (${done.persons.join(", ")})${done.backup ? `; backed up first: ${done.backup.path}` : ""}`);
+  } catch (e) {
+    noteLive(root, `the crops a send of the app took off not put back now: ${errorText(e)}`);
   }
   // the phone connection on and its server gone (the computer started again): started again beside the bridge
   try {

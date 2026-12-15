@@ -7,7 +7,7 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
 
 ## 1.44.0
 
-*Připravuje se: bety do 1.44.0-beta.7. Oddíl bude úplný s vydáním.*
+*Připravuje se: bety do 1.44.0-beta.8. Oddíl bude úplný s vydáním.*
 
 - **Odpovědi z aplikace Strom:** odpověď napsaná v aplikaci Strom k úkolu, který na ni čeká (dotaz rodině, upřesnění,
   na co úkol čeká), jde ve frontě jako první a úkol ji ukazuje jako odpovězenou; dokud ji agent nezpracuje, jde opravit
@@ -25,13 +25,14 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   médií, mezi památkově chráněnými stavbami znalostní báze a ve starých volných obrázcích jeho obce – a přidá pohled
   vyříznutý z ortofotomapy; dům bez obrázku dostane úkol obrázek dohledat a snímek z panoramatu čeká jako úkol pro
   člověka. Obrázek bez volné licence se převezme jen tam, kde to výzkum dovolí, a jen pro soukromé použití.
-- **Uvolněné čekání na dotaz archivu:** úkol čekající na snímky archivu, na které se už žádný dotaz neptá, se vrátí do
-  fronty.
 - **Kde dům stojí:** obrázek domu se hledá, až když je známo, kde dům stojí; domy jedné obce dostanou jeden úkol na
   určení polohy s adresáři, plány, katastrem a starými mapami, s domy téže ulice, které už polohu mají, a
   s přejmenováními a přečíslováními ulic v obci (`strom house add street`). Dům, jehož polohu nejde určit, se tak
   zapíše (`strom house add location --none`) a hledání jeho obrázku se uzavře bez session agenta, dokud se nenajde
   něco nového.
+- **Úpravy z aplikace Strom zůstanou:** místo nebo údaj opravený v aplikaci Strom jen ve velkých a malých písmenech se
+  zapíše jako úprava; odeslání z aplikace Strom už nesmaže ořezy portrétů, které aplikace nemohla mít, a ořezy smazané
+  dřívějším odesláním se po aktualizaci jednou samy vrátí, předtím se výzkum zazálohuje.
 - **Drobné opravy:** agent si ve své session už nevyžaduje celý přehled před každým příkazem; nastavení gitu výzkumu,
   která by spustila program, se odmítnou s vysvětlením; u fotky přiřazené k osobě se už znovu nezjišťuje, koho
   ukazuje; oprava odpovědi bez očekávané hodnoty řekne, co chybí; údaj ověřený proti originálům se k ověření znovu
@@ -42,6 +43,7 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   načtení stromu z aplikace Strom už nehlásí jako nezapsaná změna. Odkaz z aplikace Strom najde i výzkum mimo složku
   rodokmenů: strom si ho zapamatuje a `strom doctor` na dosud nezapamatovaný upozorní. Na Windows zůstane okno odkazu,
   který skončí chybou, otevřené a `strom live` je rychlejší.
+  Úkol čekající na snímky archivu, na které se už žádný dotaz neptá, se vrátí do fronty.
 
 ## 1.43.0
 

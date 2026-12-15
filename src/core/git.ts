@@ -782,11 +782,22 @@ function tidy(dir: string): void {
  * Returns path -> content (undefined when the file did not exist there).
  */
 export function showFiles(dir: string, rev: string, files: string[]): Map<string, string | undefined> {
-  const out = new Map<string, string | undefined>();
-  if (files.length === 0) return out;
+  const got = catBatch(dir, files.map((f) => `${rev}:${f.replace(/\\/g, "/")}`));
+  return new Map(files.map((f, i) => [f, got[i]]));
+}
+
+/** One file at each of these revisions (none where it is not), in one git process. */
+export function showAtRevs(dir: string, file: string, revs: string[]): (string | undefined)[] {
+  return catBatch(dir, revs.map((rev) => `${rev}:${file.replace(/\\/g, "/")}`));
+}
+
+/** The objects named ("<rev>:<path>"), in their order; none where git has none. */
+function catBatch(dir: string, specs: string[]): (string | undefined)[] {
+  const out: (string | undefined)[] = [];
+  if (specs.length === 0) return out;
   const args = ["cat-file", "--batch"];
   refuseUnsafeGit(dir);
-  const r = withStdin(files.map((f) => `${rev}:${f.replace(/\\/g, "/")}`).join("\n") + "\n", (stdin) =>
+  const r = withStdin(specs.join("\n") + "\n", (stdin) =>
     spawnSync(gitProgram() ?? "git", args, {
       cwd: dir,
       stdio: [stdin, "pipe", "pipe"],
@@ -800,16 +811,16 @@ export function showFiles(dir: string, rev: string, files: string[]): Map<string
   if (r.error) throw gitTimedOut(args, r.error) ?? r.error;
   const buf = r.stdout as Buffer;
   let pos = 0;
-  for (const file of files) {
+  for (let i = 0; i < specs.length; i++) {
     const nl = buf.indexOf(10, pos);
     const header = buf.subarray(pos, nl).toString("utf8");
     pos = nl + 1;
     if (header.endsWith(" missing") || header.endsWith(" ambiguous")) {
-      out.set(file, undefined);
+      out.push(undefined);
       continue;
     }
     const size = Number(header.split(" ")[2]);
-    out.set(file, buf.subarray(pos, pos + size).toString("utf8"));
+    out.push(buf.subarray(pos, pos + size).toString("utf8"));
     pos += size + 1; // content is followed by a newline
   }
   return out;

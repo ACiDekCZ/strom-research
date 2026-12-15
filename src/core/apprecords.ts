@@ -312,10 +312,12 @@ export interface AppTaken {
 /**
  * Take what a file of the app carries of its lists, views and portraits' crops (inside the tree's lock): merged item by
  * item (the later `_UPD` wins; the same time: the one kept), a deletion kept as a mark, nothing removed for being
- * missing; the built-in lists deleted joined; a crop set with its portrait, taken off where the header says crops and
- * the portrait comes without one. One logged operation, its summary only counts.
+ * missing; the built-in lists deleted joined; a crop set with its portrait, taken off where the header says crops, the
+ * portrait comes without one and the app could hold the research's crop (`given`, core/sync.ts appCropsGiven; none: never
+ * taken off) — never all of them at once from a file that carries not one (1215). One logged operation, its summary only
+ * counts.
  */
-export function takeAppRecords(tree: Tree, incoming: AppRecordsIn, refs: AppRefs, portraits: readonly PortraitIn[] = []): AppTaken {
+export function takeAppRecords(tree: Tree, incoming: AppRecordsIn, refs: AppRefs, portraits: readonly PortraitIn[] = [], given?: (person: string, kept: AppCropKept) => boolean): AppTaken {
   const left = [...incoming.left];
   const ref = refsIn(refs);
   const files: { rel: string; content: string }[] = [];
@@ -354,31 +356,39 @@ export function takeAppRecords(tree: Tree, incoming: AppRecordsIn, refs: AppRefs
   const views = readAppViews(tree);
   if (merge(views.items, "view", APP_VIEWS_MAX)) files.push({ rel: APP_VIEWS_FILE, content: stringifyCanonical(views) });
   const crops = readAppCrops(tree);
-  let cropsChanged = 0;
+  let cropsSet = 0;
+  const off: string[] = [];
   for (const p of portraits) {
     const was = crops.crops[p.person];
     if (p.crop) {
       const next: AppCropKept = { file: p.file, ...cropIn(p.crop, refs) };
-      if (was && JSON.stringify(was) === JSON.stringify(next)) continue;
+      // (compared as kept: its keys in order — found 15. 12.: each send counted every crop as set)
+      if (was && stringifyCanonical(was) === stringifyCanonical(next)) continue;
       crops.crops[p.person] = next;
-      cropsChanged++;
-    } else if (incoming.crops && was) {
-      // the header says the file carries the crops: this portrait has none (taken off, or a new one without)
-      delete crops.crops[p.person];
-      cropsChanged++;
+      cropsSet++;
+    } else if (incoming.crops && was && given?.(p.person, was)) {
+      // the header says the file carries the crops: this portrait has none (taken off, or a new one without) — of a
+      // crop the app was given with its source (one it could not hold it never had: no removal, found 15. 12.)
+      off.push(p.person);
     }
   }
+  // a file that says it carries the crops and carries not one, where more than one would go: an app that kept none of
+  // them (found 15. 12.: its sources not in its tree, every crop of the research taken off), not the person — all kept
+  if (off.length > 1 && !portraits.some((p) => p.crop)) off.length = 0;
+  for (const person of off) delete crops.crops[person];
+  const cropsChanged = cropsSet + off.length;
   // the first file that says it carries the crops: from now on the research has them all and says so (168 D1)
   const firstCrops = !!incoming.crops && !crops.received;
   if (firstCrops) crops.received = true;
   if (cropsChanged || firstCrops) files.push({ rel: APP_CROPS_FILE, content: stringifyCanonical(crops) });
   if (!files.length) return { changed: false, left };
   const said = [
-    changedItems ? `${changedItems} list(s) or view(s)${deleted ? ` (${deleted} deleted)` : ""}` : "",
-    cropsChanged ? `${cropsChanged} crop(s)` : "",
+    changedItems ? `${changedItems} list(s) or view(s) kept${deleted ? ` (${deleted} deleted)` : ""}` : "",
+    cropsSet ? `${cropsSet} crop(s) set` : "",
+    off.length ? `${off.length} crop(s) taken off` : "",
     firstCrops ? "the crops of the portraits received" : "",
   ].filter(Boolean).join(", ");
-  tree.withTreeLock(() => tree.putMany([], files, { op: "app.records", targets: [], summary: `the Strom app's own data kept: ${said || "deleted built-in lists"}` }));
+  tree.withTreeLock(() => tree.putMany([], files, { op: "app.records", targets: [], summary: `the Strom app's own data: ${said || "deleted built-in lists kept"}` }));
   return { changed: true, left };
 }
 

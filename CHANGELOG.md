@@ -7,7 +7,7 @@ The changes of each version in short. The full notes and the install lines are o
 
 ## 1.44.0
 
-*In preparation: the betas up to 1.44.0-beta.7. The section is complete with the release.*
+*In preparation: the betas up to 1.44.0-beta.8. The section is complete with the release.*
 
 - **Answers from the Strom app:** an answer written in the Strom app to a task that waits for one (a question to the
   family, a clarification, what a task waits for) goes first in the queue, and the task shows it as answered; until the
@@ -26,14 +26,15 @@ The changes of each version in short. The full notes and the install lines are o
   media collection, listed buildings of the knowledge base, old free pictures of its municipality — and adds a view cut
   from the orthophoto map; a house without a picture gets a task to look for one, and a panorama snapshot waits as a
   task for a person. A picture without a free license is taken in only where the research allows it, for private use.
-- **A wait for an archive's question set free:** a task waiting for an archive's images that no question asks any more
-  comes back to the queue.
 - **Where the house stands:** a picture of a house is looked for only once it is known where the house stands; the
   houses of one municipality get one task finding where they stand, with the address books, plans, cadastre and old
   maps, the houses of the same street already located and the renamings and renumberings of streets in the
   municipality (`strom house add street`). A house that cannot be located is written so
   (`strom house add location --none`), and its search for a picture closes without an agent's session until
   something new is found.
+- **Edits from the Strom app kept:** a place or a value corrected in the Strom app in its capital and small letters
+  alone is written as an edit; a send from the Strom app no longer takes off the crops of portraits the app could not
+  hold, and the crops an earlier send took off are put back once by themselves after the update, with a backup first.
 - **Smaller fixes:** the agent no longer asks for the whole orientation before each command in its session; a
   research's git settings that would run a program are refused and explained; a picture put at a person is never
   asked about again as to whom it shows; an answer set right without its expected value says what is missing; a fact
@@ -45,6 +46,7 @@ The changes of each version in short. The full notes and the install lines are o
   know is no longer reported as a change not written when the tree comes back from the Strom app. A link of the Strom
   app finds also a research outside the folder of family trees: strom remembers it, and `strom doctor` warns of one
   not remembered yet. On Windows, the window of a link that ends with an error stays open, and `strom live` is faster.
+  A task waiting for an archive's images that no question asks any more comes back to the queue.
 
 ## 1.43.0
 
