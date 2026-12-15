@@ -16,6 +16,11 @@ import { World, hasGit } from "../helpers.ts";
 import { parseGedcomText, type GedNode } from "../../src/gedcom/parse.ts";
 import { APP_CROPS_FILE, APP_LISTS_FILE, APP_VIEWS_FILE } from "../../src/core/apprecords.ts";
 import { STROM_APP_BETA_URL, STROM_APP_URL } from "../../src/core/stromapp.ts";
+import { Tree } from "../../src/core/tree.ts";
+import { stringifyCanonical } from "../../src/core/json.ts";
+import { backupsMade } from "../../src/core/backup.ts";
+import { CROPS_BACK_SETTLED, cropsBack, settleCropsBack } from "../../src/core/cropfix.ts";
+import { fixedClock } from "../fixed-clock.ts";
 
 const opts = { skip: !hasGit, timeout: 240_000 };
 const PERSON = { env: { STROM_FOR_APP: "1" } };
@@ -248,6 +253,63 @@ test("1215: a send with the header's mark takes off no crop the app could not ho
   assert.deepEqual(Object.keys(read(w, APP_CROPS_FILE).crops), ["P0001"]);
   assert.match(appOps(w).at(-1)!, /^the Strom app's own data: 1 crop\(s\) taken off$/u);
   w.cleanup();
+});
+
+/** The crops as a strom before 1215 wrote them (a send's app.records): one operation, one commit. */
+function oldCrops(w: World, crops: Record<string, unknown>, said: string): void {
+  const tree = Tree.open(w.cwd, w.env);
+  tree.withTreeLock(() => {
+    tree.putMany([], [{ rel: APP_CROPS_FILE, content: stringifyCanonical({ crops, received: true }) }], { op: "app.records", targets: [], summary: said });
+    tree.commit(said);
+  });
+}
+
+test("1215 fix crops-back: the crops an older strom took off two or more at once put back once, backed up — never one taken off alone, one of another portrait, nor over a crop set since", opts, async () => {
+  const c = fixedClock();
+  const w = new World();
+  try {
+    const id = await takeover(w);
+    const open = () => Tree.open(w.cwd, w.env);
+    assert.equal(settleCropsBack(open()), undefined, "no crops in its history: nothing");
+    const send = path.join(w.dir, "portrait.ged");
+    const crop = (box: string) => [`2 _STROM_CROP ${box}`, "3 _FAM @F1@"];
+    fs.writeFileSync(send, appSend(id, { P0001: crop("0.1,0.2,0.5,0.6"), P0002: crop("0.3,0.3,0.4,0.4"), P0003: crop("0.2,0.1,0.6,0.7") }, { head: headOf(w) }));
+    await w.ok(["sync", send, "--apply"], PERSON);
+    const first = read(w, APP_CROPS_FILE).crops;
+    assert.deepEqual(Object.keys(first).sort(), ["P0001", "P0002", "P0003"]);
+    // P0003's crop of another portrait (one it had before), then a send of an older strom that took them all off
+    oldCrops(w, { ...first, P0003: { ...first.P0003, file: "d".repeat(64) } }, "the Strom app's own data kept: 3 crop(s)");
+    oldCrops(w, {}, "the Strom app's own data kept: 3 crop(s)");
+    // the person crops P0002 again in the app: theirs, never overwritten
+    fs.writeFileSync(send, appSend(id, { P0001: [], P0002: crop("0.25,0.25,0.5,0.5"), P0003: [] }, { head: headOf(w) }));
+    await w.ok(["sync", send, "--apply"], PERSON);
+    assert.deepEqual(cropsBack(open()).map((b) => b.person), ["P0001"]);
+    const commits = () => Number(execFileSync("git", ["rev-list", "--count", "HEAD"], { cwd: w.cwd, encoding: "utf8" }).trim());
+    const n = commits();
+    const done = settleCropsBack(open(), { from: "1.43.0" });
+    assert.ok(done, "put back");
+    assert.deepEqual(done.persons, ["P0001"]);
+    assert.ok(done.backup, "backed up first");
+    assert.match(fs.readFileSync(path.join(done.backup.path, "README.txt"), "utf8"), /ořezy portrétů|crops of the portraits/u);
+    assert.equal(commits(), n + 1, "one commit");
+    const now = read(w, APP_CROPS_FILE).crops;
+    assert.deepEqual(now.P0001, first.P0001, "as it was before it was taken off");
+    assert.equal(now.P0002.box, "0.25,0.25,0.5,0.5", "the person's crop since as it is");
+    assert.equal(now.P0003, undefined, "a crop of another portrait than the person's now: not put back");
+    assert.match(appOps(w).at(-1)!, /^the Strom app's own data: 1 crop\(s\) put back \(fix crops-back\)$/u);
+    assert.ok(open().config.settled?.includes(CROPS_BACK_SETTLED));
+    // given back to the app under its portrait
+    assert.match(await forApp(w, "3.50.0"), /^2 _STROM_CROP 0\.1,0\.2,0\.5,0\.6$/mu);
+    // once: never again, nothing more backed up
+    assert.equal(settleCropsBack(open()), undefined);
+    assert.equal(backupsMade(w.env).length, 1);
+    // a crop taken off alone is the person's removal, also of one put back: none to put back
+    oldCrops(w, { P0002: now.P0002 }, "the Strom app's own data kept: 1 crop(s)");
+    assert.deepEqual(cropsBack(open()), []);
+  } finally {
+    c.stop();
+    w.cleanup();
+  }
 });
 
 test("spec 168 D1: the header's _STROM_CROPS Y given back only once a send of the app said it carries its crops — not after the takeover, not for a crop sent without it; then for good", opts, async () => {
