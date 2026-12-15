@@ -1366,6 +1366,7 @@ import { asideFiles, folderFiles } from "./inboxwait.ts";
 import { zipsIn } from "./inboxzip.ts";
 import { wholeData, wholeFixed, wholeFixPlan, wholeState } from "./wholebook.ts";
 import { gateLabel } from "./gate.ts";
+import { rememberTree } from "./remember.ts";
 import { LINK_SCHEME, linkActions, linkHandlerState, linkHandlerStateLater, linkScheme, linkText, type HandlerState } from "./links.ts";
 import { handoffsNow } from "./handoffs.ts";
 import { autoTidy } from "./tidy.ts";
@@ -4524,6 +4525,13 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     noteLive(root, `another bridge of this tree runs already (${before}): this one (${process.pid}) ends`);
     endStarter(root, env, before);
     return Promise.resolve(before);
+  }
+  // a research strom does not know yet (its folder outside the trees' folder, or that folder itself): remembered among
+  // the family trees, so a link of the app the bridge says finds it (K074) — the tree worked on stays as it was
+  try {
+    if (rememberTree(new Settings(env, {}), root)) noteLive(root, "the research remembered among the family trees (strom trees): links of the Strom app find it");
+  } catch (e) {
+    noteLive(root, `the research not remembered among the family trees now: ${errorText(e)}`);
   }
   // the stroms it started that write (a send, an adoption, an original, a batch): never started again under them
   const kids = new Set<ChildProcess>();

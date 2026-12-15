@@ -704,6 +704,14 @@ async function mainOf(argv: string[], io: IO, env: Env, cwd: string): Promise<nu
     // (never from strom ask itself: it is the help offered)
     if (!json && lang && !backgroundOf(env) && !isAgent(env) && called?.path.join(" ") !== "ask") offerHelp(io, said, lang, ran);
     remind(io, ran, command, Date.now() - startedAt);
+    // the console Windows opened for a link of the app closes with strom: the error stays on the screen until Enter (K074)
+    if (ran?.linkWindow && !json && !(err instanceof Cancelled) && !(ran.io.answers !== undefined && ran.io.answers.length === 0)) {
+      try {
+        await ran.ask(ui(lang ?? "en", "ui.enter.close"));
+      } catch {
+        // nobody to answer: closed as it was
+      }
+    }
     if (!quiet && !(err instanceof Cancelled)) journal(env, ran?.openedRoot(), command ?? called?.path.join(" ") ?? "?", command || called ? typed : argv, code, err, startedAt);
     else if (hookCall) slowHook(io, env, cwd, ran?.openedRoot(), command ?? called?.path.join(" ") ?? "?", command || called ? typed : argv, code, err, startedAt);
     return code;
