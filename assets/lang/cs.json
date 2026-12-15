@@ -2793,6 +2793,8 @@
   "ui.error.disk.full": "na disku se složkou {where} není místo – uvolnit tam místo a zkusit znovu; nic se neztratilo",
   "ui.error.live.alive": "most se nepodařilo ukončit",
   "ui.error.live.alive.hint": "jeho proces je v .strom/live.json – ukončit ho ve správci úloh systému",
+  "ui.error.live.unheard": "most na žádost neskončil a systém neřekl, zda je proces {pid} most: nebylo mu nic posláno",
+  "ui.error.live.unheard.hint": "proces {pid} ve správci úloh systému: je-li to node.exe, jde o most – ukončit ho tam; jinak má jeho číslo jiný program a běží dál (strom live stop znovu po dalším startu počítače)",
   "ui.sync.undone": "Synchronizace {input} vrácena: {n, plural, one {# krok} few {# kroky} other {# kroků}}.",
   "ui.sync.wasundone": "Synchronizace {input} už vrácená je.",
   "ui.sync.asimport.head": "Odeslání {input} z {day}: {persons, plural, one {přidán # člověk} few {přidáni # lidé} other {přidáno # lidí}}.",

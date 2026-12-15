@@ -2646,6 +2646,8 @@ export const UI = {
   "ui.error.disk.full": "there is no room left on the disk of {where} — make room there, then try again; nothing was lost",
   "ui.error.live.alive": "the bridge could not be ended",
   "ui.error.live.alive.hint": "its process: see .strom/live.json — end it in the system's task manager",
+  "ui.error.live.unheard": "the bridge did not end when asked, and the system could not say whether process {pid} is the bridge: it was sent nothing",
+  "ui.error.live.unheard.hint": "process {pid} in the system's task manager: the bridge when it is node.exe — ended there; otherwise another program has its number, left running (strom live stop again after the computer starts again)",
   "ui.sync.undone": "Sync {input} taken back: {n, plural, one {# step} other {# steps}}.",
   "ui.sync.wasundone": "Sync {input} was taken back already.",
   "ui.sync.asimport.head": "Send {input} of {day}: {persons, plural, one {# person} other {# people}} added.",

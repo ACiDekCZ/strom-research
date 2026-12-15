@@ -127,9 +127,9 @@ const KILLED = process.platform === "win32" ? "exit 1" : "SIGKILL";
  * endBridge in a process of its own (as strom live stop runs it), told it runs on another system — never waited for
  * synchronously here: this process reaps its children (a bridge that ended is otherwise still there, as on Windows it is not)
  */
-function endBridgeAs(platform: string, pid: number, root: string, more: { writeMs?: number; askMs?: number } = {}): Promise<string> {
+function endBridgeAs(platform: string, pid: number, root: string, more: { writeMs?: number; askMs?: number } = {}, env: NodeJS.ProcessEnv = {}): Promise<string> {
   const code = "const m = await import(process.argv[1]); process.stdout.write(m.endBridge(Number(process.argv[2]), process.argv[3], { platform: process.argv[4], askMs: 600, waitMs: 1500, ...JSON.parse(process.argv[5]) }))";
-  const c = spawn(process.execPath, ["--input-type=module", "-e", code, LIVE, String(pid), root, platform, JSON.stringify(more)], { stdio: ["ignore", "pipe", "pipe"] });
+  const c = spawn(process.execPath, ["--input-type=module", "-e", code, LIVE, String(pid), root, platform, JSON.stringify(more)], { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, ...env } });
   let out = "";
   let err = "";
   c.stdout.on("data", (d) => (out += d));
@@ -137,7 +137,18 @@ function endBridgeAs(platform: string, pid: number, root: string, more: { writeM
   return new Promise((resolve, reject) => c.on("exit", (code) => (code === 0 ? resolve(out) : reject(new Error(err)))));
 }
 
-test("endBridge on Windows: a bridge that hears its stop file ends as it should; one that does not is ended for good and said so — never always \"stopped\"", {}, async () => {
+/**
+ * Windows' answer of what runs under a number (STROM_TEST_WIN_PROCESS, K076): `pids` the bridge (node.exe saying live
+ * serve) — any other number one the system cannot be asked of.
+ */
+function windowsSays(root: string, pids: number[]): NodeJS.ProcessEnv {
+  const table = path.join(root, "windows.json");
+  const bridge = { name: "node.exe", command: `"C:\\Program Files\\nodejs\\node.exe" "C:\\Strom\\app\\dist\\cli.js" live serve` };
+  fs.writeFileSync(table, JSON.stringify(Object.fromEntries(pids.map((pid) => [pid, bridge]))));
+  return { STROM_TEST_WIN_PROCESS: table };
+}
+
+test("endBridge on Windows: a bridge that hears its stop file ends as it should; one the system says is the bridge that does not is ended for good and said so — never always \"stopped\"", {}, async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "strom-live-stop-"));
   fs.mkdirSync(path.join(root, ".strom"));
   const file = path.join(root, ".strom", "live-stop.json");
@@ -149,16 +160,86 @@ test("endBridge on Windows: a bridge that hears its stop file ends as it should;
     const good = await standIn(root, hears);
     assert.equal(await endBridgeAs("win32", good.pid!, root, { askMs: 60_000 }), "stopped");
     assert.equal(await exited(good), "exit 0", "it ended by itself");
-    // does not hear it (a bridge of an older strom): on Windows a signal ends it at once, unheard — "killed", said so
+    // does not hear it (a bridge of an older strom, Windows says it is the bridge): a signal ends it at once, unheard —
+    // "killed", said so
     const deaf = spawn(process.execPath, ["-e", "setInterval(()=>{},1000)", "live", "serve"], { cwd: root, stdio: "ignore" });
     await until("it runs", () => deaf.pid !== undefined && alive(deaf.pid));
-    assert.equal(await endBridgeAs("win32", deaf.pid!, root), "killed");
+    assert.equal(await endBridgeAs("win32", deaf.pid!, root, {}, windowsSays(root, [deaf.pid!])), "killed");
     assert.equal(await exited(deaf), KILLED);
     assert.equal(fs.existsSync(file), false, "an ask nobody took is not left behind");
     // no such process: none was there to end
     assert.equal(await endBridgeAs("win32", deaf.pid!, root), "gone");
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("endBridge on Windows, the system not to be asked (K076): only asked through its stop file — a bridge hears it and ends, a program that got its number is sent no signal", {}, async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "strom-live-stop-"));
+  fs.mkdirSync(path.join(root, ".strom"));
+  const file = path.join(root, ".strom", "live-stop.json");
+  // (PowerShell refused, a query too slow at the start of Windows: no answer for any number)
+  const table = path.join(root, "windows.json");
+  fs.writeFileSync(table, JSON.stringify({ fail: true }));
+  const env = { STROM_TEST_WIN_PROCESS: table };
+  try {
+    // the bridge hears its ask and ends by itself, as it should
+    const good = await standIn(root, `const f=${JSON.stringify(file)},fs=require("fs");setInterval(()=>{try{if(JSON.parse(fs.readFileSync(f,"utf8")).pid===process.pid){fs.rmSync(f);process.exit(0)}}catch{}},50)`);
+    assert.equal(await endBridgeAs("win32", good.pid!, root, { askMs: 60_000 }, env), "stopped");
+    assert.equal(await exited(good), "exit 0", "it ended by itself");
+    // Explorer with the number of a bridge that ended with the computer: asked, does not hear — left running, no signal
+    for (const args of [["-e", "setInterval(()=>{},1000)"], ["-e", "setInterval(()=>{},1000)", "live", "serve"]]) {
+      const other = spawn(process.execPath, args, { cwd: root, stdio: "ignore" });
+      try {
+        await until("it runs", () => other.pid !== undefined && alive(other.pid));
+        assert.equal(await endBridgeAs("win32", other.pid!, root, {}, env), "unheard");
+        await new Promise((r) => setTimeout(r, 300));
+        assert.ok(alive(other.pid!), "it runs on");
+        assert.equal(other.exitCode, null);
+        assert.equal(other.signalCode, null, "no signal sent to it");
+        assert.equal(fs.existsSync(file), false, "an ask nobody took is not left behind");
+      } finally {
+        other.kill("SIGKILL");
+      }
+    }
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("strom live stop on Windows, the system not to be asked (K076): the process live.json names that does not end when asked is sent nothing, its note kept, said in live.log", { skip: !hasGit }, async () => {
+  const w = new World();
+  await w.withTree();
+  const table = path.join(w.dir, "windows.json");
+  fs.writeFileSync(table, JSON.stringify({ fail: true }));
+  const explorer = spawn(process.execPath, ["-e", "setInterval(()=>{},1000)"], { stdio: "ignore" });
+  const liveJson = path.join(w.cwd, ".strom", "live.json");
+  try {
+    await until("it runs", () => explorer.pid !== undefined && alive(explorer.pid));
+    const pid = explorer.pid!;
+    const note = { port: 1, token: "0123456789abcdef0123456789abcdef", pid, url: "http://127.0.0.1:1/0123456789abcdef0123456789abcdef", started: new Date().toISOString(), root: fs.realpathSync.native(w.cwd) };
+    fs.writeFileSync(liveJson, JSON.stringify(note));
+    // (stopLive as strom live stop runs it, told it runs on Windows)
+    const code = `const m = await import(process.argv[1]); process.stdout.write(m.stopLive(process.argv[2], "strom live stop", { platform: "win32" }))`;
+    const out = await new Promise<string>((resolve, reject) => {
+      const c = spawn(process.execPath, ["--input-type=module", "-e", code, LIVE, w.cwd], { env: { ...process.env, ...w.env, STROM_TEST_WIN_PROCESS: table }, stdio: ["ignore", "pipe", "pipe"] });
+      let o = "";
+      let e = "";
+      c.stdout.on("data", (d) => (o += d));
+      c.stderr.on("data", (d) => (e += d));
+      c.on("exit", (code) => (code === 0 ? resolve(o) : reject(new Error(e))));
+    });
+    assert.equal(out, "unheard");
+    await new Promise((r) => setTimeout(r, 300));
+    assert.ok(alive(pid), "the program runs on");
+    assert.equal(explorer.signalCode, null, "no signal sent to it");
+    assert.equal(JSON.parse(fs.readFileSync(liveJson, "utf8")).pid, pid, "its note kept (nothing decided of a process the system did not tell)");
+    assert.match(fs.readFileSync(path.join(w.cwd, ".strom", "live.log"), "utf8"), new RegExp(`the process ${pid} live.json names did not end when asked, and the system could not say whether it is the bridge: sent no signal, its note kept`));
+    assert.equal(fs.existsSync(path.join(w.cwd, ".strom", "live-stop.json")), false, "an ask nobody took is not left behind");
+  } finally {
+    explorer.kill("SIGKILL");
+    fs.rmSync(liveJson, { force: true });
+    w.cleanup();
   }
 });
 
@@ -183,7 +264,7 @@ test("endBridge: a bridge that says it writes what the app sent is waited for un
     // one that says it writes for ever: waited for only as long as given, then ended for good — and said so
     const stuck = await standIn(root, writer(3_600_000));
     const from = Date.now();
-    assert.equal(await endBridgeAs("win32", stuck.pid!, root, { writeMs: 1000 }), "killed");
+    assert.equal(await endBridgeAs("win32", stuck.pid!, root, { writeMs: 1000 }, windowsSays(root, [stuck.pid!])), "killed");
     assert.equal(await exited(stuck), KILLED);
     assert.ok(Date.now() - from < 15_000, `not waited for longer than given (${Date.now() - from} ms)`);
     assert.match(fs.readFileSync(path.join(root, ".strom", "live.log"), "utf8"), new RegExp(`the bridge ${stuck.pid} still wrote what the app sent after \\d+ s: ended without waiting longer`));

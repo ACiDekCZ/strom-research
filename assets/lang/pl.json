@@ -2793,6 +2793,8 @@
   "ui.error.disk.full": "na dysku z folderem {where} brak miejsca – zwolnić tam miejsce i spróbować ponownie; nic nie przepadło",
   "ui.error.live.alive": "nie udało się zakończyć mostka",
   "ui.error.live.alive.hint": "jego proces jest w .strom/live.json – zakończyć go w menedżerze zadań systemu",
+  "ui.error.live.unheard": "mostek nie zakończył się na prośbę, a system nie potrafił powiedzieć, czy proces {pid} jest mostkiem: nic mu nie wysłano",
+  "ui.error.live.unheard.hint": "proces {pid} w menedżerze zadań systemu: jeśli to node.exe, jest to mostek – zakończyć go tam; w przeciwnym razie jego numer ma inny program, który działa dalej (strom live stop ponownie po kolejnym uruchomieniu komputera)",
   "ui.sync.undone": "Synchronizację {input} cofnięto: {n, plural, one {# krok} few {# kroki} many {# kroków} other {# kroków}}.",
   "ui.sync.wasundone": "Synchronizacja {input} została już cofnięta.",
   "ui.sync.asimport.head": "Wysyłka {input} z {day}: {persons, plural, one {dodano # osobę} few {dodano # osoby} many {dodano # osób} other {dodano # osoby}}.",

@@ -2793,6 +2793,8 @@
   "ui.error.disk.full": "auf dem Datenträger mit {where} ist kein Platz mehr – dort Platz schaffen und erneut versuchen; nichts ging verloren",
   "ui.error.live.alive": "die Brücke ließ sich nicht beenden",
   "ui.error.live.alive.hint": "ihr Prozess steht in .strom/live.json – ihn im Task-Manager des Systems beenden",
+  "ui.error.live.unheard": "die Brücke endete auf Anfrage nicht, und das System konnte nicht sagen, ob Prozess {pid} die Brücke ist: ihm wurde nichts gesendet",
+  "ui.error.live.unheard.hint": "Prozess {pid} im Task-Manager des Systems: ist es node.exe, ist es die Brücke – dort beenden; sonst hat ein anderes Programm seine Nummer und läuft weiter (strom live stop erneut nach dem nächsten Start des Computers)",
   "ui.sync.undone": "Abgleich {input} zurückgenommen: {n, plural, one {# Schritt} other {# Schritte}}.",
   "ui.sync.wasundone": "Abgleich {input} ist schon zurückgenommen.",
   "ui.sync.asimport.head": "Sendung {input} vom {day}: {persons, plural, one {# Person} other {# Personen}} hinzugefügt.",
