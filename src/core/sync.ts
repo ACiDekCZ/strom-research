@@ -414,6 +414,8 @@ const OUR_SOURCE = /^S\d{4,}$/;
 const fold = (s: string | undefined) => (s ? foldText(s).replace(/\s+/g, " ").trim() : "");
 /** Lower case, accents kept: "Dvořak" is not "Dvořák" — a corrected accent is an edit. */
 const exact = (s: string | undefined) => (s ? s.normalize("NFC").toLocaleLowerCase().replace(/\s+/g, " ").trim() : "");
+/** As exact, the case kept: a place or a value whose case alone the user changed (K1215) — never a key of a pairing. */
+const cased = (s: string | undefined) => (s ? s.normalize("NFC").replace(/\s+/g, " ").trim() : "");
 /** Christening and baptism are one fact here, as in the import. */
 /** A kind for a comparison: a christening is a baptism; a graduation the Strom app keeps as education (it reads GRAD so, 1130). */
 const kindOf = (k: string) => (k === "CHR" ? "BAPM" : k === "GRAD" ? "EDUC" : k);
@@ -3202,6 +3204,11 @@ export interface Change {
   uncited?: string[];
   /** fact.changed: what of the research's fact the user took off in the app, the fact kept (B-1). */
   off?: ("date" | "place" | "value")[];
+  /**
+   * fact.changed: the user changed only the case of the place or the value in the app ("děčín" → "Děčín", K1215): the
+   * research's fact paired as it is (factKey ignores case), only its text written — its ID, citations, status and origin kept.
+   */
+  cased?: ("place" | "value")[];
   /** source.new: the reading of a document it says it is an entry of (_STROM_READING), as checked — not ok: the app's own source. */
   reading?: { id: string; ok: boolean; entry?: string; code?: ReadingRefusal; edited?: true };
   /** surname.*: a group of a surname's forms or a rejection the user decided in the app, as it changes the research's (core/surnames.ts). */
@@ -3897,6 +3904,25 @@ function planned(
       }
       return undefined;
     };
+    /**
+     * The case alone of the place or the value of the research's fact as the file has it (`o`) the user changed in the app
+     * ("děčín" → "Děčín", K1215): the facts pair regardless of case (factKey), so the edit is found here — only against
+     * what the app was given (the research's text as given, the file's another; without a base nothing: an older copy,
+     * another program), never where the research changed it since. Written as another edit of the app's (a lead
+     * corrected, a record's fact as edits say), only the text: its ID, citations, status and origin kept.
+     */
+    const caseDiff = (f: SFact, o: SFact) => {
+      if (!was || !o.id) return;
+      const given = givenOf(o);
+      if (!given) return;
+      const parts = (["place", "value"] as const).filter((k) => cased(f[k]) !== cased(o[k]) && exact(f[k]) === exact(o[k]) && cased(o[k]) === cased(given[k]) && !!cased(f[k]));
+      if (!parts.length) return;
+      const e = eventById(tree, o.id);
+      if (!e || e.retracted) return;
+      const action = recordBacked(tree, e) ? edits : "correct";
+      if (action === "conflict" && openConflict(tree, owner.person ?? owner.family, f)) return;
+      push({ kind: "fact.changed", action, ...owner, fact: f, was: o, cased: [...parts] });
+    };
     // the facts of a main citation the research has not as the file has them (spec 095 K3.4): said, unless one comes new
     const mainsOff: SFact[] = [];
     for (const f of inc) {
@@ -3928,6 +3954,7 @@ function planned(
         if (fresh.length) push({ kind: "fact.cite", action: "add", ...owner, fact: { ...f, cites: fresh }, was: paired, reads: fresh.some((c) => reads(c.source)) });
         mainDiff(f, paired);
         unciteDiff(f, paired);
+        if (sure) caseDiff(f, paired);
         if (mates.some((x) => sameDetails(f, x)) || was?.some((x) => factKey(x) === k && sameDetails(f, x))) continue;
         const o = mates.find((x) => !inc.some((i) => factKey(i) === k && sameDetails(i, x))) ?? mates[0]!;
         const b = was?.find((x) => factKey(x) === k && (!x.id || x.id === o.id));
@@ -6891,6 +6918,13 @@ export function applySync(
             if (c.fact.confirmed !== undefined && person) confirmFact(event.id, true, c.fact.confirmed);
             toVerify(owner, citations);
             toCheck(owner, gr);
+          } else if (c.cased?.length && (c.action === "correct" || c.action === "user")) {
+            // the case alone of its place or value the user changed (K1215): only the text — its ID, citations, status and
+            // origin kept; not the person's sync: proposed as another change of a value of the user's or an import's
+            const change = Object.fromEntries(c.cased.map((k) => [k, c.fact![k] ?? ""])) as Partial<Record<FactPart, string>>;
+            if (!factChanges(mine, change).length || proposedFact(c, mine, change)) break;
+            editEvent(tree, mine.id, change, `corrected in ${reason}`);
+            applied.push({ do: "event.edit", id: mine.id, before: { kind: mine.kind, ...(mine.date ? { date: mine.date } : {}), ...(mine.place ? { place: mine.place } : {}), ...(mine.value ? { value: mine.value } : {}), prior: { ...(mine.origin ? { origin: mine.origin } : {}), ...(mine.was ? { was: mine.was } : {}) } }, after: factNow(tree, mine) });
           } else if (c.action === "refine") {
             // the record's fact stays as it is proven; what the user added to it cites their tree (or the sources they gave)
             const parts = [c.fact.date !== mine.date ? "DATE" : "", exact(c.fact.place) !== exact(mine.place) ? "PLAC" : "", exact(c.fact.value) !== exact(mine.value) ? "value" : ""].filter(Boolean);
