@@ -43,7 +43,10 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   weitergeht. Unter Windows wird eine Brücke, deren Prozessnummer nach einem Neustart ein anderes Programm übernommen
   hat, erkannt und neu gestartet, und `strom live stop` beendet nie ein anderes Programm. Eine alte Git-Sperre wird
   auch nach dem beendeten Git eines anderen Programms freigegeben. Eine Bindung eines Kindes, die die Forschung nicht
-  kennt, wird nicht mehr als nicht geschriebene Änderung gemeldet, wenn der Baum aus der Strom-App zurückkommt.
+  kennt, wird nicht mehr als nicht geschriebene Änderung gemeldet, wenn der Baum aus der Strom-App zurückkommt. Ein
+  Link der Strom-App findet auch eine Forschung außerhalb des Ordners der Stammbäume: strom merkt sie sich, und
+  `strom doctor` weist auf eine noch nicht gemerkte hin. Unter Windows bleibt das Fenster eines Links, der mit einem
+  Fehler endet, offen, und `strom live` ist schneller.
 
 ## 1.43.0
 

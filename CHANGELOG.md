@@ -40,7 +40,9 @@ The changes of each version in short. The full notes and the install lines are o
   context names the line of the research, so that the same one goes on. On Windows, a bridge whose process number
   another program took after a restart is recognized and started again, and `strom live stop` never ends another
   program. A stale git lock is freed also after another program's git has ended. A child's tie the research does not
-  know is no longer reported as a change not written when the tree comes back from the Strom app.
+  know is no longer reported as a change not written when the tree comes back from the Strom app. A link of the Strom
+  app finds also a research outside the folder of family trees: strom remembers it, and `strom doctor` warns of one
+  not remembered yet. On Windows, the window of a link that ends with an error stays open, and `strom live` is faster.
 
 ## 1.43.0
 

@@ -37,7 +37,9 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   nový kontext po skončení session jmenuje linii výzkumu, aby se pokračovalo tou samou. Na Windows se most, jehož
   číslo procesu po restartu převzal jiný program, pozná a spustí znovu a `strom live stop` jiný program nikdy
   neukončí. Starý zámek gitu se uvolní i po skončeném gitu jiného programu. Vazba dítěte, kterou výzkum nezná, se po
-  načtení stromu z aplikace Strom už nehlásí jako nezapsaná změna.
+  načtení stromu z aplikace Strom už nehlásí jako nezapsaná změna. Odkaz z aplikace Strom najde i výzkum mimo složku
+  rodokmenů: strom si ho zapamatuje a `strom doctor` na dosud nezapamatovaný upozorní. Na Windows zůstane okno odkazu,
+  který skončí chybou, otevřené a `strom live` je rychlejší.
 
 ## 1.43.0
 
