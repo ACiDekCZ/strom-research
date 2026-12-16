@@ -62,8 +62,8 @@ const ID = /^[A-Z]{1,2}\d+(?::\d+(?:[-–]\d+)?)?$/;
 const SECTION = /^[A-Z]\d+(?:\.\d+)+$/;
 /** A number, a range, a version (1.29.0, 12-40, 3.5): kept. */
 const NUMBER = /^v?\d+(?:[.,:\-–]\d+)*(?:-(?:beta|rc|alpha)\.\d+)?$/;
-/** A date as people write it (2.3.1850, 1850-03-02, 02/03/1850): a person's — masked. */
-const DATE = /^(?:\d{1,2}\.\d{1,2}\.\d{2,4}|\d{3,4}-\d{1,2}-\d{1,2}|\d{1,2}\/\d{1,2}\/\d{2,4})$/;
+/** A date as people write it (2.3.1850, 1850-03-02, 02/03/1850): a person's — masked (a version, 1.12.10, kept). */
+const DATE = /^(?:\d{1,2}\.\d{1,2}\.\d{3,4}|\d{3,4}-\d{1,2}-\d{1,2}|\d{1,2}\/\d{1,2}\/\d{2,4})$/;
 /** A time of strom's own (an ISO time with T): kept. */
 const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?Z?$/;
 /** An error code of the system (ENOENT, ECONNRESET, EACCES). */
@@ -74,6 +74,91 @@ const EXTENSION = /^(?:jpe?g|png|gif|webp|tiff?|heic|pdf|json|jsonl|txt|log|ged|
 const FOLDERS = new Set([
   "~", ".", "..", ".strom", ".git", ".config", ".local", "data", "inputs", "media", "notes", "output", "plugins", "connectors", "gates", "hooks", "metrics", "fetch", "runs", "sync", "bin", "node", "lib", "dist", "src", "assets", "views", "cache", "excerpts", "thumbs", "converted", "inbox", "ops", "strom", "strom-research", "users", "home", "tmp", "temp", "var", "usr", "opt", "private", "appdata", "local", "roaming", "program files", "programs", "downloads", "documents", "desktop", "library", "application support", "volumes", "applications", "windows", "system32", "onedrive",
 ]);
+
+/** Nothing of a number or a word just before or after: a date or a phone number stands on its own. */
+const ALONE_BEFORE = "(?<![\\p{L}\\p{M}\\p{N}+]|[\\p{N}][.,:/\\\\-])";
+const ALONE_AFTER = "(?![\\p{L}\\p{M}\\p{N}]|[.,:/\\\\-][\\p{N}])";
+/** Space between a date's parts: any (2. 3. 1850 with a space that does not break, U+00A0, U+202F). */
+const SP = "\\p{Zs}{0,2}";
+/**
+ * The ways a whole date is written, each found before a text is cut into words (2.3.1850, 2. 3. 1850, 02/03/1850,
+ * 1850-03-02, 1850/3/2, 2-3-1850, 2. března 1850, 2. III. 1850, March 2, 1850, 1850年3月2日). A day and a month as
+ * numbers must be ones (a version, 1.44.0, never a date); dotted without a space, a year of 3 or 4 digits (1.12.10 is
+ * a version).
+ */
+const DATES: { re: RegExp; ok: (g: string[], month: (word: string) => boolean) => boolean }[] = [
+  { re: new RegExp(`${ALONE_BEFORE}(\\d{1,2})\\.(${SP})(\\d{1,2})\\.(${SP})(\\d{2,4})${ALONE_AFTER}`, "gu"), ok: (g) => dm(g[0]!, g[2]!) && (g[4]!.length >= 3 || !!(g[1]! + g[3]!)) },
+  { re: new RegExp(`${ALONE_BEFORE}(\\d{1,2})${SP}/${SP}(\\d{1,2})${SP}/${SP}(\\d{2,4})${ALONE_AFTER}`, "gu"), ok: (g) => dm(g[0]!, g[1]!) || dm(g[1]!, g[0]!) },
+  { re: new RegExp(`${ALONE_BEFORE}(\\d{1,2})-(\\d{1,2})-(\\d{4})${ALONE_AFTER}`, "gu"), ok: (g) => dm(g[0]!, g[1]!) || dm(g[1]!, g[0]!) },
+  { re: new RegExp(`${ALONE_BEFORE}(\\d{3,4})([-/.])(\\d{1,2})\\2(\\d{1,2})\\.?(?!T\\d)${ALONE_AFTER}`, "gu"), ok: (g) => dm(g[3]!, g[2]!) },
+  { re: new RegExp(`${ALONE_BEFORE}(\\d{1,2})(?:\\.|st|nd|rd|th)?${SP}([\\p{L}\\p{M}]+)\\.?${SP}(\\d{3,4})${ALONE_AFTER}`, "gu"), ok: (g, month) => Number(g[0]) >= 1 && Number(g[0]) <= 31 && month(g[1]!) },
+  { re: new RegExp(`(?<![\\p{L}\\p{M}\\p{N}])([\\p{L}\\p{M}]+)\\.?\\p{Zs}{1,2}(\\d{1,2}),?\\p{Zs}{1,2}(\\d{3,4})${ALONE_AFTER}`, "gu"), ok: (g, month) => Number(g[1]) >= 1 && Number(g[1]) <= 31 && month(g[0]!) },
+  { re: /(?<!\p{N})\d{3,4}\p{Zs}?年\p{Zs}?\d{1,2}\p{Zs}?月\p{Zs}?\d{1,2}\p{Zs}?日/gu, ok: () => true },
+];
+
+/** A day and a month (as numbers) that can be ones. */
+function dm(day: string, month: string): boolean {
+  const d = Number(day);
+  const m = Number(month);
+  return d >= 1 && d <= 31 && m >= 1 && m <= 12;
+}
+
+/**
+ * The languages whose names of months are known (the system's own names, no list of ours): a month in any of them is
+ * one. Those strom is shown in first; the others only for a word that is none of strom's own (each language's names
+ * take a moment to be made, never for "12 of 300" in strom's own message).
+ */
+const MONTH_LANGS_FIRST = ["en", "cs", "de", "pl"];
+const MONTH_LANGS = ["sk", "fr", "es", "it", "pt", "nl", "da", "sv", "nb", "fi", "is", "hu", "ro", "hr", "sl", "sr", "bs", "bg", "mk", "ru", "uk", "be", "lt", "lv", "et", "el", "tr", "ca", "gl", "eu", "ga", "cy", "sq", "mt", "lb", "he", "ar", "ka", "hy"];
+let monthsFirst: Set<string> | undefined;
+let months: Set<string> | undefined;
+
+/** The names of months in the languages given, folded (březen, března, März, marca, March, Mar, марта). */
+function monthNames(langs: readonly string[]): Set<string> {
+  const out = new Set<string>();
+  for (const lang of langs) {
+    for (const o of [{ month: "long" }, { day: "numeric", month: "long" }, { month: "short" }] as Intl.DateTimeFormatOptions[]) {
+      let f: Intl.DateTimeFormat;
+      try {
+        f = new Intl.DateTimeFormat(lang, { ...o, timeZone: "UTC" });
+      } catch {
+        continue;
+      }
+      for (let m = 0; m < 12; m++) {
+        for (const p of f.formatToParts(new Date(Date.UTC(2000, m, 2)))) {
+          if (p.type !== "month") continue;
+          const name = foldText(p.value.replace(/\.$/u, ""));
+          if (/^[\p{L}\p{M}]{3,}$/u.test(name)) out.add(name);
+        }
+      }
+    }
+  }
+  return out;
+}
+
+/** A month's name in any language (březen, března, März, marca, March, Mar., марта) or a Roman month (I–XII). */
+function isMonth(word: string, strom: (folded: string) => boolean): boolean {
+  if (/^(?:I|II|III|IV|V|VI|VII|VIII|IX|X|XI|XII)$/.test(word)) return true;
+  const f = foldText(word.normalize("NFC"));
+  if ([...f].length < 3) return false;
+  monthsFirst ??= monthNames(MONTH_LANGS_FIRST);
+  if (monthsFirst.has(f)) return true;
+  if (strom(f)) return false;
+  months ??= monthNames(MONTH_LANGS);
+  return months.has(f);
+}
+
+/**
+ * A phone number written as one (+420 777 123 456, 00420 602-123-456, +1 (555) 123-4567, 777 123 456, 06 12 34 56 78):
+ * a country's prefix and 8 digits at least, or groups of 2 to 4 digits, 9 at least — years one by one (1850 1851 1852)
+ * none, a count, a version or an address of a computer (192.168.1.20) none.
+ */
+const PHONE_PREFIXED = new RegExp(`${ALONE_BEFORE}(?:\\+|00)\\p{Zs}?\\(?\\d{1,4}\\)?(?:[\\p{Zs}.\\-/]{0,2}\\(?\\d{1,5}\\)?){1,7}${ALONE_AFTER}`, "gu");
+const PHONE_GROUPS = new RegExp(`${ALONE_BEFORE}\\(?\\d{2,4}\\)?(?:[\\p{Zs}\\-]\\d{2,4}){2,4}${ALONE_AFTER}`, "gu");
+
+function digitsIn(s: string): number {
+  return s.replace(/\D/gu, "").length;
+}
 
 /**
  * The words of a vocabulary: the ASCII words the texts given write in lower case (strom's own English) — a name, which
@@ -237,6 +322,8 @@ export class Masker {
       const close = m[m.length - 1]!;
       return protect(`${open}${inner.trim() ? this.quoted(inner) : inner}${close}`);
     });
+    // a whole date, before it is cut into words (2. 3. 1850, 02/03/1850): one code
+    s = this.dates(s, protect);
     // paths: strom's folders kept, the rest of each part masked
     s = s.replace(/(?:~|[A-Za-z]:)?(?:[\\/][^\s\\/"'<>|*?;,]+)+[\\/]?/gu, (m) => {
       if (m.includes(PROTECT)) return m;
@@ -254,7 +341,8 @@ export class Masker {
 
   /**
    * A person's own words (strom error --note): kept readable — only what is known of the research (a name, a place),
-   * a date, an e-mail, an address's path and a path's own parts masked; the rest of their words stay as written.
+   * a whole date, a phone number, an e-mail, an address's path and a path's own parts masked; the rest of their words
+   * stay as written (a version, a record's ID).
    */
   note(input: string): string {
     if (!input) return input;
@@ -266,6 +354,9 @@ export class Masker {
     s = s.replace(/(?<![\p{L}\p{N}])([a-z][a-z0-9+.-]*):\/\/([^\s"'<>/?#]*)([^\s"'<>]*)/giu, (_m, scheme: string, host: string, rest: string) =>
       protect(`${scheme}://${this.host(host)}${rest && rest !== "/" ? "/‹…›" : rest}`),
     );
+    // a whole date and a phone number, before they are cut into words or read as a path (02/03/1850): one code each
+    s = this.dates(s, protect);
+    s = this.phones(s, protect);
     // a path of more than one part (~/Documents/…, C:\Users\…): strom's folders kept, the rest masked
     s = s.replace(/(?:~|[A-Za-z]:)?(?:[\\/][^\s\\/"'<>|*?;,]+){2,}[\\/]?/gu, (m) => {
       const end = /[.:)\]]+$/.exec(m)?.[0] ?? "";
@@ -273,6 +364,19 @@ export class Masker {
     });
     s = s.replace(/[\p{L}\p{M}\p{N}]+(?:[._'’:-][\p{L}\p{M}\p{N}]+)*/gu, (w) => (DATE.test(w) || this.isTerm(w) || w.split(/[._'’:-]/).some((p) => /\p{L}/u.test(p) && this.isTerm(p)) ? this.code(w) : w));
     return s.replace(new RegExp(`${PROTECT}(\\d+)${PROTECT}`, "g"), (_m, i: string) => kept[Number(i)] ?? "");
+  }
+
+  /** Each whole date of a text (before it is cut into words), one code each. */
+  private dates(s: string, protect: (x: string) => string): string {
+    const month = (w: string) => isMonth(w, (f) => this.vocabulary.has(f));
+    for (const { re, ok } of DATES) s = s.replace(re, (m: string, ...g: unknown[]) => (ok(g.filter((x): x is string => typeof x === "string").slice(0, -1), month) ? protect(this.code(m)) : m));
+    return s;
+  }
+
+  /** Each phone number of a person's words, one code each. */
+  private phones(s: string, protect: (x: string) => string): string {
+    s = s.replace(PHONE_PREFIXED, (m) => (digitsIn(m) >= 8 ? protect(this.code(m)) : m));
+    return s.replace(PHONE_GROUPS, (m) => (digitsIn(m) >= 9 && !/^\d{4}(?:[\p{Zs}-]\d{4})+$/u.test(m) ? protect(this.code(m)) : m));
   }
 
   private quoted(inner: string): string {
