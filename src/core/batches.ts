@@ -18,6 +18,14 @@ import type { Tree } from "./tree.ts";
 import { costPartial, sessionCost } from "./session.ts";
 import { listSorts } from "./sort.ts";
 
+/**
+ * A file of the material sorted already for sorting's sake: one that is a house's (Input.houses: a photo of it, its
+ * plan, any file of it, with no person or with one — "a house is enough") and one the person said not to sort
+ * (Input.noSort). No agent is sent it to sort, nor is it counted as waiting (materialWaiting) — as the Strom app counts
+ * it (1216, the app's 188). One the person picks is sorted as any (strom material sort I…).
+ */
+export const notToSort = (i: Pick<Input, "houses" | "noSort">): boolean => !!i.houses?.length || !!i.noSort;
+
 /** A batch's mark, as the app makes it (a UUID, or letters, digits and "-"). */
 export const BATCH_ID = /^[A-Za-z0-9-]{8,64}$/;
 /** Where tasks to sort a batch come from. */
@@ -206,7 +214,8 @@ export function closeBatch(tree: Tree, id: string, opts: { name?: string | undef
   const persons = [...new Set([...(b.persons ?? []), ...(opts.persons ?? [])])];
   const note = opts.note?.replace(/[\p{Cc}]/gu, " ").replace(/\s+/gu, " ").trim().slice(0, 500) || b.note;
   const inputs = b.inputs.map((i) => tree.get<Input>(i)).filter((i): i is Input => !!i && !i.retracted && i.state === "new");
-  const tasks = opts.sort ? sortingTasks(tree, b, { name, persons, note, inputs }) : [];
+  // a house's file, one not to sort (notToSort): never a sorting task's (the batch's note it has as any)
+  const tasks = opts.sort ? sortingTasks(tree, b, { name, persons, note, inputs: inputs.filter((i) => !notToSort(i)) }) : [];
   // the user's note to the batch on each of its files too, as theirs (found on Windows: only in the tasks' why)
   if (note && note !== b.note)
     for (const i of inputs)
@@ -219,7 +228,7 @@ export function closeBatch(tree: Tree, id: string, opts: { name?: string | undef
 
 /** A batch closed unsorted, sorted when asked: its files still new (and not sorted by hand) become its tasks. */
 function sortLate(tree: Tree, b: Batch): Batch & { tasks: string[] } {
-  const inputs = b.inputs.map((i) => tree.get<Input>(i)).filter((i): i is Input => !!i && !i.retracted && i.state === "new" && !i.sorted);
+  const inputs = b.inputs.map((i) => tree.get<Input>(i)).filter((i): i is Input => !!i && !i.retracted && i.state === "new" && !i.sorted && !notToSort(i));
   const tasks = sortingTasks(tree, b, { name: b.name ?? phrase(tree.lang, b.from === "phone" ? "batch.unnamed.phone" : "batch.unnamed"), persons: b.persons ?? [], note: b.note, inputs });
   const { sort: _unsorted, ...rest } = b;
   const done: Batch = { ...rest, tasks };

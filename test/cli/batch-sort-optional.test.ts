@@ -13,6 +13,7 @@ import path from "node:path";
 import { World, hasGit } from "../helpers.ts";
 import { Tree } from "../../src/core/tree.ts";
 import type { Input, Task } from "../../src/core/model.ts";
+import { materialWaiting } from "../../src/core/originals.ts";
 
 const opts = { skip: !hasGit || process.platform === "win32", timeout: 240_000 };
 const APP = "https://beta.stromapp.info";
@@ -211,5 +212,72 @@ test("the bridge: /status intake and its feature, POST /intake the person's swit
     }
   } finally {
     a.cleanup();
+  }
+});
+
+test("a house's file and one the person said not to sort are sorted (1216, the app's 188): no sorting task of a batch, never counted as waiting; --no-sort / --sort, the bridge's material/edit {noSort}, GET /material noSort", opts, async () => {
+  const w = new World();
+  try {
+    await w.withTree("Lhotákovi");
+    await w.ok(["lang", "cs"]);
+    await w.ok(["place", "add", "Lhota", "--kind", "village"]); // L0001
+    const house = (await w.ok(["house", "add", "L0001", "16", "--name", "U Lhotáků", "--json"])).json.house.id as string;
+    const B = "b1c2d3e4-f5a6-4b7c";
+    const yard = await send(w, B, "s0001.jpg", "Lhotákův dvůr/Dvůr čp. 16.jpg");
+    const letter = await send(w, B, "s0002.jpg", "Lhotákův dvůr/Dopis.jpg");
+    const stamp = await send(w, B, "png-bw.png", "Lhotákův dvůr/Знак.png".normalize("NFD"));
+    const waiting = () => materialWaiting(Tree.open(w.cwd, w.env));
+    assert.equal(waiting(), 3);
+    // the photo of the yard made the house's: sorted, with no person
+    await w.ok(["house", "add", "material", house, "--input", yard]);
+    assert.deepEqual(Tree.open(w.cwd, w.env).get<Input>(yard)!.houses, [house]);
+    assert.equal(Tree.open(w.cwd, w.env).get<Input>(yard)!.state, "new", "nothing of it changed but its house");
+    assert.equal(waiting(), 2, "the house's file waits for nobody");
+    // the batch sorted: its tasks have the two others alone
+    const closed = (await w.ok(["input", "batch", "done", B, "--name", "Lhotákův dvůr", "--sort", "--json"])).json;
+    assert.ok(closed.tasks.length >= 1, JSON.stringify(closed));
+    const sorted = sortingTasks(w).flatMap((t) => t.where ?? []);
+    assert.deepEqual(sorted.filter((x) => /^I\d+$/u.test(x)).sort(), [letter, stamp].sort(), JSON.stringify(sortingTasks(w)));
+    assert.ok(!sortingTasks(w).some((t) => JSON.stringify(t).includes(yard)), "never a task of the house's file");
+
+    // "do not sort" (Netřídit): the person's mark, the same rule; taken off, it waits again
+    const C = "c2d3e4f5-a6b7-4c8d";
+    const view = await send(w, C, "grey.jpg", "Lhotecké výhledy/Výhled.jpg");
+    const portrait = await send(w, C, "s0003.jpg", "Lhotecké výhledy/Портрет.jpg".normalize("NFD"));
+    assert.equal(waiting(), 4);
+    const marked = (await w.ok(["input", "edit", view, "--no-sort", "--json"])).json;
+    assert.deepEqual([marked.changed, marked.was], [[view], { [view]: { noSort: false } }]);
+    assert.deepEqual((await w.ok(["input", "edit", view, "--no-sort", "--json"])).json.changed, [], "the same again: nothing written");
+    assert.equal(waiting(), 3);
+    const both = await w.run(["input", "edit", view, "--no-sort", "--sort"]);
+    assert.notEqual(both.code, 0);
+    assert.match(both.out + both.err, /--sort or --no-sort/u);
+    const third = (await w.ok(["input", "batch", "done", C, "--sort", "--json"])).json;
+    assert.ok(third.tasks.length >= 1, JSON.stringify(third));
+    const ofC = sortingTasks(w).filter((t) => third.tasks.includes(t.id)).flatMap((t) => t.where ?? []);
+    assert.deepEqual(ofC.filter((x) => /^I\d+$/u.test(x)), [portrait]);
+
+    // the bridge: GET /material noSort, POST /material/edit {noSort} (feature material.noSort), taken back by its was
+    w.env.STROM_LIVE_POLL_MS = "100";
+    const info = (await w.ok(["live", "start", "--json"])).json;
+    try {
+      assert.ok((await request(`${info.url}/status`)).body.features.includes("material.noSort"));
+      const listed = async () => (await request(`${info.url}/material`)).body.files as { id: string; noSort?: true }[];
+      assert.equal((await listed()).find((f) => f.id === view)?.noSort, true);
+      assert.ok(!("noSort" in (await listed()).find((f) => f.id === letter)!));
+      assert.equal((await request(`${info.url}/material/edit`, "POST", { ids: [view], noSort: "yes" })).status, 400);
+      const back = await request(`${info.url}/material/edit`, "POST", { ids: [view, letter], noSort: false });
+      assert.equal(back.status, 200, JSON.stringify(back.body));
+      assert.deepEqual([back.body.changed, back.body.was], [[view], { [view]: { noSort: true } }]);
+      assert.equal((await listed()).find((f) => f.id === view)?.noSort, undefined);
+      assert.equal(waiting(), 4);
+      const again = await request(`${info.url}/material/edit`, "POST", { ids: [letter], noSort: true });
+      assert.deepEqual([again.status, again.body.changed], [200, [letter]]);
+      assert.equal(Tree.open(w.cwd, w.env).get<Input>(letter)!.noSort?.at.length, 24);
+    } finally {
+      await w.ok(["live", "stop"]);
+    }
+  } finally {
+    w.cleanup();
   }
 });

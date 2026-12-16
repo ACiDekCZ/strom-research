@@ -667,7 +667,7 @@ register(
   },
   {
     path: ["input", "edit"],
-    summary: "Give files of the material a title, a kind, a date — or take them off (the bridge runs it for the Strom app's revision of the material)",
+    summary: "Give files of the material a title, a kind, a date, or mark them not to be sorted — or take that off (the bridge runs it for the Strom app's revision of the material)",
     group: "inputs",
     tree: true,
     writes: true,
@@ -675,21 +675,26 @@ register(
       `Of each file given (at most ${MATERIAL_MOST_EDIT}), the research's material and the files of the Strom app's tree alike (the\n` +
       "app's next file of the tree has them). All or nothing: a file the research does not have, a title longer than\n" +
       `${MATERIAL_TITLE_MAX} characters, a kind or a date it cannot read, and nothing is written. "" takes a value off. Answered\n` +
-      "with what each file had before (`was`): the same edit with those values takes it back. Many files: --files-from\n" +
-      "<file> (one ID a line; - = stdin).",
+      "with what each file had before (`was`): the same edit with those values takes it back. --no-sort: not to be sorted\n" +
+      "(no agent is sent it to sort, it never counts as waiting; picked by the person, it is sorted as any), --sort takes\n" +
+      "that off. Many files: --files-from <file> (one ID a line; - = stdin).",
     args: [{ name: "inputs", description: "input IDs (I0001 …)", variadic: true, unless: ["files-from"] }],
     options: [
       { name: "title", type: "string", value: "<text>", max: MATERIAL_TITLE_MAX, description: "what to call it (\"\" takes it off)" },
       { name: "kind", type: "string", value: "<kind>", description: `${MATERIAL_KINDS.join(", ")} (\"\" takes it off)` },
       { name: "date", type: "string", value: "<date>", description: "when it was written or taken (GEDCOM: 1932, ABT 1930, 12 MAY 1932; \"\" takes it off)" },
+      { name: "no-sort", type: "boolean", description: "not to be sorted: no agent is sent it to sort, it never counts as waiting (picked, it is sorted as any)" },
+      { name: "sort", type: "boolean", description: "to be sorted again (takes --no-sort off)" },
       { name: "files-from", type: "string", value: "<file|->", description: "the input IDs from a file, one a line (- = stdin)" },
     ],
-    examples: ['strom input edit I0003 --title "<what the photo shows>" --kind photo --date "ABT 1930"', 'strom input edit I0003 I0005 --date ""'],
+    examples: ['strom input edit I0003 --title "<what the photo shows>" --kind photo --date "ABT 1930"', 'strom input edit I0003 I0005 --date ""', "strom input edit I0003 --no-sort"],
     run(ctx, { args, opts }) {
       const tree = ctx.tree();
       const value = (v: unknown) => (typeof v === "string" ? v : undefined);
       const ids = idsGiven(ctx, args, opts);
-      const got = tree.withTreeLock(() => editMaterial(tree, ids, { title: value(opts.title), kind: value(opts.kind), date: value(opts.date) }, fileBy(tree, ctx.env)));
+      if (opts.sort && opts["no-sort"]) throw new UsageError("give --sort or --no-sort, not both", { code: "material.body" });
+      const noSort = opts["no-sort"] ? true : opts.sort ? false : undefined;
+      const got = tree.withTreeLock(() => editMaterial(tree, ids, { title: value(opts.title), kind: value(opts.kind), date: value(opts.date), noSort }, fileBy(tree, ctx.env)));
       const before = new Map(Object.entries(got.was).map(([id, w]) => [`edit:${id}`, Object.keys(w)]));
       return { text: got.changed.length ? lines(...materialLines(tree, before)) : ui(tree.lang, "ui.input.assign.none"), data: got };
     },
