@@ -43,7 +43,7 @@ import { isArchive } from "../core/mode.ts";
 import { decodingSaid, ui } from "../cli/ui.ts";
 import { fileBy, handFiles, heldImage, heldSaid, taskForFile, taskPeople, type HeldImage } from "../core/taskfiles.ts";
 import { isAgent } from "../core/which.ts";
-import { autoFind, findPlan, findTasks, photoAsked, proposeRegions, queueFind, queuePlaces, regionLines, regionsFindOf, regionsOf, regionsRefused, regionsVersion, REGIONS_MOST, REGIONS_MOST_FILES, REGIONS_PER_TASK, setRegions, tileOf } from "../core/regions.ts";
+import { autoFind, findPlan, findTasks, photoAsked, proposeRegions, queueFind, queuePlaces, regionCountsSaid, regionLines, regionsFindOf, regionsOf, regionsRefused, regionsVersion, REGIONS_MOST, REGIONS_MOST_FILES, REGIONS_PER_TASK, setRegions, tileOf } from "../core/regions.ts";
 import { clientLabel, type SyncInput } from "../core/sync.ts";
 import { treeFilePrivacyOf } from "../gedcom/privacy.ts";
 
@@ -703,10 +703,10 @@ register(
     description:
       "A frame is four fractions of the upright photo (EXIF applied, as strom media view --crop): x, y, w, h — a person\n" +
       "(part head or figure) or a house. Without an option: the photo's frames (--json: regions, regionsVersion, find).\n" +
-      "--set <file|->: the person's whole list (JSON [{id?, x, y, w, h, kind, part?, personId?, houseId?, stale?}]), as the\n" +
+      "--set <file|-|json>: the person's whole list (JSON [{id?, x, y, w, h, kind, part?, personId?, houseId?, stale?}]), as the\n" +
       "Strom app writes it, against --base <regionsVersion> (another version there: material.regions-changed, nothing\n" +
       "written); the same as there: nothing written; a frame naming a person for the first time puts the photo at them;\n" +
-      "taking a frame off takes the photo off nobody. An agent never sets frames (material.agent). --propose <file|->:\n" +
+      "taking a frame off takes the photo off nobody. An agent never sets frames (material.agent). --propose <file|-|json>:\n" +
       "the agent's proposals (JSON [{x, y, w, h, kind?: person|house, part?: head|figure, confidence?: high|low,\n" +
       "suggestPersonId?, suggestHouseId?}]) — a person or a house only suggested from the photo's context (its title,\n" +
       "the people it is of, its date), never from a face; --within x,y,w,h: the places are of that part of the photo (a\n" +
@@ -717,9 +717,9 @@ register(
       "would do and take, nothing written. The person's (refused inside an agent's session).",
     args: [{ name: "inputs", description: "input IDs (I0001 …); one but with --find", variadic: true, required: true }],
     options: [
-      { name: "set", type: "string", value: "<file|->", description: "the person's whole list of frames (JSON)" },
+      { name: "set", type: "string", value: "<file|-|json>", description: "the person's whole list of frames (JSON: a file, - for stdin, or the list itself)" },
       { name: "base", type: "string", value: "<version>", description: "with --set: the regionsVersion the list was made of (\"\" for none)" },
-      { name: "propose", type: "string", value: "<file|->", description: "the agent's proposals (JSON)" },
+      { name: "propose", type: "string", value: "<file|-|json>", description: "the agent's proposals (JSON: a file, - for stdin, or the list itself)" },
       { name: "within", type: "string", value: "<x,y,w,h>", description: "with --propose: the places are of this part of the photo" },
       { name: "replace", type: "boolean", description: "with --propose: the proposals there before go" },
       { name: "find", type: "boolean", description: "a task for the agent to propose the frames" },
@@ -737,8 +737,11 @@ register(
       const shared = ctx.settings.shared()?.value;
       const json = (o: unknown, name: string): unknown => {
         const from = String(o);
-        const text = from === "-" ? (ctx.io.stdinText?.() ?? "") : fs.existsSync(ctx.resolvePath(from)) ? fs.readFileSync(ctx.resolvePath(from), "utf8") : undefined;
-        if (text === undefined) throw notFound(from);
+        // a file, - for stdin, or the JSON itself as the argument (an agent's shell may have no stdin to give: no
+        // file of its own written into the research for it — 1216). A file of that name is read first.
+        const inline = /^\s*[[{]/u.test(from) && !fs.existsSync(ctx.resolvePath(from));
+        const text = from === "-" ? (ctx.io.stdinText?.() ?? "") : inline ? from : fs.existsSync(ctx.resolvePath(from)) ? fs.readFileSync(ctx.resolvePath(from), "utf8") : undefined;
+        if (text === undefined) throw new UsageError(`no such file: ${from.slice(0, 200)}`, { code: "fs.missing", params: { path: from.slice(0, 200) }, hint: `${name} takes a file, - for stdin, or the JSON list itself ('[{"x":0.1,"y":0.1,"w":0.1,"h":0.1}]')` });
         try {
           const v = JSON.parse(text) as unknown;
           return v && typeof v === "object" && !Array.isArray(v) && "regions" in v ? (v as { regions: unknown }).regions : v;
@@ -773,7 +776,7 @@ register(
         const within = typeof opts.within === "string" ? tileOf(opts.within) : undefined;
         const got = tree.withTreeLock(() => proposeRegions(tree, args[0]!, raw, { ...(within ? { within } : {}), replace: !!opts.replace }));
         const left = [got.dropped.confirmed ? `${got.dropped.confirmed} over a confirmed frame` : "", got.dropped.same ? `${got.dropped.same} the same as a proposal there` : ""].filter(Boolean).join(", ");
-        return { text: lines(`${got.id}: ${got.added} proposal(s) added${left ? `; left out: ${left}` : ""} — ${got.regions.length} frame(s) on the photo`), data: got };
+        return { text: lines(`${got.id}: ${got.added} proposal(s) added${left ? `; left out: ${left}` : ""} — ${got.regions.length} frame(s) on the photo: ${regionCountsSaid(got.regions)}`), data: got };
       }
       const i = photoAsked(tree, args[0]!);
       const find = regionsFindOf(findTasks(tree).get(i.id), () => queuePlaces(tree));

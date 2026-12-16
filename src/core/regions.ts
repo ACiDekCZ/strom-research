@@ -494,6 +494,22 @@ export function autoFind(tree: Tree, shared: string | undefined, sorted: Input[]
 }
 
 /** The frames of a photo in lines, for a person or an agent reading strom input show, material show, the brief. */
+/**
+ * How many people and houses the frames show: a person's head and their figure are two frames of one person, so the
+ * people are counted by their heads (figures without a head besides) — what a find is checked by, never the frames.
+ */
+export function regionCounts(list: readonly PhotoRegion[]): { heads: number; figures: number; houses: number } {
+  const of = (f: (r: PhotoRegion) => boolean) => list.filter(f).length;
+  return { heads: of((r) => r.kind === "person" && r.part !== "figure"), figures: of((r) => r.kind === "person" && r.part === "figure"), houses: of((r) => r.kind === "house") };
+}
+
+/** The counts said: "15 heads, 15 figures, 1 house" (none: "no frames"). */
+export function regionCountsSaid(list: readonly PhotoRegion[]): string {
+  const c = regionCounts(list);
+  const said = [c.heads ? `${c.heads} head${c.heads === 1 ? "" : "s"}` : "", c.figures ? `${c.figures} figure${c.figures === 1 ? "" : "s"}` : "", c.houses ? `${c.houses} house${c.houses === 1 ? "" : "s"}` : ""].filter(Boolean);
+  return said.length ? said.join(", ") : "no frames";
+}
+
 export function regionLines(tree: Tree, i: Input): string[] {
   const list = regionsOf(i);
   if (!list.length) return [];
@@ -505,7 +521,7 @@ export function regionLines(tree: Tree, i: Input): string[] {
     return name ? `${id} ${name}` : id;
   };
   return [
-    `frames (${list.length}, version ${regionsVersion(list)}; x,y,w,h in % of the upright photo):`,
+    `frames (${list.length}, version ${regionsVersion(list)}: ${regionCountsSaid(list)}; x,y,w,h in % of the upright photo):`,
     ...list.map(
       (r) =>
         `  ${r.id} ${r.state === "proposal" ? `proposal (${r.confidence ?? "high"})` : "confirmed"} ${r.kind}${r.part ? `/${r.part}` : ""} ${pct(r.x)},${pct(r.y)},${pct(r.w)},${pct(r.h)}` +

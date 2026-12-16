@@ -30,6 +30,14 @@ const stored = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "..", "
   photos: { name: string; proposals: Record<string, unknown>[] }[];
 };
 
+const real = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "..", "fixtures", "regions", "agent-run.json"), "utf8")) as typeof stored;
+/** Intersection over union of two frames. */
+const iou = (a: { x: number; y: number; w: number; h: number }, b: { x: number; y: number; w: number; h: number }): number => {
+  const w = Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x));
+  const h = Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+  return (w * h) / (a.w * a.h + b.w * b.h - w * h);
+};
+
 function request(url: string, method = "GET", body?: unknown): Promise<{ status: number; body: any }> {
   return new Promise((resolve, reject) => {
     const data = body === undefined ? undefined : Buffer.from(typeof body === "string" ? body : JSON.stringify(body), "utf8");
@@ -128,6 +136,21 @@ test("frames on a photo: the agent proposes (tiles, duplicates, nobody named), t
     const again = (await w.ok(["input", "regions", r.wedding, "--propose", "-", "--json"], { ...AGENT, stdin: JSON.stringify([{ x: 0.62, y: 0.2, w: 0.04, h: 0.04 }, { x: 0.6, y: 0.2, w: 0.1, h: 0.1, part: "figure" }]) })).json;
     assert.deepEqual([again.added, again.dropped.same], [1, 1]);
 
+    // the JSON itself as the argument (1216: an agent's shell gave it so, then wrote a file of its own into the research
+    // for it): taken as stdin is, refused the same; a path that is no file says the three ways
+    const inline = (await w.ok(["input", "regions", r.wedding, "--propose", ' [{"x":0.8,"y":0.8,"w":0.05,"h":0.06,"confidence":"low"}]', "--json"], AGENT)).json;
+    assert.equal(inline.added, 1);
+    assert.match((await w.ok(["input", "regions", r.wedding])).out, /frames \(6, version [0-9a-f]{12}: 4 heads, 1 figure, 1 house;/u);
+    const badInline = await w.run(["input", "regions", r.wedding, "--propose", '[{"x":0.95,"y":0.1,"w":0.1,"h":0.1}]', "--json"], AGENT);
+    assert.equal(badInline.json?.code, "material.body");
+    const noFile = await w.run(["input", "regions", r.wedding, "--propose", "návrhy-Лхотак.json", "--json"], AGENT);
+    assert.deepEqual([noFile.json?.code, noFile.json?.params?.path], ["fs.missing", "návrhy-Лхотак.json"]);
+    assert.match(noFile.json?.hint ?? "", /- for stdin, or the JSON list itself/u);
+    // a file named like JSON is read as the file
+    fs.writeFileSync(path.join(w.cwd, "[tile].json"), JSON.stringify([{ x: 0.8, y: 0.8, w: 0.05, h: 0.06 }]));
+    const named = (await w.ok(["input", "regions", r.wedding, "--propose", "[tile].json", "--json"], AGENT)).json;
+    assert.deepEqual([named.added, named.dropped.same], [0, 1]);
+    fs.rmSync(path.join(w.cwd, "[tile].json"));
     // refused, nothing written: a proposal naming anybody, a frame off the photo, a stranger suggested, no list
     const before = head(w);
     for (const [body, code] of [
@@ -221,6 +244,24 @@ test("the agent's stored output on public photos: every frame kept on the photo,
       const twice = (await w.ok(["input", "regions", r.yard, "--propose", "-", "--json"], { ...AGENT, stdin: JSON.stringify(photo.proposals) })).json;
       assert.equal(twice.added, 0, photo.name);
       assert.equal(regionsVersion(regions(w, r.yard)), out.regionsVersion);
+    }
+    // a real agent's run on 02 and 05 (1216): the people are its heads — fifteen and fourteen as the figures of the
+    // look before, not the thirty frames of head and figure; each head of the run on a head of the look before,
+    // proposed after it nearly all the same (a find again without --replace adds little); the listing counts people
+    for (const run of real.photos) {
+      const before = stored.photos.find((p) => p.name === run.name)!;
+      const out = (await w.ok(["input", "regions", r.yard, "--propose", JSON.stringify(before.proposals), "--replace", "--json"], AGENT)).json;
+      const counted = (await w.ok(["input", "regions", r.yard])).out;
+      const figures = before.proposals.filter((p) => p.part === "figure").length;
+      assert.match(counted, new RegExp(`: ${figures} heads, ${figures} figures`, "u"), run.name);
+      const heads = run.proposals.filter((p) => (p.kind ?? "person") === "person" && (p.part ?? "head") === "head");
+      assert.equal(heads.length, figures, `${run.name}: a head a person`);
+      const theirs = out.regions.filter((x: PhotoRegion) => x.part === "head");
+      for (const h of heads) assert.ok(theirs.some((x: PhotoRegion) => iou(x, h as never) >= 0.4), `${run.name}: ${JSON.stringify(h)} on a head`);
+      const again = (await w.ok(["input", "regions", r.yard, "--propose", "-", "--json"], { ...AGENT, stdin: JSON.stringify(run.proposals) })).json;
+      assert.ok(again.added <= 2, `${run.name}: ${again.added} new`);
+      const replaced = (await w.ok(["input", "regions", r.yard, "--propose", "-", "--replace"], { ...AGENT, stdin: JSON.stringify(run.proposals) })).out;
+      assert.match(replaced, new RegExp(`${run.proposals.length} frame\\(s\\) on the photo: ${figures} heads${run.name === "05" ? ", 1 house" : ""}$`, "mu"), replaced);
     }
     // the biggest (a wedding of a hundred): under the limit, the houses there
     const big = stored.photos.find((p) => p.name === "01")!;
