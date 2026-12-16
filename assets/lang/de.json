@@ -1686,6 +1686,8 @@
   "ui.query.story.snippet": "Erzählung: „{text}“",
   "ui.query.story.draft": "Entwurf",
   "ui.query.story.all": "Quellen der ganzen Erzählung: {list}",
+  "ui.query.maybe": "nur vielleicht in den gesuchten Jahren",
+  "ui.query.possible": "davon {n, plural, one {# Angabe} other {# Angaben}} nur vielleicht in den gesuchten Jahren (ein Zeitraum zwischen zwei Jahren reicht über sie hinaus)",
   "ui.event.edited": "geändert: {line}",
   "ui.event.main": "Hauptzitat der Angabe gewählt: {line}",
   "ui.event.main.off": "Angabe ohne Hauptzitat (Reihenfolge der Forschung): {line}",

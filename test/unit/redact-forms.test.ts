@@ -69,3 +69,21 @@ test("a note's phone number is one code: a country's prefix, groups of digits; a
   }
   for (const k of ["staženo 120 stránek z 3 knih", "roky 1850 1851 1852", "verze 1.44.0", "B0001:12-40"]) assert.equal(m.note(k), k);
 });
+
+test("a version whose last part has three digits stays readable — a dotted date without a space takes a year of 4 digits; with spaces a short year is still a date (R2 finding 2)", () => {
+  const m = masker();
+  for (const v of ["2.1.350", "10.9.200", "1.12.100", "3.4.567.89", "120.1.2"]) {
+    assert.equal(m.note(`Claude Code ${v} spadl`), `Claude Code ${v} spadl`, v);
+    assert.equal(m.text(`cannot read ${v} here`), `cannot read ${v} here`, v);
+  }
+  for (const d of ["2. 1. 350", "2.3.1850", "1850.3.2", "2. 1. 50"]) assert.match(m.note(`dne ${d} ve mlýně`), /^dne ‹[0-9a-f]{5}› ve mlýně$/u, d);
+});
+
+test("a phone number in strom's own messages (doctor, a log's line, why a fetch) is one code too; a version, an ID, a time, a list of years, an address of a computer stay (R2 finding 1)", () => {
+  const m = masker();
+  for (const p of ["+420 777 123 456", "+420\u00a0777\u00a0123\u00a0456", "602 12 34 56", "0041 44 123 45 67", "777 123 456", "+1 (555) 123-4567"]) {
+    for (const form of [p, p.normalize("NFD")]) assert.match(m.text(`cannot read ${form} here`), /^cannot read ‹[0-9a-f]{5}› here$/u, form);
+  }
+  const kept = "at 2026-12-16T10:00:00Z strom 1.44.0 read P0012 and B0001:12-40 from 192.168.1.20:8080 years 1850 1851 1852 pid 36212 took 1234 ms";
+  assert.equal(m.text(kept), kept);
+});

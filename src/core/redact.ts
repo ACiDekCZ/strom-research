@@ -62,8 +62,8 @@ const ID = /^[A-Z]{1,2}\d+(?::\d+(?:[-–]\d+)?)?$/;
 const SECTION = /^[A-Z]\d+(?:\.\d+)+$/;
 /** A number, a range, a version (1.29.0, 12-40, 3.5): kept. */
 const NUMBER = /^v?\d+(?:[.,:\-–]\d+)*(?:-(?:beta|rc|alpha)\.\d+)?$/;
-/** A date as people write it (2.3.1850, 1850-03-02, 02/03/1850): a person's — masked (a version, 1.12.10, kept). */
-const DATE = /^(?:\d{1,2}\.\d{1,2}\.\d{3,4}|\d{3,4}-\d{1,2}-\d{1,2}|\d{1,2}\/\d{1,2}\/\d{2,4})$/;
+/** A date as people write it (2.3.1850, 1850-03-02, 02/03/1850): a person's — masked (a version, 1.12.10, 2.1.350, kept). */
+const DATE = /^(?:\d{1,2}\.\d{1,2}\.\d{4}|\d{3,4}-\d{1,2}-\d{1,2}|\d{1,2}\/\d{1,2}\/\d{2,4})$/;
 /** A time of strom's own (an ISO time with T): kept. */
 const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?Z?$/;
 /** An error code of the system (ENOENT, ECONNRESET, EACCES). */
@@ -83,14 +83,14 @@ const SP = "\\p{Zs}{0,2}";
 /**
  * The ways a whole date is written, each found before a text is cut into words (2.3.1850, 2. 3. 1850, 02/03/1850,
  * 1850-03-02, 1850/3/2, 2-3-1850, 2. března 1850, 2. III. 1850, March 2, 1850, 1850年3月2日). A day and a month as
- * numbers must be ones (a version, 1.44.0, never a date); dotted without a space, a year of 3 or 4 digits (1.12.10 is
- * a version).
+ * numbers must be ones (a version, 1.44.0, never a date); dotted without a space, a year of 4 digits (1.12.10,
+ * 2.1.350 are versions), a year of 2 or 3 digits only with a space (2. 1. 350); year first and dotted, 4 digits.
  */
 const DATES: { re: RegExp; ok: (g: string[], month: (word: string) => boolean) => boolean }[] = [
-  { re: new RegExp(`${ALONE_BEFORE}(\\d{1,2})\\.(${SP})(\\d{1,2})\\.(${SP})(\\d{2,4})${ALONE_AFTER}`, "gu"), ok: (g) => dm(g[0]!, g[2]!) && (g[4]!.length >= 3 || !!(g[1]! + g[3]!)) },
+  { re: new RegExp(`${ALONE_BEFORE}(\\d{1,2})\\.(${SP})(\\d{1,2})\\.(${SP})(\\d{2,4})${ALONE_AFTER}`, "gu"), ok: (g) => dm(g[0]!, g[2]!) && (g[4]!.length === 4 || !!(g[1]! + g[3]!)) },
   { re: new RegExp(`${ALONE_BEFORE}(\\d{1,2})${SP}/${SP}(\\d{1,2})${SP}/${SP}(\\d{2,4})${ALONE_AFTER}`, "gu"), ok: (g) => dm(g[0]!, g[1]!) || dm(g[1]!, g[0]!) },
   { re: new RegExp(`${ALONE_BEFORE}(\\d{1,2})-(\\d{1,2})-(\\d{4})${ALONE_AFTER}`, "gu"), ok: (g) => dm(g[0]!, g[1]!) || dm(g[1]!, g[0]!) },
-  { re: new RegExp(`${ALONE_BEFORE}(\\d{3,4})([-/.])(\\d{1,2})\\2(\\d{1,2})\\.?(?!T\\d)${ALONE_AFTER}`, "gu"), ok: (g) => dm(g[3]!, g[2]!) },
+  { re: new RegExp(`${ALONE_BEFORE}(\\d{3,4})([-/.])(\\d{1,2})\\2(\\d{1,2})\\.?(?!T\\d)${ALONE_AFTER}`, "gu"), ok: (g) => dm(g[3]!, g[2]!) && (g[1] !== "." || g[0]!.length === 4) },
   { re: new RegExp(`${ALONE_BEFORE}(\\d{1,2})(?:\\.|st|nd|rd|th)?${SP}([\\p{L}\\p{M}]+)\\.?${SP}(\\d{3,4})${ALONE_AFTER}`, "gu"), ok: (g, month) => Number(g[0]) >= 1 && Number(g[0]) <= 31 && month(g[1]!) },
   { re: new RegExp(`(?<![\\p{L}\\p{M}\\p{N}])([\\p{L}\\p{M}]+)\\.?\\p{Zs}{1,2}(\\d{1,2}),?\\p{Zs}{1,2}(\\d{3,4})${ALONE_AFTER}`, "gu"), ok: (g, month) => Number(g[1]) >= 1 && Number(g[1]) <= 31 && month(g[0]!) },
   { re: /(?<!\p{N})\d{3,4}\p{Zs}?年\p{Zs}?\d{1,2}\p{Zs}?月\p{Zs}?\d{1,2}\p{Zs}?日/gu, ok: () => true },
@@ -322,8 +322,9 @@ export class Masker {
       const close = m[m.length - 1]!;
       return protect(`${open}${inner.trim() ? this.quoted(inner) : inner}${close}`);
     });
-    // a whole date, before it is cut into words (2. 3. 1850, 02/03/1850): one code
+    // a whole date and a phone number, before they are cut into words (2. 3. 1850, 02/03/1850, +420 777 123 456): one code each
     s = this.dates(s, protect);
+    s = this.phones(s, protect);
     // paths: strom's folders kept, the rest of each part masked
     s = s.replace(/(?:~|[A-Za-z]:)?(?:[\\/][^\s\\/"'<>|*?;,]+)+[\\/]?/gu, (m) => {
       if (m.includes(PROTECT)) return m;
@@ -373,7 +374,7 @@ export class Masker {
     return s;
   }
 
-  /** Each phone number of a person's words, one code each. */
+  /** Each phone number of a text, one code each. */
   private phones(s: string, protect: (x: string) => string): string {
     s = s.replace(PHONE_PREFIXED, (m) => (digitsIn(m) >= 8 ? protect(this.code(m)) : m));
     return s.replace(PHONE_GROUPS, (m) => (digitsIn(m) >= 9 && !/^\d{4}(?:[\p{Zs}-]\d{4})+$/u.test(m) ? protect(this.code(m)) : m));

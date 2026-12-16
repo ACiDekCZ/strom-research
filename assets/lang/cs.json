@@ -1686,6 +1686,8 @@
   "ui.query.story.snippet": "vyprávění: „{text}“",
   "ui.query.story.draft": "koncept",
   "ui.query.story.all": "prameny celého vyprávění: {list}",
+  "ui.query.maybe": "jen možná v hledaných letech",
+  "ui.query.possible": "z toho {n, plural, one {# údaj} few {# údaje} many {# údaje} other {# údajů}} jen možná v hledaných letech (rozmezí dvou let přesahuje hledané roky)",
   "ui.event.edited": "upraveno: {line}",
   "ui.event.main": "hlavní záznam údaje zvolen: {line}",
   "ui.event.main.off": "údaj bez hlavního záznamu (pořadí výzkumu): {line}",
