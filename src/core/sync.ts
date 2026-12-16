@@ -2482,7 +2482,7 @@ export interface ReceiveTimes {
   intake?: string;
   /** withKnownIds and the inbox file written. */
   ids?: number;
-  /** The bridge's own plan, when it planned (review mode, or another send being written), and its parts. */
+  /** The bridge's own plan, when it planned (review mode), and its parts. */
   plan?: number;
   planParts?: PlanTimes;
 }
@@ -2519,12 +2519,17 @@ export function countedReceived(root: string, file: string, changes: number): vo
 /**
  * A send its writer refused before it counted it (another research's, one without the research's IDs, empty): as a
  * send the bridge refuses itself — no record of it left, its file kept aside to see what came. Its place there (kept/…).
+ * One the app was answered already (`told`: it came while another was written, 202 at once — 1216): its record stays,
+ * failed with the reason, as the app finds it in /status `sends` — never a send gone without a word.
  */
-export function refuseReceived(root: string, intake: string): string | undefined {
+export function refuseReceived(root: string, intake: string, told?: { reason: string; code?: string | undefined; params?: Record<string, string> | undefined }): string | undefined {
   const r = receivedAll(root).find((x) => x.intake === intake && x.state === "pending");
   if (!r) return undefined;
   const kept = keepSent(root, path.join(root, SYNC_INBOX, r.file), "refused-");
-  fs.rmSync(receivedFile(root, r.intake), { force: true });
+  if (told) {
+    const { counting: _c, ...rest } = r;
+    decide(root, rest, { state: "failed", reason: told.reason.slice(0, 300), ...(told.code ? { reasonCode: told.code } : {}), ...(told.params ? { reasonParams: told.params } : {}) });
+  } else fs.rmSync(receivedFile(root, r.intake), { force: true });
   return kept;
 }
 
@@ -2617,7 +2622,8 @@ export interface InboxTree {
 
 /**
  * What waits in the inbox, for the app (/status): each send that waits, its changes counted again once the research
- * changed since (and kept, so asking each minute counts nothing).
+ * changed since (and kept, so asking each minute counts nothing) — while the person reviews them (sync.review); else
+ * their writer counts them.
  */
 export function inboxTrees(root: string, env: Tree["env"]): InboxTree[] {
   const out: InboxTree[] = [];
@@ -2625,6 +2631,17 @@ export function inboxTrees(root: string, env: Tree["env"]): InboxTree[] {
   if (!pending.length) return out;
   const head = headOf(root);
   let tree: Tree | undefined;
+  // a research that writes the app's sends at once: each waits for its writer, who counts it as it writes it — never
+  // planned again here at every commit (1216: a large research while its agent wrote, 36–44 s of every /status, the app
+  // said the research does not run); its count as it came stands meanwhile
+  let recounts: boolean | undefined;
+  const recount = () => {
+    if (recounts === undefined) {
+      tree ??= Tree.open(root, env);
+      recounts = !actsAsArchive(tree) && new Settings(env, {}).syncReview(tree.config);
+    }
+    return recounts;
+  };
   for (const r of pending) {
     let changes = r.changes;
     // its writer counts it: neither counted here nor said as none
@@ -2633,7 +2650,7 @@ export function inboxTrees(root: string, env: Tree["env"]): InboxTree[] {
       out.push({ tree: r.tree ?? tree.config.id, intake: r.intake, at: r.at, ...(r.sent ? { sent: r.sent } : {}) });
       continue;
     }
-    if (head && r.counted !== head) {
+    if (head && r.counted !== head && recount()) {
       try {
         tree ??= Tree.open(root, env);
         changes = planSync(tree, readTreeFile(path.join(root, SYNC_INBOX, r.file), tree.config.lang), "conflict").changes.length;
@@ -3444,12 +3461,23 @@ function partClock(into: PlanTimes | undefined): <T>(part: PlanPart, fn: () => T
   };
 }
 
+/**
+ * A test's plan as slow as a large research's (the sources only, 1216): STROM_TEST_PLAN_MS each plan lasts so long —
+ * whatever plans it (the bridge, its writer, /status) shows so whether the bridge answers meanwhile.
+ */
+function slowPlanOfTest(env: Tree["env"]): void {
+  if (!import.meta.url.endsWith(".ts")) return;
+  const ms = Number(env.STROM_TEST_PLAN_MS);
+  if (Number.isFinite(ms) && ms > 0) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, Math.min(ms, 60_000));
+}
+
 export function planSync(
   tree: Tree,
   incoming: Snapshot,
   edits: "conflict" | "user",
   opts: { force?: boolean; takenBack?: false; sent?: boolean; decidesShares?: boolean; readsMain?: boolean; readsNameStatus?: boolean; sendsUncite?: boolean; partNotes?: boolean; mediaApp?: boolean; times?: PlanTimes } = {},
 ): Plan {
+  slowPlanOfTest(tree.env);
   // the same `times` for several plans (one again under the lock): each adds its own
   const timedSum = () => Object.entries(opts.times ?? {}).reduce((a, [k, v]) => (k === "rest" ? a : a + (v ?? 0)), 0);
   const started = performance.now();

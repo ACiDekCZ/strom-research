@@ -97,6 +97,8 @@ export interface MaterialFile {
   regionsVersion?: string;
   /** The photo's last find of people and houses (core/regions.ts): queued, running, or ended lately. None: no field. */
   regionsFind?: RegionsFind;
+  /** The person said not to sort it (Input.noSort, feature material.noSort): true; none: no field. */
+  noSort?: true;
   /** Whether the file is on this computer (a research unpacked without its images: not). */
   here: boolean;
 }
@@ -430,6 +432,7 @@ export function material(tree: Tree, shared: string | undefined, only: { person?
       ...(houses.length ? { houses } : {}),
       ...(regions.length ? { regions, regionsVersion: regionsVersion(regions) } : {}),
       ...(find ? { regionsFind: find } : {}),
+      ...(i.noSort ? { noSort: true as const } : {}),
       here: !!file && fs.existsSync(file),
     });
   }
@@ -833,13 +836,15 @@ export interface EditAsk {
   title?: string | undefined;
   kind?: string | undefined;
   date?: string | undefined;
+  /** "Do not sort" (Input.noSort) put on (true) or taken off (false); none: as it is. */
+  noSort?: boolean | undefined;
 }
 
 export interface Edited {
   files: string[];
   changed: string[];
   /** What each file changed had before, of the values asked ("" — none): the same edit with them takes it back. */
-  was: Record<string, { title?: string; kind?: string; date?: string }>;
+  was: Record<string, { title?: string; kind?: string; date?: string; noSort?: boolean }>;
   /** A title with a character that could not be read (U+FFFD): written as it came, said. */
   warnings?: { code: "material.unreadable"; params: { field: "title" } }[];
 }
@@ -852,9 +857,10 @@ const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[
  * NFC, its spaces as one, at most MATERIAL_TITLE_MAX characters; a kind of MATERIAL_KINDS; a GEDCOM date) — the first
  * that is none, refused (material.body, material.date).
  */
-export function checkEdit(ask: EditAsk): { title?: string; kind?: (typeof MATERIAL_KINDS)[number] | ""; date?: string } {
-  if (ask.title === undefined && ask.kind === undefined && ask.date === undefined) throw refused("material.body", "give a title, a kind or a date (\"\" takes it off)");
+export function checkEdit(ask: EditAsk): { title?: string; kind?: (typeof MATERIAL_KINDS)[number] | ""; date?: string; noSort?: boolean } {
+  if (ask.title === undefined && ask.kind === undefined && ask.date === undefined && ask.noSort === undefined) throw refused("material.body", "give a title, a kind, a date (\"\" takes it off) or noSort");
   const out: ReturnType<typeof checkEdit> = {};
+  if (ask.noSort !== undefined) out.noSort = ask.noSort;
   if (ask.title !== undefined) {
     if (LONE_SURROGATE.test(ask.title)) throw refused("material.body", "the title has half of a character (a lone surrogate): send it whole", { field: "title" });
     const title = ask.title.replace(/[\p{Cc}]/gu, " ").replace(/\s+/gu, " ").trim().normalize("NFC");
@@ -903,6 +909,10 @@ export function editMaterial(tree: Tree, ids: string[], ask: EditAsk, by: string
       was.date = i.date ?? "";
       said.push(v.date ? `date ${v.date}` : "no date");
     }
+    if (v.noSort !== undefined && !!i.noSort !== v.noSort) {
+      was.noSort = !!i.noSort;
+      said.push(v.noSort ? "not to be sorted" : "to be sorted");
+    }
     if (!said.length) continue;
     update<Input>(
       tree,
@@ -924,6 +934,10 @@ export function editMaterial(tree: Tree, ids: string[], ask: EditAsk, by: string
         if (was.date !== undefined) {
           if (v.date) next.date = v.date;
           else delete next.date;
+        }
+        if (was.noSort !== undefined) {
+          if (v.noSort) next.noSort = { at };
+          else delete next.noSort;
         }
         return next;
       },

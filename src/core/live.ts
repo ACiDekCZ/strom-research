@@ -291,8 +291,9 @@
 //                          duplicate}): strom input hide | unskip; {files, people, head}. Shown again, a file removed
 //                          from the app's tree gets back the places the last write took off (M3)
 //   POST <token>/material/edit     the title, kind, date of files ({ids: [I…] (1–500), title?, kind?, date?}, "" takes
-//                          one off; feature material.edit, spec 102 M5, V11): strom input edit; {files, changed, was:
-//                          {I…: {title?, kind?, date?}} (the same edit with them takes it back), people, head, warnings?}.
+//                          one off; feature material.edit, spec 102 M5, V11) and noSort?: true|false, the person's "do not
+//                          sort" (1216, feature material.noSort; GET /material noSort: true): strom input edit; {files, changed, was:
+//                          {I…: {title?, kind?, date?, noSort?}} (the same edit with them takes it back), people, head, warnings?}.
 //                          All refused 400 material.body | material.date, 404 material.file|person|batch, 403
 //                          material.readonly, 409 material.busy (+ Retry-After).
 //   POST <token>/material/delete   files of the material deleted for good (spec 102 K1.17, V3, feature
@@ -2697,7 +2698,7 @@ const MEDIA_REF_UNKNOWN = "sync.media-ref-unknown";
 /** How many hashes POST /media/known takes at once. */
 export const MEDIA_KNOWN_MAX = 5000;
 
-export const BRIDGE_FEATURES = ["sync.again", "sync.undoneSince", "sync.takenBack", "sync.conflictEdit", "sync.since", "sync.ids", "family.noCouple", "family.alone", "adopt.transfer", "adopt.empty", "material.list", "person.titles", "media.codes", "hypothesis.links", "status.recent", "spend.readers", "hypothesis.intree", "archive.permission", "task.check", "waiting.groups", "waiting.sent", "waiting.note", "batch.kept", "live.end", "whats.new", "terminal.choice", "person.marriedSurname", "phone", "read.now", "read.sync", "excerpt.get", "log.sources", "material.assign", "material.thumb", "seal.foreign", "tree.state", "disk.full", "tree.notDownloaded", "sync.removed", "tree.kind", "experiments", "experiments.off", "experiments.link", "experiments.split", "history.events", "history.hide", "experiments.pace", "history.first", "history.regions", "history.hide.all", "history.skip", "history.map", "history.delete", "history.delete.restore", "stories.history", "history.place", "surnames.suggest", "surnames.read", "lineage.read", "duplicates.judge", "quality.dismiss", "quality.read", "person.primary", "fixes.list", "fixes.towns", "history.back", "places.identify", "places.answer", "places.undo", "tasks.offLine", "status.busy", "history.kinds", "history.align", "places.nameKinds", "directions.edit", "directions.order", "directions.found", "directions.people", "directions.places", "offLine.branches", "queue.own", "story.sources", "queue.page", "status.parts", "waiting.answer", "waiting.answer.edit", "browser.state", "working.place", "working.family", "working.helps", "hypotheses.decide", "sources.confirm", "read.sourceTask", "read.sourceTask.unsure", "read.choose", "read.choices.now", "read.source", "read.sourceEntry", "read.blindText", "read.kinds", "read.variantKind", "read.readerState", "live.idle", "live.stop", "live.start", "sources.proposal", "sources.proposal.undo", "origin", "origin.ids", "origin.import", "verify", "verify.bulk", "facts.confirm", "verify.stop", "verify.seen", "ged.stale", "facts.confirm.value", "ged.etag", "ged.imagesByHash", "hypothesis.decide.link", "hypotheses.accept.link", "sources.fields", "sources.split", "queue.search", "queue.next", "work.link", "run.tasks", "queue.kind", "work.tasks", "verify.tryFirst", "event.share", "citations.order", "sync.notWritten.codes", "citations.main", "citations.remove", "books", "media.app", "material.links", "material.edit", "material.uses", "material.sort", "tasks.audit", "handoffs", "material.sourceOf", "material.left", "material.sameAs", "material.accepted", "material.decided", "material.sortRun", "material.delete", "inbox.aside", "source.retract", "material.trees", "census", "house", "house.material", "house.confirm", "house.import", "house.auto", "house.request", "house.chat", "house.look", "house.story", "house.located", "house.lookKnown", "house.storyState", "house.lookImage", "agent.login", "name-status", "task.holds", "archive.holds", "media.queued", "media.known", "intake.auto", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sync.mediaRef", "person.contact", "person.marriageOrder", "media.list", "media.list.source", "waiting.gain", "sort.confirm", "working.saving", "waiting.retry", "sort.confirm.app", "run.confirm", "finds", "finds.person", "glance", "people.search", "waiting.import", "waiting.sentDay", "waiting.persons", "material.houses", "health", "health.ai", "audit.decide", "diary", "diary.range", "diary.search", "log.since", "diary.houses", "working.sessionSince", "queue.state", "queue.kinds", "queue.ownNext", "queue.bulk", "queue.searchPos", "task.takeBack", "run.choose", "settings.agent", "run.finish", "browser.fix", "books.whole", "books.fix", "inbox.zip", "ask", "find", "history.tasks", "history.plan", "history.drop.keep", "history.delete.bulk", "history.hide.bulk", "experiments.historyMode", "experiments.historyPlaces.on", "history.place.direct", "task.instruction", "task.undo", "app.records", "quality.house", "decide.here", "decide.parents", "decide.person", "decide.note", "decide.bulk", "decide.by", "decide.claims", "hypothesis.stays", "hypothesis.wrote", "waiting.check", "here.state", "ged.building", "house.picture", "house.takePicture", "directions.suggest", "health.now", "house.findPicture", "house.pictureKind", "settings.privatePictures", "house.manualTask", "house.locate", "house.requestMany", "house.storyMany", "material.regions", "material.regions.find", "regions.auto"] as const;
+export const BRIDGE_FEATURES = ["sync.again", "sync.undoneSince", "sync.takenBack", "sync.conflictEdit", "sync.since", "sync.ids", "family.noCouple", "family.alone", "adopt.transfer", "adopt.empty", "material.list", "person.titles", "media.codes", "hypothesis.links", "status.recent", "spend.readers", "hypothesis.intree", "archive.permission", "task.check", "waiting.groups", "waiting.sent", "waiting.note", "batch.kept", "live.end", "whats.new", "terminal.choice", "person.marriedSurname", "phone", "read.now", "read.sync", "excerpt.get", "log.sources", "material.assign", "material.thumb", "seal.foreign", "tree.state", "disk.full", "tree.notDownloaded", "sync.removed", "tree.kind", "experiments", "experiments.off", "experiments.link", "experiments.split", "history.events", "history.hide", "experiments.pace", "history.first", "history.regions", "history.hide.all", "history.skip", "history.map", "history.delete", "history.delete.restore", "stories.history", "history.place", "surnames.suggest", "surnames.read", "lineage.read", "duplicates.judge", "quality.dismiss", "quality.read", "person.primary", "fixes.list", "fixes.towns", "history.back", "places.identify", "places.answer", "places.undo", "tasks.offLine", "status.busy", "history.kinds", "history.align", "places.nameKinds", "directions.edit", "directions.order", "directions.found", "directions.people", "directions.places", "offLine.branches", "queue.own", "story.sources", "queue.page", "status.parts", "waiting.answer", "waiting.answer.edit", "browser.state", "working.place", "working.family", "working.helps", "hypotheses.decide", "sources.confirm", "read.sourceTask", "read.sourceTask.unsure", "read.choose", "read.choices.now", "read.source", "read.sourceEntry", "read.blindText", "read.kinds", "read.variantKind", "read.readerState", "live.idle", "live.stop", "live.start", "sources.proposal", "sources.proposal.undo", "origin", "origin.ids", "origin.import", "verify", "verify.bulk", "facts.confirm", "verify.stop", "verify.seen", "ged.stale", "facts.confirm.value", "ged.etag", "ged.imagesByHash", "hypothesis.decide.link", "hypotheses.accept.link", "sources.fields", "sources.split", "queue.search", "queue.next", "work.link", "run.tasks", "queue.kind", "work.tasks", "verify.tryFirst", "event.share", "citations.order", "sync.notWritten.codes", "citations.main", "citations.remove", "books", "media.app", "material.links", "material.edit", "material.uses", "material.sort", "tasks.audit", "handoffs", "material.sourceOf", "material.left", "material.sameAs", "material.accepted", "material.decided", "material.sortRun", "material.delete", "inbox.aside", "source.retract", "material.trees", "census", "house", "house.material", "house.confirm", "house.import", "house.auto", "house.request", "house.chat", "house.look", "house.story", "house.located", "house.lookKnown", "house.storyState", "house.lookImage", "agent.login", "name-status", "task.holds", "archive.holds", "media.queued", "media.known", "intake.auto", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sync.mediaRef", "person.contact", "person.marriageOrder", "media.list", "media.list.source", "waiting.gain", "sort.confirm", "working.saving", "waiting.retry", "sort.confirm.app", "run.confirm", "finds", "finds.person", "glance", "people.search", "waiting.import", "waiting.sentDay", "waiting.persons", "material.houses", "health", "health.ai", "audit.decide", "diary", "diary.range", "diary.search", "log.since", "diary.houses", "working.sessionSince", "queue.state", "queue.kinds", "queue.ownNext", "queue.bulk", "queue.searchPos", "task.takeBack", "run.choose", "settings.agent", "run.finish", "browser.fix", "books.whole", "books.fix", "inbox.zip", "ask", "find", "history.tasks", "history.plan", "history.drop.keep", "history.delete.bulk", "history.hide.bulk", "experiments.historyMode", "experiments.historyPlaces.on", "history.place.direct", "task.instruction", "task.undo", "app.records", "quality.house", "decide.here", "decide.parents", "decide.person", "decide.note", "decide.bulk", "decide.by", "decide.claims", "hypothesis.stays", "hypothesis.wrote", "waiting.check", "here.state", "ged.building", "house.picture", "house.takePicture", "directions.suggest", "health.now", "house.findPicture", "house.pictureKind", "settings.privatePictures", "house.manualTask", "house.locate", "house.requestMany", "house.storyMany", "material.regions", "material.regions.find", "regions.auto", "material.noSort"] as const;
 
 /**
  * What only a research with its agent here does (accepts.read: none in an archive, nor where it waits for its agent);
@@ -6363,19 +6364,26 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       return false;
     }
   };
-  /** The next send that waits to be written: the oldest. */
+  /**
+   * The next send that waits to be written: of the tree of the app whose send waits longest, its newest — each carries
+   * the whole tree, the older ones it replaces once its writer counted it (countedReceived); refused, the next older one
+   * is written after it. Sends that came while another was written wait so (1216: the app sends each minute, a write of
+   * a large research takes two). The app was answered for each as it came.
+   */
   const writeNext = () => {
     if (writing || !writesAtOnce()) return;
-    const next = receivedPending(root).at(-1);
+    const pending = receivedPending(root);
+    const oldest = pending.at(-1);
+    const next = oldest && pending.find((r) => (r.tree ?? "") === (oldest.tree ?? ""));
     if (next)
-      write({ file: path.join(root, SYNC_INBOX, next.file), changes: next.changes, intake: next.intake, ...(next.counting ? { counting: true as const } : {}), clock: { from: performance.now(), intake: next.intake } }, () => {});
+      write({ file: path.join(root, SYNC_INBOX, next.file), changes: next.changes, intake: next.intake, ...(next.counting ? { counting: true as const } : {}), told: true, clock: { from: performance.now(), intake: next.intake } }, () => {});
   };
   /**
    * A send written by a strom of its own. One the bridge left to it to count (`counting`: planned once, there — never
    * here as well): the app waits for the answer until that strom says how many changes it brings, from then on at most
    * WRITE_ANSWER_MS; one it refuses as it reads it is refused as the bridge refuses one (400, the file kept aside).
    */
-  const write = (sent: { file: string; changes: number; intake: string; counting?: true; clock?: SendClock }, reply: (code: number, body: Record<string, unknown>) => void) => {
+  const write = (sent: { file: string; changes: number; intake: string; counting?: true; told?: true; clock?: SendClock }, reply: (code: number, body: Record<string, unknown>) => void) => {
     // its count, once known (a send counted by the bridge: known from the start)
     let count: number | undefined = sent.counting ? undefined : sent.changes;
     const pendingBody = (extra: Record<string, unknown> = {}) => ({ ok: true, inbox: false, pending: true, ...extra, ...(count !== undefined ? { changes: count } : {}), intake: sent.intake });
@@ -6452,7 +6460,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       if (sent.counting && count === undefined && reading && code !== null && code !== 0 && !busy) {
         let keptAs: string | undefined;
         try {
-          keptAs = refuseReceived(root, sent.intake);
+          // answered as it came (202): its record says why, the app finds it in /status `sends`
+          keptAs = refuseReceived(root, sent.intake, sent.told ? { reason: why, code: data.code, params: data.params } : undefined);
         } catch (e) {
           noteLive(root, `the send ${sent.intake} refused was not kept aside: ${errorText(e)}`);
         }
@@ -6651,8 +6660,11 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     const since = undoneSince(root, text);
     if (clock) clock.undone = performance.now() - undoneFrom;
     const told = (code: number, body: Record<string, unknown>) => reply(code, since.length && code < 400 ? { ...body, undoneSince: since } : body);
-    // written at once, nothing being written: counted by the strom that writes it, as it plans it (once, there)
-    const counts = !writing && writesAtOnce();
+    // written at once: counted by the strom that writes it, as it plans it (once, there) — while another is written
+    // too, never planned here meanwhile: a plan of a large research held the whole bridge (1216: 35–51 s of each
+    // send, /status and /log waited, the app said the research does not run); answered 202 at once, its count not
+    // known yet (no `changes`), written after the one at work
+    const counts = writesAtOnce();
     const times: ReceiveTimes = {};
     if (clock) clock.got = times;
     const got = receiveTree(root, env, text, { ...(writing ? { keep: writing } : {}), ...(again ? { again } : {}), ...(mediaApp ? { mediaApp } : {}), ...(counts ? { plan: false } : {}), times });
@@ -7230,8 +7242,11 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
           const what = value(body.kind);
           const date = value(body.date);
           if (title === false || what === false || date === false) return bad(`title, kind, date: text ("" takes it off)`);
+          // "do not sort" (1216, feature material.noSort): true puts it on, false takes it off
+          const noSort = body.noSort === undefined || body.noSort === null ? undefined : typeof body.noSort === "boolean" ? body.noSort : null;
+          if (noSort === null) return bad("noSort: true or false");
           try {
-            checkEdit({ title, kind: what, date });
+            checkEdit({ title, kind: what, date, noSort });
             checkAsked(tree, { files: given });
           } catch (e) {
             return refusedAsked(e);
@@ -7239,7 +7254,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
           if (!writableHere()) return { code: 403, body: refusal("nothing can be written into the research on this computer", "material.readonly") };
           ids = given;
           this.stdin = ids.join("\n");
-          return { args: ["input", "edit", "--files-from", "-", ...(title !== undefined ? [`--title=${title}`] : []), ...(what !== undefined ? [`--kind=${what}`] : []), ...(date !== undefined ? [`--date=${date}`] : [])] };
+          return { args: ["input", "edit", "--files-from", "-", ...(title !== undefined ? [`--title=${title}`] : []), ...(what !== undefined ? [`--kind=${what}`] : []), ...(date !== undefined ? [`--date=${date}`] : []), ...(noSort === true ? ["--no-sort"] : noSort === false ? ["--sort"] : [])] };
         }
         const files = body.files === undefined ? undefined : strings(body.files, MATERIAL_MOST_FILES);
         if (body.files !== undefined && (!files || !files.length)) return bad(`files: 1 to ${MATERIAL_MOST_FILES} IDs of the material (I…)`);

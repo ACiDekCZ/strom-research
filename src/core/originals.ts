@@ -24,6 +24,7 @@ import { isArchive } from "./mode.ts";
 import type { Env } from "./paths.ts";
 import type { Tree } from "./tree.ts";
 import { recordsBySha } from "./shaindex.ts";
+import { notToSort } from "./batches.ts";
 
 /** How large one original may be (a TIFF of a page at 600 dpi is 50–150 MB). */
 export function originalMax(env: Env): number {
@@ -516,8 +517,8 @@ const addedAny = (a: AmendedInput): boolean => !!(a.added.persons.length || a.ad
 
 /** The originals from the app (or a phone) nobody has worked through yet: what waits in the research (the bridge's inbox.material). */
 export function materialWaiting(tree: Tree): number {
-  // a file taken back or deleted for good waits for nobody
-  return tree.list<Input>("input").filter((i) => !i.retracted && i.state === "new" && (i.from === APP_FROM || i.from === PHONE_FROM)).length;
+  // a file taken back or deleted for good waits for nobody, nor one of a house or not to sort (notToSort)
+  return tree.list<Input>("input").filter((i) => !i.retracted && i.state === "new" && (i.from === APP_FROM || i.from === PHONE_FROM) && !notToSort(i)).length;
 }
 
 /** A file of an upload cut short is left in media/.incoming only when its strom ended under it: gone after so long. */

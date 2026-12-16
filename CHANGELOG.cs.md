@@ -7,7 +7,7 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
 
 ## 1.44.0
 
-*Připravuje se: bety do 1.44.0-beta.10. Oddíl bude úplný s vydáním.*
+*Připravuje se: bety do 1.44.0-beta.11. Oddíl bude úplný s vydáním.*
 
 - **Odpovědi z aplikace Strom:** odpověď napsaná v aplikaci Strom k úkolu, který na ni čeká (dotaz rodině, upřesnění,
   na co úkol čeká), jde ve frontě jako první a úkol ji ukazuje jako odpovězenou; dokud ji agent nezpracuje, jde opravit
@@ -37,9 +37,11 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   a každý se na fotce potvrdí, nebo zahodí; koho osoba ukazuje, navrhne jen podle souvislostí fotky, nikdy podle
   obličeje. Po povolení v nastavení dostane takové hledání sám každý soubor roztříděný jako fotka. Když aplikace Strom
   pošle jinou pracovní kopii fotky, rámečky se označí ke kontrole, nikdy se neposunou.
+  Rámeček se zapíše hned, i když agent právě zavírá svou session.
 - **Úpravy z aplikace Strom zůstanou:** místo nebo údaj opravený v aplikaci Strom jen ve velkých a malých písmenech se
   zapíše jako úprava; odeslání z aplikace Strom už nesmaže ořezy portrétů, které aplikace nemohla mít, a ořezy smazané
   dřívějším odesláním se po aktualizaci jednou samy vrátí, předtím se výzkum zazálohuje.
+  Odeslání z aplikace Strom se zapisuje na pozadí: aplikace hned ví, že se posílá, a když se nezapíše, dozví se proč.
 - **Drobné opravy:** agent si ve své session už nevyžaduje celý přehled před každým příkazem; nastavení gitu výzkumu,
   která by spustila program, se odmítnou s vysvětlením; u fotky přiřazené k osobě se už znovu nezjišťuje, koho
   ukazuje; oprava odpovědi bez očekávané hodnoty řekne, co chybí; údaj ověřený proti originálům se k ověření znovu
@@ -51,6 +53,7 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   rodokmenů: strom si ho zapamatuje a `strom doctor` na dosud nezapamatovaný upozorní. Na Windows zůstane okno odkazu,
   který skončí chybou, otevřené a `strom live` je rychlejší.
   Úkol čekající na snímky archivu, na které se už žádný dotaz neptá, se vrátí do fronty.
+  Soubor materiálu jde označit „netřídit“ (`strom input edit --no-sort`) a soubor domu už nečeká na roztřídění.
 
 ## 1.43.0
 

@@ -1469,6 +1469,12 @@ export interface Input extends BaseRecord {
   witness?: string;
   /** A research of a house the person made themselves, taken in by strom house import (its text kept as it came). */
   ownResearch?: true;
+  /**
+   * The person said "do not sort" (1216, the app's 188; strom input edit --no-sort, the bridge's material/edit
+   * {noSort}): no agent is sent it to sort, it never counts as waiting; one the person picks is sorted as any. None:
+   * sorted as any.
+   */
+  noSort?: { at: string };
   /** The frames of people and houses on the photo (spec 188, core/regions.ts): none, no field. */
   regions?: PhotoRegion[];
   /**

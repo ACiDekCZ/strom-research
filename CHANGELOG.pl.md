@@ -7,7 +7,7 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
 
 ## 1.44.0
 
-*W przygotowaniu: bety do 1.44.0-beta.10. Sekcja będzie kompletna z wydaniem.*
+*W przygotowaniu: bety do 1.44.0-beta.11. Sekcja będzie kompletna z wydaniem.*
 
 - **Odpowiedzi z aplikacji Strom:** odpowiedź napisana w aplikacji Strom na zadanie, które na nią czeka (pytanie do
   rodziny, doprecyzowanie, na co zadanie czeka), trafia w kolejce na pierwsze miejsce, a zadanie pokazuje ją jako
@@ -38,9 +38,12 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   proponuje tylko na podstawie kontekstu zdjęcia, nigdy na podstawie twarzy. Po zezwoleniu w ustawieniach każdy plik
   posortowany jako zdjęcie dostaje takie szukanie sam. Gdy aplikacja Strom wyśle inną kopię roboczą zdjęcia, ramki
   zostają oznaczone do sprawdzenia, nigdy nie są przesuwane.
+  Ramka zostaje zapisana od razu, także gdy agent właśnie zamyka swoją sesję.
 - **Zmiany z aplikacji Strom zostają:** miejsce lub dana poprawione w aplikacji Strom tylko w wielkości liter zostają
   zapisane jako zmiana; wysłanie z aplikacji Strom nie usuwa już wykadrowań portretów, których aplikacja nie mogła mieć,
   a wykadrowania usunięte wcześniejszym wysłaniem wracają po aktualizacji jeden raz same, po wykonaniu kopii zapasowej.
+  Wysłanie z aplikacji Strom jest zapisywane w tle: aplikacja od razu wie, że trwa wysyłanie, a gdy nie zostanie
+  zapisane, dowiaduje się dlaczego.
 - **Drobne poprawki:** agent w swojej sesji nie wymaga już całego przeglądu przed każdym poleceniem; ustawienia gita
   badania, które uruchomiłyby program, są odrzucane z wyjaśnieniem; przy zdjęciu przypisanym do osoby nie ustala się
   już ponownie, kogo pokazuje; poprawiona odpowiedź bez oczekiwanej wartości mówi, czego brakuje; dana sprawdzona
@@ -54,6 +57,8 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   jeszcze niezapamiętanym. W systemie Windows okno linku, który kończy się błędem, pozostaje otwarte, a `strom live`
   działa szybciej.
   Zadanie czekające na skany archiwum, o które nie pyta już żadne pytanie, wraca do kolejki.
+  Plik materiału można oznaczyć „nie sortować” (`strom input edit --no-sort`), a plik domu nie czeka już na
+  posortowanie.
 
 ## 1.43.0
 
