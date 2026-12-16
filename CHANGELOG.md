@@ -38,9 +38,12 @@ The changes of each version in short. The full notes and the install lines are o
   from the photo's context, never from a face. Once allowed in the settings, a file sorted as a photo gets such a find
   by itself. When the Strom app sends another working copy of the photo, its frames are marked to be checked, never
   moved.
+  A frame is written in moments, also while the agent closes its session.
 - **Edits from the Strom app kept:** a place or a value corrected in the Strom app in its capital and small letters
   alone is written as an edit; a send from the Strom app no longer takes off the crops of portraits the app could not
   hold, and the crops an earlier send took off are put back once by themselves after the update, with a backup first.
+  A send from the Strom app is written in the background: the app knows at once that it is being sent, and learns
+  the reason when one is not written.
 - **Smaller fixes:** the agent no longer asks for the whole orientation before each command in its session; a
   research's git settings that would run a program are refused and explained; a picture put at a person is never
   asked about again as to whom it shows; an answer set right without its expected value says what is missing; a fact
@@ -53,6 +56,8 @@ The changes of each version in short. The full notes and the install lines are o
   app finds also a research outside the folder of family trees: strom remembers it, and `strom doctor` warns of one
   not remembered yet. On Windows, the window of a link that ends with an error stays open, and `strom live` is faster.
   A task waiting for an archive's images that no question asks any more comes back to the queue.
+  A file of the material can be marked not to be sorted (`strom input edit --no-sort`), and a file of a house no
+  longer waits to be sorted.
 
 ## 1.43.0
 

@@ -40,10 +40,13 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   oder verworfen; wen eine Person zeigt, schlägt er nur aus dem Zusammenhang des Fotos vor, nie nach einem Gesicht.
   Einmal in den Einstellungen erlaubt, bekommt jede als Foto einsortierte Datei eine solche Suche von selbst. Schickt
   die Strom-App eine andere Arbeitskopie des Fotos, werden die Rahmen zur Prüfung markiert, nie verschoben.
+  Ein Rahmen wird sofort geschrieben, auch während der Agent seine Sitzung schließt.
 - **Änderungen aus der Strom-App bleiben:** ein Ort oder eine Angabe, in der Strom-App nur in Groß- und
   Kleinschreibung berichtigt, wird als Änderung geschrieben; ein Senden aus der Strom-App nimmt keine Zuschnitte von
   Porträts mehr weg, die die App nicht haben konnte, und die von einem früheren Senden weggenommenen Zuschnitte kommen
   nach dem Update einmal von selbst zurück, nach einer Sicherung.
+  Ein Senden aus der Strom-App wird im Hintergrund geschrieben: die App weiß sofort, dass gesendet wird, und erfährt
+  den Grund, wenn es nicht geschrieben wird.
 - **Kleinere Korrekturen:** der Agent verlangt in seiner Sitzung nicht mehr vor jedem Befehl die ganze Übersicht;
   Git-Einstellungen einer Forschung, die ein Programm starten würden, werden mit Erklärung abgelehnt; bei einem einer
   Person zugeordneten Foto wird nicht mehr erneut gefragt, wen es zeigt; eine berichtigte Antwort ohne den erwarteten
@@ -59,6 +62,8 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   Fehler endet, offen, und `strom live` ist schneller.
   Eine Aufgabe, die auf Aufnahmen eines Archivs wartet, nach denen keine Frage mehr fragt, kommt in die
   Warteschlange zurück.
+  Eine Datei des Materials lässt sich als „nicht sortieren“ markieren (`strom input edit --no-sort`), und eine Datei
+  eines Hauses wartet nicht mehr aufs Sortieren.
 
 ## 1.43.0
 
