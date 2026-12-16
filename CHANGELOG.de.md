@@ -17,15 +17,14 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
 - **Eine Prüfung des Stammbaums neben laufender Forschung:** eine sofort gestartete Prüfung des Stammbaums läuft neben
   den Läufen, die schon arbeiten, wenn die Grenze gleichzeitiger Läufe es erlaubt; eine beim Zeitlimit unfertig
   zurückgegebene Prüfung geht im selben Lauf weiter, höchstens bis zu ihrer Schätzung und einer Sitzung mehr.
-- **Ein Bild des Hauses:** ein Bild, das genau dieses Haus zeigt, wird mit Urheber, Lizenz und einem Link zur
-  ursprünglichen Quelle in die Materialien des Hauses in der Forschung übernommen (`strom house add look-picture`); eine
-  Ansicht des ganzen Dorfes bleibt ein Link. Früher gefundene Bilder von Häusern werden auf Wunsch übernommen
-  (`strom house picture`), und die Strom-App macht daraus das Porträt des Hauses.
-- **Suche nach einem Bild des Hauses:** strom sucht Bilder jedes Hauses in freien Quellen in seiner Nähe – in der freien
+- **Ein Bild des Hauses:** strom sucht Bilder jedes Hauses in freien Quellen in seiner Nähe – in der freien
   Mediensammlung, unter den denkmalgeschützten Bauten der Wissensdatenbank, in alten freien Bildern seiner Gemeinde – und
-  fügt eine aus dem Orthofoto geschnittene Ansicht hinzu; ein Haus ohne Bild bekommt eine Aufgabe, eines zu suchen, und
-  eine Panorama-Aufnahme wartet als Aufgabe für einen Menschen. Ein Bild ohne freie Lizenz wird nur übernommen, wo die
-  Forschung es erlaubt, und nur für den privaten Gebrauch.
+  fügt eine aus dem Orthofoto geschnittene Ansicht hinzu. Ein Bild, das genau dieses Haus zeigt, wird mit Urheber,
+  Lizenz und einem Link zur ursprünglichen Quelle in die Materialien des Hauses übernommen
+  (`strom house add look-picture`), eine Ansicht des ganzen Dorfes bleibt ein Link, früher gefundene Bilder werden auf Wunsch übernommen
+  (`strom house picture`), und die Strom-App macht daraus das Porträt des Hauses. Ein Haus ohne Bild bekommt eine
+  Aufgabe, eines zu suchen, und eine Panorama-Aufnahme wartet als Aufgabe für einen Menschen. Ein Bild ohne freie
+  Lizenz wird nur übernommen, wo die Forschung es erlaubt, und nur für den privaten Gebrauch.
 - **Wo das Haus steht:** ein Bild eines Hauses wird erst gesucht, wenn bekannt ist, wo das Haus steht; die Häuser
   einer Gemeinde bekommen eine Aufgabe, ihre Lage zu bestimmen, mit Adressbüchern, Plänen, Kataster und alten Karten,
   den schon verorteten Häusern derselben Straße und den Umbenennungen und Umnummerierungen von Straßen der Gemeinde
@@ -35,6 +34,12 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   Geschichte, ihre Erzählungen – aus der Strom-App oder mit `strom house locate --town`, zuerst mit einer Vorschau,
   was es braucht, und ohne Eintrag vor einer Zustimmung; die Lage eines Hauses, dessen Geschichte wartet, bestimmt
   diese Geschichte, keine eigene Aufgabe.
+- **Rahmen auf Fotos:** Personen – ein Kopf oder eine ganze Gestalt – und Häuser lassen sich auf den Fotos des
+  Materials einrahmen, in der Strom-App, auch per Berührung auf dem Telefon, oder mit `strom input regions`. Gebeten,
+  Personen und Häuser auf einem Foto zu finden, schlägt der Agent Rahmen vor, und jeder wird auf dem Foto bestätigt
+  oder verworfen; wen eine Person zeigt, schlägt er nur aus dem Zusammenhang des Fotos vor, nie nach einem Gesicht.
+  Einmal in den Einstellungen erlaubt, bekommt jede als Foto einsortierte Datei eine solche Suche von selbst. Schickt
+  die Strom-App eine andere Arbeitskopie des Fotos, werden die Rahmen zur Prüfung markiert, nie verschoben.
 - **Änderungen aus der Strom-App bleiben:** ein Ort oder eine Angabe, in der Strom-App nur in Groß- und
   Kleinschreibung berichtigt, wird als Änderung geschrieben; ein Senden aus der Strom-App nimmt keine Zuschnitte von
   Porträts mehr weg, die die App nicht haben konnte, und die von einem früheren Senden weggenommenen Zuschnitte kommen
