@@ -29,7 +29,10 @@ The changes of each version in short. The full notes and the install lines are o
   maps, the houses of the same street already located and the renamings and renumberings of streets in the
   municipality (`strom house add street`). A house that cannot be located is written so
   (`strom house add location --none`), and its search for a picture closes without an agent's session until
-  something new is found.
+  something new is found. The houses of a whole municipality can be asked at once — where they
+  stand, their history, their stories — from the Strom app or `strom house locate --town`, after a preview of what it
+  takes and without writing anything before a yes; a house whose history waits is located by that history, not on
+  its own.
 - **Edits from the Strom app kept:** a place or a value corrected in the Strom app in its capital and small letters
   alone is written as an edit; a send from the Strom app no longer takes off the crops of portraits the app could not
   hold, and the crops an earlier send took off are put back once by themselves after the update, with a backup first.

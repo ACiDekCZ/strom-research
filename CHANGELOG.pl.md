@@ -28,7 +28,9 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   jedno zadanie ustalenia położenia, z księgami adresowymi, planami, katastrem i starymi mapami, z domami tej samej
   ulicy, które mają już położenie, oraz ze zmianami nazw i numeracji ulic w gminie (`strom house add street`). Dom,
   którego położenia nie da się ustalić, zostaje tak zapisany (`strom house add location --none`), a szukanie jego
-  obrazu kończy się bez sesji agenta, dopóki nie znajdzie się coś nowego.
+  obrazu kończy się bez sesji agenta, dopóki nie znajdzie się coś nowego. Domy całej gminy można zlecić naraz – gdzie stoją, ich historię i
+  opowieści – z aplikacji Strom lub przez `strom house locate --town`, najpierw z podglądem, czego to wymaga, i bez
+  zapisu przed zgodą; położenie domu, którego historia czeka, ustala ta historia, a nie osobne zadanie.
 - **Zmiany z aplikacji Strom zostają:** miejsce lub dana poprawione w aplikacji Strom tylko w wielkości liter zostają
   zapisane jako zmiana; wysłanie z aplikacji Strom nie usuwa już wykadrowań portretów, których aplikacja nie mogła mieć,
   a wykadrowania usunięte wcześniejszym wysłaniem wracają po aktualizacji jeden raz same, po wykonaniu kopii zapasowej.

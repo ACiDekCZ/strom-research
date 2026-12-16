@@ -27,7 +27,9 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   určení polohy s adresáři, plány, katastrem a starými mapami, s domy téže ulice, které už polohu mají, a
   s přejmenováními a přečíslováními ulic v obci (`strom house add street`). Dům, jehož polohu nejde určit, se tak
   zapíše (`strom house add location --none`) a hledání jeho obrázku se uzavře bez session agenta, dokud se nenajde
-  něco nového.
+  něco nového. Domy celé obce jde zadat najednou – kde stojí, jejich historii i vyprávění – z aplikace
+  Strom nebo `strom house locate --town`, nejdřív s náhledem, co to obnáší, a bez zápisu před souhlasem; polohu domu,
+  jehož historie čeká, dohledá ta historie, ne samostatný úkol.
 - **Úpravy z aplikace Strom zůstanou:** místo nebo údaj opravený v aplikaci Strom jen ve velkých a malých písmenech se
   zapíše jako úprava; odeslání z aplikace Strom už nesmaže ořezy portrétů, které aplikace nemohla mít, a ořezy smazané
   dřívějším odesláním se po aktualizaci jednou samy vrátí, předtím se výzkum zazálohuje.
