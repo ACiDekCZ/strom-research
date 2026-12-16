@@ -119,7 +119,7 @@ export function houseAuto(tree: Tree, rows: HouseRow[] = houseRows(tree)): { hou
 }
 
 /** What one session of a kind took here, measured (minutes and its price), the middle of them. */
-function measured(tree: Tree, pick: (t: Task) => boolean): { minutes: number; usd: number } | undefined {
+export function measured(tree: Tree, pick: (t: Task) => boolean): { minutes: number; usd: number } | undefined {
   const tasks = new Map(tree.list<Task>("task").map((t) => [t.id, t]));
   const done = tree
     .list<Session>("session")
@@ -205,7 +205,7 @@ export function houseAskEstimate(tree: Tree, place: string, houses: number): { m
 }
 
 /** The surnames of people, folded (the neighbouring houses of one family share one). */
-function surnames(tree: Tree, persons: string[]): Set<string> {
+export function surnames(tree: Tree, persons: string[]): Set<string> {
   const out = new Set<string>();
   for (const id of persons) for (const n of tree.get<Person>(id)?.names ?? []) if (n.surname?.trim()) out.add(foldText(n.surname));
   return out;
@@ -831,12 +831,13 @@ export function askHouse(
   ref: string,
   withRefs: string[] = [],
   _settings?: Settings,
-  opts: { top?: boolean } = {},
+  opts: { top?: boolean; at?: string; rows?: HouseRow[] } = {},
 ): { task: string; house: string; houses: string[]; town?: string; state: HouseState; made: boolean; again: boolean } {
   if (actsAsArchive(tree)) throw new UsageError("an archive looks for nothing", { code: "house.archive" });
   if (withRefs.length > HOUSE_GROUP_MAX - 1) throw new UsageError(`at most ${HOUSE_GROUP_MAX - 1} more houses with it (--with)`, { code: "house.body" });
   return tree.withTreeLock(() => {
-    const rows = houseRows(tree, { on: true });
+    // several asked at once (core/housebulk.ts): the rows read once, each its own time in the queue
+    const rows = opts.rows ?? houseRows(tree, { on: true });
     const row = findHouse(tree, ref, rows);
     const lived = (r: HouseRow) => {
       if (!r.tree?.persons.size) throw new UsageError(`nobody of the tree lived in the house ${r.id ?? r.key} — only such a house is researched`, { code: "house.unknown", hint: "strom house list" });
@@ -850,7 +851,7 @@ export function askHouse(
     const group = [row, ...more.filter((r, i) => more.findIndex((x) => x.key === r.key) === i)];
     const records = group.map((r) => recordOf(tree, r));
     const place = tree.get<Place>(records[0]!.place)!;
-    const at = new Date().toISOString();
+    const at = opts.at ?? new Date().toISOString();
     const top = opts.top !== false;
     const tasks = tree.list<Task>("task").filter(forHouse);
     const town = townTask(tree, place, tasks, at);
