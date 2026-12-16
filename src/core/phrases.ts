@@ -288,6 +288,7 @@ export const PHRASES = {
   "house.locate.what": "Where the houses stand: {houses}",
   "house.locate.where": "address books, town plans, the cadastre and old maps of {town}",
   "house.locate.why": "Asked for: a picture of the house — first where it stands (the search for its picture waits for it), nothing else of it",
+  "house.locate.why.asked": "Asked for: where the houses stand, nothing else of them",
   "house.locate.why.older": "A picture of the house looked for before — first where it stands (the search for its picture waits for it), nothing else of it",
   "house.locate.done": "the house's point with its source and certainty (strom house add location {id} --lat … --lon … --how … --certainty …), or why not found (strom house add location {id} --none --text \"…\")",
   "house.locate.done.each": "for each house apart ({ids}): its point with its source and certainty (strom house add location <house> --lat … --lon … --how … --certainty …), or why not found (strom house add location <house> --none --text \"…\")",

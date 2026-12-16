@@ -6,11 +6,12 @@
 
 import { UsageError } from "./errors.ts";
 import type { House, Task } from "./model.ts";
-import { findHouse, houseRows, housesOfTask, houseWork, recordOf, townOfTask, type HouseRow } from "./houses.ts";
+import { findHouse, houseHidden, houseRows, housesOfTask, houseWork, recordOf, townOfTask, type HouseRow } from "./houses.ts";
 import { askHouse, HOUSE_FIND_MAX, HOUSE_GROUP_MAX, houseEstimate, LOCATE_MAX, locateHouses, measured, surnames, townBegun } from "./houseauto.ts";
 import { askHouseStory, houseStoryOf } from "./housestory.ts";
 import { houseLocated } from "./housefind.ts";
 import { locateAgain } from "./housestreet.ts";
+import { Settings } from "./config.ts";
 import { actsAsArchive } from "./state.ts";
 import type { Tree } from "./tree.ts";
 
@@ -88,6 +89,17 @@ const times = (per: { minutes: number; usd?: number; measured: boolean }, n: num
 // ---------------------------------------------------------------------------------------------------------------------
 // Where houses stand (spec 145 T18 1, after T17): one task a municipality for the houses with no point good enough.
 
+/** The houses (A… and keys) whose history is alive and not held while the history of houses is off: it runs, finding where they stand too. */
+function historyAlive(tree: Tree): Set<string> {
+  const hidden = houseHidden(tree, new Settings(tree.env, {}).houses(tree.config));
+  return new Set(tree.list<Task>("task").filter((t) => !t.retracted && LIVE.has(t.state) && houseWork(t) === "house" && !hidden(t)).flatMap((t) => housesOfTask(t)));
+}
+
+/** The houses (A… and keys) whose history a task researched (a house's task or a takeover, done). */
+function historyDone(tree: Tree): Set<string> {
+  return new Set(tree.list<Task>("task").filter((t) => !t.retracted && t.state === "done" && (houseWork(t) === "house" || houseWork(t) === "takeover")).flatMap((t) => housesOfTask(t)));
+}
+
 /** The live tasks finding where houses stand. */
 const liveLocate = (tree: Tree) => tree.list<Task>("task").filter((t) => !t.retracted && t.lookLocate && houseWork(t) === "look" && LIVE.has(t.state));
 
@@ -99,14 +111,17 @@ interface LocatePlan extends BulkPlan {
  * Which houses would be located: skipped a house whose own point is good enough (house.located: the person's, the
  * research's of medium certainty or more), one not found before with nothing new since (house.locate.nonew: no house of
  * its street located, no record of its street, no map of its municipality since), a municipality's record or a house
- * whose municipality is no place record (house.town). One in a live task: alive. The tasks: one a municipality for
- * LOCATE_MAX houses, the room of one alive and not at work yet used first.
+ * whose municipality is no place record (house.town), one whose history is alive and not held (house.locate.history:
+ * the research of its history finds where it stands as well — a task of its own would wait behind it and be paid
+ * twice). One in a live task: alive. The tasks: one a municipality for LOCATE_MAX houses, the room of one alive and not
+ * at work yet used first.
  */
 function planLocate(tree: Tree, refs: string[], rows: HouseRow[]): LocatePlan {
   const found = lookUp(tree, refs, rows);
   const skipped = [...found.skipped];
   const live = liveLocate(tree);
   const held = new Set(live.flatMap((t) => housesOfTask(t)));
+  const history = historyAlive(tree);
   const take: HouseRow[] = [];
   const alive: string[] = [];
   for (const row of found.rows) {
@@ -117,6 +132,10 @@ function planLocate(tree: Tree, refs: string[], rows: HouseRow[]): LocatePlan {
     }
     if (h && houseLocated(tree, h)) {
       skipped.push({ house: refOf(row), reasonCode: "house.located" });
+      continue;
+    }
+    if (history.has(row.key) || (row.id && history.has(row.id))) {
+      skipped.push({ house: refOf(row), reasonCode: "house.locate.history" });
       continue;
     }
     if (h && held.has(h.id)) {
@@ -154,7 +173,7 @@ export function askHousesLocate(tree: Tree, refs: string[]): { locate: { task: s
     const rows = houseRows(tree, { on: true });
     const plan = planLocate(tree, refs, rows);
     const records = [...plan.rows.map((r) => recordOf(tree, r)), ...plan.alive.map((id) => tree.get<House>(id)).filter((h): h is House => !!h)];
-    const locate = records.length ? locateHouses(tree, records, { at: new Date().toISOString() }) : [];
+    const locate = records.length ? locateHouses(tree, records, { at: new Date().toISOString(), only: true }) : [];
     // one alive and already holding the house: given back as such (made false), moved on top by locateHouses
     for (const id of plan.alive)
       if (!locate.some((l) => l.houses.includes(id))) {
@@ -187,7 +206,8 @@ const liveHouseTask = (tasks: Task[], row: HouseRow) => tasks.find((t) => !t.ret
 
 /**
  * Which houses would be researched: only a house where somebody of the tree lived (house.unknown), its municipality a
- * place record (house.town), its history not done yet (house.done: asked again only one by one). One whose task is
+ * place record (house.town), its history not researched yet (house.done: a task of its history done — a done search
+ * for its picture or its point is none —; asked again only one by one). One whose task is
  * alive: alive. The others in tasks as the research groups them by itself: the first asked, with up to HOUSE_GROUP_MAX −
  * 1 more of the same municipality where the same family lived (a surname shared) — neighbouring houses in one session,
  * as one house asked with them. Each municipality with no skeleton, done or begun: one before its houses.
@@ -196,6 +216,7 @@ function planRequest(tree: Tree, refs: string[], rows: HouseRow[]): RequestPlan 
   const found = lookUp(tree, refs, rows);
   const skipped = [...found.skipped];
   const tasks = tree.list<Task>("task");
+  const researched = historyDone(tree);
   const take: HouseRow[] = [];
   const aliveRows: HouseRow[] = [];
   for (const row of found.rows) {
@@ -211,7 +232,7 @@ function planRequest(tree: Tree, refs: string[], rows: HouseRow[]): RequestPlan 
       aliveRows.push(row);
       continue;
     }
-    if (row.state === "done") {
+    if (researched.has(row.key) || (row.id && researched.has(row.id))) {
       skipped.push({ house: refOf(row), reasonCode: "house.done" });
       continue;
     }
@@ -303,7 +324,7 @@ function planStory(tree: Tree, refs: string[], rows: HouseRow[]): BulkPlan & { r
   const skipped = [...found.skipped];
   const all = tree.list<Task>("task").filter((t) => !t.retracted);
   const live = new Set(all.filter((t) => LIVE.has(t.state)).map((t) => houseStoryOf(t)).filter(Boolean));
-  const researched = new Set(all.filter((t) => t.state === "done" && (houseWork(t) === "house" || houseWork(t) === "takeover")).flatMap((t) => housesOfTask(t)));
+  const researched = historyDone(tree);
   const take: HouseRow[] = [];
   const aliveRows: HouseRow[] = [];
   for (const row of found.rows) {

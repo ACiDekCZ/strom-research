@@ -97,6 +97,7 @@
   "house.locate.what": "Położenie domów: {houses}",
   "house.locate.where": "księgi adresowe, plany, kataster i stare mapy miejscowości {town}",
   "house.locate.why": "Zlecone: zdjęcie domu – najpierw jego położenie (wyszukiwanie zdjęcia na nie czeka), nic innego z domu",
+  "house.locate.why.asked": "Zlecone: położenie domów, nic innego z nich",
   "house.locate.why.older": "Zdjęcie domu wyszukiwane wcześniej – najpierw jego położenie (wyszukiwanie zdjęcia na nie czeka), nic innego z domu",
   "house.locate.done": "punkt domu ze źródłem i pewnością (strom house add location {id} --lat … --lon … --how … --certainty …) albo dlaczego nie znaleziono (strom house add location {id} --none --text \"…\")",
   "house.locate.done.each": "dla każdego domu osobno ({ids}): jego punkt ze źródłem i pewnością (strom house add location <dom> --lat … --lon … --how … --certainty …) albo dlaczego nie znaleziono (strom house add location <dom> --none --text \"…\")",

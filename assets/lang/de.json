@@ -97,6 +97,7 @@
   "house.locate.what": "Lage der Häuser: {houses}",
   "house.locate.where": "Adressbücher, Ortspläne, Kataster und alte Karten von {town}",
   "house.locate.why": "Angefordert: ein Bild des Hauses – zuerst seine Lage (die Suche nach dem Bild wartet darauf), sonst nichts vom Haus",
+  "house.locate.why.asked": "Angefordert: die Lage der Häuser, sonst nichts von ihnen",
   "house.locate.why.older": "Ein früher gesuchtes Bild des Hauses – zuerst seine Lage (die Suche nach dem Bild wartet darauf), sonst nichts vom Haus",
   "house.locate.done": "der Punkt des Hauses mit Quelle und Sicherheit (strom house add location {id} --lat … --lon … --how … --certainty …) oder warum nicht gefunden (strom house add location {id} --none --text \"…\")",
   "house.locate.done.each": "für jedes Haus einzeln ({ids}): sein Punkt mit Quelle und Sicherheit (strom house add location <Haus> --lat … --lon … --how … --certainty …) oder warum nicht gefunden (strom house add location <Haus> --none --text \"…\")",

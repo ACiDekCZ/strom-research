@@ -337,3 +337,65 @@ test("the stories of several houses: only those whose history was researched and
     clock.stop();
   }
 });
+
+test("1216: history done only by a task of its history; where houses stand skips one whose history waits and comes first; its why without a picture; an estimate in every answer", opts, async () => {
+  const clock = fixedClock();
+  const w = new World();
+  Object.assign(w.env, clock.env);
+  try {
+    await village(w);
+    // 21: where it stands asked and found by its agent — a done task of its look, none of its history
+    const first = (await w.ok(["house", "locate", refOf(w, "21"), "--many", "--yes", "--json"])).json;
+    assert.equal(first.locate.length, 1);
+    const located = open(w).get<Task>(first.locate[0].task)!;
+    // N3: asked for itself, no search for a picture waits for it
+    assert.doesNotMatch(located.why, /obrázk/u);
+    assert.match(located.why, /^Vyžádáno: poloha domů/u);
+    const h21 = rowOf(w, "21").id!;
+    await w.ok(["session", "start", located.id], AGENT);
+    await w.ok(["house", "add", "location", h21, "--lat", "49.81252", "--lon", "15.43199", "--how", "today-number", "--certainty", "high"], AGENT);
+    await w.ok(["session", "close", "--done", "poloha nalezena", "--next", "nic"], AGENT);
+    assert.equal(open(w).get<Task>(located.id)!.state, "done");
+    assert.equal(rowOf(w, "21").state, "done", "the house's row done by its look alone");
+
+    // N1: its history never researched — its story still early, and its history asked as any other (the two agree)
+    const story = (await w.ok(["house", "story", h21, "--many", "--yes", "--json"])).json;
+    assert.deepEqual(story.skipped, [{ house: h21, reasonCode: "house.story.early" }]);
+    // N4: nothing to ask — the estimate still in the answer
+    assert.deepEqual([story.asked, story.tasks, story.estimate], [false, [], { minutes: 0, measured: false }]);
+
+    // N2: 9's history asked in the queue's own order — where 9 stands is left to it; 14 alone gets its task, first
+    await w.ok(["house", "request", refOf(w, "9"), "--many", "--yes"]);
+    const [history] = historyTasks(w);
+    assert.ok(history && history.queueAt === undefined);
+    const h9 = housesOfTask(history!)[0]!;
+    const info = (await w.ok(["live", "start", "--json"])).json as { url: string };
+    try {
+      const plan = await request(`${info.url}/houses/request`, "POST", { houses: [h21], preview: true });
+      assert.equal(plan.status, 200, JSON.stringify(plan.body));
+      assert.deepEqual([plan.body.houses, plan.body.skipped, plan.body.tasks], [[h21], [], 1]);
+      const preview = await request(`${info.url}/houses/locate`, "POST", { houses: [h9, refOf(w, "14")], preview: true });
+      assert.equal(preview.status, 200, JSON.stringify(preview.body));
+      assert.deepEqual(preview.body.skipped, [{ house: h9, reasonCode: "house.locate.history" }]);
+      assert.deepEqual([preview.body.houses, preview.body.tasks], [[refOf(w, "14")], 1]);
+      const asked = await request(`${info.url}/houses/locate`, "POST", { houses: [h9, refOf(w, "14")] });
+      assert.equal(asked.status, 200, JSON.stringify(asked.body));
+      assert.equal(asked.body.locate.length, 1);
+      assert.ok(!asked.body.locate[0].houses.includes(h9));
+      const order = runOrder(open(w)).map((r) => r.task.id);
+      assert.equal(order[0], asked.body.locate[0].task, JSON.stringify(order));
+      // N4 over the bridge: every house located or left to its history — an empty answer with its estimate
+      const none = await request(`${info.url}/houses/locate`, "POST", { houses: [h21, h9] });
+      assert.equal(none.status, 200, JSON.stringify(none.body));
+      assert.deepEqual([none.body.locate, none.body.estimate], [[], { minutes: 0, measured: false }]);
+      const noHistory = await request(`${info.url}/houses/request`, "POST", { houses: ["nowhere|1"] });
+      assert.equal(noHistory.status, 200, JSON.stringify(noHistory.body));
+      assert.deepEqual([noHistory.body.tasks, noHistory.body.estimate?.minutes], [[], 0]);
+    } finally {
+      await w.run(["live", "stop"]);
+    }
+  } finally {
+    w.cleanup();
+    clock.stop();
+  }
+});

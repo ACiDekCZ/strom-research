@@ -377,8 +377,9 @@ register(
       "each house's point with its source and certainty, or why none (strom house add location --none). First at the next",
       "session of strom run, in the order asked; one alive joined or moved there. Skipped: a house whose own point is good",
       "enough (house.located: the person's, or the research's of medium certainty or more), one not found before with",
-      "nothing new since (house.locate.nonew), a municipality's record or one no place record (house.town), one strom",
-      `cannot find (house.unknown). At most ${HOUSE_BULK_MAX} houses at once.`,
+      "nothing new since (house.locate.nonew), one whose history waits in the queue (house.locate.history: its research",
+      "finds where it stands too), a municipality's record or one no place record (house.town), one strom cannot find",
+      `(house.unknown). At most ${HOUSE_BULK_MAX} houses at once.`,
       "The person's: in a terminal it asks with what it takes (--yes: no question); without one --yes is needed.",
     ].join("\n"),
     args: [{ name: "house", description: "A… or their keys (several), or its municipality and number; none with --town", variadic: true }],
@@ -630,8 +631,10 @@ async function bulkHouses(ctx: Context, kind: BulkKind, args: string[], opts: Re
   const plan = previewHouses(tree, kind, refs);
   const skippedLines = plan.skipped.map((s) => `${s.house}: skipped (${s.reasonCode})`);
   const n = plan.houses.length + plan.alive.length;
-  if (!n) return { text: lines(...skippedLines, ui(lang, "ui.house.bulk.none")), data: { skipped: plan.skipped, asked: false } };
   const { minutes, usd, measured } = plan.estimate;
+  // what it takes in every answer (nothing to ask: nothing, 0 minutes)
+  const estimate = { minutes, ...(usd !== undefined ? { usd } : {}), measured };
+  if (!n) return { text: lines(...skippedLines, ui(lang, "ui.house.bulk.none")), data: { ...(kind === "locate" ? { locate: [] } : kind === "request" ? { tasks: [], towns: [] } : { tasks: [] }), skipped: plan.skipped, asked: false, estimate } };
   if (!ctx.yes) {
     const one = n === 1 ? (plan.houses[0] ?? plan.alive[0])! : "";
     const question =
@@ -643,9 +646,8 @@ async function bulkHouses(ctx: Context, kind: BulkKind, args: string[], opts: Re
     const set = ["strom house", kind, ...args.map(shellWord), ...(town ? ["--town", shellWord(town)] : []), ...(kind === "request" && top ? ["--next"] : []), ...(opts.many === true ? ["--many"] : []), "--yes"].join(" ");
     if (!ctx.interactive) throw new NeedsInputError([{ key: `house.${kind}`, kind: "consent", question, set }]);
     ctx.io.stdout(`${lines(...skippedLines, minutes ? ui(lang, "ui.house.minutes", { minutes }) : undefined, usd !== undefined ? ui(lang, "ui.house.usd", { usd: humanCost(usd, lang) }) : undefined)}\n`);
-    if (!(await ctx.confirm(question, false))) return { text: ui(lang, "ui.house.kept"), data: { skipped: plan.skipped, asked: false } };
+    if (!(await ctx.confirm(question, false))) return { text: ui(lang, "ui.house.kept"), data: { skipped: plan.skipped, asked: false, estimate } };
   }
-  const estimate = { minutes, ...(usd !== undefined ? { usd } : {}), measured };
   if (tree.dryRun) return { text: `would ask for ${n} house(s) (${kind})`, data: { ...plan, asked: false } };
   if (kind === "locate") {
     const out = askHousesLocate(tree, refs);

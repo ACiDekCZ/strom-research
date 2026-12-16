@@ -349,7 +349,7 @@ export function inheritedTurn(tree: Tree, searches: Task[]): LocateTurn {
  * picture, which waits for it (houseChain). Cheap: their point with its source and certainty, or why none. Its turn: the
  * person's asking now, or the searches' it serves (older: made for searches of an older strom).
  */
-function createLocateTask(tree: Tree, records: House[], place: Place, turn: LocateTurn, older: boolean): Task {
+function createLocateTask(tree: Tree, records: House[], place: Place, turn: LocateTurn, why: "picture" | "older" | "only"): Task {
   const lang = tree.lang;
   const town = placeName(place);
   const [first, ...more] = records;
@@ -364,7 +364,7 @@ function createLocateTask(tree: Tree, records: House[], place: Place, turn: Loca
       state: "open",
       what: phrase(lang, "house.locate.what", { houses: label }).slice(0, 200),
       where: [phrase(lang, "house.locate.where", { town })],
-      why: phrase(lang, older ? "house.locate.why.older" : "house.locate.why").slice(0, 1000),
+      why: phrase(lang, why === "older" ? "house.locate.why.older" : why === "only" ? "house.locate.why.asked" : "house.locate.why").slice(0, 1000),
       doneWhen: locateDone(lang, records.map((h) => h.id)),
       origin: houseLookOrigin(first!.id),
       lookLocate: true,
@@ -382,12 +382,13 @@ const locateDone = (lang: string, ids: string[]): string => (ids.length > 1 ? ph
 /**
  * Tasks that find where houses stand (spec 145 T17), one a municipality for the houses asked of it: the houses a live
  * one has already are left; the others join a live one of their municipality not at work yet (up to LOCATE_MAX), else
- * a new one. Asked by the person ({at}): all asked next at `at` (before the searches for their pictures). For searches
+ * a new one. Asked by the person ({at}): all asked next at `at` (before the searches for their pictures; `only`: where
+ * they stand asked for itself, the ⋯ of a municipality in the Strom app — no search waits for it, its why says so). For searches
  * an older strom made ({searches}, strom run): each takes the turn of the searches of its houses (inheritedTurn) — never
  * ahead of the person's order more than the searches it serves; one alive joined is only raised to that turn. Inside
  * the lock.
  */
-export function locateHouses(tree: Tree, houses: House[], how: { at: string } | { searches: Task[] }): { task: string; houses: string[]; made: boolean }[] {
+export function locateHouses(tree: Tree, houses: House[], how: { at: string; only?: boolean } | { searches: Task[] }): { task: string; houses: string[]; made: boolean }[] {
   const out: { task: string; houses: string[]; made: boolean }[] = [];
   const live = () => tree.list<Task>("task").filter((t) => !t.retracted && t.lookLocate && houseWork(t) === "look" && LIVE.has(t.state));
   const turnOf = (ids: string[]): LocateTurn => ("at" in how ? { asked: how.at, queueAt: { do: "next", at: how.at } } : inheritedTurn(tree, how.searches.filter((s) => housesOfTask(s).some((h) => ids.includes(h)))));
@@ -421,7 +422,7 @@ export function locateHouses(tree: Tree, houses: House[], how: { at: string } | 
     }
     for (let i = 0; i < rest.length; i += LOCATE_MAX) {
       const group = rest.slice(i, i + LOCATE_MAX);
-      out.push({ task: createLocateTask(tree, group, place, turnOf(group.map((h) => h.id)), !("at" in how)).id, houses: group.map((h) => h.id), made: true });
+      out.push({ task: createLocateTask(tree, group, place, turnOf(group.map((h) => h.id)), !("at" in how) ? "older" : how.only ? "only" : "picture").id, houses: group.map((h) => h.id), made: true });
     }
     const serving = ofTown.filter((x) => hs.some((h) => housesOfTask(x).includes(h.id)) || out.some((o) => o.task === x.id));
     if ("at" in how) {
