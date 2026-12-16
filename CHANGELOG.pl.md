@@ -7,7 +7,7 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
 
 ## 1.44.0
 
-*W przygotowaniu: bety do 1.44.0-beta.11. Sekcja będzie kompletna z wydaniem.*
+*W przygotowaniu: bety do 1.44.0-beta.12. Sekcja będzie kompletna z wydaniem.*
 
 - **Odpowiedzi z aplikacji Strom:** odpowiedź napisana w aplikacji Strom na zadanie, które na nią czeka (pytanie do
   rodziny, doprecyzowanie, na co zadanie czeka), trafia w kolejce na pierwsze miejsce, a zadanie pokazuje ją jako
@@ -18,6 +18,7 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
 - **Sprawdzenie drzewa obok trwającego badania:** sprawdzenie drzewa uruchomione od razu rusza obok przebiegów, które
   już pracują, jeśli pozwala na to limit jednoczesnych przebiegów; sprawdzenie oddane niedokończone przy limicie czasu
   jest kontynuowane w tym samym przebiegu, najwyżej do swojej szacunkowej liczby sesji i jednej więcej.
+  Szacowanie sprawdzenia nie blokuje już badania, więc sprawdzenie uruchomione z aplikacji Strom rusza za pierwszym razem.
 - **Zdjęcie domu:** strom szuka obrazów każdego domu w wolnych źródłach w jego okolicy – w wolnej kolekcji mediów,
   wśród zabytkowych budynków bazy wiedzy, w starych wolnych obrazach jego gminy – i dodaje widok wycięty
   z ortofotomapy. Obraz, który pokazuje właśnie ten dom, zostaje przejęty do materiałów domu wraz z autorem, licencją
@@ -59,6 +60,9 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   Zadanie czekające na skany archiwum, o które nie pyta już żadne pytanie, wraca do kolejki.
   Plik materiału można oznaczyć „nie sortować” (`strom input edit --no-sort`), a plik domu nie czeka już na
   posortowanie.
+  Poprawka po aktualizacji działa tylko z kopią zapasową, która zawiera jej badanie. Zgłoszenie problemu (`strom error`)
+  ukrywa w notatce całe daty i numery telefonów. `strom query --years` znajduje rok wewnątrz przedziału OD–DO, a przedział
+  MIĘDZY–I wykraczający poza podane lata tylko jako „może”; znajduje przodków wszystkich pokoleń, a `--count` jest szybki.
 
 ## 1.43.0
 

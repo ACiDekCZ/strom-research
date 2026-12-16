@@ -197,6 +197,44 @@ test("filters: years, house as written, place by any of its words, surname with 
   }
 });
 
+test("--years: a year inside a span FROM–TO finds it; BET … AND reaching beyond the years found, marked only maybe in the rows, the count and the JSON (audit 5)", { skip: !hasGit }, async () => {
+  const w = new World();
+  await w.withTree("Lhotákovi");
+  try {
+    assert.equal((await w.ok(["person", "add", "Jan /Lhoták/", "--sex", "M", "--json"])).json.person.id, "P0001");
+    await w.ok(["person", "add", "Josef /Lhoták/", "--sex", "M"]);
+    await w.ok(["family", "add", "--partner", "P0002", "--child", "P0001"]);
+    const resi = (await w.ok(["event", "add", "P0001", "RESI", "--place", "Lhota", "--date", "FROM 1900 TO 1910", "--json"])).json.event.id as string;
+    const birt = (await w.ok(["event", "add", "P0002", "BIRT", "--date", "BET 1900 AND 1910", "--json"])).json.event.id as string;
+    await w.ok(["config", "set", "main.person", "P0001"]);
+    const out = (await w.ok(["query", "--years", "1905"])).out.trim().split("\n");
+    assert.match(out[0]!, /^1905 · blood relatives of P0001 Jan Lhoták: 2 people, 2 facts$/u);
+    assert.equal(out[1], "1 fact of them only maybe within the years (a date between two years reaching beyond them)");
+    assert.match(out[2]!, new RegExp(`^P0001 Jan Lhoták · výchozí osoba \\(G1\\) · ${resi} RESI · Lhota · FROM 1900 TO 1910 · `, "u"));
+    assert.match(out[3]!, new RegExp(`^P0002 Josef Lhoták \\(\\*1900/1910\\) · otec \\(G2\\) · ${birt} BIRT · BET 1900 AND 1910 \\(only maybe within the years\\) · `, "u"));
+    const j = (await w.ok(["query", "--years", "1905", "--json"])).json;
+    assert.deepEqual(j.total, { people: 2, facts: 2, possible: 1 });
+    assert.deepEqual(
+      j.rows.map((r: { fact: { id: string; years?: string } }) => [r.fact.id, r.fact.years ?? "certain"]),
+      [
+        [resi, "certain"],
+        [birt, "possible"],
+      ],
+    );
+    // the count: the same numbers, said the same; within the years whole: certain
+    assert.deepEqual((await w.ok(["query", "--years", "1905", "--count"])).out.trim().split("\n"), [out[0], out[1]]);
+    assert.deepEqual((await w.ok(["query", "--years", "1905", "--count", "--by", "decade", "--json"])).json.groups, [{ key: "1900s", label: "1900–1909", people: 2, facts: 2 }]);
+    assert.deepEqual((await w.ok(["query", "--years", "1900-1910", "--json"])).json.total, { people: 2, facts: 2 });
+    assert.deepEqual((await w.ok(["query", "--years", "1911", "--json"])).json.total, { people: 0, facts: 0 });
+    // a person reads it in the research's language
+    const cs = (await w.ok(["query", "--years", "1905"], { tty: true })).out;
+    assert.match(cs, /^z toho 1 údaj jen možná v hledaných letech /mu);
+    assert.match(cs, /\(jen možná v hledaných letech\)/u);
+  } finally {
+    w.cleanup();
+  }
+});
+
 test("nothing found says what and where to look further; no main person: how to set one; a person reads it in the research's language", { skip: !hasGit }, async () => {
   const { w } = await family();
   try {

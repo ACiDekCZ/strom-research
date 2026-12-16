@@ -1301,6 +1301,8 @@ export const UI = {
   "ui.query.story.snippet": "story: “{text}”",
   "ui.query.story.draft": "draft",
   "ui.query.story.all": "the story's sources: {list}",
+  "ui.query.maybe": "only maybe within the years",
+  "ui.query.possible": "{n, plural, one {# fact} other {# facts}} of them only maybe within the years (a date between two years reaching beyond them)",
   "ui.event.edited": "edited: {line}",
   "ui.event.main": "the main record of the fact chosen: {line}",
   "ui.event.main.off": "the fact without a main record (the research's order): {line}",

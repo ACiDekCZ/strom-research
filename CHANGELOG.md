@@ -7,7 +7,7 @@ The changes of each version in short. The full notes and the install lines are o
 
 ## 1.44.0
 
-*In preparation: the betas up to 1.44.0-beta.11. The section is complete with the release.*
+*In preparation: the betas up to 1.44.0-beta.12. The section is complete with the release.*
 
 - **Answers from the Strom app:** an answer written in the Strom app to a task that waits for one (a question to the
   family, a clarification, what a task waits for) goes first in the queue, and the task shows it as answered; until the
@@ -18,6 +18,7 @@ The changes of each version in short. The full notes and the install lines are o
 - **A tree check beside a research at work:** a check of the tree asked for now starts beside the runs already at work
   when the limit of runs at once allows it; a check given back unfinished at the time limit is taken up again in the
   same run, up to its estimate and one session more.
+  An estimate of the check no longer holds the research, so the check asked for from the Strom app starts the first time.
 - **A picture of the house:** strom looks for pictures of each house in free sources near it — the free media
   collection, listed buildings of the knowledge base, old free pictures of its municipality — and adds a view cut from
   the orthophoto map. A picture that shows the house itself is taken into the house's materials with its author,
@@ -60,6 +61,9 @@ The changes of each version in short. The full notes and the install lines are o
   A task waiting for an archive's images that no question asks any more comes back to the queue.
   A file of the material can be marked not to be sorted (`strom input edit --no-sort`), and a file of a house no
   longer waits to be sorted.
+  A fix made after an update runs only with a backup that holds its research. A problem report (`strom error`) masks
+  whole dates and phone numbers of its note. `strom query --years` finds a year inside a span FROM–TO, and a BET–AND
+  reaching beyond the years only as maybe; the ancestors of every generation are found, and `--count` is quick.
 
 ## 1.43.0
 

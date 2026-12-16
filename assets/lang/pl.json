@@ -1686,6 +1686,8 @@
   "ui.query.story.snippet": "opowieść: „{text}”",
   "ui.query.story.draft": "szkic",
   "ui.query.story.all": "źródła całej opowieści: {list}",
+  "ui.query.maybe": "tylko być może w szukanych latach",
+  "ui.query.possible": "w tym {n, plural, one {# fakt} few {# fakty} many {# faktów} other {# faktu}} tylko być może w szukanych latach (przedział między dwoma latami wykracza poza nie)",
   "ui.event.edited": "zmieniono: {line}",
   "ui.event.main": "wybrano główny zapis danej: {line}",
   "ui.event.main.off": "dana bez głównego zapisu (kolejność badania): {line}",

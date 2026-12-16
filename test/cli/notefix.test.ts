@@ -17,6 +17,8 @@ import { backupsMade } from "../../src/core/backup.ts";
 import { answersInApp, inApp, waitingFor } from "../../src/core/waiting.ts";
 import fs from "node:fs";
 import path from "node:path";
+import { spawn } from "node:child_process";
+import { configDir } from "../../src/core/paths.ts";
 import type { Person, Source, Task } from "../../src/core/model.ts";
 
 const opts = { skip: !hasGit };
@@ -203,6 +205,7 @@ test("no second backup when the change of channel's backup of the last day holds
     const dir = path.join(w.home, "backups", "switch");
     fs.mkdirSync(path.join(dir, "trees", "jiný název"), { recursive: true });
     fs.copyFileSync(path.join(t.root, "strom.json"), path.join(dir, "trees", "jiný název", "strom.json"));
+    fs.writeFileSync(path.join(dir, "README.txt"), "README\n");
     const config = path.join(w.env.STROM_CONFIG_DIR!, "config.json");
     const record = { at: new Date().toISOString(), from: "1.33.0", to: VERSION, fromChannel: "stable", toChannel: "beta", path: dir, bytes: 1 };
     fs.writeFileSync(config, JSON.stringify({ ...JSON.parse(fs.readFileSync(config, "utf8")), backups: [record] }, null, 2));
@@ -210,6 +213,48 @@ test("no second backup when the change of channel's backup of the last day holds
     assert.equal(done?.notes, 2, "set right");
     assert.equal(done?.backup, undefined, "no backup made again");
     assert.equal(backupsMade(w.env).length, 1);
+  } finally {
+    w.cleanup();
+  }
+});
+
+/**
+ * Another strom between the fix's look at the research and the backup's copy (audit 2026-12-16, 1): holds the
+ * settings' backup lock until the fix waits for it, then takes the research's lock and lets the backup's go — and the
+ * research's only after the backup gave up waiting for it.
+ */
+function racer(w: World, holdMs: number, treeMs: number): { done: Promise<void>; held: () => boolean } {
+  const backupLock = path.join(configDir(w.env), "backup.lock");
+  const treeLock = path.join(w.cwd, ".strom", "tree.lock");
+  const code = `const fs=require("fs"),os=require("os");const [b,t,hold,tree]=process.argv.slice(1);const me=()=>JSON.stringify({pid:process.pid,host:os.hostname(),at:new Date().toISOString(),owner:"strom Lhoták"});fs.writeFileSync(b,me());setTimeout(()=>{fs.writeFileSync(t,me());fs.rmSync(b);setTimeout(()=>{fs.rmSync(t);process.exit(0)},Number(tree))},Number(hold))`;
+  const c = spawn(process.execPath, ["-e", code, backupLock, treeLock, String(holdMs), String(treeMs)], { stdio: "ignore" });
+  const done = new Promise<void>((r) => (c.exitCode !== null || c.signalCode ? r() : c.once("exit", () => r())));
+  return { done, held: () => fs.existsSync(backupLock) };
+}
+
+test("audit 2026-12-16, 1: a research locked between the fix's look and the backup's copy — no backup recorded, nothing set right, not marked done; the next start backs it up first, then sets it right", { skip: !hasGit || process.platform === "win32" }, async () => {
+  const w = await setUp();
+  try {
+    const sent = appFile(w, "3.29.0");
+    wrongSync(w, twinned(sent), sent);
+    const headBefore = headOf(w.cwd);
+    w.env.STROM_BACKUP_LOCK_WAIT_MS = "0";
+    const r = racer(w, 700, 1500);
+    while (!r.held()) await new Promise((ok) => setTimeout(ok, 10));
+    assert.throws(() => settleNotes(open(w), { from: "1.34.0-beta.3" }), /being written all the while/u);
+    await r.done;
+    assert.deepEqual(backupsMade(w.env), [], "no backup recorded");
+    const backups = path.join(w.home, "backups");
+    assert.deepEqual(fs.existsSync(backups) ? fs.readdirSync(backups) : [], [], "none half made left");
+    assert.equal(ev(w, "E0001").note, B, "nothing set right");
+    assert.equal(headOf(w.cwd), headBefore, "its history unchanged");
+    assert.ok(!open(w).config.settled?.includes(NOTES_SETTLED), "not marked done");
+    // the next start: a backup holding the research first, then the fix
+    const done = settleNotes(open(w), { from: "1.34.0-beta.3" });
+    assert.ok(done?.backup, "backed up now");
+    assert.ok(fs.existsSync(path.join(done.backup.path, "trees", path.basename(w.cwd), "strom.json")), "the research in it");
+    assert.equal(ev(w, "E0001").note, A, "then set right");
+    assert.ok(open(w).config.settled?.includes(NOTES_SETTLED));
   } finally {
     w.cleanup();
   }

@@ -33,6 +33,25 @@ test("the report holds nothing of the research's people: names, places, notes, p
   w.cleanup();
 });
 
+test("a note's whole dates and phone numbers are codes in report.json and README.txt alike; a version and record IDs stay (audit R2)", opts, async () => {
+  const w = new World();
+  await w.withTree("Lhotákovi");
+  const dates = ["02/03/1850", "2. 3. 1850", "2.\u00a03.\u00a01850", "4.\u202f5.\u202f1851", "1850-03-02", "2. března 1850", "2. III. 1850"];
+  const phones = ["+420 777 123 456", "00420 602-123-456", "777 123 456"];
+  const note = `Narozen ${dates.join(", ")}; volat ${phones.join(" nebo ")}. Strom 1.44.0 u P0012, I0004, S0003 a B0001:12-40.`;
+  const r = await w.ok(["error", "--yes", "--json", "--note", note]);
+  const texts = zipTexts(r.json.file as string);
+  for (const name of ["README.txt", "report.json"]) {
+    // the note as it stands in each (the README's own date of the report is no part of it)
+    const whole = name === "report.json" ? String(JSON.parse(texts[name]!).note) : texts[name]!;
+    const text = whole.slice(whole.indexOf("Narozen"), whole.indexOf("12-40.") + 6);
+    assert.ok(text.startsWith("Narozen"), `the note in ${name}`);
+    for (const kept of [...dates, ...phones, "02/03", "/1850", "2. 3.", "777 123", "123 456"]) assert.ok(!text.normalize("NFC").includes(kept.normalize("NFC")), `${kept} in ${name}: ${text}`);
+    assert.match(text, /Narozen(?: ‹[0-9a-f]{5}›,){6} ‹[0-9a-f]{5}›; volat ‹[0-9a-f]{5}› nebo ‹[0-9a-f]{5}› nebo ‹[0-9a-f]{5}›\. Strom 1\.44\.0 u P0012, I0004, S0003 a B0001:12-40\./u, name);
+  }
+  w.cleanup();
+});
+
 test("the report goes to the downloads folder of each system, else the current folder, never into a research (K1.1)", () => {
   const has = (dirs: string[]) => (d: string) => dirs.includes(d);
   const home = path.join("/", "Users", "x");

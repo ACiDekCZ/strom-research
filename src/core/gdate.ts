@@ -80,6 +80,28 @@ export function dateYears(date: string): number[] {
   return [...date.matchAll(/\b(\d{3,4})\b/g)].map((m) => Number(m[1])).filter((y) => y >= 100);
 }
 
+/**
+ * Whether a GEDCOM date falls within the years from–to (both ends in): "certain" — a year it names is one of them, or a
+ * span FROM a TO b (the whole span, either end first) meets them, or BET a AND b lies within them whole; "possible" —
+ * BET a AND b meets them only in part (the event may be in them or beside them); undefined — none of this. A one-sided
+ * date (FROM a, TO b, BEF, AFT, ABT) only by the year it names: how far it reaches is not said.
+ */
+export function dateInYears(date: string, from: number, to: number): "certain" | "possible" | undefined {
+  const s = date.trim().toUpperCase().replace(/\s+/g, " ");
+  const two = /^(BET|FROM) (.+) (AND|TO) (.+)$/.exec(s);
+  if (two && (two[1] === "BET") === (two[3] === "AND")) {
+    const a = simpleKey(two[2]!)?.[0];
+    const b = simpleKey(two[4]!)?.[0];
+    if (a !== undefined && b !== undefined) {
+      const lo = Math.min(a, b);
+      const hi = Math.max(a, b);
+      if (lo <= to && hi >= from) return two[1] === "FROM" || (lo >= from && hi <= to) ? "certain" : "possible";
+      return undefined;
+    }
+  }
+  return dateYears(date).some((y) => y >= from && y <= to) ? "certain" : undefined;
+}
+
 /** Short year label for listings: "1783", "~1783", "<1850", "1811/1812". */
 export function yearLabel(date: string | undefined): string {
   if (!date) return "?";

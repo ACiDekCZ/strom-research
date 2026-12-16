@@ -25,7 +25,7 @@ import { surnameForms } from "./people.ts";
 import { occupationMatcher, occupationsOf, type OccupationMatcher } from "./occupations.ts";
 import { relationsFrom, type Relation, type RelationTerm } from "./relation.ts";
 import { recordIndex } from "./placeid.ts";
-import { dateYears } from "./gdate.ts";
+import { dateInYears, dateYears } from "./gdate.ts";
 import { foldText, tokens } from "./text.ts";
 import { houseKey } from "./house.ts";
 import { searchText } from "./searchtext.ts";
@@ -80,6 +80,8 @@ export interface FactRow {
   /** The person is `of` or one of their ancestors: their generation (`of` 1, the parents 2, …). */
   line?: number;
   sources: { id: string; title: string }[];
+  /** The date only may be within the years asked (BET a AND b reaching beyond them): found, never certain. */
+  maybe?: true;
 }
 
 export interface FactAnswer {
@@ -96,6 +98,8 @@ export interface FactAnswer {
   rows: FactRow[];
   /** The people of the rows. */
   people: number;
+  /** The rows whose date only may be within the years asked (FactRow.maybe). */
+  possible: number;
   /** People of the set whose record has a word asked for, but no fact of it (a surname, a note): what strom find finds. */
   elsewhere: string[];
 }
@@ -117,9 +121,13 @@ export function parseYears(input: string): { from: number; to: number } | undefi
 
 const live = (p: Person | undefined): p is Person => !!p && p.type === "person" && !p.retracted && !p.mergedInto;
 
-/** The people the rows are of: the set of `kin` around `of`, and the line (`of` and their ancestors) with generations. */
+/**
+ * The people the rows are of: the set of `kin` around `of`, and the line (`of` and their ancestors) with generations —
+ * every ancestor there is, however many generations (each once: one met again, a shared ancestor or a loop of
+ * mistaken links, is not walked again).
+ */
 export function kinSet(tree: Tree, of: string, kin: KinSet): { people: Set<string>; line: Map<string, number> } {
-  const line = ancestorGenerations(tree, of);
+  const line = ancestorGenerations(tree, of, Infinity);
   for (const id of [...line.keys()]) if (!live(tree.get<Person>(id))) line.delete(id);
   if (kin === "all") return { people: new Set(tree.list<Person>("person").filter(live).map((p) => p.id)), line };
   const people = new Set(line.keys());
@@ -147,8 +155,13 @@ function wordsBegin(text: string, asked: string[]): boolean {
   return asked.every((a) => have.some((h) => h.startsWith(a)));
 }
 
-/** The facts of the tree that answer the query, with whom each is of and how they are related. */
-export function findFacts(tree: Tree, q: FactQuery): FactAnswer {
+/**
+ * The facts of the tree that answer the query, with whom each is of and how they are related. detail false (a count,
+ * or groups by place or decade): the same rows, without the relations and the sources and in no order — the work a
+ * count needs not.
+ */
+export function findFacts(tree: Tree, q: FactQuery, o: { detail?: boolean } = {}): FactAnswer {
+  const detail = o.detail ?? true;
   const of = tree.get<Person>(q.of);
   if (!live(of)) throw new Error(`no person ${q.of}`);
   const { people, line } = kinSet(tree, of.id, q.kin);
@@ -180,6 +193,8 @@ export function findFacts(tree: Tree, q: FactQuery): FactAnswer {
     !sourceAsked ||
     (e.citations ?? []).some((c) => (sourceId ? c.source === sourceId : !!sourceWords && foldText(sources.get(c.source)?.title ?? "").includes(sourceWords)));
   const surnameOf = q.surname ? surnameOfFor(tree, q.surname) : () => true;
+  // within the years: certain, or only possible (BET … AND reaching beyond them) — found either way, the latter said
+  const inYears = (e: Event) => (q.years ? dateInYears(e.date ?? "", q.years.from, q.years.to) : "certain");
   const factOk = (e: Event) =>
     !e.retracted &&
     statuses.has(e.status) &&
@@ -187,32 +202,40 @@ export function findFacts(tree: Tree, q: FactQuery): FactAnswer {
     valueOf(e) &&
     placeOf(e) &&
     (!house || (!!e.house && houseKey(e.house) === house)) &&
-    (!q.years || dateYears(e.date ?? "").some((y) => y >= q.years!.from && y <= q.years!.to)) &&
     sourceOf(e);
 
   const found: Omit<FactRow, "relation" | "sources">[] = [];
   const families = new Set<string>();
+  const add = (p: Person, owner: Person | Family, e: Event) => {
+    if (!factOk(e)) return;
+    const when = inYears(e);
+    if (!when) return;
+    found.push({ person: p, owner, fact: e, self: p.id === of.id, ...(line.has(p.id) ? { line: line.get(p.id)! } : {}), ...(when === "possible" ? { maybe: true as const } : {}) });
+  };
   for (const id of people) {
     const p = tree.get<Person>(id)!;
     if (!surnameOf(p)) continue;
-    for (const e of p.events) if (factOk(e)) found.push({ person: p, owner: p, fact: e, self: id === of.id, ...(line.has(id) ? { line: line.get(id)! } : {}) });
+    for (const e of p.events) add(p, p, e);
     for (const f of familiesAsPartner(tree, id)) {
       if (families.has(`${f.id} ${id}`)) continue;
       families.add(`${f.id} ${id}`);
-      for (const e of f.events) if (factOk(e)) found.push({ person: p, owner: f, fact: e, self: id === of.id, ...(line.has(id) ? { line: line.get(id)! } : {}) });
+      for (const e of f.events) add(p, f, e);
     }
   }
 
   // how each person found is related: one view of `of`'s family, each person once
-  const relationOf = relationsFrom(tree, of.id);
-  const relations = new Map<string, Relation | undefined>();
-  const rows: FactRow[] = found.map((r) => {
-    if (!relations.has(r.person.id)) relations.set(r.person.id, r.self ? undefined : relationOf(r.person.id));
-    const relation = relations.get(r.person.id);
-    const cited = [...new Set((r.fact.citations ?? []).map((c) => c.source))];
-    return { ...r, ...(relation ? { relation } : {}), sources: cited.map((s) => ({ id: s, title: sources.get(s)?.title ?? "" })) };
-  });
-  rows.sort(byRow);
+  let rows: FactRow[];
+  if (detail) {
+    const relationOf = relationsFrom(tree, of.id);
+    const relations = new Map<string, Relation | undefined>();
+    rows = found.map((r) => {
+      if (!relations.has(r.person.id)) relations.set(r.person.id, r.self ? undefined : relationOf(r.person.id));
+      const relation = relations.get(r.person.id);
+      const cited = [...new Set((r.fact.citations ?? []).map((c) => c.source))];
+      return { ...r, ...(relation ? { relation } : {}), sources: cited.map((s) => ({ id: s, title: sources.get(s)?.title ?? "" })) };
+    });
+    rows.sort(byRow);
+  } else rows = found.map((r) => ({ ...r, sources: [] }));
 
   // the people of the set who have a word asked for in their record, but no fact of it of the kinds asked
   const elsewhere: string[] = [];
@@ -233,7 +256,7 @@ export function findFacts(tree: Tree, q: FactQuery): FactAnswer {
     }
   }
   const variants = [...new Set(matchers.flatMap((m) => m.variants))];
-  return { of, kin: q.kin, variants, known: matchers.some((m) => m.known), unknown: matchers.filter((m) => !m.known).map((m) => m.word), ...(list.error ? { listError: list.error } : {}), rows, people: new Set(rows.map((r) => r.person.id)).size, elsewhere };
+  return { of, kin: q.kin, variants, known: matchers.some((m) => m.known), unknown: matchers.filter((m) => !m.known).map((m) => m.word), ...(list.error ? { listError: list.error } : {}), rows, people: new Set(rows.map((r) => r.person.id)).size, possible: rows.filter((r) => r.maybe).length, elsewhere };
 }
 
 // ── stories ─────────────────────────────────────────────────────────────────
@@ -324,7 +347,7 @@ export function findStories(tree: Tree, q: FactQuery, words: string[]): StoryAns
   const surname = q.surname ? familyForms(tree, q.surname) : undefined;
   const surnameOf = (p: Person) => !surname || p.names.some((n) => [...surnameForms(surnameFormOf(n.surname ?? ""))].some((f) => surname.has(f)));
   // the fact filters choose the people: those with a fact answering them
-  const withFacts = asksFacts(q) ? new Set(findFacts(tree, q).rows.map((r) => r.person.id)) : undefined;
+  const withFacts = asksFacts(q) ? new Set(findFacts(tree, q, { detail: false }).rows.map((r) => r.person.id)) : undefined;
   const people = [...set].filter((id) => surnameOf(tree.get<Person>(id)!) && (!withFacts || withFacts.has(id)));
 
   const list = occupationsOf(tree);

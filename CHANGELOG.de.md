@@ -7,7 +7,7 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
 
 ## 1.44.0
 
-*In Vorbereitung: die Betas bis 1.44.0-beta.11. Der Abschnitt ist mit dem Release vollständig.*
+*In Vorbereitung: die Betas bis 1.44.0-beta.12. Der Abschnitt ist mit dem Release vollständig.*
 
 - **Antworten aus der Strom-App:** eine in der Strom-App geschriebene Antwort auf eine Aufgabe, die auf eine wartet
   (eine Frage an die Familie, eine Präzisierung, worauf eine Aufgabe wartet), steht in der Warteschlange zuerst, und die
@@ -19,6 +19,7 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
 - **Eine Prüfung des Stammbaums neben laufender Forschung:** eine sofort gestartete Prüfung des Stammbaums läuft neben
   den Läufen, die schon arbeiten, wenn die Grenze gleichzeitiger Läufe es erlaubt; eine beim Zeitlimit unfertig
   zurückgegebene Prüfung geht im selben Lauf weiter, höchstens bis zu ihrer Schätzung und einer Sitzung mehr.
+  Eine Schätzung der Prüfung hält die Forschung nicht mehr fest, so startet eine aus der Strom-App angefragte Prüfung beim ersten Mal.
 - **Ein Bild des Hauses:** strom sucht Bilder jedes Hauses in freien Quellen in seiner Nähe – in der freien
   Mediensammlung, unter den denkmalgeschützten Bauten der Wissensdatenbank, in alten freien Bildern seiner Gemeinde – und
   fügt eine aus dem Orthofoto geschnittene Ansicht hinzu. Ein Bild, das genau dieses Haus zeigt, wird mit Urheber,
@@ -66,6 +67,10 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   Warteschlange zurück.
   Eine Datei des Materials lässt sich als „nicht sortieren“ markieren (`strom input edit --no-sort`), und eine Datei
   eines Hauses wartet nicht mehr aufs Sortieren.
+  Eine Korrektur nach einem Update läuft nur mit einer Sicherung, die ihre Forschung enthält. Ein Problembericht
+  (`strom error`) verdeckt ganze Daten und Telefonnummern seiner Notiz. `strom query --years` findet ein Jahr innerhalb
+  einer Spanne VON–BIS und ein ZWISCHEN–UND über die Jahre hinaus nur als „vielleicht“; die Vorfahren jeder Generation
+  werden gefunden, und `--count` ist schnell.
 
 ## 1.43.0
 

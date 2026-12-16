@@ -212,3 +212,55 @@ test("bridge: health.now — /status.health.now and working, POST /health and it
     w.cleanup();
   }
 });
+
+/** A POST the app gives up on (its own time limit): the request ends after `ms`, unanswered. */
+function giveUp(url: string, body: unknown, ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    const data = Buffer.from(JSON.stringify(body), "utf8");
+    const req = http.request(url, { agent: false, method: "POST", headers: { Origin: APP, "Content-Type": "text/plain;charset=UTF-8", "Content-Length": String(data.length) } }, (res) => res.resume());
+    req.on("error", () => resolve());
+    req.on("close", () => resolve());
+    req.end(data);
+    setTimeout(() => req.destroy(), ms);
+  });
+}
+
+test("bridge (1216): the estimate of the tree check (dry) never holds the research — one given up on or still running, the check asked meanwhile is written; two asked at once: one busy, the busy line says what holds it", bridged, async () => {
+  const { w, stop } = await world({});
+  try {
+    const info = (await w.ok(["live", "start", "--json"])).json as { url: string };
+    try {
+      // the app's estimate given up on (5 s in the app; here a moment, its strom still starting): the check asked next written
+      await giveUp(`${info.url}/health`, { ai: ["G"], scope: { kind: "tree" }, dry: true }, 150);
+      const first = await ask(`${info.url}/health`, { ai: ["G"], scope: { kind: "person", id: "P0001" } });
+      assert.equal(first.status, 200, JSON.stringify(first.body));
+      // an estimate still running beside the check asked: both answered
+      const [dry, second] = await Promise.all([
+        ask(`${info.url}/health`, { ai: ["A"], scope: { kind: "tree" }, dry: true }),
+        ask(`${info.url}/health`, { ai: ["A"], scope: { kind: "person", id: "P0002" } }),
+      ]);
+      assert.equal(dry.status, 200, JSON.stringify(dry.body));
+      assert.ok(dry.body.estimate, JSON.stringify(dry.body));
+      assert.equal(second.status, 200, JSON.stringify(second.body));
+      // two writes at once: the second busy, saying what holds the research
+      const both = await Promise.all([
+        ask(`${info.url}/health`, { ai: ["G"], scope: { kind: "tree" } }),
+        ask(`${info.url}/health`, { ai: ["G"], scope: { kind: "tree" } }),
+      ]);
+      const busy = both.find((a) => a.status === 503);
+      assert.ok(busy, JSON.stringify(both.map((a) => [a.status, a.body.code])));
+      assert.equal(busy.body.code, "research.busy");
+      assert.match(busy.body.text ?? busy.body.error, /\(a tree check asked for \d+ s\)/u);
+      assert.equal(both.filter((a) => a.status === 200).length, 1);
+      // let go once written: asked again, no longer busy (the same check: at work already)
+      const again = await ask(`${info.url}/health`, { ai: ["G"], scope: { kind: "tree" } });
+      assert.deepEqual([again.status, again.body.code], [409, "health.running"], JSON.stringify(again.body));
+      assert.match(fs.readFileSync(path.join(w.cwd, ".strom", "live.log"), "utf8"), /POST \/…\/health → 503 · code research\.busy · the research is busy \(a tree check asked for \d+ s\)/u);
+    } finally {
+      await w.run(["live", "stop"]);
+    }
+  } finally {
+    stop();
+    w.cleanup();
+  }
+});

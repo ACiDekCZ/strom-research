@@ -7,7 +7,7 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
 
 ## 1.44.0
 
-*Připravuje se: bety do 1.44.0-beta.11. Oddíl bude úplný s vydáním.*
+*Připravuje se: bety do 1.44.0-beta.12. Oddíl bude úplný s vydáním.*
 
 - **Odpovědi z aplikace Strom:** odpověď napsaná v aplikaci Strom k úkolu, který na ni čeká (dotaz rodině, upřesnění,
   na co úkol čeká), jde ve frontě jako první a úkol ji ukazuje jako odpovězenou; dokud ji agent nezpracuje, jde opravit
@@ -18,6 +18,7 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
 - **Kontrola stromu vedle běžícího výzkumu:** kontrola stromu spuštěná hned se rozběhne vedle běhů, které už pracují,
   když to dovolí limit souběžných běhů; kontrola vrácená nedokončená při časovém limitu pokračuje v témže běhu, nejvýš
   do svého odhadu a ještě jedné session.
+  Odhad kontroly už výzkum nedrží, takže kontrola spuštěná z aplikace Strom se rozběhne napoprvé.
 - **Obrázek domu:** strom hledá obrázky každého domu ve volných zdrojích v jeho okolí – ve svobodné sbírce médií, mezi
   památkově chráněnými stavbami znalostní báze a ve starých volných obrázcích jeho obce – a přidá pohled vyříznutý
   z ortofotomapy. Obrázek, který ukazuje přímo ten dům, se převezme do materiálů domu s autorem, licencí a odkazem na
@@ -54,6 +55,9 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   který skončí chybou, otevřené a `strom live` je rychlejší.
   Úkol čekající na snímky archivu, na které se už žádný dotaz neptá, se vrátí do fronty.
   Soubor materiálu jde označit „netřídit“ (`strom input edit --no-sort`) a soubor domu už nečeká na roztřídění.
+  Oprava po aktualizaci proběhne jen se zálohou, která její výzkum obsahuje. Hlášení problému (`strom error`) skryje
+  v poznámce celá data a telefonní čísla. `strom query --years` najde rok uvnitř rozpětí OD–DO a rozpětí MEZI–A
+  přesahující zadané roky jen jako „možná“; najde předky všech generací a `--count` je rychlý.
 
 ## 1.43.0
 

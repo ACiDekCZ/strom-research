@@ -99,7 +99,7 @@ function backupBeforeCrops(tree: Tree, from?: string): BackupRecord | undefined 
   const home = settings.home()?.value;
   if (!home) return undefined;
   const lang = settings.lang(tree.config).value;
-  return backupTreeOnce({
+  const r = backupTreeOnce({
     home,
     env: tree.env,
     root: tree.root,
@@ -113,6 +113,8 @@ function backupBeforeCrops(tree: Tree, from?: string): BackupRecord | undefined 
       settings.save();
     },
   });
+  // the one made now (a backup of the last day that holds it already: none made, none said)
+  return r.made ? r.backup : undefined;
 }
 
 /** What settleCropsBack did: the persons whose crop was put back, and the backup made first. */
