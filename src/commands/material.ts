@@ -14,7 +14,8 @@ import { StromError, UsageError } from "../core/errors.ts";
 import type { Input } from "../core/model.ts";
 import type { Tree } from "../core/tree.ts";
 import { refuseInArchive } from "../core/state.ts";
-import { materialFile } from "../core/material.ts";
+import { material, materialFile } from "../core/material.ts";
+import { regionLines } from "../core/regions.ts";
 import { readableFile } from "../core/readable.ts";
 import { makeView } from "../core/views.ts";
 import { batches, BATCH, READER_MINUTES_HELP } from "../core/reader.ts";
@@ -343,12 +344,27 @@ register({
   description:
     "A sort's state (queued, working, done, failed, cancelled) and, when done, its proposals as the research is now:\none the person has since given or taken off is left out. Without an ID: the sorts kept here.\n" +
     `A run of the Strom app (run-…: more than ${SORT_MOST_FILES} files asked at once, sorted in parts of ${SORT_MOST_FILES}): its state, its files\n` +
-    "done and its parts (sort-…), each part's proposals shown by its own ID.",
-  args: [{ name: "id", description: "the sort: sort-…; or a run of the Strom app: run-…" }],
+    "done and its parts (sort-…), each part's proposals shown by its own ID. A file of the material (I…): what the Strom\n" +
+    "app's material shows of it — its title, kind, date, people, and the frames of people and houses on a photo (spec 188).",
+  args: [{ name: "id", description: "the sort: sort-…; a run of the Strom app: run-…; or a file of the material: I…" }],
   options: [],
-  examples: ["strom material show", "strom material show sort-20260101120000-ab12", "strom material show run-20260101120000-cd34"],
+  examples: ["strom material show", "strom material show sort-20260101120000-ab12", "strom material show run-20260101120000-cd34", "strom material show I0003"],
   run: async (ctx: Context, { args }) => {
     const tree = ctx.tree();
+    if (args[0] && /^I\d{1,9}$/iu.test(args[0].trim())) {
+      const f = material(tree, ctx.settings.shared()?.value, { ids: [args[0].trim().toUpperCase()] }).files[0];
+      if (!f) throw new UsageError(`${args[0].trim()} is no file of the material`, { code: "material.file", hint: "strom input list" });
+      const i = tree.get<Input>(f.id)!;
+      return {
+        text: lines(
+          `${f.id} ${f.title ?? f.name}  [${f.kind ?? "?"}${f.date ? ` · ${f.date}` : ""}]`,
+          f.persons.length ? `of     ${f.persons.join(", ")}` : undefined,
+          ...(f.regions?.length ? regionLines(tree, i) : ["frames none"]),
+          f.regionsFind ? `find   ${f.regionsFind.task} ${f.regionsFind.state}${f.regionsFind.ahead !== undefined ? ` (${f.regionsFind.ahead} before it)` : ""}` : undefined,
+        ),
+        data: f,
+      };
+    }
     if (args[0] && RUN_ID.test(args[0].trim())) {
       const run = runForApp(args[0].trim(), runOf(tree, args[0].trim()));
       return { text: runSaid(run), data: run };

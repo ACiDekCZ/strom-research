@@ -1382,6 +1382,7 @@ function effective(ctx: Context, def: SettingDef, recordset?: string): { value: 
   if (def.key === "census") return { value: "off", source: "default" };
   if (def.key === "houses") return { value: "off", source: "default" };
   if (def.key === "intake.auto") return { value: "off", source: "default" };
+  if (def.key === "regions.auto") return { value: "off", source: "default" };
   if (def.key === "experiments.historyPace") return { value: ctx.settings.historyPace(tree), source: "default" };
   if (def.key === "experiments.historyMode") return { value: ctx.settings.historyMode(tree), source: "default" };
   if (def.key === "experiments.historyPlaces") return { value: "off", source: "default" };
@@ -1825,6 +1826,26 @@ function privatePicturesDecision(ctx: Context, key: string, value: string | numb
 }
 
 /**
+ * Frames on photos proposed by the agent by itself when a file is sorted as a photo (spec 188, regions.auto on): turned
+ * on by the person alone — their terminal, the menu, a window of the system the agent can neither see nor click, or the
+ * Strom app (the bridge writes in the app's environment: the person's decision there, no window); an agent never turns
+ * it on (it spends the plan unasked). Off is anyone's.
+ */
+function regionsDecision(ctx: Context, key: string, value: string | number | undefined, scope: "tree" | "user"): void {
+  if (key !== "regions.auto") return;
+  const { now, next } = layerChange(ctx, key, value, scope);
+  if (next !== "on" || now === "on") return;
+  if (ctx.env.STROM_FOR_APP === "1" && !isAgent(ctx.env)) return;
+  const forTree = scope === "tree" ? " --for-tree" : "";
+  ctx.requireHuman(
+    scope === "tree" ? "Let the agent propose frames of the people and houses on photos sorted in this research?" : "Let the agent propose frames of the people and houses on photos sorted, in every research on this computer?",
+    `strom config set regions.auto on${forTree}`,
+    "regions.auto",
+    ui(ctx.uiLang(), scope === "tree" ? "ui.consent.regions.tree" : "ui.consent.regions"),
+  );
+}
+
+/**
  * A sort of the material without the question about its paid readings (sort.confirm no, spec 102 U8): a standing yes
  * to what the readers spend — turned on by the person alone, their yes in a terminal too (a window where an agent asks),
  * or their switch in the Strom app on this computer (the bridge; never a device of the home network nor an agent: 403
@@ -1871,6 +1892,7 @@ export function setTreeSetting(ctx: Context, key: string, value: string | number
   housesDecision(ctx, key, value, "tree");
   intakeDecision(ctx, key, value, "tree");
   privatePicturesDecision(ctx, key, value, "tree");
+  regionsDecision(ctx, key, value, "tree");
   addonsDecision(ctx, key, value, "tree");
   experimentsDecision(ctx, key, value, "tree");
   browserDecision(ctx, key, value, "tree");
@@ -2016,6 +2038,7 @@ async function setUserSetting(ctx: Context, key: string, value: string | number 
   housesDecision(ctx, key, value, "user");
   intakeDecision(ctx, key, value, "user");
   privatePicturesDecision(ctx, key, value, "user");
+  regionsDecision(ctx, key, value, "user");
   if (!(await sortDecision(ctx, key, value, "user"))) return false;
   const pace = await askPace(ctx, key, value);
   browserDecision(ctx, key, value, "user");

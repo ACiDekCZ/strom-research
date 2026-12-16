@@ -43,6 +43,7 @@ import { isArchive } from "../core/mode.ts";
 import { decodingSaid, ui } from "../cli/ui.ts";
 import { fileBy, handFiles, heldImage, heldSaid, taskForFile, taskPeople, type HeldImage } from "../core/taskfiles.ts";
 import { isAgent } from "../core/which.ts";
+import { autoFind, findPlan, findTasks, photoAsked, proposeRegions, queueFind, queuePlaces, regionLines, regionsFindOf, regionsOf, regionsRefused, regionsVersion, REGIONS_MOST, REGIONS_MOST_FILES, REGIONS_PER_TASK, setRegions, tileOf } from "../core/regions.ts";
 import { clientLabel, type SyncInput } from "../core/sync.ts";
 import { treeFilePrivacyOf } from "../gedcom/privacy.ts";
 
@@ -526,6 +527,7 @@ register(
         i.mime ? `type   ${i.mime}${i.size !== undefined ? ` · ${Math.round(i.size / 1024)} kB` : ""}` : undefined,
         i.imported ? `import ${i.imported.persons} persons, ${i.imported.families} families as leads, cited as ${i.source}` : undefined,
         i.read?.length ? `read   ${readingsLine(tree, i)}` : undefined,
+        ...regionLines(tree, i),
         i.text ? `\n${i.text}` : undefined,
         !i.text && i.kind === "text" && abs && fs.existsSync(abs) && (i.size ?? 0) < 20_000 && /\.(txt|md|csv)$/i.test(abs) ? `\n${fs.readFileSync(abs, "utf8").trim()}` : undefined,
         tasks.length ? `\ntasks\n${table(tasks.map((t) => [`  ${t.id}`, t.state, truncate(t.what, 60)]))}` : undefined,
@@ -690,6 +692,96 @@ register(
       const got = tree.withTreeLock(() => editMaterial(tree, ids, { title: value(opts.title), kind: value(opts.kind), date: value(opts.date) }, fileBy(tree, ctx.env)));
       const before = new Map(Object.entries(got.was).map(([id, w]) => [`edit:${id}`, Object.keys(w)]));
       return { text: got.changed.length ? lines(...materialLines(tree, before)) : ui(tree.lang, "ui.input.assign.none"), data: got };
+    },
+  },
+  {
+    path: ["input", "regions"],
+    summary: "Frames of people and houses on a photo of the material: show them, the person's whole list (--set), the agent's proposals (--propose), a find for the agent (--find)",
+    group: "inputs",
+    tree: true,
+    writes: true,
+    description:
+      "A frame is four fractions of the upright photo (EXIF applied, as strom media view --crop): x, y, w, h — a person\n" +
+      "(part head or figure) or a house. Without an option: the photo's frames (--json: regions, regionsVersion, find).\n" +
+      "--set <file|->: the person's whole list (JSON [{id?, x, y, w, h, kind, part?, personId?, houseId?, stale?}]), as the\n" +
+      "Strom app writes it, against --base <regionsVersion> (another version there: material.regions-changed, nothing\n" +
+      "written); the same as there: nothing written; a frame naming a person for the first time puts the photo at them;\n" +
+      "taking a frame off takes the photo off nobody. An agent never sets frames (material.agent). --propose <file|->:\n" +
+      "the agent's proposals (JSON [{x, y, w, h, kind?: person|house, part?: head|figure, confidence?: high|low,\n" +
+      "suggestPersonId?, suggestHouseId?}]) — a person or a house only suggested from the photo's context (its title,\n" +
+      "the people it is of, its date), never from a face; --within x,y,w,h: the places are of that part of the photo (a\n" +
+      "tile of strom media view --crop); --replace: the proposals there before go. Confirmed frames stay; a proposal over\n" +
+      `one, or the same as a proposal there, is left out. At most ${REGIONS_MOST} frames a photo. --find: a task for the agent to\n` +
+      `propose the frames on the photos given (at most ${REGIONS_MOST_FILES}, ${REGIONS_PER_TASK} a task), leaving out those with frames (unless\n` +
+      "--replace-proposals), no picture, too small or with a find queued; --top: next in the queue; --dry-run: what it\n" +
+      "would do and take, nothing written. The person's (refused inside an agent's session).",
+    args: [{ name: "inputs", description: "input IDs (I0001 …); one but with --find", variadic: true, required: true }],
+    options: [
+      { name: "set", type: "string", value: "<file|->", description: "the person's whole list of frames (JSON)" },
+      { name: "base", type: "string", value: "<version>", description: "with --set: the regionsVersion the list was made of (\"\" for none)" },
+      { name: "propose", type: "string", value: "<file|->", description: "the agent's proposals (JSON)" },
+      { name: "within", type: "string", value: "<x,y,w,h>", description: "with --propose: the places are of this part of the photo" },
+      { name: "replace", type: "boolean", description: "with --propose: the proposals there before go" },
+      { name: "find", type: "boolean", description: "a task for the agent to propose the frames" },
+      { name: "top", type: "boolean", description: "with --find: next in the queue" },
+      { name: "replace-proposals", type: "boolean", description: "with --find: photos with proposals (or frames) too — the proposals replaced, confirmed frames kept" },
+    ],
+    examples: [
+      "strom input regions I0003",
+      "strom input regions I0003 --propose proposals.json --replace",
+      "strom input regions I0003 --propose tile.json --within 0.5,0,0.5,0.5",
+      "strom input regions I0003 I0005 --find --dry-run",
+    ],
+    run(ctx, { args, opts }) {
+      const tree = ctx.tree();
+      const shared = ctx.settings.shared()?.value;
+      const json = (o: unknown, name: string): unknown => {
+        const from = String(o);
+        const text = from === "-" ? (ctx.io.stdinText?.() ?? "") : fs.existsSync(ctx.resolvePath(from)) ? fs.readFileSync(ctx.resolvePath(from), "utf8") : undefined;
+        if (text === undefined) throw notFound(from);
+        try {
+          const v = JSON.parse(text) as unknown;
+          return v && typeof v === "object" && !Array.isArray(v) && "regions" in v ? (v as { regions: unknown }).regions : v;
+        } catch {
+          throw regionsRefused("material.body", `${name}: the frames as JSON — a list [{x, y, w, h, …}]`);
+        }
+      };
+      const modes = ["set", "propose", "find"].filter((k) => opts[k] !== undefined && opts[k] !== false);
+      if (modes.length > 1) throw regionsRefused("material.body", `one of --set, --propose, --find (${modes.map((m) => `--${m}`).join(", ")} given)`);
+      if (opts.find) {
+        const plan = findPlan(tree, shared, args, { replaceProposals: !!opts["replace-proposals"] });
+        const said = (Object.entries(plan.skipped) as [string, number][]).map(([k, n]) => `${n} ${k}`).join(", ");
+        const what = { photos: plan.photos.length, skipped: plan.skipped, tasks: plan.groups.length, estimate: plan.estimate };
+        if (ctx.dryRun) return { text: lines(`would find people and houses on ${plan.photos.length} photo(s) in ${plan.groups.length} task(s), about ${plan.estimate.minutes} min${plan.estimate.usd !== undefined ? `, about $${plan.estimate.usd}` : ""}`, said ? `left out: ${said}` : undefined), data: { preview: true, ...what } };
+        const tasks = tree.withTreeLock(() => queueFind(tree, plan, { top: !!opts.top }));
+        return { text: lines(...tree.written.map((o) => o.summary), tasks.length ? undefined : "nothing to find: no photo of these needs it", said ? `left out: ${said}` : undefined), data: { ...what, tasks: tasks.map((t) => t.id) } };
+      }
+      if (args.length > 1) throw regionsRefused("material.body", "one photo (I…) at a time — several only with --find");
+      if (opts.set !== undefined) {
+        // the person's: an agent proposes, never confirms (spec 188 K2.3)
+        if (isAgent(ctx.env) || /^N\d+$/u.test(tree.actor)) throw regionsRefused("material.agent", "frames are set by the person (the Strom app, a terminal): an agent proposes them — strom input regions I… --propose -");
+        const raw = json(opts.set, "--set");
+        const base = typeof opts.base === "string" ? opts.base.trim() : undefined;
+        const got = tree.withTreeLock(() => setRegions(tree, args[0]!, raw, base));
+        return {
+          text: got.changed ? lines(...tree.written.map((o) => o.summary)) : `${got.id}: the frames as they were — nothing written`,
+          data: got,
+        };
+      }
+      if (opts.propose !== undefined) {
+        const raw = json(opts.propose, "--propose");
+        const within = typeof opts.within === "string" ? tileOf(opts.within) : undefined;
+        const got = tree.withTreeLock(() => proposeRegions(tree, args[0]!, raw, { ...(within ? { within } : {}), replace: !!opts.replace }));
+        const left = [got.dropped.confirmed ? `${got.dropped.confirmed} over a confirmed frame` : "", got.dropped.same ? `${got.dropped.same} the same as a proposal there` : ""].filter(Boolean).join(", ");
+        return { text: lines(`${got.id}: ${got.added} proposal(s) added${left ? `; left out: ${left}` : ""} — ${got.regions.length} frame(s) on the photo`), data: got };
+      }
+      const i = photoAsked(tree, args[0]!);
+      const find = regionsFindOf(findTasks(tree).get(i.id), () => queuePlaces(tree));
+      const list = regionsOf(i);
+      return {
+        text: lines(...(list.length ? regionLines(tree, i) : [`${i.id}: no frames`]), find ? `find: ${find.task} ${find.state}${find.ahead !== undefined ? ` (${find.ahead} before it)` : ""}` : undefined),
+        data: { id: i.id, regions: list, regionsVersion: regionsVersion(list), ...(find ? { find } : {}) },
+      };
     },
   },
   {
@@ -1049,6 +1141,9 @@ register(
             { op: "input.sort", summary: `${id} ${as}${ofFile(tree.get<Input>(id)!).length ? ` of ${ofFile(tree.get<Input>(id)!).join(", ")}` : ""}${source ? ` → ${source}` : ""}${links.length ? `, in the app's tree at ${links.map((l) => l.ref).join(", ")}` : ""}`, ...(reason ? { reason } : {}), targets: persons },
           );
         }
+        // the person's regions.auto (spec 188 K2.2): photos sorted get the agent's proposals of the people and houses on
+        // them — a task at the end of the queue, never a frame confirmed
+        if (as === "photo" && ctx.settings.regionsAuto(tree.config)) autoFind(tree, ctx.settings.shared()?.value, ids.map((id) => tree.get<Input>(id)!));
       });
       const kept = ids.flatMap((id) => persons.filter((p) => declinedOf(tree, tree.get<Input>(id)!).has(p)).map((person) => ({ id, person })));
       return {

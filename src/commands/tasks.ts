@@ -62,7 +62,7 @@ import { currentSession } from "../core/session.ts";
 import { siteAskedSince, webDomain } from "../core/metrics.ts";
 import { permissionWait } from "../core/archivewait.ts";
 import type { Repository } from "../core/model.ts";
-import { WAIT_KINDS } from "../core/model.ts";
+import { REGIONS_ORIGIN, WAIT_KINDS } from "../core/model.ts";
 import { placedNamed } from "../core/material.ts";
 import { firstUrlIn, givenSentDay, SENDABLE, sentDay, sentOn, waitKindOf, waitState } from "../core/waitkind.ts";
 import { ownWaitNow, requestNote, requestPath, savedByAgentNow, waitingFor, waitOnNow } from "../core/waiting.ts";
@@ -496,8 +496,9 @@ export function finishTask(tree: Tree, ref: string, text: string, produced: stri
   const handover = unpointed.length
     ? `note: ${unpointed.map((x) => x.id).join(", ")} name no record set yet — point them at the books found: strom task edit ${unpointed[0]!.id} --where B…`
     : undefined;
-  // Finishing an intake task finishes its input: nothing is left dangling as "new".
-  if (t.level === "intake")
+  // Finishing an intake task finishes its input: nothing is left dangling as "new" — but a find of people and houses
+  // on photos (spec 188), which sorts nothing
+  if (t.level === "intake" && t.origin !== REGIONS_ORIGIN)
     for (const id of new Set([...t.subject, ...t.where]))
       if (typeOfId(id) === "input" && tree.get<Input>(id)?.state === "new")
         update<Input>(tree, id, "input", (i) => ({ ...i, state: "processed" }), { op: "input.done", summary: `${id} processed (${t.id} done)` });

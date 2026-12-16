@@ -7,7 +7,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import type { Input, Person, Session, Task } from "./model.ts";
+import { REGIONS_ORIGIN, type Input, type Person, type Session, type Task } from "./model.ts";
 import { create, update } from "./records.ts";
 import { makeNote } from "./actions.ts";
 import { phrase } from "./phrases.ts";
@@ -397,7 +397,7 @@ export function batchEstimate(tree: Tree): Record<string, unknown> | null {
   const tasks = new Map(tree.list<Task>("task").map((t) => [t.id, t]));
   const costs = tree
     .list<Session>("session")
-    .filter((s) => s.task && tasks.get(s.task)?.level === "intake" && !costPartial(s.metrics) && typeof s.metrics?.costUsd === "number")
+    .filter((s) => s.task && tasks.get(s.task)?.level === "intake" && tasks.get(s.task)?.origin !== REGIONS_ORIGIN && !costPartial(s.metrics) && typeof s.metrics?.costUsd === "number")
     .map((s) => sessionCost(s.metrics)!);
   const past = costs.length >= 3;
   const perTask = past ? costs.reduce((a, b) => a + b, 0) / costs.length : 1;

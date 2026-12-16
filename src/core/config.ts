@@ -451,6 +451,7 @@ export const SETTINGS: SettingDef[] = [
   { key: "houses", env: "", tree: true, kind: "choice", choices: ["off", "on"], description: "the history of the tree's houses looked for by itself: a municipality's skeleton (its lordship, parish, land registers, maps) once, then the houses where the direct ancestors lived long enough over a hundred years ago, a few at a time after the family research (one house the person asks for comes on top whatever this is: strom house request): on or off (unset: off) — only you turn it on (the menu's settings, the Strom app, strom config set houses on in a terminal), for every research on this computer or with --for-tree for one (a tree's own value wins both ways); off is anyone's — the houses' tasks raised by themselves are set aside, back once on" },
   { key: "houses.look", env: "", tree: true, kind: "choice", choices: ["on", "off"], description: "with the history of the houses, also their look: a task of a house's look after its research, only where its look check says there is more to find (material nobody read, a picture of the municipality that seems to show it, a source that describes the building more) or material is given to a researched house: on (default) or off (the look stays as the house's research wrote it)" },
   // Read from the config files only — no variable, no flag: the person alone turns it on (the Strom app, a terminal), off is anyone's.
+  { key: "regions.auto", env: "", tree: true, kind: "choice", choices: ["off", "on"], description: "frames of people and houses on photos (spec 188): off (default — frames only by hand, or the person's Find people and houses on a photo) or on (a file sorted as a photo gets a task for the agent to propose frames of the people and houses on it: proposals only, nothing assigned). Turned on by the person alone" },
   { key: "houses.privatePictures", env: "", tree: true, kind: "choice", choices: ["off", "on"], description: "pictures of a house for private use (spec 145 T15): off (default — only a picture under a free licence is taken in) or on (a picture of the house anywhere on the web is taken in too, its licence unknown: marked private — the research's own outputs carry it with its source, what goes out to others only its link; robots.txt and each site's pace hold as ever). Turned on by the person alone" },
   { key: "mode", env: "", tree: false, kind: "choice", choices: ["research", "archive"], description: "what a new research on this computer is: research (default — an agent works on it; while none is here it waits for one, kept as an archive) or archive (the data come from the Strom app, no agent — the person's choice: the setup wizard asks it with an agent here, the menu's settings) — a research's own: strom mode" },
   { key: "updates", env: "STROM_UPDATES", tree: false, kind: "choice", choices: ["check", "off"], description: "look for new versions of strom: check (default — at most once a day, one small file from the project's releases; strom says so, strom update installs it) or off" },
@@ -1207,6 +1208,14 @@ export class Settings {
   /** The look of the houses (spec 145 T1): a task of a house's look after its research where its check says so. Unset: on. */
   housesLook(tree?: TreeConfig): boolean {
     return this.resolve("houses.look", tree)?.value !== "off";
+  }
+
+  /**
+   * Frames on photos proposed by the agent when a file is sorted as a photo (spec 188): the tree's strom.json both
+   * ways, else the user's own config — never a variable or a flag. Unset: off.
+   */
+  regionsAuto(tree?: TreeConfig): boolean {
+    return (readStored(tree, "regions.auto", "") ?? readStored(this.config, "regions.auto", "")) === "on";
   }
 
   /**

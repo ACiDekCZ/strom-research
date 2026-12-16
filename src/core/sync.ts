@@ -6039,7 +6039,12 @@ function applyMedia(
         if (orig) Object.assign(r, { file: orig.file, ...(orig.size !== undefined ? { size: orig.size } : {}), ...(orig.mime ? { mime: orig.mime } : {}) });
         else delete r.file;
       }
-      if (f.working && r.working?.sha !== f.working.sha && r.sha !== f.working.sha) r.working = workingOf(f);
+      if (f.working && r.working?.sha !== f.working.sha && r.sha !== f.working.sha) {
+        r.working = workingOf(f);
+        // another picture (the app cropped or turned it): the frames on it may stand elsewhere now — said, never moved
+        // or dropped (spec 188); the person confirms or moves them again
+        if (r.regions?.length) r.regions = r.regions.map((x) => ({ ...x, stale: true as const }));
+      }
       if (f.orient !== undefined && r.orient === undefined) r.orient = f.orient;
       // the research's own file (strom intake, a connector) keeps none: material of the research (spec 102 M4)
       if (sentByApp(r)) r.origin ??= originOfLink(first);

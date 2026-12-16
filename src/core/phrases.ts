@@ -312,6 +312,10 @@ export const PHRASES = {
   "task.instruction.where": "the person's instruction (no file attached)",
   "task.instruction.why": "The person's own instruction: before the rest of the queue",
   "task.instruction.done": "What the instruction asks done as far as the method allows, only added to the research; what could not be done said in the close",
+  "task.regions.what": "People and houses on the photo {title}",
+  "task.regions.what.more": "People and houses on {n} photos ({title} …)",
+  "task.regions.why": "Frames proposed on the photo, which the person then confirms: people and houses found, nobody assigned",
+  "task.regions.done": "Each photo of the task has the agent's proposals of the people and houses on it, or the close says none is there",
   "log.task.undo": "Changes of a task undone: {name}",
 
   // who is at work, for the Strom app (the bridge's working)
@@ -552,6 +556,7 @@ export const PHRASES = {
   "log.setting.name.houses": "House history",
   "log.setting.name.houses.look": "House look",
   "log.setting.name.houses.privatePictures": "Pictures without a free licence, for private use",
+  "log.setting.name.regions.auto": "Frames of people and houses proposed on photos",
   "log.setting.value.read.sourceTask.ask": "ask first",
   "log.setting.value.read.sourceTask.always": "a task at once",
   "log.setting.value.read.sourceTask.never": "only kept",

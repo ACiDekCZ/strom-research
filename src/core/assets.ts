@@ -33,6 +33,7 @@ export const METHOD_PAGES: Record<string, string[]> = {
   intake: ["reading.md"],
   links: [],
   house: [],
+  regions: [],
 };
 
 /**
@@ -46,6 +47,12 @@ export const METHOD_HOUSE = "house";
  * records — the core's parts marked for it, no page of a level.
  */
 export const METHOD_LINKS = "links";
+
+/**
+ * The method of a task finding people and houses on photos (origin regions, spec 188), whatever its level: its own
+ * page (regions.md) and the core's few unmarked lines — it reads no records and writes only proposals of frames.
+ */
+export const METHOD_REGIONS = "regions";
 
 /**
  * What a part of the method may be given for besides the level: a record set of the brief comes through a connector

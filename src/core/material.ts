@@ -12,7 +12,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { UsageError } from "./errors.ts";
-import { HIDE_REASONS, MATERIAL_KINDS, type Family, type Input, type Media, type MediaLink, type Person, type Source, type Task } from "./model.ts";
+import { HIDE_REASONS, MATERIAL_KINDS, type Family, type Input, type Media, type MediaLink, type Person, type PhotoRegion, type Source, type Task } from "./model.ts";
 import { listBatches, readBatch, writeBatch } from "./batches.ts";
 import { gatherTask, originOf } from "./originals.ts";
 import { displayName, lifespan } from "./people.ts";
@@ -27,6 +27,7 @@ import { listSorts, type SortProposal, type SortState } from "./sort.ts";
 import { now, type Tree } from "./tree.ts";
 import { instructionListed } from "./instruction.ts";
 import { houseIndex, houseRefs, type HouseIndex } from "./houses.ts";
+import { findTasks, queuePlaces, regionsFindOf, regionsOf, regionsVersion, type RegionsFind } from "./regions.ts";
 
 export interface MaterialFile {
   id: string;
@@ -88,6 +89,14 @@ export interface MaterialFile {
    * them (bridge feature material.houses). None: no field.
    */
   houses?: { id: string; key: string }[];
+  /**
+   * The frames of people and houses on a photo (Input.regions, spec 188, bridge feature material.regions) and their
+   * version, the base of a write (POST /material/regions); none: no fields (the base is "").
+   */
+  regions?: PhotoRegion[];
+  regionsVersion?: string;
+  /** The photo's last find of people and houses (core/regions.ts): queued, running, or ended lately. None: no field. */
+  regionsFind?: RegionsFind;
   /** Whether the file is on this computer (a research unpacked without its images: not). */
   here: boolean;
 }
@@ -374,6 +383,11 @@ export function material(tree: Tree, shared: string | undefined, only: { person?
   let instructed: Map<string, NonNullable<MaterialFile["tasks"]>> | undefined;
   let index: HouseIndex | undefined;
   const houseIdx = () => (index ??= houseIndex(tree));
+  // the finds of people and houses on photos, and the queue's order — read once, only when a photo has one
+  let finds: Map<string, Task[]> | undefined;
+  let places: Map<string, number> | undefined;
+  const order = () => (places ??= queuePlaces(tree));
+  const at = now();
   for (const i of all) {
     if (ids && !ids.has(i.id)) continue;
     if (only.batch && i.batch !== only.batch) continue;
@@ -387,6 +401,8 @@ export function material(tree: Tree, shared: string | undefined, only: { person?
     const links = (i.links ?? []).filter((l) => !l.retracted).map((l) => ({ type: l.type, ref: l.type === "person" || (l.type === "event" && l.ref.startsWith("P")) ? live(tree, l.ref) : l.ref, ...(l.event ? { event: l.event } : {}) }));
     const used = usesFrom((idx ??= usesIndex(tree)), i);
     const houses = i.houses?.length ? houseRefs(tree, i.houses, houseIdx) : [];
+    const regions = regionsOf(i);
+    const find = regionsFindOf((finds ??= findTasks(tree)).get(i.id), order, at);
     files.push({
       id: i.id,
       name: i.name,
@@ -412,6 +428,8 @@ export function material(tree: Tree, shared: string | undefined, only: { person?
       ...((instructed ??= instructionsByFile(tree)).has(i.id) ? { tasks: instructed.get(i.id)! } : {}),
       ...(firstOf.get(i.sha!)!.id !== i.id ? { sameAs: firstOf.get(i.sha!)!.id } : {}),
       ...(houses.length ? { houses } : {}),
+      ...(regions.length ? { regions, regionsVersion: regionsVersion(regions) } : {}),
+      ...(find ? { regionsFind: find } : {}),
       here: !!file && fs.existsSync(file),
     });
   }
