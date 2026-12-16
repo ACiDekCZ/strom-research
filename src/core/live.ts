@@ -1307,6 +1307,7 @@ import { answeredOf, fileAnswerable, sessionStarts, type Answered, type SessionS
 import { DISK_FULL, EXIT, isDiskFull, StromError, UsageError } from "./errors.ts";
 import { acquireLock, liveHolder } from "./lock.ts";
 import { checkAsked, checkEdit, material, MATERIAL_MOST_EDIT, MATERIAL_MOST_FILES, MATERIAL_MOST_PEOPLE, materialUses, peopleOf, workingCopyBySha, workingCopyOf } from "./material.ts";
+import { findPlan, photoAsked, regionsOf, regionsVersion, REGIONS_MOST, REGIONS_MOST_FILES } from "./regions.ts";
 import { checkMediaRefs, type MediaRefCheck } from "./appmedia.ts";
 import { checkDeleteConfirm, checkRetractWith, deleteConfirm, DELETE_MOST_FILES, deleteImpacts, deleteSourceImpacts, refuseLiveSources } from "./materialdelete.ts";
 import { checkRetractConfirm, keepable, restorable, RETRACT_MOST, retractConfirm, retractImpacts } from "./sourceretract.ts";
@@ -2696,13 +2697,13 @@ const MEDIA_REF_UNKNOWN = "sync.media-ref-unknown";
 /** How many hashes POST /media/known takes at once. */
 export const MEDIA_KNOWN_MAX = 5000;
 
-export const BRIDGE_FEATURES = ["sync.again", "sync.undoneSince", "sync.takenBack", "sync.conflictEdit", "sync.since", "sync.ids", "family.noCouple", "family.alone", "adopt.transfer", "adopt.empty", "material.list", "person.titles", "media.codes", "hypothesis.links", "status.recent", "spend.readers", "hypothesis.intree", "archive.permission", "task.check", "waiting.groups", "waiting.sent", "waiting.note", "batch.kept", "live.end", "whats.new", "terminal.choice", "person.marriedSurname", "phone", "read.now", "read.sync", "excerpt.get", "log.sources", "material.assign", "material.thumb", "seal.foreign", "tree.state", "disk.full", "tree.notDownloaded", "sync.removed", "tree.kind", "experiments", "experiments.off", "experiments.link", "experiments.split", "history.events", "history.hide", "experiments.pace", "history.first", "history.regions", "history.hide.all", "history.skip", "history.map", "history.delete", "history.delete.restore", "stories.history", "history.place", "surnames.suggest", "surnames.read", "lineage.read", "duplicates.judge", "quality.dismiss", "quality.read", "person.primary", "fixes.list", "fixes.towns", "history.back", "places.identify", "places.answer", "places.undo", "tasks.offLine", "status.busy", "history.kinds", "history.align", "places.nameKinds", "directions.edit", "directions.order", "directions.found", "directions.people", "directions.places", "offLine.branches", "queue.own", "story.sources", "queue.page", "status.parts", "waiting.answer", "waiting.answer.edit", "browser.state", "working.place", "working.family", "working.helps", "hypotheses.decide", "sources.confirm", "read.sourceTask", "read.sourceTask.unsure", "read.choose", "read.choices.now", "read.source", "read.sourceEntry", "read.blindText", "read.kinds", "read.variantKind", "read.readerState", "live.idle", "live.stop", "live.start", "sources.proposal", "sources.proposal.undo", "origin", "origin.ids", "origin.import", "verify", "verify.bulk", "facts.confirm", "verify.stop", "verify.seen", "ged.stale", "facts.confirm.value", "ged.etag", "ged.imagesByHash", "hypothesis.decide.link", "hypotheses.accept.link", "sources.fields", "sources.split", "queue.search", "queue.next", "work.link", "run.tasks", "queue.kind", "work.tasks", "verify.tryFirst", "event.share", "citations.order", "sync.notWritten.codes", "citations.main", "citations.remove", "books", "media.app", "material.links", "material.edit", "material.uses", "material.sort", "tasks.audit", "handoffs", "material.sourceOf", "material.left", "material.sameAs", "material.accepted", "material.decided", "material.sortRun", "material.delete", "inbox.aside", "source.retract", "material.trees", "census", "house", "house.material", "house.confirm", "house.import", "house.auto", "house.request", "house.chat", "house.look", "house.story", "house.located", "house.lookKnown", "house.storyState", "house.lookImage", "agent.login", "name-status", "task.holds", "archive.holds", "media.queued", "media.known", "intake.auto", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sync.mediaRef", "person.contact", "person.marriageOrder", "media.list", "media.list.source", "waiting.gain", "sort.confirm", "working.saving", "waiting.retry", "sort.confirm.app", "run.confirm", "finds", "finds.person", "glance", "people.search", "waiting.import", "waiting.sentDay", "waiting.persons", "material.houses", "health", "health.ai", "audit.decide", "diary", "diary.range", "diary.search", "log.since", "diary.houses", "working.sessionSince", "queue.state", "queue.kinds", "queue.ownNext", "queue.bulk", "queue.searchPos", "task.takeBack", "run.choose", "settings.agent", "run.finish", "browser.fix", "books.whole", "books.fix", "inbox.zip", "ask", "find", "history.tasks", "history.plan", "history.drop.keep", "history.delete.bulk", "history.hide.bulk", "experiments.historyMode", "experiments.historyPlaces.on", "history.place.direct", "task.instruction", "task.undo", "app.records", "quality.house", "decide.here", "decide.parents", "decide.person", "decide.note", "decide.bulk", "decide.by", "decide.claims", "hypothesis.stays", "hypothesis.wrote", "waiting.check", "here.state", "ged.building", "house.picture", "house.takePicture", "directions.suggest", "health.now", "house.findPicture", "house.pictureKind", "settings.privatePictures", "house.manualTask", "house.locate", "house.requestMany", "house.storyMany"] as const;
+export const BRIDGE_FEATURES = ["sync.again", "sync.undoneSince", "sync.takenBack", "sync.conflictEdit", "sync.since", "sync.ids", "family.noCouple", "family.alone", "adopt.transfer", "adopt.empty", "material.list", "person.titles", "media.codes", "hypothesis.links", "status.recent", "spend.readers", "hypothesis.intree", "archive.permission", "task.check", "waiting.groups", "waiting.sent", "waiting.note", "batch.kept", "live.end", "whats.new", "terminal.choice", "person.marriedSurname", "phone", "read.now", "read.sync", "excerpt.get", "log.sources", "material.assign", "material.thumb", "seal.foreign", "tree.state", "disk.full", "tree.notDownloaded", "sync.removed", "tree.kind", "experiments", "experiments.off", "experiments.link", "experiments.split", "history.events", "history.hide", "experiments.pace", "history.first", "history.regions", "history.hide.all", "history.skip", "history.map", "history.delete", "history.delete.restore", "stories.history", "history.place", "surnames.suggest", "surnames.read", "lineage.read", "duplicates.judge", "quality.dismiss", "quality.read", "person.primary", "fixes.list", "fixes.towns", "history.back", "places.identify", "places.answer", "places.undo", "tasks.offLine", "status.busy", "history.kinds", "history.align", "places.nameKinds", "directions.edit", "directions.order", "directions.found", "directions.people", "directions.places", "offLine.branches", "queue.own", "story.sources", "queue.page", "status.parts", "waiting.answer", "waiting.answer.edit", "browser.state", "working.place", "working.family", "working.helps", "hypotheses.decide", "sources.confirm", "read.sourceTask", "read.sourceTask.unsure", "read.choose", "read.choices.now", "read.source", "read.sourceEntry", "read.blindText", "read.kinds", "read.variantKind", "read.readerState", "live.idle", "live.stop", "live.start", "sources.proposal", "sources.proposal.undo", "origin", "origin.ids", "origin.import", "verify", "verify.bulk", "facts.confirm", "verify.stop", "verify.seen", "ged.stale", "facts.confirm.value", "ged.etag", "ged.imagesByHash", "hypothesis.decide.link", "hypotheses.accept.link", "sources.fields", "sources.split", "queue.search", "queue.next", "work.link", "run.tasks", "queue.kind", "work.tasks", "verify.tryFirst", "event.share", "citations.order", "sync.notWritten.codes", "citations.main", "citations.remove", "books", "media.app", "material.links", "material.edit", "material.uses", "material.sort", "tasks.audit", "handoffs", "material.sourceOf", "material.left", "material.sameAs", "material.accepted", "material.decided", "material.sortRun", "material.delete", "inbox.aside", "source.retract", "material.trees", "census", "house", "house.material", "house.confirm", "house.import", "house.auto", "house.request", "house.chat", "house.look", "house.story", "house.located", "house.lookKnown", "house.storyState", "house.lookImage", "agent.login", "name-status", "task.holds", "archive.holds", "media.queued", "media.known", "intake.auto", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sync.mediaRef", "person.contact", "person.marriageOrder", "media.list", "media.list.source", "waiting.gain", "sort.confirm", "working.saving", "waiting.retry", "sort.confirm.app", "run.confirm", "finds", "finds.person", "glance", "people.search", "waiting.import", "waiting.sentDay", "waiting.persons", "material.houses", "health", "health.ai", "audit.decide", "diary", "diary.range", "diary.search", "log.since", "diary.houses", "working.sessionSince", "queue.state", "queue.kinds", "queue.ownNext", "queue.bulk", "queue.searchPos", "task.takeBack", "run.choose", "settings.agent", "run.finish", "browser.fix", "books.whole", "books.fix", "inbox.zip", "ask", "find", "history.tasks", "history.plan", "history.drop.keep", "history.delete.bulk", "history.hide.bulk", "experiments.historyMode", "experiments.historyPlaces.on", "history.place.direct", "task.instruction", "task.undo", "app.records", "quality.house", "decide.here", "decide.parents", "decide.person", "decide.note", "decide.bulk", "decide.by", "decide.claims", "hypothesis.stays", "hypothesis.wrote", "waiting.check", "here.state", "ged.building", "house.picture", "house.takePicture", "directions.suggest", "health.now", "house.findPicture", "house.pictureKind", "settings.privatePictures", "house.manualTask", "house.locate", "house.requestMany", "house.storyMany", "material.regions", "material.regions.find", "regions.auto"] as const;
 
 /**
  * What only a research with its agent here does (accepts.read: none in an archive, nor where it waits for its agent);
  * finds: what an agent found, which an archive never says (GET finds answers none there).
  */
-const AGENT_FEATURES: ReadonlySet<string> = new Set(["agent.login", "material.sort", "material.decided", "run.lines", "run.agents", "run.stop", "run.limit", "run.choose", "settings.agent", "directions.move", "sort.confirm", "sort.confirm.app", "run.confirm", "finds", "finds.person", "house.import", "house.request", "house.chat", "house.story", "house.takePicture", "house.findPicture", "house.locate", "house.requestMany", "house.storyMany", "health.ai", "health.now", "audit.decide", "diary", "diary.range", "diary.search", "diary.houses", "ask", "history.plan", "history.place.direct", "experiments.historyMode", "experiments.historyPlaces.on"]);
+const AGENT_FEATURES: ReadonlySet<string> = new Set(["agent.login", "material.sort", "material.decided", "run.lines", "run.agents", "run.stop", "run.limit", "run.choose", "settings.agent", "directions.move", "sort.confirm", "sort.confirm.app", "run.confirm", "finds", "finds.person", "house.import", "house.request", "house.chat", "house.story", "house.takePicture", "house.findPicture", "house.locate", "house.requestMany", "house.storyMany", "health.ai", "health.now", "audit.decide", "diary", "diary.range", "diary.search", "diary.houses", "ask", "history.plan", "history.place.direct", "experiments.historyMode", "experiments.historyPlaces.on", "material.regions.find", "regions.auto"]);
 const withoutAgent = (features: readonly string[]): readonly string[] => features.filter((f) => !AGENT_FEATURES.has(f));
 /**
  * The sample research (strom demo, spec 143 K2.2): looked through as a research, but nothing that starts or offers an
@@ -4342,6 +4343,9 @@ export function status(root: string, env: Env, version?: string, seen?: Readings
     // what the app sends gone through by the agent by itself (spec 130, feature intake.auto): off unless the person
     // turned it on — none in an archive or a research waiting for its agent (nothing is sorted there)
     ...(archive ? {} : { intake: { auto: settings.intakeAuto(tree.config) } }),
+    // the agent's proposals of the frames of people and houses on a photo sorted (spec 188, feature regions.auto): off
+    // unless the person turned it on — none in an archive or a research waiting for its agent (nobody proposes there)
+    ...(archive ? {} : { regions: { auto: settings.regionsAuto(tree.config) } }),
     // the question before a sort of the material (spec 102 U8, feature sort.confirm): ask unless the person set no —
     // none in an archive or a research waiting for its agent (nothing is sorted there)
     ...(archive ? {} : { sort: { confirm: settings.sortConfirm(tree.config) } }),
@@ -5652,6 +5656,15 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     }
     if (req.method === "POST" && t === token && what === "material" && (sub === "assign" || sub === "hide" || sub === "edit") && !act) {
       writeFor(req, res, origin, materialWrite(sub));
+      return;
+    }
+    // the frames of people and houses on a photo (spec 188): the person's list, a find for the agent
+    if (req.method === "POST" && t === token && what === "material" && sub === "regions" && (!act || act === "find") && !rest) {
+      writeFor(req, res, origin, act === "find" ? regionsFindWrite() : regionsWrite());
+      return;
+    }
+    if (req.method === "POST" && t === token && what === "settings" && sub === "regions" && !act) {
+      writeFor(req, res, origin, regionsSettingWrite());
       return;
     }
     if (req.method === "POST" && t === token && what === "material" && sub === "delete" && !act) {
@@ -9393,6 +9406,149 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         return { tasks: data.tasks ?? [], skipped: data.skipped ?? [], closed: data.closed ?? [], head: h, parent: before };
       },
       refused: houseRefused,
+    };
+  };
+
+  /**
+   * The frames of people and houses on a photo of the material, the person's whole list (POST /material/regions {id,
+   * regions: [{id?, x, y, w, h, kind, part?, personId?, houseId?, by?, state?, stale?}], base}; spec 188, feature
+   * material.regions): strom input regions <id> --set - --base <base> — as drawn in the app, against the version it read
+   * (GET /material regionsVersion; none: ""). A proposal of the agent's is kept as it is stored or left out; a frame the
+   * agent proposed may stay the agent's once confirmed (by "agent"), never a new one. The same as there: 200 changed
+   * false, nothing written. A confirmed frame naming a person for the first time puts the photo at them (K1.3; assigned:
+   * [P…]); taking a frame off takes the photo off nobody. {files: [the file as GET /material], changed, assigned, people,
+   * head}. 400 material.body (params.index: the frame), material.not-image; 404 material.file | material.person |
+   * material.house; 409 material.regions-changed {regions, regionsVersion} (another version there: nothing written),
+   * material.busy (+ Retry-After); 403 material.readonly.
+   */
+  const regionsWrite = (): AppWrite => {
+    let id = "";
+    let before = "";
+    const bad = (why: string) => ({ code: 400, body: refusal(why, "material.body") });
+    const changed = (tree: Tree, why: string) => {
+      const i = tree.get<Input>(id);
+      const list = i ? regionsOf(i) : [];
+      return { code: 409, body: { ...refusal(why, "material.regions-changed"), regions: list, regionsVersion: regionsVersion(list) } };
+    };
+    return {
+      what: "the frames on a photo",
+      codes: MATERIAL_CODES,
+      max: 160 * 1024,
+      ask(tree, body) {
+        if (Object.keys(body).some((k) => k !== "id" && k !== "regions" && k !== "base")) return bad(`the body: {"id": "I…", "regions": [{x, y, w, h, kind, …}], "base": "<regionsVersion>"}`);
+        if (typeof body.id !== "string" || body.id.length > 40) return bad(`id: the file of the material (I…)`);
+        if (!Array.isArray(body.regions)) return bad(`regions: a list of frames (at most ${REGIONS_MOST})`);
+        if (body.base !== undefined && (typeof body.base !== "string" || body.base.length > 40)) return bad(`base: the regionsVersion the list was made of ("" for none)`);
+        let photo: Input;
+        try {
+          photo = photoAsked(tree, body.id);
+        } catch (e) {
+          return regionsAsked(e);
+        }
+        id = photo.id;
+        before = headHere();
+        if (!writableHere()) return { code: 403, body: refusal("nothing can be written into the research on this computer", "material.readonly") };
+        this.stdin = JSON.stringify(body.regions);
+        return { args: ["input", "regions", "--set", "-", ...(body.base !== undefined ? [`--base=${String(body.base)}`] : []), "--", id] };
+      },
+      done(tree, data, head) {
+        const got = material(tree, new Settings(env, {}).shared()?.value, { ids: [id] });
+        const assigned = Array.isArray(data.assigned) ? data.assigned.map(String) : [];
+        return { files: got.files, changed: data.changed === true, assigned, people: got.people, head, ...(data.changed === true ? {} : { parent: before }) };
+      },
+      refused(tree, code, why) {
+        if (code === "material.regions-changed") return changed(tree, why);
+        if (code === "material.body" || code === "material.not-image") return { code: 400, body: refusal(why, code) };
+        if (code === "material.file" || code === "material.person" || code === "material.house") return { code: 404, body: refusal(why, code) };
+        if (code === "fs.no-permission" || code === "fs.sandboxed" || code === "git.unwritable" || code === "needs-consent") return { code: 403, body: { ...refusal(why, "material.readonly"), reasonCode: code } };
+        return undefined;
+      },
+    };
+  };
+  /** A frame's write the research cannot take as asked: 400 for the body and what is no picture, 404 for what it lacks. */
+  const regionsAsked = (e: unknown): { code: number; body: Record<string, unknown> } => {
+    if (!(e instanceof StromError) || !e.code) throw e;
+    return { code: e.code === "material.body" || e.code === "material.not-image" ? 400 : e.code === "task.agent" ? 403 : 404, body: refusal(e.message, e.code, e.params ?? {}) };
+  };
+
+  /**
+   * People and houses asked to be found on photos (POST /material/regions/find {ids: [I…] (1–REGIONS_MOST_FILES),
+   * replaceProposals?, top?, preview?}; spec 188, feature material.regions.find): strom input regions --find — a task for
+   * the agent of REGIONS_PER_TASK photos at most (proposals only), the bridge starting no agent; photos with frames
+   * (unless replaceProposals: their proposals replaced, confirmed frames kept), no picture, too small, or with a find in
+   * the queue left out (skipped: {has, notImage, small, queued} counted). preview true: nothing written — {preview: true,
+   * photos, skipped, tasks, estimate {minutes, usd?, measured}}. Else {photos, skipped, tasks: [T…], files (as GET
+   * /material), head, parent}. 400 material.body, material.not-image; 404 material.file; 403 task.agent (an archive, a
+   * research waiting for its agent: nobody would do it).
+   */
+  const regionsFindWrite = (): AppWrite => {
+    let ids: string[] = [];
+    let before = "";
+    const bad = (why: string) => ({ code: 400, body: refusal(why, "material.body") });
+    return {
+      what: "people and houses asked to be found on photos",
+      codes: MATERIAL_CODES,
+      max: 16 * 1024,
+      ask(tree, body) {
+        if (Object.keys(body).some((k) => !["ids", "replaceProposals", "top", "preview"].includes(k))) return bad(`the body: {"ids": ["I…"], "replaceProposals"?: true, "top"?: true, "preview"?: true}`);
+        const list = body.ids;
+        if (!Array.isArray(list) || !list.length || list.length > REGIONS_MOST_FILES || !list.every((x) => typeof x === "string" && x.length <= 40)) return bad(`ids: 1 to ${REGIONS_MOST_FILES} IDs of the material (I…)`);
+        for (const k of ["replaceProposals", "top", "preview"]) if (body[k] !== undefined && typeof body[k] !== "boolean") return bad(`${k}: true or false`);
+        if (actsAsArchive(tree)) return { code: 403, body: { ...refusal("no agent works in this research now: nobody would find them", "task.agent"), reasonCode: stateOf(tree) } };
+        let plan;
+        try {
+          plan = findPlan(tree, new Settings(env, {}).shared()?.value, list as string[], { replaceProposals: body.replaceProposals === true });
+        } catch (e) {
+          return regionsAsked(e);
+        }
+        if (body.preview === true) return { code: 200, body: { preview: true, photos: plan.photos.length, skipped: plan.skipped, tasks: plan.groups.length, estimate: plan.estimate } };
+        if (!writableHere()) return { code: 403, body: refusal("nothing can be written into the research on this computer", "material.readonly") };
+        ids = list as string[];
+        before = headHere();
+        return { args: ["input", "regions", "--find", ...(body.top === true ? ["--top"] : []), ...(body.replaceProposals === true ? ["--replace-proposals"] : []), "--", ...ids] };
+      },
+      done(tree, data, head) {
+        const got = material(tree, new Settings(env, {}).shared()?.value, { ids });
+        return { photos: data.photos ?? 0, skipped: data.skipped ?? {}, tasks: Array.isArray(data.tasks) ? data.tasks : [], files: got.files, head, parent: before };
+      },
+      refused(tree, code, why) {
+        if (code === "task.agent" || code === "task.session") return { code: 403, body: { ...refusal(why, "task.agent"), reasonCode: stateOf(tree) } };
+        if (code === "material.body" || code === "material.not-image") return { code: 400, body: refusal(why, code) };
+        if (code === "material.file") return { code: 404, body: refusal(why, code) };
+        return undefined;
+      },
+    };
+  };
+
+  /**
+   * The agent's proposals of frames on photos sorted (POST /settings/regions {"auto": true|false}, exactly; spec 188 K2.2,
+   * feature regions.auto): strom config set regions.auto on|off --for-tree, in the app's environment — the person's
+   * decision there (the app asks them first). As it is already: 200, nothing written, head = parent. {regions: {auto},
+   * head, parent}. 400 settings.body; not in an archive nor a research waiting for its agent (409 settings.archive,
+   * reasonCode: its state).
+   */
+  const regionsSettingWrite = (): AppWrite => {
+    let before = "";
+    return {
+      what: "frames proposed on photos",
+      codes: { badBody: "settings.body", busy: "research.busy", failed: "settings.failed" },
+      busyStatus: 503,
+      ask(tree, body) {
+        const keys = Object.keys(body);
+        if (keys.length !== 1 || keys[0] !== "auto" || typeof body.auto !== "boolean") return { code: 400, body: refusal(`the body: {"auto": true} or {"auto": false}`, "settings.body") };
+        if (actsAsArchive(tree)) return { code: 409, body: { ...refusal("nobody researches here: no frame is proposed", "settings.archive"), reasonCode: stateOf(tree) } };
+        before = headHere();
+        if (new Settings(env, {}).regionsAuto(tree.config) === body.auto) return { code: 200, body: { regions: { auto: body.auto }, head: before, parent: before } };
+        return { args: ["config", "set", "regions.auto", body.auto ? "on" : "off", "--for-tree"] };
+      },
+      done(tree, _data, h) {
+        const now = Tree.open(tree.root, env);
+        return { regions: { auto: new Settings(env, {}).regionsAuto(now.config) }, head: h, parent: before };
+      },
+      refused(tree, code, why) {
+        if (code === "archive" || code === "agent.missing") return { code: 409, body: { ...refusal(why, "settings.archive"), reasonCode: stateOf(tree) } };
+        return undefined;
+      },
     };
   };
 

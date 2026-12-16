@@ -83,6 +83,9 @@ async function seeded(): Promise<World> {
   fs.writeFileSync(path.join(w.cwd, "inputs", "rodokmen.md"), "Jan Novák, Lhota čp. 12\n"); // a text the user gave (strom grep)
   fs.writeFileSync(path.join(w.cwd, "krest-1885.txt"), 'person add "Karel /Novák/" --sex M #karel\nnote add @karel "z křestního zápisu"\n');
   fs.writeFileSync(path.join(w.cwd, "ids.txt"), "I0003\nI0005\n"); // input unskip --files-from
+  // the agent's proposals of frames on a photo (input regions --propose): of the whole photo, of a tile of it
+  fs.writeFileSync(path.join(w.cwd, "proposals.json"), JSON.stringify([{ x: 0.12, y: 0.08, w: 0.3, h: 0.4, confidence: "high" }]));
+  fs.writeFileSync(path.join(w.cwd, "tile.json"), JSON.stringify([{ x: 0.2, y: 0.1, w: 0.5, h: 0.6, part: "figure" }]));
   fs.writeFileSync(path.join(w.cwd, "strom-export.json"), JSON.stringify({ persons: {}, partnerships: {} }));
   // scans: registered ones for the views, new ones for media add, one download in the inbox
   const scans = path.join(import.meta.dirname, "..", "fixtures", "images");

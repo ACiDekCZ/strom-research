@@ -380,6 +380,10 @@ export const SCHEMAS: Partial<Record<RecordType, Record<string, Spec>>> = {
     hidden: { t: "any" },
     houses: { t: "refs", to: "house" },
     ownResearch: { t: "any" },
+    // the frames on a photo (spec 188): checked whole by core/regions.ts when written
+    regions: { t: "any" },
+    // the agent's proposals that left the list, as it made them (spec 188: the app's Undo)
+    regionsProposed: { t: "any" },
   },
   media: {
     sha: S({ req: true }),

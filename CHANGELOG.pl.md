@@ -7,7 +7,7 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
 
 ## 1.44.0
 
-*W przygotowaniu: bety do 1.44.0-beta.9. Sekcja będzie kompletna z wydaniem.*
+*W przygotowaniu: bety do 1.44.0-beta.10. Sekcja będzie kompletna z wydaniem.*
 
 - **Odpowiedzi z aplikacji Strom:** odpowiedź napisana w aplikacji Strom na zadanie, które na nią czeka (pytanie do
   rodziny, doprecyzowanie, na co zadanie czeka), trafia w kolejce na pierwsze miejsce, a zadanie pokazuje ją jako
@@ -18,14 +18,13 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
 - **Sprawdzenie drzewa obok trwającego badania:** sprawdzenie drzewa uruchomione od razu rusza obok przebiegów, które
   już pracują, jeśli pozwala na to limit jednoczesnych przebiegów; sprawdzenie oddane niedokończone przy limicie czasu
   jest kontynuowane w tym samym przebiegu, najwyżej do swojej szacunkowej liczby sesji i jednej więcej.
-- **Zdjęcie domu:** obraz, który pokazuje właśnie ten dom, zostaje przejęty do materiałów domu w badaniu wraz z autorem,
-  licencją i odnośnikiem do pierwotnego źródła (`strom house add look-picture`); widok całej wsi pozostaje odnośnikiem.
-  Obrazy domów znalezione wcześniej są przejmowane na życzenie (`strom house picture`), a aplikacja Strom robi z nich
-  portret domu.
-- **Szukanie zdjęcia domu:** strom szuka obrazów każdego domu w wolnych źródłach w jego okolicy – w wolnej kolekcji
-  mediów, wśród zabytkowych budynków bazy wiedzy, w starych wolnych obrazach jego gminy – i dodaje widok wycięty
-  z ortofotomapy; dom bez obrazu dostaje zadanie, by go odszukać, a zdjęcie z panoramy czeka jako zadanie dla człowieka.
-  Obraz bez wolnej licencji zostaje przejęty tylko tam, gdzie badanie na to pozwala, i tylko do użytku prywatnego.
+- **Zdjęcie domu:** strom szuka obrazów każdego domu w wolnych źródłach w jego okolicy – w wolnej kolekcji mediów,
+  wśród zabytkowych budynków bazy wiedzy, w starych wolnych obrazach jego gminy – i dodaje widok wycięty
+  z ortofotomapy. Obraz, który pokazuje właśnie ten dom, zostaje przejęty do materiałów domu wraz z autorem, licencją
+  i odnośnikiem do pierwotnego źródła (`strom house add look-picture`), widok całej wsi pozostaje odnośnikiem, obrazy
+  znalezione wcześniej są przejmowane na życzenie (`strom house picture`), a aplikacja Strom robi z nich portret domu.
+  Dom bez obrazu dostaje zadanie, by go odszukać, a zdjęcie z panoramy czeka jako zadanie dla człowieka. Obraz bez
+  wolnej licencji zostaje przejęty tylko tam, gdzie badanie na to pozwala, i tylko do użytku prywatnego.
 - **Gdzie stoi dom:** obrazu domu szuka się dopiero wtedy, gdy wiadomo, gdzie dom stoi; domy jednej gminy dostają
   jedno zadanie ustalenia położenia, z księgami adresowymi, planami, katastrem i starymi mapami, z domami tej samej
   ulicy, które mają już położenie, oraz ze zmianami nazw i numeracji ulic w gminie (`strom house add street`). Dom,
@@ -33,6 +32,12 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   obrazu kończy się bez sesji agenta, dopóki nie znajdzie się coś nowego. Domy całej gminy można zlecić naraz – gdzie stoją, ich historię i
   opowieści – z aplikacji Strom lub przez `strom house locate --town`, najpierw z podglądem, czego to wymaga, i bez
   zapisu przed zgodą; położenie domu, którego historia czeka, ustala ta historia, a nie osobne zadanie.
+- **Ramki na zdjęciach:** osoby – głowę albo całą postać – i domy można oznaczyć ramką na zdjęciach materiału,
+  w aplikacji Strom, także dotykiem na telefonie, albo przez `strom input regions`. Poproszony o znalezienie osób
+  i domów na zdjęciu agent proponuje ramki, a każdą potwierdza się albo odrzuca na zdjęciu; kogo pokazuje osoba,
+  proponuje tylko na podstawie kontekstu zdjęcia, nigdy na podstawie twarzy. Po zezwoleniu w ustawieniach każdy plik
+  posortowany jako zdjęcie dostaje takie szukanie sam. Gdy aplikacja Strom wyśle inną kopię roboczą zdjęcia, ramki
+  zostają oznaczone do sprawdzenia, nigdy nie są przesuwane.
 - **Zmiany z aplikacji Strom zostają:** miejsce lub dana poprawione w aplikacji Strom tylko w wielkości liter zostają
   zapisane jako zmiana; wysłanie z aplikacji Strom nie usuwa już wykadrowań portretów, których aplikacja nie mogła mieć,
   a wykadrowania usunięte wcześniejszym wysłaniem wracają po aktualizacji jeden raz same, po wykonaniu kopii zapasowej.

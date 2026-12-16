@@ -7,7 +7,7 @@ The changes of each version in short. The full notes and the install lines are o
 
 ## 1.44.0
 
-*In preparation: the betas up to 1.44.0-beta.9. The section is complete with the release.*
+*In preparation: the betas up to 1.44.0-beta.10. The section is complete with the release.*
 
 - **Answers from the Strom app:** an answer written in the Strom app to a task that waits for one (a question to the
   family, a clarification, what a task waits for) goes first in the queue, and the task shows it as answered; until the
@@ -18,14 +18,13 @@ The changes of each version in short. The full notes and the install lines are o
 - **A tree check beside a research at work:** a check of the tree asked for now starts beside the runs already at work
   when the limit of runs at once allows it; a check given back unfinished at the time limit is taken up again in the
   same run, up to its estimate and one session more.
-- **A picture of the house:** a picture that shows the house itself is taken into the house's materials in the
-  research, with its author, license and a link to its source (`strom house add look-picture`); a view of a whole
-  village stays a link. Pictures of houses found before are taken in on request (`strom house picture`), and the
-  Strom app makes the house's portrait from them.
-- **Looking for a picture of the house:** strom looks for pictures of each house in free sources near it — the free
-  media collection, listed buildings of the knowledge base, old free pictures of its municipality — and adds a view cut
-  from the orthophoto map; a house without a picture gets a task to look for one, and a panorama snapshot waits as a
-  task for a person. A picture without a free license is taken in only where the research allows it, for private use.
+- **A picture of the house:** strom looks for pictures of each house in free sources near it — the free media
+  collection, listed buildings of the knowledge base, old free pictures of its municipality — and adds a view cut from
+  the orthophoto map. A picture that shows the house itself is taken into the house's materials with its author,
+  license and a link to its source (`strom house add look-picture`), a view of a whole village stays a link, pictures
+  found before are taken in on request (`strom house picture`), and the Strom app makes the house's portrait from them.
+  A house without a picture gets a task to look for one, and a panorama snapshot waits as a task for a person. A
+  picture without a free license is taken in only where the research allows it, for private use.
 - **Where the house stands:** a picture of a house is looked for only once it is known where the house stands; the
   houses of one municipality get one task finding where they stand, with the address books, plans, cadastre and old
   maps, the houses of the same street already located and the renamings and renumberings of streets in the
@@ -35,6 +34,12 @@ The changes of each version in short. The full notes and the install lines are o
   stand, their history, their stories — from the Strom app or `strom house locate --town`, after a preview of what it
   takes and without writing anything before a yes; a house whose history waits is located by that history, not on
   its own.
+- **Frames on photos:** people — a head or a whole figure — and houses can be framed on the photos of the material,
+  in the Strom app, also by touch on a phone, or with `strom input regions`. Asked to find people and houses on a
+  photo, the agent proposes frames, and each is confirmed or discarded on the photo; who a person is, it suggests only
+  from the photo's context, never from a face. Once allowed in the settings, a file sorted as a photo gets such a find
+  by itself. When the Strom app sends another working copy of the photo, its frames are marked to be checked, never
+  moved.
 - **Edits from the Strom app kept:** a place or a value corrected in the Strom app in its capital and small letters
   alone is written as an edit; a send from the Strom app no longer takes off the crops of portraits the app could not
   hold, and the crops an earlier send took off are put back once by themselves after the update, with a backup first.

@@ -1102,6 +1102,8 @@ export interface Task extends BaseRecord {
 
 /** The origin of a task of the person's instruction (spec 173, core/instruction.ts). */
 export const INSTRUCTION_ORIGIN = "instruction";
+/** The origin of a task finding people and houses on photos of the material (spec 188). */
+export const REGIONS_ORIGIN = "regions";
 
 export interface TaskInstruction {
   text: string;
@@ -1467,7 +1469,44 @@ export interface Input extends BaseRecord {
   witness?: string;
   /** A research of a house the person made themselves, taken in by strom house import (its text kept as it came). */
   ownResearch?: true;
+  /** The frames of people and houses on the photo (spec 188, core/regions.ts): none, no field. */
+  regions?: PhotoRegion[];
+  /**
+   * The agent's proposals on the photo that left its list (confirmed or discarded by the person), each as the agent
+   * made it: the app's Undo may bring one back in exactly that form (core/regions.ts). Not shown; none, no field.
+   */
+  regionsProposed?: PhotoRegion[];
   notes: Note[];
+}
+
+/** The kinds of a frame on a photo (spec 188). */
+export const REGION_KINDS = ["person", "house"] as const;
+/** What of a person a frame holds: the head (a portrait is cut of it) or the whole figure. */
+export const REGION_PARTS = ["head", "figure"] as const;
+
+/**
+ * A frame on a photo of the material (spec 188): fractions of the upright image (EXIF applied, as strom media view
+ * --crop), a person or a house — confirmed (the person's, or an agent's the person confirmed) or an agent's proposal.
+ * A proposal never names a person or a house, only suggests one from the photo's context; a confirmed frame suggests
+ * nothing. The rules: core/regions.ts.
+ */
+export interface PhotoRegion {
+  id: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  kind: (typeof REGION_KINDS)[number];
+  part?: (typeof REGION_PARTS)[number];
+  personId?: string;
+  houseId?: string;
+  by: "user" | "agent";
+  state: "confirmed" | "proposal";
+  confidence?: "high" | "low";
+  suggestPersonId?: string;
+  suggestHouseId?: string;
+  /** Confirmed before its file changed (a new working copy): it may not fit. */
+  stale?: true;
 }
 
 // ── a house (spec 030): what the research found of one house of the tree ────────────────────────────────────────

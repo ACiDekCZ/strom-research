@@ -395,3 +395,39 @@ test("spec 108: the bridge's answer to POST /sync says what came of each file (m
   w.cleanup();
 });
 
+
+test("spec 188: another working copy from the app (cropped, turned) marks the photo's frames stale — kept where they were, never moved or dropped; the same copy again marks nothing", opts, async () => {
+  const { w, given } = await world();
+  const app = (working: Buffer) => under(fs.readFileSync(given, "utf8").replace(/^1 SOUR STROM_RESEARCH$/m, "1 SOUR STROM\n2 VERS 3.31.0"), "P0001", obje(1, { data: working, form: "jpg", titl: "Svatba", name: "svatba-1915.jpg", sha: sha(ORIGINAL) }));
+  const send = async (name: string, text: string) => {
+    const file = path.join(w.dir, name);
+    fs.writeFileSync(file, text);
+    return (await w.ok(["sync", file, "--apply", "--json"])).json;
+  };
+  const orig = await original(w);
+  await send("a.ged", app(WORKING));
+  await w.ok(["input", "regions", orig, "--propose", "-"], { env: { CLAUDECODE: "1" }, stdin: JSON.stringify([{ x: 0.1, y: 0.1, w: 0.2, h: 0.2 }, { kind: "house", x: 0.5, y: 0.4, w: 0.4, h: 0.5 }]) });
+  const frames = () => (JSON.parse(fs.readFileSync(path.join(w.cwd, "data", "inputs", `${orig}.json`), "utf8")) as { regions: { x: number; stale?: true }[] }).regions;
+  // the person's own frame beside the agent's proposals (the app's answer 1: kept by the record, never by the GEDCOM)
+  await w.ok(["input", "regions", orig, "--set", "-"], { stdin: JSON.stringify([...frames(), { x: 0.3, y: 0.3, w: 0.1, h: 0.1, kind: "person" }]) });
+  const before = frames();
+  assert.equal(before.length, 3);
+  // the same working copy again: nothing marked
+  await send("b.ged", `${app(WORKING)}\n`);
+  assert.deepEqual(frames(), before);
+  // another one: every frame said stale, where it was
+  await send("c.ged", app(COUPLE));
+  assert.deepEqual(frames(), before.map((x) => ({ ...x, stale: true })));
+  assert.match((await w.ok(["input", "regions", orig])).out, /stale/u);
+  // a proposal discarded before the copy came, brought back by the app's Undo from its copy without the mark: taken,
+  // marked stale as the frames there
+  const [head, house, own] = before as unknown as { id: string; kind: string }[];
+  const set = (list: unknown[]) => w.ok(["input", "regions", orig, "--set", "-"], { stdin: JSON.stringify(list) });
+  // Done (the mark cleared) and the house discarded; another copy, then Undo
+  await set(frames().filter((x) => (x as unknown as { id: string }).id !== house!.id).map((x) => ({ ...x, stale: undefined })));
+  assert.ok(frames().every((x) => !x.stale));
+  await send("d.ged", app(WORKING));
+  await set([...frames(), house]);
+  assert.deepEqual(frames().map((x) => [(x as unknown as { id: string }).id, x.stale]), [[head!.id, true], [own!.id, true], [house!.id, true]]);
+  w.cleanup();
+});

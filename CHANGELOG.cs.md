@@ -7,7 +7,7 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
 
 ## 1.44.0
 
-*Připravuje se: bety do 1.44.0-beta.9. Oddíl bude úplný s vydáním.*
+*Připravuje se: bety do 1.44.0-beta.10. Oddíl bude úplný s vydáním.*
 
 - **Odpovědi z aplikace Strom:** odpověď napsaná v aplikaci Strom k úkolu, který na ni čeká (dotaz rodině, upřesnění,
   na co úkol čeká), jde ve frontě jako první a úkol ji ukazuje jako odpovězenou; dokud ji agent nezpracuje, jde opravit
@@ -18,13 +18,13 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
 - **Kontrola stromu vedle běžícího výzkumu:** kontrola stromu spuštěná hned se rozběhne vedle běhů, které už pracují,
   když to dovolí limit souběžných běhů; kontrola vrácená nedokončená při časovém limitu pokračuje v témže běhu, nejvýš
   do svého odhadu a ještě jedné session.
-- **Obrázek domu:** obrázek, který ukazuje přímo ten dům, se převezme do materiálů domu ve výzkumu s autorem, licencí
-  a odkazem na původní zdroj (`strom house add look-picture`); pohled na celou ves zůstává odkazem. Obrázky domů
-  nalezené dřív se převezmou na vyžádání (`strom house picture`) a aplikace Strom z nich udělá portrét domu.
-- **Hledání obrázku domu:** strom hledá obrázky každého domu ve volných zdrojích v jeho okolí – ve svobodné sbírce
-  médií, mezi památkově chráněnými stavbami znalostní báze a ve starých volných obrázcích jeho obce – a přidá pohled
-  vyříznutý z ortofotomapy; dům bez obrázku dostane úkol obrázek dohledat a snímek z panoramatu čeká jako úkol pro
-  člověka. Obrázek bez volné licence se převezme jen tam, kde to výzkum dovolí, a jen pro soukromé použití.
+- **Obrázek domu:** strom hledá obrázky každého domu ve volných zdrojích v jeho okolí – ve svobodné sbírce médií, mezi
+  památkově chráněnými stavbami znalostní báze a ve starých volných obrázcích jeho obce – a přidá pohled vyříznutý
+  z ortofotomapy. Obrázek, který ukazuje přímo ten dům, se převezme do materiálů domu s autorem, licencí a odkazem na
+  původní zdroj (`strom house add look-picture`), pohled na celou ves zůstává odkazem, obrázky nalezené dřív se
+  převezmou na vyžádání (`strom house picture`) a aplikace Strom z nich udělá portrét domu. Dům bez obrázku dostane
+  úkol obrázek dohledat a snímek z panoramatu čeká jako úkol pro člověka. Obrázek bez volné licence se převezme jen
+  tam, kde to výzkum dovolí, a jen pro soukromé použití.
 - **Kde dům stojí:** obrázek domu se hledá, až když je známo, kde dům stojí; domy jedné obce dostanou jeden úkol na
   určení polohy s adresáři, plány, katastrem a starými mapami, s domy téže ulice, které už polohu mají, a
   s přejmenováními a přečíslováními ulic v obci (`strom house add street`). Dům, jehož polohu nejde určit, se tak
@@ -32,6 +32,11 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   něco nového. Domy celé obce jde zadat najednou – kde stojí, jejich historii i vyprávění – z aplikace
   Strom nebo `strom house locate --town`, nejdřív s náhledem, co to obnáší, a bez zápisu před souhlasem; polohu domu,
   jehož historie čeká, dohledá ta historie, ne samostatný úkol.
+- **Rámečky na fotkách:** osoby – hlava nebo celá postava – a domy jde na fotkách materiálu orámovat v aplikaci Strom,
+  i dotykem na telefonu, nebo přes `strom input regions`. Na pokyn najít osoby a domy na fotce navrhne rámečky agent
+  a každý se na fotce potvrdí, nebo zahodí; koho osoba ukazuje, navrhne jen podle souvislostí fotky, nikdy podle
+  obličeje. Po povolení v nastavení dostane takové hledání sám každý soubor roztříděný jako fotka. Když aplikace Strom
+  pošle jinou pracovní kopii fotky, rámečky se označí ke kontrole, nikdy se neposunou.
 - **Úpravy z aplikace Strom zůstanou:** místo nebo údaj opravený v aplikaci Strom jen ve velkých a malých písmenech se
   zapíše jako úprava; odeslání z aplikace Strom už nesmaže ořezy portrétů, které aplikace nemohla mít, a ořezy smazané
   dřívějším odesláním se po aktualizaci jednou samy vrátí, předtím se výzkum zazálohuje.

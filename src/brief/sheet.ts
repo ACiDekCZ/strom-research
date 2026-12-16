@@ -24,6 +24,8 @@ const LEVELS: Record<string, string[]> = {
   narrate: ["task add", "note add", "story set"],
   // a task that links hypotheses to the tree (METHOD_LINKS): it reads the hypotheses and their people, and links
   links: ["hypothesis show", "hypothesis link", "hypothesis argue", "hypothesis variant", "person show", "family show", "task add", "note add", "search add"],
+  // a find of people and houses on photos (METHOD_REGIONS, spec 188): it looks and proposes frames, nothing else
+  regions: ["media view", "input regions", "input show", "note add"],
   // a task of houses (METHOD_HOUSE, spec 145 T5): what it writes of a house or a municipality's skeleton — no new task
   // from its list of sources
   house: [
