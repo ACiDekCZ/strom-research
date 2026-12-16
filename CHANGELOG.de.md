@@ -7,7 +7,7 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
 
 ## 1.44.0
 
-*In Vorbereitung: die Betas bis 1.44.0-beta.8. Der Abschnitt ist mit dem Release vollständig.*
+*In Vorbereitung: die Betas bis 1.44.0-beta.9. Der Abschnitt ist mit dem Release vollständig.*
 
 - **Antworten aus der Strom-App:** eine in der Strom-App geschriebene Antwort auf eine Aufgabe, die auf eine wartet
   (eine Frage an die Familie, eine Präzisierung, worauf eine Aufgabe wartet), steht in der Warteschlange zuerst, und die
@@ -33,7 +33,10 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   den schon verorteten Häusern derselben Straße und den Umbenennungen und Umnummerierungen von Straßen der Gemeinde
   (`strom house add street`). Ein Haus, dessen Lage sich nicht bestimmen lässt, wird so eingetragen
   (`strom house add location --none`), und die Suche nach seinem Bild endet ohne Sitzung eines Agenten, bis sich
-  etwas Neues findet.
+  etwas Neues findet. Die Häuser einer ganzen Gemeinde lassen sich auf einmal anfragen – wo sie stehen, ihre
+  Geschichte, ihre Erzählungen – aus der Strom-App oder mit `strom house locate --town`, zuerst mit einer Vorschau,
+  was es braucht, und ohne Eintrag vor einer Zustimmung; die Lage eines Hauses, dessen Geschichte wartet, bestimmt
+  diese Geschichte, keine eigene Aufgabe.
 - **Änderungen aus der Strom-App bleiben:** ein Ort oder eine Angabe, in der Strom-App nur in Groß- und
   Kleinschreibung berichtigt, wird als Änderung geschrieben; ein Senden aus der Strom-App nimmt keine Zuschnitte von
   Porträts mehr weg, die die App nicht haben konnte, und die von einem früheren Senden weggenommenen Zuschnitte kommen

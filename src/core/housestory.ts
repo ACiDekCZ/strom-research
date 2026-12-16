@@ -172,14 +172,15 @@ export function raiseHouseStories(tree: Tree, settings: Settings = new Settings(
  * queue — one alive moved there, else one made, whatever the house tells and whatever the setting stories says. Only a
  * house with a record (something of it written). Inside the lock.
  */
-export function askHouseStory(tree: Tree, ref: string): { task: string; house: string; made: boolean } {
+export function askHouseStory(tree: Tree, ref: string, opts: { at?: string; rows?: HouseRow[] } = {}): { task: string; house: string; made: boolean } {
   if (actsAsArchive(tree)) throw new UsageError("an archive writes nothing", { code: "house.archive" });
   return tree.withTreeLock(() => {
-    const rows = houseRows(tree, { on: true });
+    // several asked at once (core/housebulk.ts): the rows read once, each its own time in the queue
+    const rows = opts.rows ?? houseRows(tree, { on: true });
     const row = findHouse(tree, ref, rows);
     const h = row.id ? tree.get<House>(row.id) : undefined;
     if (!h || h.town) throw new UsageError(`nothing of the house ${row.id ?? row.key} is written yet — its story is written from its research`, { code: "house.story.none", hint: `its research first: strom house request ${row.id ?? `"${row.key}"`}` });
-    const at = new Date().toISOString();
+    const at = opts.at ?? new Date().toISOString();
     const live = tree.list<Task>("task").find((t) => !t.retracted && houseStoryOf(t) === h.id && LIVE.has(t.state));
     const task =
       live ??

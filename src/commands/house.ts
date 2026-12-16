@@ -56,7 +56,8 @@ import { ImportQuestions, planImport, writeImport, type ImportQuestion } from ".
 import { locateBasis, locateNothingNew } from "../core/housestreet.ts";
 import { create, listOpt, normId, update } from "../core/records.ts";
 import { isAgent } from "../core/which.ts";
-import { askHouse, askHousePicture, askHousePictureFind, HOUSE_FIND_MAX, HOUSE_GROUP_MAX, houseAskEstimate, houseManualPanorama, houseTaskForMaterial } from "../core/houseauto.ts";
+import { askHousesLocate, askHousesRequest, askHousesStory, HOUSE_BULK_MAX, previewHouses, type BulkKind } from "../core/housebulk.ts";
+import { askHouse, askHousePicture, askHousePictureFind, HOUSE_FIND_MAX, HOUSE_GROUP_MAX, houseAskEstimate, LOCATE_MAX, houseManualPanorama, houseTaskForMaterial } from "../core/houseauto.ts";
 import { cutLayer, fetchCut, findCandidates, findPoint, mapChance, type FindReport } from "../core/housefind.ts";
 import { fetchHousePicture, HOUSE_PICTURE_MAX, pictureInput, putLookImage } from "../core/housepicture.ts";
 import { mapLayer, mapLayers } from "../core/maplayers.ts";
@@ -77,6 +78,9 @@ const text = (v: unknown, name: string, max: number): string => {
   if (s.length > max) throw new UsageError(`--${name} is longer than ${max} characters`, { code: "house.body" });
   return s;
 };
+/** The houses named are several, one too (the Strom app's list): those that need it, the others skipped, never refused. */
+const MANY: OptionDef = { name: "many", type: "boolean", description: "the houses named as several (one too): those that need it, the others skipped (house.…)" };
+
 const opt = (v: unknown): string | undefined => (typeof v === "string" && v.trim() ? v.normalize("NFC").trim() : undefined);
 
 /** A word of a command said back, quoted when it is more than letters, digits and a few marks. */
@@ -261,15 +265,30 @@ register(
       "history of the houses on, its task waiting in the queue moves first; a house researched already is looked for",
       "again (what was gone through is not gone through again). Only a house where somebody of the family tree lived,",
       `its municipality a place record. --with: neighbouring houses of the same family there, in the same session (at most ${HOUSE_GROUP_MAX - 1}).`,
+      `Several houses (A… or keys) or --town (spec 145 T18, at most ${HOUSE_BULK_MAX}): only those with no history yet (house.done,`,
+      "house.unknown, house.town skipped; one alive given back), grouped as the research groups them by itself — the",
+      `neighbouring houses of one family in a municipality together (at most ${HOUSE_GROUP_MAX} a session) —, each municipality's skeleton`,
+      "before its houses; --next: on top of the queue in the order asked, else in the queue's own order.",
       "The person's: in a terminal it asks with what it takes (--yes: no question); without one --yes is needed.",
     ].join("\n"),
-    args: [{ name: "house", description: "A…, its key (town|number), or its municipality and number", required: true, variadic: true }],
-    options: [{ name: "with", type: "string", multiple: true, value: "<house>", description: `a neighbouring house of the same family in the same municipality (A… or its key; at most ${HOUSE_GROUP_MAX - 1})` }],
-    examples: ["strom house request A0001", "strom house request A0001 --with A0002 --yes", 'strom house request "lhota|16"'],
+    args: [{ name: "house", description: "A…, its key (town|number), or its municipality and number (several: A… or keys); none with --town", variadic: true }],
+    options: [
+      { name: "with", type: "string", multiple: true, value: "<house>", description: `a neighbouring house of the same family in the same municipality (A… or its key; at most ${HOUSE_GROUP_MAX - 1})` },
+      { name: "town", type: "string", value: "<L…|name>", description: "every house of the municipality with no history yet" },
+      { name: "next", type: "boolean", description: "several houses: on top of the queue (one house always is)" },
+      MANY,
+    ],
+    examples: ["strom house request A0001", "strom house request A0001 --with A0002 --yes", 'strom house request "lhota|16"', "strom house request --town L0001 --next --yes"],
     refusesFirst(ctx) {
       if (actsAsArchive(ctx.tree())) throw new UsageError("an archive looks for nothing: its research is the person's alone", { code: "house.archive" });
     },
     async run(ctx, { args, opts }) {
+      // several houses at once (spec 145 T18)
+      if (opt(opts.town) || opts.next === true || opts.many === true || severalHouses(args)) {
+        if (listOpt(opts.with).length) throw new UsageError("--with goes with one house: several are grouped by the research", { code: "house.body", hint: "strom house request A0001 A0002 --yes" });
+        return bulkHouses(ctx, "request", args, opts);
+      }
+      if (!args.length) throw new UsageError("which house: A…, its key, or its municipality and number", { code: "house.body", hint: "strom house request A0001" });
       const tree = ctx.tree();
       const ref = args.join(" ");
       const withRefs = listOpt(opts.with);
@@ -310,14 +329,21 @@ register(
       "house tells. A draft until approved (strom story approve A…); an approved one stays, a new version waits beside it.",
       "Only a house with a record (its research, or something of it written). By itself (the stories on) it comes after",
       `the last step of a house's research when the house tells enough: ${HOUSE_STORY_GENERATIONS} generations of the tree in it or ${HOUSE_STORY_PEOPLE} holders and residents with sources.`,
+      `Several houses (A… or keys) or --town (spec 145 T18, at most ${HOUSE_BULK_MAX}): only those whose history was researched and`,
+      "with no story yet (house.story.none, house.story.early, house.story.has skipped; one alive given back), on top of the",
+      "queue in the order asked.",
       "The person's: in a terminal it asks (--yes: no question); without one --yes is needed.",
     ].join("\n"),
-    args: [{ name: "house", description: "A…, its key (town|number), or its municipality and number", required: true, variadic: true }],
-    examples: ["strom house story A0001", "strom house story A0001 --yes"],
+    args: [{ name: "house", description: "A…, its key (town|number), or its municipality and number (several: A… or keys); none with --town", variadic: true }],
+    options: [{ name: "town", type: "string", value: "<L…|name>", description: "every house of the municipality with no story yet" }, MANY],
+    examples: ["strom house story A0001", "strom house story A0001 --yes", "strom house story --town L0001 --yes"],
     refusesFirst(ctx) {
       if (actsAsArchive(ctx.tree())) throw new UsageError("an archive writes nothing: its research is the person's alone", { code: "house.archive" });
     },
-    async run(ctx, { args }) {
+    async run(ctx, { args, opts }) {
+      // several houses at once (spec 145 T18)
+      if (opt(opts.town) || opts.many === true || severalHouses(args)) return bulkHouses(ctx, "story", args, opts);
+      if (!args.length) throw new UsageError("which house: A…, its key, or its municipality and number", { code: "house.body", hint: "strom house story A0001" });
       const tree = ctx.tree();
       const ref = args.join(" ");
       const row = findHouse(tree, ref, houseRows(tree, { on: true }));
@@ -335,6 +361,35 @@ register(
         text: lines(...tree.written.map((o) => o.summary), ui(lang, "ui.house.story.asked", { house: label }), `${out.task}: strom run takes it next (now: strom run --task ${out.task})`),
         data: { ...out, asked: true },
       };
+    },
+  },
+  {
+    path: ["house", "locate"],
+    summary: "Ask for where houses stand to be found (the person's word): a task a municipality, first of all",
+    group: "sources",
+    tree: true,
+    writes: true,
+    hidden: true,
+    person: "Find where these houses stand?",
+    description: [
+      "Where each house stands today (spec 145 T18, as before the search for its picture, T17): one task a municipality for",
+      `its houses (at most ${LOCATE_MAX} a task, by their streets) — address books, plans, the cadastre, old maps, renamed streets —`,
+      "each house's point with its source and certainty, or why none (strom house add location --none). First at the next",
+      "session of strom run, in the order asked; one alive joined or moved there. Skipped: a house whose own point is good",
+      "enough (house.located: the person's, or the research's of medium certainty or more), one not found before with",
+      "nothing new since (house.locate.nonew), one whose history waits in the queue (house.locate.history: its research",
+      "finds where it stands too), a municipality's record or one no place record (house.town), one strom cannot find",
+      `(house.unknown). At most ${HOUSE_BULK_MAX} houses at once.`,
+      "The person's: in a terminal it asks with what it takes (--yes: no question); without one --yes is needed.",
+    ].join("\n"),
+    args: [{ name: "house", description: "A… or their keys (several), or its municipality and number; none with --town", variadic: true }],
+    options: [{ name: "town", type: "string", value: "<L…|name>", description: "every house of the municipality with no point good enough" }, MANY],
+    examples: ["strom house locate A0001 A0002 --yes", "strom house locate --town L0001 --yes"],
+    refusesFirst(ctx) {
+      if (actsAsArchive(ctx.tree())) throw new UsageError("an archive looks for nothing: its research is the person's alone", { code: "house.archive" });
+    },
+    async run(ctx, { args, opts }) {
+      return bulkHouses(ctx, "locate", args, opts);
     },
   },
   {
@@ -556,6 +611,79 @@ function housesAsked(tree: Tree, args: string[], town: string | undefined): stri
   if (!args.length) throw new UsageError("which houses: A… (or their keys), or --town <L…>", { code: "house.body", hint: "strom house picture A0001 --find" });
   // several A… or keys; else the words are one house (its municipality and number)
   return args.every((a) => /^A\d{4,}$/u.test(a) || a.includes("|")) ? args : [args.join(" ")];
+}
+
+/** Several houses named (A… or keys, more than one): else the words are one house (its municipality and number). */
+const severalHouses = (args: string[]): boolean => args.length > 1 && args.every((a) => /^A\d{4,}$/u.test(a) || a.includes("|"));
+
+/**
+ * Several houses asked at once (spec 145 T18): where they stand, their history, their stories — only those that need it
+ * (core/housebulk.ts plans it, nothing written), what it takes said and asked in a terminal, then written as planned.
+ */
+async function bulkHouses(ctx: Context, kind: BulkKind, args: string[], opts: Record<string, unknown>) {
+  const tree = ctx.tree();
+  const lang = tree.lang;
+  const town = opt(opts.town);
+  if (town && args.length) throw new UsageError("either houses or --town, not both", { code: "house.body", hint: `strom house ${kind} --town L0001 --yes` });
+  const refs = housesAsked(tree, args, town);
+  if (refs.length > HOUSE_BULK_MAX) throw new UsageError(`at most ${HOUSE_BULK_MAX} houses at once (${refs.length} asked)`, { code: "house.many" });
+  const top = kind !== "request" || opts.next === true;
+  const plan = previewHouses(tree, kind, refs);
+  const skippedLines = plan.skipped.map((s) => `${s.house}: skipped (${s.reasonCode})`);
+  const n = plan.houses.length + plan.alive.length;
+  const { minutes, usd, measured } = plan.estimate;
+  // what it takes in every answer (nothing to ask: nothing, 0 minutes)
+  const estimate = { minutes, ...(usd !== undefined ? { usd } : {}), measured };
+  if (!n) return { text: lines(...skippedLines, ui(lang, "ui.house.bulk.none")), data: { ...(kind === "locate" ? { locate: [] } : kind === "request" ? { tasks: [], towns: [] } : { tasks: [] }), skipped: plan.skipped, asked: false, estimate } };
+  if (!ctx.yes) {
+    const one = n === 1 ? (plan.houses[0] ?? plan.alive[0])! : "";
+    const question =
+      kind === "locate"
+        ? ui(lang, one ? "ui.house.locate.ask" : "ui.house.locate.ask.more", { house: one, count: String(n) })
+        : kind === "request"
+          ? ui(lang, "ui.house.request.ask.more", { count: String(n), tasks: String(plan.tasks) })
+          : ui(lang, "ui.house.story.ask.more", { count: String(n) });
+    const set = ["strom house", kind, ...args.map(shellWord), ...(town ? ["--town", shellWord(town)] : []), ...(kind === "request" && top ? ["--next"] : []), ...(opts.many === true ? ["--many"] : []), "--yes"].join(" ");
+    if (!ctx.interactive) throw new NeedsInputError([{ key: `house.${kind}`, kind: "consent", question, set }]);
+    ctx.io.stdout(`${lines(...skippedLines, minutes ? ui(lang, "ui.house.minutes", { minutes }) : undefined, usd !== undefined ? ui(lang, "ui.house.usd", { usd: humanCost(usd, lang) }) : undefined)}\n`);
+    if (!(await ctx.confirm(question, false))) return { text: ui(lang, "ui.house.kept"), data: { skipped: plan.skipped, asked: false, estimate } };
+  }
+  if (tree.dryRun) return { text: `would ask for ${n} house(s) (${kind})`, data: { ...plan, asked: false } };
+  if (kind === "locate") {
+    const out = askHousesLocate(tree, refs);
+    return {
+      text: lines(
+        ...tree.written.map((o) => o.summary),
+        ...out.locate.map((l) => `${l.houses.join(", ")}: ${l.task}${l.made ? "" : " (alive already)"} — strom run takes it`),
+        ...skippedLines,
+        ui(lang, "ui.house.locate.asked", { count: String(n) }),
+      ),
+      data: { ...out, asked: true, estimate },
+    };
+  }
+  if (kind === "request") {
+    const out = askHousesRequest(tree, refs, { top });
+    return {
+      text: lines(
+        ...tree.written.map((o) => o.summary),
+        ...out.towns.map((t) => `${t.town}: its skeleton ${t.task} before its houses`),
+        ...out.tasks.map((t) => `${t.houses.join(", ")}: ${t.task}${t.made ? "" : " (alive already)"} — strom run takes it`),
+        ...skippedLines,
+        ui(lang, top ? "ui.house.request.asked.top" : "ui.house.request.asked.queue", { count: String(n) }),
+      ),
+      data: { ...out, asked: true, estimate },
+    };
+  }
+  const out = askHousesStory(tree, refs);
+  return {
+    text: lines(
+      ...tree.written.map((o) => o.summary),
+      ...out.tasks.map((t) => `${t.house}: ${t.task}${t.made ? "" : " (alive already)"} — strom run takes it`),
+      ...skippedLines,
+      ui(lang, "ui.house.story.asked.more", { count: String(n) }),
+    ),
+    data: { ...out, asked: true, estimate },
+  };
 }
 
 /** The live task that looks for the house's picture (its point the person's, where given). */

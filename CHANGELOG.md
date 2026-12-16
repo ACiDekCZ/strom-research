@@ -7,7 +7,7 @@ The changes of each version in short. The full notes and the install lines are o
 
 ## 1.44.0
 
-*In preparation: the betas up to 1.44.0-beta.8. The section is complete with the release.*
+*In preparation: the betas up to 1.44.0-beta.9. The section is complete with the release.*
 
 - **Answers from the Strom app:** an answer written in the Strom app to a task that waits for one (a question to the
   family, a clarification, what a task waits for) goes first in the queue, and the task shows it as answered; until the
@@ -31,7 +31,10 @@ The changes of each version in short. The full notes and the install lines are o
   maps, the houses of the same street already located and the renamings and renumberings of streets in the
   municipality (`strom house add street`). A house that cannot be located is written so
   (`strom house add location --none`), and its search for a picture closes without an agent's session until
-  something new is found.
+  something new is found. The houses of a whole municipality can be asked at once — where they
+  stand, their history, their stories — from the Strom app or `strom house locate --town`, after a preview of what it
+  takes and without writing anything before a yes; a house whose history waits is located by that history, not on
+  its own.
 - **Edits from the Strom app kept:** a place or a value corrected in the Strom app in its capital and small letters
   alone is written as an edit; a send from the Strom app no longer takes off the crops of portraits the app could not
   hold, and the crops an earlier send took off are put back once by themselves after the update, with a backup first.
