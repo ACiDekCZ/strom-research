@@ -26,7 +26,7 @@ import { nextImportKey } from "./origin.ts";
 import { phrase } from "./phrases.ts";
 import { displayName, gedcomName } from "./people.ts";
 import { findEventOwner } from "./actions.ts";
-import { backupsMade, backupTreeOnce, type BackupRecord } from "./backup.ts";
+import { BackupFailed, backupTreeOnce, type TreeBackup } from "./backup.ts";
 import { Settings } from "./config.ts";
 import { UsageError } from "./errors.ts";
 import type { SyncInput } from "./sync.ts";
@@ -325,29 +325,33 @@ function when(d: Date): string {
  * configured; one of the last day for this version that holds it already: that one (`made` false). Throws when it cannot
  * be made, or the research could not be copied (written all the while).
  */
-export function backupBeforeSendImport(tree: Tree, input: string): { backup: BackupRecord; made: boolean } | undefined {
+export function backupBeforeSendImport(tree: Tree, input: string): TreeBackup | undefined {
   const settings = new Settings(tree.env, {});
   const home = settings.home()?.value;
   if (!home) return undefined;
   const lang = settings.lang(tree.config).value;
-  const made = backupTreeOnce({
-    home,
-    env: tree.env,
-    root: tree.root,
-    id: tree.config.id,
-    transition: { from: VERSION, to: VERSION },
-    readme: ui(lang, "ui.backup.readme.asimport", { date: when(new Date()), to: VERSION, input, tree: tree.config.name }),
-    research: [settings.trees()?.value, settings.shared()?.value].filter((p): p is string => !!p),
-    record: (b, before) => {
-      settings.reload();
-      settings.config.backups = [...before, b];
-      settings.save();
-    },
-  });
-  if (made?.skipped?.length) throw new UsageError("the backup could not copy the research: it was being written all the while — nothing marked", { hint: "try again when nothing else writes the research", code: "backup.skipped" });
-  if (made) return { backup: made, made: true };
-  const last = backupsMade(tree.env).filter((b) => b.to === VERSION).pop();
-  return last ? { backup: last, made: false } : undefined;
+  let r: TreeBackup;
+  try {
+    r = backupTreeOnce({
+      home,
+      env: tree.env,
+      root: tree.root,
+      id: tree.config.id,
+      transition: { from: VERSION, to: VERSION },
+      readme: ui(lang, "ui.backup.readme.asimport", { date: when(new Date()), to: VERSION, input, tree: tree.config.name }),
+      research: [settings.trees()?.value, settings.shared()?.value].filter((p): p is string => !!p),
+      record: (b, before) => {
+        settings.reload();
+        settings.config.backups = [...before, b];
+        settings.save();
+      },
+    });
+  } catch (e) {
+    if (e instanceof BackupFailed && e.code === "LOCKED") throw new UsageError("the backup could not copy the research: it was being written all the while — nothing marked", { hint: "try again when nothing else writes the research", code: "backup.skipped" });
+    throw e;
+  }
+  // one place chooses it: the backup made now, or the one of the last day that holds this research (audit 2026-12-16, 3)
+  return r;
 }
 
 const byId = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true });

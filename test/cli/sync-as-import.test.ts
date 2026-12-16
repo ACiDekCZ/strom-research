@@ -11,7 +11,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { World, hasGit } from "../helpers.ts";
-import { Tree } from "../../src/core/tree.ts";
+import { Tree, VERSION } from "../../src/core/tree.ts";
 import { update } from "../../src/core/records.ts";
 import { backupsMade } from "../../src/core/backup.ts";
 import { importAnswered, SEND_IMPORTS_FILE } from "../../src/core/sendimport.ts";
@@ -354,6 +354,48 @@ test("a send marking a tree merged in the app: people an older send wrote the us
     assert.equal(fact(v, "BIRT").origin?.by, "import");
     assert.deepEqual(named(w, "Ярослав").names[0]!.origin, { by: "import", source: imp[0]!.id });
     assert.match((await w.ok(["check"])).out, /^ok/);
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("audit 2026-12-16, 3: backups of A, then B, then a newer one cut short — sync as-import of A says the path of the backup that holds A, in its text and its JSON", opts, async () => {
+  const { backupTreeOnce } = await import("../../src/core/backup.ts");
+  const { w, input } = await sentUnmarked();
+  try {
+    const config = path.join(w.env.STROM_CONFIG_DIR!, "config.json");
+    const records = () => JSON.parse(fs.readFileSync(config, "utf8")).backups as { path: string; at: string }[];
+    const record = (b: unknown, before: unknown[]) => fs.writeFileSync(config, JSON.stringify({ ...JSON.parse(fs.readFileSync(config, "utf8")), backups: [...before, b] }, null, 2));
+    // A's backup (this research), made by the first as-import
+    const first = await w.ok(["sync", "as-import", input, "--apply", "--json"]);
+    const pathA = first.json.backup as string;
+    assert.equal(first.json.backupMade, true);
+    await w.ok(["sync", "as-import", input, "--undo"]);
+    // B's backup (another research, same version), newer
+    await w.ok(["init", "Lhotečtí"]);
+    const other = fs.readdirSync(w.home).find((n) => n !== path.basename(w.cwd) && fs.existsSync(path.join(w.home, n, "strom.json")))!;
+    const rootB = path.join(w.home, other);
+    const idB = JSON.parse(fs.readFileSync(path.join(rootB, "strom.json"), "utf8")).id as string;
+    const madeB = backupTreeOnce({ home: w.home, env: w.env, root: rootB, id: idB, transition: { from: VERSION, to: VERSION }, readme: "README", record });
+    assert.equal(madeB.made, true);
+    // a newer one still, holding A but cut short (no README): no backup of A
+    const cut = path.join(w.home, "backups", "cut short");
+    fs.mkdirSync(path.join(cut, "trees", "x"), { recursive: true });
+    fs.copyFileSync(path.join(w.cwd, "strom.json"), path.join(cut, "trees", "x", "strom.json"));
+    record({ at: new Date().toISOString(), from: VERSION, to: VERSION, path: cut, bytes: 1 }, records());
+    const idA = JSON.parse(fs.readFileSync(path.join(w.cwd, "strom.json"), "utf8")).id as string;
+    const holds = (p: string) => fs.readdirSync(path.join(p, "trees")).some((n) => JSON.parse(fs.readFileSync(path.join(p, "trees", n, "strom.json"), "utf8")).id === idA);
+    // JSON: A's backup, none made
+    const j = await w.ok(["sync", "as-import", input, "--apply", "--json"]);
+    assert.equal(j.json.backup, pathA, "the backup that holds A");
+    assert.equal(j.json.backupMade, false);
+    assert.ok(holds(j.json.backup), "A inside the folder returned");
+    await w.ok(["sync", "as-import", input, "--undo"]);
+    // text: the same path
+    const t = await w.ok(["sync", "as-import", input, "--apply"]);
+    assert.ok(t.out.includes(pathA), t.out);
+    assert.ok(!t.out.includes(madeB.backup.path) && !t.out.includes(cut), t.out);
+    assert.equal(records().length, 3, "none made again");
   } finally {
     w.cleanup();
   }

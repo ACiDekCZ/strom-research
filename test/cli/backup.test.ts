@@ -490,3 +490,117 @@ test("each research is copied under its lock: one being written for a moment is 
     w.cleanup();
   }
 });
+
+/** A home with two researches (by their strom.json), the settings, and backupOnce of one change recording into them. */
+function onceWorld() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "strom-backup-once-"));
+  const home = path.join(dir, "home");
+  const cfg = path.join(dir, "cfg");
+  const roots = [path.join(home, "Lhotákovi"), path.join(home, "Лхотаковы")];
+  roots.forEach((r, i) => {
+    fs.mkdirSync(path.join(r, "data"), { recursive: true });
+    fs.writeFileSync(path.join(r, "strom.json"), JSON.stringify({ id: `T${i + 1}`, name: path.basename(r) }));
+  });
+  fs.mkdirSync(cfg, { recursive: true });
+  fs.writeFileSync(path.join(cfg, "config.json"), "{}");
+  const env = { HOME: dir, STROM_CONFIG_DIR: cfg };
+  const transition = { from: "1.43.0", to: "1.44.0-beta.1", fromChannel: "stable" as const, toChannel: "beta" as const };
+  const records = (): BackupRecord[] => JSON.parse(fs.readFileSync(path.join(cfg, "config.json"), "utf8")).backups ?? [];
+  const setRecords = (b: BackupRecord[]) => fs.writeFileSync(path.join(cfg, "config.json"), JSON.stringify({ backups: b }));
+  return { dir, home, roots, env, transition, records, setRecords };
+}
+
+test("audit 2026-12-16, 2: a record of this change's backup keeps a new one off only when the backup is there, whole and holds every research — moved, emptied, one missing or a time to come: made again", async () => {
+  const { backupOnce } = await import("../../src/core/backup.ts");
+  const o = onceWorld();
+  try {
+    const once = () => backupOnce({ home: o.home, env: o.env, trees: () => o.roots, transition: o.transition, readme: "README", record: (b, before) => o.setRecords([...before, b]) });
+    const first = once();
+    assert.ok(first, "made");
+    assert.equal(once(), undefined, "a valid backup of this change: none again");
+    // moved away since: a new one
+    const moved = `${first.path} moved`;
+    fs.renameSync(first.path, moved);
+    const second = once();
+    assert.ok(second, "the backup moved: made again");
+    assert.equal(o.records().length, 2);
+    // emptied (no README, nothing in it): a new one
+    fs.rmSync(second.path, { recursive: true });
+    fs.mkdirSync(second.path);
+    const third = once();
+    assert.ok(third, "an empty folder: made again");
+    // one research missing from it, not said left out: a new one
+    fs.rmSync(path.join(third.path, "trees", "Лхотаковы"), { recursive: true });
+    const fourth = once();
+    assert.ok(fourth, "a research missing: made again");
+    assert.deepEqual(fs.readdirSync(path.join(fourth.path, "trees")).sort(), ["Lhotákovi", "Лхотаковы"].sort());
+    // one said left out (written all the while it waited): that backup stands — a backup of them all may leave one out
+    fs.rmSync(path.join(fourth.path, "trees", "Лхотаковы"), { recursive: true });
+    o.setRecords([...o.records().slice(0, -1), { ...o.records().at(-1)!, skipped: [{ tree: "Лхотаковы", by: "strom Lhoták" }] }]);
+    assert.equal(once(), undefined, "left out and said so: none again");
+    // a record of a time to come (a clock set back, a hand's edit): a new one
+    o.setRecords([...o.records().slice(0, -1), { ...o.records().at(-1)!, at: new Date(Date.now() + 24 * 3600_000).toISOString(), skipped: undefined } as BackupRecord]);
+    fs.cpSync(path.join(moved, "trees"), path.join(fourth.path, "trees"), { recursive: true, force: true }); // whole again: only its time wrong
+    assert.ok(once(), "a backup of a time to come: made again");
+    assert.equal(o.records().length, 5);
+  } finally {
+    fs.rmSync(o.dir, { recursive: true, force: true });
+  }
+});
+
+test("audit 2026-12-16, 2: backupFor never takes a record of a time to come for this change", () => {
+  const t = { from: "1.43.0", to: "1.44.0-beta.1", fromChannel: "stable" as const, toChannel: "beta" as const };
+  const now = Date.parse("2026-12-16T12:00:00Z");
+  const b = (at: string): BackupRecord => ({ at, ...t, path: "/b", bytes: 1 });
+  assert.ok(backupFor([b("2026-12-16T12:00:00Z")], t, now), "made now");
+  assert.equal(backupFor([b("2026-12-16T12:00:01Z")], t, now), undefined, "a second to come");
+  assert.equal(backupFor([b("2026-12-17T11:00:00Z")], t, now), undefined, "a day to come");
+});
+
+test("audit 2026-12-16, 1: the backup of one research never leaves it out — locked all the while it waits, it fails and records nothing; a lock it cannot take for another reason fails it too; a backup of them all still leaves one out and goes on", { skip: process.platform === "win32" }, async () => {
+  const { backupTreeOnce, makeBackup, BackupFailed } = await import("../../src/core/backup.ts");
+  const o = onceWorld();
+  const [a, b] = o.roots as [string, string];
+  const env = { ...o.env, STROM_BACKUP_LOCK_WAIT_MS: "0" };
+  const one = () => backupTreeOnce({ home: o.home, env, root: a, id: "T1", transition: { from: "1.44.0", to: "1.44.0" }, readme: "README", record: (r, before) => o.setRecords([...before, r]) });
+  for (const d of ["notes", ".strom"]) fs.mkdirSync(path.join(a, d), { recursive: true });
+  const wr = writer(a, 120_000);
+  try {
+    await until("the lock held", () => fs.existsSync(path.join(a, ".strom", "tree.lock")));
+    assert.throws(one, (e: unknown) => e instanceof BackupFailed && e.code === "LOCKED" && /being written all the while/.test(e.message));
+    assert.deepEqual(o.records(), [], "nothing recorded");
+    assert.deepEqual(fs.existsSync(path.join(o.home, "backups")) ? fs.readdirSync(path.join(o.home, "backups")) : [], [], "nothing half made left");
+    // a backup of them all: the locked one left out, said so, the other backed up (as before)
+    const all = makeBackup({ home: o.home, env, trees: [a, b], transition: { from: "1.43.0", to: "1.44.0" }, readme: "README" });
+    assert.deepEqual(all.skipped, [{ tree: "Lhotákovi", by: "strom Lhoták" }]);
+    assert.deepEqual(fs.readdirSync(path.join(all.path, "trees")), ["Лхотаковы"]);
+  } finally {
+    wr.stop();
+    await wr.done;
+  }
+  // the lock let go: made, recorded, the research in it
+  const made = one();
+  assert.equal(made.made, true);
+  assert.ok(fs.existsSync(path.join(made.backup.path, "trees", "Lhotákovi", "strom.json")));
+  assert.deepEqual(o.records().map((r) => r.path), [made.backup.path]);
+  // a research only read (its .strom not writable): nobody writes it either — copied as it is, without its lock
+  const ro = path.join(a, ".strom");
+  fs.writeFileSync(path.join(o.dir, "cfg", "config.json"), "{}");
+  if (process.getuid?.() !== 0) {
+    fs.chmodSync(ro, 0o555);
+    try {
+      const r = one();
+      assert.equal(r.made, true, "copied as it is");
+      assert.ok(fs.existsSync(path.join(r.backup.path, "trees", "Lhotákovi", "strom.json")));
+    } finally {
+      fs.chmodSync(ro, 0o755);
+    }
+    fs.writeFileSync(path.join(o.dir, "cfg", "config.json"), "{}");
+  }
+  // its lock not taken for another reason (its .strom a file, not a folder): never copied without it — fails
+  fs.rmSync(ro, { recursive: true, force: true });
+  fs.writeFileSync(ro, "x");
+  assert.throws(one, (e: unknown) => e instanceof BackupFailed && /could not be locked/.test(e.message));
+  assert.deepEqual(o.records(), []);
+  fs.rmSync(o.dir, { recursive: true, force: true });
+});
