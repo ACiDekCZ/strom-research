@@ -677,6 +677,14 @@ async function mainOf(argv: string[], io: IO, env: Env, cwd: string): Promise<nu
     // Other strom processes may write to the same tree (other agents, a run): a writing
     // command has the tree to itself from its first read to its commit.
     const result = writes && def.tree && def.lock !== "sections" ? await ctx.tree().holdTreeLock(work) : await work();
+    // what the command left for after its commit, the tree let go (its tidy): never a reason to fail
+    for (const fn of ctx.afterLock.splice(0)) {
+      try {
+        fn();
+      } catch {
+        // order is never a reason to fail
+      }
+    }
     // a dry run says so, last, in the person's language — it reads as what would happen, never as done (found on
     // Windows: "taken back" of a dry run, nothing told it apart); an agent reads it in English, as the rest
     if (ctx.dryRun) {

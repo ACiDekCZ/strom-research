@@ -437,18 +437,23 @@ register(
       // the years its task's people's estimated dates ask for, not all searched (spec 131): said once a session and book
       const coverage = opts.interrupted ? [] : closeCoverage(tree, s.task, s.id, ctx.settings.ageMargin(tree.config));
       const research = s.research ? tree.get<Research>(s.research) : undefined;
-      const newTasks = research ? applyFrontier(tree, research) : [];
+      // a session of strom run whose run is at work: the run exports once the agent ends (with what it adds) — not
+      // twice; so it fills the queue from the research's frontier after the session, raises the tasks of history, of
+      // the houses and of the places before the next one and keeps the order — none of it here, under the tree's
+      // lock, where it kept the Strom app's writes waiting (1216: a frame drawn while the agent closed, 31 s)
+      const byRun = !!s.runner && runAlive(tree.root, s);
+      const newTasks = research && !byRun ? applyFrontier(tree, research) : [];
       // what was written, said before the tasks of history are raised: those are strom run's, never the conversation's
       const wrote = written(tree);
-      raiseHistoryTasks(tree, ctx.settings.shared()?.value, ctx.settings);
-      raiseHouseTasks(tree, ctx.settings);
-      keepPlacesTask(tree);
-      // a session of strom run whose run is at work: the run exports once the agent ends (with what it adds) — not twice
-      const byRun = !!s.runner && runAlive(tree.root, s);
+      if (!byRun) {
+        raiseHistoryTasks(tree, ctx.settings.shared()?.value, ctx.settings);
+        raiseHouseTasks(tree, ctx.settings);
+        keepPlacesTask(tree);
+      }
       const geds = tree.dryRun || byRun ? [] : writeGedcoms(ctx, tree);
       const ged = geds[0];
-      // what strom keeps beside the research, in order (a tree tidied once)
-      autoTidy(tree);
+      // what strom keeps beside the research, in order (a tree tidied once): after the commit, the tree let go
+      if (!byRun) ctx.afterLock.push(() => autoTidy(tree));
       return {
         text: lines(
           wrote,
