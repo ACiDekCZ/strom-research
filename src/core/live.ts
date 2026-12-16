@@ -5455,6 +5455,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     busy: () => writing ?? (adopting ? "adopting" : personWriting),
     hold: (what) => {
       personWriting = what;
+      personSince = what === undefined ? undefined : Date.now();
     },
   });
   process.once("exit", () => here.stop());
@@ -7079,12 +7080,27 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
    * the app's pages 403 `app.only`, a body that is no JSON object 400 `waiting.bad-body`.
    */
   let personWriting: string | undefined;
+  let personSince: number | undefined;
+  /** What holds the research now, for the busy line in live.log (1216: a 503 that never said what held it). */
+  const holdingNow = () =>
+    writing
+      ? `the send ${writing} being written`
+      : adopting
+        ? "the app's tree being taken in"
+        : personWriting
+          ? `${personWriting}${personSince !== undefined ? ` for ${Math.round((Date.now() - personSince) / 1000)} s` : ""}`
+          : "another strom";
   const WRITE_RETRY_S = 5;
   interface AppWrite {
     /** What it is (said in live.log). */
     what: string;
-    /** What the body asks, checked against the research as it is now: the command to run, else the answer. */
-    ask(tree: Tree, body: Record<string, unknown>): { args: string[]; then?: string[] | ((first: Record<string, unknown>) => string[] | undefined) } | { code: number; body: Record<string, unknown> };
+    /**
+     * What the body asks, checked against the research as it is now: the command to run, else the answer. `reads`: the
+     * command writes nothing (an estimate, --dry): it neither waits for nor holds the research, and the app that stops
+     * waiting for it (gone, its own time limit) ends it (1216: the app's 5 s estimate of the tree check held the research
+     * for the whole run, its "start" a moment later refused as busy).
+     */
+    ask(tree: Tree, body: Record<string, unknown>): { args: string[]; then?: string[] | ((first: Record<string, unknown>) => string[] | undefined); reads?: true } | { code: number; body: Record<string, unknown> };
     /**
      * The answer once written (the command's --json data, the research's head after it). With a second command
      * (then): its data, the first command's in `first`.
@@ -7140,18 +7156,44 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       if (over) return reply(400, saidOf(Tree.open(root, env), refusal(size > max ? `the body: at most ${max} bytes` : `the body: a JSON object {"do": …}`, codes.badBody)));
       const asked = how.ask(Tree.open(root, env), body);
       if ("code" in asked) return reply(asked.code, saidOf(Tree.open(root, env), asked.body));
-      // a send or an adoption being written, another write of the person's: asked again in a moment
-      if (writing || adopting || personWriting) return busy("the research is busy — ask again in a moment");
-      personWriting = how.what;
+      const reads = asked.reads === true;
+      // a send or an adoption being written, another write of the person's: asked again in a moment — said with what
+      // holds the research and since when (in live.log beside the 503)
+      if (!reads && (writing || adopting || personWriting)) return busy(`the research is busy (${holdingNow()}) — ask again in a moment`);
+      // what this write holds, let go however it ends (its strom's end, an error, a throw before or after it starts)
+      let held = false;
+      const hold = () => {
+        if (reads) return;
+        held = true;
+        personWriting = how.what;
+        personSince = Date.now();
+      };
+      const letGo = () => {
+        if (!held) return;
+        held = false;
+        if (personWriting === how.what) personWriting = undefined;
+        personSince = undefined;
+      };
       // a second command after the first one wrote (then): run once the first ended well
       const run = (cmd: string[], then?: string[] | ((first: Record<string, unknown>) => string[] | undefined), first?: { data: Record<string, unknown>; parent?: string }): void => {
-        personWriting = how.what;
+        hold();
         const { command, args } = stromLauncher();
         // --json before a bare "--" (what follows it is an argument as it is: a place may begin with a hyphen)
         const end = cmd.indexOf("--");
         const words = end < 0 ? [...cmd, "--json"] : [...cmd.slice(0, end), "--json", ...cmd.slice(end)];
-        const child = spawn(command, [...args, ...words], { cwd: root, env: personEnv(req), stdio: [how.stdin === undefined ? "ignore" : "pipe", "pipe", "pipe"], windowsHide: true });
+        let child: ReturnType<typeof spawn>;
+        try {
+          child = spawn(command, [...args, ...words], { cwd: root, env: personEnv(req), stdio: [how.stdin === undefined ? "ignore" : "pipe", "pipe", "pipe"], windowsHide: true });
+        } catch (e) {
+          letGo();
+          throw e;
+        }
         track(child);
+        // a read nobody waits for any more (the app gone, its time limit over): ended, never left running
+        if (reads)
+          res.once("close", () => {
+            if (!res.writableFinished && child.exitCode === null && child.signalCode === null) child.kill();
+          });
         if (how.stdin !== undefined) {
           child.stdin!.on("error", () => {
             // the command ended before reading it: said by its exit
@@ -7163,11 +7205,11 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         child.stdout!.on("data", (d: Buffer) => (out += d.toString("utf8")));
         child.stderr!.on("data", (d: Buffer) => (err += d.toString("utf8")));
         child.on("error", (e) => {
-          personWriting = undefined;
+          letGo();
           reply(500, refusal(errorText(e), codes.failed));
         });
         child.on("close", (code, signal) => {
-          personWriting = undefined;
+          letGo();
           // ended by a signal (killed, the system short of memory): the app answered, never left waiting for good (a
           // request without an answer hung the app's write and the test suite); an error before it answered already
           if (code === null) {
@@ -7206,7 +7248,12 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
           reply(known?.code ?? 500, known ? saidOf(now, known.body, data.params) : { ...refusal(why, codes.failed), ...(typeof data.code === "string" ? { reasonCode: data.code } : {}) });
         });
       };
-      run(asked.args, asked.then);
+      try {
+        run(asked.args, asked.then);
+      } catch (e) {
+        letGo();
+        throw e;
+      }
     }));
   };
 
@@ -8003,7 +8050,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         }
         dry = body.dry === true;
         before = headHere();
-        return { args: ["health", "--ai", [...new Set(ai as string[])].join(","), "--scope", sc.kind === "tree" ? "tree" : `${sc.kind}:${sc.id}`, ...(changed ? ["--changed"] : []), ...(dry ? ["--dry"] : [])] };
+        // the estimate writes nothing: never holding the research (1216)
+        return { args: ["health", "--ai", [...new Set(ai as string[])].join(","), "--scope", sc.kind === "tree" ? "tree" : `${sc.kind}:${sc.id}`, ...(changed ? ["--changed"] : []), ...(dry ? ["--dry"] : [])], ...(dry ? { reads: true as const } : {}) };
       },
       done(_tree, data, h) {
         if (dry) return { estimate: data.estimate, ...(data.changed ? { changed: data.changed } : {}), head: before, parent: before };

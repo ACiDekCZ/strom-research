@@ -275,9 +275,11 @@ register(
       }
       if (typeof opts.ai === "string" && !ai.length && opts.ai.trim().toLowerCase() !== "none") throw new UsageError("--ai: which checks (G,A,… default, all)", { code: "health.body" });
       if (opts.changed && !ai.length) throw new UsageError("--changed goes with --ai", { code: "health.body" });
-      const fixes = await fixesSeen(tree, ctx);
-      const b = builtin(tree, ctx.env, { scope, fixes });
+      // the built-in part over the whole research (a minute and more on a large one): never for an estimate (--ai --dry), which
+      // the app asks with a few seconds' patience (1216)
+      const builtinNow = async () => builtin(tree, ctx.env, { scope, fixes: await fixesSeen(tree, ctx) });
       if (!ai.length) {
+        const b = await builtinNow();
         const lang = healthLang(ctx, tree);
         const saved = opts.save && !opts.dry ? saveBuiltin(tree, scope, b as unknown as Record<string, unknown>) : undefined;
         return {
@@ -306,6 +308,7 @@ register(
           data: { estimate: est, ...(opts.changed ? { changed } : {}) },
         };
       }
+      const b = await builtinNow();
       const lang = tree.lang;
       const where = scopeWords(tree, scope);
       const { report, task } = startRun(tree, {
