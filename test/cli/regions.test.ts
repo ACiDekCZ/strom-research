@@ -222,6 +222,66 @@ test("frames on a photo: the agent proposes (tiles, duplicates, nobody named), t
   }
 });
 
+test("the app's Undo brings the agent's proposals back as it made them: confirmed all or one discarded, and undone; never in another form, nor after the agent's new look (spec 188, the app's answer 9)", opts, async () => {
+  const w = new World();
+  const clock = fixedClock();
+  Object.assign(w.env, clock.env);
+  try {
+    const r = await research(w);
+    await w.ok(["input", "regions", r.wedding, "--propose", "-"], {
+      ...AGENT,
+      stdin: JSON.stringify([
+        { x: 0.1, y: 0.1, w: 0.1, h: 0.12 },
+        { x: 0.4, y: 0.1, w: 0.1, h: 0.12, confidence: "low", suggestPersonId: r.bodlak },
+        { kind: "house", x: 0.6, y: 0.5, w: 0.39, h: 0.49 },
+      ]),
+    });
+    const proposals = regions(w, r.wedding);
+    const set = async (list: unknown[], base = regionsVersion(regions(w, r.wedding))) => w.run(["input", "regions", r.wedding, "--set", "-", "--base", base, "--json"], { stdin: JSON.stringify(list) });
+
+    // Confirm all (as unidentified people and a house), then Undo: the proposals back exactly, nothing kept aside
+    const all = await set(proposals.map((x) => ({ id: x.id, x: x.x, y: x.y, w: x.w, h: x.h, kind: x.kind, ...(x.part ? { part: x.part } : {}), by: "agent", state: "confirmed" })));
+    assert.equal(all.code, 0, all.out);
+    assert.ok(regions(w, r.wedding).every((x) => x.state === "confirmed" && !x.confidence && !x.suggestPersonId));
+    assert.equal(input(w, r.wedding).regionsProposed?.length, 3, "kept as the agent made them");
+    assert.deepEqual(validateRecord(input(w, r.wedding)), []);
+    const undo = await set(proposals);
+    assert.equal(undo.code, 0, undo.out);
+    assert.deepEqual(regions(w, r.wedding), proposals);
+    assert.equal(input(w, r.wedding).regionsProposed, undefined, "all back: none aside");
+
+    // Discard proposal (the house), then Undo; the same proposal changed in any way is refused, nothing written
+    const house = proposals.find((x) => x.kind === "house")!;
+    const low = proposals.find((x) => x.confidence === "low")!;
+    assert.equal((await set(proposals.filter((x) => x !== house))).code, 0);
+    const h = head(w);
+    for (const forged of [
+      { ...house, x: house.x + 0.01 },
+      { ...house, confidence: "low" },
+      { ...house, suggestHouseId: undefined, kind: "person", part: "head" },
+      { ...low, id: house.id },
+    ]) {
+      const got = await set([...proposals.filter((x) => x !== house), forged]);
+      assert.equal(got.json?.code, "material.body", JSON.stringify([forged, got.json]));
+    }
+    assert.equal(head(w), h);
+    // as it was: back
+    const back = await set([...proposals.filter((x) => x !== house), { ...house }]);
+    assert.equal(back.code, 0, back.out);
+    assert.deepEqual(regions(w, r.wedding), [...proposals.filter((x) => x !== house), house]);
+
+    // Discard proposal, then the agent's new look (--replace): the earlier proposals come back no more
+    assert.equal((await set(proposals.filter((x) => x.id !== low.id))).code, 0);
+    assert.equal(input(w, r.wedding).regionsProposed?.[0]?.id, low.id);
+    await w.ok(["input", "regions", r.wedding, "--propose", "-", "--replace"], { ...AGENT, stdin: JSON.stringify([{ x: 0.7, y: 0.1, w: 0.1, h: 0.12 }]) });
+    assert.equal(input(w, r.wedding).regionsProposed, undefined);
+    const late = await set([...regions(w, r.wedding), low]);
+    assert.equal(late.json?.code, "material.body");
+  } finally {
+    clock.stop();
+  }
+});
+
 test("the agent's stored output on public photos: every frame kept on the photo, a head inside its figure, again the same nothing new, --replace replaces", opts, async () => {
   const w = new World();
   const clock = fixedClock();

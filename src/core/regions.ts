@@ -158,10 +158,30 @@ export interface RegionsSet {
   assigned: string[];
 }
 
+/** The agent's proposals that left a photo's list (confirmed or discarded), as it made them, by their id. */
+function proposedOf(i: Pick<Input, "regionsProposed">): Map<string, PhotoRegion> {
+  return new Map((Array.isArray(i.regionsProposed) ? i.regionsProposed : []).map((r) => [r.id, r]));
+}
+
+/** A frame as given, its fields read as they are (none checked): to compare with one the research keeps. */
+function asGiven(r: Record<string, unknown>): PhotoRegion {
+  const out: Record<string, unknown> = {};
+  for (const k of ["id", "x", "y", "w", "h", "kind", "part", "personId", "houseId", "by", "state", "confidence", "suggestPersonId", "suggestHouseId"])
+    if (r[k] !== undefined && r[k] !== null && r[k] !== "") out[k] = r[k];
+  return frame(out as unknown as PhotoRegion);
+}
+
+/** The same frame, its mark of a replaced photo aside (the app's copy of a proposal may be from before the mark). */
+function sameFrame(a: PhotoRegion, b: PhotoRegion): boolean {
+  const text = (r: PhotoRegion) => JSON.stringify(frame({ ...r, stale: undefined }));
+  return text(a) === text(b);
+}
+
 /**
  * The person's frames of a photo, the whole list (the Strom app's write, strom input regions --set), against the
  * version they read (`base`; none: a person in a terminal). A proposal is the agent's and stays as it is (kept or left
- * out); a frame given as the agent's must be one of its; a confirmed frame suggests nothing. The same as there: nothing
+ * out); one that left the list (confirmed or discarded) comes back only exactly as the agent made it (the app's Undo);
+ * a frame given as the agent's must be one of its; a confirmed frame suggests nothing. The same as there: nothing
  * written. A frame naming a person it did not name before puts the photo at them unless it is theirs already. The
  * caller holds the tree's lock.
  */
@@ -169,6 +189,7 @@ export function setRegions(tree: Tree, id: string, raw: unknown, base?: string):
   const i = photoAsked(tree, id);
   const list = listOf(raw);
   const stored = new Map(regionsOf(i).map((r) => [r.id, r]));
+  const proposed = proposedOf(i);
   const seen = new Set<string>();
   const out: PhotoRegion[] = [];
   list.forEach((item, n) => {
@@ -181,15 +202,25 @@ export function setRegions(tree: Tree, id: string, raw: unknown, base?: string):
     const was = stored.get(rid);
     const state = r.state ?? "confirmed";
     if (state !== "confirmed" && state !== "proposal") throw regionsRefused("material.body", `${at}: state is confirmed or proposal`, { index: at });
+    if (r.stale !== undefined && r.stale !== null && typeof r.stale !== "boolean") throw regionsRefused("material.body", `${at}: stale is true or none`, { index: at });
     if (state === "proposal") {
-      // the agent's: kept as it proposed it, or left out — never made or changed here
-      if (!was || was.state !== "proposal") throw regionsRefused("material.body", `${at}: a proposal is the agent's — ${rid} is none the research has`, { index: at, id: rid });
-      out.push(frame(was));
+      // the agent's: kept as it proposed it, or left out — never made or changed here; its mark of a replaced photo the
+      // person's, as a confirmed frame's (Done in the app: written without it)
+      if (was?.state === "proposal") {
+        out.push(frame({ ...was, stale: r.stale === true ? true : undefined }));
+        return;
+      }
+      // one confirmed or discarded since, back as the agent made it (the app's Undo): only in exactly that form; a mark
+      // it got while aside stays (the photo was replaced since)
+      const before = proposed.get(rid);
+      if (!before || !sameFrame(asGiven({ ...r, id: rid }), before))
+        throw regionsRefused("material.body", `${at}: a proposal is the agent's — ${rid} is none the research has, nor had in this form`, { index: at, id: rid });
+      out.push(frame({ ...before, stale: before.stale || r.stale === true ? true : undefined }));
       return;
     }
     const by = r.by ?? "user";
     if (by !== "user" && by !== "agent") throw regionsRefused("material.body", `${at}: by is user or agent`, { index: at });
-    if (by === "agent" && was?.by !== "agent") throw regionsRefused("material.body", `${at}: only a frame the agent proposed is the agent's — a new one is the user's`, { index: at, id: rid });
+    if (by === "agent" && was?.by !== "agent" && !proposed.has(rid)) throw regionsRefused("material.body", `${at}: only a frame the agent proposed is the agent's — a new one is the user's`, { index: at, id: rid });
     const kind = r.kind;
     if (!(REGION_KINDS as readonly unknown[]).includes(kind)) throw regionsRefused("material.body", `${at}: kind is ${REGION_KINDS.join(" or ")}`, { index: at });
     const box = boxOf(r, at);
@@ -198,7 +229,6 @@ export function setRegions(tree: Tree, id: string, raw: unknown, base?: string):
     const given = (v: unknown) => v !== undefined && v !== null && v !== "";
     if (given(r.personId) && kind !== "person") throw regionsRefused("material.body", `${at}: a house's frame names no person`, { index: at });
     if (given(r.houseId) && kind !== "house") throw regionsRefused("material.body", `${at}: a person's frame names no house`, { index: at });
-    if (r.stale !== undefined && r.stale !== null && typeof r.stale !== "boolean") throw regionsRefused("material.body", `${at}: stale is true or none`, { index: at });
     out.push(
       frame({
         id: rid,
@@ -219,13 +249,19 @@ export function setRegions(tree: Tree, id: string, raw: unknown, base?: string):
   if (base !== undefined && base !== version)
     throw regionsRefused("material.regions-changed", `the frames of ${i.id} changed since they were read (now ${version || "none"}): nothing written`, { id: i.id, version });
   const named = [...new Set(out.filter((r) => r.kind === "person" && r.personId && stored.get(r.id)?.personId !== r.personId).map((r) => r.personId!))];
+  // the agent's proposals leaving the list kept as it made them (an Undo may bring them back), those back taken off
+  const back = new Set(out.filter((r) => r.state === "proposal").map((r) => r.id));
+  for (const r of stored.values()) if (r.state === "proposal" && !back.has(r.id)) proposed.set(r.id, frame(r));
+  for (const rid of back) proposed.delete(rid);
+  const keep = [...proposed.values()].slice(-REGIONS_MOST);
   update<Input>(
     tree,
     i.id,
     "input",
     (x) => {
-      const y: Input = { ...x, regions: out };
+      const y: Input = { ...x, regions: out, regionsProposed: keep };
       if (!out.length) delete y.regions;
+      if (!keep.length) delete y.regionsProposed;
       return y;
     },
     { op: "input.regions", summary: `${i.id} its frames: ${out.length} (${out.filter((r) => r.state === "confirmed").length} confirmed)` },
@@ -328,7 +364,9 @@ export function proposeRegions(tree: Tree, id: string, raw: unknown, how: { with
   });
   const out = [...kept, ...added];
   if (out.length > REGIONS_MOST) throw regionsRefused("material.body", `at most ${REGIONS_MOST} frames on a photo (${out.length} with these)`, { most: String(REGIONS_MOST) });
-  if (regionsVersion(out) !== regionsVersion(before))
+  // a new look of the agent's replaces its earlier one whole: what left the list before comes back no more
+  const forget = how.replace && i.regionsProposed !== undefined;
+  if (regionsVersion(out) !== regionsVersion(before) || forget)
     update<Input>(
       tree,
       i.id,
@@ -336,6 +374,7 @@ export function proposeRegions(tree: Tree, id: string, raw: unknown, how: { with
       (x) => {
         const y: Input = { ...x, regions: out };
         if (!out.length) delete y.regions;
+        if (how.replace) delete y.regionsProposed;
         return y;
       },
       { op: "input.regions", summary: `${i.id} the agent's proposals of frames: ${added.length} added${how.replace ? `, ${before.length - kept.length} of before replaced` : ""}` },

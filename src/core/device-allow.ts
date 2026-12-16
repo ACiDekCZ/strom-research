@@ -165,6 +165,9 @@ function writeAllowed(what: string, sub: string | undefined, act: string | undef
     case "material":
       // a sort asked, one cancelled (K3.15); what the person decided of its proposals (spec 147 K2)
       if (sub === "sort") return only(n === 2 || (n === 4 && (rest === "cancel" || rest === "decided")), "material.sort");
+      // the frames of people and houses on a photo, drawn by touch (spec 188 §12 P1); people and houses found on photos
+      // by the agent at once, the question before it the app's (as a sort, K3.15)
+      if (sub === "regions") return only(n === 2 || (n === 3 && act === "find"), "material.regions");
       return only(n === 2 && (sub === "assign" || sub === "hide" || sub === "edit" || sub === "delete"), "material");
     case "read":
       // a record read at once, read again, a reading cancelled (K3.15)
@@ -239,7 +242,8 @@ function writeAllowed(what: string, sub: string | undefined, act: string | undef
       if (n === 2 && (sub === "sort" || sub === "run")) return only(body?.confirm === "ask" && Object.keys(body).length === 1, `settings.${sub}`);
       // the default agent, model and effort (spec 181): the person's on the computer, as every setting
       // pictures for private use (spec 145 T15 V4, V7): the person's on the computer, as every setting
-      return deny(sub === "sort" ? "settings.sort" : sub === "agent" ? "settings.agent" : sub === "pictures" ? "settings.pictures" : "settings");
+      // frames proposed when photos are sorted (spec 188 §9): the person's on the computer, as the intake's
+      return deny(sub === "sort" ? "settings.sort" : sub === "agent" ? "settings.agent" : sub === "pictures" ? "settings.pictures" : sub === "regions" ? "settings.regions" : "settings");
     case "tasks":
       // the person's answer to a task set right or taken back while no session took it: as answering, anyone's (spec 185)
       if (n === 3 && act === "answer") return undefined;

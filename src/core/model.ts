@@ -1471,6 +1471,11 @@ export interface Input extends BaseRecord {
   ownResearch?: true;
   /** The frames of people and houses on the photo (spec 188, core/regions.ts): none, no field. */
   regions?: PhotoRegion[];
+  /**
+   * The agent's proposals on the photo that left its list (confirmed or discarded by the person), each as the agent
+   * made it: the app's Undo may bring one back in exactly that form (core/regions.ts). Not shown; none, no field.
+   */
+  regionsProposed?: PhotoRegion[];
   notes: Note[];
 }
 

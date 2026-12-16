@@ -6044,6 +6044,7 @@ function applyMedia(
         // another picture (the app cropped or turned it): the frames on it may stand elsewhere now — said, never moved
         // or dropped (spec 188); the person confirms or moves them again
         if (r.regions?.length) r.regions = r.regions.map((x) => ({ ...x, stale: true as const }));
+        if (r.regionsProposed?.length) r.regionsProposed = r.regionsProposed.map((x) => ({ ...x, stale: true as const }));
       }
       if (f.orient !== undefined && r.orient === undefined) r.orient = f.orient;
       // the research's own file (strom intake, a connector) keeps none: material of the research (spec 102 M4)
