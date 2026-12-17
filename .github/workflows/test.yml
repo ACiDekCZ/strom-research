@@ -65,13 +65,14 @@ jobs:
           git config --global user.name "$GIT_AUTHOR_NAME"
           git config --global user.email "$GIT_AUTHOR_EMAIL"
           git config --global init.defaultBranch main
-      # npm test's command (package.json) with the shard: the files are split by name, the same on every runner
+      # npm test's command (package.json) with the shard: the files are split by name, the same on every runner; beside
+      # the TAP each file's time (scripts/test-times-reporter.ts, read by node scripts/ci-times.ts <run>)
       - name: Tests, shard ${{ matrix.shard }} of 8
         env:
           NODE_COMPILE_CACHE: ${{ runner.temp }}/node-compile-cache
         run: |
           node scripts/dev-node.ts
-          node --test --test-shard=${{ matrix.shard }}/8 --import ./test/setup.ts --test-global-setup=./test/global-setup.ts --test-timeout=240000 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=tap --test-reporter-destination="$RUNNER_TEMP/tap.txt" "test/**/*.test.ts"
+          node --test --test-shard=${{ matrix.shard }}/8 --import ./test/setup.ts --test-global-setup=./test/global-setup.ts --test-timeout=240000 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=tap --test-reporter-destination="$RUNNER_TEMP/tap.txt" --test-reporter=./scripts/test-times-reporter.ts --test-reporter-destination="$RUNNER_TEMP/times.jsonl" "test/**/*.test.ts"
       # what this system skipped, and why (test/JEN-MAC.md lists those a Mac runs)
       - name: Skipped here, the shard's sums
         if: always()
@@ -81,12 +82,16 @@ jobs:
           {
             echo "### Shard ${{ matrix.shard }} of 8"
             grep -E "^# (tests|pass|fail|cancelled|skipped|duration_ms) " "$RUNNER_TEMP/tap.txt" | sed -E "s/^# /- /"
+            echo
+            node scripts/ci-times.ts --shard "$RUNNER_TEMP/times.jsonl"
           } >> "$GITHUB_STEP_SUMMARY" || true
-      - name: The shard's results (TAP)
+      - name: The shard's results (TAP, the files' times)
         if: always()
         uses: actions/upload-artifact@v5
         with:
           name: tap-${{ matrix.shard }}
-          path: ${{ runner.temp }}/tap.txt
+          path: |
+            ${{ runner.temp }}/tap.txt
+            ${{ runner.temp }}/times.jsonl
           retention-days: 7
           if-no-files-found: ignore
