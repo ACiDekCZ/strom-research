@@ -126,7 +126,7 @@ register(
       { name: "why", type: "string", value: "<text>", description: "why they belong on it (an agent: required)", max: LIST_NOTE_MAX },
       { name: "source", type: "string", multiple: true, value: "<S…>", description: "the source it rests on (repeatable, or comma separated)" },
     ],
-    examples: ['strom list add "Soldiers of the war" P0002 --why "served 1914–1918" --source S0001'],
+    examples: ['strom list add "Soldiers of the war" P0002 --why "served 1914-1918" --source S0001'],
     sheet: "one --why per call: several people share it — else one line each in strom batch --file",
     run(ctx: Context, { args, opts }) {
       const tree = ctx.tree();
@@ -168,7 +168,7 @@ register(
       { name: "text", required: true, description: `the note (at most ${LIST_NOTE_MAX} characters with the sources' titles; "" takes it off)` },
     ],
     options: [{ name: "source", type: "string", multiple: true, value: "<S…>", description: "the source it rests on: its title follows the note" }],
-    examples: ['strom list note "Soldiers of the war" P0002 "served 1914–1918, wounded" --source S0001'],
+    examples: ['strom list note "Soldiers of the war" P0002 "served 1914-1918, wounded" --source S0001'],
     run(ctx: Context, { args, opts }) {
       const tree = ctx.tree();
       const r = noteOnList(tree, args[0]!, args[1]!, args[2] ?? "", listOpt(opts.source));
@@ -192,7 +192,7 @@ register(
       { name: "request", type: "string", value: "<words>", description: "which people belong on it (a new list: required; else its kept request)", max: LIST_REQUEST_MAX },
       { name: "alert-json", type: "string", value: "<json>", description: "a new list's highlight as the Strom app keeps it (only kept)", hidden: true },
     ],
-    examples: ['strom list task --new "Soldiers of the first war" --request "the men who served in the war of 1914–1918, by any source"', 'strom list task "Soldiers of the war"'],
+    examples: ['strom list task --new "Soldiers of the first war" --request "the men who served in the war of 1914-1918, by any source"', 'strom list task "Soldiers of the war"'],
     run(ctx: Context, { args, opts }) {
       const tree = ctx.tree();
       if (args[0] !== undefined && opts.new !== undefined) throw new UsageError("a list or --new, not both", { code: "list.body", hint: "strom help list task" });
