@@ -85,6 +85,8 @@ export async function appModule<T>(file: string): Promise<T | undefined> {
           return next(spec, ctx);
         } catch (e) {
           if (spec.endsWith(".js") && ctx.parentURL?.startsWith(root)) return next(`${spec.slice(0, -3)}.ts`, ctx);
+          // an import of the app's without an extension (its bundler finds the .ts: recorded-age.ts)
+          if (spec.startsWith(".") && !/\.[a-z]+$/u.test(spec) && ctx.parentURL?.startsWith(root)) return next(`${spec}.ts`, ctx);
           throw e;
         }
       },

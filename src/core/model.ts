@@ -1102,6 +1102,8 @@ export interface Task extends BaseRecord {
 
 /** The origin of a task of the person's instruction (spec 173, core/instruction.ts). */
 export const INSTRUCTION_ORIGIN = "instruction";
+/** The origin of a task of a list after the person's request, `list:<the list's id>` (spec 190, core/applists.ts). */
+export const LIST_ORIGIN = "list:";
 /** The origin of a task finding people and houses on photos of the material (spec 188). */
 export const REGIONS_ORIGIN = "regions";
 

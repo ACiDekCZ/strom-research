@@ -1,0 +1,500 @@
+// The Strom app's lists of people worked by an agent (spec 190 U1): `strom list ls|show|create|add|remove|note`, and the
+// task "a list after the person's request" (`strom list task`, the app's POST /lists/task) — the person says in words
+// which people belong on a list, the agent finds them in the research and puts each on the list with why and on what
+// source. The list is the app's own record the research keeps (`_STROM_LIST`, core/apprecords.ts, data/app/lists.json):
+// written here item by item with a new `_UPD`, it goes back to the app with the next tree.ged (the app takes the later
+// one, its merge of 168 U3); nothing of the records of the research is changed.
+//
+// What the app reads of a list (its PersonList, strom-beta src/types.ts) is kept as it came; this adds only fields the
+// app keeps as they are when it does not know them (spec 189 D1):
+//   request   {text, at, task?}       the person's words of which people belong on it (W2), the last task of it
+//   proposed  [{person, at, sources?, task?}]  people an agent put on the list that no person confirmed yet (W3): a row
+//                                     the app marks as the agent's until the person edits or confirms it (then the app
+//                                     takes it out of `proposed`)
+// and uses the app's own: personIds, removed (taken off by hand — never put back by an agent, K1.2), personNotes
+// (why, with its source: at most 300 characters as the app keeps them), origin {by: "agent", at} of a list an agent made.
+//
+// An agent only adds: a person the person took off the list is refused (list.removed), a row the person put on the list
+// or confirmed is never taken off nor its note rewritten (list.by-person); it takes off only its own proposed rows.
+// A person at a terminal works the list as in the app: a person taken off is remembered as taken off by hand.
+// Lists that keep themselves up to date (an automatic list, the app's ready-made one) are only read.
+
+import crypto from "node:crypto";
+import { UsageError } from "./errors.ts";
+import { APP_DATA_MAX, APP_LISTS_FILE, APP_LISTS_MAX, LIST_NEVER_SEEN, readAppLists, type AppItem } from "./apprecords.ts";
+import { stringifyCanonical } from "./json.ts";
+import { LIST_ORIGIN, type Person, type Session, type Source, type Task } from "./model.ts";
+
+export { LIST_ORIGIN };
+import { normId, create } from "./records.ts";
+import { foldText } from "./text.ts";
+import { now, type Tree } from "./tree.ts";
+import { actsAsArchive, stateOf } from "./state.ts";
+import { phrase } from "./phrases.ts";
+
+/** The longest note of a person on a list (user-perceived characters: the app's ALERT_PERSON_NOTE_MAX). */
+export const LIST_NOTE_MAX = 300;
+/** The longest request (characters, as the app counts them). */
+export const LIST_REQUEST_MAX = 2000;
+/** The longest name of a list. */
+export const LIST_NAME_MAX = 120;
+/** The most sources one row names. */
+const SOURCES_MAX = 5;
+/** A source's title in a note: at most so many characters. */
+const TITLE_IN_NOTE = 80;
+
+/** One row an agent put on a list, not confirmed by the person yet. */
+export interface ProposedRow {
+  person: string;
+  at: string;
+  sources?: string[];
+  task?: string;
+}
+
+/** A list as strom reads it: the people as the research's IDs (merges followed). */
+export interface ListView {
+  id: string;
+  name: string;
+  /** auto: its people come from its rule (an automatic list, the ready-made one): only read. */
+  kind: "fixed" | "auto";
+  builtin?: string;
+  persons: string[];
+  removed: string[];
+  notes: Map<string, string>;
+  proposed: Map<string, ProposedRow>;
+  request?: { text: string; at: string; task?: string };
+  byAgent: boolean;
+  alert: boolean;
+  upd: string;
+}
+
+const XREF = /^@([PF]\d+)@$/u;
+const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+/** How many user-perceived characters a text has (as the app counts a note). */
+export const graphemes = (s: string): number => [...segmenter.segment(s)].length;
+const clip = (s: string, max: number): string => {
+  const parts = [...segmenter.segment(s)].map((x) => x.segment);
+  return parts.length <= max ? s : `${parts.slice(0, max - 1).join("").trimEnd()}…`;
+};
+
+const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+const str = (v: unknown): string | undefined => (typeof v === "string" ? v : undefined);
+
+/** The person by ID through merges, if the research has them (none retracted). */
+export function personNow(tree: Tree, id: string): string | undefined {
+  let p = tree.get<Person>(id);
+  for (let hops = 0; p?.mergedInto && hops < 16; hops++) p = tree.get<Person>(p.mergedInto);
+  return p && p.type === "person" && !p.retracted ? p.id : undefined;
+}
+
+/** A kept reference ("@P0001@") as the person now, none if it is no person of the research. */
+function refPerson(tree: Tree, v: unknown): string | undefined {
+  const m = typeof v === "string" ? XREF.exec(v) : null;
+  return m && m[1]!.startsWith("P") ? personNow(tree, m[1]!) : undefined;
+}
+
+const ids = (tree: Tree, v: unknown): string[] => [...new Set((Array.isArray(v) ? v : []).map((x) => refPerson(tree, x)).filter((x): x is string => !!x))];
+
+/** Whether the list keeps itself up to date (its people come from its rule). */
+function autoOf(d: Record<string, unknown>): boolean {
+  if (d.builtin !== undefined) return true;
+  if (d.dynamic === true) return true;
+  const custom = isObj(d.custom) ? d.custom : isObj(d.customUnknown) ? d.customUnknown : undefined;
+  return custom?.auto === true;
+}
+
+/** A kept list as strom reads it (a deletion or one without its JSON: none). */
+export function viewOf(tree: Tree, it: AppItem): ListView | undefined {
+  const d = it.data;
+  if (it.del || !d) return undefined;
+  const notes = new Map<string, string>();
+  for (const n of Array.isArray(d.personNotes) ? d.personNotes : []) {
+    const p = isObj(n) ? refPerson(tree, n.person) : undefined;
+    const text = isObj(n) ? str(n.note)?.trim() : undefined;
+    if (p && text && !notes.has(p)) notes.set(p, text);
+  }
+  const proposed = new Map<string, ProposedRow>();
+  for (const r of Array.isArray(d.proposed) ? d.proposed : []) {
+    const p = isObj(r) ? refPerson(tree, r.person) : undefined;
+    if (!p || proposed.has(p) || !isObj(r)) continue;
+    const sources = Array.isArray(r.sources) ? r.sources.filter((s): s is string => typeof s === "string") : [];
+    proposed.set(p, { person: p, at: str(r.at) ?? "", ...(sources.length ? { sources } : {}), ...(str(r.task) ? { task: str(r.task) } : {}) });
+  }
+  const req = isObj(d.request) && str(d.request.text)?.trim() ? d.request : undefined;
+  const origin = isObj(d.origin) ? d.origin : undefined;
+  const persons = ids(tree, d.personIds);
+  return {
+    id: it.id,
+    name: str(d.name)?.trim() ?? "",
+    kind: autoOf(d) ? "auto" : "fixed",
+    ...(str(d.builtin) ? { builtin: str(d.builtin) } : {}),
+    persons,
+    removed: ids(tree, d.removed),
+    notes,
+    // only the rows still on the list
+    proposed: new Map([...proposed].filter(([p]) => persons.includes(p))),
+    ...(req ? { request: { text: str(req.text)!.trim(), at: str(req.at) ?? "", ...(str(req.task) ? { task: str(req.task) } : {}) } } : {}),
+    byAgent: origin?.by === "agent",
+    alert: isObj(d.alert) && d.alert.on === true,
+    upd: it.upd,
+  };
+}
+
+/** The lists of the research (deleted ones not), in the order the research first had each. */
+export function listViews(tree: Tree): ListView[] {
+  return readAppLists(tree).items.map((it) => viewOf(tree, it)).filter((v): v is ListView => !!v);
+}
+
+/** The name a list is shown by (the app's ready-made one has none of its own). */
+export const listName = (v: Pick<ListView, "name" | "builtin">): string => v.name || (v.builtin ? `(${v.builtin})` : "");
+
+/** A list by its id, or by its whole name (any case, any accent); refused with the lists there are. */
+export function findList(tree: Tree, ref: string): { item: AppItem; view: ListView } {
+  const r = ref.normalize("NFC").trim();
+  const items = readAppLists(tree).items;
+  const views = items.map((it) => ({ item: it, view: viewOf(tree, it) })).filter((x): x is { item: AppItem; view: ListView } => !!x.view);
+  const byId = views.find((x) => x.item.id === r);
+  if (byId) return byId;
+  const named = views.filter((x) => x.view.name && foldText(x.view.name) === foldText(r));
+  if (named.length === 1) return named[0]!;
+  const hint = views.length ? `strom list ls — the lists (${views.slice(0, 5).map((x) => x.item.id).join(", ")}${views.length > 5 ? ", …" : ""})` : 'strom list create "<name>" — no list in this research yet';
+  throw new UsageError(named.length > 1 ? `${named.length} lists are named "${r}": name it by its id` : `no list "${r}" in this research`, { code: "list.unknown", params: { list: r }, hint });
+}
+
+/** A person given on the command line, as the research has them now (merges followed). */
+export function personArg(tree: Tree, raw: string): string {
+  const id = normId(raw, "person");
+  const here = /^P\d+$/u.test(id) ? personNow(tree, id) : undefined;
+  if (!here) throw new UsageError(`no person ${raw.trim()} in this research`, { code: "list.person", params: { person: raw.trim() }, hint: "strom person list <name> — the people and their IDs" });
+  return here;
+}
+
+/** The sources given (S…), each a source of the research; their titles for the note. */
+function sourcesArg(tree: Tree, raw: readonly string[]): { ids: string[]; titles: string[] } {
+  const ids: string[] = [];
+  const titles: string[] = [];
+  for (const r of raw.flatMap((x) => x.split(",")).map((x) => x.trim()).filter(Boolean)) {
+    const id = normId(r, "source");
+    const s = tree.get<Source>(id);
+    if (!s || s.type !== "source" || s.retracted) throw new UsageError(`no source ${r} in this research`, { code: "list.source", params: { source: r }, hint: "strom source list — the sources and their IDs" });
+    if (ids.includes(id)) continue;
+    ids.push(id);
+    titles.push(clip(s.title.normalize("NFC").replace(/\s+/gu, " ").trim(), TITLE_IN_NOTE));
+  }
+  if (ids.length > SOURCES_MAX) throw new UsageError(`at most ${SOURCES_MAX} sources to one person on a list`, { code: "list.source", params: { most: String(SOURCES_MAX) } });
+  return { ids, titles };
+}
+
+/** A note as the app keeps it: one text, its line breaks \n, trimmed; refused over LIST_NOTE_MAX characters. */
+function noteText(why: string, titles: readonly string[]): string {
+  const base = why.normalize("NFC").replace(/\r\n?/gu, "\n").replace(/[^\P{Cc}\n]/gu, " ").trim();
+  const text = titles.length ? `${base}${base ? " " : ""}(${titles.join("; ")})` : base;
+  const n = graphemes(text);
+  if (n > LIST_NOTE_MAX)
+    throw new UsageError(`a person's note on a list holds at most ${LIST_NOTE_MAX} characters, its sources' titles included (this one ${n})`, {
+      code: "list.note-long",
+      params: { max: String(LIST_NOTE_MAX), length: String(n) },
+      hint: "a shorter --why: one sentence of what the source says of them",
+    });
+  return text;
+}
+
+/** Who writes: an agent (a session, or an agent's shell outside one) — its rows proposed — or the person. */
+export const writtenByAgent = (tree: Tree): boolean => tree.actor !== "user";
+
+/** The session's task, when a session of an agent writes (its rows name it). */
+function sessionTask(tree: Tree): string | undefined {
+  if (!/^N\d+$/u.test(tree.actor)) return undefined;
+  const s = tree.get<Session>(tree.actor);
+  return s?.task;
+}
+
+/** The list's data with one change, written as one logged operation (its _UPD now: the app takes it as later). */
+function writeList(tree: Tree, item: AppItem, data: Record<string, unknown>, summary: string): AppItem {
+  const lists = readAppLists(tree);
+  const upd = laterThan(item.upd);
+  // the app's version this write started from (kept until the app's next one is taken): a version of the app later
+  // than it is merged row by row with what strom wrote since (core/apprecords.ts mergeListRows), never lost to it
+  const base = item.base ?? (item.upd || LIST_NEVER_SEEN);
+  const next: AppItem = { id: item.id, upd, base, data: { ...data, id: item.id, updated: upd } };
+  const size = Buffer.byteLength(JSON.stringify(next.data), "utf8");
+  if (size > APP_DATA_MAX)
+    throw new UsageError(`the list would be larger than the app takes (${size} of at most ${APP_DATA_MAX} bytes): nothing written`, { code: "list.large", params: { max: String(APP_DATA_MAX) }, hint: "shorter notes, or another list" });
+  const at = lists.items.findIndex((x) => x.id === item.id);
+  if (at < 0) {
+    if (lists.items.length >= APP_LISTS_MAX) throw new UsageError(`a research keeps at most ${APP_LISTS_MAX} lists (deleted ones counted)`, { code: "list.large", params: { max: String(APP_LISTS_MAX) } });
+    lists.items.push(next);
+  } else lists.items[at] = next;
+  tree.putMany([], [{ rel: APP_LISTS_FILE, content: stringifyCanonical(lists) }], { op: "list.edit", targets: [], summary: `list ${item.id}: ${summary}` });
+  return next;
+}
+
+/** Now, later than the list's last change by at least a millisecond (the app takes only a later _UPD). */
+function laterThan(upd: string): string {
+  const t = Date.parse(now());
+  const was = Date.parse(upd);
+  return new Date(Number.isFinite(was) && was >= t ? was + 1 : t).toISOString();
+}
+
+const asRef = (p: string) => `@${p}@`;
+
+/** The list's data with its rows set: people, notes, proposed (each kept in the app's form, other fields as they came). */
+function withRows(tree: Tree, item: AppItem, f: { persons?: string[]; removed?: string[]; notes?: Map<string, string>; proposed?: Map<string, ProposedRow> }): Record<string, unknown> {
+  const d: Record<string, unknown> = { ...item.data };
+  if (f.persons) d.personIds = f.persons.map(asRef);
+  if (f.removed) {
+    if (f.removed.length) d.removed = f.removed.map(asRef);
+    else delete d.removed;
+  }
+  if (f.notes) {
+    const on = new Set(f.persons ?? ids(tree, d.personIds));
+    const notes = [...f.notes].filter(([p, n]) => on.has(p) && n).map(([p, n]) => ({ person: asRef(p), note: n }));
+    if (notes.length) d.personNotes = notes;
+    else delete d.personNotes;
+  }
+  if (f.proposed) {
+    const rows = [...f.proposed.values()].map((r) => ({ person: asRef(r.person), at: r.at, ...(r.sources?.length ? { sources: r.sources } : {}), ...(r.task ? { task: r.task } : {}) }));
+    if (rows.length) d.proposed = rows;
+    else delete d.proposed;
+  }
+  // done (a checklist's ticks) only of its people
+  if (f.persons && Array.isArray(d.done)) {
+    const on = new Set(f.persons);
+    d.done = ids(tree, d.done).filter((p) => on.has(p)).map(asRef);
+  }
+  return d;
+}
+
+function refuseAuto(v: ListView): void {
+  if (v.kind === "auto")
+    throw new UsageError(`the list ${v.id} keeps itself up to date (its people come from its rule): only read`, { code: "list.auto", params: { list: v.id }, hint: 'strom list create "<name>" — a fixed list of its own' });
+}
+
+export interface AddAsk {
+  why?: string;
+  sources?: string[];
+}
+
+/** Put people on a fixed list (one already on it: as it is). An agent's rows are proposed, each with why (and sources). */
+export function addToList(tree: Tree, ref: string, people: readonly string[], ask: AddAsk): { list: string; added: string[]; already: string[]; upd?: string } {
+  const { item, view } = findList(tree, ref);
+  refuseAuto(view);
+  const agent = writtenByAgent(tree);
+  const why = ask.why?.trim() ?? "";
+  if (agent && !why)
+    throw new UsageError("an agent puts a person on a list with why they belong on it: --why \"<what the source says of them>\" (and --source S…)", { code: "list.why", hint: `strom list add ${view.id} P0001 --why "<why>" --source S0001` });
+  const src = sourcesArg(tree, ask.sources ?? []);
+  const note = why || src.titles.length ? noteText(why, src.titles) : "";
+  const persons = [...view.persons];
+  const removed = [...view.removed];
+  const notes = new Map(view.notes);
+  const proposed = new Map(view.proposed);
+  const added: string[] = [];
+  const already: string[] = [];
+  const task = sessionTask(tree);
+  const at = now();
+  for (const raw of people) {
+    const p = personArg(tree, raw);
+    if (persons.includes(p)) {
+      if (!already.includes(p)) already.push(p);
+      continue;
+    }
+    if (removed.includes(p)) {
+      // taken off by hand: an agent never puts them back (K1.2); the person may
+      if (agent)
+        throw new UsageError(`${p} was taken off the list ${view.id} by the person: never put back`, { code: "list.removed", params: { list: view.id, person: p }, hint: `strom list show ${view.id} — who is on it and who was taken off` });
+      removed.splice(removed.indexOf(p), 1);
+    }
+    persons.push(p);
+    added.push(p);
+    if (note) notes.set(p, note);
+    if (agent) proposed.set(p, { person: p, at, ...(src.ids.length ? { sources: src.ids } : {}), ...(task ? { task } : {}) });
+  }
+  if (!added.length) return { list: view.id, added, already };
+  const { upd } = writeList(tree, item, withRows(tree, item, { persons, removed, notes, proposed }), `${added.length} added${agent ? " (proposed)" : ""}`);
+  return { list: view.id, added, already, upd };
+}
+
+/** Take people off a fixed list. The person's: remembered as taken off by hand. An agent: only its own proposed rows. */
+export function removeFromList(tree: Tree, ref: string, people: readonly string[]): { list: string; removed: string[]; absent: string[]; upd?: string } {
+  const { item, view } = findList(tree, ref);
+  refuseAuto(view);
+  const agent = writtenByAgent(tree);
+  const persons = [...view.persons];
+  const off = [...view.removed];
+  const notes = new Map(view.notes);
+  const proposed = new Map(view.proposed);
+  const taken: string[] = [];
+  const absent: string[] = [];
+  for (const raw of people) {
+    const p = personArg(tree, raw);
+    if (!persons.includes(p)) {
+      if (!absent.includes(p)) absent.push(p);
+      continue;
+    }
+    if (agent && !proposed.has(p))
+      throw new UsageError(`${p} is on the list ${view.id} by the person (put on or confirmed by them): only they take them off`, { code: "list.by-person", params: { list: view.id, person: p }, hint: "say it in the close of the session (strom session close --done …): the person decides" });
+    persons.splice(persons.indexOf(p), 1);
+    notes.delete(p);
+    proposed.delete(p);
+    if (!agent && !off.includes(p)) off.push(p);
+    taken.push(p);
+  }
+  if (!taken.length) return { list: view.id, removed: taken, absent };
+  const { upd } = writeList(tree, item, withRows(tree, item, { persons, removed: off, notes, proposed }), `${taken.length} taken off`);
+  return { list: view.id, removed: taken, absent, upd };
+}
+
+/** A person's note on a list set (empty: taken off). An agent: on its own proposed rows, or where there is none yet. */
+export function noteOnList(tree: Tree, ref: string, person: string, text: string, sources: readonly string[] = []): { list: string; person: string; note: string | null; upd: string } {
+  const { item, view } = findList(tree, ref);
+  refuseAuto(view);
+  const p = personArg(tree, person);
+  if (!view.persons.includes(p)) throw new UsageError(`${p} is not on the list ${view.id}`, { code: "list.not-on", params: { list: view.id, person: p }, hint: `strom list add ${view.id} ${p} --why "…"` });
+  const agent = writtenByAgent(tree);
+  if (agent && !view.proposed.has(p) && view.notes.has(p))
+    throw new UsageError(`the note of ${p} on the list ${view.id} is the person's: not rewritten`, { code: "list.by-person", params: { list: view.id, person: p }, hint: "say it in the close of the session: the person decides" });
+  const src = sourcesArg(tree, sources);
+  const note = noteText(text, src.titles);
+  const notes = new Map(view.notes);
+  if (note) notes.set(p, note);
+  else notes.delete(p);
+  const proposed = new Map(view.proposed);
+  const row = proposed.get(p);
+  if (row && src.ids.length) proposed.set(p, { ...row, sources: src.ids });
+  const { upd } = writeList(tree, item, withRows(tree, item, { notes, proposed }), note ? "a note set" : "a note taken off");
+  return { list: view.id, person: p, note: note || null, upd };
+}
+
+/** A new list's id, in the app's way (`pl-` and random letters and digits), none of the research's lists. */
+function newListId(tree: Tree): string {
+  const taken = new Set(readAppLists(tree).items.map((x) => x.id));
+  for (;;) {
+    const id = `pl-${crypto.randomBytes(6).toString("base64url").replace(/[^A-Za-z0-9]/gu, "").toLowerCase().slice(0, 8)}`;
+    if (id.length >= 7 && !taken.has(id)) return id;
+  }
+}
+
+/** A list's name as taken: one line, NFC, of some characters; refused when another list has it (any case, any accent). */
+function nameArg(tree: Tree, raw: string): string {
+  const name = raw.normalize("NFC").replace(/[\p{Cc}]/gu, " ").replace(/\s+/gu, " ").trim();
+  if (!name) throw new UsageError("a list needs its name", { code: "list.name", hint: 'strom list create "<name>"' });
+  if ([...name].length > LIST_NAME_MAX) throw new UsageError(`a list's name holds at most ${LIST_NAME_MAX} characters`, { code: "list.name", params: { max: String(LIST_NAME_MAX) } });
+  const same = listViews(tree).find((v) => v.name && foldText(v.name) === foldText(name));
+  if (same) throw new UsageError(`a list named "${same.name}" is there already: ${same.id}`, { code: "list.exists", params: { list: same.id }, hint: `strom list show ${same.id}` });
+  return name;
+}
+
+/** The person's request as taken: NFC, its line breaks \n, never empty nor over LIST_REQUEST_MAX. */
+export function requestText(raw: string): string {
+  const text = raw.normalize("NFC").replace(/\r\n?/gu, "\n").trim();
+  if (!text) throw new UsageError("a request needs its words: which people belong on the list", { code: "list.request", params: { max: String(LIST_REQUEST_MAX) } });
+  if ([...text].length > LIST_REQUEST_MAX) throw new UsageError(`a request holds at most ${LIST_REQUEST_MAX} characters (this one ${[...text].length})`, { code: "list.request", params: { max: String(LIST_REQUEST_MAX) } });
+  return text;
+}
+
+/** A new fixed list (empty). An agent's: origin agent. With a request, it is kept on the list. */
+export function createList(tree: Tree, rawName: string, o: { request?: string; alert?: Record<string, unknown> } = {}): { item: AppItem; view: ListView } {
+  const name = nameArg(tree, rawName);
+  const request = o.request !== undefined ? requestText(o.request) : undefined;
+  const id = newListId(tree);
+  const at = now();
+  const data: Record<string, unknown> = {
+    id,
+    name,
+    dynamic: false,
+    personIds: [],
+    sort: "old",
+    updated: at,
+    ...(writtenByAgent(tree) ? { origin: { by: "agent", at } } : {}),
+    ...(request ? { request: { text: request, at } } : {}),
+    ...(o.alert ? { alert: o.alert } : {}),
+  };
+  const item: AppItem = { id, upd: "", data };
+  const made = writeList(tree, item, data, "made");
+  return { item: made, view: viewOf(tree, made)! };
+}
+
+/** The list a task works (origin list:<id>), else none. */
+export const listOfTask = (t: Pick<Task, "origin"> | undefined): string | undefined =>
+  t && typeof t.origin === "string" && t.origin.startsWith(LIST_ORIGIN) && t.origin.length > LIST_ORIGIN.length ? t.origin.slice(LIST_ORIGIN.length) : undefined;
+
+/** A task of a list after the person's request. */
+export const isListTask = (t: Pick<Task, "origin"> | undefined): boolean => listOfTask(t) !== undefined;
+
+/** The open task of a list (not done nor dropped), if there is one. */
+export function openListTask(tree: Tree, list: string): Task | undefined {
+  return tree.list<Task>("task").find((t) => !t.retracted && listOfTask(t) === list && t.state !== "done" && t.state !== "dropped");
+}
+
+export interface ListTaskAsk {
+  /** An existing list (its id or name); none: a new list of `name`. */
+  list?: string;
+  name?: string;
+  /** The person's words (a new list: required; an existing one: its kept request, else required). */
+  request?: string;
+  /** A new list's highlight, as the app keeps it (spec 189 W6): only kept. */
+  alert?: Record<string, unknown>;
+}
+
+/** A refusal of a list's task with its stable code. */
+function taskRefused(code: string, message: string, params: Record<string, string> = {}, hint?: string): UsageError {
+  return new UsageError(message, { code, params, hint: hint ?? "strom help list task" });
+}
+
+/**
+ * The task "a list after the person's request" (W2): the list made (a new one) or its request set (an existing one), the
+ * task first in the queue (the person asked). One open task a list: asked again, its request set and the same task
+ * given (again: true). Refused inside an agent's session (the request is the person's: list.session) and in an archive
+ * or a research waiting for its agent (nobody would do it: list.agent).
+ */
+export function askList(tree: Tree, ask: ListTaskAsk): { list: string; task: Task; again: boolean; made: boolean } {
+  if (/^N\d+$/u.test(tree.actor)) throw taskRefused("list.session", "a list's request is the person's own — not asked inside an agent's session", {}, 'strom list create "<name>" and strom list add — the session works a list itself');
+  if (actsAsArchive(tree))
+    throw taskRefused("list.agent", `no agent works in this research now (${stateOf(tree)}): a list's request waits for nobody to do it`, { state: stateOf(tree) }, "work with an agent switched on first (strom mode research), then the request");
+  let found: { item: AppItem; view: ListView };
+  let made = false;
+  if (ask.list !== undefined) {
+    if (ask.name !== undefined || ask.alert !== undefined) throw taskRefused("list.body", "an existing list (--list) takes no name nor highlight: those are set in the app");
+    found = findList(tree, ask.list);
+    refuseAuto(found.view);
+    if (ask.request === undefined && !found.view.request) throw taskRefused("list.request", `the list ${found.view.id} has no request yet: say which people belong on it`, { list: found.view.id }, `strom list task ${found.view.id} --request "<which people>"`);
+  } else {
+    if (ask.name === undefined) throw taskRefused("list.body", "a new list needs its name (or an existing list: its id)", {}, 'strom list task --new "<name>" --request "<which people>"');
+    if (ask.request === undefined) throw taskRefused("list.request", "a new list's request: which people belong on it", {}, 'strom list task --new "<name>" --request "<which people>"');
+    found = createList(tree, ask.name, { request: ask.request, ...(ask.alert ? { alert: ask.alert } : {}) });
+    made = true;
+  }
+  const { view } = found;
+  const text = ask.request !== undefined ? requestText(ask.request) : view.request!.text;
+  const open = openListTask(tree, view.id);
+  const at = now();
+  const lang = tree.lang;
+  const task =
+    open ??
+    create<Task>(
+      tree,
+      "task",
+      {
+        level: "enrich",
+        priority: 5,
+        what: phrase(lang, "task.list.what", { name: clip(listName(view), 80) }),
+        where: [phrase(lang, "task.list.where")],
+        why: phrase(lang, "task.list.why"),
+        doneWhen: phrase(lang, "task.list.done"),
+        subject: [],
+        state: "open",
+        origin: `${LIST_ORIGIN}${view.id}`,
+        asked: at,
+        queueAt: { do: "next", at },
+      },
+      (id) => `+${id} task of the list ${view.id} after the person's request`,
+    );
+  // the request kept on the list with its task (the app shows it, "Fill in by the request" asks the same again)
+  // (the item as written above, not read again: a dry run keeps nothing)
+  const kept = found.item;
+  const req = isObj(kept.data?.request) ? kept.data!.request : undefined;
+  if (!req || str(req.text) !== text || str(req.task) !== task.id)
+    writeList(tree, kept, { ...kept.data, request: { text, at: str(req?.text) === text && str(req?.at) ? str(req!.at)! : at, task: task.id } }, "its request set");
+  return { list: view.id, task, again: !!open, made };
+}

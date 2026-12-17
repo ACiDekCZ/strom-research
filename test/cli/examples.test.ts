@@ -247,6 +247,9 @@ async function seeded(): Promise<World> {
   assert.deepEqual([copy, decided], ["S0007", "X0001"], "the IDs of the examples of source restore, conflict keep");
   // the family tree imported (I0004) and the source made of it: the example of input delete --retract-sources
   assert.equal(Tree.open(w.cwd, w.env).get<Input>("I0004")?.source, "S0004", "the source of the family tree imported");
+  // a list of people with an agent's row (spec 190): the examples of list show, add, remove, note
+  await w.ok(["list", "create", "Soldiers of the war", "--request", "muži, kteří sloužili ve válce"]);
+  await w.ok(["list", "add", "Soldiers of the war", "P0002", "--why", "sloužil 1914–1918", "--source", "S0001"]);
   // the tree check's built-in part kept as a report (C0001): the examples of health show, audit list --run
   assert.equal((await w.ok(["health", "--save", "--json"])).json.id, "C0001");
   return w;
@@ -278,7 +281,8 @@ test("every example in the help runs", opts, async () => {
       const leaveRun = def.path.join(" ") === "run stop" ? enterWorker(w.cwd, "run-12345-abc", "Claude Code on its own") : undefined;
       // the person's own instruction (task add --material|--instruction, spec 173): refused inside an agent's session — this
       // world keeps one open (for session close), so given at the person's terminal outside it (no session of its own)
-      const outside = def.path.join(" ") === "task add" && argv.some((a) => a === "--material" || a === "--instruction") ? { env: { STROM_SESSION: "N9999" } } : {};
+      // …and so the person's request of a list (list task, spec 190)
+      const outside = (def.path.join(" ") === "task add" && argv.some((a) => a === "--material" || a === "--instruction")) || def.path.join(" ") === "list task" ? { env: { STROM_SESSION: "N9999" } } : {};
       const r = await w.run([...argv, ...(def.writes ? ["--dry-run"] : [])], person ? { tty: true, ...answers } : outside).finally(() => leaveRun?.());
       // a task returned to the agent (task wake --retry): this world has no images the agent's browser could save — its
       // answer that the task is not returned

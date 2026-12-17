@@ -577,7 +577,7 @@ register(
       const takeApp = (snap: Snapshot, done: readonly Applied[] = []) => {
         if (!writes || !snap.appRecords) return;
         const refs = appRefsOf(tree, snap, done);
-        appLeft = appNotWritten(takeAppRecords(tree, snap.appRecords, refs, appPortraitsOf(snap, refs), appCropsGiven(tree, snap, store)).left);
+        appLeft = appNotWritten(takeAppRecords(tree, { ...snap.appRecords, ...(snap.head ? { head: snap.head } : {}) }, refs, appPortraitsOf(snap, refs), appCropsGiven(tree, snap, store)).left);
       };
       const appSaid = () => (appLeft.length ? { appNotWritten: appLeft } : {});
       if (writes) {

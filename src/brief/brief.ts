@@ -60,6 +60,7 @@ import { HISTORY_WEB_RULE, historySections, localEventsSection, storyHistorySect
 import { placesIdentifySections } from "./places.ts";
 import { verifySection } from "./verify.ts";
 import { auditSections } from "./audit.ts";
+import { listSections } from "./list.ts";
 
 export { DEFAULT_BUDGET } from "../core/config.ts";
 import { DEFAULT_BUDGET, loadUserConfig, Settings } from "../core/config.ts";
@@ -1294,6 +1295,9 @@ export function buildBrief(
     // a task of the tree check (spec 091): its method, the checks and the scope, nothing of the records' work
     const auditing = auditSections(tree, task, alone);
     if (auditing) return assemble([...sections, ...auditing], budget);
+    // a task of a list after the person's request (spec 190): its method, the request and the list, nothing of the records' work
+    const listing = listSections(tree, task, alone);
+    if (listing) return assemble([...sections, ...listing], budget);
 
   // 2. a review: what each item of the task is, as the tree has it
   if (task.origin.startsWith("review:") && task.where.length)

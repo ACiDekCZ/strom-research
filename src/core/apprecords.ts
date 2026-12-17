@@ -1,7 +1,9 @@
 // What only the Strom app keeps of its tree, carried by the research so that a device given the tree gets it too (spec
 // 168 U2; the app's ZADANI_VYZKUM_strom-na-zarizeni.md): its lists of people, its saved views of the table and the crop
-// of each portrait. The research keeps them as they came and never reads them — no agent sees them (no brief, search,
-// overview or history line names a list), no output for other programs or with the living protected carries them.
+// of each portrait. The research keeps them as they came — no agent sees them (no brief, search, overview or history
+// line names a list) but the lists through `strom list` (spec 190 U1, core/applists.ts: they write a list item by item,
+// merged with the app's sends row by row, mergeListRows), no output for other programs or with the living protected
+// carries them.
 //
 // In the app's GEDCOM (and given back in the research's `tree.ged` to an app that reads them, APP_READS_APP_RECORDS):
 //
@@ -31,6 +33,7 @@ import type { GedWriter } from "../gedcom/lines.ts";
 import { readJsonIfExists, stringifyCanonical } from "./json.ts";
 import type { Family, Person } from "./model.ts";
 import type { Tree } from "./tree.ts";
+import { showFiles } from "./git.ts";
 
 export const APP_LISTS_FILE = "data/app/lists.json";
 export const APP_VIEWS_FILE = "data/app/views.json";
@@ -52,7 +55,16 @@ export interface AppItem {
   upd: string;
   del?: true;
   data?: Record<string, unknown>;
+  /**
+   * A list strom wrote (strom list, spec 190 U1): the app's version that write started from (LIST_NEVER_SEEN: a list
+   * strom made). Kept in the research only, never given to the app: a version of the app later than it is merged row by
+   * row with what strom wrote since (mergeListRows), not taken over it nor skipped.
+   */
+  base?: string;
 }
+
+/** The base of a list strom made itself: any version of the app is later. */
+export const LIST_NEVER_SEEN = "1970-01-01T00:00:00.000Z";
 
 /** One list or view as a file carries it: its JSON with the file's references (@I7@) as they came. */
 export interface AppItemIn extends AppItem {
@@ -89,6 +101,11 @@ export interface AppRecordsIn {
   items: AppItemIn[];
   /** Those that cannot be taken. */
   left: AppItemLeft[];
+  /**
+   * The research's commit the app was given its tree from (the file's _STROM_HEAD): which of the rows strom wrote on a
+   * list the app had (mergeListRows).
+   */
+  head?: string;
 }
 
 const yes = (v: string | undefined) => /^y(es)?$/iu.test(v?.trim() ?? "");
@@ -323,6 +340,25 @@ export function takeAppRecords(tree: Tree, incoming: AppRecordsIn, refs: AppRefs
   const files: { rel: string; content: string }[] = [];
   let changedItems = 0;
   let deleted = 0;
+  // the lists as the app was given them (the research at the file's _STROM_HEAD), read once and only when needed
+  let givenLists: AppItem[] | null | undefined;
+  const givenRows = (id: string): Set<string> | undefined => {
+    if (givenLists === undefined) {
+      givenLists = null;
+      if (incoming.head && /^[0-9a-f]{7,64}$/iu.test(incoming.head))
+        try {
+          const text = showFiles(tree.root, incoming.head, [APP_LISTS_FILE]).get(APP_LISTS_FILE);
+          const parsed = text ? (JSON.parse(text) as { items?: unknown }) : undefined;
+          givenLists = Array.isArray(parsed?.items) ? (parsed.items as AppItem[]) : text === undefined ? [] : null;
+        } catch {
+          givenLists = null;
+        }
+    }
+    if (!givenLists) return undefined;
+    const it = givenLists.find((x) => x && x.id === id);
+    const persons = it?.data && Array.isArray(it.data.personIds) ? it.data.personIds : [];
+    return new Set(persons.map((x) => personRef(tree, x)).filter((x): x is string => !!x));
+  };
   const merge = (kept: AppItem[], kind: AppItemKind, max: number): boolean => {
     let changed = false;
     for (const it of incoming.items.filter((x) => x.kind === kind)) {
@@ -336,8 +372,15 @@ export function takeAppRecords(tree: Tree, incoming: AppRecordsIn, refs: AppRefs
         kept.push(item);
       } else {
         const was = kept[at]!;
-        if ((timeOf(item.upd) ?? 0) <= (timeOf(was.upd) ?? 0)) continue;
-        kept[at] = item;
+        if (kind === "list" && was.base !== undefined && !was.del) {
+          // a list strom wrote since the app's version it started from: the app's later one merged row by row (190 U1)
+          const merged = mergeListRows(tree, was, item, givenRows(it.id));
+          if (!merged) continue;
+          kept[at] = merged;
+        } else {
+          if ((timeOf(item.upd) ?? 0) <= (timeOf(was.upd) ?? 0)) continue;
+          kept[at] = item;
+        }
       }
       changed = true;
       changedItems++;
@@ -390,6 +433,78 @@ export function takeAppRecords(tree: Tree, incoming: AppRecordsIn, refs: AppRefs
   ].filter(Boolean).join(", ");
   tree.withTreeLock(() => tree.putMany([], files, { op: "app.records", targets: [], summary: `the Strom app's own data: ${said || "deleted built-in lists kept"}` }));
   return { changed: true, left };
+}
+
+/** A kept reference "@P…@" as the person now (merges followed); anything else as it is. */
+function personRef(tree: Tree, v: unknown): string | undefined {
+  const m = typeof v === "string" ? /^@(P\d+)@$/u.exec(v) : null;
+  if (!m) return undefined;
+  let id = m[1]!;
+  for (let i = 0; i < 16; i++) {
+    const r = tree.get<Person>(id);
+    if (!r?.mergedInto) break;
+    id = r.mergedInto;
+  }
+  return id;
+}
+
+const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+
+/**
+ * A version of the app of a list strom wrote since `was.base` (spec 190 U1): older than that base or the same, nothing
+ * (undefined); a deletion later than strom's, taken; else the app's version — all the person did there — with what
+ * strom put on the list that the app was never given: the agent's proposed rows, their notes and marks, unless the
+ * person took them off by hand (in its removed); and the later request. A proposed row the app was given (`given`: the
+ * people of the list as the app got it, from the file's _STROM_HEAD) and that its version lacks was taken off by the
+ * person: kept in removed (K1.2: an agent never puts them back — the app takes out without it a fixed list's person).
+ * Without `given` (a file of no known head): a row written after the app's version is one it never had; any other it
+ * lacks, left off. Written later than both (the app takes it back); the same as the kept one: nothing.
+ */
+export function mergeListRows(tree: Tree, was: AppItem, incoming: AppItem, given?: ReadonlySet<string>): AppItem | undefined {
+  const t = (v: string | undefined) => timeOf(v) ?? 0;
+  if (t(incoming.upd) <= t(was.base)) return undefined;
+  if (incoming.del || !incoming.data) return t(incoming.upd) > t(was.upd) ? incoming : undefined;
+  const mine = was.data ?? {};
+  const theirs = incoming.data;
+  const persons = Array.isArray(theirs.personIds) ? [...theirs.personIds] : [];
+  const on = new Set(persons.map((x) => personRef(tree, x)));
+  const removed = Array.isArray(theirs.removed) ? [...theirs.removed] : [];
+  const off = new Set(removed.map((x) => personRef(tree, x)));
+  const notes = Array.isArray(theirs.personNotes) ? [...theirs.personNotes] : [];
+  const proposed = Array.isArray(theirs.proposed) ? [...theirs.proposed] : [];
+  const noted = new Set(notes.map((n) => (isObj(n) ? personRef(tree, n.person) : undefined)));
+  for (const row of Array.isArray(mine.proposed) ? mine.proposed : []) {
+    const p = isObj(row) ? personRef(tree, row.person) : undefined;
+    if (!p || on.has(p) || off.has(p)) continue;
+    const had = given ? given.has(p) : !(isObj(row) && typeof row.at === "string" && t(row.at) > t(incoming.upd));
+    if (had) {
+      // the app had them and its version has them not: the person took them off
+      if (given) {
+        off.add(p);
+        removed.push(`@${p}@`);
+      }
+      continue;
+    }
+    on.add(p);
+    persons.push(`@${p}@`);
+    proposed.push(row);
+    const note = (Array.isArray(mine.personNotes) ? mine.personNotes : []).find((n) => isObj(n) && personRef(tree, n.person) === p);
+    if (note && !noted.has(p)) notes.push(note);
+  }
+  const data: Record<string, unknown> = { ...theirs, personIds: persons };
+  if (removed.length) data.removed = removed;
+  if (notes.length) data.personNotes = notes;
+  if (proposed.length) data.proposed = proposed;
+  const reqAt = (r: unknown) => (isObj(r) && typeof r.at === "string" ? t(r.at) : -1);
+  if (isObj(mine.request) && reqAt(mine.request) > reqAt(theirs.request)) data.request = mine.request;
+  const strip = (d: Record<string, unknown>) => stringifyCanonical({ ...d, updated: null });
+  if (strip(data) === strip(mine)) return undefined;
+  // as the app sent it, later than strom's: taken as it came; else written later than both (an app's version older than
+  // strom's write but newer than what that write started from: the person's changes there would be lost to strom's)
+  if (stringifyCanonical(data) === stringifyCanonical(theirs) && t(incoming.upd) > t(was.upd)) return { ...incoming, base: incoming.upd };
+  const latest = Math.max(t(incoming.upd), t(was.upd));
+  const upd = new Date(Math.max(Date.now(), latest + 1)).toISOString();
+  return { id: was.id, upd, base: incoming.upd, data: { ...data, updated: upd } };
 }
 
 // ── given back ────────────────────────────────────────────────────────────────────────────────────────────────

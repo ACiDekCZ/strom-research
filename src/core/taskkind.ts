@@ -2,6 +2,7 @@
 // GET /queue?kind=, the Strom app's chips) and counted by (/status queueCounts.kind). Every task is of exactly one kind,
 // the first that fits in this order:
 // - instruction — the person's own instruction (origin instruction, core/instruction.ts — spec 173);
+// - list — a list of people after the person's request (origin list:<id>, core/applists.ts — spec 190);
 // - census — a task of census records (origin census:…, core/census.ts forCensus — spec 106); the agent's proposal to
 //   turn them on (census:propose) is other;
 // - house — a task of the research of a house (origin house:…, core/houses.ts forHouse — spec 030: the takeover of the
@@ -19,11 +20,11 @@
 // Computed from the task alone, nothing written: an older strom's tasks have their kind too.
 //
 // The kinds of spec 065 (KINDS_065) are those every Strom app with the feature queue.kind knows; a kind added since
-// (census, house, instruction) is counted apart in /status queueCounts.kind, and GET /queue?kind=other gives it with other
-// unless the app says it knows it (known=census, known=house, known=instruction) — an older app finds under "Other" every
+// (census, house, instruction, list) is counted apart in /status queueCounts.kind, and GET /queue?kind=other gives it with other
+// unless the app says it knows it (known=census, known=house, known=instruction, known=list) — an older app finds under "Other" every
 // task it counted there.
 
-import { INSTRUCTION_ORIGIN, type Task } from "./model.ts";
+import { INSTRUCTION_ORIGIN, LIST_ORIGIN, type Task } from "./model.ts";
 import { forHistory } from "./pastevents.ts";
 import { forStory } from "./stories.ts";
 import { isVerifyTask } from "./verifyfacts.ts";
@@ -31,7 +32,7 @@ import { PLACES_IDENTIFY_ORIGIN } from "./placeid.ts";
 import { CENSUS_PROPOSE_ORIGIN, forCensus } from "./census.ts";
 import { forHouse } from "./houses.ts";
 
-export const TASK_KINDS = ["verify", "records", "material", "places", "enrich", "request", "story", "history", "census", "house", "instruction", "other"] as const;
+export const TASK_KINDS = ["verify", "records", "material", "places", "enrich", "request", "story", "history", "census", "house", "instruction", "list", "other"] as const;
 export type TaskKind = (typeof TASK_KINDS)[number];
 
 /** The kinds of spec 065: those every Strom app with the feature queue.kind knows (a kind past them is "other" there). */
@@ -40,6 +41,7 @@ export const KINDS_065: readonly TaskKind[] = ["verify", "records", "material", 
 /** The kind of a task (one of TASK_KINDS). */
 export function taskKind(t: Pick<Task, "level" | "origin">): TaskKind {
   if (t.origin === INSTRUCTION_ORIGIN) return "instruction";
+  if (typeof t.origin === "string" && t.origin.startsWith(LIST_ORIGIN)) return "list";
   if (t.origin === CENSUS_PROPOSE_ORIGIN) return "other";
   if (forCensus(t)) return "census";
   if (forHouse(t)) return "house";

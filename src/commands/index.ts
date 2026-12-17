@@ -14,6 +14,7 @@ import "./tasks.ts";
 import "./census.ts";
 import "./offline.ts";
 import "./people.ts";
+import "./lists.ts";
 import "./household.ts";
 import "./house.ts";
 import "./surname.ts";
