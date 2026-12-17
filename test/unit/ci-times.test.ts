@@ -26,6 +26,7 @@ import {
   type Report,
 } from "../../scripts/ci-times.ts";
 import { timesLine } from "../../scripts/test-times-reporter.ts";
+import "../helpers.ts"; // run alone too: never the person's home and settings (it starts node --test of its own)
 
 const ROOT = path.resolve(import.meta.dirname, "..", "..");
 
