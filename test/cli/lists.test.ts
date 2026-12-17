@@ -146,6 +146,8 @@ test("spec 190 W2: the person's request as a task first in the queue (kind list)
     assert.match(brief, /> muži z Lhoty, kteří sloužili ve válce 1914–1918\n> každý doložený pramenem/u);
     assert.match(brief, /Taken off by the person — never put back[^\n]*\nP0001 Kapradin Lhoták/u);
     assert.doesNotMatch(brief, /Křest Kapradina/u, "nothing of the queue");
+    assert.match(brief, /No web and no archive in this task/u, "the head's web rule is the list's (found in the live run: \"Search the web freely\")");
+    assert.doesNotMatch(brief, /Search the web freely/u);
     // inside the session: the person's request refused; the session's rows name its task
     assert.equal((await fail(w, ["list", "task", "l-1", "--json"])).json.code, "list.session");
     await w.ok(["list", "add", "l-1", "P0002", "--why", "kmenový list: pěší pluk", "--source", "S0002"]);

@@ -10,6 +10,9 @@ import type { Tree } from "../core/tree.ts";
 import { displayName, lifespan } from "../core/people.ts";
 import { findList, listName, listOfTask, type ListView } from "../core/applists.ts";
 
+/** A list's task works the tree alone (spec 190, the method's first rule): the web rule of the brief's head in its place. */
+export const LIST_WEB_RULE = "No web and no archive in this task: the tree alone (strom query, find, person, source); only `strom list add` writes.";
+
 /** At most so many people of the list named (a longer list: strom list show, page by page). */
 const PEOPLE_NAMED = 150;
 
