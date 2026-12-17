@@ -21,9 +21,11 @@ tell is left out or said as unknown, never guessed.
   the trade), then groups or single people with what the sources show of them;
   dates and places as the research has them.
 - **People of the last hundred years** (born or living since): their name and
-  their part on the list, no more — no illness, no court case, no divorce, no
-  address. Nobody living who is not on the list. The Strom app decides what of
-  living people it shows or shares.
+  their part on the list, no more — no date or year of birth, no age, no way
+  of kinship through other people, no illness, no court case, no divorce, no
+  address. The brief marks those who may be living ("may be living"); one whose
+  years the tree does not tell counts as living. Nobody living who is not on
+  the list. The Strom app decides what of living people it shows or shares.
 - Written in the research's language, plain, never addressed to the reader;
   at most 20000 characters (a page or two is plenty).
 

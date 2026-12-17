@@ -680,9 +680,10 @@ function pictureOf(tree: Tree, ref: string): { id: string; sha: string } | strin
 }
 
 /**
- * A description as taken (spec 190 W4): NFC, its line breaks \n, no control characters, never empty nor over
- * DESCRIPTION_MAX; headings only `## `; no HTML, no address of the web or of a file, no link; a picture only a line of its
- * own `![caption](I…)` of a picture of the app's tree. Its pictures' files (images) found here, never taken from a caller.
+ * A description as taken (spec 190 W4): NFC, its line breaks \n, no control nor format characters (but the joiners),
+ * never empty nor over DESCRIPTION_MAX; headings only `## `; no HTML, no address of the web or of a file, no link; a
+ * picture only a line of its own `![caption](I…)` of a picture of the app's tree. Its pictures' files (images) found
+ * here, never taken from a caller.
  */
 export function descriptionText(tree: Tree, raw: string): { text: string; images: { id: string; sha: string }[] } {
   const text = raw
@@ -690,6 +691,9 @@ export function descriptionText(tree: Tree, raw: string): { text: string; images
     .replace(/\r\n?/gu, "\n")
     .replace(/\t/gu, " ")
     .replace(/[^\P{Cc}\n]/gu, "")
+    // format characters (Cf) too: a bidi override or isolate turns names and dates round where the app draws the text, a
+    // zero width one hides in it (17. 12. N1); the joiners ZWJ and ZWNJ stay (an emoji, Persian, the Indic scripts)
+    .replace(/(?![\u200c\u200d])\p{Cf}/gu, "")
     .replace(/[ \u00A0]+$/gmu, "")
     .replace(/\n{3,}/gu, "\n\n")
     .trim();

@@ -165,6 +165,12 @@ test("spec 190 W4, W5: the description's task (strom list task --describe) first
   try {
     const { id, photo } = await setUp(w);
     await w.ok(["list", "add", "l-1", "P0002"], PERSON);
+    // 17. 12. N2: one born in 1950 with no death, one whose years the tree does not tell — both may be living
+    await w.ok(["person", "add", "Bořek /Lhoták/", "--sex", "M"]); // P0004
+    await w.ok(["event", "add", "P0004", "BIRT", "--date", "1950", "--place", "Dolní Lhota"]);
+    await w.ok(["person", "add", "Zbyněk /Lhoták/", "--sex", "M"]); // P0005
+    await w.ok(["list", "add", "l-1", "P0004"], PERSON);
+    await w.ok(["list", "add", "l-1", "P0005"], PERSON);
     const r = (await w.ok(["list", "task", "l-1", "--describe", "--json"], PERSON)).json;
     assert.deepEqual([r.list, r.again, r.describe], ["l-1", false, true]);
     const t = Tree.open(w.cwd, w.env).get<Task>(r.task)!;
@@ -176,6 +182,13 @@ test("spec 190 W4, W5: the description's task (strom list task --describe) first
     const brief = (await w.ok(["session", "start", r.task])).out;
     assert.match(brief, /# Method: a list's description/u);
     assert.match(brief, /People of the last hundred years/u);
+    assert.match(brief, /no date or year of birth, no age, no way\s+of kinship through other people/u);
+    // who may be living: their name and part only, no year the description could repeat; the others with their years
+    assert.match(brief, /\n- P0004 Bořek Lhoták \(may be living: only the name and the part on the list\)\n/u);
+    assert.match(brief, /\n- P0005 Zbyněk Lhoták \(may be living: only the name and the part on the list\)\n/u);
+    assert.doesNotMatch(brief, /1950/u);
+    assert.match(brief, /\n- P0001 Kapradin Lhoták [^\n]*1880/u);
+    assert.doesNotMatch(brief, /P0001 Kapradin Lhoták \(may be living/u);
     assert.match(brief, new RegExp(`- ${photo} Kapradin v uniformě — P0001 Kapradin Lhoták`, "u"));
     assert.match(brief, /strom list describe l-1 --text-file notes\/list-l-1\.md/u);
     assert.match(brief, /No web and no archive in this task/u);
