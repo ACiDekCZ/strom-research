@@ -342,7 +342,7 @@ export function takeAppRecords(tree: Tree, incoming: AppRecordsIn, refs: AppRefs
   let deleted = 0;
   // the lists as the app was given them (the research at the file's _STROM_HEAD), read once and only when needed
   let givenLists: AppItem[] | null | undefined;
-  const givenRows = (id: string): Set<string> | undefined => {
+  const givenRows = (id: string): { rows: Set<string>; described: string | null } | undefined => {
     if (givenLists === undefined) {
       givenLists = null;
       if (incoming.head && /^[0-9a-f]{7,64}$/iu.test(incoming.head))
@@ -357,7 +357,8 @@ export function takeAppRecords(tree: Tree, incoming: AppRecordsIn, refs: AppRefs
     if (!givenLists) return undefined;
     const it = givenLists.find((x) => x && x.id === id);
     const persons = it?.data && Array.isArray(it.data.personIds) ? it.data.personIds : [];
-    return new Set(persons.map((x) => personRef(tree, x)).filter((x): x is string => !!x));
+    const d = it?.data?.description;
+    return { rows: new Set(persons.map((x) => personRef(tree, x)).filter((x): x is string => !!x)), described: isObj(d) && typeof d.at === "string" ? d.at : null };
   };
   const merge = (kept: AppItem[], kind: AppItemKind, max: number): boolean => {
     let changed = false;
@@ -374,7 +375,8 @@ export function takeAppRecords(tree: Tree, incoming: AppRecordsIn, refs: AppRefs
         const was = kept[at]!;
         if (kind === "list" && was.base !== undefined && !was.del) {
           // a list strom wrote since the app's version it started from: the app's later one merged row by row (190 U1)
-          const merged = mergeListRows(tree, was, item, givenRows(it.id));
+          const given = givenRows(it.id);
+          const merged = mergeListRows(tree, was, item, given?.rows, given?.described);
           if (!merged) continue;
           kept[at] = merged;
         } else {
@@ -460,7 +462,7 @@ const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 
  * Without `given` (a file of no known head): a row written after the app's version is one it never had; any other it
  * lacks, left off. Written later than both (the app takes it back); the same as the kept one: nothing.
  */
-export function mergeListRows(tree: Tree, was: AppItem, incoming: AppItem, given?: ReadonlySet<string>): AppItem | undefined {
+export function mergeListRows(tree: Tree, was: AppItem, incoming: AppItem, given?: ReadonlySet<string>, givenDescribed?: string | null): AppItem | undefined {
   const t = (v: string | undefined) => timeOf(v) ?? 0;
   if (t(incoming.upd) <= t(was.base)) return undefined;
   if (incoming.del || !incoming.data) return t(incoming.upd) > t(was.upd) ? incoming : undefined;
@@ -497,6 +499,15 @@ export function mergeListRows(tree: Tree, was: AppItem, incoming: AppItem, given
   if (proposed.length) data.proposed = proposed;
   const reqAt = (r: unknown) => (isObj(r) && typeof r.at === "string" ? t(r.at) : -1);
   if (isObj(mine.request) && reqAt(mine.request) > reqAt(theirs.request)) data.request = mine.request;
+  // the description (spec 190 W4): the later one; strom's the app lacks — kept unless the app was given it (the person
+  // took it off there: `givenDescribed` the description's time at the file's head, null none; unknown head: written
+  // after the app's version is one it never had)
+  if (isObj(mine.description) && typeof mine.description.at === "string") {
+    const mineAt = mine.description.at;
+    if (isObj(theirs.description)) {
+      if (reqAt(mine.description) > reqAt(theirs.description)) data.description = mine.description;
+    } else if (givenDescribed !== undefined ? givenDescribed !== mineAt : t(mineAt) > t(incoming.upd)) data.description = mine.description;
+  }
   const strip = (d: Record<string, unknown>) => stringifyCanonical({ ...d, updated: null });
   if (strip(data) === strip(mine)) return undefined;
   // as the app sent it, later than strom's: taken as it came; else written later than both (an app's version older than

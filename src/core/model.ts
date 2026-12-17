@@ -1103,6 +1103,13 @@ export interface Task extends BaseRecord {
   instruction?: TaskInstruction;
   /** Its changes undone by the person (strom task undo, core/taskundo.ts): when, by whom, the history's head before. */
   undone?: TaskUndone;
+  /**
+   * What a task of a list does (origin list:<id>, spec 190 W4): "describe" writes the list's description; absent fills
+   * it in after its request. Optional: an older strom keeps it (and sees a task of a list).
+   */
+  listWork?: "describe";
+  /** The people a task of a list put on (strom list add in its session; GET /tasks: added, review). Optional. */
+  listAdded?: string[];
   origin: string;
   notes: Note[];
 }
