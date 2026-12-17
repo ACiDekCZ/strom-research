@@ -179,6 +179,9 @@ test("spec 190 W4, W5: the description's task (strom list task --describe) first
     assert.match(brief, new RegExp(`- ${photo} Kapradin v uniformě — P0001 Kapradin Lhoták`, "u"));
     assert.match(brief, /strom list describe l-1 --text-file notes\/list-l-1\.md/u);
     assert.match(brief, /No web and no archive in this task/u);
+    // the head says what writes in this task: the description, never `strom list add`
+    assert.match(brief, /only `strom list describe` writes/u);
+    assert.doesNotMatch(brief, /strom list add/u);
     fs.mkdirSync(path.join(w.cwd, "notes"), { recursive: true });
     fs.writeFileSync(path.join(w.cwd, "notes", "list-l-1.md"), `## Vojáci\n\nKapradin a Mlhoslav Lhotákovi.\n\n![Kapradin](${photo})\n`);
     await w.ok(["list", "describe", "l-1", "--text-file", "notes/list-l-1.md"]);
@@ -233,6 +236,30 @@ test("spec 190 W4, W5: the description's task (strom list task --describe) first
     await w.ok(["sync", send(later(), { name: "Vojáci z války", dynamic: false, personIds: ["@I1@", "@I2@", "@I3@"], sort: "old", description: own }, headOf(w)), "--apply"], PERSON);
     assert.deepEqual(itemOf(w, "l-1").data.description, own);
     assert.equal((await fail(w, ["list", "describe", "l-1", "--text", "x", "--json"], AGENT)).json.code, "list.by-person", "the app's own is the person's");
+    w.cleanup();
+  } finally {
+    clock.stop();
+  }
+});
+
+test("spec 190 W4: a description a real agent wrote (fixture, synthetic people) is taken as it is — headings, bullets, bold, its picture with its SHA-256", opts, async () => {
+  const clock = fixedClock();
+  const w = new World();
+  Object.assign(w.env, clock.env);
+  try {
+    const { photo } = await setUp(w);
+    // the agent's picture was I0004 of its research: here the photo of this tree
+    const written = fs.readFileSync(path.join(import.meta.dirname, "..", "fixtures", "list-description-agent.md"), "utf8");
+    assert.match(written, /^!\[[^\]]+\]\(I0004\)$/mu, "the fixture shows one picture of the tree's material");
+    const text = written.replace(/\(I0004\)/gu, `(${photo})`);
+    fs.mkdirSync(path.join(w.cwd, "notes"), { recursive: true });
+    fs.writeFileSync(path.join(w.cwd, "notes", "list-l-1.md"), text);
+    await w.ok(["list", "describe", "l-1", "--text-file", "notes/list-l-1.md", "--json"], AGENT);
+    const d = itemOf(w, "l-1").data.description;
+    assert.equal(d.text, text.trim(), "nothing of it changed");
+    assert.deepEqual([d.by, d.images], ["agent", [{ id: photo, sha: PHOTO_SHA }]]);
+    assert.equal(d.text.split("\n").filter((l: string) => l.startsWith("## ")).length, 3);
+    assert.ok(d.text.split("\n").filter((l: string) => l.startsWith("- **")).length >= 4, "the four on the list as bullets");
     w.cleanup();
   } finally {
     clock.stop();

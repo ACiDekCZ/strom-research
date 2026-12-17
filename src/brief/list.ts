@@ -13,8 +13,10 @@ import { isMaterial, materialPersons } from "../core/material.ts";
 import { inTree } from "../core/treemedia.ts";
 import type { Input } from "../core/model.ts";
 
-/** A list's task works the tree alone (spec 190, the method's first rule): the web rule of the brief's head in its place. */
-export const LIST_WEB_RULE = "No web and no archive in this task: the tree alone (strom query, find, person, source); only `strom list add` writes.";
+/** A list's task works the tree alone (spec 190, the method's first rule): the web rule of the brief's head in its place —
+ *  a filling in writes only `strom list add`, a description only `strom list describe` (its method says so too). */
+export const listWebRule = (task: Pick<Task, "listWork">): string =>
+  `No web and no archive in this task: the tree alone (strom query, find, person, source); only \`strom list ${listWorkOf(task) === "describe" ? "describe" : "add"}\` writes.`;
 
 /** At most so many people of the list named (a longer list: strom list show, page by page). */
 const PEOPLE_NAMED = 150;
