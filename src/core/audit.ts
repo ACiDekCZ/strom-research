@@ -363,6 +363,26 @@ export function saveBuiltin(tree: Tree, scope: HealthScope, builtin: Record<stri
   });
 }
 
+/** A run of the AI of this scope not ended yet: refused (health.running) — before anything is counted for a new one. */
+export function refuseRunning(tree: Tree, scope: HealthScope): void {
+  const running = liveRun(tree, scope);
+  if (running) throw new UsageError(`a tree check of this scope is not done yet: ${running.id} (task ${running.task})`, { code: "health.running", params: { id: running.id, task: running.task ?? "" }, hint: "strom health show " + running.id });
+}
+
+/**
+ * The built-in part of a run asked without it (strom health --ai --later: the app answered at once, 1217) kept in its
+ * report afterwards — counted outside the lock, written under it; a report that has one already is left as it is.
+ * True when written.
+ */
+export function keepBuiltin(tree: Tree, id: string, builtin: Record<string, unknown>): boolean {
+  return tree.withTreeLock(() => {
+    const r = readReport(tree, id);
+    if (!r || r.builtin) return false;
+    writeReport(tree, { ...r, builtin }, "health.keep", `tree check ${id}: its built-in part kept`);
+    return true;
+  });
+}
+
 /** The words of the task of an AI check (in the research's language: the queue and the app show them). */
 export interface RunTaskWords {
   what: (id: string) => string;
@@ -377,8 +397,7 @@ export interface RunTaskWords {
  */
 export function startRun(tree: Tree, o: { scope: HealthScope; ai: AuditType[]; changed?: boolean; since?: string; builtin?: Record<string, unknown>; sessions?: number; words: RunTaskWords }): { report: HealthReport; task: Task } {
   return tree.withTreeLock(() => {
-    const running = liveRun(tree, o.scope);
-    if (running) throw new UsageError(`a tree check of this scope is not done yet: ${running.id} (task ${running.task})`, { code: "health.running", params: { id: running.id, task: running.task ?? "" }, hint: "strom health show " + running.id });
+    refuseRunning(tree, o.scope);
     const id = nextId(tree);
     const at = now();
     const scopePeople = o.scope.kind === "person" ? [o.scope.id] : [];

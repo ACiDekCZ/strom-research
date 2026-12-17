@@ -4907,12 +4907,24 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
   const told = (req: http.IncomingMessage, res: http.ServerResponse) => {
     const started = Date.now();
     let body = "";
+    // the app stopped waiting before its answer (its time limit, the window closed): said then, and once more when
+    // the work it asked for ends — a write may go on and be committed (found: POST /health missing from the log,
+    // its tree check written a minute later, 1217)
+    let leftAt: number | undefined;
+    const route = () => masked(req.url).replace(/\?.*$/, "");
     const end = res.end.bind(res) as (...a: unknown[]) => http.ServerResponse;
     res.end = ((...a: unknown[]) => {
       if (typeof a[0] === "string" && a[0].length < 65536) body = a[0];
-      return end(...a);
+      const out = end(...a);
+      if (leftAt !== undefined) noteLive(root, `${req.method} ${route()} → ${res.statusCode}${saying()} (${Date.now() - started} ms; the app had stopped waiting after ${leftAt - started} ms)`);
+      return out;
     }) as typeof res.end;
-    res.on("finish", () => {
+    res.on("close", () => {
+      if (res.writableFinished || leftAt !== undefined) return;
+      leftAt = Date.now();
+      noteLive(root, `${req.method} ${route()} → no answer yet: the app stopped waiting (${leftAt - started} ms)`);
+    });
+    const saying = () => {
       let said: Record<string, unknown> = {};
       try {
         said = body ? (JSON.parse(body) as Record<string, unknown>) : {};
@@ -4925,8 +4937,10 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       if (Array.isArray(said.conflicts) && said.conflicts.length) marks.push(`conflicts ${said.conflicts.length}`);
       if (Array.isArray(said.skipped) && said.skipped.length) marks.push(`skipped ${said.skipped.length}`);
       const why = res.statusCode >= 400 ? String(said.text ?? said.reason ?? said.error ?? "").replace(/\s+/g, " ").slice(0, 300) : "";
-      const route = masked(req.url).replace(/\?.*$/, "");
-      noteLive(root, `${req.method} ${route} → ${res.statusCode}${marks.length ? ` · ${marks.join(", ")}` : ""}${why ? ` · ${why}` : ""} (${Date.now() - started} ms)`);
+      return `${marks.length ? ` · ${marks.join(", ")}` : ""}${why ? ` · ${why}` : ""}`;
+    };
+    res.on("finish", () => {
+      if (leftAt === undefined) noteLive(root, `${req.method} ${route()} → ${res.statusCode}${saying()} (${Date.now() - started} ms)`);
     });
   };
 
@@ -8029,6 +8043,29 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
    * health.now: may a run start it now — strom run --task T — and how many runs work). 400 health.body | health.scope,
    * 409 health.archive | health.running {id, task, now, working}, 503 research.busy.
    */
+  /**
+   * The built-in part of a run the app asked (strom health keep C…, 1217): counted by a strom of its own after the app
+   * was answered, outside the tree's lock until it writes; said in the log how it went.
+   */
+  const keepBuiltinLater = (id: string) => {
+    const started = Date.now();
+    const { command, args } = stromLauncher();
+    let child: ReturnType<typeof spawn>;
+    try {
+      child = spawn(command, [...args, "health", "keep", id, "--json"], { cwd: root, env: forApp(env, root), stdio: ["ignore", "ignore", "pipe"], windowsHide: true });
+    } catch (e) {
+      noteLive(root, `${id}: its built-in part not kept: ${errorText(e)}`);
+      return;
+    }
+    track(child);
+    let err = "";
+    child.stderr!.on("data", (d: Buffer) => (err += d.toString("utf8")).length > 4000 && (err = err.slice(-4000)));
+    child.on("error", (e) => noteLive(root, `${id}: its built-in part not kept: ${errorText(e)}`));
+    child.on("close", (code, signal) =>
+      noteLive(root, code === 0 ? `${id}: its built-in part kept (${Date.now() - started} ms)` : `${id}: its built-in part not kept (${code === null ? (signal ?? "a signal") : `exit ${code}`}${err.trim() ? `: ${err.trim().split("\n").at(-1)!.slice(0, 300)}` : ""})`),
+    );
+  };
+
   const healthWrite = (): AppWrite => {
     let before = "";
     let dry = false;
@@ -8050,11 +8087,13 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         }
         dry = body.dry === true;
         before = headHere();
-        // the estimate writes nothing: never holding the research (1216)
-        return { args: ["health", "--ai", [...new Set(ai as string[])].join(","), "--scope", sc.kind === "tree" ? "tree" : `${sc.kind}:${sc.id}`, ...(changed ? ["--changed"] : []), ...(dry ? ["--dry"] : [])], ...(dry ? { reads: true as const } : {}) };
+        // the estimate writes nothing: never holding the research (1216); the run asked at once, its built-in part (a
+        // minute and more on a large research: the app waits 30 s) kept in its report afterwards (1217)
+        return { args: ["health", "--ai", [...new Set(ai as string[])].join(","), "--scope", sc.kind === "tree" ? "tree" : `${sc.kind}:${sc.id}`, ...(changed ? ["--changed"] : []), ...(dry ? ["--dry"] : ["--later"])], ...(dry ? { reads: true as const } : {}) };
       },
       done(_tree, data, h) {
         if (dry) return { estimate: data.estimate, ...(data.changed ? { changed: data.changed } : {}), head: before, parent: before };
+        if (typeof data.id === "string" && isReportId(data.id)) keepBuiltinLater(data.id);
         // whether a run may start it now beside those at work (feature health.now): the app's "now" or "after"
         return { id: data.id, task: data.task, estimate: data.estimate, head: h, parent: before, ...runNow(runLimits(root, new Settings(env, {}))) };
       },

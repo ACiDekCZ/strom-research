@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { World, hasGit } from "../helpers.ts";
 import { fixedClock } from "../fixed-clock.ts";
 import { Tree, VERSION } from "../../src/core/tree.ts";
@@ -264,3 +265,64 @@ test("bridge (1216): the estimate of the tree check (dry) never holds the resear
     w.cleanup();
   }
 });
+
+test("bridge (1217): the tree check asked is answered without counting the built-in part (the budget: fewer records read than the research holds), kept in its report afterwards; a POST the app gave up on is in live.log twice — when it left, and when the work ended", bridged, async () => {
+  const { w, stop } = await world({});
+  try {
+    // a research of more records than the answer's budget: 300 sources of Lhota
+    const tree = Tree.open(w.cwd, w.env);
+    tree.withTreeLock(() => {
+      for (let i = 0; i < 300; i++) {
+        const id = tree.allocate("S");
+        const at = "2026-12-01T10:00:00.000Z";
+        tree.put({ id, type: "source", title: `Křest Lhota ${i}`, kind: "baptism", created: at, updated: at, form: "original", information: "primary", notes: [] } as never, { op: "source.add", targets: [id], summary: `+${id}` });
+      }
+    });
+    tree.commit("sources of Lhota");
+    const reads = path.join(w.home, "reads.log");
+    Object.assign(w.env, { NODE_OPTIONS: `${w.env.NODE_OPTIONS ?? ""} --import=${pathToFileURL(path.join(import.meta.dirname, "..", "read-counter.ts")).href}`, STROM_READS_LOG: reads });
+    const info = (await w.ok(["live", "start", "--json"])).json as { url: string };
+    try {
+      const asked = await ask(`${info.url}/health`, { ai: ["G"], scope: { kind: "tree" } });
+      assert.equal(asked.status, 200, JSON.stringify(asked.body));
+      const id = asked.body.id as string;
+      // kept afterwards, by a strom of its own
+      const kept = await until(() => readReport({ root: w.cwd }, id)?.builtin);
+      assert.ok((kept as { check?: unknown }).check, JSON.stringify(kept));
+      // (its strom ended: what it read written)
+      await until(() => /its built-in part kept \(\d+ ms\)/u.test(fs.readFileSync(path.join(w.cwd, ".strom", "live.log"), "utf8")));
+      const lines = fs.readFileSync(reads, "utf8").trim().split("\n").map((l) => l.split("\t") as [string, string]);
+      const of = (what: RegExp) => lines.filter(([, a]) => what.test(a)).map(([n]) => Number(n));
+      const answer = of(/^health --ai G --scope tree --later --json$/u);
+      assert.equal(answer.length, 1, JSON.stringify(lines));
+      assert.ok(answer[0]! < 300, `the answer read ${answer[0]} records`);
+      assert.ok(of(new RegExp(`^health keep ${id} --json$`, "u"))[0]! >= 300, JSON.stringify(lines));
+      // given up on (the app's 30 s; here a moment): said when it left, and again when it was written
+      await giveUp(`${info.url}/health`, { ai: ["A"], scope: { kind: "person", id: "P0002" } }, 150);
+      const log = await until(() => {
+        const t = fs.readFileSync(path.join(w.cwd, ".strom", "live.log"), "utf8");
+        return /POST \/…\/health → 200 \(\d+ ms; the app had stopped waiting after \d+ ms\)/u.test(t) ? t : undefined;
+      });
+      assert.match(log, /POST \/…\/health → no answer yet: the app stopped waiting \(\d+ ms\)/u);
+      // (its built-in part kept too, before the bridge ends)
+      await until(() => (fs.readFileSync(path.join(w.cwd, ".strom", "live.log"), "utf8").match(/its built-in part kept \(/gu) ?? []).length === 2);
+    } finally {
+      await w.run(["live", "stop"]);
+    }
+  } finally {
+    stop();
+    w.cleanup();
+  }
+});
+
+/** What `look` gives once it gives something (a strom of its own at work meanwhile). */
+async function until<T>(look: () => T | undefined, ms = 60_000): Promise<T> {
+  // (performance.now: the clock of the test is fixed)
+  const end = performance.now() + ms;
+  for (;;) {
+    const got = look();
+    if (got) return got;
+    if (performance.now() > end) throw new Error("not in time");
+    await new Promise((r) => setTimeout(r, 100));
+  }
+}
