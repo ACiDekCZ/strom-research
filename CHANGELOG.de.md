@@ -18,6 +18,9 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   den Läufen, die schon arbeiten, wenn die Grenze gleichzeitiger Läufe es erlaubt; eine beim Zeitlimit unfertig
   zurückgegebene Prüfung geht im selben Lauf weiter, höchstens bis zu ihrer Schätzung und einer Sitzung mehr.
   Eine Schätzung der Prüfung hält die Forschung nicht mehr fest, so startet eine aus der Strom-App angefragte Prüfung beim ersten Mal.
+  Eine aus der Strom-App angefragte Prüfung wird sofort geschrieben, ihr eingebauter Teil folgt. Befunde einer Prüfung,
+  als nächste angenommen (`strom audit accept --next`, auch aus der Strom-App), stellen ihre Aufgaben an den Anfang der
+  Warteschlange, in der angegebenen Reihenfolge.
 - **Ein Bild des Hauses:** strom sucht Bilder jedes Hauses in freien Quellen in seiner Nähe – in der freien
   Mediensammlung, unter den denkmalgeschützten Bauten der Wissensdatenbank, in alten freien Bildern seiner Gemeinde – und
   fügt eine aus dem Orthofoto geschnittene Ansicht hinzu. Ein Bild, das genau dieses Haus zeigt, wird mit Urheber,

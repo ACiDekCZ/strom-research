@@ -17,6 +17,9 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   już pracują, jeśli pozwala na to limit jednoczesnych przebiegów; sprawdzenie oddane niedokończone przy limicie czasu
   jest kontynuowane w tym samym przebiegu, najwyżej do swojej szacunkowej liczby sesji i jednej więcej.
   Szacowanie sprawdzenia nie blokuje już badania, więc sprawdzenie uruchomione z aplikacji Strom rusza za pierwszym razem.
+  Sprawdzenie zlecone z aplikacji Strom zostaje zapisane od razu, jego wbudowana część następuje potem. Ustalenia
+  sprawdzenia przyjęte jako następne (`strom audit accept --next`, także z aplikacji Strom) stawiają swoje zadania na
+  początku kolejki w podanej kolejności.
 - **Zdjęcie domu:** strom szuka obrazów każdego domu w wolnych źródłach w jego okolicy – w wolnej kolekcji mediów,
   wśród zabytkowych budynków bazy wiedzy, w starych wolnych obrazach jego gminy – i dodaje widok wycięty
   z ortofotomapy. Obraz, który pokazuje właśnie ten dom, zostaje przejęty do materiałów domu wraz z autorem, licencją

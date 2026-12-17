@@ -17,6 +17,8 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   když to dovolí limit souběžných běhů; kontrola vrácená nedokončená při časovém limitu pokračuje v témže běhu, nejvýš
   do svého odhadu a ještě jedné session.
   Odhad kontroly už výzkum nedrží, takže kontrola spuštěná z aplikace Strom se rozběhne napoprvé.
+  Kontrola zadaná z aplikace Strom se zapíše hned, její vestavěná část následuje. Nálezy kontroly přijaté jako další
+  (`strom audit accept --next`, i z aplikace Strom) dají své úkoly na začátek fronty v zadaném pořadí.
 - **Obrázek domu:** strom hledá obrázky každého domu ve volných zdrojích v jeho okolí – ve svobodné sbírce médií, mezi
   památkově chráněnými stavbami znalostní báze a ve starých volných obrázcích jeho obce – a přidá pohled vyříznutý
   z ortofotomapy. Obrázek, který ukazuje přímo ten dům, se převezme do materiálů domu s autorem, licencí a odkazem na
