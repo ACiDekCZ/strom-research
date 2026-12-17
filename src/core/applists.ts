@@ -696,7 +696,7 @@ export function descriptionText(tree: Tree, raw: string): { text: string; images
   if (!text) throw descRefused("no text (to take it off: --clear)");
   const length = [...text].length;
   if (length > DESCRIPTION_MAX) throw descRefused(`at most ${DESCRIPTION_MAX} characters (this one ${length})`, { max: String(DESCRIPTION_MAX), length: String(length) });
-  if (/<\s*[\p{L}\/!?]/u.test(text)) throw descRefused("no HTML: the app draws the text itself (## headings, - bullets, **bold**, *italics*)", { reason: "html" });
+  if (/<[\p{L}\/!?]/u.test(text)) throw descRefused("no HTML: the app draws the text itself (## headings, - bullets, **bold**, *italics*)", { reason: "html" });
   if (/[\p{L}\p{N}+.-]+:\/\//u.test(text) || /(^|[^\p{L}\p{N}\p{M}])www\./iu.test(text) || /(^|[^\p{L}\p{N}\p{M}])(?:mailto|javascript|vbscript):/iu.test(text) || /(^|[^\p{L}\p{N}\p{M}])data:[\p{L}]+\//iu.test(text))
     throw descRefused("no address of the web or of a file: what the tree holds, pictures only of its material", { reason: "address" });
   if (/(^|[^!])\[[^\]\n]*\]\([^)\n]*\)/u.test(text)) throw descRefused("no link: a picture is ![caption](I…) of the tree's material", { reason: "link" });

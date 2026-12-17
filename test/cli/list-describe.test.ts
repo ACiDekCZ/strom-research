@@ -132,6 +132,9 @@ test("spec 190 W4 (N3): strom list describe — headings, bullets and pictures o
       assert.equal((await fail(w, ["list", "describe", "l-1", "--text-file", "notes/odkaz.md", "--json"], AGENT)).json.params?.reason, "file");
     }
     assert.equal(fs.readFileSync(path.join(w.cwd, APP_LISTS_FILE), "utf8"), before, "nothing written");
+    // a "<" that starts no tag is text (a year, a comparison)
+    await w.ok(["list", "describe", "l-1", "--text", "narození < 1900, ročníky 3<4"], PERSON);
+    assert.equal(itemOf(w, "l-1").data.description.text, "narození < 1900, ročníky 3<4");
 
     // the person's own (the terminal): theirs; an agent never rewrites nor takes it off
     await w.ok(["list", "describe", "l-1", "--text-file", outside], PERSON);
