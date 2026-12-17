@@ -582,8 +582,13 @@ export type DecideDo = "accept" | "dismiss" | "undo";
  * The person's decisions on findings (strom audit accept|dismiss|undo, POST /audit): all or none, one commit. Accepted:
  * a task of the queue (its records about, done when the fix is), suggest-only said so; dismissed: never reported again;
  * undo: new again — an accepted one's task dropped while it has not started (else audit.started).
+ * next (accept only: strom audit accept --next, POST /audit … queue "next"): the tasks made now go next in the queue —
+ * the person's choice, as strom task order next (queueAt next, once) — in the order the findings are given: the first
+ * the latest chosen, each after it a millisecond before (the queue takes the latest "next" first). A finding accepted
+ * before keeps its task where it is.
  */
-export function decide(tree: Tree, ids: string[], how: DecideDo, by: "app" | "research", taskWords: (f: StoredFinding, lang: string) => { what: string; why: string; doneWhen: string; where: string }): { id: string; changed: boolean }[] {
+export function decide(tree: Tree, ids: string[], how: DecideDo, by: "app" | "research", taskWords: (f: StoredFinding, lang: string) => { what: string; why: string; doneWhen: string; where: string }, opts: { next?: boolean } = {}): { id: string; changed: boolean }[] {
+  if (opts.next && how !== "accept") throw new UsageError("next: only when findings are accepted", { code: "audit.body" });
   return tree.withTreeLock(() => {
     const file = readAudit(tree);
     const decisions = new Map(file.decisions.map((d) => [d.id, d]));
@@ -603,6 +608,8 @@ export function decide(tree: Tree, ids: string[], how: DecideDo, by: "app" | "re
     }
     const out: { id: string; changed: boolean }[] = [];
     const scopeAll = scopes(tree);
+    const chosen = Date.now();
+    let made = 0;
     for (const { report, finding } of found) {
       const d = decisions.get(finding.id);
       if (how === "undo") {
@@ -649,6 +656,7 @@ export function decide(tree: Tree, ids: string[], how: DecideDo, by: "app" | "re
             state: "open",
             origin: `${AUDIT_ORIGIN}${finding.id}`,
             asked: now(),
+            ...(opts.next ? { queueAt: { do: "next" as const, at: new Date(chosen - made++).toISOString() } } : {}),
           },
           (t) => `+${t} task of the finding ${finding.id} (${finding.type})`,
         ).id;

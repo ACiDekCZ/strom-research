@@ -560,8 +560,11 @@ register(
     writes: true,
     person: PERSON,
     args: [{ name: "finding", description: "the findings (A-1a2b3c4d …)", required: true, variadic: true }],
-    options: [{ name: "expect", type: "string", value: "<rev>", description: "refused if the findings changed since (the app's /status health.rev)" }],
-    examples: [`strom audit ${how} A-1a2b3c4d`, `strom audit ${how} A-1a2b3c4d G-5e6f7a8b`],
+    options: [
+      { name: "expect", type: "string", value: "<rev>", description: "refused if the findings changed since (the app's /status health.rev)" },
+      ...(how === "accept" ? [{ name: "next", type: "boolean" as const, description: "their tasks next in the queue, in the order given (the person's choice, as strom task order next); without it each takes its place in the queue" }] : []),
+    ],
+    examples: how === "accept" ? [`strom audit ${how} A-1a2b3c4d`, `strom audit ${how} A-1a2b3c4d G-5e6f7a8b --next`] : [`strom audit ${how} A-1a2b3c4d`, `strom audit ${how} A-1a2b3c4d G-5e6f7a8b`],
     run(ctx, { args, opts }) {
       const tree = ctx.tree();
       if (typeof opts.expect === "string" && opts.expect) {
@@ -569,7 +572,7 @@ register(
         if (rev !== opts.expect) throw new UsageError("the findings changed meanwhile: read them again", { code: "health.rev", params: { rev } });
       }
       const ids = listOf(args);
-      const done = decide(tree, ids, how as DecideDo, byOf(ctx), (f, lang) => findingTaskWords(f, lang, findRun(tree, f.id)));
+      const done = decide(tree, ids, how as DecideDo, byOf(ctx), (f, lang) => findingTaskWords(f, lang, findRun(tree, f.id)), { next: how === "accept" && opts.next === true });
       const decisions = decisionsOf(tree);
       const findings = ids.map((id) => {
         for (const r of listReports(tree, Infinity)) {
