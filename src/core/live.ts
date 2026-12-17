@@ -2380,6 +2380,21 @@ function readStopAsk(root: string): StopAsk | undefined {
 }
 
 /**
+ * The line of live.log when the bridge before still held the port a new one wants: "ended" only when it did end
+ * (stopped or killed); one that did not end when asked and the system could not say is the bridge (Windows, K076) is
+ * said left running, one that could not be ended said so (15. 12.: it said "ended" for both).
+ */
+export function heldPortNote(before: number, port: number, how: "stopped" | "killed" | "alive" | "unheard"): string {
+  const what =
+    how === "stopped" || how === "killed"
+      ? "ended"
+      : how === "unheard"
+        ? "it did not end when asked and the system could not say it is the bridge — left running"
+        : "it could not be ended";
+  return `the bridge before (${before}) still held port ${port}: ${what}`;
+}
+
+/**
  * End a bridge's process: asked to through its stop file (it says the end to the app, closes its streams and ends — the
  * same on every system), else (a bridge of an older strom, or one stuck) by a signal: SIGTERM where a process hears it,
  * and when it does not end within a while ended for good (SIGKILL; on Windows a signal is that at once). A bridge that
@@ -11647,7 +11662,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
           token = crypto.randomBytes(16).toString("hex");
           tries = 20;
         } else if (ended !== "gone") {
-          noteLive(root, `the bridge before (${before}) still held port ${wanted}: ended`);
+          noteLive(root, heldPortNote(before!, wanted, ended));
           tries = 1;
           if (ended === "stopped" || ended === "killed") again = 0;
         }

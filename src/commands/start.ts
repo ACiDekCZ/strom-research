@@ -646,7 +646,7 @@ register(
           // its note unreadable: the number not said
         }
         throw new StromError(`the bridge did not end when asked, and the system could not say whether process ${pid} is the bridge: it was sent nothing`, {
-          hint: `process ${pid} in the system's task manager: the bridge when it is node.exe — ended there; another program's number otherwise, left running (strom live stop again after the computer starts again)`,
+          hint: `process ${pid} in the system's task manager: the bridge when it is node.exe — ended there; otherwise another program has its number, left running (strom live stop again after the computer starts again)`,
           code: "live.unheard",
           params: { pid },
         });
