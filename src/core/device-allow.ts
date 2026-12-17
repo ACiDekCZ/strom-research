@@ -249,6 +249,9 @@ function writeAllowed(what: string, sub: string | undefined, act: string | undef
       if (n === 3 && act === "answer") return undefined;
       // an instruction given, its changes undone: the person's on the computer (spec 173)
       return deny(n === 3 && act === "undo" ? "tasks.undo" : "tasks");
+    case "lists":
+      // a list after the person's request starts an agent's work: the person's on the computer (spec 190)
+      return deny(sub === "task" ? "lists.task" : "lists");
     case "health":
     case "audit":
       // the AI checks asked or stopped, findings decided: only the computer with the research (spec 091 Q9)

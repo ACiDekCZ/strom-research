@@ -6,6 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { GedWriter } from "../../src/gedcom/lines.ts";
 import { parseGedcomText } from "../../src/gedcom/parse.ts";
+import { validateGedcom } from "../../src/gedcom/validate.ts";
 import { APP_DATA_MAX, cropOfObje, gedAppRecords, mapRefs, withoutAppRecords } from "../../src/core/apprecords.ts";
 
 const file = (lines: string[]) => parseGedcomText([...lines, "0 TRLR", ""].join("\n"));
@@ -80,6 +81,8 @@ test("fuzz: a _DATA cut into CONC lines anywhere — emoji, combining marks, CJK
     assert.doesNotMatch(w.toString(), /�/u);
     const node = parseGedcomText(w.toString()).records[0]!.children.find((c) => c.tag === "_DATA")!;
     assert.equal(node.raw ?? node.value, text, `round ${round}`);
+    // its lines no warning of the export's check (a person sees it at each export of a long list)
+    assert.deepEqual(validateGedcom(["0 HEAD", "1 CHAR UTF-8", ...lines.filter(Boolean), "0 TRLR"].join("\n")).filter((f) => /CONC/u.test(f.message)), [], `round ${round}`);
     // a combining mark never begins a line, an emoji's parts never on two
     for (const l of lines.filter((x) => x.startsWith("2 CONC "))) assert.doesNotMatch(l.slice(7), /^[̀-ͯ‍\u{1F3FB}-\u{1F3FF}]/u, l);
   }

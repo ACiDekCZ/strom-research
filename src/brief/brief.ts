@@ -60,6 +60,8 @@ import { HISTORY_WEB_RULE, historySections, localEventsSection, storyHistorySect
 import { placesIdentifySections } from "./places.ts";
 import { verifySection } from "./verify.ts";
 import { auditSections } from "./audit.ts";
+import { LIST_WEB_RULE, listSections } from "./list.ts";
+import { isListTask } from "../core/applists.ts";
 
 export { DEFAULT_BUDGET } from "../core/config.ts";
 import { DEFAULT_BUDGET, loadUserConfig, Settings } from "../core/config.ts";
@@ -1242,7 +1244,7 @@ export function buildBrief(
         ? `Working alone (strom run): nobody answers here, but the user may read this session afterwards (the run's output, its log) — every message of yours, the last one too, in ${langName(lang)}, about the work and never addressed to the user ("waits for a check", never "waits for you"); a step only the user can take goes into strom task wait.`
         : "",
       STROM_ONLY,
-      task && forHistory(task) ? HISTORY_WEB_RULE : webRule(new Settings(tree.env, {}).webPerHost(tree.config)),
+      task && isListTask(task) ? LIST_WEB_RULE : task && forHistory(task) ? HISTORY_WEB_RULE : webRule(new Settings(tree.env, {}).webPerHost(tree.config)),
       opts.deadline !== undefined ? briefClock(opts.deadline) : "",
     ].filter(Boolean).join("\n"),
   });
@@ -1294,6 +1296,9 @@ export function buildBrief(
     // a task of the tree check (spec 091): its method, the checks and the scope, nothing of the records' work
     const auditing = auditSections(tree, task, alone);
     if (auditing) return assemble([...sections, ...auditing], budget);
+    // a task of a list after the person's request (spec 190): its method, the request and the list, nothing of the records' work
+    const listing = listSections(tree, task, alone);
+    if (listing) return assemble([...sections, ...listing], budget);
 
   // 2. a review: what each item of the task is, as the tree has it
   if (task.origin.startsWith("review:") && task.where.length)
