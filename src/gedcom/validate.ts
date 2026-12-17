@@ -258,8 +258,10 @@ export function validateGedcom(text: string, opts: { strict?: boolean } = {}): G
       const ctx = contextOf(stack.slice(0, level));
       const allowed = ctx ? CHILDREN[ctx] : undefined;
       const parentTag = stack[level - 1]!;
+      // the app's list or view: its JSON cut into CONC lines anywhere, read literally (core/apprecords.ts)
+      const appData = parentTag === "_DATA" && (stack[0] === "_STROM_LIST" || stack[0] === "_STROM_VIEW");
       if (tag === "CONC" || tag === "CONT") {
-        if (!TEXT_TAGS.has(parentTag) && !["CONC", "CONT"].includes(parentTag) && (opts.strict || !JOINED_TAGS.has(parentTag))) add("warn", n, `${tag} under ${parentTag}`);
+        if (!appData && !TEXT_TAGS.has(parentTag) && !["CONC", "CONT"].includes(parentTag) && (opts.strict || !JOINED_TAGS.has(parentTag))) add("warn", n, `${tag} under ${parentTag}`);
       } else if (allowed && !allowed.includes(tag) && !(ctx === "SOUR" && (tag === "PAGE" || tag === "WWW") && !opts.strict)) add(tag.startsWith("_") ? "warn" : "error", n, `${tag} is not expected under ${ctx}`);
     }
     stack[level] = tag;
@@ -268,7 +270,7 @@ export function validateGedcom(text: string, opts: { strict?: boolean } = {}): G
     const mark = stack[0] === "HEAD" && (tag === "_STROM_PRIVACY" || tag === "_LIVING");
     if (tag.startsWith("_") && !mark && (opts.strict || !EXTENSIONS.has(tag))) add(opts.strict ? "error" : "warn", n, `non-standard tag ${tag}`);
     if (value !== undefined && value !== value.trim() && tag !== "CONC") add("warn", n, `value of ${tag} starts or ends with a space`);
-    if (tag === "CONC" && value !== undefined && (value.startsWith(" ") || value.endsWith(" "))) add("warn", n, "CONC value starts or ends with a space (readers may trim it)");
+    if (tag === "CONC" && value !== undefined && !(stack[1] === "_DATA" && (stack[0] === "_STROM_LIST" || stack[0] === "_STROM_VIEW")) && (value.startsWith(" ") || value.endsWith(" "))) add("warn", n, "CONC value starts or ends with a space (readers may trim it)");
     // _XREF: a record's xref in another file (spec 066 K3.2) — the shape of a pointer, pointing at nothing here
     if (value && /^@[^@ ]+@$/.test(value) && tag !== "CONC" && tag !== "CONT" && tag !== "NOTE") {
       if (tag !== "_XREF") pointers.push({ xref: value, line: n, tag });
