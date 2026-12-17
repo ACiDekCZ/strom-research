@@ -29,9 +29,11 @@ import {
   healthRev,
   isAuditType,
   isReportId,
+  keepBuiltin,
   listReports,
   markChecked,
   readReport,
+  refuseRunning,
   runInfo,
   saveBuiltin,
   scopeOf,
@@ -260,6 +262,7 @@ register(
       { name: "scope", type: "string", value: "<tree|line:G…|person:P…>", description: "what is checked (default: the whole tree)" },
       { name: "changed", type: "boolean", description: "the AI checks only of what changed since the last one of the same scope" },
       { name: "dry", type: "boolean", description: "with --ai: only what it would take (minutes, sessions, cost), nothing written" },
+      { name: "later", type: "boolean", description: "with --ai: the run asked at once, its built-in part kept in its report afterwards (strom health keep C…)" },
       { name: "save", type: "boolean", description: "keep the built-in part as a report C… (strom health list)" },
     ],
     examples: ["strom health", "strom health --json", "strom health --scope line:G0001", "strom health --ai default --dry", "strom health --ai G,A --scope person:P0001", "strom health --save"],
@@ -308,7 +311,10 @@ register(
           data: { estimate: est, ...(opts.changed ? { changed } : {}) },
         };
       }
-      const b = await builtinNow();
+      // a run of this scope not ended: refused before a minute is spent counting the built-in part (1217)
+      refuseRunning(tree, scope);
+      // --later (the bridge, the app waiting): the built-in part kept afterwards — a minute and more on a large research
+      const b = opts.later ? undefined : await builtinNow();
       const lang = tree.lang;
       const where = scopeWords(tree, scope);
       const { report, task } = startRun(tree, {
@@ -316,7 +322,7 @@ register(
         ai,
         changed: !!opts.changed,
         ...(changed.since ? { since: changed.since } : {}),
-        builtin: b as unknown as Record<string, unknown>,
+        ...(b ? { builtin: b as unknown as Record<string, unknown> } : {}),
         sessions: est.total.sessions,
         words: {
           what: (id) => phrase(lang, "health.what", { id, checks: ai.join(", ") }),
@@ -371,6 +377,25 @@ register(
         ),
         data: { report: info, findings },
       };
+    },
+  },
+  {
+    path: ["health", "keep"],
+    summary: "Keep the built-in part in the report of a run asked without it (strom health --ai --later); one that has it: nothing changed",
+    group: "analysis",
+    tree: true,
+    writes: true,
+    // counted outside the tree's lock (a minute and more on a large research), written under it
+    lock: "sections",
+    args: [{ name: "report", description: "the report (C…)", required: true }],
+    examples: ["strom health keep C0001"],
+    async run(ctx, { args }) {
+      const tree = ctx.tree();
+      const r = reportOr(tree, args[0]);
+      if (r.builtin) return { text: `${r.id}: its built-in part is kept already`, data: { id: r.id, kept: false } };
+      const b = await builtin(tree, ctx.env, { scope: r.scope, fixes: await fixesSeen(tree, ctx) });
+      const kept = keepBuiltin(tree, r.id, b as unknown as Record<string, unknown>);
+      return { text: kept ? `${r.id}: its built-in part kept` : `${r.id}: its built-in part is kept already`, data: { id: r.id, kept } };
     },
   },
   {
@@ -535,8 +560,11 @@ register(
     writes: true,
     person: PERSON,
     args: [{ name: "finding", description: "the findings (A-1a2b3c4d …)", required: true, variadic: true }],
-    options: [{ name: "expect", type: "string", value: "<rev>", description: "refused if the findings changed since (the app's /status health.rev)" }],
-    examples: [`strom audit ${how} A-1a2b3c4d`, `strom audit ${how} A-1a2b3c4d G-5e6f7a8b`],
+    options: [
+      { name: "expect", type: "string", value: "<rev>", description: "refused if the findings changed since (the app's /status health.rev)" },
+      ...(how === "accept" ? [{ name: "next", type: "boolean" as const, description: "their tasks next in the queue, in the order given (the person's choice, as strom task order next); without it each takes its place in the queue" }] : []),
+    ],
+    examples: how === "accept" ? [`strom audit ${how} A-1a2b3c4d`, `strom audit ${how} A-1a2b3c4d G-5e6f7a8b --next`] : [`strom audit ${how} A-1a2b3c4d`, `strom audit ${how} A-1a2b3c4d G-5e6f7a8b`],
     run(ctx, { args, opts }) {
       const tree = ctx.tree();
       if (typeof opts.expect === "string" && opts.expect) {
@@ -544,7 +572,7 @@ register(
         if (rev !== opts.expect) throw new UsageError("the findings changed meanwhile: read them again", { code: "health.rev", params: { rev } });
       }
       const ids = listOf(args);
-      const done = decide(tree, ids, how as DecideDo, byOf(ctx), (f, lang) => findingTaskWords(f, lang, findRun(tree, f.id)));
+      const done = decide(tree, ids, how as DecideDo, byOf(ctx), (f, lang) => findingTaskWords(f, lang, findRun(tree, f.id)), { next: how === "accept" && opts.next === true });
       const decisions = decisionsOf(tree);
       const findings = ids.map((id) => {
         for (const r of listReports(tree, Infinity)) {

@@ -821,9 +821,11 @@
 //                          now (work?do=tasks&task=T: strom run --task T, which takes a check given back unfinished up
 //                          again, up to its estimated sessions and one more); working: the runs at work (0: nothing
 //                          works) — in /status.health too, never in an archive (feature health.now, spec 184 K3a)
-//   POST <token>/audit/<id>  {do: accept|dismiss|undo, expect?}: strom audit accept|dismiss|undo by "app" — {finding,
-//                          rev}; POST <token>/audit {ids, do, expect?} {findings, rev} (one commit); 400 audit.body, 404
-//                          audit.unknown, 409 audit.started | health.rev {rev} (feature audit.decide). Never a device's
+//   POST <token>/audit/<id>  {do: accept|dismiss|undo, expect?, queue?}: strom audit accept|dismiss|undo by "app" — {finding,
+//                          rev}; POST <token>/audit {ids, do, expect?, queue?} {findings, rev} (one commit); 400 audit.body, 404
+//                          audit.unknown, 409 audit.started | health.rev {rev} (feature audit.decide). queue "next" (do
+//                          accept only): the tasks made go next in the queue, in the order of ids (strom audit accept
+//                          --next; feature audit.acceptNext); without it each takes its place. Never a device's
 //   GET <token>/directions/people  who is in which line: {people: {P…: [G…, …]}, places, lines, branches, rev, head} —
 //                          people: the narrowest line first, only active and paused ones; a line of descendants: its
 //                          person and their descendants within its generations (the app loads it when head changes;
@@ -2698,13 +2700,13 @@ const MEDIA_REF_UNKNOWN = "sync.media-ref-unknown";
 /** How many hashes POST /media/known takes at once. */
 export const MEDIA_KNOWN_MAX = 5000;
 
-export const BRIDGE_FEATURES = ["sync.again", "sync.undoneSince", "sync.takenBack", "sync.conflictEdit", "sync.since", "sync.ids", "family.noCouple", "family.alone", "adopt.transfer", "adopt.empty", "material.list", "person.titles", "media.codes", "hypothesis.links", "status.recent", "spend.readers", "hypothesis.intree", "archive.permission", "task.check", "waiting.groups", "waiting.sent", "waiting.note", "batch.kept", "live.end", "whats.new", "terminal.choice", "person.marriedSurname", "phone", "read.now", "read.sync", "excerpt.get", "log.sources", "material.assign", "material.thumb", "seal.foreign", "tree.state", "disk.full", "tree.notDownloaded", "sync.removed", "tree.kind", "experiments", "experiments.off", "experiments.link", "experiments.split", "history.events", "history.hide", "experiments.pace", "history.first", "history.regions", "history.hide.all", "history.skip", "history.map", "history.delete", "history.delete.restore", "stories.history", "history.place", "surnames.suggest", "surnames.read", "lineage.read", "duplicates.judge", "quality.dismiss", "quality.read", "person.primary", "fixes.list", "fixes.towns", "history.back", "places.identify", "places.answer", "places.undo", "tasks.offLine", "status.busy", "history.kinds", "history.align", "places.nameKinds", "directions.edit", "directions.order", "directions.found", "directions.people", "directions.places", "offLine.branches", "queue.own", "story.sources", "queue.page", "status.parts", "waiting.answer", "waiting.answer.edit", "browser.state", "working.place", "working.family", "working.helps", "hypotheses.decide", "sources.confirm", "read.sourceTask", "read.sourceTask.unsure", "read.choose", "read.choices.now", "read.source", "read.sourceEntry", "read.blindText", "read.kinds", "read.variantKind", "read.readerState", "live.idle", "live.stop", "live.start", "sources.proposal", "sources.proposal.undo", "origin", "origin.ids", "origin.import", "verify", "verify.bulk", "facts.confirm", "verify.stop", "verify.seen", "ged.stale", "facts.confirm.value", "ged.etag", "ged.imagesByHash", "hypothesis.decide.link", "hypotheses.accept.link", "sources.fields", "sources.split", "queue.search", "queue.next", "work.link", "run.tasks", "queue.kind", "work.tasks", "verify.tryFirst", "event.share", "citations.order", "sync.notWritten.codes", "citations.main", "citations.remove", "books", "media.app", "material.links", "material.edit", "material.uses", "material.sort", "tasks.audit", "handoffs", "material.sourceOf", "material.left", "material.sameAs", "material.accepted", "material.decided", "material.sortRun", "material.delete", "inbox.aside", "source.retract", "material.trees", "census", "house", "house.material", "house.confirm", "house.import", "house.auto", "house.request", "house.chat", "house.look", "house.story", "house.located", "house.lookKnown", "house.storyState", "house.lookImage", "agent.login", "name-status", "task.holds", "archive.holds", "media.queued", "media.known", "intake.auto", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sync.mediaRef", "person.contact", "person.marriageOrder", "media.list", "media.list.source", "waiting.gain", "sort.confirm", "working.saving", "waiting.retry", "sort.confirm.app", "run.confirm", "finds", "finds.person", "glance", "people.search", "waiting.import", "waiting.sentDay", "waiting.persons", "material.houses", "health", "health.ai", "audit.decide", "diary", "diary.range", "diary.search", "log.since", "diary.houses", "working.sessionSince", "queue.state", "queue.kinds", "queue.ownNext", "queue.bulk", "queue.searchPos", "task.takeBack", "run.choose", "settings.agent", "run.finish", "browser.fix", "books.whole", "books.fix", "inbox.zip", "ask", "find", "history.tasks", "history.plan", "history.drop.keep", "history.delete.bulk", "history.hide.bulk", "experiments.historyMode", "experiments.historyPlaces.on", "history.place.direct", "task.instruction", "task.undo", "app.records", "quality.house", "decide.here", "decide.parents", "decide.person", "decide.note", "decide.bulk", "decide.by", "decide.claims", "hypothesis.stays", "hypothesis.wrote", "waiting.check", "here.state", "ged.building", "house.picture", "house.takePicture", "directions.suggest", "health.now", "house.findPicture", "house.pictureKind", "settings.privatePictures", "house.manualTask", "house.locate", "house.requestMany", "house.storyMany", "material.regions", "material.regions.find", "regions.auto", "material.noSort"] as const;
+export const BRIDGE_FEATURES = ["sync.again", "sync.undoneSince", "sync.takenBack", "sync.conflictEdit", "sync.since", "sync.ids", "family.noCouple", "family.alone", "adopt.transfer", "adopt.empty", "material.list", "person.titles", "media.codes", "hypothesis.links", "status.recent", "spend.readers", "hypothesis.intree", "archive.permission", "task.check", "waiting.groups", "waiting.sent", "waiting.note", "batch.kept", "live.end", "whats.new", "terminal.choice", "person.marriedSurname", "phone", "read.now", "read.sync", "excerpt.get", "log.sources", "material.assign", "material.thumb", "seal.foreign", "tree.state", "disk.full", "tree.notDownloaded", "sync.removed", "tree.kind", "experiments", "experiments.off", "experiments.link", "experiments.split", "history.events", "history.hide", "experiments.pace", "history.first", "history.regions", "history.hide.all", "history.skip", "history.map", "history.delete", "history.delete.restore", "stories.history", "history.place", "surnames.suggest", "surnames.read", "lineage.read", "duplicates.judge", "quality.dismiss", "quality.read", "person.primary", "fixes.list", "fixes.towns", "history.back", "places.identify", "places.answer", "places.undo", "tasks.offLine", "status.busy", "history.kinds", "history.align", "places.nameKinds", "directions.edit", "directions.order", "directions.found", "directions.people", "directions.places", "offLine.branches", "queue.own", "story.sources", "queue.page", "status.parts", "waiting.answer", "waiting.answer.edit", "browser.state", "working.place", "working.family", "working.helps", "hypotheses.decide", "sources.confirm", "read.sourceTask", "read.sourceTask.unsure", "read.choose", "read.choices.now", "read.source", "read.sourceEntry", "read.blindText", "read.kinds", "read.variantKind", "read.readerState", "live.idle", "live.stop", "live.start", "sources.proposal", "sources.proposal.undo", "origin", "origin.ids", "origin.import", "verify", "verify.bulk", "facts.confirm", "verify.stop", "verify.seen", "ged.stale", "facts.confirm.value", "ged.etag", "ged.imagesByHash", "hypothesis.decide.link", "hypotheses.accept.link", "sources.fields", "sources.split", "queue.search", "queue.next", "work.link", "run.tasks", "queue.kind", "work.tasks", "verify.tryFirst", "event.share", "citations.order", "sync.notWritten.codes", "citations.main", "citations.remove", "books", "media.app", "material.links", "material.edit", "material.uses", "material.sort", "tasks.audit", "handoffs", "material.sourceOf", "material.left", "material.sameAs", "material.accepted", "material.decided", "material.sortRun", "material.delete", "inbox.aside", "source.retract", "material.trees", "census", "house", "house.material", "house.confirm", "house.import", "house.auto", "house.request", "house.chat", "house.look", "house.story", "house.located", "house.lookKnown", "house.storyState", "house.lookImage", "agent.login", "name-status", "task.holds", "archive.holds", "media.queued", "media.known", "intake.auto", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sync.mediaRef", "person.contact", "person.marriageOrder", "media.list", "media.list.source", "waiting.gain", "sort.confirm", "working.saving", "waiting.retry", "sort.confirm.app", "run.confirm", "finds", "finds.person", "glance", "people.search", "waiting.import", "waiting.sentDay", "waiting.persons", "material.houses", "health", "health.ai", "audit.decide", "audit.acceptNext", "diary", "diary.range", "diary.search", "log.since", "diary.houses", "working.sessionSince", "queue.state", "queue.kinds", "queue.ownNext", "queue.bulk", "queue.searchPos", "task.takeBack", "run.choose", "settings.agent", "run.finish", "browser.fix", "books.whole", "books.fix", "inbox.zip", "ask", "find", "history.tasks", "history.plan", "history.drop.keep", "history.delete.bulk", "history.hide.bulk", "experiments.historyMode", "experiments.historyPlaces.on", "history.place.direct", "task.instruction", "task.undo", "app.records", "quality.house", "decide.here", "decide.parents", "decide.person", "decide.note", "decide.bulk", "decide.by", "decide.claims", "hypothesis.stays", "hypothesis.wrote", "waiting.check", "here.state", "ged.building", "house.picture", "house.takePicture", "directions.suggest", "health.now", "house.findPicture", "house.pictureKind", "settings.privatePictures", "house.manualTask", "house.locate", "house.requestMany", "house.storyMany", "material.regions", "material.regions.find", "regions.auto", "material.noSort"] as const;
 
 /**
  * What only a research with its agent here does (accepts.read: none in an archive, nor where it waits for its agent);
  * finds: what an agent found, which an archive never says (GET finds answers none there).
  */
-const AGENT_FEATURES: ReadonlySet<string> = new Set(["agent.login", "material.sort", "material.decided", "run.lines", "run.agents", "run.stop", "run.limit", "run.choose", "settings.agent", "directions.move", "sort.confirm", "sort.confirm.app", "run.confirm", "finds", "finds.person", "house.import", "house.request", "house.chat", "house.story", "house.takePicture", "house.findPicture", "house.locate", "house.requestMany", "house.storyMany", "health.ai", "health.now", "audit.decide", "diary", "diary.range", "diary.search", "diary.houses", "ask", "history.plan", "history.place.direct", "experiments.historyMode", "experiments.historyPlaces.on", "material.regions.find", "regions.auto"]);
+const AGENT_FEATURES: ReadonlySet<string> = new Set(["agent.login", "material.sort", "material.decided", "run.lines", "run.agents", "run.stop", "run.limit", "run.choose", "settings.agent", "directions.move", "sort.confirm", "sort.confirm.app", "run.confirm", "finds", "finds.person", "house.import", "house.request", "house.chat", "house.story", "house.takePicture", "house.findPicture", "house.locate", "house.requestMany", "house.storyMany", "health.ai", "health.now", "audit.decide", "audit.acceptNext", "diary", "diary.range", "diary.search", "diary.houses", "ask", "history.plan", "history.place.direct", "experiments.historyMode", "experiments.historyPlaces.on", "material.regions.find", "regions.auto"]);
 const withoutAgent = (features: readonly string[]): readonly string[] => features.filter((f) => !AGENT_FEATURES.has(f));
 /**
  * The sample research (strom demo, spec 143 K2.2): looked through as a research, but nothing that starts or offers an
@@ -4907,12 +4909,24 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
   const told = (req: http.IncomingMessage, res: http.ServerResponse) => {
     const started = Date.now();
     let body = "";
+    // the app stopped waiting before its answer (its time limit, the window closed): said then, and once more when
+    // the work it asked for ends — a write may go on and be committed (found: POST /health missing from the log,
+    // its tree check written a minute later, 1217)
+    let leftAt: number | undefined;
+    const route = () => masked(req.url).replace(/\?.*$/, "");
     const end = res.end.bind(res) as (...a: unknown[]) => http.ServerResponse;
     res.end = ((...a: unknown[]) => {
       if (typeof a[0] === "string" && a[0].length < 65536) body = a[0];
-      return end(...a);
+      const out = end(...a);
+      if (leftAt !== undefined) noteLive(root, `${req.method} ${route()} → ${res.statusCode}${saying()} (${Date.now() - started} ms; the app had stopped waiting after ${leftAt - started} ms)`);
+      return out;
     }) as typeof res.end;
-    res.on("finish", () => {
+    res.on("close", () => {
+      if (res.writableFinished || leftAt !== undefined) return;
+      leftAt = Date.now();
+      noteLive(root, `${req.method} ${route()} → no answer yet: the app stopped waiting (${leftAt - started} ms)`);
+    });
+    const saying = () => {
       let said: Record<string, unknown> = {};
       try {
         said = body ? (JSON.parse(body) as Record<string, unknown>) : {};
@@ -4925,8 +4939,10 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       if (Array.isArray(said.conflicts) && said.conflicts.length) marks.push(`conflicts ${said.conflicts.length}`);
       if (Array.isArray(said.skipped) && said.skipped.length) marks.push(`skipped ${said.skipped.length}`);
       const why = res.statusCode >= 400 ? String(said.text ?? said.reason ?? said.error ?? "").replace(/\s+/g, " ").slice(0, 300) : "";
-      const route = masked(req.url).replace(/\?.*$/, "");
-      noteLive(root, `${req.method} ${route} → ${res.statusCode}${marks.length ? ` · ${marks.join(", ")}` : ""}${why ? ` · ${why}` : ""} (${Date.now() - started} ms)`);
+      return `${marks.length ? ` · ${marks.join(", ")}` : ""}${why ? ` · ${why}` : ""}`;
+    };
+    res.on("finish", () => {
+      if (leftAt === undefined) noteLive(root, `${req.method} ${route()} → ${res.statusCode}${saying()} (${Date.now() - started} ms)`);
     });
   };
 
@@ -8029,6 +8045,29 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
    * health.now: may a run start it now — strom run --task T — and how many runs work). 400 health.body | health.scope,
    * 409 health.archive | health.running {id, task, now, working}, 503 research.busy.
    */
+  /**
+   * The built-in part of a run the app asked (strom health keep C…, 1217): counted by a strom of its own after the app
+   * was answered, outside the tree's lock until it writes; said in the log how it went.
+   */
+  const keepBuiltinLater = (id: string) => {
+    const started = Date.now();
+    const { command, args } = stromLauncher();
+    let child: ReturnType<typeof spawn>;
+    try {
+      child = spawn(command, [...args, "health", "keep", id, "--json"], { cwd: root, env: forApp(env, root), stdio: ["ignore", "ignore", "pipe"], windowsHide: true });
+    } catch (e) {
+      noteLive(root, `${id}: its built-in part not kept: ${errorText(e)}`);
+      return;
+    }
+    track(child);
+    let err = "";
+    child.stderr!.on("data", (d: Buffer) => (err += d.toString("utf8")).length > 4000 && (err = err.slice(-4000)));
+    child.on("error", (e) => noteLive(root, `${id}: its built-in part not kept: ${errorText(e)}`));
+    child.on("close", (code, signal) =>
+      noteLive(root, code === 0 ? `${id}: its built-in part kept (${Date.now() - started} ms)` : `${id}: its built-in part not kept (${code === null ? (signal ?? "a signal") : `exit ${code}`}${err.trim() ? `: ${err.trim().split("\n").at(-1)!.slice(0, 300)}` : ""})`),
+    );
+  };
+
   const healthWrite = (): AppWrite => {
     let before = "";
     let dry = false;
@@ -8050,11 +8089,13 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         }
         dry = body.dry === true;
         before = headHere();
-        // the estimate writes nothing: never holding the research (1216)
-        return { args: ["health", "--ai", [...new Set(ai as string[])].join(","), "--scope", sc.kind === "tree" ? "tree" : `${sc.kind}:${sc.id}`, ...(changed ? ["--changed"] : []), ...(dry ? ["--dry"] : [])], ...(dry ? { reads: true as const } : {}) };
+        // the estimate writes nothing: never holding the research (1216); the run asked at once, its built-in part (a
+        // minute and more on a large research: the app waits 30 s) kept in its report afterwards (1217)
+        return { args: ["health", "--ai", [...new Set(ai as string[])].join(","), "--scope", sc.kind === "tree" ? "tree" : `${sc.kind}:${sc.id}`, ...(changed ? ["--changed"] : []), ...(dry ? ["--dry"] : ["--later"])], ...(dry ? { reads: true as const } : {}) };
       },
       done(_tree, data, h) {
         if (dry) return { estimate: data.estimate, ...(data.changed ? { changed: data.changed } : {}), head: before, parent: before };
+        if (typeof data.id === "string" && isReportId(data.id)) keepBuiltinLater(data.id);
         // whether a run may start it now beside those at work (feature health.now): the app's "now" or "after"
         return { id: data.id, task: data.task, estimate: data.estimate, head: h, parent: before, ...runNow(runLimits(root, new Settings(env, {}))) };
       },
@@ -8095,8 +8136,9 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
   });
 
   /**
-   * The person's decision on findings of the tree check (POST /audit/<id> {do, expect?}, POST /audit {ids, do, expect?},
-   * feature audit.decide): strom audit accept|dismiss|undo, all at once (one commit). One: {finding, rev}; many:
+   * The person's decision on findings of the tree check (POST /audit/<id> {do, expect?, queue?}, POST /audit {ids, do,
+   * expect?, queue?}, feature audit.decide; queue "next" with do accept: feature audit.acceptNext): strom audit
+   * accept [--next]|dismiss|undo, all at once (one commit). One: {finding, rev}; many:
    * {findings, rev}. 400 audit.body, 404 audit.unknown, 409 audit.started | health.rev {rev}, 503 research.busy.
    */
   const auditDecide = (one: string | undefined): AppWrite => {
@@ -8107,13 +8149,14 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       busyStatus: 503,
       max: 64 * 1024,
       ask(_tree, body) {
-        const allowed = one ? ["do", "expect"] : ["ids", "do", "expect"];
-        if (Object.keys(body).some((k) => !allowed.includes(k))) return bad(one ? `the body: {"do": "accept"|"dismiss"|"undo", "expect"?: "<health.rev>"}` : `the body: {"ids": ["A-1a2b3c4d", …], "do": "accept"|"dismiss"|"undo", "expect"?: "<health.rev>"}`);
+        const allowed = one ? ["do", "expect", "queue"] : ["ids", "do", "expect", "queue"];
+        if (Object.keys(body).some((k) => !allowed.includes(k))) return bad(one ? `the body: {"do": "accept"|"dismiss"|"undo", "expect"?: "<health.rev>", "queue"?: "next"}` : `the body: {"ids": ["A-1a2b3c4d", …], "do": "accept"|"dismiss"|"undo", "expect"?: "<health.rev>", "queue"?: "next"}`);
         if (typeof body.do !== "string" || !["accept", "dismiss", "undo"].includes(body.do)) return bad(`"do": "accept", "dismiss" or "undo"`);
+        if (body.queue !== undefined && (body.queue !== "next" || body.do !== "accept")) return bad(`"queue": "next", with "do": "accept" only`);
         if (body.expect !== undefined && (typeof body.expect !== "string" || !body.expect || body.expect.length > 40)) return bad(`"expect": the health.rev of /status`);
         const ids = one ? [one] : body.ids;
         if (!Array.isArray(ids) || !ids.length || ids.length > 500 || ids.some((id) => !isFindingId(id))) return bad(`"ids": the findings (A-1a2b3c4d …), 1 to 500`);
-        return { args: ["audit", body.do, ...(typeof body.expect === "string" ? [`--expect=${body.expect}`] : []), "--", ...new Set(ids as string[])] };
+        return { args: ["audit", body.do, ...(typeof body.expect === "string" ? [`--expect=${body.expect}`] : []), ...(body.queue === "next" ? ["--next"] : []), "--", ...new Set(ids as string[])] };
       },
       done(tree, data) {
         const findings = (data.findings ?? []) as unknown[];
