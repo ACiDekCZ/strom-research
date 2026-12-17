@@ -47,7 +47,11 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   Einmal in den Einstellungen erlaubt, bekommt jede als Foto einsortierte Datei eine solche Suche von selbst. Schickt
   die Strom-App eine andere Arbeitskopie des Fotos, werden die Rahmen zur Prüfung markiert, nie verschoben.
   Ein Rahmen wird sofort geschrieben, auch während der Agent seine Sitzung schließt.
-- **Änderungen aus der Strom-App bleiben:** ein Ort oder eine Angabe, in der Strom-App nur in Groß- und
+- **Zwei Nachnamen, und Änderungen aus der Strom-App bleiben:** ein Name nach einer Heirat lässt sich als ein
+  amtlicher Name mit beiden Nachnamen zeigen, zuerst diesem, danach dem Geburtsnamen (`strom name primary … --both`);
+  die beiden Namen bleiben in der Forschung getrennt, und die GEDCOM-Datei und die Strom-App tragen die Wahl in beide
+  Richtungen.
+  Ein Ort oder eine Angabe, in der Strom-App nur in Groß- und
   Kleinschreibung berichtigt, wird als Änderung geschrieben; ein Senden aus der Strom-App nimmt keine Zuschnitte von
   Porträts mehr weg, die die App nicht haben konnte, und die von einem früheren Senden weggenommenen Zuschnitte kommen
   nach dem Update einmal von selbst zurück, nach einer Sicherung.

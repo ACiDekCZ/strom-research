@@ -41,7 +41,10 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   obličeje. Po povolení v nastavení dostane takové hledání sám každý soubor roztříděný jako fotka. Když aplikace Strom
   pošle jinou pracovní kopii fotky, rámečky se označí ke kontrole, nikdy se neposunou.
   Rámeček se zapíše hned, i když agent právě zavírá svou session.
-- **Úpravy z aplikace Strom zůstanou:** místo nebo údaj opravený v aplikaci Strom jen ve velkých a malých písmenech se
+- **Dvě příjmení a úpravy z aplikace Strom:** jméno po sňatku se dá ukazovat jako jedno úřední jméno s oběma
+  příjmeními, nejdřív tím po sňatku a za ním rodným (`strom name primary … --both`); obě jména zůstávají ve výzkumu
+  zvlášť a soubor GEDCOM i aplikace Strom tu volbu nesou oběma směry.
+  Místo nebo údaj opravený v aplikaci Strom jen ve velkých a malých písmenech se
   zapíše jako úprava; odeslání z aplikace Strom už nesmaže ořezy portrétů, které aplikace nemohla mít, a ořezy smazané
   dřívějším odesláním se po aktualizaci jednou samy vrátí, předtím se výzkum zazálohuje.
   Odeslání z aplikace Strom se zapisuje na pozadí: aplikace hned ví, že se posílá, a když se nezapíše, dozví se proč.
