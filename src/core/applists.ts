@@ -393,9 +393,81 @@ export function requestText(raw: string): string {
   return text;
 }
 
-/** A new fixed list (empty). An agent's: origin agent. With a request, it is kept on the list. */
+/** The longest note of a list's highlight (user-perceived characters: the app's ALERT_NOTE_MAX). */
+export const ALERT_NOTE_MAX = 500;
+/** The ready-made symbols of a highlight (the app's ALERT_PRESETS). */
+const ALERT_PRESETS = ["story", "soldier", "document", "photo", "house", "verify", "memory"];
+
+/** A refusal of a highlight given with a new list's request. */
+const alertRefused = (why: string): UsageError => new UsageError(`--alert-json: ${why}`, { code: "list.body", hint: "strom help list task" });
+
+/** A highlight's symbol as the app keeps it (its sanitizeAlertSymbol): null, an emoji (one picture) or 1–3 letters or digits. */
+function alertSymbol(raw: unknown): { t: "emoji" | "text"; v: string } | null {
+  if (raw === null) return null;
+  if (!isObj(raw) || Object.keys(raw).some((k) => k !== "t" && k !== "v") || typeof raw.v !== "string") throw alertRefused('"symbol": null, {"t": "emoji", "v": "<one emoji>"} or {"t": "text", "v": "<1-3 letters or digits>"}');
+  const v = raw.v.normalize("NFC").trim();
+  if (raw.t === "text") {
+    if (!/^[\p{L}\p{N}]{1,3}$/u.test(v)) throw alertRefused('a text symbol is 1-3 letters or digits');
+    return { t: "text", v };
+  }
+  if (raw.t === "emoji") {
+    // one picture: no letter, digit nor a flag's letters (the app's cleanEmoji), the text form shown as a picture
+    if (!v || v.length > 32 || graphemes(v) !== 1 || /[\u{1F1E6}-\u{1F1FF}]/u.test(v) || !/\p{Extended_Pictographic}|\p{Emoji_Presentation}/u.test(v) || (/[\p{L}\p{N}]/u.test(v) && !/\p{Extended_Pictographic}/u.test(v)))
+      throw alertRefused("an emoji symbol is one picture");
+    return { t: "emoji", v: [...v].length === 1 && !/\p{Emoji_Presentation}/u.test(v) ? `${v}\uFE0F` : v };
+  }
+  throw alertRefused('a symbol\'s "t" is "emoji" or "text"');
+}
+
+/**
+ * A new list's highlight as the person set it in the Strom app (spec 189 W6), taken only in the app's own shape: on,
+ * symbol, where {card, table}, gift, preset, note (plain text, at most ALERT_NOTE_MAX). A value of another type or form is
+ * refused (list.body); a key the app does not know (a newer app's) is left out — nothing else is kept.
+ */
+export function alertArg(raw: unknown): Record<string, unknown> {
+  if (!isObj(raw)) throw alertRefused("the highlight as a JSON object");
+  const flag = (k: string): boolean | undefined => {
+    const v = raw[k];
+    if (v === undefined) return undefined;
+    if (typeof v !== "boolean") throw alertRefused(`"${k}": true or false`);
+    return v;
+  };
+  const out: Record<string, unknown> = { on: flag("on") ?? false };
+  if (raw.symbol !== undefined) out.symbol = alertSymbol(raw.symbol);
+  if (raw.where !== undefined) {
+    const w = raw.where;
+    if (!isObj(w) || Object.entries(w).some(([k, v]) => (k !== "card" && k !== "table") || typeof v !== "boolean")) throw alertRefused('"where": {"card": true|false, "table": true|false}');
+    out.where = { ...(w.card !== undefined ? { card: w.card } : {}), ...(w.table !== undefined ? { table: w.table } : {}) };
+  }
+  const gift = flag("gift");
+  if (gift !== undefined) out.gift = gift;
+  if (raw.preset !== undefined) {
+    if (typeof raw.preset !== "string" || !ALERT_PRESETS.includes(raw.preset)) throw alertRefused(`"preset": one of ${ALERT_PRESETS.join(", ")}`);
+    out.preset = raw.preset;
+  }
+  if (raw.note !== undefined) {
+    if (typeof raw.note !== "string") throw alertRefused('"note": plain text');
+    const note = raw.note.normalize("NFC").replace(/\r\n?/gu, "\n").replace(/[^\P{Cc}\n]/gu, " ").trim();
+    // (a character of many marks is one grapheme: the code units bounded too)
+    if (graphemes(note) > ALERT_NOTE_MAX || note.length > ALERT_NOTE_MAX * 16) throw alertRefused(`"note": at most ${ALERT_NOTE_MAX} characters`);
+    if (note) out.note = note;
+  }
+  return out;
+}
+
+/**
+ * A list's request is the person's own words (the brief quotes them as what the task is): never set by an agent — its
+ * session nor its shell (spec 190 U1, found by the check of 17 Dec: an agent's shell asked a task of its own words).
+ */
+export function refuseAgentRequest(tree: Tree, agent = false): void {
+  if (agent || writtenByAgent(tree))
+    throw taskRefused("list.session", "a list's request is the person's own (the Strom app, the person's terminal) — never an agent's, in a session or its shell", {}, 'strom list create "<name>" and strom list add — an agent works a list itself');
+}
+
+/** A new fixed list (empty). An agent's: origin agent. With a request (the person's alone), it is kept on the list. */
 export function createList(tree: Tree, rawName: string, o: { request?: string; alert?: Record<string, unknown> } = {}): { item: AppItem; view: ListView } {
   const name = nameArg(tree, rawName);
+  if (o.request !== undefined) refuseAgentRequest(tree);
   const request = o.request !== undefined ? requestText(o.request) : undefined;
   const id = newListId(tree);
   const at = now();
@@ -445,11 +517,11 @@ function taskRefused(code: string, message: string, params: Record<string, strin
 /**
  * The task "a list after the person's request" (W2): the list made (a new one) or its request set (an existing one), the
  * task first in the queue (the person asked). One open task a list: asked again, its request set and the same task
- * given (again: true). Refused inside an agent's session (the request is the person's: list.session) and in an archive
+ * given (again: true). Refused to an agent, its session or its shell (the request is the person's: list.session) and in an archive
  * or a research waiting for its agent (nobody would do it: list.agent).
  */
 export function askList(tree: Tree, ask: ListTaskAsk): { list: string; task: Task; again: boolean; made: boolean } {
-  if (/^N\d+$/u.test(tree.actor)) throw taskRefused("list.session", "a list's request is the person's own — not asked inside an agent's session", {}, 'strom list create "<name>" and strom list add — the session works a list itself');
+  refuseAgentRequest(tree);
   if (actsAsArchive(tree))
     throw taskRefused("list.agent", `no agent works in this research now (${stateOf(tree)}): a list's request waits for nobody to do it`, { state: stateOf(tree) }, "work with an agent switched on first (strom mode research), then the request");
   let found: { item: AppItem; view: ListView };

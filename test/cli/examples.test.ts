@@ -126,6 +126,8 @@ async function seeded(): Promise<World> {
   const probe = path.join(pluginDir(w, "example-archive"), ".test", "probe"); // a page saved while it was mapped
   fs.mkdirSync(probe, { recursive: true });
   fs.writeFileSync(path.join(probe, "viewer.html"), '<script src="/api/viewer.js"></script>\n<img src="/img/5359/1.jpg">\n');
+  // a list of people with the person's request (spec 190; before the session: the request never an agent's)
+  await w.ok(["list", "create", "Soldiers of the war", "--request", "muži, kteří sloužili ve válce"]);
   await w.ok(["session", "start"]); // for the example of session close
   await w.ok(["task", "done", "T0001", "--result", "zapsáno"]);
   await w.ok(["task", "add", "Sňatek rodičů", "--level", "link", "--where", "B0001", "--why", "jména rodičů", "--done-when", "zápis nalezen"]); // T0002, open
@@ -248,7 +250,6 @@ async function seeded(): Promise<World> {
   // the family tree imported (I0004) and the source made of it: the example of input delete --retract-sources
   assert.equal(Tree.open(w.cwd, w.env).get<Input>("I0004")?.source, "S0004", "the source of the family tree imported");
   // a list of people with an agent's row (spec 190): the examples of list show, add, remove, note
-  await w.ok(["list", "create", "Soldiers of the war", "--request", "muži, kteří sloužili ve válce"]);
   await w.ok(["list", "add", "Soldiers of the war", "P0002", "--why", "sloužil 1914–1918", "--source", "S0001"]);
   // the tree check's built-in part kept as a report (C0001): the examples of health show, audit list --run
   assert.equal((await w.ok(["health", "--save", "--json"])).json.id, "C0001");
@@ -282,7 +283,8 @@ test("every example in the help runs", opts, async () => {
       // the person's own instruction (task add --material|--instruction, spec 173): refused inside an agent's session — this
       // world keeps one open (for session close), so given at the person's terminal outside it (no session of its own)
       // …and so the person's request of a list (list task, spec 190)
-      const outside = (def.path.join(" ") === "task add" && argv.some((a) => a === "--material" || a === "--instruction")) || def.path.join(" ") === "list task" ? { env: { STROM_SESSION: "N9999" } } : {};
+      // (a list's request: the person's, as the Strom app's bridge runs it — never an agent's, in a session or its shell)
+      const outside: { env?: Record<string, string> } = def.path.join(" ") === "list task" ? { env: { STROM_FOR_APP: "1" } } : def.path.join(" ") === "task add" && argv.some((a) => a === "--material" || a === "--instruction") ? { env: { STROM_SESSION: "N9999" } } : {};
       const r = await w.run([...argv, ...(def.writes ? ["--dry-run"] : [])], person ? { tty: true, ...answers } : outside).finally(() => leaveRun?.());
       // a task returned to the agent (task wake --retry): this world has no images the agent's browser could save — its
       // answer that the task is not returned

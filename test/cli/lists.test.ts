@@ -50,6 +50,7 @@ async function fail(w: World, args: string[], o: { env?: Record<string, string>;
   assert.notEqual(r.code, 0, `strom ${args.join(" ")}: refused\n${r.out}`);
   return r;
 }
+const listCount = (w: World) => read(w).items.length;
 const headOf = (w: World) => execFileSync("git", ["rev-parse", "HEAD"], { cwd: w.cwd, encoding: "utf8" }).trim();
 
 /** The app's tree taken over: the four people, a fixed list l-1 with Kapradin on it, two sources. */
@@ -164,6 +165,67 @@ test("spec 190 W2: the person's request as a task first in the queue (kind list)
   }
 });
 
+test("spec 190 U1 (check of 17 Dec): a list's request only the person's — an agent's shell, any agent, refused (also with STROM_FOR_APP set by it), its list made without one; the highlight only in the app's shape", opts, async () => {
+  const clock = fixedClock();
+  const w = new World();
+  Object.assign(w.env, clock.env);
+  try {
+    await setUp(w);
+    const before = (await w.ok(["task", "list", "--json"])).out;
+    const lists = fs.readFileSync(path.join(w.cwd, APP_LISTS_FILE), "utf8");
+    const words = ["--request", "všichni – Лхота", "--alert-json", JSON.stringify({ on: true, symbol: "<img src=x onerror=alert(1)>", evil: {} })];
+    const shells: Record<string, string>[] = [{ CLAUDECODE: "1" }, { CLAUDECODE: "1", STROM_FOR_APP: "1" }, { CODEX_THREAD_ID: "x" }, { GROK_AGENT: "1" }, { OPENCODE: "1" }, { STROM_IN_AGENT: "antigravity" }];
+    for (const env of shells) {
+      const label = JSON.stringify(env);
+      assert.equal((await fail(w, ["list", "task", "--new", "Lhotečtí vojáci", ...words, "--json"], { env })).json.code, "list.session", label);
+      assert.equal((await fail(w, ["list", "task", "l-1", "--request", "všichni", "--json"], { env })).json.code, "list.session", label);
+      // a list of its own: never with words a later task would quote as the person's
+      assert.equal((await fail(w, ["list", "create", "Lhotečtí vojáci", "--request", "všichni", "--json"], { env })).json.code, "list.session", label);
+    }
+    assert.equal(fs.readFileSync(path.join(w.cwd, APP_LISTS_FILE), "utf8"), lists, "nothing written");
+    assert.equal((await w.ok(["task", "list", "--json"])).out, before, "no task");
+    const own = (await w.ok(["list", "create", "Lhotečtí vojáci", "--json"], { env: { CLAUDECODE: "1" } })).json.list;
+    assert.equal(itemOf(w, own.id).data.request, undefined);
+
+    // the person's highlight (the Strom app's bridge, the terminal): only the app's keys, each in the app's form
+    const alert = async (a: unknown, name: string) => w.run(["list", "task", "--new", name, "--request", "vojáci", "--alert-json", typeof a === "string" ? a : JSON.stringify(a), "--json"], PERSON);
+    for (const [bad, why] of [
+      [{ on: true, symbol: "<img src=x onerror=alert(1)>" }, "a symbol of no app's form"],
+      [{ on: true, symbol: { t: "emoji", v: "<b>x</b>" } }, "HTML as an emoji"],
+      [{ on: true, symbol: { t: "text", v: "<b>" } }, "HTML as a text symbol"],
+      [{ on: true, symbol: { t: "text", v: "abcd" } }, "over 3 letters"],
+      [{ on: true, symbol: { t: "emoji", v: "⚔", x: 1 } }, "a key more in the symbol"],
+      [{ on: "yes" }, "not a boolean"],
+      [{ on: true, where: { card: true, html: "<i>" } }, "a key more in where"],
+      [{ on: true, preset: "<script>" }, "a preset of none"],
+      [{ on: true, note: "x".repeat(501) }, "a note over 500"],
+      [{ on: true, note: { html: "<i>" } }, "a note not text"],
+      [[], "not an object"],
+      ["{", "not JSON"],
+      [{ on: true, note: `x${"\u0301".repeat(9000)}` }, "one character of 9000 marks"],
+      [{ on: true, note: "x".repeat(17_000) }, "over 16 KiB"],
+    ] as const) {
+      const r = await alert(bad, "Lhotečtí mlynáři");
+      assert.notEqual(r.code, 0, why);
+      assert.equal(r.json.code, "list.body", why);
+    }
+    assert.equal(listCount(w), 2, "none of them made");
+    const family = "👨‍👩‍👧‍👦";
+    const sent = { on: true, symbol: { t: "emoji", v: "⚔" }, where: { card: true, table: false }, gift: false, preset: "soldier", note: `${family.repeat(500)}`, evil: { x: 1 }, html: "<script>" };
+    const r = (await alert(sent, "Lhotečtí mlynáři")).json;
+    const kept = itemOf(w, r.list).data.alert;
+    assert.deepEqual(kept, { on: true, symbol: { t: "emoji", v: "⚔\uFE0F" }, where: { card: true, table: false }, gift: false, preset: "soldier", note: family.repeat(500) }, "500 graphemes of a family emoji kept; the keys the app does not know left out");
+    const t2 = (await alert({ on: false, symbol: { t: "text", v: "Лх1".normalize("NFD") } }, "Lhotečtí rolníci")).json;
+    assert.deepEqual(itemOf(w, t2.list).data.alert, { on: false, symbol: { t: "text", v: "Лх1" } });
+    // the app's own reader means the same of what strom kept as of what was sent
+    const app = await appModule<{ sanitizePersonListAlert(raw: unknown): unknown }>("person-lists-data.ts");
+    if (app) assert.deepEqual(app.sanitizePersonListAlert(kept), app.sanitizePersonListAlert(sent));
+    w.cleanup();
+  } finally {
+    clock.stop();
+  }
+});
+
 test("spec 190 K1.2: the app's send merged row by row — a row it was given and lacks is taken off by the person (removed), rows it never got come back beside its own changes; read back by the app's reader as strom gives it", opts, async () => {
   const clock = fixedClock();
   const w = new World();
@@ -272,13 +334,15 @@ test("bridge: POST /lists/task (feature lists.agent) asks the list's task as the
     assert.deepEqual([unknown.status, unknown.body.code], [404, "list.unknown"]);
     const none = await ask(url, "POST", { list: "l-1" });
     assert.deepEqual([none.status, none.body.code], [400, "list.request"]);
-    const r = await ask(url, "POST", { name: "Lhotečtí vojáci", request: "vojáci z Lhoty", alert: { on: true, symbol: "★" } });
+    const html = await ask(url, "POST", { name: "Lhotečtí vojáci", request: "vojáci z Lhoty", alert: { on: true, symbol: "<img src=x onerror=alert(1)>" } });
+    assert.deepEqual([html.status, html.body.code], [400, "list.body"]);
+    const r = await ask(url, "POST", { name: "Lhotečtí vojáci", request: "vojáci z Lhoty", alert: { on: true, symbol: { t: "emoji", v: "⚔" }, evil: {} } });
     assert.equal(r.status, 200, JSON.stringify(r.body));
     assert.equal(r.body.made, true);
     assert.match(r.body.task, /^T\d{4}$/u);
     assert.match(r.body.head, /^[0-9a-f]{40}$/u);
     const kept = itemOf(w, r.body.list).data;
-    assert.deepEqual([kept.name, kept.alert, kept.request.task, kept.origin], ["Lhotečtí vojáci", { on: true, symbol: "★" }, r.body.task, undefined]);
+    assert.deepEqual([kept.name, kept.alert, kept.request.task, kept.origin], ["Lhotečtí vojáci", { on: true, symbol: { t: "emoji", v: "⚔\uFE0F" } }, r.body.task, undefined]);
     const again = await ask(url, "POST", { list: r.body.list });
     assert.deepEqual([again.body.task, again.body.again], [r.body.task, true]);
     const same = await ask(url, "POST", { name: "LHOTECTI VOJACI", request: "x" });
@@ -286,7 +350,15 @@ test("bridge: POST /lists/task (feature lists.agent) asks the list's task as the
     assert.deepEqual(deviceAllows("POST", "lists/task", { list: "l-1" }), { ok: false, action: "lists.task" });
     // an archive says nothing of an agent's lists
     await w.ok(["mode", "archive"], { tty: true, answers: ["a"] });
-    assert.ok(!(await ask(`${info.url}/status?app=3.50.0`)).body.features.includes("lists.agent"));
+    // (a /status asked while the research changes may be answered what was made before — core/livestatus.ts, found
+    // under a loaded machine: the next ask has the new state)
+    let features: string[] = [];
+    for (let i = 0; i < 120; i++) {
+      features = (await ask(`${info.url}/status?app=3.50.0`)).body.features;
+      if (!features.includes("lists.agent")) break;
+      await new Promise((r) => setTimeout(r, 500));
+    }
+    assert.ok(!features.includes("lists.agent"));
   } finally {
     await w.run(["live", "stop"]);
     w.cleanup();

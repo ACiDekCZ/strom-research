@@ -9,8 +9,9 @@ import { lines, moreLine, paginate, table } from "../cli/format.ts";
 import { UsageError } from "../core/errors.ts";
 import type { Person } from "../core/model.ts";
 import { listOpt } from "../core/records.ts";
+import { isAgent } from "../core/which.ts";
 import { displayName, lifespan } from "../core/people.ts";
-import { addToList, askList, createList, findList, LIST_NOTE_MAX, LIST_REQUEST_MAX, listName, listViews, noteOnList, removeFromList, type ListView } from "../core/applists.ts";
+import { addToList, alertArg, askList, createList, findList, LIST_NOTE_MAX, LIST_REQUEST_MAX, listName, listViews, noteOnList, refuseAgentRequest, removeFromList, type ListView } from "../core/applists.ts";
 import type { Tree } from "../core/tree.ts";
 
 const who = (tree: Tree, id: string): string => {
@@ -99,10 +100,11 @@ register(
     tree: true,
     writes: true,
     args: [{ name: "name", required: true, description: "the list's name (unique in the research, any case and accent)", max: 120 }],
-    options: [{ name: "request", type: "string", value: "<words>", description: "which people belong on it, in words (kept on the list)", max: LIST_REQUEST_MAX }],
-    examples: ['strom list create "Millers of the parish"', 'strom list create "Millers of the parish" --request "everyone recorded as a miller"'],
+    options: [{ name: "request", type: "string", value: "<words>", description: "the person's words of which people belong on it, kept on the list (never an agent's)", max: LIST_REQUEST_MAX }],
+    examples: ['strom list create "Millers of the parish"'],
     run(ctx: Context, { args, opts }) {
       const tree = ctx.tree();
+      if (typeof opts.request === "string") refuseAgentRequest(tree, isAgent(ctx.env));
       const { view } = createList(tree, args[0]!, typeof opts.request === "string" ? { request: opts.request } : {});
       return { text: `${view.id} "${view.name}" made (fixed, empty) — people on it: strom list add ${view.id} P… --why "…"`, data: { list: listRow(view) } };
     },
@@ -184,8 +186,8 @@ register(
     description:
       "The person's words of which people belong on the list are kept on it; the task's agent puts on it only people not\n" +
       "on it yet, each with why and the source, and never anyone the person took off. Asked again (the Strom app's \"Fill in by\n" +
-      "the request\"): the same task while it is open, else a new one — the list filled in again. Not in an agent's session\n" +
-      "(the request is the person's) nor in an archive.",
+      "the request\"): the same task while it is open, else a new one — the list filled in again. Never by an agent, in its\n" +
+      "session nor its shell (the request is the person's), nor in an archive.",
     args: [{ name: "list", description: "an existing fixed list: its id or its whole name (else --new)" }],
     options: [
       { name: "new", type: "string", value: "<name>", description: "a new list of this name" },
@@ -196,16 +198,19 @@ register(
     run(ctx: Context, { args, opts }) {
       const tree = ctx.tree();
       if (args[0] !== undefined && opts.new !== undefined) throw new UsageError("a list or --new, not both", { code: "list.body", hint: "strom help list task" });
+      // the person's own (their terminal, the Strom app's bridge — never with an agent's marks): an agent's shell too is
+      // refused, whatever it sets (STROM_FOR_APP)
+      refuseAgentRequest(tree, isAgent(ctx.env));
       let alert: Record<string, unknown> | undefined;
       if (typeof opts["alert-json"] === "string") {
+        if (opts["alert-json"].length > 16 * 1024) throw new UsageError("--alert-json: at most 16 KiB", { code: "list.body" });
+        let a: unknown;
         try {
-          const a = JSON.parse(opts["alert-json"]) as unknown;
-          if (!a || typeof a !== "object" || Array.isArray(a)) throw new Error("not an object");
-          alert = a as Record<string, unknown>;
+          a = JSON.parse(opts["alert-json"]) as unknown;
         } catch {
           throw new UsageError("--alert-json: the highlight as a JSON object", { code: "list.body" });
         }
-        if (JSON.stringify(alert).length > 4000) throw new UsageError("--alert-json: at most 4000 characters", { code: "list.body" });
+        alert = alertArg(a);
       }
       const r = askList(tree, {
         ...(args[0] !== undefined ? { list: args[0] } : {}),
