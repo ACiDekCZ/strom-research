@@ -231,6 +231,8 @@ test("health: the bridge â€” features, /status.health, GET /health, /health/<Câ€
     assert.deepEqual(shown.findings.map((f: any) => f.id).sort(), [f1, f2].sort());
     assert.equal(shown.findings[0].lang, open(w).lang);
     assert.equal((await ask(`${info.url}/health/C0999`)).body.code, "health.unknown");
+    // the built-in parts of both kept by then (strom health keep after each answer, 1217: a commit of its own)
+    for (const id of ["C0001", "C0002"]) await keptIn(w, id);
     // decided: expect refused when stale, accept â†’ a task, many at once, dismissed by the app
     const rev = (await ask(`${info.url}/status`)).body.health.rev;
     const stale = await ask(`${info.url}/audit/${f1}`, { body: { do: "accept", expect: "0000000-000000" } });
@@ -276,3 +278,13 @@ test("health: the bridge â€” features, /status.health, GET /health, /health/<Câ€
     w.cleanup();
   }
 });
+
+/** The built-in part of a run the app asked, kept in its report and committed by a strom of its own (1217): the bridge says so when it ended. */
+async function keptIn(w: World, id: string): Promise<void> {
+  const end = performance.now() + 60_000;
+  const log = path.join(w.cwd, ".strom", "live.log");
+  while (!(fs.existsSync(log) && fs.readFileSync(log, "utf8").includes(`${id}: its built-in part kept (`))) {
+    if (performance.now() > end) throw new Error(`${id}: its built-in part not kept`);
+    await new Promise((r) => setTimeout(r, 100));
+  }
+}
