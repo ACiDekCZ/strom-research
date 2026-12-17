@@ -481,6 +481,7 @@ export const PHRASES = {
   "log.name.restore": "Name put back: {name} – {who}",
   "log.name.primary": "Shown by the name: {name} – {who}",
   "log.name.primary.clear": "Shown by the birth name again: {name} – {who}",
+  "log.name.primary.both": "Shown by both surnames: {name} – {who}",
   "log.name.now": "The name after the marriage now: {name} – {who}",
   "log.note.retract": "Note retracted: {name}",
   "log.note.restore": "Note put back: {name}",

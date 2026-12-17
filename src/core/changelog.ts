@@ -455,8 +455,9 @@ export function changeLines(tree: Tree, ops: Op[], subject: string, lang: string
       continue;
     }
     if (o.op === "name.primary") {
-      const m = /^\S+ shown by (.+?)( again \(|(?: \(was |$))/.exec(o.summary);
-      say(m ? phrase(lang, m[2] === " again (" ? "log.name.primary.clear" : "log.name.primary", { name: m[1]!.replace(/\//g, " ").replace(/\s+/g, " ").trim(), who: who(first) }) : changed(o));
+      // both surnames (spec 192): the name of two the person is shown by
+      const m = /^\S+ shown by (.+?)(?: \(both surnames: (.+?)\))?( again \(|(?: \(was |$))/.exec(o.summary);
+      say(m ? phrase(lang, m[3] === " again (" ? "log.name.primary.clear" : m[2] ? "log.name.primary.both" : "log.name.primary", { name: (m[2] ?? m[1]!).replace(/\//g, " ").replace(/\s+/g, " ").trim(), who: who(first) }) : changed(o));
       continue;
     }
     if (o.op === "name.now") {

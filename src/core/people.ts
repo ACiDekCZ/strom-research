@@ -203,14 +203,66 @@ export function currentName(p: Person): Name {
   return p.names.find((n) => n.primary) ?? primaryName(p);
 }
 
-/** A name without the mark of the one the person is shown by (Name.primary). */
+/** A name without the mark of the one the person is shown by (Name.primary, and its both surnames: Name.both). */
 export function withoutMark(n: Name): Name {
-  const { primary: _p, ...rest } = n;
+  const { primary: _p, both: _b, ...rest } = n;
   return rest;
 }
 
+/**
+ * Is the person shown by both surnames (spec 192): the marked name after a marriage says both (Name.both), the
+ * birth surname known and another — the name of two, else none (the marked name alone).
+ */
+export function bothSurnames(p: Person): { married: Name; birth: Name } | undefined {
+  const married = p.names.find((n) => n.primary);
+  if (!married?.both || married.kind !== "married") return undefined;
+  const birth = primaryName(p);
+  const same = (a: string, b: string) => a.normalize("NFC").trim().toLocaleLowerCase() === b.normalize("NFC").trim().toLocaleLowerCase();
+  if (birth === married || !birth.surname.trim() || !married.surname.trim() || same(birth.surname, married.surname)) return undefined;
+  return { married, birth };
+}
+
+/**
+ * The name the person is shown by as one name: the marked one (currentName) — of both surnames (spec 192) the one
+ * after the marriage, a space, the birth one ("Jana /Nováková Dvořáková/": the married name's given names and
+ * titles). Made up for showing and for another program's file, never kept.
+ */
+export function shownName(p: Person): Name {
+  const two = bothSurnames(p);
+  if (!two) return currentName(p);
+  // the titles of the name after a marriage, else those of the birth name (a title is the person's, not the surname's)
+  const titles = two.married.prefix || two.married.suffix ? {} : { ...(two.birth.prefix ? { prefix: two.birth.prefix } : {}), ...(two.birth.suffix ? { suffix: two.birth.suffix } : {}) };
+  return { ...two.married, ...titles, surname: `${two.married.surname.trim()} ${two.birth.surname.trim()}` };
+}
+
+/** The name the person would be shown by with this name marked (both: with both surnames, spec 192) — for saying a choice. */
+export function shownWith(p: Person, n: Name, both?: boolean): Name {
+  return shownName({ ...p, names: p.names.map((x) => (x === n ? { ...withoutMark(x), primary: true as const, ...(both ? { both: true as const } : {}) } : withoutMark(x))) });
+}
+
+/**
+ * A choice of the name a person is shown by as one value (a conflict's side, an undo): "" none, "Given /Surname/" the
+ * name marked, "both:Given /Surname/" the name after a marriage marked with both surnames (spec 192).
+ */
+export const BOTH_VALUE = "both:";
+
+export function markValue(n: Name | null | undefined, both?: boolean): string {
+  return n ? `${both ? BOTH_VALUE : ""}${gedcomName(n)}` : "";
+}
+
+/** The name marked as a person has it (markValue). */
+export function markedValue(p: Person): string {
+  const marked = p.names.find((n) => n.primary);
+  return markValue(marked, !!marked?.both && marked.kind === "married");
+}
+
+/** A value of markValue read back: the name's text (none: "") and whether both surnames. */
+export function readMarkValue(v: string): { text: string; both: boolean } {
+  return v.startsWith(BOTH_VALUE) ? { text: v.slice(BOTH_VALUE.length).trim(), both: true } : { text: v.trim(), both: false };
+}
+
 export function displayName(p: Person): string {
-  return formatName(currentName(p));
+  return formatName(shownName(p));
 }
 
 const STATUS_RANK: Record<string, number> = { proven: 0, probable: 1, possible: 2, lead: 3 };

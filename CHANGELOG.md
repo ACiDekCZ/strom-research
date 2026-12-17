@@ -7,7 +7,7 @@ The changes of each version in short. The full notes and the install lines are o
 
 ## 1.44.0
 
-*In preparation: the betas up to 1.44.0-beta.14. The section is complete with the release.*
+*In preparation: the betas up to 1.44.0-beta.15. The section is complete with the release.*
 
 - **Lists and answers from the Strom app:** a list asked for in the Strom app in words becomes a task of the research:
   the agent fills the list, each person with why and a source, the list stays to be edited by hand, and a person
@@ -46,7 +46,10 @@ The changes of each version in short. The full notes and the install lines are o
   by itself. When the Strom app sends another working copy of the photo, its frames are marked to be checked, never
   moved.
   A frame is written in moments, also while the agent closes its session.
-- **Edits from the Strom app kept:** a place or a value corrected in the Strom app in its capital and small letters
+- **Both surnames, and edits from the Strom app kept:** a name after a marriage can be shown as one official name
+  with both surnames, that one first and the birth one after it (`strom name primary … --both`); the two names stay
+  apart in the research, and the GEDCOM file and the Strom app carry the choice both ways.
+  A place or a value corrected in the Strom app in its capital and small letters
   alone is written as an edit; a send from the Strom app no longer takes off the crops of portraits the app could not
   hold, and the crops an earlier send took off are put back once by themselves after the update, with a backup first.
   A send from the Strom app is written in the background: the app knows at once that it is being sent, and learns

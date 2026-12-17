@@ -1315,6 +1315,7 @@ export const UI = {
   "ui.show.name.religious": "religious",
   "ui.show.name.alias": "alias",
   "ui.show.name.current": "current",
+  "ui.show.name.both": "current: both surnames",
   "ui.show.role.godparent": "godparent",
   "ui.show.role.witness": "witness",
   "ui.show.role.officiant": "officiant",

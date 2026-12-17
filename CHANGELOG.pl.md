@@ -7,7 +7,7 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
 
 ## 1.44.0
 
-*W przygotowaniu: bety do 1.44.0-beta.14. Sekcja będzie kompletna z wydaniem.*
+*W przygotowaniu: bety do 1.44.0-beta.15. Sekcja będzie kompletna z wydaniem.*
 
 - **Listy i odpowiedzi z aplikacji Strom:** lista zlecona w aplikacji Strom słowami staje się zadaniem badania: agent
   wypełnia listę, przy każdej osobie z powodem i źródłem, listę można dalej edytować ręcznie, a osoba usunięta ręcznie
@@ -45,7 +45,10 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   posortowany jako zdjęcie dostaje takie szukanie sam. Gdy aplikacja Strom wyśle inną kopię roboczą zdjęcia, ramki
   zostają oznaczone do sprawdzenia, nigdy nie są przesuwane.
   Ramka zostaje zapisana od razu, także gdy agent właśnie zamyka swoją sesję.
-- **Zmiany z aplikacji Strom zostają:** miejsce lub dana poprawione w aplikacji Strom tylko w wielkości liter zostają
+- **Dwa nazwiska i zmiany z aplikacji Strom:** nazwisko po ślubie można pokazywać jako jedno urzędowe nazwisko
+  złożone z obu nazwisk: najpierw tego po ślubie, a po nim rodowego (`strom name primary … --both`); oba nazwiska
+  pozostają w badaniu osobno, a plik GEDCOM i aplikacja Strom przenoszą ten wybór w obie strony.
+  Miejsce lub dana poprawione w aplikacji Strom tylko w wielkości liter zostają
   zapisane jako zmiana; wysłanie z aplikacji Strom nie usuwa już wykadrowań portretów, których aplikacja nie mogła mieć,
   a wykadrowania usunięte wcześniejszym wysłaniem wracają po aktualizacji jeden raz same, po wykonaniu kopii zapasowej.
   Wysłanie z aplikacji Strom jest zapisywane w tle: aplikacja od razu wie, że trwa wysyłanie, a gdy nie zostanie

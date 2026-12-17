@@ -38,7 +38,7 @@ import {
   type Union,
   type House,
 } from "./model.ts";
-import { cleanTitle, displayName, familiesAsChild, familiesAsPartner, gedcomName, gedcomTitledName, closesCircle, isAncestorOf, isBirthFamily, keepSides, notAName, parseName, primaryName, sameName, slashInName, withoutMark } from "./people.ts";
+import { cleanTitle, displayName, familiesAsChild, familiesAsPartner, gedcomName, gedcomTitledName, closesCircle, isAncestorOf, isBirthFamily, keepSides, notAName, parseName, primaryName, sameName, shownName, slashInName, withoutMark } from "./people.ts";
 import { foldText } from "./text.ts";
 import { latestVersion, linkKey, linksIn, sourcesNamed, storyLosses, storySources, type StoryLoss } from "./storykeep.ts";
 import { roleWord } from "./roles.ts";
@@ -890,9 +890,10 @@ export function addName(tree: Tree, id: string, input: NameInput): { person: Per
  * without adding it again — or, with no name, by the name of their identity again (the mark taken off). The user's
  * choice: never told from a record, never needs one.
  */
-export function markPrimaryName(tree: Tree, id: string, text: string | undefined, reason?: string, mark?: (name: Name) => Name): { person: Person; name: Name; was?: Name } {
+export function markPrimaryName(tree: Tree, id: string, text: string | undefined, reason?: string, mark?: (name: Name) => Name, both?: boolean): { person: Person; name: Name; was?: Name } {
   const wanted = text === undefined ? undefined : parseName(text);
   if (wanted && !wanted.given && !wanted.surname) throw new UsageError("the name is empty");
+  if (both && !wanted) throw new UsageError("both surnames need the name after the marriage", { hint: `strom name primary ${id} "<Given /Married surname/>" --both` });
   return tree.withTreeLock(() => {
     const p = requirePerson(tree, id);
     const was = p.names.find((n) => n.primary);
@@ -904,11 +905,16 @@ export function markPrimaryName(tree: Tree, id: string, text: string | undefined
         if (gone) throw new UsageError(`the name ${gedcomName(gone)} of ${id} was retracted: ${gone.retracted.reason}`, { hint: `right after all: strom name restore ${id} "${gedcomName(gone)}" --reason "…"`, code: "name.retracted", params: { name: gedcomName(gone), id, reason: gone.retracted.reason } });
         throw new UsageError(`${id} has no name ${gedcomName(wanted)}`, { hint: `its names: ${p.names.map((n) => `"${gedcomName(n)}"`).join(", ")} · a new one: strom name add ${id} "${gedcomName(wanted)}" --primary`, code: "name.none" });
       }
-      if (found.primary) throw new UsageError(`${id} is shown by ${gedcomName(found)} already`, { hint: `back to the name of their identity: strom name primary ${id} --clear` });
-      name = mark ? mark({ ...found, primary: true }) : { ...found, primary: true };
+      // both surnames (spec 192): the name after a marriage, then the birth surname — of a name after a marriage alone
+      if (both && (found.kind !== "married" || found === primaryName(p) || !primaryName(p).surname.trim()))
+        throw new UsageError(`both surnames are a name after a marriage (--kind married) with the birth surname after it: ${gedcomName(found)} is not one`, { hint: `its names: ${p.names.map((n) => `"${gedcomName(n)}"${n.kind ? ` (${n.kind})` : ""}`).join(", ")}` });
+      if (found.primary && !!found.both === !!both) throw new UsageError(`${id} is shown by ${gedcomName(found)}${both ? " with both surnames" : ""} already`, { hint: `back to the name of their identity: strom name primary ${id} --clear` });
+      const marked: Name = both ? { ...found, primary: true, both: true } : { ...withoutMark(found), primary: true };
+      name = mark ? mark(marked) : marked;
       const names = p.names.map((n) => (n === found ? name : n.primary ? withoutMark(n) : n));
       const updated: Person = { ...p, names, updated: now() };
-      tree.put(updated, { op: "name.primary", targets: [id], summary: `${id} shown by ${gedcomName(name)}${was ? ` (was ${gedcomName(was)})` : ""}`, ...(reason?.trim() ? { reason: reason.trim() } : {}) });
+      const shown = both ? ` (both surnames: ${gedcomName(shownName(updated))})` : "";
+      tree.put(updated, { op: "name.primary", targets: [id], summary: `${id} shown by ${gedcomName(name)}${shown}${was ? ` (was ${gedcomName(was)}${was.both ? " with both surnames" : ""})` : ""}`, ...(reason?.trim() ? { reason: reason.trim() } : {}) });
       settleProposals(tree, [id]);
       return { person: updated, name, ...(was ? { was } : {}) };
     }
@@ -1171,7 +1177,8 @@ export function mergePersons(tree: Tree, keepId: string, otherId: string, reason
       const same = other.names.find((o) => sameName(o, n));
       const cites = [...(n.citations ?? []), ...(same?.citations ?? []).filter((c) => !(n.citations ?? []).some((x) => x.source === c.source && x.locator === c.locator))];
       // the other shown by this same name, the kept one by none marked: shown by it
-      const mark = same?.primary && !keep.names.some((k) => k.primary) ? { primary: true as const } : {};
+      // (with its both surnames, spec 192)
+      const mark = same?.primary && !keep.names.some((k) => k.primary) ? { primary: true as const, ...(same.both ? { both: true as const } : {}) } : {};
       return cites.length ? { ...n, ...mark, citations: cites } : { ...n, ...mark };
     });
     // a name the person's research took back stays taken back (the other's retracted come along, for the history)

@@ -6,7 +6,7 @@
 
 import type { Conflict, Person } from "./model.ts";
 import { update } from "./records.ts";
-import { claimText, gedcomName, primaryName } from "./people.ts";
+import { claimText, gedcomName, markedValue, primaryName } from "./people.ts";
 import { now, type Tree } from "./tree.ts";
 import { proposalEvent } from "./proposals.ts";
 
@@ -43,8 +43,7 @@ export function proposalHolds(tree: Tree, c: Conflict): string | undefined {
       return (n.given ?? "") === (pr.name.given ?? "") && (n.surname ?? "") === (pr.name.surname ?? "") ? p.id : undefined;
     }
     // the name shown: the one proposed marked (its claim: "Given /Surname/"), or none marked where none was proposed
-    const marked = p.names.find((n) => n.primary);
-    return (marked ? gedcomName(marked) : "") === (c.claims[1]?.value ?? "") ? p.id : undefined;
+    return markedValue(p) === (c.claims[1]?.value ?? "") ? p.id : undefined;
   }
   const found = proposalEvent(tree, c);
   if (!found || found.owner.retracted) return undefined;

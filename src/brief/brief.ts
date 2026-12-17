@@ -214,7 +214,7 @@ function personBlock(tree: Tree, p: Person, depth: number, short = false): strin
   const out = [`  ${label(p)} ${p.sex}`];
   // other names, and where any name comes from
   if (p.names.length > 1 || p.names.some((n) => n.citations?.length))
-    out.push(`    names: ${p.names.map((n) => `${formatName(n)}${n.kind ? ` (${n.kind})` : ""}${n.primary ? " (shown by it)" : ""}${n.citations?.length ? ` ← ${citesOf(n.citations)}` : ""}`).join("; ")}`);
+    out.push(`    names: ${p.names.map((n) => `${formatName(n)}${n.kind ? ` (${n.kind})` : ""}${n.primary ? (n.both && n.kind === "married" ? " (shown by it, the birth surname after it: both surnames)" : " (shown by it)") : ""}${n.citations?.length ? ` ← ${citesOf(n.citations)}` : ""}`).join("; ")}`);
   // a residence of nothing but a contact is no fact to work on (spec 134 U11): never shown, its e-mail never in a brief
   for (const e of p.events.filter((x) => !x.retracted && !contactOnlyEvent(x))) out.push(eventLine(tree, e));
   out.push(...houseLines(tree, p));
