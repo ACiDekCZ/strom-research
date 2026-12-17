@@ -18,6 +18,7 @@ import { orderCitations, removedByUser } from "../core/citeorder.ts";
 import {
   ancestorGenerations,
   currentName,
+  shownName,
   displayName,
   familiesAsChild,
   familiesAsPartner,
@@ -206,7 +207,7 @@ function nameLine(n: Name, w: Words = ENGLISH): string {
   const status = n.status ? ` [${w.lang ? statusName(n.status, w.lang) : n.status}]` : "";
   const day = n.confirmed?.at.slice(0, 10);
   const confirmed = day ? ` · ${w.say("ui.show.name.confirmed", `confirmed against the scan ${day}`, { day: w.lang ? humanDay(n.confirmed!.at, w.lang) : day })}` : "";
-  return `${titledName(n)}${n.kind ? ` (${w.word("name", n.kind)})` : ""}${n.primary ? ` · ${w.word("name", "current")}` : ""}${status}${confirmed}${cites ? `  ← ${cites}` : ""}`;
+  return `${titledName(n)}${n.kind ? ` (${w.word("name", n.kind)})` : ""}${n.primary ? ` · ${n.both && n.kind === "married" ? w.say("ui.show.name.both", "current: both surnames") : w.word("name", "current")}` : ""}${status}${confirmed}${cites ? `  ← ${cites}` : ""}`;
 }
 
 /** What was taken back or corrected on a person and their facts, oldest first: the name or text as it was, when, by whom, why. */
@@ -416,7 +417,7 @@ register(
       const who = (x: Person) => (shown.add(x), relative(x, w));
       const out: (string | undefined)[] = [
         ...(removed ? [removed.line, ""] : []),
-        `${p.id} ${titledName(currentName(p))}${lifespan(p) ? ` (${lifespan(p)})` : ""}  ${w.lang ? w.word("sex", p.sex) : `sex ${p.sex}`}`,
+        `${p.id} ${titledName(shownName(p))}${lifespan(p) ? ` (${lifespan(p)})` : ""}  ${w.lang ? w.word("sex", p.sex) : `sex ${p.sex}`}`,
         ...(p.names.length > 1 || p.names.some((n) => n.citations?.length || n.status || n.confirmed) ? ["", w.say("ui.show.names", "names"), ...p.names.map((n) => `  ${nameLine(n, w)}`)] : []),
         "",
         w.say("ui.show.facts", "facts"),
@@ -634,31 +635,35 @@ register(
       "The user's choice, never told from a record (a divorce does not say it): the name is marked, every other name\n" +
       "stays as it is. person show, lists, the brief, the Strom app show the person by it; their identity — what a\n" +
       "correction (person edit --name), a citation of the person and pairing go by — stays the birth name. --clear takes\n" +
-      "the mark off: shown by the birth name again (the Strom app: by the married surname, as before).",
+      "the mark off: shown by the birth name again (the Strom app: by the married surname, as before). --both: the\n" +
+      "official surname is both, the name after the marriage and the birth one (kept both after a divorce): shown as\n" +
+      "\"Given Married Birth\", never joined in the data.",
     args: [
       { name: "person", description: "ID (P0001) or name", required: true },
       { name: "name", description: 'one of their names, surname in slashes: "Jana /Lhotová/" (none with --clear)' },
     ],
     options: [
       { name: "clear", type: "boolean", description: "take the mark off: no name chosen" },
+      { name: "both", type: "boolean", description: "of a name after a marriage (--kind married): both surnames, that one then the birth one" },
     ],
-    examples: ['strom name primary P0002 "Josef /Nowak/"', "strom name primary P0002 --clear"],
+    examples: ['strom name primary P0002 "Josef /Nowak/"', 'strom name primary P0002 "Josef /Lhoták/" --both', "strom name primary P0002 --clear"],
     run(ctx, { args, opts }) {
       const tree = ctx.tree();
       const p = resolvePerson(tree, args[0]!);
       if (opts.clear && args[1] !== undefined) throw new UsageError("a name or --clear, not both", { hint: `strom name primary ${p.id} "<Given /Surname/>" · strom name primary ${p.id} --clear` });
+      if (opts.clear && opts.both) throw new UsageError("--both or --clear, not both", { hint: `strom name primary ${p.id} "<Given /Married surname/>" --both` });
       if (!opts.clear && args[1] === undefined) throw new UsageError("which name?", { hint: `its names: ${p.names.map((n) => `"${gedcomName(n)}"`).join(", ")} · strom name primary ${p.id} "<Given /Surname/>" · --clear` });
       // the person's choice is theirs (spec 066); an agent's on a name of the user's or an import's only a proposal
       if (!tree.personWrites) {
         const index = opts.clear ? undefined : p.names.findIndex((n) => sameName(n, parseName(args[1]!)));
         const as = index === -1 ? undefined : primaryVerdict(p, index);
         if (as) {
-          const x = proposePrimary(tree, p, index, as, opts.reason as string | undefined);
+          const x = proposePrimary(tree, p, index, as, opts.reason as string | undefined, !!opts.both);
           const line = `the name ${p.id} is shown by is the user's choice (${as === "user" ? "the user's name" : "a name of an imported family tree"}): proposed (${x.conflict.id}${x.again ? ", proposed already" : ""}), not changed — the user decides`;
           return { text: lines(line, written(tree)), data: { person: p, proposed: x.conflict.id } };
         }
       }
-      const r = markPrimaryName(tree, p.id, opts.clear ? undefined : args[1], opts.reason as string | undefined, tree.personWrites ? (n) => ({ ...n, origin: { by: "user" } }) : undefined);
+      const r = markPrimaryName(tree, p.id, opts.clear ? undefined : args[1], opts.reason as string | undefined, tree.personWrites ? (n) => ({ ...n, origin: { by: "user" } }) : undefined, !!opts.both);
       return { text: written(tree), data: { person: r.person, name: r.name, ...(r.was ? { was: r.was } : {}) } };
     },
   },

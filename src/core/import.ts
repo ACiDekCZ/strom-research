@@ -26,6 +26,7 @@ import { fileNumber, planTrace, readTrace, takeTrace, type TracePlan } from "./i
 import { gedHouses, jsonHouses, takeHouses } from "./housesync.ts";
 import { gedAppRecords, takeAppRecords } from "./apprecords.ts";
 import { children, parseGedcomText, val, type GedNode } from "../gedcom/parse.ts";
+import { bothNamesRead, primaryMarkOf, settleBoth } from "./married.ts";
 
 export interface ImportResult {
   source: string;
@@ -278,7 +279,10 @@ function importedMarnm(r: GedNode, file: GedFile): Name[] {
 }
 
 export function importGedcom(tree: Tree, text: string, opts: { input: string; name: string; sha: string; pendingIds?: ReadonlyMap<string, readonly OriginalIds[]> }): ImportResult {
-  const { records, problems } = parseGedcomText(text);
+  const parsed = parseGedcomText(text);
+  const problems = parsed.problems;
+  // a person of both surnames (spec 192) in the shape of a file for other programs: as the Strom file has them
+  const records = parsed.records.map((r) => (r.tag === "INDI" ? bothNamesRead(r) : r));
   /** A file of the Strom app (its HEAD: 1 SOUR STROM): its own ways of writing are read as it means them. */
   const fromApp = stromAppFile(records.find((r) => r.tag === "HEAD"));
   const system = `gedcom:${opts.sha.slice(0, 12)}`;
@@ -589,14 +593,18 @@ export function importGedcom(tree: Tree, text: string, opts: { input: string; na
           // a slash inside a name ("/⟨K/Č⟩emenská/") is kept as "|": the name stays one GEDCOM can write
           const name: Name = { ...found, given: found.given.replace(/\//g, "|"), surname: found.surname.replace(/\//g, "|") };
           // the name the person is shown by now (the Strom file's mark, the user's choice): the first one marked
-          if (/^y(es)?$/i.test(val(n, "_STROM_PRIMARY")?.trim() ?? "")) name.primary = true;
+          // (both surnames, spec 192: the name after the marriage, then the birth one)
+          const mark = primaryMarkOf(n);
+          if (mark) name.primary = true;
+          if (mark === "BOTH") name.both = true;
           name.origin = originOf(n, "name");
           return name;
         })
         .map((n) => (n.given || n.surname ? n : { ...n, given: "?", surname: "" }))
         .map((n, i, all) => (n.primary && all.findIndex((m) => m.primary) !== i ? withoutMark(n) : n));
       // a married name other programs give apart (_MARNM): a name of the married kind, unless the person has it already
-      return [...names, ...importedMarnm(r, fromApp).filter((m) => !names.some((n) => sameName(n, m))).map((m) => ({ ...m, origin: { ...stamp } as ValueOrigin<"given" | "surname"> }))];
+      // (both surnames marked under another name: on the last name after a marriage, spec 192)
+      return settleBoth([...names, ...importedMarnm(r, fromApp).filter((m) => !names.some((n) => sameName(n, m))).map((m) => ({ ...m, origin: { ...stamp } as ValueOrigin<"given" | "surname"> }))]);
     };
 
     /** The Strom app keeps what a birth or death entry adds in the person's note ("Úmrtí: Věk: 61 let"): back to the fact; the other lines are returned. */
@@ -1018,7 +1026,7 @@ interface StromPerson {
   /** The surname after the (last) marriage (spec 010) and its given names when they are not the person's (its 3.26). */
   marriedSurname?: string;
   marriedFirstName?: string;
-  /** The name the person is shown by (spec 024): the birth one, the one after the marriage; none: no choice. */
+  /** The name the person is shown by (spec 024): the birth one, the one after the marriage, both surnames (spec 192); none: no choice. */
   primaryName?: string;
   /** How to reach the person (spec 134 U11): their e-mail addresses (the app from 3.32). */
   emails?: string[];
@@ -1294,9 +1302,9 @@ export function importStromJson(
       }
       const t = now();
       // the name after the marriage (spec 010) as its GEDCOM gives it: a name of the married kind after the birth one,
-      // the one the user chose to show the person by marked (spec 024)
+      // the one the user chose to show the person by marked (spec 024), both surnames on it (spec 192)
       const marriedAs = appMarriedName(sp);
-      const married: Name | undefined = marriedAs ? { ...parseName(marriedAs), kind: "married", ...(sp.primaryName === "married" ? { primary: true as const } : {}), origin: { by: "user", tree: true } } : undefined;
+      const married: Name | undefined = marriedAs ? { ...parseName(marriedAs), kind: "married", ...(sp.primaryName === "married" || sp.primaryName === "both" ? { primary: true as const } : {}), ...(sp.primaryName === "both" ? { both: true as const } : {}), origin: { by: "user", tree: true } } : undefined;
       const p: Person = {
         id: tree.allocate("P"),
         type: "person",

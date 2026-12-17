@@ -2,6 +2,7 @@
 // (its married-suggestion.ts lastMarriageSurnameIndex and marriage-order.ts marriagesInOrder).
 
 import type { Family, Name, Person } from "./model.ts";
+import type { GedNode } from "../gedcom/parse.ts";
 import { birthEvent, preferred, primaryName, sameFamilyName } from "./people.ts";
 
 const MONTH = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
@@ -107,4 +108,61 @@ export function namesInOrder(p: Person, marriages: MarriageOf[]): Name[] {
   const primary = primaryName(p);
   const married = p.names.filter((n) => n !== primary && n.kind === "married");
   return [primary, ...p.names.filter((n) => n !== primary && n.kind !== "married"), ...marriedInOrder(married, marriages)];
+}
+
+/** The mark of the name a person is shown by under a GEDCOM NAME (2 _STROM_PRIMARY): Y (yes), BOTH (both surnames, spec 192), else none. */
+export function primaryMarkOf(name: GedNode): "Y" | "BOTH" | undefined {
+  const v = name.children.find((c) => c.tag === "_STROM_PRIMARY")?.value.trim() ?? "";
+  return /^y(es)?$/i.test(v) ? "Y" : /^both$/i.test(v) ? "BOTH" : undefined;
+}
+
+/** The kind a NAME's TYPE says (GEDCOM's words, any case): "birth" (birth, maiden), "married", else none. */
+function nameTypeOf(name: GedNode): "birth" | "married" | undefined {
+  const t = name.children.find((c) => c.tag === "TYPE")?.value.trim().toLowerCase();
+  return t === "birth" || t === "maiden" ? "birth" : t === "married" ? "married" : undefined;
+}
+
+/**
+ * A person (INDI) of a file for other programs the Strom app writes for both surnames (spec 192 K1.7: the official name
+ * of two first, "1 NAME Jana /Nováková Dvořáková/" with 2 _STROM_PRIMARY BOTH, the birth name beside it with TYPE birth
+ * and the one after the marriage with TYPE married) read as the Strom file has it: the name of two left out (made up of
+ * the two, never a name of its own), the birth name first with what the first NAME said of the person's name (its
+ * status, origin, confirmation, titles, nickname, sources), the mark BOTH under the last name after a marriage. Any
+ * other person as it is — a first NAME of two surnames with no birth name beside it stays one surname (another
+ * program's "Nováková Dvořáková", a Spanish pair of birth surnames, is never both).
+ */
+export function bothNamesRead(r: GedNode): GedNode {
+  const names = r.children.filter((c) => c.tag === "NAME");
+  const first = names[0];
+  if (!first || primaryMarkOf(first) !== "BOTH") return r;
+  const birth = names.find((n, i) => i > 0 && nameTypeOf(n) === "birth");
+  if (!birth) return r;
+  const marriedAt = names.findLastIndex((n, i) => i > 0 && nameTypeOf(n) === "married");
+  const said = first.children.filter((c) => !["TYPE", "_STROM_PRIMARY", "GIVN", "SURN"].includes(c.tag) && !birth.children.some((b) => b.tag === c.tag && (c.tag === "NPFX" || c.tag === "NSFX")));
+  const born: GedNode = { ...birth, children: [...birth.children.filter((c) => c.tag !== "_STROM_PRIMARY"), ...said] };
+  const married = marriedAt > 0 ? names[marriedAt]! : undefined;
+  const rest = r.children.filter((c) => c !== first).map((c) => {
+    if (c === birth) return born;
+    if (c === married) return { ...c, children: [...c.children.filter((x) => x.tag !== "_STROM_PRIMARY"), { level: c.level + 1, tag: "_STROM_PRIMARY", value: "BOTH", line: first.line, children: [] }] };
+    if (c.tag === "NAME") return { ...c, children: c.children.filter((x) => x.tag !== "_STROM_PRIMARY") };
+    return c;
+  });
+  // the birth name in the first NAME's place
+  const at = r.children.indexOf(first);
+  const out = rest.filter((c) => c !== born);
+  out.splice(at, 0, born);
+  return { ...r, children: out };
+}
+
+/**
+ * The names of a person read with their marks (Name.primary, Name.both) settled as the Strom app settles them (spec
+ * 192): both surnames under a name other than one after a marriage (the birth name, a NAME of another kind) go to the
+ * last name after a marriage; none, no choice at all. Both on a name after a marriage stays there.
+ */
+export function settleBoth(names: Name[]): Name[] {
+  const marked = names.find((n) => n.primary);
+  if (!marked?.both || marked.kind === "married") return names;
+  const married = names.findLast((n) => n.kind === "married" && n !== marked);
+  const { primary: _p, both: _b, ...plain } = marked;
+  return names.map((n) => (n === marked ? plain : n === married ? { ...n, primary: true as const, both: true as const } : n));
 }

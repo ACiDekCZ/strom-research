@@ -257,6 +257,7 @@ function checkPerson(p: Partial<Person>, out: Problem[]): void {
       for (const t of ["prefix", "suffix"] as const) if (n[t] !== undefined && (typeof n[t] !== "string" || !n[t].trim())) out.push({ path: `names[${i}].${t}`, message: "must be a title (a string, not empty)" });
       if (n.kind !== undefined && !NAME_KINDS.includes(n.kind)) out.push({ path: `names[${i}].kind`, message: `must be one of ${NAME_KINDS.join(", ")}` });
       if (n.primary !== undefined && n.primary !== true) out.push({ path: `names[${i}].primary`, message: "must be true, or left out" });
+      if (n.both !== undefined && n.both !== true) out.push({ path: `names[${i}].both`, message: "must be true, or left out" });
       if (n.marriedNow !== undefined && n.marriedNow !== true) out.push({ path: `names[${i}].marriedNow`, message: "must be true, or left out" });
       checkCitations(n.citations, `names[${i}].citations`, out);
       if (n.status !== undefined && !NAME_STATUSES.includes(n.status as (typeof NAME_STATUSES)[number])) out.push({ path: `names[${i}].status`, message: `must be one of ${NAME_STATUSES.join(", ")}` });

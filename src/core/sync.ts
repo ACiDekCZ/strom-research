@@ -32,6 +32,7 @@ import { phrase } from "./phrases.ts";
 import { addChild, addEvent, addFamily, addName, addNote, editEvent, editPerson, findEventOwner, markPrimaryName, retractEvent, retractPerson } from "./actions.ts";
 import { exportGedcom, REFN_TYPE } from "../gedcom/export.ts";
 import { children, parseGedcomText, val, type GedNode } from "../gedcom/parse.ts";
+import { bothNamesRead, primaryMarkOf, settleBoth } from "./married.ts";
 import { APP_COUPLE_EVENTS, APP_EVENTS, appEventMarks, appLooseFamilies, appMarriedName, appNobody, appParticipants, appPersonEvent, appUnionFacts, childRelation, detailLine, factDetails, fromFlexDate, importDate, partnersAges, marnmNames, readGedName, readGedSex, stromAppFile, type StromEvent } from "./import.ts";
 import { humanAge, normalizeAge } from "./age.ts";
 import { appAge, appDate } from "./appshapes.ts";
@@ -55,7 +56,7 @@ import { actsAsArchive } from "./state.ts";
 import { appSides, claimOf } from "./conflicts.ts";
 import { userReading } from "./readers.ts";
 import { applyProposal, changedPerson, deletedImportSource, FACT_PARTS, factChanges, factRef, importSourceFor, importsOfHead, knownImportSource, markUnder, NAME_PARTS, nameRef, originOfMark, personChangedFact, primaryVerdict, proposedLine, proposeFact, proposeName, proposePrimary, proposeRetract, proposeSex, researchChangedFact, sexRef, verdictOf, type FactPart, type ImportMark, type ImportOf } from "./origin.ts";
-import { APP_DATA_FAMS_ORDER, APP_DATA_SEX_UNKNOWN, APP_DATA_SOURCE_FIELDS, appDataDecidesShares, appKnowsFamsOrder, appDataMainCitation, appDataPartNotes, appReadsMainCitation, appReadsNameStatus, appSendsPartNotes, appSendsUncite, appDecidesShares, appKeepsPeriods, appKeepsSourceFields, appKnowsPrimaryName, appReadsLines, appReadsSurnameGroups, appShowsVerify, isAppVersion } from "./stromapp.ts";
+import { APP_DATA_FAMS_ORDER, APP_DATA_SEX_UNKNOWN, APP_DATA_SOURCE_FIELDS, appDataDecidesShares, appKnowsFamsOrder, appDataMainCitation, appDataPartNotes, appReadsMainCitation, appReadsNameStatus, appSendsPartNotes, appSendsUncite, appDecidesShares, appKeepsPeriods, appKeepsSourceFields, appKnowsPrimaryBoth, appKnowsPrimaryName, appReadsLines, appReadsSurnameGroups, appShowsVerify, isAppVersion } from "./stromapp.ts";
 import { lineMarkOf, lineMarks, lineagesAt, planLines, setLineMark, undoLineMark, type LineChange, type LineMark } from "./lineages.ts";
 import { Settings } from "./config.ts";
 import { applySurnameChange, formsSaid, planSurnames, readMarkLines, readSurnames, surnamesAt, undoSurnameChange, type SurnameChange, type SurnameEntry, type SurnameMarks } from "./surnames.ts";
@@ -66,7 +67,7 @@ import { mendAll } from "./damaged.ts";
 import { APP_FROM, sentByApp } from "./originals.ts";
 import { inTree, servedCopy, servedWithMedia } from "./treemedia.ts";
 import { MediaReader, recordOfFile, storeRel, mimeOfForm, type MediaFact, type MediaResolve, type MediaUnreadable, type SMediaFile, type SMediaPlace } from "./appmedia.ts";
-import { cleanTitle, closesCircle, currentName, familiesAsPartner, formatName, foundTitles, gedcomTitledName, parseName, primaryName, sameName as sameWords, titledName } from "./people.ts";
+import { cleanTitle, closesCircle, familiesAsPartner, formatName, foundTitles, gedcomTitledName, markValue, parseName, primaryName, readMarkValue, sameName as sameWords, shownName, shownWith, titledName } from "./people.ts";
 import { canonicalize } from "./json.ts";
 import { askShorterNote, shorterAsked, shorterWaiting, SHORTER_ORIGIN } from "./shorternote.ts";
 import { appIdBlocks, entryOf, idsAdded, joinIds, livePerson, matchByIds, personIndex, withoutIds, type AddedIds, type IdBlock } from "./originalids.ts";
@@ -231,7 +232,8 @@ export interface SPerson {
   married?: string[];
   /**
    * The name they are shown by (spec 024, the user's choice) as the Strom app sees it: "birth" (names[0]), "married|<the
-   * name's key>" (the one name after a marriage the app keeps: the last), "none" (no choice, or a name the app has no
+   * name's key>" (the one name after a marriage the app keeps: the last), "both|<its key>" (both surnames, spec 192:
+   * that name, then the birth one; from an app before APP_KNOWS_PRIMARY_BOTH "none"), "none" (no choice, or a name the app has no
    * place for); undefined where the file says nothing of it (an app before APP_KNOWS_PRIMARY_NAME, its mark missing).
    */
   primary?: string;
@@ -924,7 +926,10 @@ function readingMarkOf(r: GedNode): { reading?: ReadingMark } {
 
 /** A GEDCOM file (or one of ours, in memory) as a snapshot; an unreadable one throws. */
 export function readGedcom(text: string, lang = "en", opts: ReadOptions = {}): Snapshot {
-  const { records, problems } = parseGedcomText(text);
+  const parsed = parseGedcomText(text);
+  const problems = parsed.problems;
+  // a person of both surnames (spec 192) in the shape of a file for other programs: as the Strom file has them
+  const records = parsed.records.map((r) => (r.tag === "INDI" ? bothNamesRead(r) : r));
   const head = records.find((r) => r.tag === "HEAD");
   /** A file of the Strom app (its HEAD: 1 SOUR STROM): its own ways of writing are read as it means them. */
   const fromApp = stromAppFile(head);
@@ -1090,10 +1095,14 @@ export function readGedcom(text: string, lang = "en", opts: ReadOptions = {}): S
     if (!ours && !names.length) continue;
     // the name they are shown by (spec 024) as the app sees it: its birth name (the first), its one name after a marriage
     // (the last TYPE married, else the last _MARNM), else none — a mark missing says it only in the research's own file
-    const mi = kept.findIndex(({ n }) => /^y(es)?$/i.test(val(n, "_STROM_PRIMARY")?.trim() ?? ""));
+    // — both surnames (spec 192, BOTH under any NAME): "both|<the key of its name after a marriage>", none without one
+    const mi = kept.findIndex(({ n }) => !!primaryMarkOf(n));
     const typed = names.filter((_, i) => i > 0 && i < kept.length && kept[i]!.name.kind === "married");
     const appMarried = typed.at(-1) ?? married.at(-1);
-    const primary = mi === 0 ? "birth" : mi > 0 && names[mi] === appMarried ? `married|${nameKey(names[mi]!)}` : mi > 0 || research ? "none" : undefined;
+    const both = mi >= 0 && primaryMarkOf(kept[mi]!.n) === "BOTH";
+    const primary =
+      both ? (appMarried ? `both|${nameKey(appMarried)}` : "none")
+      : mi === 0 ? "birth" : mi > 0 && names[mi] === appMarried ? `married|${nameKey(names[mi]!)}` : mi > 0 || research ? "none" : undefined;
     const facts = gedFacts(r, undefined, read);
     // a godparent other programs give the person (1 ASSO): theirs at the baptism, else the birth
     const host = facts.find((f) => kindOf(f.kind) === "BAPM") ?? facts.find((f) => f.kind === "BIRT");
@@ -1560,7 +1569,7 @@ export function readStromJson(data: unknown, lang = "en"): Snapshot {
     const married = appMarriedName(p);
     const names = [name, ...(married ? [married] : []), ...(p.nameVariants ?? [])].filter((n) => n.replace(/[/?\s]/g, ""));
     // the name the user chose to show them by (spec 024): the birth one, the one after the marriage; none said: nothing
-    const primary = p.primaryName === "birth" ? "birth" : p.primaryName === "married" && married ? `married|${nameKey(married)}` : undefined;
+    const primary = p.primaryName === "birth" ? "birth" : p.primaryName === "married" && married ? `married|${nameKey(married)}` : p.primaryName === "both" && married ? `both|${nameKey(married)}` : undefined;
     persons.set(key, {
       key,
       ...(key.startsWith("x:") ? {} : { fileId: String(p.id) }),
@@ -3574,6 +3583,8 @@ function planned(
   const partial = !!base && incoming.persons.size < base.persons.size / 2;
   // a file that says every choice of the name a person is shown by: its mark missing is the user's "none" (spec 024)
   const knowsPrimary = appKnowsPrimaryName(new Settings(tree.env, {}), incoming.appVersion);
+  // …and both surnames (spec 192): an app that sends them knows them; an older one never read BOTH (it saw no choice)
+  const knowsBoth = appKnowsPrimaryBoth(new Settings(tree.env, {}), incoming.appVersion) || [...incoming.persons.values()].some((x) => x.primary?.startsWith("both|"));
   // the user's confirmations against the scan (spec 065): of an app that is given them (APP_SHOWS_VERIFY) alone — an
   // older one never had them, so a mark it lacks is never taken back (nor one it has taken); a copy the app sent before
   // (_STROM_SINCE) counts its own of such an app alone
@@ -4260,12 +4271,14 @@ function planned(
    * where the research has none is taken.
    */
   const primaryDiff = (id: string, name: string, p: SPerson, o: SPerson, b: SPerson | undefined) => {
+    // both surnames (spec 192) as an app sees them: one before APP_KNOWS_PRIMARY_BOTH skipped BOTH — no choice
+    const seen = (v: string) => (!knowsBoth && v.startsWith("both|") ? "none" : v);
     const theirs = p.primary ?? (knowsPrimary ? "none" : undefined);
-    const mine = o.primary ?? "none";
+    const mine = seen(o.primary ?? "none");
     if (theirs === undefined || theirs === mine) return;
     let action: ChangeAction;
     if (b) {
-      const given = b.primary ?? "none";
+      const given = seen(b.primary ?? "none");
       if (theirs === given) return;
       action = mine !== given ? (edits === "user" ? "user" : "conflict") : "correct";
     } else {
@@ -4273,7 +4286,16 @@ function planned(
       action = "add";
     }
     // as the line says it: the name each side shows them by ("" none chosen)
-    const line = (x: SPerson, view: string) => (view === "birth" ? (x.names[0] ?? "") : (x.names.find((n) => `married|${nameKey(n)}` === view) ?? ""));
+    // (both surnames, spec 192: the name after the marriage with the birth surname after it)
+    const line = (x: SPerson, view: string) => {
+      if (view === "birth") return x.names[0] ?? "";
+      const two = view.startsWith("both|");
+      const n = x.names.find((m) => `${two ? "both" : "married"}|${nameKey(m)}` === view);
+      if (!n || !two) return n ?? "";
+      const m = parseName(n);
+      const birth = parseName(x.names[0] ?? "").surname.trim();
+      return birth ? gedcomName({ ...m, surname: `${m.surname.trim()} ${birth}` }) : n;
+    };
     push({ kind: "name.shown", action, person: id, name, shown: { theirs, mine }, text: line(p, theirs), wasName: line(o, mine) });
   };
 
@@ -7788,20 +7810,24 @@ export function applySync(
           if (!owner || !c.shown) break;
           const p = tree.get<Person>(owner)!;
           const target = nameOfView(p, c.shown.theirs);
+          // both surnames (spec 192): of a name after a marriage beside a birth surname alone
+          const both = !!target && c.shown.theirs.startsWith("both|");
+          if (both && (target.kind !== "married" || !primaryName(p).surname.trim())) break;
           const was = p.names.find((n) => n.primary);
-          if (target === undefined || (target === null ? !was : target.primary)) break;
+          const wasBoth = !!was?.both && was.kind === "married";
+          if (target === undefined || (target === null ? !was : target.primary && !!target.both === both)) break;
           if (c.action === "conflict") {
             const who = gedcomName(primaryName(p)).replace(/\//g, "").replace(/\s+/g, " ").trim();
-            const said = (n: Name | null | undefined) => (n ? formatName(n) : ui(tree.lang, "ui.conflict.primary.none"));
+            const said = (n: Name | null | undefined, two: boolean) => (n ? formatName(shownWith(p, n, two)) : ui(tree.lang, "ui.conflict.primary.none"));
             conflictOfEdit(
               tree,
               applied,
               owner,
               "NAME",
-              editTitle(tree.lang, who, ui(tree.lang, "ui.conflict.primary"), said(was), said(target)),
+              editTitle(tree.lang, who, ui(tree.lang, "ui.conflict.primary"), said(was, wasBoth), said(target, both)),
               [
-                { value: was ? gedcomName(was) : "", note: "the research: the name it shows the person by", text: said(was) },
-                { source: source.id, value: target ? gedcomName(target) : "", note: "the user's edit", text: said(target) },
+                { value: markValue(was, wasBoth), note: "the research: the name it shows the person by", text: said(was, wasBoth) },
+                { source: source.id, value: markValue(target, both), note: "the user's edit", text: said(target, both) },
               ],
               undefined,
               undefined,
@@ -7812,13 +7838,13 @@ export function applySync(
           // not the person's sync: the person's choice of a name of the user's or an import's only proposed (as name primary)
           const as = person ? undefined : primaryVerdict(p, target ? p.names.indexOf(target) : undefined);
           if (as) {
-            const x = proposePrimary(tree, p, target ? p.names.indexOf(target) : undefined, as, proposedWhy);
+            const x = proposePrimary(tree, p, target ? p.names.indexOf(target) : undefined, as, proposedWhy, both);
             if (!x.again) applied.push({ do: "conflict.add", id: x.conflict.id });
             proposed.push({ n: c.n, conflict: x.conflict.id, line: `the name ${owner} is shown by is the user's choice (${as === "user" ? "the user's name" : "a name of an imported family tree"}): proposed (${x.conflict.id}${x.again ? ", proposed already" : ""}), not changed — the user decides`, ...(x.again ? { again: true as const } : {}) });
             break;
           }
-          markPrimaryName(tree, owner, target ? gedcomName(target) : undefined, `the user's edit: ${reason}`);
-          applied.push({ do: "name.mark", id: owner, before: was ? gedcomName(was) : "" });
+          markPrimaryName(tree, owner, target ? gedcomName(target) : undefined, `the user's edit: ${reason}`, undefined, both);
+          applied.push({ do: "name.mark", id: owner, before: markValue(was, wasBoth) });
           break;
         }
         case "name.title": {
@@ -8293,7 +8319,8 @@ function nameOfView(p: Person, view: string): Name | null | undefined {
   if (view === "none") return null;
   const first = primaryName(p);
   if (view === "birth") return first;
-  const key = view.startsWith("married|") ? view.slice("married|".length) : undefined;
+  // both surnames (spec 192): its name after the marriage
+  const key = view.startsWith("married|") ? view.slice("married|".length) : view.startsWith("both|") ? view.slice("both|".length) : undefined;
   return key === undefined ? undefined : p.names.find((n) => n !== first && nameKey(gedcomName(n)) === key);
 }
 
@@ -8412,10 +8439,13 @@ export function takeSide(tree: Tree, x: Conflict, side: "user" | "research", rea
     const user = x.claims.find((c) => c.note === "the user's edit");
     const p = x.subject[0] ? tree.get<Person>(x.subject[0]) : undefined;
     if (!p || p.retracted || !user) throw new UsageError(`the person of ${x.id} is no longer in the research`, { hint: `strom conflict show ${x.id}` });
-    const target = user.value ? p.names.find((n) => sameWords(n, parseName(user.value))) : null;
-    if (target === undefined) throw new UsageError(`${p.id} has no name ${user.value} any more`, { hint: `strom person show ${p.id}` });
-    if (target ? !target.primary : p.names.some((n) => n.primary)) markPrimaryName(tree, p.id, target ? gedcomName(target) : undefined, `the user's edit (${x.id}): ${reason}`);
-    return `${p.id} shown as ${gedcomName(currentName(tree.get<Person>(p.id)!))}`;
+    // (both surnames, spec 192: "both:Given /Surname/")
+    const wanted = readMarkValue(user.value);
+    const target = wanted.text ? p.names.find((n) => sameWords(n, parseName(wanted.text))) : null;
+    if (target === undefined) throw new UsageError(`${p.id} has no name ${wanted.text} any more`, { hint: `strom person show ${p.id}` });
+    const both = wanted.both && !!target;
+    if (target ? !target.primary || !!target.both !== both : p.names.some((n) => n.primary)) markPrimaryName(tree, p.id, target ? gedcomName(target) : undefined, `the user's edit (${x.id}): ${reason}`, undefined, both);
+    return `${p.id} shown as ${gedcomName(shownName(tree.get<Person>(p.id)!))}`;
   }
   // a name or a sex the user gave in the Strom app (found on Mac: --take refused for them, only for facts and parents)
   if (!x.edit && (x.fact === "NAME" || x.fact === "SEX")) {
@@ -8961,10 +8991,12 @@ export function undoSync(tree: Tree, input: SyncInput, kept?: UndoKept[]): numbe
       case "name.mark": {
         // the name the person was shown by before the user's choice (none: no mark)
         const p = tree.get<Person>(a.id);
-        const was = String(a.before ?? "");
-        const back = was ? p?.names.find((n) => sameWords(n, parseName(was))) : null;
-        if (!p || back === undefined || (back === null ? !p.names.some((n) => n.primary) : back.primary)) break;
-        markPrimaryName(tree, a.id, back ? gedcomName(back) : undefined, reason);
+        // (both surnames, spec 192: "both:Given /Surname/")
+        const was = readMarkValue(String(a.before ?? ""));
+        const back = was.text ? p?.names.find((n) => sameWords(n, parseName(was.text))) : null;
+        const both = was.both && !!back;
+        if (!p || back === undefined || (back === null ? !p.names.some((n) => n.primary) : back.primary && !!back.both === both)) break;
+        markPrimaryName(tree, a.id, back ? gedcomName(back) : undefined, reason, undefined, both);
         break;
       }
       case "name.title": {

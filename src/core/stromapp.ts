@@ -565,6 +565,28 @@ export function appKnowsPrimaryName(settings: Settings, version?: string): boole
 }
 
 /**
+ * The first Strom app that knows both surnames as one official name (spec 192, the app's ZADANI_VYZKUM_dvojite-prijmeni.md):
+ * it writes 2 _STROM_PRIMARY BOTH under the name after a marriage (its Person.primaryName both) and reads it back. The
+ * research writes BOTH to every app (an older one skips it in silence: it sees no choice and shows the name after the
+ * marriage); a BOTH an app sends is the user's choice whatever its version, and an app that sends one knows them — but
+ * from an older one the research's both is compared as the "none" it saw (its own choice of a name then the user's).
+ * The app 3.39.0 (prepared: set with "### Strom 3.39.0 je venku"); another copy of the app gets it from
+ * APP_PRIMARY_BOTH_BETA.
+ */
+export const APP_KNOWS_PRIMARY_BOTH: string | undefined = undefined;
+
+/** The first beta of the app that writes BOTH (another copy of the app gets it from it); undefined: none yet. */
+export const APP_PRIMARY_BOTH_BETA: string | undefined = undefined;
+
+/** Does a file of the Strom app of this version know both surnames (spec 192) — a BOTH missing its user's choice? */
+export function appKnowsPrimaryBoth(settings: Settings, version?: string): boolean {
+  const v = version?.trim();
+  if (!v || !isAppVersion(v)) return false;
+  if (anotherCopy(settings) && APP_PRIMARY_BOTH_BETA) return compareVersions(v, APP_PRIMARY_BOTH_BETA) >= 0;
+  return !!APP_KNOWS_PRIMARY_BOTH && compareVersions(v, APP_KNOWS_PRIMARY_BOTH) >= 0;
+}
+
+/**
  * The first Strom app that keeps the person's own bounds of a lineage (spec 028; the app's ZADANI_VYZKUM_rody.md):
  * it reads 1 _STROM_LINE FOUNDER|NOCARRY on a person and 1 _STROM_LINES Y in the header of the Strom file, keeps them
  * as its lineageOverrides and sends them back. An older app skips the tags and sends none back (a send of it says

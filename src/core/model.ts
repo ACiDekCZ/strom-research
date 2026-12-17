@@ -273,6 +273,13 @@ export interface Name {
    */
   primary?: true;
   /**
+   * With primary on a name after a marriage: the person's official surname is both — this one, a space, the birth one
+   * ("Jana Nováková Dvořáková": kept both after a divorce, spec 192). The user's choice as primary is; shown so
+   * (shownName), the two never joined in the data. GEDCOM NAME > _STROM_PRIMARY BOTH. Without primary, or on another
+   * kind of name, nothing. Optional: no SCHEMA_VERSION raised (an older strom shows the name after the marriage).
+   */
+  both?: true;
+  /**
    * The name after a marriage the user chose as the one now (spec 010 K4.2: changed in the Strom app): over the rule of
    * the latest marriage (core/married.ts) until the user chooses another; at most one name of a person. Only the order
    * the files give the names after a marriage in (the one now last) — never how the person is shown (primary).
@@ -1221,7 +1228,8 @@ export interface Conflict extends BaseRecord {
     /** The fact proposed taken back (its reason). */
     retract?: { event: string; reason: string };
     /** The name proposed to be shown by: the person and the index of the name. */
-    primary?: { person: string; index: number };
+    /** both: the name after a marriage marked with both surnames (spec 192). */
+    primary?: { person: string; index: number; both?: true };
   };
   state: "open" | "resolved";
   resolution?: string;
