@@ -75,6 +75,7 @@ import { appIdBlocks, entryOf, idsAdded, joinIds, livePerson, matchByIds, person
 import { recordsBySha } from "./shaindex.ts";
 import { APP_CROPS_FILE, cropOfObje, gedAppRecords, type AppCropKept, type AppItemLeft, type AppRecordsIn, type AppRefs, type PortraitIn } from "./apprecords.ts";
 import { applyHouseChange, gedHouses, givenHouses, jsonHouses, planHouses, undoHouseAdd, undoHouseEdit, type HouseChange, type SHouse } from "./housesync.ts";
+import { isAgent } from "./which.ts";
 
 // ── snapshots ────────────────────────────────────────────────────────────────
 
@@ -8466,10 +8467,13 @@ export function applySync(
           let story: Story | undefined;
           if (c.kind !== "story.gone") {
             const text = c.story.text ?? "";
+            // a file an agent syncs carries no approval in (a story marked done in it is no story approved): the user's
+            // text a draft, the user approves it (strom story approve, the Strom app)
+            const approves = !isAgent(tree.env);
             if (rec.story) {
               const { title: _t, ...rest } = rec.story;
-              story = { ...rest, ...(c.story.title ? { title: c.story.title } : {}), text, at, by: "user" };
-            } else story = { ...(c.story.title ? { title: c.story.title } : {}), status: c.story.status ?? "final", text, facts: [], at, by: "user" };
+              story = { ...rest, ...(c.story.title ? { title: c.story.title } : {}), text, ...(approves ? {} : { status: "draft" as const }), at, by: "user" };
+            } else story = { ...(c.story.title ? { title: c.story.title } : {}), status: approves ? (c.story.status ?? "final") : "draft", text, facts: [], at, by: "user" };
           }
           const before = JSON.stringify({ story: rec.story ?? null, retractedStories: rec.retractedStories ?? [] });
           update<Person | Family>(tree, owner!, typeOfId(owner!) === "family" ? "family" : "person", (o) => {

@@ -310,7 +310,10 @@ test("every example in the help runs", opts, async () => {
       // — its answer says so (run whole in test/cli/hypothesis-move.test.ts)
       const noReview = def.path.join(" ") === "task review" && /nothing to look at again|no task T0012|no decision rv-|not marked to look at again/.test(r.err + r.out);
       const notDecided = def.path.join(" ") === "hypothesis move" && /a child is moved only by a decided hypothesis/.test(r.err + r.out);
-      if (r.code !== 0 && !notReturned && !notInstruction && !noAnswer && !noSuggestion && !noPoint && !noReview && !notDecided && !(def.path.at(-1) === "revert" && /nothing to put back/.test(r.err + r.out))) failures.push(`${example}\n    → ${(r.err || r.out).trim().split("\n").slice(0, 2).join(" | ")}`);
+      // a story put back (story restore, spec 195 K5.1): this world's people have none taken off — its answer says so (run
+      // whole in test/cli/sync-story.test.ts)
+      const noneTakenOff = def.path.join(" ") === "story restore" && /has no story taken off/.test(r.err + r.out);
+      if (r.code !== 0 && !notReturned && !notInstruction && !noAnswer && !noSuggestion && !noPoint && !noReview && !notDecided && !noneTakenOff && !(def.path.at(-1) === "revert" && /nothing to put back/.test(r.err + r.out))) failures.push(`${example}\n    → ${(r.err || r.out).trim().split("\n").slice(0, 2).join(" | ")}`);
     }
   }
   assert.deepEqual(failures, []);
