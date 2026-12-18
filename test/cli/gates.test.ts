@@ -127,7 +127,7 @@ test("run.gate.anyway start (18. 12.): the person's work started by hand starts 
     { code: 2, say: { reason: "týden je pryč" } },
   ]);
   await w.ok(["config", "set", "run.gate", "zkouska"], { tty: true, answers: ["y"] });
-  // the default: asked; the cap the condition holds is not what it says now (Víškovi 18. 12.: "strop" before "start anyway?")
+  // the default: asked; the cap the condition holds is not what it says now (18. 12.: the cap said before "start anyway?")
   const asked = await w.ok(["run", "--agent", "script"], { tty: true, answers: ["n"] });
   assert.match(asked.out, /· podmínka Zkouška \(strop nedosažen: hlídá se před každým sezením a nikdy se nepřekročí; teď jde o tempo\): počkat do [^\n]* — sezení je plné/u, asked.out);
   assert.doesNotMatch(asked.out, /žádné „přesto začít“ ho nepřekročí/u);

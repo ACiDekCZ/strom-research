@@ -85,7 +85,7 @@ test("what the tree refuses is not written: said why, left to the agent; the dec
     assert.match(d.out, /not written: child P0007 of P0002 \+ P0003 — /u, d.out);
     assert.deepEqual([hyp(w, "H0003").state, hyp(w, "H0003").wrote, families(w).length], ["decided", undefined, before]);
     // the decision from the Strom app (the bridge's hypotheses decide answers decidedAnswer of the command's data): the
-    // link not written with why — the child's birth parents in F0001 (18. 12., Víškovi H0068)
+    // link not written with why — the child's birth parents in F0001 (18. 12.)
     const data = (await w.ok(["hypothesis", "decide", "H3", "--variant", "A", "--decision", "jiný zápis", "--reason", "z aplikace", "--from-app", "--json"])).json;
     const said = decidedAnswer(Tree.open(w.cwd, w.env), { kind: "H", id: "H0003" }, data);
     assert.deepEqual([said.decided, said.variant, said.wrote, said.notWritten], ["H0003", "A", [], [{ kind: "child", person: "P0007", parents: ["P0002", "P0003"], code: "parents", family: "F0001" }]], JSON.stringify(said));
