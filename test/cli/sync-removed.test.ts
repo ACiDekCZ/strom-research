@@ -1,7 +1,9 @@
 // strom sync (spec 195): what the user took off in the Strom app since the research gave the tree — a note of a person
-// or a couple, a fact's note, another name — is said with the command that takes it off in the research too, never
-// "nothing new" and never deleted in silence; with no state the file stands on nothing of the kind; a tree sent back
-// unedited is nothing at all (a long note, an emoji at its end, any script).
+// or a couple, a fact's note, another name — never "nothing new" and never deleted in silence. A note of a person or
+// a couple the research has as the app was given it is taken back with its history (strom note restore puts it back),
+// one the research changed since only said with the command, a line written over corrected with its history (no
+// second note); with no state the file stands on only said; a tree sent back unedited is nothing at all (a long note,
+// an emoji at its end, any script).
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -21,7 +23,7 @@ const open = (w: World) => Tree.open(w.cwd, w.env);
 const gitHead = (w: World) => execFileSync("git", ["rev-parse", "HEAD"], { cwd: w.cwd, encoding: "utf8" }).trim();
 /** What the research gives the Strom app (with the state it is of), as the app sends it back. */
 const appFile = (w: World) => exportGedcom(open(w), { for: "strom", head: gitHead(w) }).text.replace("1 SOUR STROM_RESEARCH", "1 SOUR STROM");
-const gone = (changes: any[]): any[] => changes.filter((c) => c.code === "gone");
+const gone = (changes: any[]): any[] => changes.filter((c) => c.code === "gone" || c.kind === "note.gone");
 
 /** A note long past the GEDCOM's line (cut at 248 bytes into CONC), an emoji at its end and a Greek word. */
 const LONG = `Statek ze Lhoty předán synovi; ${"výměnek s právem bydlení ve výminku a polovinou zahrady, ".repeat(5)}Ελλάδα 🌳`;
@@ -72,22 +74,76 @@ test("a tree sent back unedited is nothing at all: no change, nothing said gone 
   }
 });
 
-test("a person's note taken off in the app: said with the command that takes it off in the research too, nothing deleted", opts, async () => {
+test("a person's note taken off in the app, the research's as given: taken back with its history, not exported, restored, undone", opts, async () => {
   const w = await setUp();
   try {
     const file = send(w, "gone.ged", withoutNote(appFile(w), 1, "Sedlák ze Lhoty"));
     const r = await w.ok(["sync", file, "--json"]);
     const said = gone(r.json.changes);
     assert.equal(said.length, 1, JSON.stringify(r.json.changes));
-    assert.deepEqual([said[0].kind, said[0].action, said[0].person, said[0].noteN, said[0].text], ["note.gone", "report", "P0001", 1, "Sedlák ze Lhoty č. 12."]);
+    assert.deepEqual([said[0].kind, said[0].action, said[0].person, said[0].noteN, said[0].text], ["note.gone", "remove", "P0001", 1, "Sedlák ze Lhoty č. 12."]);
     const text = await w.ok(["sync", file]);
     assert.match(text.out, /poznámka už v něm není — „Sedlák ze Lhoty č\. 12\.“/u);
+    assert.doesNotMatch(text.out, /nic nového|strom note retract/u);
+    const done = await w.ok(["sync", file, "--apply", "--json"], PERSON);
+    const p = open(w).get<Person>("P0001")!;
+    assert.deepEqual(p.notes.map((n) => n.text.slice(0, 6)), ["Statek"]);
+    assert.equal(p.retractedNotes?.length, 1);
+    assert.equal(p.retractedNotes![0]!.text, "Sedlák ze Lhoty č. 12.");
+    assert.match(p.retractedNotes![0]!.retracted.reason, /odebráno v aplikaci Strom/u);
+    assert.ok(!appFile(w).includes("Sedlák ze Lhoty"), "not exported again");
+    // the same file again: nothing more
+    const again = await w.ok(["sync", send(w, "again.ged", fs.readFileSync(file, "utf8")), "--json"]);
+    assert.deepEqual(again.json.changes, [], JSON.stringify(again.json.changes));
+    // undone: back as it was; restored by hand: back too
+    await w.ok(["sync", "undo", done.json.input], PERSON);
+    assert.deepEqual(open(w).get<Person>("P0001")!.notes.map((n) => n.text.slice(0, 6)), ["Sedlák", "Statek"]);
+    assert.ok(!open(w).get<Person>("P0001")!.retractedNotes?.length);
+    await w.ok(["sync", file, "--apply"], PERSON);
+    await w.ok(["note", "restore", "P0001", "1", "--reason", "přece jen"], PERSON);
+    assert.ok(open(w).get<Person>("P0001")!.notes.some((n) => n.text === "Sedlák ze Lhoty č. 12."));
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("a note the research changed since it was given, taken off in the app: only said with the command, nothing taken", opts, async () => {
+  const w = await setUp();
+  try {
+    const file = send(w, "gone.ged", withoutNote(appFile(w), 1, "Sedlák ze Lhoty"));
+    await w.ok(["note", "edit", "P0001", "1", "Sedlák ze Lhoty č. 12, rychtář.", "--reason", "matrika"], PERSON);
+    const r = await w.ok(["sync", file, "--json"]);
+    assert.deepEqual(gone(r.json.changes).map((c: any) => `${c.kind} ${c.action} ${c.noteN}`), ["note.gone report 1"], JSON.stringify(r.json.changes));
+    const text = await w.ok(["sync", file]);
     assert.match(text.out, /strom note retract P0001 1 --reason "odstraněno v aplikaci Strom"/u);
-    assert.doesNotMatch(text.out, /nic nového/u);
-    // written: nothing taken away, said as not written (the app's code: gone)
     const a = await w.ok(["sync", file, "--apply", "--json"], PERSON);
     assert.equal(open(w).get<Person>("P0001")!.notes.length, 2);
     assert.equal(a.json.input, null);
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("a note written over in the app: corrected, the text it had in its history, no second note; undone back", opts, async () => {
+  const w = await setUp();
+  try {
+    const ged = appFile(w).replace("1 NOTE Sedlák ze Lhoty č. 12.", "1 NOTE Чтение: hospodář na gruntě 7, zemřel 1903 🌳");
+    const file = send(w, "over.ged", ged);
+    const r = await w.ok(["sync", file, "--json"]);
+    assert.deepEqual(r.json.changes.map((c: any) => `${c.kind} ${c.action}`), ["note.changed correct"], JSON.stringify(r.json.changes));
+    const done = await w.ok(["sync", file, "--apply", "--json"], PERSON);
+    const p = open(w).get<Person>("P0001")!;
+    assert.equal(p.notes.length, 2);
+    assert.equal(p.notes[0]!.text, "Чтение: hospodář na gruntě 7, zemřel 1903 🌳");
+    assert.deepEqual(p.notes[0]!.edits?.map((e) => e.text), ["Sedlák ze Lhoty č. 12."]);
+    await w.ok(["sync", "undo", done.json.input], PERSON);
+    const back = open(w).get<Person>("P0001")!.notes[0]!;
+    assert.equal(back.text, "Sedlák ze Lhoty č. 12.");
+    assert.equal(back.edits, undefined);
+    // the research changed it since: the user's to pick
+    await w.ok(["note", "edit", "P0001", "1", "Sedlák ze Lhoty č. 12, rychtář.", "--reason", "matrika"], PERSON);
+    const pick = await w.ok(["sync", send(w, "over2.ged", ged), "--json"]);
+    assert.deepEqual(pick.json.changes.map((c: any) => `${c.kind} ${c.action}`), ["note.changed pick"], JSON.stringify(pick.json.changes));
   } finally {
     w.cleanup();
   }
@@ -105,14 +161,13 @@ test("the long note with an emoji taken off, the couple's note, the baptism's no
     const r = await w.ok(["sync", send(w, "gone.ged", ged), "--json"]);
     const said = gone(r.json.changes);
     const by = (kind: string) => said.filter((c: { kind: string }) => c.kind === kind);
-    assert.equal(by("note.gone").length, 2, JSON.stringify(said));
+    assert.deepEqual(by("note.gone").map((c: { action: string }) => c.action), ["remove", "remove"], JSON.stringify(said));
     assert.ok(by("note.gone").some((c: { text: string }) => c.text.endsWith("Ελλάδα 🌳") && !c.text.includes("\uFFFD")));
     assert.ok(by("note.gone").some((c: { family?: string }) => c.family === "F0001"));
     assert.equal(by("fact.note").length, 1, JSON.stringify(said));
     assert.deepEqual(by("name.gone").map((c: { text: string }) => c.text), ["Wenzel /Lhottak/"]);
     assert.equal(r.json.changes.length, said.length, JSON.stringify(r.json.changes));
     const text = await w.ok(["sync", send(w, "gone2.ged", ged)]);
-    assert.match(text.out, /strom note retract F0001 1 /u);
     assert.match(text.out, /strom note retract E\d+ 1 /u);
     assert.match(text.out, /strom name retract P0001 "Wenzel \/Lhottak\/" /u);
   } finally {
@@ -127,7 +182,7 @@ test("with no state the file stands on, a note the file lacks is said only for a
     const noHead = ged.replace(/1 _STROM_HEAD .*\n/u, "");
     assert.ok(!noHead.includes("_STROM_HEAD"));
     const r = await w.ok(["sync", send(w, "nohead.ged", noHead), "--json"]);
-    assert.deepEqual(gone(r.json.changes).map((c: { kind: string }) => c.kind), ["note.gone"], JSON.stringify(r.json.changes));
+    assert.deepEqual(gone(r.json.changes).map((c: { kind: string; action: string }) => `${c.kind} ${c.action}`), ["note.gone report"], JSON.stringify(r.json.changes));
     // another family tree (no ID of this research): nothing of the kind
     const foreign = noHead.replace(/1 _STROM_TREE .*\n/u, "").replace(/1 _STROM_APP_TREE .*\n/u, "");
     const f = await w.ok(["sync", send(w, "foreign.ged", foreign), "--json"]);
