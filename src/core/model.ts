@@ -79,6 +79,15 @@ export interface RetractedNote extends Note {
   retracted: Retraction;
 }
 
+/**
+ * A story taken off or written over (spec 195 K5.1: the user removed or rewrote it in the Strom app, strom story
+ * retract): kept apart — shown nowhere, given to no agent, in no GEDCOM — for the history and to be put back (strom
+ * story restore).
+ */
+export interface RetractedStory extends Story {
+  retracted: Retraction;
+}
+
 export interface Citation {
   source: string;
   locator?: string;
@@ -414,6 +423,8 @@ export interface Person extends BaseRecord {
   sexWas?: Omit<ValueWas<never>, "parts"> & { sex: Sex };
   events: Event[];
   story?: Story;
+  /** The stories taken off or written over, the last one last (spec 195): optional, no SCHEMA_VERSION raised. */
+  retractedStories?: RetractedStory[];
   notes: Note[];
   refs?: ExternalRef[];
   /** The IDs the person had in the family trees they came from (spec 066 K3.2). */
@@ -462,6 +473,8 @@ export interface Family extends BaseRecord {
   children: ChildLink[];
   events: Event[];
   story?: Story;
+  /** The stories taken off or written over, the last one last (spec 195): optional, no SCHEMA_VERSION raised. */
+  retractedStories?: RetractedStory[];
   /** The records that show the family itself — a couple, a child's parents — where no fact of it carries them. */
   citations?: Citation[];
   notes: Note[];

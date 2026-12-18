@@ -113,6 +113,8 @@ const SAID: Record<string, PhraseKey> = {
   "story.set": "log.story.set",
   "story.approve": "log.story.approve",
   "story.discard": "log.story.discard",
+  "story.retract": "log.story.retract",
+  "story.restore": "log.story.restore",
   "note.add": "log.note.add",
   "note.edit": "log.note.edit",
   "note.retract": "log.note.retract",

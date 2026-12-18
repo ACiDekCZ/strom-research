@@ -212,7 +212,7 @@ function nameLine(n: Name, w: Words = ENGLISH): string {
 
 /** What was taken back or corrected on a person and their facts, oldest first: the name or text as it was, when, by whom, why. */
 interface HistoryItem {
-  kind: "name" | "note" | "edit";
+  kind: "name" | "note" | "edit" | "story";
   /** The person or the fact (E…) it was on. */
   on: string;
   text: string;
@@ -231,6 +231,8 @@ function historyOf(p: Person): HistoryItem[] {
     for (const n of gone) out.push({ kind: "note", on, text: noteWhole(n), ...n.retracted });
   };
   notes(p.id, p.notes, p.retractedNotes ?? []);
+  // a story taken off or written over (spec 195 K5.1): strom story show --history, strom story restore
+  for (const x of p.retractedStories ?? []) out.push({ kind: "story", on: p.id, text: [x.title, x.text.replace(/\s*\n\s*/gu, " / ")].filter(Boolean).join(": "), ...x.retracted });
   for (const e of p.events) {
     for (const x of e.noteEdits ?? []) out.push({ kind: "edit", on: e.id, ...x });
     notes(e.id, [], e.retractedNotes ?? []);
@@ -242,6 +244,7 @@ function historyLine(h: HistoryItem, w: Words): string {
   const values = { at: h.at.slice(0, 10), by: h.by, reason: h.reason, text: truncate(h.text, 160), name: h.nameKind ? `${h.text} (${w.word("name", h.nameKind)})` : h.text };
   const fact = h.on.startsWith("E") ? `${h.on} ` : "";
   if (h.kind === "name") return w.say("ui.show.history.name", `name ${values.name} retracted ${values.at} (${values.by}): ${values.reason}`, values);
+  if (h.kind === "story") return w.say("ui.show.history.story", `story taken off ${values.at} (${values.by}): ${values.reason} — ${values.text}`, values);
   if (h.kind === "note") return fact + w.say("ui.show.history.note", `note retracted ${values.at} (${values.by}): ${values.reason} — ${values.text}`, values);
   return fact + w.say("ui.show.history.edit", `note corrected ${values.at} (${values.by}): ${values.reason} — before: ${values.text}`, values);
 }
@@ -449,6 +452,11 @@ register(
         }
       }
       if (researches.length) out.push("", `${w.say("ui.show.research", "in research")}  ${researches.map((r) => `${r.id} ${r.name}`).join(" · ")}`);
+      // the story (spec 195 K5.1: one written in the Strom app is here after its send): its start, the whole by strom story show
+      if (p.story) {
+        const start = truncate([p.story.title, p.story.text.replace(/\s*\n\s*/gu, " / ")].filter(Boolean).join(": "), 160);
+        out.push("", `${w.say("ui.show.story", "story")} ${p.story.at.slice(0, 10)}`, `  ${start}`, `  ${w.say("ui.show.story.whole", `whole: strom story show ${p.id}`, { id: p.id })}`);
+      }
       if (p.notes.length) out.push("", w.say("ui.show.notes", "notes"), ...p.notes.map((n) => `  ${n.at.slice(0, 10)} ${noteWhole(n)}`));
       const history = historyOf(p);
       if (opts.history) out.push("", w.say("ui.show.history", "history"), ...(history.length ? history.map((h) => `  ${historyLine(h, w)}`) : [`  ${w.say("ui.show.history.none", "nothing retracted or corrected")}`]));
