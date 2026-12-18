@@ -5,7 +5,7 @@
       { "id": "topography", "what": "printed topographies and gazetteers of the 18th and 19th century of the region: the municipality, its lordship, its mills, farms and solitudes", "where": "archive.org, digitised libraries", "by": "agent" },
       { "id": "fieldnames", "what": "the field names of the municipality with their points (mills, farms, solitudes, fields): written once as its field names", "where": "the country's open gazetteer of names", "by": "agent" },
       { "id": "web", "what": "the municipality's web, its chronicle, its Wikipedia page: its history, its mills, its fires", "by": "agent" },
-      { "id": "pictures", "what": "pictures of the municipality under a free licence (the green, its streets, a house number where it can be read): each with its licence and what it shows", "where": "Wikimedia Commons, Europeana, the municipality's web", "by": "agent" },
+      { "id": "pictures", "what": "pictures of the municipality under a free licence (the green, its streets, a house number where it can be read): each with its licence and what it shows", "where": "Wikimedia Commons, the municipality's web", "by": "agent" },
       { "id": "maps", "what": "the oldest cadastral maps of the cadastral area: their sheets", "by": "hand" }
     ],
     "house": [
@@ -40,7 +40,11 @@
         { "id": "sommer", "what": "Sommer's Das Königreich Böhmen (1833–1849): its houses, mills, farms, the estate", "where": "archive.org, the MDZ (digitale-sammlungen.de)", "by": "agent" },
         { "id": "geonames", "what": "the field names of ČÚZK Geonames (mills, farms, solitudes with their points): written once as the municipality's field names", "where": "the open data of ČÚZK", "by": "agent" },
         { "id": "web", "what": "the municipality's web, its chronicle, its Wikipedia page", "by": "agent" },
-        { "id": "pictures", "what": "pictures of the municipality under a free licence: each with its licence and what it shows", "where": "Wikimedia Commons, Kramerius (free works), Europeana, the municipality's web", "by": "agent" },
+        { "id": "books", "what": "the books of the municipality's history, found by the title of the book (the stem of its name, its German name too — never people's names in the full text): in a book found, the whole section around the municipality — its house numbers, old numbers, holders; a book that is not public (a work out of commerce): only a tip to read it in a library", "where": "Kramerius by title, only what is public: https://ndk.cz/search/api/v5.0/search?q=dc.title:<name>&fl=PID,dc.title,dostupnost,datum_str&wt=json (dostupnost public), https://api.kramerius.mzk.cz/search/api/client/v7.0/search?q=title.search:<name>&fl=pid,title.search,date.str,accessibility (accessibility public)", "by": "agent" },
+        { "id": "sedlacek", "what": "Sedláček's Místopisný slovník historický království Českého (1908): the parts of the village since the Middle Ages and their holders", "where": "Kramerius of the NDK (public)", "by": "agent" },
+        { "id": "chytil", "what": "Chytilův úplný adresář (1912–1924): the municipality's mayor and its tradesmen by name, no house numbers — a lead to the residents", "where": "Kramerius of the NDK (public)", "by": "agent" },
+        { "id": "funds", "what": "what of the municipality is kept in archives — the fonds of its municipal office, estate, parish, school, district court — each with its archive, fond, NAD number and accessibility (strom house funds --town L…): only in a reading room, with its fond", "where": "the National Archival Portal (CC BY-NC-SA 4.0)", "by": "strom" },
+        { "id": "pictures", "what": "pictures of the municipality under a free licence: each with its licence and what it shows", "where": "Wikimedia Commons, Kramerius (free works), the municipality's web", "by": "agent" },
         { "id": "monuments", "what": "the listed monuments of the municipality with their house numbers", "where": "pamatkovykatalog.cz", "by": "hand" },
         { "id": "sheets", "what": "the map sheets of the stable cadastre of the cadastral area (which sheet holds which part): a link by hand with the sheet numbers", "where": "archivnimapy.cuzk.cz", "by": "hand" },
         { "id": "registers", "what": "the land registers of the estate online", "where": "SOA Praha eBadatelna, Porta fontium (SOA Plzeň), MZA's ARON", "by": "hand" }
@@ -54,7 +58,8 @@
         { "id": "local", "what": "local websites about the houses", "by": "agent" },
         { "id": "sketch", "what": "the indication sketch of the stable cadastre (colour: wooden or brick, the ground plan, the parcel, the holders): a link by hand with the cadastral area, the sheet and the parcel", "where": "archivnimapy.cuzk.cz; Moravia MZA, Silesia ZA Opava; digi.nacr.cz", "by": "hand" },
         { "id": "monuments", "what": "the house among the listed monuments", "where": "pamatkovykatalog.cz", "by": "hand" },
-        { "id": "registers", "what": "the land registers of the estate: holders, purchase contracts", "by": "hand" }
+        { "id": "registers", "what": "the land registers of the estate: holders, purchase contracts", "by": "hand" },
+        { "id": "land-books", "what": "the 20th century: the land books (about 1870–1950) and their collection of deeds, at the cadastral office or the regional archive; 1951–1964 kept nowhere whole; confiscations and allotments 1945–1952 in the fonds of the settlement office and the national land fund — only in a reading room (archive-only), never looked for online, into a story only once the person opens them", "by": "hand" }
       ],
       "special": [
         { "id": "mills", "what": "a mill: its record among the water mills", "where": "vodnimlyny.cz", "by": "hand" }
