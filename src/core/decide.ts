@@ -14,7 +14,7 @@ import { actsAsArchive } from "./state.ts";
 import { claimResolution, isEditConflict, sideEffect } from "./conflicts.ts";
 import { claimText } from "./people.ts";
 import { settledClaim } from "./labels.ts";
-import { agentDecided, changeKeeps, whyNotWritten } from "./hypolinks.ts";
+import { agentDecided, changeKeeps, moveOffer, whyNotWritten } from "./hypolinks.ts";
 import { humanDay } from "../cli/human.ts";
 
 /** The most a reason of a decision may be (characters, NFC). */
@@ -239,8 +239,9 @@ function wroteItem(w: HypothesisWrote): Record<string, unknown> {
 
 /**
  * What a decision of a hypothesis wrote on the tree and what it did not, as the app reads them (spec 174 2.4):
- * wrote [{kind, person, family}], notWritten [{kind, person, code, family?}] — codes merge | siblings | parents |
- * ancestor | other (whyNotWritten).
+ * wrote [{kind, person, family}], notWritten [{kind, person, code, family?, move?}] — codes merge | siblings | parents |
+ * ancestor | other (whyNotWritten); a child with birth parents in another family the research can move: move {from,
+ * to, fromParents, toParents} (spec 194 K5.1, POST device/hypothesis/<H…>/move).
  */
 export function hypothesisWrote(tree: Tree, data: Record<string, unknown>): Record<string, unknown> {
   const h = data.hypothesis as Hypothesis | undefined;
@@ -250,7 +251,9 @@ export function hypothesisWrote(tree: Tree, data: Record<string, unknown>): Reco
   const notWritten = left.flatMap((x) => {
     if (!x?.link) return [];
     const why = whyNotWritten(tree, x.link);
-    return [{ ...linkItem(x.link), code: why.code, ...(why.family ? { family: why.family } : {}) }];
+    const o = why.code === "parents" ? moveOffer(tree, x.link) : undefined;
+    const move = o ? { from: o.from, to: o.to, fromParents: o.fromParents, toParents: o.toParents } : undefined;
+    return [{ ...linkItem(x.link), code: why.code, ...(why.family ? { family: why.family } : {}), ...(move ? { move } : {}) }];
   });
   return { wrote, notWritten };
 }
@@ -394,4 +397,56 @@ export async function decideBulk(open: () => Tree, run: DecideRun, body: unknown
   }
   const done = results.filter((r) => r.ok).length;
   return [200, { results, decided: done, refused: results.length - done, head: last?.head ?? head(), ...(last?.parent !== undefined ? { parent: last.parent } : {}) }];
+}
+
+/**
+ * A child moved after a decision of a hypothesis, or left where it is, as the person in the Strom app
+ * (POST device/hypothesis/<H…>/move {person, from, to, do: "move" | "keep"}; spec 194 K5.1): `hypothesis move H …` by a
+ * strom of its own, answered {ok, head, parent, written?}. Refused: a body of other words (400 move.body), no such
+ * hypothesis (404), decided otherwise or opened again meanwhile (409 hypothesis.decided, how), no such offer now (404
+ * move.none), the child's parents not those the app saw (409 move.changed), a person gone or a circle of ancestors (422
+ * move.refused with reasonCode parents.person-gone | family.own-ancestor).
+ */
+export function moveOne(open: () => Tree, run: DecideRun, id: string, body: Record<string, unknown>): Promise<DecideAnswer> {
+  const tree = open();
+  const shape = 'the body: {"person": "P…", "from": "F…", "to": "F…", "do": "move" | "keep"}';
+  const idOf = (v: unknown, kind: "P" | "F") => (typeof v === "string" && new RegExp(`^${kind}\\d{1,9}$`, "iu").test(v) ? `${kind}${v.slice(1).padStart(4, "0")}` : undefined);
+  const person = idOf(body.person, "P");
+  const from = idOf(body.from, "F");
+  const to = idOf(body.to, "F");
+  const how = body.do;
+  if (Object.keys(body).some((k) => !["person", "from", "to", "do"].includes(k)) || !person || !from || !to || (how !== "move" && how !== "keep"))
+    return Promise.resolve([400, { ...decideRefusal(tree, "ui.decide.refused.body", "move.body"), error: shape }]);
+  const h = tree.get<Hypothesis>(id);
+  if (!h || h.type !== "hypothesis" || h.retracted) return Promise.resolve([404, decideRefusal(tree, "ui.decide.refused.none", "record.none", { id })]);
+  const asDecided = (t: Tree, r: Hypothesis): DecideAnswer => {
+    const d = decidedRefusal(t, r);
+    return [d.status, d.body];
+  };
+  if (h.state !== "decided") return Promise.resolve(asDecided(tree, h));
+  const argv = ["hypothesis", "move", id, `--person=${person}`, `--to=${to}`, `--from=${from}`, ...(how === "keep" ? ["--keep"] : [])];
+  return new Promise((resolve) =>
+    run(argv, (status, said) => {
+      if (status === 503) return resolve([503, said, { "Retry-After": String(said.retry ?? 5) }]);
+      const now = open();
+      if (status === 200) {
+        const moved = said.moved as { person: string; from: string; to: string } | undefined;
+        return resolve([200, { ok: true, head: said.head, ...(said.parent !== undefined ? { parent: said.parent } : {}), ...(moved ? { written: [{ kind: "child", person: moved.person, family: moved.to, from: moved.from }] } : {}) }]);
+      }
+      const code = typeof said.code === "string" ? said.code : "";
+      const params = (said.params ?? {}) as Record<string, string>;
+      const values = { id, to };
+      if (code === "hypothesis.decided") {
+        const r = now.get<Hypothesis>(id);
+        return resolve(r && r.type === "hypothesis" ? asDecided(now, r) : [409, said]);
+      }
+      if (code === "move.none") return resolve([404, decideRefusal(now, "ui.decide.refused.moveNone", code, values)]);
+      if (code === "move.changed") return resolve([409, decideRefusal(now, "ui.decide.refused.moveChanged", code, values)]);
+      if (code === "move.refused") {
+        const reasonCode = params.reasonCode === "family.own-ancestor" ? "family.own-ancestor" : "parents.person-gone";
+        return resolve([422, decideRefusal(now, reasonCode === "family.own-ancestor" ? "ui.decide.refused.moveAncestor" : "ui.decide.refused.moveGone", code, values, { reasonCode })]);
+      }
+      resolve([status, said]);
+    }),
+  );
 }

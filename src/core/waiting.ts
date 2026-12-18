@@ -34,7 +34,7 @@ import { Settings } from "./config.ts";
 import { censusHidden } from "./census.ts";
 import { houseHidden, keyOfHouse } from "./houses.ts";
 import { aboutPeople, hypothesisPeople, scopes, type Scope } from "./directions.ts";
-import { pickableInApp } from "./hypolinks.ts";
+import { moveCommand, moveOffers, pickableInApp, type MoveOffer } from "./hypolinks.ts";
 import { lineOf, offLineView, type BranchView } from "./offline.ts";
 import { conflictTitle, displayName } from "./people.ts";
 import { claimsForApp, conflictForApp, conflictsToDecide } from "./conflicts.ts";
@@ -45,7 +45,7 @@ import { placeQuestions, type PlaceAsked } from "./placesview.ts";
 import { provenReviewSince, provenToReview, type ProvenLeft } from "./provenfix.ts";
 import { proposalJson } from "./proposal.ts";
 import { ui } from "../cli/ui.ts";
-import { humanDay } from "../cli/human.ts";
+import { humanDay, whoSaid } from "../cli/human.ts";
 import { UsageError } from "./errors.ts";
 import { auditOf, audited, bookIndex, type BookIndex } from "./taskaudit.ts";
 import { waitGains } from "./waitgain.ts";
@@ -57,7 +57,7 @@ import { runs } from "../cli/format.ts";
 import { importOffers, type ImportOffer } from "./sendimport.ts";
 
 /** What waits: a task's kind, a question about an archive, a story, and the terminal's own (a send of the app, a question about the reading of scans). */
-export type WaitingKind = WaitKind | "takeover" | "milder" | "story" | "send" | "tune" | "aside" | "conflict" | "place" | "branch" | "hypothesis" | "proven" | "transcript" | "import";
+export type WaitingKind = WaitKind | "takeover" | "milder" | "story" | "send" | "tune" | "aside" | "conflict" | "place" | "branch" | "hypothesis" | "proven" | "transcript" | "import" | "move";
 export type WaitSection = "decide" | "images" | "letter" | "family" | "web" | "other";
 /** What a link of the Strom app does with an item (strom-research://task?…&do=): answer, a file to it, the request's text, the folder, sent, a conversation. */
 export type WaitAction = "answer" | "file" | "note" | "folder" | "images" | "sent" | "chat";
@@ -76,6 +76,8 @@ const SECTION: Record<string, WaitSection> = {
   aside: "decide",
   conflict: "decide",
   hypothesis: "decide",
+  // a child the person may move after a decision of a hypothesis (spec 194 K5.1)
+  move: "decide",
   place: "decide",
   branch: "decide",
   proven: "decide",
@@ -97,7 +99,7 @@ export function sectionOf(kind: string): WaitSection {
 /** To be done: the decisions, then images and sites, then letters and the family, then the rest. */
 const SECTION_RANK: Record<WaitSection, number> = { decide: 0, images: 1, web: 1, letter: 2, family: 2, other: 3 };
 /** Among the decisions: the person's own edits first, the archives (they hold work up), then the rest. */
-const DECIDE_RANK: Record<string, number> = { send: 0, conflict: 0, hypothesis: 0, permission: 1, takeover: 2, milder: 3, check: 4, story: 5, place: 5, branch: 5, proven: 5, aside: 4, tune: 6, transcript: 0, import: 0 };
+const DECIDE_RANK: Record<string, number> = { send: 0, conflict: 0, hypothesis: 0, move: 0, permission: 1, takeover: 2, milder: 3, check: 4, story: 5, place: 5, branch: 5, proven: 5, aside: 4, tune: 6, transcript: 0, import: 0 };
 
 /** The actions each kind of task allows (those links do now: ACTIONS_OFFERED). */
 function actionsOf(kind: WaitingKind, phase: WaitPhase, note: boolean, inbox: boolean): WaitAction[] {
@@ -168,6 +170,8 @@ export interface Waiting {
   proven?: ProvenLeft[];
   /** A send of the Strom app that added many people as the person's own: whether they came of a family tree (1127). */
   importSend?: ImportOffer;
+  /** A child the person may move after a decision of a hypothesis (spec 194 K5.1): the hypothesis and the move. */
+  move?: { hypothesis: Hypothesis; offer: MoveOffer };
   /** A hypothesis an agent proposes how to decide, or (the person deciding them) an open one with no proposal: the person decides it (the terminal). */
   hypothesis?: Hypothesis;
   /** Shown only in the terminal: the Strom app never gets it (/status `waiting` asks for none of these — TERMINAL_ONLY). */
@@ -260,6 +264,11 @@ export interface WaitingOptions {
    * of a variant there decides it; else its whole screen here).
    */
   hypothesesApp?: { open: boolean };
+  /**
+   * The children a decision of a hypothesis offers to move (spec 194 K5.1): items kind "move" (the menu; a Strom app that
+   * shows them, APP_SHOWS_MOVE), or for an older app kind "other" with the sentence and the terminal's command.
+   */
+  moves?: "move" | "other";
   /** The research's directions, when the caller has them. */
   scopes?: Scope[];
   /**
@@ -819,6 +828,8 @@ export function waitingFor(tree: Tree, o: WaitingOptions = {}): Waiting[] {
           item: { id: h.id, what: h.question, on: "", at: h.created, kind: "hypothesis", section: "decide", group, phase: "todo", actions: [], priority: -1, ...forApp(h) },
         });
   }
+  // the children a decision offers to move: the person's own (no agent moves one), till moved, left or the decision changed
+  if (o.moves) out.push(...moveItems(tree, o.moves));
   // the questions about the reading of scans only a person answers
   if (o.tune)
     for (const q of tuneQuestions(tree, o.tune).due)
@@ -928,6 +939,37 @@ function conflictItems(tree: Tree, o: Pick<WaitingOptions, "conflicts" | "confli
  */
 export function archiveWaiting(tree: Tree, o: Pick<WaitingOptions, "conflictsApp" | "claimsApp"> = {}): Waiting[] {
   return ordered([...importItems(tree), ...(o.conflictsApp ? conflictItems(tree, { conflictsApp: true, ...(o.claimsApp ? { claimsApp: true as const } : {}) }) : [])]);
+}
+
+/**
+ * The moves of children the decided hypotheses offer (spec 194 K5.1): W-M-<H…>-<P…>, decided in the terminal (strom
+ * hypothesis move) or in the Strom app (POST device/hypothesis/<H…>/move) — for an older app an item "other" saying the
+ * command (`as`); with `only`, that item alone.
+ */
+function moveItems(tree: Tree, as: "move" | "other", only?: string): Unordered[] {
+  const lang = tree.lang;
+  const out: Unordered[] = [];
+  for (const h of tree.list<Hypothesis>("hypothesis"))
+    for (const offer of moveOffers(tree, h)) {
+      const id = `W-M-${h.id}-${offer.person}`;
+      if (only !== undefined && id !== only) continue;
+      const what = ui(lang, "ui.waiting.move", { child: whoSaid(tree, offer.person), to: whoSaid(tree, offer.to), id: h.id, variant: h.chosen ?? "" });
+      const group = { key: "hypotheses", name: phrase(lang, "wait.group.hypotheses"), kind: "other" as const };
+      const at = h.decidedAt ?? h.updated;
+      out.push({
+        move: { hypothesis: h, offer },
+        item:
+          as === "move"
+            ? { id, what, on: "", at, kind: "move", section: "decide", group, phase: "todo", actions: [], hypothesis: h.id, variant: h.chosen ?? "", person: offer.person, from: offer.from, to: offer.to, fromParents: offer.fromParents, toParents: offer.toParents }
+            : { id, what: `${what}: ${moveCommand(h.id, offer)}`, on: "", at, kind: "other", section: "other", group, phase: "todo", actions: [] },
+      });
+    }
+  return out;
+}
+
+/** The move What waits offers by its item (W-M-<H…>-<P…>), while it is offered. */
+export function moveWaiting(tree: Tree, id: string): Waiting | undefined {
+  return ordered(moveItems(tree, "move", id))[0];
 }
 
 /** The items of one place together, where its first stands. */

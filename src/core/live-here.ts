@@ -32,7 +32,7 @@ import {
 import { HerePairing, HERE_TRIES } from "./herepair.ts";
 import type { noticeByInput } from "./dialog.ts";
 import { checkOne, checkTaskId } from "./checkapp.ts";
-import { decideBulk, decideDefaults, decideOne, type DecideAnswer, type DecideDefaults } from "./decide.ts";
+import { decideBulk, decideDefaults, decideOne, moveOne, type DecideAnswer, type DecideDefaults } from "./decide.ts";
 import type { ChildProcess } from "node:child_process";
 
 /** The most an envelope of the app here may be (a bulk of DECIDE_BULK_MAX decisions with their reasons, sealed). */
@@ -197,6 +197,13 @@ export function hereRoutes(b: HereBridge): { answer: (req: http.IncomingMessage,
       return writing(`check ${id}`, () => checkOne(tree, runner(), id, json));
     }
     if (what === "decide" && !raw) return writing("decide", () => decideBulk(tree, runner(), json, defaults(), b.head));
+    // a child moved after a decision of a hypothesis, or left where it is (spec 194 K5.1): as strom hypothesis move
+    if (what === "hypothesis" && raw && more.length === 1 && more[0] === "move") {
+      const m = /^H(\d{1,9})$/iu.exec(raw);
+      if (!m) return [400, refusal("the path names a record by its ID: H0001", "device.id", { id: raw.slice(0, 40) })];
+      const id = `H${m[1]!.padStart(4, "0")}`;
+      return writing(`move ${id}`, () => moveOne(tree, runner(), id, json));
+    }
     if ((what === "conflict" || what === "hypothesis") && raw && !more.length) {
       const kind = what === "conflict" ? "X" : "H";
       const m = new RegExp(`^${kind}(\\d{1,9})$`, "iu").exec(raw);

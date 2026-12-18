@@ -1391,3 +1391,17 @@ export const APP_READS_REVIEW_BETA: string | undefined = undefined;
 export function appReadsReview(settings: Settings, version: string | undefined, gate: string | undefined = APP_READS_REVIEW, beta: string | undefined = APP_READS_REVIEW_BETA): boolean {
   return appFrom(settings, version, false, gate, beta);
 }
+
+/**
+ * The Strom app shows the move of a child after a hypothesis's decision (spec 194 K5.1, the app's
+ * ZADANI_VYZKUM_prehodnoceni-ukolu.md V6–V7): the item of What waits kind "move" with its "Move" / "Leave". An app
+ * before: the same offer as an item "other" with its sentence and the terminal's command. Set by "Strom X.Y.Z je venku"
+ * (strom:je-venku-brany); beta and development copies from APP_SHOWS_MOVE_BETA. An app of unknown version: not.
+ */
+export const APP_SHOWS_MOVE: string | undefined = undefined;
+export const APP_SHOWS_MOVE_BETA: string | undefined = undefined;
+
+/** Does the Strom app of this version show the move of a child after a decision (What waits, kind move)? */
+export function appShowsMove(settings: Settings, version: string | undefined, gate: string | undefined = APP_SHOWS_MOVE, beta: string | undefined = APP_SHOWS_MOVE_BETA): boolean {
+  return appFrom(settings, version, false, gate, beta);
+}

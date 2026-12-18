@@ -215,6 +215,9 @@ export const PHRASES = {
   "hypothesis.links.what": "Say what the variants of {list} would connect",
   "hypothesis.links.why": "these hypotheses name their people only in the words of their variants; the Strom app shows what a variant would connect — and where the tree ends — only from its links",
   "hypothesis.links.done": "each variant read (strom hypothesis show {first} …) and what it would connect said: strom hypothesis link H… <letter> --child P… --of F… (or --parents P… [P…], --same, --partners, --siblings); a variant that connects nothing clear stays without links",
+  "hypothesis.baptism.what": "Record the baptism from {source} for {child}",
+  "hypothesis.baptism.why": "{hypothesis} was decided on this baptism; no birth or baptism of {child} cites it yet",
+  "hypothesis.baptism.done": "{child} has a baptism (CHR) or birth citing {source}",
 
   "review.marriage.what": "Marriage of {name} and {partner}{at} (before their first child, {year})",
   "review.marriage.why": "their children are recorded, their marriage is not; the entry gives both parents, ages and houses ({research})",
@@ -469,6 +472,7 @@ export const PHRASES = {
   "log.hypothesis.abandon.app": "{id} decided in the Strom app: none of the variants holds – {decision}",
   "log.hypothesis.reopen.app": "{id} opened again in the Strom app: {decision}",
   "log.hypothesis.keep": "Left as it was: {name}",
+  "log.hypothesis.move": "A child moved by the decision: {name}",
   "log.conflict.add": "The records disagree: {name}",
   "log.conflict.resolve": "Disagreement settled: {name}",
   "log.conflict.leave": "Disagreement left to the agent: {name}",

@@ -98,6 +98,7 @@ const SAID: Record<string, PhraseKey> = {
   "hypothesis.decide": "log.hypothesis.decide",
   "hypothesis.propose": "log.hypothesis.propose",
   "hypothesis.keep": "log.hypothesis.keep",
+  "hypothesis.move": "log.hypothesis.move",
   "hypothesis.reopen": "log.hypothesis.reopen",
   "conflict.add": "log.conflict.add",
   "conflict.resolve": "log.conflict.resolve",

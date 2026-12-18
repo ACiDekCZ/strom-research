@@ -35,6 +35,7 @@ import { settledClaim, leadingLabel } from "../core/labels.ts";
 import { sameFamily } from "../core/surnames.ts";
 import { changeLines } from "../core/changelog.ts";
 import { isAgent } from "../core/which.ts";
+import { whoSaid } from "../cli/human.ts";
 import { viaDevice, viaTaken } from "../core/devicevia.ts";
 import { foldText } from "../core/text.ts";
 import { FIND_ORDER, findGroups, findInFiles, findRecords, findTypes, parseQuery, type FindHit } from "../core/find.ts";
@@ -46,7 +47,7 @@ import { SETTLED } from "../core/proposalsettle.ts";
 import { currentSession } from "../core/session.ts";
 import { typeOfId, type Tree } from "../core/tree.ts";
 import { resolveResearch } from "./research.ts";
-import { agentDecided, childLink, citedInSupport, decidedToRecord, LINK_HOW, linkHints, linkText, personsLink, previousOf, recordedLinks, recordedText, reopenBlock, toLink, undoDecision, writeDecision, writeVariantLink, type DecisionUndone, type DecisionWritten } from "../core/hypolinks.ts";
+import { agentDecided, baptismTasks, childLink, citedInSupport, decidedToRecord, LINK_HOW, moveByDecision, moveCommand, moveLink, moveOffer, linkHints, linkText, personsLink, previousOf, recordedLinks, recordedText, reopenBlock, toLink, undoDecision, writeDecision, writeVariantLink, type DecisionUndone, type DecisionWritten } from "../core/hypolinks.ts";
 import { yearsOption, yearsOverlap } from "../core/years.ts";
 import { searchedAs } from "../core/evidence.ts";
 import { refuseNegativeOverUnclear } from "./readings.ts";
@@ -226,7 +227,7 @@ function reopenHypothesis(ctx: Context, tree: Tree, h0: Hypothesis, o: { said: s
     (h) => {
       const previous = previousOf(h);
       const was = `earlier ${h.state}${agentDecided(h) ? " by the agent" : h.decidedIn === "app" ? " in the Strom app" : ""}${h.chosen ? ` for ${h.chosen}` : ""}: ${h.decision ?? ""} — opened again${inApp ? " in the Strom app" : ""}${reason ? `: ${reason}` : ""}`;
-      const { chosen: _c, decision: _d, decidedBy: _b, decidedByAgent: _a, decidedAt: _t, decidedIn: _i, decidedVia: _v, leftOpen: _l, proposal: _p, previous: _was, wrote: _w, ...rest } = h;
+      const { chosen: _c, decision: _d, decidedBy: _b, decidedByAgent: _a, decidedAt: _t, decidedIn: _i, decidedVia: _v, leftOpen: _l, proposal: _p, previous: _was, wrote: _w, moveKept: _k, ...rest } = h;
       return { ...rest, state: "open" as const, ...(previous ? { previous } : {}), notes: [...h.notes, makeNote(tree, truncate(was, 480))] };
     },
     { op: "hypothesis.reopen", summary: `${id} reopened${inApp ? " in the Strom app" : ""}`, ...(reason ? { reason } : {}) },
@@ -1238,7 +1239,7 @@ register(
           const notes = earlier ? [...h.notes, makeNote(tree, truncate(`earlier ${h.state}${agentDecided(h) ? " by the agent" : h.decidedIn === "app" ? " in the Strom app" : ""}: ${earlier}`, 480))] : h.notes;
           // the decision replaced, for the Strom app (_PREV); none of an open one — an earlier one opened again stays
           const previous = previousOf(h) ?? h.previous;
-          const { chosen: _was, proposal: _proposed, decidedBy: _by, decidedByAgent: _agent, leftOpen: _left, decidedIn: _in, decidedVia: _via, previous: _prev, wrote: _wrote, ...rest } = h;
+          const { chosen: _was, proposal: _proposed, decidedBy: _by, decidedByAgent: _agent, leftOpen: _left, decidedIn: _in, decidedVia: _via, previous: _prev, wrote: _wrote, moveKept: _kept, ...rest } = h;
           const state = abandon ? ("abandoned" as const) : ("decided" as const);
           // the person's decision takes the agent's mark off; an agent's never sets the person's (an older strom reads
           // a decision without it as the agent's, as before)
@@ -1246,6 +1247,17 @@ register(
         },
         { op: "hypothesis.decide", summary: `${id} ${abandon ? "abandoned" : "decided"}${chosen ? ` for ${chosen.label}` : ""}${reason ? " again" : ""}${asProposed ? " as proposed" : ""}${byAgent ? " by the agent" : ""}${inApp ? " in the Strom app" : ""}`, reason },
       );
+      // a baptism its variant rests on that no birth or baptism of the child cites: a task for the agent to record it
+      // (spec 194 K5.3) — the person's decision only, never in an archive
+      const baptisms = !byAgent && chosen && !actsAsArchive(tree) ? baptismTasks(tree, h, chosen) : [];
+      // a child the tree refused (birth parents in another family): the move the person may make, said with its command
+      // in the research language (spec 194 K5.2) — the offer waits in What waits too
+      const notWritten = (wrote?.left ?? []).map((x) => {
+        const move = moveOffer(tree, x.link);
+        return move ? { ...x, move } : x;
+      });
+      // (an agent's decision: the offer waits for the person, the agent is told nothing it could not do)
+      const moves = byAgent ? [] : notWritten.flatMap((x) => ("move" in x && x.move ? [ui(tree.lang, "ui.hypothesis.move.offer", { child: whoSaid(tree, x.move.person), from: whoSaid(tree, x.move.from), to: whoSaid(tree, x.move.to), command: moveCommand(id, x.move) })] : []));
       // decided: what its variant connects and the sources it names that its people's facts do not cite yet go on the
       // tree in the agent's next work (the brief lists them: decidedToRecord) — the person is told so in their language
       const todo = abandon ? undefined : decidedToRecord(tree).find((x) => x.hypothesis.id === id);
@@ -1253,9 +1265,61 @@ register(
       // the agent that decided it records it now: what its variant connects and the sources it names (the brief lists them)
       const next = todo && !actsAsArchive(tree) ? (byAgent ? `record it on the tree now: ${[...todo.links.map((l) => linkText(l)), ...unrecorded.map((s) => `${s.person}: ${s.sources.join(", ")}`)].join(" · ")} — and tell the user in a sentence what you decided and why` : ui(tree.lang, todo.links.length && unrecorded.length ? "ui.hypothesis.decided.next" : todo.links.length ? "ui.hypothesis.decided.links" : "ui.hypothesis.decided.sources")) : undefined;
       return {
-        text: lines(written(tree), ...onTree(wrote, undone), next, stillOpen(tree, id)),
-        data: { hypothesis: h, ...(unrecorded.length ? { unrecorded } : {}), ...(wrote?.left.length ? { notWritten: wrote.left } : {}), ...(undone?.undone.length ? { undone: undone.undone } : {}), ...(undone?.kept.length ? { kept: undone.kept } : {}) },
+        text: lines(written(tree), ...onTree(wrote, undone), ...moves, next, stillOpen(tree, id)),
+        data: { hypothesis: h, ...(unrecorded.length ? { unrecorded } : {}), ...(notWritten.length ? { notWritten } : {}), ...(baptisms.length ? { tasks: baptisms } : {}), ...(undone?.undone.length ? { undone: undone.undone } : {}), ...(undone?.kept.length ? { kept: undone.kept } : {}) },
       };
+    },
+  },
+  {
+    path: ["hypothesis", "move"],
+    summary: "Move a child into the family a decided hypothesis names, out of its other birth parents' — or leave it there (--keep)",
+    group: "analysis",
+    tree: true,
+    writes: true,
+    person: "Moving a child into another family after a decision is the user's own: the offer waits for them in What waits (strom's menu, the Strom app)",
+    // refused to an agent before anything is read, with a code of its own (a session of an agent too; the Strom app's
+    // bridge runs it as the person)
+    refusesFirst(ctx) {
+      if (isAgent(ctx.env))
+        throw new UsageError("moving a child into another family after a decision is the user's own: an agent never moves it", {
+          hint: "the user confirms the move: the offer waits for them in What waits (strom's menu, the Strom app) — tell them in a sentence",
+          code: "move.person",
+        });
+    },
+    description: [
+      "A decided hypothesis whose variant names a child in a family, while the child has birth parents in another family,",
+      "offers the move (said after the decision, and in What waits): the child taken out of its other birth parents'",
+      "family and put into the one the variant names, citing the variant's first source — one change, kept with the",
+      "decision: opening the hypothesis again or deciding it otherwise puts the child back where it was.",
+      "--keep leaves the child where it is: the offer is closed and not shown again.",
+      "--from names the family the child was in when the offer was seen: another one now refuses the move (the parents",
+      "changed meanwhile).",
+    ].join("\n"),
+    args: [{ name: "hypothesis", description: "the decided hypothesis (H0001)", required: true }],
+    options: [
+      { name: "person", type: "string", value: "<P…>", description: "the child the decided variant names" },
+      { name: "to", type: "string", value: "<F…>", description: "the family the decided variant names it a child of" },
+      { name: "from", type: "string", value: "<F…>", description: "the family of its birth parents the move was offered from (another now: refused)" },
+      { name: "keep", type: "boolean", description: "leave the child where it is: the offer closed" },
+    ],
+    examples: ["strom hypothesis move H0001 --person P0002 --to F0003 --from F0001", "strom hypothesis move H0001 --person P0002 --to F0003 --keep"],
+    run(ctx, { args, opts }) {
+      const tree = ctx.tree();
+      const id = normId(args[0]!, "hypothesis");
+      const h0 = requireRecord<Hypothesis>(tree, id, "hypothesis");
+      if (typeof opts.person !== "string" || typeof opts.to !== "string") throw new UsageError("--person and --to are needed: the child and the family the decided variant names", { hint: `strom hypothesis show ${id}` });
+      const person = normId(opts.person, "person");
+      const to = normId(opts.to, "family");
+      const from = typeof opts.from === "string" ? normId(opts.from, "family") : undefined;
+      if (opts.keep) {
+        moveLink(tree, h0, person, to);
+        const h = update<Hypothesis>(tree, id, "hypothesis", (h) => ({ ...h, moveKept: [...(h.moveKept ?? []), person] }), { op: "hypothesis.keep", summary: `${id}: ${person} left in its family, not moved to ${to}`, targets: [person] });
+        return { text: written(tree), data: { hypothesis: h, kept: { person, to } } };
+      }
+      const reason = `${id} decided for ${h0.chosen ?? "–"}${h0.decision ? `: ${truncate(h0.decision, 200)}` : ""}`;
+      const w = moveByDecision(tree, h0, { person, to, ...(from ? { from } : {}) }, reason);
+      const h = update<Hypothesis>(tree, id, "hypothesis", (h) => ({ ...h, wrote: [...(h.wrote ?? []), w] }), { op: "hypothesis.move", summary: `${id}: ${person} moved from ${w.moved!.from} to ${to}`, targets: [person] });
+      return { text: lines(written(tree), `moved: ${person} from ${w.moved!.from} to ${to}`), data: { hypothesis: h, moved: { person, from: w.moved!.from, to } } };
     },
   },
   {
