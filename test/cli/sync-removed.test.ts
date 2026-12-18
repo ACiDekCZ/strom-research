@@ -102,7 +102,7 @@ test("a person's note taken off in the app, the research's as given: taken back 
     assert.deepEqual(again.json.changes, [], JSON.stringify(again.json.changes));
     // undone: back as it was; restored by hand: back too
     await w.ok(["sync", "undo", done.json.input], PERSON);
-    assert.deepEqual(open(w).get<Person>("P0001")!.notes.map((n) => n.text.slice(0, 6)), ["Sedlák", "Statek"]);
+    assert.deepEqual(open(w).get<Person>("P0001")!.notes.map((n) => n.text), ["Sedlák ze Lhoty č. 12.", LONG]);
     assert.ok(!open(w).get<Person>("P0001")!.retractedNotes?.length);
     await w.ok(["sync", file, "--apply"], PERSON);
     await w.ok(["note", "restore", "P0001", "1", "--reason", "přece jen"], PERSON);
