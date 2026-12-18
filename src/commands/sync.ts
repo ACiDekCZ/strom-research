@@ -148,6 +148,11 @@ function changeLine(tree: Tree, c: Change, incoming: Snapshot, lang: string, rea
     const src = c.source ?? c.media?.link?.source;
     const at = c.person || c.partners ? who : src ? `„${truncate(incoming.sources?.get(src)?.title || tree.get<Source>(c.sourceId ?? src)?.title || src, 60)}“` : "?";
     const code = c.code === "media.eventMissing" ? "eventMissing" : c.code === "media.unreadable" ? "unreadable" : undefined;
+    // a value of the file taken off in the app, kept in the research (spec 195 K4.1): said, with the commands below
+    if (c.code === "gone" && c.kind === "media.edit") {
+      const fields = (c.media?.fields ?? []).map((x) => ui(lang, `ui.sync.media.field.${x}` as UIKey)).join(", ");
+      return `${ui(lang, "ui.sync.media.edit.gone", { n: c.n, who: at, file, fields })} → ${ui(lang, "ui.sync.do.gone")}`;
+    }
     const key = code ? `ui.sync.media.${code}` : (c.kind === "media.link" || c.kind === "media.unlink") && c.media?.link?.type === "event" ? `ui.sync.${c.kind}.event` : `ui.sync.${c.kind}`;
     const fields = (c.media?.fields ?? []).map((x) => ui(lang, `ui.sync.media.field.${x}` as UIKey)).join(", ");
     const does = code === "unreadable" && c.media ? "ui.sync.do.media.garbled" : code ? `ui.sync.do.media.${code}` : c.media?.retract ? "ui.sync.do.media.removed" : c.kind === "media.edit" ? "ui.sync.do.media.edit" : c.media?.replaces ? "ui.sync.do.media.version" : "ui.sync.do.media";
@@ -379,8 +384,8 @@ const GONE_SHOWN = 10;
  * What was taken off in the Strom app and stays in the research (spec 195 K1.1): how many, and the command that takes
  * each off there too (a note of a record or a fact, another name; a participant's note by its fact) — none, nothing said.
  */
-export function goneLines(items: readonly { kind: string; code?: string; person?: string; family?: string; noteN?: number; sourceId?: string; text?: string; was?: SFact; fact?: SFact; params?: Record<string, string> }[], lang: string, file: string, head: "ui.sync.gone" | "ui.sync.app.gone"): string[] {
-  const gone = items.filter((c) => c.code === "gone" && (c.kind === "note.gone" || c.kind === "fact.note" || c.kind === "fact.part.note" || c.kind === "name.gone" || c.kind === "source.changed"));
+export function goneLines(items: readonly { kind: string; code?: string; person?: string; family?: string; noteN?: number; sourceId?: string; text?: string; was?: SFact; fact?: SFact; media?: { record?: string; fields?: string[] }; params?: Record<string, string> }[], lang: string, file: string, head: "ui.sync.gone" | "ui.sync.app.gone"): string[] {
+  const gone = items.filter((c) => c.code === "gone" && (c.kind === "note.gone" || c.kind === "fact.note" || c.kind === "fact.part.note" || c.kind === "name.gone" || c.kind === "source.changed" || c.kind === "media.edit"));
   if (!gone.length) return [];
   const reason = JSON.stringify(ui(lang, "ui.sync.gone.reason"));
   const quote = (s: string) => JSON.stringify(s);
@@ -392,6 +397,13 @@ export function goneLines(items: readonly { kind: string; code?: string; person?
     if (c.kind === "name.gone") return `strom name retract ${owner} ${quote(c.params?.name ?? c.text ?? "")} --reason ${reason}`;
     // a record's words: looked at, never taken off by a sync
     if (c.kind === "source.changed") return `strom source show ${c.params?.source ?? c.sourceId ?? "?"}`;
+    // a file's title, kind or date taken off by "", its note taken back by its number
+    if (c.kind === "media.edit") {
+      const rec = c.params?.record ?? c.media?.record ?? "?";
+      const fields = (c.params?.fields ?? c.media?.fields?.join(",") ?? "").split(",").filter(Boolean);
+      const edit = fields.filter((f) => f !== "note").map((f) => `--${f} ""`);
+      return [edit.length ? `strom input edit ${rec} ${edit.join(" ")}` : "", fields.includes("note") ? `strom note retract ${rec} ${c.params?.note ?? c.noteN ?? "?"} --reason ${reason}` : ""].filter(Boolean).join(" ; ");
+    }
     return `strom event edit ${event ?? "?"} --reason ${reason}  (strom person show ${owner})`;
   };
   // a record's notes move up a number as one is taken off: the higher first

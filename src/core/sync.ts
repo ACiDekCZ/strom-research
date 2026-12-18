@@ -2073,6 +2073,8 @@ export function notWrittenList(changes: readonly Change[]): NotWritten[] {
         // taken off in the app (spec 195): the research's note by its number, a name as the person has it
         ...(c.noteN ? { note: String(c.noteN) } : {}),
         ...(c.kind === "name.gone" && c.code === "gone" && c.text ? { name: c.text } : {}),
+        // a file's values taken off in the app (spec 195 K4.1): which of title, kind, date, note
+        ...(c.kind === "media.edit" && c.code === "gone" && c.media?.fields?.length ? { fields: c.media.fields.join(",") } : {}),
         // a house of a municipality the research has no place of (core/housesync.ts): its municipality and number, its key
         // only when it has one (none without a place of the research — never an empty one)
         ...(c.house ? { ...(c.house.key ? { house: c.house.key } : {}), town: c.house.town, number: c.house.house } : {}),
@@ -5885,6 +5887,14 @@ const PORTRAIT_LACKS: ReadonlySet<MediaField> = new Set(["title", "kind", "note"
 /** A record's fields a send of the app may change: kept before it does, put back by its undo. */
 const MEDIA_KEPT = ["name", "sha", "file", "size", "mime", "origin", "working", "orient", "title", "titled", "materialKind", "date", "notes", "links"] as const;
 
+/**
+ * What of a record a send may change, as kept for its undo: the fields of MEDIA_KEPT, and the notes taken back (always
+ * there, [] for none — an undo of a send before them, with no such key, leaves those the person took back since).
+ */
+function mediaKeptOf(r: Input): string {
+  return JSON.stringify({ ...Object.fromEntries(MEDIA_KEPT.flatMap((k) => (r[k] !== undefined ? [[k, r[k]]] : []))), retractedNotes: r.retractedNotes ?? [] });
+}
+
 /** A record's value of a field the app gives a file (its note: the user's last). */
 function mediaValue(rec: Input, field: MediaField): string | undefined {
   if (field === "title") return rec.title;
@@ -5919,6 +5929,26 @@ function mediaFields(rec: Input, f: SMediaFile, was: Input | undefined, given?: 
     if (k === "note" && (rec.notes ?? []).some((n) => n.text === theirs)) return false;
     if (mine === undefined) return true;
     return !!was && theirs !== mediaValue(was, k) && mine === mediaValue(was, k);
+  });
+}
+
+/**
+ * The values of a record the app was given (`given`, the media base; else the record at _STROM_HEAD) that the file no
+ * longer has and that a send does not take off: the research changed the value since it was given, or the send stands
+ * on no media base (it only adds). Never a value a portrait never carries, never one the app was not given, never one
+ * the research no longer has.
+ */
+function mediaGone(rec: Input, f: SMediaFile, was: Input | undefined, given: ((k: MediaField) => string | undefined) | undefined, portraitOnly: boolean): MediaField[] {
+  return MEDIA_FIELDS.filter((k) => {
+    if (fileValue(f, k) !== undefined || (portraitOnly && PORTRAIT_LACKS.has(k))) return false;
+    const mine = mediaValue(rec, k);
+    if (mine === undefined) return false;
+    if (given) {
+      const base = given(k);
+      return base !== undefined && mine !== base;
+    }
+    // no base: what the record had at the head, the record in the tree then and now (the app had it with the tree)
+    return !!was && mediaValue(was, k) !== undefined && (rec.links ?? []).some((l) => !l.retracted) && (was.links ?? []).some((l) => !l.retracted);
   });
 }
 
@@ -6182,7 +6212,17 @@ function planMedia(tree: Tree, incoming: Snapshot, ours: Snapshot, sources: Map<
     // send carries of it is kept with the send — the base of its fields for the next sends (mediaBase), never the head's
     if (incoming.appTree && !(base ? base.given.has(rec.id) : rec.links?.some((l) => !l.retracted)))
       carried[rec.id] = Object.fromEntries(MEDIA_FIELDS.flatMap((k) => (fileValue(f, k) === undefined ? [] : [[k, fileValue(f, k)!]])));
-    const fields: string[] = mediaFields(rec, f, wasOf(rec.id), base?.records.has(rec.id) ? (k) => base.field(rec.id, k) : undefined, !notPortrait.has(key));
+    const was = wasOf(rec.id);
+    const given = base?.records.has(rec.id) ? (k: MediaField) => base.field(rec.id, k) : undefined;
+    const fields: string[] = mediaFields(rec, f, was, given, !notPortrait.has(key));
+    // a value the app was given that the file no longer has, not taken off (spec 195 K4.1): the research changed it
+    // since, or the send stands on no base of its files (only additions) — said, never "nothing new"
+    const off = mediaGone(rec, f, was, given, !notPortrait.has(key));
+    if (off.length) {
+      // the note by its number among the record's (strom note retract I… n): the user's last
+      const n = off.includes("note") ? rec.notes.findLastIndex((x) => x.by === "user") + 1 : 0;
+      push({ kind: "media.edit", action: "report", code: "gone", ...first.get(key)!, ...(rec.title ? { text: rec.title } : {}), ...(n ? { noteN: n } : {}), media: { file: key, record: rec.id, fields: off } });
+    }
     const kept = mediaKept(rec, f);
     if (!fields.length && (!kept.length || touched.has(key))) continue;
     add({ kind: "media.edit", action: "add", ...first.get(key)!, ...(f.title && fields.includes("title") ? { text: f.title } : {}), media: { file: key, record: rec.id, fields: fields.length ? fields : kept } });
@@ -6289,9 +6329,11 @@ function applyMedia(
   plan: Plan,
   incoming: Snapshot,
   changes: Change[],
-  by: { person: (key: string | undefined) => string | undefined; family: (c: Change) => string | undefined; source: (key: string) => string | undefined; input?: string | undefined; applied: Applied[]; skipped: Skipped[] },
+  by: { person: (key: string | undefined) => string | undefined; family: (c: Change) => string | undefined; source: (key: string) => string | undefined; input?: string | undefined; applied: Applied[]; skipped: Skipped[]; reason?: string },
 ): void {
   const at = now();
+  // a note of a file taken off or written over in the app (spec 195 K4.1): why, in its history
+  const why = `${phrase(tree.lang, "archive.removed")}${by.reason ? `: ${by.reason}` : ""}`;
   const files = incoming.media ?? new Map<string, SMediaFile>();
   const recs = new Map<string, Input>(); // a record as it becomes (a new one: by "+<file>")
   const was = new Map<string, string>(); // a record of the research as it was
@@ -6301,7 +6343,7 @@ function applyMedia(
   const touch = (id: string): Input => {
     if (!recs.has(id)) {
       const r = structuredClone(tree.get<Input>(id)!);
-      was.set(id, JSON.stringify(Object.fromEntries(MEDIA_KEPT.flatMap((k) => (r[k] !== undefined ? [[k, r[k]]] : [])))));
+      was.set(id, mediaKeptOf(r));
       recs.set(id, r);
     }
     return recs.get(id)!;
@@ -6403,8 +6445,14 @@ function applyMedia(
           if (f.date) rec.date = f.date;
           else delete rec.date;
         } else if (field === "note") {
+          // the user's last note: written over, its text before in its history (never a second note); taken off, taken
+          // back with its history (strom note restore puts it back) — spec 195 K4.1
           const last = [...rec.notes].reverse().find((n) => n.by === "user");
-          rec.notes = [...rec.notes.filter((n) => n !== last), ...(f.note ? [{ text: f.note, at, by: "user" as const }] : [])];
+          if (last && f.note) rec.notes = rec.notes.map((n) => (n === last ? { ...n, text: f.note!, edits: [...(n.edits ?? []), { text: n.text, at, by: tree.actor, reason: why }] } : n));
+          else if (last) {
+            rec.notes = rec.notes.filter((n) => n !== last);
+            rec.retractedNotes = [...(rec.retractedNotes ?? []), { ...last, retracted: { at, by: tree.actor, reason: why } }];
+          } else if (f.note) rec.notes = [...rec.notes, { text: f.note, at, by: "user" as const }];
         }
       }
       const ref = c.source ? by.source(c.source) : c.partners ? by.family(c) : by.person(c.person);
@@ -6454,12 +6502,13 @@ function applyMedia(
       by.applied.push({ do: "input.media", id: rec.id });
     } else {
       const before = was.get(id)!;
-      const now = JSON.stringify(Object.fromEntries(MEDIA_KEPT.flatMap((k) => (r[k] !== undefined ? [[k, r[k]]] : []))));
+      const now = mediaKeptOf(r);
       if (now === before) continue;
-      // a note its user took off in the app: said why (the history keeps every note: one gone without a reason blocks the commit)
+      // a note its user took off or wrote over in the app: said why (the history keeps every note: one gone without a
+      // reason blocks the commit)
       const prior = tree.get<Input>(id)?.notes ?? [];
       const noteOff = prior.some((n) => !(r.notes ?? []).some((x) => x.text === n.text && x.at === n.at));
-      update<Input>(tree, id, "input", () => r, { op: "input.media", summary: `${id} its places in the Strom app's tree, as the app gave them`, ...(noteOff ? { reason: "its note taken off in the Strom app" } : {}) });
+      update<Input>(tree, id, "input", () => r, { op: "input.media", summary: `${id} its places in the Strom app's tree, as the app gave them`, ...(noteOff ? { reason: "its note taken off or written over in the Strom app" } : {}) });
       by.applied.push({ do: "input.media.edit", id, before });
     }
   }
@@ -8512,6 +8561,7 @@ export function applySync(
     input: guard.input,
     applied,
     skipped,
+    reason,
   });
   // the sources the person deleted in the app (spec 117 K1.4): deleted in the research too, last — what the send wrote
   // first, then the citations kept in each source (Source.deleted) — in the same write; the person's sync alone
@@ -9710,6 +9760,10 @@ export function undoSync(tree: Tree, input: SyncInput, kept?: UndoKept[]): numbe
             for (const k of MEDIA_KEPT)
               if (b[k] !== undefined) y[k] = b[k];
               else if (k !== "notes" && k !== "name") delete y[k];
+            // the notes taken back as they were (spec 195): a send kept before them keeps none — those stay
+            if (Array.isArray(b.retractedNotes))
+              if (b.retractedNotes.length) y.retractedNotes = b.retractedNotes;
+              else delete y.retractedNotes;
             return y as unknown as Input;
           },
           { op: "input.media", summary: `${a.id} its places in the Strom app's tree as before: ${reason}`, reason },

@@ -3115,6 +3115,7 @@
   "ui.sync.fact.part.note.gone": "{n}. {who}: {kind} {when} — {role} {part}, die Notiz nicht mehr darin: „{old}“",
   "ui.sync.name.other.gone": "{n}. {who}: ein Name nicht mehr darin — {text}",
   "ui.sync.source.changed.gone": "{n}. Quelle der Datei „{text}“: ihre Abschrift oder Seite fehlt darin",
+  "ui.sync.media.edit.gone": "{n}. {who}: Datei {file} — {fields} fehlen darin",
   "ui.sync.do.gone": "behalten: in der Forschung seit der Übergabe geändert, durch einen Eintrag belegt, oder die Datei nennt keinen Stand — nur von Hand zurückzuziehen (unten)",
   "ui.sync.gone": "{n, plural, one {# in der Strom-App Entferntes bleibt} other {# in der Strom-App Entfernte bleiben}} in der Forschung; dort ebenfalls entfernen mit:",
   "ui.sync.gone.more": "  … und {n} weitere: strom sync {file}",

@@ -3115,6 +3115,7 @@
   "ui.sync.fact.part.note.gone": "{n}. {who}: {kind} {when} — {role} {part}, poznámka už v něm není: „{old}“",
   "ui.sync.name.other.gone": "{n}. {who}: jméno už v něm není — {text}",
   "ui.sync.source.changed.gone": "{n}. pramen souboru „{text}“: jeho přepis nebo strana už v něm nejsou",
+  "ui.sync.media.edit.gone": "{n}. {who}: soubor {file} — {fields} už v něm nejsou",
   "ui.sync.do.gone": "ponecháno: ve výzkumu od předání změněno, doloženo záznamem, nebo soubor neříká, z jakého stavu vychází — stáhnout jen ručně (níže)",
   "ui.sync.gone": "{n, plural, one {# věc odebraná v aplikaci Strom zůstává} few {# věci odebrané v aplikaci Strom zůstávají} other {# věcí odebraných v aplikaci Strom zůstává}} ve výzkumu; odebrat i tam:",
   "ui.sync.gone.more": "  … a další ({n}): strom sync {file}",

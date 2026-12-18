@@ -2944,6 +2944,7 @@ export const UI = {
   "ui.sync.fact.part.note.gone": "{n}. {who}: {kind} {when} — {role} {part}, the note no longer in it: “{old}”",
   "ui.sync.name.other.gone": "{n}. {who}: a name no longer in it — {text}",
   "ui.sync.source.changed.gone": "{n}. the file's source “{text}”: its transcript or page no longer in it",
+  "ui.sync.media.edit.gone": "{n}. {who}: file {file} — {fields} no longer in it",
   "ui.sync.do.gone": "kept: changed in the research since it was given, given by a record, or no state the file stands on — taken off only by hand (below)",
   "ui.sync.gone": "{n, plural, one {# thing taken off in the Strom app stays} other {# things taken off in the Strom app stay}} in the research; taken off there too by:",
   "ui.sync.gone.more": "  … and {n} more: strom sync {file}",
