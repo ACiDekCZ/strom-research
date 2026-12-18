@@ -1479,6 +1479,8 @@ export const UI = {
   "ui.help.cmd.source.retract": "Delete a source in the research: its citations kept in it, what it takes said first, to be put back later",
   "ui.help.cmd.source.restore": "Put back a deleted source with its citations (strom source list --retracted lists the deleted ones)",
   "ui.help.cmd.hypothesis.decide": "Decide an uncertain connection (a hypothesis) by one of its variants, with a reason",
+  "ui.help.cmd.hypothesis.move": "Move a child to the family a decided hypothesis names, or leave the child where it is",
+  "ui.help.cmd.task.review": "Look at tasks again after a change of the tree: keep, drop or take the proposals, undo a decision",
   "ui.help.cmd.connector.add": "Install a downloader for an archive from a folder or a git address",
   "ui.help.cmd.connector.remove": "Remove a downloader for an archive, its consent with it",
   "ui.help.cmd.trees.forget": "Forget a family tree gone from its folder (moved, deleted by hand)",

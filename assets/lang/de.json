@@ -1887,6 +1887,8 @@
   "ui.help.cmd.source.retract": "Eine Quelle in der Forschung zurückziehen: ihre Zitate bleiben in ihr erhalten, zuerst eine Vorschau, später wiederherstellbar",
   "ui.help.cmd.source.restore": "Eine zurückgezogene Quelle mit ihren Zitaten wiederherstellen (die zurückgezogenen Quellen zeigt strom source list --retracted)",
   "ui.help.cmd.hypothesis.decide": "Eine unsichere Verbindung (Hypothese) mit einer ihrer Varianten entscheiden, mit Begründung",
+  "ui.help.cmd.hypothesis.move": "Ein Kind in die Familie einer entschiedenen Hypothese verschieben oder es lassen, wo es ist",
+  "ui.help.cmd.task.review": "Aufgaben nach einer Änderung im Stammbaum neu bewerten: behalten, verwerfen oder die Vorschläge übernehmen, eine Entscheidung zurücknehmen",
   "ui.help.cmd.connector.add": "Einen Downloader für ein Archiv aus einem Ordner oder einer Git-Adresse installieren",
   "ui.help.cmd.connector.remove": "Einen Downloader für ein Archiv samt seiner Zustimmung entfernen",
   "ui.help.cmd.trees.forget": "Einen Stammbaum vergessen, der aus seinem Ordner verschwunden ist (verschoben, von Hand gelöscht)",

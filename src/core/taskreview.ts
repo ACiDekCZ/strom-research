@@ -103,7 +103,6 @@ type Pending =
   | { kind: "conflict"; id: string }
   | { kind: "merge"; from: string; into: string; tasks: string[] }
   | { kind: "detach"; person: string }
-  | { kind: "task.add"; id: string }
   | { kind: "task.done"; id: string }
   | { kind: "searched"; id: string }
   | { kind: "proven"; event: string; owner: string };
@@ -186,8 +185,9 @@ function seen(tree: Tree, prev: AnyRecord | undefined, next: AnyRecord): void {
     case "task": {
       const t = next as Task;
       const was = prev as Task | undefined;
-      if (!was && t.state === "open") note(tree, { kind: "task.add", id: t.id });
-      else if (was && t.state === "done" && was.state !== "done") note(tree, { kind: "task.done", id: t.id });
+      // a task added for the same work as an open one: strom task add refuses it (its --anyway says it is other work) —
+      // no mark; one done: the open ones of the same work marked
+      if (was && t.state === "done" && was.state !== "done") note(tree, { kind: "task.done", id: t.id });
       return;
     }
     case "search": {
@@ -222,6 +222,19 @@ function alike(a: string, b: string): number {
 }
 /** As alike as the same question (strom task add's SAME_TEXT). */
 const SAME_QUESTION = 0.75;
+/** As alike as the same question in the same book (strom task add's SAME_TEXT_IN_BOOK). */
+const SAME_QUESTION_IN_BOOK = 0.6;
+
+/**
+ * Whether an open task is the same work as another (spec 194 P2): the same level, a person of both, and the question as
+ * strom task add judges it — as alike as the same question, or nearly so in a book of both. Several questions of one
+ * person in one book (a baptism, a marriage) are no duplicate.
+ */
+function sameWork(tree: Tree, a: Task, b: Task, people = taskPeople(tree, a), books = booksOf(a)): boolean {
+  if (a.id === b.id || a.level !== b.level || ![...taskPeople(tree, b)].some((x) => people.has(x))) return false;
+  const like = alike(a.what, b.what);
+  return like >= SAME_QUESTION || (like >= SAME_QUESTION_IN_BOOK && booksOf(b).some((x) => books.includes(x)));
+}
 
 const titleOf = (tree: Tree, id: string): string | undefined => {
   const r = tree.get<AnyRecord>(id) as (AnyRecord & { question?: string; title?: string; what?: string }) | undefined;
@@ -261,15 +274,6 @@ function marksOf(tree: Tree, p: Pending, at: string): { tasks: Task[]; change: R
       // taken off one family into another (a child moved): still in the tree, nothing to look at again
       if (person && !person.retracted && !person.mergedInto && (familiesAsChild(tree, p.person).length || familiesAsPartner(tree, p.person).length)) return [];
       return [{ tasks: open().filter((t) => t.subject.includes(p.person) || taskPeople(tree, t).has(p.person)), change: { kind: "detach", ref: p.person, at } }];
-    }
-    case "task.add": {
-      const t = tree.get<Task>(p.id);
-      if (!t || t.state !== "open" || t.retracted) return [];
-      const people = taskPeople(tree, t);
-      const books = booksOf(t);
-      if (!people.size || !books.length) return [];
-      const same = open().find((o) => o.id !== t.id && o.level === t.level && booksOf(o).some((b) => books.includes(b)) && [...taskPeople(tree, o)].some((x) => people.has(x)));
-      return same ? [{ tasks: [t], change: { kind: "duplicate", ref: same.id, at, ...(titleOf(tree, same.id) ? { title: titleOf(tree, same.id) } : {}) } }] : [];
     }
     case "task.done": {
       const t = tree.get<Task>(p.id);
@@ -705,7 +709,7 @@ export function openLikeDone(tree: Tree, t: Task): Task[] {
   const people = taskPeople(tree, t);
   if (!people.size) return [];
   const books = booksOf(t);
-  return openTasks(tree).filter((o) => o.id !== t.id && o.level === t.level && [...taskPeople(tree, o)].some((x) => people.has(x)) && (booksOf(o).some((b) => books.includes(b)) || alike(o.what, t.what) >= SAME_QUESTION));
+  return openTasks(tree).filter((o) => sameWork(tree, t, o, people, books));
 }
 
 // ---------------------------------------------------------------------------------------------------------------

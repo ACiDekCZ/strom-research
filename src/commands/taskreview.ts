@@ -133,7 +133,7 @@ register({
     { name: "stop", type: "boolean", description: "the run of the agent stopped: queued — put aside; at work — its session finishes, the proposals made stay" },
     { name: "dry", type: "boolean", description: "the run: how many tasks and how long, nothing written" },
   ],
-  examples: ["strom task list --review", "strom task review", "strom task review --dry", 'strom task review T0012 --propose drop --why "…"', "strom task review --apply", "strom task review --keep T0012 T0013", "strom task review --undo rv-…"],
+  examples: ["strom task review", "strom task review --dry", 'strom task review T0012 --propose drop --why "…"', "strom task review --apply", "strom task review --keep T0012 T0013", "strom task review --undo rv-…"],
   async run(ctx, { args, opts }) {
     const tree = ctx.tree();
     const lang = langOf(ctx, tree);

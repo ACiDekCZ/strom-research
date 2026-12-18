@@ -1580,7 +1580,7 @@ register(
       const coverage = closeCoverage(tree, task.id, currentSession(tree, ctx.env, ctx.refs)?.id, ctx.settings.ageMargin(tree.config));
       // open tasks of the same work (spec 194 P2): said now, marked to be looked at again with the commit
       const like = openLikeDone(tree, task).map((t) => t.id);
-      const likeLine = like.length ? `open tasks of the same people, book and level: ${like.join(", ")} — marked to look at again (strom task list --review)` : undefined;
+      const likeLine = like.length ? `open tasks of the same work: ${like.join(", ")} — marked to look at again (strom task list --review)` : undefined;
       return {
         text: lines(written(tree), ...said, ...(look ? [`${look}: the look of the house follows its research (its look check)`] : []), ...coverage.map(coverageLine), likeLine),
         data: { task, ...(look ? { look } : {}), ...(coverage.length ? { coverage } : {}), ...(like.length ? { alike: like } : {}) },

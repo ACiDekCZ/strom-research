@@ -118,21 +118,23 @@ test("the agent proposes, the person decides: keep, drop, apply and undo; an age
   }
 });
 
-test("a task added for the same work as an open one is marked a duplicate of it", opts, async () => {
+test("a task done marks the open ones of the same work, not another question in the same book; one added for the same work is refused (its --anyway: other work)", opts, async () => {
   const w = await world();
   try {
     await w.ok(["recordset", "add", "Lhota N 1850–1870", "--kinds", "baptism", "--places", "Lhota", "--years", "1850-1870"]);
     const book = Tree.open(w.cwd, w.env).list<RecordSet>("recordset")[0]!.id;
     await w.ok(["task", "add", "Křest Anny", "--level", "locate", "--where", book, "--why", "narození", "--done-when", "zápis", "--about", "P4"]);
+    assert.notEqual((await w.run(["task", "add", "Najít křest Anny", "--level", "locate", "--where", book, "--why", "narození", "--done-when", "zápis", "--about", "P4"])).code, 0, "the same work refused at task add");
     await w.ok(["task", "add", "Najít křest Anny", "--level", "locate", "--where", book, "--why", "narození", "--done-when", "zápis", "--about", "P4", "--anyway"]);
+    // another question of her in the same book: no duplicate (spec 194 P2 as strom task add judges the same work)
+    await w.ok(["task", "add", "Sňatek Anny", "--level", "locate", "--where", book, "--why", "sňatek", "--done-when", "zápis", "--about", "P4"]);
     const [first, second] = ids(w, "Křest Anny").concat(ids(w, "Najít křest Anny"));
-    assert.equal(task(w, first!).review, undefined, "the first stays");
-    assert.deepEqual(task(w, second!).review?.changes.map((c) => [c.kind, c.ref]), [["duplicate", first]]);
-    // the first done: the second (still open) said and marked by it too
-    await w.ok(["task", "review", "--keep", second!]);
+    assert.deepEqual([task(w, first!).review, task(w, second!).review], [undefined, undefined], "added with --anyway: no mark");
+    // the first done: the second (still open) said and marked; another question in the same book not
     const done = await w.ok(["task", "done", first!, "--result", "zápis nalezen"]);
-    assert.match(done.out, new RegExp(`open tasks of the same people, book and level: ${second}`, "u"));
+    assert.match(done.out, new RegExp(`open tasks of the same work: ${second}`, "u"));
     assert.deepEqual(task(w, second!).review?.changes.map((c) => [c.kind, c.ref, c.outcome]), [["duplicate", first, "done"]]);
+    assert.equal(task(w, ids(w, "Sňatek Anny")[0]!).review, undefined, "another question in the same book is no duplicate");
   } finally {
     w.cleanup();
   }

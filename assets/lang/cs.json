@@ -1887,6 +1887,8 @@
   "ui.help.cmd.source.retract": "Odvolat pramen ve výzkumu: citace se v něm uchovají, nejdřív náhled, co to vezme, později jde obnovit",
   "ui.help.cmd.source.restore": "Obnovit odvolaný pramen i s jeho citacemi (odvolané prameny ukáže strom source list --retracted)",
   "ui.help.cmd.hypothesis.decide": "Rozhodnout nejisté spojení (hypotézu) jednou z variant, s důvodem",
+  "ui.help.cmd.hypothesis.move": "Přesunout dítě do rodiny podle rozhodnuté hypotézy, nebo ho nechat, kde je",
+  "ui.help.cmd.task.review": "Přehodnotit úkoly po změně ve stromu: ponechat, zrušit nebo přijmout návrhy, vrátit rozhodnutí",
   "ui.help.cmd.connector.add": "Nainstalovat stahovač pro archiv ze složky nebo z adresy git",
   "ui.help.cmd.connector.remove": "Odebrat stahovač pro archiv i s jeho souhlasem",
   "ui.help.cmd.trees.forget": "Zapomenout rodokmen, který zmizel ze své složky (přesunutý, ručně smazaný)",
