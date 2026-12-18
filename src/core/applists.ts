@@ -34,7 +34,7 @@ import { LIST_ORIGIN, type Input, type Person, type Session, type Source, type T
 
 export { LIST_ORIGIN };
 import { normId, create } from "./records.ts";
-import { foldText } from "./text.ts";
+import { foldText, withoutFormat } from "./text.ts";
 import { now, type Tree } from "./tree.ts";
 import { actsAsArchive, stateOf } from "./state.ts";
 import { phrase } from "./phrases.ts";
@@ -220,7 +220,7 @@ function sourcesArg(tree: Tree, raw: readonly string[]): { ids: string[]; titles
 
 /** A note as the app keeps it: one text, its line breaks \n, trimmed; refused over LIST_NOTE_MAX characters. */
 function noteText(why: string, titles: readonly string[]): string {
-  const base = why.normalize("NFC").replace(/\r\n?/gu, "\n").replace(/[^\P{Cc}\n]/gu, " ").trim();
+  const base = withoutFormat(why.normalize("NFC").replace(/\r\n?/gu, "\n").replace(/[^\P{Cc}\n]/gu, " ")).trim();
   const text = titles.length ? `${base}${base ? " " : ""}(${titles.join("; ")})` : base;
   const n = graphemes(text);
   if (n > LIST_NOTE_MAX)
@@ -413,7 +413,7 @@ function newListId(tree: Tree): string {
 
 /** A list's name as taken: one line, NFC, of some characters; refused when another list has it (any case, any accent). */
 function nameArg(tree: Tree, raw: string): string {
-  const name = raw.normalize("NFC").replace(/[\p{Cc}]/gu, " ").replace(/\s+/gu, " ").trim();
+  const name = withoutFormat(raw.normalize("NFC").replace(/[\p{Cc}]/gu, " ")).replace(/\s+/gu, " ").trim();
   if (!name) throw new UsageError("a list needs its name", { code: "list.name", hint: 'strom list create "<name>"' });
   if ([...name].length > LIST_NAME_MAX) throw new UsageError(`a list's name holds at most ${LIST_NAME_MAX} characters`, { code: "list.name", params: { max: String(LIST_NAME_MAX) } });
   const same = listViews(tree).find((v) => v.name && foldText(v.name) === foldText(name));
@@ -483,7 +483,7 @@ export function alertArg(raw: unknown): Record<string, unknown> {
   }
   if (raw.note !== undefined) {
     if (typeof raw.note !== "string") throw alertRefused('"note": plain text');
-    const note = raw.note.normalize("NFC").replace(/\r\n?/gu, "\n").replace(/[^\P{Cc}\n]/gu, " ").trim();
+    const note = withoutFormat(raw.note.normalize("NFC").replace(/\r\n?/gu, "\n").replace(/[^\P{Cc}\n]/gu, " ")).trim();
     // (a character of many marks is one grapheme: the code units bounded too)
     if (graphemes(note) > ALERT_NOTE_MAX || note.length > ALERT_NOTE_MAX * 16) throw alertRefused(`"note": at most ${ALERT_NOTE_MAX} characters`);
     if (note) out.note = note;
@@ -691,8 +691,7 @@ export function descriptionText(tree: Tree, raw: string): { text: string; images
     .replace(/\r\n?/gu, "\n")
     .replace(/\t/gu, " ")
     .replace(/[^\P{Cc}\n]/gu, "")
-    // format characters (Cf) too: a bidi override or isolate turns names and dates round where the app draws the text, a
-    // zero width one hides in it (17. 12. N1); the joiners ZWJ and ZWNJ stay (an emoji, Persian, the Indic scripts)
+    // format characters (Cf) too, as every text of a list (withoutFormat: 17. 12. N1)
     .replace(/(?![\u200c\u200d])\p{Cf}/gu, "")
     .replace(/[ \u00A0]+$/gmu, "")
     .replace(/\n{3,}/gu, "\n\n")

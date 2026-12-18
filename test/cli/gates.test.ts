@@ -117,3 +117,39 @@ test("run.confirm no (spec 123) leaves the gate as it is: a run the person start
   assert.equal(loop.json.sessions.length, 0);
   w.cleanup();
 });
+
+test("run.gate.anyway start (18. 12.): the person's work started by hand starts past the gate's answer with one line, no question; set by the person alone; a loop and a script keep to the gate; a cap not reached said as its pace", opts, async () => {
+  const watch = { kind: "seven_day", finish: 0.99 };
+  const w = await world([
+    { code: 1, say: { reason: "sezení je plné", wait: 7200, watch } },
+    { code: 1, say: { reason: "sezení je plné", wait: 7200 } },
+    { code: 1, say: { reason: "sezení je plné", wait: 7200 } },
+    { code: 2, say: { reason: "týden je pryč" } },
+  ]);
+  await w.ok(["config", "set", "run.gate", "zkouska"], { tty: true, answers: ["y"] });
+  // the default: asked; the cap the condition holds is not what it says now (Víškovi 18. 12.: "strop" before "start anyway?")
+  const asked = await w.ok(["run", "--agent", "script"], { tty: true, answers: ["n"] });
+  assert.match(asked.out, /· podmínka Zkouška \(strop nedosažen: hlídá se před každým sezením a nikdy se nepřekročí; teď jde o tempo\): počkat do [^\n]* — sezení je plné/u, asked.out);
+  assert.doesNotMatch(asked.out, /žádné „přesto začít“ ho nepřekročí/u);
+  assert.match(asked.out, /Spustit přesto\? \(a\/n, Enter = n\)/u);
+  // turned off by the person alone: an agent, or a script, cannot; Enter in the terminal keeps the question
+  assert.equal((await w.run(["config", "set", "run.gate.anyway", "start"], { env: { CLAUDECODE: "1" } })).code, 4);
+  assert.equal((await w.run(["config", "set", "run.gate.anyway", "start"])).code, 4);
+  await w.run(["config", "set", "run.gate.anyway", "start"], { tty: true, answers: [""] });
+  assert.equal((await w.ok(["config", "get", "run.gate.anyway", "--json"])).json.value, "ask");
+  await w.ok(["config", "set", "run.gate.anyway", "start"], { tty: true, answers: ["a"] });
+  assert.notEqual((await w.run(["config", "set", "run.gate.anyway", "yes"], { tty: true, answers: ["a"] })).code, 0);
+  // a run started by hand in the terminal: no question, one line, the session runs
+  const started = await w.ok(["run", "--agent", "script"], { tty: true, answers: [] });
+  assert.doesNotMatch(started.out, /Spustit přesto\?/u);
+  assert.match(started.out, /▶ spuštěno přesto, bez dotazu: podmínka „Zkouška“ by teď nespouštěla \(dotaz znovu: Nastavení → 2 → 2, nebo strom config unset run\.gate\.anyway\)/u);
+  assert.ok(fs.existsSync(path.join(w.cwd, "data", "sessions", "N0001.json")));
+  // a script of the person's keeps to the gate as before; the agent working on and on by itself too
+  assert.equal((await w.ok(["run", "--agent", "script", "--json"])).json.stop, "gate.declined");
+  const loop = await w.ok(["run", "--agent", "script", "--loop", "--json"]);
+  assert.deepEqual([loop.json.stop, loop.json.sessions.length], ["gate", 0]);
+  // asked again: anyone's
+  await w.ok(["config", "unset", "run.gate.anyway"], { env: { CLAUDECODE: "1" } });
+  assert.equal((await w.ok(["config", "get", "run.gate.anyway", "--json"])).json.value, "ask");
+  w.cleanup();
+});

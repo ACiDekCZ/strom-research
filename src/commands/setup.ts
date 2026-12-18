@@ -1305,6 +1305,7 @@ const FALLBACKS: Record<string, (s: Context["settings"], tree: TreeConfig | unde
   "sync.review": () => "off",
   "read.sourceTask": () => "ask",
   "run.confirm": () => "ask",
+  "run.gate.anyway": () => "ask",
   "sort.confirm": () => "ask",
   "hypotheses.decide": () => "agent",
   "excerpts.quality": (s, tree) => s.excerpts(tree).quality,
@@ -2092,6 +2093,18 @@ async function setUserSetting(ctx: Context, key: string, value: string | number 
         value ? `strom config set run.gate ${value}` : "strom config unset run.gate",
         "run.gate",
         ui(ctx.uiLang(), value ? "ui.consent.gate.set" : "ui.consent.gate.unset", { name: String(value ?? s.runGate()) }),
+      ))
+    )
+      return false;
+  // Tasks a person starts by hand started past the gate's answer without the question (a standing "start anyway"):
+  // turned on by the user alone, their yes in a terminal; asking again is anyone's.
+  if (key === "run.gate.anyway" && value === "start" && s.runGateAnyway() !== "start")
+    if (
+      !(await ctx.requireHumanYes(
+        "Start the tasks you start by hand without asking when the gate of working alone would not start them?",
+        "strom config set run.gate.anyway start",
+        "run.gate.anyway",
+        ui(ctx.uiLang(), "ui.consent.gate.anyway"),
       ))
     )
       return false;

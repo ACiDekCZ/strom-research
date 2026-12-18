@@ -37,6 +37,11 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   obrazu kończy się bez sesji agenta, dopóki nie znajdzie się coś nowego. Domy całej gminy można zlecić naraz – gdzie stoją, ich historię i
   opowieści – z aplikacji Strom lub przez `strom house locate --town`, najpierw z podglądem, czego to wymaga, i bez
   zapisu przed zgodą; położenie domu, którego historia czeka, ustala ta historia, a nie osobne zadanie.
+  Szkielet domów gminy przechodzi przez książki o jej dziejach znalezione po tytule, historyczny
+  słownik topograficzny i księgę adresową swoich czasów; strom wyszukuje w krajowym katalogu zespoły archiwalne,
+  które wymieniają gminę – każdy z archiwum, numerem i dostępnością (`strom house funds --town`) – a to, co jest
+  tylko w czytelni, na przykład księgi gruntowe XX wieku, zapisuje się razem z zespołem. Starych obrazów nie szuka się
+  już w źródle, które nie podaje ich licencji.
 - **Ramki na zdjęciach:** osoby – głowę albo całą postać – i domy można oznaczyć ramką na zdjęciach materiału,
   w aplikacji Strom, także dotykiem na telefonie, albo przez `strom input regions`. Poproszony o znalezienie osób
   i domów na zdjęciu agent proponuje ramki, a każdą potwierdza się albo odrzuca na zdjęciu; kogo pokazuje osoba,
@@ -70,6 +75,10 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   Poprawka po aktualizacji działa tylko z kopią zapasową, która zawiera jej badanie. Zgłoszenie problemu (`strom error`)
   ukrywa w notatce całe daty i numery telefonów. `strom query --years` znajduje rok wewnątrz przedziału OD–DO, a przedział
   MIĘDZY–I wykraczający poza podane lata tylko jako „może”; znajduje przodków wszystkich pokoleń, a `--count` jest szybki.
+  Gdy warunek samodzielnej pracy nie uruchamia teraz pracy uruchomionej ręcznie, można ją uruchomić bez pytania
+  (Ustawienia → Samodzielna praca agenta albo `strom config set run.gate.anyway start`); praca, która biegnie sama,
+  dalej czeka, a pułapu nigdy się nie przekracza. Każdy tekst listy z aplikacji Strom jest przyjmowany bez znaków,
+  które odwróciłyby jego słowa.
 
 ## 1.43.0
 

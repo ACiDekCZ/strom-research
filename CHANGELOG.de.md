@@ -41,6 +41,11 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   Geschichte, ihre Erzählungen – aus der Strom-App oder mit `strom house locate --town`, zuerst mit einer Vorschau,
   was es braucht, und ohne Eintrag vor einer Zustimmung; die Lage eines Hauses, dessen Geschichte wartet, bestimmt
   diese Geschichte, keine eigene Aufgabe.
+  Das Gerüst der Häuser einer Gemeinde geht die Bücher ihrer Geschichte nach ihrem
+  Titel durch, das historische Ortslexikon und das Adressbuch ihrer Zeit; strom sucht die Archivbestände, die die
+  Gemeinde nennen, im nationalen Katalog – jeden mit Archiv, Nummer und Zugänglichkeit (`strom house funds --town`) –,
+  und was nur im Lesesaal liegt, etwa die Grundbücher des 20. Jahrhunderts, wird mit seinem Bestand geschrieben. Alte
+  Bilder werden nicht mehr in einer Quelle gesucht, die ihre Lizenz nicht nennt.
 - **Rahmen auf Fotos:** Personen – ein Kopf oder eine ganze Gestalt – und Häuser lassen sich auf den Fotos des
   Materials einrahmen, in der Strom-App, auch per Berührung auf dem Telefon, oder mit `strom input regions`. Gebeten,
   Personen und Häuser auf einem Foto zu finden, schlägt der Agent Rahmen vor, und jeder wird auf dem Foto bestätigt
@@ -79,6 +84,10 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   (`strom error`) verdeckt ganze Daten und Telefonnummern seiner Notiz. `strom query --years` findet ein Jahr innerhalb
   einer Spanne VON–BIS und ein ZWISCHEN–UND über die Jahre hinaus nur als „vielleicht“; die Vorfahren jeder Generation
   werden gefunden, und `--count` ist schnell.
+  Wenn eine Bedingung der selbständigen Arbeit von Hand gestartete Arbeit jetzt nicht startet, lässt sie sich ohne
+  Rückfrage starten (Einstellungen → Der Agent allein, oder `strom config set run.gate.anyway start`);
+  Arbeit, die von selbst läuft, wartet weiter, und eine Obergrenze wird nie überschritten. Jeder Text einer Liste aus
+  der Strom-App wird ohne die Zeichen übernommen, die seine Wörter umdrehen würden.
 
 ## 1.43.0
 
