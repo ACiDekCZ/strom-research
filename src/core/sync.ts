@@ -4248,12 +4248,15 @@ function planned(
     const there = noteLine(theirs);
     return (mine ?? []).map((note, i) => {
       const now = noteWhole(note).split(/\n+/).map(noteLine).filter(Boolean);
+      const then = (note.edits ?? []).flatMap((e) => e.text.split(/\n+/)).map(noteLine).filter(Boolean);
+      // a copy older than the research's edit of the note (its text then still in the file): no removal
+      if (then.some((l) => stillSaid(there, l))) return { note, n: i + 1, lines: [] };
       const lines = now.filter((l) => was.has(l) && !edited.has(l) && !stillSaid(there, l));
       if (lines.length || !given || now.some((l) => edited.has(l) || stillSaid(there, l))) return { note, n: i + 1, lines };
       // a note the research changed since it was given (its text then among its edits), the file having neither: gone
       // in the app as well — the note as the research has it now said (spec 195 K2.2)
-      const then = (note.edits ?? []).flatMap((e) => e.text.split(/\n+/)).map(noteLine).filter((l) => l && was.has(l));
-      return { note, n: i + 1, lines: then.length && then.every((l) => !stillSaid(there, l)) ? now : [] };
+      const given0 = then.filter((l) => was.has(l));
+      return { note, n: i + 1, lines: given0.length ? now : [] };
     }).filter((x) => x.lines.length);
   };
   const notesDiff = (owner: { person?: string; family?: string; partners?: string[]; name?: string }, inc: string[] | undefined, said: string[], facts: SFact[], mine: Note[] | undefined, given: string[] | undefined, theirs: string) => {
