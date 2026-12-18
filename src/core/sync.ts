@@ -166,6 +166,12 @@ export interface SSource {
    */
   fileId?: string;
   title: string;
+  /**
+   * Who made it (AUTH; the app's JSON `author`, else its `gedcomAuthor` while the line of its note made of it stands —
+   * spec 195 K5.2). The Strom app keeps it as a line of the source's note ("Author: …") and gives AUTH back while that
+   * line is unchanged: an edited line comes as a line of the note (sourceAuthorIn).
+   */
+  author?: string;
   /** The archive's name. */
   repo?: string;
   /**
@@ -1060,10 +1066,12 @@ export function readGedcom(text: string, lang = "en", opts: ReadOptions = {}): S
     const callNumber = repo ? val(repo, "CALN")?.trim() : undefined;
     const url = val(r, "WWW")?.trim();
     const note = children(r, "NOTE").map(noteText).map((t) => t.trim()).filter(Boolean).join("\n\n");
+    const author = val(r, "AUTH")?.normalize("NFC").trim();
     sources.set(key, {
       key,
       ...(key.startsWith("x:") ? {} : { fileId: r.xref!.replace(/@/g, "") }),
       title: (val(r, "TITL") ?? "").replace(/\s+/g, " ").trim(),
+      ...(author ? { author } : {}),
       ...(repoName?.trim() ? { repo: repoName.trim() } : {}),
       ...(page ? { page } : {}),
       ...(pageLine ? { pageLine } : {}),
@@ -1496,6 +1504,9 @@ interface AppParticipant {
 interface AppSource {
   id?: string;
   title?: string;
+  /** Who made it, where the app gives it (spec 195 K5.2); else the author it took from a file while its note's line stands. */
+  author?: string;
+  gedcomAuthor?: string;
   repository?: string;
   reference?: string;
   /** The location field by field (spec 075): with any of them `reference` is the rest of it. */
@@ -1564,6 +1575,7 @@ export function readStromJson(data: unknown, lang = "en"): Snapshot {
       key,
       ...(key.startsWith("x:") ? {} : { fileId: String(a.id ?? id) }),
       title: (str(a.title) ?? "").replace(/\s+/g, " "),
+      ...(withAuthor(jsonAuthor(str(a.author), str(a.gedcomAuthor), str(a.note)))),
       ...(str(a.repository) ? { repo: str(a.repository)! } : {}),
       ...(str(a.reference) ? { page: str(a.reference)! } : {}),
       ...(str(a.folio) ? { folio: str(a.folio)! } : {}),
@@ -3215,6 +3227,8 @@ export type ChangeKind =
   | "source.reading"
   | "source.verified"
   | "source.title"
+  | "source.author"
+  | "source.archive"
   | "fact.cite"
   | "fact.part"
   | "person.cite"
@@ -3321,7 +3335,7 @@ export interface Change {
   /** A source: its key in the file, and the research's source it is (a change of one the research has). */
   source?: string;
   sourceId?: string;
-  /** source.title: the research's title of the source (the file's new one is `text`). */
+  /** source.title, source.author, source.archive: the research's value (the file's new one is `text`). */
   wasTitle?: string;
   /** source.changed, source.reading: what of the source the user edited (none said: its words and page, as before 1.31). */
   fields?: SourceEdit[];
@@ -5347,6 +5361,85 @@ function citedIn(rec: unknown): Set<string> {
 /** A source's title for a comparison: spaces as one, NFC — its case and accents count (a title corrected so is renamed). */
 const sourceTitle = (s: string | undefined) => (s ?? "").normalize("NFC").replace(/\s+/g, " ").trim();
 
+const withAuthor = (author: string | undefined): { author?: string } => (author ? { author } : {});
+
+/** The labels the Strom app gives the line of a source's note it makes of its author (its strings: Author; Autor in cs, de, pl). */
+const AUTHOR_LABELS = new Set(["author", "autor"]);
+
+/** The values of the lines of a note that say a source's author as the Strom app writes them ("Author: …"). */
+function authorLines(note: string | undefined): string[] {
+  return (note ?? "").split("\n").flatMap((l) => {
+    const at = l.indexOf(": ");
+    if (at <= 0 || !AUTHOR_LABELS.has(fold(l.slice(0, at)).trim())) return [];
+    const v = sourceTitle(l.slice(at + 2));
+    return v ? [v] : [];
+  });
+}
+
+/**
+ * The author of a source of the app's JSON (spec 195 K5.2): its own field, else the author it took from the file while
+ * the line of its note made of it stands (as the app gives AUTH back: any label, the first line of it whole, the rest
+ * after it) — an edited line is read from the note by the sync (sourceAuthorIn).
+ */
+function jsonAuthor(author: string | undefined, gedcomAuthor: string | undefined, note: string | undefined): string | undefined {
+  if (author) return author.normalize("NFC");
+  if (!gedcomAuthor || !note) return undefined;
+  const lines = note.split("\n");
+  const [first, ...rest] = gedcomAuthor.split("\n");
+  const stands = lines.some((l, at) => {
+    const colon = l.indexOf(": ");
+    return colon > 0 && !l.slice(0, colon).includes("@") && l.slice(colon + 2) === first && rest.every((r, k) => lines[at + 1 + k] === r);
+  });
+  return stands ? gedcomAuthor.normalize("NFC") : undefined;
+}
+
+/**
+ * The author a file gives a source (spec 195 K5.2): its AUTH, else the line of its note the Strom app made of it — as it
+ * was (an app that gives no AUTH back), else the one line the user wrote over (a line the research's note has itself is
+ * none); several such lines: not known (`unknown`, nothing done).
+ */
+function sourceAuthorIn(inc: SSource, was: string | undefined, notes: (string | undefined)[]): { value?: string; unknown?: true } {
+  if (inc.author) return { value: inc.author };
+  const own = new Set(notes.flatMap((n) => authorLines(n)));
+  const lines = authorLines(inc.note);
+  const first = sourceTitle(was?.split("\n")[0]);
+  if (first && lines.includes(first)) return { value: was };
+  const edited = lines.filter((l) => !own.has(l));
+  return edited.length > 1 ? { unknown: true } : edited.length ? { value: edited[0] } : {};
+}
+
+/**
+ * The author and the archive of a source as the user edited them in the app since it was given (spec 195 K5.2), each
+ * against what the app was given (`b`), what the research gives it now (`o`) and has: set in the research where it has
+ * not changed it since (its value before in the history, sync undo), changed there too or no state under the send: the
+ * user's to pick (their word wins with sync.edits user); taken off in the app as given: taken off the research (an
+ * archive only its own, its book giving none), else said (code gone) with what to run.
+ */
+function sourceAuthorArchive(tree: Tree, key: string, inc: SSource, b: SSource | undefined, o: SSource | undefined, mine: Source, push: (c: Omit<Change, "n">) => void, edits: "conflict" | "user"): void {
+  const set = mine.recordset ? tree.get<RecordSet>(mine.recordset) : undefined;
+  const repo = mine.repository ?? set?.repository;
+  const fields: { kind: "source.author" | "source.archive"; inc: { value?: string; unknown?: true }; was?: string; given?: string; ours?: string; own: boolean }[] = [
+    { kind: "source.author" as const, inc: sourceAuthorIn(inc, b?.author ?? o?.author, [b?.note, o?.note]), was: b?.author, given: o?.author, ours: mine.author, own: true },
+    { kind: "source.archive" as const, inc: { value: inc.repo }, was: b?.repo, given: o?.repo, ours: repo ? tree.get<Repository>(repo)?.name : undefined, own: !!mine.repository && !set?.repository },
+  ];
+  for (const f of fields) {
+    if (f.inc.unknown) continue;
+    const now = sourceTitle(f.inc.value);
+    const was = sourceTitle(f.was);
+    const ours = sourceTitle(f.ours);
+    if (now) {
+      if (now === was || now === sourceTitle(f.given) || now === ours) continue;
+      const since = !b || ours !== was;
+      push({ kind: f.kind, action: !since ? "correct" : edits === "user" ? "user" : "pick", source: key, sourceId: mine.id, text: now, wasTitle: f.ours ?? "" });
+    } else if (ours && (b ? was : sourceTitle(f.given))) {
+      // taken off in the app: as given and the research's own, taken off; else (changed since, its book's archive, no
+      // state under the send) said
+      const off = !!b && was === ours && f.own;
+      push({ kind: f.kind, action: off ? "remove" : "report", ...(off ? { gone: true as const } : { code: "gone" }), source: key, sourceId: mine.id, text: "", wasTitle: f.ours ?? "" });
+    }
+  }
+}
+
 /** Folded for matching an entry: no accents, case, stops or doubled spaces. */
 const entryKey = (s: string | undefined) => fold((s ?? "").replace(/[.,;:]/g, " "));
 
@@ -5596,6 +5689,7 @@ function planSources(tree: Tree, incoming: Snapshot, ours: Snapshot, base: Snaps
         if (!beside) push({ kind: "source.title", action: !since ? "correct" : edits === "user" ? "user" : "add", source: key, sourceId: mine.id, text: inc.title, wasTitle: mine.title });
       }
     }
+    sourceAuthorArchive(tree, key, inc, b, o, mine, push, edits);
     if (inc.verified && mine.app && !mine.app.verified) push({ kind: "source.verified", action: "add", source: key, sourceId: mine.id, text: mine.title });
   }
   return map;
@@ -7243,6 +7337,7 @@ export function applySync(
           ...read,
           kind: read.kind ?? sourceKind(incoming, c.source!),
           title,
+          ...(inc.author ? { author: inc.author } : {}),
           ...(repository ? { repository } : {}),
           ...(inc.page ? { locator: inc.page } : {}),
           ...sourceFieldsOf(inc),
@@ -7268,6 +7363,7 @@ export function applySync(
       {
         kind: sourceKind(incoming, c.source!),
         title,
+        ...(inc.author ? { author: inc.author } : {}),
         ...(repository ? { repository } : {}),
         ...(inc.page ? { locator: inc.page } : {}),
         ...sourceFieldsOf(inc),
@@ -7960,6 +8056,31 @@ export function applySync(
             op: "source.sync",
             summary: `${s.id} renamed "${s.title}" → "${title}" (${c.action === "user" ? "the user's edit wins: " : ""}${reason})`,
           });
+          applied.push({ do: "source.edit", id: s.id, before });
+          break;
+        }
+        case "source.author":
+        case "source.archive": {
+          // the author or the archive the user edited or took off in the app (spec 195 K5.2): the research's value
+          // before in its history (sync undo puts it back)
+          const s = c.sourceId ? tree.get<Source>(c.sourceId) : undefined;
+          const value = c.text?.replace(/\s+/g, " ").trim();
+          if (!s || (!value && !c.gone)) break;
+          const author = c.kind === "source.author";
+          const before = JSON.stringify({ transcript: s.transcript ?? null, locator: s.locator ?? null, app: s.app ?? null, title: s.title, ...(author ? { author: s.author ?? null } : { repository: s.repository ?? null }) });
+          const field = author ? "author" : "archive";
+          const repository = !author && value ? repositoryFor(tree, value, applied) : undefined;
+          update<Source>(
+            tree,
+            s.id,
+            "source",
+            ({ author: a, repository: r, ...x }) =>
+              ({ ...x, ...(author ? (value ? { author: value } : {}) : a ? { author: a } : {}), ...(!author ? (repository ? { repository } : {}) : r ? { repository: r } : {}) }) as Source,
+            {
+              op: "source.sync",
+              summary: `${s.id} ${field} ${c.gone ? `"${c.wasTitle ?? ""}" taken off (${phrase(tree.lang, "archive.removed")})` : `"${c.wasTitle ?? ""}" → "${value}"`} (${c.action === "user" ? "the user's edit wins: " : ""}${reason})`,
+            },
+          );
           applied.push({ do: "source.edit", id: s.id, before });
           break;
         }
@@ -9864,9 +9985,10 @@ export function undoSync(tree: Tree, input: SyncInput, kept?: UndoKept[]): numbe
         break;
       }
       case "source.edit": {
-        const b = JSON.parse(String(a.before ?? "{}")) as { transcript?: string | null; locator?: string | null; app?: Source["app"] | null; title?: string; folio?: string | null; image?: string | null; callNumber?: string | null };
-        // the location's fields as they were (a change of before 1.31 kept none: they stay as they are)
-        const fields = (["folio", "image", "callNumber"] as const).filter((f) => f in b);
+        const b = JSON.parse(String(a.before ?? "{}")) as { transcript?: string | null; locator?: string | null; app?: Source["app"] | null; title?: string; folio?: string | null; image?: string | null; callNumber?: string | null; author?: string | null; repository?: string | null };
+        // the location's fields as they were (a change of before 1.31 kept none: they stay as they are), the author and
+        // the archive as they were where the app changed them (spec 195 K5.2)
+        const fields = (["folio", "image", "callNumber", "author", "repository"] as const).filter((f) => f in b);
         update<Source>(
           tree,
           a.id,

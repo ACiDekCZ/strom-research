@@ -908,6 +908,8 @@ export function exportGedcom(tree: Tree, opts: ExportOptions = {}): ExportResult
       w.line(2, "EVEN", recorded.join(", "));
     }
     w.text(1, "TITL", s.title);
+    // who made it (spec 195 K5.2): the Strom app keeps it as a line of its note and gives AUTH back while that line stands
+    if (s.author?.trim()) w.text(1, "AUTH", s.author.trim());
     const set = s.recordset ? recordsets.get(s.recordset) : undefined;
     const repo = s.repository ?? set?.repository;
     // the book's call number (the source's own, else its record set's): CALN under REPO — a source of no archive known

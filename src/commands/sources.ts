@@ -207,6 +207,7 @@ register(
       { name: "kind", type: "string", value: "<kind>", description: `${SOURCE_KINDS.slice(0, 8).join(", ")}, … (default other)` },
       { name: "recordset", type: "string", value: "<B…>", description: "the book or collection it is in" },
       { name: "repo", type: "string", value: "<R…>", description: "archive holding it" },
+      { name: "author", type: "string", value: "<text>", description: "who made it: the author of a compiled work, the office or person that wrote the record; an empty one in an edit empties it" },
       { name: "input", type: "string", value: "<I…>", description: "the input (document from the user) it comes from" },
       { name: "locator", type: "string", value: "<where>", description: "where in the book: entry number, column — with --folio and --image the rest; alone the whole location; an empty one in an edit empties it" },
       { name: "folio", type: "string", value: "<as written>", description: 'the folio or page as the book numbers it, with its word: "fol. 12v", "pag. 112"' },
@@ -259,6 +260,7 @@ register(
           title: args[0]!.trim(),
           recordset: opts.recordset ? normId(opts.recordset as string) : undefined,
           repository: opts.repo ? normId(opts.repo as string) : undefined,
+          author: str(opts.author),
           input: opts.input ? normId(opts.input as string) : undefined,
           locator: str(opts.locator),
           folio: str(opts.folio),
@@ -345,6 +347,7 @@ register(
         `${s.id} ${s.title}`,
         s.retracted ? `RETRACTED ${retractedLine(s)}${deletedSource(s) ? ` — the person puts it back: strom source restore ${s.id}` : ""}` : undefined,
         `kind ${s.kind} · ${s.form} · information ${s.information}${s.language ? ` · language ${s.language}` : ""}${s.date ? ` · dated ${s.date}` : ""}`,
+        s.author ? `author ${s.author}` : undefined,
         s.recordset || s.repository ? `in     ${[s.recordset, s.repository].filter(Boolean).join(" · ")}${s.locator ? ` · ${s.locator}` : ""}` : s.locator ? `at     ${s.locator}` : undefined,
         // what finds the entry again when its link no longer leads to it: the archive, the book's call number, the folio, the image
         loc.line ? `find   ${loc.line}` : undefined,
@@ -1010,7 +1013,7 @@ register(
           throw new UsageError(`changing transcript of ${before.id} needs --reason`, { hint: 'what a record says is evidence: e.g. --reason "re-read at full resolution"', code: "record.needs-reason", params: { id: before.id, fields: "--transcript" } });
         proposed = proposeTranscript(tree, before.id, transcript, { why: str(opts.reason)! });
         transcript = undefined;
-        const rest = [opts.title, opts.kind, opts.recordset, opts.repo, opts.locator, opts.folio, opts.image, opts["call-number"], opts.date, opts.translation, opts.language, opts.information, opts.form, opts.url, opts.note, drop].some((v) => v !== undefined) || media.length > 0 || clips.length > 0 || removed.length > 0;
+        const rest = [opts.title, opts.kind, opts.recordset, opts.repo, opts.author, opts.locator, opts.folio, opts.image, opts["call-number"], opts.date, opts.translation, opts.language, opts.information, opts.form, opts.url, opts.note, drop].some((v) => v !== undefined) || media.length > 0 || clips.length > 0 || removed.length > 0;
         if (!rest) return { text: lines(written(tree), proposed.line), data: { source: tree.get<Source>(before.id), proposal: proposed } };
       }
       const s = editFields<Source>(
@@ -1022,6 +1025,7 @@ register(
           kind: optOneOf(opts.kind, SOURCE_KINDS, "kind"),
           recordset: opts.recordset ? normId(opts.recordset as string) : undefined,
           repository: opts.repo ? normId(opts.repo as string) : undefined,
+          author: str(opts.author),
           locator: str(opts.locator),
           folio: str(opts.folio),
           image: str(opts.image),
@@ -1060,6 +1064,7 @@ register(
           return {
             // --locator "": the locator emptied, its folio and image in their fields (N1-a) — a change as any other
             ...(typeof opts.locator === "string" && !opts.locator.trim() && cur.locator !== undefined ? { locator: undefined } : {}),
+            ...(typeof opts.author === "string" && !opts.author.trim() && cur.author !== undefined ? { author: undefined } : {}),
             ...(media.some((m) => !(cur.media ?? []).includes(m)) ? { media: [...new Set([...(cur.media ?? []), ...media])] } : {}),
             ...(removed.length ? { media: (cur.media ?? []).filter((m) => !removed.includes(m)) } : {}),
             ...(removed.length && !(cur.media ?? []).some((m) => !removed.includes(m)) ? { media: undefined } : {}),

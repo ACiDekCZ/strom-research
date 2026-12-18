@@ -544,6 +544,8 @@ export interface Source extends BaseRecord {
   type: "source";
   kind: SourceKind;
   title: string;
+  /** Who made it: the author of a compiled work, the office or person that wrote the record (GEDCOM AUTH; spec 195 K5.2). */
+  author?: string;
   recordset?: string;
   repository?: string;
   input?: string;
