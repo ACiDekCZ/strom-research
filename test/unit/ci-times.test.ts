@@ -274,7 +274,7 @@ test("the shards checked against the commit: every file once in its own shard an
   ]);
 
   // the report still has every shard's job, the one without results too
-  const report: Report = { run: { id: "1", sha: "0123456789abcdef", branch: "ci/x", conclusion: "failure", workflowS: 300 }, jobs: jobs2, shards: bad, expected, ...r };
+  const report: Report = { run: { id: "1", sha: "0123456789abcdef", branch: "ci/x", conclusion: "failure", workflowS: 300 }, jobs: jobs2, shards: bad, expected, mode: "node", ...r };
   const md = markdown(report, { top: 3 });
   assert.match(md, /^## Run 1 · 01234567 · ci\/x · failure · workflow 5:00\n/);
   assert.match(md, /\n\| 3 \| cancelled 4:00 \| 12 s \| 3:43 \| 5 s \| — \| — \| — \| — \| — \| nothing \|\n/);
