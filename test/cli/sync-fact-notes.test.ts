@@ -179,15 +179,28 @@ test("a note cut short is the beginning alone of the longer one: any script, dec
   assert.equal(cutShort("selka", undefined), false, "nothing to be cut of");
 });
 
-test("a note taken away in the app takes nothing away (said gone); a midwife's note naming her role is no note edit", opts, async () => {
+test("a note taken away in the app as it was given: taken off, its text in its history, undone back; changed in the research since: only said (spec 195 K4.1); a midwife's note naming her role is no note edit", opts, async () => {
   const w = await setUp();
   try {
     await w.ok(["event", "edit", fact(w, "P0002", "BIRT").id, "--with", "midwife:Anna Lhotová (porodní bába)", "--without", "midwife:Anna Lhotová", "--reason", "slovo záznamu"], PERSON);
     const gone = appFile(w).replace("3 CONT Kmotr z Lhoty.\n", "").replace(/3 NOTE selka z Lhoty\r?\n/u, "");
     const r = await w.ok(["sync", send(w, "gone.ged", gone), "--json"]);
-    // nothing written: only said as taken off in the app (spec 195), with the command that takes it off in the research
-    assert.deepEqual(edits(r.json.changes), [], JSON.stringify(r.json.changes));
-    assert.deepEqual(noteKinds(r.json.changes).map((c) => `${c.kind} ${c.code}`), ["fact.note gone"], JSON.stringify(r.json.changes));
+    assert.deepEqual(noteKinds(r.json.changes).map((c) => `${c.kind} ${c.action}`), ["fact.note correct"], JSON.stringify(r.json.changes));
+    const text = await w.ok(["sync", send(w, "gone-text.ged", gone)]);
+    assert.match(text.out, /jeho poznámka už v něm není: „Kmotr z Lhoty\.“/u);
+    const before = fact(w, "P0001", "CHR");
+    const done = await w.ok(["sync", send(w, "gone-apply.ged", gone), "--apply", "--json"], FROM_APP);
+    assert.equal(fact(w, "P0001", "CHR").note, undefined);
+    assert.deepEqual(fact(w, "P0001", "CHR").noteEdits?.map((x) => x.text), ["Kmotr z Lhoty."], "its text in its history");
+    assert.match(fact(w, "P0001", "CHR").noteEdits![0]!.reason, /odebráno v aplikaci Strom/u);
+    assert.ok(!appFile(w).includes("Kmotr z Lhoty."), "not exported again");
+    await w.ok(["sync", "undo", done.json.input as string], PERSON);
+    assert.equal(fact(w, "P0001", "CHR").note, before.note);
+    assert.equal(fact(w, "P0001", "CHR").noteEdits, undefined);
+    // the research changed it since the app was given it: only said, with the command
+    await w.ok(["note", "edit", before.id, "1", "Kmotr z Horní Lhoty.", "--reason", "matrika"], PERSON);
+    const since = await w.ok(["sync", send(w, "gone-since.ged", gone), "--json"]);
+    assert.deepEqual(noteKinds(since.json.changes).map((c) => `${c.kind} ${c.action} ${c.code}`), ["fact.note report gone"], JSON.stringify(since.json.changes));
     // the midwife's note says her role: changed into another role's word it is no note of hers changed
     const t = appFile(w);
     assert.match(t, /3 RELA Present\r?\n3 NOTE porodní bába/u, "the app is given her role in the note");
@@ -381,6 +394,31 @@ async function shorterWorld(): Promise<{ w: World; whole: string; short: string;
 // (one a sync's undo dropped is asked no more)
 const shorterTasks = (w: World) => open(w).list<Task>("task").filter((t) => t.origin === SHORTER_ORIGIN && t.state !== "dropped");
 const godmother = (w: World) => fact(w, "P0001", "CHR").participants?.find((p) => p.role === "godparent")?.note;
+
+test("a godmother's note taken off in the app (an app that gives it whole): taken off, its note in the history of the fact's edit, undone back; changed in the research since: only said (spec 195 K4.1)", opts, async () => {
+  const w = await setUp();
+  try {
+    const version = (t: string, v: string) => t.replace(/^1 SOUR STROM\r?\n2 VERS [^\n]*\n/mu, `1 SOUR STROM\n2 VERS ${v}\n`);
+    const gone = version(appFile(w), "3.29.0").replace(/3 NOTE selka z Lhoty\r?\n/u, "");
+    assert.ok(!gone.includes("selka z Lhoty"));
+    const before = fact(w, "P0001", "CHR");
+    const r = apply(w, readGedcom(gone), {});
+    assert.deepEqual(noteKinds(r.plan.changes).map((c) => `${c.kind} ${c.action}`), ["fact.part.note correct"], JSON.stringify(r.plan.changes));
+    const godmother = fact(w, "P0001", "CHR").participants?.find((p) => p.role === "godparent");
+    assert.equal(godmother?.name, "Marie Lhotáková");
+    assert.equal(godmother?.note, undefined);
+    assert.equal(fact(w, "P0001", "CHR").note, before.note, "nothing else of the fact changed");
+    assert.ok(open(w).readOps().some((op) => op.op === "event.edit" && /selka z Lhoty" taken off/u.test(op.summary)), "its note in the history");
+    await w.ok(["sync", "undo", r.input], PERSON);
+    assert.deepEqual(fact(w, "P0001", "CHR").participants, before.participants);
+    // changed in the research since: only said
+    await w.ok(["event", "edit", before.id, "--with", "godparent:Marie Lhotáková (selka z Horní Lhoty)", "--without", "godparent:Marie Lhotáková", "--reason", "slovo záznamu"], PERSON);
+    const since = planSync(open(w), readGedcom(gone), "conflict", { partNotes: true });
+    assert.deepEqual(noteKinds(since.changes).map((c) => `${c.kind} ${c.action} ${c.code}`), ["fact.part.note report gone"], JSON.stringify(since.changes));
+  } finally {
+    w.cleanup();
+  }
+});
 
 test("a participant's note sent shorter than the research's: not taken, said in one line, the person asked once — kept, never asked again (1116, nález 1)", opts, async () => {
   const { w, whole, short, text, file } = await shorterWorld();

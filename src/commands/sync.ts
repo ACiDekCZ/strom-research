@@ -190,10 +190,12 @@ function changeLine(tree: Tree, c: Change, incoming: Snapshot, lang: string, rea
   if (c.kind === "fact.part.note") Object.assign(v, { old: noteSaid(c.wasPart?.note), new: noteSaid(c.part?.note) });
   const key =
     // taken off in the app (spec 195): said as gone, kept
-    c.code === "gone" && (c.kind === "fact.note" || c.kind === "fact.part.note")
+    (c.code === "gone" || c.gone) && (c.kind === "fact.note" || c.kind === "fact.part.note")
       ? `ui.sync.${c.kind}.gone`
-      : c.code === "gone" && c.kind === "name.gone"
+      : (c.code === "gone" || c.gone) && c.kind === "name.gone"
       ? "ui.sync.name.other.gone"
+      : c.code === "gone" && c.kind === "source.changed"
+      ? "ui.sync.source.changed.gone"
       : c.kind === "place.coords" && !c.place?.was
       ? "ui.sync.place.located"
       : c.kind === "fact.part"
@@ -241,6 +243,9 @@ function changeLine(tree: Tree, c: Change, incoming: Snapshot, lang: string, rea
       // why the research keeps what the file changed (spec 095 K3.4)
       : c.code && `ui.sync.do.${c.code}` in UI
       ? `ui.sync.do.${c.code}`
+      // taken off in the app as it was given (spec 195 K4.1): taken off with its history
+      : c.gone
+      ? "ui.sync.do.remove"
       // the main citation and a citation removed (spec 095): the person's alone
       : c.kind === "fact.main"
       ? !tree.personWrites ? "ui.sync.do.main.kept" : `ui.sync.do.main${c.mainOff ? ".off" : ""}`
@@ -374,8 +379,8 @@ const GONE_SHOWN = 10;
  * What was taken off in the Strom app and stays in the research (spec 195 K1.1): how many, and the command that takes
  * each off there too (a note of a record or a fact, another name; a participant's note by its fact) — none, nothing said.
  */
-export function goneLines(items: readonly { kind: string; code?: string; person?: string; family?: string; noteN?: number; text?: string; was?: SFact; fact?: SFact; params?: Record<string, string> }[], lang: string, file: string, head: "ui.sync.gone" | "ui.sync.app.gone"): string[] {
-  const gone = items.filter((c) => c.code === "gone" && (c.kind === "note.gone" || c.kind === "fact.note" || c.kind === "fact.part.note" || c.kind === "name.gone"));
+export function goneLines(items: readonly { kind: string; code?: string; person?: string; family?: string; noteN?: number; sourceId?: string; text?: string; was?: SFact; fact?: SFact; params?: Record<string, string> }[], lang: string, file: string, head: "ui.sync.gone" | "ui.sync.app.gone"): string[] {
+  const gone = items.filter((c) => c.code === "gone" && (c.kind === "note.gone" || c.kind === "fact.note" || c.kind === "fact.part.note" || c.kind === "name.gone" || c.kind === "source.changed"));
   if (!gone.length) return [];
   const reason = JSON.stringify(ui(lang, "ui.sync.gone.reason"));
   const quote = (s: string) => JSON.stringify(s);
@@ -385,6 +390,8 @@ export function goneLines(items: readonly { kind: string; code?: string; person?
     if (c.kind === "note.gone") return `strom note retract ${owner} ${c.params?.note ?? c.noteN ?? "?"} --reason ${reason}`;
     if (c.kind === "fact.note") return `strom note retract ${event ?? "?"} 1 --reason ${reason}`;
     if (c.kind === "name.gone") return `strom name retract ${owner} ${quote(c.params?.name ?? c.text ?? "")} --reason ${reason}`;
+    // a record's words: looked at, never taken off by a sync
+    if (c.kind === "source.changed") return `strom source show ${c.params?.source ?? c.sourceId ?? "?"}`;
     return `strom event edit ${event ?? "?"} --reason ${reason}  (strom person show ${owner})`;
   };
   // a record's notes move up a number as one is taken off: the higher first

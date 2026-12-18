@@ -18,12 +18,16 @@ import { compareVersions } from "../../src/core/update.ts";
 
 const opts = { skip: !hasGit };
 const PERSON = { tty: true };
+/** As the Strom app's bridge writes a send: the person's. */
+const FROM_APP = { env: { STROM_FOR_APP: "1" } };
 
 const open = (w: World) => Tree.open(w.cwd, w.env);
 const gitHead = (w: World) => execFileSync("git", ["rev-parse", "HEAD"], { cwd: w.cwd, encoding: "utf8" }).trim();
 /** What the research gives the Strom app (with the state it is of), as the app sends it back. */
 const appFile = (w: World) => exportGedcom(open(w), { for: "strom", head: gitHead(w) }).text.replace("1 SOUR STROM_RESEARCH", "1 SOUR STROM");
-const gone = (changes: any[]): any[] => changes.filter((c) => c.code === "gone" || c.kind === "note.gone");
+const gone = (changes: any[]): any[] => changes.filter((c) => c.code === "gone" || c.gone || c.kind === "note.gone");
+/** As an app that keeps a source's fields (3.27.0-beta.5 on) says it is. */
+const version = (t: string, v = "3.39.0") => t.replace(/^1 SOUR STROM\r?\n2 VERS [^\n]*\n/mu, `1 SOUR STROM\n2 VERS ${v}\n`);
 
 /** A note long past the GEDCOM's line (cut at 248 bytes into CONC), an emoji at its end and a Greek word. */
 const LONG = `Statek ze Lhoty předán synovi; ${"výměnek s právem bydlení ve výminku a polovinou zahrady, ".repeat(5)}Ελλάδα 🌳`;
@@ -37,7 +41,8 @@ async function setUp(): Promise<World> {
   await w.ok(["note", "add", "P0001", "Sedlák ze Lhoty č. 12."], PERSON);
   await w.ok(["note", "add", "P0001", LONG], PERSON);
   await w.ok(["name", "add", "P0001", "Wenzel /Lhottak/"], PERSON);
-  await w.ok(["event", "add", "P0001", "CHR", "--date", "3 MAR 1871", "--place", "Lhota", "--note", "Kmotr z Lhoty."], PERSON);
+  await w.ok(["source", "add", "Křest Václava Lhotáka 1871", "--kind", "baptism", "--transcript", "Václav, syn Jana Lhotáka ze Lhoty č. 12.", "--locator", "fol. 12"], PERSON); // S0001
+  await w.ok(["event", "add", "P0001", "CHR", "--date", "3 MAR 1871", "--place", "Lhota", "--note", "Kmotr z Lhoty.", "--cite", "S0001", "--locator", "fol. 12"], PERSON);
   await w.ok(["person", "add", "Ludmila /Lhotáková/", "--sex", "F"], PERSON); // P0002
   await w.ok(["family", "add", "--partner", "P0001", "--partner", "P0002"], PERSON); // F0001
   await w.ok(["note", "add", "F0001", "Svatba ve Lhotě."], PERSON);
@@ -154,7 +159,7 @@ test("the long note with an emoji taken off, the couple's note, the baptism's no
   try {
     let ged = withoutNote(appFile(w), 1, "Statek ze Lhoty");
     ged = withoutNote(ged, 1, "Svatba ve Lhotě");
-    ged = ged.replace(/\n2 NOTE Vodítko — nedoloženo záznamem\.\n3 CONT Kmotr z Lhoty\./u, "\n2 NOTE Vodítko — nedoloženo záznamem.");
+    ged = ged.replace(/\n2 NOTE Kmotr z Lhoty\./u, "");
     assert.ok(!ged.includes("Kmotr z Lhoty"), ged);
     ged = ged.replace(/1 NAME Wenzel \/Lhottak\/\n(?:2 .*\n)*/u, "");
     assert.ok(!ged.includes("Wenzel"));
@@ -164,12 +169,45 @@ test("the long note with an emoji taken off, the couple's note, the baptism's no
     assert.deepEqual(by("note.gone").map((c: { action: string }) => c.action), ["remove", "remove"], JSON.stringify(said));
     assert.ok(by("note.gone").some((c: { text: string }) => c.text.endsWith("Ελλάδα 🌳") && !c.text.includes("\uFFFD")));
     assert.ok(by("note.gone").some((c: { family?: string }) => c.family === "F0001"));
-    assert.equal(by("fact.note").length, 1, JSON.stringify(said));
-    assert.deepEqual(by("name.gone").map((c: { text: string }) => c.text), ["Wenzel /Lhottak/"]);
+    assert.deepEqual(by("fact.note").map((c: { action: string; text: string }) => `${c.action} ${c.text}`), ["correct "], JSON.stringify(said));
+    assert.deepEqual(by("name.gone").map((c: { text: string; action: string }) => `${c.action} ${c.text}`), ["remove Wenzel /Lhottak/"]);
     assert.equal(r.json.changes.length, said.length, JSON.stringify(r.json.changes));
     const text = await w.ok(["sync", send(w, "gone2.ged", ged)]);
-    assert.match(text.out, /strom note retract E\d+ 1 /u);
-    assert.match(text.out, /strom name retract P0001 "Wenzel \/Lhottak\/" /u);
+    assert.match(text.out, /jméno už v něm není — Wenzel \/Lhottak\//u);
+    assert.doesNotMatch(text.out, /strom (note|name) retract/u);
+    const done = await w.ok(["sync", send(w, "gone3.ged", ged), "--apply", "--json"], FROM_APP);
+    const p = open(w).get<Person>("P0001")!;
+    assert.deepEqual(p.retractedNames?.map((n) => n.given), ["Wenzel"]);
+    assert.ok(!appFile(w).includes("Wenzel"), "not exported again");
+    await w.ok(["sync", "undo", done.json.input], PERSON);
+    assert.ok(open(w).get<Person>("P0001")!.names.some((n) => n.given === "Wenzel"));
+    assert.ok(!open(w).get<Person>("P0001")!.retractedNames?.length);
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("another name written over in the app: the new one, the old taken back with its history — no two names; a source's transcript taken off: said", opts, async () => {
+  const w = await setUp();
+  try {
+    const ged = appFile(w).replace("1 NAME Wenzel /Lhottak/", "1 NAME Venceslaus /Lhotak/");
+    const done = await w.ok(["sync", send(w, "over.ged", ged), "--apply", "--json"], FROM_APP);
+    const p = open(w).get<Person>("P0001")!;
+    assert.deepEqual(p.names.map((n) => n.given), ["Václav", "Venceslaus"], JSON.stringify(p.names));
+    assert.deepEqual(p.retractedNames?.map((n) => n.given), ["Wenzel"]);
+    assert.ok(done.json.input);
+    // the transcript of a source as the app was given it, gone from the file (an app that keeps a source's fields)
+    const given = version(appFile(w));
+    assert.match(given, /\n1 TEXT Václav, syn Jana/u);
+    const off = given.replace(/\n1 TEXT Václav, syn Jana[^\n]*/u, "");
+    const r = await w.ok(["sync", send(w, "text.ged", off), "--json"]);
+    assert.deepEqual(gone(r.json.changes).map((c: any) => `${c.kind} ${c.action} ${c.fields}`), ["source.changed report text"], JSON.stringify(r.json.changes));
+    const text = await w.ok(["sync", send(w, "text2.ged", off)]);
+    assert.match(text.out, /přepis nebo strana už v něm nejsou/u);
+    assert.match(text.out, /strom source show S0001/u);
+    // an older app that keeps no source's fields: nothing
+    const older = await w.ok(["sync", send(w, "text3.ged", version(off, "3.20.0")), "--json"]);
+    assert.deepEqual(gone(older.json.changes), [], JSON.stringify(older.json.changes));
   } finally {
     w.cleanup();
   }
