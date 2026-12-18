@@ -57,6 +57,11 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   a wykadrowania usunięte wcześniejszym wysłaniem wracają po aktualizacji jeden raz same, po wykonaniu kopii zapasowej.
   Wysłanie z aplikacji Strom jest zapisywane w tle: aplikacja od razu wie, że trwa wysyłanie, a gdy nie zostanie
   zapisane, dowiaduje się dlaczego.
+  Notatka usunięta w aplikacji Strom – osoby, pary, zdarzenia albo uczestnika – i usunięte tam inne nazwisko są
+  wycofywane także w badaniu, z historią (`strom note restore` i `strom name restore` je przywracają); notatka
+  nadpisana w aplikacji jest poprawką, nigdy drugą notatką obok. Czego badanie od tego czasu zmieniło albo co
+  synchronizacja agenta znajdzie wśród własnych danych użytkownika, nie zostaje wycofane: wysłanie mówi to razem
+  z poleceniem, nigdy „nic nowego”.
 - **Drobne poprawki:** agent w swojej sesji nie wymaga już całego przeglądu przed każdym poleceniem; ustawienia gita
   badania, które uruchomiłyby program, są odrzucane z wyjaśnieniem; przy zdjęciu przypisanym do osoby nie ustala się
   już ponownie, kogo pokazuje; poprawiona odpowiedź bez oczekiwanej wartości mówi, czego brakuje; dana sprawdzona

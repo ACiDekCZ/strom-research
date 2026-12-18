@@ -63,6 +63,11 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   nach dem Update einmal von selbst zurück, nach einer Sicherung.
   Ein Senden aus der Strom-App wird im Hintergrund geschrieben: die App weiß sofort, dass gesendet wird, und erfährt
   den Grund, wenn es nicht geschrieben wird.
+  Eine in der Strom-App entfernte Notiz – einer Person, eines Paares, eines Ereignisses oder eines Beteiligten – und
+  ein dort entfernter weiterer Name werden auch in der Forschung zurückgezogen, mit ihrer Geschichte
+  (`strom note restore` und `strom name restore` holen sie zurück); eine in der App überschriebene Notiz ist eine
+  Korrektur, nie eine zweite Notiz daneben. Was die Forschung seitdem geändert hat oder was ein Abgleich des Agenten
+  bei den eigenen Angaben findet, wird nicht zurückgezogen: das Senden sagt es mit dem Befehl, nie „nichts Neues“.
 - **Kleinere Korrekturen:** der Agent verlangt in seiner Sitzung nicht mehr vor jedem Befehl die ganze Übersicht;
   Git-Einstellungen einer Forschung, die ein Programm starten würden, werden mit Erklärung abgelehnt; bei einem einer
   Person zugeordneten Foto wird nicht mehr erneut gefragt, wen es zeigt; eine berichtigte Antwort ohne den erwarteten

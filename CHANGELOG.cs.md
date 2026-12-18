@@ -53,6 +53,10 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   zapíše jako úprava; odeslání z aplikace Strom už nesmaže ořezy portrétů, které aplikace nemohla mít, a ořezy smazané
   dřívějším odesláním se po aktualizaci jednou samy vrátí, předtím se výzkum zazálohuje.
   Odeslání z aplikace Strom se zapisuje na pozadí: aplikace hned ví, že se posílá, a když se nezapíše, dozví se proč.
+  Poznámka odstraněná v aplikaci Strom – u osoby, páru, události nebo účastníka – a další jméno odstraněné tam se
+  stáhnou i ve výzkumu, s historií (`strom note restore` a `strom name restore` je vrátí); poznámka přepsaná v aplikaci
+  je oprava, nikdy druhá poznámka vedle ní. Co výzkum od té doby změnil nebo co synchronizace agenta najde
+  u uživatelových údajů, se nestáhne: odeslání to řekne i s příkazem, nikdy „nic nového“.
 - **Drobné opravy:** agent si ve své session už nevyžaduje celý přehled před každým příkazem; nastavení gitu výzkumu,
   která by spustila program, se odmítnou s vysvětlením; u fotky přiřazené k osobě se už znovu nezjišťuje, koho
   ukazuje; oprava odpovědi bez očekávané hodnoty řekne, co chybí; údaj ověřený proti originálům se k ověření znovu

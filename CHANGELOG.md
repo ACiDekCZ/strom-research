@@ -58,6 +58,11 @@ The changes of each version in short. The full notes and the install lines are o
   hold, and the crops an earlier send took off are put back once by themselves after the update, with a backup first.
   A send from the Strom app is written in the background: the app knows at once that it is being sent, and learns
   the reason when one is not written.
+  A note taken off in the Strom app — of a person, a couple, a fact or a participant — and another name taken off
+  there are taken off in the research too, with their history (`strom note restore` and `strom name restore` put them
+  back); a note written over in the app is a correction, never a second note beside it. What the research changed
+  since, or an agent's sync finds of the person's, is not taken off: the send says so and names the command, never
+  "nothing new".
 - **Smaller fixes:** the agent no longer asks for the whole orientation before each command in its session; a
   research's git settings that would run a program are refused and explained; a picture put at a person is never
   asked about again as to whom it shows; an answer set right without its expected value says what is missing; a fact
