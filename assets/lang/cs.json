@@ -3138,6 +3138,8 @@
   "ui.sync.story.gone": "{n}. {who}: příběh už v něm není — „{text}“",
   "ui.sync.do.story": "zapíše se jako příběh",
   "ui.sync.do.story.changed": "přepíše se, předchozí příběh zůstane schovaný (strom story restore)",
+  "ui.sync.do.story.draft": "zapíše se jako koncept příběhu – schválí ho uživatel",
+  "ui.sync.do.story.changed.draft": "přepíše se jako koncept – schválí ho uživatel; předchozí příběh zůstane schovaný (strom story restore)",
   "ui.sync.do.gone": "ponecháno: ve výzkumu od předání změněno, doloženo záznamem, nebo soubor neříká, z jakého stavu vychází — stáhnout jen ručně (níže)",
   "ui.sync.gone": "{n, plural, one {# věc odebraná v aplikaci Strom zůstává} few {# věci odebrané v aplikaci Strom zůstávají} other {# věcí odebraných v aplikaci Strom zůstává}} ve výzkumu; odebrat i tam:",
   "ui.sync.gone.more": "  … a další ({n}): strom sync {file}",

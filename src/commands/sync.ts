@@ -162,7 +162,9 @@ function changeLine(tree: Tree, c: Change, incoming: Snapshot, lang: string, rea
   if (c.story) {
     const said = (x: { title?: string; text?: string } | undefined) => truncate([x?.title, (x?.text ?? "").replace(/\s*\n\s*/gu, " / ")].filter(Boolean).join(": "), 80) || "—";
     const key = c.kind === "story.gone" ? "ui.sync.story.gone" : c.kind === "story.new" ? "ui.sync.story.new" : "ui.sync.story.changed";
-    const does = c.action === "pick" ? "ui.sync.do.pick" : c.code === "gone" ? "ui.sync.do.gone" : c.gone ? "ui.sync.do.remove" : c.kind === "story.new" ? "ui.sync.do.story" : "ui.sync.do.story.changed";
+    // an agent's sync writes it as a draft the user approves (core/sync.ts applySync): said so
+    const draft = isAgent(tree.env) ? ".draft" : "";
+    const does = c.action === "pick" ? "ui.sync.do.pick" : c.code === "gone" ? "ui.sync.do.gone" : c.gone ? "ui.sync.do.remove" : c.kind === "story.new" ? (`ui.sync.do.story${draft}` as const) : (`ui.sync.do.story.changed${draft}` as const);
     return `${ui(lang, key, { n: c.n, who, text: said(c.kind === "story.gone" ? c.story.was : c.story), old: said(c.story.was), new: said(c.story) })} → ${ui(lang, does)}`;
   }
   const role = (r: string) => labels(lang)(r as LabelKey);

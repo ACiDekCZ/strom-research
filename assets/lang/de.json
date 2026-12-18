@@ -3138,6 +3138,8 @@
   "ui.sync.story.gone": "{n}. {who}: die Geschichte nicht mehr darin — „{text}“",
   "ui.sync.do.story": "als Geschichte geschrieben",
   "ui.sync.do.story.changed": "überschrieben, die vorige Geschichte bleibt aufbewahrt (strom story restore)",
+  "ui.sync.do.story.draft": "als Entwurf der Geschichte geschrieben – der Benutzer gibt ihn frei",
+  "ui.sync.do.story.changed.draft": "als Entwurf überschrieben – der Benutzer gibt ihn frei; die vorige Geschichte bleibt aufbewahrt (strom story restore)",
   "ui.sync.do.gone": "behalten: in der Forschung seit der Übergabe geändert, durch einen Eintrag belegt, oder die Datei nennt keinen Stand — nur von Hand zurückzuziehen (unten)",
   "ui.sync.gone": "{n, plural, one {# in der Strom-App Entferntes bleibt} other {# in der Strom-App Entfernte bleiben}} in der Forschung; dort ebenfalls entfernen mit:",
   "ui.sync.gone.more": "  … und {n} weitere: strom sync {file}",

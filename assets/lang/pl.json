@@ -3138,6 +3138,8 @@
   "ui.sync.story.gone": "{n}. {who}: opowieści już w nim nie ma – „{text}”",
   "ui.sync.do.story": "zostanie zapisane jako opowieść",
   "ui.sync.do.story.changed": "zostanie nadpisane, poprzednia opowieść zostaje zachowana (strom story restore)",
+  "ui.sync.do.story.draft": "zostanie zapisane jako szkic opowieści – zatwierdzi go użytkownik",
+  "ui.sync.do.story.changed.draft": "zostanie nadpisane jako szkic – zatwierdzi go użytkownik; poprzednia opowieść zostaje zachowana (strom story restore)",
   "ui.sync.do.gone": "zachowane: zmienione w badaniu od przekazania, poparte wpisem albo plik nie podaje stanu, z którego wychodzi — do wycofania tylko ręcznie (poniżej)",
   "ui.sync.gone": "{n, plural, one {# rzecz usunięta w aplikacji Strom zostaje} few {# rzeczy usunięte w aplikacji Strom zostają} many {# rzeczy usuniętych w aplikacji Strom zostaje} other {# rzeczy usuniętej w aplikacji Strom zostaje}} w badaniu; usunąć także tam:",
   "ui.sync.gone.more": "  … i {n} więcej: strom sync {file}",

@@ -150,6 +150,39 @@ test("the research's story written over in the app: the user's text, the researc
   }
 });
 
+test("an agent's sync: its preview (--json and text) says the story is written as a draft the user approves, as it is written; a person's unchanged", opts, async () => {
+  const w = await setUp();
+  try {
+    const AGENT = { env: { CLAUDECODE: "1" } };
+    await w.ok(["story", "approve", "P0001"], PERSON);
+    assert.equal(open(w).get<Person>("P0001")!.story!.status, "final");
+    // the app's file with a story marked done: no approval comes in with it
+    let ged = withStory(appFile(w), "P0002", [...appStory("Ludmila vedla hospodářství 🐄.\nΠολύ εργατική.".normalize("NFD"), "Hospodyně"), "2 STAT hotovo"]);
+    ged = withStory(ged, "P0001", appStory("Václav byl sedlák."));
+    const file = send(w, "agent.ged", ged);
+    // a person's preview: as before
+    const mine = stories((await w.ok(["sync", file, "--json"], PERSON)).json.changes);
+    assert.deepEqual(mine.map((c) => [c.kind, c.story.status ?? null]), [["story.changed", null], ["story.new", "final"]], JSON.stringify(mine));
+    const mineText = (await w.ok(["sync", file], PERSON)).out;
+    assert.match(mineText, /„Hospodyně: Ludmila .*“ → zapíše se jako příběh$/mu, mineText);
+    assert.match(mineText, /„Václav byl sedlák\.“ → přepíše se, předchozí příběh zůstane schovaný \(strom story restore\)$/mu, mineText);
+    // an agent's preview: a draft, said so
+    const plan = stories((await w.ok(["sync", file, "--json"], AGENT)).json.changes);
+    assert.deepEqual(plan.map((c) => [c.kind, c.action, c.person, c.story.status]), [["story.changed", "correct", "P0001", "draft"], ["story.new", "add", "P0002", "draft"]], JSON.stringify(plan));
+    const said = (await w.ok(["sync", file], AGENT)).out;
+    assert.match(said, /„Hospodyně: Ludmila .*Πολύ εργατική\.“ → zapíše se jako koncept příběhu – schválí ho uživatel$/mu, said);
+    assert.match(said, /„Václav byl sedlák\.“ → přepíše se jako koncept – schválí ho uživatel; předchozí příběh zůstane schovaný \(strom story restore\)$/mu, said);
+    assert.doesNotMatch(said, /zapíše se jako příběh$/mu, said);
+    // what is written: as the preview said
+    await w.ok(["sync", file, "--apply", "--json"], AGENT);
+    const t = open(w);
+    for (const c of plan) assert.equal(t.get<Person>(c.person)!.story!.status, c.story.status, c.person);
+    assert.equal(t.get<Person>("P0002")!.story!.text, "Ludmila vedla hospodářství 🐄.\nΠολύ εργατική.");
+  } finally {
+    w.cleanup();
+  }
+});
+
 test("changed on both sides, or no state the file stands on: the user's to pick, nothing written unpicked; picked: written", opts, async () => {
   const w = await setUp();
   try {

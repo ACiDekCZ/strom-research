@@ -4749,7 +4749,9 @@ function planned(
     if (theirs) {
       // the research took it off or changed it since, the file as it was given: nothing of the user's
       if (given && storyKey(given) === storyKey(theirs)) return;
-      const story = { ...(theirs.title ? { title: theirs.title } : {}), text: theirs.text, ...(theirs.status ? { status: theirs.status } : {}), ...(was ? { was } : {}) };
+      // an agent's sync writes it as a draft the user approves (a file carries no approval in): said so before it is written
+      const status = isAgent(tree.env) ? "draft" : theirs.status;
+      const story = { ...(theirs.title ? { title: theirs.title } : {}), text: theirs.text, ...(status ? { status } : {}), ...(was ? { was } : {}) };
       if (!mine) {
         push({ kind: "story.new", action: "add", ...owner, text: theirs.text, story });
         return;

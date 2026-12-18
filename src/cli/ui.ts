@@ -2966,6 +2966,8 @@ export const UI = {
   "ui.sync.story.gone": "{n}. {who}: the story no longer in it — “{text}”",
   "ui.sync.do.story": "written as the story",
   "ui.sync.do.story.changed": "written over, the story before kept (strom story restore)",
+  "ui.sync.do.story.draft": "written as a draft of the story — the user approves it",
+  "ui.sync.do.story.changed.draft": "written over as a draft — the user approves it; the story before kept (strom story restore)",
   "ui.sync.do.gone": "kept: changed in the research since it was given, given by a record, or no state the file stands on — taken off only by hand (below)",
   "ui.sync.gone": "{n, plural, one {# thing taken off in the Strom app stays} other {# things taken off in the Strom app stay}} in the research; taken off there too by:",
   "ui.sync.gone.more": "  … and {n} more: strom sync {file}",
