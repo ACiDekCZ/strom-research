@@ -521,6 +521,7 @@ test("spec 195 K1.1/K4.1: no state of the files under a send (strom sync of the 
   try {
     noted(w, shared.id);
     await w.ok(["input", "edit", shared.id, "--title", "Rodina Lhotákova", "--kind", "photo", "--date", "ABT 1930"]);
+    await w.ok(["input", "edit", recordOf(w, sha(COUPLE)).id, "--date", "1915"]);
     t = await given(w, url);
   } finally {
     await w.ok(["live", "stop"]);
@@ -533,6 +534,14 @@ test("spec 195 K1.1/K4.1: no state of the files under a send (strom sync of the 
   assert.doesNotMatch(t, /od babičky|Rodina Lhotákova/u);
   const file = path.join(w.dir, "app2.ged");
   fs.writeFileSync(file, t);
+  // a file with no file's date at all (an app that writes none, spec 108 §3): no date said gone — found on a real
+  // research's unedited send, every material's date said gone
+  const undated = path.join(w.dir, "app-undated.ged");
+  fs.writeFileSync(undated, t.replace(/\n[234] _DATE [^\n]*/gu, ""));
+  const quiet = await w.ok(["sync", undated]);
+  assert.match(quiet.out, new RegExp(`strom input edit ${shared.id} --title "" --kind ""(?! --date)`, "u"), quiet.out);
+  assert.doesNotMatch(quiet.out, /--date ""/u, quiet.out);
+  assert.match(t, /_DATE 1915/u, "the couple's photo keeps its date: the file carries dates");
   const plan = await w.ok(["sync", file]);
   assert.match(plan.out, new RegExp(`strom input edit ${shared.id} --title "" --kind "" --date ""`, "u"), plan.out);
   assert.match(plan.out, new RegExp(`strom note retract ${shared.id} 1 --reason`, "u"), plan.out);

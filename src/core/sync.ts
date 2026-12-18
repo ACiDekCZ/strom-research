@@ -6139,9 +6139,9 @@ function mediaFields(rec: Input, f: SMediaFile, was: Input | undefined, given?: 
  * on no media base (it only adds). Never a value a portrait never carries, never one the app was not given, never one
  * the research no longer has.
  */
-function mediaGone(rec: Input, f: SMediaFile, was: Input | undefined, given: ((k: MediaField) => string | undefined) | undefined, portraitOnly: boolean): MediaField[] {
+function mediaGone(rec: Input, f: SMediaFile, was: Input | undefined, given: ((k: MediaField) => string | undefined) | undefined, portraitOnly: boolean, dated: boolean): MediaField[] {
   return MEDIA_FIELDS.filter((k) => {
-    if (fileValue(f, k) !== undefined || (portraitOnly && PORTRAIT_LACKS.has(k))) return false;
+    if (fileValue(f, k) !== undefined || (portraitOnly && PORTRAIT_LACKS.has(k)) || (k === "date" && !dated)) return false;
     const mine = mediaValue(rec, k);
     if (mine === undefined) return false;
     if (given) {
@@ -6404,6 +6404,9 @@ function planMedia(tree: Tree, incoming: Snapshot, ours: Snapshot, sources: Map<
       return undefined;
     }
   };
+  // a file of the app sent by hand with no file's date at all (an app writes them only to a research's bridge with its
+  // files, spec 108 §3) takes none off: found on a real research's unedited send, every date said gone
+  const dated = o.whole || [...(files?.values() ?? [])].some((f) => fileValue(f, "date") !== undefined);
   for (const [key, f] of files ?? []) {
     const rec = known(f);
     // a character of its name, title or note that could not be read: kept as it came, said (never renamed quietly)
@@ -6418,7 +6421,7 @@ function planMedia(tree: Tree, incoming: Snapshot, ours: Snapshot, sources: Map<
     const fields: string[] = mediaFields(rec, f, was, given, !notPortrait.has(key));
     // a value the app was given that the file no longer has, not taken off (spec 195 K4.1): the research changed it
     // since, or the send stands on no base of its files (only additions) — said, never "nothing new"
-    const off = mediaGone(rec, f, was, given, !notPortrait.has(key));
+    const off = mediaGone(rec, f, was, given, !notPortrait.has(key), dated);
     if (off.length) {
       // the note by its number among the record's (strom note retract I… n): the user's last
       const n = off.includes("note") ? rec.notes.findLastIndex((x) => x.by === "user") + 1 : 0;
