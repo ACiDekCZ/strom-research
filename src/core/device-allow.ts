@@ -124,6 +124,9 @@ function readAllowed(what: string, sub: string | undefined, act: string | undefi
     case "health":
       // the tree check's reports, one of them, the built-in part (spec 091: read only)
       return n <= 2;
+    case "review":
+      // the tasks to look at again after a change of the tree (spec 194 V2: read only)
+      return n === 1;
     case "tasks":
       // the tasks of the person's instruction, one, what it changed, what undoing it would do (spec 173: read only)
       return n <= 2 || (n === 3 && (act === "changes" || act === "undo"));
@@ -252,6 +255,12 @@ function writeAllowed(what: string, sub: string | undefined, act: string | undef
     case "lists":
       // a list after the person's request starts an agent's work: the person's on the computer (spec 190)
       return deny(sub === "task" ? "lists.task" : "lists");
+    case "review":
+      // kept, dropped, taken as proposed, undone: the state of tasks, as the queue (spec 194 V8, Q5); the run of the
+      // agent over them only on the computer with the research
+      if (n === 1) return undefined;
+      if (n === 2 && sub === "undo") return undefined;
+      return deny(sub === "stop" ? "review.stop" : "review.run");
     case "health":
     case "audit":
       // the AI checks asked or stopped, findings decided: only the computer with the research (spec 091 Q9)

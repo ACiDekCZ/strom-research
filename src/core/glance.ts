@@ -8,6 +8,8 @@
 // has: no agent, model or step of a run, no folder, no link strom-research://, no spend. An archive and a research
 // waiting for its agent: the tree and the last 24 hours alone (nobody works there, nothing waits).
 
+import { taskKind } from "./taskkind.ts";
+import { markedTasks, reviewItem, reviewStatus, type ReviewItem } from "./taskreview.ts";
 import { Tree } from "./tree.ts";
 import { actsAsArchive } from "./state.ts";
 import { forPhone } from "./phone-watch.ts";
@@ -123,6 +125,10 @@ export interface Glance {
   lastWorked?: string;
   lines: GlanceLine[];
   waiting: { n: number; items: GlanceWaiting[] };
+  /** The tasks to look at again after a change of the tree (spec 194 O3, as /status.review): none in an archive. */
+  review?: ReturnType<typeof reviewStatus>;
+  /** The newest of them (at most GLANCE_REVIEW_ITEMS, GET /review's shape): the phone's group of them. */
+  reviewItems?: ReviewItem[];
   /** Each person named above by ID: the name and the years of the life. */
   people: Record<string, { name: string; span?: string }>;
 }
@@ -296,8 +302,20 @@ export function glanceOf(tree: Tree, from: GlanceFrom): Glance {
     ...(lastWorked ? { lastWorked } : {}),
     lines,
     waiting: { n: items.length, items: waiting },
+    ...reviewPart(tree),
     people,
   };
+}
+
+/** At most so many tasks to look at again in the glance (spec 194 O3). */
+export const GLANCE_REVIEW_ITEMS = 20;
+
+/** The tasks to look at again for the phone (spec 194 O3): their state and the newest of them — nothing when none. */
+function reviewPart(tree: Tree): { review?: ReturnType<typeof reviewStatus>; reviewItems?: ReviewItem[] } {
+  const tasks = markedTasks(tree);
+  const review = reviewStatus(tree);
+  if (!tasks.length && !review.run) return {};
+  return { review, ...(tasks.length ? { reviewItems: tasks.slice(0, GLANCE_REVIEW_ITEMS).map((t) => ((i) => ({ ...i, text: forPhone(i.text) }))(reviewItem(tree, t, taskKind(t)))) } : {}) };
 }
 
 /** The glance with the runs at work now (spec 126: read at each ask, never kept); a run at work: nobody worked "last". */

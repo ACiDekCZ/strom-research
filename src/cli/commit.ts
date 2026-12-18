@@ -1,6 +1,7 @@
 // Automatic commit after a writing command. Git is invisible to the user:
 // every change is committed by strom, behind the check + guard gate.
 
+import { applyReviewMarks } from "../core/taskreview.ts";
 import { hasErrors } from "../core/check.ts";
 import { freeLeftIndexLock } from "../core/git.ts";
 import { giveNotesBack, guard } from "../core/guard.ts";
@@ -41,11 +42,14 @@ export function autoCommit(ctx: Context, def: CommandDef): NotCommitted | undefi
   const blocked = tree.withTreeLock((): NotCommitted | undefined => {
     // Incremental gate: records were validated when written; here only what
     // changed since the last commit is checked, so the cost stays flat.
+    // open tasks a change of this command leaves to look at again (spec 194, core/taskreview.ts): marked in its commit
+    const marked = applyReviewMarks(tree) > 0;
     let snap = snapshot(tree);
     // a note of the material a send of the app took off with no reason (1.35.0): given back, logged — its commit
     // and every one after it went through again, nothing of anybody's work lost (found: a research stuck for an hour)
     const gave = giveNotesBack(tree, snap) > 0;
     if (gave) snap = snapshot(tree);
+    const more = gave || marked;
     const fast = verifyFast(tree, snap);
     const findings = [...fast.findings, ...guard(tree, snap)];
     if (hasErrors(findings)) {
@@ -64,7 +68,7 @@ export function autoCommit(ctx: Context, def: CommandDef): NotCommitted | undefi
     // change sealed — never left for strom repair, which would return it to the sealed state
     const freed = !!freeLeftIndexLock(tree.root).freed;
     const message = commitMessage(
-      (gave ? tree.uncommitted() : ops).map((o) => o.summary),
+      (more ? tree.uncommitted() : ops).map((o) => o.summary),
       `strom ${def.path.join(" ")}`,
       ops.find((o) => o.via)?.via,
       freed ? LOCK_FREED_NOTE : undefined,
@@ -72,7 +76,7 @@ export function autoCommit(ctx: Context, def: CommandDef): NotCommitted | undefi
     // Only the files this command wrote, plus the free-form folders the agent
     // may edit — `git add` then never has to scan the whole data/ tree.
     const written = new Set<string>(["data/_counters.json"]);
-    for (const op of gave ? tree.uncommitted() : ops) for (const f of op.files) written.add(f.path);
+    for (const op of more ? tree.uncommitted() : ops) for (const f of op.files) written.add(f.path);
     for (const f of tree.opsFilesTouched()) written.add(f);
     // what an interrupted write left in git's index (core/integrity.ts leftoverOf): its paths with the commit's own, so
     // the commit takes the folder as it is there — never a record or log of nobody's into the history

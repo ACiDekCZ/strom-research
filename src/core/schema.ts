@@ -260,6 +260,17 @@ export const SCHEMAS: Partial<Record<RecordType, Record<string, Spec>>> = {
     proposal: { t: "object", of: { source: R("source", true), text: S({ req: true }), by: S({ req: true, max: 100 }), at: S({ req: true }), why: S({ max: 1000 }), reading: S({ max: 64 }) } },
     instruction: { t: "object", of: { text: S({ req: true, max: 2000 }), materials: RS("input"), from: S({ req: true, enum: ["app", "cli"] }), at: S({ req: true, max: 40 }), by: S({ req: true, max: 100 }) } },
     listWork: S({ enum: ["describe"] }),
+    review: {
+      t: "object",
+      of: {
+        at: S({ req: true, max: 40 }),
+        changes: { t: "array", req: true, of: { kind: S({ req: true, enum: ["hypothesis", "conflict", "merge", "detach", "duplicate", "proven", "searched", "line"] }), ref: S({ req: true, max: 40 }), at: S({ req: true, max: 40 }), outcome: S({ max: 40 }), title: S({ max: 200 }) } },
+        proposal: { t: "object", of: { do: S({ req: true, enum: ["keep", "reword", "drop", "merge", "restore"] }), why: S({ req: true, max: 300 }), text: S({ max: 2000 }), into: S({ max: 40 }), at: S({ req: true, max: 40 }), run: S({ max: 64 }) } },
+      },
+    },
+    reviewKept: { t: "strings" },
+    reviewDone: { t: "object", of: { undo: S({ req: true, max: 64 }), at: S({ req: true, max: 40 }), did: S({ req: true, enum: ["kept", "dropped", "reworded", "merged", "restored", "noted"] }), before: { t: "any" } } },
+    reviewDropped: { t: "array", of: { kind: S({ req: true, max: 20 }), ref: S({ req: true, max: 40 }), outcome: S({ max: 40 }) } },
     listAdded: { t: "refs", to: "person" },
     undone: {
       t: "object",

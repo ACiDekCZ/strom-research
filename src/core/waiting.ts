@@ -220,6 +220,11 @@ export interface WaitingOptions {
   houseStories?: boolean;
   /** The trees the Strom app sent, waiting in the inbox (the terminal). */
   sends?: boolean;
+  /**
+   * The tasks to look at again after a change of the tree (spec 194): one item, W-review, how many and the terminal's
+   * command — the menu's What waits, and an app that does not show them itself (the bridge, APP_READS_REVIEW). Default: yes.
+   */
+  review?: boolean;
   /** The questions about the reading of scans that are due (the terminal): the settings to ask them with. */
   tune?: Settings;
   /** The files of the books' folders of the inbox set aside, not taken (the terminal; the app: /status books.aside — never here). */
@@ -737,6 +742,25 @@ export function waitingFor(tree: Tree, o: WaitingOptions = {}): Waiting[] {
           actions: [],
           count: proven.length,
           facts: proven.map((p) => p.event),
+        },
+      });
+  }
+  // the tasks a change of the tree marked to look at again (spec 194 Q7): one item — none in an archive (nobody works there)
+  if (o.review !== false && !actsAsArchive(tree)) {
+    const marked = tree.list<Task>("task").filter((t) => !t.retracted && t.review && t.state !== "done" && t.state !== "dropped");
+    if (marked.length)
+      out.push({
+        item: {
+          id: "W-review",
+          what: phrase(lang, "review.waiting", { n: marked.length }),
+          on: "",
+          at: marked.map((t) => t.review!.at).sort().pop() ?? "",
+          kind: "other",
+          section: "decide",
+          group: { key: "review", name: phrase(lang, "wait.group.review"), kind: "other" },
+          phase: "todo",
+          actions: [],
+          count: marked.length,
         },
       });
   }

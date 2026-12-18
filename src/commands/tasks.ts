@@ -5,6 +5,8 @@
 // is a wish; strom refuses it.
 
 import { detectAgent } from "../core/which.ts";
+import { reviewListing } from "./taskreview.ts";
+import { openLikeDone } from "../core/taskreview.ts";
 import { agentBrowserAdvice, bookBrowserArchive, browserState } from "../core/browserhelp.ts";
 import { browserFix, browserFixWords, type BrowserFix } from "../core/browserfix.ts";
 import { lastTabOn } from "../core/chromehook.ts";
@@ -1079,6 +1081,7 @@ register(
       { name: "off-tree", type: "boolean", description: "the open tasks that wait out of the queue: about people nothing links to the tree yet" },
       { name: "book", type: "string", value: "<B…>", description: "the tasks that need this book (open, at work, parked, waiting — open first; with --state only those): strom task books" },
       { name: "full", type: "boolean", description: "--json: whole records instead of one row each" },
+      { name: "review", type: "boolean", description: "the tasks to look at again after a change of the tree, their changes and proposals (strom task review)" },
       {
         name: "order",
         type: "string",
@@ -1086,9 +1089,11 @@ register(
         description: "with --state waiting: what helps the tree most first (gain: a new generation +50, the direct line +30, +10 a task it frees, at most 10), then as listed — each row says why",
       },
     ],
-    examples: ["strom task list", "strom task list --state waiting", "strom task list --state waiting --order gain", "strom task list --kind verify", "strom task list --book B0001"],
+    examples: ["strom task list", "strom task list --state waiting", "strom task list --state waiting --order gain", "strom task list --kind verify", "strom task list --book B0001", "strom task list --review"],
     run(ctx, input) {
       const tree = ctx.tree();
+      // the tasks to look at again (spec 194 K2.1): a listing of its own
+      if (input.opts.review) return reviewListing(ctx, tree);
       if (input.opts.all && input.opts.state !== undefined && input.opts.state !== "all")
         throw new UsageError(`--all is every state, --state ${String(input.opts.state)} one of them — not both`, { hint: `strom task list --state ${String(input.opts.state)}` });
       // --all: what --state all lists
@@ -1573,7 +1578,13 @@ register(
       const look = houseTaskDone(tree, task, ctx.settings);
       // the years its people's estimated dates ask for, not all searched (spec 131): said once a session and book, never refused
       const coverage = closeCoverage(tree, task.id, currentSession(tree, ctx.env, ctx.refs)?.id, ctx.settings.ageMargin(tree.config));
-      return { text: lines(written(tree), ...said, ...(look ? [`${look}: the look of the house follows its research (its look check)`] : []), ...coverage.map(coverageLine)), data: { task, ...(look ? { look } : {}), ...(coverage.length ? { coverage } : {}) } };
+      // open tasks of the same work (spec 194 P2): said now, marked to be looked at again with the commit
+      const like = openLikeDone(tree, task).map((t) => t.id);
+      const likeLine = like.length ? `open tasks of the same people, book and level: ${like.join(", ")} — marked to look at again (strom task list --review)` : undefined;
+      return {
+        text: lines(written(tree), ...said, ...(look ? [`${look}: the look of the house follows its research (its look check)`] : []), ...coverage.map(coverageLine), likeLine),
+        data: { task, ...(look ? { look } : {}), ...(coverage.length ? { coverage } : {}), ...(like.length ? { alike: like } : {}) },
+      };
     },
   },
   {

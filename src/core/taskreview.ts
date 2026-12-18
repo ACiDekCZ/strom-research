@@ -1,0 +1,852 @@
+// Tasks to look at again after a change of the tree (spec 194 P1): a task is made with what strom knew the day it was
+// made, and a hypothesis decided, a conflict resolved, people merged or taken off may leave it without sense. Strom marks
+// such open tasks by fixed rules, at no cost and with no agent (`review` of the task: what changed, when); a marked task
+// waits outside the queue (Q2) — the person's own tasks (their instruction, an intake, a request sent) keep their place —
+// until the person keeps it, drops it, or takes what the agent proposed for it (strom task review: proposals only, Q1).
+//
+// How it hears of changes: Tree.onPut tells it of each record of the watched types written, with what it was before;
+// what that changes is noted for the tree and written into the tasks at the command's commit (applyReviewMarks, called
+// by cli/commit.ts autoCommit) — in the same commit, after everything the command wrote. An archive marks nothing.
+
+import crypto from "node:crypto";
+import { Tree, now, typeOfId } from "./tree.ts";
+import type { AnyRecord, Conflict, Event, Family, Hypothesis, Person, RecordSet, Search, Source, Task } from "./model.ts";
+import { INSTRUCTION_ORIGIN } from "./model.ts";
+import { aboutPeople, hypothesisPeople, namesId } from "./directions.ts";
+import { familiesAsChild, familiesAsPartner } from "./people.ts";
+import { isArchive } from "./mode.ts";
+import { foldText } from "./text.ts";
+import { phrase } from "./phrases.ts";
+import { UsageError } from "./errors.ts";
+import { create } from "./records.ts";
+
+/** What changed (the bridge's ReviewChange.kind). `line` is known to the app, never given (Q6: a line restored only reorders). */
+export const REVIEW_KINDS = ["hypothesis", "conflict", "merge", "detach", "duplicate", "proven", "searched", "line"] as const;
+export type ReviewKind = (typeof REVIEW_KINDS)[number];
+/** What the agent's run proposes for a marked task (restore: strom alone, a task dropped over a decision changed since). */
+export const PROPOSAL_DOS = ["keep", "reword", "drop", "merge", "restore"] as const;
+export type ProposalDo = (typeof PROPOSAL_DOS)[number];
+
+/** One change that made the task worth a second look. */
+export interface ReviewChange {
+  kind: ReviewKind;
+  /** The record changed: H… | X… | P… (merged / taken off) | T… (the same work) | E… (the fact proven) | Q… (the search). */
+  ref: string;
+  at: string;
+  /** hypothesis: the variant chosen | "abandoned" | "reopened"; merge: the P… it went into. */
+  outcome?: string;
+  /** The record's title as the research has it (≤ 200): the question, the conflict, the book, the task. */
+  title?: string;
+}
+
+/** The agent's proposal (strom task review T… --propose): data the person reads, never done by itself. */
+export interface ReviewProposal {
+  do: ProposalDo;
+  /** One sentence of the agent's, in the research's language (≤ 300). */
+  why: string;
+  /** reword: the task's new wording (≤ 2000; its what keeps the first 200). */
+  text?: string;
+  /** merge: the open T… it is the same work as. */
+  into?: string;
+  at: string;
+  /** The run of strom task review that proposed it. */
+  run?: string;
+}
+
+/** The mark of a task to look at again (Task.review; optional, an older strom keeps it and does not read it). */
+export interface TaskReview {
+  at: string;
+  /** 1–10, the latest last; a further change of the same task is added, the mark stays one. */
+  changes: ReviewChange[];
+  proposal?: ReviewProposal;
+}
+
+/** The person's decision on a marked task, so it can be undone: the task as it was before (all of it). */
+export interface ReviewDone {
+  undo: string;
+  at: string;
+  did: ReviewDid;
+  before: Record<string, unknown>;
+}
+
+export type ReviewDid = "kept" | "dropped" | "reworded" | "merged" | "restored" | "noted";
+
+export const WHY_MAX = 300;
+export const TEXT_MAX = 2000;
+/** At most so many changes a mark keeps (the latest). */
+export const CHANGES_MAX = 10;
+/** At most so many tasks GET /review and strom task list --review --json give. */
+export const LIST_MAX = 500;
+/** As many marked tasks with no proposal as make strom run look at them first (Q3). */
+export const AUTO_REVIEW_FROM = 3;
+
+/** The task is the person's own: their instruction, an intake of their material, a request they sent (Q2 exception). */
+export const isHumanTask = (t: Pick<Task, "origin" | "level" | "sent">): boolean => t.origin === INSTRUCTION_ORIGIN || t.level === "intake" || !!t.sent;
+
+/** A task the queue does not take while it is marked (strom run, a line's run): marked, open, not the person's own. */
+export const awaitsReview = (t: Task): boolean => !!t.review && t.state !== "dropped" && t.state !== "done" && !isHumanTask(t);
+
+/** A change said as one key: the same change (kind, ref, outcome) never marks a task the person kept again. */
+export const changeKey = (c: Pick<ReviewChange, "kind" | "ref" | "outcome">): string => `${c.kind}:${c.ref}:${c.outcome ?? ""}`;
+
+/** The states a mark is given in: work not done (a task at work is the agent's now — never). */
+const MARKED_STATES: ReadonlySet<string> = new Set(["open", "parked", "waiting"]);
+
+const clip = (s: string, n: number) => ([...s].length > n ? [...s].slice(0, n - 1).join("") + "…" : s);
+
+// ---------------------------------------------------------------------------------------------------------------
+// what a write changes, noted until the commit
+
+/** A change noted at a write, made into marks at the commit (when everything the command wrote is there). */
+type Pending =
+  | { kind: "hypothesis"; id: string; outcome: string; was?: string }
+  | { kind: "conflict"; id: string }
+  | { kind: "merge"; from: string; into: string; tasks: string[] }
+  | { kind: "detach"; person: string }
+  | { kind: "task.add"; id: string }
+  | { kind: "task.done"; id: string }
+  | { kind: "searched"; id: string }
+  | { kind: "proven"; event: string; owner: string };
+
+const pending = new WeakMap<Tree, Pending[]>();
+/** While marks are written: their own writes note nothing. */
+const writing = new WeakSet<Tree>();
+
+const WATCHED: ReadonlySet<string> = new Set(["hypothesis", "conflict", "person", "family", "task", "search"]);
+
+const note = (tree: Tree, p: Pending) => {
+  const list = pending.get(tree) ?? (pending.set(tree, []), pending.get(tree)!);
+  // a process that writes and never commits through the CLI (the bridge's own writes) keeps no more than so many
+  if (list.length < 2000) list.push(p);
+};
+
+/** The people of a task: its subject's, a family's partners, the people a conflict or a hypothesis it decides is about. */
+export function taskPeople(tree: Tree, t: Pick<Task, "subject">): Set<string> {
+  const out = new Set(aboutPeople(tree, t.subject));
+  for (const id of t.subject) {
+    const type = typeOfId(id);
+    if (type === "hypothesis") {
+      const h = tree.get<Hypothesis>(id);
+      if (h) for (const p of aboutPeople(tree, h.subject)) out.add(p);
+    } else if (type === "conflict") {
+      const x = tree.get<Conflict>(id);
+      if (x) for (const p of aboutPeople(tree, x.subject)) out.add(p);
+    }
+  }
+  return out;
+}
+
+/** The books a task works in (where: B…). */
+const booksOf = (t: Pick<Task, "where">): string[] => t.where.filter((w) => typeOfId(w) === "recordset");
+
+function seen(tree: Tree, prev: AnyRecord | undefined, next: AnyRecord): void {
+  if (writing.has(tree) || isArchive(tree)) return;
+  switch (next.type) {
+    case "hypothesis": {
+      const h = next as Hypothesis;
+      const was = prev as Hypothesis | undefined;
+      if (!was) return;
+      const outcome = h.state === "decided" ? (h.chosen ?? "") : h.state === "abandoned" ? "abandoned" : "reopened";
+      const before = was.state === "decided" ? (was.chosen ?? "") : was.state === "abandoned" ? "abandoned" : "reopened";
+      if (outcome && outcome !== before) note(tree, { kind: "hypothesis", id: h.id, outcome, ...(was.state !== "open" ? { was: before } : {}) });
+      return;
+    }
+    case "conflict": {
+      const x = next as Conflict;
+      if (x.state === "resolved" && (prev as Conflict | undefined)?.state === "open") note(tree, { kind: "conflict", id: x.id });
+      return;
+    }
+    case "person": {
+      const p = next as Person;
+      const was = prev as Person | undefined;
+      if (!was) return;
+      if (p.mergedInto && !was.mergedInto) {
+        // who named the person merged away, before strom points them at the one kept
+        const tasks = tree.list<Task>("task").filter((t) => MARKED_STATES.has(t.state) && !t.retracted && t.subject.includes(p.id)).map((t) => t.id);
+        note(tree, { kind: "merge", from: p.id, into: p.mergedInto, tasks });
+        return;
+      }
+      if (p.retracted && !was.retracted) {
+        note(tree, { kind: "detach", person: p.id });
+        return;
+      }
+      provenNow(tree, was.events, p.events, p.id);
+      return;
+    }
+    case "family": {
+      const f = next as Family;
+      const was = prev as Family | undefined;
+      if (!was) return;
+      const now = new Set([...f.partners, ...f.children.map((c) => c.person)]);
+      if (!f.retracted) for (const id of [...was.partners, ...was.children.map((c) => c.person)]) if (!now.has(id)) note(tree, { kind: "detach", person: id });
+      if (f.retracted && !was.retracted) for (const id of now) note(tree, { kind: "detach", person: id });
+      provenNow(tree, was.events ?? [], f.events ?? [], f.id);
+      return;
+    }
+    case "task": {
+      const t = next as Task;
+      const was = prev as Task | undefined;
+      if (!was && t.state === "open") note(tree, { kind: "task.add", id: t.id });
+      else if (was && t.state === "done" && was.state !== "done") note(tree, { kind: "task.done", id: t.id });
+      return;
+    }
+    case "search": {
+      const s = next as Search;
+      if (!prev && s.result === "negative" && s.task && s.recordsets.length) note(tree, { kind: "searched", id: s.id });
+      return;
+    }
+  }
+}
+
+function provenNow(tree: Tree, before: Event[], after: Event[], owner: string): void {
+  const was = new Map(before.map((e) => [e.id, e.status]));
+  for (const e of after) if (e.status === "proven" && !e.retracted && was.has(e.id) && was.get(e.id) !== "proven") note(tree, { kind: "proven", event: e.id, owner });
+}
+
+Tree.onPut = { types: WATCHED, seen };
+
+// ---------------------------------------------------------------------------------------------------------------
+// the marks
+
+/** Open work (open, parked, waiting) of the research, not taken back. */
+const openTasks = (tree: Tree): Task[] => tree.list<Task>("task").filter((t) => !t.retracted && MARKED_STATES.has(t.state));
+
+/** Words of a text, any script, accents aside. */
+const words = (t: string) => new Set(foldText(t).split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean));
+/** How alike two task texts are (0–1): as strom task add measures the same work. */
+function alike(a: string, b: string): number {
+  const [x, y] = [words(a), words(b)];
+  if (!x.size || !y.size) return 0;
+  const common = [...x].filter((w) => y.has(w)).length;
+  return common / (x.size + y.size - common);
+}
+/** As alike as the same question (strom task add's SAME_TEXT). */
+const SAME_QUESTION = 0.75;
+
+const titleOf = (tree: Tree, id: string): string | undefined => {
+  const r = tree.get<AnyRecord>(id) as (AnyRecord & { question?: string; title?: string; what?: string }) | undefined;
+  const t = r?.type === "hypothesis" ? r.question : r?.type === "conflict" || r?.type === "recordset" ? r.title : r?.type === "task" ? r.what : undefined;
+  return t ? clip(t.normalize("NFC"), 200) : undefined;
+};
+
+/** What to mark for one change noted: the tasks and the change each gets. */
+function marksOf(tree: Tree, p: Pending, at: string): { tasks: Task[]; change: ReviewChange; restore?: Task[] }[] {
+  const open = () => openTasks(tree);
+  const touching = (people: Iterable<string>, also?: string) => {
+    const set = new Set(people);
+    return open().filter((t) => (also && t.subject.includes(also)) || [...taskPeople(tree, t)].some((x) => set.has(x)));
+  };
+  switch (p.kind) {
+    case "hypothesis": {
+      const h = tree.get<Hypothesis>(p.id);
+      if (!h) return [];
+      const change: ReviewChange = { kind: "hypothesis", ref: h.id, at, outcome: p.outcome, ...(titleOf(tree, h.id) ? { title: titleOf(tree, h.id) } : {}) };
+      // the tasks dropped over an earlier outcome of it, now changed (spec, edge cases): proposed back, still dropped
+      const restore = tree
+        .list<Task>("task")
+        .filter((t) => !t.retracted && t.state === "dropped" && t.reviewDropped?.some((c) => c.kind === "hypothesis" && c.ref === h.id && c.outcome !== p.outcome));
+      return [{ tasks: touching(hypothesisPeople(tree, h), h.id).filter((t) => !restore.includes(t)), change, restore }];
+    }
+    case "conflict": {
+      const x = tree.get<Conflict>(p.id);
+      if (!x) return [];
+      return [{ tasks: touching(aboutPeople(tree, x.subject), x.id), change: { kind: "conflict", ref: x.id, at, ...(titleOf(tree, x.id) ? { title: titleOf(tree, x.id) } : {}) } }];
+    }
+    case "merge": {
+      const ids = new Set(p.tasks);
+      return [{ tasks: open().filter((t) => ids.has(t.id)), change: { kind: "merge", ref: p.from, at, outcome: p.into } }];
+    }
+    case "detach": {
+      const person = tree.get<Person>(p.person);
+      // taken off one family into another (a child moved): still in the tree, nothing to look at again
+      if (person && !person.retracted && !person.mergedInto && (familiesAsChild(tree, p.person).length || familiesAsPartner(tree, p.person).length)) return [];
+      return [{ tasks: open().filter((t) => t.subject.includes(p.person) || taskPeople(tree, t).has(p.person)), change: { kind: "detach", ref: p.person, at } }];
+    }
+    case "task.add": {
+      const t = tree.get<Task>(p.id);
+      if (!t || t.state !== "open" || t.retracted) return [];
+      const people = taskPeople(tree, t);
+      const books = booksOf(t);
+      if (!people.size || !books.length) return [];
+      const same = open().find((o) => o.id !== t.id && o.level === t.level && booksOf(o).some((b) => books.includes(b)) && [...taskPeople(tree, o)].some((x) => people.has(x)));
+      return same ? [{ tasks: [t], change: { kind: "duplicate", ref: same.id, at, ...(titleOf(tree, same.id) ? { title: titleOf(tree, same.id) } : {}) } }] : [];
+    }
+    case "task.done": {
+      const t = tree.get<Task>(p.id);
+      if (!t) return [];
+      const tasks = openLikeDone(tree, t);
+      // outcome done: another change than its being open (a task kept as no duplicate of it is marked again when it is done)
+      return [{ tasks, change: { kind: "duplicate", ref: t.id, outcome: "done", at, ...(titleOf(tree, t.id) ? { title: titleOf(tree, t.id) } : {}) } }];
+    }
+    case "searched": {
+      const s = tree.get<Search>(p.id);
+      const of = s?.task ? tree.get<Task>(s.task) : undefined;
+      if (!s || !of) return [];
+      const people = taskPeople(tree, of);
+      if (!people.size) return [];
+      const book = s.recordsets[0]!;
+      const tasks = open().filter((o) => o.id !== of.id && booksOf(o).some((b) => s.recordsets.includes(b)) && [...taskPeople(tree, o)].some((x) => people.has(x)));
+      const title = tree.get<RecordSet>(book)?.title;
+      return [{ tasks, change: { kind: "searched", ref: s.id, at, ...(title ? { title: clip(title, 200) } : {}) } }];
+    }
+    case "proven": {
+      const tasks = open().filter((t) => [t.what, t.why, t.doneWhen, ...t.where].some((x) => namesId(x, p.event)));
+      return [{ tasks, change: { kind: "proven", ref: p.event, at } }];
+    }
+  }
+}
+
+/** A task with a change added to its mark (undefined: it has the change already, or the person kept it once). */
+export function withChange(t: Task, change: ReviewChange, proposal?: ReviewProposal): Task | undefined {
+  const key = changeKey(change);
+  if (t.reviewKept?.includes(key)) return undefined;
+  const had = t.review?.changes ?? [];
+  if (had.some((c) => changeKey(c) === key) && (!proposal || t.review?.proposal?.do === proposal.do)) return undefined;
+  const changes = [...had.filter((c) => changeKey(c) !== key), change].slice(-CHANGES_MAX);
+  // a new change: what the agent proposed before it is no longer the whole answer — strom's own proposal (restore) stays
+  const kept = proposal ?? (t.review?.proposal?.do === "restore" ? t.review.proposal : undefined);
+  return { ...t, review: { at: t.review?.at ?? change.at, changes, ...(kept ? { proposal: kept } : {}) } };
+}
+
+/**
+ * The changes the command noted written into the tasks they touch (one operation each change), in the command's commit.
+ * Call inside the tree's lock (autoCommit holds it). Returns how many tasks were marked.
+ */
+export function applyReviewMarks(tree: Tree): number {
+  const list = pending.get(tree);
+  if (!list?.length) return 0;
+  pending.delete(tree);
+  if (isArchive(tree) || tree.dryRun) return 0;
+  const at = now();
+  let marked = 0;
+  writing.add(tree);
+  try {
+    // one change noted twice in one command (a family edited in several steps) marks once
+    const done = new Set<string>();
+    for (const p of list) {
+      const key = JSON.stringify(p);
+      if (done.has(key)) continue;
+      done.add(key);
+      for (const m of marksOf(tree, p, at)) {
+        const out: Task[] = [];
+        for (const t of m.tasks) {
+          const next = withChange(tree.get<Task>(t.id) ?? t, m.change);
+          if (next) out.push({ ...next, updated: at });
+        }
+        for (const t of m.restore ?? []) {
+          const why = phrase(tree.lang, "review.restore.why", { ref: m.change.ref, outcome: m.change.outcome ?? "" });
+          const next = withChange(tree.get<Task>(t.id) ?? t, m.change, { do: "restore", why: clip(why, WHY_MAX), at });
+          if (next) out.push({ ...next, updated: at });
+        }
+        if (!out.length) continue;
+        marked += out.length;
+        tree.putMany(out, [], {
+          op: "task.mark",
+          targets: [m.change.ref, ...out.map((t) => t.id)],
+          summary: `${out.length === 1 ? out[0]!.id : `${out.length} tasks`} to look at again: ${m.change.kind} ${m.change.ref}${m.change.outcome ? ` (${m.change.outcome})` : ""}`,
+        });
+      }
+    }
+  } finally {
+    writing.delete(tree);
+  }
+  return marked;
+}
+
+/** Forget what this process noted (a write undone before its commit). */
+export function forgetReviewMarks(tree: Tree): void {
+  pending.delete(tree);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// the list
+
+/** A marked task as the bridge and strom task list --review --json give it (ReviewItem). */
+export interface ReviewItem {
+  task: string;
+  text: string;
+  state: "open" | "parked" | "waiting" | "dropped";
+  taskKind?: string;
+  human?: true;
+  persons?: string[];
+  book?: string;
+  research?: string;
+  created: string;
+  review: TaskReview;
+}
+
+/** The marked tasks: the latest change first, then by T…. Dropped ones only with strom's proposal to restore them. */
+export function markedTasks(tree: Tree): Task[] {
+  const latest = (t: Task) => t.review!.changes.at(-1)?.at ?? t.review!.at;
+  return tree
+    .list<Task>("task")
+    .filter((t) => !t.retracted && t.review && (MARKED_STATES.has(t.state) || (t.state === "dropped" && t.review.proposal?.do === "restore")))
+    .sort((a, b) => latest(b).localeCompare(latest(a)) || a.id.localeCompare(b.id));
+}
+
+export function reviewItem(tree: Tree, t: Task, kind?: string): ReviewItem {
+  const persons = [...taskPeople(tree, t)].filter((id) => typeOfId(id) === "person").slice(0, 10);
+  const book = booksOf(t)[0];
+  return {
+    task: t.id,
+    text: t.what,
+    state: t.state as ReviewItem["state"],
+    ...(kind ? { taskKind: kind } : {}),
+    ...(isHumanTask(t) ? { human: true as const } : {}),
+    ...(persons.length ? { persons } : {}),
+    ...(book ? { book } : {}),
+    ...(t.research ? { research: t.research } : {}),
+    created: t.created,
+    review: t.review!,
+  };
+}
+
+/** A version of the marks and proposals (/status.review.rev): changes with each mark, proposal and decision. */
+export function reviewRev(tree: Tree, tasks: Task[] = markedTasks(tree)): string {
+  const h = crypto.createHash("sha256");
+  for (const t of tasks) h.update(`${t.id}\u0000${t.state}\u0000${JSON.stringify(t.review)}\u0001`);
+  return h.digest("hex").slice(0, 16);
+}
+
+/** How many are marked, of them the person's own, and with a proposal (/status.review). */
+export function reviewCounts(tasks: Task[]): { count: number; human: number; proposed: number } {
+  return { count: tasks.length, human: tasks.filter(isHumanTask).length, proposed: tasks.filter((t) => t.review?.proposal).length };
+}
+
+/** Marked tasks no proposal speaks of yet (what an agent's run looks at). */
+export const unproposed = (tasks: Task[]): Task[] => tasks.filter((t) => !t.review?.proposal && t.state !== "dropped");
+
+// ---------------------------------------------------------------------------------------------------------------
+// the agent's proposal
+
+/** Control and format characters out of a text the agent gives (Cc, Cf; a line break of a reworded text stays). */
+const cleanText = (s: string, lines: boolean): string =>
+  s
+    .normalize("NFC")
+    .replace(lines ? /[^\P{Cc}\n]|\p{Cf}/gu : /\p{Cc}|\p{Cf}/gu, " ")
+    .replace(/[ \t]+/g, " ")
+    .trim();
+
+/**
+ * The agent's proposal for a marked task (strom task review T… --propose): checked as data — its lengths, no control
+ * characters, merge only into another open task, restore never (strom's alone). Written; nothing done to the task.
+ */
+export function proposeReview(tree: Tree, id: string, ask: { do: string; why: string; text?: string; into?: string; run?: string }): Task {
+  const t = tree.get<Task>(id);
+  if (!t || t.type !== "task") throw new UsageError(`no task ${id}`, { code: "review.none", hint: "strom task list --review" });
+  if (!t.review || t.state === "dropped" || t.state === "done") throw new UsageError(`${id} is not to look at again`, { code: "review.none", hint: "strom task list --review" });
+  if (!["keep", "reword", "drop", "merge"].includes(ask.do)) throw new UsageError(`--propose: keep, reword, drop or merge`, { code: "review.body" });
+  const why = cleanText(ask.why ?? "", false);
+  if (!why) throw new UsageError(`--why: one sentence why (in the research's language)`, { code: "review.body" });
+  if ([...why].length > WHY_MAX) throw new UsageError(`--why: at most ${WHY_MAX} characters`, { code: "review.body" });
+  const text = ask.text !== undefined ? cleanText(ask.text, true) : undefined;
+  if (ask.do === "reword" && !text) throw new UsageError(`reword: --text, the task's new wording`, { code: "review.body" });
+  if (text && [...text].length > TEXT_MAX) throw new UsageError(`--text: at most ${TEXT_MAX} characters`, { code: "review.body" });
+  if (ask.do !== "reword" && text) throw new UsageError(`--text goes with reword only`, { code: "review.body" });
+  let into: string | undefined;
+  if (ask.do === "merge") {
+    into = (ask.into ?? "").trim().toUpperCase();
+    const other = /^T\d{4,}$/u.test(into) ? tree.get<Task>(into) : undefined;
+    if (!other || other.id === t.id || other.retracted || !MARKED_STATES.has(other.state) && other.state !== "doing")
+      throw new UsageError(`merge: --into, another open task (T…)`, { code: "review.body" });
+  } else if (ask.into) throw new UsageError(`--into goes with merge only`, { code: "review.body" });
+  const at = now();
+  const proposal: ReviewProposal = { do: ask.do as ProposalDo, why, ...(text ? { text } : {}), ...(into ? { into } : {}), at, ...(ask.run ? { run: ask.run } : {}) };
+  const next: Task = { ...t, review: { ...t.review, proposal }, updated: at };
+  writing.add(tree);
+  try {
+    tree.putMany([next], [], { op: "task.propose", targets: [t.id, ...(into ? [into] : [])], summary: `${t.id} proposed: ${proposal.do}${into ? ` into ${into}` : ""}` });
+  } finally {
+    writing.delete(tree);
+  }
+  return next;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// the person's decision
+
+export type ReviewDo = "keep" | "drop" | "proposal";
+
+export interface ReviewDecided {
+  done: { task: string; did: ReviewDid; into?: string }[];
+  skipped: { task: string; code: string }[];
+  undo?: string;
+}
+
+/** The reason a task dropped over its changes carries, in the research's language (the latest change says it). */
+export function dropReason(tree: Tree, t: Task): string {
+  const c = t.review?.changes.at(-1);
+  if (!c) return phrase(tree.lang, "review.drop.other");
+  const values = { ref: c.ref, outcome: c.outcome ?? "" };
+  const key =
+    c.kind === "hypothesis"
+      ? c.outcome === "abandoned"
+        ? "review.drop.hypothesis.abandoned"
+        : c.outcome === "reopened"
+          ? "review.drop.hypothesis.reopened"
+          : "review.drop.hypothesis"
+      : (`review.drop.${c.kind}` as const);
+  return phrase(tree.lang, key as Parameters<typeof phrase>[1], values);
+}
+
+const undoId = () => `rv-${Date.now().toString(36)}-${crypto.randomBytes(3).toString("hex")}`;
+
+/** The task as it was, kept for an undo (its own earlier undo aside). */
+const snapshot = (t: Task): Record<string, unknown> => {
+  const { reviewDone: _d, ...rest } = t;
+  return structuredClone(rest) as Record<string, unknown>;
+};
+
+/**
+ * The person's decision on marked tasks (strom task review --keep|--drop|--apply, POST /review): keep — the mark goes,
+ * the change remembered (never marks it again); drop — given up with the reason its change says (the person's,
+ * droppedBy); proposal — what the proposal says (keep, drop, reword, merge, restore). All in one operation (one commit),
+ * undone as one (undoReview). `tasks` none: every marked (proposal only). The person's own task with a proposal to drop
+ * or merge is done only asked for alone (review.human). Call inside the tree's lock.
+ */
+export function decideReview(tree: Tree, o: { do: ReviewDo; tasks?: string[]; expect?: string; by: string; givenIn?: "app" }): ReviewDecided & { rev: string } {
+  const marked = markedTasks(tree);
+  if (o.expect !== undefined && o.expect !== reviewRev(tree, marked))
+    throw new UsageError(`the tasks to look at again changed meanwhile — nothing written; read them again (strom task list --review)`, { code: "review.changed", params: { rev: reviewRev(tree, marked) } });
+  if (!o.tasks && o.do !== "proposal") throw new UsageError(`keep and drop name their tasks (all at once: --apply, as proposed)`, { code: "review.tasks" });
+  const ids = o.tasks ? [...new Set(o.tasks.map((x) => x.trim().toUpperCase()))] : marked.map((t) => t.id);
+  const alone = ids.length === 1 && !!o.tasks;
+  const at = now();
+  const undo = undoId();
+  const out: Task[] = [];
+  const touched = new Map<string, Task>();
+  const done: ReviewDecided["done"] = [];
+  const skipped: ReviewDecided["skipped"] = [];
+  const doneMark = (t: Task, did: ReviewDid): ReviewDone => ({ undo, at, did, before: snapshot(t) });
+  const keptKeys = (t: Task) => [...new Set([...(t.reviewKept ?? []), ...(t.review?.changes ?? []).map(changeKey)])].slice(-50);
+  for (const id of ids) {
+    const t = touched.get(id) ?? tree.get<Task>(id);
+    if (!t || t.type !== "task" || !t.review || t.retracted) {
+      skipped.push({ task: id, code: "review.none" });
+      continue;
+    }
+    if (t.state === "doing") {
+      skipped.push({ task: id, code: "queue.doing" });
+      continue;
+    }
+    const p = t.review.proposal;
+    const act = o.do === "proposal" ? p?.do : o.do;
+    if (!act) {
+      skipped.push({ task: id, code: "review.no-proposal" });
+      continue;
+    }
+    if (o.do === "proposal" && (act === "drop" || act === "merge") && isHumanTask(t) && !alone) {
+      skipped.push({ task: id, code: "review.human" });
+      continue;
+    }
+    if (t.state === "dropped" && act !== "restore" && act !== "keep") {
+      skipped.push({ task: id, code: "review.none" });
+      continue;
+    }
+    const { review: _r, ...rest } = t;
+    const base = { ...rest, reviewDone: doneMark(t, "kept"), updated: at } as Task;
+    let next: Task;
+    let did: ReviewDid;
+    let into: string | undefined;
+    switch (act) {
+      case "keep":
+        next = { ...base, reviewKept: keptKeys(t) };
+        did = "kept";
+        break;
+      case "drop":
+        next = { ...base, state: "dropped", droppedBy: "person", result: clip(dropReason(tree, t), 1000), reviewDropped: t.review.changes.map((c) => ({ kind: c.kind, ref: c.ref, ...(c.outcome ? { outcome: c.outcome } : {}) })) };
+        delete next.parkedUntil;
+        delete next.parkedReason;
+        delete next.parkedFor;
+        delete next.waitingOn;
+        delete next.awaits;
+        delete next.awaitsCheck;
+        delete next.awaitsPermission;
+        delete next.awaitsBrowser;
+        delete next.wait;
+        delete next.sent;
+        did = "dropped";
+        break;
+      case "reword": {
+        const text = p!.text ?? t.what;
+        const what = clip(text.split("\n")[0]!.trim(), 200);
+        next = { ...base, what, ...(text !== what ? { notes: [...t.notes, { text: clip(text, 2000), at, by: o.by } as Task["notes"][number]] } : {}), reviewKept: keptKeys(t) };
+        did = "reworded";
+        break;
+      }
+      case "merge": {
+        into = p!.into!;
+        const other = touched.get(into) ?? tree.get<Task>(into);
+        if (!other || other.retracted || other.state === "done" || other.state === "dropped") {
+          skipped.push({ task: id, code: "review.none" });
+          continue;
+        }
+        next = { ...base, state: "dropped", droppedBy: "person", result: clip(phrase(tree.lang, "review.drop.merged", { into }), 1000), reviewDropped: t.review.changes.map((c) => ({ kind: c.kind, ref: c.ref, ...(c.outcome ? { outcome: c.outcome } : {}) })) };
+        delete next.waitingOn;
+        delete next.wait;
+        delete next.sent;
+        delete next.awaits;
+        const noteText = clip(phrase(tree.lang, "review.merged.note", { task: t.id, what: t.what }), 2000);
+        const otherNext: Task = { ...other, notes: [...other.notes, { text: noteText, at, by: o.by } as Task["notes"][number]], reviewDone: other.reviewDone?.undo === undo ? other.reviewDone : { undo, at, did: "noted", before: snapshot(other) }, updated: at };
+        touched.set(into, otherNext);
+        did = "merged";
+        break;
+      }
+      case "restore":
+        next = { ...base, state: "open" };
+        delete next.droppedBy;
+        delete next.result;
+        delete next.reviewDropped;
+        did = "restored";
+        break;
+      default:
+        skipped.push({ task: id, code: "review.no-proposal" });
+        continue;
+    }
+    next.reviewDone = { ...doneMark(t, did) };
+    touched.set(id, next);
+    done.push({ task: id, did, ...(into ? { into } : {}) });
+  }
+  for (const t of touched.values()) out.push(t);
+  if (out.length) {
+    writing.add(tree);
+    try {
+      tree.putMany(out, [], {
+        op: "task.review",
+        targets: out.map((t) => t.id),
+        summary: `${done.length === 1 ? `${done[0]!.task} ${done[0]!.did}` : `${done.length} tasks looked at again (${[...new Set(done.map((d) => d.did))].join(", ")})`} — the person's${o.givenIn === "app" ? " in the Strom app" : ""} (undo ${undo})`,
+      });
+    } finally {
+      writing.delete(tree);
+    }
+  }
+  return { done, skipped, ...(out.length ? { undo } : {}), rev: reviewRev(tree) };
+}
+
+/**
+ * A decision on marked tasks undone (strom task review --undo, POST /review/undo): every task it wrote as it was before,
+ * marks and proposals too — refused whole (review.undo-late) when any of them changed since. Call inside the tree's lock.
+ */
+export function undoReview(tree: Tree, undo: string, by: string, givenIn?: "app"): { tasks: string[]; rev: string } {
+  const tasks = tree.list<Task>("task").filter((t) => t.reviewDone?.undo === undo);
+  if (!tasks.length) throw new UsageError(`no decision ${undo} to undo`, { code: "review.undo-none", hint: "strom task list --review" });
+  const late = tasks.filter((t) => t.updated !== t.reviewDone!.at);
+  if (late.length)
+    throw new UsageError(`${late.map((t) => t.id).join(", ")} changed since — the decision is not undone (each task: strom task wake T… for one dropped)`, { code: "review.undo-late", params: { tasks: late.map((t) => t.id).join(", ") } });
+  const at = now();
+  const out = tasks.map((t) => ({ ...(t.reviewDone!.before as unknown as Task), updated: at }));
+  writing.add(tree);
+  try {
+    tree.putMany(out, [], { op: "task.review-undo", targets: out.map((t) => t.id), summary: `the decision ${undo} undone: ${out.map((t) => t.id).join(", ")} as before — ${by}${givenIn === "app" ? " in the Strom app" : ""}` });
+  } finally {
+    writing.delete(tree);
+  }
+  return { tasks: out.map((t) => t.id), rev: reviewRev(tree) };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// the session's brief (P2): what changed since the task was made
+
+/**
+ * What changed of the task's matter since it was made (the session's brief, spec 194 P2): hypotheses about its people
+ * decided, conflicts resolved, facts of its people proven — the latest first, at most `max` lines. English (the agent's).
+ */
+export function changedSince(tree: Tree, t: Task, max = 8): string[] {
+  const people = taskPeople(tree, t);
+  if (!people.size && !t.subject.length) return [];
+  const since = t.created;
+  const out: { at: string; line: string }[] = [];
+  for (const h of tree.list<Hypothesis>("hypothesis")) {
+    if (h.retracted || h.state === "open" || !h.decidedAt || h.decidedAt <= since) continue;
+    if (!t.subject.includes(h.id) && !hypothesisPeople(tree, h).some((p) => people.has(p))) continue;
+    out.push({ at: h.decidedAt, line: `${h.id} ${h.state === "abandoned" ? "abandoned" : `decided: ${h.chosen}`} (${h.decidedAt.slice(0, 10)}) — ${clip(h.question, 120)}` });
+  }
+  for (const x of tree.list<Conflict>("conflict")) {
+    if (x.retracted || x.state !== "resolved" || x.updated <= since) continue;
+    if (!t.subject.includes(x.id) && !aboutPeople(tree, x.subject).some((p) => people.has(p))) continue;
+    out.push({ at: x.decidedAt ?? x.updated, line: `${x.id} resolved (${(x.decidedAt ?? x.updated).slice(0, 10)}) — ${clip(x.title, 100)}${x.resolution ? `: ${clip(x.resolution, 120)}` : ""}` });
+  }
+  // a fact of its people proven by a record found since (a source of it made after the task)
+  for (const id of people) {
+    const p = tree.get<Person>(id);
+    if (!p || p.updated <= since) continue;
+    for (const e of p.events) {
+      if (e.retracted || e.status !== "proven") continue;
+      const found = e.citations
+        .map((c) => tree.get<Source>(c.source))
+        .filter((s): s is Source => !!s && s.created > since)
+        .sort((a, b) => a.created.localeCompare(b.created))[0];
+      if (found) out.push({ at: found.created, line: `${e.id} ${e.kind} of ${id} proven by ${found.id} (${found.created.slice(0, 10)})` });
+    }
+  }
+  return out
+    .sort((a, b) => b.at.localeCompare(a.at))
+    .slice(0, max)
+    .map((x) => x.line);
+}
+
+/** For the queue item of the person's own marked task (/status.queue[].review). */
+export const queueMark = (t: Task): { count: number } | undefined => (t.review && isHumanTask(t) ? { count: t.review.changes.length } : undefined);
+
+/** Of these tasks, the marked ones the queue leaves out (queueCounts.review). */
+export const waitingForReview = (tasks: Task[]): number => tasks.filter(awaitsReview).length;
+
+/** The record types a change of which marks tasks (for tests and the docs). */
+export const REVIEW_TYPES = WATCHED;
+
+/** A person record ID as a task's subject may give it. */
+export const isPersonId = (id: string): boolean => typeOfId(id) === "person";
+
+/**
+ * The open tasks a done one leaves without sense (spec 194 P2): the same level and one of its people, in one of its
+ * books or asking nearly the same. Said when it is done (strom task done) and marked to be looked at again.
+ */
+export function openLikeDone(tree: Tree, t: Task): Task[] {
+  const people = taskPeople(tree, t);
+  if (!people.size) return [];
+  const books = booksOf(t);
+  return openTasks(tree).filter((o) => o.id !== t.id && o.level === t.level && [...taskPeople(tree, o)].some((x) => people.has(x)) && (booksOf(o).some((b) => books.includes(b)) || alike(o.what, t.what) >= SAME_QUESTION));
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// the agent's run over the marked tasks (strom task review, POST /review/run; before strom run by itself, Q3)
+
+/** The origin of the task of a run of strom task review: reconsider:<its id>. */
+export const REVIEW_RUN_ORIGIN = "reconsider:";
+/** At most so many marked tasks one run looks at (the rest: the next run). */
+export const RUN_TASKS_MAX = 60;
+
+export const isReviewRunTask = (t: Pick<Task, "origin"> | undefined): boolean => !!t && typeof t.origin === "string" && t.origin.startsWith(REVIEW_RUN_ORIGIN);
+export const reviewRunOf = (t: Pick<Task, "origin">): string | undefined => (isReviewRunTask(t) ? t.origin.slice(REVIEW_RUN_ORIGIN.length) : undefined);
+
+/** The state of a run of strom task review (ReviewRunInfo). */
+export interface ReviewRunInfo {
+  id: string;
+  state: "queued" | "running" | "done" | "stopped" | "failed";
+  done: number;
+  total: number;
+  at: string;
+  reason?: string;
+  /** The marked task the agent is at now (running only). */
+  current?: string;
+  /** Its task (T…). */
+  task: string;
+}
+
+/** The tasks of runs of strom task review, the latest first. */
+const runTasks = (tree: Tree): Task[] =>
+  tree
+    .list<Task>("task")
+    .filter((t) => !t.retracted && isReviewRunTask(t))
+    .sort((a, b) => b.created.localeCompare(a.created));
+
+/** The marked tasks a run was given (its task's where after the first line: T…). */
+export const runTaskIds = (t: Task): string[] => t.where.filter((w) => /^T\d{4,}$/u.test(w));
+
+/** The last run of strom task review and how far it is (undefined: none ever). */
+export function reviewRunInfo(tree: Tree, run?: Task): ReviewRunInfo | undefined {
+  const t = run ?? runTasks(tree)[0];
+  if (!t) return undefined;
+  const id = reviewRunOf(t)!;
+  const ids = runTaskIds(t);
+  const tasks = ids.map((x) => tree.get<Task>(x)).filter((x): x is Task => !!x);
+  // a task the run had: proposed for in it, or looked at otherwise since (kept, dropped by the person meanwhile)
+  const settled = (x: Task) => x.review?.proposal?.run === id || (x.review?.proposal && x.review.proposal.at >= t.created) || !x.review;
+  const done = tasks.filter(settled).length;
+  const state: ReviewRunInfo["state"] =
+    t.state === "open" ? "queued" : t.state === "doing" ? "running" : t.state === "done" ? (done || !tasks.length ? "done" : "failed") : t.state === "dropped" || t.state === "parked" ? "stopped" : "failed";
+  const current = state === "running" ? tasks.find((x) => !settled(x))?.id : undefined;
+  const reason = state === "stopped" ? t.parkedReason ?? t.result : state === "failed" ? t.result ?? t.waitingOn : undefined;
+  return { id, state, done, total: ids.length, at: t.created, ...(reason ? { reason: clip(reason, 500) } : {}), ...(current ? { current } : {}), task: t.id };
+}
+
+/** A run of strom task review not ended (queued or at work). */
+export const liveReviewRun = (tree: Tree): Task | undefined => runTasks(tree).find((t) => t.state === "open" || t.state === "doing" || t.state === "waiting");
+
+/** The words of a run's task, in the research's language (the queue and the app show them). */
+function runWords(tree: Tree, n: number) {
+  return {
+    what: clip(phrase(tree.lang, "review.run.what", { n }), 200),
+    where: clip(phrase(tree.lang, "review.run.where"), 500),
+    why: clip(phrase(tree.lang, "review.run.why"), 1000),
+    doneWhen: clip(phrase(tree.lang, "review.run.done"), 500),
+  };
+}
+
+/**
+ * A run of strom task review asked for: its task first in the queue, with the marked tasks no proposal speaks of yet
+ * (at most RUN_TASKS_MAX). Refused while one is not ended (review.running) or with nothing to look at (review.empty),
+ * in an archive (review.agentless). Call inside the tree's lock.
+ */
+export function startReviewRun(tree: Tree, o: { auto?: boolean } = {}): { task: Task; run: string; tasks: string[] } {
+  if (isArchive(tree)) throw new UsageError("an archive has no agent to look at tasks again", { code: "review.agentless" });
+  const live = liveReviewRun(tree);
+  if (live) throw new UsageError(`a run of strom task review is queued or at work: ${live.id}`, { code: "review.running", params: { task: live.id, run: reviewRunOf(live)! } });
+  const todo = unproposed(markedTasks(tree)).slice(0, RUN_TASKS_MAX);
+  if (!todo.length) throw new UsageError("no marked task without a proposal: nothing to look at again", { code: "review.empty", hint: "strom task list --review" });
+  const run = `rr-${Date.now().toString(36)}-${crypto.randomBytes(2).toString("hex")}`;
+  const at = now();
+  const w = runWords(tree, todo.length);
+  const task = create<Task>(
+    tree,
+    "task",
+    {
+      level: "verify",
+      priority: 5,
+      what: w.what,
+      where: [w.where, ...todo.map((t) => t.id)],
+      why: w.why,
+      doneWhen: w.doneWhen,
+      subject: [],
+      state: "open",
+      origin: `${REVIEW_RUN_ORIGIN}${run}`,
+      queueAt: { do: "next", at },
+      asked: at,
+    },
+    (id) => `+${id} task "look at ${todo.length} tasks again" (${o.auto ? "before strom run, by itself" : "asked"}; run ${run})`,
+  );
+  return { task, run, tasks: todo.map((t) => t.id) };
+}
+
+/**
+ * Before strom run (Q3): AUTO_REVIEW_FROM or more marked tasks without a proposal, marked since the last run of strom task
+ * review, and none queued or at work: a run queued first by itself. Undefined when none was due.
+ */
+export function autoReviewRun(tree: Tree): { task: Task; run: string; tasks: string[] } | undefined {
+  if (isArchive(tree) || liveReviewRun(tree)) return undefined;
+  const last = runTasks(tree)[0];
+  const fresh = unproposed(markedTasks(tree)).filter((t) => !last || (t.review!.changes.at(-1)?.at ?? t.review!.at) > last.created);
+  if (fresh.length < AUTO_REVIEW_FROM) return undefined;
+  return tree.withTreeLock(() => startReviewRun(tree, { auto: true }));
+}
+
+/** A run of strom task review stopped: queued — its task put aside; at work — the session it is in (to be asked to finish). */
+export function stopReviewRun(tree: Tree): { info: ReviewRunInfo; session?: string } {
+  const t = liveReviewRun(tree);
+  if (!t) throw new UsageError("no run of strom task review is queued or at work", { code: "review.none" });
+  let session: string | undefined;
+  if (t.state === "open" || t.state === "waiting") {
+    const { queueAt: _q, ...rest } = t;
+    const at = now();
+    writing.add(tree);
+    try {
+      tree.putMany([{ ...rest, state: "parked", parkedReason: phrase(tree.lang, "review.run.stopped"), updated: at } as Task], [], { op: "task.park", targets: [t.id], summary: `${t.id} put aside: the review stopped by the person` });
+    } finally {
+      writing.delete(tree);
+    }
+  } else session = tree.list<{ id: string; state: string; task?: string } & AnyRecord>("session").find((s) => s.state === "open" && s.task === t.id)?.id;
+  return { info: reviewRunInfo(tree, tree.get<Task>(t.id))!, ...(session ? { session } : {}) };
+}
+
+/** Of a run: how long it may take, in minutes (from–to) — the agent's minutes, no price (Q10). */
+export function reviewEstimate(tasks: number): { minutes: [number, number]; tasks: number } {
+  const n = Math.min(tasks, RUN_TASKS_MAX);
+  return { minutes: [Math.max(2, Math.ceil(n * 0.3)), Math.max(5, Math.ceil(n * 0.8) + 3)], tasks: n };
+}
+
+/** /status.review (spec 194 V2): the fingerprint of the marks and proposals, how many, the last run of the agent. */
+export function reviewStatus(tree: Tree): { rev: string; count: number; human: number; proposed: number; run?: ReviewRunInfo } {
+  const tasks = markedTasks(tree);
+  const run = reviewRunInfo(tree);
+  return { rev: reviewRev(tree, tasks), ...reviewCounts(tasks), ...(run ? { run } : {}) };
+}

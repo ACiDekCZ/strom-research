@@ -5,6 +5,7 @@
 // closes what the agent left open, exports the GEDCOM and commits. Between
 // sessions not a single token is spent.
 
+import { autoReviewRun } from "../core/taskreview.ts";
 import { houseAddressStep } from "../core/houselocate.ts";
 import { BEAT_MS, beatHolds, readTaken, type Taken } from "../core/holds.ts";
 import { floorLine, floorNotes, floorWhat, treeNames } from "../core/floor.ts";
@@ -1505,6 +1506,16 @@ register(
         keepPlacesTask(tree);
         between.step("commit");
         if (tree.uncommitted().length) commitNow(tree, "Tasks of the history of the places");
+        // tasks a change of the tree marked (spec 194 Q3): from AUTO_REVIEW_FROM with no proposal, one run of the agent
+        // proposes first (the tree alone) — never with tasks picked, a line, the history or the places alone
+        between.step("review");
+        if (!picked.length && !historyOnly && !placesOnly && opts.research === undefined) {
+          const auto = autoReviewRun(tree);
+          if (auto) {
+            out(ui(lang, "ui.taskreview.auto", { task: auto.task.id, n: auto.tasks.length }));
+            if (tree.uncommitted().length) commitNow(tree, `Tasks to look at again: ${auto.task.id} first`);
+          }
+        }
         between.step("held archives");
         // Working alone: now and then a story's turn (in a conversation the user leads); the tasks of history after the
         // research, and now and then one of them first — how often is experiments.historyPace (core/pastevents.ts

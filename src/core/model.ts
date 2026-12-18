@@ -1108,6 +1108,17 @@ export interface Task extends BaseRecord {
    * it in after its request. Optional: an older strom keeps it (and sees a task of a list).
    */
   listWork?: "describe";
+  /**
+   * To look at again after a change of the tree (spec 194, core/taskreview.ts): what changed, the agent's proposal.
+   * Marked, the task waits outside the queue (the person's own tasks keep their place). Optional: an older strom keeps it.
+   */
+  review?: import("./taskreview.ts").TaskReview;
+  /** The changes the person kept the task over (kind:ref:outcome): the same change never marks it again. */
+  reviewKept?: string[];
+  /** The person's last decision on its mark (strom task review): the task as before, for its undo. */
+  reviewDone?: import("./taskreview.ts").ReviewDone;
+  /** The changes it was dropped over: a decision changed since proposes it back (restore). */
+  reviewDropped?: { kind: string; ref: string; outcome?: string }[];
   /** The people a task of a list put on (strom list add in its session; GET /tasks: added, review). Optional. */
   listAdded?: string[];
   origin: string;

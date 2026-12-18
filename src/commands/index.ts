@@ -11,6 +11,7 @@ import "./pack.ts";
 import "./demo.ts";
 import "./backup.ts";
 import "./tasks.ts";
+import "./taskreview.ts";
 import "./census.ts";
 import "./offline.ts";
 import "./people.ts";
