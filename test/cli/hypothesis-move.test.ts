@@ -100,6 +100,25 @@ test("decided: the child with birth parents elsewhere offered to move (the comma
   }
 });
 
+test("decided by an agent (the person lets it decide): the child with birth parents elsewhere is never the agent's to record — it is told the move is the user's (What waits), in the decision and in the brief; the offer waits", opts, async () => {
+  const w = await world();
+  try {
+    const AGENT = { env: { CLAUDECODE: "1" } };
+    const d = await w.ok(["hypothesis", "decide", "H1", "--variant", "A", "--decision", "křest S0001 jmenuje Václava a Marii"], AGENT);
+    // what is the agent's still: the baptism on the child, never the link
+    assert.match(d.out, /^record it on the tree now: P0001: S0001$/mu, d.out);
+    assert.match(d.out, /child P0001 of F0001: the child has birth parents in another family — moving it is the user's own: never record it yourself/u, d.out);
+    assert.match(d.out, /the offer waits for the user in What waits \(strom's menu, the Strom app\) — and tell the user in a sentence what you decided and why, and that the move waits for them/u);
+    assert.deepEqual([children(w, "F0001"), children(w, "F0002")], [[], ["P0001"]], "nothing moved");
+    const brief = (await w.ok(["brief"])).out;
+    assert.match(brief, /⇢ child P0001 of F0001: the child has birth parents in another family — moving it is the user's own/u, brief);
+    assert.doesNotMatch(brief, /strom family child F0001 P0001/u, "never the command that records it");
+    assert.deepEqual(waitingFor(tree(w), { moves: "move" }).filter((x) => x.item.id.startsWith("W-M-")).map((x) => x.item.id), ["W-M-H0001-P0001"], "the offer waits for the person");
+  } finally {
+    w.cleanup();
+  }
+});
+
 test("the gate APP_SHOWS_MOVE: not set yet — the production app and an unknown version get the item other; set, from its version", () => {
   const prod = new Settings({ STROM_APP_URL: "https://stromapp.info/run/" }, {});
   assert.equal(APP_SHOWS_MOVE, undefined, "set when the app's release with it is out (strom:je-venku-brany)");

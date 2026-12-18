@@ -47,7 +47,7 @@ import { SETTLED } from "../core/proposalsettle.ts";
 import { currentSession } from "../core/session.ts";
 import { typeOfId, type Tree } from "../core/tree.ts";
 import { resolveResearch } from "./research.ts";
-import { agentDecided, baptismTasks, childLink, citedInSupport, decidedToRecord, LINK_HOW, moveByDecision, moveCommand, moveLink, moveOffer, linkHints, linkText, personsLink, previousOf, recordedLinks, recordedText, reopenBlock, toLink, undoDecision, writeDecision, writeVariantLink, type DecisionUndone, type DecisionWritten } from "../core/hypolinks.ts";
+import { agentDecided, baptismTasks, childLink, citedInSupport, decidedToRecord, LINK_HOW, moveByDecision, moveCommand, moveLink, moveOffer, MOVE_IS_USERS, linkHints, linkText, personsLink, previousOf, recordedLinks, recordedText, reopenBlock, toLink, undoDecision, writeDecision, writeVariantLink, type DecisionUndone, type DecisionWritten } from "../core/hypolinks.ts";
 import { yearsOption, yearsOverlap } from "../core/years.ts";
 import { searchedAs } from "../core/evidence.ts";
 import { refuseNegativeOverUnclear } from "./readings.ts";
@@ -1263,7 +1263,12 @@ register(
       const todo = abandon ? undefined : decidedToRecord(tree).find((x) => x.hypothesis.id === id);
       const unrecorded = todo?.sources ?? [];
       // the agent that decided it records it now: what its variant connects and the sources it names (the brief lists them)
-      const next = todo && !actsAsArchive(tree) ? (byAgent ? `record it on the tree now: ${[...todo.links.map((l) => linkText(l)), ...unrecorded.map((s) => `${s.person}: ${s.sources.join(", ")}`)].join(" · ")} — and tell the user in a sentence what you decided and why` : ui(tree.lang, todo.links.length && unrecorded.length ? "ui.hypothesis.decided.next" : todo.links.length ? "ui.hypothesis.decided.links" : "ui.hypothesis.decided.sources")) : undefined;
+      // a link that moves a child out of its other birth parents' family is the user's own (spec 194 P5): never the
+      // agent's to record — it is told the offer waits for the user
+      const toMove = byAgent && todo ? todo.links.filter((l) => moveOffer(tree, l)) : [];
+      const toRecord = todo ? [...todo.links.filter((l) => !toMove.includes(l)).map((l) => linkText(l)), ...unrecorded.map((s) => `${s.person}: ${s.sources.join(", ")}`)] : [];
+      const agentNext = [toRecord.length ? `record it on the tree now: ${toRecord.join(" · ")}` : undefined, ...toMove.map((l) => `${linkText(l)}: ${MOVE_IS_USERS}`)].filter((x): x is string => !!x);
+      const next = todo && !actsAsArchive(tree) ? (byAgent ? `${agentNext.join("\n")} — and tell the user in a sentence what you decided and why${toMove.length ? ", and that the move waits for them" : ""}` : ui(tree.lang, todo.links.length && unrecorded.length ? "ui.hypothesis.decided.next" : todo.links.length ? "ui.hypothesis.decided.links" : "ui.hypothesis.decided.sources")) : undefined;
       return {
         text: lines(written(tree), ...onTree(wrote, undone), ...moves, next, stillOpen(tree, id)),
         data: { hypothesis: h, ...(unrecorded.length ? { unrecorded } : {}), ...(notWritten.length ? { notWritten } : {}), ...(baptisms.length ? { tasks: baptisms } : {}), ...(undone?.undone.length ? { undone: undone.undone } : {}), ...(undone?.kept.length ? { kept: undone.kept } : {}) },

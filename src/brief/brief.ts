@@ -54,7 +54,7 @@ import type { Tree } from "../core/tree.ts";
 import { imagesIndex, weakScans } from "../core/mediaindex.ts";
 import { SHARPER_SCAN } from "../core/views.ts";
 import { BIG_BRANCH } from "../core/kin.ts";
-import { agentDecided, decidedToRecord, HYPOTHESIS_LINKS_ORIGIN, linkText, recordedLinks, recordedText } from "../core/hypolinks.ts";
+import { agentDecided, decidedToRecord, HYPOTHESIS_LINKS_ORIGIN, linkText, moveOffer, MOVE_IS_USERS, recordedLinks, recordedText } from "../core/hypolinks.ts";
 import { forHistory, placesOn, treeKinds } from "../core/pastevents.ts";
 import { HISTORY_WEB_RULE, historySections, localEventsSection, storyHistorySection } from "./history.ts";
 import { placesIdentifySections } from "./places.ts";
@@ -358,7 +358,9 @@ const NOTE_LINE = 100;
 const QUESTION_SHORT = 120;
 
 /** How a link of a variant the user decided goes on the tree: the command, with the record that decided it. */
-function recordHow(l: VariantLink): string {
+function recordHow(tree: Tree, l: VariantLink): string {
+  // a child with birth parents in another family: moving it is the user's own (spec 194 P5) — the offer waits for them
+  if (moveOffer(tree, l)) return `${MOVE_IS_USERS} — tell them in a sentence`;
   if (l.kind === "child")
     return l.family ? `strom family child ${l.family} ${l.person} --cite S…` : `strom family add ${(l.parents ?? []).map((p) => `--partner ${p} `).join("")}--child ${l.person} --cite S…`;
   if (l.kind === "partners") return `strom family add ${l.persons.map((p) => `--partner ${p}`).join(" ")} --cite S…`;
@@ -1586,7 +1588,7 @@ export function buildBrief(
         parts: toRecord.map(({ hypothesis: h, links, sources }) => {
           const whole = [
             `  ${h.id} ${h.question} — decided${h.chosen ? ` for ${h.chosen}` : ""}${agentDecided(h) ? " by the agent" : ""}: ${h.decision ?? ""}`,
-            ...links.map((l) => `    ⇢ ${linkText(l)}: ${recordHow(l)}`),
+            ...links.map((l) => `    ⇢ ${linkText(l)}: ${recordHow(tree, l)}`),
             ...sources.map((s) => `    ${s.person}: ${s.sources.join(", ")} named, cited by none of ${s.person}'s facts — what they say of ${s.person} goes on ${s.person} (event add ${s.person} … --cite ${s.sources[0]})`),
           ].join("\n");
           // the agent's work to do, whole whatever the room

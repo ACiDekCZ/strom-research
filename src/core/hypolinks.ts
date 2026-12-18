@@ -1004,6 +1004,9 @@ export function moveOffer(tree: Tree, l: VariantLink): MoveOffer | undefined {
   return { person: l.person, from: others[0]!.id, to: to.id, fromParents: [...others[0]!.partners], toParents: [...to.partners] };
 }
 
+/** What an agent is told of a decided link that moves a child out of its other birth parents' family. */
+export const MOVE_IS_USERS = "the child has birth parents in another family — moving it is the user's own: never record it yourself (no family child, no family add); the offer waits for the user in What waits (strom's menu, the Strom app)";
+
 /** The moves a decided hypothesis offers now: of its variant's links, those the person did not leave as they are. */
 export function moveOffers(tree: Tree, h: Hypothesis): MoveOffer[] {
   if (h.state !== "decided" || h.retracted || h.mergedInto) return [];
