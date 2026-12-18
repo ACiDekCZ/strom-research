@@ -3,7 +3,7 @@
 import type { AnyRecord } from "./model.ts";
 
 /** What was taken back or replaced (spec 016): kept for the history, never searched — at any depth of a record. */
-const NOT_SEARCHED = new Set(["retractedNames", "retractedNotes", "edits", "noteEdits"]);
+const NOT_SEARCHED = new Set(["retractedNames", "retractedNotes", "retractedStories", "edits", "noteEdits"]);
 
 /** One text of a record and the field it stands in (strom find says where it found a word: name, note, story…). */
 export interface SearchField {

@@ -79,6 +79,9 @@ test("the menu: how many of what waits are only here in the terminal and wait fo
 test("the menu: everything that waits the app shows too — the line says what waits for a reply, What waits as it was, no headings", unix, async () => {
   const w = await world();
   await w.ok(["conflict", "resolve", "X0001", "--resolution", "1902", "--reasoning", "zkouška"]);
+  // the conflict resolved marks Kryštof's tasks to look at again (spec 194): the person keeps them — What waits as it was
+  assert.equal((await w.ok(["task", "list", "--review", "--json"])).json.items.length, 3);
+  await w.ok(["task", "review", "--keep", "T1", "T2", "T3"]);
   const r = await w.ok([], { tty: true, answers: ["3", "", "0"] });
   // nothing only here, one letter sent: said on its own, so 3 − 1 is the app's number
   assert.match(r.out, /^Čeká: 3 \(z toho 1 čeká na odpověď\)$/mu);

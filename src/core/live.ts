@@ -498,7 +498,10 @@
 //   POST <token>/device/x  the app's sealed request ({v,d,t,n,c} as a device's to its gateway; 401 device.unpaired for
 //                          a device of the home network): POST device/conflict/<X> {take, reasoning?},
 //                          device/hypothesis/<H> {variant, decision?, confirm?, was?} | {proposed} | {abandon} |
-//                          {keepOpen}, device/decide {items, note?} (at most 50, one commit each), device/rename {name},
+//                          {keepOpen}, device/hypothesis/<H>/move {person, from, to, do: move|keep} (spec 194 K5.1:
+//                          strom hypothesis move → {ok, head, parent, written?}; 400 move.body, 404 move.none, 409
+//                          move.changed, 409 hypothesis.decided, 422 move.refused + reasonCode),
+//                          device/decide {items, note?} (at most 50, one commit each), device/rename {name},
 //                          device/unpair — written as the link confirmed in the terminal (--from-app); answered sealed;
 //                          device/check/<T> {check: works|view|no, text?, expect?} (spec 175 K1: strom task wake T --check
 //                          [--answer] --expect, givenIn app → {task, check, state, head, parent}; 404 waiting.none,
@@ -1255,7 +1258,7 @@
 import { claudeLoginSeen, type LoginSeen } from "./claudedir.ts";
 import { factIn, factNow, settleVerify, verifyCounts } from "./verify.ts";
 import { settleNameStatus } from "./namestatusfix.ts";
-import { appDecidesClaims, appDecidesHere, appShowsPictureKind } from "./stromapp.ts";
+import { appDecidesClaims, appDecidesHere, appShowsMove, appShowsPictureKind } from "./stromapp.ts";
 import { browserState, treeBrowserArchives } from "./browserhelp.ts";
 import { browserFix, hideBrowserFix } from "./browserfix.ts";
 import { opsLogsOf } from "./opslog.ts";
@@ -1379,11 +1382,12 @@ import { diarySearchAsked } from "./diarysearch.ts";
 import { glanceLocked, glanceOf, withAsking, withRuns, type Glance } from "./glance.ts";
 import { askingNow } from "./deviceagent.ts";
 import { forPhone } from "./phone-watch.ts";
-import { APP_READS_NAME_STATUS, APP_READS_NAME_STATUS_BETA, APP_SHOWS_ORIGIN, APP_SHOWS_ORIGIN_BETA, appReadsMainCitation, appReadsNameStatus, appSendsUncite, appDecidesHypotheses, appOpensLinks, appShowsHouseStory, appShowsOrigin, appShowsStoryDrafts, appUrlSetting, isAppVersion, isStromAppOrigin, stromAppState } from "./stromapp.ts";
+import { APP_READS_NAME_STATUS, APP_READS_NAME_STATUS_BETA, APP_SHOWS_ORIGIN, APP_SHOWS_ORIGIN_BETA, appReadsMainCitation, appReadsNameStatus, appSendsUncite, appDecidesHypotheses, appOpensLinks, appShowsHouseStory, appShowsOrigin, appShowsStoryDrafts, appReadsReview, appUrlSetting, isAppVersion, isStromAppOrigin, stromAppState } from "./stromapp.ts";
 import { suggestSurnames } from "./surnames.ts";
 import { judgePairs, pairsOf, PAIRS_MAX } from "./duplicates.ts";
 import { askOf, qualityRev, readDismissed } from "./quality.ts";
 import { builtin as healthBuiltin, healthStatus, type FixSeen } from "./health.ts";
+import { LIST_MAX as REVIEW_LIST_MAX, markedTasks, queueMark, reviewItem, reviewRev, reviewStatus, waitingForReview } from "./taskreview.ts";
 import { AUDIT_TYPES, REPORTS_LISTED, decisionsOf, findingView, healthRev, isAuditType, isFindingId, isReportId, listReports, readReport, runInfo, scopeOf, type HealthScope } from "./audit.ts";
 import { BOOKS_MIN_TASKS, BOOKS_MIN_TASKS_MAX, configFile, DEFAULT_RUN_MINUTES, RUN_PARALLEL_MAX, LIVE_IDLE_CHOICES, LIVE_IDLE_MAX_MINUTES, loadUserConfig, readStored, Settings } from "./config.ts";
 import { asideFiles, folderFiles } from "./inboxwait.ts";
@@ -1500,7 +1504,7 @@ function placeOk(v: unknown): v is string {
   return typeof v === "string" && !!v.trim() && v.length <= 300 && !/[\u0000-\u001f\u007f]/u.test(v);
 }
 
-const APP_WRITES = new Set(["health", "audit", "sync", "adopt", "media", "lists", "batch", "waiting", "group", "material", "read", "history", "experiments", "quality", "places", "directions", "offline", "queue", "census", "intake", "houses", "tasks"]);
+const APP_WRITES = new Set(["health", "audit", "sync", "adopt", "media", "lists", "batch", "waiting", "group", "material", "read", "history", "experiments", "quality", "places", "directions", "offline", "queue", "census", "intake", "houses", "tasks", "review"]);
 /**
  * A route of APP_WRITES, or a setting of the tree's own (settings/sort: its strom.json; settings/agent: its strom.json
  * for this tree, or its own values taken away; settings/runs is this computer's).
@@ -2754,13 +2758,13 @@ const MEDIA_REF_UNKNOWN = "sync.media-ref-unknown";
 /** How many hashes POST /media/known takes at once. */
 export const MEDIA_KNOWN_MAX = 5000;
 
-export const BRIDGE_FEATURES = ["sync.again", "sync.undoneSince", "sync.takenBack", "sync.conflictEdit", "sync.since", "sync.ids", "family.noCouple", "family.alone", "adopt.transfer", "adopt.empty", "material.list", "person.titles", "media.codes", "hypothesis.links", "status.recent", "spend.readers", "hypothesis.intree", "archive.permission", "task.check", "waiting.groups", "waiting.sent", "waiting.note", "batch.kept", "live.end", "whats.new", "terminal.choice", "person.marriedSurname", "phone", "read.now", "read.sync", "excerpt.get", "log.sources", "material.assign", "material.thumb", "seal.foreign", "tree.state", "disk.full", "tree.notDownloaded", "sync.removed", "tree.kind", "experiments", "experiments.off", "experiments.link", "experiments.split", "history.events", "history.hide", "experiments.pace", "history.first", "history.regions", "history.hide.all", "history.skip", "history.map", "history.delete", "history.delete.restore", "stories.history", "history.place", "surnames.suggest", "surnames.read", "lineage.read", "duplicates.judge", "quality.dismiss", "quality.read", "person.primary", "person.primary.both", "fixes.list", "fixes.towns", "history.back", "places.identify", "places.answer", "places.undo", "tasks.offLine", "status.busy", "history.kinds", "history.align", "places.nameKinds", "directions.edit", "directions.order", "directions.found", "directions.people", "directions.places", "offLine.branches", "queue.own", "story.sources", "queue.page", "status.parts", "waiting.answer", "waiting.answer.edit", "browser.state", "working.place", "working.family", "working.helps", "hypotheses.decide", "sources.confirm", "read.sourceTask", "read.sourceTask.unsure", "read.choose", "read.choices.now", "read.source", "read.sourceEntry", "read.blindText", "read.kinds", "read.variantKind", "read.readerState", "live.idle", "live.stop", "live.start", "sources.proposal", "sources.proposal.undo", "origin", "origin.ids", "origin.import", "verify", "verify.bulk", "facts.confirm", "verify.stop", "verify.seen", "ged.stale", "facts.confirm.value", "ged.etag", "ged.imagesByHash", "hypothesis.decide.link", "hypotheses.accept.link", "sources.fields", "sources.split", "queue.search", "queue.next", "work.link", "run.tasks", "queue.kind", "work.tasks", "verify.tryFirst", "event.share", "citations.order", "sync.notWritten.codes", "citations.main", "citations.remove", "books", "media.app", "material.links", "material.edit", "material.uses", "material.sort", "tasks.audit", "handoffs", "material.sourceOf", "material.left", "material.sameAs", "material.accepted", "material.decided", "material.sortRun", "material.delete", "inbox.aside", "source.retract", "material.trees", "census", "house", "house.material", "house.confirm", "house.import", "house.auto", "house.request", "house.chat", "house.look", "house.story", "house.located", "house.lookKnown", "house.storyState", "house.lookImage", "agent.login", "name-status", "task.holds", "archive.holds", "media.queued", "media.known", "intake.auto", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sync.mediaRef", "person.contact", "person.marriageOrder", "media.list", "media.list.source", "waiting.gain", "sort.confirm", "working.saving", "waiting.retry", "sort.confirm.app", "run.confirm", "finds", "finds.person", "glance", "people.search", "waiting.import", "waiting.sentDay", "waiting.persons", "material.houses", "health", "health.ai", "audit.decide", "audit.acceptNext", "diary", "diary.range", "diary.search", "log.since", "diary.houses", "working.sessionSince", "queue.state", "queue.kinds", "queue.ownNext", "queue.bulk", "queue.searchPos", "task.takeBack", "run.choose", "settings.agent", "run.finish", "browser.fix", "books.whole", "books.fix", "inbox.zip", "ask", "find", "history.tasks", "history.plan", "history.drop.keep", "history.delete.bulk", "history.hide.bulk", "experiments.historyMode", "experiments.historyPlaces.on", "history.place.direct", "task.instruction", "task.undo", "app.records", "quality.house", "decide.here", "decide.parents", "decide.person", "decide.note", "decide.bulk", "decide.by", "decide.claims", "hypothesis.stays", "hypothesis.wrote", "waiting.check", "here.state", "ged.building", "house.picture", "house.takePicture", "directions.suggest", "health.now", "house.findPicture", "house.pictureKind", "settings.privatePictures", "house.manualTask", "house.locate", "house.requestMany", "house.storyMany", "material.regions", "material.regions.find", "regions.auto", "material.noSort", "lists.agent", "lists.describe", "tasks.lists"] as const;
+export const BRIDGE_FEATURES = ["sync.again", "sync.undoneSince", "sync.takenBack", "sync.conflictEdit", "sync.since", "sync.ids", "family.noCouple", "family.alone", "adopt.transfer", "adopt.empty", "material.list", "person.titles", "media.codes", "hypothesis.links", "status.recent", "spend.readers", "hypothesis.intree", "archive.permission", "task.check", "waiting.groups", "waiting.sent", "waiting.note", "batch.kept", "live.end", "whats.new", "terminal.choice", "person.marriedSurname", "phone", "read.now", "read.sync", "excerpt.get", "log.sources", "material.assign", "material.thumb", "seal.foreign", "tree.state", "disk.full", "tree.notDownloaded", "sync.removed", "tree.kind", "experiments", "experiments.off", "experiments.link", "experiments.split", "history.events", "history.hide", "experiments.pace", "history.first", "history.regions", "history.hide.all", "history.skip", "history.map", "history.delete", "history.delete.restore", "stories.history", "history.place", "surnames.suggest", "surnames.read", "lineage.read", "duplicates.judge", "quality.dismiss", "quality.read", "person.primary", "person.primary.both", "fixes.list", "fixes.towns", "history.back", "places.identify", "places.answer", "places.undo", "tasks.offLine", "status.busy", "history.kinds", "history.align", "places.nameKinds", "directions.edit", "directions.order", "directions.found", "directions.people", "directions.places", "offLine.branches", "queue.own", "story.sources", "queue.page", "status.parts", "waiting.answer", "waiting.answer.edit", "browser.state", "working.place", "working.family", "working.helps", "hypotheses.decide", "sources.confirm", "read.sourceTask", "read.sourceTask.unsure", "read.choose", "read.choices.now", "read.source", "read.sourceEntry", "read.blindText", "read.kinds", "read.variantKind", "read.readerState", "live.idle", "live.stop", "live.start", "sources.proposal", "sources.proposal.undo", "origin", "origin.ids", "origin.import", "verify", "verify.bulk", "facts.confirm", "verify.stop", "verify.seen", "ged.stale", "facts.confirm.value", "ged.etag", "ged.imagesByHash", "hypothesis.decide.link", "hypotheses.accept.link", "sources.fields", "sources.split", "queue.search", "queue.next", "work.link", "run.tasks", "queue.kind", "work.tasks", "verify.tryFirst", "event.share", "citations.order", "sync.notWritten.codes", "citations.main", "citations.remove", "books", "media.app", "material.links", "material.edit", "material.uses", "material.sort", "tasks.audit", "handoffs", "material.sourceOf", "material.left", "material.sameAs", "material.accepted", "material.decided", "material.sortRun", "material.delete", "inbox.aside", "source.retract", "material.trees", "census", "house", "house.material", "house.confirm", "house.import", "house.auto", "house.request", "house.chat", "house.look", "house.story", "house.located", "house.lookKnown", "house.storyState", "house.lookImage", "agent.login", "name-status", "task.holds", "archive.holds", "media.queued", "media.known", "intake.auto", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sync.mediaRef", "person.contact", "person.marriageOrder", "media.list", "media.list.source", "waiting.gain", "sort.confirm", "working.saving", "waiting.retry", "sort.confirm.app", "run.confirm", "finds", "finds.person", "glance", "people.search", "waiting.import", "waiting.sentDay", "waiting.persons", "material.houses", "health", "health.ai", "audit.decide", "audit.acceptNext", "diary", "diary.range", "diary.search", "log.since", "diary.houses", "working.sessionSince", "queue.state", "queue.kinds", "queue.ownNext", "queue.bulk", "queue.searchPos", "task.takeBack", "run.choose", "settings.agent", "run.finish", "browser.fix", "books.whole", "books.fix", "inbox.zip", "ask", "find", "history.tasks", "history.plan", "history.drop.keep", "history.delete.bulk", "history.hide.bulk", "experiments.historyMode", "experiments.historyPlaces.on", "history.place.direct", "task.instruction", "task.undo", "app.records", "quality.house", "decide.here", "decide.parents", "decide.person", "decide.note", "decide.bulk", "decide.by", "decide.claims", "hypothesis.stays", "hypothesis.wrote", "waiting.check", "here.state", "ged.building", "house.picture", "house.takePicture", "directions.suggest", "health.now", "house.findPicture", "house.pictureKind", "settings.privatePictures", "house.manualTask", "house.locate", "house.requestMany", "house.storyMany", "material.regions", "material.regions.find", "regions.auto", "material.noSort", "lists.agent", "lists.describe", "tasks.lists", "task.review", "task.review.run", "hypothesis.move"] as const;
 
 /**
  * What only a research with its agent here does (accepts.read: none in an archive, nor where it waits for its agent);
  * finds: what an agent found, which an archive never says (GET finds answers none there).
  */
-const AGENT_FEATURES: ReadonlySet<string> = new Set(["agent.login", "material.sort", "material.decided", "run.lines", "run.agents", "run.stop", "run.limit", "run.choose", "settings.agent", "directions.move", "sort.confirm", "sort.confirm.app", "run.confirm", "finds", "finds.person", "house.import", "house.request", "house.chat", "house.story", "house.takePicture", "house.findPicture", "house.locate", "house.requestMany", "house.storyMany", "health.ai", "health.now", "audit.decide", "audit.acceptNext", "diary", "diary.range", "diary.search", "diary.houses", "ask", "history.plan", "history.place.direct", "experiments.historyMode", "experiments.historyPlaces.on", "material.regions.find", "regions.auto", "lists.agent", "lists.describe", "tasks.lists"]);
+const AGENT_FEATURES: ReadonlySet<string> = new Set(["agent.login", "material.sort", "material.decided", "run.lines", "run.agents", "run.stop", "run.limit", "run.choose", "settings.agent", "directions.move", "sort.confirm", "sort.confirm.app", "run.confirm", "finds", "finds.person", "house.import", "house.request", "house.chat", "house.story", "house.takePicture", "house.findPicture", "house.locate", "house.requestMany", "house.storyMany", "health.ai", "health.now", "audit.decide", "audit.acceptNext", "diary", "diary.range", "diary.search", "diary.houses", "ask", "history.plan", "history.place.direct", "experiments.historyMode", "experiments.historyPlaces.on", "material.regions.find", "regions.auto", "lists.agent", "lists.describe", "tasks.lists", "task.review.run"]);
 const withoutAgent = (features: readonly string[]): readonly string[] => features.filter((f) => !AGENT_FEATURES.has(f));
 /**
  * The sample research (strom demo, spec 143 K2.2): looked through as a research, but nothing that starts or offers an
@@ -3477,6 +3481,8 @@ interface QueueItem {
   id: string;
   text: string;
   state: "next" | "parked";
+  /** The person's own task marked to look at again (spec 194 V2): it stays in the queue, so marked (its changes). */
+  review?: { count: number };
   /** Its place in the whole queue (1: the next one, the one at work first): none for a task put aside (feature queue.page). */
   pos?: number;
   person?: string;
@@ -3548,7 +3554,7 @@ function whereInQueue(place: (t: Task) => Placed, offLine: OffLine, file: Offlin
 
 /** One task as the queue has it: ranked (in the queue: its place, its why, its own turn), else as it stands among the lines alone. */
 function queueItem(tree: Tree, place: (t: Task) => Placed, offLine: OffLine, file: OfflineFile, state: "next" | "parked", t: Task, r?: Ranked, pos?: number, holds?: QueueHolds): QueueItem {
-  return { id: t.id, text: humanTask(tree, t.what, tree.lang), state, ...(pos ? { pos } : {}), ...personOf(t), ...whereInQueue(place, offLine, file, t, r), ...(r?.own ? { own: r.own } : {}), ...(r?.reason ? { why: r.reason } : {}), ...(forStory(t) ? { kind: "story" as const } : forHistory(t) ? { kind: "history" as const } : {}), taskKind: taskKind(t), ...housePart(tree, t), ...bookPart(tree, t), ...(r?.sameBook ? { sameBook: r.sameBook } : {}), ...holdPart(tree, t, holds), ...historyPart(tree, t), ...(isInstruction(t) ? { instruction: { text: t.instruction!.text, materials: t.instruction!.materials, from: t.instruction!.from } } : {}), ...answeredPart(tree, t) };
+  return { id: t.id, text: humanTask(tree, t.what, tree.lang), state, ...(pos ? { pos } : {}), ...personOf(t), ...whereInQueue(place, offLine, file, t, r), ...(r?.own ? { own: r.own } : {}), ...(r?.reason ? { why: r.reason } : {}), ...(forStory(t) ? { kind: "story" as const } : forHistory(t) ? { kind: "history" as const } : {}), taskKind: taskKind(t), ...housePart(tree, t), ...bookPart(tree, t), ...(r?.sameBook ? { sameBook: r.sameBook } : {}), ...holdPart(tree, t, holds), ...historyPart(tree, t), ...(isInstruction(t) ? { instruction: { text: t.instruction!.text, materials: t.instruction!.materials, from: t.instruction!.from } } : {}), ...answeredPart(tree, t), ...((m) => (m ? { review: m } : {}))(queueMark(t)) };
 }
 
 /** The latest session on each task, read once for a tree's state (the items' `answered`). */
@@ -4366,10 +4372,15 @@ export function status(root: string, env: Env, version?: string, seen?: Readings
       shared: settings.shared()?.value,
       claude: () => settings.agent(tree.config).value === "claude" && agentsHere(env).some((a) => a.id === "claude" && a.cli),
       stories: appShowsStoryDrafts(settings, version),
+      // the tasks to look at again as one item, for an app that does not show them itself (spec 194 Q7)
+      review: !appReadsReview(settings, version),
       // a house's story among them only for an app that shows one (spec 145 T4: an older one takes it for a person's)
       houseStories: appShowsHouseStory(settings, version),
       // the hypotheses, for an app that decides one by a pick (spec 074 V13): as the menu's What waits has them
       ...(appDecidesHypotheses(settings, version) ? { hypothesesApp: { open: settings.hypothesesDecide(tree.config) === "person" } } : {}),
+      // the children a decision offers to move (spec 194 K5.1): kind move for an app that shows it (APP_SHOWS_MOVE), an
+      // older one the same offer as other with the terminal's command
+      moves: appShowsMove(settings, version) ? ("move" as const) : ("other" as const),
       ...(appDecidesHere(settings, version) ? { conflictsApp: true as const } : {}),
       // …a conflict between sources too, for an app that decides one (spec 177; where the terminal has it)
       ...(appDecidesHere(settings, version) && appDecidesClaims(settings, version) ? { claimsApp: true as const } : {}),
@@ -4425,12 +4436,16 @@ export function status(root: string, env: Env, version?: string, seen?: Readings
     // the tree check (spec 091 V4, feature health): its reports' fingerprint, the newest, a run's place in the queue
     // with whether a run may take a check up now beside those at work (feature health.now): none in an archive
     health: timed("health", () => ({ ...healthStatus(tree, settings, last.head, ranked, archive), ...(runs ? runNow(runs.limits) : {}) })),
+    // the tasks to look at again after a change of the tree (spec 194 V2, feature task.review): their fingerprint, how
+    // many, the person's own, those with a proposal, the last run of the agent over them — none in an archive
+    ...(archive ? {} : { review: timed("review", () => reviewStatus(tree)) }),
     // the fingerprint of every person's places among the lines (GET /directions/people places): none in an archive
     ...(archive ? {} : { directions: { rev: timed("directions rev", () => directionsRevAt(tree, last.head)) } }),
     // an archive: nobody works on it — its tasks put aside are no queue, nothing spent (Milan's decision, 2026-10-03)
     ...(archive ? { queue: [], queueMore: 0 } : timed("queue", () => queue(tree, ranked, order?.parked ?? [], all, settings.offLine(tree.config), queueHolds(tree, settings, takers ?? (() => undefined))))),
     // how many tasks of the queue each line and branch has (the labels; the tasks themselves: GET /queue)
-    queueCounts: queueCounts(ranked, order?.parked.length ?? 0, order?.rev, takers),
+    // review: the tasks marked to look at again that wait outside the queue (spec 194 V2; the person's own stay in it)
+    queueCounts: { ...queueCounts(ranked, order?.parked.length ?? 0, order?.rev, takers), ...(archive ? {} : { review: waitingForReview(tree.list<Task>("task")) }) },
     // the work off the lines of a research of several (spec 038 K7): the tree's choice, the branches, which grow
     ...(archive ? {} : timed("offLine", () => offLineOf(tree, settings, all, ranked))),
     // the suggestions of new lines (spec 183): kept by the head, the day and the settings — none in an archive, a
@@ -5892,6 +5907,12 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       writeFor(req, res, origin, placesRunRefused());
       return;
     }
+    // the tasks to look at again (spec 194 V3, V4): kept, dropped, taken as proposed, undone; the agent's run asked,
+    // stopped (the run: only the computer with the research — core/device-allow.ts)
+    if (req.method === "POST" && t === token && what === "review" && (!sub || sub === "undo" || sub === "run" || sub === "stop") && !act) {
+      writeFor(req, res, origin, !sub ? reviewWrite() : sub === "undo" ? reviewUndo() : sub === "run" ? reviewRun() : reviewStop());
+      return;
+    }
     // the tree check (spec 091): the AI checks asked, stopped; findings decided — the person's, never a device's
     if (req.method === "POST" && t === token && what === "health" && (!sub || sub === "stop") && !act) {
       writeFor(req, res, origin, sub === "stop" ? healthStop() : healthWrite());
@@ -6167,6 +6188,17 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         // what the person marked no error: read in an archive too
         const tree = Tree.open(root, env);
         res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(JSON.stringify({ rev: qualityRev(tree), dismissed: readDismissed(tree).dismissed }));
+      } else if (what === "review" && !sub) {
+        // the tasks to look at again (spec 194 V2, feature task.review): newest change first, at most 500 — never while
+        // the research is written; an archive: none (nobody works there)
+        const json = (code: number, body: unknown, retry?: number) => res.writeHead(code, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...(retry ? { "Retry-After": String(retry) } : {}) }).end(JSON.stringify(body));
+        const holder = liveHolder(path.join(root, ".strom", "tree.lock"));
+        if (writing || adopting || personWriting || (holder && !(holder.pid === process.pid && holder.host === os.hostname()))) json(503, { ...refusal("the research is being written: ask again in a while", "research.busy"), retry: 5 }, 5);
+        else {
+          const tree = Tree.open(root, env);
+          const tasks = actsAsArchive(tree) ? [] : markedTasks(tree);
+          json(200, { rev: reviewRev(tree, tasks), items: tasks.slice(0, REVIEW_LIST_MAX).map((t) => reviewItem(tree, t, taskKind(t))), ...(tasks.length > REVIEW_LIST_MAX ? { truncated: true } : {}) });
+        }
       } else if (what === "health" && !act) {
         // the tree check (spec 091, feature health): its reports, one with its findings, the built-in part now — read in
         // an archive too, never while the research is written
@@ -8253,6 +8285,112 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     },
     refused(_tree, code, why) {
       if (code === "health.none" || code === "health.unknown") return { code: 404, body: refusal(why, code) };
+      return undefined;
+    },
+  });
+
+  /**
+   * The person's decision on tasks to look at again (POST /review {do: keep|drop|proposal, tasks?, expect?}, spec 194 V4,
+   * feature task.review): strom task review --keep|--drop|--apply — one commit, its undo. {rev, done, skipped, undo,
+   * head, parent}. 400 review.body | review.tasks, 404 review.none, 409 review.changed | queue.doing, 503 research.busy.
+   */
+  const reviewWrite = (): AppWrite => {
+    let before = "";
+    const bad = (why: string, code = "review.body") => ({ code: 400, body: refusal(why, code) });
+    return {
+      what: "tasks to look at again decided",
+      codes: { badBody: "review.body", busy: "research.busy", failed: "review.failed" },
+      busyStatus: 503,
+      ask(_tree, body) {
+        const shape = `the body: {"do": "keep"|"drop"|"proposal", "tasks"?: ["T…", …] (at most ${REVIEW_LIST_MAX}), "expect"?: "<review.rev>"}`;
+        if (Object.keys(body).some((k) => !["do", "tasks", "expect"].includes(k))) return bad(shape);
+        if (body.do !== "keep" && body.do !== "drop" && body.do !== "proposal") return bad(shape);
+        const tasks = body.tasks;
+        if (tasks !== undefined && (!Array.isArray(tasks) || !tasks.length || tasks.length > REVIEW_LIST_MAX || tasks.some((x) => typeof x !== "string" || !/^T\d{1,9}$/iu.test(x)))) return bad(shape);
+        if (body.expect !== undefined && (typeof body.expect !== "string" || !/^[0-9a-f]{16}$/u.test(body.expect))) return bad(`"expect": the review.rev of /status`);
+        if (body.do !== "proposal" && tasks === undefined) return bad(`"tasks": keep and drop name their tasks (all as proposed: "do": "proposal")`, "review.tasks");
+        before = headHere();
+        return { args: ["task", "review", `--${body.do === "proposal" ? "apply" : body.do}`, ...((tasks as string[] | undefined) ?? []).map((x) => x.toUpperCase()), ...(typeof body.expect === "string" ? ["--expect", body.expect] : [])] };
+      },
+      done(_tree, data, h) {
+        return { rev: data.rev, done: data.done, skipped: data.skipped, ...(data.undo ? { undo: data.undo } : {}), head: h, parent: before };
+      },
+      refused(_tree, code, why, data) {
+        if (code === "review.body" || code === "review.tasks") return bad(why, code);
+        if (code === "review.none") return { code: 404, body: refusal(why, code) };
+        if (code === "review.changed" || code === "queue.doing") return { code: 409, body: { ...refusal(why, code), ...((data.params as { rev?: string } | undefined)?.rev ? { rev: (data.params as { rev: string }).rev } : {}) } };
+        return undefined;
+      },
+    };
+  };
+
+  /** A decision on tasks to look at again undone as a whole (POST /review/undo {undo}, spec 194 V4): {rev, head, parent}; 404 review.undo-none, 409 review.undo-late. */
+  const reviewUndo = (): AppWrite => {
+    let before = "";
+    return {
+      what: "a decision on tasks to look at again undone",
+      codes: { badBody: "review.body", busy: "research.busy", failed: "review.failed" },
+      busyStatus: 503,
+      ask(_tree, body) {
+        if (Object.keys(body).some((k) => k !== "undo") || typeof body.undo !== "string" || !/^rv-[0-9a-z-]{4,40}$/u.test(body.undo)) return { code: 400, body: refusal(`the body: {"undo": "rv-…"}`, "review.body") };
+        before = headHere();
+        return { args: ["task", "review", "--undo", body.undo] };
+      },
+      done(_tree, data, h) {
+        return { rev: data.rev, head: h, parent: before };
+      },
+      refused(_tree, code, why) {
+        if (code === "review.undo-none") return { code: 404, body: refusal(why, code) };
+        if (code === "review.undo-late") return { code: 409, body: refusal(why, code) };
+        return undefined;
+      },
+    };
+  };
+
+  /**
+   * The agent's run over the tasks to look at again (POST /review/run {dry?}, spec 194 V3, feature task.review.run): its
+   * task first in the queue — the app starts the run by its link (no terminal), as the tree check's. dry: {estimate}.
+   * {run, task, head, parent, now?}. 403 review.agentless, 409 review.running | review.empty, 503 research.busy.
+   */
+  const reviewRun = (): AppWrite => {
+    let before = "";
+    let dry = false;
+    return {
+      what: "a run over the tasks to look at again asked",
+      codes: { badBody: "review.body", busy: "research.busy", failed: "review.failed" },
+      busyStatus: 503,
+      ask(_tree, body) {
+        if (Object.keys(body).some((k) => k !== "dry") || (body.dry !== undefined && typeof body.dry !== "boolean")) return { code: 400, body: refusal(`the body: {"dry"?: true}`, "review.body") };
+        dry = body.dry === true;
+        before = headHere();
+        return { args: ["task", "review", ...(dry ? ["--dry"] : [])], ...(dry ? { reads: true as const } : {}) };
+      },
+      done(_tree, data, h) {
+        if (dry) return { estimate: data.estimate };
+        return { run: data.run, task: data.task, head: h, parent: before, ...runNow(runLimits(root, new Settings(env, {}))) };
+      },
+      refused(_tree, code, why, data) {
+        if (code === "review.agentless") return { code: 403, body: refusal(why, code) };
+        if (code === "review.running" || code === "review.empty") return { code: 409, body: { ...refusal(why, code), ...((data.params as { task?: string; run?: string } | undefined) ?? {}) } };
+        return undefined;
+      },
+    };
+  };
+
+  /** The agent's run over the tasks to look at again stopped (POST /review/stop): queued — put aside; at work — its session finishes, its proposals stay. {ok: true}; 404 review.none. */
+  const reviewStop = (): AppWrite => ({
+    what: "a run over the tasks to look at again stopped",
+    codes: { badBody: "review.body", busy: "research.busy", failed: "review.failed" },
+    busyStatus: 503,
+    ask(_tree, body) {
+      if (Object.keys(body).length) return { code: 400, body: refusal(`the body: {}`, "review.body") };
+      return { args: ["task", "review", "--stop"] };
+    },
+    done() {
+      return { ok: true };
+    },
+    refused(_tree, code, why) {
+      if (code === "review.none") return { code: 404, body: refusal(why, code) };
       return undefined;
     },
   });
@@ -12034,6 +12172,14 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       let historySeen: { rev: string; head: string } | undefined;
       // what GET /quality answered when the bridge began: a mark of the person while nobody followed is told at once
       let qualitySeen: string | undefined = qualityRev({ root }, "0000000");
+      // the tasks to look at again as last told (spec 194 V2: the event review {rev, count, run?} when they change)
+      const reviewKey = (): string | undefined => {
+        const tree = Tree.open(root, env);
+        if (actsAsArchive(tree)) return undefined;
+        const r = reviewStatus(tree);
+        return `${r.rev}|${r.run?.state ?? ""}|${r.run?.done ?? ""}`;
+      };
+      let reviewSeen: string | undefined = safe("the review's state", reviewKey);
       const HISTORY_MS = Number(env.STROM_LIVE_HISTORY_MS ?? 60_000);
       // the first a few minutes after it starts, then once a day
       let tidied = Date.now() - Number(env.STROM_TIDY_MS ?? 24 * 3600_000) + Number(env.STROM_TIDY_FIRST_MS ?? 5 * 60_000);
@@ -12206,6 +12352,15 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
             send("change", { head: h, what: subjects(root, seen, h), at: at ?? new Date().toISOString(), entries });
             seen = h;
             untold = undefined;
+            // the tasks to look at again changed with it (marked, proposed, decided, a run's state): the event review
+            safe("the event review", () => {
+              const key = reviewKey();
+              if (key !== undefined && key !== reviewSeen) {
+                const r = reviewStatus(Tree.open(root, env));
+                send("review", { rev: r.rev, count: r.count, ...(r.run ? { run: r.run } : {}) });
+              }
+              reviewSeen = key;
+            });
             // the app asks /status after a change: made for the new commit before it asks
             keeper.warm(statusVersion);
           }

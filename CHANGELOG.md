@@ -7,7 +7,7 @@ The changes of each version in short. The full notes and the install lines are o
 
 ## 1.44.0
 
-*In preparation: the betas up to 1.44.0-beta.17. The section is complete with the release.*
+*In preparation: the betas up to 1.44.0-beta.18. The section is complete with the release.*
 
 - **Lists and answers from the Strom app:** a list asked for in the Strom app in words becomes a task of the research:
   the agent fills the list, each person with why and a source, the list stays to be edited by hand, and a person
@@ -18,7 +18,12 @@ The changes of each version in short. The full notes and the install lines are o
 - **Suggested lines:** the research suggests new lines from the tree itself — ancestors without parents in no line yet,
   and a branch that grew outside every line (`strom research suggest`). A suggestion closed comes back only when its
   branch has really grown; the Strom app shows the suggestions in its Lines.
-- **A tree check beside a research at work:** a check of the tree asked for now starts beside the runs already at work
+- **Tasks looked at again, and a tree check beside a research at work:** after a change of the tree — a hypothesis
+  decided, a conflict resolved, people merged or taken off — the open tasks it touches are marked to be looked at
+  again (`strom task review`); the agent only proposes to keep, reword, merge or drop each, and the decision stays the
+  person's, also in the Strom app, with its undo. A hypothesis decided by the agent moves the child into the family
+  the decision names by itself, and What waits offers to put it back (`strom hypothesis move`).
+  A check of the tree asked for now starts beside the runs already at work
   when the limit of runs at once allows it; a check given back unfinished at the time limit is taken up again in the
   same run, up to its estimate and one session more.
   An estimate of the check no longer holds the research, so the check asked for from the Strom app starts the first time.
@@ -65,6 +70,10 @@ The changes of each version in short. The full notes and the install lines are o
   back); a note written over in the app is a correction, never a second note beside it. What the research changed
   since, or an agent's sync finds of the person's, is not taken off: the send says so and names the command, never
   "nothing new".
+  A story, a material's note, and a source's author and archive written or taken off in the Strom app come to the
+  research with its send too, the one before kept in their history (`strom story restore`, `strom note restore`); what
+  changed on both sides is left to the person to pick. A story a file brings to the agent's sync is written as a draft
+  for the person to approve, and a source can have its author (`strom source edit --author`).
 - **Smaller fixes:** the agent no longer asks for the whole orientation before each command in its session; a
   research's git settings that would run a program are refused and explained; a picture put at a person is never
   asked about again as to whom it shows; an answer set right without its expected value says what is missing; a fact

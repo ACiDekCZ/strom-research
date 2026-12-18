@@ -39,6 +39,7 @@
 // (verify:asked, verify:search) comes first (queueAt next), like strom task order next. One whose originals have no
 // image here waits for the download as any work that reads records.
 
+import { awaitsReview } from "./taskreview.ts";
 import { INSTRUCTION_ORIGIN, type OffLine, type Research, type Session, type Strategy, type Task } from "./model.ts";
 import { parentsOf } from "./people.ts";
 import { taskRecordsets } from "./frontier.ts";
@@ -333,7 +334,7 @@ export function rankTasks(tree: Tree, tasks: Task[], strategy: Strategy = "balan
   const houseAhead = houseChain(tree, today);
   const waits = (t: Task) =>
     t.state !== "doing" &&
-    (censusHide(t) || houseHide(t) || (stopped.size > 0 && stopped.has(effectiveDirection(tree, t, all) ?? placing(t).research ?? "")) || off(t) || !!decision(t) || !!asleep(t) || (modeOf(t) === "never" && !own(t)));
+    (awaitsReview(t) || censusHide(t) || houseHide(t) || (stopped.size > 0 && stopped.has(effectiveDirection(tree, t, all) ?? placing(t).research ?? "")) || off(t) || !!decision(t) || !!asleep(t) || (modeOf(t) === "never" && !own(t)));
   // the tasks of history: only where asked for, and not while the experiment is off, in an archive, or held by another tree
   let held: ((t: Task) => string | undefined) | undefined;
   const history = (t: Task) => {

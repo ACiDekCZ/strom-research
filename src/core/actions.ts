@@ -1388,6 +1388,48 @@ export function discardStoryDraft(tree: Tree, id: string): Person | Family | Hou
 }
 
 /**
+ * The user took the story off (spec 195: in the Strom app, or strom story retract): kept apart with when, by whom and
+ * why (retractedStories) — shown nowhere, given to no agent, in no GEDCOM; strom story restore puts it back.
+ */
+export function retractStory(tree: Tree, id: string, reason: string | undefined): Person | Family {
+  const why = reason?.trim();
+  if (!why) throw new UsageError("taking a story off needs --reason", { hint: 'e.g. --reason "removed in the Strom app"', code: "retract.needs-reason" });
+  return tree.withTreeLock(() => {
+    const rec = tree.get<Person | Family>(id);
+    if (!rec || (rec.type !== "person" && rec.type !== "family")) throw new UsageError(`no person or family ${id}`, { code: "record.none", params: { kind: "person or family", id } });
+    if (!rec.story) throw new UsageError(`${id} has no story`, { hint: `strom story show ${id}` });
+    const { story, ...rest } = rec;
+    const updated = { ...rest, retractedStories: [...(rec.retractedStories ?? []), { ...story, retracted: { at: now(), by: tree.actor, reason: why } }], updated: now() } as Person | Family;
+    tree.put(updated, { op: "story.retract", targets: [id], summary: `${id} story taken off`, reason: why });
+    return updated;
+  });
+}
+
+/**
+ * A story taken off or written over put back (spec 195): the n-th kept apart (strom story show <who> --history; the
+ * last one when none is given) — the story there now kept apart in its place, nothing lost.
+ */
+export function restoreStory(tree: Tree, id: string, n: number | undefined, reason: string | undefined): Person | Family {
+  return tree.withTreeLock(() => {
+    const rec = tree.get<Person | Family>(id);
+    if (!rec || (rec.type !== "person" && rec.type !== "family")) throw new UsageError(`no person or family ${id}`, { code: "record.none", params: { kind: "person or family", id } });
+    const list = rec.retractedStories ?? [];
+    if (!list.length) throw new UsageError(`${id} has no story taken off`, { hint: `strom story show ${id}` });
+    const i = n === undefined ? list.length - 1 : n - 1;
+    const back = list[i];
+    if (!Number.isInteger(i) || !back) throw new UsageError(`${id} has no story taken off numbered ${n} (1–${list.length})`, { hint: `strom story show ${id} --history` });
+    const why = reason?.trim() || "put back";
+    const { retracted: _r, ...story } = back;
+    const rest = list.filter((_, k) => k !== i);
+    const off = rec.story ? [...rest, { ...rec.story, retracted: { at: now(), by: tree.actor, reason: `another version put back: ${why}` } }] : rest;
+    const { retractedStories: _all, ...base } = rec;
+    const updated = { ...base, story, ...(off.length ? { retractedStories: off } : {}), updated: now() } as Person | Family;
+    tree.put(updated, { op: "story.restore", targets: [id], summary: `${id} story put back${rec.story ? " (the one there kept apart)" : ""}`, reason: why });
+    return updated;
+  });
+}
+
+/**
  * The user approved the story as it is: no longer a draft (the text stays), locked — or, when a new version waits
  * beside an approved one, that new version takes its place, approved.
  */

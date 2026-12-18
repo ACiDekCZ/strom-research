@@ -54,13 +54,15 @@ import type { Tree } from "../core/tree.ts";
 import { imagesIndex, weakScans } from "../core/mediaindex.ts";
 import { SHARPER_SCAN } from "../core/views.ts";
 import { BIG_BRANCH } from "../core/kin.ts";
-import { agentDecided, decidedToRecord, HYPOTHESIS_LINKS_ORIGIN, linkText, recordedLinks, recordedText } from "../core/hypolinks.ts";
+import { agentDecided, decidedToRecord, HYPOTHESIS_LINKS_ORIGIN, linkText, moveOffer, MOVE_IS_USERS, recordedLinks, recordedText } from "../core/hypolinks.ts";
 import { forHistory, placesOn, treeKinds } from "../core/pastevents.ts";
 import { HISTORY_WEB_RULE, historySections, localEventsSection, storyHistorySection } from "./history.ts";
 import { placesIdentifySections } from "./places.ts";
 import { verifySection } from "./verify.ts";
 import { auditSections } from "./audit.ts";
 import { listSections, listWebRule } from "./list.ts";
+import { changedSinceSection, REVIEW_WEB_RULE, reviewRunSections } from "./taskreview.ts";
+import { isReviewRunTask } from "../core/taskreview.ts";
 import { isListTask } from "../core/applists.ts";
 
 export { DEFAULT_BUDGET } from "../core/config.ts";
@@ -356,7 +358,9 @@ const NOTE_LINE = 100;
 const QUESTION_SHORT = 120;
 
 /** How a link of a variant the user decided goes on the tree: the command, with the record that decided it. */
-function recordHow(l: VariantLink): string {
+function recordHow(tree: Tree, l: VariantLink): string {
+  // a child with birth parents in another family: moving it is the user's own (spec 194 P5) — the offer waits for them
+  if (moveOffer(tree, l)) return `${MOVE_IS_USERS} — tell them in a sentence`;
   if (l.kind === "child")
     return l.family ? `strom family child ${l.family} ${l.person} --cite S…` : `strom family add ${(l.parents ?? []).map((p) => `--partner ${p} `).join("")}--child ${l.person} --cite S…`;
   if (l.kind === "partners") return `strom family add ${l.persons.map((p) => `--partner ${p}`).join(" ")} --cite S…`;
@@ -1244,7 +1248,7 @@ export function buildBrief(
         ? `Working alone (strom run): nobody answers here, but the user may read this session afterwards (the run's output, its log) — every message of yours, the last one too, in ${langName(lang)}, about the work and never addressed to the user ("waits for a check", never "waits for you"); a step only the user can take goes into strom task wait.`
         : "",
       STROM_ONLY,
-      task && isListTask(task) ? listWebRule(task) : task && forHistory(task) ? HISTORY_WEB_RULE : webRule(new Settings(tree.env, {}).webPerHost(tree.config)),
+      task && isListTask(task) ? listWebRule(task) : task && isReviewRunTask(task) ? REVIEW_WEB_RULE : task && forHistory(task) ? HISTORY_WEB_RULE : webRule(new Settings(tree.env, {}).webPerHost(tree.config)),
       opts.deadline !== undefined ? briefClock(opts.deadline) : "",
     ].filter(Boolean).join("\n"),
   });
@@ -1299,6 +1303,12 @@ export function buildBrief(
     // a task of a list after the person's request (spec 190): its method, the request and the list, nothing of the records' work
     const listing = listSections(tree, task, alone);
     if (listing) return assemble([...sections, ...listing], budget);
+    // a run of strom task review (spec 194 K2): the marked tasks and their changes, proposals only
+    const reviewing = reviewRunSections(tree, task, alone);
+    if (reviewing) return assemble([...sections, ...reviewing], budget);
+    // what changed of its matter since it was made (spec 194 P2): a decided hypothesis, a resolved conflict, a fact proven
+    const changed = changedSinceSection(tree, task);
+    if (changed) sections.push(changed);
 
   // 2. a review: what each item of the task is, as the tree has it
   if (task.origin.startsWith("review:") && task.where.length)
@@ -1578,7 +1588,7 @@ export function buildBrief(
         parts: toRecord.map(({ hypothesis: h, links, sources }) => {
           const whole = [
             `  ${h.id} ${h.question} — decided${h.chosen ? ` for ${h.chosen}` : ""}${agentDecided(h) ? " by the agent" : ""}: ${h.decision ?? ""}`,
-            ...links.map((l) => `    ⇢ ${linkText(l)}: ${recordHow(l)}`),
+            ...links.map((l) => `    ⇢ ${linkText(l)}: ${recordHow(tree, l)}`),
             ...sources.map((s) => `    ${s.person}: ${s.sources.join(", ")} named, cited by none of ${s.person}'s facts — what they say of ${s.person} goes on ${s.person} (event add ${s.person} … --cite ${s.sources[0]})`),
           ].join("\n");
           // the agent's work to do, whole whatever the room

@@ -79,6 +79,15 @@ export interface RetractedNote extends Note {
   retracted: Retraction;
 }
 
+/**
+ * A story taken off or written over (spec 195 K5.1: the user removed or rewrote it in the Strom app, strom story
+ * retract): kept apart — shown nowhere, given to no agent, in no GEDCOM — for the history and to be put back (strom
+ * story restore).
+ */
+export interface RetractedStory extends Story {
+  retracted: Retraction;
+}
+
 export interface Citation {
   source: string;
   locator?: string;
@@ -414,6 +423,8 @@ export interface Person extends BaseRecord {
   sexWas?: Omit<ValueWas<never>, "parts"> & { sex: Sex };
   events: Event[];
   story?: Story;
+  /** The stories taken off or written over, the last one last (spec 195): optional, no SCHEMA_VERSION raised. */
+  retractedStories?: RetractedStory[];
   notes: Note[];
   refs?: ExternalRef[];
   /** The IDs the person had in the family trees they came from (spec 066 K3.2). */
@@ -462,6 +473,8 @@ export interface Family extends BaseRecord {
   children: ChildLink[];
   events: Event[];
   story?: Story;
+  /** The stories taken off or written over, the last one last (spec 195): optional, no SCHEMA_VERSION raised. */
+  retractedStories?: RetractedStory[];
   /** The records that show the family itself — a couple, a child's parents — where no fact of it carries them. */
   citations?: Citation[];
   notes: Note[];
@@ -531,6 +544,8 @@ export interface Source extends BaseRecord {
   type: "source";
   kind: SourceKind;
   title: string;
+  /** Who made it: the author of a compiled work, the office or person that wrote the record (GEDCOM AUTH; spec 195 K5.2). */
+  author?: string;
   recordset?: string;
   repository?: string;
   input?: string;
@@ -1108,6 +1123,17 @@ export interface Task extends BaseRecord {
    * it in after its request. Optional: an older strom keeps it (and sees a task of a list).
    */
   listWork?: "describe";
+  /**
+   * To look at again after a change of the tree (spec 194, core/taskreview.ts): what changed, the agent's proposal.
+   * Marked, the task waits outside the queue (the person's own tasks keep their place). Optional: an older strom keeps it.
+   */
+  review?: import("./taskreview.ts").TaskReview;
+  /** The changes the person kept the task over (kind:ref:outcome): the same change never marks it again. */
+  reviewKept?: string[];
+  /** The person's last decision on its mark (strom task review): the task as before, for its undo. */
+  reviewDone?: import("./taskreview.ts").ReviewDone;
+  /** The changes it was dropped over: a decision changed since proposes it back (restore). */
+  reviewDropped?: { kind: string; ref: string; outcome?: string }[];
   /** The people a task of a list put on (strom list add in its session; GET /tasks: added, review). Optional. */
   listAdded?: string[];
   origin: string;
@@ -1333,9 +1359,20 @@ export interface Hypothesis extends BaseRecord {
   /**
    * What the person's decision wrote on the tree itself (spec 074 K1.5): each link of its variant, the family it went
    * into and the sources it cited there. Taken off again when the person changes the decision or takes it back, while
-   * no other work stands on it (core/hypolinks.ts workOnLink); an agent's decision never writes it.
+   * no other work stands on it (core/hypolinks.ts workOnLink); an agent's decision writes only the children it moved
+   * (spec 194 K5.1, `moved.byAgent`).
    */
   wrote?: HypothesisWrote[];
+  /**
+   * The children the person left in their family when the decision offered to move them (strom hypothesis move --keep,
+   * spec 194 K5.1): the offer is not shown again. Taken off when the hypothesis is decided again or opened again.
+   */
+  moveKept?: string[];
+  /**
+   * The children an agent's decision moved that the person left moved (strom hypothesis move --keep, spec 194 K5.1):
+   * no longer said in What waits. Taken off when the hypothesis is decided again or opened again.
+   */
+  movedSeen?: string[];
   notes: Note[];
 }
 
@@ -1348,6 +1385,11 @@ export interface HypothesisWrote {
   made?: true;
   /** The sources the decision cited on the family (those it had already not counted). */
   cited?: string[];
+  /**
+   * The child was moved into the family from its other birth parents (strom hypothesis move, spec 194 K5.1): the family
+   * it was in, its link there and its place among the children — it goes back there when the decision is undone.
+   */
+  moved?: { from: string; child: ChildLink; index: number; byAgent?: true };
   /** When it was written (ISO): anything changed after it on its people or family is other work. */
   at: string;
 }

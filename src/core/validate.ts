@@ -190,6 +190,17 @@ function checkStory(st: unknown, out: Problem[], fact: RegExp = EVENT_ID): void 
   if (!Array.isArray(s.draft.facts) || s.draft.facts.some((f) => !fact.test(String(f)))) out.push({ path: "story.draft.facts", message: fact === EVENT_ID ? "must be a list of event IDs" : "must be a list of event IDs and items of the house" });
 }
 
+/** The stories taken off or written over (spec 195): each its text, and why and when (strom story restore). */
+function checkRetractedStories(list: unknown, out: Problem[]): void {
+  if (list === undefined) return;
+  if (!Array.isArray(list)) return void out.push({ path: "retractedStories", message: "must be an array" });
+  list.forEach((st, i) => {
+    if (!isObj(st)) return void out.push({ path: `retractedStories[${i}]`, message: "must be an object" });
+    if (!str(st.text)) out.push({ path: `retractedStories[${i}].text`, message: "is required" });
+    checkRetraction(st.retracted, `retractedStories[${i}].retracted`, out);
+  });
+}
+
 /** A string kept as read: NFC, no control character, at most `max` characters. */
 function idText(v: unknown, max: number): boolean {
   return str(v) && v === v.normalize("NFC") && !/[\p{Cc}]/u.test(v) && [...v].length <= max;
@@ -276,6 +287,7 @@ function checkPerson(p: Partial<Person>, out: Problem[]): void {
   }
   if (!["M", "F", "U"].includes(p.sex as string)) out.push({ path: "sex", message: "must be M, F or U" });
   checkStory(p.story, out);
+  checkRetractedStories(p.retractedStories, out);
   if (!Array.isArray(p.events)) out.push({ path: "events", message: "must be an array" });
   else p.events.forEach((e, i) => checkEvent(e, `events[${i}]`, out));
   checkNotes(p.notes, "notes", out);
@@ -335,6 +347,7 @@ function checkFamily(f: Partial<Family>, out: Problem[]): void {
     });
   checkCitations(f.citations, "citations", out);
   checkStory(f.story, out);
+  checkRetractedStories(f.retractedStories, out);
   const members = (f.partners?.length ?? 0) + (f.children?.length ?? 0);
   if (members === 0) out.push({ path: "partners", message: "a family needs at least one member" });
   if (!Array.isArray(f.events)) out.push({ path: "events", message: "must be an array" });

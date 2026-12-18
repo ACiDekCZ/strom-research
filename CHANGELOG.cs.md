@@ -7,7 +7,7 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
 
 ## 1.44.0
 
-*Připravuje se: bety do 1.44.0-beta.17. Oddíl bude úplný s vydáním.*
+*Připravuje se: bety do 1.44.0-beta.18. Oddíl bude úplný s vydáním.*
 
 - **Seznamy a odpovědi z aplikace Strom:** seznam zadaný v aplikaci Strom slovy se stane úkolem výzkumu: agent seznam
   naplní, u každé osoby s důvodem a pramenem, seznam jde dál upravovat ručně a osoba ručně odebraná se nikdy nevrátí
@@ -18,7 +18,12 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
 - **Navržené linie:** výzkum navrhuje nové linie podle samotného stromu – předky bez rodičů, kteří ještě nejsou v žádné
   linii, a větev, která narostla mimo všechny linie (`strom research suggest`). Zavřený návrh se vrátí, jen když jeho
   větev opravdu narostla; aplikace Strom ukazuje návrhy v Liniích.
-- **Kontrola stromu vedle běžícího výzkumu:** kontrola stromu spuštěná hned se rozběhne vedle běhů, které už pracují,
+- **Přehodnocení úkolů a kontrola stromu vedle běžícího výzkumu:** po změně ve stromu – rozhodnuté hypotéze, vyřešeném
+  rozporu, sloučených nebo odebraných osobách – se otevřené úkoly, kterých se týká, označí k přehodnocení
+  (`strom task review`); agent jen navrhuje každý ponechat, přeformulovat, sloučit nebo zrušit, rozhodnutí zůstává člověku, i v
+  aplikaci Strom, s možností vrátit. Hypotéza rozhodnutá agentem sama přesune dítě do rodiny, kterou rozhodnutí určí,
+  a Co čeká nabízí vrátit ho zpět (`strom hypothesis move`).
+  Kontrola stromu spuštěná hned se rozběhne vedle běhů, které už pracují,
   když to dovolí limit souběžných běhů; kontrola vrácená nedokončená při časovém limitu pokračuje v témže běhu, nejvýš
   do svého odhadu a ještě jedné session.
   Odhad kontroly už výzkum nedrží, takže kontrola spuštěná z aplikace Strom se rozběhne napoprvé.
@@ -59,6 +64,10 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   stáhnou i ve výzkumu, s historií (`strom note restore` a `strom name restore` je vrátí); poznámka přepsaná v aplikaci
   je oprava, nikdy druhá poznámka vedle ní. Co výzkum od té doby změnil nebo co synchronizace agenta najde
   u uživatelových údajů, se nestáhne: odeslání to řekne i s příkazem, nikdy „nic nového“.
+  Vyprávění, poznámka materiálu a autor a archiv pramene napsané nebo odebrané v aplikaci Strom přijdou do výzkumu s
+  jejím odesláním také, s předchozím zněním v historii (`strom story restore`, `strom note restore`); co se změnilo na
+  obou stranách, zůstane na výběr. Vyprávění, které do agentovy synchronizace přinese soubor, se zapíše jako koncept
+  ke schválení, a pramen může mít autora (`strom source edit --author`).
 - **Drobné opravy:** agent si ve své session už nevyžaduje celý přehled před každým příkazem; nastavení gitu výzkumu,
   která by spustila program, se odmítnou s vysvětlením; u fotky přiřazené k osobě se už znovu nezjišťuje, koho
   ukazuje; oprava odpovědi bez očekávané hodnoty řekne, co chybí; údaj ověřený proti originálům se k ověření znovu

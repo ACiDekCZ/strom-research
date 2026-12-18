@@ -413,6 +413,7 @@ export function sessionBrowser(tree: Tree, shared: string | undefined, task: Pic
   if (!web.on) return { on: false, why: "no archive of this research goes through the browser" };
   if (web.always) return { on: true, why: "agent.browser always" };
   if (FETCHES_NOTHING.includes(task.level) || task.origin === HYPOTHESIS_LINKS_ORIGIN) return { on: false, why: `a ${task.origin === HYPOTHESIS_LINKS_ORIGIN ? "hypothesis-links" : task.level} task fetches nothing` };
+  if (typeof task.origin === "string" && task.origin.startsWith("reconsider:")) return { on: false, why: "a review of tasks fetches nothing" };
   const books = task.where.map((w) => tree.get<RecordSet>(w)).filter((b): b is RecordSet => b?.type === "recordset");
   if (!books.length) return { on: true, why: "no record set named: it may search an archive through the browser" };
   const via = browserConnectors(tree.env, shared);

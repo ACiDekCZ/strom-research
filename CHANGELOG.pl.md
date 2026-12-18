@@ -7,7 +7,7 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
 
 ## 1.44.0
 
-*W przygotowaniu: bety do 1.44.0-beta.17. Sekcja będzie kompletna z wydaniem.*
+*W przygotowaniu: bety do 1.44.0-beta.18. Sekcja będzie kompletna z wydaniem.*
 
 - **Listy i odpowiedzi z aplikacji Strom:** lista zlecona w aplikacji Strom słowami staje się zadaniem badania: agent
   wypełnia listę, przy każdej osobie z powodem i źródłem, listę można dalej edytować ręcznie, a osoba usunięta ręcznie
@@ -18,7 +18,13 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
 - **Proponowane linie:** badanie proponuje nowe linie na podstawie samego drzewa – przodków bez rodziców, którzy nie są
   jeszcze w żadnej linii, oraz gałąź, która urosła poza wszystkimi liniami (`strom research suggest`). Zamknięta
   propozycja wraca tylko wtedy, gdy jej gałąź naprawdę urosła; aplikacja Strom pokazuje propozycje w Liniach.
-- **Sprawdzenie drzewa obok trwającego badania:** sprawdzenie drzewa uruchomione od razu rusza obok przebiegów, które
+- **Ponowna ocena zadań i sprawdzenie drzewa obok trwającego badania:** po zmianie w drzewie – rozstrzygniętej
+  hipotezie, rozwiązanej sprzeczności, scalonych lub usuniętych osobach – otwarte zadania, których dotyczy, oznacza
+  się do ponownej oceny (`strom task review`); agent tylko proponuje każde zostawić, przeformułować, scalić albo
+  odrzucić, decyzja należy do człowieka, także w aplikacji Strom, z możliwością cofnięcia. Hipoteza rozstrzygnięta
+  przez agenta sama przenosi dziecko do rodziny wskazanej w decyzji, a „Co czeka” proponuje je cofnąć
+  (`strom hypothesis move`).
+  Sprawdzenie drzewa uruchomione od razu rusza obok przebiegów, które
   już pracują, jeśli pozwala na to limit jednoczesnych przebiegów; sprawdzenie oddane niedokończone przy limicie czasu
   jest kontynuowane w tym samym przebiegu, najwyżej do swojej szacunkowej liczby sesji i jednej więcej.
   Szacowanie sprawdzenia nie blokuje już badania, więc sprawdzenie uruchomione z aplikacji Strom rusza za pierwszym razem.
@@ -64,6 +70,10 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   nadpisana w aplikacji jest poprawką, nigdy drugą notatką obok. Czego badanie od tego czasu zmieniło albo co
   synchronizacja agenta znajdzie wśród własnych danych użytkownika, nie zostaje wycofane: wysłanie mówi to razem
   z poleceniem, nigdy „nic nowego”.
+  Opowieść, notatka materiału oraz autor i archiwum źródła zapisane lub usunięte w aplikacji Strom też trafiają do
+  badania z jej wysłaniem, z poprzednią wersją w historii (`strom story restore`, `strom note restore`); to, co
+  zmieniono po obu stronach, zostaje do wyboru. Opowieść, którą plik wnosi do synchronizacji agenta, zapisuje się jako
+  szkic do zatwierdzenia, a źródło może mieć autora (`strom source edit --author`).
 - **Drobne poprawki:** agent w swojej sesji nie wymaga już całego przeglądu przed każdym poleceniem; ustawienia gita
   badania, które uruchomiłyby program, są odrzucane z wyjaśnieniem; przy zdjęciu przypisanym do osoby nie ustala się
   już ponownie, kogo pokazuje; poprawiona odpowiedź bez oczekiwanej wartości mówi, czego brakuje; dana sprawdzona

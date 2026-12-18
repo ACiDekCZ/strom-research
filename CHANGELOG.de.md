@@ -7,7 +7,7 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
 
 ## 1.44.0
 
-*In Vorbereitung: die Betas bis 1.44.0-beta.17. Der Abschnitt ist mit dem Release vollständig.*
+*In Vorbereitung: die Betas bis 1.44.0-beta.18. Der Abschnitt ist mit dem Release vollständig.*
 
 - **Listen und Antworten aus der Strom-App:** eine in der Strom-App in Worten angefragte Liste wird eine Aufgabe der
   Forschung: der Agent füllt die Liste, jede Person mit Grund und Quelle, die Liste bleibt von Hand bearbeitbar, und eine
@@ -19,7 +19,13 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   die noch in keiner Linie sind, und einen Zweig, der außerhalb aller Linien gewachsen ist (`strom research suggest`).
   Ein geschlossener Vorschlag kommt nur wieder, wenn sein Zweig wirklich gewachsen ist; die Strom-App zeigt die
   Vorschläge in ihren Linien.
-- **Eine Prüfung des Stammbaums neben laufender Forschung:** eine sofort gestartete Prüfung des Stammbaums läuft neben
+- **Aufgaben neu bewertet, und eine Prüfung des Stammbaums neben laufender Forschung:** nach einer Änderung des
+  Stammbaums – einer entschiedenen Hypothese, einem gelösten Widerspruch, zusammengeführten oder entfernten Personen –
+  werden die offenen Aufgaben, die sie berührt, zur erneuten Bewertung markiert (`strom task review`); der Agent
+  schlägt nur vor, jede zu behalten, umzuformulieren, zusammenzuführen oder zu streichen, die Entscheidung bleibt beim
+  Menschen, auch in der Strom-App, mit Rückgängig. Eine vom Agenten entschiedene Hypothese verschiebt das Kind selbst
+  in die Familie, die die Entscheidung nennt, und „Was wartet“ bietet an, es zurückzusetzen (`strom hypothesis move`).
+  Eine sofort gestartete Prüfung des Stammbaums läuft neben
   den Läufen, die schon arbeiten, wenn die Grenze gleichzeitiger Läufe es erlaubt; eine beim Zeitlimit unfertig
   zurückgegebene Prüfung geht im selben Lauf weiter, höchstens bis zu ihrer Schätzung und einer Sitzung mehr.
   Eine Schätzung der Prüfung hält die Forschung nicht mehr fest, so startet eine aus der Strom-App angefragte Prüfung beim ersten Mal.
@@ -70,6 +76,11 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   (`strom note restore` und `strom name restore` holen sie zurück); eine in der App überschriebene Notiz ist eine
   Korrektur, nie eine zweite Notiz daneben. Was die Forschung seitdem geändert hat oder was ein Abgleich des Agenten
   bei den eigenen Angaben findet, wird nicht zurückgezogen: das Senden sagt es mit dem Befehl, nie „nichts Neues“.
+  Eine Erzählung, die Notiz eines Materials sowie Autor und Archiv einer Quelle, in der Strom-App geschrieben oder
+  entfernt, kommen mit ihrem Senden ebenfalls in die Forschung, die frühere Fassung in ihrer Geschichte
+  (`strom story restore`, `strom note restore`); was auf beiden Seiten geändert wurde, bleibt zur Wahl. Eine Erzählung, die eine
+  Datei in die Synchronisierung des Agenten bringt, wird als Entwurf zur Freigabe geschrieben, und eine Quelle kann
+  einen Autor haben (`strom source edit --author`).
 - **Kleinere Korrekturen:** der Agent verlangt in seiner Sitzung nicht mehr vor jedem Befehl die ganze Übersicht;
   Git-Einstellungen einer Forschung, die ein Programm starten würden, werden mit Erklärung abgelehnt; bei einem einer
   Person zugeordneten Foto wird nicht mehr erneut gefragt, wen es zeigt; eine berichtigte Antwort ohne den erwarteten

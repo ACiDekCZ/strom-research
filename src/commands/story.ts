@@ -5,7 +5,7 @@
 import fs from "node:fs";
 import { register } from "../cli/registry.ts";
 import { lines, moreLine, paginate, table, truncate } from "../cli/format.ts";
-import { approveStory, discardStoryDraft, setStory, findEventOwner } from "../core/actions.ts";
+import { approveStory, discardStoryDraft, restoreStory, retractStory, setStory, findEventOwner } from "../core/actions.ts";
 import { UsageError } from "../core/errors.ts";
 import { isAgent } from "../core/which.ts";
 import { csvOpt, normId, textOpt } from "../core/records.ts";
@@ -212,6 +212,42 @@ register(
     },
   },
   {
+    path: ["story", "retract"],
+    summary: "Take a story off: kept apart with the reason, shown nowhere, put back by strom story restore",
+    group: "people",
+    tree: true,
+    writes: true,
+    person: "Taking a story off is the user's own: the Strom app (its send), or strom on the user's word — never an agent",
+    description: "Only on the user's word (a story taken off in the Strom app and kept in the research, strom sync says it): seen again with strom story show <who> --history.",
+    args: [{ name: "who", description: "person (ID or name) or family (F…)", required: true }],
+    examples: ['strom story retract P0001 --reason "removed in the Strom app"'],
+    run(ctx, { args, opts }) {
+      const tree = ctx.tree();
+      const rec = retractStory(tree, owner(tree, args[0]!), opts.reason as string | undefined);
+      return { text: lines(...tree.written.map((o) => o.summary)), data: { retractedStories: rec.retractedStories ?? [] } };
+    },
+  },
+  {
+    path: ["story", "restore"],
+    summary: "Put back a story taken off or written over (the one there now kept apart in its place)",
+    group: "people",
+    tree: true,
+    writes: true,
+    person: "Putting a story back is the user's own: strom on the user's word — never an agent",
+    description: "The last one taken off, or the n-th of strom story show <who> --history. Nothing is lost: the story there now is kept apart.",
+    args: [
+      { name: "who", description: "person (ID or name) or family (F…)", required: true },
+      { name: "n", description: "its number among those taken off (strom story show <who> --history; the last one when none)" },
+    ],
+    examples: ["strom story restore P0001", 'strom story restore F0002 1 --reason "the old text was right"'],
+    run(ctx, { args, opts }) {
+      const tree = ctx.tree();
+      const n = args[1] === undefined ? undefined : Number(args[1]);
+      const rec = restoreStory(tree, owner(tree, args[0]!), n, opts.reason as string | undefined);
+      return { text: lines(...tree.written.map((o) => o.summary)), data: { story: rec.story } };
+    },
+  },
+  {
     path: ["story", "list"],
     summary: "The stories written: whose, approved or a draft, a new version waiting for the user",
     group: "people",
@@ -256,11 +292,21 @@ register(
     group: "people",
     tree: true,
     args: [{ name: "who", description: WHO, required: true }],
-    run(ctx, { args }) {
+    options: [{ name: "history", type: "boolean", description: "the stories taken off or written over (spec 195), numbered for strom story restore" }],
+    run(ctx, { args, opts }) {
       const tree = ctx.tree();
       const id = owner(tree, args[0]!);
       const rec = tree.get<Person | Family | House>(id);
       if (!rec || rec.retracted) throw new UsageError(`no ${id.startsWith("A") ? "house" : "family"} ${id}`, { code: "record.none", params: { kind: id.startsWith("A") ? "house" : "family", id: id } });
+      if (opts.history) {
+        const off = rec.type === "house" ? [] : (rec.retractedStories ?? []);
+        return {
+          text: off.length
+            ? lines(...off.map((x, i) => `${i + 1}. ${x.retracted.at.slice(0, 10)} · ${x.retracted.reason}${x.title ? ` · ${x.title}` : ""}\n   ${truncate(x.text.replace(/\s*\n\s*/gu, " / "), 200)}`), `put one back: strom story restore ${id} <n>`)
+            : `${id} has no story taken off`,
+          data: { retractedStories: off },
+        };
+      }
       const st = rec.story;
       const events = houseFacts(tree, id);
       if (!st) return { text: `${id} has no story yet → strom story set ${id} --text @file --fact ${events ? "h…" : "E…"}`, data: { story: null } };
