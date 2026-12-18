@@ -1004,8 +1004,57 @@ export function moveOffer(tree: Tree, l: VariantLink): MoveOffer | undefined {
   return { person: l.person, from: others[0]!.id, to: to.id, fromParents: [...others[0]!.partners], toParents: [...to.partners] };
 }
 
-/** What an agent is told of a decided link that moves a child out of its other birth parents' family. */
-export const MOVE_IS_USERS = "the child has birth parents in another family — moving it is the user's own: never record it yourself (no family child, no family add); the offer waits for the user in What waits (strom's menu, the Strom app)";
+/**
+ * What an agent is told of a decided link that moves a child out of its other birth parents' family the decision did
+ * not move (the user put it back or left it, or a decision of an older strom): never its to record.
+ */
+export const MOVE_IS_USERS = "the child has birth parents in another family and the decision did not move it (the user put it back or left it, or the offer waits for them in What waits) — where it belongs is the user's own: never record it yourself (no family child, no family add)";
+
+/** A child an agent's decision moved (spec 194 K5.1), said in What waits with Undo until the person leaves it so. */
+export interface AgentMove {
+  person: string;
+  from: string;
+  to: string;
+  fromParents: string[];
+  toParents: string[];
+  at: string;
+}
+
+/** The children an agent's decision of this hypothesis moved, still where it put them, the person not yet leaving them so. */
+export function agentMoves(tree: Tree, h: Hypothesis): AgentMove[] {
+  if (h.state !== "decided" || h.retracted || h.mergedInto) return [];
+  const seen = new Set(h.movedSeen ?? []);
+  return (h.wrote ?? []).flatMap((w) => {
+    const m = w.moved;
+    if (!m?.byAgent || w.link.kind !== "child" || seen.has(w.link.person)) return [];
+    const to = tree.get<Family>(w.family);
+    const from = tree.get<Family>(m.from);
+    const child = w.link.person;
+    if (!usableFamily(to) || !to.children.some((c) => c.person === child) || !from || from.children.some((c) => c.person === child)) return [];
+    return [{ person: child, from: m.from, to: w.family, fromParents: [...from.partners], toParents: [...to.partners], at: w.at }];
+  });
+}
+
+/**
+ * A child a decision moved, put back where it was (strom hypothesis move --undo, spec 194 K5.1): the move alone taken
+ * off — the decision stays, the offer closed (moveKept). Refused: no such move (move.none), other work on it since
+ * (move.changed). Under the tree's lock; the caller commits.
+ */
+export function undoMove(tree: Tree, h: Hypothesis, person: string, reason: string): { w: HypothesisWrote; h: Hypothesis } {
+  return tree.withTreeLock(() => {
+    const w = (h.wrote ?? []).find((x) => x.moved && x.link.kind === "child" && x.link.person === person);
+    if (h.state !== "decided" || !w) throw new UsageError(`${h.id} moved no child ${person}`, { hint: `strom hypothesis show ${h.id}`, code: "move.none", params: { id: h.id, person, to: w?.family ?? "" } });
+    const out = undoDecision(tree, { ...h, wrote: [w] }, reason);
+    if (!out.undone.length) throw new UsageError(`other work stands on ${person} in ${w.family} since the move: it stays`, { hint: `strom person show ${person}`, code: "move.changed", params: { id: h.id, person, to: w.family } });
+    const next = update<Hypothesis>(tree, h.id, "hypothesis", (x) => {
+      const wrote = (x.wrote ?? []).filter((y) => !(y.moved && y.link.kind === "child" && y.link.person === person));
+      const seen = (x.movedSeen ?? []).filter((p) => p !== person);
+      const { wrote: _w, movedSeen: _s, ...rest } = x;
+      return { ...rest, ...(wrote.length ? { wrote } : {}), ...(seen.length ? { movedSeen: seen } : {}), moveKept: [...new Set([...(x.moveKept ?? []), person])] };
+    }, { op: "hypothesis.move", summary: `${h.id}: ${person} back from ${w.family} to ${w.moved!.from}`, reason, targets: [person] });
+    return { w, h: next };
+  });
+}
 
 /** The moves a decided hypothesis offers now: of its variant's links, those the person did not leave as they are. */
 export function moveOffers(tree: Tree, h: Hypothesis): MoveOffer[] {
@@ -1043,7 +1092,7 @@ export function moveLink(tree: Tree, h: Hypothesis, person: string, to: string):
  * (move.none), the child's parents not those the person saw (`from`; move.changed), a person gone or a circle of
  * ancestors (move.refused, reasonCode). Under the tree's lock; the caller commits.
  */
-export function moveByDecision(tree: Tree, h: Hypothesis, ask: { person: string; to: string; from?: string }, reason: string): HypothesisWrote {
+export function moveByDecision(tree: Tree, h: Hypothesis, ask: { person: string; to: string; from?: string }, reason: string, byAgent = false): HypothesisWrote {
   const l = moveLink(tree, h, ask.person, ask.to);
   const v = h.variants.find((x) => x.label === h.chosen)!;
   const params = { id: h.id, person: ask.person, to: ask.to };
@@ -1066,7 +1115,7 @@ export function moveByDecision(tree: Tree, h: Hypothesis, ask: { person: string;
     const source = citedInSupport(tree, v)[0];
     const had = !!source && (to.citations ?? []).some((c) => c.source === source && !c.locator);
     addChild(tree, to.id, ask.person, "birth", source ? { source } : undefined);
-    return { link: l, family: to.id, moved: { from: old.id, child, index }, ...(source && !had ? { cited: [source] } : {}), at: now() };
+    return { link: l, family: to.id, moved: { from: old.id, child, index, ...(byAgent ? { byAgent: true as const } : {}) }, ...(source && !had ? { cited: [source] } : {}), at: now() };
   });
 }
 

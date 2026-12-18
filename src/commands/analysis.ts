@@ -17,6 +17,7 @@ import {
   type Conflict,
   type Family,
   type Hypothesis,
+  type HypothesisWrote,
   type Lesson,
   type Person,
   type RecordSet,
@@ -47,7 +48,7 @@ import { SETTLED } from "../core/proposalsettle.ts";
 import { currentSession } from "../core/session.ts";
 import { typeOfId, type Tree } from "../core/tree.ts";
 import { resolveResearch } from "./research.ts";
-import { agentDecided, baptismTasks, childLink, citedInSupport, decidedToRecord, LINK_HOW, moveByDecision, moveCommand, moveLink, moveOffer, MOVE_IS_USERS, linkHints, linkText, personsLink, previousOf, recordedLinks, recordedText, reopenBlock, toLink, undoDecision, writeDecision, writeVariantLink, type DecisionUndone, type DecisionWritten } from "../core/hypolinks.ts";
+import { agentDecided, agentMoves, baptismTasks, childLink, citedInSupport, decidedToRecord, LINK_HOW, moveByDecision, moveCommand, moveLink, moveOffer, MOVE_IS_USERS, undoMove, linkHints, linkText, personsLink, previousOf, recordedLinks, recordedText, reopenBlock, toLink, undoDecision, writeDecision, writeVariantLink, type DecisionUndone, type DecisionWritten } from "../core/hypolinks.ts";
 import { yearsOption, yearsOverlap } from "../core/years.ts";
 import { searchedAs } from "../core/evidence.ts";
 import { refuseNegativeOverUnclear } from "./readings.ts";
@@ -227,7 +228,7 @@ function reopenHypothesis(ctx: Context, tree: Tree, h0: Hypothesis, o: { said: s
     (h) => {
       const previous = previousOf(h);
       const was = `earlier ${h.state}${agentDecided(h) ? " by the agent" : h.decidedIn === "app" ? " in the Strom app" : ""}${h.chosen ? ` for ${h.chosen}` : ""}: ${h.decision ?? ""} — opened again${inApp ? " in the Strom app" : ""}${reason ? `: ${reason}` : ""}`;
-      const { chosen: _c, decision: _d, decidedBy: _b, decidedByAgent: _a, decidedAt: _t, decidedIn: _i, decidedVia: _v, leftOpen: _l, proposal: _p, previous: _was, wrote: _w, moveKept: _k, ...rest } = h;
+      const { chosen: _c, decision: _d, decidedBy: _b, decidedByAgent: _a, decidedAt: _t, decidedIn: _i, decidedVia: _v, leftOpen: _l, proposal: _p, previous: _was, wrote: _w, moveKept: _k, movedSeen: _s, ...rest } = h;
       return { ...rest, state: "open" as const, ...(previous ? { previous } : {}), notes: [...h.notes, makeNote(tree, truncate(was, 480))] };
     },
     { op: "hypothesis.reopen", summary: `${id} reopened${inApp ? " in the Strom app" : ""}`, ...(reason ? { reason } : {}) },
@@ -1227,7 +1228,8 @@ register(
       // the person's decision is on the tree at once (spec 074 K1.5): what an earlier one of theirs wrote taken off first
       // (kept where other work stands on it — then it is the tree's own), the links of its variant written — never an
       // agent's (it records its decision itself, with its sources)
-      const undone = !byAgent && h0.wrote?.length ? undoDecision(tree, h0, `${id} ${abandon ? "abandoned" : `decided again for ${chosen?.label ?? "none"}`}${reason ? `: ${reason}` : ""}`) : undefined;
+      // (an agent's earlier decision wrote only the children it moved: taken back with it too — spec 194 K5.1)
+      const undone = h0.wrote?.length ? undoDecision(tree, h0, `${id} ${abandon ? "abandoned" : `decided again for ${chosen?.label ?? "none"}`}${reason ? `: ${reason}` : ""}`) : undefined;
       const wrote = !byAgent && chosen ? writeDecision(tree, chosen) : undefined;
       const h = update<Hypothesis>(
         tree,
@@ -1239,7 +1241,7 @@ register(
           const notes = earlier ? [...h.notes, makeNote(tree, truncate(`earlier ${h.state}${agentDecided(h) ? " by the agent" : h.decidedIn === "app" ? " in the Strom app" : ""}: ${earlier}`, 480))] : h.notes;
           // the decision replaced, for the Strom app (_PREV); none of an open one — an earlier one opened again stays
           const previous = previousOf(h) ?? h.previous;
-          const { chosen: _was, proposal: _proposed, decidedBy: _by, decidedByAgent: _agent, leftOpen: _left, decidedIn: _in, decidedVia: _via, previous: _prev, wrote: _wrote, moveKept: _kept, ...rest } = h;
+          const { chosen: _was, proposal: _proposed, decidedBy: _by, decidedByAgent: _agent, leftOpen: _left, decidedIn: _in, decidedVia: _via, previous: _prev, wrote: _wrote, moveKept: _kept, movedSeen: _seen, ...rest } = h;
           const state = abandon ? ("abandoned" as const) : ("decided" as const);
           // the person's decision takes the agent's mark off; an agent's never sets the person's (an older strom reads
           // a decision without it as the agent's, as before)
@@ -1247,6 +1249,23 @@ register(
         },
         { op: "hypothesis.decide", summary: `${id} ${abandon ? "abandoned" : "decided"}${chosen ? ` for ${chosen.label}` : ""}${reason ? " again" : ""}${asProposed ? " as proposed" : ""}${byAgent ? " by the agent" : ""}${inApp ? " in the Strom app" : ""}`, reason },
       );
+      // an agent the person let decide moves the children its variant names out of their other birth parents' family
+      // itself, as part of the decision (spec 194 K5.1, changed 2026-12-18): one change each, kept with the decision —
+      // opening it again or deciding it otherwise puts them back; What waits says each with Undo
+      const agentMoved: HypothesisWrote[] = [];
+      if (byAgent && chosen && !actsAsArchive(tree))
+        for (const l of chosen.links ?? []) {
+          const o = moveOffer(tree, l);
+          if (!o) continue;
+          try {
+            agentMoved.push(moveByDecision(tree, h, { person: o.person, to: o.to, from: o.from }, `${id} decided for ${chosen.label} by the agent${reason ? `: ${reason}` : ""}`, true));
+          } catch (e) {
+            if (!(e instanceof UsageError)) throw e;
+          }
+        }
+      const hd = agentMoved.length
+        ? update<Hypothesis>(tree, id, "hypothesis", (x) => ({ ...x, wrote: [...(x.wrote ?? []), ...agentMoved] }), { op: "hypothesis.move", summary: `${id}: ${agentMoved.map((w) => `${w.link.kind === "child" ? w.link.person : ""} moved from ${w.moved!.from} to ${w.family}`).join(", ")} by the agent's decision`, targets: agentMoved.flatMap((w) => (w.link.kind === "child" ? [w.link.person] : [])) })
+        : h;
       // a baptism its variant rests on that no birth or baptism of the child cites: a task for the agent to record it
       // (spec 194 K5.3) — the person's decision only, never in an archive
       const baptisms = !byAgent && chosen && !actsAsArchive(tree) ? baptismTasks(tree, h, chosen) : [];
@@ -1267,11 +1286,12 @@ register(
       // agent's to record — it is told the offer waits for the user
       const toMove = byAgent && todo ? todo.links.filter((l) => moveOffer(tree, l)) : [];
       const toRecord = todo ? [...todo.links.filter((l) => !toMove.includes(l)).map((l) => linkText(l)), ...unrecorded.map((s) => `${s.person}: ${s.sources.join(", ")}`)] : [];
-      const agentNext = [toRecord.length ? `record it on the tree now: ${toRecord.join(" · ")}` : undefined, ...toMove.map((l) => `${linkText(l)}: ${MOVE_IS_USERS}`)].filter((x): x is string => !!x);
-      const next = todo && !actsAsArchive(tree) ? (byAgent ? `${agentNext.join("\n")} — and tell the user in a sentence what you decided and why${toMove.length ? ", and that the move waits for them" : ""}` : ui(tree.lang, todo.links.length && unrecorded.length ? "ui.hypothesis.decided.next" : todo.links.length ? "ui.hypothesis.decided.links" : "ui.hypothesis.decided.sources")) : undefined;
+      const movedSaid = agentMoved.map((w) => `moved on the tree by the decision: ${w.link.kind === "child" ? w.link.person : ""} out of ${w.moved!.from} into ${w.family} (the user may undo it in What waits)`);
+      const agentNext = [...movedSaid, toRecord.length ? `record it on the tree now: ${toRecord.join(" · ")}` : undefined, ...toMove.map((l) => `${linkText(l)}: ${MOVE_IS_USERS}`)].filter((x): x is string => !!x);
+      const next = (todo || agentMoved.length) && !actsAsArchive(tree) ? (byAgent ? `${agentNext.join("\n")} — and tell the user in a sentence what you decided and why${agentMoved.length ? ", and that the move can be undone in What waits" : ""}` : ui(tree.lang, todo?.links.length && unrecorded.length ? "ui.hypothesis.decided.next" : todo?.links.length ? "ui.hypothesis.decided.links" : "ui.hypothesis.decided.sources")) : undefined;
       return {
         text: lines(written(tree), ...onTree(wrote, undone), ...moves, next, stillOpen(tree, id)),
-        data: { hypothesis: h, ...(unrecorded.length ? { unrecorded } : {}), ...(notWritten.length ? { notWritten } : {}), ...(baptisms.length ? { tasks: baptisms } : {}), ...(undone?.undone.length ? { undone: undone.undone } : {}), ...(undone?.kept.length ? { kept: undone.kept } : {}) },
+        data: { hypothesis: hd, ...(agentMoved.length ? { moved: agentMoved.map((w) => ({ person: w.link.kind === "child" ? w.link.person : "", from: w.moved!.from, to: w.family })) } : {}), ...(unrecorded.length ? { unrecorded } : {}), ...(notWritten.length ? { notWritten } : {}), ...(baptisms.length ? { tasks: baptisms } : {}), ...(undone?.undone.length ? { undone: undone.undone } : {}), ...(undone?.kept.length ? { kept: undone.kept } : {}) },
       };
     },
   },
@@ -1297,6 +1317,8 @@ register(
       "family and put into the one the variant names, citing the variant's first source — one change, kept with the",
       "decision: opening the hypothesis again or deciding it otherwise puts the child back where it was.",
       "--keep leaves the child where it is: the offer is closed and not shown again.",
+      "A child an agent's decision moved (the person let it decide, spec 194 K5.1) is said in What waits: --undo puts it",
+      "back where it was (the decision stays, the offer closed), --keep leaves it moved and the item goes.",
       "--from names the family the child was in when the offer was seen: another one now refuses the move (the parents",
       "changed meanwhile).",
     ].join("\n"),
@@ -1305,9 +1327,10 @@ register(
       { name: "person", type: "string", value: "<P…>", description: "the child the decided variant names" },
       { name: "to", type: "string", value: "<F…>", description: "the family the decided variant names it a child of" },
       { name: "from", type: "string", value: "<F…>", description: "the family of its birth parents the move was offered from (another now: refused)" },
-      { name: "keep", type: "boolean", description: "leave the child where it is: the offer closed" },
+      { name: "keep", type: "boolean", description: "leave the child where it is: the offer closed (a child an agent's decision moved: left moved)" },
+      { name: "undo", type: "boolean", description: "a child the decision moved back where it was: the decision stays, the offer closed" },
     ],
-    examples: ["strom hypothesis move H0001 --person P0002 --to F0003 --from F0001", "strom hypothesis move H0001 --person P0002 --to F0003 --keep"],
+    examples: ["strom hypothesis move H0001 --person P0002 --to F0003 --from F0001", "strom hypothesis move H0001 --person P0002 --to F0003 --keep", "strom hypothesis move H0001 --person P0002 --to F0003 --undo"],
     run(ctx, { args, opts }) {
       const tree = ctx.tree();
       const id = normId(args[0]!, "hypothesis");
@@ -1316,6 +1339,19 @@ register(
       const person = normId(opts.person, "person");
       const to = normId(opts.to, "family");
       const from = typeof opts.from === "string" ? normId(opts.from, "family") : undefined;
+      if (opts.keep && opts.undo) throw new UsageError("--keep or --undo, not both");
+      if (opts.undo) {
+        const moved = (h0.wrote ?? []).find((w) => w.moved && w.link.kind === "child" && w.link.person === person && w.family === to);
+        if (h0.state !== "decided") moveLink(tree, h0, person, to);
+        if (!moved || (from !== undefined && moved.moved!.from !== from)) throw new UsageError(`${id} moved no child ${person} ${from ? `from ${from} ` : ""}to ${to}`, { hint: `strom hypothesis show ${id}`, code: "move.none", params: { id, person, to } });
+        const { h } = undoMove(tree, h0, person, `${id}: the move undone by the user`);
+        return { text: lines(written(tree), `back: ${person} from ${to} to ${moved.moved!.from}`), data: { hypothesis: h, moved: { person, from: to, to: moved.moved!.from } } };
+      }
+      // a child an agent's decision moved: left moved, no longer said in What waits
+      if (opts.keep && agentMoves(tree, h0).some((m) => m.person === person && m.to === to)) {
+        const h = update<Hypothesis>(tree, id, "hypothesis", (h) => ({ ...h, movedSeen: [...(h.movedSeen ?? []), person] }), { op: "hypothesis.keep", summary: `${id}: ${person} left moved to ${to}`, targets: [person] });
+        return { text: written(tree), data: { hypothesis: h, kept: { person, to } } };
+      }
       if (opts.keep) {
         moveLink(tree, h0, person, to);
         const h = update<Hypothesis>(tree, id, "hypothesis", (h) => ({ ...h, moveKept: [...(h.moveKept ?? []), person] }), { op: "hypothesis.keep", summary: `${id}: ${person} left in its family, not moved to ${to}`, targets: [person] });

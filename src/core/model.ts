@@ -1344,7 +1344,8 @@ export interface Hypothesis extends BaseRecord {
   /**
    * What the person's decision wrote on the tree itself (spec 074 K1.5): each link of its variant, the family it went
    * into and the sources it cited there. Taken off again when the person changes the decision or takes it back, while
-   * no other work stands on it (core/hypolinks.ts workOnLink); an agent's decision never writes it.
+   * no other work stands on it (core/hypolinks.ts workOnLink); an agent's decision writes only the children it moved
+   * (spec 194 K5.1, `moved.byAgent`).
    */
   wrote?: HypothesisWrote[];
   /**
@@ -1352,6 +1353,11 @@ export interface Hypothesis extends BaseRecord {
    * spec 194 K5.1): the offer is not shown again. Taken off when the hypothesis is decided again or opened again.
    */
   moveKept?: string[];
+  /**
+   * The children an agent's decision moved that the person left moved (strom hypothesis move --keep, spec 194 K5.1):
+   * no longer said in What waits. Taken off when the hypothesis is decided again or opened again.
+   */
+  movedSeen?: string[];
   notes: Note[];
 }
 
@@ -1368,7 +1374,7 @@ export interface HypothesisWrote {
    * The child was moved into the family from its other birth parents (strom hypothesis move, spec 194 K5.1): the family
    * it was in, its link there and its place among the children — it goes back there when the decision is undone.
    */
-  moved?: { from: string; child: ChildLink; index: number };
+  moved?: { from: string; child: ChildLink; index: number; byAgent?: true };
   /** When it was written (ISO): anything changed after it on its people or family is other work. */
   at: string;
 }

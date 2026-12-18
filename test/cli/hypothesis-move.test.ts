@@ -1,8 +1,8 @@
 // A child moved after a person's decision of a hypothesis (spec 194 K5.1–K5.3): the decided variant names the child in a
 // family while it has birth parents in another — the decision says so with the command, What waits offers it, the
 // person moves it (strom hypothesis move, or the Strom app's POST device/hypothesis/<H…>/move) or leaves it (--keep).
-// One change kept with the decision: opened again or decided otherwise, the child is back where it was. Never an
-// agent's. A decision resting on a baptism no birth or baptism of the child cites: a task for the agent to record it.
+// One change kept with the decision: opened again or decided otherwise, the child is back where it was. An agent the
+// person lets decide moves it itself with its decision; What waits says it with Undo (spec 194 K5.1, 2026-12-18). A decision resting on a baptism no birth or baptism of the child cites: a task for the agent to record it.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -100,20 +100,62 @@ test("decided: the child with birth parents elsewhere offered to move (the comma
   }
 });
 
-test("decided by an agent (the person lets it decide): the child with birth parents elsewhere is never the agent's to record — it is told the move is the user's (What waits), in the decision and in the brief; the offer waits", opts, async () => {
+test("decided by an agent (the person lets it decide): the child with birth parents elsewhere moved by the decision itself (spec 194 K5.1, changed 2026-12-18) — said in What waits with Undo (W-MV, kind moved; an older app: other with the command); undone: back where it was, the decision stays; left so: the item goes; opened again: back", opts, async () => {
   const w = await world();
   try {
     const AGENT = { env: { CLAUDECODE: "1" } };
-    const d = await w.ok(["hypothesis", "decide", "H1", "--variant", "A", "--decision", "křest S0001 jmenuje Václava a Marii"], AGENT);
-    // what is the agent's still: the baptism on the child, never the link
-    assert.match(d.out, /^record it on the tree now: P0001: S0001$/mu, d.out);
-    assert.match(d.out, /child P0001 of F0001: the child has birth parents in another family — moving it is the user's own: never record it yourself/u, d.out);
-    assert.match(d.out, /the offer waits for the user in What waits \(strom's menu, the Strom app\) — and tell the user in a sentence what you decided and why, and that the move waits for them/u);
-    assert.deepEqual([children(w, "F0001"), children(w, "F0002")], [[], ["P0001"]], "nothing moved");
+    const d = await w.ok(["hypothesis", "decide", "H1", "--variant", "A", "--decision", "křest S0001 jmenuje Václava a Marii", "--json"], AGENT);
+    const data = d.json as Record<string, any>;
+    assert.deepEqual(data.moved, [{ person: "P0001", from: "F0002", to: "F0001" }]);
+    assert.deepEqual([children(w, "F0001"), children(w, "F0002")], [["P0001"], []], "moved by the decision");
+    const h = tree(w).get<Hypothesis>("H0001")!;
+    assert.equal(h.wrote?.length, 1);
+    assert.deepEqual({ from: h.wrote![0]!.moved!.from, byAgent: h.wrote![0]!.moved!.byAgent }, { from: "F0002", byAgent: true });
+    // the agent is told what was done, never to record the link (nor that the move is the user's to make)
+    const said = (await w.ok(["hypothesis", "decide", "H1", "--variant", "A", "--decision", "křest S0001 jmenuje Václava a Marii", "--reason", "znovu"], AGENT)).out;
+    assert.match(said, /moved on the tree by the decision: P0001 out of F0002 into F0001 \(the user may undo it in What waits\)/u, said);
+    assert.doesNotMatch(said, /record it on the tree now: .*child P0001/u, said);
+    assert.doesNotMatch(said, /moving it is the user's|never record it yourself/u, said);
+    assert.deepEqual([children(w, "F0001"), children(w, "F0002")], [["P0001"], []], "decided again by the agent: moved again, once");
     const brief = (await w.ok(["brief"])).out;
-    assert.match(brief, /⇢ child P0001 of F0001: the child has birth parents in another family — moving it is the user's own/u, brief);
     assert.doesNotMatch(brief, /strom family child F0001 P0001/u, "never the command that records it");
-    assert.deepEqual(waitingFor(tree(w), { moves: "move" }).filter((x) => x.item.id.startsWith("W-M-")).map((x) => x.item.id), ["W-M-H0001-P0001"], "the offer waits for the person");
+    // What waits: no offer, the move said with Undo — for an older app an item other with the command
+    const items = waitingFor(tree(w), { moves: "move" }).filter((x) => x.item.id.startsWith("W-M"));
+    assert.deepEqual(items.map((x) => [x.item.id, x.item.kind]), [["W-MV-H0001-P0001", "moved"]]);
+    assert.deepEqual(
+      (({ hypothesis, variant, person, from, to, fromParents, toParents, section }) => ({ hypothesis, variant, person, from, to, fromParents, toParents, section }))(items[0]!.item as Record<string, any>),
+      { hypothesis: "H0001", variant: "A", person: "P0001", from: "F0002", to: "F0001", fromParents: ["P0004", "P0005"], toParents: ["P0002", "P0003"], section: "decide" },
+    );
+    const older = waitingFor(tree(w), { moves: "other" }).filter((x) => x.item.id.startsWith("W-M"));
+    assert.ok(String(older[0]!.item.what).endsWith(`${COMMAND} --undo`), String(older[0]!.item.what));
+    await w.ok(["lang", "cs"]);
+    assert.match(String(moveWaiting(tree(w), "W-MV-H0001-P0001")!.item.what), /^Tomáš Lhoták \(P0001\) přesunuto z rodiny Jakub Lhoták \+ Rozálie Lhotová \(F0002\) do rodiny Václav Lhoták \+ Marie Lhotová \(F0001\) podle H0001 \(varianta A\)$/u);
+    // undo or leave it: the person's alone
+    const refused = await w.run(["hypothesis", "move", "H1", "--person", "P1", "--to", "F1", "--undo", "--json"], AGENT);
+    assert.match(refused.out + refused.err, /move\.person/u);
+    // undone: back where it was, the decision stays, the item gone, no offer again
+    const undone = (await w.ok(["hypothesis", "move", "H1", "--person", "P1", "--to", "F1", "--from", "F2", "--undo", "--json"])).json as Record<string, any>;
+    assert.deepEqual(undone.moved, { person: "P0001", from: "F0001", to: "F0002" });
+    assert.deepEqual([children(w, "F0001"), children(w, "F0002")], [[], ["P0001"]]);
+    assert.equal(tree(w).get<Hypothesis>("H0001")!.state, "decided");
+    assert.equal(moveWaiting(tree(w), "W-MV-H0001-P0001"), undefined);
+    assert.equal(moveWaiting(tree(w), "W-M-H0001-P0001"), undefined, "the person said no: not offered again");
+    assert.equal((await w.ok(["check"])).code, 0);
+    // the brief: the link the person put back is nothing the agent records
+    const after = (await w.ok(["brief"])).out;
+    assert.doesNotMatch(after, /child P0001 of F0001|strom family child F0001 P0001/u, after);
+    // decided again by the agent (the person reopened it): moved again; left so by the person: the item goes, the child stays
+    await w.ok(["hypothesis", "decide", "H1", "--reopen"]);
+    await w.ok(["hypothesis", "decide", "H1", "--variant", "A", "--decision", "křest S0001", "--reason", "křest platí"], AGENT);
+    assert.deepEqual(children(w, "F0001"), ["P0001"]);
+    await w.ok(["hypothesis", "move", "H1", "--person", "P1", "--to", "F1", "--keep"]);
+    assert.deepEqual(tree(w).get<Hypothesis>("H0001")!.movedSeen, ["P0001"]);
+    assert.equal(moveWaiting(tree(w), "W-MV-H0001-P0001"), undefined);
+    assert.deepEqual([children(w, "F0001"), children(w, "F0002")], [["P0001"], []]);
+    // opened again: the move goes with the decision
+    await w.ok(["hypothesis", "decide", "H1", "--reopen"]);
+    assert.deepEqual([children(w, "F0001"), children(w, "F0002")], [[], ["P0001"]]);
+    assert.equal(tree(w).get<Hypothesis>("H0001")!.movedSeen, undefined);
   } finally {
     w.cleanup();
   }
@@ -271,6 +313,22 @@ test("the Strom app here: the move in What waits (an older app: other with the c
     await w.ok(["hypothesis", "decide", "H1", "--reopen"]);
     const open = await move({ person: "P1", from: "F2", to: "F1", do: "move" });
     assert.deepEqual([open.s, open.data?.code], [409, "hypothesis.decided"], JSON.stringify(open.data));
+
+    // decided by an agent the person lets decide (spec 194 K5.1, 2026-12-18): moved by the decision, said with Undo (an
+    // app of no version said: an item other with the command), undone from the app — back, the decision stays
+    await w.ok(["hypothesis", "decide", "H1", "--variant", "A", "--decision", "křest S0001"], { env: { CLAUDECODE: "1" } });
+    assert.deepEqual([children(w, "F0001"), children(w, "F0002")], [["P0001"], []]);
+    const told = ((await request("GET", `${url}/status`, undefined, { Origin: APP.Origin })).json.waiting as { id: string; kind: string; what: string }[]).find((x) => x.id === "W-MV-H0001-P0001");
+    assert.equal(told?.kind, "other");
+    assert.ok(told!.what.endsWith(`${COMMAND} --undo`), told!.what);
+    const undone = await move({ person: "P1", from: "F2", to: "F1", do: "undo" });
+    assert.equal(undone.s, 200, JSON.stringify(undone.data));
+    assert.deepEqual(undone.data.written, [{ kind: "child", person: "P0001", family: "F0002", from: "F0001" }]);
+    assert.deepEqual([children(w, "F0001"), children(w, "F0002")], [[], ["P0001"]]);
+    assert.equal(tree(w).get<Hypothesis>("H0001")!.state, "decided");
+    const twice = await move({ person: "P1", from: "F2", to: "F1", do: "undo" });
+    assert.deepEqual([twice.s, twice.data?.code], [404, "move.none"], JSON.stringify(twice.data));
+    await w.ok(["hypothesis", "decide", "H1", "--reopen"]);
 
     // a circle of ancestors: Tomáš the father of Václav — moved under him, his own ancestor
     await w.ok(["hypothesis", "decide", "H1", "--variant", "A", "--decision", "křest S0001"]);

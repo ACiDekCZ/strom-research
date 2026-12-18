@@ -401,7 +401,8 @@ export async function decideBulk(open: () => Tree, run: DecideRun, body: unknown
 
 /**
  * A child moved after a decision of a hypothesis, or left where it is, as the person in the Strom app
- * (POST device/hypothesis/<H…>/move {person, from, to, do: "move" | "keep"}; spec 194 K5.1): `hypothesis move H …` by a
+ * (POST device/hypothesis/<H…>/move {person, from, to, do: "move" | "keep" | "undo"}; spec 194 K5.1 — "undo" and "keep"
+ * of a child an agent's decision moved, item kind "moved"): `hypothesis move H …` by a
  * strom of its own, answered {ok, head, parent, written?}. Refused: a body of other words (400 move.body), no such
  * hypothesis (404), decided otherwise or opened again meanwhile (409 hypothesis.decided, how), no such offer now (404
  * move.none), the child's parents not those the app saw (409 move.changed), a person gone or a circle of ancestors (422
@@ -409,13 +410,13 @@ export async function decideBulk(open: () => Tree, run: DecideRun, body: unknown
  */
 export function moveOne(open: () => Tree, run: DecideRun, id: string, body: Record<string, unknown>): Promise<DecideAnswer> {
   const tree = open();
-  const shape = 'the body: {"person": "P…", "from": "F…", "to": "F…", "do": "move" | "keep"}';
+  const shape = 'the body: {"person": "P…", "from": "F…", "to": "F…", "do": "move" | "keep" | "undo"}';
   const idOf = (v: unknown, kind: "P" | "F") => (typeof v === "string" && new RegExp(`^${kind}\\d{1,9}$`, "iu").test(v) ? `${kind}${v.slice(1).padStart(4, "0")}` : undefined);
   const person = idOf(body.person, "P");
   const from = idOf(body.from, "F");
   const to = idOf(body.to, "F");
   const how = body.do;
-  if (Object.keys(body).some((k) => !["person", "from", "to", "do"].includes(k)) || !person || !from || !to || (how !== "move" && how !== "keep"))
+  if (Object.keys(body).some((k) => !["person", "from", "to", "do"].includes(k)) || !person || !from || !to || (how !== "move" && how !== "keep" && how !== "undo"))
     return Promise.resolve([400, { ...decideRefusal(tree, "ui.decide.refused.body", "move.body"), error: shape }]);
   const h = tree.get<Hypothesis>(id);
   if (!h || h.type !== "hypothesis" || h.retracted) return Promise.resolve([404, decideRefusal(tree, "ui.decide.refused.none", "record.none", { id })]);
@@ -424,7 +425,7 @@ export function moveOne(open: () => Tree, run: DecideRun, id: string, body: Reco
     return [d.status, d.body];
   };
   if (h.state !== "decided") return Promise.resolve(asDecided(tree, h));
-  const argv = ["hypothesis", "move", id, `--person=${person}`, `--to=${to}`, `--from=${from}`, ...(how === "keep" ? ["--keep"] : [])];
+  const argv = ["hypothesis", "move", id, `--person=${person}`, `--to=${to}`, `--from=${from}`, ...(how === "keep" ? ["--keep"] : how === "undo" ? ["--undo"] : [])];
   return new Promise((resolve) =>
     run(argv, (status, said) => {
       if (status === 503) return resolve([503, said, { "Retry-After": String(said.retry ?? 5) }]);

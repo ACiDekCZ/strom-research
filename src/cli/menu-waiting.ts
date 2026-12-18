@@ -67,7 +67,7 @@ const NO_REPLY_DAYS = 30;
 /** The sections, in the order of the app's chips. */
 const SECTIONS: readonly WaitSection[] = ["decide", "images", "letter", "family", "web", "other"];
 /** The kinds a word is said for (anything else: "other"). */
-const KINDS = ["images", "letter", "family", "web", "check", "permission", "takeover", "milder", "story", "send", "tune", "aside", "conflict", "hypothesis", "place", "branch", "proven", "transcript", "import", "move", "other"] as const;
+const KINDS = ["images", "letter", "family", "web", "check", "permission", "takeover", "milder", "story", "send", "tune", "aside", "conflict", "hypothesis", "place", "branch", "proven", "transcript", "import", "move", "moved", "other"] as const;
 
 type T = ReturnType<typeof translator>;
 
@@ -634,7 +634,7 @@ async function decide(ctx: Context, run: Run, lang: string, root: string, w: Wai
   if (w.branch) return decideBranch(ctx, run, lang, root, w.branch.id);
   if (w.proven) return decideProven(ctx, run, lang, root);
   if (w.importSend) return decideImport(ctx, run, lang, root, w.item.id);
-  if (w.move) return decideMove(ctx, run, lang, root, w.item.id);
+  if (w.move || w.moved) return decideMove(ctx, run, lang, root, w.item.id);
   if (w.send) return void (await decideSent(ctx, run, lang, root, w.send));
   if (w.tune) return decideTune(ctx, run, lang, w.tune);
   if (w.aside) return decideAside(ctx, run, lang, root, w.aside);
@@ -872,8 +872,17 @@ async function decideMove(ctx: Context, run: Run, lang: string, root: string, id
   const out = (line = "") => ctx.io.stdout(line + "\n");
   const tree = Tree.open(root, ctx.env);
   const w = moveWaiting(tree, id);
+  // a child an agent's decision moved (spec 194 K5.1): put back, or left so
+  if (w?.moved) {
+    const { hypothesis: hm, move: m } = w.moved;
+    out([``, ` ${id} · ${kindWord(t, "moved")} · ${t("ui.wait.since", { day: humanDay(w.item.at, lang) })}`, ` ${w.item.what}`].flatMap((l) => saidLines(l, ctx.style)).join("\n"));
+    const k = await ctx.choose("", [{ label: t("ui.wait.moved.undo", { from: whoSaid(tree, m.from) }) }, { label: t("ui.wait.moved.keep") }], 2, { back: t("ui.browse.back") });
+    if (k === undefined) return;
+    await run(["hypothesis", "move", hm.id, "--person", m.person, "--to", m.to, "--from", m.from, k === 0 ? "--undo" : "--keep"]);
+    return;
+  }
   // meanwhile moved, left or the decision changed (in the app, another terminal): said, nothing asked
-  if (!w?.move) return void out(t("ui.wait.move.gone"));
+  if (!w?.move) return void out(t(id.startsWith("W-MV-") ? "ui.wait.moved.gone" : "ui.wait.move.gone"));
   const { hypothesis: h, offer } = w.move;
   out(
     [
