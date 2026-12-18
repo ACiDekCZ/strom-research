@@ -7,11 +7,12 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
 
 ## 1.44.0
 
-*W przygotowaniu: bety do 1.44.0-beta.15. Sekcja będzie kompletna z wydaniem.*
+*W przygotowaniu: bety do 1.44.0-beta.16. Sekcja będzie kompletna z wydaniem.*
 
 - **Listy i odpowiedzi z aplikacji Strom:** lista zlecona w aplikacji Strom słowami staje się zadaniem badania: agent
   wypełnia listę, przy każdej osobie z powodem i źródłem, listę można dalej edytować ręcznie, a osoba usunięta ręcznie
-  nigdy nie wraca (`strom list`); listę zleca tylko człowiek, nigdy agent. Odpowiedź napisana w aplikacji Strom na zadanie, które na nią czeka (pytanie do
+  nigdy nie wraca (`strom list`); listę zleca tylko człowiek, nigdy agent. Na prośbę człowieka agent pisze opis listy – nagłówki, punkty i zdjęcia
+  jej osób z materiału (`strom list describe`). Odpowiedź napisana w aplikacji Strom na zadanie, które na nią czeka (pytanie do
   rodziny, doprecyzowanie, na co zadanie czeka), trafia w kolejce na pierwsze miejsce, a zadanie pokazuje ją jako
   udzieloną; dopóki agent jej nie przejmie, można ją poprawić albo wycofać.
 - **Proponowane linie:** badanie proponuje nowe linie na podstawie samego drzewa – przodków bez rodziców, którzy nie są

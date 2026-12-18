@@ -5,6 +5,9 @@
 #   default branch, main).
 # - The Node of the package's workflow (npm-beta.yml).
 # - Tests that need macOS skip themselves elsewhere and say why (test/JEN-MAC.md lists them); a Mac still runs them.
+# - Which files a shard runs: TEST_SHARDS below. weighted = by the files' times on GitHub (scripts/test-shards.ts with
+#   scripts/test-weights.json), so the few long files never meet in one shard; node = node --test --test-shard as it
+#   was, the way back. A run started by hand can choose either for itself.
 name: test
 
 on:
@@ -13,6 +16,12 @@ on:
   schedule:
     - cron: "40 2 * * *"
   workflow_dispatch:
+    inputs:
+      shards:
+        description: "How the files are split: as TEST_SHARDS says, weighted, or node (node --test --test-shard)"
+        type: choice
+        options: [default, weighted, node]
+        default: default
 
 permissions:
   contents: read
@@ -27,6 +36,8 @@ env:
   GIT_AUTHOR_EMAIL: test@localhost
   GIT_COMMITTER_NAME: Strom Test
   GIT_COMMITTER_EMAIL: test@localhost
+  # weighted | node — how the test files are split into the shards (the header says more)
+  TEST_SHARDS: weighted
 
 jobs:
   typecheck:
@@ -65,13 +76,31 @@ jobs:
           git config --global user.name "$GIT_AUTHOR_NAME"
           git config --global user.email "$GIT_AUTHOR_EMAIL"
           git config --global init.defaultBranch main
-      # npm test's command (package.json) with the shard: the files are split by name, the same on every runner
+      # npm test's command (package.json) with the shard's files: weighted, the files scripts/test-shards.ts gives the
+      # shard (the plan of all eight checked first: every file once); node, --test-shard over the glob as before. The
+      # same on every runner. Beside the TAP each file's time (scripts/test-times-reporter.ts) and the shard's mode and
+      # files (shard.txt), read by node scripts/ci-times.ts <run>
       - name: Tests, shard ${{ matrix.shard }} of 8
         env:
           NODE_COMPILE_CACHE: ${{ runner.temp }}/node-compile-cache
+          SHARDS_INPUT: ${{ inputs.shards }}
         run: |
           node scripts/dev-node.ts
-          node --test --test-shard=${{ matrix.shard }}/8 --import ./test/setup.ts --test-global-setup=./test/global-setup.ts --test-timeout=240000 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=tap --test-reporter-destination="$RUNNER_TEMP/tap.txt" "test/**/*.test.ts"
+          mode="${SHARDS_INPUT:-default}"
+          if [ "$mode" = default ]; then mode="$TEST_SHARDS"; fi
+          if [ "$mode" = node ]; then
+            echo "mode: node" > "$RUNNER_TEMP/shard.txt"
+            set -- --test-shard=${{ matrix.shard }}/8 "test/**/*.test.ts"
+          else
+            node scripts/test-shards.ts ${{ matrix.shard }}/8 --mode "$mode" > "$RUNNER_TEMP/files.txt"
+            mapfile -t files < "$RUNNER_TEMP/files.txt"
+            # never node --test without files: it would run every file
+            if [ "${#files[@]}" -eq 0 ]; then echo "shard ${{ matrix.shard }}: no files in its plan"; exit 1; fi
+            { echo "mode: $mode"; cat "$RUNNER_TEMP/files.txt"; } > "$RUNNER_TEMP/shard.txt"
+            echo "shard ${{ matrix.shard }} of 8 ($mode): ${#files[@]} files"
+            set -- "${files[@]}"
+          fi
+          node --test --import ./test/setup.ts --test-global-setup=./test/global-setup.ts --test-timeout=240000 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=tap --test-reporter-destination="$RUNNER_TEMP/tap.txt" --test-reporter=./scripts/test-times-reporter.ts --test-reporter-destination="$RUNNER_TEMP/times.jsonl" "$@"
       # what this system skipped, and why (test/JEN-MAC.md lists those a Mac runs)
       - name: Skipped here, the shard's sums
         if: always()
@@ -79,14 +108,19 @@ jobs:
           grep -E "^ *(not )?ok .*# SKIP" "$RUNNER_TEMP/tap.txt" | sed -E "s/^ *//" || echo "none"
           # the shard's sums on the run's page: tests, passed, failed, skipped, its time
           {
-            echo "### Shard ${{ matrix.shard }} of 8"
+            echo "### Shard ${{ matrix.shard }} of 8 ($(head -n 1 "$RUNNER_TEMP/shard.txt" 2>/dev/null | sed -E 's/^mode: //'))"
             grep -E "^# (tests|pass|fail|cancelled|skipped|duration_ms) " "$RUNNER_TEMP/tap.txt" | sed -E "s/^# /- /"
+            echo
+            node scripts/ci-times.ts --shard "$RUNNER_TEMP/times.jsonl"
           } >> "$GITHUB_STEP_SUMMARY" || true
-      - name: The shard's results (TAP)
+      - name: The shard's results (TAP, the files' times)
         if: always()
         uses: actions/upload-artifact@v5
         with:
           name: tap-${{ matrix.shard }}
-          path: ${{ runner.temp }}/tap.txt
+          path: |
+            ${{ runner.temp }}/tap.txt
+            ${{ runner.temp }}/times.jsonl
+            ${{ runner.temp }}/shard.txt
           retention-days: 7
           if-no-files-found: ignore

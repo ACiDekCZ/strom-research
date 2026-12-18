@@ -7,11 +7,12 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
 
 ## 1.44.0
 
-*In Vorbereitung: die Betas bis 1.44.0-beta.15. Der Abschnitt ist mit dem Release vollständig.*
+*In Vorbereitung: die Betas bis 1.44.0-beta.16. Der Abschnitt ist mit dem Release vollständig.*
 
 - **Listen und Antworten aus der Strom-App:** eine in der Strom-App in Worten angefragte Liste wird eine Aufgabe der
   Forschung: der Agent füllt die Liste, jede Person mit Grund und Quelle, die Liste bleibt von Hand bearbeitbar, und eine
-  von Hand entfernte Person kommt nie zurück (`strom list`); eine Liste fragt nur ein Mensch an, nie ein Agent. Eine in der Strom-App geschriebene Antwort auf eine Aufgabe, die auf eine wartet
+  von Hand entfernte Person kommt nie zurück (`strom list`); eine Liste fragt nur ein Mensch an, nie ein Agent. Auf Wunsch eines Menschen schreibt der Agent eine Beschreibung
+  der Liste – Überschriften, Punkte und Bilder ihrer Personen aus dem Material (`strom list describe`). Eine in der Strom-App geschriebene Antwort auf eine Aufgabe, die auf eine wartet
   (eine Frage an die Familie, eine Präzisierung, worauf eine Aufgabe wartet), steht in der Warteschlange zuerst, und die
   Aufgabe zeigt sie als beantwortet; bis der Agent sie aufnimmt, lässt sich die Antwort berichtigen oder zurücknehmen.
 - **Vorgeschlagene Linien:** die Forschung schlägt neue Linien aus dem Stammbaum selbst vor – Vorfahren ohne Eltern,

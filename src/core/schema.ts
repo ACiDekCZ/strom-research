@@ -259,6 +259,8 @@ export const SCHEMAS: Partial<Record<RecordType, Record<string, Spec>>> = {
     kinds: { t: "strings" },
     proposal: { t: "object", of: { source: R("source", true), text: S({ req: true }), by: S({ req: true, max: 100 }), at: S({ req: true }), why: S({ max: 1000 }), reading: S({ max: 64 }) } },
     instruction: { t: "object", of: { text: S({ req: true, max: 2000 }), materials: RS("input"), from: S({ req: true, enum: ["app", "cli"] }), at: S({ req: true, max: 40 }), by: S({ req: true, max: 100 }) } },
+    listWork: S({ enum: ["describe"] }),
+    listAdded: { t: "refs", to: "person" },
     undone: {
       t: "object",
       of: {

@@ -18,12 +18,19 @@
 // or confirmed is never taken off nor its note rewritten (list.by-person); it takes off only its own proposed rows.
 // A person at a terminal works the list as in the app: a person taken off is remembered as taken off by hand.
 // Lists that keep themselves up to date (an automatic list, the app's ready-made one) are only read.
+//
+// A list's description (spec 190 W4, N3): `description {text, at, by: agent|person, task?, images?}` — text with headings
+// (`## `), bullets, bold and italics and pictures only of the material of the app's tree, each a line of its own
+// `![caption](I0214)` (the research's material); `images` [{id, sha}] says each picture's file by its SHA-256 (the app's
+// _STROM_SHA), so the app finds it in its own material with no bridge (a gift, a print). No HTML, no address, no link:
+// the app draws the text itself (strom list describe; the task of a description: strom list task <list> --describe).
+// An agent never rewrites the person's description.
 
 import crypto from "node:crypto";
 import { UsageError } from "./errors.ts";
 import { APP_DATA_MAX, APP_LISTS_FILE, APP_LISTS_MAX, LIST_NEVER_SEEN, readAppLists, type AppItem } from "./apprecords.ts";
 import { stringifyCanonical } from "./json.ts";
-import { LIST_ORIGIN, type Person, type Session, type Source, type Task } from "./model.ts";
+import { LIST_ORIGIN, type Input, type Person, type Session, type Source, type Task } from "./model.ts";
 
 export { LIST_ORIGIN };
 import { normId, create } from "./records.ts";
@@ -31,6 +38,8 @@ import { foldText } from "./text.ts";
 import { now, type Tree } from "./tree.ts";
 import { actsAsArchive, stateOf } from "./state.ts";
 import { phrase } from "./phrases.ts";
+import { isMaterial } from "./material.ts";
+import { inTree } from "./treemedia.ts";
 
 /** The longest note of a person on a list (user-perceived characters: the app's ALERT_PERSON_NOTE_MAX). */
 export const LIST_NOTE_MAX = 300;
@@ -51,6 +60,15 @@ export interface ProposedRow {
   task?: string;
 }
 
+/** A list's description as kept (spec 190 W4): its text, when and by whom, the task of an agent's, its pictures' files. */
+export interface ListDescription {
+  text: string;
+  at: string;
+  by: "agent" | "person";
+  task?: string;
+  images?: { id: string; sha: string }[];
+}
+
 /** A list as strom reads it: the people as the research's IDs (merges followed). */
 export interface ListView {
   id: string;
@@ -63,6 +81,7 @@ export interface ListView {
   notes: Map<string, string>;
   proposed: Map<string, ProposedRow>;
   request?: { text: string; at: string; task?: string };
+  description?: ListDescription;
   byAgent: boolean;
   alert: boolean;
   upd: string;
@@ -123,6 +142,7 @@ export function viewOf(tree: Tree, it: AppItem): ListView | undefined {
   const req = isObj(d.request) && str(d.request.text)?.trim() ? d.request : undefined;
   const origin = isObj(d.origin) ? d.origin : undefined;
   const persons = ids(tree, d.personIds);
+  const desc = isObj(d.description) && str(d.description.text)?.trim() ? d.description : undefined;
   return {
     id: it.id,
     name: str(d.name)?.trim() ?? "",
@@ -134,9 +154,22 @@ export function viewOf(tree: Tree, it: AppItem): ListView | undefined {
     // only the rows still on the list
     proposed: new Map([...proposed].filter(([p]) => persons.includes(p))),
     ...(req ? { request: { text: str(req.text)!.trim(), at: str(req.at) ?? "", ...(str(req.task) ? { task: str(req.task) } : {}) } } : {}),
+    ...(desc ? { description: descriptionOf(desc) } : {}),
     byAgent: origin?.by === "agent",
     alert: isObj(d.alert) && d.alert.on === true,
     upd: it.upd,
+  };
+}
+
+/** A kept description as read (the app's own as it wrote it: any `by` but agent is the person's). */
+function descriptionOf(d: Record<string, unknown>): ListDescription {
+  const images = (Array.isArray(d.images) ? d.images : []).filter(isObj).map((x) => ({ id: str(x.id) ?? "", sha: str(x.sha) ?? "" })).filter((x) => x.id && x.sha);
+  return {
+    text: str(d.text)!,
+    at: str(d.at) ?? "",
+    by: d.by === "agent" ? "agent" : "person",
+    ...(str(d.task) ? { task: str(d.task) } : {}),
+    ...(images.length ? { images } : {}),
   };
 }
 
@@ -210,7 +243,7 @@ function sessionTask(tree: Tree): string | undefined {
 }
 
 /** The list's data with one change, written as one logged operation (its _UPD now: the app takes it as later). */
-function writeList(tree: Tree, item: AppItem, data: Record<string, unknown>, summary: string): AppItem {
+function writeList(tree: Tree, item: AppItem, data: Record<string, unknown>, summary: string, records: Task[] = []): AppItem {
   const lists = readAppLists(tree);
   const upd = laterThan(item.upd);
   // the app's version this write started from (kept until the app's next one is taken): a version of the app later
@@ -225,7 +258,7 @@ function writeList(tree: Tree, item: AppItem, data: Record<string, unknown>, sum
     if (lists.items.length >= APP_LISTS_MAX) throw new UsageError(`a research keeps at most ${APP_LISTS_MAX} lists (deleted ones counted)`, { code: "list.large", params: { max: String(APP_LISTS_MAX) } });
     lists.items.push(next);
   } else lists.items[at] = next;
-  tree.putMany([], [{ rel: APP_LISTS_FILE, content: stringifyCanonical(lists) }], { op: "list.edit", targets: [], summary: `list ${item.id}: ${summary}` });
+  tree.putMany(records, [{ rel: APP_LISTS_FILE, content: stringifyCanonical(lists) }], { op: "list.edit", targets: [], summary: `list ${item.id}: ${summary}` });
   return next;
 }
 
@@ -311,7 +344,10 @@ export function addToList(tree: Tree, ref: string, people: readonly string[], as
     if (agent) proposed.set(p, { person: p, at, ...(src.ids.length ? { sources: src.ids } : {}), ...(task ? { task } : {}) });
   }
   if (!added.length) return { list: view.id, added, already };
-  const { upd } = writeList(tree, item, withRows(tree, item, { persons, removed, notes, proposed }), `${added.length} added${agent ? " (proposed)" : ""}`);
+  // the people a task of this list put on, kept on the task (GET /tasks: added, review — spec 190, its done tasks)
+  const t = task ? tree.get<Task>(task) : undefined;
+  const tally = t && listOfTask(t) === view.id && t.listWork !== "describe" ? { ...t, listAdded: [...new Set([...(t.listAdded ?? []), ...added])] } : undefined;
+  const { upd } = writeList(tree, item, withRows(tree, item, { persons, removed, notes, proposed }), `${added.length} added${agent ? " (proposed)" : ""}`, tally ? [tally] : []);
   return { list: view.id, added, already, upd };
 }
 
@@ -494,9 +530,12 @@ export const listOfTask = (t: Pick<Task, "origin"> | undefined): string | undefi
 /** A task of a list after the person's request. */
 export const isListTask = (t: Pick<Task, "origin"> | undefined): boolean => listOfTask(t) !== undefined;
 
-/** The open task of a list (not done nor dropped), if there is one. */
-export function openListTask(tree: Tree, list: string): Task | undefined {
-  return tree.list<Task>("task").find((t) => !t.retracted && listOfTask(t) === list && t.state !== "done" && t.state !== "dropped");
+/** What a task of a list does: fill it in after its request, or write its description (spec 190 W4). */
+export const listWorkOf = (t: Pick<Task, "listWork">): "fill" | "describe" => (t.listWork === "describe" ? "describe" : "fill");
+
+/** The open task of a list (not done nor dropped) of that work, if there is one. */
+export function openListTask(tree: Tree, list: string, work: "fill" | "describe" = "fill"): Task | undefined {
+  return tree.list<Task>("task").find((t) => !t.retracted && listOfTask(t) === list && listWorkOf(t) === work && t.state !== "done" && t.state !== "dropped");
 }
 
 export interface ListTaskAsk {
@@ -507,6 +546,8 @@ export interface ListTaskAsk {
   request?: string;
   /** A new list's highlight, as the app keeps it (spec 189 W6): only kept. */
   alert?: Record<string, unknown>;
+  /** The task of the list's description (spec 190 W4) instead of filling it in: an existing list, nothing else asked. */
+  describe?: boolean;
 }
 
 /** A refusal of a list's task with its stable code. */
@@ -524,6 +565,7 @@ export function askList(tree: Tree, ask: ListTaskAsk): { list: string; task: Tas
   refuseAgentRequest(tree);
   if (actsAsArchive(tree))
     throw taskRefused("list.agent", `no agent works in this research now (${stateOf(tree)}): a list's request waits for nobody to do it`, { state: stateOf(tree) }, "work with an agent switched on first (strom mode research), then the request");
+  if (ask.describe) return askDescription(tree, ask);
   let found: { item: AppItem; view: ListView };
   let made = false;
   if (ask.list !== undefined) {
@@ -569,4 +611,214 @@ export function askList(tree: Tree, ask: ListTaskAsk): { list: string; task: Tas
   if (!req || str(req.text) !== text || str(req.task) !== task.id)
     writeList(tree, kept, { ...kept.data, request: { text, at: str(req?.text) === text && str(req?.at) ? str(req!.at)! : at, task: task.id } }, "its request set");
   return { list: view.id, task, again: !!open, made };
+}
+
+/**
+ * The task of a list's description (spec 190 W4, the app's "Write the description by the agent": POST /lists/task {list,
+ * describe: true}): an existing list, first in the queue; one open such task a list (asked again: the same, again).
+ * The person's alone, as a list's request; refused while the person's own description is there (the agent never
+ * rewrites it: list.by-person).
+ */
+function askDescription(tree: Tree, ask: ListTaskAsk): { list: string; task: Task; again: boolean; made: boolean } {
+  if (ask.list === undefined) throw taskRefused("list.body", "a list's description is asked of an existing list: its id", {}, "strom list task <list> --describe");
+  if (ask.name !== undefined || ask.alert !== undefined || ask.request !== undefined) throw taskRefused("list.body", "the description's task takes the list alone (no name, request nor highlight)", {}, "strom list task <list> --describe");
+  const { view } = findList(tree, ask.list);
+  refuseAuto(view);
+  if (view.description?.by === "person")
+    throw taskRefused("list.by-person", `the list ${view.id} has the person's own description: an agent does not rewrite it`, { list: view.id }, "the person changes it in the Strom app");
+  const open = openListTask(tree, view.id, "describe");
+  if (open) return { list: view.id, task: open, again: true, made: false };
+  const lang = tree.lang;
+  const at = now();
+  const task = create<Task>(
+    tree,
+    "task",
+    {
+      level: "enrich",
+      priority: 5,
+      what: phrase(lang, "task.list.describe.what", { name: clip(listName(view), 80) }),
+      where: [phrase(lang, "task.list.where")],
+      why: phrase(lang, "task.list.describe.why"),
+      doneWhen: phrase(lang, "task.list.describe.done"),
+      subject: [],
+      state: "open",
+      origin: `${LIST_ORIGIN}${view.id}`,
+      listWork: "describe",
+      asked: at,
+      queueAt: { do: "next", at },
+    },
+    (id) => `+${id} task of the description of the list ${view.id}`,
+  );
+  return { list: view.id, task, again: false, made: false };
+}
+
+// ── the description (spec 190 W4, N3) ─────────────────────────────────────────────────────────────────────────────
+
+/** The longest description (characters, as the app counts them). */
+export const DESCRIPTION_MAX = 20000;
+/** The most pictures one description shows. */
+export const DESCRIPTION_IMAGES_MAX = 50;
+/** The longest caption of a picture. */
+const CAPTION_MAX = 200;
+
+const descRefused = (why: string, params: Record<string, string> = {}): UsageError =>
+  new UsageError(`a list's description: ${why}`, {
+    code: "list.description",
+    params,
+    hint: "text with ## headings, - bullets, **bold**, *italics* and pictures of the tree's material as a line of their own: ![caption](I…) — strom help list describe",
+  });
+
+/** A file of the material the app's tree shows as a picture (a description may show it): its SHA-256, else why not. */
+function pictureOf(tree: Tree, ref: string): { id: string; sha: string } | string {
+  const id = /^I\d{1,9}$/iu.test(ref) ? normId(ref, "input") : "";
+  const i = id ? tree.get<Input & { sync?: unknown }>(id) : undefined;
+  if (!i || i.type !== "input" || !isMaterial(i) || i.state === "skipped" || i.hidden) return `${ref} is no file of the material (strom input list — the files and their IDs)`;
+  if (!inTree(i)) return `${id} is not in the Strom app's tree (only its files are shown in the app)`;
+  const mime = i.working?.mime ?? i.mime ?? "";
+  if (!mime.startsWith("image/")) return `${id} is no picture (${mime || "unknown kind"})`;
+  return { id, sha: i.sha! };
+}
+
+/**
+ * A description as taken (spec 190 W4): NFC, its line breaks \n, no control nor format characters (but the joiners),
+ * never empty nor over DESCRIPTION_MAX; headings only `## `; no HTML, no address of the web or of a file, no link; a
+ * picture only a line of its own `![caption](I…)` of a picture of the app's tree. Its pictures' files (images) found
+ * here, never taken from a caller.
+ */
+export function descriptionText(tree: Tree, raw: string): { text: string; images: { id: string; sha: string }[] } {
+  const text = raw
+    .normalize("NFC")
+    .replace(/\r\n?/gu, "\n")
+    .replace(/\t/gu, " ")
+    .replace(/[^\P{Cc}\n]/gu, "")
+    // format characters (Cf) too: a bidi override or isolate turns names and dates round where the app draws the text, a
+    // zero width one hides in it (17. 12. N1); the joiners ZWJ and ZWNJ stay (an emoji, Persian, the Indic scripts)
+    .replace(/(?![\u200c\u200d])\p{Cf}/gu, "")
+    .replace(/[ \u00A0]+$/gmu, "")
+    .replace(/\n{3,}/gu, "\n\n")
+    .trim();
+  if (!text) throw descRefused("no text (to take it off: --clear)");
+  const length = [...text].length;
+  if (length > DESCRIPTION_MAX) throw descRefused(`at most ${DESCRIPTION_MAX} characters (this one ${length})`, { max: String(DESCRIPTION_MAX), length: String(length) });
+  if (/<[\p{L}\/!?]/u.test(text)) throw descRefused("no HTML: the app draws the text itself (## headings, - bullets, **bold**, *italics*)", { reason: "html" });
+  if (/[\p{L}\p{N}+.-]+:\/\//u.test(text) || /(^|[^\p{L}\p{N}\p{M}])www\./iu.test(text) || /(^|[^\p{L}\p{N}\p{M}])(?:mailto|javascript|vbscript):/iu.test(text) || /(^|[^\p{L}\p{N}\p{M}])data:[\p{L}]+\//iu.test(text))
+    throw descRefused("no address of the web or of a file: what the tree holds, pictures only of its material", { reason: "address" });
+  if (/(^|[^!])\[[^\]\n]*\]\([^)\n]*\)/u.test(text)) throw descRefused("no link: a picture is ![caption](I…) of the tree's material", { reason: "link" });
+  const images: { id: string; sha: string }[] = [];
+  for (const line of text.split("\n")) {
+    const l = line.trim();
+    if (/^#{1,6}(\s|$)/u.test(l) && !/^## \S/u.test(l)) throw descRefused(`a heading is a line "## <heading>" (not "${l.slice(0, 20)}")`, { reason: "heading" });
+    if (!l.includes("![")) continue;
+    const m = /^!\[([^\]\n]*)\]\(\s*([^)\s]*)\s*\)$/u.exec(l);
+    if (!m || (l.match(/!\[/gu) ?? []).length > 1) throw descRefused("a picture is a line of its own: ![caption](I…)", { reason: "picture" });
+    if ([...m[1]!].length > CAPTION_MAX) throw descRefused(`a picture's caption holds at most ${CAPTION_MAX} characters`, { reason: "picture" });
+    const pic = pictureOf(tree, m[2]!);
+    if (typeof pic === "string") throw descRefused(pic, { reason: "picture", id: m[2]!.slice(0, 20) });
+    if (!images.some((x) => x.id === pic.id)) images.push(pic);
+  }
+  if (images.length > DESCRIPTION_IMAGES_MAX) throw descRefused(`at most ${DESCRIPTION_IMAGES_MAX} pictures`, { reason: "picture", max: String(DESCRIPTION_IMAGES_MAX) });
+  return { text, images };
+}
+
+/**
+ * A list's description written (text) or taken off (null). The person's: theirs (by person). An agent's: by agent, with
+ * its session's task — never over the person's (list.by-person); it takes off only its own.
+ */
+export function describeList(tree: Tree, ref: string, raw: string | null): { list: string; description: ListDescription | null; upd?: string } {
+  const { item, view } = findList(tree, ref);
+  refuseAuto(view);
+  const agent = writtenByAgent(tree);
+  const was = view.description;
+  if (agent && was?.by === "person")
+    throw new UsageError(`the description of the list ${view.id} is the person's: not rewritten`, { code: "list.by-person", params: { list: view.id }, hint: "say it in the close of the session: the person decides" });
+  if (raw === null) {
+    if (!was) return { list: view.id, description: null };
+    const data = { ...item.data };
+    delete data.description;
+    const { upd } = writeList(tree, item, data, "its description taken off");
+    return { list: view.id, description: null, upd };
+  }
+  const { text, images } = descriptionText(tree, raw);
+  const task = agent ? sessionTask(tree) : undefined;
+  const d: ListDescription = { text, at: now(), by: agent ? "agent" : "person", ...(task ? { task } : {}), ...(images.length ? { images } : {}) };
+  if (was && was.text === d.text && was.by === d.by) return { list: view.id, description: was };
+  const { upd } = writeList(tree, item, { ...item.data, description: d }, "its description set");
+  return { list: view.id, description: d, upd };
+}
+
+// ── the estimate (spec 190 W5, N1) ────────────────────────────────────────────────────────────────────────────────
+
+/** So many of the last tasks of a list measured make the estimate. */
+const ESTIMATE_TASKS = 10;
+
+/**
+ * How long a task filling in a list takes here (the app's dialog before it is given, spec 190 W5): the minutes the
+ * last tasks of a list done in this research took (their sessions from start to end, together), each grown by how
+ * many more people the tree has now than when it began (never shrunk) — the shortest and the longest, and how many
+ * tasks it rests on. None measured: none (never guessed).
+ */
+export function listEstimate(tree: Tree): { min: number; max: number; tasks: number } | undefined {
+  const done = tree.list<Task>("task").filter((t) => !t.retracted && t.state === "done" && listOfTask(t) !== undefined && listWorkOf(t) === "fill");
+  if (!done.length) return undefined;
+  const byTask = new Map<string, Session[]>();
+  for (const s of tree.list<Session>("session"))
+    if (s.task && s.state !== "open" && s.ended && Number.isFinite(Date.parse(s.ended)) && Number.isFinite(Date.parse(s.started))) byTask.set(s.task, [...(byTask.get(s.task) ?? []), s]);
+  const people = tree.list<Person>("person").filter((p) => !p.retracted && !p.mergedInto);
+  const measured = done
+    .map((t) => {
+      const ss = byTask.get(t.id) ?? [];
+      if (!ss.length) return undefined;
+      const ms = ss.reduce((a, s) => a + Math.max(0, Date.parse(s.ended!) - Date.parse(s.started)), 0);
+      const began = ss.map((s) => s.started).sort()[0]!;
+      const then = people.filter((p) => p.created <= began).length;
+      return { ended: ss.map((s) => s.ended!).sort().at(-1)!, minutes: (ms / 60_000) * Math.max(1, then ? people.length / then : 1) };
+    })
+    .filter((x): x is { ended: string; minutes: number } => !!x && x.minutes > 0)
+    .sort((a, b) => b.ended.localeCompare(a.ended))
+    .slice(0, ESTIMATE_TASKS);
+  if (!measured.length) return undefined;
+  const min = Math.max(1, Math.floor(Math.min(...measured.map((x) => x.minutes))));
+  const max = Math.max(min, Math.ceil(Math.max(...measured.map((x) => x.minutes))));
+  return { min, max, tasks: measured.length };
+}
+
+// ── a task of a list as the bridge shows it (GET /tasks, spec 190) ─────────────────────────────────────────────────
+
+/** How long a task of a list done or dropped is still listed (the days of an instruction's). */
+export function listTaskListed(t: Task, nowIso: string, days: number): boolean {
+  if (t.retracted || listOfTask(t) === undefined) return false;
+  if (t.state !== "done" && t.state !== "dropped") return true;
+  return t.updated >= new Date(Date.parse(nowIso) - days * 86_400_000).toISOString();
+}
+
+/** The longest reason of a done task that put nobody on (its close). */
+const REASON_MAX = 500;
+
+/**
+ * What a task of a list did, for GET /tasks: its list and work; done — filling in: added (the people it put on, merges
+ * followed, still in the research), review (of them, those still proposed on the list), reason (it put nobody on: its
+ * close); a description: described (the list has the description it wrote).
+ */
+export function listTaskPart(tree: Tree, t: Task, sessions: readonly Session[]): Record<string, unknown> {
+  const list = listOfTask(t)!;
+  const work = listWorkOf(t);
+  let view: ListView | undefined;
+  try {
+    view = findList(tree, list).view;
+  } catch {
+    view = undefined;
+  }
+  const out: Record<string, unknown> = { list, work, ...(view ? { name: listName(view) } : { gone: true }) };
+  if (work === "fill" && view?.request) out.request = view.request.text;
+  if (t.state !== "done") return out;
+  if (work === "describe") return { ...out, described: !!view?.description && view.description.by === "agent" && view.description.task === t.id };
+  const added = [...new Set((t.listAdded ?? []).map((p) => personNow(tree, p)).filter((p): p is string => !!p))];
+  const review = view ? added.filter((p) => view!.proposed.has(p)).length : 0;
+  out.added = added.length;
+  out.review = review;
+  if (!added.length) {
+    const close = [...sessions].filter((s) => s.summary?.trim()).sort((a, b) => (b.ended ?? b.started).localeCompare(a.ended ?? a.started))[0]?.summary?.trim();
+    if (close) out.reason = clip(close.replace(/\s+/gu, " "), REASON_MAX);
+  }
+  return out;
 }

@@ -7,11 +7,12 @@ The changes of each version in short. The full notes and the install lines are o
 
 ## 1.44.0
 
-*In preparation: the betas up to 1.44.0-beta.15. The section is complete with the release.*
+*In preparation: the betas up to 1.44.0-beta.16. The section is complete with the release.*
 
 - **Lists and answers from the Strom app:** a list asked for in the Strom app in words becomes a task of the research:
   the agent fills the list, each person with why and a source, the list stays to be edited by hand, and a person
-  taken off by hand is never put back (`strom list`); a list is asked for only by a person, never by an agent. An answer written in the Strom app to a task that waits for one (a question to the
+  taken off by hand is never put back (`strom list`); a list is asked for only by a person, never by an agent. On a person's request, the agent writes a description of a
+  list — headings, points and pictures of its people from the material (`strom list describe`). An answer written in the Strom app to a task that waits for one (a question to the
   family, a clarification, what a task waits for) goes first in the queue, and the task shows it as answered; until the
   agent takes it up, the answer can be set right or taken back.
 - **Suggested lines:** the research suggests new lines from the tree itself — ancestors without parents in no line yet,

@@ -252,6 +252,9 @@ async function seeded(): Promise<World> {
   assert.equal(Tree.open(w.cwd, w.env).get<Input>("I0004")?.source, "S0004", "the source of the family tree imported");
   // a list of people with an agent's row (spec 190): the examples of list show, add, remove, note
   await w.ok(["list", "add", "Soldiers of the war", "P0002", "--why", "sloužil 1914–1918", "--source", "S0001"]);
+  // its description's file (list describe, spec 190 W4): an agent's in the research's folder
+  fs.mkdirSync(path.join(w.cwd, "notes"), { recursive: true });
+  fs.writeFileSync(path.join(w.cwd, "notes", "list-soldiers.md"), "## Soldiers of the war\n\nThe men of the parish who served, by the sources of the tree.\n");
   // the tree check's built-in part kept as a report (C0001): the examples of health show, audit list --run
   assert.equal((await w.ok(["health", "--save", "--json"])).json.id, "C0001");
   return w;

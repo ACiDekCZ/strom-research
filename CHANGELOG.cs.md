@@ -7,11 +7,12 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
 
 ## 1.44.0
 
-*Připravuje se: bety do 1.44.0-beta.15. Oddíl bude úplný s vydáním.*
+*Připravuje se: bety do 1.44.0-beta.16. Oddíl bude úplný s vydáním.*
 
 - **Seznamy a odpovědi z aplikace Strom:** seznam zadaný v aplikaci Strom slovy se stane úkolem výzkumu: agent seznam
   naplní, u každé osoby s důvodem a pramenem, seznam jde dál upravovat ručně a osoba ručně odebraná se nikdy nevrátí
-  (`strom list`); seznam zadává jen člověk, nikdy agent. Odpověď napsaná v aplikaci Strom k úkolu, který na ni čeká (dotaz rodině, upřesnění,
+  (`strom list`); seznam zadává jen člověk, nikdy agent. Na žádost člověka agent napíše popis seznamu – nadpisy, body a obrázky jeho
+  osob z materiálu (`strom list describe`). Odpověď napsaná v aplikaci Strom k úkolu, který na ni čeká (dotaz rodině, upřesnění,
   na co úkol čeká), jde ve frontě jako první a úkol ji ukazuje jako odpovězenou; dokud ji agent nezpracuje, jde opravit
   nebo vzít zpět.
 - **Navržené linie:** výzkum navrhuje nové linie podle samotného stromu – předky bez rodičů, kteří ještě nejsou v žádné

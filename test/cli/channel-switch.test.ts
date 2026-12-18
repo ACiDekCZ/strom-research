@@ -11,7 +11,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { hasGit } from "../helpers.ts";
+import { hasGit, until } from "../helpers.ts";
 import { nodeArchive } from "../../src/core/update.ts";
 import { BRIDGE_FEATURES } from "../../src/core/live.ts";
 import { enterWorker } from "../../src/core/workers.ts";
@@ -309,7 +309,21 @@ test("stable → beta → stable on an isolated installation: each switch backed
   inst.ok(["person", "add", "Karel /Novák/"], at);
   // the beta's bridge, followed by the app, says its channel
   const live = inst.ok(["live", "start", "--json"], at).json as { url: string };
-  const said = async (origin: string) => (await fetch(`${live.url}/status`, { headers: { Origin: origin } })).json() as Promise<Record<string, any>>;
+  // the first /status after a start is made on a thread of its own: a runner under load answers 503 research.busy
+  // (its retry) until it is made — asked again then, as the app does (found 2026-12-18: CI run 50233723188)
+  const said = async (origin: string) => {
+    let body: Record<string, any> = {};
+    await until(
+      "the bridge's /status made",
+      async () => {
+        const r = await fetch(`${live.url}/status`, { headers: { Origin: origin } });
+        body = (await r.json()) as Record<string, any>;
+        return !(r.status === 503 && body.code === "research.busy");
+      },
+      { every: 500, state: () => body },
+    );
+    return body;
+  };
   try {
     assert.equal((await said("https://beta.stromapp.info")).channel, "beta");
     // d) the beta raised the schema (as a migration would)
@@ -700,8 +714,8 @@ test("the Strom app's two copies against a stable and a beta strom (the beta a s
         // history.place.direct, experiments.historyMode and experiments.historyPlaces.on likewise, spec 171:
         // test/cli/history-plan.test.ts; run.choose and settings.agent likewise, spec 181: test/cli/run-choose.test.ts;
         // material.regions.find and regions.auto likewise, spec 188: test/cli/regions.test.ts; lists.agent likewise, spec 190:
-        // test/cli/lists.test.ts)
-        const gated = new Set(["agent.login", "run.choose", "settings.agent", "origin.ids", "citations.main", "citations.remove", "material.sort", "material.decided", "name-status", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sort.confirm", "sort.confirm.app", "run.confirm", "finds", "finds.person", "house.import", "house.request", "house.chat", "house.story", "house.takePicture", "house.findPicture", "house.locate", "house.requestMany", "house.storyMany", "health.ai", "health.now", "audit.decide", "audit.acceptNext", "diary", "diary.range", "diary.search", "diary.houses", "ask", "history.plan", "history.place.direct", "experiments.historyMode", "experiments.historyPlaces.on", "material.regions.find", "regions.auto", "lists.agent"]);
+        // test/cli/lists.test.ts, and lists.describe with tasks.lists: test/cli/list-describe.test.ts)
+        const gated = new Set(["agent.login", "run.choose", "settings.agent", "origin.ids", "citations.main", "citations.remove", "material.sort", "material.decided", "name-status", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sort.confirm", "sort.confirm.app", "run.confirm", "finds", "finds.person", "house.import", "house.request", "house.chat", "house.story", "house.takePicture", "house.findPicture", "house.locate", "house.requestMany", "house.storyMany", "health.ai", "health.now", "audit.decide", "audit.acceptNext", "diary", "diary.range", "diary.search", "diary.houses", "ask", "history.plan", "history.place.direct", "experiments.historyMode", "experiments.historyPlaces.on", "material.regions.find", "regions.auto", "lists.agent", "lists.describe", "tasks.lists"]);
         const noIds = (l: readonly string[]) => l.filter((f) => !gated.has(f));
         // the devices of the home network by devices.mode, on by default (spec 094 K3.11): test/cli/devices-quiet.test.ts
         const device = (f: string) => f.startsWith("device.");
