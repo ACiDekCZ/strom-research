@@ -1,0 +1,209 @@
+// strom sync (spec 195): what the user took off in the Strom app since the research gave the tree — a note of a person
+// or a couple, a fact's note, another name — is said with the command that takes it off in the research too, never
+// "nothing new" and never deleted in silence; with no state the file stands on nothing of the kind; a tree sent back
+// unedited is nothing at all (a long note, an emoji at its end, any script).
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { execFileSync, spawnSync } from "node:child_process";
+import { World, hasGit } from "../helpers.ts";
+import { Tree } from "../../src/core/tree.ts";
+import { exportGedcom } from "../../src/gedcom/export.ts";
+import type { Person } from "../../src/core/model.ts";
+import { compareVersions } from "../../src/core/update.ts";
+
+const opts = { skip: !hasGit };
+const PERSON = { tty: true };
+
+const open = (w: World) => Tree.open(w.cwd, w.env);
+const gitHead = (w: World) => execFileSync("git", ["rev-parse", "HEAD"], { cwd: w.cwd, encoding: "utf8" }).trim();
+/** What the research gives the Strom app (with the state it is of), as the app sends it back. */
+const appFile = (w: World) => exportGedcom(open(w), { for: "strom", head: gitHead(w) }).text.replace("1 SOUR STROM_RESEARCH", "1 SOUR STROM");
+const gone = (changes: any[]): any[] => changes.filter((c) => c.code === "gone");
+
+/** A note long past the GEDCOM's line (cut at 248 bytes into CONC), an emoji at its end and a Greek word. */
+const LONG = `Statek ze Lhoty předán synovi; ${"výměnek s právem bydlení ve výminku a polovinou zahrady, ".repeat(5)}Ελλάδα 🌳`;
+
+/** Lhotákovi: Václav with two notes and another name, Ludmila, their marriage with a note, Václav's baptism with one. */
+async function setUp(): Promise<World> {
+  const w = new World();
+  await w.withTree("Lhotákovi");
+  await w.ok(["lang", "cs"]);
+  await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M"], PERSON); // P0001
+  await w.ok(["note", "add", "P0001", "Sedlák ze Lhoty č. 12."], PERSON);
+  await w.ok(["note", "add", "P0001", LONG], PERSON);
+  await w.ok(["name", "add", "P0001", "Wenzel /Lhottak/"], PERSON);
+  await w.ok(["event", "add", "P0001", "CHR", "--date", "3 MAR 1871", "--place", "Lhota", "--note", "Kmotr z Lhoty."], PERSON);
+  await w.ok(["person", "add", "Ludmila /Lhotáková/", "--sex", "F"], PERSON); // P0002
+  await w.ok(["family", "add", "--partner", "P0001", "--partner", "P0002"], PERSON); // F0001
+  await w.ok(["note", "add", "F0001", "Svatba ve Lhotě."], PERSON);
+  return w;
+}
+
+function send(w: World, name: string, text: string): string {
+  const file = path.join(w.dir, name);
+  fs.writeFileSync(file, text);
+  return file;
+}
+
+/** The file's text without one NOTE (with its CONT/CONC lines) whose first line starts so. */
+function withoutNote(ged: string, level: number, starts: string): string {
+  const lines = ged.split(/\r?\n/u);
+  const i = lines.findIndex((l) => l.startsWith(`${level} NOTE ${starts}`));
+  assert.ok(i >= 0, `no ${level} NOTE ${starts}`);
+  let j = i + 1;
+  while (j < lines.length && /^(\d+) CON[CT]/u.test(lines[j]!) && Number(lines[j]!.split(" ")[0]) === level + 1) j++;
+  return [...lines.slice(0, i), ...lines.slice(j)].join("\n");
+}
+
+test("a tree sent back unedited is nothing at all: no change, nothing said gone (a long note, an emoji at its cut)", opts, async () => {
+  const w = await setUp();
+  try {
+    const ged = appFile(w);
+    assert.ok(ged.includes("1 CONC") || ged.includes("2 CONC"), "the long note is cut into CONC lines");
+    const r = await w.ok(["sync", send(w, "same.ged", ged), "--json"]);
+    assert.deepEqual(r.json.changes, [], JSON.stringify(r.json.changes));
+    const text = await w.ok(["sync", send(w, "same2.ged", ged)]);
+    assert.doesNotMatch(text.out, /strom note retract|\uFFFD/u);
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("a person's note taken off in the app: said with the command that takes it off in the research too, nothing deleted", opts, async () => {
+  const w = await setUp();
+  try {
+    const file = send(w, "gone.ged", withoutNote(appFile(w), 1, "Sedlák ze Lhoty"));
+    const r = await w.ok(["sync", file, "--json"]);
+    const said = gone(r.json.changes);
+    assert.equal(said.length, 1, JSON.stringify(r.json.changes));
+    assert.deepEqual([said[0].kind, said[0].action, said[0].person, said[0].noteN, said[0].text], ["note.gone", "report", "P0001", 1, "Sedlák ze Lhoty č. 12."]);
+    const text = await w.ok(["sync", file]);
+    assert.match(text.out, /poznámka už v něm není — „Sedlák ze Lhoty č\. 12\.“/u);
+    assert.match(text.out, /strom note retract P0001 1 --reason "odstraněno v aplikaci Strom"/u);
+    assert.doesNotMatch(text.out, /nic nového/u);
+    // written: nothing taken away, said as not written (the app's code: gone)
+    const a = await w.ok(["sync", file, "--apply", "--json"], PERSON);
+    assert.equal(open(w).get<Person>("P0001")!.notes.length, 2);
+    assert.equal(a.json.input, null);
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("the long note with an emoji taken off, the couple's note, the baptism's note, another name: each said", opts, async () => {
+  const w = await setUp();
+  try {
+    let ged = withoutNote(appFile(w), 1, "Statek ze Lhoty");
+    ged = withoutNote(ged, 1, "Svatba ve Lhotě");
+    ged = ged.replace(/\n2 NOTE Vodítko — nedoloženo záznamem\.\n3 CONT Kmotr z Lhoty\./u, "\n2 NOTE Vodítko — nedoloženo záznamem.");
+    assert.ok(!ged.includes("Kmotr z Lhoty"), ged);
+    ged = ged.replace(/1 NAME Wenzel \/Lhottak\/\n(?:2 .*\n)*/u, "");
+    assert.ok(!ged.includes("Wenzel"));
+    const r = await w.ok(["sync", send(w, "gone.ged", ged), "--json"]);
+    const said = gone(r.json.changes);
+    const by = (kind: string) => said.filter((c: { kind: string }) => c.kind === kind);
+    assert.equal(by("note.gone").length, 2, JSON.stringify(said));
+    assert.ok(by("note.gone").some((c: { text: string }) => c.text.endsWith("Ελλάδα 🌳") && !c.text.includes("\uFFFD")));
+    assert.ok(by("note.gone").some((c: { family?: string }) => c.family === "F0001"));
+    assert.equal(by("fact.note").length, 1, JSON.stringify(said));
+    assert.deepEqual(by("name.gone").map((c: { text: string }) => c.text), ["Wenzel /Lhottak/"]);
+    assert.equal(r.json.changes.length, said.length, JSON.stringify(r.json.changes));
+    const text = await w.ok(["sync", send(w, "gone2.ged", ged)]);
+    assert.match(text.out, /strom note retract F0001 1 /u);
+    assert.match(text.out, /strom note retract E\d+ 1 /u);
+    assert.match(text.out, /strom name retract P0001 "Wenzel \/Lhottak\/" /u);
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("with no state the file stands on, a note the file lacks is said only for a file of this research; a line cut short is no removal", opts, async () => {
+  const w = await setUp();
+  try {
+    const ged = withoutNote(appFile(w), 1, "Sedlák ze Lhoty");
+    const noHead = ged.replace(/1 _STROM_HEAD .*\n/u, "");
+    assert.ok(!noHead.includes("_STROM_HEAD"));
+    const r = await w.ok(["sync", send(w, "nohead.ged", noHead), "--json"]);
+    assert.deepEqual(gone(r.json.changes).map((c: { kind: string }) => c.kind), ["note.gone"], JSON.stringify(r.json.changes));
+    // another family tree (no ID of this research): nothing of the kind
+    const foreign = noHead.replace(/1 _STROM_TREE .*\n/u, "").replace(/1 _STROM_APP_TREE .*\n/u, "");
+    const f = await w.ok(["sync", send(w, "foreign.ged", foreign), "--json"]);
+    assert.deepEqual(gone(f.json.changes), [], JSON.stringify(f.json.changes));
+    // the long note kept cut short by the app (its first lines only): still there
+    const cut = appFile(w).replace(/(1 NOTE Statek ze Lhoty[^\n]*)(\n2 CON[CT] [^\n]*)+/u, "$1");
+    assert.notEqual(cut, appFile(w));
+    const c = await w.ok(["sync", send(w, "cut.ged", cut), "--json"]);
+    assert.deepEqual(gone(c.json.changes), [], JSON.stringify(c.json.changes));
+  } finally {
+    w.cleanup();
+  }
+});
+
+/** The Strom app's own sources beside this repository (its parser and exporter), of at least this version. */
+function appRepo(min: string, name = "strom-beta"): { repo: string; tsx: string; version: string } | undefined {
+  let dir = path.resolve(import.meta.dirname, "..", "..");
+  for (let i = 0; i < 5; i++, dir = path.dirname(dir)) {
+    const repo = path.join(path.dirname(dir), name);
+    const tsx = path.join(repo, "node_modules", ".bin", process.platform === "win32" ? "tsx.cmd" : "tsx");
+    if (!fs.existsSync(path.join(repo, "src", "ged-parser.ts")) || !fs.existsSync(tsx)) continue;
+    const version = JSON.parse(fs.readFileSync(path.join(repo, "package.json"), "utf8")).version as string;
+    return compareVersions(version, min) >= 0 ? { repo, tsx, version } : undefined;
+  }
+  return undefined;
+}
+
+/**
+ * The research's file through the app's own parser and exporter, an edit of its data between (a function's body over
+ * `data`, `byRefn`): back as its GEDCOM linked to the research and as its JSON export.
+ */
+function throughApp(app: { repo: string; tsx: string }, w: World, given: string, edit = ""): { ged: string; json: string } {
+  const script = path.join(w.dir, "app-removed.ts");
+  fs.writeFileSync(
+    script,
+    `import fs from "node:fs";
+import { parseGedcom, convertToStrom } from ${JSON.stringify(path.join(app.repo, "src", "ged-parser.ts"))};
+import { exportToGedcom } from ${JSON.stringify(path.join(app.repo, "src", "ged-exporter.ts"))};
+import { STROM_DATA_VERSION } from ${JSON.stringify(path.join(app.repo, "src", "types.ts"))};
+const [input, ged, json, edit] = process.argv.slice(2);
+const text = fs.readFileSync(input!, "utf8");
+const research = { id: /^1 _STROM_TREE (.+)$/m.exec(text)![1]!, head: /^1 _STROM_HEAD (.+)$/m.exec(text)![1]! };
+const data: any = convertToStrom(parseGedcom(text)).data;
+const byRefn = (refn: string) => Object.values(data.persons).find((x: any) => x.refn === refn) as any;
+new Function("data", "byRefn", edit!)(data, byRefn);
+fs.writeFileSync(ged!, exportToGedcom(data, "Lhotákovi", { research }).content);
+fs.writeFileSync(json!, JSON.stringify({ ...data, version: STROM_DATA_VERSION, research }, null, 1));
+`,
+  );
+  const tag = Math.random().toString(36).slice(2);
+  const [ged, json] = [path.join(w.dir, `back-${tag}.ged`), path.join(w.dir, `back-${tag}.json`)];
+  const r = spawnSync(app.tsx, [script, given, ged, json, edit], { cwd: app.repo, encoding: "utf8" });
+  assert.equal(r.status, 0, r.stderr);
+  return { ged, json };
+}
+
+const APP = appRepo("3.10.0-beta.11");
+
+test(`the Strom app ${APP?.version ?? ""} itself (its parser and exporter): research → app → research unedited is nothing, through its GEDCOM and its JSON; a note taken off there said`, { skip: !hasGit || !APP }, async () => {
+  const w = await setUp();
+  try {
+    await w.ok(["event", "add", "P0002", "BIRT", "--date", "1874", "--place", "Lhota", "--note", "Porodní bába ze Lhoty."], PERSON);
+    const given = send(w, "given.ged", appFile(w));
+    const plain = throughApp(APP!, w, given);
+    for (const file of [plain.ged, plain.json]) {
+      const r = await w.ok(["sync", file, "--json"]);
+      assert.deepEqual(r.json.changes, [], `${path.extname(file)}: ${JSON.stringify(r.json.changes)}`);
+      assert.doesNotMatch(fs.readFileSync(file, "utf8"), /\uFFFD/u);
+    }
+    const edited = throughApp(APP!, w, given, `const p = byRefn("P0001"); p.notes = p.notes.split("\\n").filter((l) => !l.startsWith("Sedlák")).join("\\n");`);
+    for (const file of [edited.ged, edited.json]) {
+      const r = await w.ok(["sync", file, "--json"]);
+      assert.deepEqual(gone(r.json.changes).map((c: { kind: string; noteN?: number }) => `${c.kind} ${c.noteN}`), ["note.gone 1"], `${path.extname(file)}: ${JSON.stringify(r.json.changes)}`);
+      assert.equal(r.json.changes.length, 1, JSON.stringify(r.json.changes));
+    }
+  } finally {
+    w.cleanup();
+  }
+});

@@ -179,13 +179,15 @@ test("a note cut short is the beginning alone of the longer one: any script, dec
   assert.equal(cutShort("selka", undefined), false, "nothing to be cut of");
 });
 
-test("a note taken away in the app takes nothing away; a midwife's note naming her role is no note edit", opts, async () => {
+test("a note taken away in the app takes nothing away (said gone); a midwife's note naming her role is no note edit", opts, async () => {
   const w = await setUp();
   try {
     await w.ok(["event", "edit", fact(w, "P0002", "BIRT").id, "--with", "midwife:Anna Lhotová (porodní bába)", "--without", "midwife:Anna Lhotová", "--reason", "slovo záznamu"], PERSON);
     const gone = appFile(w).replace("3 CONT Kmotr z Lhoty.\n", "").replace(/3 NOTE selka z Lhoty\r?\n/u, "");
     const r = await w.ok(["sync", send(w, "gone.ged", gone), "--json"]);
-    assert.deepEqual(noteKinds(r.json.changes), [], JSON.stringify(r.json.changes));
+    // nothing written: only said as taken off in the app (spec 195), with the command that takes it off in the research
+    assert.deepEqual(edits(r.json.changes), [], JSON.stringify(r.json.changes));
+    assert.deepEqual(noteKinds(r.json.changes).map((c) => `${c.kind} ${c.code}`), ["fact.note gone"], JSON.stringify(r.json.changes));
     // the midwife's note says her role: changed into another role's word it is no note of hers changed
     const t = appFile(w);
     assert.match(t, /3 RELA Present\r?\n3 NOTE porodní bába/u, "the app is given her role in the note");
