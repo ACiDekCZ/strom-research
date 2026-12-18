@@ -315,6 +315,22 @@ async function intakeStep(ctx: Context, run: Run, lang: string, root: string): P
 }
 
 /**
+ * When the condition of working alone would not start work started by hand (run.gate.anyway): "start anyway?" asked
+ * (the default) or started without the question; 0 back with nothing changed. strom config set asks the person's own
+ * yes itself (an agent never turns the question off); asking again is anyone's, at once.
+ */
+async function gateAnywayStep(ctx: Context, run: Run, lang: string): Promise<void> {
+  const t = translator(lang);
+  const now = ctx.settings.runGateAnyway();
+  const values = ["ask", "start"] as const;
+  const i = await ctx.choose(t("ui.alone.anyway.pick"), [{ label: t("ui.alone.anyway.choice.ask") }, { label: t("ui.alone.anyway.choice.start") }], values.indexOf(now), { back: t("ui.browse.back") });
+  if (i === undefined || values[i] === now) return;
+  if (values[i] === "ask") return void (await run(["config", "unset", "run.gate.anyway"], true));
+  ctx.io.stdout(t("ui.alone.anyway.about") + "\n");
+  await run(["config", "set", "run.gate.anyway", "start"], true);
+}
+
+/**
  * The question before the agent starts from the Strom app's links (run.confirm): asked first (the default) or not; 0
  * back with nothing changed. Without the question: what still asks said, and strom config set asks the person's own
  * yes itself (an agent never turns it off). Asked again: anyone's, at once.
@@ -539,7 +555,24 @@ async function alone(ctx: Context, run: Run, lang: string, root: string | undefi
       items.push({
         key: "2",
         label: t("ui.alone.gate", { gate: set ? gateLabel(shared, set) : t("ui.settings.gate.none") }),
-        act: () => chooseGate(ctx, run, lang, root),
+        act: async () => {
+          // with a condition set: the condition, or what happens when it would not start work started by hand
+          // (run.gate.anyway) — the nine numbers of this menu are taken, so a choice of two here; 0 back
+          if (!set) return chooseGate(ctx, run, lang, root);
+          const anyway = ctx.settings.runGateAnyway();
+          const i = await ctx.choose(
+            t("ui.alone.gate.what"),
+            [
+              { label: t("ui.alone.gate.which", { gate: gateLabel(shared, set) }) },
+              { label: t("ui.alone.anyway", { state: t(anyway === "start" ? "ui.alone.anyway.start" : "ui.alone.anyway.ask") }) },
+            ],
+            0,
+            { back: t("ui.browse.back") },
+          );
+          if (i === undefined) return;
+          if (i === 0) return chooseGate(ctx, run, lang, root);
+          await gateAnywayStep(ctx, run, lang);
+        },
       });
     // Without the person's own add-ons (skills, plugins, MCP servers) — only for an agent that has the switches (nearly
     // always here: before the test of a gate, which shows only with one set); a tree with a value of its own: the

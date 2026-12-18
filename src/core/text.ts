@@ -145,6 +145,13 @@ export function readable(page: string): { text: string; at: Int32Array } | undef
 }
 
 /**
+ * A text of a list (its name, rule, a row's why, a note of its alert) without the format characters (Cf) that turn a
+ * text round or hide in it where the app draws it — a bidi override or isolate, a zero width one (17. 12. N1, 18. 12.);
+ * the joiners ZWJ and ZWNJ stay (an emoji, Persian, the Indic scripts). The control characters are the caller's.
+ */
+export const withoutFormat = (s: string): string => s.replace(/(?![\u200c\u200d])\p{Cf}/gu, "");
+
+/**
  * A name another program gives (the Strom app's tree, a link's name=): one line in NFC, no control or format characters
  * (the joiners of a script or an emoji kept),
  * spaces made one, at most `max` characters (whole characters as people see them: never half of one) — "" when nothing

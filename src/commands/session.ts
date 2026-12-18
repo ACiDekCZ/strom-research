@@ -1748,7 +1748,8 @@ register(
           const waits = gateHolds && said.verdict === "wait" && !said.hard && !(until && Date.now() + said.waitMs! > until);
           if (!waits) {
             // one line: what it answered, and the first time how it is asked (a cap: when it is first said)
-            const how = said.watch && !capTold ? "cap" : !gateTold ? (gateHolds ? "each" : "once") : undefined;
+            // a cap not reached, in a run started by hand: what it says now is its pace, which "start anyway" may go past
+            const how = said.watch && !capTold ? (!gateHolds && !gateAnswered && said.verdict !== "go" && !said.hard ? "capunder" : "cap") : !gateTold ? (gateHolds ? "each" : "once") : undefined;
             out(gateSaid(lang, name, said, how));
             gateTold = true;
             if (said.watch) capTold = true;
@@ -1774,8 +1775,11 @@ register(
           } else if (!gateHolds) {
             gateAnswered = true;
             if (said.verdict !== "go") {
+              // the person's standing "start anyway" (run.gate.anyway start): in their terminal, one line instead of the question
+              const standing = ctx.settings.runGateAnyway() === "start" && ctx.interactive && !isAgent(ctx.env);
               releaseTurn(); // the person decides, as long as it takes: the other runs ask their gates meanwhile
-              if (!(await startAnyway(ctx, name, gateReason(said, lang), lang))) {
+              if (standing) out(ui(lang, "ui.run.gate.anyway.standing", { name }));
+              if (!standing && !(await startAnyway(ctx, name, gateReason(said, lang), lang))) {
                 noted("stop");
                 stopCode = "gate.declined";
                 stopValues = { name, reason: gateReason(said, lang) };
@@ -2410,7 +2414,7 @@ async function runGate(ctx: Context, opts: Record<string, unknown>): Promise<Gat
 
 /** Why the gate would not start, for the user: its own words, else what it answered. */
 /** What the gate answered, in one line of the run's output (the research language): its word, why, its exit status. */
-function gateSaid(lang: string, name: string, said: GateAnswer, how?: "each" | "once" | "cap"): string {
+function gateSaid(lang: string, name: string, said: GateAnswer, how?: "each" | "once" | "cap" | "capunder"): string {
   const word =
     said.verdict === "wait"
       ? ui(lang, "ui.gate.test.wait", { at: new Date(Date.now() + said.waitMs!).toLocaleString(lang, { weekday: "short", hour: "2-digit", minute: "2-digit" }) })

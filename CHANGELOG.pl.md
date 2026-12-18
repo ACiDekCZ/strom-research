@@ -7,7 +7,7 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
 
 ## 1.44.0
 
-*W przygotowaniu: bety do 1.44.0-beta.16. Sekcja będzie kompletna z wydaniem.*
+*W przygotowaniu: bety do 1.44.0-beta.17. Sekcja będzie kompletna z wydaniem.*
 
 - **Listy i odpowiedzi z aplikacji Strom:** lista zlecona w aplikacji Strom słowami staje się zadaniem badania: agent
   wypełnia listę, przy każdej osobie z powodem i źródłem, listę można dalej edytować ręcznie, a osoba usunięta ręcznie
@@ -39,6 +39,11 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   obrazu kończy się bez sesji agenta, dopóki nie znajdzie się coś nowego. Domy całej gminy można zlecić naraz – gdzie stoją, ich historię i
   opowieści – z aplikacji Strom lub przez `strom house locate --town`, najpierw z podglądem, czego to wymaga, i bez
   zapisu przed zgodą; położenie domu, którego historia czeka, ustala ta historia, a nie osobne zadanie.
+  Szkielet domów gminy przechodzi przez książki o jej dziejach znalezione po tytule, historyczny
+  słownik topograficzny i księgę adresową swoich czasów; strom wyszukuje w krajowym katalogu zespoły archiwalne,
+  które wymieniają gminę – każdy z archiwum, numerem i dostępnością (`strom house funds --town`) – a to, co jest
+  tylko w czytelni, na przykład księgi gruntowe XX wieku, zapisuje się razem z zespołem. Starych obrazów nie szuka się
+  już w źródle, które nie podaje ich licencji.
 - **Ramki na zdjęciach:** osoby – głowę albo całą postać – i domy można oznaczyć ramką na zdjęciach materiału,
   w aplikacji Strom, także dotykiem na telefonie, albo przez `strom input regions`. Poproszony o znalezienie osób
   i domów na zdjęciu agent proponuje ramki, a każdą potwierdza się albo odrzuca na zdjęciu; kogo pokazuje osoba,
@@ -54,6 +59,11 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   a wykadrowania usunięte wcześniejszym wysłaniem wracają po aktualizacji jeden raz same, po wykonaniu kopii zapasowej.
   Wysłanie z aplikacji Strom jest zapisywane w tle: aplikacja od razu wie, że trwa wysyłanie, a gdy nie zostanie
   zapisane, dowiaduje się dlaczego.
+  Notatka usunięta w aplikacji Strom – osoby, pary, zdarzenia albo uczestnika – i usunięte tam inne nazwisko są
+  wycofywane także w badaniu, z historią (`strom note restore` i `strom name restore` je przywracają); notatka
+  nadpisana w aplikacji jest poprawką, nigdy drugą notatką obok. Czego badanie od tego czasu zmieniło albo co
+  synchronizacja agenta znajdzie wśród własnych danych użytkownika, nie zostaje wycofane: wysłanie mówi to razem
+  z poleceniem, nigdy „nic nowego”.
 - **Drobne poprawki:** agent w swojej sesji nie wymaga już całego przeglądu przed każdym poleceniem; ustawienia gita
   badania, które uruchomiłyby program, są odrzucane z wyjaśnieniem; przy zdjęciu przypisanym do osoby nie ustala się
   już ponownie, kogo pokazuje; poprawiona odpowiedź bez oczekiwanej wartości mówi, czego brakuje; dana sprawdzona
@@ -72,6 +82,10 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   Poprawka po aktualizacji działa tylko z kopią zapasową, która zawiera jej badanie. Zgłoszenie problemu (`strom error`)
   ukrywa w notatce całe daty i numery telefonów. `strom query --years` znajduje rok wewnątrz przedziału OD–DO, a przedział
   MIĘDZY–I wykraczający poza podane lata tylko jako „może”; znajduje przodków wszystkich pokoleń, a `--count` jest szybki.
+  Gdy warunek samodzielnej pracy nie uruchamia teraz pracy uruchomionej ręcznie, można ją uruchomić bez pytania
+  (Ustawienia → Samodzielna praca agenta albo `strom config set run.gate.anyway start`); praca, która biegnie sama,
+  dalej czeka, a pułapu nigdy się nie przekracza. Każdy tekst listy z aplikacji Strom jest przyjmowany bez znaków,
+  które odwróciłyby jego słowa.
 
 ## 1.43.0
 

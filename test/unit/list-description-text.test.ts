@@ -4,7 +4,9 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { descriptionText } from "../../src/core/applists.ts";
+import { alertArg, descriptionText } from "../../src/core/applists.ts";
+import { checkSentList } from "../../src/core/lists.ts";
+import { withoutFormat } from "../../src/core/text.ts";
 import type { Tree } from "../../src/core/tree.ts";
 
 // no picture in these texts: the tree is never asked
@@ -24,4 +26,15 @@ test("17. 12. N1: bidi overrides, isolates, zero-width and other format characte
   assert.throws(() => descriptionText(tree, "\u202E\u200B\u2066"), /no text/u);
   // a heading and a bullet keep their marks once the format character before them is gone
   assert.equal(descriptionText(tree, "\u200E## Vojáci\n\n\u2067- Kapradin").text, "## Vojáci\n\n- Kapradin");
+});
+
+test("18. 12.: the other texts of a list — its name and rule from the app, a row's why and note, its alert's note — without format characters as its description; ZWJ and ZWNJ kept", () => {
+  const kept = "👨\u200D👩\u200D👧 می\u200Cخواهم";
+  assert.equal(withoutFormat(`\u202ELhoták\u202C \u2066Лхота\u2069\u200B ${kept}`), `Lhoták Лхота ${kept}`);
+  const sent = checkSentList("l-1", { name: "\u202EVojáci\u202C z Lhoty".normalize("NFD"), rule: "narozen \u2067v Lhotě\u2069", persons: ["P0001"] });
+  assert.ok(!("code" in sent), JSON.stringify(sent));
+  assert.deepEqual([sent.name, sent.rule], ["Vojáci z Lhoty", "narozen v Lhotě"]);
+  // only format characters: no name, refused
+  assert.equal((checkSentList("l-1", { name: "\u202E\u200B", persons: [] }) as { code: string }).code, "list.bad-body");
+  assert.equal(alertArg({ on: true, note: "\u202Epozor\u202C na \u200BLhotu" }).note, "pozor na Lhotu");
 });

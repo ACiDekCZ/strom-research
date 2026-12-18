@@ -7,7 +7,7 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
 
 ## 1.44.0
 
-*In Vorbereitung: die Betas bis 1.44.0-beta.16. Der Abschnitt ist mit dem Release vollständig.*
+*In Vorbereitung: die Betas bis 1.44.0-beta.17. Der Abschnitt ist mit dem Release vollständig.*
 
 - **Listen und Antworten aus der Strom-App:** eine in der Strom-App in Worten angefragte Liste wird eine Aufgabe der
   Forschung: der Agent füllt die Liste, jede Person mit Grund und Quelle, die Liste bleibt von Hand bearbeitbar, und eine
@@ -43,6 +43,11 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   Geschichte, ihre Erzählungen – aus der Strom-App oder mit `strom house locate --town`, zuerst mit einer Vorschau,
   was es braucht, und ohne Eintrag vor einer Zustimmung; die Lage eines Hauses, dessen Geschichte wartet, bestimmt
   diese Geschichte, keine eigene Aufgabe.
+  Das Gerüst der Häuser einer Gemeinde geht die Bücher ihrer Geschichte nach ihrem
+  Titel durch, das historische Ortslexikon und das Adressbuch ihrer Zeit; strom sucht die Archivbestände, die die
+  Gemeinde nennen, im nationalen Katalog – jeden mit Archiv, Nummer und Zugänglichkeit (`strom house funds --town`) –,
+  und was nur im Lesesaal liegt, etwa die Grundbücher des 20. Jahrhunderts, wird mit seinem Bestand geschrieben. Alte
+  Bilder werden nicht mehr in einer Quelle gesucht, die ihre Lizenz nicht nennt.
 - **Rahmen auf Fotos:** Personen – ein Kopf oder eine ganze Gestalt – und Häuser lassen sich auf den Fotos des
   Materials einrahmen, in der Strom-App, auch per Berührung auf dem Telefon, oder mit `strom input regions`. Gebeten,
   Personen und Häuser auf einem Foto zu finden, schlägt der Agent Rahmen vor, und jeder wird auf dem Foto bestätigt
@@ -60,6 +65,11 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   nach dem Update einmal von selbst zurück, nach einer Sicherung.
   Ein Senden aus der Strom-App wird im Hintergrund geschrieben: die App weiß sofort, dass gesendet wird, und erfährt
   den Grund, wenn es nicht geschrieben wird.
+  Eine in der Strom-App entfernte Notiz – einer Person, eines Paares, eines Ereignisses oder eines Beteiligten – und
+  ein dort entfernter weiterer Name werden auch in der Forschung zurückgezogen, mit ihrer Geschichte
+  (`strom note restore` und `strom name restore` holen sie zurück); eine in der App überschriebene Notiz ist eine
+  Korrektur, nie eine zweite Notiz daneben. Was die Forschung seitdem geändert hat oder was ein Abgleich des Agenten
+  bei den eigenen Angaben findet, wird nicht zurückgezogen: das Senden sagt es mit dem Befehl, nie „nichts Neues“.
 - **Kleinere Korrekturen:** der Agent verlangt in seiner Sitzung nicht mehr vor jedem Befehl die ganze Übersicht;
   Git-Einstellungen einer Forschung, die ein Programm starten würden, werden mit Erklärung abgelehnt; bei einem einer
   Person zugeordneten Foto wird nicht mehr erneut gefragt, wen es zeigt; eine berichtigte Antwort ohne den erwarteten
@@ -81,6 +91,10 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   (`strom error`) verdeckt ganze Daten und Telefonnummern seiner Notiz. `strom query --years` findet ein Jahr innerhalb
   einer Spanne VON–BIS und ein ZWISCHEN–UND über die Jahre hinaus nur als „vielleicht“; die Vorfahren jeder Generation
   werden gefunden, und `--count` ist schnell.
+  Wenn eine Bedingung der selbständigen Arbeit von Hand gestartete Arbeit jetzt nicht startet, lässt sie sich ohne
+  Rückfrage starten (Einstellungen → Der Agent allein, oder `strom config set run.gate.anyway start`);
+  Arbeit, die von selbst läuft, wartet weiter, und eine Obergrenze wird nie überschritten. Jeder Text einer Liste aus
+  der Strom-App wird ohne die Zeichen übernommen, die seine Wörter umdrehen würden.
 
 ## 1.43.0
 

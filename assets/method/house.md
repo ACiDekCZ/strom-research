@@ -61,6 +61,33 @@ names, jurisdictions) — only what it lacks. Then:
     house add manual --town L0001 --what "<the listed monuments of the municipality, with their numbers>" --url https://example.org/monuments
     house add archive-only --town L0001 --archive "<regional archive>" --fond "<estate>" --signature "<book 3>" --what "<land register>"
 
+**Books of the municipality.** The books of its history are found by their
+title, never by the names of people in the full text of a library: the stem
+of the municipality's name in the title (its German name too, and the old
+print's way of writing it — a long s read as f). In a book found, read the
+whole section around the municipality, not a hit alone: its house numbers,
+old numbers and holders a hundred years back. The skeleton's summary names
+the book and its pages; each house takes what it says of its number in its
+own task. Only what the library shows to everyone is read — a book it keeps
+to its reading room is a tip by hand (`house add manual --town L0001 --what
+"<read in a library: the title, the year>"`). A historical gazetteer gives
+the parts of the village since the Middle Ages; a trade directory its mayor
+and tradesmen by name (a lead to residents, no house numbers).
+
+**What is kept, and where.** Where the list names a catalogue strom asks
+itself, ask it once for the municipality:
+
+    house funds --town L0001
+
+It lists the fonds that name it, each with its archive, its number and how
+accessible it is. A municipality of the same name elsewhere is told apart by
+its district, lordship or parish. Each fond that can hold the houses' holders
+(the land registers, the estate's books, the municipality's own records)
+goes into the skeleton with its archive, fond and number — never searched
+online further:
+
+    house add archive-only --town L0001 --archive "<regional archive>" --fond "<estate>, no. <its number>" --what "<land registers 1790–1850; partly accessible>" --url https://example.org/fond
+
 Pictures only under a free licence, each with its licence and what it shows
 (a number that can be read). Its houses are another task each: none of them here.
 <!-- end -->
@@ -81,6 +108,17 @@ Pictures only under a free licence, each with its licence and what it shows
    goes into the municipality's skeleton (`house add street --town L0001
    --name "<today>" --was "<earlier>" | --renumbered "<old → new>"`): every
    house of the street is located with it.
+
+   **Who and which — never by a name alone.** A name after the farm (the
+   house's name, "at the Lhotáks'") is not a surname: its holder need not be
+   called so — it is the house's name (`house add name`). A retired holder
+   living in the house is not by that the new holder's father: only what a
+   record says of them. A record found by the name of a municipality is
+   this one only by its district, lordship or parish: many places share a
+   name. In a town an address is not the house: a corner house has two
+   addresses, streets were renamed and renumbered — keep the addresses in
+   time (`house add street --town`), and the same person at another address
+   in another year is a lead, not a move.
 
    **The house cannot be identified** (gone, a renumbering not sure): ask the
    person at once — `strom task wait T0001 --on "…"` and
@@ -123,6 +161,14 @@ Pictures only under a free licence, each with its licence and what it shows
     house add archive-only A0001 --archive "<regional archive>" --fond "<district court>" --signature "<book 12>" --what "<land register>"
     house add manual A0001 --what "<the indication sketch: cadastral area, sheet 2, parcel 34>" --url https://example.org/sketch
     house add look-check A0001 --next none --text "<no picture of it; the sketch only by hand>"
+
+   **Dead ends, said once and in this order**: when the house was built
+   (the first record of its number), its old number before a renumbering,
+   and the time before the houses were first numbered — each an `unknown`
+   with what was gone through, never a guess to fill it. The 20th century
+   has gaps of its own (land books kept elsewhere, years with no complete
+   record, confiscations and allotments): the list says where — only in a
+   reading room, never looked for online.
 
    What was gone through before (the brief) is not gone through again; a house
    asked for again only adds what is missing. What is left by hand or in a

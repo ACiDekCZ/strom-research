@@ -7,7 +7,7 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
 
 ## 1.44.0
 
-*Připravuje se: bety do 1.44.0-beta.16. Oddíl bude úplný s vydáním.*
+*Připravuje se: bety do 1.44.0-beta.17. Oddíl bude úplný s vydáním.*
 
 - **Seznamy a odpovědi z aplikace Strom:** seznam zadaný v aplikaci Strom slovy se stane úkolem výzkumu: agent seznam
   naplní, u každé osoby s důvodem a pramenem, seznam jde dál upravovat ručně a osoba ručně odebraná se nikdy nevrátí
@@ -38,6 +38,10 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   něco nového. Domy celé obce jde zadat najednou – kde stojí, jejich historii i vyprávění – z aplikace
   Strom nebo `strom house locate --town`, nejdřív s náhledem, co to obnáší, a bez zápisu před souhlasem; polohu domu,
   jehož historie čeká, dohledá ta historie, ne samostatný úkol.
+  Kostra domů obce projde knihy jejích dějin podle názvu, historický místopisný slovník a adresář
+  své doby; strom vyhledá archivní fondy, které obec jmenují, v národním katalogu – každý s archivem, číslem
+  a přístupností (`strom house funds --town`) – a co je jen v badatelně, třeba pozemkové knihy 20. století, se zapíše
+  i s fondem. Staré obrázky se už nehledají ve zdroji, který neuvádí jejich licenci.
 - **Rámečky na fotkách:** osoby – hlava nebo celá postava – a domy jde na fotkách materiálu orámovat v aplikaci Strom,
   i dotykem na telefonu, nebo přes `strom input regions`. Na pokyn najít osoby a domy na fotce navrhne rámečky agent
   a každý se na fotce potvrdí, nebo zahodí; koho osoba ukazuje, navrhne jen podle souvislostí fotky, nikdy podle
@@ -51,6 +55,10 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   zapíše jako úprava; odeslání z aplikace Strom už nesmaže ořezy portrétů, které aplikace nemohla mít, a ořezy smazané
   dřívějším odesláním se po aktualizaci jednou samy vrátí, předtím se výzkum zazálohuje.
   Odeslání z aplikace Strom se zapisuje na pozadí: aplikace hned ví, že se posílá, a když se nezapíše, dozví se proč.
+  Poznámka odstraněná v aplikaci Strom – u osoby, páru, události nebo účastníka – a další jméno odstraněné tam se
+  stáhnou i ve výzkumu, s historií (`strom note restore` a `strom name restore` je vrátí); poznámka přepsaná v aplikaci
+  je oprava, nikdy druhá poznámka vedle ní. Co výzkum od té doby změnil nebo co synchronizace agenta najde
+  u uživatelových údajů, se nestáhne: odeslání to řekne i s příkazem, nikdy „nic nového“.
 - **Drobné opravy:** agent si ve své session už nevyžaduje celý přehled před každým příkazem; nastavení gitu výzkumu,
   která by spustila program, se odmítnou s vysvětlením; u fotky přiřazené k osobě se už znovu nezjišťuje, koho
   ukazuje; oprava odpovědi bez očekávané hodnoty řekne, co chybí; údaj ověřený proti originálům se k ověření znovu
@@ -66,6 +74,9 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   Oprava po aktualizaci proběhne jen se zálohou, která její výzkum obsahuje. Hlášení problému (`strom error`) skryje
   v poznámce celá data a telefonní čísla. `strom query --years` najde rok uvnitř rozpětí OD–DO a rozpětí MEZI–A
   přesahující zadané roky jen jako „možná“; najde předky všech generací a `--count` je rychlý.
+  Když podmínka samostatné práce teď nespouští práci spuštěnou ručně, jde ji spustit bez dotazu (Nastavení →
+  Samostatná práce agenta, nebo `strom config set run.gate.anyway start`); práce, která běží sama, dál čeká a strop
+  se nikdy nepřekročí. Každý text seznamu z aplikace Strom se bere bez znaků, které by obrátily jeho slova.
 
 ## 1.43.0
 

@@ -66,6 +66,8 @@ export interface UserConfig {
   stories?: string;
   /** The gate the agent working alone asks before each session (plugins/gates/<name>). */
   runGate?: string;
+  /** When the gate would not start the tasks a person starts by hand: ask (the default) or start (one line says so). */
+  runGateAnyway?: string;
   /** Before the agent starts from a link of the Strom app: ask (the default) or no — the person's standing yes (spec 123). */
   runConfirm?: string;
   /** A person's pace for the images of restricted archives: "<seconds> <requests an hour>" (core/terms.ts humanPace). */
@@ -372,6 +374,8 @@ export const SETTINGS: SettingDef[] = [
   { key: "web.perHost", env: "", tree: true, kind: "number", description: `web requests to one site (its mirrors with it) in one session through an agent's own web fetch (default ${WEB_PER_HOST}; past ${WEB_SOFT} they go slower and the agent builds a connector): past it a run refuses and a conversation asks you, and more pages of that site go through strom fetch with a connector — only you raise it. Counted for the computer too: the requests to the site of every session here within the last run.minutes count against it` },
   // Read from the config file only, changed by the user alone: the gate decides what working alone spends.
   { key: "run.gate", env: "", tree: false, kind: "plugin", description: "a condition on the agent working alone: the gate (plugins/gates/<name>) strom asks before each session of strom run — go on, wait or stop; its name, then what it is given (strom gate list; e.g. claude-usage 10: the Claude subscription's daily ration, 10 points in hand; claude-usage 10 --cap 95: and never past 95 % of the week, before every session of every run, no “start anyway”) — only you set it. Runs side by side on this computer ask it one at a time (the next once the session the gate let go has begun), and a plan limit one run meets holds every run of that agent here until it resets" },
+  // Read from the config file only, changed by the user alone: a standing "start anyway" past the gate's answer.
+  { key: "run.gate.anyway", env: "", tree: false, kind: "choice", choices: ["ask", "start"], description: "when the gate run.gate would not start the tasks a person starts by hand (strom run in their terminal, a link of the Strom app): ask (default — “start anyway?”) or start (started without the question, one line says so) — the agent working on and on by itself (--loop, --until), an agent's own strom run and a script keep to the gate as before, and no cap of the gate (--cap) is ever gone past; every research on this computer; only you set it" },
   // Read from the config file only, changed by the user alone: a standing yes to the agent's subscription or credit.
   { key: "run.confirm", env: "", tree: false, kind: "choice", choices: ["ask", "no"], description: "the question before the agent starts from a link of the Strom app (a conversation, a task, the work on the queue, a conflict left to the agent, the identification of places, the history of a house): ask (default — said and asked in the terminal) or no (started at once, one line says so; what says a price in money — save the history of a house asked for, its estimate one line —, a consent, a deletion, a request sent and the gate run.gate still ask; an agent's own command is never let through) — every research on this computer; only you set it, in your terminal or the Strom app on this computer" },
   // Read from the config file only, changed by the user alone: how fast strom may take images of an archive whose
@@ -519,6 +523,7 @@ const FIELDS: Record<string, string> = {
   "excerpts.for": "excerptsFor",
   "excerpts.mb": "excerptsMb",
   "run.gate": "runGate",
+  "run.gate.anyway": "runGateAnyway",
   "run.confirm": "runConfirm",
   "archive.pace": "archivePace",
   "browser.pace": "browserPace",
@@ -1181,6 +1186,11 @@ export class Settings {
   /** The gate of working alone, if the user set one (the config file only). */
   runGate(): string | undefined {
     return this.config.runGate || undefined;
+  }
+
+  /** When the gate would not start the tasks a person starts by hand: ask (the default) or start (the config file only, the person's). */
+  runGateAnyway(): "ask" | "start" {
+    return this.config.runGateAnyway === "start" ? "start" : "ask";
   }
 
   /** The question before the agent starts from a link of the Strom app: ask (the default) or no (the config file only, the person's). */

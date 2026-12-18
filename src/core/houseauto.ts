@@ -1150,7 +1150,7 @@ function townLines(rec: House | undefined): string[] {
     ...(rec.text ? [`  ${rec.text}`] : []),
     ...(rec.passed.length ? [`  gone through already (never again): ${rec.passed.map((x) => `${x.what}${x.url ? ` <${x.url}>` : ""}`).join("; ")}`] : []),
     ...(rec.manual.length ? [`  by hand only: ${rec.manual.map((x) => `${x.what}${x.url ? ` <${x.url}>` : ""}`).join("; ")}`] : []),
-    ...(rec.archiveOnly.length ? [`  only in a reading room: ${rec.archiveOnly.map((x) => [x.archive, x.fond, x.signature].filter(Boolean).join(", ")).join("; ")}`] : []),
+    ...(rec.archiveOnly.length ? [`  only in a reading room: ${rec.archiveOnly.map((x) => `${[x.archive, x.fond, x.signature].filter(Boolean).join(", ")}${x.what ? ` — ${x.what}` : ""}`).join("; ")}`] : []),
     ...(rec.maps.length ? [`  maps: ${rec.maps.map((m) => `${m.kind}${m.url ? ` <${m.url}>` : ""}`).join("; ")}`] : []),
     ...(rec.streets?.length ? [`  streets: ${rec.streets.map((s) => `${streetText(s)}${s.source ? ` ← ${s.source}` : s.url ? ` <${s.url}>` : ""}`).join("; ")}`] : []),
     ...(rec.fieldNames?.length ? [`  field names: ${rec.fieldNames.map((f) => `${f.name}${f.kind ? ` (${f.kind})` : ""}${f.house ? ` at no. ${f.house}` : ""}`).join("; ")}`] : []),

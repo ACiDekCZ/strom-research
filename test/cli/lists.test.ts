@@ -94,7 +94,8 @@ test("spec 190 U1: an agent reads the app's lists, makes one and puts people on 
     // the person's row: never taken off nor its note rewritten by an agent
     assert.equal((await fail(w, ["list", "remove", "l-1", "P0001", "--json"], AGENT)).json.code, "list.by-person");
     // a note in another script, NFD typed: kept NFC
-    await w.ok(["list", "note", "l-1", "P0002", "Лхотак – служил".normalize("NFD"), "--source", "S0003"], AGENT);
+    // (18. 12.: a bidi override and a zero width space in it taken out, as in a description)
+    await w.ok(["list", "note", "l-1", "P0002", "\u202EЛхотак\u202C – \u200Bслужил".normalize("NFD"), "--source", "S0003"], AGENT);
     assert.equal(itemOf(w, "l-1").data.personNotes[0].note, "Лхотак – служил (Чешская хроника Лготы)");
 
     // the person at the terminal takes P0002 off: remembered as taken off by hand; an agent never puts them back
@@ -106,8 +107,10 @@ test("spec 190 U1: an agent reads the app's lists, makes one and puts people on 
     assert.match((await w.ok(["list", "show", "l-1"])).out, /never put back: P0002 Mlhoslav Lhoták/u);
 
     // a list of the agent's own: origin agent; a second of the same name (any case, any accent) refused
-    const made = (await w.ok(["list", "create", "Lhotečtí mlynáři", "--json"], AGENT)).json.list;
+    // (18. 12.: its name without the format characters a bidi isolate or override brings)
+    const made = (await w.ok(["list", "create", "\u2067Lhotečtí\u2069 mlynáři\u202E", "--json"], AGENT)).json.list;
     assert.match(made.id, /^pl-[a-z0-9]{6,}$/u);
+    assert.equal(itemOf(w, made.id).data.name, "Lhotečtí mlynáři");
     assert.equal(itemOf(w, made.id).data.origin.by, "agent");
     assert.equal((await fail(w, ["list", "create", "LHOTECTI MLYNARI", "--json"], AGENT)).json.code, "list.exists");
     // what keeps itself up to date: only read

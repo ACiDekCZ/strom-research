@@ -7,7 +7,7 @@ The changes of each version in short. The full notes and the install lines are o
 
 ## 1.44.0
 
-*In preparation: the betas up to 1.44.0-beta.16. The section is complete with the release.*
+*In preparation: the betas up to 1.44.0-beta.17. The section is complete with the release.*
 
 - **Lists and answers from the Strom app:** a list asked for in the Strom app in words becomes a task of the research:
   the agent fills the list, each person with why and a source, the list stays to be edited by hand, and a person
@@ -40,6 +40,11 @@ The changes of each version in short. The full notes and the install lines are o
   stand, their history, their stories — from the Strom app or `strom house locate --town`, after a preview of what it
   takes and without writing anything before a yes; a house whose history waits is located by that history, not on
   its own.
+  The skeleton of a municipality's houses goes through the books of its history
+  found by their titles, the historical gazetteer and the trade directory of its time; strom looks up the archival
+  fonds that name the municipality in the national catalogue — each with its archive, number and accessibility
+  (`strom house funds --town`) — and what is kept only in a reading room, such as the land books of the 20th century,
+  is written with its fond. Old pictures are no longer looked for in a source that does not say their license.
 - **Frames on photos:** people — a head or a whole figure — and houses can be framed on the photos of the material,
   in the Strom app, also by touch on a phone, or with `strom input regions`. Asked to find people and houses on a
   photo, the agent proposes frames, and each is confirmed or discarded on the photo; who a person is, it suggests only
@@ -55,6 +60,11 @@ The changes of each version in short. The full notes and the install lines are o
   hold, and the crops an earlier send took off are put back once by themselves after the update, with a backup first.
   A send from the Strom app is written in the background: the app knows at once that it is being sent, and learns
   the reason when one is not written.
+  A note taken off in the Strom app — of a person, a couple, a fact or a participant — and another name taken off
+  there are taken off in the research too, with their history (`strom note restore` and `strom name restore` put them
+  back); a note written over in the app is a correction, never a second note beside it. What the research changed
+  since, or an agent's sync finds of the person's, is not taken off: the send says so and names the command, never
+  "nothing new".
 - **Smaller fixes:** the agent no longer asks for the whole orientation before each command in its session; a
   research's git settings that would run a program are refused and explained; a picture put at a person is never
   asked about again as to whom it shows; an answer set right without its expected value says what is missing; a fact
@@ -72,6 +82,10 @@ The changes of each version in short. The full notes and the install lines are o
   A fix made after an update runs only with a backup that holds its research. A problem report (`strom error`) masks
   whole dates and phone numbers of its note. `strom query --years` finds a year inside a span FROM–TO, and a BET–AND
   reaching beyond the years only as maybe; the ancestors of every generation are found, and `--count` is quick.
+  When a condition of working alone would not start the work started by hand now, it can start without the question
+  (Settings → The agent working alone, or `strom config set run.gate.anyway start`); work going on by itself still
+  waits, and a cap is never gone past. Every text of a list from the Strom app is taken without the characters that
+  would turn its words round.
 
 ## 1.43.0
 

@@ -59,6 +59,7 @@ import { isAgent } from "../core/which.ts";
 import { askHousesLocate, askHousesRequest, askHousesStory, HOUSE_BULK_MAX, previewHouses, type BulkKind } from "../core/housebulk.ts";
 import { askHouse, askHousePicture, askHousePictureFind, HOUSE_FIND_MAX, HOUSE_GROUP_MAX, houseAskEstimate, LOCATE_MAX, houseManualPanorama, houseTaskForMaterial } from "../core/houseauto.ts";
 import { cutLayer, fetchCut, findCandidates, findPoint, mapChance, type FindReport } from "../core/housefind.ts";
+import { FUNDS_MAX, findFunds, fundsText } from "../core/housefunds.ts";
 import { fetchHousePicture, HOUSE_PICTURE_MAX, pictureInput, putLookImage } from "../core/housepicture.ts";
 import { mapLayer, mapLayers } from "../core/maplayers.ts";
 import { rankTasks } from "../core/queue.ts";
@@ -471,6 +472,38 @@ register(
       if (!shared) throw new UsageError("no shared folder is set — strom keeps the pace of each host there", { code: "house.picture", hint: "strom setup" });
       const report = await findCandidates(tree, h, { shared, env: ctx.env, task: findTask(tree, h.id), privatePictures: ctx.settings.privatePictures(tree.config) });
       return { text: candidatesText(report), data: report as unknown as Record<string, unknown> };
+    },
+  },
+  {
+    path: ["house", "funds"],
+    summary: "What of a municipality is kept in archives: the fonds a catalogue strom asks names it, each with its archive, number and accessibility",
+    group: "sources",
+    tree: true,
+    description: [
+      "strom asks the catalogue of archival fonds of the municipality's region itself (where the list of its sources names",
+      "one: strom house sources --town) — never the agent's web tools: one request at the catalogue's pace, its answer kept",
+      `a month for the same words. Lists at most ${FUNDS_MAX} fonds that name it (its municipal office, estate, parish, school,`,
+      "district court …), each with its archive, its number in the national register of fonds, its years, how accessible",
+      "it is and its page; those of its district (its name's qualifier) first, then those that name it. An originator or a",
+      "place of the catalogue is no fond and is left out. Another municipality of the same name is told apart by its",
+      "district, lordship or parish. Each fond that can hold the houses' holders goes into the skeleton:",
+      "strom house add archive-only --town <L…> --archive … --fond \"<fond>, NAD <n>\" --what … --url <its page>.",
+    ].join("\n"),
+    options: [
+      { name: "town", type: "string", value: "<L…|name>", description: "the municipality (its place record)" },
+      { name: "name", type: "string", value: "<words>", description: "other words to look for (its old or German name, with its district)" },
+    ],
+    examples: ["strom house funds --town L0001", 'strom house funds --town L0001 --name "<old name>" --json'],
+    async run(ctx, { opts }) {
+      const tree = ctx.tree();
+      const townRef = opt(opts.town);
+      if (!townRef) throw new UsageError("which municipality?", { code: "house.body", hint: "strom house funds --town L0001 · strom house list" });
+      const place = findTown(tree, townRef);
+      const shared = ctx.settings.shared()?.value;
+      if (!shared) throw new UsageError("no shared folder is set — strom keeps the pace of each host there", { code: "house.picture", hint: "strom setup" });
+      const words = opt(opts.name);
+      const report = await findFunds(place, { shared, env: ctx.env, ...(words ? { words } : {}) });
+      return { text: fundsText(report), data: report as unknown as Record<string, unknown> };
     },
   },
   {
