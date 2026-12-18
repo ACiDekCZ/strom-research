@@ -13,13 +13,16 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { World, hasGit } from "../helpers.ts";
 import { Tree } from "../../src/core/tree.ts";
 import { exportGedcom } from "../../src/gedcom/export.ts";
-import type { Person } from "../../src/core/model.ts";
+import type { Event, Family, Name, Person } from "../../src/core/model.ts";
+import { ORIGINS_SETTLED, ORIGINS_TREE_SETTLED } from "../../src/core/originfix.ts";
+import { madeByResearch, type Makers } from "../../src/core/sync.ts";
 import { compareVersions } from "../../src/core/update.ts";
 
 const opts = { skip: !hasGit };
 const PERSON = { tty: true };
 /** As the Strom app's bridge writes a send: the person's. */
 const FROM_APP = { env: { STROM_FOR_APP: "1" } };
+const AGENT = { env: { CLAUDECODE: "1" } };
 
 const open = (w: World) => Tree.open(w.cwd, w.env);
 const gitHead = (w: World) => execFileSync("git", ["rev-parse", "HEAD"], { cwd: w.cwd, encoding: "utf8" }).trim();
@@ -230,6 +233,85 @@ test("with no state the file stands on, a note the file lacks is said only for a
     assert.notEqual(cut, appFile(w));
     const c = await w.ok(["sync", send(w, "cut.ged", cut), "--json"]);
     assert.deepEqual(gone(c.json.changes), [], JSON.stringify(c.json.changes));
+  } finally {
+    w.cleanup();
+  }
+});
+
+/**
+ * The research as a strom older than origins (spec 066) left it: no fact or name says whose it is, the origins not
+ * settled yet — the next start settles them (marking nothing of these: no import, no send of the app).
+ */
+function noOrigins(w: World): void {
+  const tree = open(w);
+  tree.withTreeLock(() => {
+    const all = [...tree.list<Person>("person"), ...tree.list<Family>("family")].map((p) => ({
+      ...p,
+      events: p.events.map(({ origin: _o, ...e }: Event) => e),
+      ...("names" in p ? { names: p.names.map(({ origin: _o, ...n }: Name) => n) } : {}),
+    }));
+    tree.putMany(all, [], { op: "tree.settle", targets: all.map((r) => r.id), summary: "as an older strom left it" }, (c) => {
+      c.settled = (c.settled ?? []).filter((x) => x !== ORIGINS_SETTLED && x !== ORIGINS_TREE_SETTLED);
+    });
+    tree.commit("As an older strom left it");
+  });
+}
+
+test("an older research's facts and names with no origin: an agent's sync takes off no note, godmother's note or name the user wrote — only says it; the research's own it takes off; the person's sync takes the user's off with their history (195, nález 1)", opts, async () => {
+  const w = await setUp();
+  try {
+    const chr = open(w).get<Person>("P0001")!.events.find((e) => e.kind === "CHR")!.id;
+    await w.ok(["event", "edit", chr, "--with", "godparent:Marie Lhotáková (selka z Lhoty)", "--reason", "slovo záznamu"], PERSON);
+    // the research's own fact with a note and a name (an agent's)
+    await w.ok(["event", "add", "P0002", "RESI", "--date", "1880", "--place", "Lhota", "--note", "Bydlí u Lhotů."], AGENT);
+    await w.ok(["name", "add", "P0002", "Lida /Lhotakova/"], AGENT);
+    noOrigins(w);
+    const was = (who: string) => open(w).get<Person>(who)!;
+    assert.ok([...was("P0001").events, ...was("P0002").events].every((e) => !e.origin) && was("P0001").names.every((n) => !n.origin));
+    const resi = was("P0002").events.find((e) => e.kind === "RESI")!.id;
+    const ged = version(appFile(w))
+      .replace(/\n2 NOTE Kmotr z Lhoty\./u, "")
+      .replace(/(\n3 NOTE selka z Lhoty)/u, "")
+      .replace(/1 NAME Wenzel \/Lhottak\/\n(?:2 .*\n)*/u, "")
+      .replace(/1 NAME Lida \/Lhotakova\/\n(?:2 .*\n)*/u, "")
+      .replace(/\n3 CONT Bydlí u Lhotů\./u, "");
+    for (const t of ["Kmotr z Lhoty", "selka z Lhoty", "Wenzel", "Lida", "Bydlí u Lhotů"]) assert.ok(!ged.includes(t), `${t}\n${ged}`);
+    const file = send(w, "older.ged", ged);
+    const r = await w.ok(["sync", file, "--apply", "--json"], AGENT);
+    const p1 = was("P0001");
+    const c = p1.events.find((e) => e.id === chr)!;
+    assert.equal(c.note, "Kmotr z Lhoty.", "the user's fact's note: taken off by nobody but the user");
+    assert.equal(c.participants?.find((x) => x.role === "godparent")?.note, "selka z Lhoty");
+    assert.ok(p1.names.some((n) => n.given === "Wenzel") && !p1.retractedNames?.length, "the user's name stays");
+    assert.deepEqual(
+      (r.json.skipped as { code: string; params: Record<string, string> }[]).filter((x) => x.code === "sync.origin").map((x) => x.params.event ?? x.params.person).sort(),
+      [chr, chr, "P0001"],
+      JSON.stringify(r.json),
+    );
+    // the research's own: taken off as before
+    const p2 = was("P0002");
+    assert.equal(p2.events.find((e) => e.id === resi)!.note, undefined, JSON.stringify(p2.events));
+    assert.deepEqual(p2.events.find((e) => e.id === resi)!.noteEdits?.map((x) => x.text), ["Bydlí u Lhotů."]);
+    assert.deepEqual(p2.retractedNames?.map((n) => n.given), ["Lida"]);
+    // the agent's sync undone; the person's (the Strom app's bridge): the user's taken off with their history, as before
+    await w.ok(["sync", "undo", r.json.input as string], PERSON);
+    assert.equal(was("P0002").events.find((e) => e.id === resi)!.note, "Bydlí u Lhotů.");
+    await w.ok(["sync", file, "--apply", "--json"], FROM_APP);
+    const after = was("P0001");
+    const e = after.events.find((x) => x.id === chr)!;
+    assert.equal(e.note, undefined);
+    assert.deepEqual(e.noteEdits?.map((x) => x.text), ["Kmotr z Lhoty."]);
+    assert.equal(e.participants?.find((x) => x.role === "godparent")?.note, undefined);
+    assert.deepEqual(after.retractedNames?.map((n) => n.given), ["Wenzel"]);
+    // nothing the history tells (an import, an older strom): the user's, never the research's
+    const none: Makers = { facts: new Map(), names: new Map(), since: "2026-11-09T12:00:00.000Z" };
+    assert.equal(madeByResearch(none, { fact: "E0099" }), false);
+    assert.equal(madeByResearch(none, { person: "P0099", name: { given: "Jan", surname: "Lhoták" } }), false);
+    // made by "user" since the origins were settled (a script, not the person): the research's, as an origin would say
+    none.facts.set("E0099", { by: "user", at: "2026-11-10T08:00:00.000Z" });
+    none.facts.set("E0098", { by: "user", at: "2026-09-22T13:57:37.202Z" });
+    assert.equal(madeByResearch(none, { fact: "E0099" }), true);
+    assert.equal(madeByResearch(none, { fact: "E0098" }), false);
   } finally {
     w.cleanup();
   }

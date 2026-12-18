@@ -51,6 +51,7 @@ import { jsonPrivacyOf, privacyOf } from "../gedcom/privacy.ts";
 import * as git from "./git.ts";
 import { now, Tree, typeOfId, type Op } from "./tree.ts";
 import { verifyConfirm } from "./verify.ts";
+import { ORIGINS_SETTLED } from "./originfix.ts";
 import { nameEid, parseNameEid } from "./namestatus.ts";
 import { actsAsArchive } from "./state.ts";
 import { appSides, claimOf } from "./conflicts.ts";
@@ -3429,6 +3430,68 @@ function nameBacked(tree: Tree, n: Name): boolean {
     const s = tree.get<Source>(c.source);
     return !!s && !s.retracted && !isCompiled(s);
   });
+}
+
+/** The operations that make a fact or a name (an event added, a person or a family with theirs, a name added). */
+const MAKING_OPS = new Set(["event.add", "person.add", "family.add", "person.name"]);
+const FACT_ID = /(?<![\p{L}\p{M}\p{N}])E\p{N}{4,}(?![\p{L}\p{M}\p{N}])/gu;
+/** The operation that settled the values' origins in a research (core/originfix.ts): from it on the person's writes say theirs. */
+const ORIGINS_SETTLE = (o: Op) => o.op === "origins.fix" || (o.op === "tree.settle" && o.summary.startsWith("where the values came from"));
+
+/** A value's making: who ("user" the person or a script, else an agent or a session) and when. */
+interface Made {
+  by: string;
+  at: string;
+}
+
+/** Who made each fact and each name, by the research's operations, and since when the person's writes say theirs. */
+export interface Makers {
+  facts: Map<string, Made>;
+  /** Per person: the summary's start of a name added and who added it, oldest first. */
+  names: Map<string, (Made & { name: string })[]>;
+  /** The last settling of origins ("" a research born so; none: one no strom marked yet). */
+  since?: string;
+}
+
+/** The makers of the facts and names of a research, read from its operation logs (kept in its cache). */
+export function makersOf(tree: Tree): Makers {
+  const facts = new Map<string, Made>();
+  const names = new Map<string, (Made & { name: string })[]>();
+  let since: string | undefined;
+  for (const o of tree.opsKept("makers-1", (x) => MAKING_OPS.has(x.op) || ORIGINS_SETTLE(x))) {
+    if (ORIGINS_SETTLE(o)) {
+      if (!since || o.at > since) since = o.at;
+      continue;
+    }
+    const ids = o.op === "event.add" ? o.targets.filter((t) => /^E\p{N}{4,}$/u.test(t)) : (o.summary.match(FACT_ID) ?? []);
+    for (const id of ids) if (!facts.has(id)) facts.set(id, { by: o.by, at: o.at });
+    const owner = o.targets[0];
+    if (!owner || typeOfId(owner) !== "person") continue;
+    const head = o.op === "person.name" ? `${owner} name ` : o.op === "person.add" ? `+${owner} ` : undefined;
+    if (!head || !o.summary.startsWith(head)) continue;
+    const list = names.get(owner) ?? [];
+    list.push({ name: o.summary.slice(head.length).normalize("NFC"), by: o.by, at: o.at });
+    names.set(owner, list);
+  }
+  // a research born with its origins settled (no settling operation): every write of it says whose it is
+  if (since === undefined && tree.config.settled?.includes(ORIGINS_SETTLED)) since = "";
+  return { facts, names, ...(since !== undefined ? { since } : {}) };
+}
+
+/**
+ * Whose a value with no origin is (spec 195): the research's where an agent or a session made it, or anyone once the
+ * research's origins were settled (the person's writes say theirs since); one made before by the person, or by nothing
+ * the history tells (an import, an older strom), the user's — never taken for the research's.
+ */
+export function madeByResearch(makers: Makers, of: { fact: string } | { person: string; name: Name }): boolean {
+  let made: Made | undefined;
+  if ("fact" in of) made = makers.facts.get(of.fact);
+  else {
+    const text = gedcomTitledName(of.name).normalize("NFC");
+    made = (makers.names.get(of.person) ?? []).find((m) => m.name === text || (m.name.startsWith(text) && /^[ ;]/u.test(m.name.slice(text.length))));
+  }
+  if (!made) return false;
+  return made.by !== "user" || (makers.since !== undefined && made.at > makers.since);
 }
 
 function eventById(tree: Tree, id: string | undefined): Event | undefined {
@@ -6837,6 +6900,14 @@ export function applySync(
     const v = verdictOf(tree, origin, parts, citations, { decidePerson: guard.decidePerson });
     return v.kind === "propose" ? v : undefined;
   };
+  // who made a fact or a name with no origin (spec 195): read once, when an agent's sync asks
+  let makers: Makers | undefined;
+  /** A fact's origin for the guard: one with none the user's, unless the research made it (an agent's sync only). */
+  const factOrigin = (e: Event): ValueOrigin<FactPart> | undefined =>
+    e.origin ?? (person || madeByResearch((makers ??= makersOf(tree)), { fact: e.id }) ? undefined : { by: "user" });
+  /** A name's origin for the guard: as a fact's. */
+  const nameOrigin = (owner: string, n: Name): Name["origin"] =>
+    n.origin ?? (person || madeByResearch((makers ??= makersOf(tree)), { person: owner, name: n }) ? undefined : { by: "user" });
   /** A proposal a change became: opened by this sync (its undo withdraws it), or the same one open already; said to the agent. */
   const proposal = (c: Change, what: string, why: "user" | "record" | "decide", x: { conflict: Conflict; again: boolean }) => {
     if (!x.again) applied.push({ do: "conflict.add", id: x.conflict.id });
@@ -7401,7 +7472,7 @@ export function applySync(
           const mine = c.was?.id ? eventById(tree, c.was.id) : undefined;
           if (!owner || !mine || mine.retracted || (!c.text && !c.gone) || (mine.note ?? "") !== (c.noteWas ?? "")) break;
           // not the person's sync: the note of a fact of the user's or an import's is changed by nobody but the user
-          const whose = mine.note ? verdict(mine.origin, FACT_PARTS, mine.citations) : undefined;
+          const whose = mine.note ? verdict(factOrigin(mine), FACT_PARTS, mine.citations) : undefined;
           if (whose) {
             kept(c, `${mine.id} is the ${whose.as === "user" ? "user's" : "imported family tree's"} fact: its note is changed by nobody but the user — tell the user`, { event: mine.id });
             break;
@@ -7443,7 +7514,7 @@ export function applySync(
           const w = c.wasPart;
           const at = before.findIndex((x) => x.role === w.role && (w.person ? x.person === w.person : !x.person && nameKey(x.name ?? "") === nameKey(w.name ?? "")) && noteLine(x.note ?? "") === noteLine(w.note ?? ""));
           if (at < 0) break;
-          const whose = w.note ? verdict(mine.origin, FACT_PARTS, mine.citations) : undefined;
+          const whose = w.note ? verdict(factOrigin(mine), FACT_PARTS, mine.citations) : undefined;
           if (whose) {
             kept(c, `${mine.id} is the ${whose.as === "user" ? "user's" : "imported family tree's"} fact: who it names is changed by nobody but the user — tell the user`, { event: mine.id });
             break;
@@ -7932,7 +8003,7 @@ export function applySync(
             // another name taken off in the app (spec 195 K4.1): taken back with its history, a record's stays
             const n = p.names.find((x) => x.kind !== "married" && x !== primaryName(p) && nameKey(gedcomName(x)) === nameKey(c.text!) && !nameBacked(tree, x));
             if (!n) break;
-            if (verdict(n.origin, NAME_PARTS, n.citations)) {
+            if (verdict(nameOrigin(p.id, n), NAME_PARTS, n.citations)) {
               kept(c, `the name ${gedcomName(n)} of ${p.id} is the user's or an imported family tree's: taken off by nobody but the user — tell the user`, { person: p.id });
               break;
             }
@@ -7944,7 +8015,7 @@ export function applySync(
           if (!p || at < 0) break;
           const gone = p.names[at]!;
           // not the person's sync: a name of the user's or an import's stays (no proposal takes a name off)
-          if (verdict(gone.origin, NAME_PARTS, gone.citations)) {
+          if (verdict(nameOrigin(p.id, gone), NAME_PARTS, gone.citations)) {
             kept(c, `the name ${gedcomName(gone)} of ${p.id} is the user's or an imported family tree's: taken off by nobody but the user — tell the user`, { person: p.id });
             break;
           }
