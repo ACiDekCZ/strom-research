@@ -484,9 +484,10 @@ register(
       "one: strom house sources --town) — never the agent's web tools: one request at the catalogue's pace, its answer kept",
       `a month for the same words. Lists at most ${FUNDS_MAX} fonds that name it (its municipal office, estate, parish, school,`,
       "district court …), each with its archive, its number in the national register of fonds, its years, how accessible",
-      "it is and its page. Another municipality of the same name is told apart by its district, lordship or parish. Each",
-      "fond that can hold the houses' holders goes into the skeleton: strom house add archive-only --town <L…> --archive …",
-      "--fond \"<fond>, NAD <n>\" --what … --url <its page>.",
+      "it is and its page; those of its district (its name's qualifier) first, then those that name it. An originator or a",
+      "place of the catalogue is no fond and is left out. Another municipality of the same name is told apart by its",
+      "district, lordship or parish. Each fond that can hold the houses' holders goes into the skeleton:",
+      "strom house add archive-only --town <L…> --archive … --fond \"<fond>, NAD <n>\" --what … --url <its page>.",
     ].join("\n"),
     options: [
       { name: "town", type: "string", value: "<L…|name>", description: "the municipality (its place record)" },

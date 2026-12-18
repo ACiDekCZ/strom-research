@@ -3,11 +3,16 @@
 // each fond with its archive, number, years, accessibility and page, credited with the catalogue's licence; a region
 // with no such catalogue (or no point) is not asked. The skeleton's fonds only in a reading room reach the brief of a
 // house's research with what they hold. The sources of a municipality's skeleton (T20): the books of the municipality
-// by title, the gazetteer, the directory, the fonds asked by strom; Europeana nowhere among them (T26). Synthetic data
-// only (made-up names), with diacritics, decomposed input and Cyrillic; a local server in the catalogue's place.
+// by title, the gazetteer, the directory, the fonds asked by strom; Europeana nowhere among them (T26). The catalogue's
+// answer in the shape the real one has (18. 12. N1–N3): an originator and a place among its fonds left out, a fond
+// with no number marked, those of the district first, no format character in the output or the kept answer.
+// Synthetic data only (made-up names), with diacritics, decomposed input and Cyrillic; a local server in the
+// catalogue's place.
 
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { World, hasGit } from "../helpers.ts";
@@ -16,7 +21,7 @@ import { Tree } from "../../src/core/tree.ts";
 import { testHooks } from "../../src/core/net.ts";
 import { houseOrigin, townOrigin } from "../../src/core/houses.ts";
 import { houseBrief } from "../../src/core/houseauto.ts";
-import { FUNDS_CREDIT, FUNDS_MAX, fundOf } from "../../src/core/housefunds.ts";
+import { FUNDS_CREDIT, FUNDS_FILTERS, FUNDS_MAX, districtOf, fundOf, rankFunds } from "../../src/core/housefunds.ts";
 import { houseSourceData, sourceChecklist, sourcesFor } from "../../src/core/housesources.ts";
 import type { Place, Task } from "../../src/core/model.ts";
 
@@ -29,8 +34,10 @@ after(() => {
   delete testHooks.sleep;
 });
 
+// one record of the catalogue's answer, as it comes: its type, its name "<archive>: <fond> <years>", its parts
 const item = (n: number, name: string, parts: Record<string, string>) => ({
   id: ID(n),
+  type: "FUND",
   name,
   parts: [{ type: "PT~FUND~INFO", items: Object.entries(parts).map(([type, value]) => ({ type, value, visible: true })) }],
 });
@@ -50,6 +57,11 @@ async function catalogue(): Promise<{ base: string; asked: unknown[]; close: () 
         JSON.stringify({
           count: 41,
           items: [
+            // the catalogue lists by id: a fond of another district before those of the municipality's own
+            item(8, "Státní okresní archiv Zálesí: Archiv obce Lhota 1880-1945", { TITLE: "Archiv obce Lhota", "CISLO~NAD": "55" }),
+            // an originator and a place its full text finds too (with or without their type): no fond, left out
+            { id: ID(3), type: "ORIGINATOR", name: "Cech kovářů Lhota (1871-1938 : Lhota, Lhotice, Česko)", parts: [] },
+            { id: ID(4), name: "Horní Lhota (Lhotice, Česko)" },
             item(1, "Státní okresní archiv Lhotice: Archiv obce Lhota 1850-1945", {
               TITLE: "Archiv obce Lhota",
               "CISLO~NAD": "1234",
@@ -58,6 +70,8 @@ async function catalogue(): Promise<{ base: string; asked: unknown[]; close: () 
               "FUND~THEMATIC~GROUP~TEXT": "Archivy obcí",
             }),
             item(2, "Státní oblastní archiv v Lhoticích: Velkostatek Lhota 1650-1850", { TITLE: "Velkostatek Lhota", "CISLO~NAD": "77", ACCESSIBILITY: "Částečně přístupný" }),
+            // format characters of its texts (a zero width space, a bidi override and isolate): gone; no number: marked
+            item(9, "Státní okresní archiv Zálesí: Spolek\u200b \u202eLhotáků 1900-1938", { TITLE: "Spolek\u200b \u202eLhotáků\u2066" }),
             { id: "not-an-id", name: "broken" },
           ],
         }),
@@ -68,7 +82,7 @@ async function catalogue(): Promise<{ base: string; asked: unknown[]; close: () 
   return { base: `http://127.0.0.1:${(s.address() as AddressInfo).port}`, asked, close: () => new Promise<void>((r) => s.close(() => r())) };
 }
 
-test("a fond of the catalogue's answer: its archive from its name, its own name, number, years and accessibility, its page; one with no id nothing; any script", () => {
+test("a fond of the catalogue's answer: its archive from its name, its own name, number, years and accessibility, its page; one with no id nothing; no fond (an originator, a place) nothing; no format character; any script", () => {
   assert.deepEqual(fundOf(item(5, "Státní okresní archiv Lhotice: Farní úřad Lhota 1700-1900", { "CISLO~NAD": "9", "UNIT~DATE": JSON.stringify({ from: "1700", to: "1900" }) })), {
     archive: "Státní okresní archiv Lhotice",
     fond: "Farní úřad Lhota 1700-1900",
@@ -79,6 +93,35 @@ test("a fond of the catalogue's answer: its archive from its name, its own name,
   assert.equal(fundOf({ id: "x", name: "y" }), undefined);
   assert.equal(fundOf(item(6, "", {})), undefined);
   assert.equal(fundOf(item(7, "Архив: Лхота", { TITLE: "Лхота" }))?.fond, "Лхота");
+  // N1: the shape of the real answer — an originator's name has " : " inside its brackets, a place's no archive at all
+  assert.equal(fundOf({ ...item(10, "Cech kovářů Lhota (1871-1938 : Lhota, Lhotice, Česko)", {}), type: "ORIGINATOR" }), undefined);
+  assert.equal(fundOf({ ...item(11, "Cech kovářů Lhota (1871-1938 : Lhota, Lhotice, Česko)", {}), type: undefined }), undefined);
+  assert.equal(fundOf({ ...item(12, "Horní Lhota (Lhotice, Česko)", {}), type: undefined }), undefined);
+  assert.equal(fundOf(item(13, "Lhota (Lhotice): Archiv obce", {})), undefined, "no archive before a bracket");
+  assert.equal(fundOf(item(14, ": Archiv obce Lhota", {})), undefined, "no archive at all");
+  assert.equal(fundOf(item(15, "Státní okresní archiv Lhotice: Farní úřad Lhota (1700 : 1900)", {}))?.archive, "Státní okresní archiv Lhotice");
+  // N3: no format character of its texts (written or as an entity); the joiners of a script kept; decomposed input in NFC
+  const f = fundOf(item(16, "Архив\u200b Лхотице: Фонд\u202e Лхота\u2067&#8203;", { TITLE: "Фонд\u202e Лхота\u200dа", ACCESSIBILITY: "Přístupný".normalize("NFD") + "\u200e" }))!;
+  assert.deepEqual([f.archive, f.fond, f.access], ["Архив Лхотице", "Фонд Лхота\u200dа", "Přístupný"]);
+});
+
+test("the fonds of the municipality's district first, then those that name it, then the rest, each group as the catalogue gave it (N2); its district from its name's qualifier", () => {
+  assert.equal(districtOf("Lhota (okres Lhotice)"), "Lhotice");
+  assert.equal(districtOf("Lhota, Lhotice".normalize("NFD")), "Lhotice");
+  assert.equal(districtOf("Лхота (район Лхотице)"), "Лхотице");
+  assert.equal(districtOf("Lhota"), undefined);
+  assert.equal(districtOf("Lhota (u)"), undefined);
+  const fund = (archive: string, fond: string, n: number) => ({ archive, fond, url: `https://portal.nacr.cz/aron/apu/${ID(n)}` });
+  const funds = [
+    fund("Státní okresní archiv Zálesí", "Lesní závod Zálesí", 1),
+    fund("Státní okresní archiv Zálesí", "Archiv obce Horní Lhota", 2),
+    fund("Státní okresní archiv Zálesí", "Lhotárna", 3),
+    fund("Státní oblastní archiv v Lhoticích", "Velkostatek Lhota", 4),
+    fund("Státní okresní archiv Lhotice", "Cech kovářů", 5),
+  ];
+  assert.deepEqual(rankFunds(funds, "Lhota", "Lhotice").map((f) => f.url.slice(-1)), ["4", "5", "2", "1", "3"]);
+  assert.deepEqual(rankFunds(funds, "Lhota", undefined).map((f) => f.url.slice(-1)), ["2", "4", "1", "3", "5"]);
+  assert.deepEqual(rankFunds(funds, "LHOTA".normalize("NFD"), "lhotice").map((f) => f.url.slice(-1)), ["4", "5", "2", "1", "3"]);
 });
 
 test("the sources of a municipality's skeleton (T20, T21, T26): books by title, the gazetteer, the directory, the fonds asked by strom; the 20th century's land books by hand; Europeana nowhere", () => {
@@ -113,16 +156,39 @@ test("strom house funds: the catalogue asked once for the municipality's name (N
     assert.match(r.out, /fonds of L0001 Lhota \(okres Lhotice\) \(asked: "Lhota"\)/u, r.out);
     assert.match(r.out, /- Státní okresní archiv Lhotice: Archiv obce Lhota \(1850–1945\), NAD 1234 — Přístupný \[Archivy obcí\] <https:\/\/portal\.nacr\.cz\/aron\/apu\/00000000-0000-4000-8000-000000000001>/u, r.out);
     assert.match(r.out, /Velkostatek Lhota, NAD 77 — Částečně přístupný/u);
-    assert.match(r.out, /39 more: narrow the words/u);
+    // N1: only fonds, each with its archive; N2: those of the district first
+    const listed = r.out.split("\n").filter((l) => l.startsWith("- "));
+    assert.deepEqual(listed.map((l) => l.slice(-3, -1)), ["01", "02", "08", "09"], r.out);
+    assert.ok(listed.every((l) => /^- Státní (okresní|oblastní) archiv/u.test(l)), r.out);
+    assert.doesNotMatch(r.out, /\?: |Cech kovářů Lhota|Horní Lhota|1871-1938/u);
+    assert.match(r.out, /those of the district Lhotice first/u);
+    assert.match(r.out, /- Státní okresní archiv Zálesí: Spolek Lhotáků, no NAD in the catalogue </u);
+    assert.match(r.out, /3 record\(s\) of the answer left out: no fond with its archive \(an originator, a place\)/u);
+    assert.match(r.out, /34 more: narrow the words \(--name "Lhota Lhotice"\)/u);
+    // N3: no format character in the output or the kept answer
+    const kept = fs.readFileSync(path.join(w.home, "shared", "net", "funds.json"), "utf8");
+    for (const t of [r.out, kept]) assert.doesNotMatch(t, /(?![\u200c\u200d])\p{Cf}/u);
     assert.ok(r.out.includes(`credit: ${FUNDS_CREDIT}`));
     assert.match(r.out, /strom house add archive-only --town L0001 --archive "<archive>" --fond "<fond>, NAD <n>"/u);
-    assert.deepEqual(srv.asked, [{ filters: [{ operation: "FTX", value: "Lhota" }], sort: [], offset: 0, size: FUNDS_MAX, aggregations: [] }]);
+    assert.deepEqual(srv.asked, [{ filters: [{ field: "type", operation: "EQ", value: "FUND" }, { operation: "FTX", value: "Lhota" }], sort: [], offset: 0, size: FUNDS_MAX, aggregations: [] }]);
+    assert.deepEqual((srv.asked[0] as { filters: unknown }).filters, FUNDS_FILTERS("Lhota"));
     // asked again within the month: kept, not asked; other words: asked
     const j = (await w.ok(["house", "funds", "--town", "L0001", "--json"], AGENT)).json;
-    assert.deepEqual([j.count, j.funds.length, j.funds[1].nad], [41, 2, "77"]);
+    assert.deepEqual([j.count, j.left, j.district, j.funds.length, j.funds[1].nad], [41, 3, "Lhotice", 4, "77"]);
     assert.equal(srv.asked.length, 1);
     await w.ok(["house", "funds", "--town", "L0001", "--name", "Lhota u Lhotic"], AGENT);
-    assert.equal((srv.asked[1] as { filters: { value: string }[] }).filters[0]!.value, "Lhota u Lhotic");
+    assert.equal((srv.asked[1] as { filters: { value: string }[] }).filters[1]!.value, "Lhota u Lhotic");
+    // an answer kept by an older strom (a format character, an originator listed as "?"): listed as now, not asked
+    const file = path.join(w.home, "shared", "net", "funds.json");
+    const old = JSON.parse(fs.readFileSync(file, "utf8"));
+    old["lhota"].funds.push({ archive: "?", fond: "Horní Lhota (Lhotice, Česko)", url: `https://portal.nacr.cz/aron/apu/${ID(20)}` });
+    old["lhota"].funds.push({ archive: "Cech kovářů Lhota (1871-1938 ", fond: "Lhota, Lhotice, Česko)", url: `https://portal.nacr.cz/aron/apu/${ID(21)}` });
+    old["lhota"].funds[0].fond = "Archiv\u200b obce\u202e Lhota";
+    fs.writeFileSync(file, JSON.stringify(old));
+    const again = (await w.ok(["house", "funds", "--town", "L0001", "--json"], AGENT)).json;
+    assert.equal(srv.asked.length, 2);
+    assert.deepEqual([again.left, again.funds.length, again.funds[2].fond], [5, 4, "Archiv obce Lhota"]);
+    assert.doesNotMatch(JSON.stringify(again), /(?![\u200c\u200d])\p{Cf}/u);
     // a municipality no region with a catalogue holds: not asked
     await w.ok(["place", "add", "Лхота", "--kind", "village", "--lat", "40.0", "--lon", "-3.7"]);
     const far = (await w.ok(["house", "funds", "--town", "L0002", "--json"], AGENT)).json;

@@ -16,7 +16,7 @@ import path from "node:path";
 import { politeRequest, testHooks, NetError } from "./net.ts";
 import { formatOf } from "../image/index.ts";
 import { freeLicence } from "./houses.ts";
-import { foldText } from "./text.ts";
+import { foldText, withoutFormat } from "./text.ts";
 import { readJsonIfExists } from "./json.ts";
 import { readAsset } from "./assets.ts";
 import { mapLayers, inBox, type MapLayer } from "./maplayers.ts";
@@ -229,10 +229,14 @@ async function askJsonOnce(url: string, a: Asker): Promise<any> {
   }
 }
 
-/** Plain text of a piece of Commons' HTML (an author, a description): tags gone, entities read, spaces one. */
+/**
+ * Plain text of a piece of a catalogue's HTML or text (Commons' author or description, an archival catalogue's fond):
+ * tags gone, entities read, no control or format characters (a bidi override, a zero width space — read or written as
+ * an entity; the joiners ZWJ and ZWNJ kept: withoutFormat), spaces one.
+ */
 export function plainText(html: unknown, max = 300): string | undefined {
   if (typeof html !== "string") return undefined;
-  const t = html
+  const t = withoutFormat(html
     .replace(/<[^>]*>/gu, " ")
     .replace(/&nbsp;/gu, " ")
     .replace(/&amp;/gu, "&")
@@ -241,6 +245,8 @@ export function plainText(html: unknown, max = 300): string | undefined {
     .replace(/&quot;/gu, '"')
     .replace(/&#0*39;/gu, "'")
     .replace(/&#(\d+);/gu, (_m, d: string) => String.fromCodePoint(Math.min(Number(d), 0x10ffff)))
+    .replace(/&#x([\da-f]+);/giu, (_m, h: string) => String.fromCodePoint(Math.min(parseInt(h, 16), 0x10ffff)))
+    .replace(/\p{Cc}/gu, " "))
     .replace(/\s+/gu, " ")
     .trim()
     .normalize("NFC");
