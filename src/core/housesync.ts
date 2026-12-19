@@ -370,7 +370,10 @@ export function planHouses(tree: Tree, houses: Map<string, SHouse> | undefined, 
     }
     if (h.loc && !was.some((b) => b.loc && samePoint(b.loc, h.loc!) && b.loc.how === h.loc!.how)) {
       const l = rec?.location;
-      if (!(personsPoint(l) && l.confirmed && samePoint(l, h.loc) && pointHow(l) === h.loc.how)) out.push({ ...base, what: "location", location: h.loc });
+      // the research's own point the same: anybody's but the person's sync would only write it as the research's again,
+      // which the file for the app never gives back — the app keeps its point and every send proposed it anew (1219)
+      const same = !tree.personWrites && !!l && samePoint(l, h.loc);
+      if (!same && !(personsPoint(l) && l.confirmed && samePoint(l, h.loc) && pointHow(l) === h.loc.how)) out.push({ ...base, what: "location", location: h.loc });
     }
     if (h.hideLoc && !rec?.hideLocation && !was.some((b) => b.hideLoc)) out.push({ ...base, what: "hideLocation" });
     const reveal = h.reveal.filter((id) => !rec?.reveal?.includes(id) && !was.some((b) => b.reveal.has(id)));
