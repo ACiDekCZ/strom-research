@@ -24,6 +24,7 @@ interface TermsFile {
   house: string[];
   numbered: string[];
   prepositions?: Record<string, string[]>;
+  states?: string[];
 }
 
 interface Terms {
@@ -36,6 +37,8 @@ interface Terms {
   numbered: Set<string>;
   /** Words before a municipality written in a sentence ("v", "in"), folded. */
   prepositions: Set<string>;
+  /** The names of states ("Polsko", "Italia", "Rakousko-Uhersko"), folded: never a municipality. */
+  states: Set<string>;
 }
 
 /** A word as written: letters, marks and numbers, a dot at its end kept ("č.", "nám."); "№" a word of its own. */
@@ -63,6 +66,7 @@ export function streetTerms(): Terms {
     house: (f.house ?? []).map(words).filter((w) => w.length).sort((a, b) => b.length - a.length),
     numbered: new Set((f.numbered ?? []).map((w) => foldText(w))),
     prepositions: new Set(Object.values(f.prepositions ?? {}).flat().map((w) => foldText(w))),
+    states: new Set((f.states ?? []).map((w) => foldText(w.replace(/\s+/gu, " ").trim()))),
   };
   return terms;
 }
@@ -207,6 +211,8 @@ export interface StreetSplit {
  * a street the research's houses at the same municipality name (`known`: "Lhota, Dlouhá" where a house is "Dlouhá 88"),
  * a part after the municipality of words and a house number ("Lhota, Dlouhá 12"). A second part that is none of these
  * (a part of the village, a parish, a district, the municipality's own name with a number: "Praha, Praha 5") stays.
+ * Nothing where only a state would be left as the place ("Polsko, Tykocin": the municipality after it), a marker of a
+ * house number excepted.
  */
 export function splitStreet(place: string, known?: (town: string) => ReadonlySet<string> | undefined): StreetSplit | undefined {
   const text = place.normalize("NFC");
@@ -217,6 +223,7 @@ export function splitStreet(place: string, known?: (town: string) => ReadonlySet
   const house: string[] = [];
   let by: StreetSplit["by"] = "word";
   let sentence = false;
+  let marked = false;
   for (const [i, part] of parts.entries()) {
     const toks = tokens(part);
     if (!toks.length) continue;
@@ -226,6 +233,7 @@ export function splitStreet(place: string, known?: (town: string) => ReadonlySet
     const free = i > 0 || parts.length > 1;
     if (free && tail && tail.at === 0) {
       // numbers alone, or with their marker: the house number ("12", "č. p. 12")
+      if (tail.at < tail.number) marked = true;
       house.push(part.slice(toks[tail.number]!.start).trim());
       continue;
     }
@@ -250,6 +258,7 @@ export function splitStreet(place: string, known?: (town: string) => ReadonlySet
       const words = sentenceWords(part, toks.slice(0, tail.at));
       if (!words.town) continue;
       if (words.sentence) sentence = true;
+      marked = true;
       keep.push(words.town);
       house.push(part.slice(toks[tail.number]!.start).trim());
       continue;
@@ -257,7 +266,22 @@ export function splitStreet(place: string, known?: (town: string) => ReadonlySet
     keep.push(part);
   }
   if (!house.length || !keep.length || !keep[0]) return undefined;
+  // only a state left as the place ("Polsko, Tykocin", "Italia, Barolo 3"): the part after it is the municipality, its
+  // name or its number no street — unless a marker says it is a house number ("Polsko, čp. 12")
+  if (!marked && keep.every(isState)) return undefined;
   return { town: keep.join(", "), house: house.join(" "), by, ...(sentence ? { sentence: true as const } : {}) };
+}
+
+/** Whether a part of a place is a state ("Polsko", "Itálie", "Rakousko-Uhersko"; assets/terms/streets.json "states"). */
+export function isState(part: string): boolean {
+  const f = foldText(part.normalize("NFC").replace(/\s+/gu, " ").trim());
+  return !!f && streetTerms().states.has(f);
+}
+
+/** Whether a place begins with a state and goes on after it ("Polsko, Tykocin"): its first part is no municipality. */
+export function stateFirst(place: string): boolean {
+  const parts = place.normalize("NFC").split(",").map((p) => p.trim()).filter(Boolean);
+  return parts.length > 1 && isState(parts[0]!);
 }
 
 /**
@@ -468,7 +492,7 @@ export function streetsOf(tree: Tree): Streets {
     const b = bareNumber(place);
     if (!b) return undefined;
     const key = foldText(b.name);
-    if (!towns.has(key) || parts.has(key) || numberedTown(b.name)) return undefined;
+    if (!towns.has(key) || parts.has(key) || numberedTown(b.name) || isState(b.name)) return undefined;
     const a = answers[key];
     return { ...b, key, ...(a ? { houses: a.houses } : {}) };
   };

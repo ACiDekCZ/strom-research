@@ -6,7 +6,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { bareNumber, houseRowKey, houseWith, numberedTown, splitStreet } from "../../../src/core/streets.ts";
+import { bareNumber, houseRowKey, houseWith, isState, numberedTown, splitStreet } from "../../../src/core/streets.ts";
 import { foldText } from "../../../src/core/text.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -61,7 +61,21 @@ const split: { place: string; known?: Record<string, string[]>; note?: string }[
   { place: "Lhota 16", note: "a number alone after the name: see bare" },
   { place: "Praha 5" },
   { place: "Brno 2" },
+  // a state is never the municipality: nothing where it alone would be left, a marker of a house number excepted
+  { place: "Polsko, Tykocin", known: { polsko: ["tykocin"] }, note: "a municipality after its state: no street of the state" },
+  { place: "Polsko, Tykocin 5", note: "the municipality with its number after the state" },
+  { place: "POLSKO, Tykocin 5" },
+  { place: "Polska, Tykocin 5" },
+  { place: "Italia, Barolo 3" },
+  { place: "Россия, Лхота 5" },
+  { place: "Polsko, 12" },
+  { place: "Polsko, čp. 12", note: "a marker says the house" },
+  { place: "Itálie, Barolo, Via Roma 3", note: "the state stays with the municipality" },
+  { place: "Praha, Lhotákova 23" },
 ];
+
+/** Whether a place's part is a state (assets/terms/streets.json states, written by make-states.ts): any language, folded. */
+const states = ["Polsko", "POLSKO", "Polska", "Poland", "Česko", "Československo", "Rakousko-Uhersko", "Deutschland", "Россия", "Itálie", "Lhota", "Praha", "Tykocin", "Böhmen"];
 
 const bare = [
   "Lhota 16",
@@ -117,6 +131,9 @@ const houseKeys: { town: string; house: string; note?: string }[] = [
   { town: "Лхота", house: "д. 5" },
   { town: "Лхота", house: "ул. Ленина 5" },
   { town: "Łódź", house: "12" },
+  { town: "Itálie, Barolo", house: "1", note: "the whole place: another municipality of one state is another house" },
+  { town: "Itálie, Alba", house: "1" },
+  { town: "Polsko, Tykocin", house: "5" },
 ];
 
 const out = {
@@ -131,12 +148,14 @@ const out = {
     "fold: foldText — how every word is compared (NFD, marks dropped, ß ss, ł l, đ d, ø o, æ ae, œ oe, þ th, lower case, spaces one). " +
     "house: the key of a house over the bridge (spec 030 K1.1a) — placeKey(town) + \"|\" + houseKey(house) as the app computes them " +
     "(strom-beta src/places.ts), the town as the GEDCOM writes the place of the fact; NFD input the same. " +
+    "state: isState(name) — a place's part that is a state, never a municipality (split leaves no state alone as the place). " +
     "Written by test/fixtures/streets/make-cases.ts.",
   split: split.map((c) => ({ ...c, expect: splitStreet(c.place, c.known ? known(c.known) : undefined) ?? null })),
   bare: bare.map((place) => ({ place, expect: bareNumber(place) ?? null })),
   numbered: numbered.map((name) => ({ name, expect: numberedTown(name) })),
   fold: folds.map((text) => ({ text, expect: foldText(text) })),
   house: houseKeys.map((c) => ({ ...c, expect: houseRowKey(c.town, c.house) })),
+  state: states.map((name) => ({ name, expect: isState(name) })),
   houseWith: houses.map(([street, had]) => ({ street, ...(had !== undefined ? { had } : {}), expect: houseWith(street, had) ?? null })),
 };
 fs.writeFileSync(path.join(here, "cases.json"), JSON.stringify(out, null, 2) + "\n");

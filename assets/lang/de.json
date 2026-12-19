@@ -1541,6 +1541,8 @@
   "ui.house.head": "Haus|Gemeinde|Nr.|Name|Personen|Jahre|Stand",
   "ui.house.none": "Im Stammbaum gibt es noch kein Haus: keine Angabe nennt eine Hausnummer, und kein Haus wurde hinzugefügt.",
   "ui.house.key": "Schlüssel",
+  "ui.house.keys": "Auch als",
+  "ui.house.joined": "Mit ihm gehalten, anderer Ort (Trennen nur auf Wunsch)",
   "ui.house.persons": "Personen des Stammbaums",
   "ui.house.question": "Frage",
   "ui.house.numbers": "Nummern im Lauf der Zeit",

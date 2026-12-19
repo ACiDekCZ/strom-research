@@ -139,6 +139,9 @@ function showText(tree: Tree, row: HouseRow, v: Record<string, unknown>): string
   return lines(
     head,
     `${ui(lang, "ui.house.key")}: ${row.key}`,
+    row.keys?.length ? `${ui(lang, "ui.house.keys")}: ${row.keys.join(", ")}` : undefined,
+    // what a record held by its key of an older strom (1219) though its facts are of another place: told, never torn off
+    part("ui.house.joined", row.joined ?? []),
     people.length ? `${ui(lang, "ui.house.persons")}: ${people.join(", ")}${row.years ? ` (${row.years.from === row.years.to ? row.years.from : `${row.years.from}–${row.years.to}`})` : ""}` : undefined,
     row.question ? `${ui(lang, "ui.house.question")}: ${row.question.id} ${row.question.text}` : undefined,
     // the houses the person joined with this one, and those they told apart from it (the app's _SAME, _NOTSAME)

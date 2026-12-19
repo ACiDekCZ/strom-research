@@ -1541,6 +1541,8 @@
   "ui.house.head": "Dům|Obec|Č.|Jméno|Lidé|Roky|Stav",
   "ui.house.none": "V rodokmenu zatím není žádný dům: žádný údaj neuvádí číslo domu a žádný dům nebyl přidán.",
   "ui.house.key": "Klíč",
+  "ui.house.keys": "Bere se i za",
+  "ui.house.joined": "Drženo s ním, jiné místo (rozdělit jen na požádání)",
   "ui.house.persons": "Lidé z rodokmenu",
   "ui.house.question": "Otázka",
   "ui.house.numbers": "Čísla v čase",

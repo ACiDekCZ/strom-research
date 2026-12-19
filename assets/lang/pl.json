@@ -1541,6 +1541,8 @@
   "ui.house.head": "Dom|Miejscowość|Nr|Nazwa|Osoby|Lata|Stan",
   "ui.house.none": "W drzewie nie ma jeszcze żadnego domu: żadna informacja nie podaje numeru domu i żaden dom nie został dodany.",
   "ui.house.key": "Klucz",
+  "ui.house.keys": "Także jako",
+  "ui.house.joined": "Trzymane z nim, inne miejsce (rozdzielenie tylko na prośbę)",
   "ui.house.persons": "Osoby z drzewa",
   "ui.house.question": "Pytanie",
   "ui.house.numbers": "Numery w czasie",

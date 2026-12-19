@@ -82,6 +82,8 @@ export const UI = {
   "ui.house.head": "House|Municipality|No.|Name|People|Years|State",
   "ui.house.none": "No house in the family tree yet: no fact gives a house number, and no house was added.",
   "ui.house.key": "Key",
+  "ui.house.keys": "Also taken for it",
+  "ui.house.joined": "Held with it, of another place (split only on request)",
   "ui.house.persons": "People of the family tree",
   "ui.house.question": "Question",
   "ui.house.numbers": "Numbers in time",
