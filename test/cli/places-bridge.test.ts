@@ -341,6 +341,7 @@ test("bridge: the history's packing gives way to the person — GET /places and 
     const held = () => fs.existsSync(atGc) && fs.existsSync(lock) && /"yields":true/.test(fs.readFileSync(lock, "utf8"));
     for (let i = 0; i < 300 && !held(); i++) await new Promise((ok) => setTimeout(ok, 50));
     assert.ok(held(), "the packing holds the tree");
+    assert.ok((await ask(`${info.url}/status?app=3.19.0`)).body.features.includes("busy.holding"));
     // a read of the places: never refused for a packing
     const g = await ask(`${info.url}/places`);
     assert.equal(g.status, 200, JSON.stringify(g.body));
