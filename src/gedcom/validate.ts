@@ -69,7 +69,8 @@ const CHILDREN: Record<string, string[]> = {
   "_STROM_EDGE._JOIN": ["_VAR", "_ISLAND", "_HELD"],
   // a value of a conflict the app decides by side: its side, a sex as M, F or U
   // a value's or a decision's source the person deleted (spec 117): in place of its SOUR
-  _STROM_VALUE: ["SOUR", "_STROM_SIDE", "_STROM_RAW", "_STROM_RETRACTED", "_STROM_FAM", "_STROM_PARENT", "_STROM_EFFECT", "_STROM_SENT"],
+  // and under a decision the value it chose, as the fact holds it (spec 196 §G.1)
+  _STROM_VALUE: ["SOUR", "_STROM_SIDE", "_STROM_RAW", "_STROM_RETRACTED", "_STROM_FAM", "_STROM_PARENT", "_STROM_EFFECT", "_STROM_SENT", "_STROM_VALUE"],
   "INDI.NAME": ["TYPE", "GIVN", "SURN", "NPFX", "NSFX", "NICK", "SPFX", "SOUR", "NOTE", "_STROM_PRIMARY", "_STROM_ORIGIN", "_STROM_WAS", "_STROM_STATUS", "_STROM_EID", "_STROM_CONFIRMED", "_STROM_VERIFY", "_STROM_CHECKED"],
   // a family tree's value changed since: its import, the part, the key to put it back
   _STROM_WAS: ["_STROM_IMPORT", "_PART", "_REF"],
@@ -128,7 +129,7 @@ const CHILDREN: Record<string, string[]> = {
 };
 
 /** Values the Strom app joins from CONC lines though GEDCOM 5.5.1 gives them none: a long place, name, label (its file). */
-const JOINED_TAGS = new Set(["PLAC", "NAME", "_WITN", "PAGE", "TYPE", "SOUR", "REFN", "AGE", "_STROM_WAS"]);
+const JOINED_TAGS = new Set(["PLAC", "NAME", "_WITN", "PAGE", "TYPE", "SOUR", "REFN", "AGE", "_STROM_WAS", "_STROM_VALUE"]);
 const TEXT_TAGS = new Set(["_STROM_FOLIO", "_STROM_IMAGE", "_STROM_LOCATOR", "_ON", "_STROM_WHY", "_WHY", "_STROM_SRC", "_STROM_UNLOCATED", "_STROM_NEEDS", "NOTE", "TEXT", "TITL", "PAGE", "AUTH", "PUBL", "_STORY", "DATA", "COPR", "ADDR", "CAUS", "FILE", "_URL", "WWW", "VAL", "DECI", "_AGAINST"]);
 const EXTENSIONS = new Set([
   "_STORY", "_WITN", "_FREL", "_MREL", "_STROM_KIND", "_URL", "_STROM_TREE", "_STROM_HEAD", "_STROM_LINKS", "_STROM_CLIP",
@@ -137,6 +138,8 @@ const EXTENSIONS = new Set([
   "_STROM_CHILD", "_STROM_FAM", "_STROM_PARENT", "_STROM_EFFECT", "_STROM_SENT",
   // a conflict to be looked at again, the deleted source of a value or decision (spec 117)
   "_STROM_REVIEW", "_STROM_RETRACTED",
+  // the value a decision chose (spec 196 §G.1)
+  "_STROM_VALUE",
   // where the tree ends (_STROM_EDGE) and the families nothing links to it (_STROM_ISLAND), with their parts
   "_STROM_EDGE", "_STROM_ISLAND", "_SCOPE", "_RESEARCH", "_GEN", "_END", "_NEXT", "_EST", "_BASIS", "_RECORDS", "_BOOK", "_ACCESS", "_WEAK",
   "_COVERED", "_NORECORDS", "_TASK", "_LEVEL", "_POS", "_HELD", "_UNTIL", "_TRIED", "_HYPO", "_JOIN", "_ISLAND", "_TEST", "_CONFLICT",
