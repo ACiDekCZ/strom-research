@@ -736,7 +736,6 @@
   "ui.wait.branch.done.never": "✓ Der Zweig wird nicht erforscht: Seine Aufgaben warten, nichts gelöscht. Zurück zur Voreinstellung: Einstellungen → Der Agent allein → Arbeit außerhalb der Linien.",
   "ui.waiting.place.conflict": "{place}: die Lage auf der Karte gegen die Einträge",
   "ui.waiting.place.form": "{place}: wie die Angaben den Ort schreiben",
-  "ui.waiting.place.on": "Personen: {n}{years}",
   "ui.wait.place.pick": "Welcher ist es?",
   "ui.wait.place.current": "Jetzt auf der Karte: {lat}, {lon} ({by})",
   "ui.wait.place.by.research": "von der Forschung bestimmt",

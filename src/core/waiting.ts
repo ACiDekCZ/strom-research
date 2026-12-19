@@ -687,14 +687,15 @@ export function waitingFor(tree: Tree, o: WaitingOptions = {}): Waiting[] {
     for (const a of placeQuestions(tree)) {
       const q = a.question;
       const name = a.place.names[0]?.name ?? a.place.id;
-      const years = a.years ? `, ${a.years[0] === a.years[1] ? a.years[0] : `${a.years[0]}–${a.years[1]}`}` : "";
       const by = a.place.locating?.by ?? (a.place.coords ? "person" : undefined);
       out.push({
         place: a,
         item: {
           id: a.place.id,
           what: ui(lang, q.kind === "conflict" ? "ui.waiting.place.conflict" : q.kind === "form" ? "ui.waiting.place.form" : "ui.waiting.place.propose", { place: name }),
-          on: a.persons ? ui(lang, "ui.waiting.place.on", { n: a.persons, years }) : "",
+          // nothing it waits for (the person answers it now): how many people of its forms and their years are items
+          // of their own, the one person to link to (feature waiting.place.persons, 1219)
+          on: "",
           at: q.at,
           kind: "place",
           section: "decide",
@@ -703,6 +704,9 @@ export function waitingFor(tree: Tree, o: WaitingOptions = {}): Waiting[] {
           actions: ["answer"],
           place: a.place.id,
           forms: a.forms,
+          persons: a.persons,
+          ...(a.person ? { person: a.person } : {}),
+          ...(a.years ? { years: a.years } : {}),
           question: q.kind,
           ...(q.candidates?.length ? { candidates: q.candidates } : {}),
           ...(q.kind === "conflict" ? { current: q.current ?? (a.place.coords ? { lat: a.place.coords.lat, lon: a.place.coords.lon } : undefined), ...(by ? { by } : {}) } : {}),

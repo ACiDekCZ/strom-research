@@ -736,7 +736,6 @@
   "ui.wait.branch.done.never": "✓ Gałąź nie jest badana: jej zadania czekają, nic nie usunięto. Przywrócić domyślne: Ustawienia → Samodzielna praca agenta → Praca poza liniami.",
   "ui.waiting.place.conflict": "{place}: położenie na mapie wobec zapisów",
   "ui.waiting.place.form": "{place}: jak dane zapisują miejsce",
-  "ui.waiting.place.on": "osób: {n}{years}",
   "ui.wait.place.pick": "Które to jest?",
   "ui.wait.place.current": "Na mapie teraz: {lat}, {lon} ({by})",
   "ui.wait.place.by.research": "ustaliło badanie",

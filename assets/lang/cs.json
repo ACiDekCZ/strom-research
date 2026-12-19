@@ -736,7 +736,6 @@
   "ui.wait.branch.done.never": "✓ Větev se nezkoumá: její úkoly čekají, nic se nesmazalo. Vrátit výchozí: Nastavení → Samostatná práce agenta → Práce mimo linie.",
   "ui.waiting.place.conflict": "{place}: poloha na mapě proti záznamům",
   "ui.waiting.place.form": "{place}: jak údaje zapisují místo",
-  "ui.waiting.place.on": "osob: {n}{years}",
   "ui.wait.place.pick": "Které to je?",
   "ui.wait.place.current": "Na mapě teď: {lat}, {lon} ({by})",
   "ui.wait.place.by.research": "určil výzkum",

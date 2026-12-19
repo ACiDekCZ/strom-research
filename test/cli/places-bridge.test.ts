@@ -162,6 +162,12 @@ test("bridge: answers — the person's pick written as theirs, a question change
     assert.deepEqual(items[0].actions, ["answer"]);
     assert.deepEqual(items[0].candidates.map((c: { id: string }) => c.id), ["c1", "c2"]);
     assert.equal(items[0].at, at1);
+    assert.ok(status.features.includes("waiting.place.persons"));
+    for (const x of items as { persons: number; person?: string; years?: number[] }[]) {
+      assert.equal(x.person === undefined, x.persons !== 1, JSON.stringify(x));
+      if (x.years) assert.ok(x.years.length === 2 && x.years[0]! <= x.years[1]!, JSON.stringify(x));
+    }
+    assert.deepEqual(items.map((x: { on: string; persons: number; person?: string }) => [x.on, x.persons, x.person]), [["", 1, "P0001"], ...items.slice(1).map((x: { persons: number; person?: string }) => ["", x.persons, x.person])]);
 
     const url = `${info.url}/places/answer`;
     for (const body of [{ place: "L0001" }, { place: "L0001", take: "c9" }, { place: "Lhota", take: "c1" }, { place: "L0001", take: "first" }, { places: ["L0001"], take: "c1" }, { place: "L0099", take: "c1" }]) {
@@ -262,6 +268,8 @@ test("What waits: a question of a place — propose, conflict with what is now �
     assert.deepEqual([it.id, it.place, it.section, it.question, it.forms], ["L0001", "L0001", "decide", "propose", ["H. Lhota"]]);
     assert.equal(it.group.key, "places");
     assert.deepEqual(it.candidates[0], { id: "c1", name: "Horní Lhota", district: "Lhotov", country: "CZ", lat: 49.61, lon: 15.23, why: "fara Lhotov" });
+    // 1219: nothing it waits for in on; how many people, the one of them, their years as items of their own
+    assert.deepEqual([it.on, it.persons, it.person, it.years], ["", 1, "P0001", [1850, 1850]]);
     // answered as the person (the terminal's own word)
     await w.ok(["place", "answer", "L0001", "--take", "c1"]);
     assert.equal(place(w, "L0001").locating?.by, "person");

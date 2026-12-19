@@ -683,7 +683,6 @@ export const UI = {
   "ui.wait.branch.done.never": "✓ The branch is not researched: its tasks wait, nothing deleted. Back to the default: Settings → the agent working alone → Work off the lines.",
   "ui.waiting.place.conflict": "{place}: the position on the map against the records",
   "ui.waiting.place.form": "{place}: how the facts write the place",
-  "ui.waiting.place.on": "people: {n}{years}",
   "ui.wait.place.pick": "Which is it?",
   "ui.wait.place.current": "On the map now: {lat}, {lon} ({by})",
   "ui.wait.place.by.research": "determined by the research",
