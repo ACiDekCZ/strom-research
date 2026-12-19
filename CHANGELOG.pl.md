@@ -7,6 +7,8 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
 
 ## 1.44.0
 
+*W przygotowaniu: bety do 1.44.0-beta.99. Sekcja będzie kompletna z wydaniem.*
+
 *19.12.2026 · współpracuje z aplikacją Strom 3.39.0.*
 
 - **Listy i odpowiedzi z aplikacji Strom:** lista zlecona w aplikacji Strom słowami staje się zadaniem badania: agent

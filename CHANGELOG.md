@@ -7,6 +7,8 @@ The changes of each version in short. The full notes and the install lines are o
 
 ## 1.44.0
 
+*In preparation: the betas up to 1.44.0-beta.99. The section is complete with the release.*
+
 *2026-12-19 · goes with the Strom app 3.39.0.*
 
 - **Lists and answers from the Strom app:** a list asked for in the Strom app in words becomes a task of the research:

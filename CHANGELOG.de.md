@@ -7,6 +7,8 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
 
 ## 1.44.0
 
+*In Vorbereitung: die Betas bis 1.44.0-beta.99. Der Abschnitt ist mit dem Release vollständig.*
+
 *19.12.2026 · gehört zur Strom-App 3.39.0.*
 
 - **Listen und Antworten aus der Strom-App:** eine in der Strom-App in Worten angefragte Liste wird eine Aufgabe der

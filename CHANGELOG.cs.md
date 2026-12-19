@@ -7,6 +7,8 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
 
 ## 1.44.0
 
+*Připravuje se: bety do 1.44.0-beta.99. Oddíl bude úplný s vydáním.*
+
 *19. 12. 2026 · patří k aplikaci Strom 3.39.0.*
 
 - **Seznamy a odpovědi z aplikace Strom:** seznam zadaný v aplikaci Strom slovy se stane úkolem výzkumu: agent seznam
