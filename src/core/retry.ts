@@ -184,6 +184,8 @@ function missingImages(tree: Tree, c: RetryCache, t: Task): number | undefined {
  */
 export function retryOf(tree: Tree, t: Task, c: RetryCache = {}, at?: { group?: WaitGroup; url?: string | undefined }): RetryView | undefined {
   if (t.state !== "waiting" || t.proposal || (t.awaitsPermission && !t.awaits)) return undefined;
+  // only a person does it (a snapshot of a street panorama, spec 145 T15): never returned to the agent
+  if (t.wait?.human) return undefined;
   if (waitPhaseOf(t) !== "todo") return undefined;
   const kind = waitKindOf(t);
   if (kind === "letter" || kind === "family" || kind === "permission") return undefined;

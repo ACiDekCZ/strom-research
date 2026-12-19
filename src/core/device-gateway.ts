@@ -32,7 +32,7 @@ import { headOf } from "./stamp.ts";
 import { isDiskFull } from "./errors.ts";
 import { phrase } from "./phrases.ts";
 import { checkOne, checkTaskId } from "./checkapp.ts";
-import { decideBulk, decideDefaults, decideOne, DECIDE_TAKES, type DecideAnswer, type DecideDefaults } from "./decide.ts";
+import { decideBulk, decideDefaults, decideOne, moveOne, DECIDE_TAKES, type DecideAnswer, type DecideDefaults } from "./decide.ts";
 import { spawnRun } from "./warmwriter.ts";
 import { fromDeviceEnv } from "./deviceagent.ts";
 import { withoutAgentMarks } from "./which.ts";
@@ -109,7 +109,7 @@ const BRIDGE_MS = 120_000;
  * X-Strom-Read (reading it is an agent's paid work) is the computer's; any other is refused.
  */
 const MEDIA_HEADERS: ReadonlyMap<string, string> = new Map(
-  ["X-Strom-Name", "X-Strom-Note", "X-Strom-Person", "X-Strom-Family", "X-Strom-Source", "X-Strom-Region", "X-Strom-Batch", "X-Strom-Path", "X-Strom-Zip", "X-Strom-Task", "X-Strom-Image", "X-Strom-Replace", "X-Strom-List-Ref", "Prefer"].map((h) => [h.toLowerCase(), h]),
+  ["X-Strom-Name", "X-Strom-Note", "X-Strom-Person", "X-Strom-Family", "X-Strom-Source", "X-Strom-Region", "X-Strom-Batch", "X-Strom-Path", "X-Strom-Zip", "X-Strom-Task", "X-Strom-Image", "X-Strom-Replace", "X-Strom-Answer-Follows", "X-Strom-List-Ref", "Prefer"].map((h) => [h.toLowerCase(), h]),
 );
 /** A value of a header of a file's meta block: at most so many characters. */
 const MEDIA_HEADER_MAX = 2048;
@@ -472,7 +472,7 @@ export function localName(env: Env): string | null {
  * `<name>.local:<port>`, or null; `research`: the agent researches in this tree.
  */
 export function deviceActions(device: Pick<Device, "of">, at: { host?: string; local: string | null; research?: boolean }): string[] {
-  return ["device.rename", "device.unpair", ...(device.of ? [] : ["device.home"]), ...(at.local && at.host && at.host !== at.local ? ["device.move"] : []), "conflict.decide", "conflict.claims", "hypothesis.decide", "decide.bulk", "waiting.check", "sync.undo", "media.put", ...(at.research ? ["agent.start"] : []), "agent.bridge"];
+  return ["device.rename", "device.unpair", ...(device.of ? [] : ["device.home"]), ...(at.local && at.host && at.host !== at.local ? ["device.move"] : []), "conflict.decide", "conflict.claims", "hypothesis.decide", "decide.bulk", "waiting.check", "waiting.answer.edit", "sync.undo", "media.put", ...(at.research ? ["agent.start"] : []), "agent.bridge"];
 }
 
 /** The gate of the app for the devices in a test (STROM_DEVICE_APP_GATE; testHooks): never elsewhere (deviceapp.ts keeps it: its downloads go by it too). */
@@ -947,13 +947,16 @@ export function deviceGateway(env: Env, note: (text: string) => void): DeviceGat
    * A decision of the person's on the device (core/decide.ts, the same as the app paired on the computer decides): a
    * conflict X, a hypothesis H by the path's record, several at once (bulk) — written by a strom of its own in the
    * tree's folder, the device named (via). Decided meanwhile: 409 conflict.gone / hypothesis.gone as before, with how it
-   * was decided (decided: by, device, at).
+   * was decided (decided: by, device, at). A child moved after a hypothesis's decision (hypothesis/<H…>/move, spec 194
+   * K5.1): as the app on the computer moves it — its codes as there (hypothesis.decided, never .gone: a new action).
    */
   const decideAs = (a: ActionAsk, kind: "X" | "H" | "bulk"): Promise<Answer> | Answer => {
     let id = "";
+    let move = false;
     if (kind !== "bulk") {
       const [raw, ...more] = a.rest;
-      if (more.length) return [404, refusal("no such action of a device", "device.unknown-action", { action: a.rest.join("/").slice(0, 80) })];
+      move = kind === "H" && more.length === 1 && more[0] === "move";
+      if (more.length && !move) return [404, refusal("no such action of a device", "device.unknown-action", { action: a.rest.join("/").slice(0, 80) })];
       const m = raw ? new RegExp(`^${kind}(\\d{1,9})$`, "i").exec(raw) : null;
       if (!m) return [400, refusal(`the path names a record by its ID: ${kind}0001`, "device.id", { id: (raw ?? "").slice(0, 40) })];
       id = `${kind}${m[1]!.padStart(4, "0")}`;
@@ -975,11 +978,12 @@ export function deviceGateway(env: Env, note: (text: string) => void): DeviceGat
     // decided meanwhile: the gateway's code of it as it always was
     const gone = (r: Record<string, unknown>): Record<string, unknown> => (r.code === "conflict.decided" ? { ...r, code: "conflict.gone" } : r.code === "hypothesis.decided" ? { ...r, code: "hypothesis.gone" } : r);
     const done = ([status, said, headers]: DecideAnswer): Answer => {
-      if (status === 200) note(`${kind === "bulk" ? `${String(said.decided ?? 0)} decided at once` : `${id} decided`} by the device ${a.device.id}`);
+      if (status === 200) note(`${kind === "bulk" ? `${String(said.decided ?? 0)} decided at once` : move ? `${id}: a child moved or left` : `${id} decided`} by the device ${a.device.id}`);
+      if (move) return headers ? [status, said, headers] : [status, said];
       const out = kind === "bulk" && Array.isArray(said.results) ? { ...said, results: (said.results as Record<string, unknown>[]).map(gone) } : gone(said);
       return headers ? [status, out, headers] : [status, out];
     };
-    const asked = kind === "bulk" ? decideBulk(open, runner, body, defaults, () => (headOf(tree.root) === "nohead" ? "" : headOf(tree.root))) : decideOne(open, runner, kind, id, body as Record<string, unknown>, defaults);
+    const asked = move ? moveOne(open, runner, id, body as Record<string, unknown>) : kind === "bulk" ? decideBulk(open, runner, body, defaults, () => (headOf(tree.root) === "nohead" ? "" : headOf(tree.root))) : decideOne(open, runner, kind, id, body as Record<string, unknown>, defaults);
     return asked.then(done);
   };
 

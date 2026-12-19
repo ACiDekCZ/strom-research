@@ -125,8 +125,19 @@ export class Context {
    * question it comes to says what the terminal would do (DevicePreview) — never asked, never waited for.
    */
   devicePreview = false;
+  /**
+   * The console window Windows opened for a link of the Strom app (strom link open, K074): it closes with strom — what
+   * went wrong stays on the screen until Enter (cli/main.ts after an error, the link's own failures).
+   */
+  linkWindow = false;
   /** The device whose yes this terminal took instead of its question before the agent starts (spec 094 K3.15). */
   deviceYes: AppClient | undefined;
+  /**
+   * What a writing command leaves for after its commit, once the tree's lock is let go (cli/main.ts): work that
+   * writes nothing of data/ (the order kept beside the research) and would only keep the Strom app's writes waiting
+   * (1216: strom session close held the research 48–79 s with its tidy, a frame drawn in the app waited for it).
+   */
+  readonly afterLock: (() => void)[] = [];
   /** The way to the screen shown now (Strom › Settings › Maintenance): pushed by within(). */
   crumbs: string[] = [];
   /** The way last shown above a question: said again only when it changed (or a submenu draws its screen). */

@@ -41,7 +41,7 @@ export interface UserConfig {
   trees?: string;
   /** Default research language for new trees. */
   lang?: string;
-  /** Trees living outside the trees folder, remembered by `strom init <dir>`. */
+  /** Trees living outside the trees folder, remembered by `strom init <dir>`, `strom trees use` and the research's bridge or menu (K074). */
   extraTrees?: string[];
   /** The tree used when no other says which (`strom trees use`). */
   currentTree?: string;
@@ -66,6 +66,8 @@ export interface UserConfig {
   stories?: string;
   /** The gate the agent working alone asks before each session (plugins/gates/<name>). */
   runGate?: string;
+  /** When the gate would not start the tasks a person starts by hand: ask (the default) or start (one line says so). */
+  runGateAnyway?: string;
   /** Before the agent starts from a link of the Strom app: ask (the default) or no — the person's standing yes (spec 123). */
   runConfirm?: string;
   /** A person's pace for the images of restricted archives: "<seconds> <requests an hour>" (core/terms.ts humanPace). */
@@ -104,6 +106,8 @@ export interface UserConfig {
   queueSuggestLines?: string;
   queueSuggestTasks?: number;
   queueSuggestPersons?: number;
+  /** Days after which a closed suggestion of a line may come back (queue.suggestAgainDays; spec 183). */
+  queueSuggestAgainDays?: number;
   /** The books most tasks need (spec 105): how many tasks a book needs to be offered to download (books.minTasks). */
   booksMinTasks?: number;
   /** The people one send of the Strom app adds from which What waits asks whether they came of a family tree (sync.importAsk; 0 never). */
@@ -318,6 +322,9 @@ export const OFF_LINE_SHARE = 10;
 /** A line proposed for a branch off the lines from so many open tasks, or so many people (queue.suggestTasks, queue.suggestPersons). */
 export const SUGGEST_TASKS = 10;
 export const SUGGEST_PERSONS = 5;
+/** A suggestion of a new line closed by the person (or a branch kept off the lines) comes back no sooner than after so many days (queue.suggestAgainDays; spec 183). */
+export const SUGGEST_AGAIN_DAYS = 30;
+export const SUGGEST_AGAIN_DAYS_MAX = 365;
 /** A book is offered to download by hand once so many tasks need it (books.minTasks; spec 105). */
 export const BOOKS_MIN_TASKS = 5;
 /** books.minTasks at most (a whole number). */
@@ -367,6 +374,8 @@ export const SETTINGS: SettingDef[] = [
   { key: "web.perHost", env: "", tree: true, kind: "number", description: `web requests to one site (its mirrors with it) in one session through an agent's own web fetch (default ${WEB_PER_HOST}; past ${WEB_SOFT} they go slower and the agent builds a connector): past it a run refuses and a conversation asks you, and more pages of that site go through strom fetch with a connector — only you raise it. Counted for the computer too: the requests to the site of every session here within the last run.minutes count against it` },
   // Read from the config file only, changed by the user alone: the gate decides what working alone spends.
   { key: "run.gate", env: "", tree: false, kind: "plugin", description: "a condition on the agent working alone: the gate (plugins/gates/<name>) strom asks before each session of strom run — go on, wait or stop; its name, then what it is given (strom gate list; e.g. claude-usage 10: the Claude subscription's daily ration, 10 points in hand; claude-usage 10 --cap 95: and never past 95 % of the week, before every session of every run, no “start anyway”) — only you set it. Runs side by side on this computer ask it one at a time (the next once the session the gate let go has begun), and a plan limit one run meets holds every run of that agent here until it resets" },
+  // Read from the config file only, changed by the user alone: a standing "start anyway" past the gate's answer.
+  { key: "run.gate.anyway", env: "", tree: false, kind: "choice", choices: ["ask", "start"], description: "when the gate run.gate would not start the tasks a person starts by hand (strom run in their terminal, a link of the Strom app): ask (default — “start anyway?”) or start (started without the question, one line says so) — the agent working on and on by itself (--loop, --until), an agent's own strom run and a script keep to the gate as before, and no cap of the gate (--cap) is ever gone past; every research on this computer; only you set it" },
   // Read from the config file only, changed by the user alone: a standing yes to the agent's subscription or credit.
   { key: "run.confirm", env: "", tree: false, kind: "choice", choices: ["ask", "no"], description: "the question before the agent starts from a link of the Strom app (a conversation, a task, the work on the queue, a conflict left to the agent, the identification of places, the history of a house): ask (default — said and asked in the terminal) or no (started at once, one line says so; what says a price in money — save the history of a house asked for, its estimate one line —, a consent, a deletion, a request sent and the gate run.gate still ask; an agent's own command is never let through) — every research on this computer; only you set it, in your terminal or the Strom app on this computer" },
   // Read from the config file only, changed by the user alone: how fast strom may take images of an archive whose
@@ -384,6 +393,7 @@ export const SETTINGS: SettingDef[] = [
   { key: "queue.offLineShare", env: "", tree: true, kind: "number", description: `with queue.offLine occasional: one task off the lines in so many sessions (default ${OFF_LINE_SHARE}, a whole number from 2)` },
   { key: "queue.suggestLines", env: "", tree: true, kind: "choice", choices: ["yes", "no"], description: "a line proposed for a branch off the lines that grows (What waits for you, the Strom app): yes (default), no" },
   { key: "queue.suggestTasks", env: "", tree: true, kind: "number", description: `the open tasks of a branch off the lines from which a line is proposed for it (default ${SUGGEST_TASKS}; again only at twice as many after an answer)` },
+  { key: "queue.suggestAgainDays", env: "", tree: true, kind: "number", description: `days after which a suggestion of a new line the person closed (an end of the tree no line covers, a branch kept off the lines) may come back — and only once it grew to twice as much or reached further: default ${SUGGEST_AGAIN_DAYS}, a whole number from 1 to ${SUGGEST_AGAIN_DAYS_MAX}` },
   { key: "queue.sameBook", env: "", tree: true, kind: "choice", choices: ["no", "yes"], description: "after a session in a book that is on disk, the next task of the same book first (at most 5 sessions in a row in one book; the person's own turn, the lines and the work off the lines still go first): no (default — the agent is only told which other tasks need the book) or yes" },
   { key: "search.ageMargin", env: "", tree: true, kind: "number", description: `years either side of a date estimated from an age (ABT 1761: born about 1761 by the age at death) that the images searched should cover: the agent is told when they do not (search add, session close, task done), never refused — default ${AGE_MARGIN}, a whole number from 1 to ${AGE_MARGIN_MAX}; more for older books, where ages were given loosely` },
   { key: "books.minTasks", env: "", tree: true, kind: "number", description: `how many tasks a book needs to be offered to download by hand (strom task books, the Strom app's "Speed up by downloading"): default ${BOOKS_MIN_TASKS}, a whole number from 1 to ${BOOKS_MIN_TASKS_MAX}` },
@@ -444,6 +454,9 @@ export const SETTINGS: SettingDef[] = [
   { key: "census", env: "", tree: true, kind: "choice", choices: ["off", "on"], description: "census records as a source of the research: a household in one year shows who lived with whom and where each came from — tasks of kind census and the method's page for them (most archives only show their census sheets: they come by hand, as a screenshot, a task waiting for its images; nothing promises them fetched): on or off (unset: off) — only you turn it on (the menu's settings, the Strom app, strom config set census on in a terminal), for every research on this computer or with --for-tree for one (a tree's own value wins both ways); the agent may propose it once (strom census propose); off is anyone's" },
   { key: "houses", env: "", tree: true, kind: "choice", choices: ["off", "on"], description: "the history of the tree's houses looked for by itself: a municipality's skeleton (its lordship, parish, land registers, maps) once, then the houses where the direct ancestors lived long enough over a hundred years ago, a few at a time after the family research (one house the person asks for comes on top whatever this is: strom house request): on or off (unset: off) — only you turn it on (the menu's settings, the Strom app, strom config set houses on in a terminal), for every research on this computer or with --for-tree for one (a tree's own value wins both ways); off is anyone's — the houses' tasks raised by themselves are set aside, back once on" },
   { key: "houses.look", env: "", tree: true, kind: "choice", choices: ["on", "off"], description: "with the history of the houses, also their look: a task of a house's look after its research, only where its look check says there is more to find (material nobody read, a picture of the municipality that seems to show it, a source that describes the building more) or material is given to a researched house: on (default) or off (the look stays as the house's research wrote it)" },
+  // Read from the config files only — no variable, no flag: the person alone turns it on (the Strom app, a terminal), off is anyone's.
+  { key: "regions.auto", env: "", tree: true, kind: "choice", choices: ["off", "on"], description: "frames of people and houses on photos (spec 188): off (default — frames only by hand, or the person's Find people and houses on a photo) or on (a file sorted as a photo gets a task for the agent to propose frames of the people and houses on it: proposals only, nothing assigned). Turned on by the person alone" },
+  { key: "houses.privatePictures", env: "", tree: true, kind: "choice", choices: ["off", "on"], description: "pictures of a house for private use (spec 145 T15): off (default — only a picture under a free licence is taken in) or on (a picture of the house anywhere on the web is taken in too, its licence unknown: marked private — the research's own outputs carry it with its source, what goes out to others only its link; robots.txt and each site's pace hold as ever). Turned on by the person alone" },
   { key: "mode", env: "", tree: false, kind: "choice", choices: ["research", "archive"], description: "what a new research on this computer is: research (default — an agent works on it; while none is here it waits for one, kept as an archive) or archive (the data come from the Strom app, no agent — the person's choice: the setup wizard asks it with an agent here, the menu's settings) — a research's own: strom mode" },
   { key: "updates", env: "STROM_UPDATES", tree: false, kind: "choice", choices: ["check", "off"], description: "look for new versions of strom: check (default — at most once a day, one small file from the project's releases; strom says so, strom update installs it) or off" },
   { key: "strom.app", env: "", tree: false, kind: "choice", choices: ["yes", "no"], description: "you use the Strom app: yes (strom says which file to import into it), no (strom never mentions it) — unset: strom notices it itself" },
@@ -481,6 +494,7 @@ const FIELDS: Record<string, string> = {
   "queue.suggestLines": "queueSuggestLines",
   "queue.suggestTasks": "queueSuggestTasks",
   "queue.suggestPersons": "queueSuggestPersons",
+  "queue.suggestAgainDays": "queueSuggestAgainDays",
   "queue.sameBook": "queueSameBook",
   "books.minTasks": "booksMinTasks",
   "sync.importAsk": "syncImportAsk",
@@ -509,6 +523,7 @@ const FIELDS: Record<string, string> = {
   "excerpts.for": "excerptsFor",
   "excerpts.mb": "excerptsMb",
   "run.gate": "runGate",
+  "run.gate.anyway": "runGateAnyway",
   "run.confirm": "runConfirm",
   "archive.pace": "archivePace",
   "browser.pace": "browserPace",
@@ -689,6 +704,8 @@ export function checkValue(def: SettingDef, raw: string, resolvePath: (p: string
       if (!Number.isFinite(n) || n <= 0) throw new UsageError(`${def.key} must be a positive number`);
       if (def.key === "queue.offLineShare" && (!Number.isInteger(n) || n < 2)) throw new UsageError(`${def.key} is a whole number from 2`, { hint: `one task off the lines in so many sessions — strom config set queue.offLineShare ${OFF_LINE_SHARE}` });
       if ((def.key === "queue.suggestTasks" || def.key === "queue.suggestPersons") && !Number.isInteger(n)) throw new UsageError(`${def.key} is a whole number from 1`);
+      if (def.key === "queue.suggestAgainDays" && (!Number.isInteger(n) || n > SUGGEST_AGAIN_DAYS_MAX))
+        throw new UsageError(`${def.key} is a whole number of days from 1 to ${SUGGEST_AGAIN_DAYS_MAX}`, { hint: `days before a closed suggestion of a line may come back — strom config set queue.suggestAgainDays ${SUGGEST_AGAIN_DAYS} --for-tree` });
       if (def.key === "books.minTasks" && (!Number.isInteger(n) || n > BOOKS_MIN_TASKS_MAX))
         throw new UsageError(`${def.key} is a whole number from 1 to ${BOOKS_MIN_TASKS_MAX}`, { hint: `the tasks a book needs to be offered to download — strom config set books.minTasks ${BOOKS_MIN_TASKS} --for-tree` });
       if (def.key === "browser.tileWait" && (!Number.isInteger(n) || n < TILE_WAIT_MIN_S || n > TILE_WAIT_MAX_S))
@@ -958,12 +975,13 @@ export class Settings {
   }
 
   /** A line proposed for a branch off the lines that grows (queue.suggestLines, yes by default), and from what size. */
-  suggestLines(tree?: TreeConfig): { on: boolean; tasks: number; persons: number } {
+  suggestLines(tree?: TreeConfig): { on: boolean; tasks: number; persons: number; againDays: number } {
     const whole = (key: string, fallback: number) => {
       const n = Number(this.resolve(key, tree)?.value ?? fallback);
       return Number.isInteger(n) && n >= 1 ? n : fallback;
     };
-    return { on: this.resolve("queue.suggestLines", tree)?.value !== "no", tasks: whole("queue.suggestTasks", SUGGEST_TASKS), persons: whole("queue.suggestPersons", SUGGEST_PERSONS) };
+    const days = whole("queue.suggestAgainDays", SUGGEST_AGAIN_DAYS);
+    return { on: this.resolve("queue.suggestLines", tree)?.value !== "no", tasks: whole("queue.suggestTasks", SUGGEST_TASKS), persons: whole("queue.suggestPersons", SUGGEST_PERSONS), againDays: days > SUGGEST_AGAIN_DAYS_MAX ? SUGGEST_AGAIN_DAYS : days };
   }
 
   /** How many tasks a book needs to be offered to download by hand (books.minTasks, a whole number from 1; spec 105). */
@@ -1170,6 +1188,11 @@ export class Settings {
     return this.config.runGate || undefined;
   }
 
+  /** When the gate would not start the tasks a person starts by hand: ask (the default) or start (the config file only, the person's). */
+  runGateAnyway(): "ask" | "start" {
+    return this.config.runGateAnyway === "start" ? "start" : "ask";
+  }
+
   /** The question before the agent starts from a link of the Strom app: ask (the default) or no (the config file only, the person's). */
   runConfirm(): "ask" | "no" {
     return this.config.runConfirm === "no" ? "no" : "ask";
@@ -1195,6 +1218,22 @@ export class Settings {
   /** The look of the houses (spec 145 T1): a task of a house's look after its research where its check says so. Unset: on. */
   housesLook(tree?: TreeConfig): boolean {
     return this.resolve("houses.look", tree)?.value !== "off";
+  }
+
+  /**
+   * Frames on photos proposed by the agent when a file is sorted as a photo (spec 188): the tree's strom.json both
+   * ways, else the user's own config — never a variable or a flag. Unset: off.
+   */
+  regionsAuto(tree?: TreeConfig): boolean {
+    return (readStored(tree, "regions.auto", "") ?? readStored(this.config, "regions.auto", "")) === "on";
+  }
+
+  /**
+   * Pictures of a house for private use (spec 145 T15): a picture whose licence is unknown taken in too, marked private;
+   * the tree's strom.json both ways, else the user's own config — never a variable or a flag. Unset: off.
+   */
+  privatePictures(tree?: TreeConfig): boolean {
+    return (readStored(tree, "houses.privatePictures", "") ?? readStored(this.config, "houses.privatePictures", "")) === "on";
   }
 
   storySources(tree?: TreeConfig): boolean {
@@ -1279,6 +1318,26 @@ export class Settings {
       const base = this.baseline as Record<string, unknown>;
       if (mine === undefined) delete base[key];
       else base[key] = structuredClone(mine);
+    } finally {
+      release();
+    }
+  }
+
+  /**
+   * A family tree's folder added to those remembered outside the trees' folder (extraTrees): onto the list as it is on
+   * disk now, under the lock — nothing else written, nothing taken out (K074).
+   */
+  addExtraTree(root: string): void {
+    const file = configFile(this.env);
+    const release = acquireLock(`${file}.lock`, { owner: "strom config", waitMs: 10_000, staleMs: 60_000 });
+    try {
+      const fresh = loadUserConfig(this.env);
+      const extra = fresh.extraTrees ?? [];
+      if (extra.includes(root)) return;
+      fresh.extraTrees = [...extra, root];
+      saveUserConfig(this.env, fresh);
+      this.config.extraTrees = [...fresh.extraTrees];
+      this.baseline.extraTrees = [...fresh.extraTrees];
     } finally {
       release();
     }

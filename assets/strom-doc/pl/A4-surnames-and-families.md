@@ -205,8 +205,8 @@ według [A4.5](#A4.5). **Użyj** ją wpisuje, **Ukryj propozycję** ją ukrywa i
   - Poza zakresem zasad proponuje się nazwisko męża bez zmian (Brenntaler).
   - Pole **Nazwisko po ślubie** jest widoczne, gdy jest wypełnione, u kobiety ze związkiem albo po **+ nazwisko po
     ślubie**.
-  - **Używane nazwisko** (**Rodowe** / **Po ślubie**) pokazuje się tylko pod wypełnionym nazwiskiem po ślubie.
-    Przydaje się na przykład po rozwodzie.
+  - **Używane nazwisko** (**Rodowe** / **Po ślubie**, od aplikacji 3.39.0 także **Oba**, [A4.6.3](#A4.6.3))
+    pokazuje się tylko pod wypełnionym nazwiskiem po ślubie. Przydaje się na przykład po rozwodzie.
 - **Obsługa:** wyświetlanie wszystkich osób zmienia **Ustawienia → Karta osoby → Wyświetlanie nazwiska**:
 
 | Opcja | Używa nazwiska po ślubie | Używa rodowego |
@@ -294,6 +294,37 @@ nazwisko po ślubie zostaje w **Inne formy imienia i nazwiska**, a wybrane z nic
 - **Obowiązuje od:** aplikacja 3.31.0, badanie 1.36.0
 
 <!-- zdroj: app:bb706ed0 src/data.ts updatePerson (marriedBefore/marriedNow, surnameKey: oprava pravopisu nic nepřidá, vymazání nic nepřidá, dřívější s marriedFirstName do nameVariants, zvolené z nameVariants pryč) · src/ui/table-view/table-ui.ts updatePerson · research:5476514e src/core/sync.ts name.now (porovnání se základem _STROM_HEAD, off: odebrané od základu nebo retractedNames, shown/primaryName přednost), apply name.now (addName kind married, marriedNow), undo name.now · src/core/married.ts marriedInOrder (primary > marriedNow > pravidlo) · assets/lang/cs.json ui.sync.name.now, ui.sync.do.name.now · strings.ts person.marriedSurname, nameVariants „Další tvary jména“ · spec 010 K4.2, K4.4 · ZADANI_VYZKUM_prijmeni-posledni-snatek.md „Odpověď výzkumu“ (odchylky) · Name.marriedNow a HEAD _STROM_MARRIED_LAST se nepopisují (vnitřní) -->
+
+<a id="A4.6.3"></a>
+### A4.6.3 Oba nazwiska jako jedno
+
+Opcja **Oba** przy **Używanym nazwisku** pokazuje osobę pod oboma nazwiskami jako jednym nazwiskiem urzędowym:
+najpierw nazwisko po ślubie, potem rodowe. Marie z nazwiskiem rodowym Horáková i nazwiskiem po ślubie Vlková to
+„Marie Vlková Horáková”.
+
+- Nazwisko jest wszędzie takie samo: na karcie i w drzewie, w Tabeli, na stronie osoby, w księdze, w Prezencie,
+  w zapisanym HTML i na stronach rodu. Bez „z d.” i „dawniej”, przy każdej opcji **Wyświetlanie nazwiska**
+  ([A4.6](#A4.6)), która opcji **Oba** nie zastępuje.
+- Oba nazwiska są dokładnie takie, jak zapisano; nic nie jest przekształcane w formę żeńską. Dotyczy to także
+  mężczyzn.
+- Inicjały i sortowanie według nazwiska biorą pierwsze nazwisko (po ślubie). Indeks osób księgi sortuje dalej według
+  nazwiska rodowego z „po mężu …”.
+- Wyszukiwanie i wyszukiwanie duplikatów znajdzie osobę pod każdym z obu nazwisk i pod całym podwójnym.
+- Jeśli nazwisko rodowe jest takie samo jak nazwisko po ślubie, pokaże się jedno.
+- **Granice:**
+  - drugie nazwisko inne niż rodowe (z wcześniejszego małżeństwa, w innej kolejności lub z łącznikiem) wpisuje się
+    w całości do **Nazwiska po ślubie** z opcją **Po ślubie**;
+  - chroniona żyjąca osoba nie niesie tej opcji w wynikach ([S11](S11-protecting-living-people.md#S11));
+  - plik GEDCOM aplikacji niesie główne nazwisko z oboma nazwiskami (`1 NAME Marie /Vlková Horáková/`), rodowe i po
+    ślubie osobno oraz opcję **Oba**; wczytanie pliku opcję przywraca. Podwójne nazwisko z pliku innego programu
+    zostaje jednym nazwiskiem;
+  - badanie starsze niż 1.44.0 nie zachowuje opcji **Oba**: aplikacja zostawia ją osobie, dopóki badanie nie przyśle
+    innej opcji.
+- **Obsługa:** edytor osoby → **Używane nazwisko** → **Oba** (strzałki ← → przełączają w kółko); terminal
+  `strom name primary P… "Marie /Vlková/" --both` ([R10.5](R10-people-and-hypotheses.md#R10.5)).
+- **Obowiązuje od:** aplikacja 3.39.0, badanie 1.44.0
+
+<!-- zdroj: dirigent:spec/192 K1.1–K1.9 · app:2b7cd71b src/person-name.ts (both: shownNameParts married + birth, bez birthNote; shodné → jedno), src/model-values.ts bothSurnames, src/ui/person-modal.ts (třetí volba, šipky dokola), src/ged-exporter.ts (_STROM_PRIMARY BOTH, NAME s oběma, TYPE birth/married), src/ged-parser.ts (BOTH zpět; cizí dvojité jedno příjmení), src/name-search.ts (oba i celé), src/book-blocks.ts bookIndexName (provd.), src/research-link.ts keepPrimaryName (PRIMARY_BOTH_FEATURE person.primary.both) · strings.ts person.primaryBoth, primaryBothHint, csv primaryBoth, audit primaryBoth · CHANGELOG.cs.md 3.39.0 „Obě příjmení jako jedno jméno“ · research:fbd59980 `strom help name primary` (--both) -->
 
 <a id="A4.7"></a>
 ## A4.7 Formy nazwiska drzewa i propozycje z badania

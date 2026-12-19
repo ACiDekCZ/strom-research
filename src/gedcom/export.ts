@@ -30,7 +30,7 @@ import { labels, RELA, type LabelKey } from "./labels.ts";
 import { noteWhole } from "../core/model.ts";
 import type { ChildRelation, Citation, Conflict, Event, Family, Hypothesis, HypothesisVariant, Input, Media, Name, Participant, Person, Place, RecordSet, Repository, Search, Source, Story, Task, ValueOrigin } from "../core/model.ts";
 import { agentDecided, changeKeeps, linkInTree, pickableInApp, recordedLinks, reopenBlock } from "../core/hypolinks.ts";
-import { birthEvent, claimText, conflictTitle, coupleSides, currentName, displayName, familySides, formatName, gedcomTitledName, noName, preferredOrder, primaryName, relationTo } from "../core/people.ts";
+import { birthEvent, bothSurnames, claimText, conflictTitle, coupleSides, currentName, displayName, familySides, formatName, gedcomTitledName, noName, preferredOrder, primaryName, relationTo, shownName } from "../core/people.ts";
 import { foldText } from "../core/text.ts";
 import { kindOfLabel } from "../core/labelkind.ts";
 import { relaForApp } from "../core/roles.ts";
@@ -718,9 +718,20 @@ export function exportGedcom(tree: Tree, opts: ExportOptions = {}): ExportResult
     // shows it (HEAD _STROM_MARRIED_LAST)
     const current = currentName(p);
     const rest = p.names.filter((n) => n !== primary && n !== current);
+    // both surnames (spec 192, K1.7): for any program the official name of two first ("Jana /Nováková Dvořáková/"),
+    // the birth name (TYPE birth) and the one after the marriage (TYPE married) after it; the Strom file has the
+    // names as ever, BOTH under the one after the marriage
+    const official = strict && bothSurnames(p) ? shownName(p) : undefined;
     const order =
-      strict ? (current === primary ? [primary, ...rest] : [current, primary, ...rest])
+      strict ? (official ? [primary, current, ...rest] : current === primary ? [primary, ...rest] : [current, primary, ...rest])
       : namesInOrder(p, marriagesOf(p.id, familiesInOrder(p, partnerIn.get(p.id) ?? []), (id) => personById.get(id), !!p.marriageOrder?.manual));
+    if (official) {
+      w.line(1, "NAME", gedcomTitledName(official));
+      if (official.prefix) w.line(2, "NPFX", official.prefix);
+      if (!official.given.includes(",") && official.given.replace(/\//g, "|").trim()) w.line(2, "GIVN", official.given.replace(/\//g, "|").trim());
+      if (!official.surname.includes(",")) w.line(2, "SURN", official.surname.replace(/\//g, "|").trim());
+      if (official.suffix) w.line(2, "NSFX", official.suffix);
+    }
     for (const n of order) {
       // a name with a title says it in the line (any program shows it) and spells its parts out below: NPFX, GIVN, SURN,
       // NSFX — for any program (GEDCOM 5.5.1's own tags), for the Strom app from its 3.10 (titles; an older one reads
@@ -738,7 +749,8 @@ export function exportGedcom(tree: Tree, opts: ExportOptions = {}): ExportResult
       }
       // "birth" says something only next to another name
       if (n.kind && (n.kind !== "birth" || p.names.length > 1)) w.line(2, "TYPE", NAME_TYPE[n.kind]);
-      if (!strict && n.primary) w.line(2, "_STROM_PRIMARY", "Y");
+      else if (official && n === primary) w.line(2, "TYPE", NAME_TYPE.birth);
+      if (!strict && n.primary) w.line(2, "_STROM_PRIMARY", n.both && n.kind === "married" ? "BOTH" : "Y");
       const quotes = ordered(n.citations ?? []).map((c) => citation(2, c));
       for (const q of quotesOnce(quotes)) nameQuotes.push(`${L("name")} ${formatName(n)} — ${L("quote")}: „${q}“`);
       if (origins) {
@@ -896,6 +908,8 @@ export function exportGedcom(tree: Tree, opts: ExportOptions = {}): ExportResult
       w.line(2, "EVEN", recorded.join(", "));
     }
     w.text(1, "TITL", s.title);
+    // who made it (spec 195 K5.2): the Strom app keeps it as a line of its note and gives AUTH back while that line stands
+    if (s.author?.trim()) w.text(1, "AUTH", s.author.trim());
     const set = s.recordset ? recordsets.get(s.recordset) : undefined;
     const repo = s.repository ?? set?.repository;
     // the book's call number (the source's own, else its record set's): CALN under REPO — a source of no archive known

@@ -32,6 +32,7 @@ import { settleProven } from "../core/provenfix.ts";
 import { settleHeldProposals, settleOrigins } from "../core/originfix.ts";
 import { settleClips } from "../core/clipmerge.ts";
 import { settleSharperWaits } from "../core/sharperwaitfix.ts";
+import { settleCropsBack } from "../core/cropfix.ts";
 import { settleNotes } from "../core/notefix.ts";
 import { liveRunning, reviveLive, startLive } from "../core/live.ts";
 import { revivePhone } from "../core/phone.ts";
@@ -552,6 +553,14 @@ async function mainOf(argv: string[], io: IO, env: Env, cwd: string): Promise<nu
         } catch {
           // another computer's seal, a tree at work: its bridge's start sets them right
         }
+        // …and the crops of the portraits a send of the Strom app took off all at once, the app having kept none of them
+        // (1215): put back once, of the same portrait, where the person has none since (one commit, backed up first)
+        try {
+          const done = settleCropsBack(Tree.open(k.root, env), last ? { from: last } : {});
+          if (done?.backup) io.stderr(`${backupSaid(ctx, done.backup)}\n`);
+        } catch {
+          // another computer's seal, a tree at work: its bridge's start puts them back
+        }
         // …and the agents' hooks this strom writes (their time limits, K059): in the research's settings before its next
         // conversation, also one opened in the agent's app without strom (once, one commit)
         try {
@@ -668,6 +677,14 @@ async function mainOf(argv: string[], io: IO, env: Env, cwd: string): Promise<nu
     // Other strom processes may write to the same tree (other agents, a run): a writing
     // command has the tree to itself from its first read to its commit.
     const result = writes && def.tree && def.lock !== "sections" ? await ctx.tree().holdTreeLock(work) : await work();
+    // what the command left for after its commit, the tree let go (its tidy): never a reason to fail
+    for (const fn of ctx.afterLock.splice(0)) {
+      try {
+        fn();
+      } catch {
+        // order is never a reason to fail
+      }
+    }
     // a dry run says so, last, in the person's language — it reads as what would happen, never as done (found on
     // Windows: "taken back" of a dry run, nothing told it apart); an agent reads it in English, as the rest
     if (ctx.dryRun) {
@@ -704,6 +721,14 @@ async function mainOf(argv: string[], io: IO, env: Env, cwd: string): Promise<nu
     // (never from strom ask itself: it is the help offered)
     if (!json && lang && !backgroundOf(env) && !isAgent(env) && called?.path.join(" ") !== "ask") offerHelp(io, said, lang, ran);
     remind(io, ran, command, Date.now() - startedAt);
+    // the console Windows opened for a link of the app closes with strom: the error stays on the screen until Enter (K074)
+    if (ran?.linkWindow && !json && !(err instanceof Cancelled) && !(ran.io.answers !== undefined && ran.io.answers.length === 0)) {
+      try {
+        await ran.ask(ui(lang ?? "en", "ui.enter.close"));
+      } catch {
+        // nobody to answer: closed as it was
+      }
+    }
     if (!quiet && !(err instanceof Cancelled)) journal(env, ran?.openedRoot(), command ?? called?.path.join(" ") ?? "?", command || called ? typed : argv, code, err, startedAt);
     else if (hookCall) slowHook(io, env, cwd, ran?.openedRoot(), command ?? called?.path.join(" ") ?? "?", command || called ? typed : argv, code, err, startedAt);
     return code;

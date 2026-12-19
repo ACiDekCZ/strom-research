@@ -149,7 +149,7 @@ function removeDemo(ctx: Context, lang: string) {
   const trees = demoTrees(ctx.env);
   if (trees.some((t) => anyoneAtWork(t.root))) throw new StromError("somebody is at work on the sample research — it is deleted once the work ends", { code: "demo.atwork", hint: "strom demo --remove once the work ends" });
   for (const t of trees)
-    if (stopLive(t.root, "strom demo --remove") === "alive") throw new StromError("the sample research's bridge did not end — nothing was deleted", { code: "demo.bridge", hint: "strom demo --remove" });
+    if (["alive", "unheard"].includes(stopLive(t.root, "strom demo --remove"))) throw new StromError("the sample research's bridge did not end — nothing was deleted", { code: "demo.bridge", hint: "strom demo --remove" });
   fs.rmSync(p.root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   dropWidgetTrees([ctx.env, demoEnv(ctx.env)], trees.map((t) => t.config.id));
   return { text: lines(ui(lang, "ui.demo.removed"), ui(lang, "ui.demo.removed.app")), data: { removed: true, trees: trees.map((t) => t.config.name) } };

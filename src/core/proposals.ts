@@ -5,7 +5,7 @@
 // core/origin.ts so the titles of conflicts (core/people.ts) read it without the writers.
 
 import type { Conflict, Event, Family, Name, Person, Sex, Source, ValueOrigin } from "./model.ts";
-import { gedcomName, primaryName } from "./people.ts";
+import { gedcomName, markedValue, primaryName, shownName } from "./people.ts";
 import { eventName, humanDate } from "../cli/human.ts";
 import { ui } from "../cli/ui.ts";
 import type { Op, Tree } from "./tree.ts";
@@ -111,7 +111,7 @@ export function proposalNow(tree: Tree, c: Conflict, lang: string): ProposalNow 
     const target = pr.primary!.index >= 0 ? p.names[pr.primary!.index] : undefined;
     const owners = [marked, target].filter((n): n is Name => !!n).map((n) => ownerOfPart(n.origin));
     const none = ui(lang, "ui.conflict.primary.none");
-    return { ...out(marked ? gedcomName(marked) : "", marked ? plainName(marked) : none, owners.includes("user") ? "user" : owners.includes("import") ? "import" : "research"), was: seen ? was : none };
+    return { ...out(markedValue(p), marked ? plainName(shownName(p)) : none, owners.includes("user") ? "user" : owners.includes("import") ? "import" : "research"), was: seen ? was : none };
   }
   const found = proposalEvent(tree, c);
   if (!found || found.event.retracted || found.owner.retracted) return undefined;

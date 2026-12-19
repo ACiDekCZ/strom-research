@@ -159,7 +159,7 @@ test("a device decides as the person through the gateway: a conflict by side, a 
     const ME = { id: me.id, name: "Telefon Lhotáků" };
 
     // /status: what the device may do there
-    assert.deepEqual((await x(me, { m: "GET", p: "status" })).data.device.actions.slice(-9), ["conflict.decide", "conflict.claims", "hypothesis.decide", "decide.bulk", "waiting.check", "sync.undo", "media.put", "agent.start", "agent.bridge"]);
+    assert.deepEqual((await x(me, { m: "GET", p: "status" })).data.device.actions.slice(-10), ["conflict.decide", "conflict.claims", "hypothesis.decide", "decide.bulk", "waiting.check", "waiting.answer.edit", "sync.undo", "media.put", "agent.start", "agent.bridge"]);
 
     // a send of the device: whatever device it names in its file or a header, the device it is (its row's name)
     const gedText = await (async () => {
@@ -220,6 +220,10 @@ test("a device decides as the person through the gateway: a conflict by side, a 
       ["device/hypothesis/H0099", { variant: "A" }, 404, "record.none"],
       ["device/hypothesis/H0001", { variant: "Z" }, 400, "hypothesis.no-variant"],
       ["device/hypothesis/H0001", { proposed: true }, 400, "hypothesis.no-proposal"],
+      // a child moved after a decision (spec 194 K5.1): its body, an open hypothesis moves none, no other action
+      ["device/hypothesis/H0001/move", { person: "P0001", from: "F0001", to: "F0002", do: "jump" }, 400, "move.body"],
+      ["device/hypothesis/H0001/move", { person: "P0001", from: "F0001", to: "F0002", do: "move" }, 409, "hypothesis.decided"],
+      ["device/hypothesis/H0001/again", { variant: "A" }, 404, "device.unknown-action"],
     ];
     for (const [p, b, s, c] of refusals) {
       const r = await act(p, b);

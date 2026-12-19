@@ -1206,6 +1206,40 @@ a ten uruchamia przebieg ([R7.10.4](R7-when-the-agent-works.md#R7.10.4)). Praca 
 <!-- zdroj: app:e4360924 src/ui/research-directions-ui.ts lineRunOffer (block empty + scopedWaiting kind line → held s waiting; waitingForImages → lineRunStandsImages), lineRunControl (odkaz research-direction__run-waiting → openWaitingScope) · strings.ts live.lineRunStands, lineRunStandsImages · e2e/live-runs.spec.ts -->
 <!-- zdroj: app:4de0835a src/ui/research-directions-ui.ts (managedDirectionDetail blok běhu, openManagedDirectionMenu položka před dirWork, managedDirectionMeta lineRunWorkingMeta + lineRunInNow, lineRunWhy) · src/research-runs.ts lineRunBlock (ended, running, canStart/why z mostu, paused > empty > limit), atRunLimit · src/ui/queue-work-dialog.ts showLineRunDialog, syncLineRunDialog (lineRunKicker, lineRunAgent, lineRunAgentDefault, lineRunAgentKept, lineRunAutoHint, lineRunRest, runsAddUp, lineRunStart, lineRunConfirm) · beginRunWork (work?research=G&agent=), lineRunStarting, lineRunStartingSub, lineRunNotStarted · strings.ts live.lineRun*, runsLimitReached, runsSettingsLink, dirWorkHint · app:docs/ZADANI_DEV_beh-po-liniich.md §1, §2, Kolo 2 B · dirigent:spec/126 K2.1, K2.2, K2.4, K2.7, K2.8 · research: researches[].run/canStart/why/agent, agents[] -->
 
+<a id="S4.3.4"></a>
+### S4.3.4 Propozycje linii
+
+Na końcu sekcji **Linie** w **Przeglądzie badania** jest zwinięty wiersz **Propozycje linii (N)** z propozycjami
+badania ([R2.3.3](R2-lines-and-queue.md#R2.3.3)): „Badanie proponuje je z danych drzewa tam, dokąd nie prowadzi żadna
+linia. Założenie nic nie kosztuje.” Każda propozycja ma rodzaj (przodków lub potomków), osobę z latami, dlaczego
+(„3 przodków bez rodziców, pokolenia 4–6”, „gałąź poza liniami: 12 zadań, +6 osób”) i szacunek („około 5 zadań”).
+
+| Działanie | Co robi |
+|---|---|
+| **Załóż** | zakłada linię z propozycji; dymek z **Pracuj nad tą linią** |
+| **Edytuj i załóż…** | otwiera formularz nowej linii wypełniony propozycją („Z propozycji: …”) |
+| **✕** (**Zamknij propozycję**) | od razu zamyka propozycję, dymek „Propozycja zamknięta. Wróci tylko, gdy w gałęzi coś się zmieni.” z **Cofnij** |
+| **Załóż wszystkie…** | podgląd („Na końcu kolejności zostaną założone 3 linie:”, linia, która już działa, „zostanie pominięta”), potem linie jedna po drugiej; bez **Cofnij** |
+
+- **Granice:**
+  - **Zamknięte (N)** pod listą: „Zamknięta propozycja wraca sama najwcześniej po 30 dniach i tylko przy dużej
+    zmianie w gałęzi (dwa razy więcej przodków bez rodziców lub zadań, nowe pokolenie).”; **Przywróć do propozycji**
+    przywraca ją od razu. Propozycja, która wróciła sama, ma powód („od zamknięcia: +2 przodków bez rodziców”).
+  - Propozycja gałęzi to ta sama propozycja co w **Czeka na załatwienie** ([S4.3.2](#S4.3.2)): co się rozstrzygnie
+    w jednym miejscu, znika z drugiego; **Cofnij** przywraca obie.
+  - Linia, która już istnieje: „Nie założono linii.” z **Pokaż ją**. Propozycja, która w międzyczasie przestała
+    obowiązywać: „Propozycja jest już nieaktualna: drzewo się w międzyczasie zmieniło.” Częściowa odmowa **Załóż
+    wszystkie…** zostaje w oknie z listą niezałożonych.
+  - Bez propozycji i w archiwum wiersza nie ma. Gdy most nie działa, ostatnie propozycje zostają do odczytu („stan na
+    14:05”), bez działań i bez **Załóż wszystkie…**.
+  - Telefon: **Załóż** i arkusz **⋯** (**Edytuj i załóż…**, **Zamknij propozycję**, **Pokaż w drzewie**); urządzenie,
+    które nie może zakładać linii, propozycje tylko czyta.
+- **Obsługa:** **Przegląd badania › Linie › Propozycje linii (N)** · terminal `strom research suggest`
+  ([R2.3.3](R2-lines-and-queue.md#R2.3.3)).
+- **Obowiązuje od:** aplikacja 3.39.0 (badanie 1.44.0)
+
+<!-- zdroj: app:5997b4fe src/research-suggest.ts (/status.suggest, directions.suggest, nejvýš 5, POST directions/suggest/<S…>, ?closed=1) · deb0e4a1, 2bb2aa97, 1039053e, f2b3996e src/ui/research-directions-ui.ts · strings.ts directions.sugRow, sugIntro, sugWhyOpen, sugWhyBranch, sugEstimate, sugCreate, sugEditCreate, sugClose, sugFrom, sugToastClosed, sugGone, sugClosed, sugClosedNote, sugReopen, sugBack*, sugAll*, sugAsOf, sugCloseItem, dirNotCreated · app:ee8531f4 · CHANGELOG.cs.md 3.39.0 „Navržené linie“ · dirigent:spec/183 -->
+
 <a id="S4.4"></a>
 ## S4.4 Czeka na załatwienie w aplikacji
 
@@ -1326,7 +1360,20 @@ w aplikacji, a co tylko w badaniu, mówi [R6.5](R6-awaiting-action.md#R6.5).
     ([S4.4.16](#S4.4.16)); chip **Archiwa i urzędy** nazywa się **Listy**;
   - zadanie, które chce wycofać fakt lub rekord, ma nad polem odpowiedzi **Tak, wycofać** i **Nie, zostawić**
     ([S4.9.6](#S4.9.6)).
+- **Od aplikacji 3.39.0:**
+  - otwarta pozycja zadania ma na końcu wiersza danych dyskretnie numer zadania (`T0412`, podpowiedź **Numer
+    zadania**), ten sam co w badaniu (`strom task show`);
+  - to, co człowiek zrobił przy pozycji, a badanie przyjęło, zostaje po zniknięciu komunikatu jako dyskretny wiersz,
+    dopóki przegląd nie zostanie zamknięty: „Odpowiedziano 14:02 · zadanie wróciło do kolejki”, „Zwrócono agentowi
+    14:02 · zadanie wróciło do kolejki”, „Skany dodane 14:02 · zadanie wróciło do kolejki” (innego dnia także dzień).
+    Pozycja, która zniknęła, ma wiersz na górze sekcji (**Właśnie załatwione**: co to było, numer zadania i co się
+    stało); przy wysłanej pozycji, która czeka na odpowiedź, stoi w jej szczegółach „Zapisano jako wysłane 14:02 ·
+    czeka na odpowiedź”. Dla jednego badania najwyżej 20 wierszy, przy pozycji tylko ostatni; cofnięcie akcji wiersz
+    usuwa. Wiersze są tylko w głównym oknie, nie w osobnym oknie przeglądu ([S4.1.6](#S4.1.6));
+  - odnośnik `?…&show=waiting&task=T…` otworzy pozycję zadania ze szczegółami
+    ([S1.2.1](S1-connecting-app-and-research.md#S1.2.1)).
 
+<!-- zdroj: app:4d689f7c src/ui/research-overview-ui.ts (taskNo v meta řádku detailu, waitingDoneGoneEl na vrcholu oddílu, waitingDoneLineEl jen sent v detailu; clearWaitingDone při zavření), src/waiting-done.ts (WAITING_DONE_MAX 20, jedna poznámka na položku, forgetWaitingDone), src/ui/research-waiting-write-ui.ts noteWaitingDone (answered, retried, images při woken, sent) · strings.ts live.waitingTask.taskNo, doneList, done.* · e2e/waiting-done-line.spec.ts -->
 <!-- zdroj: app:7cbdb386 src/person-page.ts waitingOpen (i bez sledování, researchBridgeUp), src/ui/person-page-ui.ts (openWaitingScope person) -->
 <!-- zdroj: 3.38.0 (1209): app:5fd52189 src/ui/research-ui.ts showPersonWaitingItems (live, jinak overviewDrawsResearch: viewing nebo researchBridgeUp; jinak showPersonWaiting) · src/ui/research-overview-ui.ts openWaitingScope (sledovaný, jinak overviewViewing; neotevřený → openResearchOverview; group: i phase: pryč), sectionPartOpen fáze při scope person · src/research-waiting.ts waitingGroupOpenByDefault(person) · src/ui/research-offline-ui.ts answerGrowingBranch, changeBranchMode, showBranchTasks přes researchSession · app:74110722 src/research-device.ts noteResearchWaiting (personIds), src/ui/overview-window-view.ts setWindowWaitingFocus (extras.waitingFocus) · strings.ts live.waitingPhaseTodo, waitingPhaseSent · e2e/card-waiting-answer.spec.ts · CHANGELOG.cs.md 3.38.0 · dirigent:prace/1209-app-drobnosti-338, 338b -->
 <!-- zdroj: 3.38.0: app:43112f04 src/ui/card-signals-ui.ts answerPersonWaiting (jedna položka bez terminal → go; jinak showPersonWaitingItems) · src/ui/waiting-task-ui.ts waitingAnswerAction → { go, terminal } (is-terminal akce řádku; answerResearchTask terminal kromě researchTaskAnswersInApp: import, houseStory s domem) · src/ui/research-ui.ts showPersonWaitingItems (živé sezení stromu, ne prohlížení; 1 položka → showOverviewWaitingItem; víc → openWaitingScope person jen s researchPersonRef, jinak showPersonWaiting), panel: Odpovědět s researchLinkMark('task') i u waitingFocusIds · src/ui/research-overview-ui.ts showOverviewWaitingItem (okno Přehledu nebo okno sekce → revealWaitingInWindows), revealOverviewWaitingItem (filtr, hledání, scope pryč; detail; scrollIntoView) · src/ui/context-menu.ts signal-waiting-list · src/ui/sat-research-main.ts · e2e/card-waiting-answer.spec.ts · CHANGELOG.cs.md 3.38.0 · dirigent:prace/1208-app-znacka-ceka -->
@@ -2020,6 +2067,61 @@ bez terminala ([R12.11](R12-where-the-agent-works.md#R12.11)).
 - **Obowiązuje od:** aplikacja 3.38.0 (badanie 1.43.0)
 
 <!-- zdroj: app:e49ea768, 795d1b55, 212fdb4d src/ui/research-tree-settings-ui.ts renderResearchAgentRows (agentSelect jen se 2+ agenty, model a effort výběry, bez effort řádku, scope přepínač; zařízení: text + agentOnPc), pickResearchAgentDefault, setResearchAgentDefault (POST settings/agent, zamčeno, agentSaved, odmítnutí zpět s důvodem, busy → dirRetry), src/ui/agent-default-view.ts · strings.ts install.agentRowLabel, read.colModel, read.colThorough, read.thorough, read.bySettings, research.agentForTree, agentScopeAll, agentScopeTree, agentWhyMissing, agentWhyCli, agentWhyOther, agentDefaultDown, agentSaved, agentOnPc · research:198013dc src/core/live.ts POST <token>/settings/agent {agent, model?, effort?, for: all|tree} (jen aplikace v prohlížeči na tomto počítači; zařízení 403), /status work.choices · dirigent:spec/181 -->
+
+<a id="S4.4.18"></a>
+### S4.4.18 Odpowiedź w aplikacji
+
+List, pytanie do rodziny i inne zapytanie, które czekają na odpowiedź, można odpowiedzieć wprost w aplikacji, bez
+terminala. **Odpowiedz** jest przy nich pierwszym działaniem; w **Przeglądzie badania** formularz jest w szczegółach
+pozycji od razu rozwinięty.
+
+| Część formularza | Co pokazuje |
+|---|---|
+| pytanie badania | całe brzmienie nad polem (trzy wiersze, **więcej** / **mniej**), do kogo i kiedy poszło |
+| pole | nagłówek według rodzaju: **Odpowiedź urzędu lub archiwum**, **Odpowiedź w sprawie listu**, **Co powiedziała rodzina**, **Odpowiedź do zadania**; najwyżej 4000 znaków |
+| pliki | **Dodaj plik**: pod polem nazwa, rozmiar i usunięcie; idą przed tekstem i stają się materiałami osób zadania ([R6.7.1](R6-awaiting-action.md#R6.7.1)) |
+| zdanie | „Odpowiedź zapisze się przy zadaniu, a zadanie wróci do kolejki jako pierwsze. Agent zajmie się nią przy następnej pracy.” (przy starszym badaniu bez „jako pierwsze” i z „Później nie da się jej zmienić.”) |
+| przyciski | **Wyślij odpowiedź**, **Przetwórz teraz**, **Anuluj**; pozostałe działania pozycji jako odnośniki pod formularzem |
+
+- **Po wysłaniu:** dymek „Odpowiedziano · zadanie T0012 jest pierwsze w kolejce” z **Kolejka ›** (pokazuje wiersz
+  zadania w **Kolejce**). Zadanie idzie na początek kolejki, za zadania, które człowiek przesunął do przodu przed nim
+  ([R6.7.4](R6-awaiting-action.md#R6.7.4)).
+- **Przetwórz teraz:** wysyła odpowiedź i otwiera okno uruchomienia na właśnie to zadanie („z odpowiedzią z 14:05”);
+  agent zaczyna w terminalu badania ([S4.2.3](#S4.2.3)). Gdy agent pracuje, a kolejny przebieg nie może się zacząć,
+  robi zamiast tego **Zrób jako następne** ([S4.2.2](#S4.2.2)).
+- **Kolejka:** zadanie z odpowiedzią, której agent jeszcze nie przejął, ma zamiast „następne” etykietę
+  **Odpowiedziano** i wiersz „Odpowiedziano 14:05 w aplikacji · agent się nią zajmie” (albo „na urządzeniu …”,
+  „w badaniu”); w **Przeglądzie badania** pod nim tekst odpowiedzi. Pod wierszem i w jego **⋯** są:
+  - **Edytuj odpowiedź**: „Poprawka zastąpi odpowiedź. Zadanie zostaje na swoim miejscu w kolejce.” Pełne brzmienie
+    wypełnia tylko przy odpowiedzi wysłanej w tym oknie, inaczej początek („Zapisana odpowiedź jest dłuższa; tu jest
+    tylko jej początek.”);
+  - **Cofnij**: „Odpowiedź zostanie usunięta, a zadanie znów będzie czekać.” Tylko tam, gdzie badanie na to pozwala
+    („Tej odpowiedzi nie da się cofnąć, można ją tylko edytować.”).
+- **Strona osoby i Tabela:** zadanie osoby z odpowiedzią pokazują w sekcji badania („Odpowiedziano · agent się nią
+  zajmie” z tekstem), z **Edytuj odpowiedź** i **Cofnij**; czekające zadanie osoby ma za tekstem **Odpowiedz**. Tabela
+  pokazuje przy osobie tylko z zadaniami z odpowiedzią pusty pierścień, a w dymku sekcję **Odpowiedziano**.
+- **Odpowiedź w międzyczasie gdzie indziej:** formularz ją pokazuje („Zadanie ma już odpowiedź (12.3., 14:05):”)
+  z **Zastąp tą** i **Zostaw** („Wpisany tekst zostaje; „Zostaw” zapisze go jako szkic.”).
+- **Granice:**
+  - Gdy tylko agent przejmie zadanie, odpowiedzi nie da się już edytować ani cofnąć („Agent już pracuje nad
+    odpowiedzią; nie da się jej teraz zmienić ani cofnąć.”), etykieta znika, a odpowiedź zostaje.
+  - Gdy odpowiedź zmieniła się w międzyczasie gdzie indziej, nic się nie zapisze („Odpowiedź zmieniono tymczasem
+    gdzie indziej; nic nie zapisano.”).
+  - Nie w zapisanej stronie, w drzewie tylko do odczytu ani w trybie przeglądania. Sprawdzenie witryny i zgoda
+    archiwum mają własne wybory ([R6.2.2](R6-awaiting-action.md#R6.2.2), [R6.3.1](R6-awaiting-action.md#R6.3.1)).
+  - Starsze badanie (bez edycji odpowiedzi) zapisze odpowiedź jak wcześniej: bez pierwszego miejsca w kolejce, bez
+    etykiety i bez edycji.
+  - Tablet, wąskie okno i telefon poziomo mają formularz w arkuszu od dołu, przyciski jeden pod drugim.
+- **Telefon i inne urządzenia:** ekran **Badanie** odpowiada tak samo (nagłówek i przykład według rodzaju, pytanie
+  badania, zdanie o kolejce) przez bramkę badania; **Przetwórz teraz** tylko, gdy urządzenie może uruchamiać agenta.
+  Sekcja **Odpowiedziano** pod **Czeka** pokazuje zadania kolejki z odpowiedzią z **Edytuj odpowiedź** i **Cofnij**,
+  gdy urządzenie może zmieniać odpowiedzi ([S5](S5-phone.md)).
+- **Obsługa:** **Przegląd badania › Czeka na załatwienie**, mały panel, **!** na karcie osoby, strona osoby, Tabela ›
+  **Odpowiedz** · **Kolejka** › **Edytuj odpowiedź**, **Cofnij** · terminal: `strom task wake T… --answer "…"
+  --first`, `strom task answer` ([R6.7.4](R6-awaiting-action.md#R6.7.4)).
+- **Obowiązuje od:** aplikacja 3.39.0 (badanie 1.44.0)
+
+@@Z10@@
 
 <a id="S4.5"></a>
 ## S4.5 Działania, które otwierają badanie

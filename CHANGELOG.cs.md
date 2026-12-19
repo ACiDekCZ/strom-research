@@ -5,6 +5,88 @@
 Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou na
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases) (anglicky).
 
+## 1.44.0
+
+*19. 12. 2026 · patří k aplikaci Strom 3.39.0.*
+
+- **Seznamy a odpovědi z aplikace Strom:** seznam zadaný v aplikaci Strom slovy se stane úkolem výzkumu: agent seznam
+  naplní, u každé osoby s důvodem a pramenem, seznam jde dál upravovat ručně a osoba ručně odebraná se nikdy nevrátí
+  (`strom list`); seznam zadává jen člověk, nikdy agent. Na žádost člověka agent napíše popis seznamu – nadpisy, body a obrázky jeho
+  osob z materiálu (`strom list describe`). Odpověď napsaná v aplikaci Strom k úkolu, který na ni čeká (dotaz rodině, upřesnění,
+  na co úkol čeká), jde ve frontě jako první a úkol ji ukazuje jako odpovězenou; dokud ji agent nezpracuje, jde opravit
+  nebo vzít zpět.
+- **Navržené linie:** výzkum navrhuje nové linie podle samotného stromu – předky bez rodičů, kteří ještě nejsou v žádné
+  linii, a větev, která narostla mimo všechny linie (`strom research suggest`). Zavřený návrh se vrátí, jen když jeho
+  větev opravdu narostla; aplikace Strom ukazuje návrhy v Liniích.
+- **Přehodnocení úkolů a kontrola stromu vedle běžícího výzkumu:** po změně ve stromu – rozhodnuté hypotéze, vyřešeném
+  rozporu, sloučených nebo odebraných osobách – se otevřené úkoly, kterých se týká, označí k přehodnocení
+  (`strom task review`); agent jen navrhuje každý ponechat, přeformulovat, sloučit nebo zrušit, rozhodnutí zůstává člověku, i v
+  aplikaci Strom, s možností vrátit. Hypotéza rozhodnutá agentem sama přesune dítě do rodiny, kterou rozhodnutí určí,
+  a Co čeká nabízí vrátit ho zpět (`strom hypothesis move`).
+  Kontrola stromu spuštěná hned se rozběhne vedle běhů, které už pracují,
+  když to dovolí limit souběžných běhů; kontrola vrácená nedokončená při časovém limitu pokračuje v témže běhu, nejvýš
+  do svého odhadu a ještě jedné session.
+  Odhad kontroly už výzkum nedrží, takže kontrola spuštěná z aplikace Strom se rozběhne napoprvé.
+  Kontrola zadaná z aplikace Strom se zapíše hned, její vestavěná část následuje. Nálezy kontroly přijaté jako další
+  (`strom audit accept --next`, i z aplikace Strom) dají své úkoly na začátek fronty v zadaném pořadí.
+- **Obrázek domu:** strom hledá obrázky každého domu ve volných zdrojích v jeho okolí – ve svobodné sbírce médií, mezi
+  památkově chráněnými stavbami znalostní báze a ve starých volných obrázcích jeho obce – a přidá pohled vyříznutý
+  z ortofotomapy. Obrázek, který ukazuje přímo ten dům, se převezme do materiálů domu s autorem, licencí a odkazem na
+  původní zdroj (`strom house add look-picture`), pohled na celou ves zůstává odkazem, obrázky nalezené dřív se
+  převezmou na vyžádání (`strom house picture`) a aplikace Strom z nich udělá portrét domu. Dům bez obrázku dostane
+  úkol obrázek dohledat a snímek z panoramatu čeká jako úkol pro člověka. Obrázek bez volné licence se převezme jen
+  tam, kde to výzkum dovolí, a jen pro soukromé použití.
+- **Kde dům stojí:** obrázek domu se hledá, až když je známo, kde dům stojí; domy jedné obce dostanou jeden úkol na
+  určení polohy s adresáři, plány, katastrem a starými mapami, s domy téže ulice, které už polohu mají, a
+  s přejmenováními a přečíslováními ulic v obci (`strom house add street`). Dům, jehož polohu nejde určit, se tak
+  zapíše (`strom house add location --none`) a hledání jeho obrázku se uzavře bez session agenta, dokud se nenajde
+  něco nového. Domy celé obce jde zadat najednou – kde stojí, jejich historii i vyprávění – z aplikace
+  Strom nebo `strom house locate --town`, nejdřív s náhledem, co to obnáší, a bez zápisu před souhlasem; polohu domu,
+  jehož historie čeká, dohledá ta historie, ne samostatný úkol.
+  Kostra domů obce projde knihy jejích dějin podle názvu, historický místopisný slovník a adresář
+  své doby; strom vyhledá archivní fondy, které obec jmenují, v národním katalogu – každý s archivem, číslem
+  a přístupností (`strom house funds --town`) – a co je jen v badatelně, třeba pozemkové knihy 20. století, se zapíše
+  i s fondem. Staré obrázky se už nehledají ve zdroji, který neuvádí jejich licenci.
+- **Rámečky na fotkách:** osoby – hlava nebo celá postava – a domy jde na fotkách materiálu orámovat v aplikaci Strom,
+  i dotykem na telefonu, nebo přes `strom input regions`. Na pokyn najít osoby a domy na fotce navrhne rámečky agent
+  a každý se na fotce potvrdí, nebo zahodí; koho osoba ukazuje, navrhne jen podle souvislostí fotky, nikdy podle
+  obličeje. Po povolení v nastavení dostane takové hledání sám každý soubor roztříděný jako fotka. Když aplikace Strom
+  pošle jinou pracovní kopii fotky, rámečky se označí ke kontrole, nikdy se neposunou.
+  Rámeček se zapíše hned, i když agent právě zavírá svou session.
+- **Dvě příjmení a úpravy z aplikace Strom:** jméno po sňatku se dá ukazovat jako jedno úřední jméno s oběma
+  příjmeními, nejdřív tím po sňatku a za ním rodným (`strom name primary … --both`); obě jména zůstávají ve výzkumu
+  zvlášť a soubor GEDCOM i aplikace Strom tu volbu nesou oběma směry.
+  Místo nebo údaj opravený v aplikaci Strom jen ve velkých a malých písmenech se
+  zapíše jako úprava; odeslání z aplikace Strom už nesmaže ořezy portrétů, které aplikace nemohla mít, a ořezy smazané
+  dřívějším odesláním se po aktualizaci jednou samy vrátí, předtím se výzkum zazálohuje.
+  Odeslání z aplikace Strom se zapisuje na pozadí: aplikace hned ví, že se posílá, a když se nezapíše, dozví se proč.
+  Poznámka odstraněná v aplikaci Strom – u osoby, páru, události nebo účastníka – a další jméno odstraněné tam se
+  stáhnou i ve výzkumu, s historií (`strom note restore` a `strom name restore` je vrátí); poznámka přepsaná v aplikaci
+  je oprava, nikdy druhá poznámka vedle ní. Co výzkum od té doby změnil nebo co synchronizace agenta najde
+  u uživatelových údajů, se nestáhne: odeslání to řekne i s příkazem, nikdy „nic nového“.
+  Vyprávění, poznámka materiálu a autor a archiv pramene napsané nebo odebrané v aplikaci Strom přijdou do výzkumu s
+  jejím odesláním také, s předchozím zněním v historii (`strom story restore`, `strom note restore`); co se změnilo na
+  obou stranách, zůstane na výběr. Vyprávění, které do agentovy synchronizace přinese soubor, se zapíše jako koncept
+  ke schválení, a pramen může mít autora (`strom source edit --author`).
+- **Drobné opravy:** agent si ve své session už nevyžaduje celý přehled před každým příkazem; nastavení gitu výzkumu,
+  která by spustila program, se odmítnou s vysvětlením; u fotky přiřazené k osobě se už znovu nezjišťuje, koho
+  ukazuje; oprava odpovědi bez očekávané hodnoty řekne, co chybí; údaj ověřený proti originálům se k ověření znovu
+  nabídne, jen když přibude nový originál, a „přečíst znovu“ se nenabídne modelem, který jeho zápisy už četl. Rada pro
+  nový kontext po skončení session jmenuje linii výzkumu, aby se pokračovalo tou samou. Na Windows se most, jehož
+  číslo procesu po restartu převzal jiný program, pozná a spustí znovu a `strom live stop` jiný program nikdy
+  neukončí. Starý zámek gitu se uvolní i po skončeném gitu jiného programu. Vazba dítěte, kterou výzkum nezná, se po
+  načtení stromu z aplikace Strom už nehlásí jako nezapsaná změna. Odkaz z aplikace Strom najde i výzkum mimo složku
+  rodokmenů: strom si ho zapamatuje a `strom doctor` na dosud nezapamatovaný upozorní. Na Windows zůstane okno odkazu,
+  který skončí chybou, otevřené a `strom live` je rychlejší.
+  Úkol čekající na snímky archivu, na které se už žádný dotaz neptá, se vrátí do fronty.
+  Soubor materiálu jde označit „netřídit“ (`strom input edit --no-sort`) a soubor domu už nečeká na roztřídění.
+  Oprava po aktualizaci proběhne jen se zálohou, která její výzkum obsahuje. Hlášení problému (`strom error`) skryje
+  v poznámce celá data a telefonní čísla. `strom query --years` najde rok uvnitř rozpětí OD–DO a rozpětí MEZI–A
+  přesahující zadané roky jen jako „možná“; najde předky všech generací a `--count` je rychlý.
+  Když podmínka samostatné práce teď nespouští práci spuštěnou ručně, jde ji spustit bez dotazu (Nastavení →
+  Samostatná práce agenta, nebo `strom config set run.gate.anyway start`); práce, která běží sama, dál čeká a strop
+  se nikdy nepřekročí. Každý text seznamu z aplikace Strom se bere bez znaků, které by obrátily jeho slova.
+
 ## 1.43.0
 
 *12. 12. 2026 · patří k aplikaci Strom 3.38.0.*

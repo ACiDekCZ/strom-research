@@ -12,6 +12,7 @@ import * as path from "node:path";
 import { UsageError } from "./errors.ts";
 import type { InputList, Person } from "./model.ts";
 import type { Tree } from "./tree.ts";
+import { withoutFormat } from "./text.ts";
 
 /** A list's mark from the app (as a batch's). */
 export const LIST_ID = /^[A-Za-z0-9-]{1,64}$/;
@@ -48,7 +49,7 @@ export function checkSentList(id: string, body: unknown): SentList | { code: str
   if (!LIST_ID.test(id)) return bad("the list's mark: letters, digits, - (at most 64)");
   if (!body || typeof body !== "object" || Array.isArray(body)) return bad("the body: JSON {name, kind, rule?, persons: [P…], missing?, at?}");
   const b = body as Record<string, unknown>;
-  const name = typeof b.name === "string" ? b.name.normalize("NFC").replace(/[\p{Cc}]/gu, " ").trim().slice(0, 200) : "";
+  const name = typeof b.name === "string" ? withoutFormat(b.name.normalize("NFC").replace(/[\p{Cc}]/gu, " ")).trim().slice(0, 200) : "";
   if (!name) return bad("name: the list's name");
   if (b.kind !== undefined && !(LIST_KINDS as readonly unknown[]).includes(b.kind)) return bad(`kind: ${LIST_KINDS.join(" | ")}`);
   if (b.rule !== undefined && typeof b.rule !== "string") return bad("rule: the rule as the app says it (text)");
@@ -62,7 +63,7 @@ export function checkSentList(id: string, body: unknown): SentList | { code: str
   }
   if (b.missing !== undefined && !(Number.isInteger(b.missing) && (b.missing as number) >= 0)) return bad("missing: how many people of the list the research has not got");
   const at = typeof b.at === "string" && !Number.isNaN(Date.parse(b.at)) ? new Date(b.at).toISOString() : new Date().toISOString();
-  const rule = typeof b.rule === "string" ? b.rule.normalize("NFC").replace(/[\p{Cc}]/gu, " ").trim().slice(0, 500) : "";
+  const rule = typeof b.rule === "string" ? withoutFormat(b.rule.normalize("NFC").replace(/[\p{Cc}]/gu, " ")).trim().slice(0, 500) : "";
   return {
     id,
     name,

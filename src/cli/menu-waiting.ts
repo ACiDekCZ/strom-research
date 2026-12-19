@@ -35,7 +35,7 @@ import { agentDecided } from "../core/hypolinks.ts";
 import { normId } from "../core/records.ts";
 import { actsAsArchive } from "../core/state.ts";
 import { branchOf } from "../core/offline.ts";
-import { eventName, humanClaim, humanDay, humanTask, humanWhen } from "./human.ts";
+import { eventName, humanClaim, humanDay, humanTask, humanWhen, whoSaid } from "./human.ts";
 import { RETRY_MAX, type RetryView } from "../core/retry.ts";
 import { provenReviewSince, provenToReview } from "../core/provenfix.ts";
 import { conflictTitle, displayName, lifespan } from "../core/people.ts";
@@ -48,7 +48,7 @@ import { bookBrowserArchive, personBrowserNote } from "../core/browserhelp.ts";
 import { browserFix, browserFixWords, type BrowserFix } from "../core/browserfix.ts";
 import { PROFILES } from "../agents/profiles.ts";
 import { placeQuestions } from "../core/placesview.ts";
-import { importWaiting, inApp, requestFile, requestTexts, waitingFor, waitingSplit, type Waiting, type WaitSection } from "../core/waiting.ts";
+import { importWaiting, inApp, moveWaiting, requestFile, requestTexts, waitingFor, waitingSplit, type Waiting, type WaitSection } from "../core/waiting.ts";
 import { sendInput, sendPlan } from "../core/sendimport.ts";
 import { keepWaiting, keptWaiting, waitingStamp, type WaitCount } from "../core/waitkept.ts";
 import { viewModel } from "../core/viewsizes.ts";
@@ -67,7 +67,7 @@ const NO_REPLY_DAYS = 30;
 /** The sections, in the order of the app's chips. */
 const SECTIONS: readonly WaitSection[] = ["decide", "images", "letter", "family", "web", "other"];
 /** The kinds a word is said for (anything else: "other"). */
-const KINDS = ["images", "letter", "family", "web", "check", "permission", "takeover", "milder", "story", "send", "tune", "aside", "conflict", "hypothesis", "place", "branch", "proven", "transcript", "import", "other"] as const;
+const KINDS = ["images", "letter", "family", "web", "check", "permission", "takeover", "milder", "story", "send", "tune", "aside", "conflict", "hypothesis", "place", "branch", "proven", "transcript", "import", "move", "moved", "other"] as const;
 
 type T = ReturnType<typeof translator>;
 
@@ -88,6 +88,8 @@ export function waitingHere(ctx: Context, tree: Tree): Waiting[] {
     ...(isArchive(tree) ? {} : { tune: ctx.settings }),
     // the files of the inbox set aside: which one is the image
     aside: true,
+    // the children a decision of a hypothesis offers to move (spec 194 K5.1)
+    moves: "move",
   });
 }
 
@@ -632,6 +634,7 @@ async function decide(ctx: Context, run: Run, lang: string, root: string, w: Wai
   if (w.branch) return decideBranch(ctx, run, lang, root, w.branch.id);
   if (w.proven) return decideProven(ctx, run, lang, root);
   if (w.importSend) return decideImport(ctx, run, lang, root, w.item.id);
+  if (w.move || w.moved) return decideMove(ctx, run, lang, root, w.item.id);
   if (w.send) return void (await decideSent(ctx, run, lang, root, w.send));
   if (w.tune) return decideTune(ctx, run, lang, w.tune);
   if (w.aside) return decideAside(ctx, run, lang, root, w.aside);
@@ -861,6 +864,42 @@ async function decideImport(ctx: Context, run: Run, lang: string, root: string, 
 }
 
 /**
+ * A child a decision of a hypothesis offers to move (spec 194 K5.1): where it is a birth child now, moved to the family
+ * the decision chose (strom hypothesis move) or left where it is (--keep). 0 leaves it waiting.
+ */
+async function decideMove(ctx: Context, run: Run, lang: string, root: string, id: string): Promise<void> {
+  const t = translator(lang);
+  const out = (line = "") => ctx.io.stdout(line + "\n");
+  const tree = Tree.open(root, ctx.env);
+  const w = moveWaiting(tree, id);
+  // a child an agent's decision moved (spec 194 K5.1): put back, or left so
+  if (w?.moved) {
+    const { hypothesis: hm, move: m } = w.moved;
+    out([``, ` ${id} · ${kindWord(t, "moved")} · ${t("ui.wait.since", { day: humanDay(w.item.at, lang) })}`, ` ${w.item.what}`].flatMap((l) => saidLines(l, ctx.style)).join("\n"));
+    const k = await ctx.choose("", [{ label: t("ui.wait.moved.undo", { from: whoSaid(tree, m.from) }) }, { label: t("ui.wait.moved.keep") }], 2, { back: t("ui.browse.back") });
+    if (k === undefined) return;
+    await run(["hypothesis", "move", hm.id, "--person", m.person, "--to", m.to, "--from", m.from, k === 0 ? "--undo" : "--keep"]);
+    return;
+  }
+  // meanwhile moved, left or the decision changed (in the app, another terminal): said, nothing asked
+  if (!w?.move) return void out(t(id.startsWith("W-MV-") ? "ui.wait.moved.gone" : "ui.wait.move.gone"));
+  const { hypothesis: h, offer } = w.move;
+  out(
+    [
+      "",
+      ` ${id} · ${kindWord(t, "move")} · ${t("ui.wait.since", { day: humanDay(w.item.at, lang) })}`,
+      ` ${w.item.what}`,
+      `    ${t("ui.wait.move.now", { from: whoSaid(tree, offer.from) })}`,
+    ]
+      .flatMap((l) => saidLines(l, ctx.style))
+      .join("\n"),
+  );
+  const i = await ctx.choose("", [{ label: t("ui.wait.move.yes", { to: whoSaid(tree, offer.to) }) }, { label: t("ui.wait.move.no") }], 2, { back: t("ui.browse.back") });
+  if (i === undefined) return;
+  await run(["hypothesis", "move", h.id, "--person", offer.person, "--to", offer.to, "--from", offer.from, ...(i === 1 ? ["--keep"] : [])]);
+}
+
+/**
  * A branch off the lines that grew (spec 038 K7.0 d): whose it is, how it hangs on a line, a few of its tasks — added to
  * a line (the nearest, else one picked), a line made for it (the new direction's wizard with its person, --branch),
  * left as it is, or not researched (strom offline answer). Nothing spent; 0 leaves it waiting.
@@ -927,7 +966,7 @@ async function decideBranch(ctx: Context, run: Run, lang: string, root: string, 
     return startDirection(ctx, run, lang, root, kinds[k]!, ["--person", b.person], name, question, b.id);
   }
   if ((await run(["offline", "answer", b.id, i === 2 ? "keep" : "never"], true)) !== 0) return;
-  out(t(i === 2 ? "ui.wait.branch.done.keep" : "ui.wait.branch.done.never"));
+  out(i === 2 ? t("ui.wait.branch.done.keep", { days: ctx.settings.suggestLines(tree.config).againDays }) : t("ui.wait.branch.done.never"));
 }
 
 /**

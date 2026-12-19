@@ -192,7 +192,9 @@ A task is not taken while:
   research goes on. A task that verifies that link is taken;
 - the images of the book it should read are missing, and a decision on how to get them is awaited;
 - the archive it reads from is temporarily unavailable;
-- it is work off the lines with the choice **never** ([R2.3](#R2.3)).
+- it is work off the lines with the choice **never** ([R2.3](#R2.3));
+- a change of the tree marked it to reconsider and a person has not decided yet ([R2.2.5](#R2.2.5)); a person's
+  task stays in the queue.
 
 Material (a task of the kind material) and a task in progress never wait.
 
@@ -223,6 +225,60 @@ of the same book first. The images are already downloaded and the agent reads th
 - **Since:** research 1.35.0
 
 <!-- zdroj: research:b1749433 src/core/queue.ts SAME_BOOK_MAX 5, sameBookTurn (ended[0], kniha se snímky: setsWithImages count > 0; inRow < 5), rankTasks inBook (!blocked, !forHistory), cmp (za a.blocked a lineRank u priority, před score), why „the same book as the last session …“ · src/core/mediaindex.ts setsWithImages · src/core/config.ts queue.sameBook (no výchozí) · CHANGELOG.cs.md 1.35.0 -->
+
+<a id="R2.2.5"></a>
+### R2.2.5 Tasks to reconsider after a change of the tree
+
+A task comes from what the tree knew on the day it was created. When the tree then changes, strom itself, free and
+without the agent, marks the open tasks the change concerns as "to look at again", with the reason. A marked task
+waits outside the queue until a person keeps it, drops it or accepts the agent's proposal. A needless session is not
+started that way.
+
+| Change in the tree | Which open tasks it marks | Reason at the task |
+|---|---|---|
+| a hypothesis decided, abandoned or reopened | tasks about the hypothesis or about its people | hypothesis H… decided: B / abandoned / opened again |
+| a conflict resolved | tasks about the conflict or about its people | conflict X… resolved |
+| people merged | the tasks of the merged person | P… merged into P… |
+| a person taken off the tree, or no longer in any family | the tasks about the person | P… taken off the tree |
+| a task done | open tasks of the same work | the same work as T… |
+| a book searched with no find | other tasks of the same book and the same people | searched in vain (book) |
+| a fact proven by the original | tasks that name the fact (E…) | E… proven by its original |
+
+- **Enforced by the code:**
+  - **the same work:** the same level, at least one person in common and a question that reads the same, or almost
+    the same when both are in a book; as at `strom task add` ([R2.2](#R2.2)). Several questions about one person in
+    one book (a baptism, a marriage) are not the same work. `strom task done` lists such tasks ("open tasks of the
+    same work: …");
+  - a child moved from one family to another stays in the tree; the child's tasks are not marked;
+  - the mark holds at most the last 10 changes; a further change of the same task is added to it. A Strom archive
+    marks nothing;
+  - **a person's tasks** (a person's instruction, material, a sent request) get the mark but stay in the queue in
+    their place. They are dropped and merged only one by one, never in bulk as proposed;
+  - a **kept** task loses the mark and the same change does not mark it again; another change does;
+  - a **dropped** task carries the reason of the latest change; a person dropped it. If the hypothesis it was dropped
+    for is then decided otherwise (or reopened), the dropped task gets the proposal **restore**;
+  - each decision (several tasks at once too) can be undone as a whole, as long as the tasks have not changed
+    meanwhile.
+- **Reconsidering by the agent:** `strom task review` creates one run of the agent over the marked tasks without a
+  proposal and puts it first in the queue; `strom run` takes it. The agent works only on the tree (no archive, images
+  or web) and only proposes: keep, reword (a new wording), drop, or merge with another open task, each with one
+  sentence why. A person decides. One run takes at most 60 tasks, the next one the rest. `--dry` says how many tasks
+  and an estimate of the agent's minutes of work, and writes nothing; `--stop` puts a waiting run aside, a run in
+  progress finishes and the proposals made stay.
+- **By itself before `strom run`:** when at least 3 marked tasks without a proposal wait, marked since the last
+  reconsidering, and no reconsidering waits or runs, `strom run` first puts a reconsidering in the queue: "T…: 3 tasks
+  a change of the tree marked — looked at again first (proposals only)". This does not hold for a run with chosen
+  tasks, a line, local history only or places only.
+- **In a session:** the brief for a task says what changed since it was created: decided hypotheses, resolved
+  conflicts and facts of its people proven by a source found since then (at most 8 lines, newest first). The agent
+  thus returns a needless task without work in the archive.
+- **Controls:** terminal: `strom task list --review` (tasks, changes and proposals), `strom task review` (the agent's
+  run, `--dry`, `--stop`), `--keep T…`, `--drop T…`, `--apply [T…]` (as proposed; without numbers all with a
+  proposal), `--undo <id>` (each decision prints the id); the menu **What waits** → **Tasks to look at again**. App:
+  [R6.3.6](R6-awaiting-action.md#R6.3.6).
+- **Since:** research 1.44.0
+
+<!-- zdroj: research:14b7bc31, 9d132914 src/core/taskreview.ts (REVIEW_KINDS, marksOf: hypothesis, conflict, merge, detach — dítě v jiné rodině ne, task.done → duplicate, searched — negativní hledání úkolu v knize, proven — úkoly jmenující E…; CHANGES_MAX 10, isHumanTask instruction/intake/sent, awaitsReview, sameWork SAME_QUESTION/SAME_QUESTION_IN_BOOK, decideReview keep/drop/proposal, dropReason, restore u hypotézy rozhodnuté jinak, undoReview, RUN_TASKS_MAX 60, AUTO_REVIEW_FROM 3, autoReviewRun, stopReviewRun, reviewEstimate, changedSince max 8) · src/core/queue.ts awaitsReview mimo frontu · src/commands/session.ts step review · src/commands/tasks.ts task done openLikeDone · src/brief/taskreview.ts REVIEW_WEB_RULE · assets/lang/cs.json ui.taskreview.* · strom help task review · CHANGELOG.cs.md 1.44.0 „Přehodnocení úkolů“ -->
 
 <a id="R2.3"></a>
 ## R2.3 Work off the lines
@@ -305,6 +361,31 @@ double the size. A branch with its own choice, and the choice **never**, get no 
 - **Since:** research 1.26.0
 
 <!-- zdroj: research:src/core/offline.ts:449-455 grows · config.ts SUGGEST_TASKS=10, SUGGEST_PERSONS=5 · cs.json ui.wait.branch.done.keep · src/commands/offline.ts:142 offline answer (person) · app:src/ui/research-offline-ui.ts answerGrowingBranch · strings.ts live.setSuggest, live.branchAddPaused -->
+
+<a id="R2.3.3"></a>
+### R2.3.3 Suggested lines: `strom research suggest`
+
+The research suggests new lines from the tree as it is: by rules, without an agent, writing nothing.
+
+| Kind | When it arises |
+|---|---|
+| end of the tree (S-A-P…) | ancestors of the main person and their partners up to 10 generations without known parents, not covered by any running line; one suggestion for each part of the pedigree without a line, when it has at least two ends or the line would get two tasks right away |
+| branch (S-B-P…) | a branch off the lines that has grown, the same as the proposal in **Awaiting action** ([R2.3.2](#R2.3.2)) |
+
+- **Limits:**
+  - at most 3 suggestions of one kind and 5 in all, those nearest the main person first;
+  - a suggestion a person closes comes back once: after `queue.suggestAgainDays` days at the earliest (default 30, 1
+    to 365) and only when the branch has grown to double (ancestors without parents or tasks) or reached a higher
+    generation;
+  - not in the archive and not with `queue.suggestLines no`;
+  - only a person may close and bring back a suggestion.
+- **Controls:** terminal: `strom research suggest`, `--closed`, `strom research suggest S-A-P… --close`,
+  `--reopen`; a line from a suggestion `strom research new … --person … --direction … --suggestion S-…` (for a branch
+  `--branch B-…`); `strom config set queue.suggestAgainDays <n>`. App: **Suggested directions (N)**
+  ([S4.3.4](S4-research-from-the-app.md#S4.3.4)).
+- **Since:** research 1.44.0
+
+<!-- zdroj: strom help research suggest · research:4bb83f65 src/core/suggest.ts · src/core/config.ts SUGGEST_AGAIN_DAYS 30, SUGGEST_AGAIN_DAYS_MAX 365, queue.suggestLines, queue.suggestAgainDays · CHANGELOG.cs.md 1.44.0 „Navržené linie“ · dirigent:spec/183 -->
 
 <a id="R2.4"></a>
 ## R2.4 Why a task stands where it stands

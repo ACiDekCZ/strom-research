@@ -103,7 +103,8 @@ function readAllowed(what: string, sub: string | undefined, act: string | undefi
       // its list, what a material is used for, a sort asked (K3.15) — never the list of the sorts
       return n === 1 || (n === 3 && sub !== "sort" && act === "uses") || (n === 3 && sub === "sort");
     case "directions":
-      return n === 2 && sub === "people";
+      // who is in which line; the suggestions of new lines and those closed (spec 183: shown only)
+      return n === 2 && (sub === "people" || sub === "suggest");
     case "history":
       return n === 1 || (n === 2 && sub === "align");
     case "sources":
@@ -123,6 +124,9 @@ function readAllowed(what: string, sub: string | undefined, act: string | undefi
     case "health":
       // the tree check's reports, one of them, the built-in part (spec 091: read only)
       return n <= 2;
+    case "review":
+      // the tasks to look at again after a change of the tree (spec 194 V2: read only)
+      return n === 1;
     case "tasks":
       // the tasks of the person's instruction, one, what it changed, what undoing it would do (spec 173: read only)
       return n <= 2 || (n === 3 && (act === "changes" || act === "undo"));
@@ -164,6 +168,9 @@ function writeAllowed(what: string, sub: string | undefined, act: string | undef
     case "material":
       // a sort asked, one cancelled (K3.15); what the person decided of its proposals (spec 147 K2)
       if (sub === "sort") return only(n === 2 || (n === 4 && (rest === "cancel" || rest === "decided")), "material.sort");
+      // the frames of people and houses on a photo, drawn by touch (spec 188 §12 P1); people and houses found on photos
+      // by the agent at once, the question before it the app's (as a sort, K3.15)
+      if (sub === "regions") return only(n === 2 || (n === 3 && act === "find"), "material.regions");
       return only(n === 2 && (sub === "assign" || sub === "hide" || sub === "edit" || sub === "delete"), "material");
     case "read":
       // a record read at once, read again, a reading cancelled (K3.15)
@@ -212,15 +219,18 @@ function writeAllowed(what: string, sub: string | undefined, act: string | undef
         if (n === 3 && act === "state") return undefined;
         if (n === 4 && act === "gather" && rest === "undo") return undefined;
       }
-      return deny(sub === "preview" ? "directions.preview" : "directions");
+      // a suggestion of a new line closed or offered again (spec 183): the computer's
+      return deny(sub === "preview" ? "directions.preview" : sub === "suggest" ? "directions.suggest" : "directions");
     case "queue":
       // a task's turn, put aside, given up, brought back (spec 157 K1.4), or many at once (spec 180 K1, POST /queue) —
       // the bridge checks each as the terminal does
       return only(n === 1 || n === 2, "queue");
     case "houses":
       // the history of a house asked for, the person's word on it, a memory or files given it, its story asked for (spec
-      // 157 K1.2, K1.3); the history of the houses by itself on or off (POST houses) is a setting: the computer's
-      if (n === 2 && (sub === "request" || sub === "confirm" || sub === "material" || sub === "story")) return undefined;
+      // 157 K1.2, K1.3), its pictures asked to be taken in or looked for (spec 145 T14, T15 V4, as its story), a snapshot of
+      // its street panorama by hand (T15), where houses stand and several houses at once (T18, as its story); the history of
+      // the houses by itself on or off (POST houses) is a setting: the computer's
+      if (n === 2 && (sub === "request" || sub === "confirm" || sub === "material" || sub === "story" || sub === "picture" || sub === "manual" || sub === "locate")) return undefined;
       return deny(n === 1 ? "houses.auto" : "houses");
     case "runs":
       // a run asked to stop, or to finish now (spec 157 K3.3: {finish: true})
@@ -234,10 +244,23 @@ function writeAllowed(what: string, sub: string | undefined, act: string | undef
       // a question asked again (sort.confirm, run.confirm: ask) is anyone's; taken away only on the computer (spec 123 P2)
       if (n === 2 && (sub === "sort" || sub === "run")) return only(body?.confirm === "ask" && Object.keys(body).length === 1, `settings.${sub}`);
       // the default agent, model and effort (spec 181): the person's on the computer, as every setting
-      return deny(sub === "sort" ? "settings.sort" : sub === "agent" ? "settings.agent" : "settings");
+      // pictures for private use (spec 145 T15 V4, V7): the person's on the computer, as every setting
+      // frames proposed when photos are sorted (spec 188 §9): the person's on the computer, as the intake's
+      return deny(sub === "sort" ? "settings.sort" : sub === "agent" ? "settings.agent" : sub === "pictures" ? "settings.pictures" : sub === "regions" ? "settings.regions" : "settings");
     case "tasks":
+      // the person's answer to a task set right or taken back while no session took it: as answering, anyone's (spec 185)
+      if (n === 3 && act === "answer") return undefined;
       // an instruction given, its changes undone: the person's on the computer (spec 173)
       return deny(n === 3 && act === "undo" ? "tasks.undo" : "tasks");
+    case "lists":
+      // a list after the person's request starts an agent's work: the person's on the computer (spec 190)
+      return deny(sub === "task" ? "lists.task" : "lists");
+    case "review":
+      // kept, dropped, taken as proposed, undone: the state of tasks, as the queue (spec 194 V8, Q5); the run of the
+      // agent over them only on the computer with the research
+      if (n === 1) return undefined;
+      if (n === 2 && sub === "undo") return undefined;
+      return deny(sub === "stop" ? "review.stop" : "review.run");
     case "health":
     case "audit":
       // the AI checks asked or stopped, findings decided: only the computer with the research (spec 091 Q9)

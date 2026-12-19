@@ -1336,6 +1336,42 @@ Agenten verbraucht das KI-Abonnement.
 <!-- zdroj: app:e4360924 src/ui/research-directions-ui.ts lineRunOffer (block empty + scopedWaiting kind line → held s waiting; waitingForImages → lineRunStandsImages), lineRunControl (odkaz research-direction__run-waiting → openWaitingScope) · strings.ts live.lineRunStands, lineRunStandsImages · e2e/live-runs.spec.ts -->
 <!-- zdroj: app:4de0835a src/ui/research-directions-ui.ts (managedDirectionDetail blok běhu, openManagedDirectionMenu položka před dirWork, managedDirectionMeta lineRunWorkingMeta + lineRunInNow, lineRunWhy) · src/research-runs.ts lineRunBlock (ended, running, canStart/why z mostu, paused > empty > limit), atRunLimit · src/ui/queue-work-dialog.ts showLineRunDialog, syncLineRunDialog (lineRunKicker, lineRunAgent, lineRunAgentDefault, lineRunAgentKept, lineRunAutoHint, lineRunRest, runsAddUp, lineRunStart, lineRunConfirm) · beginRunWork (work?research=G&agent=), lineRunStarting, lineRunStartingSub, lineRunNotStarted · strings.ts live.lineRun*, runsLimitReached, runsSettingsLink, dirWorkHint · app:docs/ZADANI_DEV_beh-po-liniich.md §1, §2, Kolo 2 B · dirigent:spec/126 K2.1, K2.2, K2.4, K2.7, K2.8 · research: researches[].run/canStart/why/agent, agents[] -->
 
+<a id="S4.3.4"></a>
+### S4.3.4 Vorgeschlagene Richtungen
+
+Am Ende des Abschnitts **Richtungen** in der **Forschungsübersicht** steht eine eingeklappte Zeile **Vorgeschlagene
+Richtungen (N)** mit den Vorschlägen der Forschung ([R2.3.3](R2-lines-and-queue.md#R2.3.3)): „Die Forschung schlägt
+sie aus den Daten des Stammbaums vor, wo keine Richtung hinführt. Das Anlegen kostet nichts.“ Jeder Vorschlag hat die
+Art (Vorfahren oder Nachkommen), die Person mit Jahren, warum („3 Vorfahren ohne Eltern, Generationen 4–6“, „Zweig
+außerhalb der Richtungen: 12 Aufgaben, +6 Personen“) und eine Schätzung („etwa 5 Aufgaben“).
+
+| Aktion | Was sie tut |
+|---|---|
+| **Anlegen** | legt die Richtung aus dem Vorschlag an; eine Blase mit **An dieser Richtung arbeiten** |
+| **Bearbeiten und anlegen…** | öffnet das Formular der neuen Richtung, ausgefüllt aus dem Vorschlag („Aus dem Vorschlag: …“) |
+| **✕** (**Vorschlag schließen**) | schließt den Vorschlag sofort, Blase „Vorschlag geschlossen. Er kommt nur wieder, wenn sich im Zweig etwas ändert.“ mit **Rückgängig** |
+| **Alle anlegen…** | eine Vorschau („3 Richtungen werden am Ende der Reihenfolge angelegt:“, eine Richtung, die schon läuft, „wird übersprungen“), dann die Richtungen eine nach der anderen; ohne **Rückgängig** |
+
+- **Grenzen:**
+  - **Geschlossen (N)** unter der Liste: „Ein geschlossener Vorschlag kommt frühestens nach 30 Tagen von selbst
+    wieder, und nur bei einer großen Änderung im Zweig (doppelt so viele Vorfahren ohne Eltern oder Aufgaben, eine
+    neue Generation).“; **Zurück zu den Vorschlägen** holt ihn sofort zurück. Ein Vorschlag, der von selbst
+    wiederkam, hat sein Warum („seit dem Schließen: +2 Vorfahren ohne Eltern“).
+  - Der Vorschlag eines Zweigs ist derselbe Vorschlag wie in **Wartet auf Bearbeitung** ([S4.3.2](#S4.3.2)): was an
+    einer Stelle entschieden wird, verschwindet an der anderen; **Rückgängig** holt beide zurück.
+  - Eine Richtung, die es schon gibt: „Die Richtung wurde nicht angelegt.“ mit **Anzeigen**. Ein Vorschlag, der
+    inzwischen nicht mehr gilt: „Der Vorschlag gilt nicht mehr: der Stammbaum hat sich inzwischen geändert.“ Eine
+    teilweise Ablehnung von **Alle anlegen…** bleibt im Fenster mit der Liste der nicht angelegten.
+  - Ohne Vorschläge und im Archiv gibt es die Zeile nicht. Läuft die Brücke nicht, bleiben die letzten Vorschläge zum
+    Lesen („Stand 14:05“), ohne Aktionen und ohne **Alle anlegen…**.
+  - Telefon: **Anlegen** und das Blatt **⋯** (**Bearbeiten und anlegen…**, **Vorschlag schließen**, **Im Stammbaum
+    zeigen**); ein Gerät, das keine Richtungen anlegen darf, liest die Vorschläge nur.
+- **Bedienung:** **Forschungsübersicht › Richtungen › Vorgeschlagene Richtungen (N)** · Terminal `strom research
+  suggest` ([R2.3.3](R2-lines-and-queue.md#R2.3.3)).
+- **Gilt seit:** App 3.39.0 (Forschung 1.44.0)
+
+<!-- zdroj: app:5997b4fe src/research-suggest.ts (/status.suggest, directions.suggest, nejvýš 5, POST directions/suggest/<S…>, ?closed=1) · deb0e4a1, 2bb2aa97, 1039053e, f2b3996e src/ui/research-directions-ui.ts · strings.ts directions.sugRow, sugIntro, sugWhyOpen, sugWhyBranch, sugEstimate, sugCreate, sugEditCreate, sugClose, sugFrom, sugToastClosed, sugGone, sugClosed, sugClosedNote, sugReopen, sugBack*, sugAll*, sugAsOf, sugCloseItem, dirNotCreated · app:ee8531f4 · CHANGELOG.cs.md 3.39.0 „Navržené linie“ · dirigent:spec/183 -->
+
 <a id="S4.4"></a>
 ## S4.4 Wartet auf Bearbeitung in der App
 
@@ -1467,7 +1503,22 @@ erledigen lässt und was nur in der Forschung, sagt [R6.5](R6-awaiting-action.md
     Phase ([S4.4.16](#S4.4.16)); der Chip **Archive und Ämter** heißt **Briefe**;
   - eine Aufgabe, die eine Tatsache oder einen Datensatz zurücknehmen möchte, hat über dem Feld der Antwort **Ja,
     zurücknehmen** und **Nein, behalten** ([S4.9.6](#S4.9.6)).
+- **Ab App 3.39.0:**
+  - ein geöffneter Eintrag einer Aufgabe hat am Ende seiner Zeile mit den Angaben still die Nummer der Aufgabe
+    (`T0412`, Tooltip **Aufgabennummer**), dieselbe wie in der Forschung (`strom task show`);
+  - was der Mensch bei einem Eintrag getan und die Forschung angenommen hat, bleibt nach dem Verschwinden der Meldung
+    als stille Zeile, bis die Übersicht geschlossen wird: „Beantwortet 14:02 · die Aufgabe ist wieder in der
+    Warteschlange“, „An den Agenten zurückgegeben 14:02 · die Aufgabe ist wieder in der Warteschlange“, „Bilder
+    hinzugefügt 14:02 · die Aufgabe ist wieder in der Warteschlange“ (an einem anderen Tag auch der Tag). Ein Eintrag,
+    der verschwunden ist, hat seine Zeile oben im Abschnitt (**Gerade erledigt**: was es war, die Nummer der Aufgabe
+    und was geschah); bei einem als gesendet vermerkten Eintrag, der auf Antwort wartet, steht in seinem Detail „Als
+    gesendet vermerkt 14:02 · wartet auf Antwort“. Für eine Forschung höchstens 20 Zeilen, bei einem Eintrag nur die
+    letzte; das Rückgängigmachen der Aktion löscht die Zeile. Die Zeilen gibt es nur im Hauptfenster, nicht im
+    eigenen Fenster der Übersicht ([S4.1.6](#S4.1.6));
+  - der Link `?…&show=waiting&task=T…` öffnet den Eintrag der Aufgabe mit dem Detail
+    ([S1.2.1](S1-connecting-app-and-research.md#S1.2.1)).
 
+<!-- zdroj: app:4d689f7c src/ui/research-overview-ui.ts (taskNo v meta řádku detailu, waitingDoneGoneEl na vrcholu oddílu, waitingDoneLineEl jen sent v detailu; clearWaitingDone při zavření), src/waiting-done.ts (WAITING_DONE_MAX 20, jedna poznámka na položku, forgetWaitingDone), src/ui/research-waiting-write-ui.ts noteWaitingDone (answered, retried, images při woken, sent) · strings.ts live.waitingTask.taskNo, doneList, done.* · e2e/waiting-done-line.spec.ts -->
 <!-- zdroj: app:7cbdb386 src/person-page.ts waitingOpen (i bez sledování, researchBridgeUp), src/ui/person-page-ui.ts (openWaitingScope person) -->
 <!-- zdroj: 3.38.0 (1209): app:5fd52189 src/ui/research-ui.ts showPersonWaitingItems (live, jinak overviewDrawsResearch: viewing nebo researchBridgeUp; jinak showPersonWaiting) · src/ui/research-overview-ui.ts openWaitingScope (sledovaný, jinak overviewViewing; neotevřený → openResearchOverview; group: i phase: pryč), sectionPartOpen fáze při scope person · src/research-waiting.ts waitingGroupOpenByDefault(person) · src/ui/research-offline-ui.ts answerGrowingBranch, changeBranchMode, showBranchTasks přes researchSession · app:74110722 src/research-device.ts noteResearchWaiting (personIds), src/ui/overview-window-view.ts setWindowWaitingFocus (extras.waitingFocus) · strings.ts live.waitingPhaseTodo, waitingPhaseSent · e2e/card-waiting-answer.spec.ts · CHANGELOG.cs.md 3.38.0 · dirigent:prace/1209-app-drobnosti-338, 338b -->
 <!-- zdroj: 3.38.0: app:43112f04 src/ui/card-signals-ui.ts answerPersonWaiting (jedna položka bez terminal → go; jinak showPersonWaitingItems) · src/ui/waiting-task-ui.ts waitingAnswerAction → { go, terminal } (is-terminal akce řádku; answerResearchTask terminal kromě researchTaskAnswersInApp: import, houseStory s domem) · src/ui/research-ui.ts showPersonWaitingItems (živé sezení stromu, ne prohlížení; 1 položka → showOverviewWaitingItem; víc → openWaitingScope person jen s researchPersonRef, jinak showPersonWaiting), panel: Odpovědět s researchLinkMark('task') i u waitingFocusIds · src/ui/research-overview-ui.ts showOverviewWaitingItem (okno Přehledu nebo okno sekce → revealWaitingInWindows), revealOverviewWaitingItem (filtr, hledání, scope pryč; detail; scrollIntoView) · src/ui/context-menu.ts signal-waiting-list · src/ui/sat-research-main.ts · e2e/card-waiting-answer.spec.ts · CHANGELOG.cs.md 3.38.0 · dirigent:prace/1208-app-znacka-ceka -->
@@ -2212,6 +2263,67 @@ Arbeit. Geschrieben wird sofort über die Brücke, ohne Terminal ([R12.11](R12-w
 - **Gilt seit:** App 3.38.0 (Forschung 1.43.0)
 
 <!-- zdroj: app:e49ea768, 795d1b55, 212fdb4d src/ui/research-tree-settings-ui.ts renderResearchAgentRows (agentSelect jen se 2+ agenty, model a effort výběry, bez effort řádku, scope přepínač; zařízení: text + agentOnPc), pickResearchAgentDefault, setResearchAgentDefault (POST settings/agent, zamčeno, agentSaved, odmítnutí zpět s důvodem, busy → dirRetry), src/ui/agent-default-view.ts · strings.ts install.agentRowLabel, read.colModel, read.colThorough, read.thorough, read.bySettings, research.agentForTree, agentScopeAll, agentScopeTree, agentWhyMissing, agentWhyCli, agentWhyOther, agentDefaultDown, agentSaved, agentOnPc · research:198013dc src/core/live.ts POST <token>/settings/agent {agent, model?, effort?, for: all|tree} (jen aplikace v prohlížeči na tomto počítači; zařízení 403), /status work.choices · dirigent:spec/181 -->
+
+<a id="S4.4.18"></a>
+### S4.4.18 In der App antworten
+
+Ein Brief, eine Frage an die Familie und eine andere Anfrage, die auf eine Antwort warten, lassen sich direkt in der
+App beantworten, ohne Terminal. **Antworten** ist bei ihnen die erste Aktion; in der **Forschungsübersicht** ist das
+Formular im Detail des Eintrags gleich aufgeklappt.
+
+| Teil des Formulars | Was er zeigt |
+|---|---|
+| Frage der Forschung | der ganze Wortlaut über dem Feld (drei Zeilen, **mehr** / **weniger**), an wen und wann sie hinausging |
+| Feld | Überschrift nach Art: **Antwort des Amts oder Archivs**, **Antwort zum Brief**, **Was die Familie sagte**, **Antwort zur Aufgabe**; höchstens 4000 Zeichen |
+| Dateien | **Datei hinzufügen**: unter dem Feld Name, Größe und Entfernen; sie gehen vor dem Text hinaus und werden zu Material der Personen der Aufgabe ([R6.7.1](R6-awaiting-action.md#R6.7.1)) |
+| Satz | „Die Antwort wird zur Aufgabe gespeichert und die Aufgabe kehrt als erste in die Warteschlange zurück. Der Agent bearbeitet sie bei der nächsten Arbeit.“ (bei einer älteren Forschung ohne „als erste“ und mit „Ändern lässt sie sich danach nicht.“) |
+| Schaltflächen | **Antwort senden**, **Jetzt bearbeiten**, **Abbrechen**; die übrigen Aktionen des Eintrags als Links unter dem Formular |
+
+- **Nach dem Senden:** Blase „Beantwortet · Aufgabe T0012 steht als erste in der Warteschlange“ mit **Warteschlange ›**
+  (zeigt die Zeile der Aufgabe in der **Warteschlange**). Die Aufgabe kommt an den Anfang der Warteschlange, hinter die
+  Aufgaben, die der Mensch vor ihr vorgezogen hat ([R6.7.4](R6-awaiting-action.md#R6.7.4)).
+- **Jetzt bearbeiten:** sendet die Antwort und öffnet das Fenster zum Start auf genau diese Aufgabe („mit der Antwort
+  von 14:05“); der Agent beginnt im Terminal der Forschung ([S4.2.3](#S4.2.3)). Wenn ein Agent arbeitet und kein
+  weiterer Lauf beginnen kann, macht es stattdessen **Als Nächstes erledigen** ([S4.2.2](#S4.2.2)).
+- **Warteschlange:** eine Aufgabe mit einer Antwort, die der Agent noch nicht übernommen hat, hat statt „als
+  Nächstes“ die Marke **Beantwortet** und die Zeile „Beantwortet 14:05 in der App · der Agent bearbeitet sie“ (oder
+  „auf dem Gerät …“, „in der Recherche“); in der **Forschungsübersicht** darunter den Text der Antwort. Unter der Zeile
+  und in ihrem **⋯** stehen:
+  - **Antwort ändern**: „Die Korrektur ersetzt die Antwort. Die Aufgabe bleibt an ihrem Platz in der
+    Warteschlange.“ Den vollen Wortlaut füllt es nur bei einer Antwort vor, die in diesem Fenster gesendet wurde,
+    sonst den Anfang („Die gespeicherte Antwort ist länger; hier steht nur ihr Anfang.“);
+  - **Zurücknehmen**: „Die Antwort wird entfernt und die Aufgabe wartet wieder.“ Nur dort, wo die Forschung es
+    erlaubt („Diese Antwort lässt sich nicht zurücknehmen, nur ändern.“).
+- **Personenseite und Tabelle:** sie zeigen eine Aufgabe der Person mit Antwort im Abschnitt der Forschung
+  („Beantwortet · der Agent bearbeitet sie“ mit dem Text), mit **Antwort ändern** und **Zurücknehmen**; eine wartende
+  Aufgabe der Person hat hinter dem Text **Antworten**. Die Tabelle zeigt bei einer Person nur mit beantworteten
+  Aufgaben einen leeren Ring und in der Blase den Abschnitt **Beantwortet**.
+- **Inzwischen anderswo beantwortet:** das Formular zeigt die Antwort („Die Aufgabe hat schon eine Antwort (12.3.,
+  14:05):“) mit **Durch diese ersetzen** und **Behalten** („Der geschriebene Text bleibt; „Behalten“ speichert ihn als
+  Entwurf.“).
+- **Grenzen:**
+  - Sobald ein Agent die Aufgabe übernimmt, lässt sich die Antwort nicht mehr ändern oder zurücknehmen („Der Agent
+    bearbeitet die Antwort bereits; ändern oder zurücknehmen geht jetzt nicht.“), die Marke verschwindet und die
+    Antwort bleibt.
+  - Hat sich die Antwort inzwischen anderswo geändert, wird nichts geschrieben („Die Antwort wurde inzwischen anderswo
+    geändert; nichts wurde geschrieben.“).
+  - Nicht in einer gespeicherten Seite, in einem schreibgeschützten Stammbaum und im Ansichtsmodus. Prüfung einer
+    Website und Erlaubnis eines Archivs haben eigene Wahlen ([R6.2.2](R6-awaiting-action.md#R6.2.2),
+    [R6.3.1](R6-awaiting-action.md#R6.3.1)).
+  - Eine ältere Forschung (ohne Ändern von Antworten) schreibt die Antwort wie bisher: ohne ersten Platz in der
+    Warteschlange, ohne Marke und ohne Ändern.
+  - Tablet, schmales Fenster und Telefon quer haben das Formular in einem Blatt von unten, die Schaltflächen
+    untereinander.
+- **Telefon und weitere Geräte:** der Bildschirm **Forschung** antwortet genauso (Überschrift und Beispiel nach Art,
+  Frage der Forschung, Satz zur Warteschlange) über das Gateway der Forschung; **Jetzt bearbeiten** nur, wenn das Gerät den
+  Agenten starten darf. Der Abschnitt **Beantwortet** unter **Wartet** zeigt die beantworteten Aufgaben der
+  Warteschlange mit **Antwort ändern** und **Zurücknehmen**, wenn das Gerät Antworten ändern darf ([S5](S5-phone.md)).
+- **Bedienung:** **Forschungsübersicht › Wartet auf Bearbeitung**, das kleine Panel, **!** auf der Personenkarte, die
+  Personenseite, Tabelle › **Antworten** · **Warteschlange** › **Antwort ändern**, **Zurücknehmen** · Terminal:
+  `strom task wake T… --answer "…" --first`, `strom task answer` ([R6.7.4](R6-awaiting-action.md#R6.7.4)).
+- **Gilt seit:** App 3.39.0 (Forschung 1.44.0)
+
+@@Z10@@
 
 <a id="S4.5"></a>
 ## S4.5 Aktionen, die die Forschung öffnen

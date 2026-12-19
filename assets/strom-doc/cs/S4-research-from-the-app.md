@@ -1110,6 +1110,39 @@ spustí ([R7.10.4](R7-when-the-agent-works.md#R7.10.4)). Práce agenta čerpá p
 <!-- zdroj: app:e4360924 src/ui/research-directions-ui.ts lineRunOffer (block empty + scopedWaiting kind line → held s waiting; waitingForImages → lineRunStandsImages), lineRunControl (odkaz research-direction__run-waiting → openWaitingScope) · strings.ts live.lineRunStands, lineRunStandsImages · e2e/live-runs.spec.ts -->
 <!-- zdroj: app:4de0835a src/ui/research-directions-ui.ts (managedDirectionDetail blok běhu, openManagedDirectionMenu položka před dirWork, managedDirectionMeta lineRunWorkingMeta + lineRunInNow, lineRunWhy) · src/research-runs.ts lineRunBlock (ended, running, canStart/why z mostu, paused > empty > limit), atRunLimit · src/ui/queue-work-dialog.ts showLineRunDialog, syncLineRunDialog (lineRunKicker, lineRunAgent, lineRunAgentDefault, lineRunAgentKept, lineRunAutoHint, lineRunRest, runsAddUp, lineRunStart, lineRunConfirm) · beginRunWork (work?research=G&agent=), lineRunStarting, lineRunStartingSub, lineRunNotStarted · strings.ts live.lineRun*, runsLimitReached, runsSettingsLink, dirWorkHint · app:docs/ZADANI_DEV_beh-po-liniich.md §1, §2, Kolo 2 B · dirigent:spec/126 K2.1, K2.2, K2.4, K2.7, K2.8 · research: researches[].run/canStart/why/agent, agents[] -->
 
+<a id="S4.3.4"></a>
+### S4.3.4 Návrhy linií
+
+Na konci oddílu **Linie** v **Přehledu výzkumu** je sbalený řádek **Návrhy linií (N)** s návrhy výzkumu
+([R2.3.3](R2-lines-and-queue.md#R2.3.3)): „Výzkum je navrhuje z dat stromu tam, kam žádná linie nevede. Založení nic
+nestojí.“ Každý návrh má druh (předků nebo potomků), osobu s roky, proč („3 předci bez rodičů, generace 4–6“,
+„větev mimo linie: 12 úkolů, +6 osob“) a odhad („asi 5 úkolů“).
+
+| Akce | Co udělá |
+|---|---|
+| **Založit** | založí linii z návrhu; bublina s **Pracovat na této linii** |
+| **Upravit a založit…** | otevře formulář nové linie vyplněný návrhem („Z návrhu: …“) |
+| **✕** (**Zavřít návrh**) | návrh hned zavře, bublina „Návrh zavřen. Znovu se nabídne, jen když se ve větvi něco změní.“ se **Zpět** |
+| **Založit všechny…** | náhled („Založí se 3 linie na konci pořadí:“, linie, která už běží, „přeskočí se“), pak linie jednu po druhé; bez **Zpět** |
+
+- **Hranice:**
+  - **Zavřené (N)** pod seznamem: „Zavřený návrh se sám vrátí nejdřív za 30 dní a jen při velké změně větve
+    (dvakrát víc předků bez rodičů nebo úkolů, nová generace).“; **Vrátit mezi návrhy** ho vrátí hned. Návrh, který
+    se vrátil sám, má proč („od zavření +2 předci bez rodičů“).
+  - Návrh větve je tentýž návrh jako v **Čeká na vyřízení** ([S4.3.2](#S4.3.2)): co se rozhodne na jednom místě,
+    zmizí z druhého; **Zpět** vrátí oba.
+  - Linie, která už existuje: „Linie se nezaložila“ s **Ukázat ji**. Návrh, který mezitím neplatí: „Návrh už neplatí:
+    strom se mezitím změnil.“ Částečné odmítnutí **Založit všechny…** zůstane v okně se seznamem nezaložených.
+  - Bez návrhů a v archivu řádek není. Když most neběží, zůstanou poslední návrhy ke čtení („stav k 14:05“), bez
+    akcí a bez **Založit všechny…**.
+  - Telefon: **Založit** a list **⋯** (**Upravit a založit…**, **Zavřít návrh**, **Ukázat ve stromu**); zařízení,
+    které nesmí zakládat linie, návrhy jen čte.
+- **Ovládání:** **Přehled výzkumu › Linie › Návrhy linií (N)** · terminál `strom research suggest`
+  ([R2.3.3](R2-lines-and-queue.md#R2.3.3)).
+- **Platí od:** aplikace 3.39.0 (výzkum 1.44.0)
+
+<!-- zdroj: app:5997b4fe src/research-suggest.ts (/status.suggest, directions.suggest, nejvýš 5, POST directions/suggest/<S…>, ?closed=1) · deb0e4a1, 2bb2aa97, 1039053e, f2b3996e src/ui/research-directions-ui.ts · strings.ts directions.sugRow, sugIntro, sugWhyOpen, sugWhyBranch, sugEstimate, sugCreate, sugEditCreate, sugClose, sugFrom, sugToastClosed, sugGone, sugClosed, sugClosedNote, sugReopen, sugBack*, sugAll*, sugAsOf, sugCloseItem, dirNotCreated · app:ee8531f4 · CHANGELOG.cs.md 3.39.0 „Navržené linie“ · dirigent:spec/183 -->
+
 <a id="S4.4"></a>
 ## S4.4 Čeká na vyřízení v aplikaci
 
@@ -1221,7 +1254,19 @@ a co jen ve výzkumu, říká [R6.5](R6-awaiting-action.md#R6.5).
     **Archivy a úřady** se jmenuje **Dopisy**;
   - úkol, který chce vzít zpět fakt nebo záznam, má nad polem odpovědi **Ano, vrátit zpět** a **Ne, nechat**
     ([S4.9.6](#S4.9.6)).
+- **Od aplikace 3.39.0:**
+  - otevřená položka úkolu má na konci řádku údajů tiše číslo úkolu (`T0412`, bublina **Číslo úkolu**), stejné jako
+    ve výzkumu (`strom task show`);
+  - co člověk u položky udělal a výzkum přijal, zůstane po zmizení hlášky jako tichý řádek, dokud se přehled
+    nezavře: „Odpovězeno 14:02 · úkol se vrátil do fronty“, „Vráceno agentovi 14:02 · úkol se vrátil do fronty“,
+    „Snímky přidány 14:02 · úkol se vrátil do fronty“ (u jiného dne i den). Položka, která odešla, má řádek na
+    vrcholu oddílu (**Právě vyřízeno**: co to bylo, číslo úkolu a co se stalo); u odeslané položky, která čeká na
+    odpověď, stojí v jejím detailu „Zapsáno jako odeslané 14:02 · čeká na odpověď“. Pro jeden výzkum nejvýš 20
+    řádků, u položky jen poslední; vrácení akce řádek smaže. Řádky jsou jen v hlavním okně, ne v samostatném okně
+    přehledu ([S4.1.6](#S4.1.6));
+  - odkaz `?…&show=waiting&task=T…` otevře položku úkolu s detailem ([S1.2.1](S1-connecting-app-and-research.md#S1.2.1)).
 
+<!-- zdroj: app:4d689f7c src/ui/research-overview-ui.ts (taskNo v meta řádku detailu, waitingDoneGoneEl na vrcholu oddílu, waitingDoneLineEl jen sent v detailu; clearWaitingDone při zavření), src/waiting-done.ts (WAITING_DONE_MAX 20, jedna poznámka na položku, forgetWaitingDone), src/ui/research-waiting-write-ui.ts noteWaitingDone (answered, retried, images při woken, sent) · strings.ts live.waitingTask.taskNo, doneList, done.* · e2e/waiting-done-line.spec.ts -->
 <!-- zdroj: app:7cbdb386 src/person-page.ts waitingOpen (i bez sledování, researchBridgeUp), src/ui/person-page-ui.ts (openWaitingScope person) -->
 <!-- zdroj: 3.38.0 (1209): app:5fd52189 src/ui/research-ui.ts showPersonWaitingItems (live, jinak overviewDrawsResearch: viewing nebo researchBridgeUp; jinak showPersonWaiting) · src/ui/research-overview-ui.ts openWaitingScope (sledovaný, jinak overviewViewing; neotevřený → openResearchOverview; group: i phase: pryč), sectionPartOpen fáze při scope person · src/research-waiting.ts waitingGroupOpenByDefault(person) · src/ui/research-offline-ui.ts answerGrowingBranch, changeBranchMode, showBranchTasks přes researchSession · app:74110722 src/research-device.ts noteResearchWaiting (personIds), src/ui/overview-window-view.ts setWindowWaitingFocus (extras.waitingFocus) · strings.ts live.waitingPhaseTodo, waitingPhaseSent · e2e/card-waiting-answer.spec.ts · CHANGELOG.cs.md 3.38.0 · dirigent:prace/1209-app-drobnosti-338, 338b -->
 <!-- zdroj: 3.38.0: app:43112f04 src/ui/card-signals-ui.ts answerPersonWaiting (jedna položka bez terminal → go; jinak showPersonWaitingItems) · src/ui/waiting-task-ui.ts waitingAnswerAction → { go, terminal } (is-terminal akce řádku; answerResearchTask terminal kromě researchTaskAnswersInApp: import, houseStory s domem) · src/ui/research-ui.ts showPersonWaitingItems (živé sezení stromu, ne prohlížení; 1 položka → showOverviewWaitingItem; víc → openWaitingScope person jen s researchPersonRef, jinak showPersonWaiting), panel: Odpovědět s researchLinkMark('task') i u waitingFocusIds · src/ui/research-overview-ui.ts showOverviewWaitingItem (okno Přehledu nebo okno sekce → revealWaitingInWindows), revealOverviewWaitingItem (filtr, hledání, scope pryč; detail; scrollIntoView) · src/ui/context-menu.ts signal-waiting-list · src/ui/sat-research-main.ts · e2e/card-waiting-answer.spec.ts · CHANGELOG.cs.md 3.38.0 · dirigent:prace/1208-app-znacka-ceka -->
@@ -1855,6 +1900,58 @@ samostatná práce, běhy linií, rozhovor i práce spuštěná z aplikace. Zapi
 - **Platí od:** aplikace 3.38.0 (výzkum 1.43.0)
 
 <!-- zdroj: app:e49ea768, 795d1b55, 212fdb4d src/ui/research-tree-settings-ui.ts renderResearchAgentRows (agentSelect jen se 2+ agenty, model a effort výběry, bez effort řádku, scope přepínač; zařízení: text + agentOnPc), pickResearchAgentDefault, setResearchAgentDefault (POST settings/agent, zamčeno, agentSaved, odmítnutí zpět s důvodem, busy → dirRetry), src/ui/agent-default-view.ts · strings.ts install.agentRowLabel, read.colModel, read.colThorough, read.thorough, read.bySettings, research.agentForTree, agentScopeAll, agentScopeTree, agentWhyMissing, agentWhyCli, agentWhyOther, agentDefaultDown, agentSaved, agentOnPc · research:198013dc src/core/live.ts POST <token>/settings/agent {agent, model?, effort?, for: all|tree} (jen aplikace v prohlížeči na tomto počítači; zařízení 403), /status work.choices · dirigent:spec/181 -->
+
+<a id="S4.4.18"></a>
+### S4.4.18 Odpovědět v aplikaci
+
+Dopis, dotaz na rodinu a jiný dotaz, které čekají na odpověď, jdou zodpovědět přímo v aplikaci, bez terminálu.
+**Odpovědět** je u nich první akce; v **Přehledu výzkumu** je formulář v detailu položky rovnou rozbalený.
+
+| Část formuláře | Co ukazuje |
+|---|---|
+| otázka výzkumu | celé znění nad polem (tři řádky, **více** / **méně**), komu a kdy odešlo |
+| pole | nadpis podle druhu: **Odpověď úřadu nebo archivu**, **Odpověď k dopisu**, **Co řekla rodina**, **Odpověď k úkolu**; nejvýš 4000 znaků |
+| soubory | **Přidat soubor**: pod polem název, velikost a odebrání; odejdou před textem a stanou se podklady lidí úkolu ([R6.7.1](R6-awaiting-action.md#R6.7.1)) |
+| věta | „Odpověď se uloží k úkolu a úkol se vrátí do fronty jako první. Agent ji zpracuje při další práci.“ (se starším výzkumem bez „jako první“ a s „Upravit ji potom nepůjde.“) |
+| tlačítka | **Odeslat odpověď**, **Zpracovat hned**, **Zrušit**; ostatní akce položky jako odkazy pod formulářem |
+
+- **Po odeslání:** bublina „Odpovězeno · úkol T0012 je ve frontě jako první“ s **Fronta ›** (ukáže řádek úkolu ve
+  **Frontě**). Úkol jde ve frontě na začátek, za úkoly, které člověk dal dopředu před ním
+  ([R6.7.4](R6-awaiting-action.md#R6.7.4)).
+- **Zpracovat hned:** odešle odpověď a otevře okno spuštění na právě tento úkol („s odpovědí z 14:05“); agent
+  začne v terminálu výzkumu ([S4.2.3](#S4.2.3)). Když agent pracuje a další běh začít nemůže, udělá místo toho
+  **Udělat jako další** ([S4.2.2](#S4.2.2)).
+- **Fronta:** úkol s odpovědí, kterou agent ještě nepřevzal, má místo „další“ štítek **Odpovězeno** a řádek
+  „Odpovězeno 14:05 v aplikaci · zpracuje agent“ (nebo „na zařízení …“, „ve výzkumu“); v **Přehledu výzkumu** pod
+  ním text odpovědi. Pod řádkem a v jeho **⋯** jsou:
+  - **Upravit odpověď**: „Oprava přepíše odpověď. Úkol zůstává ve frontě na svém místě.“ Plné znění předvyplní jen
+    odpověď odeslaná v tomto okně, jinak začátek („Uložená odpověď je delší, tady je jen její začátek.“);
+  - **Vzít zpět**: „Odpověď se odebere a úkol bude znovu čekat na vyřízení.“ Jen tam, kde to výzkum dovolí („Tuto
+    odpověď vzít zpět nejde, jde jen upravit.“).
+- **Stránka osoby a Tabulka:** úkol osoby s odpovědí ukazují v oddílu výzkumu („Odpovězeno · zpracuje agent“ s
+  textem), s **Upravit odpověď** a **Vzít zpět**; čekající úkol osoby má za textem **Odpovědět**. Tabulka ukáže
+  u osoby jen se zodpovězenými úkoly prázdný kroužek a v bublině oddíl **Odpovězeno**.
+- **Odpověď mezitím jinde:** formulář ji ukáže („Úkol už má odpověď (12. 3., 14:05):“) s **Nahradit touto**
+  a **Nechat** („Rozepsaný text zůstává; „Nechat“ ho uloží jako koncept.“).
+- **Hranice:**
+  - Jakmile úkol převezme agent, odpověď už upravit ani vzít zpět nejde („Agent už odpověď zpracovává, upravit ani
+    vzít zpět ji teď nejde.“), štítek zmizí a odpověď zůstane.
+  - Změnila-li se odpověď mezitím jinde, nic se nezapíše („Odpověď se mezitím změnila jinde; nic se nezapsalo.“).
+  - Ne v uložené stránce, ve stromu jen ke čtení ani v režimu prohlížení. Ověření webu a svolení archivu mají své
+    volby ([R6.2.2](R6-awaiting-action.md#R6.2.2), [R6.3.1](R6-awaiting-action.md#R6.3.1)).
+  - Starší výzkum (bez úprav odpovědí) zapíše odpověď jako dřív: bez prvního místa ve frontě, bez štítku a bez
+    úprav.
+  - Tablet, úzké okno a telefon na šířku mají formulář v listu zespodu, tlačítka pod sebou.
+- **Telefon a další zařízení:** obrazovka **Výzkum** odpovídá stejně (nadpis a příklad podle druhu, otázka výzkumu,
+  věta fronty) přes bránu výzkumu; **Zpracovat hned** jen, smí-li zařízení spouštět agenta. Oddíl **Odpovězeno** pod
+  **Čeká** ukazuje zodpovězené úkoly fronty s **Upravit odpověď** a **Vzít zpět**, smí-li zařízení odpovědi měnit
+  ([S5](S5-phone.md)).
+- **Ovládání:** **Přehled výzkumu › Čeká na vyřízení**, malý panel, **!** na kartě osoby, stránka osoby, Tabulka ›
+  **Odpovědět** · **Fronta** › **Upravit odpověď**, **Vzít zpět** · terminál: `strom task wake T… --answer "…"
+  --first`, `strom task answer` ([R6.7.4](R6-awaiting-action.md#R6.7.4)).
+- **Platí od:** aplikace 3.39.0 (výzkum 1.44.0)
+
+<!-- zdroj: app:2d740be7 src/research-waiting-write.ts (waiting.answer.edit, X-Strom-Answer-Follows, 409 waiting.answered, editWaitingAnswer, WAITING_ANSWER_MAX 4000) · c463bc2c, 16ae77ac src/ui/waiting-answer-form.ts (askMore/askLess, soubory, answerReplace/answerKeep) · 561fecdf stránka osoby · ab3d7781 /status.queue answered (výňatek 200 znaků), undoWaitingAnswer · c75dfc1b Fronta answeredTag, answeredLine, answerEdit, answerEditCut, answerUndo, answerTaken · 1debe8b7 stránka osoby, Tabulka · a876e8e5 processNow, answerWith · 8e13407b, aa1dadf7 zařízení · strings.ts live.waitingTask.answerLabel*, answerPh*, answerHintFirst, answerNoEdit, answeredToast, answeredQueue, answeredElsewhere, answerKeepDraft, answerEditHint, answerUndoConfirm, answerNoUndo, answerChangedMeanwhile · app:ee8531f4 · CHANGELOG.cs.md 3.39.0 „Odpověď na úkol v aplikaci“ · dirigent:spec/185 -->
 
 <a id="S4.5"></a>
 ## S4.5 Akce, které otevřou výzkum

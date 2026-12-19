@@ -9,7 +9,7 @@
       "url": "https://ags.cuzk.gov.cz/arcgis1/services/ORTOFOTO/MapServer/WMSServer",
       "layers": "0",
       "format": "image/jpeg",
-      "attribution": "© ČÚZK",
+      "attribution": "ČÚZK – on-line",
       "license": "CC BY 4.0",
       "bbox": [11.885448, 48.196887, 19.164528, 51.393486],
       "checked": "2026-11-26"

@@ -120,7 +120,7 @@ function backupBeforeWaits(tree: Tree, from?: string): BackupRecord | undefined 
   const home = settings.home()?.value;
   if (!home) return undefined;
   const lang = settings.lang(tree.config).value;
-  return backupTreeOnce({
+  const r = backupTreeOnce({
     home,
     env: tree.env,
     root: tree.root,
@@ -134,6 +134,8 @@ function backupBeforeWaits(tree: Tree, from?: string): BackupRecord | undefined 
       settings.save();
     },
   });
+  // the one made now (a backup of the last day that holds it already: none made, none said)
+  return r.made ? r.backup : undefined;
 }
 
 /** The fix applied: each task still as found set right, in an operation of its own; the marker with the last. Inside withTreeLock. */

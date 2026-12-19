@@ -5,6 +5,8 @@
 // closes what the agent left open, exports the GEDCOM and commits. Between
 // sessions not a single token is spent.
 
+import { autoReviewRun } from "../core/taskreview.ts";
+import { houseAddressStep } from "../core/houselocate.ts";
 import { BEAT_MS, beatHolds, readTaken, type Taken } from "../core/holds.ts";
 import { floorLine, floorNotes, floorWhat, treeNames } from "../core/floor.ts";
 import { RUN_TURNS } from "../core/queue.ts";
@@ -51,6 +53,7 @@ import { fullWebSites, webFullInputs, webFullOfTask, type WebFull } from "../cor
 import { resolveResearch } from "./research.ts";
 import { writeGedcoms } from "./output.ts";
 import { auditLine, auditOf, audited, WAIT_CHECKLIST } from "../core/taskaudit.ts";
+import { checkSessions } from "../core/audit.ts";
 import { syncAgentFiles } from "../agents/files.ts";
 import { claudeAgentsFile } from "../agents/scanreader.ts";
 import { setTreeSetting } from "./setup.ts";
@@ -68,7 +71,7 @@ import { openUnclear } from "./readings.ts";
 import { OWN_GROUP } from "../runners/runner.ts";
 import { stromLauncher, unpinShim, writeShim } from "../core/self.ts";
 import { phrase } from "../core/phrases.ts";
-import { permissionWait } from "../core/archivewait.ts";
+import { permissionWait, wakeSettled } from "../core/archivewait.ts";
 import { markPaused, runAlive, runsAtWork } from "../core/workers.ts";
 import { activeFetches, type ActiveFetch } from "../core/fetching.ts";
 import { askRunStop, recordEnded, recordRunEnd, RUN_ID, runEndOf, runStateWriter, runStopAsked, type RunStop } from "../core/runstate.ts";
@@ -256,6 +259,8 @@ register(
       settleWaiting(tree, true);
       // a task whose images the agent's browser was saving when its session ended: back in the queue, saved anew (1130)
       resumeStopped(ctx, tree);
+      // a task that waited for a decision about an archive's images no question asks any more: back in the queue
+      wakeSettled(tree, ctx.settings.shared()?.value);
       const research = researchOf(tree, opts.research);
       // images the person saved for waiting tasks while no bridge ran: taken first, a task they complete back in the queue
       const taken = takeSaved(tree, ctx.settings.shared()?.value);
@@ -433,18 +438,23 @@ register(
       // the years its task's people's estimated dates ask for, not all searched (spec 131): said once a session and book
       const coverage = opts.interrupted ? [] : closeCoverage(tree, s.task, s.id, ctx.settings.ageMargin(tree.config));
       const research = s.research ? tree.get<Research>(s.research) : undefined;
-      const newTasks = research ? applyFrontier(tree, research) : [];
+      // a session of strom run whose run is at work: the run exports once the agent ends (with what it adds) — not
+      // twice; so it fills the queue from the research's frontier after the session, raises the tasks of history, of
+      // the houses and of the places before the next one and keeps the order — none of it here, under the tree's
+      // lock, where it kept the Strom app's writes waiting (1216: a frame drawn while the agent closed, 31 s)
+      const byRun = !!s.runner && runAlive(tree.root, s);
+      const newTasks = research && !byRun ? applyFrontier(tree, research) : [];
       // what was written, said before the tasks of history are raised: those are strom run's, never the conversation's
       const wrote = written(tree);
-      raiseHistoryTasks(tree, ctx.settings.shared()?.value, ctx.settings);
-      raiseHouseTasks(tree, ctx.settings);
-      keepPlacesTask(tree);
-      // a session of strom run whose run is at work: the run exports once the agent ends (with what it adds) — not twice
-      const byRun = !!s.runner && runAlive(tree.root, s);
+      if (!byRun) {
+        raiseHistoryTasks(tree, ctx.settings.shared()?.value, ctx.settings);
+        raiseHouseTasks(tree, ctx.settings);
+        keepPlacesTask(tree);
+      }
       const geds = tree.dryRun || byRun ? [] : writeGedcoms(ctx, tree);
       const ged = geds[0];
-      // what strom keeps beside the research, in order (a tree tidied once)
-      autoTidy(tree);
+      // what strom keeps beside the research, in order (a tree tidied once): after the commit, the tree let go
+      if (!byRun) ctx.afterLock.push(() => autoTidy(tree));
       return {
         text: lines(
           wrote,
@@ -1081,7 +1091,9 @@ register(
     "parked by the run as stuck too); a task given back to the queue (--continue, the time limit, an interruption) does\n" +
     "not count; at most 2×n sessions (then it stops: sessions). The gate is asked once, as with --max.\n" +
     "--task picks the tasks (one session each, in that order;\n" +
-    "one done or held by another agent meanwhile is left out). --loop: session after session for as long as there\n" +
+    "one done or held by another agent meanwhile is left out). A tree check's task (strom health --ai) given back\n" +
+    "unfinished is taken up again at once, up to its estimated sessions and one more (not one stopped: strom health\n" +
+    "stop). --loop: session after session for as long as there\n" +
     "is work. A gate (setting run.gate, or --gate; plugins/gates/<name>) is asked before each session of --loop and\n" +
     "--until: go on, wait (the run waits and asks again) or stop — the user's condition, e.g. the subscription's room\n" +
     "(strom gate list). Tasks started otherwise (one, --max, --task) are the user's choice: the gate is asked once,\n" +
@@ -1149,6 +1161,9 @@ register(
     if (!ctx.dryRun) settleWaiting(ctx.tree(), true);
     // a task whose images the agent's browser was saving when its session ended (a run stopped by hand): back in the queue
     if (!ctx.dryRun) resumeStopped(ctx, ctx.tree());
+    // a task that waited for a decision about an archive's images no question asks any more (decided while the research
+    // was busy, the question gone another way): back in the queue before a task is chosen
+    if (!ctx.dryRun) wakeSettled(ctx.tree(), ctx.settings.shared()?.value);
     // the agent's CLI not here (its desktop app alone): said before anything is asked (core/agentcli.ts)
     requireAgentCli(ctx.settings.agent(ctx.tree().config).value, ctx.env, "strom run");
     ctx.confirmElsewhere(
@@ -1479,10 +1494,28 @@ register(
         raiseHistoryTasks(tree, ctx.settings.shared()?.value, ctx.settings);
         between.step("house tasks");
         raiseHouseTasks(tree, ctx.settings);
+        // a search for a house's picture with no point of the house: strom looks it up by its street and number itself;
+        // nothing found — done with no session (spec 145 T17). The network outside the lock, a few houses a time.
+        between.step("house pictures");
+        if (runShared) {
+          const addr = await houseAddressStep(tree, { shared: runShared, env: runEnv, privatePictures: ctx.settings.privatePictures(tree.config) });
+          if (addr.closed.length) out(ui(lang, "ui.run.house.noplace", { tasks: addr.closed.join(", ") }));
+          if (tree.uncommitted().length) commitNow(tree, "Pictures of houses looked up by their street and number");
+        }
         between.step("places task");
         keepPlacesTask(tree);
         between.step("commit");
         if (tree.uncommitted().length) commitNow(tree, "Tasks of the history of the places");
+        // tasks a change of the tree marked (spec 194 Q3): from AUTO_REVIEW_FROM with no proposal, one run of the agent
+        // proposes first (the tree alone) — never with tasks picked, a line, the history or the places alone
+        between.step("review");
+        if (!picked.length && !historyOnly && !placesOnly && opts.research === undefined) {
+          const auto = autoReviewRun(tree);
+          if (auto) {
+            out(ui(lang, "ui.taskreview.auto", { task: auto.task.id, n: auto.tasks.length }));
+            if (tree.uncommitted().length) commitNow(tree, `Tasks to look at again: ${auto.task.id} first`);
+          }
+        }
         between.step("held archives");
         // Working alone: now and then a story's turn (in a conversation the user leads); the tasks of history after the
         // research, and now and then one of them first — how often is experiments.historyPace (core/pastevents.ts
@@ -1726,7 +1759,8 @@ register(
           const waits = gateHolds && said.verdict === "wait" && !said.hard && !(until && Date.now() + said.waitMs! > until);
           if (!waits) {
             // one line: what it answered, and the first time how it is asked (a cap: when it is first said)
-            const how = said.watch && !capTold ? "cap" : !gateTold ? (gateHolds ? "each" : "once") : undefined;
+            // a cap not reached, in a run started by hand: what it says now is its pace, which "start anyway" may go past
+            const how = said.watch && !capTold ? (!gateHolds && !gateAnswered && said.verdict !== "go" && !said.hard ? "capunder" : "cap") : !gateTold ? (gateHolds ? "each" : "once") : undefined;
             out(gateSaid(lang, name, said, how));
             gateTold = true;
             if (said.watch) capTold = true;
@@ -1752,8 +1786,11 @@ register(
           } else if (!gateHolds) {
             gateAnswered = true;
             if (said.verdict !== "go") {
+              // the person's standing "start anyway" (run.gate.anyway start): in their terminal, one line instead of the question
+              const standing = ctx.settings.runGateAnyway() === "start" && ctx.interactive && !isAgent(ctx.env);
               releaseTurn(); // the person decides, as long as it takes: the other runs ask their gates meanwhile
-              if (!(await startAnyway(ctx, name, gateReason(said, lang), lang))) {
+              if (standing) out(ui(lang, "ui.run.gate.anyway.standing", { name }));
+              if (!standing && !(await startAnyway(ctx, name, gateReason(said, lang), lang))) {
                 noted("stop");
                 stopCode = "gate.declined";
                 stopValues = { name, reason: gateReason(said, lang) };
@@ -2187,6 +2224,19 @@ register(
         }
         // taken up again so many times, its fetch still at work with nothing yet: the run ends — said why, and where to look
         if (i + 1 >= max && again && resumes >= FETCH_RESUMES_MAX) fetchGaveUp = again;
+        // A tree check the user named (--task T, the Strom app's "now", spec 184 K3a) given back unfinished (the time
+        // limit, --continue): taken up again at once, up to its estimate's sessions and one more in this run — not one
+        // done, stopped (strom health stop) or put aside; held by another run meanwhile: left out, as any task named
+        const named = task.id;
+        if (picked.includes(named)) {
+          const t = after.get<Task>(named);
+          const most = t && (t.state === "open" || t.state === "doing") ? checkSessions(after, t) : undefined;
+          if (most !== undefined && report.filter((r) => r.task === named).length < most) {
+            resume = named;
+            i--;
+            continue;
+          }
+        }
         // --tasks: n tasks settled — the run ends
         if (tasksN !== undefined) {
           if (settled.size >= tasksN) {
@@ -2375,7 +2425,7 @@ async function runGate(ctx: Context, opts: Record<string, unknown>): Promise<Gat
 
 /** Why the gate would not start, for the user: its own words, else what it answered. */
 /** What the gate answered, in one line of the run's output (the research language): its word, why, its exit status. */
-function gateSaid(lang: string, name: string, said: GateAnswer, how?: "each" | "once" | "cap"): string {
+function gateSaid(lang: string, name: string, said: GateAnswer, how?: "each" | "once" | "cap" | "capunder"): string {
   const word =
     said.verdict === "wait"
       ? ui(lang, "ui.gate.test.wait", { at: new Date(Date.now() + said.waitMs!).toLocaleString(lang, { weekday: "short", hour: "2-digit", minute: "2-digit" }) })
@@ -2469,10 +2519,17 @@ function freshContext(ctx: Context, tree: Tree, s: Session): string {
     // no views
   }
   const how = CLEAR[detectAgent(ctx.env) ?? ""];
+  const clear = how ? `typing ${how}` : "a new conversation";
+  // the session's research with tasks left: the user's words for the fresh context to go on with it (`strom` alone takes
+  // the next task of the whole queue, maybe of another research — K075)
+  const line = s.research ? tree.get<Research>(s.research) : undefined;
+  const goesOn = line?.state === "active" && taskQueue(tree, { research: line.id, strategy: ctx.settings.strategy(tree.config) }).length ? line : undefined;
   return lines(
     "",
     `next task: best in a fresh context${images ? ` — this session opened ${counted(images, "image")}, and they stay in yours` : ""}. Nothing is lost: strom keeps it all.`,
-    `  Suggest it to the user in a sentence: ${how ? `typing ${how}` : "a new conversation"}, then \`strom\` goes on. A long queue: suggest letting the agent`,
+    goesOn
+      ? `  Suggest it to the user in a sentence: ${clear}, then the research ${goesOn.name} (${goesOn.id}) goes on with their words "${ui(tree.lang, "ui.chat.line.say", { name: goesOn.name, research: goesOn.id })}" (\`strom\` alone: the next task of the whole queue). A long queue: suggest letting the agent`
+      : `  Suggest it to the user in a sentence: ${clear}, then \`strom\` goes on. A long queue: suggest letting the agent`,
     "  work on its own (strom's menu) — every task in a fresh session. If they would rather go on here, go on.",
   );
 }

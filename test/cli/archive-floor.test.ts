@@ -186,7 +186,7 @@ test("no question: a host strom's list does not know, a floor of the person's or
     floor(w, "www.mza.cz", { floor: "manual", floorBy: "person" });
     floor(w, "portal.nacr.cz", { floor: "manual", floorBy: "agent", floorAt: "2026-11-01T10:00:00.000Z" });
     floor(w, "archive.example.org", { floor: "forbidden", floorBy: "strom", floorAt: "2026-11-01T10:00:00.000Z" });
-    floor(w, "anno.onb.ac.at", { floor: "manual", floorBy: "strom", floorAt: "2026-11-01T10:00:00.000Z" });
+    floor(w, "digital.martin-opitz-bibliothek.de", { floor: "manual", floorBy: "strom", floorAt: "2026-11-01T10:00:00.000Z" });
     floor(w, "extra.example.org", { floor: "manual", floorBy: "strom", floorAt: "2026-11-01T10:00:00.000Z" });
     assert.deepEqual(items(w), []);
     assert.doesNotMatch((await w.run(["doctor"])).out, /archivy držené přísněji/);

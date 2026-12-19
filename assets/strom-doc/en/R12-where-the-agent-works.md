@@ -383,7 +383,9 @@ agent and does not recommend it; it switches nothing in it off or on.
     computer: `strom` cannot be run in it;
   - Codex's computer use strom's hook leaves alone ([R12.5](#R12.5)). Whether it gives apps levels as the Claude app
     does is not verified ([R12.6](#R12.6));
-  - the archives' rules apply the same even where strom does not watch: the pace, "by hand only" ([R9](R9-archives.md)).
+  - the archives' rules apply the same even where strom does not watch: the pace, "by hand only" ([R9](R9-archives.md));
+  - an agent that a person puts to work on the research's manual tasks in the app or in the browser:
+    [S12](S12-an-agent-that-controls-the-screen.md).
 - **Method only:** the agent never suggests turning computer use on. When it has it: it controls the Strom app by the
   page tools in the browser, not by points on the screen; the research by the command `strom` in its own command
   line, never by typing into a terminal window; a person's consents and settings (the map's base layer from

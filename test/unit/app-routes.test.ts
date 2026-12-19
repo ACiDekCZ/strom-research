@@ -157,6 +157,21 @@ const DEVICE = [
   "GET tasks/<task>",
   "GET tasks/<task>/changes",
   "GET tasks/<task>/undo",
+  // the person's answer to a task set right or taken back while no session took it (spec 185)
+  "POST tasks/<task>/answer {\"do\":\"edit\"}",
+  "POST tasks/<task>/answer {\"do\":\"undo\"}",
+  // the pictures of a house asked to be taken in (spec 145 T14)
+  "POST houses/picture {}",
+  // the suggestions of new lines and those closed (spec 183)
+  "GET directions/suggest",
+  // several tasks of the queue at once (spec 180 K1)
+  "POST queue {}",
+  // where houses stand looked up, a snapshot of a house's street by hand (spec 145 T15, T18)
+  "POST houses/locate {}",
+  "POST houses/manual {}",
+  // the frames of people and houses on a photo drawn by touch, people and houses found by the agent (spec 188 §5, §12)
+  "POST material/regions {}",
+  "POST material/regions/find {}",
 ];
 // only on the computer: a setting, a consent, the bridge and the phone themselves, what is decided at the computer alone
 const COMPUTER = [
@@ -226,6 +241,19 @@ const COMPUTER = [
   "POST history/plan {}",
   "POST tasks {\"instruction\":\"x\"}",
   "POST tasks/<task>/undo {\"confirm\":true}",
+  // the default agent, model and effort; pictures for private use; frames proposed when photos are sorted (spec 181,
+  // spec 145 T15, spec 188 §9): settings, the person's on the computer
+  "POST settings/agent {}",
+  "POST settings/pictures {\"private\":true}",
+  "POST settings/regions {\"auto\":true}",
+  // a suggestion of a new line closed or offered again (spec 183)
+  "POST directions/suggest/<suggestion> {\"do\":\"close\"}",
+  "POST directions/suggest/<suggestion> {\"do\":\"reopen\"}",
+  // the Strom app paired here, on the computer itself
+  "GET device/here",
+  "POST device/here {}",
+  "POST device/here/pair {}",
+  "DELETE device/here/<device> {}",
 ];
 // the gateway's own: the device's actions in the tunnel, its pairing, the tunnel itself
 const GATEWAY = [
@@ -249,6 +277,9 @@ const GATEWAY = [
   "POST device/x {}",
   "GET device/events",
   "PUT device/media/<sha> {}",
+  // the app paired here: a check of a site answered, whether it is paired (spec 175 K1.2, K4)
+  "POST device/check/<task> {\"check\":\"works\"}",
+  "POST device/me {}",
 ];
 
 // what this strom takes that the app does not call yet at that commit (spec 156 K3.3): a device's too
@@ -256,6 +287,16 @@ const TO_COME: [string, string, unknown][] = [
   // the card of the step for the agent's browser hidden, shown again (spec 156 K3.3): a device's too
   ["POST", "browser/fix", { key: "permit:archive.example.org" }],
   ["POST", "browser/fix", { do: "show" }],
+];
+
+/** The computer's alone, with the action a device's refusal names: a suggestion of a new line closed or offered again (spec 183). */
+const COMPUTER_ACTION: [string, string, unknown, string][] = [
+  ["POST", "directions/suggest/S-A-P0007", { do: "close" }, "directions.suggest"],
+  ["POST", "directions/suggest/S-B-P0012", { do: "reopen" }, "directions.suggest"],
+  // frames proposed when photos are sorted: a setting (spec 188 §9); nothing else under a photo's frames
+  ["POST", "settings/regions", { auto: false }, "settings.regions"],
+  ["POST", "material/regions/I0007", {}, "material.regions"],
+  ["POST", "material/regions/find/now", {}, "material.regions"],
 ];
 
 test("the app's routes at one commit of its sources", () => {
@@ -294,4 +335,12 @@ test("every route of the app has a decision for a device, and the gateway keeps 
 
 test("what the app does not call yet: a device's (the browser card hidden)", () => {
   for (const [m, p, b] of TO_COME) assert.ok(deviceAllows(m, p, b).ok, `${m} ${p} ${JSON.stringify(b)}`);
+});
+
+test("the computer's, the action named: a suggestion of a line closed or offered again (spec 183), frames proposed when photos are sorted (spec 188)", () => {
+  for (const [m, p, b, action] of COMPUTER_ACTION) {
+    const allowed = deviceAllows(m, p, b);
+    assert.ok(!allowed.ok, `${m} ${p}: refused on a device`);
+    assert.equal((allowed as { action: string }).action, action);
+  }
 });

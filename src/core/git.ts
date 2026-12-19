@@ -68,7 +68,19 @@ export function gitEnv(base: Env = process.env): Record<string, string | undefin
  */
 const UNSAFE_GIT_KEYS: readonly RegExp[] = [/^include\./u, /^includeif\./u, /^filter\..+\.(?:clean|smudge|process)$/u, /^diff\..+\.(?:textconv|command)$/u, /^diff\.external$/u, /^merge\..+\.driver$/u, /^hook\./u, /^core\.worktree$/u];
 /** Words one of those keys holds: a config with none of them is read no further (most are git init's few lines). */
-const UNSAFE_GIT_WORDS = ["include", "filter", "diff", "merge", "hook", "worktree"];
+const UNSAFE_GIT_WORDS = ["include", "filter", "diff", "merge", "hook", "worktree", "fsmonitor"];
+
+/**
+ * A key of a repository's config unsafe by its value (win143b3): core.fsmonitor names a program git starts, or (true)
+ * git's own monitor — GIT_SAFE sets it aside on git's command line, and the research's config holding one is refused as
+ * the other keys are. What git reads as false (false, no, off, 0, nothing) runs nothing and is no reason to refuse.
+ */
+function unsafeByValue(name: string, value: string | undefined): boolean {
+  if (name.toLowerCase() !== "core.fsmonitor") return false;
+  // a key with no "=" git reads as true
+  if (value === undefined) return true;
+  return !["", "false", "no", "off", "0"].includes(value.trim().toLowerCase());
+}
 
 /**
  * What unsafeGitSettings found of a config's content (never of its stamp: an agent's sandbox writes a research's .git,
@@ -175,9 +187,10 @@ function unsafeKeyOf(bytes: Buffer): string | undefined {
   try {
     const copy = path.join(dir, "config");
     fs.writeFileSync(copy, bytes, { mode: 0o600 });
-    const r = spawnSync(gitProgram() ?? "git", ["config", "--file", copy, "--name-only", "--list"], { encoding: "utf8", env: gitEnv(), windowsHide: true, timeout: GIT_READ_TIMEOUT_MS });
-    const names = r.status === 0 ? r.stdout.split(/\r?\n/u).filter(Boolean) : [];
-    key = r.status === 0 ? names.find((n) => UNSAFE_GIT_KEYS.some((re) => re.test(n.toLowerCase()))) : "(the file git could not read)";
+    // each entry "name\nvalue\0" (a value may hold line ends), a key with no "=" only "name\0"
+    const r = spawnSync(gitProgram() ?? "git", ["config", "--file", copy, "--null", "--list"], { encoding: "utf8", env: gitEnv(), windowsHide: true, timeout: GIT_READ_TIMEOUT_MS });
+    const entries = r.status === 0 ? r.stdout.split("\0").filter(Boolean).map((e) => { const at = e.indexOf("\n"); return at < 0 ? { name: e, value: undefined } : { name: e.slice(0, at), value: e.slice(at + 1) }; }) : [];
+    key = r.status === 0 ? entries.find((e) => UNSAFE_GIT_KEYS.some((re) => re.test(e.name.toLowerCase())) || unsafeByValue(e.name, e.value))?.name : "(the file git could not read)";
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -216,6 +229,8 @@ export function refuseUnsafeGit(cwd: string): void {
   throw new StromError(`the research's git settings (${bad.file}) have ${bad.key}, which makes git run a program or read another file — strom runs no git over them (a research's .git may be written by an agent's sandbox)`, {
     code: "git.unsafe-settings",
     hint: `unless it was set there on purpose, remove it: git config --file "${bad.file}" --unset-all ${bad.key}`,
+    // a person reads it in the research's language (ui.error.git.unsafe-settings), an agent and a program the English
+    params: { file: bad.file, key: bad.key },
     details: { file: bad.file, key: bad.key },
   });
 }
@@ -767,11 +782,22 @@ function tidy(dir: string): void {
  * Returns path -> content (undefined when the file did not exist there).
  */
 export function showFiles(dir: string, rev: string, files: string[]): Map<string, string | undefined> {
-  const out = new Map<string, string | undefined>();
-  if (files.length === 0) return out;
+  const got = catBatch(dir, files.map((f) => `${rev}:${f.replace(/\\/g, "/")}`));
+  return new Map(files.map((f, i) => [f, got[i]]));
+}
+
+/** One file at each of these revisions (none where it is not), in one git process. */
+export function showAtRevs(dir: string, file: string, revs: string[]): (string | undefined)[] {
+  return catBatch(dir, revs.map((rev) => `${rev}:${file.replace(/\\/g, "/")}`));
+}
+
+/** The objects named ("<rev>:<path>"), in their order; none where git has none. */
+function catBatch(dir: string, specs: string[]): (string | undefined)[] {
+  const out: (string | undefined)[] = [];
+  if (specs.length === 0) return out;
   const args = ["cat-file", "--batch"];
   refuseUnsafeGit(dir);
-  const r = withStdin(files.map((f) => `${rev}:${f.replace(/\\/g, "/")}`).join("\n") + "\n", (stdin) =>
+  const r = withStdin(specs.join("\n") + "\n", (stdin) =>
     spawnSync(gitProgram() ?? "git", args, {
       cwd: dir,
       stdio: [stdin, "pipe", "pipe"],
@@ -785,16 +811,16 @@ export function showFiles(dir: string, rev: string, files: string[]): Map<string
   if (r.error) throw gitTimedOut(args, r.error) ?? r.error;
   const buf = r.stdout as Buffer;
   let pos = 0;
-  for (const file of files) {
+  for (let i = 0; i < specs.length; i++) {
     const nl = buf.indexOf(10, pos);
     const header = buf.subarray(pos, nl).toString("utf8");
     pos = nl + 1;
     if (header.endsWith(" missing") || header.endsWith(" ambiguous")) {
-      out.set(file, undefined);
+      out.push(undefined);
       continue;
     }
     const size = Number(header.split(" ")[2]);
-    out.set(file, buf.subarray(pos, pos + size).toString("utf8"));
+    out.push(buf.subarray(pos, pos + size).toString("utf8"));
     pos += size + 1; // content is followed by a newline
   }
   return out;

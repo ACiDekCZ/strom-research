@@ -1325,6 +1325,22 @@ die Linien von jedem Vorfahren zu seinem Kind bis zur gewählten Person, und die
     Vorfahre hat einen Ort auf der Karte.“) und nur im Abschnitt **Lebensorte**. Ohne Vorfahren im Stammbaum gibt es
     den Link nicht.
 - **Gilt seit:** App 3.28.0
+- **Ab App 3.39.0:**
+  - **◎ Weg zu einer Person…** steht auch außerhalb des Zeitverlaufs, unter der Schaltfläche **◷ Zeitverlauf**
+    (Telefon: **◎ Weg** nach den Arten der Orte), solange der Stammbaum einen Vorfahren auf der Karte hat und kein Weg
+    gewählt ist. Die eigene Schaltfläche des Weges in der Leiste ist weggefallen;
+  - die Blase eines Ortes listet ihre Personen als Zeilen; eine aufgeklappte Zeile bietet **Personenseite ›**, **◎ Weg
+    zu dieser Person** und **Im Baum zeigen ›** (die Person in der Ansicht Familie). Die Blase eines Hauses ebenso;
+  - ein gewählter Weg öffnet sich mit der Leiste an seinem Ende in vollen Farben. Linien verblassen und Punkte sind
+    nur beim Abspielen und vor dem Ende der Leiste frisch; die Beschriftung unter dem Schieberegler bietet dann **Zum
+    Ende ›** an;
+  - der Zeitverlauf hat keine Statusleiste: die Leiste steht am unteren Rand der Karte, und ihre erste Zeile sagt, was
+    nötig ist (Suche der Orte mit **Abbrechen**, Person des Weges außerhalb der Auswahl, Familienweg nur mit der Art
+    **Geburten** mit **Geburten einschalten**, Orte ohne Datum mit **Orte ›**). Die Fußzeile der Legende zählt die
+    Orte der Vorfahren ohne Lage („3 Orte der Vorfahren ohne Lage.“) mit **Orte ›**;
+  - der Weg kann über die Häuser der Vorfahren führen ([A6.5.13](#A6.5.13)).
+
+<!-- zdroj 3.39.0: app:bd81f47b src/ui/map-path-ui.ts (vstup pod V čase, hasAncestorOnMap, pathFades, Přehrát na konci překreslí, timeToEnd), src/ui/map-ui.ts (.is-time bez stavového pruhu, první řádek lišty), bublina místa: řádky osob s pathThisPerson, popupShowInTree (app:2cf8bb41), pathUnlocatedPlaces · strings.ts map.pathPick, pathPickShort, timeToEnd, timeBirthsOn, pathNoLocation, popupShowInTree · CHANGELOG.cs.md 3.39.0 „Cesta předků i mimo V čase a po domech“ · dirigent:spec/145 T19 -->
 
 <!-- zdroj: app:src/map-lines.ts buildPathModel (maxGen 30, fatherMother přes parentSlots jako vějíř, isPlaceholder není předek, implex záznam na cestu, expanded podle osoby a větve), placeOf (narození → křest → první datované bydliště, jen s polohou; rok narození → křest → místa), missing (date/place/both), yearFrom/yearTo, links, pathSegments (PATH_LINE_CAP 400, pořadí kmen, fresh < 10 let, generace, výřez, délka) · src/ui/map-path-ui.ts (mapEffectiveScope celý strom, čip místo rozsahu, clearMapPath vrátí rozsah, jednorázový výřez framed, cíl čárkovaný → plný, pathTargetNoPlace, pathNoAncestors + pathOtherPerson) · src/person-picker.ts PathPersonPicker (limit 30, recentId = ústřední osoba, onMapCount 0 = aria-disabled, celý strom) · src/ui/map-lines-legend-ui.ts mapPathBubbleParts · src/ui/map-ui.ts showMapPathPlace, toggleMapTime (vypnutí skryje, zapnutí od začátku) · src/ui/person-page-ui.ts personPageMapPath (on/off/null), openPersonPageMapPath (toast map-path-back) · src/person-page-map.ts (pp-map-path, aria-disabled, jen v okně aplikace; mapPathRowHtml vlastní řádek bez oddílu Místa života jen pro mapPath on, app caea192a) · src/person-page.ts mapPathRow · src/windows/view-window-state.ts MapTimeState path, mode, colors · strings.ts map.pathPick, pathPickTitle, pathPickPlaceholder, pathPickRecent, pathPickOnMap, pathPickNone, pathChip, pathChange, pathClear, pathFromPage, pathThisPerson, pathBackToPage, pathGoal, pathGoalEnd, pathTargetNoPlace, pathNoAncestors, pathOtherPerson, linesCut, linesCutWhy, missingDate, missingPlace, missingBoth · app 388e5a87, b01693bc, 5853882e, 34e82d43 (app:81f2adf0) · dirigent:prace/1113-app-mapa-rody-v-case · ZADANI_UIX_mapa-rody-v-case D3, D4 (ponechat) · spec 054 K2.1, P2 · CHANGELOG.cs.md 3.28.0 -->
 
@@ -1383,6 +1399,24 @@ die Stammlinie nach dem Nachnamen ([A4](A4-surnames-and-families.md)).
   ([A6.4.1](#A6.4.1)). Die Legende nennt höchstens 10 Stammlinien nach der Zahl der Vorfahren auf der Karte, mit der
   Anzahl, die übrigen in der Zeile „Weitere · N Stammlinien“, Vorfahren ohne Stammlinie in der Zeile **Ohne
   Stammlinie**. Der Stamm bleibt der Stamm. Die Wahl wird auf dem Gerät gemerkt; Standard bleibt **Viertel**.
+- **Ab App 3.39.0 – eine Stammlinie hervorheben, ausblenden und allein lassen:**
+  - eine angeheftete Stammlinie graut die Zeilen der Legende nicht mehr aus. Auf der Karte werden die übrigen
+    Stammlinien gedämpft (Stamm und Punkte weniger), und unter der Überschrift steht die Zeile „Hervorgehoben:
+    Stammlinie Horák · **Nur diese Linie** · **Aufheben** ×“;
+  - jede Zeile einer Stammlinie hat ein Kästchen: eine Stammlinie ohne Haken verschwindet von der Karte, aus den
+    Blasen, den Marken und dem Abspielen; die Leiste behält die Jahre des ganzen Weges, und die Karte verschiebt sich
+    nicht. Der Stamm bleibt immer, bei ausgeblendeter Stammlinie schmaler („bleibt immer, schmaler“);
+  - **Nur diese Linie** (an der Zeile beim Überfahren, auf einem Touch-Gerät in der Zeile des Stands) blendet die
+    übrigen aus und rahmt die Karte auf den Rest. **Alle Stammlinien** zeigt alle wieder und rahmt den ganzen Weg. Die
+    Zeile „Weitere · N Stammlinien“ klappt in ihre Stammlinien auf und hat ein eigenes Kästchen;
+  - die eingeklappte Legende und das Telefon tragen den Stand im Chip („nur Horák“, „2 von 13 gezeigt“, der Name der
+    hervorgehobenen Stammlinie) mit **×** daneben;
+  - eine andere Person, eine andere Färbung oder **Ohne Linienfarben** zeigt wieder alle Stammlinien;
+  - die Fußzeile der Legende geht in dieser Reihenfolge: Häuser, Ahnenschwund, Kürzung, Vorfahren außerhalb der
+    Leiste, Orte ohne Lage, **Ohne Linienfarben**. Beim Weg über die Häuser ([A6.5.13](#A6.5.13)) nennt die Zeile
+    einer Stammlinie ihr Haupthaus („Haupthaus …“).
+
+<!-- zdroj 3.39.0: app:106d41d8 src/map-lines.ts filterPathModel, src/map-line-colors.ts LINE_FOCUS_DIM (0.35, kmen a body 0.5), tenký kmen, src/ui/map-lines-legend-ui.ts (stav, zaškrtávátka, Jen tento rod, Všechny rody, Ostatní, čip, pořadí paty, hlavní dům) · strings.ts map.linesPinned, linesOnly, linesOnlyShort, linesUnpin, linesShown, linesAllRods, linesShowRod, linesChipOnly, linesChipShown, linesHouseMain, linesTrunkStays, fan.legendOther · CHANGELOG.cs.md 3.39.0 · dirigent:spec/145 T19 doplnění 15. 12. -->
 
 <!-- zdroj 3.36.0: app:8ff70452 src/map-line-colors.ts (all: barva rodu z fan-rod-assign), src/ui/map-ui.ts legenda (10 řádků, fan.legendOther, linesNoRod), localStorage · strings.ts map.linesAll, linesAllTitle, linesNoRod, fan.legendOther · dirigent:spec/166 C34 -->
 <!-- zdroj: app:src/map-line-colors.ts (LINE_HUE z fan-colors.ts jako vějíř Linie, tabulka OKLCH světlý/tmavý, QUARTER_DASH, lineCap, LINE_WIDTH base 3 / fresh 4 / trunk 4.5, pathLineOpacity max(0.55, 1 − věk/60·0.45), LINE_FOCUS_DIM, pointFill, lineSwatch; hlavička: dvojice 50↔95 a 215↔320 se liší světlostí i vzorem; app:cecd72a4 LINE_HUE 258/232/352/5, tabulka OKLCH q0–q3, e1–e7 (dvojice téže strany se liší světlostí)) · src/map-lines.ts lineClassOf (gen ≤ 2 kmen), pointClassOf (rodiče kmen), branchSurname (rodné příjmení, jinak křestní), quarters/eighths · src/ui/map-path-ui.ts drawMapPathLayer (čísla osmin na nejdelší viditelné čáře, LEGEND_WIDTH) · src/ui/map-lines-legend-ui.ts mapLinesLegendHtml (eighthsOff < 2 známé osminy, řádky, neznámý, kmen, pata), mapLinesImplexText, toggleMapLineFocus, setMapLineHover, setMapLineMode (připnutí pryč), setMapLineColors, setMapLegendCollapsed, openMapLinesSheet / closeMapLinesSheets, mapLinesUndatedHtml, offTimeline (count 0: is-unknown, is-off-timeline, swatch is-empty, app caea192a) · strings.ts map.linesOffTimeline, map.linesTitle, linesChip, linesQuarters, linesEighths, linesCollapse, linesRow, linesUnknown, linesTrunk, linesOff, linesImplex, pathUndated, pathUndatedList, pathUndatedTitle, lineE8–lineE15; fan.lineFatherFather… · app 388e5a87, b01693bc, 5853882e, 8e27df4a, 34e82d43 (app:81f2adf0) · spec 054 K1.1, K1.2 · CHANGELOG.cs.md 3.28.0 -->
@@ -1665,6 +1699,43 @@ bietet den Schritt an, der an der Reihe ist.
 - **Gilt seit:** App 3.37.0
 
 <!-- zdroj: app:d18e3f8d, b8a443ac, da29d24a (ověřeno na 9acab771) src/place-actions.ts (položky menu podle stavu) · src/ui/place-menu-ui.ts (hlavička se stavem a zdrojem, undet důvod, away věta, sheet na telefonu, dialog.kept) · src/ui/person-modal.ts (odznak stavu, značka zdroje s title, dCheck „! Podezřelé“, zamčený strom prostý odznak) · strings.ts places.dialog.dCheck, kept, map.locate -->
+
+<a id="A6.5.13"></a>
+### A6.5.13 Der Weg der Vorfahren über die Häuser
+
+Der Weg zu einer Person ([A6.5.4](#A6.5.4)) lässt sich auch über die Häuser der Vorfahren zeigen
+([S10](S10-houses.md)): jeder Vorfahr steht in seinem Haus, nicht im Punkt des Ortes.
+
+- **Umschalter:** beim Chip des Weges steht **Orte** · **Häuser** („Weg über“), nur wenn mindestens ein Vorfahr des
+  Weges ein Haus hat. Das Umschalten zeichnet den Weg neu, ohne neuen Kartenausschnitt; die Wahl wird auf dem Gerät
+  gemerkt. Die Wahl der Person ergänzt die Zahl der Vorfahren auf der Karte um „· N in Häusern“.
+- **Welches Haus:** das Haus der Geburt, sonst das Haus des ersten datierten Wohnorts, der Volkszählung oder des
+  Todes, sonst das Haus der Heirat. Von Hand verbundene Häuser ([S10.1.2](S10-houses.md#S10.1.2)) sind ein Haus. Ein
+  Vorfahr ohne Haus steht am Ort wie beim Weg über die Orte.
+- **Auf der Karte:**
+  - ein Haus mit Lage ([S10.3.1](S10-houses.md#S10.3.1)) ist ein Etikett mit der Hausnummer in den Farben der
+    Stammlinie: ein Haus zweier Stammlinien hat einen Farbverlauf im Rand, ein Haus zweier Generationen zwei Lagen
+    hintereinander, das Haus der Zielperson einen Kreis;
+  - ein Haus ohne Lage ist eine Nummer in einem gestrichelten Etikett neben dem Punkt seines Ortes;
+  - beim Herauszoomen klappt ein Haus nahe seinem Ort in den Punkt des Ortes zusammen (ab zwei Häusern „⌂ N“);
+  - Elternteil und Kind aus demselben Haus haben keine Linie zwischen sich.
+- **Blasen:** die Blase eines Hauses gibt den Namen des Hauses, „2 Generationen · 1890–1920 · Nachname“, die Beziehung
+  jeder Person zum Ziel (**Ziel des Weges**, **Vater**, **Mutter**, **3. Generation**), **Hausseite ›** und die Häuser
+  des Ortes. Die Blase eines Ortes nennt bei jeder Person ihr Haus („čp. 30 – Lage des Hauses unbekannt“) mit
+  **Hausseite ›** unter den Aktionen der Zeile.
+- **Legende:** die Fußzeile zählt die Vorfahren in Häusern („12 Vorfahren in Häusern, 3 nur im Ort.“) und die Häuser
+  mit Lage („Die Lage ist bei 5 von 8 Häusern bekannt.“); solange die Lagen der Häuser aus der Forschung geladen
+  werden, sagt sie „Lagen der Häuser aus der Forschung werden geladen · 2 von 8.“ (der Weg zeichnet sich mit jeder
+  neu). Schlüssel der Punkte: **Haus mit Lage**, **Haus ohne Lage, Punkt des Orts**, **nur Ort**.
+- **Ebene Häuser der Familie:** beim Weg über die Häuser lässt sie sich einschalten. Ihre Häuser werden unter dem Weg
+  gezeichnet (ein Haus des Weges nur einmal, als Etikett des Weges) und öffnen ihre Blase; mit eingeschalteter Ebene
+  lässt sich auch die letzte Art der Orte ausschalten, und der Weg mit den Häusern bleibt. Beim Weg über die Orte und
+  in der Migration ohne Weg ist der Schalter der Ebene ausgegraut, mit einer Erklärung. Das Aufheben des Weges lässt
+  die Ebene, wie sie eingestellt war.
+- **Bedienung:** App: Karte → **◎ Weg zu einer Person…** → Person → **Orte** · **Häuser**.
+- **Gilt seit:** App 3.39.0
+
+<!-- zdroj: app:6a624521 src/map-lines.ts ancestorHouse(s) (narození → první datované bydliště, sčítání, úmrtí → sňatek; ručně spojené domy jeden), buildPathModel s houseOf, pathHouseGenerations, pathFoldHouses; src/ui/map-path-ui.ts (štítky, čárkovaný štítek, skládání, bez čáry rodič–dítě v jednom domě, bubliny domu a obce, mapPathUnit na zařízení, bez nového výřezu) · app:8462267c (vrstva Domy rodu při cestě po domech, druhy vypnout, po místech zašedlé, zrušení cesty vrstvu nechá) · app:0d46cf06 (dům u obce vlastní štítek při oddálení s vrstvou) · strings.ts map.pathUnitAria, pathUnitPlaces, pathUnitHouses, pathPickInHouses, housesSummary, housesKnown, housesLoading, keyHouse, keyHouseNoLoc, keyTown, houseGens, houseGenLabel, houseNoLoc, pathRelTarget, pathRelFather, pathRelMother, pathRelGen; houses.mapLayer, mapLayerOffWhy, mapMigOff · CHANGELOG.cs.md 3.39.0 „Cesta předků i mimo V čase a po domech“ · dirigent:spec/145 T19 -->
 
 <a id="A6.6"></a>
 ## A6.6 Personenauswahl

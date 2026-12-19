@@ -427,11 +427,20 @@ unabhängige Lesungen übereinstimmen.
   der Durchsicht einer Person (Angaben Wahrscheinlich, die eine Quelle mit Bild zitieren: Übereinstimmung → Belegt,
   Unterschied → Widerspruch); bei einer Abschrift des Benutzers ([R3.5.1](#R3.5.1)); bei Angaben, die nur ein anderes
   Modell gelesen hat ([R3.5.3](#R3.5.3)).
+- **Prüfung aus der Durchsicht nur einmal (prüft der Code):** die Durchsicht schlägt keine Angabe zur Prüfung vor,
+  die schon nach ihren Originalen geprüft wurde (die blinde Lesung stimmte überein, oder die Angabe ist mit einer
+  Begründung geblieben, [S7.7](S7-reliability-and-verification.md#S7.7)), und keine Angabe, die ein Mensch bestätigt
+  hat. Erneut nur, wenn die Angabe ein neues Original zitiert. Eine Prüfaufgabe und eine Aufgabe der zweiten Lesung
+  ([R3.5.3](#R3.5.3)) behalten ihre Angaben: `strom task edit T… --where` ersetzt sie nicht durch ein Buch und lehnt
+  das ab (ein Buch zu den Angaben hinzufügen geht); die Bücher ihrer Einträge hat die Sitzung in ihrem Auftrag
+  (`strom brief`). Die Angaben, die der Text einer Aufgabe der Durchsicht nennt, zählen als übernommen, auch wenn eine
+  ältere Aufgabe an ihrer Stelle ein Buch bekam.
 - **Bedienung:** Terminal: `strom read M… --blind --crop x,y,w,h --question "…"`; Durchsicht einer Person: Menü
   **Eine Person durchsehen: prüfen und ergänzen, was über sie bekannt ist**, `strom review`.
-- **Gilt seit:** Forschung 1.0.0; Prüfaufgabe aus der Durchsicht einer Person 1.1.0
+- **Gilt seit:** Forschung 1.0.0; Prüfaufgabe aus der Durchsicht einer Person 1.1.0; 1.44.0: Prüfung aus der
+  Durchsicht nur einmal, die Aufgabe behält ihre Angaben
 
-<!-- zdroj: research:assets/method/verify.md:3-18 · recording.md:62-65 · src/commands/read.ts:192, :206, :334, :506 · src/core/reader.ts:194 readerPrompt · src/core/review.ts:205 singleReadings, :269 · src/core/phrases.ts review.verify.* · cs.json ui.menu.review -->
+<!-- zdroj: research:assets/method/verify.md:3-18 · recording.md:62-65 · src/commands/read.ts:192, :206, :334, :506 · src/core/reader.ts:194 readerPrompt · src/core/review.ts:205 singleReadings, :269 · src/core/phrases.ts review.verify.* · cs.json ui.menu.review · research:d5af181b src/core/review.ts verifiedAlready (verified.cites ⊇ originály), singleReadings (ne confirmed), factsTaken (where + E… z textu) · src/commands/tasks.ts task edit --where (isCheckedId: ztracené údaje → odmítnutí, rada strom brief) · src/core/frontier.ts taskRecordsets/factRecordsets · CHANGELOG.cs.md 1.44.0 -->
 
 <a id="R3.5.1"></a>
 ### R3.5.1 Abschriften und Lesungen aus der App
@@ -517,7 +526,10 @@ einer Person, die ein Mensch startet oder ein Agent auf sein Wort.
   wenn der Agent den Eintrag jeder Angabe blind mit diesem Modell gelesen hat (`strom read M… --blind`,
   [R3.5](#R3.5)): Übereinstimmung → Notiz bei der Angabe; Unterschied → Widerspruch mit beiden Lesungen
   ([R5](R5-conflicts.md)). Eine Angabe auf einer Lesung geht zuerst in eine Prüfaufgabe; nach erledigter oder
-  verworfener Prüfung bietet die Durchsicht sie auch zur zweiten Lesung an.
+  verworfener Prüfung bietet die Durchsicht sie auch zur zweiten Lesung an. Eine Angabe, die in einer Sitzung des
+  Modells, mit dem jetzt gelesen wird, nach ihren Originalen geprüft wurde ([S7.7](S7-reliability-and-verification.md#S7.7)),
+  wird mit diesem Modell nicht erneut zum Lesen angeboten, auch keine anderen Angaben auf denselben Originalen:
+  dieses Modell hat sie schon blind gelesen.
 - **Wann der Hinweis verschwindet:** Hinweis und Durchsicht zählen gleich. Eine Angabe, die schon eine Aufgabe der
   zweiten Lesung desselben Modells übernommen hat (in jedem Zustand), zählt nicht. Eine erledigte Aufgabe rechnet die
   Quellen ihrer Angaben als von diesem Modell gelesen, sodass auch andere Angaben auf denselben Quellen verschwinden.
@@ -527,9 +539,10 @@ einer Person, die ein Mensch startet oder ein Agent auf sein Wort.
   --reread --dry-run`; das Modell für Scans `strom config set model.vision <Modell>`.
 - **Gilt seit:** Forschung 1.1.0 (`strom review --reread`, Hinweis in der Übersicht); 1.40.0: der Hinweis nennt die
   Angaben und den Befehl, zählt dasselbe wie die Durchsicht (auch Ehen) und verschwindet nach der Übernahme durch eine
-  zweite Lesung; eine erledigte Aufgabe rechnet die Quellen als von diesem Modell gelesen
+  zweite Lesung; eine erledigte Aufgabe rechnet die Quellen als von diesem Modell gelesen; 1.44.0: eine nach ihren
+  Originalen mit demselben Modell geprüfte Angabe wird nicht erneut zum Lesen angeboten
 
-<!-- zdroj: research:96392930 src/core/review.ts readByOtherModels, REREAD_SAID 20, rereadsTaken (hotový úkol → zdroje čtené modelem), restsOnOthers (proven|probable, zdroj s media, readByOthers bez neznámého modelu), proposals reread (verified: ověření CLOSED), RereadFact (manželství pod prvním partnerem) · src/commands/meta.ts REREAD_PEOPLE 8, REREAD_LISTED 5, rereadList, Orientation.reread, řádek jen mimo archiv (actsAsArchive) · src/core/model.ts Task.model · assets/lang/cs.json ui.o.reread, ui.o.reread.offer, review.reread.what, review.reread.done · `strom help review` (--reread, --model) · CHANGELOG.cs.md 1.40.0 · research:745496f0 (K065) · dirigent:prace/1202-vyzkum-k065-druhe-cteni › Výsledek -->
+<!-- zdroj: research:96392930 src/core/review.ts readByOtherModels, REREAD_SAID 20, rereadsTaken (hotový úkol → zdroje čtené modelem), restsOnOthers (proven|probable, zdroj s media, readByOthers bez neznámého modelu), proposals reread (verified: ověření CLOSED), RereadFact (manželství pod prvním partnerem) · src/commands/meta.ts REREAD_PEOPLE 8, REREAD_LISTED 5, rereadList, Orientation.reread, řádek jen mimo archiv (actsAsArchive) · src/core/model.ts Task.model · assets/lang/cs.json ui.o.reread, ui.o.reread.offer, review.reread.what, review.reread.done · `strom help review` (--reread, --model) · CHANGELOG.cs.md 1.40.0 · research:745496f0 (K065) · dirigent:prace/1202-vyzkum-k065-druhe-cteni › Výsledek · research:d5af181b src/core/review.ts rereadsTaken (verified.model týž → verified.cites čtené tím modelem), CHANGELOG.cs.md 1.44.0 -->
 
 <a id="R3.6"></a>
 ## R3.6 Negative Suche

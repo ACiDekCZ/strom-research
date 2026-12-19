@@ -1779,6 +1779,18 @@ Pojmy aplikace a jejího spojení s výzkumem, v abecedním pořadí.
 
 - **Čísla:** [R7.9](cs/R7-when-the-agent-works.md#R7.9), [R9.13](cs/R9-archives.md#R9.13), S4.1, S4.2
 
+<a id="list-from-the-agent"></a>
+### Seznam od agenta
+
+| Jazyk | Termín | Definice |
+|---|---|---|
+| cs | Zadání pro agenta (app) · seznam od agenta · `strom list task` (terminál) | Pevný seznam osob, který podle zadání slovy naplní agent výzkumu. Každou osobu přidá s důvodem a pramenem jako návrh ke kontrole; ručně odebrané osoby nevrací. Zadává ho jen člověk. |
+| en | Brief for the agent (app) · list from the agent · `strom list task` (terminal) | A fixed list of people that the research agent fills from a brief in words. It adds each person with a reason and a source as a proposal to check; people removed by hand it does not bring back. Only a person gives the brief. |
+| de | Auftrag für den Agenten (App) · Liste vom Agenten · `strom list task` (Terminal) | Eine feste Personenliste, die der Agent der Forschung nach einem Auftrag in Worten füllt. Jede Person fügt er mit Grund und Quelle als Vorschlag zum Prüfen hinzu; von Hand entfernte Personen bringt er nicht zurück. Den Auftrag gibt nur ein Mensch. |
+| pl | Zlecenie dla agenta (aplikacja) · lista od agenta · `strom list task` (terminal) | Stała lista osób, którą agent badania wypełnia według zlecenia słowami. Każdą osobę dodaje z powodem i źródłem jako propozycję do sprawdzenia; osób usuniętych ręcznie nie przywraca. Zlecenie daje tylko człowiek. |
+
+- **Čísla:** [A11.12](cs/A11-lists-of-people.md#A11.12), A11.12.1, A11.12.2, A11.12.3, A11.12.4
+
 <a id="list-of-people"></a>
 ### Seznam osob
 
@@ -1789,7 +1801,19 @@ Pojmy aplikace a jejího spojení s výzkumem, v abecedním pořadí.
 | de | Personenliste · fest · automatisch · Arbeitsliste | Ausgewählte Personen des Stammbaums unter einem Namen. Eine feste Liste hält ihre Personen und ändert sich von Hand; eine automatische Liste ist eine gespeicherte Regel (Stamm, Vorfahren, Nachkommen, Forschungslinie, Tabellenfilter, im Zeitraum hinzugefügt), deren Personen jedes Mal neu berechnet werden; eine Arbeitsliste ist eine feste Liste mit Abhaken des Erledigten. Sie dient als Umfang der Tabelle und im Export. |
 | pl | Lista osób · stała · automatyczna · robocza | Wybrane osoby drzewa pod jedną nazwą. Lista stała trzyma swoje osoby i zmienia się ręcznie; automatyczna to zapisana reguła (ród, przodkowie, potomkowie, linia badania, filtr tabeli, dodane w okresie), której osoby są za każdym razem wyliczane na nowo; robocza to lista stała z odhaczaniem gotowych. Służy jako zakres tabeli i w eksporcie. |
 
-- **Čísla:** [A11](cs/A11-lists-of-people.md), A11.1, A11.2, A11.3, A11.4, A11.5, A11.6, A11.7, A11.8, A11.9, A11.10, A6.7.19, S2.2.4, S5.18
+- **Čísla:** [A11](cs/A11-lists-of-people.md), A11.1, A11.2, A11.3, A11.4, A11.5, A11.6, A11.7, A11.8, A11.9, A11.10, A11.11, A11.12, A6.7.19, S2.2.4, S5.18
+
+<a id="list-with-highlights"></a>
+### Seznam s upozorněním
+
+| Jazyk | Termín | Definice |
+|---|---|---|
+| cs | Upozorňovat · Upozornit… · Pro obdarované · Doporučujeme prohlédnout (app) | Seznam osob, jehož osoby mají na kartičce a v Tabulce značku se symbolem seznamu, s poznámkou seznamu a poznámkou k osobě. Seznam pro obdarované jde do Dárku a režim prohlížení ho ukazuje v panelu Doporučujeme prohlédnout s prohlídkou. |
+| en | Highlight · Highlight… · For recipients · Recommended to look at (app) | A list of people whose people carry a mark with the list's symbol on their card and in the Table, with a note of the list and a note on the person. A list for recipients goes into the Gift, and view mode shows it in the Recommended to look at panel with a tour. |
+| de | Hinweisen · Hinweisen… · Für Beschenkte · Zum Ansehen empfohlen (App) | Eine Personenliste, deren Personen auf der Karte und in der Tabelle ein Zeichen mit dem Symbol der Liste tragen, mit einer Notiz der Liste und einer Notiz zur Person. Eine Liste für Beschenkte geht ins Geschenk, und der Ansichtsmodus zeigt sie im Feld Zum Ansehen empfohlen mit einer Führung. |
+| pl | Wyróżniaj · Wyróżnij… · Dla obdarowanych · Polecamy obejrzeć (aplikacja) | Lista osób, których osoby mają na karcie i w Tabeli znacznik z symbolem listy, z notatką listy i notatką do osoby. Lista dla obdarowanych trafia do Prezentu, a tryb przeglądania pokazuje ją w panelu Polecamy obejrzeć z oprowadzaniem. |
+
+- **Čísla:** [A11.11](cs/A11-lists-of-people.md#A11.11), A11.11.1, A11.11.2, A11.11.3, A11.11.4, A11.11.5, A7.9.3, A7.9.4, A9.9.3
 
 <a id="archive-scans-family-photos"></a>
 ### Skeny z archivů, rodinné fotky a originály

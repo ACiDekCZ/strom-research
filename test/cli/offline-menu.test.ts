@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { World, hasGit } from "../helpers.ts";
+import { fixedClock } from "../fixed-clock.ts";
 
 const opts = { skip: !hasGit };
 
@@ -135,6 +136,8 @@ const written = (w: World) => path.join(w.cwd, "quality", "offline.json");
 const answers = (w: World) => JSON.parse(fs.readFileSync(written(w), "utf8")) as { branches: Record<string, { mode: string; line?: string }>; answers: Record<string, { do: string }> };
 
 test("What waits: a branch that grows — its screen, 0 leaves it, left as it is, then added to the nearest line", opts, async () => {
+  const at = new Date(2026, 10, 18, 12).getTime();
+  const clock = fixedClock(at);
   const w = await grown();
   const look = await w.ok([], { tty: true, answers: ["3", "1", "0", "0", "0"] });
   assert.match(look.out, /\[1\] {2}Větve mimo linie {2,}1 {2,}Větev – Anna Lhotáková – roste mimo linie: 2 úkoly, 4 osoby/);
@@ -146,16 +149,20 @@ test("What waits: a branch that grows — its screen, 0 leaves it, left as it is
   assert.ok(!fs.existsSync(written(w)), "0: nothing written");
   // left as it is: kept with its size, no longer waiting
   const keep = await w.ok([], { tty: true, answers: ["3", "1", "3", "0"] });
-  assert.match(keep.out, /✓ Necháno, jak je; linie se znovu navrhne až při dvojnásobné velikosti\./);
+  assert.match(keep.out, /✓ Necháno, jak je; linie se znovu navrhne až při dvojnásobné velikosti, nejdřív za 30 dní\./);
   assert.equal(answers(w).answers.P0004!.do, "keep");
   assert.equal((await branch(w))!.grows, undefined);
-  // twice the size: proposed again — added to the nearest line
+  // twice the size and 30 days on (spec 183 V5): proposed again — added to the nearest line
   await task(w, "Křest Жофии", ["P8"]);
   await task(w, "Smrt Anny", ["P4"]);
+  assert.equal((await branch(w))!.grows, undefined, "not 30 days yet");
+  const later = fixedClock(at + 31 * 86_400_000);
   assert.equal((await branch(w))!.grows, true);
   const line = await w.ok([], { tty: true, answers: ["3", "1", "1", "0"] });
   assert.match(line.out, /✓ Větev jde s linií Předci Jana\./);
   assert.deepEqual([answers(w).answers.P0004!.do, answers(w).branches.P0004!.mode, answers(w).branches.P0004!.line], ["line", "line", "G0001"]);
+  later.stop();
+  clock.stop();
   w.cleanup();
 });
 

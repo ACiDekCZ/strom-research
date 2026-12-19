@@ -23,7 +23,8 @@ agree.
    next session and uses the AI subscription for it ([A5.13](#A5.13)). The findings show in the report as they come.
 
 - **What is stored:** the report in the tree's data: the scope, the counts, the rows of the checks and the steps. The
-  tree keeps the new report and one earlier one ([A5.1.5](#A5.1.5)). The list of data issues is not stored; it is
+  tree keeps the new report and one earlier one ([A5.1.5](#A5.1.5)), from app 3.39.0 two of each scope
+  ([A5.1.10](#A5.1.10)). The list of data issues is not stored; it is
   worked out again each time the report opens. The AI check, its findings and the decisions on them are in the
   research (report C…); the report in the app only points to it.
 - **What does not change:** neither the tree nor the research. A fix is made by a person, or by the agent only after a
@@ -78,11 +79,15 @@ Each finding in **Data issues** has a severity:
     ([A10.3](A10-shared-events.md#A10.3)).
   - **From app 3.33.0:** errors have their own subsection **Errors**. **To check** keeps the findings to check.
   - **From app 3.33.0:** in view mode the **Tree check** does not open, not by a key or a link either;
-    the **Tree overview** has no section **Data quality** ([A9.9](A9-using-the-app.md#A9.9)).
-- **Controls:** **Tree overview → Data quality → Tree check** ([A5.8](#A5.8)): **Check the tree…** (only in the open
-  tree) and **Report ›** (the last report of the whole tree). Straight to **Data issues** lead **Quick actions → Data
-  issues ›**, the row "n leads ›" in **Consistency** (only **Leads**) and the card with errors in **Where to focus**.
-  Checking a person and a direction: [A5.1.2](#A5.1.2).
+    the **Tree overview** has no section **Data quality** ([A9.9](A9-using-the-app.md#A9.9)). From app 3.39.0 a
+    saved report can be read in view mode ([A5.1.10](#A5.1.10)).
+  - **From app 3.39.0:** **Actions** have **Tree check** instead of **Data quality**; the counts read the same
+    everywhere ("2 errors, 7 to check · 11 leads") and a tree with only leads has the summary "The check found nothing
+    holding the tree back." ([A5.1.10](#A5.1.10)).
+- **Controls:** **Actions › Tree check** ([A5.1.10](#A5.1.10)); **Tree overview → Data quality → Tree check**
+  ([A5.8](#A5.8)): **Check the tree…** (only in the open tree) and **Reports ›**. Straight to **Data issues** lead
+  **Show in the report ›** and "n leads ›" (only **Leads**) in the block **Data issues** and the card with errors in
+  **Where to focus**. Checking a person and a direction: [A5.1.2](#A5.1.2).
   From app 3.27.0 also **Data quality ›** in a finding's bubble in the Table view: it opens **Data issues** at that
   finding's group (for a finding marked **Not an error** at the list of marked findings).
   After an import and after a merge: [A5.4](#A5.4).
@@ -148,6 +153,8 @@ ticked the button is called **Start check**.
   - on the person page in the research section **Person check ›** with "last check 12 Mar 2025" when the person
     already has a report (scope **Person**);
   - in a direction's **⋯** menu **Check the direction…** (scope **Direction**).
+  - from app 3.39.0 **Actions › Tree check** › **Check…**; on the person page the row **Person check** with
+    **Check…** ([A5.1.10](#A5.1.10)).
   - **Check this person…** and **Person check ›** are only there for a tree from the research, not in saved HTML
     and from app 3.33.0 not in view mode either ([A9.9](A9-using-the-app.md#A9.9)).
     **Check this person…** is not there for a placeholder person. The saved person page has no row.
@@ -187,9 +194,16 @@ step.
     parts. The research's steps are in [A5.1.4](#A5.1.4). After a finished AI check the AI may change the order
     ([A5.1.9](#A5.1.9)).
   - The first 10 steps are shown, more behind "and 4 more steps ›".
+- **In the choice:** the list **Built-in checks** in the choice **Tree check** ([A5.1.2](#A5.1.2)) names the checks
+  in this order: **Data issues**, **Completeness and evidence**, for a tree from a research that sends its rows the 10
+  rows of the research from **Certainty of research facts** to **Tree growth** ([A5.1.4](#A5.1.4)), then
+  **Structure**, **Data safety**, **Ancestor coverage**, **Places to identify** and, in a tree with house numbers,
+  **Houses**. With the research's rows that is 16 items (17 with houses), without them 6 (7). Since app 3.37.0 the
+  research's rows in the list are greyed when the research is off.
 - **Controls:** what each check looks for and what can be done with a finding: [A5.11](#A5.11).
 - **Since:** app 3.33.0
 
+<!-- zdroj: ve volbě: app:c10e7295, a4d0487a src/ui/tree-health-dialog-ui.ts healthDialogHtml (app: secErrors, srcEvidence, srcStructure, srcSafety, srcAncestors, srcPlaces, srcHouses jen hasNumberedHouse; withResearch part ok|off: app[0..1] + RESEARCH_HEALTH_ROWS + app[2..]; off zašedlé bb85891d, v3.37.0; researchRows 1b446bf4, v3.33.0) · src/research-health.ts RESEARCH_HEALTH_ROWS (10) · strings.ts health.builtinsTitle, builtinsNote -->
 <!-- zdroj: app:988b0f86 src/tree-health.ts HEALTH_BACKUP_DAYS 30, HEALTH_STEPS_SHOWN 10, ANCESTOR_STEP_MAX_GEN 3, STEP_ORDER, buildBuiltinReport, healthSteps (errors jen report.errors.errors) · src/ui/tree-health-ui.ts healthFacts (fileCopyAt ?? createdAt, hasUnsavedChanges, isViewMode → null, ancestorGenerations, collectPlaces), rootOf (focus, defaultPersonId) · strings.ts health.src*, step*, link*, moreSteps · commit 2ecf9e43 · app:44031fb6 src/tree-health.ts healthScopeRoot (osoba, linie personIds[0]), src/ui/tree-health-ui.ts rootOf · app:63230199 src/tree-health.ts HEALTH_SOURCES houses, healthSourcesFor (count overlap + noTown, traces noLocation), src/ui/tree-health-ui.ts healthFacts houses (hasNumberedHouse, shown.issues), case 'houses' (linkErrors), strings.ts health.srcHouses, srcHousesOk, srcHousesValue · ověřeno na app:c10e7295 -->
 
 <a id="A5.1.4"></a>
@@ -262,6 +276,8 @@ one before it.
     may differ.") and does not show data issues ("The data issues of an older report are not kept; checking again
     shows the current ones.").
   - Dates in the report have no year when they are from this year ("12 Mar").
+  - **From app 3.39.0:** instead of **Older reports ▾** there is the list **Reports** with two reports of each scope,
+    and an older report has **Open the current one** ([A5.1.10](#A5.1.10)).
   - **Save HTML** saves the file "Tree check – Horákovi – 2026-03-12.html" without buttons and with all sections
     expanded. It replaces the names of living people with "…" and adds "Living people are hidden as the output
     settings say." Who is a living person: [S11.1](S11-protecting-living-people.md#S11.1).
@@ -280,7 +296,7 @@ one before it.
     people: Initials + birth year · default from Settings". The report's lines come from the protected tree: under
     **Hide names** without the birth year of the living, under **Leave out the living** without a finding that
     concerns only living people ([S11.4](S11-protecting-living-people.md#S11.4)).
-- **Controls:** in the report's header **Older reports ▾**, **Print**, **Save HTML**, **Check again…**; on a phone in
+- **Controls:** in the report's header **Older reports ▾** (from app 3.39.0 the list **Reports**), **Print**, **Save HTML**, **Check again…**; on a phone in
   the menu **…**. **Check again…** on a report after an import keeps the scope **What the import added**, with
   **Whole tree** a click away. An import without people of its own (a JSON file into a new tree, for example) is
   checked again as the whole tree.
@@ -291,6 +307,10 @@ one before it.
 
 <a id="A5.1.6"></a>
 ### A5.1.6 AI checks in the choice
+
+AI checks are done by the research agent: it reads the data and finds what the built-in checks do not see, but fixes
+nothing itself; every finding is a suggestion that gets into the work only when accepted, and the agent's work uses
+the AI subscription.
 
 For a tree from the research that is running and can do it, the choice **Tree check** has the section **AI checks**:
 "The research agent reads the data and suggests fixes. Nothing changes until accepted. Uses the subscription." The
@@ -312,10 +332,43 @@ run, and at once.
 | J | **Families and gaps** | a gap between children's baptisms, siblings of the same name, a marriage after the children's births | **demanding** |
 | K | **Life and time** | a godparent after death, a residence in the transcript against the facts | **demanding** |
 
+Examples of findings (made up; a real finding names the people and records and has **Evidence ▸** with verbatim
+quotations, [A5.1.8](#A5.1.8)) and the task type an accepted finding creates in the **Queue**
+([S4.2.4](S4-research-from-the-app.md#S4.2.4)):
+
+| Code | Example finding · suggestion | Accepted finding |
+|---|---|---|
+| G | "The father of P… (branch end) was born about 1835 in Lhota; the research knows the birth register 1830–1850 but has not searched it." · "Search the birth register 1830–1850." | a **Registers** task |
+| A | "The story of P… says 'he was born in Lhota', the birth fact has Dolní Lhota." · "Correct the story by the fact." | a **Stories** task |
+| B | "The hypothesis about the father of P… is open, but the marriage record S… names the father." · "Decide the hypothesis by the marriage record." | a **Beyond the registers** task; the hypothesis is then decided by whoever the choice **Who decides the hypotheses** gives it to ([R10.3.2](R10-people-and-hypotheses.md#R10.3.2)) |
+| C | "3 images in the photo batch have not been gone through by anyone." · "Go through the remaining images of the batch." | a **Material** task |
+| D | "'Lhota' and 'Lhota u Dolní Lhoty' at the baptisms of one family are most likely one place." · "Unify the place." | a **Beyond the registers** task |
+| H | "The death of P… in Lhota cites the register of another parish (S…)." · "Find the record in the register of the parish of Lhota." | a **Beyond the registers** task |
+| I | "Sisters from one family have the surnames 'Horáková' (P…) and 'Horák' (P…)." · "Unify the form of the surname." | a **Beyond the registers** task, by the method only a suggestion |
+| L | "P… lives in Lhota No. 12 in 1850–1870 and no source says so." · "Support the residence with a source." | a **Beyond the registers** task |
+| E | "P… 'Joannes Horak' and P… 'Jan Horák' have the same year of birth and the same parents." · "Compare the two people; if they are one, merge them." | a **Registers** task; merging by [R10.2](R10-people-and-hypotheses.md#R10.2) |
+| F | "The birth of P… in 1864 cites the record S…, whose transcript speaks of another person and the year 1846." · "Find the right record and correct the citation." | a **Registers** task |
+| J | "Between the baptisms of the children of family F… there is a gap 1858–1866." · "Look for a child in the birth register 1858–1866." | a **Registers** task |
+| K | "By the transcript S…, P… is a godparent in 1885, but died in 1880." · "Check whether the godparent is another person of the same name." | a **Beyond the registers** task |
+
+- **Accepting** (the same for every check): the finding becomes a task of the research queue. The task's goal is the
+  finding's suggestion, its subject the finding's records; the task belongs to the report's direction, otherwise to
+  the active direction the records belong to. Accepting changes nothing in the tree; the agent makes the fix in its
+  regular run, with history and reversibly. The task type in the table is the default for the check; the agent may
+  give the task another when it writes the finding. At a finding **suggestion only** (a value the user wrote or
+  confirmed, or one that came from a family tree) the task says "— proposed to the user only (the user's values and
+  the family tree's are never changed)".
+- **Dismissing** (the same for every check): nothing happens in the tree or in the queue. The agent never writes the
+  same finding (the same check, the same records, the same kind of problem) again in any later run. Dismissing an
+  accepted finding drops its task, if it has not started. **Undo** at an accepted and at a dismissed finding:
+  [A5.1.8](#A5.1.8).
+
 - **Limits:**
   - **Recommended** ticks the recommended checks, **None** clears them all. A check marked **demanding** is never
     ticked by itself. The choice is remembered for each tree on this device; a tree without one starts with the
     recommended checks.
+  - **From app 3.39.0:** the choice starts with no AI check ticked, with **Recommended (n)** and **As last time (n AI
+    checks)**, and above the button it says what will happen ([A5.1.11](#A5.1.11)).
   - **Estimate:** over the buttons "Built-in at once. AI: about 20–45 min of agent work, at most 30 findings.", at
     each check "about 5–10 min". The research gives the estimate by the number of people in the scope (until then
     "AI: the estimate comes from the research."). It asks again after every change of the choice.
@@ -345,6 +398,7 @@ run, and at once.
 - **Since:** app 3.33.0 (research 1.38.0)
 
 <!-- zdroj: app:33725830, 19ca7c42, c10e7295 src/research-health-ai.ts AUDIT_TYPES (G, A, B, C, D, H, I, L, E, F, J, K), HEALTH_AI_CATALOG (heavy E, F, J, K; L houses), healthAiOffered, healthAiRecommended, healthAiPickOf, researchRunsHealthAi (health + health.ai), healthRunScopeOf (person P…, line G…, import null), lastDoneRun, postHealthRun, postHealthDry · src/ui/tree-health-dialog-ui.ts healthDialogAiGate (ready, gated: researchDeviceAllows health-run), healthDialogAiRead, healthDialogEstimate (250 ms), healthDialogAiHtml (importAiNote, is-off, ai-rec, ai-none, aiChanged jen s lastDone, aiBigTree HEALTH_BIG_TREE 2000 nebo est.large), healthDialogEstimateHtml, healthDialogHtml (aiNoResearch, aiWhatIs, aiOff, aiPhone, aiOld, aiUpdate jen active), healthDialogWithAi · src/ui/tree-health-findings-ui.ts healthAiStart (health.running → běžící), healthAiSectionHtml (import, data-kai import → scope tree, aiChanged) · src/research-link.ts health-run na zařízení ne · strings.ts health.aiTitle, aiNote, aiRecommended, aiNone, aiHeavy, aiTypes, aiChanged, aiMinutes, aiEstimate, aiEstimateWait, estBuiltin, aiBigTree, startCheck, aiAskFailed, importAiNote, importAi · research:d8742230 src/core/health.ts AUDIT_CATALOG, estimate (per100, LARGE_SCOPE 2000), changedOf (lastAiReport, changedSince) · src/core/live.ts POST /health {ai, scope, changed, dry}, 409 health.running · dirigent:ZADANI_UIX_091 Dotazy D1 · CHANGELOG.cs.md 3.33.0 „Kontrola stromu“ -->
+<!-- zdroj: ukázky a přijetí/odmítnutí: research:cc83c7f4 (1.38.0), 6c6106e9 src/core/audit.ts LEVEL_OF (A narrate, B enrich, C intake, D enrich, E link, F link, G locate, H enrich, I enrich, J locate, K enrich, L enrich; strom audit add --level jiný), decide (accept: úkol level nálezu, what = fix, subject records, linie zprávy nebo directionOf; dismiss: ruší otevřený úkol, audit.started), findingId (typ, záznamy, code) · src/core/taskkind.ts taskKind (narrate → story, intake → material, enrich → enrich, locate/link → records) · src/commands/health.ts findingTaskWords (doneWhen audit.done.suggest u suggestOnly) · assets/lang/cs.json audit.done.suggest · assets/method/audit.md (I --suggest-only jen metodika; E strom person compare) · assets/method/core.md:93 a R10.3.2 hypotheses.decide · app: strings.ts názvy druhů (S4.2.4) -->
 
 <a id="A5.1.7"></a>
 ### A5.1.7 The AI check at work
@@ -375,6 +429,8 @@ suggests; it changes neither the tree nor the research. The report and the **Tre
     findings**, otherwise it opens the kept report of that check (without one the newest) at **AI findings**.
   - A research that is not running: "The findings are in the research; they show while it runs."
   - **Stop** is not there for an older report, in a read-only tree, and on a phone, tablet or another computer.
+  - **From app 3.39.0 (research 1.44.0):** an AI check can start right away alongside the running research, in its
+    terminal ([A5.1.11](#A5.1.11)).
 - **Controls:** the section **AI findings** of the report; the row **Tree check** in **Tree overview → Data quality**
   ([A5.8](#A5.8)) · terminal `strom health list`, `strom health stop` ([A5.9.1](#A5.9.1)).
 - **Since:** app 3.33.0 (research 1.38.0)
@@ -455,6 +511,83 @@ checks and of the research ([A5.1.3](#A5.1.3), [A5.1.4](#A5.1.4)); the AI only r
 - **Since:** app 3.33.0 (research 1.38.0)
 
 <!-- zdroj: app:33725830, c10e7295 src/ui/tree-health-findings-ui.ts healthAiOrder, healthAiOrderDay (aiOrderPlacesSteps), healthAiSummary (state done) · src/research-health-ai.ts orderedSteps, aiOrderPlacesSteps · src/ui/tree-health-ui.ts healthSummaryHtml (lead = healthAiSummary ?? …), healthStepsHtml (byAi orderByAi) · strings.ts health.orderByAi · research:d8742230 src/commands/health.ts audit order (nejvýš 10; line-stuck, sent-old, decide, queue-empty, fix, verify-line, edge, material, check), audit summary -->
+
+<a id="A5.1.10"></a>
+### A5.1.10 Reports in one place and the dot of new findings
+
+**Actions › Tree check** opens a window with the list **Reports** on the left and one report on the right. A tree
+without a report has **Check the tree…** in the menu instead.
+
+| Where | What it shows |
+|---|---|
+| **Reports** | every kept report: the scope (**Whole tree**, "Person Jan Horák", "Direction …", "Import …"), the date, "built-in + 3 AI", the state of the AI ("AI running · 2 of 7 checks", "done · 6 findings, 2 new", "AI check stopped", "AI check failed"), at an older report of the same scope "older"; at the top **Check…** and the filter **All** · **Tree** · **People** · **Directions** · **Import** |
+| **Actions › Tree check** | the report with unread AI findings, otherwise the newest report of the whole tree, otherwise the newest report of any scope |
+| person page › **For researchers** | the row **Person check** with its state ("none yet", the day and steps of the last report, "AI waiting", "AI running · 2 of 7", "done · 2 new findings"), **Report ›** and **Check…** |
+| person card, a direction's **⋯** | **Person check report ›**, **Direction check report ›**: the last report without a new check; the direction's row "AI running" while its AI check waits or runs |
+
+- **Dot:** a finished AI check with new findings puts a dot at **Tree check**, at **Actions** and at the tree's row
+  (with the number of such reports, "Finished AI checks with new findings: 2"), at a direction's **⋯** and at the row
+  **Person check**. It goes once the report is opened. While an AI check waits or runs, **Tree check** has "running"
+  in the menu.
+- **How many reports:** the last two of each scope, at most 20 in the tree ("Reports are kept in the tree’s data
+  (backup and JSON); the last two of each scope."). A report with an AI check running, unread or undecided is not
+  dropped.
+- **Report:** it starts with "First:" and the first step with its button. Under a button that changes something
+  elsewhere stands what: "Changes the tree’s data; can be undone." or "Adds a task to the research queue.". A greyed
+  button has its reason beside it.
+- **A report of a person or a direction** shows only its own steps and **Data issues** only of its people; the steps
+  of the whole tree are only counted ("Whole-tree steps: 4", **Whole-tree report ›**). A person or direction no longer
+  in the tree: "Person (no longer in the tree)", "Direction (no longer there)", "The person is no longer in the tree.".
+- **An older report** is read-only: "Older report from 4 Feb, read only. The steps and their actions are in the current
+  report." with **Open the current one**. Its AI findings can still be decided.
+- **The counts read the same** in the Tree overview, on the card in **Where to focus**, in the summary and in the
+  report's section: "2 errors, 7 to check · 11 leads", without errors "no errors". Leads are not added to the errors.
+- A tree with only leads left has the summary "The check found nothing holding the tree back.".
+- **Phone:** the window shows the list of reports first, after a tap the report with **Back to Reports**. On a phone,
+  tablet or another computer connected over the network AI findings cannot be decided ("Findings can be decided on
+  the computer with the research.").
+- **View mode:** a saved report can be read, a check cannot be started.
+- **Controls:** **Actions › Tree check**; **Tree overview → Data quality → Tree check → Reports ›**
+  ([A5.8](#A5.8)); person page › **Person check**; person card; a direction's **⋯**.
+- **Since:** app 3.39.0
+
+<!-- zdroj: app:44aadd70 src/tree-health.ts keepHealthReports (2 na rozsah, 20 celkem, běžící/nepřečtená/nerozhodnutá AI se nevyřadí), pickMenuReport (D2), healthCountsText · 2c226c60 src/ui/tree-health-dialog-ui.ts (seznam zpráv, firstStep, effectData, effectTask, olderReadOnly, openCurrent, telefon backToReports) · 3db05bd1 src/ui/tree-actions.ts healthRows (health.title/checkTree, healthMenuSignal unread → dot, menuUnread, menuRunning) · eed850ab src/ui/person-page-ui.ts (pageTitle, pageNone, pageOpen, pageCheck, pageNew, pageQueued, pageRunning), menuPersonReport · a71f3f7b menuLineReport, lineRunning · 412d19a3 · 2a7fe47c · strings.ts health.reportsTitle, checkDots, olderTag, repMeta, repDone, repRunning, repStopped, repFailed, repsFilter, footKept, treeSteps, treeReport, repPersonGone, repLineGone, personGone, deviceDecide · app:ee8531f4 · CHANGELOG.cs.md 3.39.0 „Kontrola stromu na jednom místě“ · dirigent:spec/184 -->
+
+<a id="A5.1.11"></a>
+### A5.1.11 An AI check now or after the current task
+
+The choice **Check…** starts with no AI check ticked. **Recommended (n)** ticks the recommended ones, **As last time
+(n AI checks)** the choice of the last check. Above the button stands what will happen: "Built-in checks only: right
+away and free. The report opens.", or the scope, the number of AI checks, the estimate and "uses the subscription"
+("Whole tree · 3 AI checks · about 20–45 min · uses the subscription. The findings arrive in this report; when done, a
+dot at “Tree check” shows them.").
+
+With an AI check and a research that is working right now, the choice offers **Starts**:
+
+| Option | What happens |
+|---|---|
+| **Now (alongside the running research)** (default) | the research terminal opens and a second agent starts at once; both use the same subscription |
+| **After the current task** | the task goes to the start of the research queue: "Starts after the current task (2 tasks ahead, in about 20 min)." |
+
+- **Limits:**
+  - A research that is idle has no choice: "The research is idle: the check starts right away in the research
+    terminal."
+  - When the most agents at once are already running ([S4.4.12](S4-research-from-the-app.md#S4.4.12)), **Now** is
+    off: "2 agents are already running (at most 2). The check starts after the current task (…)."
+  - A large check over several sessions, with a research that does not finish it in the same run: "Large check: the
+    research finishes the rest after the current task." Research 1.44.0 and later takes a check returned unfinished
+    at its time limit again in the same run, at most up to its estimate and one more session.
+  - A phone, a tablet, another computer and an older research have no choice; the check goes to the queue as before.
+  - An AI check of the same scope that already waits or runs opens instead of a second one ("AI check already
+    running · open", "AI check already waiting · open"). While it runs, only the built-in checks can be recalculated
+    right away.
+  - After the press the report shows "AI check being set up…". A research that does not answer in time: "The
+    research did not answer in time. If it set up the AI check, it shows here." (not an error). A check started right
+    away has in **AI findings** "AI check running in the research terminal · 3 of 7 checks done".
+- **Controls:** **Check…** › **AI checks** › **Starts**.
+- **Since:** app 3.39.0 (research 1.44.0: the run alongside the running research and continuing in the same run)
+
+<!-- zdroj: app:d909fd5e, 2b94f7c0 src/research-health-ai.ts healthWhenOffer (choose/idle/after, limit, finishes = health.now), healthWhenDefault (now, kromě limitu), healthStartMark (now → work, after → health-run) · src/ui/tree-health-dialog-ui.ts healthDialogWhenHtml, healthDialogEstimateHtml, healthDialogAfterWait, aiLast, aiRecommended · src/ui/tree-health-findings-ui.ts runInTerminal, aiTimeout · strings.ts health.estBuiltinOnly, estWithAi, estBusy, whenLabel, now, after, nowTwoAgents, nowOpens, afterWait, idleNow, nowLimit, nowBigA, effectQueue, aiBusyOpen, aiWaitOpen, aiCreating, aiTimeout · research 1.44.0 CHANGELOG.cs.md „Kontrola stromu vedle výzkumu v práci“ (research:4bb83f65) -->
 
 <a id="A5.2"></a>
 ## A5.2 Family links
@@ -786,12 +919,12 @@ The section sums up the check and the completeness of the tree. It counts the sa
 
 | Block | What it shows |
 |---|---|
-| **Tree check** | "Last run 12 Mar 2025 · 3 suggested steps" or "Not run yet"; **Report ›** (the last report of the whole tree), **Check the tree…** ([A5.1.2](#A5.1.2)); only a tree with people. The state of the research's AI check: "AI check waiting in the queue", "AI check running · 3 of 7" with a bar, or "2 AI findings to decide" ([A5.1.7](#A5.1.7)) |
-| **Consistency** | a summary ("2 errors, 1 to check, 3 leads."), the 5 most serious errors and findings to check, "and n more…", the row "n leads ›"; at a house finding "House: Lhota čp. 12" ([A5.10](#A5.10), [S10.11](S10-houses.md#S10.11)), at a number without a town its fact ("Residence 1851: čp. 27") |
+| **Tree check** | "Last 12 Mar · whole tree · 3 recommended steps" (from app 3.39.0 the report that **Actions › Tree check** opens, with its scope) or "No report yet"; **Reports ›**, **Check the tree…** ([A5.1.2](#A5.1.2)); only a tree with people. The state of the research's AI check: "AI check waiting in the queue", "AI check running · 3 of 7" with a bar, "AI check done · 2 new findings" with a dot, or "2 AI findings to decide" ([A5.1.7](#A5.1.7)) |
+| **Data issues** (up to app 3.38.0 **Consistency**) | from app 3.39.0 only the counts ("2 errors, 7 to check · 11 leads", otherwise "no errors"), **Show in the report ›** and "11 leads ›". Up to app 3.38.0 a summary, the 5 most serious errors and findings to check, "and n more…", at a house finding "House: Lhota čp. 12" ([A5.10](#A5.10), [S10.11](S10-houses.md#S10.11)) |
 | **Data completeness** | the share of people with **Birth date**, **Date of death (deceased)**, **Birthplace**, **Photo**; under 50 % highlighted; "Tree content:" (photos, events, sources, attachments) |
 | **Certainty of research facts**, **Where evidence is missing** | evidence, see [R3.8](R3-verification-and-citation.md#R3.8) and [A3](A3-evidence-in-the-app.md) |
 | **Structure** | the number of unions; unconnected parts, or "All people are connected into one family." |
-| **Quick actions** | **Data issues ›**, **Clean up orphaned places (n)**, **Split into families** |
+| **Quick actions** | **Clean up orphaned places (n)**, **Split into families**; up to app 3.38.0 also **Data issues ›** |
 
 - **Limits:**
   - Over 10 MB of photos and attachments a notice is added ("Media exceed 10 MB. The tree file saves and shares more
@@ -805,12 +938,18 @@ The section sums up the check and the completeness of the tree. It counts the sa
     (formerly **Validation details** and the dialog **Tree validation**).
   - **From app 3.33.0:** the block shows the state of the AI check only in the open tree, when the research of the
     same tree is running. It is the research's last AI check; it counts the open findings once the check has ended.
-- **Controls:** **Tree overview → Data quality**; in the tree menu also **Data quality** directly.
+  - **From app 3.39.0:** **Show in the report ›** and "n leads ›" do not create a new report: they recalculate the
+    built-in checks of the last report of the whole tree in place (the same report and date, "built-in checks
+    recalculated 14:05") and leave its AI findings. They create a new report only when the tree has no report of the
+    whole tree. The same goes for the card in **Where to focus** and the link from the Table view. The report has
+    **Tree overview ›** back.
+- **Controls:** **Tree overview → Data quality**; in the tree menu up to app 3.38.0 also **Data quality** directly,
+  from app 3.39.0 **Tree check** in its place ([A5.1.10](#A5.1.10)).
   Actions that change data work only in the open tree.
 - **Since:** app 3.13.0; leads and marks 3.17.0; "to check" instead of "warning" 3.27.0; the block **Tree check**
-  3.33.0
+  3.33.0; the block **Data issues** with counts only and **Show in the report ›** 3.39.0
 
-<!-- zdroj: app:src/ui/tree-overview.ts:101 TOP_ISSUES, :108 LOW_SHARE, :1882 treeOverviewQualityHtml, :925 selectFocusCards · src/ui/tree-actions.ts:191 overview-quality · strings.ts treeOverview.consistencyTitle, completenessTitle, field*, contentLabel, mediaWarning, structureTitle, allConnected, quickActions, actValidation, actCleanPlaces, actSplitFamilies, cardValidation · 3.33.0: app:988b0f86 src/ui/tree-overview.ts blok check (q.persons === 0 → bez bloku, last = healthReports scope tree, lastRun, stepsCount, notRun, report, checkTree jen st.active, disabledHint), akce health, health-report, validation, validation-leads · strings.ts health.title, lastRun, notRun, report, checkTree, treeOverview.actValidation „Chyby v datech ›“ · app:33725830 src/ui/tree-overview.ts aiRun (st.active, liveSession health.last, !ended, treeId), rowQueued, rowRunning, rowFindings (counts.new) · app:63230199 src/ui/tree-overview.ts consistencyFindingSubject (findingHouse, houseNumberNoTown subject) · ověřeno na app:c10e7295 -->
+<!-- zdroj: app:src/ui/tree-overview.ts:101 TOP_ISSUES, :108 LOW_SHARE, :1882 treeOverviewQualityHtml, :925 selectFocusCards · src/ui/tree-actions.ts:191 overview-quality · strings.ts treeOverview.consistencyTitle, completenessTitle, field*, contentLabel, mediaWarning, structureTitle, allConnected, quickActions, actValidation, actCleanPlaces, actSplitFamilies, cardValidation · 3.33.0: app:988b0f86 src/ui/tree-overview.ts blok check (q.persons === 0 → bez bloku, last = healthReports scope tree, lastRun, stepsCount, notRun, report, checkTree jen st.active, disabledHint), akce health, health-report, validation, validation-leads · strings.ts health.title, lastRun, notRun, report, checkTree, treeOverview.actValidation „Chyby v datech ›“ · app:33725830 src/ui/tree-overview.ts aiRun (st.active, liveSession health.last, !ended, treeId), rowQueued, rowRunning, rowFindings (counts.new) · app:63230199 src/ui/tree-overview.ts consistencyFindingSubject (findingHouse, houseNumberNoTown subject) · ověřeno na app:c10e7295 · 3.39.0: app:44aadd70 src/ui/tree-overview.ts treeOverviewQualityHtml (errorsRow, healthCountsHtml, showInReport, overviewLeads), openTreeHealthErrors (rebuiltAt) · 3db05bd1 overviewLast, noReport, reports, rowDoneNew · strings.ts treeOverview.errorsRow, showInReport, health.linkQuality, rebuiltAt · app:ee8531f4 -->
 
 <a id="A5.9"></a>
 ## A5.9 `strom health` in the terminal
@@ -1403,8 +1542,9 @@ Looks for open questions the data have already settled.
   as the father.
 - **Default:** recommended; about 1–2 min per 100 people.
 - **In the research:** decisions ([R6.3](R6-awaiting-action.md#R6.3)), hypotheses
-  ([R10.3](R10-people-and-hypotheses.md#R10.3)), conflicts ([R5](R5-conflicts.md)). An accepted finding is a task; a
-  person still decides the hypothesis.
+  ([R10.3](R10-people-and-hypotheses.md#R10.3)), conflicts ([R5](R5-conflicts.md)). An accepted finding is a task; the
+  hypothesis is then decided by whoever the choice **Who decides the hypotheses** gives it to
+  ([R10.3.2](R10-people-and-hypotheses.md#R10.3.2)).
 - **Since:** app 3.33.0 (research 1.38.0)
 
 <!-- zdroj: research:1b3685e0 assets/method/audit.md B · src/core/health.ts AUDIT_CATALOG B per100 [1, 2] -->

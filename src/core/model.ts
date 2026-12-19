@@ -79,6 +79,15 @@ export interface RetractedNote extends Note {
   retracted: Retraction;
 }
 
+/**
+ * A story taken off or written over (spec 195 K5.1: the user removed or rewrote it in the Strom app, strom story
+ * retract): kept apart — shown nowhere, given to no agent, in no GEDCOM — for the history and to be put back (strom
+ * story restore).
+ */
+export interface RetractedStory extends Story {
+  retracted: Retraction;
+}
+
 export interface Citation {
   source: string;
   locator?: string;
@@ -273,6 +282,13 @@ export interface Name {
    */
   primary?: true;
   /**
+   * With primary on a name after a marriage: the person's official surname is both — this one, a space, the birth one
+   * ("Jana Nováková Dvořáková": kept both after a divorce, spec 192). The user's choice as primary is; shown so
+   * (shownName), the two never joined in the data. GEDCOM NAME > _STROM_PRIMARY BOTH. Without primary, or on another
+   * kind of name, nothing. Optional: no SCHEMA_VERSION raised (an older strom shows the name after the marriage).
+   */
+  both?: true;
+  /**
    * The name after a marriage the user chose as the one now (spec 010 K4.2: changed in the Strom app): over the rule of
    * the latest marriage (core/married.ts) until the user chooses another; at most one name of a person. Only the order
    * the files give the names after a marriage in (the one now last) — never how the person is shown (primary).
@@ -407,6 +423,8 @@ export interface Person extends BaseRecord {
   sexWas?: Omit<ValueWas<never>, "parts"> & { sex: Sex };
   events: Event[];
   story?: Story;
+  /** The stories taken off or written over, the last one last (spec 195): optional, no SCHEMA_VERSION raised. */
+  retractedStories?: RetractedStory[];
   notes: Note[];
   refs?: ExternalRef[];
   /** The IDs the person had in the family trees they came from (spec 066 K3.2). */
@@ -455,6 +473,8 @@ export interface Family extends BaseRecord {
   children: ChildLink[];
   events: Event[];
   story?: Story;
+  /** The stories taken off or written over, the last one last (spec 195): optional, no SCHEMA_VERSION raised. */
+  retractedStories?: RetractedStory[];
   /** The records that show the family itself — a couple, a child's parents — where no fact of it carries them. */
   citations?: Citation[];
   notes: Note[];
@@ -524,6 +544,8 @@ export interface Source extends BaseRecord {
   type: "source";
   kind: SourceKind;
   title: string;
+  /** Who made it: the author of a compiled work, the office or person that wrote the record (GEDCOM AUTH; spec 195 K5.2). */
+  author?: string;
   recordset?: string;
   repository?: string;
   input?: string;
@@ -848,6 +870,13 @@ export interface PersonAnswer {
    * Optional: an older strom keeps it and ignores it.
    */
   takeBack?: { asked: string[]; allowed: string[] };
+  /**
+   * What the task waited for when the answer came (spec 185, core/answered.ts): its wait as it was, when it last changed
+   * before (`at`), and whether the answer put it ahead in the queue — the person takes the answer back with it (strom
+   * task answer --undo) while no session has taken the task. None on a check of a site's answer, an archive's decision, a
+   * choice of the agent's browser or an answer to a task woken by its file: those are not taken back. Optional: an older strom keeps it.
+   */
+  waited?: { waitingOn?: string; wait?: Task["wait"]; awaits?: Task["awaits"]; sent?: Task["sent"]; at: string; ahead?: true };
 }
 
 /** A file that came for what a task waited for (Task.files). */
@@ -956,6 +985,12 @@ export interface Task extends BaseRecord {
      * keeps it and ignores it.
      */
     takeBack?: string[];
+    /**
+     * Only a person does it (spec 145 T15: a snapshot of a street panorama, whose services' terms let no tool take it):
+     * strom run never takes it, the agent nor its browser opens it, nobody returns it to the agent. Optional: an older
+     * strom keeps it (a waiting task it never takes anyway).
+     */
+    human?: true;
   };
   /**
    * The request it waits on went out (strom task sent): the letter mailed, the family asked — when, by whom. Not a
@@ -1027,6 +1062,36 @@ export interface Task extends BaseRecord {
    */
   asked?: string;
   /**
+   * A look task of a house that only takes its pictures in (spec 145 T14; strom house picture, the Strom app's POST
+   * /houses/picture): picture. Optional: an older strom keeps it and ignores it.
+   */
+  lookDo?: "picture";
+  /**
+   * A look task of a house that looks for a picture of it (spec 145 T15; strom house picture --find, the Strom app's POST
+   * /houses/picture {find: true}): the steps of strom house candidates — Wikimedia Commons by its point, the monuments of
+   * Wikidata, old free pictures, a view from the map — and nothing else of its look. Optional: an older strom keeps it
+   * and does it as a task of its look.
+   */
+  lookFind?: true;
+  /**
+   * The house's point the person has in the Strom app only (its POST /houses/picture points): where this task looks for
+   * its picture — never written into the house (that is POST /houses/confirm). Optional: an older strom keeps it.
+   */
+  lookPoint?: { lat: number; lon: number };
+  /**
+   * A look task of houses that only finds where they stand (spec 145 T17): before a search for their picture, for houses
+   * of one municipality with no point of their own (or a guessed one) — the agent writes a point with its source and
+   * certainty (strom house add location), else why none (--none). Optional: an older strom keeps it and does it as a
+   * task of their look.
+   */
+  lookLocate?: true;
+  /**
+   * What strom itself found for a search for a house's picture with no point of the house (spec 145 T17), before any
+   * agent: when, how many candidates by its street and number (found), or that the services failed (failed: tried again
+   * later). Optional.
+   */
+  lookAddress?: { at: string; found?: number; failed?: true };
+  /**
    * The person returned it to the agent from What waits (strom task wake --retry: the menu, the Strom app) — images its
    * archive's browser held back, or that the agent's browser reaches now: the last time (at), by whom, given in the app,
    * and the last times (at most 5, ISO) — the queue counts only the sessions after it, at most RETRY_MAX returns a day
@@ -1053,12 +1118,34 @@ export interface Task extends BaseRecord {
   instruction?: TaskInstruction;
   /** Its changes undone by the person (strom task undo, core/taskundo.ts): when, by whom, the history's head before. */
   undone?: TaskUndone;
+  /**
+   * What a task of a list does (origin list:<id>, spec 190 W4): "describe" writes the list's description; absent fills
+   * it in after its request. Optional: an older strom keeps it (and sees a task of a list).
+   */
+  listWork?: "describe";
+  /**
+   * To look at again after a change of the tree (spec 194, core/taskreview.ts): what changed, the agent's proposal.
+   * Marked, the task waits outside the queue (the person's own tasks keep their place). Optional: an older strom keeps it.
+   */
+  review?: import("./taskreview.ts").TaskReview;
+  /** The changes the person kept the task over (kind:ref:outcome): the same change never marks it again. */
+  reviewKept?: string[];
+  /** The person's last decision on its mark (strom task review): the task as before, for its undo. */
+  reviewDone?: import("./taskreview.ts").ReviewDone;
+  /** The changes it was dropped over: a decision changed since proposes it back (restore). */
+  reviewDropped?: { kind: string; ref: string; outcome?: string }[];
+  /** The people a task of a list put on (strom list add in its session; GET /tasks: added, review). Optional. */
+  listAdded?: string[];
   origin: string;
   notes: Note[];
 }
 
 /** The origin of a task of the person's instruction (spec 173, core/instruction.ts). */
 export const INSTRUCTION_ORIGIN = "instruction";
+/** The origin of a task of a list after the person's request, `list:<the list's id>` (spec 190, core/applists.ts). */
+export const LIST_ORIGIN = "list:";
+/** The origin of a task finding people and houses on photos of the material (spec 188). */
+export const REGIONS_ORIGIN = "regions";
 
 export interface TaskInstruction {
   text: string;
@@ -1174,7 +1261,8 @@ export interface Conflict extends BaseRecord {
     /** The fact proposed taken back (its reason). */
     retract?: { event: string; reason: string };
     /** The name proposed to be shown by: the person and the index of the name. */
-    primary?: { person: string; index: number };
+    /** both: the name after a marriage marked with both surnames (spec 192). */
+    primary?: { person: string; index: number; both?: true };
   };
   state: "open" | "resolved";
   resolution?: string;
@@ -1271,9 +1359,20 @@ export interface Hypothesis extends BaseRecord {
   /**
    * What the person's decision wrote on the tree itself (spec 074 K1.5): each link of its variant, the family it went
    * into and the sources it cited there. Taken off again when the person changes the decision or takes it back, while
-   * no other work stands on it (core/hypolinks.ts workOnLink); an agent's decision never writes it.
+   * no other work stands on it (core/hypolinks.ts workOnLink); an agent's decision writes only the children it moved
+   * (spec 194 K5.1, `moved.byAgent`).
    */
   wrote?: HypothesisWrote[];
+  /**
+   * The children the person left in their family when the decision offered to move them (strom hypothesis move --keep,
+   * spec 194 K5.1): the offer is not shown again. Taken off when the hypothesis is decided again or opened again.
+   */
+  moveKept?: string[];
+  /**
+   * The children an agent's decision moved that the person left moved (strom hypothesis move --keep, spec 194 K5.1):
+   * no longer said in What waits. Taken off when the hypothesis is decided again or opened again.
+   */
+  movedSeen?: string[];
   notes: Note[];
 }
 
@@ -1286,6 +1385,11 @@ export interface HypothesisWrote {
   made?: true;
   /** The sources the decision cited on the family (those it had already not counted). */
   cited?: string[];
+  /**
+   * The child was moved into the family from its other birth parents (strom hypothesis move, spec 194 K5.1): the family
+   * it was in, its link there and its place among the children — it goes back there when the decision is undone.
+   */
+  moved?: { from: string; child: ChildLink; index: number; byAgent?: true };
   /** When it was written (ISO): anything changed after it on its people or family is other work. */
   at: string;
 }
@@ -1424,7 +1528,50 @@ export interface Input extends BaseRecord {
   witness?: string;
   /** A research of a house the person made themselves, taken in by strom house import (its text kept as it came). */
   ownResearch?: true;
+  /**
+   * The person said "do not sort" (1216, the app's 188; strom input edit --no-sort, the bridge's material/edit
+   * {noSort}): no agent is sent it to sort, it never counts as waiting; one the person picks is sorted as any. None:
+   * sorted as any.
+   */
+  noSort?: { at: string };
+  /** The frames of people and houses on the photo (spec 188, core/regions.ts): none, no field. */
+  regions?: PhotoRegion[];
+  /**
+   * The agent's proposals on the photo that left its list (confirmed or discarded by the person), each as the agent
+   * made it: the app's Undo may bring one back in exactly that form (core/regions.ts). Not shown; none, no field.
+   */
+  regionsProposed?: PhotoRegion[];
   notes: Note[];
+}
+
+/** The kinds of a frame on a photo (spec 188). */
+export const REGION_KINDS = ["person", "house"] as const;
+/** What of a person a frame holds: the head (a portrait is cut of it) or the whole figure. */
+export const REGION_PARTS = ["head", "figure"] as const;
+
+/**
+ * A frame on a photo of the material (spec 188): fractions of the upright image (EXIF applied, as strom media view
+ * --crop), a person or a house — confirmed (the person's, or an agent's the person confirmed) or an agent's proposal.
+ * A proposal never names a person or a house, only suggests one from the photo's context; a confirmed frame suggests
+ * nothing. The rules: core/regions.ts.
+ */
+export interface PhotoRegion {
+  id: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  kind: (typeof REGION_KINDS)[number];
+  part?: (typeof REGION_PARTS)[number];
+  personId?: string;
+  houseId?: string;
+  by: "user" | "agent";
+  state: "confirmed" | "proposal";
+  confidence?: "high" | "low";
+  suggestPersonId?: string;
+  suggestHouseId?: string;
+  /** Confirmed before its file changed (a new working copy): it may not fit. */
+  stale?: true;
 }
 
 // ── a house (spec 030): what the research found of one house of the tree ────────────────────────────────────────
@@ -1527,7 +1674,30 @@ export interface HouseResident extends HouseItem {
 export interface HouseLook {
   text: string;
   certainty: HouseCertainty;
-  images?: { url?: string; license?: string; credit?: string; file?: string }[];
+  /**
+   * Pictures of its look (spec 145 T14): a link (url, under a free licence); a picture taken into the research's materials
+   * by strom itself (strom house add look-picture): file (I…), sha, mime, house true, taken true, at, url the picture's
+   * page; an overview that shows the house among others (house false, a link only). An item without house is an older
+   * link nobody has taken. Optional fields: an older strom keeps them and ignores them.
+   */
+  images?: {
+    url?: string;
+    license?: string;
+    credit?: string;
+    file?: string;
+    sha?: string;
+    mime?: string;
+    house?: boolean;
+    taken?: true;
+    at?: string;
+    /**
+     * What the picture is (spec 145 T15): map — a cut of a map service at the house's point (strom house add look-map, the
+     * orthophoto), its credit and licence the service's; none (or photo) — a photo, a postcard, a drawing of the house.
+     */
+    kind?: "photo" | "map";
+    /** Taken in for private use, its licence unknown (houses.privatePictures on; spec 145 T15): no licence, only its source. */
+    private?: true;
+  }[];
   origin: HouseOrigin;
 }
 
@@ -1608,6 +1778,24 @@ export interface HouseFieldName extends HouseItem {
   source?: string;
 }
 
+/**
+ * A street of a municipality as its skeleton knows it (spec 145 T17): its name today (or its latest), an earlier name,
+ * a renumbering of its houses, with its source — found at one house, it serves every house of the street.
+ */
+export interface HouseStreet extends HouseItem {
+  /** Its name today, or its latest one. */
+  name: string;
+  /** An earlier name of it (a renaming). */
+  was?: string;
+  /** Since when the name (or the numbering) holds, as written. */
+  from?: string;
+  /** How its houses were renumbered ("1950: the numbers along the street, old 12 → 34"). */
+  renumbered?: string;
+  text?: string;
+  url?: string;
+  source?: string;
+}
+
 /** What is only in an archive's reading room: the archive, the fonds, the call number. */
 export interface HouseArchiveOnly extends HouseItem {
   archive: string;
@@ -1641,6 +1829,17 @@ export interface House extends BaseRecord {
   look?: HouseLook;
   /** The look check of the house's last research (spec 145 T1). */
   lookCheck?: HouseLookCheck;
+  /**
+   * The last search for a picture of the house (spec 145 T15, a task with lookFind closed): when, whether a picture of it
+   * was taken in by then (found), the agent's word why none (text), the task. Optional.
+   */
+  pictureSearch?: { at: string; found: boolean; text?: string; task?: string };
+  /**
+   * The last time the research looked for where the house stands (spec 145 T17: strom house add location, or --none):
+   * when, whether it found a point good enough (high or medium certainty), why none (text), the task. A search for its
+   * picture does not ask for its location again after one. Optional.
+   */
+  locationSearch?: { at: string; found: boolean; text?: string; task?: string; basis?: string };
   maps: HouseMap[];
   passed: HousePassed[];
   manual: HouseManual[];
@@ -1678,6 +1877,8 @@ export interface House extends BaseRecord {
   pictures?: HousePicture[];
   /** A municipality's field names: mills, farms, solitudes with their points (spec 145 T5). Optional. */
   fieldNames?: HouseFieldName[];
+  /** A municipality's streets: their renamings and renumberings (spec 145 T17). Optional. */
+  streets?: HouseStreet[];
   /** The day the municipality's skeleton was done (its task closed done): no task of it is raised again. */
   done?: string;
   /**
@@ -1880,6 +2081,8 @@ export interface TreeConfig {
   /** The tasks and the people of a branch from which a line is proposed for it. */
   queueSuggestTasks?: number;
   queueSuggestPersons?: number;
+  /** Days after which a closed suggestion of a line may come back (queue.suggestAgainDays; spec 183). */
+  queueSuggestAgainDays?: number;
   /** The tasks a book needs to be offered to download by hand (books.minTasks; spec 105). */
   booksMinTasks?: number;
   /** The people one send of the Strom app adds from which What waits asks whether they came of a family tree (sync.importAsk; 1127). */

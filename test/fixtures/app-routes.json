@@ -1,5 +1,5 @@
 {
- "source": {"repo": "strom-beta", "commit": "ca76c362", "collected": "the bridge's routes the app calls (fetch of the bridge and the devices' tunnel), each body that decides differently its own"},
+ "source": {"repo": "strom-beta", "commit": "2f630e9b", "collected": "the bridge's routes the app calls (fetch of the bridge and the devices' tunnel), each body that decides differently its own"},
  "routes": [
   {"method": "GET", "route": "status", "example": "status"},
   {"method": "GET", "route": "status/<part>", "example": "status/queue"},
@@ -224,6 +224,26 @@
   {"method": "GET", "route": "tasks/<task>/changes", "example": "tasks/T0007/changes"},
   {"method": "GET", "route": "tasks/<task>/undo", "example": "tasks/T0007/undo"},
   {"method": "POST", "route": "tasks/<task>/undo", "example": "tasks/T0007/undo", "body": {"confirm": true}},
-  {"method": "POST", "route": "runs/stop", "example": "runs/stop", "body": {"finish": true}}
+  {"method": "POST", "route": "tasks/<task>/answer", "example": "tasks/T0007/answer", "body": {"do": "edit"}},
+  {"method": "POST", "route": "tasks/<task>/answer", "example": "tasks/T0007/answer", "body": {"do": "undo"}},
+  {"method": "POST", "route": "houses/picture", "example": "houses/picture", "body": {}},
+  {"method": "GET", "route": "directions/suggest", "example": "directions/suggest"},
+  {"method": "POST", "route": "directions/suggest/<suggestion>", "example": "directions/suggest/S-A-P0007", "body": {"do": "close"}},
+  {"method": "POST", "route": "directions/suggest/<suggestion>", "example": "directions/suggest/S-B-P0012", "body": {"do": "reopen"}},
+  {"method": "GET", "route": "device/here", "example": "device/here"},
+  {"method": "POST", "route": "device/here", "example": "device/here", "body": {}},
+  {"method": "POST", "route": "device/here/pair", "example": "device/here/pair", "body": {}},
+  {"method": "DELETE", "route": "device/here/<device>", "example": "device/here/dv_x", "body": {}},
+  {"method": "POST", "route": "runs/stop", "example": "runs/stop", "body": {"finish": true}},
+  {"method": "POST", "route": "queue", "example": "queue", "body": {}},
+  {"method": "POST", "route": "settings/agent", "example": "settings/agent", "body": {}},
+  {"method": "POST", "route": "settings/pictures", "example": "settings/pictures", "body": {"private": true}},
+  {"method": "POST", "route": "houses/locate", "example": "houses/locate", "body": {}},
+  {"method": "POST", "route": "houses/manual", "example": "houses/manual", "body": {}},
+  {"method": "POST", "route": "device/check/<task>", "example": "device/check/T0007", "body": {"check": "works"}},
+  {"method": "POST", "route": "device/me", "example": "device/me", "body": {}},
+  {"method": "POST", "route": "material/regions", "example": "material/regions", "body": {}},
+  {"method": "POST", "route": "material/regions/find", "example": "material/regions/find", "body": {}},
+  {"method": "POST", "route": "settings/regions", "example": "settings/regions", "body": {"auto": true}}
  ]
 }

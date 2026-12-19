@@ -649,6 +649,7 @@ export const UNASKED = ["views", "fetch", "converted", "thumbs", "briefs"] as co
  * Never fails.
  */
 export function autoTidy(tree: Tree, budget: { bytes: number; ms: number } = LIMITS.shrink): void {
+  slowTidyOfTest(tree.env);
   // the history too: packed in the background when it has grown (nothing of the research removed: core/history.ts)
   if (!tree.dryRun) compactSoon(tree.root, tree.env);
   try {
@@ -678,6 +679,19 @@ export function autoTidy(tree: Tree, budget: { bytes: number; ms: number } = LIM
   } finally {
     if (!tree.dryRun) tidyComputer(tree);
   }
+}
+
+/**
+ * A test's tidy as slow as a large research's (the sources only, 1216): STROM_TEST_TIDY_NOTE gets a line of the strom
+ * command tidying ("<pid> <command words>") as it begins, STROM_TEST_TIDY_MS it lasts so long — a write of the Strom
+ * app's beside it shows whether the tree was let go meanwhile.
+ */
+function slowTidyOfTest(env: Env): void {
+  if (!import.meta.url.endsWith(".ts")) return;
+  const note = env.STROM_TEST_TIDY_NOTE;
+  if (note) fs.appendFileSync(note, `${process.pid} ${process.argv.slice(2).filter((a) => !a.startsWith("-")).slice(0, 2).join(" ")}\n`);
+  const ms = Number(env.STROM_TEST_TIDY_MS);
+  if (Number.isFinite(ms) && ms > 0) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, Math.min(ms, 60_000));
 }
 
 /** A device's upload left unfinished this long goes (the device sends it again from the start). */

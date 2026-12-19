@@ -243,6 +243,38 @@ sama nic nezapisuje: volba otevře terminál výzkumu, ten se jednou větou zept
 <!-- zdroj 1.42.0: research:5bff8324, 92cd689d src/core/decide.ts device/hypothesis/H (decide | abandon | keep-open; _STAYS → 409 hypothesis.stays, confirm: stays; odpověď wrote/notWritten: merge, siblings, parents, ancestor, other; reopen 403 device.computer-only) · /status features hypothesis.stays, hypothesis.wrote · app:3fdffb63, 59c1a428 src/ui/hypothesis-decide-ui.ts · src/research-hypothesis-card.ts (reopen dál odkazem) · strings.ts research.hypoAcceptRow, hypoLeaveLine, hypoStaysWarn, hypoDecideAnyway, hypoResultDecided, hypoResultChild, hypoResultNotWritten, hypoNotWrittenWhy · dirigent:spec/174 rozhodnutí 5 -->
 <!-- zdroj: research:src/core/links.ts (hypothesis do=decide|abandon|keep-open|reopen, variant; hypotheses do=accept, ids ≤ 50) · assets/lang/cs.json ui.link.asks, ui.link.what.hypothesis.pick/repick, ui.link.hypothesis.why, pick.default, repick.default, isDecided, notInApp, joins, recorded, work, treeSame, ui.hypothesis.tree.now/off/notNow/stays, ui.hypothesis.why.parents/kept/ancestor/merge/siblings, ui.hypothesis.decided.links, ui.link.accept.list/skipped/skip.*/done · src/core/hypolinks.ts writeDecision, undoDecision, workOnLink (rodina vazby po zápisu, sloučení, nová rodina; ne vlastní údaje osob), reopenBlock (tree: vazby zvolené verze ve stromu, které rozhodnutí nezapsalo; work), changeKeeps, pickableInApp (každá vazba každé verze child nebo partners, i verze bez vazby; c769f2eb, spec 074 K1.6) · src/cli/menu-links.ts (treeSame: verze bez vazby a nic z dřívějšího zápisu ve stromu; menu-links.ts:784 recorded) · src/gedcom/export.ts (rozhodnuté a zrušené pickableInApp pro aplikaci s hypothesisPick) · app:strings.ts research.hypoCannotReopenTree · src/commands/analysis.ts hypothesis decide --from-app (rozhodnutí člověka, ne agenta), --reopen, decidedIn app · ui.link.go · src/core/live.ts /status features hypothesis.decide.link, hypotheses.accept.link · src/core/stromapp.ts APP_DECIDES_HYPOTHESES · assets/method/core.md (rozhodnutí člověka je ve stromu hned) · commity 7a8f4b53, 8e27fa5c, 06cca755, d4c6da07 · CHANGELOG.cs.md 1.31.0 „Hypotéza rozhodnutá v aplikaci Strom“ · spec 074 K1.5 -->
 
+<a id="R10.3.4"></a>
+### R10.3.4 Přesun dítěte po rozhodnutí hypotézy
+
+Rozhodnutá verze může řadit dítě do rodiny, zatímco dítě má rodiče narozením v jiné rodině. Takovou vazbu strom
+dřív nezapsal („Do stromu nezapsáno: … (už má rodiče narozením v rodině …)“, [R10.3.3](#R10.3.3)). Teď se dítě dá
+přesunout: vyjme se z rodiny dosavadních rodičů narozením a zapíše do rodiny, kterou verze jmenuje, s citací prvního
+pramene verze. Přesun je jedna změna, která patří k rozhodnutí.
+
+- **Hlídá kód:**
+  - **rozhoduje člověk:** strom přesun nabídne a čeká na slovo člověka. Rozhodnutí řekne „P… lze přesunout z rodiny
+    F… do rodiny F…:“ s příkazem a **Co čeká** má položku „Přesunout P… do rodiny F… (H…, varianta B)“ s volbami
+    **Přesunout do rodiny F…** a **Nechat, kde je**. **Nechat** nabídku zavře a znovu se neukáže;
+  - **rozhoduje agent** (volba **Rozhoduje AI**, [R10.3.2](#R10.3.2)): přesun udělá sám jako součást rozhodnutí.
+    **Co čeká** jen oznámí „P… přesunuto z rodiny F… do rodiny F… podle H… (varianta B)“ s **Vrátit do rodiny F…**
+    (dítě zpět, rozhodnutí zůstává) a **Ponechat** (položka zmizí);
+  - znovuotevření hypotézy nebo rozhodnutí jinak vrátí dítě, kam patřilo;
+  - přesun se odmítne a nic se nezapíše, když se rodiče dítěte mezitím změnili, nabídka už neplatí, dítě by v nové
+    rodině bylo vlastním předkem, nebo dítě či rodič nové rodiny už ve výzkumu není;
+  - **křest:** opírá-li se rozhodnutí člověka o křest (pramen druhu křest, nebo pramen, který cituje křest ve stromu),
+    který žádné narození ani křest dítěte necituje, založí strom úkol „Zapsat křest z S… k P…“.
+- **V aplikaci:** karta rozhodnuté hypotézy řekne „P… má rodiče narozením v rodině F…. Rozhodnutí B ho řadí do
+  rodiny F….“ s **Přesunout do rodiny F…** a **Nechat**. **Přesunout** se ještě zeptá: „… přestane být dítětem rodiny
+  F… a bude dítětem rodiny F…. Jde vrátit znovuotevřením hypotézy H….“ Přesun, který udělal agent, má v **K vyřízení**
+  řádek „Přesunuto podle hypotézy H… – B: …“ s **Vrátit** a **Ponechat**. Totéž jde na telefonu a dalších
+  zařízeních. Odmítnutí: „Nepřesunuto: …“, „Nevráceno: …“.
+- **Ovládání:** terminál: `strom hypothesis move H… --person P… --to F… [--from F…]` (přesunout), `--keep`
+  (nechat; u přesunu agenta ponechat přesunuté), `--undo` (přesun agenta vrátit); menu **Co čeká**. Aplikace: karta
+  hypotézy, **K vyřízení**.
+- **Platí od:** výzkum 1.44.0 s aplikací 3.39.0; starší aplikace dostane v **Co čeká** položku s příkazem.
+
+<!-- zdroj: research:4c1cb722, a90b6686 src/core/hypolinks.ts (moveOffer, moveByDecision, agentMoves, undoMove, MOVE_IS_USERS, baptismTasks HYPOTHESIS_BAPTISM_ORIGIN), src/core/decide.ts (POST device/hypothesis/H/move do: move|keep|undo; move.changed, move.none, move.refused), src/commands/analysis.ts hypothesis move · src/core/waiting.ts W-M, W-MV (kind move, moved; APP_SHOWS_MOVE) · assets/lang/cs.json ui.hypothesis.move.offer, ui.waiting.move, ui.waiting.moved, ui.wait.move.*, ui.wait.moved.*, ui.decide.refused.move*, hypothesis.baptism.* · strom help hypothesis move · app:9e7a0199, fc5d2c76 src/ui/hypothesis-move-ui.ts, src/child-move.ts · strings.ts research.childMove.* · CHANGELOG.cs.md 1.44.0, 3.39.0 -->
+
 <a id="R10.4"></a>
 ## R10.4 Rodina mimo strom čeká na doloženou vazbu
 
@@ -297,7 +329,13 @@ stojí v záznamu; sjednocují se jen data.
   „[syn]“). Závorky mezi slovy jsou součást jména: „(Jan) Josef (Karel) Horák“ zůstane, jak je zapsané, při převzetí
   rodokmenu, `strom person add`, `strom name add` i synchronizaci z aplikace; stejně jako v aplikaci
   ([A2.3](A2-loading-a-family-tree.md#A2.3)).
+- **Od výzkumu 1.44.0:** `strom name primary P… "Marie /Vlková/" --both` ukazuje osobu pod oběma příjmeními jako
+  jedním jménem, nejdřív po sňatku, pak rodné ([A4.6.3](A4-surnames-and-families.md#A4.6.3)); jen u jména po
+  sňatku. Obě jména zůstávají zvlášť. `strom person show` ukáže v hlavičce „Marie Vlková Horáková“ a u jména
+  „hlavní: obě příjmení“; `strom export gedcom --for standard` dá jako první jméno obě příjmení, rodné a po sňatku
+  vedle něj.
 
+<!-- zdroj 1.44.0: research:fbd59980 src/commands/people.ts name primary --both (jen kind married), person show, src/gedcom/export.ts (standard: NAME s oběma, TYPE birth/married) · `strom help name primary` · research CHANGELOG.cs.md 1.44.0 · dirigent:spec/192 K1.8 -->
 <!-- zdroj: research:src/core/model.ts NAME_KINDS · research:src/commands/people.ts name add (description), name primary (od v1.27.0), TITLE_OPTIONS (od v1.13.0) · research:assets/method/recording.md "The names a record gives", "A child the record does not name" (od v1.27.0), "People named wrongly by the weaker record" · research:assets/method/intake.md krok 4 · aktuální jméno po sňatku: research:5476514e src/core/married.ts marriedInOrder, src/gedcom/export.ts, src/core/sync.ts name.now (spec 010 K4.1, K4.2) · 1.38.0: research:fb240b4d src/core/people.ts notAName (jedna skupina v závorce; K055) -->
 
 <a id="R10.5.1"></a>

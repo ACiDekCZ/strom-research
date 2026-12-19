@@ -1,0 +1,39 @@
+{
+ "about": "Frames a real agent run proposed (strom run of a find, Claude, one overview with a grid of each photo, 16 Dec 2026) on two of the public photos of agent-proposals.json: 02 (fifteen people) and 05 (fourteen people and a house). Stored as the agent gave them to strom input regions --propose. The photos are not here: only their public sources.",
+ "photos": [
+  {"name": "02", "source": "Wikimedia Commons: a wedding party of 1910, Flickr Commons photo 3191750842", "license": "Public domain (Miami University Libraries, Flickr Commons)", "px": [1920, 1560], "proposals": [
+   {"x": 0.095, "y": 0.12, "w": 0.095, "h": 0.11},
+   {"x": 0.065, "y": 0.255, "w": 0.09, "h": 0.1},
+   {"x": 0.185, "y": 0.21, "w": 0.075, "h": 0.095},
+   {"x": 0.235, "y": 0.14, "w": 0.07, "h": 0.1},
+   {"x": 0.31, "y": 0.215, "w": 0.075, "h": 0.095},
+   {"x": 0.35, "y": 0.155, "w": 0.065, "h": 0.09},
+   {"x": 0.4, "y": 0.205, "w": 0.085, "h": 0.1},
+   {"x": 0.48, "y": 0.205, "w": 0.08, "h": 0.1},
+   {"x": 0.57, "y": 0.235, "w": 0.07, "h": 0.09},
+   {"x": 0.6, "y": 0.13, "w": 0.07, "h": 0.095},
+   {"x": 0.665, "y": 0.235, "w": 0.085, "h": 0.105},
+   {"x": 0.75, "y": 0.195, "w": 0.06, "h": 0.09},
+   {"x": 0.815, "y": 0.195, "w": 0.085, "h": 0.11},
+   {"x": 0.09, "y": 0.505, "w": 0.07, "h": 0.09},
+   {"x": 0.2, "y": 0.455, "w": 0.075, "h": 0.095}
+  ]},
+  {"name": "05", "source": "https://commons.wikimedia.org/wiki/File:Unidentified_Group_of_Adults,_unspecified_location;_ca_1900_-1905._13_men_and_one_woman_pose_in_front_of_a_frame_structure._Note-_photograph_has_water_damage_and_is_fused_to_a_pane_of_glass._From_the_(19090630425).jpg", "license": "No restrictions (Flickr Commons)", "px": [1920, 1468], "proposals": [
+   {"x": 0.1, "y": 0.3, "w": 0.06, "h": 0.105},
+   {"x": 0.2, "y": 0.255, "w": 0.07, "h": 0.105},
+   {"x": 0.295, "y": 0.305, "w": 0.06, "h": 0.095},
+   {"x": 0.385, "y": 0.29, "w": 0.055, "h": 0.095},
+   {"x": 0.495, "y": 0.24, "w": 0.065, "h": 0.105},
+   {"x": 0.59, "y": 0.275, "w": 0.07, "h": 0.1},
+   {"x": 0.71, "y": 0.255, "w": 0.065, "h": 0.115},
+   {"x": 0.055, "y": 0.43, "w": 0.06, "h": 0.1},
+   {"x": 0.195, "y": 0.415, "w": 0.06, "h": 0.1},
+   {"x": 0.335, "y": 0.405, "w": 0.065, "h": 0.105},
+   {"x": 0.48, "y": 0.395, "w": 0.065, "h": 0.105},
+   {"x": 0.565, "y": 0.385, "w": 0.07, "h": 0.105},
+   {"x": 0.8, "y": 0.37, "w": 0.07, "h": 0.105},
+   {"x": 0.87, "y": 0.35, "w": 0.085, "h": 0.12},
+   {"x": 0, "y": 0, "w": 1, "h": 0.78, "kind": "house", "confidence": "low"}
+  ]}
+ ]
+}

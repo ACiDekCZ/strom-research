@@ -619,7 +619,23 @@ ZIP `Rodokmen – <jméno> – <rok>.zip` má uvnitř složku `Rodokmen – <jm�
   značku nemá ([S7.11.2](S7-reliability-and-verification.md#S7.11.2)). GEDCOM a vějíř beze změny.
 - **Od aplikace 3.37.0:** kniha dárku může mít část **Vějíř předků** s obdarovaným ve středu
   ([A7.4.3](#A7.4.3)); je vypnutá, dokud ji dárce v **Nastavení knihy…** nezapne.
+- **Od aplikace 3.39.0:** krok má oddíl **Upozornění** se seznamy osob s upozorněním
+  ([A11.11](A11-lists-of-people.md#A11.11)): **Pro obdarované** (předvybrané) a **Pracovní**, u každého počet osob
+  v rodokmenu („3 ze 4 osob v rodokmenu“) a kolik chráněných žijících se vynechá; automatický seznam „uloží se ve
+  stavu při vytvoření“.
+  - Vybrané seznamy dají v aplikaci značky, poznámky a **Doporučujeme prohlédnout**
+    ([A11.11.5](A11-lists-of-people.md#A11.11.5)) a na průvodním listu oddíl se stejným názvem ([A7.9.4](#A7.9.4)).
+  - Seznamy bez upozornění a nevybrané do Dárku nejdou; vybrané jdou jako pevné seznamy, bez zadání a návrhů
+    agenta ([A11.12.2](A11-lists-of-people.md#A11.12.2)).
+  - Výběr se nepamatuje: pokaždé jsou vybrané seznamy pro obdarované. Bez seznamu s upozorněním oddíl odkáže do
+    **Seznamů osob ›**.
+  - Krok 6 shrne „N osob v k seznamech: …“ a „Vynecháno: N osob – chráněné žijící (…).“ (osoba ve více seznamech
+    jednou), s **Opravit v seznamu ›**.
+  - Chráněná žijící osoba v seznamu Dárku není. Poznámka seznamu nebo osoby, která jmenuje chráněnou žijící osobu
+    stromu (jménem nebo P-číslem), se vynechá a krok 6 to řekne („Poznámka seznamu … skrytá – jmenuje chráněnou
+    žijící osobu.“).
 
+<!-- zdroj 3.39.0: app:3b635a9e src/gift-alerts.ts (výběr: gift předvybrané, nepamatuje se; packageLists jen vybrané jako pevné, automatický ve stavu při vytvoření; bez chráněných; poznámka jmenující chráněnou jménem nebo P-číslem vynechána; souhrn osoba jednou), src/ui/gift-tree-ui.ts (oddíl Upozornění v kroku 4, souhrn v kroku 6, Opravit v seznamu) · src/person-lists-data.ts withoutAgentWork · strings.ts giftTree.alert.head, kindGift, kindWork, count, omitted, autoSaved, note, none, noneLink, review, leftOut, noteHidden, personNotesHidden, fix · ZADANI_DEV_seznam-upozornit.md §13, §16 · dirigent:spec/189 K1.6, K1.7 -->
 <!-- zdroj 3.37.0: app:001ec1a6 src/ui/gift-tree-ui.ts (krok 4 reliability), src/gift-memory.ts reliability, src/gift-package.ts · app:c87c1c87, b13eda85 src/gift-tree.ts giftSourcesTakenIds · strings.ts giftTree.pkg.reliability, reliabilityHint · dirigent:spec/167 §4 -->
 
 <!-- zdroj: app:src/gift-package.ts giftFileNames (složka, Začít zde, aplikace, stránky, kniha, vějíř na osobu u páru, Pro jiné programy/Rodokmen.ged), buildGiftPackage, estimateGiftSize · src/gift-tree.ts defaultGiftParts · src/filenames.ts unicodeFileName · strings.ts giftTree.files, giftTree.pkg.part, partsH, photosH, bookSettings, fanLook, zipH, zipNote, review.fileName · test/vysledek-1126-app-093.md (ZIP rozbalený ditto, macOS unzip) · dirigent:spec/093 K5.2, K5.3 · režim prohlížení: app:539a937f src/export.ts buildFocusAppBlob viewMode: true, src/ui/gift-tree-ui.ts review.appBrowse, dirigent:spec/153 K2.1 · 3.35.0: app:d51df223 src/ui/gift-tree-ui.ts gift-house-stories (treeHasHouses, pages nebo book; book.dlg.houseStoriesLiving, houseStoriesLivingHint), pagesSettings → showBookDialog(pages), src/gift-package.ts (settings.photos: bez webových obrázků domů a obcí a bez houseShots; bookHouseDefaults finishedHouses), src/gift-memory.ts houseStoriesLiving · strings.ts gift.pagesSettings · CHANGELOG.cs.md 3.35.0 · dirigent:spec/145 T8 -->
@@ -648,7 +664,12 @@ ZIP `Rodokmen – <jméno> – <rok>.zip` má uvnitř složku `Rodokmen – <jm�
 - **Od aplikace 3.37.0:** se zapnutou **Spolehlivostí údajů** má list oddíl o značkách („U údajů v aplikaci, na
   stránkách i v knize stojí malá značka: říká, kdo za hodnotou stojí.“) s legendou značek, které balíček má
   ([S7.11](S7-reliability-and-verification.md#S7.11)).
+- **Od aplikace 3.39.0:** s vybraným seznamem s upozorněním ([A7.9.3](#A7.9.3)) má list oddíl **Doporučujeme
+  prohlédnout**: za každý seznam symbol, název a poznámka, pak nejvýš 5 osob s roky, vztahem k obdarovanému
+  a poznámkou osoby, jméno s odkazem na stránku osoby. Další osoby „a další N v aplikaci“, na konci **Prohlédnout
+  v aplikaci ›**. Bez vybraného seznamu oddíl není.
 
+<!-- zdroj 3.39.0: app:3b635a9e src/gift-cover.ts recommendSectionHtml (COVER_LIST_PEOPLE 5, cardYears, alertRelations, alertPages, recommendMore jen s aplikací, recommendGo), src/gift-package.ts alertPages · strings.ts giftTree.cover.recommendH, recommendMore, recommendGo · ZADANI_DEV_seznam-upozornit.md §15 · dirigent:spec/189 K1.7 -->
 <!-- zdroj 3.37.0: app:001ec1a6 src/gift-cover.ts (oddíl #znacky, outputLegendHtml) · strings.ts giftCover.marksLead · dirigent:spec/167 §4 -->
 
 <!-- zdroj: app:src/gift-cover.ts buildGiftCover, giftFacts, giftLetterTemplate, giftDefaultSalutation, giftMessage (všechny čtyři tokeny) · strings.ts giftTree.salutationToken, template.none, template.xmas, cover.*, letter.langH, langName, motif, salutationH, messageH, reinsert, dateH, numbersH, guide.signature · dirigent:prace/1126-app-093-darovat-rodokmen (rozhodnutí A3, B3b tisk A4) · dirigent:spec/093 K7.1–K7.4 -->

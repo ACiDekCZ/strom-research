@@ -195,7 +195,7 @@ w [R3.5.1](R3-verification-and-citation.md#R3.5.1).
 - **Od badania 1.34.0:** `strom sync` porównuje także notatkę wydarzenia, z pliku GEDCOM i z JSON aplikacji,
   trójstronnie: notatkę, której badanie nie ma, uzupełni;
   notatkę, którą użytkownik od ostatniego przekazania zmienił, poprawi (poprzednia zostaje w historii notatki);
-  notatkę zmienioną po obu stronach zostawi do wyboru. Usunięta notatka niczego nie usuwa. Wiersze, które do notatki
+  notatkę zmienioną po obu stronach zostawi do wyboru. Usunięta notatka niczego nie usuwa (od badania 1.44.0 tak, [S2.3.4](#S2.3.4)). Wiersze, które do notatki
   wpisuje eksport (stan, słowa wpisu, wiek), własne wiersze badania i notatka, którą aplikacja daje każdej kopii
   wspólnego wydarzenia, nie liczą się jako zmiana. Zmianę można cofnąć. Sync uruchomiony przez agenta nie zmienia
   notatki użytkownika ani notatki zaimportowanej danej. Nowa dana z aplikacji na razie notatki nie przenosi.
@@ -335,6 +335,54 @@ rodziny osoby w swoich plikach.
 - **Obowiązuje od:** badanie 1.38.0, aplikacja 3.33.0
 
 <!-- zdroj: research:c738aa1c src/core/sync.ts planSync marriage.order (famsManual, user / pick bez base s vlastním ručním; remove jen knows: strom-json dataVersion ≥ APP_DATA_FAMS_ORDER 28 nebo appKnowsFamsOrder, !partial, b.famsManual, o.famsManual), apply (remove jen person = tree.personWrites, jinak kept; families zůstanou, manual pryč; undo person.order) · src/commands/sync.ts:237 ui.sync.do.order(.dates|.kept), ui.sync.do.pick · assets/lang/cs.json ui.sync.marriage.order, marriage.order.dates, do.order* · src/gedcom/export.ts familiesInOrder, _STROM_FAMS_ORDER jen Strom soubor (appKnowsFamsOrder, liveged.ts unknown true) · src/core/stromapp.ts APP_KNOWS_FAMS_ORDER · research:583fde87, 1d4311d0, d0b1974e (importGedcom fromApp, importStromJson manualOrder; married.ts; live.ts BRIDGE_FEATURES person.marriageOrder) · app:81fd1055 src/research-link.ts keepMarriageOrder (MARRIAGE_ORDER_FEATURE; REFN osob a partnerů; načtení, navazující načtení, rozpor) · spec 152 -->
+<a id="S2.3.4"></a>
+### S2.3.4 Usunięte i nadpisane w aplikacji: notatki, imiona, opowieści, materiały i źródło
+
+Badanie porównuje wysłane drzewo trójstronnie: ze stanem, który aplikacja ostatnio dostała od badania, i ze stanem
+badania teraz. To, co użytkownik w aplikacji usunął albo nadpisał, a badanie od tego czasu nie zmieniło, badanie
+zapisze jako zmianę użytkownika. Nic nie jest usuwane na zawsze: poprzednia treść zostaje w historii i można ją
+przywrócić.
+
+| Dana | Usunięta w aplikacji | Nadpisana w aplikacji | Przywraca w badaniu |
+|---|---|---|---|
+| notatka osoby i pary | wycofana z powodem „usunięte w aplikacji Strom”; usunięte tylko niektóre wiersze = poprawka | poprawka na miejscu, nigdy druga notatka obok | `strom note restore` |
+| notatka wydarzenia | usunięte wiersze ubywają; żaden wiersz = notatki nie ma | poprawka ([S2.3](#S2.3)) | `strom sync undo` |
+| notatka uczestnika | wycofana | poprawka ([S2.3.2](#S2.3.2)) | `strom sync undo` |
+| kolejne imię i nazwisko, które podał użytkownik albo przejęte drzewo genealogiczne | wycofane z historią | nowe zapisane, stare wycofane, nigdy dwa imiona i nazwiska | `strom name restore` |
+| opowieść osoby albo rodziny | odłożona z powodem | zastępuje opowieść badania, poprzednia odłożona | `strom story restore` |
+| notatka materiału | wycofana z powodem | poprawka z historią | `strom note restore` |
+| autor i archiwum źródła | usunięte (archiwum tylko własne archiwum źródła, nie archiwum księgi) | zapisane, poprzednie w historii | `strom sync undo` |
+
+- **Pilnuje kod:**
+  - **zmienione po obu stronach:** to, co badanie zmieniło od przekazania, nie zostanie wycofane ani nadpisane.
+    Nadpisana notatka, opowieść, autor lub archiwum źródła są wtedy wyborem w badaniu; usunięte zostanie tylko
+    zgłoszone z poleceniem, którym można to w badaniu usunąć (`strom note retract …`, `strom name retract …`,
+    `strom story retract …`, `strom input edit I… --title ""`);
+  - **bez stanu, z którego wysłanie wychodzi** (starsze badanie, pierwsze wysłanie): nic nie zostanie wycofane, tylko
+    zgłoszone; nadpisana opowieść, autor i archiwum źródła są wyborem w badaniu;
+  - imię i nazwisko z aktu zostaje i zostanie zgłoszone. Transkrypcja i strona źródła usunięte w aplikacji zostaną
+    tylko zgłoszone z `strom source show`: słów aktu wysłanie nigdy nie wycofa;
+  - za zmianę nie liczy się notatka skrócona przez aplikację ani notatka urodzenia, którą aplikacja trzyma w notatce
+    osoby. Plik aplikacji, który nie niesie daty żadnego materiału (na przykład wysłany ręcznie przez `strom sync`),
+    nie usunie żadnej daty materiału;
+  - wysłanie, w którym czegoś brakuje, a badanie tego nie wycofało, nigdy nie powie „nic nowego”: poda liczbę
+    niezapisanych zmian i polecenie. Niezmienione drzewo to 0 zmian bez komunikatu;
+  - **synchronizacja uruchomiona przez agenta** nie wycofa ani nie nadpisze notatki wydarzenia, notatki uczestnika
+    ani kolejnego imienia i nazwiska użytkownika, tylko to powie. Opowieść, którą przyniesie plik, zapisze jako szkic
+    do zatwierdzenia przez człowieka ([R6.3.2](R6-awaiting-action.md#R6.3.2)); podgląd powie to z góry („zostanie
+    zapisane jako szkic opowieści – zatwierdzi go użytkownik”).
+- **Źródło ma autora:** `strom source add|edit --author "…"` (pusty go usuwa), `strom source show`; eksport niesie go
+  jako autora źródła. Z aplikacji badanie czyta go z pola autora albo z wiersza notatki źródła „Autor: …”.
+- **W aplikacji:** niezapisana zmiana w **Co zostało zapisane** ([S2.5.1](#S2.5.1)) powie, czego dotyczy:
+  **Opowieść**, **Autor źródła**, **Archiwum źródła**, **Dane załącznika (tytuł)** albo **Dane załącznika (data,
+  notatka)**.
+- **Obsługa:** terminal: `strom note restore`, `strom name restore`, `strom story restore P…`,
+  `strom story show P… --history`, `strom person show P…` (opowieść osoby), `strom sync undo I…`. Aplikacja: tylko
+  wysłanie.
+- **Obowiązuje od:** badanie 1.44.0; czego dotyczy niezapisana zmiana, od aplikacji 3.39.0
+
+<!-- zdroj: research:d2c532b8 (hláška místo „nic nového“), 54b21fae, 76d6d840 (poznámka osoby a páru), 2aecce96 (starší kopie bez _STROM_HEAD), 6bbfc776 (poznámka faktu a účastníka, další jméno, přepis a strana pramene), 10f73327 (agentův sync: poznámka faktu, účastníka, jméno uživatele jen sync.origin), f2c08123, 6902b7ed (materiály, datum jen s daty souborů), 1735c17a (vyprávění: story restore|retract, story show --history, person show), 234da68c (autor a archiv pramene, source add|edit --author, AUTH, řádek „Author|Autor:“), f6279a60, fc6a7170 (agentův sync: vyprávění jako koncept, náhled) · src/core/sync.ts storyDiff, notesDiff, mediaGone · assets/lang/cs.json ui.sync.do.story.draft · app:9d01c92f strings.ts sync.nwWhat · CHANGELOG.cs.md 1.44.0 · dirigent:spec/195 -->
+
 <a id="S2.4"></a>
 ## S2.4 Archiwum Strom i badanie bez agenta
 
@@ -431,6 +479,8 @@ własny wiersz z powodem słowami aplikacji.
 - Wiersz nowego cytatu, którego badanie nie przyjęło, podaje wszystkie cytowane źródła, które drzewo ma, także
   źródło nowe w aplikacji.
 - Późniejszy stan badania uzupełnia tę samą listę bez komunikatu.
+- **Czego dotyczy zmiana:** od aplikacji 3.39.0 wiersz nieprzyjętej zmiany wymienia także opowieść, autora źródła,
+  archiwum źródła i dane załącznika ([S2.3.4](#S2.3.4)).
 - **Lista osób i widok tabeli** ([S2.2.4](#S2.2.4)), których badanie nie przyjęło, mają wiersz „lista osób” albo „widok
   tabeli” · nazwa i powód: „badanie nie mogło tego odczytać; zostaje tylko tutaj w aplikacji” albo „ponad limit badania
   (rozmiar lub liczba list i widoków); zostaje tylko tutaj w aplikacji”. Obowiązuje od aplikacji 3.37.0 z badaniem
@@ -448,7 +498,9 @@ własny wiersz z powodem słowami aplikacji.
 
 Badanie z agentem samo nie usuwa osoby ani danej, które zniknęły w aplikacji. Usunięcie tylko odnotowuje, a aplikacja
 przy niezapisanych zmianach podaje: „usunięto tylko tutaj: badanie odnotowało usunięcie, ale samo niczego nie usuwa;
-usunąć można w badaniu”. Archiwum Strom usunięcie odzwierciedla ([S2.4](#S2.4)).
+usunąć można w badaniu”. Archiwum Strom usunięcie odzwierciedla ([S2.4](#S2.4)). Notatki, kolejne imiona
+i nazwiska, opowieści, dane materiałów oraz autora i archiwum źródła usunięte w aplikacji badanie od wersji 1.44.0
+wycofuje z historią ([S2.3.4](#S2.3.4)).
 
 - **Granice:** gdy jedno okno aplikacji usunie osobę, a gdzie indziej w międzyczasie zostanie zmieniona, badanie pyta,
   czy osoba zostanie w drzewie ([R5.2](R5-conflicts.md#R5.2), punkt 6). Aplikacja pokazuje jedno pytanie na osobę:

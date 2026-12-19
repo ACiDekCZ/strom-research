@@ -5,6 +5,108 @@
 Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Installationszeilen stehen bei
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases) (auf Englisch).
 
+## 1.44.0
+
+*19.12.2026 · gehört zur Strom-App 3.39.0.*
+
+- **Listen und Antworten aus der Strom-App:** eine in der Strom-App in Worten angefragte Liste wird eine Aufgabe der
+  Forschung: der Agent füllt die Liste, jede Person mit Grund und Quelle, die Liste bleibt von Hand bearbeitbar, und eine
+  von Hand entfernte Person kommt nie zurück (`strom list`); eine Liste fragt nur ein Mensch an, nie ein Agent. Auf Wunsch eines Menschen schreibt der Agent eine Beschreibung
+  der Liste – Überschriften, Punkte und Bilder ihrer Personen aus dem Material (`strom list describe`). Eine in der Strom-App geschriebene Antwort auf eine Aufgabe, die auf eine wartet
+  (eine Frage an die Familie, eine Präzisierung, worauf eine Aufgabe wartet), steht in der Warteschlange zuerst, und die
+  Aufgabe zeigt sie als beantwortet; bis der Agent sie aufnimmt, lässt sich die Antwort berichtigen oder zurücknehmen.
+- **Vorgeschlagene Linien:** die Forschung schlägt neue Linien aus dem Stammbaum selbst vor – Vorfahren ohne Eltern,
+  die noch in keiner Linie sind, und einen Zweig, der außerhalb aller Linien gewachsen ist (`strom research suggest`).
+  Ein geschlossener Vorschlag kommt nur wieder, wenn sein Zweig wirklich gewachsen ist; die Strom-App zeigt die
+  Vorschläge in ihren Linien.
+- **Aufgaben neu bewertet, und eine Prüfung des Stammbaums neben laufender Forschung:** nach einer Änderung des
+  Stammbaums – einer entschiedenen Hypothese, einem gelösten Widerspruch, zusammengeführten oder entfernten Personen –
+  werden die offenen Aufgaben, die sie berührt, zur erneuten Bewertung markiert (`strom task review`); der Agent
+  schlägt nur vor, jede zu behalten, umzuformulieren, zusammenzuführen oder zu streichen, die Entscheidung bleibt beim
+  Menschen, auch in der Strom-App, mit Rückgängig. Eine vom Agenten entschiedene Hypothese verschiebt das Kind selbst
+  in die Familie, die die Entscheidung nennt, und „Was wartet“ bietet an, es zurückzusetzen (`strom hypothesis move`).
+  Eine sofort gestartete Prüfung des Stammbaums läuft neben
+  den Läufen, die schon arbeiten, wenn die Grenze gleichzeitiger Läufe es erlaubt; eine beim Zeitlimit unfertig
+  zurückgegebene Prüfung geht im selben Lauf weiter, höchstens bis zu ihrer Schätzung und einer Sitzung mehr.
+  Eine Schätzung der Prüfung hält die Forschung nicht mehr fest, so startet eine aus der Strom-App angefragte Prüfung beim ersten Mal.
+  Eine aus der Strom-App angefragte Prüfung wird sofort geschrieben, ihr eingebauter Teil folgt. Befunde einer Prüfung,
+  als nächste angenommen (`strom audit accept --next`, auch aus der Strom-App), stellen ihre Aufgaben an den Anfang der
+  Warteschlange, in der angegebenen Reihenfolge.
+- **Ein Bild des Hauses:** strom sucht Bilder jedes Hauses in freien Quellen in seiner Nähe – in der freien
+  Mediensammlung, unter den denkmalgeschützten Bauten der Wissensdatenbank, in alten freien Bildern seiner Gemeinde – und
+  fügt eine aus dem Orthofoto geschnittene Ansicht hinzu. Ein Bild, das genau dieses Haus zeigt, wird mit Urheber,
+  Lizenz und einem Link zur ursprünglichen Quelle in die Materialien des Hauses übernommen
+  (`strom house add look-picture`), eine Ansicht des ganzen Dorfes bleibt ein Link, früher gefundene Bilder werden auf Wunsch übernommen
+  (`strom house picture`), und die Strom-App macht daraus das Porträt des Hauses. Ein Haus ohne Bild bekommt eine
+  Aufgabe, eines zu suchen, und eine Panorama-Aufnahme wartet als Aufgabe für einen Menschen. Ein Bild ohne freie
+  Lizenz wird nur übernommen, wo die Forschung es erlaubt, und nur für den privaten Gebrauch.
+- **Wo das Haus steht:** ein Bild eines Hauses wird erst gesucht, wenn bekannt ist, wo das Haus steht; die Häuser
+  einer Gemeinde bekommen eine Aufgabe, ihre Lage zu bestimmen, mit Adressbüchern, Plänen, Kataster und alten Karten,
+  den schon verorteten Häusern derselben Straße und den Umbenennungen und Umnummerierungen von Straßen der Gemeinde
+  (`strom house add street`). Ein Haus, dessen Lage sich nicht bestimmen lässt, wird so eingetragen
+  (`strom house add location --none`), und die Suche nach seinem Bild endet ohne Sitzung eines Agenten, bis sich
+  etwas Neues findet. Die Häuser einer ganzen Gemeinde lassen sich auf einmal anfragen – wo sie stehen, ihre
+  Geschichte, ihre Erzählungen – aus der Strom-App oder mit `strom house locate --town`, zuerst mit einer Vorschau,
+  was es braucht, und ohne Eintrag vor einer Zustimmung; die Lage eines Hauses, dessen Geschichte wartet, bestimmt
+  diese Geschichte, keine eigene Aufgabe.
+  Das Gerüst der Häuser einer Gemeinde geht die Bücher ihrer Geschichte nach ihrem
+  Titel durch, das historische Ortslexikon und das Adressbuch ihrer Zeit; strom sucht die Archivbestände, die die
+  Gemeinde nennen, im nationalen Katalog – jeden mit Archiv, Nummer und Zugänglichkeit (`strom house funds --town`) –,
+  und was nur im Lesesaal liegt, etwa die Grundbücher des 20. Jahrhunderts, wird mit seinem Bestand geschrieben. Alte
+  Bilder werden nicht mehr in einer Quelle gesucht, die ihre Lizenz nicht nennt.
+- **Rahmen auf Fotos:** Personen – ein Kopf oder eine ganze Gestalt – und Häuser lassen sich auf den Fotos des
+  Materials einrahmen, in der Strom-App, auch per Berührung auf dem Telefon, oder mit `strom input regions`. Gebeten,
+  Personen und Häuser auf einem Foto zu finden, schlägt der Agent Rahmen vor, und jeder wird auf dem Foto bestätigt
+  oder verworfen; wen eine Person zeigt, schlägt er nur aus dem Zusammenhang des Fotos vor, nie nach einem Gesicht.
+  Einmal in den Einstellungen erlaubt, bekommt jede als Foto einsortierte Datei eine solche Suche von selbst. Schickt
+  die Strom-App eine andere Arbeitskopie des Fotos, werden die Rahmen zur Prüfung markiert, nie verschoben.
+  Ein Rahmen wird sofort geschrieben, auch während der Agent seine Sitzung schließt.
+- **Zwei Nachnamen, und Änderungen aus der Strom-App bleiben:** ein Name nach einer Heirat lässt sich als ein
+  amtlicher Name mit beiden Nachnamen zeigen, zuerst diesem, danach dem Geburtsnamen (`strom name primary … --both`);
+  die beiden Namen bleiben in der Forschung getrennt, und die GEDCOM-Datei und die Strom-App tragen die Wahl in beide
+  Richtungen.
+  Ein Ort oder eine Angabe, in der Strom-App nur in Groß- und
+  Kleinschreibung berichtigt, wird als Änderung geschrieben; ein Senden aus der Strom-App nimmt keine Zuschnitte von
+  Porträts mehr weg, die die App nicht haben konnte, und die von einem früheren Senden weggenommenen Zuschnitte kommen
+  nach dem Update einmal von selbst zurück, nach einer Sicherung.
+  Ein Senden aus der Strom-App wird im Hintergrund geschrieben: die App weiß sofort, dass gesendet wird, und erfährt
+  den Grund, wenn es nicht geschrieben wird.
+  Eine in der Strom-App entfernte Notiz – einer Person, eines Paares, eines Ereignisses oder eines Beteiligten – und
+  ein dort entfernter weiterer Name werden auch in der Forschung zurückgezogen, mit ihrer Geschichte
+  (`strom note restore` und `strom name restore` holen sie zurück); eine in der App überschriebene Notiz ist eine
+  Korrektur, nie eine zweite Notiz daneben. Was die Forschung seitdem geändert hat oder was ein Abgleich des Agenten
+  bei den eigenen Angaben findet, wird nicht zurückgezogen: das Senden sagt es mit dem Befehl, nie „nichts Neues“.
+  Eine Erzählung, die Notiz eines Materials sowie Autor und Archiv einer Quelle, in der Strom-App geschrieben oder
+  entfernt, kommen mit ihrem Senden ebenfalls in die Forschung, die frühere Fassung in ihrer Geschichte
+  (`strom story restore`, `strom note restore`); was auf beiden Seiten geändert wurde, bleibt zur Wahl. Eine Erzählung, die eine
+  Datei in die Synchronisierung des Agenten bringt, wird als Entwurf zur Freigabe geschrieben, und eine Quelle kann
+  einen Autor haben (`strom source edit --author`).
+- **Kleinere Korrekturen:** der Agent verlangt in seiner Sitzung nicht mehr vor jedem Befehl die ganze Übersicht;
+  Git-Einstellungen einer Forschung, die ein Programm starten würden, werden mit Erklärung abgelehnt; bei einem einer
+  Person zugeordneten Foto wird nicht mehr erneut gefragt, wen es zeigt; eine berichtigte Antwort ohne den erwarteten
+  Wert sagt, was fehlt; eine an ihren Originalen geprüfte Angabe wird nur dann erneut zur Prüfung vorgeschlagen, wenn
+  ein neues Original dazukommt, und eine zweite Lesung wird nicht mit einem Modell angeboten, das ihre Einträge schon
+  gelesen hat. Der Rat für einen neuen Kontext am Ende einer Sitzung nennt die Linie der Forschung, damit dieselbe
+  weitergeht. Unter Windows wird eine Brücke, deren Prozessnummer nach einem Neustart ein anderes Programm übernommen
+  hat, erkannt und neu gestartet, und `strom live stop` beendet nie ein anderes Programm. Eine alte Git-Sperre wird
+  auch nach dem beendeten Git eines anderen Programms freigegeben. Eine Bindung eines Kindes, die die Forschung nicht
+  kennt, wird nicht mehr als nicht geschriebene Änderung gemeldet, wenn der Baum aus der Strom-App zurückkommt. Ein
+  Link der Strom-App findet auch eine Forschung außerhalb des Ordners der Stammbäume: strom merkt sie sich, und
+  `strom doctor` weist auf eine noch nicht gemerkte hin. Unter Windows bleibt das Fenster eines Links, der mit einem
+  Fehler endet, offen, und `strom live` ist schneller.
+  Eine Aufgabe, die auf Aufnahmen eines Archivs wartet, nach denen keine Frage mehr fragt, kommt in die
+  Warteschlange zurück.
+  Eine Datei des Materials lässt sich als „nicht sortieren“ markieren (`strom input edit --no-sort`), und eine Datei
+  eines Hauses wartet nicht mehr aufs Sortieren.
+  Eine Korrektur nach einem Update läuft nur mit einer Sicherung, die ihre Forschung enthält. Ein Problembericht
+  (`strom error`) verdeckt ganze Daten und Telefonnummern seiner Notiz. `strom query --years` findet ein Jahr innerhalb
+  einer Spanne VON–BIS und ein ZWISCHEN–UND über die Jahre hinaus nur als „vielleicht“; die Vorfahren jeder Generation
+  werden gefunden, und `--count` ist schnell.
+  Wenn eine Bedingung der selbständigen Arbeit von Hand gestartete Arbeit jetzt nicht startet, lässt sie sich ohne
+  Rückfrage starten (Einstellungen → Der Agent allein, oder `strom config set run.gate.anyway start`);
+  Arbeit, die von selbst läuft, wartet weiter, und eine Obergrenze wird nie überschritten. Jeder Text einer Liste aus
+  der Strom-App wird ohne die Zeichen übernommen, die seine Wörter umdrehen würden.
+
 ## 1.43.0
 
 *12.12.2026 · gehört zur Strom-App 3.38.0.*

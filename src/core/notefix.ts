@@ -289,7 +289,7 @@ export function backupBeforeNotes(tree: Tree, from?: string): BackupRecord | und
   const home = settings.home()?.value;
   if (!home) return undefined;
   const lang = settings.lang(tree.config).value;
-  return backupTreeOnce({
+  const r = backupTreeOnce({
     home,
     env: tree.env,
     root: tree.root,
@@ -303,6 +303,8 @@ export function backupBeforeNotes(tree: Tree, from?: string): BackupRecord | und
       settings.save();
     },
   });
+  // the one made now (a backup of the last day that holds it already: none made, none said)
+  return r.made ? r.backup : undefined;
 }
 
 /** What settleNotes did: facts and notes set right, the facts left as they are (changed since) and the person's tasks of them. */

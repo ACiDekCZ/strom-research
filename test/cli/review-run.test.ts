@@ -9,7 +9,7 @@ import path from "node:path";
 import os from "node:os";
 import { spawn, spawnSync } from "node:child_process";
 import { enterWorker } from "../../src/core/workers.ts";
-import { World, hasGit, readJsonFile } from "../helpers.ts";
+import { World, hasGit, readJsonFile, until } from "../helpers.ts";
 import { acquireLock } from "../../src/core/lock.ts";
 import { LockedError } from "../../src/core/errors.ts";
 import { prependPath } from "../../src/runners/runner.ts";
@@ -165,9 +165,10 @@ test("strom run: Ctrl-C twice stops the agent now, closes the session and gives 
   const run = startRun(w, ["--agent", "script", "--max", "3"]);
   await run.opened;
   run.child.kill("SIGINT");
-  // Windows: the console stops the agent at the first one already
+  // Windows: the console stops the agent at the first one already; elsewhere the second once the run said the first (a
+  // fixed pause on a busy computer: both came before the run read one, a single Ctrl-C — found under load)
   if (process.platform !== "win32") {
-    await new Promise((r) => setTimeout(r, 300));
+    await until("the run said the first Ctrl-C", () => /■ Ctrl-C: sezení N0001/u.test(run.out()), { state: run.out });
     run.child.kill("SIGINT");
   }
   const r = await run.exited;

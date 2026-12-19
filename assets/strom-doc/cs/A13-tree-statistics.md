@@ -16,7 +16,7 @@ Okno **Statistiky: <strom>** má vlevo témata ve skupinách a vpravo tabulku vy
 
 - **Kde se otevře:**
   - **Akce › Strom › Statistiky** (hned pod **Přehled stromu**);
-  - ve Správě stromů v nabídce ⋯ u stromu, ve skupině s **Přehled stromu**, **Kvalita dat**, **Zálohy**, **Historie
+  - ve Správě stromů v nabídce ⋯ u stromu, ve skupině s **Přehled stromu**, **Kontrola stromu** (do aplikace 3.38.0 **Kvalita dat**), **Zálohy**, **Historie
     sloučení** a **Historie změn** ([A14.1](A14-trees-and-structure.md#A14.1));
   - na telefonu **Více › Pohled › Statistiky**; okno začne na tlačítku **Téma**, téma a rozsah se volí v listu
     zespodu;

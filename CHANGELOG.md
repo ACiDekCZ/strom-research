@@ -5,6 +5,97 @@ English · [Čeština](CHANGELOG.cs.md) · [Deutsch](CHANGELOG.de.md) · [Polski
 The changes of each version in short. The full notes and the install lines are on
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases).
 
+## 1.44.0
+
+*2026-12-19 · goes with the Strom app 3.39.0.*
+
+- **Lists and answers from the Strom app:** a list asked for in the Strom app in words becomes a task of the research:
+  the agent fills the list, each person with why and a source, the list stays to be edited by hand, and a person
+  taken off by hand is never put back (`strom list`); a list is asked for only by a person, never by an agent. On a person's request, the agent writes a description of a
+  list — headings, points and pictures of its people from the material (`strom list describe`). An answer written in the Strom app to a task that waits for one (a question to the
+  family, a clarification, what a task waits for) goes first in the queue, and the task shows it as answered; until the
+  agent takes it up, the answer can be set right or taken back.
+- **Suggested lines:** the research suggests new lines from the tree itself — ancestors without parents in no line yet,
+  and a branch that grew outside every line (`strom research suggest`). A suggestion closed comes back only when its
+  branch has really grown; the Strom app shows the suggestions in its Lines.
+- **Tasks looked at again, and a tree check beside a research at work:** after a change of the tree — a hypothesis
+  decided, a conflict resolved, people merged or taken off — the open tasks it touches are marked to be looked at
+  again (`strom task review`); the agent only proposes to keep, reword, merge or drop each, and the decision stays the
+  person's, also in the Strom app, with its undo. A hypothesis decided by the agent moves the child into the family
+  the decision names by itself, and What waits offers to put it back (`strom hypothesis move`).
+  A check of the tree asked for now starts beside the runs already at work
+  when the limit of runs at once allows it; a check given back unfinished at the time limit is taken up again in the
+  same run, up to its estimate and one session more.
+  An estimate of the check no longer holds the research, so the check asked for from the Strom app starts the first time.
+  A check asked for from the Strom app is written at once, its built-in part follows. Findings of a check accepted as
+  next (`strom audit accept --next`, also from the Strom app) put their tasks first in the queue, in the order given.
+- **A picture of the house:** strom looks for pictures of each house in free sources near it — the free media
+  collection, listed buildings of the knowledge base, old free pictures of its municipality — and adds a view cut from
+  the orthophoto map. A picture that shows the house itself is taken into the house's materials with its author,
+  license and a link to its source (`strom house add look-picture`), a view of a whole village stays a link, pictures
+  found before are taken in on request (`strom house picture`), and the Strom app makes the house's portrait from them.
+  A house without a picture gets a task to look for one, and a panorama snapshot waits as a task for a person. A
+  picture without a free license is taken in only where the research allows it, for private use.
+- **Where the house stands:** a picture of a house is looked for only once it is known where the house stands; the
+  houses of one municipality get one task finding where they stand, with the address books, plans, cadastre and old
+  maps, the houses of the same street already located and the renamings and renumberings of streets in the
+  municipality (`strom house add street`). A house that cannot be located is written so
+  (`strom house add location --none`), and its search for a picture closes without an agent's session until
+  something new is found. The houses of a whole municipality can be asked at once — where they
+  stand, their history, their stories — from the Strom app or `strom house locate --town`, after a preview of what it
+  takes and without writing anything before a yes; a house whose history waits is located by that history, not on
+  its own.
+  The skeleton of a municipality's houses goes through the books of its history
+  found by their titles, the historical gazetteer and the trade directory of its time; strom looks up the archival
+  fonds that name the municipality in the national catalogue — each with its archive, number and accessibility
+  (`strom house funds --town`) — and what is kept only in a reading room, such as the land books of the 20th century,
+  is written with its fond. Old pictures are no longer looked for in a source that does not say their license.
+- **Frames on photos:** people — a head or a whole figure — and houses can be framed on the photos of the material,
+  in the Strom app, also by touch on a phone, or with `strom input regions`. Asked to find people and houses on a
+  photo, the agent proposes frames, and each is confirmed or discarded on the photo; who a person is, it suggests only
+  from the photo's context, never from a face. Once allowed in the settings, a file sorted as a photo gets such a find
+  by itself. When the Strom app sends another working copy of the photo, its frames are marked to be checked, never
+  moved.
+  A frame is written in moments, also while the agent closes its session.
+- **Both surnames, and edits from the Strom app kept:** a name after a marriage can be shown as one official name
+  with both surnames, that one first and the birth one after it (`strom name primary … --both`); the two names stay
+  apart in the research, and the GEDCOM file and the Strom app carry the choice both ways.
+  A place or a value corrected in the Strom app in its capital and small letters
+  alone is written as an edit; a send from the Strom app no longer takes off the crops of portraits the app could not
+  hold, and the crops an earlier send took off are put back once by themselves after the update, with a backup first.
+  A send from the Strom app is written in the background: the app knows at once that it is being sent, and learns
+  the reason when one is not written.
+  A note taken off in the Strom app — of a person, a couple, a fact or a participant — and another name taken off
+  there are taken off in the research too, with their history (`strom note restore` and `strom name restore` put them
+  back); a note written over in the app is a correction, never a second note beside it. What the research changed
+  since, or an agent's sync finds of the person's, is not taken off: the send says so and names the command, never
+  "nothing new".
+  A story, a material's note, and a source's author and archive written or taken off in the Strom app come to the
+  research with its send too, the one before kept in their history (`strom story restore`, `strom note restore`); what
+  changed on both sides is left to the person to pick. A story a file brings to the agent's sync is written as a draft
+  for the person to approve, and a source can have its author (`strom source edit --author`).
+- **Smaller fixes:** the agent no longer asks for the whole orientation before each command in its session; a
+  research's git settings that would run a program are refused and explained; a picture put at a person is never
+  asked about again as to whom it shows; an answer set right without its expected value says what is missing; a fact
+  checked against its originals is proposed for a check again only when a new original is cited, and a second reading
+  is not offered with a model that has read its records already. At the end of a session, the advice for a fresh
+  context names the line of the research, so that the same one goes on. On Windows, a bridge whose process number
+  another program took after a restart is recognized and started again, and `strom live stop` never ends another
+  program. A stale git lock is freed also after another program's git has ended. A child's tie the research does not
+  know is no longer reported as a change not written when the tree comes back from the Strom app. A link of the Strom
+  app finds also a research outside the folder of family trees: strom remembers it, and `strom doctor` warns of one
+  not remembered yet. On Windows, the window of a link that ends with an error stays open, and `strom live` is faster.
+  A task waiting for an archive's images that no question asks any more comes back to the queue.
+  A file of the material can be marked not to be sorted (`strom input edit --no-sort`), and a file of a house no
+  longer waits to be sorted.
+  A fix made after an update runs only with a backup that holds its research. A problem report (`strom error`) masks
+  whole dates and phone numbers of its note. `strom query --years` finds a year inside a span FROM–TO, and a BET–AND
+  reaching beyond the years only as maybe; the ancestors of every generation are found, and `--count` is quick.
+  When a condition of working alone would not start the work started by hand now, it can start without the question
+  (Settings → The agent working alone, or `strom config set run.gate.anyway start`); work going on by itself still
+  waits, and a cap is never gone past. Every text of a list from the Strom app is taken without the characters that
+  would turn its words round.
+
 ## 1.43.0
 
 *2026-12-12 · goes with the Strom app 3.38.0.*

@@ -1,11 +1,11 @@
 {
-  "about": "The sources a house's research goes through (spec 145 T5), by region: the brief of a house's task, of a municipality's skeleton and of a house's look lists them for the agent — never into the house (only what said something, the one line of what was gone through, and the steps by hand that belong to it). A region is given where its bbox [west, south, east, north] holds the municipality's point (several regions near a border: each, the agent takes its country's); none holds it, or the place has no point: the general list alone. by: agent — the agent goes through it itself, as the terms strom enforces allow (strom net web --check <url>); hand — only the person can (a site that refuses automated reading, an archive's reading room): a link with what to do, written only where it belongs to the house. town: the skeleton's (once for a municipality); house: each house's; special: a mill, an inn, a smithy, a parish, a school besides; look: the look of a house. Only what is known for sure of a region is in it.",
+  "about": "The sources a house's research goes through (spec 145 T5), by region: the brief of a house's task, of a municipality's skeleton and of a house's look lists them for the agent — never into the house (only what said something, the one line of what was gone through, and the steps by hand that belong to it). A region is given where its bbox [west, south, east, north] holds the municipality's point (several regions near a border: each, the agent takes its country's); none holds it, or the place has no point: the general list alone. by: strom — strom asks the service itself (strom house candidates, strom house add look-map), the agent only picks; agent — the agent goes through it itself, as the terms strom enforces allow (strom net web --check <url>); hand — only the person can (a site that refuses automated reading, an archive's reading room): a link with what to do, written only where it belongs to the house. town: the skeleton's (once for a municipality); house: each house's; special: a mill, an inn, a smithy, a parish, a school besides; look: the look of a house. point: it looks at the house's point — left out of the list of a search for a house's picture while the house has no point of its own good enough (spec 145 T17). Only what is known for sure of a region is in it.",
   "general": {
     "town": [
       { "id": "topography", "what": "printed topographies and gazetteers of the 18th and 19th century of the region: the municipality, its lordship, its mills, farms and solitudes", "where": "archive.org, digitised libraries", "by": "agent" },
       { "id": "fieldnames", "what": "the field names of the municipality with their points (mills, farms, solitudes, fields): written once as its field names", "where": "the country's open gazetteer of names", "by": "agent" },
       { "id": "web", "what": "the municipality's web, its chronicle, its Wikipedia page: its history, its mills, its fires", "by": "agent" },
-      { "id": "pictures", "what": "pictures of the municipality under a free licence (the green, its streets, a house number where it can be read): each with its licence and what it shows", "where": "Wikimedia Commons, Europeana, the municipality's web", "by": "agent" },
+      { "id": "pictures", "what": "pictures of the municipality under a free licence (the green, its streets, a house number where it can be read): each with its licence and what it shows", "where": "Wikimedia Commons, the municipality's web", "by": "agent" },
       { "id": "maps", "what": "the oldest cadastral maps of the cadastral area: their sheets", "by": "hand" }
     ],
     "house": [
@@ -21,10 +21,13 @@
       { "id": "craft", "what": "where the holder came from: the same craft of the family in the neighbouring places", "by": "agent" }
     ],
     "look": [
-      { "id": "aerial", "what": "the old aerial photo at the house's point: the building, its outbuildings, its yard", "by": "agent" },
+      { "id": "commons-near", "what": "Wikimedia Commons: the free pictures taken within 150 m of the house's point and those of its municipality's category that name its number (strom house candidates A…)", "by": "strom", "point": true },
+      { "id": "wikidata", "what": "Wikidata: the picture (P18) of a building near the house's point, with its entry in a register of monuments (strom house candidates A…)", "by": "strom", "point": true },
+      { "id": "aerial", "what": "the old aerial photo at the house's point: the building, its outbuildings, its yard", "by": "agent", "point": true },
       { "id": "pictures", "what": "the municipality's pictures of its skeleton: one that shows this house (its number, its place on the green)", "by": "agent" },
       { "id": "material", "what": "the material at the house or its municipality nobody has read: a sketch, a photo, a clip of a map", "by": "agent" },
-      { "id": "sources", "what": "the sources in hand that describe the building: a cottage, a farm, a fire, a rebuilding, a mill", "by": "agent" }
+      { "id": "sources", "what": "the sources in hand that describe the building: a cottage, a farm, a fire, a rebuilding, a mill", "by": "agent" },
+      { "id": "panorama", "what": "a snapshot of the street panorama at the house, inserted by the person (strom house manual A… --panorama): never downloaded", "by": "hand" }
     ]
   },
   "regions": [
@@ -37,7 +40,11 @@
         { "id": "sommer", "what": "Sommer's Das Königreich Böhmen (1833–1849): its houses, mills, farms, the estate", "where": "archive.org, the MDZ (digitale-sammlungen.de)", "by": "agent" },
         { "id": "geonames", "what": "the field names of ČÚZK Geonames (mills, farms, solitudes with their points): written once as the municipality's field names", "where": "the open data of ČÚZK", "by": "agent" },
         { "id": "web", "what": "the municipality's web, its chronicle, its Wikipedia page", "by": "agent" },
-        { "id": "pictures", "what": "pictures of the municipality under a free licence: each with its licence and what it shows", "where": "Wikimedia Commons, Kramerius (free works), Europeana, the municipality's web", "by": "agent" },
+        { "id": "books", "what": "the books of the municipality's history, found by the title of the book (the stem of its name, its German name too — never people's names in the full text): in a book found, the whole section around the municipality — its house numbers, old numbers, holders; a book that is not public (a work out of commerce): only a tip to read it in a library", "where": "Kramerius by title, only what is public: https://ndk.cz/search/api/v5.0/search?q=dc.title:<name>&fl=PID,dc.title,dostupnost,datum_str&wt=json (dostupnost public), https://api.kramerius.mzk.cz/search/api/client/v7.0/search?q=title.search:<name>&fl=pid,title.search,date.str,accessibility (accessibility public)", "by": "agent" },
+        { "id": "sedlacek", "what": "Sedláček's Místopisný slovník historický království Českého (1908): the parts of the village since the Middle Ages and their holders", "where": "Kramerius of the NDK (public)", "by": "agent" },
+        { "id": "chytil", "what": "Chytilův úplný adresář (1912–1924): the municipality's mayor and its tradesmen by name, no house numbers — a lead to the residents", "where": "Kramerius of the NDK (public)", "by": "agent" },
+        { "id": "funds", "what": "what of the municipality is kept in archives — the fonds of its municipal office, estate, parish, school, district court — each with its archive, fond, NAD number and accessibility (strom house funds --town L…): only in a reading room, with its fond", "where": "the National Archival Portal (CC BY-NC-SA 4.0)", "by": "strom" },
+        { "id": "pictures", "what": "pictures of the municipality under a free licence: each with its licence and what it shows", "where": "Wikimedia Commons, Kramerius (free works), the municipality's web", "by": "agent" },
         { "id": "monuments", "what": "the listed monuments of the municipality with their house numbers", "where": "pamatkovykatalog.cz", "by": "hand" },
         { "id": "sheets", "what": "the map sheets of the stable cadastre of the cadastral area (which sheet holds which part): a link by hand with the sheet numbers", "where": "archivnimapy.cuzk.cz", "by": "hand" },
         { "id": "registers", "what": "the land registers of the estate online", "where": "SOA Praha eBadatelna, Porta fontium (SOA Plzeň), MZA's ARON", "by": "hand" }
@@ -51,13 +58,16 @@
         { "id": "local", "what": "local websites about the houses", "by": "agent" },
         { "id": "sketch", "what": "the indication sketch of the stable cadastre (colour: wooden or brick, the ground plan, the parcel, the holders): a link by hand with the cadastral area, the sheet and the parcel", "where": "archivnimapy.cuzk.cz; Moravia MZA, Silesia ZA Opava; digi.nacr.cz", "by": "hand" },
         { "id": "monuments", "what": "the house among the listed monuments", "where": "pamatkovykatalog.cz", "by": "hand" },
-        { "id": "registers", "what": "the land registers of the estate: holders, purchase contracts", "by": "hand" }
+        { "id": "registers", "what": "the land registers of the estate: holders, purchase contracts", "by": "hand" },
+        { "id": "land-books", "what": "the 20th century: the land books (about 1870–1950) and their collection of deeds, at the cadastral office or the regional archive; 1951–1964 kept nowhere whole; confiscations and allotments 1945–1952 in the fonds of the settlement office and the national land fund — only in a reading room (archive-only), never looked for online, into a story only once the person opens them", "by": "hand" }
       ],
       "special": [
         { "id": "mills", "what": "a mill: its record among the water mills", "where": "vodnimlyny.cz", "by": "hand" }
       ],
       "look": [
-        { "id": "ortho-1950", "what": "the aerial photo of the 1950s (map layer cz-ortho-1950) at the house's point", "by": "agent" },
+        { "id": "old-pictures", "what": "Kramerius of the Moravian Library: old graphics and postcards of the municipality free to use (strom house candidates A…)", "by": "strom" },
+        { "id": "ortho-cut", "what": "a view from the map where no picture of the house itself is found: today's orthophoto of ČÚZK cut at the house's point (strom house add look-map A…, credited ČÚZK – on-line, CC BY 4.0)", "by": "strom", "point": true },
+        { "id": "ortho-1950", "what": "the aerial photo of the 1950s (map layer cz-ortho-1950) at the house's point", "by": "agent", "point": true },
         { "id": "sketch", "what": "the indication sketch, where the person gave it: colour, ground plan, parcel, neighbours", "by": "agent" }
       ]
     },

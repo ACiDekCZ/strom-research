@@ -11,7 +11,7 @@
 import type { House, HouseSource, Place, Source, Task } from "./model.ts";
 import type { Op, Tree } from "./tree.ts";
 import { whereOfSource, type DiaryWhere } from "./diary.ts";
-import { housesOfTask, townOfTask, townRecord, type HouseList } from "./houses.ts";
+import { housesOfTask, streetText, townOfTask, townRecord, type HouseList } from "./houses.ts";
 
 /** A house of a session or a day: its record (A…) and its name as the list of houses says it. */
 export interface DiaryHouse {
@@ -56,6 +56,9 @@ const LIST_KIND: Record<HouseList, DiaryHouseKind> = {
   archiveOnly: "archive-only",
   pictures: "picture",
   fieldNames: "field-name",
+  // a street's renaming or renumbering (spec 145 T17): a name of the municipality found, as a field name — no kind of
+  // its own the Strom app would read as "unknown" (nothing found)
+  streets: "field-name",
 };
 
 /** The list an older operation's summary names ("A0001 +holder"): the words strom house add writes. */
@@ -72,13 +75,14 @@ const WHAT_LIST: Record<string, HouseList> = {
   "reading room only": "archiveOnly",
   picture: "pictures",
   "field name": "fieldNames",
+  street: "streets",
   map: "maps",
 };
 
 const HOUSE_ID = /^A\d{4,}$/u;
 const ITEM_ID = /^[a-z]\d+$/u;
 const LETTER_LIST = new Map<string, HouseList>(
-  (Object.entries({ n: "numbers", e: "timeline", h: "holders", r: "residents", m: "maps", p: "passed", o: "manual", u: "unknown", a: "archiveOnly", i: "pictures", f: "fieldNames" }) as [string, HouseList][]),
+  (Object.entries({ n: "numbers", e: "timeline", h: "holders", r: "residents", m: "maps", p: "passed", o: "manual", u: "unknown", a: "archiveOnly", i: "pictures", f: "fieldNames", s: "streets" }) as [string, HouseList][]),
 );
 
 const placeName = (p: Place | undefined): string => (p?.names[0]?.name ?? p?.id ?? "").normalize("NFC");
@@ -213,6 +217,10 @@ export function houseFactOf(tree: Tree, h: House, list: HouseList, item: string)
     case "fieldNames": {
       const f = x as NonNullable<House["fieldNames"]>[number];
       return out(f.kind ? `${f.name} (${f.kind})` : f.name, f.url ? { url: f.url } : {});
+    }
+    case "streets": {
+      const s = x as NonNullable<House["streets"]>[number];
+      return out(streetText(s), s.url ? { url: s.url } : {});
     }
   }
 }

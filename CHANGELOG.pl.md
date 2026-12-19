@@ -5,6 +5,98 @@
 Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia instalacji są na
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases) (po angielsku).
 
+## 1.44.0
+
+*19.12.2026 · współpracuje z aplikacją Strom 3.39.0.*
+
+- **Listy i odpowiedzi z aplikacji Strom:** lista zlecona w aplikacji Strom słowami staje się zadaniem badania: agent
+  wypełnia listę, przy każdej osobie z powodem i źródłem, listę można dalej edytować ręcznie, a osoba usunięta ręcznie
+  nigdy nie wraca (`strom list`); listę zleca tylko człowiek, nigdy agent. Na prośbę człowieka agent pisze opis listy – nagłówki, punkty i zdjęcia
+  jej osób z materiału (`strom list describe`). Odpowiedź napisana w aplikacji Strom na zadanie, które na nią czeka (pytanie do
+  rodziny, doprecyzowanie, na co zadanie czeka), trafia w kolejce na pierwsze miejsce, a zadanie pokazuje ją jako
+  udzieloną; dopóki agent jej nie przejmie, można ją poprawić albo wycofać.
+- **Proponowane linie:** badanie proponuje nowe linie na podstawie samego drzewa – przodków bez rodziców, którzy nie są
+  jeszcze w żadnej linii, oraz gałąź, która urosła poza wszystkimi liniami (`strom research suggest`). Zamknięta
+  propozycja wraca tylko wtedy, gdy jej gałąź naprawdę urosła; aplikacja Strom pokazuje propozycje w Liniach.
+- **Ponowna ocena zadań i sprawdzenie drzewa obok trwającego badania:** po zmianie w drzewie – rozstrzygniętej
+  hipotezie, rozwiązanej sprzeczności, scalonych lub usuniętych osobach – otwarte zadania, których dotyczy, oznacza
+  się do ponownej oceny (`strom task review`); agent tylko proponuje każde zostawić, przeformułować, scalić albo
+  odrzucić, decyzja należy do człowieka, także w aplikacji Strom, z możliwością cofnięcia. Hipoteza rozstrzygnięta
+  przez agenta sama przenosi dziecko do rodziny wskazanej w decyzji, a „Co czeka” proponuje je cofnąć
+  (`strom hypothesis move`).
+  Sprawdzenie drzewa uruchomione od razu rusza obok przebiegów, które
+  już pracują, jeśli pozwala na to limit jednoczesnych przebiegów; sprawdzenie oddane niedokończone przy limicie czasu
+  jest kontynuowane w tym samym przebiegu, najwyżej do swojej szacunkowej liczby sesji i jednej więcej.
+  Szacowanie sprawdzenia nie blokuje już badania, więc sprawdzenie uruchomione z aplikacji Strom rusza za pierwszym razem.
+  Sprawdzenie zlecone z aplikacji Strom zostaje zapisane od razu, jego wbudowana część następuje potem. Ustalenia
+  sprawdzenia przyjęte jako następne (`strom audit accept --next`, także z aplikacji Strom) stawiają swoje zadania na
+  początku kolejki w podanej kolejności.
+- **Zdjęcie domu:** strom szuka obrazów każdego domu w wolnych źródłach w jego okolicy – w wolnej kolekcji mediów,
+  wśród zabytkowych budynków bazy wiedzy, w starych wolnych obrazach jego gminy – i dodaje widok wycięty
+  z ortofotomapy. Obraz, który pokazuje właśnie ten dom, zostaje przejęty do materiałów domu wraz z autorem, licencją
+  i odnośnikiem do pierwotnego źródła (`strom house add look-picture`), widok całej wsi pozostaje odnośnikiem, obrazy
+  znalezione wcześniej są przejmowane na życzenie (`strom house picture`), a aplikacja Strom robi z nich portret domu.
+  Dom bez obrazu dostaje zadanie, by go odszukać, a zdjęcie z panoramy czeka jako zadanie dla człowieka. Obraz bez
+  wolnej licencji zostaje przejęty tylko tam, gdzie badanie na to pozwala, i tylko do użytku prywatnego.
+- **Gdzie stoi dom:** obrazu domu szuka się dopiero wtedy, gdy wiadomo, gdzie dom stoi; domy jednej gminy dostają
+  jedno zadanie ustalenia położenia, z księgami adresowymi, planami, katastrem i starymi mapami, z domami tej samej
+  ulicy, które mają już położenie, oraz ze zmianami nazw i numeracji ulic w gminie (`strom house add street`). Dom,
+  którego położenia nie da się ustalić, zostaje tak zapisany (`strom house add location --none`), a szukanie jego
+  obrazu kończy się bez sesji agenta, dopóki nie znajdzie się coś nowego. Domy całej gminy można zlecić naraz – gdzie stoją, ich historię i
+  opowieści – z aplikacji Strom lub przez `strom house locate --town`, najpierw z podglądem, czego to wymaga, i bez
+  zapisu przed zgodą; położenie domu, którego historia czeka, ustala ta historia, a nie osobne zadanie.
+  Szkielet domów gminy przechodzi przez książki o jej dziejach znalezione po tytule, historyczny
+  słownik topograficzny i księgę adresową swoich czasów; strom wyszukuje w krajowym katalogu zespoły archiwalne,
+  które wymieniają gminę – każdy z archiwum, numerem i dostępnością (`strom house funds --town`) – a to, co jest
+  tylko w czytelni, na przykład księgi gruntowe XX wieku, zapisuje się razem z zespołem. Starych obrazów nie szuka się
+  już w źródle, które nie podaje ich licencji.
+- **Ramki na zdjęciach:** osoby – głowę albo całą postać – i domy można oznaczyć ramką na zdjęciach materiału,
+  w aplikacji Strom, także dotykiem na telefonie, albo przez `strom input regions`. Poproszony o znalezienie osób
+  i domów na zdjęciu agent proponuje ramki, a każdą potwierdza się albo odrzuca na zdjęciu; kogo pokazuje osoba,
+  proponuje tylko na podstawie kontekstu zdjęcia, nigdy na podstawie twarzy. Po zezwoleniu w ustawieniach każdy plik
+  posortowany jako zdjęcie dostaje takie szukanie sam. Gdy aplikacja Strom wyśle inną kopię roboczą zdjęcia, ramki
+  zostają oznaczone do sprawdzenia, nigdy nie są przesuwane.
+  Ramka zostaje zapisana od razu, także gdy agent właśnie zamyka swoją sesję.
+- **Dwa nazwiska i zmiany z aplikacji Strom:** nazwisko po ślubie można pokazywać jako jedno urzędowe nazwisko
+  złożone z obu nazwisk: najpierw tego po ślubie, a po nim rodowego (`strom name primary … --both`); oba nazwiska
+  pozostają w badaniu osobno, a plik GEDCOM i aplikacja Strom przenoszą ten wybór w obie strony.
+  Miejsce lub dana poprawione w aplikacji Strom tylko w wielkości liter zostają
+  zapisane jako zmiana; wysłanie z aplikacji Strom nie usuwa już wykadrowań portretów, których aplikacja nie mogła mieć,
+  a wykadrowania usunięte wcześniejszym wysłaniem wracają po aktualizacji jeden raz same, po wykonaniu kopii zapasowej.
+  Wysłanie z aplikacji Strom jest zapisywane w tle: aplikacja od razu wie, że trwa wysyłanie, a gdy nie zostanie
+  zapisane, dowiaduje się dlaczego.
+  Notatka usunięta w aplikacji Strom – osoby, pary, zdarzenia albo uczestnika – i usunięte tam inne nazwisko są
+  wycofywane także w badaniu, z historią (`strom note restore` i `strom name restore` je przywracają); notatka
+  nadpisana w aplikacji jest poprawką, nigdy drugą notatką obok. Czego badanie od tego czasu zmieniło albo co
+  synchronizacja agenta znajdzie wśród własnych danych użytkownika, nie zostaje wycofane: wysłanie mówi to razem
+  z poleceniem, nigdy „nic nowego”.
+  Opowieść, notatka materiału oraz autor i archiwum źródła zapisane lub usunięte w aplikacji Strom też trafiają do
+  badania z jej wysłaniem, z poprzednią wersją w historii (`strom story restore`, `strom note restore`); to, co
+  zmieniono po obu stronach, zostaje do wyboru. Opowieść, którą plik wnosi do synchronizacji agenta, zapisuje się jako
+  szkic do zatwierdzenia, a źródło może mieć autora (`strom source edit --author`).
+- **Drobne poprawki:** agent w swojej sesji nie wymaga już całego przeglądu przed każdym poleceniem; ustawienia gita
+  badania, które uruchomiłyby program, są odrzucane z wyjaśnieniem; przy zdjęciu przypisanym do osoby nie ustala się
+  już ponownie, kogo pokazuje; poprawiona odpowiedź bez oczekiwanej wartości mówi, czego brakuje; dana sprawdzona
+  z oryginałami jest ponownie proponowana do sprawdzenia tylko wtedy, gdy dojdzie nowy oryginał, a ponowne odczytanie
+  nie jest proponowane modelem, który jej wpisy już czytał. Rada dla nowego kontekstu po zakończeniu sesji podaje
+  linię badania, aby kontynuować tę samą. W systemie Windows most, którego numer procesu po ponownym uruchomieniu
+  przejął inny program, zostaje rozpoznany i uruchomiony ponownie, a `strom live stop` nigdy nie kończy innego
+  programu. Stara blokada gita zostaje zwolniona także po zakończeniu gita innego programu. Więź dziecka, której badanie
+  nie zna, nie jest już zgłaszana jako niezapisana zmiana, gdy drzewo wraca z aplikacji Strom. Link z aplikacji Strom
+  znajduje także badanie poza folderem drzew genealogicznych: strom je zapamiętuje, a `strom doctor` ostrzega przed
+  jeszcze niezapamiętanym. W systemie Windows okno linku, który kończy się błędem, pozostaje otwarte, a `strom live`
+  działa szybciej.
+  Zadanie czekające na skany archiwum, o które nie pyta już żadne pytanie, wraca do kolejki.
+  Plik materiału można oznaczyć „nie sortować” (`strom input edit --no-sort`), a plik domu nie czeka już na
+  posortowanie.
+  Poprawka po aktualizacji działa tylko z kopią zapasową, która zawiera jej badanie. Zgłoszenie problemu (`strom error`)
+  ukrywa w notatce całe daty i numery telefonów. `strom query --years` znajduje rok wewnątrz przedziału OD–DO, a przedział
+  MIĘDZY–I wykraczający poza podane lata tylko jako „może”; znajduje przodków wszystkich pokoleń, a `--count` jest szybki.
+  Gdy warunek samodzielnej pracy nie uruchamia teraz pracy uruchomionej ręcznie, można ją uruchomić bez pytania
+  (Ustawienia → Samodzielna praca agenta albo `strom config set run.gate.anyway start`); praca, która biegnie sama,
+  dalej czeka, a pułapu nigdy się nie przekracza. Każdy tekst listy z aplikacji Strom jest przyjmowany bez znaków,
+  które odwróciłyby jego słowa.
+
 ## 1.43.0
 
 *12.12.2026 · współpracuje z aplikacją Strom 3.38.0.*

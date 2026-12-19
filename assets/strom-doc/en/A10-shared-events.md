@@ -141,7 +141,8 @@ updated.
     **Make copies match** is offered ([A10.3](#A10.3));
   - a group that already holds a shared event joins it (“Joins the shared event of N people.”);
   - joining is one **Undo** step (“{event}: joined into one event for N people.”).
-- **Controls:** **Tree overview → Data quality → Quick actions → Data issues ›**, the choice **Leads**.
+- **Controls:** **Tree overview → Data quality → Quick actions → Data issues ›**, the choice **Leads**; from app
+  3.39.0 **Tree overview → Data quality → Data issues → n leads ›** ([A5.8](A5-tree-check.md#A5.8)).
 - **Since:** app 3.28.0
 
 <!-- zdroj: app:80c2ffb9 src/ui/same-event-join-ui.ts · src/shared-events.ts sameEventKey (domy dělí skupiny) · src/validation.ts (stopa info) · strings.ts validation.sameJoinLead, sameJoinSummary, sameJoinReview, sameJoin, sameJoinTitle, sameJoinHint, sameJoinToShare, sameJoinDone, later, nameLinkBack · spec 085 K1.6 b · dirigent:prace/1113-app-085-nalezy Výsledek -->

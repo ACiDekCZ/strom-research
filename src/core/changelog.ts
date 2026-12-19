@@ -30,13 +30,13 @@ const MODE_SAID: Record<string, PhraseKey> = { "the research is an archive": "lo
 /** The settings of a research said turned on or off (strom config set): each value, which of the two it is. */
 const SETTING_ON_OFF: Record<string, Record<string, "on" | "off">> = {
   ...Object.fromEntries(["stories", "stories.sources", "stories.history", "queue.suggestLines", "queue.sameBook"].map((k) => [k, { yes: "on", no: "off" }])),
-  ...Object.fromEntries(["sync.review", "agent.addons", "experiments.history", "experiments.placeHistory", "experiments.historyPlaces", "intake.auto", "census", "houses", "houses.look"].map((k) => [k, { on: "on", off: "off" }])),
+  ...Object.fromEntries(["sync.review", "agent.addons", "experiments.history", "experiments.placeHistory", "experiments.historyPlaces", "intake.auto", "census", "houses", "houses.look", "houses.privatePictures", "regions.auto"].map((k) => [k, { on: "on", off: "off" }])),
   // the question before a sort: ask — the question on
   "sort.confirm": { ask: "on", no: "off" },
 };
 
 /** The settings of a research said with their number. */
-const SETTING_NUMBERS = new Set(["brief.budget", "run.minutes", "read.parallel", "web.perHost", "queue.offLineShare", "queue.suggestTasks", "search.ageMargin", "books.minTasks", "queue.suggestPersons", "excerpts.mb", "sync.importAsk"]);
+const SETTING_NUMBERS = new Set(["brief.budget", "run.minutes", "read.parallel", "web.perHost", "queue.offLineShare", "queue.suggestTasks", "search.ageMargin", "books.minTasks", "queue.suggestPersons", "queue.suggestAgainDays", "excerpts.mb", "sync.importAsk"]);
 
 /**
  * A setting of the research changed (the summary strom config set writes: "tree setting <key> = <value>", "tree setting
@@ -80,6 +80,9 @@ const SAID: Record<string, PhraseKey> = {
   "task.undo": "log.task.undo",
   "task.wait": "log.task.wait",
   "task.wake": "log.task.wake",
+  "task.answer": "log.task.answer",
+  "task.answer.edit": "log.task.answer.edit",
+  "task.answer.undo": "log.task.answer.undo",
   "task.edit": "log.task.edit",
   "task.sent": "log.task.sent",
   "task.unsent": "log.task.unsent",
@@ -95,6 +98,7 @@ const SAID: Record<string, PhraseKey> = {
   "hypothesis.decide": "log.hypothesis.decide",
   "hypothesis.propose": "log.hypothesis.propose",
   "hypothesis.keep": "log.hypothesis.keep",
+  "hypothesis.move": "log.hypothesis.move",
   "hypothesis.reopen": "log.hypothesis.reopen",
   "conflict.add": "log.conflict.add",
   "conflict.resolve": "log.conflict.resolve",
@@ -109,6 +113,8 @@ const SAID: Record<string, PhraseKey> = {
   "story.set": "log.story.set",
   "story.approve": "log.story.approve",
   "story.discard": "log.story.discard",
+  "story.retract": "log.story.retract",
+  "story.restore": "log.story.restore",
   "note.add": "log.note.add",
   "note.edit": "log.note.edit",
   "note.retract": "log.note.retract",
@@ -452,8 +458,9 @@ export function changeLines(tree: Tree, ops: Op[], subject: string, lang: string
       continue;
     }
     if (o.op === "name.primary") {
-      const m = /^\S+ shown by (.+?)( again \(|(?: \(was |$))/.exec(o.summary);
-      say(m ? phrase(lang, m[2] === " again (" ? "log.name.primary.clear" : "log.name.primary", { name: m[1]!.replace(/\//g, " ").replace(/\s+/g, " ").trim(), who: who(first) }) : changed(o));
+      // both surnames (spec 192): the name of two the person is shown by
+      const m = /^\S+ shown by (.+?)(?: \(both surnames: (.+?)\))?( again \(|(?: \(was |$))/.exec(o.summary);
+      say(m ? phrase(lang, m[3] === " again (" ? "log.name.primary.clear" : m[2] ? "log.name.primary.both" : "log.name.primary", { name: (m[2] ?? m[1]!).replace(/\//g, " ").replace(/\s+/g, " ").trim(), who: who(first) }) : changed(o));
       continue;
     }
     if (o.op === "name.now") {
@@ -549,6 +556,11 @@ export function changeLines(tree: Tree, ops: Op[], subject: string, lang: string
     // the person's choice for a branch off the lines, or an answer to a line proposed for it (quality/offline.json)
     if (o.op === "offline.set" || o.op === "offline.answer") {
       say(phrase(lang, o.op === "offline.set" ? "log.offline.set" : "log.offline.answer", { who: who(o.targets[0]) }));
+      continue;
+    }
+    // a suggestion of a new line closed by the person, or opened again (quality/suggest.json, quality/offline.json; spec 183)
+    if (o.op === "suggest.close" || o.op === "suggest.reopen") {
+      say(phrase(lang, o.op === "suggest.close" ? "log.suggest.close" : "log.suggest.reopen", { who: who(o.targets[0]) }));
       continue;
     }
     // the names of participants set apart from their notes by strom's fix, or put back (quality/participant-names.json)
@@ -677,7 +689,7 @@ export function changeLines(tree: Tree, ops: Op[], subject: string, lang: string
     }
     // a file that came for a task: only that it came, never words as the person's
     if (o.op === "task.file") {
-      say(phrase(lang, "log.task.file", { name: name(first), inputs: o.targets.slice(1).join(", ") }));
+      say(phrase(lang, / — waits for its answer$/u.test(o.summary) ? "log.task.file.follows" : "log.task.file", { name: name(first), inputs: o.targets.slice(1).join(", ") }));
       continue;
     }
     // a source the person deleted (spec 117 R9), and put back: its title and ID, the citations and stories it took

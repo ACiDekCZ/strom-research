@@ -23,6 +23,7 @@ import {
   type House,
   type HouseCertainty,
   type HouseOrigin,
+  type HouseStreet,
   type Input,
   type Place,
   type Task,
@@ -38,21 +39,28 @@ import {
   findTown,
   freeLicence,
   houseRows,
+  housesOfTask,
   houseSources,
   houseView,
   houseWork,
   listRow,
   recordOf,
   setHouse,
+  streetText,
   townRecordOf,
   townView,
   type HouseConfirm,
   type HouseRow,
 } from "../core/houses.ts";
 import { ImportQuestions, planImport, writeImport, type ImportQuestion } from "../core/houseimport.ts";
+import { locateBasis, locateNothingNew } from "../core/housestreet.ts";
 import { create, listOpt, normId, update } from "../core/records.ts";
 import { isAgent } from "../core/which.ts";
-import { askHouse, HOUSE_GROUP_MAX, houseAskEstimate, houseTaskForMaterial } from "../core/houseauto.ts";
+import { askHousesLocate, askHousesRequest, askHousesStory, HOUSE_BULK_MAX, previewHouses, type BulkKind } from "../core/housebulk.ts";
+import { askHouse, askHousePicture, askHousePictureFind, HOUSE_FIND_MAX, HOUSE_GROUP_MAX, houseAskEstimate, LOCATE_MAX, houseManualPanorama, houseTaskForMaterial } from "../core/houseauto.ts";
+import { cutLayer, fetchCut, findCandidates, findPoint, mapChance, type FindReport } from "../core/housefind.ts";
+import { FUNDS_MAX, findFunds, fundsText } from "../core/housefunds.ts";
+import { fetchHousePicture, HOUSE_PICTURE_MAX, pictureInput, putLookImage } from "../core/housepicture.ts";
 import { mapLayer, mapLayers } from "../core/maplayers.ts";
 import { rankTasks } from "../core/queue.ts";
 import { actsAsArchive } from "../core/state.ts";
@@ -71,6 +79,9 @@ const text = (v: unknown, name: string, max: number): string => {
   if (s.length > max) throw new UsageError(`--${name} is longer than ${max} characters`, { code: "house.body" });
   return s;
 };
+/** The houses named are several, one too (the Strom app's list): those that need it, the others skipped, never refused. */
+const MANY: OptionDef = { name: "many", type: "boolean", description: "the houses named as several (one too): those that need it, the others skipped (house.…)" };
+
 const opt = (v: unknown): string | undefined => (typeof v === "string" && v.trim() ? v.normalize("NFC").trim() : undefined);
 
 /** A word of a command said back, quoted when it is more than letters, digits and a few marks. */
@@ -105,6 +116,7 @@ function townText(tree: Tree, v: Record<string, unknown>): string {
     part("ui.house.passed", list<{ id: string; what: string; url?: string }>("passed").map((x) => `${x.id} ${x.what}${x.url ? ` ${x.url}` : ""}`)),
     part("ui.house.manual", list<{ id: string; what: string; url?: string }>("manual").map((x) => `${x.id} ${x.what}${x.url ? ` ${x.url}` : ""}`)),
     part("ui.house.fieldNames", list<{ id: string; name: string; kind?: string; house?: string; lat?: number; lon?: number }>("fieldNames").map((x) => `${x.id} ${x.name}${x.kind ? ` (${x.kind})` : ""}${x.house ? ` · ${x.house}` : ""}${x.lat !== undefined ? ` · ${x.lat}, ${x.lon}` : ""}`)),
+    part("ui.house.streets", list<HouseStreet>("streets").map((x) => `${x.id} ${streetText(x)}${x.url ? ` ${x.url}` : ""}`)),
     part("ui.house.pictures", list<{ id: string; url: string; license: string; shows: string }>("pictures").map((x) => `${x.id} ${x.shows} · ${x.license} ${x.url}`)),
     part("ui.house.unknown", list<{ id: string; text: string }>("unknown").map((x) => `${x.id} ${x.text}`)),
     part("ui.house.archiveOnly", list<{ id: string; archive: string; fond?: string; signature?: string }>("archiveOnly").map((a) => `${a.id} ${[a.archive, a.fond, a.signature].filter(Boolean).join(", ")}`)),
@@ -167,8 +179,9 @@ register(
       "person), held (put aside), done.",
       "--json: each house's summary counts its events, holders, residents, unknown, materials and passed; summary.located",
       "is true when the research put the house on the map (its location, the person's confirmed one too), summary.look when",
-      "its look is known (the text itself: strom house show), summary.lookImage when the house's own look (not its",
-      "municipality's) has an image with a licence and an http(s) url — the one its page shows.",
+      "its look is known (the text itself: strom house show), summary.picture {file, sha, at} the picture of the house itself",
+      "taken into the research's materials (strom house add look-picture; none without one), summary.lookImage when there",
+      "is such a picture (a link or an overview alone is none).",
     ].join("\n"),
     options: [{ name: "town", type: "string", value: "<L…|name>", description: "only the houses of this municipality (its place record)" }],
     examples: ["strom house list", "strom house list --town L0001 --json"],
@@ -184,7 +197,7 @@ register(
               { header: ui(lang, "ui.house.head").split("|") },
             )
           : ui(lang, "ui.house.none"),
-        data: { houses: rows.map(listRow) },
+        data: { houses: rows.map((r) => listRow(r)) },
       };
     },
   },
@@ -253,15 +266,30 @@ register(
       "history of the houses on, its task waiting in the queue moves first; a house researched already is looked for",
       "again (what was gone through is not gone through again). Only a house where somebody of the family tree lived,",
       `its municipality a place record. --with: neighbouring houses of the same family there, in the same session (at most ${HOUSE_GROUP_MAX - 1}).`,
+      `Several houses (A… or keys) or --town (spec 145 T18, at most ${HOUSE_BULK_MAX}): only those with no history yet (house.done,`,
+      "house.unknown, house.town skipped; one alive given back), grouped as the research groups them by itself — the",
+      `neighbouring houses of one family in a municipality together (at most ${HOUSE_GROUP_MAX} a session) —, each municipality's skeleton`,
+      "before its houses; --next: on top of the queue in the order asked, else in the queue's own order.",
       "The person's: in a terminal it asks with what it takes (--yes: no question); without one --yes is needed.",
     ].join("\n"),
-    args: [{ name: "house", description: "A…, its key (town|number), or its municipality and number", required: true, variadic: true }],
-    options: [{ name: "with", type: "string", multiple: true, value: "<house>", description: `a neighbouring house of the same family in the same municipality (A… or its key; at most ${HOUSE_GROUP_MAX - 1})` }],
-    examples: ["strom house request A0001", "strom house request A0001 --with A0002 --yes", 'strom house request "lhota|16"'],
+    args: [{ name: "house", description: "A…, its key (town|number), or its municipality and number (several: A… or keys); none with --town", variadic: true }],
+    options: [
+      { name: "with", type: "string", multiple: true, value: "<house>", description: `a neighbouring house of the same family in the same municipality (A… or its key; at most ${HOUSE_GROUP_MAX - 1})` },
+      { name: "town", type: "string", value: "<L…|name>", description: "every house of the municipality with no history yet" },
+      { name: "next", type: "boolean", description: "several houses: on top of the queue (one house always is)" },
+      MANY,
+    ],
+    examples: ["strom house request A0001", "strom house request A0001 --with A0002 --yes", 'strom house request "lhota|16"', "strom house request --town L0001 --next --yes"],
     refusesFirst(ctx) {
       if (actsAsArchive(ctx.tree())) throw new UsageError("an archive looks for nothing: its research is the person's alone", { code: "house.archive" });
     },
     async run(ctx, { args, opts }) {
+      // several houses at once (spec 145 T18)
+      if (opt(opts.town) || opts.next === true || opts.many === true || severalHouses(args)) {
+        if (listOpt(opts.with).length) throw new UsageError("--with goes with one house: several are grouped by the research", { code: "house.body", hint: "strom house request A0001 A0002 --yes" });
+        return bulkHouses(ctx, "request", args, opts);
+      }
+      if (!args.length) throw new UsageError("which house: A…, its key, or its municipality and number", { code: "house.body", hint: "strom house request A0001" });
       const tree = ctx.tree();
       const ref = args.join(" ");
       const withRefs = listOpt(opts.with);
@@ -302,14 +330,21 @@ register(
       "house tells. A draft until approved (strom story approve A…); an approved one stays, a new version waits beside it.",
       "Only a house with a record (its research, or something of it written). By itself (the stories on) it comes after",
       `the last step of a house's research when the house tells enough: ${HOUSE_STORY_GENERATIONS} generations of the tree in it or ${HOUSE_STORY_PEOPLE} holders and residents with sources.`,
+      `Several houses (A… or keys) or --town (spec 145 T18, at most ${HOUSE_BULK_MAX}): only those whose history was researched and`,
+      "with no story yet (house.story.none, house.story.early, house.story.has skipped; one alive given back), on top of the",
+      "queue in the order asked.",
       "The person's: in a terminal it asks (--yes: no question); without one --yes is needed.",
     ].join("\n"),
-    args: [{ name: "house", description: "A…, its key (town|number), or its municipality and number", required: true, variadic: true }],
-    examples: ["strom house story A0001", "strom house story A0001 --yes"],
+    args: [{ name: "house", description: "A…, its key (town|number), or its municipality and number (several: A… or keys); none with --town", variadic: true }],
+    options: [{ name: "town", type: "string", value: "<L…|name>", description: "every house of the municipality with no story yet" }, MANY],
+    examples: ["strom house story A0001", "strom house story A0001 --yes", "strom house story --town L0001 --yes"],
     refusesFirst(ctx) {
       if (actsAsArchive(ctx.tree())) throw new UsageError("an archive writes nothing: its research is the person's alone", { code: "house.archive" });
     },
-    async run(ctx, { args }) {
+    async run(ctx, { args, opts }) {
+      // several houses at once (spec 145 T18)
+      if (opt(opts.town) || opts.many === true || severalHouses(args)) return bulkHouses(ctx, "story", args, opts);
+      if (!args.length) throw new UsageError("which house: A…, its key, or its municipality and number", { code: "house.body", hint: "strom house story A0001" });
       const tree = ctx.tree();
       const ref = args.join(" ");
       const row = findHouse(tree, ref, houseRows(tree, { on: true }));
@@ -330,6 +365,199 @@ register(
     },
   },
   {
+    path: ["house", "locate"],
+    summary: "Ask for where houses stand to be found (the person's word): a task a municipality, first of all",
+    group: "sources",
+    tree: true,
+    writes: true,
+    hidden: true,
+    person: "Find where these houses stand?",
+    description: [
+      "Where each house stands today (spec 145 T18, as before the search for its picture, T17): one task a municipality for",
+      `its houses (at most ${LOCATE_MAX} a task, by their streets) — address books, plans, the cadastre, old maps, renamed streets —`,
+      "each house's point with its source and certainty, or why none (strom house add location --none). First at the next",
+      "session of strom run, in the order asked; one alive joined or moved there. Skipped: a house whose own point is good",
+      "enough (house.located: the person's, or the research's of medium certainty or more), one not found before with",
+      "nothing new since (house.locate.nonew), one whose history waits in the queue (house.locate.history: its research",
+      "finds where it stands too), a municipality's record or one no place record (house.town), one strom cannot find",
+      `(house.unknown). At most ${HOUSE_BULK_MAX} houses at once.`,
+      "The person's: in a terminal it asks with what it takes (--yes: no question); without one --yes is needed.",
+    ].join("\n"),
+    args: [{ name: "house", description: "A… or their keys (several), or its municipality and number; none with --town", variadic: true }],
+    options: [{ name: "town", type: "string", value: "<L…|name>", description: "every house of the municipality with no point good enough" }, MANY],
+    examples: ["strom house locate A0001 A0002 --yes", "strom house locate --town L0001 --yes"],
+    refusesFirst(ctx) {
+      if (actsAsArchive(ctx.tree())) throw new UsageError("an archive looks for nothing: its research is the person's alone", { code: "house.archive" });
+    },
+    async run(ctx, { args, opts }) {
+      return bulkHouses(ctx, "locate", args, opts);
+    },
+  },
+  {
+    path: ["house", "picture"],
+    summary: "Ask for the pictures of a house to be taken in (the person's word): a task of its look that only takes them, first of all",
+    group: "sources",
+    tree: true,
+    writes: true,
+    hidden: true,
+    person: "Take the pictures of this house into the research's materials?",
+    description: [
+      "The pictures of the house itself at the addresses its look names, taken into the research's materials (strom house",
+      "add look-picture: strom fetches each file): a task of its look that does only that, first at the next session of",
+      "strom run. One such task alive: given back (made false). Refused: a house with no address of a picture of it to take",
+      "(house.picture.none; an overview is no picture of it), one whose picture is taken in already (house.picture.has).",
+      "--find: a picture of the house looked for (spec 145 T15) — a task of its look that only looks for it (strom asks",
+      "Wikimedia Commons, Wikidata, old free pictures, else cuts a view from the map; the agent picks and takes one in);",
+      `several houses at once (--town: every house of a municipality), at most ${HOUSE_FIND_MAX}, on top of the queue in`,
+      "their order; one with a picture of it taken in already is skipped (house.picture.has; a view from the map is none).",
+      "The person's: in a terminal it asks (--yes: no question); without one --yes is needed.",
+    ].join("\n"),
+    args: [{ name: "house", description: "A…, its key (town|number), or its municipality and number (--find: several A… or keys)", variadic: true }],
+    options: [
+      { name: "find", type: "boolean", description: "look for a picture of the house (no address of one needed)" },
+      { name: "town", type: "string", value: "<L…|name>", description: "with --find: every house of the municipality" },
+      { name: "points", type: "string", value: "<json>", description: 'with --find: the person\'s points of houses, {"A…": {"lat": …, "lon": …}} — where each task looks, never written into the house', max: 20000 },
+    ],
+    examples: ["strom house picture A0001", "strom house picture A0001 --yes", "strom house picture A0001 A0002 --find --yes", "strom house picture --find --town L0001 --yes"],
+    refusesFirst(ctx) {
+      if (actsAsArchive(ctx.tree())) throw new UsageError("an archive writes nothing: its research is the person's alone", { code: "house.archive" });
+    },
+    async run(ctx, { args, opts }) {
+      if (opts.find === true) return findPictures(ctx, args, opts);
+      if (opt(opts.town) || opt(opts.points)) throw new UsageError("--town and --points go with --find", { code: "house.body", hint: "strom house picture --find --town <L…> --yes" });
+      if (!args.length) throw new UsageError("which house: A…, its key, or its municipality and number", { code: "house.body", hint: "strom house picture A0001" });
+      const tree = ctx.tree();
+      const ref = args.join(" ");
+      const row = findHouse(tree, ref, houseRows(tree, { on: true }));
+      const lang = tree.lang;
+      const label = `${row.place.name} ${row.house}`;
+      if (!ctx.yes) {
+        if (!ctx.interactive)
+          throw new NeedsInputError([{ key: "house.picture", kind: "consent", question: ui(lang, "ui.house.picture.ask", { house: label }), set: ["strom house picture", ...args.map(shellWord), "--yes"].join(" ") }]);
+        if (!(await ctx.confirm(ui(lang, "ui.house.picture.ask", { house: label }), false))) return { text: ui(lang, "ui.house.kept"), data: { house: row.id ?? row.key, asked: false } };
+      }
+      if (tree.dryRun) return { text: `would ask for the pictures of the house ${row.id ?? row.key} to be taken in`, data: { house: row.id ?? row.key, asked: false } };
+      const out = askHousePicture(tree, ref);
+      return {
+        text: lines(...tree.written.map((o) => o.summary), ui(lang, "ui.house.picture.asked", { house: label }), `${out.task}: strom run takes it next (now: strom run --task ${out.task})`),
+        data: { ...out, asked: true },
+      };
+    },
+  },
+  {
+    path: ["house", "candidates"],
+    summary: "The pictures of a house strom finds on the open services (Commons near it, Wikidata, old free pictures) and whether a view from the map can be cut",
+    group: "sources",
+    tree: true,
+    description: [
+      "strom asks the services itself — never the agent's web tools: 1 Wikimedia Commons within 150 m of the house's point",
+      "and its municipality's category (the house's number), 2 the items of Wikidata near it with an image (a monument, a",
+      "church, a mill), 3 old pictures of the municipality free to use (a digital library, where its region has one) —",
+      "each request one after another at the service's pace (robots.txt and its rules kept; a busy service waited for,",
+      "then said busy). The candidates: those with the house's number first, then the nearest; each with its page, the",
+      "address of its file (scaled to 1920 px where it is larger), its licence and author as the source gives them, free",
+      "or not. 4 map: whether strom can cut a view from the orthophoto at the house (strom house add look-map) — only a",
+      "house whose point is the person's or the research's of medium certainty or more. The point: the person's given",
+      "with the task of its picture, else the house's own, else its municipality's (then no step 1 and no map). Take one",
+      "in: strom house add look-picture <house> --url <page> --file <file> --credit … --license ….",
+    ].join("\n"),
+    args: [{ name: "house", description: "A…, its key (town|number), or its municipality and number", required: true, variadic: true }],
+    examples: ["strom house candidates A0001", "strom house candidates A0001 --json"],
+    async run(ctx, { args }) {
+      const tree = ctx.tree();
+      const row = findHouse(tree, args.join(" "));
+      const h = row.id ? tree.get<House>(row.id) : undefined;
+      if (!h || h.town) throw new UsageError(`the house ${row.id ?? row.key} has no record of the research yet — its look first`, { code: "house.body", hint: `strom house add look ${row.id ?? shellWord(row.key)} --text "…" --certainty …` });
+      const shared = ctx.settings.shared()?.value;
+      if (!shared) throw new UsageError("no shared folder is set — strom keeps the pace of each host there", { code: "house.picture", hint: "strom setup" });
+      const report = await findCandidates(tree, h, { shared, env: ctx.env, task: findTask(tree, h.id), privatePictures: ctx.settings.privatePictures(tree.config) });
+      return { text: candidatesText(report), data: report as unknown as Record<string, unknown> };
+    },
+  },
+  {
+    path: ["house", "funds"],
+    summary: "What of a municipality is kept in archives: the fonds a catalogue strom asks names it, each with its archive, number and accessibility",
+    group: "sources",
+    tree: true,
+    description: [
+      "strom asks the catalogue of archival fonds of the municipality's region itself (where the list of its sources names",
+      "one: strom house sources --town) — never the agent's web tools: one request at the catalogue's pace, its answer kept",
+      `a month for the same words. Lists at most ${FUNDS_MAX} fonds that name it (its municipal office, estate, parish, school,`,
+      "district court …), each with its archive, its number in the national register of fonds, its years, how accessible",
+      "it is and its page; those of its district (its name's qualifier) first, then those that name it. An originator or a",
+      "place of the catalogue is no fond and is left out. Another municipality of the same name is told apart by its",
+      "district, lordship or parish. Each fond that can hold the houses' holders goes into the skeleton:",
+      "strom house add archive-only --town <L…> --archive … --fond \"<fond>, NAD <n>\" --what … --url <its page>.",
+    ].join("\n"),
+    options: [
+      { name: "town", type: "string", value: "<L…|name>", description: "the municipality (its place record)" },
+      { name: "name", type: "string", value: "<words>", description: "other words to look for (its old or German name, with its district)" },
+    ],
+    examples: ["strom house funds --town L0001", 'strom house funds --town L0001 --name "<old name>" --json'],
+    async run(ctx, { opts }) {
+      const tree = ctx.tree();
+      const townRef = opt(opts.town);
+      if (!townRef) throw new UsageError("which municipality?", { code: "house.body", hint: "strom house funds --town L0001 · strom house list" });
+      const place = findTown(tree, townRef);
+      const shared = ctx.settings.shared()?.value;
+      if (!shared) throw new UsageError("no shared folder is set — strom keeps the pace of each host there", { code: "house.picture", hint: "strom setup" });
+      const words = opt(opts.name);
+      const report = await findFunds(place, { shared, env: ctx.env, ...(words ? { words } : {}) });
+      return { text: fundsText(report), data: report as unknown as Record<string, unknown> };
+    },
+  },
+  {
+    path: ["house", "manual"],
+    summary: "Ask for a snapshot of the street panorama at houses, by hand (a task that waits for the person alone)",
+    group: "sources",
+    tree: true,
+    writes: true,
+    hidden: true,
+    person: "Make the tasks by hand of a snapshot of the street panorama at these houses?",
+    description: [
+      "--panorama: one waiting task a house (spec 145 T15) with the address of the street panorama at its point (the",
+      "person's --points, else the house's own; none: a search of the map for its municipality and number) — a snapshot",
+      "of the screen there, inserted into the house's materials by the person. The services of street panoramas let no",
+      "tool take their pictures: strom run never takes such a task, no agent wakes it, nothing is ever downloaded. One",
+      "alive: given back (made false). --done: the snapshot inserted — the houses' such tasks closed (none: nothing).",
+      "The person's: in a terminal it asks (--yes: no question); without one --yes is needed.",
+    ].join("\n"),
+    args: [{ name: "house", description: "A… or their keys (several), or its municipality and number", variadic: true }],
+    options: [
+      { name: "panorama", type: "boolean", description: "a snapshot of the street panorama (the one manual task there is)" },
+      { name: "done", type: "boolean", description: "the snapshot inserted: the houses' such tasks closed" },
+      { name: "town", type: "string", value: "<L…|name>", description: "every house of the municipality" },
+      { name: "points", type: "string", value: "<json>", description: 'the person\'s points of houses, {"A…": {"lat": …, "lon": …}}', max: 20000 },
+    ],
+    examples: ["strom house manual A0001 --panorama --yes", "strom house manual A0001 --panorama --done --yes"],
+    refusesFirst(ctx) {
+      if (actsAsArchive(ctx.tree())) throw new UsageError("an archive writes nothing: its research is the person's alone", { code: "house.archive" });
+    },
+    async run(ctx, { args, opts }) {
+      if (opts.panorama !== true) throw new UsageError("what by hand: --panorama", { code: "house.body", hint: "strom house manual A0001 --panorama --yes" });
+      const tree = ctx.tree();
+      const lang = tree.lang;
+      const refs = housesAsked(tree, args, opt(opts.town));
+      const done = opts.done === true;
+      if (!ctx.yes && !done) {
+        const question = ui(lang, "ui.house.panorama.ask", { count: String(refs.length) });
+        if (!ctx.interactive) throw new NeedsInputError([{ key: "house.manual", kind: "consent", question, set: ["strom house manual", ...args.map(shellWord), "--panorama", "--yes"].join(" ") }]);
+        if (!(await ctx.confirm(question, false))) return { text: ui(lang, "ui.house.kept"), data: { tasks: [], skipped: [], closed: [], asked: false } };
+      }
+      if (tree.dryRun) return { text: `would ${done ? "close" : "make"} the tasks of the panorama of ${refs.length} house(s)`, data: { tasks: [], skipped: [], closed: [] } };
+      const out = houseManualPanorama(tree, refs, { points: pointsOf(opts.points), done });
+      return {
+        text: lines(
+          ...tree.written.map((o) => o.summary),
+          ...out.tasks.map((t) => `${t.house}: ${t.task}${t.made ? "" : " (alive already)"}`),
+          ...out.skipped.map((s) => `${s.house}: skipped (${s.reasonCode})`),
+          done && !out.closed.length ? "no task of a panorama alive: nothing closed" : "",
+        ),
+        data: { ...out, asked: true },
+      };
+    },
+  },
+  {
     path: ["house", "add"],
     summary: "Make a house record of a municipality and a number (the person's: listed although nobody of the tree lived there)",
     group: "sources",
@@ -339,7 +567,7 @@ register(
       "Makes the research's record of a house (A…). The municipality is its place record (L…) or the one place of that",
       "name; the number as written (\"16\", \"Dlouhá 12\", \"13/2\"). A municipality of two or more words in quotes.",
       "What the research finds of a house is written by the item commands: strom house add event|holder|resident|",
-      "number|location|passed|manual|unknown|archive-only|look|map|material|name <house> … (a municipality's skeleton: --town, and summary) — a house of the tree's facts",
+      "number|location|passed|manual|unknown|archive-only|look|look-picture|map|material|name <house> … (a municipality's skeleton: --town, and summary) — a house of the tree's facts",
       "gets its record by the first of them.",
     ].join("\n"),
     args: [
@@ -388,6 +616,169 @@ function materialAt(tree: Tree, h: House): boolean {
   return tree.list<Input>("input").some((i) => !i.retracted && !i.hidden && (i.houses ?? []).includes(h.id));
 }
 
+/** The person's points of houses given as JSON ({"A…": {"lat": …, "lon": …}}): only numbers within the globe kept. */
+function pointsOf(v: unknown): Record<string, { lat: number; lon: number }> {
+  const s = opt(v);
+  if (!s) return {};
+  let o: unknown;
+  try {
+    o = JSON.parse(s);
+  } catch {
+    throw new UsageError("--points is no JSON", { code: "house.body", hint: '--points \'{"A0001": {"lat": 50.1, "lon": 14.4}}\'' });
+  }
+  if (!o || typeof o !== "object" || Array.isArray(o)) throw new UsageError("--points is an object of houses", { code: "house.body" });
+  const out: Record<string, { lat: number; lon: number }> = {};
+  for (const [k, p] of Object.entries(o as Record<string, unknown>)) {
+    const q = p as { lat?: unknown; lon?: unknown } | null;
+    if (q && typeof q.lat === "number" && typeof q.lon === "number" && Number.isFinite(q.lat) && Number.isFinite(q.lon) && Math.abs(q.lat) <= 90 && Math.abs(q.lon) <= 180) out[k] = { lat: q.lat, lon: q.lon };
+  }
+  return out;
+}
+
+/** The houses asked: the arguments as given (A…, keys), or every house of a municipality (--town). */
+function housesAsked(tree: Tree, args: string[], town: string | undefined): string[] {
+  if (town) {
+    const place = findTown(tree, town);
+    return houseRows(tree, { town: place.id, on: true }).map((r) => r.id ?? r.key);
+  }
+  if (!args.length) throw new UsageError("which houses: A… (or their keys), or --town <L…>", { code: "house.body", hint: "strom house picture A0001 --find" });
+  // several A… or keys; else the words are one house (its municipality and number)
+  return args.every((a) => /^A\d{4,}$/u.test(a) || a.includes("|")) ? args : [args.join(" ")];
+}
+
+/** Several houses named (A… or keys, more than one): else the words are one house (its municipality and number). */
+const severalHouses = (args: string[]): boolean => args.length > 1 && args.every((a) => /^A\d{4,}$/u.test(a) || a.includes("|"));
+
+/**
+ * Several houses asked at once (spec 145 T18): where they stand, their history, their stories — only those that need it
+ * (core/housebulk.ts plans it, nothing written), what it takes said and asked in a terminal, then written as planned.
+ */
+async function bulkHouses(ctx: Context, kind: BulkKind, args: string[], opts: Record<string, unknown>) {
+  const tree = ctx.tree();
+  const lang = tree.lang;
+  const town = opt(opts.town);
+  if (town && args.length) throw new UsageError("either houses or --town, not both", { code: "house.body", hint: `strom house ${kind} --town L0001 --yes` });
+  const refs = housesAsked(tree, args, town);
+  if (refs.length > HOUSE_BULK_MAX) throw new UsageError(`at most ${HOUSE_BULK_MAX} houses at once (${refs.length} asked)`, { code: "house.many" });
+  const top = kind !== "request" || opts.next === true;
+  const plan = previewHouses(tree, kind, refs);
+  const skippedLines = plan.skipped.map((s) => `${s.house}: skipped (${s.reasonCode})`);
+  const n = plan.houses.length + plan.alive.length;
+  const { minutes, usd, measured } = plan.estimate;
+  // what it takes in every answer (nothing to ask: nothing, 0 minutes)
+  const estimate = { minutes, ...(usd !== undefined ? { usd } : {}), measured };
+  if (!n) return { text: lines(...skippedLines, ui(lang, "ui.house.bulk.none")), data: { ...(kind === "locate" ? { locate: [] } : kind === "request" ? { tasks: [], towns: [] } : { tasks: [] }), skipped: plan.skipped, asked: false, estimate } };
+  if (!ctx.yes) {
+    const one = n === 1 ? (plan.houses[0] ?? plan.alive[0])! : "";
+    const question =
+      kind === "locate"
+        ? ui(lang, one ? "ui.house.locate.ask" : "ui.house.locate.ask.more", { house: one, count: String(n) })
+        : kind === "request"
+          ? ui(lang, "ui.house.request.ask.more", { count: String(n), tasks: String(plan.tasks) })
+          : ui(lang, "ui.house.story.ask.more", { count: String(n) });
+    const set = ["strom house", kind, ...args.map(shellWord), ...(town ? ["--town", shellWord(town)] : []), ...(kind === "request" && top ? ["--next"] : []), ...(opts.many === true ? ["--many"] : []), "--yes"].join(" ");
+    if (!ctx.interactive) throw new NeedsInputError([{ key: `house.${kind}`, kind: "consent", question, set }]);
+    ctx.io.stdout(`${lines(...skippedLines, minutes ? ui(lang, "ui.house.minutes", { minutes }) : undefined, usd !== undefined ? ui(lang, "ui.house.usd", { usd: humanCost(usd, lang) }) : undefined)}\n`);
+    if (!(await ctx.confirm(question, false))) return { text: ui(lang, "ui.house.kept"), data: { skipped: plan.skipped, asked: false, estimate } };
+  }
+  if (tree.dryRun) return { text: `would ask for ${n} house(s) (${kind})`, data: { ...plan, asked: false } };
+  if (kind === "locate") {
+    const out = askHousesLocate(tree, refs);
+    return {
+      text: lines(
+        ...tree.written.map((o) => o.summary),
+        ...out.locate.map((l) => `${l.houses.join(", ")}: ${l.task}${l.made ? "" : " (alive already)"} — strom run takes it`),
+        ...skippedLines,
+        ui(lang, "ui.house.locate.asked", { count: String(n) }),
+      ),
+      data: { ...out, asked: true, estimate },
+    };
+  }
+  if (kind === "request") {
+    const out = askHousesRequest(tree, refs, { top });
+    return {
+      text: lines(
+        ...tree.written.map((o) => o.summary),
+        ...out.towns.map((t) => `${t.town}: its skeleton ${t.task} before its houses`),
+        ...out.tasks.map((t) => `${t.houses.join(", ")}: ${t.task}${t.made ? "" : " (alive already)"} — strom run takes it`),
+        ...skippedLines,
+        ui(lang, top ? "ui.house.request.asked.top" : "ui.house.request.asked.queue", { count: String(n) }),
+      ),
+      data: { ...out, asked: true, estimate },
+    };
+  }
+  const out = askHousesStory(tree, refs);
+  return {
+    text: lines(
+      ...tree.written.map((o) => o.summary),
+      ...out.tasks.map((t) => `${t.house}: ${t.task}${t.made ? "" : " (alive already)"} — strom run takes it`),
+      ...skippedLines,
+      ui(lang, "ui.house.story.asked.more", { count: String(n) }),
+    ),
+    data: { ...out, asked: true, estimate },
+  };
+}
+
+/** The live task that looks for the house's picture (its point the person's, where given). */
+function findTask(tree: Tree, id: string): Task | undefined {
+  return tree.list<Task>("task").find((t) => !t.retracted && t.lookFind && houseWork(t) === "look" && (t.subject ?? []).includes(id) && t.state !== "done" && t.state !== "dropped");
+}
+
+/** The candidates as the agent reads them: each step, then each candidate with what takes it in. */
+function candidatesText(r: FindReport): string {
+  const out: string[] = [];
+  out.push(`${r.house}: ${r.point ? `point ${r.point.lat}, ${r.point.lon} (${r.point.from}${r.point.certainty ? `, ${r.point.certainty}` : ""}${r.point.person ? ", the person's" : ""})` : "no point"}`);
+  for (const s of r.steps) out.push(`  ${s.step}: ${s.state}${s.note ? ` — ${s.note}` : ""}`);
+  if (!r.candidates.length) out.push("no candidate");
+  for (const [i, c] of r.candidates.entries()) {
+    const facts = [c.dist !== undefined ? `${c.dist} m` : "", c.number ? "its number" : "", c.license ? `${c.license}${c.free ? "" : " (not free)"}` : "licence not given", c.credit ? `by ${truncate(c.credit, 80)}` : "", c.date ? c.date : "", c.item ? c.item : ""].filter(Boolean);
+    out.push(`[${i + 1}] ${c.from}: ${truncate(c.title, 120)} — ${facts.join(", ")}`);
+    if (c.about) out.push(`    ${truncate(c.about, 200)}`);
+    out.push(`    page ${c.page}`);
+    if (c.file) out.push(`    file ${c.file}`);
+    if (c.catalogue) out.push(`    catalogue ${c.catalogue}`);
+  }
+  out.push(r.map.can ? `a view from the map can be cut: strom house add look-map ${r.house}` : `no view from the map: ${r.map.why}`);
+  out.push(r.privatePictures ? "pictures for private use allowed: one without a free licence taken in with --private (no --license)" : "only a picture under a free licence is taken in; another: its link only (--overview)");
+  return out.join("\n");
+}
+
+/** strom house picture --find: the person asks for pictures of houses to be looked for (spec 145 T15). */
+async function findPictures(ctx: Context, args: string[], opts: Record<string, unknown>) {
+  const tree = ctx.tree();
+  const lang = tree.lang;
+  const refs = housesAsked(tree, args, opt(opts.town));
+  if (refs.length > HOUSE_FIND_MAX) throw new UsageError(`at most ${HOUSE_FIND_MAX} houses at once (${refs.length} asked)`, { code: "house.picture.many" });
+  const points = pointsOf(opts.points);
+  const label = refs.length === 1 ? refs[0]! : `${refs.length}`;
+  if (!ctx.yes) {
+    const question = ui(lang, refs.length === 1 ? "ui.house.find.ask" : "ui.house.find.ask.more", { house: label, count: String(refs.length) });
+    if (!ctx.interactive) throw new NeedsInputError([{ key: "house.picture", kind: "consent", question, set: ["strom house picture", ...args.map(shellWord), "--find", ...(opt(opts.town) ? ["--town", shellWord(opt(opts.town)!)] : []), "--yes"].join(" ") }]);
+    if (!(await ctx.confirm(question, false))) return { text: ui(lang, "ui.house.kept"), data: { tasks: [], skipped: [], asked: false } };
+  }
+  if (tree.dryRun) return { text: `would ask for a picture of ${refs.length} house(s) to be looked for`, data: { tasks: [], skipped: [], asked: false } };
+  const out = askHousePictureFind(tree, refs, points);
+  // not found before, nothing new since (spec 145 T17, 14 Dec): not looked for again — no task, no session
+  const stale = out.tasks.flatMap((t) => {
+    const h = tree.get<House>(t.house);
+    // the person's point given with it (the Strom app's pin): its picture looked for there
+    const day = h && !tree.get<Task>(t.task)?.lookPoint && !out.locate.some((l) => l.houses.includes(h.id)) ? locateNothingNew(tree, h) : undefined;
+    return day ? [`${t.house}: where it stands not found ${day}, nothing new since — not looked for again (its picture by its street and number only, no session)`] : [];
+  });
+  return {
+    text: lines(
+      ...tree.written.map((o) => o.summary),
+      ...out.tasks.map((t) => `${t.house}: ${t.task}${t.made ? "" : " (alive already)"} — strom run takes it`),
+      ...out.skipped.map((s) => `${s.house}: skipped (${s.reasonCode})`),
+      // where they stand first (spec 145 T17): the searches of their pictures wait for it
+      ...out.locate.map((l) => `${l.houses.join(", ")}: where ${l.houses.length === 1 ? "it stands" : "they stand"} first — ${l.task}${l.made ? "" : " (alive already)"}; the search for the picture waits for it`),
+      ...stale,
+      out.tasks.length ? ui(lang, "ui.house.find.asked", { count: String(out.tasks.length) }) : "",
+    ),
+    data: { ...out, asked: true },
+  };
+}
+
 /** The house the item goes to: its record, made for a house of the tree's facts by the first item. */
 function target(tree: Tree, ref: string[]): House {
   return recordOf(tree, findHouse(tree, ref.join(" ")));
@@ -408,9 +799,9 @@ type ItemRun = (ctx: Context, tree: Tree, h: House, opts: Record<string, unknown
  * What a municipality's skeleton holds (spec 030 part 2: its record of the houses' research, no number): what was gone
  * through, what is only by hand, what is not known, what is only in a reading room, its maps, its summary.
  */
-const TOWN_KINDS = new Set(["passed", "manual", "unknown", "archive-only", "map", "summary", "picture", "field-name"]);
-/** What only a municipality's skeleton holds (--town, no house): its summary, its pictures, its field names (spec 145). */
-const TOWN_ONLY = new Set(["summary", "picture", "field-name"]);
+const TOWN_KINDS = new Set(["passed", "manual", "unknown", "archive-only", "map", "summary", "picture", "field-name", "street"]);
+/** What only a municipality's skeleton holds (--town, no house): its summary, its pictures, its field names, its streets (spec 145). */
+const TOWN_ONLY = new Set(["summary", "picture", "field-name", "street"]);
 const TOWN_OPTION: OptionDef = { name: "town", type: "string", value: "<L…|name>", description: "the municipality's skeleton instead of a house (what its houses' research stands on: no house argument)" };
 
 function itemCommand(kind: string, summary: string, options: OptionDef[], examples: string[], run: ItemRun, description?: string): CommandDef {
@@ -483,6 +874,144 @@ const SPAN: OptionDef[] = [
   { name: "since", type: "string", value: "<year>", description: "from when (a year, a year and month: 1858, 1868-05)", max: 40 },
   { name: "until", type: "string", value: "<year>", description: "until when", max: 40 },
 ];
+
+/**
+ * A picture of the house itself taken into the research's materials (spec 145 T14): strom fetches its file itself, one
+ * polite request outside the tree's lock, then writes the material and the look's image under it; an overview (the
+ * house among others) only its link. The house's look first (house add look).
+ */
+function lookPicture(): CommandDef {
+  return {
+    path: ["house", "add", "look-picture"],
+    summary: "Take a picture of the house itself into the research's materials (strom fetches its file), or write an overview's link",
+    group: "sources",
+    tree: true,
+    writes: true,
+    lock: "sections",
+    description: [
+      "A picture of the house itself, at its page on the web (--url: the picture's page, its source; --file: the address",
+      "of its file): strom fetches the file itself — one request at the host's pace, its robots.txt kept, https only, a",
+      `picture only (JPEG, PNG, WebP, GIF, TIFF), at most ${HOUSE_PICTURE_MAX / 1024 / 1024} MB — and keeps it as a material of the house (a photo, titled`,
+      "with its host in the research language) and as an image of its look (house true, taken true). The scaled version",
+      "where the source offers one (a larger preview of the file, about 1920 px — Wikimedia Commons scales only to its standard widths: 1280, 1920, 3840), never more than needed. The licence",
+      "and the credit are written as the source gives them; they never decide whether it is taken. The same page again:",
+      "its image replaced, never two. --overview: a picture that shows the house among others (the green, a street) —",
+      "only its link (house false), nothing fetched. The house's look first: strom house add look. A file strom cannot",
+      "take in: its link only (--overview), or what it shows in the look's words. --private: a picture without a free",
+      "licence taken in for private use — only where the person turned pictures for private use on (houses.privatePictures",
+      "on): no licence written, the picture marked private (the research's own outputs show it with its source, what goes",
+      "out to others only its link); robots.txt and each site's pace hold as ever.",
+    ].join("\n"),
+    args: [{ name: "house", description: "A…, its key (town|number), or its municipality and number", required: true, variadic: true }],
+    options: [
+      { name: "url", type: "string", value: "<address>", description: "the picture's page (its source)" },
+      { name: "file", type: "string", value: "<address>", description: "the address of its file, fetched by strom (https)" },
+      { name: "overview", type: "boolean", description: "an overview that shows the house among others: only its link, nothing fetched" },
+      { name: "credit", type: "string", value: "<text>", description: "whose it is, as the source says", max: 300 },
+      { name: "license", type: "string", value: "<licence>", description: "its licence, as the source says", max: 200 },
+      { name: "private", type: "boolean", description: "for private use, its licence unknown (only with houses.privatePictures on; no --license)" },
+    ],
+    examples: [
+      'strom house add look-picture A0001 --url https://example.org/wiki/File:Lhota_9.jpg --file https://example.org/thumb/Lhota_9.jpg/1920px-Lhota_9.jpg --credit "<author>" --license "CC BY-SA 4.0"',
+      "strom house add look-picture A0001 --url https://example.org/green --overview",
+    ],
+    async run(ctx, { args, opts }) {
+      const tree = ctx.tree();
+      const page = text(opts.url, "url", 2000);
+      if (!/^https?:\/\/\S/iu.test(page)) throw new UsageError(`"${page.slice(0, 200)}" is no web address`, { code: "house.body" });
+      const overview = opts.overview === true;
+      const fileUrl = opt(opts.file);
+      if (overview === !!fileUrl) throw new UsageError("either --file <the address of its file> or --overview", { code: "house.body", hint: "strom help house add look-picture" });
+      const credit = opt(opts.credit)?.slice(0, 300);
+      const license = opt(opts.license)?.slice(0, 200);
+      const priv = opts.private === true;
+      if (priv && license) throw new UsageError("a picture for private use has no licence: --private without --license", { code: "house.body" });
+      if (priv && overview) throw new UsageError("--private takes the picture in: with --file, not --overview", { code: "house.body" });
+      // the person's choice alone (strom config set houses.privatePictures on --for-tree, the Strom app's settings)
+      if (priv && !ctx.settings.privatePictures(tree.config))
+        throw new UsageError("pictures for private use are off in this research — only a picture under a free licence is taken in", {
+          code: "house.picture.private",
+          hint: "its link only: --overview (the person alone turns pictures for private use on)",
+        });
+      const row = findHouse(tree, args.join(" "));
+      const noLook = () => new UsageError(`the house ${row.id ?? row.key} has no look written yet — its pictures go with its look`, { code: "house.body", hint: `strom house add look ${row.id ?? shellWord(row.key)} --text "<what it looked like>" --certainty …` });
+      if (!row.id || !tree.get<House>(row.id)?.look) throw noLook();
+      const id = row.id;
+      const shared = ctx.settings.shared()?.value;
+      if (!overview && !shared) throw new UsageError("no shared folder is set — strom keeps the pace of each host there", { code: "house.picture", hint: "strom setup" });
+      if (tree.dryRun) return { text: overview ? `would write the overview ${page} to ${id}` : `would take the picture ${fileUrl} into the materials of ${id}`, data: { house: id } };
+      const fetched = overview ? undefined : await fetchHousePicture(fileUrl!, shared!, ctx.env);
+      const input = tree.withTreeLock(() => {
+        const h = tree.get<House>(id);
+        if (!h?.look) throw noLook();
+        if (!fetched) {
+          putLookImage(tree, id, { url: page, ...(credit ? { credit } : {}), ...(license ? { license } : {}), house: false }, "look");
+          return undefined;
+        }
+        const i = pictureInput(tree, h, fetched, shared!);
+        putLookImage(tree, id, { file: i.id, sha: fetched.sha, mime: fetched.mime, house: true, url: page, ...(credit ? { credit } : {}), ...(license && !priv ? { license } : {}), at: now(), taken: true, ...(priv ? { private: true as const } : {}) }, "look");
+        return i;
+      });
+      return {
+        text: lines(...tree.written.map((o) => o.summary), input ? `${input.id}: the picture of ${id} taken in (${fetched!.mime}, ${Math.max(1, Math.round(fetched!.bytes.length / 1024))} kB)` : `${id}: an overview's link`),
+        data: { house: id, ...(input ? { input: input.id } : {}), view: houseView(tree, findHouse(tree, id)) },
+      };
+    },
+  };
+}
+
+function lookMap(): CommandDef {
+  return {
+    path: ["house", "add", "look-map"],
+    summary: "Take a view of the house from the map into the research's materials: strom cuts the orthophoto at its point",
+    group: "sources",
+    tree: true,
+    writes: true,
+    lock: "sections",
+    description: [
+      "A view from above at the house's point (spec 145 T15): strom asks a map service it ships for one cut — 120 × 90 m",
+      "on the ground, 1024 × 768 px, one request at the service's pace — and keeps it as a material of the house and as an",
+      "image of its look (kind map), credited and licensed as the service asks (the orthophoto of ČÚZK: \"ČÚZK – on-line\",",
+      "CC BY 4.0). Only a house whose point is the person's or the research's of medium certainty or more, inside the",
+      "service's area (strom house candidates says whether it can); a guessed point would show a neighbour's house. The",
+      "house's look first: strom house add look. Again: its view replaced, never two.",
+    ].join("\n"),
+    args: [{ name: "house", description: "A…, its key (town|number), or its municipality and number", required: true, variadic: true }],
+    examples: ["strom house add look-map A0001"],
+    async run(ctx, { args }) {
+      const tree = ctx.tree();
+      const row = findHouse(tree, args.join(" "));
+      const noLook = () => new UsageError(`the house ${row.id ?? row.key} has no look written yet — its pictures go with its look`, { code: "house.body", hint: `strom house add look ${row.id ?? shellWord(row.key)} --text "<what it looked like>" --certainty …` });
+      const h = row.id ? tree.get<House>(row.id) : undefined;
+      if (!h?.look) throw noLook();
+      const id = h.id;
+      const point = findPoint(tree, h, findTask(tree, id));
+      const chance = mapChance(point);
+      if (!chance.can) throw new UsageError(`no view from the map of ${id}: ${chance.why}`, { code: "house.map.none", hint: point?.from === "town" || !point ? `its point first: strom house add location ${id} …` : "describe the house in its look's words" });
+      const layer = cutLayer(point)!;
+      const shared = ctx.settings.shared()?.value;
+      if (!shared) throw new UsageError("no shared folder is set — strom keeps the pace of each host there", { code: "house.picture", hint: "strom setup" });
+      if (tree.dryRun) return { text: `would cut a view from the map (${layer.id}) at ${id}`, data: { house: id } };
+      const cut = await fetchCut(layer, point!, { shared, env: ctx.env }, id);
+      const input = tree.withTreeLock(() => {
+        const x = tree.get<House>(id);
+        if (!x?.look) throw noLook();
+        const i = pictureInput(tree, x, cut, shared, phrase(tree.lang, "house.map.title", { credit: layer.attribution }));
+        // one view from the map a house: an earlier one of another point gives way
+        if (x.look.images?.some((im) => im.kind === "map" && im.url !== cut.url))
+          setHouse(tree, id, (y) => {
+            if (y.look?.images) y.look = { ...y.look, images: y.look.images.filter((im) => im.kind !== "map" || im.url === cut.url) };
+          }, "look: its earlier view from the map replaced");
+        putLookImage(tree, id, { file: i.id, sha: cut.sha, mime: cut.mime, house: true, kind: "map", url: cut.url, credit: layer.attribution, license: layer.license, at: now(), taken: true }, "look");
+        return i;
+      });
+      return {
+        text: lines(...tree.written.map((o) => o.summary), `${input.id}: the view of ${id} from the map taken in (${layer.attribution}, ${layer.license})`),
+        data: { house: id, input: input.id, layer: layer.id, view: houseView(tree, findHouse(tree, id)) },
+      };
+    },
+  };
+}
 
 register(
   itemCommand(
@@ -613,16 +1142,38 @@ register(
       { name: "how", type: "string", value: "<how>", description: HOUSE_LOCATION_HOWS.join(", ") },
       CERTAINTY,
       ...SOURCE_OPTIONS,
+      { name: "none", type: "boolean", description: "where it stands was looked for and not found: why (--text) — written as not known of it; a search for its picture asks no more" },
+      { name: "text", type: "string", value: "<text>", description: "with --none: why not found, what was looked through (in the research language)", max: 1000 },
     ],
-    ["strom house add location A0001 --lat 49.61 --lon 15.12 --how today-number --certainty high --url https://example.org/map"],
+    [
+      "strom house add location A0001 --lat 49.61 --lon 15.12 --how today-number --certainty high --url https://example.org/map",
+      'strom house add location A0001 --none --text "<address books and the cadastre looked through: the number not found>"',
+    ],
     (ctx, tree, h, opts) => {
+      if (h.location?.confirmed) throw new UsageError(`the person confirmed the point of ${h.id}: it stays`, { code: "house.confirmed", hint: `strom house show ${h.id}` });
+      // the task finding where it stands (spec 145 T17), where one is alive: the search said done in it
+      const task = tree.list<Task>("task").find((t) => !t.retracted && t.lookLocate && housesOfTask(t).includes(h.id) && !["done", "dropped"].includes(t.state))?.id;
+      const at = now();
+      if (opts.none === true) {
+        if (opts.lat !== undefined || opts.lon !== undefined) throw new UsageError("either a point (--lat --lon) or --none", { code: "house.body" });
+        const why = text(opts.text, "text", 1000);
+        const { id } = addHouseItem(tree, h.id, "unknown", { text: phrase(tree.lang, "house.locate.none", { why }).slice(0, 1000), origin: originOf(ctx, tree, opts).origin }, "not known");
+        // what it was looked for from (spec 145 T17, 14 Dec): looked for again only when something new is known since
+        const basis = locateBasis(tree, h);
+        setHouse(tree, h.id, (x) => void (x.locationSearch = { at, found: false, text: why, ...(task ? { task } : {}), basis }), "where it stands not found");
+        return { id, what: "where it stands not found" };
+      }
       const lat = Number(opts.lat);
       const lon = Number(opts.lon);
       if (opts.lat === undefined || opts.lon === undefined || !Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180)
-        throw new UsageError("--lat (±90) and --lon (±180) in degrees", { code: "house.body" });
-      if (h.location?.confirmed) throw new UsageError(`the person confirmed the point of ${h.id}: it stays`, { code: "house.confirmed", hint: `strom house show ${h.id}` });
+        throw new UsageError("--lat (±90) and --lon (±180) in degrees, or --none --text \"<why not found>\"", { code: "house.body" });
       const s = sources(tree, opts);
-      setHouse(tree, h.id, (x) => void (x.location = { lat, lon, how: oneOf(opts.how ?? "other", HOUSE_LOCATION_HOWS, "how"), certainty: certainty(opts), origin: originOf(ctx, tree, opts).origin, ...(s ? { sources: s } : {}) }), `point ${lat} ${lon}`);
+      const origin = originOf(ctx, tree, opts).origin;
+      const sure = certainty(opts);
+      setHouse(tree, h.id, (x) => {
+        x.location = { lat, lon, how: oneOf(opts.how ?? "other", HOUSE_LOCATION_HOWS, "how"), certainty: sure, origin, ...(s ? { sources: s } : {}) };
+        x.locationSearch = { at, found: origin === "user" || sure !== "guess", ...(task ? { task } : {}) };
+      }, `point ${lat} ${lon}`);
       return { what: `point ${lat}, ${lon}` };
     },
   ),
@@ -726,10 +1277,22 @@ register(
         if (!/^https?:\/\//iu.test(x)) throw new UsageError(`"${x}" is neither an address nor a material I…`, { code: "house.body" });
         return { url: x, ...(opt(opts.license) ? { license: opt(opts.license)! } : {}), ...(opt(opts.credit) ? { credit: opt(opts.credit)! } : {}) };
       });
-      setHouse(tree, h.id, (x) => void (x.look = { text: text(opts.text, "text", 2000), certainty: certainty(opts), ...(images.length ? { images } : {}), origin: originOf(ctx, tree, opts).origin }), "look");
+      setHouse(
+        tree,
+        h.id,
+        (x) => {
+          // the pictures taken in and the overviews (look-picture, spec 145 T14) stay: a new text never loses them
+          const kept = (x.look?.images ?? []).filter((i) => i.house !== undefined);
+          const all = [...kept, ...images.filter((i) => !("url" in i) || !kept.some((k) => k.url === i.url))];
+          x.look = { text: text(opts.text, "text", 2000), certainty: certainty(opts), ...(all.length ? { images: all } : {}), origin: originOf(ctx, tree, opts).origin };
+        },
+        "look",
+      );
       return { what: "look" };
     },
   ),
+  lookPicture(),
+  lookMap(),
   itemCommand(
     "look-check",
     "At the end of a house's research: whether its look has more to find — a task of its look follows where it has",
@@ -820,6 +1383,46 @@ register(
         origin: originOf(ctx, tree, opts).origin,
       }, "field name");
       return { id, what: "field name" };
+    },
+  ),
+  itemCommand(
+    "street",
+    "Write a street's renaming or the renumbering of its houses into the municipality's skeleton: every house of the street is located with it",
+    [
+      { name: "name", type: "string", value: "<name>", description: "the street's name today (or its latest), as written", max: 200 },
+      { name: "was", type: "string", value: "<name>", description: "an earlier name of it (a renaming)", max: 200 },
+      { name: "since", type: "string", value: "<date>", description: "since when the name or the numbering holds", max: 40 },
+      { name: "renumbered", type: "string", value: "<text>", description: "how its houses were renumbered (when, old → new numbers), in the research language", max: 1000 },
+      { name: "text", type: "string", value: "<text>", description: "anything else of it that locates its houses", max: 1000 },
+      { name: "url", type: "string", value: "<address>", description: "where it is written" },
+      { name: "source", type: "string", value: "<S…>", description: "the source that says it" },
+    ],
+    [
+      'strom house add street --town L0001 --name "<the street today>" --was "<its earlier name>" --since 1946 --url https://example.org/streets',
+      'strom house add street --town L0001 --name "<the street>" --renumbered "<1950: the numbers along the street, old 12 → 34>" --source S0001',
+    ],
+    (ctx, tree, h, opts) => {
+      const name = text(opts.name, "name", 200);
+      const was = opt(opts.was);
+      const renumbered = opt(opts.renumbered);
+      const more = opt(opts.text);
+      if (!was && !renumbered && !more)
+        throw new UsageError("what of the street: --was (its earlier name), --renumbered or --text", { code: "house.body", hint: `strom house add street --town ${h.place} --name "${name}" --was "<its earlier name>" --url <where it is written>` });
+      if (opt(opts.url) && !/^https?:\/\//iu.test(opt(opts.url)!)) throw new UsageError(`"${opt(opts.url)}" is no web address`, { code: "house.body" });
+      const src = opt(opts.source) ? normId(opt(opts.source)!, "source") : undefined;
+      if (src && !tree.get(src)) throw new UsageError(`no source ${src}`, { code: "house.body" });
+      if (!src && !opt(opts.url)) throw new UsageError("where it is written: --source S… or --url", { code: "house.body", hint: `strom house add street --town ${h.place} --name "${name}" … --url <where it is written>` });
+      const { id } = addHouseItem(tree, h.id, "streets", {
+        name,
+        ...(was ? { was: was.slice(0, 200) } : {}),
+        ...(opt(opts.since) ? { from: opt(opts.since)!.slice(0, 40) } : {}),
+        ...(renumbered ? { renumbered: renumbered.slice(0, 1000) } : {}),
+        ...(more ? { text: more.slice(0, 1000) } : {}),
+        ...(opt(opts.url) ? { url: opt(opts.url)! } : {}),
+        ...(src ? { source: src } : {}),
+        origin: originOf(ctx, tree, opts).origin,
+      }, "street");
+      return { id, what: "street" };
     },
   ),
   itemCommand(

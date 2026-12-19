@@ -39,7 +39,8 @@ z rejstříku stromů; data stromu se kvůli nim nečtou.
   **Pokračovat**, **Přejmenovat**, **Zahodit**. Sloučení, jehož cílový strom byl smazán, je v oddílu **Rozpracovaná
   sloučení bez stromu** s poznámkou „cílový strom byl smazán“.
 - **⋯ Další akce** u stromu, po skupinách oddělených čarou:
-  1. **Přehled stromu**, **Statistiky** ([A13](A13-tree-statistics.md#A13)), **Kvalita dat**, **Zálohy**, **Historie
+  1. **Přehled stromu**, **Statistiky** ([A13](A13-tree-statistics.md#A13)), **Kontrola stromu** (do aplikace 3.38.0 **Kvalita
+     dat**; [A5.1.10](A5-tree-check.md#A5.1.10)), **Zálohy**, **Historie
      sloučení** (jen se sloučením), **Historie změn**;
   2. výzkum: **Přehled výzkumu** (telefon a tablet), **Poslat úpravy do výzkumu** (jen strom, který k výzkumu
      patří), a jeden řádek výzkumu: u kopie **Zapnout výzkum…**, jinak nastavení výzkumu, **Začít výzkum** nebo

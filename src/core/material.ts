@@ -12,7 +12,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { UsageError } from "./errors.ts";
-import { HIDE_REASONS, MATERIAL_KINDS, type Family, type Input, type Media, type MediaLink, type Person, type Source, type Task } from "./model.ts";
+import { HIDE_REASONS, MATERIAL_KINDS, type Family, type Input, type Media, type MediaLink, type Person, type PhotoRegion, type Source, type Task } from "./model.ts";
 import { listBatches, readBatch, writeBatch } from "./batches.ts";
 import { gatherTask, originOf } from "./originals.ts";
 import { displayName, lifespan } from "./people.ts";
@@ -27,6 +27,7 @@ import { listSorts, type SortProposal, type SortState } from "./sort.ts";
 import { now, type Tree } from "./tree.ts";
 import { instructionListed } from "./instruction.ts";
 import { houseIndex, houseRefs, type HouseIndex } from "./houses.ts";
+import { findTasks, queuePlaces, regionsFindOf, regionsOf, regionsVersion, type RegionsFind } from "./regions.ts";
 
 export interface MaterialFile {
   id: string;
@@ -88,6 +89,16 @@ export interface MaterialFile {
    * them (bridge feature material.houses). None: no field.
    */
   houses?: { id: string; key: string }[];
+  /**
+   * The frames of people and houses on a photo (Input.regions, spec 188, bridge feature material.regions) and their
+   * version, the base of a write (POST /material/regions); none: no fields (the base is "").
+   */
+  regions?: PhotoRegion[];
+  regionsVersion?: string;
+  /** The photo's last find of people and houses (core/regions.ts): queued, running, or ended lately. None: no field. */
+  regionsFind?: RegionsFind;
+  /** The person said not to sort it (Input.noSort, feature material.noSort): true; none: no field. */
+  noSort?: true;
   /** Whether the file is on this computer (a research unpacked without its images: not). */
   here: boolean;
 }
@@ -374,6 +385,11 @@ export function material(tree: Tree, shared: string | undefined, only: { person?
   let instructed: Map<string, NonNullable<MaterialFile["tasks"]>> | undefined;
   let index: HouseIndex | undefined;
   const houseIdx = () => (index ??= houseIndex(tree));
+  // the finds of people and houses on photos, and the queue's order — read once, only when a photo has one
+  let finds: Map<string, Task[]> | undefined;
+  let places: Map<string, number> | undefined;
+  const order = () => (places ??= queuePlaces(tree));
+  const at = now();
   for (const i of all) {
     if (ids && !ids.has(i.id)) continue;
     if (only.batch && i.batch !== only.batch) continue;
@@ -387,6 +403,8 @@ export function material(tree: Tree, shared: string | undefined, only: { person?
     const links = (i.links ?? []).filter((l) => !l.retracted).map((l) => ({ type: l.type, ref: l.type === "person" || (l.type === "event" && l.ref.startsWith("P")) ? live(tree, l.ref) : l.ref, ...(l.event ? { event: l.event } : {}) }));
     const used = usesFrom((idx ??= usesIndex(tree)), i);
     const houses = i.houses?.length ? houseRefs(tree, i.houses, houseIdx) : [];
+    const regions = regionsOf(i);
+    const find = regionsFindOf((finds ??= findTasks(tree)).get(i.id), order, at);
     files.push({
       id: i.id,
       name: i.name,
@@ -412,6 +430,9 @@ export function material(tree: Tree, shared: string | undefined, only: { person?
       ...((instructed ??= instructionsByFile(tree)).has(i.id) ? { tasks: instructed.get(i.id)! } : {}),
       ...(firstOf.get(i.sha!)!.id !== i.id ? { sameAs: firstOf.get(i.sha!)!.id } : {}),
       ...(houses.length ? { houses } : {}),
+      ...(regions.length ? { regions, regionsVersion: regionsVersion(regions) } : {}),
+      ...(find ? { regionsFind: find } : {}),
+      ...(i.noSort ? { noSort: true as const } : {}),
       here: !!file && fs.existsSync(file),
     });
   }
@@ -534,6 +555,63 @@ function holding(tree: Tree, id: string): Task[] {
 /** The people the person took off a file (Input.declined), as they are now (one merged into another: that one). */
 export function declinedOf(tree: Tree, i: Input): Set<string> {
   return new Set((i.declined ?? []).map((d) => live(tree, d.person)));
+}
+
+/** How the person put a file at one person themselves: as their portrait, attached to them in the tree, sent for them alone. */
+export type Placed = { person: string; as: "portrait" | "attachment" | "sent" };
+const PLACED_RANK: Record<Placed["as"], number> = { portrait: 0, attachment: 1, sent: 2 };
+
+/**
+ * Who a file is of as the person put it themselves (spec 145 T17, 12. 12.: a family's question asked who was on a
+ * photo the person had attached to that very person): their portrait of someone, a place of it at someone in the tree
+ * (the Strom app's attachment of a person or of their event), the one person it was sent for. Never what a reader or
+ * an agent proposed (Input.sorted), nor a person taken off it, retracted, or one of a list it was sent for; a picture
+ * alone (an image: a photo, a scan).
+ */
+export function placedAt(tree: Tree, i: Input): Placed[] {
+  // a picture alone (a photo, a scan): who a text is of is never a question of who is on it
+  if (i.retracted || !(i.mime ?? i.working?.mime ?? "").toLowerCase().startsWith("image/")) return [];
+  const declined = declinedOf(tree, i);
+  const out = new Map<string, Placed["as"]>();
+  const add = (ref: string, as: Placed["as"]) => {
+    const p = live(tree, ref);
+    const r = tree.get<Person>(p);
+    if (!r || r.type !== "person" || r.retracted || declined.has(p)) return;
+    const had = out.get(p);
+    if (!had || PLACED_RANK[as] < PLACED_RANK[had]) out.set(p, as);
+  };
+  for (const l of i.links ?? []) {
+    if (l.retracted) continue;
+    if (l.type === "personPortrait") add(l.ref, "portrait");
+    else if (l.type === "person" || (l.type === "event" && l.ref.startsWith("P"))) add(l.ref, "attachment");
+  }
+  if (i.persons?.length === 1 && !i.list) add(i.persons[0]!, "sent");
+  return [...out].map(([person, as]) => ({ person, as }));
+}
+
+/** What the agent is told of a file the person put at someone: who it is of is theirs — never asked, at most confirmed. */
+export function placedLine(placed: Placed[]): string | undefined {
+  if (!placed.length) return undefined;
+  const how = placed.map((p) => (p.as === "portrait" ? `${p.person}'s portrait` : p.as === "attachment" ? `attached to ${p.person} in the person's tree` : `sent for ${p.person}`));
+  const who = placed.map((p) => p.person).join(", ");
+  return `who it is of: ${how.join("; ")} (the person put it so) — taken from there: never a task or a question to the family to find out who it is or whether it is ${who}; a doubt (a caption or a name on it saying otherwise) at most a question confirming it is ${who}; of others on it (a group) who they are may be asked`;
+}
+
+/** The files of the material a task's words name (I… in its what, where, why, what it waits for) the person put at someone. */
+export function placedNamed(tree: Tree, texts: (string | undefined)[]): { lines: string[]; placed: Record<string, Placed[]> } {
+  const ids = new Set<string>();
+  for (const t of texts) for (const m of (t ?? "").matchAll(/(?<![\p{L}\p{M}\p{N}])I\d+(?![\p{L}\p{M}\p{N}])/gu)) ids.add(m[0]);
+  const placed: Record<string, Placed[]> = {};
+  const out: string[] = [];
+  for (const id of ids) {
+    const i = tree.get<Input>(id);
+    if (!i || i.type !== "input") continue;
+    const p = placedAt(tree, i);
+    if (!p.length) continue;
+    placed[id] = p;
+    out.push(`· ${id}: ${placedLine(p)}`);
+  }
+  return { lines: out, placed };
 }
 
 export interface AssignAsk {
@@ -758,13 +836,15 @@ export interface EditAsk {
   title?: string | undefined;
   kind?: string | undefined;
   date?: string | undefined;
+  /** "Do not sort" (Input.noSort) put on (true) or taken off (false); none: as it is. */
+  noSort?: boolean | undefined;
 }
 
 export interface Edited {
   files: string[];
   changed: string[];
   /** What each file changed had before, of the values asked ("" — none): the same edit with them takes it back. */
-  was: Record<string, { title?: string; kind?: string; date?: string }>;
+  was: Record<string, { title?: string; kind?: string; date?: string; noSort?: boolean }>;
   /** A title with a character that could not be read (U+FFFD): written as it came, said. */
   warnings?: { code: "material.unreadable"; params: { field: "title" } }[];
 }
@@ -777,9 +857,10 @@ const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[
  * NFC, its spaces as one, at most MATERIAL_TITLE_MAX characters; a kind of MATERIAL_KINDS; a GEDCOM date) — the first
  * that is none, refused (material.body, material.date).
  */
-export function checkEdit(ask: EditAsk): { title?: string; kind?: (typeof MATERIAL_KINDS)[number] | ""; date?: string } {
-  if (ask.title === undefined && ask.kind === undefined && ask.date === undefined) throw refused("material.body", "give a title, a kind or a date (\"\" takes it off)");
+export function checkEdit(ask: EditAsk): { title?: string; kind?: (typeof MATERIAL_KINDS)[number] | ""; date?: string; noSort?: boolean } {
+  if (ask.title === undefined && ask.kind === undefined && ask.date === undefined && ask.noSort === undefined) throw refused("material.body", "give a title, a kind, a date (\"\" takes it off) or noSort");
   const out: ReturnType<typeof checkEdit> = {};
+  if (ask.noSort !== undefined) out.noSort = ask.noSort;
   if (ask.title !== undefined) {
     if (LONE_SURROGATE.test(ask.title)) throw refused("material.body", "the title has half of a character (a lone surrogate): send it whole", { field: "title" });
     const title = ask.title.replace(/[\p{Cc}]/gu, " ").replace(/\s+/gu, " ").trim().normalize("NFC");
@@ -828,6 +909,10 @@ export function editMaterial(tree: Tree, ids: string[], ask: EditAsk, by: string
       was.date = i.date ?? "";
       said.push(v.date ? `date ${v.date}` : "no date");
     }
+    if (v.noSort !== undefined && !!i.noSort !== v.noSort) {
+      was.noSort = !!i.noSort;
+      said.push(v.noSort ? "not to be sorted" : "to be sorted");
+    }
     if (!said.length) continue;
     update<Input>(
       tree,
@@ -849,6 +934,10 @@ export function editMaterial(tree: Tree, ids: string[], ask: EditAsk, by: string
         if (was.date !== undefined) {
           if (v.date) next.date = v.date;
           else delete next.date;
+        }
+        if (was.noSort !== undefined) {
+          if (v.noSort) next.noSort = { at };
+          else delete next.noSort;
         }
         return next;
       },

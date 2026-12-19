@@ -696,7 +696,24 @@ Die ZIP-Datei `Stammbaum – <Name> – <Jahr>.zip` enthält den Ordner `Stammba
   ([S7.11.2](S7-reliability-and-verification.md#S7.11.2)). GEDCOM und Fächer unverändert.
 - **Ab App 3.37.0:** das Buch des Geschenks kann den Teil **Ahnenfächer** mit der beschenkten Person in der Mitte haben
   ([A7.4.3](#A7.4.3)); er ist ausgeschaltet, bis er in **Bucheinstellungen…** eingeschaltet wird.
+- **Ab App 3.39.0:** der Schritt hat den Abschnitt **Hinweise** mit den Personenlisten mit Hinweis
+  ([A11.11](A11-lists-of-people.md#A11.11)): **Für Beschenkte** (vorausgewählt) und **Arbeitsliste**, bei jeder die
+  Anzahl der Personen im Stammbaum („3 von 4 Personen im Stammbaum“) und wie viele geschützte Lebende weggelassen
+  werden; eine automatische Liste „wird im Stand bei der Erstellung gespeichert“.
+  - Die gewählten Listen geben in der App Zeichen, Notizen und **Zum Ansehen empfohlen**
+    ([A11.11.5](A11-lists-of-people.md#A11.11.5)) und auf dem Begleitbrief einen Abschnitt mit demselben Namen
+    ([A7.9.4](#A7.9.4)).
+  - Listen ohne Hinweis und nicht gewählte gehen nicht ins Geschenk; die gewählten gehen als feste Listen, ohne
+    Auftrag und Vorschläge des Agenten ([A11.12.2](A11-lists-of-people.md#A11.12.2)).
+  - Die Wahl wird nicht gemerkt: jedes Mal sind die Listen für Beschenkte gewählt. Ohne Liste mit Hinweis verweist
+    der Abschnitt auf **Personenlisten ›**.
+  - Schritt 6 fasst zusammen: „N Personen in k Listen: …“ und „Weggelassen: N Personen – geschützte Lebende (…).“
+    (eine Person in mehreren Listen einmal), mit **In der Liste korrigieren ›**.
+  - Eine geschützte lebende Person ist in keiner Liste des Geschenks. Eine Notiz der Liste oder zur Person, die eine
+    geschützte lebende Person des Stammbaums nennt (mit Namen oder Nummer P…), wird weggelassen, und Schritt 6 sagt es
+    („Notiz der Liste … ausgeblendet – nennt eine geschützte lebende Person.“).
 
+<!-- zdroj 3.39.0: app:3b635a9e src/gift-alerts.ts (výběr: gift předvybrané, nepamatuje se; packageLists jen vybrané jako pevné, automatický ve stavu při vytvoření; bez chráněných; poznámka jmenující chráněnou jménem nebo P-číslem vynechána; souhrn osoba jednou), src/ui/gift-tree-ui.ts (oddíl Upozornění v kroku 4, souhrn v kroku 6, Opravit v seznamu) · src/person-lists-data.ts withoutAgentWork · strings.ts giftTree.alert.head, kindGift, kindWork, count, omitted, autoSaved, note, none, noneLink, review, leftOut, noteHidden, personNotesHidden, fix · ZADANI_DEV_seznam-upozornit.md §13, §16 · dirigent:spec/189 K1.6, K1.7 -->
 <!-- zdroj 3.37.0: app:001ec1a6 src/ui/gift-tree-ui.ts (krok 4 reliability), src/gift-memory.ts reliability, src/gift-package.ts · app:c87c1c87, b13eda85 src/gift-tree.ts giftSourcesTakenIds · strings.ts giftTree.pkg.reliability, reliabilityHint · dirigent:spec/167 §4 -->
 
 <!-- zdroj: app:src/gift-package.ts giftFileNames (složka, Začít zde, aplikace, stránky, kniha, vějíř na osobu u páru, Pro jiné programy/Rodokmen.ged), buildGiftPackage, estimateGiftSize · src/gift-tree.ts defaultGiftParts · src/filenames.ts unicodeFileName · strings.ts giftTree.files, giftTree.pkg.part, partsH, photosH, bookSettings, fanLook, zipH, zipNote, review.fileName · test/vysledek-1126-app-093.md (ZIP rozbalený ditto, macOS unzip) · dirigent:spec/093 K5.2, K5.3 · režim prohlížení: app:539a937f src/export.ts buildFocusAppBlob viewMode: true, src/ui/gift-tree-ui.ts review.appBrowse, dirigent:spec/153 K2.1 · 3.35.0: app:d51df223 src/ui/gift-tree-ui.ts gift-house-stories (treeHasHouses, pages nebo book; book.dlg.houseStoriesLiving, houseStoriesLivingHint), pagesSettings → showBookDialog(pages), src/gift-package.ts (settings.photos: bez webových obrázků domů a obcí a bez houseShots; bookHouseDefaults finishedHouses), src/gift-memory.ts houseStoriesLiving · strings.ts gift.pagesSettings · CHANGELOG.cs.md 3.35.0 · dirigent:spec/145 T8 -->
@@ -727,7 +744,12 @@ Die ZIP-Datei `Stammbaum – <Name> – <Jahr>.zip` enthält den Ordner `Stammba
 - **Ab App 3.37.0:** mit eingeschalteter **Verlässlichkeit der Angaben** hat der Brief einen Abschnitt über die Marken
   („Bei den Angaben in der App, auf den Seiten und im Buch steht eine kleine Marke, die zeigt, wer hinter dem Wert
   steht.“) mit der Legende der Marken, die das Paket hat ([S7.11](S7-reliability-and-verification.md#S7.11)).
+- **Ab App 3.39.0:** mit einer gewählten Liste mit Hinweis ([A7.9.3](#A7.9.3)) hat der Brief den Abschnitt **Zum
+  Ansehen empfohlen**: für jede Liste Symbol, Name und Notiz, dann höchstens 5 Personen mit Jahren, der Beziehung zum
+  Beschenkten und der Notiz zur Person, der Name mit Link auf die Personenseite. Weitere Personen als „und N weitere
+  in der App“, am Ende **In der App ansehen ›**. Ohne gewählte Liste gibt es den Abschnitt nicht.
 
+<!-- zdroj 3.39.0: app:3b635a9e src/gift-cover.ts recommendSectionHtml (COVER_LIST_PEOPLE 5, cardYears, alertRelations, alertPages, recommendMore jen s aplikací, recommendGo), src/gift-package.ts alertPages · strings.ts giftTree.cover.recommendH, recommendMore, recommendGo · ZADANI_DEV_seznam-upozornit.md §15 · dirigent:spec/189 K1.7 -->
 <!-- zdroj 3.37.0: app:001ec1a6 src/gift-cover.ts (oddíl #znacky, outputLegendHtml) · strings.ts giftCover.marksLead · dirigent:spec/167 §4 -->
 
 <!-- zdroj: app:src/gift-cover.ts buildGiftCover, giftFacts, giftLetterTemplate, giftDefaultSalutation, giftMessage (všechny čtyři tokeny) · strings.ts giftTree.salutationToken, template.none, template.xmas, cover.*, letter.langH, langName, motif, salutationH, messageH, reinsert, dateH, numbersH, guide.signature · dirigent:prace/1126-app-093-darovat-rodokmen (rozhodnutí A3, B3b tisk A4) · dirigent:spec/093 K7.1–K7.4 -->

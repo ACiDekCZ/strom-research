@@ -93,10 +93,18 @@ svůj strom. Poprvé vznikne v aplikaci nový strom, příště se aktualizuje t
 | `?send=` | pošle úpravy na adresu, kterou dal výzkum spuštěný z aplikace k poslání |
 | `?research=install` | otevře instalaci výzkumu (odkaz poslaný z telefonu) |
 | `?tree=…&research=…&person=…` | otevře strom výzkumu na zadané osobě |
+| `?tree=…&research=…&show=waiting` | otevře **Čeká na vyřízení** výzkumu stromu (při sledování v **Přehledu výzkumu**) |
+| `?tree=…&research=…&show=waiting&task=T…` | totéž u jednoho úkolu: jeho položka se otevře s detailem ([S4.4](S4-research-from-the-app.md#S4.4)) |
 
 Parametry aplikace po zpracování z adresy odebere. Po obnovení stránky během sledování se sledování tiše obnoví.
 
+- **Od aplikace 3.39.0:** odkaz s `&task=T…` otevře položku úkolu s detailem a posune ji do zorného pole: v **Přehledu
+  výzkumu**, kde ho přehled ukázat umí (sledování, otevřený přehled, odpovídající most), jinak v panelu se zvýrazněnou
+  položkou. Úkol, který už nečeká: „Úkol T… už nečeká na vyřízení.“ a oddíl se otevře jako bez `task`. Číslo jiného
+  tvaru aplikace přejde. `show=waiting` funguje od aplikace 3.21.0.
+
 <!-- zdroj: app:src/ui/research-ui.ts initExternalOpen :1088, rememberedLiveBridge · src/deep-link.ts · src/research-install.ts -->
+<!-- zdroj: app:e8d812de src/deep-link.ts (show=waiting, v3.21.0) · app:4d689f7c src/deep-link.ts DEEP_LINK_PARAMS task, parseDeepLink (researchTaskRef, jiný tvar vynechán), src/ui/research-follow-ui.ts openDeepLinkTask (waitingItemReach answered → taskNotWaiting; sledovaný nebo overviewDrawsResearch → showOverviewWaitingItem, jinak showPersonWaiting) · strings.ts deepLink.taskNotWaiting -->
 
 <a id="S1.3"></a>
 ## S1.3 Druhy stromů v aplikaci

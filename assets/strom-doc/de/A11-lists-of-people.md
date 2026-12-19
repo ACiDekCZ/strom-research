@@ -5,7 +5,7 @@ Eine Personenliste hält ausgewählte Personen des Stammbaums unter einem Namen,
 arbeiten lässt: in der Tabelle als ihr Umfang ([A6.7.19](A6-views.md#A6.7.19)), im Export und als Arbeitsliste zum
 Abhaken. Eine Liste entsteht nach einer Regel (Stammlinie, Vorfahren, Nachkommen, Forschungslinie, Filter der
 Tabelle, wann die Personen hinzukamen, eigene Regel aus Bedingungen), aus den Ergebnissen der Suche oder von Hand.
-Das Kapitel beschreibt die Strom-App 3.32.0.
+Das Kapitel beschreibt die Strom-App 3.39.0.
 
 <!-- zdroj: dirigent:spec/084-seznamy-osob (K1.1–K8.4, rozhodnutí 14. a 16. 11.) · app:714a8ab2..60265541 (dirigent:prace/1116-app-084-seznamy) · app:docs/ZADANI_DEV_seznamy-osob.md §1–§13, §15, §16 · app:src/person-lists.ts, src/person-lists-data.ts · app:CHANGELOG.cs.md 3.30.0 „Pojmenované seznamy osob“ · 3.32.0 vlastní pravidla: dirigent:spec/136-pravidla-seznamu (fáze 1, K1.1–K1.10) · app:a07c78b2..efc14cff (merge 78807628) · app:CHANGELOG.cs.md 3.32.0 „Vlastní pravidla seznamů“ -->
 
@@ -498,6 +498,9 @@ Liste.
   **Umfang ▾ → Listen verwalten…**. Tasten in der Übersicht: ↑ ↓ Auswahl, Enter umbenennen, Entf löschen, Esc
   schließt den Dialog. Auf dem Telefon wechseln sich Übersicht und Liste auf dem ganzen Bildschirm ab (‹ **Zurück zu
   den Listen**), **⋯** ist ein Panel von unten.
+- **Ab App 3.39.0:** das Detail hat den Abschnitt **Hinweisen** ([A11.11](#A11.11)); eine Liste mit Auftrag für den
+  Agenten hat unter dem Namen den Block **Auftrag** und in **⋯** **Dem Agenten übergeben…** oder **Auftrag
+  bearbeiten…** ([A11.12](#A11.12)).
 - **Gilt seit:** App 3.30.0; 3.32.0: Regel in Worten, Herkunft der Liste, **Bedingung hinzufügen…**, Frage vor dem
   Löschen einer Liste, die eine andere Liste verwendet
 
@@ -715,8 +718,288 @@ und jede ihrer Änderungen ist ein Schritt **Rückgängig**.
 - **Grenzen:** eine ältere App (ab 3.19.0) öffnet einen Stammbaum mit Listen schreibgeschützt und speichert ihn nicht,
   damit sie die Listen nicht verwirft ([A6.7.7](A6-views.md#A6.7.7)). Einen von App 3.32.0 gespeicherten Stammbaum
   (Datenversion 26) öffnet eine ältere App schreibgeschützt.
+- **Ab App 3.39.0 (Datenversion 32)** trägt eine Liste auch den Hinweis und die Notizen zu Personen
+  ([A11.11](#A11.11)) sowie den Auftrag und die Vorschläge des Agenten ([A11.12](#A11.12)). Eine ältere App öffnet
+  einen solchen Stammbaum schreibgeschützt.
 - **Gilt seit:** App 3.30.0; 3.32.0: eigene Regel, Herkunft der Liste und Änderungszeit der Person in den Daten
-  (Datenversion 26)
+  (Datenversion 26); 3.39.0: Hinweise und Liste vom Agenten (Datenversion 32)
 
 <!-- zdroj: app:0a1c0a22, c34a8e7a src/ged-lists.ts _STROM_LIST, mergeAppItems (_UPD, _DEL; chybějící nic nesmaže), src/data.ts personListsDeleted · src/ui/import-export.ts wholeFile · research:9e415881, 1d553cdc src/core/apprecords.ts lists.json · spec/168 K1.1, O4 -->
+<!-- zdroj: 3.39.0: app:abc71ebc src/version.ts v32 (PersonList.alert, personNotes; request, proposed v rámci v32) · CHANGELOG.cs.md 3.39.0 „Seznamy, které upozorňují na své osoby“ -->
 <!-- zdroj: app:src/types.ts STROM_DATA_VERSION 22 (seznamy, addedAt; app:714a8ab2) · src/data.ts:436 sanitizePersonLists při načtení · src/person-lists-data.ts onPersonDeleted, onPersonsMerged, keepPersonListData · src/research-link.ts:1903 keepPersonListData · strings.ts lists.toast.personDeleted · src/tree-manager.ts isTreeNewer, src/data.ts isNewerData · app:714a8ab2 · ZADANI_DEV „Data a rozhraní“, §16a, §16b · 3.32.0: src/version.ts v26 (PersonList.custom, origin, customUnknown, Person.changedAt aditivně; vlastní pravidlo dynamic false s personIds), src/person-lists-data.ts sanitizeCustomRule (celé, nebo customUnknown), withCustomSnapshot, onPersonsMerged, keepPersonListData (custom, origin, changedAt), src/types.ts ListTemplate v nastavení · app:5b16c6fc, efc14cff · spec 136 K1.8 -->
+
+<a id="A11.11"></a>
+## A11.11 Eine Liste, die hinweist
+
+Eine Liste kann auf ihre Personen **hinweisen**: Diese erhalten ein Zeichen mit dem Symbol der Liste, und beim
+Darüberfahren ist zu sehen, warum die Liste auf sie hinweist. Arbeitshinweise und Hinweise für Beschenkte sind
+dasselbe; sie unterscheiden sich nur darin, wo sie erscheinen.
+
+- Hinweisen kann eine feste Liste, eine Arbeitsliste und eine automatische Liste, auch **In den letzten 30 Tagen
+  hinzugefügt**. Eine automatische Liste (z. B. **Ort und Umgebung** mit **einschließlich untergeordneter Orte**,
+  [A11.2.7](#A11.2.7)) hat ein Symbol und eine Notiz der Liste, aber keine Notizen zu Personen.
+- Ausschalten löscht nichts: „Hinweis aus – Symbol, Notizen und Einstellungen bleiben.“ Eine Liste ohne Personen
+  erscheint nirgends, und das Geschenk bietet sie nicht an.
+- In der Übersicht der Listen steht das Symbol vor dem Namen, und die Art hat das Wort **weist hin** („fest · weist
+  hin · geändert …“).
+- Jede Änderung des Hinweises (Einschalten, Symbol, Notizen, **Wo hinweisen**, **Für Beschenkte**, **Hinweisen…**)
+  ist ein Schritt **Rückgängig**.
+- **Grenzen:** in einem schreibgeschützten Stammbaum ([A11.1](#A11.1)) steht im Detail statt des Schalters die
+  Zusammenfassung **Weist hin**, die Notizen nur als Text.
+- **Bedienung:** **Personenlisten** → Detail der Liste → Schalter **Hinweisen**; aus dem Menü der Person
+  **Hinweisen…** ([A11.11.2](#A11.11.2)).
+- **Gilt seit:** App 3.39.0
+
+<!-- zdroj: dirigent:spec/189-znacky-seznamu K1.1–K1.12 (K1.11 podmínka „stát (dnes)“ a „Upozornit podle státu narození“ neimplementovány: prace/1217-app-189-u3 „odloženo §12“) · app:abc71ebc, da1e3412 src/types.ts PersonListAlert, src/person-list-alerts.ts alertLists, src/ui/person-lists-ui.ts (oddíl ua-sec, rowMeta kindWord) · src/person-lists-data.ts sanitizePersonList (personNotes u automatického pryč) · strings.ts lists.alert.title, offHint, kindWord, ro, autoInfo, empty, offToast, onToast, savedToast · app:docs/ZADANI_DEV_seznam-upozornit.md §1, §18 · CHANGELOG.cs.md 3.39.0 „Seznamy, které upozorňují na své osoby“ -->
+
+<a id="A11.11.1"></a>
+### A11.11.1 Symbol, Notizen und wo hinweisen
+
+Ein Hinweis hat ein Symbol, eine Notiz der Liste, bei einer festen Liste eine Notiz zu jeder Person und Optionen, wo
+er erscheint.
+
+- **Symbol:** **Fertige Symbole** ⭐ Interessante Geschichte, 🎖 Soldat, 📜 Beleg, 📷 Foto, 🏠 Haus, ❓ Zu prüfen,
+  🕯 Erinnerung; **Anderes Emoji…** (ein Emoji); **Kurzer Text…** (1–3 Buchstaben oder Ziffern, z. B. „PL“); **Ohne
+  Symbol** (allgemeines Zeichen der App). Ein fertiges Symbol füllt einen leeren Listennamen mit seiner Bezeichnung.
+- Eine Flagge nimmt die App als Emoji nicht an: „Manche Systeme zeigen Flaggen als Buchstaben – besser ein kurzer
+  Text, z. B. PL.“ und bietet **Kurzen Text „PL“ verwenden** an.
+- **Notiz der Liste:** was der Hinweis über die Personen sagt, höchstens 500 Zeichen. **Notiz zur Person:** nur bei
+  einer festen Liste, unter dem Namen der Person im Detail (**+ Notiz hinzufügen**), höchstens 300 Zeichen. Ein
+  längerer Text wird gekürzt gespeichert, und die App sagt es („Die Notiz wurde mit 500 Zeichen gespeichert.“).
+- **Wo hinweisen** (bei der Arbeit, im Bearbeitungsmodus): **Karte im Baum** (standardmäßig an) und **Tabelle**
+  (standardmäßig aus).
+- **Geschenk:** **Für Beschenkte (Geschenk und Ansichtsmodus)**, standardmäßig aus. Eine solche Liste ist im
+  Geschenk vorausgewählt, und der Ansichtsmodus zeigt nur diese Listen ([A11.11.5](#A11.11.5)); die übrigen Hinweise
+  sind Arbeitshinweise. Bei einer Liste für Beschenkte steht über den Personen „Reihenfolge = Reihenfolge der Führung
+  im Geschenk“.
+- **Eine gelöschte Person** verschwindet samt Notiz („Auch aus 2 Listen mit Hinweis entfernt.“); bei
+  **zusammengeführten Personen** werden die Notizen beider in derselben Liste mit einer Trennlinie verbunden.
+- **Bedienung:** Detail der Liste, Abschnitt **Hinweisen**: **Symbol**, **Notiz der Liste**, **Wo hinweisen**,
+  **Geschenk**; Notiz zur Person: Enter speichert, Umschalt+Enter neue Zeile, Esc bricht ab.
+- **Gilt seit:** App 3.39.0
+
+<!-- zdroj: app:da1e3412 src/ui/person-lists-ui.ts (Symbol, Poznámka seznamu, Kde, Dárek, + Přidat poznámku), src/person-list-alerts.ts presetName, flagText · src/person-lists-data.ts ALERT_NOTE_MAX 500, ALERT_PERSON_NOTE_MAX 300, onPersonDeleted, onPersonsMerged (a + „—“ + b) · src/types.ts PersonListAlert.where výchozí {card: true, table: false}, gift false · strings.ts lists.alert.presets, prepared, otherEmoji, shortText, shortTextSub, none, noneSub, flag, useText, note, where, card, table, whereHint, giftKey, gift, giftHint, orderHint, addNote, noteKeys, noteClipped, deletedIn · ZADANI_DEV_seznam-upozornit.md §2–§4, §18 -->
+
+<a id="A11.11.2"></a>
+### A11.11.2 Hinweisen… im Menü der Person
+
+**Hinweisen…** im Menü der Person fügt die Person einer Liste mit Hinweis hinzu, mit einer Notiz zur Person, ohne
+den Weg über die Personenlisten.
+
+- Das Fenster **Auf eine Person hinweisen** bietet die festen Listen mit eingeschaltetem Hinweis an (Symbol, Name,
+  Anzahl der Personen und **für Beschenkte** oder **Arbeitshinweis**; bei einer Liste, in der die Person schon ist,
+  „schon in der Liste“). Darunter **Notiz zur Person (optional)**.
+- **+ Neuer Hinweis…:** Symbol, **Name der Liste** (nach dem Symbol vorausgefüllt), **Wo** (**Karte im Baum**,
+  **Tabelle**, **Für Beschenkte**) und die Notiz zur Person; **Erstellen und hinweisen** legt eine feste Liste mit
+  Hinweis an. Die Notiz der Liste und weitere Optionen lassen sich in den Personenlisten ergänzen.
+- Eine Person, die schon in der Liste ist: ein Feld mit ihrer bisherigen Notiz, **Speichern** und **Aus dem Hinweis
+  entfernen** (entfernt die Person aus der Liste).
+- Jede Aktion ist ein Schritt **Rückgängig** mit Meldung („{Person}: Hinweis in der Liste {Liste}“).
+- **Grenzen:** im Ansichtsmodus und in einem schreibgeschützten Stammbaum ist **Hinweisen…** nicht im Menü.
+- **Bedienung:** Menü der Person (Klick auf die Karte; am Telefon das Blatt von unten) → **Hinweisen…**
+- **Gilt seit:** App 3.39.0
+
+<!-- zdroj: app:da1e3412 src/ui/person-list-add.ts personListAlertRow (listsReadOnly, isBrowse) · src/ui/person-list-alert-ui.ts (jen !listIsAuto && alert.on) · strings.ts lists.alert.menu, dlgTitle, pickMeta, inList, newAlert, listName, whereShort, newHint, personNote, highlight, createHighlight, save, remove, toast, removedToast · ZADANI_DEV_seznam-upozornit.md §5 · spec 189 K1.8 (V1) -->
+
+<a id="A11.11.3"></a>
+### A11.11.3 Das Zeichen auf der Karte, die Blase und das Panel
+
+Eine Person aus einer Liste mit Hinweis hat auf der Karte oben links ein Schild mit den Symbolen ihrer Listen.
+
+- **Schild:** höchstens 2 Symbole und „+k“ (eine schmale Karte 1 Symbol). Reihenfolge: zuerst Listen für Beschenkte,
+  dann Arbeitslisten, darin nach Namen. Beim Herauszoomen bleibt nur ein Punkt mit dem ersten Symbol.
+- **Blase** beim Darüberfahren (nur Maus): **Hinweise**, für jede Liste Symbol, Name, die Notiz der Liste in einer
+  Zeile und die Notiz zur Person; höchstens 3 Listen, dann „und k weitere“; „Klick: Details“.
+- **Panel** nach einem Klick auf das Schild (am Telefon ein Blatt von unten): ein Reiter für jede Liste, ein Kopf mit
+  Symbol und Name, „1 von 3“ und **‹ ›** zur vorigen und nächsten Person der Liste in ihrer Reihenfolge (der Baum
+  rückt zur Person). Darunter die ganze Notiz der Liste, Name und Jahre der Person und ihre Notiz („Keine Notiz zur
+  Person.“).
+  - Bei der Arbeit: **Notiz bearbeiten** an Ort und Stelle, **Im Baum hervorheben**, **Liste öffnen**, **Aus Liste
+    entfernen**; eine automatische Liste hat weder Notiz zur Person noch Entfernen.
+  - Im Ansichtsmodus: **Person öffnen**.
+  - Esc schließt, ← → blättert durch die Personen.
+- **Eingeklappter Zweig:** der Reiter eingeklappter Eltern, Geschwister oder Kinder zeigt das Symbol (bei mehreren
+  Listen das allgemeine Zeichen) und die Anzahl der Personen mit Hinweis im eingeklappten Teil; die Blase des Reiters
+  nennt die ersten drei („Mit Hinweis: …“). Ein Klick klappt den Zweig auf und öffnet das Panel bei der ersten von
+  ihnen.
+- Ein Klick auf die Karte außerhalb des Schilds wählt die Person wie bisher. Druck, Bild und Poster haben kein
+  Zeichen.
+- **Bedienung:** Detail der Liste → **Wo hinweisen** → **Karte im Baum**
+- **Gilt seit:** App 3.39.0
+
+<!-- zdroj: app:da1e3412 src/person-list-alerts.ts alertLists (gift první, pak localeCompare jména), alertPillHtml (2 symboly + „+k“, úzká 1), alertDotHtml, alertTipHtml (3 seznamy, more, click) · src/renderer.ts alertBranchHtml (seznam 1: symbol, víc: obecná značka; jména 3 + a další), klik ua-branch (rozbalí, openAlertPanel první) · src/ui/person-list-alert-ui.ts openAlertPanel · strings.ts lists.alert.head, more, click, pos, prev, next, noPersonNote, editNote, highlightTree, openList, removeFromList, openPerson, branch, branchLine · ZADANI_DEV_seznam-upozornit.md §6–§9 · dirigent:prace/1217-app-189-u3 (zjednodušení §9) -->
+
+<a id="A11.11.4"></a>
+### A11.11.4 Hinweise in der Tabelle
+
+Bei einer Liste mit der Option **Tabelle** zeigt die Tabelle die Symbole hinter dem Namen der Person (höchstens 2
+und „+k“); Darüberfahren zeigt die Blase, ein Klick das Panel wie auf der Karte ([A11.11.3](#A11.11.3)).
+
+- Spalte **Hinweise** (Gruppe Person, standardmäßig ausgeblendet): Symbol und Name der ersten Liste mit der Notiz zur
+  Person und „+k“. Sortiert wird nach der Anzahl der Listen, dann nach dem Namen.
+- Die Personen einer Liste zeigt der Umfang der Tabelle auf die Liste ([A6.7.19](A6-views.md#A6.7.19)).
+- **Bedienung:** Detail der Liste → **Wo hinweisen** → **Tabelle**; die Spalte **Hinweise** im Panel **Spalten** der
+  Tabelle.
+- **Gilt seit:** App 3.39.0
+
+<!-- zdroj: app:da1e3412 src/ui/table-view/table-columns.ts tableAlerts (where table; v prohlížení gift), alertCell (sortKey počet + název), sloupec alert (group person, width 340) · src/person-list-alerts.ts alertCellSymsHtml, alertColumnText · strings.ts table.col.alert „Upozornění“, lists.alert.column · dirigent:prace/1217-app-189-u3 (D7: sloupec není ve výchozím pohledu) · ZADANI_DEV_seznam-upozornit.md §10 -->
+
+<a id="A11.11.5"></a>
+### A11.11.5 Zum Ansehen empfohlen: Ansichtsmodus und Geschenk
+
+Im Ansichtsmodus ([A9.9](A9-using-the-app.md#A9.9)), im gespeicherten HTML und in der App aus dem Geschenk erscheinen
+nur die Listen **Für Beschenkte**, schreibgeschützt; Arbeitslisten sind nicht zu sehen.
+
+- **Empfohlen** in der Leiste (mit dem Symbol der ersten Liste für Beschenkte und der Anzahl der Personen; am Telefon
+  die Zeile **Zum Ansehen empfohlen (n)** im Blatt **Mehr**) öffnet das Panel **Zum Ansehen empfohlen**: für jede
+  Liste Name, Notiz und die Personen mit Jahren und Notiz; ein Klick auf eine Person rückt den Baum und öffnet das
+  Panel der Person.
+- **N Personen ansehen ▶** startet eine Führung: eine Karte unten zeigt die Liste, „2 von 7“, Name, Jahre, die Notiz
+  zur Person (bei der ersten Person einer Liste auch die Notiz der Liste) und bei einer Person in mehreren Listen
+  „auch“ mit den weiteren Symbolen. Jeder Schritt stellt die Person in den Fokus und klappt ihren Zweig auf;
+  **‹ Zurück**, **Weiter ›**, **Führung beenden** (← → und Esc). Das Ende stellt den Fokus zurück, wo er war.
+- **Reihenfolge:** die Listen für Beschenkte nach Namen, die Personen in der Reihenfolge der Liste (Sortieren von
+  Hand, [A11.4](#A11.4)); eine Person in mehreren Listen nur einmal, bei der ersten.
+- **Im Geschenk** steht bei der Person auch ihre Beziehung zum Beschenkten („Urgroßonkel von Tereza“), berechnet beim
+  Erstellen des Geschenks; im eigenen Stammbaum im Ansichtsmodus gibt es keine Beziehung. Der Begleitbrief des
+  Geschenks hat einen Abschnitt mit demselben Namen ([A7.9.4](A7-book-pages-and-export.md#A7.9.4)).
+- **Grenzen:** ohne Liste für Beschenkte mit Personen gibt es die Schaltfläche nicht. Im Geschenk hat eine geschützte
+  lebende Person weder Zeichen noch Notiz noch einen Platz in der Führung
+  ([A7.9.3](A7-book-pages-and-export.md#A7.9.3)).
+- **Bedienung:** Detail der Liste → **Geschenk** → **Für Beschenkte (Geschenk und Ansichtsmodus)**; im Ansichtsmodus
+  **Empfohlen**.
+- **Gilt seit:** App 3.39.0
+
+<!-- zdroj: app:da1e3412 src/ui/person-list-alert-ui.ts (recommend: jen isBrowse, tourSteps: seznamy v pořadí alertLists, osoba jednou s notes všech, listNote u první), src/person-list-alerts.ts alertIndex mode browse (jen gift) · app:3b635a9e src/gift-alerts.ts (V3 relations při tvorbě), startAlertTour (konec vrátí obdarovaného), D3 vztah ne ve vlastním stromu · strings.ts lists.alert.recommend, recommendAria, recommendTitle, recommendRow, recommendLead, tourStart, tourEnd, tourPrev, tourNext, tourClose, tourAlso, tourPos · ZADANI_DEV_seznam-upozornit.md §11, §14 · dirigent:prace/1217-app-189-u4 (pořadí prohlídky = pořadí panelu: pro obdarované, pak podle názvu) -->
+
+<a id="A11.12"></a>
+## A11.12 Eine Liste vom Agenten
+
+Eine Liste lässt sich dem Agenten der Forschung in Worten auftragen („Soldaten des Ersten Weltkriegs mit belegter
+Quelle“). Der Agent geht den Stammbaum durch und fügt einer festen Liste die Personen hinzu, auf die der Auftrag
+passt, jede mit Grund und Quelle. Die Liste lässt sich danach weiter von Hand bearbeiten.
+
+- Der Auftrag bleibt bei der Liste; die Liste ist nicht automatisch, lässt sich aber jederzeit erneut ergänzen
+  (**Nach Auftrag ergänzen**, [A11.12.3](#A11.12.3)).
+- Personen vom Agenten haben das Zeichen **KI** (en **AI**), bis ein Mensch sie bestätigt ([A11.12.2](#A11.12.2)).
+- Sonst ändert der Agent nichts im Stammbaum; von Hand entfernte Personen bringt er nicht zurück.
+- Den Auftrag einer Liste gibt nur ein Mensch, nie der Agent ([A11.12.4](#A11.12.4)).
+- **Grenzen:** nötig sind Strom Research 1.44.0 oder neuer mit Agent (kein Strom-Archiv und keine Forschung, die auf
+  einen Agenten wartet), der Computer mit der Forschung und ein Stammbaum, der sich ändern lässt. Mit einer älteren
+  Forschung wird die Aktion nicht angeboten. Läuft die Forschung nicht, ist sie grau angeboten: „Eine Liste vom
+  Agenten lässt sich anfordern, wenn die Forschung läuft.“
+- **Bedienung:** **Personenlisten** → **Neue Liste…** → **Auftrag für den Agenten**; ⋯ einer festen Liste → **Dem
+  Agenten übergeben…** (eine Liste mit Auftrag: **Auftrag bearbeiten…**); Terminal `strom list`.
+- **Gilt seit:** App 3.39.0, Forschung 1.44.0
+
+<!-- zdroj: dirigent:spec/190-seznamy-od-agenta K1.1, K1.2, W2, W3, W5, W6 (W4 popis seznamu a odhad délky zatím ne: rozhodnutí 17. 12., prace/1217-app-190-u4 „Navazuje“) · app:102d8393, ae228731, 93f96358, 814353ad src/ui/person-list-agent-ui.ts listAgentGateOf (agent, onComputer, LISTS_AGENT_FEATURE, deviceAllows, readOnly; offRun), listAgentMenuMode (ne automatický), src/ui/person-list-agent-detail.ts · strings.ts lists.agent.tile, tileSub, offRun, menuGive, menuEdit, reqHint, proposedSr · app:e702cb3b (odznak KI/AI podle jazyka) · research:f895fdf4, e8e4f34e (`strom list`, druh úkolu list) · CHANGELOG.cs.md 3.39.0, research CHANGELOG.cs.md 1.44.0 „Seznamy a odpovědi z aplikace Strom“ -->
+
+<a id="A11.12.1"></a>
+### A11.12.1 Der Auftrag und die Aufgabe in der Warteschlange der Forschung
+
+Der Auftrag wird im Fenster **Neue Liste…** auf der Kachel **Auftrag für den Agenten** geschrieben („der Agent wählt
+Personen nach einer Beschreibung“).
+
+- **Welche Personen die Liste enthalten soll:** der Auftrag in Worten, höchstens 2.000 Zeichen (Zähler ab 1.600).
+  **Beispiele** fügen einen fertigen Auftrag ein: **Soldaten des Ersten Weltkriegs**, **Geboren im Ort ohne
+  Quelle**, **Auswanderer nach Amerika**, **Frauen ohne Geburtsnamen**.
+- Der Name der Liste ergibt sich aus dem Auftrag, wenn keiner geschrieben wird. Auf der Kachel lässt sich gleich
+  **Hinweisen** mit Symbol und Optionen einschalten ([A11.11](#A11.11)), so ist die Liste sofort fürs Geschenk bereit.
+- **Liste erstellen** stellt die Aufgabe: „Aufgabe gestellt. Die Liste „{Name}“ entsteht, wenn der Agent sie
+  bearbeitet hat.“ Die Aufgabe steht in der Warteschlange der Forschung an erster Stelle. Bis dahin steht die Liste
+  in der Übersicht der Personenlisten mit dem Zustand **wartet in der Warteschlange** oder **der Agent arbeitet**:
+  „Die Liste entsteht, wenn der Agent sie bearbeitet hat; sie kommt mit dem nächsten Abgleich des Stammbaums. Bis
+  dahin kennt sie nur diese App.“
+- In der **Warteschlange** der Forschung hat die Aufgabe die Zeile „Liste „{Name}“: {Auftrag}“ mit **Liste
+  öffnen ›**. Eine verworfene Aufgabe: „Aufgabe verworfen – die Liste „{Name}“ entsteht nicht.“ (**Rückgängig**
+  holt sie zurück).
+- Wenn der Agent die Liste bringt: „Liste „{Name}“ vom Agenten: N Personen, k zu prüfen“ mit **Öffnen ›**. Im
+  Detail hat die Liste unter dem Namen „Vom Agenten erstellt · {Datum}“.
+- Die Schaltfläche ist grau mit einem Grund: die Forschung läuft nicht, der Auftrag fehlt, der Auftrag ist länger als
+  2.000 Zeichen, eine Liste mit diesem Namen gibt es schon, die Liste ist zu groß, die Forschung hat gerade keinen
+  Agenten. Ist die Forschung beschäftigt, versucht es die App erneut („Die Forschung ist beschäftigt – nächster
+  Versuch in {s} s.“, **Nicht erneut versuchen**).
+- **Grenzen:** die Aufgabe stellt nur der Computer mit der Forschung; auf einem Gerät ([S5](S5-phone.md)) lässt sich
+  der Auftrag nur bearbeiten („Ergänzen geht am Computer mit der Forschung.“). Der Agent ergänzt nur eine feste
+  Liste.
+- **Bedienung:** **Personenlisten** → **Neue Liste…** → **Auftrag für den Agenten** → **Liste erstellen**; ⋯ einer
+  Liste → **Dem Agenten übergeben…** / **Auftrag bearbeiten…** (**Nur speichern**, **Speichern und ergänzen**);
+  Terminal `strom list task`.
+- **Gilt seit:** App 3.39.0, Forschung 1.44.0
+
+<!-- zdroj: app:ae228731, cdfe4deb src/ui/person-list-agent-ui.ts (LIST_REQUEST_MAX 2000, LIST_REQUEST_COUNT_FROM 1600 briefCountText, listAgentWhy pořadí důvodů, listAgentErrorView, insertListTemplate, newListAgentDefaultName deriveListName, alertBlockHtml, pendingListsShown, listQueueRowText) · src/ui/person-list-agent-detail.ts computerOnly · strings.ts lists.agent.reqLabel, tplLabel, tpl, create, whyEmpty, whyTaken, whyOver, whyOff, whyLarge, whyAgent, errBusy, errBusyStop, toastSent, stQueued, stRunning, pendLead, toastArrived, open, queueRow, openList, toastDropped, saveOnly, saveAndFill, computerOnly, errAuto · lists.origin.agent · research: `strom help list task` („as a task first in the queue“) -->
+
+<a id="A11.12.2"></a>
+### A11.12.2 Vorschläge des Agenten: Zu prüfen und Bestätigen
+
+Personen, die der Agent hinzugefügt hat, sind Vorschläge: im Detail der Liste haben sie hinter dem Namen das Zeichen
+**KI**, unter dem Namen den Grund (die Notiz zur Person) mit den Quellen des Stammbaums, auf die er sich stützt, und
+**✓ Bestätigen**.
+
+- **Zu prüfen n** zeigt nur die unbestätigten Vorschläge; **Alle bestätigen (n)** bestätigt sie auf einmal (ein
+  Schritt **Rückgängig**).
+- Das Bearbeiten der Notiz einer vorgeschlagenen Person bestätigt sie.
+- Das Detail zeigt den **Auftrag** (zwei Zeilen, **Ganzer Auftrag ›**) und „Gestellt am {Datum} · Agent zuletzt
+  {Datum}“.
+- Hat der Agent niemanden gefunden: „Der Agent hat noch niemanden gefunden, auf den der Auftrag passt.“
+- **Grenzen:** der Grund hat höchstens 300 Zeichen samt den Namen der Quellen, höchstens 5 Quellen. Außerhalb der
+  Personenlisten erscheint das Zeichen **KI** nicht. Das Geschenk, **An Verwandte senden** und Ausgaben, die Lebende
+  schützen, tragen die Liste ohne Auftrag und ohne Vorschläge, als fertige feste Liste; die Sicherung behält beides.
+- **Bedienung:** Detail der Liste: **✓ Bestätigen**, **Zu prüfen n**, **Alle bestätigen (n)**; Terminal
+  `strom list show`.
+- **Gilt seit:** App 3.39.0, Forschung 1.44.0
+
+<!-- zdroj: app:93f96358 src/ui/person-list-agent-detail.ts (§6: značka AI za jménem, ✓ Potvrdit, důvod = poznámka osoby s prameny, filtr Ke kontrole, Potvrdit vše; mimo Seznamy osob značka nikde) · src/data.ts:3121 potvrzení jedním krokem Zpět, :3263 úprava poznámky navržené osoby ji potvrdí · src/person-lists-data.ts withoutAgentWork (Dárek, sdílení, chráněné výstupy; záloha drží) · strings.ts lists.agent.reqKey, reqMeta, wholeReq, proposedTitle, confirm, filterReview, confirmAll, toastConfirmed, noneFound · research:prace/1217-vyzkum-190-u1 (poznámka ≤ 300 grafémů, prameny ≤ 5) · spec 190 W3, rozhodnutí 17. 12. N2 -->
+
+<a id="A11.12.3"></a>
+### A11.12.3 Nach Auftrag ergänzen und Von Hand entfernt
+
+**Nach Auftrag ergänzen** lässt den Agenten erneut über den gespeicherten Auftrag laufen: Der Agent fügt nur neue
+Personen hinzu; die Personen in der Liste und die von Hand entfernten bleiben, wie sie sind.
+
+- Eine Person, die von Hand aus einer Liste mit Auftrag oder mit Vorschlägen des Agenten entfernt wurde, wird gemerkt:
+  die Meldung „… Der Agent fügt sie nicht wieder hinzu.“ Das Detail hat den Link **Von Hand entfernt: n ›** mit der
+  Liste dieser Personen und **Zurück in die Liste**; „Ergänzen nach Auftrag oder Regel bringt sie nicht zurück.“
+- Ergebnis des Ergänzens: „{Liste}: der Agent hat N Personen hinzugefügt“ oder „{Liste}: der Agent hat keine
+  weiteren Personen gefunden“.
+- Eine offene Aufgabe der Liste zeigt statt **Nach Auftrag ergänzen** ihren Zustand. Der Auftrag wird nicht erneut
+  gestellt, solange die Aufgabe in der Warteschlange ist („Auftrag gespeichert; die Aufgabe der Liste ist schon in der
+  Warteschlange.“).
+- **Auftrag bearbeiten…**: der neue Auftrag gilt für das nächste Ergänzen.
+- **Bedienung:** Detail der Liste → **Auftrag** → **Nach Auftrag ergänzen**; ⋯ einer Liste → **Auftrag
+  bearbeiten…**; Terminal `strom list task "{Liste}"`.
+- **Gilt seit:** App 3.39.0, Forschung 1.44.0
+
+<!-- zdroj: app:814353ad, ae847bdd src/data.ts removePersonsFromList (toastRemovedAgent u seznamu s request nebo proposed) · src/ui/person-list-agent-detail.ts (otevřený úkol místo Doplnit) · strings.ts lists.agent.fill, fillHint, toastRemovedAgent, removedLink, removedTitle, removedLead, putBack, toastPutBack, toastAdded, toastNone, toastAgain, editLead · research: `strom help list task` („the same task while it is open, else a new one“), list.removed · spec 190 K1.2, W2 -->
+
+<a id="A11.12.4"></a>
+### A11.12.4 Listen im Terminal: strom list
+
+Die Forschung kennt die Listen der App, und der Agent arbeitet mit ihnen über die Befehle `strom list`.
+
+| Befehl | Was er tut |
+|---|---|
+| `strom list ls` | die Listen: Anzahl der Personen, Auftrag, vom Agenten vorgeschlagene Zeilen |
+| `strom list show <Liste>` | wer in der Liste ist und warum (Notiz, Vorschlag oder Mensch), wer von Hand entfernt wurde, der Auftrag |
+| `strom list create <Name>` | eine neue leere feste Liste (`--request` der Auftrag; nur ein Mensch) |
+| `strom list add <Liste> P…` | fügt Personen mit Grund (`--why`, höchstens 300 Zeichen) und Quelle (`--source S…`) hinzu |
+| `strom list remove <Liste> P…` | entfernt Personen |
+| `strom list note <Liste> P… "<Text>"` | Notiz zur Person in der Liste (`""` löscht sie) |
+| `strom list task [<Liste>]` | der Auftrag der Liste als Aufgabe an erster Stelle der Warteschlange (`--new <Name> --request "<Worte>"`) |
+
+- **Prüft der Code:**
+  - die Zeilen des Agenten sind Vorschläge, bis ein Mensch sie bestätigt; der Agent muss einen Grund angeben;
+  - der Agent überschreibt keine Notiz eines Menschen, entfernt keine Person, die ein Mensch hinzugefügt hat, und
+    fügt eine Person, die ein Mensch entfernt hat, nicht wieder hinzu;
+  - eine automatische Liste liest der Agent nur;
+  - `strom list task` und `strom list create --request` werden jedem Agenten verweigert (in einer Sitzung und in
+    seinem Terminal): der Auftrag ist das Wort eines Menschen. In einem Strom-Archiv wird keine Aufgabe einer Liste
+    gestellt;
+  - der Name einer Liste ist in der Forschung eindeutig (ohne Rücksicht auf Groß- und Kleinschreibung und
+    diakritische Zeichen), der Auftrag höchstens 2.000 Zeichen;
+  - eine Person wird nur in eine Liste geschrieben, wenn sie im Stammbaum ist, eine Quelle nur eine bestehende (S…).
+- Listen gehen mit dem gewöhnlichen Abgleich zwischen App und Forschung ([A11.10](#A11.10)).
+- **Bedienung:** Terminal `strom list …`; Einzelheiten `strom help list <Befehl>`.
+- **Gilt seit:** Forschung 1.44.0
+
+<!-- zdroj: research:f895fdf4, 5dd025bc, e8e4f34e src/commands (strom list ls|show|create|add|remove|note|task), `strom help list` a `strom help list <příkaz>` · dirigent:prace/1217-vyzkum-190-u1 Výsledek (model hrozby: list.by-person, list.removed, list.auto, list.session, list.agent, list.large; poznámka ≤ 300, název ≤ 120, zadání ≤ 2000, osoba jen existující P…, prameny S… ≤ 5) · prace/1217-vyzkum-190-u1-opravy (list task a create --request odmítne každého agenta, isAgent) · research:CHANGELOG.cs.md 1.44.0 -->

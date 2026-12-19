@@ -119,7 +119,7 @@ test("the relay: no program from the research, the shared folder or the temporar
   }
 });
 
-test("git of a research runs no hook, fsmonitor or signing program of its .git, and refuses one whose config would run a program", withGit, () => {
+test("git of a research runs no hook, fsmonitor or signing program of its .git, and refuses one whose config would run a program", withGit, (t) => {
   const w = new World();
   try {
     const repo = path.join(w.dir, "strom");
@@ -132,7 +132,10 @@ test("git of a research runs no hook, fsmonitor or signing program of its .git, 
     for (const h of ["pre-commit", "commit-msg", "post-commit", "reference-transaction", "post-checkout", "pre-auto-gc"]) fs.writeFileSync(path.join(repo, ".git", "hooks", h), script, { mode: 0o755 });
     const monitor = path.join(w.dir, "monitor.sh");
     fs.writeFileSync(monitor, script, { mode: 0o755 });
-    assert.equal(git("config", "core.fsmonitor", monitor).status, 0);
+    // an fsmonitor of git's own config (the person's global one): never started for a research (GIT_SAFE); one of the
+    // research's own config is refused below as the other keys
+    fs.writeFileSync(process.env.GIT_CONFIG_GLOBAL!, `[core]\n\tfsmonitor = ${monitor}\n`);
+    t.after(() => fs.writeFileSync(process.env.GIT_CONFIG_GLOBAL!, ""));
     assert.equal(git("config", "commit.gpgSign", "true").status, 0);
     assert.equal(git("config", "gpg.program", monitor).status, 0);
     fs.writeFileSync(path.join(repo, "a.txt"), "Lhota\n");
@@ -151,7 +154,7 @@ test("git of a research runs no hook, fsmonitor or signing program of its .git, 
     // what would make git run a program, set in the research's config: refused before git starts
     const included = path.join(w.dir, "included.gitconfig");
     fs.writeFileSync(included, `[core]\n\tfsmonitor = ${monitor}\n`);
-    for (const [key, value] of [["filter.lhota.clean", monitor], ["diff.lhota.textconv", monitor], ["include.path", included], ["merge.lhota.driver", monitor], ["hook.lhota.command", monitor], ["core.worktree", w.dir]] as const) {
+    for (const [key, value] of [["filter.lhota.clean", monitor], ["diff.lhota.textconv", monitor], ["include.path", included], ["merge.lhota.driver", monitor], ["hook.lhota.command", monitor], ["core.worktree", w.dir], ["core.fsmonitor", monitor], ["core.fsmonitor", "true"]] as const) {
       assert.equal(git("config", key, value).status, 0);
       const bad = unsafeGitSettings(repo);
       assert.equal(bad?.key.toLowerCase(), key.toLowerCase(), key);

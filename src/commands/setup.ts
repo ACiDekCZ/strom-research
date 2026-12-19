@@ -50,7 +50,9 @@ import { claudeConfigDir, claudeLoggedIn, claudeLoginCommand } from "../core/cla
 import { backupBefore, backupSaid, lastBackupLine } from "../cli/backups.ts";
 import { BACKUP_SAID_DAYS, lastBackup, type BackupRecord } from "../core/backup.ts";
 import { planMove, planUseExisting, researchHome, sameFolder, useExistingHome, type UsePlan } from "../core/relocate.ts";
-import { knownTreesIn } from "../core/tree.ts";
+import { findTreeUpwards, knownTreesIn } from "../core/tree.ts";
+import { treeKnown } from "../core/remember.ts";
+import { readJsonIfExists } from "../core/json.ts";
 import { parseArchivePace, parseBrowserPace } from "../core/terms.ts";
 import { BROWSER_PACE, HUMAN_PACE } from "../core/net.ts";
 import { appOpensLinks, appUrlSetting, researchUrl, stromAppUrl, stromAppState } from "../core/stromapp.ts";
@@ -450,8 +452,14 @@ function diagnoseInto(
     // the trees' folder and the trees known elsewhere that lie there — what the home's line said already left out
     const treeFolders = [...new Set([ctx.settings.trees()?.value, ...trees.map((k) => k.root)].filter((p): p is string => inProgram(p)))];
     const treesIn = treeFolders.filter((p) => !(homeIn && holdsPath(home.value, p)) && !treeFolders.some((o) => o !== p && holdsPath(o, p)));
+    // the research of this folder strom does not know (outside the trees' folder, never remembered): links of the Strom
+    // app do not find it — said, with what adds it (K074; its bridge or its menu remembers it too)
+    const here = findTreeUpwards(ctx.cwd);
+    const unknownHere = here && !treeKnown(ctx.settings, here) ? (readJsonIfExists<TreeConfig>(path.join(here, "strom.json"))?.name ?? path.basename(here)) : undefined;
+    const listed = trees.length ? trees.map((k) => said(k.name)).join(", ") : t("ui.doc.none");
     if (treesIn.length) add("trees", "warn", treesIn.map(program).join(" · "), "strom setup");
-    else add("trees", "ok", trees.length ? trees.map((k) => said(k.name)).join(", ") : t("ui.doc.none"));
+    else if (unknownHere !== undefined) add("trees", "warn", `${listed} · ${t("ui.doc.trees.unknown", { name: said(unknownHere) })}`, "strom trees use .");
+    else add("trees", "ok", listed);
     // the disk: what strom keeps beside each research (strom tidy frees it), the shared scans (only said)
     const named = new Set<string>();
     let beside = 0;
@@ -1283,6 +1291,7 @@ const FALLBACKS: Record<string, (s: Context["settings"], tree: TreeConfig | unde
   "books.minTasks": (s, tree) => String(s.booksMinTasks(tree)),
   "search.ageMargin": (s, tree) => String(s.ageMargin(tree)),
   "queue.suggestPersons": (s, tree) => String(s.suggestLines(tree).persons),
+  "queue.suggestAgainDays": (s, tree) => String(s.suggestLines(tree).againDays),
   "gedcom.for": () => "both",
   // unset, a file going out has the living as initials (spec 166 K1.7) and the files of output/ all their details: said
   // both, never "full" alone (a reader of the value alone would think --out gives everything)
@@ -1291,10 +1300,12 @@ const FALLBACKS: Record<string, (s: Context["settings"], tree: TreeConfig | unde
   "stories.sources": () => "yes",
   "stories.history": () => "yes",
   "houses.look": () => "on",
+  "houses.privatePictures": () => "off",
   "sync.edits": () => "conflict",
   "sync.review": () => "off",
   "read.sourceTask": () => "ask",
   "run.confirm": () => "ask",
+  "run.gate.anyway": () => "ask",
   "sort.confirm": () => "ask",
   "hypotheses.decide": () => "agent",
   "excerpts.quality": (s, tree) => s.excerpts(tree).quality,
@@ -1372,6 +1383,7 @@ function effective(ctx: Context, def: SettingDef, recordset?: string): { value: 
   if (def.key === "census") return { value: "off", source: "default" };
   if (def.key === "houses") return { value: "off", source: "default" };
   if (def.key === "intake.auto") return { value: "off", source: "default" };
+  if (def.key === "regions.auto") return { value: "off", source: "default" };
   if (def.key === "experiments.historyPace") return { value: ctx.settings.historyPace(tree), source: "default" };
   if (def.key === "experiments.historyMode") return { value: ctx.settings.historyMode(tree), source: "default" };
   if (def.key === "experiments.historyPlaces") return { value: "off", source: "default" };
@@ -1795,6 +1807,46 @@ function intakeDecision(ctx: Context, key: string, value: string | number | unde
 }
 
 /**
+ * Pictures of a house for private use (spec 145 T15, houses.privatePictures on): turned on by the person alone — their
+ * terminal, the menu, a window of the system the agent can neither see nor click, or the Strom app (the bridge writes in
+ * the app's environment: the person's decision there, no window); an agent never turns it on (what it takes in would go
+ * beyond a free licence). Off is anyone's.
+ */
+function privatePicturesDecision(ctx: Context, key: string, value: string | number | undefined, scope: "tree" | "user"): void {
+  if (key !== "houses.privatePictures") return;
+  const { now, next } = layerChange(ctx, key, value, scope);
+  if (next !== "on" || now === "on") return;
+  if (ctx.env.STROM_FOR_APP === "1" && !isAgent(ctx.env)) return;
+  const forTree = scope === "tree" ? " --for-tree" : "";
+  ctx.requireHuman(
+    scope === "tree" ? "Take in pictures of a house without a free licence too in this research, for private use?" : "Take in pictures of a house without a free licence too, for private use, in every research on this computer?",
+    `strom config set houses.privatePictures on${forTree}`,
+    "houses.privatePictures",
+    ui(ctx.uiLang(), scope === "tree" ? "ui.consent.pictures.tree" : "ui.consent.pictures"),
+  );
+}
+
+/**
+ * Frames on photos proposed by the agent by itself when a file is sorted as a photo (spec 188, regions.auto on): turned
+ * on by the person alone — their terminal, the menu, a window of the system the agent can neither see nor click, or the
+ * Strom app (the bridge writes in the app's environment: the person's decision there, no window); an agent never turns
+ * it on (it spends the plan unasked). Off is anyone's.
+ */
+function regionsDecision(ctx: Context, key: string, value: string | number | undefined, scope: "tree" | "user"): void {
+  if (key !== "regions.auto") return;
+  const { now, next } = layerChange(ctx, key, value, scope);
+  if (next !== "on" || now === "on") return;
+  if (ctx.env.STROM_FOR_APP === "1" && !isAgent(ctx.env)) return;
+  const forTree = scope === "tree" ? " --for-tree" : "";
+  ctx.requireHuman(
+    scope === "tree" ? "Let the agent propose frames of the people and houses on photos sorted in this research?" : "Let the agent propose frames of the people and houses on photos sorted, in every research on this computer?",
+    `strom config set regions.auto on${forTree}`,
+    "regions.auto",
+    ui(ctx.uiLang(), scope === "tree" ? "ui.consent.regions.tree" : "ui.consent.regions"),
+  );
+}
+
+/**
  * A sort of the material without the question about its paid readings (sort.confirm no, spec 102 U8): a standing yes
  * to what the readers spend — turned on by the person alone, their yes in a terminal too (a window where an agent asks),
  * or their switch in the Strom app on this computer (the bridge; never a device of the home network nor an agent: 403
@@ -1840,6 +1892,8 @@ export function setTreeSetting(ctx: Context, key: string, value: string | number
   censusDecision(ctx, key, value, "tree");
   housesDecision(ctx, key, value, "tree");
   intakeDecision(ctx, key, value, "tree");
+  privatePicturesDecision(ctx, key, value, "tree");
+  regionsDecision(ctx, key, value, "tree");
   addonsDecision(ctx, key, value, "tree");
   experimentsDecision(ctx, key, value, "tree");
   browserDecision(ctx, key, value, "tree");
@@ -1984,6 +2038,8 @@ async function setUserSetting(ctx: Context, key: string, value: string | number 
   censusDecision(ctx, key, value, "user");
   housesDecision(ctx, key, value, "user");
   intakeDecision(ctx, key, value, "user");
+  privatePicturesDecision(ctx, key, value, "user");
+  regionsDecision(ctx, key, value, "user");
   if (!(await sortDecision(ctx, key, value, "user"))) return false;
   const pace = await askPace(ctx, key, value);
   browserDecision(ctx, key, value, "user");
@@ -2037,6 +2093,18 @@ async function setUserSetting(ctx: Context, key: string, value: string | number 
         value ? `strom config set run.gate ${value}` : "strom config unset run.gate",
         "run.gate",
         ui(ctx.uiLang(), value ? "ui.consent.gate.set" : "ui.consent.gate.unset", { name: String(value ?? s.runGate()) }),
+      ))
+    )
+      return false;
+  // Tasks a person starts by hand started past the gate's answer without the question (a standing "start anyway"):
+  // turned on by the user alone, their yes in a terminal; asking again is anyone's.
+  if (key === "run.gate.anyway" && value === "start" && s.runGateAnyway() !== "start")
+    if (
+      !(await ctx.requireHumanYes(
+        "Start the tasks you start by hand without asking when the gate of working alone would not start them?",
+        "strom config set run.gate.anyway start",
+        "run.gate.anyway",
+        ui(ctx.uiLang(), "ui.consent.gate.anyway"),
       ))
     )
       return false;

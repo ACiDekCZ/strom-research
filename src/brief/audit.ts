@@ -81,6 +81,9 @@ function peopleText(tree: Tree, r: HealthReport): string | undefined {
 
 function stepsText(r: HealthReport): string | undefined {
   const b = r.builtin as Partial<HealthBuiltin> | undefined;
-  if (!b?.steps?.length) return undefined;
+  // asked from the app (strom health --ai --later): the report gets its built-in part a minute later — until then the
+  // agent counts the steps itself (1217)
+  if (!b) return r.ai.length ? "## The built-in steps to order (strom audit order <kind>[:<subject>] --why)\nnot in the report yet: strom health --json says them (its steps)" : undefined;
+  if (!b.steps?.length) return undefined;
   return ["## The built-in steps to order (strom audit order <kind>[:<subject>] --why)", ...b.steps.map((s) => `- ${s.kind}${s.subject ? `:${s.subject}` : ""}${s.count !== undefined ? ` (${s.count})` : ""}`)].join("\n");
 }

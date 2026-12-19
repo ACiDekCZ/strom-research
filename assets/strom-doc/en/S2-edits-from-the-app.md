@@ -202,7 +202,7 @@ rules are in [R5.2](R5-conflicts.md#R5.2); transcriptions of sources from the ap
 - **From research 1.34.0:** `strom sync` also compares the note of an event, from the GEDCOM file and from the
   app's JSON alike, three ways: a note the research
   does not have it fills in; a note the user changed since the last handover it corrects (the previous one stays in
-  the note's history); a note changed on both sides it leaves to a choice. A removed note removes nothing. The lines
+  the note's history); a note changed on both sides it leaves to a choice. A removed note removes nothing (from research 1.44.0 it does, [S2.3.4](#S2.3.4)). The lines
   the export writes into a note (the state, the words of the entry, ages), the research's own lines and the note the
   app gives each copy of a shared event do not count as an edit. The edit can be undone. A sync started by the agent
   changes neither the user's note nor the note of an imported fact. A new fact from the app does not carry its note
@@ -347,6 +347,54 @@ orders the person's families in its files by it.
 - **Since:** research 1.38.0, app 3.33.0
 
 <!-- zdroj: research:c738aa1c src/core/sync.ts planSync marriage.order (famsManual, user / pick bez base s vlastním ručním; remove jen knows: strom-json dataVersion ≥ APP_DATA_FAMS_ORDER 28 nebo appKnowsFamsOrder, !partial, b.famsManual, o.famsManual), apply (remove jen person = tree.personWrites, jinak kept; families zůstanou, manual pryč; undo person.order) · src/commands/sync.ts:237 ui.sync.do.order(.dates|.kept), ui.sync.do.pick · assets/lang/cs.json ui.sync.marriage.order, marriage.order.dates, do.order* · src/gedcom/export.ts familiesInOrder, _STROM_FAMS_ORDER jen Strom soubor (appKnowsFamsOrder, liveged.ts unknown true) · src/core/stromapp.ts APP_KNOWS_FAMS_ORDER · research:583fde87, 1d4311d0, d0b1974e (importGedcom fromApp, importStromJson manualOrder; married.ts; live.ts BRIDGE_FEATURES person.marriageOrder) · app:81fd1055 src/research-link.ts keepMarriageOrder (MARRIAGE_ORDER_FEATURE; REFN osob a partnerů; načtení, navazující načtení, rozpor) · spec 152 -->
+<a id="S2.3.4"></a>
+### S2.3.4 Removed and rewritten in the app: notes, names, stories, materials and a source
+
+The research compares the tree it is sent three ways: with the state the app last got from the research and with the
+research's state now. What the user removed or rewrote in the app and the research has not changed since, the
+research writes as the user's edit. Nothing is deleted for good: the previous wording stays in the history and can be
+brought back.
+
+| Fact | Removed in the app | Rewritten in the app | Brought back in the research |
+|---|---|---|---|
+| the note of a person and of a couple | retracted with the reason "removed in the Strom app"; only some lines removed = a correction | a correction in place, never a second note beside it | `strom note restore` |
+| the note of an event | the removed lines go; no line left = the note gone | a correction ([S2.3](#S2.3)) | `strom sync undo` |
+| the note of a participant | retracted | a correction ([S2.3.2](#S2.3.2)) | `strom sync undo` |
+| a further name the user or an imported family tree gave | retracted with its history | the new one written, the old one retracted, never two names | `strom name restore` |
+| the story of a person or a family | set aside with the reason | replaces the research's story, the previous one set aside | `strom story restore` |
+| the note of a material | retracted with the reason | a correction with history | `strom note restore` |
+| the author and the archive of a source | removed (the archive only the source's own archive, not the book's archive) | written, the previous one in the history | `strom sync undo` |
+
+- **Enforced by the code:**
+  - **changed on both sides:** what the research changed since the handover is neither retracted nor rewritten. A
+    rewritten note, story, author or archive of a source is then a choice in the research; what was removed is only
+    reported, with the command that removes it in the research (`strom note retract …`, `strom name retract …`,
+    `strom story retract …`, `strom input edit I… --title ""`);
+  - **without the state the send starts from** (an older research, the first send): nothing is retracted, it is only
+    reported; a rewritten story, author and archive of a source are a choice in the research;
+  - a name from a record stays and is reported. A transcription and a page of a source removed in the app are only
+    reported, with `strom source show`: a send never retracts the words of a record;
+  - a note the app shortened and the birth note the app keeps in the person's note do not count as an edit. A file
+    of the app that carries the date of no material (sent by hand through `strom sync`, say) removes no date of a
+    material;
+  - a send in which something is missing and the research did not retract it never says "nothing new": it says the
+    number of changes not written and the command. An unchanged tree is 0 changes with no message;
+  - **a sync started by the agent** neither retracts nor rewrites the note of an event, the note of a participant or
+    the user's further name, it only says so. A story the file brings it writes as a draft for a person to approve
+    ([R6.3.2](R6-awaiting-action.md#R6.3.2)); the preview says so first ("written as a draft of the story — the user
+    approves it").
+- **A source has an author:** `strom source add|edit --author "…"` (empty deletes it), `strom source show`; the
+  export carries it as the source's author. From the app the research reads it from the author field, or from the
+  line "Author: …" of the source's note.
+- **In the app:** a change not written in **What was written** ([S2.5.1](#S2.5.1)) says what it is about: **Story**,
+  **Source author**, **Source archive**, **Attachment detail (title)** or **Attachment details (date, note)**.
+- **Controls:** terminal: `strom note restore`, `strom name restore`, `strom story restore P…`,
+  `strom story show P… --history`, `strom person show P…` (the person's story), `strom sync undo I…`. App: only the
+  send.
+- **Since:** research 1.44.0; what a change not written is about since app 3.39.0
+
+<!-- zdroj: research:d2c532b8 (hláška místo „nic nového“), 54b21fae, 76d6d840 (poznámka osoby a páru), 2aecce96 (starší kopie bez _STROM_HEAD), 6bbfc776 (poznámka faktu a účastníka, další jméno, přepis a strana pramene), 10f73327 (agentův sync: poznámka faktu, účastníka, jméno uživatele jen sync.origin), f2c08123, 6902b7ed (materiály, datum jen s daty souborů), 1735c17a (vyprávění: story restore|retract, story show --history, person show), 234da68c (autor a archiv pramene, source add|edit --author, AUTH, řádek „Author|Autor:“), f6279a60, fc6a7170 (agentův sync: vyprávění jako koncept, náhled) · src/core/sync.ts storyDiff, notesDiff, mediaGone · assets/lang/cs.json ui.sync.do.story.draft · app:9d01c92f strings.ts sync.nwWhat · CHANGELOG.cs.md 1.44.0 · dirigent:spec/195 -->
+
 <a id="S2.4"></a>
 ## S2.4 A Strom archive and a research without an agent
 
@@ -443,6 +491,8 @@ such change, with the reason in the app's words.
 - The line of a new citation the research did not take names every cited source the tree has, a source new in the
   app too.
 - A later state of the research fills in the same list without a message.
+- **What the change is about:** from app 3.39.0 the line of a change not taken also names a story, the author of a
+  source, the archive of a source and the details of an attachment ([S2.3.4](#S2.3.4)).
 - **A list of people and a table view** ([S2.2.4](#S2.2.4)) the research did not take have a row "list of people" or
   "table view" · name and the reason: "the research could not read it; it stays only here in the app", or "over the
   research's limit (its size, or the number of lists and views); it stays only here in the app". Since app 3.37.0 with
@@ -460,7 +510,9 @@ such change, with the reason in the app's words.
 
 A research with an agent does not delete by itself a person or a fact that disappeared in the app. It only notes the
 removal, and the app says at the unwritten edits: "removed here only: the research noted the removal but deletes
-nothing by itself; it can be deleted in the research". A Strom archive mirrors the removal ([S2.4](#S2.4)).
+nothing by itself; it can be deleted in the research". A Strom archive mirrors the removal ([S2.4](#S2.4)). From
+version 1.44.0 the research retracts, with their history, notes, further names, stories, details of materials and
+the author and archive of a source removed in the app ([S2.3.4](#S2.3.4)).
 
 - **Limits:** when one window of the app removes a person and the person is edited elsewhere meanwhile, the research
   asks whether the person stays in the tree ([R5.2](R5-conflicts.md#R5.2), point 6). The app shows one question per

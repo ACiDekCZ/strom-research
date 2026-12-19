@@ -5,6 +5,8 @@
 // is a wish; strom refuses it.
 
 import { detectAgent } from "../core/which.ts";
+import { reviewListing } from "./taskreview.ts";
+import { openLikeDone } from "../core/taskreview.ts";
 import { agentBrowserAdvice, bookBrowserArchive, browserState } from "../core/browserhelp.ts";
 import { browserFix, browserFixWords, type BrowserFix } from "../core/browserfix.ts";
 import { lastTabOn } from "../core/chromehook.ts";
@@ -21,6 +23,7 @@ import { register } from "../cli/registry.ts";
 import type { Context } from "../cli/context.ts";
 import { LIST_PAGE_MAX, lines, moreLine, paginate, runs, table, truncate } from "../cli/format.ts";
 import { UsageError } from "../core/errors.ts";
+import { isCheckedId } from "../core/verifyfacts.ts";
 import { ANSWER_MAX, CHECK_ANSWERS, TASK_LEVELS, type CheckAnswer, type PersonAnswer, type Input, type Lesson, type Note, type RecordSet, type Research, type Search, type OffLine, type Session, type Source, type Strategy, type Task } from "../core/model.ts";
 import { create, csvOpt, listOpt, normId, requireRecord, update } from "../core/records.ts";
 import { directionOf, ofResearch, scopes } from "../core/directions.ts";
@@ -34,6 +37,7 @@ import { laterWords } from "../core/inboxwords.ts";
 import { resolveResearch } from "./research.ts";
 import { findEventOwner, makeNote, makeNotes, splitText } from "../core/actions.ts";
 import { takeBackAnswered } from "../core/takeback.ts";
+import { answeredOf, fileAnswerable, lastWords, sessionStarts, takenSince, type Answered } from "../core/answered.ts";
 import { stateChanged } from "../core/queuebulk.ts";
 import { phrase } from "../core/phrases.ts";
 import { readJsonLines } from "../core/json.ts";
@@ -60,7 +64,8 @@ import { currentSession } from "../core/session.ts";
 import { siteAskedSince, webDomain } from "../core/metrics.ts";
 import { permissionWait } from "../core/archivewait.ts";
 import type { Repository } from "../core/model.ts";
-import { WAIT_KINDS } from "../core/model.ts";
+import { REGIONS_ORIGIN, WAIT_KINDS } from "../core/model.ts";
+import { placedNamed } from "../core/material.ts";
 import { firstUrlIn, givenSentDay, SENDABLE, sentDay, sentOn, waitKindOf, waitState } from "../core/waitkind.ts";
 import { ownWaitNow, requestNote, requestPath, savedByAgentNow, waitingFor, waitOnNow } from "../core/waiting.ts";
 import { agentSaveWait } from "../core/ownsave.ts";
@@ -390,6 +395,11 @@ function taskLine(t: Task): string[] {
   return [t.id, `p${t.priority}`, t.level, t.state === "open" ? "" : state, truncate(t.what, 70)];
 }
 
+/** The person's answer waiting for the agent's next session (spec 185): when, where, and how to set it right. */
+function answeredLine(id: string, a: Answered): string {
+  return `answered ${a.at.slice(0, 16).replace("T", " ")} ${a.givenIn === "app" ? `in the Strom app${a.device ? ` on the device ${a.device.name ?? a.device.id}` : ""}` : "in the terminal"} — waits for the agent's next session (strom task answer ${id} --edit "…"${a.undo ? " | --undo" : ""})`;
+}
+
 /** Why a task was put aside: on the task, or — parked by an older strom — in the history. */
 export function parkedWhy(tree: Tree, t: Task): string | undefined {
   if (t.state !== "parked") return undefined;
@@ -488,8 +498,9 @@ export function finishTask(tree: Tree, ref: string, text: string, produced: stri
   const handover = unpointed.length
     ? `note: ${unpointed.map((x) => x.id).join(", ")} name no record set yet — point them at the books found: strom task edit ${unpointed[0]!.id} --where B…`
     : undefined;
-  // Finishing an intake task finishes its input: nothing is left dangling as "new".
-  if (t.level === "intake")
+  // Finishing an intake task finishes its input: nothing is left dangling as "new" — but a find of people and houses
+  // on photos (spec 188), which sorts nothing
+  if (t.level === "intake" && t.origin !== REGIONS_ORIGIN)
     for (const id of new Set([...t.subject, ...t.where]))
       if (typeOfId(id) === "input" && tree.get<Input>(id)?.state === "new")
         update<Input>(tree, id, "input", (i) => ({ ...i, state: "processed" }), { op: "input.done", summary: `${id} processed (${t.id} done)` });
@@ -996,16 +1007,19 @@ register(
       // A link without images can only wait for the user: say now what to download, while
       // it is known — not in a session spent finding out that there is nothing to read.
       const noImages = lacksImages(tree, t);
+      // a file the person put at someone themselves (their portrait, an attachment of theirs): who it is of is theirs
+      const placed = placedNamed(tree, [what, whatMore, ...t.where, t.why, typeof opts.note === "string" ? opts.note : undefined, ...t.subject]);
       return {
         text: lines(
           written(tree),
           held.line?.replace("T…", t.id),
+          ...placed.lines,
           ...similar.map((x) => `⚠ similar ${x.state} task ${x.id} "${truncate(x.what, 60)}" — if it is the same, keep one: strom task drop ${t.id} --reason "duplicate of ${x.id}" and strom task edit ${x.id} --where … --note "…"`),
           offTreeLine(tree, t),
           offLineLine(tree, t, ctx.settings.offLine(tree.config)),
           noImages ? `· no images for it here yet — if the user has to download them, say which now: strom task wait ${t.id} --images B…:<numbers> --on "<the book, its link, which images>"` : undefined,
         ),
-        data: { task: t, similar: similar.map((x) => x.id), needsImages: noImages, ...offLineData(tree, t, ctx.settings.offLine(tree.config)), ...(held.lowered ? { priorityLowered: held.lowered } : {}) },
+        data: { task: t, similar: similar.map((x) => x.id), needsImages: noImages, ...(placed.lines.length ? { placed: placed.placed } : {}), ...offLineData(tree, t, ctx.settings.offLine(tree.config)), ...(held.lowered ? { priorityLowered: held.lowered } : {}) },
       };
     },
   },
@@ -1067,6 +1081,7 @@ register(
       { name: "off-tree", type: "boolean", description: "the open tasks that wait out of the queue: about people nothing links to the tree yet" },
       { name: "book", type: "string", value: "<B…>", description: "the tasks that need this book (open, at work, parked, waiting — open first; with --state only those): strom task books" },
       { name: "full", type: "boolean", description: "--json: whole records instead of one row each" },
+      { name: "review", type: "boolean", description: "the tasks to look at again after a change of the tree, their changes and proposals (strom task review)" },
       {
         name: "order",
         type: "string",
@@ -1074,9 +1089,11 @@ register(
         description: "with --state waiting: what helps the tree most first (gain: a new generation +50, the direct line +30, +10 a task it frees, at most 10), then as listed — each row says why",
       },
     ],
-    examples: ["strom task list", "strom task list --state waiting", "strom task list --state waiting --order gain", "strom task list --kind verify", "strom task list --book B0001"],
+    examples: ["strom task list", "strom task list --state waiting", "strom task list --state waiting --order gain", "strom task list --kind verify", "strom task list --book B0001", "strom task list --review"],
     run(ctx, input) {
       const tree = ctx.tree();
+      // the tasks to look at again (spec 194 K2.1): a listing of its own
+      if (input.opts.review) return reviewListing(ctx, tree);
       if (input.opts.all && input.opts.state !== undefined && input.opts.state !== "all")
         throw new UsageError(`--all is every state, --state ${String(input.opts.state)} one of them — not both`, { hint: `strom task list --state ${String(input.opts.state)}` });
       // --all: what --state all lists
@@ -1148,8 +1165,12 @@ register(
       }
       const censusMark = (t: Task) => !censusNow && censusHeld(t, false);
       const houseMark = (t: Task) => !housesNow && houseHeldNow.includes(t);
+      // the person's answer waiting for the agent's next session (spec 185): marked, its sessions read once
+      const starts = sessionStarts(tree);
+      const answered = (t: Task) => (t.answers?.length ? answeredOf(tree, t, starts) : undefined);
       const row = (t: Task) => {
-        const r = taskLine(t);
+        const line = taskLine(t);
+        const r = answered(t) ? [...line.slice(0, 3), line[3] ? `${line[3]} answered` : "[answered]", ...line.slice(4)] : line;
         const shown = censusMark(t) ? [...r.slice(0, -1), `${r[r.length - 1]} · held: census off`] : houseMark(t) ? [...r.slice(0, -1), `${r[r.length - 1]} · held: houses off`] : r;
         if (!byGain) return shown;
         const g = gains.get(t.id);
@@ -1194,6 +1215,7 @@ register(
             ...waitState(tree, t),
             ...(censusMark(t) ? { held: "census off" } : houseMark(t) ? { held: "houses off" } : {}),
             ...(gains.has(t.id) ? { gain: gains.get(t.id) } : {}),
+            ...((a) => (a ? { answered: a } : {}))(answered(t)),
           })),
           ...(censusHeldNow.length ? { censusHeld: censusHeldNow.length } : {}),
           ...(houseHeldNow.length ? { housesHeld: houseHeldNow.length } : {}),
@@ -1404,9 +1426,11 @@ register(
       const audit = auditOf(tree, t, { shared: ctx.settings.shared()?.value });
       // the person's instruction (spec 173): its words, files, state and the overview of what it changed
       const changes = isInstruction(t) ? taskChanges(tree, t) : undefined;
+      // the person's answer waiting for the agent's next session (spec 185): said, and how to set it right or take it back
+      const answered = answeredOf(tree, t);
       return {
-        text: lines(taskDetail(tree, t), changes ? instructionShown(tree, t, changes) : undefined, auditShown(tree, t, audit)),
-        data: { task: t, ...waitState(tree, t), ...(t.state === "waiting" && t.wait ? { wait: t.wait } : {}), ...(note ? { note } : {}), ...(audit.findings.length || audit.fixed ? { audit: auditData(audit) } : {}), ...(changes ? { changes } : {}) },
+        text: lines(taskDetail(tree, t), answered ? answeredLine(t.id, answered) : undefined, changes ? instructionShown(tree, t, changes) : undefined, auditShown(tree, t, audit)),
+        data: { task: t, ...waitState(tree, t), ...(answered ? { answered } : {}), ...(t.state === "waiting" && t.wait ? { wait: t.wait } : {}), ...(note ? { note } : {}), ...(audit.findings.length || audit.fixed ? { audit: auditData(audit) } : {}), ...(changes ? { changes } : {}) },
       };
     },
   },
@@ -1443,7 +1467,18 @@ register(
       const change: Partial<Task> = {};
       let held: ReturnType<typeof cappedPriority> | undefined;
       if (typeof opts.what === "string" && opts.what.trim()) change.what = opts.what.trim();
-      if (listOpt(opts.where).length) change.where = listOpt(opts.where).map((w) => (/^[Bb]\d+$/.test(w) ? requireRecord<RecordSet>(tree, w, "recordset").id : w));
+      if (listOpt(opts.where).length) {
+        change.where = listOpt(opts.where).map((w) => (/^[Bb]\d+$/.test(w) ? requireRecord<RecordSet>(tree, w, "recordset").id : w));
+        // a task of facts (a check, a second reading) holds them in its where: a book in their place loses them, and
+        // what was checked is proposed again
+        const facts = requireRecord<Task>(tree, id, "task").where.filter(isCheckedId);
+        const lost = facts.filter((f) => !change.where!.includes(f));
+        if (lost.length)
+          throw new UsageError(`${id} is about the facts ${facts.join(", ")}: its --where are those facts, not a book — ${lost.join(", ")} would be lost`, {
+            code: "task.where-facts",
+            hint: `the books of their records are in the brief (strom brief); the facts kept: strom task edit ${id} --where ${facts.join(" --where ")} (and --where B… besides), or a note: strom task edit ${id} --note "…"`,
+          });
+      }
       if (typeof opts.why === "string" && opts.why.trim()) change.why = opts.why.trim();
       if (typeof opts["done-when"] === "string" && opts["done-when"].trim()) change.doneWhen = opts["done-when"].trim();
       if (opts.priority !== undefined) {
@@ -1543,7 +1578,13 @@ register(
       const look = houseTaskDone(tree, task, ctx.settings);
       // the years its people's estimated dates ask for, not all searched (spec 131): said once a session and book, never refused
       const coverage = closeCoverage(tree, task.id, currentSession(tree, ctx.env, ctx.refs)?.id, ctx.settings.ageMargin(tree.config));
-      return { text: lines(written(tree), ...said, ...(look ? [`${look}: the look of the house follows its research (its look check)`] : []), ...coverage.map(coverageLine)), data: { task, ...(look ? { look } : {}), ...(coverage.length ? { coverage } : {}) } };
+      // open tasks of the same work (spec 194 P2): said now, marked to be looked at again with the commit
+      const like = openLikeDone(tree, task).map((t) => t.id);
+      const likeLine = like.length ? `open tasks of the same work: ${like.join(", ")} — marked to look at again (strom task list --review)` : undefined;
+      return {
+        text: lines(written(tree), ...said, ...(look ? [`${look}: the look of the house follows its research (its look check)`] : []), ...coverage.map(coverageLine), likeLine),
+        data: { task, ...(look ? { look } : {}), ...(coverage.length ? { coverage } : {}), ...(like.length ? { alike: like } : {}) },
+      };
     },
   },
   {
@@ -1582,6 +1623,9 @@ register(
       "A check of a site only from the Strom app paired with the research (its sealed request device/check/<T…>, on this\n" +
       "computer or a device of the home network through its gateway, the device named on the answer) — never through the\n" +
       "bridge's token alone: POST /waiting/<T…> {\"do\": \"check\"} is refused (check.link).\n" +
+      "--first (with --answer, the person's): the task goes first in the queue once answered, as the person's \"do it\n" +
+      "next\" (after any they put first before). Until a session takes the task the answer can be set right or taken back:\n" +
+      "strom task answer.\n" +
       "--retry: the person returns waiting tasks to the agent from What waits (strom's menu, the Strom app: POST\n" +
       "/waiting/<T…> or /group/<key> {\"do\":\"retry\"}) — images of an archive only a browser reaches, once the cause is\n" +
       "gone (the browser held the downloads back, the agent's session ended, the agent's browser reaches the archive now,\n" +
@@ -1598,6 +1642,9 @@ register(
       { name: "expect", type: "string", value: "<at>", description: "only if the task is still as it was then (its updated time): else refused, task.changed (the bridge's answer from the app)" },
       { name: "check", type: "string", value: "works|view|no", description: "the user's answer to a check of a site: works, view (only to be viewed there), no (the user's alone)" },
       { name: "retry", type: "boolean", description: "return waiting tasks to the agent (images it may manage now; the person's alone, from What waits): first in the queue, no answer written" },
+      { name: "first", type: "boolean", description: "with --answer: first in the queue once answered (the person's \"do it next\")" },
+      // the bridge's alone (STROM_FOR_APP): the app's text after its file woke the task a moment before (spec 185 V4)
+      { name: "after-file", type: "boolean", description: "the answer added to a task its file from the Strom app woke a moment before", hidden: true },
       // what agents type for --reason here (the write option every writing command has): taken as it
       { name: "note", type: "string", value: "<text>", description: "the same as --reason: why it comes back", hidden: true },
     ],
@@ -1629,7 +1676,12 @@ register(
           hint: "go on with other work; the task comes back with their answer",
           code: "task.check-person",
         });
+      // a snapshot only a person takes (a street panorama, spec 145 T15): never woken by an agent, never its work
+      if (seen.state === "waiting" && seen.wait?.human && isAgent(ctx.env))
+        throw new UsageError(`${id} is the person's work by hand (${seen.what}) — no agent wakes it nor does it`, { hint: "go on with other work", code: "task.human" });
       if (answer && [...answer].length > ANSWER_MAX) throw new UsageError(`the answer is ${[...answer].length} characters (at most ${ANSWER_MAX})`, { code: "task.answer-long", params: { max: String(ANSWER_MAX) } });
+      const first = opts.first === true;
+      if (first && (!answer || check)) throw new UsageError("--first goes with --answer: the answered task first in the queue", { hint: `strom task wake ${id} --answer "…" --first`, code: "task.first" });
       // the person's choice of the agent's browser: one of those the task asked about, kept for this computer
       const asked = seen.state === "waiting" ? seen.awaitsBrowser?.names : undefined;
       const browser = answer && asked?.length ? chosenBrowser(asked, answer) : undefined;
@@ -1644,6 +1696,8 @@ register(
       let via: PersonAnswer["via"];
       const fromApp = ctx.env.STROM_FOR_APP === "1" && !isAgent(ctx.env);
       const device = fromApp ? viaDevice(ctx.env) : undefined;
+      const afterFile = opts["after-file"] === true;
+      if (afterFile && (!fromApp || !answer || check)) throw new UsageError("--after-file is the Strom app's bridge's, with --answer", { code: "task.after-file" });
       if (!fromApp && (answer || check)) {
         if (seen.state !== "waiting")
           throw new UsageError(`${id} does not wait for the user (it is ${seen.state}) — the answer is not needed there`, { hint: `strom task show ${id}` });
@@ -1662,12 +1716,28 @@ register(
         if (before.state === "doing")
           throw new UsageError(`${id} is being worked on — it comes back to the queue when its session closes`, { hint: `strom session close --continue --summary "…" --next "…"`, code: "task.wake-doing" });
         if (before.state === "done") throw new UsageError(`${id} is done (${truncate(before.result ?? "", 80)}) — what is left is a new task`, { hint: `strom task add "…" --about …`, code: "task.wake-done" });
+        // the app's text after its own file woke the task a moment before (spec 185 V4): added, the task as it is
+        if (afterFile) {
+          if (!fileAnswerable(tree, before, Date.now())) throw new UsageError(`${id} does not wait for the user (it is ${before.state}) — the answer is not needed there`, { hint: `strom task show ${id}`, code: "task.not-waiting" });
+          const added: PersonAnswer = { by: "person", asked: truncate(before.files!.at(-1)!.asked, 300), answer: truncate(answer!, 500), ...(answer!.length > 500 ? { whole: answer! } : {}), at: now(), givenIn: "app", ...(device ? { device } : {}) };
+          return update<Task>(tree, id, "task", (x) => ({ ...x, answers: [...(x.answers ?? []), added], ...(first ? { queueAt: { do: "next" as const, at: added.at } } : {}) }), { op: "task.answer", summary: `${id} answered after its file (app)` });
+        }
         // an answer is to what the task waits for: one that waits no more (done, dropped, taken up) is left as it is
         if ((answer || check) && before.state !== "waiting")
           throw new UsageError(`${id} does not wait for the user (it is ${before.state}) — the answer is not needed there`, { hint: `strom task show ${id}`, code: "task.not-waiting" });
         // waiting for something else now than the answer was written to (woken and set waiting again meanwhile)
         if (typeof opts.expect === "string" && opts.expect !== before.updated)
           throw new UsageError(`${id} changed since the answer was written (${before.updated}, not ${opts.expect}) — nothing written`, { hint: `strom task show ${id}`, code: "task.changed" });
+        // the person woke a task that waited for images of a book after sending them for it (the Strom app's "Have the
+        // images" for a task that does not know which): ahead in the queue as their images bring one, once
+        const w = before.state === "waiting" && (fromApp || !isAgent(ctx.env)) ? inboxWaitOf(tree, before) : undefined;
+        const ahead = (!!w && handedImages(tree, before, w.recordset).length > 0 && goesAhead(tree)(before)) || first;
+        // what it waited for, kept on the answer: taken back with it while no session took the task (spec 185) — never
+        // of a check of a site, an archive's decision or the agent's browser
+        const waited: PersonAnswer["waited"] =
+          answer && !check && !before.awaitsCheck && !before.awaitsPermission && !before.awaitsBrowser
+            ? { ...(before.waitingOn ? { waitingOn: before.waitingOn } : {}), ...(before.wait ? { wait: before.wait } : {}), ...(before.awaits ? { awaits: before.awaits } : {}), ...(before.sent ? { sent: before.sent } : {}), at: before.updated, ...(ahead ? { ahead: true as const } : {}) }
+            : undefined;
         const said: PersonAnswer | undefined =
           answer || check
             ? {
@@ -1683,14 +1753,11 @@ register(
                 ...(fromApp && device ? { device } : {}),
                 // the wait asked to take back (--take-back): what the person's answer allows, theirs alone (D15b)
                 ...(before.wait?.takeBack?.length && answer ? { takeBack: takeBackAnswered(answer, before.wait.takeBack)! } : {}),
+                ...(waited ? { waited } : {}),
               }
             : undefined;
         // why it comes back (--reason, or --note as agents type it): kept with the change in the history
         const why = [opts.reason, opts.note].find((v): v is string => typeof v === "string" && !!v.trim());
-        // the person woke a task that waited for images of a book after sending them for it (the Strom app's "Have the
-        // images" for a task that does not know which): ahead in the queue as their images bring one, once
-        const w = before.state === "waiting" && (fromApp || !isAgent(ctx.env)) ? inboxWaitOf(tree, before) : undefined;
-        const ahead = !!w && handedImages(tree, before, w.recordset).length > 0 && goesAhead(tree)(before);
         const back = stateChange(tree, id, "open", { ...(said ? { answers: [...(before.answers ?? []), said] } : {}), ...(ahead ? { queueAt: { do: "next" as const, at: now() } } : {}) }, why?.trim(), "wake");
         if (browser && before.awaitsBrowser?.names?.length) {
           // kept for this computer: the briefs name it for select_browser — and the other tasks that waited for it come back
@@ -1699,7 +1766,121 @@ register(
         }
         return back;
       });
-      return { text: lines(written(tree), browser ? `the agent's browser on this computer: ${browser} (browser.name) — select_browser it when several are connected` : undefined), data: { task: t, ...(browser ? { browser } : {}) } };
+      // the answer as it waits for the agent's next session, and the task's place in the queue (spec 185)
+      const answered = answer ? answeredOf(tree, t) : undefined;
+      const at = answered ? rankedQueue(tree).findIndex((r) => r.task.id === t.id) : -1;
+      return {
+        text: lines(written(tree), browser ? `the agent's browser on this computer: ${browser} (browser.name) — select_browser it when several are connected` : undefined, answered ? answeredLine(t.id, answered) : undefined),
+        data: { task: t, ...(browser ? { browser } : {}), ...(answered ? { answered } : {}), ...(at >= 0 ? { pos: at + 1 } : {}) },
+      };
+    },
+  },
+  {
+    path: ["task", "answer"],
+    summary: "Set right or take back the person's answer to a task no session has taken up yet",
+    group: "tasks",
+    tree: true,
+    writes: true,
+    description:
+      "The person's answer (strom task wake --answer: their terminal, strom's menu, the Strom app) waits for the agent's\n" +
+      "next session on the task: strom task show says \"answered\", strom task list marks it. Until a session takes the task\n" +
+      "the person may set the answer right (--edit: the words, at most 4000 characters, given anew — the task stays where it\n" +
+      "is in the queue) or take it back (--undo: the task waits again as it waited before the answer — what it waited for,\n" +
+      "a request sent and its day; a place ahead in the queue the answer gave goes). An answer given before strom kept its\n" +
+      "wait, or a choice of the agent's browser, is only set right (answer.no-undo). --expect: only if the answer is still\n" +
+      "the one given then (its at) — else answer.changed. Refused once a session took the task, also when it gave it back\n" +
+      "(answer.taken). The person's alone: their terminal (a window of the system from elsewhere), or the Strom app's\n" +
+      "bridge (POST /tasks/<T…>/answer) — never an agent (task.answer-person).",
+    args: [{ name: "task", description: "task ID", required: true }],
+    options: [
+      { name: "edit", type: "string", value: "<text>", description: "the answer's words anew (at most 4000 characters)" },
+      { name: "undo", type: "boolean", description: "take the answer back: the task waits again as it waited before it" },
+      { name: "expect", type: "string", value: "<at>", description: "only if the answer is still the one given then (its at): else refused, answer.changed" },
+    ],
+    examples: ['strom task answer T0003 --edit "the letter came: the baptism is on page 12"', "strom task answer T0003 --undo"],
+    run(ctx, { args, opts }) {
+      const tree = ctx.tree();
+      const id = normId(args[0]!, "task");
+      const text = typeof opts.edit === "string" ? opts.edit.trim() : undefined;
+      const undo = opts.undo === true;
+      if ((text === undefined) === !undo || (text !== undefined && !text) || (text !== undefined && [...text].length > ANSWER_MAX))
+        throw new UsageError(text && [...text].length > ANSWER_MAX ? `the answer is ${[...text].length} characters (at most ${ANSWER_MAX})` : "--edit <the words> or --undo — one of them", {
+          hint: `strom task answer ${id} --edit "…" | --undo`,
+          code: "answer.body",
+          params: { max: String(ANSWER_MAX) },
+        });
+      const expect = typeof opts.expect === "string" ? opts.expect.trim() : undefined;
+      // the person's alone: their terminal, a window, the Strom app's bridge — never an agent nor a session's strom
+      if (isAgent(ctx.env))
+        throw new UsageError(`setting right or taking back the person's answer is the person's (strom's menu, the Strom app) — never an agent's`, {
+          hint: "go on with other work; the answer is read in the brief of the task's next session",
+          code: "task.answer-person",
+          params: { task: id },
+        });
+      const fromApp = ctx.env.STROM_FOR_APP === "1";
+      const device = fromApp ? viaDevice(ctx.env) : undefined;
+      const seen = tree.get<Task>(id);
+      if (!seen || seen.type !== "task" || seen.retracted) throw new UsageError(`no task ${id}`, { hint: "strom task list", code: "task.none", params: { task: id } });
+      let via: PersonAnswer["via"];
+      if (!fromApp) {
+        const was = answeredOf(tree, seen);
+        const lang = ctx.uiLang();
+        via = ctx.requireHuman(
+          undo ? `Take back the person's answer to ${id}${was ? ` ("${truncate(was.text, 120)}")` : ""}?` : `Set the person's answer to ${id} right: "${truncate(text!, 120)}"?`,
+          `strom task answer ${id} ${undo ? "--undo" : '--edit "…"'}`,
+          `task.answer:${id}`,
+          undo ? ui(lang, "ui.task.answer.undo.window", { task: id, answer: truncate(was?.text ?? "", 300) }) : ui(lang, "ui.task.answer.edit.window", { task: id, answer: truncate(text!, 300) }),
+        );
+      }
+      const t = tree.withTreeLock(() => {
+        const before = requireRecord<Task>(tree, id, "task");
+        const last = lastWords(before);
+        const live = before.state === "open" || before.state === "parked";
+        // a session took it after the answer (at work on it now, ended, given back): the agent's
+        const taken = last ? takenSince(before, last.at, sessionStarts(tree)) : undefined;
+        if (!last || (!live && !taken)) throw new UsageError(`${id} holds no answer of the person waiting for the agent`, { hint: `strom task show ${id}`, code: "answer.none", params: { id } });
+        if (taken) throw new UsageError(`${id}: session ${taken.id} took the task after the answer — it is the agent's now`, { hint: `strom task show ${id}`, code: "answer.taken", params: { id, session: taken.id } });
+        if (expect !== undefined && expect !== last.at) throw new UsageError(`${id}: the answer changed since (${last.at}, not ${expect}) — nothing written`, { hint: `strom task show ${id}`, code: "answer.changed", params: { id, at: last.at } });
+        const rest = before.answers!.slice(0, -1);
+        if (undo) {
+          const w = last.waited;
+          if (!w) throw new UsageError(`${id}: this answer cannot be taken back (strom kept no wait of the task with it) — only set right`, { hint: `strom task answer ${id} --edit "…"`, code: "answer.no-undo", params: { id } });
+          const fields: Partial<Task> = { answers: rest, ...(w.waitingOn ? { waitingOn: w.waitingOn } : {}), ...(w.wait ? { wait: w.wait } : {}), ...(w.awaits ? { awaits: w.awaits } : {}), ...(w.sent ? { sent: w.sent } : {}) };
+          return update<Task>(
+            tree,
+            id,
+            "task",
+            (x) => {
+              const next = stateChanged(x, "waiting", fields, undefined);
+              if (!rest.length) delete next.answers;
+              if (w.ahead) delete next.queueAt;
+              return next;
+            },
+            { op: "task.answer.undo", summary: `${id} answer taken back — waits again${fromApp ? " (app)" : ""}` },
+          );
+        }
+        const words = text!;
+        const fixed: PersonAnswer = {
+          ...last,
+          answer: truncate(words, 500),
+          at: now(),
+          ...(last.takeBack ? { takeBack: takeBackAnswered(words, last.takeBack.asked)! } : {}),
+        };
+        delete fixed.whole;
+        delete fixed.via;
+        delete fixed.givenIn;
+        delete fixed.device;
+        if (words.length > 500) fixed.whole = words;
+        if (via) fixed.via = via;
+        if (fromApp) fixed.givenIn = "app";
+        if (fromApp && device) fixed.device = device;
+        return update<Task>(tree, id, "task", (x) => ({ ...x, answers: [...rest, fixed] }), { op: "task.answer.edit", summary: `${id} answer set right${fromApp ? " (app)" : ""}` });
+      });
+      const answered = answeredOf(tree, t);
+      return {
+        text: lines(written(tree), answered ? answeredLine(t.id, answered) : `${t.id} waits again: ${t.waitingOn ?? ""}`),
+        data: { task: t, state: t.state, ...(answered ? { answered } : {}), ...(t.state === "waiting" && t.waitingOn ? { waitingOn: t.waitingOn } : {}) },
+      };
     },
   },
   {
@@ -1845,16 +2026,21 @@ register(
         if (awaits?.again && b) refuseSharperWait(ctx, tree, id, b, parseImageList(awaits.again) ?? []);
       }
       const t = stateChange(tree, args[0]!, "waiting", { waitingOn: on, ...(awaitsBrowser ? { awaitsBrowser, wait: { ...wait, kind: "other" as const } } : wait ? { wait } : {}), ...(awaits ? { awaits } : {}), ...(awaitsCheck ? { awaitsCheck } : {}), ...decision, ...where }, undefined, "wait");
+      // a file the person put at someone themselves (their portrait, an attachment of theirs): who it is of is never
+      // what the person or the family is asked — at most confirmed (spec 145 T17, 12. 12.)
+      const placed = placedNamed(tree, [t.what, ...t.where, t.why, on, ...t.subject]);
+      const placedData = placed.lines.length ? { placed: placed.placed } : {};
       if (awaitsBrowser)
         return {
           text: lines(
             written(tree),
+            ...placed.lines,
             `waits  ${on}`,
             awaitsBrowser.names
               ? `the person answers which browser (strom's menu, What waits; the Strom app): kept for this computer, the task back with every other that waited for it — meanwhile other work, else close the session`
               : `comes back by itself once your browser opens a page in this research (or the person returns it from What waits) — meanwhile other work, else close the session; nothing of the person's is needed`,
           ),
-          data: { task: t },
+          data: { task: t, ...placedData },
         };
       // images the agent's browser was to save for it (strom media save) and never did: the agent's own wait replaces them —
       // the person's now, said in the agent's words, never hidden as the agent's work going on (R4)
@@ -1863,7 +2049,7 @@ register(
         const rest = saves.filter((r) => r.task !== t.id || r.taken !== undefined);
         if (rest.length < saves.length) storeSaves(tree.root, rest);
       }
-      if (awaitsCheck) return { text: lines(written(tree), `the user checks ${awaitsCheck.url} (strom's menu, What waits; the Strom app): the task comes back with their answer — meanwhile other work`), data: { task: t } };
+      if (awaitsCheck) return { text: lines(written(tree), ...placed.lines, `the user checks ${awaitsCheck.url} (strom's menu, What waits; the Strom app): the task comes back with their answer — meanwhile other work`), data: { task: t, ...placedData } };
       const s = ctx.settings.shared()?.value;
       // a site the person looks at for the one book the task works in: images of it saved into its folder bring it back
       const byBook = !awaits ? inboxWaitOf(tree, t) : undefined;
@@ -1873,13 +2059,14 @@ register(
         return {
           text: lines(
             written(tree),
+            ...placed.lines,
             `waits  ${waitSaid(tree, t)}`,
             sendable ? `once the user says the request went out: strom task sent ${t.id} — the task still waits for the reply` : `comes back with the user's answer (strom's menu, What waits; the Strom app)`,
             // a site the person looks at or checks, its book not known: the book to be searched, once there is one
             (kind === "web" || kind === "check") && !bookOfTask(tree, t) ? `the book the user is to search, once it is a record set (strom recordset add): strom task edit ${t.id} --book B… — the task then waits under it` : undefined,
             checkWaitLine(tree, t, s),
           ),
-          data: { task: t, ...waitState(tree, t) },
+          data: { task: t, ...waitState(tree, t), ...placedData },
         };
       }
       // the folder is there before the user looks for it
@@ -1891,18 +2078,20 @@ register(
         return {
           text: lines(
             written(tree),
+            ...placed.lines,
             `waits  ${waitSaid(tree, t)}`,
             `images of ${byBook!.recordset} the user saves into ${shown} (each named by its number as the viewer counts it, 40.jpg, or with it in the name, __0040.jpg) bring it back by themselves — as they are saved while the bridge runs, else at the next session's start; so does the user's answer`,
             `the numbers known: strom task wait ${t.id} --images ${byBook!.recordset}:<numbers> --on "…" — the user sees which images and what is missing`,
             checkWaitLine(tree, t, s),
           ),
-          data: { task: t, folder: dir, ...waitState(tree, t) },
+          data: { task: t, folder: dir, ...waitState(tree, t), ...placedData },
         };
       const again = parseImageList(awaits.again ?? "") ?? [];
       const savedAlready = registeredAsked.filter((n) => !again.includes(n));
       return {
         text: lines(
           written(tree),
+          ...placed.lines,
           again.length
             ? `image${again.length > 1 ? "s" : ""} ${awaits.again} of ${b!.id} registered already: waited for as a sharper copy — counted missing until one comes (the person's file under its number: the whole scan sharper, or a part of it zoomed in — taken as such, nothing to set aside or answer)`
             : undefined,
@@ -1913,7 +2102,7 @@ register(
           ((a) => (a ? `its archive only through a person's browser — ${agentBrowserAdvice(ctx.env, detectAgent(ctx.env) ?? ctx.settings.agent(tree.config).value, a, t.id, b!.id, false, tree.root)}` : undefined))(bookBrowserArchive(tree, b!.url, s)),
           checkWaitLine(tree, t, s),
         ),
-        data: { task: t, folder: dir },
+        data: { task: t, folder: dir, ...placedData },
       };
     },
   },

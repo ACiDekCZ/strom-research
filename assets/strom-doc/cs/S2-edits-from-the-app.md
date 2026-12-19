@@ -181,7 +181,7 @@ v [R5.2](R5-conflicts.md#R5.2); přepisy pramenů z aplikace v [R3.5.1](R3-verif
   změnil, je obyčejná událost své osoby; ostatní kopie zůstanou spojené.
 - **Od výzkumu 1.34.0:** `strom sync` porovnává i poznámku události, ze souboru GEDCOM i JSON aplikace, třícestně: poznámku, kterou výzkum nemá, doplní; poznámku, kterou uživatel od
   posledního předání změnil, opraví (předchozí zůstane v historii poznámky); poznámku změněnou na obou stranách nechá
-  na volbě. Odebraná poznámka nic neodebere. Řádky, které do poznámky píše export (stav, slova záznamu, věky), vlastní
+  na volbě. Odebraná poznámka nic neodebere (od výzkumu 1.44.0 ano, [S2.3.4](#S2.3.4)). Řádky, které do poznámky píše export (stav, slova záznamu, věky), vlastní
   řádky výzkumu a poznámka, kterou aplikace dává každé kopii společné události, se za úpravu nepočítají. Úpravu jde
   vrátit. Sync spuštěný agentem poznámku uživatele ani importovaného údaje nemění. Nový údaj z aplikace poznámku zatím
   nepřenáší.
@@ -312,6 +312,52 @@ Zapíše ho k osobě jako pořadí jejích rodin s ruční značkou a podle něj
 
 <!-- zdroj: research:c738aa1c src/core/sync.ts planSync marriage.order (famsManual, user / pick bez base s vlastním ručním; remove jen knows: strom-json dataVersion ≥ APP_DATA_FAMS_ORDER 28 nebo appKnowsFamsOrder, !partial, b.famsManual, o.famsManual), apply (remove jen person = tree.personWrites, jinak kept; families zůstanou, manual pryč; undo person.order) · src/commands/sync.ts:237 ui.sync.do.order(.dates|.kept), ui.sync.do.pick · assets/lang/cs.json ui.sync.marriage.order, marriage.order.dates, do.order* · src/gedcom/export.ts familiesInOrder, _STROM_FAMS_ORDER jen Strom soubor (appKnowsFamsOrder, liveged.ts unknown true) · src/core/stromapp.ts APP_KNOWS_FAMS_ORDER · research:583fde87, 1d4311d0, d0b1974e (importGedcom fromApp, importStromJson manualOrder; married.ts; live.ts BRIDGE_FEATURES person.marriageOrder) · app:81fd1055 src/research-link.ts keepMarriageOrder (MARRIAGE_ORDER_FEATURE; REFN osob a partnerů; načtení, navazující načtení, rozpor) · spec 152 -->
 
+<a id="S2.3.4"></a>
+### S2.3.4 Odebrané a přepsané v aplikaci: poznámky, jména, vyprávění, materiály a pramen
+
+Výzkum porovná poslaný strom třícestně: se stavem, který aplikace od výzkumu naposledy dostala, a se stavem výzkumu
+teď. Co uživatel v aplikaci odebral nebo přepsal a výzkum od té doby nezměnil, výzkum zapíše jako úpravu uživatele.
+Nic se nemaže natrvalo: předchozí znění zůstane v historii a jde vrátit.
+
+| Údaj | Odebrán v aplikaci | Přepsán v aplikaci | Vrátí ve výzkumu |
+|---|---|---|---|
+| poznámka osoby a páru | stažena s důvodem „odebráno v aplikaci Strom“; odebrané jen některé řádky = oprava | oprava na místě, nikdy druhá poznámka vedle | `strom note restore` |
+| poznámka události | odebrané řádky ubudou; žádný řádek = poznámka pryč | oprava ([S2.3](#S2.3)) | `strom sync undo` |
+| poznámka účastníka | stažena | oprava ([S2.3.2](#S2.3.2)) | `strom sync undo` |
+| další jméno, které dal uživatel nebo převzatý rodokmen | staženo s historií | nové zapsáno, staré staženo, nikdy dvě jména | `strom name restore` |
+| vyprávění osoby nebo rodiny | odloženo s důvodem | nahradí vyprávění výzkumu, předchozí odloženo | `strom story restore` |
+| poznámka materiálu | stažena s důvodem | oprava s historií | `strom note restore` |
+| autor a archiv pramene | odebrán (archiv jen vlastní archiv pramene, ne archiv knihy) | zapsán, předchozí v historii | `strom sync undo` |
+
+- **Hlídá kód:**
+  - **změněno na obou stranách:** co výzkum od předání změnil, se nestáhne ani nepřepíše. Přepsaná poznámka,
+    vyprávění, autor nebo archiv pramene jsou pak volba ve výzkumu; odebrané se jen nahlásí s příkazem, kterým to
+    jde ve výzkumu odebrat (`strom note retract …`, `strom name retract …`, `strom story retract …`,
+    `strom input edit I… --title ""`);
+  - **bez stavu, ze kterého odeslání vychází** (starší výzkum, první odeslání): nic se nestáhne, jen nahlásí; přepsané
+    vyprávění, autor a archiv pramene jsou volba ve výzkumu;
+  - jméno ze záznamu zůstává a nahlásí se. Přepis a strana pramene odebrané v aplikaci se jen nahlásí se
+    `strom source show`: slova záznamu odeslání nikdy nestáhne;
+  - za úpravu se nepočítá poznámka zkrácená aplikací ani poznámka narození, kterou aplikace drží v poznámce osoby.
+    Soubor aplikace, který nenese datum žádného materiálu (třeba poslaný ručně přes `strom sync`), žádné datum
+    materiálu neodebere;
+  - odeslání, ve kterém něco chybí a výzkum to nestáhl, nikdy neřekne „nic nového“: řekne počet nezapsaných změn
+    a příkaz. Nezměněný strom je 0 změn bez hlášky;
+  - **synchronizace spuštěná agentem** poznámku události, poznámku účastníka ani další jméno uživatele nestáhne
+    a nepřepíše, jen to řekne. Vyprávění, které přinese soubor, zapíše jako koncept ke schválení člověkem
+    ([R6.3.2](R6-awaiting-action.md#R6.3.2)); náhled to řekne předem („zapíše se jako koncept příběhu – schválí ho
+    uživatel“).
+- **Pramen má autora:** `strom source add|edit --author "…"` (prázdný ho smaže), `strom source show`; export ho nese
+  jako autora pramene. Z aplikace ho výzkum čte z pole autora, nebo z řádku poznámky pramene „Autor: …“.
+- **V aplikaci:** nezapsaná změna v **Co se zapsalo** ([S2.5.1](#S2.5.1)) řekne, čeho se týká: **Vyprávění**,
+  **Autor pramene**, **Archiv pramene**, **Údaj přílohy (název)** nebo **Údaje přílohy (datum, poznámka)**.
+- **Ovládání:** terminál: `strom note restore`, `strom name restore`, `strom story restore P…`,
+  `strom story show P… --history`, `strom person show P…` (vyprávění osoby), `strom sync undo I…`. Aplikace: jen
+  odeslání.
+- **Platí od:** výzkum 1.44.0; druh údaje u nezapsané změny od aplikace 3.39.0
+
+<!-- zdroj: research:d2c532b8 (hláška místo „nic nového“), 54b21fae, 76d6d840 (poznámka osoby a páru), 2aecce96 (starší kopie bez _STROM_HEAD), 6bbfc776 (poznámka faktu a účastníka, další jméno, přepis a strana pramene), 10f73327 (agentův sync: poznámka faktu, účastníka, jméno uživatele jen sync.origin), f2c08123, 6902b7ed (materiály, datum jen s daty souborů), 1735c17a (vyprávění: story restore|retract, story show --history, person show), 234da68c (autor a archiv pramene, source add|edit --author, AUTH, řádek „Author|Autor:“), f6279a60, fc6a7170 (agentův sync: vyprávění jako koncept, náhled) · src/core/sync.ts storyDiff, notesDiff, mediaGone · assets/lang/cs.json ui.sync.do.story.draft · app:9d01c92f strings.ts sync.nwWhat · CHANGELOG.cs.md 1.44.0 · dirigent:spec/195 -->
+
 <a id="S2.4"></a>
 ## S2.4 Archiv Stromu a výzkum bez agenta
 
@@ -405,6 +451,8 @@ s důvodem jejími slovy.
 - Řádek nové citace, kterou výzkum nepřevzal, uvádí všechny citované prameny, které strom má, i pramen v aplikaci
   nový.
 - Pozdější stav výzkumu doplní tentýž seznam bez hlášky.
+- **Čeho se změna týká:** od aplikace 3.39.0 řádek nezapsané změny pojmenuje i vyprávění, autora pramene, archiv
+  pramene a údaje přílohy ([S2.3.4](#S2.3.4)).
 - **Seznam osob a pohled tabulky** ([S2.2.4](#S2.2.4)), které výzkum nevzal, mají řádek „seznam osob“ nebo „pohled
   tabulky“ · název a důvod: „výzkum ho nedokázal přečíst; zůstává jen tady v aplikaci“, nebo „přes limit výzkumu
   (velikost nebo počet seznamů a pohledů); zůstává jen tady v aplikaci“. Platí od aplikace 3.37.0 s výzkumem 1.42.0.
@@ -421,7 +469,9 @@ s důvodem jejími slovy.
 
 Výzkum s agentem osobu ani údaj, které v aplikaci zmizely, sám nesmaže. Odstranění si jen poznamená a aplikace
 u nezapsaných úprav uvede: „odstraněno jen tady: výzkum si odstranění poznamenal, ale sám nic nemaže; smazat se
-dá ve výzkumu“. Archiv Stromu odebrání zrcadlí ([S2.4](#S2.4)).
+dá ve výzkumu“. Archiv Stromu odebrání zrcadlí ([S2.4](#S2.4)). Poznámky, další jména, vyprávění, údaje
+materiálů a autora a archiv pramene odebrané v aplikaci výzkum od verze 1.44.0 stáhne s historií
+([S2.3.4](#S2.3.4)).
 
 - **Hranice:** když jedno okno aplikace osobu odebere a jinde se mezitím upraví, výzkum se zeptá, zda osoba ve
   stromu zůstane ([R5.2](R5-conflicts.md#R5.2), bod 6). Aplikace ukáže jednu otázku na osobu:

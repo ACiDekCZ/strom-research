@@ -10,6 +10,7 @@ import path from "node:path";
 import http from "node:http";
 import { World, hasGit } from "../helpers.ts";
 import { Tree } from "../../src/core/tree.ts";
+import type { Person } from "../../src/core/model.ts";
 import { Settings } from "../../src/core/config.ts";
 import { exportGedcom } from "../../src/gedcom/export.ts";
 import { validateGedcom } from "../../src/gedcom/validate.ts";
@@ -242,6 +243,29 @@ test("the bridge: GET /directions/people places as the file says them, rev in /s
     } finally {
       await w.run(["live", "stop"]);
     }
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("_STROM_ADDED (13. 12.): each person the research added carries the instant of its record's creation, to the second in UTC — never a bare date; a person of an imported family tree none (the app's table would take it for one the research found); sent back unedited it brings nothing", opts, async () => {
+  const w = new World();
+  try {
+    await w.withTree("Lhotákovi");
+    const file = path.join(w.dir, "lhotakovi.ged");
+    fs.writeFileSync(file, ["0 HEAD", "1 SOUR MyHeritage", "1 CHAR UTF-8", "0 @I1@ INDI", "1 NAME Jan /Lhoták/", "1 SEX M", "0 TRLR", ""].join("\n"));
+    await w.ok(["intake", file], { env: { CLAUDECODE: "1" } }); // P0001, its name the import's
+    await w.ok(["person", "add", "Marie /Lhotová/", "--sex", "F"]); // P0002, the research's
+    const text = await stromFile(w, BETA_APP);
+    const tree = open(w);
+    const marie = tree.get<Person>("P0002")!;
+    assert.ok(marie.created, "a record carries its creation");
+    const at = /\n1 _STROM_ADDED (\S+)(?:\n|$)/u.exec(indi(text, "P0002"))?.[1];
+    assert.match(at ?? "", /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/u, "an instant the app's sanitizeAddedAt takes, never a bare date");
+    assert.equal(at, `${new Date(marie.created!).toISOString().slice(0, 19)}Z`);
+    assert.doesNotMatch(indi(text, "P0001"), /_STROM_ADDED/u, "the import's person: not one the research added");
+    const plan = (await w.ok(["sync", path.join(w.cwd, "output", "tree-strom.ged"), "--json"])).json;
+    assert.deepEqual(plan.changes, [], JSON.stringify(plan.changes, null, 1));
   } finally {
     w.cleanup();
   }

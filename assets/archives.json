@@ -13,7 +13,7 @@
       "disallow": [
         "/scitacioperaty/"
       ],
-      "scope": "a person's browser only (its terms: an image saved \"only by the standard means of web browsers\"; its ICT office, 2 November 2026: no exceptions for tools): no request straight through strom, no image through strom fetch even with a permission; the agent's browser, with the person's permission \"through the browser\", one image at a time at a person's pace (at least 4 s apart), else the person saves the image and the agent reads the saved file. Parish registers (/actapublica): for the person's own research; never a whole book; its images never published elsewhere without the owner's written consent (its Podmínky užití služeb of 20 May 2024: https://www.mza.cz/actapublica/page/view/podminky-uziti-sluzeb). Census records (/scitacioperaty, 1857–1921): for viewing only by its help — the person takes a screenshot, the agent reads the saved file. Archival descriptions and land registers (/aron): its Podmínky použití aplikace ARON of 20 May 2024 (https://www.mza.cz/aplikace/podminky-pouziti-aplikace-aron/) — digitized materials never published elsewhere without the owner's written consent, no interference with the site's technical nature; its viewer has a download button of its own (the person's)",
+      "scope": "a person's browser only (its terms: an image saved \"only by the standard means of web browsers\"; its ICT office, 2 November 2026: no exceptions for tools): no request straight through strom, no image through strom fetch even with a permission; the agent's browser, with the person's permission \"through the browser\", one image at a time at a person's pace (at least 4 s apart), else the person saves the image and the agent reads the saved file. Parish registers (/actapublica): for the person's own research; never a whole book; its images never published elsewhere without the owner's written consent (its Podmínky užití služeb of 20 May 2024: https://www.mza.cz/actapublica/page/view/podminky-uziti-sluzeb). Census records (/scitacioperaty, 1857–1921): for viewing only by its help — the person takes a screenshot, the agent reads the saved file. Archival descriptions and land registers (/aron): its Podmínky použití aplikace ARON of 20 May 2024 (https://www.mza.cz/aplikace/podminky-pouziti-aplikace-aron/, read again 2026-12-18: \"určené pro veřejnost za účelem prohlížení\") — digitized materials never published elsewhere without the owner's written consent, no interference with the site's technical nature; its viewer has a download button of its own (the person's); a land register there is read by the person (or by the agent's browser from the screen, with the person's permission): into a house only what it says, with its citation, never its image",
       "checked": "2026-11-14",
       "browserOnly": true,
       "screenOnly": [
@@ -254,9 +254,9 @@
       "terms": "https://portal.nacr.cz/cro/o-portalu/",
       "quote": "© Národní archiv 2016-2022 | v. 2.0",
       "license": "http://creativecommons.org/licenses/by-nc-sa/4.0/",
-      "robots": "none (404)",
-      "scope": "the catalogue only (its digitised records are behind a login and an approval)",
-      "checked": "2026-11-03"
+      "robots": "none (404, 2026-12-18)",
+      "scope": "the catalogue only (its digitised records are behind a login and an approval): what of a municipality is kept and where — the archive, the fonds, its NAD number, its accessibility — asked by strom itself (strom house funds: its search /aron/api/aron/apu/listsimple, one query at a time), the fonds' pages (/aron/apu/<id>) a link; credited \"Národní archivní portál\" with the licence CC BY-NC-SA 4.0",
+      "checked": "2026-12-18"
     },
     {
       "host": "data.matricula-online.eu",
@@ -409,6 +409,34 @@
       ]
     },
     {
+      "host": "commons.wikimedia.org",
+      "name": "Wikimedia Commons (its Action API)",
+      "level": "allowed",
+      "terms": "https://wikitech.wikimedia.org/wiki/Robot_policy",
+      "quote": "Action API rules … If unauthenticated, keep the concurrency of your requests to 1 at a time, and below 5 requests per second overall",
+      "automatedUse": true,
+      "robots": "User-agent: * · Disallow: /w/ (its Action API /w/api.php too; no AI agent named)",
+      "disallow": [
+        "/w/index.php"
+      ],
+      "scope": "only its Action API (/w/api.php), asked by strom itself, never by the agent's web tools: the files near a house's point (geosearch) and a municipality's category with their licences, for a house's picture (strom house candidates, spec 145 T15) — one request at a time, at least 2 s apart, maxlag=5, a busy answer (cirrussearch-too-busy, maxlag) waited for; strom's User-Agent with its project's address (its User-Agent policy). Each file under its own licence (its file page); its scaled files only in the standard widths (1280, 1920, 3840 px)",
+      "checked": "2026-12-14"
+    },
+    {
+      "host": "www.wikidata.org",
+      "name": "Wikidata (its Action API)",
+      "level": "allowed",
+      "terms": "https://wikitech.wikimedia.org/wiki/Robot_policy",
+      "quote": "Action API rules … If unauthenticated, keep the concurrency of your requests to 1 at a time, and below 5 requests per second overall",
+      "automatedUse": true,
+      "robots": "User-agent: * · Disallow: /w/ (its Action API /w/api.php too; no AI agent named); query.wikidata.org: Disallow: /sparql",
+      "disallow": [
+        "/w/index.php"
+      ],
+      "scope": "only its Action API (/w/api.php), asked by strom itself: the items near a house's point (geosearch) and their labels and images (P18, a file of Wikimedia Commons under its own licence), for a house's picture (strom house candidates, spec 145 T15) — one request at a time, at least 2 s apart; never its SPARQL service. Its items are CC0",
+      "checked": "2026-12-14"
+    },
+    {
       "host": "kramerius5.nkp.cz",
       "name": "Národní knihovna ČR (Kramerius)",
       "level": "allowed",
@@ -451,9 +479,12 @@
     {
       "host": "anno.onb.ac.at",
       "name": "Österreichische Nationalbibliothek (ANNO)",
-      "level": "unknown",
+      "level": "allowed",
+      "terms": "https://anno.onb.ac.at/node/36",
+      "quote": "The ÖNB therefore expressly agrees to the reuse of content which can be accessed through the ÖNB website.",
       "robots": "User-agent: * · Disallow: /core/, /profiles/, /admin/, /search/, /user/… (nothing on /anno-suche or /cgi-content)",
-      "checked": "2026-10-21",
+      "scope": "single requests, one after another at its pace: its full-text search (/anno-suche) and the page of a newspaper or journal the research needs (/cgi-content), never a whole volume. A newspaper whose \"Information zur Zeitung\" names Google as partner: \"the digital copies can only be used for non-commercial purposes\" (its FAQ) — a family's research only, never an output for sale. Cited \"ANNO/Austrian National Library\" with the page's address; an image with \"Image: Courtesy of ANNO/Austrian National Library.\"",
+      "checked": "2026-12-18",
       "search": [
         {
           "what": "full text of its newspapers and journals (text a word; the years; from=0 the first hits) — the search page itself is empty without a browser",
@@ -627,7 +658,7 @@
         "/archiv/",
         "/arcgis4/rest/services/Archiv/"
       ],
-      "scope": "the RÚIAN map service (/arcgis/rest/services/RUIAN/MapServer: a house's address point, building, cadastral area, municipality — one query at a time, credited \"ČÚZK – on-line\") and the orthophoto's viewing service (/arcgis1/services/ORTOFOTO/MapServer/WMSServer, its GetCapabilities read 2026-11-26: a map layer the Strom app draws over a house's place, assets/maplayers.json, credited \"© ČÚZK\"); never the Archiv application or its map images of the archive (old cadastral maps are no open data: \"s výjimkou leteckých měřických snímků a archiválií\", copies sold) — a person looks at them in the browser",
+      "scope": "the RÚIAN map service (/arcgis/rest/services/RUIAN/MapServer: a house's address point, building, cadastral area, municipality — one query at a time, credited \"ČÚZK – on-line\") and the orthophoto's viewing service (/arcgis1/services/ORTOFOTO/MapServer/WMSServer, its GetCapabilities read 2026-11-26: a map layer the Strom app draws over a house's place, assets/maplayers.json, credited \"ČÚZK – on-line\" as its terms of the network services ask; a cut of it as a house's view from the map, strom house add look-map: one request for one house); never the Archiv application or its map images of the archive (old cadastral maps are no open data: \"s výjimkou leteckých měřických snímků a archiválií\", copies sold) — a person looks at them in the browser",
       "checked": "2026-11-03"
     },
     {
@@ -653,6 +684,36 @@
       "robots": "none (403 — an unavailable robots.txt, RFC 9309 §2.3.1.3: no rule)",
       "scope": "only the viewing service of the historical orthophoto (/mapcache/ortofotomapa_historicka/wms, S-JTSK EPSG:5514 alone; its GetCapabilities read and a GetMap answered 2026-11-26): a map layer the Strom app draws over a house's place, assets/maplayers.json, credited in the form the terms give (\"Historická ortofotomapa ©CENIA 2010 a ©GEODIS BRNO, spol. s r.o. 2010, Podkladové letecké snímky poskytl VGHMÚř Dobruška, ©MO ČR 2009\") with the licence; one view of the place at a time, never a municipality's or the country's tiles downloaded, never the downloadable data set (whole regions)",
       "checked": "2026-11-26"
+    },
+    {
+      "host": "geoportal.cuzk.gov.cz",
+      "name": "ČÚZK – Geoportál (archivní ortofoto 1998–2023)",
+      "level": "allowed",
+      "terms": "https://geoportal.cuzk.gov.cz/Dokumenty/Podminky.pdf",
+      "quote": "ZÚ poskytuje bezúplatně síťové služby (včetně jejich metadat) nad datovými sadami prostorových dat.",
+      "robots": "User-agent: * · Disallow: /gm2/WebResource.axd · Disallow: /WMS · User-agent: spatineo · Disallow: /",
+      "scope": "only the viewing service of the archival orthophoto (/geoserver/wms_ortofoto_archiv/wms: a layer for each year 1998–2023, EPSG:5514 and EPSG:3857 among others; its GetCapabilities read 2026-12-18 — Fees NONE, its access constraints this document, Zásady užívání dat a služeb Zeměměřického úřadu of 23 March 2026): one view of a place at a time, credited \"ČÚZK, archivní ortofoto <year>\", never a municipality's or the country's tiles downloaded. Its terms give the orthophotos of Czechia as open data (1.2) but name no licence of the archive's years: no cut of it into a material or an output until ČÚZK confirms one. Never the aerial survey photos and data of ÚAZK (its chapter 3, sold) nor the Archiv ÚAZK",
+      "checked": "2026-12-18"
+    },
+    {
+      "host": "geoportalpraha.cz",
+      "name": "IPR Praha – Geoportál Praha (otevřená data)",
+      "level": "allowed",
+      "terms": "https://geoportalpraha.cz/data-a-sluzby/otevrena-data",
+      "quote": "Otevřená data můžete dále používat bez omezení v souladu s licencí CC BY s doložkou: „datový podklad © IPR Praha“.",
+      "robots": "User-agent: * · Disallow: /editace, /admin, /vyhledavani, /en/search … · Content-Signal: search=yes, ai-input=yes",
+      "scope": "the open data of the City of Prague (its addresses, buildings, plans): one query at a time for the house or street the research needs, credited „datový podklad © IPR Praha“ (CC BY); its historical plans and aerial photos are not named among its open data — a person looks at them until IPR Praha confirms",
+      "checked": "2026-12-18"
+    },
+    {
+      "host": "gs-pub.praha.eu",
+      "name": "IPR Praha – mapové služby (ArcGIS REST)",
+      "level": "allowed",
+      "terms": "https://geoportalpraha.cz/data-a-sluzby/otevrena-data",
+      "quote": "Otevřená data můžete dále používat bez omezení v souladu s licencí CC BY s doložkou: „datový podklad © IPR Praha“.",
+      "robots": "/robots.txt redirects (302) to www.praha.eu, then praha.eu/robots.txt: User-agent: * · Disallow: /api/, /c/, /group/, /html/portlet … (nothing on /arcgis)",
+      "scope": "the map services behind Geoportál Praha (/arcgis/rest/services): one query at a time for the house or street the research needs, credited „datový podklad © IPR Praha“; only the layers of its open data — its historical plans and aerial photos only viewed by a person until IPR Praha confirms",
+      "checked": "2026-12-18"
     },
     {
       "host": "vdp.cuzk.gov.cz",
@@ -1074,8 +1135,8 @@
       "terms": "https://www.compgen.de/impressum/",
       "quote": "Downloads und Kopien dieser Seite sind nur für den privaten, nicht kommerziellen Gebrauch gestattet.",
       "robots": "User-agent: * · Disallow: /item/editQuicktext/, /item/history/, /item/geoJson/, /kml/, /search/distanceSearch/ … · User-agent: GPTBot · Disallow: / · User-agent: Amazonbot · Disallow: /",
-      "scope": "a historical gazetteer (places, parishes, jurisdictions over time): its robots.txt keeps AI agents off by name — the person looks a place up in their own browser, the agent reads what was saved; private, non-commercial use",
-      "checked": "2026-11-04"
+      "scope": "a historical gazetteer (places, parishes, jurisdictions over time): its robots.txt keeps AI agents off by name — the person looks a place up in their own browser, the agent reads what was saved; private, non-commercial use. Its GOV working group recommends Mini-GOV (https://www.genealogy.net/gov/minigov/, under CC BY-ND 4.0: credit given, nothing derived) instead of the web service (the society's written reply of 2026-12-13 — a recommendation, not public terms): what Mini-GOV holds and allows is not read yet (its pages are behind a browser check), so neither it nor the web service is used automatically",
+      "checked": "2026-12-13"
     },
     {
       "host": "adressbuecher.genealogy.net",
@@ -1112,11 +1173,23 @@
     {
       "host": "wiki.genealogy.net",
       "name": "GenWiki (CompGen)",
-      "level": "unknown",
+      "level": "restricted",
       "browserOnly": true,
-      "robots": "/robots.txt redirects to a wiki page (no robots.txt)",
-      "scope": "behind a browser check (Anubis, set up against AI companies' crawlers): only a person's browser",
-      "checked": "2026-11-04"
+      "terms": "https://www.compgen.de/impressum/",
+      "quote": "Downloads und Kopien dieser Seite sind nur für den privaten, nicht kommerziellen Gebrauch gestattet.",
+      "robots": "/robots.txt redirects (301) to the wiki page Robots.txt, behind the browser check like every page (2026-12-18)",
+      "scope": "behind a browser check (Anubis, \"Making sure you're not a bot!\", set up against AI companies' crawlers): no automated request, the agent's web tools neither — a person looks it up in their own browser; private, non-commercial use",
+      "checked": "2026-12-18"
+    },
+    {
+      "host": "www.europeana.eu",
+      "name": "Europeana",
+      "level": "restricted",
+      "terms": "https://www.europeana.eu/en/rights/terms-of-use",
+      "quote": "The Digital Objects that are shown on Europeana.eu can only be used in accordance with the rights information displayed alongside them",
+      "robots": "User-agent: * · Disallow: /*/search · Disallow: /*/collections/*?* · Disallow: /api/* · Disallow: /_api/* · Disallow: /iiif/* · Disallow: /*/iiif/* · Disallow: /account/*",
+      "scope": "its search, its API and its IIIF are closed to every robot (robots.txt) and its API needs a personal key: never one of strom's or the agent's automated sources — a person may search it in their own browser, a picture only by the rights shown beside it (its metadata CC0, its terms of 17 April 2024)",
+      "checked": "2026-12-18"
     },
     {
       "host": "ancestry.com",

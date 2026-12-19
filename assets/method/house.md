@@ -55,10 +55,38 @@ names, jurisdictions) — only what it lacks. Then:
 
     house add summary --town L0001 --text "<lordship, parish, cadastral area, land registers; what the topography says>"
     house add field-name --town L0001 --name "<the mill below the village>" --kind mill --lat 49.61 --lon 15.12 --house 14 --url https://example.org/names
+    house add street --town L0001 --name "<the street today>" --was "<its earlier name>" --since 1946 --url https://example.org/streets
     house add picture --town L0001 --url https://example.org/green.jpg --license "CC BY-SA 4.0" --credit "<author>" --shows "<the green from the south, no. 9 readable>"
     house add map --town L0001 --kind cadastre --url https://example.org/sheet --manual --sheet "<sheets 2, 3: the village, the fields to the north>"
     house add manual --town L0001 --what "<the listed monuments of the municipality, with their numbers>" --url https://example.org/monuments
     house add archive-only --town L0001 --archive "<regional archive>" --fond "<estate>" --signature "<book 3>" --what "<land register>"
+
+**Books of the municipality.** The books of its history are found by their
+title, never by the names of people in the full text of a library: the stem
+of the municipality's name in the title (its German name too, and the old
+print's way of writing it — a long s read as f). In a book found, read the
+whole section around the municipality, not a hit alone: its house numbers,
+old numbers and holders a hundred years back. The skeleton's summary names
+the book and its pages; each house takes what it says of its number in its
+own task. Only what the library shows to everyone is read — a book it keeps
+to its reading room is a tip by hand (`house add manual --town L0001 --what
+"<read in a library: the title, the year>"`). A historical gazetteer gives
+the parts of the village since the Middle Ages; a trade directory its mayor
+and tradesmen by name (a lead to residents, no house numbers).
+
+**What is kept, and where.** Where the list names a catalogue strom asks
+itself, ask it once for the municipality:
+
+    house funds --town L0001
+
+It lists the fonds that name it, each with its archive, its number and how
+accessible it is. A municipality of the same name elsewhere is told apart by
+its district, lordship or parish. Each fond that can hold the houses' holders
+(the land registers, the estate's books, the municipality's own records)
+goes into the skeleton with its archive, fond and number — never searched
+online further:
+
+    house add archive-only --town L0001 --archive "<regional archive>" --fond "<estate>, no. <its number>" --what "<land registers 1790–1850; partly accessible>" --url https://example.org/fond
 
 Pictures only under a free licence, each with its licence and what it shows
 (a number that can be read). Its houses are another task each: none of them here.
@@ -75,6 +103,22 @@ Pictures only under a free licence, each with its licence and what it shows
 
     house add location A0001 --lat 49.61 --lon 15.12 --how today-number --certainty high --url https://example.org/point
     house add number A0001 --number 9 --until 1850 --proposed --text "<the same family under no. 9 and no. 16>" --source S0001
+
+   A street's renaming or the renumbering of its houses, found at one house,
+   goes into the municipality's skeleton (`house add street --town L0001
+   --name "<today>" --was "<earlier>" | --renumbered "<old → new>"`): every
+   house of the street is located with it.
+
+   **Who and which — never by a name alone.** A name after the farm (the
+   house's name, "at the Lhotáks'") is not a surname: its holder need not be
+   called so — it is the house's name (`house add name`). A retired holder
+   living in the house is not by that the new holder's father: only what a
+   record says of them. A record found by the name of a municipality is
+   this one only by its district, lordship or parish: many places share a
+   name. In a town an address is not the house: a corner house has two
+   addresses, streets were renamed and renumbered — keep the addresses in
+   time (`house add street --town`), and the same person at another address
+   in another year is a lead, not a move.
 
    **The house cannot be identified** (gone, a renumbering not sure): ask the
    person at once — `strom task wait T0001 --on "…"` and
@@ -118,6 +162,14 @@ Pictures only under a free licence, each with its licence and what it shows
     house add manual A0001 --what "<the indication sketch: cadastral area, sheet 2, parcel 34>" --url https://example.org/sketch
     house add look-check A0001 --next none --text "<no picture of it; the sketch only by hand>"
 
+   **Dead ends, said once and in this order**: when the house was built
+   (the first record of its number), its old number before a renumbering,
+   and the time before the houses were first numbered — each an `unknown`
+   with what was gone through, never a guess to fill it. The 20th century
+   has gaps of its own (land books kept elsewhere, years with no complete
+   record, confiscations and allotments): the list says where — only in a
+   reading room, never looked for online.
+
    What was gone through before (the brief) is not gone through again; a house
    asked for again only adds what is missing. What is left by hand or in a
    reading room is a list for the person, never a new task.
@@ -132,6 +184,52 @@ its point — and write what it says:
 
     house add look A0001 --text "<a brick farmhouse with a barn, its gable to the green>" --certainty medium --image https://example.org/photo --license "CC BY 4.0"
 
+**A picture of the house itself** (it alone, or the main thing in it): strom
+takes it into the research's materials — give its page and the address of its
+file, and strom fetches the file itself (one request, at the host's pace).
+Take the scaled version where the source offers one (a larger preview of the
+file, about 1920 px — where a site serves only its standard widths, the
+nearest of them), never the full size for nothing;
+its credit and licence as the source gives them. A picture that shows the
+house among others (the green, a street): only its link, `--overview`. The
+brief lists the addresses of its look not taken in yet:
+
+    house add look-picture A0001 --url https://example.org/wiki/File:Lhota_9.jpg --file https://example.org/thumb/Lhota_9.jpg/1920px-Lhota_9.jpg --credit "<author>" --license "CC BY-SA 4.0"
+    house add look-picture A0001 --url https://example.org/green --overview
+
+**Looking for a picture of the house** (the regular look, and a task that only
+looks for it — the brief says so: the person asked): strom asks the services
+itself, in this order, and lists what it found; never these services through
+the web tools:
+
+    house candidates A0001
+
+1. a free media collection near the house's point and its municipality's
+   category,
+2. the items of an open knowledge base near it with an image (a listed
+   building),
+3. old free pictures of the municipality (where strom knows such a library).
+
+Pick the one that surely shows this house (its number in its name or category,
+the nearest, what its look says) and take it in as above, with the file
+candidates gives. None of them shows it: a view from above, cut by strom at
+its point (only where candidates says it can; never instead of a picture of
+the house itself):
+
+    house add look-map A0001
+
+Where the person allows pictures for private use (candidates says so), any
+picture of the house on the web may be taken in with `--private` (no
+licence); a site that keeps automated tools off: its link only. A street
+panorama is never taken by a tool: a snapshot of it is the person's own, by
+hand. A task that only looks for a picture does only that — its look first,
+short, if it has none.
+
+A task that only takes the pictures in (the brief says so: the person asked)
+does only that — nothing else of its look. A picture strom could not take in
+(it says why), and none to take: once, with why —
+`house add look-check A0001 --next none --text "<why not taken in>"`.
+
 What more of it can only be found by hand: `house add unknown A0001 --look
 --text "…"` and `house add manual A0001 …` (the indication sketch: the
 cadastral area, the sheet, the parcel, its link). Nothing else of the house.
@@ -143,7 +241,8 @@ cadastral area, the sheet, the parcel, its link). Nothing else of the house.
   robots.txt and terms as strom enforces them (`strom net web --check <url>`).
   A site whose terms forbid AI by name: only a link by hand
   (`strom house add manual A0001`), never read. Nothing logged into, bought,
-  ordered or sent. Downloads only under a free licence, else the link.
+  ordered or sent. Downloads only under a free licence, else the link — a
+  picture of the house itself only through `house add look-picture`.
 - **Out only the municipality, the house number, its coordinates and the names
   of people who died more than a hundred years ago.** Today's holders and
   residents are never looked for nor written; an event of the 20th century

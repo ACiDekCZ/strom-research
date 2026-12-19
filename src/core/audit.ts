@@ -92,6 +92,8 @@ export interface HealthReport {
   order?: { kind: string; subject?: string; why: Said }[];
   /** The person asked it to stop (POST /health/stop, strom health stop): when. */
   stopped?: string;
+  /** What it was estimated to take when asked (sessions): strom run --task takes its task up again up to one more (spec 184 K3a). */
+  estimate?: { sessions: number };
   lang: string;
 }
 
@@ -361,6 +363,26 @@ export function saveBuiltin(tree: Tree, scope: HealthScope, builtin: Record<stri
   });
 }
 
+/** A run of the AI of this scope not ended yet: refused (health.running) — before anything is counted for a new one. */
+export function refuseRunning(tree: Tree, scope: HealthScope): void {
+  const running = liveRun(tree, scope);
+  if (running) throw new UsageError(`a tree check of this scope is not done yet: ${running.id} (task ${running.task})`, { code: "health.running", params: { id: running.id, task: running.task ?? "" }, hint: "strom health show " + running.id });
+}
+
+/**
+ * The built-in part of a run asked without it (strom health --ai --later: the app answered at once, 1217) kept in its
+ * report afterwards — counted outside the lock, written under it; a report that has one already is left as it is.
+ * True when written.
+ */
+export function keepBuiltin(tree: Tree, id: string, builtin: Record<string, unknown>): boolean {
+  return tree.withTreeLock(() => {
+    const r = readReport(tree, id);
+    if (!r || r.builtin) return false;
+    writeReport(tree, { ...r, builtin }, "health.keep", `tree check ${id}: its built-in part kept`);
+    return true;
+  });
+}
+
 /** The words of the task of an AI check (in the research's language: the queue and the app show them). */
 export interface RunTaskWords {
   what: (id: string) => string;
@@ -373,10 +395,9 @@ export interface RunTaskWords {
  * A run of the AI checks asked for (strom health --ai, POST /health): its report and its task, first in the queue (the
  * person asked: queueAt next). Refused while a run of the same scope is not ended (health.running).
  */
-export function startRun(tree: Tree, o: { scope: HealthScope; ai: AuditType[]; changed?: boolean; since?: string; builtin?: Record<string, unknown>; words: RunTaskWords }): { report: HealthReport; task: Task } {
+export function startRun(tree: Tree, o: { scope: HealthScope; ai: AuditType[]; changed?: boolean; since?: string; builtin?: Record<string, unknown>; sessions?: number; words: RunTaskWords }): { report: HealthReport; task: Task } {
   return tree.withTreeLock(() => {
-    const running = liveRun(tree, o.scope);
-    if (running) throw new UsageError(`a tree check of this scope is not done yet: ${running.id} (task ${running.task})`, { code: "health.running", params: { id: running.id, task: running.task ?? "" }, hint: "strom health show " + running.id });
+    refuseRunning(tree, o.scope);
     const id = nextId(tree);
     const at = now();
     const scopePeople = o.scope.kind === "person" ? [o.scope.id] : [];
@@ -410,6 +431,7 @@ export function startRun(tree: Tree, o: { scope: HealthScope; ai: AuditType[]; c
       ...(head ? { head } : {}),
       task: task.id,
       ...(o.builtin ? { builtin: o.builtin } : {}),
+      ...(o.sessions ? { estimate: { sessions: o.sessions } } : {}),
       checked: [],
       findings: [],
       lang: tree.lang,
@@ -417,6 +439,21 @@ export function startRun(tree: Tree, o: { scope: HealthScope; ai: AuditType[]; c
     writeReport(tree, report, "health.run", `tree check ${id} asked: ${o.ai.join(",")} (${scopeText(o.scope)}), task ${task.id}`);
     return { report, task };
   });
+}
+
+/** Without an estimate in its report (one asked before strom kept it): the sessions strom run --task gives a check's task. */
+export const CHECK_SESSIONS_UNKNOWN = 2;
+
+/**
+ * The most sessions one strom run --task T gives the task of an AI check (spec 184 K3a): its estimate and one more
+ * (none kept: CHECK_SESSIONS_UNKNOWN); undefined when T is no check's task, or its check was stopped.
+ */
+export function checkSessions(tree: Tree, t: Pick<Task, "origin"> | undefined): number | undefined {
+  const id = reportOfTask(t);
+  const r = id ? readReport(tree, id) : undefined;
+  if (!r || r.stopped) return undefined;
+  const n = r.estimate?.sessions;
+  return typeof n === "number" && Number.isInteger(n) && n > 0 ? n + 1 : CHECK_SESSIONS_UNKNOWN;
 }
 
 /** The report of the session at work (its task an AI check's), or why not (audit.no-run). */
@@ -545,8 +582,13 @@ export type DecideDo = "accept" | "dismiss" | "undo";
  * The person's decisions on findings (strom audit accept|dismiss|undo, POST /audit): all or none, one commit. Accepted:
  * a task of the queue (its records about, done when the fix is), suggest-only said so; dismissed: never reported again;
  * undo: new again — an accepted one's task dropped while it has not started (else audit.started).
+ * next (accept only: strom audit accept --next, POST /audit … queue "next"): the tasks made now go next in the queue —
+ * the person's choice, as strom task order next (queueAt next, once) — in the order the findings are given: the first
+ * the latest chosen, each after it a millisecond before (the queue takes the latest "next" first). A finding accepted
+ * before keeps its task where it is.
  */
-export function decide(tree: Tree, ids: string[], how: DecideDo, by: "app" | "research", taskWords: (f: StoredFinding, lang: string) => { what: string; why: string; doneWhen: string; where: string }): { id: string; changed: boolean }[] {
+export function decide(tree: Tree, ids: string[], how: DecideDo, by: "app" | "research", taskWords: (f: StoredFinding, lang: string) => { what: string; why: string; doneWhen: string; where: string }, opts: { next?: boolean } = {}): { id: string; changed: boolean }[] {
+  if (opts.next && how !== "accept") throw new UsageError("next: only when findings are accepted", { code: "audit.body" });
   return tree.withTreeLock(() => {
     const file = readAudit(tree);
     const decisions = new Map(file.decisions.map((d) => [d.id, d]));
@@ -566,6 +608,8 @@ export function decide(tree: Tree, ids: string[], how: DecideDo, by: "app" | "re
     }
     const out: { id: string; changed: boolean }[] = [];
     const scopeAll = scopes(tree);
+    const chosen = Date.now();
+    let made = 0;
     for (const { report, finding } of found) {
       const d = decisions.get(finding.id);
       if (how === "undo") {
@@ -612,6 +656,7 @@ export function decide(tree: Tree, ids: string[], how: DecideDo, by: "app" | "re
             state: "open",
             origin: `${AUDIT_ORIGIN}${finding.id}`,
             asked: now(),
+            ...(opts.next ? { queueAt: { do: "next" as const, at: new Date(chosen - made++).toISOString() } } : {}),
           },
           (t) => `+${t} task of the finding ${finding.id} (${finding.type})`,
         ).id;

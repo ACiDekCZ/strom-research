@@ -668,7 +668,24 @@ The ZIP `Family tree – <name> – <year>.zip` holds the folder `Family tree �
   not change.
 - **From app 3.37.0:** the gift's book can have the part **Ancestor fan** with the recipient in the centre
   ([A7.4.3](#A7.4.3)); it is off until the giver turns it on in **Book settings…**.
+- **From app 3.39.0:** the step has the section **Highlights** with the lists of people with highlights
+  ([A11.11](A11-lists-of-people.md#A11.11)): **For recipients** (preselected) and **For work**, at each the number
+  of people in the family tree (“3 of 4 people in the tree”) and how many protected living people are left out; an
+  automatic list is “saved as it is when made”.
+  - The chosen lists give marks, notes and **Recommended to look at** in the app
+    ([A11.11.5](A11-lists-of-people.md#A11.11.5)), and the section **Worth a look** on the cover letter
+    ([A7.9.4](#A7.9.4)).
+  - Lists without highlights and lists not chosen do not go into the gift; the chosen ones go as fixed lists, without
+    the brief and the agent's proposals ([A11.12.2](A11-lists-of-people.md#A11.12.2)).
+  - The choice is not remembered: each time the lists for recipients are chosen. Without a list with highlights the
+    section links to **Person lists ›**.
+  - Step 6 sums up “N people in k lists: …” and “Left out: N people – protected living (…).” (a person in several
+    lists once), with **Fix in the list ›**.
+  - A protected living person is in no list of the gift. A list note or a note on a person that names a protected
+    living person of the tree (by name or number P…) is left out, and step 6 says so (“Note of list … hidden – it
+    names a protected living person.”).
 
+<!-- zdroj 3.39.0: app:3b635a9e src/gift-alerts.ts (výběr: gift předvybrané, nepamatuje se; packageLists jen vybrané jako pevné, automatický ve stavu při vytvoření; bez chráněných; poznámka jmenující chráněnou jménem nebo P-číslem vynechána; souhrn osoba jednou), src/ui/gift-tree-ui.ts (oddíl Upozornění v kroku 4, souhrn v kroku 6, Opravit v seznamu) · src/person-lists-data.ts withoutAgentWork · strings.ts giftTree.alert.head, kindGift, kindWork, count, omitted, autoSaved, note, none, noneLink, review, leftOut, noteHidden, personNotesHidden, fix · ZADANI_DEV_seznam-upozornit.md §13, §16 · dirigent:spec/189 K1.6, K1.7 -->
 <!-- zdroj 3.37.0: app:001ec1a6 src/ui/gift-tree-ui.ts (krok 4 reliability), src/gift-memory.ts reliability, src/gift-package.ts · app:c87c1c87, b13eda85 src/gift-tree.ts giftSourcesTakenIds · strings.ts giftTree.pkg.reliability, reliabilityHint · dirigent:spec/167 §4 -->
 
 <!-- zdroj: app:src/gift-package.ts giftFileNames (složka, Začít zde, aplikace, stránky, kniha, vějíř na osobu u páru, Pro jiné programy/Rodokmen.ged), buildGiftPackage, estimateGiftSize · src/gift-tree.ts defaultGiftParts · src/filenames.ts unicodeFileName · strings.ts giftTree.files, giftTree.pkg.part, partsH, photosH, bookSettings, fanLook, zipH, zipNote, review.fileName · test/vysledek-1126-app-093.md (ZIP rozbalený ditto, macOS unzip) · dirigent:spec/093 K5.2, K5.3 · režim prohlížení: app:539a937f src/export.ts buildFocusAppBlob viewMode: true, src/ui/gift-tree-ui.ts review.appBrowse, dirigent:spec/153 K2.1 · 3.35.0: app:d51df223 src/ui/gift-tree-ui.ts gift-house-stories (treeHasHouses, pages nebo book; book.dlg.houseStoriesLiving, houseStoriesLivingHint), pagesSettings → showBookDialog(pages), src/gift-package.ts (settings.photos: bez webových obrázků domů a obcí a bez houseShots; bookHouseDefaults finishedHouses), src/gift-memory.ts houseStoriesLiving · strings.ts gift.pagesSettings · CHANGELOG.cs.md 3.35.0 · dirigent:spec/145 T8 -->
@@ -700,7 +717,12 @@ rest.
 - **From app 3.37.0:** with **Fact reliability** switched on the sheet has a section about the marks (“A small mark
   stands at the facts in the app, the pages and the book: it says who stands behind the value.”) with the legend of
   the marks the package has ([S7.11](S7-reliability-and-verification.md#S7.11)).
+- **From app 3.39.0:** with a chosen list with highlights ([A7.9.3](#A7.9.3)) the letter has the section **Worth a
+  look**: for each list the symbol, name and note, then at most 5 people with years, the relationship to the
+  recipient and the note on the person, the name linked to the person's page. Further people as “and N more in the
+  app”, at the end **Look in the app ›**. Without a chosen list there is no such section.
 
+<!-- zdroj 3.39.0: app:3b635a9e src/gift-cover.ts recommendSectionHtml (COVER_LIST_PEOPLE 5, cardYears, alertRelations, alertPages, recommendMore jen s aplikací, recommendGo), src/gift-package.ts alertPages · strings.ts giftTree.cover.recommendH, recommendMore, recommendGo · ZADANI_DEV_seznam-upozornit.md §15 · dirigent:spec/189 K1.7 -->
 <!-- zdroj 3.37.0: app:001ec1a6 src/gift-cover.ts (oddíl #znacky, outputLegendHtml) · strings.ts giftCover.marksLead · dirigent:spec/167 §4 -->
 
 <!-- zdroj: app:src/gift-cover.ts buildGiftCover, giftFacts, giftLetterTemplate, giftDefaultSalutation, giftMessage (všechny čtyři tokeny) · strings.ts giftTree.salutationToken, template.none, template.xmas, cover.*, letter.langH, langName, motif, salutationH, messageH, reinsert, dateH, numbersH, guide.signature · dirigent:prace/1126-app-093-darovat-rodokmen (rozhodnutí A3, B3b tisk A4) · dirigent:spec/093 K7.1–K7.4 -->

@@ -181,7 +181,9 @@ na řadu jako první (při samostatné práci agenta). Se strategií priority to
   pak se zkoumá dál. Úkol, který tu vazbu ověřuje, se bere;
 - chybějí snímky knihy, kterou má číst, a čeká se na rozhodnutí, jak je získat;
 - archiv, ze kterého čte, je dočasně nedostupný;
-- je mimo linie s volbou **nikdy** ([R2.3](#R2.3)).
+- je mimo linie s volbou **nikdy** ([R2.3](#R2.3));
+- ho změna ve stromu označila k přehodnocení a člověk ještě nerozhodl ([R2.2.5](#R2.2.5)); úkol člověka ve frontě
+  zůstává.
 
 Podklady (úkol typu podklady) a rozdělaný úkol nečekají nikdy.
 
@@ -210,6 +212,54 @@ Snímky jsou už stažené a agent je čte z disku.
 - **Platí od:** výzkum 1.35.0
 
 <!-- zdroj: research:b1749433 src/core/queue.ts SAME_BOOK_MAX 5, sameBookTurn (ended[0], kniha se snímky: setsWithImages count > 0; inRow < 5), rankTasks inBook (!blocked, !forHistory), cmp (za a.blocked a lineRank u priority, před score), why „the same book as the last session …“ · src/core/mediaindex.ts setsWithImages · src/core/config.ts queue.sameBook (no výchozí) · CHANGELOG.cs.md 1.35.0 -->
+
+<a id="R2.2.5"></a>
+### R2.2.5 Úkoly k přehodnocení po změně stromu
+
+Úkol vzniká z toho, co strom věděl v den založení. Když se pak strom změní, strom sám, zdarma a bez agenta označí
+otevřené úkoly, kterých se změna týká, značkou „k přehodnocení“ s důvodem. Označený úkol čeká mimo frontu, dokud
+ho člověk neponechá, nevzdá nebo nepřijme návrh agenta. Zbytečné sezení se tak nespustí.
+
+| Změna ve stromu | Které otevřené úkoly označí | Důvod u úkolu |
+|---|---|---|
+| hypotéza rozhodnuta, opuštěna nebo znovu otevřena | úkoly o hypotéze nebo o jejích lidech | hypotéza H… rozhodnuta: B / opuštěna / znovu otevřena |
+| rozpor vyřešen | úkoly o rozporu nebo o jeho lidech | rozpor X… vyřešen |
+| osoby sloučeny | úkoly sloučené osoby | P… sloučen do P… |
+| osoba odebrána ze stromu, nebo už není v žádné rodině | úkoly o ní | P… odpojen ze stromu |
+| úkol hotový | otevřené úkoly téže práce | stejná práce jako T… |
+| kniha prohledána bez nálezu | jiné úkoly téže knihy a týchž lidí | marně prohledáno (kniha) |
+| údaj doložen originálem | úkoly, které ten údaj (E…) jmenují | E… doložen originálem |
+
+- **Hlídá kód:**
+  - **táž práce:** stejná úroveň, aspoň jedna společná osoba a otázka, která zní stejně, nebo skoro stejně v knize
+    obou; jako při `strom task add` ([R2.2](#R2.2)). Víc otázek k jedné osobě v jedné knize (křest, sňatek) není
+    táž práce. `strom task done` takové úkoly vyjmenuje („open tasks of the same work: …“);
+  - dítě přesunuté z jedné rodiny do druhé ve stromu zůstává; jeho úkoly se neoznačí;
+  - značka drží nejvýš 10 posledních změn; další změna téhož úkolu se k ní připíše. Archiv Stromu nic neoznačuje;
+  - **úkoly člověka** (pokyn člověka, podklady, odeslaná žádost) značku dostanou, ale zůstávají ve frontě na svém
+    místě. Vzdávají se a slučují jen jednotlivě, nikdy hromadně podle návrhu;
+  - **ponechaný** úkol značku ztratí a táž změna ho už znovu neoznačí; jiná změna ano;
+  - **vzdaný** úkol nese důvod podle poslední změny, vzdal ho člověk. Rozhodne-li se pak hypotéza, kvůli které byl
+    vzdán, jinak (nebo se znovu otevře), dostane vzdaný úkol návrh **obnovit**;
+  - každé rozhodnutí (i víc úkolů naráz) jde vrátit jako celek, dokud se úkoly mezitím nezměnily.
+- **Přehodnocení agentem:** `strom task review` založí jeden běh agenta nad označenými úkoly bez návrhu a zařadí ho
+  ve frontě první; vezme ho `strom run`. Agent pracuje jen nad stromem (žádný archiv, snímky ani web) a jen navrhuje:
+  ponechat, přeformulovat (nové znění), vzdát, nebo sloučit s jiným otevřeným úkolem, u každého jednou větou proč.
+  Rozhoduje člověk. Jeden běh vezme nejvýš 60 úkolů, zbytek další. `--dry` řekne, kolik úkolů a odhad minut práce
+  agenta, nic nezapíše; `--stop` čekající běh odloží, rozpracovaný doběhne a hotové návrhy zůstanou.
+- **Sám před `strom run`:** čekají-li aspoň 3 označené úkoly bez návrhu, označené od posledního přehodnocení, a žádné
+  přehodnocení nečeká ani neběží, `strom run` nejdřív zařadí přehodnocení: „T…: 3 úkoly označila změna ve stromu —
+  nejdřív přehodnocení (jen návrhy)“. Neplatí pro běh s vybranými úkoly, linií, jen dějinami nebo jen místy.
+- **V sezení:** podklady k úkolu uvedou, co se od jeho založení změnilo: rozhodnuté hypotézy, vyřešené rozpory
+  a údaje jeho lidí doložené pramenem nalezeným od té doby (nejvýš 8 řádků, nejnovější první). Agent tak zbytečný
+  úkol vrátí bez práce v archivu.
+- **Ovládání:** terminál: `strom task list --review` (úkoly, změny a návrhy), `strom task review` (běh agenta,
+  `--dry`, `--stop`), `--keep T…`, `--drop T…`, `--apply [T…]` (podle návrhu; bez čísel všechny s návrhem),
+  `--undo <id>` (id vypíše každé rozhodnutí); menu **Co čeká** → **Úkoly k přehodnocení**. Aplikace:
+  [R6.3.6](R6-awaiting-action.md#R6.3.6).
+- **Platí od:** výzkum 1.44.0
+
+<!-- zdroj: research:14b7bc31, 9d132914 src/core/taskreview.ts (REVIEW_KINDS, marksOf: hypothesis, conflict, merge, detach — dítě v jiné rodině ne, task.done → duplicate, searched — negativní hledání úkolu v knize, proven — úkoly jmenující E…; CHANGES_MAX 10, isHumanTask instruction/intake/sent, awaitsReview, sameWork SAME_QUESTION/SAME_QUESTION_IN_BOOK, decideReview keep/drop/proposal, dropReason, restore u hypotézy rozhodnuté jinak, undoReview, RUN_TASKS_MAX 60, AUTO_REVIEW_FROM 3, autoReviewRun, stopReviewRun, reviewEstimate, changedSince max 8) · src/core/queue.ts awaitsReview mimo frontu · src/commands/session.ts step review · src/commands/tasks.ts task done openLikeDone · src/brief/taskreview.ts REVIEW_WEB_RULE · assets/lang/cs.json ui.taskreview.* · strom help task review · CHANGELOG.cs.md 1.44.0 „Přehodnocení úkolů“ -->
 
 <a id="R2.3"></a>
 ## R2.3 Práce mimo linie
@@ -288,6 +338,30 @@ velikosti. Větev s vlastní volbou a volba **nikdy** návrh nedostanou.
 - **Platí od:** výzkum 1.26.0
 
 <!-- zdroj: research:src/core/offline.ts:449-455 grows · config.ts SUGGEST_TASKS=10, SUGGEST_PERSONS=5 · cs.json ui.wait.branch.done.keep · src/commands/offline.ts:142 offline answer (person) · app:src/ui/research-offline-ui.ts answerGrowingBranch · strings.ts live.setSuggest, live.branchAddPaused -->
+
+<a id="R2.3.3"></a>
+### R2.3.3 Návrhy linií: `strom research suggest`
+
+Výzkum navrhuje nové linie ze stromu, jak je: pravidly, bez agenta, nic nezapisuje.
+
+| Druh | Kdy vznikne |
+|---|---|
+| konec stromu (S-A-P…) | předkové hlavní osoby a jejích partnerů do 10 generací bez známých rodičů, které nepokrývá žádná běžící linie; jeden návrh na každou část rodokmenu bez linie, když má aspoň dva konce nebo by linie hned dostala dva úkoly |
+| větev (S-B-P…) | větev mimo linie, která narostla, totéž co návrh v **Čeká na vyřízení** ([R2.3.2](#R2.3.2)) |
+
+- **Hranice:**
+  - nejvýš 3 návrhy jednoho druhu a 5 celkem, nejbližší hlavní osobě první;
+  - návrh, který člověk zavře, se vrátí jednou: nejdřív po `queue.suggestAgainDays` dnech (výchozí 30, 1 až 365)
+    a jen když větev narostla na dvojnásobek (předků bez rodičů nebo úkolů) nebo dosáhla vyšší generace;
+  - ne v archivu a ne s `queue.suggestLines no`;
+  - zavřít a vrátit návrh smí jen člověk.
+- **Ovládání:** terminál: `strom research suggest`, `--closed`, `strom research suggest S-A-P… --close`,
+  `--reopen`; linie z návrhu `strom research new … --person … --direction … --suggestion S-…` (u větve `--branch
+  B-…`); `strom config set queue.suggestAgainDays <n>`. Aplikace: **Návrhy linií (N)**
+  ([S4.3.4](S4-research-from-the-app.md#S4.3.4)).
+- **Platí od:** výzkum 1.44.0
+
+<!-- zdroj: strom help research suggest · research:4bb83f65 src/core/suggest.ts · src/core/config.ts SUGGEST_AGAIN_DAYS 30, SUGGEST_AGAIN_DAYS_MAX 365, queue.suggestLines, queue.suggestAgainDays · CHANGELOG.cs.md 1.44.0 „Navržené linie“ · dirigent:spec/183 -->
 
 <a id="R2.4"></a>
 ## R2.4 Proč úkol stojí, kde stojí

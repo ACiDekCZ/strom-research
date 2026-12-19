@@ -1124,6 +1124,20 @@ dítěti až k vybrané osobě a lišta končí u ní.
     řádku tam, kde by oddíl byl. Když osoba předky má, ale žádný není na mapě, je odkaz zašedlý („Předkové zatím
     nemají místa na mapě.“) a jen v oddílu **Místa života**. Bez předků ve stromu odkaz není.
 - **Platí od:** aplikace 3.28.0
+- **Od aplikace 3.39.0:**
+  - **◎ Cesta k osobě…** stojí i mimo režim V čase, pod tlačítkem **◷ V čase** (telefon: **◎ Cesta** za druhy míst),
+    dokud má strom předka na mapě a cesta není zvolená. Vlastní tlačítko cesty v liště zmizelo;
+  - bublina místa vypisuje své lidi jako řádky; rozbalený řádek nabídne **Stránka osoby ›**, **◎ Cesta k této
+    osobě** a **Ukázat ve stromu ›** (osoba v rodinném pohledu). Bublina domu stejně;
+  - zvolená cesta se otevře s lištou na konci v plných barvách. Čáry blednou a body jsou čerstvé jen při přehrávání
+    a před koncem lišty; popisek pod posuvníkem pak nabídne **Na konec ›**;
+  - V čase nemá stavový pruh: lišta stojí u dolního okraje mapy a její první řádek říká, co je potřeba (dohledávání
+    míst se **Zrušit**, osoba cesty mimo výběr, cesta rodu jen s druhem **Narození** se **Zapnout Narození**, místa
+    bez data s **Místa ›**). Pata legendy spočítá místa předků bez polohy („3 místa předků nemají polohu.“)
+    s **Místa ›**;
+  - cesta může vést po domech předků ([A6.5.13](#A6.5.13)).
+
+<!-- zdroj 3.39.0: app:bd81f47b src/ui/map-path-ui.ts (vstup pod V čase, hasAncestorOnMap, pathFades, Přehrát na konci překreslí, timeToEnd), src/ui/map-ui.ts (.is-time bez stavového pruhu, první řádek lišty), bublina místa: řádky osob s pathThisPerson, popupShowInTree (app:2cf8bb41), pathUnlocatedPlaces · strings.ts map.pathPick, pathPickShort, timeToEnd, timeBirthsOn, pathNoLocation, popupShowInTree · CHANGELOG.cs.md 3.39.0 „Cesta předků i mimo V čase a po domech“ · dirigent:spec/145 T19 -->
 
 <!-- zdroj: app:src/map-lines.ts buildPathModel (maxGen 30, fatherMother přes parentSlots jako vějíř, isPlaceholder není předek, implex záznam na cestu, expanded podle osoby a větve), placeOf (narození → křest → první datované bydliště, jen s polohou; rok narození → křest → místa), missing (date/place/both), yearFrom/yearTo, links, pathSegments (PATH_LINE_CAP 400, pořadí kmen, fresh < 10 let, generace, výřez, délka) · src/ui/map-path-ui.ts (mapEffectiveScope celý strom, čip místo rozsahu, clearMapPath vrátí rozsah, jednorázový výřez framed, cíl čárkovaný → plný, pathTargetNoPlace, pathNoAncestors + pathOtherPerson) · src/person-picker.ts PathPersonPicker (limit 30, recentId = ústřední osoba, onMapCount 0 = aria-disabled, celý strom) · src/ui/map-lines-legend-ui.ts mapPathBubbleParts · src/ui/map-ui.ts showMapPathPlace, toggleMapTime (vypnutí skryje, zapnutí od začátku) · src/ui/person-page-ui.ts personPageMapPath (on/off/null), openPersonPageMapPath (toast map-path-back) · src/person-page-map.ts (pp-map-path, aria-disabled, jen v okně aplikace; mapPathRowHtml vlastní řádek bez oddílu Místa života jen pro mapPath on, app caea192a) · src/person-page.ts mapPathRow · src/windows/view-window-state.ts MapTimeState path, mode, colors · strings.ts map.pathPick, pathPickTitle, pathPickPlaceholder, pathPickRecent, pathPickOnMap, pathPickNone, pathChip, pathChange, pathClear, pathFromPage, pathThisPerson, pathBackToPage, pathGoal, pathGoalEnd, pathTargetNoPlace, pathNoAncestors, pathOtherPerson, linesCut, linesCutWhy, missingDate, missingPlace, missingBoth · app 388e5a87, b01693bc, 5853882e, 34e82d43 (app:81f2adf0) · dirigent:prace/1113-app-mapa-rody-v-case · ZADANI_UIX_mapa-rody-v-case D3, D4 (ponechat) · spec 054 K2.1, P2 · CHANGELOG.cs.md 3.28.0 -->
 
@@ -1170,6 +1184,21 @@ Cesta předků je barevná podle rodů. Rod je tu větev jednoho prarodiče (čt
   má barvu rodu z vějíře, jako barvy **Rody** ve vějíři ([A6.4.1](#A6.4.1)). Legenda vypíše nejvýš 10 rodů podle
   počtu předků na mapě s počtem, ostatní v řádku „Ostatní · N rodů“, předkové bez rodu v řádku **Bez rodu**. Kmen
   zůstane kmenem. Volba se pamatuje na zařízení; výchozí zůstávají **Čtvrtiny**.
+- **Od aplikace 3.39.0 – zvýraznit, skrýt a nechat jeden rod:**
+  - připnutý rod už řádky legendy nešedí. Na mapě se ostatní rody utlumí (kmen a body méně) a pod nadpisem stojí
+    řádek „Zvýrazněn rod Horák · **Jen tento rod** · **Zrušit** ×“;
+  - každý řádek rodu má zaškrtávátko: odškrtnutý rod zmizí z mapy, z bublin, značek i z přehrávání; lišta drží roky
+    celé cesty a mapa se nepřesune. Kmen zůstane vždy, při skrytém rodu tenčí („zůstává vždy, tence“);
+  - **Jen tento rod** (u řádku při najetí, na dotykové obrazovce v řádku stavu) skryje ostatní a zarámuje mapu na
+    zbytek. **Všechny rody** vrátí všechny a zarámuje celou cestu. Řádek „Ostatní · N rodů“ se rozbalí do svých rodů
+    a má vlastní zaškrtávátko;
+  - sbalená legenda a telefon nesou stav v čipu („jen Horák“, „Ukázány 2 ze 13“, jméno zvýrazněného rodu) s **×**
+    vedle;
+  - jiná osoba, jiné barvení nebo **Bez barev rodů** ukáže zase všechny rody;
+  - pata legendy jde v pořadí: domy, implex, ořez, předkové mimo lištu, místa bez polohy, **Bez barev rodů**. Při
+    cestě po domech ([A6.5.13](#A6.5.13)) jmenuje řádek rodu jeho hlavní dům („hlavní dům …“).
+
+<!-- zdroj 3.39.0: app:106d41d8 src/map-lines.ts filterPathModel, src/map-line-colors.ts LINE_FOCUS_DIM (0.35, kmen a body 0.5), tenký kmen, src/ui/map-lines-legend-ui.ts (stav, zaškrtávátka, Jen tento rod, Všechny rody, Ostatní, čip, pořadí paty, hlavní dům) · strings.ts map.linesPinned, linesOnly, linesOnlyShort, linesUnpin, linesShown, linesAllRods, linesShowRod, linesChipOnly, linesChipShown, linesHouseMain, linesTrunkStays, fan.legendOther · CHANGELOG.cs.md 3.39.0 · dirigent:spec/145 T19 doplnění 15. 12. -->
 
 <!-- zdroj 3.36.0: app:8ff70452 src/map-line-colors.ts (all: barva rodu z fan-rod-assign), src/ui/map-ui.ts legenda (10 řádků, fan.legendOther, linesNoRod), localStorage · strings.ts map.linesAll, linesAllTitle, linesNoRod, fan.legendOther · dirigent:spec/166 C34 -->
 
@@ -1416,6 +1445,39 @@ na řadě.
 - **Platí od:** aplikace 3.37.0
 
 <!-- zdroj: app:d18e3f8d, b8a443ac, da29d24a (ověřeno na 9acab771) src/place-actions.ts (položky menu podle stavu) · src/ui/place-menu-ui.ts (hlavička se stavem a zdrojem, undet důvod, away věta, sheet na telefonu, dialog.kept) · src/ui/person-modal.ts (odznak stavu, značka zdroje s title, dCheck „! Podezřelé“, zamčený strom prostý odznak) · strings.ts places.dialog.dCheck, kept, map.locate -->
+
+<a id="A6.5.13"></a>
+### A6.5.13 Cesta předků po domech
+
+Cesta k osobě ([A6.5.4](#A6.5.4)) jde ukázat i po domech předků ([S10](S10-houses.md)): každý předek stojí ve
+svém domě, ne v bodě obce.
+
+- **Přepínač:** u čipu cesty stojí **Místa** · **Domy** („Cesta po“), jen když má aspoň jeden předek cesty dům.
+  Přepnutí překreslí cestu bez nového výřezu mapy; volba se pamatuje na zařízení. Výběr osoby připíše k počtu
+  předků na mapě „· N v domech“.
+- **Který dům:** dům narození, jinak dům prvního datovaného bydliště, sčítání nebo úmrtí, jinak dům sňatku. Domy
+  spojené ručně ([S10.1.2](S10-houses.md#S10.1.2)) jsou jeden dům. Předek bez domu stojí na místě jako při cestě po
+  místech.
+- **Na mapě:**
+  - dům s polohou ([S10.3.1](S10-houses.md#S10.3.1)) je štítek s číslem domu v barvách rodu: dům dvou rodů má
+    přechod v okraji, dům dvou generací dvě vrstvy za sebou, dům cílové osoby kroužek;
+  - dům bez polohy je číslo v čárkovaném štítku vedle bodu své obce;
+  - při oddálení se dům blízko své obce složí do bodu obce (od dvou domů „⌂ N“);
+  - rodič a dítě z téhož domu nemají mezi sebou čáru.
+- **Bubliny:** bublina domu dá jméno domu, „2 generace · 1890–1920 · příjmení“, vztah každé osoby k cíli (**cíl
+  cesty**, **otec**, **matka**, **3. generace**), **Stránka domu ›** a domy obce. Bublina obce řekne u každé osoby
+  její dům („čp. 30 – poloha domu neznámá“) se **Stránka domu ›** mezi akcemi řádku.
+- **Legenda:** pata spočítá předky v domech („12 předků v domech, 3 jen v obci.“) a domy s polohou („Poloha je
+  známá u 5 z 8 domů.“); dokud se polohy domů z výzkumu načítají, říká „Polohy domů z výzkumu se načítají · 2 z 8.“
+  (cesta se překreslí s každou). Klíč bodů: **dům s polohou**, **dům bez polohy, bod obce**, **jen obec**.
+- **Vrstva Domy rodu:** při cestě po domech jde zapnout. Její domy se kreslí pod cestou (dům cesty jen jednou, jako
+  štítek cesty) a otevírají svou bublinu; se zapnutou vrstvou jde vypnout i poslední druh míst a cesta s domy
+  zůstane. Při cestě po místech a v migraci bez cesty je přepínač vrstvy zašedlý s vysvětlením. Zrušení cesty
+  nechá vrstvu, jak byla nastavená.
+- **Ovládání:** aplikace: mapa → **◎ Cesta k osobě…** → osoba → **Místa** · **Domy**.
+- **Platí od:** aplikace 3.39.0
+
+<!-- zdroj: app:6a624521 src/map-lines.ts ancestorHouse(s) (narození → první datované bydliště, sčítání, úmrtí → sňatek; ručně spojené domy jeden), buildPathModel s houseOf, pathHouseGenerations, pathFoldHouses; src/ui/map-path-ui.ts (štítky, čárkovaný štítek, skládání, bez čáry rodič–dítě v jednom domě, bubliny domu a obce, mapPathUnit na zařízení, bez nového výřezu) · app:8462267c (vrstva Domy rodu při cestě po domech, druhy vypnout, po místech zašedlé, zrušení cesty vrstvu nechá) · app:0d46cf06 (dům u obce vlastní štítek při oddálení s vrstvou) · strings.ts map.pathUnitAria, pathUnitPlaces, pathUnitHouses, pathPickInHouses, housesSummary, housesKnown, housesLoading, keyHouse, keyHouseNoLoc, keyTown, houseGens, houseGenLabel, houseNoLoc, pathRelTarget, pathRelFather, pathRelMother, pathRelGen; houses.mapLayer, mapLayerOffWhy, mapMigOff · CHANGELOG.cs.md 3.39.0 „Cesta předků i mimo V čase a po domech“ · dirigent:spec/145 T19 -->
 
 <a id="A6.6"></a>
 ## A6.6 Výběr osob

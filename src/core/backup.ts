@@ -15,6 +15,10 @@
 // the backup waits for it. One held longer than a while (STROM_BACKUP_LOCK_WAIT_MS, a minute; a stuck process, a very
 // long write) is left out of the backup and said so — never copied in the middle of a write, and never the whole
 // update or switch stopped by one research busy; the research itself stays where it is, untouched.
+// The backup of one research before strom writes it by itself (backupTreeOnce: a fix once, an import marked) never
+// leaves that research out: busy all the while, it fails and nothing is written — put off to the next time. A backup
+// recorded is reused only while it is there, whole (its README.txt, written last) and holds the researches it is
+// for; a record alone (moved, deleted, emptied, cut short, of a time to come) makes a new one (audit 2026-12-16).
 //
 // strom update makes it before it installs (the running strom), the first run of the other version when nothing made
 // it for this very change yet (the installers, npm, a strom copied by hand). A backup that cannot be made switches
@@ -111,7 +115,73 @@ export function lastBackup(env: Env, days?: number): BackupRecord | undefined {
 export function backupFor(made: BackupRecord[], t: Transition, now = Date.now()): BackupRecord | undefined {
   return made
     .slice(-1)
-    .find((b) => b.from === t.from && b.to === t.to && (b.fromChannel ?? "") === (t.fromChannel ?? "") && (b.toChannel ?? "") === (t.toChannel ?? "") && now - Date.parse(b.at) <= SAME_TRIP_MS);
+    .find((b) => b.from === t.from && b.to === t.to && (b.fromChannel ?? "") === (t.fromChannel ?? "") && (b.toChannel ?? "") === (t.toChannel ?? "") && ofThisTrip(b, now));
+}
+
+/** Made within the last day — never one of a time still to come (a clock set back, a record written by hand: audit 2026-12-16, 2). */
+function ofThisTrip(b: BackupRecord, now: number): boolean {
+  const age = now - Date.parse(b.at);
+  return age >= 0 && age <= SAME_TRIP_MS;
+}
+
+/**
+ * Whether a backup recorded is there and whole (audit 2026-12-16, 2): its folder, its README.txt (written last: a backup
+ * cut short has none, an emptied folder neither). A record alone is no backup — moved, deleted or emptied since, a new
+ * one is made.
+ */
+function whole(b: BackupRecord): boolean {
+  try {
+    return fs.statSync(b.path).isDirectory() && fs.statSync(path.join(b.path, "README.txt")).isFile();
+  } catch {
+    return false;
+  }
+}
+
+/** The IDs of the researches a backup holds (each one's strom.json under trees/, whatever its folder's name there). */
+function treeIdsIn(b: BackupRecord): Set<string> {
+  const trees = path.join(b.path, "trees");
+  const out = new Set<string>();
+  let names: string[];
+  try {
+    names = fs.readdirSync(trees);
+  } catch {
+    return out;
+  }
+  for (const name of names) {
+    const id = readJsonIfExists<{ id?: unknown }>(path.join(trees, name, "strom.json"))?.id;
+    if (typeof id === "string") out.add(id);
+  }
+  return out;
+}
+
+/**
+ * Whether a backup recorded holds every research of `roots` — each by its ID, a folder without one by its name — or says
+ * it left one out (written all the while it waited: as makeBackup does, the rest backed up). One missing unsaid (a
+ * folder emptied, a research added since) is no backup of it: a new one is made.
+ */
+function holdsAll(b: BackupRecord, roots: string[]): boolean {
+  if (!whole(b)) return false;
+  const ids = treeIdsIn(b);
+  const left = new Set((b.skipped ?? []).map((s) => s.tree));
+  const names = treeNames(roots);
+  return roots.every((root, i) => {
+    const name = names[i]!;
+    if (left.has(name)) return true;
+    const id = readJsonIfExists<{ id?: unknown }>(path.join(root, "strom.json"))?.id;
+    if (typeof id === "string") return ids.has(id);
+    return fs.existsSync(path.join(b.path, "trees", name));
+  });
+}
+
+/** Each research's folder name in a backup: its own, a second of one name numbered (as makeBackup names them). */
+function treeNames(roots: string[]): string[] {
+  const taken = new Set<string>();
+  return roots.map((root) => {
+    let name = path.basename(root);
+    for (let n = 2; taken.has(name); n++) name = `${path.basename(root)} ${n}`;
+    taken.add(name);
+    return name;
+  });
 }
 
 /** How long after strom update made a backup its first run still takes it for the same change. */
@@ -282,20 +352,17 @@ export class BackupFailed extends Error {
  * folder into shared/ (its images linked where the disk can), the settings into settings/, a README.txt beside them
  * (`readme` gets how the shared images are in it). Throws BackupFailed and leaves nothing of itself when it cannot.
  */
-export function makeBackup(opts: { home: string; env: Env; trees: string[]; transition: Transition; readme: string | ((media: SharedMedia | undefined, skipped: SkippedTree[]) => string); at?: Date; /** Folders of the research besides the home and the trees (the folder of the trees, the shared one): never copied as part of the settings. */ research?: string[]; /** The shared folder: its images and plugins go with the backup. */ shared?: string }): BackupRecord {
+export function makeBackup(opts: { home: string; env: Env; trees: string[]; transition: Transition; readme: string | ((media: SharedMedia | undefined, skipped: SkippedTree[]) => string); at?: Date; /** Every research or none (a backup of one research before strom writes it by itself): one being written all the while fails the backup (BackupFailed, code LOCKED) instead of being left out. */ whole?: boolean; /** Folders of the research besides the home and the trees (the folder of the trees, the shared one): never copied as part of the settings. */ research?: string[]; /** The shared folder: its images and plugins go with the backup. */ shared?: string }): BackupRecord {
   const at = opts.at ?? new Date();
   const top = backupsDir(opts.home);
   const settings = configDir(opts.env);
   const skip = path.resolve(top);
   const sources: { from: string; to: string; keep: (src: string) => boolean; lock?: string }[] = [];
-  const taken = new Set<string>();
-  for (const root of opts.trees) {
-    // two trees of one name (one from another folder): the second gets a number
-    let name = path.basename(root);
-    for (let n = 2; taken.has(name); n++) name = `${path.basename(root)} ${n}`;
-    taken.add(name);
-    sources.push({ from: root, to: path.join("trees", name), keep: filterFor(root, "tree", [skip]), lock: path.join(root, ".strom", "tree.lock") });
-  }
+  // two trees of one name (one from another folder): the second gets a number
+  const names = treeNames(opts.trees);
+  opts.trees.forEach((root, i) => {
+    sources.push({ from: root, to: path.join("trees", names[i]!), keep: filterFor(root, "tree", [skip]), lock: path.join(root, ".strom", "tree.lock") });
+  });
   if (fs.existsSync(settings)) sources.push({ from: settings, to: "settings", keep: filterFor(settings, "settings", [skip, opts.home, ...opts.trees, ...(opts.research ?? [])]) });
   // the shared folder: what is not its images copied (plugins, what waits for the person), its images apart
   const shared = opts.shared && fs.existsSync(opts.shared) ? opts.shared : undefined;
@@ -328,10 +395,16 @@ export function makeBackup(opts: { home: string; env: Env; trees: string[]; tran
         try {
           release = acquireLock(s.lock, { owner: "strom backup", waitMs: Math.max(Math.min(TREE_LOCK_LEAST_MS, treeLockWaitMs(opts.env)), waitUntil - Date.now()), staleMs: 60_000 });
         } catch (e) {
-          // written all the while: left out, said so; a research whose folder takes no lock (only read): nobody writes
-          // it either — copied as it is
-          if (e instanceof LockedError) {
-            skipped.push({ tree: path.basename(s.to), by: readLock(s.lock)?.owner ?? "strom" });
+          // a research whose folder takes no lock (only read, audit 2026-12-16, 1): nobody writes it either — copied as
+          // it is. Written all the while, or its lock not taken for another reason: never copied without it — the
+          // backup of this research alone (opts.whole) fails, a backup of them all leaves it out, says so, goes on.
+          const code = (e as NodeJS.ErrnoException).code;
+          if (!(e instanceof LockedError) && code && UNWRITABLE.has(code)) {
+            // copied below, unlocked
+          } else {
+            const by = readLock(s.lock)?.owner ?? "strom";
+            if (opts.whole) throw new BackupFailed(e instanceof LockedError ? `the research ${path.basename(s.from)} was being written all the while the backup waited (${by})` : `the research ${path.basename(s.from)} could not be locked to copy: ${(e as Error).message}`, undefined, e instanceof LockedError ? "LOCKED" : code);
+            skipped.push({ tree: path.basename(s.to), by });
             continue;
           }
         }
@@ -362,6 +435,7 @@ export function makeBackup(opts: { home: string; env: Env; trees: string[]; tran
     } catch {
       // what is left says itself
     }
+    if (e instanceof BackupFailed) throw e;
     const code = (e as NodeJS.ErrnoException).code;
     throw new BackupFailed(code === "ENOSPC" ? `the disk is full: the backup needs ${mb(need)}` : (e as Error).message, undefined, code);
   }
@@ -385,6 +459,9 @@ function copyInto(from: string, to: string, keep: (src: string) => boolean): voi
   fs.cpSync(from, to, { recursive: true, verbatimSymlinks: true, preserveTimestamps: true, errorOnExist: true, force: false, filter: keep });
 }
 
+/** What the system says of a folder nobody may write (a research only read): its lock cannot be taken, nor is it needed. */
+const UNWRITABLE = new Set(["EACCES", "EPERM", "EROFS"]);
+
 /** Megabytes, for a sentence. */
 export function mb(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(bytes < 10 * 1024 * 1024 ? 1 : 0)} MB`;
@@ -392,15 +469,19 @@ export function mb(bytes: number): string {
 
 /**
  * The backup of this change, made once: under the lock of the settings (two stroms of the new version starting at
- * once make one), nothing made when one for this change is recorded already. `record` keeps it in the user config.
- * Returns the backup made now, or undefined when one was made before.
+ * once make one), nothing made when one for this change is recorded already — and still there, whole, holding every
+ * research (or saying it left one out): a record of a backup moved, deleted, emptied or cut short makes a new one
+ * (audit 2026-12-16, 2). `record` keeps it in the user config. Returns the backup made now, or undefined when one was
+ * made before.
  */
 export function backupOnce(opts: { home: string; env: Env; trees: () => string[]; research?: string[]; shared?: string; transition: Transition; readme: string | ((media: SharedMedia | undefined, skipped: SkippedTree[]) => string); record: (b: BackupRecord, before: BackupRecord[]) => void }): BackupRecord | undefined {
   const release = acquireLock(path.join(configDir(opts.env), "backup.lock"), { owner: "strom backup", waitMs: 30 * 60_000, staleMs: 6 * 3600_000 });
   try {
     const before = backupsMade(opts.env);
-    if (backupFor(before, opts.transition)) return undefined;
-    const made = makeBackup({ home: opts.home, env: opts.env, trees: opts.trees(), transition: opts.transition, readme: opts.readme, ...(opts.research ? { research: opts.research } : {}), ...(opts.shared ? { shared: opts.shared } : {}) });
+    const trees = opts.trees();
+    const prior = backupFor(before, opts.transition);
+    if (prior && holdsAll(prior, trees)) return undefined;
+    const made = makeBackup({ home: opts.home, env: opts.env, trees, transition: opts.transition, readme: opts.readme, ...(opts.research ? { research: opts.research } : {}), ...(opts.shared ? { shared: opts.shared } : {}) });
     opts.record(made, before.slice(-(KEPT - 1)));
     return made;
   } finally {
@@ -408,32 +489,46 @@ export function backupOnce(opts: { home: string; env: Env; trees: () => string[]
   }
 }
 
-/** Whether a backup holds the research of this ID (its strom.json under trees/, whatever its folder's name there). */
+/** Whether a backup is there, whole, and holds the research of this ID (its strom.json under trees/, whatever its folder's name there). */
 function holdsTree(b: BackupRecord, id: string): boolean {
-  const trees = path.join(b.path, "trees");
-  try {
-    return fs.readdirSync(trees).some((name) => readJsonIfExists<{ id?: string }>(path.join(trees, name, "strom.json"))?.id === id);
-  } catch {
-    return false;
-  }
+  return whole(b) && treeIdsIn(b).has(id);
+}
+
+/** A backup of one research: the one made now (`made`), or the one of the last day that holds it already. */
+export interface TreeBackup {
+  backup: BackupRecord;
+  made: boolean;
 }
 
 /**
  * The backup of one research before this strom writes on it by itself what a version before wrote wrong (core/notefix.ts:
  * a fix, once) — the same backup a change of channel makes, of this research and the settings alone: under the lock of
  * the settings, none made when a backup of the last day for this version holds the research already (the change of
- * channel's, made a moment ago, or this fix's at a start before). Returns the one made now, else undefined; throws
- * BackupFailed when it cannot (nothing to be written then).
+ * channel's, made a moment ago, or this fix's at a start before) — that one returned, checked there and whole. A
+ * research being written all the while the backup waits is never left out here (audit 2026-12-16, 1): the backup fails
+ * and nothing is recorded — what it was for is put off to the next time. Returns the backup the research is in; throws
+ * BackupFailed when it cannot be made (nothing to be written then).
  */
-export function backupTreeOnce(opts: { home: string; env: Env; root: string; id: string; transition: Transition; readme: string; /** As makeBackup's: never copied as part of the settings. */ research?: string[]; record: (b: BackupRecord, before: BackupRecord[]) => void; now?: number }): BackupRecord | undefined {
+export function backupTreeOnce(opts: { home: string; env: Env; root: string; id: string; transition: Transition; readme: string; /** As makeBackup's: never copied as part of the settings. */ research?: string[]; record: (b: BackupRecord, before: BackupRecord[]) => void; now?: number }): TreeBackup {
   const release = acquireLock(path.join(configDir(opts.env), "backup.lock"), { owner: "strom backup", waitMs: 30 * 60_000, staleMs: 6 * 3600_000 });
   try {
     const before = backupsMade(opts.env);
     const now = opts.now ?? Date.now();
-    if (before.some((b) => b.to === opts.transition.to && now - Date.parse(b.at) <= SAME_TRIP_MS && holdsTree(b, opts.id))) return undefined;
-    const made = makeBackup({ home: opts.home, env: opts.env, trees: [opts.root], transition: opts.transition, readme: opts.readme, research: [path.dirname(opts.root), ...(opts.research ?? [])] });
+    // the newest of them that holds it (one returned, its path the one said: never another research's backup)
+    const prior = before.findLast((b) => b.to === opts.transition.to && ofThisTrip(b, now) && holdsTree(b, opts.id));
+    if (prior) return { backup: prior, made: false };
+    const made = makeBackup({ home: opts.home, env: opts.env, trees: [opts.root], transition: opts.transition, readme: opts.readme, whole: true, research: [path.dirname(opts.root), ...(opts.research ?? [])] });
+    // never recorded without the research in it
+    if (!holdsTree(made, opts.id)) {
+      try {
+        fs.rmSync(made.path, { recursive: true, force: true });
+      } catch {
+        // what is left says itself
+      }
+      throw new BackupFailed(`the backup does not hold the research ${opts.id}`, undefined, "MISSING");
+    }
     opts.record(made, before.slice(-(KEPT - 1)));
-    return made;
+    return { backup: made, made: true };
   } finally {
     release();
   }

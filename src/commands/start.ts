@@ -34,7 +34,7 @@ import { browserNote } from "./connectors.ts";
 import { offerLinks } from "../cli/wizard.ts";
 import { isDemo } from "../core/mode.ts";
 import { appOpensLinks, appOpensResearch, appUrlSetting, importAppUrl, installedStromApp, isAppVersion, liveAppUrl, liveAppUrlShown, noticeStromApp, stromAppUrl } from "../core/stromapp.ts";
-import { dropLiveSecret, forgetLive, liveRunning, notStartedWhy, serveLive, startLive, stopLive, type LiveInfo } from "../core/live.ts";
+import { dropLiveSecret, forgetLive, liveFile, liveRunning, notStartedWhy, serveLive, startLive, stopLive, type LiveInfo } from "../core/live.ts";
 import { openForUser } from "../core/open.ts";
 import { createShortcut, openInNewTerminal } from "../core/shortcut.ts";
 import { browserKind, openFileWith, revealFile } from "../core/chromium.ts";
@@ -637,6 +637,20 @@ register(
       const { root, lang } = bridgeTree(ctx);
       const how = stopLive(root);
       if (how === "alive") throw new StromError("the bridge could not be ended", { hint: `its process: see .strom/live.json — end it in the system's task manager`, code: "live.alive" });
+      // Windows could not say whether the process is the bridge (K076): sent nothing — another program may have its number
+      if (how === "unheard") {
+        let pid = "?";
+        try {
+          pid = String(readJsonIfExists<{ pid?: number }>(liveFile(root))?.pid ?? "?");
+        } catch {
+          // its note unreadable: the number not said
+        }
+        throw new StromError(`the bridge did not end when asked, and the system could not say whether process ${pid} is the bridge: it was sent nothing`, {
+          hint: `process ${pid} in the system's task manager: the bridge when it is node.exe — ended there; otherwise another program has its number, left running (strom live stop again after the computer starts again)`,
+          code: "live.unheard",
+          params: { pid },
+        });
+      }
       // ended for good: its secret dropped (the address that may have got out dies with it)
       const dropped = dropLiveSecret(root, "strom live stop");
       if (opts.forget) forgetLive(root);
@@ -755,7 +769,7 @@ register(
       for (const k of ctx.knownTrees()) {
         try {
           // ended for good: its secret too (installed again, the app gets the new address through strom app)
-          if (stopLive(k.root, "strom uninstall") !== "alive") dropLiveSecret(k.root, "strom uninstall");
+          if (!["alive", "unheard"].includes(stopLive(k.root, "strom uninstall"))) dropLiveSecret(k.root, "strom uninstall");
         } catch {
           // its tree unreadable: its bridge, if any, is found below
         }

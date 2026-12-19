@@ -447,7 +447,9 @@ test("a file of the research's material the app was never given (no place in the
   w.cleanup();
 });
 
-test("a note the user took off in the app, of a file the app was given with it: taken off with a reason, committed", opts, async () => {
+type Noted = Rec & { materialKind?: string; notes?: { text: string; by: string; edits?: { text: string; by: string; reason: string }[] }[]; retractedNotes?: { text: string; retracted: { reason: string; by: string } }[] };
+
+test("a note the user took off in the app, of a file the app was given with it: taken back with a reason (spec 195 K4.1: never lost, strom note restore puts it back), committed; sync undo puts it back", opts, async () => {
   const { w, url } = await started();
   try {
     const shared = recordOf(w, sha(SHARED));
@@ -457,14 +459,95 @@ test("a note the user took off in the app, of a file the app was given with it: 
     assert.match(t, /\n2 NOTE od babičky/u, "given with its note");
     const got = await send(url, said(said(t, "P0001"), "P0002"));
     assert.deepEqual((got.media ?? []).filter((m) => m.kind === "media.edit").map((m) => [m.record, m.fields]), [[shared.id, ["note"]]], JSON.stringify(got));
-    const rec = recordOf(w, sha(SHARED)) as Rec & { notes?: unknown[] };
+    const rec = recordOf(w, sha(SHARED)) as Noted;
     assert.deepEqual(rec.notes ?? [], []);
+    assert.deepEqual(rec.retractedNotes?.map((n) => n.text), [NOTE.text.normalize("NFC")], "taken back, never lost");
+    assert.match(rec.retractedNotes![0]!.retracted.reason, /^odebráno v aplikaci Strom: /u);
     assert.equal(clean(w), "", "committed");
     const ops = execFileSync("git", ["-C", w.cwd, "show", "HEAD", "--", "data/ops"], { encoding: "utf8" });
-    assert.match(ops, /"op":"input\.media"[^\n]*"reason":"its note taken off in the Strom app"/u);
+    assert.match(ops, /"op":"input\.media"[^\n]*"reason":"its note taken off or written over in the Strom app"/u);
+    await w.ok(["sync", "undo", got.input!, "--reason", "omyl"]);
+    const back = recordOf(w, sha(SHARED)) as Noted;
+    assert.deepEqual([back.notes?.map((n) => n.text), back.retractedNotes], [[NOTE.text.normalize("NFC")], undefined], "sync undo: the note back, none taken back");
+    // taken off again, and put back by hand: strom note restore
+    const again = await send(url, said(said(await given(w, url), "P0001"), "P0002"));
+    assert.ok(again.input, JSON.stringify(again));
+    await w.ok(["note", "restore", shared.id, "1"]);
+    assert.deepEqual((recordOf(w, sha(SHARED)) as Noted).notes?.map((n) => n.text), [NOTE.text.normalize("NFC")], "strom note restore puts it back");
   } finally {
     await w.ok(["live", "stop"]);
   }
+  w.cleanup();
+});
+
+test("spec 195 K4.1: a note written over in the app — one note, the text before in its history (never a second note); a title the research changed since it was given, taken off in the app, kept and said (gone)", opts, async () => {
+  const { w, url } = await started();
+  try {
+    const shared = recordOf(w, sha(SHARED));
+    const couple = recordOf(w, sha(COUPLE));
+    noted(w, shared.id);
+    await w.ok(["input", "edit", couple.id, "--title", "Svatba"]);
+    const t = await given(w, url);
+    // the research titles the couple's photo again after the app was given it; the app takes the title off
+    await w.ok(["input", "edit", couple.id, "--title", "Svatba v Lhotě 1915 — Свадьба 🎉"]);
+    const NEW = "od babičky z Lhoty, psáno 1950 — 🌳 Семья".normalize("NFD");
+    const said = (x: string, who: string) => edit(x, who, "_STROM_NAME rodina.jpg", /^2 NOTE .*$/u, `2 NOTE ${NEW}`);
+    const untitled = edit(said(said(t, "P0001"), "P0002"), "@F0001@ FAM", "_STROM_NAME svatba.jpg", /^2 TITL .*$/u, "2 TITL svatba.jpg");
+    const off = edit(untitled, "@F0001@ FAM", "TITL svatba.jpg", /^2 _STROM_NAME .*$/u, "");
+    assert.notEqual(off, untitled, "the title taken off in the file");
+    const got = (await send(url, off)) as Answer & { notWritten?: { kind: string; code: string; params?: Record<string, string> }[] };
+    assert.deepEqual((got.media ?? []).filter((m) => m.kind === "media.edit").map((m) => [m.record, m.fields]), [[shared.id, ["note"]]], JSON.stringify(got));
+    const rec = recordOf(w, sha(SHARED)) as Noted;
+    assert.deepEqual(rec.notes?.map((n) => n.text), [NEW.normalize("NFC")], "one note");
+    assert.deepEqual(rec.notes?.[0]?.edits?.map((e) => e.text), [NOTE.text.normalize("NFC")], "the text before in its history");
+    assert.match(rec.notes![0]!.edits![0]!.reason, /^odebráno v aplikaci Strom/u);
+    assert.ok(!JSON.stringify(rec).includes("\ufffd"), "no U+FFFD");
+    assert.equal((recordOf(w, sha(COUPLE)) as Titled).title, "Svatba v Lhotě 1915 — Свадьба 🎉", "the research's newer title stays");
+    const gone = (got.notWritten ?? []).filter((n) => n.kind === "media.edit");
+    assert.deepEqual(gone.map((n) => [n.code, n.params?.record, n.params?.fields]), [["gone", couple.id, "title"]], JSON.stringify(got));
+    await w.ok(["sync", "undo", got.input!, "--reason", "omyl"]);
+    const back = recordOf(w, sha(SHARED)) as Noted;
+    assert.deepEqual([back.notes?.map((n) => [n.text, n.edits]), back.retractedNotes], [[[NOTE.text.normalize("NFC"), undefined]], undefined], "sync undo: the note as it was");
+  } finally {
+    await w.ok(["live", "stop"]);
+  }
+  w.cleanup();
+});
+
+test("spec 195 K1.1/K4.1: no state of the files under a send (strom sync of the app's file): a title and a note taken off in it are kept and said with the commands that take them off; nothing written", opts, async () => {
+  const { w, url } = await started();
+  const shared = recordOf(w, sha(SHARED));
+  let t = "";
+  try {
+    noted(w, shared.id);
+    await w.ok(["input", "edit", shared.id, "--title", "Rodina Lhotákova", "--kind", "photo", "--date", "ABT 1930"]);
+    await w.ok(["input", "edit", recordOf(w, sha(COUPLE)).id, "--date", "1915"]);
+    t = await given(w, url);
+  } finally {
+    await w.ok(["live", "stop"]);
+  }
+  // the file the app has, the note and title of rodina.jpg taken off in it, synced by hand (no state of its files)
+  assert.match(t, /NOTE od babičky/u);
+  for (const who of ["P0001", "P0002"]) t = edit(t, who, "_STROM_NAME rodina.jpg", /^[234] (?:TYPE photo|_DATE ABT 1930)$/u, "");
+  assert.doesNotMatch(t, /_DATE ABT 1930/u);
+  t = t.replace(/\n[23] NOTE od babičky[^\n]*/gu, "").replace(/\n([23]) TITL Rodina Lhotákova\n\1 _STROM_NAME rodina\.jpg/gu, "\n$1 TITL rodina.jpg");
+  assert.doesNotMatch(t, /od babičky|Rodina Lhotákova/u);
+  const file = path.join(w.dir, "app2.ged");
+  fs.writeFileSync(file, t);
+  // a file with no file's date at all (an app that writes none, spec 108 §3): no date said gone — found on a real
+  // research's unedited send, every material's date said gone
+  const undated = path.join(w.dir, "app-undated.ged");
+  fs.writeFileSync(undated, t.replace(/\n[234] _DATE [^\n]*/gu, ""));
+  const quiet = await w.ok(["sync", undated]);
+  assert.match(quiet.out, new RegExp(`strom input edit ${shared.id} --title "" --kind ""(?! --date)`, "u"), quiet.out);
+  assert.doesNotMatch(quiet.out, /--date ""/u, quiet.out);
+  assert.match(t, /_DATE 1915/u, "the couple's photo keeps its date: the file carries dates");
+  const plan = await w.ok(["sync", file]);
+  assert.match(plan.out, new RegExp(`strom input edit ${shared.id} --title "" --kind "" --date ""`, "u"), plan.out);
+  assert.match(plan.out, new RegExp(`strom note retract ${shared.id} 1 --reason`, "u"), plan.out);
+  await w.ok(["sync", file, "--apply"]);
+  const rec = recordOf(w, sha(SHARED)) as Noted;
+  assert.deepEqual([rec.title, rec.materialKind, rec.date, rec.notes?.map((n) => n.text)], ["Rodina Lhotákova", "photo", "ABT 1930", [NOTE.text.normalize("NFC")]], "kept");
   w.cleanup();
 });
 

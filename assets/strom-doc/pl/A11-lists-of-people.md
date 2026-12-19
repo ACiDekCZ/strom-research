@@ -4,7 +4,7 @@
 Lista osób trzyma wybrane osoby drzewa pod jedną nazwą, aby można było z nimi pracować wielokrotnie: w Tabeli jako
 jej zakres ([A6.7.19](A6-views.md#A6.7.19)), w eksporcie i jako lista robocza z odhaczaniem. Lista powstaje według
 reguły (ród, przodkowie, potomkowie, linia badania, filtr Tabeli, kiedy osoby doszły, własna reguła z warunków),
-z wyników wyszukiwania lub ręcznie. Rozdział opisuje aplikację Strom 3.32.0.
+z wyników wyszukiwania lub ręcznie. Rozdział opisuje aplikację Strom 3.39.0.
 
 <!-- zdroj: dirigent:spec/084-seznamy-osob (K1.1–K8.4, rozhodnutí 14. a 16. 11.) · app:714a8ab2..60265541 (dirigent:prace/1116-app-084-seznamy) · app:docs/ZADANI_DEV_seznamy-osob.md §1–§13, §15, §16 · app:src/person-lists.ts, src/person-lists-data.ts · app:CHANGELOG.cs.md 3.30.0 „Pojmenované seznamy osob“ · 3.32.0 vlastní pravidla: dirigent:spec/136-pravidla-seznamu (fáze 1, K1.1–K1.10) · app:a07c78b2..efc14cff (merge 78807628) · app:CHANGELOG.cs.md 3.32.0 „Vlastní pravidla seznamů“ -->
 
@@ -462,6 +462,8 @@ Wszystkie listy drzewa są w jednym miejscu, w oknie **Listy osób**: po lewej p
 - **Obsługa:** **Akcje → Listy osób…**; na telefonie **Więcej → Listy osób**; w Tabeli **Zakres ▾ → Zarządzaj
   listami…**. Klawisze w przeglądzie: ↑ ↓ wybór, Enter zmiana nazwy, Delete usunięcie, Esc zamyka okno. Na telefonie
   przegląd i lista zmieniają się na całym ekranie (‹ **Wróć do list**), **⋯** to panel od dołu.
+- **Od aplikacji 3.39.0:** szczegóły mają sekcję **Wyróżniaj** ([A11.11](#A11.11)); lista ze zleceniem dla agenta ma
+  pod nazwą blok **Zlecenie**, a w **⋯** **Zleć agentowi…** lub **Edytuj zlecenie…** ([A11.12](#A11.12)).
 - **Obowiązuje od:** aplikacja 3.30.0; 3.32.0: reguła słowami, pochodzenie listy, **Dodaj warunek…**, pytanie przed
   usunięciem listy, której używa inna lista
 
@@ -661,8 +663,265 @@ ma krok **Cofnij**.
 - **Granice:** starsza aplikacja (od 3.19.0) otwiera drzewo z listami tylko do odczytu i go nie zapisuje, aby list nie
   odrzuciła ([A6.7.7](A6-views.md#A6.7.7)). Drzewo zapisane aplikacją 3.32.0 (wersja danych 26) starsza aplikacja
   otwiera tylko do odczytu.
+- **Od aplikacji 3.39.0 (wersja danych 32)** lista niesie też wyróżnienie i notatki o osobach ([A11.11](#A11.11))
+  oraz zlecenie i propozycje agenta ([A11.12](#A11.12)). Starsza aplikacja otworzy takie drzewo tylko do odczytu.
 - **Obowiązuje od:** aplikacja 3.30.0; 3.32.0: własna reguła, pochodzenie listy i czas zmiany osoby w danych (wersja
-  danych 26)
+  danych 26); 3.39.0: wyróżnienia i lista od agenta (wersja danych 32)
 
 <!-- zdroj: app:0a1c0a22, c34a8e7a src/ged-lists.ts _STROM_LIST, mergeAppItems (_UPD, _DEL; chybějící nic nesmaže), src/data.ts personListsDeleted · src/ui/import-export.ts wholeFile · research:9e415881, 1d553cdc src/core/apprecords.ts lists.json · spec/168 K1.1, O4 -->
+<!-- zdroj: 3.39.0: app:abc71ebc src/version.ts v32 (PersonList.alert, personNotes; request, proposed v rámci v32) · CHANGELOG.cs.md 3.39.0 „Seznamy, které upozorňují na své osoby“ -->
 <!-- zdroj: app:src/types.ts STROM_DATA_VERSION 22 (seznamy, addedAt; app:714a8ab2) · src/data.ts:436 sanitizePersonLists při načtení · src/person-lists-data.ts onPersonDeleted, onPersonsMerged, keepPersonListData · src/research-link.ts:1903 keepPersonListData · strings.ts lists.toast.personDeleted · src/tree-manager.ts isTreeNewer, src/data.ts isNewerData · app:714a8ab2 · ZADANI_DEV „Data a rozhraní“, §16a, §16b · 3.32.0: src/version.ts v26 (PersonList.custom, origin, customUnknown, Person.changedAt aditivně; vlastní pravidlo dynamic false s personIds), src/person-lists-data.ts sanitizeCustomRule (celé, nebo customUnknown), withCustomSnapshot, onPersonsMerged, keepPersonListData (custom, origin, changedAt), src/types.ts ListTemplate v nastavení · app:5b16c6fc, efc14cff · spec 136 K1.8 -->
+
+<a id="A11.11"></a>
+## A11.11 Lista, która wyróżnia
+
+Lista może **wyróżniać** swoje osoby: dostają znacznik z symbolem listy, a po najechaniu widać, dlaczego lista je
+wyróżnia. Wyróżnienia robocze i wyróżnienia dla obdarowanych to to samo; różnią się tylko tym, gdzie się pokazują.
+
+- Wyróżniać może lista stała, robocza i automatyczna, także **Dodane w ostatnich 30 dniach**. Lista automatyczna
+  (np. **Miejsce i okolica** z **łącznie z miejscami podrzędnymi**, [A11.2.7](#A11.2.7)) ma symbol i notatkę listy,
+  ale nie notatki o osobach.
+- Wyłączenie niczego nie usuwa: „Wyróżnienie wyłączone – symbol, notatki i ustawienia zostają.” Lista bez osób nigdzie
+  się nie pokaże, a Prezent jej nie zaproponuje.
+- W przeglądzie list symbol stoi przed nazwą, a rodzaj ma słowo **wyróżnia** („stała · wyróżnia · zmieniono …”).
+- Każda zmiana wyróżnienia (włączenie, symbol, notatki, **Gdzie wyróżniać**, **Dla obdarowanych**, **Wyróżnij…**) to
+  jeden krok **Cofnij**.
+- **Granice:** w drzewie tylko do odczytu ([A11.1](#A11.1)) szczegóły mają zamiast przełącznika podsumowanie
+  **Wyróżnia**, a notatki tylko jako tekst.
+- **Obsługa:** **Listy osób** → szczegóły listy → przełącznik **Wyróżniaj**; z menu osoby **Wyróżnij…**
+  ([A11.11.2](#A11.11.2)).
+- **Obowiązuje od:** aplikacja 3.39.0
+
+<!-- zdroj: dirigent:spec/189-znacky-seznamu K1.1–K1.12 (K1.11 podmínka „stát (dnes)“ a „Upozornit podle státu narození“ neimplementovány: prace/1217-app-189-u3 „odloženo §12“) · app:abc71ebc, da1e3412 src/types.ts PersonListAlert, src/person-list-alerts.ts alertLists, src/ui/person-lists-ui.ts (oddíl ua-sec, rowMeta kindWord) · src/person-lists-data.ts sanitizePersonList (personNotes u automatického pryč) · strings.ts lists.alert.title, offHint, kindWord, ro, autoInfo, empty, offToast, onToast, savedToast · app:docs/ZADANI_DEV_seznam-upozornit.md §1, §18 · CHANGELOG.cs.md 3.39.0 „Seznamy, které upozorňují na své osoby“ -->
+
+<a id="A11.11.1"></a>
+### A11.11.1 Symbol, notatki i gdzie wyróżniać
+
+Wyróżnienie ma symbol, notatkę listy, przy liście stałej notatkę o każdej osobie oraz opcje, gdzie się pokazuje.
+
+- **Symbol:** **Gotowe symbole** ⭐ Ciekawa historia, 🎖 Żołnierz, 📜 Dokument, 📷 Zdjęcie, 🏠 Dom, ❓ Do sprawdzenia,
+  🕯 Wspomnienie; **Inne emoji…** (jedno emoji); **Krótki tekst…** (1–3 litery lub cyfry, np. „PL”); **Bez
+  symbolu** (ogólny znacznik aplikacji). Gotowy symbol wypełnia pustą nazwę listy swoją nazwą.
+- Flagi jako emoji aplikacja nie przyjmie: „Niektóre systemy pokazują flagi jako litery – lepszy jest krótki tekst,
+  np. PL.” i zaproponuje **Użyj krótkiego tekstu „PL”**.
+- **Notatka listy:** co wyróżnienie mówi o osobach, najwyżej 500 znaków. **Notatka o osobie:** tylko przy liście
+  stałej, pod nazwiskiem osoby w szczegółach (**+ Dodaj notatkę**), najwyżej 300 znaków. Dłuższy tekst zapisze się
+  skrócony, a aplikacja to powie („Notatka zapisana do 500 znaków.”).
+- **Gdzie wyróżniać** (podczas pracy, w trybie edycji): **Karta w drzewie** (domyślnie włączona) i **Tabela**
+  (domyślnie wyłączona).
+- **Prezent:** **Dla obdarowanych (prezent i tryb przeglądania)**, domyślnie wyłączone. Taka lista jest w Prezencie
+  zaznaczona, a tryb przeglądania pokazuje tylko te listy ([A11.11.5](#A11.11.5)); pozostałe wyróżnienia są robocze.
+  Przy liście dla obdarowanych nad osobami stoi „Kolejność = kolejność oprowadzania w prezencie”.
+- **Usunięta osoba** znika razem z notatką („Usunięta także z 2 list z wyróżnieniem.”); przy **scalonych osobach**
+  notatki obu na tej samej liście łączą się linią oddzielającą.
+- **Obsługa:** szczegóły listy, sekcja **Wyróżniaj**: **Symbol**, **Notatka listy**, **Gdzie wyróżniać**,
+  **Prezent**; notatka o osobie: Enter zapisuje, Shift+Enter nowy wiersz, Esc anuluje.
+- **Obowiązuje od:** aplikacja 3.39.0
+
+<!-- zdroj: app:da1e3412 src/ui/person-lists-ui.ts (Symbol, Poznámka seznamu, Kde, Dárek, + Přidat poznámku), src/person-list-alerts.ts presetName, flagText · src/person-lists-data.ts ALERT_NOTE_MAX 500, ALERT_PERSON_NOTE_MAX 300, onPersonDeleted, onPersonsMerged (a + „—“ + b) · src/types.ts PersonListAlert.where výchozí {card: true, table: false}, gift false · strings.ts lists.alert.presets, prepared, otherEmoji, shortText, shortTextSub, none, noneSub, flag, useText, note, where, card, table, whereHint, giftKey, gift, giftHint, orderHint, addNote, noteKeys, noteClipped, deletedIn · ZADANI_DEV_seznam-upozornit.md §2–§4, §18 -->
+
+<a id="A11.11.2"></a>
+### A11.11.2 Wyróżnij… z menu osoby
+
+**Wyróżnij…** w menu osoby dodaje osobę do listy z wyróżnieniem, z notatką o osobie, bez drogi przez Listy osób.
+
+- Okno **Wyróżnij osobę** proponuje listy stałe z włączonym wyróżnieniem (symbol, nazwa, liczba osób oraz **dla
+  obdarowanych** lub **robocza**; przy liście, na której osoba już jest, „już na liście”). Pod nimi **Notatka
+  o osobie (opcjonalna)**.
+- **+ Nowe wyróżnienie…:** symbol, **Nazwa listy** (wypełniona według symbolu), **Gdzie** (**Karta w drzewie**,
+  **Tabela**, **Dla obdarowanych**) i notatka o osobie; **Utwórz i wyróżnij** zakłada listę stałą z wyróżnieniem.
+  Notatkę listy i inne opcje można uzupełnić w Listach osób.
+- Osoba, która już jest na liście: pole z jej obecną notatką, **Zapisz** oraz **Usuń z wyróżnienia** (usuwa osobę
+  z listy).
+- Każda czynność to jeden krok **Cofnij** z komunikatem („{osoba}: wyróżnienie na liście {lista}”).
+- **Granice:** w trybie przeglądania i w drzewie tylko do odczytu **Wyróżnij…** nie ma w menu.
+- **Obsługa:** menu osoby (kliknięcie karty; na telefonie arkusz od dołu) → **Wyróżnij…**
+- **Obowiązuje od:** aplikacja 3.39.0
+
+<!-- zdroj: app:da1e3412 src/ui/person-list-add.ts personListAlertRow (listsReadOnly, isBrowse) · src/ui/person-list-alert-ui.ts (jen !listIsAuto && alert.on) · strings.ts lists.alert.menu, dlgTitle, pickMeta, inList, newAlert, listName, whereShort, newHint, personNote, highlight, createHighlight, save, remove, toast, removedToast · ZADANI_DEV_seznam-upozornit.md §5 · spec 189 K1.8 (V1) -->
+
+<a id="A11.11.3"></a>
+### A11.11.3 Znacznik na karcie, dymek i panel
+
+Osoba z listy z wyróżnieniem ma na karcie w lewym górnym rogu etykietę z symbolami swoich list.
+
+- **Etykieta:** najwyżej 2 symbole i „+k” (wąska karta 1 symbol). Kolejność: najpierw listy dla obdarowanych, potem
+  robocze, w ich obrębie według nazwy. Po oddaleniu zostaje tylko kropka z pierwszym symbolem.
+- **Dymek** po najechaniu (tylko mysz): **Wyróżnienia**, dla każdej listy symbol, nazwa, notatka listy w jednym
+  wierszu i notatka o osobie; najwyżej 3 listy, potem „i k więcej”; „Kliknięcie: szczegóły”.
+- **Panel** po kliknięciu etykiety (na telefonie arkusz od dołu): karta dla każdej listy, nagłówek z symbolem
+  i nazwą, „1 z 3” oraz **‹ ›** do poprzedniej i następnej osoby listy w jej kolejności (drzewo przesuwa się do
+  osoby). Pod nim cała notatka listy, imię i nazwisko, lata osoby i jej notatka („Brak notatki o osobie.”).
+  - Podczas pracy: **Edytuj notatkę** na miejscu, **Zaznacz w drzewie**, **Otwórz listę**, **Usuń z listy**; lista
+    automatyczna nie ma notatki o osobie ani usuwania.
+  - W trybie przeglądania: **Otwórz osobę**.
+  - Esc zamyka, ← → przechodzi między osobami.
+- **Zwinięta gałąź:** zakładka zwiniętych rodziców, rodzeństwa lub dzieci pokazuje symbol (przy kilku listach
+  ogólny znacznik) i liczbę wyróżnionych osób w zwiniętej części; dymek zakładki wymienia pierwsze trzy
+  („Wyróżnione: …”). Kliknięcie rozwija gałąź i otwiera panel na pierwszej z nich.
+- Kliknięcie karty poza etykietą wybiera osobę jak dotąd. Druk, obraz i plakat znacznika nie mają.
+- **Obsługa:** szczegóły listy → **Gdzie wyróżniać** → **Karta w drzewie**
+- **Obowiązuje od:** aplikacja 3.39.0
+
+<!-- zdroj: app:da1e3412 src/person-list-alerts.ts alertLists (gift první, pak localeCompare jména), alertPillHtml (2 symboly + „+k“, úzká 1), alertDotHtml, alertTipHtml (3 seznamy, more, click) · src/renderer.ts alertBranchHtml (seznam 1: symbol, víc: obecná značka; jména 3 + a další), klik ua-branch (rozbalí, openAlertPanel první) · src/ui/person-list-alert-ui.ts openAlertPanel · strings.ts lists.alert.head, more, click, pos, prev, next, noPersonNote, editNote, highlightTree, openList, removeFromList, openPerson, branch, branchLine · ZADANI_DEV_seznam-upozornit.md §6–§9 · dirigent:prace/1217-app-189-u3 (zjednodušení §9) -->
+
+<a id="A11.11.4"></a>
+### A11.11.4 Wyróżnienia w Tabeli
+
+Przy liście z opcją **Tabela** Tabela pokazuje symbole za nazwiskiem osoby (najwyżej 2 i „+k”); najechanie pokazuje
+dymek, kliknięcie panel jak na karcie ([A11.11.3](#A11.11.3)).
+
+- Kolumna **Wyróżnienia** (grupa osoby, domyślnie ukryta): symbol i nazwa pierwszej listy z notatką o osobie oraz
+  „+k”. Sortuje się według liczby list, potem według nazwy.
+- Osoby jednej listy pokazuje zakres Tabeli ustawiony na listę ([A6.7.19](A6-views.md#A6.7.19)).
+- **Obsługa:** szczegóły listy → **Gdzie wyróżniać** → **Tabela**; kolumna **Wyróżnienia** w panelu **Kolumny**
+  Tabeli.
+- **Obowiązuje od:** aplikacja 3.39.0
+
+<!-- zdroj: app:da1e3412 src/ui/table-view/table-columns.ts tableAlerts (where table; v prohlížení gift), alertCell (sortKey počet + název), sloupec alert (group person, width 340) · src/person-list-alerts.ts alertCellSymsHtml, alertColumnText · strings.ts table.col.alert „Upozornění“, lists.alert.column · dirigent:prace/1217-app-189-u3 (D7: sloupec není ve výchozím pohledu) · ZADANI_DEV_seznam-upozornit.md §10 -->
+
+<a id="A11.11.5"></a>
+### A11.11.5 Polecamy obejrzeć: tryb przeglądania i Prezent
+
+W trybie przeglądania ([A9.9](A9-using-the-app.md#A9.9)), w zapisanym HTML i w aplikacji z Prezentu pokazują się
+tylko listy **Dla obdarowanych**, tylko do odczytu; listy robocze nie są widoczne.
+
+- **Polecamy** na pasku narzędzi (z symbolem pierwszej listy dla obdarowanych i liczbą osób; na telefonie wiersz
+  **Polecamy obejrzeć (n)** w arkuszu **Więcej**) otwiera panel **Polecamy obejrzeć**: dla każdej listy nazwa,
+  notatka i osoby z latami i notatką; kliknięcie osoby przesuwa drzewo i otwiera panel osoby.
+- **Obejrzyj N osób ▶** uruchamia oprowadzanie: karta na dole pokazuje listę, „2 z 7”, imię i nazwisko, lata,
+  notatkę o osobie (przy pierwszej osobie listy także notatkę listy), a przy osobie na kilku listach „także”
+  z pozostałymi symbolami. Każdy krok ustawia osobę w centrum i rozwija jej gałąź; **‹ Poprzednia**, **Następna ›**,
+  **Zakończ oprowadzanie** (← → i Esc). Koniec przywraca centrum tam, gdzie było.
+- **Kolejność:** listy dla obdarowanych według nazwy, osoby w kolejności listy (ręczne sortowanie,
+  [A11.4](#A11.4)); osoba na kilku listach tylko raz, przy pierwszej.
+- **W Prezencie** przy osobie stoi też jej pokrewieństwo z obdarowanym („pradziadek stryjeczny Terezy”), obliczone
+  przy tworzeniu Prezentu; we własnym drzewie w trybie przeglądania pokrewieństwa nie ma. List przewodni Prezentu ma
+  sekcję **Warto obejrzeć** ([A7.9.4](A7-book-pages-and-export.md#A7.9.4)).
+- **Granice:** bez listy dla obdarowanych z osobami przycisku nie ma. W Prezencie chroniona żyjąca osoba nie ma
+  znacznika, notatki ani miejsca w oprowadzaniu ([A7.9.3](A7-book-pages-and-export.md#A7.9.3)).
+- **Obsługa:** szczegóły listy → **Prezent** → **Dla obdarowanych (prezent i tryb przeglądania)**; w trybie
+  przeglądania **Polecamy**.
+- **Obowiązuje od:** aplikacja 3.39.0
+
+<!-- zdroj: app:da1e3412 src/ui/person-list-alert-ui.ts (recommend: jen isBrowse, tourSteps: seznamy v pořadí alertLists, osoba jednou s notes všech, listNote u první), src/person-list-alerts.ts alertIndex mode browse (jen gift) · app:3b635a9e src/gift-alerts.ts (V3 relations při tvorbě), startAlertTour (konec vrátí obdarovaného), D3 vztah ne ve vlastním stromu · strings.ts lists.alert.recommend, recommendAria, recommendTitle, recommendRow, recommendLead, tourStart, tourEnd, tourPrev, tourNext, tourClose, tourAlso, tourPos · ZADANI_DEV_seznam-upozornit.md §11, §14 · dirigent:prace/1217-app-189-u4 (pořadí prohlídky = pořadí panelu: pro obdarované, pak podle názvu) -->
+
+<a id="A11.12"></a>
+## A11.12 Lista od agenta
+
+Listę można zlecić agentowi badania słowami („Żołnierze I wojny światowej z udokumentowanym źródłem”). Agent przejdzie
+drzewo i doda do listy stałej osoby pasujące do zlecenia, każdą z powodem i źródłem. Listę można potem dalej
+edytować ręcznie.
+
+- Zlecenie zostaje przy liście; lista nie jest automatyczna, ale można ją w każdej chwili uzupełnić ponownie
+  (**Uzupełnij według zlecenia**, [A11.12.3](#A11.12.3)).
+- Osoby od agenta mają znacznik **AI** (de **KI**), dopóki człowiek ich nie potwierdzi ([A11.12.2](#A11.12.2)).
+- Niczego innego w drzewie agent nie zmienia; osób usuniętych ręcznie nie przywraca.
+- Zlecenie listy daje tylko człowiek, nigdy agent ([A11.12.4](#A11.12.4)).
+- **Granice:** wymaga Strom Research 1.44.0 lub nowszego z agentem (nie Archiwum Strom ani badania, które czeka na
+  agenta), komputera z badaniem i drzewa, które można zmieniać. Przy starszym badaniu czynność nie jest proponowana.
+  Gdy badanie nie działa, jest proponowana na szaro: „Listę od agenta można zlecić, gdy badanie działa.”
+- **Obsługa:** **Listy osób** → **Nowa lista…** → **Zlecenie dla agenta**; ⋯ listy stałej → **Zleć agentowi…**
+  (lista ze zleceniem: **Edytuj zlecenie…**); terminal `strom list`.
+- **Obowiązuje od:** aplikacja 3.39.0, badanie 1.44.0
+
+<!-- zdroj: dirigent:spec/190-seznamy-od-agenta K1.1, K1.2, W2, W3, W5, W6 (W4 popis seznamu a odhad délky zatím ne: rozhodnutí 17. 12., prace/1217-app-190-u4 „Navazuje“) · app:102d8393, ae228731, 93f96358, 814353ad src/ui/person-list-agent-ui.ts listAgentGateOf (agent, onComputer, LISTS_AGENT_FEATURE, deviceAllows, readOnly; offRun), listAgentMenuMode (ne automatický), src/ui/person-list-agent-detail.ts · strings.ts lists.agent.tile, tileSub, offRun, menuGive, menuEdit, reqHint, proposedSr · app:e702cb3b (odznak KI/AI podle jazyka) · research:f895fdf4, e8e4f34e (`strom list`, druh úkolu list) · CHANGELOG.cs.md 3.39.0, research CHANGELOG.cs.md 1.44.0 „Seznamy a odpovědi z aplikace Strom“ -->
+
+<a id="A11.12.1"></a>
+### A11.12.1 Zlecenie i zadanie w kolejce badania
+
+Zlecenie pisze się w oknie **Nowa lista…** na kafelku **Zlecenie dla agenta** („agent wybierze osoby według opisu”).
+
+- **Jakie osoby ma zawierać lista:** zlecenie słowami, najwyżej 2000 znaków (licznik od 1600). **Wzory** wstawiają
+  gotowe zlecenie: **Żołnierze I wojny światowej**, **Urodzeni w miejscowości bez źródła**, **Emigranci do
+  Ameryki**, **Kobiety bez nazwiska rodowego**.
+- Nazwa listy wynika ze zlecenia, gdy się jej nie wpisze. Na kafelku można od razu włączyć **Wyróżniaj** z symbolem
+  i opcjami ([A11.11](#A11.11)), więc lista jest od razu gotowa do Prezentu.
+- **Utwórz listę** zleca zadanie: „Zadanie zlecone. Lista „{nazwa}” powstanie, gdy agent ją opracuje.” Zadanie idzie
+  w kolejce badania jako pierwsze. Do tego czasu lista jest w przeglądzie List osób ze stanem **czeka w kolejce** lub
+  **agent pracuje**: „Lista powstanie, gdy agent ją opracuje; przyjdzie z następną synchronizacją drzewa. Do tego
+  czasu pamięta ją tylko ta aplikacja.”
+- W **Kolejce** badania zadanie ma wiersz „Lista „{nazwa}”: {zlecenie}” z **Otwórz listę ›**. Odrzucone zadanie:
+  „Zadanie odrzucone – lista „{nazwa}” nie powstanie.” (**Cofnij** je przywraca).
+- Gdy agent przyniesie listę: „Lista „{nazwa}” od agenta: N osób, do sprawdzenia k” z **Otwórz ›**. Lista ma
+  w szczegółach pod nazwą „Utworzone przez agenta · {data}”.
+- Przycisk jest szary z powodem: badanie nie działa, brak zlecenia, zlecenie ma ponad 2000 znaków, lista o tej nazwie
+  już istnieje, lista jest za duża, badanie nie ma teraz agenta. Gdy badanie jest zajęte, aplikacja spróbuje ponownie
+  („Badanie jest zajęte – kolejna próba za {s} s.”, **Nie próbuj ponownie**).
+- **Granice:** zadanie zleca tylko komputer z badaniem; na urządzeniu ([S5](S5-phone.md)) zlecenie można tylko
+  edytować („Uzupełnianie działa na komputerze z badaniem.”). Agent uzupełnia tylko listę stałą.
+- **Obsługa:** **Listy osób** → **Nowa lista…** → **Zlecenie dla agenta** → **Utwórz listę**; ⋯ listy → **Zleć
+  agentowi…** / **Edytuj zlecenie…** (**Tylko zapisz**, **Zapisz i uzupełnij**); terminal `strom list task`.
+- **Obowiązuje od:** aplikacja 3.39.0, badanie 1.44.0
+
+<!-- zdroj: app:ae228731, cdfe4deb src/ui/person-list-agent-ui.ts (LIST_REQUEST_MAX 2000, LIST_REQUEST_COUNT_FROM 1600 briefCountText, listAgentWhy pořadí důvodů, listAgentErrorView, insertListTemplate, newListAgentDefaultName deriveListName, alertBlockHtml, pendingListsShown, listQueueRowText) · src/ui/person-list-agent-detail.ts computerOnly · strings.ts lists.agent.reqLabel, tplLabel, tpl, create, whyEmpty, whyTaken, whyOver, whyOff, whyLarge, whyAgent, errBusy, errBusyStop, toastSent, stQueued, stRunning, pendLead, toastArrived, open, queueRow, openList, toastDropped, saveOnly, saveAndFill, computerOnly, errAuto · lists.origin.agent · research: `strom help list task` („as a task first in the queue“) -->
+
+<a id="A11.12.2"></a>
+### A11.12.2 Propozycje agenta: Do sprawdzenia i Potwierdź
+
+Osoby dodane przez agenta są propozycjami: w szczegółach listy mają za nazwiskiem znacznik **AI**, pod nazwiskiem
+powód (notatkę o osobie) ze źródłami drzewa, na których się opiera, oraz **✓ Potwierdź**.
+
+- **Do sprawdzenia n** pokazuje tylko niepotwierdzone propozycje; **Potwierdź wszystkie (n)** potwierdza je naraz
+  (jeden krok **Cofnij**).
+- Edycja notatki proponowanej osoby ją potwierdza.
+- Szczegóły pokazują **Zlecenie** (dwa wiersze, **Całe zlecenie ›**) i „Zlecono {data} · agent ostatnio {data}”.
+- Gdy agent nikogo nie znalazł: „Agent nie znalazł jeszcze nikogo, kto pasuje do zlecenia.”
+- **Granice:** powód ma najwyżej 300 znaków razem z nazwami źródeł, najwyżej 5 źródeł. Poza Listami osób znacznik
+  **AI** się nie pokazuje. Prezent, **Wyślij rodzinie** i wyniki chroniące żyjących niosą listę bez zlecenia i bez
+  propozycji, jako gotową listę stałą; kopia zapasowa zachowuje jedno i drugie.
+- **Obsługa:** szczegóły listy: **✓ Potwierdź**, **Do sprawdzenia n**, **Potwierdź wszystkie (n)**; terminal
+  `strom list show`.
+- **Obowiązuje od:** aplikacja 3.39.0, badanie 1.44.0
+
+<!-- zdroj: app:93f96358 src/ui/person-list-agent-detail.ts (§6: značka AI za jménem, ✓ Potvrdit, důvod = poznámka osoby s prameny, filtr Ke kontrole, Potvrdit vše; mimo Seznamy osob značka nikde) · src/data.ts:3121 potvrzení jedním krokem Zpět, :3263 úprava poznámky navržené osoby ji potvrdí · src/person-lists-data.ts withoutAgentWork (Dárek, sdílení, chráněné výstupy; záloha drží) · strings.ts lists.agent.reqKey, reqMeta, wholeReq, proposedTitle, confirm, filterReview, confirmAll, toastConfirmed, noneFound · research:prace/1217-vyzkum-190-u1 (poznámka ≤ 300 grafémů, prameny ≤ 5) · spec 190 W3, rozhodnutí 17. 12. N2 -->
+
+<a id="A11.12.3"></a>
+### A11.12.3 Uzupełnij według zlecenia i Usunięte ręcznie
+
+**Uzupełnij według zlecenia** uruchamia agenta ponownie nad zapisanym zleceniem: dodaje tylko nowe osoby; osoby na
+liście i usunięte ręcznie zostają bez zmian.
+
+- Osoba usunięta ręcznie z listy ze zleceniem lub z propozycjami agenta zostaje zapamiętana: komunikat „… Agent nie
+  doda jej ponownie.” Szczegóły mają odnośnik **Usunięte ręcznie: n ›** z listą tych osób i **Przywróć na listę**;
+  „Uzupełnianie według zlecenia ani reguły ich nie przywróci.”
+- Wynik uzupełniania: „{lista}: agent dodał N osób” albo „{lista}: agent nie znalazł kolejnych osób”.
+- Otwarte zadanie listy pokazuje zamiast **Uzupełnij według zlecenia** swój stan. Zlecenie nie zostanie zlecone
+  ponownie, dopóki zadanie jest w kolejce („Zlecenie zapisane; zadanie listy jest już w kolejce.”).
+- **Edytuj zlecenie…**: nowe zlecenie obowiązuje przy kolejnym uzupełnianiu.
+- **Obsługa:** szczegóły listy → **Zlecenie** → **Uzupełnij według zlecenia**; ⋯ listy → **Edytuj zlecenie…**;
+  terminal `strom list task "{lista}"`.
+- **Obowiązuje od:** aplikacja 3.39.0, badanie 1.44.0
+
+<!-- zdroj: app:814353ad, ae847bdd src/data.ts removePersonsFromList (toastRemovedAgent u seznamu s request nebo proposed) · src/ui/person-list-agent-detail.ts (otevřený úkol místo Doplnit) · strings.ts lists.agent.fill, fillHint, toastRemovedAgent, removedLink, removedTitle, removedLead, putBack, toastPutBack, toastAdded, toastNone, toastAgain, editLead · research: `strom help list task` („the same task while it is open, else a new one“), list.removed · spec 190 K1.2, W2 -->
+
+<a id="A11.12.4"></a>
+### A11.12.4 Listy w terminalu: strom list
+
+Badanie zna listy aplikacji, a agent pracuje z nimi poleceniami `strom list`.
+
+| Polecenie | Co robi |
+|---|---|
+| `strom list ls` | listy: liczba osób, zlecenie, wiersze zaproponowane przez agenta |
+| `strom list show <lista>` | kto jest na liście i dlaczego (notatka, propozycja lub człowiek), kogo usunięto ręcznie, zlecenie |
+| `strom list create <nazwa>` | nowa pusta lista stała (`--request` zlecenie; tylko człowiek) |
+| `strom list add <lista> P…` | dodaje osoby z powodem (`--why`, najwyżej 300 znaków) i źródłem (`--source S…`) |
+| `strom list remove <lista> P…` | usuwa osoby |
+| `strom list note <lista> P… "<tekst>"` | notatka o osobie na liście (`""` ją usuwa) |
+| `strom list task [<lista>]` | zlecenie listy jako zadanie pierwsze w kolejce (`--new <nazwa> --request "<słowa>"`) |
+
+- **Pilnuje kod:**
+  - wiersze agenta są propozycjami, dopóki człowiek ich nie potwierdzi; agent musi podać powód;
+  - agent nie nadpisze notatki człowieka, nie usunie osoby dodanej przez człowieka i nie doda ponownie osoby, którą
+    człowiek usunął;
+  - listę automatyczną agent tylko czyta;
+  - `strom list task` i `strom list create --request` są odmawiane każdemu agentowi (w sesji i w jego terminalu):
+    zlecenie to słowo człowieka. W Archiwum Strom zadania listy się nie zleca;
+  - nazwa listy jest w badaniu jedyna (bez względu na wielkość liter i znaki diakrytyczne), zlecenie najwyżej 2000
+    znaków;
+  - osoba zapisze się na listę tylko, gdy jest w drzewie, źródło tylko istniejące (S…).
+- Listy przechodzą między aplikacją a badaniem zwykłą synchronizacją ([A11.10](#A11.10)).
+- **Obsługa:** terminal `strom list …`; szczegóły `strom help list <polecenie>`.
+- **Obowiązuje od:** badanie 1.44.0
+
+<!-- zdroj: research:f895fdf4, 5dd025bc, e8e4f34e src/commands (strom list ls|show|create|add|remove|note|task), `strom help list` a `strom help list <příkaz>` · dirigent:prace/1217-vyzkum-190-u1 Výsledek (model hrozby: list.by-person, list.removed, list.auto, list.session, list.agent, list.large; poznámka ≤ 300, název ≤ 120, zadání ≤ 2000, osoba jen existující P…, prameny S… ≤ 5) · prace/1217-vyzkum-190-u1-opravy (list task a create --request odmítne každého agenta, isAgent) · research:CHANGELOG.cs.md 1.44.0 -->

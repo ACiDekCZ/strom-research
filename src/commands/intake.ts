@@ -30,7 +30,7 @@ import type { Tree } from "../core/tree.ts";
 import { amendInput, checkOriginalMeta, sentByApp } from "../core/originals.ts";
 import { batchStatus, closeBatch, listBatches, readBatch } from "../core/batches.ts";
 import { HIDE_REASONS, MATERIAL_KINDS, SORT_KINDS, type Source } from "../core/model.ts";
-import { assignMaterial, declinedOf, editMaterial, hideMaterial, MATERIAL_MOST_EDIT, MATERIAL_TITLE_MAX, materialPersons, unhideMaterial } from "../core/material.ts";
+import { assignMaterial, declinedOf, editMaterial, hideMaterial, MATERIAL_MOST_EDIT, MATERIAL_TITLE_MAX, materialPersons, placedAt, placedLine, unhideMaterial } from "../core/material.ts";
 import { checkDeleteConfirm, checkRetractWith, DELETE_MOST_FILES, deleteImpacts, deleteMaterial, deleteSourceImpacts, refuseLiveSources, type DeleteImpact } from "../core/materialdelete.ts";
 import { RETRACT_MOST } from "../core/sourceretract.ts";
 import { wouldLine } from "./sourceretract.ts";
@@ -43,6 +43,7 @@ import { isArchive } from "../core/mode.ts";
 import { decodingSaid, ui } from "../cli/ui.ts";
 import { fileBy, handFiles, heldImage, heldSaid, taskForFile, taskPeople, type HeldImage } from "../core/taskfiles.ts";
 import { isAgent } from "../core/which.ts";
+import { autoFind, findPlan, findTasks, photoAsked, proposeRegions, queueFind, queuePlaces, regionCountsSaid, regionLines, regionsFindOf, regionsOf, regionsRefused, regionsVersion, REGIONS_MOST, REGIONS_MOST_FILES, REGIONS_PER_TASK, setRegions, tileOf } from "../core/regions.ts";
 import { clientLabel, type SyncInput } from "../core/sync.ts";
 import { treeFilePrivacyOf } from "../gedcom/privacy.ts";
 
@@ -511,6 +512,7 @@ register(
       // the file gone (the shared folder not brought along, deleted by hand): said, never shown as if it were there
       const missing = !!abs && !fs.existsSync(abs);
       const tasks = tree.list<Task>("task").filter((t) => t.where.includes(i.id));
+      const placed = placedAt(tree, i);
       const text = lines(
         `${i.id} ${i.name}  [${i.kind} · ${deleted ? `deleted for good ${deleted.slice(0, 10)}` : i.state}]`,
         deleted ? "file   none: deleted for good by the person (the same content brought again is new material)" : undefined,
@@ -518,12 +520,14 @@ register(
         i.from ? `from   ${i.from}` : undefined,
         clientOf(i) ? `device ${clientLabel(clientOf(i)!)} (${clientOf(i)!.id})` : undefined,
         i.batch ? `batch  ${i.batch}${i.path ? ` · ${i.path}` : ""}` : undefined,
-        i.persons?.length ? `of     ${i.persons.join(", ")}` : undefined,
+        (i.persons ?? []).some((p) => !placed.some((x) => x.person === p)) ? `of     ${i.persons!.join(", ")}` : undefined,
+        placed.length ? `who    ${placedLine(placed)!.replace(/^who it is of: /u, "")}` : undefined,
         i.list ? `list   "${i.list.name}" · ${i.list.count} ${i.list.count === 1 ? "person" : "people"}${i.list.missing ? ` (${i.list.missing} more not in the research)` : ""}${i.list.rule ? ` · rule: ${i.list.rule}` : ""} · ${path.join(tree.root, ...i.list.file.split("/"))}` : undefined,
         i.sorted ? `sorted ${i.sorted.as}${i.sorted.source ? ` → ${i.sorted.source}` : ""}${i.sorted.reason ? ` (${i.sorted.reason})` : ""}` : undefined,
         i.mime ? `type   ${i.mime}${i.size !== undefined ? ` · ${Math.round(i.size / 1024)} kB` : ""}` : undefined,
         i.imported ? `import ${i.imported.persons} persons, ${i.imported.families} families as leads, cited as ${i.source}` : undefined,
         i.read?.length ? `read   ${readingsLine(tree, i)}` : undefined,
+        ...regionLines(tree, i),
         i.text ? `\n${i.text}` : undefined,
         !i.text && i.kind === "text" && abs && fs.existsSync(abs) && (i.size ?? 0) < 20_000 && /\.(txt|md|csv)$/i.test(abs) ? `\n${fs.readFileSync(abs, "utf8").trim()}` : undefined,
         tasks.length ? `\ntasks\n${table(tasks.map((t) => [`  ${t.id}`, t.state, truncate(t.what, 60)]))}` : undefined,
@@ -534,7 +538,7 @@ register(
             : `\nread the file (a big image: strom media view ${i.id} --grid, then --crop), then record what it says: strom source add … --input ${i.id}`
           : undefined,
       );
-      return { text, data: { input: i, path: abs, ...(deleted ? { deleted } : {}), ...(missing ? { missing: true } : {}), tasks: tasks.map((t) => t.id), ...(i.read?.length ? { readings: readingsOf(tree, i) } : {}) } };
+      return { text, data: { input: i, path: abs, ...(placed.length ? { placed } : {}), ...(deleted ? { deleted } : {}), ...(missing ? { missing: true } : {}), tasks: tasks.map((t) => t.id), ...(i.read?.length ? { readings: readingsOf(tree, i) } : {}) } };
     },
   },
   {
@@ -663,7 +667,7 @@ register(
   },
   {
     path: ["input", "edit"],
-    summary: "Give files of the material a title, a kind, a date — or take them off (the bridge runs it for the Strom app's revision of the material)",
+    summary: "Give files of the material a title, a kind, a date, or mark them not to be sorted — or take that off (the bridge runs it for the Strom app's revision of the material)",
     group: "inputs",
     tree: true,
     writes: true,
@@ -671,23 +675,121 @@ register(
       `Of each file given (at most ${MATERIAL_MOST_EDIT}), the research's material and the files of the Strom app's tree alike (the\n` +
       "app's next file of the tree has them). All or nothing: a file the research does not have, a title longer than\n" +
       `${MATERIAL_TITLE_MAX} characters, a kind or a date it cannot read, and nothing is written. "" takes a value off. Answered\n` +
-      "with what each file had before (`was`): the same edit with those values takes it back. Many files: --files-from\n" +
-      "<file> (one ID a line; - = stdin).",
+      "with what each file had before (`was`): the same edit with those values takes it back. --no-sort: not to be sorted\n" +
+      "(no agent is sent it to sort, it never counts as waiting; picked by the person, it is sorted as any), --sort takes\n" +
+      "that off. Many files: --files-from <file> (one ID a line; - = stdin).",
     args: [{ name: "inputs", description: "input IDs (I0001 …)", variadic: true, unless: ["files-from"] }],
     options: [
       { name: "title", type: "string", value: "<text>", max: MATERIAL_TITLE_MAX, description: "what to call it (\"\" takes it off)" },
       { name: "kind", type: "string", value: "<kind>", description: `${MATERIAL_KINDS.join(", ")} (\"\" takes it off)` },
       { name: "date", type: "string", value: "<date>", description: "when it was written or taken (GEDCOM: 1932, ABT 1930, 12 MAY 1932; \"\" takes it off)" },
+      { name: "no-sort", type: "boolean", description: "not to be sorted: no agent is sent it to sort, it never counts as waiting (picked, it is sorted as any)" },
+      { name: "sort", type: "boolean", description: "to be sorted again (takes --no-sort off)" },
       { name: "files-from", type: "string", value: "<file|->", description: "the input IDs from a file, one a line (- = stdin)" },
     ],
-    examples: ['strom input edit I0003 --title "<what the photo shows>" --kind photo --date "ABT 1930"', 'strom input edit I0003 I0005 --date ""'],
+    examples: ['strom input edit I0003 --title "<what the photo shows>" --kind photo --date "ABT 1930"', 'strom input edit I0003 I0005 --date ""', "strom input edit I0003 --no-sort"],
     run(ctx, { args, opts }) {
       const tree = ctx.tree();
       const value = (v: unknown) => (typeof v === "string" ? v : undefined);
       const ids = idsGiven(ctx, args, opts);
-      const got = tree.withTreeLock(() => editMaterial(tree, ids, { title: value(opts.title), kind: value(opts.kind), date: value(opts.date) }, fileBy(tree, ctx.env)));
+      if (opts.sort && opts["no-sort"]) throw new UsageError("give --sort or --no-sort, not both", { code: "material.body" });
+      const noSort = opts["no-sort"] ? true : opts.sort ? false : undefined;
+      const got = tree.withTreeLock(() => editMaterial(tree, ids, { title: value(opts.title), kind: value(opts.kind), date: value(opts.date), noSort }, fileBy(tree, ctx.env)));
       const before = new Map(Object.entries(got.was).map(([id, w]) => [`edit:${id}`, Object.keys(w)]));
       return { text: got.changed.length ? lines(...materialLines(tree, before)) : ui(tree.lang, "ui.input.assign.none"), data: got };
+    },
+  },
+  {
+    path: ["input", "regions"],
+    summary: "Frames of people and houses on a photo of the material: show them, the person's whole list (--set), the agent's proposals (--propose), a find for the agent (--find)",
+    group: "inputs",
+    tree: true,
+    writes: true,
+    description:
+      "A frame is four fractions of the upright photo (EXIF applied, as strom media view --crop): x, y, w, h — a person\n" +
+      "(part head or figure) or a house. Without an option: the photo's frames (--json: regions, regionsVersion, find).\n" +
+      "--set <file|-|json>: the person's whole list (JSON [{id?, x, y, w, h, kind, part?, personId?, houseId?, stale?}]), as the\n" +
+      "Strom app writes it, against --base <regionsVersion> (another version there: material.regions-changed, nothing\n" +
+      "written); the same as there: nothing written; a frame naming a person for the first time puts the photo at them;\n" +
+      "taking a frame off takes the photo off nobody. An agent never sets frames (material.agent). --propose <file|-|json>:\n" +
+      "the agent's proposals (JSON [{x, y, w, h, kind?: person|house, part?: head|figure, confidence?: high|low,\n" +
+      "suggestPersonId?, suggestHouseId?}]) — a person or a house only suggested from the photo's context (its title,\n" +
+      "the people it is of, its date), never from a face; --within x,y,w,h: the places are of that part of the photo (a\n" +
+      "tile of strom media view --crop); --replace: the proposals there before go. Confirmed frames stay; a proposal over\n" +
+      `one, or the same as a proposal there, is left out. At most ${REGIONS_MOST} frames a photo. --find: a task for the agent to\n` +
+      `propose the frames on the photos given (at most ${REGIONS_MOST_FILES}, ${REGIONS_PER_TASK} a task), leaving out those with frames (unless\n` +
+      "--replace-proposals), no picture, too small or with a find queued; --top: next in the queue; --dry-run: what it\n" +
+      "would do and take, nothing written. The person's (refused inside an agent's session).",
+    args: [{ name: "inputs", description: "input IDs (I0001 …); one but with --find", variadic: true, required: true }],
+    options: [
+      { name: "set", type: "string", value: "<file|-|json>", description: "the person's whole list of frames (JSON: a file, - for stdin, or the list itself)" },
+      { name: "base", type: "string", value: "<version>", description: "with --set: the regionsVersion the list was made of (\"\" for none)" },
+      { name: "propose", type: "string", value: "<file|-|json>", description: "the agent's proposals (JSON: a file, - for stdin, or the list itself)" },
+      { name: "within", type: "string", value: "<x,y,w,h>", description: "with --propose: the places are of this part of the photo" },
+      { name: "replace", type: "boolean", description: "with --propose: the proposals there before go" },
+      { name: "find", type: "boolean", description: "a task for the agent to propose the frames" },
+      { name: "top", type: "boolean", description: "with --find: next in the queue" },
+      { name: "replace-proposals", type: "boolean", description: "with --find: photos with proposals (or frames) too — the proposals replaced, confirmed frames kept" },
+    ],
+    examples: [
+      "strom input regions I0003",
+      "strom input regions I0003 --propose proposals.json --replace",
+      "strom input regions I0003 --propose tile.json --within 0.5,0,0.5,0.5",
+      "strom input regions I0003 I0005 --find --dry-run",
+    ],
+    run(ctx, { args, opts }) {
+      const tree = ctx.tree();
+      const shared = ctx.settings.shared()?.value;
+      const json = (o: unknown, name: string): unknown => {
+        const from = String(o);
+        // a file, - for stdin, or the JSON itself as the argument (an agent's shell may have no stdin to give: no
+        // file of its own written into the research for it — 1216). A file of that name is read first.
+        const inline = /^\s*[[{]/u.test(from) && !fs.existsSync(ctx.resolvePath(from));
+        const text = from === "-" ? (ctx.io.stdinText?.() ?? "") : inline ? from : fs.existsSync(ctx.resolvePath(from)) ? fs.readFileSync(ctx.resolvePath(from), "utf8") : undefined;
+        if (text === undefined) throw new UsageError(`no such file: ${from.slice(0, 200)}`, { code: "fs.missing", params: { path: from.slice(0, 200) }, hint: `${name} takes a file, - for stdin, or the JSON list itself ('[{"x":0.1,"y":0.1,"w":0.1,"h":0.1}]')` });
+        try {
+          const v = JSON.parse(text) as unknown;
+          return v && typeof v === "object" && !Array.isArray(v) && "regions" in v ? (v as { regions: unknown }).regions : v;
+        } catch {
+          throw regionsRefused("material.body", `${name}: the frames as JSON — a list [{x, y, w, h, …}]`);
+        }
+      };
+      const modes = ["set", "propose", "find"].filter((k) => opts[k] !== undefined && opts[k] !== false);
+      if (modes.length > 1) throw regionsRefused("material.body", `one of --set, --propose, --find (${modes.map((m) => `--${m}`).join(", ")} given)`);
+      if (opts.find) {
+        const plan = findPlan(tree, shared, args, { replaceProposals: !!opts["replace-proposals"] });
+        const said = (Object.entries(plan.skipped) as [string, number][]).map(([k, n]) => `${n} ${k}`).join(", ");
+        const what = { photos: plan.photos.length, skipped: plan.skipped, tasks: plan.groups.length, estimate: plan.estimate };
+        if (ctx.dryRun) return { text: lines(`would find people and houses on ${plan.photos.length} photo(s) in ${plan.groups.length} task(s), about ${plan.estimate.minutes} min${plan.estimate.usd !== undefined ? `, about $${plan.estimate.usd}` : ""}`, said ? `left out: ${said}` : undefined), data: { preview: true, ...what } };
+        const tasks = tree.withTreeLock(() => queueFind(tree, plan, { top: !!opts.top }));
+        return { text: lines(...tree.written.map((o) => o.summary), tasks.length ? undefined : "nothing to find: no photo of these needs it", said ? `left out: ${said}` : undefined), data: { ...what, tasks: tasks.map((t) => t.id) } };
+      }
+      if (args.length > 1) throw regionsRefused("material.body", "one photo (I…) at a time — several only with --find");
+      if (opts.set !== undefined) {
+        // the person's: an agent proposes, never confirms (spec 188 K2.3)
+        if (isAgent(ctx.env) || /^N\d+$/u.test(tree.actor)) throw regionsRefused("material.agent", "frames are set by the person (the Strom app, a terminal): an agent proposes them — strom input regions I… --propose -");
+        const raw = json(opts.set, "--set");
+        const base = typeof opts.base === "string" ? opts.base.trim() : undefined;
+        const got = tree.withTreeLock(() => setRegions(tree, args[0]!, raw, base));
+        return {
+          text: got.changed ? lines(...tree.written.map((o) => o.summary)) : `${got.id}: the frames as they were — nothing written`,
+          data: got,
+        };
+      }
+      if (opts.propose !== undefined) {
+        const raw = json(opts.propose, "--propose");
+        const within = typeof opts.within === "string" ? tileOf(opts.within) : undefined;
+        const got = tree.withTreeLock(() => proposeRegions(tree, args[0]!, raw, { ...(within ? { within } : {}), replace: !!opts.replace }));
+        const left = [got.dropped.confirmed ? `${got.dropped.confirmed} over a confirmed frame` : "", got.dropped.same ? `${got.dropped.same} the same as a proposal there` : ""].filter(Boolean).join(", ");
+        return { text: lines(`${got.id}: ${got.added} proposal(s) added${left ? `; left out: ${left}` : ""} — ${got.regions.length} frame(s) on the photo: ${regionCountsSaid(got.regions)}`), data: got };
+      }
+      const i = photoAsked(tree, args[0]!);
+      const find = regionsFindOf(findTasks(tree).get(i.id), () => queuePlaces(tree));
+      const list = regionsOf(i);
+      return {
+        text: lines(...(list.length ? regionLines(tree, i) : [`${i.id}: no frames`]), find ? `find: ${find.task} ${find.state}${find.ahead !== undefined ? ` (${find.ahead} before it)` : ""}` : undefined),
+        data: { id: i.id, regions: list, regionsVersion: regionsVersion(list), ...(find ? { find } : {}) },
+      };
     },
   },
   {
@@ -1047,6 +1149,9 @@ register(
             { op: "input.sort", summary: `${id} ${as}${ofFile(tree.get<Input>(id)!).length ? ` of ${ofFile(tree.get<Input>(id)!).join(", ")}` : ""}${source ? ` → ${source}` : ""}${links.length ? `, in the app's tree at ${links.map((l) => l.ref).join(", ")}` : ""}`, ...(reason ? { reason } : {}), targets: persons },
           );
         }
+        // the person's regions.auto (spec 188 K2.2): photos sorted get the agent's proposals of the people and houses on
+        // them — a task at the end of the queue, never a frame confirmed
+        if (as === "photo" && ctx.settings.regionsAuto(tree.config)) autoFind(tree, ctx.settings.shared()?.value, ids.map((id) => tree.get<Input>(id)!));
       });
       const kept = ids.flatMap((id) => persons.filter((p) => declinedOf(tree, tree.get<Input>(id)!).has(p)).map((person) => ({ id, person })));
       return {

@@ -246,3 +246,85 @@ test("a session whose question went with the connector it made hands its task ba
     w.cleanup();
   }
 });
+
+// 1214 (Milan at a research): a task waited from 1 December for the decision about an archive's images; strom allow
+// connector said "consents are off", and nothing came of it. A consent never holds such a task — the question of the
+// archive's terms does: allow connector names it now. A wait no question asks any more (decided while the research was
+// busy, its question gone another way) comes back by itself: at allow connector, at strom session start and strom run.
+test("a wait no question asks any more comes back — at allow connector (consents off), session start and run; a question still waiting is named as the archive's, never a consent", opts, async () => {
+  const w = new World();
+  try {
+    await w.withTree("Lhotákovi");
+    await fakeConnector(w, "zkusebni", "", { automation: "restricted", terms: "https://archive.example.org/terms" });
+    await w.ok(["research", "new", "Předci Jana Lhotáka", "--new-person", "Jan /Lhoták/", "--sex", "M", "--born", "ABT 1905", "--born-place", "Lhota"]);
+    await w.ok(["recordset", "add", "Lhota N 1903–1920", "--kinds", "baptism", "--places", "Lhota", "--years", "1903-1920", "--url", "https://archive.example.org/book/5359"]); // B1
+    await w.ok(["task", "add", "Křest Jana Lhotáka", "--level", "link", "--where", "B1", "--why", "rodiče", "--done-when", "zápis", "--about", "P1"]); // T1
+    const waitOnQuestion = async () => {
+      await w.ok(["session", "start", "T1"]);
+      assert.equal((await fetchOne(w)).code, 4);
+      await w.ok(["session", "close", "--continue", "--summary", "čeká na rozhodnutí", "--next", "snímky 1–2"]);
+      const t = await task(w, "T1");
+      assert.deepEqual([t.state, t.awaitsPermission?.hosts], ["waiting", ["archive.example.org"]]);
+    };
+    // the question gone without a wake (as a decision made while the research was busy leaves it): this test's own settings
+    const forget = () => {
+      const s = readJsonFile(archives(w));
+      fs.writeFileSync(archives(w), JSON.stringify({ ...s, pending: s.pending.filter((p: { kind: string }) => p.kind !== "permission") }));
+    };
+
+    await waitOnQuestion();
+    // consents off: the connector runs without asking — and the question that holds the task is said as the archive's
+    const still = await w.ok(["allow", "connector", "zkusebni", "--json"]);
+    assert.equal(still.json.consents, "off");
+    assert.deepEqual(still.json.asked, [{ host: "archive.example.org", title: "Testovací archiv" }]);
+    assert.equal(still.json.woken, undefined);
+    assert.match((await w.ok(["allow", "connector", "zkusebni"])).out, /wait for the person's decision on the archive's terms, not for a consent: strom allow archive archive\.example\.org --way slow\|browser\|manual/u);
+    assert.equal((await task(w, "T1")).state, "waiting", "still asked: it waits");
+
+    // asked no more: back in the queue at allow connector, in every research here
+    forget();
+    const back = await w.ok(["allow", "connector", "zkusebni", "--json"]);
+    assert.deepEqual(back.json.woken, [{ tree: "Lhotákovi", tasks: ["T0001"] }]);
+    assert.equal(back.json.asked, undefined);
+    const open = await task(w, "T1");
+    assert.deepEqual([open.state, open.awaitsPermission, open.waitingOn], ["open", undefined, undefined]);
+
+    // again, and the question gone: the next session start takes it up
+    await waitOnQuestion();
+    forget();
+    const started = await w.ok(["session", "start", "--json"]);
+    assert.equal(started.json.task?.id ?? started.json.session?.task, "T0001");
+    assert.equal((await task(w, "T1")).awaitsPermission, undefined);
+    await w.ok(["session", "close", "--continue", "--summary", "pokračuje", "--next", "snímky 1–2"]);
+    assert.equal((await task(w, "T1")).state, "open", "nothing met: back in the queue");
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("a wait no question asks any more: strom run takes it up again before a task is chosen; one still asked stays", opts, async () => {
+  const w = new World();
+  try {
+    await w.withTree("Lhotákovi");
+    await fakeConnector(w, "zkusebni", "", { automation: "restricted", terms: "https://archive.example.org/terms" });
+    await w.ok(["research", "new", "Předci Jana Lhotáka", "--new-person", "Jan /Lhoták/", "--sex", "M"]);
+    await w.ok(["recordset", "add", "Lhota N 1903–1920", "--kinds", "baptism", "--places", "Lhota", "--years", "1903-1920", "--url", "https://archive.example.org/book/5359"]); // B1
+    await w.ok(["task", "add", "Křest Jana Lhotáka", "--level", "link", "--where", "B1", "--why", "rodiče", "--done-when", "zápis", "--about", "P1"]); // T1
+    Object.assign(w.env, { STROM_RUNNER_SCRIPT: agent, AGENT_MODE: "fetch-wait" });
+    assert.equal((await w.run(["run", "--agent", "script", "--json"])).code, 0);
+    assert.equal((await task(w, "T1")).state, "waiting");
+    // still asked: the run leaves it
+    const left = (await w.ok(["run", "--agent", "script", "--json"])).json;
+    assert.ok(!left.sessions.some((s: { task: string }) => s.task === "T0001"));
+    assert.equal((await task(w, "T1")).state, "waiting");
+    // the question gone without a wake (as a decision made while the research was busy leaves it): this test's own
+    // settings; the run takes the task up again — its fetch asks anew (no network: nothing decided, never reached)
+    const s = readJsonFile(archives(w));
+    fs.writeFileSync(archives(w), JSON.stringify({ ...s, pending: [] }));
+    const r = (await w.ok(["run", "--agent", "script", "--json"])).json;
+    assert.equal(r.sessions[0]?.task, "T0001", "taken up again");
+    assert.ok(question(w), "asked again at the real need");
+  } finally {
+    w.cleanup();
+  }
+});

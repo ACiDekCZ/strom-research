@@ -75,10 +75,14 @@ register({
     "disproven facts only with --status disproven. All filters together; --value repeated: any of the words. A word is\n" +
     "found at the start of a word of the value, label or cause (not the note), with any accent or none, and with the\n" +
     "forms of an occupation in Czech, German, Latin and Polish (mlynar finds Müller, molitor); --exact: the word itself.\n" +
-    "--kin: ancestors (the person and the direct line), blood (the default: the ancestors and all their descendants,\n" +
-    "the side branches too), family (blood and their partners), all (the whole tree). Answer with each person's name and\n" +
-    "their ID in brackets after it, the relation in words whole as strom query gives it, never shortened, the source by\n" +
-    "its title with its S… in brackets; the Strom app opens a person: strom app --person P0001.\n" +
+    "--kin: ancestors (the person and the direct line, every generation), blood (the default: the ancestors and all their\n" +
+    "descendants, the side branches too), family (blood and their partners), all (the whole tree).\n" +
+    "--years: a fact whose date names a year in them, a span FROM a TO b meeting them, or BET a AND b within them; BET a\n" +
+    "AND b reaching beyond them is found too, marked only maybe (in --json \"years\": \"possible\", counted in\n" +
+    "total.possible); a one-sided date (FROM a, TO b, BEF, AFT, ABT) only by the year it names.\n" +
+    "Answer with each person's name and their ID in brackets after it, the relation in words whole as strom query gives\n" +
+    "it, never shortened, the source by its title with its S… in brackets; the Strom app opens a person:\n" +
+    "strom app --person P0001.\n" +
     "--story <word>: the people (and couples) whose story holds the word (found as with --value), each with the sentence\n" +
     "and the sources it rests on where they can be told (else the story's); the other filters choose the people (those\n" +
     "with a fact answering them). A story retells the facts: answer from the facts and sources, a story only shows\n" +
@@ -92,7 +96,7 @@ register({
     { name: "exact", type: "boolean", description: "the words as whole words, without the forms of an occupation" },
     { name: "place", type: "string", value: "<name>", description: "the place, by the start of its words (any of its names)" },
     { name: "house", type: "string", value: "<number>", description: "the house number (12 is also č. 12, Nr. 12)" },
-    { name: "years", type: "string", value: "<from-to>", description: "the fact's date within these years: 1750-1850, or one year: 1790" },
+    { name: "years", type: "string", value: "<from-to>", description: "the fact's date within these years: 1750-1850, or one year: 1790 (a span FROM-TO meeting them; BET-AND reaching beyond them: found, marked only maybe; a one-sided date by its own year)" },
     { name: "surname", type: "string", value: "<surname>", description: "people of this surname (its other forms too: Lhotakova, the groups made one family)", mistaken: ["name"] },
     { name: "source", type: "string", value: "<S…|words>", description: "facts citing this source (its ID, or words of its title)" },
     { name: "status", type: "string", multiple: true, value: "<status>", description: `only facts this sure: ${ASKED_STATUSES.join(", ")} (repeatable); disproven only so` },
@@ -152,7 +156,8 @@ register({
     };
     // the stories holding a word (the other filters choose the people), else the facts
     const st = storyWords.length ? findStories(tree, q, storyWords) : undefined;
-    const a = st ? undefined : findFacts(tree, q);
+    // a count (alone, or by place or decade) needs no relations, sources or order: the same rows without them
+    const a = st ? undefined : findFacts(tree, q, { detail: !(opts.count && (!by || by === "place" || by === "decade")) });
 
     // the command again (the next page, a wider set): its options as typed, plain words
     const typed: string[] = [];
@@ -336,7 +341,7 @@ register({
         ...whoText(r),
         `${e.id}${r.owner.type === "family" ? ` ${r.owner.id}` : ""} ${kind}${value ? ` ${value}` : ""}`,
         where,
-        w.lang ? humanDate(e.date, w.lang) : (e.date ?? ""),
+        `${w.lang ? humanDate(e.date, w.lang) : (e.date ?? "")}${r.maybe ? ` (${say("ui.query.maybe", "only maybe within the years")})` : ""}`,
         w.lang ? statusName(e.status, w.lang) : e.status,
         sourcesText(r.sources),
       ]
@@ -361,6 +366,7 @@ register({
           ...(e.house ? { house: e.house } : {}),
           status: e.status,
           sources: r.sources,
+          ...(r.maybe ? { years: "possible" } : {}),
         },
         ...(url ? { open: url } : {}),
       };
@@ -368,12 +374,16 @@ register({
 
     const findWord = values[0];
     const elsewhere = elsewhereOf(fa.elsewhere, findWord);
+    // the facts whose date only may be within the years (BET … AND reaching beyond them): counted with the others, said
+    const possible = fa.possible
+      ? say("ui.query.possible", "{n} of them only maybe within the years (a date between two years reaching beyond them)", { n: w.lang ? fa.possible : counted(fa.possible, "fact") })
+      : undefined;
     const data = {
       of: { id: of.id, name: personLabel(of) },
       kin,
       variants: fa.variants,
       ...known,
-      total: { people: fa.people, facts: fa.rows.length },
+      total: { people: fa.people, facts: fa.rows.length, ...(fa.possible ? { possible: fa.possible } : {}) },
       elsewhere: { people: fa.elsewhere.length, ...(fa.elsewhere.length ? { ids: fa.elsewhere, command: `strom find ${shellArg(findWord!)}` } : {}) },
     };
 
@@ -395,7 +405,7 @@ register({
     const groups = grouped?.groups.map((g) => ({ key: g.key, label: groupLabel(g.key, grouped.labels), people: g.people, facts: g.facts }));
     if (opts.count) {
       return {
-        text: lines(head, ...(groups ?? []).map((g) => `  ${g.label}: ${countText(g.people, g.facts)}`), elsewhere, occNote, listNote),
+        text: lines(head, possible, ...(groups ?? []).map((g) => `  ${g.label}: ${countText(g.people, g.facts)}`), elsewhere, occNote, listNote),
         data: { ...data, ...(groups ? { groups } : {}) },
       };
     }
@@ -403,7 +413,7 @@ register({
     // the rows (by group: in the order of the groups), a page at a time
     const { page, body } = pageOf(fa.rows, grouped, groups, rowText, countText);
     return {
-      text: lines(head, ...body, elsewhere, occNote, listNote, moreLine(page, command(kinArg.concat(by ? ["--by", by] : [])), w.lang)),
+      text: lines(head, possible, ...body, elsewhere, occNote, listNote, moreLine(page, command(kinArg.concat(by ? ["--by", by] : [])), w.lang)),
       data: { ...data, ...(groups ? { groups } : {}), page: page.page, pages: page.pages, rows: page.items.map(rowData) },
     };
   },

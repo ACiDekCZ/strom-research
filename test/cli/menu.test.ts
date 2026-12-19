@@ -132,8 +132,14 @@ test("the menu: the settings of this computer — the agent working alone, a hoo
   assert.deepEqual(c.hooks, ["zprava"]);
   assert.equal(c.agentRemote, "on");
   assert.equal(c.connectorsConsent, "on");
-  // and back: no condition, the hook off — 0 in a question changes nothing
-  await w.ok([], { tty: true, answers: ["8", "2", "2", "2", "a", "0", "3", "1", "0", "0", "0"] });
+  // with a condition set, its item offers it and what happens when it would not start work started by hand
+  // (run.gate.anyway, 18. 12.): 2 working alone · 2 · 2 when it would not start · 2 without the question · yes
+  const anyway = await w.ok([], { tty: true, answers: ["8", "2", "2", "2", "2", "a", "0", "0", "0"] });
+  assert.match(anyway.out, /\[1\] {2}Podmínka: Claude usage 12\n {2}\[2\] {2}Když nespouští práci spuštěnou ručně: dotaz „Spustit přesto\?“\n/u, anyway.out);
+  assert.match(anyway.out, /Práce, která běží sama \(pořád dál, do času\), na podmínku dál čeká/u);
+  assert.equal(config().runGateAnyway, "start");
+  // and back: no condition (2 · 1 the condition · 2 none), the hook off — 0 in a question changes nothing
+  await w.ok([], { tty: true, answers: ["8", "2", "2", "1", "2", "a", "0", "3", "1", "0", "0", "0"] });
   assert.equal(config().runGate, undefined);
   assert.equal(config().hooks, undefined);
   w.cleanup();
@@ -357,7 +363,8 @@ test("the menu: what waits for the person — what to do for each, the folder fo
   const t1 = (await w.ok(["task", "show", "T1", "--json"])).json.task;
   assert.equal(t1.state, "open");
   // the person's answer: a record of its own, with what it asked — never a note
-  assert.deepEqual({ ...t1.answers.at(-1), at: undefined }, { by: "person", asked: "V badatelně archivu najít knihu narozených pro Týnec a poslat odkaz na ni.", answer: "https://archive.example.org/book/77", at: undefined, via: "terminal" });
+  // waited: what it waited for, kept to take the answer back (spec 185)
+  assert.deepEqual({ ...t1.answers.at(-1), at: undefined, waited: undefined }, { by: "person", asked: "V badatelně archivu najít knihu narozených pro Týnec a poslat odkaz na ni.", answer: "https://archive.example.org/book/77", at: undefined, via: "terminal", waited: undefined });
   assert.equal(t1.notes.length, 0);
   // what is left: the images only
   assert.match(r.out, /\nStrom › Co čeká\n {2}k vyřízení 1\n {2}Druh: {2}\[s\] snímky 1\n\n {2}\[1\] {2}archive\.example\.org {2}1 {2}Křest Jana\n/);

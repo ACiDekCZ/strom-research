@@ -397,11 +397,19 @@ drugiego, niezależnego odczytu. Powyżej Prawdopodobne dana idzie tylko wtedy, 
   z przeglądu osoby (dane Prawdopodobne, które cytują źródło ze skanem: zgodność → Udokumentowane, różnica →
   sprzeczność); przy transkrypcji użytkownika ([R3.5.1](#R3.5.1)); przy danych, które odczytał tylko inny model
   ([R3.5.3](#R3.5.3)).
+- **Weryfikacja z przeglądu tylko raz (pilnuje kod):** przegląd nie proponuje do weryfikacji danej, która została już
+  zweryfikowana według oryginałów (ślepy odczyt się zgodził albo dana została z powodem,
+  [S7.7](S7-reliability-and-verification.md#S7.7)), ani danej potwierdzonej przez człowieka. Ponownie tylko wtedy, gdy
+  dana cytuje nowy oryginał. Zadanie weryfikacji i zadanie drugiego odczytu ([R3.5.3](#R3.5.3)) trzymają swoje dane:
+  `strom task edit T… --where` nie zastąpi ich księgą i odmówi (dodać księgę do danych można); księgi ich zapisów ma
+  sesja w swoim zleceniu (`strom brief`). Dane, które wymienia tekst zadania przeglądu, liczą się jako wzięte, także
+  gdy starsze zadanie dostało zamiast nich księgę.
 - **Obsługa:** terminal: `strom read M… --blind --crop x,y,w,h --question "…"`; przegląd osoby: menu **Przegląd
   osoby: sprawdzenie i uzupełnienie tego, co o niej wiadomo**, `strom review`.
-- **Obowiązuje od:** badanie 1.0.0; zadanie weryfikacji z przeglądu osoby 1.1.0
+- **Obowiązuje od:** badanie 1.0.0; zadanie weryfikacji z przeglądu osoby 1.1.0; 1.44.0: weryfikacja z przeglądu
+  tylko raz, zadanie trzyma swoje dane
 
-<!-- zdroj: research:assets/method/verify.md:3-18 · recording.md:62-65 · src/commands/read.ts:192, :206, :334, :506 · src/core/reader.ts:194 readerPrompt · src/core/review.ts:205 singleReadings, :269 · src/core/phrases.ts review.verify.* · cs.json ui.menu.review -->
+<!-- zdroj: research:assets/method/verify.md:3-18 · recording.md:62-65 · src/commands/read.ts:192, :206, :334, :506 · src/core/reader.ts:194 readerPrompt · src/core/review.ts:205 singleReadings, :269 · src/core/phrases.ts review.verify.* · cs.json ui.menu.review · research:d5af181b src/core/review.ts verifiedAlready (verified.cites ⊇ originály), singleReadings (ne confirmed), factsTaken (where + E… z textu) · src/commands/tasks.ts task edit --where (isCheckedId: ztracené údaje → odmítnutí, rada strom brief) · src/core/frontier.ts taskRecordsets/factRecordsets · CHANGELOG.cs.md 1.44.0 -->
 
 <a id="R3.5.1"></a>
 ### R3.5.1 Transkrypcje i odczyty z aplikacji
@@ -482,7 +490,9 @@ na jego słowo.
   tym modelem, na czym opierają się dane osoby. Zadanie jest wykonane, gdy agent odczytał zapis każdej danej na ślepo
   tym modelem (`strom read M… --blind`, [R3.5](#R3.5)): zgodność → notatka przy danej; różnica → sprzeczność z oboma
   odczytami ([R5](R5-conflicts.md)). Dana na jednym odczycie idzie najpierw do zadania weryfikacji; po wykonanej lub
-  odrzuconej weryfikacji przegląd proponuje ją też do drugiego odczytu.
+  odrzuconej weryfikacji przegląd proponuje ją też do drugiego odczytu. Dana zweryfikowana według oryginałów w sesji
+  modelu, którym czyta się teraz ([S7.7](S7-reliability-and-verification.md#S7.7)), nie jest proponowana do ponownego
+  odczytu tym modelem, ani inne dane na tych samych oryginałach: ten model odczytał je już na ślepo.
 - **Kiedy wskazówka znika:** wskazówka i przegląd liczą tak samo. Danej, którą wzięło już zadanie drugiego odczytu
   tego samego modelu (w dowolnym stanie), się nie liczy. Wykonane zadanie zalicza źródła swoich danych jako odczytane
   tym modelem, więc znikają też inne dane na tych samych źródłach. Zadanie pamięta swój model; przy zadaniu ze
@@ -492,9 +502,10 @@ na jego słowo.
   --reread --dry-run`; model do skanów `strom config set model.vision <model>`.
 - **Obowiązuje od:** badanie 1.1.0 (`strom review --reread`, wskazówka w przeglądzie); 1.40.0: wskazówka wymienia dane
   i polecenie, liczy to samo co przegląd (także małżeństwa) i znika po przejęciu przez drugi odczyt; wykonane zadanie
-  zalicza źródła jako odczytane tym modelem
+  zalicza źródła jako odczytane tym modelem; 1.44.0: dana zweryfikowana według oryginałów tym samym modelem nie jest
+  proponowana do ponownego odczytu
 
-<!-- zdroj: research:96392930 src/core/review.ts readByOtherModels, REREAD_SAID 20, rereadsTaken (hotový úkol → zdroje čtené modelem), restsOnOthers (proven|probable, zdroj s media, readByOthers bez neznámého modelu), proposals reread (verified: ověření CLOSED), RereadFact (manželství pod prvním partnerem) · src/commands/meta.ts REREAD_PEOPLE 8, REREAD_LISTED 5, rereadList, Orientation.reread, řádek jen mimo archiv (actsAsArchive) · src/core/model.ts Task.model · assets/lang/cs.json ui.o.reread, ui.o.reread.offer, review.reread.what, review.reread.done · `strom help review` (--reread, --model) · CHANGELOG.cs.md 1.40.0 · research:745496f0 (K065) · dirigent:prace/1202-vyzkum-k065-druhe-cteni › Výsledek -->
+<!-- zdroj: research:96392930 src/core/review.ts readByOtherModels, REREAD_SAID 20, rereadsTaken (hotový úkol → zdroje čtené modelem), restsOnOthers (proven|probable, zdroj s media, readByOthers bez neznámého modelu), proposals reread (verified: ověření CLOSED), RereadFact (manželství pod prvním partnerem) · src/commands/meta.ts REREAD_PEOPLE 8, REREAD_LISTED 5, rereadList, Orientation.reread, řádek jen mimo archiv (actsAsArchive) · src/core/model.ts Task.model · assets/lang/cs.json ui.o.reread, ui.o.reread.offer, review.reread.what, review.reread.done · `strom help review` (--reread, --model) · CHANGELOG.cs.md 1.40.0 · research:745496f0 (K065) · dirigent:prace/1202-vyzkum-k065-druhe-cteni › Výsledek · research:d5af181b src/core/review.ts rereadsTaken (verified.model týž → verified.cites čtené tím modelem), CHANGELOG.cs.md 1.44.0 -->
 
 <a id="R3.6"></a>
 ## R3.6 Negatywne wyszukiwanie

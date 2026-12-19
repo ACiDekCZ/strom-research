@@ -29,6 +29,7 @@ import {
   type HouseItem,
   type HouseOrigin,
   type HouseSource,
+  type HouseStreet,
   type HouseUnknown,
   type Input,
   type Person,
@@ -111,22 +112,29 @@ export function houseAutoTask(t: Pick<Task, "origin" | "asked">): boolean {
  * a task (open or at work), none for any other.
  */
 export function houseChain(tree: Tree, day: string = today()): (t: Task) => Task[] {
-  let live: { towns: Map<string, Task[]>; houses: Map<string, Task[]> } | undefined;
+  let live: { towns: Map<string, Task[]>; houses: Map<string, Task[]>; locate: Map<string, Task[]> } | undefined;
   const add = (m: Map<string, Task[]>, k: string, t: Task) => m.set(k, [...(m.get(k) ?? []), t]);
   const ahead = () => {
     if (live) return live;
-    live = { towns: new Map(), houses: new Map() };
+    live = { towns: new Map(), houses: new Map(), locate: new Map() };
     for (const x of tree.list<Task>("task")) {
       if (!forHouse(x) || x.retracted || !["open", "doing"].includes(effectiveState(x, day))) continue;
       const work = houseWork(x);
       if (work === "town") add(live.towns, townOfTask(x)!, x);
       else if (work === "house") for (const h of housesOfTask(x)) add(live.houses, h, x);
+      else if (work === "look" && x.lookLocate) for (const h of housesOfTask(x)) add(live.locate, h, x);
     }
     return live;
   };
   return (t) => {
     const work = houseWork(t);
-    const of = work === "house" ? housesOfTask(t).flatMap((h) => ahead().towns.get(tree.get<House>(h)?.place ?? "") ?? []) : work === "look" ? housesOfTask(t).flatMap((h) => ahead().houses.get(h) ?? []) : [];
+    // a search for a house's picture after where it stands is found (spec 145 T17)
+    const of =
+      work === "house"
+        ? housesOfTask(t).flatMap((h) => ahead().towns.get(tree.get<House>(h)?.place ?? "") ?? [])
+        : work === "look"
+          ? housesOfTask(t).flatMap((h) => [...(ahead().houses.get(h) ?? []), ...(t.lookFind ? (ahead().locate.get(h) ?? []) : [])])
+          : [];
     return [...new Map(of.filter((x) => x.id !== t.id).map((x) => [x.id, x])).values()];
   };
 }
@@ -305,6 +313,10 @@ export interface HouseStoryState {
 export interface HouseLookState {
   status: "known" | "unknown" | null;
   task?: { state: HouseTaskState };
+  /** Its live task only takes its pictures in (spec 145 T14, feature house.takePicture): strom house picture. */
+  picture?: true;
+  /** Its live task looks for its picture (spec 145 T15, feature house.findPicture): strom house picture --find. */
+  find?: true;
 }
 
 function today(): string {
@@ -395,7 +407,15 @@ export function houseRows(tree: Tree, opts: { town?: string; index?: HouseIndex;
     if (h) {
       row.story = { status: h.story ? (h.story.draft ? "draft" : h.story.status) : null, ...taskState(storyTasks.get(h.id) ?? [], day, () => false) };
       const known = h.look?.text ? "known" : (h.unknown ?? []).some((u) => u.about === "look") ? "unknown" : null;
-      row.look = { status: known, ...taskState(mine.filter((t) => houseWork(t) === "look"), day, held) };
+      // a task finding where it stands (spec 145 T17) only for the search of its picture it is done for: its state then
+      const finding = mine.some((t) => houseWork(t) === "look" && t.lookFind && !t.retracted && t.state !== "done" && t.state !== "dropped");
+      const lookTasks = mine.filter((t) => houseWork(t) === "look" && (!t.lookLocate || finding));
+      const lookTask = taskState(lookTasks, day, held);
+      // its task alive only takes its pictures in (spec 145 T14)
+      const picture = !!lookTask.task && lookTasks.some((t) => t.lookDo === "picture" && !t.retracted && t.state !== "done" && t.state !== "dropped");
+      // its task alive looks for its picture (spec 145 T15)
+      const find = !!lookTask.task && lookTasks.some((t) => t.lookFind && !t.retracted && t.state !== "done" && t.state !== "dropped");
+      row.look = { status: known, ...lookTask, ...(picture ? { picture: true as const } : {}), ...(find ? { find: true as const } : {}) };
     }
   }
   const town = opts.town;
@@ -546,9 +566,18 @@ export function townView(tree: Tree, place: Place, rec: House | undefined = town
     unknown: rec?.unknown ?? [],
     pictures: rec?.pictures ?? [],
     fieldNames: rec?.fieldNames ?? [],
+    streets: rec?.streets ?? [],
     ...(rec?.done ? { done: rec.done } : {}),
     ...(live ? { task: live.id, state: live.state } : {}),
   };
+}
+
+/**
+ * A street of a municipality's skeleton in one line, in no language of its own (spec 145 T17): "Lhotecká → Dlouhá (1946);
+ * the renumbering", its text after.
+ */
+export function streetText(s: Pick<HouseStreet, "name" | "was" | "from" | "renumbered" | "text">): string {
+  return [`${s.was ? `${s.was} → ` : ""}${s.name}${s.from ? ` (${s.from})` : ""}`, s.renumbered, s.text].filter(Boolean).join("; ");
 }
 
 /** The lists of a house that hold items, and the letter of their IDs. */
@@ -565,6 +594,8 @@ export const HOUSE_ITEM_LETTERS = {
   // a municipality's (spec 145): its pictures and its field names
   pictures: "i",
   fieldNames: "f",
+  // its streets: renamings and renumberings (spec 145 T17)
+  streets: "s",
 } as const;
 export type HouseList = keyof typeof HOUSE_ITEM_LETTERS;
 
@@ -751,9 +782,13 @@ export interface HouseMaterial {
 }
 
 /** A house whole (strom house show, GET /houses/<key>): spec 030 §2.4 as §4.2 says it. */
-export function houseView(tree: Tree, row: HouseRow): Record<string, unknown> {
+export function houseView(tree: Tree, row: HouseRow, opts: PictureKinds = {}): Record<string, unknown> {
   const h = row.record ? (tree.get<House>(row.record.id) ?? row.record) : undefined;
+  const kinds = opts.pictureKinds !== false;
+  // an app before the kinds of pictures (spec 145 T15 V12): a picture for private use not at all, its material neither
+  const privateFiles = new Set(kinds ? [] : (h?.look?.images ?? []).filter((i) => i.private && i.file).map((i) => i.file!));
   const materials: HouseMaterial[] = row.materials
+    .filter((id) => !privateFiles.has(id))
     .map((id) => tree.get<Input>(id))
     .filter((i): i is Input => !!i)
     .map((i) => ({
@@ -762,7 +797,11 @@ export function houseView(tree: Tree, row: HouseRow): Record<string, unknown> {
       title: i.title ?? i.name,
       at: i.created.slice(0, 10),
       ...(i.file ? { file: i.file } : {}),
+      // its content (spec 145 T15 V6): the app finds the file it has by it
+      ...(i.file && i.sha ? { sha: i.sha } : {}),
+      ...(i.file && i.mime ? { mime: i.mime } : {}),
     }));
+  const look = h?.look ? lookOut(h.look, kinds) : undefined;
   const items = <T extends { sources?: HouseSource[] }>(list: T[] | undefined) => (list ?? []).map((x) => (x.sources ? { ...x, sources: sourcesOut(x.sources) } : x));
   const out: Record<string, unknown> = {
     ...(h ? { id: h.id } : {}),
@@ -783,7 +822,7 @@ export function houseView(tree: Tree, row: HouseRow): Record<string, unknown> {
     timeline: items(h?.timeline),
     holders: items(h?.holders),
     residents: items(h?.residents),
-    ...(h?.look ? { look: h.look } : {}),
+    ...(look ? { look } : {}),
     ...(h?.lookCheck ? { lookCheck: h.lookCheck } : {}),
     ...(h?.maps.length ? { maps: h.maps } : {}),
     passed: h?.passed ?? [],
@@ -792,6 +831,8 @@ export function houseView(tree: Tree, row: HouseRow): Record<string, unknown> {
     archiveOnly: h?.archiveOnly ?? [],
     materials,
     ...(h?.sensitive?.length ? { sensitive: h.sensitive } : {}),
+    // as its row in the list (spec 145 T14: summary.picture, lookImage)
+    summary: houseSummary({ ...row, ...(h ? { record: h } : {}) }, opts),
   };
   // its story (spec 145 T4): the text, approved or a draft, a new version beside it, its task — the app shows it, keeps
   // the living out of what it shares (house-privacy) by its people
@@ -827,14 +868,51 @@ export function houseView(tree: Tree, row: HouseRow): Record<string, unknown> {
   return out;
 }
 
+/** Whether the reader knows the kinds of pictures (spec 145 T15: kind photo|map, private): the app from its gate, strom itself always. */
+export interface PictureKinds {
+  pictureKinds?: boolean;
+}
+
+/** A house's look as it goes out: an app before the kinds of pictures gets none for private use (spec 145 T15 V12). */
+function lookOut(look: NonNullable<House["look"]>, kinds: boolean): NonNullable<House["look"]> {
+  if (kinds || !look.images?.some((i) => i.private)) return look;
+  return { ...look, images: look.images.filter((i) => !i.private) };
+}
+
+type HousePictureOut = { file: string; sha: string; at: string; kind?: "photo" | "map"; private?: true };
+
+/**
+ * The picture of the house itself the research took into its materials (spec 145 T14): one of its look's images with
+ * house true and a file. Since T15 (V5) the first of each kind in this order: a photo under a free licence, a photo for
+ * private use, a view from the map — with its kind and private. An app before the kinds (pictureKinds false): only a
+ * photo not for private use, as T14 gave it (a view from the map is no picture of it there).
+ */
+export function housePicture(h: House | undefined, opts: PictureKinds = {}): HousePictureOut | undefined {
+  const taken = (h?.look?.images ?? []).filter((x) => x.house === true && !!x.file);
+  const kinds = opts.pictureKinds !== false;
+  const i = kinds
+    ? (taken.find((x) => x.kind !== "map" && !x.private) ?? taken.find((x) => x.kind !== "map") ?? taken.find((x) => x.kind === "map"))
+    : taken.find((x) => x.kind !== "map" && !x.private);
+  if (!i?.file) return undefined;
+  return { file: i.file, sha: i.sha ?? "", at: i.at ?? "", ...(kinds ? { kind: i.kind === "map" ? ("map" as const) : ("photo" as const), ...(i.private ? { private: true as const } : {}) } : {}) };
+}
+
 /**
  * A house's summary for a list: how many of each; `located` — the research put the house on the map (its location, the
  * person's confirmed one too), `look` — its look is known (only that: the text is the house's, GET /houses/<ref>), spec
- * 145 T9, features house.located and house.lookKnown; `lookImage` — the house's own look (never its municipality's) has an
- * image the house's page shows: a licence and an http(s) address (feature house.lookImage, the app's A17).
+ * 145 T9, features house.located and house.lookKnown; `picture` — the picture of the house itself taken into the
+ * research's materials (spec 145 T14, feature house.picture: the first image of its look with house true and a file),
+ * none when there is no such; `lookImage` — that there is one (feature house.lookImage, the app's A17; since T14 for
+ * every app: a link or an overview alone no more).
  */
-export function houseSummary(row: HouseRow): { events: number; holders: number; residents: number; unknown: number; materials: number; passed: number; located: boolean; look: boolean; lookImage: boolean } {
+export function houseSummary(
+  row: HouseRow,
+  opts: PictureKinds = {},
+): { events: number; holders: number; residents: number; unknown: number; materials: number; passed: number; located: boolean; look: boolean; lookImage: boolean; picture?: HousePictureOut; pictureSearch?: { at: string; found: boolean; text?: string } } {
   const h = row.record;
+  const picture = housePicture(h, opts);
+  // the last search for its picture (spec 145 T15): when, found, the agent's word why none
+  const ps = h?.pictureSearch;
   return {
     events: h?.timeline.length ?? 0,
     holders: h?.holders.length ?? 0,
@@ -844,7 +922,9 @@ export function houseSummary(row: HouseRow): { events: number; holders: number; 
     passed: h?.passed.length ?? 0,
     located: !!h?.location,
     look: !!h?.look?.text,
-    lookImage: !!h?.look?.images?.some((i) => !!i.license?.trim() && /^https?:\/\/\S/iu.test(i.url ?? "")),
+    lookImage: !!picture,
+    ...(picture ? { picture } : {}),
+    ...(ps ? { pictureSearch: { at: ps.at, found: ps.found, ...(ps.text ? { text: ps.text } : {}) } } : {}),
   };
 }
 
@@ -858,7 +938,7 @@ function workOut(work: HouseWork | undefined): Record<string, unknown> {
 }
 
 /** A house as a list gives it (strom house list --json, GET <token>/houses): spec 030 §4.2. */
-export function listRow(row: HouseRow): Record<string, unknown> {
+export function listRow(row: HouseRow, opts: PictureKinds = {}): Record<string, unknown> {
   return {
     ...(row.id ? { id: row.id } : {}),
     key: row.key,
@@ -873,7 +953,7 @@ export function listRow(row: HouseRow): Record<string, unknown> {
     ...(row.task ? { task: row.task } : {}),
     ...workOut(row.work),
     ...(row.question ? { question: row.question } : {}),
-    summary: houseSummary(row),
+    summary: houseSummary(row, opts),
     // spec 145 T12 (feature house.storyState): a house of the tree's facts alone has no record, so none of either
     story: row.story ?? { status: null },
     look: row.look ?? { status: null },

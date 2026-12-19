@@ -209,8 +209,8 @@ offered again.
   - Where the rules do not apply, the husband's surname is offered unchanged (Brenntaler).
   - The field **Married surname** is shown when it is filled in, for a woman with a union, or after **+ married
     surname**.
-  - **Surname in use** (**Birth** / **Married**) is shown only under a filled-in married surname. It is useful for
-    example after a divorce.
+  - **Surname in use** (**Birth** / **Married**, from app 3.39.0 also **Both**, [A4.6.3](#A4.6.3)) is shown only
+    under a filled-in married surname. It is useful for example after a divorce.
 - **Controls:** the display of all people is changed by **Settings → Person card → Surname display**:
 
 | Option | Uses the married surname | Uses the birth surname |
@@ -302,6 +302,36 @@ earlier married surname stays in **Other forms of the name** and the chosen one 
 - **Since:** app 3.31.0, research 1.36.0
 
 <!-- zdroj: app:bb706ed0 src/data.ts updatePerson (marriedBefore/marriedNow, surnameKey: oprava pravopisu nic nepřidá, vymazání nic nepřidá, dřívější s marriedFirstName do nameVariants, zvolené z nameVariants pryč) · src/ui/table-view/table-ui.ts updatePerson · research:5476514e src/core/sync.ts name.now (porovnání se základem _STROM_HEAD, off: odebrané od základu nebo retractedNames, shown/primaryName přednost), apply name.now (addName kind married, marriedNow), undo name.now · src/core/married.ts marriedInOrder (primary > marriedNow > pravidlo) · assets/lang/cs.json ui.sync.name.now, ui.sync.do.name.now · strings.ts person.marriedSurname, nameVariants „Další tvary jména“ · spec 010 K4.2, K4.4 · ZADANI_VYZKUM_prijmeni-posledni-snatek.md „Odpověď výzkumu“ (odchylky) · Name.marriedNow a HEAD _STROM_MARRIED_LAST se nepopisují (vnitřní) -->
+
+<a id="A4.6.3"></a>
+### A4.6.3 Both surnames as one name
+
+The option **Both** of **Surname in use** shows the person under both surnames as one official name: first the
+married surname, then the birth one. Marie with the birth surname Horáková and the married surname Vlková is “Marie
+Vlková Horáková”.
+
+- The name is the same everywhere: on the card and in the tree, in the Table, on the person page, in the book, in the
+  Gift, in saved HTML and on the family pages. Without “née” and “formerly”, under every option of **Surname
+  display** ([A4.6](#A4.6)), which does not override the option **Both**.
+- Both surnames are exactly as written; no feminine form is made. It applies to men too.
+- Initials and sorting by surname take the first surname (the married one). The book's index still sorts by the
+  birth surname with “married name …”.
+- Search and the search for duplicates find the person under each of the two surnames and under the whole double one.
+- When the birth surname is the same as the married one, it shows once.
+- **Limits:**
+  - a second surname other than the birth one (from an earlier marriage, in another order or with a hyphen) is
+    written whole into **Married surname** with the option **Married**;
+  - a protected living person does not carry the option in outputs ([S11](S11-protecting-living-people.md#S11));
+  - the app's GEDCOM file carries the main name with both surnames (`1 NAME Marie /Vlková Horáková/`), the birth and
+    the married one separately, and the option **Both**; loading the file brings the option back. A double surname
+    from another program's file stays one surname;
+  - a research older than 1.44.0 does not keep the option **Both**: the app keeps it for the person until the
+    research sends another option.
+- **Controls:** the person editor → **Surname in use** → **Both** (the arrows ← → switch round); terminal
+  `strom name primary P… "Marie /Vlková/" --both` ([R10.5](R10-people-and-hypotheses.md#R10.5)).
+- **Since:** app 3.39.0, research 1.44.0
+
+<!-- zdroj: dirigent:spec/192 K1.1–K1.9 · app:2b7cd71b src/person-name.ts (both: shownNameParts married + birth, bez birthNote; shodné → jedno), src/model-values.ts bothSurnames, src/ui/person-modal.ts (třetí volba, šipky dokola), src/ged-exporter.ts (_STROM_PRIMARY BOTH, NAME s oběma, TYPE birth/married), src/ged-parser.ts (BOTH zpět; cizí dvojité jedno příjmení), src/name-search.ts (oba i celé), src/book-blocks.ts bookIndexName (provd.), src/research-link.ts keepPrimaryName (PRIMARY_BOTH_FEATURE person.primary.both) · strings.ts person.primaryBoth, primaryBothHint, csv primaryBoth, audit primaryBoth · CHANGELOG.cs.md 3.39.0 „Obě příjmení jako jedno jméno“ · research:fbd59980 `strom help name primary` (--both) -->
 
 <a id="A4.7"></a>
 ## A4.7 Surname spellings of the tree and suggestions from the research

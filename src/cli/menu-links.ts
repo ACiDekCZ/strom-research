@@ -67,7 +67,7 @@ import { bareArchive } from "../commands/archives.ts";
 import { inboxOf, requestFile, sameGroup } from "../core/waiting.ts";
 import { givenSentDay, localDay, SENDABLE, sentDay, sentOn, waitGroupOf, waitKindOf } from "../core/waitkind.ts";
 import { openForUser } from "../core/open.ts";
-import { agentDecided, changeKeeps, leftToAgent, linkKey, pickableInApp, recordedOfDecision, reopenBlock, whyNotWritten } from "../core/hypolinks.ts";
+import { agentDecided, changeKeeps, leftToAgent, linkKey, moveCommand, moveOffers, pickableInApp, recordedOfDecision, reopenBlock, whyNotWritten } from "../core/hypolinks.ts";
 import { branchJoined } from "../core/kin.ts";
 import { fileRefused } from "../core/taskfiles.ts";
 import { placesPinned } from "../core/pastevents.ts";
@@ -1090,6 +1090,8 @@ export function decisionOnTree(lang: string, root: string, env: Context["env"], 
     kept.length ? t("ui.hypothesis.tree.kept", { links: say(kept) }) : undefined,
     now.length ? t("ui.hypothesis.tree.now", { links: say(now) }) : undefined,
     notNow.length ? t("ui.hypothesis.tree.notNow", { links: notNow.map(whyNot).join("; ") }) : undefined,
+    // a child with birth parents elsewhere the person may move now (spec 194 K5.2; also in What waits)
+    ...moveOffers(tree, h).map((o) => t("ui.hypothesis.move.offer", { child: whoSaid(tree, o.person), from: whoSaid(tree, o.from), to: whoSaid(tree, o.to), command: moveCommand(h.id, o) })),
     left ? t(left === "both" ? "ui.hypothesis.decided.next" : left === "links" ? "ui.hypothesis.decided.links" : "ui.hypothesis.decided.sources") : undefined,
   ].filter((x): x is string => !!x);
 }

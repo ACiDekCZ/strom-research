@@ -25,7 +25,7 @@ import { refuseRemoved } from "./citeorder.ts";
 import { isWeak, defaultStatus, checkStatus, citableSource } from "./evidence.ts";
 import { editEvent, editPerson, findEventOwner, markPrimaryName, retractEvent } from "./actions.ts";
 import { create, update } from "./records.ts";
-import { gedcomName, primaryName } from "./people.ts";
+import { bothSurnames, gedcomName, markedValue, markValue, primaryName, shownName, shownWith } from "./people.ts";
 import { now, type Tree } from "./tree.ts";
 import { phrase } from "./phrases.ts";
 import { children, val, type GedNode } from "../gedcom/parse.ts";
@@ -368,20 +368,23 @@ export function proposeSex(tree: Tree, p: Person, sex: Sex, as: "user" | "import
 }
 
 /** An agent's choice of the name a person is shown by, proposed (index: the name; none: the mark taken off). */
-export function proposePrimary(tree: Tree, p: Person, index: number | undefined, as: "user" | "import", reason?: string): { conflict: Conflict; again: boolean } {
+export function proposePrimary(tree: Tree, p: Person, index: number | undefined, as: "user" | "import", reason?: string, both?: boolean): { conflict: Conflict; again: boolean } {
   const marked = p.names.find((n) => n.primary);
   const target = index === undefined ? undefined : p.names[index];
+  const two = !!both && !!target;
   const none = ui(tree.lang, "ui.conflict.primary.none");
+  // both surnames (spec 192) said as the person is shown by them
+  const said = (n: Name, of2: boolean) => plain(of2 ? shownWith(p, n, true) : n);
   return openProposal(tree, {
     owner: p,
     fact: "NAME",
     what: ui(tree.lang, "ui.conflict.primary"),
-    now: { value: marked ? gedcomName(marked) : "", text: marked ? plain(marked) : none },
-    proposed: { value: target ? gedcomName(target) : "", text: target ? plain(target) : none },
+    now: { value: markedValue(p), text: marked ? said(marked, !!bothSurnames(p)) : none },
+    proposed: { value: markValue(target, two), text: target ? said(target, two) : none },
     as,
     reason,
     fields: { primary: true },
-    proposal: { primary: { person: p.id, index: index ?? -1 } },
+    proposal: { primary: { person: p.id, index: index ?? -1, ...(two ? { both: true as const } : {}) } },
   });
 }
 
@@ -438,8 +441,9 @@ function writeProposal(tree: Tree, x: Conflict, reason: string): string {
     if (!p || p.retracted) throw new UsageError(`the person of ${x.id} is no longer in the research`, { hint: `strom conflict show ${x.id}` });
     const target = pr.primary.index >= 0 ? p.names[pr.primary.index] : undefined;
     if (pr.primary.index >= 0 && !target) throw new UsageError(`${p.id} has not that name any more`, { hint: `strom person show ${p.id}` });
-    if (target ? !target.primary : p.names.some((n) => n.primary)) markPrimaryName(tree, p.id, target ? gedcomName(target) : undefined, why, (n) => ({ ...n, origin: { by: "user" } }));
-    return `${p.id} shown as ${gedcomName(target ?? primaryName(tree.get<Person>(p.id)!))}`;
+    const both = !!pr.primary.both && !!target;
+    if (target ? !target.primary || !!target.both !== both : p.names.some((n) => n.primary)) markPrimaryName(tree, p.id, target ? gedcomName(target) : undefined, why, (n) => ({ ...n, origin: { by: "user" } }), both);
+    return `${p.id} shown as ${gedcomName(shownName(tree.get<Person>(p.id)!))}`;
   }
   if (pr.name || pr.sex) {
     const id = (pr.name ?? pr.sex)!.person;

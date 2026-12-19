@@ -39,6 +39,7 @@ const name = (n: Name) => ({
   ...(n.suffix ? { suffix: n.suffix } : {}),
   ...(n.kind ? { kind: n.kind } : {}),
   ...(n.primary ? { primary: true } : {}),
+  ...(n.primary && n.both ? { both: true } : {}),
   ...(n.citations?.length ? { citations: n.citations.map(citation) } : {}),
   ...(n.origin ? { origin: n.origin.tree ? "tree" : n.origin.by } : {}),
 });

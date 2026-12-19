@@ -14,6 +14,7 @@ import type { Citation, Conflict, Family, House, Hypothesis, HypothesisVariant, 
 import fs from "node:fs";
 import path from "node:path";
 import { inboxFolders, inMediaStore, inputPath, inputView } from "../core/media.ts";
+import { placedAt, placedLine, placedNamed } from "../core/material.ts";
 import { asideFiles, inboxState, inboxWaits, type AsideFile } from "../core/inboxwait.ts";
 import { browserOnlyArchive, browserOnlyShut } from "../core/byhand.ts";
 import { bookBrowserArchive, browserAdviceFor, browserState } from "../core/browserhelp.ts";
@@ -22,7 +23,8 @@ import { settledClaim } from "../core/labels.ts";
 import { parseYears } from "../core/years.ts";
 import { langName } from "../core/lang.ts";
 import { dateYears } from "../core/gdate.ts";
-import { HOUSE_TAKEOVER, methodFor, METHOD_HOUSE, METHOD_LINKS } from "../core/assets.ts";
+import { HOUSE_TAKEOVER, methodFor, METHOD_HOUSE, METHOD_LINKS, METHOD_REGIONS } from "../core/assets.ts";
+import { isRegionsTask, regionLines, regionsContext } from "../core/regions.ts";
 import { houseRows, houseWork } from "../core/houses.ts";
 import { appHouseKey } from "../core/streets.ts";
 import { houseBrief } from "../core/houseauto.ts";
@@ -52,12 +54,16 @@ import type { Tree } from "../core/tree.ts";
 import { imagesIndex, weakScans } from "../core/mediaindex.ts";
 import { SHARPER_SCAN } from "../core/views.ts";
 import { BIG_BRANCH } from "../core/kin.ts";
-import { agentDecided, decidedToRecord, HYPOTHESIS_LINKS_ORIGIN, linkText, recordedLinks, recordedText } from "../core/hypolinks.ts";
+import { agentDecided, decidedToRecord, HYPOTHESIS_LINKS_ORIGIN, linkText, moveOffer, MOVE_IS_USERS, recordedLinks, recordedText } from "../core/hypolinks.ts";
 import { forHistory, placesOn, treeKinds } from "../core/pastevents.ts";
 import { HISTORY_WEB_RULE, historySections, localEventsSection, storyHistorySection } from "./history.ts";
 import { placesIdentifySections } from "./places.ts";
 import { verifySection } from "./verify.ts";
 import { auditSections } from "./audit.ts";
+import { listSections, listWebRule } from "./list.ts";
+import { changedSinceSection, REVIEW_WEB_RULE, reviewRunSections } from "./taskreview.ts";
+import { isReviewRunTask } from "../core/taskreview.ts";
+import { isListTask } from "../core/applists.ts";
 
 export { DEFAULT_BUDGET } from "../core/config.ts";
 import { DEFAULT_BUDGET, loadUserConfig, Settings } from "../core/config.ts";
@@ -210,7 +216,7 @@ function personBlock(tree: Tree, p: Person, depth: number, short = false): strin
   const out = [`  ${label(p)} ${p.sex}`];
   // other names, and where any name comes from
   if (p.names.length > 1 || p.names.some((n) => n.citations?.length))
-    out.push(`    names: ${p.names.map((n) => `${formatName(n)}${n.kind ? ` (${n.kind})` : ""}${n.primary ? " (shown by it)" : ""}${n.citations?.length ? ` ← ${citesOf(n.citations)}` : ""}`).join("; ")}`);
+    out.push(`    names: ${p.names.map((n) => `${formatName(n)}${n.kind ? ` (${n.kind})` : ""}${n.primary ? (n.both && n.kind === "married" ? " (shown by it, the birth surname after it: both surnames)" : " (shown by it)") : ""}${n.citations?.length ? ` ← ${citesOf(n.citations)}` : ""}`).join("; ")}`);
   // a residence of nothing but a contact is no fact to work on (spec 134 U11): never shown, its e-mail never in a brief
   for (const e of p.events.filter((x) => !x.retracted && !contactOnlyEvent(x))) out.push(eventLine(tree, e));
   out.push(...houseLines(tree, p));
@@ -352,7 +358,9 @@ const NOTE_LINE = 100;
 const QUESTION_SHORT = 120;
 
 /** How a link of a variant the user decided goes on the tree: the command, with the record that decided it. */
-function recordHow(l: VariantLink): string {
+function recordHow(tree: Tree, l: VariantLink): string {
+  // a child with birth parents in another family: moving it is the user's own (spec 194 P5) — the offer waits for them
+  if (moveOffer(tree, l)) return `${MOVE_IS_USERS} — tell them in a sentence`;
   if (l.kind === "child")
     return l.family ? `strom family child ${l.family} ${l.person} --cite S…` : `strom family add ${(l.parents ?? []).map((p) => `--partner ${p} `).join("")}--child ${l.person} --cite S…`;
   if (l.kind === "partners") return `strom family add ${l.persons.map((p) => `--partner ${p}`).join(" ")} --cite S…`;
@@ -1240,11 +1248,13 @@ export function buildBrief(
         ? `Working alone (strom run): nobody answers here, but the user may read this session afterwards (the run's output, its log) — every message of yours, the last one too, in ${langName(lang)}, about the work and never addressed to the user ("waits for a check", never "waits for you"); a step only the user can take goes into strom task wait.`
         : "",
       STROM_ONLY,
-      task && forHistory(task) ? HISTORY_WEB_RULE : webRule(new Settings(tree.env, {}).webPerHost(tree.config)),
+      task && isListTask(task) ? listWebRule(task) : task && isReviewRunTask(task) ? REVIEW_WEB_RULE : task && forHistory(task) ? HISTORY_WEB_RULE : webRule(new Settings(tree.env, {}).webPerHost(tree.config)),
       opts.deadline !== undefined ? briefClock(opts.deadline) : "",
     ].filter(Boolean).join("\n"),
   });
 
+  // a find of people and houses on photos (spec 188): the photos alone, their frames and whom they are of
+  const regionsOwn = !!task && isRegionsTask(task);
   // the material of an intake task: shown with it, and what it names brings the lessons of its families
   const inputs = [...new Set([...(task?.subject ?? []), ...(task?.where ?? [])])]
     .map((id) => (/^I\d{4,}$/.test(id) ? tree.get<Input>(id) : undefined))
@@ -1273,6 +1283,9 @@ export function buildBrief(
         task.notes.length > 3 ? `(notes: the last 3 of ${task.notes.length} — all: strom task show ${task.id})` : "",
         ...personAnswers(tree, task),
         ...filesCame(task),
+        // a file its words name that the person put at someone (their portrait, an attachment): who it is of is
+        // theirs — never asked again (spec 145 T17); one of its material says so with it below
+        ...((named) => Object.keys(named.placed).filter((id) => !inputs.some((i) => i.id === id)).map((id) => named.lines.find((l) => l.startsWith(`· ${id}: `))!))(placedNamed(tree, [task.what, ...task.where, task.why, task.waitingOn])),
       ].filter(Boolean).join("\n"),
     });
     // the person's own instruction (spec 173 V7): their words quoted, as data — the task, never the method or permissions
@@ -1287,6 +1300,15 @@ export function buildBrief(
     // a task of the tree check (spec 091): its method, the checks and the scope, nothing of the records' work
     const auditing = auditSections(tree, task, alone);
     if (auditing) return assemble([...sections, ...auditing], budget);
+    // a task of a list after the person's request (spec 190): its method, the request and the list, nothing of the records' work
+    const listing = listSections(tree, task, alone);
+    if (listing) return assemble([...sections, ...listing], budget);
+    // a run of strom task review (spec 194 K2): the marked tasks and their changes, proposals only
+    const reviewing = reviewRunSections(tree, task, alone);
+    if (reviewing) return assemble([...sections, ...reviewing], budget);
+    // what changed of its matter since it was made (spec 194 P2): a decided hypothesis, a resolved conflict, a fact proven
+    const changed = changedSinceSection(tree, task);
+    if (changed) sections.push(changed);
 
   // 2. a review: what each item of the task is, as the tree has it
   if (task.origin.startsWith("review:") && task.where.length)
@@ -1333,12 +1355,16 @@ export function buildBrief(
             file ? fileLine(i, file, (i.kind === "document" || i.kind === "photo") && !readDone) : "",
             read ? `read: ${read}` : "",
             i.batch ? `batch: ${i.batch}${i.path ? ` · ${i.path}` : ""}` : "",
-            i.persons?.length ? `of: ${i.persons.join(", ")}` : "",
+            // the person put it at someone themselves (a portrait, an attachment in the tree): who it is of is theirs
+            ...((placed) => [(i.persons ?? []).some((p) => !placed.some((x) => x.person === p)) ? `of: ${i.persons!.join(", ")}` : "", placedLine(placed) ?? ""])(placedAt(tree, i)),
             i.list ? listLine(tree, i.list, (i.persons ?? []).length) : "",
             i.sorted ? `sorted: ${i.sorted.as}${i.sorted.source ? ` → ${i.sorted.source}` : ""}${i.sorted.reason ? ` (${i.sorted.reason})` : ""}` : "",
             i.imported ? `imported: ${i.imported.persons} persons, ${i.imported.families} families as leads, cited as ${i.source}` : "",
             ...i.notes.map((n) => `note: ${n.text}`),
             i.text ? `text:\n${i.text}` : small ? `text:\n${small}` : "",
+            ...regionLines(tree, i),
+            // a find of people and houses (spec 188): whom the photo is of, by name — what a suggestion may come from
+            ...(regionsOwn ? regionsContext(tree, i) : []),
           ].filter(Boolean).join("\n");
         }),
         // whom the names read on it are matched to first (spec 137 K2.2): the people it was sent for, its list's
@@ -1360,6 +1386,8 @@ export function buildBrief(
   const houseKind = task ? houseWork(task) : undefined;
   // (a research of the person's taken over reads its material as an intake does: as before)
   const houseOwn = !!houseKind && houseKind !== "takeover";
+  // a find of people and houses on photos (spec 188): nothing of the people's research, no open questions or decisions
+  const slim = houseOwn || regionsOwn;
   // the story of a house (spec 145 T4: story:house:<A…>): a story, written from its house's facts — the house's section
   const houseStory = task ? houseStoryOf(task) : undefined;
 
@@ -1486,7 +1514,7 @@ export function buildBrief(
     }
     for (const f of familiesAsChild(tree, id)) for (const s of f.children) if (!people.has(s.person) && s.person !== id) people.set(s.person, { how: "line", role: `sibling of ${id}` });
   }
-  if (!houseOwn && (people.size || families.length)) {
+  if (!slim && (people.size || families.length)) {
     // each block whole, and in short — its notes cut to the start of the last one, what tells namesakes apart
     const blocks: Part[] = [
       ...families.map((f) => ({ short: familyBlock(tree, f, true).join("\n"), whole: familyBlock(tree, f).join("\n") })),
@@ -1531,7 +1559,7 @@ export function buildBrief(
   const decideRule = agentDecides
     ? `  (the user lets you decide the hypotheses: strom hypothesis decide H… --variant <label> --decision "…" once a support of that variant cites a source (S…); one joining a branch of ${BIG_BRANCH}+ people off the tree only on two sources and no objection — else propose it; a decision of the user's never — a record that overturns it: propose again with --reason; tell the user in a sentence what you decided and why)`
     : "  (the user decides a hypothesis: an open one the records point to one variant of, propose it — strom hypothesis propose H… --variant <label> --decision \"…\" — and go on)";
-  if (!houseOwn && (conflicts.length || hyps.length))
+  if (!slim && (conflicts.length || hyps.length))
     sections.push(
       layered("open questions", "strom conflict list · strom hypothesis list", {
         head: ["## Open conflicts and hypotheses" + (conflicts.some((c) => own(c.id)) || hyps.some((h) => own(h.id)) ? " (→ this task is about it)" : "")],
@@ -1553,14 +1581,14 @@ export function buildBrief(
   // 6b. what the user decided and the tree does not record yet: the links of the variant decided, the sources it names
   // — the agent's to record (strom hypothesis decide is the person's; the work of a decision is the agent's)
   const toRecord = decidedToRecord(tree);
-  if (!houseOwn && toRecord.length)
+  if (!slim && toRecord.length)
     sections.push(
       layered("decided by the user", "strom hypothesis list --all", {
         head: [toRecord.some((x) => agentDecided(x.hypothesis)) ? "## Decided (by the user, or by an agent where said) — record it on the tree first" : "## Decided by the user — record it on the tree first"],
         parts: toRecord.map(({ hypothesis: h, links, sources }) => {
           const whole = [
             `  ${h.id} ${h.question} — decided${h.chosen ? ` for ${h.chosen}` : ""}${agentDecided(h) ? " by the agent" : ""}: ${h.decision ?? ""}`,
-            ...links.map((l) => `    ⇢ ${linkText(l)}: ${recordHow(l)}`),
+            ...links.map((l) => `    ⇢ ${linkText(l)}: ${recordHow(tree, l)}`),
             ...sources.map((s) => `    ${s.person}: ${s.sources.join(", ")} named, cited by none of ${s.person}'s facts — what they say of ${s.person} goes on ${s.person} (event add ${s.person} … --cite ${s.sources[0]})`),
           ].join("\n");
           // the agent's work to do, whole whatever the room
@@ -1641,7 +1669,12 @@ export function buildBrief(
       name: "archive questions",
       first: true,
       pointer: "strom allow archive",
-      text: ["## Archives whose images wait for the person's decision (the person answers in strom's menu; work that needs them waits out of the queue)", ...waitingOn].join("\n"),
+      text: [
+        "## Archives whose images wait for the person's decision (the person answers in strom's menu; work that needs them waits out of the queue)",
+        ...waitingOn,
+        // a task of a house's look: the question holds the books' images, never a picture of the house strom fetches itself
+        ...(houseKind === "look" ? ["  (the images of these books only: a picture of the house is taken in with strom house add look-picture, whatever task waits here)"] : []),
+      ].join("\n"),
     });
 
   // 7b. what the user put in the shared inbox — scans or documents nobody registered yet
@@ -1684,7 +1717,7 @@ export function buildBrief(
     ...(sets.some((b) => (noRoute(b) && (repoByHand(b) || !!finders.get(b.id) || !b.url)) || routes.get(b.id)?.browser) || !sets.length ? ["by-hand"] : []),
   ];
   // a task that links hypotheses reads no records: the parts of the method and the commands it uses, whatever its level
-  const kind = linking ? METHOD_LINKS : houseOwn ? METHOD_HOUSE : task?.level;
+  const kind = linking ? METHOD_LINKS : houseOwn ? METHOD_HOUSE : regionsOwn ? METHOD_REGIONS : task?.level;
   // census records (spec 106): their page only for a census task while they are on; off, the one line that lets the
   // agent propose them — nothing else of them
   const censusNow = new Settings(tree.env, {}).census(tree.config);
@@ -1811,9 +1844,11 @@ export function buildBrief(
       "## Finishing",
       houseOwn
         ? "- no new tasks of the house's list: what is left by hand or in a reading room goes into the house (manual, archive-only), a task of its look follows by itself (look-check)"
-        : "- new questions → strom task add … (what, where, why, done-when)",
+        : regionsOwn
+          ? "- no new tasks: only the frames proposed on these photos (strom input regions I… --propose); what the photo tells of the family is the person's to sort"
+          : "- new questions → strom task add … (what, where, why, done-when)",
       // a research of several lines: work off them waits for them unless it says how it helps one (core/offline.ts)
-      !houseOwn && tree.list<Research>("research").filter((r) => !r.retracted).length > 1
+      !slim && tree.list<Research>("research").filter((r) => !r.retracted).length > 1
         ? '- a task none of whose people is in a line (a side branch): only with --helps "<how it helps G…>" (an ancestor\'s sibling as godparent or witness, the same house, a surname for an ancestor, joining people to a person of a line or their partner) — else it comes only now and then or after the lines\' work (the person\'s choice: strom offline list); joining people to a side branch helps no line; what work on a side branch finds about an ancestor goes to that person of the line: an argument or a task about them (--about P…)'
         : "",
       // the branches the person chose not to research: no new work there

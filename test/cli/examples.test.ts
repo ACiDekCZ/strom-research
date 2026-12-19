@@ -61,6 +61,8 @@ async function seeded(): Promise<World> {
   await w.ok(["house", "add", "L0001", "12"]); // A0001: house show|add …
   // e1 of A0001, the research's own, taken over on S0002 unread (house add event --replaces e1)
   await w.ok(["house", "add", "event", "A0001", "--kind", "fire", "--date", "1905-11", "--text", "převzato ze staršího výzkumu", "--certainty", "guess", "--source", "S0002"], { env: { CLAUDECODE: "1" } });
+  // its look, written (house add look-picture: a picture of the house goes with its look)
+  await w.ok(["house", "add", "look", "A0001", "--text", "přízemní stavení štítem do návsi", "--certainty", "guess"], { env: { CLAUDECODE: "1" } });
   await w.ok(["event", "add", "P0003", "RESI", "--date", "1897", "--place", "Lhota", "--house", "16"]); // the house "lhota|16" of the facts
   await w.ok(["event", "add", "P0002", "RESI", "--date", "1899", "--place", "Týnec nad Labem", "--house", "16"]); // the house "L0001 16" of the facts (house add L0001 16: its record)
   // family trees coming back from the Strom app (strom sync): its GEDCOM, its JSON, one taken in already (I0002, to undo)
@@ -81,6 +83,9 @@ async function seeded(): Promise<World> {
   fs.writeFileSync(path.join(w.cwd, "inputs", "rodokmen.md"), "Jan Novák, Lhota čp. 12\n"); // a text the user gave (strom grep)
   fs.writeFileSync(path.join(w.cwd, "krest-1885.txt"), 'person add "Karel /Novák/" --sex M #karel\nnote add @karel "z křestního zápisu"\n');
   fs.writeFileSync(path.join(w.cwd, "ids.txt"), "I0003\nI0005\n"); // input unskip --files-from
+  // the agent's proposals of frames on a photo (input regions --propose): of the whole photo, of a tile of it
+  fs.writeFileSync(path.join(w.cwd, "proposals.json"), JSON.stringify([{ x: 0.12, y: 0.08, w: 0.3, h: 0.4, confidence: "high" }]));
+  fs.writeFileSync(path.join(w.cwd, "tile.json"), JSON.stringify([{ x: 0.2, y: 0.1, w: 0.5, h: 0.6, part: "figure" }]));
   fs.writeFileSync(path.join(w.cwd, "strom-export.json"), JSON.stringify({ persons: {}, partnerships: {} }));
   // scans: registered ones for the views, new ones for media add, one download in the inbox
   const scans = path.join(import.meta.dirname, "..", "fixtures", "images");
@@ -121,6 +126,8 @@ async function seeded(): Promise<World> {
   const probe = path.join(pluginDir(w, "example-archive"), ".test", "probe"); // a page saved while it was mapped
   fs.mkdirSync(probe, { recursive: true });
   fs.writeFileSync(path.join(probe, "viewer.html"), '<script src="/api/viewer.js"></script>\n<img src="/img/5359/1.jpg">\n');
+  // a list of people with the person's request (spec 190; before the session: the request never an agent's)
+  await w.ok(["list", "create", "Soldiers of the war", "--request", "muži, kteří sloužili ve válce"]);
   await w.ok(["session", "start"]); // for the example of session close
   await w.ok(["task", "done", "T0001", "--result", "zapsáno"]);
   await w.ok(["task", "add", "Sňatek rodičů", "--level", "link", "--where", "B0001", "--why", "jména rodičů", "--done-when", "zápis nalezen"]); // T0002, open
@@ -156,6 +163,7 @@ async function seeded(): Promise<World> {
   await w.ok(["name", "add", "P0002", "Josef /Nowack/", "--kind", "alias"]);
   await w.ok(["name", "retract", "P0002", "Josef /Nowack/", "--reason", "přepis"]);
   await w.ok(["name", "primary", "P0002", "Josef /Novák/"]); // shown by a chosen name: name primary --clear has a mark to take off
+  await w.ok(["name", "add", "P0002", "Josef /Lhoták/", "--kind", "married"]); // name primary --both: a name after a marriage
   await w.ok(["note", "add", "P0003", "Žila v čp. 37"]);
   await w.ok(["note", "add", "P0003", "Kmotra z Lhoty"]);
   await w.ok(["note", "retract", "P0003", "2", "--reason", "jmenovkyně"]);
@@ -242,6 +250,11 @@ async function seeded(): Promise<World> {
   assert.deepEqual([copy, decided], ["S0007", "X0001"], "the IDs of the examples of source restore, conflict keep");
   // the family tree imported (I0004) and the source made of it: the example of input delete --retract-sources
   assert.equal(Tree.open(w.cwd, w.env).get<Input>("I0004")?.source, "S0004", "the source of the family tree imported");
+  // a list of people with an agent's row (spec 190): the examples of list show, add, remove, note
+  await w.ok(["list", "add", "Soldiers of the war", "P0002", "--why", "sloužil 1914–1918", "--source", "S0001"]);
+  // its description's file (list describe, spec 190 W4): an agent's in the research's folder
+  fs.mkdirSync(path.join(w.cwd, "notes"), { recursive: true });
+  fs.writeFileSync(path.join(w.cwd, "notes", "list-soldiers.md"), "## Soldiers of the war\n\nThe men of the parish who served, by the sources of the tree.\n");
   // the tree check's built-in part kept as a report (C0001): the examples of health show, audit list --run
   assert.equal((await w.ok(["health", "--save", "--json"])).json.id, "C0001");
   return w;
@@ -263,7 +276,7 @@ test("every example in the help runs", opts, async () => {
       // --with-data): in their terminal — this test's own settings (R8)
       const withData = def.path.join(" ") === "error" && argv.includes("--with-data");
       const person = (def.path.join(" ") === "task wake" && argv.some((a) => a === "--answer" || a === "--check")) || def.path.join(" ") === "phone qr" || withData ||
-        ["fixes run", "fixes decline", "fixes reopen", "source reading", "event main", "event revert", "person revert", "sync note", "material sort"].includes(def.path.join(" "));
+        ["fixes run", "fixes decline", "fixes reopen", "source reading", "event main", "event revert", "person revert", "sync note", "material sort", "task answer"].includes(def.path.join(" "));
       // putting back a family tree's value (the person's): this world imported none — its answer that nothing is to put back
       // a reading again asked about at the person's terminal (no --take): left undecided (0)
       // a report with the data of people: where the problem happened (the default), yes to the data, yes to make it
@@ -273,7 +286,9 @@ test("every example in the help runs", opts, async () => {
       const leaveRun = def.path.join(" ") === "run stop" ? enterWorker(w.cwd, "run-12345-abc", "Claude Code on its own") : undefined;
       // the person's own instruction (task add --material|--instruction, spec 173): refused inside an agent's session — this
       // world keeps one open (for session close), so given at the person's terminal outside it (no session of its own)
-      const outside = def.path.join(" ") === "task add" && argv.some((a) => a === "--material" || a === "--instruction") ? { env: { STROM_SESSION: "N9999" } } : {};
+      // …and so the person's request of a list (list task, spec 190)
+      // (a list's request: the person's, as the Strom app's bridge runs it — never an agent's, in a session or its shell)
+      const outside: { env?: Record<string, string> } = def.path.join(" ") === "list task" ? { env: { STROM_FOR_APP: "1" } } : def.path.join(" ") === "task add" && argv.some((a) => a === "--material" || a === "--instruction") ? { env: { STROM_SESSION: "N9999" } } : {};
       const r = await w.run([...argv, ...(def.writes ? ["--dry-run"] : [])], person ? { tty: true, ...answers } : outside).finally(() => leaveRun?.());
       // a task returned to the agent (task wake --retry): this world has no images the agent's browser could save — its
       // answer that the task is not returned
@@ -281,7 +296,24 @@ test("every example in the help runs", opts, async () => {
       // a wait asking the person's yes to take back (task wait --take-back): only a task of the person's instruction asks —
       // this world's T0002 is none, its answer says so (run whole in test/cli/instruction-take-back.test.ts)
       const notInstruction = def.path.join(" ") === "task wait" && argv.includes("--take-back") && /is not the person's instruction/.test(r.err + r.out);
-      if (r.code !== 0 && !notReturned && !notInstruction && !(def.path.at(-1) === "revert" && /nothing to put back/.test(r.err + r.out))) failures.push(`${example}\n    → ${(r.err || r.out).trim().split("\n").slice(0, 2).join(" | ")}`);
+      // the person's answer set right or taken back (task answer): this world holds none waiting for the agent — its
+      // answer says so (run whole in test/cli/waiting-answer-edit.test.ts)
+      const noAnswer = def.path.join(" ") === "task answer" && /holds no answer of the person/.test(r.err + r.out);
+      // a suggested line closed or reopened (research suggest S-… --close|--reopen): this world's tree suggests none — its
+      // answer says so (run whole in test/cli/directions-suggest.test.ts)
+      const noSuggestion = def.path.join(" ") === "research suggest" && /is not suggested now|is not closed/.test(r.err + r.out);
+      // a view from the map (house add look-map): this world's houses have no point of their own — its answer says so (run
+      // whole in test/cli/house-find.test.ts)
+      const noPoint = def.path.join(" ") === "house add look-map" && /has no point of its own/.test(r.err + r.out);
+      // tasks to look at again (task review, spec 194): this world marks none — its answer says so (run whole in
+      // test/cli/task-review.test.ts); a child moved by a decided hypothesis (hypothesis move): this world's H0001 is open
+      // — its answer says so (run whole in test/cli/hypothesis-move.test.ts)
+      const noReview = def.path.join(" ") === "task review" && /nothing to look at again|no task T0012|no decision rv-|not marked to look at again/.test(r.err + r.out);
+      const notDecided = def.path.join(" ") === "hypothesis move" && /a child is moved only by a decided hypothesis/.test(r.err + r.out);
+      // a story put back (story restore, spec 195 K5.1): this world's people have none taken off — its answer says so (run
+      // whole in test/cli/sync-story.test.ts)
+      const noneTakenOff = def.path.join(" ") === "story restore" && /has no story taken off/.test(r.err + r.out);
+      if (r.code !== 0 && !notReturned && !notInstruction && !noAnswer && !noSuggestion && !noPoint && !noReview && !notDecided && !noneTakenOff && !(def.path.at(-1) === "revert" && /nothing to put back/.test(r.err + r.out))) failures.push(`${example}\n    → ${(r.err || r.out).trim().split("\n").slice(0, 2).join(" | ")}`);
     }
   }
   assert.deepEqual(failures, []);

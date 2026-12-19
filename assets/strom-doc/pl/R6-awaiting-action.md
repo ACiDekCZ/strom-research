@@ -281,6 +281,50 @@ transkrypcje**, zob. [R3.4.1](R3-verification-and-citation.md#R3.4.1)). Decyzje 
 
 <!-- zdroj: research:dec54543 src/core/waiting.ts (kind import, group app, section decide), src/cli/menu-waiting.ts (sync as-import --apply|--own) · assets/lang/cs.json ui.waiting.import, ui.wait.kind.import · app:strings.ts live.importAsk -->
 
+<a id="R6.3.6"></a>
+### R6.3.6 Zadania do ponownej oceny
+
+Zadania, które zmiana w drzewie oznaczyła do ponownej oceny ([R2.2.5](R2-lines-and-queue.md#R2.2.5)), czekają
+w grupie **Zadania do ponownej oceny**. Terminal pokaże ją jako jedną pozycję z liczbą i poleceniem („3 zadania do
+ponownej oceny po zmianie w drzewie: strom task list --review”), aplikacja Strom zadanie po zadaniu.
+
+- **W aplikacji:** **Czeka na załatwienie** → **Zadania do ponownej oceny** („5 zadań · 3 z propozycją agenta”). Przy
+  każdym zadaniu jego treść, kiedy zostało utworzone, co się od tego czasu zmieniło (**Od utworzenia:** „Hipoteza H…
+  rozstrzygnięta: …”, „Sprzeczność X… rozstrzygnięta”, „Osoby scalone: …”, „Osoba odłączona: …”, „To samo zadanie:
+  T…”, „Fakt udokumentowany: …”, „Księga przeszukana bez wyniku: …”) i propozycja agenta z powodem (zachować,
+  porzucić, zmienić treść z **Nowa treść:**, scalić z T…, przywrócić).
+  - **Opcje:** pierwsza jest propozycja agenta, potem pozostałe: **Zachowaj**, **Porzuć**, **Zmień treść**, **Scal
+    z T…**; przy porzuconym zadaniu **Przywróć** i **Zostaw porzucone**. Zadanie bez propozycji: „Bez propozycji –
+    oceń z agentem albo zdecyduj od razu.”;
+  - **kilka naraz:** zaznaczone zadania (**Co z zaznaczonymi**) i **Wszystko wg propozycji** z potwierdzeniem
+    „Wykonać propozycje dla 5 zadań? … · Pominięte: 1.” Zadanie człowieka i zadanie bez propozycji zostają pominięte.
+    Zaznaczać można tylko w jednej grupie (sprzeczności, hipotezy albo zadania do ponownej oceny);
+  - **zadanie człowieka** ma etykietę „zadanie człowieka – zostaje w kolejce”; jego porzucenie pyta: „Porzucić
+    zadanie człowieka T…? Zniknie też z kolejki.”;
+  - każdą decyzję można cofnąć (**Cofnij**); gdy zadania w międzyczasie się zmieniły: „Nie da się już cofnąć:
+    zadania zmieniły się w międzyczasie.” O zadaniu, nad którym agent właśnie pracuje, decyduje się, gdy skończy.
+- **Oceń ponownie z agentem** z szacunkiem („ok. 3–7 min”) tworzy przebieg agenta. Gdy w terminalu badania nic nie
+  trwa, uruchomi go od razu tam („Ocena uruchamia się w terminalu badania…”); inaczej przebieg czeka („Ocena czeka
+  na start…”), a **Uruchom teraz** uruchomi go w terminalu badania. W trakcie przebiegu „Ocenianie: 2 z 5” (przy
+  zadaniu „Agent właśnie je ocenia…”) i **Zatrzymaj**; ponowna ocena, którą badanie uruchomiło samo, „Badanie ocenia
+  samo przed dalszą pracą: 2 z 5”. Na końcu „Propozycje do 5 zadań są gotowe.” Badanie bez agenta: „to badanie nie
+  ma teraz agenta”.
+- **Gdzie indziej w aplikacji:**
+  - **Kolejka** powie „Poza kolejką do ponownej oceny: 5” z **Pokaż ›**; zadanie człowieka, które w kolejce zostaje,
+    ma etykietę **do oceny**;
+  - **Tabela:** dymek osoby wypisze jej zadania do ponownej oceny z etykietą **do oceny** i **Oceń ›**;
+  - karta rozstrzygniętej hipotezy: „Rozstrzygnięcie oznaczyło 3 zadania do ponownej oceny ›” otworzy grupę;
+  - **telefon i inne urządzenia:** grupa **Do oceny** w **Czeka** z **Wszystko wg propozycji** i opcjami przy
+    zadaniach; przebieg agenta tylko na komputerze („Ocena z agentem działa na komputerze z badaniem.”).
+- **Granice:** rozstrzyga tylko człowiek; agent tylko proponuje. Aplikacja starsza niż 3.39.0 dostanie tylko pozycję
+  z poleceniem do terminala. Badanie starsze niż 1.44.0 zadań nie oznacza i grupy nie ma. W Archiwum Strom grupy nie
+  ma.
+- **Obsługa:** aplikacja: **Czeka na załatwienie** → **Zadania do ponownej oceny**; terminal: **Co czeka**,
+  `strom task review` ([R2.2.5](R2-lines-and-queue.md#R2.2.5)).
+- **Obowiązuje od:** badanie 1.44.0 z aplikacją 3.39.0
+
+<!-- zdroj: research:14b7bc31 src/core/waiting.ts (W-review, wait.group.review, section decide; ne v archivu; APP_READS_REVIEW) · assets/lang/cs.json review.waiting · app:af618ee2, 3399dcde, a7bedeb3, 7231e600, 3a4d8971, fc5d2c76, 1dfba24f src/ui/review-waiting-ui.ts (volby podle návrhu :1070–1088, Vše podle návrhu, askHuman), src/ui/table-view/table-research-bubble.ts (reconsider), src/ui/person-research-ui.ts cardLine, src/ui/phone-research-ui.ts, src/ui/phone-review.ts · strings.ts research.reconsider.*, decideOneGroup · CHANGELOG.cs.md 3.39.0 „Odpověď na úkol a úkoly k přehodnocení v aplikaci“ -->
+
 <a id="R6.4"></a>
 ## R6.4 Grupy i kolejność
 
@@ -472,6 +516,10 @@ zadanie do kolejki, a agent przetwarza ją przy następnej pracy.
 - **Obsługa:** aplikacja: **Dodaj plik** · terminal: **Dodaj plik**, **Odpowiedz tekstem**;
   `strom intake <plik> --answers T…`, `strom task wake T… --answer "<tekst>"`.
 - **Obowiązuje od:** badanie 1.3.0 (słowami). Plikiem od 1.14.0.
+- **Od badania 1.44.0 (aplikacja 3.39.0):** odpowiedź słowami można dać także z aplikacji, z plikami: pliki idą przed
+  tekstem, a zadanie czeka dalej, dopóki nie przyjdzie tekst. Zadanie z odpowiedzią idzie w kolejce pierwsze,
+  a odpowiedź można do przejęcia przez agenta poprawić lub wycofać ([R6.7.4](#R6.7.4),
+  [S4.4.18](S4-research-from-the-app.md#S4.4.18)).
 
 <!-- zdroj: research:src/commands/intake.ts:164-205 (--answers) · src/core/taskfiles.ts fileRefused · src/commands/tasks.ts:969 answers · src/core/live.ts PUT /media X-Strom-Task -->
 
@@ -575,6 +623,31 @@ odpowiedź człowieka, a zadanie trafia od razu na początek kolejki.
 - **Obowiązuje od:** badanie 1.37.0 (aplikacja 3.32.0)
 
 <!-- zdroj: research:9d626062 src/core/retry.ts retryOf (held, stopped, screen jen se svolením permitted, ruční awaits jen bookBrowserArchive permitted nebo viaConnector; ne letter/family/check/permission, proposal, awaitsCheck, waitPhaseOf ≠ todo, actsAsArchive), RETRY_MAX 3, RETRY_WINDOW_MS 24 h, when (HH:MM dnes, jinak humanWhen) · src/commands/tasks.ts retryWake (task.retry-answer, task.retry-person: isAgent nebo STROM_SESSION bez STROM_FOR_APP, task.not-waiting, task.changed --expect, task.retry-not, task.retry-limit; vše nebo nic pod zámkem; stateChange open, queueAt {do: next, at} stejný čas, retried {at, by, givenIn app, times}, poznámka retry.note/retry.note.app, saves bez taken zahozené) · src/core/queue.ts rankTasks (tried jen sezení po retried.at; returned → ne lacksImages/blocked) · src/cli/menu-waiting.ts (ui.wait.d.retry, ui.wait.a.retry, ui.wait.retry.until, ui.wait.retry.done, skupina back.length ≥ 2 ui.wait.group.retry) · assets/lang/cs.json retry.* · assets/archives.json mza.cz screenOnly /aron/ · src/core/live.ts POST /waiting/<T…> a /group/<key> {"do":"retry"}, feature waiting.retry · strom help task wake · CHANGELOG.cs.md 1.37.0 · dirigent:spec/089 K1.1–K1.5, K1.2b, K2.1, K3.1 · 1.39.0: research:c696ed2e src/core/retry.ts retryOf (kind letter/family/permission → nic; web/check/other bez awaits u bookBrowserArchive permitted → retry.web, jinak stav prohlížeče; other jen ownUrlOf; aside → retry.aside), resumeStoppedSaves (stopped bez held, heldTasks, retryLimit; open, queueAt next, retried, retry.note.resumed; neuložené SaveRecord zahozeny) · src/commands/session.ts resumeStopped (session start, strom run) · src/core/browserhelp.ts bookBrowserArchive (cesta z knownDisallow) · src/commands/tasks.ts retryWake (task.retry-not: „a letter, the family, an archive's permission, a request sent, a site or images its browser may not go to“), help task wake --retry · assets/lang/cs.json retry.web, retry.aside, retry.note.resumed · commits 165dd211, 9cdc7b7e · CHANGELOG.cs.md 1.39.0 (Zpět agentovi i víc z „Co čeká“) · dirigent:spec/089 K1.6–K1.9 -->
+
+<a id="R6.7.4"></a>
+### R6.7.4 Odpowiedź pierwsza w kolejce, poprawa i wycofanie: `strom task answer`
+
+Odpowiedź człowieka czeka przy zadaniu na następną sesję agenta. Do tego czasu człowiek może ją poprawić lub wycofać.
+
+- **Pierwsza w kolejce:** `strom task wake T… --answer "…" --first` stawia zadanie z odpowiedzią na początku kolejki
+  jak „zrób jako następne” człowieka (za zadaniami, które przesunął do przodu wcześniej). Odpowiedź z aplikacji idzie
+  tak zawsze.
+- **Odpowiedziano:** `strom task show` pisze „answered”, `strom task list` oznacza zadanie.
+- **Poprawa:** `strom task answer T… --edit "<tekst>"` zapisuje odpowiedź od nowa (najwyżej 4000 znaków); zadanie
+  zostaje w kolejce na swoim miejscu.
+- **Wycofanie:** `--undo` przywraca zadanie do czekania, tak jak czekało przed odpowiedzią (na co czekało, wysłana
+  prośba i jej dzień); miejsce z przodu kolejki, które dała odpowiedź, znika.
+- **Granice:**
+  - gdy tylko sesja przejmie zadanie (nawet jeśli je potem zwróci), badanie odrzuci poprawę i wycofanie;
+  - odpowiedź z czasu, gdy badanie nie przechowywało czekania, i wybór przeglądarki agenta można tylko poprawić, nie
+    wycofać;
+  - `--expect <at>`: tylko gdy odpowiedź jest wciąż tą, którą wtedy dano; inaczej odrzucone;
+  - tylko człowiek: jego terminal lub most aplikacji Strom, nigdy agent.
+- **Obsługa:** terminal: `strom task answer T… --edit "…"`, `strom task answer T… --undo`; aplikacja: **Kolejka**
+  › **Edytuj odpowiedź**, **Cofnij** ([S4.4.18](S4-research-from-the-app.md#S4.4.18)).
+- **Obowiązuje od:** badanie 1.44.0
+
+<!-- zdroj: strom help task answer, strom help task wake (--first) · research 1.44.0 CHANGELOG.cs.md „Odpovědi z aplikace Strom“ (research:4bb83f65) · dirigent:spec/185 -->
 
 <a id="R6.8"></a>
 ## R6.8 Księgi z największą liczbą zadań

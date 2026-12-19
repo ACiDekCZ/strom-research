@@ -4,7 +4,7 @@
 Seznam osob drží vybrané osoby stromu pod jedním jménem, aby se s nimi dalo pracovat opakovaně: v Tabulce jako její
 rozsah ([A6.7.19](A6-views.md#A6.7.19)), v exportu a jako pracovní seznam s odškrtáváním. Seznam vznikne podle
 pravidla (rod, předci, potomci, linie výzkumu, filtr Tabulky, kdy osoby přibyly, vlastní pravidlo z podmínek),
-z výsledků hledání nebo ručně. Kapitola popisuje aplikaci Strom 3.32.0.
+z výsledků hledání nebo ručně. Kapitola popisuje aplikaci Strom 3.39.0.
 
 <!-- zdroj: dirigent:spec/084-seznamy-osob (K1.1–K8.4, rozhodnutí 14. a 16. 11.) · app:714a8ab2..60265541 (dirigent:prace/1116-app-084-seznamy) · app:docs/ZADANI_DEV_seznamy-osob.md §1–§13, §15, §16 · app:src/person-lists.ts, src/person-lists-data.ts · app:CHANGELOG.cs.md 3.30.0 „Pojmenované seznamy osob“ · 3.32.0 vlastní pravidla: dirigent:spec/136-pravidla-seznamu (fáze 1, K1.1–K1.10) · app:a07c78b2..efc14cff (merge 78807628) · app:CHANGELOG.cs.md 3.32.0 „Vlastní pravidla seznamů“ -->
 
@@ -446,6 +446,8 @@ Všechny seznamy stromu jsou na jednom místě, v dialogu **Seznamy osob**: vlev
 - **Ovládání:** **Akce → Seznamy osob…**; na telefonu **Více → Seznamy osob**; v Tabulce **Rozsah ▾ → Spravovat
   seznamy…**. Klávesy v přehledu: ↑ ↓ výběr, Enter přejmenovat, Delete smazat, Esc zavře dialog. Na telefonu se
   přehled a seznam střídají na celé obrazovce (‹ **Zpět na seznamy**), **⋯** je panel zdola.
+- **Od aplikace 3.39.0:** detail má oddíl **Upozorňovat** ([A11.11](#A11.11)); seznam se zadáním pro agenta má
+  pod jménem blok **Zadání** a v **⋯** **Zadat agentovi…** nebo **Upravit zadání…** ([A11.12](#A11.12)).
 - **Platí od:** aplikace 3.30.0; 3.32.0: pravidlo slovy, původ seznamu, **Přidat podmínku…**, otázka před smazáním
   seznamu, který používá jiný seznam
 
@@ -636,7 +638,262 @@ Seznamy jsou součástí stromu (verze dat 22): jdou se stromem do zálohy a př
   - Vlastní šablony ve stromu nejsou ([A11.2.10](#A11.2.10)).
 - **Hranice:** starší aplikace (od 3.19.0) otevře strom se seznamy jen ke čtení a neuloží ho, aby seznamy nezahodila
   ([A6.7.7](A6-views.md#A6.7.7)). Strom uložený aplikací 3.32.0 (verze dat 26) otevře starší aplikace jen ke čtení.
-- **Platí od:** aplikace 3.30.0; 3.32.0: vlastní pravidlo, původ seznamu a čas změny osoby v datech (verze dat 26)
+- **Od aplikace 3.39.0 (verze dat 32)** nese seznam i upozornění a poznámky osob ([A11.11](#A11.11)) a zadání,
+  návrhy agenta ([A11.12](#A11.12)). Starší aplikace takový strom otevře jen ke čtení.
+- **Platí od:** aplikace 3.30.0; 3.32.0: vlastní pravidlo, původ seznamu a čas změny osoby v datech (verze dat 26);
+  3.39.0: upozornění a seznam od agenta (verze dat 32)
 
 <!-- zdroj: app:0a1c0a22, c34a8e7a src/ged-lists.ts _STROM_LIST, mergeAppItems (_UPD, _DEL; chybějící nic nesmaže), src/data.ts personListsDeleted · src/ui/import-export.ts wholeFile · research:9e415881, 1d553cdc src/core/apprecords.ts lists.json · spec/168 K1.1, O4 -->
+<!-- zdroj: 3.39.0: app:abc71ebc src/version.ts v32 (PersonList.alert, personNotes; request, proposed v rámci v32) · CHANGELOG.cs.md 3.39.0 „Seznamy, které upozorňují na své osoby“ -->
 <!-- zdroj: app:src/types.ts STROM_DATA_VERSION 22 (seznamy, addedAt; app:714a8ab2) · src/data.ts:436 sanitizePersonLists při načtení · src/person-lists-data.ts onPersonDeleted, onPersonsMerged, keepPersonListData · src/research-link.ts:1903 keepPersonListData · strings.ts lists.toast.personDeleted · src/tree-manager.ts isTreeNewer, src/data.ts isNewerData · app:714a8ab2 · ZADANI_DEV „Data a rozhraní“, §16a, §16b · 3.32.0: src/version.ts v26 (PersonList.custom, origin, customUnknown, Person.changedAt aditivně; vlastní pravidlo dynamic false s personIds), src/person-lists-data.ts sanitizeCustomRule (celé, nebo customUnknown), withCustomSnapshot, onPersonsMerged, keepPersonListData (custom, origin, changedAt), src/types.ts ListTemplate v nastavení · app:5b16c6fc, efc14cff · spec 136 K1.8 -->
+
+<a id="A11.11"></a>
+## A11.11 Seznam, který upozorňuje
+
+Seznam může **upozorňovat** na své osoby: dostanou značku se symbolem seznamu a po najetí je vidět, proč na ně
+seznam upozorňuje. Pracovní upozornění i upozornění pro obdarované jsou totéž; liší se jen tím, kde se ukáže.
+
+- Upozorňovat může pevný, pracovní i automatický seznam, i **Přidáno za posledních 30 dní**. Automatický seznam
+  (např. **Místo a okolí** s **včetně míst pod ním**, [A11.2.7](#A11.2.7)) má symbol a poznámku seznamu, poznámky
+  osob ne.
+- Vypnutí nic nemaže: „Upozornění vypnuto – symbol, poznámky a volby zůstávají.“ Seznam bez osob se nikde neukáže
+  a v Dárku se nenabídne.
+- V přehledu seznamů stojí symbol před jménem a druh má slovo **upozorňuje** („pevný · upozorňuje · změněno …“).
+- Každá změna upozornění (zapnutí, symbol, poznámky, **Kde upozorňovat**, **Pro obdarované**, **Upozornit…**) je
+  jeden krok **Zpět**.
+- **Hranice:** ve stromu jen ke čtení ([A11.1](#A11.1)) je v detailu místo přepínače souhrn **Upozorňuje** a
+  poznámky jen jako text.
+- **Ovládání:** **Seznamy osob** → detail seznamu → přepínač **Upozorňovat**; z nabídky
+  osoby **Upozornit…** ([A11.11.2](#A11.11.2)).
+- **Platí od:** aplikace 3.39.0
+
+<!-- zdroj: dirigent:spec/189-znacky-seznamu K1.1–K1.12 (K1.11 podmínka „stát (dnes)“ a „Upozornit podle státu narození“ neimplementovány: prace/1217-app-189-u3 „odloženo §12“) · app:abc71ebc, da1e3412 src/types.ts PersonListAlert, src/person-list-alerts.ts alertLists, src/ui/person-lists-ui.ts (oddíl ua-sec, rowMeta kindWord) · src/person-lists-data.ts sanitizePersonList (personNotes u automatického pryč) · strings.ts lists.alert.title, offHint, kindWord, ro, autoInfo, empty, offToast, onToast, savedToast · app:docs/ZADANI_DEV_seznam-upozornit.md §1, §18 · CHANGELOG.cs.md 3.39.0 „Seznamy, které upozorňují na své osoby“ -->
+
+<a id="A11.11.1"></a>
+### A11.11.1 Symbol, poznámky a kde upozorňovat
+
+Upozornění má symbol, poznámku seznamu, u pevného seznamu poznámku ke každé osobě, a volby, kde se ukáže.
+
+- **Symbol:** **Připravené symboly** ⭐ Zajímavý příběh, 🎖 Voják, 📜 Doklad, 📷 Fotka, 🏠 Dům, ❓ K ověření,
+  🕯 Vzpomínka; **Jiné emoji…** (jedno emoji); **Krátký text…** (1–3 písmena nebo číslice, např. „PL“); **Bez
+  symbolu** (obecná značka aplikace). Připravený symbol předvyplní prázdné jméno seznamu svým názvem.
+- Vlajku jako emoji aplikace nepřijme: „Vlajky se v některých systémech ukazují jako písmena – lépe krátký text,
+  např. PL.“ a nabídne **Použít krátký text „PL“**.
+- **Poznámka seznamu:** co upozornění o osobách říká, nejvýš 500 znaků. **Poznámka osoby:** jen u pevného seznamu,
+  pod jménem osoby v detailu (**+ Přidat poznámku**), nejvýš 300 znaků. Delší text se uloží zkrácený a aplikace to
+  řekne („Poznámka uložena na 500 znacích.“).
+- **Kde upozorňovat** (při práci, v režimu úprav): **Kartička ve stromu** (výchozí zapnuto) a **Tabulka** (výchozí
+  vypnuto).
+- **Dárek:** **Pro obdarované (Dárek a režim prohlížení)**, výchozí vypnuto. Takový seznam je v Dárku předvybraný a
+  režim prohlížení ukazuje jen tyto seznamy ([A11.11.5](#A11.11.5)); ostatní upozornění jsou pracovní. U seznamu pro
+  obdarované je nad osobami „Pořadí = pořadí prohlídky v Dárku“.
+- **Smazaná osoba** zmizí i s poznámkou („Odebrána i ze 2 seznamů s upozorněním.“); u **sloučených osob** se
+  poznámky obou v témž seznamu spojí oddělovací čarou.
+- **Ovládání:** detail seznamu, oddíl **Upozorňovat**: **Symbol**, **Poznámka seznamu**, **Kde upozorňovat**,
+  **Dárek**; poznámka osoby: Enter uloží, Shift+Enter nový řádek, Esc zruší.
+- **Platí od:** aplikace 3.39.0
+
+<!-- zdroj: app:da1e3412 src/ui/person-lists-ui.ts (Symbol, Poznámka seznamu, Kde, Dárek, + Přidat poznámku), src/person-list-alerts.ts presetName, flagText · src/person-lists-data.ts ALERT_NOTE_MAX 500, ALERT_PERSON_NOTE_MAX 300, onPersonDeleted, onPersonsMerged (a + „—“ + b) · src/types.ts PersonListAlert.where výchozí {card: true, table: false}, gift false · strings.ts lists.alert.presets, prepared, otherEmoji, shortText, shortTextSub, none, noneSub, flag, useText, note, where, card, table, whereHint, giftKey, gift, giftHint, orderHint, addNote, noteKeys, noteClipped, deletedIn · ZADANI_DEV_seznam-upozornit.md §2–§4, §18 -->
+
+<a id="A11.11.2"></a>
+### A11.11.2 Upozornit… z nabídky osoby
+
+**Upozornit…** v nabídce osoby přidá osobu do seznamu s upozorněním, s poznámkou k osobě, bez cesty přes Seznamy
+osob.
+
+- Okno **Upozornit na osobu** nabízí pevné seznamy se zapnutým upozorněním (symbol, jméno, počet osob a
+  **pro obdarované** nebo **pracovní**, u seznamu, kde osoba už je, „už v seznamu“). Pod nimi **Poznámka k osobě
+  (volitelná)**.
+- **+ Nové upozornění…:** symbol, **Název seznamu** (předvyplněný podle symbolu), **Kde** (**Kartička ve stromu**,
+  **Tabulka**, **Pro obdarované**) a poznámka osoby; **Vytvořit a upozornit** založí pevný seznam s upozorněním.
+  Poznámku seznamu a další volby jde doplnit v Seznamech osob.
+- Osoba, která v seznamu už je: pole s její dnešní poznámkou, **Uložit**, a **Odebrat z upozornění** (odebere osobu
+  ze seznamu).
+- Každá akce je jeden krok **Zpět** s oznámením („{osoba}: upozornění v seznamu {seznam}“).
+- **Hranice:** v režimu prohlížení a ve stromu jen ke čtení **Upozornit…** v nabídce není.
+- **Ovládání:** nabídka osoby (klik na kartičku; na telefonu spodní list) → **Upozornit…**
+- **Platí od:** aplikace 3.39.0
+
+<!-- zdroj: app:da1e3412 src/ui/person-list-add.ts personListAlertRow (listsReadOnly, isBrowse) · src/ui/person-list-alert-ui.ts (jen !listIsAuto && alert.on) · strings.ts lists.alert.menu, dlgTitle, pickMeta, inList, newAlert, listName, whereShort, newHint, personNote, highlight, createHighlight, save, remove, toast, removedToast · ZADANI_DEV_seznam-upozornit.md §5 · spec 189 K1.8 (V1) -->
+
+<a id="A11.11.3"></a>
+### A11.11.3 Značka na kartičce, bublina a panel
+
+Osoba ze seznamu s upozorněním na kartičce má v levém horním rohu štítek se symboly svých seznamů.
+
+- **Štítek:** nejvýš 2 symboly a „+k“ (úzká kartička 1 symbol). Pořadí: seznamy pro obdarované první, pak pracovní,
+  uvnitř podle jména. Při oddálení zůstane jen tečka s prvním symbolem.
+- **Bublina** po najetí (jen myš): **Upozornění**, za každý seznam symbol, název, poznámka seznamu na jeden řádek a
+  poznámka osoby; nejvýš 3 seznamy, pak „a další k“; „Klik: podrobnosti“.
+- **Panel** po kliknutí na štítek (na telefonu spodní list): záložka pro každý seznam, hlavička se symbolem a
+  názvem, „1 z 3“ a **‹ ›** na předchozí a další osobu seznamu v jeho pořadí (strom se posune na osobu). Pod ní
+  celá poznámka seznamu, jméno a roky osoby a její poznámka („Bez poznámky k osobě.“).
+  - Při práci: **Upravit poznámku** na místě, **Zvýraznit ve stromu**, **Otevřít seznam**, **Odebrat ze seznamu**;
+    u automatického seznamu poznámka osoby ani odebrání nejsou.
+  - V režimu prohlížení: **Otevřít osobu**.
+  - Esc zavře, ← → listuje osobami.
+- **Sbalená větev:** záložka sbalených rodičů, sourozenců nebo dětí ukáže symbol (u více seznamů obecnou značku) a
+  počet osob s upozorněním ve sbalené části; bublina záložky jmenuje první tři („S upozorněním: …“). Klik větev
+  rozbalí a otevře panel na první z nich.
+- Klik na kartičku mimo štítek vybírá osobu jako dosud. Tisk, obrázek a plakát značku nemají.
+- **Ovládání:** detail seznamu → **Kde upozorňovat** → **Kartička ve stromu**
+- **Platí od:** aplikace 3.39.0
+
+<!-- zdroj: app:da1e3412 src/person-list-alerts.ts alertLists (gift první, pak localeCompare jména), alertPillHtml (2 symboly + „+k“, úzká 1), alertDotHtml, alertTipHtml (3 seznamy, more, click) · src/renderer.ts alertBranchHtml (seznam 1: symbol, víc: obecná značka; jména 3 + a další), klik ua-branch (rozbalí, openAlertPanel první) · src/ui/person-list-alert-ui.ts openAlertPanel · strings.ts lists.alert.head, more, click, pos, prev, next, noPersonNote, editNote, highlightTree, openList, removeFromList, openPerson, branch, branchLine · ZADANI_DEV_seznam-upozornit.md §6–§9 · dirigent:prace/1217-app-189-u3 (zjednodušení §9) -->
+
+<a id="A11.11.4"></a>
+### A11.11.4 Upozornění v Tabulce
+
+U seznamu s volbou **Tabulka** ukáže Tabulka symboly za jménem osoby (nejvýš 2 a „+k“); najetí ukáže bublinu,
+klik panel jako na kartičce ([A11.11.3](#A11.11.3)).
+
+- Sloupec **Upozornění** (skupina osoby, ve výchozím stavu skrytý): symbol a název prvního seznamu s poznámkou osoby
+  a „+k“. Řadí se podle počtu seznamů, pak podle názvu.
+- Osoby jednoho seznamu ukáže rozsah Tabulky na seznam ([A6.7.19](A6-views.md#A6.7.19)).
+- **Ovládání:** detail seznamu → **Kde upozorňovat** → **Tabulka**; sloupec **Upozornění** ve výběru sloupců
+  Tabulky.
+- **Platí od:** aplikace 3.39.0
+
+<!-- zdroj: app:da1e3412 src/ui/table-view/table-columns.ts tableAlerts (where table; v prohlížení gift), alertCell (sortKey počet + název), sloupec alert (group person, width 340) · src/person-list-alerts.ts alertCellSymsHtml, alertColumnText · strings.ts table.col.alert „Upozornění“, lists.alert.column · dirigent:prace/1217-app-189-u3 (D7: sloupec není ve výchozím pohledu) · ZADANI_DEV_seznam-upozornit.md §10 -->
+
+<a id="A11.11.5"></a>
+### A11.11.5 Doporučujeme prohlédnout: režim prohlížení a Dárek
+
+V režimu prohlížení ([A9.9](A9-using-the-app.md#A9.9)), v uloženém HTML a v aplikaci z Dárku se ukazují jen seznamy
+**Pro obdarované**, jen ke čtení; pracovní seznamy nejsou vidět.
+
+- **Doporučujeme** v liště (se symbolem prvního seznamu pro obdarované a počtem osob; na telefonu řádek
+  **Doporučujeme prohlédnout (n)** v listu **Více**) otevře panel **Doporučujeme prohlédnout**: za každý seznam
+  název, poznámka a osoby s roky a poznámkou; klik na osobu posune strom a otevře panel osoby.
+- **Prohlédnout N osob ▶** spustí prohlídku: karta dole ukáže seznam, „2 z 7“, jméno, roky, poznámku osoby (u první
+  osoby seznamu i poznámku seznamu) a u osoby ve více seznamech „také“ s dalšími symboly. Každý krok zaměří osobu
+  a rozbalí její větev; **‹ Předchozí**, **Další ›**, **Konec prohlídky** (← → a Esc). Konec vrátí zaměření, kde
+  bylo.
+- **Pořadí:** seznamy pro obdarované podle jména, osoby v pořadí seznamu (ruční řazení, [A11.4](#A11.4)); osoba
+  ve více seznamech jen jednou, u prvního.
+- **V Dárku** stojí u osoby i její vztah k obdarovanému („praprastrýc Terezy“), spočítaný při vytvoření Dárku;
+  ve vlastním stromu v režimu prohlížení vztah není. Úvodní list Dárku má oddíl se stejným názvem
+  ([A7.9.4](A7-book-pages-and-export.md#A7.9.4)).
+- **Hranice:** bez seznamu pro obdarované s osobami tlačítko není. V Dárku chráněná žijící osoba nemá značku,
+  poznámku ani místo v prohlídce ([A7.9.3](A7-book-pages-and-export.md#A7.9.3)).
+- **Ovládání:** detail seznamu → **Dárek** → **Pro obdarované (Dárek a režim prohlížení)**; v prohlížení
+  **Doporučujeme**.
+- **Platí od:** aplikace 3.39.0
+
+<!-- zdroj: app:da1e3412 src/ui/person-list-alert-ui.ts (recommend: jen isBrowse, tourSteps: seznamy v pořadí alertLists, osoba jednou s notes všech, listNote u první), src/person-list-alerts.ts alertIndex mode browse (jen gift) · app:3b635a9e src/gift-alerts.ts (V3 relations při tvorbě), startAlertTour (konec vrátí obdarovaného), D3 vztah ne ve vlastním stromu · strings.ts lists.alert.recommend, recommendAria, recommendTitle, recommendRow, recommendLead, tourStart, tourEnd, tourPrev, tourNext, tourClose, tourAlso, tourPos · ZADANI_DEV_seznam-upozornit.md §11, §14 · dirigent:prace/1217-app-189-u4 (pořadí prohlídky = pořadí panelu: pro obdarované, pak podle názvu) -->
+
+<a id="A11.12"></a>
+## A11.12 Seznam od agenta
+
+Seznam jde zadat agentovi výzkumu slovy („Vojáci 1. světové války s doloženým pramenem“). Agent projde strom a do
+pevného seznamu přidá osoby, na které zadání sedí, každou s důvodem a pramenem. Seznam pak jde dál upravovat ručně.
+
+- Zadání zůstává u seznamu; seznam není automatický, ale jde kdykoli doplnit znovu (**Doplnit podle zadání**,
+  [A11.12.3](#A11.12.3)).
+- Osoby od agenta mají značku **AI** (de **KI**), dokud je člověk nepotvrdí ([A11.12.2](#A11.12.2)).
+- Agent ve stromu nic jiného nemění; ručně odebrané osoby nevrací.
+- Seznam zadává jen člověk, nikdy agent ([A11.12.4](#A11.12.4)).
+- **Hranice:** potřebuje Strom Research 1.44.0 nebo novější s agentem (ne Archiv Stromu ani výzkum, který na agenta
+  čeká), počítač s výzkumem a strom, který jde měnit. Se starším výzkumem se akce nenabízí. Když výzkum neběží, je
+  nabídnutá šedě: „Seznam od agenta jde zadat, když výzkum běží.“
+- **Ovládání:** **Seznamy osob** → **Nový seznam…** → **Zadání pro agenta**; ⋯ pevného seznamu → **Zadat
+  agentovi…** (seznam se zadáním: **Upravit zadání…**); terminál `strom list`.
+- **Platí od:** aplikace 3.39.0, výzkum 1.44.0
+
+<!-- zdroj: dirigent:spec/190-seznamy-od-agenta K1.1, K1.2, W2, W3, W5, W6 (W4 popis seznamu a odhad délky zatím ne: rozhodnutí 17. 12., prace/1217-app-190-u4 „Navazuje“) · app:102d8393, ae228731, 93f96358, 814353ad src/ui/person-list-agent-ui.ts listAgentGateOf (agent, onComputer, LISTS_AGENT_FEATURE, deviceAllows, readOnly; offRun), listAgentMenuMode (ne automatický), src/ui/person-list-agent-detail.ts · strings.ts lists.agent.tile, tileSub, offRun, menuGive, menuEdit, reqHint, proposedSr · app:e702cb3b (odznak KI/AI podle jazyka) · research:f895fdf4, e8e4f34e (`strom list`, druh úkolu list) · CHANGELOG.cs.md 3.39.0, research CHANGELOG.cs.md 1.44.0 „Seznamy a odpovědi z aplikace Strom“ -->
+
+<a id="A11.12.1"></a>
+### A11.12.1 Zadání a úkol ve frontě výzkumu
+
+Zadání se napíše v okně **Nový seznam…** na dlaždici **Zadání pro agenta** („agent vybere osoby podle popisu“).
+
+- **Které osoby má seznam obsahovat:** zadání slovy, nejvýš 2 000 znaků (počítadlo od 1 600). **Vzory** vloží
+  hotové zadání: **Vojáci 1. světové války**, **Narození v obci bez pramene**, **Emigranti do Ameriky**, **Ženy bez
+  rodného příjmení**.
+- Jméno seznamu se odvodí ze zadání, když se nenapíše. Na dlaždici jde rovnou zapnout **Upozorňovat** se symbolem
+  a volbami ([A11.11](#A11.11)), takže seznam je hned připravený do Dárku.
+- **Vytvořit seznam** zadá úkol: „Úkol zadán. Seznam „{jméno}“ vznikne, až ho agent zpracuje.“ Úkol jde ve frontě
+  výzkumu první. Do té doby je seznam v přehledu Seznamů osob se stavem **čeká ve frontě** nebo **agent pracuje**:
+  „Seznam vznikne, až ho agent zpracuje; přijde s další synchronizací stromu. Do té doby si ho pamatuje jen tato
+  aplikace.“
+- Ve **Frontě** výzkumu má úkol řádek „Seznam „{jméno}“: {zadání}“ s **Otevřít seznam ›**. Zahozený úkol: „Úkol
+  zahozen – seznam „{jméno}“ nevznikne.“ (**Zpět** ho vrátí).
+- Když agent seznam přinese: „Seznam „{jméno}“ od agenta: N osob, ke kontrole k“ s **Otevřít ›**. Seznam má
+  v detailu pod jménem „Vytvořil agent · {datum}“.
+- Tlačítko je šedé s důvodem: výzkum neběží, chybí zadání, zadání je delší než 2 000 znaků, seznam s tímto jménem
+  už je, seznam je příliš velký, výzkum teď agenta nemá. Zaneprázdněný výzkum aplikace zkusí znovu („Výzkum je
+  zaneprázdněný – další pokus za {s} s.“, **Nezkoušet znovu**).
+- **Hranice:** úkol zadává jen počítač s výzkumem; na zařízení ([S5](S5-phone.md)) jde zadání jen upravit („Doplnit
+  jde na počítači s výzkumem.“). Agent doplňuje jen pevný seznam.
+- **Ovládání:** **Seznamy osob** → **Nový seznam…** → **Zadání pro agenta** → **Vytvořit seznam**; ⋯ seznamu →
+  **Zadat agentovi…** / **Upravit zadání…** (**Jen uložit**, **Uložit a doplnit**); terminál `strom list task`.
+- **Platí od:** aplikace 3.39.0, výzkum 1.44.0
+
+<!-- zdroj: app:ae228731, cdfe4deb src/ui/person-list-agent-ui.ts (LIST_REQUEST_MAX 2000, LIST_REQUEST_COUNT_FROM 1600 briefCountText, listAgentWhy pořadí důvodů, listAgentErrorView, insertListTemplate, newListAgentDefaultName deriveListName, alertBlockHtml, pendingListsShown, listQueueRowText) · src/ui/person-list-agent-detail.ts computerOnly · strings.ts lists.agent.reqLabel, tplLabel, tpl, create, whyEmpty, whyTaken, whyOver, whyOff, whyLarge, whyAgent, errBusy, errBusyStop, toastSent, stQueued, stRunning, pendLead, toastArrived, open, queueRow, openList, toastDropped, saveOnly, saveAndFill, computerOnly, errAuto · lists.origin.agent · research: `strom help list task` („as a task first in the queue“) -->
+
+<a id="A11.12.2"></a>
+### A11.12.2 Návrhy agenta: Ke kontrole a Potvrdit
+
+Osoby, které přidal agent, jsou návrhy: v detailu seznamu mají za jménem značku **AI**, pod jménem důvod (poznámka
+osoby) s prameny stromu, o které se opírá, a **✓ Potvrdit**.
+
+- **Ke kontrole n** ukáže jen nepotvrzené návrhy; **Potvrdit vše (n)** je potvrdí najednou (jeden krok **Zpět**).
+- Úprava poznámky navržené osoby ji potvrdí.
+- Detail ukazuje **Zadání** (dva řádky, **Celé zadání ›**) a „Zadáno {datum} · agent naposledy {datum}“.
+- Agent nikoho nenašel: „Agent zatím nenašel žádnou osobu, na kterou zadání sedí.“
+- **Hranice:** důvod je nejvýš 300 znaků i s názvy pramenů, nejvýš 5 pramenů. Mimo Seznamy osob se značka **AI**
+  neukazuje. Dárek, **Poslat rodině** a výstupy, které chrání žijící, nesou seznam bez zadání a bez návrhů, jako
+  hotový pevný seznam; záloha drží obojí.
+- **Ovládání:** detail seznamu: **✓ Potvrdit**, **Ke kontrole n**, **Potvrdit vše (n)**; terminál `strom list show`.
+- **Platí od:** aplikace 3.39.0, výzkum 1.44.0
+
+<!-- zdroj: app:93f96358 src/ui/person-list-agent-detail.ts (§6: značka AI za jménem, ✓ Potvrdit, důvod = poznámka osoby s prameny, filtr Ke kontrole, Potvrdit vše; mimo Seznamy osob značka nikde) · src/data.ts:3121 potvrzení jedním krokem Zpět, :3263 úprava poznámky navržené osoby ji potvrdí · src/person-lists-data.ts withoutAgentWork (Dárek, sdílení, chráněné výstupy; záloha drží) · strings.ts lists.agent.reqKey, reqMeta, wholeReq, proposedTitle, confirm, filterReview, confirmAll, toastConfirmed, noneFound · research:prace/1217-vyzkum-190-u1 (poznámka ≤ 300 grafémů, prameny ≤ 5) · spec 190 W3, rozhodnutí 17. 12. N2 -->
+
+<a id="A11.12.3"></a>
+### A11.12.3 Doplnit podle zadání a Ručně odebráno
+
+**Doplnit podle zadání** pustí agenta znovu nad uloženým zadáním: přidá jen nové osoby; osoby v seznamu i ručně
+odebrané zůstanou, jak jsou.
+
+- Osoba odebraná ručně ze seznamu se zadáním nebo s návrhy agenta se zapamatuje: oznámení „… Agent ji do seznamu
+  znovu nepřidá.“ Detail má odkaz **Ručně odebráno: n ›** se seznamem těchto osob a **Vrátit do seznamu**;
+  „Doplnit podle zadání ani podle pravidla je nevrátí.“
+- Výsledek doplnění: „{seznam}: agent přidal N osob“, nebo „{seznam}: agent nenašel další osoby“.
+- Otevřený úkol seznamu ukáže místo **Doplnit podle zadání** svůj stav. Zadání se znovu nezadá, dokud je úkol ve
+  frontě („Zadání uloženo; úkol seznamu už je ve frontě.“).
+- **Upravit zadání…**: nové zadání platí pro další doplňování.
+- **Ovládání:** detail seznamu → **Zadání** → **Doplnit podle zadání**; ⋯ seznamu → **Upravit zadání…**;
+  terminál `strom list task "{seznam}"`.
+- **Platí od:** aplikace 3.39.0, výzkum 1.44.0
+
+<!-- zdroj: app:814353ad, ae847bdd src/data.ts removePersonsFromList (toastRemovedAgent u seznamu s request nebo proposed) · src/ui/person-list-agent-detail.ts (otevřený úkol místo Doplnit) · strings.ts lists.agent.fill, fillHint, toastRemovedAgent, removedLink, removedTitle, removedLead, putBack, toastPutBack, toastAdded, toastNone, toastAgain, editLead · research: `strom help list task` („the same task while it is open, else a new one“), list.removed · spec 190 K1.2, W2 -->
+
+<a id="A11.12.4"></a>
+### A11.12.4 Seznamy v terminálu: strom list
+
+Výzkum zná seznamy aplikace a agent s nimi pracuje příkazy `strom list`.
+
+| Příkaz | Co dělá |
+|---|---|
+| `strom list ls` | seznamy: počet osob, zadání, řádky navržené agentem |
+| `strom list show <seznam>` | kdo v seznamu je a proč (poznámka, návrh nebo člověk), kdo byl ručně odebrán, zadání |
+| `strom list create <jméno>` | nový prázdný pevný seznam (`--request` zadání; jen člověk) |
+| `strom list add <seznam> P…` | přidá osoby s důvodem (`--why`, nejvýš 300 znaků) a pramenem (`--source S…`) |
+| `strom list remove <seznam> P…` | odebere osoby |
+| `strom list note <seznam> P… "<text>"` | poznámka osoby v seznamu (`""` ji smaže) |
+| `strom list task [<seznam>]` | zadání seznamu jako úkol první ve frontě (`--new <jméno> --request "<slova>"`) |
+
+- **Hlídá kód:**
+  - řádky agenta jsou návrhy, dokud je člověk nepotvrdí; agent musí dát důvod;
+  - agent nepřepíše poznámku člověka, neodebere osobu, kterou přidal člověk, a osobu, kterou člověk odebral,
+    znovu nepřidá;
+  - automatický seznam agent jen čte;
+  - `strom list task` a `strom list create --request` odmítne každému agentovi (v sezení i v jeho terminálu):
+    zadání je slovo člověka. V Archivu Stromu se úkol seznamu nezadá;
+  - jméno seznamu je ve výzkumu jedinečné (bez ohledu na velikost písmen a diakritiku), zadání nejvýš 2 000 znaků;
+  - osoba v seznamu se zapíše jen, když ve stromu je, pramen jen existující (S…).
+- Seznamy jdou mezi aplikací a výzkumem běžnou synchronizací ([A11.10](#A11.10)).
+- **Ovládání:** terminál `strom list …`; podrobnosti `strom help list <příkaz>`.
+- **Platí od:** výzkum 1.44.0
+
+<!-- zdroj: research:f895fdf4, 5dd025bc, e8e4f34e src/commands (strom list ls|show|create|add|remove|note|task), `strom help list` a `strom help list <příkaz>` · dirigent:prace/1217-vyzkum-190-u1 Výsledek (model hrozby: list.by-person, list.removed, list.auto, list.session, list.agent, list.large; poznámka ≤ 300, název ≤ 120, zadání ≤ 2000, osoba jen existující P…, prameny S… ≤ 5) · prace/1217-vyzkum-190-u1-opravy (list task a create --request odmítne každého agenta, isAgent) · research:CHANGELOG.cs.md 1.44.0 -->

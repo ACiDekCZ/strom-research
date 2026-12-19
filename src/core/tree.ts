@@ -39,7 +39,7 @@ export const SEAL_FOREIGN = "seal.foreign";
 
 // between releases the candidate being made (a bridge run from the sources says what it is: the Strom app goes by it);
 // at a release the release's own (package.json)
-export const VERSION = "1.43.0";
+export const VERSION = "1.44.0";
 
 /** What a new research is settled with from the start: nothing an older strom counted otherwise to set right in it. */
 export const NEW_TREE_SETTLED: readonly string[] = ["readers-1", "proven-originals-1", "origins-1", "verify-originals-1", "origins-tree-1", "name-status-1"];
@@ -261,6 +261,11 @@ export class Tree {
   private committedTo = 0;
   /** Told of each commit with the operations it saved (the CLI tells the user's hooks: core/hooks.ts). */
   static onCommit: ((tree: Tree, ops: Op[], commit: string) => void) | undefined;
+  /**
+   * Told of each record written of the types it names, with what it was before (core/taskreview.ts: a change that
+   * makes open tasks worth a second look). Never told of a dry run's writes.
+   */
+  static onPut: { types: ReadonlySet<string>; seen: (tree: Tree, prev: AnyRecord | undefined, next: AnyRecord) => void } | undefined;
 
   readonly env: Env;
   /** Bumped on every write; lets derived indexes know they are stale. */
@@ -871,6 +876,8 @@ export class Tree {
       });
     }
     this.guard(record, input);
+    const watch = !this.dryRun && Tree.onPut?.types.has(record.type) ? Tree.onPut : undefined;
+    const prev = watch ? this.before(record, input) : undefined;
     const file = this.recordPath(record.type, record.id);
     const content = stringifyCanonical(record);
     this.appendOp({ ...op, summary: op.summary.normalize("NFC"), ...(op.reason ? { reason: op.reason.normalize("NFC") } : {}), files: [{ path: this.relative(file), sha: sha256(content) }] });
@@ -883,6 +890,7 @@ export class Tree {
     this.version++;
     this.single.set(record.id, record);
     this.cache.get(record.type)?.set(record.id, record);
+    watch?.seen(this, prev, record);
   }
 
   /**
@@ -916,7 +924,8 @@ export class Tree {
       if (problems.length > 0)
         throw new UsageError(`invalid ${record.type} ${record.id}: ${problems.map((p) => `${p.path} ${p.message}`).join("; ")}`, { details: problems });
       this.guard(record, input);
-      return { record, file: this.recordPath(record.type, record.id), content: stringifyCanonical(record) };
+      const prev = !this.dryRun && Tree.onPut?.types.has(record.type) ? this.before(record, input) : undefined;
+      return { record, prev, file: this.recordPath(record.type, record.id), content: stringifyCanonical(record) };
     });
     if (config) config(this.config);
     const cfg = config ? stringifyCanonical(this.config) : undefined;
@@ -951,6 +960,8 @@ export class Tree {
       this.remember(file);
       writeFileAtomic(file, cfg);
     }
+    const watch = Tree.onPut;
+    if (watch) for (const r of records) if (watch.types.has(r.record.type)) watch.seen(this, r.prev, r.record);
   }
 
   readOps(): Op[] {

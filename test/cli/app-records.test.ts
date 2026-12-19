@@ -8,6 +8,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
@@ -15,6 +16,11 @@ import { World, hasGit } from "../helpers.ts";
 import { parseGedcomText, type GedNode } from "../../src/gedcom/parse.ts";
 import { APP_CROPS_FILE, APP_LISTS_FILE, APP_VIEWS_FILE } from "../../src/core/apprecords.ts";
 import { STROM_APP_BETA_URL, STROM_APP_URL } from "../../src/core/stromapp.ts";
+import { Tree } from "../../src/core/tree.ts";
+import { stringifyCanonical } from "../../src/core/json.ts";
+import { backupsMade } from "../../src/core/backup.ts";
+import { CROPS_BACK_SETTLED, cropsBack, settleCropsBack } from "../../src/core/cropfix.ts";
+import { fixedClock } from "../fixed-clock.ts";
 
 const opts = { skip: !hasGit, timeout: 240_000 };
 const PERSON = { env: { STROM_FOR_APP: "1" } };
@@ -47,6 +53,32 @@ const dataOf = (r: GedNode) => {
   return d ? JSON.parse(d.raw ?? d.value) : null;
 };
 const tasks = async (w: World): Promise<string[]> => ((await w.ok(["task", "list", "--all", "--json"])).json.tasks as { id: string }[]).map((t) => t.id).sort();
+
+/** The research's commit now: the `_STROM_HEAD` of a file the app was given now. */
+const headOf = (w: World) => execFileSync("git", ["rev-parse", "HEAD"], { cwd: w.cwd, encoding: "utf8" }).trim();
+/** A person's portrait as the app sends it, its crop's lines (if any) after it. */
+const portraitOf = (crop: string[]) => ["1 OBJE", "2 FORM jpg", "2 TITL Kapradin", "2 _STROM_KIND photo", `2 FILE ${PIXEL.slice(0, 60)}`, `3 CONC ${PIXEL.slice(60)}`, ...crop];
+/** The couple's photo of F1: the source of a crop `3 _FAM @F1@` (the app ties a crop only to a source in its tree). */
+const couplePhoto = ["1 OBJE", "2 FORM jpg", "2 TITL Svatba", `2 FILE ${PIXEL.slice(0, 60)}`, `3 CONC ${PIXEL.slice(60)}`, "2 _PRIM Y"];
+/**
+ * A send of the app: these people's portraits (by the research's ID, each with its crop's lines, [] none), the couple's
+ * photo of F1, the header's mark of the crops and the research's commit it was given (`_STROM_HEAD`) as asked.
+ */
+const appSend = (id: string, portraits: Record<string, string[]>, o: { mark?: boolean; head?: string } = {}) =>
+  ged([
+    ...head0, `1 _STROM_TREE ${id}`, ...(o.head ? [`1 _STROM_HEAD ${o.head}`] : []), ...(o.mark === false ? [] : ["1 _STROM_CROPS Y"]),
+    ...peopleBack.flatMap((l) => {
+      const p = /^1 REFN (P\d+)$/u.exec(l)?.[1];
+      return p && portraits[p] ? [l, ...portraitOf(portraits[p])] : l === "1 CHIL @I3@" ? [l, ...couplePhoto] : [l];
+    }),
+  ]);
+/** The summaries of the research's operations `app.records`, the oldest first. */
+const appOps = (w: World): string[] => {
+  const dir = path.join(w.cwd, "data", "ops");
+  return (fs.readdirSync(dir, { recursive: true }) as string[]).map((f) => path.join(dir, f)).filter((f) => fs.statSync(f).isFile()).sort()
+    .flatMap((f) => fs.readFileSync(f, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)))
+    .filter((o) => o.op === "app.records").map((o) => o.summary as string);
+};
 
 /** The file for the app of this version: a beta copy (APP_READS_APP_RECORDS_BETA: today's), or production. */
 async function forApp(w: World, version: string | undefined, url = STROM_APP_BETA_URL, more: string[] = []): Promise<string> {
@@ -156,45 +188,137 @@ for (const mode of ["research", "archive"] as const)
     w.cleanup();
   });
 
-test("spec 168 U2: a portrait's crop with its file kept and given back with the app's files; a new portrait without one, with the header's mark, takes it off", opts, async () => {
+test("spec 168 U2: a portrait's crop with its file kept and given back with the app's files; a send with the header's mark that the crop was given to and its portrait without one takes it off", opts, async () => {
   const w = new World();
   const id = await takeover(w);
-  const portrait = (crop: string[]) => ["1 OBJE", "2 FORM jpg", "2 TITL Kapradin", "2 _STROM_KIND photo", `2 FILE ${PIXEL.slice(0, 60)}`, `3 CONC ${PIXEL.slice(60)}`, ...crop];
-  const withPortrait = (crop: string[], cropsMark = true) =>
-    ged([...head0, `1 _STROM_TREE ${id}`, ...(cropsMark ? ["1 _STROM_CROPS Y"] : []), ...peopleBack.flatMap((l) => (l === "1 REFN P0001" ? [l, ...portrait(crop)] : [l]))]);
   const send = path.join(w.dir, "portrait.ged");
-  fs.writeFileSync(send, withPortrait(["2 _STROM_CROP 0.1,0.2,0.5,0.6", `3 _STROM_SHA ${SHA}`, "3 _FAM @F1@", "3 _FAM @F9@", "3 _TURN 1", "3 _MIRROR Y"]));
+  fs.writeFileSync(send, appSend(id, { P0001: ["2 _STROM_CROP 0.1,0.2,0.5,0.6", `3 _STROM_SHA ${SHA}`, "3 _FAM @F1@", "3 _FAM @F9@", "3 _TURN 1", "3 _MIRROR Y"] }));
   const r = (await w.ok(["sync", send, "--apply", "--json"], PERSON)).json;
   assert.deepEqual(r.appNotWritten, undefined);
   const crops = read(w, APP_CROPS_FILE).crops;
   assert.deepEqual(Object.keys(crops), ["P0001"]);
   assert.deepEqual({ box: crops.P0001.box, lines: crops.P0001.lines }, { box: "0.1,0.2,0.5,0.6", lines: [["_STROM_SHA", SHA], ["_FAM", "@F0001@"], ["_TURN", "1"], ["_MIRROR", "Y"]] });
+  assert.match(appOps(w).at(-1)!, /: 1 crop\(s\) set, the crops of the portraits received$/u);
   // given back under the portrait with the app's files, its family the research's; the header says crops
   const text = await forApp(w, "3.50.0");
   assert.match(text, /^1 _STROM_CROPS Y$/mu);
   assert.match(text, /^2 _STROM_KIND photo\n(?:2 .*\n)*?2 _STROM_CROP 0\.1,0\.2,0\.5,0\.6\n3 _STROM_SHA b{64}\n3 _FAM @F0001@\n3 _TURN 1\n3 _MIRROR Y$/mu, text);
   assert.doesNotMatch(await forApp(w, "3.36.0", STROM_APP_URL), /_STROM_CROP/u);
   // a send without the header's mark and without a crop: kept
-  fs.writeFileSync(send, withPortrait([], false));
+  fs.writeFileSync(send, appSend(id, { P0001: [] }, { mark: false, head: headOf(w) }));
   await w.ok(["sync", send, "--apply"], PERSON);
   assert.ok(read(w, APP_CROPS_FILE).crops.P0001);
-  // with the mark (the app has every crop in it): taken off
-  fs.writeFileSync(send, withPortrait([]));
+  // with the mark but no _STROM_HEAD: what the app was given unknown, kept
+  fs.writeFileSync(send, appSend(id, { P0001: [] }));
+  await w.ok(["sync", send, "--apply"], PERSON);
+  assert.ok(read(w, APP_CROPS_FILE).crops.P0001);
+  // with the mark, given the crop at its head with its source (the couple's photo of F1): taken off, said so
+  fs.writeFileSync(send, appSend(id, { P0001: [] }, { head: headOf(w) }));
   await w.ok(["sync", send, "--apply"], PERSON);
   assert.deepEqual(read(w, APP_CROPS_FILE).crops, {});
+  assert.match(appOps(w).at(-1)!, /: 1 crop\(s\) taken off$/u);
   assert.doesNotMatch(await forApp(w, "3.50.0"), /_STROM_CROP /u);
   w.cleanup();
+});
+
+test("1215: a send with the header's mark takes off no crop the app could not hold — its source not given as a file, not the research's at its head — and never all of them from a file that carries none", opts, async () => {
+  const w = new World();
+  const id = await takeover(w);
+  const send = path.join(w.dir, "portrait.ged");
+  const FAM = (box: string) => [`2 _STROM_CROP ${box}`, "3 _FAM @F1@"];
+  const old = headOf(w);
+  // a crop of an original the research has no file of (found 15. 12.: its working copy not on the computer, the
+  // original given by its name alone — the app ties the crop to nothing and sends the portrait without it)
+  fs.writeFileSync(send, appSend(id, { P0001: [`2 _STROM_CROP 0.1,0.2,0.5,0.6`, `3 _STROM_SHA ${"c".repeat(64)}`], P0002: FAM("0.3,0.3,0.4,0.4") }));
+  await w.ok(["sync", send, "--apply"], PERSON);
+  assert.deepEqual(Object.keys(read(w, APP_CROPS_FILE).crops).sort(), ["P0001", "P0002"]);
+  fs.writeFileSync(send, appSend(id, { P0001: [], P0002: FAM("0.3,0.3,0.4,0.4") }, { head: headOf(w) }));
+  await w.ok(["sync", send, "--apply"], PERSON);
+  assert.deepEqual(Object.keys(read(w, APP_CROPS_FILE).crops).sort(), ["P0001", "P0002"], "its source not in the app's tree: kept");
+  // a crop the research had not at the head the app stands on (set since by another window or device): not taken off
+  fs.writeFileSync(send, appSend(id, { P0001: FAM("0.1,0.1,0.5,0.5"), P0002: [] }, { head: old }));
+  await w.ok(["sync", send, "--apply"], PERSON);
+  assert.equal(read(w, APP_CROPS_FILE).crops.P0002?.box, "0.3,0.3,0.4,0.4", "not the research's at the head: kept");
+  assert.equal(read(w, APP_CROPS_FILE).crops.P0001.box, "0.1,0.1,0.5,0.5");
+  // two crops the app was given with their sources, a file that carries not one: an app that kept none, all kept
+  const before = read(w, APP_CROPS_FILE);
+  const ops = appOps(w).length;
+  fs.writeFileSync(send, appSend(id, { P0001: [], P0002: [] }, { head: headOf(w) }));
+  await w.ok(["sync", send, "--apply"], PERSON);
+  assert.deepEqual(read(w, APP_CROPS_FILE), before, "none carried: none taken off");
+  assert.equal(appOps(w).length, ops, "nothing written, nothing said");
+  // one of them taken off by a file that carries the other: taken off, said as taken off (never as kept)
+  fs.writeFileSync(send, appSend(id, { P0001: FAM("0.1,0.1,0.5,0.5"), P0002: [] }, { head: headOf(w) }));
+  await w.ok(["sync", send, "--apply"], PERSON);
+  assert.deepEqual(Object.keys(read(w, APP_CROPS_FILE).crops), ["P0001"]);
+  assert.match(appOps(w).at(-1)!, /^the Strom app's own data: 1 crop\(s\) taken off$/u);
+  w.cleanup();
+});
+
+/** The crops as a strom before 1215 wrote them (a send's app.records): one operation, one commit. */
+function oldCrops(w: World, crops: Record<string, unknown>, said: string): void {
+  const tree = Tree.open(w.cwd, w.env);
+  tree.withTreeLock(() => {
+    tree.putMany([], [{ rel: APP_CROPS_FILE, content: stringifyCanonical({ crops, received: true }) }], { op: "app.records", targets: [], summary: said });
+    tree.commit(said);
+  });
+}
+
+test("1215 fix crops-back: the crops an older strom took off two or more at once put back once, backed up — never one taken off alone, one of another portrait, nor over a crop set since", opts, async () => {
+  const c = fixedClock();
+  const w = new World();
+  try {
+    const id = await takeover(w);
+    const open = () => Tree.open(w.cwd, w.env);
+    assert.equal(settleCropsBack(open()), undefined, "no crops in its history: nothing");
+    const send = path.join(w.dir, "portrait.ged");
+    const crop = (box: string) => [`2 _STROM_CROP ${box}`, "3 _FAM @F1@"];
+    fs.writeFileSync(send, appSend(id, { P0001: crop("0.1,0.2,0.5,0.6"), P0002: crop("0.3,0.3,0.4,0.4"), P0003: crop("0.2,0.1,0.6,0.7") }, { head: headOf(w) }));
+    await w.ok(["sync", send, "--apply"], PERSON);
+    const first = read(w, APP_CROPS_FILE).crops;
+    assert.deepEqual(Object.keys(first).sort(), ["P0001", "P0002", "P0003"]);
+    // P0003's crop of another portrait (one it had before), then a send of an older strom that took them all off
+    oldCrops(w, { ...first, P0003: { ...first.P0003, file: "d".repeat(64) } }, "the Strom app's own data kept: 3 crop(s)");
+    oldCrops(w, {}, "the Strom app's own data kept: 3 crop(s)");
+    // the person crops P0002 again in the app: theirs, never overwritten
+    fs.writeFileSync(send, appSend(id, { P0001: [], P0002: crop("0.25,0.25,0.5,0.5"), P0003: [] }, { head: headOf(w) }));
+    await w.ok(["sync", send, "--apply"], PERSON);
+    assert.deepEqual(cropsBack(open()).map((b) => b.person), ["P0001"]);
+    const commits = () => Number(execFileSync("git", ["rev-list", "--count", "HEAD"], { cwd: w.cwd, encoding: "utf8" }).trim());
+    const n = commits();
+    const done = settleCropsBack(open(), { from: "1.43.0" });
+    assert.ok(done, "put back");
+    assert.deepEqual(done.persons, ["P0001"]);
+    assert.ok(done.backup, "backed up first");
+    assert.match(fs.readFileSync(path.join(done.backup.path, "README.txt"), "utf8"), /ořezy portrétů|crops of the portraits/u);
+    assert.equal(commits(), n + 1, "one commit");
+    const now = read(w, APP_CROPS_FILE).crops;
+    assert.deepEqual(now.P0001, first.P0001, "as it was before it was taken off");
+    assert.equal(now.P0002.box, "0.25,0.25,0.5,0.5", "the person's crop since as it is");
+    assert.equal(now.P0003, undefined, "a crop of another portrait than the person's now: not put back");
+    assert.match(appOps(w).at(-1)!, /^the Strom app's own data: 1 crop\(s\) put back \(fix crops-back\)$/u);
+    assert.ok(open().config.settled?.includes(CROPS_BACK_SETTLED));
+    // given back to the app under its portrait
+    assert.match(await forApp(w, "3.50.0"), /^2 _STROM_CROP 0\.1,0\.2,0\.5,0\.6$/mu);
+    // once: never again, nothing more backed up
+    assert.equal(settleCropsBack(open()), undefined);
+    assert.equal(backupsMade(w.env).length, 1);
+    // a crop taken off alone is the person's removal, also of one put back: none to put back
+    oldCrops(w, { P0002: now.P0002 }, "the Strom app's own data kept: 1 crop(s)");
+    assert.deepEqual(cropsBack(open()), []);
+  } finally {
+    c.stop();
+    w.cleanup();
+  }
 });
 
 test("spec 168 D1: the header's _STROM_CROPS Y given back only once a send of the app said it carries its crops — not after the takeover, not for a crop sent without it; then for good", opts, async () => {
   const w = new World();
   // the takeover's file says crops, but the research takes none of them there (they come with the app's files)
   const id = await takeover(w, ["1 _STROM_CROPS Y"]);
-  const portrait = (crop: string[]) => ["1 OBJE", "2 FORM jpg", "2 TITL Kapradin", "2 _STROM_KIND photo", `2 FILE ${PIXEL.slice(0, 60)}`, `3 CONC ${PIXEL.slice(60)}`, ...crop];
-  const withPortrait = (crop: string[], cropsMark: boolean) =>
-    ged([...head0, `1 _STROM_TREE ${id}`, ...(cropsMark ? ["1 _STROM_CROPS Y"] : []), ...peopleBack.flatMap((l) => (l === "1 REFN P0001" ? [l, ...portrait(crop)] : [l]))]);
+  const withPortrait = (crop: string[], cropsMark: boolean) => appSend(id, { P0001: crop }, { mark: cropsMark, head: headOf(w) });
   const send = path.join(w.dir, "portrait.ged");
-  const CROP = ["2 _STROM_CROP 0.1,0.2,0.5,0.6", `3 _STROM_SHA ${SHA}`];
+  const CROP = ["2 _STROM_CROP 0.1,0.2,0.5,0.6", "3 _FAM @F1@"];
   // a send with a crop but without the mark: the crop kept and given back under its portrait, the header says no crops
   // (the app keeps every crop of its own the file lacks)
   fs.writeFileSync(send, withPortrait(CROP, false));
