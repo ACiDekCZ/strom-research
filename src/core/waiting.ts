@@ -422,6 +422,13 @@ function inboxJson(tree: Tree, t: Task, st: InboxState): Record<string, unknown>
   };
 }
 
+/** A task's where (its places to look, in order) and when it is done, as written — nothing empty (waiting.detail). */
+function detailOf(t: Task): { where?: string[]; doneWhen?: string } {
+  const where = (t.where ?? []).map((w) => w.trim()).filter(Boolean);
+  const done = t.doneWhen?.trim();
+  return { ...(where.length ? { where } : {}), ...(done ? { doneWhen: done } : {}) };
+}
+
 /** The one person a task is about (its subject names exactly one), for the app's badge on that person. */
 function personOf(t: Task): { person?: string } {
   const people = t.subject.filter((id) => /^P\d{1,7}$/u.test(id));
@@ -626,6 +633,9 @@ export function waitingFor(tree: Tree, o: WaitingOptions = {}): Waiting[] {
         // images the agent could manage alone now (spec 089): returned to it from What waits — why it waits now, its
         // images, returned before, whether it may be now (core/retry.ts)
         ...(retry ? { retry } : {}),
+        // what the task names as where to look and when it is done, whole (feature waiting.detail, 1219): a list of
+        // the manual tasks to be done needs no task opened one by one
+        ...detailOf(t),
       },
     });
   }
@@ -687,14 +697,15 @@ export function waitingFor(tree: Tree, o: WaitingOptions = {}): Waiting[] {
     for (const a of placeQuestions(tree)) {
       const q = a.question;
       const name = a.place.names[0]?.name ?? a.place.id;
-      const years = a.years ? `, ${a.years[0] === a.years[1] ? a.years[0] : `${a.years[0]}–${a.years[1]}`}` : "";
       const by = a.place.locating?.by ?? (a.place.coords ? "person" : undefined);
       out.push({
         place: a,
         item: {
           id: a.place.id,
           what: ui(lang, q.kind === "conflict" ? "ui.waiting.place.conflict" : q.kind === "form" ? "ui.waiting.place.form" : "ui.waiting.place.propose", { place: name }),
-          on: a.persons ? ui(lang, "ui.waiting.place.on", { n: a.persons, years }) : "",
+          // nothing it waits for (the person answers it now): how many people of its forms and their years are items
+          // of their own, the one person to link to (feature waiting.place.persons, 1219)
+          on: "",
           at: q.at,
           kind: "place",
           section: "decide",
@@ -703,6 +714,9 @@ export function waitingFor(tree: Tree, o: WaitingOptions = {}): Waiting[] {
           actions: ["answer"],
           place: a.place.id,
           forms: a.forms,
+          persons: a.persons,
+          ...(a.person ? { person: a.person } : {}),
+          ...(a.years ? { years: a.years } : {}),
           question: q.kind,
           ...(q.candidates?.length ? { candidates: q.candidates } : {}),
           ...(q.kind === "conflict" ? { current: q.current ?? (a.place.coords ? { lat: a.place.coords.lat, lon: a.place.coords.lon } : undefined), ...(by ? { by } : {}) } : {}),

@@ -121,6 +121,10 @@ test("What waits and the Strom app ask once; an agent cannot answer (exit 4, not
   try {
     // the item the app shows: an archive's, its host, no question kept (computed), the tasks on it
     assert.deepEqual(items(w), [{ id: "floor:www.mza.cz", host: "www.mza.cz", question: false, tasks: ["T0001"] }]);
+    // 1219: the line under the item says only what its own line does not (since when, why, when checked)
+    const item = waitingFor(Tree.open(w.cwd, w.env), { shared: shared(w), stories: false }).find((x) => x.item.kind === "permission")!.item;
+    assert.match(String(item.what), /^Moravský zemský archiv \(Acta Publica\) \(www\.mza\.cz\): strom drží „snímky jen ručně“/);
+    assert.equal(item.on, "od 13. 11. – tak to tehdy uvedl záznam archivu ve výzkumu nebo stahovač · podmínky ověřeny 14. 11.");
     const status = (await w.ok(["status", "--json"])).json.archiveQuestions;
     assert.deepEqual(status.map((q: Record<string, unknown>) => [q.kind, q.id, q.host]), [["permission", "floor:www.mza.cz", "www.mza.cz"]]);
     // before: by hand — the agent's browser kept off, as strom run keeps it

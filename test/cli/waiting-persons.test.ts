@@ -70,3 +70,19 @@ test("the bridge: /status waiting items carry persons, feature waiting.persons",
     w.cleanup();
   }
 });
+
+// 1219 (the Strom app's list of the manual tasks for an agent): where to look and when it is done, whole, on the item
+test("What waits: a task's where and doneWhen whole on its item (feature waiting.detail); none empty", opts, async () => {
+  const clock = fixedClock(new Date(2026, 10, 27, 12, 0, 0).getTime());
+  const w = await world();
+  try {
+    await w.ok(["task", "add", "Opis úmrtí Ondřeje", "--level", "request", "--where", "matrika Lhota, Ζ 1950–1960", "--where", "Лгота: farní úřad".normalize("NFD"), "--why", "úmrtí", "--done-when", "opis úmrtí v rukou ✓", "--about", "P1", "--anyway"]); // T5
+    await w.ok(["task", "wait", "T5", "--on", "Odpověď farního úřadu.", "--kind", "letter", "--to", "Farní úřad Lhota"]);
+    const items = Object.fromEntries(waitingFor(Tree.open(w.cwd, w.env)).filter((i) => i.task).map((i) => [i.task!.id, i.item as { where?: string[]; doneWhen?: string }]));
+    assert.deepEqual([items.T0005?.where, items.T0005?.doneWhen], [["matrika Lhota, Ζ 1950–1960", "Лгота: farní úřad".normalize("NFC")], "opis úmrtí v rukou ✓"]);
+    assert.deepEqual([items.T0001?.where, items.T0001?.doneWhen], [["matrika Lhota"], "odpověď"]);
+  } finally {
+    clock.stop();
+    w.cleanup();
+  }
+});

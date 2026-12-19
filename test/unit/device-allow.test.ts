@@ -42,6 +42,8 @@ const ALLOWED: Case[] = [
   ["GET", "health/C0001"],
   ["GET", "health/builtin"],
   ["GET", "surnames"],
+  // the person's answer whole, to edit it on the phone (waiting.answer.whole, 1219)
+  ["GET", "tasks/T0007/answer"],
   ["GET", "history"],
   ["GET", "history/align"],
   ["GET", "sources/split"],
