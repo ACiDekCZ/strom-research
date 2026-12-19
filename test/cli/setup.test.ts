@@ -562,7 +562,7 @@ test("the channel of the versions: --channel of strom update is never shown (hel
   fs.writeFileSync(path.join(release, "VERSION"), "99.0.0\n");
   w.env.STROM_DOWNLOAD_BASE = `file://${release}`;
   w.env.STROM_UPDATES = "check";
-  assert.doesNotMatch((await w.run(["doctor"])).out, /beta/i);
+  assert.doesNotMatch((await w.run(["doctor"])).out.split(VERSION).join("<version>"), /beta/i);
   assert.equal((await w.ok(["update", "--check", "--json"])).json.latest, "99.0.0");
   // the beta channel: GitHub's list (a file here), its newest by semver; its look kept apart from the releases'
   delete w.env.STROM_DOWNLOAD_BASE;
