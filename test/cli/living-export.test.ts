@@ -391,3 +391,37 @@ console.log(JSON.stringify({
   }
   w.cleanup();
 });
+
+// 1219 (N4 of the full verification of 3.39/1.44): who is living in a person's family tree is judged on the whole tree,
+// never on the cut alone — a great-aunt and her husband without a date of their own, dead by their daughter born 1860
+// (outside the cut), stay in the file; the Strom app judged the cut alone and left them out as living (2 people fewer)
+test("strom export gedcom --person --living omit: the living judged on the whole tree — the people of the cut dated by someone outside it stay", opts, async () => {
+  const w = new World();
+  try {
+    await w.withTree("Lhotákovi");
+    await w.ok(["person", "add", "Jan /Lhoták/", "--sex", "M", "--born", "1900", "--died", "1970"]); // P0001 the person
+    await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M", "--born", "1870", "--died", "1940"]); // P0002 father
+    await w.ok(["person", "add", "Josef /Lhoták/", "--sex", "M", "--born", "1840", "--died", "1900"]); // P0003 grandfather
+    await w.ok(["person", "add", "Ondřej /Lhoták/", "--sex", "M", "--born", "1810", "--died", "1880"]); // P0004 great-grandfather
+    await w.ok(["person", "add", "Anna /Lhotová/", "--sex", "F"]); // P0005 great-aunt, no date
+    await w.ok(["person", "add", "Karel /Lhota/", "--sex", "M"]); // P0006 her husband, no date
+    await w.ok(["person", "add", "Eva /Lhotová/", "--sex", "F", "--born", "1860", "--died", "1930"]); // P0007 their daughter
+    await w.ok(["person", "add", "Ľudmila /Lhotová/", "--sex", "F", "--born", "1990"]); // P0008 living daughter of the person
+    await w.ok(["family", "add", "--partner", "P0004", "--child", "P0003", "--child", "P0005"]);
+    await w.ok(["family", "add", "--partner", "P0003", "--child", "P0002"]);
+    await w.ok(["family", "add", "--partner", "P0002", "--child", "P0001"]);
+    await w.ok(["family", "add", "--partner", "P0005", "--partner", "P0006", "--child", "P0007"]);
+    await w.ok(["family", "add", "--partner", "P0001", "--child", "P0008"]);
+    const out = path.join(w.dir, "rodokmen.ged");
+    await w.ok(["export", "gedcom", "--person", "P0001", "--depth", "none", "--living", "omit", "--for", "standard", "--out", out]);
+    const text = fs.readFileSync(out, "utf8");
+    const ids = [...text.matchAll(/^0 @(P\d+)@ INDI$/gmu)].map((m) => m[1]).sort();
+    // the great-aunt and her husband in (dead by Eva, 1860 − 12), Eva outside the cut, the living daughter left out
+    assert.deepEqual(ids, ["P0001", "P0002", "P0003", "P0004", "P0005", "P0006"]);
+    assert.match(text, /Anna/u);
+    assert.doesNotMatch(text, /Ľudmila|Eva|1990/u);
+    assert.match(text, /^1 _STROM_PRIVACY omit\n2 _LIVING 1$/mu);
+  } finally {
+    w.cleanup();
+  }
+});
