@@ -193,8 +193,8 @@ Když je u ženy příjmení po sňatku prázdné, editor osoby nabídne „Náv
   - Zástupný manžel návrh nedá. Návrh se nenabídne, když se shoduje s rodným příjmením.
   - Mimo platnost pravidel se nabídne příjmení manžela beze změny (Brenntaler).
   - Pole **Příjmení po sňatku** je vidět, když je vyplněné, u ženy se svazkem, nebo po **+ příjmení po sňatku**.
-  - **Používané příjmení** (**Rodné** / **Po sňatku**) se ukáže jen pod vyplněným příjmením po sňatku. Hodí se třeba
-    po rozvodu.
+  - **Používané příjmení** (**Rodné** / **Po sňatku**, od aplikace 3.39.0 i **Obě**, [A4.6.3](#A4.6.3)) se ukáže
+    jen pod vyplněným příjmením po sňatku. Hodí se třeba po rozvodu.
 - **Ovládání:** zobrazení všech osob mění **Nastavení → Karta osoby → Zobrazení příjmení**:
 
 | Volba | Používá příjmení po sňatku | Používá rodné |
@@ -282,6 +282,35 @@ po sňatku zůstane v **Jiné tvary jména** a zvolené z nich odejde.
 - **Platí od:** aplikace 3.31.0, výzkum 1.36.0
 
 <!-- zdroj: app:bb706ed0 src/data.ts updatePerson (marriedBefore/marriedNow, surnameKey: oprava pravopisu nic nepřidá, vymazání nic nepřidá, dřívější s marriedFirstName do nameVariants, zvolené z nameVariants pryč) · src/ui/table-view/table-ui.ts updatePerson · research:5476514e src/core/sync.ts name.now (porovnání se základem _STROM_HEAD, off: odebrané od základu nebo retractedNames, shown/primaryName přednost), apply name.now (addName kind married, marriedNow), undo name.now · src/core/married.ts marriedInOrder (primary > marriedNow > pravidlo) · assets/lang/cs.json ui.sync.name.now, ui.sync.do.name.now · strings.ts person.marriedSurname, nameVariants „Další tvary jména“ · spec 010 K4.2, K4.4 · ZADANI_VYZKUM_prijmeni-posledni-snatek.md „Odpověď výzkumu“ (odchylky) · Name.marriedNow a HEAD _STROM_MARRIED_LAST se nepopisují (vnitřní) -->
+
+<a id="A4.6.3"></a>
+### A4.6.3 Obě příjmení jako jedno jméno
+
+Volba **Obě** u **Používaného příjmení** ukazuje osobu pod oběma příjmeními jako jedním úředním jménem: nejdřív
+příjmení po sňatku, pak rodné. Marie s rodným příjmením Horáková a příjmením po sňatku Vlková je „Marie Vlková
+Horáková“.
+
+- Jméno je stejné všude: na kartě a ve stromu, v Tabulce, na stránce osoby, v knize, v Dárku, v uloženém HTML a na
+  rodinných stránkách. Bez „roz.“ a „dříve“, při každé volbě **Zobrazení příjmení** ([A4.6](#A4.6)), která volbu
+  **Obě** nepřebije.
+- Obě příjmení jsou přesně, jak jsou zapsaná; nic se nepřechyluje. Platí i pro muže.
+- Iniciály a řazení podle příjmení berou první příjmení (po sňatku). Rejstřík knihy řadí dál podle rodného příjmení
+  s „provd. …“.
+- Hledání a hledání duplicit najde osobu pod každým z obou příjmení i pod celým dvojitým.
+- Je-li rodné příjmení stejné jako příjmení po sňatku, ukáže se jedno.
+- **Hranice:**
+  - druhé příjmení jiné než rodné (z dřívějšího sňatku, v jiném pořadí nebo s pomlčkou) se celé zapíše do
+    **Příjmení po sňatku** s volbou **Po sňatku**;
+  - chráněná žijící osoba volbu ve výstupech nenese ([S11](S11-protecting-living-people.md#S11));
+  - soubor GEDCOM aplikace nese hlavní jméno s oběma příjmeními (`1 NAME Marie /Vlková Horáková/`), rodné a po
+    sňatku zvlášť a volbu **Obě**; načtení souboru volbu vrátí. Dvojité příjmení ze souboru jiného programu zůstane
+    jedním příjmením;
+  - výzkum starší než 1.44.0 volbu **Obě** nedrží: aplikace ji osobě ponechá, dokud výzkum nepošle jinou volbu.
+- **Ovládání:** editor osoby → **Používané příjmení** → **Obě** (šipky ← → přepínají dokola); terminál
+  `strom name primary P… "Marie /Vlková/" --both` ([R10.5](R10-people-and-hypotheses.md#R10.5)).
+- **Platí od:** aplikace 3.39.0, výzkum 1.44.0
+
+<!-- zdroj: dirigent:spec/192 K1.1–K1.9 · app:2b7cd71b src/person-name.ts (both: shownNameParts married + birth, bez birthNote; shodné → jedno), src/model-values.ts bothSurnames, src/ui/person-modal.ts (třetí volba, šipky dokola), src/ged-exporter.ts (_STROM_PRIMARY BOTH, NAME s oběma, TYPE birth/married), src/ged-parser.ts (BOTH zpět; cizí dvojité jedno příjmení), src/name-search.ts (oba i celé), src/book-blocks.ts bookIndexName (provd.), src/research-link.ts keepPrimaryName (PRIMARY_BOTH_FEATURE person.primary.both) · strings.ts person.primaryBoth, primaryBothHint, csv primaryBoth, audit primaryBoth · CHANGELOG.cs.md 3.39.0 „Obě příjmení jako jedno jméno“ · research:fbd59980 `strom help name primary` (--both) -->
 
 <a id="A4.7"></a>
 ## A4.7 Tvary příjmení stromu a návrhy z výzkumu

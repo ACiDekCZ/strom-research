@@ -208,14 +208,18 @@ test("sync: an app that never read BOTH sends no choice — the research's both 
   // the user of such an app chooses the married name (Y): theirs — both off (it never knew it)
   await w.ok(["sync", send(w, markOn(asApp(t, "3.18.0"), "Jana /Pěnkavová/")), "--apply"]);
   assert.deepEqual(shown(await names(w)), ["Lhotová", "Pěnkavová*"]);
-  // the gate: prepared (set with "### Strom 3.39.0 je venku"), never on a beta
-  assert.equal(APP_KNOWS_PRIMARY_BOTH, undefined);
+  // the gate: the app 3.39.0, never on a beta
+  assert.equal(APP_KNOWS_PRIMARY_BOTH, "3.39.0");
   assert.equal(APP_PRIMARY_BOTH_BETA, undefined);
   const prod = new Settings({ STROM_APP_URL: "https://stromapp.info/run/" }, {});
   const beta = new Settings({ STROM_APP_URL: "https://beta.stromapp.info/run/" }, {});
-  for (const v of [undefined, "", "3.38.0", "3.39.0", "4.0.0", "neznámá"]) {
+  for (const v of [undefined, "", "3.38.0", "3.39.0-beta.4", "neznámá"]) {
     assert.equal(appKnowsPrimaryBoth(prod, v), false, String(v));
     assert.equal(appKnowsPrimaryBoth(beta, v), false, String(v));
+  }
+  for (const v of ["3.39.0", "4.0.0"]) {
+    assert.equal(appKnowsPrimaryBoth(prod, v), true, v);
+    assert.equal(appKnowsPrimaryBoth(beta, v), true, v);
   }
   assert.ok((BRIDGE_FEATURES as readonly string[]).includes("person.primary.both"));
   w.cleanup();

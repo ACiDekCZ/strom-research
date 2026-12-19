@@ -128,8 +128,9 @@ function readAllowed(what: string, sub: string | undefined, act: string | undefi
       // the tasks to look at again after a change of the tree (spec 194 V2: read only)
       return n === 1;
     case "tasks":
-      // the tasks of the person's instruction, one, what it changed, what undoing it would do (spec 173: read only)
-      return n <= 2 || (n === 3 && (act === "changes" || act === "undo"));
+      // the tasks of the person's instruction, one, what it changed, what undoing it would do (spec 173: read only);
+      // the person's answer whole, to edit it (waiting.answer.whole, 1219)
+      return n <= 2 || (n === 3 && (act === "changes" || act === "undo" || act === "answer"));
     default:
       return false;
   }

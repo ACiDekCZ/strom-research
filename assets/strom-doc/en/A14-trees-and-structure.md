@@ -39,7 +39,8 @@ the register of trees; the tree's data are not read for them.
   **Rename**, **Discard**. A merge whose target tree was deleted is in the section **Unfinished merges without a
   tree** with the note "the target tree was deleted".
 - **⋯ More actions** at a tree, in groups separated by a line:
-  1. **Tree overview**, **Statistics** ([A13](A13-tree-statistics.md#A13)), **Data quality**, **Backups**, **Merge
+  1. **Tree overview**, **Statistics** ([A13](A13-tree-statistics.md#A13)), **Tree check** (up to app 3.38.0 **Data
+     quality**; [A5.1.10](A5-tree-check.md#A5.1.10)), **Backups**, **Merge
      history** (only with a merge), **Change history**;
   2. research: **Research overview** (phone and tablet), **Send changes to the research** (only a tree that belongs
      to a research), and one research row: at a copy **Turn on research…**, otherwise the research settings, **Start

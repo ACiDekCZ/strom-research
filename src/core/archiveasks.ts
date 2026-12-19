@@ -15,7 +15,7 @@ import { claimOf, pendingQuestions, questionHosts, termsFor, type Claim, type Pe
 import { bareHost, listConnectors, routesOf, type Connector } from "./connector.ts";
 import { ui } from "../cli/ui.ts";
 import { humanDate, humanDay } from "../cli/human.ts";
-import { floorLine, floorNotes, listWords } from "./floor.ts";
+import { floorNotes, floorSince, listWords } from "./floor.ts";
 
 const ORDER: Record<PendingQuestion["kind"], number> = { permission: 0, takeover: 1, milder: 2 };
 
@@ -242,7 +242,7 @@ export function floorItems(tree: Tree, shared: string | undefined, qs: PendingQu
     kind: "permission",
     id: `floor:${n.host}`,
     what: ui(lang, "ui.archive.floor.item", { title: n.title, host: n.host, level: levelWords(lang, n.floor, false, ["floor"]), list: listWords(lang, n) }),
-    on: floorLine(lang, n),
+    on: floorSince(lang, n),
     at: n.at ?? "",
     ...(n.at ? { since: n.at } : {}),
     host: n.host,

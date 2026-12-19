@@ -1241,6 +1241,21 @@ lines from each ancestor to their child, down to the chosen person, and the bar 
     ancestors but none is on the map, the link is greyed out ("No ancestor has a place on the map yet.") and only in
     the section **Places of life**. Without ancestors in the tree there is no link.
 - **Since:** app 3.28.0
+- **From app 3.39.0:**
+  - **◎ Path to a person…** stands also outside Over time, under the button **◷ Over time** (phone: **◎ Path** after
+    the kinds of places), as long as the tree has an ancestor on the map and no path is chosen. The path's own button
+    in the bar is gone;
+  - a place's bubble lists its people as rows; an expanded row offers **Person page ›**, **◎ Path to this person** and
+    **Show in tree ›** (the person in the Family view). A house's bubble the same;
+  - a chosen path opens with the bar at its end in full colours. Lines fade and points are fresh only during the
+    playback and before the end of the bar; the caption under the slider then offers **To the end ›**;
+  - Over time has no status bar: the bar stands at the map's bottom edge and its first line says what is needed
+    (looking up places with **Cancel**, the path's person outside the selection, the family path only with the kind
+    **Births** with **Turn on Births**, places without a date with **Places ›**). The legend's footer counts the
+    ancestors' places without a location ("3 places of the ancestors without a location.") with **Places ›**;
+  - the path can go by the ancestors' houses ([A6.5.13](#A6.5.13)).
+
+<!-- zdroj 3.39.0: app:bd81f47b src/ui/map-path-ui.ts (vstup pod V čase, hasAncestorOnMap, pathFades, Přehrát na konci překreslí, timeToEnd), src/ui/map-ui.ts (.is-time bez stavového pruhu, první řádek lišty), bublina místa: řádky osob s pathThisPerson, popupShowInTree (app:2cf8bb41), pathUnlocatedPlaces · strings.ts map.pathPick, pathPickShort, timeToEnd, timeBirthsOn, pathNoLocation, popupShowInTree · CHANGELOG.cs.md 3.39.0 „Cesta předků i mimo V čase a po domech“ · dirigent:spec/145 T19 -->
 
 <!-- zdroj: app:src/map-lines.ts buildPathModel (maxGen 30, fatherMother přes parentSlots jako vějíř, isPlaceholder není předek, implex záznam na cestu, expanded podle osoby a větve), placeOf (narození → křest → první datované bydliště, jen s polohou; rok narození → křest → místa), missing (date/place/both), yearFrom/yearTo, links, pathSegments (PATH_LINE_CAP 400, pořadí kmen, fresh < 10 let, generace, výřez, délka) · src/ui/map-path-ui.ts (mapEffectiveScope celý strom, čip místo rozsahu, clearMapPath vrátí rozsah, jednorázový výřez framed, cíl čárkovaný → plný, pathTargetNoPlace, pathNoAncestors + pathOtherPerson) · src/person-picker.ts PathPersonPicker (limit 30, recentId = ústřední osoba, onMapCount 0 = aria-disabled, celý strom) · src/ui/map-lines-legend-ui.ts mapPathBubbleParts · src/ui/map-ui.ts showMapPathPlace, toggleMapTime (vypnutí skryje, zapnutí od začátku) · src/ui/person-page-ui.ts personPageMapPath (on/off/null), openPersonPageMapPath (toast map-path-back) · src/person-page-map.ts (pp-map-path, aria-disabled, jen v okně aplikace; mapPathRowHtml vlastní řádek bez oddílu Místa života jen pro mapPath on, app caea192a) · src/person-page.ts mapPathRow · src/windows/view-window-state.ts MapTimeState path, mode, colors · strings.ts map.pathPick, pathPickTitle, pathPickPlaceholder, pathPickRecent, pathPickOnMap, pathPickNone, pathChip, pathChange, pathClear, pathFromPage, pathThisPerson, pathBackToPage, pathGoal, pathGoalEnd, pathTargetNoPlace, pathNoAncestors, pathOtherPerson, linesCut, linesCutWhy, missingDate, missingPlace, missingBoth · app 388e5a87, b01693bc, 5853882e, 34e82d43 (app:81f2adf0) · dirigent:prace/1113-app-mapa-rody-v-case · ZADANI_UIX_mapa-rody-v-case D3, D4 (ponechat) · spec 054 K2.1, P2 · CHANGELOG.cs.md 3.28.0 -->
 
@@ -1296,6 +1311,24 @@ line by surname ([A4](A4-surnames-and-families.md)).
   ([A6.4.1](#A6.4.1)). The legend lists at most 10 family lines by the number of ancestors on the map, with the count,
   the others in the row "Other · N lines", ancestors without a family line in the row **Without a family line**. The
   trunk stays the trunk. The choice is remembered on the device; **Quarters** stay the default.
+- **From app 3.39.0 – highlighting, hiding and keeping one family line:**
+  - a pinned family line no longer greys out the legend's rows. On the map the other family lines are dimmed (the
+    trunk and the points less) and under the heading stands the row "Highlighted line: Horák · **Only this line** ·
+    **Clear** ×";
+  - each family line's row has a checkbox: an unticked family line disappears from the map, the bubbles, the marks and
+    the playback; the bar keeps the years of the whole path and the map does not move. The trunk always stays, thinner
+    while a family line is hidden ("always shown, thinner");
+  - **Only this line** (at the row on hover, on a touch screen in the state row) hides the others and frames the map
+    on the rest. **All lines** brings all back and frames the whole path. The row "Other · N lines" expands into its
+    family lines and has its own checkbox;
+  - the collapsed legend and the phone carry the state in the chip ("only Horák", "2 of 13 shown", the name of the
+    highlighted family line) with **×** beside it;
+  - another person, another colouring or **No line colours** shows all family lines again;
+  - the legend's footer goes in this order: houses, pedigree collapse, the cut, ancestors off the bar, places without
+    a location, **No line colours**. With the path by houses ([A6.5.13](#A6.5.13)) a family line's row names its main
+    house ("main house …").
+
+<!-- zdroj 3.39.0: app:106d41d8 src/map-lines.ts filterPathModel, src/map-line-colors.ts LINE_FOCUS_DIM (0.35, kmen a body 0.5), tenký kmen, src/ui/map-lines-legend-ui.ts (stav, zaškrtávátka, Jen tento rod, Všechny rody, Ostatní, čip, pořadí paty, hlavní dům) · strings.ts map.linesPinned, linesOnly, linesOnlyShort, linesUnpin, linesShown, linesAllRods, linesShowRod, linesChipOnly, linesChipShown, linesHouseMain, linesTrunkStays, fan.legendOther · CHANGELOG.cs.md 3.39.0 · dirigent:spec/145 T19 doplnění 15. 12. -->
 
 <!-- zdroj 3.36.0: app:8ff70452 src/map-line-colors.ts (all: barva rodu z fan-rod-assign), src/ui/map-ui.ts legenda (10 řádků, fan.legendOther, linesNoRod), localStorage · strings.ts map.linesAll, linesAllTitle, linesNoRod, fan.legendOther · dirigent:spec/166 C34 -->
 <!-- zdroj: app:src/map-line-colors.ts (LINE_HUE z fan-colors.ts jako vějíř Linie, tabulka OKLCH světlý/tmavý, QUARTER_DASH, lineCap, LINE_WIDTH base 3 / fresh 4 / trunk 4.5, pathLineOpacity max(0.55, 1 − věk/60·0.45), LINE_FOCUS_DIM, pointFill, lineSwatch; hlavička: dvojice 50↔95 a 215↔320 se liší světlostí i vzorem; app:cecd72a4 LINE_HUE 258/232/352/5, tabulka OKLCH q0–q3, e1–e7 (dvojice téže strany se liší světlostí)) · src/map-lines.ts lineClassOf (gen ≤ 2 kmen), pointClassOf (rodiče kmen), branchSurname (rodné příjmení, jinak křestní), quarters/eighths · src/ui/map-path-ui.ts drawMapPathLayer (čísla osmin na nejdelší viditelné čáře, LEGEND_WIDTH) · src/ui/map-lines-legend-ui.ts mapLinesLegendHtml (eighthsOff < 2 známé osminy, řádky, neznámý, kmen, pata), mapLinesImplexText, toggleMapLineFocus, setMapLineHover, setMapLineMode (připnutí pryč), setMapLineColors, setMapLegendCollapsed, openMapLinesSheet / closeMapLinesSheets, mapLinesUndatedHtml, offTimeline (count 0: is-unknown, is-off-timeline, swatch is-empty, app caea192a) · strings.ts map.linesOffTimeline, map.linesTitle, linesChip, linesQuarters, linesEighths, linesCollapse, linesRow, linesUnknown, linesTrunk, linesOff, linesImplex, pathUndated, pathUndatedList, pathUndatedTitle, lineE8–lineE15; fan.lineFatherFather… · app 388e5a87, b01693bc, 5853882e, 8e27df4a, 34e82d43 (app:81f2adf0) · spec 054 K1.1, K1.2 · CHANGELOG.cs.md 3.28.0 -->
@@ -1569,6 +1602,42 @@ offers the step that is next.
 - **Since:** app 3.37.0
 
 <!-- zdroj: app:d18e3f8d, b8a443ac, da29d24a (ověřeno na 9acab771) src/place-actions.ts (položky menu podle stavu) · src/ui/place-menu-ui.ts (hlavička se stavem a zdrojem, undet důvod, away věta, sheet na telefonu, dialog.kept) · src/ui/person-modal.ts (odznak stavu, značka zdroje s title, dCheck „! Podezřelé“, zamčený strom prostý odznak) · strings.ts places.dialog.dCheck, kept, map.locate -->
+
+<a id="A6.5.13"></a>
+### A6.5.13 The ancestors' path by houses
+
+The path to a person ([A6.5.4](#A6.5.4)) can also be shown by the ancestors' houses ([S10](S10-houses.md)): each
+ancestor stands in their house, not at the town's point.
+
+- **The switch:** at the path's chip stands **Places** · **Houses** ("Path by"), only when at least one ancestor of
+  the path has a house. Switching redraws the path without reframing the map; the choice is remembered on the device.
+  The choice of a person adds "· N in houses" to the number of ancestors on the map.
+- **Which house:** the house of birth, otherwise the house of the first dated residence, census or death, otherwise
+  the house of marriage. Houses joined by hand ([S10.1.2](S10-houses.md#S10.1.2)) are one house. An ancestor without a
+  house stands at the place as on the path by places.
+- **On the map:**
+  - a house with a location ([S10.3.1](S10-houses.md#S10.3.1)) is a label with the house number in the family line's
+    colours: a house of two family lines has a gradient in its border, a house of two generations two layers one
+    behind the other, the house of the end person a ring;
+  - a house without a location is a number in a dashed label next to its town's point;
+  - when zoomed out, a house close to its town folds into the town's point (from two houses "⌂ N");
+  - a parent and a child from the same house have no line between them.
+- **Bubbles:** a house's bubble gives the house's name, "2 generations · 1890–1920 · surname", each person's
+  relationship to the end (**end of the path**, **father**, **mother**, **generation 3**), **House page ›** and the
+  town's houses. A town's bubble says at each person their house ("čp. 30 – house location unknown") with **House
+  page ›** among the row's actions.
+- **Legend:** the footer counts the ancestors in houses ("12 ancestors in houses, 3 in the town only.") and the houses
+  with a location ("The location is known for 5 of 8 houses."); while the house locations from the research are
+  loading, it says "House locations from the research are loading · 2 of 8." (the path redraws with each). The key of
+  the points: **house with a location**, **house without a location, town point**, **town only**.
+- **The Family houses layer:** with the path by houses it can be turned on. Its houses are drawn under the path (a
+  house of the path only once, as the path's label) and open their bubble; with the layer on, even the last kind of
+  places can be turned off and the path with the houses stays. With the path by places and in the migration without a
+  path the layer's switch is greyed out with an explanation. Clearing the path leaves the layer as it was set.
+- **Controls:** app: the map → **◎ Path to a person…** → a person → **Places** · **Houses**.
+- **Since:** app 3.39.0
+
+<!-- zdroj: app:6a624521 src/map-lines.ts ancestorHouse(s) (narození → první datované bydliště, sčítání, úmrtí → sňatek; ručně spojené domy jeden), buildPathModel s houseOf, pathHouseGenerations, pathFoldHouses; src/ui/map-path-ui.ts (štítky, čárkovaný štítek, skládání, bez čáry rodič–dítě v jednom domě, bubliny domu a obce, mapPathUnit na zařízení, bez nového výřezu) · app:8462267c (vrstva Domy rodu při cestě po domech, druhy vypnout, po místech zašedlé, zrušení cesty vrstvu nechá) · app:0d46cf06 (dům u obce vlastní štítek při oddálení s vrstvou) · strings.ts map.pathUnitAria, pathUnitPlaces, pathUnitHouses, pathPickInHouses, housesSummary, housesKnown, housesLoading, keyHouse, keyHouseNoLoc, keyTown, houseGens, houseGenLabel, houseNoLoc, pathRelTarget, pathRelFather, pathRelMother, pathRelGen; houses.mapLayer, mapLayerOffWhy, mapMigOff · CHANGELOG.cs.md 3.39.0 „Cesta předků i mimo V čase a po domech“ · dirigent:spec/145 T19 -->
 
 <a id="A6.6"></a>
 ## A6.6 The selection of people

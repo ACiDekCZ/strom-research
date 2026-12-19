@@ -215,7 +215,7 @@ zum Widerspruch. Die genauen Regeln stehen in [R5.2](R5-conflicts.md#R5.2); Absc
   dem JSON der App, in drei Richtungen: eine Notiz,
   die die Forschung nicht hat, ergänzt es; eine Notiz, die der Benutzer seit der letzten Übergabe geändert hat,
   korrigiert es (die vorige bleibt im Verlauf der Notiz); eine auf beiden Seiten geänderte Notiz überlässt es der
-  Wahl. Eine entfernte Notiz entfernt nichts. Zeilen, die der Export in die Notiz schreibt (Stand, Worte des
+  Wahl. Eine entfernte Notiz entfernt nichts (ab Forschung 1.44.0 schon, [S2.3.4](#S2.3.4)). Zeilen, die der Export in die Notiz schreibt (Stand, Worte des
   Eintrags, Alter), eigene Zeilen der Forschung und die Notiz, die die App jeder Kopie eines gemeinsamen Ereignisses
   gibt, zählen nicht als Änderung. Die Änderung lässt sich zurücknehmen. Ein vom Agenten gestartetes Sync ändert
   weder die Notiz des Benutzers noch die einer importierten Angabe. Eine neue Angabe aus der App überträgt ihre
@@ -369,6 +369,57 @@ von Hand und ordnet danach die Familien der Person in ihren Dateien.
 - **Gilt seit:** Forschung 1.38.0, App 3.33.0
 
 <!-- zdroj: research:c738aa1c src/core/sync.ts planSync marriage.order (famsManual, user / pick bez base s vlastním ručním; remove jen knows: strom-json dataVersion ≥ APP_DATA_FAMS_ORDER 28 nebo appKnowsFamsOrder, !partial, b.famsManual, o.famsManual), apply (remove jen person = tree.personWrites, jinak kept; families zůstanou, manual pryč; undo person.order) · src/commands/sync.ts:237 ui.sync.do.order(.dates|.kept), ui.sync.do.pick · assets/lang/cs.json ui.sync.marriage.order, marriage.order.dates, do.order* · src/gedcom/export.ts familiesInOrder, _STROM_FAMS_ORDER jen Strom soubor (appKnowsFamsOrder, liveged.ts unknown true) · src/core/stromapp.ts APP_KNOWS_FAMS_ORDER · research:583fde87, 1d4311d0, d0b1974e (importGedcom fromApp, importStromJson manualOrder; married.ts; live.ts BRIDGE_FEATURES person.marriageOrder) · app:81fd1055 src/research-link.ts keepMarriageOrder (MARRIAGE_ORDER_FEATURE; REFN osob a partnerů; načtení, navazující načtení, rozpor) · spec 152 -->
+<a id="S2.3.4"></a>
+### S2.3.4 In der App Entferntes und Überschriebenes: Notizen, Namen, Erzählungen, Materialien und Quelle
+
+Die Forschung vergleicht den gesendeten Stammbaum in drei Richtungen: mit dem Stand, den die App zuletzt von der
+Forschung bekommen hat, und mit dem Stand der Forschung jetzt. Was der Benutzer in der App entfernt oder
+überschrieben und die Forschung seitdem nicht geändert hat, schreibt die Forschung als Änderung des Benutzers. Nichts
+wird endgültig gelöscht: der vorige Wortlaut bleibt im Verlauf und lässt sich zurückholen.
+
+| Angabe | In der App entfernt | In der App überschrieben | Zurückholen in der Forschung |
+|---|---|---|---|
+| Notiz einer Person und eines Paares | zurückgezogen mit dem Grund „in der Strom-App entfernt“; nur einige Zeilen entfernt = Korrektur | Korrektur an Ort und Stelle, nie eine zweite Notiz daneben | `strom note restore` |
+| Notiz eines Ereignisses | die entfernten Zeilen fallen weg; keine Zeile = Notiz weg | Korrektur ([S2.3](#S2.3)) | `strom sync undo` |
+| Notiz eines Beteiligten | zurückgezogen | Korrektur ([S2.3.2](#S2.3.2)) | `strom sync undo` |
+| weiterer Name, den der Benutzer oder ein übernommener Stammbaum gegeben hat | zurückgezogen mit Verlauf | der neue geschrieben, der alte zurückgezogen, nie zwei Namen | `strom name restore` |
+| Erzählung einer Person oder Familie | zurückgestellt mit Grund | ersetzt die Erzählung der Forschung, die vorige zurückgestellt | `strom story restore` |
+| Notiz eines Materials | zurückgezogen mit Grund | Korrektur mit Verlauf | `strom note restore` |
+| Autor und Archiv einer Quelle | entfernt (Archiv nur das eigene Archiv der Quelle, nicht das Archiv des Buchs) | geschrieben, der vorige im Verlauf | `strom sync undo` |
+
+- **Prüft der Code:**
+  - **auf beiden Seiten geändert:** was die Forschung seit der Übergabe geändert hat, wird weder zurückgezogen noch
+    überschrieben. Eine überschriebene Notiz, Erzählung, ein überschriebener Autor oder ein überschriebenes Archiv der
+    Quelle sind dann eine Wahl in der Forschung; Entferntes wird nur gemeldet, mit dem Befehl, der es in der Forschung
+    entfernt (`strom note retract …`, `strom name retract …`, `strom story retract …`,
+    `strom input edit I… --title ""`);
+  - **ohne den Stand, von dem die Sendung ausgeht** (ältere Forschung, erste Sendung): nichts wird zurückgezogen, nur
+    gemeldet; eine überschriebene Erzählung, Autor und Archiv der Quelle sind eine Wahl in der Forschung;
+  - ein Name aus einem Eintrag bleibt und wird gemeldet. Eine Transkription und eine Seite der Quelle, in der App
+    entfernt, werden nur gemeldet, mit `strom source show`: die Worte eines Eintrags zieht eine Sendung nie zurück;
+  - als Änderung zählen weder eine von der App gekürzte Notiz noch die Notiz der Geburt, die die App in der Notiz der
+    Person hält. Eine Datei der App, die das Datum keines Materials trägt (etwa von Hand über `strom sync` gesendet),
+    entfernt kein Datum eines Materials;
+  - eine Sendung, in der etwas fehlt und die Forschung es nicht zurückgezogen hat, sagt nie „nichts Neues“: sie nennt
+    die Zahl der nicht geschriebenen Änderungen und den Befehl. Ein unveränderter Stammbaum sind 0 Änderungen ohne
+    Meldung;
+  - **ein vom Agenten gestartetes Sync** zieht die Notiz eines Ereignisses, die Notiz eines Beteiligten und einen
+    weiteren Namen des Benutzers weder zurück noch überschreibt es sie, es sagt es nur. Eine Erzählung, die die Datei
+    bringt, schreibt es als Entwurf zur Freigabe durch den Menschen ([R6.3.2](R6-awaiting-action.md#R6.3.2)); die
+    Vorschau sagt es vorher („als Entwurf der Geschichte geschrieben – der Benutzer gibt ihn frei“).
+- **Eine Quelle hat einen Autor:** `strom source add|edit --author "…"` (leer löscht ihn), `strom source show`; der
+  Export trägt ihn als Autor der Quelle. Aus der App liest ihn die Forschung aus dem Feld des Autors oder aus der
+  Zeile „Autor: …“ der Notiz der Quelle.
+- **In der App:** eine nicht geschriebene Änderung in **Was geschrieben wurde** ([S2.5.1](#S2.5.1)) sagt, was sie
+  betrifft: **Erzählung**, **Autor der Quelle**, **Archiv der Quelle**, **Angabe des Anhangs (Titel)** oder
+  **Angaben des Anhangs (Datum, Notiz)**.
+- **Bedienung:** Terminal: `strom note restore`, `strom name restore`, `strom story restore P…`,
+  `strom story show P… --history`, `strom person show P…` (Erzählung der Person), `strom sync undo I…`. App: nur das
+  Senden.
+- **Gilt seit:** Forschung 1.44.0; was eine nicht geschriebene Änderung betrifft, ab App 3.39.0
+
+<!-- zdroj: research:d2c532b8 (hláška místo „nic nového“), 54b21fae, 76d6d840 (poznámka osoby a páru), 2aecce96 (starší kopie bez _STROM_HEAD), 6bbfc776 (poznámka faktu a účastníka, další jméno, přepis a strana pramene), 10f73327 (agentův sync: poznámka faktu, účastníka, jméno uživatele jen sync.origin), f2c08123, 6902b7ed (materiály, datum jen s daty souborů), 1735c17a (vyprávění: story restore|retract, story show --history, person show), 234da68c (autor a archiv pramene, source add|edit --author, AUTH, řádek „Author|Autor:“), f6279a60, fc6a7170 (agentův sync: vyprávění jako koncept, náhled) · src/core/sync.ts storyDiff, notesDiff, mediaGone · assets/lang/cs.json ui.sync.do.story.draft · app:9d01c92f strings.ts sync.nwWhat · CHANGELOG.cs.md 1.44.0 · dirigent:spec/195 -->
+
 <a id="S2.4"></a>
 ## S2.4 Strom-Archiv und Forschung ohne Agent
 
@@ -471,6 +522,8 @@ solchen Änderung eine eigene Zeile mit dem Grund in den Worten der App.
 - Die Zeile eines neuen Zitats, das die Forschung nicht übernommen hat, nennt alle zitierten Quellen, die der
   Stammbaum hat, auch eine in der App neue Quelle.
 - Ein späterer Stand der Forschung ergänzt dieselbe Liste ohne Meldung.
+- **Was die Änderung betrifft:** ab App 3.39.0 nennt die Zeile einer nicht übernommenen Änderung auch eine
+  Erzählung, den Autor der Quelle, das Archiv der Quelle und die Angaben des Anhangs ([S2.3.4](#S2.3.4)).
 - **Eine Personenliste und eine Tabellenansicht** ([S2.2.4](#S2.2.4)), die die Forschung nicht angenommen hat, haben
   die Zeile „Personenliste“ oder „Tabellenansicht“ · Name und den Grund: „die Forschung konnte es nicht lesen; es
   bleibt nur hier in der App“ oder „über der Grenze der Forschung (Größe oder Anzahl der Listen und Ansichten); es
@@ -491,7 +544,9 @@ solchen Änderung eine eigene Zeile mit dem Grund in den Worten der App.
 Eine Forschung mit Agent löscht eine Person oder Angabe, die in der App verschwunden ist, nicht selbst. Sie vermerkt
 das Entfernen nur, und die App nennt bei nicht übernommenen Änderungen: „nur hier entfernt: die Forschung hat das
 Entfernen vermerkt, löscht aber nichts von selbst; löschen lässt es sich in der Forschung“. Das Strom-Archiv
-spiegelt das Entfernen ([S2.4](#S2.4)).
+spiegelt das Entfernen ([S2.4](#S2.4)). Notizen, weitere Namen, Erzählungen, Angaben von Materialien sowie Autor
+und Archiv einer Quelle, die in der App entfernt wurden, zieht die Forschung ab Version 1.44.0 mit Verlauf zurück
+([S2.3.4](#S2.3.4)).
 
 - **Grenzen:** entfernt ein Fenster der App eine Person und wird sie anderswo inzwischen bearbeitet, fragt die
   Forschung, ob die Person im Stammbaum bleibt ([R5.2](R5-conflicts.md#R5.2), Punkt 6). Die App zeigt eine Frage je

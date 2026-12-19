@@ -390,7 +390,9 @@ pilnuje u żadnego agenta i go nie poleca; nic w nim nie wyłącza ani nie włą
     w niej uruchomić;
   - sterowanie komputerem Codexu hook stroma zostawia w spokoju ([R12.5](#R12.5)). Czy daje aplikacjom poziomy jak
     aplikacja Claude, nie sprawdzono ([R12.6](#R12.6));
-  - zasady archiwów obowiązują tak samo także tam, gdzie strom nie pilnuje: tempo, „tylko ręcznie” ([R9](R9-archives.md)).
+  - zasady archiwów obowiązują tak samo także tam, gdzie strom nie pilnuje: tempo, „tylko ręcznie” ([R9](R9-archives.md));
+  - agent, którego człowiek dopuści do ręcznych zadań badania w aplikacji lub w przeglądarce:
+    [S12](S12-an-agent-that-controls-the-screen.md).
 - **Tylko metodyka:** agent nigdy nie poleca włączyć sterowania komputerem. Gdy je ma: aplikację Strom obsługuje
   narzędziami strony w przeglądarce, nie według punktów ekranu; badanie poleceniem `strom` w swoim wierszu poleceń,
   nigdy przez pisanie w oknie terminalu; zgody i ustawienia człowieka (podkład mapy z OpenStreetMap, sposób

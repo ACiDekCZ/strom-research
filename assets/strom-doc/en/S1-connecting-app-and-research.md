@@ -99,11 +99,19 @@ updated.
 | `?send=` | sends edits to the address the research started from the app gave for sending |
 | `?research=install` | opens the installation of the research (a link sent from a phone) |
 | `?tree=…&research=…&person=…` | opens the research's tree at the given person |
+| `?tree=…&research=…&show=waiting` | opens **Awaiting action** of the tree's research (when following, in the **Research overview**) |
+| `?tree=…&research=…&show=waiting&task=T…` | the same for one task: its item opens with its detail ([S4.4](S4-research-from-the-app.md#S4.4)) |
 
 The app removes the parameters from the address after processing them. When the page is reloaded during following,
 following resumes silently.
 
+- **From app 3.39.0:** a link with `&task=T…` opens the task's item with its detail and scrolls it into view: in the
+  **Research overview** where the overview can show it (following, an open overview, a bridge that answers), otherwise
+  in the panel with the item highlighted. A task that no longer waits: “Task T… no longer awaits action.” and the
+  section opens as without `task`. The app skips a number of another form. `show=waiting` works from app 3.21.0.
+
 <!-- zdroj: app:src/ui/research-ui.ts initExternalOpen :1088, rememberedLiveBridge · src/deep-link.ts · src/research-install.ts -->
+<!-- zdroj: app:e8d812de src/deep-link.ts (show=waiting, v3.21.0) · app:4d689f7c src/deep-link.ts DEEP_LINK_PARAMS task, parseDeepLink (researchTaskRef, jiný tvar vynechán), src/ui/research-follow-ui.ts openDeepLinkTask (waitingItemReach answered → taskNotWaiting; sledovaný nebo overviewDrawsResearch → showOverviewWaitingItem, jinak showPersonWaiting) · strings.ts deepLink.taskNotWaiting -->
 
 <a id="S1.3"></a>
 ## S1.3 Kinds of trees in the app

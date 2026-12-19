@@ -405,7 +405,9 @@ strom überwacht sie bei keinem Agenten und empfiehlt sie nicht; es schaltet an 
   - die Computersteuerung von Codex lässt der Hook von strom in Ruhe ([R12.5](#R12.5)). Ob sie den Apps Stufen gibt
     wie die App Claude, ist nicht geprüft ([R12.6](#R12.6));
   - die Regeln der Archive gelten genauso auch dort, wo strom nicht überwacht: Tempo, „nur von Hand“
-    ([R9](R9-archives.md)).
+    ([R9](R9-archives.md));
+  - ein Agent, den der Mensch an die manuellen Aufgaben der Forschung in der App oder im Browser lässt:
+    [S12](S12-an-agent-that-controls-the-screen.md).
 - **Nur Methodik:** der Agent empfiehlt nie, die Computersteuerung einzuschalten. Wenn er sie hat: die Strom-App
   steuert er mit den Werkzeugen der Seite im Browser, nicht nach Punkten des Bildschirms; die Forschung mit dem Befehl
   `strom` in seiner Kommandozeile, nie durch Schreiben in das Fenster des Terminals; Zustimmungen und Einstellungen

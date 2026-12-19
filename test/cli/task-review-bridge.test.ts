@@ -59,7 +59,7 @@ test("bridge: /status review and its features, the older app's item, GET /review
     const two = marked(w);
     assert.equal(two.length, 2, `both tasks of H1's people marked: ${two.join(",")}`);
     const info = (await w.ok(["live", "start", "--json"])).json as { url: string };
-    const status = (await ask(`${info.url}/status?app=3.50.0`)).body;
+    const status = (await ask(`${info.url}/status?app=3.38.0`)).body;
     assert.ok(status.features.includes("task.review") && status.features.includes("task.review.run"), status.features.join(","));
     assert.deepEqual([status.review.count, status.review.proposed, status.review.run], [2, 0, undefined]);
     assert.match(status.review.rev, /^[0-9a-f]{16}$/u);
@@ -68,6 +68,10 @@ test("bridge: /status review and its features, the older app's item, GET /review
     assert.ok(item, "the older app's item");
     assert.deepEqual([item.kind, item.count], ["other", 2]);
     assert.match(item.what, /strom task list --review/u);
+    // the app that shows them itself (APP_READS_REVIEW): no such item, the same review
+    const shows = (await ask(`${info.url}/status?app=3.39.0`)).body;
+    assert.equal(shows.waiting.find((x: any) => x.id === "W-review"), undefined, "the app 3.39.0 shows them itself");
+    assert.equal(shows.review.count, 2);
     // the list, as /status counts it
     const list = await ask(`${info.url}/review`);
     assert.equal(list.status, 200);

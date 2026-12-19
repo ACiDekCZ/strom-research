@@ -365,7 +365,8 @@ u žádného agenta a nedoporučuje ho; nic v něm nevypíná ani nezapíná.
     spustit nejde;
   - ovládání počítače Codexu hook stromu nechá být ([R12.5](#R12.5)). Zda dává aplikacím úrovně jako aplikace
     Claude, ověřené není ([R12.6](#R12.6));
-  - pravidla archivů platí stejně i tam, kde strom nehlídá: tempo, „jen ručně“ ([R9](R9-archives.md)).
+  - pravidla archivů platí stejně i tam, kde strom nehlídá: tempo, „jen ručně“ ([R9](R9-archives.md));
+  - agent, kterého člověk pustí na ruční úkoly výzkumu v aplikaci nebo v prohlížeči: [S12](S12-an-agent-that-controls-the-screen.md).
 - **Jen metodika:** agent ovládání počítače nikdy nedoporučí zapnout. Když ho má: aplikaci Strom ovládá nástroji
   stránky v prohlížeči, ne podle bodů obrazovky; výzkum příkazem `strom` ve své příkazové řádce, nikdy psaním do
   okna terminálu; souhlasy a nastavení člověka (podklad mapy z OpenStreetMap, jak se posílají úpravy do výzkumu)

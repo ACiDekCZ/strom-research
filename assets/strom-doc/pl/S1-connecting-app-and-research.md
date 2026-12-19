@@ -97,11 +97,20 @@ samo.
 | `?send=` | wyśle zmiany na adres, który podało badanie uruchomione z aplikacji do wysłania |
 | `?research=install` | otworzy instalację badania (link wysłany z telefonu) |
 | `?tree=…&research=…&person=…` | otworzy drzewo badania na podanej osobie |
+| `?tree=…&research=…&show=waiting` | otworzy **Czeka na załatwienie** badania drzewa (przy śledzeniu w **Przeglądzie badania**) |
+| `?tree=…&research=…&show=waiting&task=T…` | to samo dla jednego zadania: jego pozycja otworzy się ze szczegółami ([S4.4](S4-research-from-the-app.md#S4.4)) |
 
 Parametry aplikacja po przetworzeniu usuwa z adresu. Po odświeżeniu strony w trakcie śledzenia śledzenie wznawia się
 po cichu.
 
+- **Od aplikacji 3.39.0:** odnośnik z `&task=T…` otworzy pozycję zadania ze szczegółami i przewinie ją w pole
+  widzenia: w **Przeglądzie badania**, gdzie przegląd potrafi ją pokazać (śledzenie, otwarty przegląd, odpowiadający
+  most), inaczej w panelu z wyróżnioną pozycją. Zadanie, które już nie czeka: „Zadanie T… już nie czeka na
+  załatwienie.” i sekcja otworzy się jak bez `task`. Numer innej postaci aplikacja pomija. `show=waiting` działa od
+  aplikacji 3.21.0.
+
 <!-- zdroj: app:src/ui/research-ui.ts initExternalOpen :1088, rememberedLiveBridge · src/deep-link.ts · src/research-install.ts -->
+<!-- zdroj: app:e8d812de src/deep-link.ts (show=waiting, v3.21.0) · app:4d689f7c src/deep-link.ts DEEP_LINK_PARAMS task, parseDeepLink (researchTaskRef, jiný tvar vynechán), src/ui/research-follow-ui.ts openDeepLinkTask (waitingItemReach answered → taskNotWaiting; sledovaný nebo overviewDrawsResearch → showOverviewWaitingItem, jinak showPersonWaiting) · strings.ts deepLink.taskNotWaiting -->
 
 <a id="S1.3"></a>
 ## S1.3 Rodzaje drzew w aplikacji

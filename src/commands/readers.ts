@@ -13,6 +13,7 @@ import { requireAgentCli, requireClaudeLogin } from "../core/agentcli.ts";
 import { claudeLoginCommand } from "../core/claudedir.ts";
 import { AGENTS, isAgent, withoutAgentMarks } from "../core/which.ts";
 import { ui } from "../cli/ui.ts";
+import { truncate } from "../cli/format.ts";
 import { readerSettings, readerStall } from "../core/reader.ts";
 import { readerLimit } from "../core/readstats.ts";
 import { RUNNERS } from "../runners/index.ts";
@@ -81,6 +82,15 @@ export interface ReadMore {
  */
 export function readerAgent(ctx: Context, tree: Tree): string {
   return readerAgentOf(ctx.settings, ctx.env, tree);
+}
+
+/**
+ * A reader's session as the agent's app lists it (Claude Code's --name): "Strom · <tree> · reader · <what it reads> (T…)"
+ * like a task's session, never "Untitled" (1219). The person's word for a reader; the task of the session that asked.
+ */
+export function readerSessionName(tree: Tree, env: Env, what: string): string {
+  const task = currentSession(tree, env)?.task;
+  return ["Strom", tree.config.name, ui(tree.lang, "ui.reader.session"), `${truncate(what.replace(/\s+/gu, " ").trim(), 50)}${task ? ` (${task})` : ""}`].filter(Boolean).join(" · ");
 }
 
 /** The same without a command's context (the bridge): its settings and environment. */
@@ -532,6 +542,7 @@ export function readers(ctx: Context, tree: Tree, shared: string, kind: string, 
       cwd: readerDesk(ctx.env),
       prompt: text,
       kickoff: text,
+      name: readerSessionName(tree, ctx.env, title),
       // (not the marks of the agent that ran strom read: the reader is an agent of its own)
       env: { ...withoutAgentMarks(env), STROM_NONINTERACTIVE: "1", STROM_READER: "1" },
       settingsFile,

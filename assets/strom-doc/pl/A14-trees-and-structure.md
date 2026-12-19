@@ -39,7 +39,8 @@ wiersza pochodzą z rejestru drzew; dane drzewa nie są dla nich wczytywane.
   **Zmień nazwę**, **Odrzuć**. Scalanie, którego drzewo docelowe zostało usunięte, jest w sekcji **Niedokończone
   scalania bez drzewa** z uwagą „drzewo docelowe zostało usunięte”.
 - **⋯ Więcej działań** przy drzewie, w grupach oddzielonych linią:
-  1. **Przegląd drzewa**, **Statystyki** ([A13](A13-tree-statistics.md#A13)), **Jakość danych**, **Kopie zapasowe**,
+  1. **Przegląd drzewa**, **Statystyki** ([A13](A13-tree-statistics.md#A13)), **Kontrola drzewa** (do aplikacji 3.38.0
+     **Jakość danych**; [A5.1.10](A5-tree-check.md#A5.1.10)), **Kopie zapasowe**,
      **Historia scaleń** (tylko ze scaleniem), **Historia zmian**;
   2. badanie: **Przegląd badania** (telefon i tablet), **Wyślij zmiany do badania** (tylko drzewo, które należy do
      badania), i jeden wiersz badania: przy kopii **Włącz badanie…**, inaczej ustawienia badania, **Rozpocznij

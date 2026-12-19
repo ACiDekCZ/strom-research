@@ -25,7 +25,8 @@ den Stellen, an denen beide übereinstimmen.
    Befunde erscheinen im Bericht, sobald sie hinzukommen.
 
 - **Was gespeichert wird:** der Bericht in den Daten des Stammbaums: Umfang, Anzahlen, Zeilen der Prüfungen und
-  Schritte. Der Stammbaum hält den neuen Bericht und einen davor ([A5.1.5](#A5.1.5)). Die Liste der Fehler in den
+  Schritte. Der Stammbaum hält den neuen Bericht und einen davor ([A5.1.5](#A5.1.5)), ab App 3.39.0 zwei
+  von jedem Umfang ([A5.1.10](#A5.1.10)). Die Liste der Fehler in den
   Daten wird nicht gespeichert; sie wird bei jedem Öffnen des Berichts neu berechnet. Die KI-Prüfung, ihre Befunde und
   die Entscheidungen darüber liegen in der Forschung (Bericht C…); der Bericht in der App verweist nur auf sie.
 - **Was sich nicht ändert:** weder der Stammbaum noch die Forschung. Die Korrektur macht ein Mensch, oder der Agent
@@ -82,11 +83,15 @@ Jeder Befund in **Fehler in den Daten** hat einen Schweregrad:
   - **Ab App 3.33.0:** Fehler haben einen eigenen Unterabschnitt **Fehler**. In **Zu prüfen** bleiben die Befunde zu
     prüfen.
   - **Ab App 3.33.0:** im Ansichtsmodus öffnet sich die **Stammbaum-Prüfung** nicht, auch nicht per Taste oder Link;
-    der **Stammbaum-Überblick** ist ohne den Abschnitt **Datenqualität** ([A9.9](A9-using-the-app.md#A9.9)).
-- **Bedienung:** **Stammbaum-Überblick → Datenqualität → Stammbaum-Prüfung** ([A5.8](#A5.8)): **Stammbaum prüfen…**
-  (nur im geöffneten Stammbaum) und **Bericht ›** (der letzte Bericht des ganzen Stammbaums). Direkt zu **Fehler in
-  den Daten** führen **Schnellaktionen → Fehler in den Daten ›**, die Zeile „n Hinweise ›“ in **Konsistenz** (nur
-  **Hinweise**) und die Karte mit Fehlern in **Worauf achten**. Person und Richtung prüfen: [A5.1.2](#A5.1.2).
+    der **Stammbaum-Überblick** ist ohne den Abschnitt **Datenqualität** ([A9.9](A9-using-the-app.md#A9.9)). Ab
+    App 3.39.0 lässt sich im Ansichtsmodus ein abgelegter Bericht lesen ([A5.1.10](#A5.1.10)).
+  - **Ab App 3.39.0:** **Aktionen** haben **Stammbaum-Prüfung** statt **Datenqualität**; die Anzahlen lauten überall
+    gleich („2 Fehler, 7 zu prüfen · 11 Hinweise“), und ein Stammbaum nur mit Hinweisen hat die Zusammenfassung „Die
+    Prüfung fand nichts, was den Stammbaum bremst.“ ([A5.1.10](#A5.1.10)).
+- **Bedienung:** **Aktionen › Stammbaum-Prüfung** ([A5.1.10](#A5.1.10)); **Stammbaum-Überblick → Datenqualität →
+  Stammbaum-Prüfung** ([A5.8](#A5.8)): **Stammbaum prüfen…** (nur im geöffneten Stammbaum) und **Berichte ›**. Direkt
+  zu **Fehler in den Daten** führen **Im Bericht zeigen ›** und „n Hinweise ›“ (nur **Hinweise**) im Block **Fehler
+  in den Daten** und die Karte mit Fehlern in **Worauf achten**. Person und Richtung prüfen: [A5.1.2](#A5.1.2).
   Ab App 3.27.0 auch **Datenqualität ›** in der Blase eines Befunds in der Ansicht Tabelle: öffnet **Fehler in den
   Daten** bei der Gruppe dieses Befunds (bei einem als **Kein Fehler** markierten Befund bei der Liste der markierten).
   Nach einem Import und nach dem Zusammenführen: [A5.4](#A5.4).
@@ -155,6 +160,8 @@ erstellen** startet die Prüfung und öffnet den Bericht; mit einer angekreuzten
   - auf der Personenseite im Abschnitt der Forschung **Prüfung der Person ›** mit „zuletzt am 12.3.2025“, wenn die
     Person schon einen Bericht hat (Umfang **Person**);
   - im Menü **⋯** einer Richtung **Richtung prüfen…** (Umfang **Richtung**).
+  - ab App 3.39.0 **Aktionen › Stammbaum-Prüfung** › **Prüfen…**; auf der Seite der Person die Zeile **Prüfung der
+    Person** mit **Prüfen…** ([A5.1.10](#A5.1.10)).
   - **Person prüfen…** und **Prüfung der Person ›** gibt es nur bei einem Stammbaum aus der Forschung, nicht im
     gespeicherten HTML und ab App 3.33.0 auch nicht im Ansichtsmodus ([A9.9](A9-using-the-app.md#A9.9)).
     **Person prüfen…** fehlt bei einer Platzhalterperson. Die gespeicherte Personenseite hat die Zeile nicht.
@@ -195,9 +202,17 @@ empfohlenen Schritt.
     der Forschung beschreibt [A5.1.4](#A5.1.4). Nach einer fertigen KI-Prüfung kann die KI die Reihenfolge ändern
     ([A5.1.9](#A5.1.9)).
   - Gezeigt werden die ersten 10 Schritte, weitere hinter „und 4 weitere Schritte ›“.
+- **In der Wahl:** die Liste **Eingebaute Prüfungen** in der Wahl **Stammbaum-Prüfung** ([A5.1.2](#A5.1.2)) nennt
+  die Prüfungen in dieser Reihenfolge: **Fehler in den Daten**, **Vollständigkeit und Belege**, bei einem Stammbaum
+  aus einer Forschung, die ihre Zeilen sendet, die 10 Zeilen der Forschung von **Sicherheit der Forschungsangaben**
+  bis **Wachstum des Stammbaums** ([A5.1.4](#A5.1.4)), dann **Struktur**, **Datensicherheit**, **Abdeckung der
+  Vorfahren**, **Zu bestimmende Orte** und in einem Stammbaum mit Hausnummern **Häuser**. Mit den Zeilen der
+  Forschung sind es 16 Positionen (mit Häusern 17), ohne sie 6 (7). Ab App 3.37.0 sind die Zeilen der Forschung in
+  der Liste bei ausgeschalteter Forschung ausgegraut.
 - **Bedienung:** was jede Prüfung sucht und was sich mit einem Befund tun lässt: [A5.11](#A5.11).
 - **Gilt seit:** App 3.33.0
 
+<!-- zdroj: ve volbě: app:c10e7295, a4d0487a src/ui/tree-health-dialog-ui.ts healthDialogHtml (app: secErrors, srcEvidence, srcStructure, srcSafety, srcAncestors, srcPlaces, srcHouses jen hasNumberedHouse; withResearch part ok|off: app[0..1] + RESEARCH_HEALTH_ROWS + app[2..]; off zašedlé bb85891d, v3.37.0; researchRows 1b446bf4, v3.33.0) · src/research-health.ts RESEARCH_HEALTH_ROWS (10) · strings.ts health.builtinsTitle, builtinsNote -->
 <!-- zdroj: app:988b0f86 src/tree-health.ts HEALTH_BACKUP_DAYS 30, HEALTH_STEPS_SHOWN 10, ANCESTOR_STEP_MAX_GEN 3, STEP_ORDER, buildBuiltinReport, healthSteps (errors jen report.errors.errors) · src/ui/tree-health-ui.ts healthFacts (fileCopyAt ?? createdAt, hasUnsavedChanges, isViewMode → null, ancestorGenerations, collectPlaces), rootOf (focus, defaultPersonId) · strings.ts health.src*, step*, link*, moreSteps · commit 2ecf9e43 · app:44031fb6 src/tree-health.ts healthScopeRoot (osoba, linie personIds[0]), src/ui/tree-health-ui.ts rootOf · app:63230199 src/tree-health.ts HEALTH_SOURCES houses, healthSourcesFor (count overlap + noTown, traces noLocation), src/ui/tree-health-ui.ts healthFacts houses (hasNumberedHouse, shown.issues), case 'houses' (linkErrors), strings.ts health.srcHouses, srcHousesOk, srcHousesValue · ověřeno na app:c10e7295 -->
 
 <a id="A5.1.4"></a>
@@ -272,6 +287,8 @@ neuen Bericht und einen davor.
     Bericht vom 4.2.2025; der aktuelle Stand kann anders sein.“) und zeigt keine Fehler in den Daten („Die Fehler in
     den Daten eines älteren Berichts werden nicht aufbewahrt; eine neue Prüfung zeigt die aktuellen.“).
   - Daten im Bericht stehen ohne Jahr, wenn sie aus diesem Jahr sind („12.3.“).
+  - **Ab App 3.39.0:** statt **Ältere Berichte ▾** gibt es die Liste **Berichte** mit zwei Berichten von jedem Umfang,
+    und ein älterer Bericht hat **Aktuellen öffnen** ([A5.1.10](#A5.1.10)).
   - **HTML speichern** speichert die Datei „Stammbaum-Prüfung – Horákovi – 2026-03-12.html“ ohne Schaltflächen und
     mit allen Abschnitten aufgeklappt. Die Namen lebender Personen ersetzt sie durch „…“ und fügt „Lebende Personen
     sind nach den Einstellungen der Ausgaben verborgen.“ hinzu. Wer eine lebende Person ist:
@@ -292,7 +309,7 @@ neuen Bericht und einen davor.
     Zeilen des Berichts kommen aus dem geschützten Stammbaum: unter **Namen ausblenden** ohne Geburtsjahr der
     Lebenden, unter **Lebende weglassen** ohne einen Befund, der nur Lebende betrifft
     ([S11.4](S11-protecting-living-people.md#S11.4)).
-- **Bedienung:** in der Kopfzeile des Berichts **Ältere Berichte ▾**, **Drucken**, **HTML speichern**, **Erneut
+- **Bedienung:** in der Kopfzeile des Berichts **Ältere Berichte ▾** (ab App 3.39.0 die Liste **Berichte**), **Drucken**, **HTML speichern**, **Erneut
   prüfen…**; auf dem Telefon im Menü **…**. **Erneut prüfen…** behält bei einem Bericht nach einem Import den Umfang
   **Was der Import hinzufügte**, **Ganzer Stammbaum** ist einen Klick entfernt. Ein Import ohne eigene Personen (etwa
   eine JSON-Datei in einen neuen Stammbaum) wird erneut als ganzer Stammbaum geprüft.
@@ -303,6 +320,10 @@ neuen Bericht und einen davor.
 
 <a id="A5.1.6"></a>
 ### A5.1.6 KI-Prüfungen in der Wahl
+
+KI-Prüfungen macht der Forschungsagent: er liest die Daten und findet, was die eingebauten Prüfungen nicht sehen,
+korrigiert aber selbst nichts; jeder Befund ist ein Vorschlag, der erst durch die Annahme in die Arbeit kommt, und die
+Arbeit des Agenten verbraucht das KI-Abonnement.
 
 Bei einem Stammbaum aus der Forschung, die läuft und es kann, hat die Wahl **Stammbaum-Prüfung** den Abschnitt
 **KI-Prüfungen**: „Der Forschungsagent liest die Daten und schlägt Korrekturen vor. Ohne Annahme ändert sich nichts.
@@ -324,10 +345,43 @@ Warteschlange ([A5.1.7](#A5.1.7)). Die eingebauten Prüfungen laufen immer, und 
 | J | **Familien und Lücken** | eine Lücke zwischen Taufen der Kinder, Geschwister gleichen Namens, eine Heirat nach der Geburt der Kinder | **aufwendig** |
 | K | **Lebenslauf und Zeit** | einen Paten nach dem Tod, einen Wohnort in der Abschrift gegen die Angaben | **aufwendig** |
 
+Beispiele von Befunden (erfunden; ein echter Befund nennt die Personen und Einträge und hat **Beleg ▸** mit wörtlichen
+Zitaten, [A5.1.8](#A5.1.8)) und die Aufgabenart, die aus einem angenommenen Befund in der **Warteschlange** entsteht
+([S4.2.4](S4-research-from-the-app.md#S4.2.4)):
+
+| Kode | Beispiel eines Befunds · Vorschlag | Angenommener Befund |
+|---|---|---|
+| G | „Der Vater von P… (Astende) wurde um 1835 in Lhota geboren; die Geburtsmatrik 1830–1850 kennt die Forschung, hat sie aber nicht durchsucht.“ · „Die Geburtsmatrik 1830–1850 durchsuchen.“ | Aufgabe **Kirchenbücher** |
+| A | „Die Erzählung von P… sagt ‚wurde in Lhota geboren‘, die Angabe der Geburt hat Dolní Lhota.“ · „Die Erzählung nach der Angabe korrigieren.“ | Aufgabe **Erzählungen** |
+| B | „Die Hypothese über den Vater von P… ist offen, aber der Eintrag der Hochzeit S… nennt den Vater.“ · „Die Hypothese nach dem Eintrag der Hochzeit entscheiden.“ | Aufgabe **Quellen außer Kirchenbüchern**; über die Hypothese entscheidet dann, wem die Wahl **Wer die Hypothesen entscheidet** das überlässt ([R10.3.2](R10-people-and-hypotheses.md#R10.3.2)) |
+| C | „Im Fotostapel sind 3 Aufnahmen geblieben, die niemand durchgesehen hat.“ · „Die übrigen Aufnahmen des Stapels durchsehen.“ | Aufgabe **Material** |
+| D | „‚Lhota‘ und ‚Lhota u Dolní Lhoty‘ bei den Taufen einer Familie sind wohl ein Ort.“ · „Den Ort vereinheitlichen.“ | Aufgabe **Quellen außer Kirchenbüchern** |
+| H | „Der Tod von P… in Lhota zitiert das Kirchenbuch einer anderen Pfarrei (S…).“ · „Den Eintrag im Kirchenbuch der Pfarrei von Lhota finden.“ | Aufgabe **Quellen außer Kirchenbüchern** |
+| I | „Schwestern aus einer Familie haben die Nachnamen ‚Horáková‘ (P…) und ‚Horák‘ (P…).“ · „Die Form des Nachnamens vereinheitlichen.“ | Aufgabe **Quellen außer Kirchenbüchern**, nach der Methodik nur ein Vorschlag |
+| L | „P… wohnt 1850–1870 in Lhota Nr. 12, und keine Quelle sagt das.“ · „Den Wohnort mit einer Quelle belegen.“ | Aufgabe **Quellen außer Kirchenbüchern** |
+| E | „P… ‚Joannes Horak‘ und P… ‚Jan Horák‘ haben dasselbe Geburtsjahr und dieselben Eltern.“ · „Beide Personen vergleichen; ist es eine, zusammenführen.“ | Aufgabe **Kirchenbücher**; Zusammenführen nach [R10.2](R10-people-and-hypotheses.md#R10.2) |
+| F | „Die Geburt von P… 1864 zitiert den Eintrag S…, dessen Abschrift von einer anderen Person und dem Jahr 1846 spricht.“ · „Den richtigen Eintrag finden und das Zitat korrigieren.“ | Aufgabe **Kirchenbücher** |
+| J | „Zwischen den Taufen der Kinder der Familie F… ist eine Lücke 1858–1866.“ · „Ein Kind in der Geburtsmatrik 1858–1866 suchen.“ | Aufgabe **Kirchenbücher** |
+| K | „P… ist laut Abschrift S… 1885 Pate, starb aber 1880.“ · „Prüfen, ob der Pate nicht eine andere Person gleichen Namens ist.“ | Aufgabe **Quellen außer Kirchenbüchern** |
+
+- **Annahme** (bei jeder Prüfung gleich): der Befund wird eine Aufgabe der Warteschlange der Forschung. Ziel der
+  Aufgabe ist der Vorschlag des Befunds, Gegenstand seine Einträge; die Aufgabe gehört zur Richtung des Berichts, sonst
+  zur aktiven Richtung, zu der die Einträge gehören. Im Stammbaum ändert die Annahme nichts; die Korrektur macht der
+  Agent bei seinem regulären Lauf, mit Verlauf und umkehrbar. Die Aufgabenart in der Tabelle ist die Vorgabe der
+  Prüfung; der Agent darf der Aufgabe beim Schreiben des Befunds eine andere geben. Bei einem Befund **nur ein
+  Vorschlag** (ein Wert, den der Benutzer geschrieben oder bestätigt hat oder der aus einem Stammbaum kam) sagt die
+  Aufgabe „– nur als Vorschlag (Werte der Nutzerin oder des Nutzers und des Stammbaums werden nie geändert)“.
+- **Ablehnung** (bei jeder Prüfung gleich): im Stammbaum und in der Warteschlange geschieht nichts. Denselben Befund
+  (dieselbe Prüfung, dieselben Einträge, dieselbe Art von Problem) schreibt der Agent in keinem weiteren Lauf erneut.
+  Die Ablehnung eines angenommenen Befunds verwirft seine Aufgabe, wenn sie nicht begonnen hat. **Rückgängig** bei
+  einem angenommenen und einem abgelehnten Befund: [A5.1.8](#A5.1.8).
+
 - **Grenzen:**
   - **Empfohlene wählen** kreuzt die empfohlenen Prüfungen an, **Keine** nimmt alle weg. Eine Prüfung mit der Marke
     **aufwendig** wird nie von selbst angekreuzt. Die Wahl wird für jeden Stammbaum auf diesem Gerät gemerkt; ein
     Stammbaum ohne sie beginnt mit den empfohlenen.
+  - **Ab App 3.39.0:** die Wahl beginnt ohne angekreuzte KI-Prüfung, mit **Empfohlen (n)** und **Wie beim letzten Mal
+    (n KI-Prüfungen)**, und über der Schaltfläche steht, was geschieht ([A5.1.11](#A5.1.11)).
   - **Schätzung:** über den Schaltflächen „Eingebaute sofort. KI: etwa 20–45 Min. Agentenarbeit, höchstens 30
     Befunde.“, bei jeder Prüfung „etwa 5–10 Min.“. Die Schätzung gibt die Forschung nach der Zahl der Personen im
     Umfang (bis dahin „KI: die Schätzung kommt von der Forschung.“). Nach jeder Änderung der Wahl fragt sie neu.
@@ -359,6 +413,7 @@ Warteschlange ([A5.1.7](#A5.1.7)). Die eingebauten Prüfungen laufen immer, und 
 - **Gilt seit:** App 3.33.0 (Forschung 1.38.0)
 
 <!-- zdroj: app:33725830, 19ca7c42, c10e7295 src/research-health-ai.ts AUDIT_TYPES (G, A, B, C, D, H, I, L, E, F, J, K), HEALTH_AI_CATALOG (heavy E, F, J, K; L houses), healthAiOffered, healthAiRecommended, healthAiPickOf, researchRunsHealthAi (health + health.ai), healthRunScopeOf (person P…, line G…, import null), lastDoneRun, postHealthRun, postHealthDry · src/ui/tree-health-dialog-ui.ts healthDialogAiGate (ready, gated: researchDeviceAllows health-run), healthDialogAiRead, healthDialogEstimate (250 ms), healthDialogAiHtml (importAiNote, is-off, ai-rec, ai-none, aiChanged jen s lastDone, aiBigTree HEALTH_BIG_TREE 2000 nebo est.large), healthDialogEstimateHtml, healthDialogHtml (aiNoResearch, aiWhatIs, aiOff, aiPhone, aiOld, aiUpdate jen active), healthDialogWithAi · src/ui/tree-health-findings-ui.ts healthAiStart (health.running → běžící), healthAiSectionHtml (import, data-kai import → scope tree, aiChanged) · src/research-link.ts health-run na zařízení ne · strings.ts health.aiTitle, aiNote, aiRecommended, aiNone, aiHeavy, aiTypes, aiChanged, aiMinutes, aiEstimate, aiEstimateWait, estBuiltin, aiBigTree, startCheck, aiAskFailed, importAiNote, importAi · research:d8742230 src/core/health.ts AUDIT_CATALOG, estimate (per100, LARGE_SCOPE 2000), changedOf (lastAiReport, changedSince) · src/core/live.ts POST /health {ai, scope, changed, dry}, 409 health.running · dirigent:ZADANI_UIX_091 Dotazy D1 · CHANGELOG.cs.md 3.33.0 „Kontrola stromu“ -->
+<!-- zdroj: ukázky a přijetí/odmítnutí: research:cc83c7f4 (1.38.0), 6c6106e9 src/core/audit.ts LEVEL_OF (A narrate, B enrich, C intake, D enrich, E link, F link, G locate, H enrich, I enrich, J locate, K enrich, L enrich; strom audit add --level jiný), decide (accept: úkol level nálezu, what = fix, subject records, linie zprávy nebo directionOf; dismiss: ruší otevřený úkol, audit.started), findingId (typ, záznamy, code) · src/core/taskkind.ts taskKind (narrate → story, intake → material, enrich → enrich, locate/link → records) · src/commands/health.ts findingTaskWords (doneWhen audit.done.suggest u suggestOnly) · assets/lang/cs.json audit.done.suggest · assets/method/audit.md (I --suggest-only jen metodika; E strom person compare) · assets/method/core.md:93 a R10.3.2 hypotheses.decide · app: strings.ts názvy druhů (S4.2.4) -->
 
 <a id="A5.1.7"></a>
 ### A5.1.7 Die KI-Prüfung bei der Arbeit
@@ -392,6 +447,8 @@ weit er ist.
   - Eine Forschung, die nicht läuft: „Die Befunde liegen in der Forschung; sie erscheinen, während sie läuft.“
   - **Anhalten** gibt es nicht bei einem älteren Bericht, in einem schreibgeschützten Stammbaum und auf einem Telefon,
     Tablet oder weiteren Computer.
+  - **Ab App 3.39.0 (Forschung 1.44.0):** eine KI-Prüfung kann sofort neben der laufenden Forschung beginnen, in
+    ihrem Terminal ([A5.1.11](#A5.1.11)).
 - **Bedienung:** der Abschnitt **KI-Befunde** des Berichts; die Zeile **Stammbaum-Prüfung** in **Stammbaum-Überblick
   → Datenqualität** ([A5.8](#A5.8)) · Terminal `strom health list`, `strom health stop` ([A5.9.1](#A5.9.1)).
 - **Gilt seit:** App 3.33.0 (Forschung 1.38.0)
@@ -481,6 +538,90 @@ um und sagt, warum.
 - **Gilt seit:** App 3.33.0 (Forschung 1.38.0)
 
 <!-- zdroj: app:33725830, c10e7295 src/ui/tree-health-findings-ui.ts healthAiOrder, healthAiOrderDay (aiOrderPlacesSteps), healthAiSummary (state done) · src/research-health-ai.ts orderedSteps, aiOrderPlacesSteps · src/ui/tree-health-ui.ts healthSummaryHtml (lead = healthAiSummary ?? …), healthStepsHtml (byAi orderByAi) · strings.ts health.orderByAi · research:d8742230 src/commands/health.ts audit order (nejvýš 10; line-stuck, sent-old, decide, queue-empty, fix, verify-line, edge, material, check), audit summary -->
+
+<a id="A5.1.10"></a>
+### A5.1.10 Berichte an einem Ort und der Punkt neuer Befunde
+
+**Aktionen › Stammbaum-Prüfung** öffnet ein Fenster mit der Liste **Berichte** links und einem Bericht rechts. Ein
+Stammbaum ohne Bericht hat im Menü stattdessen **Stammbaum prüfen…**.
+
+| Wo | Was es zeigt |
+|---|---|
+| **Berichte** | jeder abgelegte Bericht: Umfang (**Ganzer Stammbaum**, „Person Jan Horák“, „Richtung …“, „Import …“), Datum, „eingebaut + 3 KI“, Stand der KI („KI läuft · 2 von 7 Prüfungen“, „fertig · 6 Befunde, 2 neu“, „KI-Prüfung gestoppt“, „KI-Prüfung fehlgeschlagen“), bei einem älteren Bericht desselben Umfangs „älter“; oben **Prüfen…** und der Filter **Alle** · **Stammbaum** · **Personen** · **Richtungen** · **Import** |
+| **Aktionen › Stammbaum-Prüfung** | den Bericht mit ungelesenen KI-Befunden, sonst den neuesten Bericht des ganzen Stammbaums, sonst den neuesten Bericht beliebigen Umfangs |
+| Personenseite › **Für Forschende** | die Zeile **Prüfung der Person** mit ihrem Stand („noch keine“, Tag und Schritte des letzten Berichts, „KI wartet“, „KI läuft · 2 von 7“, „fertig · 2 neue Befunde“), **Bericht ›** und **Prüfen…** |
+| Personenkarte, **⋯** einer Richtung | **Bericht der Personenprüfung ›**, **Bericht der Richtungsprüfung ›**: der letzte Bericht ohne neue Prüfung; die Zeile der Richtung „KI läuft“, solange ihre KI-Prüfung wartet oder läuft |
+
+- **Punkt:** eine fertige KI-Prüfung mit neuen Befunden setzt einen Punkt bei **Stammbaum-Prüfung**, bei **Aktionen**
+  und bei der Zeile des Stammbaums (mit der Zahl solcher Berichte, „Fertige KI-Prüfungen mit neuen Befunden: 2“),
+  beim **⋯** einer Richtung und bei der Zeile **Prüfung der Person**. Er verschwindet, wenn der Bericht geöffnet wird.
+  Solange eine KI-Prüfung wartet oder läuft, hat **Stammbaum-Prüfung** im Menü „läuft“.
+- **Wie viele Berichte:** von jedem Umfang die letzten zwei, höchstens 20 im Stammbaum („Berichte werden in den Daten
+  des Stammbaums gespeichert (Sicherung und JSON); von jedem Umfang die letzten zwei.“). Ein Bericht mit laufender,
+  ungelesener oder nicht entschiedener KI-Prüfung fällt nicht heraus.
+- **Bericht:** er beginnt mit „Zuerst:“ und dem ersten Schritt mit seiner Schaltfläche. Unter einer Schaltfläche, die
+  anderswo etwas ändert, steht was: „Ändert die Daten des Stammbaums; lässt sich rückgängig machen.“ oder „Fügt der
+  Warteschlange der Forschung eine Aufgabe hinzu.“. Eine ausgegraute Schaltfläche hat ihren Grund daneben.
+- **Bericht einer Person oder Richtung** zeigt nur seine eigenen Schritte und **Fehler in den Daten** nur seiner
+  Personen; die Schritte des ganzen Stammbaums zählt er nur („Schritte für den ganzen Stammbaum: 4“, **Bericht des
+  ganzen Stammbaums ›**). Eine Person oder Richtung, die nicht mehr im Stammbaum ist: „Person (nicht mehr im
+  Stammbaum)“, „Richtung (nicht mehr vorhanden)“, „Die Person ist nicht mehr im Stammbaum.“.
+- **Älterer Bericht** ist nur zum Lesen: „Älterer Bericht vom 4.2., nur zum Lesen. Die Schritte und ihre Aktionen
+  stehen im aktuellen Bericht.“ mit **Aktuellen öffnen**. Seine KI-Befunde lassen sich weiter entscheiden.
+- **Ein Wortlaut der Anzahlen** im Stammbaum-Überblick, auf der Karte in **Worauf achten**, in der Zusammenfassung und
+  im Abschnitt des Berichts: „2 Fehler, 7 zu prüfen · 11 Hinweise“, ohne Fehler „keine Fehler“. Hinweise werden nicht
+  zu den Fehlern gezählt.
+- Ein Stammbaum, in dem nur Hinweise bleiben, hat die Zusammenfassung „Die Prüfung fand nichts, was den Stammbaum
+  bremst.“.
+- **Telefon:** das Fenster zeigt zuerst die Liste der Berichte, nach einem Tippen den Bericht mit **Zurück zu den
+  Berichten**. Auf einem Telefon, Tablet oder weiteren Computer, der über das Netz verbunden ist, lassen sich
+  KI-Befunde nicht entscheiden („Befunde lassen sich am Computer mit der Forschung entscheiden.“).
+- **Ansichtsmodus:** ein abgelegter Bericht lässt sich lesen, eine Prüfung nicht starten.
+- **Bedienung:** **Aktionen › Stammbaum-Prüfung**; **Stammbaum-Überblick → Datenqualität → Stammbaum-Prüfung →
+  Berichte ›** ([A5.8](#A5.8)); Personenseite › **Prüfung der Person**; Personenkarte; **⋯** einer Richtung.
+- **Gilt seit:** App 3.39.0
+
+<!-- zdroj: app:44aadd70 src/tree-health.ts keepHealthReports (2 na rozsah, 20 celkem, běžící/nepřečtená/nerozhodnutá AI se nevyřadí), pickMenuReport (D2), healthCountsText · 2c226c60 src/ui/tree-health-dialog-ui.ts (seznam zpráv, firstStep, effectData, effectTask, olderReadOnly, openCurrent, telefon backToReports) · 3db05bd1 src/ui/tree-actions.ts healthRows (health.title/checkTree, healthMenuSignal unread → dot, menuUnread, menuRunning) · eed850ab src/ui/person-page-ui.ts (pageTitle, pageNone, pageOpen, pageCheck, pageNew, pageQueued, pageRunning), menuPersonReport · a71f3f7b menuLineReport, lineRunning · 412d19a3 · 2a7fe47c · strings.ts health.reportsTitle, checkDots, olderTag, repMeta, repDone, repRunning, repStopped, repFailed, repsFilter, footKept, treeSteps, treeReport, repPersonGone, repLineGone, personGone, deviceDecide · app:ee8531f4 · CHANGELOG.cs.md 3.39.0 „Kontrola stromu na jednom místě“ · dirigent:spec/184 -->
+
+<a id="A5.1.11"></a>
+### A5.1.11 KI-Prüfung sofort oder nach der aktuellen Aufgabe
+
+Die Wahl **Prüfen…** beginnt ohne angekreuzte KI-Prüfung. **Empfohlen (n)** kreuzt die empfohlenen an, **Wie beim
+letzten Mal (n KI-Prüfungen)** die Wahl der letzten Prüfung. Über der Schaltfläche steht, was geschieht: „Nur
+eingebaute Prüfungen: sofort und kostenlos. Der Bericht öffnet sich.“, oder Umfang, Zahl der KI-Prüfungen, Schätzung
+und „verbraucht das Abonnement“ („Ganzer Stammbaum · 3 KI-Prüfungen · etwa 20–45 Min. · verbraucht das Abonnement. Die
+Befunde kommen in diesen Bericht; danach zeigt sie ein Punkt bei „Stammbaum-Prüfung“.“).
+
+Mit einer KI-Prüfung und einer Forschung, die gerade arbeitet, bietet die Wahl **Beginn**:
+
+| Wahl | Was geschieht |
+|---|---|
+| **Sofort (neben der laufenden Forschung)** (Vorgabe) | das Terminal der Forschung öffnet sich und ein zweiter Agent beginnt sofort; beide verbrauchen dasselbe Abonnement |
+| **Nach der aktuellen Aufgabe** | die Aufgabe kommt in der Warteschlange der Forschung an den Anfang: „Beginnt nach der aktuellen Aufgabe (2 Aufgaben davor, in etwa 20 Min.).“ |
+
+- **Grenzen:**
+  - Eine Forschung, die nichts tut, hat keine Wahl: „Die Forschung ruht gerade: Die Prüfung beginnt sofort im
+    Terminal der Forschung.“
+  - Wenn schon die meisten Agenten auf einmal laufen ([S4.4.12](S4-research-from-the-app.md#S4.4.12)), ist **Sofort**
+    abgeschaltet: „Es laufen bereits 2 Agenten (höchstens 2). Die Prüfung beginnt nach der aktuellen Aufgabe (…).“
+  - Eine große Prüfung über mehrere Sitzungen bei einer Forschung, die sie im selben Lauf nicht beendet: „Große
+    Prüfung: Den Rest erledigt die Forschung nach der aktuellen Aufgabe.“ Forschung 1.44.0 und neuer nimmt eine
+    Prüfung, die am Zeitlimit unfertig zurückkam, im selben Lauf wieder auf, höchstens bis zu ihrer Schätzung und
+    einer Sitzung mehr.
+  - Telefon, Tablet, weiterer Computer und eine ältere Forschung haben keine Wahl; die Prüfung kommt wie bisher in die
+    Warteschlange.
+  - Eine KI-Prüfung desselben Umfangs, die schon wartet oder läuft, öffnet sich statt einer zweiten („KI-Prüfung läuft
+    bereits · öffnen“, „KI-Prüfung wartet bereits · öffnen“). Solange sie läuft, lassen sich sofort nur die
+    eingebauten Prüfungen neu berechnen.
+  - Nach dem Drücken zeigt der Bericht „KI-Prüfung wird angelegt…“. Eine Forschung, die nicht rechtzeitig antwortet:
+    „Die Forschung hat nicht rechtzeitig geantwortet. Hat sie die KI-Prüfung angelegt, erscheint sie hier.“ (kein
+    Fehler). Eine sofort gestartete Prüfung hat in **KI-Befunde** „KI-Prüfung läuft im Terminal der Forschung · 3 von
+    7 Prüfungen fertig“.
+- **Bedienung:** **Prüfen…** › **KI-Prüfungen** › **Beginn**.
+- **Gilt seit:** App 3.39.0 (Forschung 1.44.0: der Lauf neben der laufenden Forschung und das Weitermachen im selben
+  Lauf)
+
+<!-- zdroj: app:d909fd5e, 2b94f7c0 src/research-health-ai.ts healthWhenOffer (choose/idle/after, limit, finishes = health.now), healthWhenDefault (now, kromě limitu), healthStartMark (now → work, after → health-run) · src/ui/tree-health-dialog-ui.ts healthDialogWhenHtml, healthDialogEstimateHtml, healthDialogAfterWait, aiLast, aiRecommended · src/ui/tree-health-findings-ui.ts runInTerminal, aiTimeout · strings.ts health.estBuiltinOnly, estWithAi, estBusy, whenLabel, now, after, nowTwoAgents, nowOpens, afterWait, idleNow, nowLimit, nowBigA, effectQueue, aiBusyOpen, aiWaitOpen, aiCreating, aiTimeout · research 1.44.0 CHANGELOG.cs.md „Kontrola stromu vedle výzkumu v práci“ (research:4bb83f65) -->
 
 <a id="A5.2"></a>
 ## A5.2 Verbindungen in der Familie
@@ -831,12 +972,12 @@ Der Abschnitt fasst die Prüfung und die Vollständigkeit des Stammbaums zusamme
 
 | Block | Was er zeigt |
 |---|---|
-| **Stammbaum-Prüfung** | „Zuletzt am 12.3.2025 · 3 empfohlene Schritte“ oder „Noch nicht durchgeführt“; **Bericht ›** (der letzte Bericht des ganzen Stammbaums), **Stammbaum prüfen…** ([A5.1.2](#A5.1.2)); nur ein Stammbaum mit Personen. Der Stand der KI-Prüfung der Forschung: „KI-Prüfung wartet in der Warteschlange“, „KI-Prüfung läuft · 3 von 7“ mit einem Balken oder „2 KI-Befunde warten auf Entscheidung“ ([A5.1.7](#A5.1.7)) |
-| **Konsistenz** | Zusammenfassung („2 Fehler, 1 zu prüfen, 3 Hinweise.“), die 5 schwersten Fehler und Befunde zu prüfen, „und n weitere…“, die Zeile „n Hinweise ›“; bei einem Befund am Haus „Haus: Lhota čp. 12“ ([A5.10](#A5.10), [S10.11](S10-houses.md#S10.11)), bei einer Nummer ohne Ort ihre Angabe („Wohnort 1851: čp. 27“) |
+| **Stammbaum-Prüfung** | „Zuletzt am 12.3. · ganzer Stammbaum · 3 empfohlene Schritte“ (ab App 3.39.0 der Bericht, den **Aktionen › Stammbaum-Prüfung** öffnet, mit seinem Umfang) oder „Noch kein Bericht“; **Berichte ›**, **Stammbaum prüfen…** ([A5.1.2](#A5.1.2)); nur ein Stammbaum mit Personen. Der Stand der KI-Prüfung der Forschung: „KI-Prüfung wartet in der Warteschlange“, „KI-Prüfung läuft · 3 von 7“ mit einem Balken, „KI-Prüfung fertig · 2 neue Befunde“ mit einem Punkt oder „2 KI-Befunde warten auf Entscheidung“ ([A5.1.7](#A5.1.7)) |
+| **Fehler in den Daten** (bis App 3.38.0 **Konsistenz**) | ab App 3.39.0 nur die Anzahlen („2 Fehler, 7 zu prüfen · 11 Hinweise“, sonst „keine Fehler“), **Im Bericht zeigen ›** und „11 Hinweise ›“. Bis App 3.38.0 Zusammenfassung, die 5 schwersten Fehler und Befunde zu prüfen, „und n weitere…“, bei einem Befund am Haus „Haus: Lhota čp. 12“ ([A5.10](#A5.10), [S10.11](S10-houses.md#S10.11)) |
 | **Vollständigkeit** | Anteil der Personen mit **Geburtsdatum**, **Sterbedatum (Verstorbene)**, **Geburtsort**, **Foto**; unter 50 % hervorgehoben; „Inhalt:“ (Fotos, Ereignisse, Quellen, Anhänge) |
 | **Sicherheit der Forschungsangaben**, **Wo Belege fehlen** | Belege, siehe [R3.8](R3-verification-and-citation.md#R3.8) und [A3](A3-evidence-in-the-app.md) |
 | **Struktur** | Zahl der Verbindungen; unverbundene Teile oder „Alle Personen sind zu einer Familie verbunden.“ |
-| **Schnellaktionen** | **Fehler in den Daten ›**, **Verwaiste Orte bereinigen (n)**, **In Familien aufteilen** |
+| **Schnellaktionen** | **Verwaiste Orte bereinigen (n)**, **In Familien aufteilen**; bis App 3.38.0 auch **Fehler in den Daten ›** |
 
 - **Grenzen:**
   - Über 10 MB an Fotos und Anhängen kommt ein Hinweis hinzu („Medien über 10 MB. Die Stammbaumdatei wird langsamer
@@ -853,12 +994,18 @@ Der Abschnitt fasst die Prüfung und die Vollständigkeit des Stammbaums zusamme
   - **Ab App 3.33.0:** den Stand der KI-Prüfung zeigt der Block nur im geöffneten Stammbaum, wenn die Forschung
     desselben Stammbaums läuft. Es ist die letzte KI-Prüfung der Forschung; offene Befunde zählt er, wenn sie geendet
     hat.
-- **Bedienung:** **Stammbaum-Überblick → Datenqualität**; im Angebot des Stammbaums auch direkt **Datenqualität**.
+  - **Ab App 3.39.0:** **Im Bericht zeigen ›** und „n Hinweise ›“ legen keinen neuen Bericht an, sondern berechnen die
+    eingebauten Prüfungen des letzten Berichts des ganzen Stammbaums an Ort und Stelle neu (derselbe Bericht und
+    dasselbe Datum, „eingebaute Prüfungen neu berechnet 14:05“) und lassen seine KI-Befunde. Einen neuen Bericht legen
+    sie nur an, wenn der Stammbaum keinen Bericht des ganzen Stammbaums hat. Ebenso die Karte in **Worauf achten** und
+    der Link aus der Ansicht Tabelle. Der Bericht hat **Stammbaum-Übersicht ›** zurück.
+- **Bedienung:** **Stammbaum-Überblick → Datenqualität**; im Angebot des Stammbaums bis App 3.38.0 auch direkt
+  **Datenqualität**, ab App 3.39.0 an ihrer Stelle **Stammbaum-Prüfung** ([A5.1.10](#A5.1.10)).
   Aktionen, die Daten ändern, gehen nur im geöffneten Stammbaum.
 - **Gilt seit:** App 3.13.0; Hinweise und Markierungen 3.17.0; „zu prüfen“ statt „Warnung“ 3.27.0; der Block
-  **Stammbaum-Prüfung** 3.33.0
+  **Stammbaum-Prüfung** 3.33.0; der Block **Fehler in den Daten** nur mit Anzahlen und **Im Bericht zeigen ›** 3.39.0
 
-<!-- zdroj: app:src/ui/tree-overview.ts:101 TOP_ISSUES, :108 LOW_SHARE, :1882 treeOverviewQualityHtml, :925 selectFocusCards · src/ui/tree-actions.ts:191 overview-quality · strings.ts treeOverview.consistencyTitle, completenessTitle, field*, contentLabel, mediaWarning, structureTitle, allConnected, quickActions, actValidation, actCleanPlaces, actSplitFamilies, cardValidation · 3.33.0: app:988b0f86 src/ui/tree-overview.ts blok check (q.persons === 0 → bez bloku, last = healthReports scope tree, lastRun, stepsCount, notRun, report, checkTree jen st.active, disabledHint), akce health, health-report, validation, validation-leads · strings.ts health.title, lastRun, notRun, report, checkTree, treeOverview.actValidation „Chyby v datech ›“ · app:33725830 src/ui/tree-overview.ts aiRun (st.active, liveSession health.last, !ended, treeId), rowQueued, rowRunning, rowFindings (counts.new) · app:63230199 src/ui/tree-overview.ts consistencyFindingSubject (findingHouse, houseNumberNoTown subject) · ověřeno na app:c10e7295 -->
+<!-- zdroj: app:src/ui/tree-overview.ts:101 TOP_ISSUES, :108 LOW_SHARE, :1882 treeOverviewQualityHtml, :925 selectFocusCards · src/ui/tree-actions.ts:191 overview-quality · strings.ts treeOverview.consistencyTitle, completenessTitle, field*, contentLabel, mediaWarning, structureTitle, allConnected, quickActions, actValidation, actCleanPlaces, actSplitFamilies, cardValidation · 3.33.0: app:988b0f86 src/ui/tree-overview.ts blok check (q.persons === 0 → bez bloku, last = healthReports scope tree, lastRun, stepsCount, notRun, report, checkTree jen st.active, disabledHint), akce health, health-report, validation, validation-leads · strings.ts health.title, lastRun, notRun, report, checkTree, treeOverview.actValidation „Chyby v datech ›“ · app:33725830 src/ui/tree-overview.ts aiRun (st.active, liveSession health.last, !ended, treeId), rowQueued, rowRunning, rowFindings (counts.new) · app:63230199 src/ui/tree-overview.ts consistencyFindingSubject (findingHouse, houseNumberNoTown subject) · ověřeno na app:c10e7295 · 3.39.0: app:44aadd70 src/ui/tree-overview.ts treeOverviewQualityHtml (errorsRow, healthCountsHtml, showInReport, overviewLeads), openTreeHealthErrors (rebuiltAt) · 3db05bd1 overviewLast, noReport, reports, rowDoneNew · strings.ts treeOverview.errorsRow, showInReport, health.linkQuality, rebuiltAt · app:ee8531f4 -->
 
 <a id="A5.9"></a>
 ## A5.9 `strom health` im Terminal
@@ -1476,7 +1623,8 @@ Sucht offene Fragen, die die Daten schon entschieden haben.
 - **Vorgabe:** empfohlen; etwa 1–2 Min. je 100 Personen.
 - **In der Forschung:** Entscheidungen ([R6.3](R6-awaiting-action.md#R6.3)), Hypothesen
   ([R10.3](R10-people-and-hypotheses.md#R10.3)), Widersprüche ([R5](R5-conflicts.md)). Ein angenommener Befund ist
-  eine Aufgabe; die Hypothese entscheidet auch dann ein Mensch.
+  eine Aufgabe; über die Hypothese entscheidet dann, wem die Wahl **Wer die Hypothesen entscheidet** das überlässt
+  ([R10.3.2](R10-people-and-hypotheses.md#R10.3.2)).
 - **Gilt seit:** App 3.33.0 (Forschung 1.38.0)
 
 <!-- zdroj: research:1b3685e0 assets/method/audit.md B · src/core/health.ts AUDIT_CATALOG B per100 [1, 2] -->

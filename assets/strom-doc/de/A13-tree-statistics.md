@@ -18,7 +18,7 @@ wie gezählt wird.
 - **Wo es sich öffnet:**
   - **Aktionen › Stammbaum › Statistik** (direkt unter **Stammbaum-Überblick**);
   - unter Stammbäume verwalten im Menü ⋯ beim Stammbaum, in der Gruppe mit **Stammbaum-Überblick**,
-    **Datenqualität**, **Sicherungen**, **Verlauf der Zusammenführungen** und **Änderungsverlauf**
+    **Stammbaum-Prüfung** (bis App 3.38.0 **Datenqualität**), **Sicherungen**, **Verlauf der Zusammenführungen** und **Änderungsverlauf**
     ([A14.1](A14-trees-and-structure.md#A14.1));
   - auf dem Telefon **Mehr › Ansicht › Statistik**; das Fenster beginnt bei der Schaltfläche **Thema**, Thema und
     Umfang werden in einer Liste von unten gewählt;

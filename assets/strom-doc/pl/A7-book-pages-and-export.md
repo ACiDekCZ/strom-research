@@ -646,7 +646,24 @@ ZIP `Drzewo – <imię> – <rok>.zip` zawiera folder `Drzewo – <imię>`:
   ([S7.11.2](S7-reliability-and-verification.md#S7.11.2)). GEDCOM i wachlarz bez zmian.
 - **Od aplikacji 3.37.0:** księga prezentu może mieć część **Wachlarz przodków** z obdarowanym w środku
   ([A7.4.3](#A7.4.3)); jest wyłączona, dopóki darczyńca nie włączy jej w **Ustawienia księgi…**.
+- **Od aplikacji 3.39.0:** krok ma sekcję **Wyróżnienia** z listami osób z wyróżnieniem
+  ([A11.11](A11-lists-of-people.md#A11.11)): **Dla obdarowanych** (zaznaczone) i **Robocza**, przy każdej liczba
+  osób w drzewie („3 z 4 osób w drzewie”) i ile chronionych żyjących zostanie pominiętych; lista automatyczna jest
+  „zapisana w stanie z chwili utworzenia”.
+  - Wybrane listy dają w aplikacji znaczniki, notatki i **Polecamy obejrzeć**
+    ([A11.11.5](A11-lists-of-people.md#A11.11.5)), a na liście przewodnim sekcję **Warto obejrzeć**
+    ([A7.9.4](#A7.9.4)).
+  - Listy bez wyróżnienia i niewybrane do Prezentu nie trafiają; wybrane trafiają jako listy stałe, bez zlecenia
+    i propozycji agenta ([A11.12.2](A11-lists-of-people.md#A11.12.2)).
+  - Wybór nie jest zapamiętywany: za każdym razem zaznaczone są listy dla obdarowanych. Bez listy z wyróżnieniem
+    sekcja odsyła do List osób („… można wyróżnić w **Listach osób ›**”).
+  - Krok 6 podsumowuje „N osób na k listach: …” i „Pominięto: N osób – chronione żyjące (…).” (osoba na kilku
+    listach raz), z **Popraw na liście ›**.
+  - Chroniona żyjąca osoba nie jest na żadnej liście Prezentu. Notatka listy lub o osobie, która wymienia chronioną
+    żyjącą osobę drzewa (z imienia i nazwiska lub numerem P…), zostaje pominięta, a krok 6 to mówi („Notatka listy …
+    ukryta – wymienia chronioną żyjącą osobę.”).
 
+<!-- zdroj 3.39.0: app:3b635a9e src/gift-alerts.ts (výběr: gift předvybrané, nepamatuje se; packageLists jen vybrané jako pevné, automatický ve stavu při vytvoření; bez chráněných; poznámka jmenující chráněnou jménem nebo P-číslem vynechána; souhrn osoba jednou), src/ui/gift-tree-ui.ts (oddíl Upozornění v kroku 4, souhrn v kroku 6, Opravit v seznamu) · src/person-lists-data.ts withoutAgentWork · strings.ts giftTree.alert.head, kindGift, kindWork, count, omitted, autoSaved, note, none, noneLink, review, leftOut, noteHidden, personNotesHidden, fix · ZADANI_DEV_seznam-upozornit.md §13, §16 · dirigent:spec/189 K1.6, K1.7 -->
 <!-- zdroj 3.37.0: app:001ec1a6 src/ui/gift-tree-ui.ts (krok 4 reliability), src/gift-memory.ts reliability, src/gift-package.ts · app:c87c1c87, b13eda85 src/gift-tree.ts giftSourcesTakenIds · strings.ts giftTree.pkg.reliability, reliabilityHint · dirigent:spec/167 §4 -->
 
 <!-- zdroj: app:src/gift-package.ts giftFileNames (složka, Začít zde, aplikace, stránky, kniha, vějíř na osobu u páru, Pro jiné programy/Rodokmen.ged), buildGiftPackage, estimateGiftSize · src/gift-tree.ts defaultGiftParts · src/filenames.ts unicodeFileName · strings.ts giftTree.files, giftTree.pkg.part, partsH, photosH, bookSettings, fanLook, zipH, zipNote, review.fileName · test/vysledek-1126-app-093.md (ZIP rozbalený ditto, macOS unzip) · dirigent:spec/093 K5.2, K5.3 · režim prohlížení: app:539a937f src/export.ts buildFocusAppBlob viewMode: true, src/ui/gift-tree-ui.ts review.appBrowse, dirigent:spec/153 K2.1 · 3.35.0: app:d51df223 src/ui/gift-tree-ui.ts gift-house-stories (treeHasHouses, pages nebo book; book.dlg.houseStoriesLiving, houseStoriesLivingHint), pagesSettings → showBookDialog(pages), src/gift-package.ts (settings.photos: bez webových obrázků domů a obcí a bez houseShots; bookHouseDefaults finishedHouses), src/gift-memory.ts houseStoriesLiving · strings.ts gift.pagesSettings · CHANGELOG.cs.md 3.35.0 · dirigent:spec/145 T8 -->
@@ -675,7 +692,12 @@ ZIP `Drzewo – <imię> – <rok>.zip` zawiera folder `Drzewo – <imię>`:
 - **Od aplikacji 3.37.0:** z włączonym przełącznikiem **Wiarygodność danych** list ma sekcję o znacznikach („Przy
   danych w aplikacji, na stronach i w księdze stoi małe oznaczenie: mówi, kto stoi za wartością.”) z legendą
   znaczników, które paczka ma ([S7.11](S7-reliability-and-verification.md#S7.11)).
+- **Od aplikacji 3.39.0:** z wybraną listą z wyróżnieniem ([A7.9.3](#A7.9.3)) list ma sekcję **Warto obejrzeć**:
+  dla każdej listy symbol, nazwa i notatka, potem najwyżej 5 osób z latami, pokrewieństwem z obdarowanym i notatką
+  o osobie, nazwisko z odnośnikiem do strony osoby. Kolejne osoby jako „i N więcej w aplikacji”, na końcu
+  **Obejrzyj w aplikacji ›**. Bez wybranej listy sekcji nie ma.
 
+<!-- zdroj 3.39.0: app:3b635a9e src/gift-cover.ts recommendSectionHtml (COVER_LIST_PEOPLE 5, cardYears, alertRelations, alertPages, recommendMore jen s aplikací, recommendGo), src/gift-package.ts alertPages · strings.ts giftTree.cover.recommendH, recommendMore, recommendGo · ZADANI_DEV_seznam-upozornit.md §15 · dirigent:spec/189 K1.7 -->
 <!-- zdroj 3.37.0: app:001ec1a6 src/gift-cover.ts (oddíl #znacky, outputLegendHtml) · strings.ts giftCover.marksLead · dirigent:spec/167 §4 -->
 
 <!-- zdroj: app:src/gift-cover.ts buildGiftCover, giftFacts, giftLetterTemplate, giftDefaultSalutation, giftMessage (všechny čtyři tokeny) · strings.ts giftTree.salutationToken, template.none, template.xmas, cover.*, letter.langH, langName, motif, salutationH, messageH, reinsert, dateH, numbersH, guide.signature · dirigent:prace/1126-app-093-darovat-rodokmen (rozhodnutí A3, B3b tisk A4) · dirigent:spec/093 K7.1–K7.4 -->

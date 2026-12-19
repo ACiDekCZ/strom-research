@@ -4,7 +4,7 @@
 A list of people keeps chosen people of the tree under one name so they can be worked with again and again: in the
 Table as its scope ([A6.7.19](A6-views.md#A6.7.19)), in export and as a checklist with ticking off. A list is made
 from a rule (family line, ancestors, descendants, research line, Table filter, when the people came into the tree,
-a custom rule of conditions), from search results or by hand. The chapter describes the Strom app 3.32.0.
+a custom rule of conditions), from search results or by hand. The chapter describes the Strom app 3.39.0.
 
 <!-- zdroj: dirigent:spec/084-seznamy-osob (K1.1–K8.4, rozhodnutí 14. a 16. 11.) · app:714a8ab2..60265541 (dirigent:prace/1116-app-084-seznamy) · app:docs/ZADANI_DEV_seznamy-osob.md §1–§13, §15, §16 · app:src/person-lists.ts, src/person-lists-data.ts · app:CHANGELOG.cs.md 3.30.0 „Pojmenované seznamy osob“ · 3.32.0 vlastní pravidla: dirigent:spec/136-pravidla-seznamu (fáze 1, K1.1–K1.10) · app:a07c78b2..efc14cff (merge 78807628) · app:CHANGELOG.cs.md 3.32.0 „Vlastní pravidla seznamů“ -->
 
@@ -465,6 +465,9 @@ on the right.
 - **Controls:** **Actions → Lists of people…**; on a phone **More → Lists of people**; in the Table **Scope ▾ →
   Manage lists…**. Keys in the overview: ↑ ↓ choose, Enter renames, Delete deletes, Esc closes the dialog. On a phone
   the overview and the list take turns on the whole screen (‹ **Back to the lists**), **⋯** is a bottom panel.
+- **From app 3.39.0:** the detail has the section **Highlight** ([A11.11](#A11.11)); a list with a brief for the agent
+  has the block **Brief** under its name and in **⋯** **Give to the agent…** or **Edit the brief…**
+  ([A11.12](#A11.12)).
 - **Since:** app 3.30.0; 3.32.0: the rule in words, the origin of a list, **Add condition…**, the question before
   deleting a list another list uses
 
@@ -665,8 +668,269 @@ of them has an **Undo** step.
   - Own templates are not in the tree ([A11.2.10](#A11.2.10)).
 - **Limits:** an older app (from 3.19.0) opens a tree with lists read-only and does not save it, so the lists are not
   lost ([A6.7.7](A6-views.md#A6.7.7)). A tree saved by app 3.32.0 (data version 26) opens read-only in an older app.
+- **From app 3.39.0 (data version 32)** a list also carries the highlight and the notes on people
+  ([A11.11](#A11.11)), the brief and the agent's proposals ([A11.12](#A11.12)). An older app opens such a tree
+  read-only.
 - **Since:** app 3.30.0; 3.32.0: custom rule, origin of a list and change time of a person in the data (data version
-  26)
+  26); 3.39.0: highlights and a list from the agent (data version 32)
 
 <!-- zdroj: app:0a1c0a22, c34a8e7a src/ged-lists.ts _STROM_LIST, mergeAppItems (_UPD, _DEL; chybějící nic nesmaže), src/data.ts personListsDeleted · src/ui/import-export.ts wholeFile · research:9e415881, 1d553cdc src/core/apprecords.ts lists.json · spec/168 K1.1, O4 -->
+<!-- zdroj: 3.39.0: app:abc71ebc src/version.ts v32 (PersonList.alert, personNotes; request, proposed v rámci v32) · CHANGELOG.cs.md 3.39.0 „Seznamy, které upozorňují na své osoby“ -->
 <!-- zdroj: app:src/types.ts STROM_DATA_VERSION 22 (seznamy, addedAt; app:714a8ab2) · src/data.ts:436 sanitizePersonLists při načtení · src/person-lists-data.ts onPersonDeleted, onPersonsMerged, keepPersonListData · src/research-link.ts:1903 keepPersonListData · strings.ts lists.toast.personDeleted · src/tree-manager.ts isTreeNewer, src/data.ts isNewerData · app:714a8ab2 · ZADANI_DEV „Data a rozhraní“, §16a, §16b · 3.32.0: src/version.ts v26 (PersonList.custom, origin, customUnknown, Person.changedAt aditivně; vlastní pravidlo dynamic false s personIds), src/person-lists-data.ts sanitizeCustomRule (celé, nebo customUnknown), withCustomSnapshot, onPersonsMerged, keepPersonListData (custom, origin, changedAt), src/types.ts ListTemplate v nastavení · app:5b16c6fc, efc14cff · spec 136 K1.8 -->
+
+<a id="A11.11"></a>
+## A11.11 A list that highlights
+
+A list can **highlight** its people: they get a mark with the list's symbol, and hovering shows why the list
+highlights them. Highlights for work and highlights for recipients are the same thing; they differ only in where they
+show.
+
+- A fixed list, a checklist and an automatic list can highlight, **Added in the last 30 days** too. An automatic list
+  (e.g. **Place and surroundings** with **including places under it**, [A11.2.7](#A11.2.7)) has a symbol and a list
+  note, but no notes on people.
+- Switching it off deletes nothing: “Highlights off – symbol, notes and settings are kept.” A list without people
+  shows nowhere and the Gift does not offer it.
+- In the overview of the lists the symbol stands before the name and the kind has the word **highlights** (“fixed ·
+  highlights · changed …”).
+- Every change of the highlight (switching on, the symbol, notes, **Where to highlight**, **For recipients**,
+  **Highlight…**) is one **Undo** step.
+- **Limits:** in a read-only tree ([A11.1](#A11.1)) the detail has the summary **Highlights** instead of the switch,
+  and the notes only as text.
+- **Controls:** **Lists of people** → the list's detail → the switch **Highlight**; from the person menu
+  **Highlight…** ([A11.11.2](#A11.11.2)).
+- **Since:** app 3.39.0
+
+<!-- zdroj: dirigent:spec/189-znacky-seznamu K1.1–K1.12 (K1.11 podmínka „stát (dnes)“ a „Upozornit podle státu narození“ neimplementovány: prace/1217-app-189-u3 „odloženo §12“) · app:abc71ebc, da1e3412 src/types.ts PersonListAlert, src/person-list-alerts.ts alertLists, src/ui/person-lists-ui.ts (oddíl ua-sec, rowMeta kindWord) · src/person-lists-data.ts sanitizePersonList (personNotes u automatického pryč) · strings.ts lists.alert.title, offHint, kindWord, ro, autoInfo, empty, offToast, onToast, savedToast · app:docs/ZADANI_DEV_seznam-upozornit.md §1, §18 · CHANGELOG.cs.md 3.39.0 „Seznamy, které upozorňují na své osoby“ -->
+
+<a id="A11.11.1"></a>
+### A11.11.1 Symbol, notes and where to highlight
+
+A highlight has a symbol, a list note, in a fixed list a note on each person, and options for where it shows.
+
+- **Symbol:** **Ready-made symbols** ⭐ Interesting story, 🎖 Soldier, 📜 Record, 📷 Photo, 🏠 House, ❓ To verify,
+  🕯 Remembrance; **Other emoji…** (one emoji); **Short text…** (1–3 letters or digits, e.g. “PL”); **No symbol**
+  (the app's general mark). A ready-made symbol fills an empty list name with its own name.
+- The app does not take a flag as an emoji: “Some systems show flags as letters – a short text such as PL works
+  better.” and offers **Use short text “PL”**.
+- **List note:** what the highlight says about the people, at most 500 characters. **Note on a person:** only in a
+  fixed list, under the person's name in the detail (**+ Add note**), at most 300 characters. A longer text is saved
+  shortened and the app says so (“The note is kept at 500 characters.”).
+- **Where to highlight** (while working, in edit mode): **Card in the tree** (on by default) and **Table** (off by
+  default).
+- **Gift:** **For recipients (gift and browse mode)**, off by default. Such a list is preselected in the Gift and
+  view mode shows only these lists ([A11.11.5](#A11.11.5)); the other highlights are for work. A list for recipients
+  has “Order = tour order in the gift” above its people.
+- **A deleted person** disappears together with the note (“Removed from 2 lists with highlights too.”); for **merged
+  people** the notes of both in the same list are joined with a dividing line.
+- **Controls:** the list's detail, the section **Highlight**: **Symbol**, **List note**, **Where to highlight**,
+  **Gift**; a note on a person: Enter saves, Shift+Enter a new line, Esc cancels.
+- **Since:** app 3.39.0
+
+<!-- zdroj: app:da1e3412 src/ui/person-lists-ui.ts (Symbol, Poznámka seznamu, Kde, Dárek, + Přidat poznámku), src/person-list-alerts.ts presetName, flagText · src/person-lists-data.ts ALERT_NOTE_MAX 500, ALERT_PERSON_NOTE_MAX 300, onPersonDeleted, onPersonsMerged (a + „—“ + b) · src/types.ts PersonListAlert.where výchozí {card: true, table: false}, gift false · strings.ts lists.alert.presets, prepared, otherEmoji, shortText, shortTextSub, none, noneSub, flag, useText, note, where, card, table, whereHint, giftKey, gift, giftHint, orderHint, addNote, noteKeys, noteClipped, deletedIn · ZADANI_DEV_seznam-upozornit.md §2–§4, §18 -->
+
+<a id="A11.11.2"></a>
+### A11.11.2 Highlight… from the person menu
+
+**Highlight…** in the person menu adds the person to a list with a highlight, with a note on the person, without
+going through Lists of people.
+
+- The window **Highlight a person** offers the fixed lists with the highlight switched on (symbol, name, number of
+  people and **for recipients** or **for work**; at a list the person is already in, “already in the list”). Under
+  them **Note on the person (optional)**.
+- **+ New highlight…:** a symbol, **List name** (filled in from the symbol), **Where** (**Card in the tree**,
+  **Table**, **For recipients**) and the note on the person; **Create and highlight** makes a fixed list with a
+  highlight. The list note and further options can be added in Lists of people.
+- A person already in the list: a field with their current note, **Save**, and **Remove from highlights** (removes
+  the person from the list).
+- Each action is one **Undo** step with a notice (“{person}: highlighted in {list}”).
+- **Limits:** in view mode and in a read-only tree **Highlight…** is not in the menu.
+- **Controls:** the person menu (a click on the card; on a phone the bottom sheet) → **Highlight…**
+- **Since:** app 3.39.0
+
+<!-- zdroj: app:da1e3412 src/ui/person-list-add.ts personListAlertRow (listsReadOnly, isBrowse) · src/ui/person-list-alert-ui.ts (jen !listIsAuto && alert.on) · strings.ts lists.alert.menu, dlgTitle, pickMeta, inList, newAlert, listName, whereShort, newHint, personNote, highlight, createHighlight, save, remove, toast, removedToast · ZADANI_DEV_seznam-upozornit.md §5 · spec 189 K1.8 (V1) -->
+
+<a id="A11.11.3"></a>
+### A11.11.3 The mark on the card, the bubble and the panel
+
+A person from a list with a highlight has a tag with the symbols of their lists in the top left corner of the card.
+
+- **Tag:** at most 2 symbols and “+k” (a narrow card 1 symbol). Order: lists for recipients first, then lists for
+  work, within them by name. Zoomed out, only a dot with the first symbol stays.
+- **Bubble** on hover (mouse only): **Highlights**, for each list the symbol, name, the list note on one line and the
+  note on the person; at most 3 lists, then “and k more”; “Click: details”.
+- **Panel** after a click on the tag (on a phone a bottom sheet): a tab for each list, a header with the symbol and
+  name, “1 of 3” and **‹ ›** to the previous and next person of the list in its order (the tree moves to the
+  person). Below it the whole list note, the person's name and years and their note (“No note on this person.”).
+  - While working: **Edit note** in place, **Highlight in tree**, **Open list**, **Remove from list**; an automatic
+    list has neither a note on the person nor removing.
+  - In view mode: **Open person**.
+  - Esc closes, ← → moves between the people.
+- **Collapsed branch:** the tab of collapsed parents, siblings or children shows the symbol (for several lists the
+  general mark) and the number of highlighted people in the collapsed part; the tab's bubble names the first three
+  (“Highlighted: …”). A click expands the branch and opens the panel on the first of them.
+- A click on the card outside the tag selects the person as before. Print, picture and poster have no mark.
+- **Controls:** the list's detail → **Where to highlight** → **Card in the tree**
+- **Since:** app 3.39.0
+
+<!-- zdroj: app:da1e3412 src/person-list-alerts.ts alertLists (gift první, pak localeCompare jména), alertPillHtml (2 symboly + „+k“, úzká 1), alertDotHtml, alertTipHtml (3 seznamy, more, click) · src/renderer.ts alertBranchHtml (seznam 1: symbol, víc: obecná značka; jména 3 + a další), klik ua-branch (rozbalí, openAlertPanel první) · src/ui/person-list-alert-ui.ts openAlertPanel · strings.ts lists.alert.head, more, click, pos, prev, next, noPersonNote, editNote, highlightTree, openList, removeFromList, openPerson, branch, branchLine · ZADANI_DEV_seznam-upozornit.md §6–§9 · dirigent:prace/1217-app-189-u3 (zjednodušení §9) -->
+
+<a id="A11.11.4"></a>
+### A11.11.4 Highlights in the Table
+
+For a list with the option **Table** the Table shows the symbols after the person's name (at most 2 and “+k”);
+hovering shows the bubble, a click the panel, as on the card ([A11.11.3](#A11.11.3)).
+
+- The column **Highlights** (group Person, hidden by default): the symbol and name of the first list with the note
+  on the person, and “+k”. It sorts by the number of lists, then by name.
+- The people of one list are shown by the Table's scope set to the list ([A6.7.19](A6-views.md#A6.7.19)).
+- **Controls:** the list's detail → **Where to highlight** → **Table**; the column **Highlights** in the Table's
+  panel **Columns**.
+- **Since:** app 3.39.0
+
+<!-- zdroj: app:da1e3412 src/ui/table-view/table-columns.ts tableAlerts (where table; v prohlížení gift), alertCell (sortKey počet + název), sloupec alert (group person, width 340) · src/person-list-alerts.ts alertCellSymsHtml, alertColumnText · strings.ts table.col.alert „Upozornění“, lists.alert.column · dirigent:prace/1217-app-189-u3 (D7: sloupec není ve výchozím pohledu) · ZADANI_DEV_seznam-upozornit.md §10 -->
+
+<a id="A11.11.5"></a>
+### A11.11.5 Recommended to look at: view mode and the Gift
+
+In view mode ([A9.9](A9-using-the-app.md#A9.9)), in saved HTML and in the app from the Gift only the lists **For
+recipients** show, read-only; lists for work are not visible.
+
+- **Recommended** in the bar (with the symbol of the first list for recipients and the number of people; on a phone
+  the row **Recommended to look at (n)** in the **More** sheet) opens the panel **Recommended to look at**: for each
+  list the name, the note and the people with years and note; a click on a person moves the tree and opens the
+  person's panel.
+- **Look at N people ▶** starts a tour: a card at the bottom shows the list, “2 of 7”, the name, years, the note on
+  the person (for the first person of a list also the list note) and, for a person in several lists, “also” with the
+  other symbols. Each step focuses on the person and expands their branch; **‹ Previous**, **Next ›**, **End tour**
+  (← → and Esc). The end returns the focus to where it was.
+- **Order:** the lists for recipients by name, the people in the list's order (sorting by hand, [A11.4](#A11.4)); a
+  person in several lists only once, at the first.
+- **In the Gift** the person also has their relationship to the recipient (“Tereza's great-great-uncle”), worked out
+  when the Gift is made; in one's own tree in view mode there is no relationship. The Gift's cover letter has a
+  section **Worth a look** ([A7.9.4](A7-book-pages-and-export.md#A7.9.4)).
+- **Limits:** without a list for recipients with people there is no button. In the Gift a protected living person
+  has no mark, no note and no place in the tour ([A7.9.3](A7-book-pages-and-export.md#A7.9.3)).
+- **Controls:** the list's detail → **Gift** → **For recipients (gift and browse mode)**; in view mode
+  **Recommended**.
+- **Since:** app 3.39.0
+
+<!-- zdroj: app:da1e3412 src/ui/person-list-alert-ui.ts (recommend: jen isBrowse, tourSteps: seznamy v pořadí alertLists, osoba jednou s notes všech, listNote u první), src/person-list-alerts.ts alertIndex mode browse (jen gift) · app:3b635a9e src/gift-alerts.ts (V3 relations při tvorbě), startAlertTour (konec vrátí obdarovaného), D3 vztah ne ve vlastním stromu · strings.ts lists.alert.recommend, recommendAria, recommendTitle, recommendRow, recommendLead, tourStart, tourEnd, tourPrev, tourNext, tourClose, tourAlso, tourPos · ZADANI_DEV_seznam-upozornit.md §11, §14 · dirigent:prace/1217-app-189-u4 (pořadí prohlídky = pořadí panelu: pro obdarované, pak podle názvu) -->
+
+<a id="A11.12"></a>
+## A11.12 A list from the agent
+
+A list can be given to the research's agent in words (“Soldiers of the First World War with a documented source”).
+The agent goes through the tree and adds to a fixed list the people the brief fits, each with a reason and a source.
+The list can then be edited further by hand.
+
+- The brief stays with the list; the list is not automatic, but it can be added to again at any time (**Add from the
+  brief**, [A11.12.3](#A11.12.3)).
+- People from the agent have the mark **AI** (de **KI**) until a person confirms them ([A11.12.2](#A11.12.2)).
+- The agent changes nothing else in the tree; it does not bring back people removed by hand.
+- Only a person gives a list its brief, never the agent ([A11.12.4](#A11.12.4)).
+- **Limits:** needs Strom Research 1.44.0 or later with an agent (not a Strom archive nor a research waiting for an
+  agent), the computer with the research and a tree that can be changed. With an older research the action is not
+  offered. When the research is not running, it is offered greyed out: “A list from the agent can be asked for while
+  the research is running.”
+- **Controls:** **Lists of people** → **New list…** → **Brief for the agent**; ⋯ of a fixed list → **Give to the
+  agent…** (a list with a brief: **Edit the brief…**); terminal `strom list`.
+- **Since:** app 3.39.0, research 1.44.0
+
+<!-- zdroj: dirigent:spec/190-seznamy-od-agenta K1.1, K1.2, W2, W3, W5, W6 (W4 popis seznamu a odhad délky zatím ne: rozhodnutí 17. 12., prace/1217-app-190-u4 „Navazuje“) · app:102d8393, ae228731, 93f96358, 814353ad src/ui/person-list-agent-ui.ts listAgentGateOf (agent, onComputer, LISTS_AGENT_FEATURE, deviceAllows, readOnly; offRun), listAgentMenuMode (ne automatický), src/ui/person-list-agent-detail.ts · strings.ts lists.agent.tile, tileSub, offRun, menuGive, menuEdit, reqHint, proposedSr · app:e702cb3b (odznak KI/AI podle jazyka) · research:f895fdf4, e8e4f34e (`strom list`, druh úkolu list) · CHANGELOG.cs.md 3.39.0, research CHANGELOG.cs.md 1.44.0 „Seznamy a odpovědi z aplikace Strom“ -->
+
+<a id="A11.12.1"></a>
+### A11.12.1 The brief and the task in the research queue
+
+The brief is written in the window **New list…** on the tile **Brief for the agent** (“the agent picks people from a
+description”).
+
+- **Which people the list should hold:** the brief in words, at most 2,000 characters (a counter from 1,600).
+  **Examples** insert a ready brief: **Soldiers of the First World War**, **Born in a place, no source**, **Emigrants
+  to America**, **Women without a maiden name**.
+- The list's name is taken from the brief when none is written. On the tile **Highlight** can be switched on at once
+  with a symbol and options ([A11.11](#A11.11)), so the list is ready for the Gift straight away.
+- **Create list** gives the task: “Task given. The list “{name}” appears once the agent has worked on it.” The task
+  goes first in the research queue. Until then the list is in the overview of Lists of people with the state
+  **waiting in the queue** or **the agent is working**: “The list appears once the agent has worked on it; it comes
+  with the next sync of the tree. Until then only this app keeps it.”
+- In the research's **Queue** the task has the row “List “{name}”: {brief}” with **Open the list ›**. A dropped task:
+  “Task dropped – the list “{name}” will not be made.” (**Undo** brings it back).
+- When the agent brings the list: “List “{name}” from the agent: N people, k to check” with **Open ›**. In the detail
+  the list has “Created by the agent · {date}” under its name.
+- The button is grey with a reason: the research is not running, the brief is missing, the brief is longer than
+  2,000 characters, a list with this name exists, the list is too large, the research has no agent now. When the
+  research is busy, the app tries again (“The research is busy – next try in {s} s.”, **Don’t try again**).
+- **Limits:** only the computer with the research gives the task; on a device ([S5](S5-phone.md)) the brief can only
+  be edited (“Adding works on the computer with the research.”). The agent adds only to a fixed list.
+- **Controls:** **Lists of people** → **New list…** → **Brief for the agent** → **Create list**; ⋯ of a list →
+  **Give to the agent…** / **Edit the brief…** (**Save only**, **Save and add**); terminal `strom list task`.
+- **Since:** app 3.39.0, research 1.44.0
+
+<!-- zdroj: app:ae228731, cdfe4deb src/ui/person-list-agent-ui.ts (LIST_REQUEST_MAX 2000, LIST_REQUEST_COUNT_FROM 1600 briefCountText, listAgentWhy pořadí důvodů, listAgentErrorView, insertListTemplate, newListAgentDefaultName deriveListName, alertBlockHtml, pendingListsShown, listQueueRowText) · src/ui/person-list-agent-detail.ts computerOnly · strings.ts lists.agent.reqLabel, tplLabel, tpl, create, whyEmpty, whyTaken, whyOver, whyOff, whyLarge, whyAgent, errBusy, errBusyStop, toastSent, stQueued, stRunning, pendLead, toastArrived, open, queueRow, openList, toastDropped, saveOnly, saveAndFill, computerOnly, errAuto · lists.origin.agent · research: `strom help list task` („as a task first in the queue“) -->
+
+<a id="A11.12.2"></a>
+### A11.12.2 The agent's proposals: To check and Confirm
+
+People the agent added are proposals: in the list's detail they have the mark **AI** after the name, under the name
+the reason (the note on the person) with the tree's sources it rests on, and **✓ Confirm**.
+
+- **To check n** shows only the unconfirmed proposals; **Confirm all (n)** confirms them at once (one **Undo** step).
+- Editing the note of a proposed person confirms them.
+- The detail shows the **Brief** (two lines, **Whole brief ›**) and “Given {date} · agent last {date}”.
+- When the agent found nobody: “The agent has not found anyone the brief fits yet.”
+- **Limits:** the reason is at most 300 characters including the names of the sources, at most 5 sources. Outside
+  Lists of people the mark **AI** does not show. The Gift, **Send to a relative** and outputs that protect the living
+  carry the list without the brief and without proposals, as a finished fixed list; the backup keeps both.
+- **Controls:** the list's detail: **✓ Confirm**, **To check n**, **Confirm all (n)**; terminal `strom list show`.
+- **Since:** app 3.39.0, research 1.44.0
+
+<!-- zdroj: app:93f96358 src/ui/person-list-agent-detail.ts (§6: značka AI za jménem, ✓ Potvrdit, důvod = poznámka osoby s prameny, filtr Ke kontrole, Potvrdit vše; mimo Seznamy osob značka nikde) · src/data.ts:3121 potvrzení jedním krokem Zpět, :3263 úprava poznámky navržené osoby ji potvrdí · src/person-lists-data.ts withoutAgentWork (Dárek, sdílení, chráněné výstupy; záloha drží) · strings.ts lists.agent.reqKey, reqMeta, wholeReq, proposedTitle, confirm, filterReview, confirmAll, toastConfirmed, noneFound · research:prace/1217-vyzkum-190-u1 (poznámka ≤ 300 grafémů, prameny ≤ 5) · spec 190 W3, rozhodnutí 17. 12. N2 -->
+
+<a id="A11.12.3"></a>
+### A11.12.3 Add from the brief and Removed by hand
+
+**Add from the brief** runs the agent again over the saved brief: it adds only new people; the people in the list and
+those removed by hand stay as they are.
+
+- A person removed by hand from a list with a brief or with the agent's proposals is remembered: the notice “… The
+  agent will not add them again.” The detail has the link **Removed by hand: n ›** with the list of these people and
+  **Put back in the list**; “Adding from the brief or from the rule does not bring them back.”
+- The result of adding: “{list}: the agent added N people”, or “{list}: the agent found no more people”.
+- An open task of the list shows its state in place of **Add from the brief**. The brief is not given again while the
+  task is in the queue (“Brief saved; the list’s task is already in the queue.”).
+- **Edit the brief…**: the new brief applies to the next additions.
+- **Controls:** the list's detail → **Brief** → **Add from the brief**; ⋯ of a list → **Edit the brief…**;
+  terminal `strom list task "{list}"`.
+- **Since:** app 3.39.0, research 1.44.0
+
+<!-- zdroj: app:814353ad, ae847bdd src/data.ts removePersonsFromList (toastRemovedAgent u seznamu s request nebo proposed) · src/ui/person-list-agent-detail.ts (otevřený úkol místo Doplnit) · strings.ts lists.agent.fill, fillHint, toastRemovedAgent, removedLink, removedTitle, removedLead, putBack, toastPutBack, toastAdded, toastNone, toastAgain, editLead · research: `strom help list task` („the same task while it is open, else a new one“), list.removed · spec 190 K1.2, W2 -->
+
+<a id="A11.12.4"></a>
+### A11.12.4 Lists in the terminal: strom list
+
+The research knows the app's lists, and the agent works with them through the commands `strom list`.
+
+| Command | What it does |
+|---|---|
+| `strom list ls` | the lists: number of people, brief, rows proposed by the agent |
+| `strom list show <list>` | who is in the list and why (note, proposal or a person), who was removed by hand, the brief |
+| `strom list create <name>` | a new empty fixed list (`--request` the brief; a person only) |
+| `strom list add <list> P…` | adds people with a reason (`--why`, at most 300 characters) and a source (`--source S…`) |
+| `strom list remove <list> P…` | removes people |
+| `strom list note <list> P… "<text>"` | a note on a person in the list (`""` deletes it) |
+| `strom list task [<list>]` | the list's brief as a task first in the queue (`--new <name> --request "<words>"`) |
+
+- **Enforced by the code:**
+  - the agent's rows are proposals until a person confirms them; the agent must give a reason;
+  - the agent does not overwrite a person's note, does not remove someone a person added, and does not add again
+    someone a person removed;
+  - the agent only reads an automatic list;
+  - `strom list task` and `strom list create --request` are refused to every agent (in a session and in its
+    terminal): the brief is a person's word. In a Strom archive a list's task is not given;
+  - a list's name is unique in the research (regardless of case and diacritics), the brief at most 2,000 characters;
+  - a person is written into a list only when they are in the tree, a source only an existing one (S…).
+- Lists go between the app and the research with the ordinary sync ([A11.10](#A11.10)).
+- **Controls:** terminal `strom list …`; details `strom help list <command>`.
+- **Since:** research 1.44.0
+
+<!-- zdroj: research:f895fdf4, 5dd025bc, e8e4f34e src/commands (strom list ls|show|create|add|remove|note|task), `strom help list` a `strom help list <příkaz>` · dirigent:prace/1217-vyzkum-190-u1 Výsledek (model hrozby: list.by-person, list.removed, list.auto, list.session, list.agent, list.large; poznámka ≤ 300, název ≤ 120, zadání ≤ 2000, osoba jen existující P…, prameny S… ≤ 5) · prace/1217-vyzkum-190-u1-opravy (list task a create --request odmítne každého agenta, isAgent) · research:CHANGELOG.cs.md 1.44.0 -->

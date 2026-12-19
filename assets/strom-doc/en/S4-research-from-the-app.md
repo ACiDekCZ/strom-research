@@ -1232,6 +1232,42 @@ and that starts the run ([R7.10.4](R7-when-the-agent-works.md#R7.10.4)). The age
 <!-- zdroj: app:e4360924 src/ui/research-directions-ui.ts lineRunOffer (block empty + scopedWaiting kind line → held s waiting; waitingForImages → lineRunStandsImages), lineRunControl (odkaz research-direction__run-waiting → openWaitingScope) · strings.ts live.lineRunStands, lineRunStandsImages · e2e/live-runs.spec.ts -->
 <!-- zdroj: app:4de0835a src/ui/research-directions-ui.ts (managedDirectionDetail blok běhu, openManagedDirectionMenu položka před dirWork, managedDirectionMeta lineRunWorkingMeta + lineRunInNow, lineRunWhy) · src/research-runs.ts lineRunBlock (ended, running, canStart/why z mostu, paused > empty > limit), atRunLimit · src/ui/queue-work-dialog.ts showLineRunDialog, syncLineRunDialog (lineRunKicker, lineRunAgent, lineRunAgentDefault, lineRunAgentKept, lineRunAutoHint, lineRunRest, runsAddUp, lineRunStart, lineRunConfirm) · beginRunWork (work?research=G&agent=), lineRunStarting, lineRunStartingSub, lineRunNotStarted · strings.ts live.lineRun*, runsLimitReached, runsSettingsLink, dirWorkHint · app:docs/ZADANI_DEV_beh-po-liniich.md §1, §2, Kolo 2 B · dirigent:spec/126 K2.1, K2.2, K2.4, K2.7, K2.8 · research: researches[].run/canStart/why/agent, agents[] -->
 
+<a id="S4.3.4"></a>
+### S4.3.4 Suggested directions
+
+At the end of the section **Directions** in the **Research overview** is a folded row **Suggested directions (N)** with
+the research's suggestions ([R2.3.3](R2-lines-and-queue.md#R2.3.3)): "The research suggests them from the tree's data
+where no direction leads. Creating one costs nothing." Each suggestion has its kind (ancestors or descendants), the
+person with years, why ("3 ancestors without parents, generations 4–6", "branch outside the directions: 12 tasks, +6
+people") and an estimate ("about 5 tasks").
+
+| Action | What it does |
+|---|---|
+| **Create** | creates the direction from the suggestion; a bubble with **Work on this direction** |
+| **Edit and create…** | opens the new direction form filled in from the suggestion ("From the suggestion: …") |
+| **✕** (**Close the suggestion**) | closes the suggestion at once, a bubble "Suggestion closed. It comes back only when the branch changes." with **Undo** |
+| **Create all…** | a preview ("3 directions will be created at the end of the order:", a direction that already runs "skipped"), then the directions one after another; without **Undo** |
+
+- **Limits:**
+  - **Closed (N)** under the list: "A closed suggestion comes back by itself after 30 days at the earliest, and only
+    when the branch changes a lot (twice as many ancestors without parents or tasks, a new generation)."; **Back to
+    the suggestions** brings it back at once. A suggestion that came back by itself has its why ("since closed: +2
+    ancestors without parents").
+  - A branch's suggestion is the same suggestion as in **Awaiting action** ([S4.3.2](#S4.3.2)): what is decided in
+    one place goes from the other; **Undo** brings both back.
+  - A direction that already exists: "The direction was not created." with **Show it**. A suggestion that no longer
+    holds meanwhile: "The suggestion no longer applies: the tree has changed meanwhile." A partial refusal of
+    **Create all…** stays in the window with the list of those not created.
+  - Without suggestions and in the archive there is no row. When the bridge is not running, the last suggestions stay
+    to read ("as of 14:05"), without actions and without **Create all…**.
+  - Phone: **Create** and the sheet **⋯** (**Edit and create…**, **Close the suggestion**, **Show in tree**); a device
+    that may not create directions only reads the suggestions.
+- **Controls:** **Research overview › Directions › Suggested directions (N)** · terminal `strom research suggest`
+  ([R2.3.3](R2-lines-and-queue.md#R2.3.3)).
+- **Since:** app 3.39.0 (research 1.44.0)
+
+<!-- zdroj: app:5997b4fe src/research-suggest.ts (/status.suggest, directions.suggest, nejvýš 5, POST directions/suggest/<S…>, ?closed=1) · deb0e4a1, 2bb2aa97, 1039053e, f2b3996e src/ui/research-directions-ui.ts · strings.ts directions.sugRow, sugIntro, sugWhyOpen, sugWhyBranch, sugEstimate, sugCreate, sugEditCreate, sugClose, sugFrom, sugToastClosed, sugGone, sugClosed, sugClosedNote, sugReopen, sugBack*, sugAll*, sugAsOf, sugCloseItem, dirNotCreated · app:ee8531f4 · CHANGELOG.cs.md 3.39.0 „Navržené linie“ · dirigent:spec/183 -->
+
 <a id="S4.4"></a>
 ## S4.4 Awaiting action in the app
 
@@ -1351,7 +1387,20 @@ with in the app and what only in the research is said in [R6.5](R6-awaiting-acti
     ([S4.4.16](#S4.4.16)); the chip **Archives and offices** is called **Letters**;
   - a task that wants to take back a fact or a record has **Yes, take back** and **No, keep** above the answer field
     ([S4.9.6](#S4.9.6)).
+- **From app 3.39.0:**
+  - an open task item has the task's number quietly at the end of its details line (`T0412`, the tooltip **Task
+    number**), the same as in the research (`strom task show`);
+  - what a person did at an item and the research accepted stays, after the notice disappears, as a quiet line until
+    the overview is closed: “Answered 14:02 · the task is back in the queue”, “Returned to the agent 14:02 · the task
+    is back in the queue”, “Images added 14:02 · the task is back in the queue” (on another day with the day too). An
+    item that has gone has its line at the top of the section (**Just done**: what it was, the task's number and what
+    happened); an item marked as sent that awaits a reply has in its detail “Marked as sent 14:02 · awaiting a
+    reply”. At most 20 lines for one research, only the last one at an item; undoing the action deletes the line. The
+    lines are only in the main window, not in the overview's own window ([S4.1.6](#S4.1.6));
+  - the link `?…&show=waiting&task=T…` opens the task's item with its detail
+    ([S1.2.1](S1-connecting-app-and-research.md#S1.2.1)).
 
+<!-- zdroj: app:4d689f7c src/ui/research-overview-ui.ts (taskNo v meta řádku detailu, waitingDoneGoneEl na vrcholu oddílu, waitingDoneLineEl jen sent v detailu; clearWaitingDone při zavření), src/waiting-done.ts (WAITING_DONE_MAX 20, jedna poznámka na položku, forgetWaitingDone), src/ui/research-waiting-write-ui.ts noteWaitingDone (answered, retried, images při woken, sent) · strings.ts live.waitingTask.taskNo, doneList, done.* · e2e/waiting-done-line.spec.ts -->
 <!-- zdroj: app:7cbdb386 src/person-page.ts waitingOpen (i bez sledování, researchBridgeUp), src/ui/person-page-ui.ts (openWaitingScope person) -->
 <!-- zdroj: 3.38.0 (1209): app:5fd52189 src/ui/research-ui.ts showPersonWaitingItems (live, jinak overviewDrawsResearch: viewing nebo researchBridgeUp; jinak showPersonWaiting) · src/ui/research-overview-ui.ts openWaitingScope (sledovaný, jinak overviewViewing; neotevřený → openResearchOverview; group: i phase: pryč), sectionPartOpen fáze při scope person · src/research-waiting.ts waitingGroupOpenByDefault(person) · src/ui/research-offline-ui.ts answerGrowingBranch, changeBranchMode, showBranchTasks přes researchSession · app:74110722 src/research-device.ts noteResearchWaiting (personIds), src/ui/overview-window-view.ts setWindowWaitingFocus (extras.waitingFocus) · strings.ts live.waitingPhaseTodo, waitingPhaseSent · e2e/card-waiting-answer.spec.ts · CHANGELOG.cs.md 3.38.0 · dirigent:prace/1209-app-drobnosti-338, 338b -->
 <!-- zdroj: 3.38.0: app:43112f04 src/ui/card-signals-ui.ts answerPersonWaiting (jedna položka bez terminal → go; jinak showPersonWaitingItems) · src/ui/waiting-task-ui.ts waitingAnswerAction → { go, terminal } (is-terminal akce řádku; answerResearchTask terminal kromě researchTaskAnswersInApp: import, houseStory s domem) · src/ui/research-ui.ts showPersonWaitingItems (živé sezení stromu, ne prohlížení; 1 položka → showOverviewWaitingItem; víc → openWaitingScope person jen s researchPersonRef, jinak showPersonWaiting), panel: Odpovědět s researchLinkMark('task') i u waitingFocusIds · src/ui/research-overview-ui.ts showOverviewWaitingItem (okno Přehledu nebo okno sekce → revealWaitingInWindows), revealOverviewWaitingItem (filtr, hledání, scope pryč; detail; scrollIntoView) · src/ui/context-menu.ts signal-waiting-list · src/ui/sat-research-main.ts · e2e/card-waiting-answer.spec.ts · CHANGELOG.cs.md 3.38.0 · dirigent:prace/1208-app-znacka-ceka -->
@@ -2050,6 +2099,62 @@ once through the bridge, without the terminal ([R12.11](R12-where-the-agent-work
 - **Since:** app 3.38.0 (research 1.43.0)
 
 <!-- zdroj: app:e49ea768, 795d1b55, 212fdb4d src/ui/research-tree-settings-ui.ts renderResearchAgentRows (agentSelect jen se 2+ agenty, model a effort výběry, bez effort řádku, scope přepínač; zařízení: text + agentOnPc), pickResearchAgentDefault, setResearchAgentDefault (POST settings/agent, zamčeno, agentSaved, odmítnutí zpět s důvodem, busy → dirRetry), src/ui/agent-default-view.ts · strings.ts install.agentRowLabel, read.colModel, read.colThorough, read.thorough, read.bySettings, research.agentForTree, agentScopeAll, agentScopeTree, agentWhyMissing, agentWhyCli, agentWhyOther, agentDefaultDown, agentSaved, agentOnPc · research:198013dc src/core/live.ts POST <token>/settings/agent {agent, model?, effort?, for: all|tree} (jen aplikace v prohlížeči na tomto počítači; zařízení 403), /status work.choices · dirigent:spec/181 -->
+
+<a id="S4.4.18"></a>
+### S4.4.18 Answering in the app
+
+A letter, a question to the family and another query waiting for an answer can be answered right in the app, without
+the terminal. **Answer** is their first action; in the **Research overview** the form is unfolded right in the item's
+detail.
+
+| Part of the form | What it shows |
+|---|---|
+| the research's question | the whole wording above the field (three lines, **more** / **less**), to whom and when it went |
+| field | a heading by kind: **Reply from the office or archive**, **Answer about the letter**, **What the family said**, **Answer to the task**; at most 4000 characters |
+| files | **Add a file**: under the field the name, size and removal; they go before the text and become material of the task's people ([R6.7.1](R6-awaiting-action.md#R6.7.1)) |
+| sentence | "The answer is saved with the task and the task goes back to the queue as the first one. The agent takes it up in its next work." (with an older research without "as the first one" and with "It cannot be changed afterwards.") |
+| buttons | **Send answer**, **Process now**, **Cancel**; the item's other actions as links under the form |
+
+- **After sending:** a bubble "Answered · task T0012 is first in the queue" with **Queue ›** (shows the task's row in
+  the **Queue**). The task goes to the start of the queue, behind the tasks a person put forward before it
+  ([R6.7.4](R6-awaiting-action.md#R6.7.4)).
+- **Process now:** sends the answer and opens the run dialog on just this task ("with the answer of 14:05"); the agent
+  starts in the research terminal ([S4.2.3](#S4.2.3)). When an agent is working and another run cannot start, it does
+  **Do next** instead ([S4.2.2](#S4.2.2)).
+- **Queue:** a task with an answer the agent has not taken up yet has the tag **Answered** instead of "next" and the
+  line "Answered 14:05 in the app · the agent takes it up" (or "on the device …", "in the research"); in the
+  **Research overview** the answer's text under it. Under the row and in its **⋯** are:
+  - **Edit answer**: "The fix replaces the answer. The task keeps its place in the queue." The full wording is
+    prefilled only for an answer sent in this window, otherwise the beginning ("The saved answer is longer; only its
+    beginning is here.");
+  - **Take back**: "The answer is removed and the task waits again." Only where the research allows it ("This answer
+    cannot be taken back, only edited.").
+- **Person page and Table:** they show a person's task with an answer in the research section ("Answered · the agent
+  takes it up" with the text), with **Edit answer** and **Take back**; a person's waiting task has **Answer** after its
+  text. The Table shows an empty ring at a person with only answered tasks and in the bubble the section **Answered**.
+- **An answer given elsewhere meanwhile:** the form shows it ("The task already has an answer (12 Mar, 14:05):") with
+  **Replace with this one** and **Keep** ("The text written stays; “Keep” saves it as a draft.").
+- **Limits:**
+  - Once an agent takes the task up, the answer can no longer be edited or taken back ("The agent is already working
+    on the answer; it cannot be changed or taken back now."), the tag goes and the answer stays.
+  - When the answer was changed elsewhere meanwhile, nothing is written ("The answer was changed elsewhere meanwhile;
+    nothing was written.").
+  - Not in a saved page, in a read-only tree or in view mode. Checking a website and an archive's permission have
+    their own choices ([R6.2.2](R6-awaiting-action.md#R6.2.2), [R6.3.1](R6-awaiting-action.md#R6.3.1)).
+  - An older research (without editing answers) writes the answer as before: without the first place in the queue,
+    without the tag and without editing.
+  - A tablet, a narrow window and a phone held sideways have the form in a sheet from below, the buttons one under
+    another.
+- **Phone and other devices:** the screen **Research** answers the same way (the heading and example by kind, the
+  research's question, the queue sentence) through the research's gate; **Process now** only when the device may
+  start the agent. The section **Answered** under **Waiting** shows the answered tasks of the queue with **Edit
+  answer** and **Take back**, when the device may change answers ([S5](S5-phone.md)).
+- **Controls:** **Research overview › Awaiting action**, the small panel, **!** on the person card, the person page,
+  Table › **Answer** · **Queue** › **Edit answer**, **Take back** · terminal: `strom task wake T… --answer "…"
+  --first`, `strom task answer` ([R6.7.4](R6-awaiting-action.md#R6.7.4)).
+- **Since:** app 3.39.0 (research 1.44.0)
+
+@@Z10@@
 
 <a id="S4.5"></a>
 ## S4.5 Actions that open the research

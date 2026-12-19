@@ -161,11 +161,12 @@ test("decided by an agent (the person lets it decide): the child with birth pare
   }
 });
 
-test("the gate APP_SHOWS_MOVE: not set yet — the production app and an unknown version get the item other; set, from its version", () => {
+test("the gate APP_SHOWS_MOVE: the production app from 3.39.0 — an older one and an unknown version get the item other", () => {
   const prod = new Settings({ STROM_APP_URL: "https://stromapp.info/run/" }, {});
-  assert.equal(APP_SHOWS_MOVE, undefined, "set when the app's release with it is out (strom:je-venku-brany)");
+  assert.equal(APP_SHOWS_MOVE, "3.39.0");
   assert.equal(APP_SHOWS_MOVE_BETA, undefined);
-  for (const v of [undefined, "3.40.0", "9.0.0", "nonsense"]) assert.equal(appShowsMove(prod, v), false, String(v));
+  for (const v of [undefined, "3.38.9", "3.39.0-beta.9", "nonsense"]) assert.equal(appShowsMove(prod, v), false, String(v));
+  for (const v of ["3.39.0", "9.0.0"]) assert.equal(appShowsMove(prod, v), true, v);
   assert.equal(appShowsMove(prod, "3.40.0", "3.40.0"), true);
   assert.equal(appShowsMove(prod, "3.39.9", "3.40.0"), false);
 });

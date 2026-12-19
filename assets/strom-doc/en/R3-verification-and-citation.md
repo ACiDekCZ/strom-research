@@ -400,11 +400,19 @@ independent reading. A fact goes above Probable only when two independent readin
 - **When the method wants it:** before Proven for a fact on one hard cell; in a verification task from a person review
   (Probable facts that cite a source with an image: agreement → Proven, difference → conflict); for a user's
   transcription ([R3.5.1](#R3.5.1)); for facts only another model read ([R3.5.3](#R3.5.3)).
+- **The review's verification only once (enforced by the code):** the review does not propose for verification a fact
+  already verified against its originals (the blind reading agreed, or the fact stayed with a reason,
+  [S7.7](S7-reliability-and-verification.md#S7.7)), nor a fact a person confirmed. Again only when the fact cites a
+  new original. A verification task and a task of a second reading ([R3.5.3](#R3.5.3)) keep their facts:
+  `strom task edit T… --where` does not replace them with a book and refuses it (adding a book to the facts works);
+  the session has the books of their records in its brief (`strom brief`). The facts that the text of a review task
+  names count as taken, even where an older task was given a book in their place.
 - **Controls:** terminal: `strom read M… --blind --crop x,y,w,h --question "…"`; a person review: menu **Review one
   person: check and complete what is known of them**, `strom review`.
-- **Since:** research 1.0.0; the verification task from a person review 1.1.0
+- **Since:** research 1.0.0; the verification task from a person review 1.1.0; 1.44.0: the review's verification only
+  once, the task keeps its facts
 
-<!-- zdroj: research:assets/method/verify.md:3-18 · recording.md:62-65 · src/commands/read.ts:192, :206, :334, :506 · src/core/reader.ts:194 readerPrompt · src/core/review.ts:205 singleReadings, :269 · src/core/phrases.ts review.verify.* · cs.json ui.menu.review -->
+<!-- zdroj: research:assets/method/verify.md:3-18 · recording.md:62-65 · src/commands/read.ts:192, :206, :334, :506 · src/core/reader.ts:194 readerPrompt · src/core/review.ts:205 singleReadings, :269 · src/core/phrases.ts review.verify.* · cs.json ui.menu.review · research:d5af181b src/core/review.ts verifiedAlready (verified.cites ⊇ originály), singleReadings (ne confirmed), factsTaken (where + E… z textu) · src/commands/tasks.ts task edit --where (isCheckedId: ztracené údaje → odmítnutí, rada strom brief) · src/core/frontier.ts taskRecordsets/factRecordsets · CHANGELOG.cs.md 1.44.0 -->
 
 <a id="R3.5.1"></a>
 ### R3.5.1 Transcriptions and readings from the app
@@ -485,7 +493,10 @@ agent at their word.
   with …, what the facts of … rest on". The task is done when the agent has read the record of each fact blind with
   this model (`strom read M… --blind`, [R3.5](#R3.5)): agreement → a note at the fact; difference → a conflict with
   both readings ([R5](R5-conflicts.md)). A fact on one reading goes to a verification task first; once the
-  verification is done or dropped, the review offers it for a second reading too.
+  verification is done or dropped, the review offers it for a second reading too. A fact verified against its
+  originals in a session of the model read with now ([S7.7](S7-reliability-and-verification.md#S7.7)) is not offered
+  for reading again with that model, nor are other facts on the same originals: that model has read them blind
+  already.
 - **When the hint goes:** the hint and the review count the same. A fact already taken up by a task of a second
   reading of the same model (in any state) is not counted. A done task counts the sources of its facts as read by
   that model, so other facts on the same sources go too. The task keeps its model; for a task from an older version
@@ -494,9 +505,10 @@ agent at their word.
   --reread --dry-run`; the model for scans `strom config set model.vision <model>`.
 - **Since:** research 1.1.0 (`strom review --reread`, the hint in the overview); 1.40.0: the hint names the facts and
   the command, counts the same as the review (marriages too) and goes once a second reading took them up; a done
-  task counts the sources as read by that model
+  task counts the sources as read by that model; 1.44.0: a fact verified against its originals with the same model is
+  not offered for reading again
 
-<!-- zdroj: research:96392930 src/core/review.ts readByOtherModels, REREAD_SAID 20, rereadsTaken (hotový úkol → zdroje čtené modelem), restsOnOthers (proven|probable, zdroj s media, readByOthers bez neznámého modelu), proposals reread (verified: ověření CLOSED), RereadFact (manželství pod prvním partnerem) · src/commands/meta.ts REREAD_PEOPLE 8, REREAD_LISTED 5, rereadList, Orientation.reread, řádek jen mimo archiv (actsAsArchive) · src/core/model.ts Task.model · assets/lang/cs.json ui.o.reread, ui.o.reread.offer, review.reread.what, review.reread.done · `strom help review` (--reread, --model) · CHANGELOG.cs.md 1.40.0 · research:745496f0 (K065) · dirigent:prace/1202-vyzkum-k065-druhe-cteni › Výsledek -->
+<!-- zdroj: research:96392930 src/core/review.ts readByOtherModels, REREAD_SAID 20, rereadsTaken (hotový úkol → zdroje čtené modelem), restsOnOthers (proven|probable, zdroj s media, readByOthers bez neznámého modelu), proposals reread (verified: ověření CLOSED), RereadFact (manželství pod prvním partnerem) · src/commands/meta.ts REREAD_PEOPLE 8, REREAD_LISTED 5, rereadList, Orientation.reread, řádek jen mimo archiv (actsAsArchive) · src/core/model.ts Task.model · assets/lang/cs.json ui.o.reread, ui.o.reread.offer, review.reread.what, review.reread.done · `strom help review` (--reread, --model) · CHANGELOG.cs.md 1.40.0 · research:745496f0 (K065) · dirigent:prace/1202-vyzkum-k065-druhe-cteni › Výsledek · research:d5af181b src/core/review.ts rereadsTaken (verified.model týž → verified.cites čtené tím modelem), CHANGELOG.cs.md 1.44.0 -->
 
 <a id="R3.6"></a>
 ## R3.6 A negative search

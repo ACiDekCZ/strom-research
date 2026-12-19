@@ -17,7 +17,7 @@ is counted.
 
 - **Where it opens:**
   - **Actions › Tree › Statistics** (right below **Tree overview**);
-  - in Manage trees in the ⋯ menu at a tree, in the group with **Tree overview**, **Data quality**, **Backups**,
+  - in Manage trees in the ⋯ menu at a tree, in the group with **Tree overview**, **Tree check** (up to app 3.38.0 **Data quality**), **Backups**,
     **Merge history** and **Change history** ([A14.1](A14-trees-and-structure.md#A14.1));
   - on a phone **More › View › Statistics**; the window starts on the button **Topic**, the topic and the scope are
     chosen in a sheet from the bottom;

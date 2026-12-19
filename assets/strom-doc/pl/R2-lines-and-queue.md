@@ -196,7 +196,9 @@ Zadania nie bierze się, dopóki:
   powiązanie z drzewem, potem bada się dalej. Zadanie, które to powiązanie weryfikuje, się bierze;
 - brakuje skanów księgi, którą ma czytać, i czeka się na decyzję, jak je zdobyć;
 - archiwum, z którego czyta, jest chwilowo niedostępne;
-- jest poza liniami z wyborem **nigdy** ([R2.3](#R2.3)).
+- jest poza liniami z wyborem **nigdy** ([R2.3](#R2.3));
+- zmiana w drzewie oznaczyła je do ponownej oceny, a człowiek jeszcze nie zdecydował ([R2.2.5](#R2.2.5)); zadanie
+  człowieka zostaje w kolejce.
 
 Materiały (zadanie typu materiały) i zadanie rozpoczęte nie czekają nigdy.
 
@@ -226,6 +228,61 @@ tej samej księgi. Skany są już pobrane, a agent czyta je z dysku.
 - **Obowiązuje od:** badanie 1.35.0
 
 <!-- zdroj: research:b1749433 src/core/queue.ts SAME_BOOK_MAX 5, sameBookTurn (ended[0], kniha se snímky: setsWithImages count > 0; inRow < 5), rankTasks inBook (!blocked, !forHistory), cmp (za a.blocked a lineRank u priority, před score), why „the same book as the last session …“ · src/core/mediaindex.ts setsWithImages · src/core/config.ts queue.sameBook (no výchozí) · CHANGELOG.cs.md 1.35.0 -->
+
+<a id="R2.2.5"></a>
+### R2.2.5 Zadania do ponownej oceny po zmianie drzewa
+
+Zadanie powstaje z tego, co drzewo wiedziało w dniu jego utworzenia. Gdy drzewo potem się zmieni, strom sam, za darmo
+i bez agenta oznaczy otwarte zadania, których zmiana dotyczy, jako „do ponownej oceny”, z powodem. Oznaczone zadanie
+czeka poza kolejką, dopóki człowiek go nie zachowa, nie porzuci albo nie przyjmie propozycji agenta. Zbędna sesja się
+tak nie uruchomi.
+
+| Zmiana w drzewie | Które otwarte zadania oznaczy | Powód przy zadaniu |
+|---|---|---|
+| hipoteza rozstrzygnięta, porzucona albo ponownie otwarta | zadania o hipotezie lub o jej osobach | hipoteza H… rozstrzygnięta: B / porzucona / ponownie otwarta |
+| sprzeczność rozwiązana | zadania o sprzeczności lub o jej osobach | sprzeczność X… rozwiązana |
+| osoby scalone | zadania scalonej osoby | P… scalona z P… |
+| osoba usunięta z drzewa albo już w żadnej rodzinie | zadania o niej | P… odłączona od drzewa |
+| zadanie wykonane | otwarte zadania tej samej pracy | ta sama praca co T… |
+| księga przeszukana bez wyniku | inne zadania tej samej księgi i tych samych osób | przeszukano bez skutku (księga) |
+| dana potwierdzona oryginałem | zadania, które tę daną (E…) wymieniają | E… potwierdzone oryginałem |
+
+- **Pilnuje kod:**
+  - **ta sama praca:** ten sam poziom, co najmniej jedna wspólna osoba i pytanie, które brzmi tak samo, albo prawie
+    tak samo, gdy oba są w księdze; jak przy `strom task add` ([R2.2](#R2.2)). Kilka pytań o jedną osobę w jednej
+    księdze (chrzest, ślub) to nie ta sama praca. `strom task done` takie zadania wymieni („open tasks of the same
+    work: …”);
+  - dziecko przeniesione z jednej rodziny do drugiej zostaje w drzewie; jego zadania nie są oznaczane;
+  - oznaczenie trzyma najwyżej 10 ostatnich zmian; kolejna zmiana tego samego zadania zostaje do niego dopisana.
+    Archiwum Strom niczego nie oznacza;
+  - **zadania człowieka** (polecenie człowieka, materiały, wysłany wniosek) dostają oznaczenie, ale zostają w kolejce
+    na swoim miejscu. Porzuca się je i scala tylko pojedynczo, nigdy hurtem według propozycji;
+  - **zachowane** zadanie traci oznaczenie i ta sama zmiana już go ponownie nie oznaczy; inna zmiana tak;
+  - **porzucone** zadanie nosi powód według ostatniej zmiany; porzucił je człowiek. Jeśli hipoteza, z powodu której
+    zostało porzucone, zostanie potem rozstrzygnięta inaczej (albo ponownie otwarta), porzucone zadanie dostanie
+    propozycję **przywrócić**;
+  - każdą decyzję (także o kilku zadaniach naraz) można cofnąć w całości, dopóki zadania w międzyczasie się nie
+    zmieniły.
+- **Ponowna ocena przez agenta:** `strom task review` tworzy jeden przebieg agenta nad oznaczonymi zadaniami bez
+  propozycji i stawia go w kolejce na pierwszym miejscu; weźmie go `strom run`. Agent pracuje tylko na drzewie (żadne
+  archiwum, skany ani sieć) i tylko proponuje: zachować, przeformułować (nowa treść), porzucić albo scalić z innym
+  otwartym zadaniem, przy każdym jednym zdaniem dlaczego. Rozstrzyga człowiek. Jeden przebieg weźmie najwyżej
+  60 zadań, resztę następny. `--dry` poda, ile zadań, i szacunek minut pracy agenta, niczego nie zapisze; `--stop`
+  odłoży czekający przebieg, rozpoczęty dobiegnie do końca, a gotowe propozycje zostaną.
+- **Samo przed `strom run`:** gdy czekają co najmniej 3 oznaczone zadania bez propozycji, oznaczone od ostatniej
+  ponownej oceny, i żadna ponowna ocena nie czeka ani nie trwa, `strom run` najpierw zakolejkuje ponowną ocenę: „T…:
+  3 zadania oznaczone przez zmianę w drzewie — najpierw ponowna ocena (tylko propozycje)”. Nie dotyczy przebiegu
+  z wybranymi zadaniami, linią, tylko dziejami albo tylko miejscami.
+- **W sesji:** brief zadania poda, co się zmieniło od jego utworzenia: rozstrzygnięte hipotezy, rozwiązane
+  sprzeczności i dane jego osób potwierdzone źródłem znalezionym od tamtej pory (najwyżej 8 wierszy, najnowsze
+  pierwsze). Agent tak zwróci zbędne zadanie bez pracy w archiwum.
+- **Obsługa:** terminal: `strom task list --review` (zadania, zmiany i propozycje), `strom task review` (przebieg
+  agenta, `--dry`, `--stop`), `--keep T…`, `--drop T…`, `--apply [T…]` (według propozycji; bez numerów wszystkie
+  z propozycją), `--undo <id>` (id wypisuje każda decyzja); menu **Co czeka** → **Zadania do ponownej oceny**.
+  Aplikacja: [R6.3.6](R6-awaiting-action.md#R6.3.6).
+- **Obowiązuje od:** badanie 1.44.0
+
+<!-- zdroj: research:14b7bc31, 9d132914 src/core/taskreview.ts (REVIEW_KINDS, marksOf: hypothesis, conflict, merge, detach — dítě v jiné rodině ne, task.done → duplicate, searched — negativní hledání úkolu v knize, proven — úkoly jmenující E…; CHANGES_MAX 10, isHumanTask instruction/intake/sent, awaitsReview, sameWork SAME_QUESTION/SAME_QUESTION_IN_BOOK, decideReview keep/drop/proposal, dropReason, restore u hypotézy rozhodnuté jinak, undoReview, RUN_TASKS_MAX 60, AUTO_REVIEW_FROM 3, autoReviewRun, stopReviewRun, reviewEstimate, changedSince max 8) · src/core/queue.ts awaitsReview mimo frontu · src/commands/session.ts step review · src/commands/tasks.ts task done openLikeDone · src/brief/taskreview.ts REVIEW_WEB_RULE · assets/lang/cs.json ui.taskreview.* · strom help task review · CHANGELOG.cs.md 1.44.0 „Přehodnocení úkolů“ -->
 
 <a id="R2.3"></a>
 ## R2.3 Praca poza liniami
@@ -307,6 +364,30 @@ dwukrotnej wielkości. Gałąź z własnym wyborem i wybór **nigdy** propozycji
 - **Obowiązuje od:** badanie 1.26.0
 
 <!-- zdroj: research:src/core/offline.ts:449-455 grows · config.ts SUGGEST_TASKS=10, SUGGEST_PERSONS=5 · cs.json ui.wait.branch.done.keep · src/commands/offline.ts:142 offline answer (person) · app:src/ui/research-offline-ui.ts answerGrowingBranch · strings.ts live.setSuggest, live.branchAddPaused -->
+
+<a id="R2.3.3"></a>
+### R2.3.3 Propozycje linii: `strom research suggest`
+
+Badanie proponuje nowe linie z drzewa takiego, jakie jest: według reguł, bez agenta, niczego nie zapisuje.
+
+| Rodzaj | Kiedy powstaje |
+|---|---|
+| koniec drzewa (S-A-P…) | przodkowie osoby głównej i jej partnerów do 10 pokoleń bez znanych rodziców, których nie obejmuje żadna trwająca linia; jedna propozycja na każdą część rodowodu bez linii, gdy ma co najmniej dwa końce albo linia od razu dostałaby dwa zadania |
+| gałąź (S-B-P…) | gałąź poza liniami, która urosła, ta sama propozycja co w **Czeka na załatwienie** ([R2.3.2](#R2.3.2)) |
+
+- **Granice:**
+  - najwyżej 3 propozycje jednego rodzaju i 5 łącznie, najbliższe osobie głównej najpierw;
+  - propozycja, którą człowiek zamknie, wraca raz: najwcześniej po `queue.suggestAgainDays` dniach (domyślnie 30, od
+    1 do 365) i tylko gdy gałąź urosła dwukrotnie (przodków bez rodziców lub zadań) albo sięgnęła wyższego pokolenia;
+  - nie w archiwum i nie przy `queue.suggestLines no`;
+  - zamknąć i przywrócić propozycję może tylko człowiek.
+- **Obsługa:** terminal: `strom research suggest`, `--closed`, `strom research suggest S-A-P… --close`,
+  `--reopen`; linia z propozycji `strom research new … --person … --direction … --suggestion S-…` (przy gałęzi
+  `--branch B-…`); `strom config set queue.suggestAgainDays <n>`. Aplikacja: **Propozycje linii (N)**
+  ([S4.3.4](S4-research-from-the-app.md#S4.3.4)).
+- **Obowiązuje od:** badanie 1.44.0
+
+<!-- zdroj: strom help research suggest · research:4bb83f65 src/core/suggest.ts · src/core/config.ts SUGGEST_AGAIN_DAYS 30, SUGGEST_AGAIN_DAYS_MAX 365, queue.suggestLines, queue.suggestAgainDays · CHANGELOG.cs.md 1.44.0 „Navržené linie“ · dirigent:spec/183 -->
 
 <a id="R2.4"></a>
 ## R2.4 Dlaczego zadanie stoi tam, gdzie stoi

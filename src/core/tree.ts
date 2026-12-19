@@ -39,7 +39,7 @@ export const SEAL_FOREIGN = "seal.foreign";
 
 // between releases the candidate being made (a bridge run from the sources says what it is: the Strom app goes by it);
 // at a release the release's own (package.json)
-export const VERSION = "1.43.0";
+export const VERSION = "1.45.0-beta.1";
 
 /** What a new research is settled with from the start: nothing an older strom counted otherwise to set right in it. */
 export const NEW_TREE_SETTLED: readonly string[] = ["readers-1", "proven-originals-1", "origins-1", "verify-originals-1", "origins-tree-1", "name-status-1"];
@@ -328,6 +328,11 @@ export class Tree {
     return [...this.undo.keys()].map((f) => this.relative(f));
   }
 
+  /** The tree's lock file (.strom/tree.lock). */
+  get treeLockFile(): string {
+    return this.lockFile();
+  }
+
   /** Whether this process holds the tree's lock now. */
   get holdsLock(): boolean {
     return this.lockDepth > 0;
@@ -338,9 +343,10 @@ export class Tree {
    * Run under the tree lock (re-entrant). ID counters are flushed on the way out.
    * Several strom processes write to one tree side by side (agents in their
    * conversations, a run on its own): whoever takes the lock reads the records
-   * afresh, so nobody writes over what another one wrote meanwhile.
+   * afresh, so nobody writes over what another one wrote meanwhile. `yields`: held by work that writes nothing of the
+   * research and gives way to a writer waiting for it (the history's packing: core/history.ts, lock.ts wantedFile).
    */
-  withTreeLock<T>(fn: () => T): T {
+  withTreeLock<T>(fn: () => T, opts: { yields?: boolean } = {}): T {
     if (this.lockDepth > 0) {
       this.lockDepth++;
       try {
@@ -349,7 +355,7 @@ export class Tree {
         this.lockDepth--;
       }
     }
-    return withLock(this.lockFile(), { owner: `strom ${this.actor}`, waitMs: this.lockWait(), staleMs: 60_000 }, () => {
+    return withLock(this.lockFile(), { owner: `strom ${this.actor}`, waitMs: this.lockWait(), staleMs: 60_000, ...(opts.yields ? { yields: true } : {}) }, () => {
       this.lockDepth = 1;
       this.fresh();
       try {

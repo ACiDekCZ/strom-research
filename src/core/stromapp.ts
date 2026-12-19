@@ -570,10 +570,9 @@ export function appKnowsPrimaryName(settings: Settings, version?: string): boole
  * research writes BOTH to every app (an older one skips it in silence: it sees no choice and shows the name after the
  * marriage); a BOTH an app sends is the user's choice whatever its version, and an app that sends one knows them — but
  * from an older one the research's both is compared as the "none" it saw (its own choice of a name then the user's).
- * The app 3.39.0 (prepared: set with "### Strom 3.39.0 je venku"); another copy of the app gets it from
- * APP_PRIMARY_BOTH_BETA.
+ * The app 3.39.0; another copy of the app gets it from APP_PRIMARY_BOTH_BETA.
  */
-export const APP_KNOWS_PRIMARY_BOTH: string | undefined = undefined;
+export const APP_KNOWS_PRIMARY_BOTH: string | undefined = "3.39.0";
 
 /** The first beta of the app that writes BOTH (another copy of the app gets it from it); undefined: none yet. */
 export const APP_PRIMARY_BOTH_BETA: string | undefined = undefined;
@@ -1366,10 +1365,9 @@ export function appShowsHouseStory(settings: Settings, version?: string, gate: s
  * The Strom app reads the kinds of a house's pictures (spec 145 T15, the app's ZADANI_VYZKUM_145-domy.md, its
  * 3.39.0-beta.2): look.images[].kind (photo | map) and private, summary.picture's kind and private. An app before: no
  * picture for private use at all (nor its material), a view from the map in look.images only — never its
- * summary.picture. Set by "Strom X.Y.Z je venku" (strom:je-venku-brany); beta and development copies from
- * APP_SHOWS_PICTURE_KIND_BETA. An app of unknown version: not (it would show a picture for private use as any other).
+ * summary.picture. The app 3.39.0; beta and development copies from APP_SHOWS_PICTURE_KIND_BETA. An app of unknown version: not (it would show a picture for private use as any other).
  */
-export const APP_SHOWS_PICTURE_KIND: string | undefined = undefined;
+export const APP_SHOWS_PICTURE_KIND: string | undefined = "3.39.0";
 export const APP_SHOWS_PICTURE_KIND_BETA: string | undefined = "3.39.0-beta.2";
 
 /** Does the Strom app of this version read the kinds of a house's pictures (map, private)? */
@@ -1381,10 +1379,10 @@ export function appShowsPictureKind(settings: Settings, version: string | undefi
  * The first Strom app that shows the tasks to look at again after a change of the tree itself (spec 194 V2, V7, the
  * app's ZADANI_VYZKUM_prehodnoceni-ukolu.md: its group in What waits, /status.review, GET /review): an older one gets one
  * item of What waits instead (kind other, W-review: how many and the terminal's command), so they never vanish unsaid
- * (Q7). Unset until "Strom X je venku". Beta and development copies from APP_READS_REVIEW_BETA. An app of unknown
+ * (Q7). The app 3.39.0; beta and development copies from APP_READS_REVIEW_BETA. An app of unknown
  * version: not (the item says them; an app that shows them loses nothing but the item twice).
  */
-export const APP_READS_REVIEW: string | undefined = undefined;
+export const APP_READS_REVIEW: string | undefined = "3.39.0";
 export const APP_READS_REVIEW_BETA: string | undefined = undefined;
 
 /** Does the Strom app of this version show the tasks to look at again itself (no item W-review needed)? */
@@ -1395,10 +1393,10 @@ export function appReadsReview(settings: Settings, version: string | undefined, 
 /**
  * The Strom app shows the move of a child after a hypothesis's decision (spec 194 K5.1, the app's
  * ZADANI_VYZKUM_prehodnoceni-ukolu.md V6–V7): the item of What waits kind "move" with its "Move" / "Leave". An app
- * before: the same offer as an item "other" with its sentence and the terminal's command. Set by "Strom X.Y.Z je venku"
- * (strom:je-venku-brany); beta and development copies from APP_SHOWS_MOVE_BETA. An app of unknown version: not.
+ * before: the same offer as an item "other" with its sentence and the terminal's command. The app 3.39.0; beta and
+ * development copies from APP_SHOWS_MOVE_BETA. An app of unknown version: not.
  */
-export const APP_SHOWS_MOVE: string | undefined = undefined;
+export const APP_SHOWS_MOVE: string | undefined = "3.39.0";
 export const APP_SHOWS_MOVE_BETA: string | undefined = undefined;
 
 /** Does the Strom app of this version show the move of a child after a decision (What waits, kind move)? */

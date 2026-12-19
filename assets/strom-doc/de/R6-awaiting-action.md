@@ -295,6 +295,58 @@ zu entscheiden**, siehe [R3.4.1](R3-verification-and-citation.md#R3.4.1)). Entsc
 
 <!-- zdroj: research:dec54543 src/core/waiting.ts (kind import, group app, section decide), src/cli/menu-waiting.ts (sync as-import --apply|--own) · assets/lang/cs.json ui.waiting.import, ui.wait.kind.import · app:strings.ts live.importAsk -->
 
+<a id="R6.3.6"></a>
+### R6.3.6 Aufgaben zur Überprüfung
+
+Aufgaben, die eine Änderung im Stammbaum zur Überprüfung markiert hat ([R2.2.5](R2-lines-and-queue.md#R2.2.5)),
+warten in der Gruppe **Aufgaben zur Überprüfung** (im Terminal **Aufgaben neu zu bewerten**). Das Terminal zeigt sie
+als einen Eintrag mit der Anzahl und dem Befehl („3 Aufgaben nach einer Änderung im Stammbaum neu zu bewerten: strom
+task list --review“), die App Strom Aufgabe für Aufgabe.
+
+- **In der App:** **Wartet auf Bearbeitung** → **Aufgaben zur Überprüfung** („5 Aufgaben · 3 mit Vorschlag des
+  Agenten“). Bei jeder Aufgabe ihr Wortlaut, wann sie angelegt wurde, was sich seitdem geändert hat (**Seit dem
+  Anlegen:** „Hypothese H… entschieden: …“, „Widerspruch X… gelöst“, „Personen zusammengeführt: …“, „Person
+  abgetrennt: …“, „Gleiche Aufgabe: T…“, „Angabe belegt: …“, „Buch durchsucht, ohne Fund: …“) und der Vorschlag des
+  Agenten mit Begründung (behalten, aufgeben, Wortlaut ändern mit **Neuer Wortlaut:**, mit T… zusammenführen,
+  wiederherstellen).
+  - **Wahlmöglichkeiten:** zuerst der Vorschlag des Agenten, dann die übrigen: **Behalten**, **Aufgeben**, **Wortlaut
+    ändern**, **Mit T… zusammenführen**; bei einer aufgegebenen Aufgabe **Wiederherstellen** und **Aufgegeben
+    lassen**. Aufgabe ohne Vorschlag: „Ohne Vorschlag – mit Agent überprüfen oder gleich entscheiden.“;
+  - **mehrere auf einmal:** die ausgewählten Aufgaben (**Was mit der Auswahl**) und **Alle nach Vorschlag** mit der
+    Bestätigung „Vorschläge für 5 Aufgaben ausführen? … · 1 übersprungen.“ Die Aufgabe eines Menschen und eine
+    Aufgabe ohne Vorschlag werden übersprungen. Auswählen geht nur in einer Gruppe (Widersprüche, Hypothesen oder
+    Aufgaben zur Überprüfung);
+  - die **Aufgabe eines Menschen** hat das Etikett „Aufgabe eines Menschen – bleibt in der Warteschlange“; ihr
+    Aufgeben fragt: „Aufgabe eines Menschen T… aufgeben? Auch aus der Warteschlange verschwindet sie.“;
+  - jede Entscheidung lässt sich zurücknehmen (**Rückgängig**); haben sich die Aufgaben inzwischen geändert:
+    „Rückgängig geht nicht mehr: die Aufgaben haben sich inzwischen geändert.“ Über eine Aufgabe, an der der Agent
+    gerade arbeitet, wird entschieden, wenn er fertig ist.
+- **Mit Agent überprüfen** mit einer Schätzung („etwa 3–7 Min.“) legt einen Lauf des Agenten an. Läuft im Terminal
+  der Forschung nichts, startet es ihn gleich dort („Die Überprüfung startet im Terminal der Forschung…“); sonst
+  wartet der Lauf („Die Überprüfung wartet auf den Start…“), und **Jetzt starten** startet ihn im Terminal der
+  Forschung. Während des Laufs „Wird überprüft: 2 von 5“ (bei der Aufgabe „Der Agent überprüft sie gerade…“) und
+  **Anhalten**; eine Überprüfung, die die Forschung selbst gestartet hat, „Die Forschung überprüft selbst vor der
+  nächsten Arbeit: 2 von 5“. Am Ende „Vorschläge zu 5 Aufgaben sind fertig.“ Forschung ohne Agenten: „diese
+  Forschung hat gerade keinen Agenten“.
+- **Anderswo in der App:**
+  - die **Warteschlange** sagt „Außerhalb der Warteschlange zur Überprüfung: 5“ mit **Zeigen ›**; die Aufgabe eines
+    Menschen, die in der Warteschlange bleibt, hat das Etikett **zur Überprüfung**;
+  - **Tabelle:** die Blase einer Person listet ihre Aufgaben zur Überprüfung mit dem Etikett **zur Überprüfung** und
+    **Überprüfen ›** auf;
+  - Karte einer entschiedenen Hypothese: „Die Entscheidung hat 3 Aufgaben zur Überprüfung markiert ›“ öffnet die
+    Gruppe;
+  - **Telefon und andere Geräte:** die Gruppe **Zur Überprüfung** in **Wartet** mit **Alle nach Vorschlag** und den
+    Wahlmöglichkeiten bei den Aufgaben; der Lauf des Agenten nur am Computer („Mit Agent überprüfen geht am Computer
+    mit der Forschung.“).
+- **Grenzen:** es entscheidet nur der Mensch; der Agent schlägt nur vor. Eine App älter als 3.39.0 bekommt nur den
+  Eintrag mit dem Befehl fürs Terminal. Eine Forschung älter als 1.44.0 markiert keine Aufgaben, und die Gruppe gibt
+  es nicht. Im Strom-Archiv gibt es die Gruppe nicht.
+- **Bedienung:** App: **Wartet auf Bearbeitung** → **Aufgaben zur Überprüfung**; Terminal: **Was wartet**,
+  `strom task review` ([R2.2.5](R2-lines-and-queue.md#R2.2.5)).
+- **Gilt seit:** Forschung 1.44.0 mit App 3.39.0
+
+<!-- zdroj: research:14b7bc31 src/core/waiting.ts (W-review, wait.group.review, section decide; ne v archivu; APP_READS_REVIEW) · assets/lang/cs.json review.waiting · app:af618ee2, 3399dcde, a7bedeb3, 7231e600, 3a4d8971, fc5d2c76, 1dfba24f src/ui/review-waiting-ui.ts (volby podle návrhu :1070–1088, Vše podle návrhu, askHuman), src/ui/table-view/table-research-bubble.ts (reconsider), src/ui/person-research-ui.ts cardLine, src/ui/phone-research-ui.ts, src/ui/phone-review.ts · strings.ts research.reconsider.*, decideOneGroup · CHANGELOG.cs.md 3.39.0 „Odpověď na úkol a úkoly k přehodnocení v aplikaci“ -->
+
 <a id="R6.4"></a>
 ## R6.4 Gruppen und Reihenfolge
 
@@ -501,6 +553,10 @@ Eine Antwort bringt die Aufgabe in die Warteschlange zurück, und der Agent vera
 - **Bedienung:** App: **Datei hinzufügen** · Terminal: **Eine Datei hinzufügen**, **Mit Text antworten**;
   `strom intake <Datei> --answers T…`, `strom task wake T… --answer "<Text>"`.
 - **Gilt seit:** Forschung 1.3.0 (in Worten). Als Datei seit 1.14.0.
+- **Ab Forschung 1.44.0 (App 3.39.0):** eine Antwort in Worten geht auch aus der App, mit Dateien: die Dateien gehen
+  vor dem Text hinaus, und die Aufgabe wartet weiter, bis der Text kommt. Eine beantwortete Aufgabe steht in der
+  Warteschlange als erste, und bis ein Agent sie übernimmt, lässt sich die Antwort berichtigen oder zurücknehmen
+  ([R6.7.4](#R6.7.4), [S4.4.18](S4-research-from-the-app.md#S4.4.18)).
 
 <!-- zdroj: research:src/commands/intake.ts:164-205 (--answers) · src/core/taskfiles.ts fileRefused · src/commands/tasks.ts:969 answers · src/core/live.ts PUT /media X-Strom-Task -->
 
@@ -616,6 +672,33 @@ als Antwort des Menschen geschrieben, und die Aufgabe kommt sofort an die Reihe.
 - **Gilt seit:** Forschung 1.37.0 (App 3.32.0)
 
 <!-- zdroj: research:9d626062 src/core/retry.ts retryOf (held, stopped, screen jen se svolením permitted, ruční awaits jen bookBrowserArchive permitted nebo viaConnector; ne letter/family/check/permission, proposal, awaitsCheck, waitPhaseOf ≠ todo, actsAsArchive), RETRY_MAX 3, RETRY_WINDOW_MS 24 h, when (HH:MM dnes, jinak humanWhen) · src/commands/tasks.ts retryWake (task.retry-answer, task.retry-person: isAgent nebo STROM_SESSION bez STROM_FOR_APP, task.not-waiting, task.changed --expect, task.retry-not, task.retry-limit; vše nebo nic pod zámkem; stateChange open, queueAt {do: next, at} stejný čas, retried {at, by, givenIn app, times}, poznámka retry.note/retry.note.app, saves bez taken zahozené) · src/core/queue.ts rankTasks (tried jen sezení po retried.at; returned → ne lacksImages/blocked) · src/cli/menu-waiting.ts (ui.wait.d.retry, ui.wait.a.retry, ui.wait.retry.until, ui.wait.retry.done, skupina back.length ≥ 2 ui.wait.group.retry) · assets/lang/cs.json retry.* · assets/archives.json mza.cz screenOnly /aron/ · src/core/live.ts POST /waiting/<T…> a /group/<key> {"do":"retry"}, feature waiting.retry · strom help task wake · CHANGELOG.cs.md 1.37.0 · dirigent:spec/089 K1.1–K1.5, K1.2b, K2.1, K3.1 · 1.39.0: research:c696ed2e src/core/retry.ts retryOf (kind letter/family/permission → nic; web/check/other bez awaits u bookBrowserArchive permitted → retry.web, jinak stav prohlížeče; other jen ownUrlOf; aside → retry.aside), resumeStoppedSaves (stopped bez held, heldTasks, retryLimit; open, queueAt next, retried, retry.note.resumed; neuložené SaveRecord zahozeny) · src/commands/session.ts resumeStopped (session start, strom run) · src/core/browserhelp.ts bookBrowserArchive (cesta z knownDisallow) · src/commands/tasks.ts retryWake (task.retry-not: „a letter, the family, an archive's permission, a request sent, a site or images its browser may not go to“), help task wake --retry · assets/lang/cs.json retry.web, retry.aside, retry.note.resumed · commits 165dd211, 9cdc7b7e · CHANGELOG.cs.md 1.39.0 (Zpět agentovi i víc z „Co čeká“) · dirigent:spec/089 K1.6–K1.9 -->
+
+<a id="R6.7.4"></a>
+### R6.7.4 Die Antwort zuerst in der Warteschlange, berichtigt oder zurückgenommen: `strom task answer`
+
+Die Antwort des Menschen wartet bei der Aufgabe auf die nächste Sitzung des Agenten. Bis dahin kann der Mensch sie
+berichtigen oder zurücknehmen.
+
+- **Zuerst in der Warteschlange:** `strom task wake T… --answer "…" --first` stellt die beantwortete Aufgabe an den
+  Anfang der Warteschlange wie ein „als Nächstes“ des Menschen (hinter die Aufgaben, die er früher vorgezogen hat).
+  Eine Antwort aus der App geht immer so.
+- **Beantwortet:** `strom task show` schreibt „answered“, `strom task list` markiert die Aufgabe.
+- **Berichtigen:** `strom task answer T… --edit "<Text>"` schreibt die Antwort neu (höchstens 4000 Zeichen); die
+  Aufgabe bleibt an ihrem Platz in der Warteschlange.
+- **Zurücknehmen:** `--undo` bringt die Aufgabe ins Warten zurück, wie sie vor der Antwort wartete (worauf sie
+  wartete, die gesendete Anfrage und ihr Tag); der Platz vorn in der Warteschlange, den die Antwort gab, entfällt.
+- **Grenzen:**
+  - sobald eine Sitzung die Aufgabe übernimmt (auch wenn sie sie dann zurückgibt), lehnt die Forschung Berichtigen und
+    Zurücknehmen ab;
+  - eine Antwort aus der Zeit, als die Forschung das Warten nicht aufbewahrte, und die Wahl des Browsers des Agenten
+    lassen sich nur berichtigen, nicht zurücknehmen;
+  - `--expect <at>`: nur wenn die Antwort noch die ist, die damals gegeben wurde; sonst abgelehnt;
+  - nur der Mensch: sein Terminal oder die Brücke der App Strom, nie ein Agent.
+- **Bedienung:** Terminal: `strom task answer T… --edit "…"`, `strom task answer T… --undo`; App:
+  **Warteschlange** › **Antwort ändern**, **Zurücknehmen** ([S4.4.18](S4-research-from-the-app.md#S4.4.18)).
+- **Gilt seit:** Forschung 1.44.0
+
+<!-- zdroj: strom help task answer, strom help task wake (--first) · research 1.44.0 CHANGELOG.cs.md „Odpovědi z aplikace Strom“ (research:4bb83f65) · dirigent:spec/185 -->
 
 <a id="R6.8"></a>
 ## R6.8 Bücher mit den meisten Aufgaben

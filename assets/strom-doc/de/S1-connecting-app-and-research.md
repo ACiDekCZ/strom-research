@@ -103,11 +103,20 @@ wird derselbe aktualisiert.
 | `?send=` | sendet Änderungen an die Adresse, die eine aus der App zum Senden gestartete Forschung angegeben hat |
 | `?research=install` | öffnet die Installation der Forschung (ein vom Telefon gesendeter Link) |
 | `?tree=…&research=…&person=…` | öffnet den Stammbaum der Forschung bei der angegebenen Person |
+| `?tree=…&research=…&show=waiting` | öffnet **Wartet auf Bearbeitung** der Forschung des Stammbaums (beim Verfolgen in der **Forschungsübersicht**) |
+| `?tree=…&research=…&show=waiting&task=T…` | dasselbe für eine Aufgabe: ihr Eintrag öffnet sich mit dem Detail ([S4.4](S4-research-from-the-app.md#S4.4)) |
 
 Die Parameter entfernt die App nach der Verarbeitung aus der Adresse. Nach einem Neuladen der Seite während des
 Verfolgens wird das Verfolgen still wiederhergestellt.
 
+- **Ab App 3.39.0:** ein Link mit `&task=T…` öffnet den Eintrag der Aufgabe mit dem Detail und rückt ihn ins
+  Blickfeld: in der **Forschungsübersicht**, wo die Übersicht ihn zeigen kann (Verfolgen, geöffnete Übersicht, eine
+  antwortende Brücke), sonst im Panel mit hervorgehobenem Eintrag. Eine Aufgabe, die nicht mehr wartet: „Aufgabe T…
+  wartet nicht mehr auf Bearbeitung.“, und der Abschnitt öffnet sich wie ohne `task`. Eine Nummer anderer Form
+  übergeht die App. `show=waiting` funktioniert ab App 3.21.0.
+
 <!-- zdroj: app:src/ui/research-ui.ts initExternalOpen :1088, rememberedLiveBridge · src/deep-link.ts · src/research-install.ts -->
+<!-- zdroj: app:e8d812de src/deep-link.ts (show=waiting, v3.21.0) · app:4d689f7c src/deep-link.ts DEEP_LINK_PARAMS task, parseDeepLink (researchTaskRef, jiný tvar vynechán), src/ui/research-follow-ui.ts openDeepLinkTask (waitingItemReach answered → taskNotWaiting; sledovaný nebo overviewDrawsResearch → showOverviewWaitingItem, jinak showPersonWaiting) · strings.ts deepLink.taskNotWaiting -->
 
 <a id="S1.3"></a>
 ## S1.3 Arten von Stammbäumen in der App

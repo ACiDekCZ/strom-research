@@ -16,7 +16,7 @@ Okno **Statystyki: <drzewo>** ma po lewej tematy w grupach, a po prawej tabelę 
 
 - **Gdzie się otwiera:**
   - **Akcje › Drzewo › Statystyki** (zaraz pod **Przegląd drzewa**);
-  - w Zarządzaniu drzewami w menu ⋯ przy drzewie, w grupie z **Przegląd drzewa**, **Jakość danych**, **Kopie
+  - w Zarządzaniu drzewami w menu ⋯ przy drzewie, w grupie z **Przegląd drzewa**, **Kontrola drzewa** (do aplikacji 3.38.0 **Jakość danych**), **Kopie
     zapasowe**, **Historia scaleń** i **Historia zmian** ([A14.1](A14-trees-and-structure.md#A14.1));
   - na telefonie **Więcej › Widok › Statystyki**; okno zaczyna się na przycisku **Temat**, temat i zakres wybiera się
     w arkuszu od dołu;

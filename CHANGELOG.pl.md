@@ -5,9 +5,25 @@
 Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia instalacji są na
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases) (po angielsku).
 
+## 1.45.0
+
+*W przygotowaniu: bety do 1.45.0-beta.1. Sekcja będzie kompletna z wydaniem.*
+
+- **Odpowiedzi bez czekania:** pakowanie historii badania ustępuje zapisowi, więc odpowiedź z aplikacji Strom nie
+  czeka już na nie minutami.
+- **Cała odpowiedź:** aplikacja Strom i telefon poprawiają odpowiedź na podstawie jej pełnej treści, nie tylko
+  początku widocznego na liście.
+- **Czytelniejsze „Co czeka”:** pytanie o miejsce podaje swoje osoby i lata osobno; zadanie dla agenta mówi wprost przy
+  swojej pozycji, gdzie szukać i kiedy jest wykonane; wiersz poziomu archiwum mówi już tylko, od kiedy, dlaczego
+  i kiedy został sprawdzony.
+- **Nazwani czytelnicy:** sesje czytelników skanów noszą nazwę badania, słowo czytelnik i to, co czytają, zamiast sesji
+  bez tytułu w aplikacji agenta.
+- **Poprawki:** punkt domu, który badanie już ma, nie jest już proponowany przy każdej synchronizacji z aplikacji
+  Strom; zadanie z przyjętego wyniku kontroli domów liczy się do domów.
+
 ## 1.44.0
 
-*W przygotowaniu: bety do 1.44.0-beta.18. Sekcja będzie kompletna z wydaniem.*
+*19.12.2026 · współpracuje z aplikacją Strom 3.39.0.*
 
 - **Listy i odpowiedzi z aplikacji Strom:** lista zlecona w aplikacji Strom słowami staje się zadaniem badania: agent
   wypełnia listę, przy każdej osobie z powodem i źródłem, listę można dalej edytować ręcznie, a osoba usunięta ręcznie

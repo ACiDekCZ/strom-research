@@ -43,7 +43,8 @@ Zeile kommen aus dem Register der Stammbäume; die Daten des Stammbaums werden d
   Zusammenführung, deren Zielstammbaum gelöscht wurde, steht im Abschnitt **Unvollendete Zusammenführungen ohne
   Stammbaum** mit dem Vermerk „der Zielstammbaum wurde gelöscht“.
 - **⋯ Weitere Aktionen** bei einem Stammbaum, in Gruppen, die eine Linie trennt:
-  1. **Stammbaum-Überblick**, **Statistik** ([A13](A13-tree-statistics.md#A13)), **Datenqualität**, **Sicherungen**,
+  1. **Stammbaum-Überblick**, **Statistik** ([A13](A13-tree-statistics.md#A13)), **Stammbaum-Prüfung** (bis App 3.38.0
+     **Datenqualität**; [A5.1.10](A5-tree-check.md#A5.1.10)), **Sicherungen**,
      **Verlauf der Zusammenführungen** (nur mit einer Zusammenführung), **Änderungsverlauf**;
   2. Forschung: **Forschungsübersicht** (Telefon und Tablet), **Änderungen senden** (nur ein Stammbaum, der zu einer
      Forschung gehört), und eine Zeile der Forschung: bei einer Kopie **Forschung einschalten…**, sonst die

@@ -34,7 +34,7 @@ import { recordReader, tokensOf, usageOpt } from "../core/metrics.ts";
 import { readerLimit } from "../core/readstats.ts";
 import { guardIndexFirst, INDEX_FIRST_DEFAULT } from "../core/indexfirst.ts";
 import { bookViewSizes, readingOf, treeTuning, tuningOn } from "../core/tune.ts";
-import { claimStem, draftOf, leaveReaderRoom, noReaderFor, readerAgent, readerAuthSaid, readerDesk, readerRoomDir, readDraft, readerSlotFor, readersLang, refuseReadersInArchive, refuseReadersInSandbox, refuseReadersLoggedOut, refuseReadersWithoutCli, mirrorDraft, writeFresh } from "./readers.ts";
+import { claimStem, draftOf, leaveReaderRoom, noReaderFor, readerAgent, readerAuthSaid, readerDesk, readerSessionName, readerRoomDir, readDraft, readerSlotFor, readersLang, refuseReadersInArchive, refuseReadersInSandbox, refuseReadersLoggedOut, refuseReadersWithoutCli, mirrorDraft, writeFresh } from "./readers.ts";
 import { ui } from "../cli/ui.ts";
 import { claudeLoginCommand } from "../core/claudedir.ts";
 import { noReaderHere, refusedBySandbox } from "../core/sandbox.ts";
@@ -580,6 +580,7 @@ register({
         cwd: readerDesk(ctx.env),
         prompt,
         kickoff: prompt,
+        name: readerSessionName(tree, ctx.env, `${label}${groups.length > 1 || fetching ? ` · ${k + 1}` : ""}`),
         // (not the marks of the agent that ran strom read: the reader is an agent of its own)
         env: { ...withoutAgentMarks(env), STROM_NONINTERACTIVE: "1", STROM_READER: "1" },
         settingsFile,

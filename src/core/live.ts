@@ -778,9 +778,14 @@
 //                          <token>/places/run): 403 places.link with strom-research://places?tree=…&do=run[&place=L…]
 //   POST <token>/places/answer  {place, take, expect?} | {places, take: first|keep, dry?, expect?}: strom place answer,
 //                          the person's — {ok, place, undo, head, parent} | {ok, done, skipped, undo} | dry {places,
-//                          facts}; 400 places.body, 409 places.changed {place}, 503 research.busy (feature places.answer)
+//                          facts}; 400 places.body, 409 places.changed {place}, 503 research.busy (feature places.answer).
+//                          A 503 research.busy of a write of the person's or of a read refused while written carries
+//                          holding: send | adoption | write | compact | strom — what holds the research (feature
+//                          busy.holding); the history's packing (compact) never holds a write: it gives way within a second
 //   POST <token>/places/undo  {undo}: strom place undo — {ok, restored, places, head}; 409 places.undo.later (feature
-//                          places.undo). The questions of places wait in /status waiting as kind "place" (section decide)
+//                          places.undo). The questions of places wait in /status waiting as kind "place" (section decide):
+//                          on "" (nothing waited for), persons (how many people of its forms), person? (P…, the one),
+//                          years? [first, last] (feature waiting.place.persons)
 //   POST <token>/tasks     {instruction, materials?: [I…]}: the person's own instruction as a task (spec 173), first in
 //                          the queue after the task at work: strom task add --instruction — {task, pos, working, head,
 //                          parent}; 400 task.body | task.instruction {max} | task.material {ids}, 409 task.agent, 503
@@ -824,6 +829,10 @@
 //                          answer.taken {id, session} | answer.changed {id, at} | answer.no-undo {id} — a device's too.
 //                          `answered` {at, text (200 characters at most, whole), cut?, givenIn app|terminal, device?,
 //                          by: person, undo} on /status queue[], GET /queue, POST /queue/<T…> and GET /tasks/<T…>
+//   GET <token>/tasks/<T…>/answer  that answer with its words whole (up to 4000 characters, NFC): {task, at, whole,
+//                          givenIn, device?, by: person, undo} — `at` the edit's expect; 404 task.none | answer.none (none
+//                          waits: none given, a check of a site, or a session took it); read while written too, one record
+//                          (feature waiting.answer.whole)
 //   GET <token>/quality    what the person marked no error (quality/dismissed.json): {rev, dismissed}; read in an archive
 //                          too (feature quality.read). /status: quality.rev; the event quality {rev} when the file changed
 //   GET <token>/health     the tree check's reports (spec 091, core/audit.ts): {rev, reports: [{id C…, at, scope, ai,
@@ -1327,9 +1336,9 @@ import { settleCropsBack } from "./cropfix.ts";
 import { settleNotes } from "./notefix.ts";
 import { PROFILES } from "../agents/profiles.ts";
 import { ui, type UIKey } from "../cli/ui.ts";
-import { answeredOf, fileAnswerable, sessionStarts, type Answered, type SessionStarts } from "./answered.ts";
+import { answeredOf, answerWhole, fileAnswerable, sessionStarts, type Answered, type SessionStarts } from "./answered.ts";
 import { DISK_FULL, EXIT, isDiskFull, StromError, UsageError } from "./errors.ts";
-import { acquireLock, liveHolder } from "./lock.ts";
+import { acquireLock, liveHolder, type LockInfo } from "./lock.ts";
 import { checkAsked, checkEdit, material, MATERIAL_MOST_EDIT, MATERIAL_MOST_FILES, MATERIAL_MOST_PEOPLE, materialUses, peopleOf, workingCopyBySha, workingCopyOf } from "./material.ts";
 import { findPlan, photoAsked, regionsOf, regionsVersion, REGIONS_MOST, REGIONS_MOST_FILES } from "./regions.ts";
 import { checkMediaRefs, type MediaRefCheck } from "./appmedia.ts";
@@ -2758,7 +2767,7 @@ const MEDIA_REF_UNKNOWN = "sync.media-ref-unknown";
 /** How many hashes POST /media/known takes at once. */
 export const MEDIA_KNOWN_MAX = 5000;
 
-export const BRIDGE_FEATURES = ["sync.again", "sync.undoneSince", "sync.takenBack", "sync.conflictEdit", "sync.since", "sync.ids", "family.noCouple", "family.alone", "adopt.transfer", "adopt.empty", "material.list", "person.titles", "media.codes", "hypothesis.links", "status.recent", "spend.readers", "hypothesis.intree", "archive.permission", "task.check", "waiting.groups", "waiting.sent", "waiting.note", "batch.kept", "live.end", "whats.new", "terminal.choice", "person.marriedSurname", "phone", "read.now", "read.sync", "excerpt.get", "log.sources", "material.assign", "material.thumb", "seal.foreign", "tree.state", "disk.full", "tree.notDownloaded", "sync.removed", "tree.kind", "experiments", "experiments.off", "experiments.link", "experiments.split", "history.events", "history.hide", "experiments.pace", "history.first", "history.regions", "history.hide.all", "history.skip", "history.map", "history.delete", "history.delete.restore", "stories.history", "history.place", "surnames.suggest", "surnames.read", "lineage.read", "duplicates.judge", "quality.dismiss", "quality.read", "person.primary", "person.primary.both", "fixes.list", "fixes.towns", "history.back", "places.identify", "places.answer", "places.undo", "tasks.offLine", "status.busy", "history.kinds", "history.align", "places.nameKinds", "directions.edit", "directions.order", "directions.found", "directions.people", "directions.places", "offLine.branches", "queue.own", "story.sources", "queue.page", "status.parts", "waiting.answer", "waiting.answer.edit", "browser.state", "working.place", "working.family", "working.helps", "hypotheses.decide", "sources.confirm", "read.sourceTask", "read.sourceTask.unsure", "read.choose", "read.choices.now", "read.source", "read.sourceEntry", "read.blindText", "read.kinds", "read.variantKind", "read.readerState", "live.idle", "live.stop", "live.start", "sources.proposal", "sources.proposal.undo", "origin", "origin.ids", "origin.import", "verify", "verify.bulk", "facts.confirm", "verify.stop", "verify.seen", "ged.stale", "facts.confirm.value", "ged.etag", "ged.imagesByHash", "hypothesis.decide.link", "hypotheses.accept.link", "sources.fields", "sources.split", "queue.search", "queue.next", "work.link", "run.tasks", "queue.kind", "work.tasks", "verify.tryFirst", "event.share", "citations.order", "sync.notWritten.codes", "citations.main", "citations.remove", "books", "media.app", "material.links", "material.edit", "material.uses", "material.sort", "tasks.audit", "handoffs", "material.sourceOf", "material.left", "material.sameAs", "material.accepted", "material.decided", "material.sortRun", "material.delete", "inbox.aside", "source.retract", "material.trees", "census", "house", "house.material", "house.confirm", "house.import", "house.auto", "house.request", "house.chat", "house.look", "house.story", "house.located", "house.lookKnown", "house.storyState", "house.lookImage", "agent.login", "name-status", "task.holds", "archive.holds", "media.queued", "media.known", "intake.auto", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sync.mediaRef", "person.contact", "person.marriageOrder", "media.list", "media.list.source", "waiting.gain", "sort.confirm", "working.saving", "waiting.retry", "sort.confirm.app", "run.confirm", "finds", "finds.person", "glance", "people.search", "waiting.import", "waiting.sentDay", "waiting.persons", "material.houses", "health", "health.ai", "audit.decide", "audit.acceptNext", "diary", "diary.range", "diary.search", "log.since", "diary.houses", "working.sessionSince", "queue.state", "queue.kinds", "queue.ownNext", "queue.bulk", "queue.searchPos", "task.takeBack", "run.choose", "settings.agent", "run.finish", "browser.fix", "books.whole", "books.fix", "inbox.zip", "ask", "find", "history.tasks", "history.plan", "history.drop.keep", "history.delete.bulk", "history.hide.bulk", "experiments.historyMode", "experiments.historyPlaces.on", "history.place.direct", "task.instruction", "task.undo", "app.records", "quality.house", "decide.here", "decide.parents", "decide.person", "decide.note", "decide.bulk", "decide.by", "decide.claims", "hypothesis.stays", "hypothesis.wrote", "waiting.check", "here.state", "ged.building", "house.picture", "house.takePicture", "directions.suggest", "health.now", "house.findPicture", "house.pictureKind", "settings.privatePictures", "house.manualTask", "house.locate", "house.requestMany", "house.storyMany", "material.regions", "material.regions.find", "regions.auto", "material.noSort", "lists.agent", "lists.describe", "tasks.lists", "task.review", "task.review.run", "hypothesis.move"] as const;
+export const BRIDGE_FEATURES = ["sync.again", "sync.undoneSince", "sync.takenBack", "sync.conflictEdit", "sync.since", "sync.ids", "family.noCouple", "family.alone", "adopt.transfer", "adopt.empty", "material.list", "person.titles", "media.codes", "hypothesis.links", "status.recent", "spend.readers", "hypothesis.intree", "archive.permission", "task.check", "waiting.groups", "waiting.sent", "waiting.note", "batch.kept", "live.end", "whats.new", "terminal.choice", "person.marriedSurname", "phone", "read.now", "read.sync", "excerpt.get", "log.sources", "material.assign", "material.thumb", "seal.foreign", "tree.state", "disk.full", "tree.notDownloaded", "sync.removed", "tree.kind", "experiments", "experiments.off", "experiments.link", "experiments.split", "history.events", "history.hide", "experiments.pace", "history.first", "history.regions", "history.hide.all", "history.skip", "history.map", "history.delete", "history.delete.restore", "stories.history", "history.place", "surnames.suggest", "surnames.read", "lineage.read", "duplicates.judge", "quality.dismiss", "quality.read", "person.primary", "person.primary.both", "fixes.list", "fixes.towns", "history.back", "places.identify", "places.answer", "places.undo", "tasks.offLine", "status.busy", "history.kinds", "history.align", "places.nameKinds", "directions.edit", "directions.order", "directions.found", "directions.people", "directions.places", "offLine.branches", "queue.own", "story.sources", "queue.page", "status.parts", "waiting.answer", "waiting.answer.edit", "browser.state", "working.place", "working.family", "working.helps", "hypotheses.decide", "sources.confirm", "read.sourceTask", "read.sourceTask.unsure", "read.choose", "read.choices.now", "read.source", "read.sourceEntry", "read.blindText", "read.kinds", "read.variantKind", "read.readerState", "live.idle", "live.stop", "live.start", "sources.proposal", "sources.proposal.undo", "origin", "origin.ids", "origin.import", "verify", "verify.bulk", "facts.confirm", "verify.stop", "verify.seen", "ged.stale", "facts.confirm.value", "ged.etag", "ged.imagesByHash", "hypothesis.decide.link", "hypotheses.accept.link", "sources.fields", "sources.split", "queue.search", "queue.next", "work.link", "run.tasks", "queue.kind", "work.tasks", "verify.tryFirst", "event.share", "citations.order", "sync.notWritten.codes", "citations.main", "citations.remove", "books", "media.app", "material.links", "material.edit", "material.uses", "material.sort", "tasks.audit", "handoffs", "material.sourceOf", "material.left", "material.sameAs", "material.accepted", "material.decided", "material.sortRun", "material.delete", "inbox.aside", "source.retract", "material.trees", "census", "house", "house.material", "house.confirm", "house.import", "house.auto", "house.request", "house.chat", "house.look", "house.story", "house.located", "house.lookKnown", "house.storyState", "house.lookImage", "agent.login", "name-status", "task.holds", "archive.holds", "media.queued", "media.known", "intake.auto", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sync.mediaRef", "person.contact", "person.marriageOrder", "media.list", "media.list.source", "waiting.gain", "sort.confirm", "working.saving", "waiting.retry", "sort.confirm.app", "run.confirm", "finds", "finds.person", "glance", "people.search", "waiting.import", "waiting.sentDay", "waiting.persons", "material.houses", "health", "health.ai", "audit.decide", "audit.acceptNext", "diary", "diary.range", "diary.search", "log.since", "diary.houses", "working.sessionSince", "queue.state", "queue.kinds", "queue.ownNext", "queue.bulk", "queue.searchPos", "task.takeBack", "run.choose", "settings.agent", "run.finish", "browser.fix", "books.whole", "books.fix", "inbox.zip", "ask", "find", "history.tasks", "history.plan", "history.drop.keep", "history.delete.bulk", "history.hide.bulk", "experiments.historyMode", "experiments.historyPlaces.on", "history.place.direct", "task.instruction", "task.undo", "app.records", "quality.house", "decide.here", "decide.parents", "decide.person", "decide.note", "decide.bulk", "decide.by", "decide.claims", "hypothesis.stays", "hypothesis.wrote", "waiting.check", "here.state", "ged.building", "house.picture", "house.takePicture", "directions.suggest", "health.now", "house.findPicture", "house.pictureKind", "settings.privatePictures", "house.manualTask", "house.locate", "house.requestMany", "house.storyMany", "material.regions", "material.regions.find", "regions.auto", "material.noSort", "lists.agent", "lists.describe", "tasks.lists", "task.review", "task.review.run", "hypothesis.move", "busy.holding", "waiting.answer.whole", "waiting.place.persons", "waiting.detail"] as const;
 
 /**
  * What only a research with its agent here does (accepts.read: none in an archive, nor where it waits for its agent);
@@ -5545,6 +5554,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     hold: (what) => {
       personWriting = what;
       personSince = what === undefined ? undefined : Date.now();
+      personLast = Date.now();
     },
   });
   process.once("exit", () => here.stop());
@@ -6050,7 +6060,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         const holder = liveHolder(path.join(root, ".strom", "tree.lock"));
         if (q.has("kinds") && !asked) json(400, refusal(`?kinds=war,epidemic,…: the kinds of history (${EVENT_KINDS.join(", ")}), none for none`, "history.kinds.body"));
         else if (actsAsArchive(tree)) json(409, refusal("nobody researches here: nothing of history is looked for", "history.archive"));
-        else if (writing || adopting || personWriting || (holder && !(holder.pid === process.pid && holder.host === os.hostname()))) json(503, { ...refusal("the research is being written: ask again in a while", "research.busy"), retry: 5 }, 5);
+        else if (writing || adopting || personWriting || heldByOther(holder)) json(503, { ...refusal("the research is being written: ask again in a while", "research.busy"), retry: 5, holding: holdingKind(holder) }, 5);
         else json(200, alignPreview(tree, asked));
       } else if (what === "sources" && sub === "split" && !act) {
         // what splitting the older sources' locators would do — read only, never in an archive, never while written
@@ -6059,20 +6069,20 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         const tree = Tree.open(root, env);
         const holder = liveHolder(path.join(root, ".strom", "tree.lock"));
         if (actsAsArchive(tree)) json(409, splitArchive());
-        else if (writing || adopting || personWriting || (holder && !(holder.pid === process.pid && holder.host === os.hostname()))) json(503, { ...refusal("the research is being written: ask again in a while", "research.busy"), retry: 5 }, 5);
+        else if (writing || adopting || personWriting || heldByOther(holder)) json(503, { ...refusal("the research is being written: ask again in a while", "research.busy"), retry: 5, holding: holdingKind(holder) }, 5);
         else json(200, splitPreview(tree, q.get("all") === "1"));
       } else if (what === "surnames" && !sub) {
         // the forms of a surname: suggested from the records, decided by the person — never while the research is written
         const json = (code: number, body: unknown, retry?: number) => res.writeHead(code, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...(retry ? { "Retry-After": String(retry) } : {}) }).end(JSON.stringify(body));
         const holder = liveHolder(path.join(root, ".strom", "tree.lock"));
-        if (writing || adopting || personWriting || (holder && !(holder.pid === process.pid && holder.host === os.hostname()))) json(503, { ...refusal("the research is being written: ask again in a while", "research.busy"), retry: 5 }, 5);
+        if (writing || adopting || personWriting || heldByOther(holder)) json(503, { ...refusal("the research is being written: ask again in a while", "research.busy"), retry: 5, holding: holdingKind(holder) }, 5);
         else json(200, suggestSurnames(Tree.open(root, env)));
       } else if (what === "places" && !sub) {
         // the places of the facts, their records and the queue: read in an archive too, and in a research waiting for its
         // agent — never while the research is written
         const holder = liveHolder(path.join(root, ".strom", "tree.lock"));
-        if (writing || adopting || personWriting || (holder && !(holder.pid === process.pid && holder.host === os.hostname())))
-          res.writeHead(503, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "Retry-After": "5" }).end(JSON.stringify({ ...refusal("the research is being written: ask again in a while", "research.busy"), retry: 5 }));
+        if (writing || adopting || personWriting || heldByOther(holder))
+          res.writeHead(503, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "Retry-After": "5" }).end(JSON.stringify({ ...refusal("the research is being written: ask again in a while", "research.busy"), retry: 5, holding: holdingKind(holder) }));
         else res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(JSON.stringify(placesView(Tree.open(root, env))));
       } else if (what === "directions" && sub === "people" && !act) {
         // who is in which line: none in an archive or a research waiting for its agent (it shows no lines)
@@ -6097,7 +6107,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         const q = new URLSearchParams((req.url ?? "").split("?")[1] ?? "");
         const settings = new Settings(env, {});
         const h = headHere();
-        if (writing || adopting || personWriting || (holder && !(holder.pid === process.pid && holder.host === os.hostname()))) json(503, { ...refusal("the research is being written: ask again in a while", "research.busy"), retry: 5 }, 5);
+        if (writing || adopting || personWriting || heldByOther(holder)) json(503, { ...refusal("the research is being written: ask again in a while", "research.busy"), retry: 5, holding: holdingKind(holder) }, 5);
         else if (actsAsArchive(tree)) json(409, directionsArchive(tree).body);
         else if (q.get("closed") === "1") json(200, { closed: settings.suggestLines(tree.config).on ? closedSuggestions(tree, settings) : [], head: h });
         else json(200, suggestCached(tree, settings, h, asked) ?? null);
@@ -6107,13 +6117,24 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         const holder = liveHolder(path.join(root, ".strom", "tree.lock"));
         const tree = Tree.open(root, env);
         const key = branchKey(decoded(sub));
-        if (writing || adopting || personWriting || (holder && !(holder.pid === process.pid && holder.host === os.hostname()))) json(503, { ...refusal("the research is being written: ask again in a while", "research.busy"), retry: 5 }, 5);
+        if (writing || adopting || personWriting || heldByOther(holder)) json(503, { ...refusal("the research is being written: ask again in a while", "research.busy"), retry: 5, holding: holdingKind(holder) }, 5);
         else if (actsAsArchive(tree)) json(409, directionsArchive(tree).body);
         else {
           const b = key ? branchNow(tree, new Settings(env, {}), key) : undefined;
           if (!b) json(404, noBranch(key ?? decoded(sub).slice(0, 40)).body);
           else json(200, { branch: b.json, tasks: b.view.tasks.map((x) => ({ id: x.id, text: humanTask(tree, x.what, tree.lang), ...(b.pos.has(x.id) ? { pos: b.pos.get(x.id) } : {}), ...personOf(x), ...(x.queueAt ? { own: x.queueAt.do } : {}) })) });
         }
+      } else if (what === "tasks" && sub && act === "answer" && !rest) {
+        // the person's answer waiting for the agent, its words whole (the queue's label: 200 characters) — what the app
+        // sets right with POST /tasks/<T…>/answer {"do": "edit", "text", "expect": at} (feature waiting.answer.whole)
+        const json = (code: number, body: unknown) => res.writeHead(code, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(JSON.stringify(body));
+        const tree = Tree.open(root, env);
+        const id = /^T\d{1,9}$/iu.test(sub) ? `T${sub.slice(1).padStart(4, "0")}` : "";
+        const one = id ? tree.get<Task>(id) : undefined;
+        const whole = one && one.type === "task" ? answerWhole(tree, one) : undefined;
+        if (!one || one.type !== "task") json(404, answerRefusal(tree, `no task ${sub.slice(0, 20)}`, "task.none", { id: sub.slice(0, 20) }));
+        else if (!whole) json(404, answerRefusal(tree, `no answer of the person's waits on ${one.id} for the agent (none, or a session took it)`, "answer.none", { id: one.id }));
+        else json(200, whole);
       } else if (what === "tasks" && (!sub || !rest)) {
         // the tasks of the person's instruction (spec 173): the list, one, what it changed, what an undo would do — read
         // only, never while the research is written
@@ -6124,7 +6145,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         const days = q.has("days") ? Number(q.get("days")) : INSTRUCTION_DAYS;
         const id = sub && /^T\d{1,9}$/iu.test(sub) ? `T${sub.slice(1).padStart(4, "0")}` : "";
         const one = id ? tree.get<Task>(id) : undefined;
-        if (writing || adopting || personWriting || (holder && !(holder.pid === process.pid && holder.host === os.hostname()))) json(503, { ...refusal("the research is being written: ask again in a while", "research.busy"), retry: 5 }, 5);
+        if (writing || adopting || personWriting || heldByOther(holder)) json(503, { ...refusal("the research is being written: ask again in a while", "research.busy"), retry: 5, holding: holdingKind(holder) }, 5);
         else if (!sub && (!Number.isInteger(days) || days < 1 || days > 90)) json(400, taskSaid(tree, refusal("?days=1…90: how long ended tasks are listed", "task.query")));
         else if (sub && (!one || one.type !== "task" || !(isInstruction(one) || (!act && !actsAsArchive(tree) && listTaskListed(one, now(), 90))) || (act && act !== "changes" && act !== "undo")))
           json(404, taskSaid(tree, refusal(`no task of the person's instruction: ${sub.slice(0, 20)}`, "task.none", { task: sub.slice(0, 20) })));
@@ -6156,7 +6177,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         const holder = liveHolder(path.join(root, ".strom", "tree.lock"));
         const ask = queueAsk(new URLSearchParams((req.url ?? "").split("?")[1] ?? ""));
         if ("bad" in ask) json(400, refusal(ask.bad, "queue.query"));
-        else if (writing || adopting || personWriting || (holder && !(holder.pid === process.pid && holder.host === os.hostname()))) json(503, { ...refusal("the research is being written: ask again in a while", "research.busy"), retry: 5 }, 5);
+        else if (writing || adopting || personWriting || heldByOther(holder)) json(503, { ...refusal("the research is being written: ask again in a while", "research.busy"), retry: 5, holding: holdingKind(holder) }, 5);
         else {
           const h = headHere();
           json(200, { ...queuePage(Tree.open(root, env), new Settings(env, {}), ask, h), head: h });
@@ -6168,7 +6189,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         const holder = liveHolder(path.join(root, ".strom", "tree.lock"));
         const ask = findAsk(new URLSearchParams((req.url ?? "").split("?")[1] ?? ""));
         if ("bad" in ask) json(400, refusal(ask.bad, ask.code, ask.params));
-        else if (writing || adopting || personWriting || (holder && !(holder.pid === process.pid && holder.host === os.hostname()))) json(503, { ...refusal("the research is being written: ask again in a while", "research.busy"), retry: 5 }, 5);
+        else if (writing || adopting || personWriting || heldByOther(holder)) json(503, { ...refusal("the research is being written: ask again in a while", "research.busy"), retry: 5, holding: holdingKind(holder) }, 5);
         else {
           // on its thread (core/livefind.ts): the bridge answers the rest meanwhile; an ask the app left (it typed on,
           // the connection closed) stopped where it is
@@ -6193,7 +6214,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         // the research is written; an archive: none (nobody works there)
         const json = (code: number, body: unknown, retry?: number) => res.writeHead(code, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...(retry ? { "Retry-After": String(retry) } : {}) }).end(JSON.stringify(body));
         const holder = liveHolder(path.join(root, ".strom", "tree.lock"));
-        if (writing || adopting || personWriting || (holder && !(holder.pid === process.pid && holder.host === os.hostname()))) json(503, { ...refusal("the research is being written: ask again in a while", "research.busy"), retry: 5 }, 5);
+        if (writing || adopting || personWriting || heldByOther(holder)) json(503, { ...refusal("the research is being written: ask again in a while", "research.busy"), retry: 5, holding: holdingKind(holder) }, 5);
         else {
           const tree = Tree.open(root, env);
           const tasks = actsAsArchive(tree) ? [] : markedTasks(tree);
@@ -6204,7 +6225,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         // an archive too, never while the research is written
         const json = (code: number, body: unknown, retry?: number) => res.writeHead(code, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...(retry ? { "Retry-After": String(retry) } : {}) }).end(JSON.stringify(body));
         const holder = liveHolder(path.join(root, ".strom", "tree.lock"));
-        if (writing || adopting || personWriting || (holder && !(holder.pid === process.pid && holder.host === os.hostname()))) json(503, { ...refusal("the research is being written: ask again in a while", "research.busy"), retry: 5 }, 5);
+        if (writing || adopting || personWriting || heldByOther(holder)) json(503, { ...refusal("the research is being written: ask again in a while", "research.busy"), retry: 5, holding: holdingKind(holder) }, 5);
         else if (sub === "builtin") giveHealthBuiltin(req, res, new URLSearchParams((req.url ?? "").split("?")[1] ?? "").get("scope") ?? undefined);
         else {
           const tree = Tree.open(root, env);
@@ -6225,7 +6246,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         // — read in an archive too, never while the research is written
         const json = (code: number, body: unknown, retry?: number) => res.writeHead(code, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...(retry ? { "Retry-After": String(retry) } : {}) }).end(JSON.stringify(body));
         const holder = liveHolder(path.join(root, ".strom", "tree.lock"));
-        if (writing || adopting || personWriting || (holder && !(holder.pid === process.pid && holder.host === os.hostname()))) json(503, { ...refusal("the research is being written: ask again in a while", "research.busy"), retry: 5 }, 5);
+        if (writing || adopting || personWriting || heldByOther(holder)) json(503, { ...refusal("the research is being written: ask again in a while", "research.busy"), retry: 5, holding: holdingKind(holder) }, 5);
         else {
           const tree = Tree.open(root, env);
           const all = houseRows(tree);
@@ -6251,15 +6272,15 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         // strom's fixes of this research, as strom fixes finds them: free, nothing written — set right or put back only
         // by the person, in the terminal the link fixes opens; never while the research is written
         const holder = liveHolder(path.join(root, ".strom", "tree.lock"));
-        if (writing || adopting || personWriting || (holder && !(holder.pid === process.pid && holder.host === os.hostname())))
-          res.writeHead(503, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "Retry-After": "5" }).end(JSON.stringify({ ...refusal("the research is being written: ask again in a while", "research.busy"), retry: 5 }));
+        if (writing || adopting || personWriting || heldByOther(holder))
+          res.writeHead(503, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "Retry-After": "5" }).end(JSON.stringify({ ...refusal("the research is being written: ask again in a while", "research.busy"), retry: 5, holding: holdingKind(holder) }));
         else giveFixes(req, res);
       } else if (what === "waiting" && sub && act === "preview" && !rest && /^W-S-/iu.test(decoded(sub))) {
         // what the answer "from a family tree" changes of a send asked about (strom sync as-import's preview): read only,
         // from the history — never while the research is written
         const holder = liveHolder(path.join(root, ".strom", "tree.lock"));
-        if (writing || adopting || personWriting || (holder && !(holder.pid === process.pid && holder.host === os.hostname())))
-          res.writeHead(503, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "Retry-After": "5" }).end(JSON.stringify({ ...refusal("the research is being written: ask again in a while", "research.busy"), retry: 5 }));
+        if (writing || adopting || personWriting || heldByOther(holder))
+          res.writeHead(503, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "Retry-After": "5" }).end(JSON.stringify({ ...refusal("the research is being written: ask again in a while", "research.busy"), retry: 5, holding: holdingKind(holder) }));
         else {
           const got = importPreview(decoded(sub));
           res.writeHead(got.code, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(JSON.stringify(got.body));
@@ -7198,6 +7219,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
    */
   let personWriting: string | undefined;
   let personSince: number | undefined;
+  /** When the person last wrote through the app (0: not since the start): the history is packed only after a quiet while. */
+  let personLast = 0;
   /** What holds the research now, for the busy line in live.log (1216: a 503 that never said what held it). */
   const holdingNow = () =>
     writing
@@ -7207,6 +7230,15 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         : personWriting
           ? `${personWriting}${personSince !== undefined ? ` for ${Math.round((Date.now() - personSince) / 1000)} s` : ""}`
           : "another strom";
+  /** Another process holds the tree's lock — never the history's packing, which gives way to a writer (lock.ts yields). */
+  const heldByOther = (holder: LockInfo | undefined) => !!holder && !holder.yields && !(holder.pid === process.pid && holder.host === os.hostname());
+  /**
+   * What holds the research, in a 503 research.busy (`holding`, 1219): send (a send of the app being written), adoption
+   * (the app's tree taken in), write (another write of the person's), compact (the history being packed: it gives way
+   * within a second), strom (an agent's or another strom's command).
+   */
+  const holdingKind = (holder: LockInfo | undefined = liveHolder(path.join(root, ".strom", "tree.lock"))): "send" | "adoption" | "write" | "compact" | "strom" =>
+    writing ? "send" : adopting ? "adoption" : personWriting ? "write" : holder?.yields ? "compact" : "strom";
   const WRITE_RETRY_S = 5;
   interface AppWrite {
     /** What it is (said in live.log). */
@@ -7239,7 +7271,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       if (!res.headersSent) res.writeHead(code, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...(code === 503 || (code === 409 && body.retry !== undefined) ? { "Retry-After": String(body.retry ?? WRITE_RETRY_S) } : {}) }).end(JSON.stringify(body));
     };
     const codes = how.codes ?? { badBody: "waiting.bad-body", busy: "research.busy", failed: "waiting.failed" };
-    const busy = (why: string) => reply(how.codes ? (how.busyStatus ?? 409) : 503, { ...refusal(why, codes.busy), retry: WRITE_RETRY_S });
+    const busy = (why: string) => reply(how.codes ? (how.busyStatus ?? 409) : 503, { ...refusal(why, codes.busy), retry: WRITE_RETRY_S, holding: holdingKind() });
     const max = how.max ?? 8192;
     if (!origin) {
       req.resume();
@@ -7284,12 +7316,14 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         held = true;
         personWriting = how.what;
         personSince = Date.now();
+        personLast = personSince;
       };
       const letGo = () => {
         if (!held) return;
         held = false;
         if (personWriting === how.what) personWriting = undefined;
         personSince = undefined;
+        personLast = Date.now();
       };
       // a second command after the first one wrote (then): run once the first ended well
       const run = (cmd: string[], then?: string[] | ((first: Record<string, unknown>) => string[] | undefined), first?: { data: Record<string, unknown>; parent?: string }): void => {
@@ -8453,7 +8487,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         const pairs = size > max || !text.trim().startsWith("{") ? undefined : pairsOf(text);
         if (!pairs) return json(400, refusal(`the body: {"pairs": [["P…", "P…"], …]}, at most ${PAIRS_MAX} pairs`, "duplicates.body"));
         const holder = liveHolder(path.join(root, ".strom", "tree.lock"));
-        if (writing || adopting || personWriting || (holder && !(holder.pid === process.pid && holder.host === os.hostname()))) return json(503, { ...refusal("the research is being written: ask again in a while", "research.busy"), retry: 5 }, 5);
+        if (writing || adopting || personWriting || heldByOther(holder)) return json(503, { ...refusal("the research is being written: ask again in a while", "research.busy"), retry: 5, holding: holdingKind(holder) }, 5);
         const tree = Tree.open(root, env);
         json(200, { rev: qualityRev(tree), verdicts: judgePairs(tree, pairs) });
       }),
@@ -11995,6 +12029,9 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         let w: Worker;
         try {
           const env1 = Object.fromEntries(Object.entries(env).filter((e): e is [string, string] => typeof e[1] === "string"));
+          // the history packed only after a quiet while of the person's (1219: answers to places waited for a packing
+          // started a moment after them); it gives way to a write anyway (core/history.ts)
+          if (personLast && Date.now() - personLast < Number(env.STROM_COMPACT_QUIET_MS ?? 10 * 60_000)) env1.STROM_COMPACT = "off";
           w = new Worker(new URL(`./livetidy-worker${path.extname(fileURLToPath(import.meta.url))}`, import.meta.url), { workerData: { root, env: env1 }, env: env1 });
         } catch (e) {
           noteLive(root, `keeping order not on its thread (${errorText(e)}): here`);

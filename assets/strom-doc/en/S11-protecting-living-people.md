@@ -104,6 +104,12 @@ Every output going out offers the same modes in the same order.
   person keeps the role and the reference in the output, but not the name and note written from the register (JSON,
   HTML, **Send to a relative**, the gift, GEDCOM). With **Leave out the living** they disappear from the event
   entirely, and GEDCOM does not name them even as a witness.
+- **From app 3.39.0 – lists of people:** the note on a protected living person in a list with a highlight
+  ([A11.11.1](A11-lists-of-people.md#A11.11.1)) is left out of an output like the person's own notes (HTML, **Send
+  to a relative**, family pages, export, the gift). A list note names a protected living person (by name and number
+  P…) only as the output shows them. An output without notes also leaves out the notes of lists. The gift leaves
+  protected living people out of the lists entirely and hides a note that names one of them
+  ([A7.9.3](A7-book-pages-and-export.md#A7.9.3)).
 - **The deceased:** stay complete in all outputs and under every mode, sources, citations and attachments included.
   A source cited only by a living person drops out; attachments of living people and of their unions drop out.
 - **Further:** the history of merges does not go into a protected output; a house where people of the last ~100
@@ -151,6 +157,7 @@ Every output going out offers the same modes in the same order.
     decision, the reason and the device's name ([R5.6.7](R5-conflicts.md#R5.6.7)); the numbers of protected people
     disappear from the conflict. This applies to the Gift app too.
 
+<!-- zdroj 3.39.0: app:c4cc991c src/privacy.ts, src/output-privacy.ts (personNotes jako vlastní poznámky osoby ve všech výstupech; poznámka upozornění jmenuje žijící jako výstup; bez poznámek i poznámky seznamů) · src/gift-alerts.ts · dirigent:spec/189 K1.6 -->
 <!-- zdroj: app:61f9b492 src/privacy.ts PRIVACY_ORDER, privacyModeLabel, stripDetails, stripPartnershipDetails, applyLivingPrivacy (merges, house name, keepDeceasedSources) · fe52bfb2 applyOutputPrivacy (keepDeceasedSources: true všude) · src/ui/privacy-block.ts privacyBlockHtml, privacyDescText · strings.ts privacy.label, modeFull, modeInitials, modeMinimal, modeAnonymous, short, desc.*, deceasedStay, livingPerson · app:24f94c3e nápověda bloku a řádku Nastavení → S11 · dirigent:spec/151 K1.2, K1.4, Mimo rozsah (vyprávění) -->
 <!-- zdroj: 3.36.0: app:a9d624e0 src/privacy.ts stripPartnershipDetails (Iniciály: rok jen bez dvou chráněných žijících) · aaafe612 src/privacy.ts (účastník odkázaný na chráněnou žijící osobu: role a odkaz, bez jména a poznámky z matriky; omit → účastník pryč), src/ged-exporter.ts _WITN · CHANGELOG.cs.md 3.36.0 „Ochrana žijících ve všech výstupech“ · dirigent:spec/166 K1.1, B3 -->
 <!-- zdroj: app:a85c48b3 src/privacy.ts PRIVACY_ORDER (omit páté), textPrivacyMode, omitLivingPersons (pár zemřelých celý, „?“ místo žijícího partnera s dětmi, osiřelá zástupná vypadne), omitLivingForText (i kmotři a svědci), applyOutputPrivacy omitAsBlank (kresba: prázdná karta) · src/ui/privacy-block.ts privacyCountText (omit → outputOmitted, jinak outputCount) · src/ui/table-view/table-privacy.ts (omit bez řádku) · src/family-pages-html.ts:216, src/book.ts:237, src/person-page.ts:575, src/house-page.ts:389 omitLiving · strings.ts privacy.modeOmit, short.omit, desc.omit, outputCount, outputOmitted · CHANGELOG.cs.md 3.35.0 „Vynechat žijící“ · dirigent:spec/151 P2 -->

@@ -5,9 +5,24 @@
 Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou na
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases) (anglicky).
 
+## 1.45.0
+
+*Připravuje se: bety do 1.45.0-beta.1. Oddíl bude úplný s vydáním.*
+
+- **Odpovědi bez čekání:** balení historie výzkumu ustoupí zápisu, takže odpověď z aplikace Strom už na něj nečeká
+  minuty.
+- **Celá odpověď:** aplikace Strom i telefon opravují odpověď z jejího celého znění, ne jen ze začátku ukázaného
+  v seznamu.
+- **Přehlednější Co čeká:** otázka k místu uvádí své osoby a roky zvlášť; úkol pro agenta říká přímo u položky, kde
+  hledat a kdy je hotový; řádek úrovně archivu říká už jen od kdy, proč a kdy byla ověřena.
+- **Pojmenovaní čtenáři:** sezení čtenářů skenů nesou název výzkumu, slovo čtenář a to, co čtou, místo sezení bez
+  názvu v aplikaci agenta.
+- **Opravy:** bod domu, který výzkum už má, se při synchronizaci z aplikace Strom znovu nenabízí; úkol z přijatého
+  nálezu kontroly domů se počítá k domům.
+
 ## 1.44.0
 
-*Připravuje se: bety do 1.44.0-beta.18. Oddíl bude úplný s vydáním.*
+*19. 12. 2026 · patří k aplikaci Strom 3.39.0.*
 
 - **Seznamy a odpovědi z aplikace Strom:** seznam zadaný v aplikaci Strom slovy se stane úkolem výzkumu: agent seznam
   naplní, u každé osoby s důvodem a pramenem, seznam jde dál upravovat ručně a osoba ručně odebraná se nikdy nevrátí

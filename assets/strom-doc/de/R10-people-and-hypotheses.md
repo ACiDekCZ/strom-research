@@ -289,6 +289,45 @@ erfasst. Die Verbindungen der gewählten Version stehen sofort im Stammbaum.
 <!-- zdroj 1.42.0: research:5bff8324, 92cd689d src/core/decide.ts device/hypothesis/H (decide | abandon | keep-open; _STAYS → 409 hypothesis.stays, confirm: stays; odpověď wrote/notWritten: merge, siblings, parents, ancestor, other; reopen 403 device.computer-only) · /status features hypothesis.stays, hypothesis.wrote · app:3fdffb63, 59c1a428 src/ui/hypothesis-decide-ui.ts · src/research-hypothesis-card.ts (reopen dál odkazem) · strings.ts research.hypoAcceptRow, hypoLeaveLine, hypoStaysWarn, hypoDecideAnyway, hypoResultDecided, hypoResultChild, hypoResultNotWritten, hypoNotWrittenWhy · dirigent:spec/174 rozhodnutí 5 -->
 <!-- zdroj: research:src/core/links.ts (hypothesis do=decide|abandon|keep-open|reopen, variant; hypotheses do=accept, ids ≤ 50) · assets/lang/cs.json ui.link.asks, ui.link.what.hypothesis.pick/repick, ui.link.hypothesis.why, pick.default, repick.default, isDecided, notInApp, joins, recorded, work, treeSame, ui.hypothesis.tree.now/off/notNow/stays, ui.hypothesis.why.parents/kept/ancestor/merge/siblings, ui.hypothesis.decided.links, ui.link.accept.list/skipped/skip.*/done · src/core/hypolinks.ts writeDecision, undoDecision, workOnLink (rodina vazby po zápisu, sloučení, nová rodina; ne vlastní údaje osob), reopenBlock (tree: vazby zvolené verze ve stromu, které rozhodnutí nezapsalo; work), changeKeeps, pickableInApp (každá vazba každé verze child nebo partners, i verze bez vazby; c769f2eb, spec 074 K1.6) · src/cli/menu-links.ts (treeSame: verze bez vazby a nic z dřívějšího zápisu ve stromu; menu-links.ts:784 recorded) · src/gedcom/export.ts (rozhodnuté a zrušené pickableInApp pro aplikaci s hypothesisPick) · app:strings.ts research.hypoCannotReopenTree · src/commands/analysis.ts hypothesis decide --from-app (rozhodnutí člověka, ne agenta), --reopen, decidedIn app · ui.link.go · src/core/live.ts /status features hypothesis.decide.link, hypotheses.accept.link · src/core/stromapp.ts APP_DECIDES_HYPOTHESES · assets/method/core.md (rozhodnutí člověka je ve stromu hned) · commity 7a8f4b53, 8e27fa5c, 06cca755, d4c6da07 · CHANGELOG.cs.md 1.31.0 „Hypotéza rozhodnutá v aplikaci Strom“ · spec 074 K1.5 -->
 
+<a id="R10.3.4"></a>
+### R10.3.4 Verschieben eines Kindes nach der Entscheidung einer Hypothese
+
+Eine entschiedene Version kann ein Kind einer Familie zuordnen, während das Kind leibliche Eltern in einer anderen
+Familie hat. Eine solche Verbindung hat der Stammbaum bisher nicht geschrieben („Nicht in den Stammbaum geschrieben: …
+(hat bereits leibliche Eltern in der Familie …)“, [R10.3.3](#R10.3.3)). Jetzt lässt sich das Kind verschieben: es
+wird aus der Familie der bisherigen leiblichen Eltern herausgenommen und in die Familie geschrieben, die die Version
+nennt, mit dem Zitat der ersten Quelle der Version. Das Verschieben ist eine Änderung, die zur Entscheidung gehört.
+
+- **Prüft der Code:**
+  - **der Mensch entscheidet:** strom bietet das Verschieben an und wartet auf das Wort des Menschen. Die Entscheidung
+    sagt „P… lässt sich aus der Familie F… in die Familie F… verschieben:“ mit dem Befehl, und **Was wartet** hat den
+    Eintrag „P… in die Familie F… verschieben (H…, Variante B)“ mit den Wahlmöglichkeiten **In die Familie F…
+    verschieben** und **Lassen, wo es ist**. **Lassen, wo es ist** schließt das Angebot, und es kommt nicht wieder;
+  - **der Agent entscheidet** (Wahl **Die KI entscheidet**, [R10.3.2](#R10.3.2)): er verschiebt selbst als Teil der
+    Entscheidung. **Was wartet** meldet nur „P… aus der Familie F… in die Familie F… verschoben nach H… (Variante
+    B)“ mit **Rückgängig: zurück in die Familie F…** (das Kind zurück, die Entscheidung bleibt) und **So lassen** (der
+    Eintrag verschwindet);
+  - das Wiederöffnen der Hypothese oder eine andere Entscheidung bringt das Kind dorthin zurück, wohin es gehörte;
+  - das Verschieben wird abgelehnt und nichts geschrieben, wenn sich die Eltern des Kindes inzwischen geändert haben,
+    das Angebot nicht mehr gilt, das Kind in der neuen Familie sein eigener Vorfahre wäre oder das Kind oder ein
+    Elternteil der neuen Familie nicht mehr in der Forschung ist;
+  - **Taufe:** stützt sich die Entscheidung eines Menschen auf eine Taufe (eine Quelle der Art Taufe oder eine Quelle,
+    die eine Taufe im Stammbaum zitiert), die keine Geburt und keine Taufe des Kindes zitiert, legt strom die Aufgabe
+    „Die Taufe aus S… bei P… eintragen“ an.
+- **In der App:** die Karte einer entschiedenen Hypothese sagt „P… hat leibliche Eltern in der Familie F…. Die
+  Entscheidung B ordnet ihn der Familie F… zu.“ mit **In die Familie F… verschieben** und **Belassen**.
+  **Verschieben** fragt noch: „… ist dann nicht mehr Kind der Familie F…, sondern Kind der Familie F…. Rückgängig
+  durch erneutes Öffnen der Hypothese H….“ Ein Verschieben durch den Agenten hat in **Wartet auf Bearbeitung** die
+  Zeile „Nach Hypothese H… – B verschoben: …“ mit **Rückgängig** und **Behalten**. Dasselbe geht auf dem Telefon und
+  anderen Geräten. Ablehnungen: „Nicht verschoben: …“, „Nicht rückgängig gemacht: …“.
+- **Bedienung:** Terminal: `strom hypothesis move H… --person P… --to F… [--from F…]` (verschieben), `--keep`
+  (lassen; beim Verschieben durch den Agenten verschoben lassen), `--undo` (Verschieben durch den Agenten
+  zurücknehmen); Menü **Was wartet**. App: Karte der Hypothese, **Wartet auf Bearbeitung**.
+- **Gilt seit:** Forschung 1.44.0 mit App 3.39.0; eine ältere App bekommt in **Was wartet** den Eintrag mit dem
+  Befehl.
+
+<!-- zdroj: research:4c1cb722, a90b6686 src/core/hypolinks.ts (moveOffer, moveByDecision, agentMoves, undoMove, MOVE_IS_USERS, baptismTasks HYPOTHESIS_BAPTISM_ORIGIN), src/core/decide.ts (POST device/hypothesis/H/move do: move|keep|undo; move.changed, move.none, move.refused), src/commands/analysis.ts hypothesis move · src/core/waiting.ts W-M, W-MV (kind move, moved; APP_SHOWS_MOVE) · assets/lang/cs.json ui.hypothesis.move.offer, ui.waiting.move, ui.waiting.moved, ui.wait.move.*, ui.wait.moved.*, ui.decide.refused.move*, hypothesis.baptism.* · strom help hypothesis move · app:9e7a0199, fc5d2c76 src/ui/hypothesis-move-ui.ts, src/child-move.ts · strings.ts research.childMove.* · CHANGELOG.cs.md 1.44.0, 3.39.0 -->
+
 <a id="R10.4"></a>
 ## R10.4 Eine Familie außerhalb des Stammbaums wartet auf eine belegte Verbindung
 
@@ -347,7 +386,13 @@ hat seinen eigenen Datensatz. Namen werden so erfasst, wie sie im Eintrag stehen
   Klammern ist („(dítě)“, „[syn]“). Klammern zwischen Wörtern gehören zum Namen: „(Jan) Josef (Karel) Horák“ bleibt,
   wie er geschrieben ist, bei der Übernahme eines Stammbaums, bei `strom person add`, `strom name add` und bei der
   Synchronisierung aus der App; genauso wie in der App ([A2.3](A2-loading-a-family-tree.md#A2.3)).
+- **Ab Forschung 1.44.0:** `strom name primary P… "Marie /Vlková/" --both` zeigt die Person unter beiden Nachnamen
+  als einem Namen, zuerst der Ehename, dann der Geburtsname ([A4.6.3](A4-surnames-and-families.md#A4.6.3)); nur bei
+  einem Ehenamen. Beide Namen bleiben getrennt. `strom person show` zeigt im Kopf „Marie Vlková Horáková“ und beim
+  Namen „Hauptname: beide Nachnamen“; `strom export gedcom --for standard` gibt als ersten Namen beide Nachnamen aus,
+  Geburts- und Ehenamen daneben.
 
+<!-- zdroj 1.44.0: research:fbd59980 src/commands/people.ts name primary --both (jen kind married), person show, src/gedcom/export.ts (standard: NAME s oběma, TYPE birth/married) · `strom help name primary` · research CHANGELOG.cs.md 1.44.0 · dirigent:spec/192 K1.8 -->
 <!-- zdroj: research:src/core/model.ts NAME_KINDS · research:src/commands/people.ts name add (description), name primary (od v1.27.0), TITLE_OPTIONS (od v1.13.0) · research:assets/method/recording.md "The names a record gives", "A child the record does not name" (od v1.27.0), "People named wrongly by the weaker record" · research:assets/method/intake.md krok 4 · aktuální jméno po sňatku: research:5476514e src/core/married.ts marriedInOrder, src/gedcom/export.ts, src/core/sync.ts name.now (spec 010 K4.1, K4.2) · 1.38.0: research:fb240b4d src/core/people.ts notAName (jedna skupina v závorce; K055) -->
 
 <a id="R10.5.1"></a>

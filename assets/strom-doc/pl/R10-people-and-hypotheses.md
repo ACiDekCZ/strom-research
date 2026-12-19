@@ -266,6 +266,44 @@ Powiązania wybranej wersji są w drzewie od razu.
 <!-- zdroj 1.42.0: research:5bff8324, 92cd689d src/core/decide.ts device/hypothesis/H (decide | abandon | keep-open; _STAYS → 409 hypothesis.stays, confirm: stays; odpověď wrote/notWritten: merge, siblings, parents, ancestor, other; reopen 403 device.computer-only) · /status features hypothesis.stays, hypothesis.wrote · app:3fdffb63, 59c1a428 src/ui/hypothesis-decide-ui.ts · src/research-hypothesis-card.ts (reopen dál odkazem) · strings.ts research.hypoAcceptRow, hypoLeaveLine, hypoStaysWarn, hypoDecideAnyway, hypoResultDecided, hypoResultChild, hypoResultNotWritten, hypoNotWrittenWhy · dirigent:spec/174 rozhodnutí 5 -->
 <!-- zdroj: research:src/core/links.ts (hypothesis do=decide|abandon|keep-open|reopen, variant; hypotheses do=accept, ids ≤ 50) · assets/lang/cs.json ui.link.asks, ui.link.what.hypothesis.pick/repick, ui.link.hypothesis.why, pick.default, repick.default, isDecided, notInApp, joins, recorded, work, treeSame, ui.hypothesis.tree.now/off/notNow/stays, ui.hypothesis.why.parents/kept/ancestor/merge/siblings, ui.hypothesis.decided.links, ui.link.accept.list/skipped/skip.*/done · src/core/hypolinks.ts writeDecision, undoDecision, workOnLink (rodina vazby po zápisu, sloučení, nová rodina; ne vlastní údaje osob), reopenBlock (tree: vazby zvolené verze ve stromu, které rozhodnutí nezapsalo; work), changeKeeps, pickableInApp (každá vazba každé verze child nebo partners, i verze bez vazby; c769f2eb, spec 074 K1.6) · src/cli/menu-links.ts (treeSame: verze bez vazby a nic z dřívějšího zápisu ve stromu; menu-links.ts:784 recorded) · src/gedcom/export.ts (rozhodnuté a zrušené pickableInApp pro aplikaci s hypothesisPick) · app:strings.ts research.hypoCannotReopenTree · src/commands/analysis.ts hypothesis decide --from-app (rozhodnutí člověka, ne agenta), --reopen, decidedIn app · ui.link.go · src/core/live.ts /status features hypothesis.decide.link, hypotheses.accept.link · src/core/stromapp.ts APP_DECIDES_HYPOTHESES · assets/method/core.md (rozhodnutí člověka je ve stromu hned) · commity 7a8f4b53, 8e27fa5c, 06cca755, d4c6da07 · CHANGELOG.cs.md 1.31.0 „Hypotéza rozhodnutá v aplikaci Strom“ · spec 074 K1.5 -->
 
+<a id="R10.3.4"></a>
+### R10.3.4 Przeniesienie dziecka po rozstrzygnięciu hipotezy
+
+Rozstrzygnięta wersja może przypisywać dziecko do rodziny, podczas gdy dziecko ma rodziców z urodzenia w innej
+rodzinie. Takiego powiązania drzewo wcześniej nie zapisywało („Nie zapisano w drzewie: … (ma już rodziców z urodzenia
+w rodzinie …)”, [R10.3.3](#R10.3.3)). Teraz dziecko można przenieść: zostaje wyjęte z rodziny dotychczasowych rodziców
+z urodzenia i zapisane w rodzinie, którą wymienia wersja, z cytatem pierwszego źródła wersji. Przeniesienie to jedna
+zmiana, która należy do rozstrzygnięcia.
+
+- **Pilnuje kod:**
+  - **rozstrzyga człowiek:** strom proponuje przeniesienie i czeka na słowo człowieka. Rozstrzygnięcie powie „P…
+    można przenieść z rodziny F… do rodziny F…:” z poleceniem, a **Co czeka** ma pozycję „Przenieść P… do rodziny F…
+    (H…, wariant B)” z opcjami **Przenieść do rodziny F…** i **Zostawić, gdzie jest**. **Zostawić, gdzie jest**
+    zamknie propozycję i ta już się nie pokaże;
+  - **rozstrzyga agent** (wybór **Rozstrzyga AI**, [R10.3.2](#R10.3.2)): przeniesie sam jako część rozstrzygnięcia.
+    **Co czeka** tylko ogłosi „P… przeniesione z rodziny F… do rodziny F… według H… (wariant B)” z **Cofnąć:
+    z powrotem do rodziny F…** (dziecko z powrotem, rozstrzygnięcie zostaje) i **Zostawić tak** (pozycja zniknie);
+  - ponowne otwarcie hipotezy albo inne rozstrzygnięcie zwróci dziecko tam, gdzie należało;
+  - przeniesienie zostanie odrzucone i nic się nie zapisze, gdy rodzice dziecka w międzyczasie się zmienili,
+    propozycja już nie obowiązuje, dziecko byłoby w nowej rodzinie własnym przodkiem albo dziecka lub rodzica nowej
+    rodziny nie ma już w badaniu;
+  - **chrzest:** jeśli rozstrzygnięcie człowieka opiera się na chrzcie (źródło rodzaju chrzest albo źródło, które
+    cytuje chrzest w drzewie), którego nie cytuje żadne urodzenie ani chrzest dziecka, strom utworzy zadanie
+    „Zapisać chrzest z S… przy P…”.
+- **W aplikacji:** karta rozstrzygniętej hipotezy powie „P… ma rodziców biologicznych w rodzinie F…. Rozstrzygnięcie
+  B przypisuje go do rodziny F….” z **Przenieś do rodziny F…** i **Zostaw**. **Przenieś** jeszcze zapyta: „…
+  przestanie być dzieckiem rodziny F… i stanie się dzieckiem rodziny F…. Cofnąć można, ponownie otwierając hipotezę
+  H….” Przeniesienie wykonane przez agenta ma w **Czeka na załatwienie** wiersz „Przeniesiono wg hipotezy H… – B: …”
+  z **Cofnij** i **Zachowaj**. To samo działa na telefonie i innych urządzeniach. Odmowy: „Nie przeniesiono: …”,
+  „Nie cofnięto: …”.
+- **Obsługa:** terminal: `strom hypothesis move H… --person P… --to F… [--from F…]` (przenieść), `--keep` (zostawić;
+  przy przeniesieniu przez agenta zostawić przeniesione), `--undo` (cofnąć przeniesienie agenta); menu **Co czeka**.
+  Aplikacja: karta hipotezy, **Czeka na załatwienie**.
+- **Obowiązuje od:** badanie 1.44.0 z aplikacją 3.39.0; starsza aplikacja dostanie w **Co czeka** pozycję
+  z poleceniem.
+
+<!-- zdroj: research:4c1cb722, a90b6686 src/core/hypolinks.ts (moveOffer, moveByDecision, agentMoves, undoMove, MOVE_IS_USERS, baptismTasks HYPOTHESIS_BAPTISM_ORIGIN), src/core/decide.ts (POST device/hypothesis/H/move do: move|keep|undo; move.changed, move.none, move.refused), src/commands/analysis.ts hypothesis move · src/core/waiting.ts W-M, W-MV (kind move, moved; APP_SHOWS_MOVE) · assets/lang/cs.json ui.hypothesis.move.offer, ui.waiting.move, ui.waiting.moved, ui.wait.move.*, ui.wait.moved.*, ui.decide.refused.move*, hypothesis.baptism.* · strom help hypothesis move · app:9e7a0199, fc5d2c76 src/ui/hypothesis-move-ui.ts, src/child-move.ts · strings.ts research.childMove.* · CHANGELOG.cs.md 1.44.0, 3.39.0 -->
+
 <a id="R10.4"></a>
 ## R10.4 Rodzina poza drzewem czeka na udokumentowane powiązanie
 
@@ -323,7 +361,13 @@ zapisuje się tak, jak stoją w akcie; ujednolica się tylko daty.
   („(dziecko)”, „[syn]”). Nawiasy między słowami są częścią imienia: „(Jan) Josef (Karel) Horák” zostaje tak, jak
   jest zapisane, przy przejęciu drzewa, `strom person add`, `strom name add` i synchronizacji z aplikacji; tak samo
   jak w aplikacji ([A2.3](A2-loading-a-family-tree.md#A2.3)).
+- **Od badania 1.44.0:** `strom name primary P… "Marie /Vlková/" --both` pokazuje osobę pod oboma nazwiskami jako
+  jednym, najpierw po ślubie, potem rodowe ([A4.6.3](A4-surnames-and-families.md#A4.6.3)); tylko przy nazwisku po
+  ślubie. Oba nazwiska zostają osobno. `strom person show` pokaże w nagłówku „Marie Vlková Horáková”, a przy nazwisku
+  „główne: oba nazwiska”; `strom export gedcom --for standard` poda jako pierwsze nazwisko oba nazwiska, rodowe i po
+  ślubie obok niego.
 
+<!-- zdroj 1.44.0: research:fbd59980 src/commands/people.ts name primary --both (jen kind married), person show, src/gedcom/export.ts (standard: NAME s oběma, TYPE birth/married) · `strom help name primary` · research CHANGELOG.cs.md 1.44.0 · dirigent:spec/192 K1.8 -->
 <!-- zdroj: research:src/core/model.ts NAME_KINDS · research:src/commands/people.ts name add (description), name primary (od v1.27.0), TITLE_OPTIONS (od v1.13.0) · research:assets/method/recording.md "The names a record gives", "A child the record does not name" (od v1.27.0), "People named wrongly by the weaker record" · research:assets/method/intake.md krok 4 · aktuální jméno po sňatku: research:5476514e src/core/married.ts marriedInOrder, src/gedcom/export.ts, src/core/sync.ts name.now (spec 010 K4.1, K4.2) · 1.38.0: research:fb240b4d src/core/people.ts notAName (jedna skupina v závorce; K055) -->
 
 <a id="R10.5.1"></a>

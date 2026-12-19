@@ -5,9 +5,25 @@ English · [Čeština](CHANGELOG.cs.md) · [Deutsch](CHANGELOG.de.md) · [Polski
 The changes of each version in short. The full notes and the install lines are on
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases).
 
+## 1.45.0
+
+*In preparation: the betas up to 1.45.0-beta.1. The section is complete with the release.*
+
+- **Answers without waiting:** the packing of a research's history gives way to a write, so an answer from the Strom
+  app no longer waits minutes for it.
+- **The whole answer:** the Strom app and the phone set an answer right from its whole words, not only from the
+  beginning shown in the list.
+- **What waits, clearer:** a question about a place names its people and years on their own; a task for an agent says
+  where to look and when it is done right on its item; the line of an archive's level says only since when, why and
+  when it was checked.
+- **Readers named:** the sessions of the scan readers carry the research's name, the word reader and what they read,
+  instead of no title in the agent's app.
+- **Fixes:** a house's point the research already has is no longer proposed again at every sync from the Strom app; a
+  task from an accepted finding of the check of houses is counted with the houses.
+
 ## 1.44.0
 
-*In preparation: the betas up to 1.44.0-beta.18. The section is complete with the release.*
+*2026-12-19 · goes with the Strom app 3.39.0.*
 
 - **Lists and answers from the Strom app:** a list asked for in the Strom app in words becomes a task of the research:
   the agent fills the list, each person with why and a source, the list stays to be edited by hand, and a person

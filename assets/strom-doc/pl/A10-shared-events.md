@@ -140,7 +140,9 @@ danych.
     proponuje się **Ujednolić kopie** ([A10.3](#A10.3));
   - grupa, w której jest już wspólne wydarzenie, do niego dołącza („Dołączy do wspólnego wydarzenia N osób.”);
   - połączenie to jeden krok **Cofnij** („{wydarzenie}: połączono w jedno wydarzenie u N osób.”).
-- **Obsługa:** **Przegląd drzewa → Jakość danych → Szybkie działania → Błędy w danych ›**, wybór **Tropy**.
+- **Obsługa:** **Przegląd drzewa → Jakość danych → Szybkie działania → Błędy w danych ›**, wybór **Tropy**; od
+  aplikacji 3.39.0 **Przegląd drzewa → Jakość danych → Błędy w danych → n wskazówek ›**
+  ([A5.8](A5-tree-check.md#A5.8)).
 - **Obowiązuje od:** aplikacja 3.28.0
 
 <!-- zdroj: app:80c2ffb9 src/ui/same-event-join-ui.ts · src/shared-events.ts sameEventKey (domy dělí skupiny) · src/validation.ts (stopa info) · strings.ts validation.sameJoinLead, sameJoinSummary, sameJoinReview, sameJoin, sameJoinTitle, sameJoinHint, sameJoinToShare, sameJoinDone, later, nameLinkBack · spec 085 K1.6 b · dirigent:prace/1113-app-085-nalezy Výsledek -->

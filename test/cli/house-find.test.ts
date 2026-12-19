@@ -468,13 +468,13 @@ test("the device's decisions: a picture looked for and the panorama by hand as a
   assert.equal((priv as { action?: string }).action, "settings.pictures");
 });
 
-test("the gate APP_SHOWS_PICTURE_KIND: the production app not yet (set when it is out), an unknown version never; its beta and development copies from 3.39.0-beta.2", () => {
+test("the gate APP_SHOWS_PICTURE_KIND: the production app from 3.39.0, an unknown version never; its beta and development copies from 3.39.0-beta.2", () => {
   const prod = new Settings({ STROM_APP_URL: "https://stromapp.info/run/" }, {});
   const beta = new Settings({ STROM_APP_URL: "https://beta.stromapp.info/run/" }, {});
-  assert.equal(APP_SHOWS_PICTURE_KIND, undefined, "set when the app's release with it is out (strom:je-venku-brany)");
+  assert.equal(APP_SHOWS_PICTURE_KIND, "3.39.0");
   assert.equal(APP_SHOWS_PICTURE_KIND_BETA, "3.39.0-beta.2");
-  for (const v of [undefined, "3.39.0", "9.0.0", "nonsense"]) assert.equal(appShowsPictureKind(prod, v), false, String(v));
-  for (const v of ["3.39.0", "9.0.0"]) assert.equal(appShowsPictureKind(prod, v, "3.39.0"), true, `gate set: ${v}`);
+  for (const v of [undefined, "3.38.9", "3.39.0-beta.2", "nonsense"]) assert.equal(appShowsPictureKind(prod, v), false, String(v));
+  for (const v of ["3.39.0", "9.0.0"]) assert.equal(appShowsPictureKind(prod, v), true, v);
   for (const v of [undefined, "3.38.9", "3.39.0-beta.1", "nonsense"]) assert.equal(appShowsPictureKind(beta, v), false, `beta ${v}`);
   for (const v of ["3.39.0-beta.2", "3.39.0", "9.0.0"]) assert.equal(appShowsPictureKind(beta, v), true, `beta ${v}`);
 });
