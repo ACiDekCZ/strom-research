@@ -4355,6 +4355,7 @@ export const UI = {
   "ui.archive.closed": "{title}: {level}. A permission does not change that; only a command lifts its level: strom allow archive {host} --level restricted",
   "ui.archive.closed.hand": "{title}: {level}. Its images go only by hand: saved in the browser into the task's folder in the inbox.",
   "ui.archive.floor": "{title} ({host}): strom keeps “{level}” since {date} – {source}. The archive's terms in strom's list (checked {checked}): {list}.",
+  "ui.archive.floor.on": "since {date} – {source} · terms checked {checked}",
   "ui.archive.floor.by.connector": "the downloader {name} read it so",
   "ui.archive.floor.by.record": "a research's record of the archive or a downloader read it so then",
   "ui.archive.floor.by.person": "a person set it so",

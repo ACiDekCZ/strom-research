@@ -410,7 +410,7 @@
     },
     {
       "host": "commons.wikimedia.org",
-      "name": "Wikimedia Commons (its Action API)",
+      "name": "Wikimedia Commons",
       "level": "allowed",
       "terms": "https://wikitech.wikimedia.org/wiki/Robot_policy",
       "quote": "Action API rules … If unauthenticated, keep the concurrency of your requests to 1 at a time, and below 5 requests per second overall",
@@ -424,7 +424,7 @@
     },
     {
       "host": "www.wikidata.org",
-      "name": "Wikidata (its Action API)",
+      "name": "Wikidata",
       "level": "allowed",
       "terms": "https://wikitech.wikimedia.org/wiki/Robot_policy",
       "quote": "Action API rules … If unauthenticated, keep the concurrency of your requests to 1 at a time, and below 5 requests per second overall",

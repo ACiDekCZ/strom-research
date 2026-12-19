@@ -405,3 +405,11 @@ test("the list: GOV by CompGen's reply (2026-12-13) — Mini-GOV recommended, sa
   assert.equal(level.level, "restricted");
   assert.equal(allows(level, "catalogue").ok, false, "only a person's browser goes there");
 });
+
+test("the list: an archive's name is its name alone — what of it strom asks is said in its scope (1219)", () => {
+  for (const a of readPack(assetPath("archives.json"))) {
+    assert.doesNotMatch(a.name ?? "", /\(its /u, `${a.host}: ${a.name}`);
+  }
+  const list = readPack(assetPath("archives.json"));
+  assert.deepEqual(["commons.wikimedia.org", "www.wikidata.org"].map((h) => list.find((x) => x.host === h)?.name), ["Wikimedia Commons", "Wikidata"]);
+});
