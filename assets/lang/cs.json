@@ -4815,6 +4815,7 @@
   "ui.archive.closed": "{title}: {level}. Svolení to nezmění; úroveň zvedne jen příkaz: strom allow archive {host} --level restricted",
   "ui.archive.closed.hand": "{title}: {level}. Snímky jdou jen ručně: uložit je v prohlížeči do složky úkolu ve schránce (inbox).",
   "ui.archive.floor": "{title} ({host}): strom drží „{level}“ od {date} – {source}. Podmínky archivu podle seznamu stromu (ověřeno {checked}): {list}.",
+  "ui.reader.session": "čtenář",
   "ui.archive.floor.on": "od {date} – {source} · podmínky ověřeny {checked}",
   "ui.archive.floor.by.connector": "tak to přečetl stahovač {name}",
   "ui.archive.floor.by.record": "tak to tehdy uvedl záznam archivu ve výzkumu nebo stahovač",

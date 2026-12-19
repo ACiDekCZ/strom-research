@@ -4815,6 +4815,7 @@
   "ui.archive.closed": "{title}: {level}. Zgoda tego nie zmieni; poziom podniesie tylko polecenie: strom allow archive {host} --level restricted",
   "ui.archive.closed.hand": "{title}: {level}. Skany tylko ręcznie: zapisać je w przeglądarce do folderu zadania w skrzynce (inbox).",
   "ui.archive.floor": "{title} ({host}): strom utrzymuje „{level}” od {date} – {source}. Warunki archiwum według listy stroma (sprawdzone {checked}): {list}.",
+  "ui.reader.session": "czytelnik",
   "ui.archive.floor.on": "od {date} – {source} · warunki sprawdzone {checked}",
   "ui.archive.floor.by.connector": "tak odczytał to program pobierający {name}",
   "ui.archive.floor.by.record": "tak podał to wtedy wpis archiwum w badaniu lub program pobierający",

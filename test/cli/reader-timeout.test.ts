@@ -188,6 +188,9 @@ test("strom read: a reader silent after a retry of its service is resumed once a
     const resumed = calls();
     assert.equal(resumed.length, 2, "the same batch resumed once");
     assert.ok(resumed[1]!.args.includes("--resume"));
+    // 1219: named as a task's session is (never "Untitled" in the agent's app) — the tree, the person's word, what it reads
+    const named = resumed[0]!.args[resumed[0]!.args.indexOf("--name") + 1];
+    assert.match(named ?? "", /^Strom · [^·]+ · čtenář · B\d+-1-2$/u, JSON.stringify(resumed[0]!.args));
     assert.doesNotMatch(resumed[1]!.stdin, /THE IMAGES/, "where it stopped: its brief not again");
     assert.deepEqual([last().outcome, last().stalls, last().stalled], ["ok", 1, undefined]);
 

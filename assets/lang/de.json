@@ -4815,6 +4815,7 @@
   "ui.archive.closed": "{title}: {level}. Eine Erlaubnis ändert daran nichts; die Stufe hebt nur ein Befehl: strom allow archive {host} --level restricted",
   "ui.archive.closed.hand": "{title}: {level}. Die Bilder gehen nur von Hand: im Browser in den Ordner der Aufgabe im Eingang (inbox) speichern.",
   "ui.archive.floor": "{title} ({host}): strom hält „{level}“ seit {date} – {source}. Die Bedingungen des Archivs laut strom-Liste (geprüft {checked}): {list}.",
+  "ui.reader.session": "Leser",
   "ui.archive.floor.on": "seit {date} – {source} · Bedingungen geprüft {checked}",
   "ui.archive.floor.by.connector": "so hat es der Downloader {name} gelesen",
   "ui.archive.floor.by.record": "so gab es damals ein Archiveintrag einer Forschung oder ein Downloader an",
