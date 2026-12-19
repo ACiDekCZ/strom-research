@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { World, hasGit, readJsonFile } from "../helpers.ts";
+import { VERSION } from "../../src/core/tree.ts";
 
 test("orientation before setup points to setup", async () => {
   const w = new World();
@@ -547,7 +548,8 @@ test("the channel of the versions: --channel of strom update is never shown (hel
   await w.withTree();
   assert.doesNotMatch((await w.ok(["help", "update"])).out, /channel|beta/i);
   const listed = (await w.ok(["commands", "setup", "--json"])).json;
-  assert.doesNotMatch(JSON.stringify(listed), /channel|beta/i);
+  // (its own version left out: the branch beta's sources are the beta's, scripts/beta-commit.ts)
+  assert.doesNotMatch(JSON.stringify(listed).split(VERSION).join("<version>"), /channel|beta/i);
   const typo = await w.run(["update", "--chanel", "beta"]);
   assert.notEqual(typo.code, 0);
   assert.doesNotMatch(typo.err, /--channel/, "no hint of it");
