@@ -931,6 +931,7 @@
   "ui.compact.done": "Historie rodokmenu zabalená: .git {before} → {after}. Ve výzkumu se nic nezměnilo.",
   "ui.compact.small": "Historie rodokmenu je malá ({size}): není co balit.",
   "ui.compact.busy": "Na rodokmenu se pracuje: historie se zabalí, až práce skončí.",
+  "ui.compact.yielded": "Přednost dostal zápis do rodokmenu: historie se zabalí jindy (nic se nezměnilo).",
   "ui.compact.failed": "Kontrola historie (git fsck) našla chybu – nic se nezměnilo: {error}",
   "ui.doc.history": "historie výzkumů (.git)",
   "ui.doc.history.ok": "{size} (zabalí se sama, když naroste)",

@@ -931,6 +931,7 @@
   "ui.compact.done": "Die Geschichte des Stammbaums gepackt: .git {before} → {after}. An der Forschung hat sich nichts geändert.",
   "ui.compact.small": "Die Geschichte des Stammbaums ist klein ({size}): nichts zu packen.",
   "ui.compact.busy": "Am Stammbaum wird gearbeitet: seine Geschichte wird gepackt, wenn die Arbeit endet.",
+  "ui.compact.yielded": "Ein Eintrag in den Stammbaum ging vor: seine Geschichte wird ein anderes Mal gepackt (nichts geändert).",
   "ui.compact.failed": "Die Prüfung der Geschichte (git fsck) hat einen Fehler gefunden – nichts wurde geändert: {error}",
   "ui.doc.history": "Geschichte der Forschungen (.git)",
   "ui.doc.history.ok": "{size} (packt sich selbst, wenn sie wächst)",

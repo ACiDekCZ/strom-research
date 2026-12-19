@@ -10,6 +10,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import http from "node:http";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { World, hasGit, readJsonFile } from "../helpers.ts";
 import { parseLink, LinkError } from "../../src/core/links.ts";
 import { Tree } from "../../src/core/tree.ts";
@@ -18,6 +19,7 @@ import { rankTasks } from "../../src/core/queue.ts";
 import type { Place, Task } from "../../src/core/model.ts";
 
 const opts = { skip: !hasGit, timeout: 180_000 };
+const CLI = path.join(import.meta.dirname, "..", "..", "src", "cli.ts");
 const bridgeOpts = { skip: !hasGit || process.platform === "win32", timeout: 180_000 };
 const AGENT = { CLAUDECODE: "1" };
 const APP = "https://beta.stromapp.info";
@@ -313,6 +315,55 @@ test("sync: a position from the app is the person's hand (by person, its time; t
     assert.equal(back.coords, undefined);
     assert.equal(back.locating?.question?.kind, "propose");
   } finally {
+    w.cleanup();
+  }
+});
+
+test("bridge: the history's packing gives way to the person — GET /places and an answer go through while `strom compact` holds the tree (1219: minutes of 503 research.busy)", bridgeOpts, async () => {
+  const w = await world();
+  const ask = asker();
+  // a git whose gc takes long (as on a large research): the packing holds the tree while the person answers
+  const real = execFileSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).trim();
+  const slow = path.join(w.dir, "slow-git");
+  const atGc = path.join(w.dir, "at-gc");
+  fs.writeFileSync(slow, `#!/bin/sh\nif [ "$1" = "gc" ]; then : > "${atGc}"; sleep 60; fi\nexec "${real}" "$@"\n`, { mode: 0o755 });
+  let compact: ReturnType<typeof spawn> | undefined;
+  try {
+    await w.ok(["place", "propose", "H. Lhota", "--candidate", "Horní Lhota|49.61|15.23|fara Lhotov v záznamech|Lhotov|CZ"], { env: AGENT }); // L0001
+    const at1 = place(w, "L0001").locating!.question!.at;
+    const info = (await w.ok(["live", "start", "--json"])).json as { url: string };
+    let out = "";
+    compact = spawn(process.execPath, [CLI, "compact", "--now", "--json"], { cwd: w.cwd, env: { ...w.env, STROM_GIT: slow }, stdio: ["ignore", "pipe", "ignore"] });
+    compact.stdout!.on("data", (d: Buffer) => (out += d.toString("utf8")));
+    const ended = new Promise<number | null>((ok) => compact!.on("exit", ok));
+    // the packing holds the tree (its lock says it gives way) and is at its gc
+    const lock = path.join(w.cwd, ".strom", "tree.lock");
+    const held = () => fs.existsSync(atGc) && fs.existsSync(lock) && /"yields":true/.test(fs.readFileSync(lock, "utf8"));
+    for (let i = 0; i < 300 && !held(); i++) await new Promise((ok) => setTimeout(ok, 50));
+    assert.ok(held(), "the packing holds the tree");
+    // a read of the places: never refused for a packing
+    const g = await ask(`${info.url}/places`);
+    assert.equal(g.status, 200, JSON.stringify(g.body));
+    // the answer: written at once, the packing stops for it
+    const from = Date.now();
+    const one = await ask(`${info.url}/places/answer`, "POST", { place: "L0001", take: "c1", expect: at1 });
+    assert.equal(one.status, 200, JSON.stringify(one.body));
+    assert.equal(place(w, "L0001").locating?.by, "person");
+    // (a budget, not the packing's minute: the answer waited for a step of git to end, never for the packing)
+    assert.ok(Date.now() - from < 30_000, `answered in ${Date.now() - from} ms`);
+    assert.equal(await ended, 0);
+    const r = JSON.parse(out) as { done: boolean; why?: string };
+    assert.deepEqual([r.done, r.why], [false, "yielded"]);
+    assert.match(fs.readFileSync(path.join(w.cwd, ".strom", "tidy.log"), "utf8"), /history not packed: a write asked for the research while git gc packed/);
+    assert.ok(!fs.existsSync(`${lock}.wanted`), "the ask taken away");
+    assert.equal(spawnSync("git", ["fsck", "--no-progress", "--no-dangling"], { cwd: w.cwd }).status, 0, "the history whole");
+    assert.match((await w.ok(["check"])).out, /^ok/);
+    // packed another time, as ever
+    const again = (await w.ok(["compact", "--now", "--json"])).json;
+    assert.equal(again.done, true, JSON.stringify(again));
+  } finally {
+    if (compact && compact.exitCode === null) compact.kill("SIGKILL");
+    await w.run(["live", "stop"]);
     w.cleanup();
   }
 });

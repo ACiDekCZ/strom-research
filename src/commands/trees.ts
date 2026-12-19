@@ -396,7 +396,8 @@ register({
     "when the loose objects pass 50 MB and nobody is at work (after a session, a run, a send of the Strom app, once a day\n" +
     "by the bridge). Nothing of the research is removed: git gc with git's own grace for what nothing names, checked by\n" +
     "git fsck before and after — what it finds wrong is said by strom doctor, never put right here. Logged in\n" +
-    ".strom/tidy.log with the size of .git before and after.",
+    ".strom/tidy.log with the size of .git before and after. A write that asks for the tree meanwhile (an answer from the\n" +
+    "Strom app, an agent's command) comes first: the packing stops within a second, nothing changed, and is done another time.",
   examples: ["strom compact", "strom compact --now"],
   run(ctx, { opts }) {
     const tree = ctx.tree();
@@ -404,7 +405,7 @@ register({
     const r = compactHistory(tree, ctx.env, { now: !!opts.now });
     if (r.done) return { text: ui(lang, "ui.compact.done", { before: mb(r.before, lang), after: mb(r.after, lang) }), data: r };
     const text =
-      r.why === "busy" ? ui(lang, "ui.compact.busy") : r.why === "small" ? ui(lang, "ui.compact.small", { size: mb(r.size ?? 0, lang) }) : ui(lang, "ui.compact.failed", { error: r.error ?? "" });
+      r.why === "busy" ? ui(lang, "ui.compact.busy") : r.why === "yielded" ? ui(lang, "ui.compact.yielded") : r.why === "small" ? ui(lang, "ui.compact.small", { size: mb(r.size ?? 0, lang) }) : ui(lang, "ui.compact.failed", { error: r.error ?? "" });
     return { text, data: r, ...(r.why === "fsck" || r.why === "gc" ? { exitCode: EXIT.error } : {}) };
   },
 });

@@ -870,6 +870,7 @@ export const UI = {
   "ui.compact.done": "The history of the family tree packed: .git {before} → {after}. Nothing of the research changed.",
   "ui.compact.small": "The history of the family tree is small ({size}): nothing to pack.",
   "ui.compact.busy": "Somebody is at work on the family tree: its history is packed once they finish.",
+  "ui.compact.yielded": "A write into the family tree came first: its history is packed another time (nothing changed).",
   "ui.compact.failed": "The check of the history (git fsck) found something wrong — nothing was changed: {error}",
   "ui.doc.history": "history of the researches (.git)",
   "ui.doc.history.ok": "{size} (packed by itself when it grows)",

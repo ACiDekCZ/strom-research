@@ -931,6 +931,7 @@
   "ui.compact.done": "Historia drzewa spakowana: .git {before} → {after}. W badaniu nic się nie zmieniło.",
   "ui.compact.small": "Historia drzewa jest mała ({size}): nie ma czego pakować.",
   "ui.compact.busy": "Nad drzewem trwa praca: historia zostanie spakowana, gdy praca się zakończy.",
+  "ui.compact.yielded": "Pierwszeństwo miał zapis do drzewa: historia zostanie spakowana innym razem (nic się nie zmieniło).",
   "ui.compact.failed": "Kontrola historii (git fsck) znalazła błąd – nic się nie zmieniło: {error}",
   "ui.doc.history": "historia badań (.git)",
   "ui.doc.history.ok": "{size} (pakuje się sama, gdy urośnie)",
