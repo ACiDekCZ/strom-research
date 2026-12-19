@@ -2793,6 +2793,7 @@ export const UI = {
   "ui.sync.do.cited": "the user decides: the research has another value since — the source given stays with the user's side",
   "ui.check.ok": "ok — data consistent, sealed, nothing lost",
   "ui.check.found": "{errors, plural, one {# error} other {# errors}}, {warnings, plural, one {# warning} other {# warnings}}",
+  "ui.check.hints": "{n, plural, one {# hint} other {# hints}} — leads, nothing wrong:",
   "ui.check.unproven": "note: {n, plural, one {# person rests} other {# people rest}} on no record of their own → strom person list --unproven",
   "ui.check.counter": "counter {prefix} is behind existing IDs (it self-heals on next write)",
   "ui.check.unwritable": "writing refused here — why, strom doctor says",

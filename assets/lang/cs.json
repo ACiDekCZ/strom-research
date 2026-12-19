@@ -2965,6 +2965,7 @@
   "ui.sync.do.cited": "rozpor k rozhodnutí: výzkum má mezitím jinou hodnotu — pramen uvedený v aplikaci zůstane u strany aplikace",
   "ui.check.ok": "ok — data souhlasí, jsou zapečetěná, nic se neztratilo",
   "ui.check.found": "{errors, plural, one {# chyba} few {# chyby} other {# chyb}}, {warnings} varování",
+  "ui.check.hints": "{n, plural, one {# stopa} few {# stopy} other {# stop}} — k prověření, nic chybného:",
   "ui.check.unproven": "pozn.: osob, které nestojí na žádném vlastním záznamu: {n} → strom person list --unproven",
   "ui.check.counter": "počítadlo {prefix} zaostává za existujícími čísly (srovná se samo při příštím zápisu)",
   "ui.check.unwritable": "zápis sem je odepřen – proč, řekne strom doctor",

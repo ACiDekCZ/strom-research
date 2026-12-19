@@ -2,8 +2,8 @@
 // whole as a sealed operation of the tree (like quality/surnames.json). Only the person marks or takes a mark back —
 // in the Strom app (the bridge, by "app") or in their terminal (strom quality dismiss|undo, by "research"); never an
 // agent. The research reads what a mark means for it: a possible duplicate is two people (strom person compare, the
-// brief's "Probably already in the tree"), an event after death in that year is no finding of strom check. Every other
-// kind is kept and given back as it came.
+// brief's "Probably already in the tree"), an event after death in that year and a finding of the checks of spec 196
+// (core/treechecks.ts) are no finding of strom check. Every other kind is kept and given back as it came.
 
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -24,6 +24,15 @@ export const KIND_MAX = 100;
 export const POSSIBLE_DUPLICATE = "possibleDuplicate";
 export const EVENT_AFTER_DEATH = "eventAfterDeath";
 export const MARR_AFTER_DEATH = "weddingAfterDeath";
+/** The checks of spec 196 (core/treechecks.ts): an alternative birth, death of another date; their year the subject. */
+export const ALT_BIRTH_DIFFERS = "altBirthDiffers";
+export const ALT_DEATH_DIFFERS = "altDeathDiffers";
+/** Two siblings of one given name, the elder not dead before the younger's birth: the pair, no subject. */
+export const SAME_NAME_SIBLING = "sameNameSibling";
+/** Two children of one mother born less than nine months apart: the pair, no subject. */
+export const SIBLINGS_TOO_CLOSE = "siblingsTooClose";
+/** A woman of her husband's surname without a father in the tree (a lead): the woman and the husband, no subject. */
+export const SURNAME_AS_HUSBAND = "surnameAsHusband";
 
 export interface Dismissal {
   /** The app's kind of finding, as it is (any: kept and given back). */

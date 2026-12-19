@@ -2965,6 +2965,7 @@
   "ui.sync.do.cited": "sprzeczność do rozstrzygnięcia: badanie ma w międzyczasie inną wartość – źródło podane w aplikacji zostaje po stronie aplikacji",
   "ui.check.ok": "ok – dane się zgadzają, są zapieczętowane, nic nie przepadło",
   "ui.check.found": "{errors, plural, one {# błąd} few {# błędy} many {# błędów} other {# błędów}}, {warnings, plural, one {# ostrzeżenie} few {# ostrzeżenia} many {# ostrzeżeń} other {# ostrzeżeń}}",
+  "ui.check.hints": "{n, plural, one {# wskazówka} few {# wskazówki} many {# wskazówek} other {# wskazówki}} — do sprawdzenia, nic błędnego:",
   "ui.check.unproven": "uwaga: {n, plural, one {# osoba nie opiera się} few {# osoby nie opierają się} many {# osób nie opiera się} other {# osób nie opiera się}} na żadnym własnym zapisie → strom person list --unproven",
   "ui.check.counter": "licznik {prefix} pozostaje w tyle za istniejącymi numerami (wyrówna się sam przy następnym zapisie)",
   "ui.check.unwritable": "zapis tutaj jest zablokowany – dlaczego, powie strom doctor",

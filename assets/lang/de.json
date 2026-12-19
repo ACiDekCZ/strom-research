@@ -2965,6 +2965,7 @@
   "ui.sync.do.cited": "Widerspruch zu entscheiden: die Forschung hat inzwischen einen anderen Wert — die angegebene Quelle bleibt auf der eigenen Seite",
   "ui.check.ok": "ok — Daten stimmig, versiegelt, nichts verloren",
   "ui.check.found": "{errors} Fehler, {warnings, plural, one {# Warnung} other {# Warnungen}}",
+  "ui.check.hints": "{n, plural, one {# Hinweis} other {# Hinweise}} — zum Nachgehen, nichts Falsches:",
   "ui.check.unproven": "Hinweis: Personen, die sich auf keinen eigenen Eintrag stützen: {n} → strom person list --unproven",
   "ui.check.counter": "Zähler {prefix} liegt hinter den vorhandenen Nummern (gleicht sich beim nächsten Schreiben selbst aus)",
   "ui.check.unwritable": "Schreiben hierher verweigert – warum, sagt strom doctor",

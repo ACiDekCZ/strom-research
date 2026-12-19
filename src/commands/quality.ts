@@ -77,7 +77,8 @@ register(
     description:
       "The kind is the Strom app's (possibleDuplicate, eventAfterDeath, weddingAfterDeath, …; any is kept). " +
       "possibleDuplicate: the two are two people (strom person compare says decided; never suggested as one). " +
-      "eventAfterDeath / weddingAfterDeath with --subject <the event's year>: strom check no longer warns of it and no task looks into it. Marked again: nothing changes.",
+      "eventAfterDeath / weddingAfterDeath with --subject <the event's year>: strom check no longer warns of it and no task looks into it. " +
+      "altBirthDiffers / altDeathDiffers with --subject <the year>, sameNameSibling, siblingsTooClose, surnameAsHusband with their people: strom check no longer says it. Marked again: nothing changes.",
     args: [
       { name: "kind", description: "the kind of the finding", required: true },
       { name: "person", description: "its people (P…), 0–20 (none: --subject says what it is of)", variadic: true },
