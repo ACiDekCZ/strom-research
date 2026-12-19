@@ -5,6 +5,21 @@
 Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Installationszeilen stehen bei
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases) (auf Englisch).
 
+## 1.45.0
+
+- **Antworten ohne Warten:** das Packen der Historie einer Forschung weicht einem Schreibvorgang, sodass eine Antwort
+  aus der Strom-App nicht mehr minutenlang darauf wartet.
+- **Die ganze Antwort:** die Strom-App und das Telefon korrigieren eine Antwort anhand ihres ganzen Wortlauts, nicht
+  nur anhand des Anfangs, der in der Liste steht.
+- **„Was wartet“ übersichtlicher:** eine Frage zu einem Ort nennt ihre Personen und Jahre eigens; eine Aufgabe für
+  einen Agenten sagt direkt an ihrem Eintrag, wo zu suchen ist und wann sie erledigt ist; die Zeile der Stufe eines
+  Archivs sagt nur noch, seit wann, warum und wann sie geprüft wurde.
+- **Benannte Leser:** die Sitzungen der Scan-Leser tragen den Namen der Forschung, das Wort Leser und was sie lesen,
+  statt einer Sitzung ohne Titel in der App des Agenten.
+- **Korrekturen:** ein Punkt eines Hauses, den die Forschung schon hat, wird nicht mehr bei jeder Synchronisierung aus
+  der Strom-App erneut vorgeschlagen; eine Aufgabe aus einem angenommenen Befund der Prüfung der Häuser zählt zu den
+  Häusern.
+
 ## 1.44.0
 
 *19.12.2026 · gehört zur Strom-App 3.39.0.*
