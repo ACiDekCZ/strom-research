@@ -52,6 +52,7 @@ import { claimText, displayName } from "../core/people.ts";
 import { normId } from "../core/records.ts";
 import { settledClaim } from "../core/labels.ts";
 import { claimResolution, sentDevices, sideOf, sideText, sidesOf } from "../core/conflicts.ts";
+import { applyOffer } from "../core/conflictapply.ts";
 import { PROFILES } from "../agents/profiles.ts";
 import { checkRunChoice, runChoices } from "../core/runchoice.ts";
 import { isAgent } from "../core/which.ts";
@@ -1000,6 +1001,23 @@ export async function decideConflict(ctx: Context, run: Run, lang: string, root:
   }
   if (!(await asks(ctx, lang, root, t("ui.link.what.conflict.decide", { title: c.title })))) return false;
   return pickClaim(ctx, run, lang, tree, c);
+}
+
+/**
+ * The value a decided conflict chose written into the person's fact (strom-research://conflict?…&do=apply, spec 196
+ * §G.3): what the fact holds and what the decision chose said, confirmed, then strom conflict apply --from-app. An open
+ * conflict, or a fact holding the value already: only said, nothing written.
+ */
+export async function applyConflictLink(ctx: Context, run: Run, lang: string, root: string, id: string): Promise<boolean> {
+  const t = translator(lang);
+  const tree = Tree.open(root, ctx.env);
+  const c = tree.get<Conflict>(id);
+  if (!c || c.type !== "conflict") return stop(ctx, t("ui.link.conflict.none", { id }));
+  if (c.state !== "resolved") return stop(ctx, t("ui.link.conflict.undecided", { id }));
+  const offer = applyOffer(tree, c);
+  if (!offer) return stop(ctx, t("ui.link.conflict.nothingToApply", { id }));
+  if (!(await asks(ctx, lang, root, t("ui.link.what.conflict.apply", { title: c.title, event: offer.event, was: offer.was || "—", value: offer.value })))) return false;
+  return (await run(["conflict", "apply", c.id, `--value=${offer.value}`, `--expect=${offer.was}`, "--from-app"], true)) === 0;
 }
 
 /**

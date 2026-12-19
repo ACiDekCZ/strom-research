@@ -65,6 +65,8 @@ test("a link is checked part by part: the action, the research's id, the source,
   bad(`strom-research://task?tree=${ID}&task=T0123&do=delete`, /unknown do "delete"/);
   assert.deepEqual(parseLink(`strom-research://conflict?tree=${ID}&id=x0007`), { action: "conflict", tree: ID, id: "X0007", do: "decide" });
   assert.deepEqual(parseLink(`strom-research://conflict?tree=${ID}&id=X0007&do=agent`), { action: "conflict", tree: ID, id: "X0007", do: "agent" });
+  // the value of a decision written into the fact (spec 196 §G.3): only the ID, a side never taken with it
+  assert.deepEqual(parseLink(`strom-research://conflict?tree=${ID}&id=X0007&do=apply&take=user`), { action: "conflict", tree: ID, id: "X0007", do: "apply" });
   bad(`strom-research://conflict?tree=${ID}&id=C0007`, /no id named/);
   assert.deepEqual(parseLink(`strom-research://story?tree=${ID}&person=P0012&do=final`), { action: "story", tree: ID, person: "P0012", do: "final" });
   bad(`strom-research://story?tree=${ID}&person=P0012`, /unknown do/);

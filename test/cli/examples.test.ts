@@ -248,6 +248,14 @@ async function seeded(): Promise<World> {
   });
   await w.ok(["source", "retract", copy], { dialog: true });
   assert.deepEqual([copy, decided], ["S0007", "X0001"], "the IDs of the examples of source restore, conflict keep");
+  // a conflict of Josef's death decided for the baptism register's 1929, his fact holding 1930 (strom conflict apply)
+  const applied = Tree.open(w.cwd, w.env);
+  const toApply = applied.withTreeLock(() => {
+    const c = create<Conflict>(applied, "conflict", { title: "Úmrtí Josefa", fact: "DEAT", subject: ["P0002"], claims: [{ source: "S0001", value: "1929" }, { value: "1930" }], state: "resolved", resolution: "1929 (S0001)", decidedBy: "user", notes: [] } as never, (id) => `${id} added`);
+    applied.commit(`${c.id} added`);
+    return c.id;
+  });
+  assert.equal(toApply, "X0002", "the ID of the example of conflict apply");
   // the family tree imported (I0004) and the source made of it: the example of input delete --retract-sources
   assert.equal(Tree.open(w.cwd, w.env).get<Input>("I0004")?.source, "S0004", "the source of the family tree imported");
   // a list of people with an agent's row (spec 190): the examples of list show, add, remove, note

@@ -195,8 +195,9 @@ function writeAllowed(what: string, sub: string | undefined, act: string | undef
     case "facts":
       return only(n === 2 && (sub === "confirm" || sub === "revert"), "facts");
     case "conflict":
-      // kept as it is; deciding it (which value holds) is the computer's in this version
-      return only(n === 2 && sub === "keep", "conflict.decide");
+      // kept as it is; the value a decision chose written into the fact (spec 196 §G.4: only that value, onto the fact as
+      // the device showed it); deciding it goes by the gateway's own device/conflict/<X>
+      return only(n === 2 && (sub === "keep" || sub === "apply"), "conflict.decide");
     case "history":
       if (n === 2 && (sub === "hide" || sub === "skip" || sub === "delete" || sub === "map" || sub === "first" || sub === "align")) return undefined;
       if (n === 3 && sub === "align" && act === "undo") return undefined;

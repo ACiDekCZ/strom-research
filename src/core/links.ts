@@ -158,8 +158,11 @@ export const LINK_FIX_IDS = ["blind-reduced", "new-model", "participant-names", 
 export const LINK_FIX_DOS = ["undo"] as const;
 /** For whom a link sets the kinds of history looked for: this research, or this computer (the researches without their own). */
 export const LINK_KINDS_SCOPES = ["tree", "default"] as const;
-/** What a link does with a conflict: the user decides it, or leaves it to the agent. */
-export const LINK_CONFLICT_DOS = ["decide", "agent"] as const;
+/**
+ * What a link does with a conflict: the user decides it, or leaves it to the agent, or writes the value its decision
+ * chose into the fact (spec 196 §G.3: strom conflict apply --from-app, confirmed in the terminal).
+ */
+export const LINK_CONFLICT_DOS = ["decide", "agent", "apply"] as const;
 /** The side a conflict of the user's edit is decided for, picked in the app: the terminal asks only to confirm and why. */
 export const LINK_CONFLICT_TAKES = ["user", "research"] as const;
 /**

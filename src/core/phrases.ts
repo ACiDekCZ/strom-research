@@ -37,6 +37,8 @@ export const PHRASES = {
   "review.drop.hypothesis.abandoned": "hypothesis {ref} abandoned",
   "review.drop.hypothesis.reopened": "hypothesis {ref} opened again",
   "review.drop.conflict": "conflict {ref} resolved",
+  "conflict.apply": "the value decided in conflict {id} (before: {was})",
+  "conflict.apply.retract": "its value is now the fact {event}, decision of conflict {id}",
   "review.drop.merge": "{ref} merged into {outcome}",
   "review.drop.detach": "{ref} taken off the tree",
   "review.drop.duplicate": "the same work as {ref}",
