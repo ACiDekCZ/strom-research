@@ -21,9 +21,11 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
 - **Rozhodnutí do údaje:** hodnotu, kterou rozhodnutý rozpor zvolil, zapíše do údaje člověk (`strom conflict apply`,
   i z aplikace Strom); stará hodnota zůstává v historii údaje.
 - **Exhumace:** exhumace není událost po smrti, ať je pojmenovaná v kterémkoli jazyce aplikace Strom nebo bez typu.
-- **Opravy:** bod domu, který výzkum už má, se při synchronizaci z aplikace Strom znovu nenabízí; úkol z přijatého
-  nálezu kontroly domů se počítá k domům; dům se pozná podle celého místa, takže dvě obce jednoho státu se stejným
-  číslem jsou dva domy a stát se nikdy nebere za obec.
+- **Domy:** dům vyžádaný z okna Domy aplikace Strom jde na začátek fronty nebo počká, až na něj přijde řada, a může si
+  přinést obec z textu svých údajů; dům, jehož polohu nelze dohledat, dostane jeden úkol k ručnímu určení s tím, co se
+  dá udělat; čekající dům ukazuje své pořadí ve frontě. Opravy: bod domu, který výzkum už má, se při synchronizaci z
+  aplikace Strom znovu nenabízí; úkol z přijatého nálezu kontroly domů se počítá k domům; dům se pozná podle celého
+  místa, takže dvě obce jednoho státu se stejným číslem jsou dva domy a stát se nikdy nebere za obec.
 
 ## 1.44.0
 
