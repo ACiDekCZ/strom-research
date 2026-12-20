@@ -179,11 +179,18 @@ test("the material written from the app: people added and taken off all or nothi
     // a size not offered, a content unknown, a file not on this computer
     assert.deepEqual([(await request("GET", `${info.url}/media/${jpg}?thumb=100`)).status, json(await request("GET", `${info.url}/media/${jpg}?thumb=100`)).code], [400, "thumb.size"]);
     assert.equal((await request("GET", `${info.url}/media/${"0".repeat(64)}?thumb=256`)).status, 404);
-    // a kind with no preview here: the app shows its icon
+    // a GIF has one too (1220: before, none); a kind with no preview here: the app shows its icon
+    assert.ok(status.features.includes("material.thumb.kinds"));
     const gif = Buffer.concat([Buffer.from("GIF89a"), Buffer.from([1, 0, 1, 0, 0, 0, 0, 0x2c, 0, 0, 0, 0, 1, 0, 1, 0, 0, 2, 2, 0x44, 1, 0, 0x3b])]);
     const g = await put(gif, "obrázek.gif");
     assert.equal(g.status, 200, g.body.toString());
-    const r = await request("GET", `${info.url}/media/${sha(gif)}?thumb=256`);
+    const gt = await request("GET", `${info.url}/media/${sha(gif)}?thumb=256`);
+    assert.equal(gt.status, 200, gt.body.toString());
+    assert.deepEqual([decodeImage(new Uint8Array(gt.body)).width, decodeImage(new Uint8Array(gt.body)).height], [1, 1]);
+    const sound = Buffer.concat([Buffer.from("RIFF\x24\0\0\0WAVEfmt ", "latin1"), Buffer.alloc(32)]);
+    const s = await put(sound, "hlas.wav");
+    assert.equal(s.status, 200, s.body.toString());
+    const r = await request("GET", `${info.url}/media/${sha(sound)}?thumb=256`);
     assert.deepEqual([r.status, json(r).code], [415, "thumb.type"]);
     const shared = path.join(w.home, "shared");
     const stored = fs.readdirSync(path.join(shared, "media"), { recursive: true }).map(String).find((n) => n.includes(sha(read("png-bw.png"))));

@@ -3447,8 +3447,9 @@ register({
   tree: true,
   description:
     "The preview of the file of that content (its SHA-256, as GET <token>/material says it): a JPEG whose longer side is\n" +
-    "at most --px (128, 256 or 512), turned as the picture is shown. Of a JPEG, a PNG, a HEIC photo or a PDF's first page\n" +
-    "(HEIC and PDF where this computer converts them); anything else has none. The original is never changed.",
+    "at most --px (128, 256 or 512), turned as the picture is shown. Of a JPEG, a PNG, a GIF (its first picture), a BMP,\n" +
+    "a TIFF (its first page), a HEIC photo, a WebP or a PDF's first page (HEIC, WebP and PDF where this computer converts\n" +
+    "them); anything else has none. The original is never changed.",
   args: [{ name: "sha", description: "the file's SHA-256", required: true }],
   options: [{ name: "px", type: "string", value: "<px>", description: `the longer side: ${THUMB_SIZES.join(", ")} (default 256)` }],
   examples: ["strom media thumb f8dd5239cb925b731939be569b5e2183717b55b919dabe24e6cdfb6cb8ac9d8d --px 128"],
