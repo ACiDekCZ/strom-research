@@ -56,8 +56,8 @@ import { ImportQuestions, planImport, writeImport, type ImportQuestion } from ".
 import { locateBasis, locateNothingNew } from "../core/housestreet.ts";
 import { create, listOpt, normId, update } from "../core/records.ts";
 import { isAgent } from "../core/which.ts";
-import { askHousesLocate, askHousesRequest, askHousesStory, HOUSE_BULK_MAX, previewHouses, type BulkKind } from "../core/housebulk.ts";
-import { askHouse, askHousePicture, askHousePictureFind, HOUSE_FIND_MAX, HOUSE_GROUP_MAX, houseAskEstimate, LOCATE_MAX, houseManualPanorama, houseTaskForMaterial, locateHand, townOfFactsName } from "../core/houseauto.ts";
+import { askHousesExtend, askHousesLocate, askHousesRequest, askHousesStory, HOUSE_BULK_MAX, previewHouses, type BulkKind } from "../core/housebulk.ts";
+import { askHouse, askHouseExtend, extendCheck, houseEstimate, askHousePicture, askHousePictureFind, HOUSE_FIND_MAX, HOUSE_GROUP_MAX, houseAskEstimate, LOCATE_MAX, houseManualPanorama, houseTaskForMaterial, locateHand, townOfFactsName } from "../core/houseauto.ts";
 import { cutLayer, fetchCut, findCandidates, findPoint, mapChance, type FindReport } from "../core/housefind.ts";
 import { FUNDS_MAX, findFunds, fundsText } from "../core/housefunds.ts";
 import { fetchHousePicture, HOUSE_PICTURE_MAX, pictureInput, putLookImage } from "../core/housepicture.ts";
@@ -66,6 +66,7 @@ import { rankTasks } from "../core/queue.ts";
 import { actsAsArchive } from "../core/state.ts";
 import { currentSession } from "../core/session.ts";
 import { phrase } from "../core/phrases.ts";
+import { endWindow, EXTEND_DIRS, houseWindowOf, liveHistoryOf, windowYearsKnown, type ExtendDir } from "../core/housewindow.ts";
 import { now, type Tree } from "../core/tree.ts";
 
 function oneOf<T extends string>(v: unknown, allowed: readonly T[], name: string): T {
@@ -346,6 +347,76 @@ register(
         text: lines(
           ...tree.written.map((o) => o.summary),
           ui(lang, out.again ? "ui.house.again" : "ui.house.asked", { house: label }),
+          inTurn ? `${out.task}: waits in the queue in its own turn (now: strom run --task ${out.task})` : `${out.task}: strom run takes it next (now: strom run --task ${out.task})`,
+        ),
+        data: { ...out, asked: true, estimate: { minutes, ...(usd !== undefined ? { usd } : {}), measured } },
+      };
+    },
+  },
+  {
+    path: ["house", "extend"],
+    summary: "Look for the history of a researched house further (the person's word): one holder before or after what was studied",
+    group: "sources",
+    tree: true,
+    writes: true,
+    hidden: true,
+    person: "Look for the history of this house further (one session of the agent)?",
+    description: [
+      "The research of a house goes through the family's time there (the facts of the tree's people), its holders and",
+      "residents then, one holder before and one after — no further by itself. This extends it: --dir past, the one",
+      "holder before what was studied (whom it was had from) and the residents of his time; future, the one after; both.",
+      "Nothing inside what was studied again. Only a house whose history was researched (house.unresearched), not where",
+      "nothing further is that way (house.window.none: its founding or numbering reached, nothing found, or the last",
+      "100 years); its task of history alive: given back, moved first. One house: its task first of all, the next",
+      `session (--in-turn: in the queue's own turn). Several houses (A… or keys) or --town (at most ${HOUSE_BULK_MAX}): those that can,`,
+      "the others skipped; --next: on top of the queue in the order asked, else in the queue's own order.",
+      "The person's: in a terminal it asks with what it takes (--yes: no question); without one --yes is needed.",
+    ].join("\n"),
+    args: [{ name: "house", description: "A…, its key (town|number), or its municipality and number (several: A… or keys); none with --town", variadic: true }],
+    options: [
+      { name: "dir", type: "string", value: "past|future|both", description: "which way: further into the past, the future, or both (required)" },
+      { name: "town", type: "string", value: "<L…|name>", description: "every researched house of the municipality" },
+      { name: "next", type: "boolean", description: "several houses: on top of the queue (one house always is, unless --in-turn)" },
+      { name: "in-turn", type: "boolean", description: "one house: its task waits in the queue in its own turn, not on top" },
+      MANY,
+    ],
+    examples: ["strom house extend A0001 --dir past", "strom house extend A0001 --dir future --in-turn --yes", "strom house extend --town L0001 --dir both --next --yes"],
+    refusesFirst(ctx) {
+      if (actsAsArchive(ctx.tree())) throw new UsageError("an archive looks for nothing: its research is the person's alone", { code: "house.archive" });
+    },
+    async run(ctx, { args, opts }) {
+      const dir: ExtendDir = oneOf(opts.dir, EXTEND_DIRS, "dir");
+      if (opt(opts.town) || opts.next === true || opts.many === true || severalHouses(args)) {
+        if (opts["in-turn"] === true) throw new UsageError("--in-turn goes with one house: several wait in the queue's own order without --next", { code: "house.body" });
+        return bulkHouses(ctx, "extend", args, { ...opts, dir });
+      }
+      if (!args.length) throw new UsageError("which house: A…, its key, or its municipality and number", { code: "house.body", hint: "strom house extend A0001 --dir past" });
+      const inTurn = opts["in-turn"] === true;
+      const tree = ctx.tree();
+      const ref = args.join(" ");
+      // checked before the question (nothing written): a researched house, something further that way
+      const rows = houseRows(tree, { on: true });
+      const row = findHouse(tree, ref, rows);
+      const check = extendCheck(tree, row, dir);
+      if ("reasonCode" in check) throw new UsageError(check.why, { code: check.reasonCode, hint: check.reasonCode === "house.unresearched" ? `strom house request ${row.id ?? row.key}` : `strom house show ${row.id ?? row.key}` });
+      const lang = tree.lang;
+      const label = `${row.place.name} ${row.house}`;
+      const way = ui(lang, `ui.house.extend.dir.${check.dir}`);
+      const per = houseEstimate(tree).perHouse;
+      const { minutes, usd } = per;
+      const measured = usd !== undefined;
+      if (!ctx.yes) {
+        const question = ui(lang, "ui.house.extend.ask", { house: label, dir: way });
+        if (!ctx.interactive) throw new NeedsInputError([{ key: "house.extend", kind: "consent", question, set: ["strom house extend", ...args.map(shellWord), "--dir", dir, ...(inTurn ? ["--in-turn"] : []), "--yes"].join(" ") }]);
+        ctx.io.stdout(`${lines(ui(lang, "ui.house.minutes", { minutes }), usd !== undefined ? ui(lang, "ui.house.usd", { usd: humanCost(usd, lang) }) : undefined)}\n`);
+        if (!(await ctx.confirm(question, false))) return { text: ui(lang, "ui.house.kept"), data: { house: row.id ?? row.key, asked: false } };
+      }
+      if (tree.dryRun) return { text: `would look for the history of the house ${row.id ?? row.key} further (${check.dir})`, data: { house: row.id ?? row.key, dir: check.dir, asked: false } };
+      const out = askHouseExtend(tree, ref, dir, { top: !inTurn, rows });
+      return {
+        text: lines(
+          ...tree.written.map((o) => o.summary),
+          ui(lang, "ui.house.extend.asked", { house: label, dir: ui(lang, `ui.house.extend.dir.${out.dir}`) }),
           inTurn ? `${out.task}: waits in the queue in its own turn (now: strom run --task ${out.task})` : `${out.task}: strom run takes it next (now: strom run --task ${out.task})`,
         ),
         data: { ...out, asked: true, estimate: { minutes, ...(usd !== undefined ? { usd } : {}), measured } },
@@ -697,14 +768,15 @@ async function bulkHouses(ctx: Context, kind: BulkKind, args: string[], opts: Re
   if (town && args.length) throw new UsageError("either houses or --town, not both", { code: "house.body", hint: `strom house ${kind} --town L0001 --yes` });
   const refs = housesAsked(tree, args, town);
   if (refs.length > HOUSE_BULK_MAX) throw new UsageError(`at most ${HOUSE_BULK_MAX} houses at once (${refs.length} asked)`, { code: "house.many" });
-  const top = kind !== "request" || opts.next === true;
-  const plan = previewHouses(tree, kind, refs);
+  const top = (kind !== "request" && kind !== "extend") || opts.next === true;
+  const dir = kind === "extend" ? (opts.dir as ExtendDir) : undefined;
+  const plan = previewHouses(tree, kind, refs, dir);
   const skippedLines = plan.skipped.map((s) => `${s.house}: skipped (${s.reasonCode})`);
   const n = plan.houses.length + plan.alive.length;
   const { minutes, usd, measured } = plan.estimate;
   // what it takes in every answer (nothing to ask: nothing, 0 minutes)
   const estimate = { minutes, ...(usd !== undefined ? { usd } : {}), measured };
-  if (!n) return { text: lines(...skippedLines, ui(lang, "ui.house.bulk.none")), data: { ...(kind === "locate" ? { locate: [] } : kind === "request" ? { tasks: [], towns: [] } : { tasks: [] }), skipped: plan.skipped, asked: false, estimate } };
+  if (!n) return { text: lines(...skippedLines, ui(lang, "ui.house.bulk.none")), data: { ...(kind === "locate" ? { locate: [] } : kind === "request" ? { tasks: [], towns: [] } : { tasks: [] }), ...(dir ? { dir } : {}), skipped: plan.skipped, asked: false, estimate } };
   if (!ctx.yes) {
     const one = n === 1 ? (plan.houses[0] ?? plan.alive[0])! : "";
     const question =
@@ -712,8 +784,10 @@ async function bulkHouses(ctx: Context, kind: BulkKind, args: string[], opts: Re
         ? ui(lang, one ? "ui.house.locate.ask" : "ui.house.locate.ask.more", { house: one, count: String(n) })
         : kind === "request"
           ? ui(lang, "ui.house.request.ask.more", { count: String(n), tasks: String(plan.tasks) })
-          : ui(lang, "ui.house.story.ask.more", { count: String(n) });
-    const set = ["strom house", kind, ...args.map(shellWord), ...(town ? ["--town", shellWord(town)] : []), ...(kind === "request" && top ? ["--next"] : []), ...(opts.many === true ? ["--many"] : []), "--yes"].join(" ");
+          : kind === "extend"
+            ? ui(lang, one ? "ui.house.extend.ask" : "ui.house.extend.ask.more", { house: one, count: String(n), tasks: String(plan.tasks), dir: ui(lang, `ui.house.extend.dir.${dir!}`) })
+            : ui(lang, "ui.house.story.ask.more", { count: String(n) });
+    const set = ["strom house", kind, ...args.map(shellWord), ...(town ? ["--town", shellWord(town)] : []), ...(dir ? ["--dir", dir] : []), ...((kind === "request" || kind === "extend") && top ? ["--next"] : []), ...(opts.many === true ? ["--many"] : []), "--yes"].join(" ");
     if (!ctx.interactive) throw new NeedsInputError([{ key: `house.${kind}`, kind: "consent", question, set }]);
     ctx.io.stdout(`${lines(...skippedLines, minutes ? ui(lang, "ui.house.minutes", { minutes }) : undefined, usd !== undefined ? ui(lang, "ui.house.usd", { usd: humanCost(usd, lang) }) : undefined)}\n`);
     if (!(await ctx.confirm(question, false))) return { text: ui(lang, "ui.house.kept"), data: { skipped: plan.skipped, asked: false, estimate } };
@@ -742,6 +816,18 @@ async function bulkHouses(ctx: Context, kind: BulkKind, args: string[], opts: Re
         ui(lang, top ? "ui.house.request.asked.top" : "ui.house.request.asked.queue", { count: String(n) }),
       ),
       data: { ...out, asked: true, estimate },
+    };
+  }
+  if (kind === "extend") {
+    const out = askHousesExtend(tree, refs, dir!, { top });
+    return {
+      text: lines(
+        ...tree.written.map((o) => o.summary),
+        ...out.tasks.map((t) => `${t.house}: ${t.task} (${t.dir})${t.made ? "" : " (alive already)"} — strom run takes it`),
+        ...skippedLines,
+        ui(lang, "ui.house.extend.asked.more", { count: String(n), dir: ui(lang, `ui.house.extend.dir.${dir!}`) }),
+      ),
+      data: { ...out, dir, asked: true, estimate },
     };
   }
   const out = askHousesStory(tree, refs);
@@ -1259,6 +1345,25 @@ register(
     (ctx, tree, h, opts) => {
       const { id } = addHouseItem(tree, h.id, "manual", { what: text(opts.what, "what", 1000), ...(opt(opts.url) ? { url: opt(opts.url)! } : {}), ...(opt(opts.why) ? { why: opt(opts.why)! } : {}), origin: originOf(ctx, tree, opts).origin }, "by hand");
       return { id, what: "by hand" };
+    },
+  ),
+  itemCommand(
+    "window-end",
+    "Write that nothing further of the house is that way: its founding or first numbering reached, nothing earlier or later found",
+    [
+      { name: "dir", type: "string", value: "past|future", description: "which way nothing further is (required)" },
+      { name: "text", type: "string", value: "<text>", description: "why: what was gone through, in the research language", max: 1000 },
+    ],
+    ['strom house add window-end A0001 --dir past --text "<the land register looked through from its founding: no holder before>"'],
+    (ctx, tree, h, opts) => {
+      const dir = oneOf(opts.dir, ["past", "future"] as const, "dir");
+      const why = text(opts.text, "text", 1000);
+      const row = findHouse(tree, h.id);
+      if (!windowYearsKnown(tree, row)) throw new UsageError(`no years of the house ${h.id} known yet (neither the family's facts nor its holders and residents)`, { code: "house.body", hint: `strom house show ${h.id}` });
+      const { id } = addHouseItem(tree, h.id, "unknown", { text: phrase(tree.lang, `house.window.end.${dir}`, { why }).slice(0, 1000), origin: originOf(ctx, tree, opts).origin }, "not known");
+      endWindow(tree, row, dir, liveHistoryOf(tree, row)?.id);
+      const win = houseWindowOf(tree, findHouse(tree, h.id))!;
+      return { id, what: `nothing ${dir === "past" ? "earlier" : "later"} of it (${win.from}–${win.to})` };
     },
   ),
   itemCommand(

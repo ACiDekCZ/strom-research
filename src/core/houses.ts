@@ -13,6 +13,7 @@
 // takeover of a research of the person's own), house:town:<L…> (the skeleton of a municipality), house:look:<A…> (the
 // look of a house, after its research where its look check says there is more to find: spec 145 T1) — forHouse below.
 
+import { houseWindowView } from "./housewindow.ts";
 import { HOUSE_STORY_PREFIX, houseStoryOf, houseStoryView } from "./housestory.ts";
 import { AmbiguousError, UsageError } from "./errors.ts";
 import {
@@ -1046,6 +1047,10 @@ export function houseView(tree: Tree, row: HouseRow, opts: PictureKinds = {}): R
   // the living out of what it shares (house-privacy) by its people
   const story = h ? houseStoryView(tree, h) : undefined;
   if (story) out.story = story;
+  // what its research went through in time (spec 145 T35, feature house.window): from, to, past|future more or none, its
+  // task extending it — only a house whose history was researched
+  const win = h ? houseWindowView(tree, row) : undefined;
+  if (win) out.window = win;
   // the records of the same house the person joined in the app (its _HOUSE _SAME, core/housesync.ts)
   const same = (h?.same ?? []).map((id) => tree.get<House>(id)).filter((x): x is House => !!x && !x.retracted);
   if (same.length) {

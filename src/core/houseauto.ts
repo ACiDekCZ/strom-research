@@ -50,6 +50,7 @@ import { questionHosts } from "./terms.ts";
 import { now, type Tree } from "./tree.ts";
 import { unreadClaimLine, unreadWebClaims } from "./houseunread.ts";
 import { houseLocated } from "./housefind.ts";
+import { extendWay, historyDoneOf, houseWindowOf, liveHistoryOf, recordWindows, type ExtendDir } from "./housewindow.ts";
 
 /** How many groups of houses raised by themselves are open at once (their municipalities' tasks besides). */
 export const HOUSE_AUTO_OPEN = 3;
@@ -278,6 +279,72 @@ function createHouseTask(tree: Tree, records: House[], place: Place, asked?: str
     },
     (id) => `+${id} task "history of the house ${first!.id}${more.length ? ` with ${more.map((h) => h.id).join(", ")}` : ""}" (houses)`,
   );
+}
+
+/** A task of a house's history that only extends its window (spec 145 T35): one house, the way asked. */
+function createExtendTask(tree: Tree, h: House, place: Place, dir: ExtendDir, win: { from: number; to: number }, asked: string): Task {
+  const lang = tree.lang;
+  const house = `${placeName(place)} ${h.house}${h.name ? ` (${h.name})` : ""}`;
+  return create<Task>(
+    tree,
+    "task",
+    {
+      level: HOUSE_LEVEL,
+      priority: 1,
+      subject: [h.id],
+      state: "open",
+      what: phrase(lang, `house.extend.what.${dir}`, { house }).slice(0, 200),
+      where: [phrase(lang, "house.research.where", { town: placeName(place) })],
+      why: phrase(lang, `house.extend.why.${dir}`, { from: String(win.from), to: String(win.to) }).slice(0, 1000),
+      doneWhen: phrase(lang, "house.research.done", { id: h.id }).slice(0, 500),
+      origin: houseOrigin(h.id),
+      extend: dir,
+      asked,
+    },
+    (id) => `+${id} task "history of the house ${h.id} extended: ${dir}" (houses)`,
+  );
+}
+
+/**
+ * Whether a house's window can be extended as asked, nothing written (spec 145 T35): the way it goes (both narrowed to
+ * the one still open), its live task of history given back (alive: a researched house's), or why not — house.unknown
+ * (nobody of the tree lived there), house.town (its municipality no place record), house.unresearched (its history not
+ * researched yet, whatever is queued for it), house.window.none (nothing further that way).
+ */
+export function extendCheck(tree: Tree, row: HouseRow, dir: ExtendDir): { dir: ExtendDir; live?: Task } | { reasonCode: string; why: string } {
+  const ref = row.id ?? row.key;
+  if (!row.tree?.persons.size) return { reasonCode: "house.unknown", why: `nobody of the tree lived in the house ${ref} — only such a house is researched` };
+  if (!row.place.id) return { reasonCode: "house.town", why: `the municipality of the house "${row.key}" is no place record` };
+  const win = historyDoneOf(tree, row) ? houseWindowOf(tree, row) : undefined;
+  if (!win) return { reasonCode: "house.unresearched", why: `the history of the house ${ref} is not researched yet — its research first (strom house request ${ref})` };
+  const live = liveHistoryOf(tree, row);
+  if (live) return { dir: live.extend ?? dir, live };
+  const way = extendWay(win, dir);
+  if (!way) return { reasonCode: "house.window.none", why: `nothing further of the house ${ref} that way (${win.from}–${win.to}, ${dir})` };
+  return { dir: way };
+}
+
+/**
+ * The person asks for a house's window to be extended (strom house extend, the Strom app's POST /houses/extend): its
+ * task of history that goes one holder further (extend), on top of the queue unless `top` is false; its live task of
+ * history given back (made false), moved there. Refused as extendCheck says. Inside the lock.
+ */
+export function askHouseExtend(tree: Tree, ref: string, dir: ExtendDir, opts: { top?: boolean; at?: string; rows?: HouseRow[] } = {}): { task: string; house: string; dir: ExtendDir; made: boolean } {
+  if (actsAsArchive(tree)) throw new UsageError("an archive looks for nothing", { code: "house.archive" });
+  return tree.withTreeLock(() => {
+    const rows = opts.rows ?? houseRows(tree, { on: true });
+    const row = findHouse(tree, ref, rows);
+    const check = extendCheck(tree, row, dir);
+    if ("reasonCode" in check) throw new UsageError(check.why, { code: check.reasonCode, hint: check.reasonCode === "house.window.none" ? `strom house show ${row.id ?? row.key}` : "strom house list" });
+    const at = opts.at ?? new Date().toISOString();
+    const top = opts.top !== false;
+    if (check.live) return { task: toTop(tree, check.live, at, [], top).id, house: row.id ?? row.key, dir: check.dir, made: false };
+    const h = tree.get<House>(row.id!)!;
+    const win = houseWindowOf(tree, row)!;
+    let task = createExtendTask(tree, h, tree.get<Place>(h.place)!, check.dir, win, at);
+    if (top) task = toTop(tree, task, at);
+    return { task: task.id, house: h.id, dir: check.dir, made: true };
+  });
 }
 
 /**
@@ -821,6 +888,8 @@ export function houseDoneLacks(tree: Tree, t: Task, settings: Settings = new Set
 export function houseTaskDone(tree: Tree, t: Task, settings: Settings = new Settings(tree.env, {})): string | undefined {
   markTownDone(tree, t);
   if (t.lookFind && !tree.dryRun) tree.withTreeLock(() => recordPictureSearch(tree, t));
+  // what its research went through in time (spec 145 T35): each house's window, only ever widened
+  if (houseWork(t) === "house" && !tree.dryRun && !actsAsArchive(tree)) tree.withTreeLock(() => recordWindows(tree, t, houseRows(tree, { on: true })));
   if (houseWork(t) !== "house" || tree.dryRun || actsAsArchive(tree) || !settings.housesLook(tree.config)) return undefined;
   return tree.withTreeLock(() => {
     const tasks = tree.list<Task>("task").filter(forHouse);
@@ -1108,6 +1177,8 @@ export function houseBrief(tree: Tree, t: Task): string | undefined {
     const row = rows.find((r) => r.id === id || r.key === id);
     if (!row) continue;
     out.push(`## The house ${row.id ?? row.key}: ${row.place.name} ${row.house}${row.name ? ` (${row.name})` : ""}${row.years ? `, facts ${row.years.from}–${row.years.to}` : ""}`);
+    // the time its research goes through (spec 145 T35): the family's, or one holder further where it extends it
+    if (work === "house") out.push(...windowLines(tree, row, t));
     const byPerson = new Map<string, string[]>();
     for (const { owner, event } of row.tree?.events ?? []) {
       const who = owner.type === "person" ? [owner.id] : owner.partners;
@@ -1162,6 +1233,24 @@ export function houseBrief(tree: Tree, t: Task): string | undefined {
   });
   if (!t.lookLocate) out.push(...sourceChecklist(tree, first?.place.id, work, { unplaced }));
   return out.join("\n");
+}
+
+/** The time a task of a house's history goes through (spec 145 T35): the family's time there, or the way it extends it. */
+function windowLines(tree: Tree, row: HouseRow, t: Task): string[] {
+  const win = t.extend ? houseWindowOf(tree, row) : undefined;
+  const ref = row.id ?? row.key;
+  if (t.extend && win) {
+    const way = t.extend === "past" ? "the past: the one holder before" : t.extend === "future" ? "the future: the one holder after" : "the past and the future: the one holder before";
+    const span = `${win.from}–${win.to}`;
+    const holder = t.extend === "past" ? `${win.from}` : t.extend === "future" ? `${win.to}` : `${win.from} and the one after ${win.to}`;
+    return [
+      `  this task extends what was studied (${span}) to ${way} ${holder} and the residents of ${t.extend === "both" ? "their" : "his"} time — nothing inside ${span} again (gone through), nothing further; nothing found: strom house add window-end ${ref} --dir past|future --text "<why: what was gone through>"`,
+    ];
+  }
+  if (!row.years) return [];
+  return [
+    `  the family's time here: ${row.years.from}–${row.years.to} (the facts of the tree's people) — its holders and residents in it, and one holder before (whom the family had it from) and one after (to whom it went): nothing earlier or later (the person extends it on request)`,
+  ];
 }
 
 /**

@@ -134,7 +134,14 @@ Pictures only under a free licence, each with its licence and what it shows
    registers. Holders (from – until, how: purchase, inheritance, marriage,
    auction, allotment) apart from residents (farmer, retired, lodger, servant,
    tenant). A census names the holder only in 1910 and 1921. People off the
-   tree are residents of the house, never new people of the tree:
+   tree are residents of the house, never new people of the tree.
+   **Its time** (the brief says it): the family's time there — its holders
+   and residents then, one holder before (whom the family had it from) and
+   one after (to whom it went), nothing earlier or later; the person extends
+   it. A task that extends it goes only the one holder further that way and
+   the residents of his time, nothing inside what was studied again; nothing
+   further that way found (its founding, its first numbering reached):
+   `house add window-end A0001 --dir past --text "<what was gone through>"`.
 
     house add holder A0001 --name "<holder>" --since 1858 --until 1890 --how inheritance --source S0001 --locator "fol. 12" --certainty high
     house add resident A0001 --name "<resident>" --role retired --since 1890 --until 1895 --source S0001
@@ -162,10 +169,11 @@ Pictures only under a free licence, each with its licence and what it shows
     house add manual A0001 --what "<the indication sketch: cadastral area, sheet 2, parcel 34>" --url https://example.org/sketch
     house add look-check A0001 --next none --text "<no picture of it; the sketch only by hand>"
 
-   **Dead ends, said once and in this order**: when the house was built
-   (the first record of its number), its old number before a renumbering,
-   and the time before the houses were first numbered — each an `unknown`
-   with what was gone through, never a guess to fill it. The 20th century
+   **Dead ends, said once and in this order** — only in a task that extends
+   its time to the past (a task within the family's time keeps to it): when
+   the house was built (the first record of its number), its old number
+   before a renumbering, and the time before the houses were first numbered
+   — each an `unknown` with what was gone through, never a guess to fill it. The 20th century
    has gaps of its own (land books kept elsewhere, years with no complete
    record, confiscations and allotments): the list says where — only in a
    reading room, never looked for online.
