@@ -68,11 +68,10 @@ export function altRecordOf(e: { kind: string; label?: string | undefined }): "B
 const EXHUMATION = new Set(["Exhumation", "Exhumace", "Exhumierung", "Ekshumacja", "Exhumácia"].map(fold));
 
 /**
- * An exhumation: an event of its own whose TYPE names one (EXHUMATION, any case and accents) — after a death by its
- * nature. "1 EVEN Exhumace" with no TYPE is none (the import keeps the value as its label too: a value is what it
- * says, not its kind — as the app reads it).
+ * An exhumation: an event of its own whose label names one (EXHUMATION, any case and accents) — after a death by its
+ * nature. "1 EVEN Exhumace" with no TYPE is one too (the import keeps the value as its label, and the app reads the
+ * research's export of it as an exhumation — spec 196 §F, so the findings agree).
  */
 export function isExhumation(e: { kind: string; label?: string | undefined; value?: string | undefined }): boolean {
-  if (e.kind !== "EVEN" || !e.label || !EXHUMATION.has(fold(e.label))) return false;
-  return !e.value || fold(e.value) !== fold(e.label);
+  return e.kind === "EVEN" && !!e.label && EXHUMATION.has(fold(e.label));
 }

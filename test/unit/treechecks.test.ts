@@ -114,7 +114,8 @@ test("the app's alternative records and an exhumation: any of its languages, any
   for (const label of ["Exhumace", "EXHUMATION", "exhumierung", "Ekshumacja", "Exhumácia", "Exhumace".normalize("NFD"), "exhumacia"])
     assert.ok(isExhumation({ kind: "EVEN", label }), label);
   assert.ok(isExhumation({ kind: "EVEN", label: "Exhumace", value: "ostatky do hrobky" }));
-  assert.ok(!isExhumation({ kind: "EVEN", label: "Exhumace", value: "Exhumace" }), "1 EVEN Exhumace without a TYPE");
+  assert.ok(isExhumation({ kind: "EVEN", label: "Exhumace", value: "Exhumace" }), "1 EVEN Exhumace without a TYPE, as the app reads it");
+  assert.ok(isExhumation({ kind: "EVEN", label: "Exhumace".normalize("NFD"), value: "exhumace" }));
   assert.ok(!isExhumation({ kind: "EVEN", label: "Přenesení ostatků" }));
   assert.ok(!isExhumation({ kind: "BURI", label: "Exhumace" }));
   assert.ok(!isExhumation({ kind: "EVEN", label: "Эксгумация" }), "a word the app does not write is none");

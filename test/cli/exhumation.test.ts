@@ -1,6 +1,6 @@
 // An exhumation (spec 196 K5.1): an event of its own whose TYPE names one (the Strom app writes 1 EVEN + 2 TYPE in its
 // language) is after a death by its nature — strom check says no after-death of it; another event of its own after the
-// death ("Přenesení ostatků") still warns, and so does "1 EVEN Exhumace" with no TYPE (a value, not a kind). Taken in from
+// death ("Přenesení ostatků") still warns; "1 EVEN Exhumace" with no TYPE is an exhumation too (§F, as the app reads it). Taken in from
 // a file, sent from the app and given back: the label unchanged. Made-up people (Lhoták, Lhota).
 
 import { test } from "node:test";
@@ -40,7 +40,7 @@ async function exported(w: World): Promise<string> {
 
 const byLabel = (evs: Ev[], label: string) => evs.find((e) => e.kind === "EVEN" && e.label === label);
 
-test("an exhumation taken in from a file: kept as EVEN + TYPE, no after-death of it, given back unchanged; another event of its own and a value alone still warn", opts, async () => {
+test("an exhumation taken in from a file: kept as EVEN + TYPE, no after-death of it (nor of 1 EVEN Exhumace with no TYPE), given back unchanged; another event of its own still warns", opts, async () => {
   const w = new World();
   try {
     await w.withTree("Lhotákovi");
@@ -63,7 +63,8 @@ test("an exhumation taken in from a file: kept as EVEN + TYPE, no after-death of
     assert.ok(exhumation && exhumation.date === "1925", JSON.stringify(jan));
     const moved = byLabel(jan, "Přenesení ostatků")!;
     const valueOnly = byLabel(await events(w, "P0002"), "Exhumace")!;
-    assert.deepEqual(await afterDeath(w), [moved.id, valueOnly.id].sort(), "the exhumation alone is no after-death");
+    assert.ok(valueOnly, "1 EVEN Exhumace with no TYPE keeps its value as the label");
+    assert.deepEqual(await afterDeath(w), [moved.id], "neither exhumation is an after-death");
     const text = await exported(w);
     assert.match(text, /\n1 EVEN\n(?:[2-9] .*\n)*?2 TYPE Exhumace\n(?:[2-9] .*\n)*?2 DATE 1925\n/u);
     assert.match(text, /\n1 EVEN\n(?:[2-9] .*\n)*?2 TYPE Přenesení ostatků\n/u);
